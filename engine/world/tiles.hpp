@@ -8,6 +8,16 @@
 
 namespace mm {
 
+/** How a tile is represented in the 3D voxel world. */
+enum class Shape : uint8_t {
+    Floor,   // solid column, top at ground height
+    Wall,    // column raised by wallHeight
+    Liquid,  // bed one level down + surface (transparent unless emissive)
+    Cross,   // two crossed sprite quads (plants, crystals) on the `under` ground
+    Decal,   // flat sprite on the `under` ground
+    Model,   // custom geometry from a registered model callback, on the `under` ground
+};
+
 struct TileLight {
     uint32_t color = 0xffffff;  // 0xRRGGBB
     float radius = 6;           // tiles
@@ -34,6 +44,22 @@ struct TileDefInput {
     bool liquid = false;
     std::optional<TileLight> light;
     uint32_t mapColor = 0;
+
+    // ---- 3D representation -------------------------------------------------
+    Shape shape = Shape::Floor;
+    /** Top texture (default: sprite). */
+    std::string top;
+    /** Side texture of the topmost block (default: face, else top). */
+    std::string side;
+    /** Side texture of lower blocks (default: side). */
+    std::string sideLower;
+    float wallHeight = 0;
+    /** Model callback name (Shape::Model, or extra geometry for any shape). */
+    std::string model;
+    /** Self-illumination strength (HDR, feeds bloom). */
+    float emissive = 0;
+    /** Vertex tint 0xRRGGBB. */
+    uint32_t tint = 0xffffff;
 };
 
 struct TileDef : TileDefInput {

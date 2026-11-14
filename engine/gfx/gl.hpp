@@ -41,7 +41,14 @@ constexpr GLenum RED = 0x1903, RGB = 0x1907, RGBA = 0x1908, RGBA8 = 0x8058, RG =
 constexpr GLenum ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, STATIC_DRAW = 0x88E4, DYNAMIC_DRAW = 0x88E8;
 constexpr GLenum FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, INFO_LOG_LENGTH = 0x8B84;
 constexpr GLenum FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0, FRAMEBUFFER_COMPLETE = 0x8CD5;
-constexpr GLenum VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02, BACK = 0x0405;
+constexpr GLenum VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02, FRONT = 0x0404, BACK = 0x0405, NONE = 0;
+constexpr GLbitfield DEPTH_BUFFER_BIT = 0x00000100;
+constexpr GLenum LESS = 0x0201, LEQUAL = 0x0203, CCW = 0x0901;
+constexpr GLenum HALF_FLOAT = 0x140B, RGBA16F = 0x881A, RGB16F = 0x881B, R11F_G11F_B10F = 0x8C3A;
+constexpr GLenum DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT24 = 0x81A6, DEPTH_ATTACHMENT = 0x8D00, RENDERBUFFER = 0x8D41;
+constexpr GLenum TEXTURE_2D_ARRAY = 0x8C1A, NEAREST_MIPMAP_LINEAR = 0x2702, LINEAR_MIPMAP_LINEAR = 0x2703, TEXTURE_MAX_LEVEL = 0x813D;
+constexpr GLenum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, COMPARE_REF_TO_TEXTURE = 0x884E;
+constexpr GLenum ELEMENT_ARRAY_BUFFER = 0x8893, POLYGON_OFFSET_FILL = 0x8037;
 // clang-format on
 
 #define MM_GL_FUNCTIONS(X)                                                                                     \
@@ -103,7 +110,29 @@ constexpr GLenum VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02, BACK = 0x
     X(void, DeleteFramebuffers, (GLsizei n, const GLuint* f))                                                  \
     X(void, BindFramebuffer, (GLenum target, GLuint f))                                                        \
     X(void, FramebufferTexture2D, (GLenum target, GLenum att, GLenum textarget, GLuint tex, GLint lvl))        \
-    X(GLenum, CheckFramebufferStatus, (GLenum target))
+    X(GLenum, CheckFramebufferStatus, (GLenum target))                                                        \
+    X(void, DepthFunc, (GLenum f))                                                                             \
+    X(void, DepthMask, (GLboolean flag))                                                                       \
+    X(void, CullFace, (GLenum mode))                                                                           \
+    X(void, FrontFace, (GLenum mode))                                                                          \
+    X(void, PolygonOffset, (GLfloat factor, GLfloat units))                                                    \
+    X(void, DrawBuffer, (GLenum mode))                                                                         \
+    X(void, DrawElements, (GLenum mode, GLsizei count, GLenum type, const void* indices))                      \
+    X(void, DrawElementsInstanced, (GLenum mode, GLsizei count, GLenum type, const void* idx, GLsizei n))      \
+    X(void, VertexAttribIPointer, (GLuint i, GLint size, GLenum type, GLsizei stride, const void* ptr))        \
+    X(void, UniformMatrix4fv, (GLint l, GLsizei n, GLboolean transpose, const GLfloat* v))                     \
+    X(void, Uniform3fv, (GLint l, GLsizei n, const GLfloat* v))                                                \
+    X(void, Uniform4fv, (GLint l, GLsizei n, const GLfloat* v))                                                \
+    X(void, TexImage3D, (GLenum target, GLint lvl, GLint ifmt, GLsizei w, GLsizei h, GLsizei d, GLint border,  \
+                         GLenum fmt, GLenum type, const void* data))                                           \
+    X(void, TexSubImage3D, (GLenum target, GLint lvl, GLint x, GLint y, GLint z, GLsizei w, GLsizei h,         \
+                            GLsizei d, GLenum fmt, GLenum type, const void* data))                             \
+    X(void, GenerateMipmap, (GLenum target))                                                                   \
+    X(void, GenRenderbuffers, (GLsizei n, GLuint * r))                                                         \
+    X(void, DeleteRenderbuffers, (GLsizei n, const GLuint* r))                                                 \
+    X(void, BindRenderbuffer, (GLenum target, GLuint r))                                                       \
+    X(void, RenderbufferStorage, (GLenum target, GLenum fmt, GLsizei w, GLsizei h))                            \
+    X(void, FramebufferRenderbuffer, (GLenum target, GLenum att, GLenum rbTarget, GLuint r))
 
 #define MM_GL_DECLARE(ret, name, args) \
     using PFN_##name = ret(MM_APIENTRY*) args; \

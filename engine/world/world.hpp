@@ -44,6 +44,7 @@ public:
     bool isSolid(int x, int y) { return registry_.solid[getTile(x, y)] != 0; }
     bool isOpaque(int x, int y) { return registry_.opaque[getTile(x, y)] != 0; }
     uint8_t roofAt(int x, int y) { return getChunk(chunkOf(x), chunkOf(y)).roof[localIndex(x, y)]; }
+    uint8_t heightAt(int x, int y) { return getChunk(chunkOf(x), chunkOf(y)).height[localIndex(x, y)]; }
 
     void markExplored(int x, int y) { (*getChunk(chunkOf(x), chunkOf(y)).explored)[localIndex(x, y)] = 1; }
     bool isExplored(int x, int y) { return (*getChunk(chunkOf(x), chunkOf(y)).explored)[localIndex(x, y)] != 0; }

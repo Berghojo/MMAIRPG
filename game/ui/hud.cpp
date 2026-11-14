@@ -74,7 +74,7 @@ void Hud::draw(SpriteBatch& batch, const PixelFont& font, const Texture& tex, co
 
     // help line (bottom)
     static const std::string help =
-        "WASD LAUFEN · IN MONSTER LAUFEN = ANGRIFF · LEERTASTE GRABEN · T FACKEL · +/- ZOOM · L LICHT · F NEBEL · N ZEITRAFFER · H STATS · ENTER CHAT";
+        "WASD LAUFEN · IN MONSTER LAUFEN = ANGRIFF · LEERTASTE GRABEN · T FACKEL · Q/E DREHEN · RAD ZOOM · L SCHATTEN · B BLOOM · F NEBEL · N ZEITRAFFER · H STATS · ENTER CHAT";
     float hs = fs;  // shrink the help line until it fits
     while (hs > 1 && font.measure(help, hs) > float(w) - 2 * pad) hs -= 1;
     const float helpY = float(h) - pad - 7 * hs;

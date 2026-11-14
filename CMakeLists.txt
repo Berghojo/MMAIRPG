@@ -28,6 +28,8 @@ add_library(mm_core STATIC
   engine/world/world.cpp
   engine/world/fov.cpp
   engine/net/interpolation.cpp
+  engine/gfx3d/mesh_builder.cpp
+  engine/gfx3d/chunk_mesher.cpp
 )
 target_include_directories(mm_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(mm_core PRIVATE ${MM_WARNINGS})
@@ -37,6 +39,7 @@ add_library(mm_game_logic STATIC
   game/content/tiles.cpp
   game/content/art.cpp
   game/content/worldgen.cpp
+  game/content/models.cpp
   game/sim/local_server.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core)
@@ -64,10 +67,8 @@ if(MM_BUILD_CLIENT)
     engine/gfx/camera.cpp
     engine/gfx/sprite_batch.cpp
     engine/gfx/font.cpp
-    engine/gfx/particles.cpp
-    engine/gfx/tilemap_renderer.cpp
-    engine/gfx/light_renderer.cpp
-    engine/gfx/world_renderer.cpp
+    engine/gfx3d/gpu_resources.cpp
+    engine/gfx3d/renderer3d.cpp
     engine/platform/window.cpp
   )
   target_link_libraries(mm_gfx PUBLIC mm_core glfw)
@@ -76,7 +77,7 @@ if(MM_BUILD_CLIENT)
   endif()
   target_compile_options(mm_gfx PRIVATE ${MM_WARNINGS})
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/ui/hud.cpp)
+  add_executable(mmairpg game/main.cpp game/game.cpp game/characters.cpp game/ui/hud.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 endif()
@@ -84,7 +85,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_world.cpp tests/test_net.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_world.cpp tests/test_net.cpp tests/test_mesher.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)

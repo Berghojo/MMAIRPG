@@ -27,6 +27,8 @@ struct Chunk {
     std::array<uint8_t, CHUNK_AREA> tiles{};
     /** 0..255 "indoor-ness" (cave roof); blocks sky light in the renderer. */
     std::array<uint8_t, CHUNK_AREA> roof{};
+    /** Ground level in blocks (3D terrain); walls rise from here. */
+    std::array<uint8_t, CHUNK_AREA> height{};
     /** Client-side fog-of-war memory, shared with the world's store so it survives unloading. */
     std::shared_ptr<ExploredMask> explored = std::make_shared<ExploredMask>();
     /** Bumped on every change; renderers rebuild cached meshes when it differs. */

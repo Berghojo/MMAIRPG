@@ -5,7 +5,9 @@
 #include <cstdio>
 
 #include "engine/core/math.hpp"
+#include "game/characters.hpp"
 #include "game/content/art.hpp"
+#include "game/content/models.hpp"
 #include "game/content/worldgen.hpp"
 
 namespace game {
@@ -13,28 +15,41 @@ using namespace mm;
 
 namespace {
 constexpr double DAY_LENGTH = 300;  // seconds per full day
-constexpr double MOVE_TIME = 0.13;
-
-uint32_t withAlpha(uint32_t packed, double a) { return (packed & 0x00ffffffu) | (uint32_t(clamp(a, 0.0, 1.0) * 255) << 24); }
+constexpr double MOVE_TIME = 0.15;
+constexpr float PI = 3.14159265f;
 
 std::string fmt(const char* f, auto... args) {
     char buf[256];
     std::snprintf(buf, sizeof(buf), f, args...);
     return buf;
 }
+
+uint32_t withAlpha(uint32_t packed, double a) { return (packed & 0x00ffffffu) | (uint32_t(clamp(a, 0.0, 1.0) * 255) << 24); }
+
+/** Shortest-path angle interpolation. */
+float dampAngle(float a, float b, float lambda, double dt) {
+    float d = std::fmod(b - a + 3 * PI, 2 * PI) - PI;
+    return a + d * float(1 - std::exp(-lambda * dt));
+}
+
+Vec3 mix3(Vec3 a, Vec3 b, float t) { return a + (b - a) * t; }
 }  // namespace
 
 Game::Game(Window& window, GameOptions opts)
     : window_(window), opts_(std::move(opts)), atlas_(buildAtlas(opts_.seed)), server_(opts_.seed), conn_(server_.connect()) {
     T = registerTiles(registry_);
     world_ = std::make_unique<World>(registry_, std::make_unique<OverworldGenerator>(opts_.seed, T));
-    renderer_ = std::make_unique<WorldRenderer>(*world_, atlas_);
+    mesher_ = std::make_unique<ChunkMesher>(*world_, atlas_);
+    registerWorldModels(*mesher_);
+    renderer_ = std::make_unique<Renderer3D>(*world_, atlas_, *mesher_);
     renderer_->fov = &fov_;
+    uiAtlas_ = std::make_unique<Texture>(atlas_.size(), atlas_.size(), TexFormat::RGBA8, TexFilter::Nearest, atlas_.pixels().data());
+    batch_ = std::make_unique<SpriteBatch>(renderer_->quad());
     for (const TileDef& d : registry_.defs()) mapColors_[d.id] = hexToPacked(d.mapColor);
+    for (int i = 0; i < ADVENTURER_VARIANTS; ++i) adventurers_[size_t(i)] = adventurerPalette(opts_.seed, i);
     dayOffset_ = DAY_LENGTH * 0.42;
-    setZoom(opts_.cssZoom);
+    camera_.distance = distanceTarget_;
 
-    // "connect" and wait for the welcome message
     player_.name = opts_.name;
     conn_.send(msg::Hello{opts_.name});
     for (int i = 0; i < 40 && playerId_ < 0; ++i) {
@@ -71,22 +86,22 @@ void Game::onMessage(ServerMessage& m) {
                    },
                    [&](msg::Hit& h) {
                        const bool mine = h.targetId == playerId_;
-                       double x, y;
+                       double x, y, z;
                        std::string name = "Monster";
                        if (mine) {
-                           x = player_.x;
-                           y = player_.y;
+                           playerPos(x, y, z);
                        } else if (auto it = remote_.find(h.targetId); it != remote_.end()) {
-                           x = it->second.x;
-                           y = it->second.y;
+                           x = it->second.x + 0.5;
+                           z = it->second.y + 0.5;
+                           y = views_[h.targetId].y;
                            name = it->second.name;
                        } else {
                            return;
                        }
-                       flash_[h.targetId] = 0.18;
-                       texts_.push_back({(x + 0.5) * TILE_SIZE, y * TILE_SIZE, fmt("-%d", h.amount), mine ? 0xff5050u : 0xffe080u});
-                       if (mine) burst((x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE, 220, 40, 40, 8);
-                       else burst((x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE, 255, 220, 120, h.killed ? 26 : 8);
+                       flash_[h.targetId] = 0.2;
+                       texts_.push_back({x, y + 1.9, z, fmt("-%d", h.amount), mine ? 0xff5050u : 0xffe080u});
+                       if (mine) burst(x, y + 1, z, 220, 40, 40, 10);
+                       else burst(x, y + 0.6, z, 255, 220, 120, h.killed ? 30 : 10);
                        if (h.killed && !mine) hud_.addLog(name + " besiegt!", packColor(255, 217, 138));
                    },
                    [&](msg::Chat& c) {
@@ -101,29 +116,37 @@ void Game::onMessage(ServerMessage& m) {
                m);
 }
 
-void Game::teleport(int x, int y) {
+void Game::teleport(int x, int z) {
     player_.x = player_.fromX = x;
-    player_.y = player_.fromY = y;
+    player_.z = player_.fromZ = z;
     player_.t = 1;
-    camera_.x = (x + 0.5) * TILE_SIZE;
-    camera_.y = (y + 0.5) * TILE_SIZE;
+    double px, py, pz;
+    playerPos(px, py, pz);
+    camera_.tx = px;
+    camera_.ty = py;
+    camera_.tz = pz;
     recomputeFov();
 }
 
 void Game::setTimeOfDay(double t) { dayOffset_ = t * DAY_LENGTH - clock_; }
 
-void Game::setZoom(int cssZoom) {
-    opts_.cssZoom = clamp(cssZoom, 1, 8);
-    const int fbMax = std::max(window_.framebufferWidth(), window_.framebufferHeight());
-    // keep the visible area inside the renderer's tile-info window
-    camera_.minZoom = std::max(1, int(std::ceil(fbMax / (16.0 * 140))));
-    camera_.setZoom(int(std::lround(opts_.cssZoom * window_.pixelRatio())));
+void Game::setCamera(float yawDegrees, float distance) {
+    yawTarget_ = camera_.yaw = yawDegrees * PI / 180;
+    distanceTarget_ = camera_.distance = distance;
 }
 
 void Game::recomputeFov() {
     fov_.compute(
-        player_.x, player_.y, [this](int x, int y) { return world_->isOpaque(x, y); },
-        [this](int x, int y) { world_->markExplored(x, y); });
+        player_.x, player_.z, [this](int x, int z) { return world_->isOpaque(x, z); },
+        [this](int x, int z) { world_->markExplored(x, z); });
+}
+
+void Game::playerPos(double& x, double& y, double& z) const {
+    const double k = std::min(1.0, player_.t / MOVE_TIME);
+    x = lerp(player_.fromX, player_.x, k) + 0.5;
+    z = lerp(player_.fromZ, player_.z, k) + 0.5;
+    const double h0 = mesher_->standHeight(player_.fromX, player_.fromZ), h1 = mesher_->standHeight(player_.x, player_.z);
+    y = lerp(h0, h1, k) + std::sin(k * PI) * (player_.t < MOVE_TIME ? 0.12 : 0);
 }
 
 // ------------------------------------------------------------------ update
@@ -139,17 +162,21 @@ void Game::update(double dt) {
 
     updateChat();
     if (!hud_.chatActive) {
-        if (in.wasPressed(GLFW_KEY_L)) renderer_->settings.lighting = !renderer_->settings.lighting;
+        if (in.wasPressed(GLFW_KEY_L)) renderer_->settings.shadows = !renderer_->settings.shadows;
+        if (in.wasPressed(GLFW_KEY_B)) renderer_->settings.bloom = !renderer_->settings.bloom;
         if (in.wasPressed(GLFW_KEY_F)) {
-            renderer_->settings.fog = !renderer_->settings.fog;
+            renderer_->settings.fogOfWar = !renderer_->settings.fogOfWar;
             renderer_->invalidateTileInfo();
         }
         if (in.wasPressed(GLFW_KEY_N)) timeScale_ = timeScale_ == 1 ? 30 : 1;
         if (in.wasPressed(GLFW_KEY_H)) hud_.showStats = !hud_.showStats;
         if (in.wasPressed(GLFW_KEY_F1)) hud_.visible = !hud_.visible;
-        if (in.anyPressed(GLFW_KEY_EQUAL, GLFW_KEY_KP_ADD)) setZoom(opts_.cssZoom + 1);
-        if (in.anyPressed(GLFW_KEY_MINUS, GLFW_KEY_KP_SUBTRACT)) setZoom(opts_.cssZoom - 1);
-        if (const double w = in.consumeWheel(); w != 0) setZoom(opts_.cssZoom + (w > 0 ? 1 : -1));
+        if (in.wasPressed(GLFW_KEY_Q)) yawTarget_ -= PI / 2;
+        if (in.wasPressed(GLFW_KEY_E)) yawTarget_ += PI / 2;
+        if (in.anyPressed(GLFW_KEY_EQUAL, GLFW_KEY_KP_ADD)) distanceTarget_ -= 3;
+        if (in.anyPressed(GLFW_KEY_MINUS, GLFW_KEY_KP_SUBTRACT)) distanceTarget_ += 3;
+        if (const double w = in.consumeWheel(); w != 0) distanceTarget_ -= float(w) * 2;
+        distanceTarget_ = clamp(distanceTarget_, 6.f, 34.f);
         if (in.wasPressed(GLFW_KEY_ESCAPE)) window_.close();
         updatePlayer(dt);
     }
@@ -158,18 +185,29 @@ void Game::update(double dt) {
     for (auto it = bubbles_.begin(); it != bubbles_.end();) it = (it->second.age += dt) > 5 ? bubbles_.erase(it) : std::next(it);
     for (auto& t : texts_) {
         t.age += dt;
-        t.y -= dt * 14;
+        t.y += dt * 0.9;
     }
     std::erase_if(texts_, [](const FloatingText& t) { return t.age > 1.1; });
     particles_.update(float(dt));
+    updateRemoteViews(dt);
 
-    const double k = std::min(1.0, player_.t / MOVE_TIME);
-    camera_.x = damp(camera_.x, (lerp(player_.fromX, player_.x, k) + 0.5) * TILE_SIZE, 10, dt);
-    camera_.y = damp(camera_.y, (lerp(player_.fromY, player_.y, k) + 0.5) * TILE_SIZE, 10, dt);
+    // camera follows the player smoothly
+    double px, py, pz;
+    playerPos(px, py, pz);
+    camera_.tx = damp(camera_.tx, px, 10, dt);
+    camera_.ty = damp(camera_.ty, py + 0.8, 6, dt);
+    camera_.tz = damp(camera_.tz, pz, 10, dt);
+    camera_.yaw = float(damp(camera_.yaw, yawTarget_, 9, dt));
+    camera_.distance = float(damp(camera_.distance, distanceTarget_, 8, dt));
+    // closer = flatter view; steeper when terrain would hide the player (canyons, cliffs)
+    const float basePitch = 0.62f + (camera_.distance - 6) / 28 * 0.42f;
+    float pitch = basePitch;
+    while (pitch < 1.45f && cameraOccluded(pitch)) pitch += 0.06f;
+    camera_.pitch = float(damp(camera_.pitch, std::min(pitch, 1.45f), pitch > camera_.pitch ? 10 : 3, dt));
 
     if ((unloadTimer_ += dt) > 3) {
         unloadTimer_ = 0;
-        world_->unloadFar(chunkOf(player_.x), chunkOf(player_.y), 10);
+        world_->unloadFar(chunkOf(player_.x), chunkOf(player_.z), 8);
     }
     in.endFrame();
 }
@@ -180,7 +218,6 @@ void Game::updateChat() {
         if (in.wasPressed(GLFW_KEY_ENTER)) {
             hud_.chatActive = true;
             hud_.chatInput.clear();
-            in.consumeText();
             in.enabled = false;
         }
         in.consumeText();
@@ -201,9 +238,40 @@ void Game::updateChat() {
     }
 }
 
-const InterpolatedEntity* Game::monsterAt(int x, int y) const {
+void Game::updateRemoteViews(double dt) {
+    for (const auto& [id, e] : remote_) {
+        RemoteView& v = views_[id];
+        const double h = mesher_->standHeight(int(std::lround(e.x)), int(std::lround(e.y)));
+        if (!v.init) {
+            v = {h, e.x, e.y, 0, 0, 0, true};
+        }
+        const double mx = e.x - v.lastX, mz = e.y - v.lastZ;
+        const bool moving = std::abs(mx) + std::abs(mz) > 1e-4;
+        if (moving) v.facing = std::atan2(float(mx), float(mz));
+        v.move = float(damp(v.move, moving ? 1.0 : 0.0, 12, dt));
+        v.walkPhase += float(dt) * 11 * v.move;
+        v.y = damp(v.y, h, 12, dt);
+        v.lastX = e.x;
+        v.lastZ = e.y;
+    }
+    std::erase_if(views_, [&](const auto& kv) { return !remote_.count(kv.first); });
+}
+
+bool Game::cameraOccluded(float pitch) {
+    const double tx = camera_.tx, ty = camera_.ty, tz = camera_.tz;
+    const double cp = std::cos(pitch), d = camera_.distance;
+    const double ex = tx + std::sin(camera_.yaw) * cp * d, ey = ty + std::sin(pitch) * d, ez = tz + std::cos(camera_.yaw) * cp * d;
+    for (double s = 0.08; s < 0.9; s += 0.04) {
+        const double x = lerp(tx, ex, s), y = lerp(ty, ey, s), z = lerp(tz, ez, s);
+        if (std::abs(x - tx) < 1.2 && std::abs(z - tz) < 1.2) continue;  // the player's own surroundings
+        if (mesher_->columnTop(int(std::floor(x)), int(std::floor(z))) > y - 0.2) return true;
+    }
+    return false;
+}
+
+const InterpolatedEntity* Game::monsterAt(int x, int z) const {
     for (const auto& [id, e] : remote_)
-        if (e.kind == EntityKind::Monster && std::lround(e.x) == x && std::lround(e.y) == y) return &e;
+        if (e.kind == EntityKind::Monster && std::lround(e.x) == x && std::lround(e.y) == z) return &e;
     return nullptr;
 }
 
@@ -212,82 +280,112 @@ void Game::updatePlayer(double dt) {
     Player& p = player_;
     p.t += dt;
     p.attackCd -= dt;
-    p.lunge = std::max(0.0, p.lunge - dt * 5);
-    if (p.t < MOVE_TIME) p.anim += dt;
+    p.lunge = std::max(0.0, p.lunge - dt * 4);
+    const bool walking = p.t < MOVE_TIME;
+    p.move = float(damp(p.move, walking ? 1.0 : 0.0, 14, dt));
+    p.walkPhase += float(dt) * 12 * p.move;
+    p.facing = dampAngle(p.facing, std::atan2(float(p.dx), float(p.dz)), 16, dt);
 
     if (p.t >= MOVE_TIME) {
         p.fromX = p.x;
-        p.fromY = p.y;
-        int dx = 0, dy = 0;
-        if (in.anyDown(GLFW_KEY_W, GLFW_KEY_UP)) dy = -1;
-        else if (in.anyDown(GLFW_KEY_S, GLFW_KEY_DOWN)) dy = 1;
-        else if (in.anyDown(GLFW_KEY_A, GLFW_KEY_LEFT)) dx = -1;
-        else if (in.anyDown(GLFW_KEY_D, GLFW_KEY_RIGHT)) dx = 1;
-        if (dx || dy) {
-            p.fx = dx;
-            p.fy = dy;
-            if (dx) p.facing = dx;
-            const int tx = p.x + dx, ty = p.y + dy;
-            if (const InterpolatedEntity* target = monsterAt(tx, ty)) {
+        p.fromZ = p.z;
+        // screen-relative input, mapped through the camera yaw (snapped to 90 degrees)
+        int sx = 0, sy = 0;
+        if (in.anyDown(GLFW_KEY_W, GLFW_KEY_UP)) sy = 1;
+        else if (in.anyDown(GLFW_KEY_S, GLFW_KEY_DOWN)) sy = -1;
+        else if (in.anyDown(GLFW_KEY_A, GLFW_KEY_LEFT)) sx = -1;
+        else if (in.anyDown(GLFW_KEY_D, GLFW_KEY_RIGHT)) sx = 1;
+        if (sx || sy) {
+            const float snapped = std::round(yawTarget_ / (PI / 2)) * (PI / 2);
+            const float fx = -std::sin(snapped), fz = -std::cos(snapped);  // camera forward on the ground
+            const int dx = int(std::lround(fx * float(sy) - fz * float(sx)));
+            const int dz = int(std::lround(fz * float(sy) + fx * float(sx)));
+            p.dx = dx;
+            p.dz = dz;
+            const int tx = p.x + dx, tz = p.z + dz;
+            if (const InterpolatedEntity* target = monsterAt(tx, tz)) {
                 if (p.attackCd <= 0) {  // roguelike bump attack
                     p.attackCd = 0.35;
                     p.lunge = 1;
                     conn_.send(msg::Attack{target->id});
                 }
-            } else if (!world_->isSolid(tx, ty)) {
+            } else if (!world_->isSolid(tx, tz) &&
+                       std::abs(mesher_->standHeight(tx, tz) - mesher_->standHeight(p.x, p.z)) <= 1.01f) {
                 p.x = tx;
-                p.y = ty;
+                p.z = tz;
                 p.t = 0;
-                conn_.send(msg::Move{tx, ty, p.facing});  // client-side prediction
+                conn_.send(msg::Move{tx, tz, dx != 0 ? dx : 1});  // client-side prediction
                 recomputeFov();
-                if (fx_.chance(0.5)) dust((p.fromX + 0.5) * TILE_SIZE, (p.fromY + 0.9) * TILE_SIZE);
+                if (fx_.chance(0.6)) {
+                    for (int i = 0; i < 3; ++i) {
+                        Particle3DSpec s;
+                        s.x = p.fromX + 0.5 + (fx_.next() - 0.5) * 0.3;
+                        s.z = p.fromZ + 0.5 + (fx_.next() - 0.5) * 0.3;
+                        s.y = mesher_->standHeight(p.fromX, p.fromZ) + 0.05;
+                        s.vx = float(fx_.next() - 0.5) * 0.6f;
+                        s.vz = float(fx_.next() - 0.5) * 0.6f;
+                        s.vy = 0.5f;
+                        s.life = 0.5f;
+                        s.size = 0.16f;
+                        s.grow = 2;
+                        s.drag = 2;
+                        s.r = 190;
+                        s.g = 175;
+                        s.b = 150;
+                        particles_.emit(s);
+                    }
+                }
             }
         }
     }
-    if (in.anyPressed(GLFW_KEY_SPACE, GLFW_KEY_E)) dig();
+    if (in.wasPressed(GLFW_KEY_SPACE)) dig();
     if (in.wasPressed(GLFW_KEY_T)) placeTorch();
 }
 
-void Game::changeTile(int x, int y, uint8_t tile) {
-    world_->setTile(x, y, tile);  // predicted; the server echoes the authoritative change
-    conn_.send(msg::SetTile{x, y, tile});
+void Game::changeTile(int x, int z, uint8_t tile) {
+    world_->setTile(x, z, tile);  // predicted; the server echoes the authoritative change
+    conn_.send(msg::SetTile{x, z, tile});
     recomputeFov();
 }
 
 void Game::dig() {
-    const int x = player_.x + player_.fx, y = player_.y + player_.fy;
-    const uint8_t t = world_->getTile(x, y);
+    const int x = player_.x + player_.dx, z = player_.z + player_.dz;
+    const uint8_t t = world_->getTile(x, z);
     uint8_t next;
     if (t == T.ROCK_WALL || t == T.CRYSTAL || t == T.BONES) next = T.ROCK_FLOOR;
     else if (t == T.STONE_WALL || t == T.WALL_TORCH) next = T.STONE_FLOOR;
     else if (t == T.TREE || t == T.PINE || t == T.TALL_GRASS || t == T.FLOWERS) next = T.GRASS;
     else if (t == T.TORCH) next = T.DIRT;
     else return;
-    changeTile(x, y, next);
-    if (t == T.TREE || t == T.PINE) burst((x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE, 70, 140, 60, 14);
-    else if (t == T.CRYSTAL) burst((x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE, 90, 216, 255, 14);
-    else burst((x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE, 140, 130, 120, 14);
+    const double top = mesher_->columnTop(x, z);
+    changeTile(x, z, next);
+    player_.lunge = 1;
+    if (t == T.TREE || t == T.PINE) burst(x + 0.5, top + 1.2, z + 0.5, 70, 140, 60, 20);
+    else if (t == T.CRYSTAL) burst(x + 0.5, top + 0.5, z + 0.5, 90, 216, 255, 20);
+    else burst(x + 0.5, top - 0.5, z + 0.5, 140, 130, 120, 20);
 }
 
 void Game::placeTorch() {
-    const int x = player_.x + player_.fx, y = player_.y + player_.fy;
-    const uint8_t t = world_->getTile(x, y);
+    const int x = player_.x + player_.dx, z = player_.z + player_.dz;
+    const uint8_t t = world_->getTile(x, z);
     if (registry_.solid[t] || registry_.get(t).liquid) return;
-    changeTile(x, y, T.TORCH);
+    changeTile(x, z, T.TORCH);
 }
 
-void Game::burst(double x, double y, uint8_t r, uint8_t g, uint8_t b, int n) {
+void Game::burst(double x, double y, double z, uint8_t r, uint8_t g, uint8_t b, int n) {
     for (int i = 0; i < n; ++i) {
-        const double a = fx_.next() * 6.283185307179586, s = 20 + fx_.next() * 50;
-        ParticleSpec p;
+        const double a = fx_.next() * 2 * PI, s = 1 + fx_.next() * 2.5;
+        Particle3DSpec p;
         p.x = x;
         p.y = y;
+        p.z = z;
         p.vx = float(std::cos(a) * s);
-        p.vy = float(std::sin(a) * s - 20);
-        p.gravity = 120;
-        p.drag = 3;
-        p.life = float(0.4 + fx_.next() * 0.4);
-        p.size = float(2 + fx_.next() * 2);
+        p.vz = float(std::sin(a) * s);
+        p.vy = float(1.5 + fx_.next() * 2.5);
+        p.gravity = 9;
+        p.drag = 1.5f;
+        p.life = float(0.5 + fx_.next() * 0.4);
+        p.size = float(0.08 + fx_.next() * 0.08);
         p.r = r;
         p.g = g;
         p.b = b;
@@ -295,46 +393,37 @@ void Game::burst(double x, double y, uint8_t r, uint8_t g, uint8_t b, int n) {
     }
 }
 
-void Game::dust(double x, double y) {
-    for (int i = 0; i < 3; ++i) {
-        ParticleSpec p;
-        p.x = x + (fx_.next() - 0.5) * 6;
-        p.y = y;
-        p.vx = float((fx_.next() - 0.5) * 10);
-        p.vy = -8;
-        p.life = 0.45f;
-        p.size = 3;
-        p.grow = 1.8f;
-        p.drag = 2;
-        p.r = 190;
-        p.g = 175;
-        p.b = 150;
-        particles_.emit(p);
-    }
-}
-
 // ------------------------------------------------------------------ render
-
-Game::Sky Game::sky() const {
-    const double t = std::fmod(std::fmod((clock_ + dayOffset_) / DAY_LENGTH, 1.0) + 1.0, 1.0);  // 0 midnight, 0.5 noon
-    const double sun = -std::cos(t * 6.283185307179586);
-    const double daylight = smoothstep(-0.3, 0.35, sun);
-    const double dusk = std::max(0.0, 1 - std::abs(sun) * 3.5);
-    const double night[3] = {0.07, 0.09, 0.2}, day[3] = {1.0, 0.98, 0.94};
-    std::array<float, 3> amb{};
-    for (int i = 0; i < 3; ++i) amb[size_t(i)] = float(lerp(night[i], day[i], daylight));
-    amb[0] += float(dusk * 0.22);
-    amb[1] += float(dusk * 0.06);
-    amb[2] -= float(dusk * 0.04);
-    return {daylight, amb, t * 24};
-}
 
 bool Game::visibleEntity(const InterpolatedEntity& e) const { return fov_.isVisible(int(std::lround(e.x)), int(std::lround(e.y))); }
 
-void Game::playerPixel(double& px, double& py) const {
-    const double k = std::min(1.0, player_.t / MOVE_TIME);
-    px = (lerp(player_.fromX, player_.x, k) + 0.5) * TILE_SIZE;
-    py = (lerp(player_.fromY, player_.y, k) + 0.5) * TILE_SIZE;
+double Game::timeOfDay() const { return std::fmod(std::fmod((clock_ + dayOffset_) / DAY_LENGTH, 1.0) + 1.0, 1.0); }
+
+Environment Game::environment(double& daylightOut) const {
+    const double t = timeOfDay();  // 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset
+    const float theta = float((t - 0.25) * 2 * PI);
+    const float elev = std::sin(theta);
+    const float daylight = float(smoothstep(-0.12, 0.25, elev));
+    const float dusk = std::max(0.f, 1 - std::abs(elev) * 4.5f);
+    daylightOut = daylight;
+    Environment env;
+    if (elev > -0.02f) {
+        env.sunDir = normalize({std::cos(theta) * 0.75f, std::max(elev, 0.06f), 0.45f});
+        const Vec3 low{1.9f, 0.95f, 0.45f}, high{1.95f, 1.85f, 1.65f};
+        env.sunColor = mix3(low, high, float(smoothstep(0.0, 0.45, elev))) * float(smoothstep(-0.02, 0.1, elev));
+    } else {
+        env.isMoon = true;
+        env.sunDir = normalize({-std::cos(theta) * 0.75f, std::max(-elev, 0.15f), 0.3f});
+        env.sunColor = Vec3{0.15f, 0.2f, 0.34f} * float(smoothstep(0.0, 0.25, -elev));
+    }
+    env.ambientSky = mix3({0.03f, 0.04f, 0.09f}, {0.3f, 0.36f, 0.5f}, daylight);
+    env.ambientGround = mix3({0.01f, 0.012f, 0.02f}, {0.16f, 0.14f, 0.11f}, daylight);
+    env.zenith = mix3({0.008f, 0.012f, 0.035f}, {0.16f, 0.36f, 0.82f}, daylight);
+    env.horizon = mix3({0.025f, 0.035f, 0.07f}, {0.6f, 0.74f, 0.94f}, daylight) + Vec3{0.75f, 0.32f, 0.08f} * dusk;
+    env.stars = 1 - daylight;
+    env.fogDensity = 0.012f;
+    env.exposure = 0.85f + (1 - daylight) * 0.25f;
+    return env;
 }
 
 int Game::uiScale() const { return std::max(2, int(std::lround(2 * window_.pixelRatio()))); }
@@ -342,188 +431,174 @@ int Game::uiScale() const { return std::max(2, int(std::lround(2 * window_.pixel
 void Game::render(double frameDt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
-    const Sky s = sky();
-    renderer_->settings.ambientSky = s.ambient;
-    const double night = 1 - s.daylight;
-    double px, py;
-    playerPixel(px, py);
+    double daylight;
+    const Environment env = environment(daylight);
+    const float night = float(1 - daylight);
+    double px, py, pz;
+    playerPos(px, py, pz);
+    const float time = float(std::fmod(clock_, 3600.0));
 
+    // ---- entities as voxel boxes + their lights
+    boxes_.clear();
     lights_.clear();
-    // the hero's lantern only matters at night or underground
-    const double lantern = std::max(night, world_->roofAt(player_.x, player_.y) / 255.0);
-    if (lantern > 0.05) {
-        PlacedLight l;
+    const bool underground = world_->roofAt(player_.x, player_.z) > 64;
+    const float lantern = std::max(night, underground ? 1.f : 0.f);
+    if (lantern > 0.05f) {
+        Light3D l;
         l.x = px;
-        l.y = py - 4;
+        l.y = py + 1.6;
+        l.z = pz;
         l.color = 0xffd8a8;
-        l.radius = float(4 + lantern * 4);
-        l.intensity = float(lantern * 1.05);
-        l.flicker = 0.5f;
+        l.radius = 5 + lantern * 3;
+        l.intensity = 0.9f * lantern;
+        l.flicker = 0.3f;
+        l.shadows = false;
         lights_.push_back(l);
     }
+    Pose me{px, py, pz, player_.facing, player_.walkPhase, player_.move, float(player_.lunge), time, flash_.count(playerId_) > 0, false};
+    addHumanoid(boxes_, heroPalette(), me);
     for (const auto& [id, e] : remote_) {
         if (!visibleEntity(e)) continue;
-        PlacedLight l;
-        l.x = (e.x + 0.5) * TILE_SIZE;
-        l.y = (e.y + 0.5) * TILE_SIZE;
-        if (e.kind == EntityKind::Player && night > 0.25) {
-            l.y -= 4;
-            l.color = 0xffb070;
-            l.radius = 6;
-            l.intensity = float(night * 0.9);
-            l.flicker = 1;
-            lights_.push_back(l);
+        const RemoteView& v = views_[id];
+        Pose pose{e.x + 0.5, v.y, e.y + 0.5, v.facing, v.walkPhase, v.move, 0, time + float(id), flash_.count(id) > 0, false};
+        if (e.kind == EntityKind::Player) {
+            pose.torch = night > 0.3f;
+            int variant = 0;
+            std::sscanf(e.sprite.c_str(), "adventurer%d", &variant);
+            addHumanoid(boxes_, adventurers_[size_t(std::clamp(variant, 0, ADVENTURER_VARIANTS - 1))], pose);
+            if (pose.torch) {
+                Light3D l;
+                l.x = pose.x;
+                l.y = pose.y + 1.5;
+                l.z = pose.z;
+                l.color = 0xffb070;
+                l.radius = 6;
+                l.intensity = 1.2f * night;
+                l.flicker = 1;
+                lights_.push_back(l);
+            }
         } else if (e.sprite == "slime") {
-            l.color = ((e.tint & 255) << 16) | (((e.tint >> 8) & 255) << 8) | ((e.tint >> 16) & 255);
+            const uint32_t c = ((e.tint & 255) << 16) | (((e.tint >> 8) & 255) << 8) | ((e.tint >> 16) & 255);
+            addSlime(boxes_, c, pose);
+            Light3D l;
+            l.x = pose.x;
+            l.y = pose.y + 0.5;
+            l.z = pose.z;
+            l.color = c;
             l.radius = 2.5f;
-            l.intensity = 0.6f;
+            l.intensity = 0.7f;
             l.shadows = false;
             lights_.push_back(l);
+        } else if (e.sprite == "bat") {
+            addBat(boxes_, pose);
+        } else {
+            addHumanoid(boxes_, skeletonPalette(), pose);
         }
     }
+    const int fx = player_.x + player_.dx, fz = player_.z + player_.dz;
+    addTileCursor(boxes_, fx, fz, mesher_->standHeight(fx, fz), 0.4f + 0.3f * std::sin(time * 6));
 
     // embers rising from visible torches
     tileLights_.clear();
-    renderer_->tilemap().collectLights(camera_, tileLights_);
-    for (const PlacedLight& l : tileLights_) {
-        if (l.flicker != 1 || fx_.next() > frameDt * 4) continue;
-        if (!fov_.isVisible(int(std::floor(l.x / TILE_SIZE)), int(std::floor(l.y / TILE_SIZE)))) continue;
-        ParticleSpec p;
-        p.x = l.x + (fx_.next() - 0.5) * 4;
-        p.y = l.y - 4;
-        p.vx = float((fx_.next() - 0.5) * 8);
-        p.vy = float(-14 - fx_.next() * 10);
-        p.life = float(1 + fx_.next());
-        p.size = 1.5f;
-        p.r = 255;
-        p.g = 170;
-        p.b = 70;
-        p.additive = true;
-        particles_.emit(p);
+    renderer_->collectTileLights(px, pz, 24, tileLights_);
+    for (const Light3D& l : tileLights_) {
+        if (l.flicker < 0.99f || fx_.next() > frameDt * 5) continue;
+        if (!fov_.isVisible(int(std::floor(l.x)), int(std::floor(l.z)))) continue;
+        Particle3DSpec s;
+        s.x = l.x + (fx_.next() - 0.5) * 0.15;
+        s.y = l.y - 0.1;
+        s.z = l.z + (fx_.next() - 0.5) * 0.15;
+        s.vx = float(fx_.next() - 0.5) * 0.3f;
+        s.vz = float(fx_.next() - 0.5) * 0.3f;
+        s.vy = float(0.6 + fx_.next() * 0.6);
+        s.life = float(1 + fx_.next());
+        s.size = 0.06f;
+        s.r = 255;
+        s.g = 160;
+        s.b = 60;
+        s.additive = true;
+        particles_.emit(s);
     }
+    particleInstances_.clear();
+    particles_.collect(particleInstances_);
 
-    renderer_->render(camera_, w, h, float(std::fmod(clock_, 3600.0)), lights_,
-                      {[&](SpriteBatch& b) { drawEntities(b, px, py); }, [&](SpriteBatch& b) { drawWorldOverlay(b, px, py); }});
+    renderer_->render(camera_, w, h, time, env, lights_, boxes_, particleInstances_, px, py, pz);
 
-    // screen-space UI
+    // ---- screen-space UI
     uiCamera_.zoom = 1;
     uiCamera_.x = w / 2.0;
     uiCamera_.y = h / 2.0;
     uiCamera_.prepare(w, h);
-    SpriteBatch& batch = renderer_->batch();
-    batch.begin(uiCamera_);
-    drawScreenUi(batch, px, py);
-
+    batch_->begin(uiCamera_);
+    drawScreenUi(*batch_, px, py, pz);
     if ((mapTimer_ -= frameDt) <= 0) {
         mapTimer_ = 0.3;
-        std::vector<MapDot> dots = {{player_.x, player_.y, 0xffffffffu}};
+        std::vector<MapDot> dots = {{player_.x, player_.z, 0xffffffffu}};
         for (const auto& [id, e] : remote_)
             if (visibleEntity(e))
                 dots.push_back({int(std::lround(e.x)), int(std::lround(e.y)), e.kind == EntityKind::Monster ? packColor(255, 80, 80) : packColor(90, 216, 255)});
-        hud_.updateMinimap(*world_, fov_, player_.x, player_.y, mapColors_, dots);
-        const int hh = int(s.hours), mm = int((s.hours - hh) * 60);
+        hud_.updateMinimap(*world_, fov_, player_.x, player_.z, mapColors_, dots);
+        const double hours = timeOfDay() * 24;
+        const int hh = int(hours), mm = int((hours - hh) * 60);
+        const Render3DStats& st = renderer_->stats();
         hud_.setStats({
-            fmt("%d DRAW CALLS · %d INSTANZEN", gpuStats.drawCalls, gpuStats.instances),
-            fmt("CHUNKS %zu · MESHES %zu · LICHTER %zu", world_->loadedChunks(), renderer_->tilemap().meshCount(), renderer_->lightCount()),
-            fmt("ENTITIES %zu · PARTIKEL %zu", remote_.size() + 1, particles_.count()),
-            fmt("POS %d,%d · ZOOM %dX · SEED %u", player_.x, player_.y, camera_.zoom, opts_.seed),
+            fmt("%d DRAW CALLS · %zuK DREIECKE", gpuStats.drawCalls, st.triangles / 1000),
+            fmt("CHUNKS %d/%zu · NEU %d · LICHTER %d", st.chunksDrawn, st.meshes, st.chunksBuilt, st.lights),
+            fmt("ENTITIES %zu · BOXEN %zu · PARTIKEL %zu", remote_.size() + 1, boxes_.size(), particles_.count()),
+            fmt("POS %d,%d · SEED %u", player_.x, player_.z, opts_.seed),
             fmt("ZEIT %02d:%02d%s · PING ~%d MS", hh, mm, timeScale_ > 1 ? " (ZEITRAFFER)" : "", conn_.pingMs()),
             fmt("HP %d/%d", player_.hp, player_.maxHp),
         });
     }
-    hud_.draw(batch, font_, renderer_->atlasTexture(), atlas_.uvOf("white"), w, h, uiScale());
-    batch.end();
+    hud_.draw(*batch_, font_, *uiAtlas_, atlas_.uvOf("white"), w, h, uiScale());
+    batch_->end();
 }
 
-void Game::drawEntities(SpriteBatch& batch, double px, double py) {
-    struct D {
-        double x, y;
-        const std::string* sprite;
-        int frame, facing;
-        uint32_t tint;
-        int id;
-        double hover;
-    };
-    static const std::string hero = "hero";
-    std::vector<D> list;
-    const double lunge = std::sin(player_.lunge * 3.141592653589793) * 4;
-    list.push_back({px + player_.fx * lunge, py + player_.fy * lunge, &hero, player_.t < MOVE_TIME ? int(player_.anim * 8) % 2 : 0,
-                    player_.facing, 0xffffffffu, playerId_, 0});
-    for (const auto& [id, e] : remote_) {
-        if (!visibleEntity(e)) continue;
-        const bool bat = e.sprite == "bat", slime = e.sprite == "slime";
-        const double t = clock_ + e.id;
-        const int frame = bat ? int(t * 8) % 2 : (e.moving || slime) ? int(t * (slime ? 3 : 7)) % 2 : 0;
-        list.push_back({(e.x + 0.5) * TILE_SIZE, (e.y + 0.5) * TILE_SIZE, &e.sprite, frame, e.facing, e.tint, e.id,
-                        bat ? 5 + std::sin(t * 5) * 2 : 0});
-    }
-    std::sort(list.begin(), list.end(), [](const D& a, const D& b) { return a.y < b.y; });
-    const Texture& tex = renderer_->atlasTexture();
-    const UvRect shadow = atlas_.uvOf("shadow");
-    for (const D& d : list) batch.draw(tex, d.x, d.y, TILE_SIZE, TILE_SIZE, shadow, d.hover > 0 ? 0x80ffffffu : 0xffffffffu);
-    for (const D& d : list) {
-        auto f = flash_.find(d.id);
-        const uint32_t tint = f != flash_.end() ? packColor(255, 90, 90) : d.tint;
-        batch.draw(tex, d.x, d.y - d.hover, float(TILE_SIZE * (d.facing < 0 ? -1 : 1)), TILE_SIZE, atlas_.uvOf(*d.sprite, d.frame), tint);
-    }
-    particles_.draw(batch, tex, atlas_.uvOf("spark"));
-}
-
-void Game::drawWorldOverlay(SpriteBatch& batch, double px, double py) {
-    const Texture& tex = renderer_->atlasTexture();
+void Game::drawScreenUi(SpriteBatch& batch, double px, double py, double pz) {
+    const float s = std::max(1.f, std::round(float(uiScale()) * 0.75f));
     const UvRect white = atlas_.uvOf("white");
-    const int fx = player_.x + player_.fx, fy = player_.y + player_.fy;
-    const double pulse = 0.35 + 0.2 * std::sin(clock_ * 6);
-    batch.draw(tex, (fx + 0.5) * TILE_SIZE, (fy + 0.5) * TILE_SIZE, TILE_SIZE, TILE_SIZE, atlas_.uvOf("cursor"), withAlpha(0xffffffffu, pulse));
-
-    auto bar = [&](double x, double y, int hp, int maxHp) {
+    auto toScreen = [&](double x, double y, double z, double& sx, double& sy) { return camera_.worldToScreen(x, y, z, sx, sy); };
+    auto label = [&](const std::string& text, double sx, double sy, uint32_t color) {
+        font_.draw(batch, text, std::round(sx), std::round(sy), s, color, Align::Center);
+    };
+    auto bar = [&](double sx, double sy, int hp, int maxHp) {
         const double k = clamp(double(hp) / maxHp, 0.0, 1.0);
-        batch.draw(tex, x, y, 16, 3, white, 0xb0000000u);
+        const float bw = 22 * s, bh = 3 * s;
+        batch.draw(*uiAtlas_, sx, sy, bw + 2 * s, bh + 2 * s, white, 0xc0000000u);
         const uint32_t col = k > 0.5 ? packColor(90, 210, 90) : k > 0.25 ? packColor(230, 190, 60) : packColor(230, 60, 60);
-        batch.draw(tex, x - 14 * (1 - k) / 2, y, float(14 * k), 1.6f, white, col);
+        batch.draw(*uiAtlas_, sx - bw * (1 - k) / 2, sy, float(bw * k), bh, white, col);
     };
-    batch.pixelSnap = false;
-    for (const auto& [id, e] : remote_) {
-        if (!visibleEntity(e) || (e.hp >= e.maxHp && e.kind != EntityKind::Monster)) continue;
-        const double top = e.y * TILE_SIZE - (e.sprite == "bat" ? 6 : 0);
-        bar((e.x + 0.5) * TILE_SIZE, top - (e.kind == EntityKind::Player ? 10 : 2), e.hp, e.maxHp);
-    }
-    if (player_.hp < player_.maxHp) bar(px, py - TILE_SIZE / 2.0 - 10, player_.hp, player_.maxHp);
-    batch.pixelSnap = true;
-}
-
-void Game::drawScreenUi(SpriteBatch& batch, double px, double py) {
-    const float tagScale = std::max(1.f, std::round(float(uiScale()) * 0.75f));  // a bit smaller than HUD text
-    const Texture& tex = renderer_->atlasTexture();
-    const UvRect white = atlas_.uvOf("white");
-    auto label = [&](const std::string& text, double wx, double wy, uint32_t color) {
-        double sx, sy;
-        camera_.worldToScreen(wx, wy, sx, sy);
-        font_.draw(batch, text, std::round(sx), std::round(sy - PixelFont::GLYPH_H * tagScale), tagScale, color, Align::Center);
-    };
-    auto bubble = [&](const std::string& text, double wx, double wy) {
+    auto bubble = [&](const std::string& text, double sx, double sy) {
         const std::string shown = text.size() > 36 ? text.substr(0, 34) + ".." : text;
-        double sx, sy;
-        camera_.worldToScreen(wx, wy, sx, sy);
-        const float tw = font_.measure(shown, tagScale), th = PixelFont::GLYPH_H * tagScale;
-        const double by = std::round(sy - th * 2.6);
-        batch.draw(tex, sx, by + th / 2, tw + 8 * tagScale, th + 6 * tagScale, white, packColor(250, 248, 235, 230));
-        font_.draw(batch, shown, std::round(sx), by, tagScale, packColor(30, 28, 40), Align::Center, 0);
+        const float tw = font_.measure(shown, s), th = PixelFont::GLYPH_H * s;
+        batch.draw(*uiAtlas_, sx, sy + th / 2, tw + 8 * s, th + 6 * s, white, packColor(250, 248, 235, 230));
+        font_.draw(batch, shown, std::round(sx), std::round(sy), s, packColor(30, 28, 40), Align::Center, 0);
     };
 
     for (const auto& [id, e] : remote_) {
         if (!visibleEntity(e)) continue;
-        const double x = (e.x + 0.5) * TILE_SIZE, top = e.y * TILE_SIZE - (e.sprite == "bat" ? 6 : 0);
-        if (e.kind == EntityKind::Player) label(e.name, x, top - 4, packColor(150, 220, 255));
-        if (auto b = bubbles_.find(id); b != bubbles_.end()) bubble(b->second.text, x, top - 4);
-    }
-    label(player_.name, px, py - TILE_SIZE / 2.0 - 4, packColor(255, 240, 180));
-    if (auto b = bubbles_.find(playerId_); b != bubbles_.end()) bubble(b->second.text, px, py - TILE_SIZE / 2.0 - 4);
-    for (const FloatingText& t : texts_) {
-        const double a = clamp(1.4 - t.age * 1.3, 0.0, 1.0);
+        const RemoteView& v = views_[id];
+        const double headY = v.y + (e.sprite == "slime" ? 0.8 : e.sprite == "bat" ? 1.5 : 1.85);
         double sx, sy;
-        camera_.worldToScreen(t.x, t.y, sx, sy);
-        font_.draw(batch, t.text, std::round(sx), std::round(sy), tagScale + 1, withAlpha(hexToPacked(t.color), a), Align::Center,
+        if (!toScreen(e.x + 0.5, headY, e.y + 0.5, sx, sy)) continue;
+        double yOff = 0;
+        if (e.kind == EntityKind::Player) {
+            label(e.name, sx, sy - 13 * s, packColor(150, 220, 255));
+            yOff = 13 * s;
+        }
+        if (e.hp < e.maxHp || e.kind == EntityKind::Monster) bar(sx, sy - 2 * s, e.hp, e.maxHp);
+        if (auto b = bubbles_.find(id); b != bubbles_.end()) bubble(b->second.text, sx, sy - 12 * s - yOff);
+    }
+    double sx, sy;
+    if (toScreen(px, py + 1.85, pz, sx, sy)) {
+        label(player_.name, sx, sy - 13 * s, packColor(255, 240, 180));
+        if (player_.hp < player_.maxHp) bar(sx, sy - 2 * s, player_.hp, player_.maxHp);
+        if (auto b = bubbles_.find(playerId_); b != bubbles_.end()) bubble(b->second.text, sx, sy - 25 * s);
+    }
+    for (const FloatingText& t : texts_) {
+        if (!toScreen(t.x, t.y, t.z, sx, sy)) continue;
+        const double a = clamp(1.4 - t.age * 1.3, 0.0, 1.0);
+        font_.draw(batch, t.text, std::round(sx), std::round(sy), s + 1, withAlpha(hexToPacked(t.color), a), Align::Center,
                    withAlpha(0xff000000u, a));
     }
 }

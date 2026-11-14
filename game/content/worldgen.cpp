@@ -21,7 +21,22 @@ double OverworldGenerator::elevationAt(int x, int y) const {
     return elevation_.fbm(x / 230.0, y / 230.0, 5) * 1.1 + detail_.noise2(x / 21.0, y / 21.0) * 0.07;
 }
 
+namespace {
+/** Terraced ground level: 0 at the shore, up to 4 on hills, 5..10 on mountain plateaus. */
+uint8_t terrainHeight(double e) {
+    if (e < BEACH) return 0;
+    if (e <= MOUNTAIN) return uint8_t(std::clamp(int((e - BEACH) / 0.1), 0, 4));
+    return uint8_t(5 + std::min(5, int((e - MOUNTAIN) / 0.05)));
+}
+}  // namespace
+
 OverworldGenerator::Cell OverworldGenerator::baseTile(int x, int y) const {
+    Cell c = baseTileNoHeight(x, y);
+    c.height = terrainHeight(elevationAt(x, y));
+    return c;
+}
+
+OverworldGenerator::Cell OverworldGenerator::baseTileNoHeight(int x, int y) const {
     const double e = elevationAt(x, y);
     const double h = hashToFloat(hash2(seed_, x, y));
     if (e < DEEP) return {T.DEEP_WATER, 0};
@@ -59,6 +74,7 @@ void OverworldGenerator::generate(Chunk& chunk) const {
             const Cell c = baseTile(chunk.tileX() + lx, chunk.tileY() + ly);
             chunk.tiles[Chunk::index(lx, ly)] = c.tile;
             chunk.roof[Chunk::index(lx, ly)] = c.roof;
+            chunk.height[Chunk::index(lx, ly)] = c.height;
         }
     Rng rng(hash2(seed_ ^ 0xbeefu, chunk.cx, chunk.cy));
     if (rng.chance(0.16)) placeRuin(chunk, rng);
@@ -73,6 +89,13 @@ void OverworldGenerator::placeRuin(Chunk& chunk, Rng& rng) const {
     for (int y = y0 - 1; y <= y0 + h; ++y)
         for (int x = x0 - 1; x <= x0 + w; ++x)
             if (!isLand(chunk.get(x, y))) return;
+
+    // ruins stand on a flattened plot
+    uint8_t level = 255;
+    for (int y = y0; y < y0 + h; ++y)
+        for (int x = x0; x < x0 + w; ++x) level = std::min(level, chunk.height[size_t(Chunk::index(x, y))]);
+    for (int y = y0 - 1; y <= y0 + h; ++y)
+        for (int x = x0 - 1; x <= x0 + w; ++x) chunk.height[size_t(Chunk::index(x, y))] = level;
 
     const int doorX = x0 + rng.intRange(2, w - 3);
     for (int y = y0; y < y0 + h; ++y)

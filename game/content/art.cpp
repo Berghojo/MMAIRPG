@@ -29,14 +29,6 @@ void flame(Painter& p, int cx, int top, int frame) {
     p.set(cx - 1 + sway * 3, top + 1, 0xc84010);
 }
 
-enum class Weapon { None, Sword, Staff, Axe };
-
-struct Palette {
-    uint32_t skin, hair, tunic, tunicDark, belt, pants, boots;
-    Weapon weapon = Weapon::None;
-    uint32_t eyes = 0x1c1a24;
-};
-
 void humanoid(Painter& p, const Palette& pal, int frame) {
     // head
     p.rect(6, 1, 4, 1, pal.hair);
@@ -122,6 +114,23 @@ void bricks(Painter& p, Rng& rng) {
 }
 
 }  // namespace
+
+Palette heroPalette() { return {0xf0c8a0, 0x6a3a1c, 0x2f62c8, 0x244c9c, 0x5a3a1c, 0x3a3a48, 0x2a2020, Weapon::Sword}; }
+
+Palette skeletonPalette() {
+    return {0xe8e4d8, 0xe8e4d8, 0xd8d4c8, 0xb8b4a8, 0x8a8478, 0xc8c4b8, 0xa8a498, Weapon::Axe, 0xff3a2a};
+}
+
+Palette adventurerPalette(uint32_t seed, int i) {
+    static const uint32_t skins[] = {0xf0c8a0, 0xd8a47c, 0xa8724c, 0x7a5034};
+    static const uint32_t hairs[] = {0x2a1a10, 0x6a3a1c, 0xd8b048, 0xa83a1a, 0xe8e8e8, 0x3a2a4a};
+    static const Weapon weapons[] = {Weapon::Sword, Weapon::Staff, Weapon::Axe};
+    Rng prng(seed * 31u + uint32_t(i) * 977u);
+    const uint32_t tunic = hsl(std::fmod(double(i) / ADVENTURER_VARIANTS + prng.next() * 0.05, 1.0), 0.55, 0.45);
+    const uint32_t skin = prng.pick(skins), hair = prng.pick(hairs);
+    const uint32_t pants = hsl(prng.next(), 0.2, 0.3);
+    return {skin, hair, tunic, shade(tunic, 0.75), 0x4a3018, pants, 0x2a2020, prng.pick(weapons)};
+}
 
 SpriteAtlas buildAtlas(uint32_t seed) {
     SpriteAtlas atlas(512, 16, seed);
@@ -318,23 +327,53 @@ SpriteAtlas buildAtlas(uint32_t seed) {
         p.set(13, 10, 0xe8e0d0);
     });
 
-    // ----------------------------------------------------------------- entities
-    const Palette hero{0xf0c8a0, 0x6a3a1c, 0x2f62c8, 0x244c9c, 0x5a3a1c, 0x3a3a48, 0x2a2020, Weapon::Sword};
-    atlas.add("hero", 2, [hero](Painter& p, int f, Rng&) { humanoid(p, hero, f); });
+    // ------------------------------------------------------------ 3D materials
+    atlas.add("grass_side", 2, [](Painter& p, int, Rng& rng) {
+        noisy(p, 0x80603e, 0.18, rng);
+        for (int i = 0; i < 4; ++i) p.set(rng.intRange(0, 15), rng.intRange(6, 15), 0x5e4630);
+        for (int x = 0; x < 16; ++x) {
+            const int depth = 3 + int(pn(x, 0, 21) * 3);
+            for (int y = 0; y < depth; ++y) p.set(x, y, shade(y == depth - 1 ? 0x3d7330 : 0x4f8f3c, 1 + (rng.next() - 0.5) * 0.15));
+        }
+    });
+    atlas.add("log", 1, [](Painter& p, int, Rng& rng) {
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x) {
+                const double stripe = (x % 4 == 0) ? 0.78 : (x % 4 == 2 ? 1.08 : 1.0);
+                p.set(x, y, shade(0x6a4526, stripe * (1 + (rng.next() - 0.5) * 0.12)));
+            }
+        for (int i = 0; i < 3; ++i) p.rect(rng.intRange(1, 13), rng.intRange(0, 13), 2, 2, 0x4a2e18);
+    });
+    atlas.add("leaves", 2, [](Painter& p, int f, Rng& rng) {
+        const uint32_t base = f == 0 ? 0x3a8a3a : 0x5a8a2a;
+        noisy(p, base, 0.22, rng);
+        for (int i = 0; i < 18; ++i) p.set(rng.intRange(0, 15), rng.intRange(0, 15), shade(base, 0.6));
+        for (int i = 0; i < 12; ++i) p.set(rng.intRange(0, 15), rng.intRange(0, 15), shade(base, 1.35));
+    });
+    atlas.add("pine_leaves", 1, [](Painter& p, int, Rng& rng) {
+        noisy(p, 0x2d6a45, 0.2, rng);
+        for (int y = 1; y < 16; y += 3)
+            for (int x = 0; x < 16; ++x)
+                if ((x + y) % 4 == 0) p.set(x, y, 0x1f4a30);
+    });
+    atlas.add("flame", 2, [](Painter& p, int f, Rng&) {
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x) {
+                const double v = pn(x, y + f * 5, 41) * 0.6 + (1 - y / 16.0) * 0.5;
+                p.set(x, y, v > 0.75 ? 0xfff0a8 : v > 0.5 ? 0xffb238 : 0xf0761c);
+            }
+    });
 
-    static const uint32_t skins[] = {0xf0c8a0, 0xd8a47c, 0xa8724c, 0x7a5034};
-    static const uint32_t hairs[] = {0x2a1a10, 0x6a3a1c, 0xd8b048, 0xa83a1a, 0xe8e8e8, 0x3a2a4a};
-    static const Weapon weapons[] = {Weapon::Sword, Weapon::Staff, Weapon::Axe};
+    // ----------------------------------------------------------------- entities
+    const Palette hero = heroPalette();
+    atlas.add("hero", 2, [hero](Painter& p, int f, Rng&) { humanoid(p, hero, f); });
     for (int i = 0; i < ADVENTURER_VARIANTS; ++i) {
-        Rng prng(seed * 31u + uint32_t(i) * 977u);
-        const uint32_t tunic = hsl(std::fmod(double(i) / ADVENTURER_VARIANTS + prng.next() * 0.05, 1.0), 0.55, 0.45);
-        Palette pal{prng.pick(skins), prng.pick(hairs), tunic, shade(tunic, 0.75), 0x4a3018,
-                    hsl(prng.next(), 0.2, 0.3), 0x2a2020, prng.pick(weapons)};
+        const Palette pal = adventurerPalette(seed, i);
         atlas.add("adventurer" + std::to_string(i), 2, [pal](Painter& p, int f, Rng&) { humanoid(p, pal, f); });
     }
 
     atlas.add("skeleton", 2, [](Painter& p, int f, Rng&) {
-        humanoid(p, {0xe8e4d8, 0xe8e4d8, 0xd8d4c8, 0xb8b4a8, 0x8a8478, 0xc8c4b8, 0xa8a498, Weapon::Axe, 0xff3a2a}, f);
+        humanoid(p, skeletonPalette(), f);
         p.line(6, 8, 9, 8, 0x8a8478);
         p.line(6, 9, 9, 9, 0x8a8478);
     });

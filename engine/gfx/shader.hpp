@@ -20,6 +20,9 @@ public:
     Shader& setVec2(const char* name, float x, float y);
     Shader& setVec3(const char* name, float x, float y, float z);
     Shader& setVec4(const char* name, float x, float y, float z, float w);
+    Shader& setMat4(const char* name, const float* columnMajor);
+    Shader& setVec3Array(const char* name, const float* v, int count);
+    Shader& setVec4Array(const char* name, const float* v, int count);
 
 private:
     gl::GLint loc(const char* name);

@@ -19,9 +19,10 @@ public:
 
 private:
     struct Cell {
-        uint8_t tile, roof;
+        uint8_t tile, roof, height = 0;
     };
     Cell baseTile(int x, int y) const;
+    Cell baseTileNoHeight(int x, int y) const;
     void placeRuin(mm::Chunk& chunk, mm::Rng& rng) const;
 
     uint32_t seed_;

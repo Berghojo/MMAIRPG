@@ -21,6 +21,8 @@ struct Args {
     int tx = 0, ty = 0;
     double timeOfDay = -1;
     bool noHud = false;
+    bool hasCamera = false;
+    float yaw = 0, distance = 15;
     bool vsync = true;
 };
 
@@ -30,7 +32,7 @@ void usage() {
         "  --seed <zahl|text>     Weltseed (Standard 1337)\n"
         "  --name <name>          Spielername\n"
         "  --size <B>x<H>         Fenstergroesse (Standard 1280x720)\n"
-        "  --zoom <1-8>           Zoom in Fensterpixeln pro Weltpixel\n"
+        "  --camera <yaw>,<dist>  Kamerawinkel (Grad) und Abstand\n"
         "  --no-vsync             VSync aus (Benchmark)\n"
         "Headless / Tests:\n"
         "  --screenshot <datei>   unsichtbar rendern, PNG speichern, beenden\n"
@@ -59,7 +61,7 @@ Args parse(int argc, char** argv) {
             a.game.seed = (end && *end == 0) ? uint32_t(n) : mm::hashString(v);
         } else if (k == "--name") a.game.name = val();
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
-        else if (k == "--zoom") a.game.cssZoom = std::atoi(val().c_str());
+        else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f", &a.yaw, &a.distance) == 2;
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
         else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%d,%d", &a.tx, &a.ty) == 2;
@@ -86,6 +88,7 @@ int main(int argc, char** argv) {
         if (args.hasTeleport) game.teleport(args.tx, args.ty);
         if (args.timeOfDay >= 0) game.setTimeOfDay(args.timeOfDay);
         if (args.noHud) game.hud().visible = false;
+        if (args.hasCamera) game.setCamera(args.yaw, args.distance);
 
         constexpr double STEP = 1.0 / 60;
         if (headless) {
