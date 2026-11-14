@@ -1,5 +1,7 @@
 #include "engine/gfx/gl.hpp"
 
+#include <cstdio>
+
 namespace mm::gl {
 
 #define MM_GL_DEFINE(ret, name, args) PFN_##name name = nullptr;
@@ -7,12 +9,23 @@ MM_GL_FUNCTIONS(MM_GL_DEFINE)
 #undef MM_GL_DEFINE
 
 const char* load(ProcLoader loader) {
-#define MM_GL_LOAD(ret, name, args)                                         \
-    name = reinterpret_cast<PFN_##name>(loader("gl" #name));               \
+#define MM_GL_LOAD(ret, name, args)                           \
+    name = reinterpret_cast<PFN_##name>(loader("gl" #name)); \
     if (!name) return "gl" #name;
     MM_GL_FUNCTIONS(MM_GL_LOAD)
 #undef MM_GL_LOAD
     return nullptr;
+}
+
+void enableDebugOutput() {
+    Enable(DEBUG_OUTPUT);
+    Enable(DEBUG_OUTPUT_SYNCHRONOUS);
+    DebugMessageCallback(
+        [](GLenum, GLenum, GLuint, GLenum severity, GLsizei, const GLchar* msg, const void*) {
+            if (severity == DEBUG_SEVERITY_NOTIFICATION) return;
+            std::fprintf(stderr, "[GL %s] %s\n", severity == DEBUG_SEVERITY_HIGH ? "FEHLER" : "Hinweis", msg);
+        },
+        nullptr);
 }
 
 }  // namespace mm::gl
@@ -28,10 +41,8 @@ void setBlend(BlendMode mode) {
         return;
     }
     Enable(BLEND);
-    if (mode == BlendMode::Alpha)
-        BlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
-    else
-        BlendFunc(SRC_ALPHA, ONE);
+    if (mode == BlendMode::Alpha) BlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
+    else BlendFunc(ONE, ONE);
 }
 
 gl::GLuint createUnitQuad() {

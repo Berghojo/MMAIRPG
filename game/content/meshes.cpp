@@ -1,0 +1,294 @@
+#include "game/content/meshes.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "engine/core/rng.hpp"
+#include "game/content/materials.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+
+/** Tube between two points with per-ring radius; uv.x around, uv.y along. */
+void tube(MeshData& m, Vec3 a, Vec3 b, float ra, float rb, int segs, uint8_t layer, float uvAround, float uvAlong, float windA,
+          float windB, int rings = 1) {
+    const Vec3 axis = normalize(b - a);
+    const Vec3 t = normalize(std::abs(axis.y) < 0.95f ? cross(axis, Vec3{0, 1, 0}) : cross(axis, Vec3{1, 0, 0}));
+    const Vec3 bt = cross(axis, t);
+    const auto base = uint32_t(m.vertices.size());
+    for (int r = 0; r <= rings; ++r) {
+        const float k = float(r) / float(rings);
+        const Vec3 c = lerp3(a, b, k);
+        const float rad = ra + (rb - ra) * k;
+        for (int s = 0; s <= segs; ++s) {
+            const float ang = float(s) / float(segs) * 2 * PI;
+            const Vec3 n = t * std::cos(ang) + bt * std::sin(ang);
+            m.vertex(c + n * rad, n, float(s) / float(segs) * uvAround, k * uvAlong, layer, 0, windA + (windB - windA) * k);
+        }
+    }
+    for (int r = 0; r < rings; ++r)
+        for (int s = 0; s < segs; ++s) {
+            const uint32_t i0 = base + uint32_t(r * (segs + 1) + s), i1 = i0 + 1, i2 = i0 + uint32_t(segs + 1), i3 = i2 + 1;
+            m.tri(i0, i1, i2);  // counter-clockwise seen from outside
+            m.tri(i1, i3, i2);
+        }
+}
+
+/** A double-sided-rendered foliage card from `root` along `dir`, `width` across `side`. */
+void card(MeshData& m, Vec3 root, Vec3 dir, Vec3 side, float len, float width, uint8_t layer, Vec3 normalBias, float windRoot,
+          float windTip) {
+    const Vec3 n = normalize(cross(dir, side) * 0.4f + normalBias);
+    const uint8_t f = MF_CUTOUT | MF_TRANSLUCENT;
+    const Vec3 tip = root + dir * len;
+    const uint32_t a = m.vertex(root - side * (width * 0.5f), n, 0, 0, layer, f, windRoot);
+    const uint32_t b = m.vertex(root + side * (width * 0.5f), n, 1, 0, layer, f, windRoot);
+    const uint32_t c = m.vertex(tip + side * (width * 0.5f), n, 1, 1, layer, f, windTip);
+    const uint32_t d = m.vertex(tip - side * (width * 0.5f), n, 0, 1, layer, f, windTip);
+    m.quad(a, b, c, d);
+}
+
+float vnoise3(float x, float y, float z, uint32_t seed) {
+    const int ix = int(std::floor(x)), iy = int(std::floor(y)), iz = int(std::floor(z));
+    float fx = x - float(ix), fy = y - float(iy), fz = z - float(iz);
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    fz = fz * fz * (3 - 2 * fz);
+    auto h = [&](int a, int b, int c) { return float(hash3(seed, a, b, c) >> 8) / 16777216.0f; };
+    auto lx = [&](int b, int c) { return h(ix, b, c) + (h(ix + 1, b, c) - h(ix, b, c)) * fx; };
+    const float y0 = lx(iy, iz) + (lx(iy + 1, iz) - lx(iy, iz)) * fy;
+    const float y1 = lx(iy, iz + 1) + (lx(iy + 1, iz + 1) - lx(iy, iz + 1)) * fy;
+    return y0 + (y1 - y0) * fz;
+}
+
+}  // namespace
+
+MeshData makeSpruce(int lod, uint32_t seed) {
+    Rng rng(seed);
+    MeshData m;
+    const float H = 11.0f;
+    tube(m, {0, -0.3f, 0}, {0, H, 0}, 0.24f, 0.02f, lod == 0 ? 10 : 6, V_BARK, 2, 6, 0, 0.35f, lod == 0 ? 4 : 1);
+    const int whorls = lod == 0 ? 15 : 6;
+    const int perWhorl = lod == 0 ? 7 : 5;
+    for (int w = 0; w < whorls; ++w) {
+        const float t = float(w) / float(whorls);
+        const float y = 1.4f + t * (H - 1.9f);
+        const float len = (1.0f - t) * 2.9f + 0.45f;
+        const float droop = -0.35f - 0.25f * (1 - t);
+        for (int b = 0; b < perWhorl; ++b) {
+            const float ang = (float(b) + rng.range(-0.3, 0.3)) / float(perWhorl) * 2 * PI + float(w) * 0.9f;
+            const Vec3 out{std::cos(ang), 0, std::sin(ang)};
+            const Vec3 dir = normalize(out + Vec3{0, droop, 0});
+            const Vec3 side = normalize(cross(Vec3{0, 1, 0}, out));
+            const Vec3 root = Vec3{0, y, 0} + out * 0.05f;
+            const float width = len * (lod == 0 ? 0.62f : 0.85f);
+            const float wr = 0.15f + 0.6f * t, wt = 0.6f + 0.4f * t;
+            card(m, root, dir, side, len, width, V_NEEDLES, out * 0.8f + Vec3{0, 0.6f, 0}, wr, wt);
+            // second, tilted card gives the branch volume when seen edge-on
+            const Vec3 side2 = normalize(side * 0.35f + Vec3{0, 1, 0});
+            card(m, root, dir, side2, len * 0.9f, width * 0.55f, V_NEEDLES, out * 0.8f + Vec3{0, 0.4f, 0}, wr, wt);
+        }
+    }
+    // crown tip
+    for (int b = 0; b < 3; ++b) {
+        const float ang = float(b) / 3.0f * 2 * PI;
+        const Vec3 out{std::cos(ang), 0, std::sin(ang)};
+        card(m, {0, H - 1.2f, 0}, normalize(Vec3{0, 1, 0} + out * 0.15f), normalize(cross(Vec3{0, 1, 0}, out)), 1.4f, 0.7f, V_NEEDLES,
+             out + Vec3{0, 0.5f, 0}, 0.8f, 1.0f);
+    }
+    return m;
+}
+
+MeshData makeBirch(int lod, uint32_t seed) {
+    Rng rng(seed);
+    MeshData m;
+    const float H = 9.0f;
+    const float lean = rng.range(-0.25, 0.25);
+    const Vec3 top{lean, H, lean * 0.5f};
+    tube(m, {0, -0.3f, 0}, top, 0.17f, 0.04f, lod == 0 ? 9 : 5, V_BIRCH, 1, 5, 0, 0.3f, lod == 0 ? 4 : 1);
+    const int branches = lod == 0 ? 9 : 6;
+    for (int i = 0; i < branches; ++i) {
+        const float t = 0.35f + 0.6f * float(i) / float(branches);
+        const Vec3 start = lerp3(Vec3{0, 0, 0}, top, t);
+        const float ang = float(i) * 2.4f + rng.range(-0.3, 0.3);
+        const Vec3 out{std::cos(ang), 0.55f + 0.3f * t, std::sin(ang)};
+        const float len = (1.2f - t * 0.7f) * 2.4f;
+        const Vec3 end = start + normalize(out) * len;
+        if (lod == 0) tube(m, start, end, 0.05f, 0.012f, 5, V_BIRCH, 1, 1, 0.3f, 0.7f);
+        // leaf clusters along and at the end of the branch
+        const int clusters = lod == 0 ? 4 : 2;
+        for (int c = 0; c < clusters; ++c) {
+            const Vec3 p = lerp3(start, end, 0.45f + 0.55f * float(c + 1) / float(clusters));
+            const float s = (lod == 0 ? 1.3f : 2.0f) * rng.range(0.8, 1.15);
+            for (int k = 0; k < 3; ++k) {
+                const float a2 = float(k) / 3.0f * PI + ang;
+                const Vec3 side{std::cos(a2), 0, std::sin(a2)};
+                const Vec3 up = normalize(Vec3{0, 1, 0} + side * 0.2f * float(k - 1));
+                card(m, p - up * (s * 0.5f), up, side, s, s, V_LEAVES, normalize(p - Vec3{0, p.y, 0}) + Vec3{0, 0.7f, 0}, 0.6f, 0.9f);
+            }
+        }
+    }
+    // crown
+    for (int k = 0; k < (lod == 0 ? 5 : 3); ++k) {
+        const float a2 = float(k) / 5.0f * PI;
+        const Vec3 side{std::cos(a2), 0, std::sin(a2)};
+        card(m, top - Vec3{0, 1.6f, 0}, {0, 1, 0}, side, 2.6f, 2.4f, V_LEAVES, side * 0.3f + Vec3{0, 1, 0}, 0.6f, 1.0f);
+    }
+    return m;
+}
+
+MeshData makeRock(int lod, uint32_t seed) {
+    // icosphere
+    const float t = (1.0f + std::sqrt(5.0f)) / 2.0f;
+    std::vector<Vec3> v = {{-1, t, 0}, {1, t, 0}, {-1, -t, 0}, {1, -t, 0}, {0, -1, t}, {0, 1, t},
+                           {0, -1, -t}, {0, 1, -t}, {t, 0, -1}, {t, 0, 1}, {-t, 0, -1}, {-t, 0, 1}};
+    std::vector<uint32_t> f = {0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                               3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1};
+    for (Vec3& p : v) p = normalize(p);
+    const int subdiv = lod == 0 ? 3 : 1;
+    for (int s = 0; s < subdiv; ++s) {
+        std::vector<uint32_t> nf;
+        std::vector<std::pair<uint64_t, uint32_t>> cache;
+        auto mid = [&](uint32_t a, uint32_t b) {
+            const uint64_t key = (uint64_t(std::min(a, b)) << 32) | std::max(a, b);
+            for (auto& c : cache)
+                if (c.first == key) return c.second;
+            v.push_back(normalize((v[a] + v[b]) * 0.5f));
+            cache.push_back({key, uint32_t(v.size() - 1)});
+            return uint32_t(v.size() - 1);
+        };
+        for (size_t i = 0; i < f.size(); i += 3) {
+            const uint32_t a = f[i], b = f[i + 1], c = f[i + 2];
+            const uint32_t ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+            nf.insert(nf.end(), {a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca});
+        }
+        f.swap(nf);
+    }
+    Rng rng(seed);
+    const Vec3 scale{float(rng.range(1.2, 1.9)), float(rng.range(0.7, 1.1)), float(rng.range(0.9, 1.4))};
+    MeshData m;
+    for (const Vec3& p : v) {
+        float n = 0, amp = 0.5f, freq = 1.3f;
+        for (int o = 0; o < 4; ++o) {
+            n += amp * (vnoise3(p.x * freq + 5, p.y * freq, p.z * freq, seed) - 0.5f);
+            amp *= 0.5f;
+            freq *= 2.1f;
+        }
+        Vec3 q = p * (1.0f + n * 0.9f);
+        // flat facets: quantise a little for a fractured look
+        q = q * scale;
+        q.y = std::max(q.y, -0.25f);  // flat bottom sits in the ground
+        m.vertex(q, p, 0, 0, 0, MF_TRIPLANAR, 0, 1);
+    }
+    m.indices = f;  // icosahedron faces are counter-clockwise from outside
+    m.computeNormals();
+    // ambient occlusion: darker underneath
+    for (MeshVertex& mv : m.vertices) mv.ao = uint8_t(std::lround(std::clamp(0.55f + mv.py * 0.6f, 0.4f, 1.0f) * 255));
+    return m;
+}
+
+MeshData makeLimb(float r0, float r1, float length, int segs) {
+    MeshData m;
+    const int rings = 6, capRings = 4;
+    auto ring = [&](float y, float r, float ny) {
+        for (int s = 0; s <= segs; ++s) {
+            const float a = float(s) / float(segs) * 2 * PI;
+            const Vec3 n = normalize(Vec3{std::cos(a), ny, std::sin(a)});
+            m.vertex({std::cos(a) * r, y, std::sin(a) * r}, n, float(s) / float(segs), -y / length);
+        }
+    };
+    // top cap, body, bottom cap
+    for (int i = 0; i < capRings; ++i) {
+        const float a = PI / 2 * (1.0f - float(i) / float(capRings));
+        ring(std::sin(a) * r0 * 0.9f, std::cos(a) * r0, std::sin(a));
+    }
+    for (int i = 0; i <= rings; ++i) {
+        const float k = float(i) / float(rings);
+        // slight muscle bulge
+        const float bulge = 1.0f + 0.12f * std::sin(k * PI) * (k < 0.6f ? 1.0f : 0.6f);
+        ring(-k * length, (r0 + (r1 - r0) * k) * bulge, 0);
+    }
+    for (int i = 1; i <= capRings; ++i) {
+        const float a = PI / 2 * float(i) / float(capRings);
+        ring(-length - std::sin(a) * r1 * 0.9f, std::cos(a) * r1, -std::sin(a));
+    }
+    const int total = capRings + rings + 1 + capRings;
+    for (int r = 0; r < total - 1; ++r)
+        for (int s = 0; s < segs; ++s) {
+            const uint32_t i0 = uint32_t(r * (segs + 1) + s), i1 = i0 + 1, i2 = i0 + uint32_t(segs + 1), i3 = i2 + 1;
+            if (r > 0) m.tri(i0, i1, i2);              // first ring is the top pole
+            if (r < total - 2) m.tri(i1, i3, i2);      // last ring is the bottom pole
+        }
+    return m;
+}
+
+MeshData makeBlob(Vec3 radii, float e, int segs) {
+    MeshData m;
+    const int rings = segs / 2;
+    auto sp = [](float c, float p) { return (c < 0 ? -1.0f : 1.0f) * std::pow(std::abs(c), p); };
+    for (int r = 0; r <= rings; ++r) {
+        const float th = PI * float(r) / float(rings) - PI / 2;
+        for (int s = 0; s <= segs; ++s) {
+            const float ph = 2 * PI * float(s) / float(segs);
+            const Vec3 p{radii.x * sp(std::cos(th), e) * sp(std::cos(ph), e), radii.y * sp(std::sin(th), e),
+                         radii.z * sp(std::cos(th), e) * sp(std::sin(ph), e)};
+            m.vertex(p, normalize(Vec3{p.x / (radii.x * radii.x), p.y / (radii.y * radii.y), p.z / (radii.z * radii.z)}),
+                     float(s) / float(segs), float(r) / float(rings));
+        }
+    }
+    for (int r = 0; r < rings; ++r)
+        for (int s = 0; s < segs; ++s) {
+            const uint32_t i0 = uint32_t(r * (segs + 1) + s), i1 = i0 + 1, i2 = i0 + uint32_t(segs + 1), i3 = i2 + 1;
+            if (r > 0) m.tri(i0, i2, i1);          // the bottom ring collapses into the pole
+            if (r < rings - 1) m.tri(i1, i2, i3);  // so does the top ring
+        }
+    m.computeNormals();
+    return m;
+}
+
+MeshData makeBlade(float length, float width) {
+    // diamond cross-section, fuller groove, tapering to a point
+    MeshData m;
+    const int steps = 10;
+    const float thick = width * 0.12f;
+    std::vector<uint32_t> prev;
+    for (int i = 0; i <= steps; ++i) {
+        const float k = float(i) / float(steps);
+        const float z = k * length;
+        const float w = width * 0.5f * (k < 0.85f ? 1.0f - k * 0.25f : (1.0f - k) / 0.15f * 0.79f);
+        const float th = thick * (1.0f - k * 0.6f);
+        std::vector<uint32_t> ring = {
+            m.vertex({-w, 0, z}, {-1, 0, 0}, 0, k), m.vertex({0, th, z}, {0, 1, 0}, 0.5f, k),
+            m.vertex({w, 0, z}, {1, 0, 0}, 1, k), m.vertex({0, -th, z}, {0, -1, 0}, 0.5f, k)};
+        if (!prev.empty())
+            for (int s = 0; s < 4; ++s) {
+                const int n = (s + 1) % 4;
+                m.quad(prev[size_t(s)], ring[size_t(s)], ring[size_t(n)], prev[size_t(n)]);
+            }
+        prev = ring;
+    }
+    m.computeNormals();
+    return m;
+}
+
+MeshData makeCylinder(float radius, float height, int segs) {
+    MeshData m;
+    tube(m, {0, 0, 0}, {0, height, 0}, radius, radius, segs, 0, 1, 1, 0, 0);
+    // caps
+    for (int cap = 0; cap < 2; ++cap) {
+        const float y = cap ? height : 0;
+        const Vec3 n{0, cap ? 1.f : -1.f, 0};
+        const uint32_t c = m.vertex({0, y, 0}, n, 0.5f, 0.5f);
+        for (int s = 0; s < segs; ++s) {
+            const float a0 = float(s) / float(segs) * 2 * PI, a1 = float(s + 1) / float(segs) * 2 * PI;
+            const uint32_t i0 = m.vertex({std::cos(a0) * radius, y, std::sin(a0) * radius}, n, 0, 0);
+            const uint32_t i1 = m.vertex({std::cos(a1) * radius, y, std::sin(a1) * radius}, n, 0, 0);
+            if (cap) m.tri(c, i1, i0);
+            else m.tri(c, i0, i1);
+        }
+    }
+    return m;
+}
+
+}  // namespace game

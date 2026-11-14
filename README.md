@@ -1,97 +1,99 @@
-# MMAIRPG – C++-Spiel mit eigener 3D-Engine
+# MMAIRPG – realistisches Third-Person-Action-RPG mit eigener, optimierter C++-Engine
 
-Ein prozedurales Roguelike-MMO in **C++20** mit selbst geschriebener **3D-Engine auf OpenGL 3.3 Core**.
-Einzige externe Abhängigkeit ist **GLFW** (Fenster und Input). Alles andere ist selbst gebaut: OpenGL-Loader,
-Voxel-Mesher, Renderer mit Schatten, HDR und Bloom, Pixel-Schrift, PNG-Encoder und Test-Framework. Es gibt
-**kein einziges Asset**: Welt, Texturen, Figuren, Licht und Namen entstehen prozedural.
+Eigene Engine in **C++20 + OpenGL 4.5** (Direct State Access, Compute Shader, Multi-Draw-Indirect).
+Einzige externe Abhängigkeit ist **GLFW** (Fenster/Input). OpenGL-Loader, Renderer, Animation, Physik,
+Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschrieben.
 
-| Tag | Nacht – Bots mit Fackeln |
+| Wiese am Morgen | Wald |
 |---|---|
-| ![Tag](docs/screenshots/day.png) | ![Nacht](docs/screenshots/night.png) |
-| **Ruine bei Nacht (Wandfackeln, Bloom)** | **Schlucht im Gebirge mit Lava** |
-| ![Ruine](docs/screenshots/ruin-night.png) | ![Höhle](docs/screenshots/cave.png) |
+| ![Wiese](docs/screenshots/meadow.jpg) | ![Wald](docs/screenshots/forest.jpg) |
+| **Kampf gegen Draugr am See** | **Goldene Stunde** |
+| ![Kampf](docs/screenshots/combat.jpg) | ![Abend](docs/screenshots/dusk.jpg) |
+
+> **Texturen sind Platzhalter.** Alle Materialien werden derzeit prozedural erzeugt. Echte Texturen
+> (Albedo/Roughness + Normal/AO/Height) können später 1:1 die Ebenen der Textur-Arrays ersetzen
+> (`game/content/materials.cpp`); der Renderer erwartet bereits dieses PBR-Format.
 
 ## Bauen & Starten
 
 ```bash
-# Linux: sudo apt install build-essential cmake libglfw3-dev   (sonst lädt CMake GLFW automatisch)
+sudo apt install build-essential cmake libglfw3-dev     # GLFW wird sonst automatisch geladen
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-./build/mmairpg --seed 1337 --name Josh
+./build/mmairpg --seed 1337
 ctest --test-dir build --output-on-failure
 ```
 
-Getestet mit GCC 13 und Clang unter Linux, warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`.
-Der Code ist für MSVC/Windows und macOS ausgelegt, dort aber noch ungetestet.
+Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1). Getestet mit GCC 13 und
+Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
-**Steuerung:** WASD/Pfeile laufen (relativ zur Kamera) · in ein Monster laufen = angreifen ·
-Leertaste graben/Baum fällen · T Fackel setzen · Q/E Kamera drehen · Mausrad/+/- Zoom ·
-L Schatten · B Bloom · F Fog-of-War · N Zeitraffer · H Stats · F1 HUD · Enter Chat · Esc Ende
+**Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
+LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · F3 Profiler · F1 HUD ·
+1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · Esc Maus frei / Ende
 
-**Kommandozeile:** `--seed <zahl|text>` `--name` `--size 1600x900` `--no-vsync`, für Tests/CI:
-`--screenshot out.png --frames N --teleport x,z --time 0..1 --camera <grad>,<abstand> --no-hud`.
-Damit rendert das Spiel unsichtbar, speichert ein PNG und beendet sich, auch ohne GPU (z. B. mit `xvfb-run`).
+**Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
+--camera yaw,pitch,abstand --profile --simulate combat --no-hud --gl-debug`
 
-## Die 3D-Engine
+## Engine-Architektur und Optimierungen
 
-**Welt als Voxel-Geometrie** (`engine/gfx3d/chunk_mesher`)
-- Jede Kachel wird zu einer Säule: Terrassen-Gelände aus der Höhenkarte, Mauern und Klippen, Flüssigkeiten,
-  gekreuzte Pflanzen-Quads, Decals und eigene Modelle (Bäume, Fackeln) über registrierbare Callbacks.
-- Verdeckte Flächen werden weggelassen; **Voxel-Ambient-Occlusion** pro Ecke, mit gedrehter Diagonale gegen Artefakte.
-- Texturen kommen aus dem prozeduralen Atlas als **Textur-Array mit Mipmaps** (eine Ebene pro Sprite).
-- Der Mesher läuft nur auf der CPU und ist deshalb ohne GPU testbar.
+**GPU-getrieben, wenig CPU-Arbeit pro Frame**
+- **Vegetation:** Platzierung pro 64-m-Zelle parallel auf dem Job-System; ein Compute-Shader cullt
+  *alle* Instanzen gegen Kamera **und** alle 4 Schattenkaskaden in einem Dispatch, wählt das LOD und
+  schreibt kompakte Listen + Indirect-Commands → **ein `glMultiDrawElementsIndirect` pro Ansicht**.
+- **Gras:** komplett auf der GPU erzeugt (Compute: Höhe, Hang, Waldanteil, Frustum-Culling) mit
+  2 LOD-Stufen (nah 7 Halme × 5 Segmente, fern 3 Halme × 2 Segmente), Halme per Vertex Pulling
+  ohne Mesh-Speicher.
+- **Figuren:** alle Rüstungsteile aller Figuren in einem Multi-Draw-Indirect pro Pass.
+- **Terrain:** CDLOD-Quadtree (Strugar) – ein 33×33-Gitter instanziert, Geomorphing ohne Risse,
+  Höhen/Normalen im Vertex-Shader → ein Draw Call für den ganzen Boden, kein Höhendaten-Streaming.
+- Gemessen (Software-Rasterizer im Container): **CPU-Anteil des Renderers ≈ 0,05 ms/Frame**,
+  ~35–40 Draw Calls für die gesamte Szene inkl. 4 Schattenkaskaden.
 
-**Renderer** (`engine/gfx3d/renderer3d`)
-1. **Schatten:** Sonne bzw. Mond als orthografische Shadow-Map 2048², auf Texel ausgerichtet gegen Flimmern, 3×3-PCF.
-2. **Szene in HDR (RGBA16F):** prozeduraler Himmel mit Sonne, Mond und Sternen, Gelände, Entities, Wasser, Partikel.
-3. **Bloom:** weicher Schwellwert, dann 5-stufige Down-/Up-Sample-Kette.
-4. **Ausgabe:** ACES-Tonemapping, Gamma, Vignette, Dithering.
+**Speicher & Synchronisation:** persistent gemappter, fence-geschützter Ring-Buffer (3 Frames) für
+Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable Storage (DSA).
 
-- **Beleuchtung:** Sonne/Mond, Himmel/Boden-Hemisphäre, bis zu 24 Punktlichter pro Frame (Fackeln, Lava,
-  Kristalle, Laterne). Wände verdecken Fackellicht über einen 2D-Raymarch durch das Kachelraster.
-- **Höhlen:** ein „Dach“-Kanal dunkelt Gebirgsinneres ab; Distanznebel in der Himmelsfarbe.
-- **Fog-of-War in 3D:** sichtbar, erinnert (entsättigt) oder unbekannt, pro Fragment aus dem Kachelraster.
-- **Wasser:** Wellen im Vertex-Shader, Fresnel-Spiegelung des Himmels, Sonnen-Glanzlicht, transparent.
-- **Entities:** instanzierte Boxen, alle in einem Draw Call. Voxel-Figuren mit Laufanimation, Angriffsstoß,
-  Treffer-Blitz, flatternden Fledermäusen und hüpfenden Schleimen.
-- **Kamera:** Orbit-Kamera mit kamera-relativem Rendering (`double` auf der CPU, `float` auf der GPU) und
-  Frustum-Culling pro Chunk. Sie steigt automatisch steiler, wenn Gelände den Spieler verdecken würde;
-  Baumkronen vor dem Spieler werden gerastert ausgeblendet.
-- **Streaming:** Chunk-Meshes werden gecacht und nur bei Änderung neu gebaut, höchstens 4 pro Frame
-  (nächste zuerst), ungenutzte werden verworfen.
+**Bildqualität**
+- PBR (GGX/Smith/Schlick), Sky-IBL aus der Atmosphären-LUT, Split-Sum-Approximation.
+- Physikalische Atmosphäre (Rayleigh + Mie) als 128×64-LUT, nur bei Sonnenbewegung neu berechnet;
+  Sonnenfarbe auf der CPU aus demselben Modell; Wolken, Sterne, Mondlicht.
+- **Reverse-Z** mit unendlicher Far-Plane (`glClipControl`, Float-Depth) für große Sichtweiten.
+- 4 kaskadierte Schatten (2048², Texel-Snapping, Depth-Clamp, gedrehtes Poisson-PCF);
+  **gestaffelte Updates** (Kaskaden 0–1 jeden Frame, 2 jeden zweiten, 3 jeden vierten).
+- MRT-Hauptpass (direktes / Umgebungslicht getrennt) → **SSAO ohne Z-Prepass** korrekt nur auf
+  Umgebungslicht; halbe Auflösung + tiefenbewusster Blur.
+- Höhennebel mit Mie-Streuung (Aerial Perspective), Wasser mit Refraktion/Absorption/Fresnel/Schaum,
+  Soft-Particles, **Auto-Belichtung vollständig auf der GPU**, Bloom, ACES-Tonemapping, FXAA.
+- Alpha-Kantenschärfung gegen ausdünnendes Laub, Cotangent-Frame-Normalmapping ohne Tangenten,
+  gerastertes Ausblenden von Zweigen vor der Kamera.
 
-**Spiel & Netzwerk**
-- Deterministische Weltgenerierung aus dem Seed (Simplex-Noise): Ozeane, Strände, Hügel, Wälder, Gebirge mit
-  Schluchten, Lava, Kristalle, Ruinen. Spieleränderungen werden als „Seed + Diffs“ gespeichert.
-- Field of View per Recursive Shadowcasting; Roguelike-Bewegung auf dem Raster mit flüssiger Animation.
-- Autoritative Server-Simulation (`LocalServer`) mit Snapshots, Interpolation, Client-Prediction, AOI, Bots,
-  Monster-KI, Kampf und Chat. Server und Tests linken keine Grafik und laufen headless.
-- HUD in der Engine: Stats, Chat, Minimap, Namen, HP-Balken, Sprechblasen, Schadenszahlen (5×7-Pixelfont, UTF-8).
+**Profiling:** GPU-Timer pro Pass (Queries mit 4 Frames Latenz, kein Stall) + CPU-Sektionen → F3.
 
-## Architektur
+**Animation & Gameplay**
+- Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
+  3er-Schwertcombo, Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
+- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Blocken,
+  Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
+
+## Code-Struktur
 
 ```
-engine/
-  core/      math, vecmath (Vec3/Mat4/Frustum), rng, noise
-  world/     chunk (+ Höhen), tiles (2D- & 3D-Eigenschaften), world (Seed+Diffs), fov
-  net/       protocol, interpolation
-  gfx/       gl (eigener Loader), shader, texture, atlas, image (PNG), sprite_batch, font, camera (2D/UI)
-  gfx3d/     mesh_builder, chunk_mesher        (CPU, testbar ohne GPU)
-             gpu_resources, renderer3d, shaders3d, camera3d, particles3d
-  platform/  window (GLFW: Kontext, Input, HiDPI, Readback)
-game/
-  content/   tiles, art (alle Texturen als Code), models (Bäume, Fackeln), worldgen, names
-  sim/       local_server
-  ui/        hud
-  characters.cpp (Voxel-Figuren), game.cpp, main.cpp
-tests/       25 Tests: Mathe/Frustum, Mesher, Weltgenerierung, FOV, Atlas, Netz/Server
-web/         früherer 2D-Prototyp (TypeScript/WebGL2)
+engine/core       Mathe (Vec/Quat/Mat4/Frustum), RNG, Rauschen, Job-System, CPU-Profiler
+engine/gfx        GL-4.5-Loader, DSA-Wrapper, Ring-Buffer, GPU-Timer, Shader, UI (Sprite-Batch, Pixel-Font)
+engine/terrain    Höhenfunktion (identisch in C++ und GLSL), CDLOD-Renderer
+engine/render     Renderer-Pipeline, Atmosphäre, Vegetation, Gras, Mesh-Pool, Textursynthese
+engine/anim       Skelett, FK, analytisches Two-Bone-IK
+engine/net        Netzwerkprotokoll + Snapshot-Interpolation (für den späteren MMO-Teil)
+game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
+game/sim          Figuren-Animation, Welt-/Kampfsimulation
+game/game.cpp     Client: Kamera, Eingabe, HUD, Profiler
+tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
+web/              früherer 2D-Prototyp (TypeScript/WebGL2)
 ```
 
-CMake-Targets: `mm_core` (Engine ohne GPU, inkl. Mesher) → `mm_game_logic` → `mm_gfx` (OpenGL/GLFW) → `mmairpg`.
+Frühere Stände (2D-Tiles, Voxel-3D) liegen in der Git-Historie.
 
 ## Nächste Schritte
 
-- Echter Netzwerk-Transport (UDP/ENet oder WebSocket) und ein eigenständiges Server-Programm.
-- Höhlen mit echter Decke (mehrere Ebenen), Greedy Meshing und Hintergrund-Thread fürs Meshing.
-- Kaskadierte Shadow-Maps, SSAO, volumetrisches Licht, Inventar, Items und Quests.
+- Echte Texturen und Modelle (Lader für PNG/KTX2 bzw. glTF mit Skinning) anstelle der Platzhalter.
+- Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume, Mesh-LOD für Figuren.
+- Netzwerk-Transport + Server auf Basis von `game/sim` (läuft bereits ohne GPU).

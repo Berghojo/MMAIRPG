@@ -1,0 +1,91 @@
+#pragma once
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "engine/core/jobs.hpp"
+#include "engine/core/rng.hpp"
+
+namespace mm {
+
+/** Tileable (periodic) procedural noise for texture synthesis. Coordinates in [0, period). */
+struct TexNoise {
+    uint32_t seed = 1;
+
+    float lattice(int x, int y, int period) const {
+        x = ((x % period) + period) % period;
+        y = ((y % period) + period) % period;
+        return float(hash2(seed, x, y) >> 8) * (1.0f / 16777216.0f);
+    }
+    /** Periodic value noise in [0,1]. */
+    float value(float x, float y, int period) const {
+        const float fx0 = std::floor(x), fy0 = std::floor(y);
+        const int ix = int(fx0), iy = int(fy0);
+        float fx = x - fx0, fy = y - fy0;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        const float a = lattice(ix, iy, period), b = lattice(ix + 1, iy, period), c = lattice(ix, iy + 1, period),
+                    d = lattice(ix + 1, iy + 1, period);
+        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    }
+    /** Periodic fBm in [0,1]; u,v in [0,1). */
+    float fbm(float u, float v, int baseFreq, int octaves, float gain = 0.5f) const {
+        float sum = 0, amp = 1, norm = 0;
+        int f = baseFreq;
+        for (int o = 0; o < octaves; ++o) {
+            sum += amp * value(u * float(f), v * float(f), f);
+            norm += amp;
+            amp *= gain;
+            f *= 2;
+        }
+        return sum / norm;
+    }
+    /** Periodic Worley noise: distances to the nearest (f1) and second nearest (f2) feature point, plus cell id. */
+    void voronoi(float u, float v, int cells, float& f1, float& f2, uint32_t& id) const {
+        const float x = u * float(cells), y = v * float(cells);
+        const int ix = int(std::floor(x)), iy = int(std::floor(y));
+        f1 = f2 = 1e9f;
+        id = 0;
+        for (int j = -1; j <= 1; ++j)
+            for (int i = -1; i <= 1; ++i) {
+                const int cx = ix + i, cy = iy + j;
+                const int wx = ((cx % cells) + cells) % cells, wy = ((cy % cells) + cells) % cells;
+                const uint32_t h = hash2(seed ^ 0xabcdu, wx, wy);
+                const float px = float(cx) + float(h & 1023) / 1023.f, py = float(cy) + float((h >> 10) & 1023) / 1023.f;
+                const float d = std::sqrt((px - x) * (px - x) + (py - y) * (py - y));
+                if (d < f1) {
+                    f2 = f1;
+                    f1 = d;
+                    id = h;
+                } else if (d < f2) {
+                    f2 = d;
+                }
+            }
+    }
+};
+
+/** One PBR material layer as produced by a recipe. */
+struct MaterialPixels {
+    int size = 0;
+    std::vector<uint8_t> albedo;  // RGBA8 sRGB: rgb + (roughness for opaque layers | opacity for cutouts)
+    std::vector<uint8_t> normal;  // RGBA8 linear: normal.xy, ambient occlusion, height
+};
+
+/** Per-pixel output of a material recipe. */
+struct MaterialSample {
+    float r = 0.5f, g = 0.5f, b = 0.5f;  // linear albedo
+    float alpha = 1;                     // roughness (opaque) or opacity (cutout)
+    float height = 0.5f;
+    float ao = 1;
+};
+
+using MaterialRecipe = std::function<MaterialSample(float u, float v, const TexNoise& n)>;
+
+/**
+ * Evaluates a recipe for every texel in parallel (job system), then derives a tangent-space
+ * normal map from the height channel.
+ */
+MaterialPixels synthesizeMaterial(JobSystem& jobs, int size, uint32_t seed, const MaterialRecipe& recipe, float normalStrength);
+
+}  // namespace mm

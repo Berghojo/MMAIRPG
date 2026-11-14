@@ -6,10 +6,17 @@
 
 namespace mm {
 
-/** GLSL 330 program with a uniform location cache. Move-only. */
+/** Tag type selecting the compute-shader constructor. */
+struct ComputeSource {
+    std::string src;
+};
+
+/** GLSL program (vertex+fragment or compute) with a uniform location cache. Non-copyable. */
 class Shader {
 public:
     Shader(const std::string& vertexSrc, const std::string& fragmentSrc, std::string name = "shader");
+    /** Compute program. */
+    Shader(const ComputeSource& compute, std::string name);
     ~Shader();
     Shader(const Shader&) = delete;
     Shader& operator=(const Shader&) = delete;
@@ -21,8 +28,10 @@ public:
     Shader& setVec3(const char* name, float x, float y, float z);
     Shader& setVec4(const char* name, float x, float y, float z, float w);
     Shader& setMat4(const char* name, const float* columnMajor);
-    Shader& setVec3Array(const char* name, const float* v, int count);
     Shader& setVec4Array(const char* name, const float* v, int count);
+    /** Dispatch a compute program (must be bound). */
+    void dispatch(unsigned x, unsigned y = 1, unsigned z = 1);
+    gl::GLuint program() const { return program_; }
 
 private:
     gl::GLint loc(const char* name);
@@ -31,11 +40,11 @@ private:
     std::unordered_map<std::string, gl::GLint> locations_;
 };
 
-/** GLSL snippet shared by all world-space shaders: origin-relative world px -> clip space. */
+/** GLSL snippet for the old 2D sprite path (UI). */
 inline constexpr const char* GLSL_VIEW = R"(
-uniform vec2 u_cam;       // camera centre relative to the render origin (world px)
-uniform vec2 u_viewport;  // target size in device px
-uniform float u_zoom;     // device px per world px
+uniform vec2 u_cam;
+uniform vec2 u_viewport;
+uniform float u_zoom;
 vec4 worldToClip(vec2 world) {
   vec2 s = (world - u_cam) * u_zoom / (u_viewport * 0.5);
   return vec4(s.x, -s.y, 0.0, 1.0);

@@ -1,0 +1,442 @@
+#pragma once
+// Full-screen and post-processing shaders of the main renderer.
+#include <string>
+
+#include "engine/render/glsl.hpp"
+#include "engine/terrain/heightfield.hpp"
+
+namespace mm::shaders {
+
+inline const std::string FULLSCREEN_VS = R"(#version 450 core
+out vec2 v_uv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  v_uv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+})";
+
+/** Aerial perspective: analytic exponential height fog lit by the sky and the sun (Mie lobe). */
+inline const std::string ATMOS = R"(
+vec3 fogInscatter(vec3 dir) {
+  vec3 sky = skyRadiance(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)), 2.5) * u_misc.x;
+  float mu = dot(dir, u_sunDir.xyz);
+  float g = 0.7;
+  float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+  return sky + u_sunColor.rgb * hg * u_fog.z;
+}
+float fogAmount(vec3 cam, vec3 dir, float dist) {
+  float d0 = u_fog.x, k = u_fog.y;
+  float dy = dir.y * k;
+  float base = d0 * exp(-k * max(cam.y, 0.0));
+  float integral = abs(dy) > 1e-4 ? base * (1.0 - exp(-dy * dist)) / dy : base * dist;
+  return 1.0 - exp(-max(integral, 0.0));
+}
+vec3 applyFog(vec3 color, vec3 wp) {
+  vec3 d = wp - u_camPos.xyz;
+  float dist = length(d);
+  vec3 dir = d / max(dist, 1e-3);
+  float f = fogAmount(u_camPos.xyz, dir, dist);
+  return mix(color, fogInscatter(dir), f);
+}
+)";
+
+inline const std::string RESOLVE_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + ATMOS + R"(
+layout(binding = 0) uniform sampler2D u_direct;
+layout(binding = 1) uniform sampler2D u_ambient;
+layout(binding = 2) uniform sampler2D u_ao;
+layout(binding = 3) uniform sampler2D u_depth;
+in vec2 v_uv;
+out vec4 o_color;
+
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+
+vec4 clouds(vec3 dir) {
+  if (dir.y < 0.01) return vec4(0.0);
+  float t = (2600.0 - u_camPos.y) / dir.y;
+  vec2 p = (u_camPos.xz + dir.xz * t) * 0.00022 + u_wind.xy * u_time * 0.004;
+  float n = 0.0, a = 0.5;
+  vec2 q = p;
+  for (int i = 0; i < 5; i++) { n += a * th_noised(q).x; q = q * 2.03 + 7.1; a *= 0.5; }
+  float cov = u_seed.w;
+  float dens = smoothstep(0.35 - cov, 0.85 - cov, n * 0.5 + 0.5);
+  // light: density sampled a bit towards the sun
+  vec2 ps = p + u_sunDir.xz * 0.06;
+  float n2 = 0.0; a = 0.5; q = ps;
+  for (int i = 0; i < 3; i++) { n2 += a * th_noised(q).x; q = q * 2.03 + 7.1; a *= 0.5; }
+  float shade = exp(-max(n2 * 0.5 + 0.5 - (0.35 - cov), 0.0) * 3.0);
+  vec3 sky = skyRadiance(vec3(0.0, 1.0, 0.0), 3.0) * u_misc.x;
+  vec3 col = sky * 0.9 + u_sunColor.rgb * (0.06 + 0.22 * shade) * max(u_sunDir.y + 0.15, 0.0);
+  float horizon = smoothstep(0.01, 0.15, dir.y);
+  return vec4(col, dens * horizon);
+}
+
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  float depth = texelFetch(u_depth, px, 0).r;
+  vec2 ndc = v_uv * 2.0 - 1.0;
+  vec4 nearP = u_invViewProj * vec4(ndc, 1.0, 1.0);
+  vec3 dir = normalize(nearP.xyz / nearP.w - u_camPos.xyz);
+  if (depth <= 0.0) {
+    // sky
+    vec3 col = skyRadiance(dir, 0.0) * u_misc.x;
+    float mu = dot(dir, u_sunDir.xyz);
+    if (u_sunDir.w > 0.5) col += u_sunColor.rgb * smoothstep(0.99996, 0.99999, mu) * 60.0;
+    else col += vec3(0.9, 0.95, 1.0) * smoothstep(0.99985, 0.99992, mu) * 0.6;
+    if (dir.y > 0.0) {
+      vec3 g = floor(dir * 300.0);
+      float star = step(0.9985, hash3(g)) * (0.4 + 0.6 * hash3(g + 3.1));
+      col += vec3(star) * u_misc.y * smoothstep(0.0, 0.25, dir.y) * 0.25;
+    }
+    vec4 c = clouds(dir);
+    col = mix(col, c.rgb, c.a);
+    o_color = vec4(col, 1.0);
+    return;
+  }
+  vec4 wp = u_invViewProj * vec4(ndc, depth, 1.0);
+  vec3 world = wp.xyz / wp.w;
+  float ao = texture(u_ao, v_uv).r;
+  vec3 color = texelFetch(u_direct, px, 0).rgb + texelFetch(u_ambient, px, 0).rgb * ao;
+  o_color = vec4(applyFog(color, world), 1.0);
+}
+)";
+
+inline const std::string SSAO_FS = glsl::HEADER + R"(
+layout(binding = 3) uniform sampler2D u_depth;
+in vec2 v_uv;
+out float o_ao;
+vec3 worldAt(vec2 uv) {
+  float d = textureLod(u_depth, uv, 0.0).r;
+  vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, d, 1.0);
+  return p.xyz / p.w;
+}
+float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main() {
+  float d = textureLod(u_depth, v_uv, 0.0).r;
+  if (d <= 0.0) { o_ao = 1.0; return; }
+  vec2 texel = u_viewport.zw * 2.0;
+  vec3 p = worldAt(v_uv);
+  vec3 px = worldAt(v_uv + vec2(texel.x, 0.0)) - p, py = worldAt(v_uv + vec2(0.0, texel.y)) - p;
+  vec3 n = normalize(cross(py, px));
+  if (dot(n, u_camPos.xyz - p) < 0.0) n = -n;
+  float viewZ = u_misc.w / d;
+  float radius = 0.9;
+  float occ = 0.0;
+  float rnd = hash(gl_FragCoord.xy) * 6.2831853;
+  vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
+  vec3 b = cross(n, t);
+  const int N = 12;
+  for (int i = 0; i < N; i++) {
+    float fi = float(i) + 0.5;
+    float a = fi * 2.39996 + rnd;           // golden angle spiral
+    float r = sqrt(fi / float(N));
+    float h = 1.0 - r * r;
+    vec3 dir = t * cos(a) * r + b * sin(a) * r + n * sqrt(max(h, 0.0));
+    float scale = mix(0.15, 1.0, fi / float(N));
+    vec3 s = p + dir * radius * scale;
+    vec4 c = u_viewProj * vec4(s, 1.0);
+    vec2 suv = c.xy / c.w * 0.5 + 0.5;
+    if (any(lessThan(suv, vec2(0.0))) || any(greaterThan(suv, vec2(1.0)))) continue;
+    float sd = textureLod(u_depth, suv, 0.0).r;
+    float sceneZ = u_misc.w / max(sd, 1e-7);
+    float diff = c.w - sceneZ;   // > 0: scene in front of the sample
+    if (diff > 0.03) occ += smoothstep(radius * 3.0, 0.0, diff - 0.03 * viewZ * 0.01);
+  }
+  o_ao = clamp(1.0 - occ / float(N) * 1.4, 0.0, 1.0);
+}
+)";
+
+inline const std::string AO_BLUR_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_ao;
+layout(binding = 3) uniform sampler2D u_depth;
+uniform float u_near;
+in vec2 v_uv;
+out float o_ao;
+void main() {
+  vec2 ts = 1.0 / vec2(textureSize(u_ao, 0));
+  float zc = u_near / max(textureLod(u_depth, v_uv, 0.0).r, 1e-7);
+  float sum = 0.0, wsum = 0.0;
+  for (int y = -2; y <= 1; y++)
+    for (int x = -2; x <= 1; x++) {
+      vec2 uv = v_uv + (vec2(x, y) + 0.5) * ts;
+      float z = u_near / max(textureLod(u_depth, uv, 0.0).r, 1e-7);
+      float w = 1.0 / (1e-3 + abs(z - zc) / zc * 40.0);
+      sum += textureLod(u_ao, uv, 0.0).r * w;
+      wsum += w;
+    }
+  o_ao = sum / wsum;
+}
+)";
+
+inline const std::string LUMINANCE_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_hdr;
+in vec2 v_uv;
+out float o_lum;
+void main() {
+  vec3 c = textureLod(u_hdr, v_uv, 0.0).rgb;
+  o_lum = log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
+}
+)";
+
+/** One thread: adapts the exposure towards the scene average (no CPU read-back). */
+inline const std::string EXPOSURE_CS = R"(#version 450 core
+layout(local_size_x = 1) in;
+layout(binding = 0) uniform sampler2D u_logLum;
+layout(r32f, binding = 0) uniform image2D u_exposure;
+uniform float u_dt;
+uniform float u_lod;
+uniform float u_bias;
+void main() {
+  float avgLog = textureLod(u_logLum, vec2(0.5), u_lod).r;
+  float target = 0.14 / exp2(avgLog) * u_bias;
+  target = clamp(target, 0.03, 80.0);
+  float cur = imageLoad(u_exposure, ivec2(0)).r;
+  if (!(cur > 0.0) || cur > 1e6) cur = target;
+  float rate = target > cur ? 3.0 : 1.2;   // eyes adapt faster to brightness
+  float e = cur + (target - cur) * (1.0 - exp(-u_dt * rate));
+  imageStore(u_exposure, ivec2(0), vec4(e));
+}
+)";
+
+inline const std::string BLOOM_PREFILTER_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_src;
+layout(binding = 1) uniform sampler2D u_exposure;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+  vec2 ts = 1.0 / vec2(textureSize(u_src, 0));
+  vec3 c = (texture(u_src, v_uv + ts * vec2(-1, -1)).rgb + texture(u_src, v_uv + ts * vec2(1, -1)).rgb +
+            texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb) * 0.25;
+  c *= texelFetch(u_exposure, ivec2(0), 0).r;
+  float br = max(c.r, max(c.g, c.b));
+  float soft = clamp(br - 0.8, 0.0, 1.0);
+  soft = soft * soft * 0.5;
+  float w = max(soft, br - 1.3) / max(br, 1e-4);
+  o_color = vec4(min(c * w, vec3(60.0)), 1.0);
+}
+)";
+
+inline const std::string BLOOM_DOWN_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_src;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+  vec2 ts = 1.0 / vec2(textureSize(u_src, 0));
+  vec3 c = texture(u_src, v_uv).rgb * 0.5;
+  c += (texture(u_src, v_uv + ts * vec2(-1, -1)).rgb + texture(u_src, v_uv + ts * vec2(1, -1)).rgb +
+        texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb) * 0.125;
+  o_color = vec4(c, 1.0);
+}
+)";
+
+inline const std::string BLOOM_UP_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_src;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+  vec2 ts = 1.0 / vec2(textureSize(u_src, 0));
+  vec3 c = texture(u_src, v_uv).rgb * 4.0;
+  c += (texture(u_src, v_uv + ts * vec2(-1, 0)).rgb + texture(u_src, v_uv + ts * vec2(1, 0)).rgb +
+        texture(u_src, v_uv + ts * vec2(0, -1)).rgb + texture(u_src, v_uv + ts * vec2(0, 1)).rgb) * 2.0;
+  c += texture(u_src, v_uv + ts * vec2(-1, -1)).rgb + texture(u_src, v_uv + ts * vec2(1, -1)).rgb +
+       texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb;
+  o_color = vec4(c / 16.0, 1.0);
+}
+)";
+
+inline const std::string TONEMAP_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_hdr;
+layout(binding = 1) uniform sampler2D u_bloom;
+layout(binding = 2) uniform sampler2D u_exposure;
+uniform float u_bloomStrength;
+uniform float u_time;
+in vec2 v_uv;
+out vec4 o_color;
+// Stephen Hill's ACES fit (sRGB -> AP1 -> RRT/ODT -> sRGB)
+vec3 acesFitted(vec3 c) {
+  const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+  const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+  c = inM * c;
+  vec3 a = c * (c + 0.0245786) - 0.000090537;
+  vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
+  return clamp(outM * (a / b), 0.0, 1.0);
+}
+vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
+  vec3 hdr = texture(u_hdr, v_uv).rgb * exposure + texture(u_bloom, v_uv).rgb * u_bloomStrength;
+  vec3 c = acesFitted(hdr);
+  // gentle grading: a touch of saturation and warm highlights / cool shadows
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(l), c, 1.08);
+  c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l));
+  vec2 q = v_uv - 0.5;
+  c *= 1.0 - dot(q, q) * 0.35;
+  c = toSrgb(clamp(c, 0.0, 1.0));
+  c += (hash(gl_FragCoord.xy + fract(u_time) * 71.0) - 0.5) / 255.0;
+  o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));  // luma in alpha for FXAA
+}
+)";
+
+/** FXAA (after Lottes 3.11, quality preset ~12). */
+inline const std::string FXAA_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_ldr;
+uniform int u_enabled;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+  vec2 rcp = 1.0 / vec2(textureSize(u_ldr, 0));
+  vec4 rgbM = textureLod(u_ldr, v_uv, 0.0);
+  if (u_enabled == 0) { o_color = vec4(rgbM.rgb, 1.0); return; }
+  float lM = rgbM.a;
+  float lN = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(0, 1)).a;
+  float lS = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(0, -1)).a;
+  float lE = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(1, 0)).a;
+  float lW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, 0)).a;
+  float maxL = max(max(lN, lS), max(max(lE, lW), lM));
+  float minL = min(min(lN, lS), min(min(lE, lW), lM));
+  float range = maxL - minL;
+  if (range < max(0.0312, maxL * 0.125)) { o_color = vec4(rgbM.rgb, 1.0); return; }
+  float lNW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, 1)).a;
+  float lNE = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(1, 1)).a;
+  float lSW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, -1)).a;
+  float lSE = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(1, -1)).a;
+  float edgeH = abs(lNW + lNE - 2.0 * lN) + 2.0 * abs(lW + lE - 2.0 * lM) + abs(lSW + lSE - 2.0 * lS);
+  float edgeV = abs(lNW + lSW - 2.0 * lW) + 2.0 * abs(lN + lS - 2.0 * lM) + abs(lNE + lSE - 2.0 * lE);
+  bool horz = edgeH >= edgeV;
+  float l1 = horz ? lS : lW, l2 = horz ? lN : lE;
+  float g1 = abs(l1 - lM), g2 = abs(l2 - lM);
+  float step = horz ? rcp.y : rcp.x;
+  float lLocal;
+  if (g1 >= g2) { step = -step; lLocal = (l1 + lM) * 0.5; } else { lLocal = (l2 + lM) * 0.5; }
+  float gScaled = max(g1, g2) * 0.25;
+  vec2 uv = v_uv;
+  if (horz) uv.y += step * 0.5; else uv.x += step * 0.5;
+  vec2 off = horz ? vec2(rcp.x, 0.0) : vec2(0.0, rcp.y);
+  vec2 uv1 = uv - off, uv2 = uv + off;
+  float e1 = textureLod(u_ldr, uv1, 0.0).a - lLocal, e2 = textureLod(u_ldr, uv2, 0.0).a - lLocal;
+  bool r1 = abs(e1) >= gScaled, r2 = abs(e2) >= gScaled;
+  const float Q[8] = float[](1.0, 1.5, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0);
+  for (int i = 0; i < 8 && !(r1 && r2); i++) {
+    if (!r1) { uv1 -= off * Q[i]; e1 = textureLod(u_ldr, uv1, 0.0).a - lLocal; r1 = abs(e1) >= gScaled; }
+    if (!r2) { uv2 += off * Q[i]; e2 = textureLod(u_ldr, uv2, 0.0).a - lLocal; r2 = abs(e2) >= gScaled; }
+  }
+  float d1 = horz ? v_uv.x - uv1.x : v_uv.y - uv1.y;
+  float d2 = horz ? uv2.x - v_uv.x : uv2.y - v_uv.y;
+  bool closer1 = d1 < d2;
+  float dmin = min(d1, d2);
+  float edgeLen = d1 + d2;
+  float pixelOff = -dmin / edgeLen + 0.5;
+  bool smaller = lM < lLocal;
+  bool correct = ((closer1 ? e1 : e2) < 0.0) != smaller;
+  float finalOff = correct ? pixelOff : 0.0;
+  float lAvg = (2.0 * (lN + lS + lE + lW) + lNW + lNE + lSW + lSE) / 12.0;
+  float sub = clamp(abs(lAvg - lM) / range, 0.0, 1.0);
+  sub = (-2.0 * sub + 3.0) * sub * sub;
+  finalOff = max(finalOff, sub * sub * 0.75);
+  vec2 fuv = v_uv;
+  if (horz) fuv.y += finalOff * step; else fuv.x += finalOff * step;
+  o_color = vec4(textureLod(u_ldr, fuv, 0.0).rgb, 1.0);
+}
+)";
+
+inline const std::string WATER_VS = glsl::HEADER + R"(
+layout(location = 0) in vec2 a_grid;   // -1..1
+uniform float u_extent;
+out vec3 v_world;
+void main() {
+  // denser near the camera: square the radial coordinate
+  vec2 g = a_grid * abs(a_grid);
+  vec2 xz = floor(u_camPos.xz / 8.0) * 8.0 + g * u_extent;
+  vec3 p = vec3(xz.x, u_seed.z, xz.y);
+  v_world = p;
+  gl_Position = u_viewProj * vec4(p, 1.0);
+}
+)";
+
+inline const std::string WATER_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + ATMOS + R"(
+layout(binding = 3) uniform sampler2D u_depth;
+layout(binding = 4) uniform sampler2D u_scene;
+in vec3 v_world;
+out vec4 o_color;
+vec2 waveGrad(vec2 p, float t) {
+  vec2 g = vec2(0.0);
+  const vec3 W[4] = vec3[](vec3(0.8, 0.6, 0.35), vec3(-0.5, 0.86, 0.6), vec3(0.2, -0.98, 1.1), vec3(-0.9, -0.3, 1.9));
+  for (int i = 0; i < 4; i++) {
+    vec2 d = W[i].xy;
+    float k = W[i].z;
+    float amp = 0.06 / k;
+    g += d * k * amp * cos(dot(d, p) * k + t * sqrt(9.81 * k));
+  }
+  vec3 n1 = th_noised(p * 1.7 + vec2(t * 0.35, t * 0.2));
+  vec3 n2 = th_noised(p * 3.9 - vec2(t * 0.25, -t * 0.4));
+  return g + n1.yz * 0.035 + n2.yz * 0.02;
+}
+void main() {
+  vec3 wp = v_world;
+  vec2 g = waveGrad(wp.xz, u_time);
+  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 V = normalize(u_camPos.xyz - wp);
+  float NoV = max(dot(N, V), 1e-3);
+  vec2 suv = gl_FragCoord.xy * u_viewport.zw;
+  float waterZ = u_misc.w / gl_FragCoord.z;
+  float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
+  float thick = max(sceneZ - waterZ, 0.0);
+  vec2 refrUv = suv + N.xz * 0.03 * clamp(thick, 0.0, 1.0);
+  vec3 refr = texture(u_scene, refrUv).rgb;
+  vec3 absorb = exp(-thick * vec3(0.42, 0.11, 0.07));
+  vec3 deep = vec3(0.004, 0.02, 0.025) * (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0).rgb * u_misc.x + u_sunColor.rgb * 0.02);
+  vec3 under = refr * absorb + deep * (1.0 - absorb);
+  float sh = shadowFactor(wp, vec3(0.0, 1.0, 0.0), dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2])));
+  vec3 R = reflect(-V, N);
+  R.y = abs(R.y);
+  vec3 refl = skyRadiance(R, 0.5) * u_misc.x;
+  vec3 H = normalize(V + u_sunDir.xyz);
+  float spec = D_GGX(max(dot(N, H), 0.0), 0.07) * 0.25;
+  float fres = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
+  vec3 col = mix(under, refl, fres) + u_sunColor.rgb * spec * sh * max(u_sunDir.y, 0.0);
+  float foam = smoothstep(0.6, 0.0, thick) * smoothstep(0.2, 0.7, th_noised(wp.xz * 2.2 + u_time * 0.3).x * 0.5 + 0.5);
+  col = mix(col, (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0) * u_misc.x + u_sunColor.rgb * 0.25) * 0.8, foam * 0.7);
+  float edge = smoothstep(0.0, 0.15, thick);   // soft shoreline
+  col = applyFog(col, wp);
+  o_color = vec4(col, edge);
+}
+)";
+
+inline const std::string PARTICLE_VS = glsl::HEADER + R"(
+layout(location = 0) in vec2 a_corner;
+layout(location = 5) in vec4 i_posSize;
+layout(location = 6) in vec4 i_color;
+out vec2 v_uv;
+out vec4 v_color;
+out float v_z;
+void main() {
+  vec3 right = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 up = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  vec3 p = i_posSize.xyz + (right * (a_corner.x - 0.5) + up * (a_corner.y - 0.5)) * i_posSize.w;
+  v_uv = a_corner;
+  v_color = i_color;
+  vec4 c = u_viewProj * vec4(p, 1.0);
+  v_z = c.w;
+  gl_Position = c;
+}
+)";
+
+inline const std::string PARTICLE_FS = glsl::HEADER + R"(
+layout(binding = 3) uniform sampler2D u_depth;
+in vec2 v_uv;
+in vec4 v_color;
+in float v_z;
+out vec4 o_color;
+void main() {
+  bool additive = v_color.a < 0.0;
+  float r = length(v_uv - 0.5) * 2.0;
+  float a = smoothstep(1.0, 0.2, r) * abs(v_color.a);
+  float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
+  a *= clamp((sceneZ - v_z) * 2.0, 0.0, 1.0);   // soft particles
+  if (a < 0.003) discard;
+  o_color = vec4(v_color.rgb * a, additive ? 0.0 : a);   // premultiplied; alpha 0 = additive
+}
+)";
+
+}  // namespace mm::shaders

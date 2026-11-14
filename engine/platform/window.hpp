@@ -19,10 +19,21 @@ public:
     template <typename... K>
     bool anyPressed(K... keys) const { return (wasPressed(keys) || ...); }
     double consumeWheel() { const double w = wheel_; wheel_ = 0; return w; }
+    /** Mouse movement since the last call (pixels). */
+    void consumeMouseDelta(double& dx, double& dy) {
+        dx = mdx_;
+        dy = mdy_;
+        mdx_ = mdy_ = 0;
+    }
+    bool mouseDown(int button) const { return enabled && button >= 0 && button < 8 && mouse_[size_t(button)]; }
+    bool mousePressed(int button) const { return button >= 0 && button < 8 && mousePressed_[size_t(button)]; }
     /** UTF-8 text typed since the last call. */
     std::string consumeText() { std::string t; t.swap(text_); return t; }
     /** Clears per-frame "pressed" state; call after the update that consumed it. */
-    void endFrame() { pressed_.fill(false); }
+    void endFrame() {
+        pressed_.fill(false);
+        mousePressed_.fill(false);
+    }
 
     bool enabled = true;  // false while a text field has focus
     double mouseX = 0, mouseY = 0;
@@ -30,7 +41,9 @@ public:
 private:
     friend class Window;
     std::array<bool, GLFW_KEY_LAST + 1> down_{}, pressed_{};
-    double wheel_ = 0;
+    std::array<bool, 8> mouse_{}, mousePressed_{};
+    double wheel_ = 0, mdx_ = 0, mdy_ = 0, lastX_ = 0, lastY_ = 0;
+    bool hasLast_ = false;
     std::string text_;
 };
 
@@ -39,6 +52,7 @@ struct WindowConfig {
     std::string title = "MMAIRPG";
     bool visible = true;
     bool vsync = true;
+    bool debugGl = false;
 };
 
 /** GLFW window with an OpenGL 3.3 core context and the engine's GL loader. */
@@ -62,12 +76,16 @@ public:
     /** Reads the current back buffer as top-down RGBA. */
     std::vector<uint8_t> readPixels(int& w, int& h) const;
     std::string glInfo() const;
+    /** Hides and captures the cursor for mouse-look. */
+    void captureMouse(bool capture);
+    bool mouseCaptured() const { return captured_; }
 
     Input& input() { return input_; }
 
 private:
     GLFWwindow* handle_ = nullptr;
     Input input_;
+    bool captured_ = false;
 };
 
 }  // namespace mm

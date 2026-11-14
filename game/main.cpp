@@ -1,7 +1,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <exception>
 #include <string>
 
@@ -14,37 +13,38 @@ namespace {
 
 struct Args {
     game::GameOptions game;
-    int width = 1280, height = 720;
+    int width = 1600, height = 900;
     std::string screenshot;
-    int frames = 120;
+    int frames = 60;
     bool hasTeleport = false;
-    int tx = 0, ty = 0;
-    double timeOfDay = -1;
-    bool noHud = false;
+    float tx = 0, tz = 0;
+    float hours = -1;
     bool hasCamera = false;
-    float yaw = 0, distance = 15;
-    bool vsync = true;
+    float yaw = 0, pitch = 15, dist = 4.6f;
+    bool noHud = false, vsync = true, debugGl = false, profiler = false;
+    std::string simulate;  // e.g. "attack" for screenshots in action
 };
 
 void usage() {
     std::puts(
         "mmairpg [optionen]\n"
-        "  --seed <zahl|text>     Weltseed (Standard 1337)\n"
-        "  --name <name>          Spielername\n"
-        "  --size <B>x<H>         Fenstergroesse (Standard 1280x720)\n"
-        "  --camera <yaw>,<dist>  Kamerawinkel (Grad) und Abstand\n"
-        "  --no-vsync             VSync aus (Benchmark)\n"
-        "Headless / Tests:\n"
-        "  --screenshot <datei>   unsichtbar rendern, PNG speichern, beenden\n"
-        "  --frames <n>           Frames vor dem Screenshot (Standard 120)\n"
-        "  --teleport <x>,<y>     Spieler an Tile-Position setzen\n"
-        "  --time <0..1>          Tageszeit (0 Mitternacht, 0.5 Mittag)\n"
-        "  --no-hud               HUD ausblenden");
+        "  --seed <zahl|text>        Weltseed\n"
+        "  --name <name>             Spielername\n"
+        "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
+        "  --no-vsync                VSync aus (Benchmark)\n"
+        "  --gl-debug                OpenGL-Debug-Ausgabe\n"
+        "Headless / Tests / Benchmarks:\n"
+        "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
+        "  --frames <n>              Frames vor dem Screenshot\n"
+        "  --teleport <x>,<z>        Spielerposition\n"
+        "  --time <stunden>          Tageszeit 0..24\n"
+        "  --camera <yaw>,<pitch>,<abstand>\n"
+        "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
+        "  --no-hud");
 }
 
 Args parse(int argc, char** argv) {
     Args a;
-    a.game.name = "Held" + std::to_string(100 + std::rand() % 900);
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -61,13 +61,16 @@ Args parse(int argc, char** argv) {
             a.game.seed = (end && *end == 0) ? uint32_t(n) : mm::hashString(v);
         } else if (k == "--name") a.game.name = val();
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
-        else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f", &a.yaw, &a.distance) == 2;
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
-        else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%d,%d", &a.tx, &a.ty) == 2;
-        else if (k == "--time") a.timeOfDay = std::atof(val().c_str());
+        else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%f,%f", &a.tx, &a.tz) == 2;
+        else if (k == "--time") a.hours = float(std::atof(val().c_str()));
+        else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f,%f", &a.yaw, &a.pitch, &a.dist) == 3;
         else if (k == "--no-hud") a.noHud = true;
         else if (k == "--no-vsync") a.vsync = false;
+        else if (k == "--gl-debug") a.debugGl = true;
+        else if (k == "--profile") a.profiler = true;
+        else if (k == "--simulate") a.simulate = val();
         else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
@@ -82,30 +85,39 @@ int main(int argc, char** argv) {
     const Args args = parse(argc, argv);
     const bool headless = !args.screenshot.empty();
     try {
-        mm::Window window({args.width, args.height, "MMAIRPG", !headless, args.vsync && !headless});
+        mm::WindowConfig wc;
+        wc.width = args.width;
+        wc.height = args.height;
+        wc.title = "MMAIRPG";
+        wc.visible = !headless;
+        wc.vsync = args.vsync && !headless;
+        wc.debugGl = args.debugGl;
+        mm::Window window(wc);
         std::printf("OpenGL: %s\n", window.glInfo().c_str());
         game::Game game(window, args.game);
-        if (args.hasTeleport) game.teleport(args.tx, args.ty);
-        if (args.timeOfDay >= 0) game.setTimeOfDay(args.timeOfDay);
-        if (args.noHud) game.hud().visible = false;
-        if (args.hasCamera) game.setCamera(args.yaw, args.distance);
+        if (args.hasTeleport) game.teleport(args.tx, args.tz);
+        if (args.hours >= 0) game.setTimeOfDay(args.hours);
+        if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
+        if (args.noHud) game.setHud(false);
+        game.showProfiler(args.profiler);
+        if (args.simulate == "combat") game.debugCombat(true);
 
-        constexpr double STEP = 1.0 / 60;
+        constexpr float STEP = 1.0f / 60.0f;
         if (headless) {
-            // deterministic fixed-step run, then read back the final frame
-            double renderMs = 0;
+            double cpuMs = 0;
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 game.render(STEP);
-                renderMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 if (f + 1 < args.frames) window.swap();
             }
             int w, h;
             const auto px = window.readPixels(w, h);
             if (!mm::writePng(args.screenshot, w, h, px)) throw std::runtime_error("PNG konnte nicht geschrieben werden");
-            std::printf("Screenshot %s (%dx%d), CPU+GPU-Submit im Mittel %.2f ms/Frame\n", args.screenshot.c_str(), w, h, renderMs / args.frames);
+            std::printf("Screenshot %s (%dx%d), %.1f ms/Frame (Software-GL)\n", args.screenshot.c_str(), w, h, cpuMs / args.frames);
+            if (args.profiler) std::printf("%s", game.profileReport().c_str());
             return 0;
         }
 
@@ -113,14 +125,15 @@ int main(int argc, char** argv) {
         while (!window.shouldClose()) {
             window.pollEvents();
             const double now = window.time();
-            double dt = std::min(0.25, now - last);
+            const double dt = std::min(0.1, now - last);
             last = now;
             acc += dt;
-            for (int steps = 0; acc >= STEP && steps < 8; ++steps) {
+            int steps = 0;
+            while (acc >= STEP && steps++ < 5) {
                 game.update(STEP);
                 acc -= STEP;
             }
-            game.render(dt);
+            game.render(float(dt));
             window.swap();
         }
     } catch (const std::exception& e) {

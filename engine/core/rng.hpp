@@ -23,6 +23,7 @@ constexpr uint32_t hashCombine(uint32_t seed, int32_t value) {
 }
 
 constexpr uint32_t hash2(uint32_t seed, int32_t x, int32_t y) { return hashCombine(hashCombine(seed, x), y); }
+constexpr uint32_t hash3(uint32_t seed, int32_t x, int32_t y, int32_t z) { return hashCombine(hash2(seed, x, y), z); }
 
 constexpr double hashToFloat(uint32_t h) { return double(h) / 4294967296.0; }
 

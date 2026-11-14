@@ -1,0 +1,126 @@
+#pragma once
+#include <array>
+#include <memory>
+#include <vector>
+
+#include "engine/core/jobs.hpp"
+#include "engine/core/profiler.hpp"
+#include "engine/gfx/gpu.hpp"
+#include "engine/gfx/shader.hpp"
+#include "engine/render/atmosphere.hpp"
+#include "engine/render/camera.hpp"
+#include "engine/render/grass.hpp"
+#include "engine/render/mesh.hpp"
+#include "engine/render/vegetation.hpp"
+#include "engine/terrain/terrain_renderer.hpp"
+
+namespace mm {
+
+struct Environment {
+    Vec3 sunDir{0.4f, 0.7f, 0.3f};  // towards the sun (below the horizon at night)
+    float cloudCoverage = 0.3f;
+    Vec2 windDir{1, 0};
+    float windStrength = 1;
+};
+
+/** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
+struct DynamicInstance {
+    MeshHandle mesh;
+    Mat4 model;
+    Vec3 albedo{0.5f, 0.5f, 0.5f};  // linear
+    float roughness = 0.6f;
+    float metallic = 0;
+    float emissive = 0;
+    int material = 0;  // 0 plain, 1 cloth, 2 metal, 3 leather, 4 skin
+    float seed = 0;
+};
+
+struct Particle {
+    Vec3 pos;
+    float size = 0.1f;
+    Vec3 color{1, 1, 1};  // linear
+    float alpha = 1;
+    bool additive = false;
+};
+
+struct RenderSettings {
+    bool shadows = true, ssao = true, bloom = true, fxaa = true, grass = true, vegetation = true;
+    float shadowDistance = 220.0f;
+    float exposureBias = 1.0f;
+};
+
+struct RenderStats {
+    size_t terrainNodes = 0, vegetationInstances = 0, vegetationCells = 0, dynamicInstances = 0;
+    int cascadesUpdated = 0;
+    bool skyUpdated = false;
+};
+
+class Renderer {
+public:
+    static constexpr int CASCADES = 4;
+    static constexpr int SHADOW_SIZE = 2048;
+
+    Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, const std::vector<MaterialPixels>& terrainLayers,
+             const std::vector<MaterialPixels>& vegetationLayers, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
+    ~Renderer();
+
+    void render(Camera& cam, const Environment& env, float dt, const std::vector<DynamicInstance>& dynamic,
+                const std::vector<Particle>& particles, int width, int height);
+    /** Point the camera looks at (the player): foliage in between is dithered away. */
+    Vec3 focus;
+
+    RenderSettings settings;
+    GpuTimers& gpuTimers() { return timers_; }
+    CpuProfiler& cpuProfiler() { return cpu_; }
+    const RenderStats& stats() const { return stats_; }
+    VegetationSystem& vegetation() { return *vegetation_; }
+    gl::GLuint uiQuad() const { return quad_; }
+    /** Forces every shadow cascade to be re-rendered next frame (teleports, big sun jumps). */
+    void invalidateShadows() { forceCascades_ = true; }
+
+private:
+    struct FrameUbo {
+        Mat4 view, proj, viewProj, invViewProj;
+        Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
+        Mat4 shadowMat[4];
+        Vec4 cascadeSplits, cascadeTexel, misc, focus;
+    };
+    void createTargets(int w, int h);
+    void computeCascades(const Camera& cam, Vec3 sunDir);
+    void drawFullscreen();
+
+    const Heightfield& hf_;
+    MeshPool& meshes_;
+    std::unique_ptr<TerrainRenderer> terrain_;
+    std::unique_ptr<VegetationSystem> vegetation_;
+    std::unique_ptr<GrassSystem> grass_;
+    std::unique_ptr<Atmosphere> atmosphere_;
+    std::unique_ptr<RingBuffer> ring_;
+    GpuTimers timers_;
+    CpuProfiler cpu_;
+    RenderStats stats_;
+
+    GpuTexture vegAlbedo_, vegNormal_;
+    GpuTexture shadowMap_;
+    std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;
+    std::array<Mat4, CASCADES> cascadeMat_;
+    std::array<float, CASCADES> cascadeEnd_{}, cascadeTexel_{};
+    std::array<Frustum, CASCADES> cascadeFrustum_;
+    bool forceCascades_ = true;
+    Vec3 lastLightDir_{0, 1, 0};
+    uint64_t frame_ = 0;
+
+    int width_ = 0, height_ = 0;
+    GpuTexture direct_, ambient_, depth_, depthCopy_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
+    std::vector<GpuTexture> bloom_;
+    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
+    std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
+
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
+    gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
+    Buffer waterVbo_, waterIbo_;
+    gl::GLsizei waterIndices_ = 0;
+};
+
+}  // namespace mm

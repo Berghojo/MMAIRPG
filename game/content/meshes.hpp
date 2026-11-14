@@ -1,0 +1,22 @@
+#pragma once
+#include <cstdint>
+
+#include "engine/render/mesh.hpp"
+
+namespace game {
+
+// ---- vegetation (layer ids refer to the vegetation material array)
+mm::MeshData makeSpruce(int lod, uint32_t seed);
+mm::MeshData makeBirch(int lod, uint32_t seed);
+mm::MeshData makeRock(int lod, uint32_t seed);
+
+// ---- primitives for characters and props (local space, y up)
+/** Tapered capsule from (0,0,0) down to (0,-length,0). */
+mm::MeshData makeLimb(float r0, float r1, float length, int segments = 12);
+/** Superellipsoid: exponent 1 = ellipsoid, < 1 = rounded box. */
+mm::MeshData makeBlob(mm::Vec3 radii, float exponent, int segments = 16);
+/** Longsword along +Z from the hand (0,0,0): grip, guard, pommel are separate meshes. */
+mm::MeshData makeBlade(float length, float width);
+mm::MeshData makeCylinder(float radius, float height, int segments = 12);
+
+}  // namespace game

@@ -1,0 +1,55 @@
+#pragma once
+#include <memory>
+#include <vector>
+
+#include "engine/gfx/gpu.hpp"
+#include "engine/gfx/shader.hpp"
+#include "engine/render/camera.hpp"
+#include "engine/render/texgen.hpp"
+#include "engine/terrain/heightfield.hpp"
+
+namespace mm {
+
+/**
+ * CDLOD terrain (Strugar 2010): a quadtree is selected on the CPU every frame and every selected
+ * node is drawn as an instance of one 33x33 grid. Heights and normals are computed in the vertex
+ * shader from the shared height function; vertices morph smoothly towards the next coarser LOD,
+ * so there are neither cracks nor popping. The whole ground is a single instanced draw call.
+ */
+class TerrainRenderer {
+public:
+    static constexpr int GRID = 32;
+    static constexpr int LODS = 10;
+    static constexpr float LEAF_SIZE = 16.0f;
+
+    TerrainRenderer(const Heightfield& hf, const std::vector<MaterialPixels>& layers);
+    ~TerrainRenderer();
+
+    void select(const Camera& cam, float camAltitude);
+    void drawMain(RingBuffer& ring, float camAltitude);
+    /** Draws the selected nodes that intersect a shadow cascade (depth only). */
+    void drawShadow(RingBuffer& ring, const Frustum& cascade, const Mat4& lightViewProj, float camAltitude);
+    size_t nodeCount() const { return nodes_.size(); }
+    /** Shadow casters are selected around the camera without view-frustum culling. */
+    float shadowRange = 320.0f;
+    const GpuTexture& albedo() const { return albedo_; }
+    const GpuTexture& normals() const { return normal_; }
+    float range(int lod) const { return ranges_[size_t(lod)]; }
+
+private:
+    struct Node {
+        float x, z, size, lod;
+    };
+    void selectNode(float x, float z, int lod, const Camera& cam, float alt, bool shadow);
+    void draw(RingBuffer& ring, const std::vector<Node>& nodes, Shader& s, float camAltitude);
+
+    std::vector<Node> nodes_, shadowNodes_, scratch_;
+    std::vector<float> ranges_;
+    Buffer gridVbo_, gridIbo_;
+    gl::GLuint vao_ = 0;
+    gl::GLsizei indexCount_ = 0;
+    std::unique_ptr<Shader> main_, shadow_;
+    GpuTexture albedo_, normal_;
+};
+
+}  // namespace mm

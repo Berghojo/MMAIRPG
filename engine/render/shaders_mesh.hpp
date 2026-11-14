@@ -1,0 +1,229 @@
+#pragma once
+// Shaders for instanced vegetation (GPU-culled) and dynamic meshes (characters, props).
+#include <string>
+
+#include "engine/render/glsl.hpp"
+#include "engine/terrain/heightfield.hpp"
+
+namespace mm::shaders {
+
+inline const std::string MESH_INPUTS = R"(
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec4 a_normal;
+layout(location = 2) in vec2 a_uv;
+layout(location = 3) in vec4 a_color;   // wind, ao, -, -
+layout(location = 4) in vec4 a_misc;    // layer, flags, -, -
+)";
+
+inline const std::string COTANGENT = R"(
+vec3 perturb(vec3 N, vec3 p, vec2 uv, vec3 tn) {
+  vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+  vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
+  vec3 dp2perp = cross(dp2, N), dp1perp = cross(N, dp1);
+  vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+  float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
+  return normalize(mat3(T * invmax, B * invmax, N) * tn);
+}
+)";
+
+/** Vegetation vertex shader body; SHADOW variant writes light-space positions only. */
+inline std::string vegetationVS(bool shadow) {
+    return glsl::HEADER + MESH_INPUTS + R"(
+layout(location = 5) in vec4 i_posScale;
+layout(location = 6) in vec4 i_rotTypeSeed;
+uniform mat4 u_lightViewProj;
+out vec3 v_world;
+out vec3 v_normal;
+out vec2 v_uv;
+flat out float v_layer;
+flat out int v_flags;
+out float v_ao;
+flat out float v_seed;
+void main() {
+  float c = cos(i_rotTypeSeed.x), s = sin(i_rotTypeSeed.x);
+  vec3 lp = a_pos * i_posScale.w;
+  vec3 p = vec3(c * lp.x + s * lp.z, lp.y, -s * lp.x + c * lp.z) + i_posScale.xyz;
+  vec3 n = normalize(a_normal.xyz);
+  n = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z);
+  int flags = int(a_misc.y + 0.5);
+  float w = a_color.x;
+  float phase = u_time * 0.9 + i_rotTypeSeed.z * 31.0 + i_posScale.x * 0.02;
+  float sway = (sin(phase) * 0.6 + sin(phase * 2.31 + 1.3) * 0.25 + 0.5) * u_wind.z * w;
+  p.xz += u_wind.xy * sway * 0.35;
+  if ((flags & 2) != 0) p += n * sin(u_time * 7.0 + dot(p, vec3(3.1, 1.7, 2.3))) * 0.025 * w * u_wind.z;
+  v_world = p;
+  v_normal = n;
+  v_uv = a_uv;
+  v_layer = a_misc.x;
+  v_flags = flags;
+  v_ao = a_color.y;
+  v_seed = i_rotTypeSeed.z;
+)" + (shadow ? "  gl_Position = u_lightViewProj * vec4(p, 1.0);\n}\n" : "  gl_Position = u_viewProj * vec4(p, 1.0);\n}\n");
+}
+
+inline const std::string VEGETATION_SHADOW_FS = R"(#version 450 core
+layout(binding = 3) uniform sampler2DArray u_vAlbedo;
+in vec2 v_uv;
+flat in float v_layer;
+flat in int v_flags;
+void main() {
+  if ((v_flags & 1) != 0 && texture(u_vAlbedo, vec3(v_uv, v_layer)).a < 0.5) discard;
+}
+)";
+
+inline const std::string VEGETATION_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + COTANGENT + R"(
+layout(binding = 1) uniform sampler2DArray u_tAlbedo;
+layout(binding = 2) uniform sampler2DArray u_tNormal;
+layout(binding = 3) uniform sampler2DArray u_vAlbedo;
+layout(binding = 4) uniform sampler2DArray u_vNormal;
+in vec3 v_world;
+in vec3 v_normal;
+in vec2 v_uv;
+flat in float v_layer;
+flat in int v_flags;
+in float v_ao;
+flat in float v_seed;
+layout(location = 0) out vec4 o_direct;
+layout(location = 1) out vec4 o_ambient;
+float bayer4(vec2 p) {
+  ivec2 q = ivec2(p) & 3;
+  const float m[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[q.y * 4 + q.x] + 0.5) / 16.0;
+}
+void main() {
+  // fade foliage that is very close to the camera or hides the player (dithered, no sorting needed)
+  vec3 toF = u_focus.xyz + vec3(0.0, 1.0, 0.0) - u_camPos.xyz;
+  float lenF = length(toF);
+  vec3 dirF = toF / max(lenF, 1e-3);
+  float along = dot(v_world - u_camPos.xyz, dirF);
+  float off = length(v_world - u_camPos.xyz - dirF * along);
+  float fade = smoothstep(0.6, 2.2, distance(v_world, u_camPos.xyz));
+  if (along > 0.0 && along < lenF - 0.6) fade = min(fade, smoothstep(0.7, 1.6, off));
+  if (fade < bayer4(gl_FragCoord.xy)) discard;
+
+  vec3 N = normalize(v_normal);
+  if (!gl_FrontFacing) N = -N;
+  Surface s;
+  s.metal = 0.0;
+  s.emissive = vec3(0.0);
+  s.translucency = 0.0;
+  if ((v_flags & 4) != 0) {
+    // rocks: world-space triplanar with the terrain rock layer -> they match the cliffs
+    vec3 bw = pow(abs(N), vec3(4.0));
+    bw /= (bw.x + bw.y + bw.z);
+    vec3 p = v_world / 3.0;
+    vec4 ax = texture(u_tAlbedo, vec3(p.zy, 2.0)), ay = texture(u_tAlbedo, vec3(p.xz, 2.0)), az = texture(u_tAlbedo, vec3(p.xy, 2.0));
+    vec4 nx = texture(u_tNormal, vec3(p.zy, 2.0)), ny = texture(u_tNormal, vec3(p.xz, 2.0)), nz = texture(u_tNormal, vec3(p.xy, 2.0));
+    vec4 a = ax * bw.x + ay * bw.y + az * bw.z;
+    vec3 tx = vec3(nx.xy * 2.0 - 1.0, 1.0), ty = vec3(ny.xy * 2.0 - 1.0, 1.0), tz = vec3(nz.xy * 2.0 - 1.0, 1.0);
+    N = normalize(vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z + N);
+    // moss on top
+    float moss = smoothstep(0.55, 0.85, N.y) * smoothstep(-0.2, 0.4, th_noised(v_world.xz * 0.9).x);
+    s.albedo = mix(a.rgb, vec3(0.05, 0.075, 0.02), moss * 0.8) * (0.85 + 0.3 * v_seed);
+    s.rough = mix(a.a, 0.9, moss);
+    s.ao = (nx.z * bw.x + ny.z * bw.y + nz.z * bw.z) * v_ao;
+  } else {
+    vec4 a = texture(u_vAlbedo, vec3(v_uv, v_layer));
+    if ((v_flags & 1) != 0) {
+      // sharpen the alpha edge so mip-mapped foliage keeps its coverage at a distance
+      float alpha = (a.a - 0.5) / max(fwidth(a.a), 1e-4) + 0.5;
+      if (alpha < 0.5) discard;
+    }
+    vec4 nm = texture(u_vNormal, vec3(v_uv, v_layer));
+    vec2 t = nm.xy * 2.0 - 1.0;
+    N = perturb(N, v_world, v_uv, vec3(t, sqrt(max(1.0 - dot(t, t), 0.0))));
+    s.albedo = a.rgb * (0.8 + 0.4 * v_seed);
+    s.rough = (v_flags & 2) != 0 ? 0.6 : 0.85;
+    s.ao = nm.z * v_ao;
+    s.translucency = (v_flags & 2) != 0 ? 0.75 : 0.0;
+  }
+  s.N = N;
+  vec3 direct, ambient;
+  shade(s, v_world, direct, ambient);
+  o_direct = vec4(direct, 1.0);
+  o_ambient = vec4(ambient, 1.0);
+}
+)";
+
+/** Dynamic meshes: per-instance model matrix + material, procedural micro-detail per material type. */
+inline std::string dynamicVS(bool shadow) {
+    return glsl::HEADER + MESH_INPUTS + R"(
+layout(location = 5) in vec4 i_m0;
+layout(location = 6) in vec4 i_m1;
+layout(location = 7) in vec4 i_m2;
+layout(location = 8) in vec4 i_m3;
+layout(location = 9) in vec4 i_albedoRough;
+layout(location = 10) in vec4 i_material;   // metal, emissive, type, seed
+uniform mat4 u_lightViewProj;
+out vec3 v_world;
+out vec3 v_normal;
+out vec3 v_local;
+out vec2 v_uv;
+flat out vec4 v_albedoRough;
+flat out vec4 v_material;
+out float v_ao;
+void main() {
+  mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
+  vec4 p = m * vec4(a_pos, 1.0);
+  v_world = p.xyz;
+  v_normal = normalize(mat3(m) * a_normal.xyz);
+  v_local = a_pos;
+  v_uv = a_uv;
+  v_albedoRough = i_albedoRough;
+  v_material = i_material;
+  v_ao = a_color.y;
+)" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
+}
+
+inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + R"(
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_local;
+in vec2 v_uv;
+flat in vec4 v_albedoRough;
+flat in vec4 v_material;
+in float v_ao;
+layout(location = 0) out vec4 o_direct;
+layout(location = 1) out vec4 o_ambient;
+void main() {
+  vec3 N = normalize(v_normal);
+  if (!gl_FrontFacing) N = -N;
+  Surface s;
+  s.albedo = v_albedoRough.rgb;
+  s.rough = v_albedoRough.a;
+  s.metal = v_material.x;
+  s.ao = v_ao;
+  s.N = N;
+  s.translucency = 0.0;
+  s.emissive = v_albedoRough.rgb * v_material.y;
+  int type = int(v_material.z + 0.5);
+  vec3 q = v_local * 40.0 + v_material.w * 13.0;
+  if (type == 1) {          // woven cloth
+    float weave = sin(q.x * 3.0) * sin(q.y * 3.0) * 0.5 + 0.5;
+    float fuzz = th_noised(q.xz * 0.7 + q.y).x;
+    s.albedo *= 0.82 + 0.18 * weave + 0.1 * fuzz;
+    s.rough = clamp(s.rough + 0.1 * fuzz, 0.6, 1.0);
+  } else if (type == 2) {   // brushed, scratched metal
+    float brushed = th_noised(vec2(q.x * 0.3, q.y * 12.0)).x;
+    float scratches = smoothstep(0.75, 0.95, th_noised(q.xz * 0.5 + q.y * 2.0).x);
+    s.rough = clamp(s.rough + brushed * 0.08 + scratches * 0.25, 0.08, 1.0);
+    s.albedo *= 0.9 + 0.1 * brushed - scratches * 0.15;
+  } else if (type == 3) {   // leather
+    float grain = th_noised(q.xy * 1.3 + q.z).x;
+    s.albedo *= 0.85 + 0.15 * grain;
+    s.rough = clamp(s.rough + grain * 0.1, 0.35, 0.9);
+  } else if (type == 4) {   // skin: soft wrap lighting
+    s.translucency = 0.25;
+    s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
+  }
+  vec3 direct, ambient;
+  shade(s, v_world, direct, ambient);
+  o_direct = vec4(direct, 1.0);
+  o_ambient = vec4(ambient, 1.0);
+}
+)";
+
+inline const std::string EMPTY_FS = "#version 450 core\nvoid main() {}\n";
+
+}  // namespace mm::shaders

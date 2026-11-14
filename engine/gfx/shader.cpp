@@ -7,6 +7,10 @@
 namespace mm {
 namespace {
 
+const char* stageName(gl::GLenum type) {
+    return type == gl::VERTEX_SHADER ? "vertex" : type == gl::FRAGMENT_SHADER ? "fragment" : "compute";
+}
+
 gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& name) {
     const gl::GLuint sh = gl::CreateShader(type);
     const char* p = src.c_str();
@@ -20,8 +24,7 @@ gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& n
         std::vector<char> log(size_t(len) + 1);
         gl::GetShaderInfoLog(sh, len, nullptr, log.data());
         std::ostringstream os;
-        os << "Shader \"" << name << "\" (" << (type == gl::VERTEX_SHADER ? "vertex" : "fragment")
-           << ") kompiliert nicht:\n" << log.data() << "\n";
+        os << "Shader \"" << name << "\" (" << stageName(type) << ") kompiliert nicht:\n" << log.data() << "\n";
         std::istringstream lines(src);
         std::string line;
         for (int n = 1; std::getline(lines, line); ++n) os << n << ": " << line << "\n";
@@ -31,24 +34,29 @@ gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& n
     return sh;
 }
 
+gl::GLuint link(std::initializer_list<gl::GLuint> shaders, const std::string& name) {
+    const gl::GLuint p = gl::CreateProgram();
+    for (gl::GLuint s : shaders) gl::AttachShader(p, s);
+    gl::LinkProgram(p);
+    for (gl::GLuint s : shaders) gl::DeleteShader(s);
+    gl::GLint ok = 0;
+    gl::GetProgramiv(p, gl::LINK_STATUS, &ok);
+    if (!ok) {
+        char log[4096] = {};
+        gl::GetProgramInfoLog(p, sizeof(log) - 1, nullptr, log);
+        throw std::runtime_error("Shader \"" + name + "\" linkt nicht: " + log);
+    }
+    return p;
+}
+
 }  // namespace
 
 Shader::Shader(const std::string& vs, const std::string& fs, std::string name) : name_(std::move(name)) {
-    const gl::GLuint v = compile(gl::VERTEX_SHADER, vs, name_);
-    const gl::GLuint f = compile(gl::FRAGMENT_SHADER, fs, name_);
-    program_ = gl::CreateProgram();
-    gl::AttachShader(program_, v);
-    gl::AttachShader(program_, f);
-    gl::LinkProgram(program_);
-    gl::DeleteShader(v);
-    gl::DeleteShader(f);
-    gl::GLint ok = 0;
-    gl::GetProgramiv(program_, gl::LINK_STATUS, &ok);
-    if (!ok) {
-        char log[2048] = {};
-        gl::GetProgramInfoLog(program_, sizeof(log) - 1, nullptr, log);
-        throw std::runtime_error("Shader \"" + name_ + "\" linkt nicht: " + log);
-    }
+    program_ = link({compile(gl::VERTEX_SHADER, vs, name_), compile(gl::FRAGMENT_SHADER, fs, name_)}, name_);
+}
+
+Shader::Shader(const ComputeSource& cs, std::string name) : name_(std::move(name)) {
+    program_ = link({compile(gl::COMPUTE_SHADER, cs.src, name_)}, name_);
 }
 
 Shader::~Shader() {
@@ -58,6 +66,11 @@ Shader::~Shader() {
 Shader& Shader::use() {
     gl::UseProgram(program_);
     return *this;
+}
+
+void Shader::dispatch(unsigned x, unsigned y, unsigned z) {
+    gl::DispatchCompute(x, y, z);
+    gpuStats.dispatches++;
 }
 
 gl::GLint Shader::loc(const char* name) {
@@ -73,9 +86,7 @@ Shader& Shader::setFloat(const char* n, float v) { gl::Uniform1f(loc(n), v); ret
 Shader& Shader::setVec2(const char* n, float x, float y) { gl::Uniform2f(loc(n), x, y); return *this; }
 Shader& Shader::setVec3(const char* n, float x, float y, float z) { gl::Uniform3f(loc(n), x, y, z); return *this; }
 Shader& Shader::setVec4(const char* n, float x, float y, float z, float w) { gl::Uniform4f(loc(n), x, y, z, w); return *this; }
-
 Shader& Shader::setMat4(const char* n, const float* m) { gl::UniformMatrix4fv(loc(n), 1, gl::FALSE_, m); return *this; }
-Shader& Shader::setVec3Array(const char* n, const float* v, int c) { gl::Uniform3fv(loc(n), c, v); return *this; }
 Shader& Shader::setVec4Array(const char* n, const float* v, int c) { gl::Uniform4fv(loc(n), c, v); return *this; }
 
 }  // namespace mm

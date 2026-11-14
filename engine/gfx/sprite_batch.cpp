@@ -123,7 +123,7 @@ void SpriteBatch::flush() {
     gl::DrawArraysInstanced(gl::TRIANGLE_STRIP, 0, 4, count_);
     gl::BindVertexArray(0);
     gpuStats.drawCalls++;
-    gpuStats.instances += count_;
+    gpuStats.triangles += count_ * 2;
     count_ = 0;
 }
 

@@ -2,125 +2,106 @@
 #include <array>
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
+#include "engine/core/jobs.hpp"
 #include "engine/gfx/font.hpp"
 #include "engine/gfx/sprite_batch.hpp"
-#include "engine/gfx3d/camera3d.hpp"
-#include "engine/gfx3d/chunk_mesher.hpp"
-#include "engine/gfx3d/particles3d.hpp"
-#include "engine/gfx3d/renderer3d.hpp"
-#include "engine/net/interpolation.hpp"
+#include "engine/gfx/texture.hpp"
 #include "engine/platform/window.hpp"
-#include "engine/world/fov.hpp"
-#include "game/content/art.hpp"
-#include "game/content/tiles.hpp"
-#include "game/sim/local_server.hpp"
-#include "game/ui/hud.hpp"
+#include "engine/render/renderer.hpp"
+#include "engine/terrain/heightfield.hpp"
+#include "game/sim/world_sim.hpp"
 
 namespace game {
 
 struct GameOptions {
     uint32_t seed = 1337;
     std::string name = "Held";
+    bool profile = false;
 };
 
-/** 3D client: prediction for the own player, interpolation for everyone else, rendering. */
+/** Client: input -> simulation -> animation -> renderer -> HUD. */
 class Game {
 public:
     Game(mm::Window& window, GameOptions opts);
-
-    void update(double dt);
-    void render(double frameDt);
+    ~Game();
+    void update(float dt);
+    void render(float dt);
 
     // debug / screenshot helpers
-    void teleport(int x, int z);
-    /** 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset. */
-    void setTimeOfDay(double t);
-    void setCamera(float yawDegrees, float distance);
-    Hud& hud() { return hud_; }
+    void teleport(float x, float z);
+    void setTimeOfDay(float hours);
+    void setCamera(float yawDeg, float pitchDeg, float distance);
+    void setHud(bool visible) { hudVisible_ = visible; }
+    void showProfiler(bool on) { profiler_ = on; }
+    /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
+    void debugCombat(bool on) { debugCombat_ = on; }
+    mm::Renderer& renderer() { return *renderer_; }
+    WorldSim& sim() { return *sim_; }
+    std::string profileReport() const;
 
 private:
-    struct Player {
-        std::string name;
-        int x = 0, z = 0, fromX = 0, fromZ = 0;
-        double t = 1;
-        int dx = 0, dz = 1;  // facing tile direction
-        float facing = 0, walkPhase = 0, move = 0;
-        int hp = 30, maxHp = 30;
-        double attackCd = 0, lunge = 0;
+    struct Part {
+        int bone;
+        mm::MeshHandle mesh;
+        mm::Mat4 local;
+        int slot;  // material slot
     };
-    struct RemoteView {  // client-side presentation state per remote entity
-        double y = 0, lastX = 0, lastZ = 0;
-        float facing = 0, walkPhase = 0, move = 0;
-        bool init = false;
+    struct Appearance {
+        struct Slot {
+            mm::Vec3 albedo;
+            float rough, metal, emissive;
+            int type;
+        };
+        std::array<Slot, 6> slots;  // skin, cloth, leather, metal, eyes, trim
     };
-    struct FloatingText {
-        double x, y, z;
-        std::string text;
-        uint32_t color;
-        double age = 0;
-    };
-    struct Bubble {
-        std::string text;
-        double age = 0;
-    };
-
-    void processMessages();
-    void onMessage(mm::ServerMessage& m);
-    void recomputeFov();
-    void updatePlayer(double dt);
-    void updateChat();
-    void updateRemoteViews(double dt);
-    const mm::InterpolatedEntity* monsterAt(int x, int z) const;
-    bool cameraOccluded(float pitch);
-    void dig();
-    void placeTorch();
-    void changeTile(int x, int z, uint8_t tile);
-    void burst(double x, double y, double z, uint8_t r, uint8_t g, uint8_t b, int n);
-    bool visibleEntity(const mm::InterpolatedEntity& e) const;
-    double timeOfDay() const;
-    mm::Environment environment(double& daylight) const;
-    void playerPos(double& x, double& y, double& z) const;
-    void drawScreenUi(mm::SpriteBatch& batch, double px, double py, double pz);
-    int uiScale() const;
+    void buildCharacterParts();
+    void addCharacter(const Actor& a, const Appearance& look);
+    void updateCamera(float dt);
+    void spawnEffects();
+    void drawHud(int w, int h);
 
     mm::Window& window_;
     GameOptions opts_;
-    mm::TileRegistry registry_;
-    TileIds T;
-    std::unique_ptr<mm::World> world_;
-    mm::SpriteAtlas atlas_;
-    std::unique_ptr<mm::ChunkMesher> mesher_;
-    std::unique_ptr<mm::Renderer3D> renderer_;
-    std::unique_ptr<mm::Texture> uiAtlas_;
+    mm::JobSystem jobs_;
+    mm::Heightfield hf_;
+    std::unique_ptr<mm::MeshPool> meshes_;
+    std::unique_ptr<mm::Renderer> renderer_;
+    std::unique_ptr<WorldSim> sim_;
     std::unique_ptr<mm::SpriteBatch> batch_;
+    std::unique_ptr<mm::Texture> white_;
     mm::PixelFont font_;
-    mm::ParticleSystem3D particles_;
-    mm::FieldOfView fov_{24};
-    mm::SnapshotInterpolator interp_{0.12};
-    std::unordered_map<int, mm::InterpolatedEntity> remote_;
-    std::unordered_map<int, RemoteView> views_;
-    Hud hud_;
-    LocalServer server_;
-    LocalClient& conn_;
-    std::array<uint32_t, 256> mapColors_{};
-    mm::Camera3D camera_;
-    mm::Camera2D uiCamera_;
-    mm::Rng fx_{12345};
-    std::array<Palette, ADVENTURER_VARIANTS> adventurers_{};
-
-    int playerId_ = -1;
-    Player player_;
-    std::unordered_map<int, double> flash_;
-    std::unordered_map<int, Bubble> bubbles_;
-    std::vector<FloatingText> texts_;
-    double clock_ = 0, dayOffset_ = 0, timeScale_ = 1, mapTimer_ = 0, unloadTimer_ = 0;
-    float yawTarget_ = 0, distanceTarget_ = 15;
-    std::vector<mm::Light3D> lights_, tileLights_;
-    std::vector<mm::BoxInstance> boxes_;
-    std::vector<mm::ParticleInstance> particleInstances_;
+    mm::Camera camera_;
+    mm::Camera2D ui_;
+    mm::Environment env_;
+    std::vector<Part> parts_;
+    Appearance hero_, draugr_;
+    std::vector<mm::DynamicInstance> dynamic_;
+    std::vector<mm::Particle> particles_;
+    struct Spark {
+        mm::Vec3 pos, vel;
+        float life, age, size;
+        mm::Vec3 color;
+        bool additive;
+        float gravity;
+    };
+    std::vector<Spark> sparks_;
+    struct FloatText {
+        mm::Vec3 pos;
+        std::string text;
+        uint32_t color;
+        float age;
+    };
+    std::vector<FloatText> texts_;
+    mm::Rng fx_{4242};
+    float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
+    mm::Vec3 camFocus_;
+    float hours_ = 9.5f, timeScale_ = 1;
+    bool hudVisible_ = true, profiler_ = false;
+    float fpsSmooth_ = 0;
+    bool debugCombat_ = false;
+    int frame_ = 0;
 };
 
 }  // namespace game

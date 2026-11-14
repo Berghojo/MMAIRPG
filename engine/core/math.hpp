@@ -38,8 +38,5 @@ constexpr Rgb hexToRgb(uint32_t hex) {
     return {float((hex >> 16) & 255u) / 255.f, float((hex >> 8) & 255u) / 255.f, float(hex & 255u) / 255.f};
 }
 
-struct Vec2 {
-    double x = 0, y = 0;
-};
 
 }  // namespace mm

@@ -34,8 +34,9 @@ Input& inputOf(GLFWwindow* w) { return *static_cast<Input*>(glfwGetWindowUserPoi
 Window::Window(const WindowConfig& cfg) {
     glfwSetErrorCallback([](int code, const char* desc) { fprintf(stderr, "GLFW Fehler %d: %s\n", code, desc); });
     if (!glfwInit()) throw std::runtime_error("GLFW konnte nicht initialisiert werden");
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
+    if (cfg.debugGl) glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
     glfwWindowHint(GLFW_VISIBLE, cfg.visible ? GLFW_TRUE : GLFW_FALSE);
@@ -45,7 +46,7 @@ Window::Window(const WindowConfig& cfg) {
     handle_ = glfwCreateWindow(cfg.width, cfg.height, cfg.title.c_str(), nullptr, nullptr);
     if (!handle_) {
         glfwTerminate();
-        throw std::runtime_error("Fenster/OpenGL-3.3-Kontext konnte nicht erstellt werden");
+        throw std::runtime_error("Fenster/OpenGL-4.5-Kontext konnte nicht erstellt werden (GPU/Treiber zu alt?)");
     }
     glfwMakeContextCurrent(handle_);
     glfwSwapInterval(cfg.vsync ? 1 : 0);
@@ -55,6 +56,7 @@ Window::Window(const WindowConfig& cfg) {
     gl::PixelStorei(gl::PACK_ALIGNMENT, 1);
     gl::Disable(gl::DEPTH_TEST);
     gl::Disable(gl::CULL_FACE);
+    if (cfg.debugGl) gl::enableDebugOutput();
 
     glfwSetWindowUserPointer(handle_, &input_);
     glfwSetKeyCallback(handle_, [](GLFWwindow* w, int key, int, int action, int) {
@@ -73,8 +75,21 @@ Window::Window(const WindowConfig& cfg) {
     glfwSetScrollCallback(handle_, [](GLFWwindow* w, double, double dy) { inputOf(w).wheel_ += dy; });
     glfwSetCursorPosCallback(handle_, [](GLFWwindow* w, double x, double y) {
         Input& in = inputOf(w);
+        if (in.hasLast_) {
+            in.mdx_ += x - in.lastX_;
+            in.mdy_ += y - in.lastY_;
+        }
+        in.lastX_ = x;
+        in.lastY_ = y;
+        in.hasLast_ = true;
         in.mouseX = x;
         in.mouseY = y;
+    });
+    glfwSetMouseButtonCallback(handle_, [](GLFWwindow* w, int button, int action, int) {
+        if (button < 0 || button >= 8) return;
+        Input& in = inputOf(w);
+        in.mouse_[size_t(button)] = action == GLFW_PRESS;
+        if (action == GLFW_PRESS) in.mousePressed_[size_t(button)] = true;
     });
     glfwSetWindowFocusCallback(handle_, [](GLFWwindow* w, int focused) {
         if (!focused) inputOf(w).down_.fill(false);
@@ -115,6 +130,12 @@ std::vector<uint8_t> Window::readPixels(int& w, int& h) const {
     for (int y = 0; y < h; ++y) std::copy_n(px.begin() + ptrdiff_t(size_t(h - 1 - y) * row), row, out.begin() + ptrdiff_t(size_t(y) * row));
     for (size_t i = 3; i < out.size(); i += 4) out[i] = 255;
     return out;
+}
+
+void Window::captureMouse(bool capture) {
+    captured_ = capture;
+    glfwSetInputMode(handle_, GLFW_CURSOR, capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    if (capture && glfwRawMouseMotionSupported()) glfwSetInputMode(handle_, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
 }
 
 std::string Window::glInfo() const {
