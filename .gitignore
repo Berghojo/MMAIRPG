@@ -1,4 +1,7 @@
 node_modules/
+build/
+build-*/
+*.png.tmp
 dist/
 *.log
 .DS_Store

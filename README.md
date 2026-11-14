@@ -1,103 +1,110 @@
-# MMAIRPG – eigene Grafik-Engine für ein prozedurales Roguelike-MMO
+# MMAIRPG – eigene C++-Grafik-Engine für ein prozedurales Roguelike-MMO
 
-Eine von Grund auf selbst geschriebene 2D-Engine in **TypeScript + rohem WebGL2** – ohne Engine- oder
-Grafik-Bibliotheken und ohne ein einziges Bild-Asset. Alles, was man sieht, wird beim Start oder zur
-Laufzeit prozedural erzeugt: Welt, Pixel-Art, Licht, Partikel, Namen.
+Eine von Grund auf selbst geschriebene 2D-Engine in **C++20 + OpenGL 3.3 Core**.
+Einzige externe Abhängigkeit ist **GLFW** (Fenster & Input). Alles andere ist selbst gebaut:
+OpenGL-Loader, Renderer, Pixel-Schrift, PNG-Encoder, Test-Framework – und es gibt **kein einziges
+Bild-Asset**: Welt, Pixel-Art, Licht, Partikel und Namen entstehen prozedural.
 
-| Tag | Nacht in einer Ruine | Höhle |
-|---|---|---|
-| ![Tag](docs/screenshots/day.png) | ![Nacht](docs/screenshots/ruin-night.png) | ![Höhle](docs/screenshots/cave.png) |
+| Tag | Nacht in einer Ruine |
+|---|---|
+| ![Tag](docs/screenshots/day.png) | ![Nacht](docs/screenshots/ruin-night.png) |
+| **Höhle mit Lava & Kristallen** | **Mehrspieler: Chat, Fackel, Kampf** |
+| ![Höhle](docs/screenshots/cave.png) | ![Mehrspieler](docs/screenshots/multiplayer.png) |
 
-## Schnellstart
+## Bauen & Starten
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173/?seed=1337&name=Josh
-npm test           # Unit-Tests (Vitest)
-npm run build      # Typecheck + Produktions-Build nach dist/
+# Linux: sudo apt install build-essential cmake libglfw3-dev   (GLFW wird sonst automatisch geladen)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/mmairpg --seed 1337 --name Josh
+ctest --test-dir build --output-on-failure        # oder ./build/mm_tests
 ```
 
-`?seed=` akzeptiert Zahlen oder beliebigen Text – jeder Seed ist eine eigene, unendliche Welt.
+Getestet mit GCC 13 und Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`); der Code ist
+für MSVC/Windows und macOS ausgelegt, dort aber noch ungetestet. Wird kein installiertes GLFW gefunden,
+holt CMake es per `FetchContent`. Ohne GPU-Teil baut `-DMM_BUILD_CLIENT=OFF` nur Kern, Server-Logik und Tests.
 
 **Steuerung:** WASD/Pfeile bewegen · in ein Monster laufen = angreifen · Leertaste/E graben bzw. Baum fällen ·
-T Fackel setzen · Mausrad/+/- Zoom · L Licht an/aus · F Fog-of-War an/aus · N Zeitraffer · H Stats · Enter Chat
+T Fackel setzen · Mausrad/+/- Zoom · L Licht · F Fog-of-War · N Zeitraffer · H Stats · F1 HUD · Enter Chat · Esc Ende
+
+**Kommandozeile:** `--seed <zahl|text>` `--name` `--size 1600x900` `--zoom 1-8` `--no-vsync` sowie für
+Headless-Tests/CI `--screenshot out.png --frames N --teleport x,y --time 0..1 --no-hud`
+(rendert unsichtbar, speichert ein PNG und beendet sich – z. B. mit `xvfb-run` ohne GPU).
 
 ## Was die Engine kann
 
-**Rendering (WebGL2)**
+**Rendering**
 - **Instanziertes Chunk-Rendering:** jeder 32×32-Chunk ist *ein* statischer Instanz-Buffer (12 Byte pro Tile)
-  und damit *ein* Draw Call. Neu gebaut wird nur, wenn sich die Version des Chunks ändert.
-  Tile-Animationen (Wasser, Lava, Fackeln) laufen komplett im Vertex-Shader.
-- **Kamera-relatives Rendering:** Positionen gehen relativ zu einem groben Render-Ursprung auf die GPU –
-  dadurch bleibt die Float32-Präzision auch Millionen Tiles vom Ursprung entfernt exakt (wichtig für eine endlose Welt).
-- **Pixelgenaue Darstellung:** ganzzahliger Zoom, Pixel-Snapping von Kamera und Sprites, gerade Canvas-Größen.
-- **2D-Beleuchtung mit Schatten:** instanzierte Punktlichter (additiv, halbe Auflösung) mit Flackern.
-  Schatten entstehen per Raymarching durch eine Tile-Okklusionstextur – Wände und Bäume werfen echte Schatten.
-- **Tag/Nacht & Höhlen:** Umgebungslicht nach Tageszeit inkl. Dämmerung; ein „Dach“-Kanal pro Tile macht Höhlen
-  dunkel und lässt am Höhleneingang weich Tageslicht hinein.
-- **Fog-of-War:** sichtbar / erforscht / unbekannt, weich gefiltert, Erinnerung entsättigt und abgedunkelt.
-- **Composite-Pass:** Szene × (Ambient + Licht) mit Over-Bright-Reserve, Vignette, Dithering gegen Banding.
-- **Instanzierter Sprite-Batch** (bis 16k Sprites pro Draw Call, Spiegeln, Rotation, Blend-Modi),
-  **Partikelsystem** (gepoolt), **Bitmap-Font** (Glyph-Atlas zur Laufzeit gerastert).
-- **Prozeduraler Textur-Atlas:** ein `Painter`-API malt alle 16×16-Sprites (Terrain-Varianten, Animationsframes,
-  Figuren mit zufälligen Paletten, Monster, UI) beim Start in einen 512×512-Atlas.
+  = *ein* Draw Call; neu gebaut nur, wenn sich Version oder Identität des Chunks ändert.
+  Animationen (Wasser, Lava, Fackeln) laufen im Vertex-Shader, Wände bekommen automatisch 3/4-Frontflächen.
+- **Kamera-relatives Rendering:** Positionen gehen relativ zu einem groben Render-Ursprung als `float` auf die GPU,
+  auf der CPU sind sie `double` – exakte Darstellung auch Millionen Tiles vom Ursprung entfernt.
+- **Pixelgenau:** ganzzahliger Zoom, Pixel-Snapping von Kamera und Sprites, Korrektur ungerader Fenstergrößen, HiDPI.
+- **2D-Licht mit Schatten:** instanzierte Punktlichter (additiv, halbe Auflösung, Flackern); Schatten per
+  Raymarching durch eine Tile-Okklusionstextur.
+- **Tag/Nacht & Höhlen:** Umgebungslicht mit Dämmerung; ein „Dach“-Kanal pro Tile macht Höhlen dunkel und lässt
+  am Eingang weich Tageslicht herein.
+- **Fog-of-War:** sichtbar / erforscht / unbekannt in getrennten Kanälen, weich gefiltert, ohne Übergangssäume.
+- **Composite-Pass:** Szene × (Ambient + Licht) mit Over-Bright-Reserve, Vignette, Dithering.
+- **Sprite-Batch** (bis 16k Instanzen pro Draw Call), **Partikel**, **5×7-Pixel-Font** (als ASCII-Art im Code,
+  inkl. Umlaute, UTF-8), **prozeduraler Textur-Atlas** mit `Painter`-API.
+- **Eigener GL-Loader:** nur die benötigten Typen, Konstanten und ~55 Funktionen per X-Makro – kein glad/GLEW.
 
 **Welt**
-- **Deterministische Chunk-Generierung** aus `(seed, chunkX, chunkY)`: Simplex-Noise (fBm + Ridged) für Ozeane,
-  Strände, Wiesen, Wälder und Gebirge mit Tunnelsystemen, Kavernen, Lava, Kristallen sowie zufällige Ruinen.
-- **„Seed + Diffs“-Modell:** Spieleränderungen werden als sparse Diffs gespeichert und nach jeder (Neu-)Generierung
-  angewendet. Chunks können jederzeit entladen werden – genau das Modell, mit dem ein MMO-Server Clients billig
-  synchron hält (es wird nie die Welt übertragen, nur Seed und Änderungen).
-- **Field of View** per Recursive Shadowcasting; Sichtblockade und Lichtschatten sind getrennt konfigurierbar.
+- **Deterministische Chunk-Generierung** aus `(seed, chunkX, chunkY)` mit Simplex-Noise (fBm + Ridged):
+  Ozeane, Strände, Wiesen, Wälder, Gebirge mit Tunneln und Kavernen, Lava, Kristalle, Ruinen.
+- **„Seed + Diffs“:** Spieleränderungen sind sparse Diffs, die nach jeder (Neu-)Generierung angewendet werden;
+  Chunks können jederzeit entladen werden. Ein Server überträgt nie die Welt, nur Seed und Änderungen.
+- **Field of View** per Recursive Shadowcasting; Sichtblockade und Lichtschatten getrennt konfigurierbar.
 
 **Netzwerk (MMO-Grundlage)**
-- Protokoll (`ServerMessage`/`ClientMessage`) und `Connection`-Abstraktion – ein WebSocket-Transport kann die
-  In-Process-Verbindung 1:1 ersetzen.
+- Protokoll als `std::variant`-Nachrichten und eine `Connection`-Schnittstelle (Socket-Transport austauschbar).
 - **Snapshot-Interpolation** mit Uhrensync für fremde Entities, **Client-Prediction** für den eigenen Spieler.
-- `LocalServer`: autoritative Server-Simulation im Browser (10-Hz-Snapshots, simulierte Latenz, Interest
-  Management per AOI-Radius, Bots mit Chat, Monster-KI, Kampf, Respawn, Validierung von Bewegungen/Änderungen).
+- `LocalServer`: autoritative Server-Simulation ohne GPU-Abhängigkeit (10-Hz-Snapshots, simulierte Latenz,
+  AOI-Interest-Management, Bots mit Chat, Monster-KI, Kampf, Respawn, Validierung von Zügen/Änderungen).
 
 ## Architektur
 
 ```
-src/
-  engine/                 # wiederverwendbar, kennt kein konkretes Spiel
-    core/                 # math, rng (Hashing, sfc32), noise (Simplex), loop (Fixed-Step), input
-    gfx/
-      gl.ts shader.ts texture.ts      # dünne WebGL2-Schicht
-      camera.ts                       # Zoom, Pixel-Snapping, Render-Ursprung
-      atlas.ts color.ts               # prozeduraler Sprite-Atlas + Painter
-      spriteBatch.ts font.ts particles.ts
-      tilemapRenderer.ts              # Chunk-Meshes (instanziert), Autotiling, Tile-Lichter
-      lightRenderer.ts                # Punktlichter + Schatten-Raymarching
-      worldRenderer.ts                # Frame-Orchestrierung + Composite
-    world/                # chunk, world (Seed+Diffs), tiles (Registry), fov
-    net/                  # protocol, interpolation
-    engine.ts             # Canvas, Kontext, Resize/DPR, Loop
-  game/                   # konkretes Spiel auf Basis der Engine
-    content/              # tiles, art (alle Sprites als Code), worldgen, names
-    sim/localServer.ts    # Server-Simulation
-    ui/hud.ts             # DOM-HUD, Chat, Minimap
-    game.ts               # Client-Logik
-tests/                    # Vitest: RNG/Noise, Weltgen-Determinismus, Diffs, FOV, Atlas, Netz
+engine/                       # wiederverwendbar, spielunabhängig
+  core/      math, rng (Hashing + sfc32), noise (Simplex)
+  world/     chunk, tiles (Registry), world (Seed+Diffs), fov
+  net/       protocol, interpolation
+  gfx/       gl (Loader), shader, texture, camera, atlas, color, image (PNG)
+             sprite_batch, font, particles
+             tilemap_renderer, light_renderer, world_renderer (Frame-Pipeline)
+  platform/  window (GLFW: Kontext, Input, HiDPI, Readback)
+game/
+  content/   tiles, art (alle Sprites als Code), worldgen, names
+  sim/       local_server
+  ui/        hud (Stats, Chat, Minimap – in-engine gerendert)
+  game.cpp, main.cpp
+tests/       eigenes Mini-Framework, 21 Tests
+web/         früherer TypeScript/WebGL2-Prototyp derselben Engine
 ```
+
+CMake-Targets: `mm_core` (Engine ohne GPU) → `mm_game_logic` (Inhalt + Server) → `mm_gfx` (OpenGL/GLFW) → `mmairpg`.
+Server und Tests linken **nur** `mm_core`/`mm_game_logic` und laufen damit headless.
 
 ### Frame-Pipeline
 
 ```
-1. Szene     Tilemap (1 Draw Call / Chunk) + Entities/Partikel  ──► RenderTarget (volle Auflösung)
-2. Licht     alle Lichter instanziert, additiv, mit Schatten     ──► RenderTarget (halbe Auflösung)
-3. Composite Szene × (Ambient(Himmel↔Höhle) + Licht), Fog-of-War, Vignette, Dither ──► Bildschirm
-4. Overlay   Namensschilder, HP-Balken, Schadenszahlen, Sprechblasen
+1. Szene     Tilemap (1 Draw Call / Chunk) + Entities/Partikel      -> RenderTarget (volle Auflösung)
+2. Licht     alle Lichter instanziert, additiv, mit Schatten         -> RenderTarget (halbe Auflösung)
+3. Composite Szene × (Ambient Himmel↔Höhle + Licht), Fog, Vignette  -> Bildschirm
+4. Overlay   Cursor, HP-Balken (Welt) · Namen, Sprechblasen, HUD (Bildschirm)
 ```
 
 Die Tile-Info-Textur (192×192 Tiles um die Kamera, RGBA8) verbindet Welt und Shader:
 **R** = wirft Schatten · **G** = gerade sichtbar · **B** = Höhlendach · **A** = schon erforscht.
 Sie wird nur neu gebaut, wenn sich FOV oder Welt ändern oder die Kamera weit genug wandert.
 
+Die Weltgenerierung ist bit-identisch zum Web-Prototyp in `web/` – ein Browser-Client und ein C++-Server
+würden dieselbe Welt sehen.
+
 ## Nächste Schritte
 
-- Echter Node-Server mit WebSocket, der `World`/`OverworldGenerator` direkt wiederverwendet (läuft bereits ohne DOM).
-- Persistenz der Tile-Diffs (z. B. pro Chunk in einer Datenbank), Sharding der Welt nach Regionen.
-- Autotiling für Küsten/Übergänge, Dungeon-Ebenen unter der Oberwelt, Items/Inventar.
-- Normal-Maps für Sprites, Wetter (Regen/Nebel als Post-Effekt).
+- Echter Netzwerk-Transport (z. B. UDP mit ENet oder TCP/WebSocket) und ein eigenständiges Server-Binary auf Basis von `mm_game_logic`.
+- Persistenz der Tile-Diffs pro Chunk, Sharding der Welt nach Regionen.
+- Autotiling für Küsten/Übergänge, Dungeon-Ebenen, Items/Inventar, Normal-Maps, Wetter.
