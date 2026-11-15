@@ -7,6 +7,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 OUT="${1:-build/shots}"
+# CI (software rendering) uses fewer/smaller frames: MM_SHOTS_SIZE, MM_SHOTS_FRAMES, MM_SHOTS_PROFILE=0
+SIZE="${MM_SHOTS_SIZE:-1280x720}"
+FRAMES="${MM_SHOTS_FRAMES:-90}"
 mkdir -p "$OUT"
 # shellcheck source=tools/gpu-env.sh
 . tools/gpu-env.sh
@@ -33,7 +36,7 @@ status=0
 for s in "${SCENES[@]}"; do
   name="${s%%|*}"; args="${s#*|}"
   # shellcheck disable=SC2086
-  if ./build/mmairpg --seed 1337 --size 1280x720 --frames 90 --no-hud --gl-debug \
+  if ./build/mmairpg --seed 1337 --size "$SIZE" --frames "$FRAMES" --no-hud --gl-debug \
        --screenshot "$OUT/$name.png" $args >"$OUT/$name.log" 2>&1; then
     echo "ok: $name -> $OUT/$name.png"
   else
@@ -44,7 +47,7 @@ for s in "${SCENES[@]}"; do
 done
 
 # GPU timings (overlay visible in this image only)
-if ./build/mmairpg --seed 1337 --size 1600x900 --frames 240 --no-hud --profile --time 8.5 --camera 30,12,5 \
+if [ "${MM_SHOTS_PROFILE:-1}" = 1 ] && ./build/mmairpg --seed 1337 --size 1600x900 --frames 240 --no-hud --profile --time 8.5 --camera 30,12,5 \
      --screenshot "$OUT/profile.png" >"$OUT/profile.log" 2>&1; then
   echo "renderer: $(grep -m1 '^OpenGL' "$OUT/profile.log" | sed 's/.*| //')"
   sed -n '/GPU gesamt/,$p' "$OUT/profile.log"
