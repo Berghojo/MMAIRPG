@@ -369,6 +369,12 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     ubo.focus = v4(focus, 0);
     const size_t uboOff = ring_->push(&ubo, sizeof(ubo));
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(uboOff), sizeof(FrameUbo));
+    {  // CITY: flat district ground, read by Heightfield::glsl() (terrain, grass, water, resolve)
+        const Heightfield::Plateau& pl = hf_.plateau;
+        const float plateau[8] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0};
+        gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
+                            sizeof(plateau));
+    }
 
     // dynamic instances grouped by mesh
     struct DynGpu {

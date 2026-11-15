@@ -1,5 +1,6 @@
 #include "engine/terrain/heightfield.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "engine/core/rng.hpp"
@@ -50,7 +51,20 @@ Vec2 Heightfield::seedOffset() const {
     return {float(hash2u(int32_t(seed), 17) % 20000u) - 10000.0f, float(hash2u(int32_t(seed), 91) % 20000u) - 10000.0f};
 }
 
+float Heightfield::plateauMask(float x, float z) const {
+    if (plateau.blend <= 0.0f) return 0.0f;
+    const float dx = std::max(std::max(plateau.x0 - x, x - plateau.x1), 0.0f);
+    const float dz = std::max(std::max(plateau.z0 - z, z - plateau.z1), 0.0f);
+    return 1.0f - smooth01(0.0f, plateau.blend, std::sqrt(dx * dx + dz * dz));
+}
+
 float Heightfield::height(float x, float z, int octaves) const {
+    const float h = naturalHeight(x, z, octaves);
+    const float m = plateauMask(x, z);
+    return h * (1.0f - m) + plateau.height * m;  // exact plateau height where m == 1
+}
+
+float Heightfield::naturalHeight(float x, float z, int octaves) const {
     const Vec2 so = seedOffset();
     x += so.x;
     z += so.y;
@@ -72,12 +86,14 @@ float Heightfield::height(float x, float z, int octaves) const {
 }
 
 float Heightfield::forest(float x, float z) const {
+    const float m = plateauMask(x, z);  // no forest on the city ground or its fringe
+    const float keep = 1.0f - m * m * (3.0f - 2.0f * m);
     const Vec2 so = seedOffset();
     x += so.x;
     z += so.y;
     const float a = noised(x * 0.0042f + 71.3f, z * 0.0042f - 12.9f).v;
     const float b = noised(x * 0.017f - 5.1f, z * 0.017f + 33.7f).v;
-    return smooth01(0.0f, 0.38f, a + b * 0.25f);
+    return smooth01(0.0f, 0.38f, a + b * 0.25f) * keep;
 }
 
 Vec3 Heightfield::normal(float x, float z, float eps, int octaves) const {
@@ -89,6 +105,16 @@ Vec3 Heightfield::normal(float x, float z, float eps, int octaves) const {
 const std::string& Heightfield::glsl() {
     static const std::string src = R"(
 // ---- terrain height function (mirrors engine/terrain/heightfield.cpp) ----
+layout(std140, binding = 5) uniform Plateau {
+  vec4 u_plateauRect;   // x0, z0, x1, z1
+  vec4 u_plateauParam;  // height, blend (<= 0: off), -, -
+};
+float plateauMask(vec2 xz) {
+  if (u_plateauParam.y <= 0.0) return 0.0;
+  float dx = max(max(u_plateauRect.x - xz.x, xz.x - u_plateauRect.z), 0.0);
+  float dz = max(max(u_plateauRect.y - xz.y, xz.y - u_plateauRect.w), 0.0);
+  return 1.0 - smoothstep(0.0, u_plateauParam.y, sqrt(dx * dx + dz * dz));
+}
 uint th_hash2u(int x, int y) {
   uint h = (uint(x) * 1597334677u) ^ (uint(y) * 3812015801u);
   h ^= h >> 16u; h *= 0x7feb352du; h ^= h >> 15u; h *= 0x846ca68bu; h ^= h >> 16u;
@@ -105,7 +131,7 @@ vec3 th_noised(vec2 p) {
   float k0 = a, k1 = b - a, k2 = c - a, k4 = a - b - c + d;
   return vec3(-1.0 + 2.0 * (k0 + k1 * u.x + k2 * u.y + k4 * u.x * u.y), 2.0 * du * vec2(k1 + k4 * u.y, k2 + k4 * u.x));
 }
-float terrainHeight(vec2 xz, int octaves) {
+float naturalHeight(vec2 xz, int octaves) {
   xz += u_seedOffset;
   vec2 p = xz * 0.0019;
   float a = 0.0, b = 1.0;
@@ -121,12 +147,19 @@ float terrainHeight(vec2 xz, int octaves) {
   float mountain = smoothstep(-0.1, 0.55, cont);
   return 6.0 + cont * 38.0 + a * (18.0 + mountain * 190.0);
 }
+float terrainHeight(vec2 xz, int octaves) {
+  float h = naturalHeight(xz, octaves);
+  float m = plateauMask(xz);
+  return h * (1.0 - m) + u_plateauParam.x * m;
+}
 float terrainHeight(vec2 xz) { return terrainHeight(xz, 9); }
 float forestDensity(vec2 xz) {
+  float m = plateauMask(xz);
+  float keep = 1.0 - m * m * (3.0 - 2.0 * m);
   xz += u_seedOffset;
   float a = th_noised(xz * 0.0042 + vec2(71.3, -12.9)).x;
   float b = th_noised(xz * 0.017 + vec2(-5.1, 33.7)).x;
-  return smoothstep(0.0, 0.38, a + b * 0.25);
+  return smoothstep(0.0, 0.38, a + b * 0.25) * keep;
 }
 vec3 terrainNormal(vec2 xz, float eps, int octaves) {
   float hx = terrainHeight(xz + vec2(eps, 0.0), octaves) - terrainHeight(xz - vec2(eps, 0.0), octaves);
