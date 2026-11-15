@@ -1,0 +1,65 @@
+# MMAIRPG – notes for Claude
+
+Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. Only external dependency: GLFW.
+README.md (German) describes features and architecture; this file covers how to work on it.
+
+## Quality gate
+
+`tools/check.sh` is the single definition of "green": warning-free build with `-Werror`, unit tests,
+and a **render smoke test** (5 headless frames on the GPU: every shader is compiled and linked by the
+real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming anything works.
+
+- GPU selection: `tools/gpu-env.sh` (sourced by the scripts). On WSL2 it selects Mesa's d3d12 driver
+  and the NVIDIA adapter; without it Mesa uses llvmpipe or the integrated GPU. Run the client by hand
+  with `. tools/gpu-env.sh && ./build-check/mmairpg ...`. `MM_GPU=software` forces llvmpipe.
+- Without GLFW dev files the client can't link; check.sh then compile-checks client sources with
+  `-fsyntax-only` against a fetched `glfw3.h` (no link, no render). Without a display the smoke
+  test is skipped. Either case means rendering is unverified - say so.
+- A Stop hook (`.claude/hooks/check-on-stop.sh`) runs check.sh automatically when C++/CMake files
+  differ from HEAD and makes you continue if it's red. It only blocks again after you change
+  something, so if you can't fix it, stop and say so plainly. Never call it "done" while red.
+- The smoke test proves shaders compile, not that the image is right. After renderer/shader changes,
+  look at frames: `/screenshot` skill or `tools/screenshots.sh <dir>` (5 fixed scenes + GPU pass
+  timings), comparing before/after. GPU timings via the D3D12 translation layer are indicative only.
+
+## Layout and boundaries
+
+- `mm_core` (engine/core, terrain/heightfield, render/mesh|texgen, anim, net) and `mm_game_logic`
+  (game/content, game/sim) **must not depend on OpenGL/GLFW**: they are shared by tests and the
+  future server. Anything simulation-related belongs here so it can be tested.
+- `mm_gfx` + `game/game.cpp`, `game/main.cpp` form the client. New .cpp files must be added to the
+  matching target in CMakeLists.txt (check.sh's client syntax pass reads the file lists from there).
+- Shaders are GLSL strings inside C++ headers (`engine/render/glsl.hpp`, `shaders_*.hpp`,
+  `Heightfield::glsl()`). The C++ compiler does not check them; GLSL errors only show at runtime.
+
+## Invariants that tests can't catch (keep them in sync by hand)
+
+1. **Height function:** `Heightfield::height` (C++) and `Heightfield::glsl()` must stay bit-for-bit
+   equivalent; physics, placement and foot IK use the CPU version, terrain and grass use the GPU one.
+2. **Frame UBO:** `Renderer::FrameUbo` in renderer.hpp mirrors `layout(std140) uniform Frame` in
+   glsl.hpp: same order, vec4/mat4 granularity, std140 padding.
+3. **Binding points** (UBO/SSBO/texture units) are hard-coded in shaders and C++; grep both sides.
+4. **Determinism:** world generation, placement and sim are pure functions of the seed (`mm::Rng`,
+   `hash2`), never `rand()` or time. Tests rely on this; so will networking.
+5. **Depth conventions:** camera passes use reverse-Z with an infinite far plane (1 = near, 0 = far,
+   `DepthFunc(GREATER)`, clear to 0); shadow cascades use ordinary depth (`LESS`, clear to 1).
+
+## Conventions
+
+- Code, identifiers and comments in English; user-facing strings, CLI help, README and test names
+  in German (ASCII transliteration: "ae/oe/ue", as in the existing tests).
+- Tests: `tests/test.hpp` mini framework – `TEST("…") { CHECK(…); CHECK_EQ(a,b); CHECK_NEAR(a,b,eps); }`,
+  registered automatically; put them in test_core / test_engine / test_game by layer.
+- Hot paths: no per-frame heap allocations in the renderer; prefer GPU-driven paths (compute
+  culling, MDI) over more CPU draw calls. When changing performance-relevant code, state the expected
+  effect, and measure with `--profile` where a GPU is available.
+- Commits: English, imperative subject, body explaining why. Work on a branch, not `main`.
+
+## Agentic workflow
+
+- Subagents (`.claude/agents/`): `cpp-reviewer` (diff review against the invariants above),
+  `test-writer` (adds tests for sim/engine code), `render-verifier` (screenshots + visual check,
+  needs a GPU).
+- Skills: `/check`, `/screenshot`, `/feature <task>` (plan → implement → test → review loop).
+- Saved workflows (`.claude/workflows/`, multi-agent, opt-in): `feature` and `review`.
+- CI (`.github/workflows/ci.yml`) runs check.sh with the full client build on Ubuntu.

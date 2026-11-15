@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Build the client and render a fixed set of headless screenshots (needs GLFW + OpenGL 4.5).
+#   tools/screenshots.sh [outdir]      default: build/shots
+# Images are rendered without overlays; a final --profile run prints GPU pass timings. GL debug
+# output goes to <outdir>/<scene>.log. Uses tools/gpu-env.sh (WSL: d3d12 driver on the discrete GPU).
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+OUT="${1:-build/shots}"
+mkdir -p "$OUT"
+# shellcheck source=tools/gpu-env.sh
+. tools/gpu-env.sh
+GEN=(); command -v ninja >/dev/null && GEN=(-G Ninja)
+
+cmake -S . -B build "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DMM_BUILD_CLIENT=ON >"$OUT/build.log" 2>&1 \
+  && cmake --build build -j "$(nproc 2>/dev/null || echo 4)" --target mmairpg >>"$OUT/build.log" 2>&1 \
+  || { echo "UNAVAILABLE: client build failed (GLFW / X11 dev files missing?) - see $OUT/build.log"; tail -5 "$OUT/build.log"; exit 3; }
+
+# name | arguments   (keep stable so runs are comparable)
+SCENES=(
+  "meadow|--time 8.5 --camera 30,12,5"
+  "noon|--time 12.5 --camera 200,20,6"
+  "dusk|--time 17.5 --camera 120,10,5"
+  "night|--time 23.0 --camera 60,15,5"
+  "combat|--time 10.0 --simulate combat --camera 330,14,5.5"
+)
+status=0
+for s in "${SCENES[@]}"; do
+  name="${s%%|*}"; args="${s#*|}"
+  # shellcheck disable=SC2086
+  if ./build/mmairpg --seed 1337 --size 1280x720 --frames 90 --no-hud --gl-debug \
+       --screenshot "$OUT/$name.png" $args >"$OUT/$name.log" 2>&1; then
+    echo "ok: $name -> $OUT/$name.png"
+  else
+    status=1
+    echo "FAIL: $name"; tail -8 "$OUT/$name.log"
+  fi
+  grep -E "\[GL (FEHLER|Hinweis)\]" "$OUT/$name.log" | head -5 | sed 's/^/   /'
+done
+
+# GPU timings (overlay visible in this image only)
+if ./build/mmairpg --seed 1337 --size 1600x900 --frames 240 --no-hud --profile --time 8.5 --camera 30,12,5 \
+     --screenshot "$OUT/profile.png" >"$OUT/profile.log" 2>&1; then
+  echo "renderer: $(grep -m1 '^OpenGL' "$OUT/profile.log" | sed 's/.*| //')"
+  sed -n '/GPU gesamt/,$p' "$OUT/profile.log"
+fi
+exit $status
