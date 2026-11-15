@@ -160,7 +160,7 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed) {
             const float score = (hi - lo) + r * 0.004f + std::max(0.0f, hf.forest(c.x, c.y) - 0.5f) * 4;
             if (score < bestScore) bestScore = score, best = c, bestMax = hi, bestMin = lo;
         }
-    d.floorY = bestMax + 0.7f;
+    d.floorY = bestMax + 1.0f;  // clear of grass blades growing on the terrain below
     const float bottom = bestMin - 1.5f;
     auto W = [&](Rect r) { return Rect{r.x0 + best.x, r.z0 + best.y, r.x1 + best.x, r.z1 + best.y}; };
     for (Room& r : rooms) r.r = W(r.r);

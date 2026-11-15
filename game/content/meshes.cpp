@@ -291,4 +291,46 @@ MeshData makeCylinder(float radius, float height, int segs) {
     return m;
 }
 
+namespace {
+/** Quad with outward normal n, CCW seen from outside. */
+void quad(MeshData& m, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 n) {
+    const uint32_t i0 = m.vertex(a, n, 0, 0), i1 = m.vertex(b, n, 1, 0), i2 = m.vertex(c, n, 1, 1), i3 = m.vertex(d, n, 0, 1);
+    m.tri(i0, i1, i2);
+    m.tri(i0, i2, i3);
+}
+}  // namespace
+
+MeshData makeBox() {
+    MeshData m;
+    const Vec3 axes[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    const Vec3 centre{0, 0.5f, 0};
+    for (int a = 0; a < 3; ++a)
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            const Vec3 n = axes[a] * float(sgn);
+            const Vec3 u = axes[(a + 1) % 3], v = cross(n, u);  // (u, v, n) right-handed -> CCW from outside
+            const Vec3 c = centre + n * 0.5f;
+            quad(m, c - u * 0.5f - v * 0.5f, c + u * 0.5f - v * 0.5f, c + u * 0.5f + v * 0.5f, c - u * 0.5f + v * 0.5f, n);
+        }
+    return m;
+}
+
+MeshData makeObelisk() {
+    MeshData m;
+    const float b = 0.5f, t = 0.36f, shaft = 0.82f;
+    const Vec3 lo[4] = {{-b, 0, -b}, {b, 0, -b}, {b, 0, b}, {-b, 0, b}};
+    const Vec3 hi[4] = {{-t, shaft, -t}, {t, shaft, -t}, {t, shaft, t}, {-t, shaft, t}};
+    const Vec3 tip{0, 1, 0};
+    for (int i = 0; i < 4; ++i) {
+        const int j = (i + 1) % 4;
+        // faces are wound CCW from outside: walk the footprint clockwise seen from above
+        const Vec3 n = normalize(cross(hi[i] - lo[i], lo[j] - lo[i]));
+        quad(m, lo[i], hi[i], hi[j], lo[j], n);
+        const Vec3 nt = normalize(cross(tip - hi[i], hi[j] - hi[i]));
+        const uint32_t a = m.vertex(hi[i], nt, 0, 0), bb = m.vertex(tip, nt, 0.5f, 1), c = m.vertex(hi[j], nt, 1, 0);
+        m.tri(a, bb, c);
+    }
+    quad(m, lo[0], lo[1], lo[2], lo[3], {0, -1, 0});
+    return m;
+}
+
 }  // namespace game

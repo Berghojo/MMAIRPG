@@ -18,5 +18,9 @@ mm::MeshData makeBlob(mm::Vec3 radii, float exponent, int segments = 16);
 /** Longsword along +Z from the hand (0,0,0): grip, guard, pommel are separate meshes. */
 mm::MeshData makeBlade(float length, float width);
 mm::MeshData makeCylinder(float radius, float height, int segments = 12);
+/** Unit box: x, z in [-0.5, 0.5], y in [0, 1] (scaled per instance for ruin blocks, slabs, steps). */
+mm::MeshData makeBox();
+/** Tapered square obelisk with a pyramid tip, unit footprint, height 1. */
+mm::MeshData makeObelisk();
 
 }  // namespace game

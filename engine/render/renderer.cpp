@@ -1,5 +1,7 @@
 #include "engine/render/renderer.hpp"
 
+#include <string>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -24,6 +26,45 @@ GpuTexture makeTarget(int w, int h, gl::GLenum fmt, gl::GLenum filter = gl::LINE
     d.magFilter = filter;
     return GpuTexture(d);
 }
+}  // namespace
+
+namespace {
+// Ground telegraphs: one quad per marker, shape and fill evaluated per pixel, drawn additively.
+const std::string MARKER_VS = glsl::HEADER + R"(
+uniform vec4 u_m0;  // centre xyz, extent
+out vec2 v_local;
+void main() {
+  vec2 c = vec2[](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0))[gl_VertexID];
+  v_local = c * u_m0.w;
+  gl_Position = u_viewProj * vec4(u_m0.xyz + vec3(v_local.x, 0.06, v_local.y), 1.0);
+}
+)";
+const std::string MARKER_FS = glsl::HEADER + R"(
+uniform vec4 u_m0;  // centre xyz, outer radius
+uniform vec4 u_m1;  // shape, inner radius, half angle, yaw
+uniform vec4 u_m2;  // colour rgb, progress
+in vec2 v_local;
+layout(location = 0) out vec4 o_color;
+void main() {
+  float R = u_m0.w, r = length(v_local);
+  int shape = int(u_m1.x + 0.5);
+  float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
+  float px = fwidth(r) * 1.5;
+  // signed distance to the shape boundary in metres (negative inside)
+  float d = r - R;
+  if (shape == 1) d = max(d, u_m1.y - r);
+  if (shape == 2) d = max(d, (ang - u_m1.z) * max(r, 0.5));
+  if (d > px) discard;
+  float inside = smoothstep(px, -px, d);
+  float edge = smoothstep(0.18, 0.0, abs(d)) * inside + smoothstep(px, 0.0, abs(d));
+  // fill sweeps outwards (inwards for rings) as the attack winds up
+  float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : r / R;
+  float fill = step(k, u_m2.w) * inside;
+  float front = smoothstep(0.06, 0.0, abs(k - u_m2.w)) * inside;
+  float a = 0.07 * inside + 0.16 * fill + 0.9 * edge + 0.8 * front;
+  o_color = vec4(u_m2.rgb * a, 0.0);  // additive with the particle blend (ONE, ONE_MINUS_SRC_ALPHA)
+}
+)";
 }  // namespace
 
 Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials,
@@ -51,6 +92,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     fxaa_ = std::make_unique<Shader>(FULLSCREEN_VS, FXAA_FS, "fxaa");
     water_ = std::make_unique<Shader>(WATER_VS, WATER_FS, "water");
     particle_ = std::make_unique<Shader>(PARTICLE_VS, PARTICLE_FS, "particles");
+    marker_ = std::make_unique<Shader>(MARKER_VS, MARKER_FS, "ground-marker");
     vegMain_ = std::make_unique<Shader>(vegetationVS(false), VEGETATION_FS, "vegetation");
     vegShadow_ = std::make_unique<Shader>(vegetationVS(true), VEGETATION_SHADOW_FS, "vegetation-shadow");
     dynMain_ = std::make_unique<Shader>(dynamicVS(false), DYNAMIC_FS, "dynamic");
@@ -426,22 +468,22 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::Enable(gl::CULL_FACE);
         gl::CullFace(gl::BACK);
         gl::FrontFace(gl::CCW);
-        terrain_->drawMain(*ring_, camAlt);
-        gl::Disable(gl::CULL_FACE);
         terrain_->materials().albedo.bind(1);
         terrain_->materials().normal.bind(2);
         terrain_->materials().aux.bind(8);
         vegMaterials_.albedo.bind(3);
         vegMaterials_.normal.bind(4);
         vegMaterials_.aux.bind(9);
+        // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
+        // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
+        drawDynamic(*dynMain_);
+        terrain_->drawMain(*ring_, camAlt);
+        gl::Disable(gl::CULL_FACE);
         if (settings.vegetation) {
             vegMain_->use();
             vegetation_->draw(0);
         }
         if (settings.grass) grass_->draw();
-        gl::Enable(gl::CULL_FACE);
-        drawDynamic(*dynMain_);
-        gl::Disable(gl::CULL_FACE);
     }
     gl::BlitNamedFramebuffer(mainFbo_->id(), depthCopyFbo_->id(), 0, 0, w, h, 0, 0, w, h, gl::DEPTH_BUFFER_BIT, gl::NEAREST);
     gl::Disable(gl::DEPTH_TEST);
@@ -488,6 +530,20 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::BindVertexArray(waterVao_);
         gl::DrawElements(gl::TRIANGLES, waterIndices_, gl::UNSIGNED_INT, nullptr);
         gpuStats.drawCalls++;
+        if (!markers.empty()) {
+            gl::Enable(gl::BLEND);
+            gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
+            gl::DepthMask(gl::FALSE_);
+            marker_->use();
+            gl::BindVertexArray(emptyVao_);
+            for (const GroundMarker& m : markers) {
+                marker_->setVec4("u_m0", m.center.x, m.center.y, m.center.z, m.radius)
+                    .setVec4("u_m1", float(m.shape), m.inner, m.halfAngle, m.yaw)
+                    .setVec4("u_m2", m.color.x, m.color.y, m.color.z, std::clamp(m.progress, 0.0f, 1.0f));
+                gl::DrawArrays(gl::TRIANGLE_STRIP, 0, 4);
+                gpuStats.drawCalls++;
+            }
+        }
         if (!particles.empty()) {
             std::vector<float> pd;
             pd.reserve(particles.size() * 8);

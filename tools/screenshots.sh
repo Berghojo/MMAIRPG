@@ -10,6 +10,7 @@ OUT="${1:-build/shots}"
 # CI (software rendering) uses fewer/smaller frames: MM_SHOTS_SIZE, MM_SHOTS_FRAMES, MM_SHOTS_PROFILE=0
 SIZE="${MM_SHOTS_SIZE:-1280x720}"
 FRAMES="${MM_SHOTS_FRAMES:-90}"
+BOSS_FRAMES="${MM_SHOTS_BOSS_FRAMES:-270}"  # ~4.5 s: the boss has started her first telegraph
 mkdir -p "$OUT"
 # shellcheck source=tools/gpu-env.sh
 . tools/gpu-env.sh
@@ -31,6 +32,9 @@ SCENES=(
   "cliff|--time 14.0 --teleport 129,-55 --camera 0,8,7"
   "beach|--time 16.0 --teleport -431,813 --camera 90,15,6"
   "snow|--time 12.0 --teleport 491,-411 --camera 180,12,6"
+  # instance
+  "dungeon|--time 15.0 --simulate dungeon --camera 180,20,7"
+  "boss|--time 15.0 --simulate boss --camera 180,24,9 --frames $BOSS_FRAMES"
 )
 status=0
 for s in "${SCENES[@]}"; do

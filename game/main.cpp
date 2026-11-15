@@ -58,6 +58,7 @@ void usage() {
         "  --time <stunden>          Tageszeit 0..24\n"
         "  --camera <yaw>,<pitch>,<abstand>\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
+        "  --simulate <combat|dungeon|boss>  Kampfdemo / Instanz starten / Bosskampf\n"
         "  --no-hud");
 }
 
@@ -128,6 +129,7 @@ int main(int argc, char** argv) {
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
         if (args.simulate == "combat") game.debugCombat(true);
+        if (args.simulate == "dungeon" || args.simulate == "boss") game.startDungeon(args.simulate == "boss");
 
         constexpr float STEP = 1.0f / 60.0f;
         if (headless) {

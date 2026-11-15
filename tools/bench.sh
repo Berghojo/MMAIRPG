@@ -17,6 +17,8 @@ SCENES=(
   "meadow|--time 8.5 --camera 30,12,5"
   "forest|--time 11 --teleport 100,67 --camera 40,14,5"
   "combat|--time 10 --simulate combat --camera 330,14,5.5"
+  "dungeon|--time 15 --simulate dungeon --camera 180,20,7"
+  "boss|--time 15 --simulate boss --camera 180,24,9"
 )
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

@@ -42,6 +42,8 @@ public:
     void showProfiler(bool on) { profiler_ = on; }
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
+    /** Headless demo: start a dungeon run; `atBoss` skips the trash and places the party in the arena. */
+    void startDungeon(bool atBoss);
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
@@ -66,6 +68,11 @@ private:
     void updateCamera(float dt);
     void spawnEffects();
     void drawHud(int w, int h);
+    void drawInstanceHud(float s, int w, int h);
+    void addDungeon(const mm::Vec3& cam);
+    void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
+                 float seed = 0, float rough = 0.85f, float metal = 0);
+    const Appearance& lookOf(const Actor& a) const;
 
     mm::Window& window_;
     GameOptions opts_;
@@ -81,7 +88,9 @@ private:
     mm::Camera2D ui_;
     mm::Environment env_;
     std::vector<Part> parts_;
-    Appearance hero_, draugr_;
+    Appearance hero_, draugr_, vanguard_, mender_, striker_, brute_, boss_;
+    DungeonLayout dungeon_;
+    mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     std::vector<mm::DynamicInstance> dynamic_;
     std::vector<mm::Particle> particles_;
     struct Spark {

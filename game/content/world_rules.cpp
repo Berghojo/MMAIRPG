@@ -43,4 +43,15 @@ std::vector<PlacementRule> placementRules(const Heightfield& hf) {
     return r;
 }
 
+std::vector<PlacementRule> placementRules(const Heightfield& hf, Rect keepClear) {
+    std::vector<PlacementRule> rules = placementRules(hf);
+    for (PlacementRule& rule : rules) {
+        auto base = std::move(rule.density);
+        rule.density = [base, keepClear](float x, float z, float y, Vec3 n, uint32_t hash) {
+            return keepClear.contains(x, z) ? 0.0f : base(x, z, y, n, hash);
+        };
+    }
+    return rules;
+}
+
 }  // namespace game

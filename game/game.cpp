@@ -58,8 +58,15 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         types.push_back(t);
     }
     buildCharacterParts();
+    boxMesh_ = meshes_->add(makeBox());
+    cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
+    obeliskMesh_ = meshes_->add(makeObelisk());
     meshes_->upload();
-    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_));
+    // the dungeon of this world: a ruined temple a few hundred metres from the spawn
+    dungeon_ = generateDungeon(hf_, {0, 0}, opts_.seed ^ 0x5eedu);
+    const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
+    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_, clear));
+    std::printf("%s: Portal bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
     std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
@@ -68,6 +75,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [this](float x, float z, float r, std::vector<Collider>& out) {
         renderer_->vegetation().colliders(x, z, r, out);
     });
+    sim_->setDungeon(&dungeon_);
     const Vec2 spawn = sim_->findSpawn(0, 0);
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
@@ -91,6 +99,58 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     draugr_.slots[METAL] = {srgb(0.36f, 0.27f, 0.2f), 0.7f, 0.6f, 0, 2};
     draugr_.slots[EYES] = {srgb(0.45f, 0.75f, 1.0f), 0.3f, 0, 7.0f, 0};
     draugr_.slots[TRIM] = {srgb(0.3f, 0.25f, 0.15f), 0.6f, 0.7f, 0, 2};
+    // companions: silhouettes stay humanoid, colours read their role at a glance
+    vanguard_ = hero_;
+    vanguard_.slots[CLOTH] = {srgb(0.42f, 0.12f, 0.1f), 0.85f, 0, 0, 1};
+    vanguard_.slots[METAL] = {srgb(0.55f, 0.57f, 0.6f), 0.35f, 1, 0, 2};
+    vanguard_.slots[SKIN] = {srgb(0.7f, 0.52f, 0.42f), 0.5f, 0, 0, 4};
+    mender_ = hero_;
+    mender_.slots[CLOTH] = {srgb(0.78f, 0.76f, 0.68f), 0.9f, 0, 0, 1};
+    mender_.slots[METAL] = {srgb(0.62f, 0.66f, 0.55f), 0.45f, 0.6f, 0, 2};
+    mender_.slots[TRIM] = {srgb(0.3f, 0.75f, 0.45f), 0.4f, 0, 1.5f, 2};
+    striker_ = hero_;
+    striker_.slots[CLOTH] = {srgb(0.1f, 0.1f, 0.11f), 0.9f, 0, 0, 1};
+    striker_.slots[METAL] = {srgb(0.3f, 0.28f, 0.27f), 0.3f, 1, 0, 2};
+    striker_.slots[TRIM] = {srgb(0.65f, 0.12f, 0.1f), 0.4f, 0.4f, 0, 2};
+    brute_ = draugr_;
+    brute_.slots[METAL] = {srgb(0.22f, 0.2f, 0.19f), 0.75f, 0.8f, 0, 2};
+    brute_.slots[EYES] = {srgb(1.0f, 0.45f, 0.15f), 0.3f, 0, 9.0f, 0};
+    boss_ = draugr_;
+    boss_.slots[CLOTH] = {srgb(0.12f, 0.1f, 0.16f), 0.9f, 0, 0, 1};
+    boss_.slots[METAL] = {srgb(0.35f, 0.4f, 0.45f), 0.35f, 1, 0, 2};
+    boss_.slots[TRIM] = {srgb(0.3f, 0.85f, 1.0f), 0.3f, 0, 3.0f, 2};
+    boss_.slots[EYES] = {srgb(0.4f, 0.9f, 1.0f), 0.3f, 0, 14.0f, 0};
+}
+
+const Game::Appearance& Game::lookOf(const Actor& a) const {
+    switch (a.role) {
+        case Role::Vanguard: return vanguard_;
+        case Role::Mender: return mender_;
+        case Role::Striker: return striker_;
+        case Role::Hero: return hero_;
+        default: break;
+    }
+    return a.kind == EnemyKind::Boss ? boss_ : a.kind == EnemyKind::Brute ? brute_ : draugr_;
+}
+
+void Game::startDungeon(bool atBoss) {
+    Actor& p = sim_->player();
+    p.anim.pos = {dungeon_.portal.x, hf_.height(dungeon_.portal.x, dungeon_.portal.y), dungeon_.portal.y};
+    sim_->enterInstance();
+    if (atBoss) {
+        sim_->run().sealed = false;
+        sim_->run().trash = sim_->run().trashRequired;
+        const Vec2 at = dungeon_.bossPos + Vec2{0, -8.0f};
+        float k = 0;
+        for (Actor& a : sim_->actors())
+            if (a.faction == Faction::Player) {
+                a.anim.pos = {at.x + (k - 1.5f) * 1.5f, dungeon_.floorY, at.y - std::abs(k - 1.5f)};
+                a.anim.yaw = 0;
+                k += 1;
+            }
+    }
+    camFocus_ = sim_->player().anim.pos;
+    renderer_->invalidateShadows();
 }
 
 Game::~Game() = default;
@@ -144,7 +204,7 @@ void Game::buildCharacterParts() {
 
 void Game::teleport(float x, float z) {
     Actor& p = sim_->player();
-    p.anim.pos = {x, hf_.height(x, z), z};
+    p.anim.pos = {x, sim_->ground().height(x, z), z};
     camFocus_ = p.anim.pos;
     renderer_->vegetation().update(p.anim.pos, 0);
     renderer_->invalidateShadows();
@@ -212,6 +272,7 @@ void Game::update(float dt) {
     pin.attack = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) || in.wasPressed(GLFW_KEY_J);
     pin.block = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT) || in.isDown(GLFW_KEY_K);
     pin.dodge = in.wasPressed(GLFW_KEY_SPACE);
+    pin.interact = in.wasPressed(GLFW_KEY_E);
     if (debugCombat_) {
         ++frame_;
         Actor& p = sim_->player();
@@ -274,6 +335,107 @@ void Game::addCharacter(const Actor& a, const Appearance& look) {
     }
 }
 
+void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo, int type, float emissive, float seed, float rough,
+                   float metal) {
+    DynamicInstance d;
+    d.mesh = mesh;
+    d.model = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale(size);
+    d.albedo = albedo;
+    d.roughness = rough;
+    d.metallic = metal;
+    d.emissive = emissive;
+    d.material = type;
+    d.seed = seed;
+    dynamic_.push_back(d);
+}
+
+void Game::addDungeon(const Vec3& cam) {
+    const InstanceRun& run = sim_->run();
+    const Vec3 stone{0.5f, 0.5f, 0.5f};  // neutral tint of the baked rock layer
+    const Vec3 rune = srgb(0.35f, 0.85f, 1.0f);
+    auto near = [&](Vec3 p, float r) { return length(Vec2{p.x - cam.x, p.z - cam.z}) < r; };
+    for (const Prop& pr : dungeon_.props) {
+        if (!near(pr.pos, 200.0f + std::max(pr.size.x, pr.size.z))) continue;
+        const float seed = float(pr.seed % 97);
+        const float tint = 0.9f + 0.2f * float(pr.seed % 13) / 12.0f;
+        switch (pr.kind) {
+            case PropKind::Plinth:
+            case PropKind::Wall:
+            case PropKind::Stairs:
+            case PropKind::Broken:
+                addProp(boxMesh_, pr.pos, pr.size, pr.yaw, stone * tint, 5, 0, seed);
+                break;
+            case PropKind::Pillar: {
+                const float w = pr.size.x;
+                addProp(boxMesh_, pr.pos, {w * 1.35f, 0.45f, w * 1.35f}, 0, stone * tint, 5, 0, seed);  // base
+                addProp(cylMesh_, pr.pos + Vec3{0, 0.45f, 0}, {w, pr.size.y - 0.9f, w}, 0, stone * tint, 5, 0, seed);
+                if (pr.size.y > 3) addProp(boxMesh_, pr.pos + Vec3{0, pr.size.y - 0.45f, 0}, {w * 1.4f, 0.45f, w * 1.4f}, 0, stone * tint, 5, 0, seed);
+                break;
+            }
+            case PropKind::RuneStone:
+                addProp(obeliskMesh_, pr.pos, pr.size, pr.yaw, rune, 6, 3.5f, seed);
+                break;
+            case PropKind::Brazier: {
+                addProp(cylMesh_, pr.pos, {pr.size.x * 0.45f, pr.size.y * 0.7f, pr.size.x * 0.45f}, 0, stone, 5, 0, seed);
+                addProp(cylMesh_, pr.pos + Vec3{0, pr.size.y * 0.7f, 0}, {pr.size.x, pr.size.y * 0.3f, pr.size.x}, 0, stone, 5, 0, seed);
+                addProp(cylMesh_, pr.pos + Vec3{0, pr.size.y * 0.97f, 0}, {pr.size.x * 0.8f, 0.05f, pr.size.x * 0.8f}, 0, srgb(1.0f, 0.45f, 0.12f), 7,
+                        4.0f, seed);
+                if (near(pr.pos, 45) && fx_.chance(0.35))  // embers
+                    sparks_.push_back({pr.pos + Vec3{float(fx_.range(-0.3, 0.3)), pr.size.y + 0.05f, float(fx_.range(-0.3, 0.3))},
+                                       {float(fx_.range(-0.2, 0.2)), float(fx_.range(0.8, 1.8)), float(fx_.range(-0.2, 0.2))},
+                                       float(fx_.range(0.6, 1.4)), 0, 0.03f, {1.0f, 0.42f, 0.1f}, true, -0.3f});
+                break;
+            }
+            case PropKind::Portal: {
+                // two posts, a lintel and the shimmering veil; the arch faces the open world
+                const Vec3 side = Vec3{std::cos(pr.yaw), 0, -std::sin(pr.yaw)};
+                for (float sx : {-1.0f, 1.0f})
+                    addProp(boxMesh_, pr.pos + side * (sx * (pr.size.x * 0.5f - 0.45f)), {0.9f, pr.size.y, pr.size.z}, pr.yaw, stone, 5, 0, seed);
+                addProp(boxMesh_, pr.pos + Vec3{0, pr.size.y, 0}, {pr.size.x + 0.6f, 0.8f, pr.size.z + 0.3f}, pr.yaw, stone, 5, 0, seed);
+                addProp(boxMesh_, pr.pos + Vec3{0, 0.3f, 0}, {pr.size.x - 1.8f, pr.size.y - 0.4f, 0.12f}, pr.yaw, srgb(0.45f, 0.6f, 1.0f), 7,
+                        run.active ? 0.5f : 1.6f, seed);
+                if (!run.active && near(pr.pos, 50) && fx_.chance(0.5))
+                    sparks_.push_back({pr.pos + Vec3{float(fx_.range(-1.6, 1.6)), float(fx_.range(0.4, 5.0)), 0}, {0, float(fx_.range(0.1, 0.4)), 0},
+                                       float(fx_.range(1.0, 2.0)), 0, 0.04f, {0.4f, 0.75f, 1.0f}, true, -0.05f});
+                break;
+            }
+            case PropKind::Seal:
+                if (run.active && (run.sealed || (run.bossEngaged && !run.bossDead)))
+                    addProp(boxMesh_, pr.pos, pr.size, pr.yaw, run.sealed ? srgb(1.0f, 0.35f, 0.15f) : srgb(0.7f, 0.3f, 1.0f), 7, 2.2f, seed);
+                break;
+            case PropKind::RuneCircle:
+                addProp(cylMesh_, pr.pos + Vec3{0, 0.01f, 0}, pr.size, 0, rune, 8, run.bossEngaged && !run.bossDead ? 4.0f : 1.6f, seed);
+                break;
+        }
+    }
+    // loot chest and the way out once the boss is down
+    if (run.active && run.bossDead) {
+        const Vec3 c{dungeon_.bossPos.x, dungeon_.floorY, dungeon_.bossPos.y};
+        const Vec3 gold = srgb(0.85f, 0.62f, 0.25f);
+        addProp(boxMesh_, c, {1.3f, 0.7f, 0.85f}, 0, srgb(0.3f, 0.18f, 0.1f), 3, 0, 3);
+        addProp(boxMesh_, c + Vec3{0, run.chestOpened ? 0.95f : 0.7f, run.chestOpened ? 0.35f : 0.0f}, {1.36f, 0.22f, 0.9f}, 0, gold, 2, 0, 3, 0.3f, 1);
+        if (!run.chestOpened && fx_.chance(0.6))
+            sparks_.push_back({c + Vec3{float(fx_.range(-0.6, 0.6)), 0.9f, float(fx_.range(-0.4, 0.4))}, {0, float(fx_.range(0.3, 0.8)), 0},
+                               float(fx_.range(0.6, 1.2)), 0, 0.03f, {1.0f, 0.75f, 0.3f}, true, -0.1f});
+        if (run.chestOpened)
+            addProp(boxMesh_, c + Vec3{0, 0.0f, 3.0f}, {3.0f, 4.0f, 0.12f}, 0, srgb(0.45f, 0.6f, 1.0f), 7, 2.6f, 5);
+    }
+    // telegraphs on the ground
+    renderer_->markers.clear();
+    for (const Telegraph& t : sim_->telegraphs()) {
+        GroundMarker m;
+        m.center = {t.center.x, sim_->ground().height(t.center.x, t.center.y), t.center.y};
+        m.radius = t.radius;
+        m.inner = t.inner;
+        m.halfAngle = t.halfAngle;
+        m.yaw = t.yaw;
+        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
+        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : Vec3{2.2f, 0.55f, 0.12f};
+        m.progress = t.progress();
+        renderer_->markers.push_back(m);
+    }
+}
+
 void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
     const Vec3 target = p.anim.pos + Vec3{0, 1.55f, 0};
@@ -283,17 +445,20 @@ void Game::updateCamera(float dt) {
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
     const Vec3 pivot = camFocus_ + right * 0.45f;  // over-the-shoulder
-    // pull in when terrain blocks the view
+    // pull in when terrain (or a dungeon wall) blocks the view
     float dist = camDistSmooth_;
+    const Ground& ground = sim_->ground();
+    const bool inside = sim_->run().active;
     for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
-        if (hf_.height(q.x, q.z, 6) + 0.35f > q.y) {
+        const bool wall = inside && !dungeon_.walkable(q.x, q.z, -0.3f) && q.y < dungeon_.floorY + 4.5f;
+        if (wall || ground.height(q.x, q.z) + 0.35f > q.y) {
             dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
             break;
         }
     }
     Vec3 eye = pivot + back * dist;
-    eye.y = std::max(eye.y, hf_.height(eye.x, eye.z) + 0.4f);
+    eye.y = std::max(eye.y, ground.height(eye.x, eye.z) + 0.4f);
     camera_.eye = eye;
     camera_.target = pivot + Vec3{0, -0.1f, 0};
     camera_.fovY = 1.0f;
@@ -325,8 +490,9 @@ void Game::render(float dt) {
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
         if (length(a.anim.pos - cam) > 120) continue;
-        addCharacter(a, a.faction == Faction::Player ? hero_ : draugr_);
+        addCharacter(a, lookOf(a));
     }
+    addDungeon(cam);
     // particles
     for (Spark& s : sparks_) {
         s.age += dt;
@@ -393,7 +559,8 @@ void Game::drawHud(int w, int h) {
                 if (k < 1) bar(sx - 20 * s, sy, 40 * s, 2 * s, k, packColor(180, 40, 30), packColor(30, 10, 10, 180));
             }
         }
-        if (focus) {
+        drawInstanceHud(s, w, h);
+        if (focus && !(sim_->run().active && sim_->run().bossEngaged && !sim_->run().bossDead)) {
             const float bw = 160 * s;
             font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
             bar(float(w) / 2 - bw / 2, 23 * s, bw, 3 * s, focus->hp / focus->maxHp, packColor(170, 32, 28), packColor(30, 8, 8, 200));
@@ -426,6 +593,92 @@ void Game::drawHud(int w, int h) {
         for (size_t i = 0; i < lines.size(); ++i) font_.draw(*batch_, lines[i], 12 * s, 11 * s + float(i) * 9 * s, s, packColor(220, 230, 220));
     }
     batch_->end();
+}
+
+void Game::drawInstanceHud(float s, int w, int h) {
+    const InstanceRun& run = sim_->run();
+    const Actor& p = sim_->player();
+    const UvRect full{0, 0, 1, 1};
+    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
+    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
+        rect(x - 1, y - 1, bw + 2, bh + 2, packColor(0, 0, 0, 160));
+        rect(x, y, bw, bh, back);
+        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
+    };
+    auto clock = [](float t) { return fmt("%02d:%02d", int(t) / 60, int(t) % 60); };
+    const uint32_t text = packColor(235, 228, 210), dim = packColor(170, 165, 150), gold = packColor(240, 190, 90);
+    const float cx = float(w) / 2;
+
+    if (!run.active) {
+        // waypoint to the portal
+        const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
+        const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
+        float sx, sy;
+        if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
+            rect(sx - 3 * s, sy - 3 * s, 6 * s, 6 * s, packColor(110, 190, 255, 220));
+            font_.draw(*batch_, fmt("%s · %.0f M", dungeon_.name.c_str(), double(dist)), sx, sy - 12 * s, s, text, Align::Center, packColor(0, 0, 0, 160));
+        } else if (dist > 6) {
+            font_.draw(*batch_, fmt("%s · %.0f M (HINTER DIR)", dungeon_.name.c_str(), double(dist)), cx, 40 * s, s, dim, Align::Center,
+                       packColor(0, 0, 0, 160));
+        }
+        if (sim_->nearPortal())
+            font_.draw(*batch_, fmt("[E] %s BETRETEN · SCHLUESSELSTUFE +%d", dungeon_.name.c_str(), run.keyLevel), cx, float(h) * 0.62f, s, gold,
+                       Align::Center, packColor(0, 0, 0, 180));
+        return;
+    }
+
+    // ---- tracker (top right)
+    const float tw = 150 * s, tx = float(w) - tw - 12 * s;
+    float ty = 12 * s;
+    rect(tx - 6 * s, ty - 5 * s, tw + 12 * s, 70 * s, packColor(8, 10, 14, 170));
+    font_.draw(*batch_, fmt("%s +%d", dungeon_.name.c_str(), run.keyLevel - run.keyChange), tx, ty, s, gold);
+    ty += 11 * s;
+    const bool late = run.elapsed > run.timeLimit;
+    font_.draw(*batch_, clock(run.elapsed) + " / " + clock(run.timeLimit), tx, ty, s, late ? packColor(230, 80, 60) : text);
+    bar(tx, ty + 9 * s, tw, 2 * s, run.elapsed / run.timeLimit, late ? packColor(200, 60, 40) : packColor(110, 190, 255), packColor(20, 25, 35, 200));
+    ty += 15 * s;
+    const float trash = std::min(1.0f, float(run.trash) / float(run.trashRequired));
+    font_.draw(*batch_, fmt("FEINDE %.0f %%", double(trash) * 100.0), tx, ty, s, trash >= 1 ? packColor(120, 220, 120) : text);
+    bar(tx, ty + 9 * s, tw, 2 * s, trash, packColor(200, 150, 70), packColor(30, 25, 15, 200));
+    ty += 15 * s;
+    font_.draw(*batch_, run.bossDead ? "HRAFNHILD BESIEGT" : run.sealed ? "SIEGEL VERSCHLOSSEN" : "SIEGEL OFFEN · BOSS", tx, ty, s,
+               run.bossDead ? packColor(120, 220, 120) : run.sealed ? dim : gold);
+    ty += 10 * s;
+    font_.draw(*batch_, fmt("TODE %d", run.deaths), tx, ty, s, dim);
+
+    // ---- party frames (left)
+    float py = float(h) * 0.38f;
+    for (const Actor& a : sim_->actors()) {
+        if (a.faction != Faction::Player || !a.instance || a.role == Role::Hero) continue;
+        const char* role = a.role == Role::Vanguard ? "VORHUT" : a.role == Role::Mender ? "HEILERIN" : "KLINGE";
+        font_.draw(*batch_, fmt("%s · %s", a.name.c_str(), role), 14 * s, py, s, a.alive() ? text : dim);
+        bar(14 * s, py + 9 * s, 90 * s, 3 * s, a.hp / a.maxHp, a.role == Role::Mender ? packColor(70, 180, 100) : packColor(170, 40, 34),
+            packColor(30, 10, 10, 200));
+        py += 19 * s;
+    }
+
+    // ---- boss bar
+    if (run.bossEngaged && !run.bossDead)
+        for (const Actor& a : sim_->actors()) {
+            if (a.id != run.bossId) continue;
+            const float bw = 240 * s;
+            font_.draw(*batch_, a.name, cx, 10 * s, s, packColor(160, 220, 255), Align::Center, packColor(0, 0, 0, 160));
+            bar(cx - bw / 2, 21 * s, bw, 5 * s, a.hp / a.maxHp, packColor(150, 30, 40), packColor(25, 8, 10, 220));
+            rect(cx - 0.5f * s, 20 * s, 1 * s, 7 * s, packColor(255, 255, 255, 140));  // phase 2 at 50 %
+            font_.draw(*batch_, a.phase == 2 ? "PHASE 2" : "", cx + bw / 2 + 6 * s, 20 * s, s, gold);
+        }
+
+    // ---- prompts and banners
+    if (run.wipeTimer >= 0) font_.draw(*batch_, "GRUPPE BESIEGT", cx, float(h) / 2 - 30 * s, s * 2, packColor(200, 40, 30), Align::Center);
+    if (run.completed) {
+        const std::string res = fmt("ABGESCHLOSSEN IN %s · %s", clock(run.elapsed).c_str(),
+                                    run.inTime ? fmt("SCHLUESSEL +%d", run.keyChange).c_str() : "ZEIT UEBERSCHRITTEN");
+        font_.draw(*batch_, res, cx, float(h) * 0.2f, s * 2, run.inTime ? gold : packColor(220, 120, 90), Align::Center, packColor(0, 0, 0, 180));
+        if (!run.loot.empty()) font_.draw(*batch_, "BEUTE: " + run.loot, cx, float(h) * 0.2f + 22 * s, s, text, Align::Center, packColor(0, 0, 0, 180));
+    }
+    if (sim_->nearChest())
+        font_.draw(*batch_, run.chestOpened ? "[E] INSTANZ VERLASSEN" : "[E] TRUHE OEFFNEN", cx, float(h) * 0.62f, s, gold, Align::Center,
+                   packColor(0, 0, 0, 180));
 }
 
 std::string Game::profileReport() const {

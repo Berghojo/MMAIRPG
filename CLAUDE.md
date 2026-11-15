@@ -57,7 +57,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Hot paths: no per-frame heap allocations in the renderer; prefer GPU-driven paths (compute
   culling, MDI) over more CPU draw calls. When changing performance-relevant code, state the expected
   effect, and measure with `--profile` where a GPU is available.
-- Commits: English, imperative subject, body explaining why. Work on a branch, not `main`.
+- Commits: English, imperative subject, body explaining why. Work on a feature branch; the default
+  branch is `ccr-422ff194-rb9x6x` (there is no `main`). Open PRs, don't merge without the user.
+
+## Gameplay code
+
+- Dungeon runs live in `game/sim/dungeon.*` (layout, `Ground`) and `game/sim/instance.cpp` (WorldSim's
+  instance half: party AI, packs, boss, telegraphs, keystone). Anything spawning actors may reallocate
+  `actors_`: never hold `Actor&` across a spawn (index loops, re-`find()` by id).
+- `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 
 ## Agentic workflow
 

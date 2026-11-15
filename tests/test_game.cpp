@@ -24,7 +24,7 @@ TEST("Vegetationsmodelle: gueltige Indizes, LOD1 guenstiger als LOD0") {
 
 TEST("Figuren-Primitive: Normalen zeigen nach aussen") {
     for (const MeshData& m : {game::makeLimb(0.06f, 0.05f, 0.4f), game::makeBlob({0.1f, 0.2f, 0.15f}, 0.7f), game::makeCylinder(0.1f, 0.3f),
-                              game::makeRock(0, 3)}) {
+                              game::makeRock(0, 3), game::makeBox(), game::makeObelisk()}) {
         Vec3 c;
         float r;
         m.bounds(c, r);

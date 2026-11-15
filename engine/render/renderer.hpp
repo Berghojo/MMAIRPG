@@ -37,6 +37,16 @@ struct DynamicInstance {
     float seed = 0;
 };
 
+/** A telegraph on the ground: shape outline + a fill that grows with `progress` (0..1). */
+struct GroundMarker {
+    enum Shape { Circle = 0, Ring = 1, Cone = 2 };
+    Vec3 center;
+    float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;  // yaw 0 = +Z
+    int shape = Circle;
+    Vec3 color{1.0f, 0.35f, 0.08f};  // linear HDR
+    float progress = 0;
+};
+
 struct Particle {
     Vec3 pos;
     float size = 0.1f;
@@ -90,6 +100,8 @@ public:
                 const std::vector<Particle>& particles, int width, int height);
     /** Point the camera looks at (the player): foliage in between is dithered away. */
     Vec3 focus;
+    /** Ground telegraphs drawn this frame (filled by the game before render()). */
+    std::vector<GroundMarker> markers;
 
     RenderSettings settings;
     GpuTimers& gpuTimers() { return timers_; }
@@ -140,6 +152,7 @@ private:
     std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
 
+    std::unique_ptr<Shader> marker_;
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;

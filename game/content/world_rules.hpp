@@ -4,6 +4,7 @@
 #include "engine/render/mesh.hpp"
 #include "engine/render/vegetation.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "game/sim/dungeon.hpp"
 
 namespace game {
 
@@ -17,5 +18,7 @@ struct VegetationMeshes {
 std::vector<VegetationMeshes> buildVegetationMeshes(uint32_t seed);
 /** Where trees and rocks grow (pure functions of the heightfield -> deterministic everywhere). */
 std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf);
+/** Same, with nothing growing inside `keepClear` (e.g. the dungeon footprint plus a margin). */
+std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf, Rect keepClear);
 
 }  // namespace game

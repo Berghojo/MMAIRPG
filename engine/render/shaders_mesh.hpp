@@ -181,6 +181,8 @@ void main() {
 }
 
 inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + R"(
+layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
+layout(binding = 8) uniform sampler2DArray u_tAux;
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
@@ -220,6 +222,50 @@ void main() {
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
     s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
+  } else if (type >= 5) {   // ruin stone: baked rock layer, world-space triplanar, cut into blocks
+    vec3 bw = pow(abs(N), vec3(4.0));
+    bw /= (bw.x + bw.y + bw.z);
+    vec3 p = v_world / 2.6;
+    vec4 rock = texture(u_tAlbedo, vec3(p.zy, 2.0)) * bw.x + texture(u_tAlbedo, vec3(p.xz, 2.0)) * bw.y + texture(u_tAlbedo, vec3(p.xy, 2.0)) * bw.z;
+    float rockAo = texture(u_tAux, vec3(p.zy, 2.0)).x * bw.x + texture(u_tAux, vec3(p.xz, 2.0)).x * bw.y + texture(u_tAux, vec3(p.xy, 2.0)).x * bw.z;
+    // paving on top faces, staggered block courses on the sides
+    vec2 g = N.y > 0.7 ? v_world.xz / vec2(1.3, 0.9) : vec2((abs(N.x) > abs(N.z) ? v_world.z : v_world.x) / 1.1, v_world.y / 0.55);
+    g.x += floor(g.y) * 0.5;
+    vec2 f = fract(g), cell = floor(g);
+    float joint = smoothstep(0.015, 0.05, min(min(f.x, 1.0 - f.x) * 1.2, min(f.y, 1.0 - f.y) * 0.7));
+    float tint = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    s.albedo = rock.rgb * v_albedoRough.rgb * 2.0 * (0.82 + 0.3 * tint) * mix(0.35, 1.0, joint);
+    s.rough = mix(0.95, rock.a, joint);
+    s.ao *= rockAo * mix(0.45, 1.0, joint);
+    float moss = smoothstep(0.55, 0.9, N.y) * smoothstep(0.15, 0.55, th_noised(v_world.xz * 0.35).x) * (type == 5 ? 1.0 : 0.0);
+    s.albedo = mix(s.albedo, vec3(0.045, 0.065, 0.02), moss * 0.85);
+    s.emissive = vec3(0.0);
+    float pulse = 0.75 + 0.25 * sin(u_time * 1.7 + v_world.y * 0.6 + v_material.w);
+    vec3 glow = v_albedoRough.rgb * v_material.y;
+    if (type == 6) {        // rune stone: glyph strokes on every face
+      vec2 r = vec2(v_local.x + v_local.z, v_local.y) * vec2(5.0, 7.0);
+      vec2 rc = floor(r), rf = fract(r) - 0.5;
+      float h = fract(sin(dot(rc, vec2(127.1, 311.7))) * 43758.5453);
+      float stroke = h < 0.33 ? abs(rf.x) : h < 0.66 ? abs(rf.x - rf.y * 0.8) : abs(rf.y);
+      float glyph = smoothstep(0.08, 0.02, stroke) * step(0.25, h) * step(abs(v_local.x + v_local.z) + 0.05, 0.9);
+      s.albedo = rock.rgb * 0.35;
+      s.emissive = glow * glyph * pulse;
+    } else if (type == 7) { // energy veil (portal, seal)
+      vec2 e = v_local.xy * vec2(3.0, 2.0);
+      float flow = 0.5 + 0.5 * th_noised(e + vec2(0.0, -u_time * 0.8)).x;
+      flow *= 0.6 + 0.4 * th_noised(e * 2.3 + vec2(u_time * 0.5, 0.0)).x;
+      s.albedo = vec3(0.02);
+      s.rough = 0.2;
+      s.emissive = glow * (0.35 + 1.2 * flow * flow) * pulse;
+    } else if (type == 8) { // floor rune circle: rings and glyphs around the boss dais
+      s.albedo = rock.rgb * (0.82 + 0.3 * tint) * mix(0.35, 1.0, joint);  // plain paving; only the glyphs glow
+      float rr = length(v_local.xz) * 2.0;  // 0 centre .. 1 rim
+      float a = atan(v_local.z, v_local.x);
+      float rings = smoothstep(0.012, 0.0, abs(rr - 0.96)) + smoothstep(0.012, 0.0, abs(rr - 0.84)) + smoothstep(0.01, 0.0, abs(rr - 0.35));
+      float seg = fract(a / 6.2831853 * 24.0);
+      float glyphs = step(0.86, rr) * step(rr, 0.94) * smoothstep(0.12, 0.04, abs(seg - 0.5) * (0.6 + 0.8 * fract(floor(a * 3.8) * 0.37)));
+      s.emissive = glow * (rings + glyphs) * pulse;
+    }
   }
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
