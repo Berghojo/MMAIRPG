@@ -1,10 +1,11 @@
-// mm_texbake: offline material baker. Synthesises every terrain and vegetation material at high
+// mm_texbake: offline material baker. Synthesises every terrain, vegetation and character material at high
 // resolution, builds mip chains and block-compresses them into DDS texture arrays that the client
 // loads directly (no generation at startup, ~2.7x less GPU memory and bandwidth than RGBA8).
 //
 //   mm_texbake --out <dir> [--size 1024] [--seed 1337] [--preview]
 //
-// --preview additionally writes <dir>/preview/<material>_{albedo,normal,aux}.png of the top level.
+// --preview additionally writes <dir>/preview/<material>_{albedo,normal,aux}.png of the top level;
+// --set terrain|vegetation|character bakes only that set (quick iteration on recipes).
 //
 //   mm_texbake --rgba <in.rgba> --dds <out.dds>
 //
@@ -31,7 +32,7 @@
 namespace {
 
 void usage() {
-    std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview]\n"
+    std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview] [--set <name>]\n"
               "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>\n"
               "mm_texbake --rgba-normal <rohdatei> --dds <ausgabe.dds>   (Normalen -> BC5)");
 }
@@ -104,7 +105,7 @@ bool bakeSet(mm::JobSystem& jobs, const std::string& out, const char* prefix, co
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string out, rgbaIn, ddsOut;
+    std::string out, rgbaIn, ddsOut, only;
     int size = 1024;
     uint32_t seed = 1337;
     bool preview = false, normals = false;
@@ -121,6 +122,7 @@ int main(int argc, char** argv) {
         else if (k == "--size") size = std::atoi(val().c_str());
         else if (k == "--seed") seed = uint32_t(std::strtoul(val().c_str(), nullptr, 10));
         else if (k == "--preview") preview = true;
+        else if (k == "--set") only = val();
         else if (k == "--rgba") rgbaIn = val();
         else if (k == "--rgba-normal") rgbaIn = val(), normals = true;
         else if (k == "--dds") ddsOut = val();
@@ -149,8 +151,13 @@ int main(int argc, char** argv) {
     const auto t0 = std::chrono::steady_clock::now();
     mm::JobSystem jobs;
     std::printf("mm_texbake: %s (%u Threads)\n", out.c_str(), jobs.workerCount());
-    if (!bakeSet(jobs, out, "terrain", game::terrainMaterialSpecs(seed), size, preview) ||
-        !bakeSet(jobs, out, "vegetation", game::vegetationMaterialSpecs(seed), size, preview)) {
+    const std::pair<const char*, std::vector<mm::MaterialSpec>> sets[] = {{"terrain", game::terrainMaterialSpecs(seed)},
+                                                                           {"vegetation", game::vegetationMaterialSpecs(seed)},
+                                                                           {"character", game::characterMaterialSpecs(seed)}};
+    bool ok = true;
+    for (const auto& [name, specs] : sets)
+        if (only.empty() || only == name) ok = ok && bakeSet(jobs, out, name, specs, size, preview);
+    if (!ok) {
         std::fprintf(stderr, "Fehler: konnte nicht nach %s schreiben\n", out.c_str());
         return 1;
     }

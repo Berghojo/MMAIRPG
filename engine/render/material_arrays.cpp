@@ -71,11 +71,11 @@ bool loadMaterialArrays(const std::string& dir, const std::string& prefix, int e
     return true;
 }
 
-bool loadTextureArray(const std::string& path, int skipMips, GpuTexture& out, int& layers, std::string& error) {
+bool loadTextureArray(const std::string& path, int skipMips, GpuTexture& out, int& layers, std::string& error, bool normalMap) {
     tex::DdsTexture d;
     if (!tex::readDds(path, d, error)) return false;
     const gl::GLenum fmt = glFormat(d.format);
-    if (fmt == 0 || d.format == tex::DXGI_BC5_UNORM || d.width != d.height) {
+    if (fmt == 0 || (d.format == tex::DXGI_BC5_UNORM) != normalMap || d.width != d.height) {
         error = path + ": unerwartetes Texturformat";
         return false;
     }

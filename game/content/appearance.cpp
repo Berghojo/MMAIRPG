@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "engine/core/rng.hpp"
+#include "game/content/materials.hpp"
 
 namespace game {
 using namespace mm;
@@ -447,6 +448,26 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
     m[LASH] = {lin({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
     if (sp == Species::Human) m[LASH].detailLayer = 2;  // MakeHuman lash cards: strands cut out of the detail texture
+
+    // surface relief: real-world tile sizes (the recipes in materials.cpp count their elements per tile)
+    auto relief = [&](int slot, int layer, float tileMetres, float depth) {
+        m[size_t(slot)].relief = layer;
+        m[size_t(slot)].reliefScale = 1.0f / tileMetres;
+        m[size_t(slot)].reliefDepth = depth;
+    };
+    for (int slot : {SKIN, FLESH, LIPS})  // pores ~0.45 mm apart, furrow cells ~0.7 mm
+        if (m[size_t(slot)].type == 4) relief(slot, CM_PORES, 0.025f, 1.0f);
+    // the body UVs span ~1.5 m of skin per unit: 60 tiles per unit keep the pores at their real size
+    if (m[SKIN].detailLayer >= 0) m[SKIN].reliefScale = 60.0f;
+    if (sp == Species::Automaton) {
+        relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);  // riveted panels ~15 x 10 cm; enamel hides some
+        relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
+    }
+    relief(CLOTH, CM_TWILL, 0.045f, 0.7f);     // 48 threads: ~0.9 mm (coat wool, drill)
+    relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);    // 32 threads: ~1.25 mm (canvas, linen)
+    relief(LEATHER, CM_LEATHER, 0.06f, 1.0f);  // pebbled grain ~1.4 mm
+    relief(METAL, metalK >= 3 ? CM_HAMMERED : CM_BRUSHED, metalK >= 3 ? 0.1f : 0.12f, 1.0f);  // bronze, copper are beaten
+    relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_HAMMERED, 0.1f, 1.0f);              // brass fittings: ~8 mm dents
     return m;
 }
 

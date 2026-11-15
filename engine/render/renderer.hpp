@@ -43,6 +43,14 @@ struct DynamicInstance {
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear
     float lips = 0;      // lipstick opacity on the detail texture's lip mask
     Vec3 lipColour;      // linear
+    /**
+     * Surface relief: layer of the character material arrays (Renderer::setCharacterMaterials), < 0 none.
+     * Sampled triplanar in the mesh's bind space with `surfaceScale` tiles per metre; skin with a
+     * detailLayer tiles it in the body UVs instead (`surfaceScale` tiles per UV unit).
+     */
+    int surfaceLayer = -1;
+    float surfaceScale = 20;
+    float surfaceDepth = 1;  // normal strength (0 flat .. 1 as baked .. 2 exaggerated)
 };
 
 /** A telegraph on the ground: shape outline + a fill that grows with `progress` (0..1). */
@@ -100,7 +108,7 @@ public:
 
     Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials, MaterialArrays vegetationMaterials,
              std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
-    /** GPU memory of all material textures (terrain + vegetation). */
+    /** GPU memory of the material arrays (terrain, vegetation, characters). */
     size_t materialBytes() const;
     ~Renderer();
 
@@ -127,6 +135,13 @@ public:
         skinDetail_ = std::move(t);
         skinLayers_ = layers;
     }
+    /** Relief of the skin detail body layers (BC5 tangent-space normals in the body UVs, binding 11). */
+    void setSkinNormal(GpuTexture t, int layers) {
+        skinNormal_ = std::move(t);
+        skinNormalLayers_ = layers;
+    }
+    /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
+    void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
 
 private:
     struct FrameUbo {
@@ -152,8 +167,9 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_;
-    int skinLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0;
+    MaterialArrays charMaterials_;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;
     std::array<Mat4, CASCADES> cascadeMat_;

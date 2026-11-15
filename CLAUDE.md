@@ -80,6 +80,12 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   bind pose (not `characterBindPose()`), skin is a proxy layer (field only), and outfits wrap the body
   with `Shape::Field`. Skin detail texture layers: 0 female, 1 male, last = lashes (a) + lip mask (r);
   binding 5, per-instance data in `DynGpu::skin` (y layer, z brows, w packed brow colour) and attribute 14.
+- Character relief: `skin_normal.dds` (binding 11, tangent xy per body layer, `tools/bake_human_skin.py`) and
+  the tileable `character_{albedo,normal,aux}.dds` arrays (bindings 12-14, `game::CharacterLayer` recipes in
+  materials.cpp, baked by mm_texbake: albedo = multiplier x0.5 + roughness offset, aux = ao, height). Slots pick a
+  layer + real tile size in `slotMaterials` (`SlotMaterial::relief*`), passed as `DynGpu::surface` / attribute 15.
+  DYNAMIC_FS samples them triplanar in bind space (`v_tri`, metres even for scaled rigid parts); skin with body UVs
+  tiles the pores in its UVs on top of the photo relief instead.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
 
 ## Agentic workflow

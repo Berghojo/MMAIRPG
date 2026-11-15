@@ -135,6 +135,13 @@ struct SlotMaterial {
     mm::Vec3 browColour;
     float lips = 0;  // lipstick opacity (0: natural lips of the detail texture)
     mm::Vec3 lipColour;
+    /**
+     * Surface relief: game::CharacterLayer (< 0 none), sampled triplanar in bind space with `reliefScale`
+     * tiles per metre; skin with a detailLayer tiles the pores in its UVs (`reliefScale` per UV unit).
+     */
+    int relief = -1;
+    float reliefScale = 20;
+    float reliefDepth = 1;  // normal strength
 };
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a);
 

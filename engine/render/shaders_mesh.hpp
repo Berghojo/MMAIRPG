@@ -163,6 +163,7 @@ layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin det
 layout(location = 12) in uvec4 a_bones;
 layout(location = 13) in vec4 a_weights;
 layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity
+layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
@@ -175,6 +176,11 @@ flat out vec4 v_detail;   // layer, brow opacity
 flat out vec3 v_browCol;  // linear
 flat out vec4 v_lips;
 out float v_ao;
+out vec3 v_tri;    // bind-space position in metres (triplanar relief sticks to the animated surface)
+out vec3 v_triN;   // bind-space normal (unnormalised)
+out vec3 v_axisX;  // world directions of the bind-space x and y axes
+out vec3 v_axisY;
+flat out vec4 v_surface;
 void main() {
   uint brow = uint(i_skin.w);
   vec3 browCol = vec3(brow & 255u, (brow >> 8) & 255u, (brow >> 16) & 255u) / 255.0;
@@ -191,6 +197,14 @@ void main() {
   v_world = p.xyz;
   v_normal = normalize(mat3(m) * a_normal.xyz);
   v_local = a_pos;
+  // rigid parts may be scaled unit meshes (boxes, cylinders): measure their bind space in metres
+  vec3 axisLen = max(vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3(1e-6));
+  bool rigid = i_skin.x < 0.0;
+  v_tri = rigid ? a_pos * axisLen : a_pos;
+  v_triN = rigid ? a_normal.xyz / axisLen : a_normal.xyz;
+  v_axisX = m[0].xyz / axisLen.x;
+  v_axisY = m[1].xyz / axisLen.y;
+  v_surface = i_surface;
   v_uv = a_uv;
   v_albedoRough = i_albedoRough;
   v_material = i_material;
@@ -198,10 +212,14 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + COTANGENT + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;  // rgb: albedo x0.5, a: eyebrows
+layout(binding = 11) uniform sampler2DArray u_skinNormal; // body relief per skin detail layer: tangent xy
+layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (game::CharacterLayer): albedo multiplier x0.5, roughness offset + 0.5
+layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
+layout(binding = 14) uniform sampler2DArray u_cAux;       // ao, height
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
@@ -212,8 +230,52 @@ flat in vec4 v_detail;
 flat in vec3 v_browCol;
 flat in vec4 v_lips;
 in float v_ao;
+in vec3 v_tri;
+in vec3 v_triN;
+in vec3 v_axisX;
+in vec3 v_axisY;
+flat in vec4 v_surface;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+
+vec3 unpackTangent(vec2 t, float strength) {
+  t = (t * 2.0 - 1.0) * strength;
+  return vec3(t, sqrt(max(1.0 - dot(t, t), 0.0)));
+}
+
+/**
+ * Character relief, triplanar in bind space (the pattern sticks to the animated surface): albedo
+ * multiplier, roughness offset, ao and the perturbed world normal. Normals use whiteout blending per
+ * projection (mirrored on the negative sides so the relief is never inverted), weights ~ |n|^4.
+ */
+void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
+  float layer = v_surface.x;
+  vec3 p = v_tri * v_surface.y;
+  vec3 w = pow(abs(nL), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  vec3 sg = vec3(nL.x < 0.0 ? -1.0 : 1.0, nL.y < 0.0 ? -1.0 : 1.0, nL.z < 0.0 ? -1.0 : 1.0);
+  vec2 uvX = vec2(p.z * sg.x, p.y), uvY = vec2(p.x * sg.y, p.z), uvZ = vec2(-p.x * sg.z, p.y);
+  vec4 a = texture(u_cAlbedo, vec3(uvX, layer)) * w.x + texture(u_cAlbedo, vec3(uvY, layer)) * w.y + texture(u_cAlbedo, vec3(uvZ, layer)) * w.z;
+  float ao = texture(u_cAux, vec3(uvX, layer)).x * w.x + texture(u_cAux, vec3(uvY, layer)).x * w.y + texture(u_cAux, vec3(uvZ, layer)).x * w.z;
+  vec3 tX = unpackTangent(texture(u_cNormal, vec3(uvX, layer)).xy, strength);
+  vec3 tY = unpackTangent(texture(u_cNormal, vec3(uvY, layer)).xy, strength);
+  vec3 tZ = unpackTangent(texture(u_cNormal, vec3(uvZ, layer)).xy, strength);
+  tX.x *= sg.x;
+  tY.x *= sg.y;
+  tZ.x *= -sg.z;
+  tX = vec3(tX.xy + nL.zy, abs(tX.z) * nL.x);
+  tY = vec3(tY.xy + nL.xz, abs(tY.z) * nL.y);
+  tZ = vec3(tZ.xy + nL.xy, abs(tZ.z) * nL.z);
+  vec3 nP = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
+  // bind space -> world: rotate the perturbation (nP - nL) with the instance's axes
+  vec3 ax = normalize(v_axisX), ay = normalize(v_axisY - ax * dot(ax, v_axisY));
+  mat3 R = mat3(ax, ay, cross(ax, ay));
+  N = normalize(N + R * (nP - nL));
+  s.albedo *= a.rgb * 2.0;
+  s.rough = clamp(s.rough + (a.a - 0.5), 0.05, 1.0);
+  s.ao *= mix(1.0, ao, 0.8);
+}
+
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
@@ -227,28 +289,47 @@ void main() {
   s.emissive = v_albedoRough.rgb * v_material.y;
   int type = int(v_material.z + 0.5);
   vec3 q = v_local * 40.0 + v_material.w * 13.0;
-  if (type == 1) {          // woven cloth
-    float weave = sin(q.x * 3.0) * sin(q.y * 3.0) * 0.5 + 0.5;
-    float fuzz = th_noised(q.xz * 0.7 + q.y).x;
-    s.albedo *= 0.82 + 0.18 * weave + 0.1 * fuzz;
-    s.rough = clamp(s.rough + 0.1 * fuzz, 0.6, 1.0);
-  } else if (type == 2) {   // brushed, scratched metal
-    // the brushing fades out before it aliases into bands (it is finer than a pixel beyond ~1 m)
-    vec2 bq = vec2(q.x * 0.3, q.y * 4.0);
-    float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(bq)));
-    float brushed = th_noised(bq).x * fine;
-    float scratches = smoothstep(0.75, 0.95, th_noised(q.xz * 0.5 + q.y * 2.0).x);
-    s.rough = clamp(s.rough + brushed * 0.06 + scratches * 0.2, 0.08, 1.0);
-    s.albedo *= 0.94 + 0.06 * brushed - scratches * 0.12;
-  } else if (type == 3) {   // leather
-    float grain = th_noised(q.xy * 1.3 + q.z).x;
-    s.albedo *= 0.85 + 0.15 * grain;
-    s.rough = clamp(s.rough + grain * 0.1, 0.35, 0.9);
+  // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
+  bool uvRelief = type == 4 && v_detail.x >= 0.0;
+  if (v_surface.x >= 0.0 && !uvRelief) {
+    vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
+    surfaceRelief(s, N, nL, v_surface.z);
+  }
+  // large-scale variation on top (wear, dye, oil): centimetres to decimetres, never finer than a pixel
+  vec3 wq = v_tri * 6.0 + v_material.w * 13.0;
+  if (type == 1) {          // woven cloth: uneven dye and wear
+    float mottle = th_noised(wq.xz * 0.7 + wq.y).x;
+    s.albedo *= 0.94 + 0.08 * mottle;
+    s.rough = clamp(s.rough + 0.05 * mottle, 0.55, 1.0);
+  } else if (type == 2) {   // metal: oxidation and handling smudges
+    float smudge = smoothstep(0.2, 0.9, th_noised(wq.xz * 0.6 + wq.y * 1.3).x);
+    s.rough = clamp(s.rough + 0.08 * smudge, 0.06, 1.0);
+    s.albedo *= 1.0 - 0.06 * smudge;
+  } else if (type == 3) {   // leather: oil darkening and worn, lighter patches
+    float wear = th_noised(wq.xy * 0.8 + wq.z).x;
+    s.albedo *= 0.9 + 0.12 * wear;
+    s.rough = clamp(s.rough + 0.06 * wear, 0.3, 0.95);
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
     if (v_detail.x >= 0.0) {  // photo-sourced detail in the body's UVs, tinted by the skin tone; eyebrows on top
       vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
       s.albedo *= d.rgb * 2.0;
+      // relief: creases and wrinkles from the photo (binding 11) + tiled pores (binding 13), in the UVs' tangent frame
+      vec3 tn = vec3(0.0, 0.0, 1.0);
+      if (v_surface.w > 0.0) {
+        // fade the macro relief once a texel is far below a pixel: it is folded into the shading normal anyway
+        float lod = textureQueryLod(u_skinNormal, v_uv).x;
+        tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.0 - 0.5 * smoothstep(3.0, 7.0, lod));
+      }
+      if (v_surface.x >= 0.0) {
+        vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
+        vec3 tp = unpackTangent(texture(u_cNormal, pq).xy, v_surface.z);
+        vec4 pa = texture(u_cAlbedo, pq);
+        tn = vec3(tn.xy + tp.xy, tn.z);  // UDN blend
+        s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
+        s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
+      }
+      N = perturb(N, v_world, v_uv, normalize(tn));
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
       s.rough = mix(s.rough, 0.7, brow);
@@ -329,6 +410,7 @@ void main() {
       s.emissive = glow * (rings + glyphs) * pulse;
     }
   }
+  s.N = N;
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
   o_direct = vec4(direct, 1.0);

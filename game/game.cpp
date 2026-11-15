@@ -71,6 +71,19 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::string err;
         if (loadTextureArray(humanAssetDir() + "/skin.dds", skipMips, skin, layers, err)) renderer_->setSkinDetail(std::move(skin), layers);
         else std::printf("Hinweis: keine Hautdetails (%s)\n", err.c_str());
+        GpuTexture relief;
+        if (loadTextureArray(humanAssetDir() + "/skin_normal.dds", skipMips, relief, layers, err, true))
+            renderer_->setSkinNormal(std::move(relief), layers);
+        else std::printf("Hinweis: kein Hautrelief (%s)\n", err.c_str());
+    }
+    {  // tileable relief of clothes, leather, metal and skin pores (baked by mm_texbake like the terrain)
+        MaterialArrays chars;
+        std::string err = "kein Asset-Verzeichnis";
+        if (opts_.assetDir.empty() || !loadMaterialArrays(opts_.assetDir, "character", CHARACTER_LAYERS, skipMips, chars, err)) {
+            std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", err.c_str());
+            chars = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
+        }
+        renderer_->setCharacterMaterials(std::move(chars));
     }
     std::printf("%s: Portal bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
@@ -295,6 +308,9 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.browColour = s.browColour;
         d.lips = s.lips;
         d.lipColour = s.lipColour;
+        d.surfaceLayer = s.relief;
+        d.surfaceScale = s.reliefScale;
+        d.surfaceDepth = s.reliefDepth;
         return d;
     };
     for (int s = 0; s < SLOT_COUNT; ++s) {
