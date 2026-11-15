@@ -14,7 +14,9 @@ const char* DRAUGR_NAMES[] = {"Draugr", "Draugr-Krieger", "Grabwaechter", "Draug
 }  // namespace
 
 WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders)
-    : hf_(hf), colliders_(std::move(colliders)), rng_(seed ^ 0xa11ceu) {}
+    : hf_(hf), colliders_(std::move(colliders)), rng_(seed ^ 0xa11ceu) {
+    ground_.hf = &hf_;
+}
 
 Vec2 WorldSim::findSpawn(float x, float z) const {
     for (int r = 0; r < 400; r += 4)
@@ -25,6 +27,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             if (h < 4 || h > 60) continue;
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
+            if (dungeon_ && dungeon_->bounds.contains(px, pz, -6.0f)) continue;
             return {px, pz};
         }
     return {x, z};
@@ -35,8 +38,10 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at) {
     a.id = nextId_++;
     a.faction = Faction::Player;
     a.name = name;
-    a.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
+    a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
     a.hp = a.maxHp = 120;
+    a.role = Role::Hero;
+    a.damageMul = gear_;
     actors_.insert(actors_.begin(), a);
     for (int i = 0; i < enemyGroupsTarget; ++i) spawnGroup();
 }
@@ -56,7 +61,7 @@ void WorldSim::spawnGroup() {
             e.name = DRAUGR_NAMES[kind];
             e.maxHp = e.hp = 50.0f + 18.0f * float(kind);
             e.home = {c.x + float(rng_.range(-4, 4)), c.y + float(rng_.range(-4, 4))};
-            e.anim.pos = {e.home.x, hf_.height(e.home.x, e.home.y), e.home.y};
+            e.anim.pos = {e.home.x, ground_.height(e.home.x, e.home.y), e.home.y};
             e.anim.yaw = float(rng_.range(0, 2 * PI));
             e.anim.scale = 0.97f + 0.08f * float(kind) / 3.0f;
             e.aiTimer = float(rng_.range(0.5, 3));
@@ -74,17 +79,25 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     Vec2 step = s.velocity * dt;
     // slope limit: refuse to walk up steep terrain, water deeper than knee height
     const float nx = s.pos.x + step.x, nz = s.pos.z + step.y;
-    const float h0 = s.pos.y, h1 = hf_.height(nx, nz);
+    const float h0 = s.pos.y, h1 = ground_.height(nx, nz);
     const float run = length(step);
     if (run > 1e-5f && ((h1 - h0) / run > 1.1f || h1 < Heightfield::SEA_LEVEL - 0.7f)) {
         step = {0, 0};
         s.velocity = {0, 0};
     }
+    // walls: slide along them (try each axis on its own)
+    if (!canStand(a, s.pos.x + step.x, s.pos.z + step.y)) {
+        if (canStand(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
+        else if (canStand(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
+        else step = {0, 0}, s.velocity = {0, 0};
+    }
     s.pos.x += step.x;
     s.pos.z += step.y;
-    // collisions with trees and rocks
+    // collisions with trees, rocks and ruin columns
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
+    if (dungeon_) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
+    const Vec3 beforePush = s.pos;
     for (const Collider& c : scratch_) {
         const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
         const float dist = length(d), minD = c.radius + ACTOR_RADIUS;
@@ -93,7 +106,8 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
             s.pos.z += d.y / dist * (minD - dist);
         }
     }
-    s.pos.y = hf_.height(s.pos.x, s.pos.z);
+    if (!canStand(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
+    s.pos.y = ground_.height(s.pos.x, s.pos.z);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled
     const float strideLen = 0.75f + 0.55f * std::clamp((a.speed - WALK) / (SPRINT - WALK), 0.0f, 1.0f);
@@ -119,18 +133,24 @@ void WorldSim::startAction(Actor& a, Action act) {
     }
 }
 
-void WorldSim::damage(Actor& attacker, Actor& target, float amount) {
+void WorldSim::damage(Actor& attacker, Actor& target, float amount, bool blockable) {
+    damageFrom(attacker.id, attacker.anim.pos, target, amount, blockable);
+}
+
+void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, bool blockable) {
     if (!target.alive()) return;
     // dodge i-frames
     if (target.anim.action == Action::Dodge && target.anim.actionTime > 0.05f && target.anim.actionTime < 0.42f) return;
-    const Vec3 mid = (attacker.anim.pos + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
+    const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
+    target.lastAttacker = attackerId;
+    if (target.instance && target.faction == Faction::Draugr && !target.engaged) engagePack(target);
     // blocking towards the attacker absorbs most of the hit
-    const Vec2 toA{attacker.anim.pos.x - target.anim.pos.x, attacker.anim.pos.z - target.anim.pos.z};
+    const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
     const bool facing = std::abs(angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y))) < 1.2f;
-    if (target.anim.blocking > 0.6f && facing && target.stamina > 0) {
+    if (blockable && target.anim.blocking > 0.6f && facing && target.stamina > 0) {
         target.stamina -= amount * 1.4f;
         target.staminaDelay = 0.8f;
-        events_.push_back({CombatEvent::Blocked, attacker.id, target.id, amount * 0.15f, mid});
+        events_.push_back({CombatEvent::Blocked, attackerId, target.id, amount * 0.15f, mid});
         target.hp -= amount * 0.15f;
         return;
     }
@@ -140,10 +160,19 @@ void WorldSim::damage(Actor& attacker, Actor& target, float amount) {
         target.hp = 0;
         startAction(target, Action::Death);
         target.deadTime = 0;
-        events_.push_back({CombatEvent::Kill, attacker.id, target.id, amount, mid});
+        events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
+        if (run_.active && target.instance) {
+            if (target.faction == Faction::Draugr) {
+                run_.trash += DungeonLayout::trashValue(target.kind);
+                if (target.kind == EnemyKind::Boss) run_.bossDead = true;
+            } else if (!run_.completed) {
+                run_.deaths++;
+                run_.elapsed += 5.0f;  // keystone death penalty
+            }
+        }
     } else {
         startAction(target, Action::Hit);
-        events_.push_back({CombatEvent::Hit, attacker.id, target.id, amount, mid});
+        events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
 }
@@ -156,13 +185,15 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
     if (attacking && inHitWindow(s.action, t)) {
-        const float dmg = (s.action == Action::Attack3 ? 26.0f : 14.0f) * (a.faction == Faction::Player ? 1.0f : 0.8f);
+        const float dmg = (s.action == Action::Attack3 ? 26.0f : 14.0f) * (a.faction == Faction::Player ? 1.0f : 0.8f) * a.damageMul;
+        const float reach = 2.3f * s.scale;
         for (Actor& o : actors_) {
+            if (a.heavySwing) break;  // telegraphed attack: the telegraph deals the damage
             if (o.id == a.id || o.faction == a.faction || !o.alive()) continue;
             if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
             const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
             const float dist = length(d);
-            if (dist > 2.3f || std::abs(o.anim.pos.y - s.pos.y) > 1.5f) continue;
+            if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
             if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > 1.25f) continue;
             a.hitThisSwing.push_back(o.id);
             damage(a, o, dmg);
@@ -177,6 +208,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
         } else {
             s.action = Action::None;
             a.combo = 0;
+            a.heavySwing = false;
         }
     }
 }
@@ -245,10 +277,75 @@ void WorldSim::think(Actor& a, float dt) {
     moveActor(a, desired, maxSpeed, dt, turn);
 }
 
+void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
+    if (!p.alive()) return;
+    CharacterState& s = p.anim;
+    const bool busy = s.action != Action::None;
+    const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
+    if (in.attack) {
+        if (!busy && p.stamina > 4) {
+            p.combo = 1;
+            startAction(p, Action::Attack1);
+        } else if (attacking && s.actionTime / actionDuration(s.action) > 0.35f) {
+            p.queuedAttack = true;  // combo window
+        }
+    }
+    if (in.dodge && p.stamina > 10 && (s.action == Action::None || (attacking && s.actionTime / actionDuration(s.action) > 0.55f))) {
+        if (length(in.move) > 0.1f) s.yaw = std::atan2(in.move.x, in.move.y);
+        p.queuedAttack = false;
+        startAction(p, Action::Dodge);
+    }
+    s.blocking += ((in.block && s.action == Action::None ? 1.0f : 0.0f) - s.blocking) * (1.0f - std::exp(-dt * 14.0f));
+    Vec2 desired = in.move;
+    float maxSpeed = in.sprint && p.stamina > 1 ? SPRINT : RUN;
+    if (in.sprint && length(in.move) > 0.1f && s.action == Action::None) {
+        p.stamina -= 9.0f * dt;
+        p.staminaDelay = 0.4f;
+    }
+    bool turn = true;
+    if (s.blocking > 0.3f) maxSpeed = WALK * 0.7f;
+    if (attacking) {
+        const float t = s.actionTime / actionDuration(s.action);
+        // small lunge into the swing; allow re-aiming early in the wind-up
+        desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)} * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
+        maxSpeed = 2.0f;
+        if (t < 0.25f && length(in.move) > 0.1f) s.yaw += angleDiff(s.yaw, std::atan2(in.move.x, in.move.y)) * (1 - std::exp(-dt * 10));
+        turn = false;
+    } else {
+        busyMove(p, desired, maxSpeed, turn);
+    }
+    moveActor(p, desired, maxSpeed, dt, turn);
+    updateCombat(p, dt);
+}
+
+bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) const {
+    const CharacterState& s = a.anim;
+    if (s.action == Action::Dodge) {
+        desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)};
+        maxSpeed = 6.0f * std::sin(std::min(s.actionTime / actionDuration(Action::Dodge), 1.0f) * PI) + 1.0f;
+        turn = false;
+        return true;
+    }
+    if (s.action == Action::Hit) {
+        desired = Vec2{-std::sin(s.yaw), -std::cos(s.yaw)} * 0.4f;
+        maxSpeed = 1.0f;
+        turn = false;
+        return true;
+    }
+    if (s.action != Action::None) {
+        desired = {0, 0};
+        maxSpeed = 1.0f;
+        turn = false;
+        return true;
+    }
+    return false;
+}
+
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
     Actor& p = actors_[0];
+    p.damageMul = gear_;
     for (Actor& a : actors_) {
         a.anim.time = time_;
         if (!a.alive()) {
@@ -259,66 +356,37 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         if (a.staminaDelay > 0) a.staminaDelay -= dt;
         else a.stamina = std::min(a.maxStamina, a.stamina + 24.0f * dt);
         a.regenDelay -= dt;
-        if (a.regenDelay <= 0) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
+        // out of combat regeneration (bosses and dungeon enemies don't regenerate while engaged)
+        if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Draugr && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
 
-    // ---- player
-    if (p.alive()) {
-        CharacterState& s = p.anim;
-        const bool busy = s.action != Action::None;
-        const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
-        if (in.attack) {
-            if (!busy && p.stamina > 4) {
-                p.combo = 1;
-                startAction(p, Action::Attack1);
-            } else if (attacking && s.actionTime / actionDuration(s.action) > 0.35f) {
-                p.queuedAttack = true;  // combo window
-            }
+    if (in.interact) {
+        if (!run_.active && nearPortal()) enterInstance();
+        else if (run_.active && nearChest()) {
+            if (!run_.chestOpened) openChest();
+            else leaveInstance();
         }
-        if (in.dodge && p.stamina > 10 && (s.action == Action::None || (attacking && s.actionTime / actionDuration(s.action) > 0.55f))) {
-            if (length(in.move) > 0.1f) s.yaw = std::atan2(in.move.x, in.move.y);
-            p.queuedAttack = false;
-            startAction(p, Action::Dodge);
-        }
-        s.blocking += ((in.block && s.action == Action::None ? 1.0f : 0.0f) - s.blocking) * (1.0f - std::exp(-dt * 14.0f));
-        Vec2 desired = in.move;
-        float maxSpeed = in.sprint && p.stamina > 1 ? SPRINT : RUN;
-        if (in.sprint && length(in.move) > 0.1f && s.action == Action::None) {
-            p.stamina -= 9.0f * dt;
-            p.staminaDelay = 0.4f;
-        }
-        bool turn = true;
-        if (s.blocking > 0.3f) maxSpeed = WALK * 0.7f;
-        if (s.action == Action::Dodge) {
-            desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)};
-            maxSpeed = 6.0f * std::sin(std::min(s.actionTime / actionDuration(Action::Dodge), 1.0f) * PI) + 1.0f;
-            turn = false;
-        } else if (attacking) {
-            const float t = s.actionTime / actionDuration(s.action);
-            // small lunge into the swing; allow re-aiming early in the wind-up
-            desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)} * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
-            maxSpeed = 2.0f;
-            if (t < 0.25f && length(in.move) > 0.1f) s.yaw += angleDiff(s.yaw, std::atan2(in.move.x, in.move.y)) * (1 - std::exp(-dt * 10));
-            turn = false;
-        } else if (s.action == Action::Hit) {
-            desired = {0, 0};
-        }
-        moveActor(p, desired, maxSpeed, dt, turn);
-        updateCombat(p, dt);
-    } else if (p.deadTime > 4.0f) {  // respawn
-        const Vec2 at = findSpawn(p.anim.pos.x + 30, p.anim.pos.z + 30);
-        p.hp = p.maxHp;
-        p.stamina = p.maxStamina;
-        p.anim.action = Action::None;
-        p.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
     }
-
-    // ---- enemies
-    for (size_t i = 1; i < actors_.size(); ++i) {
-        Actor& e = actors_[i];
-        if (!e.alive()) continue;
-        think(e, dt);
-        updateCombat(e, dt);
+    if (run_.active) {
+        updateInstance(dt, in);
+    } else {
+        // ---- player
+        if (p.alive()) {
+            updatePlayer(p, in, dt);
+        } else if (p.deadTime > 4.0f) {  // respawn
+            const Vec2 at = findSpawn(p.anim.pos.x + 30, p.anim.pos.z + 30);
+            p.hp = p.maxHp;
+            p.stamina = p.maxStamina;
+            p.anim.action = Action::None;
+            p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+        }
+        // ---- enemies
+        for (size_t i = 1; i < actors_.size(); ++i) {
+            Actor& e = actors_[i];
+            if (!e.alive()) continue;
+            think(e, dt);
+            updateCombat(e, dt);
+        }
     }
     // separation between actors
     for (size_t i = 0; i < actors_.size(); ++i)
@@ -326,23 +394,23 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             Actor &a = actors_[i], &b = actors_[j];
             if (!a.alive() || !b.alive()) continue;
             const Vec2 d{b.anim.pos.x - a.anim.pos.x, b.anim.pos.z - a.anim.pos.z};
-            const float dist = length(d), minD = ACTOR_RADIUS * 2;
+            const float dist = length(d), minD = ACTOR_RADIUS * (a.anim.scale + b.anim.scale);
             if (dist < minD && dist > 1e-4f) {
                 const Vec2 push = d * ((minD - dist) * 0.5f / dist);
-                a.anim.pos.x -= push.x;
-                a.anim.pos.z -= push.y;
-                b.anim.pos.x += push.x;
-                b.anim.pos.z += push.y;
+                if (canStand(a, a.anim.pos.x - push.x, a.anim.pos.z - push.y)) a.anim.pos.x -= push.x, a.anim.pos.z -= push.y;
+                if (canStand(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
             }
         }
-    // remove long-dead or far-away enemies, keep the population up
+    // remove long-dead or far-away enemies, keep the open-world population up
     const Vec3 pp = p.anim.pos;
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),
                                  [&](const Actor& a) {
+                                     if (a.instance) return a.faction == Faction::Draugr && !a.alive() && a.deadTime > 25.0f && a.kind != EnemyKind::Boss;
                                      const float d = length(Vec2{a.anim.pos.x - pp.x, a.anim.pos.z - pp.z});
                                      return (!a.alive() && a.deadTime > 25.0f) || d > 180.0f;
                                  }),
                   actors_.end());
+    if (run_.active) return;
     int groups = 0;
     for (size_t i = 1; i < actors_.size(); ++i) groups += actors_[i].alive() ? 1 : 0;
     spawnTimer_ -= dt;

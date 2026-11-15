@@ -6,14 +6,20 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/vegetation.hpp"
 #include "game/sim/character.hpp"
+#include "game/sim/dungeon.hpp"
 
 namespace game {
 
 enum class Faction { Player, Draugr };
 
+/** Party roles come from a companion's kit, not from a strict holy trinity. */
+enum class Role { None, Hero, Vanguard, Mender, Striker };
+
 struct Actor {
     int id = 0;
     Faction faction = Faction::Player;
+    Role role = Role::None;
+    EnemyKind kind = EnemyKind::None;
     std::string name;
     CharacterState anim;
     float hp = 100, maxHp = 100;
@@ -26,11 +32,23 @@ struct Actor {
     bool queuedAttack = false;
     float deadTime = 0;
     float regenDelay = 0;
+    float damageMul = 1;          // gear (hero), key level scaling (enemies)
+    bool heavySwing = false;      // the current attack is a telegraph; its swing deals no extra damage
     // AI
     enum class Ai { Idle, Wander, Chase, Strafe } ai = Ai::Idle;
     float aiTimer = 0, attackCooldown = 1.0f;
     mm::Vec2 home, wanderTarget;
     float strafeDir = 1;
+    // instance AI
+    bool instance = false;        // belongs to the current dungeon run
+    int pack = -1;                // enemies of a pack are pulled together
+    bool engaged = false;
+    int target = 0;               // actor id
+    int lastAttacker = 0;
+    float abilityTimer = 0;       // boss rotation, mender heal, brute slam
+    int abilityStep = 0;
+    int phase = 1;
+    float casting = 0;            // seconds left of a telegraph wind-up (stands still)
 
     bool alive() const { return hp > 0; }
 };
@@ -41,19 +59,56 @@ struct PlayerInput {
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame
     bool block = false;   // held
+    bool interact = false;  // pressed this frame (portal, loot chest)
 };
 
 struct CombatEvent {
-    enum Type { Hit, Blocked, Kill, Swing } type;
+    enum Type { Hit, Blocked, Kill, Swing, Heal, Telegraph } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
 };
 
 /**
- * Authoritative action-RPG simulation (CPU only): movement on the heightfield with slope limit,
- * water and collisions against vegetation, sword combat with combo windows, stamina, blocking,
- * dodge i-frames, enemy AI with telegraphed attacks, respawning camps.
+ * A telegraphed area attack (or heal): shown on the ground while it winds up, resolved when it ends.
+ * Dodging through it at the right moment avoids it (roll i-frames); it cannot be blocked.
+ */
+struct Telegraph {
+    enum Shape { Circle, Ring, Cone } shape = Circle;
+    Faction from = Faction::Draugr;
+    bool heal = false;
+    int owner = 0;
+    mm::Vec2 center;
+    float yaw = 0;            // cone direction
+    float radius = 3, inner = 0, halfAngle = 0.6f;
+    float windup = 1.5f, time = 0;
+    float amount = 30;
+    bool animStarted = false;  // owner's heavy swing is timed to land when the telegraph resolves
+
+    bool contains(mm::Vec2 p) const;
+    float progress() const { return time / windup; }
+};
+
+/** State of the current keystone run (timer, trash, boss, loot). */
+struct InstanceRun {
+    bool active = false;
+    int keyLevel = 1;
+    float elapsed = 0, timeLimit = 15 * 60;
+    int deaths = 0;
+    int trash = 0, trashRequired = 1, trashTotal = 1;
+    bool sealed = true, bossEngaged = false, bossDead = false;
+    bool chestOpened = false, completed = false, inTime = false;
+    int bossId = 0;
+    float wipeTimer = -1;
+    std::string loot;   // last loot drop, for the HUD
+    int keyChange = 0;  // keystone upgrade after completion
+};
+
+/**
+ * Authoritative action-RPG simulation (CPU only): movement on the ground (terrain or dungeon floor)
+ * with slope limit, water and collisions, sword combat with combo windows, stamina, blocking, dodge
+ * i-frames, enemy AI with telegraphed attacks, respawning camps in the open world, and keystone
+ * dungeon runs with a party of AI companions, trash packs and a scripted boss.
  */
 class WorldSim {
 public:
@@ -63,28 +118,67 @@ public:
 
     void spawnPlayer(const std::string& name, mm::Vec2 at);
     void update(float dt, const PlayerInput& input);
-    /** Searches a dry, gentle spot near (x, z). */
+    /** Searches a dry, gentle spot near (x, z) outside the dungeon. */
     mm::Vec2 findSpawn(float x, float z) const;
 
+    /** The dungeon of this world (owned by the caller, must outlive the sim). */
+    void setDungeon(const DungeonLayout* d);
+    const DungeonLayout* dungeon() const { return dungeon_; }
+    const Ground& ground() const { return ground_; }
+    /** Starts a keystone run: party of companions, packs, boss. */
+    void enterInstance();
+    void leaveInstance();
+    bool nearPortal() const;
+    bool nearChest() const;
+    const InstanceRun& run() const { return run_; }
+    InstanceRun& run() { return run_; }
+    const std::vector<Telegraph>& telegraphs() const { return telegraphs_; }
+    /** Hero damage multiplier from loot (persists across runs). */
+    float gearScore() const { return gear_; }
+
     Actor& player() { return actors_[0]; }
+    Actor* find(int id);
     const std::vector<Actor>& actors() const { return actors_; }
+    std::vector<Actor>& actors() { return actors_; }
     std::vector<CombatEvent>& events() { return events_; }
     int enemyGroupsTarget = 4;
 
 private:
     void moveActor(Actor& a, mm::Vec2 desired, float maxSpeed, float dt, bool turnToMove);
+    bool canStand(const Actor& a, float x, float z) const;
     void startAction(Actor& a, Action act);
     void updateCombat(Actor& a, float dt);
     void think(Actor& a, float dt);
     void spawnGroup();
-    void damage(Actor& attacker, Actor& target, float amount);
+    void damage(Actor& attacker, Actor& target, float amount, bool blockable = true);
+    void damageFrom(int attackerId, mm::Vec3 from, Actor& target, float amount, bool blockable);
+    void engagePack(Actor& a);
+    bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
+    void updatePlayer(Actor& p, const PlayerInput& in, float dt);
+    // instance
+    void updateInstance(float dt, const PlayerInput& in);
+    void thinkEnemy(Actor& a, float dt);
+    void thinkBoss(Actor& a, float dt);
+    void thinkCompanion(Actor& a, float dt);
+    void fight(Actor& a, Actor& target, float dt, float reach);
+    bool escapeTelegraphs(Actor& a, float dt);
+    void updateTelegraphs(float dt);
+    void spawnInstanceActor(EnemyKind kind, mm::Vec2 at, int pack);
+    void openChest();
+    void wipe();
+    Actor* pickEnemyTarget(const Actor& a, float range);
 
     const mm::Heightfield& hf_;
+    Ground ground_;
+    const DungeonLayout* dungeon_ = nullptr;
     ColliderQuery colliders_;
     mm::Rng rng_;
     std::vector<Actor> actors_;
     std::vector<CombatEvent> events_;
     std::vector<mm::Collider> scratch_;
+    std::vector<Telegraph> telegraphs_;
+    InstanceRun run_;
+    float gear_ = 1.0f;
     int nextId_ = 1;
     float time_ = 0, spawnTimer_ = 0;
 };

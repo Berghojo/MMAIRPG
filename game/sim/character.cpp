@@ -73,7 +73,7 @@ bool inHitWindow(Action a, float t) {
     return false;
 }
 
-void HumanoidAnimator::evaluate(const CharacterState& s, const Heightfield& hf, Pose& p, Mat4& root) const {
+void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, Pose& p, Mat4& root) const {
     const HumanoidRig& r = humanoidRig();
     p = Pose(r.skel.size());
     const float speed = length(s.velocity);
@@ -102,7 +102,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Heightfield& hf, 
         }
         const float lx = side == 0 ? 0.11f : -0.11f;
         const Vec2 w = toWorld(lx, f);
-        footGround[side] = hf.height(w.x, w.y) - s.pos.y;   // terrain relative to the root
+        footGround[side] = ground.height(w.x, w.y) - s.pos.y;   // terrain relative to the root
         footFwd[side] = f;
         footLift[side] = up;
     }

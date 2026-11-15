@@ -255,7 +255,7 @@ void Game::addCharacter(const Actor& a, const Appearance& look) {
     static const HumanoidAnimator animator;
     Pose pose;
     Mat4 root;
-    animator.evaluate(a.anim, hf_, pose, root);
+    animator.evaluate(a.anim, sim_->ground(), pose, root);
     std::vector<Mat4> world;
     computeWorld(humanoidRig().skel, pose, root, world);
     for (const Part& p : parts_) {

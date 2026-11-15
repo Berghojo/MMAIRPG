@@ -4,6 +4,7 @@
 
 #include "engine/anim/skeleton.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "game/sim/dungeon.hpp"
 
 namespace game {
 
@@ -41,7 +42,7 @@ bool inHitWindow(Action a, float t);
  */
 class HumanoidAnimator {
 public:
-    void evaluate(const CharacterState& s, const mm::Heightfield& hf, mm::Pose& out, mm::Mat4& root) const;
+    void evaluate(const CharacterState& s, const Ground& ground, mm::Pose& out, mm::Mat4& root) const;
 };
 
 }  // namespace game

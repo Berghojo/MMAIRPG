@@ -56,6 +56,8 @@ add_library(mm_game_logic STATIC
   game/content/world_rules.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
+  game/sim/dungeon.cpp
+  game/sim/instance.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
