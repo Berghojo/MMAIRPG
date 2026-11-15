@@ -71,6 +71,25 @@ bool loadMaterialArrays(const std::string& dir, const std::string& prefix, int e
     return true;
 }
 
+bool loadTextureArray(const std::string& path, int skipMips, GpuTexture& out, int& layers, std::string& error) {
+    tex::DdsTexture d;
+    if (!tex::readDds(path, d, error)) return false;
+    const gl::GLenum fmt = glFormat(d.format);
+    if (fmt == 0 || d.format == tex::DXGI_BC5_UNORM || d.width != d.height) {
+        error = path + ": unerwartetes Texturformat";
+        return false;
+    }
+    const int skip = std::clamp(skipMips, 0, std::max(0, d.mips - 3));
+    GpuTexture t(layerDesc(d.mipWidth(skip), d.layers, d.mips - skip, fmt));
+    for (int l = 0; l < d.layers; ++l)
+        for (int mip = skip; mip < d.mips; ++mip)
+            gl::CompressedTextureSubImage3D(t.id(), mip - skip, 0, 0, l, d.mipWidth(mip), d.mipHeight(mip), 1, fmt, gl::GLsizei(d.levelSize(mip)),
+                                            d.data.data() + d.offset(l, mip));
+    out = std::move(t);
+    layers = d.layers;
+    return true;
+}
+
 MaterialArrays uploadMaterialArrays(const std::vector<MaterialPixels>& layers) {
     MaterialArrays m;
     if (layers.empty()) return m;

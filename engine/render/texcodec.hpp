@@ -56,5 +56,11 @@ bool writeDds(const std::string& path, const DdsTexture& t);
 /** Reads files written by writeDds (DX10 header, 2D (array), BC5/BC7). On failure sets `error`. */
 bool readDds(const std::string& path, DdsTexture& t, std::string& error);
 
+/**
+ * BC7 sRGB texture array with a full mip chain from square RGBA8 layers (`rgba` holds `layers` images of
+ * size x size, rgb sRGB, alpha linear). Mips are 2x2 box filtered in linear light.
+ */
+DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jobs = nullptr);
+
 }  // namespace tex
 }  // namespace mm

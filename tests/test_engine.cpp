@@ -184,6 +184,31 @@ TEST("BC7: Anker-Index immer gueltig (beliebige Bloecke dekodierbar)") {
     }
 }
 
+TEST("BC7-Array: volle Mipkette, Mittelung in linearem Licht") {
+    // layer 0: black/white checker (rgb, sRGB), alpha half; layer 1: flat colour
+    const int S = 16;
+    std::vector<uint8_t> px(size_t(S) * S * 4 * 2);
+    for (int y = 0; y < S; ++y)
+        for (int x = 0; x < S; ++x) {
+            uint8_t* a = &px[(size_t(y) * S + size_t(x)) * 4];
+            const uint8_t v = (x + y) % 2 ? 255 : 0;
+            a[0] = a[1] = a[2] = v, a[3] = 128;
+            uint8_t* b = a + size_t(S) * S * 4;
+            b[0] = 200, b[1] = 120, b[2] = 40, b[3] = 255;
+        }
+    const tex::DdsTexture t = tex::bakeBC7Array(px.data(), S, 2);
+    CHECK_EQ(t.mips, 5);
+    CHECK_EQ(t.layers, 2);
+    CHECK_EQ(t.format, uint32_t(tex::DXGI_BC7_UNORM_SRGB));
+    CHECK_EQ(t.data.size(), t.layerSize() * 2);
+    uint8_t dec[64];
+    CHECK(tex::decodeBC7(t.data.data() + t.offset(0, 1), dec));  // 8x8 mip: linear mean 0.5 -> sRGB ~188
+    CHECK(std::abs(int(dec[0]) - 188) <= 2);
+    CHECK(std::abs(int(dec[3]) - 128) <= 2);
+    CHECK(tex::decodeBC7(t.data.data() + t.offset(1, 4), dec));  // 1x1 mip of the flat layer keeps its colour
+    CHECK(std::abs(int(dec[0]) - 200) <= 2 && std::abs(int(dec[1]) - 120) <= 2 && std::abs(int(dec[2]) - 40) <= 2);
+}
+
 TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
     Rng rng(7);
     for (int it = 0; it < 500; ++it) {

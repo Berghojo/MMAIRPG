@@ -57,6 +57,7 @@ add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
   game/content/characters.cpp
+  game/content/humanbody.cpp
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
   game/content/world_rules.cpp
@@ -66,6 +67,7 @@ add_library(mm_game_logic STATIC
   game/sim/instance.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
+target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 
 # ---------------------------------------------------------------------------

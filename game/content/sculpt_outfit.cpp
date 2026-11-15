@@ -31,8 +31,8 @@ struct Outfit {
         inflate += off;
         const int l = S.layer(slot, 0.011f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
-        if (hem < -0.05f) {
-            S.add(l, S.cone(r.pelvis, {0, 0.02f, 0}, r.pelvis, {0, hem + 0.05f, -0.01f}, 0.17f + inflate, 0.17f + inflate + flare, 0.06f));
+        if (hem < -0.3f) {
+            S.add(l, S.cone(r.pelvis, {0, -0.06f, -0.005f}, r.pelvis, {0, hem + 0.05f, -0.01f}, 0.165f + inflate, 0.165f + inflate + flare, 0.06f));
             // split from the hem up to the crotch, so each half follows its own leg
             const float y0 = hem - 0.06f, y1 = -0.13f;
             S.add(l, S.box(r.pelvis, {0, (y0 + y1) * 0.5f, 0}, {0.011f, (y1 - y0) * 0.5f, 0.45f}, 0.005f, 0.006f)).sub();
@@ -70,13 +70,13 @@ struct Outfit {
         }
     }
     /** Trouser legs down to `bottom` (shin-local y; below -0.4 = full length) and the seat. */
-    void trousers(int slot, float inflate, float bottom = -1, float puff = 0) {
+    void trousers(int slot, float inflate, float bottom = -1, float puff = 0, bool fitted = false) {
         inflate += off;
         for (int s = 0; s < 2; ++s) {
             const int l = S.layer(slot, 0.011f);
             const float b = legCovered(s) ? bottom : std::max(bottom, -0.03f);
             S.wrap(l, bit(R_THIGH) | (b < 0.0f ? bit(R_SHIN) : 0), inflate, s);
-            S.add(l, S.cone(r.thigh[I(s)], {0, 0.06f, 0}, r.thigh[I(s)], {0, -0.1f, 0}, 0.1f + inflate, 0.09f + inflate, 0.04f));
+            if (!fitted) S.add(l, S.cone(r.thigh[I(s)], {0, 0.06f, 0}, r.thigh[I(s)], {0, -0.1f, 0}, 0.1f + inflate, 0.09f + inflate, 0.04f));
             if (puff > 0) S.add(l, S.ell(r.thigh[I(s)], {0, -0.3f, 0.005f}, {0.07f + puff, 0.13f, 0.065f + puff}, 0.04f));
             if (b > -0.4f) S.add(l, S.cut(r.shin[I(s)], {0, b, 0}, {0, -1, 0}, 0.003f));
         }
@@ -109,6 +109,57 @@ struct Outfit {
                 S.add(c, S.ell(r.foot[I(s)], {0, -0.052f, 0.13f}, {0.052f + inflate, 0.036f + inflate * 0.5f, 0.06f}, 0)).rigid(r.foot[I(s)]);
                 S.add(c, S.cut(r.foot[I(s)], {0, 0, 0.11f}, {0, 0, -1}, 0.003f));
                 S.add(c, S.cut(r.foot[I(s)], {0, -0.074f, 0}, {0, -1, 0}, 0.002f));
+            }
+        }
+    }
+    /** Thigh-high boots: fitted shaft up to `top` (thigh-local y), slanted higher at the front, with a folded cuff. */
+    void highBoots(int slot, int cuffSlot, float top) {
+        for (int s = 0; s < 2; ++s) {
+            if (!legCovered(s)) continue;
+            const int th = r.thigh[I(s)];
+            const int l = S.layer(slot, 0.008f);
+            S.wrap(l, bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT), 0.006f + off, s);
+            S.add(l, S.box(r.foot[I(s)], {0, -0.071f, 0.045f}, {0.048f + off, 0.011f, 0.12f + off}, 0.009f, 0.01f));  // sole
+            S.add(l, S.cut(th, {0, top, 0}, {0, 1, -0.35f}, 0.003f));
+            const int c = S.layer(cuffSlot, 0.006f);
+            S.wrap(c, bit(R_THIGH), 0.011f + off, s);
+            S.add(c, S.cut(th, {0, top + 0.004f, 0}, {0, 1, -0.35f}, 0.002f));
+            S.add(c, S.cut(th, {0, top - 0.035f, 0}, {0, -1, 0.35f}, 0.002f));
+        }
+    }
+    /** Fitted, strapless bodice: sweetheart neckline, pointed front, busk and crossed front lacing. */
+    void corset(int slot, int lacingSlot, int buskSlot) {
+        const int l = S.layer(slot, 0.007f);
+        S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), 0.0065f + off);
+        S.add(l, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.004f));      // neckline, lower at the back
+        S.add(l, S.cut(r.pelvis, {0, -0.015f, 0}, {0, -1, -0.45f}, 0.004f));   // pointed at the front
+        S.add(l, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();  // sweetheart dip
+        // piping along the top edge
+        const int p = S.layer(buskSlot, 0.0045f);
+        S.wrapCentre(p, bit(R_TORSO), 0.0085f + off);
+        S.add(p, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.002f));
+        S.add(p, S.cut(r.chest, {0, 0.066f, 0}, {0, -1, 0.3f}, 0.002f));
+        S.add(p, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();
+        // lacing: eyelets either side of the centre front, criss-crossed cord
+        const int lace = S.layer(lacingSlot, 0.0022f);
+        const float y0 = S.B[I(r.pelvis)].transformPoint({0, 0, 0}).y - 0.01f, y1 = S.B[I(r.chest)].transformPoint({0, 0, 0}).y + 0.035f;
+        constexpr int N = 7;
+        Vec3 prev[2];
+        for (int i = 0; i < N; ++i) {
+            const float y = y0 + (y1 - y0) * float(i) / float(N - 1);
+            for (int s = 0; s < 2; ++s) {
+                const float x = SX(s) * 0.014f;
+                const float z = S.frontZ(l, {x, y, 0}) + 0.0012f;
+                const Vec3 e{x, y, z};
+                Shape eyelet = S.ell(0, {}, V(0.0024f));
+                eyelet.c = e, eyelet.bone = r.spine;
+                S.add(p, eyelet);
+                if (i > 0) {
+                    Shape c = S.cone(0, {}, 0, {}, 0.0012f, 0.0012f, 0.001f);
+                    c.c = prev[1 - s], c.b = e, c.bone = r.spine;
+                    S.add(lace, c);
+                }
+                prev[s] = e;
             }
         }
     }
@@ -219,7 +270,12 @@ struct Outfit {
     void hairCap(int slot, float volume, float hairline = 0.158f, float sides = 0.045f, float noise = 0.0035f) {
         const int hd = r.head;
         const int l = S.layer(slot, 0.0055f);
-        S.add(l, S.ell(hd, {0, 0.123f, -0.016f}, Vec3{0.083f, 0.096f, 0.104f} + V(volume))).noisy(noise, 70, seed).rigid(hd);
+        if (S.mh) {  // the scalp itself, thickened
+            S.wrap(l, bit(R_HEAD), 0.006f + volume);
+            S.layers[I(l)].shapes.back().noisy(noise, 70, seed).rigid(hd);
+        } else {
+            S.add(l, S.ell(hd, {0, 0.123f, -0.016f}, Vec3{0.083f, 0.096f, 0.104f} + V(volume))).noisy(noise, 70, seed).rigid(hd);
+        }
         S.add(l, S.cut(hd, {0, hairline, 0.066f}, {0, -0.8f, 1}, 0.006f));  // hairline
         S.add(l, S.cut(hd, {0, sides, 0}, {0, -1, 0}, 0.006f));
         for (float sx : {1.0f, -1.0f}) S.add(l, S.ell(hd, {sx * 0.08f, 0.075f, 0.0f}, {0.03f, 0.04f, 0.035f}, 0.008f)).sub();  // free the ears
@@ -261,14 +317,31 @@ struct Outfit {
         }
     }
     // ---- facial hair
+    /** MakeHuman faces: facial hair is the skin of the face thickened, kept inside `region` (a Clip shape). */
+    void faceShell(int l, Shape region, float thick, uint32_t seedOff) {
+        S.wrap(l, bit(R_HEAD), thick);
+        S.layers[I(l)].shapes.back().noisy(thick * 0.3f, 90, seed + seedOff).rigid(r.head);
+        S.add(l, region).clip();
+    }
     void beardBase(int l) {
-        S.add(l, S.ell(r.head, {0, 0.03f, 0.055f}, {0.066f, 0.07f, 0.058f})).noisy(0.0025f, 90, seed + 5);
-        S.add(l, S.ell(r.head, {0, -0.004f, 0.08f}, {0.034f, 0.038f, 0.028f}, 0.02f)).noisy(0.002f, 90, seed + 6);
+        if (S.mh) {
+            faceShell(l, S.ell(r.head, {0, 0.025f, 0.06f}, {0.075f, 0.065f, 0.08f}, 0.01f), 0.007f, 5);
+        } else {
+            S.add(l, S.ell(r.head, {0, 0.03f, 0.055f}, {0.066f, 0.07f, 0.058f})).noisy(0.0025f, 90, seed + 5);
+            S.add(l, S.ell(r.head, {0, -0.004f, 0.08f}, {0.034f, 0.038f, 0.028f}, 0.02f)).noisy(0.002f, 90, seed + 6);
+        }
         S.add(l, S.cut(r.head, {0, 0.05f, 0.1f}, {0, 1, 0.25f}, 0.008f));
         S.add(l, S.cut(r.head, {0, 0, -0.005f}, {0, 0, -1}, 0.01f));
     }
     void moustache(int l, bool handlebar) {
-        S.add(l, S.cone(r.head, {-0.022f, 0.047f, 0.101f}, r.head, {0.022f, 0.047f, 0.101f}, 0.0065f, 0.0065f, 0.008f));
+        if (S.mh) {  // upper lip only; handlebars curl out past the mouth corners
+            const int m = S.layer(HAIR, 0.003f);
+            faceShell(m, S.ell(r.head, {0, 0.045f, 0.1f}, {handlebar ? 0.036f : 0.03f, 0.011f, 0.03f}, 0.004f), 0.0045f, 9);
+            S.add(m, S.cut(r.head, {0, 0.033f, 0}, {0, -1, 0}, 0.002f));
+            if (!handlebar) return;
+        } else {
+            S.add(l, S.cone(r.head, {-0.022f, 0.047f, 0.101f}, r.head, {0.022f, 0.047f, 0.101f}, 0.0065f, 0.0065f, 0.008f));
+        }
         if (handlebar)
             for (float sx : {1.0f, -1.0f})
                 S.add(l, S.cone(r.head, {sx * 0.022f, 0.046f, 0.1f}, r.head, {sx * 0.04f, 0.052f, 0.088f}, 0.005f, 0.0018f, 0.005f));
@@ -280,17 +353,24 @@ struct Outfit {
             case FacialHair::MuttonChops:  // the face itself, thickened, kept only along sideburn -> jaw -> moustache
                 for (float sx : {1.0f, -1.0f}) {
                     const int c = S.layer(slot, 0.0045f);
-                    S.wrap(c, bit(R_HEAD), 0.0055f);
+                    S.wrap(c, bit(R_HEAD), S.mh ? 0.006f : 0.0055f);
                     for (Shape& sh : S.layers[I(c)].shapes) sh.rigid(r.head);
                     S.add(c, S.cone(r.head, {sx * 0.07f, 0.11f, 0.0f}, r.head, {sx * 0.058f, 0.03f, 0.045f}, 0.016f, 0.026f, 0.012f).noisy(0.002f, 90, seed + 5)).clip();
                     S.add(c, S.cut(r.head, {0, 0.012f, 0}, {0, -1, 0.1f}, 0.008f));
                 }
                 moustache(l, false);
-                for (float sx : {1.0f, -1.0f})
-                    S.add(l, S.cone(r.head, {sx * 0.02f, 0.046f, 0.1f}, r.head, {sx * 0.05f, 0.036f, 0.07f}, 0.0065f, 0.009f, 0.008f));
+                for (float sx : {1.0f, -1.0f}) {
+                    if (S.mh) {  // the cheek from the chop to the moustache
+                        const int c = S.layer(slot, 0.0035f);
+                        faceShell(c, S.cone(r.head, {sx * 0.058f, 0.03f, 0.045f}, r.head, {sx * 0.024f, 0.046f, 0.1f}, 0.02f, 0.011f, 0.006f), 0.0055f, 7);
+                    } else {
+                        S.add(l, S.cone(r.head, {sx * 0.02f, 0.046f, 0.1f}, r.head, {sx * 0.05f, 0.036f, 0.07f}, 0.0065f, 0.009f, 0.008f));
+                    }
+                }
                 break;
             case FacialHair::Goatee:
-                S.add(l, S.ell(r.head, {0, 0.008f, 0.084f}, {0.018f, 0.024f, 0.016f}, 0.01f)).noisy(0.0018f, 90, seed + 6);
+                if (S.mh) faceShell(l, S.ell(r.head, {0, 0.008f, 0.09f}, {0.02f, 0.026f, 0.04f}, 0.006f), 0.006f, 6);
+                else S.add(l, S.ell(r.head, {0, 0.008f, 0.084f}, {0.018f, 0.024f, 0.016f}, 0.01f)).noisy(0.0018f, 90, seed + 6);
                 moustache(l, false);
                 break;
             case FacialHair::Moustache: moustache(l, true); break;
@@ -515,10 +595,10 @@ void dressOutfit(Sculptor& S) {
     float outer = 0;
     switch (a.torso()) {
         case Torso::Shirt:
-            o.tunic(CLOTH, 0.01f, -0.13f, 0.02f, false);
-            o.collar(CLOTH, 0.012f, 0.008f);
-            o.sleeves(CLOTH, 0.01f, -0.22f);
-            outer = 0.012f;
+            o.tunic(CLOTH, 0.0075f, -0.13f, 0.02f, false);
+            o.collar(CLOTH, 0.012f, 0.006f);
+            o.sleeves(CLOTH, 0.0075f, -0.22f);
+            outer = 0.01f;
             break;
         case Torso::Waistcoat: {
             o.tunic(CLOTH2, 0.009f, -0.13f, 0.02f, false);
@@ -551,7 +631,7 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Jacket: {
-            const int j = o.tunic(LEATHER, 0.02f, -0.2f, 0.04f, false);
+            const int j = o.tunic(LEATHER, 0.014f, -0.2f, 0.04f, false);
             o.collar(LEATHER, 0.03f, 0.016f);
             o.sleeves(LEATHER, 0.018f, -0.23f);
             o.buttons(TRIM, j, 4, 0.08f, -0.16f, 0.02f);
@@ -593,6 +673,10 @@ void dressOutfit(Sculptor& S) {
             o.belt(CLOTH2, 0.07f, 0.03f, 0.03f, -1);
             outer = 0.016f;
             break;
+        case Torso::Corset:
+            o.corset(CLOTH, LEATHER, TRIM);
+            outer = 0.01f;
+            break;
         case Torso::Rags:
             o.tunic(CLOTH, 0.012f, -0.36f, 0.04f, true, 0.025f);
             o.sleeves(CLOTH, 0.011f, 0.03f, 0, 0.012f);
@@ -608,6 +692,7 @@ void dressOutfit(Sculptor& S) {
         case Legwear::Trousers: if (!longGarment) o.trousers(CLOTH2, 0.008f); break;
         case Legwear::Breeches: o.trousers(CLOTH2, 0.012f, -0.13f, 0.012f); break;
         case Legwear::Skirt: o.skirt(CLOTH2, 0.012f, -0.5f, 0.08f); break;
+        case Legwear::Leggings: if (!longGarment) o.trousers(CLOTH2, 0.0055f, -1, 0, true); break;
         default:
             if (S.human()) o.trousers(CLOTH2, 0.006f, 0.08f);  // short drawers
             break;
@@ -615,6 +700,7 @@ void dressOutfit(Sculptor& S) {
     switch (a.feet()) {
         case Footwear::Boots: o.boots(LEATHER, a.legs() == Legwear::Breeches ? -0.1f : -0.16f, 0.013f, false); break;
         case Footwear::WorkBoots: o.boots(LEATHER, -0.31f, 0.018f, true, METAL); break;
+        case Footwear::HighBoots: o.highBoots(LEATHER, LEATHER, -0.2f); break;
         default: break;
     }
     switch (a.hands()) {

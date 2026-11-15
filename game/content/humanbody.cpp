@@ -1,0 +1,670 @@
+#include "game/content/humanbody.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <tuple>
+#include <string>
+#include <unordered_map>
+
+#include "game/content/characters.hpp"
+#include "game/sim/character.hpp"
+
+#ifndef MM_SOURCE_ASSETS
+#define MM_SOURCE_ASSETS "assets"
+#endif
+
+namespace game {
+using namespace mm;
+
+namespace {
+
+constexpr float DELTA_UNIT = 1.0f / 50000.0f;
+
+struct Asset {
+    struct Mesh {
+        std::string name;
+        std::vector<uint32_t> vert;
+        std::vector<Vec2> uv;
+        std::vector<uint32_t> idx;
+    };
+    struct Target {
+        std::vector<uint16_t> vert;
+        std::vector<int16_t> d;  // xyz per entry
+    };
+    std::vector<Vec3> base;
+    std::vector<Mesh> meshes;
+    std::vector<Target> targets;
+    std::unordered_map<std::string, int> targetIndex;
+    std::unordered_map<std::string, std::vector<uint16_t>> joints;
+    std::vector<std::string> groups;
+    std::vector<std::array<uint8_t, 8>> weights;  // 4 groups, 4 weights
+    bool ok = false;
+
+    const Mesh* mesh(const char* name) const {
+        for (const Mesh& m : meshes)
+            if (m.name == name) return &m;
+        return nullptr;
+    }
+};
+
+class Reader {
+public:
+    explicit Reader(std::vector<uint8_t> d) : d_(std::move(d)) {}
+    bool good() const { return good_; }
+    template <class T>
+    T get() {
+        T v{};
+        if (p_ + sizeof(T) > d_.size()) {
+            good_ = false;
+            return v;
+        }
+        std::memcpy(&v, d_.data() + p_, sizeof(T));
+        p_ += sizeof(T);
+        return v;
+    }
+    std::string str() {
+        const size_t n = get<uint8_t>();
+        if (p_ + n > d_.size()) {
+            good_ = false;
+            return {};
+        }
+        std::string s(reinterpret_cast<const char*>(d_.data() + p_), n);
+        p_ += n;
+        return s;
+    }
+
+private:
+    std::vector<uint8_t> d_;
+    size_t p_ = 0;
+    bool good_ = true;
+};
+
+std::vector<uint8_t> readFile(const std::string& path) {
+    std::vector<uint8_t> out;
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return out;
+    std::fseek(f, 0, SEEK_END);
+    const long n = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    if (n > 0) {
+        out.resize(size_t(n));
+        if (std::fread(out.data(), 1, out.size(), f) != out.size()) out.clear();
+    }
+    std::fclose(f);
+    return out;
+}
+
+}  // namespace
+
+std::string humanAssetDir() {
+    const char* env = std::getenv("MM_ASSETS");
+    return std::string(env && *env ? env : MM_SOURCE_ASSETS) + "/human";
+}
+
+namespace {
+
+Asset loadAsset() {
+    Asset a;
+    Reader r(readFile(humanAssetDir() + "/makehuman.mhb"));
+    char magic[4];
+    for (char& c : magic) c = char(r.get<uint8_t>());
+    if (!r.good() || std::memcmp(magic, "MMHB", 4) != 0 || r.get<uint32_t>() != 1) return a;
+    a.base.resize(r.get<uint32_t>());
+    for (Vec3& v : a.base) v = {r.get<float>(), r.get<float>(), r.get<float>()};
+    a.meshes.resize(r.get<uint32_t>());
+    for (Asset::Mesh& m : a.meshes) {
+        m.name = r.str();
+        const uint32_t n = r.get<uint32_t>();
+        if (!r.good()) return a;
+        m.vert.resize(n);
+        m.uv.resize(n);
+        for (uint32_t i = 0; i < n; ++i) {
+            m.vert[i] = r.get<uint32_t>();
+            m.uv[i] = {r.get<float>(), r.get<float>()};
+        }
+        m.idx.resize(size_t(r.get<uint32_t>()) * 3);
+        for (uint32_t& i : m.idx) i = r.get<uint32_t>();
+    }
+    a.targets.resize(r.get<uint32_t>());
+    for (size_t t = 0; t < a.targets.size(); ++t) {
+        Asset::Target& tg = a.targets[t];
+        a.targetIndex[r.str()] = int(t);
+        const uint32_t n = r.get<uint32_t>();
+        if (!r.good()) return a;
+        tg.vert.resize(n);
+        tg.d.resize(size_t(n) * 3);
+        for (uint32_t i = 0; i < n; ++i) {
+            tg.vert[i] = r.get<uint16_t>();
+            for (int k = 0; k < 3; ++k) tg.d[size_t(i) * 3 + size_t(k)] = r.get<int16_t>();
+        }
+    }
+    const uint32_t nj = r.get<uint32_t>();
+    for (uint32_t j = 0; j < nj && r.good(); ++j) {
+        std::string name = r.str();
+        std::vector<uint16_t> vs(r.get<uint8_t>());
+        for (uint16_t& v : vs) v = r.get<uint16_t>();
+        a.joints[name] = std::move(vs);
+    }
+    a.groups.resize(r.get<uint32_t>());
+    for (std::string& g : a.groups) g = r.str();
+    a.weights.resize(a.base.size());
+    for (auto& w : a.weights)
+        for (uint8_t& b : w) b = r.get<uint8_t>();
+    if (!r.good()) return a;
+    for (const Asset::Mesh& m : a.meshes)
+        for (uint32_t v : m.vert)
+            if (v >= a.base.size()) return a;
+    for (const Asset::Target& t : a.targets)
+        for (uint16_t v : t.vert)
+            if (v >= a.base.size()) return a;
+    a.ok = a.mesh("body") && a.groups.size() < 256;
+    return a;
+}
+
+const Asset& asset() {
+    static const Asset a = loadAsset();
+    return a;
+}
+
+/** min/average/max blend weights of a 0..1 macro value (0.5 = average). */
+std::array<float, 3> levels(float v) {
+    const float lo = std::clamp(1 - 2 * v, 0.0f, 1.0f), hi = std::clamp(2 * v - 1, 0.0f, 1.0f);
+    return {lo, 1 - lo - hi, hi};
+}
+constexpr const char* LEVEL[3] = {"min", "average", "max"};
+
+Quat fromTo(Vec3 a, Vec3 b) {
+    a = normalize(a);
+    b = normalize(b);
+    const Vec3 ax = cross(a, b);
+    const float s = length(ax), c = dot(a, b);
+    if (s < 1e-6f) return {};
+    return Quat::axisAngle(ax, std::atan2(s, c));
+}
+
+/** Rigid re-orientation of a limb segment about its joint, stretched along the segment axis. */
+struct Segment {
+    Vec3 from, to, axis{0, 1, 0};
+    Quat q;
+    float k = 1;
+    Vec3 apply(Vec3 x) const {
+        Vec3 d = x - from;
+        d = d + axis * (dot(axis, d) * (k - 1));
+        return to + q.rotate(d);
+    }
+};
+
+/** Closest point on triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5), as barycentrics. */
+Vec3 closestBary(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
+    const Vec3 ab = b - a, ac = c - a, ap = p - a;
+    const float d1 = dot(ab, ap), d2 = dot(ac, ap);
+    if (d1 <= 0 && d2 <= 0) return {1, 0, 0};
+    const Vec3 bp = p - b;
+    const float d3 = dot(ab, bp), d4 = dot(ac, bp);
+    if (d3 >= 0 && d4 <= d3) return {0, 1, 0};
+    const float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+        const float v = d1 / (d1 - d3);
+        return {1 - v, v, 0};
+    }
+    const Vec3 cp = p - c;
+    const float d5 = dot(ab, cp), d6 = dot(ac, cp);
+    if (d6 >= 0 && d5 <= d6) return {0, 0, 1};
+    const float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+        const float w = d2 / (d2 - d6);
+        return {1 - w, 0, w};
+    }
+    const float va = d3 * d6 - d5 * d4;
+    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+        const float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        return {0, 1 - w, w};
+    }
+    const float den = 1 / (va + vb + vc);
+    const float v = vb * den, w = vc * den;
+    return {1 - v - w, v, w};
+}
+
+/** Signed distance from p to triangle t of the field's skin (sign from the interpolated vertex normal). */
+float signedTriDist(const BodyField& f, Vec3 p, uint32_t t) {
+    const uint32_t a = f.idx[t * 3], b = f.idx[t * 3 + 1], c = f.idx[t * 3 + 2];
+    const Vec3 w = closestBary(p, f.pos[a], f.pos[b], f.pos[c]);
+    const Vec3 q = f.pos[a] * w.x + f.pos[b] * w.y + f.pos[c] * w.z;
+    const Vec3 n = f.nrm[a] * w.x + f.nrm[b] * w.y + f.nrm[c] * w.z;
+    const float d = length(p - q);
+    return dot(p - q, n) < 0 ? -d : d;
+}
+
+void buildField(BodyField& f, const MeshData& m) {
+    f.pos.resize(m.vertices.size());
+    f.nrm.assign(m.vertices.size(), Vec3{});
+    for (size_t i = 0; i < m.vertices.size(); ++i) f.pos[i] = {m.vertices[i].px, m.vertices[i].py, m.vertices[i].pz};
+    f.idx = m.indices;
+    f.skin = m.skin;
+    // area-weighted normals, shared by vertices at the same position (UV seams)
+    std::map<std::tuple<float, float, float>, Vec3> byPos;
+    for (size_t t = 0; t + 2 < f.idx.size(); t += 3) {
+        const Vec3 a = f.pos[f.idx[t]], b = f.pos[f.idx[t + 1]], c = f.pos[f.idx[t + 2]];
+        const Vec3 n = cross(b - a, c - a);
+        for (int k = 0; k < 3; ++k) {
+            const Vec3 v = f.pos[f.idx[t + size_t(k)]];
+            byPos[{v.x, v.y, v.z}] += n;
+        }
+    }
+    for (size_t i = 0; i < f.pos.size(); ++i) f.nrm[i] = normalize(byPos[{f.pos[i].x, f.pos[i].y, f.pos[i].z}]);
+    // per-triangle dominant bone and bounds per bone
+    const size_t nt = f.idx.size() / 3;
+    f.triBone.resize(nt);
+    f.boneLo.fill(Vec3{1e9f, 1e9f, 1e9f});
+    f.boneHi.fill(Vec3{-1e9f, -1e9f, -1e9f});
+    Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+    for (size_t t = 0; t < nt; ++t) {
+        float bw[32] = {};
+        for (int k = 0; k < 3; ++k) {
+            const SkinInfluence& s = f.skin[f.idx[t * 3 + size_t(k)]];
+            for (int j = 0; j < 4; ++j) bw[s.bone[j] & 31] += float(s.weight[j]);
+        }
+        const int b = int(std::max_element(bw, bw + 32) - bw);
+        f.triBone[t] = uint8_t(b);
+        for (int k = 0; k < 3; ++k) {
+            const Vec3 v = f.pos[f.idx[t * 3 + size_t(k)]];
+            auto grow = [&](Vec3& l, Vec3& h) {
+                l = {std::min(l.x, v.x), std::min(l.y, v.y), std::min(l.z, v.z)};
+                h = {std::max(h.x, v.x), std::max(h.y, v.y), std::max(h.z, v.z)};
+            };
+            grow(f.boneLo[size_t(b)], f.boneHi[size_t(b)]);
+            grow(lo, hi);
+        }
+    }
+    // grid over the body plus a margin for garments
+    const float margin = 0.06f;
+    f.lo = lo - Vec3{margin, margin, margin};
+    f.nx = int(std::ceil((hi.x - lo.x + 2 * margin) / f.cell)) + 1;
+    f.ny = int(std::ceil((hi.y - lo.y + 2 * margin) / f.cell)) + 1;
+    f.nz = int(std::ceil((hi.z - lo.z + 2 * margin) / f.cell)) + 1;
+    const size_t n = size_t(f.nx) * size_t(f.ny) * size_t(f.nz);
+    f.dist.assign(n, f.band);
+    f.tri.assign(n, BodyField::NONE);
+    std::vector<float> d2(n, 1e30f);
+    auto at = [&](int i, int j, int k) { return (size_t(k) * size_t(f.ny) + size_t(j)) * size_t(f.nx) + size_t(i); };
+    auto centre = [&](int i, int j, int k) { return f.lo + Vec3{float(i), float(j), float(k)} * f.cell; };
+    std::vector<uint32_t> queue;
+    // seed: exact distances in the cells around every triangle
+    for (size_t t = 0; t < nt; ++t) {
+        const Vec3 a = f.pos[f.idx[t * 3]], b = f.pos[f.idx[t * 3 + 1]], c = f.pos[f.idx[t * 3 + 2]];
+        const Vec3 tl{std::min({a.x, b.x, c.x}), std::min({a.y, b.y, c.y}), std::min({a.z, b.z, c.z})};
+        const Vec3 th{std::max({a.x, b.x, c.x}), std::max({a.y, b.y, c.y}), std::max({a.z, b.z, c.z})};
+        const int i0 = std::max(int(std::floor((tl.x - f.lo.x) / f.cell)) - 1, 0), i1 = std::min(int(std::ceil((th.x - f.lo.x) / f.cell)) + 1, f.nx - 1);
+        const int j0 = std::max(int(std::floor((tl.y - f.lo.y) / f.cell)) - 1, 0), j1 = std::min(int(std::ceil((th.y - f.lo.y) / f.cell)) + 1, f.ny - 1);
+        const int k0 = std::max(int(std::floor((tl.z - f.lo.z) / f.cell)) - 1, 0), k1 = std::min(int(std::ceil((th.z - f.lo.z) / f.cell)) + 1, f.nz - 1);
+        for (int k = k0; k <= k1; ++k)
+            for (int j = j0; j <= j1; ++j)
+                for (int i = i0; i <= i1; ++i) {
+                    const Vec3 p = centre(i, j, k);
+                    const Vec3 w = closestBary(p, a, b, c);
+                    const Vec3 q = a * w.x + b * w.y + c * w.z;
+                    const float dd = dot(p - q, p - q);
+                    const size_t v = at(i, j, k);
+                    if (dd < d2[v]) {
+                        if (f.tri[v] == BodyField::NONE) queue.push_back(uint32_t(v));
+                        d2[v] = dd;
+                        f.tri[v] = uint16_t(t);
+                    }
+                }
+    }
+    // propagate the nearest triangle: without limit inside the body, up to the band outside
+    std::vector<uint8_t> queued(n, 0);
+    for (uint32_t v : queue) queued[v] = 1;
+    for (size_t qi = 0; qi < queue.size(); ++qi) {
+        const uint32_t v = queue[qi];
+        queued[v] = 0;
+        const int i = int(v % uint32_t(f.nx)), j = int((v / uint32_t(f.nx)) % uint32_t(f.ny)), k = int(v / uint32_t(f.nx * f.ny));
+        const uint32_t t = f.tri[v];
+        static constexpr int N[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (const auto& o : N) {
+            const int a = i + o[0], b = j + o[1], c = k + o[2];
+            if (a < 0 || b < 0 || c < 0 || a >= f.nx || b >= f.ny || c >= f.nz) continue;
+            const size_t u = at(a, b, c);
+            if (f.tri[u] == t) continue;
+            const Vec3 p = centre(a, b, c);
+            const float sd = signedTriDist(f, p, t);
+            if (sd * sd >= d2[u] || sd > f.band) continue;
+            d2[u] = sd * sd;
+            f.tri[u] = uint16_t(t);
+            if (!queued[u]) {
+                queued[u] = 1;
+                queue.push_back(uint32_t(u));
+            }
+        }
+        if (queue.size() > n * 8) break;  // safety net
+    }
+    for (size_t v = 0; v < n; ++v)
+        if (f.tri[v] != BodyField::NONE) {
+            const int i = int(v % uint32_t(f.nx)), j = int((v / uint32_t(f.nx)) % uint32_t(f.ny)), k = int(v / uint32_t(f.nx * f.ny));
+            f.dist[v] = std::min(signedTriDist(f, centre(i, j, k), f.tri[v]), f.band);
+        }
+}
+
+}  // namespace
+
+float BodyField::sample(Vec3 p, uint32_t boneMask, float open) const {
+    const Vec3 g = (p - lo) * (1.0f / cell);
+    const int i = int(std::floor(g.x)), j = int(std::floor(g.y)), k = int(std::floor(g.z));
+    if (i < 0 || j < 0 || k < 0 || i >= nx - 1 || j >= ny - 1 || k >= nz - 1) return band;
+    const float fx = g.x - float(i), fy = g.y - float(j), fz = g.z - float(k);
+    // corners on skin outside the mask count as open (the shape ends there)
+    float c[8];
+    for (int n = 0; n < 8; ++n) {
+        const size_t v = (size_t(k + (n >> 2)) * size_t(ny) + size_t(j + ((n >> 1) & 1))) * size_t(nx) + size_t(i + (n & 1));
+        float d = dist[v];
+        if (tri[v] != NONE && !(boneMask & (1u << triBone[tri[v]]))) d = std::max(d, open);
+        c[n] = d;
+    }
+    const float x00 = c[0] + (c[1] - c[0]) * fx, x10 = c[2] + (c[3] - c[2]) * fx, x01 = c[4] + (c[5] - c[4]) * fx, x11 = c[6] + (c[7] - c[6]) * fx;
+    const float y0 = x00 + (x10 - x00) * fy, y1 = x01 + (x11 - x01) * fy;
+    return y0 + (y1 - y0) * fz;
+}
+
+void BodyField::weights(Vec3 p, float* out, size_t bones) const {
+    std::fill(out, out + bones, 0.0f);
+    const Vec3 g = (p - lo) * (1.0f / cell);
+    const int i = std::clamp(int(std::lround(g.x)), 0, nx - 1), j = std::clamp(int(std::lround(g.y)), 0, ny - 1),
+              k = std::clamp(int(std::lround(g.z)), 0, nz - 1);
+    uint16_t t = tri[(size_t(k) * size_t(ny) + size_t(j)) * size_t(nx) + size_t(i)];
+    if (t == NONE) {  // beyond the band: the nearest triangle by brute force
+        float best = 1e30f;
+        for (size_t n = 0; n * 3 < idx.size(); ++n) {
+            const Vec3 q = pos[idx[n * 3]] - p;
+            if (dot(q, q) < best) best = dot(q, q), t = uint16_t(n);
+        }
+    }
+    const uint32_t a = idx[size_t(t) * 3], b = idx[size_t(t) * 3 + 1], c = idx[size_t(t) * 3 + 2];
+    const Vec3 w = closestBary(p, pos[a], pos[b], pos[c]);
+    const float wv[3] = {w.x, w.y, w.z};
+    const uint32_t vs[3] = {a, b, c};
+    for (int n = 0; n < 3; ++n)
+        for (int q = 0; q < 4; ++q) {
+            const SkinInfluence& s = skin[vs[n]];
+            if (s.bone[q] < bones) out[s.bone[q]] += wv[n] * float(s.weight[q]) / 255.0f;
+        }
+}
+
+void BodyField::bounds(uint32_t boneMask, Vec3& l, Vec3& h) const {
+    l = {1e9f, 1e9f, 1e9f};
+    h = {-1e9f, -1e9f, -1e9f};
+    for (size_t b = 0; b < 32; ++b)
+        if ((boneMask & (1u << b)) && boneLo[b].x <= boneHi[b].x) {
+            l = {std::min(l.x, boneLo[b].x), std::min(l.y, boneLo[b].y), std::min(l.z, boneLo[b].z)};
+            h = {std::max(h.x, boneHi[b].x), std::max(h.y, boneHi[b].y), std::max(h.z, boneHi[b].z)};
+        }
+}
+
+bool humanBodyAvailable() { return asset().ok; }
+
+HumanBody buildHumanBody(const Appearance& look) {
+    const Asset& A = asset();
+    const HumanoidRig& rig = humanoidRig();
+    HumanBody hb;
+
+    // ---- morph: MakeHuman's macro model (gender, age, muscle, weight, proportions, breasts) + detail targets
+    std::vector<Vec3> p = A.base;
+    auto apply = [&](const std::string& name, float w) {
+        if (std::abs(w) < 1e-4f) return;
+        const auto it = A.targetIndex.find(name);
+        if (it == A.targetIndex.end()) return;
+        const Asset::Target& t = A.targets[size_t(it->second)];
+        const float s = w * DELTA_UNIT;
+        for (size_t i = 0; i < t.vert.size(); ++i)
+            p[t.vert[i]] += Vec3{float(t.d[i * 3]), float(t.d[i * 3 + 1]), float(t.d[i * 3 + 2])} * s;
+    };
+    const float fem = std::clamp((look.s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f);
+    const float gw[2] = {fem, 1 - fem};  // female, male
+    const float age = 0.5f + 0.75f * std::max(look.s(SL_AGE) - 0.5f, 0.0f);  // adults: 25 .. ~75 years
+    const float aw[2] = {1 - (age - 0.5f) * 2, (age - 0.5f) * 2};             // young, old
+    const auto mw = levels(look.s(SL_MUSCLE)), ww = levels(0.5f + 0.9f * (look.s(SL_WEIGHT) - 0.5f));
+    constexpr const char* GENDER[2] = {"female", "male"};
+    constexpr const char* AGE[2] = {"young", "old"};
+    for (const char* race : {"african", "asian", "caucasian"})
+        for (int g = 0; g < 2; ++g)
+            for (int ag = 0; ag < 2; ++ag) apply(std::string("race/") + race + "-" + GENDER[g] + "-" + AGE[ag], gw[g] * aw[ag] / 3.0f);
+    for (int g = 0; g < 2; ++g)
+        for (int ag = 0; ag < 2; ++ag)
+            for (int m = 0; m < 3; ++m)
+                for (int w = 0; w < 3; ++w) {
+                    const std::string key = std::string(GENDER[g]) + "-" + AGE[ag] + "-" + LEVEL[m] + "muscle-" + LEVEL[w] + "weight";
+                    const float k = gw[g] * aw[ag] * mw[size_t(m)] * ww[size_t(w)];
+                    apply("universal/" + key, k);
+                    apply("proportions/" + key, k);  // ideal proportions
+                }
+    // breasts: cup size from the chest slider, firm
+    const auto cw = levels(0.5f + 0.5f * look.c(SL_CHEST)), fw = levels(0.8f);
+    for (int ag = 0; ag < 2; ++ag)
+        for (int c = 0; c < 3; ++c)
+            for (int f = 0; f < 3; ++f)
+                apply(std::string("breast/") + AGE[ag] + "-" + LEVEL[c] + "cup-" + LEVEL[f] + "firmness", gw[0] * aw[ag] * cw[size_t(c)] * fw[size_t(f)]);
+    auto detail = [&](const char* name, float v) {
+        apply(std::string(name) + (v > 0 ? "-incr" : "-decr"), std::abs(v));
+    };
+    struct Map {
+        Slider s;
+        const char* target;
+        float k;
+    };
+    static constexpr Map MAP[] = {
+        {SL_SHOULDERS, "shoulders", 0.8f}, {SL_WAIST, "waist", 0.8f}, {SL_HIPS, "hips", 0.7f}, {SL_HIPS, "buttocks", 0.5f},
+        {SL_ARMS, "arms", 0.7f}, {SL_LEGS, "legs", 0.7f}, {SL_NECK, "neck", 0.7f}, {SL_HEAD, "head-horiz", 0.4f}, {SL_HEAD, "head-vert", 0.4f},
+        {SL_HEAD, "head-depth", 0.4f}, {SL_FACE_WIDTH, "head-horiz", 0.5f}, {SL_FACE_LENGTH, "head-vert", 0.5f}, {SL_FOREHEAD, "forehead", 0.7f},
+        {SL_JAW, "jaw", 0.7f}, {SL_JAW, "chin-width", 0.4f}, {SL_CHIN_LENGTH, "chin-length", 0.7f}, {SL_CHIN_JUT, "chin-jut", 0.7f},
+        {SL_CHEEKBONES, "cheekbones", 0.8f}, {SL_CHEEKS, "cheeks", 0.7f}, {SL_BROW_HEIGHT, "brow-height", 0.7f}, {SL_BROW_DEPTH, "brow-depth", 0.7f},
+        {SL_EYE_SIZE, "eye-size", 0.7f}, {SL_EYE_SPACING, "eye-spacing", 0.7f}, {SL_EYE_HEIGHT, "eye-height", 0.7f}, {SL_EYE_DEPTH, "eye-depth", 0.7f},
+        {SL_EYE_TILT, "eye-tilt", 0.8f}, {SL_EYE_TILT, "eye-fold", 0.4f}, {SL_EYE_OPEN, "eye-open", 0.7f}, {SL_NOSE_LENGTH, "nose-length", 0.7f},
+        {SL_NOSE_WIDTH, "nose-width", 0.7f}, {SL_NOSE_BRIDGE, "nose-bridge", 0.7f}, {SL_NOSE_TIP, "nose-tip", 0.7f},
+        {SL_MOUTH_WIDTH, "mouth-width", 0.7f}, {SL_MOUTH_HEIGHT, "mouth-height", 0.7f}, {SL_LIP_UPPER, "lip-upper", 0.8f},
+        {SL_LIP_LOWER, "lip-lower", 0.8f}, {SL_EAR_SIZE, "ear-size", 0.7f}, {SL_EAR_POINT, "ear-point", 0.8f},
+    };
+    for (const Map& m : MAP) detail(m.target, look.c(m.s) * m.k);
+    detail("chest", look.c(SL_CHEST) * 0.6f * gw[1]);  // men: broader chest
+    detail("stomach", -0.35f);                         // flat stomachs
+    detail("nose-volume", -0.2f * fem);
+
+    // ---- joints (bone heads of the MakeHuman rig) and the fit: hips at the rig's height, soles on the ground
+    auto J = [&](const std::string& bone) {
+        const auto it = A.joints.find(bone + "____head");
+        Vec3 s{};
+        if (it == A.joints.end() || it->second.empty()) return s;
+        for (uint16_t v : it->second) s += p[v];
+        return s * (1.0f / float(it->second.size()));
+    };
+    const Asset::Mesh& bodyMesh = *A.mesh("body");
+    float sole = 1e9f;
+    for (uint32_t v : bodyMesh.vert) sole = std::min(sole, p[v].y);
+    const Vec3 root = J("root");
+    const float hipY = (J("upperleg01.L").y + J("upperleg01.R").y) * 0.5f;
+    const float hipBind = rig.skel.bones()[size_t(rig.pelvis)].offset.y + rig.skel.bones()[size_t(rig.thigh[0])].offset.y;
+    const float scale = hipBind / std::max(hipY - sole, 0.1f);
+    const Vec3 origin{0, sole, root.z};
+    for (Vec3& v : p) v = (v - origin) * scale;
+    auto Jf = [&](const std::string& bone) { return J(bone); };  // after the fit (J reads p)
+
+    // ---- bind-pose joint targets and limb segments
+    const Pose bindRot = characterBindRotations();
+    std::vector<Vec3> target(rig.skel.size());
+    std::unordered_map<std::string, Segment> seg;  // pose group -> transform (torso: identity)
+    target[size_t(rig.pelvis)] = Jf("root");
+    target[size_t(rig.spine)] = Jf("spine04");
+    target[size_t(rig.chest)] = Jf("spine02");
+    target[size_t(rig.neck)] = Jf("neck01");
+    target[size_t(rig.head)] = Jf("head");
+    for (int side = 0; side < 2; ++side) {
+        const char* S = side == 0 ? ".L" : ".R";
+        const char* s = side == 0 ? "_l" : "_r";
+        const size_t si = size_t(side);
+        target[size_t(rig.shoulder[si])] = Jf(std::string("clavicle") + S);
+        // arm chain: straightened along the bind direction of the upper arm
+        const Vec3 armDir = bindRot.rotation[size_t(rig.upperArm[si])].rotate({0, -1, 0});
+        Quat q;
+        Vec3 at = Jf(std::string("upperarm01") + S);
+        const char* chain[4][2] = {{"upperarm01", "upperarm"}, {"lowerarm01", "forearm"}, {"wrist", "hand"}, {"finger3-1", nullptr}};
+        const int armBones[3] = {rig.upperArm[si], rig.foreArm[si], rig.hand[si]};
+        for (int k = 0; k < 3; ++k) {
+            const Vec3 h = Jf(std::string(chain[k][0]) + S), t = Jf(std::string(chain[k + 1][0]) + S);
+            q = fromTo(q.rotate(t - h), armDir) * q;
+            Segment sg{h, at, normalize(t - h), q, 1};
+            target[size_t(armBones[k])] = at;
+            seg[std::string(chain[k][1]) + s] = sg;
+            at = at + armDir * length(t - h);
+        }
+        for (int f = 1; f <= 5; ++f)
+            for (int k = 1; k <= 3; ++k) seg["finger" + std::to_string(f) + "-" + std::to_string(k) + s] = seg[std::string("hand") + s];
+        // leg chain: the rig's segment lengths so that foot IK stays exact
+        const Vec3 legDir = bindRot.rotation[size_t(rig.thigh[si])].rotate({0, -1, 0});
+        q = {};
+        at = Jf(std::string("upperleg01") + S);
+        const char* legs[3][2] = {{"upperleg01", "thigh"}, {"lowerleg01", "shin"}, {"foot", nullptr}};
+        const float len[2] = {rig.thighLen, rig.shinLen};
+        const int legBones[2] = {rig.thigh[si], rig.shin[si]};
+        for (int k = 0; k < 2; ++k) {
+            const Vec3 h = Jf(std::string(legs[k][0]) + S), t = Jf(std::string(legs[k + 1][0]) + S);
+            q = fromTo(q.rotate(t - h), legDir) * q;
+            const float l = length(t - h);
+            seg[std::string(legs[k][1]) + s] = Segment{h, at, (t - h) * (1.0f / std::max(l, 1e-5f)), q, len[k] / std::max(l, 1e-5f)};
+            target[size_t(legBones[k])] = at;
+            at = at + legDir * len[k];
+        }
+        target[size_t(rig.foot[si])] = at;
+        seg[std::string("foot") + s] = Segment{Jf(std::string("foot") + S), at, {0, 1, 0}, q, 1};
+    }
+
+    // ---- skeleton with offsets that reproduce the targets in the bind pose
+    {
+        const auto& bones = rig.skel.bones();
+        std::vector<Quat> world(bones.size());
+        for (size_t i = 0; i < bones.size(); ++i) {
+            const int par = bones[i].parent;
+            world[i] = par < 0 ? bindRot.rotation[i] : world[size_t(par)] * bindRot.rotation[i];
+            const Vec3 off = par < 0 ? target[i] : world[size_t(par)].conjugate().rotate(target[i] - target[size_t(par)]);
+            hb.skel.add(bones[i].name, par, off);
+        }
+        computeWorld(hb.skel, bindRot, Mat4{}, hb.bind);
+    }
+
+    // ---- pose every vertex: blend of its groups' transforms; skin weights onto our bones
+    std::vector<int> groupBone(A.groups.size(), rig.head);
+    std::vector<const Segment*> groupSeg(A.groups.size(), nullptr);
+    for (size_t g = 0; g < A.groups.size(); ++g) {
+        const std::string& n = A.groups[g];
+        const int b = rig.skel.find(n);
+        if (b >= 0) groupBone[g] = b;
+        else if (n.rfind("finger", 0) == 0) groupBone[g] = n.back() == 'l' ? rig.hand[0] : rig.hand[1];
+        const auto it = seg.find(n);
+        if (it != seg.end()) groupSeg[g] = &it->second;
+    }
+    std::vector<Vec3> posed(p.size());
+    std::vector<SkinInfluence> skin(p.size());
+    for (size_t v = 0; v < p.size(); ++v) {
+        const auto& w = A.weights[v];
+        Vec3 acc{};
+        float boneW[64] = {};
+        for (int k = 0; k < 4; ++k) {
+            const float wk = float(w[size_t(4 + k)]) / 255.0f;
+            if (wk <= 0 || w[size_t(k)] >= A.groups.size()) continue;
+            const Segment* sg = groupSeg[w[size_t(k)]];
+            acc += (sg ? sg->apply(p[v]) : p[v]) * wk;
+            boneW[groupBone[w[size_t(k)]]] += float(w[size_t(4 + k)]);
+        }
+        posed[v] = acc;
+        SkinInfluence& si = skin[v];
+        int n = 0, total = 0;
+        for (int b = 0; b < int(rig.skel.size()) && n < 4; ++b)
+            if (boneW[b] > 0) {
+                si.bone[n] = uint8_t(b);
+                si.weight[n] = uint8_t(std::lround(boneW[b]));
+                total += si.weight[n++];
+            }
+        if (n == 0) si.bone[0] = uint8_t(rig.head), total = si.weight[0] = 255;
+        si.weight[0] = uint8_t(si.weight[0] + (255 - total));
+    }
+
+    // ---- meshes: normals per source vertex (smooth across UV seams)
+    auto build = [&](const Asset::Mesh* m, MeshData& out, int slot) {
+        if (!m) return;
+        std::unordered_map<uint32_t, Vec3> nrm;
+        for (size_t t = 0; t + 2 < m->idx.size(); t += 3) {
+            const uint32_t a = m->vert[m->idx[t]], b = m->vert[m->idx[t + 1]], c = m->vert[m->idx[t + 2]];
+            const Vec3 fn = cross(posed[b] - posed[a], posed[c] - posed[a]);
+            nrm[a] += fn, nrm[b] += fn, nrm[c] += fn;
+        }
+        for (size_t i = 0; i < m->vert.size(); ++i) {
+            const uint32_t v = m->vert[i];
+            out.vertex(posed[v], nrm[v], m->uv[i].x, m->uv[i].y, uint8_t(slot));
+            out.skin.push_back(skin[v]);
+        }
+        out.indices = m->idx;
+    };
+    build(A.mesh("body"), hb.body, SKIN);
+    build(A.mesh("lashes"), hb.lashes, LASH);
+    {  // lash cards are seen from both sides (cut out by the strand texture): add the back faces
+        MeshData& l = hb.lashes;
+        const size_t nv = l.vertices.size(), ni = l.indices.size();
+        for (size_t i = 0; i < nv; ++i) {
+            MeshVertex v = l.vertices[i];
+            uint32_t n = 0;  // negate the three 10-bit two's complement components
+            for (int k = 0; k < 3; ++k) n |= ((0x400u - ((v.normal >> (10 * k)) & 0x3ffu)) & 0x3ffu) << (10 * k);
+            v.normal = n;
+            l.vertices.push_back(v);
+            l.skin.push_back(l.skin[i]);
+        }
+        for (size_t t = 0; t + 2 < ni; t += 3)
+            for (int k : {0, 2, 1}) l.indices.push_back(l.indices[t + size_t(k)] + uint32_t(nv));
+    }
+    // eyes: UV = position in the eye's front plane / radius (iris and pupil are shaded from it)
+    if (const Asset::Mesh* m = A.mesh("eyes")) {
+        build(m, hb.eyes, EYES);
+        float rs[2] = {0, 0}, ns[2] = {0, 0};
+        Vec3 cs[2] = {{}, {}};
+        for (const MeshVertex& mv : hb.eyes.vertices) {
+            const int s = mv.px > 0 ? 0 : 1;
+            cs[s] += Vec3{mv.px, mv.py, mv.pz};
+            ns[s] += 1;
+        }
+        for (int s = 0; s < 2; ++s) hb.eyeCentre[size_t(s)] = cs[s] * (1.0f / std::max(ns[s], 1.0f));
+        for (const MeshVertex& mv : hb.eyes.vertices) {
+            const int s = mv.px > 0 ? 0 : 1;
+            rs[s] = std::max(rs[s], length(Vec3{mv.px, mv.py, mv.pz} - hb.eyeCentre[size_t(s)]));
+        }
+        hb.eyeRadius = (rs[0] + rs[1]) * 0.5f;
+        for (MeshVertex& mv : hb.eyes.vertices) {
+            const Vec3 rel = Vec3{mv.px, mv.py, mv.pz} - hb.eyeCentre[mv.px > 0 ? 0 : 1];
+            mv.u = rel.x / hb.eyeRadius;
+            mv.v = rel.z > 0 ? rel.y / hb.eyeRadius : 1.0f;  // the back of the eyeball is plain sclera
+        }
+    }
+    buildField(hb.field, hb.body);
+    // head fit: landmarks of the sculptor's head layout onto this head (head-local, the head is unrotated)
+    {
+        const Vec3 hj = target[size_t(rig.head)];
+        hb.eyeMid = (hb.eyeCentre[0] + hb.eyeCentre[1]) * 0.5f - hj;
+        const Vec3 mouth = (Jf("oris05") + Jf("oris01")) * 0.5f - hj;
+        float crown = 0, back = 0, lipFront = 0;
+        for (size_t i = 0; i < hb.body.vertices.size(); ++i) {
+            if (hb.body.skin[i].bone[0] != rig.head) continue;
+            const MeshVertex& mv = hb.body.vertices[i];
+            const Vec3 l = Vec3{mv.px, mv.py, mv.pz} - hj;
+            crown = std::max(crown, l.y);
+            if (l.y > hb.eyeMid.y) back = std::min(back, l.z);
+            if (std::abs(l.x) < 0.006f && std::abs(l.y - mouth.y) < 0.006f) lipFront = std::max(lipFront, l.z);
+        }
+        hb.sx = length(hb.eyeCentre[0] - hb.eyeCentre[1]) / 0.064f;
+        hb.syUp = (crown - hb.eyeMid.y) / (0.208f - 0.1f);
+        hb.syLow = (hb.eyeMid.y - mouth.y) / (0.1f - 0.028f);
+        hb.szFront = std::clamp((lipFront - hb.eyeMid.z) / (0.0985f - 0.078f), 0.8f, 2.5f);
+        hb.szBack = (hb.eyeMid.z - back) / (0.078f + 0.12f);
+    }
+    return hb;
+}
+
+}  // namespace game

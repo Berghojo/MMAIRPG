@@ -5,21 +5,58 @@
 //   mm_texbake --out <dir> [--size 1024] [--seed 1337] [--preview]
 //
 // --preview additionally writes <dir>/preview/<material>_{albedo,normal,aux}.png of the top level.
+//
+//   mm_texbake --rgba <in.rgba> --dds <out.dds>
+//
+// compresses raw layers ("MMRA" u32 size, size, layers, RGBA8 rows; e.g. tools/bake_human_skin.py) into a
+// BC7 sRGB array with mips.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/image.hpp"
+#include "engine/render/texcodec.hpp"
 #include "engine/render/texgen.hpp"
 #include "game/content/materials.hpp"
 
 namespace {
 
 void usage() {
-    std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview]");
+    std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview]\n"
+              "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>");
+}
+
+int convertRgba(const std::string& in, const std::string& out) {
+    std::ifstream f(in, std::ios::binary);
+    char magic[4] = {};
+    uint32_t hdr[3] = {};
+    f.read(magic, 4);
+    f.read(reinterpret_cast<char*>(hdr), sizeof(hdr));
+    const uint32_t size = hdr[0];
+    if (!f || std::string(magic, 4) != "MMRA" || size != hdr[1] || size < 4 || size > 8192 || (size & (size - 1)) != 0 || hdr[2] == 0 ||
+        hdr[2] > 64) {
+        std::fprintf(stderr, "Fehler: %s ist keine gueltige MMRA-Datei\n", in.c_str());
+        return 1;
+    }
+    std::vector<uint8_t> px(size_t(size) * size * 4 * hdr[2]);
+    f.read(reinterpret_cast<char*>(px.data()), std::streamsize(px.size()));
+    if (!f) {
+        std::fprintf(stderr, "Fehler: %s ist zu kurz\n", in.c_str());
+        return 1;
+    }
+    mm::JobSystem jobs;
+    const mm::tex::DdsTexture t = mm::tex::bakeBC7Array(px.data(), int(size), int(hdr[2]), &jobs);
+    if (!mm::tex::writeDds(out + ".tmp", t)) {
+        std::fprintf(stderr, "Fehler: konnte %s nicht schreiben\n", out.c_str());
+        return 1;
+    }
+    std::filesystem::rename(out + ".tmp", out);
+    std::printf("mm_texbake: %s (%u Ebenen, %u px, %d Mips, %.1f MB)\n", out.c_str(), hdr[2], size, t.mips, double(t.data.size()) / (1024.0 * 1024.0));
+    return 0;
 }
 
 void writePreview(const std::string& dir, const char* name, const mm::MaterialField& f) {
@@ -60,7 +97,7 @@ bool bakeSet(mm::JobSystem& jobs, const std::string& out, const char* prefix, co
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string out;
+    std::string out, rgbaIn, ddsOut;
     int size = 1024;
     uint32_t seed = 1337;
     bool preview = false;
@@ -77,10 +114,19 @@ int main(int argc, char** argv) {
         else if (k == "--size") size = std::atoi(val().c_str());
         else if (k == "--seed") seed = uint32_t(std::strtoul(val().c_str(), nullptr, 10));
         else if (k == "--preview") preview = true;
+        else if (k == "--rgba") rgbaIn = val();
+        else if (k == "--dds") ddsOut = val();
         else {
             usage();
             return k == "--help" || k == "-h" ? 0 : 2;
         }
+    }
+    if (!rgbaIn.empty() || !ddsOut.empty()) {
+        if (rgbaIn.empty() || ddsOut.empty()) {
+            usage();
+            return 2;
+        }
+        return convertRgba(rgbaIn, ddsOut);
     }
     if (out.empty() || size < 16 || size > 8192 || (size & (size - 1)) != 0) {
         usage();

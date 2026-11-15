@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "engine/core/math.hpp"
+#include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
@@ -64,6 +65,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     dungeon_ = generateDungeon(hf_, {0, 0}, opts_.seed ^ 0x5eedu);
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_, clear));
+    {  // photo-sourced skin detail of the MakeHuman bodies (optional: plain skin without it)
+        GpuTexture skin;
+        int layers = 0;
+        std::string err;
+        if (loadTextureArray(humanAssetDir() + "/skin.dds", skipMips, skin, layers, err)) renderer_->setSkinDetail(std::move(skin), layers);
+        else std::printf("Hinweis: keine Hautdetails (%s)\n", err.c_str());
+    }
     std::printf("%s: Portal bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
@@ -138,6 +146,8 @@ void Game::buildCharacterModels() {
                 if (!md.indices.empty()) models_[i].slots[size_t(lod)][size_t(s)] = meshes_->add(md);
             }
         for (const RigidPart& p : built[i].rigid) models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot});
+        models_[i].skel = std::move(built[i].skel);
+        models_[i].inverseBind = std::move(built[i].inverseBind);
     }
 }
 
@@ -259,10 +269,10 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     anim.scale *= heights_[size_t(archetypeOf(a))];
     animator.evaluate(anim, sim_->ground(), pose, root);
     std::vector<Mat4>& world = boneScratch_;
-    computeWorld(humanoidRig().skel, pose, root, world);
     const Model& model = models_[size_t(archetypeOf(a))];
+    computeWorld(model.skel, pose, root, world);
     // skinning palette
-    const auto& inv = characterInverseBind();
+    const auto& inv = model.inverseBind;
     const int boneBase = int(renderer_->bones.size());
     for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
     // detail by screen size: the full mesh close to the camera, lighter ones beyond
@@ -280,6 +290,11 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.emissive = s.emissive + flash;
         d.material = s.type;
         d.seed = float(a.id % 17);
+        d.detailLayer = s.detailLayer;
+        d.brows = s.brows;
+        d.browColour = s.browColour;
+        d.lips = s.lips;
+        d.lipColour = s.lipColour;
         return d;
     };
     for (int s = 0; s < SLOT_COUNT; ++s) {
@@ -292,6 +307,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh, p.slot);
         d.model = world[size_t(p.bone)] * p.local;
+        d.detailLayer = -1;  // no body UVs
         dynamic_.push_back(d);
     }
 }

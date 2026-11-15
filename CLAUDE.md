@@ -72,6 +72,12 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   SDF layers (head/bone-local metres, A-pose bind); `characters.cpp` meshes the layers. Shells need
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
+- Humans use the MakeHuman base mesh (`game/content/humanbody.*`, assets in `assets/human/`, CC0 *assets*
+  only: never copy MakeHuman code, it is AGPL). With a MakeHuman body the sculptor's `B` is the per-character
+  bind pose (not `characterBindPose()`), skin is a proxy layer (field only), and outfits wrap the body
+  with `Shape::Field`. Skin detail texture layers: 0 female, 1 male, last = lashes (a) + lip mask (r);
+  binding 5, per-instance data in `DynGpu::skin` (y layer, z brows, w packed brow colour) and attribute 14.
+  The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
 
 ## Agentic workflow
 

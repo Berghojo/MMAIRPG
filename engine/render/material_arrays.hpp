@@ -27,6 +27,9 @@ struct MaterialArrays {
 bool loadMaterialArrays(const std::string& dir, const std::string& prefix, int expectedLayers, int skipMips, MaterialArrays& out,
                         std::string& error);
 
+/** Loads one BC7 DDS array (e.g. the human skin detail layers) with `skipMips` as above. */
+bool loadTextureArray(const std::string& path, int skipMips, GpuTexture& out, int& layers, std::string& error);
+
 /** Uncompressed upload of layers generated at runtime (fallback when no baked textures are found). */
 MaterialArrays uploadMaterialArrays(const std::vector<MaterialPixels>& layers);
 

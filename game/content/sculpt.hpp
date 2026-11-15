@@ -3,11 +3,13 @@
 // turns an Appearance into layered SDF surfaces (see characters.cpp for meshing).
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "engine/core/math.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/humanbody.hpp"
 #include "game/sim/character.hpp"
 
 namespace game::sculpt {
@@ -32,13 +34,15 @@ constexpr uint32_t ARMS = bit(R_UPPERARM) | bit(R_FOREARM) | bit(R_HAND);
 constexpr uint32_t LEGS = bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT);
 
 struct Shape {
-    enum Kind : uint8_t { Ellipsoid, Cone, Box, Plane, Cylinder };
+    enum Kind : uint8_t { Ellipsoid, Cone, Box, Plane, Cylinder, Field };
     enum Op : uint8_t { Add, Sub, Clip };
     Kind kind = Ellipsoid;
     Op op = Add;
     Vec3 c, b;                                   // centre / cone start, cone end
     Vec3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};  // local frame (plane normal = ay)
-    Vec3 r{0.1f, 0.1f, 0.1f};                    // radii, box half extents; cone: r.x start, r.y end; cylinder: r.x
+    Vec3 r{0.1f, 0.1f, 0.1f};                    // radii, box half extents; cone: r.x start, r.y end; cylinder: r.x; field: r.x inflation
+    const BodyField* field = nullptr;            // Field: the skin of the bones in `boneMask`
+    uint32_t boneMask = 0;
     float round = 0, shellT = 0, k = 0, noiseAmp = 0, noiseFreq = 1;
     uint32_t seed = 0;
     int bone = 0, bone2 = -1;
@@ -66,6 +70,7 @@ struct Shape {
 struct Layer {
     int slot = SKIN;
     float cell = 0.01f;
+    bool proxy = false;  // not meshed: only shapes the field for occlusion and hidden-surface tests
     std::vector<Shape> shapes;
     Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     float eval(Vec3 p, float inflate) const;
@@ -94,7 +99,9 @@ public:
     explicit Sculptor(const Appearance& a);
 
     const HumanoidRig& r = humanoidRig();
-    const std::vector<Mat4>& B = characterBindPose();
+    /** MakeHuman body (humans, when the asset is available): replaces the SDF skin, eyes and lashes. */
+    std::optional<HumanBody> mh;
+    std::vector<Mat4> B;  // bone world matrices of the bind pose (fitted to `mh` for MakeHuman bodies)
     Appearance look;
     Physique ph;
     Face face;
@@ -105,10 +112,11 @@ public:
     std::vector<RigidPart> rigid;  // separate meshes (weapons, whiskers)
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating
+    std::vector<Shape> lips;  // upper and lower lip (tinted LIPS layer)
 
     static size_t I(int i) { return size_t(i); }
     static float SX(int side) { return side == 0 ? 1.0f : -1.0f; }
-    Vec3 P(int bone, Vec3 l) const;  // bone-local point -> bind pose (head shapes scale with headScale)
+    Vec3 P(int bone, Vec3 l) const;  // bone-local point -> bind pose (head: scaled by headScale, or fitted to `mh`)
     Vec3 D(int bone, Vec3 d) const { return normalize(B[I(bone)].transformDir(d)); }
     float hs(int bone) const { return bone == r.head ? headScale : 1.0f; }
     bool human() const { return look.species == Species::Human; }
@@ -131,7 +139,10 @@ public:
     void anat(Shape s, Region reg, int side = -1);
     int layer(int slot, float cell);
     Shape& add(int l, Shape s);
-    /** Copies the anatomy of `regions` (one side, or the centre with side -1) into a layer, offset outwards. */
+    /** Bones whose skin belongs to `regions` (side >= 0: limbs of that side; -1: all; -2: centre only). */
+    uint32_t boneMask(uint32_t regions, int side) const;
+    /** Copies the anatomy of `regions` (one side, or all with side -1) into a layer, offset outwards
+     * (MakeHuman bodies: their skin field instead). */
     void wrap(int l, uint32_t regions, float inflate, int side = -1, float extraK = 0);
     void wrapCentre(int l, uint32_t regions, float inflate, float extraK = 0);
     /** Front surface z (bind pose) of a layer at the height of `p`, by marching along -Z. */
@@ -146,6 +157,10 @@ public:
     void humanHead();
     void ratHead();
     void skin();           // visible skin/fur layers incl. head, eyes, species extras
+    /** Brows, lashes / eyeliner and lip tint over the finished head surface. */
+    void faceDetails(int headLayer);
+    /** Point on the head surface (head-local), searching inwards from `p + dir * 0.03`; `onLayer` = layer to hit. */
+    Vec3 headSurface(int onLayer, Vec3 p, Vec3 dir);
     void automatonChassis();
     void prosthetics();
     void mechArmPart(int side, int model, bool fullArm);

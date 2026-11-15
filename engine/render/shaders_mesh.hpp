@@ -159,9 +159,10 @@ layout(location = 7) in vec4 i_m2;
 layout(location = 8) in vec4 i_m3;
 layout(location = 9) in vec4 i_albedoRough;
 layout(location = 10) in vec4 i_material;   // metal, emissive, type, seed
-layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), -, -, -
+layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin detail layer (< 0: none), brow opacity, brow rgb (packed)
 layout(location = 12) in uvec4 a_bones;
 layout(location = 13) in vec4 a_weights;
+layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
@@ -170,8 +171,16 @@ out vec3 v_local;
 out vec2 v_uv;
 flat out vec4 v_albedoRough;
 flat out vec4 v_material;
+flat out vec4 v_detail;   // layer, brow opacity
+flat out vec3 v_browCol;  // linear
+flat out vec4 v_lips;
 out float v_ao;
 void main() {
+  uint brow = uint(i_skin.w);
+  vec3 browCol = vec3(brow & 255u, (brow >> 8) & 255u, (brow >> 16) & 255u) / 255.0;
+  v_detail = vec4(i_skin.y, i_skin.z, 0.0, 0.0);
+  v_browCol = browCol * browCol;
+  v_lips = i_lips;
   mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
   if (i_skin.x >= 0.0) {   // linear blend skinning
     int b = int(i_skin.x + 0.5);
@@ -192,12 +201,16 @@ void main() {
 inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
 layout(binding = 8) uniform sampler2DArray u_tAux;
+layout(binding = 5) uniform sampler2DArray u_skinDetail;  // rgb: albedo x0.5, a: eyebrows
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
 in vec2 v_uv;
 flat in vec4 v_albedoRough;
 flat in vec4 v_material;
+flat in vec4 v_detail;
+flat in vec3 v_browCol;
+flat in vec4 v_lips;
 in float v_ao;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
@@ -233,7 +246,23 @@ void main() {
     s.rough = clamp(s.rough + grain * 0.1, 0.35, 0.9);
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
-    s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
+    if (v_detail.x >= 0.0) {  // photo-sourced detail in the body's UVs, tinted by the skin tone; eyebrows on top
+      vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
+      s.albedo *= d.rgb * 2.0;
+      float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
+      s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
+      s.rough = mix(s.rough, 0.7, brow);
+      if (v_lips.a > 0.0) {   // lipstick on the lip mask of the shared layer
+        float lip = texture(u_skinDetail, vec3(v_uv, float(textureSize(u_skinDetail, 0).z - 1))).r * v_lips.a;
+        s.albedo = mix(s.albedo, v_lips.rgb * (0.6 + 0.8 * d.rgb), lip);
+        s.rough = mix(s.rough, 0.3, lip);
+      }
+    } else {
+      s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
+    }
+  } else if (type == 9 && v_detail.x >= 0.0) {  // eyelash cards: strands cut out of the detail layer
+    if (texture(u_skinDetail, vec3(v_uv, v_detail.x)).a < 0.35) discard;
+    s.translucency = 0.15;
   } else if (type == 9) {   // hair: fine streaks along the strands, clumps, a little sheen
     float streak = th_noised(vec2((v_local.x + v_local.z) * 260.0, v_local.y * 12.0)).x;
     float clump = th_noised(vec2((v_local.x - v_local.z) * 55.0, v_local.y * 4.0)).x;

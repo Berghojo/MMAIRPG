@@ -403,8 +403,10 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
 
 TEST("Figuren: Kopf folgt dem Kopfknochen, Haende der Hand") {
     const game::HumanoidRig& r = game::humanoidRig();
-    const auto& bind = game::characterBindPose();
-    const game::CharacterLod& lod = allCharacters()[size_t(game::Archetype::Scrapper)].lods[0];
+    const game::CharacterModel& m = allCharacters()[size_t(game::Archetype::Scrapper)];
+    std::vector<Mat4> bind;  // the model's own bind pose (MakeHuman bodies refit the skeleton)
+    for (const Mat4& inv : m.inverseBind) bind.push_back(inv.inverse());
+    const game::CharacterLod& lod = m.lods[0];
     // forehead, crown and fist (whichever layer is outermost there) must follow their bone alone
     const Vec3 crown = bind[size_t(r.head)].transformPoint({0, 0.17f, 0.02f});
     const Vec3 fist = bind[size_t(r.hand[1])].transformPoint({0, -0.075f, 0.006f});  // fist centre, 7.5 cm from the wrist

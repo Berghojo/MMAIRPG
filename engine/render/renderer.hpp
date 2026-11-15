@@ -37,6 +37,12 @@ struct DynamicInstance {
     float seed = 0;
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
+    /** Skin (material 4) with UVs: layer of the skin detail array (see Renderer::setSkinDetail), < 0 none. */
+    int detailLayer = -1;
+    float brows = 0;        // eyebrow opacity (detail alpha)
+    Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear
+    float lips = 0;      // lipstick opacity on the detail texture's lip mask
+    Vec3 lipColour;      // linear
 };
 
 /** A telegraph on the ground: shape outline + a fill that grows with `progress` (0..1). */
@@ -115,6 +121,12 @@ public:
     gl::GLuint uiQuad() const { return quad_; }
     /** Forces every shadow cascade to be re-rendered next frame (teleports, big sun jumps). */
     void invalidateShadows() { forceCascades_ = true; }
+    /** Skin detail array sampled by skin with a detailLayer: per body layer rgb = albedo multiplier x0.5,
+     * a = eyebrows; the shared last layer holds eyelash strands (a) and the lip mask (r). */
+    void setSkinDetail(GpuTexture t, int layers) {
+        skinDetail_ = std::move(t);
+        skinLayers_ = layers;
+    }
 
 private:
     struct FrameUbo {
@@ -140,6 +152,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
+    GpuTexture skinDetail_;
+    int skinLayers_ = 0;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;
     std::array<Mat4, CASCADES> cascadeMat_;

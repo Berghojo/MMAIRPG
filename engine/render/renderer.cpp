@@ -110,6 +110,9 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
         gl::VertexArrayAttribFormat(dynVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 5) * 16);
         gl::VertexArrayAttribBinding(dynVao_, a, 1);
     }
+    gl::EnableVertexArrayAttrib(dynVao_, 14);  // lipstick (after the skin influences at 12, 13)
+    gl::VertexArrayAttribFormat(dynVao_, 14, 4, gl::FLOAT, gl::FALSE_, 7 * 16);
+    gl::VertexArrayAttribBinding(dynVao_, 14, 1);
     // skin influences: second per-vertex stream, indexed like the pool's vertex buffer
     gl::VertexArrayVertexBuffer(dynVao_, 2, meshes_.skinVbo(), 0, sizeof(SkinInfluence));
     gl::EnableVertexArrayAttrib(dynVao_, 12);
@@ -370,14 +373,21 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     // dynamic instances grouped by mesh
     struct DynGpu {
         Mat4 m;
-        Vec4 albedoRough, material, skin;
+        Vec4 albedoRough, material, skin, lips;
     };
     std::vector<const DynamicInstance*> sorted;
     for (const DynamicInstance& d : dynamic) sorted.push_back(&d);
     std::sort(sorted.begin(), sorted.end(), [](auto a, auto b) { return a->mesh.firstIndex < b->mesh.firstIndex; });
     std::vector<DynGpu> dynData;
-    for (const DynamicInstance* d : sorted)
-        dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed}, {float(d->boneBase), 0, 0, 0}});
+    for (const DynamicInstance* d : sorted) {
+        // skin detail: layer, brow opacity, brow colour packed as 3x8 bit sqrt(linear) (exact in a float)
+        const bool detail = d->detailLayer >= 0 && d->detailLayer < skinLayers_;
+        auto q = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
+        const uint32_t brow = q(d->browColour.x) | q(d->browColour.y) << 8 | q(d->browColour.z) << 16;
+        dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
+                           {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
+                           v4(d->lipColour, d->lips)});
+    }
     stats_.dynamicInstances = dynData.size();
     // one indirect command per distinct mesh -> every pass draws all dynamic meshes with ONE call
     struct DrawCmd {
@@ -486,6 +496,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         vegMaterials_.albedo.bind(3);
         vegMaterials_.normal.bind(4);
         vegMaterials_.aux.bind(9);
+        if (skinLayers_ > 0) skinDetail_.bind(5);
         // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
         // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
         drawDynamic(*dynMain_);

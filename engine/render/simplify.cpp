@@ -41,7 +41,7 @@ struct Candidate {
 };
 }  // namespace
 
-void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxError, size_t targetTriangles) {
+void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxError, size_t targetTriangles, std::vector<uint32_t>* origin) {
     const size_t nv = pos.size(), nf = idx.size() / 3;
     if (nf == 0) return;
     std::vector<std::array<uint32_t, 3>> faces(nf);
@@ -175,12 +175,14 @@ void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxE
     std::vector<uint32_t> remap(nv, UINT32_MAX);
     std::vector<Vec3> outPos;
     std::vector<uint32_t> outIdx;
+    if (origin) origin->clear();
     for (size_t f = 0; f < nf; ++f) {
         if (faceDead[f]) continue;
         for (uint32_t v : faces[f]) {
             if (remap[v] == UINT32_MAX) {
                 remap[v] = uint32_t(outPos.size());
                 outPos.push_back(pos[v]);
+                if (origin) origin->push_back(v);
             }
             outIdx.push_back(remap[v]);
         }

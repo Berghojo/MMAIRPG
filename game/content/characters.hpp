@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "engine/anim/skeleton.hpp"
 #include "engine/render/mesh.hpp"
 #include "game/content/appearance.hpp"
 
@@ -37,6 +38,9 @@ struct CharacterModel {
     std::array<CharacterLod, LODS> lods;
     std::vector<RigidPart> rigid;
     int lodCount = LODS;  // previews build only LOD 0
+    /** humanoidRig() hierarchy; MakeHuman bodies refit its offsets to their own proportions. */
+    mm::Skeleton skel;
+    std::vector<mm::Mat4> inverseBind;  // skinning matrix = animated world * inverseBind
 };
 
 struct BuildOptions {
@@ -56,6 +60,8 @@ struct BuildOptions {
 CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts = {});
 inline CharacterModel buildCharacter(Archetype a, const BuildOptions& opts = {}) { return buildCharacter(archetypeAppearance(a), opts); }
 
+/** Local rotations of the bind pose (A-pose: arms 24 degrees out, legs slightly apart). */
+mm::Pose characterBindRotations();
 /** World matrices of humanoidRig() in the bind pose the meshes were sculpted in (A-pose). */
 const std::vector<mm::Mat4>& characterBindPose();
 /** Inverses of characterBindPose(): skinning matrix = animated world * inverse bind. */

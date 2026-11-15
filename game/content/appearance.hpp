@@ -15,7 +15,7 @@ namespace game {
  */
 
 /** Material slots of a character; each slot is one mesh per LOD with one material. */
-enum CharSlot { SKIN = 0, CLOTH, CLOTH2, LEATHER, METAL, TRIM, EYES, GLOW, HAIR, FLESH, SLOT_COUNT };
+enum CharSlot { SKIN = 0, CLOTH, CLOTH2, LEATHER, METAL, TRIM, EYES, GLOW, HAIR, FLESH, LIPS, LASH, SLOT_COUNT };
 
 enum class Species : uint8_t { Human, Automaton, Ratfolk, Count };
 
@@ -32,6 +32,8 @@ enum Slider : uint8_t {
     SL_EAR_POINT, SL_AGE,
     // species features
     SL_MUZZLE, SL_TAIL, SL_WHISKERS, SL_PLATING, SL_STACKS,
+    // appended later (older saves keep the average): brows, lashes/eyeliner, automaton face mask
+    SL_BROWS, SL_LASHES, SL_FACEPLATE,
     SL_COUNT
 };
 enum SliderGroup : uint8_t { G_BODY, G_HEAD, G_EYES, G_FEATURES, G_SPECIES, G_COUNT };
@@ -46,7 +48,7 @@ const char* sliderGroupName(SliderGroup g);
 const char* speciesName(Species s);
 
 /** Colour choices; each indexes a palette (see paletteSize/paletteColour). */
-enum ColourSlot : uint8_t { C_SKIN, C_EYES, C_HAIR, C_CLOTH, C_CLOTH2, C_LEATHER, C_METAL, C_TRIM, C_GLOW, C_COUNT };
+enum ColourSlot : uint8_t { C_SKIN, C_EYES, C_HAIR, C_CLOTH, C_CLOTH2, C_LEATHER, C_METAL, C_TRIM, C_GLOW, C_LIPS, C_COUNT };
 const char* colourSlotName(ColourSlot c, Species s);
 int paletteSize(ColourSlot c, Species s);
 /** sRGB colour of a palette entry (for UI swatches). */
@@ -55,9 +57,9 @@ mm::Vec3 paletteColour(ColourSlot c, Species s, int index);
 enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Count };
 enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Count };
 enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, Count };
-enum class Torso : uint8_t { None, Shirt, Waistcoat, Greatcoat, Jacket, Apron, Plated, Robe, Rags, Count };
-enum class Legwear : uint8_t { None, Trousers, Breeches, Skirt, Count };
-enum class Footwear : uint8_t { None, Boots, WorkBoots, Count };
+enum class Torso : uint8_t { None, Shirt, Waistcoat, Greatcoat, Jacket, Apron, Plated, Robe, Rags, Corset, Count };
+enum class Legwear : uint8_t { None, Trousers, Breeches, Skirt, Leggings, Count };
+enum class Footwear : uint8_t { None, Boots, WorkBoots, HighBoots, Count };
 enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };
 enum class Shoulders : uint8_t { None, Pauldron, Pauldrons, Mantle, Count };
 enum class Back : uint8_t { None, Boiler, Scarf, Count };
@@ -127,6 +129,12 @@ struct SlotMaterial {
     mm::Vec3 albedo;
     float rough = 0.6f, metal = 0, emissive = 0;
     int type = 0;
+    /** MakeHuman skin: layer of the skin detail texture (0 female, 1 male), eyebrows painted into it. */
+    int detailLayer = -1;
+    float brows = 0;
+    mm::Vec3 browColour;
+    float lips = 0;  // lipstick opacity (0: natural lips of the detail texture)
+    mm::Vec3 lipColour;
 };
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a);
 

@@ -45,25 +45,79 @@ SkinInfluence quantize(const std::vector<float>& w) {
 
 using LayerMeshes = std::array<MeshData, CharacterModel::LODS>;
 
+/** Distance to the union of all layers except `skip`, for occlusion and hidden-surface tests. */
+float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool proxies) {
+    float d = 1e9f;
+    for (const Layer& o : layers) {
+        if (&o == skip || (o.proxy && !proxies)) continue;
+        const Vec3 q{std::max({o.lo.x - p.x, 0.0f, p.x - o.hi.x}), std::max({o.lo.y - p.y, 0.0f, p.y - o.hi.y}),
+                     std::max({o.lo.z - p.z, 0.0f, p.z - o.hi.z})};
+        if (length(q) > d) continue;
+        d = std::min(d, o.eval(p, 0));
+    }
+    return d;
+}
+
+/** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
+ * them and limbs replaced by prosthetics are dropped. */
+MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
+    const HumanoidRig& r = S.r;
+    std::vector<uint8_t> hidden(src.vertices.size());
+    MeshData md = src;
+    for (size_t i = 0; i < md.vertices.size(); ++i) {
+        MeshVertex& v = md.vertices[i];
+        const Vec3 p{v.px, v.py, v.pz};
+        const float nx = float(int32_t(v.normal << 22) >> 22) / 511.0f, ny = float(int32_t(v.normal << 12) >> 22) / 511.0f,
+                    nz = float(int32_t(v.normal << 2) >> 22) / 511.0f;
+        const Vec3 n = normalize(Vec3{nx, ny, nz});
+        float occ = 0;
+        for (float hh : {0.012f, 0.025f, 0.05f, 0.1f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, true)) / hh, 0.0f, 1.0f);
+        v.ao = uint8_t(std::lround(255.0f * (1.0f - 0.85f * occ / 4.0f)));
+        hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.004f;
+        // prosthetic limbs: the flesh below the socket goes
+        const SkinInfluence& sk = src.skin[i];
+        for (int s = 0; s < 2; ++s) {
+            const int b = sk.bone[0];
+            if (S.mechArm[s] && (b == r.foreArm[size_t(s)] || b == r.hand[size_t(s)])) hidden[i] = 2;
+            if (S.mechLeg[s] && (b == r.shin[size_t(s)] || b == r.foot[size_t(s)])) hidden[i] = 2;
+        }
+    }
+    md.indices.clear();
+    for (size_t t = 0; t + 2 < src.indices.size(); t += 3) {
+        const uint32_t a = src.indices[t], b = src.indices[t + 1], c = src.indices[t + 2];
+        if ((hidden[a] && hidden[b] && hidden[c]) || hidden[a] == 2 || hidden[b] == 2 || hidden[c] == 2) continue;
+        md.indices.insert(md.indices.end(), {a, b, c});
+    }
+    return md;
+}
+
+/** A level of detail of a MakeHuman mesh: unused vertices dropped, edges collapsed within `maxError` metres.
+ * UV seams are open boundaries in the split render mesh and stay put; vertices keep their attributes. */
+MeshData simplifyMakeHuman(const MeshData& md, float maxError) {
+    std::vector<Vec3> pos;
+    pos.reserve(md.vertices.size());
+    for (const MeshVertex& v : md.vertices) pos.push_back({v.px, v.py, v.pz});
+    std::vector<uint32_t> idx = md.indices, origin;
+    simplifyMesh(pos, idx, maxError, 0, &origin);
+    MeshData out;
+    out.indices = std::move(idx);
+    for (size_t i = 0; i < pos.size(); ++i) {
+        MeshVertex v = md.vertices[origin[i]];
+        v.px = pos[i].x, v.py = pos[i].y, v.pz = pos[i].z;
+        out.vertices.push_back(v);
+        out.skin.push_back(md.skin[origin[i]]);
+    }
+    return out;
+}
+
 /** Polygonises one layer at every LOD: simplification, projection back onto the surface, hidden-surface
  * removal against the other layers, ambient occlusion from the whole character and skin weights. */
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     const std::vector<Layer>& layers = S.layers;
     const Layer& L = layers[li];
-    if (L.shapes.empty()) return;
+    if (L.shapes.empty() || L.proxy) return;
     const size_t nb = S.r.skel.size();
-    // every layer except `skip`, for occlusion and hidden-surface tests
-    auto field = [&](Vec3 p, const Layer* skip) {
-        float d = 1e9f;
-        for (const Layer& o : layers) {
-            if (&o == skip) continue;
-            const Vec3 q{std::max({o.lo.x - p.x, 0.0f, p.x - o.hi.x}), std::max({o.lo.y - p.y, 0.0f, p.y - o.hi.y}),
-                         std::max({o.lo.z - p.z, 0.0f, p.z - o.hi.z})};
-            if (length(q) > d) continue;
-            d = std::min(d, o.eval(p, 0));
-        }
-        return d;
-    };
+    auto field = [&](Vec3 p, const Layer* skip) { return fieldAt(layers, p, skip, true); };
     std::vector<float> w(nb), dist;
     auto sdf = [&](Vec3 p) { return L.eval(p, 0); };
     const Vec3 pad{L.cell * 2, L.cell * 2, L.cell * 2};
@@ -121,6 +175,8 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                     if (own && own->isRigid) {
                         w[size_t(own->bone)] += 1 - own->w2;
                         if (own->bone2 >= 0) w[size_t(own->bone2)] += own->w2;
+                    } else if (S.mh) {
+                        S.mh->field.weights(p, w.data(), w.size());
                     } else {
                         dist.clear();
                         float dmin = 1e9f;
@@ -173,7 +229,8 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Hero: p = presetAppearance(Species::Human, 0); break;
         case Archetype::Vanguard:  // city watch enforcer: plated coat, iron helm, riot shield and sabre
             p.species = Species::Human;
-            sl(SL_BUILD, 0.92f), sl(SL_MUSCLE, 0.68f), sl(SL_HEIGHT, 0.6f), sl(SL_JAW, 0.58f), sl(SL_CHEEKBONES, 0.62f);
+            sl(SL_BUILD, 0.92f), sl(SL_MUSCLE, 0.62f), sl(SL_HEIGHT, 0.6f), sl(SL_CHEEKBONES, 0.66f), sl(SL_LASHES, 0.7f), sl(SL_EYE_TILT, 0.58f);
+            col(C_LIPS, 2);
             st(SC::Hair, int(Hair::Braid)), st(SC::Headwear, int(Headwear::IronHelm)), st(SC::Torso, int(Torso::Plated));
             st(SC::Legwear, int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::Boots)), st(SC::Handwear, int(Handwear::Gauntlets));
             st(SC::Shoulders, int(Shoulders::Pauldrons)), st(SC::Weapon, int(Weapon::Sabre)), st(SC::Offhand, int(Offhand::RiotShield));
@@ -187,7 +244,7 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, respirator, glowing oculars
             p.species = Species::Human;
-            sl(SL_BUILD, 0.12f), sl(SL_WEIGHT, 0.04f), sl(SL_MUSCLE, 0.3f), sl(SL_AGE, 0.72f), sl(SL_FACE_LENGTH, 0.62f), sl(SL_CHEEKS, 0.2f);
+            sl(SL_BUILD, 0.12f), sl(SL_WEIGHT, 0.2f), sl(SL_MUSCLE, 0.45f), sl(SL_AGE, 0.45f), sl(SL_FACE_LENGTH, 0.58f), sl(SL_CHEEKS, 0.3f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Long)), st(SC::Headwear, int(Headwear::Respirator)), st(SC::Torso, int(Torso::Rags));
             st(SC::Legwear, int(Legwear::Trousers)), st(SC::Weapon, int(Weapon::Cleaver));
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_CLOTH, 7), col(C_CLOTH2, 10), col(C_LEATHER, 1), col(C_METAL, 4), col(C_TRIM, 4), col(C_GLOW, 2);
@@ -195,12 +252,13 @@ Appearance archetypeAppearance(Archetype a) {
             p.prosthetics[P_EYES] = 2;
             break;
         case Archetype::Brute: p = presetAppearance(Species::Automaton, 2); break;
-        case Archetype::Boss:  // the pressure mistress: augmented, long coat, hammer fist, boiler heart
+        case Archetype::Boss:  // the pressure mistress: corseted, caped, hammer fist, boiler heart
             p.species = Species::Human;
-            sl(SL_BUILD, 0.9f), sl(SL_HEIGHT, 0.8f), sl(SL_MUSCLE, 0.62f), sl(SL_AGE, 0.6f), sl(SL_CHEEKBONES, 0.75f), sl(SL_EYE_TILT, 0.62f);
-            sl(SL_LIP_UPPER, 0.42f), sl(SL_NOSE_BRIDGE, 0.66f);
-            st(SC::Hair, int(Hair::Long)), st(SC::Torso, int(Torso::Greatcoat)), st(SC::Legwear, int(Legwear::Trousers));
-            st(SC::Footwear, int(Footwear::Boots)), st(SC::Handwear, int(Handwear::Gloves)), st(SC::Shoulders, int(Shoulders::Mantle));
+            sl(SL_BUILD, 0.95f), sl(SL_HEIGHT, 0.8f), sl(SL_MUSCLE, 0.55f), sl(SL_AGE, 0.42f), sl(SL_CHEEKBONES, 0.78f), sl(SL_EYE_TILT, 0.68f);
+            sl(SL_LIP_UPPER, 0.6f), sl(SL_LIP_LOWER, 0.6f), sl(SL_LASHES, 0.92f), sl(SL_CHEST, 0.62f), sl(SL_WAIST, 0.3f), sl(SL_HIPS, 0.62f);
+            col(C_LIPS, 4);
+            st(SC::Hair, int(Hair::Long)), st(SC::Torso, int(Torso::Corset)), st(SC::Legwear, int(Legwear::Leggings));
+            st(SC::Footwear, int(Footwear::HighBoots)), st(SC::Handwear, int(Handwear::Gloves)), st(SC::Shoulders, int(Shoulders::Mantle));
             st(SC::Weapon, int(Weapon::Sabre));
             col(C_SKIN, 0), col(C_HAIR, 13), col(C_EYES, 0), col(C_CLOTH, 11), col(C_CLOTH2, 0), col(C_LEATHER, 0), col(C_METAL, 0), col(C_TRIM, 1),
                 col(C_GLOW, 4);
@@ -221,19 +279,23 @@ size_t CharacterLod::triangles() const {
     return n;
 }
 
+Pose characterBindRotations() {
+    const HumanoidRig& r = humanoidRig();
+    Pose p(r.skel.size());
+    // A-pose: arms 24 degrees out and legs slightly apart keep limbs clear of the torso while sculpting
+    for (int s = 0; s < 2; ++s) {
+        const float sx = s == 0 ? 1.0f : -1.0f;
+        p.rotation[size_t(r.upperArm[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * 0.42f);
+        p.rotation[size_t(r.thigh[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * 0.05f);
+        p.rotation[size_t(r.foot[size_t(s)])] = Quat::axisAngle({0, 0, 1}, -sx * 0.05f);
+    }
+    return p;
+}
+
 const std::vector<Mat4>& characterBindPose() {
     static const std::vector<Mat4> bind = [] {
-        const HumanoidRig& r = humanoidRig();
-        Pose p(r.skel.size());
-        // A-pose: arms 24 degrees out and legs slightly apart keep limbs clear of the torso while sculpting
-        for (int s = 0; s < 2; ++s) {
-            const float sx = s == 0 ? 1.0f : -1.0f;
-            p.rotation[size_t(r.upperArm[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * 0.42f);
-            p.rotation[size_t(r.thigh[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * 0.05f);
-            p.rotation[size_t(r.foot[size_t(s)])] = Quat::axisAngle({0, 0, 1}, -sx * 0.05f);
-        }
         std::vector<Mat4> world;
-        computeWorld(r.skel, p, Mat4{}, world);
+        computeWorld(humanoidRig().skel, characterBindRotations(), Mat4{}, world);
         return world;
     }();
     return bind;
@@ -270,7 +332,22 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     else work(0, n);
     for (size_t i = 0; i < parts.size(); ++i)
         for (int lod = 0; lod < m.lodCount; ++lod) appendMesh(m.lods[size_t(lod)].slots[size_t(S.layers[i].slot)], std::move(parts[i][size_t(lod)]));
+    if (S.mh) {
+        const MeshData* parts3[3] = {&S.mh->body, &S.mh->eyes, &S.mh->lashes};
+        const int slots[3] = {SKIN, EYES, LASH};
+        for (int k = 0; k < 3; ++k) {
+            if (parts3[k]->indices.empty()) continue;
+            const MeshData fitted = fitMakeHumanMesh(S, *parts3[k]);
+            static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0f, 0.003f, 0.009f};
+            for (int lod = 0; lod < m.lodCount; ++lod) {
+                if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance
+                appendMesh(m.lods[size_t(lod)].slots[size_t(slots[k])], simplifyMakeHuman(fitted, MAX_ERR[lod]));
+            }
+        }
+    }
     m.rigid = std::move(S.rigid);
+    m.skel = S.mh ? S.mh->skel : S.r.skel;
+    for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());
     return m;
 }
 

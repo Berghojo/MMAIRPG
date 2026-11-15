@@ -84,6 +84,14 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
   Quadric-Error-Metrik auf 3 LODs vereinfacht (≈0,5 / 2,5 / 8 mm Abweichung), verdeckte Innenflächen
   entfernt, AO und Hautgewichte gebacken (≈3 s für alle Typen parallel, deterministisch). GPU-Skinning
   (4 Einflüsse, Knochenpalette im SSBO); alle Figuren in einem Multi-Draw-Indirect pro Pass.
+- **Menschen** nutzen das MakeHuman-Basismodell (CC0, `assets/human/`): die Regler steuern dessen
+  Morph-Targets (Geschlecht, Alter, Gewicht, Muskeln, ~45 Gesichts-/Körpermerkmale), das Skelett wird
+  pro Figur an den Körper angepasst (Beine auf die IK-Längen). Kleidung, Haare und Bärte legen sich als
+  Distanzfeld um die Haut (6-mm-Gitter mit nächstem Hautdreieck, daraus auch ihre Hautgewichte).
+  Die Haut trägt fotobasierte Detailtexturen (tonneutral, der Hautton kommt aus der Palette) mit
+  Augenbrauen in Haarfarbe und Lippenstift-Maske; Wimpern sind ausgeschnittene Karten.
+  Neu erzeugen: `tools/import_makehuman.py` (Morph-Targets) und `tools/bake_human_skin.py` +
+  `mm_texbake --rgba` (Hauttexturen), siehe Kopf der Skripte.
 - **Prothesen** (Arme: Uhrwerk/Kolben/Dampfhammer, Beine: Federbein/Hydraulik, Augen: Monokel/Okulare,
   Kiefer: Atemmaske/Eisenkiefer, Druckwirbelsäule, Kesselherz) verändern Aussehen *und* Werte
   (`augmentStats`: Schaden, Tempo, Rüstung, Sicht …) und belasten die Dampfdruck-Kapazität.

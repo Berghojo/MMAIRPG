@@ -62,6 +62,8 @@ private:
     struct Model {
         std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
         std::vector<Part> rigid;
+        mm::Skeleton skel;                  // the archetype's fitted humanoid skeleton
+        std::vector<mm::Mat4> inverseBind;
     };
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;

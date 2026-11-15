@@ -287,6 +287,48 @@ std::vector<uint8_t> compressBC5(const uint8_t* rg, int w, int h, JobSystem* job
 
 // ------------------------------------------------------------------------------------------- DDS
 
+DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jobs) {
+    DdsTexture t;
+    t.format = DXGI_BC7_UNORM_SRGB;
+    t.width = t.height = size;
+    t.layers = layers;
+    t.mips = 1;
+    for (int s = size; s > 1; s >>= 1) ++t.mips;
+    std::array<float, 256> toLinear{};
+    for (int i = 0; i < 256; ++i) {
+        const float c = float(i) / 255.0f;
+        toLinear[size_t(i)] = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+    auto toSrgb = [](float c) {
+        c = std::clamp(c, 0.0f, 1.0f);
+        const float s = c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
+        return uint8_t(std::lround(s * 255.0f));
+    };
+    for (int l = 0; l < layers; ++l) {
+        std::vector<uint8_t> level(rgba + size_t(l) * size_t(size) * size_t(size) * 4, rgba + size_t(l + 1) * size_t(size) * size_t(size) * 4);
+        for (int m = 0, s = size; m < t.mips; ++m, s = std::max(1, s / 2)) {
+            const std::vector<uint8_t> blocks = compressBC7(level.data(), s, s, jobs);
+            t.data.insert(t.data.end(), blocks.begin(), blocks.end());
+            if (s == 1) break;
+            const int h = s / 2;
+            std::vector<uint8_t> next(size_t(h) * size_t(h) * 4);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < h; ++x)
+                    for (int c = 0; c < 4; ++c) {
+                        float sum = 0;
+                        for (int k = 0; k < 4; ++k) {
+                            const uint8_t v = level[(size_t(2 * y + k / 2) * size_t(s) + size_t(2 * x + k % 2)) * 4 + size_t(c)];
+                            sum += c < 3 ? toLinear[v] : float(v) / 255.0f;
+                        }
+                        sum *= 0.25f;
+                        next[(size_t(y) * size_t(h) + size_t(x)) * 4 + size_t(c)] = c < 3 ? toSrgb(sum) : uint8_t(std::lround(sum * 255.0f));
+                    }
+            level = std::move(next);
+        }
+    }
+    return t;
+}
+
 size_t DdsTexture::layerSize() const {
     size_t s = 0;
     for (int m = 0; m < mips; ++m) s += levelSize(m);

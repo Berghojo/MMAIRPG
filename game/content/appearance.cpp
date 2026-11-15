@@ -13,7 +13,7 @@ constexpr uint8_t H = 1 << int(Species::Human), A = 1 << int(Species::Automaton)
 constexpr uint8_t ALL = H | A | R;
 
 constexpr SliderInfo SLIDERS[SL_COUNT] = {
-    {"KOERPERGROESSE", G_BODY, ALL},  {"STATUR", G_BODY, H | R},        {"MUSKELN", G_BODY, ALL},       {"GEWICHT", G_BODY, ALL},
+    {"KOERPERGROESSE", G_BODY, ALL},  {"STATUR", G_BODY, ALL},        {"MUSKELN", G_BODY, ALL},       {"GEWICHT", G_BODY, ALL},
     {"SCHULTERN", G_BODY, ALL},       {"BRUST", G_BODY, ALL},           {"TAILLE", G_BODY, ALL},        {"HUEFTEN", G_BODY, ALL},
     {"ARME", G_BODY, ALL},            {"BEINE", G_BODY, ALL},           {"HALS", G_BODY, ALL},          {"KOPFGROESSE", G_BODY, ALL},
     {"GESICHTSBREITE", G_HEAD, ALL},  {"GESICHTSLAENGE", G_HEAD, ALL},  {"STIRN", G_HEAD, H | R},      {"KIEFER", G_HEAD, ALL},
@@ -26,6 +26,7 @@ constexpr SliderInfo SLIDERS[SL_COUNT] = {
     {"OHRGROESSE", G_FEATURES, H | R}, {"SPITZE OHREN", G_FEATURES, H}, {"ALTER", G_FEATURES, H | R},
     {"SCHNAUZE", G_SPECIES, R},       {"SCHWANZ", G_SPECIES, R},        {"SCHNURRHAARE", G_SPECIES, R}, {"PANZERUNG", G_SPECIES, A},
     {"SCHORNSTEINE", G_SPECIES, A},
+    {"AUGENBRAUEN", G_EYES, H | R},   {"WIMPERN", G_EYES, H | R},       {"PORZELLANMASKE", G_SPECIES, A},
 };
 
 struct Swatch {
@@ -54,6 +55,9 @@ constexpr Swatch SW_METAL[] = {{0.22f, 0.22f, 0.23f}, {0.38f, 0.4f, 0.43f}, {0.6
                             {0.42f, 0.3f, 0.2f}};
 constexpr Swatch SW_TRIM[] = {{0.85f, 0.65f, 0.32f}, {0.95f, 0.78f, 0.4f}, {0.8f, 0.5f, 0.35f}, {0.85f, 0.86f, 0.88f}, {0.6f, 0.45f, 0.25f},
                            {0.15f, 0.15f, 0.17f}};
+// lip tint; entry 0 = natural (derived from the skin)
+constexpr Swatch SW_LIPS[] = {{0, 0, 0},           {0.7f, 0.45f, 0.42f}, {0.85f, 0.42f, 0.36f}, {0.72f, 0.12f, 0.12f},
+                              {0.52f, 0.06f, 0.1f}, {0.55f, 0.15f, 0.32f}, {0.36f, 0.1f, 0.22f}, {0.16f, 0.08f, 0.09f}};
 constexpr Swatch SW_GLOW[] = {{1.0f, 0.55f, 0.15f}, {1.0f, 0.85f, 0.6f}, {0.4f, 1.0f, 0.45f}, {0.35f, 0.75f, 1.0f}, {1.0f, 0.2f, 0.15f},
                            {0.7f, 0.35f, 1.0f},  {0.2f, 1.0f, 0.9f},  {1.0f, 0.3f, 0.7f}};
 
@@ -75,6 +79,7 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
         case C_METAL: return n = sizeOf(SW_METAL), SW_METAL;
         case C_TRIM: return n = sizeOf(SW_TRIM), SW_TRIM;
         case C_GLOW: return n = sizeOf(SW_GLOW), SW_GLOW;
+        case C_LIPS: return n = sizeOf(SW_LIPS), SW_LIPS;
         default: return n = 1, SW_CLOTH;
     }
 }
@@ -85,9 +90,9 @@ constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART", "KOPFBEDECKUNG", "OB
 constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT"};
 constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART"};
 constexpr const char* HEAD_N[] = {"KEINE", "SCHUTZBRILLE", "ZYLINDER", "MELONE", "SCHIEBERMUETZE", "KAPUZE", "ATEMMASKE", "EISENHELM"};
-constexpr const char* TORSO_N[] = {"KEINES", "HEMD", "WESTE", "MANTEL", "JACKE", "SCHUERZE", "PANZERROCK", "ROBE", "LUMPEN"};
-constexpr const char* LEGS_N[] = {"KEINE", "HOSE", "KNIEBUNDHOSE", "ROCK"};
-constexpr const char* FEET_N[] = {"BARFUSS", "STIEFEL", "ARBEITSSTIEFEL"};
+constexpr const char* TORSO_N[] = {"KEINES", "HEMD", "WESTE", "MANTEL", "JACKE", "SCHUERZE", "PANZERROCK", "ROBE", "LUMPEN", "KORSETT"};
+constexpr const char* LEGS_N[] = {"KEINE", "HOSE", "KNIEBUNDHOSE", "ROCK", "LEGGINGS"};
+constexpr const char* FEET_N[] = {"BARFUSS", "STIEFEL", "ARBEITSSTIEFEL", "OVERKNEESTIEFEL"};
 constexpr const char* HANDS_N[] = {"KEINE", "HANDSCHUHE", "PANZERHANDSCHUHE"};
 constexpr const char* SHOULDER_N[] = {"KEINE", "SCHULTERPLATTE", "SCHULTERPLATTEN", "UMHANG"};
 constexpr const char* BACK_N[] = {"NICHTS", "DRUCKKESSEL", "SCHAL"};
@@ -165,6 +170,7 @@ const char* colourSlotName(ColourSlot c, Species s) {
         case C_METAL: return "METALL";
         case C_TRIM: return "BESCHLAEGE";
         case C_GLOW: return "LEUCHTEN";
+        case C_LIPS: return "LIPPEN";
         default: return "?";
     }
 }
@@ -329,10 +335,13 @@ Appearance presetAppearance(Species s, int index) {
                 col(C_SKIN, 3), col(C_HAIR, 2), col(C_CLOTH, 2), col(C_CLOTH2, 15), col(C_LEATHER, 2), col(C_GLOW, 0), col(C_EYES, 4);
                 a.prosthetics[P_ARM_R] = 2;
                 break;
-            case 1:  // agent: long coat, slicked hair, ocular
-                sl(SL_BUILD, 0.92f), sl(SL_HEIGHT, 0.6f), sl(SL_CHEEKBONES, 0.68f), sl(SL_EYE_TILT, 0.6f), sl(SL_LIP_UPPER, 0.6f);
-                st(StyleCategory::Hair, 7), st(StyleCategory::Torso, 3), st(StyleCategory::Legwear, 1), st(StyleCategory::Footwear, 1);
-                st(StyleCategory::Handwear, 1), st(StyleCategory::Weapon, 1), st(StyleCategory::Shoulders, 0);
+            case 1:  // agent: corset, leggings, thigh boots, short cape, ocular
+                sl(SL_BUILD, 0.94f), sl(SL_HEIGHT, 0.6f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.64f), sl(SL_LIP_UPPER, 0.6f), sl(SL_LASHES, 0.85f);
+                sl(SL_WAIST, 0.32f), sl(SL_HIPS, 0.6f);
+                col(C_LIPS, 3);
+                st(StyleCategory::Hair, 7), st(StyleCategory::Torso, int(Torso::Corset)), st(StyleCategory::Legwear, int(Legwear::Leggings));
+                st(StyleCategory::Footwear, int(Footwear::HighBoots));
+                st(StyleCategory::Handwear, 1), st(StyleCategory::Weapon, 1), st(StyleCategory::Shoulders, 3);
                 col(C_SKIN, 1), col(C_HAIR, 0), col(C_CLOTH, 0), col(C_CLOTH2, 12), col(C_LEATHER, 0), col(C_GLOW, 6), col(C_EYES, 2);
                 a.prosthetics[P_EYES] = 2;
                 break;
@@ -379,7 +388,7 @@ Appearance presetAppearance(Species s, int index) {
                 col(C_SKIN, 0), col(C_CLOTH, 7), col(C_CLOTH2, 1), col(C_LEATHER, 1), col(C_EYES, 5), col(C_GLOW, 2);
                 break;
             case 1:  // apothecary: robe, goggles pushed up, monocle, lantern staff
-                sl(SL_BUILD, 0.85f), sl(SL_EYE_SIZE, 0.65f), sl(SL_EAR_SIZE, 0.7f);
+                sl(SL_BUILD, 0.85f), sl(SL_EYE_SIZE, 0.65f), sl(SL_EAR_SIZE, 0.7f), sl(SL_LASHES, 0.8f), sl(SL_MUZZLE, 0.35f);
                 a.prosthetics[P_EYES] = 1;
                 st(StyleCategory::Headwear, 1), st(StyleCategory::Torso, 7), st(StyleCategory::Weapon, 4), st(StyleCategory::Hair, 0);
                 st(StyleCategory::Footwear, 1);
@@ -415,6 +424,10 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     } else {
         m[SKIN] = {colour(C_SKIN), 0.5f, 0, 0, 4};
         m[FLESH] = m[SKIN];
+        // the MakeHuman body samples the photo detail; brows in the hair colour, darker
+        m[SKIN].detailLayer = a.s(SL_BUILD) >= 0.5f ? 0 : 1;
+        m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
+        m[SKIN].browColour = colour(C_HAIR) * 0.33f + lin({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
     }
     m[CLOTH] = {colour(C_CLOTH), 0.86f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.8f, 0, 0, 1};
@@ -428,6 +441,12 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};      // glossy beads
     else m[EYES] = {colour(C_EYES), 0.15f, 0, 0, 10};
     if (a.prosthetic(P_EYES) == 2) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};              // ocular implants glow
+    // lip tint (painted on an automaton's porcelain mask) and lashes / eyeliner
+    const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
+    m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.33f, 0, 0, sp == Species::Automaton ? 0 : 4};
+    if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
+    m[LASH] = {lin({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
+    if (sp == Species::Human) m[LASH].detailLayer = 2;  // MakeHuman lash cards: strands cut out of the detail texture
     return m;
 }
 
