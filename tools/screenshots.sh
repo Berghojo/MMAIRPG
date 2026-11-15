@@ -23,6 +23,11 @@ SCENES=(
   "dusk|--time 17.5 --camera 120,10,5"
   "night|--time 23.0 --camera 60,15,5"
   "combat|--time 10.0 --simulate combat --camera 330,14,5.5"
+  # one scene per terrain material (seed 1337)
+  "forest|--time 11.0 --teleport 100,67 --camera 40,14,5"
+  "cliff|--time 14.0 --teleport 129,-55 --camera 0,8,7"
+  "beach|--time 16.0 --teleport -431,813 --camera 90,15,6"
+  "snow|--time 12.0 --teleport 491,-411 --camera 180,12,6"
 )
 status=0
 for s in "${SCENES[@]}"; do

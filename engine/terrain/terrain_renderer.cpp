@@ -155,7 +155,8 @@ void main() {
   s.albedo = albedo;
   s.rough = clamp(rough, 0.05, 1.0);
   s.metal = 0.0;
-  s.ao = ao;
+  // canopy occlusion: under dense forest most of the sky is hidden by the crowns
+  s.ao = ao * mix(1.0, 0.45, forestDensity(xz));
   s.N = Nfinal;
   s.emissive = vec3(0.0);
   s.translucency = 0.0;

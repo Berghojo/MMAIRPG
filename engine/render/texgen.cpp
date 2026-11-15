@@ -34,6 +34,11 @@ float varianceRoughness(float rough, float len) {
 }  // namespace
 
 MaterialField synthesizeField(JobSystem& jobs, int size, const MaterialSpec& spec) {
+    if (spec.supersample) {
+        MaterialSpec once = spec;
+        once.supersample = false;
+        return downsampleField(jobs, synthesizeField(jobs, size * 2, once));
+    }
     MaterialField f;
     f.size = size;
     f.cutout = spec.cutout;

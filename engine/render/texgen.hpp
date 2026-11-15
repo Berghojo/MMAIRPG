@@ -42,6 +42,48 @@ struct TexNoise {
         }
         return sum / norm;
     }
+    /** Periodic gradient (Perlin) noise in about [-1,1]: smoother and less grid-aligned than value noise. */
+    float gradient(float x, float y, int period, int periodY = 0) const {
+        const int py = periodY > 0 ? periodY : period;
+        const float fx0 = std::floor(x), fy0 = std::floor(y);
+        const int ix = int(fx0), iy = int(fy0);
+        const float fx = x - fx0, fy = y - fy0;
+        auto g = [&](int cx, int cy, float dx, float dy) {
+            cx = ((cx % period) + period) % period;
+            cy = ((cy % py) + py) % py;
+            const float a = float(hash2(seed ^ 0x9e37u, cx, cy) >> 8) * (6.2831853f / 16777216.0f);
+            return std::cos(a) * dx + std::sin(a) * dy;
+        };
+        auto fade = [](float t) { return t * t * t * (t * (t * 6 - 15) + 10); };
+        const float u = fade(fx), v = fade(fy);
+        const float a = g(ix, iy, fx, fy), b = g(ix + 1, iy, fx - 1, fy), c = g(ix, iy + 1, fx, fy - 1), d = g(ix + 1, iy + 1, fx - 1, fy - 1);
+        return 1.41f * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v);
+    }
+    /** Periodic gradient fBm in about [-1,1]. */
+    float gfbm(float u, float v, int baseFreq, int octaves, float gain = 0.5f) const {
+        float sum = 0, amp = 1, norm = 0;
+        int f = baseFreq;
+        for (int o = 0; o < octaves; ++o) {
+            sum += amp * gradient(u * float(f), v * float(f), f);
+            norm += amp;
+            amp *= gain;
+            f *= 2;
+        }
+        return sum / norm;
+    }
+    /** Anisotropic periodic gradient fBm: `freqX` x `freqY` base cells over the unit square. */
+    float gfbm2(float u, float v, int freqX, int freqY, int octaves, float gain = 0.5f) const {
+        float sum = 0, amp = 1, norm = 0;
+        int fx = freqX, fy = freqY;
+        for (int o = 0; o < octaves; ++o) {
+            sum += amp * gradient(u * float(fx), v * float(fy), fx, fy);
+            norm += amp;
+            amp *= gain;
+            fx *= 2;
+            fy *= 2;
+        }
+        return sum / norm;
+    }
     /** Periodic Worley noise: distances to the nearest (f1) and second nearest (f2) feature point, plus cell id. */
     void voronoi(float u, float v, int cells, float& f1, float& f2, uint32_t& id) const {
         const float x = u * float(cells), y = v * float(cells);
@@ -95,6 +137,8 @@ struct MaterialSpec {
     float aoStrength = 0;
     /** Alpha is opacity (alpha-tested foliage) instead of roughness. */
     bool cutout = false;
+    /** Evaluate at 2x resolution and filter down: anti-aliases millimetre detail (blades, needles). */
+    bool supersample = false;
 };
 
 /** Full-precision material planes at one resolution. */

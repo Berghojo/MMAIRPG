@@ -136,10 +136,12 @@ void main() {
     vec2 t = nm.xy * 2.0 - 1.0;
     N = perturb(N, v_world, v_uv, vec3(t, sqrt(max(1.0 - dot(t, t), 0.0))));
     s.albedo = a.rgb * (0.8 + 0.4 * v_seed);
-    s.rough = (v_flags & 2) != 0 ? 0.6 : 0.85;
+    s.rough = (v_flags & 2) != 0 ? 0.78 : 0.85;  // foliage is matte; a glossy card reflects blue sky
     s.ao = texture(u_vAux, vec3(v_uv, v_layer)).x * v_ao;
     s.translucency = (v_flags & 2) != 0 ? 0.75 : 0.0;
   }
+  // canopy occlusion (same term as the forest floor): crowns inside a forest see little open sky
+  s.ao *= mix(1.0, 0.55, forestDensity(v_world.xz));
   s.N = N;
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
