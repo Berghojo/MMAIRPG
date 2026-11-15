@@ -56,7 +56,8 @@ const std::string SHADOW_FS = "#version 450 core\nvoid main() {}\n";
 
 const std::string MAIN_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + R"(
 layout(binding = 1) uniform sampler2DArray u_albedo;  // grass, forest, rock, sand, snow
-layout(binding = 2) uniform sampler2DArray u_normal;  // normal.xy, ao, height
+layout(binding = 2) uniform sampler2DArray u_normal;  // tangent-space normal.xy
+layout(binding = 8) uniform sampler2DArray u_aux;     // ambient occlusion, height
 in vec3 v_world;
 in vec3 v_normal;
 layout(location = 0) out vec4 o_direct;
@@ -98,11 +99,12 @@ void main() {
   vec3 nTan = vec3(0.0);
   float layers[4] = float[](0.0, 1.0, 2.0, 3.0);
   // height-aware blending of the planar layers (sharper, more natural transitions)
-  vec4 hw = vec4(0.0);
+  vec4 hw = vec4(0.0), aoL = vec4(1.0);
   for (int i = 0; i < 4; i++) {
     if (w[i] < 0.01) continue;
-    float lh = mix(texture(u_normal, vec3(uvA, layers[i])).w, texture(u_normal, vec3(uvB, layers[i])).w, mixAB);
-    hw[i] = w[i] * (lh + 0.25);
+    vec2 ah = mix(texture(u_aux, vec3(uvA, layers[i])).xy, texture(u_aux, vec3(uvB, layers[i])).xy, mixAB);
+    aoL[i] = ah.x;
+    hw[i] = w[i] * (ah.y + 0.25);
   }
   float hmax = max(max(hw.x, hw.y), max(hw.z, hw.w));
   hw = max(hw - hmax * 0.55, 0.0);
@@ -111,10 +113,10 @@ void main() {
     if (hw[i] <= 0.0) continue;
     float k = hw[i] / hsumw;
     vec4 a = mix(texture(u_albedo, vec3(uvA, layers[i])), texture(u_albedo, vec3(uvB, layers[i])), mixAB);
-    vec4 nm = mix(texture(u_normal, vec3(uvA, layers[i])), texture(u_normal, vec3(uvB, layers[i])), mixAB);
+    vec2 nm = mix(texture(u_normal, vec3(uvA, layers[i])).xy, texture(u_normal, vec3(uvB, layers[i])).xy, mixAB);
     albedo += a.rgb * k;
     rough += a.a * k;
-    ao += nm.z * k;
+    ao += aoL[i] * k;
     vec2 t = nm.xy * 2.0 - 1.0;
     nTan += vec3(t, sqrt(max(1.0 - dot(t, t), 0.0))) * k;
   }
@@ -132,7 +134,7 @@ void main() {
     vec4 ra = ax * bw.x + ay * bw.y + az * bw.z;
     vec3 tx = vec3(nx.xy * 2.0 - 1.0, 1.0), ty = vec3(ny.xy * 2.0 - 1.0, 1.0), tz = vec3(nz.xy * 2.0 - 1.0, 1.0);
     vec3 nr = normalize(vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z + N);
-    float rockAo = nx.z * bw.x + ny.z * bw.y + nz.z * bw.z;
+    float rockAo = texture(u_aux, vec3(p.zy, 2.0)).x * bw.x + texture(u_aux, vec3(p.xz, 2.0)).x * bw.y + texture(u_aux, vec3(p.xy, 2.0)).x * bw.z;
     albedo = albedo * planarW + ra.rgb * wR;
     rough = rough * planarW + ra.a * wR;
     ao = ao * planarW + rockAo * wR;
@@ -143,7 +145,7 @@ void main() {
     vec4 sn = texture(u_normal, vec3(uvB, 4.0));
     albedo = albedo * (1.0 - wS) + s.rgb * wS;
     rough = rough * (1.0 - wS) + s.a * wS;
-    ao = ao * (1.0 - wS) + sn.z * wS;
+    ao = ao * (1.0 - wS) + texture(u_aux, vec3(uvB, 4.0)).x * wS;
     vec2 t = sn.xy * 2.0 - 1.0;
     Nfinal = normalize(mix(Nfinal, vec3(t.x + N.x, N.y, t.y + N.z), wS));
   }
@@ -166,7 +168,7 @@ void main() {
 
 }  // namespace
 
-TerrainRenderer::TerrainRenderer(const Heightfield&, const std::vector<MaterialPixels>& layers) {
+TerrainRenderer::TerrainRenderer(const Heightfield&, MaterialArrays materials) : materials_(std::move(materials)) {
     for (int i = 0; i < LODS; ++i) ranges_.push_back(28.0f * float(1 << i));
 
     std::vector<float> grid;
@@ -196,25 +198,6 @@ TerrainRenderer::TerrainRenderer(const Heightfield&, const std::vector<MaterialP
 
     main_ = std::make_unique<Shader>(MAIN_VS, MAIN_FS, "terrain");
     shadow_ = std::make_unique<Shader>(SHADOW_VS, SHADOW_FS, "terrain-shadow");
-
-    const int size = layers.empty() ? 1 : layers[0].size;
-    TextureDesc d;
-    d.width = d.height = size;
-    d.layers = int(layers.size());
-    d.levels = 0;
-    d.format = 0x8C43;  // SRGB8_ALPHA8: hardware sRGB decode with correct filtering
-    d.minFilter = gl::LINEAR_MIPMAP_LINEAR;
-    d.wrap = gl::REPEAT;
-    d.anisotropy = 8;
-    albedo_ = GpuTexture(d);
-    d.format = gl::RGBA8;
-    normal_ = GpuTexture(d);
-    for (size_t i = 0; i < layers.size(); ++i) {
-        albedo_.upload(0, int(i), gl::RGBA, gl::UNSIGNED_BYTE, layers[i].albedo.data());
-        normal_.upload(0, int(i), gl::RGBA, gl::UNSIGNED_BYTE, layers[i].normal.data());
-    }
-    albedo_.generateMips();
-    normal_.generateMips();
 }
 
 TerrainRenderer::~TerrainRenderer() {
@@ -271,8 +254,9 @@ void TerrainRenderer::draw(RingBuffer& ring, const std::vector<Node>& nodes, Sha
 
 void TerrainRenderer::drawMain(RingBuffer& ring, float alt) {
     main_->use();
-    albedo_.bind(1);
-    normal_.bind(2);
+    materials_.albedo.bind(1);
+    materials_.normal.bind(2);
+    materials_.aux.bind(8);
     draw(ring, nodes_, *main_, alt);
 }
 

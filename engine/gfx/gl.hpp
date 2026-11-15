@@ -54,7 +54,9 @@ constexpr GLenum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, C
 constexpr GLenum RED = 0x1903, RG = 0x8227, RGB = 0x1907, RGBA = 0x1908, DEPTH_COMPONENT = 0x1902;
 constexpr GLenum R8 = 0x8229, RG8 = 0x822B, RGBA8 = 0x8058, RGB10_A2 = 0x8059, R16F = 0x822D, R32F = 0x822E, RG16F = 0x822F,
                  RG32F = 0x8230, RGBA16F = 0x881A, RGBA32F = 0x8814, R11F_G11F_B10F = 0x8C3A,
-                 DEPTH_COMPONENT24 = 0x81A6, DEPTH_COMPONENT32F = 0x8CAC;
+                 DEPTH_COMPONENT24 = 0x81A6, DEPTH_COMPONENT32F = 0x8CAC, SRGB8_ALPHA8 = 0x8C43;
+// block-compressed formats that are core in GL 4.2+ (RGTC since 3.0, BPTC since 4.2)
+constexpr GLenum COMPRESSED_RG_RGTC2 = 0x8DBD, COMPRESSED_RGBA_BPTC_UNORM = 0x8E8C, COMPRESSED_SRGB_ALPHA_BPTC_UNORM = 0x8E8D;
 constexpr GLenum READ_ONLY = 0x88B8, WRITE_ONLY = 0x88B9, READ_WRITE = 0x88BA;
 // buffers
 constexpr GLenum ARRAY_BUFFER = 0x8892, ELEMENT_ARRAY_BUFFER = 0x8893, UNIFORM_BUFFER = 0x8A11, SHADER_STORAGE_BUFFER = 0x90D2,
@@ -179,6 +181,8 @@ constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG
                                 const void* data))                                                                           \
     X(void, TextureSubImage3D, (GLuint t, GLint lvl, GLint x, GLint y, GLint z, GLsizei w, GLsizei h, GLsizei d, GLenum fmt, \
                                 GLenum type, const void* data))                                                              \
+    X(void, CompressedTextureSubImage3D, (GLuint t, GLint lvl, GLint x, GLint y, GLint z, GLsizei w, GLsizei h, GLsizei d,   \
+                                          GLenum fmt, GLsizei size, const void* data))                                     \
     X(void, TextureParameteri, (GLuint t, GLenum p, GLint v))                                                                \
     X(void, TextureParameterf, (GLuint t, GLenum p, GLfloat v))                                                              \
     X(void, TextureParameterfv, (GLuint t, GLenum p, const GLfloat* v))                                                      \

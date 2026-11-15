@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <string>
 
 #include "engine/core/rng.hpp"
@@ -23,7 +24,21 @@ struct Args {
     float yaw = 0, pitch = 15, dist = 4.6f;
     bool noHud = false, vsync = true, debugGl = false, profiler = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
+    std::string assets;
 };
+
+/** Baked textures: --assets, else next to the executable, else the build tree that produced it. */
+std::string findAssets(const std::string& explicitDir, const char* argv0) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!explicitDir.empty()) return explicitDir;
+    const fs::path beside = fs::path(argv0).parent_path() / "assets" / "textures";
+    if (fs::exists(beside / "terrain_albedo.dds", ec)) return beside.string();
+#ifdef MM_ASSET_DIR
+    if (fs::exists(fs::path(MM_ASSET_DIR) / "terrain_albedo.dds", ec)) return MM_ASSET_DIR;
+#endif
+    return {};
+}
 
 void usage() {
     std::puts(
@@ -33,6 +48,8 @@ void usage() {
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
         "  --no-vsync                VSync aus (Benchmark)\n"
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
+        "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
+        "  --tex-skip <n>            groesste n Textur-Mips weglassen (je halbe Aufloesung, schwache GPUs)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
@@ -71,6 +88,8 @@ Args parse(int argc, char** argv) {
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--assets") a.assets = val();
+        else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
         else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
@@ -82,7 +101,8 @@ Args parse(int argc, char** argv) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    const Args args = parse(argc, argv);
+    Args args = parse(argc, argv);
+    args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty();
     try {
         mm::WindowConfig wc;

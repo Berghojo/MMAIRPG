@@ -77,6 +77,8 @@ layout(binding = 1) uniform sampler2DArray u_tAlbedo;
 layout(binding = 2) uniform sampler2DArray u_tNormal;
 layout(binding = 3) uniform sampler2DArray u_vAlbedo;
 layout(binding = 4) uniform sampler2DArray u_vNormal;
+layout(binding = 8) uniform sampler2DArray u_tAux;  // ambient occlusion, height
+layout(binding = 9) uniform sampler2DArray u_vAux;
 in vec3 v_world;
 in vec3 v_normal;
 in vec2 v_uv;
@@ -122,7 +124,7 @@ void main() {
     float moss = smoothstep(0.55, 0.85, N.y) * smoothstep(-0.2, 0.4, th_noised(v_world.xz * 0.9).x);
     s.albedo = mix(a.rgb, vec3(0.05, 0.075, 0.02), moss * 0.8) * (0.85 + 0.3 * v_seed);
     s.rough = mix(a.a, 0.9, moss);
-    s.ao = (nx.z * bw.x + ny.z * bw.y + nz.z * bw.z) * v_ao;
+    s.ao = (texture(u_tAux, vec3(p.zy, 2.0)).x * bw.x + texture(u_tAux, vec3(p.xz, 2.0)).x * bw.y + texture(u_tAux, vec3(p.xy, 2.0)).x * bw.z) * v_ao;
   } else {
     vec4 a = texture(u_vAlbedo, vec3(v_uv, v_layer));
     if ((v_flags & 1) != 0) {
@@ -135,7 +137,7 @@ void main() {
     N = perturb(N, v_world, v_uv, vec3(t, sqrt(max(1.0 - dot(t, t), 0.0))));
     s.albedo = a.rgb * (0.8 + 0.4 * v_seed);
     s.rough = (v_flags & 2) != 0 ? 0.6 : 0.85;
-    s.ao = nm.z * v_ao;
+    s.ao = texture(u_vAux, vec3(v_uv, v_layer)).x * v_ao;
     s.translucency = (v_flags & 2) != 0 ? 0.75 : 0.0;
   }
   s.N = N;

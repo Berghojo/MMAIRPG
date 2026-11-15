@@ -31,8 +31,18 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hf_.seed = opts_.seed;
 
     // ---- content generation (parallel on the job system)
-    const auto terrainLayers = buildTerrainMaterials(jobs_, 512, opts_.seed);
-    const auto vegLayers = buildVegetationMaterials(jobs_, 512, opts_.seed);
+    MaterialArrays terrainTex, vegTex;
+    std::string texError = "kein Asset-Verzeichnis";
+    const bool baked = !opts_.assetDir.empty() &&
+                       loadMaterialArrays(opts_.assetDir, "terrain", TERRAIN_LAYERS, opts_.textureSkipMips, terrainTex, texError) &&
+                       loadMaterialArrays(opts_.assetDir, "vegetation", VEGETATION_LAYERS, opts_.textureSkipMips, vegTex, texError);
+    if (!baked) {
+        std::printf("Hinweis: keine gebackenen Texturen (%s) - erzeuge Platzhalter zur Laufzeit\n", texError.c_str());
+        terrainTex = uploadMaterialArrays(buildTerrainMaterials(jobs_, 512, opts_.seed));
+        vegTex = uploadMaterialArrays(buildVegetationMaterials(jobs_, 512, opts_.seed));
+    }
+    std::printf("Texturen: %s, %d px, %.1f MB\n", terrainTex.compressed ? "gebacken, BC7/BC5" : "Laufzeit, unkomprimiert", terrainTex.size,
+                double(terrainTex.bytes + vegTex.bytes) / (1024.0 * 1024.0));
     const auto vegMeshes = buildVegetationMeshes(opts_.seed);
     meshes_ = std::make_unique<MeshPool>();
     std::vector<VegetationType> types;
@@ -47,7 +57,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     }
     buildCharacterParts();
     meshes_->upload();
-    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, terrainLayers, vegLayers, types, placementRules(hf_));
+    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_));
     std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
 

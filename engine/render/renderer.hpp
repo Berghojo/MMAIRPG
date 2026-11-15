@@ -10,6 +10,7 @@
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/grass.hpp"
+#include "engine/render/material_arrays.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/vegetation.hpp"
 #include "engine/terrain/terrain_renderer.hpp"
@@ -60,8 +61,10 @@ public:
     static constexpr int CASCADES = 4;
     static constexpr int SHADOW_SIZE = 2048;
 
-    Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, const std::vector<MaterialPixels>& terrainLayers,
-             const std::vector<MaterialPixels>& vegetationLayers, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
+    Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials, MaterialArrays vegetationMaterials,
+             std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
+    /** GPU memory of all material textures (terrain + vegetation). */
+    size_t materialBytes() const;
     ~Renderer();
 
     void render(Camera& cam, const Environment& env, float dt, const std::vector<DynamicInstance>& dynamic,
@@ -100,7 +103,7 @@ private:
     CpuProfiler cpu_;
     RenderStats stats_;
 
-    GpuTexture vegAlbedo_, vegNormal_;
+    MaterialArrays vegMaterials_;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;
     std::array<Mat4, CASCADES> cascadeMat_;

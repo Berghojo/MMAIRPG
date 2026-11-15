@@ -1,8 +1,10 @@
 #include <atomic>
+#include <cstdio>
 
 #include "engine/anim/skeleton.hpp"
 #include "engine/core/jobs.hpp"
 #include "engine/core/vecmath.hpp"
+#include "engine/core/rng.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -113,4 +115,150 @@ TEST("Textursynthese: kachelbar und parallel deterministisch") {
     // periodic noise: the left and right border columns are continuous
     TexNoise n{3};
     CHECK_NEAR(n.fbm(0.0f, 0.3f, 4, 4), n.fbm(1.0f, 0.3f, 4, 4), 1e-4);
+}
+
+// ---------------------------------------------------------------------------- texture compression
+
+namespace {
+double psnr(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
+    double se = 0;
+    for (size_t i = 0; i < a.size(); ++i) se += (double(a[i]) - double(b[i])) * (double(a[i]) - double(b[i]));
+    const double mse = se / double(a.size());
+    return mse <= 0 ? 99.0 : 10.0 * std::log10(255.0 * 255.0 / mse);
+}
+std::vector<uint8_t> decodeBC7Image(const std::vector<uint8_t>& blocks, int w, int h) {
+    std::vector<uint8_t> out(size_t(w) * size_t(h) * 4);
+    for (int by = 0; by < h / 4; ++by)
+        for (int bx = 0; bx < w / 4; ++bx) {
+            uint8_t px[64];
+            CHECK(tex::decodeBC7(blocks.data() + (size_t(by) * size_t(w / 4) + size_t(bx)) * 16, px));
+            for (int p = 0; p < 16; ++p)
+                for (int c = 0; c < 4; ++c) out[((size_t(by) * 4 + size_t(p >> 2)) * size_t(w) + size_t(bx) * 4 + size_t(p & 3)) * 4 + size_t(c)] = px[p * 4 + c];
+        }
+    return out;
+}
+}  // namespace
+
+TEST("BC7: flache Bloecke exakt, Rauschtextur mit hoher Qualitaet") {
+    uint8_t flat[64], enc[16], dec[64];
+    for (int p = 0; p < 16; ++p) flat[p * 4] = 200, flat[p * 4 + 1] = 17, flat[p * 4 + 2] = 99, flat[p * 4 + 3] = 255;
+    tex::encodeBC7(flat, enc);
+    CHECK(tex::decodeBC7(enc, dec));
+    int maxErr = 0;
+    for (int i = 0; i < 64; ++i) maxErr = std::max(maxErr, std::abs(int(flat[i]) - int(dec[i])));
+    CHECK(maxErr <= 1);  // 7-bit endpoints + p-bit reproduce any 8-bit colour within 1
+
+    // natural-looking texture: correlated colour noise, roughness in alpha
+    const int W = 64;
+    TexNoise n{5};
+    std::vector<uint8_t> img(size_t(W) * W * 4);
+    for (int y = 0; y < W; ++y)
+        for (int x = 0; x < W; ++x) {
+            const float a = n.fbm(float(x) / W, float(y) / W, 4, 5), b = n.fbm(float(x) / W + 0.3f, float(y) / W, 8, 3);
+            uint8_t* p = &img[(size_t(y) * W + size_t(x)) * 4];
+            p[0] = uint8_t(60 + a * 120), p[1] = uint8_t(80 + a * 100), p[2] = uint8_t(30 + b * 40), p[3] = uint8_t(150 + b * 100);
+        }
+    const auto blocks = tex::compressBC7(img.data(), W, W);
+    CHECK_EQ(blocks.size(), size_t(W / 4) * (W / 4) * 16);
+    CHECK(psnr(img, decodeBC7Image(blocks, W, W)) > 40.0);
+}
+
+TEST("BC7: Anker-Index immer gueltig (beliebige Bloecke dekodierbar)") {
+    Rng rng(42);
+    for (int it = 0; it < 300; ++it) {
+        uint8_t px[64], enc[16], dec[64];
+        for (uint8_t& v : px) v = uint8_t(rng.intRange(0, 255));
+        tex::encodeBC7(px, enc);
+        CHECK(tex::decodeBC7(enc, dec));
+        // white noise is the worst case for a single line fit; it must still beat the block's mean colour
+        std::vector<uint8_t> mean(64);
+        for (int c = 0; c < 4; ++c) {
+            int sum = 0;
+            for (int p = 0; p < 16; ++p) sum += px[p * 4 + c];
+            for (int p = 0; p < 16; ++p) mean[size_t(p * 4 + c)] = uint8_t((sum + 8) / 16);
+        }
+        const std::vector<uint8_t> orig(px, px + 64);
+        CHECK(psnr(orig, std::vector<uint8_t>(dec, dec + 64)) >= psnr(orig, mean) - 0.1);
+    }
+}
+
+TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
+    Rng rng(7);
+    for (int it = 0; it < 500; ++it) {
+        uint8_t v[16], enc[8], dec[16];
+        const int lo = rng.intRange(0, 200), span = rng.intRange(0, 255 - lo);
+        for (uint8_t& x : v) x = uint8_t(lo + rng.intRange(0, span));
+        tex::encodeBC4(v, enc);
+        tex::decodeBC4(enc, dec);
+        for (int i = 0; i < 16; ++i) CHECK(std::abs(int(v[i]) - int(dec[i])) <= span / 14 + 1);
+    }
+}
+
+TEST("DDS: Schreiben und Lesen eines BC5-Arrays ist verlustfrei") {
+    tex::DdsTexture t;
+    t.format = tex::DXGI_BC5_UNORM;
+    t.width = t.height = 16;
+    t.layers = 3;
+    t.mips = 5;
+    t.data.resize(t.layerSize() * 3);
+    CHECK_EQ(t.layerSize(), size_t(16 * 16 + 4 * 16 + 16 + 16 + 16));  // 4x4,2x2,1x1 blocks + two padded tiny mips
+    for (size_t i = 0; i < t.data.size(); ++i) t.data[i] = uint8_t(i * 31u);
+    const std::string path = "mm_test_roundtrip.dds";
+    CHECK(tex::writeDds(path, t));
+    tex::DdsTexture r;
+    std::string err;
+    CHECK(tex::readDds(path, r, err));
+    std::remove(path.c_str());
+    CHECK(r.format == t.format && r.width == 16 && r.layers == 3 && r.mips == 5);
+    CHECK(r.data == t.data);
+    CHECK(!tex::readDds("gibt-es-nicht.dds", r, err) && !err.empty());
+}
+
+TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeckung bleibt") {
+    JobSystem jobs(2);
+    MaterialSpec bumpy;
+    bumpy.seed = 3;
+    bumpy.normalStrength = 12;
+    bumpy.aoStrength = 1;
+    bumpy.recipe = [](float u, float v, const TexNoise& n) {
+        MaterialSample s;
+        s.height = n.value(u * 32, v * 32, 32);
+        s.alpha = 0.3f;  // roughness
+        return s;
+    };
+    MaterialSpec leaves = bumpy;
+    leaves.cutout = true;
+    leaves.recipe = [](float u, float v, const TexNoise& n) {
+        MaterialSample s;
+        s.alpha = n.value(u * 16, v * 16, 16) > 0.62f ? 1.0f : 0.0f;  // sparse opaque blobs
+        return s;
+    };
+    const std::vector<MaterialField> fields = {synthesizeField(jobs, 64, bumpy), synthesizeField(jobs, 64, leaves)};
+    // horizon AO darkens the bumpy material somewhere but never brightens it
+    float minAo = 1;
+    for (float a : fields[0].ao) {
+        minAo = std::min(minAo, a);
+        CHECK(a <= 1.0f);
+    }
+    CHECK(minAo < 0.9f);
+
+    const BakedMaterialArrays b = bakeMaterialArrays(jobs, fields);
+    CHECK_EQ(b.albedo.mips, 7);
+    CHECK_EQ(b.albedo.layers, 2);
+    CHECK(b.albedo.format == tex::DXGI_BC7_UNORM_SRGB && b.normal.format == tex::DXGI_BC5_UNORM);
+    auto meanAlpha = [&](int layer, int mip) {
+        const int s = b.albedo.mipWidth(mip);
+        std::vector<uint8_t> blocks(b.albedo.data.begin() + std::ptrdiff_t(b.albedo.offset(layer, mip)),
+                                    b.albedo.data.begin() + std::ptrdiff_t(b.albedo.offset(layer, mip) + b.albedo.levelSize(mip)));
+        const auto px = decodeBC7Image(blocks, s, s);
+        double sum = 0, covered = 0;
+        for (size_t i = 3; i < px.size(); i += 4) sum += px[i], covered += px[i] >= 128;
+        return std::pair<double, double>{sum / double(px.size() / 4) / 255.0, covered / double(px.size() / 4)};
+    };
+    // roughness 0.3 at the top, clearly rougher where the bumps are averaged away
+    CHECK_NEAR(meanAlpha(0, 0).first, 0.3, 0.02);
+    CHECK(meanAlpha(0, 3).first > 0.4);
+    // foliage coverage at a 16x smaller mip stays close to the full-resolution coverage
+    const double c0 = meanAlpha(1, 0).second, c4 = meanAlpha(1, 2).second;
+    CHECK(c0 > 0.05 && std::abs(c4 - c0) < 0.08);
 }

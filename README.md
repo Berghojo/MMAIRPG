@@ -10,9 +10,10 @@ Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschr
 | **Kampf gegen Draugr am See** | **Goldene Stunde** |
 | ![Kampf](docs/screenshots/combat.jpg) | ![Abend](docs/screenshots/dusk.jpg) |
 
-> **Texturen sind Platzhalter.** Alle Materialien werden derzeit prozedural erzeugt. Echte Texturen
-> (Albedo/Roughness + Normal/AO/Height) können später 1:1 die Ebenen der Textur-Arrays ersetzen
-> (`game/content/materials.cpp`); der Renderer erwartet bereits dieses PBR-Format.
+> **Texturen werden offline gebacken.** `mm_texbake` erzeugt alle Materialien prozedural in hoher
+> Auflösung (Standard 1024², `-DMM_TEX_SIZE=2048`), baut Mip-Ketten und komprimiert sie nach BC7/BC5
+> (`build/assets/textures/*.dds`). Das passiert automatisch beim Bauen; fehlen die Dateien, erzeugt der
+> Client Platzhalter zur Laufzeit. Rezepte: `game/content/materials.cpp`.
 
 ## Bauen & Starten
 
@@ -31,6 +32,9 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · F3 Profiler · F1 HUD ·
 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · Esc Maus frei / Ende
 
+**Schwache GPUs:** `--tex-skip 1` halbiert die Texturauflösung (¼ Speicher), `--assets <dir>` wählt
+andere gebackene Texturen. Unter WSL2 wählt `. tools/gpu-env.sh` die dedizierte GPU statt llvmpipe/iGPU.
+
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat --no-hud --gl-debug`
 
@@ -48,6 +52,11 @@ LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · F3 Profiler
   Höhen/Normalen im Vertex-Shader → ein Draw Call für den ganzen Boden, kein Höhendaten-Streaming.
 - Gemessen (Software-Rasterizer im Container): **CPU-Anteil des Renderers ≈ 0,05 ms/Frame**,
   ~35–40 Draw Calls für die gesamte Szene inkl. 4 Schattenkaskaden.
+
+**Texturen:** offline gebacken (`tools/texbake`): Albedo+Rauheit/Deckkraft als **BC7** (sRGB),
+Normalen-XY und AO+Höhe als **BC5** – 3 statt 8 Byte/Texel, beides Kern-GL ≥ 4.2, also auch auf alten
+iGPUs. Mips linear gefiltert, Rauheit wächst mit der weggefilterten Normalenvarianz (Toksvig, kein
+Glitzern in der Ferne), Alpha-Abdeckung von Laub bleibt über alle Mips erhalten, AO aus der Höhenkarte.
 
 **Speicher & Synchronisation:** persistent gemappter, fence-geschützter Ring-Buffer (3 Frames) für
 Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable Storage (DSA).
@@ -94,6 +103,8 @@ Frühere Stände (2D-Tiles, Voxel-3D) liegen in der Git-Historie.
 
 ## Nächste Schritte
 
-- Echte Texturen und Modelle (Lader für PNG/KTX2 bzw. glTF mit Skinning) anstelle der Platzhalter.
+- Fotorealistische Material-Rezepte (Streu-/Schichtaufbau statt Rauschen), Fantasy-Materialien.
+- Qualitätsstufen für schwache Hardware (Renderauflösung, Schatten, SSAO, Gras, Texturen).
+- Modelle (glTF mit Skinning) anstelle der prozeduralen Figuren.
 - Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume, Mesh-LOD für Figuren.
 - Netzwerk-Transport + Server auf Basis von `game/sim` (läuft bereits ohne GPU).

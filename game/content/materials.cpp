@@ -145,23 +145,48 @@ MaterialSample leaves(float u, float v, const TexNoise& n) {
 
 }  // namespace
 
-std::vector<MaterialPixels> buildTerrainMaterials(JobSystem& jobs, int size, uint32_t seed) {
+namespace {
+MaterialSpec spec(const char* name, MaterialRecipe r, uint32_t seed, float normalStrength, float ao, bool cutout = false) {
+    MaterialSpec s;
+    s.name = name;
+    s.recipe = std::move(r);
+    s.seed = seed;
+    s.normalStrength = normalStrength;
+    s.aoStrength = ao;
+    s.cutout = cutout;
+    return s;
+}
+std::vector<MaterialPixels> build(JobSystem& jobs, int size, const std::vector<MaterialSpec>& specs) {
     std::vector<MaterialPixels> out;
-    out.push_back(synthesizeMaterial(jobs, size, seed + 1, grass, 2.2f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 2, forest, 8.0f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 3, rock, 10.0f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 4, sand, 4.0f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 5, snow, 3.0f));
+    for (const MaterialSpec& s : specs) out.push_back(toPixels(synthesizeField(jobs, size, s)));
     return out;
 }
+}  // namespace
 
+std::vector<MaterialSpec> terrainMaterialSpecs(uint32_t seed) {
+    std::vector<MaterialSpec> s(TERRAIN_LAYERS);
+    s[T_GRASS] = spec("grass", grass, seed + 1, 2.2f, 0.6f);
+    s[T_FOREST] = spec("forest", forest, seed + 2, 8.0f, 0.8f);
+    s[T_ROCK] = spec("rock", rock, seed + 3, 10.0f, 0.9f);
+    s[T_SAND] = spec("sand", sand, seed + 4, 4.0f, 0.4f);
+    s[T_SNOW] = spec("snow", snow, seed + 5, 3.0f, 0.3f);
+    return s;
+}
+
+std::vector<MaterialSpec> vegetationMaterialSpecs(uint32_t seed) {
+    std::vector<MaterialSpec> s(VEGETATION_LAYERS);
+    s[V_BARK] = spec("bark", bark, seed + 11, 8.0f, 0.8f);
+    s[V_NEEDLES] = spec("needles", needles, seed + 12, 3.0f, 0.0f, true);
+    s[V_LEAVES] = spec("leaves", leaves, seed + 13, 3.0f, 0.0f, true);
+    s[V_BIRCH] = spec("birch", birch, seed + 14, 5.0f, 0.5f);
+    return s;
+}
+
+std::vector<MaterialPixels> buildTerrainMaterials(JobSystem& jobs, int size, uint32_t seed) {
+    return build(jobs, size, terrainMaterialSpecs(seed));
+}
 std::vector<MaterialPixels> buildVegetationMaterials(JobSystem& jobs, int size, uint32_t seed) {
-    std::vector<MaterialPixels> out;
-    out.push_back(synthesizeMaterial(jobs, size, seed + 11, bark, 8.0f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 12, needles, 3.0f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 13, leaves, 3.0f));
-    out.push_back(synthesizeMaterial(jobs, size, seed + 14, birch, 5.0f));
-    return out;
+    return build(jobs, size, vegetationMaterialSpecs(seed));
 }
 
 }  // namespace game

@@ -31,6 +31,7 @@ add_library(mm_core STATIC
   engine/gfx/image.cpp
   engine/terrain/heightfield.cpp
   engine/render/texgen.cpp
+  engine/render/texcodec.cpp
   engine/render/mesh.cpp
   engine/anim/skeleton.cpp
   engine/net/interpolation.cpp
@@ -39,15 +40,24 @@ target_include_directories(mm_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mm_core PUBLIC Threads::Threads)
 target_compile_options(mm_core PRIVATE ${MM_WARNINGS})
 
+# Material recipes (no GPU). Separate so that only material changes re-run the texture bake.
+add_library(mm_materials STATIC game/content/materials.cpp)
+target_link_libraries(mm_materials PUBLIC mm_core)
+target_compile_options(mm_materials PRIVATE ${MM_WARNINGS})
+
+# Offline texture baker: recipes -> mip chains -> BC7/BC5 DDS arrays
+add_executable(mm_texbake tools/texbake/main.cpp)
+target_link_libraries(mm_texbake PRIVATE mm_materials)
+target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
+
 # Game content + simulation (no GPU)
 add_library(mm_game_logic STATIC
-  game/content/materials.cpp
   game/content/meshes.cpp
   game/content/world_rules.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
 )
-target_link_libraries(mm_game_logic PUBLIC mm_core)
+target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 
 # ---------------------------------------------------------------------------
@@ -74,6 +84,7 @@ if(MM_BUILD_CLIENT)
     engine/gfx/sprite_batch.cpp
     engine/gfx/font.cpp
     engine/render/mesh_pool.cpp
+    engine/render/material_arrays.cpp
     engine/render/atmosphere.cpp
     engine/render/vegetation.cpp
     engine/render/grass.cpp
@@ -90,6 +101,24 @@ if(MM_BUILD_CLIENT)
   add_executable(mmairpg game/main.cpp game/game.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
+
+  # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
+  set(MM_TEX_SIZE 1024 CACHE STRING "Resolution of baked material textures (power of two)")
+  set(MM_TEX_DIR ${CMAKE_BINARY_DIR}/assets/textures)
+  set(MM_TEX_FILES)
+  foreach(set terrain vegetation)
+    foreach(part albedo normal aux)
+      list(APPEND MM_TEX_FILES ${MM_TEX_DIR}/${set}_${part}.dds)
+    endforeach()
+  endforeach()
+  add_custom_command(OUTPUT ${MM_TEX_FILES}
+    COMMAND mm_texbake --out ${MM_TEX_DIR} --size ${MM_TEX_SIZE}
+    DEPENDS mm_texbake
+    COMMENT "Backe Materialtexturen (${MM_TEX_SIZE} px)"
+    VERBATIM)
+  add_custom_target(mm_textures ALL DEPENDS ${MM_TEX_FILES})
+  add_dependencies(mmairpg mm_textures)
+  target_compile_definitions(mmairpg PRIVATE MM_ASSET_DIR="${MM_TEX_DIR}")
 endif()
 
 # ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 #include "engine/gfx/gpu.hpp"
 #include "engine/gfx/shader.hpp"
 #include "engine/render/camera.hpp"
-#include "engine/render/texgen.hpp"
+#include "engine/render/material_arrays.hpp"
 #include "engine/terrain/heightfield.hpp"
 
 namespace mm {
@@ -22,7 +22,7 @@ public:
     static constexpr int LODS = 10;
     static constexpr float LEAF_SIZE = 16.0f;
 
-    TerrainRenderer(const Heightfield& hf, const std::vector<MaterialPixels>& layers);
+    TerrainRenderer(const Heightfield& hf, MaterialArrays materials);
     ~TerrainRenderer();
 
     void select(const Camera& cam, float camAltitude);
@@ -32,8 +32,7 @@ public:
     size_t nodeCount() const { return nodes_.size(); }
     /** Shadow casters are selected around the camera without view-frustum culling. */
     float shadowRange = 320.0f;
-    const GpuTexture& albedo() const { return albedo_; }
-    const GpuTexture& normals() const { return normal_; }
+    const MaterialArrays& materials() const { return materials_; }
     float range(int lod) const { return ranges_[size_t(lod)]; }
 
 private:
@@ -49,7 +48,7 @@ private:
     gl::GLuint vao_ = 0;
     gl::GLsizei indexCount_ = 0;
     std::unique_ptr<Shader> main_, shadow_;
-    GpuTexture albedo_, normal_;
+    MaterialArrays materials_;
 };
 
 }  // namespace mm

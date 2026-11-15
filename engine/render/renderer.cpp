@@ -26,37 +26,15 @@ GpuTexture makeTarget(int w, int h, gl::GLenum fmt, gl::GLenum filter = gl::LINE
 }
 }  // namespace
 
-Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, const std::vector<MaterialPixels>& terrainLayers,
-                   const std::vector<MaterialPixels>& vegetationLayers, std::vector<VegetationType> vegTypes,
-                   std::vector<PlacementRule> rules)
-    : hf_(hf), meshes_(meshes) {
+Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials,
+                   MaterialArrays vegetationMaterials, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules)
+    : hf_(hf), meshes_(meshes), vegMaterials_(std::move(vegetationMaterials)) {
     gl::ClipControl(gl::LOWER_LEFT, gl::ZERO_TO_ONE);  // reverse-Z with [0,1] depth
-    terrain_ = std::make_unique<TerrainRenderer>(hf, terrainLayers);
+    terrain_ = std::make_unique<TerrainRenderer>(hf, std::move(terrainMaterials));
     vegetation_ = std::make_unique<VegetationSystem>(jobs, hf, meshes, std::move(vegTypes), std::move(rules));
     grass_ = std::make_unique<GrassSystem>();
     atmosphere_ = std::make_unique<Atmosphere>();
     ring_ = std::make_unique<RingBuffer>(8u << 20, 3);
-
-    // vegetation material arrays
-    if (!vegetationLayers.empty()) {
-        TextureDesc d;
-        d.width = d.height = vegetationLayers[0].size;
-        d.layers = int(vegetationLayers.size());
-        d.levels = 0;
-        d.format = 0x8C43;  // SRGB8_ALPHA8
-        d.minFilter = gl::LINEAR_MIPMAP_LINEAR;
-        d.wrap = gl::REPEAT;
-        d.anisotropy = 8;
-        vegAlbedo_ = GpuTexture(d);
-        d.format = gl::RGBA8;
-        vegNormal_ = GpuTexture(d);
-        for (size_t i = 0; i < vegetationLayers.size(); ++i) {
-            vegAlbedo_.upload(0, int(i), gl::RGBA, gl::UNSIGNED_BYTE, vegetationLayers[i].albedo.data());
-            vegNormal_.upload(0, int(i), gl::RGBA, gl::UNSIGNED_BYTE, vegetationLayers[i].normal.data());
-        }
-        vegAlbedo_.generateMips();
-        vegNormal_.generateMips();
-    }
 
     // cascaded shadow map: one depth array, one framebuffer per layer
     TextureDesc sd;
@@ -140,6 +118,8 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, con
     const float unset = -1.0f;  // the exposure shader starts at the target on the first frame
     exposure_.upload(0, 0, gl::RED, gl::FLOAT, &unset);
 }
+
+size_t Renderer::materialBytes() const { return terrain_->materials().bytes + vegMaterials_.bytes; }
 
 Renderer::~Renderer() {
     const gl::GLuint vaos[] = {emptyVao_, dynVao_, particleVao_, waterVao_};
@@ -390,7 +370,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::PolygonOffset(1.5f, 2.0f);
         gl::Disable(gl::CULL_FACE);
         gl::DepthFunc(gl::LESS);
-        vegAlbedo_.bind(3);
+        vegMaterials_.albedo.bind(3);
         for (int i = 0; i < CASCADES; ++i) {
             if (!(stats_.cascadesUpdated & (1 << i))) continue;
             shadowFbo_[size_t(i)]->bind(SHADOW_SIZE, SHADOW_SIZE);
@@ -422,10 +402,12 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::FrontFace(gl::CCW);
         terrain_->drawMain(*ring_, camAlt);
         gl::Disable(gl::CULL_FACE);
-        terrain_->albedo().bind(1);
-        terrain_->normals().bind(2);
-        vegAlbedo_.bind(3);
-        vegNormal_.bind(4);
+        terrain_->materials().albedo.bind(1);
+        terrain_->materials().normal.bind(2);
+        terrain_->materials().aux.bind(8);
+        vegMaterials_.albedo.bind(3);
+        vegMaterials_.normal.bind(4);
+        vegMaterials_.aux.bind(9);
         if (settings.vegetation) {
             vegMain_->use();
             vegetation_->draw(0);

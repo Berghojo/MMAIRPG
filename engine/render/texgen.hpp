@@ -6,6 +6,7 @@
 
 #include "engine/core/jobs.hpp"
 #include "engine/core/rng.hpp"
+#include "engine/render/texcodec.hpp"
 
 namespace mm {
 
@@ -81,6 +82,48 @@ struct MaterialSample {
 };
 
 using MaterialRecipe = std::function<MaterialSample(float u, float v, const TexNoise& n)>;
+
+/** How a material is synthesised and baked. */
+struct MaterialSpec {
+    const char* name = "";
+    MaterialRecipe recipe;
+    uint32_t seed = 1;
+    /** Slope scale of the height channel, defined at 512 px; scaled with the resolution so a material
+     *  looks the same at any bake size. */
+    float normalStrength = 4;
+    /** Horizon-based ambient occlusion computed from the height field (0 = recipe AO only). */
+    float aoStrength = 0;
+    /** Alpha is opacity (alpha-tested foliage) instead of roughness. */
+    bool cutout = false;
+};
+
+/** Full-precision material planes at one resolution. */
+struct MaterialField {
+    int size = 0;
+    bool cutout = false;
+    std::vector<float> albedo;  // linear rgb
+    std::vector<float> alpha;   // roughness or opacity
+    std::vector<float> normal;  // xyz: mean of unit normals; length < 1 encodes normal variance (mips)
+    std::vector<float> ao, height;
+};
+
+/** Evaluates the recipe for every texel in parallel, derives normals and optional horizon AO from height. */
+MaterialField synthesizeField(JobSystem& jobs, int size, const MaterialSpec& spec);
+/** 2x2 box filter of a power-of-two field (linear albedo, normals averaged without renormalising). */
+MaterialField downsampleField(JobSystem& jobs, const MaterialField& f);
+/** RGBA8 export of the top level (runtime fallback format). */
+MaterialPixels toPixels(const MaterialField& f);
+
+/** Block-compressed arrays: albedo BC7 sRGB (rgb + roughness|opacity), normal BC5 (xy), aux BC5 (ao, height). */
+struct BakedMaterialArrays {
+    tex::DdsTexture albedo, normal, aux;
+};
+/**
+ * Builds the full mip chain of every layer and compresses it. Lower mips get roughness increased by the
+ * normal variance they average away (Toksvig), which keeps distant specular stable instead of shimmering,
+ * and cutout layers keep their alpha-test coverage so foliage doesn't thin out with distance.
+ */
+BakedMaterialArrays bakeMaterialArrays(JobSystem& jobs, const std::vector<MaterialField>& layers);
 
 /**
  * Evaluates a recipe for every texel in parallel (job system), then derives a tangent-space

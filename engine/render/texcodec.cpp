@@ -1,0 +1,380 @@
+#include "engine/render/texcodec.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <fstream>
+
+#include "engine/core/jobs.hpp"
+
+namespace mm::tex {
+namespace {
+
+constexpr int BC7_W4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
+
+struct BitWriter {
+    uint8_t* out;
+    int pos = 0;
+    void put(uint32_t v, int bits) {
+        for (int i = 0; i < bits; ++i, ++pos)
+            if ((v >> i) & 1u) out[pos >> 3] = uint8_t(out[pos >> 3] | (1u << (pos & 7)));
+    }
+};
+struct BitReader {
+    const uint8_t* in;
+    int pos = 0;
+    uint32_t get(int bits) {
+        uint32_t v = 0;
+        for (int i = 0; i < bits; ++i, ++pos) v |= uint32_t((in[pos >> 3] >> (pos & 7)) & 1u) << i;
+        return v;
+    }
+};
+
+using C4 = std::array<float, 4>;
+
+inline int bc7Interp(int e0, int e1, int i) { return ((64 - BC7_W4[i]) * e0 + BC7_W4[i] * e1 + 32) >> 6; }
+
+/** Quantised mode-6 endpoint: 7 bits per channel + shared p-bit -> 8-bit value (q << 1) | p. */
+struct Endpoint {
+    int q[4];
+    int p;
+    int value(int c) const { return (q[c] << 1) | p; }
+};
+Endpoint quantize(const C4& e, int p) {
+    Endpoint r{};
+    r.p = p;
+    for (int c = 0; c < 4; ++c) r.q[c] = std::clamp(int(std::lround((e[size_t(c)] - float(p)) * 0.5f)), 0, 127);
+    return r;
+}
+
+/** Best index per pixel for a quantised endpoint pair; returns the total squared error. */
+int assignIndices(const uint8_t* px, const Endpoint& a, const Endpoint& b, int idx[16]) {
+    int pal[16][4];
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 4; ++c) pal[i][c] = bc7Interp(a.value(c), b.value(c), i);
+    int total = 0;
+    for (int p = 0; p < 16; ++p) {
+        int best = 1 << 30, bi = 0;
+        for (int i = 0; i < 16; ++i) {
+            int e = 0;
+            for (int c = 0; c < 4; ++c) {
+                const int d = pal[i][c] - px[p * 4 + c];
+                e += d * d;
+            }
+            if (e < best) best = e, bi = i;
+        }
+        idx[p] = bi;
+        total += best;
+    }
+    return total;
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------------------------------- BC7
+
+void encodeBC7(const uint8_t rgba[64], uint8_t out[16]) {
+    // principal axis of the block's colours (power iteration on the covariance)
+    C4 mean{0, 0, 0, 0};
+    for (int p = 0; p < 16; ++p)
+        for (int c = 0; c < 4; ++c) mean[size_t(c)] += float(rgba[p * 4 + c]) / 16.0f;
+    float cov[4][4] = {};
+    for (int p = 0; p < 16; ++p)
+        for (int i = 0; i < 4; ++i)
+            for (int j = 0; j < 4; ++j)
+                cov[i][j] += (float(rgba[p * 4 + i]) - mean[size_t(i)]) * (float(rgba[p * 4 + j]) - mean[size_t(j)]);
+    C4 axis{1, 1, 1, 0.5f};
+    for (int it = 0; it < 8; ++it) {
+        C4 n{0, 0, 0, 0};
+        for (int i = 0; i < 4; ++i)
+            for (int j = 0; j < 4; ++j) n[size_t(i)] += cov[i][j] * axis[size_t(j)];
+        const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] + n[3] * n[3]);
+        if (len < 1e-6f) break;
+        for (float& v : n) v /= len;
+        axis = n;
+    }
+    float tmin = 1e9f, tmax = -1e9f;
+    for (int p = 0; p < 16; ++p) {
+        float t = 0;
+        for (int c = 0; c < 4; ++c) t += (float(rgba[p * 4 + c]) - mean[size_t(c)]) * axis[size_t(c)];
+        tmin = std::min(tmin, t);
+        tmax = std::max(tmax, t);
+    }
+    C4 e0, e1;
+    for (int c = 0; c < 4; ++c) {
+        e0[size_t(c)] = std::clamp(mean[size_t(c)] + axis[size_t(c)] * tmin, 0.0f, 255.0f);
+        e1[size_t(c)] = std::clamp(mean[size_t(c)] + axis[size_t(c)] * tmax, 0.0f, 255.0f);
+    }
+
+    Endpoint bestA{}, bestB{};
+    int bestIdx[16] = {}, bestErr = 1 << 30;
+    for (int iter = 0; iter < 3; ++iter) {
+        // try all p-bit combinations for the current float endpoints
+        for (int pa = 0; pa < 2; ++pa)
+            for (int pb = 0; pb < 2; ++pb) {
+                const Endpoint a = quantize(e0, pa), b = quantize(e1, pb);
+                int idx[16];
+                const int err = assignIndices(rgba, a, b, idx);
+                if (err < bestErr) {
+                    bestErr = err;
+                    bestA = a;
+                    bestB = b;
+                    std::copy(idx, idx + 16, bestIdx);
+                }
+            }
+        if (bestErr == 0) break;
+        // least-squares refit of the float endpoints for the chosen weights
+        float aa = 0, ab = 0, bb = 0;
+        C4 ax{0, 0, 0, 0}, bx{0, 0, 0, 0};
+        for (int p = 0; p < 16; ++p) {
+            const float w = float(BC7_W4[bestIdx[p]]) / 64.0f, iw = 1.0f - w;
+            aa += iw * iw;
+            ab += iw * w;
+            bb += w * w;
+            for (int c = 0; c < 4; ++c) {
+                ax[size_t(c)] += iw * float(rgba[p * 4 + c]);
+                bx[size_t(c)] += w * float(rgba[p * 4 + c]);
+            }
+        }
+        const float det = aa * bb - ab * ab;
+        if (std::abs(det) < 1e-6f) break;
+        for (int c = 0; c < 4; ++c) {
+            e0[size_t(c)] = std::clamp((ax[size_t(c)] * bb - bx[size_t(c)] * ab) / det, 0.0f, 255.0f);
+            e1[size_t(c)] = std::clamp((bx[size_t(c)] * aa - ax[size_t(c)] * ab) / det, 0.0f, 255.0f);
+        }
+    }
+
+    // anchor: the first index must have its top bit clear (it is stored with 3 bits)
+    if (bestIdx[0] >= 8) {
+        std::swap(bestA, bestB);
+        for (int& i : bestIdx) i = 15 - i;
+    }
+    std::memset(out, 0, 16);
+    BitWriter bw{out};
+    bw.put(1u << 6, 7);  // mode 6
+    for (int c = 0; c < 4; ++c) {
+        bw.put(uint32_t(bestA.q[c]), 7);
+        bw.put(uint32_t(bestB.q[c]), 7);
+    }
+    bw.put(uint32_t(bestA.p), 1);
+    bw.put(uint32_t(bestB.p), 1);
+    bw.put(uint32_t(bestIdx[0]), 3);
+    for (int p = 1; p < 16; ++p) bw.put(uint32_t(bestIdx[p]), 4);
+}
+
+bool decodeBC7(const uint8_t in[16], uint8_t rgba[64]) {
+    if ((in[0] & 0x7F) != 0x40) return false;  // not mode 6
+    BitReader br{in};
+    br.get(7);
+    int q[2][4];
+    for (int c = 0; c < 4; ++c) {
+        q[0][c] = int(br.get(7));
+        q[1][c] = int(br.get(7));
+    }
+    const int p0 = int(br.get(1)), p1 = int(br.get(1));
+    for (int p = 0; p < 16; ++p) {
+        const int i = int(br.get(p == 0 ? 3 : 4));
+        for (int c = 0; c < 4; ++c) rgba[p * 4 + c] = uint8_t(bc7Interp((q[0][c] << 1) | p0, (q[1][c] << 1) | p1, i));
+    }
+    return true;
+}
+
+// ------------------------------------------------------------------------------------------- BC4
+
+namespace {
+void bc4Palette(int r0, int r1, int pal[8]) {
+    pal[0] = r0;
+    pal[1] = r1;
+    if (r0 > r1) {
+        for (int i = 2; i < 8; ++i) pal[i] = ((8 - i) * r0 + (i - 1) * r1 + 3) / 7;
+    } else {
+        for (int i = 2; i < 6; ++i) pal[i] = ((6 - i) * r0 + (i - 1) * r1 + 2) / 5;
+        pal[6] = 0;
+        pal[7] = 255;
+    }
+}
+}  // namespace
+
+void encodeBC4(const uint8_t v[16], uint8_t out[8]) {
+    int lo = 255, hi = 0;
+    for (int i = 0; i < 16; ++i) lo = std::min(lo, int(v[i])), hi = std::max(hi, int(v[i]));
+    // 8-value mode (r0 > r1); try the plain range plus slightly inset ranges, keep the best
+    int bestR0 = hi, bestR1 = lo, bestErr = 1 << 30;
+    uint64_t bestBits = 0;
+    const int range = hi - lo;
+    for (int inset = 0; inset <= 2 && hi > lo; ++inset) {
+        const int r0 = hi - range * inset / 32, r1 = lo + range * inset / 32;
+        if (r0 <= r1) break;
+        int pal[8];
+        bc4Palette(r0, r1, pal);
+        uint64_t bits = 0;
+        int err = 0;
+        for (int p = 0; p < 16; ++p) {
+            int be = 1 << 30, bi = 0;
+            for (int i = 0; i < 8; ++i) {
+                const int d = pal[i] - int(v[p]);
+                if (d * d < be) be = d * d, bi = i;
+            }
+            err += be;
+            bits |= uint64_t(bi) << (3 * p);
+        }
+        if (err < bestErr) bestErr = err, bestR0 = r0, bestR1 = r1, bestBits = bits;
+    }
+    if (hi == lo) {  // flat block: r0 == r1 selects the 6-value mode, index 0 = r0
+        bestR0 = bestR1 = hi;
+        bestBits = 0;
+    }
+    out[0] = uint8_t(bestR0);
+    out[1] = uint8_t(bestR1);
+    for (int i = 0; i < 6; ++i) out[2 + i] = uint8_t(bestBits >> (8 * i));
+}
+
+void decodeBC4(const uint8_t in[8], uint8_t v[16]) {
+    int pal[8];
+    bc4Palette(in[0], in[1], pal);
+    uint64_t bits = 0;
+    for (int i = 0; i < 6; ++i) bits |= uint64_t(in[2 + i]) << (8 * i);
+    for (int p = 0; p < 16; ++p) v[p] = uint8_t(pal[(bits >> (3 * p)) & 7]);
+}
+
+// ------------------------------------------------------------------------------------------- images
+
+namespace {
+template <class F>
+void forBlockRows(int blocksY, JobSystem* jobs, F&& f) {
+    if (jobs) jobs->parallelFor(blocksY, 4, [&](int y0, int y1) { for (int y = y0; y < y1; ++y) f(y); });
+    else
+        for (int y = 0; y < blocksY; ++y) f(y);
+}
+}  // namespace
+
+std::vector<uint8_t> compressBC7(const uint8_t* rgba, int w, int h, JobSystem* jobs) {
+    const int bw = (w + 3) / 4, bh = (h + 3) / 4;
+    std::vector<uint8_t> out(size_t(bw) * size_t(bh) * 16);
+    forBlockRows(bh, jobs, [&](int by) {
+        uint8_t block[64];
+        for (int bx = 0; bx < bw; ++bx) {
+            for (int p = 0; p < 16; ++p) {
+                const int x = std::min(bx * 4 + (p & 3), w - 1), y = std::min(by * 4 + (p >> 2), h - 1);
+                std::memcpy(block + p * 4, rgba + (size_t(y) * size_t(w) + size_t(x)) * 4, 4);
+            }
+            encodeBC7(block, out.data() + (size_t(by) * size_t(bw) + size_t(bx)) * 16);
+        }
+    });
+    return out;
+}
+
+std::vector<uint8_t> compressBC5(const uint8_t* rg, int w, int h, JobSystem* jobs) {
+    const int bw = (w + 3) / 4, bh = (h + 3) / 4;
+    std::vector<uint8_t> out(size_t(bw) * size_t(bh) * 16);
+    forBlockRows(bh, jobs, [&](int by) {
+        uint8_t r[16], g[16];
+        for (int bx = 0; bx < bw; ++bx) {
+            for (int p = 0; p < 16; ++p) {
+                const int x = std::min(bx * 4 + (p & 3), w - 1), y = std::min(by * 4 + (p >> 2), h - 1);
+                const size_t i = (size_t(y) * size_t(w) + size_t(x)) * 2;
+                r[p] = rg[i];
+                g[p] = rg[i + 1];
+            }
+            uint8_t* dst = out.data() + (size_t(by) * size_t(bw) + size_t(bx)) * 16;
+            encodeBC4(r, dst);
+            encodeBC4(g, dst + 8);
+        }
+    });
+    return out;
+}
+
+// ------------------------------------------------------------------------------------------- DDS
+
+size_t DdsTexture::layerSize() const {
+    size_t s = 0;
+    for (int m = 0; m < mips; ++m) s += levelSize(m);
+    return s;
+}
+size_t DdsTexture::offset(int layer, int mip) const {
+    size_t o = size_t(layer) * layerSize();
+    for (int m = 0; m < mip; ++m) o += levelSize(m);
+    return o;
+}
+
+namespace {
+constexpr uint32_t DDS_MAGIC = 0x20534444;  // "DDS "
+constexpr uint32_t FOURCC_DX10 = 0x30315844;  // "DX10"
+struct DdsPixelFormat {
+    uint32_t size = 32, flags = 0x4 /*FOURCC*/, fourCC = FOURCC_DX10, rgbBits = 0, r = 0, g = 0, b = 0, a = 0;
+};
+struct DdsHeader {
+    uint32_t size = 124;
+    uint32_t flags = 0x1 | 0x2 | 0x4 | 0x1000 | 0x20000 | 0x80000;  // CAPS|HEIGHT|WIDTH|PIXELFORMAT|MIPMAPCOUNT|LINEARSIZE
+    uint32_t height = 0, width = 0, linearSize = 0, depth = 0, mipCount = 0;
+    uint32_t reserved1[11] = {};
+    DdsPixelFormat pf;
+    uint32_t caps = 0x1000 | 0x400000 | 0x8;  // TEXTURE|MIPMAP|COMPLEX
+    uint32_t caps2 = 0, caps3 = 0, caps4 = 0, reserved2 = 0;
+};
+struct DdsHeaderDx10 {
+    uint32_t dxgiFormat = 0, resourceDimension = 3 /*TEXTURE2D*/, miscFlag = 0, arraySize = 1, miscFlags2 = 0;
+};
+static_assert(sizeof(DdsHeader) == 124 && sizeof(DdsHeaderDx10) == 20);
+}  // namespace
+
+bool writeDds(const std::string& path, const DdsTexture& t) {
+    std::ofstream f(path, std::ios::binary);
+    if (!f) return false;
+    DdsHeader h;
+    h.width = uint32_t(t.width);
+    h.height = uint32_t(t.height);
+    h.mipCount = uint32_t(t.mips);
+    h.linearSize = uint32_t(t.levelSize(0));
+    DdsHeaderDx10 x;
+    x.dxgiFormat = t.format;
+    x.arraySize = uint32_t(t.layers);
+    const uint32_t magic = DDS_MAGIC;
+    f.write(reinterpret_cast<const char*>(&magic), 4);
+    f.write(reinterpret_cast<const char*>(&h), sizeof h);
+    f.write(reinterpret_cast<const char*>(&x), sizeof x);
+    f.write(reinterpret_cast<const char*>(t.data.data()), std::streamsize(t.data.size()));
+    return bool(f);
+}
+
+bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        error = path + ": nicht lesbar";
+        return false;
+    }
+    uint32_t magic = 0;
+    DdsHeader h;
+    DdsHeaderDx10 x;
+    f.read(reinterpret_cast<char*>(&magic), 4);
+    f.read(reinterpret_cast<char*>(&h), sizeof h);
+    f.read(reinterpret_cast<char*>(&x), sizeof x);
+    if (!f || magic != DDS_MAGIC || h.size != 124 || h.pf.fourCC != FOURCC_DX10) {
+        error = path + ": kein DDS mit DX10-Header";
+        return false;
+    }
+    if (x.dxgiFormat != DXGI_BC5_UNORM && x.dxgiFormat != DXGI_BC7_UNORM && x.dxgiFormat != DXGI_BC7_UNORM_SRGB) {
+        error = path + ": nicht unterstuetztes Format " + std::to_string(x.dxgiFormat);
+        return false;
+    }
+    if (x.resourceDimension != 3 || h.width == 0 || h.height == 0 || h.width > 16384 || h.height > 16384 || x.arraySize == 0 ||
+        x.arraySize > 256 || h.mipCount == 0 || h.mipCount > 15) {
+        error = path + ": ungueltige Abmessungen";
+        return false;
+    }
+    t.format = x.dxgiFormat;
+    t.width = int(h.width);
+    t.height = int(h.height);
+    t.layers = int(x.arraySize);
+    t.mips = int(h.mipCount);
+    t.data.resize(t.layerSize() * size_t(t.layers));
+    f.read(reinterpret_cast<char*>(t.data.data()), std::streamsize(t.data.size()));
+    if (!f) {
+        error = path + ": Datei zu kurz";
+        return false;
+    }
+    return true;
+}
+
+}  // namespace mm::tex
