@@ -209,6 +209,36 @@ TEST("BC7-Array: volle Mipkette, Mittelung in linearem Licht") {
     CHECK(std::abs(int(dec[0]) - 200) <= 2 && std::abs(int(dec[1]) - 120) <= 2 && std::abs(int(dec[2]) - 40) <= 2);
 }
 
+TEST("BC5-Normalen-Array: Mips mitteln und renormieren, flach bleibt flach") {
+    // layer 0: stripes of normals tilted +-x (they average to straight up), layer 1: constant tilt
+    const int S = 8;
+    std::vector<uint8_t> px(size_t(S) * S * 4 * 2);
+    auto enc = [](float v) { return uint8_t(std::lround((v * 0.5f + 0.5f) * 255.0f)); };
+    for (int y = 0; y < S; ++y)
+        for (int x = 0; x < S; ++x) {
+            uint8_t* a = &px[(size_t(y) * S + size_t(x)) * 4];
+            a[0] = enc(x % 2 ? 0.8f : -0.8f), a[1] = enc(0.0f), a[2] = enc(0.6f), a[3] = 77;
+            uint8_t* b = a + size_t(S) * S * 4;
+            b[0] = enc(0.0f), b[1] = enc(0.6f), b[2] = enc(0.8f), b[3] = 0;
+        }
+    const tex::DdsTexture t = tex::bakeBC5NormalArray(px.data(), S, 2);
+    CHECK_EQ(t.mips, 4);
+    CHECK_EQ(t.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(t.data.size(), t.layerSize() * 2);
+    auto texel = [&](int layer, int mip, int ch) {  // first texel of a level, channel 0 = x, 1 = y
+        uint8_t v[16];
+        tex::decodeBC4(t.data.data() + t.offset(layer, mip) + size_t(ch) * 8, v);
+        return float(v[0]) / 127.5f - 1.0f;
+    };
+    CHECK(std::abs(texel(0, 0, 0) + 0.8f) < 0.02f);  // top level keeps the stripes
+    CHECK(std::abs(texel(0, 1, 0)) < 0.02f);         // 2x2 mean (0, 0, 0.6) renormalised to straight up
+    CHECK(std::abs(texel(0, 3, 1)) < 0.02f);
+    for (int m = 0; m < t.mips; ++m) {               // a constant tilt survives every mip unchanged
+        CHECK(std::abs(texel(1, m, 0)) < 0.02f);
+        CHECK(std::abs(texel(1, m, 1) - 0.6f) < 0.02f);
+    }
+}
+
 TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
     Rng rng(7);
     for (int it = 0; it < 500; ++it) {

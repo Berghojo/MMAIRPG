@@ -329,6 +329,52 @@ DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jo
     return t;
 }
 
+DdsTexture bakeBC5NormalArray(const uint8_t* rgba, int size, int layers, JobSystem* jobs) {
+    DdsTexture t;
+    t.format = DXGI_BC5_UNORM;
+    t.width = t.height = size;
+    t.layers = layers;
+    t.mips = 1;
+    for (int s = size; s > 1; s >>= 1) ++t.mips;
+    auto unorm = [](float v) { return uint8_t(std::lround(std::clamp(v * 0.5f + 0.5f, 0.0f, 1.0f) * 255.0f)); };
+    const size_t n0 = size_t(size) * size_t(size);
+    for (int l = 0; l < layers; ++l) {
+        // unit normals of the current level in float: mips average them, never the quantised bytes
+        std::vector<float> level(n0 * 3);
+        for (size_t i = 0; i < n0; ++i) {
+            const uint8_t* px = rgba + (size_t(l) * n0 + i) * 4;
+            float v[3];
+            for (int c = 0; c < 3; ++c) v[c] = float(px[c]) / 127.5f - 1.0f;
+            const float len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            for (int c = 0; c < 3; ++c) level[i * 3 + size_t(c)] = len > 1e-6f ? v[c] / len : (c == 2 ? 1.0f : 0.0f);
+        }
+        for (int m = 0, s = size; m < t.mips; ++m, s = std::max(1, s / 2)) {
+            const size_t n = size_t(s) * size_t(s);
+            std::vector<uint8_t> rg(n * 2);
+            for (size_t i = 0; i < n; ++i) {
+                rg[i * 2] = unorm(level[i * 3]);
+                rg[i * 2 + 1] = unorm(level[i * 3 + 1]);
+            }
+            const std::vector<uint8_t> blocks = compressBC5(rg.data(), s, s, jobs);
+            t.data.insert(t.data.end(), blocks.begin(), blocks.end());
+            if (s == 1) break;
+            const int h = s / 2;
+            std::vector<float> next(size_t(h) * size_t(h) * 3);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < h; ++x) {
+                    float v[3] = {0, 0, 0};
+                    for (int k = 0; k < 4; ++k)
+                        for (int c = 0; c < 3; ++c) v[c] += level[(size_t(2 * y + k / 2) * size_t(s) + size_t(2 * x + k % 2)) * 3 + size_t(c)];
+                    float len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                    if (len < 1e-6f) v[0] = v[1] = 0, v[2] = len = 1;
+                    for (int c = 0; c < 3; ++c) next[(size_t(y) * size_t(h) + size_t(x)) * 3 + size_t(c)] = v[c] / len;
+                }
+            level = std::move(next);
+        }
+    }
+    return t;
+}
+
 size_t DdsTexture::layerSize() const {
     size_t s = 0;
     for (int m = 0; m < mips; ++m) s += levelSize(m);

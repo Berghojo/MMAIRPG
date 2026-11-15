@@ -62,5 +62,12 @@ bool readDds(const std::string& path, DdsTexture& t, std::string& error);
  */
 DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jobs = nullptr);
 
+/**
+ * BC5 tangent-space normal array (xy, z is reconstructed in the shader) with a full mip chain from square
+ * RGBA8 layers (rgb = normal * 0.5 + 0.5, alpha ignored). Each mip averages the decoded normals of 2x2
+ * texels of the level above and renormalises the result, so flat regions stay exactly flat.
+ */
+DdsTexture bakeBC5NormalArray(const uint8_t* rgba, int size, int layers, JobSystem* jobs = nullptr);
+
 }  // namespace tex
 }  // namespace mm

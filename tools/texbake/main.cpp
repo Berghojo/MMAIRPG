@@ -10,6 +10,11 @@
 //
 // compresses raw layers ("MMRA" u32 size, size, layers, RGBA8 rows; e.g. tools/bake_human_skin.py) into a
 // BC7 sRGB array with mips.
+//
+//   mm_texbake --rgba-normal <in.rgba> --dds <out.dds>
+//
+// compresses raw tangent-space normal layers (same container, rgb = normal * 0.5 + 0.5) into a BC5 (xy)
+// array; every mip averages and renormalises the normals of the level above.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -27,10 +32,11 @@ namespace {
 
 void usage() {
     std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview]\n"
-              "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>");
+              "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>\n"
+              "mm_texbake --rgba-normal <rohdatei> --dds <ausgabe.dds>   (Normalen -> BC5)");
 }
 
-int convertRgba(const std::string& in, const std::string& out) {
+int convertRgba(const std::string& in, const std::string& out, bool normals) {
     std::ifstream f(in, std::ios::binary);
     char magic[4] = {};
     uint32_t hdr[3] = {};
@@ -49,7 +55,8 @@ int convertRgba(const std::string& in, const std::string& out) {
         return 1;
     }
     mm::JobSystem jobs;
-    const mm::tex::DdsTexture t = mm::tex::bakeBC7Array(px.data(), int(size), int(hdr[2]), &jobs);
+    const mm::tex::DdsTexture t = normals ? mm::tex::bakeBC5NormalArray(px.data(), int(size), int(hdr[2]), &jobs)
+                                           : mm::tex::bakeBC7Array(px.data(), int(size), int(hdr[2]), &jobs);
     if (!mm::tex::writeDds(out + ".tmp", t)) {
         std::fprintf(stderr, "Fehler: konnte %s nicht schreiben\n", out.c_str());
         return 1;
@@ -100,7 +107,7 @@ int main(int argc, char** argv) {
     std::string out, rgbaIn, ddsOut;
     int size = 1024;
     uint32_t seed = 1337;
-    bool preview = false;
+    bool preview = false, normals = false;
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -115,6 +122,7 @@ int main(int argc, char** argv) {
         else if (k == "--seed") seed = uint32_t(std::strtoul(val().c_str(), nullptr, 10));
         else if (k == "--preview") preview = true;
         else if (k == "--rgba") rgbaIn = val();
+        else if (k == "--rgba-normal") rgbaIn = val(), normals = true;
         else if (k == "--dds") ddsOut = val();
         else {
             usage();
@@ -126,7 +134,7 @@ int main(int argc, char** argv) {
             usage();
             return 2;
         }
-        return convertRgba(rgbaIn, ddsOut);
+        return convertRgba(rgbaIn, ddsOut, normals);
     }
     if (out.empty() || size < 16 || size > 8192 || (size & (size - 1)) != 0) {
         usage();
