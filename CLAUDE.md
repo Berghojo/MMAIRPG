@@ -86,4 +86,20 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   needs a GPU).
 - Skills: `/check`, `/screenshot`, `/feature <task>` (plan → implement → test → review loop).
 - Saved workflows (`.claude/workflows/`, multi-agent, opt-in): `feature` and `review`.
+
+### Coordinated builds (multi-stream features)
+
+For work with several independent parts the main session only coordinates; agents build.
+
+1. **Plan** (coordinator): split the goal into streams with disjoint file ownership and explicit
+   interfaces (struct fields, binding points, texture layers, shader branches). Shared hot spots
+   (`shaders_mesh.hpp` DYNAMIC_FS, `renderer.cpp`, `game.cpp`, `appearance.cpp`) get a named region per
+   stream. Prepare inputs (downloads unpacked into the scratch directory) and the bench baseline.
+2. **Build** (parallel): one `implementer` / `asset-pipeline` agent per stream, each in its own worktree
+   `../MMAIRPG-<stream>` on `feat/<stream>` from the base branch, with a self-contained brief.
+3. **Verify** (per stream): `cpp-reviewer` on the branch diff, `render-verifier` for visuals; send
+   confirmed findings back to the stream's agent.
+4. **Integrate** (coordinator): merge streams into the base branch in dependency order, resolve the
+   region conflicts, run `tools/check.sh`, screenshots and `MM_GPU=AMD tools/bench.sh potato`, then
+   remove the worktrees and open/update the PR (never merge PRs without the user).
 - CI (`.github/workflows/ci.yml`) runs check.sh with the full client build on Ubuntu.
