@@ -29,11 +29,23 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · F3 Profiler · F1 HUD ·
+LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · F3 Profiler · F1 HUD · F2 Qualitätsstufe ·
 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · Esc Maus frei / Ende
 
-**Schwache GPUs:** `--tex-skip 1` halbiert die Texturauflösung (¼ Speicher), `--assets <dir>` wählt
-andere gebackene Texturen. Unter WSL2 wählt `. tools/gpu-env.sh` die dedizierte GPU statt llvmpipe/iGPU.
+**Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
+Hochskalierung, Zahl/Größe der Schattenkaskaden, Vegetations-LOD und -Schatten (LOD1), Gras-Dichte,
+SSAO/Bloom, Terrain-Detailebene, Texturauflösung. Gemessen auf einer integrierten AMD-Radeon-iGPU
+(über WSL2/D3D12) in 1280×720, GPU-Zeit pro Frame:
+
+| Stufe | Wiese | Wald (Kamera in den Kronen) | Kampf |
+|---|---|---|---|
+| potato | 11,5 ms | 16,9 ms | ≈13 ms |
+| low | 16,1 ms | 23,8 ms | ≈17 ms |
+| medium | 26,6 ms | 38,5 ms | ≈27 ms |
+| high | 39,5 ms | 59,0 ms | 38,4 ms |
+
+Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-skip <n>` überschreibt die Texturauflösung,
+`--assets <dir>` wählt andere gebackene Texturen. Unter WSL2 wählt `. tools/gpu-env.sh` die dedizierte GPU statt llvmpipe/iGPU.
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat --no-hud --gl-debug`
@@ -104,7 +116,7 @@ Frühere Stände (2D-Tiles, Voxel-3D) liegen in der Git-Historie.
 ## Nächste Schritte
 
 - Fotorealistische Material-Rezepte (Streu-/Schichtaufbau statt Rauschen), Fantasy-Materialien.
-- Qualitätsstufen für schwache Hardware (Renderauflösung, Schatten, SSAO, Gras, Texturen).
+- Wald auf schwachen GPUs: Overdraw der Alpha-Test-Karten (Depth-Prepass oder Impostoren).
 - Modelle (glTF mit Skinning) anstelle der prozeduralen Figuren.
 - Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume, Mesh-LOD für Figuren.
 - Netzwerk-Transport + Server auf Basis von `game/sim` (läuft bereits ohne GPU).

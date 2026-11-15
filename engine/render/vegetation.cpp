@@ -30,6 +30,9 @@ uniform int u_typeCount;
 uniform vec3 u_cam;
 uniform int u_total;
 uniform int u_cap;
+uniform float u_lodScale;    // quality: switch to LOD1 earlier
+uniform float u_distScale;   // quality: shorter view distance
+uniform int u_shadowLod1;    // quality: shadow views always use LOD1
 void main() {
   uint i = gl_GlobalInvocationID.x;
   if (i >= uint(u_total)) return;
@@ -41,8 +44,8 @@ void main() {
   vec3 c = it.posScale.xyz + vec3(0.0, ti.x * s, 0.0);
   float r = ti.y * s;
   float dist = distance(c, u_cam);
-  if (dist - r > ti.w) return;
-  uint lod = dist < ti.z ? 0u : 1u;
+  if (dist - r > ti.w * u_distScale) return;
+  uint camLod = dist < ti.z * u_lodScale ? 0u : 1u;
   for (int v = 0; v < u_viewCount; v++) {
     if (dist - r > u_viewMax[v]) continue;
     bool visible = true;
@@ -51,6 +54,7 @@ void main() {
       if (dot(pl.xyz, c) + pl.w < -r) { visible = false; break; }
     }
     if (!visible) continue;
+    uint lod = (v > 0 && u_shadowLod1 != 0) ? 1u : camLod;
     uint cmd = uint(v * u_typeCount * 2 + type * 2) + lod;
     uint slot = atomicAdd(cmds[cmd].instanceCount, 1u);
     if (slot < uint(u_cap)) outInst[cmds[cmd].baseInstance + slot] = it;
@@ -218,6 +222,7 @@ void VegetationSystem::cull(const Frustum* views, const float* viewMax, int view
     for (int v = 0; v < MAX_VIEWS; ++v) gl::Uniform1i(loc + v, counts[v]);
     loc = gl::GetUniformLocation(cull_->program(), "u_viewMax");
     for (int v = 0; v < MAX_VIEWS; ++v) gl::Uniform1f(loc + v, maxd[v]);
+    cull_->setFloat("u_lodScale", lodScale).setFloat("u_distScale", distanceScale).setInt("u_shadowLod1", shadowLod1 ? 1 : 0);
     cull_->setInt("u_viewCount", viewCount).setInt("u_typeCount", typeCount).setVec3("u_cam", cam.x, cam.y, cam.z);
     gl::Uniform1i(gl::GetUniformLocation(cull_->program(), "u_total"), totalSlots_);
     gl::Uniform1i(gl::GetUniformLocation(cull_->program(), "u_cap"), int(CAPACITY));

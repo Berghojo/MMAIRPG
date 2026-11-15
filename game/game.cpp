@@ -31,11 +31,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hf_.seed = opts_.seed;
 
     // ---- content generation (parallel on the job system)
+    const RenderSettings preset = RenderSettings::preset(opts_.quality);
+    const int skipMips = opts_.textureSkipMips >= 0 ? opts_.textureSkipMips : preset.textureSkipMips;
     MaterialArrays terrainTex, vegTex;
     std::string texError = "kein Asset-Verzeichnis";
     const bool baked = !opts_.assetDir.empty() &&
-                       loadMaterialArrays(opts_.assetDir, "terrain", TERRAIN_LAYERS, opts_.textureSkipMips, terrainTex, texError) &&
-                       loadMaterialArrays(opts_.assetDir, "vegetation", VEGETATION_LAYERS, opts_.textureSkipMips, vegTex, texError);
+                       loadMaterialArrays(opts_.assetDir, "terrain", TERRAIN_LAYERS, skipMips, terrainTex, texError) &&
+                       loadMaterialArrays(opts_.assetDir, "vegetation", VEGETATION_LAYERS, skipMips, vegTex, texError);
     if (!baked) {
         std::printf("Hinweis: keine gebackenen Texturen (%s) - erzeuge Platzhalter zur Laufzeit\n", texError.c_str());
         terrainTex = uploadMaterialArrays(buildTerrainMaterials(jobs_, 512, opts_.seed));
@@ -58,6 +60,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     buildCharacterParts();
     meshes_->upload();
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_));
+    renderer_->settings = preset;
+    std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
     std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
 
@@ -167,6 +171,11 @@ void Game::update(float dt) {
     }
     if (in.wasPressed(GLFW_KEY_F1)) hudVisible_ = !hudVisible_;
     if (in.wasPressed(GLFW_KEY_F3)) profiler_ = !profiler_;
+    if (in.wasPressed(GLFW_KEY_F2)) {  // cycle quality presets (textures keep their load-time resolution)
+        opts_.quality = Quality((int(opts_.quality) + 1) % 5);
+        renderer_->settings = RenderSettings::preset(opts_.quality);
+        std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
+    }
     RenderSettings& rs = renderer_->settings;
     if (in.wasPressed(GLFW_KEY_1)) rs.shadows = !rs.shadows;
     if (in.wasPressed(GLFW_KEY_2)) rs.ssao = !rs.ssao;

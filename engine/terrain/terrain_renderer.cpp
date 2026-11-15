@@ -58,6 +58,7 @@ const std::string MAIN_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING 
 layout(binding = 1) uniform sampler2DArray u_albedo;  // grass, forest, rock, sand, snow
 layout(binding = 2) uniform sampler2DArray u_normal;  // tangent-space normal.xy
 layout(binding = 8) uniform sampler2DArray u_aux;     // ambient occlusion, height
+uniform float u_detail;                               // 0: one texture scale only (low presets)
 in vec3 v_world;
 in vec3 v_normal;
 layout(location = 0) out vec4 o_direct;
@@ -92,7 +93,7 @@ void main() {
   // two scales, rotated against each other, hide tiling
   vec2 uvA = xz / 3.7;
   vec2 uvB = vec2(xz.x * 0.8 - xz.y * 0.6, xz.x * 0.6 + xz.y * 0.8) / 11.3;
-  float mixAB = 0.5 + 0.3 * var2;
+  float mixAB = u_detail > 0.5 ? 0.5 + 0.3 * var2 : 0.0;
 
   vec3 albedo = vec3(0.0);
   float rough = 0.0, ao = 0.0, hsum = 0.0;
@@ -102,7 +103,8 @@ void main() {
   vec4 hw = vec4(0.0), aoL = vec4(1.0);
   for (int i = 0; i < 4; i++) {
     if (w[i] < 0.01) continue;
-    vec2 ah = mix(texture(u_aux, vec3(uvA, layers[i])).xy, texture(u_aux, vec3(uvB, layers[i])).xy, mixAB);
+    vec2 ah = texture(u_aux, vec3(uvA, layers[i])).xy;
+    if (mixAB > 0.0) ah = mix(ah, texture(u_aux, vec3(uvB, layers[i])).xy, mixAB);
     aoL[i] = ah.x;
     hw[i] = w[i] * (ah.y + 0.25);
   }
@@ -112,8 +114,12 @@ void main() {
   for (int i = 0; i < 4; i++) {
     if (hw[i] <= 0.0) continue;
     float k = hw[i] / hsumw;
-    vec4 a = mix(texture(u_albedo, vec3(uvA, layers[i])), texture(u_albedo, vec3(uvB, layers[i])), mixAB);
-    vec2 nm = mix(texture(u_normal, vec3(uvA, layers[i])).xy, texture(u_normal, vec3(uvB, layers[i])).xy, mixAB);
+    vec4 a = texture(u_albedo, vec3(uvA, layers[i]));
+    vec2 nm = texture(u_normal, vec3(uvA, layers[i])).xy;
+    if (mixAB > 0.0) {
+      a = mix(a, texture(u_albedo, vec3(uvB, layers[i])), mixAB);
+      nm = mix(nm, texture(u_normal, vec3(uvB, layers[i])).xy, mixAB);
+    }
     albedo += a.rgb * k;
     rough += a.a * k;
     ao += aoL[i] * k;
@@ -254,7 +260,7 @@ void TerrainRenderer::draw(RingBuffer& ring, const std::vector<Node>& nodes, Sha
 }
 
 void TerrainRenderer::drawMain(RingBuffer& ring, float alt) {
-    main_->use();
+    main_->use().setFloat("u_detail", detail ? 1.0f : 0.0f);
     materials_.albedo.bind(1);
     materials_.normal.bind(2);
     materials_.aux.bind(8);

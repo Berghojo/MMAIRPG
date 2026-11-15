@@ -21,8 +21,9 @@ struct GameOptions {
     bool profile = false;
     /** Directory with the textures baked by mm_texbake; empty or missing -> generated at runtime. */
     std::string assetDir;
-    /** Drop this many of the largest texture mips (each halves resolution and memory; low-end preset). */
-    int textureSkipMips = 0;
+    /** Drop this many of the largest texture mips (each halves resolution and memory); -1 = from the preset. */
+    int textureSkipMips = -1;
+    mm::Quality quality = mm::Quality::High;
 };
 
 /** Client: input -> simulation -> animation -> renderer -> HUD. */

@@ -36,18 +36,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     atmosphere_ = std::make_unique<Atmosphere>();
     ring_ = std::make_unique<RingBuffer>(8u << 20, 3);
 
-    // cascaded shadow map: one depth array, one framebuffer per layer
-    TextureDesc sd;
-    sd.width = sd.height = SHADOW_SIZE;
-    sd.layers = CASCADES;
-    sd.format = gl::DEPTH_COMPONENT32F;
-    sd.shadowCompare = true;
-    shadowMap_ = GpuTexture(sd);
-    for (int i = 0; i < CASCADES; ++i) {
-        shadowFbo_[size_t(i)] = std::make_unique<FrameTarget>();
-        shadowFbo_[size_t(i)]->attachDepth(shadowMap_, i);
-        shadowFbo_[size_t(i)]->setDrawBuffer(false);
-    }
+    createShadowMap(settings.shadowSize);
 
     using namespace shaders;
     resolve_ = std::make_unique<Shader>(FULLSCREEN_VS, RESOLVE_FS, "resolve");
@@ -127,6 +116,23 @@ Renderer::~Renderer() {
     gl::DeleteBuffers(1, &quad_);
 }
 
+// cascaded shadow map: one depth array, one framebuffer per layer
+void Renderer::createShadowMap(int size) {
+    shadowSize_ = std::clamp(size, 256, 8192);
+    TextureDesc sd;
+    sd.width = sd.height = shadowSize_;
+    sd.layers = CASCADES;
+    sd.format = gl::DEPTH_COMPONENT32F;
+    sd.shadowCompare = true;
+    shadowMap_ = GpuTexture(sd);
+    for (int i = 0; i < CASCADES; ++i) {
+        shadowFbo_[size_t(i)] = std::make_unique<FrameTarget>();
+        shadowFbo_[size_t(i)]->attachDepth(shadowMap_, i);
+        shadowFbo_[size_t(i)]->setDrawBuffer(false);
+    }
+    forceCascades_ = true;
+}
+
 void Renderer::createTargets(int w, int h) {
     width_ = w;
     height_ = h;
@@ -184,9 +190,12 @@ void Renderer::computeCascades(const Camera& cam, Vec3 sunDir) {
     const bool sunMoved = dot(sunDir, lastLightDir_) < 0.99995f;  // re-render everything after big sun steps
     if (sunMoved) lastLightDir_ = sunDir;
     stats_.cascadesUpdated = 0;
+    const int active = std::clamp(settings.shadowCascades, 1, CASCADES);
+    if (active != activeCascades_) forceCascades_ = true;
+    activeCascades_ = active;
     float start = n;
-    for (int i = 0; i < CASCADES; ++i) {
-        const float k = float(i + 1) / CASCADES;
+    for (int i = 0; i < active; ++i) {
+        const float k = float(i + 1) / float(active);
         const float end = 0.78f * n * std::pow(f / n, k) + 0.22f * (n + (f - n) * k);
         const bool due = forceCascades_ || sunMoved || i < 2 || (i == 2 && frame_ % 2 == 0) || (i == 3 && frame_ % 4 == 1);
         const float s0 = start;
@@ -212,14 +221,20 @@ void Renderer::computeCascades(const Camera& cam, Vec3 sunDir) {
         Mat4 m = Mat4::orthoZO(-radius, radius, -radius, radius, 0.0f, back + radius);
         m = m * lv;
         const Vec4 o = m * Vec4{0, 0, 0, 1};
-        const float half = SHADOW_SIZE / 2.0f;
+        const float half = float(shadowSize_) / 2.0f;
         m(0, 3) += (std::round(o.x * half) - o.x * half) / half;
         m(1, 3) += (std::round(o.y * half) - o.y * half) / half;
         cascadeMat_[size_t(i)] = m;
         cascadeEnd_[size_t(i)] = end;
-        cascadeTexel_[size_t(i)] = 2 * radius / SHADOW_SIZE;
+        cascadeTexel_[size_t(i)] = 2 * radius / float(shadowSize_);
         cascadeFrustum_[size_t(i)] = Frustum::fromMatrix(m);
         stats_.cascadesUpdated |= 1 << i;
+    }
+    // unused cascades collapse onto the last active one, so the shader never selects them
+    for (int i = active; i < CASCADES; ++i) {
+        cascadeEnd_[size_t(i)] = cascadeEnd_[size_t(active - 1)];
+        cascadeMat_[size_t(i)] = cascadeMat_[size_t(active - 1)];
+        cascadeTexel_[size_t(i)] = cascadeTexel_[size_t(active - 1)];
     }
     forceCascades_ = false;
 }
@@ -231,11 +246,22 @@ void Renderer::drawFullscreen() {
 }
 
 void Renderer::render(Camera& cam, const Environment& env, float dt, const std::vector<DynamicInstance>& dynamic,
-                      const std::vector<Particle>& particles, int w, int h) {
+                      const std::vector<Particle>& particles, int outW, int outH) {
     cpu_.beginFrame();
     gpuStats.reset();
     timers_.beginFrame();
     ++frame_;
+    // everything up to the final pass runs at the internal resolution
+    const float scale = std::clamp(settings.renderScale, 0.25f, 1.0f);
+    const int w = std::max(16, int(std::lround(float(outW) * scale))), h = std::max(16, int(std::lround(float(outH) * scale)));
+    if (settings.shadowSize != shadowSize_) createShadowMap(settings.shadowSize);
+    grass_->radius = settings.grassRadius;
+    grass_->nearRadius = settings.grassNearRadius;
+    grass_->cell = settings.grassCell;
+    terrain_->detail = settings.terrainDetail;
+    vegetation_->lodScale = settings.vegetationLod;
+    vegetation_->distanceScale = settings.vegetationDistance;
+    vegetation_->shadowLod1 = settings.vegetationShadowLod1;
     if (w != width_ || h != height_) {
         createTargets(w, h);
         forceCascades_ = true;
@@ -373,11 +399,11 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         vegMaterials_.albedo.bind(3);
         for (int i = 0; i < CASCADES; ++i) {
             if (!(stats_.cascadesUpdated & (1 << i))) continue;
-            shadowFbo_[size_t(i)]->bind(SHADOW_SIZE, SHADOW_SIZE);
+            shadowFbo_[size_t(i)]->bind(shadowSize_, shadowSize_);
             shadowFbo_[size_t(i)]->clearDepth(1.0f);
             const float* lm = cascadeMat_[size_t(i)].data();
             terrain_->drawShadow(*ring_, cascadeFrustum_[size_t(i)], cascadeMat_[size_t(i)], camAlt);
-            if (settings.vegetation) {
+            if (settings.vegetation && i < settings.vegetationShadowCascades) {
                 vegShadow_->use().setMat4("u_lightViewProj", lm);
                 vegetation_->draw(i + 1);
             }
@@ -523,7 +549,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         drawFullscreen();
 
         gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
-        gl::Viewport(0, 0, w, h);
+        gl::Viewport(0, 0, outW, outH);
         ldr_.bind(0);
         fxaa_->use().setInt("u_enabled", settings.fxaa ? 1 : 0);
         drawFullscreen();
@@ -536,6 +562,71 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     stats_.vegetationInstances = vegetation_->instanceCount();
     stats_.vegetationCells = vegetation_->cellCount();
     cpu_.endFrame();
+}
+
+const char* qualityName(Quality q) {
+    switch (q) {
+        case Quality::Potato: return "potato";
+        case Quality::Low: return "low";
+        case Quality::Medium: return "medium";
+        case Quality::High: return "high";
+        case Quality::Ultra: return "ultra";
+    }
+    return "high";
+}
+
+bool parseQuality(const std::string& s, Quality& q) {
+    for (Quality c : {Quality::Potato, Quality::Low, Quality::Medium, Quality::High, Quality::Ultra})
+        if (s == qualityName(c)) {
+            q = c;
+            return true;
+        }
+    return false;
+}
+
+RenderSettings RenderSettings::preset(Quality q) {
+    RenderSettings s;  // defaults = High
+    switch (q) {
+        case Quality::Potato:
+            s.renderScale = 0.5f;
+            s.shadowCascades = 2;
+            s.shadowSize = 1024;
+            s.vegetationShadowCascades = 1;
+            s.shadowDistance = 70.0f;
+            s.ssao = false;
+            s.bloom = false;
+            s.terrainDetail = false;
+            s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
+            s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
+            s.textureSkipMips = 1;
+            break;
+        case Quality::Low:
+            s.renderScale = 0.67f;
+            s.shadowCascades = 3;
+            s.shadowSize = 1024;
+            s.vegetationShadowCascades = 2;
+            s.shadowDistance = 120.0f;
+            s.ssao = false;
+            s.terrainDetail = false;
+            s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
+            s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
+            s.textureSkipMips = 1;
+            break;
+        case Quality::Medium:
+            s.renderScale = 0.85f;
+            s.shadowSize = 1536;
+            s.vegetationShadowCascades = 3;
+            s.shadowDistance = 180.0f;
+            s.grassRadius = 30.0f, s.grassNearRadius = 10.0f, s.grassCell = 0.17f;
+            s.vegetationLod = 0.8f, s.vegetationShadowLod1 = true;
+            break;
+        case Quality::High: break;
+        case Quality::Ultra:
+            s.shadowSize = 4096;
+            s.shadowDistance = 300.0f;
+            break;
+    }
+    return s;
 }
 
 }  // namespace mm

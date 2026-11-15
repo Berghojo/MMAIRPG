@@ -32,6 +32,8 @@ public:
     size_t nodeCount() const { return nodes_.size(); }
     /** Shadow casters are selected around the camera without view-frustum culling. */
     float shadowRange = 320.0f;
+    /** Sample the planar layers at a second rotated scale (hides tiling; doubles the texture fetches). */
+    bool detail = true;
     const MaterialArrays& materials() const { return materials_; }
     float range(int lod) const { return ranges_[size_t(lod)]; }
 

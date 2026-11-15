@@ -52,6 +52,9 @@ public:
     static constexpr int SLOTS_PER_CELL = 320;
     static constexpr int MAX_VIEWS = 5;
     static constexpr uint32_t CAPACITY = 12288;  // per (view, type, lod)
+    /** Quality knobs: LOD switch distance and view distance multipliers, LOD1 for shadow casters. */
+    float lodScale = 1.0f, distanceScale = 1.0f;
+    bool shadowLod1 = false;
 
     VegetationSystem(JobSystem& jobs, const Heightfield& hf, const MeshPool& pool, std::vector<VegetationType> types,
                      std::vector<PlacementRule> rules);

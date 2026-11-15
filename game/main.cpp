@@ -49,6 +49,7 @@ void usage() {
         "  --no-vsync                VSync aus (Benchmark)\n"
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
+        "  --quality <stufe>         potato|low|medium|high|ultra (Standard high; potato/low fuer iGPUs)\n"
         "  --tex-skip <n>            groesste n Textur-Mips weglassen (je halbe Aufloesung, schwache GPUs)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
@@ -89,6 +90,12 @@ Args parse(int argc, char** argv) {
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
         else if (k == "--assets") a.assets = val();
+        else if (k == "--quality") {
+            if (!mm::parseQuality(val(), a.game.quality)) {
+                usage();
+                std::exit(2);
+            }
+        }
         else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
         else {
             usage();

@@ -21,6 +21,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The smoke test proves shaders compile, not that the image is right. After renderer/shader changes,
   look at frames: `/screenshot` skill or `tools/screenshots.sh <dir>` (5 fixed scenes + GPU pass
   timings), comparing before/after. GPU timings via the D3D12 translation layer are indicative only.
+- Performance: `tools/bench.sh` (presets x scenes, GPU ms). The low-end target is Potato <= 16.7 ms
+  at 720p on the integrated GPU (`MM_GPU=AMD tools/bench.sh`); check it after renderer changes.
+- Materials: recipes in game/content/materials.cpp are baked by mm_texbake; inspect them with
+  `build-check/mm_texbake --out <dir> --preview` (PNG previews) before judging them in-game.
 
 ## Layout and boundaries
 

@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "engine/core/jobs.hpp"
@@ -44,10 +45,29 @@ struct Particle {
     bool additive = false;
 };
 
+enum class Quality { Potato, Low, Medium, High, Ultra };
+const char* qualityName(Quality q);
+bool parseQuality(const std::string& s, Quality& q);
+
 struct RenderSettings {
     bool shadows = true, ssao = true, bloom = true, fxaa = true, grass = true, vegetation = true;
     float shadowDistance = 220.0f;
     float exposureBias = 1.0f;
+    /** Internal resolution relative to the window; the final FXAA pass upscales bilinearly. */
+    float renderScale = 1.0f;
+    int shadowCascades = 4;            // 1..4, spread over shadowDistance
+    int shadowSize = 2048;             // texels per cascade
+    int vegetationShadowCascades = 4;  // trees and bushes cast shadows into the nearest N cascades only
+    bool terrainDetail = true;         // second, rotated texture scale on the terrain against tiling
+    float vegetationLod = 1.0f;        // multiplies the LOD0 -> LOD1 switch distance
+    float vegetationDistance = 1.0f;   // multiplies the view distance of trees and bushes
+    bool vegetationShadowLod1 = false; // shadow casters always use the cheap LOD
+    float grassRadius = 38.0f, grassNearRadius = 12.0f, grassCell = 0.15f;
+    /** Texture mips to drop at load time (applied by the game, not the renderer). */
+    int textureSkipMips = 0;
+
+    /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
+    static RenderSettings preset(Quality q);
 };
 
 struct RenderStats {
@@ -59,7 +79,6 @@ struct RenderStats {
 class Renderer {
 public:
     static constexpr int CASCADES = 4;
-    static constexpr int SHADOW_SIZE = 2048;
 
     Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials, MaterialArrays vegetationMaterials,
              std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
@@ -89,6 +108,7 @@ private:
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
     };
     void createTargets(int w, int h);
+    void createShadowMap(int size);
     void computeCascades(const Camera& cam, Vec3 sunDir);
     void drawFullscreen();
 
@@ -114,6 +134,7 @@ private:
     uint64_t frame_ = 0;
 
     int width_ = 0, height_ = 0;
+    int shadowSize_ = 0, activeCascades_ = 0;
     GpuTexture direct_, ambient_, depth_, depthCopy_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
     std::vector<GpuTexture> bloom_;
     std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
