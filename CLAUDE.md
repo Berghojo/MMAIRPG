@@ -21,8 +21,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The smoke test proves shaders compile, not that the image is right. After renderer/shader changes,
   look at frames: `/screenshot` skill or `tools/screenshots.sh <dir>` (5 fixed scenes + GPU pass
   timings), comparing before/after. GPU timings via the D3D12 translation layer are indicative only.
-- Performance: `tools/bench.sh` (presets x scenes, GPU ms). The low-end target is Potato <= 16.7 ms
-  at 720p on the integrated GPU (`MM_GPU=AMD tools/bench.sh`); check it after renderer changes.
+- Performance: `tools/bench.sh` (presets x scenes, GPU ms). Minimum spec is an **RTX 2060** at the
+  lowest preset (1080p, 60 fps). Proxy on the dev box: `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato`
+  on the RTX 4070 Super <= ~7 ms GPU (the 4070 Super is roughly 2.4x a 2060). Optimize on the GPU
+  rather than the CPU: per-frame work belongs in shaders/compute (GPU-driven culling, skinning, MDI);
+  the CPU budget (sim, networking) is the scarce one. Check the bench after renderer changes.
 - Materials: recipes in game/content/materials.cpp are baked by mm_texbake; inspect them with
   `build-check/mm_texbake --out <dir> --preview` (PNG previews) before judging them in-game.
 
