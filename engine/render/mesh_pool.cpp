@@ -9,6 +9,8 @@ MeshHandle MeshPool::add(const MeshData& m) {
     h.baseVertex = int32_t(vertices_.size());
     m.bounds(h.center, h.radius);
     vertices_.insert(vertices_.end(), m.vertices.begin(), m.vertices.end());
+    if (m.skin.size() == m.vertices.size()) skin_.insert(skin_.end(), m.skin.begin(), m.skin.end());
+    else skin_.resize(vertices_.size());
     indices_.insert(indices_.end(), m.indices.begin(), m.indices.end());
     return h;
 }
@@ -29,6 +31,8 @@ void setupMeshVertexFormat(gl::GLuint vao) {
 void MeshPool::upload() {
     vbo_ = Buffer(vertices_.size() * sizeof(MeshVertex), vertices_.data(), 0);
     ibo_ = Buffer(indices_.size() * 4, indices_.data(), 0);
+    if (skin_.empty()) skin_.resize(1);
+    skinVbo_ = Buffer(skin_.size() * sizeof(SkinInfluence), skin_.data(), 0);
     gl::CreateVertexArrays(1, &vao_);
     gl::VertexArrayVertexBuffer(vao_, 0, vbo_.id(), 0, sizeof(MeshVertex));
     gl::VertexArrayElementBuffer(vao_, ibo_.id());

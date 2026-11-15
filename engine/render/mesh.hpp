@@ -29,10 +29,19 @@ inline uint32_t packNormal(Vec3 n) {
     return c(n.x) | (c(n.y) << 10) | (c(n.z) << 20);
 }
 
+/** Up to four bone influences of a skinned vertex (weights in 1/255, summing to 255). */
+struct SkinInfluence {
+    uint8_t bone[4] = {0, 0, 0, 0};
+    uint8_t weight[4] = {0, 0, 0, 0};
+};
+static_assert(sizeof(SkinInfluence) == 8);
+
 /** CPU mesh under construction. */
 struct MeshData {
     std::vector<MeshVertex> vertices;
     std::vector<uint32_t> indices;
+    /** Empty for rigid meshes, otherwise one entry per vertex. */
+    std::vector<SkinInfluence> skin;
 
     uint32_t vertex(Vec3 p, Vec3 n, float u, float v, uint8_t layer = 0, uint8_t flags = 0, float wind = 0, float ao = 1) {
         MeshVertex mv{};
@@ -74,12 +83,15 @@ public:
     gl::GLuint vao() const { return vao_; }
     gl::GLuint vbo() const { return vbo_.id(); }
     gl::GLuint ibo() const { return ibo_.id(); }
+    /** Second vertex stream with the SkinInfluence of every vertex (same indexing as vbo()). */
+    gl::GLuint skinVbo() const { return skinVbo_.id(); }
     ~MeshPool();
 
 private:
     std::vector<MeshVertex> vertices_;
     std::vector<uint32_t> indices_;
-    Buffer vbo_, ibo_;
+    std::vector<SkinInfluence> skin_;  // parallel to vertices_ (zero for rigid meshes)
+    Buffer vbo_, ibo_, skinVbo_;
     gl::GLuint vao_ = 0;
 };
 

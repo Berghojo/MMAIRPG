@@ -1,5 +1,6 @@
 #include <memory>
 #include "engine/net/interpolation.hpp"
+#include "game/content/characters.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
@@ -353,4 +354,84 @@ TEST("Instanz: Wipe setzt Gruppe an den Eingang und den Boss zurueck") {
     const Vec3 p = f.sim->player().anim.pos;
     CHECK(f.sim->player().alive() && length(Vec2{p.x - f.layout.entrance.x, p.z - f.layout.entrance.y}) < 3.0f);
     // (deaths are counted in the damage path; this test kills the party directly)
+}
+
+namespace {
+const std::vector<game::CharacterModel>& allCharacters() {
+    static const std::vector<game::CharacterModel> models = [] {
+        std::vector<game::CharacterModel> v;
+        for (int a = 0; a < int(game::Archetype::Count); ++a) v.push_back(game::buildCharacter(game::Archetype(a)));
+        return v;
+    }();
+    return models;
+}
+}  // namespace
+
+TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
+    const size_t bones = game::humanoidRig().skel.size();
+    for (int a = 0; a < int(game::Archetype::Count); ++a) {
+        const game::CharacterModel& m = allCharacters()[size_t(a)];
+        CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);  // every character shows a face
+        CHECK(m.lods[0].triangles() < 70000);
+        CHECK(m.lods[1].triangles() < m.lods[0].triangles() / 3);
+        CHECK(m.lods[2].triangles() < m.lods[1].triangles() / 2);
+        CHECK(m.lods[2].triangles() > 500);  // still a figure, not a few blobs
+        CHECK(!m.rigid.empty());                                    // and carries a weapon
+        for (const game::CharacterLod& lod : m.lods)
+            for (const MeshData& md : lod.slots) {
+                CHECK_EQ(md.skin.size(), md.vertices.size());
+                for (uint32_t i : md.indices) CHECK(i < md.vertices.size());
+                for (const SkinInfluence& s : md.skin) {
+                    int sum = 0;
+                    for (int k = 0; k < 4; ++k) {
+                        sum += s.weight[k];
+                        CHECK(s.bone[k] < bones);
+                    }
+                    CHECK_EQ(sum, 255);
+                }
+            }
+    }
+}
+
+TEST("Figuren: Kopf folgt dem Kopfknochen, Haende der Hand") {
+    const game::HumanoidRig& r = game::humanoidRig();
+    const auto& bind = game::characterBindPose();
+    const game::CharacterLod& lod = allCharacters()[size_t(game::Archetype::Draugr)].lods[0];
+    // forehead, crown and fist (whichever layer is outermost there) must follow their bone alone
+    const Vec3 crown = bind[size_t(r.head)].transformPoint({0, 0.17f, 0.02f});
+    const Vec3 fist = bind[size_t(r.hand[1])].transformPoint({0, -0.075f, 0.006f});  // fist centre, 7.5 cm from the wrist
+    int checkedHead = 0, checkedHand = 0;
+    for (const MeshData& md : lod.slots)
+        for (size_t i = 0; i < md.vertices.size(); ++i) {
+            const Vec3 p{md.vertices[i].px, md.vertices[i].py, md.vertices[i].pz};
+            const SkinInfluence& s = md.skin[i];
+            if (length(p - crown) < 0.06f) {
+                CHECK_EQ(int(s.bone[0]), r.head);
+                CHECK(s.weight[0] > 200);
+                ++checkedHead;
+            }
+            if (length(p - fist) < 0.05f) {
+                CHECK_EQ(int(s.bone[0]), r.hand[1]);
+                ++checkedHand;
+            }
+        }
+    CHECK(checkedHead > 50);
+    CHECK(checkedHand > 10);
+}
+
+TEST("Figuren: Bindepose-Skinning ist die Identitaet, Generierung deterministisch") {
+    const auto& bind = game::characterBindPose();
+    const auto& inv = game::characterInverseBind();
+    for (size_t i = 0; i < bind.size(); ++i) {
+        const Vec3 p = (bind[i] * inv[i]).transformPoint({0.3f, 1.2f, -0.4f});
+        CHECK_NEAR(p.x, 0.3, 1e-4);
+        CHECK_NEAR(p.y, 1.2, 1e-4);
+        CHECK_NEAR(p.z, -0.4, 1e-4);
+    }
+    const game::CharacterModel again = game::buildCharacter(game::Archetype::Hero);
+    const game::CharacterModel& first = allCharacters()[size_t(game::Archetype::Hero)];
+    for (int s = 0; s < game::SLOT_COUNT; ++s) {
+        CHECK_EQ(again.lods[0].slots[size_t(s)].vertices.size(), first.lods[0].slots[size_t(s)].vertices.size());
+        CHECK(again.lods[0].slots[size_t(s)].indices == first.lods[0].slots[size_t(s)].indices);
+    }
 }

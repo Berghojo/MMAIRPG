@@ -21,6 +21,11 @@ void MeshData::append(const MeshData& o, const Mat4& xf) {
         vertices.push_back(v);
     }
     for (uint32_t i : o.indices) indices.push_back(base + i);
+    if (!o.skin.empty() || !skin.empty()) {
+        skin.resize(base);
+        if (o.skin.size() == o.vertices.size()) skin.insert(skin.end(), o.skin.begin(), o.skin.end());
+        else skin.resize(vertices.size());
+    }
 }
 
 void MeshData::bounds(Vec3& center, float& radius) const {

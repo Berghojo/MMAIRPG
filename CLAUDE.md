@@ -66,6 +66,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   instance half: party AI, packs, boss, telegraphs, keystone). Anything spawning actors may reallocate
   `actors_`: never hold `Actor&` across a spawn (index loops, re-`find()` by id).
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
+- Characters are sculpted in `game/content/characters.cpp` (SDF shapes in head/bone-local metres, A-pose
+  bind). Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5`
+  (face); the Potato bench's dungeon/boss scenes show their cost.
 
 ## Agentic workflow
 

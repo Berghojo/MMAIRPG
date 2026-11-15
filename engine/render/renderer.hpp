@@ -33,8 +33,10 @@ struct DynamicInstance {
     float roughness = 0.6f;
     float metallic = 0;
     float emissive = 0;
-    int material = 0;  // 0 plain, 1 cloth, 2 metal, 3 leather, 4 skin
+    int material = 0;  // 0 plain, 1 cloth, 2 metal, 3 leather, 4 skin, 5+ stone/fx, 9 hair
     float seed = 0;
+    /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
+    int boneBase = -1;
 };
 
 /** A telegraph on the ground: shape outline + a fill that grows with `progress` (0..1). */
@@ -102,6 +104,8 @@ public:
     Vec3 focus;
     /** Ground telegraphs drawn this frame (filled by the game before render()). */
     std::vector<GroundMarker> markers;
+    /** Skinning matrices (animated world * inverse bind) of this frame, see DynamicInstance::boneBase. */
+    std::vector<Mat4> bones;
 
     RenderSettings settings;
     GpuTimers& gpuTimers() { return timers_; }

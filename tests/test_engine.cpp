@@ -1,10 +1,12 @@
 #include <atomic>
+#include <map>
 #include <cstdio>
 
 #include "engine/anim/skeleton.hpp"
 #include "engine/core/jobs.hpp"
 #include "engine/core/vecmath.hpp"
 #include "engine/core/rng.hpp"
+#include "engine/render/isosurface.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -261,4 +263,30 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
     // foliage coverage at a 16x smaller mip stays close to the full-resolution coverage
     const double c0 = meanAlpha(1, 0).second, c4 = meanAlpha(1, 2).second;
     CHECK(c0 > 0.05 && std::abs(c4 - c0) < 0.08);
+}
+
+TEST("Isoflaeche: Kugel geschlossen, Vertices auf der Flaeche, Dreiecke nach aussen") {
+    const Vec3 c{0.1f, -0.2f, 0.05f};
+    const float rad = 0.3f, cell = 0.03f;
+    const IsoMesh m = polygonize([&](Vec3 p) { return length(p - c) - rad; }, c - Vec3{0.4f, 0.4f, 0.4f}, c + Vec3{0.4f, 0.4f, 0.4f}, cell);
+    CHECK(m.positions.size() > 200);
+    CHECK_EQ(m.indices.size() % 3, size_t(0));
+    float worst = 0;
+    for (const Vec3& p : m.positions) worst = std::max(worst, std::abs(length(p - c) - rad));
+    CHECK(worst < cell * 0.05f);
+    for (size_t i = 0; i < m.positions.size(); ++i) CHECK(dot(m.normals[i], normalize(m.positions[i] - c)) > 0.99f);
+    int outward = 0;
+    std::map<std::pair<uint32_t, uint32_t>, int> edges;
+    for (size_t t = 0; t < m.indices.size(); t += 3) {
+        const Vec3 a = m.positions[m.indices[t]], b = m.positions[m.indices[t + 1]], d = m.positions[m.indices[t + 2]];
+        outward += dot(cross(b - a, d - a), (a + b + d) * (1.0f / 3) - c) > 0;
+        for (int e = 0; e < 3; ++e) {
+            const uint32_t i0 = m.indices[t + size_t(e)], i1 = m.indices[t + size_t((e + 1) % 3)];
+            edges[{std::min(i0, i1), std::max(i0, i1)}]++;
+        }
+    }
+    CHECK_EQ(size_t(outward), m.indices.size() / 3);
+    bool closed = true;
+    for (const auto& [e, n] : edges) closed = closed && n == 2;
+    CHECK(closed);
 }

@@ -60,11 +60,12 @@ SSAO/Bloom, Terrain-Detailebene, Texturauflösung. Gemessen auf einer integriert
 | medium | 26,6 ms | 38,5 ms | ≈27 ms |
 | high | 39,5 ms | 59,0 ms | 38,4 ms |
 
-In der Instanz (potato): Eingangshalle 13,3 ms, Bosskampf 14,2 ms. Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-skip <n>` überschreibt die Texturauflösung,
+In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnten Figuren). Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-skip <n>` überschreibt die Texturauflösung,
 `--assets <dir>` wählt andere gebackene Texturen. Unter WSL2 wählt `. tools/gpu-env.sh` die dedizierte GPU statt llvmpipe/iGPU.
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
+`--showcase all|0..6` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander.
 
 ## Engine-Architektur und Optimierungen
 
@@ -75,7 +76,11 @@ In der Instanz (potato): Eingangshalle 13,3 ms, Bosskampf 14,2 ms. Nachmessen: `
 - **Gras:** komplett auf der GPU erzeugt (Compute: Höhe, Hang, Waldanteil, Frustum-Culling) mit
   2 LOD-Stufen (nah 7 Halme × 5 Segmente, fern 3 Halme × 2 Segmente), Halme per Vertex Pulling
   ohne Mesh-Speicher.
-- **Figuren:** alle Rüstungsteile aller Figuren in einem Multi-Draw-Indirect pro Pass.
+- **Figuren:** beim Start aus Signed-Distance-Formen modelliert (Anatomie, Gesicht, Haare, geschichtete
+  Kleidung und Rüstung je Rolle), mit Surface Nets polygonisiert, per Quadric-Error-Metrik auf 3 LODs
+  vereinfacht (≈0,5 / 2,5 / 8 mm Abweichung), verdeckte Innenflächen entfernt, AO und Hautgewichte
+  gebacken (≈1,5 s für alle Typen parallel). GPU-Skinning (4 Einflüsse, Knochenpalette im SSBO);
+  alle Figuren in einem Multi-Draw-Indirect pro Pass.
 - **Terrain:** CDLOD-Quadtree (Strugar) – ein 33×33-Gitter instanziert, Geomorphing ohne Risse,
   Höhen/Normalen im Vertex-Shader → ein Draw Call für den ganzen Boden, kein Höhendaten-Streaming.
 - Gemessen (Software-Rasterizer im Container): **CPU-Anteil des Renderers ≈ 0,05 ms/Frame**,
@@ -134,5 +139,5 @@ Frühere Stände (2D-Tiles, Voxel-3D) liegen in der Git-Historie.
 - Fotorealistische Material-Rezepte (Streu-/Schichtaufbau statt Rauschen), Fantasy-Materialien.
 - Wald auf schwachen GPUs: Overdraw der Alpha-Test-Karten (Depth-Prepass oder Impostoren).
 - Modelle (glTF mit Skinning) anstelle der prozeduralen Figuren.
-- Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume, Mesh-LOD für Figuren.
+- Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume.
 - Netzwerk-Transport + Server auf Basis von `game/sim` (läuft bereits ohne GPU).

@@ -159,6 +159,10 @@ layout(location = 7) in vec4 i_m2;
 layout(location = 8) in vec4 i_m3;
 layout(location = 9) in vec4 i_albedoRough;
 layout(location = 10) in vec4 i_material;   // metal, emissive, type, seed
+layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), -, -, -
+layout(location = 12) in uvec4 a_bones;
+layout(location = 13) in vec4 a_weights;
+layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
 out vec3 v_normal;
@@ -169,6 +173,11 @@ flat out vec4 v_material;
 out float v_ao;
 void main() {
   mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
+  if (i_skin.x >= 0.0) {   // linear blend skinning
+    int b = int(i_skin.x + 0.5);
+    m = u_bones[b + int(a_bones.x)] * a_weights.x + u_bones[b + int(a_bones.y)] * a_weights.y +
+        u_bones[b + int(a_bones.z)] * a_weights.z + u_bones[b + int(a_bones.w)] * a_weights.w;
+  }
   vec4 p = m * vec4(a_pos, 1.0);
   v_world = p.xyz;
   v_normal = normalize(mat3(m) * a_normal.xyz);
@@ -211,10 +220,13 @@ void main() {
     s.albedo *= 0.82 + 0.18 * weave + 0.1 * fuzz;
     s.rough = clamp(s.rough + 0.1 * fuzz, 0.6, 1.0);
   } else if (type == 2) {   // brushed, scratched metal
-    float brushed = th_noised(vec2(q.x * 0.3, q.y * 12.0)).x;
+    // the brushing fades out before it aliases into bands (it is finer than a pixel beyond ~1 m)
+    vec2 bq = vec2(q.x * 0.3, q.y * 4.0);
+    float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(bq)));
+    float brushed = th_noised(bq).x * fine;
     float scratches = smoothstep(0.75, 0.95, th_noised(q.xz * 0.5 + q.y * 2.0).x);
-    s.rough = clamp(s.rough + brushed * 0.08 + scratches * 0.25, 0.08, 1.0);
-    s.albedo *= 0.9 + 0.1 * brushed - scratches * 0.15;
+    s.rough = clamp(s.rough + brushed * 0.06 + scratches * 0.2, 0.08, 1.0);
+    s.albedo *= 0.94 + 0.06 * brushed - scratches * 0.12;
   } else if (type == 3) {   // leather
     float grain = th_noised(q.xy * 1.3 + q.z).x;
     s.albedo *= 0.85 + 0.15 * grain;
@@ -222,6 +234,18 @@ void main() {
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
     s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
+  } else if (type == 9) {   // hair: fine streaks along the strands, clumps, a little sheen
+    float streak = th_noised(vec2((v_local.x + v_local.z) * 260.0, v_local.y * 12.0)).x;
+    float clump = th_noised(vec2((v_local.x - v_local.z) * 55.0, v_local.y * 4.0)).x;
+    s.albedo *= 0.72 + 0.28 * streak + 0.18 * clump;
+    s.rough = clamp(s.rough + 0.12 * streak, 0.25, 0.9);
+    s.translucency = 0.15;
+  } else if (type == 10) {  // eye: sclera, iris (albedo), pupil, wet cornea
+    float r = length(v_uv);
+    float iris = smoothstep(0.52, 0.45, r), pupil = smoothstep(0.21, 0.17, r);
+    vec3 irisCol = v_albedoRough.rgb * (0.55 + 0.6 * smoothstep(0.12, 0.48, r));
+    s.albedo = mix(vec3(0.42, 0.39, 0.36), irisCol, iris) * (1.0 - 0.95 * pupil);
+    s.rough = 0.06;
   } else if (type >= 5) {   // ruin stone: baked rock layer, world-space triplanar, cut into blocks
     vec3 bw = pow(abs(N), vec3(4.0));
     bw /= (bw.x + bw.y + bw.z);

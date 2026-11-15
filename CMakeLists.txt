@@ -33,6 +33,8 @@ add_library(mm_core STATIC
   engine/render/texgen.cpp
   engine/render/texcodec.cpp
   engine/render/mesh.cpp
+  engine/render/isosurface.cpp
+  engine/render/simplify.cpp
   engine/anim/skeleton.cpp
   engine/net/interpolation.cpp
 )
@@ -53,6 +55,7 @@ target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 # Game content + simulation (no GPU)
 add_library(mm_game_logic STATIC
   game/content/meshes.cpp
+  game/content/characters.cpp
   game/content/world_rules.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp

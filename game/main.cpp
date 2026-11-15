@@ -24,6 +24,7 @@ struct Args {
     float yaw = 0, pitch = 15, dist = 4.6f;
     bool noHud = false, vsync = true, debugGl = false, profiler = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
+    int showcase = -1;
     std::string assets;
 };
 
@@ -59,6 +60,7 @@ void usage() {
         "  --camera <yaw>,<pitch>,<abstand>\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss>  Kampfdemo / Instanz starten / Bosskampf\n"
+        "  --showcase <all|0..6>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss)\n"
         "  --no-hud");
 }
 
@@ -90,6 +92,10 @@ Args parse(int argc, char** argv) {
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--showcase") {
+            const std::string v = val();
+            a.showcase = v == "all" ? 7 : std::atoi(v.c_str());
+        }
         else if (k == "--assets") a.assets = val();
         else if (k == "--quality") {
             if (!mm::parseQuality(val(), a.game.quality)) {
@@ -129,6 +135,7 @@ int main(int argc, char** argv) {
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
         if (args.simulate == "combat") game.debugCombat(true);
+        game.showcase(args.showcase);
         if (args.simulate == "dungeon" || args.simulate == "boss") game.startDungeon(args.simulate == "boss");
 
         constexpr float STEP = 1.0f / 60.0f;

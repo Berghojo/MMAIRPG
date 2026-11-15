@@ -206,6 +206,7 @@ constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG
     X(void, VertexArrayElementBuffer, (GLuint vao, GLuint b))                                                                \
     X(void, EnableVertexArrayAttrib, (GLuint vao, GLuint index))                                                             \
     X(void, VertexArrayAttribFormat, (GLuint vao, GLuint index, GLint size, GLenum type, GLboolean norm, GLuint relOff))     \
+    X(void, VertexArrayAttribIFormat, (GLuint vao, GLuint index, GLint size, GLenum type, GLuint relOff))                    \
     X(void, VertexArrayAttribBinding, (GLuint vao, GLuint index, GLuint binding))                                            \
     X(void, VertexArrayBindingDivisor, (GLuint vao, GLuint binding, GLuint divisor))                                         \
     /* queries, sync, debug */                                                                                               \

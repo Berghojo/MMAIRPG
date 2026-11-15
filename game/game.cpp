@@ -15,8 +15,6 @@ namespace game {
 using namespace mm;
 
 namespace {
-enum Slot { SKIN = 0, CLOTH, LEATHER, METAL, EYES, TRIM };
-
 std::string fmt(const char* f, auto... args) {
     char buf[256];
     std::snprintf(buf, sizeof(buf), f, args...);
@@ -57,7 +55,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         t.collisionRadius = v.collisionRadius;
         types.push_back(t);
     }
-    buildCharacterParts();
+    buildCharacterModels();
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
@@ -86,40 +84,68 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const uint8_t w[4] = {255, 255, 255, 255};
     white_ = std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, w);
 
-    // looks (linear albedo)
-    hero_.slots[SKIN] = {srgb(0.78f, 0.6f, 0.5f), 0.5f, 0, 0, 4};
-    hero_.slots[CLOTH] = {srgb(0.16f, 0.2f, 0.3f), 0.85f, 0, 0, 1};
-    hero_.slots[LEATHER] = {srgb(0.3f, 0.2f, 0.13f), 0.6f, 0, 0, 3};
-    hero_.slots[METAL] = {srgb(0.78f, 0.78f, 0.8f), 0.28f, 1, 0, 2};
-    hero_.slots[EYES] = {srgb(0.1f, 0.08f, 0.06f), 0.3f, 0, 0, 0};
-    hero_.slots[TRIM] = {srgb(0.75f, 0.55f, 0.22f), 0.35f, 1, 0, 2};
-    draugr_.slots[SKIN] = {srgb(0.32f, 0.33f, 0.28f), 0.8f, 0, 0, 4};
-    draugr_.slots[CLOTH] = {srgb(0.18f, 0.16f, 0.13f), 0.95f, 0, 0, 1};
-    draugr_.slots[LEATHER] = {srgb(0.16f, 0.12f, 0.09f), 0.8f, 0, 0, 3};
-    draugr_.slots[METAL] = {srgb(0.36f, 0.27f, 0.2f), 0.7f, 0.6f, 0, 2};
-    draugr_.slots[EYES] = {srgb(0.45f, 0.75f, 1.0f), 0.3f, 0, 7.0f, 0};
-    draugr_.slots[TRIM] = {srgb(0.3f, 0.25f, 0.15f), 0.6f, 0.7f, 0, 2};
-    // companions: silhouettes stay humanoid, colours read their role at a glance
+    // looks (linear albedo). Grounded heroic fantasy: earthy bases, one saturated identity colour per
+    // character, metals that read as metal, glow reserved for magic.
+    auto slot = [](float r, float g, float b, float rough, float metal = 0, float emissive = 0, int type = 0) {
+        return Appearance::Slot{srgb(r, g, b), rough, metal, emissive, type};
+    };
+    hero_.slots[SKIN] = slot(0.72f, 0.52f, 0.41f, 0.5f, 0, 0, 4);
+    hero_.slots[CLOTH] = slot(0.15f, 0.21f, 0.38f, 0.85f, 0, 0, 1);     // indigo gambeson
+    hero_.slots[LEATHER] = slot(0.33f, 0.22f, 0.14f, 0.6f, 0, 0, 3);
+    hero_.slots[METAL] = slot(0.62f, 0.63f, 0.65f, 0.5f, 1, 0, 2);
+    hero_.slots[EYES] = slot(0.24f, 0.36f, 0.5f, 0.15f, 0, 0, 10);
+    hero_.slots[TRIM] = slot(0.85f, 0.64f, 0.3f, 0.32f, 1, 0, 2);      // brass
+    hero_.slots[HAIR] = slot(0.2f, 0.12f, 0.07f, 0.5f, 0, 0, 9);
     vanguard_ = hero_;
-    vanguard_.slots[CLOTH] = {srgb(0.42f, 0.12f, 0.1f), 0.85f, 0, 0, 1};
-    vanguard_.slots[METAL] = {srgb(0.55f, 0.57f, 0.6f), 0.35f, 1, 0, 2};
-    vanguard_.slots[SKIN] = {srgb(0.7f, 0.52f, 0.42f), 0.5f, 0, 0, 4};
+    vanguard_.slots[SKIN] = slot(0.78f, 0.58f, 0.48f, 0.5f, 0, 0, 4);
+    vanguard_.slots[CLOTH] = slot(0.52f, 0.09f, 0.07f, 0.85f, 0, 0, 1);  // crimson tabard
+    vanguard_.slots[LEATHER] = slot(0.2f, 0.15f, 0.11f, 0.65f, 0, 0, 3);
+    vanguard_.slots[METAL] = slot(0.6f, 0.62f, 0.66f, 0.46f, 1, 0, 2);
+    vanguard_.slots[EYES] = slot(0.3f, 0.45f, 0.38f, 0.15f, 0, 0, 10);
+    vanguard_.slots[HAIR] = slot(0.72f, 0.56f, 0.32f, 0.45f, 0, 0, 9);  // wheat blonde braid
     mender_ = hero_;
-    mender_.slots[CLOTH] = {srgb(0.78f, 0.76f, 0.68f), 0.9f, 0, 0, 1};
-    mender_.slots[METAL] = {srgb(0.62f, 0.66f, 0.55f), 0.45f, 0.6f, 0, 2};
-    mender_.slots[TRIM] = {srgb(0.3f, 0.75f, 0.45f), 0.4f, 0, 1.5f, 2};
+    mender_.slots[SKIN] = slot(0.8f, 0.61f, 0.51f, 0.5f, 0, 0, 4);
+    mender_.slots[CLOTH] = slot(0.82f, 0.79f, 0.7f, 0.9f, 0, 0, 1);    // undyed wool robe
+    mender_.slots[LEATHER] = slot(0.36f, 0.24f, 0.15f, 0.65f, 0, 0, 3);  // boots, ash-wood staff
+    mender_.slots[TRIM] = slot(0.35f, 0.85f, 0.5f, 0.4f, 0, 1.4f, 2);  // life-rune sash and staff crystal
+    mender_.slots[METAL] = slot(0.24f, 0.33f, 0.2f, 0.8f, 0, 0, 1);    // moss mantle (no armour)
+    mender_.slots[EYES] = slot(0.35f, 0.5f, 0.25f, 0.15f, 0, 0, 10);
+    mender_.slots[HAIR] = slot(0.45f, 0.17f, 0.07f, 0.45f, 0, 0, 9);   // auburn
     striker_ = hero_;
-    striker_.slots[CLOTH] = {srgb(0.1f, 0.1f, 0.11f), 0.9f, 0, 0, 1};
-    striker_.slots[METAL] = {srgb(0.3f, 0.28f, 0.27f), 0.3f, 1, 0, 2};
-    striker_.slots[TRIM] = {srgb(0.65f, 0.12f, 0.1f), 0.4f, 0.4f, 0, 2};
+    striker_.slots[SKIN] = slot(0.62f, 0.43f, 0.32f, 0.5f, 0, 0, 4);
+    striker_.slots[CLOTH] = slot(0.34f, 0.08f, 0.07f, 0.9f, 0, 0, 1);  // oxblood hood
+    striker_.slots[LEATHER] = slot(0.12f, 0.11f, 0.1f, 0.55f, 0, 0, 3); // blackened leather
+    striker_.slots[METAL] = slot(0.3f, 0.28f, 0.27f, 0.3f, 1, 0, 2);
+    striker_.slots[HAIR] = slot(0.36f, 0.15f, 0.06f, 0.55f, 0, 0, 9);    // ginger beard
+    draugr_.slots[SKIN] = slot(0.36f, 0.38f, 0.33f, 0.75f, 0, 0, 4);
+    draugr_.slots[CLOTH] = slot(0.22f, 0.19f, 0.15f, 0.95f, 0, 0, 1);
+    draugr_.slots[LEATHER] = slot(0.17f, 0.13f, 0.1f, 0.8f, 0, 0, 3);
+    draugr_.slots[METAL] = slot(0.4f, 0.28f, 0.19f, 0.72f, 0.55f, 0, 2);  // rust
+    draugr_.slots[EYES] = slot(0.45f, 0.75f, 1.0f, 0.3f, 0, 7.0f, 0);
+    draugr_.slots[TRIM] = slot(0.3f, 0.25f, 0.15f, 0.6f, 0.7f, 0, 2);
+    draugr_.slots[HAIR] = slot(0.3f, 0.3f, 0.28f, 0.8f, 0, 0, 9);
     brute_ = draugr_;
-    brute_.slots[METAL] = {srgb(0.22f, 0.2f, 0.19f), 0.75f, 0.8f, 0, 2};
-    brute_.slots[EYES] = {srgb(1.0f, 0.45f, 0.15f), 0.3f, 0, 9.0f, 0};
+    brute_.slots[SKIN] = slot(0.3f, 0.31f, 0.3f, 0.7f, 0, 0, 4);
+    brute_.slots[METAL] = slot(0.24f, 0.21f, 0.2f, 0.7f, 0.85f, 0, 2);
+    brute_.slots[EYES] = slot(1.0f, 0.45f, 0.15f, 0.3f, 0, 9.0f, 0);
     boss_ = draugr_;
-    boss_.slots[CLOTH] = {srgb(0.12f, 0.1f, 0.16f), 0.9f, 0, 0, 1};
-    boss_.slots[METAL] = {srgb(0.35f, 0.4f, 0.45f), 0.35f, 1, 0, 2};
-    boss_.slots[TRIM] = {srgb(0.3f, 0.85f, 1.0f), 0.3f, 0, 3.0f, 2};
-    boss_.slots[EYES] = {srgb(0.4f, 0.9f, 1.0f), 0.3f, 0, 14.0f, 0};
+    boss_.slots[SKIN] = slot(0.6f, 0.62f, 0.66f, 0.55f, 0, 0, 4);
+    boss_.slots[CLOTH] = slot(0.13f, 0.09f, 0.2f, 0.85f, 0, 0, 1);    // midnight violet
+    boss_.slots[METAL] = slot(0.36f, 0.41f, 0.47f, 0.45f, 1, 0, 2);
+    boss_.slots[TRIM] = slot(0.3f, 0.85f, 1.0f, 0.3f, 0, 2.6f, 2);     // rune light
+    boss_.slots[EYES] = slot(0.4f, 0.9f, 1.0f, 0.3f, 0, 14.0f, 0);
+    boss_.slots[HAIR] = slot(0.86f, 0.87f, 0.9f, 0.45f, 0, 0, 9);
+}
+
+Archetype Game::archetypeOf(const Actor& a) {
+    switch (a.role) {
+        case Role::Vanguard: return Archetype::Vanguard;
+        case Role::Mender: return Archetype::Mender;
+        case Role::Striker: return Archetype::Striker;
+        case Role::Hero: return Archetype::Hero;
+        default: break;
+    }
+    return a.kind == EnemyKind::Boss ? Archetype::Boss : a.kind == EnemyKind::Brute ? Archetype::Brute : Archetype::Draugr;
 }
 
 const Game::Appearance& Game::lookOf(const Actor& a) const {
@@ -155,51 +181,20 @@ void Game::startDungeon(bool atBoss) {
 
 Game::~Game() = default;
 
-void Game::buildCharacterParts() {
-    const HumanoidRig& r = humanoidRig();
-    MeshPool& p = *meshes_;
-    auto add = [&](int bone, const MeshData& m, Mat4 local, int slot) { parts_.push_back({bone, p.add(m), local, slot}); };
-    auto T = [](float x, float y, float z) { return Mat4::translate({x, y, z}); };
-    const Mat4 up = Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI));  // limb pointing up
-
-    // head + helmet
-    add(r.head, makeBlob({0.092f, 0.112f, 0.102f}, 0.95f, 20), T(0, 0.1f, 0.012f), SKIN);
-    add(r.head, makeBlob({0.12f, 0.1f, 0.128f}, 0.72f, 20), T(0, 0.155f, -0.005f), METAL);
-    add(r.head, makeBlob({0.124f, 0.02f, 0.132f}, 0.6f, 16), T(0, 0.1f, -0.005f), TRIM);
-    add(r.head, makeBlob({0.012f, 0.055f, 0.014f}, 0.8f, 8), T(0, 0.085f, 0.122f), METAL);
-    for (float sx : {0.034f, -0.034f}) add(r.head, makeBlob({0.013f, 0.009f, 0.006f}, 1.0f, 8), T(sx, 0.105f, 0.104f), EYES);
-    add(r.neck, makeLimb(0.05f, 0.055f, 0.1f, 10), up, CLOTH);
-    // torso
-    add(r.chest, makeBlob({0.19f, 0.2f, 0.125f}, 0.7f, 20), T(0, 0.08f, 0), CLOTH);
-    add(r.chest, makeBlob({0.2f, 0.165f, 0.137f}, 0.5f, 20), T(0, 0.1f, 0.012f), METAL);
-    add(r.chest, makeBlob({0.205f, 0.02f, 0.14f}, 0.5f, 16), T(0, -0.05f, 0.012f), TRIM);
-    add(r.spine, makeBlob({0.165f, 0.13f, 0.112f}, 0.8f, 16), T(0, 0.03f, 0), CLOTH);
-    add(r.spine, makeCylinder(0.172f, 0.07f, 20), T(0, -0.11f, 0), LEATHER);
-    add(r.spine, makeBlob({0.035f, 0.028f, 0.012f}, 0.6f, 8), T(0, -0.075f, 0.172f), TRIM);
-    add(r.pelvis, makeBlob({0.17f, 0.11f, 0.115f}, 0.8f, 16), T(0, -0.03f, 0), CLOTH);
-    add(r.pelvis, makeBlob({0.13f, 0.22f, 0.022f}, 0.45f, 12), T(0, -0.22f, 0.105f), CLOTH);
-    add(r.pelvis, makeBlob({0.15f, 0.22f, 0.022f}, 0.45f, 12), T(0, -0.22f, -0.11f), CLOTH);
-    // arms
-    for (int s = 0; s < 2; ++s) {
-        const float sx = s == 0 ? 1.0f : -1.0f;
-        add(r.upperArm[size_t(s)], makeBlob({0.11f, 0.08f, 0.105f}, 0.7f, 16), T(0.02f * sx, 0.0f, 0), METAL);
-        add(r.upperArm[size_t(s)], makeLimb(0.058f, 0.047f, 0.29f), Mat4{}, CLOTH);
-        add(r.foreArm[size_t(s)], makeLimb(0.05f, 0.043f, 0.26f), Mat4{}, LEATHER);
-        add(r.foreArm[size_t(s)], makeBlob({0.054f, 0.09f, 0.054f}, 0.8f, 12), T(0, -0.15f, 0), METAL);
-        add(r.hand[size_t(s)], makeBlob({0.042f, 0.052f, 0.03f}, 0.9f, 12), T(0, -0.05f, 0), LEATHER);
-        // legs
-        add(r.thigh[size_t(s)], makeLimb(0.088f, 0.062f, 0.44f), Mat4{}, CLOTH);
-        add(r.shin[size_t(s)], makeLimb(0.062f, 0.05f, 0.43f), Mat4{}, LEATHER);
-        add(r.shin[size_t(s)], makeBlob({0.05f, 0.14f, 0.035f}, 0.6f, 12), T(0, -0.21f, 0.04f), METAL);
-        add(r.shin[size_t(s)], makeBlob({0.05f, 0.04f, 0.04f}, 0.8f, 10), T(0, 0.0f, 0.045f), METAL);  // knee cop
-        add(r.foot[size_t(s)], makeBlob({0.055f, 0.045f, 0.125f}, 0.7f, 12), T(0, -0.035f, 0.05f), LEATHER);
+void Game::buildCharacterModels() {
+    // sculpting + simplification takes ~1 s per archetype: build them all in parallel
+    std::array<CharacterModel, size_t(Archetype::Count)> built;
+    jobs_.parallelFor(int(Archetype::Count), 1, [&](int b, int e) {
+        for (int i = b; i < e; ++i) built[size_t(i)] = buildCharacter(Archetype(i));
+    });
+    for (size_t i = 0; i < built.size(); ++i) {
+        for (int lod = 0; lod < CharacterModel::LODS; ++lod)
+            for (int s = 0; s < SLOT_COUNT; ++s) {
+                const MeshData& md = built[i].lods[size_t(lod)].slots[size_t(s)];
+                if (!md.indices.empty()) models_[i].slots[size_t(lod)][size_t(s)] = meshes_->add(md);
+            }
+        for (const RigidPart& p : built[i].rigid) models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot});
     }
-    // longsword in the right hand (along the hand's +Z)
-    const int h = r.hand[1];
-    add(h, makeCylinder(0.017f, 0.2f, 10), T(0, -0.06f, -0.12f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2)), LEATHER);
-    add(h, makeBlob({0.11f, 0.018f, 0.022f}, 0.6f, 12), T(0, -0.06f, 0.09f), TRIM);
-    add(h, makeBlob({0.026f, 0.026f, 0.026f}, 0.9f, 10), T(0, -0.06f, -0.135f), TRIM);
-    add(h, makeBlade(0.88f, 0.052f), T(0, -0.06f, 0.1f), METAL);
 }
 
 void Game::teleport(float x, float z) {
@@ -255,7 +250,7 @@ void Game::update(float dt) {
     }
     if (in.isDown(GLFW_KEY_LEFT)) camYaw_ += dt * 2;
     if (in.isDown(GLFW_KEY_RIGHT)) camYaw_ -= dt * 2;
-    camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, 2.2f, 10.0f);
+    camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, 10.0f);
 
     // camera-relative movement
     const Vec2 fwd{-std::sin(camYaw_), -std::cos(camYaw_)};
@@ -317,20 +312,40 @@ void Game::addCharacter(const Actor& a, const Appearance& look) {
     Pose pose;
     Mat4 root;
     animator.evaluate(a.anim, sim_->ground(), pose, root);
-    std::vector<Mat4> world;
+    std::vector<Mat4>& world = boneScratch_;
     computeWorld(humanoidRig().skel, pose, root, world);
-    for (const Part& p : parts_) {
-        const auto& s = look.slots[size_t(p.slot)];
+    const Model& model = models_[size_t(archetypeOf(a))];
+    // skinning palette
+    const auto& inv = characterInverseBind();
+    const int boneBase = int(renderer_->bones.size());
+    for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
+    // detail by screen size: the full mesh close to the camera, lighter ones beyond
+    const float lodDist = 9.0f * a.anim.scale * std::max(0.4f, renderer_->settings.vegetationLod);
+    const float camDist = length(a.anim.pos - camera_.eye);
+    const int lod = camDist < lodDist ? 0 : camDist < lodDist * 2.5f ? 1 : 2;
+    const float flash = a.anim.action == Action::Hit && a.anim.actionTime < 0.12f ? 0.4f : 0.0f;  // hit flash
+    auto instance = [&](MeshHandle mesh, int slot) {
+        const auto& s = look.slots[size_t(slot)];
         DynamicInstance d;
-        d.mesh = p.mesh;
-        d.model = world[size_t(p.bone)] * p.local;
+        d.mesh = mesh;
         d.albedo = s.albedo;
         d.roughness = s.rough;
         d.metallic = s.metal;
-        d.emissive = s.emissive;
+        d.emissive = s.emissive + flash;
         d.material = s.type;
         d.seed = float(a.id % 17);
-        if (a.anim.action == Action::Hit && a.anim.actionTime < 0.12f) d.emissive += 0.4f;  // hit flash
+        return d;
+    };
+    for (int s = 0; s < SLOT_COUNT; ++s) {
+        const MeshHandle& m = model.slots[size_t(lod)][size_t(s)];
+        if (m.indexCount == 0) continue;
+        DynamicInstance d = instance(m, s);
+        d.boneBase = boneBase;
+        dynamic_.push_back(d);
+    }
+    for (const Part& p : model.rigid) {
+        DynamicInstance d = instance(p.mesh, p.slot);
+        d.model = world[size_t(p.bone)] * p.local;
         dynamic_.push_back(d);
     }
 }
@@ -438,13 +453,14 @@ void Game::addDungeon(const Vec3& cam) {
 
 void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
-    const Vec3 target = p.anim.pos + Vec3{0, 1.55f, 0};
+    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
+    const Vec3 target = p.anim.pos + Vec3{0, portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f, 0};
     const float k = 1.0f - std::exp(-dt * 12.0f);
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const Vec3 pivot = camFocus_ + right * 0.45f;  // over-the-shoulder
+    const Vec3 pivot = camFocus_ + right * (portrait ? 0.0f : 0.45f);  // over-the-shoulder
     // pull in when terrain (or a dungeon wall) blocks the view
     float dist = camDistSmooth_;
     const Ground& ground = sim_->ground();
@@ -487,10 +503,31 @@ void Game::render(float dt) {
 
     // characters
     dynamic_.clear();
+    renderer_->bones.clear();
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
-        if (length(a.anim.pos - cam) > 120) continue;
+        if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.role == Role::Hero)) continue;
         addCharacter(a, lookOf(a));
+    }
+    if (showcase_ >= 0) {
+        const Actor& p = sim_->player();
+        const Vec3 right{std::cos(p.anim.yaw), 0, -std::sin(p.anim.yaw)};
+        const bool all = showcase_ >= int(Archetype::Count);
+        for (int i = 0; i < int(Archetype::Count); ++i) {
+            if (!all && i != showcase_) continue;
+            Actor a = p;
+            a.id = 1000 + i;
+            a.role = i <= int(Archetype::Striker) ? std::array{Role::Hero, Role::Vanguard, Role::Mender, Role::Striker}[size_t(i)] : Role::None;
+            a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
+            a.anim.scale = 1;
+            a.anim.velocity = {};
+            a.anim.action = Action::None;
+            a.anim.blocking = 0;
+            const float x = all ? (float(i) - 3.0f) * 0.95f : 0.0f;
+            a.anim.pos = p.anim.pos + right * x;
+            a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
+            addCharacter(a, lookOf(a));
+        }
     }
     addDungeon(cam);
     // particles

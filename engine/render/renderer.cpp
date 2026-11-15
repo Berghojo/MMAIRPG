@@ -105,11 +105,19 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     gl::VertexArrayElementBuffer(dynVao_, meshes_.ibo());
     setupMeshVertexFormat(dynVao_);
     gl::VertexArrayBindingDivisor(dynVao_, 1, 1);
-    for (gl::GLuint a = 5; a <= 10; ++a) {
+    for (gl::GLuint a = 5; a <= 11; ++a) {
         gl::EnableVertexArrayAttrib(dynVao_, a);
         gl::VertexArrayAttribFormat(dynVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 5) * 16);
         gl::VertexArrayAttribBinding(dynVao_, a, 1);
     }
+    // skin influences: second per-vertex stream, indexed like the pool's vertex buffer
+    gl::VertexArrayVertexBuffer(dynVao_, 2, meshes_.skinVbo(), 0, sizeof(SkinInfluence));
+    gl::EnableVertexArrayAttrib(dynVao_, 12);
+    gl::VertexArrayAttribIFormat(dynVao_, 12, 4, gl::UNSIGNED_BYTE, 0);
+    gl::VertexArrayAttribBinding(dynVao_, 12, 2);
+    gl::EnableVertexArrayAttrib(dynVao_, 13);
+    gl::VertexArrayAttribFormat(dynVao_, 13, 4, gl::UNSIGNED_BYTE, gl::TRUE_, 4);
+    gl::VertexArrayAttribBinding(dynVao_, 13, 2);
     // particles: unit quad + instances
     quad_ = createUnitQuad();
     gl::CreateVertexArrays(1, &particleVao_);
@@ -362,14 +370,14 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     // dynamic instances grouped by mesh
     struct DynGpu {
         Mat4 m;
-        Vec4 albedoRough, material;
+        Vec4 albedoRough, material, skin;
     };
     std::vector<const DynamicInstance*> sorted;
     for (const DynamicInstance& d : dynamic) sorted.push_back(&d);
     std::sort(sorted.begin(), sorted.end(), [](auto a, auto b) { return a->mesh.firstIndex < b->mesh.firstIndex; });
     std::vector<DynGpu> dynData;
     for (const DynamicInstance* d : sorted)
-        dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed}});
+        dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed}, {float(d->boneBase), 0, 0, 0}});
     stats_.dynamicInstances = dynData.size();
     // one indirect command per distinct mesh -> every pass draws all dynamic meshes with ONE call
     struct DrawCmd {
@@ -392,6 +400,10 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::VertexArrayVertexBuffer(dynVao_, 1, ring_->id(), gl::GLintptr(ring_->push(dynData)), sizeof(DynGpu));
         dynCmdOffset = ring_->push(dynCmds);
     }
+    // bone palette for skinned instances (binding 4 is reserved for it; compute passes use 0..3)
+    if (bones.empty()) bones.push_back(Mat4{});
+    const size_t bonesBytes = bones.size() * sizeof(Mat4);
+    gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 4, ring_->id(), gl::GLintptr(ring_->push(bones.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
     auto drawDynamic = [&](Shader& s) {
         if (dynCmds.empty()) return;
         s.use();

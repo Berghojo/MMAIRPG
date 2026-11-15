@@ -11,6 +11,7 @@
 #include "engine/platform/window.hpp"
 #include "engine/render/renderer.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "game/content/characters.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -42,6 +43,8 @@ public:
     void showProfiler(bool on) { profiler_ = on; }
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
+    /** Character line-up at the player (camera via setCamera): -1 = off, Archetype::Count = all, else one. */
+    void showcase(int which) { showcase_ = which; }
     /** Headless demo: start a dungeon run; `atBoss` skips the trash and places the party in the arena. */
     void startDungeon(bool atBoss);
     mm::Renderer& renderer() { return *renderer_; }
@@ -55,15 +58,20 @@ private:
         mm::Mat4 local;
         int slot;  // material slot
     };
+    /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
+    struct Model {
+        std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
+        std::vector<Part> rigid;
+    };
     struct Appearance {
         struct Slot {
             mm::Vec3 albedo;
             float rough, metal, emissive;
             int type;
         };
-        std::array<Slot, 6> slots;  // skin, cloth, leather, metal, eyes, trim
+        std::array<Slot, SLOT_COUNT> slots;  // see CharSlot
     };
-    void buildCharacterParts();
+    void buildCharacterModels();
     void addCharacter(const Actor& a, const Appearance& look);
     void updateCamera(float dt);
     void spawnEffects();
@@ -73,6 +81,7 @@ private:
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0);
     const Appearance& lookOf(const Actor& a) const;
+    static Archetype archetypeOf(const Actor& a);
 
     mm::Window& window_;
     GameOptions opts_;
@@ -87,11 +96,12 @@ private:
     mm::Camera camera_;
     mm::Camera2D ui_;
     mm::Environment env_;
-    std::vector<Part> parts_;
+    std::array<Model, size_t(Archetype::Count)> models_;
     Appearance hero_, draugr_, vanguard_, mender_, striker_, brute_, boss_;
     DungeonLayout dungeon_;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     std::vector<mm::DynamicInstance> dynamic_;
+    std::vector<mm::Mat4> boneScratch_;
     std::vector<mm::Particle> particles_;
     struct Spark {
         mm::Vec3 pos, vel;
@@ -115,6 +125,7 @@ private:
     bool hudVisible_ = true, profiler_ = false;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;
+    int showcase_ = -1;
     int frame_ = 0;
 };
 
