@@ -240,6 +240,15 @@ void main() {
     s.albedo *= 0.72 + 0.28 * streak + 0.18 * clump;
     s.rough = clamp(s.rough + 0.12 * streak, 0.25, 0.9);
     s.translucency = 0.15;
+  } else if (type == 11) {  // short fur: strands combed downwards, dark roots between tufts, soft sheen at grazing angles
+    float strand = th_noised(vec2((v_local.x + v_local.z) * 420.0, v_local.y * 30.0)).x;
+    float tuft = th_noised(vec2((v_local.x - v_local.z) * 90.0, v_local.y * 22.0)).x;
+    float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(v_local.xy * 420.0)));  // fade before it aliases
+    s.albedo *= mix(1.0, 0.7 + 0.3 * strand, fine) * (0.82 + 0.25 * tuft);
+    float rim = 1.0 - abs(dot(N, normalize(u_camPos.xyz - v_world)));
+    s.albedo += v_albedoRough.rgb * 0.35 * rim * rim;
+    s.rough = clamp(s.rough + 0.1 * strand, 0.6, 1.0);
+    s.translucency = 0.2;
   } else if (type == 10) {  // eye: sclera, iris (albedo), pupil, wet cornea
     float r = length(v_uv);
     float iris = smoothstep(0.52, 0.45, r), pupil = smoothstep(0.21, 0.17, r);

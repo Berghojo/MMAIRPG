@@ -76,11 +76,17 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 - **Gras:** komplett auf der GPU erzeugt (Compute: Höhe, Hang, Waldanteil, Frustum-Culling) mit
   2 LOD-Stufen (nah 7 Halme × 5 Segmente, fern 3 Halme × 2 Segmente), Halme per Vertex Pulling
   ohne Mesh-Speicher.
-- **Figuren:** beim Start aus Signed-Distance-Formen modelliert (Anatomie, Gesicht, Haare, geschichtete
-  Kleidung und Rüstung je Rolle), mit Surface Nets polygonisiert, per Quadric-Error-Metrik auf 3 LODs
-  vereinfacht (≈0,5 / 2,5 / 8 mm Abweichung), verdeckte Innenflächen entfernt, AO und Hautgewichte
-  gebacken (≈1,5 s für alle Typen parallel). GPU-Skinning (4 Einflüsse, Knochenpalette im SSBO);
-  alle Figuren in einem Multi-Draw-Indirect pro Pass.
+- **Figuren:** jede Figur ist ein kompakter `Appearance`-Datensatz (Spezies Mensch/Automat/Rattenvolk,
+  ~40 Regler für Körper und Gesicht, Stil-Slots für Haare, Bart, Kleidung, Kopfbedeckung, Waffen,
+  Farbpaletten, Dampf-Prothesen; als Hex-String speicherbar). Daraus werden Signed-Distance-Formen
+  modelliert (Anatomie, Gesicht, Fell/Schnurrhaare/Schwanz, Automaten-Chassis mit Feuerrost,
+  geschichtete Kleidung, Prothesen), jede Schicht parallel mit Surface Nets polygonisiert, per
+  Quadric-Error-Metrik auf 3 LODs vereinfacht (≈0,5 / 2,5 / 8 mm Abweichung), verdeckte Innenflächen
+  entfernt, AO und Hautgewichte gebacken (≈3 s für alle Typen parallel, deterministisch). GPU-Skinning
+  (4 Einflüsse, Knochenpalette im SSBO); alle Figuren in einem Multi-Draw-Indirect pro Pass.
+- **Prothesen** (Arme: Uhrwerk/Kolben/Dampfhammer, Beine: Federbein/Hydraulik, Augen: Monokel/Okulare,
+  Kiefer: Atemmaske/Eisenkiefer, Druckwirbelsäule, Kesselherz) verändern Aussehen *und* Werte
+  (`augmentStats`: Schaden, Tempo, Rüstung, Sicht …) und belasten die Dampfdruck-Kapazität.
 - **Terrain:** CDLOD-Quadtree (Strugar) – ein 33×33-Gitter instanziert, Geomorphing ohne Risse,
   Höhen/Normalen im Vertex-Shader → ein Draw Call für den ganzen Boden, kein Höhendaten-Streaming.
 - Gemessen (Software-Rasterizer im Container): **CPU-Anteil des Renderers ≈ 0,05 ms/Frame**,
@@ -138,6 +144,7 @@ Frühere Stände (2D-Tiles, Voxel-3D) liegen in der Git-Historie.
 
 - Fotorealistische Material-Rezepte (Streu-/Schichtaufbau statt Rauschen), Fantasy-Materialien.
 - Wald auf schwachen GPUs: Overdraw der Alpha-Test-Karten (Depth-Prepass oder Impostoren).
-- Modelle (glTF mit Skinning) anstelle der prozeduralen Figuren.
+- Charakter-Editor (Spezies, Körper, Gesicht, Farben, Kleidung, Prothesen; Orbit-Kamera, Werte-Panel).
+- Prothesen-Werte in der Simulation, Dampfstadt statt Naturwelt, Industrie-Unterstadt als Dungeon.
 - Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume.
 - Netzwerk-Transport + Server auf Basis von `game/sim` (läuft bereits ohne GPU).

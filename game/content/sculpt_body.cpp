@@ -1,0 +1,998 @@
+// Character anatomy for every species: SDF toolkit, body and face shaped by the Appearance sliders,
+// the automaton chassis and the steam prosthetics.
+#include <algorithm>
+#include <cmath>
+
+#include "game/content/meshes.hpp"
+#include "game/content/sculpt.hpp"
+
+namespace game::sculpt {
+using mm::PI;
+
+namespace {
+
+uint32_t hashi(int x, int y, int z, uint32_t s) {
+    uint32_t h = uint32_t(x) * 0x8da6b343u ^ uint32_t(y) * 0xd8163841u ^ uint32_t(z) * 0xcb1ab31fu ^ (s + 1) * 0x9e3779b9u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return h;
+}
+
+float pos(float v) { return std::max(v, 0.0f); }
+float mix(float a, float b, float t) { return a + (b - a) * t; }
+Vec3 mix(Vec3 a, Vec3 b, float t) { return a + (b - a) * t; }
+Vec3 V(float v) { return {v, v, v}; }
+
+/** Rotation taking -Y (the direction makeLimb grows in) onto `d`. */
+Quat downTo(Vec3 d) {
+    const Vec3 from{0, -1, 0};
+    d = normalize(d);
+    const float c = std::clamp(dot(from, d), -1.0f, 1.0f);
+    const Vec3 axis = cross(from, d);
+    if (length(axis) < 1e-6f) return c > 0 ? Quat::axisAngle({0, 1, 0}, 0) : Quat::axisAngle({1, 0, 0}, PI);
+    return Quat::axisAngle(normalize(axis), std::acos(c));
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------ SDF toolkit
+
+float vnoise(Vec3 p, uint32_t seed) {
+    const float fx = std::floor(p.x), fy = std::floor(p.y), fz = std::floor(p.z);
+    const int ix = int(fx), iy = int(fy), iz = int(fz);
+    auto fade = [](float t) { return t * t * (3 - 2 * t); };
+    const float tx = fade(p.x - fx), ty = fade(p.y - fy), tz = fade(p.z - fz);
+    auto v = [&](int dx, int dy, int dz) { return float(hashi(ix + dx, iy + dy, iz + dz, seed) & 0xffff) / 32767.5f - 1.0f; };
+    auto l = [](float a, float b, float t) { return a + (b - a) * t; };
+    return l(l(l(v(0, 0, 0), v(1, 0, 0), tx), l(v(0, 1, 0), v(1, 1, 0), tx), ty),
+             l(l(v(0, 0, 1), v(1, 0, 1), tx), l(v(0, 1, 1), v(1, 1, 1), tx), ty), tz);
+}
+
+float roundCone(Vec3 p, Vec3 a, Vec3 b, float r1, float r2) {
+    const Vec3 ba = b - a;
+    const float l2 = dot(ba, ba);
+    if (l2 < 1e-10f) return length(p - a) - std::max(r1, r2);
+    const float rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1.0f / l2;
+    const Vec3 pa = p - a;
+    const float y = dot(pa, ba), z = y - l2;
+    const Vec3 xv = pa * l2 - ba * y;
+    const float x2 = dot(xv, xv), y2 = y * y * l2, z2 = z * z * l2;
+    auto sgn = [](float v) { return v > 0 ? 1.0f : v < 0 ? -1.0f : 0.0f; };
+    const float k = sgn(rr) * rr * rr * x2;
+    if (sgn(z) * a2 * z2 > k) return std::sqrt(x2 + z2) * il2 - r2;
+    if (sgn(y) * a2 * y2 < k) return std::sqrt(x2 + y2) * il2 - r1;
+    return (std::sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
+}
+
+float Shape::dist(Vec3 p) const {
+    const Vec3 d = p - c;
+    const Vec3 q{dot(d, ax), dot(d, ay), dot(d, az)};
+    float v = 0;
+    switch (kind) {
+        case Ellipsoid: {
+            const Vec3 k0v{q.x / r.x, q.y / r.y, q.z / r.z}, k1v{q.x / (r.x * r.x), q.y / (r.y * r.y), q.z / (r.z * r.z)};
+            const float k0 = length(k0v), k1 = length(k1v);
+            v = k1 > 1e-9f ? k0 * (k0 - 1) / k1 : -std::min({r.x, r.y, r.z});
+            break;
+        }
+        case Cone: v = roundCone(p, c, b, r.x, r.y); break;
+        case Box: {
+            const Vec3 e{std::abs(q.x) - (r.x - round), std::abs(q.y) - (r.y - round), std::abs(q.z) - (r.z - round)};
+            const Vec3 m{std::max(e.x, 0.0f), std::max(e.y, 0.0f), std::max(e.z, 0.0f)};
+            v = length(m) + std::min(std::max(e.x, std::max(e.y, e.z)), 0.0f) - round;
+            break;
+        }
+        case Plane: v = q.y; break;
+        case Cylinder: {
+            // rounded capped cylinder: radius and half length shrunk by the rounding, then inflated by it
+            const Vec3 ba = b - c, pa = p - c;
+            const float len = length(ba);
+            const Vec3 axis = len > 1e-7f ? ba * (1.0f / len) : Vec3{0, 1, 0};
+            const float t = dot(pa, axis);
+            const float radial = length(pa - axis * t) - (r.x - round);
+            const float along = std::abs(t - len * 0.5f) - (len * 0.5f - round);
+            v = std::min(std::max(radial, along), 0.0f) + length(Vec3{std::max(radial, 0.0f), std::max(along, 0.0f), 0}) - round;
+            break;
+        }
+    }
+    if (shellT > 0) v = std::abs(v) - shellT;
+    if (noiseAmp > 0) v += noiseAmp * vnoise(p * noiseFreq, seed);
+    return v;
+}
+
+void Shape::finish() {
+    float e = 0;
+    switch (kind) {
+        case Ellipsoid: e = std::max({r.x, r.y, r.z}); lo = c - V(e); hi = c + V(e); break;
+        case Cone:
+        case Cylinder: {
+            e = kind == Cone ? std::max(r.x, r.y) : r.x;
+            lo = Vec3{std::min(c.x, b.x), std::min(c.y, b.y), std::min(c.z, b.z)} - V(e);
+            hi = Vec3{std::max(c.x, b.x), std::max(c.y, b.y), std::max(c.z, b.z)} + V(e);
+            break;
+        }
+        case Box: {
+            const Vec3 x{std::abs(ax.x), std::abs(ax.y), std::abs(ax.z)}, y{std::abs(ay.x), std::abs(ay.y), std::abs(ay.z)},
+                z{std::abs(az.x), std::abs(az.y), std::abs(az.z)};
+            const Vec3 h = x * r.x + y * r.y + z * r.z;
+            lo = c - h;
+            hi = c + h;
+            break;
+        }
+        case Plane: lo = V(-1e9f); hi = V(1e9f); break;
+    }
+    const float m = k + shellT + noiseAmp;
+    lo -= V(m);
+    hi += V(m);
+}
+
+float Layer::eval(Vec3 p, float inflate) const {
+    float d = 1e9f;
+    for (const Shape& s : shapes) {
+        switch (s.op) {
+            case Shape::Add:
+                if (d < 1e8f && s.boxDist(p) > d + s.k) continue;
+                d = smin(d, s.dist(p), s.k);
+                break;
+            case Shape::Sub:
+                if (s.boxDist(p) > s.k) continue;
+                d = smax(d, -s.dist(p), s.k);
+                break;
+            case Shape::Clip: d = smax(d, s.dist(p), s.k); break;
+        }
+    }
+    return d - inflate;
+}
+
+void Layer::finish() {
+    // Surface nets puts one vertex per cell: a cell spanning both sides of a shell merges them and the
+    // projection onto the surface folds triangles over. Thin shells therefore get a finer grid (and a
+    // minimum thickness), so that the full thickness 2 * shellT exceeds the cell diagonal.
+    constexpr float MIN_CELL = 0.0025f;
+    for (const Shape& s : shapes)
+        if (s.shellT > 0) cell = std::min(cell, std::max(s.shellT, MIN_CELL));
+    for (Shape& s : shapes)
+        if (s.shellT > 0) s.shellT = std::max(s.shellT, cell);
+    for (Shape& s : shapes) {
+        s.finish();
+        if (s.op != Shape::Add) continue;
+        lo = {std::min(lo.x, s.lo.x), std::min(lo.y, s.lo.y), std::min(lo.z, s.lo.z)};
+        hi = {std::max(hi.x, s.hi.x), std::max(hi.y, s.hi.y), std::max(hi.z, s.hi.z)};
+    }
+}
+
+// ------------------------------------------------------------------ appearance -> proportions
+
+Physique Physique::of(const Appearance& a) {
+    Physique p;
+    p.fem = std::clamp((a.s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f);
+    p.bulk = a.c(SL_MUSCLE);
+    p.fat = a.c(SL_WEIGHT);
+    if (a.species != Species::Automaton) p.gaunt = std::clamp(-p.fat * 0.9f, 0.0f, 1.0f) * 0.85f + 0.25f * pos(a.c(SL_AGE));
+    p.shoulders = 1 + 0.12f * a.c(SL_SHOULDERS);
+    p.chest = a.c(SL_CHEST);
+    p.waist = 1 + 0.15f * a.c(SL_WAIST);
+    p.hips = 1 + 0.12f * a.c(SL_HIPS);
+    p.arms = 1 + 0.15f * a.c(SL_ARMS);
+    p.legs = 1 + 0.12f * a.c(SL_LEGS);
+    p.neck = 1 + 0.2f * a.c(SL_NECK);
+    return p;
+}
+
+Face Face::of(const Appearance& a, const Physique& ph) {
+    Face f;
+    switch (a.species) {
+        case Species::Ratfolk:  // beads set wide on the sides of the muzzle root
+            f.eye = {0.036f + 0.004f * a.c(SL_EYE_SPACING), 0.102f + 0.004f * a.c(SL_EYE_HEIGHT), 0.07f - 0.003f * a.c(SL_EYE_DEPTH)};
+            f.eyeR = 0.0115f * (1 + 0.15f * a.c(SL_EYE_SIZE));
+            f.eyeTilt = 0.15f + 0.14f * a.c(SL_EYE_TILT);
+            f.lidOpen = f.eyeR * 0.62f * (1 + 0.2f * a.c(SL_EYE_OPEN));
+            break;
+        case Species::Automaton:  // lenses
+            f.eye = {0.031f + 0.005f * a.c(SL_EYE_SPACING), 0.095f + 0.004f * a.c(SL_EYE_HEIGHT), 0.088f};
+            f.eyeR = 0.0155f * (1 + 0.15f * a.c(SL_EYE_SIZE));
+            break;
+        default:
+            f.eye = {0.032f + 0.0035f * a.c(SL_EYE_SPACING), 0.1f + 0.004f * a.c(SL_EYE_HEIGHT), 0.078f - 0.0035f * a.c(SL_EYE_DEPTH)};
+            f.eyeR = 0.0125f * (1 + 0.09f * a.c(SL_EYE_SIZE));
+            f.eyeTilt = 0.1f + 0.14f * a.c(SL_EYE_TILT);
+            f.lidOpen = std::min((0.0046f + 0.0008f * ph.fem) * (1 + 0.22f * a.c(SL_EYE_OPEN)), f.eyeR * 0.55f);
+            break;
+    }
+    return f;
+}
+
+// ------------------------------------------------------------------ sculptor basics
+
+Sculptor::Sculptor(const Appearance& a) : look(a) {
+    look.sanitize();
+    ph = Physique::of(look);
+    face = Face::of(look, ph);
+    const float base = rat() ? 1.04f : automaton() ? 1.02f : 1.0f;
+    headScale = base * (1 + 0.07f * look.c(SL_HEAD)) * (1 - 0.025f * ph.fem);
+    for (int s = 0; s < 2; ++s) {
+        mechArm[s] = automaton() || look.prosthetic(ProstheticSlot(P_ARM_L + s)) > 0;
+        mechLeg[s] = automaton() || look.prosthetic(ProstheticSlot(P_LEG_L + s)) > 0;
+    }
+    const uint64_t h = look.hash();
+    seed = uint32_t(h ^ (h >> 32)) | 1u;
+}
+
+Vec3 Sculptor::P(int bone, Vec3 l) const { return B[I(bone)].transformPoint(bone == r.head ? l * headScale : l); }
+
+Shape Sculptor::frame(int bone, Vec3 euler) const {
+    Shape s;
+    const Quat q = Quat::euler(euler.x, euler.y, euler.z);
+    s.ax = D(bone, q.rotate({1, 0, 0}));
+    s.ay = D(bone, q.rotate({0, 1, 0}));
+    s.az = D(bone, q.rotate({0, 0, 1}));
+    s.bone = bone;
+    return s;
+}
+
+Shape Sculptor::ell(int bone, Vec3 c, Vec3 radii, float k, Vec3 euler) const {
+    Shape s = frame(bone, euler);
+    s.kind = Shape::Ellipsoid;
+    s.c = P(bone, c);
+    s.r = radii * hs(bone);
+    s.k = k * hs(bone);
+    return s;
+}
+
+Shape Sculptor::cone(int boneA, Vec3 a, int boneB, Vec3 b, float r1, float r2, float k) const {
+    Shape s;
+    s.kind = Shape::Cone;
+    s.c = P(boneA, a);
+    s.b = P(boneB, b);
+    s.r = {r1 * hs(boneA), r2 * hs(boneB), 0};
+    s.k = k * std::max(hs(boneA), hs(boneB));
+    s.bone = boneA;
+    return s;
+}
+
+Shape Sculptor::cyl(int bone, Vec3 a, Vec3 b, float radius, float round, float k) const {
+    Shape s = cone(bone, a, bone, b, radius, radius, k);
+    s.kind = Shape::Cylinder;
+    s.round = std::min(round, radius) * hs(bone);
+    return s.rigid(bone);
+}
+
+Shape Sculptor::box(int bone, Vec3 c, Vec3 half, float round, float k, Vec3 euler) const {
+    Shape s = frame(bone, euler);
+    s.kind = Shape::Box;
+    s.c = P(bone, c);
+    s.r = half * hs(bone);
+    s.round = std::min(round * hs(bone), std::min({s.r.x, s.r.y, s.r.z}));
+    s.k = k * hs(bone);
+    return s;
+}
+
+Shape Sculptor::cut(int bone, Vec3 point, Vec3 normal, float k) const {
+    Shape s;
+    s.kind = Shape::Plane;
+    s.op = Shape::Clip;
+    s.c = P(bone, point);
+    s.ay = D(bone, normalize(normal));
+    s.k = k;
+    s.bone = bone;
+    return s;
+}
+
+void Sculptor::anat(Shape s, Region reg, int side) {
+    s.region = reg;
+    s.side = side;
+    body.push_back(s);
+}
+
+int Sculptor::layer(int slot, float cell) {
+    layers.push_back({});
+    layers.back().slot = slot;
+    layers.back().cell = cell;
+    return int(layers.size()) - 1;
+}
+
+Shape& Sculptor::add(int l, Shape s) {
+    layers[I(l)].shapes.push_back(s);
+    return layers[I(l)].shapes.back();
+}
+
+namespace {
+void inflateShape(Shape& s, float inflate) {
+    switch (s.kind) {
+        case Shape::Ellipsoid: s.r += V(inflate); break;
+        case Shape::Cone: s.r.x += inflate; s.r.y += inflate; break;
+        case Shape::Box: s.r += V(inflate); s.round += inflate; break;
+        case Shape::Cylinder: {
+            const Vec3 axis = normalize(s.b - s.c) * inflate;
+            s.c -= axis;
+            s.b += axis;
+            s.r.x += inflate;
+            s.round += inflate;
+            break;
+        }
+        case Shape::Plane: break;
+    }
+}
+}  // namespace
+
+void Sculptor::wrap(int l, uint32_t regions, float inflate, int side, float extraK) {
+    for (Shape s : body) {
+        if (s.op != Shape::Add || !(regions & bit(s.region))) continue;
+        if (side >= 0 && s.side != side) continue;
+        inflateShape(s, inflate);
+        s.k += extraK;
+        add(l, s);
+    }
+}
+
+void Sculptor::wrapCentre(int l, uint32_t regions, float inflate, float extraK) {
+    for (Shape s : body) {
+        if (s.op != Shape::Add || !(regions & bit(s.region)) || s.side >= 0) continue;
+        inflateShape(s, inflate);
+        s.k += extraK;
+        add(l, s);
+    }
+}
+
+float Sculptor::frontZ(int l, Vec3 p) {
+    Layer& L = layers[I(l)];
+    L.finish();
+    float z = 0.5f;
+    for (int i = 0; i < 400 && z > -0.2f; ++i) {
+        if (L.eval({p.x, p.y, z}, 0) < 0) break;
+        z -= 0.002f;
+    }
+    return z;  // torso bones are axis aligned in the bind pose: local z == world z
+}
+
+float Sculptor::outerZ(Vec3 p, float dir) {
+    for (Layer& L : layers) L.finish();
+    float z = 0.6f * dir;
+    for (int i = 0; i < 300; ++i, z -= 0.002f * dir) {
+        const Vec3 q{p.x, p.y, z};
+        for (const Layer& L : layers)
+            if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0) return z;
+    }
+    return z;
+}
+
+// ------------------------------------------------------------------ anatomy
+
+void Sculptor::buildBody() {
+    const float f = ph.fem, g = ph.gaunt, fat = ph.fat, fp = pos(fat);
+    const float m = 1 + 0.22f * ph.bulk - 0.18f * g;
+    const float shoulderM = m * (1 - 0.12f * f) * ph.shoulders;
+    const float am = m * ph.arms, lm = m * ph.legs, girth = 1 + 0.1f * fat;
+    const float femT = std::clamp((f - 0.3f) / 0.4f, 0.0f, 1.0f);
+    // ---- torso (front = +Z)
+    anat(ell(r.pelvis, {0, -0.01f, -0.005f}, {(0.152f + 0.03f * f) * ph.hips * (1 + 0.06f * fp), 0.105f, (0.108f + 0.006f * f) * girth}), R_HIPS);
+    anat(ell(r.spine, {0, 0.0f, 0.008f},
+             {((0.135f - 0.018f * f) * (1 + 0.1f * ph.bulk) - 0.02f * g) * ph.waist * (1 + 0.12f * fp), 0.12f, (0.1f + 0.012f * ph.bulk - 0.015f * g) * girth},
+             0.07f),
+         R_TORSO);
+    if (fat > 0.1f) anat(ell(r.spine, {0, -0.03f, 0.03f + 0.03f * fat}, {0.11f * ph.waist, 0.1f, 0.075f}, 0.06f), R_TORSO);  // belly
+    anat(ell(r.chest, {0, 0.025f, 0.0f}, {0.158f * shoulderM, 0.175f, 0.112f * (1 + 0.1f * ph.bulk) * girth}, 0.07f), R_TORSO);
+    anat(ell(r.chest, {0, 0.06f, -0.03f}, {0.178f * shoulderM, 0.12f, 0.09f * m}, 0.05f), R_TORSO);  // lats / upper back
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        // pectorals blending into breasts along the build slider
+        const float chestK = 1 + (0.2f + 0.15f * femT) * ph.chest + 0.15f * fp;
+        const Vec3 c = mix(Vec3{sx * 0.068f, 0.075f, 0.06f}, Vec3{sx * 0.072f, 0.04f, 0.072f}, femT);
+        const Vec3 rad = mix(Vec3{0.075f, 0.055f, 0.045f} * m, Vec3{0.066f, 0.064f, 0.058f}, femT) * chestK;
+        anat(ell(r.chest, c, rad, mix(0.045f, 0.05f, femT)), R_TORSO);
+        // trapezius: neck to shoulder
+        anat(cone(r.neck, {0, 0.01f, -0.025f}, r.shoulder[I(s)], {-sx * 0.02f, -0.005f, -0.015f}, 0.048f * shoulderM, 0.04f * shoulderM, 0.06f), R_TORSO);
+        anat(ell(r.pelvis, {sx * 0.068f * ph.hips, -0.075f, -0.06f}, Vec3{0.074f + 0.01f * f, 0.085f, 0.068f + 0.006f * f} * girth, 0.04f), R_HIPS);  // glutes
+    }
+    anat(cone(r.neck, {0, -0.05f, -0.008f}, r.head, {0, 0.035f, 0.0f}, (0.056f * (1 + 0.18f * ph.bulk - 0.15f * f) - 0.006f * g) * ph.neck,
+              (0.047f - 0.004f * f) * ph.neck, 0.035f),
+         R_NECK);
+
+    // ---- limbs
+    const float footLen = rat() ? 0.124f : 0.112f;
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        const size_t i = I(s);
+        anat(ell(r.upperArm[i], {sx * 0.012f, -0.045f, 0}, Vec3{0.058f, 0.08f, 0.06f} * shoulderM, 0.045f), R_UPPERARM, s);  // deltoid
+        anat(cone(r.upperArm[i], {0, 0, 0}, r.foreArm[i], {0, 0, 0}, 0.048f * am * girth, 0.039f * am, 0.03f), R_UPPERARM, s);
+        anat(ell(r.upperArm[i], {0, -0.14f, 0.016f}, Vec3{0.04f, 0.075f, 0.038f} * am, 0.03f), R_UPPERARM, s);   // biceps
+        anat(ell(r.upperArm[i], {0, -0.12f, -0.018f}, Vec3{0.04f, 0.085f, 0.036f} * (am * girth), 0.03f), R_UPPERARM, s);  // triceps
+        anat(cone(r.foreArm[i], {0, 0, 0}, r.hand[i], {0, 0, 0}, 0.042f * am, 0.028f * ph.arms, 0.03f), R_FOREARM, s);
+        anat(ell(r.foreArm[i], {0, -0.075f, 0.004f}, Vec3{0.044f, 0.075f, 0.038f} * am, 0.035f), R_FOREARM, s);
+        // fist (closed around a grip along the hand's +Z), knuckles, thumb
+        const int h = r.hand[i];
+        anat(box(h, {0, -0.056f, 0.006f}, {0.025f, 0.043f, 0.045f}, 0.019f, 0.022f), R_HAND, s);
+        anat(cone(h, {0, -0.092f, -0.034f}, h, {0, -0.092f, 0.042f}, 0.016f, 0.016f, 0.012f), R_HAND, s);
+        anat(cone(h, {-sx * 0.019f, -0.035f, 0.03f}, h, {-sx * 0.012f, -0.062f, 0.052f}, 0.013f, 0.011f, 0.01f), R_HAND, s);
+
+        anat(cone(r.thigh[i], {0, 0.02f, 0}, r.shin[i], {0, 0, 0}, 0.086f * lm * (1 + 0.06f * f) * girth, 0.054f * ph.legs, 0.04f), R_THIGH, s);
+        anat(ell(r.thigh[i], {0, -0.17f, 0.024f}, Vec3{0.066f, 0.15f, 0.058f} * lm, 0.045f), R_THIGH, s);  // quadriceps
+        anat(ell(r.thigh[i], {0, -0.2f, -0.028f}, Vec3{0.058f, 0.14f, 0.05f} * lm, 0.04f), R_THIGH, s);    // hamstrings
+        anat(ell(r.shin[i], {0, -0.005f, 0.03f}, {0.044f, 0.048f, 0.036f}, 0.03f), R_SHIN, s);             // knee
+        anat(cone(r.shin[i], {0, 0, 0}, r.foot[i], {0, 0, 0}, 0.054f * ph.legs, 0.035f, 0.03f), R_SHIN, s);
+        anat(ell(r.shin[i], {0, -0.11f, -0.026f}, Vec3{0.048f, 0.1f, 0.046f} * lm, 0.035f), R_SHIN, s);  // calf
+        anat(box(r.foot[i], {0, -0.046f, footLen - 0.064f}, {0.044f, 0.034f, footLen}, 0.03f, 0.03f), R_FOOT, s);
+        anat(ell(r.foot[i], {0, -0.045f, -0.02f}, {0.036f, 0.036f, 0.042f}, 0.02f), R_FOOT, s);
+    }
+    if (g > 0.5f)  // ribs showing through
+        for (int i = 0; i < 4; ++i)
+            for (int s = 0; s < 2; ++s) {
+                const float sx = SX(s), y = 0.08f - 0.045f * float(i);
+                anat(cone(r.chest, {sx * 0.035f, y, 0.1f - 0.004f * float(i)}, r.chest, {sx * 0.13f, y - 0.03f, 0.05f}, 0.009f, 0.007f, 0.012f), R_TORSO);
+            }
+
+    switch (look.species) {
+        case Species::Ratfolk: ratHead(); break;
+        case Species::Automaton:  // proxy skull for skin weights; the visible head is part of the chassis
+            anat(ell(r.head, {0, 0.115f, -0.005f}, {0.078f, 0.095f, 0.1f}), R_HEAD);
+            break;
+        default: humanHead(); break;
+    }
+}
+
+void Sculptor::humanHead() {
+    // Head joint = top of the neck; face towards +Z. Adult proportions at the average sliders: chin
+    // y -0.01, crown 0.208, eyes at half height, facial thirds brow 0.115 / nose base 0.053 / chin; the
+    // mouth a third of the way from nose to chin.
+    const Appearance& a = look;
+    const float f = ph.fem, g = ph.gaunt, fp = pos(ph.fat);
+    const float age = a.s(SL_AGE), old = pos(age - 0.5f) * 2, young = pos(0.5f - age) * 2;
+    const int hd = r.head;
+    const float fw = 1 + 0.07f * a.c(SL_FACE_WIDTH);
+    const float low = -0.006f * a.c(SL_FACE_LENGTH);                  // lower face shift
+    const float chinY = low - 0.005f * a.c(SL_CHIN_LENGTH), chinZ = 0.006f * a.c(SL_CHIN_JUT);
+    const float jawC = a.c(SL_JAW), cb = a.c(SL_CHEEKBONES);
+    const float cheeks = 1 + 0.15f * a.c(SL_CHEEKS) + 0.15f * fp + 0.08f * young;
+    const float browH = 0.004f * a.c(SL_BROW_HEIGHT), browD = a.c(SL_BROW_DEPTH);
+    const float nl = a.c(SL_NOSE_LENGTH), nw = a.c(SL_NOSE_WIDTH), nb = a.c(SL_NOSE_BRIDGE), nt = a.c(SL_NOSE_TIP);
+    const float mw = 1 + 0.15f * a.c(SL_MOUTH_WIDTH), my = 0.003f * a.c(SL_MOUTH_HEIGHT) + low * 0.6f;
+    const float lipU = a.c(SL_LIP_UPPER), lipL = a.c(SL_LIP_LOWER);
+    const float es = 1 + 0.2f * a.c(SL_EAR_SIZE), point = pos(a.c(SL_EAR_POINT));
+    const float fh = a.c(SL_FOREHEAD);
+    const Vec3 eyeC = face.eye;
+    const float eyeK = face.eyeR / 0.0125f;
+
+    anat(ell(hd, {0, 0.118f, -0.016f}, {0.075f - 0.003f * f, 0.09f, 0.099f + 0.003f * fh}), R_HEAD);  // cranium
+    if (fh > 0) anat(ell(hd, {0, 0.142f, 0.034f}, {0.058f, 0.05f, 0.034f + 0.012f * fh}, 0.012f), R_HEAD);  // prominent forehead
+    anat(ell(hd, {0, 0.074f + low * 0.5f, 0.022f}, {(0.062f - 0.005f * f - 0.005f * g) * fw, 0.074f, 0.068f}, 0.03f), R_HEAD);  // face mass
+    anat(ell(hd, {0, 0.03f + low * 0.6f, 0.068f}, {0.029f - 0.002f * f, 0.024f, 0.024f}, 0.02f), R_HEAD);  // dental arch
+    const float brow = (0.0115f * (1 - 0.35f * f) + 0.004f * g) * (1 + 0.35f * browD) * (1 - 0.2f * young);
+    const float browZ = 0.097f + 0.003f * browD;
+    const float jaw = (0.016f * (1 + 0.3f * ph.bulk - 0.25f * f) - 0.003f * g) * (1 + 0.25f * jawC);
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        anat(cone(hd, {sx * (0.047f + 0.004f * jawC) * fw, 0.04f + low * 0.5f, -0.012f}, hd, {sx * 0.014f * fw, 0.003f + chinY, 0.068f + chinZ * 0.5f}, jaw,
+                  0.015f - 0.003f * f, 0.022f),
+             R_HEAD);  // jaw
+        anat(ell(hd, {sx * 0.045f * fw, 0.082f, 0.064f + 0.003f * cb}, Vec3{0.023f, 0.013f + 0.003f * g, 0.019f} * (1 + 0.25f * cb), 0.02f), R_HEAD);  // cheekbones
+        anat(ell(hd, {sx * 0.0115f * (1 + 0.25f * nw), 0.056f - 0.004f * nl, 0.1f + 0.002f * nl}, {0.0085f * (1 + 0.15f * nw), 0.0075f, 0.0075f}, 0.006f),
+             R_HEAD);  // nostril wings
+        anat(ell(hd, {sx * 0.077f, 0.09f, -0.008f}, Vec3{0.01f, 0.028f, 0.018f} * es, 0.008f, {0, sx * 0.25f, 0}), R_HEAD);  // ears
+        if (point > 0.05f)
+            anat(cone(hd, {sx * 0.079f, 0.105f * es, -0.014f}, hd, {sx * 0.088f, (0.115f + 0.028f * point) * es, -0.03f}, 0.0065f, 0.0015f, 0.006f), R_HEAD);
+        anat(ell(hd, {sx * 0.04f * fw, 0.052f + low * 0.3f, 0.058f}, Vec3{0.024f - 0.004f * g, 0.024f, 0.022f} * cheeks, 0.025f), R_HEAD);  // cheeks
+        anat(ell(hd, {sx * 0.056f, 0.106f, 0.042f}, {0.02f, 0.026f, 0.03f}, 0.02f), R_HEAD);  // temples
+        // brow ridge, curving back towards the temples
+        anat(cone(hd, {0, 0.115f + browH, browZ - brow}, hd, {sx * 0.05f, 0.117f + browH, browZ - 0.019f - brow}, brow, brow * 0.8f, 0.016f), R_HEAD);
+        if (old > 0.3f)  // jowls
+            anat(ell(hd, {sx * 0.04f * fw, 0.012f + chinY, 0.048f}, Vec3{0.018f, 0.015f, 0.02f} * old, 0.02f), R_HEAD);
+        if (old > 0.15f)  // bags under the eyes
+            anat(ell(hd, {sx * eyeC.x, eyeC.y - 0.0135f * eyeK, eyeC.z + 0.0085f}, Vec3{0.012f, 0.0042f, 0.006f} * eyeK, 0.006f), R_HEAD);
+    }
+    anat(ell(hd, {0, 0.006f + chinY, 0.076f + chinZ}, {0.02f - 0.003f * f, 0.016f * (1 + 0.15f * a.c(SL_CHIN_LENGTH)), 0.017f}, 0.018f), R_HEAD);  // chin
+    if (fp > 0.2f) anat(ell(hd, {0, -0.012f + chinY, 0.05f}, Vec3{0.036f, 0.02f, 0.03f} * fp, 0.03f), R_HEAD);  // double chin
+    // nose: bridge, optional hump, tip
+    const Vec3 tip{0, 0.06f - 0.005f * nl + 0.002f * nt, 0.108f + 0.004f * nl};
+    anat(cone(hd, {0, 0.108f, 0.093f}, hd, tip + Vec3{0, 0.002f, 0.002f}, 0.0055f * (1 + 0.25f * nb), (0.0085f - 0.0015f * f) * (1 + 0.15f * nw), 0.01f),
+         R_HEAD);
+    if (nb > 0.05f) anat(ell(hd, {0, 0.088f, 0.1025f + 0.0015f * nl}, {0.0055f, 0.011f, 0.0035f + 0.003f * nb}, 0.006f), R_HEAD);
+    anat(ell(hd, tip, {(0.0095f - 0.0015f * f) * (1 + 0.2f * nw), 0.0082f * (1 + 0.12f * nt), 0.0088f}, 0.006f), R_HEAD);
+    // mouth
+    const float lip = (1 + 0.25f * f - 0.3f * g) * (1 - 0.25f * old);
+    anat(ell(hd, {0, 0.0345f + my, 0.0925f}, {0.0185f * mw, 0.0055f * lip * (1 + 0.35f * lipU), 0.0075f * (1 + 0.15f * lipU)}, 0.007f), R_HEAD);  // upper lip
+    anat(ell(hd, {0, 0.0215f + my, 0.0905f}, {0.016f * mw, 0.0065f * lip * (1 + 0.35f * lipL), 0.0078f * (1 + 0.15f * lipL)}, 0.007f), R_HEAD);  // lower lip
+    anat(cone(hd, {-0.02f * mw, 0.028f + my, 0.0985f}, hd, {0.02f * mw, 0.028f + my, 0.0985f}, 0.0014f, 0.0014f, 0.0025f).sub(), R_HEAD);  // mouth line
+    anat(ell(hd, {0, 0.0135f + (my + chinY) * 0.5f, 0.097f}, {0.012f, 0.004f, 0.006f}, 0.006f).sub(), R_HEAD);  // dimple under the lower lip
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        anat(ell(hd, {sx * eyeC.x, eyeC.y, eyeC.z + 0.014f}, Vec3{0.016f, 0.0105f + 0.003f * g + 0.0015f * old, 0.0075f} * eyeK, 0.01f).sub(), R_HEAD);  // sockets
+        if (g > 0) anat(ell(hd, {sx * 0.05f, 0.045f, 0.07f}, Vec3{0.018f, 0.025f, 0.02f} * std::min(g * 1.5f, 1.0f), 0.02f).sub(), R_HEAD);  // hollow cheeks
+        if (old > 0.1f)  // nasolabial folds
+            anat(cone(hd, {sx * 0.017f * (1 + 0.2f * nw), 0.055f, 0.099f}, hd, {sx * 0.025f * mw, 0.022f + my, 0.088f}, 0.0018f * old, 0.0012f * old, 0.004f)
+                     .sub(),
+                 R_HEAD);
+    }
+    // eyelids: a skin shell around each eyeball with an almond-shaped opening (outer corner a little higher)
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        const Vec3 c{sx * eyeC.x, eyeC.y, eyeC.z};
+        anat(ell(hd, c, V(face.eyeR + 0.0026f), 0.005f), R_HEAD);
+        anat(ell(hd, c + Vec3{0, -0.0006f, 0.0125f * eyeK}, {0.0135f * eyeK, face.lidOpen, 0.0095f * eyeK}, 0.0015f, {0, 0, sx * face.eyeTilt}).sub(), R_HEAD);
+    }
+}
+
+void Sculptor::ratHead() {
+    // Rodent skull: rounded cranium, long tapering muzzle with whisker pads, small lower jaw. The ears,
+    // nose, teeth and whiskers are separate layers (skin()).
+    const Appearance& a = look;
+    const int hd = r.head;
+    const float ml = 0.045f + 0.04f * a.s(SL_MUZZLE);
+    const float fw = 1 + 0.07f * a.c(SL_FACE_WIDTH), fl = a.c(SL_FACE_LENGTH), jawC = a.c(SL_JAW), cheeks = 1 + 0.15f * a.c(SL_CHEEKS) + 0.12f * pos(ph.fat);
+    anat(ell(hd, {0, 0.116f, -0.024f}, {0.068f * fw, 0.082f, 0.09f}), R_HEAD);                              // cranium
+    anat(ell(hd, {0, 0.084f, 0.02f}, {0.056f * fw, 0.06f, 0.062f}, 0.03f), R_HEAD);                         // face mass
+    anat(cone(hd, {0, 0.088f, 0.035f}, hd, {0, 0.07f - 0.004f * fl, 0.072f + ml}, 0.046f * fw, 0.016f, 0.03f), R_HEAD);  // muzzle
+    anat(cone(hd, {0, 0.06f, 0.0f}, hd, {0, 0.046f - 0.004f * fl, 0.05f + ml * 0.85f}, 0.03f * (1 + 0.2f * jawC), 0.011f, 0.02f), R_HEAD);  // lower jaw
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        anat(ell(hd, {sx * 0.019f, 0.066f - 0.003f * fl, 0.058f + ml * 0.8f}, Vec3{0.018f, 0.015f, 0.02f} * cheeks, 0.012f), R_HEAD);  // whisker pads
+        anat(ell(hd, {sx * 0.04f * fw, 0.07f, 0.03f}, Vec3{0.03f, 0.03f, 0.035f} * cheeks, 0.025f), R_HEAD);                          // cheeks
+        anat(ell(hd, {sx * face.eye.x, face.eye.y + 0.014f + 0.004f * a.c(SL_BROW_HEIGHT), face.eye.z - 0.008f},
+                 Vec3{0.022f, 0.012f, 0.02f} * (1 + 0.3f * a.c(SL_BROW_DEPTH)), 0.018f),
+             R_HEAD);  // brow
+        // bead eyes in shallow sockets, with lids
+        const Vec3 c{sx * face.eye.x, face.eye.y, face.eye.z};
+        const Vec3 out = normalize(Vec3{sx * 0.55f, 0.05f, 1.0f});
+        anat(ell(hd, c + out * 0.008f, V(face.eyeR * 1.15f), 0.008f).sub(), R_HEAD);
+        anat(ell(hd, c, V(face.eyeR + 0.0022f), 0.004f), R_HEAD);
+        anat(ell(hd, c + out * (face.eyeR * 0.95f), {face.eyeR * 1.05f, face.lidOpen, face.eyeR * 0.75f}, 0.0015f, {0, sx * 0.5f, sx * face.eyeTilt}).sub(), R_HEAD);
+    }
+    anat(cone(hd, {-0.012f, 0.052f - 0.004f * fl, 0.05f + ml * 0.8f}, hd, {0.012f, 0.052f - 0.004f * fl, 0.05f + ml * 0.8f}, 0.002f, 0.002f, 0.003f).sub(),
+         R_HEAD);  // mouth line
+}
+
+void Sculptor::skin() {
+    if (automaton()) return;  // everything visible is chassis
+    const int hd = r.head;
+    // head and neck at a fine resolution
+    const int h = layer(SKIN, rat() ? 0.0035f : 0.003f);
+    for (const Shape& s : body)
+        if (s.region == R_HEAD || s.region == R_NECK) add(h, s);
+    const int e = layer(EYES, rat() ? 0.003f : 0.0035f);
+    for (int s = 0; s < 2; ++s) add(e, ell(hd, {SX(s) * face.eye.x, face.eye.y, face.eye.z}, V(face.eyeR)));
+
+    // body: one surface so the joints blend; mechanical limbs are cut off at their sockets
+    const int b = layer(SKIN, 0.011f);
+    for (const Shape& s : body) {
+        if (s.region == R_HEAD || s.region == R_NECK) continue;
+        if (s.side >= 0) {
+            const uint32_t rb = bit(s.region);
+            if (mechArm[s.side] && (rb & (bit(R_FOREARM) | bit(R_HAND)))) continue;
+            if (mechLeg[s.side] && (rb & bit(R_FOOT))) continue;
+            if (rat() && (rb & (bit(R_HAND) | bit(R_FOOT)))) continue;  // bare paws
+        }
+        add(b, s);
+    }
+    for (int s = 0; s < 2; ++s) {
+        if (mechArm[s]) add(b, box(r.upperArm[I(s)], {0, -0.4f, 0}, {0.075f, 0.27f, 0.08f}, 0.01f, 0.004f)).sub();
+        if (mechLeg[s]) add(b, box(r.shin[I(s)], {0, -0.33f, 0.04f}, {0.085f, 0.27f, 0.2f}, 0.01f, 0.004f)).sub();
+    }
+    if (!rat()) return;
+
+    // ---- ratfolk extras
+    const Appearance& a = look;
+    const float ml = 0.045f + 0.04f * a.s(SL_MUZZLE), fl = a.c(SL_FACE_LENGTH);
+    // paws
+    for (int s = 0; s < 2; ++s) {
+        if (!mechArm[s]) {
+            const int l = layer(FLESH, 0.0075f);
+            wrap(l, bit(R_HAND), -0.002f, s);
+            const int c = layer(TRIM, 0.003f);  // claws
+            for (int k = 0; k < 4; ++k)
+                add(c, cone(r.hand[I(s)], {0, -0.1f, -0.03f + 0.02f * float(k)}, r.hand[I(s)], {0, -0.078f, -0.026f + 0.02f * float(k)}, 0.0035f, 0.001f, 0))
+                    .rigid(r.hand[I(s)]);
+        }
+        if (!mechLeg[s]) {
+            const int l = layer(FLESH, 0.008f);
+            wrap(l, bit(R_FOOT), -0.002f, s);
+        }
+    }
+    // big round ears: a cupped fur disc with a pink inner ear
+    const float es = 1 + 0.25f * a.c(SL_EAR_SIZE), tall = 1 + 0.3f * pos(a.c(SL_EAR_POINT));
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        const Vec3 euler{-0.1f, sx * 0.55f, -sx * 0.3f};
+        const Vec3 n = Quat::euler(euler.x, euler.y, euler.z).rotate({0, 0, 1});
+        const Vec3 c{sx * 0.058f, 0.168f + 0.01f * (es - 1), -0.03f};
+        const Vec3 rad = Vec3{0.046f * es, 0.05f * es * tall, 0.012f};
+        const int l = layer(SKIN, 0.0035f);
+        add(l, ell(hd, c, rad, 0, euler)).rigid(hd);
+        add(l, ell(hd, c + n * 0.012f, {rad.x * 0.8f, rad.y * 0.82f, 0.008f}, 0.003f, euler)).sub();
+        add(l, ell(hd, c - Vec3{sx * 0.012f, 0.03f, 0}, {0.02f, 0.025f, 0.018f}, 0.02f)).rigid(hd);  // ear base
+        const int in = layer(FLESH, 0.003f);
+        add(in, ell(hd, c + n * 0.0055f, {rad.x * 0.78f, rad.y * 0.8f, 0.0035f}, 0, euler)).rigid(hd);
+    }
+    // nose, brass-capped incisors
+    const Vec3 tip{0, 0.072f - 0.004f * fl, 0.084f + ml};
+    const int nose = layer(FLESH, 0.0025f);
+    add(nose, ell(hd, tip, {0.0125f, 0.01f, 0.01f}, 0)).rigid(hd);
+    for (int s = 0; s < 2; ++s) add(nose, ell(hd, tip + Vec3{SX(s) * 0.005f, -0.002f, 0.009f}, {0.0026f, 0.002f, 0.003f}, 0.002f)).sub();  // nostrils
+    const int teeth = layer(TRIM, 0.0022f);
+    for (int s = 0; s < 2; ++s)
+        add(teeth, box(hd, {SX(s) * 0.0042f, 0.046f - 0.004f * fl, 0.067f + ml}, {0.0038f, 0.0085f, 0.0028f}, 0.0012f, 0, {0.25f, 0, 0})).rigid(hd);
+    // whiskers: thin rigid strands fanning out from the pads
+    const int count = int(a.s(SL_WHISKERS) * 4.99f);
+    for (int s = 0; s < 2; ++s)
+        for (int k = 0; k < count; ++k) {
+            const float sx = SX(s), t = count > 1 ? float(k) / float(count - 1) : 0.5f;
+            const Vec3 root{sx * 0.03f, 0.069f - 0.004f * fl - 0.01f * t, 0.062f + ml * 0.8f + 0.008f * t};
+            const Vec3 dir{sx * 1.0f, 0.25f - 0.5f * t, 0.35f - 0.2f * t};
+            attach(hd, makeLimb(0.0011f, 0.0003f, (0.075f + 0.03f * std::sin(t * 3.0f)) * headScale, 4),
+                   Mat4::translate(root * headScale) * Mat4::rotate(downTo(dir)), HAIR);
+        }
+    // naked tail, curving down and trailing behind (rigid to the pelvis)
+    const float L = 0.5f + 0.6f * a.s(SL_TAIL);
+    const int tail = layer(FLESH, 0.006f);
+    const Vec3 p0{0, -0.03f, -0.1f}, p1{0, -0.12f, -0.12f - 0.4f * L}, p2{0.05f * L, -0.93f, -0.16f - 0.55f * L};
+    auto bez = [&](float t) { return p0 * ((1 - t) * (1 - t)) + p1 * (2 * t * (1 - t)) + p2 * (t * t); };
+    constexpr int SEG = 9;
+    for (int k = 0; k < SEG; ++k) {
+        const float t0 = float(k) / SEG, t1 = float(k + 1) / SEG;
+        add(tail, cone(r.pelvis, bez(t0), r.pelvis, bez(t1), 0.026f * (1 - t0) + 0.005f, 0.026f * (1 - t1) + 0.005f, 0.01f)).rigid(r.pelvis);
+    }
+}
+
+// ------------------------------------------------------------------ automaton chassis
+
+void Sculptor::automatonChassis() {
+    const Appearance& a = look;
+    const int hd = r.head;
+    const float p = a.s(SL_PLATING), pl = 0.004f + 0.012f * p;
+    clothOffset = pl + 0.005f;
+    // ---- chest plating (follows the proxy torso so clothes fit over it), furnace grille
+    const int chest = layer(SKIN, 0.009f);
+    wrapCentre(chest, bit(R_TORSO), pl);
+    add(chest, cut(r.spine, {0, 0.06f, 0}, {0, -1, 0}, 0.006f));
+    add(chest, cone(r.neck, {0, -0.1f, -0.012f}, r.neck, {0, 0.1f, 0}, 0.05f, 0.05f, 0.012f)).sub();
+    const float zf = frontZ(chest, P(r.chest, {0, -0.03f, 0}));
+    add(chest, box(r.chest, {0, -0.03f, zf}, {0.05f, 0.04f, 0.022f}, 0.006f, 0.004f)).sub();
+    const int glow = layer(GLOW, 0.005f);
+    add(glow, box(r.chest, {0, -0.03f, zf - 0.017f}, {0.048f, 0.038f, 0.006f}, 0.004f)).rigid(r.chest);
+    const int bars = layer(METAL, 0.003f);
+    for (int k = 0; k < 4; ++k) add(bars, box(r.chest, {-0.03f + 0.02f * float(k), -0.03f, zf - 0.007f}, {0.0042f, 0.041f, 0.0042f}, 0.0018f)).rigid(r.chest);
+    const int frameL = layer(TRIM, 0.0035f);
+    add(frameL, box(r.chest, {0, -0.03f, zf - 0.002f}, {0.058f, 0.048f, 0.006f}, 0.004f)).rigid(r.chest);
+    add(frameL, box(r.chest, {0, -0.03f, zf}, {0.049f, 0.039f, 0.03f}, 0.003f)).sub();
+    // riveted lower edge and collar
+    const int band = layer(TRIM, 0.006f);
+    wrapCentre(band, bit(R_TORSO), pl + 0.004f);
+    add(band, cut(r.spine, {0, 0.06f, 0}, {0, -1, 0}, 0.002f));
+    add(band, cut(r.spine, {0, 0.085f, 0}, {0, 1, 0}, 0.002f));
+    add(band, box(r.chest, {0, -0.03f, zf + 0.02f}, {0.06f, 0.06f, 0.05f}, 0.01f)).sub();
+    const int collar = layer(TRIM, 0.006f);
+    add(collar, cone(r.neck, {0, -0.05f, -0.01f}, r.neck, {0, 0.0f, -0.005f}, 0.072f, 0.06f, 0.01f));
+    add(collar, cone(r.neck, {0, -0.1f, -0.01f}, r.neck, {0, 0.05f, 0}, 0.044f, 0.044f, 0.004f)).sub();
+    // ---- bellows waist and pelvis plate
+    const float wm = ph.waist * (1 + 0.1f * ph.bulk) * (1 + 0.1f * ph.fat);
+    const int bellows = layer(FLESH, 0.0065f);
+    add(bellows, ell(r.spine, {0, -0.02f, 0.005f}, {0.1f * wm, 0.13f, 0.078f * wm}));
+    for (int k = 0; k < 5; ++k) add(bellows, ell(r.spine, {0, -0.1f + 0.04f * float(k), 0.005f}, {0.114f * wm, 0.017f, 0.09f * wm}, 0.012f));
+    const int pelvis = layer(SKIN, 0.009f);
+    wrapCentre(pelvis, bit(R_HIPS), pl);
+    add(pelvis, cut(r.pelvis, {0, 0.05f, 0}, {0, 1, 0}, 0.006f));
+    // ---- neck hose
+    const int neck = layer(FLESH, 0.005f);
+    add(neck, cone(r.neck, {0, -0.04f, -0.008f}, hd, {0, 0.03f, 0}, 0.033f * ph.neck, 0.029f * ph.neck, 0));
+    const int rings = layer(TRIM, 0.004f);
+    for (int k = 0; k < 3; ++k) add(rings, ell(r.neck, {0, -0.01f + 0.03f * float(k), -0.006f}, {0.038f * ph.neck, 0.006f, 0.037f * ph.neck}));
+
+    // ---- head: domed casing, faceplate with lenses and a mouth grille
+    const float fw = 1 + 0.07f * a.c(SL_FACE_WIDTH), mw = 1 + 0.15f * a.c(SL_MOUTH_WIDTH), jawC = a.c(SL_JAW);
+    const int head = layer(SKIN, 0.0035f);
+    add(head, ell(hd, {0, 0.118f, -0.012f}, {0.076f * fw, 0.09f, 0.094f})).rigid(hd);
+    add(head, box(hd, {0, 0.072f, 0.04f}, {0.06f * fw, 0.068f, 0.052f}, 0.028f, 0.02f)).rigid(hd);
+    add(head, box(hd, {0, 0.112f + 0.003f * a.c(SL_BROW_HEIGHT), 0.083f}, {0.07f * fw, 0.011f, 0.018f + 0.004f * a.c(SL_BROW_DEPTH)}, 0.008f, 0.01f)).rigid(hd);
+    add(head, box(hd, {0, 0.018f, 0.058f + 0.004f * a.c(SL_CHIN_JUT)}, {0.04f * (1 + 0.2f * jawC), 0.018f, 0.036f}, 0.014f, 0.016f)).rigid(hd);
+    for (int s = 0; s < 2; ++s)
+        add(head, ell(hd, {SX(s) * face.eye.x, face.eye.y, face.eye.z + 0.012f}, {face.eyeR * 1.25f, face.eyeR * 1.25f, 0.02f}, 0.004f)).sub();
+    add(head, box(hd, {0, 0.036f, 0.098f}, {0.03f * mw, 0.012f, 0.03f}, 0.004f, 0.003f)).sub();
+    const int lens = layer(EYES, 0.0028f);
+    const int rim = layer(TRIM, 0.0025f);
+    for (int s = 0; s < 2; ++s) {
+        const Vec3 c{SX(s) * face.eye.x, face.eye.y, face.eye.z};
+        add(lens, ell(hd, c, {face.eyeR, face.eyeR, face.eyeR * 0.8f})).rigid(hd);
+        add(rim, ell(hd, c, V(face.eyeR + 0.004f))).shell(0.0022f).rigid(hd);
+    }
+    add(rim, cut(hd, {0, 0, face.eye.z + 0.001f}, {0, 0, -1}, 0.001f));
+    add(rim, cut(hd, {0, 0, face.eye.z + 0.009f}, {0, 0, 1}, 0.001f));
+    const int grille = layer(METAL, 0.0025f);
+    for (int k = 0; k < 3; ++k) {
+        const float y = 0.029f + 0.007f * float(k);
+        add(grille, cone(hd, {-0.03f * mw, y, 0.089f}, hd, {0.03f * mw, y, 0.089f}, 0.0026f, 0.0026f)).rigid(hd);
+    }
+    add(grille, box(hd, {0, 0.036f, 0.083f}, {0.032f * mw, 0.014f, 0.004f}, 0.002f)).rigid(hd);  // back plate
+    const int bolts = layer(TRIM, 0.004f);
+    for (int s = 0; s < 2; ++s) {
+        const float sx = SX(s);
+        add(bolts, cone(hd, {sx * 0.066f * fw, 0.088f, -0.004f}, hd, {sx * 0.084f * fw, 0.088f, -0.004f}, 0.02f, 0.016f, 0.003f)).rigid(hd);
+    }
+    add(bolts, box(hd, {0, 0.2f, -0.012f}, {0.008f, 0.014f, 0.075f}, 0.006f)).rigid(hd);  // crest
+    // heavier plating: shoulder caps
+    if (p > 0.55f)
+        for (int s = 0; s < 2; ++s) {
+            const int ua = r.upperArm[I(s)];
+            const int l = layer(SKIN, 0.006f);
+            add(l, ell(ua, {SX(s) * 0.02f, 0.0f, 0}, Vec3{0.075f, 0.065f, 0.078f} * (0.9f + 0.3f * p) * ph.shoulders, 0, {0, 0, -SX(s) * 0.3f}))
+                .shell(0.005f)
+                .rigid(ua, r.chest, 0.3f);
+            add(l, cut(ua, {0, -0.03f, 0}, {0, -1, 0}, 0.003f));
+        }
+    for (int s = 0; s < 2; ++s) {
+        mechArmPart(s, a.prosthetic(ProstheticSlot(P_ARM_L + s)), true);
+        mechLegPart(s, a.prosthetic(ProstheticSlot(P_LEG_L + s)), true);
+    }
+}
+
+// ------------------------------------------------------------------ mechanical limbs
+
+void Sculptor::mechHand(int side, int slot, float size) {
+    const int h = r.hand[I(side)];
+    const float sx = SX(side);
+    const Vec3 G{0, -0.06f, 0.006f};  // the grip stays where weapons are held
+    auto S = [&](Vec3 p) { return G + (p - G) * size; };
+    const int l = layer(slot, 0.004f * std::max(size, 1.0f));
+    add(l, box(h, S({0, -0.045f, 0.004f}), Vec3{0.023f, 0.03f, 0.042f} * size, 0.01f * size)).rigid(h);
+    for (int k = 0; k < 4; ++k)  // curled fingers, each a separate block
+        add(l, box(h, S({0, -0.088f, -0.027f + 0.018f * float(k)}), Vec3{0.026f, 0.017f, 0.0078f} * size, 0.006f * size)).rigid(h);
+    add(l, cone(h, S({-sx * 0.019f, -0.035f, 0.03f}), h, S({-sx * 0.012f, -0.062f, 0.052f}), 0.011f * size, 0.009f * size)).rigid(h);
+    const int j = layer(TRIM, 0.004f);
+    add(j, ell(h, {0, 0.004f, 0}, Vec3{0.026f, 0.02f, 0.03f} * size)).rigid(h);  // wrist
+    add(j, cone(h, S({0, -0.074f, -0.04f}), h, S({0, -0.074f, 0.044f}), 0.006f * size, 0.006f * size)).rigid(h);  // knuckle axle
+}
+
+void Sculptor::mechArmPart(int side, int model, bool fullArm) {
+    const size_t i = I(side);
+    const float sx = SX(side);
+    const int ua = r.upperArm[i], fa = r.foreArm[i];
+    const float am = (1 + 0.15f * ph.bulk) * ph.arms;
+    const int housing = automaton() ? SKIN : METAL;
+    const int joint = layer(TRIM, 0.005f);
+    if (fullArm) {
+        const int u = layer(SKIN, 0.007f);
+        add(u, cone(ua, {0, -0.03f, 0}, ua, {0, -0.25f, 0}, 0.046f * am, 0.037f * am, 0)).rigid(ua);
+        add(u, ell(ua, {sx * 0.01f, -0.07f, 0}, Vec3{0.052f, 0.075f, 0.054f} * am, 0.02f)).rigid(ua);
+        add(joint, ell(ua, {0, 0, 0}, V(0.046f * am))).rigid(ua);  // shoulder ball
+    } else {
+        // brass socket cuff where the stump ends, steel bone down to the elbow
+        add(joint, cone(ua, {0, -0.108f, 0}, ua, {0, -0.158f, 0}, 0.052f * am, 0.047f * am, 0.004f)).rigid(ua);
+        const int u = layer(METAL, 0.005f);
+        add(u, cone(ua, {0, -0.15f, 0}, ua, {0, -0.27f, 0}, 0.026f, 0.022f)).rigid(ua);
+        add(u, cone(ua, {sx * 0.02f, -0.15f, -0.02f}, ua, {sx * 0.016f, -0.27f, -0.01f}, 0.008f, 0.008f)).rigid(ua);
+    }
+    add(joint, ell(fa, {0, 0, 0}, V(0.034f * am))).rigid(fa);  // elbow
+    float handSize = 1;
+    int handSlot = housing;
+    switch (model) {
+        case 1: {  // clockwork arm: twin steel bones, an elbow gear and a mainspring barrel
+            const int l = layer(METAL, 0.004f);
+            add(l, cone(fa, {0.014f, -0.02f, 0.012f}, fa, {0.012f, -0.24f, 0.008f}, 0.0085f, 0.0075f)).rigid(fa);
+            add(l, cone(fa, {-0.014f, -0.02f, -0.012f}, fa, {-0.012f, -0.24f, -0.008f}, 0.0085f, 0.0075f)).rigid(fa);
+            const int gear = layer(TRIM, 0.0028f);
+            add(gear, ell(fa, {sx * 0.03f, 0, 0}, {0.005f, 0.03f, 0.03f})).rigid(fa);
+            for (int k = 0; k < 10; ++k) {
+                const float ang = float(k) * 2 * PI / 10;
+                const Vec3 c = Vec3{sx * 0.03f, 0, 0} + Quat::euler(ang, 0, 0).rotate({0, 0.032f, 0});
+                add(gear, box(fa, c, {0.0045f, 0.0055f, 0.0042f}, 0.0012f, 0, {ang, 0, 0})).rigid(fa);
+            }
+            add(gear, cone(fa, {0, -0.09f, 0}, fa, {0, -0.15f, 0}, 0.021f, 0.021f, 0.002f)).rigid(fa);
+            add(gear, cone(fa, {0, -0.085f, 0}, fa, {0, -0.155f, 0}, 0.0235f, 0.0235f)).shell(0.0012f).rigid(fa);
+            handSlot = METAL;
+            handSize = 0.95f;
+            break;
+        }
+        case 2: {  // piston arm: housing, external ram, a pressure gauge, hose back to the shoulder
+            const int l = layer(METAL, 0.005f);
+            add(l, box(fa, {0, -0.12f, 0.004f}, Vec3{0.04f, 0.1f, 0.042f} * am, 0.022f)).rigid(fa);
+            add(l, cone(fa, {0, -0.02f, -0.056f}, fa, {0, -0.12f, -0.056f}, 0.013f, 0.013f)).rigid(fa);
+            const int t = layer(TRIM, 0.003f);
+            add(t, cone(fa, {0, -0.12f, -0.056f}, fa, {0, -0.235f, -0.05f}, 0.0065f, 0.0065f)).rigid(fa);
+            add(t, cone(fa, {sx * 0.04f, -0.08f, 0}, fa, {sx * 0.056f, -0.08f, 0}, 0.016f, 0.016f, 0.002f)).rigid(fa);
+            const int gl = layer(GLOW, 0.0025f);
+            add(gl, ell(fa, {sx * 0.057f, -0.08f, 0}, {0.0025f, 0.012f, 0.012f})).rigid(fa);
+            const int hose = layer(FLESH, 0.004f);
+            add(hose, cone(fa, {sx * 0.025f, -0.05f, 0.035f}, ua, {sx * 0.035f, -0.2f, 0.035f}, 0.007f, 0.007f));
+            handSlot = METAL;
+            handSize = 1.05f;
+            break;
+        }
+        case 3: {  // steam hammer fist: a ribbed cylinder, glowing vents, exhaust pipe, huge fist
+            const int l = layer(METAL, 0.005f);
+            add(l, cone(fa, {0, -0.03f, 0}, fa, {0, -0.2f, 0}, 0.056f * am, 0.06f * am)).rigid(fa);
+            for (int k = 0; k < 3; ++k) add(l, box(fa, {sx * 0.055f * am, -0.07f - 0.035f * float(k), 0}, {0.012f, 0.007f, 0.03f}, 0.003f)).sub();
+            const int t = layer(TRIM, 0.004f);
+            for (int k = 0; k < 2; ++k) {
+                const float y = -0.04f - 0.15f * float(k);
+                add(t, cone(fa, {0, y, 0}, fa, {0, y - 0.014f, 0}, 0.064f * am, 0.064f * am)).rigid(fa);
+            }
+            add(t, cone(fa, {-sx * 0.02f, -0.06f, -0.06f * am}, fa, {-sx * 0.02f, 0.05f, -0.07f * am}, 0.01f, 0.012f)).rigid(fa);
+            const int gl = layer(GLOW, 0.003f);
+            for (int k = 0; k < 3; ++k) add(gl, box(fa, {sx * 0.046f * am, -0.07f - 0.035f * float(k), 0}, {0.006f, 0.0055f, 0.026f}, 0.002f)).rigid(fa);
+            handSlot = METAL;
+            handSize = 1.35f;
+            break;
+        }
+        default: {  // automaton standard: plated forearm
+            const int l = layer(housing, 0.006f);
+            add(l, cone(fa, {0, -0.02f, 0}, fa, {0, -0.235f, 0}, 0.04f * am, 0.03f * am)).rigid(fa);
+            add(l, ell(fa, {0, -0.08f, -0.008f}, Vec3{0.043f, 0.075f, 0.041f} * am, 0.02f)).rigid(fa);
+            break;
+        }
+    }
+    mechHand(side, handSlot, handSize);
+}
+
+void Sculptor::mechLegPart(int side, int model, bool fullLeg) {
+    const size_t i = I(side);
+    const float sx = SX(side);
+    const int th = r.thigh[i], sh = r.shin[i], ft = r.foot[i];
+    const float lm = (1 + 0.15f * ph.bulk) * ph.legs;
+    const int joint = layer(TRIM, 0.006f);
+    if (fullLeg) {
+        const int u = layer(SKIN, 0.008f);
+        add(u, cone(th, {0, 0.0f, 0}, th, {0, -0.4f, 0}, 0.074f * lm, 0.05f * lm, 0)).rigid(th);
+        add(u, ell(th, {0, -0.16f, 0.018f}, Vec3{0.066f, 0.15f, 0.06f} * lm, 0.03f)).rigid(th);
+        add(joint, ell(sh, {0, 0, 0}, V(0.046f * lm))).rigid(sh);
+        add(joint, ell(sh, {0, 0.004f, 0.036f}, Vec3{0.04f, 0.045f, 0.02f} * lm)).rigid(sh);  // knee cap
+    } else {
+        add(joint, cone(sh, {0, -0.04f, 0}, sh, {0, -0.095f, 0}, 0.06f * lm, 0.052f * lm, 0.004f)).rigid(sh);  // socket cuff
+    }
+    add(joint, ell(ft, {0, 0, 0}, V(0.03f))).rigid(ft);  // ankle
+    switch (model) {
+        case 1: {  // spring leg: strut through a coil spring, blade foot
+            const int l = layer(METAL, 0.005f);
+            add(l, cone(sh, {0, -0.08f, 0}, sh, {0, -0.135f, 0}, 0.04f, 0.03f)).rigid(sh);
+            add(l, cone(sh, {0, -0.12f, 0}, sh, {0, -0.41f, 0}, 0.013f, 0.013f)).rigid(sh);
+            add(l, box(ft, {0, -0.052f, 0.05f}, {0.04f, 0.012f, 0.11f}, 0.01f, 0, {-0.12f, 0, 0})).rigid(ft);
+            add(l, ell(ft, {0, -0.04f, -0.03f}, {0.03f, 0.03f, 0.035f}, 0.01f)).rigid(ft);
+            const int spring = layer(TRIM, 0.003f);
+            for (int k = 0; k < 7; ++k) add(spring, ell(sh, {0, -0.15f - 0.034f * float(k), 0}, {0.027f, 0.0055f, 0.027f}, 0, {0.12f, 0, 0})).rigid(sh);
+            add(spring, cone(sh, {0, -0.12f, 0}, sh, {0, -0.4f, 0}, 0.018f, 0.018f)).sub();
+            break;
+        }
+        case 2: {  // hydraulic leg: housing, ram, hoses over the knee, heavy foot
+            const int l = layer(METAL, 0.006f);
+            add(l, cone(sh, {0, -0.07f, 0}, sh, {0, -0.24f, 0}, 0.052f * lm, 0.044f * lm)).rigid(sh);
+            add(l, box(ft, {0, -0.042f, 0.05f}, {0.05f, 0.036f, 0.118f}, 0.018f)).rigid(ft);
+            const int t = layer(TRIM, 0.004f);
+            add(t, cone(sh, {0, -0.24f, 0}, sh, {0, -0.41f, 0}, 0.02f, 0.02f)).rigid(sh);
+            const int hose = layer(FLESH, 0.004f);
+            add(hose, cone(sh, {sx * 0.04f, -0.1f, -0.03f}, th, {sx * 0.05f, -0.3f, -0.04f}, 0.0075f, 0.0075f));
+            break;
+        }
+        default: {  // automaton standard: plated shin and sabaton
+            const int housing = automaton() ? SKIN : METAL;
+            const int l = layer(housing, 0.007f);
+            add(l, cone(sh, {0, -0.02f, 0}, sh, {0, -0.4f, 0}, 0.05f * lm, 0.034f * lm)).rigid(sh);
+            add(l, ell(sh, {0, -0.12f, 0.016f}, Vec3{0.045f, 0.12f, 0.035f} * lm, 0.02f)).rigid(sh);
+            add(l, box(ft, {0, -0.045f, 0.05f}, {0.046f, 0.032f, 0.115f}, 0.02f)).rigid(ft);
+            break;
+        }
+    }
+}
+
+// ------------------------------------------------------------------ prosthetics
+
+void Sculptor::prosthetics() {
+    const Appearance& a = look;
+    const int hd = r.head;
+    if (!automaton())
+        for (int s = 0; s < 2; ++s) {
+            if (const int m = a.prosthetic(ProstheticSlot(P_ARM_L + s))) mechArmPart(s, m, false);
+            if (const int m = a.prosthetic(ProstheticSlot(P_LEG_L + s))) mechLegPart(s, m, false);
+        }
+
+    // ---- eyes
+    const int em = a.prosthetic(P_EYES);
+    if (em == 1) {  // brass monocle over the right eye, chained to the ear
+        const Vec3 c{-face.eye.x, face.eye.y, face.eye.z};
+        const float R = face.eyeR + 0.0115f;
+        const int t = layer(TRIM, 0.0022f);
+        add(t, ell(hd, c, V(R))).shell(0.0022f).rigid(hd);
+        add(t, cut(hd, {0, 0, c.z + 0.013f}, {0, 0, -1}, 0.001f));
+        add(t, cut(hd, {0, 0, c.z + 0.019f}, {0, 0, 1}, 0.001f));
+        add(t, cone(hd, c + Vec3{-0.019f, -0.006f, 0.012f}, hd, {-0.077f, 0.075f, 0.0f}, 0.0013f, 0.0013f)).rigid(hd);
+        const int gl = layer(GLOW, 0.002f);
+        add(gl, ell(hd, c + Vec3{0, 0, 0.017f}, {0.014f, 0.014f, 0.0015f})).rigid(hd);
+    } else if (em == 2) {  // twin telescopic oculars on a head strap
+        const int t = layer(TRIM, 0.0025f);
+        const int gl = layer(GLOW, 0.002f);
+        for (int s = 0; s < 2; ++s) {
+            const Vec3 c{SX(s) * face.eye.x, face.eye.y, face.eye.z};
+            add(t, cyl(hd, c + Vec3{0, 0, 0.004f}, c + Vec3{0, 0, 0.027f}, face.eyeR + 0.004f, 0.0015f));
+            add(t, cyl(hd, c + Vec3{0, 0, 0.022f}, c + Vec3{0, 0, 0.03f}, face.eyeR - 0.001f, 0.001f)).sub();
+            add(t, cyl(hd, c + Vec3{0, 0, 0.012f}, c + Vec3{0, 0, 0.017f}, face.eyeR + 0.0062f, 0.001f));
+            add(gl, cyl(hd, c + Vec3{0, 0, 0.021f}, c + Vec3{0, 0, 0.0235f}, face.eyeR, 0.0008f));
+        }
+        add(t, cone(hd, {-face.eye.x, face.eye.y, face.eye.z + 0.012f}, hd, {face.eye.x, face.eye.y, face.eye.z + 0.012f}, 0.003f, 0.003f)).rigid(hd);
+        const int strap = layer(LEATHER, 0.003f);
+        add(strap, ell(hd, {0, 0.118f, -0.016f}, {0.08f, 0.095f, 0.104f})).shell(0.0022f).rigid(hd);
+        add(strap, cut(hd, {0, face.eye.y + 0.007f, 0}, {0, 1, 0}, 0.001f));
+        add(strap, cut(hd, {0, face.eye.y - 0.005f, 0}, {0, -1, 0}, 0.001f));
+        add(strap, cut(hd, {0, 0, 0.055f}, {0, 0, 1}, 0.002f));
+    }
+
+    // ---- jaw
+    const int jm = a.prosthetic(P_JAW);
+    const float ml = rat() ? 0.045f + 0.04f * a.s(SL_MUZZLE) : 0;
+    const Vec3 mouth = rat() ? Vec3{0, 0.056f, 0.06f + ml} : automaton() ? Vec3{0, 0.036f, 0.098f} : Vec3{0, 0.036f, 0.094f};
+    if (jm == 1) {  // respirator: mouth cup, twin filter canisters, hoses to the nape
+        const int l = layer(METAL, 0.003f);
+        add(l, ell(hd, mouth + Vec3{0, 0, 0.002f}, {0.03f, 0.026f, 0.02f})).rigid(hd);
+        const int t = layer(TRIM, 0.003f);
+        add(t, cyl(hd, mouth + Vec3{0, 0, 0.014f}, mouth + Vec3{0, -0.002f, 0.03f}, 0.011f, 0.0015f));
+        const int hose = layer(FLESH, 0.0035f);
+        for (int s = 0; s < 2; ++s) {
+            const float sx = SX(s);
+            add(t, cyl(hd, mouth + Vec3{sx * 0.018f, -0.005f, 0.004f}, mouth + Vec3{sx * 0.046f, -0.022f, 0.016f}, 0.0125f, 0.002f, 0.002f));
+            add(hose, cone(hd, mouth + Vec3{sx * 0.046f, -0.024f, 0.006f}, r.neck, {sx * 0.05f, 0.03f, -0.055f}, 0.005f, 0.005f));
+        }
+    } else if (jm == 2) {  // iron jaw replacing the mandible, bolted at the hinge
+        const int l = layer(METAL, 0.0035f);
+        if (automaton()) {
+            add(l, box(hd, {0, 0.016f, 0.062f}, {0.046f, 0.02f, 0.04f}, 0.015f)).rigid(hd);
+        } else {
+            wrap(l, bit(R_HEAD), 0.0035f);
+            for (Shape& s : layers[I(l)].shapes) s.rigid(hd);
+            add(l, cut(hd, {0, rat() ? 0.052f : 0.026f, 0}, {0, 1, rat() ? 0.0f : -0.15f}, 0.002f));
+            add(l, cut(hd, {0, 0, -0.02f}, {0, 0, -1}, 0.003f));
+        }
+        const int t = layer(TRIM, 0.003f);
+        for (int s = 0; s < 2; ++s)
+            add(t, cyl(hd, {SX(s) * 0.05f, 0.04f, -0.01f}, {SX(s) * 0.066f, 0.04f, -0.01f}, 0.009f, 0.0015f));
+    }
+
+    // ---- pressure spine: vertebrae on the back, exhaust pipes rising over the shoulders
+    if (a.prosthetic(P_SPINE) > 0) {
+        const int v = layer(METAL, 0.004f);
+        for (int k = 0; k < 7; ++k) {
+            const float y = 1.08f + 0.05f * float(k);
+            const int bone = y < 1.25f ? r.spine : r.chest;
+            const float by = B[I(bone)].transformPoint({0, 0, 0}).y;
+            const float zb = outerZ({0, y, 0}, -1);
+            add(v, box(bone, {0, y - by, zb + 0.002f}, {0.022f - 0.001f * float(k), 0.013f, 0.012f}, 0.005f)).rigid(bone);
+        }
+        const int pipes = layer(TRIM, 0.0045f);
+        const float chestY = B[I(r.chest)].transformPoint({0, 0, 0}).y;
+        for (int s = 0; s < 2; ++s) {
+            const float sx = SX(s);
+            const float z0 = outerZ({sx * 0.05f, 1.15f, 0}, -1) - 0.006f, z1 = outerZ({sx * 0.07f, 1.45f, 0}, -1) - 0.01f;
+            add(pipes, cone(r.chest, {sx * 0.05f, 1.15f - chestY, z0}, r.chest, {sx * 0.07f, 1.45f - chestY, z1}, 0.011f, 0.011f)).rigid(r.chest);
+            add(pipes, cone(r.chest, {sx * 0.07f, 1.45f - chestY, z1}, r.chest, {sx * 0.075f, 1.66f - chestY, z1 + 0.01f}, 0.011f, 0.012f)).rigid(r.chest);
+            add(pipes, cyl(r.chest, {sx * 0.075f, 1.64f - chestY, z1 + 0.01f}, {sx * 0.075f, 1.675f - chestY, z1 + 0.01f}, 0.016f, 0.002f));
+        }
+    }
+
+    // ---- boiler heart: a glowing porthole on the chest
+    if (a.prosthetic(P_CORE) > 0) {
+        const float chestY = B[I(r.chest)].transformPoint({0, 0, 0}).y;
+        const Vec3 c{0.065f, chestY + 0.05f, 0};
+        const float zf = outerZ(c, 1);
+        const int t = layer(TRIM, 0.003f);
+        add(t, cyl(r.chest, {c.x, 0.05f, zf - 0.008f}, {c.x, 0.05f, zf + 0.007f}, 0.032f, 0.003f, 0.002f));
+        for (int k = 0; k < 6; ++k) {
+            const float ang = float(k) * PI / 3;
+            add(t, ell(r.chest, {c.x + 0.027f * std::cos(ang), 0.05f + 0.027f * std::sin(ang), zf + 0.008f}, V(0.0035f))).rigid(r.chest);
+        }
+        const int gl = layer(GLOW, 0.0025f);
+        add(gl, ell(r.chest, {c.x, 0.05f, zf + 0.008f}, {0.023f, 0.023f, 0.004f})).rigid(r.chest);
+    }
+
+    // ---- automaton smokestacks
+    if (automaton()) {
+        const int n = std::min(3, int(a.s(SL_STACKS) * 4));
+        const float xs[3][3] = {{0, 0, 0}, {-0.06f, 0.06f, 0}, {-0.075f, 0, 0.075f}};
+        const float chestY = B[I(r.chest)].transformPoint({0, 0, 0}).y;
+        const int st = layer(METAL, 0.005f);
+        const int cap = layer(TRIM, 0.004f);
+        for (int k = 0; k < n; ++k) {
+            const float x = xs[n - 1][k], tall = x == 0 ? 0.42f : 0.36f;
+            const float zb = outerZ({x, chestY + 0.12f, 0}, -1);
+            add(st, cyl(r.chest, {x, 0.0f, zb + 0.01f}, {x, tall, zb - 0.012f}, 0.023f, 0.002f));
+            add(cap, cyl(r.chest, {x, tall - 0.02f, zb - 0.012f}, {x, tall + 0.01f, zb - 0.013f}, 0.03f, 0.003f));
+            add(cap, cyl(r.chest, {x, tall - 0.04f, zb - 0.012f}, {x, tall + 0.04f, zb - 0.013f}, 0.019f, 0.001f)).sub();
+            add(st, cyl(r.chest, {x, tall - 0.04f, zb - 0.012f}, {x, tall + 0.04f, zb - 0.013f}, 0.017f, 0.001f)).sub();
+        }
+    }
+}
+
+}  // namespace game::sculpt

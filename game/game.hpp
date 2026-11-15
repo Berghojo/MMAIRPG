@@ -63,16 +63,10 @@ private:
         std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
         std::vector<Part> rigid;
     };
-    struct Appearance {
-        struct Slot {
-            mm::Vec3 albedo;
-            float rough, metal, emissive;
-            int type;
-        };
-        std::array<Slot, SLOT_COUNT> slots;  // see CharSlot
-    };
+    /** Materials of an archetype's slots (see CharSlot). */
+    using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
-    void addCharacter(const Actor& a, const Appearance& look);
+    void addCharacter(const Actor& a, const Look& look);
     void updateCamera(float dt);
     void spawnEffects();
     void drawHud(int w, int h);
@@ -80,7 +74,7 @@ private:
     void addDungeon(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0);
-    const Appearance& lookOf(const Actor& a) const;
+    const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
     static Archetype archetypeOf(const Actor& a);
 
     mm::Window& window_;
@@ -97,7 +91,8 @@ private:
     mm::Camera2D ui_;
     mm::Environment env_;
     std::array<Model, size_t(Archetype::Count)> models_;
-    Appearance hero_, draugr_, vanguard_, mender_, striker_, brute_, boss_;
+    std::array<Look, size_t(Archetype::Count)> looks_;
+    std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     DungeonLayout dungeon_;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     std::vector<mm::DynamicInstance> dynamic_;

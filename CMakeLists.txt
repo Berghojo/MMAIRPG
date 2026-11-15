@@ -55,7 +55,10 @@ target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 # Game content + simulation (no GPU)
 add_library(mm_game_logic STATIC
   game/content/meshes.cpp
+  game/content/appearance.cpp
   game/content/characters.cpp
+  game/content/sculpt_body.cpp
+  game/content/sculpt_outfit.cpp
   game/content/world_rules.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp

@@ -4,17 +4,21 @@
 #include <vector>
 
 #include "engine/render/mesh.hpp"
+#include "game/content/appearance.hpp"
+
+namespace mm {
+class JobSystem;
+}
 
 namespace game {
 
-/** Material slots of a character; each slot is one skinned mesh with one material. */
-enum CharSlot { SKIN = 0, CLOTH, LEATHER, METAL, EYES, TRIM, HAIR, SLOT_COUNT };
-
-/** Every distinct character model in the game (body, outfit, weapon). */
-enum class Archetype { Hero, Vanguard, Mender, Striker, Draugr, Brute, Boss, Count };
+/** The fixed characters of the game world (party companions, enemies); the player designs their own. */
+enum class Archetype { Hero, Vanguard, Mender, Striker, Scrapper, Brute, Boss, Count };
 const char* archetypeName(Archetype a);
+/** The look of an archetype (Hero: the default player character). */
+Appearance archetypeAppearance(Archetype a);
 
-/** Weapon, shield etc. attached rigidly to one bone. */
+/** Weapon, whisker, tail segment etc. attached rigidly to one bone. */
 struct RigidPart {
     int bone;
     mm::MeshData mesh;
@@ -32,16 +36,25 @@ struct CharacterModel {
     static constexpr int LODS = 3;
     std::array<CharacterLod, LODS> lods;
     std::vector<RigidPart> rigid;
+    int lodCount = LODS;  // previews build only LOD 0
+};
+
+struct BuildOptions {
+    int lods = CharacterModel::LODS;
+    /** Layers are meshed in parallel when given (the result is identical either way). */
+    mm::JobSystem* jobs = nullptr;
 };
 
 /**
- * Sculpts a character from signed distance shapes (anatomy, face, hair, layered outfit), polygonises
- * every layer with surface nets, bakes ambient occlusion from the combined field and computes
- * skin weights from the distance to the anatomy's bone-tagged shapes. Deterministic.
+ * Sculpts a character from signed distance shapes (species anatomy shaped by the sliders, face, hair,
+ * layered outfit, prosthetics), polygonises every layer with surface nets, bakes ambient occlusion
+ * from the combined field and computes skin weights from the distance to the anatomy's bone-tagged
+ * shapes (mechanical parts follow their bone rigidly). Deterministic in the Appearance.
  * Surfaces are simplified with quadric error metrics (LOD 0 ~0.5 mm, LOD 1 ~2.5 mm, LOD 2 ~8 mm) and
  * triangles buried inside outer layers are dropped.
  */
-CharacterModel buildCharacter(Archetype a);
+CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts = {});
+inline CharacterModel buildCharacter(Archetype a, const BuildOptions& opts = {}) { return buildCharacter(archetypeAppearance(a), opts); }
 
 /** World matrices of humanoidRig() in the bind pose the meshes were sculpted in (A-pose). */
 const std::vector<mm::Mat4>& characterBindPose();

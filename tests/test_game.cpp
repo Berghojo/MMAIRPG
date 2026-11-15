@@ -1,5 +1,7 @@
 #include <memory>
+#include "engine/core/jobs.hpp"
 #include "engine/net/interpolation.hpp"
+#include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
@@ -357,18 +359,36 @@ TEST("Instanz: Wipe setzt Gruppe an den Eingang und den Boss zurueck") {
 }
 
 namespace {
+mm::JobSystem& testJobs() {
+    static mm::JobSystem jobs;
+    return jobs;
+}
 const std::vector<game::CharacterModel>& allCharacters() {
     static const std::vector<game::CharacterModel> models = [] {
         std::vector<game::CharacterModel> v;
-        for (int a = 0; a < int(game::Archetype::Count); ++a) v.push_back(game::buildCharacter(game::Archetype(a)));
+        for (int a = 0; a < int(game::Archetype::Count); ++a) v.push_back(game::buildCharacter(game::Archetype(a), {game::CharacterModel::LODS, &testJobs()}));
         return v;
     }();
     return models;
 }
+void checkSkinned(const game::CharacterLod& lod) {
+    const size_t bones = game::humanoidRig().skel.size();
+    for (const MeshData& md : lod.slots) {
+        CHECK_EQ(md.skin.size(), md.vertices.size());
+        for (uint32_t i : md.indices) CHECK(i < md.vertices.size());
+        for (const SkinInfluence& s : md.skin) {
+            int sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                sum += s.weight[k];
+                CHECK(s.bone[k] < bones);
+            }
+            CHECK_EQ(sum, 255);
+        }
+    }
+}
 }  // namespace
 
 TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
-    const size_t bones = game::humanoidRig().skel.size();
     for (int a = 0; a < int(game::Archetype::Count); ++a) {
         const game::CharacterModel& m = allCharacters()[size_t(a)];
         CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);  // every character shows a face
@@ -377,26 +397,14 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
         CHECK(m.lods[2].triangles() < m.lods[1].triangles() / 2);
         CHECK(m.lods[2].triangles() > 500);  // still a figure, not a few blobs
         CHECK(!m.rigid.empty());                                    // and carries a weapon
-        for (const game::CharacterLod& lod : m.lods)
-            for (const MeshData& md : lod.slots) {
-                CHECK_EQ(md.skin.size(), md.vertices.size());
-                for (uint32_t i : md.indices) CHECK(i < md.vertices.size());
-                for (const SkinInfluence& s : md.skin) {
-                    int sum = 0;
-                    for (int k = 0; k < 4; ++k) {
-                        sum += s.weight[k];
-                        CHECK(s.bone[k] < bones);
-                    }
-                    CHECK_EQ(sum, 255);
-                }
-            }
+        for (const game::CharacterLod& lod : m.lods) checkSkinned(lod);
     }
 }
 
 TEST("Figuren: Kopf folgt dem Kopfknochen, Haende der Hand") {
     const game::HumanoidRig& r = game::humanoidRig();
     const auto& bind = game::characterBindPose();
-    const game::CharacterLod& lod = allCharacters()[size_t(game::Archetype::Draugr)].lods[0];
+    const game::CharacterLod& lod = allCharacters()[size_t(game::Archetype::Scrapper)].lods[0];
     // forehead, crown and fist (whichever layer is outermost there) must follow their bone alone
     const Vec3 crown = bind[size_t(r.head)].transformPoint({0, 0.17f, 0.02f});
     const Vec3 fist = bind[size_t(r.hand[1])].transformPoint({0, -0.075f, 0.006f});  // fist centre, 7.5 cm from the wrist
@@ -428,10 +436,98 @@ TEST("Figuren: Bindepose-Skinning ist die Identitaet, Generierung deterministisc
         CHECK_NEAR(p.y, 1.2, 1e-4);
         CHECK_NEAR(p.z, -0.4, 1e-4);
     }
-    const game::CharacterModel again = game::buildCharacter(game::Archetype::Hero);
+    const game::CharacterModel again = game::buildCharacter(game::Archetype::Hero);  // single-threaded: same result
     const game::CharacterModel& first = allCharacters()[size_t(game::Archetype::Hero)];
     for (int s = 0; s < game::SLOT_COUNT; ++s) {
         CHECK_EQ(again.lods[0].slots[size_t(s)].vertices.size(), first.lods[0].slots[size_t(s)].vertices.size());
         CHECK(again.lods[0].slots[size_t(s)].indices == first.lods[0].slots[size_t(s)].indices);
     }
+}
+
+TEST("Aussehen: Kodierung verlustfrei, Hex, Hash stabil") {
+    for (int sp = 0; sp < int(game::Species::Count); ++sp)
+        for (uint32_t seed = 1; seed < 6; ++seed) {
+            const game::Appearance a = game::randomAppearance(game::Species(sp), seed);
+            game::Appearance b;
+            CHECK(game::Appearance::decode(a.encode(), b));
+            CHECK(a == b);
+            game::Appearance c;
+            CHECK(game::Appearance::fromHex(a.toHex(), c));
+            CHECK(a == c);
+            CHECK_EQ(a.hash(), c.hash());
+            CHECK(a.encode().size() < 90);
+        }
+    game::Appearance x;
+    CHECK(!game::Appearance::decode({}, x));
+    CHECK(!game::Appearance::fromHex("zz", x));
+    CHECK(game::randomAppearance(game::Species::Ratfolk, 3) == game::randomAppearance(game::Species::Ratfolk, 3));
+    CHECK(!(game::randomAppearance(game::Species::Ratfolk, 3) == game::randomAppearance(game::Species::Ratfolk, 4)));
+}
+
+TEST("Aussehen: sanitize begrenzt jedes Feld, Automaten ohne Haare") {
+    game::Appearance a;
+    a.species = game::Species::Automaton;
+    a.colours.fill(255);
+    a.styles.fill(255);
+    a.prosthetics.fill(255);
+    a.sanitize();
+    for (int c = 0; c < game::C_COUNT; ++c) CHECK(a.colours[size_t(c)] < game::paletteSize(game::ColourSlot(c), a.species));
+    for (int k = 0; k < int(game::StyleCategory::Count); ++k) CHECK(a.styles[size_t(k)] < game::styleOptions(game::StyleCategory(k)));
+    for (int p = 0; p < game::P_COUNT; ++p) CHECK(a.prosthetics[size_t(p)] < game::prostheticModels(game::ProstheticSlot(p)));
+    CHECK(a.hair() == game::Hair::Bald);
+    CHECK(a.facialHair() == game::FacialHair::None);
+    for (int sp = 0; sp < int(game::Species::Count); ++sp)
+        for (int i = 0; i < game::presetCount(game::Species(sp)); ++i) {
+            const game::Appearance p = game::presetAppearance(game::Species(sp), i);
+            game::Appearance q = p;
+            q.sanitize();
+            CHECK(p == q);  // presets are valid as they are
+            CHECK(!game::augmentStats(p).overloaded());
+        }
+}
+
+TEST("Prothesen: Werte, Druck und Ueberlast") {
+    game::Appearance a;  // natural human
+    const game::AugmentStats base = game::augmentStats(a);
+    CHECK_EQ(base.pressure, 0);
+    CHECK_NEAR(base.damage, 1.0, 1e-6);
+    a.prosthetics[game::P_ARM_R] = 2;  // piston arm: more damage
+    const game::AugmentStats piston = game::augmentStats(a);
+    CHECK(piston.damage > base.damage);
+    CHECK(piston.pressure > 0);
+    a.prosthetics[game::P_ARM_L] = 3;
+    a.prosthetics[game::P_SPINE] = 1;
+    a.prosthetics[game::P_LEG_L] = 2;
+    a.prosthetics[game::P_LEG_R] = 2;
+    const game::AugmentStats heavy = game::augmentStats(a);
+    CHECK(heavy.overloaded());
+    CHECK(heavy.staminaRegen < base.staminaRegen);  // overload costs stamina regeneration
+    a.prosthetics[game::P_CORE] = 1;                // boiler heart adds capacity
+    CHECK(game::augmentStats(a).capacity > heavy.capacity);
+    game::Appearance bot;
+    bot.species = game::Species::Automaton;
+    CHECK(game::augmentStats(bot).capacity > base.capacity);
+}
+
+TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
+    for (int sp = 0; sp < int(game::Species::Count); ++sp)
+        for (uint32_t seed : {11u, 12u}) {
+            const game::Appearance a = game::randomAppearance(game::Species(sp), seed);
+            const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+            CHECK_EQ(m.lodCount, 1);
+            CHECK(m.lods[0].triangles() > 5000);
+            CHECK(m.lods[0].triangles() < 90000);
+            CHECK(m.lods[1].triangles() == 0);
+            checkSkinned(m.lods[0]);
+        }
+    // prosthetic limbs replace the natural ones: less skin, more metal
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);  // rolled-up sleeves: bare forearms
+    a.prosthetics[game::P_ARM_R] = 0;
+    a.styles[size_t(game::StyleCategory::Handwear)] = 0;
+    const game::CharacterModel natural = game::buildCharacter(a, {1, &testJobs()});
+    a.prosthetics[game::P_ARM_L] = 2;
+    a.prosthetics[game::P_ARM_R] = 2;
+    const game::CharacterModel mech = game::buildCharacter(a, {1, &testJobs()});
+    CHECK(mech.lods[0].slots[game::METAL].indices.size() > natural.lods[0].slots[game::METAL].indices.size());
+    CHECK(mech.lods[0].slots[game::SKIN].indices.size() < natural.lods[0].slots[game::SKIN].indices.size());
 }

@@ -84,57 +84,12 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const uint8_t w[4] = {255, 255, 255, 255};
     white_ = std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, w);
 
-    // looks (linear albedo). Grounded heroic fantasy: earthy bases, one saturated identity colour per
-    // character, metals that read as metal, glow reserved for magic.
-    auto slot = [](float r, float g, float b, float rough, float metal = 0, float emissive = 0, int type = 0) {
-        return Appearance::Slot{srgb(r, g, b), rough, metal, emissive, type};
-    };
-    hero_.slots[SKIN] = slot(0.72f, 0.52f, 0.41f, 0.5f, 0, 0, 4);
-    hero_.slots[CLOTH] = slot(0.15f, 0.21f, 0.38f, 0.85f, 0, 0, 1);     // indigo gambeson
-    hero_.slots[LEATHER] = slot(0.33f, 0.22f, 0.14f, 0.6f, 0, 0, 3);
-    hero_.slots[METAL] = slot(0.62f, 0.63f, 0.65f, 0.5f, 1, 0, 2);
-    hero_.slots[EYES] = slot(0.24f, 0.36f, 0.5f, 0.15f, 0, 0, 10);
-    hero_.slots[TRIM] = slot(0.85f, 0.64f, 0.3f, 0.32f, 1, 0, 2);      // brass
-    hero_.slots[HAIR] = slot(0.2f, 0.12f, 0.07f, 0.5f, 0, 0, 9);
-    vanguard_ = hero_;
-    vanguard_.slots[SKIN] = slot(0.78f, 0.58f, 0.48f, 0.5f, 0, 0, 4);
-    vanguard_.slots[CLOTH] = slot(0.52f, 0.09f, 0.07f, 0.85f, 0, 0, 1);  // crimson tabard
-    vanguard_.slots[LEATHER] = slot(0.2f, 0.15f, 0.11f, 0.65f, 0, 0, 3);
-    vanguard_.slots[METAL] = slot(0.6f, 0.62f, 0.66f, 0.46f, 1, 0, 2);
-    vanguard_.slots[EYES] = slot(0.3f, 0.45f, 0.38f, 0.15f, 0, 0, 10);
-    vanguard_.slots[HAIR] = slot(0.72f, 0.56f, 0.32f, 0.45f, 0, 0, 9);  // wheat blonde braid
-    mender_ = hero_;
-    mender_.slots[SKIN] = slot(0.8f, 0.61f, 0.51f, 0.5f, 0, 0, 4);
-    mender_.slots[CLOTH] = slot(0.82f, 0.79f, 0.7f, 0.9f, 0, 0, 1);    // undyed wool robe
-    mender_.slots[LEATHER] = slot(0.36f, 0.24f, 0.15f, 0.65f, 0, 0, 3);  // boots, ash-wood staff
-    mender_.slots[TRIM] = slot(0.35f, 0.85f, 0.5f, 0.4f, 0, 1.4f, 2);  // life-rune sash and staff crystal
-    mender_.slots[METAL] = slot(0.24f, 0.33f, 0.2f, 0.8f, 0, 0, 1);    // moss mantle (no armour)
-    mender_.slots[EYES] = slot(0.35f, 0.5f, 0.25f, 0.15f, 0, 0, 10);
-    mender_.slots[HAIR] = slot(0.45f, 0.17f, 0.07f, 0.45f, 0, 0, 9);   // auburn
-    striker_ = hero_;
-    striker_.slots[SKIN] = slot(0.62f, 0.43f, 0.32f, 0.5f, 0, 0, 4);
-    striker_.slots[CLOTH] = slot(0.34f, 0.08f, 0.07f, 0.9f, 0, 0, 1);  // oxblood hood
-    striker_.slots[LEATHER] = slot(0.12f, 0.11f, 0.1f, 0.55f, 0, 0, 3); // blackened leather
-    striker_.slots[METAL] = slot(0.3f, 0.28f, 0.27f, 0.3f, 1, 0, 2);
-    striker_.slots[HAIR] = slot(0.36f, 0.15f, 0.06f, 0.55f, 0, 0, 9);    // ginger beard
-    draugr_.slots[SKIN] = slot(0.36f, 0.38f, 0.33f, 0.75f, 0, 0, 4);
-    draugr_.slots[CLOTH] = slot(0.22f, 0.19f, 0.15f, 0.95f, 0, 0, 1);
-    draugr_.slots[LEATHER] = slot(0.17f, 0.13f, 0.1f, 0.8f, 0, 0, 3);
-    draugr_.slots[METAL] = slot(0.4f, 0.28f, 0.19f, 0.72f, 0.55f, 0, 2);  // rust
-    draugr_.slots[EYES] = slot(0.45f, 0.75f, 1.0f, 0.3f, 0, 7.0f, 0);
-    draugr_.slots[TRIM] = slot(0.3f, 0.25f, 0.15f, 0.6f, 0.7f, 0, 2);
-    draugr_.slots[HAIR] = slot(0.3f, 0.3f, 0.28f, 0.8f, 0, 0, 9);
-    brute_ = draugr_;
-    brute_.slots[SKIN] = slot(0.3f, 0.31f, 0.3f, 0.7f, 0, 0, 4);
-    brute_.slots[METAL] = slot(0.24f, 0.21f, 0.2f, 0.7f, 0.85f, 0, 2);
-    brute_.slots[EYES] = slot(1.0f, 0.45f, 0.15f, 0.3f, 0, 9.0f, 0);
-    boss_ = draugr_;
-    boss_.slots[SKIN] = slot(0.6f, 0.62f, 0.66f, 0.55f, 0, 0, 4);
-    boss_.slots[CLOTH] = slot(0.13f, 0.09f, 0.2f, 0.85f, 0, 0, 1);    // midnight violet
-    boss_.slots[METAL] = slot(0.36f, 0.41f, 0.47f, 0.45f, 1, 0, 2);
-    boss_.slots[TRIM] = slot(0.3f, 0.85f, 1.0f, 0.3f, 0, 2.6f, 2);     // rune light
-    boss_.slots[EYES] = slot(0.4f, 0.9f, 1.0f, 0.3f, 0, 14.0f, 0);
-    boss_.slots[HAIR] = slot(0.86f, 0.87f, 0.9f, 0.45f, 0, 0, 9);
+    // looks: slot materials (linear albedo) and body height from each archetype's appearance
+    for (int i = 0; i < int(Archetype::Count); ++i) {
+        const Appearance look = archetypeAppearance(Archetype(i));
+        looks_[size_t(i)] = slotMaterials(look);
+        heights_[size_t(i)] = look.heightScale();
+    }
 }
 
 Archetype Game::archetypeOf(const Actor& a) {
@@ -145,18 +100,7 @@ Archetype Game::archetypeOf(const Actor& a) {
         case Role::Hero: return Archetype::Hero;
         default: break;
     }
-    return a.kind == EnemyKind::Boss ? Archetype::Boss : a.kind == EnemyKind::Brute ? Archetype::Brute : Archetype::Draugr;
-}
-
-const Game::Appearance& Game::lookOf(const Actor& a) const {
-    switch (a.role) {
-        case Role::Vanguard: return vanguard_;
-        case Role::Mender: return mender_;
-        case Role::Striker: return striker_;
-        case Role::Hero: return hero_;
-        default: break;
-    }
-    return a.kind == EnemyKind::Boss ? boss_ : a.kind == EnemyKind::Brute ? brute_ : draugr_;
+    return a.kind == EnemyKind::Boss ? Archetype::Boss : a.kind == EnemyKind::Brute ? Archetype::Brute : Archetype::Scrapper;
 }
 
 void Game::startDungeon(bool atBoss) {
@@ -307,11 +251,13 @@ void Game::spawnEffects() {
     }
 }
 
-void Game::addCharacter(const Actor& a, const Appearance& look) {
+void Game::addCharacter(const Actor& a, const Look& look) {
     static const HumanoidAnimator animator;
     Pose pose;
     Mat4 root;
-    animator.evaluate(a.anim, sim_->ground(), pose, root);
+    CharacterState anim = a.anim;
+    anim.scale *= heights_[size_t(archetypeOf(a))];
+    animator.evaluate(anim, sim_->ground(), pose, root);
     std::vector<Mat4>& world = boneScratch_;
     computeWorld(humanoidRig().skel, pose, root, world);
     const Model& model = models_[size_t(archetypeOf(a))];
@@ -325,7 +271,7 @@ void Game::addCharacter(const Actor& a, const Appearance& look) {
     const int lod = camDist < lodDist ? 0 : camDist < lodDist * 2.5f ? 1 : 2;
     const float flash = a.anim.action == Action::Hit && a.anim.actionTime < 0.12f ? 0.4f : 0.0f;  // hit flash
     auto instance = [&](MeshHandle mesh, int slot) {
-        const auto& s = look.slots[size_t(slot)];
+        const SlotMaterial& s = look[size_t(slot)];
         DynamicInstance d;
         d.mesh = mesh;
         d.albedo = s.albedo;
@@ -454,7 +400,8 @@ void Game::addDungeon(const Vec3& cam) {
 void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
-    const Vec3 target = p.anim.pos + Vec3{0, portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f, 0};
+    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;  // species and height slider
+    const Vec3 target = p.anim.pos + Vec3{0, (portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f) * tall, 0};
     const float k = 1.0f - std::exp(-dt * 12.0f);
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));

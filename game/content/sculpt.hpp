@@ -1,0 +1,161 @@
+#pragma once
+// Internal to the character generator: signed distance shapes, layers and the sculptor that
+// turns an Appearance into layered SDF surfaces (see characters.cpp for meshing).
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "engine/core/math.hpp"
+#include "game/content/appearance.hpp"
+#include "game/content/characters.hpp"
+#include "game/sim/character.hpp"
+
+namespace game::sculpt {
+using mm::Mat4;
+using mm::Quat;
+using mm::Vec3;
+
+inline float smin(float a, float b, float k) {
+    if (k <= 0) return std::min(a, b);
+    const float h = std::max(k - std::abs(a - b), 0.0f) / k;
+    return std::min(a, b) - h * h * k * 0.25f;
+}
+inline float smax(float a, float b, float k) { return -smin(-a, -b, k); }
+/** Trilinear value noise in [-1, 1]. */
+float vnoise(Vec3 p, uint32_t seed);
+float roundCone(Vec3 p, Vec3 a, Vec3 b, float r1, float r2);
+
+/** Body regions: outfits wrap and expose the anatomy by region. */
+enum Region : uint8_t { R_HEAD, R_NECK, R_TORSO, R_HIPS, R_UPPERARM, R_FOREARM, R_HAND, R_THIGH, R_SHIN, R_FOOT, R_NONE };
+constexpr uint32_t bit(Region r) { return 1u << r; }
+constexpr uint32_t ARMS = bit(R_UPPERARM) | bit(R_FOREARM) | bit(R_HAND);
+constexpr uint32_t LEGS = bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT);
+
+struct Shape {
+    enum Kind : uint8_t { Ellipsoid, Cone, Box, Plane, Cylinder };
+    enum Op : uint8_t { Add, Sub, Clip };
+    Kind kind = Ellipsoid;
+    Op op = Add;
+    Vec3 c, b;                                   // centre / cone start, cone end
+    Vec3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};  // local frame (plane normal = ay)
+    Vec3 r{0.1f, 0.1f, 0.1f};                    // radii, box half extents; cone: r.x start, r.y end; cylinder: r.x
+    float round = 0, shellT = 0, k = 0, noiseAmp = 0, noiseFreq = 1;
+    uint32_t seed = 0;
+    int bone = 0, bone2 = -1;
+    float w2 = 0;
+    bool isRigid = false;
+    Region region = R_NONE;
+    int side = -1;
+    Vec3 lo, hi;
+
+    float dist(Vec3 p) const;
+    void finish();
+    float boxDist(Vec3 p) const {
+        const Vec3 d{std::max({lo.x - p.x, 0.0f, p.x - hi.x}), std::max({lo.y - p.y, 0.0f, p.y - hi.y}), std::max({lo.z - p.z, 0.0f, p.z - hi.z})};
+        return length(d);
+    }
+    Shape& sub() { op = Sub; return *this; }
+    Shape& clip() { op = Clip; return *this; }
+    Shape& shell(float t) { shellT = t; return *this; }
+    Shape& noisy(float amp, float freq, uint32_t s) { noiseAmp = amp; noiseFreq = freq; seed = s; return *this; }
+    Shape& rigid(int b0, int b1 = -1, float w = 0) { isRigid = true; bone = b0; bone2 = b1; w2 = w; return *this; }
+    Shape& smooth(float kk) { k = kk; return *this; }
+};
+
+/** One polygonised surface (several layers can share a material slot). */
+struct Layer {
+    int slot = SKIN;
+    float cell = 0.01f;
+    std::vector<Shape> shapes;
+    Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+    float eval(Vec3 p, float inflate) const;
+    void finish();
+};
+
+/** Body proportions derived from the sliders. */
+struct Physique {
+    float fem = 0;      // 0 masculine .. 1 feminine
+    float bulk = 0;     // muscle, -1..1
+    float fat = 0;      // -1..1
+    float gaunt = 0;    // hollow cheeks, thin limbs (age, starvation)
+    float shoulders = 1, chest = 0, waist = 1, hips = 1, arms = 1, legs = 1, neck = 1;
+    static Physique of(const Appearance& a);
+};
+
+/** Head-local feature placement derived from the face sliders (human layout). */
+struct Face {
+    Vec3 eye{0.032f, 0.1f, 0.078f};  // right eyeball centre (x mirrored)
+    float eyeR = 0.0125f, eyeTilt = 0.1f, lidOpen = 0.0046f;
+    static Face of(const Appearance& a, const Physique& ph);
+};
+
+class Sculptor {
+public:
+    explicit Sculptor(const Appearance& a);
+
+    const HumanoidRig& r = humanoidRig();
+    const std::vector<Mat4>& B = characterBindPose();
+    Appearance look;
+    Physique ph;
+    Face face;
+    float headScale = 1;
+    bool mechArm[2] = {false, false}, mechLeg[2] = {false, false};  // [0] left, [1] right
+    std::vector<Shape> body;  // anatomy: skin weights + outfit wraps
+    std::vector<Layer> layers;
+    std::vector<RigidPart> rigid;  // separate meshes (weapons, whiskers)
+    uint32_t seed = 1;
+    float clothOffset = 0;  // extra inflation for garments over automaton plating
+
+    static size_t I(int i) { return size_t(i); }
+    static float SX(int side) { return side == 0 ? 1.0f : -1.0f; }
+    Vec3 P(int bone, Vec3 l) const;  // bone-local point -> bind pose (head shapes scale with headScale)
+    Vec3 D(int bone, Vec3 d) const { return normalize(B[I(bone)].transformDir(d)); }
+    float hs(int bone) const { return bone == r.head ? headScale : 1.0f; }
+    bool human() const { return look.species == Species::Human; }
+    bool rat() const { return look.species == Species::Ratfolk; }
+    bool automaton() const { return look.species == Species::Automaton; }
+
+    // ---- shape factories (positions and sizes in the bone's bind-pose frame)
+    Shape frame(int bone, Vec3 euler) const;
+    Shape ell(int bone, Vec3 c, Vec3 radii, float k = 0, Vec3 euler = {}) const;
+    Shape cone(int boneA, Vec3 a, int boneB, Vec3 b, float r1, float r2, float k = 0) const;
+    Shape box(int bone, Vec3 c, Vec3 half, float round, float k = 0, Vec3 euler = {}) const;
+    /** Removes everything on the side the (bone-local) normal points to. */
+    Shape cut(int bone, Vec3 point, Vec3 normal, float k = 0) const;
+    /** Rigid capsule along a bone-local segment (cylinders, pipes, pistons). */
+    Shape rod(int bone, Vec3 a, Vec3 b, float radius, float k = 0) const { return cone(bone, a, bone, b, radius, radius, k).rigid(bone); }
+    /** Rigid flat-capped cylinder along a bone-local segment, edges rounded by `round` (canisters, lenses, stacks). */
+    Shape cyl(int bone, Vec3 a, Vec3 b, float radius, float round = 0.001f, float k = 0) const;
+
+    // ---- anatomy and layers
+    void anat(Shape s, Region reg, int side = -1);
+    int layer(int slot, float cell);
+    Shape& add(int l, Shape s);
+    /** Copies the anatomy of `regions` (one side, or the centre with side -1) into a layer, offset outwards. */
+    void wrap(int l, uint32_t regions, float inflate, int side = -1, float extraK = 0);
+    void wrapCentre(int l, uint32_t regions, float inflate, float extraK = 0);
+    /** Front surface z (bind pose) of a layer at the height of `p`, by marching along -Z. */
+    float frontZ(int l, Vec3 p);
+    /** Outermost surface z of all layers so far at the x/y of `p`, marching from z = dir * 0.6 towards the body. */
+    float outerZ(Vec3 p, float dir);
+    /** Rigid mesh attached to a bone (local transform in the bone frame). */
+    void attach(int bone, mm::MeshData mesh, const Mat4& local, int slot) { rigid.push_back({bone, std::move(mesh), local, slot}); }
+
+    // ---- species bodies (sculpt_body.cpp)
+    void buildBody();      // anatomy for every species (automatons use it as proxy for clothes and weights)
+    void humanHead();
+    void ratHead();
+    void skin();           // visible skin/fur layers incl. head, eyes, species extras
+    void automatonChassis();
+    void prosthetics();
+    void mechArmPart(int side, int model, bool fullArm);
+    void mechLegPart(int side, int model, bool fullLeg);
+    /** Mechanical fist around a grip along the hand's +Z (prosthetics and automatons). */
+    void mechHand(int side, int slot, float size);
+};
+
+/** Clothing, hair, headwear and weapons (sculpt_outfit.cpp). */
+void dressOutfit(Sculptor& S);
+void attachWeapons(Sculptor& S);
+
+}  // namespace game::sculpt
