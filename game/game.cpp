@@ -71,6 +71,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::string err;
         if (loadTextureArray(humanAssetDir() + "/skin.dds", skipMips, skin, layers, err)) renderer_->setSkinDetail(std::move(skin), layers);
         else std::printf("Hinweis: keine Hautdetails (%s)\n", err.c_str());
+        GpuTexture hair;  // strand textures of the MakeHuman hair cards (without them the cards stay invisible)
+        if (loadTextureArray(humanAssetDir() + "/hair.dds", skipMips, hair, layers, err)) renderer_->setHairTextures(std::move(hair), layers);
+        else std::printf("Hinweis: keine Haartexturen (%s)\n", err.c_str());
     }
     std::printf("%s: Portal bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;

@@ -96,7 +96,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     vegMain_ = std::make_unique<Shader>(vegetationVS(false), VEGETATION_FS, "vegetation");
     vegShadow_ = std::make_unique<Shader>(vegetationVS(true), VEGETATION_SHADOW_FS, "vegetation-shadow");
     dynMain_ = std::make_unique<Shader>(dynamicVS(false), DYNAMIC_FS, "dynamic");
-    dynShadow_ = std::make_unique<Shader>(dynamicVS(true), EMPTY_FS, "dynamic-shadow");
+    dynShadow_ = std::make_unique<Shader>(dynamicVS(true), DYNAMIC_SHADOW_FS, "dynamic-shadow");
 
     gl::CreateVertexArrays(1, &emptyVao_);
     // dynamic meshes: pool vertices + per-instance attributes from the ring buffer (binding 1)
@@ -381,7 +381,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     std::vector<DynGpu> dynData;
     for (const DynamicInstance* d : sorted) {
         // skin detail: layer, brow opacity, brow colour packed as 3x8 bit sqrt(linear) (exact in a float)
-        const bool detail = d->detailLayer >= 0 && d->detailLayer < skinLayers_;
+        const bool detail = d->detailLayer >= 0 && d->detailLayer < (d->material == 12 ? hairLayers_ : skinLayers_);
         auto q = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
         const uint32_t brow = q(d->browColour.x) | q(d->browColour.y) << 8 | q(d->browColour.z) << 16;
         dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
@@ -461,6 +461,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::Disable(gl::CULL_FACE);
         gl::DepthFunc(gl::LESS);
         vegMaterials_.albedo.bind(3);
+        if (hairLayers_ > 0) hair_.bind(10);
         for (int i = 0; i < CASCADES; ++i) {
             if (!(stats_.cascadesUpdated & (1 << i))) continue;
             shadowFbo_[size_t(i)]->bind(shadowSize_, shadowSize_);
@@ -497,6 +498,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         vegMaterials_.normal.bind(4);
         vegMaterials_.aux.bind(9);
         if (skinLayers_ > 0) skinDetail_.bind(5);
+        if (hairLayers_ > 0) hair_.bind(10);
         // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
         // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
         drawDynamic(*dynMain_);

@@ -3,6 +3,8 @@
 #include "engine/net/interpolation.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/humanbody.hpp"
+#include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
@@ -532,4 +534,90 @@ TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
     const game::CharacterModel mech = game::buildCharacter(a, {1, &testJobs()});
     CHECK(mech.lods[0].slots[game::METAL].indices.size() > natural.lods[0].slots[game::METAL].indices.size());
     CHECK(mech.lods[0].slots[game::SKIN].indices.size() < natural.lods[0].slots[game::SKIN].indices.size());
+}
+
+// ---- MakeHuman hair cards
+
+TEST("Haare: Asset gueltig, jede Frisur zugeordnet") {
+    CHECK(game::hairProxiesAvailable());
+    const auto styles = game::hairStyles();
+    CHECK(styles.size() >= 6);
+    for (const game::HairStyleInfo& s : styles) {
+        CHECK(s.vertices > 100);
+        CHECK(s.triangles > 100);
+        CHECK(s.layer >= 0 && s.layer < int(styles.size()));
+    }
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    for (int h = 0; h < int(game::Hair::Count); ++h)
+        for (float build : {0.1f, 0.9f}) {  // male, female
+            a.styles[size_t(game::StyleCategory::Hair)] = uint8_t(h);
+            a.set(game::SL_BUILD, build);
+            const bool sculpted = game::Hair(h) == game::Hair::Bald || game::Hair(h) == game::Hair::Mohawk;
+            CHECK_EQ(game::hairProxyStyle(a) >= 0, !sculpted);
+            CHECK_EQ(game::hairProxyLayer(a) >= 0, !sculpted);
+            CHECK_EQ(game::slotMaterials(a)[game::HAIR].type, sculpted ? 9 : 12);
+        }
+    // other species keep their sculpted hair and fur
+    for (game::Species sp : {game::Species::Ratfolk, game::Species::Automaton}) {
+        game::Appearance o = game::randomAppearance(sp, 3);
+        o.styles[size_t(game::StyleCategory::Hair)] = uint8_t(game::Hair::Long);
+        CHECK_EQ(game::hairProxyStyle(o), -1);
+    }
+}
+
+TEST("Haare: Karten sitzen auf dem Kopf und folgen der Kopfform, Gewichte normiert") {
+    const game::HumanoidRig& r = game::humanoidRig();
+    game::Appearance small = game::presetAppearance(game::Species::Human, 0), big = small;
+    small.set(game::SL_HEAD, 0.0f), small.set(game::SL_FACE_WIDTH, 0.0f);
+    big.set(game::SL_HEAD, 1.0f), big.set(game::SL_FACE_WIDTH, 1.0f);
+    const game::HumanBody hs = game::buildHumanBody(small), hbig = game::buildHumanBody(big);
+    auto width = [&](const MeshData& md) {  // of the hair around the skull (long hair spreads over the shoulders)
+        const float y0 = hs.bind[size_t(r.head)].transformPoint({0, 0.1f, 0}).y;
+        float lo = 1e9f, hi = -1e9f;
+        for (const MeshVertex& v : md.vertices)
+            if (v.py > y0) lo = std::min(lo, v.px), hi = std::max(hi, v.px);
+        return hi - lo;
+    };
+    auto headWidth = [&](const game::HumanBody& hb) {
+        float lo = 1e9f, hi = -1e9f;
+        for (size_t i = 0; i < hb.body.vertices.size(); ++i)
+            if (hb.body.skin[i].bone[0] == r.head && hb.body.skin[i].weight[0] > 250) lo = std::min(lo, hb.body.vertices[i].px), hi = std::max(hi, hb.body.vertices[i].px);
+        return hi - lo;
+    };
+    for (size_t s = 0; s < game::hairStyles().size(); ++s) {
+        const MeshData a = game::fitHairStyle(hs, int(s)), b = game::fitHairStyle(hbig, int(s));
+        CHECK(!a.indices.empty());
+        CHECK_EQ(a.vertices.size(), b.vertices.size());
+        // a wider head wears wider hair, in proportion
+        CHECK(width(b) > width(a) * 1.02f);
+        CHECK_NEAR(width(b) / width(a), headWidth(hbig) / headWidth(hs), 0.25);
+        // and stays on it: the cards above the eyes sit within a few centimetres of the scalp on both heads
+        for (const game::HumanBody* hb : {&hs, &hbig}) {
+            const MeshData& md = hb == &hs ? a : b;
+            const float y0 = hb->bind[size_t(r.head)].transformPoint({0, 0.12f, 0}).y;
+            float far = 0;
+            for (const MeshVertex& v : md.vertices)
+                if (v.py > y0) far = std::max(far, hb->field.sample({v.px, v.py, v.pz}, 0xffffffffu, 1.0f));
+            CHECK(far < 0.05f);
+        }
+        // neither inside the scalp nor floating: (almost) every card vertex is outside the skin, close to the body
+        const Vec3 head = hs.bind[size_t(r.head)].transformPoint({0, 0, 0});
+        int inside = 0;
+        for (size_t i = 0; i < a.vertices.size(); ++i) {
+            const Vec3 p{a.vertices[i].px, a.vertices[i].py, a.vertices[i].pz};
+            if (hs.field.sample(p, 0xffffffffu, 1.0f) < -0.003f) ++inside;
+            CHECK(length(p - head) < 0.7f);
+            CHECK(a.vertices[i].u >= game::HAIR_CARD_U - 0.1f);
+            // skin weights: valid bones, summing to 255; hair on the skull follows the head alone
+            const SkinInfluence& w = a.skin[i];
+            int sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                CHECK(w.bone[k] < r.skel.size());
+                sum += w.weight[k];
+            }
+            CHECK_EQ(sum, 255);
+            if (p.y > head.y + 0.1f) CHECK(w.bone[0] == r.head && w.weight[0] > 200);
+        }
+        CHECK(inside < int(a.vertices.size() / 50));
+    }
 }

@@ -81,6 +81,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   with `Shape::Field`. Skin detail texture layers: 0 female, 1 male, last = lashes (a) + lip mask (r);
   binding 5, per-instance data in `DynGpu::skin` (y layer, z brows, w packed brow colour) and attribute 14.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
+  Hair of MakeHuman humans = MakeHuman hair proxies (`game/content/humanhair.*`, `assets/human/hair.{mhh,dds}`):
+  alpha cards refitted to the morphed body, HAIR slot material type 12, layer in `detailLayer`, strand texture
+  at binding 10 (also cut out in the shadow pass); card UVs are shifted by `HAIR_CARD_U` to tell them apart
+  from sculpted beards in the same slot. Mohawk and bald stay sculpted; hats hide the cards inside them.
 
 ## Agentic workflow
 
