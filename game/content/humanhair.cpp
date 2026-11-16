@@ -84,6 +84,19 @@ std::vector<uint8_t> readFile(const std::string& path) {
 
 constexpr size_t VERT_BYTES = 3 * 4 + 3 * 4 + 3 * 4 + 3 * 4;
 
+/** Layer count of the strand texture (DX10 DDS array), 0 when it is missing: cards would render nothing then. */
+uint32_t textureLayers() {
+    uint8_t h[148];
+    FILE* f = std::fopen((humanAssetDir() + "/hair.dds").c_str(), "rb");
+    if (!f) return 0;
+    const bool ok = std::fread(h, 1, sizeof h, f) == sizeof h;
+    std::fclose(f);
+    if (!ok || std::memcmp(h, "DDS ", 4) != 0 || std::memcmp(h + 84, "DX10", 4) != 0) return 0;
+    uint32_t n;
+    std::memcpy(&n, h + 140, 4);  // magic, DDS_HEADER (124 bytes), DX10 header: format, dimension, flags, arraySize
+    return n;
+}
+
 Asset load() {
     Asset a;
     if (!humanBodyAvailable()) return a;
@@ -92,6 +105,7 @@ Asset load() {
     for (char& c : magic) c = char(r.get<uint8_t>());
     if (!r.good() || std::memcmp(magic, "MMHH", 4) != 0 || r.get<uint32_t>() != 1) return a;
     a.bodyVerts = r.get<uint32_t>();
+    if (a.bodyVerts != humanBodyVertexCount()) return a;  // made for another body mesh: re-run the importer
     a.texSize = r.get<uint32_t>();
     a.layers = r.get<uint32_t>();
     const uint32_t ns = r.get<uint32_t>();
@@ -134,7 +148,7 @@ Asset load() {
         for (uint32_t i : s.idx)
             if (i >= s.verts.size()) return a;
     }
-    a.ok = true;
+    a.ok = textureLayers() >= a.layers;  // without the strand texture the sculpted hair stays
     return a;
 }
 
