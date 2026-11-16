@@ -7,6 +7,7 @@
 #include "engine/core/vecmath.hpp"
 #include "engine/core/rng.hpp"
 #include "engine/render/isosurface.hpp"
+#include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -37,6 +38,33 @@ TEST("Mat4: Inverse und Quaternion-Rotation") {
     CHECK_NEAR(v.z, -1, 1e-5);
     const Vec3 w = Mat4::rotate(q).transformDir({1, 0, 0});
     CHECK_NEAR(w.z, -1, 1e-5);
+}
+
+TEST("MeshData::append: Normalen bleiben bei ungleicher Skalierung senkrecht") {
+    // a sloped triangle (normal not along an axis), stretched 4x in y and rotated
+    MeshData t;
+    const Vec3 a{0, 0, 0}, b{1, 0, 0}, c{0, 1, 1};
+    const Vec3 n = normalize(cross(b - a, c - a));
+    t.vertex(a, n, 0, 0);
+    t.vertex(b, n, 1, 0);
+    t.vertex(c, n, 0, 1);
+    t.indices = {0, 1, 2};
+    const Mat4 xf = Mat4::translate({3, 1, -2}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, 0.7f)) * Mat4::scale({1.0f, 4.0f, 0.5f});
+    MeshData m;
+    m.append(t, xf);
+    const Vec3 p0{m.vertices[0].px, m.vertices[0].py, m.vertices[0].pz}, p1{m.vertices[1].px, m.vertices[1].py, m.vertices[1].pz},
+        p2{m.vertices[2].px, m.vertices[2].py, m.vertices[2].pz};
+    const Vec3 want = normalize(cross(p1 - p0, p2 - p0));
+    auto unpack = [](uint32_t v, int s) {
+        int32_t q = int32_t((v >> s) & 0x3ff);
+        if (q & 0x200) q -= 0x400;
+        return float(q) / 511.f;
+    };
+    for (const MeshVertex& v : m.vertices) {
+        const Vec3 got{unpack(v.normal, 0), unpack(v.normal, 10), unpack(v.normal, 20)};
+        CHECK(dot(got, want) > 0.998f);
+        CHECK_NEAR(length(got), 1.0, 0.01);
+    }
 }
 
 TEST("Job-System: parallelFor deckt jeden Index genau einmal ab") {
