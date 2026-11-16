@@ -698,7 +698,7 @@ TEST("Stadt: Instanzen nach Typ sortiert, jedes Gebaeude hat einen Koerper") {
     CHECK(std::memcmp(again.data(), inst.data(), inst.size() * sizeof(mm::StaticInstance)) == 0);
 }
 
-TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im Haus") {
+TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im Haus, Dungeon daneben") {
     for (uint32_t seed = 1; seed <= 20; ++seed) {
         Heightfield hf;
         hf.seed = seed;
@@ -726,6 +726,9 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
         CHECK(reached * 100 >= streetNodes * 95);
         // spawn, respawns and enemy groups
         hf.plateau = p.plateau;
+        // the undercity is found next to the district on the first try
+        const game::DungeonLayout dg = game::generateDungeon(hf, game::cityDungeonSite(p).pos, seed ^ 0x5eedu);
+        CHECK(!dg.bounds.overlaps({p.bounds.x0 - 20, p.bounds.z0 - 20, p.bounds.x1 + 20, p.bounds.z1 + 20}));
         game::WorldSim sim(hf, seed, [](float, float, float, std::vector<Collider>&) {});
         sim.setCity(&p);
         sim.enemyGroupsTarget = 12;

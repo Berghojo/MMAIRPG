@@ -151,7 +151,7 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed) {
                     const float h = hf.height(c.x + x, c.y + z, 6);
                     lo = std::min(lo, h);
                     hi = std::max(hi, h);
-                    if (h < 2.5f) {
+                    if (h < 2.5f || hf.plateauMask(c.x + x, c.y + z) > 0.0f) {  // CITY: not on the district's plateau
                         wet = true;
                         break;
                     }

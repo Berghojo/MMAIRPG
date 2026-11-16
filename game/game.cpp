@@ -99,9 +99,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const CitySite site = cityDungeonSite(city_);
     const Rect district{city_.bounds.x0 - 20, city_.bounds.z0 - 20, city_.bounds.x1 + 20, city_.bounds.z1 + 20};
     const Vec2 away = normalize(site.pos - city_.bounds.center());
-    for (int attempt = 0; attempt < 8; ++attempt) {
+    for (int attempt = 0; attempt < 8; ++attempt) {  // the search itself skips the plateau; this is a safety net
         dungeon_ = generateDungeon(hf_, site.pos + away * (float(attempt) * 90.0f), opts_.seed ^ 0x5eedu);
-        if (!dungeon_.bounds.overlaps(district)) break;
+        if (!dungeon_.bounds.overlaps(district)) {
+            if (attempt > 0) std::printf("Hinweis: Dungeon erst im %d. Versuch ausserhalb der Stadt\n", attempt + 1);
+            break;
+        }
+        if (attempt == 7) std::fprintf(stderr, "Warnung: Dungeon ueberlappt die Stadt (kein freier Bauplatz gefunden)\n");
     }
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
