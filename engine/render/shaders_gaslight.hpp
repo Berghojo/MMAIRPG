@@ -1,0 +1,349 @@
+#pragma once
+// GASLIGHT: compute passes (light culling, cluster lists, lamp haze, steam simulation) and the steam
+// billboards. Index math mirrors engine/render/gaslight_math.hpp; bindings: SSBO 6 static lights,
+// 7 cluster lists, 8 visible lights, 9 steam particles, texture unit 15 haze volume. Compute-only
+// scratch: SSBO 0 dynamic lights, image unit 0 haze volume.
+#include <string>
+
+#include "engine/render/glsl.hpp"
+#include "engine/render/shaders_post.hpp"
+
+namespace mm::shaders {
+
+/** Integer hash + steam spawn, the GLSL twins of gasHash() / steamSpawn(). */
+inline const std::string GAS_STEAM_COMMON = R"(
+uint gasHash(uint x) {
+  uint s = x * 747796405u + 2891336453u;
+  uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+struct SteamParticle {
+  vec4 posAge;    // xyz, age (s; < 0 not yet born)
+  vec4 velLife;   // xyz, lifetime
+  vec4 origin;    // emitter position, emitter size
+  vec4 dirCycle;  // emitter direction, life cycle (respawn count)
+  vec4 shape;     // start size, rotation seed, alpha, current size
+  vec4 litSun;    // shadowed sun radiance (rgb), forward-scatter phase
+  vec4 litAmb;    // sky ambient + gaslight (rgb), unused
+};
+)";
+
+/** One thread per light: frustum + distance culling, flicker -> compact visible list (binding 8). */
+inline const std::string GAS_CULL_CS = glsl::HEADER + R"(
+layout(local_size_x = 64) in;
+struct GasLight { vec4 posRadius; vec4 colourFlicker; };
+layout(std430, binding = 6) readonly buffer StaticLights { GasLight s_lights[]; };
+layout(std430, binding = 0) readonly buffer DynamicLights { GasLight d_lights[]; };
+layout(std430, binding = 8) buffer GasLights { uvec4 g_lightCount; vec4 g_lights[]; };
+uniform int u_static;
+uniform int u_dynamic;
+uniform int u_capacity;
+uniform float u_lampLevel;
+uniform vec4 u_planes[6];
+uniform int u_planeCount;
+float noise1(float x) {
+  float i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(fract(sin(i * 127.1) * 43758.5453), fract(sin((i + 1.0) * 127.1) * 43758.5453), f);
+}
+void main() {
+  int i = int(gl_GlobalInvocationID.x);
+  if (i >= u_static + u_dynamic) return;
+  GasLight l = i < u_static ? s_lights[i] : d_lights[i - u_static];
+  float level = i < u_static ? u_lampLevel : 1.0;
+  vec3 p = l.posRadius.xyz;
+  float r = l.posRadius.w;
+  if (level <= 0.0 || r <= 0.0) return;
+  for (int k = 0; k < u_planeCount; k++)
+    if (dot(u_planes[k].xyz, p) + u_planes[k].w < -r) return;
+  vec3 fwd = -vec3(u_view[0][2], u_view[1][2], u_view[2][2]);
+  if (dot(p - u_camPos.xyz, fwd) - r > u_lightDepth.y) return;
+  // gas flame: slow breathing, quick guttering and rare deep dips; phase from the position (order-free)
+  float seed = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 97.0;
+  float t = u_time;
+  float n = noise1(t * 1.7 + seed) * 0.5 + noise1(t * 6.1 + seed * 1.3) * 0.32 + noise1(t * 15.0 + seed * 2.1) * 0.18;
+  float dip = smoothstep(0.78, 0.95, noise1(t * 0.6 + seed * 3.7));
+  float flick = 1.0 - l.colourFlicker.w * (0.42 * n + 0.35 * dip);
+  uint slot = atomicAdd(g_lightCount.x, 1u);
+  if (slot >= uint(u_capacity)) return;
+  g_lights[slot * 2u] = vec4(p, r);
+  g_lights[slot * 2u + 1u] = vec4(l.colourFlicker.rgb * (level * flick), 0.0);
+}
+)";
+
+/** One thread per cluster: view-space AABB (ClusterGrid::aabb) vs every visible light sphere. */
+inline const std::string GAS_CLUSTER_CS = glsl::HEADER + R"(
+layout(local_size_x = 64) in;
+layout(std430, binding = 8) readonly buffer GasLights { uvec4 g_lightCount; vec4 g_lights[]; };
+layout(std430, binding = 7) writeonly buffer GasClusters { uint g_clusters[]; };
+uniform int u_capacity;
+shared vec4 s_light[64];
+float sliceStart(int k) { return k <= 0 ? 0.0 : u_lightDepth.x * exp2(float(k) / u_lightDepth.z); }
+void main() {
+  ivec3 n = ivec3(u_lightGrid.xyz);
+  int c = int(gl_GlobalInvocationID.x);
+  bool valid = c < n.x * n.y * n.z;
+  int x = c % n.x, y = (c / n.x) % n.y, z = c / (n.x * n.y);
+  float d0 = sliceStart(z), d1 = sliceStart(z + 1);
+  vec2 ndc0 = vec2(x, y) / vec2(n.xy) * 2.0 - 1.0, ndc1 = vec2(x + 1, y + 1) / vec2(n.xy) * 2.0 - 1.0;
+  vec2 ps = vec2(u_proj[0][0], u_proj[1][1]);
+  vec2 a0 = ndc0 * d0 / ps, a1 = ndc1 * d0 / ps, b0 = ndc0 * d1 / ps, b1 = ndc1 * d1 / ps;
+  vec3 lo = vec3(min(min(a0, a1), min(b0, b1)), -d1);
+  vec3 hi = vec3(max(max(a0, a1), max(b0, b1)), -d0);
+  uint stride = uint(u_lightGrid.w);
+  uint maxLights = (stride - 1u) * 2u;
+  uint base = uint(c) * stride;
+  uint count = min(g_lightCount.x, uint(u_capacity));
+  uint found = 0u, pending = 0u;
+  for (uint start = 0u; start < count; start += 64u) {
+    uint li = start + gl_LocalInvocationID.x;
+    if (li < count) {
+      vec4 pr = g_lights[li * 2u];
+      s_light[gl_LocalInvocationID.x] = vec4((u_view * vec4(pr.xyz, 1.0)).xyz, pr.w);
+    }
+    barrier();
+    uint m = min(64u, count - start);
+    if (valid)
+      for (uint j = 0u; j < m && found < maxLights; j++) {
+        vec4 s = s_light[j];
+        vec3 d = max(max(lo - s.xyz, s.xyz - hi), vec3(0.0));
+        if (dot(d, d) > s.w * s.w) continue;
+        uint idx = start + j;
+        if ((found & 1u) == 0u) pending = idx;
+        else g_clusters[base + 1u + (found >> 1)] = pending | (idx << 16);
+        found++;
+      }
+    barrier();
+  }
+  if (!valid) return;
+  if ((found & 1u) != 0u) g_clusters[base + 1u + (found >> 1)] = pending;
+  g_clusters[base] = found;
+}
+)";
+
+/**
+ * Lamp haze: one thread per froxel column marches the slices front to back. Each slice segment of the
+ * view ray integrates every light of its cluster analytically (inverse square along a line = atan),
+ * so the halo has no depth banding; the volume stores the cumulative in-scattering per slice end.
+ */
+inline const std::string GAS_HAZE_CS = glsl::HEADER + glsl::CLUSTERS + R"(
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) writeonly uniform image3D u_out;
+float boundary(float u) {   // view depth of volume slice coordinate u (inverse of gasSliceCoord * sub)
+  float sub = u_lightDepth.w;
+  float first = u_lightDepth.x * exp2(1.0 / u_lightDepth.z);
+  return u <= sub ? u / sub * first : u_lightDepth.x * exp2(u / sub / u_lightDepth.z);
+}
+void main() {
+  ivec3 u_size = imageSize(u_out);
+  ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(id, u_size.xy))) return;
+  vec2 uv = (vec2(id) + 0.5) / vec2(u_size.xy);
+  vec4 f = u_invViewProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  vec3 cam = u_camPos.xyz;
+  vec3 dir = normalize(f.xyz / f.w - cam);
+  vec3 fwd = -vec3(u_view[0][2], u_view[1][2], u_view[2][2]);
+  float invCos = 1.0 / max(dot(dir, fwd), 0.05);
+  float sigma = u_weather.y;
+  int sub = int(u_lightDepth.w);
+  ivec3 n = ivec3(u_lightGrid.xyz);
+  ivec2 tile = min(id / int(u_weather.z), n.xy - 1);
+  uint stride = uint(u_lightGrid.w);
+  const float g = 0.35;
+  vec3 acc = vec3(0.0);
+  float ta = 0.0;
+  for (int j = 0; j < u_size.z; j++) {
+    float tb = boundary(float(j + 1)) * invCos;
+    uint base = uint(((j / sub) * n.y + tile.y) * n.x + tile.x) * stride;
+    uint cnt = g_clusters[base];
+    vec3 seg = vec3(0.0);
+    for (uint i = 0u; i < cnt; i++) {
+      uint li = gasLightIndex(int(base), i);
+      vec4 pr = g_lights[li * 2u];
+      vec3 pc = pr.xyz - cam;
+      float t0 = dot(pc, dir);
+      vec3 q = pc - dir * clamp(t0, ta, tb);   // closest point of the segment -> light
+      float dq = dot(q, q), r2 = pr.w * pr.w;
+      if (dq >= r2) continue;
+      float x = dq / r2;
+      float win = (1.0 - x * x) * (1.0 - x * x);
+      float s = sqrt(max(dot(pc, pc) - t0 * t0, 0.0) + 0.6);
+      float integral = (atan((tb - t0) / s) - atan((ta - t0) / s)) / s;
+      float mu = dot(dir, normalize(pc - dir * (0.5 * (ta + tb))));
+      float phase = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+      seg += g_lights[li * 2u + 1u].rgb * (win * integral * phase);
+    }
+    acc += seg * sigma * exp(-sigma * 0.5 * (ta + tb));
+    imageStore(u_out, ivec3(id, j), vec4(acc, 1.0));
+    ta = tb;
+  }
+}
+)";
+
+/** Steam pool: one thread per particle; respawn, rise, curl drift with the wind, grow, fade, light. */
+inline const std::string STEAM_SIM_CS = glsl::HEADER + glsl::CLUSTERS + GAS_STEAM_COMMON + R"(
+layout(local_size_x = 64) in;
+layout(std430, binding = 9) buffer Steam { SteamParticle g_steam[]; };
+layout(binding = 6) uniform sampler2DArrayShadow u_shadowMap;
+layout(binding = 7) uniform sampler2D u_skyLut;
+uniform int u_count;
+uniform float u_dt;
+vec2 dirToEquirect(vec3 d) { return vec2(atan(d.z, d.x) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5); }
+vec3 sky(vec3 d) { return textureLod(u_skyLut, dirToEquirect(d), 5.0).rgb * u_fog.w; }
+// divergence-free drift: curl of a sum of sine potentials
+vec3 curl(vec3 p) {
+  vec3 c = vec3(0.0);
+  float a = 1.0;
+  for (int o = 0; o < 2; o++) {
+    float ax = p.y * 1.3 + p.z * 0.7, ay = p.z * 1.1 + p.x * 0.9, az = p.x * 1.2 + p.y * 0.8;
+    float cx = cos(ax + 1.7), cy = cos(ay + 4.1), cz = cos(az + 2.3);
+    c += a * vec3(0.8 * cz - 1.1 * cy, 0.7 * cx - 1.2 * cz, 0.9 * cy - 1.3 * cx);
+    p = p * 2.1 + 5.3;
+    a *= 0.45;
+  }
+  return c;
+}
+float shadowAt(vec3 wp) {
+  vec3 fwd = -vec3(u_view[0][2], u_view[1][2], u_view[2][2]);
+  float vd = dot(wp - u_camPos.xyz, fwd);
+  if (vd > u_cascadeSplits.w) return 1.0;
+  int c = vd < u_cascadeSplits.x ? 0 : vd < u_cascadeSplits.y ? 1 : vd < u_cascadeSplits.z ? 2 : 3;
+  vec4 sp = u_shadowMat[c] * vec4(wp, 1.0);
+  return texture(u_shadowMap, vec4(sp.xy * 0.5 + 0.5, float(c), sp.z - 0.002));
+}
+void main() {
+  int i = int(gl_GlobalInvocationID.x);
+  if (i >= u_count) return;
+  SteamParticle q = g_steam[i];
+  float dt = u_dt;
+  float age = q.posAge.w + dt;
+  if (age >= q.velLife.w) {   // respawn: steamSpawn(emitter, slot, cycle)
+    uint cycle = uint(q.dirCycle.w) + 1u;
+    uint h0 = gasHash(uint(i) * 0x9E3779B9u ^ gasHash(cycle + 0x68bc21ebu));
+    float r[7];
+    for (uint k = 0u; k < 7u; k++) r[k] = float(gasHash(h0 + k) >> 8) * (1.0 / 16777216.0);
+    vec3 d = normalize(q.dirCycle.xyz);
+    vec3 t = normalize(cross(d, abs(d.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 b = cross(d, t);
+    float a = r[0] * 6.2831853, rad = sqrt(r[1]) * q.origin.w * 0.5;
+    q.posAge.xyz = q.origin.xyz + (t * cos(a) + b * sin(a)) * rad;
+    q.velLife.xyz = d * (1.6 + 1.2 * r[2]) + t * (0.5 * (r[3] - 0.5)) + b * (0.5 * (r[4] - 0.5));
+    age = min(age - q.velLife.w, dt);
+    q.velLife.w = 3.2 * (0.7 + 0.6 * r[5]);
+    q.shape.x = q.origin.w * (0.8 + 0.4 * r[6]);
+    q.shape.y = r[3];
+    q.dirCycle.w = float(cycle);
+  }
+  q.posAge.w = age;
+  if (age < 0.0) {
+    q.shape.z = 0.0;
+    g_steam[i] = q;
+    return;
+  }
+  float k = age / q.velLife.w;
+  vec3 v = q.velLife.xyz;
+  v.y += 1.4 * exp(-age * 1.2) * dt;                                   // buoyancy of hot vapour
+  vec3 wind = vec3(u_wind.x, 0.25, u_wind.y) * (u_wind.z * 1.3);
+  v += (wind - v) * (1.0 - exp(-dt * (0.5 + 0.9 * k)));                // drag towards the wind
+  v += curl(q.posAge.xyz * 0.55 + vec3(0.0, -u_time * 0.35, u_time * 0.1)) * (0.9 + 1.2 * k) * dt;
+  q.posAge.xyz += v * dt;
+  q.velLife.xyz = v;
+  float size = q.shape.x * (1.0 + 2.6 * sqrt(age));
+  q.shape.w = size;
+  q.shape.z = smoothstep(0.0, 0.3, age) * (1.0 - smoothstep(0.35, 1.0, k)) * mix(0.75, 0.3, k);
+  // lighting once per particle (not per pixel): sun with one shadow tap, sky, gas lamps
+  vec3 wp = q.posAge.xyz;
+  vec3 view = normalize(wp - u_camPos.xyz);
+  float mu = dot(view, u_sunDir.xyz);
+  float g = 0.6;
+  float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);   // x 4 pi: 1 = isotropic
+  q.litSun = vec4(u_sunColor.rgb * shadowAt(wp), hg);
+  q.litAmb = vec4((sky(vec3(0.0, 1.0, 0.0)) * 0.6 + sky(normalize(vec3(view.x, 0.1, view.z))) * 0.4) + pointLightsVolume(wp) * (4.0 * PI / PI) * 0.8, 0.0);
+  g_steam[i] = q;
+}
+)";
+
+inline const std::string STEAM_VS = glsl::HEADER + GAS_STEAM_COMMON + R"(
+layout(std430, binding = 9) readonly buffer Steam { SteamParticle g_steam[]; };
+out vec2 v_quad;     // -1..1 sphere coordinates
+out vec2 v_noise;    // rotated, animated noise coordinates
+out vec3 v_world;
+out float v_z;
+flat out vec4 v_sun;
+flat out vec3 v_amb;
+flat out float v_alpha;
+flat out float v_size;
+void main() {
+  SteamParticle q = g_steam[gl_InstanceID];
+  vec2 c = vec2[](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0))[gl_VertexID];
+  if (q.shape.z <= 0.002) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
+  vec3 right = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 up = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  float rot = q.shape.y * 6.2831853 + q.posAge.w * (q.shape.y - 0.5) * 0.6;
+  float cs = cos(rot), sn = sin(rot);
+  vec3 p = q.posAge.xyz + (right * c.x + up * c.y) * (q.shape.w * 0.5);
+  v_quad = c;
+  v_noise = mat2(cs, sn, -sn, cs) * c * 0.9 + vec2(q.shape.y * 31.0, q.dirCycle.w * 7.3) + vec2(0.0, -q.posAge.w * 0.25);
+  v_world = p;
+  v_sun = q.litSun;
+  v_amb = q.litAmb.rgb;
+  v_alpha = q.shape.z;
+  v_size = q.shape.w;
+  vec4 cp = u_viewProj * vec4(p, 1.0);
+  v_z = cp.w;
+  gl_Position = cp;
+}
+)";
+
+/** Weighted blended OIT (McGuire/Bavoil): accum rgb + revealage alpha, weight sum in a second target. */
+inline const std::string STEAM_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + R"(
+layout(binding = 3) uniform sampler2D u_depth;
+uniform float u_depthScale;   // full-res depth texels per steam-target pixel
+in vec2 v_quad;
+in vec2 v_noise;
+in vec3 v_world;
+in float v_z;
+flat in vec4 v_sun;
+flat in vec3 v_amb;
+flat in float v_alpha;
+flat in float v_size;
+layout(location = 0) out vec4 o_accum;
+layout(location = 1) out float o_weight;
+void main() {
+  float r2 = dot(v_quad, v_quad);
+  if (r2 >= 1.0) discard;
+  float n = gasNoise(v_noise * 1.7) * 0.6 + gasNoise(v_noise * 4.1 + 11.0) * 0.4;
+  float dens = pow(1.0 - r2, 1.5) * smoothstep(0.15, 0.85, n * 0.7 + (1.0 - r2) * 0.45);
+  float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy * u_depthScale), 0).r, 1e-7);
+  float soft = clamp((sceneZ - v_z) / max(v_size * 0.35, 0.05), 0.0, 1.0);
+  float a = clamp(v_alpha * dens * soft * smoothstep(0.3, 1.6, v_z), 0.0, 0.95);
+  if (a < 0.003) discard;
+  // sphere-ish normal of the puff: lit side vs shaded side, forward scattering towards the sun
+  vec3 right = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 up = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  vec3 back = normalize(u_camPos.xyz - v_world);
+  vec3 N = normalize(right * v_quad.x + up * v_quad.y + back * sqrt(1.0 - r2));
+  float wrap = clamp(dot(N, u_sunDir.xyz) * 0.5 + 0.5, 0.0, 1.0);
+  vec3 albedo = vec3(0.7, 0.69, 0.67);
+  vec3 col = albedo * (v_amb * (0.7 + 0.3 * N.y) + v_sun.rgb * (0.1 + 0.5 * wrap + 0.12 * min(v_sun.w, 4.0)) / PI);
+  col = applyFog(col, v_world);
+  float w = a * clamp(3.0 / (0.1 + v_z * 0.08), 0.05, 30.0);
+  o_accum = vec4(col * a * w, a);
+  o_weight = a * w;
+}
+)";
+
+inline const std::string STEAM_COMPOSITE_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_accum;
+layout(binding = 1) uniform sampler2D u_weight;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+  vec4 acc = texture(u_accum, v_uv);
+  float reveal = acc.a;
+  if (reveal > 0.998) discard;
+  o_color = vec4(acc.rgb / max(texture(u_weight, v_uv).r, 1e-5), 1.0 - reveal);
+}
+)";
+
+}  // namespace mm::shaders

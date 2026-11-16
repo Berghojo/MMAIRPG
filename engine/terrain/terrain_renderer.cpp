@@ -167,7 +167,9 @@ void main() {
   s.emissive = vec3(0.0);
   s.translucency = 0.0;
   vec3 direct, ambient;
+  applyWetness(s, v_world, 1.0, true);  // GASLIGHT
   shade(s, v_world, direct, ambient);
+  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

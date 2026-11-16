@@ -97,6 +97,7 @@ if(MM_BUILD_CLIENT)
     engine/render/mesh_pool.cpp
     engine/render/material_arrays.cpp
     engine/render/atmosphere.cpp
+    engine/render/gaslight.cpp
     engine/render/vegetation.cpp
     engine/render/grass.cpp
     engine/render/renderer.cpp

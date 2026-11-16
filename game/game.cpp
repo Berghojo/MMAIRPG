@@ -86,6 +86,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn);
+    if (opts_.lightsDemo > 0) buildLightsDemo(spawn);  // GASLIGHT
     camFocus_ = sim_->player().anim.pos;
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
@@ -357,6 +358,8 @@ void Game::addDungeon(const Vec3& cam) {
                 addProp(cylMesh_, pr.pos + Vec3{0, pr.size.y * 0.7f, 0}, {pr.size.x, pr.size.y * 0.3f, pr.size.x}, 0, stone, 5, 0, seed);
                 addProp(cylMesh_, pr.pos + Vec3{0, pr.size.y * 0.97f, 0}, {pr.size.x * 0.8f, 0.05f, pr.size.x * 0.8f}, 0, srgb(1.0f, 0.45f, 0.12f), 7,
                         4.0f, seed);
+                if (near(pr.pos, 150))  // GASLIGHT: the fire lights its surroundings
+                    renderer_->dynamicLights.push_back({pr.pos + Vec3{0, pr.size.y + 0.45f, 0}, 9.0f, Vec3{4.2f, 1.9f, 0.55f}, 0.8f});
                 if (near(pr.pos, 45) && fx_.chance(0.35))  // embers
                     sparks_.push_back({pr.pos + Vec3{float(fx_.range(-0.3, 0.3)), pr.size.y + 0.05f, float(fx_.range(-0.3, 0.3))},
                                        {float(fx_.range(-0.2, 0.2)), float(fx_.range(0.8, 1.8)), float(fx_.range(-0.2, 0.2))},
@@ -413,6 +416,62 @@ void Game::addDungeon(const Vec3& cam) {
     }
 }
 
+// ---- GASLIGHT: debug scene before the city exists: lamp-lined streets and steam vents at the spawn
+void Game::buildLightsDemo(Vec2 spawn) {
+    struct Cand {
+        float d;
+        Vec3 p;
+    };
+    std::vector<Cand> cand;
+    const int R = 40;
+    for (int gz = -R; gz <= R; ++gz)       // streets along x every 22 m, lamps every 11 m, alternating sides
+        for (int gx = -R; gx <= R; ++gx) {
+            const float x = spawn.x + float(gx) * 11.0f, z = spawn.y + float(gz) * 22.0f + ((gx & 1) ? 3.2f : -3.2f);
+            const float y = hf_.height(x, z);
+            if (y < Heightfield::SEA_LEVEL + 0.3f || dungeon_.walkable(x, z, 4.0f)) continue;
+            cand.push_back({length(Vec2{x - spawn.x, z - spawn.y}), {x, y, z}});
+        }
+    std::sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.d < b.d; });
+    Rng rng(opts_.seed ^ 0x6a5u);
+    std::vector<PointLight> lamps;
+    for (const Cand& c : cand) {
+        if (int(lamps.size()) >= opts_.lightsDemo) break;
+        demoLamps_.push_back(c.p);
+        const float k = float(rng.range(0.85, 1.15));
+        lamps.push_back({c.p + Vec3{0, 3.15f, 0}, 10.0f, Vec3{3.4f, 2.1f, 0.85f} * k, float(rng.range(0.2, 0.5))});
+    }
+    renderer_->setPointLights(lamps);
+    // vents: street grates between the lamps and a few chimney pipes
+    std::vector<SteamEmitter> vents;
+    const int nVents = std::clamp(opts_.lightsDemo / 6, 4, 24);
+    for (int i = 0; i < nVents && i * 3 + 1 < int(cand.size()); ++i) {
+        const Vec3 p = cand[size_t(i * 3 + 1)].p + Vec3{4.0f, 0, i % 2 ? 2.0f : -2.0f};
+        const float y = hf_.height(p.x, p.z);
+        const bool chimney = i % 3 == 2;
+        const float h = chimney ? 4.5f + float(i % 4) : 0.0f;
+        demoVents_.push_back({{p.x, y, p.z}, h});
+        vents.push_back({{p.x, y + h + 0.1f, p.z}, normalize(Vec3{chimney ? 0.25f : 0.0f, 1, 0}), chimney ? 22.0f : 14.0f, chimney ? 0.45f : 0.6f});
+    }
+    renderer_->setSteamEmitters(vents);
+    std::printf("Gaslicht-Demo: %zu Laternen, %zu Dampfschlote\n", lamps.size(), vents.size());
+}
+
+void Game::addLightsDemo(const Vec3& cam) {
+    const Vec3 iron = srgb(0.09f, 0.085f, 0.08f), brass = srgb(0.62f, 0.45f, 0.2f);
+    const Vec3 glass = srgb(1.0f, 0.72f, 0.38f) * env_.lampLevel;
+    for (const Vec3& p : demoLamps_) {
+        if (length(p - cam) > 120.0f) continue;
+        addProp(cylMesh_, p, {0.14f, 2.95f, 0.14f}, 0, iron, 2, 0, 1, 0.5f, 1);
+        addProp(boxMesh_, p + Vec3{0, 2.95f, 0}, {0.34f, 0.42f, 0.34f}, 0.4f, glass, 0, 3.5f, 2, 0.2f, 0);
+        addProp(boxMesh_, p + Vec3{0, 3.37f, 0}, {0.44f, 0.07f, 0.44f}, 0.4f, brass, 2, 0, 3, 0.35f, 1);
+    }
+    for (const auto& [p, h] : demoVents_) {
+        if (length(p - cam) > 150.0f) continue;
+        if (h > 0) addProp(cylMesh_, p, {0.5f, h, 0.5f}, 0, brass * 0.6f, 2, 0, 4, 0.45f, 1);
+        else addProp(boxMesh_, p, {1.1f, 0.08f, 1.1f}, 0.2f, iron, 2, 0, 5, 0.6f, 1);
+    }
+}
+
 void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
@@ -462,6 +521,17 @@ void Game::render(float dt) {
     env_.windStrength = 0.9f + 0.4f * std::sin(sim_->player().anim.time * 0.13f);
     env_.cloudCoverage = 0.22f;
 
+    // ---- GASLIGHT: gas lamps are lit at dusk; at night the air turns sooty and humid, streets damp
+    {
+        const float dusk = smoothstep(0.16f, -0.1f, env_.sunDir.y);  // 0 day .. 1 night
+        env_.lampLevel = smoothstep(0.14f, 0.0f, env_.sunDir.y);
+        env_.haze = 0.03f * dusk;
+        env_.fogDensity = 1.0f + 2.5f * dusk;
+        env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
+        env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
+    }
+    renderer_->dynamicLights.clear();
+
     updateCamera(dt);
 
     // characters
@@ -493,6 +563,7 @@ void Game::render(float dt) {
         }
     }
     addDungeon(cam);
+    addLightsDemo(cam);  // GASLIGHT
     // particles
     for (Spark& s : sparks_) {
         s.age += dt;

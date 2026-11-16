@@ -22,7 +22,7 @@ vec3 fogInscatter(vec3 dir) {
   float mu = dot(dir, u_sunDir.xyz);
   float g = 0.7;
   float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-  return sky + u_sunColor.rgb * hg * u_fog.z;
+  return (sky + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb;  // GASLIGHT: soot tint
 }
 float fogAmount(vec3 cam, vec3 dir, float dist) {
   float d0 = u_fog.x, k = u_fog.y;
@@ -89,14 +89,14 @@ void main() {
     }
     vec4 c = clouds(dir);
     col = mix(col, c.rgb, c.a);
-    o_color = vec4(col, 1.0);
+    o_color = vec4(col + gaslightHaze(v_uv, 1e30), 1.0);  // GASLIGHT
     return;
   }
   vec4 wp = u_invViewProj * vec4(ndc, depth, 1.0);
   vec3 world = wp.xyz / wp.w;
   float ao = texture(u_ao, v_uv).r;
   vec3 color = texelFetch(u_direct, px, 0).rgb + texelFetch(u_ambient, px, 0).rgb * ao;
-  o_color = vec4(applyFog(color, world), 1.0);
+  o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, u_misc.w / depth), 1.0);  // GASLIGHT
 }
 )";
 
@@ -185,9 +185,10 @@ layout(r32f, binding = 0) uniform image2D u_exposure;
 uniform float u_dt;
 uniform float u_lod;
 uniform float u_bias;
+uniform float u_key;  // middle grey (lower at night)
 void main() {
   float avgLog = textureLod(u_logLum, vec2(0.5), u_lod).r;
-  float target = 0.14 / exp2(avgLog) * u_bias;
+  float target = u_key / exp2(avgLog) * u_bias;
   target = clamp(target, 0.03, 80.0);
   float cur = imageLoad(u_exposure, ivec2(0)).r;
   if (!(cur > 0.0) || cur > 1e6) cur = target;
@@ -395,10 +396,11 @@ void main() {
   float spec = D_GGX(max(dot(N, H), 0.0), 0.07) * 0.25;
   float fres = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
   vec3 col = mix(under, refl, fres) + u_sunColor.rgb * spec * sh * max(u_sunDir.y, 0.0);
+  col += pointLights(wp, N, V, vec3(0.0), 0.08, 0.0);  // GASLIGHT
   float foam = smoothstep(0.6, 0.0, thick) * smoothstep(0.2, 0.7, th_noised(wp.xz * 2.2 + u_time * 0.3).x * 0.5 + 0.5);
   col = mix(col, (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0) * u_misc.x + u_sunColor.rgb * 0.25) * 0.8, foam * 0.7);
   float edge = smoothstep(0.0, 0.15, thick);   // soft shoreline
-  col = applyFog(col, wp);
+  col = applyFog(col, wp) + gaslightHaze(suv, waterZ);  // GASLIGHT
   o_color = vec4(col, edge);
 }
 )";

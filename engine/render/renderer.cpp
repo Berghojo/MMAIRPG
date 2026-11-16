@@ -75,6 +75,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     vegetation_ = std::make_unique<VegetationSystem>(jobs, hf, meshes, std::move(vegTypes), std::move(rules));
     grass_ = std::make_unique<GrassSystem>();
     atmosphere_ = std::make_unique<Atmosphere>();
+    gaslight_ = std::make_unique<Gaslight>();  // GASLIGHT
     ring_ = std::make_unique<RingBuffer>(8u << 20, 3);
 
     createShadowMap(settings.shadowSize);
@@ -367,6 +368,19 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     ubo.cascadeTexel = {cascadeTexel_[0], cascadeTexel_[1], cascadeTexel_[2], cascadeTexel_[3]};
     ubo.misc = {skyScale, night, float(frame_ % 1024), cam.zNear};
     ubo.focus = v4(focus, 0);
+    // ---- GASLIGHT: cluster grid, haze and weather of this frame
+    gaslight_->configure(settings.gaslight, env.haze);
+    const bool gasLights = gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
+    const bool gasHaze = gasLights && gaslight_->hazeActive();
+    {
+        const ClusterGrid& cg = gaslight_->grid();
+        ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), gasLights ? float(gaslight_->stride()) : 0.0f};
+        ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
+        ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), 0};
+        ubo.fogTint = v4(env.fogTint, 0);
+        ubo.fog.x *= env.fogDensity;
+    }
+    // ---- GASLIGHT end
     const size_t uboOff = ring_->push(&ubo, sizeof(ubo));
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(uboOff), sizeof(FrameUbo));
 
@@ -432,6 +446,11 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         stats_.skyUpdated = atmosphere_->update(env.sunDir);
     }
     atmosphere_->lut().bind(7);
+    gaslight_->bindEmpty();  // GASLIGHT: SSBO 7/8 + haze unit 15 always valid
+    if (gasLights) {
+        GpuScope g(timers_, "Gaslicht (Compute)");
+        gaslight_->buildClusters(*ring_, cam.frustum, dynamicLights, env.lampLevel);
+    }
     if (settings.vegetation) {
         GpuScope g(timers_, "Culling (Compute)");
         Frustum views[1 + CASCADES];
@@ -478,6 +497,10 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::Disable(gl::DEPTH_CLAMP);
     }
     shadowMap_.bind(6);
+    if (gaslight_->steamActive()) {  // GASLIGHT: steam pool (needs shadows + sky)
+        GpuScope g(timers_, "Dampf (Compute)");
+        gaslight_->simulateSteam(dt);
+    }
 
     // ---- 2. main pass (MRT: direct light, ambient light)
     {
@@ -527,6 +550,11 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         } else {
             aoBlurFbo_->clearColor(0, 1, 1, 1, 1);
         }
+    }
+
+    if (gasHaze) {  // GASLIGHT: lamp haze volume
+        GpuScope g(timers_, "Gaslicht-Dunst");
+        gaslight_->buildHaze();
     }
 
     // ---- 4. resolve: sky, clouds, aerial perspective, ambient * AO
@@ -583,6 +611,12 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         setBlend(BlendMode::None);
         gl::Disable(gl::DEPTH_TEST);
     }
+    if (gaslight_->steamActive()) {  // GASLIGHT: steam plumes (WBOIT, optionally half resolution)
+        GpuScope g(timers_, "Dampf");
+        depthCopy_.bind(3);
+        gaslight_->drawSteam(w, h, resolveFbo_->id(), emptyVao_);
+        gl::DepthMask(gl::FALSE_);
+    }
 
     // ---- 6. exposure (GPU only), bloom, tone mapping, FXAA
     {
@@ -594,7 +628,8 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         lum_.generateMips();
         lum_.bind(0);
         exposure_.bindImage(0, gl::READ_WRITE);
-        exposureCs_->use().setFloat("u_dt", std::min(dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias);
+        exposureCs_->use().setFloat("u_dt", std::min(dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias)
+            .setFloat("u_key", 0.14f * (1.0f - 0.55f * night));  // GASLIGHT: darker night key, lamps read as pools
         exposureCs_->dispatch(1);
         gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
@@ -678,6 +713,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
             s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
             s.textureSkipMips = 1;
+            s.gaslight = {16, 100.0f, 64, 4, 2, 2048, true};  // GASLIGHT
             break;
         case Quality::Low:
             s.renderScale = 0.67f;
@@ -690,6 +726,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
             s.textureSkipMips = 1;
+            s.gaslight = {20, 120.0f, 96, 5, 2, 4096, true};  // GASLIGHT
             break;
         case Quality::Medium:
             s.renderScale = 0.85f;
@@ -698,11 +735,13 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowDistance = 180.0f;
             s.grassRadius = 30.0f, s.grassNearRadius = 10.0f, s.grassCell = 0.17f;
             s.vegetationLod = 0.8f, s.vegetationShadowLod1 = true;
+            s.gaslight = {24, 150.0f, 128, 6, 2, 8192, true};  // GASLIGHT
             break;
         case Quality::High: break;
         case Quality::Ultra:
             s.shadowSize = 4096;
             s.shadowDistance = 300.0f;
+            s.gaslight = {32, 250.0f, 192, 10, 3, 16384, false};  // GASLIGHT
             break;
     }
     return s;
