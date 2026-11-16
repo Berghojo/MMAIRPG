@@ -33,6 +33,8 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
 
 ## Bauen & Starten
 
+Schritt-für-Schritt-Anleitung zum Testen (Spielen, Prüfskripte, Feature-Branches): [TESTEN.md](TESTEN.md).
+
 ```bash
 sudo apt install build-essential cmake libglfw3-dev     # GLFW wird sonst automatisch geladen
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

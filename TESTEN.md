@@ -1,0 +1,101 @@
+# Spiel testen
+
+Kurzanleitung zum Bauen, Spielen und Prüfen von MMAIRPG. Architektur und Features: [README.md](README.md).
+
+## 1. Voraussetzungen
+
+- Linux oder WSL2, GCC 13 oder Clang, CMake ≥ 3.20, Ninja (optional), `libglfw3-dev`.
+- GPU mit **OpenGL 4.5**. Mindestanforderung ist eine **RTX 2060** (niedrigste Stufe, 1080p, 60 fps).
+- **WSL2:** Mesa nimmt sonst llvmpipe oder die iGPU. Vor jedem Start von Hand:
+
+  ```bash
+  . tools/gpu-env.sh        # wählt den d3d12-Treiber und die NVIDIA-Karte
+  ```
+
+  Die Startausgabe muss `OpenGL: ... D3D12 (NVIDIA ...)` zeigen, nicht `llvmpipe`.
+  Die Skripte unter `tools/` machen das selbst.
+
+## 2. Bauen
+
+Empfohlen: das Prüfskript. Es baut warnungsfrei (`-Werror`), führt alle Unit-Tests aus und rendert
+5 Frames als Smoke-Test (jeder Shader wird vom echten Treiber übersetzt).
+
+```bash
+tools/check.sh            # Ergebnis: drei "ok:"-Zeilen; Binary liegt in build-check/
+```
+
+Alternativ von Hand:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+## 3. Spielen
+
+```bash
+. tools/gpu-env.sh
+./build-check/mmairpg --seed 1337                  # Fenster, Standardstufe
+./build-check/mmairpg --seed 1337 --quality potato # niedrigste Stufe (Zielhardware RTX 2060)
+```
+
+**Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
+LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Portal/Truhe ·
+F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation ·
+T Zeitraffer · Esc Maus frei / Ende
+
+**Was man ausprobieren sollte**
+
+| Was | Wie |
+|---|---|
+| Kampf in der offenen Welt | Gegnern folgen, Combo, Blocken, Ausweichrolle durch Angriffe |
+| Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |
+| Bosskampf | `--simulate boss`: Telegraphen am Boden ausweichen, ab 50 % kommen Diener |
+| Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
+| Figuren (alle Spezies) | `--showcase all --camera 0,6,4.2` |
+| Einzelne Figur / Gesicht | `--showcase 0` … `--showcase 6`, Gesicht mit `--camera 15,-2,0.5` |
+| Qualitätsstufen | `--quality potato|low|medium|high|ultra` oder **F2** im Spiel, Kosten mit **F3** |
+
+Nützliche Schalter: `--teleport x,z` (Startpunkt), `--camera yaw,pitch,abstand`, `--size 1920x1080`,
+`--no-hud`, `--no-vsync`, `--gl-debug` (GL-Fehler ausgeben), `--profile`, `--help`.
+
+## 4. Automatisch prüfen
+
+| Befehl | Zweck |
+|---|---|
+| `tools/check.sh` | Build + Unit-Tests + Render-Smoke-Test (Pflicht vor jedem Commit) |
+| `tools/screenshots.sh build/shots` | 5 feste Szenen als PNG + GPU-Zeiten pro Pass |
+| `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato` | GPU-Zeit pro Szene; Ziel auf der RTX 4070 Super ≤ ~7 ms (≈ 16,7 ms auf einer RTX 2060) |
+| `tools/bench.sh` | alle Stufen × Szenen |
+
+Ein einzelnes Standbild ohne Fenster-Interaktion:
+
+```bash
+. tools/gpu-env.sh
+./build-check/mmairpg --seed 1337 --frames 90 --no-hud --time 17.5 \
+    --camera 120,10,5 --screenshot /tmp/bild.png
+```
+
+## 5. Neue Arbeitsstände (Feature-Branches)
+
+Laufende Arbeit liegt in eigenen Worktrees neben dem Repo, jeweils mit eigenem Build in `build-check/`.
+Bauen mit `tools/check.sh` im jeweiligen Ordner (erster Lauf: einige Minuten), dann starten:
+
+| Branch / Ordner | Neu | Testen |
+|---|---|---|
+| `feat/hair-cards` / `../MMAIRPG-hair` | echte Haarsträhnen (MakeHuman-Frisuren), Glanz entlang der Strähnen | `--showcase all --camera 0,6,4.2`, Gesichter `--showcase 1 --camera 15,-2,0.5` |
+| `feat/surface-detail` / `../MMAIRPG-surface` | Reliefkarten: Hautporen, Stoffgewebe, Leder, gebürstetes Metall, Nieten | Nahaufnahme `--showcase 1 --camera 5,-2,0.32 --size 1000x800`, flaches Licht `--time 18` |
+| `feat/gaslight` / `../MMAIRPG-gaslight` | Gaslaternen (viele Punktlichter auf der GPU), Dunst, Dampfsäulen, Nässe | `--lights-demo --time 22.5`, Kohlebecken im Dungeon `--simulate dungeon --time 22` |
+| `feat/steam-city`, `feat/undercity`, `feat/npc-ai` | Dampfstadt, Unterstadt-Dungeon, Stadtbewohner | in Arbeit – noch nicht testbar |
+
+Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen oder committen.
+
+## 6. Probleme
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| sehr langsam, `OpenGL: ... llvmpipe` | `. tools/gpu-env.sh` vergessen |
+| `Hinweis: keine Hautdetails` / fehlende Haare | `assets/human/*.dds` fehlen; Repo vollständig auschecken (Git LFS ist nicht nötig) |
+| `[GL FEHLER] ...` in der Ausgabe | Treiber-/Shaderfehler: mit `--gl-debug` reproduzieren und melden |
+| Build bricht mit Warnung ab | `-Werror` ist Absicht; Warnung beheben, nicht abschalten |

@@ -103,6 +103,6 @@ For work with several independent parts the main session only coordinates; agent
 3. **Verify** (per stream): `cpp-reviewer` on the branch diff, `render-verifier` for visuals; send
    confirmed findings back to the stream's agent.
 4. **Integrate** (coordinator): merge streams into the base branch in dependency order, resolve the
-   region conflicts, run `tools/check.sh`, screenshots and `MM_GPU=AMD tools/bench.sh potato`, then
+   region conflicts, run `tools/check.sh`, screenshots and `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato`, then
    remove the worktrees and open/update the PR (never merge PRs without the user).
 - CI (`.github/workflows/ci.yml`) runs check.sh with the full client build on Ubuntu.
