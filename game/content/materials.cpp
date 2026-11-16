@@ -540,11 +540,13 @@ MaterialSample weave(float u, float v, const TexNoise& n, int threads, bool twil
     const float x = u * N + 0.07f * n.gradient(v * 4.0f, u * 4.0f, 4), y = v * N + 0.07f * n.gradient(u * 4.0f + 1.7f, v * 4.0f, 4);
     const int i = int(std::floor(x)), j = int(std::floor(y));
     const float fx = x - float(i) - 0.5f, fy = y - float(j) - 0.5f;
+    // thread ids wrapped into the tile (waviness pushes x, y slightly outside [0, N))
+    const int wi = ((i % threads) + threads) % threads, wj = ((j % threads) + threads) % threads;
     auto warpTop = [&](int ci, int cj) {
-        const int wi = ((ci % threads) + threads) % threads, wj = ((cj % threads) + threads) % threads;
-        return twill ? ((wi + wj) % 3) < 2 : ((wi + wj) & 1) == 0;  // twill: warp over two, under one
+        const int ti = ((ci % threads) + threads) % threads, tj = ((cj % threads) + threads) % threads;
+        return twill ? ((ti + tj) % 3) < 2 : ((ti + tj) & 1) == 0;  // twill: warp over two, under one
     };
-    auto thick = [&](int k, int salt) { return 1.0f + 0.14f * (rnd(hash2(n.seed, k % threads, salt), 1) - 0.5f); };
+    auto thick = [&](int k, int salt) { return 1.0f + 0.14f * (rnd(hash2(n.seed, k, salt), 1) - 0.5f); };
     auto level = [&](bool warp) {  // +1 on top at the cell centre, cosine transitions to the neighbour cell
         const float f = warp ? fy : fx;
         const int k = f < 0 ? -1 : 1;
@@ -553,9 +555,9 @@ MaterialSample weave(float u, float v, const TexNoise& n, int threads, bool twil
         return mixf(a, b, 0.5f * (1.0f - std::cos(3.14159265f * std::abs(f))));
     };
     // warp: runs along v at column i; weft: along u at row j
-    const float slubW = 0.06f * n.gradient(float(i) * 3.1f, v * 8.0f, 1000, 8);
-    const float slubF = 0.06f * n.gradient(u * 8.0f, float(j) * 3.1f, 8, 1000);
-    const float hwW = 0.43f * thick(i, 11) + slubW, hwF = 0.43f * thick(j, 12) + slubF;
+    const float slubW = 0.06f * n.gradient(float(wi) * 3.1f, v * 8.0f, 1000, 8);
+    const float slubF = 0.06f * n.gradient(u * 8.0f, float(wj) * 3.1f, 8, 1000);
+    const float hwW = 0.43f * thick(wi, 11) + slubW, hwF = 0.43f * thick(wj, 12) + slubF;
     const float cw = std::sqrt(std::max(0.0f, 1.0f - (fx / hwW) * (fx / hwW)));
     const float cf = std::sqrt(std::max(0.0f, 1.0f - (fy / hwF) * (fy / hwF)));
     const float lw = level(true), lf = level(false);
@@ -568,8 +570,7 @@ MaterialSample weave(float u, float v, const TexNoise& n, int threads, bool twil
     const float fuzz = n.gfbm(u, v, threads * 4, 3);
     float h = std::max({hW, hF, 0.12f}) + 0.02f * fuzz;
     // yarn-dyed look: warp a little darker than weft (strongest in twill), every thread its own shade
-    const int k = onWarp ? i : j;
-    const float shade = 1.0f + 0.1f * (rnd(hash2(n.seed, k % threads, onWarp ? 21 : 22), 2) - 0.5f);
+    const float shade = 1.0f + 0.1f * (rnd(hash2(n.seed, onWarp ? wi : wj, onWarp ? 21 : 22), 2) - 0.5f);
     const float tone = twill ? (onWarp ? 0.9f : 1.12f) : (onWarp ? 0.97f : 1.03f);
     const float crossing = onWarp ? cw : cf;
     const float gap = sstep(0.25f, 0.0f, std::max(cw, cf));
@@ -644,11 +645,11 @@ MaterialSample hammeredBrass(float u, float v, const TexNoise& n) {
 }
 
 /**
- * Riveted plating (automaton chassis): staggered panels 2 x 3 per tile with recessed seams, domed rivets
+ * Riveted plating (automaton chassis): staggered panels 2 x 4 per tile with recessed seams, domed rivets
  * along the panel edges, slightly tilted panel faces, grime in the seams.
  */
 MaterialSample rivetPlate(float u, float v, const TexNoise& n) {
-    const int rows = 3, cols = 2;
+    const int rows = 4, cols = 2;  // even row count: the staggering must repeat with the tile
     const float y = v * float(rows);
     const int r = int(std::floor(y));
     const float x = u * float(cols) + ((r & 1) ? 0.5f : 0.0f);

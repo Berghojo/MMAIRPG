@@ -460,7 +460,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     // the body UVs span ~1.5 m of skin per unit: 60 tiles per unit keep the pores at their real size
     if (m[SKIN].detailLayer >= 0) m[SKIN].reliefScale = 60.0f;
     if (sp == Species::Automaton) {
-        relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);  // riveted panels ~15 x 10 cm; enamel hides some
+        relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);  // riveted panels ~15 x 7.5 cm; enamel hides some
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
     relief(CLOTH, CM_TWILL, 0.045f, 0.7f);     // 48 threads: ~0.9 mm (coat wool, drill)

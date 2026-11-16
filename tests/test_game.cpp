@@ -564,3 +564,17 @@ TEST("Figurenmaterialien: Modulation um neutral, jede Spezies bekommt passendes 
         if (sp == game::Species::Human) CHECK(m[game::SKIN].relief == game::CM_PORES && m[game::SKIN].reliefScale > 30.0f);
     }
 }
+
+TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {
+    for (const mm::MaterialSpec& sp : game::characterMaterialSpecs(7)) {
+        const mm::TexNoise n{sp.seed};
+        float worst = 0;
+        for (int k = 0; k < 64; ++k) {
+            const float u = (float(k % 8) + 0.37f) / 8.0f, v = (float(k / 8) + 0.61f) / 8.0f;
+            const mm::MaterialSample a = sp.recipe(u, v, n), b = sp.recipe(u + 1.0f, v, n), c = sp.recipe(u, v + 1.0f, n);
+            worst = std::max({worst, std::abs(a.height - b.height), std::abs(a.height - c.height), std::abs(a.r - b.r), std::abs(a.r - c.r)});
+        }
+        if (worst > 1e-3f) std::printf("    %s: Abweichung %.4f\n", sp.name, double(worst));
+        CHECK(worst < 1e-3f);
+    }
+}
