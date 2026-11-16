@@ -67,6 +67,9 @@ add_library(mm_game_logic STATIC
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
+  game/sim/nav.cpp
+  game/sim/npc.cpp
+  game/sim/npc_anim.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -137,7 +140,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)
