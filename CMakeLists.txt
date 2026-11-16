@@ -32,6 +32,7 @@ add_library(mm_core STATIC
   engine/terrain/heightfield.cpp
   engine/render/texgen.cpp
   engine/render/texcodec.cpp
+  engine/render/texture_budget.cpp
   engine/render/mesh.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
@@ -95,6 +96,7 @@ if(MM_BUILD_CLIENT)
     engine/gfx/font.cpp
     engine/render/mesh_pool.cpp
     engine/render/material_arrays.cpp
+    engine/render/texture_stream.cpp
     engine/render/atmosphere.cpp
     engine/render/vegetation.cpp
     engine/render/grass.cpp
@@ -113,7 +115,8 @@ if(MM_BUILD_CLIENT)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
   # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
-  set(MM_TEX_SIZE 1024 CACHE STRING "Resolution of baked material textures (power of two)")
+  set(MM_TEX_SIZE 2048 CACHE STRING "Resolution of baked material textures (power of two)")
+  option(MM_TEX_ULTRA "Also bake a 4096 px set (assets/textures/ultra; the game streams it when the VRAM budget allows)" OFF)
   set(MM_TEX_DIR ${CMAKE_BINARY_DIR}/assets/textures)
   set(MM_TEX_FILES)
   foreach(set terrain vegetation character)
@@ -121,12 +124,36 @@ if(MM_BUILD_CLIENT)
       list(APPEND MM_TEX_FILES ${MM_TEX_DIR}/${set}_${part}.dds)
     endforeach()
   endforeach()
+  # re-bake only when the recipes, the synthesis or the codec change (not on every mm_core relink: a 2K bake
+  # takes minutes)
+  set(MM_TEX_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/texbake/main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/content/materials.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/content/materials.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.hpp)
   add_custom_command(OUTPUT ${MM_TEX_FILES}
     COMMAND mm_texbake --out ${MM_TEX_DIR} --size ${MM_TEX_SIZE}
-    DEPENDS mm_texbake
+    DEPENDS ${MM_TEX_SOURCES}
     COMMENT "Backe Materialtexturen (${MM_TEX_SIZE} px)"
     VERBATIM)
+  if(MM_TEX_ULTRA)
+    set(MM_TEX_ULTRA_FILES)
+    foreach(f ${MM_TEX_FILES})
+      get_filename_component(n ${f} NAME)
+      list(APPEND MM_TEX_ULTRA_FILES ${MM_TEX_DIR}/ultra/${n})
+    endforeach()
+    add_custom_command(OUTPUT ${MM_TEX_ULTRA_FILES}
+      COMMAND mm_texbake --out ${MM_TEX_DIR}/ultra --size 4096
+      DEPENDS ${MM_TEX_SOURCES}
+      COMMENT "Backe Ultra-Materialtexturen (4096 px)"
+      VERBATIM)
+    list(APPEND MM_TEX_FILES ${MM_TEX_ULTRA_FILES})
+  endif()
   add_custom_target(mm_textures ALL DEPENDS ${MM_TEX_FILES})
+  add_dependencies(mm_textures mm_texbake)
   add_dependencies(mmairpg mm_textures)
   target_compile_definitions(mmairpg PRIVATE MM_ASSET_DIR="${MM_TEX_DIR}")
 endif()

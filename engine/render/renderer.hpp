@@ -89,8 +89,10 @@ struct RenderSettings {
     float vegetationDistance = 1.0f;   // multiplies the view distance of trees and bushes
     bool vegetationShadowLod1 = false; // shadow casters always use the cheap LOD
     float grassRadius = 38.0f, grassNearRadius = 12.0f, grassCell = 0.15f;
-    /** Texture mips to drop at load time (applied by the game, not the renderer). */
-    int textureSkipMips = 0;
+    /** VRAM for material textures in MiB (applied by the game at load time: largest mips are dropped until
+     *  every set fits, see texbudget::chooseSkips) and streaming upload bytes per frame in MiB. */
+    int textureBudgetMB = 1536;
+    int textureUploadMB = 24;
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
     static RenderSettings preset(Quality q);

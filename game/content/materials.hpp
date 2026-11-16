@@ -13,6 +13,12 @@ enum VegetationLayer { V_BARK = 0, V_NEEDLES, V_LEAVES, V_BIRCH, VEGETATION_LAYE
  */
 enum CharacterLayer { CM_PORES = 0, CM_CANVAS, CM_TWILL, CM_LEATHER, CM_BRUSHED, CM_HAMMERED, CM_PLATE, CM_RUBBER, CHARACTER_LAYERS };
 
+/**
+ * Photo-scanned city materials (opt-in: tools/fetch_textures.py -> scan_city_{albedo,normal,aux}.dds, no procedural
+ * fallback). Same layout as the terrain arrays: albedo sRGB + roughness, normal xy (OpenGL +Y), aux = ao, height.
+ */
+enum CityLayer { C_BRICK = 0, C_COBBLE, C_PLASTER, C_SLATE, C_IRON, C_BRASS, C_WOOD, C_CONCRETE, CITY_LAYERS };
+
 /** Recipes + bake parameters for every layer, in layer order. Used by mm_texbake and the runtime fallback. */
 std::vector<mm::MaterialSpec> terrainMaterialSpecs(uint32_t seed);
 std::vector<mm::MaterialSpec> vegetationMaterialSpecs(uint32_t seed);

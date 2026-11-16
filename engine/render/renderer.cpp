@@ -689,7 +689,6 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.terrainDetail = false;
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
             s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
-            s.textureSkipMips = 1;
             break;
         case Quality::Low:
             s.renderScale = 0.67f;
@@ -701,7 +700,6 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.terrainDetail = false;
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
-            s.textureSkipMips = 1;
             break;
         case Quality::Medium:
             s.renderScale = 0.85f;
@@ -716,6 +714,12 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowSize = 4096;
             s.shadowDistance = 300.0f;
             break;
+    }
+    {  // ---- HIRES: material texture VRAM budget (MiB) and streaming upload per frame (MiB). Every preset keeps the
+       // full 2K terrain/vegetation/character sets (~300 MiB); only 4K (ultra/ files) or extra sets are trimmed.
+        constexpr int budget[] = {512, 640, 1024, 1536, 3072}, upload[] = {8, 12, 16, 24, 32};
+        s.textureBudgetMB = budget[int(q)];
+        s.textureUploadMB = upload[int(q)];
     }
     return s;
 }

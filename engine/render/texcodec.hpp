@@ -53,6 +53,11 @@ struct DdsTexture {
 };
 
 bool writeDds(const std::string& path, const DdsTexture& t);
+/** Byte offset of the texel data in files written by writeDds (magic + header + DX10 header). */
+constexpr size_t DDS_DATA_OFFSET = 4 + 124 + 20;
+/** Reads and validates only the header (format, size, layers, mips; `data` stays empty) and checks the file
+ *  is long enough. Used by the streaming loader, which reads individual levels at DDS_DATA_OFFSET + offset(). */
+bool readDdsHeader(const std::string& path, DdsTexture& t, std::string& error);
 /** Reads files written by writeDds (DX10 header, 2D (array), BC5/BC7). On failure sets `error`. */
 bool readDds(const std::string& path, DdsTexture& t, std::string& error);
 

@@ -51,7 +51,7 @@ void usage() {
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
         "  --quality <stufe>         potato|low|medium|high|ultra (Standard high; potato/low fuer iGPUs)\n"
-        "  --tex-skip <n>            groesste n Textur-Mips weglassen (je halbe Aufloesung, schwache GPUs)\n"
+        "  --tex-budget <MB>         VRAM fuer Materialtexturen (Standard je Stufe; zu wenig -> kleinere Mips)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
@@ -103,7 +103,7 @@ Args parse(int argc, char** argv) {
                 std::exit(2);
             }
         }
-        else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
+        else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
@@ -143,6 +143,7 @@ int main(int argc, char** argv) {
             double cpuMs = 0;
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
+                if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 game.render(STEP);

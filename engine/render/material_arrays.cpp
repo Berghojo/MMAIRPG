@@ -3,18 +3,10 @@
 #include <algorithm>
 
 #include "engine/render/texcodec.hpp"
+#include "engine/render/texture_stream.hpp"
 
 namespace mm {
 namespace {
-
-gl::GLenum glFormat(uint32_t dxgi) {
-    switch (dxgi) {
-        case tex::DXGI_BC7_UNORM_SRGB: return gl::COMPRESSED_SRGB_ALPHA_BPTC_UNORM;
-        case tex::DXGI_BC7_UNORM: return gl::COMPRESSED_RGBA_BPTC_UNORM;
-        case tex::DXGI_BC5_UNORM: return gl::COMPRESSED_RG_RGTC2;
-        default: return 0;
-    }
-}
 
 TextureDesc layerDesc(int size, int layers, int levels, gl::GLenum format) {
     TextureDesc d;
@@ -24,20 +16,40 @@ TextureDesc layerDesc(int size, int layers, int levels, gl::GLenum format) {
     d.format = format;
     d.minFilter = gl::LINEAR_MIPMAP_LINEAR;
     d.wrap = gl::REPEAT;
-    d.anisotropy = 8;
+    d.anisotropy = materialAnisotropy();
     return d;
 }
 
 }  // namespace
 
-bool loadMaterialArrays(const std::string& dir, const std::string& prefix, int expectedLayers, int skipMips, MaterialArrays& out,
-                        std::string& error) {
+float materialAnisotropy() {
+    static const float a = std::min(16.0f, maxAnisotropy());
+    return a;
+}
+
+texbudget::SetInfo TextureSet::budgetInfo(int priority, int minSize) const {
+    texbudget::SetInfo s;
+    s.size = size();
+    s.priority = priority;
+    s.minSize = minSize;
+    if (headers.empty()) return s;
+    s.levelBytes.assign(size_t(headers[0].mips), 0);
+    for (const tex::DdsTexture& h : headers)
+        for (int m = 0; m < h.mips && m < headers[0].mips; ++m) s.levelBytes[size_t(m)] += h.levelSize(m) * size_t(h.layers);
+    return s;
+}
+
+bool probeMaterialArrays(const std::string& dir, const std::string& prefix, int expectedLayers, TextureSet& out, std::string& error) {
     const char* parts[3] = {"albedo", "normal", "aux"};
-    tex::DdsTexture dds[3];
-    for (int i = 0; i < 3; ++i)
-        if (!tex::readDds(dir + "/" + prefix + "_" + parts[i] + ".dds", dds[i], error)) return false;
-    const tex::DdsTexture& a = dds[0];
-    for (const tex::DdsTexture& t : dds)
+    TextureSet set;
+    set.name = prefix;
+    set.headers.resize(3);
+    for (int i = 0; i < 3; ++i) {
+        set.paths.push_back(dir + "/" + prefix + "_" + parts[i] + ".dds");
+        if (!tex::readDdsHeader(set.paths.back(), set.headers[size_t(i)], error)) return false;
+    }
+    const tex::DdsTexture& a = set.headers[0];
+    for (const tex::DdsTexture& t : set.headers)
         if (t.width != a.width || t.height != a.height || t.layers != a.layers || t.mips != a.mips || t.width != t.height) {
             error = prefix + ": Texturdateien passen nicht zusammen";
             return false;
@@ -46,47 +58,55 @@ bool loadMaterialArrays(const std::string& dir, const std::string& prefix, int e
         error = prefix + ": " + std::to_string(a.layers) + " Ebenen statt " + std::to_string(expectedLayers) + " (Texturen neu backen)";
         return false;
     }
-    if (dds[0].format != tex::DXGI_BC7_UNORM_SRGB || dds[1].format != tex::DXGI_BC5_UNORM || dds[2].format != tex::DXGI_BC5_UNORM) {
+    if (set.headers[0].format != tex::DXGI_BC7_UNORM_SRGB || set.headers[1].format != tex::DXGI_BC5_UNORM ||
+        set.headers[2].format != tex::DXGI_BC5_UNORM) {
         error = prefix + ": unerwartete Texturformate";
         return false;
     }
-    const int skip = std::clamp(skipMips, 0, std::max(0, a.mips - 3));  // keep at least 4x4
-    MaterialArrays m;
-    m.size = a.mipWidth(skip);
-    m.layers = a.layers;
-    m.compressed = true;
-    GpuTexture* targets[3] = {&m.albedo, &m.normal, &m.aux};
-    for (int i = 0; i < 3; ++i) {
-        const gl::GLenum fmt = glFormat(dds[i].format);
-        *targets[i] = GpuTexture(layerDesc(m.size, m.layers, a.mips - skip, fmt));
-        for (int l = 0; l < a.layers; ++l)
-            for (int mip = skip; mip < a.mips; ++mip) {
-                const size_t bytes = dds[i].levelSize(mip);
-                gl::CompressedTextureSubImage3D(targets[i]->id(), mip - skip, 0, 0, l, dds[i].mipWidth(mip), dds[i].mipHeight(mip), 1, fmt,
-                                                gl::GLsizei(bytes), dds[i].data.data() + dds[i].offset(l, mip));
-                m.bytes += bytes;
-            }
+    out = std::move(set);
+    return true;
+}
+
+bool probeTextureArray(const std::string& path, bool normalMap, TextureSet& out, std::string& error) {
+    TextureSet set;
+    set.name = path.substr(path.find_last_of('/') + 1);
+    set.paths = {path};
+    set.headers.resize(1);
+    if (!tex::readDdsHeader(path, set.headers[0], error)) return false;
+    const tex::DdsTexture& d = set.headers[0];
+    if ((d.format == tex::DXGI_BC5_UNORM) != normalMap || d.width != d.height) {
+        error = path + ": unerwartetes Texturformat";
+        return false;
     }
+    out = std::move(set);
+    return true;
+}
+
+bool openMaterialArrays(TextureStreamer& streamer, const TextureSet& set, int skip, int priority, MaterialArrays& out, std::string& error) {
+    if (set.headers.size() != 3) {
+        error = set.name + ": kein Materialsatz";
+        return false;
+    }
+    MaterialArrays m;
+    GpuTexture* targets[3] = {&m.albedo, &m.normal, &m.aux};
+    const size_t before = streamer.allocatedBytes();
+    for (size_t i = 0; i < 3; ++i)
+        if (!streamer.open(set.paths[i], set.headers[i], skip, priority, materialAnisotropy(), *targets[i], error)) return false;
+    m.size = m.albedo.desc().width;
+    m.layers = set.headers[0].layers;
+    m.compressed = true;
+    m.bytes = streamer.allocatedBytes() - before;
     out = std::move(m);
     return true;
 }
 
-bool loadTextureArray(const std::string& path, int skipMips, GpuTexture& out, int& layers, std::string& error, bool normalMap) {
-    tex::DdsTexture d;
-    if (!tex::readDds(path, d, error)) return false;
-    const gl::GLenum fmt = glFormat(d.format);
-    if (fmt == 0 || (d.format == tex::DXGI_BC5_UNORM) != normalMap || d.width != d.height) {
-        error = path + ": unerwartetes Texturformat";
+bool openTextureArray(TextureStreamer& streamer, const TextureSet& set, int skip, int priority, GpuTexture& out, int& layers,
+                      std::string& error) {
+    if (set.headers.size() != 1 || !streamer.open(set.paths[0], set.headers[0], skip, priority, materialAnisotropy(), out, error)) {
+        if (error.empty()) error = set.name + ": keine einzelne Textur";
         return false;
     }
-    const int skip = std::clamp(skipMips, 0, std::max(0, d.mips - 3));
-    GpuTexture t(layerDesc(d.mipWidth(skip), d.layers, d.mips - skip, fmt));
-    for (int l = 0; l < d.layers; ++l)
-        for (int mip = skip; mip < d.mips; ++mip)
-            gl::CompressedTextureSubImage3D(t.id(), mip - skip, 0, 0, l, d.mipWidth(mip), d.mipHeight(mip), 1, fmt, gl::GLsizei(d.levelSize(mip)),
-                                            d.data.data() + d.offset(l, mip));
-    out = std::move(t);
-    layers = d.layers;
+    layers = set.headers[0].layers;
     return true;
 }
 

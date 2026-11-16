@@ -8,6 +8,7 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/texgen.hpp"
+#include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
 
@@ -362,4 +363,76 @@ TEST("Isoflaeche: Kugel geschlossen, Vertices auf der Flaeche, Dreiecke nach aus
     bool closed = true;
     for (const auto& [e, n] : edges) closed = closed && n == 2;
     CHECK(closed);
+}
+
+// ---- texture budget / streaming bookkeeping (engine/render/texture_budget.hpp)
+namespace {
+texbudget::SetInfo bcSet(int size, int arrays, int layers, int priority) {
+    texbudget::SetInfo s;
+    s.size = size;
+    s.priority = priority;
+    s.minSize = 256;
+    for (int w = size; w >= 1; w /= 2) s.levelBytes.push_back(tex::levelBytes(tex::DXGI_BC7_UNORM, w, w) * size_t(arrays * layers));
+    return s;
+}
+}  // namespace
+
+TEST("Texturbudget: alles passt -> keine Mips weg; knapp -> niedrige Prioritaet zuerst") {
+    const std::vector<texbudget::SetInfo> sets = {bcSet(2048, 3, 5, 3), bcSet(2048, 3, 4, 2), bcSet(2048, 3, 8, 3)};
+    size_t total = 0;
+    for (const auto& s : sets) total += texbudget::setBytes(s, 0);
+    CHECK(texbudget::chooseSkips(sets, total) == (std::vector<int>{0, 0, 0}));
+    // 1 byte short: only the low-priority vegetation set loses its top level
+    CHECK(texbudget::chooseSkips(sets, total - 1) == (std::vector<int>{0, 1, 0}));
+    // impossible budget: every set stops at its minimum size (256 px = skip 3), never below
+    const auto skip = texbudget::chooseSkips(sets, 1);
+    for (size_t i = 0; i < sets.size(); ++i) CHECK_EQ(sets[i].size >> skip[i], 256);
+}
+
+TEST("Texturbudget: Potato auf 6-GB-Karte behaelt volle 2K-Saetze, 4K-Dateien fallen auf 2K") {
+    const size_t potato = size_t(512) << 20;
+    const size_t budget = texbudget::effectiveBudget(potato, int64_t(6) * 1024 * 1024);  // RTX 2060
+    CHECK_EQ(budget, potato);
+    // terrain, vegetation, characters at 2K (+ skin): ~300 MiB -> untouched
+    std::vector<texbudget::SetInfo> sets = {bcSet(2048, 3, 5, 3), bcSet(2048, 3, 4, 2), bcSet(2048, 3, 8, 3), bcSet(2048, 2, 3, 4)};
+    for (int s : texbudget::chooseSkips(sets, budget)) CHECK_EQ(s, 0);
+    // the same sets baked at 4K (MM_TEX_ULTRA): the big sets drop exactly one level to 2K (none lower), the
+    // high-priority skin keeps 4K because the rest then fits
+    for (auto& s : sets) s = bcSet(4096, int(s.levelBytes[0] / (4u << 20)), 1, s.priority);
+    const auto skip = texbudget::chooseSkips(sets, budget);
+    CHECK(skip == (std::vector<int>{1, 1, 1, 0}));
+    size_t total = 0;
+    for (size_t i = 0; i < sets.size(); ++i) total += texbudget::setBytes(sets[i], skip[i]);
+    CHECK(total <= budget);
+    // small card: the driver-reported size caps the budget
+    CHECK_EQ(texbudget::effectiveBudget(size_t(3072) << 20, int64_t(2) * 1024 * 1024), size_t(1024) << 20);
+    CHECK_EQ(texbudget::effectiveBudget(potato, 0), potato);
+}
+
+TEST("Textur-Streaming: Min-LOD sinkt erst, wenn eine Stufe in allen Ebenen und alle groeberen da sind") {
+    texbudget::MipResidency r;
+    r.init(12, 3, 4);  // levels 4..11 = synchronously loaded tail
+    CHECK_EQ(r.resident, 4);
+    CHECK(!r.complete());
+    CHECK(!r.markLayer(2));  // finer level first: not contiguous yet
+    CHECK(!r.markLayer(2));
+    CHECK(!r.markLayer(2));
+    CHECK(!r.markLayer(3));
+    CHECK(!r.markLayer(3));
+    CHECK_EQ(r.resident, 4);
+    CHECK(r.markLayer(3));  // level 3 complete -> 3, and level 2 was complete already -> 2
+    CHECK_EQ(r.resident, 2);
+    CHECK(!r.markLayer(3));  // duplicates and out-of-range are ignored
+    CHECK(!r.markLayer(40));
+    for (int l = 0; l < 3; ++l) r.markLayer(1);
+    for (int l = 0; l < 2; ++l) CHECK(!r.markLayer(0));
+    CHECK(r.markLayer(0));
+    CHECK(r.complete());
+
+    std::vector<texbudget::Chunk> chunks = {{0, 0, 0, 2048, 1}, {1, 1, 0, 512, 1}, {0, 1, 0, 1024, 1}, {2, 0, 0, 512, 3}, {1, 0, 1, 1024, 1}};
+    texbudget::sortChunks(chunks);
+    CHECK_EQ(chunks[0].texture, 2);  // 512 px, higher priority first
+    CHECK_EQ(chunks[1].texture, 1);
+    CHECK_EQ(chunks[2].width, 1024);
+    CHECK_EQ(chunks[4].width, 2048);  // the largest level last
 }

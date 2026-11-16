@@ -426,12 +426,8 @@ bool writeDds(const std::string& path, const DdsTexture& t) {
     return bool(f);
 }
 
-bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) {
-        error = path + ": nicht lesbar";
-        return false;
-    }
+namespace {
+bool readHeader(std::ifstream& f, const std::string& path, DdsTexture& t, std::string& error) {
     uint32_t magic = 0;
     DdsHeader h;
     DdsHeaderDx10 x;
@@ -456,6 +452,34 @@ bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
     t.height = int(h.height);
     t.layers = int(x.arraySize);
     t.mips = int(h.mipCount);
+    t.data.clear();
+    return true;
+}
+}  // namespace
+
+bool readDdsHeader(const std::string& path, DdsTexture& t, std::string& error) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) {
+        error = path + ": nicht lesbar";
+        return false;
+    }
+    const auto fileSize = size_t(f.tellg());
+    f.seekg(0);
+    if (!readHeader(f, path, t, error)) return false;
+    if (fileSize < DDS_DATA_OFFSET + t.layerSize() * size_t(t.layers)) {
+        error = path + ": Datei zu kurz";
+        return false;
+    }
+    return true;
+}
+
+bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        error = path + ": nicht lesbar";
+        return false;
+    }
+    if (!readHeader(f, path, t, error)) return false;
     t.data.resize(t.layerSize() * size_t(t.layers));
     f.read(reinterpret_cast<char*>(t.data.data()), std::streamsize(t.data.size()));
     if (!f) {

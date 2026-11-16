@@ -60,7 +60,7 @@ SSAO/Bloom, Terrain-Detailebene, Texturauflösung. Gemessen auf einer integriert
 | medium | 26,6 ms | 38,5 ms | ≈27 ms |
 | high | 39,5 ms | 59,0 ms | 38,4 ms |
 
-In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnten Figuren). Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-skip <n>` überschreibt die Texturauflösung,
+In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnten Figuren). Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-budget <MB>` überschreibt das Textur-VRAM-Budget,
 `--assets <dir>` wählt andere gebackene Texturen. Unter WSL2 wählt `. tools/gpu-env.sh` die dedizierte GPU statt llvmpipe/iGPU.
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
