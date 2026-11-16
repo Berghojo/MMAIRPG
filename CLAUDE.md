@@ -84,7 +84,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Hair of MakeHuman humans = MakeHuman hair proxies (`game/content/humanhair.*`, `assets/human/hair.{mhh,dds}`):
   alpha cards refitted to the morphed body, HAIR slot material type 12, layer in `detailLayer`, strand texture
   at binding 10 (also cut out in the shadow pass); card UVs are shifted by `HAIR_CARD_U` to tell them apart
-  from sculpted beards in the same slot. Mohawk and bald stay sculpted; hats hide the cards inside them.
+  from sculpted beards in the same slot. Mohawk and bald stay sculpted; hair under headwear is pressed onto the
+  skin. Hair is its own indirect range: cut-out shadow program, plus a blended pass for the strand ends.
 
 ## Agentic workflow
 
