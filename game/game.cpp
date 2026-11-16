@@ -243,6 +243,13 @@ void Game::update(float dt) {
         pin.attack = frame_ % 22 == 5;
     }
     sim_->update(dt, pin);
+    // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
+    if (sim_->run().active != wasInside_) {
+        wasInside_ = sim_->run().active;
+        camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
+        renderer_->invalidateShadows();
+    }
+    // ---- end undercity
     spawnEffects();
     in.endFrame();
 }

@@ -122,6 +122,7 @@ private:
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
     mm::Vec3 camFocus_;
+    bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
     float fpsSmooth_ = 0;
