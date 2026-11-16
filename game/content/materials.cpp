@@ -771,6 +771,7 @@ std::vector<MaterialSpec> characterMaterialSpecs(uint32_t seed) {
     s[CM_HAMMERED] = spec("hammered", hammeredBrass, seed + 26, 2.5f, 0.0f);
     s[CM_PLATE] = spec("plate", rivetPlate, seed + 27, 3.0f, 0.5f, false, true);
     s[CM_RUBBER] = spec("rubber", rubber, seed + 28, 1.5f, 0.0f);
+    for (MaterialSpec& m : s) m.modulation = true;  // multiplier/offset layers, see outMod
     return s;
 }
 

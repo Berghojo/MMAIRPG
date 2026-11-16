@@ -272,7 +272,12 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   mat3 R = mat3(ax, ay, cross(ax, ay));
   N = normalize(N + R * (nP - nL));
   s.albedo *= a.rgb * 2.0;
-  s.rough = clamp(s.rough + (a.a - 0.5), 0.05, 1.0);
+  // The bake leaves roughness offsets without Toksvig (the base roughness is only known here): widen the
+  // lobe by the normal variance across the pixel footprint instead (Kaplanyan-style specular AA).
+  vec3 dNx = dFdx(N), dNy = dFdy(N);
+  float r = clamp(s.rough + (a.a - 0.5), 0.05, 1.0);
+  float a2 = r * r * r * r + min(0.5 * (dot(dNx, dNx) + dot(dNy, dNy)), 0.18);
+  s.rough = sqrt(sqrt(min(a2, 1.0)));
   s.ao *= mix(1.0, ao, 0.8);
 }
 

@@ -290,7 +290,16 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
         s.alpha = n.value(u * 16, v * 16, 16) > 0.62f ? 1.0f : 0.0f;  // sparse opaque blobs
         return s;
     };
-    const std::vector<MaterialField> fields = {synthesizeField(jobs, 64, bumpy), synthesizeField(jobs, 64, leaves)};
+    MaterialSpec offset = bumpy;  // modulation layer: alpha is a roughness offset around 0.5
+    offset.modulation = true;
+    offset.recipe = [](float u, float v, const TexNoise& n) {
+        MaterialSample s;
+        s.height = n.value(u * 32, v * 32, 32);
+        s.alpha = 0.5f;  // neutral: must not drift with the normal variance of lower mips
+        return s;
+    };
+    const std::vector<MaterialField> fields = {synthesizeField(jobs, 64, bumpy), synthesizeField(jobs, 64, leaves),
+                                               synthesizeField(jobs, 64, offset)};
     // horizon AO darkens the bumpy material somewhere but never brightens it
     float minAo = 1;
     for (float a : fields[0].ao) {
@@ -301,7 +310,7 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
 
     const BakedMaterialArrays b = bakeMaterialArrays(jobs, fields);
     CHECK_EQ(b.albedo.mips, 7);
-    CHECK_EQ(b.albedo.layers, 2);
+    CHECK_EQ(b.albedo.layers, 3);
     CHECK(b.albedo.format == tex::DXGI_BC7_UNORM_SRGB && b.normal.format == tex::DXGI_BC5_UNORM);
     auto meanAlpha = [&](int layer, int mip) {
         const int s = b.albedo.mipWidth(mip);
@@ -318,6 +327,8 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
     // foliage coverage at a 16x smaller mip stays close to the full-resolution coverage
     const double c0 = meanAlpha(1, 0).second, c4 = meanAlpha(1, 2).second;
     CHECK(c0 > 0.05 && std::abs(c4 - c0) < 0.08);
+    // a roughness offset is not a roughness: no Toksvig, the neutral offset stays neutral in every mip
+    for (int m = 0; b.albedo.mipWidth(m) >= 4; ++m) CHECK_NEAR(meanAlpha(2, m).first, 0.5, 0.02);
 }
 
 TEST("Isoflaeche: Kugel geschlossen, Vertices auf der Flaeche, Dreiecke nach aussen") {

@@ -42,6 +42,7 @@ MaterialField synthesizeField(JobSystem& jobs, int size, const MaterialSpec& spe
     MaterialField f;
     f.size = size;
     f.cutout = spec.cutout;
+    f.modulation = spec.modulation;
     const size_t n = size_t(size) * size_t(size);
     f.albedo.resize(n * 3);
     f.alpha.resize(n);
@@ -109,6 +110,7 @@ MaterialField downsampleField(JobSystem& jobs, const MaterialField& f) {
     MaterialField o;
     o.size = std::max(1, f.size / 2);
     o.cutout = f.cutout;
+    o.modulation = f.modulation;
     const size_t n = size_t(o.size) * size_t(o.size);
     o.albedo.resize(n * 3);
     o.alpha.resize(n);
@@ -151,7 +153,9 @@ LevelPixels exportLevel(const MaterialField& f, float alphaScale) {
         const float len = length(nm);
         const Vec3 u = len > 1e-6f ? nm / len : Vec3{0, 0, 1};
         for (int c = 0; c < 3; ++c) p.albedo[i * 4 + size_t(c)] = toSrgb8(f.albedo[i * 3 + size_t(c)]);
-        p.albedo[i * 4 + 3] = toUnorm8(f.cutout ? f.alpha[i] * alphaScale : varianceRoughness(f.alpha[i], len));
+        p.albedo[i * 4 + 3] = toUnorm8(f.cutout       ? f.alpha[i] * alphaScale
+                                          : f.modulation ? f.alpha[i]  // offset: base roughness unknown here, the shader adds variance
+                                                         : varianceRoughness(f.alpha[i], len));
         p.normal[i * 2] = toUnorm8(u.x * 0.5f + 0.5f);
         p.normal[i * 2 + 1] = toUnorm8(u.y * 0.5f + 0.5f);
         p.aux[i * 2] = toUnorm8(f.ao[i]);
