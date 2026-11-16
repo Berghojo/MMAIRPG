@@ -82,6 +82,17 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   binding 5, per-instance data in `DynGpu::skin` (y layer, z brows, w packed brow colour) and attribute 14.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
 
+## Steam city
+
+- `game/content/city.*` plans the district (pure function of heightfield + seed; exports `CityLight`,
+  `CitySteam`, `cityDungeonSite`, `CityNav`), `buildings.*` is the module kit + `cityInstances()`,
+  `materials_city.cpp` the `city` texture set. The district flattens the terrain through
+  `Heightfield::plateau` (invariant 1: `plateauMask` exists in C++ and GLSL; UBO binding 5).
+- Rendering: `engine/render/static_props.*` + `shaders_city.hpp`. Texture units **16-18** (city albedo,
+  normal, aux), SSBO **10** (instances) and **11** (type table) stay bound for the draw shaders;
+  compute uses transient SSBO 0-3. Vertex flags `CF_*` (buildings.hpp) are read by `CITY_FS`.
+- Instances must stay sorted by piece type (StaticProps sizes each (view, lod, type) range exactly).
+
 ## Agentic workflow
 
 - Subagents (`.claude/agents/`): `cpp-reviewer` (diff review against the invariants above),

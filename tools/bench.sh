@@ -14,8 +14,11 @@ SIZE="${MM_BENCH_SIZE:-1280x720}"
 PRESETS=("$@")
 [ ${#PRESETS[@]} -eq 0 ] && PRESETS=(potato low medium high)
 SCENES=(
-  "meadow|--time 8.5 --camera 30,12,5"
-  "forest|--time 11 --teleport 100,67 --camera 40,14,5"
+  # the spawn is in the steam city since feat/steam-city: meadow and forest moved outside the district
+  "meadow|--time 8.5 --teleport 252,-180 --camera 30,12,5"
+  "forest|--time 11 --teleport 188,-148 --camera 40,14,5"
+  "city|--time 18.2 --teleport 282,200 --camera 0,6,6"
+  "cityview|--time 9.5 --camera 210,35,220"
   "combat|--time 10 --simulate combat --camera 330,14,5.5"
   "dungeon|--time 15 --simulate dungeon --camera 180,20,7"
   "boss|--time 15 --simulate boss --camera 180,24,9"

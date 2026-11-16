@@ -22,16 +22,20 @@ cmake -S . -B build "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DMM_BUILD_CLIENT=ON 
 
 # name | arguments   (keep stable so runs are comparable)
 SCENES=(
-  "meadow|--time 8.5 --camera 30,12,5"
+  # the spawn is the steam city's plaza (noon/dusk/night/combat show the city); meadow moved outside
+  "meadow|--time 8.5 --teleport 252,-180 --camera 30,12,5"
   "noon|--time 12.5 --camera 200,20,6"
   "dusk|--time 17.5 --camera 120,10,5"
   "night|--time 23.0 --camera 60,15,5"
   "combat|--time 10.0 --simulate combat --camera 330,14,5.5"
   # one scene per terrain material (seed 1337)
-  "forest|--time 11.0 --teleport 100,67 --camera 40,14,5"
-  "cliff|--time 14.0 --teleport 129,-55 --camera 0,8,7"
+  "forest|--time 11.0 --teleport 188,-148 --camera 40,14,5"
+  "cliff|--time 14.0 --teleport 124,-188 --camera 0,8,7"
   "beach|--time 16.0 --teleport -431,813 --camera 90,15,6"
   "snow|--time 12.0 --teleport 491,-411 --camera 180,12,6"
+  # steam city: a tram avenue at dusk, an overview of the district
+  "city|--time 18.2 --teleport 282,200 --camera 0,6,6"
+  "cityview|--time 9.5 --camera 210,35,220"
   # instance
   "dungeon|--time 15.0 --simulate dungeon --camera 180,20,7"
   "boss|--time 15.0 --simulate boss --camera 180,24,9 --frames $BOSS_FRAMES"
@@ -51,7 +55,7 @@ for s in "${SCENES[@]}"; do
 done
 
 # GPU timings (overlay visible in this image only)
-if [ "${MM_SHOTS_PROFILE:-1}" = 1 ] && ./build/mmairpg --seed 1337 --size 1600x900 --frames 240 --no-hud --profile --time 8.5 --camera 30,12,5 \
+if [ "${MM_SHOTS_PROFILE:-1}" = 1 ] && ./build/mmairpg --seed 1337 --size 1600x900 --frames 240 --no-hud --profile --time 8.5 --teleport 252,-180 --camera 30,12,5 \
      --screenshot "$OUT/profile.png" >"$OUT/profile.log" 2>&1; then
   echo "renderer: $(grep -m1 '^OpenGL' "$OUT/profile.log" | sed 's/.*| //')"
   sed -n '/GPU gesamt/,$p' "$OUT/profile.log"
