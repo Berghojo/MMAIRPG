@@ -697,3 +697,53 @@ TEST("Stadt: Instanzen nach Typ sortiert, jedes Gebaeude hat einen Koerper") {
     CHECK_EQ(again.size(), inst.size());
     CHECK(std::memcmp(again.data(), inst.data(), inst.size() * sizeof(mm::StaticInstance)) == 0);
 }
+
+TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im Haus") {
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        Heightfield hf;
+        hf.seed = seed;
+        const game::CityPlan p = game::planCity(hf, seed ^ 0xc17du);
+        // dry site on moderate ground
+        CHECK(p.groundY >= 4.5f && p.groundY <= 55.0f);
+        int wet = 0, samples = 0;  // the search samples every 22 m; a finer grid may catch a pond's edge
+        for (float z = p.inner.z0; z <= p.inner.z1; z += 10)
+            for (float x = p.inner.x0; x <= p.inner.x1; x += 10) ++samples, wet += hf.naturalHeight(x, z, 6) < 3.0f ? 1 : 0;
+        CHECK(wet * 100 <= samples);
+        // the mask: spawn and plaza reachable, building interiors not, streets mostly
+        CHECK(p.reachable(p.spawn.x, p.spawn.y));
+        int plazaFree = 0, plazaCells = 0;  // most of the plaza (monument and stalls excepted)
+        for (float z = p.plaza.z0 + 1; z < p.plaza.z1; z += 2)
+            for (float x = p.plaza.x0 + 1; x < p.plaza.x1; x += 2) ++plazaCells, plazaFree += p.reachable(x, z) ? 1 : 0;
+        CHECK(plazaFree * 10 >= plazaCells * 8);
+        for (const game::CityBuilding& b : p.buildings) CHECK(!p.reachable(b.r.center().x, b.r.center().y));
+        const game::CityNav nav = game::cityNav(p);
+        int streetNodes = 0, reached = 0;
+        for (const game::CityNav::Node& n : nav.nodes) {
+            if (n.kind == game::CityNav::NodeKind::Door) continue;
+            ++streetNodes;
+            reached += p.reachable(n.pos.x, n.pos.y) ? 1 : 0;
+        }
+        CHECK(reached * 100 >= streetNodes * 95);
+        // spawn, respawns and enemy groups
+        hf.plateau = p.plateau;
+        game::WorldSim sim(hf, seed, [](float, float, float, std::vector<Collider>&) {});
+        sim.setCity(&p);
+        sim.enemyGroupsTarget = 12;
+        const Vec2 at = sim.findSpawn(p.spawn.x, p.spawn.y);
+        CHECK(p.reachable(at.x, at.y) && !p.blocked(at.x, at.y, 1.0f));
+        sim.spawnPlayer("Test", at);
+        int enemies = 0;
+        for (const game::Actor& a : sim.actors()) {
+            if (a.faction != game::Faction::Draugr) continue;
+            ++enemies;
+            CHECK(!p.blocked(a.anim.pos.x, a.anim.pos.z, 0.38f));
+            CHECK(p.reachable(a.anim.pos.x, a.anim.pos.z));
+        }
+        CHECK(enemies >= 12 * 2);
+        for (int k = 0; k < 24; ++k) {  // respawn searches start 30 m off the corpse, anywhere in the district
+            const float a = float(k) * 0.9f, r = 20.0f + float(k) * 6.0f;
+            const Vec2 q = sim.findSpawn(p.spawn.x + std::cos(a) * r + 30, p.spawn.y + std::sin(a) * r + 30);
+            CHECK(p.reachable(q.x, q.y) && !p.blocked(q.x, q.y, 1.0f));
+        }
+    }
+}

@@ -476,8 +476,9 @@ void Game::updateCamera(float dt) {
     for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
         const bool wall = inside && !dungeon_.walkable(q.x, q.z, -0.3f) && q.y < dungeon_.floorY + 4.5f;
-        const int house = inside ? -1 : city_.buildingAt(q.x, q.z);  // CITY: stay out of buildings
-        const bool inHouse = house >= 0 && q.y < city_.groundY + city_.buildings[size_t(house)].height + 6.0f;
+        // CITY: stay out of buildings and the city wall; the margin keeps the near plane off facades
+        const float top = inside ? 0.0f : city_.blockedTop(q.x, q.z, 0.3f);
+        const bool inHouse = top > 0 && q.y < city_.groundY + top;
         if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
             dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
             break;
