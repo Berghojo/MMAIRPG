@@ -35,7 +35,7 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
 - **Gegner:** Rostläufer und Schrottkonstrukte (Automaten), Kanalratten (Rattenvolk) und Rohrbanden-Schläger
   ziehen als Meuten gemeinsam, Bedrohungstabelle, Leinen; Kesselkolosse mit Kegel-Schlag.
 - **Boss Agathe Kesselrauch, die Druckmeisterin:** Kegelhieb, Drucknova, Dampferuptionen unter allen
-  Gruppenmitgliedern, ab 50 % Diener + Brühdampf-Ring (sicher nur nah an ihr). Telegraphen in Dampfweiß,
+  Gruppenmitgliedern, ab 50 % Diener + Brühdampf-Ring (sicher nur nah an ihr). Telegraphen in Brührot,
   Glutorange und Messing sind nicht blockbar – Ausweichrolle mit Unverwundbarkeit hilft.
 
 ## Bauen & Starten
@@ -52,7 +52,7 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Portal/Truhe · F3 Profiler · F1 HUD · F2 Qualitätsstufe ·
+LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Lift/Lohnkiste · F3 Profiler · F1 HUD · F2 Qualitätsstufe ·
 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · Esc Maus frei / Ende
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit

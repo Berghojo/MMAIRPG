@@ -187,9 +187,10 @@ void Game::buildDungeonView() {
     for (int b = 0; b < BATCHES; ++b) {
         MeshData& m = merged[size_t(b)];
         if (m.indices.empty()) continue;
-        // u = height above the floor (soot, wet streaks); v = random per batch
-        for (MeshVertex& v : m.vertices) v.u = v.py - fy;
+        // u = height above the floor (soot, wet streaks): the buried floor inside, the ground at the headframe outside
         const BatchMat& bm = batchMat(b);
+        const float base = bm.seed < 0 ? fy : hf_.height(dungeon_.portal.x, dungeon_.portal.y);
+        for (MeshVertex& v : m.vertices) v.u = v.py - base;
         DynamicInstance d;
         d.mesh = meshes_->add(m);
         d.albedo = bm.albedo;
@@ -266,7 +267,7 @@ void Game::addDungeon(const Vec3& cam) {
         m.yaw = t.yaw;
         m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
         m.color = t.heal                              ? Vec3{0.25f, 1.6f, 0.5f}
-                  : t.shape == Telegraph::Ring        ? Vec3{1.7f, 1.65f, 1.55f}
+                  : t.shape == Telegraph::Ring        ? Vec3{2.1f, 0.25f, 0.1f}  // scalding ring: hostile = red/orange; white is decoration only
                   : t.shape == Telegraph::Cone        ? Vec3{2.0f, 1.05f, 0.3f}
                                                       : Vec3{2.2f, 0.55f, 0.12f};
         m.progress = t.progress();
