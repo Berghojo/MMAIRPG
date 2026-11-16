@@ -1,4 +1,4 @@
-// mm_texbake: offline material baker. Synthesises every terrain and vegetation material at high
+// mm_texbake: offline material baker. Synthesises every terrain, vegetation and city material at high
 // resolution, builds mip chains and block-compresses them into DDS texture arrays that the client
 // loads directly (no generation at startup, ~2.7x less GPU memory and bandwidth than RGBA8).
 //
@@ -142,7 +142,8 @@ int main(int argc, char** argv) {
     mm::JobSystem jobs;
     std::printf("mm_texbake: %s (%u Threads)\n", out.c_str(), jobs.workerCount());
     if (!bakeSet(jobs, out, "terrain", game::terrainMaterialSpecs(seed), size, preview) ||
-        !bakeSet(jobs, out, "vegetation", game::vegetationMaterialSpecs(seed), size, preview)) {
+        !bakeSet(jobs, out, "vegetation", game::vegetationMaterialSpecs(seed), size, preview) ||
+        !bakeSet(jobs, out, "city", game::cityMaterialSpecs(seed), size, preview)) {
         std::fprintf(stderr, "Fehler: konnte nicht nach %s schreiben\n", out.c_str());
         return 1;
     }

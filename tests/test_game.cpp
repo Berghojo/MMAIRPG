@@ -659,3 +659,40 @@ TEST("Stadt: Wegenetz zusammenhaengend, jeder POI erreichbar") {
     for (const auto& poi : nav.pois) kinds[int(poi.kind)]++;
     for (int k : kinds) CHECK(k > 0);  // every POI kind occurs
 }
+
+#include <cstring>
+
+#include "game/content/buildings.hpp"
+#include "game/content/materials.hpp"
+
+TEST("Stadt: Baukasten hat gueltige Meshes in jeder LOD-Stufe") {
+    const std::vector<game::KitPiece> kit = game::buildCityKit();
+    CHECK_EQ(int(kit.size()), game::PIECE_COUNT);
+    for (const game::KitPiece& k : kit) {
+        CHECK(!k.lod[0].indices.empty());
+        CHECK(k.lodDistance[0] <= k.lodDistance[1]);
+        for (const mm::MeshData& m : k.lod) {
+            CHECK_EQ(m.indices.size() % 3, size_t(0));
+            for (uint32_t i : m.indices) CHECK(i < m.vertices.size());
+            for (const mm::MeshVertex& v : m.vertices) CHECK(std::isfinite(v.px) && std::isfinite(v.py) && std::isfinite(v.pz));
+        }
+    }
+}
+
+TEST("Stadt: Instanzen nach Typ sortiert, jedes Gebaeude hat einen Koerper") {
+    const game::CityPlan& p = testCity();
+    const std::vector<mm::StaticInstance> inst = game::cityInstances(p);
+    CHECK(inst.size() > p.buildings.size() * 10);
+    CHECK(inst.size() < 120000);
+    int bodies = 0;
+    for (size_t i = 0; i < inst.size(); ++i) {
+        if (i > 0) CHECK(inst[i - 1].params[0] <= inst[i].params[0]);
+        for (float f : inst[i].m) CHECK(std::isfinite(f));
+        if (int(inst[i].params[0]) == int(game::Piece::Box) && inst[i].params[3] == float(game::C_BRICK)) ++bodies;
+    }
+    CHECK_EQ(bodies, int(p.buildings.size()));
+    // deterministic
+    const std::vector<mm::StaticInstance> again = game::cityInstances(p);
+    CHECK_EQ(again.size(), inst.size());
+    CHECK(std::memcmp(again.data(), inst.data(), inst.size() * sizeof(mm::StaticInstance)) == 0);
+}

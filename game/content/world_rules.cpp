@@ -54,4 +54,18 @@ std::vector<PlacementRule> placementRules(const Heightfield& hf, Rect keepClear)
     return rules;
 }
 
+// CITY: several clear areas (dungeon footprint, city district)
+std::vector<PlacementRule> placementRules(const Heightfield& hf, std::vector<Rect> keepClear) {
+    std::vector<PlacementRule> rules = placementRules(hf);
+    for (PlacementRule& rule : rules) {
+        auto base = std::move(rule.density);
+        rule.density = [base, keepClear](float x, float z, float y, Vec3 n, uint32_t hash) {
+            for (const Rect& r : keepClear)
+                if (r.contains(x, z)) return 0.0f;
+            return base(x, z, y, n, hash);
+        };
+    }
+    return rules;
+}
+
 }  // namespace game

@@ -7,6 +7,8 @@ namespace game {
 
 enum TerrainLayer { T_GRASS = 0, T_FOREST, T_ROCK, T_SAND, T_SNOW, TERRAIN_LAYERS };
 enum VegetationLayer { V_BARK = 0, V_NEEDLES, V_LEAVES, V_BIRCH, VEGETATION_LAYERS };
+// CITY: steam city materials (materials_city.cpp, texture units 16-18)
+enum CityLayer { C_BRICK = 0, C_COBBLE, C_IRON, C_BRASS, C_SLATE, C_GLASS, C_PLANKS, C_STONE, CITY_LAYERS };
 
 /** Recipes + bake parameters for every layer, in layer order. Used by mm_texbake and the runtime fallback. */
 std::vector<mm::MaterialSpec> terrainMaterialSpecs(uint32_t seed);
@@ -15,5 +17,8 @@ std::vector<mm::MaterialSpec> vegetationMaterialSpecs(uint32_t seed);
 /** Runtime fallback: generates all layers in parallel (RGBA8, no compression) when no baked textures exist. */
 std::vector<mm::MaterialPixels> buildTerrainMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
 std::vector<mm::MaterialPixels> buildVegetationMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
+// CITY:
+std::vector<mm::MaterialSpec> cityMaterialSpecs(uint32_t seed);
+std::vector<mm::MaterialPixels> buildCityMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
 
 }  // namespace game

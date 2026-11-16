@@ -227,7 +227,7 @@ Bay bayKind(const CityBuilding& b, const FacadeSide& f, int storey, int bay) {
 }
 
 bool windowLit(const CityBuilding& b, int side, int storey, int bay) {
-    return hash3(b.seed ^ 0x117u, side, storey, bay) % 100u < (storey == 0 ? 55u : 34u);
+    return hash3(b.seed ^ 0x117u, side, storey, bay) % 100u < (storey == 0 ? 32u : 18u);
 }
 
 std::vector<Vec3> buildingChimneys(const CityPlan& plan, const CityBuilding& b) {
