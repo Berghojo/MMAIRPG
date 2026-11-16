@@ -87,8 +87,22 @@ bool DungeonLayout::onPlatform(float x, float z) const {
 
 float DungeonLayout::ceilingAt(float x, float z) const {
     float c = 1e9f;
-    for (const Room& r : rooms)
-        if (r.r.contains(x, z, -WALL_T)) c = std::min(c, floorY + (r.spring > 0 ? (r.spring + r.height) * 0.5f : r.height));
+    for (const Room& r : rooms) {
+        if (!r.r.contains(x, z, -WALL_T)) continue;
+        float h = r.height;
+        if (r.spring > 0) {  // barrel vault along the long side: elliptical across the span (as built in generateDungeon)
+            const bool alongX = r.r.width() >= r.r.depth();
+            const Vec2 m = r.r.center();
+            const float span = alongX ? r.r.depth() : r.r.width(), len = alongX ? r.r.width() : r.r.depth();
+            const float across = alongX ? z - m.y : x - m.x, along = alongX ? x - m.x : z - m.y;
+            const float u = std::min(1.0f, std::abs(across) / (span * 0.5f));
+            h = r.spring + (r.height - r.spring) * std::sqrt(1.0f - u * u);
+            // iron tie rods at the springing line (centre spring - 0.35, 0.35 thick): the room ends below them
+            for (float t = -len * 0.5f + 3.0f; t < len * 0.5f - 2.0f; t += 4.5f)
+                if (std::abs(along - t) < 0.15f + 0.4f) h = std::min(h, r.spring - 0.35f - 0.175f);
+        }
+        c = std::min(c, floorY + h);
+    }
     return c;
 }
 
@@ -271,7 +285,7 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, f
             const float span = alongX ? r.depth() : r.width(), len = alongX ? r.width() : r.depth();
             const float yaw = alongX ? PI / 2 : 0.0f;
             prop(PropKind::Vault, {c.x, fy + room.spring, c.y}, {span, H - room.spring + 0.05f, len + 2 * WALL_T}, yaw);
-            for (float t = -len * 0.5f + 3.0f; t < len * 0.5f - 2.0f; t += 4.5f) {  // iron tie rods at the springing line
+            for (float t = -len * 0.5f + 3.0f; t < len * 0.5f - 2.0f; t += 4.5f) {  // iron tie rods at the springing line (ceilingAt mirrors them)
                 const Vec3 p = alongX ? Vec3{c.x + t, fy + room.spring - 0.35f, c.y} : Vec3{c.x, fy + room.spring - 0.35f, c.y + t};
                 prop(PropKind::Girder, p, {span + 2 * WALL_T, 0.35f, 0.3f}, yaw);
             }
@@ -393,7 +407,9 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, f
     }
     // a lone guard pack in some corridors
     for (const Room& r : rooms)
-        if (r.kind == RoomKind::Corridor && r.r.overlaps(d.bossArena, 0.1f) == false && rng.chance(0.35)) d.packs.push_back({r.r.center(), {EnemyKind::Warrior, EnemyKind::Warrior}});
+        // (rolled exactly as before; none in the corridors off the lift hall: the party arrives 10 m into it)
+        if (r.kind == RoomKind::Corridor && r.r.overlaps(d.bossArena, 0.1f) == false && rng.chance(0.35) && !r.r.overlaps(rooms[0].r, 0.1f))
+            d.packs.push_back({r.r.center(), {EnemyKind::Warrior, EnemyKind::Warrior}});
 
     // seal: the last metres of the corridor in front of the boss arena, a bulkhead frame with a steam curtain
     for (const Room& r : rooms) {

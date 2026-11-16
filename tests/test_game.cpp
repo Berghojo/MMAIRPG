@@ -232,6 +232,72 @@ TEST("Dungeon: Licht- und Dampfquellen fuer Gaslicht und Partikel") {
     CHECK_NEAR(g.height(c.x, c.y), a.floorY, 1e-4);
 }
 
+TEST("Dungeon: Deckenhoehe folgt dem Gewoelbeprofil und den Zugankern") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, 7);
+    int halls = 0, rods = 0;
+    for (const game::Room& r : d.rooms) {
+        if (r.spring <= 0) continue;
+        ++halls;
+        const bool alongX = r.r.width() >= r.r.depth();
+        const Vec2 m = r.r.center();
+        const float span = alongX ? r.r.depth() : r.r.width(), rise = r.height - r.spring;
+        for (float u = -0.95f; u <= 0.951f; u += 0.05f) {  // across the span, between the tie rods
+            const Vec2 p = alongX ? Vec2{m.x - 0.75f, m.y + u * span * 0.5f} : Vec2{m.x + u * span * 0.5f, m.y - 0.75f};
+            const float ellipse = d.floorY + r.spring + rise * std::sqrt(1.0f - u * u);
+            const float c = d.ceilingAt(p.x, p.y);
+            CHECK(c <= ellipse + 1e-3f);
+            if (c < ellipse - 1e-3f) CHECK(c <= d.floorY + r.spring - 0.5f);  // only a tie rod lowers it
+        }
+        CHECK(d.ceilingAt(m.x, m.y) < d.floorY + r.height + 1e-3f);
+    }
+    // every tie rod (girder just under a springing line) is above the reported ceiling
+    for (const game::Prop& p : d.props) {
+        if (p.kind != game::PropKind::Girder) continue;
+        for (const game::Room& r : d.rooms)
+            if (r.spring > 0 && std::abs(p.pos.y - (d.floorY + r.spring - 0.35f)) < 1e-3f && r.r.contains(p.pos.x, p.pos.z, 0)) {
+                ++rods;
+                CHECK(d.ceilingAt(p.pos.x, p.pos.z) <= p.pos.y - p.size.y * 0.5f + 1e-3f);
+            }
+    }
+    CHECK(halls >= 3 && rods >= 3);
+}
+
+TEST("Dungeon: Ankunft im Lift ausser Aggroreichweite (200 Seeds)") {
+    // the party arrives 10 m into the lift hall: no pack member may stand within ~13 m (aggro is 11 m)
+    for (uint32_t s = 0; s < 200; ++s) {
+        Heightfield hf;
+        hf.seed = 1000 + s;
+        const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, s * 7919u + 3);
+        for (const game::PackSpawn& p : d.packs) CHECK(length(p.pos - d.entrance) - 1.6f > 13.0f);
+    }
+}
+
+TEST("Instanz: vergrabene Saeulen blockieren die Oberwelt nicht, Verlassen stellt das Gelaende her") {
+    DungeonFixture f;
+    // stand next to a buried column's footprint in the open world: nothing pushes the player
+    const game::Prop* col = nullptr;
+    for (const game::Prop& p : f.layout.props)
+        if (p.kind == game::PropKind::Pillar || p.kind == game::PropKind::Boiler) col = &p;
+    CHECK(col != nullptr);
+    const float x = col->pos.x + 0.2f, z = col->pos.z;
+    f.sim->player().anim.pos = {x, f.hf.height(x, z), z};
+    f.step(0.3f);
+    CHECK_NEAR(f.sim->player().anim.pos.x, x, 0.05);
+    CHECK_NEAR(f.sim->player().anim.pos.z, z, 0.05);
+    CHECK_NEAR(f.sim->player().anim.pos.y, f.hf.height(x, z), 0.1);
+    // into the works and back up: the player is on the terrain again, the floor no longer counts
+    f.sim->enterInstance();
+    f.step(0.5f);
+    CHECK(f.sim->player().anim.pos.y < f.layout.roofY);
+    f.sim->leaveInstance();
+    f.step(0.5f);
+    const Vec3 p = f.sim->player().anim.pos;
+    CHECK(!f.sim->run().active && f.sim->ground().dungeon == nullptr);
+    CHECK_NEAR(p.y, f.hf.height(p.x, p.z), 0.1);
+}
+
 TEST("Instanz: Lift startet den Lauf mit Gruppe, Meuten und Boss") {
     DungeonFixture f;
     f.sim->player().anim.pos = {f.layout.portal.x, f.hf.height(f.layout.portal.x, f.layout.portal.y), f.layout.portal.y};
