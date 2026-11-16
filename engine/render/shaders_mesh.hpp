@@ -215,6 +215,8 @@ flat in vec4 v_lips;
 in float v_ao;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+// hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
+float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
 // Kajiya-Kay strand highlight around tangent T (peak 1)
 float strandSpec(vec3 T, vec3 H, float e) {
   float th = dot(T, H);
@@ -285,19 +287,29 @@ void main() {
     s.rough = clamp(s.rough + 0.1 * strand, 0.6, 1.0);
     s.translucency = 0.2;
   } else if (type == 12 && v_uv.x < 4.0) {  // sculpted facial hair next to hair cards: streaks as type 9
+#ifdef HAIR_FRINGE
+    discard;
+#endif
     float streak = th_noised(vec2((v_local.x + v_local.z) * 260.0, v_local.y * 12.0)).x;
     s.albedo *= 0.72 + 0.28 * streak;
     s.rough = clamp(s.rough + 0.12 * streak, 0.25, 0.9);
     s.translucency = 0.15;
   } else if (type == 12) {  // hair cards (MakeHuman proxies, uv shifted by 8): strand texture, two shifted lobes + transmission
-    if (v_detail.x < 0.0) discard;  // no hair texture: better no hair than opaque cards
-    vec4 h = texture(u_hair, vec3(v_uv, v_detail.x));
-    // coverage cut-out; the threshold drops with the mip level so thinning strands keep the volume at a distance
-    float lod = textureQueryLod(u_hair, v_uv).x;
-    if (h.a < mix(0.5, 0.28, clamp(lod * 0.25, 0.0, 1.0))) discard;
-    // strand tangent: the texture's uv direction mapped to world space through the screen derivatives
+    // screen derivatives before any discard: they are undefined once neighbouring fragments are gone
     vec3 dp1 = dFdx(v_world), dp2 = dFdy(v_world);
     vec2 du1 = dFdx(v_uv), du2 = dFdy(v_uv);
+    float cut = hairCut(v_uv);
+    if (v_detail.x < 0.0) discard;  // no hair texture: better no hair than opaque cards
+    vec4 h = texture(u_hair, vec3(v_uv, v_detail.x));
+#ifdef HAIR_FRINGE
+    // second, blended pass: the thin strand ends below the opaque cut, so the hairline fades out
+    if (h.a >= cut || h.a < 0.08) discard;
+    float cover = smoothstep(0.08, cut, h.a);
+#else
+    if (h.a < cut) discard;
+    float cover = 1.0;
+#endif
+    // strand tangent: the texture's uv direction mapped to world space through the screen derivatives
     float det = du1.x * du2.y - du1.y * du2.x;
     det = det < 0.0 ? min(det, -1e-14) : max(det, 1e-14);
     vec2 f = h.gb * 2.0 - 1.0;
@@ -310,11 +322,12 @@ void main() {
     float cl = length(comb);
     T = normalize(comb + T * (dot(T, comb) < 0.0 ? -1.0 : 1.0) * mix(0.6, 0.12, cl));
     vec3 V = normalize(u_camPos.xyz - v_world), L = u_sunDir.xyz, H = normalize(L + V);
-    vec3 col = v_albedoRough.rgb * h.r * 2.0;   // strand luminance tints the hair colour
+    vec3 col = v_albedoRough.rgb * h.r * 2.0;   // strand luminance around the hair colour
     float ao = v_ao;
-    // lobes: R (white, shifted towards the tip) and TRT (tinted, shifted towards the root, broader, sparkling)
+    // lobes: R (white, shifted towards the tip) and TRT (hair colour, shifted towards the root, broader, sparkling)
     float jitter = (h.r - 0.5) * 0.25;
-    float a = max(v_albedoRough.a * v_albedoRough.a, 0.02);
+    float rough = v_albedoRough.a;
+    float a = max(rough * rough, 0.02);
     float e1 = 2.0 / (a * a) - 2.0, e2 = e1 * 0.2;
     float r1 = strandSpec(normalize(T + Nv * (0.1 + jitter)), H, e1);
     float r2 = strandSpec(normalize(T - Nv * (0.15 - jitter)), H, e2);
@@ -324,19 +337,23 @@ void main() {
     float sh = shadowFactor(v_world, Nv, viewDepth);
     float wrap = clamp((NoL + 0.4) / 1.4, 0.0, 1.0);
     float lit = clamp(NoL * 2.0 + 0.6, 0.0, 1.0);  // highlights fade on the dark side of the head
-    vec3 tint = sqrt(max(col, vec3(1e-4)));     // longer path through the fibre: deeper colour
     // weights stay low: the comb aligns the lobes over large areas, and strong lobes read as grey plastic
     vec3 spec = (vec3(0.02) * r1 * (0.4 + h.r) + col * 0.3 * r2 * sparkle) * lit;
     // TT: light through the hair towards the eye when it is backlit (soft, partly past the self-shadow)
     float back = pow(clamp(dot(-L, V), 0.0, 1.0), 6.0);
-    vec3 tt = col * tint * back * 1.6 * (0.35 + 0.65 * sh) * clamp(1.0 - abs(dot(T, L)), 0.0, 1.0);
+    vec3 tt = col * back * 1.2 * (0.35 + 0.65 * sh) * clamp(1.0 - abs(dot(T, L)), 0.0, 1.0);
     vec3 direct = ((col / 3.14159265 * wrap + spec) * sh + tt) * u_sunColor.rgb * mix(1.0, ao, 0.6);
     direct += v_albedoRough.rgb * v_material.y;  // hit flash
+    // ambient: hair colour from the sky plus the uncoloured surface reflection (Fresnel, like shade())
     vec3 irradiance = skyRadiance(Nv, 5.0) * u_fog.w;
-    vec3 sheen = skyRadiance(reflect(-V, Nv), 4.0) * u_fog.w * 0.012 * clamp(1.0 + dot(reflect(-V, Nv), vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
-    vec3 ambient = (col * irradiance + sheen) * ao;
-    o_direct = vec4(direct, 1.0);
-    o_ambient = vec4(ambient, 1.0);
+    vec3 R = reflect(-V, Nv);
+    // (blurred and halved: the fibres scatter it, and the smooth volume normal would mirror the sky like a shell)
+    float envRough = max(rough, 0.55);
+    vec3 pre = skyRadiance(R, envRough * 6.0) * u_fog.w * clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
+    vec2 brdf = envBRDF(max(dot(Nv, V), 1e-4), envRough);
+    vec3 ambient = (col * irradiance + pre * (0.04 * brdf.x + brdf.y) * 0.5) * ao;
+    o_direct = vec4(direct, cover);
+    o_ambient = vec4(ambient, cover);
     return;
   } else if (type == 10) {  // eye: sclera, iris (albedo), pupil, wet cornea
     float r = length(v_uv);
@@ -398,14 +415,17 @@ void main() {
 
 inline const std::string EMPTY_FS = "#version 450 core\nvoid main() {}\n";
 
-/** Shadow casters among the dynamic meshes: hair cards (material 12, uv shifted by 8) cut out their strands. */
+/** Hair (material 12) as shadow caster: the cards (uv shifted by 8) cut out their strands; other dynamic meshes
+ * use EMPTY_FS (depth only). */
 inline const std::string DYNAMIC_SHADOW_FS = R"(#version 450 core
 layout(binding = 10) uniform sampler2DArray u_hair;
 in vec2 v_uv;
 flat in vec4 v_material;
 flat in vec4 v_detail;
+// hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
+float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
 void main() {
-  if (int(v_material.z + 0.5) == 12 && v_uv.x >= 4.0 && (v_detail.x < 0.0 || texture(u_hair, vec3(v_uv, v_detail.x)).a < 0.5)) discard;
+  if (v_uv.x >= 4.0 && (v_detail.x < 0.0 || texture(u_hair, vec3(v_uv, v_detail.x)).a < hairCut(v_uv))) discard;
 }
 )";
 

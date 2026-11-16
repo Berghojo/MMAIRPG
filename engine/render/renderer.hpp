@@ -181,7 +181,8 @@ private:
 
     std::unique_ptr<Shader> marker_;
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
-        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
+        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_,
+        dynShadowHair_, dynHairFringe_;  // hair: shadow cut-out, blended strand ends
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
     Buffer waterVbo_, waterIbo_;
     gl::GLsizei waterIndices_ = 0;
