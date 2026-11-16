@@ -35,6 +35,7 @@ add_library(mm_core STATIC
   engine/render/mesh.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
+  engine/render/gaslight_math.cpp
   engine/anim/skeleton.cpp
   engine/net/interpolation.cpp
 )
