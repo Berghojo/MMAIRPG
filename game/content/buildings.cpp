@@ -238,8 +238,7 @@ MeshData procQuad(int wallLayer, float W, float H, float x0, float y0, float x1,
 KitPiece bayPiece(MeshData lod0, MeshData lod1) {
     KitPiece k;
     k.lod[0] = std::move(lod0);
-    k.lod[1] = lod1;
-    k.lod[2] = std::move(lod1);
+    k.lod[1] = std::move(lod1);
     k.lodDistance[0] = 45, k.lodDistance[1] = 1e9f;
     k.maxDistance = 1200;
     k.castsShadow = false;  // the building body behind casts the shadow
@@ -290,8 +289,7 @@ KitPiece balconyBay() {
     far.box({0.45f, -0.16f, 0.0f}, {2.95f, 0.02f, 1.05f}, 16);
     far.mat(C_IRON);
     far.box({0.5f, 0.02f, 0.95f}, {2.9f, rh, 1.0f}, 4 | 16);
-    k.lod[1] = far.d;
-    k.lod[2] = std::move(far.d);
+    k.lod[1] = std::move(far.d);
     k.castsShadow = true;
     return k;
 }
@@ -347,8 +345,7 @@ KitPiece shopBay() {
     far.mat(C_PLANKS, CF_TINT);
     far.box({0.18f, 3.05f, 0.0f}, {3.22f, 3.85f, 0.16f}, 16);
     KitPiece k = bayPiece(std::move(m.d), {});
-    k.lod[1] = far.d;
-    k.lod[2] = std::move(far.d);
+    k.lod[1] = std::move(far.d);
     return k;
 }
 
@@ -375,8 +372,7 @@ KitPiece doorBay() {
     far.mat(C_STONE, 0, {0.8f, 0.78f, 0.74f});
     far.box({0.85f, 0.0f, -0.05f}, {2.55f, 0.17f, 0.45f}, 16);
     KitPiece k = bayPiece(std::move(m.d), {});
-    k.lod[1] = far.d;
-    k.lod[2] = std::move(far.d);
+    k.lod[1] = std::move(far.d);
     return k;
 }
 
@@ -405,8 +401,7 @@ KitPiece archBay() {
     far.mat(C_BRICK, 0, {0.3f, 0.28f, 0.26f}, 0.3f);
     far.quad({o.x0, 0, -D}, {o.x1, 0, -D}, {o.x1, y1 + arch, -D}, {o.x0, y1 + arch, -D}, {0, 0, 1});
     KitPiece k = bayPiece(std::move(m.d), {});
-    k.lod[1] = far.d;
-    k.lod[2] = std::move(far.d);
+    k.lod[1] = std::move(far.d);
     return k;
 }
 
@@ -435,8 +430,7 @@ KitPiece factoryBay(bool gate) {
         far.mat(C_IRON, 0, {0.9f, 0.85f, 0.8f}, 0.9f);
         far.quad({o.x0, 0, -0.1f}, {o.x1, 0, -0.1f}, {o.x1, y1 + arch, -0.1f}, {o.x0, y1 + arch, -0.1f}, {0, 0, 1});
         KitPiece k = bayPiece(std::move(m.d), {});
-        k.lod[1] = far.d;
-        k.lod[2] = std::move(far.d);
+        k.lod[1] = std::move(far.d);
         k.lodDistance[0] = 70;
         return k;
     }
@@ -459,8 +453,7 @@ KitPiece factoryBay(bool gate) {
     far.box({0.0f, 0.0f, 0.0f}, {0.45f, H, 0.28f}, 4 | 16);
     far.box({W - 0.45f, 0.0f, 0.0f}, {W, H, 0.28f}, 4 | 16);
     KitPiece k = bayPiece(std::move(m.d), {});
-    k.lod[1] = far.d;
-    k.lod[2] = std::move(far.d);
+    k.lod[1] = std::move(far.d);
     k.lodDistance[0] = 70;
     return k;
 }
@@ -469,9 +462,7 @@ KitPiece factoryBay(bool gate) {
 
 KitPiece single(MeshData d, bool shadow = true, float maxDist = 1500) {
     KitPiece k;
-    k.lod[0] = d;
-    k.lod[1] = d;
-    k.lod[2] = std::move(d);
+    k.lod[0] = std::move(d);
     k.lodDistance[0] = 1e9f, k.lodDistance[1] = 1e9f;
     k.maxDistance = maxDist;
     k.castsShadow = shadow;
@@ -480,8 +471,7 @@ KitPiece single(MeshData d, bool shadow = true, float maxDist = 1500) {
 KitPiece twoLod(MeshData near, MeshData far, float lod1, float maxDist, bool shadow = true) {
     KitPiece k;
     k.lod[0] = std::move(near);
-    k.lod[1] = far;
-    k.lod[2] = std::move(far);
+    k.lod[1] = std::move(far);
     k.lodDistance[0] = lod1, k.lodDistance[1] = 1e9f;
     k.maxDistance = maxDist;
     k.castsShadow = shadow;

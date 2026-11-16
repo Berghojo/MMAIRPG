@@ -671,6 +671,7 @@ TEST("Stadt: Baukasten hat gueltige Meshes in jeder LOD-Stufe") {
     for (const game::KitPiece& k : kit) {
         CHECK(!k.lod[0].indices.empty());
         CHECK(k.lodDistance[0] <= k.lodDistance[1]);
+        CHECK(k.lod[2].indices.empty());  // two LOD levels; the far one is already a handful of quads
         for (const mm::MeshData& m : k.lod) {
             CHECK_EQ(m.indices.size() % 3, size_t(0));
             for (uint32_t i : m.indices) CHECK(i < m.vertices.size());

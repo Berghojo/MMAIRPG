@@ -71,8 +71,10 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         const std::vector<KitPiece> kit = buildCityKit();
         for (const KitPiece& k : kit) {
             StaticPropType t;
-            for (int l = 0; l < 3; ++l)
+            for (int l = 0; l < 3; ++l) {
+                if (l > 0 && k.lodDistance[l - 1] >= 1e8f) break;  // never selected: keep it out of the pool
                 if (!k.lod[size_t(l)].indices.empty()) t.lod[l] = meshes_->add(k.lod[size_t(l)]);
+            }
             t.lodDistance[0] = k.lodDistance[0], t.lodDistance[1] = k.lodDistance[1];
             t.maxDistance = k.maxDistance;
             t.castsShadow = k.castsShadow;

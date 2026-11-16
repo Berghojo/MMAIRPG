@@ -36,7 +36,9 @@ enum class Piece : int {
 constexpr int PIECE_COUNT = int(Piece::COUNT);
 
 struct KitPiece {
-    std::array<mm::MeshData, 3> lod;  // empty mesh = not drawn at that LOD
+    // empty mesh = not drawn at that LOD. The kit uses two levels (near detail, far quads/boxes; LOD2 stays
+    // empty, lodDistance[1] = 1e9): beyond that the far level is already a few quads and maxDistance culls.
+    std::array<mm::MeshData, 3> lod;
     float lodDistance[2] = {40, 120};
     float maxDistance = 1500;
     bool castsShadow = true;
