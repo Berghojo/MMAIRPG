@@ -96,6 +96,8 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
  * those layers shade the rest (the cards' own root occlusion is kept). */
 MeshData fitHairCards(const Sculptor& S, MeshData md) {
     std::vector<uint8_t> hidden(md.vertices.size());
+    float top = -1e9f;
+    for (const MeshVertex& v : md.vertices) top = std::max(top, v.py);
     for (size_t i = 0; i < md.vertices.size(); ++i) {
         MeshVertex& v = md.vertices[i];
         const Vec3 p{v.px, v.py, v.pz};
@@ -105,12 +107,16 @@ MeshData fitHairCards(const Sculptor& S, MeshData md) {
         float occ = 0;
         for (float hh : {0.012f, 0.025f, 0.05f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, false)) / hh, 0.0f, 1.0f);
         v.ao = uint8_t(std::lround(float(v.ao) * (1.0f - 0.7f * occ / 3.0f)));
-        hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.002f;
+        // inside a layer; around the head also poking just through one or covered by it further out (hoods are
+        // thin shells); lower down the hair may lie on the clothes or under a cape
+        const bool head = p.y > top - 0.22f;
+        hidden[i] = fieldAt(S.layers, p, nullptr, false) < (head ? 0.003f : -0.002f) ||
+                    (head && fieldAt(S.layers, p + n * 0.02f, nullptr, false) < 0.0f);
     }
     std::vector<uint32_t> idx;
     for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
         const uint32_t a = md.indices[t], b = md.indices[t + 1], c = md.indices[t + 2];
-        if (hidden[a] && hidden[b] && hidden[c]) continue;
+        if (int(hidden[a]) + hidden[b] + hidden[c] >= 2) continue;
         idx.insert(idx.end(), {a, b, c});
     }
     md.indices = std::move(idx);
