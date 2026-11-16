@@ -441,7 +441,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     if (const int layer = hairProxyLayer(a); layer >= 0) {  // MakeHuman hair cards (sculpted beards share the slot)
         m[HAIR].type = 12;
         m[HAIR].detailLayer = layer;
-        m[HAIR].rough = 0.3f;
+        m[HAIR].rough = hairProxyRoughness(a);
     }
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};               // lenses
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};      // glossy beads

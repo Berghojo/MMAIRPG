@@ -92,31 +92,42 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
     return md;
 }
 
-/** MakeHuman hair cards on a sculpted character: cards inside headwear (or a high collar) are dropped, and
- * those layers shade the rest (the cards' own root occlusion is kept). */
+/** MakeHuman hair cards on a sculpted character: hair under headwear (or a collar, a cape) is pressed onto the
+ * scalp beneath it, cards entirely under it are dropped, and the layers shade the rest (the cards' own root
+ * occlusion is kept). Pressing instead of cutting leaves no gaps at the edge of a hat, goggles or a hood. */
 MeshData fitHairCards(const Sculptor& S, MeshData md) {
     std::vector<uint8_t> hidden(md.vertices.size());
     float top = -1e9f;
     for (const MeshVertex& v : md.vertices) top = std::max(top, v.py);
+    const BodyField& skin = S.mh->field;
+    auto skinDist = [&](Vec3 p) { return skin.sample(p, 0xffffffffu, 1.0f); };
     for (size_t i = 0; i < md.vertices.size(); ++i) {
         MeshVertex& v = md.vertices[i];
-        const Vec3 p{v.px, v.py, v.pz};
+        Vec3 p{v.px, v.py, v.pz};
         const float nx = float(int32_t(v.normal << 22) >> 22) / 511.0f, ny = float(int32_t(v.normal << 12) >> 22) / 511.0f,
                     nz = float(int32_t(v.normal << 2) >> 22) / 511.0f;
         const Vec3 n = normalize(Vec3{nx, ny, nz});
         float occ = 0;
         for (float hh : {0.012f, 0.025f, 0.05f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, false)) / hh, 0.0f, 1.0f);
         v.ao = uint8_t(std::lround(float(v.ao) * (1.0f - 0.7f * occ / 3.0f)));
-        // inside a layer; around the head also poking just through one or covered by it further out (hoods are
-        // thin shells); lower down the hair may lie on the clothes or under a cape
+        // covered: inside a layer, poking just through it (around the head, where hoods are thin shells), or
+        // with a layer further out along the hair's normal (lower down the hair may lie on the clothes)
         const bool head = p.y > top - 0.22f;
-        hidden[i] = fieldAt(S.layers, p, nullptr, false) < (head ? 0.003f : -0.002f) ||
-                    (head && fieldAt(S.layers, p + n * 0.02f, nullptr, false) < 0.0f);
+        bool covered = fieldAt(S.layers, p, nullptr, false) < (head ? 0.003f : -0.002f);
+        for (float hh : {0.012f, 0.025f, 0.04f}) covered = covered || fieldAt(S.layers, p + n * hh, nullptr, false) < 0.0f;
+        if (!covered) continue;
+        hidden[i] = 1;
+        const float d = skinDist(p);  // pressed to 3 mm above the skin, under the layer
+        constexpr float H = 0.003f;
+        const Vec3 g{skinDist(p + Vec3{H, 0, 0}) - skinDist(p - Vec3{H, 0, 0}), skinDist(p + Vec3{0, H, 0}) - skinDist(p - Vec3{0, H, 0}),
+                     skinDist(p + Vec3{0, 0, H}) - skinDist(p - Vec3{0, 0, H})};
+        if (d > 0.003f && length(g) > 1e-6f) p = p - normalize(g) * (d - 0.003f);
+        v.px = p.x, v.py = p.y, v.pz = p.z;
     }
     std::vector<uint32_t> idx;
     for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
         const uint32_t a = md.indices[t], b = md.indices[t + 1], c = md.indices[t + 2];
-        if (int(hidden[a]) + hidden[b] + hidden[c] >= 2) continue;
+        if (hidden[a] && hidden[b] && hidden[c]) continue;
         idx.insert(idx.end(), {a, b, c});
     }
     md.indices = std::move(idx);
@@ -382,19 +393,15 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             for (int lod = 0; lod < m.lodCount; ++lod)
                 for (MeshVertex& v : m.lods[size_t(lod)].slots[HAIR].vertices) v.u = v.v = 0;
             const MeshData cards = fitHairCards(S, fitHairStyle(*S.mh, style));
+            // LOD 0 keeps every card (fewer leave holes in the dense styles up close). Cards barely simplify
+            // (their open edges stay), so the far LODs keep fewer whole cards instead: the
+            // outermost by the style's own occlusion (not the outfit's: a collar must not make the hair go
+            // first). One side per card; near LODs are doubled, the far one faces outwards only.
+            static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {9000, 900, 650};
             static constexpr float HAIR_ERR[CharacterModel::LODS] = {0.0f, 0.004f, 0.012f};
             for (int lod = 0; lod < m.lodCount && !cards.indices.empty(); ++lod) {
-                MeshData l = simplifyMakeHuman(cards, HAIR_ERR[lod]);
-                if (lod < 2) {
-                    addHairBackFaces(l);
-                } else {  // crowds far away: the outer side only, without the cards buried deep in the hair
-                    std::vector<uint32_t> outer;
-                    for (size_t t = 0; t + 2 < l.indices.size(); t += 3) {
-                        const uint32_t i0 = l.indices[t], i1 = l.indices[t + 1], i2 = l.indices[t + 2];
-                        if (std::max({l.vertices[i0].ao, l.vertices[i1].ao, l.vertices[i2].ao}) >= 110) outer.insert(outer.end(), {i0, i1, i2});
-                    }
-                    l.indices = std::move(outer);
-                }
+                MeshData l = simplifyMakeHuman(reduceHairCards(cards, HAIR_TRIS[lod], lod == 2), HAIR_ERR[lod]);
+                if (lod < 2) addHairBackFaces(l);
                 appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
             }
         }

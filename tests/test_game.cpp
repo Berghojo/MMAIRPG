@@ -621,3 +621,29 @@ TEST("Haare: Karten sitzen auf dem Kopf und folgen der Kopfform, Gewichte normie
         CHECK(inside < int(a.vertices.size() / 50));
     }
 }
+
+TEST("Haare: LOD-Budget wie der Koerper, ein Mantel macht nicht kahl") {
+    using SC = game::StyleCategory;
+    auto cardTris = [](const game::CharacterLod& lod) {  // card triangles only (sculpted beards share the slot)
+        const MeshData& md = lod.slots[game::HAIR];
+        size_t n = 0;
+        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) n += md.vertices[md.indices[t]].u > 4.0f;
+        return n;
+    };
+    for (game::Hair h : {game::Hair::Cropped, game::Hair::Long, game::Hair::Bun}) {
+        game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+        a.styles[size_t(SC::Hair)] = uint8_t(h), a.styles[size_t(SC::Headwear)] = 0;
+        a.styles[size_t(SC::Torso)] = uint8_t(game::Torso::Shirt);
+        game::Appearance coat = a;
+        coat.styles[size_t(SC::Torso)] = uint8_t(game::Torso::Greatcoat);
+        const game::CharacterModel m = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+        const game::CharacterModel mc = game::buildCharacter(coat, {game::CharacterModel::LODS, &testJobs()});
+        for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
+            const size_t hair = cardTris(m.lods[size_t(lod)]), body = m.lods[size_t(lod)].slots[game::SKIN].indices.size() / 3;
+            CHECK(hair > 300);                       // still hair
+            CHECK(hair < (lod == 0 ? 2 * body : body + body / 10));  // near: every card; further: about the body's budget
+            // the coat shades the hair but does not thin it out (only cards inside it go)
+            CHECK(cardTris(mc.lods[size_t(lod)]) > hair * 7 / 10);
+        }
+    }
+}

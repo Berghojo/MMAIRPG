@@ -39,12 +39,23 @@ int hairProxyLayer(const Appearance& a);
 /**
  * Fits style `style` to a morphed body: bind-pose cards (metres, like HumanBody::body) with volume normals
  * (outward from the head and the hair's fall line), slot HAIR, UV u shifted by HAIR_CARD_U, root occlusion
- * in the vertex AO and skin weights blended from the bound body vertices. One side per card (simplify it
+ * in the vertex AO (also in `r`, untouched by later outfit occlusion) and skin weights blended from the bound body vertices. One side per card (simplify it
  * for LODs, then addHairBackFaces). Empty if the asset is missing or was made for another base mesh.
  */
 mm::MeshData fitHairStyle(const HumanBody& hb, int style);
 /** Cards are seen from both sides but the renderer culls back faces: adds every triangle reversed (same
  * vertices; the volume normals light both sides alike). */
 void addHairBackFaces(mm::MeshData& md);
+/** Strand roughness for the HAIR material of hairProxyStyle(a): short styles get broader, weaker highlights
+ * (their cards curve tightly, and sharp lobes show every card). */
+float hairProxyRoughness(const Appearance& a);
+/**
+ * A level of detail of fitted cards: whole cards are kept, outermost first, until `maxTriangles` (one side)
+ * are used. Outermost = near the outer hull of the hair in its direction from the skull, blended with the
+ * style's own baked occlusion (vertex `r`, as fitHairStyle stores it; the outfit's shading is not used);
+ * cards larger than an eighth of the budget count triangle by triangle. Unused vertices are dropped.
+ * `outward` turns every triangle to face along its vertex normals (for single-sided far LODs).
+ */
+mm::MeshData reduceHairCards(const mm::MeshData& md, size_t maxTriangles, bool outward);
 
 }  // namespace game
