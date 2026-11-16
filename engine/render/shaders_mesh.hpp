@@ -325,7 +325,8 @@ void main() {
     float wrap = clamp((NoL + 0.4) / 1.4, 0.0, 1.0);
     float lit = clamp(NoL * 2.0 + 0.6, 0.0, 1.0);  // highlights fade on the dark side of the head
     vec3 tint = sqrt(max(col, vec3(1e-4)));     // longer path through the fibre: deeper colour
-    vec3 spec = (vec3(0.04) * r1 + col * tint * 0.8 * r2 * sparkle) * lit;
+    // weights stay low: the comb aligns the lobes over large areas, and strong lobes read as grey plastic
+    vec3 spec = (vec3(0.02) * r1 * (0.4 + h.r) + col * 0.3 * r2 * sparkle) * lit;
     // TT: light through the hair towards the eye when it is backlit (soft, partly past the self-shadow)
     float back = pow(clamp(dot(-L, V), 0.0, 1.0), 6.0);
     vec3 tt = col * tint * back * 1.6 * (0.35 + 0.65 * sh) * clamp(1.0 - abs(dot(T, L)), 0.0, 1.0);
