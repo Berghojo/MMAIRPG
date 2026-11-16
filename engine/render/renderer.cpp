@@ -465,9 +465,9 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         float maxd[1 + CASCADES];
         views[0] = cam.frustum;
         maxd[0] = 1e9f;
-        for (int i = 0; i < CASCADES; ++i) {
+        for (int i = 0; i < CASCADES; ++i) {  // no distance cap: tall far casters reach into near cascades at a low sun
             views[i + 1] = cascadeFrustum_[size_t(i)];
-            maxd[i + 1] = cascadeEnd_[size_t(i)] + 60.0f;
+            maxd[i + 1] = 1e9f;
         }
         city_->cull(views, maxd, 1 + CASCADES, cam.eye);
     }
