@@ -257,6 +257,16 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   vec2 uvX = vec2(p.z * sg.x, p.y), uvY = vec2(p.x * sg.y, p.z), uvZ = vec2(-p.x * sg.z, p.y);
   vec4 a = texture(u_cAlbedo, vec3(uvX, layer)) * w.x + texture(u_cAlbedo, vec3(uvY, layer)) * w.y + texture(u_cAlbedo, vec3(uvZ, layer)) * w.z;
   float ao = texture(u_cAux, vec3(uvX, layer)).x * w.x + texture(u_cAux, vec3(uvY, layer)).x * w.y + texture(u_cAux, vec3(uvZ, layer)).x * w.z;
+  // Woven cloth (CM_CANVAS = 1, CM_TWILL = 2): once a thread covers only a few px the weave reads as stipple,
+  // not texture, so relief and thread colour fade to a soft residue. LOD is measured at the 1024 px bake the thread sizes refer to.
+  if (layer == 1.0 || layer == 2.0) {
+    vec2 uvMain = w.x > w.y ? (w.x > w.z ? uvX : uvZ) : (w.y > w.z ? uvY : uvZ);
+    float lod = textureQueryLod(u_cNormal, uvMain).y + log2(1024.0 / float(textureSize(u_cNormal, 0).x));
+    float thread = layer == 1.0 ? 5.0 : 4.4;  // log2 of texels per thread: 1024/32, 1024/48
+    float keep = mix(1.0, 0.35, smoothstep(thread - 2.3, thread - 1.0, lod));  // 5 px .. 2 px per thread
+    strength *= keep;
+    a.rgb = mix(textureLod(u_cAlbedo, vec3(uvMain, layer), 16.0).rgb, a.rgb, keep);  // towards the cloth's mean colour
+  }
   vec3 tX = unpackTangent(texture(u_cNormal, vec3(uvX, layer)).xy, strength);
   vec3 tY = unpackTangent(texture(u_cNormal, vec3(uvY, layer)).xy, strength);
   vec3 tZ = unpackTangent(texture(u_cNormal, vec3(uvZ, layer)).xy, strength);
