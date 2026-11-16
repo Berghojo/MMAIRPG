@@ -203,7 +203,7 @@ TEST("Dungeon: deterministisch, zusammenhaengend, ueber dem Gelaende") {
     CHECK(a.seal.width() > 0.5f && a.seal.depth() > 0.5f);
 }
 
-TEST("Instanz: Portal startet den Lauf mit Gruppe, Meuten und Boss") {
+TEST("Instanz: Lift startet den Lauf mit Gruppe, Meuten und Boss") {
     DungeonFixture f;
     f.sim->player().anim.pos = {f.layout.portal.x, f.hf.height(f.layout.portal.x, f.layout.portal.y), f.layout.portal.y};
     CHECK(f.sim->nearPortal());
@@ -215,7 +215,7 @@ TEST("Instanz: Portal startet den Lauf mit Gruppe, Meuten und Boss") {
     int companions = 0, enemies = 0;
     for (const game::Actor& a : f.sim->actors()) {
         if (a.faction == game::Faction::Player && a.role != game::Role::Hero) ++companions;
-        if (a.faction == game::Faction::Draugr) ++enemies;
+        if (a.faction == game::Faction::Hostile) ++enemies;
     }
     CHECK_EQ(companions, 3);
     CHECK(enemies > 6 && f.boss() != nullptr);
@@ -279,15 +279,15 @@ TEST("Telegraph: trifft nur innerhalb, Ausweichrolle schuetzt") {
     CHECK(f.sim->player().hp >= std::min(hpBefore, f.sim->player().maxHp) - 30.0f);  // the telegraph (38+) did not land
 }
 
-TEST("Instanz: Trash oeffnet das Siegel, Boss Phase 2, Truhe und Schluesselstufe") {
+TEST("Instanz: Trash oeffnet das Dampfschott, Boss Phase 2, Truhe und Schluesselstufe") {
     DungeonFixture f;
     f.sim->enterInstance();
     const int key = f.sim->run().keyLevel;
     // clear the trash
     for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Draugr && a.kind != game::EnemyKind::Boss) a.hp = 1;
+        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) a.hp = 1;
     for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Draugr && a.kind != game::EnemyKind::Boss) {
+        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) {
             a.engaged = true;
             a.anim.pos = f.sim->player().anim.pos + Vec3{1, 0, 0};
         }
@@ -295,7 +295,7 @@ TEST("Instanz: Trash oeffnet das Siegel, Boss Phase 2, Truhe und Schluesselstufe
     game::PlayerInput atk;
     for (int i = 0; i < 60 * 30 && f.sim->run().sealed; ++i) {
         for (game::Actor& a : f.sim->actors())
-            if (a.faction == game::Faction::Draugr && a.kind != game::EnemyKind::Boss && a.alive()) a.hp = std::min(a.hp, 1.0f);
+            if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss && a.alive()) a.hp = std::min(a.hp, 1.0f);
         atk.attack = i % 20 == 0;
         f.sim->update(1.0f / 60.0f, atk);
     }

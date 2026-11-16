@@ -10,7 +10,7 @@ namespace {
 constexpr float WALK = 1.9f, RUN = 4.2f, SPRINT = 6.6f;
 constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
-const char* DRAUGR_NAMES[] = {"Draugr", "Draugr-Krieger", "Grabwaechter", "Draugr-Hauptmann"};
+const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
 }  // namespace
 
 WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders)
@@ -56,9 +56,9 @@ void WorldSim::spawnGroup() {
         for (int i = 0; i < n; ++i) {
             Actor e;
             e.id = nextId_++;
-            e.faction = Faction::Draugr;
+            e.faction = Faction::Hostile;
             const int kind = rng_.intRange(0, 3);
-            e.name = DRAUGR_NAMES[kind];
+            e.name = STREET_NAMES[kind];
             e.maxHp = e.hp = 50.0f + 18.0f * float(kind);
             e.home = {c.x + float(rng_.range(-4, 4)), c.y + float(rng_.range(-4, 4))};
             e.anim.pos = {e.home.x, ground_.height(e.home.x, e.home.y), e.home.y};
@@ -143,7 +143,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (target.anim.action == Action::Dodge && target.anim.actionTime > 0.05f && target.anim.actionTime < 0.42f) return;
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
-    if (target.instance && target.faction == Faction::Draugr && !target.engaged) engagePack(target);
+    if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
     // blocking towards the attacker absorbs most of the hit
     const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
     const bool facing = std::abs(angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y))) < 1.2f;
@@ -162,7 +162,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         target.deadTime = 0;
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
         if (run_.active && target.instance) {
-            if (target.faction == Faction::Draugr) {
+            if (target.faction == Faction::Hostile) {
                 run_.trash += DungeonLayout::trashValue(target.kind);
                 if (target.kind == EnemyKind::Boss) run_.bossDead = true;
             } else if (!run_.completed) {
@@ -357,7 +357,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         else a.stamina = std::min(a.maxStamina, a.stamina + 24.0f * dt);
         a.regenDelay -= dt;
         // out of combat regeneration (bosses and dungeon enemies don't regenerate while engaged)
-        if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Draugr && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
+        if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
 
     if (in.interact) {
@@ -405,7 +405,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     const Vec3 pp = p.anim.pos;
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),
                                  [&](const Actor& a) {
-                                     if (a.instance) return a.faction == Faction::Draugr && !a.alive() && a.deadTime > 25.0f && a.kind != EnemyKind::Boss;
+                                     if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > 25.0f && a.kind != EnemyKind::Boss;
                                      const float d = length(Vec2{a.anim.pos.x - pp.x, a.anim.pos.z - pp.z});
                                      return (!a.alive() && a.deadTime > 25.0f) || d > 180.0f;
                                  }),

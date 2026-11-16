@@ -10,7 +10,9 @@
 
 namespace game {
 
-enum class Faction { Player, Draugr };
+/** Hostile = everything the party fights. `Draugr` is the pre-Undercity name, kept as an alias until
+ * the parallel streams are merged (then remove it). */
+enum class Faction { Player, Hostile, Draugr = Hostile };
 
 /** Party roles come from a companion's kit, not from a strict holy trinity. */
 enum class Role { None, Hero, Vanguard, Mender, Striker };
@@ -20,6 +22,7 @@ struct Actor {
     Faction faction = Faction::Player;
     Role role = Role::None;
     EnemyKind kind = EnemyKind::None;
+    int look = 0;                 // trash look variant (see Game::archetypeOf): 0 automaton, 1 ratfolk, 2 human gang
     std::string name;
     CharacterState anim;
     float hp = 100, maxHp = 100;
@@ -75,7 +78,7 @@ struct CombatEvent {
  */
 struct Telegraph {
     enum Shape { Circle, Ring, Cone } shape = Circle;
-    Faction from = Faction::Draugr;
+    Faction from = Faction::Hostile;
     bool heal = false;
     int owner = 0;
     mm::Vec2 center;

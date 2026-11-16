@@ -108,7 +108,10 @@ Archetype Game::archetypeOf(const Actor& a) {
         case Role::Hero: return Archetype::Hero;
         default: break;
     }
-    return a.kind == EnemyKind::Boss ? Archetype::Boss : a.kind == EnemyKind::Brute ? Archetype::Brute : Archetype::Scrapper;
+    if (a.kind == EnemyKind::Boss) return Archetype::Boss;
+    if (a.kind == EnemyKind::Brute) return Archetype::Brute;
+    // Undercity trash looks (Actor::look); open-world street gangs keep the scavenger look
+    return a.instance && a.look == 0 ? Archetype::Rustbot : a.instance && a.look == 1 ? Archetype::Ganger : Archetype::Scrapper;
 }
 
 void Game::startDungeon(bool atBoss) {
@@ -482,11 +485,13 @@ void Game::render(float dt) {
             a.id = 1000 + i;
             a.role = i <= int(Archetype::Striker) ? std::array{Role::Hero, Role::Vanguard, Role::Mender, Role::Striker}[size_t(i)] : Role::None;
             a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
+            a.instance = i >= int(Archetype::Rustbot);
+            a.look = i == int(Archetype::Ganger) ? 1 : 0;
             a.anim.scale = 1;
             a.anim.velocity = {};
             a.anim.action = Action::None;
             a.anim.blocking = 0;
-            const float x = all ? (float(i) - 3.0f) * 0.95f : 0.0f;
+            const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.95f : 0.0f;
             a.anim.pos = p.anim.pos + right * x;
             a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
             addCharacter(a, lookOf(a));
@@ -615,14 +620,14 @@ void Game::drawInstanceHud(float s, int w, int h) {
         const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
         float sx, sy;
         if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
-            rect(sx - 3 * s, sy - 3 * s, 6 * s, 6 * s, packColor(110, 190, 255, 220));
+            rect(sx - 3 * s, sy - 3 * s, 6 * s, 6 * s, packColor(240, 175, 80, 220));  // brass lift beacon
             font_.draw(*batch_, fmt("%s · %.0f M", dungeon_.name.c_str(), double(dist)), sx, sy - 12 * s, s, text, Align::Center, packColor(0, 0, 0, 160));
         } else if (dist > 6) {
             font_.draw(*batch_, fmt("%s · %.0f M (HINTER DIR)", dungeon_.name.c_str(), double(dist)), cx, 40 * s, s, dim, Align::Center,
                        packColor(0, 0, 0, 160));
         }
         if (sim_->nearPortal())
-            font_.draw(*batch_, fmt("[E] %s BETRETEN · SCHLUESSELSTUFE +%d", dungeon_.name.c_str(), run.keyLevel), cx, float(h) * 0.62f, s, gold,
+            font_.draw(*batch_, fmt("[E] LIFT IN DIE TIEFE · %s · SCHLUESSELSTUFE +%d", dungeon_.name.c_str(), run.keyLevel), cx, float(h) * 0.62f, s, gold,
                        Align::Center, packColor(0, 0, 0, 180));
         return;
     }
@@ -635,13 +640,13 @@ void Game::drawInstanceHud(float s, int w, int h) {
     ty += 11 * s;
     const bool late = run.elapsed > run.timeLimit;
     font_.draw(*batch_, clock(run.elapsed) + " / " + clock(run.timeLimit), tx, ty, s, late ? packColor(230, 80, 60) : text);
-    bar(tx, ty + 9 * s, tw, 2 * s, run.elapsed / run.timeLimit, late ? packColor(200, 60, 40) : packColor(110, 190, 255), packColor(20, 25, 35, 200));
+    bar(tx, ty + 9 * s, tw, 2 * s, run.elapsed / run.timeLimit, late ? packColor(200, 60, 40) : packColor(225, 215, 195), packColor(20, 25, 35, 200));  // steam gauge
     ty += 15 * s;
     const float trash = std::min(1.0f, float(run.trash) / float(run.trashRequired));
     font_.draw(*batch_, fmt("FEINDE %.0f %%", double(trash) * 100.0), tx, ty, s, trash >= 1 ? packColor(120, 220, 120) : text);
     bar(tx, ty + 9 * s, tw, 2 * s, trash, packColor(200, 150, 70), packColor(30, 25, 15, 200));
     ty += 15 * s;
-    font_.draw(*batch_, run.bossDead ? "HRAFNHILD BESIEGT" : run.sealed ? "SIEGEL VERSCHLOSSEN" : "SIEGEL OFFEN · BOSS", tx, ty, s,
+    font_.draw(*batch_, run.bossDead ? "DRUCKMEISTERIN BESIEGT" : run.sealed ? "DAMPFSCHOTT VERSCHLOSSEN" : "DAMPFSCHOTT OFFEN · KESSELHALLE", tx, ty, s,
                run.bossDead ? packColor(120, 220, 120) : run.sealed ? dim : gold);
     ty += 10 * s;
     font_.draw(*batch_, fmt("TODE %d", run.deaths), tx, ty, s, dim);
@@ -662,7 +667,7 @@ void Game::drawInstanceHud(float s, int w, int h) {
         for (const Actor& a : sim_->actors()) {
             if (a.id != run.bossId) continue;
             const float bw = 240 * s;
-            font_.draw(*batch_, a.name, cx, 10 * s, s, packColor(160, 220, 255), Align::Center, packColor(0, 0, 0, 160));
+            font_.draw(*batch_, a.name, cx, 10 * s, s, packColor(255, 175, 90), Align::Center, packColor(0, 0, 0, 160));
             bar(cx - bw / 2, 21 * s, bw, 5 * s, a.hp / a.maxHp, packColor(150, 30, 40), packColor(25, 8, 10, 220));
             rect(cx - 0.5f * s, 20 * s, 1 * s, 7 * s, packColor(255, 255, 255, 140));  // phase 2 at 50 %
             font_.draw(*batch_, a.phase == 2 ? "PHASE 2" : "", cx + bw / 2 + 6 * s, 20 * s, s, gold);
@@ -677,7 +682,7 @@ void Game::drawInstanceHud(float s, int w, int h) {
         if (!run.loot.empty()) font_.draw(*batch_, "BEUTE: " + run.loot, cx, float(h) * 0.2f + 22 * s, s, text, Align::Center, packColor(0, 0, 0, 180));
     }
     if (sim_->nearChest())
-        font_.draw(*batch_, run.chestOpened ? "[E] INSTANZ VERLASSEN" : "[E] TRUHE OEFFNEN", cx, float(h) * 0.62f, s, gold, Align::Center,
+        font_.draw(*batch_, run.chestOpened ? "[E] LIFT NACH OBEN" : "[E] LOHNKISTE OEFFNEN", cx, float(h) * 0.62f, s, gold, Align::Center,
                    packColor(0, 0, 0, 180));
 }
 
