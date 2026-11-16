@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/city.hpp"
+
 namespace game {
 using namespace mm;
 
@@ -28,9 +30,14 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && dungeon_->bounds.contains(px, pz, -6.0f)) continue;
+            if (city_ && city_->blocked(px, pz, 1.5f)) continue;
             return {px, pz};
         }
     return {x, z};
+}
+
+bool WorldSim::walkable(const Actor& a, float x, float z) const {
+    return canStand(a, x, z) && !(city_ && city_->blocked(x, z, ACTOR_RADIUS));
 }
 
 void WorldSim::spawnPlayer(const std::string& name, Vec2 at) {
@@ -86,9 +93,9 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
         s.velocity = {0, 0};
     }
     // walls: slide along them (try each axis on its own)
-    if (!canStand(a, s.pos.x + step.x, s.pos.z + step.y)) {
-        if (canStand(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
-        else if (canStand(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
+    if (!walkable(a, s.pos.x + step.x, s.pos.z + step.y)) {
+        if (walkable(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
+        else if (walkable(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
         else step = {0, 0}, s.velocity = {0, 0};
     }
     s.pos.x += step.x;
@@ -97,6 +104,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     if (dungeon_) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
+    if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     const Vec3 beforePush = s.pos;
     for (const Collider& c : scratch_) {
         const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
@@ -106,7 +114,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
             s.pos.z += d.y / dist * (minD - dist);
         }
     }
-    if (!canStand(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
+    if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
     s.pos.y = ground_.height(s.pos.x, s.pos.z);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled
@@ -397,8 +405,8 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             const float dist = length(d), minD = ACTOR_RADIUS * (a.anim.scale + b.anim.scale);
             if (dist < minD && dist > 1e-4f) {
                 const Vec2 push = d * ((minD - dist) * 0.5f / dist);
-                if (canStand(a, a.anim.pos.x - push.x, a.anim.pos.z - push.y)) a.anim.pos.x -= push.x, a.anim.pos.z -= push.y;
-                if (canStand(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
+                if (walkable(a, a.anim.pos.x - push.x, a.anim.pos.z - push.y)) a.anim.pos.x -= push.x, a.anim.pos.z -= push.y;
+                if (walkable(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
             }
         }
     // remove long-dead or far-away enemies, keep the open-world population up

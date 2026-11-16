@@ -61,6 +61,7 @@ add_library(mm_game_logic STATIC
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
   game/content/world_rules.cpp
+  game/content/city.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp

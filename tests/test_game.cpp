@@ -533,3 +533,129 @@ TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
     CHECK(mech.lods[0].slots[game::METAL].indices.size() > natural.lods[0].slots[game::METAL].indices.size());
     CHECK(mech.lods[0].slots[game::SKIN].indices.size() < natural.lods[0].slots[game::SKIN].indices.size());
 }
+
+// ------------------------------------------------------------------ steam city
+#include "game/content/city.hpp"
+
+namespace {
+const game::CityPlan& testCity() {
+    static const game::CityPlan p = [] {
+        Heightfield hf;
+        hf.seed = 1337;
+        return game::planCity(hf, 1337);
+    }();
+    return p;
+}
+}  // namespace
+
+TEST("Stadt: Plan ist deterministisch") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::CityPlan a = game::planCity(hf, 1337), &b = testCity();
+    CHECK_EQ(a.buildings.size(), b.buildings.size());
+    CHECK_EQ(a.props.size(), b.props.size());
+    CHECK_EQ(a.lights.size(), b.lights.size());
+    CHECK(a.buildings.size() > 150);
+    for (size_t i = 0; i < a.buildings.size(); ++i) {
+        CHECK_EQ(a.buildings[i].r.x0, b.buildings[i].r.x0);
+        CHECK_EQ(a.buildings[i].storeys, b.buildings[i].storeys);
+        CHECK(a.buildings[i].storeys >= 1 && a.buildings[i].storeys <= 10);
+    }
+    CHECK_EQ(a.spawn.x, b.spawn.x);
+    CHECK(!a.lights.empty() && !a.steam.empty());
+}
+
+TEST("Stadt: Grundstuecke ueberlappen weder Strassen noch einander") {
+    const game::CityPlan& p = testCity();
+    for (size_t i = 0; i < p.buildings.size(); ++i) {
+        const game::Rect& r = p.buildings[i].r;
+        CHECK(p.inner.contains(r.x0, r.z0) && p.inner.contains(r.x1, r.z1));
+        for (const game::CityStreet& s : p.streets) CHECK(!s.r.overlaps(r, -0.01f));
+        CHECK(!p.plaza.overlaps(r, -0.01f));
+        CHECK(!p.dungeonSite.area.overlaps(r, -0.01f));
+        for (size_t j = i + 1; j < p.buildings.size(); ++j) CHECK(!p.buildings[j].r.overlaps(r, -0.01f));
+    }
+}
+
+TEST("Stadt: Spawn auf der Strasse, nicht im Gebaeude; Waende blockieren") {
+    const game::CityPlan& p = testCity();
+    CHECK(p.onStreet(p.spawn.x, p.spawn.y));
+    CHECK(!p.blocked(p.spawn.x, p.spawn.y, 0.5f));
+    std::vector<Collider> cs;
+    p.colliders(p.spawn.x, p.spawn.y, 2.0f, cs);
+    for (const Collider& c : cs) CHECK(length(Vec2{c.x - p.spawn.x, c.z - p.spawn.y}) > c.radius + 0.4f);
+    size_t bi = 0;  // a tenement whose -z side is a street front with free sidewalk in front of its middle
+    for (size_t i = 0; i < p.buildings.size(); ++i) {
+        const game::CityBuilding& o = p.buildings[i];
+        const Vec2 m{o.r.center().x, o.r.z0 - 1.5f};
+        std::vector<Collider> near;
+        p.colliders(m.x, m.y, 2.5f, near);
+        if ((o.street & 1) && o.kind == game::BuildingKind::Tenement && near.empty() && !p.blocked(m.x, m.y, 0.5f)) {
+            bi = i;
+            break;
+        }
+    }
+    const game::CityBuilding& b = p.buildings[bi];
+    const Vec2 c = b.r.center();
+    CHECK(p.blocked(c.x, c.y));
+    CHECK_EQ(p.buildingAt(c.x, c.y), int(bi));
+    // the sim stops a walker at the facade
+    Heightfield hf;
+    hf.seed = 1337;
+    hf.plateau = p.plateau;
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setCity(&p);
+    sim.enemyGroupsTarget = 0;
+    const Vec2 start{c.x, b.r.z0 - 2.0f};
+    sim.spawnPlayer("Test", start);
+    game::PlayerInput in;
+    in.move = {0, 1};
+    for (int i = 0; i < 180; ++i) sim.update(1.0f / 60.0f, in);
+    CHECK(sim.player().anim.pos.z < b.r.z0);
+    CHECK(sim.player().anim.pos.z > b.r.z0 - 1.0f);
+}
+
+TEST("Stadt: Gelaende im Bezirk flach auf Strassenniveau") {
+    const game::CityPlan& p = testCity();
+    Heightfield hf;
+    hf.seed = 1337;
+    hf.plateau = p.plateau;
+    for (float z = p.bounds.z0; z <= p.bounds.z1; z += 7.3f)
+        for (float x = p.bounds.x0; x <= p.bounds.x1; x += 7.3f) CHECK_EQ(hf.height(x, z), p.groundY);
+    CHECK(p.groundY > Heightfield::SEA_LEVEL + 3.0f);
+}
+
+TEST("Stadt: Wegenetz zusammenhaengend, jeder POI erreichbar") {
+    const game::CityPlan& p = testCity();
+    const game::CityNav nav = game::cityNav(p);
+    CHECK(nav.nodes.size() > 100);
+    CHECK(nav.pois.size() > 50);
+    std::vector<std::vector<int>> adj(nav.nodes.size());
+    for (const auto& e : nav.edges) {
+        CHECK(e.a >= 0 && e.b >= 0 && size_t(e.a) < nav.nodes.size() && size_t(e.b) < nav.nodes.size());
+        adj[size_t(e.a)].push_back(e.b);
+        adj[size_t(e.b)].push_back(e.a);
+    }
+    std::vector<char> seen(nav.nodes.size(), 0);
+    std::vector<int> stack{0};
+    seen[0] = 1;
+    while (!stack.empty()) {
+        const int n = stack.back();
+        stack.pop_back();
+        for (int m : adj[size_t(n)])
+            if (!seen[size_t(m)]) seen[size_t(m)] = 1, stack.push_back(m);
+    }
+    size_t reached = 0;
+    for (char s : seen) reached += s ? 1 : 0;
+    CHECK_EQ(reached, nav.nodes.size());
+    for (const auto& n : nav.nodes) CHECK(!p.blocked(n.pos.x, n.pos.y));
+    for (const auto& poi : nav.pois) {
+        CHECK(poi.node >= 0);
+        if (poi.node < 0) continue;
+        CHECK(!p.blocked(poi.pos.x, poi.pos.y));
+        CHECK(length(nav.nodes[size_t(poi.node)].pos - poi.pos) < 40.0f);
+    }
+    int kinds[8] = {};
+    for (const auto& poi : nav.pois) kinds[int(poi.kind)]++;
+    for (int k : kinds) CHECK(k > 0);  // every POI kind occurs
+}

@@ -10,6 +10,8 @@
 
 namespace game {
 
+struct CityPlan;  // game/content/city.hpp
+
 enum class Faction { Player, Draugr };
 
 /** Party roles come from a companion's kit, not from a strict holy trinity. */
@@ -123,6 +125,8 @@ public:
 
     /** The dungeon of this world (owned by the caller, must outlive the sim). */
     void setDungeon(const DungeonLayout* d);
+    /** CITY: the steam city district (buildings and the wall block movement, props collide); may be null. */
+    void setCity(const CityPlan* c) { city_ = c; }
     const DungeonLayout* dungeon() const { return dungeon_; }
     const Ground& ground() const { return ground_; }
     /** Starts a keystone run: party of companions, packs, boss. */
@@ -146,6 +150,8 @@ public:
 private:
     void moveActor(Actor& a, mm::Vec2 desired, float maxSpeed, float dt, bool turnToMove);
     bool canStand(const Actor& a, float x, float z) const;
+    /** canStand() and not inside a city building or wall. */
+    bool walkable(const Actor& a, float x, float z) const;
     void startAction(Actor& a, Action act);
     void updateCombat(Actor& a, float dt);
     void think(Actor& a, float dt);
@@ -171,6 +177,7 @@ private:
     const mm::Heightfield& hf_;
     Ground ground_;
     const DungeonLayout* dungeon_ = nullptr;
+    const CityPlan* city_ = nullptr;
     ColliderQuery colliders_;
     mm::Rng rng_;
     std::vector<Actor> actors_;
