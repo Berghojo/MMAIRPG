@@ -333,4 +333,91 @@ MeshData makeObelisk() {
     return m;
 }
 
+// ---------------------------------------------------------------- Undercity pump works
+
+MeshData makeVault(int segs) {
+    MeshData m;
+    for (int i = 0; i <= segs; ++i) {
+        const float a = PI * float(i) / float(segs);
+        const Vec3 p{0.5f * std::cos(a), std::sin(a), 0};
+        // inward normal of the ellipse x = 0.5 cos a, y = sin a
+        const Vec3 n = normalize(Vec3{-std::cos(a) / 0.5f, -std::sin(a), 0});
+        const float ao = 0.55f + 0.45f * std::sin(a);  // darker where the vault meets the walls
+        m.vertex(p + Vec3{0, 0, -0.5f}, n, float(i) / float(segs), 0, 0, 0, 0, ao);
+        m.vertex(p + Vec3{0, 0, 0.5f}, n, float(i) / float(segs), 1, 0, 0, 0, ao);
+    }
+    for (int i = 0; i < segs; ++i) {
+        const uint32_t a = uint32_t(2 * i), b = a + 1, c = a + 2, d = a + 3;
+        m.quad(a, b, d, c);  // CCW seen from below (inside)
+    }
+    return m;
+}
+
+namespace {
+/** Closed prism from a 2D outline (CCW in x/y) extruded along z in [-0.5, 0.5]. */
+void extrude(MeshData& m, const std::vector<Vec2>& ring) {
+    const size_t n = ring.size();
+    for (int side = 0; side < 2; ++side) {  // caps (fan around the centre)
+        const float z = side ? 0.5f : -0.5f;
+        const Vec3 nn{0, 0, side ? 1.f : -1.f};
+        const uint32_t c = m.vertex({0, 0, z}, nn, 0.5f, 0.5f);
+        const auto base = uint32_t(m.vertices.size());
+        for (const Vec2& p : ring) m.vertex({p.x, p.y, z}, nn, p.x + 0.5f, p.y + 0.5f);
+        for (size_t i = 0; i < n; ++i) {
+            const uint32_t a = base + uint32_t(i), b = base + uint32_t((i + 1) % n);
+            if (side) m.tri(c, a, b);
+            else m.tri(c, b, a);
+        }
+    }
+    for (size_t i = 0; i < n; ++i) {  // flat-shaded sides
+        const Vec2 a = ring[i], b = ring[(i + 1) % n];
+        const Vec2 e = b - a;
+        const Vec3 nn = normalize(Vec3{e.y, -e.x, 0});
+        const uint32_t i0 = m.vertex({a.x, a.y, -0.5f}, nn, 0, 0), i1 = m.vertex({b.x, b.y, -0.5f}, nn, 1, 0);
+        const uint32_t i2 = m.vertex({b.x, b.y, 0.5f}, nn, 1, 1), i3 = m.vertex({a.x, a.y, 0.5f}, nn, 0, 1);
+        m.quad(i0, i1, i2, i3);
+    }
+}
+}  // namespace
+
+MeshData makeGear(int teeth) {
+    MeshData m;
+    std::vector<Vec2> ring;
+    for (int t = 0; t < teeth; ++t)
+        for (int k = 0; k < 4; ++k) {  // root, flank up, tip, flank down
+            const float a = (float(t) + float(k) * 0.25f) / float(teeth) * 2 * PI;
+            const float r = k == 1 || k == 2 ? 0.5f : 0.43f;
+            ring.push_back({std::cos(a) * r, std::sin(a) * r});
+        }
+    extrude(m, ring);
+    // raised hub on both faces
+    MeshData hub = makeCylinder(0.12f, 1.4f, 12);
+    m.append(hub, Mat4::translate({0, 0, -0.7f}) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2)));
+    return m;
+}
+
+MeshData makeValveWheel() {
+    MeshData m;
+    const int segs = 16, tube = 6;
+    const float R = 0.45f, r = 0.05f;
+    for (int i = 0; i <= segs; ++i)
+        for (int j = 0; j <= tube; ++j) {
+            const float a = float(i) / float(segs) * 2 * PI, b = float(j) / float(tube) * 2 * PI;
+            const Vec3 ctr{std::cos(a) * R, std::sin(a) * R, 0};
+            const Vec3 n{std::cos(a) * std::cos(b), std::sin(a) * std::cos(b), std::sin(b)};
+            m.vertex(ctr + n * r, n, float(i) / float(segs), float(j) / float(tube));
+        }
+    for (int i = 0; i < segs; ++i)
+        for (int j = 0; j < tube; ++j) {
+            const uint32_t a = uint32_t(i * (tube + 1) + j), b = a + uint32_t(tube + 1);
+            m.quad(a, b, b + 1, a + 1);
+        }
+    MeshData spoke = makeBox();
+    for (int k = 0; k < 2; ++k)
+        m.append(spoke, Mat4::rotate(Quat::axisAngle({0, 0, 1}, float(k) * PI / 2)) * Mat4::translate({0, -0.45f, 0}) * Mat4::scale({0.05f, 0.9f, 0.05f}));
+    MeshData hub = makeCylinder(0.09f, 0.16f, 10);
+    m.append(hub, Mat4::translate({0, 0, -0.08f}) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2)));
+    return m;
+}
+
 }  // namespace game

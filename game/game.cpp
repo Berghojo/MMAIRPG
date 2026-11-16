@@ -21,7 +21,6 @@ std::string fmt(const char* f, auto... args) {
     std::snprintf(buf, sizeof(buf), f, args...);
     return buf;
 }
-Vec3 srgb(float r, float g, float b) { return {std::pow(r, 2.2f), std::pow(g, 2.2f), std::pow(b, 2.2f)}; }
 }  // namespace
 
 Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(opts)) {
@@ -60,9 +59,11 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
-    meshes_->upload();
-    // the dungeon of this world: a ruined temple a few hundred metres from the spawn
+    // ---- undercity: the pump works buried a few hundred metres from the spawn, baked into merged meshes
     dungeon_ = generateDungeon(hf_, {0, 0}, opts_.seed ^ 0x5eedu);
+    buildDungeonView();
+    // ---- end undercity
+    meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_, clear));
     {  // photo-sourced skin detail of the MakeHuman bodies (optional: plain skin without it)
@@ -329,92 +330,7 @@ void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo,
     dynamic_.push_back(d);
 }
 
-void Game::addDungeon(const Vec3& cam) {
-    const InstanceRun& run = sim_->run();
-    const Vec3 stone{0.5f, 0.5f, 0.5f};  // neutral tint of the baked rock layer
-    const Vec3 rune = srgb(0.35f, 0.85f, 1.0f);
-    auto near = [&](Vec3 p, float r) { return length(Vec2{p.x - cam.x, p.z - cam.z}) < r; };
-    for (const Prop& pr : dungeon_.props) {
-        if (!near(pr.pos, 200.0f + std::max(pr.size.x, pr.size.z))) continue;
-        const float seed = float(pr.seed % 97);
-        const float tint = 0.9f + 0.2f * float(pr.seed % 13) / 12.0f;
-        switch (pr.kind) {
-            case PropKind::Plinth:
-            case PropKind::Wall:
-            case PropKind::Stairs:
-            case PropKind::Broken:
-                addProp(boxMesh_, pr.pos, pr.size, pr.yaw, stone * tint, 5, 0, seed);
-                break;
-            case PropKind::Pillar: {
-                const float w = pr.size.x;
-                addProp(boxMesh_, pr.pos, {w * 1.35f, 0.45f, w * 1.35f}, 0, stone * tint, 5, 0, seed);  // base
-                addProp(cylMesh_, pr.pos + Vec3{0, 0.45f, 0}, {w, pr.size.y - 0.9f, w}, 0, stone * tint, 5, 0, seed);
-                if (pr.size.y > 3) addProp(boxMesh_, pr.pos + Vec3{0, pr.size.y - 0.45f, 0}, {w * 1.4f, 0.45f, w * 1.4f}, 0, stone * tint, 5, 0, seed);
-                break;
-            }
-            case PropKind::RuneStone:
-                addProp(obeliskMesh_, pr.pos, pr.size, pr.yaw, rune, 6, 3.5f, seed);
-                break;
-            case PropKind::Brazier: {
-                addProp(cylMesh_, pr.pos, {pr.size.x * 0.45f, pr.size.y * 0.7f, pr.size.x * 0.45f}, 0, stone, 5, 0, seed);
-                addProp(cylMesh_, pr.pos + Vec3{0, pr.size.y * 0.7f, 0}, {pr.size.x, pr.size.y * 0.3f, pr.size.x}, 0, stone, 5, 0, seed);
-                addProp(cylMesh_, pr.pos + Vec3{0, pr.size.y * 0.97f, 0}, {pr.size.x * 0.8f, 0.05f, pr.size.x * 0.8f}, 0, srgb(1.0f, 0.45f, 0.12f), 7,
-                        4.0f, seed);
-                if (near(pr.pos, 45) && fx_.chance(0.35))  // embers
-                    sparks_.push_back({pr.pos + Vec3{float(fx_.range(-0.3, 0.3)), pr.size.y + 0.05f, float(fx_.range(-0.3, 0.3))},
-                                       {float(fx_.range(-0.2, 0.2)), float(fx_.range(0.8, 1.8)), float(fx_.range(-0.2, 0.2))},
-                                       float(fx_.range(0.6, 1.4)), 0, 0.03f, {1.0f, 0.42f, 0.1f}, true, -0.3f});
-                break;
-            }
-            case PropKind::Portal: {
-                // two posts, a lintel and the shimmering veil; the arch faces the open world
-                const Vec3 side = Vec3{std::cos(pr.yaw), 0, -std::sin(pr.yaw)};
-                for (float sx : {-1.0f, 1.0f})
-                    addProp(boxMesh_, pr.pos + side * (sx * (pr.size.x * 0.5f - 0.45f)), {0.9f, pr.size.y, pr.size.z}, pr.yaw, stone, 5, 0, seed);
-                addProp(boxMesh_, pr.pos + Vec3{0, pr.size.y, 0}, {pr.size.x + 0.6f, 0.8f, pr.size.z + 0.3f}, pr.yaw, stone, 5, 0, seed);
-                addProp(boxMesh_, pr.pos + Vec3{0, 0.3f, 0}, {pr.size.x - 1.8f, pr.size.y - 0.4f, 0.12f}, pr.yaw, srgb(0.45f, 0.6f, 1.0f), 7,
-                        run.active ? 0.5f : 1.6f, seed);
-                if (!run.active && near(pr.pos, 50) && fx_.chance(0.5))
-                    sparks_.push_back({pr.pos + Vec3{float(fx_.range(-1.6, 1.6)), float(fx_.range(0.4, 5.0)), 0}, {0, float(fx_.range(0.1, 0.4)), 0},
-                                       float(fx_.range(1.0, 2.0)), 0, 0.04f, {0.4f, 0.75f, 1.0f}, true, -0.05f});
-                break;
-            }
-            case PropKind::Seal:
-                if (run.active && (run.sealed || (run.bossEngaged && !run.bossDead)))
-                    addProp(boxMesh_, pr.pos, pr.size, pr.yaw, run.sealed ? srgb(1.0f, 0.35f, 0.15f) : srgb(0.7f, 0.3f, 1.0f), 7, 2.2f, seed);
-                break;
-            case PropKind::RuneCircle:
-                addProp(cylMesh_, pr.pos + Vec3{0, 0.01f, 0}, pr.size, 0, rune, 8, run.bossEngaged && !run.bossDead ? 4.0f : 1.6f, seed);
-                break;
-        }
-    }
-    // loot chest and the way out once the boss is down
-    if (run.active && run.bossDead) {
-        const Vec3 c{dungeon_.bossPos.x, dungeon_.floorY, dungeon_.bossPos.y};
-        const Vec3 gold = srgb(0.85f, 0.62f, 0.25f);
-        addProp(boxMesh_, c, {1.3f, 0.7f, 0.85f}, 0, srgb(0.3f, 0.18f, 0.1f), 3, 0, 3);
-        addProp(boxMesh_, c + Vec3{0, run.chestOpened ? 0.95f : 0.7f, run.chestOpened ? 0.35f : 0.0f}, {1.36f, 0.22f, 0.9f}, 0, gold, 2, 0, 3, 0.3f, 1);
-        if (!run.chestOpened && fx_.chance(0.6))
-            sparks_.push_back({c + Vec3{float(fx_.range(-0.6, 0.6)), 0.9f, float(fx_.range(-0.4, 0.4))}, {0, float(fx_.range(0.3, 0.8)), 0},
-                               float(fx_.range(0.6, 1.2)), 0, 0.03f, {1.0f, 0.75f, 0.3f}, true, -0.1f});
-        if (run.chestOpened)
-            addProp(boxMesh_, c + Vec3{0, 0.0f, 3.0f}, {3.0f, 4.0f, 0.12f}, 0, srgb(0.45f, 0.6f, 1.0f), 7, 2.6f, 5);
-    }
-    // telegraphs on the ground
-    renderer_->markers.clear();
-    for (const Telegraph& t : sim_->telegraphs()) {
-        GroundMarker m;
-        m.center = {t.center.x, sim_->ground().height(t.center.x, t.center.y), t.center.y};
-        m.radius = t.radius;
-        m.inner = t.inner;
-        m.halfAngle = t.halfAngle;
-        m.yaw = t.yaw;
-        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
-        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : Vec3{2.2f, 0.55f, 0.12f};
-        m.progress = t.progress();
-        renderer_->markers.push_back(m);
-    }
-}
+// Game::addDungeon and Game::buildDungeonView live in game/dungeon_view.cpp (undercity stream).
 
 void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
@@ -433,7 +349,8 @@ void Game::updateCamera(float dt) {
     const bool inside = sim_->run().active;
     for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
-        const bool wall = inside && !dungeon_.walkable(q.x, q.z, -0.3f) && q.y < dungeon_.floorY + 4.5f;
+        // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
+        const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
         if (wall || ground.height(q.x, q.z) + 0.35f > q.y) {
             dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
             break;
@@ -514,7 +431,12 @@ void Game::render(float dt) {
     }
 
     renderer_->focus = sim_->player().anim.pos;
+    // ---- undercity: below ground nothing of the open-world grass and foliage can be seen
+    const RenderSettings outside = renderer_->settings;
+    if (sim_->run().active) renderer_->settings.grass = renderer_->settings.vegetation = false;
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
+    renderer_->settings = outside;
+    // ---- end undercity
     drawHud(w, h);
 }
 

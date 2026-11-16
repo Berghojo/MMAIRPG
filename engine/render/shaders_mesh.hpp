@@ -284,50 +284,155 @@ void main() {
     vec3 irisCol = v_albedoRough.rgb * (0.55 + 0.6 * smoothstep(0.12, 0.48, r));
     s.albedo = mix(vec3(0.42, 0.39, 0.36), irisCol, iris) * (1.0 - 0.95 * pupil);
     s.rough = 0.06;
-  } else if (type >= 5) {   // ruin stone: baked rock layer, world-space triplanar, cut into blocks
+  } else if (type >= 5 && type <= 8) {  // ---- undercity (types 5-8): pump works below the steam city
+    // seed: |w| = variant / sub-mode, w < 0 = buried interior. Merged static meshes carry the height
+    // above the floor in v_uv.x (soot rises, wet streaks run down).
+    bool interior = v_material.w < 0.0;
+    float sv = abs(v_material.w);
+    float hgt = v_uv.x;
     vec3 bw = pow(abs(N), vec3(4.0));
     bw /= (bw.x + bw.y + bw.z);
-    vec3 p = v_world / 2.6;
-    vec4 rock = texture(u_tAlbedo, vec3(p.zy, 2.0)) * bw.x + texture(u_tAlbedo, vec3(p.xz, 2.0)) * bw.y + texture(u_tAlbedo, vec3(p.xy, 2.0)) * bw.z;
-    float rockAo = texture(u_tAux, vec3(p.zy, 2.0)).x * bw.x + texture(u_tAux, vec3(p.xz, 2.0)).x * bw.y + texture(u_tAux, vec3(p.xy, 2.0)).x * bw.z;
-    // paving on top faces, staggered block courses on the sides
-    vec2 g = N.y > 0.7 ? v_world.xz / vec2(1.3, 0.9) : vec2((abs(N.x) > abs(N.z) ? v_world.z : v_world.x) / 1.1, v_world.y / 0.55);
-    g.x += floor(g.y) * 0.5;
-    vec2 f = fract(g), cell = floor(g);
-    float joint = smoothstep(0.015, 0.05, min(min(f.x, 1.0 - f.x) * 1.2, min(f.y, 1.0 - f.y) * 0.7));
-    float tint = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-    s.albedo = rock.rgb * v_albedoRough.rgb * 2.0 * (0.82 + 0.3 * tint) * mix(0.35, 1.0, joint);
-    s.rough = mix(0.95, rock.a, joint);
-    s.ao *= rockAo * mix(0.45, 1.0, joint);
-    float moss = smoothstep(0.55, 0.9, N.y) * smoothstep(0.15, 0.55, th_noised(v_world.xz * 0.35).x) * (type == 5 ? 1.0 : 0.0);
-    s.albedo = mix(s.albedo, vec3(0.045, 0.065, 0.02), moss * 0.85);
+    vec3 wp = v_world;
+    float grime = 0.5 + 0.5 * th_noised(wp.xz * 0.45 + wp.y * 0.3).x;
+    float streak = smoothstep(0.35, 0.9, 0.5 + 0.5 * th_noised(vec2((abs(N.x) > abs(N.z) ? wp.z : wp.x) * 2.3, wp.y * 0.12)).x);
+    float soot = smoothstep(2.0, 9.0, hgt) * (0.55 + 0.45 * grime);
+    float wet = streak * (1.0 - smoothstep(0.5, 4.5, hgt)) * step(abs(N.y), 0.7);
     s.emissive = vec3(0.0);
-    float pulse = 0.75 + 0.25 * sin(u_time * 1.7 + v_world.y * 0.6 + v_material.w);
-    vec3 glow = v_albedoRough.rgb * v_material.y;
-    if (type == 6) {        // rune stone: glyph strokes on every face
-      vec2 r = vec2(v_local.x + v_local.z, v_local.y) * vec2(5.0, 7.0);
-      vec2 rc = floor(r), rf = fract(r) - 0.5;
-      float h = fract(sin(dot(rc, vec2(127.1, 311.7))) * 43758.5453);
-      float stroke = h < 0.33 ? abs(rf.x) : h < 0.66 ? abs(rf.x - rf.y * 0.8) : abs(rf.y);
-      float glyph = smoothstep(0.08, 0.02, stroke) * step(0.25, h) * step(abs(v_local.x + v_local.z) + 0.05, 0.9);
-      s.albedo = rock.rgb * 0.35;
-      s.emissive = glow * glyph * pulse;
-    } else if (type == 7) { // energy veil (portal, seal)
-      vec2 e = v_local.xy * vec2(3.0, 2.0);
-      float flow = 0.5 + 0.5 * th_noised(e + vec2(0.0, -u_time * 0.8)).x;
-      flow *= 0.6 + 0.4 * th_noised(e * 2.3 + vec2(u_time * 0.5, 0.0)).x;
+    if (type == 5) {        // brick walls and vaults, stone flags on the floor
+      if (N.y > 0.7) {
+        vec3 p = wp / 2.6;
+        vec4 rock = texture(u_tAlbedo, vec3(p.xz, 2.0));
+        vec2 g = wp.xz / vec2(1.2, 0.8);
+        g.x += floor(g.y) * 0.5;
+        vec2 f = fract(g), cell = floor(g);
+        float joint = smoothstep(0.01, 0.04, min(min(f.x, 1.0 - f.x) * 1.2, min(f.y, 1.0 - f.y) * 0.8));
+        float tint = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float puddle = smoothstep(0.55, 0.75, 0.5 + 0.5 * th_noised(wp.xz * 0.21).x);
+        s.albedo = rock.rgb * vec3(0.62, 0.6, 0.56) * (0.75 + 0.35 * tint) * mix(0.4, 1.0, joint) * (0.7 + 0.3 * grime);
+        s.rough = mix(0.92, 0.12, puddle);
+        s.albedo *= mix(1.0, 0.55, puddle);
+        s.ao *= mix(0.55, 1.0, joint);
+      } else {
+        // world-space bricks on the dominant face plane; the pattern fades before it aliases
+        vec2 b = abs(N.y) > 0.6 ? wp.xz : vec2(abs(N.x) > abs(N.z) ? wp.z : wp.x, wp.y);
+        vec2 g = b / vec2(0.3, 0.1);
+        g.x += floor(g.y) * 0.5;
+        vec2 f = fract(g), cell = floor(g);
+        float fine = 1.0 - smoothstep(0.25, 0.6, length(fwidth(g)));
+        float mortar = mix(1.0, smoothstep(0.03, 0.09, min(min(f.x, 1.0 - f.x) * 0.33, min(f.y, 1.0 - f.y))), fine);
+        float tint = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 brick = v_albedoRough.rgb * mix(0.65, 1.3, tint * fine + 0.5 * (1.0 - fine));
+        brick = mix(brick, vec3(0.07, 0.065, 0.06), 0.25 * step(0.86, tint) * fine);  // overfired, glazed headers
+        s.albedo = mix(vec3(0.16, 0.15, 0.14), brick, mortar);
+        s.rough = 0.88;
+        s.ao *= mix(0.6, 1.0, mortar);
+      }
+    } else if (type == 6) { // riveted iron, brass and copper: plates, rivet rows, rust, grime
+      vec2 b = abs(N.y) > 0.7 ? wp.xz : vec2(abs(N.x) > abs(N.z) ? wp.z : wp.x, wp.y);
+      if (sv > 199.0) {     // floor grating: slots over a dark drain
+        vec2 f = fract(b * vec2(6.0, 1.6));
+        float bar = step(0.3, f.x) * step(0.08, f.y);
+        s.albedo = mix(v_albedoRough.rgb, vec3(0.008), bar);
+        s.ao *= mix(1.0, 0.15, bar);
+      } else {
+        vec2 g = b / vec2(1.2, 0.8);
+        g.x += floor(g.y) * 0.5;
+        vec2 f = fract(g);
+        float fine = 1.0 - smoothstep(0.2, 0.5, length(fwidth(g * 10.0)));
+        float seam = min(min(f.x, 1.0 - f.x) * 1.2, min(f.y, 1.0 - f.y) * 0.8);
+        vec2 rq = fract(b / 0.09) - 0.5;
+        float rivet = smoothstep(0.3, 0.15, length(rq)) * smoothstep(0.08, 0.03, seam) * fine;
+        float plate = smoothstep(0.004, 0.012, seam);
+        float rust = smoothstep(0.1, 0.7, 0.5 + 0.5 * th_noised(wp.xz * 0.9 + wp.y * 1.3).x + 0.35 * wet - 0.2) * (sv > 3.5 ? 0.35 : 1.0);
+        s.albedo = v_albedoRough.rgb * (0.85 + 0.15 * grime) * mix(0.5, 1.0, plate) * (1.0 + 0.35 * rivet);
+        s.albedo = mix(s.albedo, vec3(0.2, 0.08, 0.03), rust * 0.75);
+        s.metal = mix(v_material.x, 0.1, rust);
+        s.rough = mix(v_albedoRough.a, 0.9, rust);
+        s.N = normalize(N + (vec3(rq.x, rq.y, 0.0) * rivet * 0.6));
+        N = s.N;
+      }
+    } else if (type == 7) { // glow: 0 steam curtain, 1 phosphor gauge dial, 2 furnace, 3 gas flame, 4 lamp
+      int sub = int(sv);
+      vec3 glow = v_albedoRough.rgb * v_material.y;
       s.albedo = vec3(0.02);
-      s.rough = 0.2;
-      s.emissive = glow * (0.35 + 1.2 * flow * flow) * pulse;
-    } else if (type == 8) { // floor rune circle: rings and glyphs around the boss dais
-      s.albedo = rock.rgb * (0.82 + 0.3 * tint) * mix(0.35, 1.0, joint);  // plain paving; only the glyphs glow
-      float rr = length(v_local.xz) * 2.0;  // 0 centre .. 1 rim
-      float a = atan(v_local.z, v_local.x);
-      float rings = smoothstep(0.012, 0.0, abs(rr - 0.96)) + smoothstep(0.012, 0.0, abs(rr - 0.84)) + smoothstep(0.01, 0.0, abs(rr - 0.35));
-      float seg = fract(a / 6.2831853 * 24.0);
-      float glyphs = step(0.86, rr) * step(rr, 0.94) * smoothstep(0.12, 0.04, abs(seg - 0.5) * (0.6 + 0.8 * fract(floor(a * 3.8) * 0.37)));
-      s.emissive = glow * (rings + glyphs) * pulse;
+      s.metal = 0.0;
+      s.rough = 0.4;
+      if (sub == 0) {
+        // dense scalding steam rolling upward: dithered coverage, no sorting
+        vec2 e = vec2(v_local.x + v_local.z, v_local.y) * vec2(4.0, 2.5);
+        float n = 0.5 + 0.5 * th_noised(e + vec2(0.0, -u_time * 1.3)).x;
+        n = n * 0.65 + 0.35 * (0.5 + 0.5 * th_noised(e * 2.7 + vec2(u_time * 0.4, -u_time * 2.1)).x);
+        float density = clamp(n * 1.25 - 0.1 + 0.25 * (1.0 - v_local.y), 0.0, 1.0);
+        ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+        const float m[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+        if (density < (m[q.y * 4 + q.x] + 0.5) / 16.0) discard;
+        s.albedo = vec3(0.75, 0.75, 0.73);
+        s.rough = 1.0;
+        s.translucency = 0.6;
+        s.emissive = glow * (0.3 + 0.7 * n);
+      } else if (sub == 1) {
+        vec2 d = v_local.xz * 2.0;  // dial disc, radius 1
+        float r = length(d), ang = atan(d.x, d.y);
+        float ticks = step(0.78, r) * step(r, 0.9) * smoothstep(0.25, 0.1, abs(fract(ang / 6.2831853 * 24.0) - 0.5) * 2.0 - 0.5);
+        float needleAng = -2.2 + 2.6 * (0.55 + 0.25 * sin(u_time * 0.7 + v_world.x * 3.0) + 0.06 * sin(u_time * 9.0 + v_world.z));
+        vec2 nd = vec2(sin(needleAng), cos(needleAng));
+        float along = dot(d, nd), off = abs(d.x * nd.y - d.y * nd.x);
+        float needle = step(-0.1, along) * step(along, 0.75) * smoothstep(0.05, 0.02, off);
+        float face = smoothstep(1.0, 0.92, r);
+        s.albedo = vec3(0.05, 0.06, 0.04) * face;
+        s.emissive = glow * face * (0.35 + 0.25 * smoothstep(0.9, 0.2, r)) * (1.0 - 0.85 * (ticks + needle));
+        s.rough = 0.15;  // glass
+      } else if (sub == 2) {
+        // furnace door: glowing coals behind a grate
+        vec2 g = v_local.xy;
+        float bars = step(0.25, fract(g.x * 7.0));
+        float coal = 0.5 + 0.5 * th_noised(v_world.xz * 6.0 + v_world.y * 4.0 + vec2(u_time * 0.3, 0.0)).x;
+        float flicker = 0.8 + 0.2 * sin(u_time * 11.0 + v_world.x) * sin(u_time * 7.3);
+        s.emissive = glow * bars * (0.25 + coal * coal * 1.4) * flicker * smoothstep(0.0, 0.5, g.y + 0.2);
+      } else if (sub == 3) {
+        // gas flame: hot core, flickering tongues
+        float y = v_local.y;
+        float tongue = 0.5 + 0.5 * th_noised(vec2((v_local.x + v_local.z) * 6.0, y * 3.0 - u_time * 4.0)).x;
+        s.emissive = glow * mix(vec3(1.3, 1.1, 0.8), vec3(1.0, 0.55, 0.25), y) * (1.0 - y * 0.6) * (0.6 + 0.6 * tongue);
+        s.albedo = vec3(0.0);
+      } else {
+        s.emissive = glow * (0.9 + 0.1 * sin(u_time * 2.0 + v_world.x));
+      }
+    } else {                // brass turbine grate: blades, rings, rivets; slots glow hot while it spins
+      vec2 d = v_local.xz * 2.0;
+      float r = length(d), ang = atan(d.y, d.x);
+      float spin = ang + u_time * 0.25 * v_material.y;
+      float blade = fract(spin / 6.2831853 * 18.0 + r * 1.5);
+      float slot = step(0.18, r) * step(r, 0.82) * smoothstep(0.2, 0.08, abs(blade - 0.5) - 0.2);
+      float rings = smoothstep(0.015, 0.0, abs(r - 0.96)) + smoothstep(0.015, 0.0, abs(r - 0.85)) + smoothstep(0.012, 0.0, abs(r - 0.18));
+      vec2 rq = vec2(fract(ang / 6.2831853 * 72.0) - 0.5, (r - 0.905) * 20.0);
+      float rivet = smoothstep(0.3, 0.15, length(rq));
+      float hub = smoothstep(0.17, 0.15, r);
+      s.albedo = v_albedoRough.rgb * (0.7 + 0.3 * grime) * (1.0 - 0.6 * rings) * (1.0 + 0.4 * rivet);
+      s.albedo = mix(s.albedo, vec3(0.012), slot);
+      s.albedo = mix(s.albedo, v_albedoRough.rgb * 0.5, hub);
+      s.rough = mix(0.35, 0.75, slot + 0.3 * grime);
+      vec3 hot = vec3(1.0, 0.36, 0.08) * v_material.y;
+      s.emissive = hot * slot * (0.5 + 0.5 * (0.5 + 0.5 * th_noised(d * 6.0 + u_time * 0.8).x));
+      s.ao *= mix(1.0, 0.3, slot);
     }
+    if (type != 7 || int(sv) != 0) {
+      s.albedo *= mix(1.0, 0.3, soot);                  // soot rising from the furnaces
+      s.albedo *= mix(1.0, 0.55, wet);                  // seepage darkens and polishes
+      s.rough = mix(s.rough, 0.15, wet);
+    }
+    s.N = N;
+    vec3 direct, ambient;
+    shade(s, v_world, direct, ambient);
+    if (interior) {
+      // buried: no sun or moon reaches the works (even with shadows off or beyond the cascades), and
+      // the sky light is only what seeps down the shafts; gas and furnace light comes from the lights
+      direct = s.emissive;
+      ambient *= 0.4;
+    }
+    o_direct = vec4(direct, 1.0);
+    o_ambient = vec4(ambient, 1.0);
+    return;
   }
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);

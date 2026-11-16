@@ -57,7 +57,7 @@ bool Telegraph::contains(Vec2 p) const {
 
 void WorldSim::setDungeon(const DungeonLayout* d) {
     dungeon_ = d;
-    ground_.dungeon = d;
+    ground_.dungeon = run_.active ? d : nullptr;  // the works are buried: their floor only counts inside
 }
 
 Actor* WorldSim::find(int id) {
@@ -73,7 +73,7 @@ bool WorldSim::canStand(const Actor& a, float x, float z) const {
         const bool sealed = run_.sealed || (run_.bossEngaged && !run_.bossDead);
         return !(sealed && dungeon_->seal.contains(x, z, -ACTOR_RADIUS));
     }
-    return !dungeon_->bounds.contains(x, z, -ACTOR_RADIUS);  // the works are only entered through the lift
+    return length(Vec2{x, z} - dungeon_->portal) > 1.6f + ACTOR_RADIUS;  // the lift headframe; the works are buried below
 }
 
 bool WorldSim::nearPortal() const {
@@ -131,6 +131,7 @@ void WorldSim::enterInstance() {
     run_ = InstanceRun{};
     run_.active = true;
     run_.keyLevel = key;
+    ground_.dungeon = dungeon_;
     telegraphs_.clear();
     actors_.erase(actors_.begin() + 1, actors_.end());  // the open world is gone while inside
     Actor& p = actors_[0];
@@ -186,6 +187,7 @@ void WorldSim::leaveInstance() {
     telegraphs_.clear();
     Actor& p = actors_[0];
     p.instance = false;
+    ground_.dungeon = nullptr;
     const Vec2 out = dungeon_->portal + Vec2{0, -4.0f};
     p.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
     p.anim.yaw = PI;
