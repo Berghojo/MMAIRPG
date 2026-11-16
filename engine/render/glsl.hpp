@@ -246,6 +246,11 @@ vec3 gaslightHaze(vec2 uv, float viewDepth) {
   if (u_lightDepth.w < 0.5) return vec3(0.0);
   float vz = u_lightGrid.z * u_lightDepth.w;
   float u = viewDepth >= u_lightDepth.y ? vz : gasSliceCoord(viewDepth) * u_lightDepth.w;
+  // Per-pixel jitter (one slice in depth, half a froxel across) hides the slice contours of the coarse volume.
+  float j = ign(gl_FragCoord.xy), k = ign(gl_FragCoord.yx + 17.0);
+  vec3 sz = vec3(textureSize(u_gasHaze, 0));
+  u = max(u + (j - 0.5), 0.0);
+  uv += (vec2(j, k) - 0.5) / sz.xy;
   vec3 h = textureLod(u_gasHaze, vec3(uv, (u - 0.5) / vz), 0.0).rgb;
   return h * min(u, 1.0);
 }

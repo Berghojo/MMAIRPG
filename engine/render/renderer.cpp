@@ -199,7 +199,7 @@ void Renderer::createTargets(int w, int h) {
     resolved_ = makeTarget(w, h, gl::RGBA16F);
     sceneCopy_ = makeTarget(w, h, gl::RGBA16F);
     lum_ = makeTarget(LUM_SIZE, LUM_SIZE, gl::R16F, gl::LINEAR, 9);
-    ldr_ = makeTarget(w, h, gl::RGBA8);
+    ldr_ = makeTarget(w, h, gl::RGBA16F);  // GASLIGHT: quantised to 8 bit (dithered) only at output resolution
     bloom_.clear();
     bloomFbo_.clear();
     for (int i = 0; i < BLOOM_LEVELS; ++i) {

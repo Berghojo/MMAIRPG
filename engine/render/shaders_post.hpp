@@ -274,7 +274,6 @@ void main() {
   vec2 q = v_uv - 0.5;
   c *= 1.0 - dot(q, q) * 0.35;
   c = toSrgb(clamp(c, 0.0, 1.0));
-  c += (hash(gl_FragCoord.xy + fract(u_time) * 71.0) - 0.5) / 255.0;
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));  // luma in alpha for FXAA
 }
 )";
@@ -285,10 +284,17 @@ layout(binding = 0) uniform sampler2D u_ldr;
 uniform int u_enabled;
 in vec2 v_uv;
 out vec4 o_color;
+vec4 fxaa();
+// GASLIGHT: dither at output resolution (an upscaled internal-resolution dither blurs away -> banding in haze)
 void main() {
+  o_color = fxaa();
+  o_color.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+vec4 fxaa() {
+  vec4 o_color;
   vec2 rcp = 1.0 / vec2(textureSize(u_ldr, 0));
   vec4 rgbM = textureLod(u_ldr, v_uv, 0.0);
-  if (u_enabled == 0) { o_color = vec4(rgbM.rgb, 1.0); return; }
+  if (u_enabled == 0) return vec4(rgbM.rgb, 1.0);
   float lM = rgbM.a;
   float lN = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(0, 1)).a;
   float lS = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(0, -1)).a;
@@ -297,7 +303,7 @@ void main() {
   float maxL = max(max(lN, lS), max(max(lE, lW), lM));
   float minL = min(min(lN, lS), min(min(lE, lW), lM));
   float range = maxL - minL;
-  if (range < max(0.0312, maxL * 0.125)) { o_color = vec4(rgbM.rgb, 1.0); return; }
+  if (range < max(0.0312, maxL * 0.125)) return vec4(rgbM.rgb, 1.0);
   float lNW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, 1)).a;
   float lNE = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(1, 1)).a;
   float lSW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, -1)).a;
@@ -337,7 +343,7 @@ void main() {
   finalOff = max(finalOff, sub * sub * 0.75);
   vec2 fuv = v_uv;
   if (horz) fuv.y += finalOff * step; else fuv.x += finalOff * step;
-  o_color = vec4(textureLod(u_ldr, fuv, 0.0).rgb, 1.0);
+  return vec4(textureLod(u_ldr, fuv, 0.0).rgb, 1.0);
 }
 )";
 
