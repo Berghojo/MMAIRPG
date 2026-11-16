@@ -403,7 +403,7 @@ void main() {
       float r = length(d), ang = atan(d.y, d.x);
       float spin = ang + u_time * 0.25 * v_material.y;
       float blade = fract(spin / 6.2831853 * 18.0 + r * 1.5);
-      float slot = step(0.18, r) * step(r, 0.82) * smoothstep(0.2, 0.08, abs(blade - 0.5) - 0.2);
+      float slot = step(0.18, r) * step(r, 0.82) * smoothstep(0.05, 0.015, abs(blade - 0.5) - 0.12);
       float rings = smoothstep(0.015, 0.0, abs(r - 0.96)) + smoothstep(0.015, 0.0, abs(r - 0.85)) + smoothstep(0.012, 0.0, abs(r - 0.18));
       vec2 rq = vec2(fract(ang / 6.2831853 * 72.0) - 0.5, (r - 0.905) * 20.0);
       float rivet = smoothstep(0.3, 0.15, length(rq));
@@ -413,7 +413,7 @@ void main() {
       s.albedo = mix(s.albedo, v_albedoRough.rgb * 0.5, hub);
       s.rough = mix(0.35, 0.75, slot + 0.3 * grime);
       vec3 hot = vec3(1.0, 0.36, 0.08) * v_material.y;
-      s.emissive = hot * slot * (0.5 + 0.5 * (0.5 + 0.5 * th_noised(d * 6.0 + u_time * 0.8).x));
+      s.emissive = hot * slot * smoothstep(0.85, 0.3, r) * (0.5 + 0.5 * (0.5 + 0.5 * th_noised(d * 6.0 + u_time * 0.8).x));
       s.ao *= mix(1.0, 0.3, slot);
     }
     if (type != 7 || int(sv) != 0) {
@@ -428,7 +428,7 @@ void main() {
       // buried: no sun or moon reaches the works (even with shadows off or beyond the cascades), and
       // the sky light is only what seeps down the shafts; gas and furnace light comes from the lights
       direct = s.emissive;
-      ambient *= 0.4;
+      ambient *= vec3(0.5, 0.4, 0.3);  // seeped sky, warmed by soot and gaslight haze
     }
     o_direct = vec4(direct, 1.0);
     o_ambient = vec4(ambient, 1.0);

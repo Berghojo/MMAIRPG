@@ -237,7 +237,7 @@ void Game::addDungeon(const Vec3& cam) {
                 }
                 break;
             case PropKind::FloorSeal:  // brass turbine grate: the slots glow hot while the boss fight runs
-                addProp(cylMesh_, pr.pos + Vec3{0, 0.01f, 0}, pr.size, 0, srgb(0.8f, 0.6f, 0.3f), 8, run.bossEngaged && !run.bossDead ? 3.0f : 0.6f, seed,
+                addProp(cylMesh_, pr.pos + Vec3{0, 0.01f, 0}, pr.size, 0, srgb(0.8f, 0.6f, 0.3f), 8, run.bossEngaged && !run.bossDead ? 0.9f : 0.2f, seed,
                         0.35f, 1.0f);
                 break;
             default: break;

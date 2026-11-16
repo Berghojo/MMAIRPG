@@ -361,7 +361,7 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, f
                 light(p + Vec3{0, 1.4f, 0}, FLAME, 9.0f);
                 gauge({k ? r.x1 - 0.12f : r.x0 + 0.12f, fy + 1.8f, c.y + 1.5f}, {k ? -1.0f : 1.0f, 0});
             }
-            d.entrance = {c.x, r.z0 + 3.0f};
+            d.entrance = {c.x, r.z0 + 10.0f};  // clear of the cage: room to look back at the lift
         }
         if (room.kind == RoomKind::BossArena) {
             d.bossArena = r;
