@@ -38,6 +38,7 @@ str = u8 length + bytes. Body vertices index the render vertices of the "body" m
 """
 import json
 import os
+import re
 import struct
 import sys
 
@@ -71,10 +72,35 @@ def read_obj(path):
     return np.array(v, dtype=np.float64), np.array(vt, dtype=np.float64), faces, groups
 
 
+LICENSE_CC0 = re.compile(r"^\s*#?\s*license\s*:?\s*CC0\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def check(cond, msg):
+    """Input validation that survives python -O (unlike assert)."""
+    if not cond:
+        raise SystemExit(msg)
+
+
+def require_cc0(path, text):
+    """Stops unless the file's header (before its data) carries a 'license CC0' line."""
+    head = text.split("\nverts", 1)[0][:4000]
+    if not LICENSE_CC0.search(head):
+        raise SystemExit(f"{path}: no 'license CC0' line in the header - not converted")
+
+
+def inside(base, rel):
+    """rel resolved against base; stops when it leaves base (absolute paths, '..', symlinks out)."""
+    root = os.path.realpath(base)
+    p = os.path.realpath(os.path.join(root, rel))
+    if os.path.commonpath([root, p]) != root:
+        raise SystemExit(f"{rel}: path leaves {base} - not read")
+    return p
+
+
 def read_mhclo(path):
     refs, header, reading = [], {}, False
     text = open(path).read()
-    assert "CC0" in text.split("\n\n")[0] or "CC0" in text[:2000], f"{path}: no CC0 header"
+    require_cc0(path, text)
     for line in text.splitlines():
         p = line.split()
         if not p or p[0].startswith("#"):
@@ -89,14 +115,14 @@ def read_mhclo(path):
                 refs.append(([int(x) for x in p[:3]], [float(x) for x in p[3:6]], [float(x) for x in p[6:9]]))
             continue
         header[p[0]] = p[1:]
-    assert "delete_verts" not in header, "delete_verts is not supported"
+    check("delete_verts" not in header, "delete_verts is not supported")
     return refs, header
 
 
 def read_mhb_body(path):
     """Base positions (m) and the render vertices of the body mesh: list of mhb vertex indices."""
     d = open(path, "rb").read()
-    assert d[:4] == b"MMHB" and struct.unpack_from("<I", d, 4)[0] == 1
+    check(d[:4] == b"MMHB" and struct.unpack_from("<I", d, 4)[0] == 1, "makehuman.mhb: not an MMHB v1 file")
     o = 8
     n = struct.unpack_from("<I", d, o)[0]
     o += 4
@@ -246,7 +272,7 @@ def bake_layer(png, uv, tris_uv_idx, pos3, tris_pos_idx, crown):
     """One texture layer (TEX^2 RGBA8) of a style. uv: (n,2); pos3: hair vertex positions (dm)."""
     im = np.asarray(Image.open(png).convert("RGBA"), dtype=np.float64) / 255.0
     s = im.shape[0]
-    assert im.shape[0] == im.shape[1] and s % TEX == 0
+    check(im.shape[0] == im.shape[1] and s % TEX == 0, f"{png}: texture not square or not a multiple of {TEX}")
     k = s // TEX
     a = im[..., 3]
     lin = srgb_to_lin(im[..., :3])
@@ -357,8 +383,8 @@ def main():
     keep = sorted(used)
     remap = {o: i for i, o in enumerate(keep)}
     mhb_base, body_rv = read_mhb_body(mhb)
-    assert len(mhb_base) == len(keep), "makehuman.mhb was not made from this base mesh"
-    assert np.abs(mhb_base - (base_v[keep] * DM).astype(np.float32)).max() == 0
+    check(len(mhb_base) == len(keep), "makehuman.mhb was not made from this base mesh")
+    check(np.abs(mhb_base - (base_v[keep] * DM).astype(np.float32)).max() == 0, "makehuman.mhb: base positions differ from the base mesh")
     first_rv = {}
     for i, kv in enumerate(body_rv):
         first_rv.setdefault(int(kv), i)
@@ -383,13 +409,13 @@ def main():
         d = os.path.join(hairdir, name)
         hv3, hvt, faces, _ = read_obj(os.path.join(d, name + ".obj"))
         refs, hdr = read_mhclo(os.path.join(d, name + ".mhclo"))
-        assert len(refs) == len(hv3), name
+        check(len(refs) == len(hv3), name)
         mat = open(os.path.join(d, name + ".mhmat")).read()
-        assert "CC0" in mat[:2000], f"{name}.mhmat: no CC0 header"
-        tex = [ln.split()[1] for ln in mat.splitlines() if ln.startswith("diffuseTexture")][0]
+        require_cc0(name + ".mhmat", mat)
+        tex = inside(d, [ln.split()[1] for ln in mat.splitlines() if ln.startswith("diffuseTexture")][0])
         scale = {ax: (int(hdr[ax + "_scale"][0]), int(hdr[ax + "_scale"][1]), float(hdr[ax + "_scale"][2])) for ax in "xyz"}
         for ax in "xyz":
-            assert scale[ax][0] in body_verts and scale[ax][1] in body_verts
+            check(scale[ax][0] in body_verts and scale[ax][1] in body_verts, f"{name}: scale reference vertex not on the body")
         # proxy rest positions on the unmorphed base mesh (per-axis scale of the offsets)
         sc = np.array([abs(base_v[scale[ax][0], i] - base_v[scale[ax][1], i]) / scale[ax][2] for i, ax in enumerate("xyz")])
         rest = np.array([sum(w * base_v[r] for r, w in zip(rs, ws)) + np.array(off) * sc for rs, ws, off in refs])
@@ -420,7 +446,7 @@ def main():
         if flip_wind:
             tris = [(a, c, b) for a, b, c in tris]
         ao = self_occlusion(rest[[vi for vi, _ in verts]], tris, crown)
-        lay, fl, lnm, alpha = bake_layer(os.path.join(d, tex), hvt, np.array(tri_uv), rest, np.array(tri_pos), crown)
+        lay, fl, lnm, alpha = bake_layer(tex, hvt, np.array(tri_uv), rest, np.array(tri_pos), crown)
         layers.append(lay)
         styles.append((name, li, scale, verts, bind, tris, ao))
         print(f"{name}: {len(verts)} vertices, {len(tris)} triangles, {len(loose)} re-bound, winding {'flipped' if flip_wind else 'kept'}, "
