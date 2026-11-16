@@ -121,6 +121,17 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
   Soft-Particles, **Auto-Belichtung vollständig auf der GPU**, Bloom, ACES-Tonemapping, FXAA.
 - Alpha-Kantenschärfung gegen ausdünnendes Laub, Cotangent-Frame-Normalmapping ohne Tangenten,
   gerastertes Ausblenden von Zweigen vor der Kamera.
+- **Gaslicht:** geclusterte Punktlichter komplett auf der GPU (Compute: Frustum-Culling mit
+  Flackern, 16×9×Z-Cluster mit logarithmischer Tiefe für Reverse-Z), GGX + gefensterter
+  1/d²-Abfall in Gelände, Vegetation, Wasser und Figuren; Laternen gehen in der Dämmerung an.
+- **Lampendunst:** Froxel-Volumen (analytisch integrierte Streuung je Scheibe, geschachtelt in die
+  Cluster), pro Pixel gejittert; rußig getönter Nebel und dunklere Belichtung bei Nacht.
+- **Dampfschwaden** als GPU-Partikel (Compute-Pool, deterministischer Respawn, Curl-Drift,
+  einmal pro Partikel beleuchtet: Schatten, Himmel, Punktlichter), sortierfrei per Weighted-Blended-OIT,
+  auf niedrigen Stufen in halber Auflösung.
+- **Nässe** (`Environment::wetness`): dunklere, glattere Oberflächen und Pfützen auf flachem Boden.
+- Testen: `--lights-demo [anzahl]` (Straßenlaternen + Dampfschächte um den Spawn, z. B. mit
+  `--time 22`); Feuerschalen im Dungeon sind echte Punktlichter.
 
 **Profiling:** GPU-Timer pro Pass (Queries mit 4 Frames Latenz, kein Stall) + CPU-Sektionen → F3.
 

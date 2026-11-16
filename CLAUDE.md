@@ -46,6 +46,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 2. **Frame UBO:** `Renderer::FrameUbo` in renderer.hpp mirrors `layout(std140) uniform Frame` in
    glsl.hpp: same order, vec4/mat4 granularity, std140 padding.
 3. **Binding points** (UBO/SSBO/texture units) are hard-coded in shaders and C++; grep both sides.
+   Gaslight (engine/render/gaslight.*, shaders_gaslight.hpp, `glsl::CLUSTERS`): SSBO 6 static lights,
+   7 cluster lists, 8 visible lights, 9 steam particles; compute scratch SSBO 0 (dynamic lights) and
+   image unit 0 (haze); texture unit 15 haze volume. `pointLights()` / `applyWetness()` call sites are
+   marked `// GASLIGHT` (terrain, grass, vegetation, DYNAMIC_FS, water): a new lit shader needs one too.
 4. **Determinism:** world generation, placement and sim are pure functions of the seed (`mm::Rng`,
    `hash2`), never `rand()` or time. Tests rely on this; so will networking.
 5. **Depth conventions:** camera passes use reverse-Z with an infinite far plane (1 = near, 0 = far,
