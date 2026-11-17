@@ -13,6 +13,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# "wsl ./start.sh" from Windows runs without a login shell, so ~/.profile is not read: add the usual
+# user tool directories (cmake/ninja installed via pip/uv/pipx live there).
+for d in "$HOME/.local/bin" "$HOME/bin" /usr/lib/wsl/lib; do
+  case ":$PATH:" in *":$d:"*) ;; *) [ -d "$d" ] && PATH="$d:$PATH" ;; esac
+done
+export PATH
+for t in cmake c++; do
+  command -v "$t" >/dev/null 2>&1 || { echo "Fehler: '$t' nicht gefunden (PATH=$PATH)." >&2; exit 1; }
+done
+
 build=1
 args=()
 for a in "$@"; do
