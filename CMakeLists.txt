@@ -42,6 +42,7 @@ add_library(mm_core STATIC
   engine/net/interpolation.cpp
   engine/audio/mixer.cpp
   engine/audio/sounds.cpp
+  engine/audio/reverb.cpp
 )
 target_include_directories(mm_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mm_core PUBLIC Threads::Threads)

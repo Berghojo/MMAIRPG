@@ -141,7 +141,7 @@ struct PlayerInput {
 using Intent = PlayerInput;
 
 struct CombatEvent {
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact } type;  // Impact: a projectile hit a wall
     int attacker, target;
     float damage;
     mm::Vec3 where;

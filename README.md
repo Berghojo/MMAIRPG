@@ -260,14 +260,35 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 
 ## Ton
 
-Alle Klänge entstehen prozedural beim Start (deterministisch aus dem Seed, keine Sounddateien): Schwert-Whoosh
-je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichrolle, Landung (lauter bei tiefem Fall) und
-Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der Unterstadt;
-Automaten schwer und metallisch, Rattenvolk leiser und heller). Ein eigener Mixer (48 kHz Stereo, 48 Stimmen
-mit Verdrängung, Entfernungsdämpfung, Panorama, Tiefpass mit Abstand, Limiter) läuft im Audio-Thread;
-miniaudio (`third_party/miniaudio`, Public Domain/MIT-0) liefert nur das Ausgabegerät.
-**M** schaltet stumm, **+/-** ändern die Lautstärke; `--no-audio`, `--volume 0..1`. Ohne Gerät läuft das Spiel
-stumm weiter. `mm_audiorender --out <dir>` schreibt alle Klänge als WAV.
+Alle Klaenge entstehen prozedural beim Start (deterministisch aus dem Seed, keine Sounddateien; ~9 MB 16-Bit-PCM,
+parallel in ~0,1 s synthetisiert). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
+
+- **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichrolle, Landung (lauter
+  bei tiefem Fall), Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der
+  Unterstadt; Automaten schwer und metallisch, Rattenvolk leiser und heller), Querschlaeger, wenn eine Kugel eine Wand trifft.
+- **Klassenfaehigkeiten:** jede Wirkung hat ihren Klang (`game/sim/sound_cues.hpp`): Spott = Gong mit Dampfhorn,
+  Schutz = zuschnappende Platten, Ansturm = Kolbenstoss, Ablassen = grosser Ueberdruck-Strahl, Heilung = Messingglocke
+  und Dampfseufzer (am Geheilten ein leises Glockenspiel), Heilnebel = Ventil-Ratsche und langer Seufzer,
+  Schuss = Dampfgewehr-Knall, Ventilzischen, Verschluss, Sprung/Rueckwaertssprung = Kolben und Dampfstoss,
+  Wirbel = Klinge und Uhrwerk-Schnarren, Aderlass = Saegezahn-Kratzen, Ueberdruck = Feder aufziehen und Pfeife,
+  Granate = Wurf, tickender Zuender (Schleife bis zur Explosion), Explosion.
+- **Warnungen:** jede Gegner-Ausholbewegung (Telegraph) kuendigt sich mit steigender Druckpfeife ueber schneller
+  werdender Ratsche an, die Bossin mit tiefem zweitoenigem Dampfhorn; Flaechenangriffe enden in einem Dampfstoss.
+- **Oberflaeche** (Ui-Bus, ohne Raum): Faehigkeit ausgeloest (Hebel rastet ein), nicht bereit (stockendes Ventil),
+  Zielwechsel (Skalen-Tick), Gruppenfenster auf/zu (Ratsche und Riegel).
+- **Atmosphaere** (Ambience-Bus, nahtlose Schleifen mit Kreuzblende an der Nahtstelle): offene Welt (Wind in Boeen, ferne
+  Stadt), Dampfstadt (Pumpwerk-Stampfen, fernes Zischen, gelegentlich Eisengeklapper; nach der Plateau-Maske), Unterstadt
+  waehrend eines Laufs (tiefes Grollen, Rohrresonanzen, Tropfen, aechzende Rohre). Beim Ortswechsel blenden die
+  Schichten in ~2 s mit konstanter Leistung ueber (`engine/audio/ambience.hpp`). Dampfventile (Stadt und Unterstadt)
+  zischen positioniert in Schleife; hoechstens 4 Stimmen, nach Abstand gestartet/gestoppt.
+- **Hall:** Schroeder/Freeverb-Netz im Audio-Thread (feste Puffer, blockweise, keine Allokation) auf einem Send der
+  Sfx- und Atmo-Stimmen (UI nie): trocken im Freien, leicht in den Stadtstrassen, gross und nass in der Unterstadt.
+
+Ein eigener Mixer (48 kHz Stereo, 48 Stimmen mit Verdraengung, Entfernungsdaempfung, Panorama, Tiefpass mit Abstand,
+Hall-Send, Limiter) laeuft im Audio-Thread; miniaudio (`third_party/miniaudio`, Public Domain/MIT-0) liefert nur das
+Ausgabegeraet. **M** schaltet stumm, **+/-** aendern die Lautstaerke; `--no-audio`, `--volume 0..1`. Ohne Geraet
+laeuft das Spiel stumm weiter. `mm_audiorender --out <dir>` schreibt alle Klaenge als WAV, dazu `mix_kampf.wav`,
+`mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
 
 ## Code-Struktur
 

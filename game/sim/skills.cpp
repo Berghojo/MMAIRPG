@@ -438,7 +438,10 @@ void WorldSim::updateProjectiles(float dt) {
         const bool wall = run_.active && dungeon_ ? !dungeon_->walkable(pr.pos.x, pr.pos.z, 0.0f)
                                                   : (city_ && city_->blocked(pr.pos.x, pr.pos.z, 0.0f)) ||
                                                         pr.pos.y < ground_.height(pr.pos.x, pr.pos.z);
-        if (wall) pr.left = -1;
+        if (wall) {
+            pr.left = -1;
+            events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos});  // audio: ricochet
+        }
     }
     std::erase_if(projectiles_, [](const Projectile& p) { return p.left <= 0; });
 }
