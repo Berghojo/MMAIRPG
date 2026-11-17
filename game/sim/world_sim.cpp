@@ -164,9 +164,8 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
     s.pos.y = ground_.height(s.pos.x, s.pos.z);
     a.speed = length(s.velocity);
-    // stride cycle advances with distance travelled
-    const float strideLen = 0.75f + 0.55f * std::clamp((a.speed - WALK) / (SPRINT - WALK), 0.0f, 1.0f);
-    s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (strideLen * 2.0f), 1.0f);
+    // stride cycle advances with distance travelled (shared with the animator's foot planting: no sliding)
+    s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f), 1.0f);
     if (turnToMove && length(desired) > 0.1f) {
         const float want = std::atan2(desired.x, desired.y);
         s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 12.0f));
@@ -548,10 +547,12 @@ void WorldSim::updateStances(float dt) {
             // draw when in combat (fast when a swing is already under way: one flow into the attack), stow
             // after WEAPON_STOW_AFTER s of peace or by hand
             const bool armed = !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
-            const float rate = isAttack(s.action) ? 1.0f / 0.2f : 1.0f / 0.45f;
+            // calm draws take the weapon's time (a hammer is heaved); an attack always draws in 0.2 s
+            const float rate = isAttack(s.action) ? 1.0f / 0.2f : 1.0f / std::max(0.2f, weaponAnimProfile(s.weapon).drawTime);
             s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
         }
         a.hitStop = std::max(0.0f, a.hitStop - dt);
+        s.seed = hashU32(uint32_t(a.id) * 0x9e3779b9u + 17u);  // per-actor animation variety (idle schedule)
         stepAnimation(s, dt);
     }
 }

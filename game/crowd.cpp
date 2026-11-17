@@ -68,6 +68,8 @@ void Crowd::prepare(const NpcSim& sim) {
         v.model = cache_.find(look);
         v.look = slotMaterials(look);
         v.scale = look.heightScale() * npcBodyScale(n.role);
+        v.weapon = uint8_t(look.weapon());
+        v.species = look.species;
         views_.push_back(std::move(v));
     }
 }
@@ -138,13 +140,15 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
         if (n.hidden || v.model < 0) continue;
         const Model& m = models_[size_t(v.model)];
         // guards in a fight: the combat sim's actor drives the full combat animation set
-        if (const Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
+        if (Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
+            a->anim.weapon = v.weapon;  // visual only: the guard's weapon profile and species style in the springs
+            a->anim.species = v.species;
             const float dist = length(a->anim.pos - cam.eye);
             if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
                 ++stats_.culled;
                 continue;
             }
-            Pose pose;
+            thread_local Pose pose;  // reused: no per-guard allocation
             Mat4 root;
             CharacterState anim = a->anim;
             anim.scale *= v.scale;
@@ -211,6 +215,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
                 in.posture = n.posture;
                 in.postureTime = n.postureTime;
                 in.seed = n.seed;
+                in.species = v.species;
                 in.ground = d.lod == 0 ? &ground : nullptr;
                 Mat4 root;
                 evaluateNpcPose(in, pose, root);

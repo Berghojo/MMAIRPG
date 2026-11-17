@@ -4,6 +4,7 @@
 
 #include "engine/anim/skeleton.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "game/sim/anim_layers.hpp"
 #include "game/sim/dungeon.hpp"
 
 namespace game {
@@ -35,6 +36,10 @@ struct AnimDynamics {
     bool wasAirborne = false;
     float lastVertVel = 0;
     float look = 0;                   // head look-at weight
+    float airW = 0, airWVel = 0;      // 0 feet on the ground (IK) .. 1 airborne leg pose: no pop at take-off / landing
+    float idleW = 0;                  // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
+    float stillClock = 0;             // seconds standing still: idle variant schedule (keeps running while fading out)
+    float stride = 0, strideVel = 0;  // stance travel (m) eased in on start-up: feet never pop to full stride
 };
 
 /** Everything the animator needs to know about a character this frame. */
@@ -49,6 +54,9 @@ struct CharacterState {
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
     float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
     int stowReach = 0;      // holster of the weapon (StowReach: 0 none, 1 hip, 2 back, 3 lower back), set by the renderer
+    uint8_t weapon = 0;     // game::Weapon of the main hand (WeaponAnimProfile); visual only, set by the client
+    Species species = Species::Human;  // movement style; visual only, set by the client
+    uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
@@ -62,8 +70,21 @@ float actionDuration(Action a);
 bool inHitWindow(Action a, float t);
 /** The weapon is in the hand (else in its holster): the hand reaches the holster at weaponDrawn 0.5. */
 inline bool weaponInHand(const CharacterState& s) { return s.weaponDrawn >= 0.5f; }
+/** Heaviness of the weapon in the hand (0 when stowed): drives cadence (actorStepLength) in sim and animator alike. */
+float heavyInHand(const CharacterState& s);
 /** Advances the animation springs (momentum lean, pose transitions, landing, look-at) by one sim step. */
 void stepAnimation(CharacterState& s, float dt);
+
+/** Local rotations of one leg. */
+struct LegPose {
+    mm::Quat thigh, shin, foot;
+};
+/**
+ * Exact leg IK under a rotated pelvis: `ankle` is the ankle target in root space (rig units), `pelvisPos` the pelvis
+ * joint (bone offset + Pose::rootOffset). The sole stays level in root space, then pitched by `footPitch`
+ * (+ = toes down / heel up).
+ */
+LegPose solveLeg(const HumanoidRig& r, int side, const mm::Quat& pelvis, mm::Vec3 pelvisPos, mm::Vec3 ankle, float footPitch);
 
 /**
  * Procedural humanoid animation: locomotion from foot targets (two-bone IK onto the real terrain,

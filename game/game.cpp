@@ -18,6 +18,34 @@ namespace game {
 using namespace mm;
 
 namespace {
+/** Rigid blend of two transforms (translation lerp, rotation slerp, per-axis scale lerp). */
+Mat4 blendRigid(const Mat4& a, const Mat4& b, float t) {
+    auto split = [](const Mat4& m, Vec3& tr, Quat& q, Vec3& sc) {
+        const Vec3 c0{m.m[0], m.m[1], m.m[2]}, c1{m.m[4], m.m[5], m.m[6]}, c2{m.m[8], m.m[9], m.m[10]};
+        sc = {length(c0), length(c1), length(c2)};
+        const Vec3 x = c0 / std::max(sc.x, 1e-6f), y = c1 / std::max(sc.y, 1e-6f), z = c2 / std::max(sc.z, 1e-6f);
+        const float tr3 = x.x + y.y + z.z;
+        if (tr3 > 0) {
+            const float k = 0.5f / std::sqrt(tr3 + 1.0f);
+            q = {(y.z - z.y) * k, (z.x - x.z) * k, (x.y - y.x) * k, 0.25f / k};
+        } else if (x.x > y.y && x.x > z.z) {
+            const float k = 2.0f * std::sqrt(std::max(1e-9f, 1.0f + x.x - y.y - z.z));
+            q = {0.25f * k, (y.x + x.y) / k, (z.x + x.z) / k, (y.z - z.y) / k};
+        } else if (y.y > z.z) {
+            const float k = 2.0f * std::sqrt(std::max(1e-9f, 1.0f + y.y - x.x - z.z));
+            q = {(y.x + x.y) / k, 0.25f * k, (z.y + y.z) / k, (z.x - x.z) / k};
+        } else {
+            const float k = 2.0f * std::sqrt(std::max(1e-9f, 1.0f + z.z - x.x - y.y));
+            q = {(z.x + x.z) / k, (z.y + y.z) / k, 0.25f * k, (x.y - y.x) / k};
+        }
+        tr = {m.m[12], m.m[13], m.m[14]};
+    };
+    Vec3 ta, tb, sa, sb;
+    Quat qa, qb;
+    split(a, ta, qa, sa);
+    split(b, tb, qb, sb);
+    return Mat4::trs(lerp3(ta, tb, t), Quat::slerp(qa, qb, t), lerp3(sa, sb, t));
+}
 Vec3 srgb(float r, float g, float b) { return {std::pow(r, 2.2f), std::pow(g, 2.2f), std::pow(b, 2.2f)}; }  // GASLIGHT demo (dungeon_view.cpp has its own)
 std::string fmt(const char* f, auto... args) {
     char buf[256];
@@ -176,6 +204,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         const Appearance look = archetypeAppearance(Archetype(i));
         looks_[size_t(i)] = slotMaterials(look);
         heights_[size_t(i)] = look.heightScale();
+        weapons_[size_t(i)] = uint8_t(look.weapon());
+        species_[size_t(i)] = look.species;
     }
 }
 
@@ -416,6 +446,14 @@ void Game::update(float dt) {
         }
         pin.attack = frame_ % 22 == 5;
     }
+    // animation looks (visual only): weapon profile, species style and holster of every actor the client draws
+    for (Actor& a : sim_->actors()) {
+        if (a.external) continue;  // townsfolk guards: Crowd sets theirs
+        const size_t arch = size_t(archetypeOf(a));
+        a.anim.weapon = weapons_[arch];
+        a.anim.species = species_[arch];
+        a.anim.stowReach = int(models_[arch].reach);
+    }
     sim_->update(dt, pin);
     // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
     if (sim_->run().active != wasInside_) {
@@ -577,7 +615,7 @@ void Game::addTelegraphMarkers() {
 
 void Game::addCharacter(const Actor& a, const Look& look) {
     static const HumanoidAnimator animator;
-    Pose pose;
+    thread_local Pose pose;  // reused: no per-character allocation
     Mat4 root;
     CharacterState anim = a.anim;
     anim.scale *= heights_[size_t(archetypeOf(a))];
@@ -622,10 +660,15 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.boneBase = boneBase;
         dynamic_.push_back(d);
     }
-    const bool inHand = weaponInHand(a.anim);
+    // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
+    // glides from socket to hand so a leftover gap or twist never teleports
+    const float grip = smoothRange(0.42f, 0.58f, a.anim.weaponDrawn);
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh, p.slot);
-        d.model = p.stowBone >= 0 && !inHand ? world[size_t(p.stowBone)] * p.stowLocal : world[size_t(p.bone)] * p.local;
+        const Mat4 hand = world[size_t(p.bone)] * p.local;
+        if (p.stowBone < 0 || grip >= 1.0f) d.model = hand;
+        else if (grip <= 0.0f) d.model = world[size_t(p.stowBone)] * p.stowLocal;
+        else d.model = blendRigid(world[size_t(p.stowBone)] * p.stowLocal, hand, grip);
         d.detailLayer = -1;  // no body UVs
         dynamic_.push_back(d);
     }
@@ -814,6 +857,9 @@ void Game::render(float dt) {
             a.anim.weaponDrawn = 0;  // lineup: weapons in their holsters
             a.anim.lookW = 0;
             a.anim.dyn.init = false;  // pose from the state, not the player's springs
+            a.anim.weapon = weapons_[size_t(i)];
+            a.anim.species = species_[size_t(i)];
+            a.anim.seed = uint32_t(a.id) * 2654435761u;
             const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.95f : 0.0f;
             a.anim.pos = p.anim.pos + right * x;
             a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);

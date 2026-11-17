@@ -1,0 +1,562 @@
+// Procedural animation: idle library, weapon profiles, stride relation, pose continuity.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+#include "engine/core/jobs.hpp"
+#include "engine/terrain/heightfield.hpp"
+#include "game/content/appearance.hpp"
+#include "game/content/characters.hpp"
+#include "game/sim/anim_layers.hpp"
+#include "game/sim/character.hpp"
+#include "game/sim/npc_anim.hpp"
+#include "tests/test.hpp"
+
+using namespace mm;
+
+namespace {
+mm::JobSystem& animJobs() {
+    static mm::JobSystem jobs(4);
+    return jobs;
+}
+Vec3 translation(const Mat4& m) { return {m.m[12], m.m[13], m.m[14]}; }
+
+/** Hand-joint gap (m) between the hand and the holster's virtual hand at the socket switch (weaponDrawn 0.5). */
+struct GripGap {
+    float pos = 0;
+    bool found = false;
+};
+GripGap gripGap(const game::CharacterModel& m, game::Weapon w, const mm::Pose* override = nullptr) {
+    const auto& rig = game::humanoidRig();
+    game::CharacterState s;
+    s.weapon = uint8_t(w);
+    s.weaponDrawn = 0.5f;
+    s.seed = 7;
+    Heightfield hf;
+    hf.seed = 1337;
+    game::Ground g{&hf};
+    s.pos = {0, hf.height(0, 0), 0};
+    for (const game::RigidPart& p : m.rigid)
+        if (p.bone == rig.hand[1] && p.stowBone >= 0) s.stowReach = int(p.reach);
+    mm::Pose pose;
+    Mat4 root;
+    game::HumanoidAnimator().evaluate(s, g, pose, root);
+    if (override) pose = *override;
+    std::vector<Mat4> world;
+    computeWorld(m.skel, pose, Mat4{}, world);
+    GripGap out;
+    for (const game::RigidPart& p : m.rigid) {
+        if (p.bone != rig.hand[1] || p.stowBone < 0) continue;
+        const Mat4 virtualHand = world[size_t(p.stowBone)] * p.stowLocal * p.local.inverse();
+        out.pos = length(translation(virtualHand) - translation(world[size_t(rig.hand[1])]));
+        out.found = true;
+        break;
+    }
+    return out;
+}
+game::CharacterModel weaponModel(game::Weapon w) {
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    a.styles[size_t(game::StyleCategory::Weapon)] = uint8_t(w);
+    a.styles[size_t(game::StyleCategory::Offhand)] = 0;
+    return game::buildCharacter(a, {1, &animJobs()});
+}
+}  // namespace
+
+// Temporary: fits the grab poses of the profile table (MM_TUNE_GRAB=1 mm_tests).
+TEST("Werkzeug: Griffposen an die Holster anpassen (nur mit MM_TUNE_GRAB)") {
+    if (!std::getenv("MM_TUNE_GRAB")) return;
+    const auto& rig = game::humanoidRig();
+    for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        const game::CharacterModel m = weaponModel(game::Weapon(w));
+        game::CharacterState s;
+        s.weapon = uint8_t(w);
+        s.weaponDrawn = 0.5f;
+        s.seed = 7;
+        for (const game::RigidPart& p : m.rigid)
+            if (p.bone == rig.hand[1] && p.stowBone >= 0) s.stowReach = int(p.reach);
+        Heightfield hf;
+        hf.seed = 1337;
+        game::Ground g{&hf};
+        s.pos = {0, hf.height(0, 0), 0};
+        mm::Pose pose;
+        Mat4 root;
+        game::HumanoidAnimator().evaluate(s, g, pose, root);
+        const auto& prof = game::weaponAnimProfile(uint8_t(w));
+        const Quat sp0 = pose.rotation[size_t(rig.spine)], ch0 = pose.rotation[size_t(rig.chest)];
+        auto cost = [&](const float* x) {
+            mm::Pose q = pose;
+            q.rotation[size_t(rig.spine)] = Quat::axisAngle({0, 1, 0}, x[3] * 0.5f) * Quat::axisAngle({1, 0, 0}, x[4]) * sp0;
+            q.rotation[size_t(rig.chest)] = Quat::axisAngle({0, 1, 0}, x[3] * 0.5f) * ch0;
+            q.rotation[size_t(rig.upperArm[1])] = Quat::axisAngle({0, 0, 1}, x[1]) * Quat::axisAngle({1, 0, 0}, -x[0]);
+            q.rotation[size_t(rig.foreArm[1])] = Quat::axisAngle({1, 0, 0}, -x[2]);
+            return gripGap(m, game::Weapon(w), &q).pos + 0.06f * (std::abs(x[3]) + std::abs(x[4]));
+        };
+        const float lo[5] = {-1.6f, -1.2f, 0.0f, -1.2f, -0.2f}, hi[5] = {3.2f, 1.8f, 2.6f, 1.4f, 0.75f};
+        float best[5] = {0, 0, 0, 0, 0}, bc = 1e9f;
+        float x[5];
+        for (x[0] = lo[0]; x[0] <= hi[0]; x[0] += 0.2f)
+            for (x[1] = lo[1]; x[1] <= hi[1]; x[1] += 0.2f)
+                for (x[2] = lo[2]; x[2] <= hi[2]; x[2] += 0.25f)
+                    for (x[3] = lo[3]; x[3] <= hi[3]; x[3] += 0.2f)
+                        for (x[4] = lo[4]; x[4] <= hi[4]; x[4] += 0.15f) {
+                            const float c = cost(x);
+                            if (c < bc) bc = c, std::copy(x, x + 5, best);
+                        }
+        for (float stepSize = 0.1f; stepSize > 0.005f; stepSize *= 0.5f)
+            for (int it = 0; it < 40; ++it) {
+                bool moved = false;
+                for (int k = 0; k < 5; ++k)
+                    for (float d : {-stepSize, stepSize}) {
+                        float y[5];
+                        std::copy(best, best + 5, y);
+                        y[k] = std::clamp(y[k] + d, lo[k], hi[k]);
+                        const float c = cost(y);
+                        if (c < bc) bc = c, std::copy(y, y + 5, best), moved = true;
+                    }
+                if (!moved) break;
+            }
+        std::printf("    %s: jetzt %.3f m -> %.3f m: fwd %.2f out %.2f elbow %.2f torsoYaw %+.2f pitch %+.2f\n", prof.name,
+                    double(gripGap(m, game::Weapon(w)).pos), double(bc), double(best[0]), double(best[1]), double(best[2]), double(best[3]),
+                    double(best[4]));
+    }
+}
+
+namespace {
+float quatAngle(const Quat& a, const Quat& b) {
+    const float d = std::min(1.0f, std::abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w));
+    return 2.0f * std::acos(d);
+}
+/** Largest joint rotation change (rad) and root offset change (rig m) between two poses. */
+void poseDelta(const mm::Pose& a, const mm::Pose& b, float& rot, float& off) {
+    rot = 0;
+    for (size_t i = 0; i < a.rotation.size(); ++i) rot = std::max(rot, quatAngle(a.rotation[i], b.rotation[i]));
+    off = length(a.rootOffset - b.rootOffset);
+}
+struct AnimWorld {
+    Heightfield hf;
+    game::Ground ground;
+    AnimWorld() {
+        hf.seed = 1337;
+        ground.hf = &hf;
+    }
+};
+}  // namespace
+
+TEST("Waffenprofile: eine Zeile je Waffe, Hammer schwer und beidhaendig, Saebel leicht und schnell") {
+    CHECK_EQ(game::weaponAnimProfileCount(), int(game::Weapon::Count));
+    for (int w = 0; w < int(game::Weapon::Count); ++w) {
+        const auto& p = game::weaponAnimProfile(uint8_t(w));
+        CHECK(p.name != nullptr);
+        CHECK(p.heaviness >= 0 && p.heaviness <= 1);
+        CHECK(p.drawTime > 0.1f && p.drawTime < 1.5f);
+        if (w > 0) CHECK(p.holster > 0);
+    }
+    const auto& hammer = game::weaponAnimProfile(uint8_t(game::Weapon::Hammer));
+    const auto& sabre = game::weaponAnimProfile(uint8_t(game::Weapon::Sabre));
+    CHECK(hammer.heaviness > 0.9f && hammer.twoHanded && hammer.holster == uint8_t(game::StowReach::Back));
+    CHECK(sabre.heaviness < 0.2f && !sabre.twoHanded && sabre.holster == uint8_t(game::StowReach::Hip));
+    CHECK(hammer.drawTime > sabre.drawTime);                  // a visible heave
+    CHECK(&game::weaponAnimProfile(200) == &game::weaponAnimProfile(0));  // unknown ids: unarmed row
+    // heavy weapon in hand: longer steps, slower cadence at the same speed
+    CHECK(game::actorStepLength(4.2f, 1.0f) > game::actorStepLength(4.2f, 0.0f) * 1.1f);
+}
+
+TEST("Waffe ziehen: Hand am Holster beim Griffwechsel (kein Teleport der Waffe)") {
+    for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        const game::CharacterModel m = weaponModel(game::Weapon(w));
+        const GripGap gap = gripGap(m, game::Weapon(w));
+        std::printf("    %s: Hand %.3f m vom Holstergriff\n", game::weaponAnimProfile(uint8_t(w)).name, double(gap.pos));
+        CHECK(gap.found);
+        // the renderer glides the weapon over the last few cm (Game::addCharacter); before the fit it was 0.3-0.85 m
+        CHECK(gap.pos < (w == int(game::Weapon::LanternStaff) ? 0.17f : 0.1f));
+    }
+}
+
+TEST("Idle-Varianten: deterministisch, nie zweimal hintereinander, je Figur versetzt") {
+    int distinctTotal = 0;
+    for (uint32_t seed = 1; seed <= 24; ++seed) {
+        const float first = game::idleFirstDelay(seed);
+        CHECK(first >= 3.0f && first <= 6.0f);
+        CHECK(game::idleVariantAt(seed, first - 0.01f).variant == game::IdleVariant::None);  // nothing straight away
+        game::IdleVariant last = game::IdleVariant::None, run = game::IdleVariant::None;
+        bool seen[int(game::IdleVariant::Count)] = {};
+        int runs = 0;
+        for (float c = 0; c < 240.0f; c += 0.05f) {
+            const game::IdleSlot a = game::idleVariantAt(seed, c), b = game::idleVariantAt(seed, c);
+            CHECK(a.variant == b.variant && a.u == b.u);  // pure function
+            if (a.variant == game::IdleVariant::None) continue;
+            CHECK(a.u >= 0 && a.u < 1);
+            if (a.variant != run) {
+                CHECK(a.variant != last);  // the next variant is a different one
+                last = a.variant;
+                ++runs;
+            }
+            run = a.variant;
+            seen[int(a.variant)] = true;
+        }
+        int distinct = 0;
+        for (bool s : seen) distinct += s;
+        CHECK(runs >= 18);  // one every 7..12 s
+        CHECK(distinct == int(game::IdleVariant::Count) - 1);
+        distinctTotal += distinct;
+    }
+    CHECK(distinctTotal > 0);
+    // actors desync: two seeds do not play the same variant at the same moments
+    int same = 0, both = 0;
+    for (float c = 0; c < 120.0f; c += 0.1f) {
+        const auto a = game::idleVariantAt(11, c), b = game::idleVariantAt(12, c);
+        if (a.variant != game::IdleVariant::None && b.variant != game::IdleVariant::None) ++both, same += a.variant == b.variant;
+    }
+    CHECK(same < both || both == 0);
+}
+
+TEST("Idle-Ebene: stetig in der Zeit, Spezies verschieden, Menge nicht im Gleichtakt") {
+    for (int sp = 0; sp < int(game::Species::Count); ++sp)
+        for (float combat : {0.0f, 1.0f}) {
+            game::IdleInput in;
+            in.seed = 77;
+            in.species = game::Species(sp);
+            in.combat = combat;
+            const float dt = 1.0f / 240;
+            game::IdlePose prev = game::idleLayer(in);
+            float worst = 0;
+            for (int i = 1; i < 240 * 90; ++i) {
+                in.time = in.stillClock = float(i) * dt;
+                const game::IdlePose p = game::idleLayer(in);
+                const float* a = &prev.spinePitch;
+                const float* b = &p.spinePitch;
+                for (size_t k = 0; k < sizeof(game::IdlePose) / sizeof(float); ++k) worst = std::max(worst, std::abs(a[k] - b[k]));
+                prev = p;
+            }
+            CHECK(worst < 0.03f);  // no jumps (variants ease in and out)
+        }
+    game::IdleInput h, a, r;
+    h.time = a.time = r.time = 10.3f;
+    a.species = game::Species::Automaton;
+    r.species = game::Species::Ratfolk;
+    const auto ph = game::idleLayer(h), pa = game::idleLayer(a), pr = game::idleLayer(r);
+    CHECK(ph.headYaw != pa.headYaw || ph.headPitch != pa.headPitch);
+    CHECK(ph.headPitch != pr.headPitch || ph.headRoll != pr.headRoll);
+    CHECK(game::speciesStyle(game::Species::Ratfolk).hunch > 0.15f);
+    CHECK(game::speciesStyle(game::Species::Automaton).sway < 0.6f);
+    // the crowd: neighbouring NPC seeds breathe and shift weight out of phase
+    game::IdleInput n1, n2;
+    n1.seed = 1001, n2.seed = 1002;
+    n1.time = n2.time = 42.0f;
+    const auto q1 = game::idleLayer(n1), q2 = game::idleLayer(n2);
+    CHECK(std::abs(q1.hipShift - q2.hipShift) > 1e-4f || std::abs(q1.spinePitch - q2.spinePitch) > 1e-4f);
+    // weight 0 (walking): no idle offsets at all
+    game::IdleInput w0;
+    w0.weight = 0;
+    w0.time = 5;
+    CHECK_EQ(game::idleLayer(w0).hipShift, 0.0f);
+}
+
+namespace {
+/** Drives a combatant through every state (idle, run, turn, stop, draw, combo, hit, roll, cast, running swing,
+ * jump, stow, long idle) like WorldSim does and reports the largest per-step pose change. */
+void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, float& maxOff, int& variants) {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    game::CharacterState s;
+    s.weapon = weapon;
+    s.species = sp;
+    s.seed = 99;
+    s.scale = 1.05f;
+    s.pos = {0, w.ground.height(0, 0), 0};
+    mm::Pose prev, pose;
+    Mat4 root;
+    maxRot = maxOff = 0;
+    variants = 0;
+    game::IdleVariant lastV = game::IdleVariant::None;
+    const float drawTime = game::weaponAnimProfile(weapon).drawTime;
+    const float end = 46.0f;
+    bool first = true;
+    for (float T = 0; T < end; T += dt) {
+        // ---- intent
+        float target = 0;
+        int draw = 0;  // +1 draw, -1 stow
+        if (T >= 3 && T < 6) target = 4.2f;
+        if (T >= 4.5f && T < 5.5f) s.yaw += 1.4f * dt;
+        if (T >= 7.5f) draw = 1;
+        if (T >= 8.5f && T < 8.5f + dt) s.action = game::Action::Attack1, s.actionTime = 0;
+        if (T >= 12.0f && T < 12.0f + dt) s.action = game::Action::Hit, s.actionTime = 0, s.hitDir = 0.7f;
+        if (T >= 13.0f && T < 13.0f + dt) s.action = game::Action::Dodge, s.actionTime = 0;
+        if (T >= 14.0f && T < 16.0f) target = 1.9f;
+        if (T >= 14.5f && T < 14.5f + dt) s.action = game::Action::Cast, s.actionTime = 0;
+        if (T >= 16.0f && T < 18.0f) target = 6.6f;
+        if (T >= 16.5f && T < 16.5f + dt) s.action = game::Action::Attack1, s.actionTime = 0;  // swing at a sprint
+        if (T >= 19.0f && T < 19.0f + dt) s.airborne = true, s.vertVel = 7.0f;
+        if (T >= 21.0f) draw = -1;
+        // ---- sim
+        if (s.action != game::Action::None) {
+            s.actionTime += dt;
+            const float dur = game::actionDuration(s.action);
+            if (s.actionTime >= dur) {
+                const game::Action a = s.action;
+                s.action = a == game::Action::Attack1 && T < 12 ? game::Action::Attack2
+                           : a == game::Action::Attack2          ? game::Action::Attack3
+                                                                 : game::Action::None;
+                s.actionTime = 0;
+            }
+        }
+        if (s.action == game::Action::Dodge)
+            target = 6.0f * std::sin(std::min(s.actionTime / game::actionDuration(game::Action::Dodge), 1.0f) * PI) + 1.0f;
+        const Vec2 want{std::sin(s.yaw) * target, std::cos(s.yaw) * target};
+        s.velocity = s.velocity + (want - s.velocity) * (1.0f - std::exp(-dt * 10.0f));
+        s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
+        const float speed = length(s.velocity);
+        s.walkPhase = std::fmod(s.walkPhase + speed * dt / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
+        const float gy = w.ground.height(s.pos.x, s.pos.z);
+        if (s.airborne) {
+            s.pos.y += s.vertVel * dt;
+            s.vertVel -= 22.0f * dt;
+            if (s.pos.y <= gy && s.vertVel < 0) s.pos.y = gy, s.airborne = false, s.vertVel = 0;
+        } else {
+            s.pos.y = gy;
+        }
+        if (draw) s.weaponDrawn = std::clamp(s.weaponDrawn + float(draw) * dt / (s.action != game::Action::None ? 0.2f : drawTime), 0.0f, 1.0f);
+        s.time = T;
+        game::stepAnimation(s, dt);
+        anim.evaluate(s, w.ground, pose, root);
+        const game::IdleVariant v = game::idleVariantAt(s.seed, s.dyn.stillClock).variant;
+        if (v != game::IdleVariant::None && v != lastV && s.dyn.idleW > 0.9f) ++variants;
+        lastV = v;
+        if (!first) {
+            float r, o;
+            poseDelta(prev, pose, r, o);
+            if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > 0.008f)) {
+                int worstJ = 0;
+                for (size_t j = 0; j < pose.rotation.size(); ++j)
+                    if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(worstJ)], pose.rotation[size_t(worstJ)])) worstJ = int(j);
+                std::printf("      T=%.4f r=%.3f o=%.4f joint %s action %d drawn %.3f air %d idleW %.2f\n", double(T), double(r), double(o),
+                            game::humanoidRig().skel.bones()[size_t(worstJ)].name.c_str(), int(s.action), double(s.weaponDrawn), int(s.airborne), double(s.dyn.idleW));
+            }
+            maxRot = std::max(maxRot, r);
+            maxOff = std::max(maxOff, o);
+        }
+        first = false;
+        std::swap(prev, pose);
+    }
+}
+}  // namespace
+
+TEST("Animation: keine Spruenge bei Zustandswechseln (Lauf, Combo, Rolle, Sprung, Ziehen, Idle)") {
+    const std::pair<game::Weapon, game::Species> cases[] = {
+        {game::Weapon::Sabre, game::Species::Human}, {game::Weapon::Hammer, game::Species::Automaton},
+        {game::Weapon::Cleaver, game::Species::Ratfolk}, {game::Weapon::LanternStaff, game::Species::Human}};
+    for (const auto& [wpn, sp] : cases) {
+        float rot, off;
+        int variants;
+        scriptedRun(uint8_t(wpn), sp, 1.0f / 960, rot, off, variants);
+        std::printf("    %s/%s: max %.4f rad, %.4f m je 1/960 s, %d Idle-Varianten\n", game::weaponAnimProfile(uint8_t(wpn)).name,
+                    game::speciesName(sp), double(rot), double(off), variants);
+        CHECK(rot < 0.06f);   // < 58 rad/s: fast strikes, but no pop
+        CHECK(off < 0.008f);  // < 7.7 m/s for the pelvis offset
+        CHECK(variants >= 1);  // the long idle at the end plays variants
+    }
+}
+
+TEST("Waffe ziehen und wegstecken: stetig im Lauf, Griffwechsel an der Hand") {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    for (int wpn = 1; wpn < int(game::Weapon::Count); ++wpn) {
+        game::CharacterState s;
+        s.weapon = uint8_t(wpn);
+        s.pos = {0, w.ground.height(0, 0), 0};
+        s.velocity = {0, 4.2f};
+        mm::Pose prev, pose;
+        Mat4 root;
+        float worst = 0;
+        const float dt = 1.0f / 960;
+        for (int i = 0; i < 960 * 3; ++i) {
+            const float T = float(i) * dt;
+            s.weaponDrawn = T < 1.5f ? std::min(1.0f, T / 0.6f) : std::max(0.0f, 1.0f - (T - 1.5f) / 0.6f);
+            s.pos.z += 4.2f * dt;
+            s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+            s.walkPhase = std::fmod(s.walkPhase + 4.2f * dt / (2.0f * game::actorStepLength(4.2f, game::heavyInHand(s))), 1.0f);
+            s.time = T;
+            game::stepAnimation(s, dt);
+            anim.evaluate(s, w.ground, pose, root);
+            if (i > 0) {
+                float r, o;
+                poseDelta(prev, pose, r, o);
+                worst = std::max(worst, r);
+            }
+            std::swap(prev, pose);
+        }
+        CHECK(worst < 0.04f);
+    }
+}
+
+namespace {
+/** Largest horizontal drift (m) of a planted ankle over its stance phases at a steady speed. */
+float actorFootSlide(float speed, uint8_t weapon, float scale) {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    game::CharacterState s;
+    s.weapon = weapon;
+    s.weaponDrawn = 1;
+    s.scale = scale;
+    s.pos = {0, w.ground.height(0, 0), 0};
+    s.velocity = {0, speed};
+    const float dt = 1.0f / 480;
+    mm::Pose pose;
+    Mat4 root;
+    std::vector<Mat4> world;
+    float worst = 0;
+    Vec3 planted{};
+    bool inStance = false;
+    for (int i = 0; i < 480 * 4; ++i) {
+        s.pos.z += speed * dt;
+        s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+        s.walkPhase = std::fmod(s.walkPhase + speed * dt / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
+        s.time = float(i) * dt;
+        game::stepAnimation(s, dt);
+        if (i < 480) continue;  // springs settle
+        anim.evaluate(s, w.ground, pose, root);
+        computeWorld(rig.skel, pose, root, world);
+        const Vec3 ankle = translation(world[size_t(rig.foot[0])]);
+        const float sf = game::actorStanceFraction(speed, game::heavyInHand(s));
+        const bool stance = s.walkPhase > 0.08f * sf && s.walkPhase < 0.92f * sf;
+        if (stance && !inStance) planted = ankle;
+        if (stance) worst = std::max(worst, length(Vec2{ankle.x - planted.x, ankle.z - planted.z}));
+        inStance = stance;
+    }
+    return worst;
+}
+}  // namespace
+
+TEST("Schrittlaenge passt zur Geschwindigkeit: Standfuss rutscht nicht (Kaempfer und Stadtbewohner)") {
+    for (float v : {1.0f, 1.9f, 3.0f, 4.2f, 5.5f, 6.6f, 8.5f})
+        for (uint8_t wpn : {uint8_t(game::Weapon::Sabre), uint8_t(game::Weapon::Hammer)}) {
+            const float slide = actorFootSlide(v, wpn, wpn == uint8_t(game::Weapon::Hammer) ? 1.1f : 1.0f);
+            if (slide >= 0.03f) std::printf("    %.1f m/s, Waffe %d: Fuss rutscht %.3f m\n", double(v), int(wpn), double(slide));
+            CHECK(slide < 0.03f);
+        }
+    // stride grows with speed, cadence too
+    CHECK(game::actorStanceTravel(6.6f) > game::actorStanceTravel(1.9f) * 0.75f);
+    CHECK(6.6f / game::actorStepLength(6.6f) > 1.9f / game::actorStepLength(1.9f));
+    // townsfolk: the sim's npcStepLength, the animator plants with the same value
+    AnimWorld w;
+    const auto& rig = game::humanoidRig();
+    for (float v : {1.0f, 1.4f, 3.0f}) {
+        game::NpcPoseInput in;
+        in.speed = v;
+        in.seed = 5;
+        in.ground = &w.ground;
+        mm::Pose pose;
+        Mat4 root;
+        std::vector<Mat4> world;
+        float worst = 0, z = 0, phase = 0;
+        Vec3 planted{};
+        bool inStance = false;
+        const float sf = 0.6f + (0.3f - 0.6f) * game::smoothRange(2.2f, 3.6f, v);
+        for (int i = 0; i < 480 * 3; ++i) {
+            const float dt = 1.0f / 480;
+            z += v * dt;
+            phase = std::fmod(phase + v * dt / (2.0f * game::npcStepLength(v)), 1.0f);
+            in.pos = {0, w.ground.height(0, z), z};
+            in.walkPhase = phase;
+            in.time = float(i) * dt;
+            game::evaluateNpcPose(in, pose, root);
+            computeWorld(rig.skel, pose, root, world);
+            const Vec3 ankle = translation(world[size_t(rig.foot[0])]);
+            const bool stance = phase > 0.08f * sf && phase < 0.92f * sf;
+            if (stance && !inStance) planted = ankle;
+            if (stance) worst = std::max(worst, length(Vec2{ankle.x - planted.x, ankle.z - planted.z}));
+            inStance = stance;
+        }
+        if (worst >= 0.03f) std::printf("    NPC %.1f m/s: Fuss rutscht %.3f m\n", double(v), double(worst));
+        CHECK(worst < 0.03f);
+    }
+}
+
+TEST("Kurvenlage: in der Linkskurve neigt sich der Koerper nach links, Bremsen schaukelt nach") {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    auto headX = [&](float yawRate) {
+        game::CharacterState s;
+        s.pos = {0, w.ground.height(0, 0), 0};
+        const float dt = 1.0f / 120;
+        for (int i = 0; i < 120; ++i) {
+            s.yaw += yawRate * dt;
+            s.velocity = Vec2{std::sin(s.yaw), std::cos(s.yaw)} * 4.2f;
+            s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
+            s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+            s.walkPhase = 0.25f;  // same leg phase in both runs
+            game::stepAnimation(s, dt);
+        }
+        mm::Pose pose;
+        Mat4 root;
+        anim.evaluate(s, w.ground, pose, root);
+        std::vector<Mat4> world;
+        computeWorld(rig.skel, pose, Mat4{}, world);  // root space: +X = left
+        return translation(world[size_t(rig.head)]).x;
+    };
+    CHECK(headX(1.5f) > headX(0.0f) + 0.03f);   // yaw increasing = turning left
+    CHECK(headX(-1.5f) < headX(0.0f) - 0.03f);
+    // braking: leans back, then the spring rocks forward past upright
+    game::CharacterState s;
+    s.pos = {0, w.ground.height(0, 0), 0};
+    const float dt = 1.0f / 120;
+    float minLean = 0, maxAfter = 0;
+    for (int i = 0; i < 240; ++i) {
+        const float target = i < 120 ? 4.2f : 0.0f;
+        s.velocity.y += (target - s.velocity.y) * (1.0f - std::exp(-dt * 10.0f));
+        game::stepAnimation(s, dt);
+        if (i >= 120) {
+            minLean = std::min(minLean, s.dyn.lean.y);
+            if (minLean < -0.05f) maxAfter = std::max(maxAfter, s.dyn.lean.y);
+        }
+    }
+    CHECK(minLean < -0.1f);
+    CHECK(maxAfter > 0.005f);
+}
+
+TEST("Schwere Waffe: tieferer Schwerpunkt im Schlag, breiterer Stand, Schritt nur im Stehen") {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    auto lowest = [&](game::Weapon wpn, float speed, float& leadFoot) {
+        game::CharacterState s;
+        s.weapon = uint8_t(wpn);
+        s.weaponDrawn = 1;
+        s.pos = {0, w.ground.height(0, 0), 0};
+        s.velocity = {0, speed};
+        s.action = game::Action::Attack1;
+        const float dt = 1.0f / 240;
+        float low = 1e9f;
+        leadFoot = -1e9f;
+        mm::Pose pose;
+        Mat4 root;
+        std::vector<Mat4> world;
+        for (float T = 0; T < game::actionDuration(game::Action::Attack1); T += dt) {
+            s.actionTime = T;
+            s.pos.z += speed * dt;
+            s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+            s.walkPhase = std::fmod(s.walkPhase + speed * dt / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
+            game::stepAnimation(s, dt);
+            anim.evaluate(s, w.ground, pose, root);
+            low = std::min(low, pose.rootOffset.y);
+            computeWorld(rig.skel, pose, Mat4{}, world);
+            leadFoot = std::max(leadFoot, translation(world[size_t(rig.foot[0])]).z);
+        }
+        return low;
+    };
+    float leadHammer, leadSabre, leadRun;
+    const float hammer = lowest(game::Weapon::Hammer, 0, leadHammer), sabre = lowest(game::Weapon::Sabre, 0, leadSabre);
+    CHECK(hammer < sabre - 0.04f);       // the hammer pulls the body down
+    CHECK(leadHammer > 0.15f);           // standing: a step into the swing
+    CHECK(leadHammer > leadSabre);
+    lowest(game::Weapon::Hammer, 6.6f, leadRun);
+    CHECK(leadRun < 0.75f);              // sprinting: the legs keep their stride (no extra lunge step)
+    // combat stance with a heavy weapon is wider than with a sabre
+    game::IdleInput a, b;
+    a.combat = b.combat = 1;
+    b.heavy = 1;
+    CHECK(game::idleLayer(b).footSide[0] > game::idleLayer(a).footSide[0]);
+    CHECK(game::idleLayer(b).crouch > game::idleLayer(a).crouch);
+}
