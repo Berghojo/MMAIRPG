@@ -68,6 +68,10 @@ add_library(mm_game_logic STATIC
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
+  game/sim/classes.cpp
+  game/sim/party.cpp
+  game/sim/skills.cpp
+  game/sim/bots.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")

@@ -17,7 +17,8 @@ struct HumanoidRig {
 };
 const HumanoidRig& humanoidRig();
 
-enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death };
+/** Cast: a quick one-arm gesture (shot, throw, heal, whistle) that leaves the legs free to keep moving. */
+enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast };
 
 /** Everything the animator needs to know about a character this frame. */
 struct CharacterState {
@@ -27,7 +28,6 @@ struct CharacterState {
     float walkPhase = 0;    // stride cycle [0,1)
     Action action = Action::None;
     float actionTime = 0;   // seconds since the action started
-    float blocking = 0;     // 0..1 guard blend
     float time = 0;
     float scale = 1;
 };
@@ -38,7 +38,7 @@ bool inHitWindow(Action a, float t);
 
 /**
  * Procedural humanoid animation: locomotion from foot targets (two-bone IK onto the real terrain,
- * pelvis drops for the lower foot), sword guard, three-hit combo, dodge roll, hit reaction, death.
+ * pelvis drops for the lower foot), sword guard, three-hit combo, skill cast, dodge roll, hit reaction, death.
  */
 class HumanoidAnimator {
 public:

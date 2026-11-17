@@ -1,0 +1,191 @@
+// Bot brains: a bot looks at the fight and produces the same Intent a player's input would. It never
+// fight on its own - WorldSim::applyIntent executes the intent like a player's (see world_sim.hpp). The only
+// direct act is the catch-up teleport when a bot is hopelessly stuck far behind the leader.
+#include <algorithm>
+#include <cmath>
+
+#include "game/sim/world_sim.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
+Vec2 flat(Vec3 p) { return {p.x, p.z}; }
+float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
+Vec2 norm(Vec2 v) {
+    const float l = length(v);
+    return l > 1e-4f ? v * (1.0f / l) : Vec2{0, 0};
+}
+/** Move intent towards `goal`: full speed far away, easing in, zero inside `slack`. */
+Vec2 toward(const Actor& a, Vec2 goal, float slack) {
+    const Vec2 d = goal - flat(a.anim.pos);
+    const float l = length(d);
+    if (l < slack) return {0, 0};
+    return d * (std::min(1.0f, 0.35f + (l - slack) * 0.5f) / l);
+}
+}  // namespace
+
+Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
+    Intent in;
+    const ClassDef& cd = classDef(a.cls);
+    const Actor& leader = actors_[0];
+    const Vec2 me = flat(a.anim.pos);
+    auto ready = [&](int slot) { return a.cooldown[size_t(slot)] <= 0 && a.pressure >= cd.skills[size_t(slot)].cost; };
+
+    // ---- the fight around the leader
+    Actor* nearest = nullptr;  // nearest enemy in the fight
+    Actor* loose = nullptr;    // tank: an enemy hitting someone else (big ones first)
+    Actor* tank = nullptr;
+    float dn = 1e9f, looseScore = 1e9f;
+    Vec2 enemyCentre{0, 0}, partyCentre{0, 0};
+    int enemies = 0, near = 0, members = 0;
+    for (Actor& o : actors_) {
+        if (!o.alive() || o.instance != a.instance) continue;
+        if (o.faction == a.faction) {
+            if (o.slot < 0) continue;
+            if (o.id != a.id && classDef(o.cls).role == PartyRole::Tank && !tank) tank = &o;
+            if (o.id != a.id) partyCentre = partyCentre + flat(o.anim.pos), ++members;
+            continue;
+        }
+        const bool fighting = o.engaged || o.target != 0 || !o.threat.empty();
+        if (!fighting || dist2d(o, leader) > 24.0f) continue;
+        ++enemies;
+        enemyCentre = enemyCentre + flat(o.anim.pos);
+        const float d = dist2d(a, o);
+        if (d < 4.5f) ++near;
+        if (d < dn) dn = d, nearest = &o;
+        if (o.target != a.id) {
+            const float s = d - (o.kind == EnemyKind::Boss ? 12.0f : o.kind == EnemyKind::Brute ? 6.0f : 0.0f);
+            if (s < looseScore) looseScore = s, loose = &o;
+        }
+    }
+    if (enemies) enemyCentre = enemyCentre * (1.0f / float(enemies));
+    partyCentre = members ? partyCentre * (1.0f / float(members)) : flat(leader.anim.pos);
+
+    // ---- danger first: walk (or roll) out of hostile telegraphs; skills below may still fire on the move
+    bool fleeing = false;
+    for (const Telegraph& t : telegraphs_) {
+        if (t.heal || t.from == a.faction || !t.contains(me)) continue;
+        Vec2 dir;
+        if (t.shape == Telegraph::Ring) dir = t.center - me;  // the safe spot is inside the ring
+        else if (t.shape == Telegraph::Cone) {
+            const Vec2 axis{std::sin(t.yaw), std::cos(t.yaw)}, side{-axis.y, axis.x};
+            dir = dot(me - t.center, side) >= 0 ? side : side * -1.0f;
+        } else {
+            dir = me - t.center;
+            if (length(dir) < 0.2f) dir = {std::sin(a.anim.yaw + 1.5f), std::cos(a.anim.yaw + 1.5f)};
+        }
+        in.move = norm(dir);
+        if (t.windup - t.time < 0.5f && a.stamina > 22) in.dodge = true;  // too late to walk: roll through
+        fleeing = true;
+        break;
+    }
+
+    // ---- focus: the tank's target, else the leader's, else the nearest enemy
+    Actor* focus = nullptr;
+    if (cd.role == PartyRole::Tank) focus = loose ? loose : nearest;
+    else {
+        for (int id : {tank ? tank->target : 0, leader.target})
+            if (Actor* t = id ? find(id) : nullptr; !focus && t && t->alive() && t->faction != a.faction && dist2d(*t, leader) < 24.0f) focus = t;
+        if (!focus) focus = nearest;
+    }
+    a.target = focus ? focus->id : 0;
+    in.target = a.target;
+    const float fd = focus ? dist2d(a, *focus) : 1e9f;
+
+    // ---- skills by role
+    if (cd.role == PartyRole::Healer) {
+        Actor* low = nullptr;
+        float k = 2;
+        int hurt = 0;
+        for (Actor& o : actors_)
+            if (o.faction == a.faction && o.slot >= 0 && o.alive() && o.instance == a.instance && dist2d(a, o) <= cd.skills[0].range) {
+                const float f = o.hp / o.maxHp;
+                hurt += f < 0.8f ? 1 : 0;
+                if (f < k) k = f, low = &o;
+            }
+        if (low && k < 0.35f && ready(2)) in.skill = 2, in.target = low->id;            // Notventil
+        else if (low && hurt >= 2 && ready(1)) in.skill = 1, in.target = low->id;      // Heilnebel
+        else if (low && k < 0.85f && ready(0)) in.skill = 0, in.target = low->id;      // Heiltinktur
+        else if (focus && fd < cd.skills[3].range && a.pressure > 55 && ready(3)) in.skill = 3;  // spare pressure: acid
+    } else if (focus) {
+        switch (a.cls) {
+            case ClassId::Bollwerk:
+                if (focus->target != a.id && focus->target != 0 && ready(0) && fd < cd.skills[0].range) in.skill = 0;  // taunt it off
+                else if ((a.hp < a.maxHp * 0.7f || focus->casting > 0) && ready(1) && fd < 8) in.skill = 1;          // steam shield
+                else if (near >= 2 && ready(3)) in.skill = 3;                                                        // vent for threat
+                else if (fd > 5 && fd < cd.skills[2].range && ready(2)) in.skill = 2;                               // ram in
+                break;
+            case ClassId::Klinge:
+                if (fd > 4.5f && fd < cd.skills[0].range && ready(0)) in.skill = 0;
+                else if (near >= 2 && ready(1)) in.skill = 1;
+                else if (fd < 2.6f && focus->fx.bleedTime <= 0 && ready(2)) in.skill = 2;
+                else if (fd < 3.0f && ready(3)) in.skill = 3;
+                break;
+            case ClassId::Schuetze: {
+                int clustered = 0;
+                for (const Actor& o : actors_)
+                    clustered += o.faction != a.faction && o.alive() && o.instance == a.instance && dist2d(o, *focus) < 3.5f ? 1 : 0;
+                if (dn < 3.5f && ready(3)) in.skill = 3;  // too close: jump back
+                else if (clustered >= 2 && fd < cd.skills[2].range && ready(2)) in.skill = 2;
+                else if (fd < 9.0f && ready(1)) in.skill = 1;
+                else if (fd < cd.skills[0].range && ready(0)) in.skill = 0;
+                break;
+            }
+            default: break;
+        }
+    }
+    if (fleeing) return in;
+
+    // ---- positioning
+    const Vec2 leaderPos = flat(leader.anim.pos);
+    if (focus) {
+        const Vec2 fp = flat(focus->anim.pos);
+        const float reach = 1.7f * focus->anim.scale;
+        Vec2 goal;
+        if (cd.role == PartyRole::Tank) {
+            // stand on the far side of the enemy: it turns its back (and its cleaves) away from the group
+            const Vec2 away = norm(fp - partyCentre);
+            goal = fp + (length(away) > 0 ? away : norm(me - fp)) * reach;
+        } else if (cd.role == PartyRole::Healer) {
+            const Vec2 anchor = tank && tank->alive() ? flat(tank->anim.pos) : leaderPos;
+            const Vec2 back = norm(anchor - (enemies ? enemyCentre : fp));
+            goal = anchor + (length(back) > 0 ? back : Vec2{0, -1}) * cd.preferredRange;
+        } else if (a.cls == ClassId::Schuetze) {
+            const Vec2 from = norm(me - fp);
+            goal = fp + (length(from) > 0 ? from : Vec2{0, -1}) * std::clamp(fd, 8.0f, cd.preferredRange);
+        } else {
+            // melee: flank the target from the side the tank isn't on
+            const Vec2 side = norm(me - fp);
+            goal = fp + (length(side) > 0 ? side : Vec2{1, 0}) * reach;
+        }
+        in.move = toward(a, goal, 0.5f);
+        if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
+            in.move = norm(fp - me) * 0.05f;  // creep in: keeps the bot turned towards its target
+        in.sprint = fd > 12.0f && a.stamina > 30;
+        // melee basic attack (everyone fights back when something reaches them)
+        const float facingErr = std::abs(angleDiff(a.anim.yaw, std::atan2(fp.x - me.x, fp.y - me.y)));
+        const bool melee = cd.role == PartyRole::Tank || a.cls == ClassId::Klinge || fd < 2.4f;
+        if (melee && fd < reach + 0.9f && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && a.anim.action == Action::None && a.stamina > 15)
+            in.attack = true;
+        return in;
+    }
+    // ---- no fight: follow the leader in formation (healer and gunner a little further back)
+    if (a.id == leader.id || !leader.alive()) return in;
+    const Vec2 fwd{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)}, right{fwd.y, -fwd.x};
+    const float side = (a.slot % 2 ? 1.0f : -1.0f) * (a.slot >= 3 ? 2.2f : 1.4f);
+    const float back = cd.role == PartyRole::Damage && a.cls == ClassId::Klinge ? 1.4f : cd.role == PartyRole::Tank ? 1.0f : 2.6f;
+    Vec2 goal = leaderPos - fwd * back + right * side;
+    if (!walkable(a, goal.x, goal.y)) goal = leaderPos - fwd * 1.0f;
+    const float dist = length(goal - me);
+    if (dist > 45.0f) {  // hopelessly stuck behind geometry: catch up
+        a.anim.pos = {goal.x, ground_.height(goal.x, goal.y), goal.y};
+        return in;
+    }
+    in.move = toward(a, goal, 0.6f);
+    in.sprint = dist > 9.0f;
+    return in;
+}
+
+}  // namespace game

@@ -63,6 +63,7 @@ float actionDuration(Action a) {
         case Action::Dodge: return 0.62f;
         case Action::Hit: return 0.38f;
         case Action::Death: return 1.2f;
+        case Action::Cast: return 0.42f;
         default: return 0;
     }
 }
@@ -164,14 +165,16 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             lShoulderOut = lerpf(lShoulderOut, 0.9f, t);
             rElbow = lElbow = 0.2f;
             break;
+        case Action::Cast: {  // off hand thrust forward (shot, throw, heal, whistle); legs keep their stride
+            const float k = track(t, {{0.0f, 0.0f}, {0.25f, 1.0f}, {0.7f, 1.0f}, {1.0f, 0.0f}});
+            lShoulderFwd = lerpf(lShoulderFwd, 1.45f, k);
+            lShoulderOut = lerpf(lShoulderOut, -0.15f, k);
+            lElbow = lerpf(lElbow, 0.15f, k);
+            chestYaw = 0.35f * k;
+            spinePitch += track(t, {{0.0f, 0.0f}, {0.3f, -0.08f}, {0.5f, 0.06f}, {1.0f, 0.0f}});
+            break;
+        }
         default: break;
-    }
-    // guard: raise the sword across the body
-    if (s.blocking > 0 && s.action == Action::None) {
-        rShoulderFwd = lerpf(rShoulderFwd, 1.3f, s.blocking);
-        rShoulderOut = lerpf(rShoulderOut, 0.6f, s.blocking);
-        rElbow = lerpf(rElbow, 1.5f, s.blocking);
-        rTwist = lerpf(rTwist, 1.4f, s.blocking);
     }
     const float breathe = std::sin(s.time * 1.9f) * 0.015f * (1 - moveK);
 

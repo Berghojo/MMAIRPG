@@ -166,6 +166,7 @@ struct DungeonFixture {
         layout = game::generateDungeon(hf, spawn, 7);
         sim->setDungeon(&layout);
         sim->spawnPlayer("Test", sim->findSpawn(0, 0));
+        sim->fillParty();  // like the client's default: four bots
     }
     void step(float seconds, game::PlayerInput in = {}) {
         for (int i = 0; i < int(seconds * 60); ++i) sim->update(1.0f / 60.0f, in);
@@ -312,10 +313,10 @@ TEST("Instanz: Lift startet den Lauf mit Gruppe, Meuten und Boss") {
     CHECK(run.active && run.sealed && !run.bossEngaged);
     int companions = 0, enemies = 0;
     for (const game::Actor& a : f.sim->actors()) {
-        if (a.faction == game::Faction::Player && a.role != game::Role::Hero) ++companions;
+        if (a.faction == game::Faction::Player && a.bot) ++companions;
         if (a.faction == game::Faction::Hostile) ++enemies;
     }
-    CHECK_EQ(companions, 3);
+    CHECK_EQ(companions, 4);
     CHECK(enemies > 6 && f.boss() != nullptr);
     // Undercity cast: automatons, ratfolk and gang thugs among the trash, no draugr left
     int looks[3] = {0, 0, 0};
@@ -1024,4 +1025,302 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
             CHECK(p.reachable(q.x, q.y) && !p.blocked(q.x, q.y, 1.0f));
         }
     }
+}
+
+// ---------------------------------------------------------------------------- classes, party, bots
+
+namespace {
+int countClass(const game::Party& p, game::ClassId c) {
+    int n = 0;
+    for (const game::PartySlot& s : p.slots) n += s.kind != game::PartySlot::Kind::Empty && s.cls == c ? 1 : 0;
+    return n;
+}
+game::Actor* firstHostile(game::WorldSim& sim, int pack) {
+    for (game::Actor& a : sim.actors())
+        if (a.faction == game::Faction::Hostile && a.alive() && (pack < -1 || a.pack == pack)) return &a;
+    return nullptr;
+}
+game::Actor* botOf(game::WorldSim& sim, game::ClassId c) {
+    for (game::Actor& a : sim.actors())
+        if (a.bot && a.cls == c) return &a;
+    return nullptr;
+}
+}  // namespace
+
+TEST("Klassen: vier Klassen mit je vier Faehigkeiten, Rollen und gueltigen Werten") {
+    using game::ClassId;
+    CHECK(game::classDef(ClassId::Bollwerk).role == game::PartyRole::Tank);
+    CHECK(game::classDef(ClassId::Feldscher).role == game::PartyRole::Healer);
+    CHECK(game::classDef(ClassId::Klinge).role == game::PartyRole::Damage);
+    CHECK(game::classDef(ClassId::Schuetze).role == game::PartyRole::Damage);
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const game::ClassDef& d = game::classDef(ClassId(c));
+        CHECK(d.maxHp > 0 && d.damage > 0 && d.threat >= 1);
+        for (const game::SkillDef& s : d.skills) {
+            CHECK(std::string(s.name).size() > 2);
+            CHECK(s.cooldown > 0 && s.cost >= 0 && s.cost <= game::MAX_PRESSURE);
+            CHECK(s.castTime <= 0.5f);  // fluid combat: nothing longer than half a second
+        }
+    }
+    CHECK(game::classDef(ClassId::Bollwerk).threat > 2 * game::classDef(ClassId::Klinge).threat);
+    game::ClassId out;
+    CHECK(game::parseClass("Schuetze", out) && out == ClassId::Schuetze);
+    CHECK(game::parseClass("bollwerk", out) && out == ClassId::Bollwerk);
+    CHECK(!game::parseClass("magier", out));
+}
+
+TEST("Gruppe: fillWithBots fuellt nach Rollenbedarf, deterministisch") {
+    using game::ClassId;
+    game::Party solo;
+    game::addPlayer(solo, 0, ClassId::Klinge);
+    CHECK_EQ(game::fillWithBots(solo, 7), 4);
+    CHECK_EQ(solo.members(), 5);
+    CHECK_EQ(solo.bots(), 4);
+    CHECK_EQ(solo.count(game::PartyRole::Tank), 1);
+    CHECK_EQ(solo.count(game::PartyRole::Healer), 1);
+    CHECK_EQ(solo.count(game::PartyRole::Damage), 3);  // the player + two bots
+    CHECK(solo.slots[1].cls == ClassId::Bollwerk && solo.slots[2].cls == ClassId::Feldscher);
+    CHECK_EQ(std::string(game::botProfile(solo.slots[1].roster).name), std::string("Konstanze"));
+    CHECK_EQ(std::string(game::botProfile(solo.slots[2].roster).name), std::string("Salbei"));
+    // a tank player gets no second tank
+    game::Party tank;
+    game::addPlayer(tank, 0, ClassId::Bollwerk);
+    game::fillWithBots(tank, 7);
+    CHECK_EQ(countClass(tank, ClassId::Bollwerk), 1);
+    CHECK_EQ(tank.count(game::PartyRole::Healer), 1);
+    CHECK_EQ(tank.count(game::PartyRole::Damage), 3);
+    // same seed, same group; partial fill and removal
+    for (uint32_t seed : {1u, 2u, 99u}) {
+        game::Party a, b;
+        game::addPlayer(a, 0, ClassId::Schuetze);
+        game::addPlayer(b, 0, ClassId::Schuetze);
+        game::fillWithBots(a, seed);
+        game::fillWithBots(b, seed);
+        for (int i = 0; i < game::PARTY_SIZE; ++i) CHECK(a.slots[size_t(i)].cls == b.slots[size_t(i)].cls && a.slots[size_t(i)].roster == b.slots[size_t(i)].roster);
+    }
+    game::Party three;
+    game::addPlayer(three, 0, ClassId::Feldscher);
+    CHECK_EQ(game::fillWithBots(three, 3, 3), 2);
+    CHECK_EQ(three.members(), 3);
+    CHECK_EQ(three.count(game::PartyRole::Tank), 1);
+    CHECK_EQ(three.count(game::PartyRole::Healer), 1);  // the player
+    CHECK(game::removeBot(three) != 0);
+    CHECK_EQ(three.members(), 2);
+    CHECK_EQ(game::removeBot(three) != 0, true);
+    CHECK_EQ(game::removeBot(three), 0);  // only the player is left
+}
+
+TEST("Gruppe: Bots in der Oberwelt folgen dem Spieler, entfernen und auffuellen") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Feldscher);
+    CHECK_EQ(f.sim->fillParty(), 4);
+    CHECK_EQ(int(f.sim->actors().size()), 5);
+    game::PlayerInput in;
+    in.move = {1, 0};
+    for (int i = 0; i < 60 * 4; ++i) f.sim->update(1.0f / 60, in);
+    const Vec3 p = f.sim->player().anim.pos;
+    for (const game::Actor& a : f.sim->actors()) {
+        CHECK(a.slot >= 0);
+        CHECK(length(Vec2{a.anim.pos.x - p.x, a.anim.pos.z - p.z}) < 7.0f);
+    }
+    CHECK(f.sim->removeBot());
+    CHECK_EQ(int(f.sim->actors().size()), 4);
+    CHECK_EQ(f.sim->fillParty(), 1);
+    CHECK_EQ(int(f.sim->actors().size()), 5);
+}
+
+TEST("Faehigkeiten: Abklingzeit verhindert erneutes Wirken, Dampfdruck wird verbraucht") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
+    game::Actor& p = f.sim->player();
+    const float pressure = p.pressure;
+    CHECK(f.sim->useSkill(p, 3, 0));  // Ueberdruck: self buff
+    CHECK(p.pressure < pressure);
+    CHECK(p.fx.powerTime > 0);
+    CHECK(!f.sim->useSkill(p, 3, 0));  // on cooldown
+    CHECK(!f.sim->useSkill(p, 2, 0));  // Saegezahn needs an enemy in reach: no cast, no cooldown
+    CHECK_NEAR(p.cooldown[2], 0, 1e-6);
+    for (int i = 0; i < 60 * 21; ++i) f.sim->update(1.0f / 60, {});
+    CHECK_NEAR(p.cooldown[3], 0, 1e-6);
+    game::PlayerInput in;
+    in.skill = 3;  // the same skill through the input path
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.cooldown[3] > 19.0f);
+}
+
+TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gleiches Ergebnis") {
+    // the same Schuetze shot once from the player's seat, once from a bot's seat
+    auto run = [](bool asBot) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), asBot ? game::ClassId::Bollwerk : game::ClassId::Schuetze);
+        if (asBot) {
+            // seat a Schuetze bot (fill a 5-group: two damage bots, one of them a Schuetze)
+            f.sim->fillParty();
+        }
+        game::Actor* shooter = asBot ? botOf(*f.sim, game::ClassId::Schuetze) : &f.sim->player();
+        CHECK(shooter != nullptr);
+        if (!shooter) return std::array<float, 4>{};
+        // a dummy enemy 8 m ahead (spawned through the camp spawner, then placed)
+        f.sim->enemyGroupsTarget = 1;
+        game::PlayerInput none;
+        f.sim->update(1.0f / 60, none);
+        f.sim->enemyGroupsTarget = 0;
+        shooter = asBot ? botOf(*f.sim, game::ClassId::Schuetze) : &f.sim->player();
+        game::Actor* e = firstHostile(*f.sim, -9);
+        CHECK(e != nullptr);
+        if (!e) return std::array<float, 4>{};
+        shooter->anim.yaw = 0;
+        shooter->anim.action = game::Action::None;
+        e->anim.pos = shooter->anim.pos + Vec3{0, 0, 8.0f};
+        e->hp = e->maxHp = 500;
+        const float hp0 = e->hp, pr0 = shooter->pressure;
+        game::Intent in;
+        in.skill = 0;
+        in.target = e->id;
+        f.sim->applyIntent(*shooter, in, 1.0f / 60);
+        const float cd = shooter->cooldown[0], used = pr0 - shooter->pressure;
+        const size_t bullets = f.sim->projectiles().size();
+        game::Intent idle;
+        for (int i = 0; i < 30; ++i) {
+            e->anim.pos = shooter->anim.pos + Vec3{0, 0, 8.0f};
+            e->attackCooldown = 100;
+            f.sim->applyIntent(*shooter, idle, 1.0f / 60);
+            f.sim->update(1.0f / 60, idle);  // moves the bullet (the bot also thinks: it is refreshed below)
+            shooter = asBot ? botOf(*f.sim, game::ClassId::Schuetze) : &f.sim->player();
+            e = f.sim->find(e->id);
+        }
+        return std::array<float, 4>{cd, used, float(bullets), hp0 - e->hp};
+    };
+    const auto player = run(false), bot = run(true);
+    CHECK_NEAR(player[0], bot[0], 1e-5);  // cooldown
+    CHECK_NEAR(player[1], bot[1], 1e-5);  // Dampfdruck
+    CHECK_EQ(player[2], 1.0f);            // one bullet
+    CHECK_EQ(bot[2], 1.0f);
+    CHECK(player[3] >= 20.0f && bot[3] >= 20.0f);  // the bullet landed
+}
+
+TEST("Bedrohung: Schaden erzeugt Bedrohung, Spott zwingt den Gegner auf den Verteidiger") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    game::Actor* e = firstHostile(*f.sim, 0);
+    CHECK(e != nullptr);
+    if (!e) return;
+    const int eid = e->id;
+    game::Actor* tank = botOf(*f.sim, game::ClassId::Bollwerk);
+    CHECK(tank != nullptr);
+    if (!tank) return;
+    const int tankId = tank->id, heroId = f.sim->player().id;
+    // the hero deals a lot of damage: the enemy wants the hero
+    e->threat.add(heroId, 500);
+    e->engaged = true;
+    tank->anim.pos = e->anim.pos + Vec3{3, 0, 0};
+    f.sim->player().anim.pos = e->anim.pos + Vec3{-3, 0, 0};
+    CHECK(f.sim->pickEnemyTarget(*e, 40)->id == heroId);
+    CHECK(f.sim->useSkill(*tank, 0, eid));  // Kesselpfeife
+    e = f.sim->find(eid);
+    CHECK(e->fx.tauntTime > 3.0f);
+    CHECK(f.sim->pickEnemyTarget(*e, 40)->id == tankId);
+    CHECK(e->threat.of(tankId) > e->threat.of(heroId));  // and keeps it once the taunt ends
+    e->fx.tauntTime = 0;
+    CHECK(f.sim->pickEnemyTarget(*e, 40)->id == tankId);
+    // the 10 % rule: a little more threat does not flip the target, a lot does
+    e->target = tankId;
+    e->threat.add(heroId, e->threat.of(tankId) - e->threat.of(heroId) + 5.0f);
+    CHECK(f.sim->pickEnemyTarget(*e, 40)->id == tankId);
+    e->threat.add(heroId, 400);
+    CHECK(f.sim->pickEnemyTarget(*e, 40)->id == heroId);
+}
+
+TEST("Bedrohung: der Bollwerk-Bot zieht Gegner per Spott vom Spieler ab") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    game::Actor* e = firstHostile(*f.sim, 0);
+    CHECK(e != nullptr);
+    if (!e) return;
+    const int eid = e->id, heroId = f.sim->player().id;
+    // the hero opens on the pack from range: the enemy goes for the hero
+    const Vec3 at = e->anim.pos;
+    f.sim->player().anim.pos = at + Vec3{0, 0, -6};
+    for (game::Actor& a : f.sim->actors())
+        if (a.bot) a.anim.pos = at + Vec3{0, 0, -8};
+    f.sim->find(eid)->threat.add(heroId, 60);
+    f.sim->find(eid)->engaged = true;
+    bool taunted = false;
+    for (int i = 0; i < 60 * 6 && !taunted; ++i) {
+        f.sim->player().hp = f.sim->player().maxHp;
+        f.step(1.0f / 60.0f);
+        e = f.sim->find(eid);
+        taunted = e && e->fx.tauntTime > 0;
+    }
+    CHECK(taunted);
+    CHECK(f.sim->pickEnemyTarget(*e, 40)->cls == game::ClassId::Bollwerk);
+}
+
+TEST("Heiler-Bot: ein Verbuendeter bei 30 % wird innerhalb von 2 s geheilt") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
+    f.sim->fillParty();
+    for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, {});
+    game::Actor& p = f.sim->player();
+    p.hp = p.maxHp * 0.3f;
+    p.regenDelay = 100;  // no natural regeneration: only the healer
+    bool healed = false;
+    for (int i = 0; i < 120; ++i) {
+        p.regenDelay = 100;
+        f.sim->update(1.0f / 60, {});
+        for (const game::CombatEvent& ev : f.sim->events())
+            if (ev.type == game::CombatEvent::Heal && ev.target == p.id) healed = true;
+    }
+    CHECK(healed);
+    CHECK(p.hp > p.maxHp * 0.6f);  // the emergency heal at < 35 %, then a tincture
+}
+
+TEST("Gruppe: Gegnerstaerke skaliert mit der Gruppengroesse") {
+    CHECK_NEAR(game::partyScale(1), 0.5, 1e-6);
+    CHECK_NEAR(game::partyScale(5), 1.0, 1e-6);
+    CHECK(game::partyScale(3) > game::partyScale(2));
+    DungeonFixture full;
+    full.sim->enterInstance();
+    CHECK_EQ(full.sim->run().partySize, 5);
+    const float hpFull = full.boss()->maxHp;
+    DungeonFixture solo;
+    while (solo.sim->removeBot()) {}
+    solo.sim->enterInstance();
+    CHECK_EQ(solo.sim->run().partySize, 1);
+    CHECK_NEAR(solo.boss()->maxHp, hpFull * 0.5f, 1.0);
+    CHECK_NEAR(solo.boss()->damageMul, full.boss()->damageMul * 0.5f, 1e-4);
+}
+
+TEST("Dungeon-Simulation: Gruppe aus Spieler und vier Bots raeumt die erste Meute") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    const Vec2 pack = f.layout.packs[0].pos;
+    int alive = 0;
+    float time = 0;
+    bool engaged = false;
+    for (int i = 0; i < 60 * 120; ++i) {
+        // the player walks to the first pack, then fights like a bot would (same brain, same intents)
+        game::Actor& p = f.sim->player();
+        game::Intent in;
+        if (!engaged) {
+            const Vec2 d = pack - Vec2{p.anim.pos.x, p.anim.pos.z};
+            in.move = length(d) > 0.5f ? d * (1.0f / length(d)) : Vec2{0, 0};
+        } else {
+            in = f.sim->botIntent(p, 1.0f / 60.0f);
+        }
+        f.sim->update(1.0f / 60.0f, in);
+        time += 1.0f / 60.0f;
+        alive = 0;
+        for (const game::Actor& a : f.sim->actors()) {
+            if (a.faction != game::Faction::Hostile || a.pack != 0) continue;
+            alive += a.alive() ? 1 : 0;
+            engaged = engaged || a.engaged;
+        }
+        if (engaged && alive == 0) break;
+    }
+    CHECK(engaged);
+    CHECK_EQ(alive, 0);
+    CHECK(time < 90.0f);
+    CHECK(f.sim->run().wipeTimer < 0);
+    CHECK_EQ(f.sim->run().deaths, 0);
 }

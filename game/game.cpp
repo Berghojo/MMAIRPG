@@ -156,12 +156,10 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
 }
 
 Archetype Game::archetypeOf(const Actor& a) {
-    switch (a.role) {
-        case Role::Vanguard: return Archetype::Vanguard;
-        case Role::Mender: return Archetype::Mender;
-        case Role::Striker: return Archetype::Striker;
-        case Role::Hero: return Archetype::Hero;
-        default: break;
+    if (a.faction == Faction::Player && a.slot >= 0) {  // party: players wear the hero, bots their companion look
+        if (!a.bot) return Archetype::Hero;
+        constexpr Archetype looks[] = {Archetype::Hero, Archetype::Vanguard, Archetype::Mender, Archetype::Striker};
+        return looks[size_t(std::clamp(a.look, 0, 3))];
     }
     if (a.kind == EnemyKind::Boss) return Archetype::Boss;
     if (a.kind == EnemyKind::Brute) return Archetype::Brute;
@@ -278,7 +276,6 @@ void Game::update(float dt) {
     pin.move = mv;
     pin.sprint = in.anyDown(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT);
     pin.attack = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) || in.wasPressed(GLFW_KEY_J);
-    pin.block = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT) || in.isDown(GLFW_KEY_K);
     pin.dodge = in.wasPressed(GLFW_KEY_SPACE);
     pin.interact = in.wasPressed(GLFW_KEY_E);
     if (debugCombat_) {
@@ -312,7 +309,7 @@ void Game::update(float dt) {
 void Game::spawnEffects() {
     for (const CombatEvent& e : sim_->events()) {
         if (e.type == CombatEvent::Swing) continue;
-        const bool blocked = e.type == CombatEvent::Blocked;
+        const bool blocked = false;
         const int n = blocked ? 26 : 16;
         for (int i = 0; i < n; ++i) {
             const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)), float(fx_.range(-1, 1))});
@@ -459,7 +456,7 @@ void Game::render(float dt) {
     renderer_->bones.clear();
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
-        if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.role == Role::Hero)) continue;
+        if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
         addCharacter(a, lookOf(a));
     }
     if (showcase_ >= 0) {
@@ -470,14 +467,16 @@ void Game::render(float dt) {
             if (!all && i != showcase_) continue;
             Actor a = p;
             a.id = 1000 + i;
-            a.role = i <= int(Archetype::Striker) ? std::array{Role::Hero, Role::Vanguard, Role::Mender, Role::Striker}[size_t(i)] : Role::None;
+            a.slot = i <= int(Archetype::Striker) ? 0 : -1;
+            a.bot = i > 0;
+            a.look = i <= int(Archetype::Striker) ? i : 0;
+            a.faction = a.slot >= 0 ? Faction::Player : Faction::Hostile;
             a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
             a.instance = i >= int(Archetype::Rustbot);
-            a.look = i == int(Archetype::Ganger) ? 1 : 0;
+            if (a.slot < 0) a.look = i == int(Archetype::Ganger) ? 1 : 0;
             a.anim.scale = 1;
             a.anim.velocity = {};
             a.anim.action = Action::None;
-            a.anim.blocking = 0;
             const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.95f : 0.0f;
             a.anim.pos = p.anim.pos + right * x;
             a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
@@ -650,10 +649,10 @@ void Game::drawInstanceHud(float s, int w, int h) {
     // ---- party frames (left)
     float py = float(h) * 0.38f;
     for (const Actor& a : sim_->actors()) {
-        if (a.faction != Faction::Player || !a.instance || a.role == Role::Hero) continue;
-        const char* role = a.role == Role::Vanguard ? "VORHUT" : a.role == Role::Mender ? "HEILERIN" : "KLINGE";
-        font_.draw(*batch_, fmt("%s · %s", a.name.c_str(), role), 14 * s, py, s, a.alive() ? text : dim);
-        bar(14 * s, py + 9 * s, 90 * s, 3 * s, a.hp / a.maxHp, a.role == Role::Mender ? packColor(70, 180, 100) : packColor(170, 40, 34),
+        if (a.faction != Faction::Player || !a.instance || a.slot < 0 || !a.bot) continue;
+        const bool healer = classDef(a.cls).role == PartyRole::Healer;
+        font_.draw(*batch_, fmt("%s · %s", a.name.c_str(), classDef(a.cls).name), 14 * s, py, s, a.alive() ? text : dim);
+        bar(14 * s, py + 9 * s, 90 * s, 3 * s, a.hp / a.maxHp, healer ? packColor(70, 180, 100) : packColor(170, 40, 34),
             packColor(30, 10, 10, 200));
         py += 19 * s;
     }
