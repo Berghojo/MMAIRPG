@@ -47,7 +47,7 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten) · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) ·
+LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) ·
 E Portal/Truhe · F3 Profiler · F1 HUD · F2 Qualitätsstufe · 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
 T Zeitraffer · Esc Ende
 
@@ -129,7 +129,8 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 
 **Animation & Gameplay**
 - Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
-  3er-Schwertcombo, Sprung (Bogen mit Schwerkraft, Fallen von Kanten), Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
+  3er-Schwertcombo im Laufen (weiches Zielen), Sprung (Bogen mit Schwerkraft, Fallen von Kanten),
+  Waffe im Kampf gezogen, sonst im Holster (Hüfte/Rücken), Federn für Gewichtsverlagerung, Landung und Treffer-Stopp, Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
 - Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Blocken (nur Vorhut-Begleiter),
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 

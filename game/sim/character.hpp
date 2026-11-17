@@ -19,6 +19,23 @@ const HumanoidRig& humanoidRig();
 
 enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death };
 
+/**
+ * Secondary-motion state of the procedural animation (springs), advanced by stepAnimation() once per
+ * sim step: deterministic from the sim state, cheap (a few dozen floats per actor).
+ */
+struct AnimDynamics {
+    static constexpr int POSE = 11;   // springed upper-body parameters (see character.cpp)
+    bool init = false;
+    std::array<float, POSE> pose{}, poseVel{};
+    mm::Vec2 lean, leanVel;           // x: roll into turns, y: pitch into acceleration (+ = forward)
+    mm::Vec2 lastVel;
+    float lastYaw = 0;
+    float land = 0, landVel = 0;      // landing compression (pelvis drop, m)
+    bool wasAirborne = false;
+    float lastVertVel = 0;
+    float look = 0;                   // head look-at weight
+};
+
 /** Everything the animator needs to know about a character this frame. */
 struct CharacterState {
     mm::Vec3 pos;
@@ -30,6 +47,12 @@ struct CharacterState {
     float blocking = 0;     // 0..1 guard blend
     bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
+    float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
+    int stowReach = 0;      // holster of the weapon (StowReach: 0 none, 1 hip, 2 back, 3 lower back), set by the renderer
+    float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
+    mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
+    float lookW = 0;
+    AnimDynamics dyn;
     float time = 0;
     float scale = 1;
 };
@@ -37,6 +60,10 @@ struct CharacterState {
 float actionDuration(Action a);
 /** Normalised [0,1] window in which an attack deals damage. */
 bool inHitWindow(Action a, float t);
+/** The weapon is in the hand (else in its holster): the hand reaches the holster at weaponDrawn 0.5. */
+inline bool weaponInHand(const CharacterState& s) { return s.weaponDrawn >= 0.5f; }
+/** Advances the animation springs (momentum lean, pose transitions, landing, look-at) by one sim step. */
+void stepAnimation(CharacterState& s, float dt);
 
 /**
  * Procedural humanoid animation: locomotion from foot targets (two-bone IK onto the real terrain,

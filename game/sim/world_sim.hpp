@@ -49,6 +49,10 @@ struct Actor {
     int abilityStep = 0;
     int phase = 1;
     float casting = 0;            // seconds left of a telegraph wind-up (stands still)
+    // weapon stance
+    float combatTime = 99;        // seconds since the last combat activity; the weapon is stowed after 6 s
+    bool holstered = false;       // player stowed it by hand (Z): aggro alone does not draw it again
+    float hitStop = 0;            // seconds of hit-stop left (action time runs slowly, the blow "connects")
 
     bool alive() const { return hp > 0; }
 };
@@ -60,6 +64,7 @@ struct PlayerInput {
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame
     bool jump = false;    // pressed this frame
+    bool toggleWeapon = false;  // pressed this frame: draw / stow the weapon
     bool interact = false;  // pressed this frame (portal, loot chest)
 };
 
@@ -156,6 +161,8 @@ private:
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
+    /** Combat state, weapon draw/stow, head look-at and animation springs of every actor. */
+    void updateStances(float dt);
     // instance
     void updateInstance(float dt, const PlayerInput& in);
     void thinkEnemy(Actor& a, float dt);

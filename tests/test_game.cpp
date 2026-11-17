@@ -780,3 +780,120 @@ TEST("Kampf: weiches Ziel dreht zum Gegner im Kegel, ignoriert Gegner ausserhalb
         else CHECK_NEAR(p.anim.yaw, ang, 0.1);
     }
 }
+
+// ---------------------------------------------------------------------------- weapon stance, animation dynamics
+
+TEST("Waffe: Angriff aus dem Holster zieht und schlaegt in einem Fluss") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    f.sim->update(1.0f / 60, {});
+    CHECK(!game::weaponInHand(p.anim));  // nobody around: stowed
+    game::PlayerInput in;
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Attack1);  // no separate draw action
+    in = {};
+    int frames = 0;
+    while (!game::weaponInHand(p.anim) && frames < 60) f.sim->update(1.0f / 60, in), ++frames;
+    CHECK(p.anim.action == game::Action::Attack1);
+    // in the hand before the damage window opens (t = 0.3 of 0.62 s)
+    CHECK(p.anim.actionTime < 0.3f * game::actionDuration(game::Action::Attack1));
+}
+
+TEST("Waffe: nach 6 s ohne Kampf weggesteckt, Z zieht und steckt von Hand") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    for (int i = 0; i < 60 * 5; ++i) f.sim->update(1.0f / 60, in);  // 5 s
+    CHECK_EQ(p.anim.weaponDrawn, 1.0f);
+    for (int i = 0; i < 60 * 3; ++i) f.sim->update(1.0f / 60, in);  // 8 s: past the timeout and the stow motion
+    CHECK_EQ(p.anim.weaponDrawn, 0.0f);
+    in.toggleWeapon = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+    CHECK_EQ(p.anim.weaponDrawn, 1.0f);
+    in.toggleWeapon = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+    CHECK_EQ(p.anim.weaponDrawn, 0.0f);
+}
+
+TEST("Waffe: Gegner in der Naehe ziehen, Treffer ziehen trotz Holster") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    CHECK(f.sim->actors().size() > 1);
+    game::Actor& p = f.sim->player();
+    auto& e = f.sim->actors()[1];
+    for (int i = 0; i < 40; ++i) {
+        e.anim.pos = p.anim.pos + Vec3{0, 0, 6.0f};  // chases the player: aggro within 15 m
+        e.attackCooldown = 100;
+        f.sim->update(1.0f / 60, {});
+    }
+    CHECK(game::weaponInHand(p.anim));
+    CHECK(game::weaponInHand(e.anim));
+}
+
+TEST("Waffe: Holster-Sockel je Waffentyp, ausserhalb der Koerpermitte") {
+    for (int sp = 0; sp < int(game::Species::Count); ++sp)
+        for (int w = 1; w < int(game::Weapon::Count); ++w) {
+            game::Appearance a = game::presetAppearance(game::Species(sp), 0);
+            a.styles[size_t(game::StyleCategory::Weapon)] = uint8_t(w);
+            a.styles[size_t(game::StyleCategory::Offhand)] = uint8_t(w == 1 ? int(game::Offhand::RiotShield) : 0);
+            const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+            const auto& rig = game::humanoidRig();
+            const Vec3 pelvis = m.inverseBind[size_t(rig.pelvis)].inverse().transformPoint({0, 0, 0});
+            const Vec3 chest = m.inverseBind[size_t(rig.chest)].inverse().transformPoint({0, 0, 0});
+            int weapons = 0;
+            for (const game::RigidPart& part : m.rigid) {
+                if (part.bone != rig.hand[1] && part.bone != rig.foreArm[0] && part.bone != rig.hand[0]) continue;
+                CHECK(part.stowBone >= 0);  // every weapon part has a holster
+                if (part.stowBone < 0) continue;
+                ++weapons;
+                Vec3 c{0, 0, 0};
+                for (const MeshVertex& v : part.mesh.vertices) c += Vec3{v.px, v.py, v.pz};
+                c = c / float(std::max<size_t>(1, part.mesh.vertices.size()));
+                const Vec3 at = (m.inverseBind[size_t(part.stowBone)].inverse() * part.stowLocal).transformPoint(c);
+                switch (part.reach) {
+                    case game::StowReach::Hip: CHECK(at.x > pelvis.x + 0.1f); break;  // left hip, outside the leg
+                    case game::StowReach::Back: CHECK(at.z < chest.z - 0.06f); break;
+                    case game::StowReach::LowBack: CHECK(at.z < pelvis.z - 0.04f); break;
+                    default: CHECK(false);
+                }
+                CHECK(at.y > pelvis.y - 0.6f && at.y < chest.y + 0.9f);
+            }
+            CHECK(weapons > 0);
+        }
+}
+
+TEST("Animation: Federn deterministisch, Landung staucht, Vorlage beim Anlaufen") {
+    auto run = [] {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.move = {0, 1};
+        float lean = 0, land = 0;
+        for (int i = 0; i < 12; ++i) f.sim->update(1.0f / 60, in), lean = std::max(lean, p.anim.dyn.lean.y);
+        in.jump = true;
+        f.sim->update(1.0f / 60, in);
+        in.jump = false;
+        for (int i = 0; i < 60; ++i) f.sim->update(1.0f / 60, in), land = std::min(land, p.anim.dyn.land);
+        return std::array<float, 3>{lean, land, p.anim.dyn.pose[3]};
+    };
+    const auto a = run(), b = run();
+    CHECK(a[0] > 0.05f);   // leans forward into the acceleration
+    CHECK(a[1] < -0.05f);  // pelvis drops on landing
+    CHECK_EQ(a[0], b[0]);
+    CHECK_EQ(a[1], b[1]);
+    CHECK_EQ(a[2], b[2]);
+}

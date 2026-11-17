@@ -41,7 +41,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
-auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · kein Blocken ·
+auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken · kein Blocken ·
 E Portal/Truhe · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) ·
 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 

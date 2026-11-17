@@ -57,11 +57,14 @@ private:
         mm::MeshHandle mesh;
         mm::Mat4 local;
         int slot;  // material slot
+        int stowBone = -1;  // weapons: holster transform while stowed
+        mm::Mat4 stowLocal;
     };
     /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
     struct Model {
         std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
         std::vector<Part> rigid;
+        StowReach reach = StowReach::None;  // holster of the main weapon (draw animation)
         mm::Skeleton skel;                  // the archetype's fitted humanoid skeleton
         std::vector<mm::Mat4> inverseBind;
     };
@@ -118,6 +121,7 @@ private:
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
     mm::Vec3 camFocus_;
+    float shake_ = 0;  // camera shake on big hits (decays)
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
     float fpsSmooth_ = 0;

@@ -12,7 +12,9 @@ constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 // jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
 constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f, JUMP_STAMINA = 8.0f;
-constexpr float AIR_CONTROL = 0.2f;  // share of the ground steering left while airborne
+constexpr float AIR_CONTROL = 0.2f;
+constexpr float WEAPON_STOW_AFTER = 6.0f;  // s without combat
+constexpr float AGGRO_RANGE = 15.0f;  // share of the ground steering left while airborne
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
 /** Past a swing's damage window (see inHitWindow): a dodge or jump may cancel the rest. */
 bool inRecovery(const CharacterState& s) {
@@ -190,6 +192,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         }
     } else {
         startAction(target, Action::Hit);
+        target.anim.hitDir = angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y));
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
@@ -198,7 +201,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
 void WorldSim::updateCombat(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
-    s.actionTime += dt;
+    s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
     const float dur = actionDuration(s.action);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
@@ -214,6 +217,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
             if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
             if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > 1.25f) continue;
             a.hitThisSwing.push_back(o.id);
+            a.hitStop = o.hitStop = 0.045f;  // ~3 frames, attacker and target only (deterministic)
             damage(a, o, dmg);
         }
     }
@@ -302,7 +306,8 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (in.attack && !s.airborne) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionDuration(s.action);
         if (p.stamina > 4 && (s.action == Action::None || (s.action == Action::Dodge && t > 0.75f))) {
-            p.combo = 1;  // also straight out of the last quarter of a roll
+            p.combo = 1;  // also straight out of the last quarter of a roll; a stowed weapon is drawn on the way
+            p.holstered = false;
             startAction(p, Action::Attack1);
         } else if (isAttack(s.action) && t > 0.35f) {
             p.queuedAttack = true;  // combo window
@@ -321,6 +326,11 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         s.vertVel = JUMP_SPEED;
         p.stamina -= JUMP_STAMINA;
         p.staminaDelay = 0.5f;
+    }
+    if (in.toggleWeapon) {
+        const bool drawn = !p.holstered && p.combatTime < WEAPON_STOW_AFTER;
+        p.holstered = drawn;
+        if (!drawn) p.combatTime = 0;
     }
     s.blocking = 0;  // the player has no block: defence is dodging, jumping and footwork
     Vec2 desired = in.move;
@@ -398,6 +408,41 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
     return false;
 }
 
+void WorldSim::updateStances(float dt) {
+    // an enemy is aggroed when it chases / circles the player or its dungeon pack is engaged
+    auto aggro = [](const Actor& e) {
+        return e.faction == Faction::Draugr && e.alive() && (e.ai == Actor::Ai::Chase || e.ai == Actor::Ai::Strafe || e.engaged || e.casting > 0);
+    };
+    for (Actor& a : actors_) {
+        CharacterState& s = a.anim;
+        s.lookW = 0;
+        if (a.alive()) {
+            bool combat = isAttack(s.action) || s.action == Action::Hit || aggro(a);
+            if (s.action == Action::Hit) a.holstered = false;
+            // nearest foe: head look-at; for the player's side an aggroed foe nearby means combat
+            float best = 12.0f;
+            for (const Actor& o : actors_) {
+                if (o.faction == a.faction || !o.alive()) continue;
+                const float dist = length(Vec2{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z});
+                if (a.faction == Faction::Player && dist < AGGRO_RANGE && aggro(o)) combat = true;
+                if (dist < best) {
+                    best = dist;
+                    s.lookAt = o.anim.pos + Vec3{0, 1.5f * o.anim.scale, 0};
+                    s.lookW = 1;
+                }
+            }
+            a.combatTime = combat ? 0.0f : a.combatTime + dt;
+            // draw when in combat (fast when a swing is already under way: one flow into the attack), stow
+            // after WEAPON_STOW_AFTER s of peace or by hand
+            const bool armed = !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
+            const float rate = isAttack(s.action) ? 1.0f / 0.2f : 1.0f / 0.45f;
+            s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
+        }
+        a.hitStop = std::max(0.0f, a.hitStop - dt);
+        stepAnimation(s, dt);
+    }
+}
+
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
@@ -447,6 +492,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             updateCombat(e, dt);
         }
     }
+    updateStances(dt);
     // separation between actors
     for (size_t i = 0; i < actors_.size(); ++i)
         for (size_t j = i + 1; j < actors_.size(); ++j) {
