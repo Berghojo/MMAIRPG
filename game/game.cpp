@@ -169,15 +169,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
 
 void Game::update(float dt) {
     Input& in = window_.input();
-    if (in.wasPressed(GLFW_KEY_ESCAPE)) {
-        if (window_.mouseCaptured()) window_.captureMouse(false);
-        else window_.close();
-    }
-    if (in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) && !window_.mouseCaptured()) {
-        window_.captureMouse(true);
-        in.endFrame();
-        return;
-    }
+    if (in.wasPressed(GLFW_KEY_ESCAPE) && !window_.mouseCaptured()) window_.close();  // ignored while looking around (RMB)
     if (in.wasPressed(GLFW_KEY_F1)) hudVisible_ = !hudVisible_;
     if (in.wasPressed(GLFW_KEY_F3)) profiler_ = !profiler_;
     if (in.wasPressed(GLFW_KEY_F2)) {  // cycle quality presets (textures keep their load-time resolution)
@@ -195,13 +187,17 @@ void Game::update(float dt) {
     if (in.wasPressed(GLFW_KEY_T)) timeScale_ = timeScale_ == 1 ? 120 : 1;
     hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
 
-    // mouse look
+    // mouse look while the right button is held (MMO style): the cursor is hidden and locked meanwhile and
+    // reappears where it was. Only motion that happened while captured turns the camera, so neither the
+    // capture nor the release frame snaps it (captureMouse also drops the pending delta).
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (window_.mouseCaptured()) {
         camYaw_ -= float(mdx) * 0.0032f;
         camPitch_ = std::clamp(camPitch_ + float(mdy) * 0.0028f, -0.5f, 1.25f);
     }
+    const bool look = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT);
+    if (look != window_.mouseCaptured()) window_.captureMouse(look);
     if (in.isDown(GLFW_KEY_LEFT)) camYaw_ += dt * 2;
     if (in.isDown(GLFW_KEY_RIGHT)) camYaw_ -= dt * 2;
     camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, 10.0f);
@@ -219,8 +215,8 @@ void Game::update(float dt) {
     pin.move = mv;
     pin.sprint = in.anyDown(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT);
     pin.attack = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) || in.wasPressed(GLFW_KEY_J);
-    pin.block = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT) || in.isDown(GLFW_KEY_K);
-    pin.dodge = in.wasPressed(GLFW_KEY_SPACE);
+    pin.dodge = in.wasPressed(GLFW_KEY_V);
+    pin.jump = in.wasPressed(GLFW_KEY_SPACE);
     pin.interact = in.wasPressed(GLFW_KEY_E);
     if (debugCombat_) {
         ++frame_;
@@ -574,7 +570,7 @@ void Game::drawHud(int w, int h) {
         }
         if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
         if (!window_.mouseCaptured())
-            font_.draw(*batch_, "KLICKEN ZUM SPIELEN · WASD LAUFEN · MAUS KAMERA · LMB ANGRIFF · RMB BLOCK · LEERTASTE AUSWEICHEN · SHIFT SPRINT · F3 PROFILER",
+            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · LEERTASTE SPRINGEN · V AUSWEICHEN · SHIFT SPRINT · F3 PROFILER",
                        float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
     }
     if (profiler_) {

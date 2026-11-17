@@ -58,7 +58,7 @@ struct PlayerInput {
     bool sprint = false;
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame
-    bool block = false;   // held
+    bool jump = false;    // pressed this frame
     bool interact = false;  // pressed this frame (portal, loot chest)
 };
 

@@ -10,6 +10,19 @@ namespace {
 constexpr float WALK = 1.9f, RUN = 4.2f, SPRINT = 6.6f;
 constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
+// jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
+constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f, JUMP_STAMINA = 8.0f;
+constexpr float AIR_CONTROL = 0.2f;  // share of the ground steering left while airborne
+/** Ballistic step from height fromY; lands (and clears the airborne state) when it reaches the ground. */
+void fall(CharacterState& s, float fromY, float groundY, float dt) {
+    s.pos.y = fromY + s.vertVel * dt - 0.5f * GRAVITY * dt * dt;
+    s.vertVel -= GRAVITY * dt;
+    if (s.pos.y > groundY) return;
+    s.pos.y = groundY;
+    if (s.vertVel > 0) return;  // still rising along an uphill slope
+    s.airborne = false;
+    s.vertVel = 0;
+}
 const char* DRAUGR_NAMES[] = {"Draugr", "Draugr-Krieger", "Grabwaechter", "Draugr-Hauptmann"};
 }  // namespace
 
@@ -282,7 +295,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     CharacterState& s = p.anim;
     const bool busy = s.action != Action::None;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
-    if (in.attack) {
+    if (in.attack && !s.airborne) {
         if (!busy && p.stamina > 4) {
             p.combo = 1;
             startAction(p, Action::Attack1);
@@ -290,12 +303,18 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             p.queuedAttack = true;  // combo window
         }
     }
-    if (in.dodge && p.stamina > 10 && (s.action == Action::None || (attacking && s.actionTime / actionDuration(s.action) > 0.55f))) {
+    if (in.dodge && !s.airborne && p.stamina > 10 && (s.action == Action::None || (attacking && s.actionTime / actionDuration(s.action) > 0.55f))) {
         if (length(in.move) > 0.1f) s.yaw = std::atan2(in.move.x, in.move.y);
         p.queuedAttack = false;
         startAction(p, Action::Dodge);
     }
-    s.blocking += ((in.block && s.action == Action::None ? 1.0f : 0.0f) - s.blocking) * (1.0f - std::exp(-dt * 14.0f));
+    if (in.jump && !s.airborne && s.action == Action::None && p.stamina >= JUMP_STAMINA) {
+        s.airborne = true;
+        s.vertVel = JUMP_SPEED;
+        p.stamina -= JUMP_STAMINA;
+        p.staminaDelay = 0.5f;
+    }
+    s.blocking = 0;  // the player has no block: defence is dodging, jumping and footwork
     Vec2 desired = in.move;
     float maxSpeed = in.sprint && p.stamina > 1 ? SPRINT : RUN;
     if (in.sprint && length(in.move) > 0.1f && s.action == Action::None) {
@@ -303,7 +322,6 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.staminaDelay = 0.4f;
     }
     bool turn = true;
-    if (s.blocking > 0.3f) maxSpeed = WALK * 0.7f;
     if (attacking) {
         const float t = s.actionTime / actionDuration(s.action);
         // small lunge into the swing; allow re-aiming early in the wind-up
@@ -314,7 +332,18 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     } else {
         busyMove(p, desired, maxSpeed, turn);
     }
+    // ---- airborne: keep the horizontal momentum with a little steering, height follows the jump arc
+    // instead of moveActor's ground snap; running off a ledge (drop steeper than any walkable slope) falls
+    if (s.airborne) {
+        const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * AIR_CONTROL;
+        maxSpeed = length(target);
+        desired = maxSpeed > 1e-4f ? target * (1.0f / maxSpeed) : Vec2{0, 0};
+        turn = false;
+    }
+    const float y0 = s.pos.y;
     moveActor(p, desired, maxSpeed, dt, turn);
+    if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
+    if (s.airborne) fall(s, y0, s.pos.y, dt);
     updateCombat(p, dt);
 }
 
@@ -351,6 +380,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         if (!a.alive()) {
             a.deadTime += dt;
             if (a.anim.action == Action::Death) a.anim.actionTime = std::min(a.anim.actionTime + dt, actionDuration(Action::Death));
+            if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z), dt);  // died mid-jump
             continue;
         }
         if (a.staminaDelay > 0) a.staminaDelay -= dt;
@@ -378,6 +408,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             p.hp = p.maxHp;
             p.stamina = p.maxStamina;
             p.anim.action = Action::None;
+            p.anim.airborne = false;
             p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
         }
         // ---- enemies

@@ -28,6 +28,8 @@ struct CharacterState {
     Action action = Action::None;
     float actionTime = 0;   // seconds since the action started
     float blocking = 0;     // 0..1 guard blend
+    bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
+    float vertVel = 0;      // vertical m/s while airborne (+ = up)
     float time = 0;
     float scale = 1;
 };

@@ -46,9 +46,10 @@ ctest --test-dir build --output-on-failure
 Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1). Getestet mit GCC 13 und
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
-**Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Portal/Truhe · F3 Profiler · F1 HUD · F2 Qualitätsstufe ·
-1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · Esc Maus frei / Ende
+**Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten) · Mausrad Zoom ·
+LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) ·
+E Portal/Truhe · F3 Profiler · F1 HUD · F2 Qualitätsstufe · 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
+T Zeitraffer · Esc Ende
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
 Hochskalierung, Zahl/Größe der Schattenkaskaden, Vegetations-LOD und -Schatten (LOD1), Gras-Dichte,
@@ -128,8 +129,8 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 
 **Animation & Gameplay**
 - Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
-  3er-Schwertcombo, Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
-- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Blocken,
+  3er-Schwertcombo, Sprung (Bogen mit Schwerkraft, Fallen von Kanten), Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
+- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Blocken (nur Vorhut-Begleiter),
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
 ## Code-Struktur

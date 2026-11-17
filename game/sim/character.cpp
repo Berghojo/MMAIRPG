@@ -77,7 +77,9 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const HumanoidRig& r = humanoidRig();
     p = Pose(r.skel.size());
     const float speed = length(s.velocity);
-    const float moveK = smooth(0.1f, 1.2f, speed);
+    // airborne (jump or fall): tucked legs instead of the stride; a roll or death keeps its own legs
+    const bool jump = s.airborne && s.action != Action::Dodge && s.action != Action::Death;
+    const float moveK = jump ? 0.0f : smooth(0.1f, 1.2f, speed);
     const float runK = smooth(2.5f, 5.0f, speed);
     const float ph = s.walkPhase * 2 * PI;
     const float dur = actionDuration(s.action);
@@ -166,6 +168,17 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             break;
         default: break;
     }
+    // jump: knees pull up towards the apex and stretch again for the landing, free arm lifts for balance
+    float tuck = 0;
+    if (jump) {
+        tuck = 1.0f - 0.45f * std::clamp(std::abs(s.vertVel) / 7.0f, 0.0f, 1.0f);
+        pelvisDrop = -0.04f * tuck;  // no terrain under the feet to sink towards
+        spinePitch += 0.1f * tuck;
+        lShoulderFwd = lerpf(lShoulderFwd, 0.75f, 0.8f);
+        lShoulderOut = 0.55f;
+        lElbow = 0.9f;
+        if (s.action == Action::None) rShoulderOut -= 0.3f, rShoulderFwd += 0.25f;
+    }
     // guard: raise the sword across the body
     if (s.blocking > 0 && s.action == Action::None) {
         rShoulderFwd = lerpf(rShoulderFwd, 1.3f, s.blocking);
@@ -189,11 +202,14 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     p.rotation[size_t(r.foreArm[1])] = fwd(rElbow);
     p.rotation[size_t(r.hand[1])] = fwd(-0.35f);
 
-    // legs via IK (in the pelvis-yaw-free leg plane); skip IK while rolling / dead
-    const bool ik = s.action != Action::Dodge && s.action != Action::Death;
+    // legs via IK (in the pelvis-yaw-free leg plane); skip IK while rolling / dead / airborne
+    const bool ik = s.action != Action::Dodge && s.action != Action::Death && !jump;
     for (int side = 0; side < 2; ++side) {
         float hipA, knee;
-        if (ik) {
+        if (jump) {  // left leg leads higher
+            hipA = 0.15f + (side == 0 ? 0.85f : 0.45f) * tuck;
+            knee = 0.25f + (side == 0 ? 1.35f : 0.95f) * tuck;
+        } else if (ik) {
             const float down = r.hipHeight + pelvisDrop - (footGround[side] + footLift[side]) - 0.08f;
             twoBoneIK(r.thighLen, r.shinLen, {footFwd[side], down}, hipA, knee);
             hipA -= spinePitch * 0.15f;
