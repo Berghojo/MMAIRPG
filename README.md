@@ -190,6 +190,13 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
   Schwerpunkt tiefer, breiter Stand, Nachziehen, Hubbewegung beim Ziehen, langsamerer Schritt. Nebenhand:
   Turmschild vorn und oben auch beim Schlagen (Saebel tief, Ladung schwer), zweites Hackmesser schlaegt im
   Wechsel, Laternenstab aufrecht in einer Hand (Anlehnen im Stand), Gewehrzeile (`RIFLE_PROFILE`) vorbereitet.
+- **Klassen-Angriffe** (`upperTarget`, Schlag nach Stil + Schritt statt nach Action; Dauer aus
+  `attackStepDuration`, Treffer der Animation (`animStrikeTime`) immer mitten im aktiven Fenster): Bollwerk Hiebe
+  um bzw. ueber die Schildkante, Schildstoss mit Schulter und Ausfallschritt (der Ansturm beginnt im Ausholen);
+  Feldscher flaches Fegen mit dem Stab, dann Stoss mit dem Laternenende; Klinge Hackmesser links/rechts/links, dann
+  Kreuzhieb (ueber dem Kopf gekreuzt, nach aussen und unten auseinander); Schuetze Gewehr an der Schulter (Wange am
+  Schaft, Nebenhand am Vorderschaft, auch im Laufen), Rueckstoss je Schuss, beim Dampfablassen Gewehr gesenkt und
+  gekippt, die freie Hand faechelt. Die Gewehrhaltung haengt vorerst am Angriffsstil, nicht an der Waffe.
 - Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichsprints), Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 

@@ -62,6 +62,17 @@ float actionDuration(Action a) {
     }
 }
 
+namespace {
+bool classSwing(const CharacterState& s) {
+    const bool swing = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
+    return swing && s.attackStyle != AttackStyle::Sword;
+}
+}  // namespace
+
+float animActionLength(const CharacterState& s) {
+    return classSwing(s) ? attackStepDuration(s.attackStyle, s.attackStep) : actionDuration(s.action);
+}
+
 bool inHitWindow(Action a, float t) {
     if (a == Action::Attack1 || a == Action::Attack2) return t > 0.3f && t < 0.5f;
     if (a == Action::Attack3) return t > 0.42f && t < 0.58f;
@@ -177,7 +188,7 @@ DashFeet dashFeet(Vec2 dodgeDir, float t, float H, Species sp) {
 /** Swing weight: the attack layer blends in and out over 0.08 s (a combo passes the guard between swings). */
 float swingWeight(const CharacterState& s) {
     if (!isSwing(s.action)) return 0;
-    const float dur = actionDuration(s.action);
+    const float dur = animActionLength(s);
     return smooth(0.0f, 0.08f, s.actionTime) * (1.0f - smooth(dur - 0.08f, dur, s.actionTime));
 }
 
@@ -192,6 +203,56 @@ SwingKeys swingKeys(Action a, float heavy) {
     if (a == Action::Attack3) return {lerpf(0.36f, 0.4f, heavy), lerpf(0.5f, 0.54f, heavy), lerpf(0.68f, 0.84f, heavy)};
     return {lerpf(0.26f, 0.31f, heavy), lerpf(0.4f, 0.45f, heavy), lerpf(0.56f, 0.76f, heavy)};
 }
+/**
+ * Swing keys of a party attack from its step timing (classes.cpp): the wind-up peaks as the active window opens,
+ * the strike lands in its middle and the follow-through ends early in the recovery. Sword: the classic keys.
+ */
+SwingKeys swingKeysOf(const CharacterState& s, float heavy) {
+    if (!classSwing(s)) return swingKeys(s.action, heavy);
+    const AttackStep& st = basicAttack(s.attackStyle).step[std::min<size_t>(s.attackStep, 3)];
+    const float dur = std::max(st.duration(), 1e-3f);
+    return {st.windup / dur, (st.windup + 0.5f * st.active) / dur, (st.windup + st.active + 0.4f * st.recovery) / dur};
+}
+
+/** The animated strike of an attack: the action for the Sword combo, style + step for the party classes. */
+enum class Strike { Forehand, Backhand, Overhead, ShieldBash, StaffSweep, LanternThrust, CrossSlash, RifleShot, RifleVent };
+struct StrikeSel {
+    Strike kind = Strike::Forehand;
+    bool mirror = false;  // swung by the off hand (dual blades): the right-arm swing, mirrored
+};
+StrikeSel strikeOf(const CharacterState& s) {
+    const int step = s.attackStep;
+    switch (s.attackStyle) {
+        case AttackStyle::SabreShield: return {step == 0 ? Strike::Forehand : step == 1 ? Strike::Backhand : Strike::ShieldBash, false};
+        case AttackStyle::LanternStaff: return {step == 0 ? Strike::StaffSweep : Strike::LanternThrust, false};
+        case AttackStyle::DualCleaver: return {step >= 3 ? Strike::CrossSlash : Strike::Forehand, step == 0 || step == 2};  // L, R, L, cross
+        case AttackStyle::Rifle: return {step == 0 ? Strike::RifleShot : Strike::RifleVent, false};
+        case AttackStyle::Sword: break;
+    }
+    // Sword: dual blades alternate (the second strike is the mirrored forehand of the off hand)
+    const bool dual = offhandAnimProfile(s.offhand).dual && s.weaponDrawn > 0.5f;
+    if (s.action == Action::Attack2) return {dual ? Strike::Forehand : Strike::Backhand, dual};
+    return {s.action == Action::Attack3 ? Strike::Overhead : Strike::Forehand, false};
+}
+/** How far a strike carries the body: lunge of the pelvis and the step of the lead (left) foot. */
+struct StrikeBody {
+    float lunge, step;
+};
+StrikeBody strikeBody(Strike k) {
+    switch (k) {
+        case Strike::ShieldBash: return {1.0f, 1.6f};     // shoulder into the shield, a real step (own lunge track)
+        case Strike::LanternThrust: return {1.4f, 1.3f};  // the thrust reaches
+        case Strike::StaffSweep: return {0.6f, 0.6f};     // the sweep turns more than it steps
+        case Strike::CrossSlash: return {1.2f, 1.0f};
+        case Strike::RifleShot: case Strike::RifleVent: return {0.0f, 0.0f};  // the shooter stands its ground
+        default: return {1.0f, 1.0f};
+    }
+}
+/** Recoil of a rifle shot `sec` seconds after the muzzle flash: a hard kick within ~10 ms that settles. */
+float rifleKick(float sec) { return sec > 0 ? (1.0f - std::exp(-sec * 160.0f)) * std::exp(-sec * 13.0f) : 0.0f; }
+/** Vent of the rifle: tilted and lowered over the 0.9 s pause, then shouldered again. */
+float ventHold(float t) { return bump(0.0f, 0.2f, 0.78f, 1.0f, t); }
+
 /** Hit reaction: a sharp recoil that eases back. */
 float hitRecoil(float t) { return track(t, {{0.0f, 0.0f}, {0.12f, 1.0f, Ease::Out}, {0.4f, 0.55f}, {1.0f, 0.0f}}); }
 /** Cast gesture: wind back, thrust, hold, return. */
@@ -214,11 +275,17 @@ Upper mirrorUpper(const Upper& a) {
     return m;
 }
 
+/** Schuetze: how far the rifle is shouldered (springed in AnimDynamics; instant without dynamics). */
+float rifleAim(const CharacterState& s) {
+    if (s.dyn.init) return std::clamp(s.dyn.aim, 0.0f, 1.0f);
+    return classSwing(s) && s.attackStyle == AttackStyle::Rifle ? 1.0f : 0.0f;
+}
+
 Upper upperTarget(const CharacterState& s, const Gait& g) {
     const WeaponAnimProfile& wp = weaponAnimProfile(s.weapon);
     const SpeciesStyle& st = speciesStyle(s.species);
     const float H = loadoutHeaviness(s.weapon, s.offhand);  // a tower shield makes a light sabre heavy
-    const float dur = actionDuration(s.action);
+    const float dur = animActionLength(s);
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
     const float heavyHeld = H * drawn;
@@ -254,38 +321,53 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[R_ELBOW] = lerpf(u[R_ELBOW], 0.5f, drawn);
         }
     }
+    // Schuetze: the rifle shouldered, cheek on the stock, the off hand under the fore-end (evaluate() closes the
+    // grip with IK). Held through the whole volley and while running; the arms stop swinging, the legs keep going.
+    const float aim = rifleAim(s);
+    const WeaponAnimProfile& rp = RIFLE_PROFILE;
+    const float bob = 0.03f * std::sin(g.ph * 2.0f) * g.moveK;  // the stride shows a little in the muzzle
+    const std::pair<UpperParam, float> aimPose[] = {{R_FWD, rp.guardFwd + 0.25f + bob}, {R_OUT, rp.guardOut + 0.05f}, {R_ELBOW, rp.guardElbow + 0.15f},
+                                                    {R_TWIST, 0.0f}, {L_FWD, 1.4f + bob}, {L_OUT, -0.3f}, {L_ELBOW, 0.5f}};
+    if (aim > 0) {
+        for (const auto& [i, v] : aimPose) u[size_t(i)] = lerpf(u[size_t(i)], v, aim);
+        u[CHEST_YAW] += 0.25f * aim;  // bladed stance: the rifle shoulder back
+        u[SPINE_PITCH] += 0.05f * aim - 0.5f * (u[SPINE_PITCH] - 0.06f) * aim * g.runK;  // a runner hunches less to aim
+    }
     const Upper base0 = u;
-    // dual blades: the second strike of the combo is the mirrored forehand of the off hand (left, right, left ...)
-    const bool mirrored = op.dual && s.action == Action::Attack2 && drawn > 0.5f;
+    // the strike of this step (dual blades: the off hand swings the mirrored forehand: left, right, left ...)
+    const StrikeSel sel = strikeOf(s);
+    const bool mirrored = isSwing(s.action) && sel.mirror;
     const Upper base = mirrored ? mirrorUpper(base0) : base0;
     if (mirrored) u = base;
-    const Action strike = mirrored ? Action::Attack1 : s.action;  // the attack style picks the swing (see swingKeys)
-    const SwingKeys k = swingKeys(s.action, H);
+    const Strike strike = sel.kind;
+    const SwingKeys k = swingKeysOf(s, H);
     const Ease windE = H > 0.5f ? Ease::In : Ease::Smooth;  // heavy: slow start, then the weight takes over
     const float a = 1.0f + 0.4f * H;                       // bigger arcs for heavy weapons
     // impact shudder of heavy weapons (the blow lands, the arms absorb it)
     const float since = t - k.hit;
     const float shudder = since > 0 ? H * std::exp(-since * 25.0f) * std::sin(since * 70.0f) : 0.0f;
     // swings: anticipation (wind-up) -> fast strike -> follow-through -> recovery; the torso drives them
-    switch (strike) {
-        case Action::Attack1:  // forehand slash, right -> left
+    // Bollwerk: the sabre has to clear the shield's edge (higher wind-ups, the backhand comes over the top)
+    const float edge = s.attackStyle == AttackStyle::SabreShield ? 1.0f : 0.0f;
+    if (isSwing(s.action)) switch (strike) {
+        case Strike::Forehand:  // forehand slash, right -> left
             u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, -0.95f * a, windE}, {k.hit, 0.85f * a, Ease::Out}, {k.follow, (0.95f + 0.3f * H) * a}, {1, 0}});
-            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 1.25f + 0.4f * H, windE}, {k.hit, 1.5f, Ease::Out}, {k.follow, 1.1f - 0.6f * H}, {1, base[R_FWD]}});
+            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 1.25f + 0.4f * H, windE}, {k.hit, 1.5f + 0.1f * edge, Ease::Out}, {k.follow, 1.1f - 0.6f * H + 0.45f * edge}, {1, base[R_FWD]}});
             u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -1.35f - 0.2f * H, windE}, {k.hit, 0.45f, Ease::Out}, {k.follow, 0.6f + 0.2f * H}, {1, base[R_OUT]}});
             u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 1.6f, windE}, {k.hit, 0.15f, Ease::Out}, {k.follow, 0.3f + 0.2f * H}, {1, base[R_ELBOW]}});
             u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.08f - 0.06f * H}, {k.hit, 0.22f + 0.2f * H, Ease::Out}, {k.follow, 0.12f + 0.25f * H}, {1, 0}}) + 0.06f * shudder;
             u[CROUCH] += track(t, {{0, 0}, {k.wind, -0.02f - 0.05f * H}, {k.hit, -0.07f - 0.1f * H, Ease::Out}, {k.follow, -0.04f - 0.1f * H}, {1, 0}});
             break;
-        case Action::Attack2:  // backhand, left -> right
+        case Strike::Backhand:  // backhand, left -> right (over the shield's top edge for the Bollwerk)
             u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, 0.95f * a, windE}, {k.hit, -0.8f * a, Ease::Out}, {k.follow, -(0.9f + 0.3f * H) * a}, {1, 0}});
-            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 1.35f + 0.3f * H, windE}, {k.hit, 1.4f, Ease::Out}, {k.follow, 1.0f - 0.5f * H}, {1, base[R_FWD]}});
+            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 1.35f + 0.3f * H + 0.6f * edge, windE}, {k.hit, 1.4f + 0.15f * edge, Ease::Out}, {k.follow, 1.0f - 0.5f * H}, {1, base[R_FWD]}});
             u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, 0.85f + 0.2f * H, windE}, {k.hit, -1.2f, Ease::Out}, {k.follow, -1.0f - 0.2f * H}, {1, base[R_OUT]}});
             u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 1.75f, windE}, {k.hit, 0.2f, Ease::Out}, {k.follow, 0.35f}, {1, base[R_ELBOW]}});
             u[R_TWIST] = track(t, {{0, 0}, {k.wind, 1.2f}, {k.follow, 1.2f}, {1, 0}});
             u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.06f - 0.06f * H}, {k.hit, 0.2f + 0.2f * H, Ease::Out}, {k.follow, 0.1f + 0.25f * H}, {1, 0}}) + 0.06f * shudder;
             u[CROUCH] += track(t, {{0, 0}, {k.wind, -0.02f - 0.05f * H}, {k.hit, -0.07f - 0.1f * H, Ease::Out}, {k.follow, -0.04f - 0.1f * H}, {1, 0}});
             break;
-        case Action::Attack3:  // overhead chop (heavy: a slam into the ground)
+        case Strike::Overhead:  // overhead chop (heavy: a slam into the ground)
             u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 3.0f, windE}, {k.hit, 0.9f - 0.5f * H, Ease::Out}, {k.follow, 0.7f - 0.5f * H}, {1, base[R_FWD]}});
             u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -0.3f}, {k.hit, -0.05f}, {1, base[R_OUT]}});
             u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 1.6f, windE}, {k.hit, 0.15f, Ease::Out}, {k.follow, 0.3f}, {1, base[R_ELBOW]}});
@@ -294,6 +376,80 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.32f - 0.1f * H, windE}, {k.hit, 0.55f + 0.3f * H, Ease::Out}, {k.follow, 0.35f + 0.3f * H}, {1, 0}}) + 0.08f * shudder;
             u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.03f}, {k.hit, -0.16f - 0.12f * H, Ease::Out}, {k.follow, -0.1f - 0.1f * H}, {1, 0}});
             break;
+        case Strike::ShieldBash: {  // Bollwerk finisher: shield pulled in, then driven forward with the shoulder
+            u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, 0.5f, windE}, {k.hit, -0.55f, Ease::Out}, {k.follow, -0.4f}, {1, 0}});
+            u[L_FWD] = track(t, {{0, base[L_FWD]}, {k.wind, 0.8f, windE}, {k.hit, 1.5f, Ease::Out}, {k.follow, 1.4f}, {1, base[L_FWD]}});
+            u[L_OUT] = track(t, {{0, base[L_OUT]}, {k.wind, 0.05f}, {k.hit, -0.3f, Ease::Out}, {k.follow, -0.25f}, {1, base[L_OUT]}});
+            u[L_ELBOW] = track(t, {{0, base[L_ELBOW]}, {k.wind, 1.95f, windE}, {k.hit, 0.85f, Ease::Out}, {k.follow, 1.0f}, {1, base[L_ELBOW]}});
+            // the sabre is drawn back out of the way, ready for the next cut
+            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, -0.1f}, {k.follow, 0.0f}, {1, base[R_FWD]}});
+            u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -0.55f}, {k.follow, -0.5f}, {1, base[R_OUT]}});
+            u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 0.9f}, {k.follow, 0.8f}, {1, base[R_ELBOW]}});
+            u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, 0.12f, windE}, {k.hit, 0.32f, Ease::Out}, {k.follow, 0.2f}, {1, 0}}) + 0.08f * shudder;
+            u[SPINE_ROLL] += track(t, {{0, 0}, {k.wind, 0.08f}, {k.hit, -0.1f, Ease::Out}, {1, 0}});
+            u[CROUCH] += track(t, {{0, 0}, {k.wind, -0.08f, windE}, {k.hit, -0.12f, Ease::Out}, {k.follow, -0.08f}, {1, 0}});
+            break;
+        }
+        case Strike::StaffSweep:  // Feldscher: wide flat sweep of the staff, right -> left, the free hand out for balance
+            u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, -1.15f, windE}, {k.hit, 0.6f, Ease::Out}, {k.follow, 1.15f}, {1, 0}});
+            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 1.0f, windE}, {k.hit, 1.25f, Ease::Out}, {k.follow, 0.95f}, {1, base[R_FWD]}});
+            u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -1.5f, windE}, {k.hit, 0.1f, Ease::Out}, {k.follow, 0.7f}, {1, base[R_OUT]}});
+            u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 0.9f, windE}, {k.hit, 0.2f, Ease::Out}, {k.follow, 0.35f}, {1, base[R_ELBOW]}});
+            u[R_TWIST] = track(t, {{0, 0}, {k.wind, 0.3f}, {k.hit, 0.5f}, {k.follow, 0.3f}, {1, 0}});
+            u[L_FWD] = track(t, {{0, base[L_FWD]}, {k.wind, 0.6f}, {k.hit, 0.35f, Ease::Out}, {1, base[L_FWD]}});
+            u[L_OUT] = track(t, {{0, base[L_OUT]}, {k.wind, 0.25f}, {k.hit, 0.65f, Ease::Out}, {k.follow, 0.55f}, {1, base[L_OUT]}});
+            u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.05f}, {k.hit, 0.14f, Ease::Out}, {k.follow, 0.1f}, {1, 0}});
+            u[SPINE_ROLL] += track(t, {{0, 0}, {k.wind, 0.08f}, {k.hit, -0.06f, Ease::Out}, {1, 0}});
+            u[CROUCH] += track(t, {{0, 0}, {k.wind, -0.04f}, {k.hit, -0.08f, Ease::Out}, {k.follow, -0.05f}, {1, 0}});
+            break;
+        case Strike::LanternThrust:  // Feldscher: the lantern end driven straight forward, the free hand back
+            u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, -0.45f, windE}, {k.hit, 0.3f, Ease::Out}, {k.follow, 0.25f}, {1, 0}});
+            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 0.85f, windE}, {k.hit, 1.55f, Ease::Out}, {k.follow, 1.45f}, {1, base[R_FWD]}});
+            u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -0.4f, windE}, {k.hit, -0.05f, Ease::Out}, {k.follow, -0.1f}, {1, base[R_OUT]}});
+            u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 1.9f, windE}, {k.hit, 0.08f, Ease::Out}, {k.follow, 0.2f}, {1, base[R_ELBOW]}});
+            u[R_TWIST] = track(t, {{0, 0}, {k.wind, 0.6f}, {k.follow, 0.6f}, {1, 0}});  // tips the staff forward
+            u[L_FWD] = track(t, {{0, base[L_FWD]}, {k.wind, 0.5f}, {k.hit, -0.45f, Ease::Out}, {k.follow, -0.3f}, {1, base[L_FWD]}});
+            u[L_OUT] = track(t, {{0, base[L_OUT]}, {k.hit, 0.35f, Ease::Out}, {1, base[L_OUT]}});
+            u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.08f}, {k.hit, 0.26f, Ease::Out}, {k.follow, 0.2f}, {1, 0}});
+            u[CROUCH] += track(t, {{0, 0}, {k.wind, -0.03f}, {k.hit, -0.09f, Ease::Out}, {k.follow, -0.06f}, {1, 0}});
+            break;
+        case Strike::CrossSlash:  // Klinge finisher: both cleavers crossed high over the head, then torn apart outward and down
+            // (the out-roll of an arm raised overhead brings the hand in front of the head: crossed blades)
+            u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 2.45f, windE}, {k.hit, 0.85f, Ease::Out}, {k.follow, 0.6f}, {1, base[R_FWD]}});
+            u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -0.95f, windE}, {k.hit, -1.25f, Ease::Out}, {k.follow, -1.35f}, {1, base[R_OUT]}});
+            u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 1.1f, windE}, {k.hit, 0.15f, Ease::Out}, {k.follow, 0.3f}, {1, base[R_ELBOW]}});
+            u[L_FWD] = track(t, {{0, base[L_FWD]}, {k.wind, 2.45f, windE}, {k.hit, 0.85f, Ease::Out}, {k.follow, 0.6f}, {1, base[L_FWD]}});
+            u[L_OUT] = track(t, {{0, base[L_OUT]}, {k.wind, 0.95f, windE}, {k.hit, 1.25f, Ease::Out}, {k.follow, 1.35f}, {1, base[L_OUT]}});
+            u[L_ELBOW] = track(t, {{0, base[L_ELBOW]}, {k.wind, 1.1f, windE}, {k.hit, 0.15f, Ease::Out}, {k.follow, 0.3f}, {1, base[L_ELBOW]}});
+            u[R_TWIST] = 0;
+            u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.15f, windE}, {k.hit, 0.3f, Ease::Out}, {k.follow, 0.2f}, {1, 0}});
+            u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.03f}, {k.hit, -0.12f, Ease::Out}, {k.follow, -0.08f}, {1, 0}});
+            break;
+        case Strike::RifleShot: {  // Schuetze: aimed (see above); the shot kicks the muzzle up and the shoulder back
+            const float kick = rifleKick((t - k.hit) * dur);
+            u[R_FWD] += 0.22f * kick, u[R_ELBOW] += 0.28f * kick, u[R_OUT] += 0.04f * kick;
+            u[L_FWD] += 0.2f * kick, u[L_ELBOW] += 0.15f * kick;
+            u[CHEST_YAW] += 0.06f * kick;
+            u[SPINE_PITCH] -= 0.09f * kick;
+            u[SPINE_ROLL] += 0.03f * kick;
+            break;
+        }
+        case Strike::RifleVent: {  // Schuetze: rifle lowered and tilted while the tank blows off; the free hand fans the steam
+            const float v = ventHold(t);
+            const float fan = std::sin(2 * PI * 3.0f * t) * v;
+            u[R_FWD] = lerpf(base[R_FWD], 0.75f, v);
+            u[R_OUT] = lerpf(base[R_OUT], -0.35f, v);
+            u[R_ELBOW] = lerpf(base[R_ELBOW], 1.5f, v);
+            u[R_TWIST] = lerpf(base[R_TWIST], 0.9f, v);
+            u[L_FWD] = lerpf(base[L_FWD], 0.55f, v) + 0.1f * fan;
+            u[L_OUT] = lerpf(base[L_OUT], 0.35f, v) + 0.15f * fan;
+            u[L_ELBOW] = lerpf(base[L_ELBOW], 1.25f, v);
+            u[CHEST_YAW] += 0.2f * v;
+            u[SPINE_PITCH] -= 0.06f * v;
+            break;
+        }
+    }
+    else switch (s.action) {
         case Action::Dodge: {  // directional dash: forward lunge, back hop, side push (blended by dodgeDir)
             const Dash dd = dashOf(s.dodgeDir);
             const float b = dashBurst(t, s.species), lean = 1.0f + 0.4f * H;
@@ -345,11 +501,15 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     if (isSwing(s.action)) {
         const float w = swingWeight(s);
         for (size_t i = 0; i < u.size(); ++i) u[i] = lerpf(base0[i], u[i], w);
-        if (op.holdInSwing > 0) {  // the shield stays up between and during swings
+        if (op.holdInSwing > 0 && strike != Strike::ShieldBash) {  // the shield stays up between and during swings
             const float hold = op.holdInSwing * drawn;
             for (const UpperParam i : {L_FWD, L_OUT, L_ELBOW}) u[size_t(i)] = lerpf(u[size_t(i)], base0[size_t(i)], hold);
         }
     }
+    // rifle: while the off hand still holds the fore-end, both arms stay at the aim (a dash or the vent moves them
+    // only once the grip has let go: the grip blend would otherwise take the long way round)
+    if (s.dyn.init && s.dyn.grip > 0 && !(isSwing(s.action) && strike == Strike::RifleShot))
+        for (const auto& [i, v] : aimPose) u[size_t(i)] = v;
     // jump: arms thrown up at take-off, free arm out for balance in the air
     if (g.jump) {
         const float up = smooth(0.3f, 1.0f, s.vertVel / 7.0f);
@@ -385,6 +545,9 @@ void stepAnimation(CharacterState& s, float dt) {
         d.wasAirborne = s.airborne;
         d.lastVertVel = s.vertVel;
         d.airW = g.jump ? 1.0f : 0.0f;
+        d.aim = rifleAim(s);
+        d.aimClock = d.aim > 0 ? 0.7f : 0.0f;
+        d.grip = smooth(0.85f, 1.0f, d.aim);
         d.tuck = g.jump ? jumpTuck(s.vertVel) : 0.0f;
         d.idleW = standingStill(s) ? 1.0f : 0.0f;
         d.stride = actorStanceTravel(g.speed, heavyInHand(s)) * g.plantK;
@@ -422,9 +585,25 @@ void stepAnimation(CharacterState& s, float dt) {
     // stride: eases in on start-up and out on stops; equals the shared stride relation at a steady speed (no sliding)
     // dash: its leg weight springs (a dash cut by an attack or a new dash blends out instead of popping)
     if (s.action == Action::Dodge) {
-        const float dur = actionDuration(s.action);
+        const float dur = animActionLength(s);
         d.dashT = std::clamp(s.actionTime / dur, 0.0f, 1.0f);
         d.dashDir = s.dodgeDir;
+    }
+    // rifle: shouldered on a shot, held between shots and through the vent, lowered 0.7 s after the last one;
+    // a dash, a hit, a cast or death take the rifle down at once
+    if (classSwing(s) && s.attackStyle == AttackStyle::Rifle) d.aimClock = 0.7f;
+    else if (s.action != Action::None) d.aimClock = 0.0f;
+    else d.aimClock = std::max(0.0f, d.aimClock - dt);
+    spring(d.aim, d.aimVel, d.aimClock > 0 ? 1.0f : 0.0f, 28.0f, 1.0f, dt);  // snapped up in ~0.1 s
+    d.aim = std::clamp(d.aim, 0.0f, 1.0f);
+    {  // the grip closes only once the rifle is (nearly) up: on the way the hand target sweeps past the elbow pole
+        const bool vent = classSwing(s) && s.attackStyle == AttackStyle::Rifle && s.attackStep == 1;
+        const float tv = vent ? std::clamp(s.actionTime / animActionLength(s), 0.0f, 1.0f) : 0.0f;
+        const float gripT = d.aimClock > 0 && (!vent || tv > 0.97f) ? smooth(0.85f, 1.0f, d.aim) : 0.0f;
+        // lets go fast (before the arm swings far from the grip: the blend would take the long way round)
+        spring(d.grip, d.gripVel, gripT, gripT < d.grip ? 55.0f : 14.0f, 1.0f, dt);
+        d.grip = std::clamp(d.grip, 0.0f, 1.0f);
+        if (gripT == 0 && d.grip < 0.02f) d.grip = d.gripVel = 0;  // let go: the arms are free again (upperTarget)
     }
     spring(d.dashW, d.dashWVel, s.action == Action::Dodge ? dashLegEnvelope(d.dashT) : 0.0f, 45.0f, 1.0f, dt);
     d.dashW = std::clamp(d.dashW, 0.0f, 1.0f);
@@ -522,10 +701,12 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
     const float heavyHeld = heavyInHand(s);
     const float scale = std::max(0.3f, s.scale), inv = 1.0f / scale;  // the pose is scaled with the root
-    const float dur = actionDuration(s.action);
+    const float dur = animActionLength(s);
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
     const float sw = swingWeight(s);
-    const SwingKeys keys = swingKeys(s.action, H);
+    const SwingKeys keys = swingKeysOf(s, H);
+    const Strike strike = strikeOf(s).kind;
+    const StrikeBody body = isSwing(s.action) ? strikeBody(strike) : StrikeBody{0, 0};
     const float airW = d.init ? d.airW : (g.jump ? 1.0f : 0.0f);
     const bool dodgeNow = s.action == Action::Dodge;
     const float dashLegW = d.init ? d.dashW : (dodgeNow ? dashLegEnvelope(t) : 0.0f);
@@ -607,8 +788,9 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const Vec2 dir = g.dir;
     const float stand = 1.0f - moveK;
     // step into the swing (standing only: running swings keep the legs running)
-    const float stepK = isSwing(s.action) ? track(t, {{0, 0}, {keys.hit, 1}, {0.82f, 1}, {1, 0}}) * sw * stand : 0.0f;
-    const float stepLift = isSwing(s.action) ? 0.06f * (bump(0.04f, 0.12f, keys.hit - 0.1f, keys.hit, t) + bump(0.82f, 0.88f, 0.94f, 1.0f, t)) * sw * stand : 0.0f;
+    // (the strike sets how far: a shield bash steps in hard, the rifle stands its ground)
+    const float stepK = body.step > 0 ? track(t, {{0, 0}, {keys.hit, 1}, {0.82f, 1}, {1, 0}}) * sw * stand * body.step : 0.0f;
+    const float stepLift = body.step > 0 ? 0.06f * (bump(0.04f, 0.12f, std::max(keys.hit - 0.1f, 0.13f), std::max(keys.hit, 0.14f), t) + bump(0.82f, 0.88f, 0.94f, 1.0f, t)) * sw * stand * std::min(body.step, 1.2f) : 0.0f;
     Vec3 ankle[2];
     float footPitch[2], support[2];  // support: 1 planted .. 0 mid-swing (only planted feet hold the pelvis down)
     for (int side = 0; side < 2; ++side) {
@@ -657,8 +839,14 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
     Vec3 rootShift{id.hipShift, 0, 0};
     // swing: lunge into the hit (less while running: the legs keep their stride); hit: knocked back
-    if (isSwing(s.action))
-        rootShift.z = track(t, {{0, 0}, {keys.wind, -0.04f - 0.04f * H}, {keys.hit, 0.12f + 0.1f * H}, {keys.follow, 0.08f + 0.1f * H}, {1, 0}}) * sw * (1.0f - 0.7f * moveK);
+    if (isSwing(s.action) && strike == Strike::ShieldBash)  // the charge starts inside the wind-up (shoulder step)
+        rootShift.z = track(t, {{0, 0}, {0.6f * keys.wind, -0.05f}, {keys.hit, 0.3f + 0.05f * H}, {keys.follow, 0.24f}, {1, 0}}) * sw * (1.0f - 0.7f * moveK);
+    else if (body.lunge > 0) {
+        // the drive forward takes at least 0.12 s (the quick class steps start it inside the wind-up)
+        const float drive = std::max(0.02f, keys.hit - std::max(keys.hit - keys.wind, 0.12f / std::max(dur, 0.12f)));
+        rootShift.z = track(t, {{0, 0}, {drive, -0.04f - 0.04f * H}, {keys.hit, 0.12f + 0.1f * H}, {keys.follow, 0.08f + 0.1f * H}, {1, 0}}) * sw * (1.0f - 0.7f * moveK) * body.lunge;
+    }
+    if (isSwing(s.action) && strike == Strike::RifleShot) rootShift.z -= 0.025f * rifleKick((t - keys.hit) * dur) * sw;  // recoil into the shoulder
     if (s.action == Action::Hit) rootShift.z -= 0.07f * hitRecoil(t) * std::max(0.3f, std::cos(s.hitDir));
     // hips sway over the stance leg (walk; heavy weapons swing the hips wider)
     const float stanceSway = std::cos(2 * PI * (s.walkPhase - sf * 0.5f)) * moveK * st.sway * (1.0f + 0.8f * heavyHeld);
@@ -740,13 +928,25 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL{};
     // two-handed weapons: the off hand closes on the haft below the main hand (not while it casts, rolls or dies)
     const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
-    const float gripW = wp.twoHanded ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f;
+    // Schuetze: the off hand holds the rifle's fore-end while aiming (the hose stays put), lets go to fan the vent
+    const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
+    const float rifleGrip = (d.init ? d.grip : smooth(0.85f, 1.0f, aim) * (1.0f - vent)) * castFree * (1.0f - deathW);
+    const float gripW = std::max(wp.twoHanded ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;
         Quat handRot;
         rightHand(r, shR, uaR, faR, hdR, hand, handRot);
         Quat ua, fa, hd;
-        leftArmIK(r, shL, hand + handRot.rotate({0, 0, wp.offGrip}), handRot, ua, fa, hd);
+        const float offGrip = lerpf(wp.twoHanded ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
+        // the rifle's off hand supports the fore-end palm up (the right hand's grip turned half about its up axis)
+        const float rifleHand = wp.twoHanded ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
+        if (rifleHand < 1.0f) leftArmIK(r, shL, hand + handRot.rotate({0, 0, offGrip}), handRot, ua, fa, hd);
+        if (rifleHand > 0.0f) {
+            Quat uaR2, faR2, hdR2;
+            leftArmIK(r, shL, hand + handRot.rotate({0, 0, offGrip}), handRot * ry(PI), uaR2, faR2, hdR2);
+            if (rifleHand >= 1.0f) ua = uaR2, fa = faR2, hd = hdR2;
+            else hd = Quat::slerp(hd, hdR2, rifleHand);  // same arm, only the wrist turns
+        }
         uaL = Quat::slerp(uaL, ua, gripW);
         faL = Quat::slerp(faL, fa, gripW);
         hdL = Quat::slerp(hdL, hd, gripW);
@@ -775,6 +975,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         p.rotation[size_t(r.foot[size_t(side)])] = leg.foot;
     }
     root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw)) * Mat4::scale({s.scale, s.scale, s.scale});
+}
+
+float animStrikeTime(const CharacterState& s) {
+    if (!isSwing(s.action)) return -1.0f;
+    return swingKeysOf(s, loadoutHeaviness(s.weapon, s.offhand)).hit * animActionLength(s);
 }
 
 }  // namespace game
