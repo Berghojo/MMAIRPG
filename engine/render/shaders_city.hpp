@@ -111,11 +111,21 @@ void main() {
   bool procwin = (v_flags & 64) != 0;
   if (!procwin) s.albedo *= v_extra.rgb;
   if ((v_flags & 128) != 0) s.albedo *= paint(v_params.y) * 2.2;
-  if (layer == 0) s.albedo *= brickTone(v_params.y) * 0.9;
+  if (layer == 0) s.albedo *= brickTone(v_params.y);
   // macro variation breaks up the texture tiling (cobbled squares, long walls)
   float macro = th_noised(v_world.xz * 0.045 + vec2(v_world.y * 0.03, 0.0)).x;
   s.albedo *= 0.88 + 0.22 * macro;
-  if (layer == 3) s.metal = 1.0 - smoothstep(0.4, 0.6, s.rough);         // bare brass vs verdigris
+  if (layer == 3) {  // brass: tarnished and less saturated, verdigris blooms and soot (decades of coal smoke)
+    float l = dot(s.albedo, vec3(0.3, 0.59, 0.11));
+    s.albedo = mix(vec3(l), s.albedo, 0.4) * 0.8;
+    float patina = smoothstep(0.15, 0.65, th_noised(v_world.xz * 1.3 + vec2(v_world.y * 0.8, 0.0)).x);
+    s.albedo = mix(s.albedo, vec3(0.13, 0.21, 0.17), patina * 0.5);
+    s.rough = mix(s.rough, 0.75, patina * 0.7);
+    float grime = smoothstep(-0.3, 0.6, th_noised(v_world.xz * 0.5 + vec2(0.0, v_world.y * 0.35)).x);
+    s.albedo *= 1.0 - 0.45 * grime;
+    s.rough = mix(s.rough, 0.65, grime * 0.4);
+    s.metal = 1.0 - smoothstep(0.4, 0.6, s.rough);  // bare brass vs verdigris and grime
+  }
   if (layer == 2) s.metal = 0.6 * (1.0 - smoothstep(0.6, 0.85, s.rough)); // iron vs rust
 
   float ground = u_plateauParam.x;
@@ -158,21 +168,31 @@ void main() {
   if (layer == 0 || layer == 7) {
     float streak = th_noised(vec2((v_world.x + v_world.z) * 0.9, v_world.y * 0.06)).x;
     float soot = smoothstep(-0.3, 0.5, streak) * (0.45 + 0.35 * smoothstep(4.0, 20.0, v_world.y - ground));
-    s.albedo *= 1.0 - 0.55 * soot * float(an.y < 0.7);
+    s.albedo *= 1.0 - 0.4 * soot * float(an.y < 0.7);
     float damp = (1.0 - smoothstep(0.0, 0.9, v_world.y - ground)) * float(an.y < 0.7);
     s.albedo *= 1.0 - 0.3 * damp;
     s.rough = mix(s.rough, 0.45, damp * 0.5);
   }
   // wet streets: dark sheen on cobbles and flags, puddles in the hollows
   if ((layer == 1 || layer == 7) && N.y > 0.9 && v_world.y < ground + 0.3) {
-    float pud = smoothstep(0.3, 0.45, th_noised(v_world.xz * 0.21).x * 0.7 + th_noised(v_world.xz * 0.7).x * 0.3);
+    // puddles only in the low spots (broad noise as the settled ground), few and a few metres across
+    float low = th_noised(v_world.xz * 0.035 + vec2(17.0, 3.0)).x;
+    float shape = th_noised(v_world.xz * 0.32).x * 0.75 + th_noised(v_world.xz * 1.1).x * 0.25;
+    float pud = smoothstep(0.5, 0.56, low * 0.55 + shape * 0.45);
     float hollow = 1.0 - aux.y;
-    float wet = max(0.3, pud);
-    s.albedo *= mix(1.0, 0.75, wet);
+    float wet = max(0.25, pud);
+    s.albedo *= mix(1.0, 0.8, wet);
     s.rough = mix(s.rough, 0.25, wet * 0.8);
     s.rough = mix(s.rough, 0.04, pud * smoothstep(0.3, 0.6, hollow + pud * 0.5));
+    // inside a puddle the water covers the stones: one smooth, dark mirror instead of shiny joints
+    s.albedo = mix(s.albedo, vec3(dot(s.albedo, vec3(0.333)) * 0.7), pud * 0.8);
+    s.ao = mix(s.ao, 1.0, pud);
+    s.rough = mix(s.rough, 0.03, pud);
     Np = normalize(mix(Np, N, pud));
   }
+  // light bounced off the sunlit street: shaded facades in narrow streets are not black
+  float wall = 1.0 - max(Np.y, 0.0);
+  s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.035 * wall * s.ao;
   s.N = Np;
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);

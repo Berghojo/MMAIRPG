@@ -118,6 +118,69 @@ bool CityPlan::blocked(float x, float z, float margin) const {
     return false;
 }
 
+float CityPlan::blockedTop(float x, float z, float margin) const {
+    const int c = cellOf(*this, x, z);
+    if (c < 0) return 0;
+    float top = 0;
+    for (int id : gridBuildings[size_t(c)]) {
+        if (id < 0) {
+            if (walls[size_t(-1 - id)].contains(x, z, -margin)) top = std::max(top, WALL_HEIGHT + 0.6f);  // crenellations
+            continue;
+        }
+        const CityBuilding& b = buildings[size_t(id)];
+        if (b.r.contains(x, z, -margin)) top = std::max(top, b.height + roofRise(b) + 2.5f);  // stacks, domes
+    }
+    return top;
+}
+
+void CityPlan::buildReach() {
+    const float x0 = bounds.x0 - REACH_PAD, z0 = bounds.z0 - REACH_PAD;
+    reachW = int(std::ceil((bounds.width() + 2 * REACH_PAD) / REACH_CELL));
+    reachH = int(std::ceil((bounds.depth() + 2 * REACH_PAD) / REACH_CELL));
+    reach.assign(size_t(reachW * reachH), 0);
+    std::vector<uint8_t> free(reach.size(), 0);
+    std::vector<Collider> near;
+    for (int j = 0; j < reachH; ++j)
+        for (int i = 0; i < reachW; ++i) {
+            const float x = x0 + (float(i) + 0.5f) * REACH_CELL, z = z0 + (float(j) + 0.5f) * REACH_CELL;
+            if (blocked(x, z, ACTOR_MARGIN)) continue;
+            near.clear();
+            colliders(x, z, ACTOR_MARGIN, near);
+            bool hit = false;
+            for (const Collider& c : near) hit = hit || length(Vec2{x - c.x, z - c.z}) < c.radius + ACTOR_MARGIN;
+            free[size_t(j * reachW + i)] = hit ? 0 : 1;
+        }
+    // flood fill (4-neighbourhood) from the free cell nearest to the spawn
+    int start = -1;
+    float bestD = 1e9f;
+    for (int j = 0; j < reachH; ++j)
+        for (int i = 0; i < reachW; ++i) {
+            if (!free[size_t(j * reachW + i)]) continue;
+            const float d = length(Vec2{x0 + (float(i) + 0.5f) * REACH_CELL - spawn.x, z0 + (float(j) + 0.5f) * REACH_CELL - spawn.y});
+            if (d < bestD) bestD = d, start = j * reachW + i;
+        }
+    if (start < 0) return;
+    std::vector<int> stack{start};
+    reach[size_t(start)] = 1;
+    while (!stack.empty()) {
+        const int c = stack.back();
+        stack.pop_back();
+        const int i = c % reachW, j = c / reachW;
+        const int nb[4][2] = {{i - 1, j}, {i + 1, j}, {i, j - 1}, {i, j + 1}};
+        for (const auto& n : nb) {
+            if (n[0] < 0 || n[1] < 0 || n[0] >= reachW || n[1] >= reachH) continue;
+            const size_t k = size_t(n[1] * reachW + n[0]);
+            if (free[k] && !reach[k]) reach[k] = 1, stack.push_back(int(k));
+        }
+    }
+}
+
+bool CityPlan::reachable(float x, float z) const {
+    const int i = int(std::floor((x - (bounds.x0 - REACH_PAD)) / REACH_CELL)), j = int(std::floor((z - (bounds.z0 - REACH_PAD)) / REACH_CELL));
+    if (i < 0 || j < 0 || i >= reachW || j >= reachH) return true;  // open country outside the district
+    return reach[size_t(j * reachW + i)] != 0;
+}
+
 int CityPlan::buildingAt(float x, float z) const {
     const int c = cellOf(*this, x, z);
     if (c < 0) return -1;
@@ -254,32 +317,56 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
     hf.plateau = {};
 
     // ---------------------------------------------------------------- site: dry and gentle, near `near`
+    // A 40 m grid within 380 m, then rings out to 2 km until one holds a dry site. Dry sites (no sample
+    // below 3 m) score by relief, distance and height. Sites whose median ground lies
+    // above MAX_GROUND are rejected (mountain tops; spawning and the sky dome assume lower ground).
+    // Without any dry site the least wet candidate wins, so the plateau never becomes an island far out.
     const float size = 300.0f;  // inside the wall
     const float half = size / 2 + CityPlan::WALL;
-    Vec2 best = near;
-    float bestScore = 1e9f, bestY = 6;
-    for (int gz = -9; gz <= 9; ++gz)
+    constexpr float MAX_GROUND = 55.0f;
+    Vec2 best = near, fallback = near;
+    float bestScore = 1e9f, bestY = 6, fallbackWet = 2, fallbackY = 6;
+    std::vector<float> siteH;
+    auto evaluate = [&](Vec2 c, float dist) {
+        siteH.clear();
+        int wet = 0, total = 0;
+        const bool needWet = bestScore >= 1e9f;  // only the fallback needs the full wet fraction
+        for (float z = -half - 20; z <= half + 20; z += 22)
+            for (float x = -half - 20; x <= half + 20; x += 22) {
+                const float h = hf.naturalHeight(c.x + x, c.y + z, 6);
+                ++total;
+                if (h < 3.0f) {
+                    ++wet;
+                    if (!needWet) return;
+                    continue;
+                }
+                siteH.push_back(h);
+            }
+        std::sort(siteH.begin(), siteH.end());
+        const float p50 = siteH.empty() ? 0.0f : siteH[siteH.size() / 2];
+        if (wet > 0 || p50 > MAX_GROUND) {
+            const float frac = float(wet) / float(total) + (p50 > MAX_GROUND ? 1.0f : 0.0f);
+            if (frac < fallbackWet) fallbackWet = frac, fallback = c, fallbackY = std::min(p50, MAX_GROUND);
+            return;
+        }
+        const float p10 = siteH[siteH.size() / 10], p90 = siteH[siteH.size() * 9 / 10];
+        const float score = (p90 - p10) + dist * 0.02f + std::max(0.0f, p50 - 40.0f) * 0.2f;
+        if (score < bestScore) bestScore = score, best = c, bestY = p50;
+    };
+    for (int gz = -9; gz <= 9; ++gz)  // 40 m grid near `near`
         for (int gx = -9; gx <= 9; ++gx) {
             const Vec2 c{near.x + float(gx) * 40.0f, near.y + float(gz) * 40.0f};
-            const float dist = length(c - near);
-            if (dist > 380) continue;
-            std::vector<float> hs;
-            bool wet = false;
-            for (float z = -half - 20; z <= half + 20 && !wet; z += 22)
-                for (float x = -half - 20; x <= half + 20; x += 22) {
-                    const float h = hf.naturalHeight(c.x + x, c.y + z, 6);
-                    if (h < 3.0f) {
-                        wet = true;
-                        break;
-                    }
-                    hs.push_back(h);
-                }
-            if (wet) continue;
-            std::sort(hs.begin(), hs.end());
-            const float p10 = hs[hs.size() / 10], p50 = hs[hs.size() / 2], p90 = hs[hs.size() * 9 / 10];
-            const float score = (p90 - p10) + dist * 0.02f + std::max(0.0f, p50 - 40.0f) * 0.2f;
-            if (score < bestScore) bestScore = score, best = c, bestY = p50;
+            if (length(c - near) <= 380.0f) evaluate(c, length(c - near));
         }
+    for (float r = 440.0f; r <= 2000.0f; r += 80.0f) {  // no dry site nearby: rings 80 m apart
+        if (bestScore < 1e9f) break;                     // the first ring with a dry site wins
+        const int n = int(std::ceil(2 * PI * r / 80.0f));
+        for (int k = 0; k < n; ++k) {
+            const float a = float(k) / float(n) * 2 * PI;
+            evaluate({near.x + std::cos(a) * r, near.y + std::sin(a) * r}, r);
+        }
+    }
+    if (bestScore >= 1e9f) best = fallback, bestY = fallbackY;
     p.groundY = std::max(bestY, 4.5f);
     p.bounds = {best.x - half, best.y - half, best.x + half, best.y + half};
     p.inner = {p.bounds.x0 + CityPlan::WALL, p.bounds.z0 + CityPlan::WALL, p.bounds.x1 - CityPlan::WALL, p.bounds.z1 - CityPlan::WALL};
@@ -630,6 +717,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         }
     }
     p.buildGrid();
+    p.buildReach();
 
     // ---------------------------------------------------------------- lights and steam
     const Vec3 gas{1.0f * 3.2f, 0.62f * 3.2f, 0.3f * 3.2f};

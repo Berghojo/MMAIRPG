@@ -78,8 +78,10 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         const std::vector<KitPiece> kit = buildCityKit();
         for (const KitPiece& k : kit) {
             StaticPropType t;
-            for (int l = 0; l < 3; ++l)
+            for (int l = 0; l < 3; ++l) {
+                if (l > 0 && k.lodDistance[l - 1] >= 1e8f) break;  // never selected: keep it out of the pool
                 if (!k.lod[size_t(l)].indices.empty()) t.lod[l] = meshes_->add(k.lod[size_t(l)]);
+            }
             t.lodDistance[0] = k.lodDistance[0], t.lodDistance[1] = k.lodDistance[1];
             t.maxDistance = k.maxDistance;
             t.castsShadow = k.castsShadow;
@@ -105,9 +107,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const CitySite site = cityDungeonSite(city_);
     const Rect district{city_.bounds.x0 - 20, city_.bounds.z0 - 20, city_.bounds.x1 + 20, city_.bounds.z1 + 20};
     const Vec2 away = normalize(site.pos - city_.bounds.center());
-    for (int attempt = 0; attempt < 8; ++attempt) {
+    for (int attempt = 0; attempt < 8; ++attempt) {  // the search itself skips the plateau; this is a safety net
         dungeon_ = generateDungeon(hf_, site.pos + away * (float(attempt) * 90.0f), opts_.seed ^ 0x5eedu);
-        if (!dungeon_.bounds.overlaps(district)) break;
+        if (!dungeon_.bounds.overlaps(district)) {
+            if (attempt > 0) std::printf("Hinweis: Dungeon erst im %d. Versuch ausserhalb der Stadt\n", attempt + 1);
+            break;
+        }
+        if (attempt == 7) std::fprintf(stderr, "Warnung: Dungeon ueberlappt die Stadt (kein freier Bauplatz gefunden)\n");
     }
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
@@ -523,8 +529,9 @@ void Game::updateCamera(float dt) {
     for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
         const bool wall = inside && !dungeon_.walkable(q.x, q.z, -0.3f) && q.y < dungeon_.floorY + 4.5f;
-        const int house = inside ? -1 : city_.buildingAt(q.x, q.z);  // CITY: stay out of buildings
-        const bool inHouse = house >= 0 && q.y < city_.groundY + city_.buildings[size_t(house)].height + 6.0f;
+        // CITY: stay out of buildings and the city wall; the margin keeps the near plane off facades
+        const float top = inside ? 0.0f : city_.blockedTop(q.x, q.z, 0.3f);
+        const bool inHouse = top > 0 && q.y < city_.groundY + top;
         if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
             dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
             break;

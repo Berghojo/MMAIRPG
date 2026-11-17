@@ -134,6 +134,12 @@ struct CityPlan {
 
     /** Inside a building or the city wall (with `margin` around them). */
     bool blocked(float x, float z, float margin = 0) const;
+    /** Height above groundY of the building or wall blocking (x, z) with `margin` (roof and stacks
+     *  included), or 0 when nothing blocks it. */
+    float blockedTop(float x, float z, float margin = 0) const;
+    /** Reachable on foot from the spawn (flood fill over REACH_CELL cells, ACTOR_MARGIN clearance from
+     *  buildings, walls and props). Sealed courtyards are not; points outside the walls' grid are. */
+    bool reachable(float x, float z) const;
     /** Index of the building containing (x, z), or -1. */
     int buildingAt(float x, float z) const;
     /** On a street, a sidewalk or the plaza. */
@@ -146,6 +152,12 @@ struct CityPlan {
     int gridW = 0, gridH = 0;
     std::vector<std::vector<int>> gridBuildings, gridProps;  // building / prop indices per cell (walls: -1 - wallIndex)
     void buildGrid();
+
+    // reachability mask over bounds grown by REACH_PAD (built by planCity via buildReach)
+    static constexpr float REACH_CELL = 1.0f, REACH_PAD = 8.0f, ACTOR_MARGIN = 0.5f;
+    int reachW = 0, reachH = 0;
+    std::vector<uint8_t> reach;
+    void buildReach();
 };
 
 /**
