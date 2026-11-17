@@ -102,7 +102,7 @@ void main() {
     vec2 uv = xz / t;
     vec2 rayUV = -V.xz / max(dot(V, N), 0.25) * (u_pom.z * pomFade / t);
     int steps = int(mix(4.0, u_pom.y, pomFade) + 0.5);
-    p = parallaxHex(u_aux, uv, dxz / t, dyz / t, rayUV, steps, HEX_CELLS, HEX_ROT, layerOf[dom]) * t;
+    p += parallaxHex(u_aux, hexTile(uv, dxz / t, dyz / t, HEX_CELLS, HEX_ROT), rayUV, steps, layerOf[dom]) * t;
   }
 
   // planar layers: hex tiled, then blended by height

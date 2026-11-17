@@ -93,7 +93,9 @@ bool openMaterialArrays(TextureStreamer& streamer, const TextureSet& set, int sk
     GpuTexture* targets[3] = {&m.albedo, &m.normal, &m.aux};
     const size_t before = streamer.allocatedBytes();
     for (size_t i = 0; i < 3; ++i)
-        if (!streamer.open(set.paths[i], set.headers[i], skip, priority, materialAnisotropy(), *targets[i], error)) return false;
+        if (!streamer.open(set.paths[i], set.headers[i], skip, priority, i == 2 ? std::min(4.0f, materialAnisotropy()) : materialAnisotropy(),
+                           *targets[i], error))  // aux (ao, height) is low frequency: 4x anisotropy is plenty
+            return false;
     m.size = m.albedo.desc().width;
     m.layers = set.headers[0].layers;
     m.compressed = true;

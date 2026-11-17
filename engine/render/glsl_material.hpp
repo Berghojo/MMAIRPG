@@ -16,6 +16,7 @@ struct HexTile {
   vec2 dx[3], dy[3];  // rotated uv derivatives (textureGrad keeps mips and anisotropy correct)
   vec2 rc[3];         // cos/sin of each vertex rotation: rotates tangent-space normals back into uv space
   vec3 w;             // barycentric weights
+  vec3 use;           // 1 where the sharpened weight matters; most pixels need one or two of the three samples
 };
 
 vec2 mat_hash22(vec2 p) {
@@ -46,6 +47,8 @@ HexTile hexTile(vec2 uv, vec2 duvdx, vec2 duvdy, float cells, float rotation) {
     h.dy[i] = R * duvdy;
     h.rc[i] = rc;
   }
+  vec3 w2 = h.w * h.w, b = w2 * w2 * w2 * h.w;
+  h.use = step(vec3(0.003), b / (b.x + b.y + b.z));
   return h;
 }
 
@@ -53,7 +56,7 @@ HexTile hexTile(vec2 uv, vec2 duvdx, vec2 duvdy, float cells, float rotation) {
 // (stones, clumps) wins the seams instead of cross-fading.
 vec3 hexWeights(HexTile h, vec3 heights) {
   vec3 w2 = h.w * h.w, w = w2 * w2 * w2 * h.w;
-  w *= mix(vec3(1.0), heights * 2.0 + 0.05, 0.6);
+  w *= mix(vec3(1.0), heights * 2.0 + 0.05, 0.6) * h.use;
   return w / (w.x + w.y + w.z + 1e-6);
 }
 
@@ -76,51 +79,66 @@ struct MatSample {
 
 // One layer of an albedo/normal/aux array set through hex tiling: 9 lookups + 1 (cached 1x1 mip).
 MatSample sampleHex(sampler2DArray A, sampler2DArray N, sampler2DArray X, HexTile h, float layer) {
-  vec2 x0 = textureGrad(X, vec3(h.uv[0], layer), h.dx[0], h.dy[0]).xy;
-  vec2 x1 = textureGrad(X, vec3(h.uv[1], layer), h.dx[1], h.dy[1]).xy;
-  vec2 x2 = textureGrad(X, vec3(h.uv[2], layer), h.dx[2], h.dy[2]).xy;
+  vec2 x0 = vec2(1.0, 0.0), x1 = x0, x2 = x0;
+  if (h.use.x > 0.0) x0 = textureGrad(X, vec3(h.uv[0], layer), h.dx[0], h.dy[0]).xy;
+  if (h.use.y > 0.0) x1 = textureGrad(X, vec3(h.uv[1], layer), h.dx[1], h.dy[1]).xy;
+  if (h.use.z > 0.0) x2 = textureGrad(X, vec3(h.uv[2], layer), h.dx[2], h.dy[2]).xy;
   vec3 w = hexWeights(h, vec3(x0.y, x1.y, x2.y));
-  vec4 a = textureGrad(A, vec3(h.uv[0], layer), h.dx[0], h.dy[0]) * w.x + textureGrad(A, vec3(h.uv[1], layer), h.dx[1], h.dy[1]) * w.y +
-           textureGrad(A, vec3(h.uv[2], layer), h.dx[2], h.dy[2]) * w.z;
-  vec2 n0 = hexUnrotate(textureGrad(N, vec3(h.uv[0], layer), h.dx[0], h.dy[0]).xy * 2.0 - 1.0, h.rc[0]);
-  vec2 n1 = hexUnrotate(textureGrad(N, vec3(h.uv[1], layer), h.dx[1], h.dy[1]).xy * 2.0 - 1.0, h.rc[1]);
-  vec2 n2 = hexUnrotate(textureGrad(N, vec3(h.uv[2], layer), h.dx[2], h.dy[2]).xy * 2.0 - 1.0, h.rc[2]);
-  vec3 mean = textureLod(A, vec3(0.5, 0.5, layer), float(textureQueryLevels(A) - 1)).rgb;
+  vec4 a = vec4(0.0);
+  vec2 n = vec2(0.0);
+  if (w.x > 0.0) {
+    a += textureGrad(A, vec3(h.uv[0], layer), h.dx[0], h.dy[0]) * w.x;
+    n += hexUnrotate(textureGrad(N, vec3(h.uv[0], layer), h.dx[0], h.dy[0]).xy * 2.0 - 1.0, h.rc[0]) * w.x;
+  }
+  if (w.y > 0.0) {
+    a += textureGrad(A, vec3(h.uv[1], layer), h.dx[1], h.dy[1]) * w.y;
+    n += hexUnrotate(textureGrad(N, vec3(h.uv[1], layer), h.dx[1], h.dy[1]).xy * 2.0 - 1.0, h.rc[1]) * w.y;
+  }
+  if (w.z > 0.0) {
+    a += textureGrad(A, vec3(h.uv[2], layer), h.dx[2], h.dy[2]) * w.z;
+    n += hexUnrotate(textureGrad(N, vec3(h.uv[2], layer), h.dx[2], h.dy[2]).xy * 2.0 - 1.0, h.rc[2]) * w.z;
+  }
   MatSample m;
-  m.albedo = hexPreserve(a.rgb, mean, w);
+  m.albedo = a.rgb;
+  if (max(w.x, max(w.y, w.z)) < 0.98)  // contrast restore only where samples actually mix
+    m.albedo = hexPreserve(a.rgb, textureLod(A, vec3(0.5, 0.5, layer), float(textureQueryLevels(A) - 1)).rgb, w);
   m.rough = a.a;
-  m.n = n0 * w.x + n1 * w.y + n2 * w.z;
-  m.ao = x0.x * w.x + x1.x * w.y + x2.x * w.z;
-  m.height = x0.y * w.x + x1.y * w.y + x2.y * w.z;
+  m.n = n;
+  m.ao = dot(vec3(x0.x, x1.x, x2.x), w);
+  m.height = dot(vec3(x0.y, x1.y, x2.y), w);
   return m;
 }
 
-// Height of one layer through hex tiling (3 lookups), for parallax.
-float hexHeight(sampler2DArray X, vec2 uv, vec2 dx, vec2 dy, float cells, float rotation, float layer) {
-  HexTile h = hexTile(uv, dx, dy, cells, rotation);
-  vec3 hs = vec3(textureGrad(X, vec3(h.uv[0], layer), h.dx[0], h.dy[0]).y, textureGrad(X, vec3(h.uv[1], layer), h.dx[1], h.dy[1]).y,
-                 textureGrad(X, vec3(h.uv[2], layer), h.dx[2], h.dy[2]).y);
+// Height of one layer at a small uv shift `d` from the point `h` was built for (3 lookups). The shift is a few
+// centimetres while a hexagon spans metres, so the hexagon assignment and weights of `h` are reused: no ALU.
+float hexHeightAt(sampler2DArray X, HexTile h, vec2 d, float layer) {
+  vec3 hs = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    if (h.use[i] == 0.0) continue;
+    mat2 R = mat2(h.rc[i].x, h.rc[i].y, -h.rc[i].y, h.rc[i].x);
+    hs[i] = textureGrad(X, vec3(h.uv[i] + R * d, layer), h.dx[i], h.dy[i]).y;
+  }
   return dot(hexWeights(h, hs), hs);
 }
 
 // Parallax occlusion mapping on a hex-tiled height layer: linear search + one secant step. `rayUV` is the uv
-// shift for a full height unit along the view ray (into the surface), `steps` 0 disables it.
-vec2 parallaxHex(sampler2DArray X, vec2 uv, vec2 dx, vec2 dy, vec2 rayUV, int steps, float cells, float rotation, float layer) {
-  if (steps <= 0) return uv;
+// shift for a full height unit along the view ray (into the surface); returns the uv shift (steps 0: none).
+vec2 parallaxHex(sampler2DArray X, HexTile h, vec2 rayUV, int steps, float layer) {
+  if (steps <= 0) return vec2(0.0);
   float stepD = 1.0 / float(steps), d = 0.0;
-  float hPrev = 1.0 - hexHeight(X, uv, dx, dy, cells, rotation, layer), dPrev = 0.0;
-  if (hPrev <= 0.0) return uv;
+  float hPrev = 1.0 - hexHeightAt(X, h, vec2(0.0), layer), dPrev = 0.0;
+  if (hPrev <= 0.0) return vec2(0.0);
   for (int i = 0; i < steps; i++) {
     d += stepD;
-    float depth = 1.0 - hexHeight(X, uv + rayUV * d, dx, dy, cells, rotation, layer);
+    float depth = 1.0 - hexHeightAt(X, h, rayUV * d, layer);
     if (depth <= d) {
       float t = (hPrev - dPrev) / max((hPrev - dPrev) - (depth - d), 1e-4);
-      return uv + rayUV * mix(dPrev, d, t);
+      return rayUV * mix(dPrev, d, t);
     }
     hPrev = depth;
     dPrev = d;
   }
-  return uv + rayUV;
+  return rayUV;
 }
 
 // Height-based blend of up to four layers: weights w (sum ~1), heights h in [0, 1]. Only the top `band` of the
