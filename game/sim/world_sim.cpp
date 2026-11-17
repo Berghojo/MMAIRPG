@@ -81,6 +81,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls) {
     a.name = name;
     a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
     a.cls = cls;
+    a.look = classLook(cls);  // the player wears its class's look, like the companions
     a.hp = a.maxHp = classDef(cls).maxHp;  // class stats; prosthetic/equipment stats stack on top elsewhere
     a.damageMul = gear_;
     party_ = Party{};

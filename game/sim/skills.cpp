@@ -135,6 +135,46 @@ bool WorldSim::removeBot() {
     return true;
 }
 
+namespace {
+/** Puts a party member into another class: pool, look and every class-bound timer; position and facing stay. */
+void retrain(Actor& a, ClassId cls) {
+    const float frac = a.maxHp > 0 ? std::clamp(a.hp / a.maxHp, 0.0f, 1.0f) : 1.0f;
+    a.cls = cls;
+    a.look = classLook(cls);
+    a.maxHp = classDef(cls).maxHp;
+    if (a.alive()) a.hp = std::max(1.0f, a.maxHp * frac);
+    a.cooldown.fill(0);
+    a.castSkill = -1, a.castLeft = 0, a.castTarget = 0;
+    a.dashTime = 0, a.dashSpeed = 0, a.dashSkill = -1, a.dashTarget = 0;
+    a.combo = 0, a.queuedAttack = false, a.heavySwing = false;
+    a.hitThisSwing.clear();
+    a.heat = 0, a.shotFired = false, a.aimTarget = 0;
+    a.fx = {};
+    a.energy = a.maxEnergy, a.energyDelay = 0;
+    const Action act = a.anim.action;  // a swing or cast of the old class is dropped, not finished with the new weapon
+    if (a.alive() && (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3 || act == Action::Cast))
+        a.anim.action = Action::None, a.anim.actionTime = 0;
+    a.anim.attackStyle = classDef(cls).attackStyle;
+    a.anim.attackStep = 0;
+}
+}  // namespace
+
+bool WorldSim::swapPlayerClass(ClassId cls) {
+    if (actors_.empty() || cls == ClassId::Count) return false;
+    Actor& p = actors_[0];
+    if (p.cls == cls) return false;
+    const int botSlot = p.slot >= 0 ? swapClass(party_, p.slot, cls) : -1;
+    retrain(p, cls);
+    if (botSlot >= 0) {
+        const PartySlot& ps = party_.slots[size_t(botSlot)];
+        if (Actor* b = find(ps.actorId)) {
+            retrain(*b, ps.cls);
+            b->name = botProfile(ps.roster).name;
+        }
+    }
+    return true;
+}
+
 // ---------------------------------------------------------------------------------------------- skills
 
 float WorldSim::outgoing(const Actor& a) const {

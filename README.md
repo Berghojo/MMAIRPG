@@ -65,11 +65,17 @@ ctest --test-dir build --output-on-failure
 Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1). Getestet mit GCC 13 und
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
-**Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten) · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z Waffe ziehen/wegstecken ·
+**Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten links/rechts) · Mausrad Zoom ·
+LMB (oder J) Grundangriff der Klasse · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
-E Lift/Lohnkiste · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
-T Zeitraffer · M Karte nordwaerts/mitdrehend · Esc Ende
+E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD ·
+F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+
+**Menü (Esc):** Weiterspielen · Steuerung (alle Tasten) · Klasse wechseln (zum Testen: sofort, mit Aussehen, Waffe,
+Fähigkeiten und Lebenspunkten; ein Bot dieser Klasse übernimmt deine alte) · Spiel beenden. Bedienung mit Maus
+oder Pfeiltasten/W S + Enter; Esc geht zurück bzw. schließt. Solange es offen ist, ist der Mauszeiger frei und deine
+Figur steht still; die Welt läuft weiter. Die Tastenliste kommt aus einer Tabelle (`game/ui/controls.cpp`), die auch
+die Eingabe liest.
 
 **Vollbild** (`--fullscreen` beim Start, F11 im Spiel schaltet hin und her): Hauptmonitor in Desktop-Aufloesung.
 Unter WSL2/WSLg randlos (unverziertes Fenster ueber den ganzen Monitor, ueber X11/XWayland), weil WSLg beim

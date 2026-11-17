@@ -38,6 +38,8 @@ struct BotProfile {
     int look;  // 0 tinker (hero look), 1 watch enforcer, 2 ratfolk apothecary, 3 brass automaton
 };
 int botRosterSize();
+/** The companion look that wears a class (BotProfile::look): players and bots of a class look alike. */
+int classLook(ClassId cls);
 const BotProfile& botProfile(int roster);
 
 /** Seats a player; returns the slot index or -1 when the group is full. */
@@ -48,6 +50,11 @@ int addPlayer(Party& party, int localId, ClassId cls);
  * Deterministic in (party, seed). Returns the number of bots added.
  */
 int fillWithBots(Party& party, uint32_t seed, int targetSize = PARTY_SIZE);
+/**
+ * Retrains seat `slot` (a player) to `cls`. A bot of that class, if any, takes the seat's old class instead (and a
+ * companion of it from the roster), so the group keeps its roles. Returns that bot's slot, or -1.
+ */
+int swapClass(Party& party, int slot, ClassId cls);
 /** Empties the last bot slot (returns its actor id, 0 if there was no bot). */
 int removeBot(Party& party);
 /** Dungeon enemy health and damage factor by group size: x0.5 alone up to x1.0 with five. */

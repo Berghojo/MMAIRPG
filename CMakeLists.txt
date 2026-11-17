@@ -93,6 +93,8 @@ add_library(mm_game_logic STATIC
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/bots.cpp
+  game/ui/controls.cpp
+  game/ui/pause_menu.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -230,7 +232,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)

@@ -1,6 +1,8 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -21,6 +23,7 @@
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
+#include "game/ui/pause_menu.hpp"  // MENU
 
 namespace game {
 
@@ -111,6 +114,27 @@ private:
     void drawHud(int w, int h);
     void drawInstanceHud(float s, int w, int h);
     void drawPartyHud(float s, int w, int h);  // skill bar, party frames, group panel (P)
+    /** Pixel scale of the HUD (2 at 1x, more on HiDPI). */
+    float hudScale() const { return float(std::max(2, int(std::lround(2 * window_.pixelRatio())))); }
+    // ---- MENU: pause menu on Escape (state machine in game/ui/pause_menu.*, bindings in game/ui/controls.*)
+    struct MenuBox {
+        float x = 0, y = 0, w = 0, h = 0;
+        bool contains(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+    };
+    struct MenuLayout {
+        float s = 2, ts = 2;  // HUD scale, text scale of the controls page
+        MenuBox panel;
+        std::array<MenuBox, 8> entry{};  // selectable entries of the page (PauseMenu::entries())
+        float keyW = 0, colW = 0;        // controls page: key column and column widths
+    };
+    /** Handles Escape / navigation / clicks; true if the menu was open at the start of the frame or is now. */
+    bool updateMenu(mm::Input& in);
+    MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests
+    void drawPauseMenu(int w, int h);
+    void swapPlayerClass(ClassId c);
+    PauseMenu menu_;
+    float menuMouseX_ = -1, menuMouseY_ = -1;  // cursor last frame (hover follows the mouse only when it moves)
+    // ---- /MENU
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();

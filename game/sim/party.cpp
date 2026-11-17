@@ -51,6 +51,41 @@ int Party::freeSlot() const {
 int botRosterSize() { return int(std::size(ROSTER)); }
 const BotProfile& botProfile(int roster) { return ROSTER[size_t(std::clamp(roster, 0, botRosterSize() - 1))]; }
 
+int classLook(ClassId cls) {
+    switch (cls) {
+        case ClassId::Schuetze: return 0;
+        case ClassId::Bollwerk: return 1;
+        case ClassId::Feldscher: return 2;
+        case ClassId::Klinge: return 3;
+        case ClassId::Count: break;
+    }
+    return 0;
+}
+
+int swapClass(Party& party, int slot, ClassId cls) {
+    if (slot < 0 || slot >= PARTY_SIZE) return -1;
+    PartySlot& me = party.slots[size_t(slot)];
+    const ClassId old = me.cls;
+    if (me.kind == PartySlot::Kind::Empty || old == cls) return -1;
+    me.cls = cls;
+    for (int i = 0; i < PARTY_SIZE; ++i) {
+        PartySlot& s = party.slots[size_t(i)];
+        if (s.kind != PartySlot::Kind::Bot || s.cls != cls) continue;
+        s.cls = old;
+        for (int r = 0; r < botRosterSize(); ++r) {  // a companion of the old class not seated yet (keeps the name if none)
+            if (ROSTER[r].cls != old) continue;
+            bool used = false;
+            for (const PartySlot& o : party.slots) used = used || (o.kind == PartySlot::Kind::Bot && o.roster == r);
+            if (!used) {
+                s.roster = r;
+                break;
+            }
+        }
+        return i;
+    }
+    return -1;
+}
+
 int addPlayer(Party& party, int localId, ClassId cls) {
     const int i = party.freeSlot();
     if (i < 0) return -1;

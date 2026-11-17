@@ -256,6 +256,13 @@ public:
     int fillParty(int targetSize = PARTY_SIZE);
     /** Removes the last bot from the group and the world. */
     bool removeBot();
+    /**
+     * Test/menu class swap of the local player, on the spot: class, look, skills, attack style and health pool
+     * (the health fraction is kept), cooldowns, casts, combo, rifle heat and buffs reset, Energie full. A bot of
+     * the new class takes the player's old class (and a matching companion name/look), so roles stay covered.
+     * Returns false when the class is already the player's.
+     */
+    bool swapPlayerClass(ClassId cls);
     /** Executes an intent for a party member: movement, attacks, dodge, skills. Players and bots both go through here. */
     void applyIntent(Actor& a, const Intent& in, float dt) { updatePlayer(a, in, dt); }
     /** What a bot in that seat wants to do this frame. */

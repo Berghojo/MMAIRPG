@@ -56,10 +56,11 @@ Oder von Hand:
 ```
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
-auch) · Mausrad Zoom · LMB Grundangriff der Klasse · **1–4 Klassenfähigkeiten** · Leertaste springen · V Ausweichsprint ·
-Z Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** mit Bots auffüllen, **X** Bot entfernen) ·
-E Lift/Lohnkiste · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild ·
-F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
+auch) · Mausrad Zoom · LMB (oder J) Grundangriff der Klasse · **1–4 Klassenfähigkeiten** · Leertaste springen · V Ausweichsprint ·
+Z (oder Y) Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** mit Bots auffüllen, **X** Bot entfernen) ·
+E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F1 HUD · F2 Qualitätsstufe ·
+F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer ·
+**Esc Menü** (Weiterspielen · Steuerung · Klasse wechseln · Spiel beenden; Maus oder Pfeile/W S + Enter, Esc zurück)
 
 **Vollbild:** `./build-check/mmairpg --fullscreen` oder F11 im Spiel. Unter WSL randlos ueber X11 (Standard);
 `MM_GLFW_PLATFORM=x11|wayland|auto` und `MM_FULLSCREEN=borderless|exclusive|auto` schalten um (siehe Probleme).
@@ -73,6 +74,7 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Angriffs-Animation | je Klasse im Stand und im Sprint: Bollwerk Hiebe ueber die Schildkante, Schildstoss mit Schulter und Schritt; Feldscher Fegen, dann Laternenstoss; Klinge links/rechts/links, Kreuzhieb gekreuzt ueber dem Kopf; Schuetze Gewehr an der Schulter (auch im Laufen), Rueckstoss je Schuss, Dampfpause mit gesenktem Gewehr, V waehrend des Zielens |
 | Energie und Tempo | Leiste ENERGIE unter dem Leben: nur V kostet (3 Ausweichsprints am Stueck, dann rot); Angreifen im Lauf/Sprint behaelt das Tempo |
 | Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt die Abklingzeit (Blende + Sekunden), zu fruehe Taste blinkt rot; keine Kosten |
+| Pausemenü | **Esc**: Zeiger frei, Figur steht, Welt läuft weiter; Steuerung zeigt alle Tasten; **Klasse wechseln** tauscht sofort Aussehen, Waffe, Angriff, Fähigkeitenleiste und Leben (Anteil bleibt, Abklingzeiten frei, Energie voll), Position bleibt; ein Bot der gewählten Klasse übernimmt deine alte (Gruppenrahmen links); Spiel beenden schließt |
 | Gruppe mit Bots | Standard: 4 Bots (Verteidiger, Heiler, 2× Schaden) folgen dir; **P** zeigt die 5 Plätze; `--bots 0..4` |
 | Festsitzende NPCs/Gegner | `--npcs 260` an Ecken, Marktstaenden und Hauseingaengen zusehen (niemand laeuft minutenlang gegen eine Wand); Gegner hinter die Stadtmauer locken: nach ein paar Sekunden geben sie auf und laufen heim; in der Unterstadt eine Meute ziehen und zum Eingang rennen: sie laufen durch die Durchgaenge zurueck |
 | Bedrohung / Spott | als Klinge viel Schaden machen: Gegner wechseln auf dich, Konstanze (Bollwerk) holt sie per Kesselpfeife zurück |

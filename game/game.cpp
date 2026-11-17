@@ -16,6 +16,7 @@
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/character.hpp"
+#include "game/ui/controls.hpp"  // MENU
 
 #ifndef MM_AUDIO_DIR  // set by CMake to the source tree's assets/audio
 #define MM_AUDIO_DIR "assets/audio"
@@ -27,7 +28,44 @@ using namespace mm;
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
 
+// ---- MENU: the controls table (game/ui/controls.*) uses GLFW's key codes without including GLFW
+static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
+static_assert(key::NUM_1 == GLFW_KEY_1 && key::NUM_2 == GLFW_KEY_2 && key::NUM_3 == GLFW_KEY_3 && key::NUM_4 == GLFW_KEY_4);
+static_assert(key::A == GLFW_KEY_A && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
+static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
+static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
+static_assert(key::RIGHT_BRACKET == GLFW_KEY_RIGHT_BRACKET && key::ESCAPE == GLFW_KEY_ESCAPE && key::ENTER == GLFW_KEY_ENTER);
+static_assert(key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
+static_assert(key::F1 == GLFW_KEY_F1 && key::F2 == GLFW_KEY_F2 && key::F3 == GLFW_KEY_F3 && key::F5 == GLFW_KEY_F5 && key::F6 == GLFW_KEY_F6);
+static_assert(key::F7 == GLFW_KEY_F7 && key::F8 == GLFW_KEY_F8 && key::F9 == GLFW_KEY_F9 && key::F10 == GLFW_KEY_F10 && key::F11 == GLFW_KEY_F11);
+static_assert(key::KP_SUBTRACT == GLFW_KEY_KP_SUBTRACT && key::KP_ADD == GLFW_KEY_KP_ADD && key::KP_ENTER == GLFW_KEY_KP_ENTER);
+static_assert(key::LEFT_SHIFT == GLFW_KEY_LEFT_SHIFT && key::RIGHT_SHIFT == GLFW_KEY_RIGHT_SHIFT);
+static_assert(key::MOUSE_LEFT == GLFW_MOUSE_BUTTON_LEFT && key::MOUSE_RIGHT == GLFW_MOUSE_BUTTON_RIGHT);
+
 namespace {
+/** Held: any key of the binding (or its mouse button). */
+bool held(const Input& in, Control c) {
+    const ControlBinding& b = controlBinding(c);
+    for (int k : b.keys)
+        if (k && in.isDown(k)) return true;
+    return b.mouse >= 0 && in.mouseDown(b.mouse);
+}
+/** Pressed this frame: any key of the binding (or its mouse button). */
+bool pressed(const Input& in, Control c) {
+    const ControlBinding& b = controlBinding(c);
+    for (int k : b.keys)
+        if (k && in.wasPressed(k)) return true;
+    return b.mouse >= 0 && in.mousePressed(b.mouse);
+}
+/** Which key of the binding was pressed this frame (Skills: the slot), -1 = none. */
+int pressedIndex(const Input& in, Control c) {
+    const ControlBinding& b = controlBinding(c);
+    for (size_t i = 0; i < b.keys.size(); ++i)
+        if (b.keys[i] && in.wasPressed(b.keys[i])) return int(i);
+    return -1;
+}
+// ---- /MENU
+
 /** Rigid blend of two transforms (translation lerp, rotation slerp, per-axis scale lerp). */
 Mat4 blendRigid(const Mat4& a, const Mat4& b, float t) {
     auto split = [](const Mat4& m, Vec3& tr, Quat& q, Vec3& sc) {
@@ -333,8 +371,7 @@ Appearance Game::appearanceOf(Archetype a) const {
 
 Archetype Game::archetypeOf(const Actor& a) {
     if (a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count)) return Archetype(SHOWCASE_ID - a.id);  // showcase lineup
-    if (a.faction == Faction::Player && a.slot >= 0) {  // party: players wear the hero, bots their companion look
-        if (!a.bot) return Archetype::Hero;
+    if (a.faction == Faction::Player && a.slot >= 0) {  // party: players and bots wear their class's look (classLook)
         constexpr Archetype looks[] = {Archetype::Hero, Archetype::Vanguard, Archetype::Mender, Archetype::Striker};
         return looks[size_t(std::clamp(a.look, 0, 3))];
     }
@@ -369,9 +406,10 @@ Game::~Game() = default;
 // ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
 void Game::updateAudio(float dt) {
     Input& in = window_.input();
-    if (in.wasPressed(GLFW_KEY_M)) muted_ = !muted_;
-    const bool up = in.anyPressed(GLFW_KEY_EQUAL, GLFW_KEY_RIGHT_BRACKET, GLFW_KEY_KP_ADD);  // "+" on US and QWERTZ
-    const bool down = in.anyPressed(GLFW_KEY_MINUS, GLFW_KEY_SLASH, GLFW_KEY_KP_SUBTRACT);  // "-" on US and QWERTZ
+    const bool keys = !menu_.open();  // MENU: the menu takes the keyboard
+    if (keys && pressed(in, Control::Mute)) muted_ = !muted_;
+    const bool up = keys && pressed(in, Control::VolumeUp);      // "+" on US and QWERTZ
+    const bool down = keys && pressed(in, Control::VolumeDown);  // "-" on US and QWERTZ
     if (up || down) {
         volume_ = std::clamp(std::round((volume_ + (up ? 0.1f : -0.1f)) * 10) / 10, 0.0f, 1.0f);
         volumeShown_ = 1.5f;
@@ -657,66 +695,78 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
 
 void Game::update(float dt) {
     Input& in = window_.input();
-    if (in.wasPressed(GLFW_KEY_ESCAPE) && !window_.mouseCaptured()) window_.close();  // ignored while looking around (RMB)
-    if (in.wasPressed(GLFW_KEY_F1)) hudVisible_ = !hudVisible_;
-    if (in.wasPressed(GLFW_KEY_F3)) profiler_ = !profiler_;
-    if (in.wasPressed(GLFW_KEY_F11)) window_.setFullscreen(!window_.fullscreen());
-    if (in.wasPressed(GLFW_KEY_F2)) {  // cycle quality presets (textures keep their load-time resolution)
-        opts_.quality = Quality((int(opts_.quality) + 1) % 5);
-        renderer_->settings = RenderSettings::preset(opts_.quality);
-        std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
-    }
-    RenderSettings& rs = renderer_->settings;
-    if (in.wasPressed(GLFW_KEY_F5)) rs.shadows = !rs.shadows;  // the number keys are the class skills
-    if (in.wasPressed(GLFW_KEY_F6)) rs.ssao = !rs.ssao;
-    if (in.wasPressed(GLFW_KEY_F7)) rs.bloom = !rs.bloom;
-    if (in.wasPressed(GLFW_KEY_F8)) rs.fxaa = !rs.fxaa;
-    if (in.wasPressed(GLFW_KEY_F9)) rs.grass = !rs.grass;
-    if (in.wasPressed(GLFW_KEY_F10)) rs.vegetation = !rs.vegetation;
-    // group panel: fill the empty seats with bots / send the last bot away
-    if (in.wasPressed(GLFW_KEY_P)) partyPanel_ = !partyPanel_;
-    if (partyPanel_ && in.wasPressed(GLFW_KEY_F)) sim_->fillParty(PARTY_SIZE);
-    if (partyPanel_ && in.wasPressed(GLFW_KEY_X)) sim_->removeBot();
-    if (in.wasPressed(GLFW_KEY_N)) minimap_->toggleNorthUp();  // MINIMAP: north-up / turn with the camera
-    if (in.wasPressed(GLFW_KEY_T)) timeScale_ = timeScale_ == 1 ? 120 : 1;
-    hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
-
-    // mouse look while the right button is held (MMO style): the cursor is hidden and locked meanwhile and
-    // reappears where it was. Only motion that happened while captured turns the camera, so neither the
-    // capture nor the release frame snaps it (captureMouse also drops the pending delta).
+    // ---- MENU: Escape opens the pause menu; while it is open (or was at the start of this frame, so the click or
+    // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
+    // The world keeps running.
+    const bool menuOpen = updateMenu(in);
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
-    if (window_.mouseCaptured()) {
-        camYaw_ -= float(mdx) * 0.0032f;
-        camPitch_ = std::clamp(camPitch_ + float(mdy) * 0.0028f, -0.5f, 1.25f);
+    if (menuOpen) {
+        in.consumeWheel();
+        if (window_.mouseCaptured()) window_.captureMouse(false);  // free cursor for the menu
+    } else {
+        if (pressed(in, Control::Hud)) hudVisible_ = !hudVisible_;
+        if (pressed(in, Control::Profiler)) profiler_ = !profiler_;
+        if (pressed(in, Control::Fullscreen)) window_.setFullscreen(!window_.fullscreen());
+        if (pressed(in, Control::Quality)) {  // cycle quality presets (textures keep their load-time resolution)
+            opts_.quality = Quality((int(opts_.quality) + 1) % 5);
+            renderer_->settings = RenderSettings::preset(opts_.quality);
+            std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
+        }
+        RenderSettings& rs = renderer_->settings;
+        if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
+        if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
+        if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
+        if (pressed(in, Control::Fxaa)) rs.fxaa = !rs.fxaa;
+        if (pressed(in, Control::Grass)) rs.grass = !rs.grass;
+        if (pressed(in, Control::Vegetation)) rs.vegetation = !rs.vegetation;
+        // group panel: fill the empty seats with bots / send the last bot away
+        if (pressed(in, Control::PartyPanel)) partyPanel_ = !partyPanel_;
+        if (partyPanel_ && pressed(in, Control::PartyFill)) sim_->fillParty(PARTY_SIZE);
+        if (partyPanel_ && pressed(in, Control::PartyRemove)) sim_->removeBot();
+        if (pressed(in, Control::MinimapNorth)) minimap_->toggleNorthUp();  // MINIMAP: north-up / turn with the camera
+        if (pressed(in, Control::TimeLapse)) timeScale_ = timeScale_ == 1 ? 120 : 1;
+
+        // mouse look while the right button is held (MMO style): the cursor is hidden and locked meanwhile and
+        // reappears where it was. Only motion that happened while captured turns the camera, so neither the
+        // capture nor the release frame snaps it (captureMouse also drops the pending delta).
+        if (window_.mouseCaptured()) {
+            camYaw_ -= float(mdx) * 0.0032f;
+            camPitch_ = std::clamp(camPitch_ + float(mdy) * 0.0028f, -0.5f, 1.25f);
+        }
+        const bool look = held(in, Control::Look);
+        if (look != window_.mouseCaptured()) window_.captureMouse(look);
+        if (held(in, Control::TurnLeft)) camYaw_ += dt * 2;
+        if (held(in, Control::TurnRight)) camYaw_ -= dt * 2;
+        camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
     }
-    const bool look = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT);
-    if (look != window_.mouseCaptured()) window_.captureMouse(look);
-    if (in.isDown(GLFW_KEY_LEFT)) camYaw_ += dt * 2;
-    if (in.isDown(GLFW_KEY_RIGHT)) camYaw_ -= dt * 2;
-    camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
+    // ---- /MENU
+    hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
 
     // camera-relative movement
     const Vec2 fwd{-std::sin(camYaw_), -std::cos(camYaw_)};
     const Vec2 right{-fwd.y, fwd.x};
     Vec2 mv{0, 0};
-    if (in.isDown(GLFW_KEY_W)) mv = mv + fwd;
-    if (in.isDown(GLFW_KEY_S)) mv = mv - fwd;
-    if (in.isDown(GLFW_KEY_D)) mv = mv + right;
-    if (in.isDown(GLFW_KEY_A)) mv = mv - right;
+    if (held(in, Control::MoveForward)) mv = mv + fwd;
+    if (held(in, Control::MoveBack)) mv = mv - fwd;
+    if (held(in, Control::MoveRight)) mv = mv + right;
+    if (held(in, Control::MoveLeft)) mv = mv - right;
     if (length(mv) > 1) mv = mv * (1.0f / length(mv));
     PlayerInput pin;
     pin.move = mv;
     pin.aim = fwd;
-    pin.sprint = in.anyDown(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT);
-    pin.attack = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) || in.wasPressed(GLFW_KEY_J);
-    pin.dodge = in.wasPressed(GLFW_KEY_V);
-    pin.jump = in.wasPressed(GLFW_KEY_SPACE);
-    pin.toggleWeapon = in.anyPressed(GLFW_KEY_Z, GLFW_KEY_Y);  // US key names: also the Z key of QWERTZ layouts
-    pin.interact = in.wasPressed(GLFW_KEY_E);
-    for (int k = 0; k < SKILL_SLOTS; ++k)
-        if (in.wasPressed(GLFW_KEY_1 + k)) pin.skill = k;
-    if (autoplay_ && sim_->player().alive()) {  // headless demo: the player's seat is driven like a bot's
+    pin.sprint = held(in, Control::Sprint);
+    pin.attack = pressed(in, Control::Attack);
+    pin.dodge = pressed(in, Control::Dodge);
+    pin.jump = pressed(in, Control::Jump);
+    pin.toggleWeapon = pressed(in, Control::ToggleWeapon);  // US key names Z and Y: also the Z key of QWERTZ layouts
+    pin.interact = pressed(in, Control::Interact);
+    if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
+    if (menuOpen) {  // MENU: the character stands idle (the world goes on)
+        pin = PlayerInput{};
+        pin.aim = fwd;
+    }
+    if (autoplay_ && !menuOpen && sim_->player().alive()) {  // headless demo: the player's seat is driven like a bot's
         const bool interact = pin.interact;
         pin = sim_->botIntent(sim_->player(), dt);
         pin.interact = interact;
@@ -1221,7 +1271,7 @@ void Game::drawHud(int w, int h) {
     ui_.prepare(w, h);
     batch_->begin(ui_);
     const UvRect full{0, 0, 1, 1};
-    const float s = float(std::max(2, int(std::lround(2 * window_.pixelRatio()))));
+    const float s = hudScale();
     auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
     auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
         rect(x - 2, y - 2, bw + 4, bh + 4, packColor(0, 0, 0, 150));
@@ -1283,9 +1333,10 @@ void Game::drawHud(int w, int h) {
                        14 * s, s, packColor(235, 225, 200), Align::Right, packColor(0, 0, 0, 160));
         // ---- /AUDIO
         if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
-        if (!window_.mouseCaptured())
-            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · 1-4 FAEHIGKEITEN · LEERTASTE SPRINGEN · V AUSWEICHEN · Z WAFFE · SHIFT SPRINT · P GRUPPE · M TON · +/- LAUTSTAERKE · F3 PROFILER",
-                       float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
+        if (!window_.mouseCaptured() && !menu_.open()) {
+            static const std::string hint = controlHintLine();  // MENU: from the controls table
+            font_.draw(*batch_, hint, float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
+        }
     }
     if (profiler_) {
         std::vector<std::string> lines;
@@ -1309,6 +1360,7 @@ void Game::drawHud(int w, int h) {
         rect(8 * s, 8 * s, mw + 8 * s, float(lines.size()) * 9 * s + 6 * s, packColor(6, 8, 12, 190));
         for (size_t i = 0; i < lines.size(); ++i) font_.draw(*batch_, lines[i], 12 * s, 11 * s + float(i) * 9 * s, s, packColor(220, 230, 220));
     }
+    if (menu_.open()) drawPauseMenu(w, h);  // MENU: over everything, also with the HUD hidden (F1)
     batch_->end();
 }
 
@@ -1481,6 +1533,212 @@ void Game::drawPartyHud(float s, int w, int h) {
     }
     font_.draw(*batch_, "[F] MIT BOTS AUFFUELLEN · [X] BOT ENTFERNEN · [P] SCHLIESSEN", float(w) / 2, float(h) * 0.25f + ph - 10 * s, s, gold, Align::Center);
 }
+
+// ---- MENU: pause menu (Escape). State machine: game/ui/pause_menu.*; key table: game/ui/controls.*
+namespace {
+/** The controls page's columns: groups up to Party on the left, the rest on the right. */
+int controlsColumn(ControlGroup g) { return g <= ControlGroup::Party ? 0 : 1; }
+/** Lines of a controls column: one per group heading plus one per listed binding (keyLabel set). */
+int controlsLines(int column) {
+    int n = 0;
+    for (int g = 0; g < int(ControlGroup::Count); ++g) {
+        if (controlsColumn(ControlGroup(g)) != column) continue;
+        ++n;
+        for (const ControlBinding& b : controlBindings()) n += b.group == ControlGroup(g) && b.keyLabel ? 1 : 0;
+    }
+    return n;
+}
+const char* menuTitle(MenuPage p) {
+    switch (p) {
+        case MenuPage::Main: return "PAUSE";
+        case MenuPage::Controls: return "STEUERUNG";
+        case MenuPage::SwapClass: return "KLASSE WECHSELN";
+        case MenuPage::Closed: break;
+    }
+    return "";
+}
+}  // namespace
+
+Game::MenuLayout Game::menuLayout(int w, int h) const {
+    MenuLayout L;
+    const float s = hudScale();
+    L.s = L.ts = s;
+    const float pad = 10 * s, title = 26 * s, gap = 4 * s, backH = 18 * s;
+    float pw = 200 * s, ph = 0;
+    const int n = menu_.entries();
+    switch (menu_.page()) {
+        case MenuPage::Main: ph = pad + title + float(n) * (18 * s + gap) - gap + pad; break;
+        case MenuPage::SwapClass: pw = 300 * s, ph = pad + title + float(int(ClassId::Count)) * (26 * s + gap) + 4 * s + backH + pad; break;
+        case MenuPage::Controls:
+            for (const float ts : {s, std::max(1.0f, s - 1)}) {  // smaller text when the window is too small
+                float kw = 0, aw = 0;
+                for (const ControlBinding& b : controlBindings()) {
+                    if (!b.keyLabel) continue;
+                    kw = std::max(kw, font_.measure(b.keyLabel, ts));
+                    aw = std::max(aw, font_.measure(b.action, ts));
+                }
+                for (int g = 0; g < int(ControlGroup::Count); ++g) aw = std::max(aw, font_.measure(controlGroupName(ControlGroup(g)), ts) - kw);
+                L.ts = ts, L.keyW = kw, L.colW = kw + 8 * ts + aw;
+                const float lines = float(std::max(controlsLines(0), controlsLines(1)));
+                pw = 2 * L.colW + 3 * pad;
+                ph = pad + title + lines * 10 * ts + 8 * s + backH + pad;
+                if (pw <= float(w) * 0.96f && ph <= float(h) * 0.92f) break;
+            }
+            break;
+        case MenuPage::Closed: return L;
+    }
+    L.panel = {std::floor((float(w) - pw) / 2), std::floor((float(h) - ph) / 2), pw, ph};
+    const MenuBox& P = L.panel;
+    float y = P.y + pad + title;
+    for (int i = 0; i < n && i < int(L.entry.size()); ++i) {
+        const bool back = i == menu_.backEntry();
+        if (back) {
+            const float bw = std::min(P.w - 2 * pad, 120 * s);
+            L.entry[size_t(i)] = {P.x + P.w / 2 - bw / 2, P.y + P.h - pad - backH, bw, backH};
+            continue;
+        }
+        const float eh = menu_.page() == MenuPage::SwapClass ? 26 * s : 18 * s;
+        L.entry[size_t(i)] = {P.x + pad, y, P.w - 2 * pad, eh};
+        y += eh + gap;
+    }
+    return L;
+}
+
+bool Game::updateMenu(Input& in) {
+    const bool wasOpen = menu_.open();
+    const ClassId current = sim_->player().cls;
+    MenuCommand cmd;
+    auto take = [&](MenuCommand c) {
+        if (c.kind != MenuCommand::Kind::None) cmd = c;
+    };
+    const float ratio = float(window_.pixelRatio());
+    const float mx = float(in.mouseX) * ratio, my = float(in.mouseY) * ratio;
+    if (pressed(in, Control::Menu)) {
+        take(menu_.press(MenuKey::Escape, current));
+    } else if (menu_.open()) {
+        if (pressed(in, Control::MenuUp)) take(menu_.press(MenuKey::Up, current));
+        if (pressed(in, Control::MenuDown)) take(menu_.press(MenuKey::Down, current));
+        if (pressed(in, Control::MenuConfirm)) take(menu_.press(MenuKey::Confirm, current));
+        if (menu_.open() && cmd.kind == MenuCommand::Kind::None) {  // mouse: hover moves the cursor, a click activates
+            const MenuLayout L = menuLayout(window_.framebufferWidth(), window_.framebufferHeight());
+            int over = -1;
+            for (int i = 0; i < menu_.entries() && i < int(L.entry.size()); ++i)
+                if (L.entry[size_t(i)].contains(mx, my)) over = i;
+            if (over >= 0 && (mx != menuMouseX_ || my != menuMouseY_)) menu_.hover(over);
+            if (over >= 0 && in.mousePressed(key::MOUSE_LEFT)) take(menu_.activate(over, current));
+        }
+    }
+    menuMouseX_ = mx, menuMouseY_ = my;
+    if (cmd.kind == MenuCommand::Kind::Quit) window_.close();
+    if (cmd.kind == MenuCommand::Kind::SwapClass) swapPlayerClass(cmd.cls);
+    return wasOpen || menu_.open();
+}
+
+void Game::swapPlayerClass(ClassId c) {
+    if (!sim_->swapPlayerClass(c)) return;
+    // the skill bar starts fresh: no "ready" flashes for cooldowns the swap cleared
+    skillDenied_.fill(0), skillReadyFlash_.fill(0), lastCooldown_.fill(0);
+    dodgeDenied_ = 0;
+    opts_.playerClass = c;
+    std::printf("Klasse gewechselt: %s\n", classDef(c).name);
+}
+
+void Game::drawPauseMenu(int w, int h) {
+    const MenuLayout L = menuLayout(w, h);
+    const float s = L.s;
+    const UvRect full{0, 0, 1, 1};
+    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
+    const uint32_t text = packColor(235, 228, 210), dim = packColor(160, 150, 132), gold = packColor(240, 190, 90);
+    const uint32_t brass = packColor(176, 128, 62), brassDark = packColor(78, 54, 28), rivet = packColor(228, 186, 112);
+    auto roleColor = [](PartyRole r) {
+        return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
+    };
+
+    rect(0, 0, float(w), float(h), packColor(4, 5, 8, 170));  // dim the world
+    const MenuBox& P = L.panel;
+    // brass-framed iron plate with rivets in the corners and a pipe under the title
+    rect(P.x - 4 * s, P.y - 4 * s, P.w + 8 * s, P.h + 8 * s, brassDark);
+    rect(P.x - 2 * s, P.y - 2 * s, P.w + 4 * s, P.h + 4 * s, brass);
+    rect(P.x, P.y, P.w, P.h, packColor(20, 17, 14, 245));
+    rect(P.x, P.y, P.w, 1 * s, packColor(60, 46, 30));
+    for (const float rx : {P.x + 3 * s, P.x + P.w - 6 * s})
+        for (const float ry : {P.y + 3 * s, P.y + P.h - 6 * s}) {
+            rect(rx, ry, 3 * s, 3 * s, rivet);
+            rect(rx + 2 * s, ry + 2 * s, 1 * s, 1 * s, brassDark);
+        }
+    const float pad = 10 * s, cx = P.x + P.w / 2;
+    const std::string title = menuTitle(menu_.page());
+    const float tscale = font_.measure(title, 2 * s) <= P.w - 2 * pad ? 2 * s : s;
+    font_.draw(*batch_, title, cx, P.y + pad, tscale, gold, Align::Center, packColor(0, 0, 0, 200));
+    rect(P.x + pad, P.y + pad + 19 * s, P.w - 2 * pad, 2 * s, brassDark);
+    rect(P.x + pad, P.y + pad + 19 * s, P.w - 2 * pad, 1 * s, brass);
+
+    auto entryFrame = [&](const MenuBox& b, bool sel) {
+        rect(b.x, b.y, b.w, b.h, sel ? packColor(74, 52, 26, 240) : packColor(34, 29, 24, 230));
+        rect(b.x, b.y + b.h - 1 * s, b.w, 1 * s, sel ? brass : packColor(52, 42, 32));
+        if (sel) {
+            rect(b.x, b.y, 3 * s, b.h, gold);
+            rect(b.x + b.w - 3 * s, b.y, 3 * s, b.h, gold);
+        }
+    };
+    const int cursor = menu_.cursor();
+    switch (menu_.page()) {
+        case MenuPage::Main:
+            for (int i = 0; i < int(MenuEntry::Count); ++i) {
+                const MenuBox& b = L.entry[size_t(i)];
+                entryFrame(b, i == cursor);
+                font_.draw(*batch_, PauseMenu::entryLabel(MenuEntry(i)), b.x + b.w / 2, b.y + b.h / 2 - 3.5f * s, s, i == cursor ? gold : text,
+                           Align::Center);
+            }
+            break;
+        case MenuPage::SwapClass: {
+            const ClassId current = sim_->player().cls;
+            for (int i = 0; i < int(ClassId::Count); ++i) {
+                const MenuBox& b = L.entry[size_t(i)];
+                const ClassDef& cd = classDef(ClassId(i));
+                entryFrame(b, i == cursor);
+                rect(b.x + 6 * s, b.y + 4 * s, 3 * s, b.h - 8 * s, roleColor(cd.role));
+                font_.draw(*batch_, fmt("%s · %s", cd.name, cd.roleName), b.x + 14 * s, b.y + 4 * s, s, i == cursor ? gold : text);
+                font_.draw(*batch_, PauseMenu::classWeapon(ClassId(i)), b.x + 14 * s, b.y + 15 * s, std::max(1.0f, s - 1), dim);
+                if (ClassId(i) == current) font_.draw(*batch_, "AKTIV", b.x + b.w - 8 * s, b.y + b.h / 2 - 3.5f * s, s, gold, Align::Right);
+            }
+            break;
+        }
+        case MenuPage::Controls: {
+            const float ts = L.ts;
+            for (int col = 0; col < 2; ++col) {
+                const float x = P.x + pad + float(col) * (L.colW + pad);
+                float y = P.y + pad + 26 * s;
+                for (int g = 0; g < int(ControlGroup::Count); ++g) {
+                    if (controlsColumn(ControlGroup(g)) != col) continue;
+                    font_.draw(*batch_, controlGroupName(ControlGroup(g)), x, y, ts, gold);
+                    rect(x, y + 8 * ts, L.colW, std::max(1.0f, ts / 2), brassDark);
+                    y += 10 * ts;
+                    for (const ControlBinding& b : controlBindings()) {
+                        if (b.group != ControlGroup(g) || !b.keyLabel) continue;
+                        font_.draw(*batch_, b.keyLabel, x, y, ts, rivet);
+                        font_.draw(*batch_, b.action, x + L.keyW + 8 * ts, y, ts, text);
+                        y += 10 * ts;
+                    }
+                }
+            }
+            break;
+        }
+        case MenuPage::Closed: break;
+    }
+    if (const int back = menu_.backEntry(); back >= 0) {
+        const MenuBox& b = L.entry[size_t(back)];
+        entryFrame(b, cursor == back);
+        font_.draw(*batch_, "ZURUECK", b.x + b.w / 2, b.y + b.h / 2 - 3.5f * s, s, cursor == back ? gold : text, Align::Center);
+    }
+    // key help under the plate (labels from the controls table)
+    font_.draw(*batch_,
+               fmt("%s WAEHLEN · %s BESTAETIGEN · %s %s", controlBinding(Control::MenuUp).keyLabel, controlBinding(Control::MenuConfirm).keyLabel,
+                   controlBinding(Control::Menu).keyLabel, menu_.page() == MenuPage::Main ? "SCHLIESSEN" : "ZURUECK"),
+               cx, std::min(float(h) - 10 * s, P.y + P.h + 9 * s), std::max(1.0f, s - 1), packColor(230, 225, 210, 220), Align::Center,
+               packColor(0, 0, 0, 200));
+}
+// ---- /MENU
 
 std::string Game::profileReport() const {
     std::string r = fmt("GPU gesamt %.2f ms\n", renderer_->gpuTimers().totalMs());
