@@ -18,6 +18,8 @@ enum CharacterLayer { CM_PORES = 0, CM_CANVAS, CM_TWILL, CM_LEATHER, CM_BRUSHED,
  * fallback). Same layout as the terrain arrays: albedo sRGB + roughness, normal xy (OpenGL +Y), aux = ao, height.
  */
 enum CityLayer { C_BRICK = 0, C_COBBLE, C_PLASTER, C_SLATE, C_IRON, C_BRASS, C_WOOD, C_CONCRETE, CITY_LAYERS };
+/** Layer names of the scan files (<set>_<name>.mmsc), in CityLayer order. */
+inline constexpr const char* CITY_LAYER_NAMES[CITY_LAYERS] = {"brick", "cobble", "plaster", "slate", "iron", "brass", "wood", "concrete"};
 
 /** Recipes + bake parameters for every layer, in layer order. Used by mm_texbake and the runtime fallback. */
 std::vector<mm::MaterialSpec> terrainMaterialSpecs(uint32_t seed);

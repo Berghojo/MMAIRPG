@@ -21,10 +21,17 @@ enum DxgiFormat : uint32_t {
     DXGI_BC7_UNORM_SRGB = 99,
 };
 
-/** Encodes one 4x4 RGBA8 block (row-major, 64 bytes) as BC7 mode 6 (single subset, 4-bit indices). */
+/**
+ * Encodes one 4x4 RGBA8 block (row-major, 64 bytes) as BC7. Mode 6 (single subset, joint RGBA, 4-bit indices)
+ * first; blocks it cannot represent within ~1 level RMS also try modes 5 and 4 (separate colour and alpha
+ * indices), which win where alpha (roughness) varies independently of the colour. The 2-subset modes are not
+ * searched: modes 0-3 force alpha to 255 and mode 7's 5-bit endpoints lose on photographic gradients.
+ */
 void encodeBC7(const uint8_t rgba[64], uint8_t out[16]);
-/** Decodes a BC7 block. Only mode 6 (what encodeBC7 writes) is supported; returns false otherwise. */
+/** Decodes a BC7 block of modes 4, 5 and 6 (what encodeBC7 writes); returns false for other modes. */
 bool decodeBC7(const uint8_t in[16], uint8_t rgba[64]);
+/** BC7 mode of a block (0..7, -1 = reserved). */
+int bc7Mode(const uint8_t in[16]);
 /** One channel, 4x4 block (16 bytes) -> 8 bytes. */
 void encodeBC4(const uint8_t v[16], uint8_t out[8]);
 void decodeBC4(const uint8_t in[8], uint8_t v[16]);

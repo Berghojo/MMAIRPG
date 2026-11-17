@@ -1,6 +1,7 @@
 #include <atomic>
 #include <map>
 #include <cstdio>
+#include <fstream>
 
 #include "engine/anim/skeleton.hpp"
 #include "engine/core/jobs.hpp"
@@ -8,6 +9,7 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/texgen.hpp"
+#include "engine/render/scan_material.hpp"
 #include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -164,6 +166,32 @@ TEST("BC7: flache Bloecke exakt, Rauschtextur mit hoher Qualitaet") {
     const auto blocks = tex::compressBC7(img.data(), W, W);
     CHECK_EQ(blocks.size(), size_t(W / 4) * (W / 4) * 16);
     CHECK(psnr(img, decodeBC7Image(blocks, W, W)) > 40.0);
+}
+
+TEST("BC7: Rauheit unabhaengig von der Farbe -> Modi 4/5, Qualitaet haelt (Regression)") {
+    // colour edges plus high-frequency roughness that does not follow the colour (grass, forest floor): mode 6's
+    // single RGBA line cannot fit both; the split modes must lift alpha well above it
+    const int W = 64;
+    TexNoise n{11};
+    Rng rng(3);
+    std::vector<uint8_t> img(size_t(W) * W * 4);
+    for (int y = 0; y < W; ++y)
+        for (int x = 0; x < W; ++x) {
+            const float a = n.fbm(float(x) / W, float(y) / W, 8, 4);
+            uint8_t* p = &img[(size_t(y) * W + size_t(x)) * 4];
+            p[0] = uint8_t(40 + a * 90), p[1] = uint8_t(60 + a * 120), p[2] = uint8_t(20 + a * 30);
+            p[3] = uint8_t(120 + rng.nextU32() % 100);
+        }
+    const auto blocks = tex::compressBC7(img.data(), W, W);
+    const auto dec = decodeBC7Image(blocks, W, W);
+    int split = 0;
+    for (size_t b = 0; b < blocks.size(); b += 16) split += tex::bc7Mode(&blocks[b]) != 6;
+    CHECK(split > 0);
+    std::vector<uint8_t> a0, a1, c0, c1;
+    for (size_t i = 0; i < img.size(); ++i) ((i & 3) == 3 ? a0 : c0).push_back(img[i]), ((i & 3) == 3 ? a1 : c1).push_back(dec[i]);
+    std::printf("        BC7-Regression: RGB %.2f dB, Rauheit %.2f dB, %d/%zu Bloecke Modus 4/5\n", psnr(c0, c1), psnr(a0, a1), split, blocks.size() / 16);
+    CHECK(psnr(c0, c1) > 39.0);  // 40.8 dB at the time of writing (mode 6 only: far lower alpha)
+    CHECK(psnr(a0, a1) > 35.0);  // 37.9 dB
 }
 
 TEST("BC7: Anker-Index immer gueltig (beliebige Bloecke dekodierbar)") {
@@ -435,4 +463,66 @@ TEST("Textur-Streaming: Min-LOD sinkt erst, wenn eine Stufe in allen Ebenen und 
     CHECK_EQ(chunks[1].texture, 1);
     CHECK_EQ(chunks[2].width, 1024);
     CHECK_EQ(chunks[4].width, 2048);  // the largest level last
+}
+
+// ---- photo scans (engine/render/scan_material.hpp)
+TEST("Fotoscan: DirectX-Normalen -> OpenGL kippt nur Gruen, Feld zeigt +Y nach oben") {
+    std::vector<uint8_t> n = {128, 30, 255, 200, 255, 128};
+    scan::directXToOpenGL(n);
+    CHECK(n == (std::vector<uint8_t>{128, 225, 255, 200, 0, 128}));
+    scan::directXToOpenGL(n);
+    CHECK(n == (std::vector<uint8_t>{128, 30, 255, 200, 255, 128}));  // involution
+
+    // a bump whose DX normal points "down" in green must come out as +Y in the field (the shader convention)
+    scan::ScanLayer l;
+    l.size = 4;
+    const size_t px = 16;
+    l.albedo.assign(px * 3, 188);
+    l.rough.assign(px, 128);
+    l.ao.assign(px, 255);
+    l.height.resize(px);
+    for (size_t i = 0; i < px; ++i) l.height[i] = uint8_t(i * 16);
+    l.normal.resize(px * 3);
+    for (size_t i = 0; i < px; ++i) l.normal[i * 3] = 128, l.normal[i * 3 + 1] = 40, l.normal[i * 3 + 2] = 230;  // DX: y < 0
+    l.normalDirectX = true;
+    const MaterialField fdx = scan::toField(l);
+    CHECK(fdx.normal[1] > 0.5f);
+    l.normalDirectX = false;
+    const MaterialField fgl = scan::toField(l);
+    CHECK_NEAR(fgl.normal[1], -fdx.normal[1], 1e-5);
+    CHECK_NEAR(fgl.normal[0] * fgl.normal[0] + fgl.normal[1] * fgl.normal[1] + fgl.normal[2] * fgl.normal[2], 1.0, 1e-4);
+    // sRGB 188 -> linear ~0.5, roughness passes through, height stretched to [0, 1]
+    CHECK_NEAR(fgl.albedo[0], 0.5, 0.01);
+    CHECK_NEAR(fgl.alpha[0], 128.0 / 255.0, 1e-5);
+    float hmin = 1, hmax = 0;
+    for (float h : fgl.height) hmin = std::min(hmin, h), hmax = std::max(hmax, h);
+    CHECK_NEAR(hmin, 0.0, 1e-5);
+    CHECK_NEAR(hmax, 1.0, 1e-5);
+}
+
+TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {
+    scan::ScanLayer l;
+    l.size = 8;
+    l.tileMetres = 2.1f;
+    l.normalDirectX = true;
+    l.albedo.assign(64 * 3, 7);
+    l.rough.assign(64, 9);
+    l.normal.assign(64 * 3, 128);
+    l.ao.assign(64, 250);
+    l.height.assign(64, 3);
+    const std::string path = "mm_test_scan.mmsc";
+    CHECK(scan::writeScanLayer(path, l));
+    scan::ScanLayer r;
+    std::string err;
+    CHECK(scan::readScanLayer(path, r, err));
+    CHECK_EQ(r.size, 8);
+    CHECK(r.normalDirectX);
+    CHECK_NEAR(r.tileMetres, 2.1, 1e-6);
+    CHECK(r.ao == l.ao && r.normal == l.normal && r.height == l.height);
+    {  // truncated
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        f.write("MMSC", 4);
+    }
+    CHECK(!scan::readScanLayer(path, r, err));
+    std::remove(path.c_str());
 }

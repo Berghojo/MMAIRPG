@@ -33,6 +33,7 @@ add_library(mm_core STATIC
   engine/render/texgen.cpp
   engine/render/texcodec.cpp
   engine/render/texture_budget.cpp
+  engine/render/scan_material.cpp
   engine/render/mesh.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
@@ -133,7 +134,8 @@ if(MM_BUILD_CLIENT)
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.hpp
     ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.hpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/scan_material.cpp)
   add_custom_command(OUTPUT ${MM_TEX_FILES}
     COMMAND mm_texbake --out ${MM_TEX_DIR} --size ${MM_TEX_SIZE}
     DEPENDS ${MM_TEX_SOURCES}
@@ -156,6 +158,28 @@ if(MM_BUILD_CLIENT)
   add_dependencies(mm_textures mm_texbake)
   add_dependencies(mmairpg mm_textures)
   target_compile_definitions(mmairpg PRIVATE MM_ASSET_DIR="${MM_TEX_DIR}")
+
+  # Opt-in CC0 photo scans (assets/textures/README.md): `cmake --build <dir> --target fetch_textures`. Never part of ALL/CI.
+  option(MM_FETCH_TEXTURES "Add the fetch_textures target (downloads ~400 MB of CC0 scans, needs uv or Python with Pillow + NumPy)" OFF)
+  if(MM_FETCH_TEXTURES)
+    set(MM_TEX_DL_DIR "" CACHE PATH "Download directory for the scans (outside the source tree; untrusted data)")
+    set(MM_TEX_SCAN_RES "2k" CACHE STRING "Scan resolution: 2k or 4k")
+    if(NOT MM_TEX_DL_DIR)
+      message(FATAL_ERROR "MM_FETCH_TEXTURES braucht -DMM_TEX_DL_DIR=<Verzeichnis ausserhalb des Repos>")
+    endif()
+    find_program(MM_UV uv)
+    if(MM_UV)
+      set(MM_TEX_PY ${MM_UV} run -q --with pillow --with numpy python -I)
+    else()
+      find_package(Python3 REQUIRED COMPONENTS Interpreter)
+      set(MM_TEX_PY ${Python3_EXECUTABLE} -I)
+    endif()
+    add_custom_target(fetch_textures
+      COMMAND ${MM_TEX_PY} ${CMAKE_CURRENT_SOURCE_DIR}/tools/fetch_textures.py all --dl ${MM_TEX_DL_DIR}
+              --texbake $<TARGET_FILE:mm_texbake> --out ${MM_TEX_DIR} --res ${MM_TEX_SCAN_RES}
+      USES_TERMINAL VERBATIM)
+    add_dependencies(fetch_textures mm_texbake)
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------

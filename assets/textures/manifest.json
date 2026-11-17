@@ -1,0 +1,286 @@
+{
+ "version": 1,
+ "comment": "CC0 photo scans for tools/fetch_textures.py; sha256 pinned per file (fetch --pin fills missing ones, review the diff)",
+ "assets": [
+  {
+   "set": "terrain",
+   "layer": "grass",
+   "id": "Ground037",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Ground037",
+   "licence": "CC0-1.0",
+   "tile_m": 2.1,
+   "note": "grassy meadow ground",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Ground037_2K-JPG.zip",
+     "sha256": "defa9f880ec692eb3ef5435fd7bc7b8721c0d577f7824ea18ac68537f01ab65b"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Ground037_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "terrain",
+   "layer": "forest",
+   "id": "Ground076",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Ground076",
+   "licence": "CC0-1.0",
+   "tile_m": 2.0,
+   "note": "forest floor, leaves/needles",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Ground076_2K-JPG.zip",
+     "sha256": "6084b9e2c9f3bb81cb319d3b612aee635ff6fe5e32116deea82162ad072bacd4"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Ground076_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "terrain",
+   "layer": "rock",
+   "id": "Rock051",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Rock051",
+   "licence": "CC0-1.0",
+   "tile_m": 2.5,
+   "note": "rock surface",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Rock051_2K-JPG.zip",
+     "sha256": "3494755ee283b120a62e1adf1c46b00aad1436ed21c48882dffb9654e7830d64"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Rock051_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "terrain",
+   "layer": "sand",
+   "id": "Ground054",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Ground054",
+   "licence": "CC0-1.0",
+   "tile_m": 3.5,
+   "note": "sand",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Ground054_2K-JPG.zip",
+     "sha256": "643e7c8689bac041f17c660eff6a5459bfe0535d4466737beb0e64902b23235a"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Ground054_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "terrain",
+   "layer": "snow",
+   "id": "Snow005",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Snow005",
+   "licence": "CC0-1.0",
+   "tile_m": 2.5,
+   "note": "snow",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Snow005_2K-JPG.zip",
+     "sha256": "768aa080b299a0edf9c9f04f53a4a9c752392fba39bded5581939e292f9bca8d"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Snow005_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "vegetation",
+   "layer": "bark",
+   "id": "Bark014",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Bark014",
+   "licence": "CC0-1.0",
+   "tile_m": 1.2,
+   "note": "tree bark",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Bark014_2K-JPG.zip",
+     "sha256": "2ae21b265b55512521b0c1f161ebaa5bbc9867d8e47327974027d38fb711d7eb"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Bark014_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "brick",
+   "id": "Bricks105",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Bricks105",
+   "licence": "CC0-1.0",
+   "tile_m": 2.4,
+   "note": "sooty brick wall (2:1 source, repeated to square)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Bricks105_2K-JPG.zip",
+     "sha256": "15056e8914909386c38a5d8e9a90b42f6bfae2749d2543a7bb423ff0ecf78060"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Bricks105_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "cobble",
+   "id": "PavingStones142",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/PavingStones142",
+   "licence": "CC0-1.0",
+   "tile_m": 2.0,
+   "note": "cobblestone paving",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=PavingStones142_2K-JPG.zip",
+     "sha256": "fdead75f08d8bfa82e501b280fa5cff459d5d437b061a72ca221dd3bafd9c260"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=PavingStones142_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "plaster",
+   "id": "Plaster007",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Plaster007",
+   "licence": "CC0-1.0",
+   "tile_m": 2.0,
+   "note": "weathered plaster",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Plaster007_2K-JPG.zip",
+     "sha256": "3dab115cfc492ca0ca0e2ec989a9dd1ccb3681b76c3eb3d0ac069192998a231c"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Plaster007_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "slate",
+   "id": "RoofingTiles001",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/RoofingTiles001",
+   "licence": "CC0-1.0",
+   "tile_m": 2.0,
+   "note": "roofing tiles (procedural)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=RoofingTiles001_2K-JPG.zip",
+     "sha256": "46ce7a224728f525996a1fa926bf5d74709c13fcc0b2ada75f82d88a2af978f1"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=RoofingTiles001_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "iron",
+   "id": "MetalPlates013",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/MetalPlates013",
+   "licence": "CC0-1.0",
+   "tile_m": 1.6,
+   "note": "rusted riveted metal plates (procedural)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=MetalPlates013_2K-JPG.zip",
+     "sha256": "83687a9d4fe9cbba5cfa1898a47bd8c90a0e999d648543fa75e30db597c78cf1"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=MetalPlates013_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "brass",
+   "id": "Metal058C",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal058C",
+   "licence": "CC0-1.0",
+   "tile_m": 1.0,
+   "note": "oxidised copper/brass (procedural)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal058C_2K-JPG.zip",
+     "sha256": "1ecd289f86c758d92e243c2f29a9b15eb704fea108728e8acd3d260d3ece3f46"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal058C_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "wood",
+   "id": "Planks039",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Planks039",
+   "licence": "CC0-1.0",
+   "tile_m": 1.5,
+   "note": "weathered planks (2:1 source, repeated to square)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Planks039_2K-JPG.zip",
+     "sha256": "aa3c061179ba0905634e8e7a0a868782c564c67931265609b99ef12ee39e795f"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Planks039_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "city",
+   "layer": "concrete",
+   "id": "Concrete047A",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Concrete047A",
+   "licence": "CC0-1.0",
+   "tile_m": 2.0,
+   "note": "concrete",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Concrete047A_2K-JPG.zip",
+     "sha256": "70a9be4b8107d641cbcb9ca3e10b09592c5f95fb8effb4305b1fe2990fac71cc"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Concrete047A_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  }
+ ]
+}

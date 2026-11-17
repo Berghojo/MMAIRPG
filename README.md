@@ -11,9 +11,11 @@ Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschr
 | ![Kampf](docs/screenshots/combat.jpg) | ![Abend](docs/screenshots/dusk.jpg) |
 
 > **Texturen werden offline gebacken.** `mm_texbake` erzeugt alle Materialien prozedural in hoher
-> Auflösung (Standard 1024², `-DMM_TEX_SIZE=2048`), baut Mip-Ketten und komprimiert sie nach BC7/BC5
+> Auflösung (Standard 2048², `-DMM_TEX_ULTRA=ON` zusätzlich 4096²), baut Mip-Ketten und komprimiert sie nach BC7/BC5
 > (`build/assets/textures/*.dds`). Das passiert automatisch beim Bauen; fehlen die Dateien, erzeugt der
-> Client Platzhalter zur Laufzeit. Rezepte: `game/content/materials.cpp`.
+> Client Platzhalter zur Laufzeit. Rezepte: `game/content/materials.cpp`. Optional ersetzen CC0-Fotoscans
+> (ambientCG) die prozeduralen Ebenen: `tools/fetch_textures.py` bzw. `-DMM_FETCH_TEXTURES=ON`, siehe
+> `assets/textures/README.md`. Der Client streamt die Mips unter einem VRAM-Budget pro Preset nach.
 
 ## Instanzen – der Kern des Spiels
 
