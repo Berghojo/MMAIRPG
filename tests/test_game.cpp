@@ -1466,7 +1466,7 @@ size_t combatFixture(SimFixture& f) {
 }
 }  // namespace
 
-TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
+TEST("Kampf: Angriff im Laufen, volles Tempo ueber den ganzen Schlag") {
     for (int sprint = 0; sprint < 2; ++sprint) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
@@ -1486,8 +1486,9 @@ TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
             minSpeed = std::min(minSpeed, length(p.anim.velocity));
         }
         const float covered = length(Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z});
-        CHECK(covered > (sprint ? 2.5f : 2.0f));
-        CHECK(minSpeed > 3.0f);  // no stop when the swing starts
+        const float swing = game::attackStepDuration(game::AttackStyle::DualCleaver, 0);  // the default class: Klinge
+        CHECK(covered > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * swing * 0.9f);
+        CHECK(minSpeed > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);  // no stop when the swing starts
     }
 }
 
@@ -1500,7 +1501,7 @@ TEST("Kampf: Combo laeuft in der Bewegung weiter") {
     for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
     bool second = false, third = false;
     for (int i = 0; i < 150; ++i) {
-        in.attack = i % 25 == 0;  // keeps pressing inside each combo window
+        in.attack = i % 6 == 0;  // keeps pressing inside each combo window (Klinge steps are 0.32 s)
         f.sim->update(1.0f / 60, in);
         second |= p.anim.action == game::Action::Attack2;
         third |= p.anim.action == game::Action::Attack3;
@@ -1513,27 +1514,27 @@ TEST("Kampf: Combo laeuft in der Bewegung weiter") {
 TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der Rolle") {
     for (int jump = 0; jump < 2; ++jump) {
         SimFixture f;
-        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
         game::Actor& p = f.sim->player();
         game::PlayerInput in;
         in.attack = true;
         f.sim->update(1.0f / 60, in);
         in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.3: still winding up / striking
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.18 s: still winding up (sabre cut: 0.22 s wind-up, 0.12 s strike)
         (jump ? in.jump : in.dodge) = true;
         f.sim->update(1.0f / 60, in);
         CHECK(p.anim.action == game::Action::Attack1);
         CHECK(!p.anim.airborne);
         in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.55: recovery
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.35 s: recovery
         (jump ? in.jump : in.dodge) = true;
         f.sim->update(1.0f / 60, in);
         if (jump) CHECK(p.anim.airborne && p.anim.action == game::Action::None);
         else CHECK(p.anim.action == game::Action::Dodge);
     }
-    // a swing can start in the last quarter of a roll, not earlier
+    // an attack pressed during the dash burst swings as the dash ends
     SimFixture f;
-    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
     game::Actor& p = f.sim->player();
     game::PlayerInput in;
     in.dodge = true;
@@ -1543,9 +1544,7 @@ TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der R
     f.sim->update(1.0f / 60, in);
     CHECK(p.anim.action == game::Action::Dodge);
     in = {};
-    for (int i = 0; i < 28; ++i) f.sim->update(1.0f / 60, in);  // 0.48 s of 0.62 s
-    in.attack = true;
-    f.sim->update(1.0f / 60, in);
+    for (int i = 0; i < 16; ++i) f.sim->update(1.0f / 60, in);  // past the 0.28 s dash
     CHECK(p.anim.action == game::Action::Attack1);
 }
 
@@ -1725,7 +1724,7 @@ TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
     f.sim->update(1.0f / 60, in);
     CHECK(p.anim.action == game::Action::Attack1);
     in.attack = false;
-    for (int i = 0; i < 20; ++i) f.sim->update(1.0f / 60, in);
+    for (int i = 0; i < 8; ++i) f.sim->update(1.0f / 60, in);
     in.attack = true;  // combo window: the next swing chains
     for (int i = 0; i < 60 && p.anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in), in.attack = false;
     CHECK(p.anim.action == game::Action::Attack2);

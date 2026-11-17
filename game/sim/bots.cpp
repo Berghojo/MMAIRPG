@@ -99,6 +99,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     const float fd = focus ? dist2d(a, *focus) : 1e9f;
 
     // ---- skills by role
+    bool staffTime = false;  // healer: nobody needs healing, so the lantern staff joins the melee (its sparks heal)
     if (cd.role == PartyRole::Healer) {
         Actor* low = nullptr;
         float k = 2;
@@ -112,7 +113,8 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         if (low && k < 0.35f && ready(2)) in.skill = 2, in.target = low->id;            // Notventil
         else if (low && hurt >= 2 && ready(1)) in.skill = 1, in.target = low->id;      // Heilnebel
         else if (low && k < 0.85f && ready(0)) in.skill = 0, in.target = low->id;      // Heiltinktur
-        else if (focus && fd < cd.skills[3].range && ready(3)) in.skill = 3;            // nothing to heal: acid
+        else if (focus && fd < cd.skills[3].range && ready(3) && fd > 4.0f) in.skill = 3;  // nothing to heal: acid
+        staffTime = focus && (!low || k >= 0.85f);
     } else if (focus) {
         switch (a.cls) {
             case ClassId::Bollwerk:
@@ -152,6 +154,9 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             // stand on the far side of the enemy: it turns its back (and its cleaves) away from the group
             const Vec2 away = norm(fp - partyCentre);
             goal = fp + (length(away) > 0 ? away : norm(me - fp)) * reach;
+        } else if (cd.role == PartyRole::Healer && staffTime) {
+            const Vec2 side = norm(me - fp);  // staff reach: a little further out than the blades
+            goal = fp + (length(side) > 0 ? side : Vec2{-1, 0}) * (reach + 0.8f);
         } else if (cd.role == PartyRole::Healer) {
             const Vec2 anchor = tank && tank->alive() ? flat(tank->anim.pos) : leaderPos;
             const Vec2 back = norm(anchor - (enemies ? enemyCentre : fp));
@@ -168,11 +173,18 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;  // creep in: keeps the bot turned towards its target
         in.sprint = fd > 12.0f;
-        // melee basic attack (everyone fights back when something reaches them)
+        // class basic attack: keep pressing while a step runs so the combo chains (the sim queues it in the window);
+        // the Schuetze shoots from range (the rifle aims at the focus itself), everyone else fights back up close
+        const Action act = a.anim.action;
+        const bool free = act == Action::None || act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3;
         const float facingErr = std::abs(angleDiff(a.anim.yaw, std::atan2(fp.x - me.x, fp.y - me.y)));
-        const bool melee = cd.role == PartyRole::Tank || a.cls == ClassId::Klinge || fd < 2.4f;
-        if (melee && fd < reach + 0.9f && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && a.anim.action == Action::None)
-            in.attack = true;
+        if (a.cls == ClassId::Schuetze) {
+            if (fd < basicAttack(cd.attackStyle).step[0].range - 1.0f && in.skill < 0 && free) in.attack = true;
+        } else {
+            const bool melee = cd.role == PartyRole::Tank || a.cls == ClassId::Klinge || staffTime || fd < 2.4f;
+            const float extra = cd.attackStyle == AttackStyle::LanternStaff ? 1.6f : 0.9f;  // the staff reaches further
+            if (melee && fd < reach + extra && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && free) in.attack = true;
+        }
         return in;
     }
     // ---- no fight: follow the leader in formation (healer and gunner a little further back)

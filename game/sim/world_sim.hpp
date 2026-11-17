@@ -133,6 +133,10 @@ struct Actor {
     float combatTime = 99;        // seconds since the last combat activity; the weapon is stowed after 6 s
     bool holstered = false;       // player stowed it by hand (Z): aggro alone does not draw it again
     float hitStop = 0;            // seconds of hit-stop left (action time runs slowly, the blow "connects")
+    // class basic attack (party members): rifle heat and aim
+    int heat = 0;                 // Rifle: shots since the last vent
+    bool shotFired = false;       // Rifle: this step's shot is out
+    int aimTarget = 0;            // Rifle: who the current shot aims at (0 = straight ahead)
 
     bool alive() const { return hp > 0; }
 };
@@ -153,11 +157,14 @@ struct PlayerInput {
 using Intent = PlayerInput;
 
 struct CombatEvent {
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact } type;  // Impact: a projectile hit a wall
+    // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
     int skill = -1;  // Skill: the slot used (with the attacker's class)
+    AttackStyle style = AttackStyle::Sword;  // Swing / Shot: the basic attack (weapon sound); Rifle step 1 = vent
+    uint8_t step = 0;
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
@@ -296,6 +303,14 @@ private:
     bool walkable(const Actor& a, float x, float z) const;
     void startAction(Actor& a, Action act);
     void updateCombat(Actor& a, float dt);
+    /** The class basic attack of a party member, nullptr for the classic sword combo (enemies, guards). */
+    const BasicAttack* classAttack(const Actor& a) const;
+    /** Starts step `step` of the actor's class basic attack (Attack1..3 by step, style/step on the pose). */
+    void startClassStep(Actor& a, int step);
+    /** Seconds of the actor's current action (class attack steps from their def). */
+    float actionLength(const Actor& a) const;
+    /** Melee hits of a class attack step, or the rifle shot, while the step is active. */
+    void classAttackHits(Actor& a, const BasicAttack& ba);
     void think(Actor& a, float dt);
     void spawnGroup();
     void damage(Actor& attacker, Actor& target, float amount, float threatMul = 1.0f);

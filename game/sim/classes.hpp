@@ -55,6 +55,35 @@ struct SkillDef {
     float windup = 0;       // Grenade: telegraph seconds on the ground
 };
 
+/** How a class's basic attack (left mouse) looks and works. Sword = the classic 3-hit combo of enemies, guards and
+ *  anyone without a party class (those keep their old timings in character.cpp / world_sim.cpp). */
+enum class AttackStyle : uint8_t { SabreShield, LanternStaff, DualCleaver, Rifle, Sword };
+
+/** One step of a basic attack. The step's melee hit (or the rifle's shot) happens in [windup, windup + active). */
+struct AttackStep {
+    float windup = 0.2f, active = 0.1f, recovery = 0.3f;  // seconds
+    float damage = 10;     // before the class damage / gear / buff multiplier (outgoing)
+    float range = 2.3f;    // metres: melee reach, or projectile range
+    float arc = 1.25f;     // half angle (radians) of the melee cone
+    float knockback = 0;   // metres the hit pushes enemies back (not brutes or the boss)
+    float threat = 1;      // threat multiplier on top of the class's
+    bool stagger = true;   // the hit can make the target flinch
+    float heal = 0;        // LanternStaff "Funkenglut": heals the lowest ally in range once per hitting step
+    float duration() const { return windup + active + recovery; }
+};
+
+/** A class's basic attack: `steps` steps that chain while attack is pressed inside the combo window, then wrap. */
+struct BasicAttack {
+    AttackStyle style = AttackStyle::Sword;
+    uint8_t steps = 3;
+    std::array<AttackStep, 4> step{};
+    bool projectile = false;   // Rifle: step 0 fires one Projectile, step[1] is the steam vent (not part of the cycle)
+    float comboWindow = 0.35f; // fraction of a step after which a press queues the next step
+    float projectileSpeed = 42;
+    int heatShots = 6;         // Rifle: every heatShots-th shot is followed by the vent step
+    float sparkRange = 14;     // LanternStaff: metres around the healer in which the spark finds an ally
+};
+
 struct ClassDef {
     const char* name;     // German UI name ("Bollwerk")
     const char* roleName; // German role ("Verteidiger")
@@ -64,11 +93,16 @@ struct ClassDef {
     float threat;         // threat multiplier of everything the class does (the tank's passive)
     float preferredRange; // where bots of this class like to stand from their target
     std::array<SkillDef, 4> skills;
+    AttackStyle attackStyle = AttackStyle::Sword;  // the basic attack (basicAttack(attackStyle))
 };
 
 constexpr int SKILL_SLOTS = 4;
 
 const ClassDef& classDef(ClassId c);
+/** The basic attack definition of a style (Sword: the classic combo, for reference and animation timing). */
+const BasicAttack& basicAttack(AttackStyle s);
+/** Seconds of one step of a basic attack (Rifle step 1 = the vent). Pure: the animation calls it for Attack1..3. */
+float attackStepDuration(AttackStyle style, int step);
 const char* roleName(PartyRole r);
 /** "bollwerk", "Feldscher", ... (case-insensitive, "schuetze"/"schutze" both accepted); false if unknown. */
 bool parseClass(const std::string& s, ClassId& out);
