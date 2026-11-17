@@ -140,7 +140,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // CITY: on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
-    sim_->spawnPlayer(opts_.name, spawn);
+    sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass);
+    sim_->fillParty(opts_.partySize);  // empty seats get bots (tank, healer, then damage)
     camFocus_ = sim_->player().anim.pos;
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
@@ -238,12 +239,16 @@ void Game::update(float dt) {
         std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
     }
     RenderSettings& rs = renderer_->settings;
-    if (in.wasPressed(GLFW_KEY_1)) rs.shadows = !rs.shadows;
-    if (in.wasPressed(GLFW_KEY_2)) rs.ssao = !rs.ssao;
-    if (in.wasPressed(GLFW_KEY_3)) rs.bloom = !rs.bloom;
-    if (in.wasPressed(GLFW_KEY_4)) rs.fxaa = !rs.fxaa;
-    if (in.wasPressed(GLFW_KEY_5)) rs.grass = !rs.grass;
-    if (in.wasPressed(GLFW_KEY_6)) rs.vegetation = !rs.vegetation;
+    if (in.wasPressed(GLFW_KEY_F5)) rs.shadows = !rs.shadows;  // the number keys are the class skills
+    if (in.wasPressed(GLFW_KEY_F6)) rs.ssao = !rs.ssao;
+    if (in.wasPressed(GLFW_KEY_F7)) rs.bloom = !rs.bloom;
+    if (in.wasPressed(GLFW_KEY_F8)) rs.fxaa = !rs.fxaa;
+    if (in.wasPressed(GLFW_KEY_F9)) rs.grass = !rs.grass;
+    if (in.wasPressed(GLFW_KEY_F10)) rs.vegetation = !rs.vegetation;
+    // group panel: fill the empty seats with bots / send the last bot away
+    if (in.wasPressed(GLFW_KEY_P)) partyPanel_ = !partyPanel_;
+    if (partyPanel_ && in.wasPressed(GLFW_KEY_F)) sim_->fillParty(PARTY_SIZE);
+    if (partyPanel_ && in.wasPressed(GLFW_KEY_X)) sim_->removeBot();
     if (in.wasPressed(GLFW_KEY_T)) timeScale_ = timeScale_ == 1 ? 120 : 1;
     hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
 
@@ -280,6 +285,13 @@ void Game::update(float dt) {
     pin.jump = in.wasPressed(GLFW_KEY_SPACE);
     pin.toggleWeapon = in.anyPressed(GLFW_KEY_Z, GLFW_KEY_Y);  // US key names: also the Z key of QWERTZ layouts
     pin.interact = in.wasPressed(GLFW_KEY_E);
+    for (int k = 0; k < SKILL_SLOTS; ++k)
+        if (in.wasPressed(GLFW_KEY_1 + k)) pin.skill = k;
+    if (autoplay_ && sim_->player().alive()) {  // headless demo: the player's seat is driven like a bot's
+        const bool interact = pin.interact;
+        pin = sim_->botIntent(sim_->player(), dt);
+        pin.interact = interact;
+    }
     if (debugCombat_) {
         ++frame_;
         Actor& p = sim_->player();
@@ -309,22 +321,92 @@ void Game::update(float dt) {
 }
 
 void Game::spawnEffects() {
-    for (const CombatEvent& e : sim_->events()) {
-        if (e.type == CombatEvent::Swing) continue;
-        const bool blocked = false;
-        if ((e.type == CombatEvent::Hit || e.type == CombatEvent::Kill) && (e.damage >= 20 || e.target == sim_->player().id))
-            shake_ = std::min(1.0f, shake_ + (e.damage >= 20 ? 1.0f : 0.6f));
-        const int n = blocked ? 26 : 16;
+    auto burst = [&](Vec3 at, int n, Vec3 color, bool additive, float speed, float size, float gravity, float up = 1.0f) {
         for (int i = 0; i < n; ++i) {
-            const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)), float(fx_.range(-1, 1))});
-            const float sp = float(fx_.range(1.5, blocked ? 6.0 : 3.5));
-            if (blocked || i % 2 == 0)  // metal sparks
-                sparks_.push_back({e.where, dir * sp, float(fx_.range(0.25, 0.6)), 0, 0.035f, {1.0f, 0.55f, 0.18f}, true, 9.0f});
-            else  // dust / bone chips
-                sparks_.push_back({e.where, dir * sp * 0.5f, float(fx_.range(0.4, 0.9)), 0, 0.12f, {0.22f, 0.2f, 0.17f}, false, 2.0f});
+            const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)) * up, float(fx_.range(-1, 1))});
+            sparks_.push_back({at, dir * float(fx_.range(0.4, 1.0)) * speed, float(fx_.range(0.35, 0.8)), 0, size, color, additive, gravity});
         }
-        const uint32_t col = e.type == CombatEvent::Kill ? packColor(255, 120, 80) : blocked ? packColor(180, 200, 255) : packColor(255, 230, 160);
-        texts_.push_back({e.where + Vec3{0, 0.5f, 0}, blocked ? "GEBLOCKT" : fmt("%.0f", e.damage), col, 0});
+    };
+    const int playerId = sim_->player().id;
+    for (const CombatEvent& e : sim_->events()) {
+        switch (e.type) {
+            case CombatEvent::Hit:
+            case CombatEvent::Kill: {
+                if (e.damage >= 20 || e.target == playerId) shake_ = std::min(1.0f, shake_ + (e.damage >= 20 ? 1.0f : 0.6f));
+                for (int i = 0; i < 16; ++i) {
+                    const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)), float(fx_.range(-1, 1))});
+                    const float sp = float(fx_.range(1.5, 3.5));
+                    if (i % 2 == 0)  // metal sparks
+                        sparks_.push_back({e.where, dir * sp, float(fx_.range(0.25, 0.6)), 0, 0.035f, {1.0f, 0.55f, 0.18f}, true, 9.0f});
+                    else  // dust / bone chips
+                        sparks_.push_back({e.where, dir * sp * 0.5f, float(fx_.range(0.4, 0.9)), 0, 0.12f, {0.22f, 0.2f, 0.17f}, false, 2.0f});
+                }
+                const Actor* t = sim_->find(e.target);
+                const bool friendHurt = t && t->faction == Faction::Player;
+                const uint32_t col = e.type == CombatEvent::Kill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
+                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0});
+                break;
+            }
+            case CombatEvent::Heal:  // green numbers and rising motes
+                burst(e.where - Vec3{0, 0.6f, 0}, 10, {0.25f, 1.0f, 0.4f}, true, 1.2f, 0.04f, -1.5f, 2.0f);
+                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(110, 240, 120), 0});
+                break;
+            case CombatEvent::Absorb:  // the steam shield eats the hit
+                burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.5f, 0.18f, -0.4f);
+                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("(%.0f)", e.damage), packColor(170, 200, 255), 0});
+                break;
+            case CombatEvent::Skill: {
+                const Actor* a = sim_->find(e.attacker);
+                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                const SkillDef& sk = classDef(a->cls).skills[size_t(e.skill)];
+                const Vec3 at = a->anim.pos + Vec3{0, 1.1f, 0};
+                switch (sk.effect) {
+                    case SkillEffect::Vent:
+                    case SkillEffect::Spin:  // a ring of steam around the caster
+                        for (int i = 0; i < 28; ++i) {
+                            const float ang = float(i) / 28.0f * 2 * PI;
+                            const Vec3 dir{std::cos(ang), 0.15f, std::sin(ang)};
+                            sparks_.push_back({a->anim.pos + Vec3{0, 0.6f, 0}, dir * sk.radius * 1.4f, 0.7f, 0, 0.3f, {0.8f, 0.8f, 0.78f}, false, -0.3f});
+                        }
+                        break;
+                    case SkillEffect::Guard: burst(at, 18, {0.5f, 0.7f, 1.0f}, true, 1.6f, 0.05f, 0.0f); break;
+                    case SkillEffect::Taunt: burst(at + Vec3{0, 0.8f, 0}, 12, {1.0f, 0.5f, 0.1f}, true, 1.2f, 0.05f, -1.0f, 2.0f); break;
+                    case SkillEffect::Empower: burst(at, 16, {1.0f, 0.3f, 0.1f}, true, 1.4f, 0.05f, -2.0f, 2.0f); break;
+                    case SkillEffect::Shot: {  // muzzle flash and a puff in the facing direction
+                        const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
+                        burst(at + Vec3{0, 0.25f, 0} + f * 0.6f, 8, {1.0f, 0.7f, 0.3f}, true, 2.5f, 0.04f, 0.0f);
+                        burst(at + Vec3{0, 0.25f, 0} + f * 0.6f, 4, {0.7f, 0.7f, 0.68f}, false, 0.6f, 0.2f, -0.3f);
+                        break;
+                    }
+                    case SkillEffect::Heal:
+                    case SkillEffect::HealArea: burst(at, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f); break;
+                    default: burst(a->anim.pos + Vec3{0, 0.3f, 0}, 10, {0.6f, 0.58f, 0.55f}, false, 1.2f, 0.18f, -0.2f); break;  // dust
+                }
+                if (a->id == playerId || a->bot)  // the skill's name over the caster, small
+                    texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f});
+                break;
+            }
+            default: break;  // swings, telegraph starts
+        }
+    }
+    // bullet and vial trails
+    for (const Projectile& pr : sim_->projectiles())
+        sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * 2.0f, 0.12f, 0, 0.05f, {1.0f, 0.75f, 0.35f}, true, 0.0f});
+}
+
+void Game::addTelegraphMarkers() {
+    renderer_->markers.clear();
+    for (const Telegraph& t : sim_->telegraphs()) {
+        GroundMarker m;
+        m.center = {t.center.x, sim_->ground().height(t.center.x, t.center.y), t.center.y};
+        m.radius = t.radius;
+        m.inner = t.inner;
+        m.halfAngle = t.halfAngle;
+        m.yaw = t.yaw;
+        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
+        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : Vec3{2.2f, 0.55f, 0.12f};
+        m.progress = t.progress();
+        renderer_->markers.push_back(m);
     }
 }
 
@@ -497,6 +579,7 @@ void Game::render(float dt) {
         }
     }
     addDungeon(cam);
+    if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette
     // particles
     for (Spark& s : sparks_) {
         s.age += dt;
@@ -573,6 +656,7 @@ void Game::drawHud(int w, int h) {
             }
         }
         drawInstanceHud(s, w, h);
+        drawPartyHud(s, w, h);
         if (focus && !(sim_->run().active && sim_->run().bossEngaged && !sim_->run().bossDead)) {
             const float bw = 160 * s;
             font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
@@ -587,7 +671,7 @@ void Game::drawHud(int w, int h) {
         }
         if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
         if (!window_.mouseCaptured())
-            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · LEERTASTE SPRINGEN · V AUSWEICHEN · Z WAFFE · SHIFT SPRINT · F3 PROFILER",
+            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · 1-4 FAEHIGKEITEN · LEERTASTE SPRINGEN · V AUSWEICHEN · Z WAFFE · SHIFT SPRINT · P GRUPPE · F3 PROFILER",
                        float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
     }
     if (profiler_) {
@@ -659,17 +743,6 @@ void Game::drawInstanceHud(float s, int w, int h) {
     ty += 10 * s;
     font_.draw(*batch_, fmt("TODE %d", run.deaths), tx, ty, s, dim);
 
-    // ---- party frames (left)
-    float py = float(h) * 0.38f;
-    for (const Actor& a : sim_->actors()) {
-        if (a.faction != Faction::Player || !a.instance || a.slot < 0 || !a.bot) continue;
-        const bool healer = classDef(a.cls).role == PartyRole::Healer;
-        font_.draw(*batch_, fmt("%s · %s", a.name.c_str(), classDef(a.cls).name), 14 * s, py, s, a.alive() ? text : dim);
-        bar(14 * s, py + 9 * s, 90 * s, 3 * s, a.hp / a.maxHp, healer ? packColor(70, 180, 100) : packColor(170, 40, 34),
-            packColor(30, 10, 10, 200));
-        py += 19 * s;
-    }
-
     // ---- boss bar
     if (run.bossEngaged && !run.bossDead)
         for (const Actor& a : sim_->actors()) {
@@ -692,6 +765,101 @@ void Game::drawInstanceHud(float s, int w, int h) {
     if (sim_->nearChest())
         font_.draw(*batch_, run.chestOpened ? "[E] LIFT NACH OBEN" : "[E] LOHNKISTE OEFFNEN", cx, float(h) * 0.62f, s, gold, Align::Center,
                    packColor(0, 0, 0, 180));
+}
+
+void Game::drawPartyHud(float s, int w, int h) {
+    const UvRect full{0, 0, 1, 1};
+    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
+    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
+        rect(x - 1, y - 1, bw + 2, bh + 2, packColor(0, 0, 0, 160));
+        rect(x, y, bw, bh, back);
+        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
+    };
+    const uint32_t text = packColor(235, 228, 210), dim = packColor(150, 145, 135), gold = packColor(240, 190, 90);
+    const uint32_t steam = packColor(190, 215, 235);
+    auto roleColor = [](PartyRole r) {
+        return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
+    };
+    const Party& party = sim_->party();
+    const Actor& p = sim_->player();
+    const ClassDef& pc = classDef(p.cls);
+
+    // ---- skill bar (bottom centre): key, name, cooldown sweep, Dampfdruck gauge
+    {
+        const float slot = 26 * s, gap = 4 * s;
+        const float total = SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap;
+        const float x0 = float(w) / 2 - total / 2, y0 = float(h) - slot - 22 * s;
+        font_.draw(*batch_, fmt("%s · %s", pc.name, pc.roleName), float(w) / 2, y0 - 11 * s, s, gold, Align::Center, packColor(0, 0, 0, 160));
+        for (int k = 0; k < SKILL_SLOTS; ++k) {
+            const SkillDef& sk = pc.skills[size_t(k)];
+            const float x = x0 + float(k) * (slot + gap);
+            const float cd = p.cooldown[size_t(k)];
+            const bool affordable = p.pressure >= sk.cost;
+            rect(x - 1, y0 - 1, slot + 2, slot + 2, packColor(0, 0, 0, 190));
+            rect(x, y0, slot, slot, affordable ? packColor(58, 50, 40, 230) : packColor(30, 30, 38, 230));
+            rect(x, y0, slot, 2 * s, roleColor(pc.role));
+            if (cd > 0) {  // the sweep: a dark shutter that lifts as the cooldown runs out
+                const float k01 = std::clamp(cd / sk.cooldown, 0.0f, 1.0f);
+                rect(x, y0 + slot * (1 - k01), slot, slot * k01, packColor(0, 0, 0, 170));
+                font_.draw(*batch_, fmt(cd >= 1 ? "%.0f" : "%.1f", double(cd)), x + slot / 2, y0 + slot / 2 - 3 * s, s, text, Align::Center);
+            }
+            font_.draw(*batch_, fmt("%d", k + 1), x + 2 * s, y0 + 3 * s, std::max(1.0f, s - 1), gold);
+            std::string nm = sk.name;
+            if (nm.size() > 7) nm = nm.substr(0, 6) + ".";
+            font_.draw(*batch_, nm, x + slot / 2, y0 + slot - 8 * s, std::max(1.0f, s - 1), affordable ? text : packColor(150, 150, 170),
+                       Align::Center);
+        }
+        bar(x0, y0 + slot + 4 * s, total, 3 * s, p.pressure / p.maxPressure, steam, packColor(20, 25, 32, 200));
+        font_.draw(*batch_, fmt("DAMPFDRUCK %.0f", double(p.pressure)), x0 + total + 6 * s, y0 + slot + 2 * s, std::max(1.0f, s - 1), steam);
+    }
+
+    // ---- party frames (left): all five seats, the player first
+    float py = float(h) * 0.36f;
+    for (int i = 0; i < PARTY_SIZE; ++i) {
+        const PartySlot& ps = party.slots[size_t(i)];
+        if (ps.kind == PartySlot::Kind::Empty) continue;
+        const Actor* a = sim_->find(ps.actorId);
+        if (!a) continue;
+        const ClassDef& cd = classDef(a->cls);
+        rect(12 * s, py - 2 * s, 3 * s, 15 * s, roleColor(cd.role));
+        font_.draw(*batch_, fmt("%s · %s%s", a->name.c_str(), cd.name, ps.kind == PartySlot::Kind::Bot ? " · BOT" : ""), 18 * s, py, s,
+                   a->alive() ? text : dim);
+        bar(18 * s, py + 9 * s, 90 * s, 3 * s, a->hp / a->maxHp, a->alive() ? packColor(170, 40, 34) : packColor(60, 60, 60), packColor(30, 10, 10, 200));
+        if (a->fx.shield > 0) rect(18 * s, py + 8 * s, 90 * s * std::min(1.0f, a->fx.shield / a->maxHp), 1 * s, packColor(200, 220, 255));
+        py += 19 * s;
+    }
+
+    // ---- group panel (P)
+    if (!partyPanel_) return;
+    const float pw = 260 * s, ph = 150 * s, px = float(w) / 2 - pw / 2;
+    float y = float(h) * 0.25f;
+    rect(px, y, pw, ph, packColor(10, 12, 16, 220));
+    rect(px, y, pw, 2 * s, gold);
+    font_.draw(*batch_, fmt("GRUPPE %d / %d", party.members(), PARTY_SIZE), px + 8 * s, y + 6 * s, s, gold);
+    if (sim_->run().active)
+        font_.draw(*batch_, fmt("GEGNERSTAERKE X%.2f", double(sim_->run().scale)), px + pw - 8 * s, y + 6 * s, s, dim, Align::Right);
+    y += 20 * s;
+    for (int i = 0; i < PARTY_SIZE; ++i) {
+        const PartySlot& ps = party.slots[size_t(i)];
+        if (ps.kind == PartySlot::Kind::Empty) {
+            font_.draw(*batch_, fmt("%d  - FREI -", i + 1), px + 8 * s, y, s, dim);
+        } else {
+            const ClassDef& cd = classDef(ps.cls);
+            const Actor* a = sim_->find(ps.actorId);
+            rect(px + 8 * s, y - 1 * s, 3 * s, 9 * s, roleColor(cd.role));
+            font_.draw(*batch_, fmt("%d  %s", i + 1, a ? a->name.c_str() : "?"), px + 14 * s, y, s, text);
+            font_.draw(*batch_, fmt("%s · %s", cd.name, cd.roleName), px + 110 * s, y, s, text);
+            font_.draw(*batch_, ps.kind == PartySlot::Kind::Bot ? "BOT" : "SPIELER", px + pw - 8 * s, y, s,
+                       ps.kind == PartySlot::Kind::Bot ? dim : gold, Align::Right);
+        }
+        y += 12 * s;
+    }
+    y += 4 * s;
+    for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
+        font_.draw(*batch_, fmt("%d %s: %s", k + 1, pc.skills[size_t(k)].name, pc.skills[size_t(k)].hint), px + 8 * s, y, std::max(1.0f, s - 1), dim);
+        y += 8 * s;
+    }
+    font_.draw(*batch_, "[F] MIT BOTS AUFFUELLEN · [X] BOT ENTFERNEN · [P] SCHLIESSEN", float(w) / 2, float(h) * 0.25f + ph - 10 * s, s, gold, Align::Center);
 }
 
 std::string Game::profileReport() const {

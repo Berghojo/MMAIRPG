@@ -26,6 +26,10 @@ struct GameOptions {
     /** Drop this many of the largest texture mips (each halves resolution and memory); -1 = from the preset. */
     int textureSkipMips = -1;
     mm::Quality quality = mm::Quality::High;
+    /** Class of the local player. */
+    ClassId playerClass = ClassId::Klinge;
+    /** Group members including the player (1..5); empty seats are filled with bots. */
+    int partySize = PARTY_SIZE;
 };
 
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
@@ -48,6 +52,8 @@ public:
     void showcase(int which) { showcase_ = which; }
     /** Headless demo: start a dungeon run; `atBoss` skips the trash and places the party in the arena. */
     void startDungeon(bool atBoss);
+    /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
+    void autoplay(bool on) { autoplay_ = on; }
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
@@ -77,6 +83,8 @@ private:
     void spawnEffects();
     void drawHud(int w, int h);
     void drawInstanceHud(float s, int w, int h);
+    void drawPartyHud(float s, int w, int h);  // skill bar, party frames, group panel (P)
+    void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
@@ -134,6 +142,8 @@ private:
     bool hudVisible_ = true, profiler_ = false;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;
+    bool autoplay_ = false;
+    bool partyPanel_ = false;  // P: group panel
     int showcase_ = -1;
     int frame_ = 0;
 };

@@ -26,9 +26,9 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
   und Kesselhalle (Bossarena), dazwischen 3–4 per Seed erzeugte Kammern (Kesselhalle, Pumpenhalle mit
   Zahnrädern, Zisterne mit Laufsteg) und Gänge. Die Geometrie wird beim Laden zu wenigen Meshes
   zusammengefasst (kaum CPU-Kosten pro Frame); Licht- und Dampfquellen liegen als Liste im Layout.
-- **4er-Gruppe mit flexiblen Rollen** (bis zum Netzwerkteil KI-Begleiter): *Konstanze* (Vorhut, zieht Aggro,
-  blockt), *Salbei* (Heilerin, telegrafierter Heilpuls), *Ventil* (Klinge, fokussiert angeschlagene Gegner).
-  Alle weichen Boden-Telegraphen aus oder rollen hindurch.
+- **5er-Gruppe mit Klassen** (freie Plätze mit Bots aufgefüllt, siehe *Klassen und Gruppe*): *Konstanze*
+  (Bollwerk), *Salbei* (Feldscher), *Ventil* (Klinge), *Kimme* (Schütze). Alle weichen Boden-Telegraphen aus
+  oder rollen hindurch; Gegner in der Unterstadt skalieren mit der Gruppengröße.
 - **Schlüsselstein-Lauf:** Timer mit Todesstrafe, Feind-Prozent öffnet das Dampfschott zur Kesselhalle,
   Schlüsselstufe skaliert Leben/Schaden der Gegner, +1/+2 bei Abschluss in der Zeit, Lohnkiste mit Beute
   (erhöht den Schaden).
@@ -142,6 +142,32 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 - Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
+## Klassen und Gruppe
+
+Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Rolle, Sprung und Bewegung).
+Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar; sie kosten **Dampfdruck**
+(100, lädt 12/s nach) und haben Abklingzeiten. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
+Heilungen auf den schwächsten Verbündeten).
+
+| Klasse | Rolle | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß) | Überdruckventil (Dampfstoß, viel Bedrohung) |
+| Feldscher | Heiler | Heiltinktur (schwächster Verbündeter) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
+| Klinge | Nahkampf | Hakensprung (zum Gegner) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
+| Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion) | Rückstoß (Sprung zurück) |
+
+- **Bedrohung:** jeder Gegner führt eine Bedrohungstabelle (Schaden × Klassenfaktor, Heilung zieht auch);
+  er greift den Spitzenreiter an und wechselt erst bei 10 % mehr; Spott erzwingt das Ziel für einige Sekunden.
+  Gilt in der offenen Welt, für Meuten und die Druckmeisterin.
+- **Gruppe:** fünf Plätze (`game/sim/party.*`), jeder {Spieler | Bot, Klasse, Figur}. Freie Plätze füllt
+  `fillWithBots` nach Bedarf: erst Verteidiger, dann Heiler, dann Schaden (deterministisch aus dem Seed).
+  Allein startet man mit vier Bots (Konstanze, Salbei, Ventil, Kimme); `--bots 0..4`, `--party-size 1..5`,
+  im Spiel **P**. Kleinere Gruppen machen die Unterstadt leichter (Gegner ×0,5 allein bis ×1,0 zu fünft).
+- **Bots** erzeugen dieselbe Absicht (`Intent`: Laufen, Angriff, Fähigkeit, Ausweichen) wie die Tastatur und
+  laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
+  Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
+  Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
+
 ## Dampfstadt
 
 Der Startbereich ist ein ummauerter Steampunk-Bezirk (Dampf statt Strom), 300 x 300 m um den Spawn:
@@ -175,7 +201,8 @@ engine/render     Renderer-Pipeline, Atmosphäre, Vegetation, Gras, Mesh-Pool, T
 engine/anim       Skelett, FK, analytisches Two-Bone-IK
 engine/net        Netzwerkprotokoll + Snapshot-Interpolation (für den späteren MMO-Teil)
 game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
-game/sim          Figuren-Animation, Welt-/Kampfsimulation
+game/sim          Figuren-Animation, Welt-/Kampfsimulation; classes (Klassen/Fähigkeiten), party (5 Plätze, Bots),
+                  skills (Bedrohung, Fähigkeiten, Geschosse), bots (Bot-Absicht)
 game/game.cpp     Client: Kamera, Eingabe, HUD, Profiler
 tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
 web/              früherer 2D-Prototyp (TypeScript/WebGL2)
