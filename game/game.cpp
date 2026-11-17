@@ -143,7 +143,21 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn);
-    if (opts_.lightsDemo > 0) buildLightsDemo(spawn);  // GASLIGHT
+    {  // GASLIGHT: the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
+       // lampLevel); its vents and chimneys and the undercity's steam jets feed the steam particle pool
+        std::vector<PointLight> lamps;
+        std::vector<SteamEmitter> vents;
+        for (const CityLight& l : cityLights(city_)) lamps.push_back({l.pos, l.radius, l.colour, l.flicker});
+        for (const CitySteam& s : citySteam(city_))
+            vents.push_back({s.pos, s.dir, 12.0f * s.strength, 0.3f + 0.15f * s.strength});
+        for (const DungeonLight& l : dungeon_.lights)
+            if (!l.inside) lamps.push_back({l.pos, l.radius, l.colour, 0.15f});  // inside lights: per frame during a run
+        for (const SteamVent& v : dungeon_.vents) vents.push_back({v.pos, v.dir, 14.0f * v.radius, 0.45f * v.radius});
+        if (opts_.lightsDemo > 0) buildLightsDemo(spawn, lamps, vents);
+        renderer_->setPointLights(lamps);
+        renderer_->setSteamEmitters(vents);
+        std::printf("Gaslicht: %zu Lichter, %zu Dampfquellen\n", lamps.size(), vents.size());
+    }
     camFocus_ = sim_->player().anim.pos;
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
@@ -403,7 +417,7 @@ void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo,
 // Game::addDungeon and Game::buildDungeonView live in game/dungeon_view.cpp (undercity stream).
 
 // ---- GASLIGHT: debug scene before the city exists: lamp-lined streets and steam vents at the spawn
-void Game::buildLightsDemo(Vec2 spawn) {
+void Game::buildLightsDemo(Vec2 spawn, std::vector<PointLight>& lamps, std::vector<SteamEmitter>& vents) {
     struct Cand {
         float d;
         Vec3 p;
@@ -419,16 +433,14 @@ void Game::buildLightsDemo(Vec2 spawn) {
         }
     std::sort(cand.begin(), cand.end(), [](const Cand& a, const Cand& b) { return a.d < b.d; });
     Rng rng(opts_.seed ^ 0x6a5u);
-    std::vector<PointLight> lamps;
+    const size_t lamps0 = lamps.size(), vents0 = vents.size();
     for (const Cand& c : cand) {
-        if (int(lamps.size()) >= opts_.lightsDemo) break;
+        if (int(lamps.size() - lamps0) >= opts_.lightsDemo) break;
         demoLamps_.push_back(c.p);
         const float k = float(rng.range(0.85, 1.15));
         lamps.push_back({c.p + Vec3{0, 3.15f, 0}, 10.0f, Vec3{3.4f, 2.1f, 0.85f} * k, float(rng.range(0.2, 0.5))});
     }
-    renderer_->setPointLights(lamps);
     // vents: street grates between the lamps and a few chimney pipes
-    std::vector<SteamEmitter> vents;
     const int nVents = std::clamp(opts_.lightsDemo / 6, 4, 24);
     for (int i = 0; i < nVents && i * 3 + 1 < int(cand.size()); ++i) {
         const Vec3 p = cand[size_t(i * 3 + 1)].p + Vec3{4.0f, 0, i % 2 ? 2.0f : -2.0f};
@@ -438,8 +450,7 @@ void Game::buildLightsDemo(Vec2 spawn) {
         demoVents_.push_back({{p.x, y, p.z}, h});
         vents.push_back({{p.x, y + h + 0.1f, p.z}, normalize(Vec3{chimney ? 0.25f : 0.0f, 1, 0}), chimney ? 22.0f : 14.0f, chimney ? 0.45f : 0.6f});
     }
-    renderer_->setSteamEmitters(vents);
-    std::printf("Gaslicht-Demo: %zu Laternen, %zu Dampfschlote\n", lamps.size(), vents.size());
+    std::printf("Gaslicht-Demo: %zu Laternen, %zu Dampfschlote\n", lamps.size() - lamps0, vents.size() - vents0);
 }
 
 void Game::addLightsDemo(const Vec3& cam) {

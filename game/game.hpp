@@ -78,7 +78,7 @@ private:
     void drawInstanceHud(float s, int w, int h);
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
-    void buildLightsDemo(mm::Vec2 spawn);  // GASLIGHT
+    void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);  // GASLIGHT
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);

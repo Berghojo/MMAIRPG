@@ -220,11 +220,16 @@ void Game::addDungeon(const Vec3& cam) {
         return;
     }
     dynamic_.insert(dynamic_.end(), dungeonStatic_.begin(), dungeonStatic_.end());
+    // GASLIGHT: the halls' gas lamps and furnace glow are lit regardless of the time of day -> dynamic lights
+    for (const DungeonLight& l : dungeon_.lights)
+        if (l.inside && near(l.pos, 90.0f)) renderer_->dynamicLights.push_back({l.pos, l.radius, l.colour, 0.2f});
     for (size_t i : dungeonLive_) {
         const Prop& pr = dungeon_.props[i];
         const float seed = -(float(pr.seed % 97) + 1.0f);
         switch (pr.kind) {
             case PropKind::Brazier:
+                if (near(pr.pos, 150))  // GASLIGHT: the fire basket lights the hall around it
+                    renderer_->dynamicLights.push_back({pr.pos + Vec3{0, pr.size.y + 0.45f, 0}, 9.0f, Vec3{4.2f, 1.9f, 0.55f}, 0.8f});
                 if (near(pr.pos, 45) && fx_.chance(0.35))  // embers
                     sparks_.push_back({pr.pos + Vec3{float(fx_.range(-0.3, 0.3)), pr.size.y + 0.15f, float(fx_.range(-0.3, 0.3))},
                                        {float(fx_.range(-0.2, 0.2)), float(fx_.range(0.8, 1.8)), float(fx_.range(-0.2, 0.2))},
