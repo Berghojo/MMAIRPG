@@ -254,6 +254,15 @@ vec3 curl(vec3 p) {
   }
   return c;
 }
+// Analytic plume around this particle's emitter: a cone along the emitter direction, bent downwind
+// (rises ~2 m/s while drifting), thinning as it spreads. Used for self-shadowing and sky occlusion.
+float plumeDensity(vec3 p, vec3 o, vec3 d, float r0, vec3 windH) {
+  vec3 rel = p - o;
+  float h = max(dot(rel, d), 0.0);
+  float R = r0 * 0.5 + 0.3 * h + 0.15;
+  vec3 off = rel - d * h - windH * (h * 0.5);
+  return exp(-1.5 * dot(off, off) / (R * R)) * (0.45 / R) * smoothstep(9.0, 3.0, h);
+}
 float shadowAt(vec3 wp) {
   vec3 fwd = -vec3(u_view[0][2], u_view[1][2], u_view[2][2]);
   float vd = dot(wp - u_camPos.xyz, fwd);
@@ -306,10 +315,24 @@ void main() {
   vec3 wp = q.posAge.xyz;
   vec3 view = normalize(wp - u_camPos.xyz);
   float mu = dot(view, u_sunDir.xyz);
-  float g = 0.6;
+  float g = 0.75;
   float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);   // x 4 pi: 1 = isotropic
-  q.litSun = vec4(u_sunColor.rgb * shadowAt(wp), hg);
-  q.litAmb = vec4((sky(vec3(0.0, 1.0, 0.0)) * 0.6 + sky(normalize(vec3(view.x, 0.1, view.z))) * 0.4) + pointLightsVolume(wp) * (4.0 * PI / PI) * 0.8, 0.0);
+  float phase = min(mix(1.0, hg, 0.5), 12.0);                          // water droplets: strong forward lobe
+  // self-shadow: 3 taps of the plume density towards the sun
+  vec3 windH = vec3(u_wind.x, 0.0, u_wind.y) * (u_wind.z * 1.3);
+  vec3 dir = normalize(q.dirCycle.xyz);
+  float tau = 0.0;
+  for (int s = 0; s < 3; s++) {
+    float t = 0.25 + 0.6 * float(s * s + s);                           // 0.25, 1.45, 3.85 m
+    tau += plumeDensity(wp + u_sunDir.xyz * t, q.origin.xyz, dir, q.origin.w, windH) * (0.6 + 1.2 * float(s));
+  }
+  float selfT = exp(-1.6 * tau);
+  float core = plumeDensity(wp, q.origin.xyz, dir, q.origin.w, windH);
+  q.litSun = vec4(u_sunColor.rgb * (shadowAt(wp) * selfT), phase);
+  // sky from above and from behind the particle (forward-scattered sky keeps backlit steam bright),
+  // occluded inside the plume core
+  vec3 skyAmb = sky(vec3(0.0, 1.0, 0.0)) * 0.5 + sky(normalize(vec3(view.x, max(view.y, 0.05), view.z))) * 0.5;
+  q.litAmb = vec4(skyAmb * mix(0.55, 1.0, exp(-1.2 * core)) + pointLightsVolume(wp) * (4.0 * PI / PI) * 0.8, 0.0);
   g_steam[i] = q;
 }
 )";
@@ -324,6 +347,7 @@ flat out vec4 v_sun;
 flat out vec3 v_amb;
 flat out float v_alpha;
 flat out float v_size;
+flat out vec2 v_rot;
 void main() {
   SteamParticle q = g_steam[gl_InstanceID];
   vec2 c = vec2[](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0))[gl_VertexID];
@@ -340,6 +364,7 @@ void main() {
   v_amb = q.litAmb.rgb;
   v_alpha = q.shape.z;
   v_size = q.shape.w;
+  v_rot = vec2(cs, sn);
   vec4 cp = u_viewProj * vec4(p, 1.0);
   v_z = cp.w;
   gl_Position = cp;
@@ -358,13 +383,14 @@ flat in vec4 v_sun;
 flat in vec3 v_amb;
 flat in float v_alpha;
 flat in float v_size;
+flat in vec2 v_rot;
 layout(location = 0) out vec4 o_accum;
 layout(location = 1) out float o_weight;
 void main() {
   float r2 = dot(v_quad, v_quad);
   if (r2 >= 1.0) discard;
   float n = gasNoise(v_noise * 1.7) * 0.6 + gasNoise(v_noise * 4.1 + 11.0) * 0.4;
-  float dens = pow(1.0 - r2, 1.5) * smoothstep(0.15, 0.85, n * 0.7 + (1.0 - r2) * 0.45);
+  float dens = pow(1.0 - r2, 1.2) * smoothstep(0.2, 0.8, n * 0.85 + (1.0 - r2) * 0.35);
   float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy * u_depthScale), 0).r, 1e-7);
   float soft = clamp((sceneZ - v_z) / max(v_size * 0.35, 0.05), 0.0, 1.0);
   float a = clamp(v_alpha * dens * soft * smoothstep(0.3, 1.6, v_z), 0.0, 0.95);
@@ -375,9 +401,21 @@ void main() {
   vec3 back = normalize(u_camPos.xyz - v_world);
   vec3 N = normalize(right * v_quad.x + up * v_quad.y + back * sqrt(1.0 - r2));
   float wrap = clamp(dot(N, u_sunDir.xyz) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 albedo = vec3(0.7, 0.69, 0.67);
-  vec3 col = albedo * (v_amb * (0.7 + 0.3 * N.y) + v_sun.rgb * (0.1 + 0.5 * wrap + 0.12 * min(v_sun.w, 4.0)) / PI);
+  // in-sprite self-shadow: density one step towards the sun (sun projected into the sprite plane,
+  // into the rotated noise space) -> the puffs get a lit and a shaded side
+  vec2 ls = vec2(dot(u_sunDir.xyz, right), dot(u_sunDir.xyz, up));
+  vec2 lq = v_quad + ls * 0.4;
+  vec2 lnz = v_noise + mat2(v_rot.x, v_rot.y, -v_rot.y, v_rot.x) * ls * 0.36;
+  float dl = max(1.0 - dot(lq, lq), 0.0) * smoothstep(0.2, 0.8, gasNoise(lnz * 1.7) * 0.85 + max(1.0 - dot(lq, lq), 0.0) * 0.35);
+  float lit = exp(-2.2 * dl);
+  float thin = 1.0 - dens;
+  vec3 albedo = vec3(0.72, 0.71, 0.69);
+  vec3 col = albedo * (v_amb * (0.72 + 0.28 * N.y) * mix(0.8, 1.0, thin) +
+                       v_sun.rgb * (0.5 * wrap * mix(0.3, 1.0, lit) + 0.4 * v_sun.w * mix(0.45, 1.0, thin)) / PI);
   col = applyFog(col, v_world);
+  // lamp haze between the camera and the puff (the scene behind already holds its full haze; without
+  // this, steam in front of lit haze reads as a dark soot plume)
+  col += gaslightHaze(gl_FragCoord.xy * u_depthScale / vec2(textureSize(u_depth, 0)), v_z);
   float w = a * clamp(3.0 / (0.1 + v_z * 0.08), 0.05, 30.0);
   o_accum = vec4(col * a * w, a);
   o_weight = a * w;
