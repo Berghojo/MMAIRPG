@@ -53,6 +53,7 @@ struct WindowConfig {
     bool visible = true;
     bool vsync = true;
     bool debugGl = false;
+    bool fullscreen = false;  // borderless fullscreen on the primary monitor
 };
 
 /** GLFW window with an OpenGL 3.3 core context and the engine's GL loader. */
@@ -79,6 +80,10 @@ public:
     /** Hides and captures the cursor for mouse-look. */
     void captureMouse(bool capture);
     bool mouseCaptured() const { return captured_; }
+    /** Switches between windowed and fullscreen (monitor's current video mode, no title bar/borders). */
+    void setFullscreen(bool on);
+    void toggleFullscreen() { setFullscreen(!fullscreen()); }
+    bool fullscreen() const { return glfwGetWindowMonitor(handle_) != nullptr; }
 
     Input& input() { return input_; }
 
@@ -86,6 +91,7 @@ private:
     GLFWwindow* handle_ = nullptr;
     Input input_;
     bool captured_ = false;
+    int winX_ = 100, winY_ = 100, winW_ = 1280, winH_ = 720;  // windowed geometry to restore
 };
 
 }  // namespace mm

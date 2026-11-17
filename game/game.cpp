@@ -178,6 +178,8 @@ void Game::update(float dt) {
         in.endFrame();
         return;
     }
+    if (in.wasPressed(GLFW_KEY_F11) || (in.wasPressed(GLFW_KEY_ENTER) && in.anyDown(GLFW_KEY_LEFT_ALT, GLFW_KEY_RIGHT_ALT)))
+        window_.toggleFullscreen();
     if (in.wasPressed(GLFW_KEY_F1)) hudVisible_ = !hudVisible_;
     if (in.wasPressed(GLFW_KEY_F3)) profiler_ = !profiler_;
     if (in.wasPressed(GLFW_KEY_F2)) {  // cycle quality presets (textures keep their load-time resolution)

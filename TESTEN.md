@@ -55,7 +55,7 @@ Oder von Hand:
 
 **Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
 LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Portal/Truhe ·
-F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation ·
+F1 HUD · F11 / Alt+Enter Vollbild · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation ·
 T Zeitraffer · Esc Maus frei / Ende
 
 **Was man ausprobieren sollte**

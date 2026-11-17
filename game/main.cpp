@@ -22,7 +22,7 @@ struct Args {
     float hours = -1;
     bool hasCamera = false;
     float yaw = 0, pitch = 15, dist = 4.6f;
-    bool noHud = false, vsync = true, debugGl = false, profiler = false;
+    bool noHud = false, fullscreen = false, vsync = true, debugGl = false, profiler = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
     int showcase = -1;
     std::string assets;
@@ -47,6 +47,7 @@ void usage() {
         "  --seed <zahl|text>        Weltseed\n"
         "  --name <name>             Spielername\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
+        "  --fullscreen              Vollbild (umschalten im Spiel: F11 oder Alt+Enter)\n"
         "  --no-vsync                VSync aus (Benchmark)\n"
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
@@ -88,6 +89,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--time") a.hours = float(std::atof(val().c_str()));
         else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f,%f", &a.yaw, &a.pitch, &a.dist) == 3;
         else if (k == "--no-hud") a.noHud = true;
+        else if (k == "--fullscreen") a.fullscreen = true;
         else if (k == "--no-vsync") a.vsync = false;
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
@@ -126,6 +128,7 @@ int main(int argc, char** argv) {
         wc.visible = !headless;
         wc.vsync = args.vsync && !headless;
         wc.debugGl = args.debugGl;
+        wc.fullscreen = args.fullscreen && !headless;
         mm::Window window(wc);
         std::printf("OpenGL: %s\n", window.glInfo().c_str());
         game::Game game(window, args.game);

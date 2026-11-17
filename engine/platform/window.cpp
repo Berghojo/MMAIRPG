@@ -57,6 +57,9 @@ Window::Window(const WindowConfig& cfg) {
     gl::Disable(gl::DEPTH_TEST);
     gl::Disable(gl::CULL_FACE);
     if (cfg.debugGl) gl::enableDebugOutput();
+    winW_ = cfg.width;
+    winH_ = cfg.height;
+    if (cfg.fullscreen && cfg.visible) setFullscreen(true);
 
     glfwSetWindowUserPointer(handle_, &input_);
     glfwSetKeyCallback(handle_, [](GLFWwindow* w, int key, int, int action, int) {
@@ -136,6 +139,33 @@ void Window::captureMouse(bool capture) {
     captured_ = capture;
     glfwSetInputMode(handle_, GLFW_CURSOR, capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
     if (capture && glfwRawMouseMotionSupported()) glfwSetInputMode(handle_, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+}
+
+void Window::setFullscreen(bool on) {
+    if (on == fullscreen()) return;
+    if (on) {
+        glfwGetWindowPos(handle_, &winX_, &winY_);
+        glfwGetWindowSize(handle_, &winW_, &winH_);
+        // Use the monitor the window is mostly on, falling back to the primary one.
+        GLFWmonitor* best = glfwGetPrimaryMonitor();
+        int count = 0, bestArea = 0;
+        GLFWmonitor** mons = glfwGetMonitors(&count);
+        for (int i = 0; i < count; ++i) {
+            const GLFWvidmode* m = glfwGetVideoMode(mons[i]);
+            int mx, my;
+            glfwGetMonitorPos(mons[i], &mx, &my);
+            const int ox = std::max(0, std::min(winX_ + winW_, mx + m->width) - std::max(winX_, mx));
+            const int oy = std::max(0, std::min(winY_ + winH_, my + m->height) - std::max(winY_, my));
+            if (ox * oy > bestArea) bestArea = ox * oy, best = mons[i];
+        }
+        if (!best) return;
+        // Current video mode -> no mode switch, just a borderless fullscreen window.
+        const GLFWvidmode* mode = glfwGetVideoMode(best);
+        glfwSetWindowMonitor(handle_, best, 0, 0, mode->width, mode->height, mode->refreshRate);
+    } else {
+        glfwSetWindowMonitor(handle_, nullptr, winX_, winY_, winW_, winH_, 0);
+    }
+    input_.hasLast_ = false;  // avoid a mouse-look jump from the resize
 }
 
 std::string Window::glInfo() const {
