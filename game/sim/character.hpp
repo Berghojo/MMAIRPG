@@ -51,6 +51,9 @@ struct AnimDynamics {
     mm::Vec2 dashLean, dashLeanVel;                     // x: roll (+ = towards +X), y: pitch (+ = forward)
     float gaitSpeed = 0;              // ground speed driving the gait shape: eased, held through a dash burst
     float stride = 0, strideVel = 0;  // stance travel (m) eased in on start-up: feet never pop to full stride
+    float aim = 0, aimVel = 0;        // Schuetze: rifle shouldered (held between shots, lowered after a pause)
+    float aimClock = 0;               // seconds the rifle stays shouldered after the last shot / vent
+    float grip = 0, gripVel = 0;      // Schuetze: off hand on the fore-end (closes once the rifle is up, lets go to vent)
 };
 
 /** Everything the animator needs to know about a character this frame. */
@@ -81,6 +84,12 @@ struct CharacterState {
 };
 
 float actionDuration(Action a);
+/** Seconds of the current action as the animation times it: party attacks use their class step
+ *  (attackStepDuration), everything else (Sword combo, dodge, hit, ...) actionDuration. */
+float animActionLength(const CharacterState& s);
+/** Seconds into the current attack step at which the animated strike lands (blade impact, shield contact,
+ *  muzzle flash): always inside the step's active window. Negative when no attack is running. */
+float animStrikeTime(const CharacterState& s);
 /** Normalised dodge time of the push-off frame (the feet leave the ground): cue for a steam puff / dust VFX. */
 constexpr float DODGE_PUSH_OFF = 0.12f;
 /** Normalised [0,1] window in which an attack deals damage. */

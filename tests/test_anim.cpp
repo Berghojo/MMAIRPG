@@ -745,3 +745,168 @@ TEST("Schwere Waffe: tieferer Schwerpunkt im Schlag, breiterer Stand, Schritt nu
     CHECK(game::idleLayer(b).footSide[0] > game::idleLayer(a).footSide[0]);
     CHECK(game::idleLayer(b).crouch > game::idleLayer(a).crouch);
 }
+
+namespace {
+/** One class combo as WorldSim chains it: every step of the basic attack (twice), Rifle: six shots, the vent, two
+ * shots; then a dash out of the recovery and a stop. Records the pose jumps, the strike frames and the hand
+ * positions (rig space) at the wind-up peak and the strike of each step. */
+struct ComboRun {
+    float worstR = 0, worstO = 0;
+    int strikesOutside = 0, strikes = 0;
+    struct StepShot {
+        int step;
+        Vec3 handWind[2], handHit[2], handGuard[2], handFollow[2];  // follow: 50 ms after the active window
+        float recoil;  // largest joint change in the 50 ms after the shot (rifle)
+    };
+    std::vector<StepShot> shots;
+};
+ComboRun classCombo(game::AttackStyle style, game::Weapon wpn, game::Offhand oh, game::Species sp, float speed) {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    const game::BasicAttack& ba = game::basicAttack(style);
+    std::vector<int> steps;
+    if (style == game::AttackStyle::Rifle) steps = {0, 0, 0, 0, 0, 0, 1, 0, 0};
+    else for (int rep = 0; rep < 2; ++rep) for (int k = 0; k < ba.steps; ++k) steps.push_back(k);
+    game::CharacterState s;
+    s.weapon = uint8_t(wpn);
+    s.offhand = uint8_t(oh);
+    s.species = sp;
+    s.seed = 5;
+    s.weaponDrawn = 1;
+    s.pos = w.start();
+    s.velocity = {0, speed};
+    ComboRun out;
+    mm::Pose prev, pose, afterShot;
+    Mat4 root;
+    std::vector<Mat4> world;
+    const float dt = 1.0f / 960;
+    size_t next = 0;
+    bool dashed = false, struck = false, winded = false, followed = false;
+    ComboRun::StepShot cur{};
+    float shotAt = -1;
+    auto hands = [&](Vec3* h) {
+        computeWorld(rig.skel, pose, Mat4{}, world);
+        for (int i = 0; i < 2; ++i) h[i] = translation(world[size_t(rig.hand[size_t(i)])]);
+    };
+    auto start = [&](int step) {
+        s.action = step == 0 ? game::Action::Attack1 : step == 1 ? game::Action::Attack2 : game::Action::Attack3;
+        s.attackStyle = style;
+        s.attackStep = uint8_t(step);
+        s.actionTime = 0;
+        cur = {};
+        cur.step = step;
+        struck = winded = followed = false;
+        const float hit = game::animStrikeTime(s);
+        const game::AttackStep& st = ba.step[size_t(step)];
+        if (st.active > 0) {
+            ++out.strikes;
+            if (hit < st.windup || hit >= st.windup + st.active) ++out.strikesOutside;
+        }
+    };
+    for (int i = 0; i < 960 * 9; ++i) {
+        const float T = float(i) * dt;
+        if (i == 480) start(steps[next++]);
+        if (s.action != game::Action::None) {
+            s.actionTime += dt;
+            if (s.action != game::Action::Dodge && s.actionTime >= game::animActionLength(s)) {
+                out.shots.push_back(cur);
+                if (next < steps.size()) start(steps[next++]);
+                else s.action = game::Action::Dodge, s.actionTime = 0, s.dodgeDir = {0.7071f, -0.7071f}, dashed = true;
+            } else if (s.action == game::Action::Dodge && s.actionTime >= game::DODGE_TIME) {
+                s.action = game::Action::None, s.actionTime = 0;
+            }
+        }
+        const float want = dashed && s.action == game::Action::None ? 0.0f : speed;
+        if (s.action == game::Action::Dodge && s.actionTime < game::DODGE_BURST) s.velocity = dashVelocity(s);
+        else s.velocity = s.velocity + (Vec2{0, want} - s.velocity) * (1.0f - std::exp(-dt * 10.0f));
+        s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
+        s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+        const float v = length(s.velocity);
+        if (s.action != game::Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + v * dt / (2.0f * game::actorStepLength(v, game::heavyInHand(s))), 1.0f);
+        s.time = T;
+        game::stepAnimation(s, dt);
+        anim.evaluate(s, w.ground, pose, root);
+        if (s.action != game::Action::None && s.action != game::Action::Dodge) {
+            const game::AttackStep& st = ba.step[size_t(s.attackStep)];
+            if (s.actionTime < dt * 1.5f) hands(cur.handGuard);
+            if (!winded && s.actionTime >= st.windup) hands(cur.handWind), winded = true;
+            if (!followed && s.actionTime >= st.windup + st.active + 0.05f) hands(cur.handFollow), followed = true;
+            if (!struck && s.actionTime >= game::animStrikeTime(s)) hands(cur.handHit), struck = true, shotAt = s.actionTime, afterShot = pose;
+            if (struck && s.actionTime - shotAt < 0.05f) {
+                float r, o;
+                poseDelta(afterShot, pose, r, o);
+                cur.recoil = std::max(cur.recoil, r);
+            }
+        }
+        if (i > 0) {
+            float r, o;
+            poseDelta(prev, pose, r, o);
+            if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > 0.008f)) {
+                int wj = 0;
+                for (size_t j = 0; j < pose.rotation.size(); ++j)
+                    if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(wj)], pose.rotation[size_t(wj)])) wj = int(j);
+                std::printf("      style %d T=%.4f r=%.3f o=%.4f %s action %d step %d at %.3f\n", int(style), double(T), double(r), double(o),
+                            rig.skel.bones()[size_t(wj)].name.c_str(), int(s.action), int(s.attackStep), double(s.actionTime));
+            }
+            out.worstR = std::max(out.worstR, r), out.worstO = std::max(out.worstO, o);
+        }
+        std::swap(prev, pose);
+    }
+    return out;
+}
+}  // namespace
+
+TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im aktiven Fenster") {
+    struct Case {
+        game::AttackStyle style;
+        game::Weapon wpn;
+        game::Offhand oh;
+        const char* name;
+    };
+    const Case cases[] = {{game::AttackStyle::SabreShield, game::Weapon::Sabre, game::Offhand::RiotShield, "Bollwerk"},
+                          {game::AttackStyle::LanternStaff, game::Weapon::LanternStaff, game::Offhand::None, "Feldscher"},
+                          {game::AttackStyle::DualCleaver, game::Weapon::Cleaver, game::Offhand::Cleaver, "Klinge"},
+                          {game::AttackStyle::Rifle, game::Weapon::Sabre, game::Offhand::None, "Schuetze"},
+                          {game::AttackStyle::Sword, game::Weapon::Cleaver, game::Offhand::Cleaver, "Schwert (Doppelklinge)"}};
+    const game::Species species[] = {game::Species::Human, game::Species::Automaton, game::Species::Ratfolk};
+    for (const Case& c : cases) {
+        for (const float speed : {0.0f, 4.2f, 6.6f}) {
+            const game::Species sp = species[size_t(speed / 3.0f)];
+            const ComboRun run = classCombo(c.style, c.wpn, c.oh, sp, speed);
+            std::printf("    %s %s %.1f m/s: max %.4f rad, %.4f m je 1/960 s, %d/%d Treffer im Fenster\n", c.name, game::speciesName(sp),
+                        double(speed), double(run.worstR), double(run.worstO), run.strikes - run.strikesOutside, run.strikes);
+            CHECK(run.worstR < 0.06f);
+            CHECK(run.worstO < 0.008f);
+            CHECK_EQ(run.strikesOutside, 0);
+            CHECK(run.strikes > 0);
+            if (speed > 0) continue;
+            // the strikes read: shield bash drives the shield (left hand) forward, the thrust reaches far ahead,
+            // the cleavers alternate hands and cross high for the finisher, the rifle kicks on every shot
+            for (size_t n = 0; n < run.shots.size(); ++n) {
+                const auto& sh = run.shots[n];
+                if (c.style == game::AttackStyle::SabreShield && sh.step == 2) CHECK(sh.handHit[0].z > sh.handWind[0].z + 0.15f);
+                if (c.style == game::AttackStyle::LanternStaff && sh.step == 1) CHECK(sh.handHit[1].z > sh.handWind[1].z + 0.2f);
+                if (c.style == game::AttackStyle::DualCleaver && sh.step < 3) {
+                    const int swingHand = sh.step == 1 ? 1 : 0;  // left, right, left
+                    CHECK(sh.handHit[swingHand].z > sh.handHit[1 - swingHand].z + 0.1f);
+                }
+                if (c.style == game::AttackStyle::DualCleaver && sh.step == 3) {
+                    const float spreadWind = sh.handWind[0].x - sh.handWind[1].x, spreadHit = sh.handHit[0].x - sh.handHit[1].x;
+                    const float spreadFollow = sh.handFollow[0].x - sh.handFollow[1].x;
+                    CHECK(sh.handWind[0].y > 1.6f && sh.handWind[1].y > 1.6f && spreadWind < 0.15f);  // crossed over the head
+                    CHECK(spreadHit > spreadWind + 0.3f);                                             // tearing apart at the hit
+                    CHECK(spreadFollow > spreadWind + 0.6f);                                          // wide apart after it
+                    CHECK(sh.handHit[0].y < sh.handWind[0].y - 0.2f);
+                }
+                if (c.style == game::AttackStyle::Rifle && sh.step == 0 && std::getenv("MM_ANIM_DIAG"))
+                    std::printf("      schuss: rueckstoss %.3f griff %.3f rechte hand y %.2f z %.2f\n", double(sh.recoil), double(length(sh.handHit[0] - sh.handHit[1])), double(sh.handHit[1].y), double(sh.handHit[1].z));
+                if (c.style == game::AttackStyle::Rifle && sh.step == 0 && n > 0 && run.shots[n - 1].step == 0) {  // shouldered
+                    CHECK(sh.recoil > 0.05f);  // visible kick
+                    CHECK(length(sh.handHit[0] - sh.handHit[1]) < 0.5f);  // off hand on the fore-end
+                    CHECK(sh.handHit[1].y > 1.2f);  // shouldered, not at the hip
+                }
+            }
+        }
+    }
+}
