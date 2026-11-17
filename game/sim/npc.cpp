@@ -71,7 +71,7 @@ const Lines LINES[] = {
 // ------------------------------------------------------------------ looks
 
 int npcLookVariants(NpcRole r) {
-    static constexpr int N[] = {8, 4, 1, 4, 2, 6, 3, 4};  // 32 models in all
+    static constexpr int N[] = {6, 3, 1, 3, 2, 5, 2, 2};  // 24 models in all (~1.5 s of CPU each to sculpt)
     return N[size_t(r) < std::size(N) ? size_t(r) : 0];
 }
 
@@ -284,6 +284,25 @@ NpcSim::NpcSim(const CityNav& nav, uint32_t seed, NpcWorld world) : nav_(nav), s
             lampTour_.push_back(lamps[best]);
         }
     }
+    // the open square spanned by the plaza nodes (free points for strolling and loitering)
+    for (int i = 0; i < nav_.nodeCount(); ++i)
+        if (nav_.data().nodes[size_t(i)].kind == CityNav::NodeKind::Plaza) {
+            const Vec2 p = nav_.nodePos(i);
+            plazaLo_ = {std::min(plazaLo_.x, p.x), std::min(plazaLo_.y, p.y)};
+            plazaHi_ = {std::max(plazaHi_.x, p.x), std::max(plazaHi_.y, p.y)};
+            plazaNodes_.push_back(i);
+        }
+}
+
+Vec2 NpcSim::plazaPoint(uint32_t h) const {
+    if (plazaNodes_.empty()) return nav_.nodeCount() ? nav_.nodePos(int(h % uint32_t(nav_.nodeCount()))) : Vec2{};
+    const Vec2 lo = plazaLo_ - Vec2{3, 3}, hi = plazaHi_ + Vec2{3, 3};
+    for (int t = 0; t < 8; ++t) {
+        const uint32_t k = hashU32(h + uint32_t(t) * 0x9e3779b9u);
+        const Vec2 p{lo.x + (hi.x - lo.x) * hash01(k), lo.y + (hi.y - lo.y) * hash01(k >> 7 ^ 0x5bd1e995u)};
+        if (!world_.blocked || !world_.blocked(p.x, p.y)) return p;
+    }
+    return nav_.nodePos(plazaNodes_[h % plazaNodes_.size()]);
 }
 
 uint32_t NpcSim::roll(const Npc& n, uint32_t salt) const { return hash3(seed_ ^ n.seed, int32_t(n.decisions), int32_t(salt), n.id); }
@@ -431,6 +450,9 @@ void NpcSim::populate(int count, float hour) {
         const int node = starts[h % starts.size()];
         Vec2 at = nav_.nodePos(node) + Vec2{hash01(h >> 3) - 0.5f, hash01(h >> 11) - 0.5f} * 3.0f;
         if (world_.blocked && world_.blocked(at.x, at.y)) at = nav_.nodePos(node);
+        // the market square is the heart of the district: idlers, children and some workers start there
+        const uint32_t share = roles[i] == NpcRole::Loiterer || roles[i] == NpcRole::Urchin ? 60u : roles[i] == NpcRole::Worker ? 25u : 0u;
+        if (hash2(seed_, int(i), 992) % 100 < share) at = plazaPoint(hash2(seed_, int(i), 993));
         spawn(roles[i], at, hour);
     }
 }
@@ -500,10 +522,10 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             [[fallthrough]];
         case A::Stroll: {
             const uint32_t r = roll(n, 43) % 100;
-            std::vector<int> plaza;
-            for (int i = 0; i < nav_.nodeCount(); ++i)
-                if (nav_.data().nodes[size_t(i)].kind == CityNav::NodeKind::Plaza) plaza.push_back(i);
-            if (r < 45 && !plaza.empty()) toNode(plaza[roll(n, 44) % plaza.size()]);
+            if (r < 45 && !plazaNodes_.empty()) {  // somewhere on the open square, not just at its nodes
+                n.goal = plazaPoint(roll(n, 44));
+                n.poi = -1;
+            }
             else if (r < 75 && toPoi(randomPoi(n, PK::MarketStall, 45, 150.0f))) {}
             else if (r < 82 && toPoi(randomPoi(n, PK::TramStop, 46, 120.0f))) {}
             else toNode(nodeNear(60, 47));

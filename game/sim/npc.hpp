@@ -234,6 +234,7 @@ private:
     mm::Vec2 standPoint(const Npc& n, int poi, float& yaw) const;
     uint32_t roll(const Npc& n, uint32_t salt) const;
     bool inside(NpcActivity a, NpcRole r) const;
+    mm::Vec2 plazaPoint(uint32_t h) const;  // a free point on the market square
 
     NavGraph nav_;
     uint32_t seed_;
@@ -245,6 +246,8 @@ private:
     std::vector<uint8_t> lampLit_;
     std::vector<std::array<int, 2>> seats_;  // occupant ids per POI (benches: 2 seats, stalls: 1 vendor)
     std::vector<int> lampTour_;              // LampPost POIs in walking order
+    std::vector<int> plazaNodes_;
+    mm::Vec2 plazaLo_{1e9f, 1e9f}, plazaHi_{-1e9f, -1e9f};
     std::vector<mm::Vec2> positions_;        // snapshot for the spatial hash
     std::vector<mm::Vec2> velocities_;
     std::vector<int> scratchDue_;

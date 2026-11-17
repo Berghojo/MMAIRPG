@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <thread>
 
 #include "engine/core/math.hpp"
 #include "game/sim/character.hpp"
@@ -12,29 +13,48 @@
 namespace game {
 using namespace mm;
 
-Crowd::Crowd(JobSystem& jobs, MeshPool& meshes) : jobs_(jobs), meshes_(meshes) {}
+Crowd::Crowd(JobSystem& jobs) : jobs_(jobs) {}
 
-void Crowd::prepare(const NpcSim& sim) {
+Crowd::~Crowd() {
+    if (builder_.joinable()) builder_.join();
+}
+
+void Crowd::startBuild() {
+    if (started_) return;
+    started_ = true;
     for (int r = 0; r < int(NpcRole::Count); ++r)
         for (int v = 0; v < npcLookVariants(NpcRole(r)); ++v) cache_.add(npcVariantLook(NpcRole(r), v));
-    if (models_.size() < cache_.size()) {
-        cache_.build(&jobs_);
-        std::printf("Stadtbewohner: %zu Modellvarianten in %.0f ms\n", cache_.size(), cache_.buildMs());
-        for (size_t i = models_.size(); i < cache_.size(); ++i) {
-            const CharacterModel& cm = cache_.model(int(i));
-            Model m;
-            for (int lod = 0; lod < cm.lodCount; ++lod)
-                for (int s = 0; s < SLOT_COUNT; ++s) {
-                    const MeshData& md = cm.lods[size_t(lod)].slots[size_t(s)];
-                    if (!md.indices.empty()) m.slots[size_t(lod)][size_t(s)] = meshes_.add(md);
-                }
-            for (const RigidPart& p : cm.rigid) m.rigid.push_back({p.bone, meshes_.add(p.mesh), p.local, p.slot});
-            m.skel = cm.skel;
-            m.inverseBind = cm.inverseBind;
-            m.height = cache_.appearance(int(i)).heightScale();
-            models_.push_back(std::move(m));
-        }
+    // sculpting costs ~1.5 s of CPU per model: build on a separate pool while the rest of the content generates
+    builder_ = std::thread([this] {
+        JobSystem pool(std::max(2u, std::thread::hardware_concurrency() / 2));
+        cache_.build(&pool);
+    });
+}
+
+void Crowd::upload(MeshPool& meshes) {
+    startBuild();
+    const auto t0 = std::chrono::steady_clock::now();
+    if (builder_.joinable()) builder_.join();
+    std::printf("Stadtbewohner: %zu Modellvarianten in %.0f ms (parallel zu den uebrigen Inhalten, %.0f ms gewartet)\n", cache_.size(),
+                cache_.buildMs(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    for (size_t i = models_.size(); i < cache_.size(); ++i) {
+        const CharacterModel& cm = cache_.model(int(i));
+        Model m;
+        for (int lod = 0; lod < cm.lodCount; ++lod)
+            for (int s = 0; s < SLOT_COUNT; ++s) {
+                const MeshData& md = cm.lods[size_t(lod)].slots[size_t(s)];
+                if (!md.indices.empty()) m.slots[size_t(lod)][size_t(s)] = meshes.add(md);
+            }
+        for (const RigidPart& p : cm.rigid) m.rigid.push_back({p.bone, meshes.add(p.mesh), p.local, p.slot});
+        m.skel = cm.skel;
+        m.inverseBind = cm.inverseBind;
+        m.height = cache_.appearance(int(i)).heightScale();
+        models_.push_back(std::move(m));
     }
+}
+
+void Crowd::prepare(const NpcSim& sim) {
+    if (models_.empty()) return;
     const auto& npcs = sim.npcs();
     for (size_t i = views_.size(); i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
@@ -63,6 +83,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
     ++frame_;
     stats_ = {};
     if (views_.size() < sim.npcs().size()) prepare(sim);
+    if (views_.size() < sim.npcs().size()) return;  // models still building
     const auto& npcs = sim.npcs();
     const Ground& ground = world.ground();
     static const HumanoidAnimator animator;

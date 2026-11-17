@@ -35,6 +35,12 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hf_.plateau = city_.plateau;
     // ---- /CITY
 
+    // ---- NPC: the townsfolk's ~24 models take the longest: start them first, on their own threads
+    if (opts_.npcs > 0) {
+        crowd_ = std::make_unique<Crowd>(jobs_);
+        crowd_->startBuild();
+    }
+    // ---- /NPC
     // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
     const int skipMips = opts_.textureSkipMips >= 0 ? opts_.textureSkipMips : preset.textureSkipMips;
@@ -92,6 +98,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
+    if (crowd_) crowd_->upload(*meshes_);  // NPC
     meshes_->upload();
     // the dungeon of this world: a ruined temple a few hundred metres from the spawn
     // CITY: search near the city's dungeon site, pushed outwards until the temple is clear of the district
@@ -137,7 +144,6 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
         nw.height = [this](float x, float z) { return hf_.height(x, z); };
         npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
-        crowd_ = std::make_unique<Crowd>(jobs_, *meshes_);
     }
     // ---- /NPC
 
@@ -581,7 +587,7 @@ void Game::render(float dt) {
             addCharacter(a, lookOf(a));
         }
     }
-    if (crowd_ && npcsPopulated_ && showcase_ < 0)  // NPC
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready())  // NPC
         crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
     // particles
@@ -656,7 +662,7 @@ void Game::drawHud(int w, int h) {
             font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
             bar(float(w) / 2 - bw / 2, 23 * s, bw, 3 * s, focus->hp / focus->maxHp, packColor(170, 32, 28), packColor(30, 8, 8, 200));
         }
-        if (crowd_ && npcsPopulated_) crowd_->drawBarks(*npcs_, camera_, font_, *batch_, std::max(1.0f, s - 1));  // NPC
+        if (crowd_ && npcsPopulated_ && crowd_->ready()) crowd_->drawBarks(*npcs_, camera_, font_, *batch_, std::max(1.0f, s - 1));  // NPC
         for (const FloatText& t : texts_) {
             float sx, sy;
             if (!camera_.worldToScreen(t.pos, sx, sy)) continue;

@@ -3,6 +3,7 @@
 // skinning with animation LOD (full rate near, every 2nd/4th frame further away, frozen or culled
 // off-screen), porters' crates, and the speech lines above heads.
 #include <array>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -20,9 +21,15 @@ namespace game {
 
 class Crowd {
 public:
-    Crowd(mm::JobSystem& jobs, mm::MeshPool& meshes);
+    explicit Crowd(mm::JobSystem& jobs);
+    ~Crowd();
 
-    /** Builds (once) and uploads every role's model variants; cheap on later calls. */
+    /** Starts building every role's model variants on a background thread (once); call early. */
+    void startBuild();
+    /** Waits for the build and adds the meshes to the pool (before MeshPool::upload: the pool is static). */
+    void upload(mm::MeshPool& meshes);
+    bool ready() const { return !models_.empty(); }
+    /** Looks of NPCs spawned since the last call (no-op until ready()). */
     void prepare(const NpcSim& sim);
     /** Collects the barks of the last sim update and ages the shown ones. */
     void update(const NpcSim& sim, float dt);
@@ -85,8 +92,9 @@ private:
     };
 
     mm::JobSystem& jobs_;
-    mm::MeshPool& meshes_;
-    ModelCache cache_;
+    ModelCache cache_;  // written by builder_ until built_
+    std::thread builder_;
+    bool started_ = false;
     std::vector<Model> models_;
     std::vector<View> views_;
     std::vector<Draw> draws_;
