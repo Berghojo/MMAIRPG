@@ -209,6 +209,43 @@ TEST("BC7-Array: volle Mipkette, Mittelung in linearem Licht") {
     CHECK(std::abs(int(dec[0]) - 200) <= 2 && std::abs(int(dec[1]) - 120) <= 2 && std::abs(int(dec[2]) - 40) <= 2);
 }
 
+TEST("BC5-Normalen-Array: Mips mitteln und renormieren, flach bleibt flach") {
+    // layer 0: stripes of normals tilted +-x (they average to straight up), layer 1: constant tilt,
+    // layer 2: checker of (0.8,0,0.6) / (0,0.8,0.6), whose mean (0.4,0.4,0.6) only reads right renormalised
+    const int S = 8, L = 3;
+    std::vector<uint8_t> px(size_t(S) * S * 4 * L);
+    auto enc = [](float v) { return uint8_t(std::lround((v * 0.5f + 0.5f) * 255.0f)); };
+    for (int y = 0; y < S; ++y)
+        for (int x = 0; x < S; ++x) {
+            uint8_t* a = &px[(size_t(y) * S + size_t(x)) * 4];
+            a[0] = enc(x % 2 ? 0.8f : -0.8f), a[1] = enc(0.0f), a[2] = enc(0.6f), a[3] = 77;
+            uint8_t* b = a + size_t(S) * S * 4;
+            b[0] = enc(0.0f), b[1] = enc(0.6f), b[2] = enc(0.8f), b[3] = 0;
+            uint8_t* c = b + size_t(S) * S * 4;
+            const bool odd = (x + y) % 2;
+            c[0] = enc(odd ? 0.8f : 0.0f), c[1] = enc(odd ? 0.0f : 0.8f), c[2] = enc(0.6f), c[3] = 0;
+        }
+    const tex::DdsTexture t = tex::bakeBC5NormalArray(px.data(), S, L);
+    CHECK_EQ(t.mips, 4);
+    CHECK_EQ(t.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(t.data.size(), t.layerSize() * size_t(L));
+    auto texel = [&](int layer, int mip, int ch) {  // first texel of a level, channel 0 = x, 1 = y
+        uint8_t v[16];
+        tex::decodeBC4(t.data.data() + t.offset(layer, mip) + size_t(ch) * 8, v);
+        return float(v[0]) / 127.5f - 1.0f;
+    };
+    CHECK(std::abs(texel(0, 0, 0) + 0.8f) < 0.02f);  // top level keeps the stripes
+    CHECK(std::abs(texel(0, 1, 0)) < 0.02f);         // 2x2 mean (0, 0, 0.6) renormalised to straight up
+    CHECK(std::abs(texel(0, 3, 1)) < 0.02f);
+    for (int m = 0; m < t.mips; ++m) {               // a constant tilt survives every mip unchanged
+        CHECK(std::abs(texel(1, m, 0)) < 0.02f);
+        CHECK(std::abs(texel(1, m, 1) - 0.6f) < 0.02f);
+    }
+    // 0.4 / |(0.4,0.4,0.6)| = 0.485 per axis; an un-renormalised mean would stay at 0.4
+    CHECK(std::abs(texel(2, 1, 0) - 0.485f) < 0.02f);
+    CHECK(std::abs(texel(2, 1, 1) - 0.485f) < 0.02f);
+}
+
 TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
     Rng rng(7);
     for (int it = 0; it < 500; ++it) {
@@ -260,7 +297,16 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
         s.alpha = n.value(u * 16, v * 16, 16) > 0.62f ? 1.0f : 0.0f;  // sparse opaque blobs
         return s;
     };
-    const std::vector<MaterialField> fields = {synthesizeField(jobs, 64, bumpy), synthesizeField(jobs, 64, leaves)};
+    MaterialSpec offset = bumpy;  // modulation layer: alpha is a roughness offset around 0.5
+    offset.modulation = true;
+    offset.recipe = [](float u, float v, const TexNoise& n) {
+        MaterialSample s;
+        s.height = n.value(u * 32, v * 32, 32);
+        s.alpha = 0.5f;  // neutral: must not drift with the normal variance of lower mips
+        return s;
+    };
+    const std::vector<MaterialField> fields = {synthesizeField(jobs, 64, bumpy), synthesizeField(jobs, 64, leaves),
+                                               synthesizeField(jobs, 64, offset)};
     // horizon AO darkens the bumpy material somewhere but never brightens it
     float minAo = 1;
     for (float a : fields[0].ao) {
@@ -271,7 +317,7 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
 
     const BakedMaterialArrays b = bakeMaterialArrays(jobs, fields);
     CHECK_EQ(b.albedo.mips, 7);
-    CHECK_EQ(b.albedo.layers, 2);
+    CHECK_EQ(b.albedo.layers, 3);
     CHECK(b.albedo.format == tex::DXGI_BC7_UNORM_SRGB && b.normal.format == tex::DXGI_BC5_UNORM);
     auto meanAlpha = [&](int layer, int mip) {
         const int s = b.albedo.mipWidth(mip);
@@ -288,6 +334,8 @@ TEST("Material-Bake: Mip-Kette, Rauheit steigt mit Normalenvarianz, Alpha-Abdeck
     // foliage coverage at a 16x smaller mip stays close to the full-resolution coverage
     const double c0 = meanAlpha(1, 0).second, c4 = meanAlpha(1, 2).second;
     CHECK(c0 > 0.05 && std::abs(c4 - c0) < 0.08);
+    // a roughness offset is not a roughness: no Toksvig, the neutral offset stays neutral in every mip
+    for (int m = 0; b.albedo.mipWidth(m) >= 4; ++m) CHECK_NEAR(meanAlpha(2, m).first, 0.5, 0.02);
 }
 
 TEST("Isoflaeche: Kugel geschlossen, Vertices auf der Flaeche, Dreiecke nach aussen") {

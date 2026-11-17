@@ -71,6 +71,19 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::string err;
         if (loadTextureArray(humanAssetDir() + "/skin.dds", skipMips, skin, layers, err)) renderer_->setSkinDetail(std::move(skin), layers);
         else std::printf("Hinweis: keine Hautdetails (%s)\n", err.c_str());
+        GpuTexture relief;
+        if (loadTextureArray(humanAssetDir() + "/skin_normal.dds", skipMips, relief, layers, err, true))
+            renderer_->setSkinNormal(std::move(relief), layers);
+        else std::printf("Hinweis: kein Hautrelief (%s)\n", err.c_str());
+    }
+    {  // tileable relief of clothes, leather, metal and skin pores (baked by mm_texbake like the terrain)
+        MaterialArrays chars;
+        std::string err = "kein Asset-Verzeichnis";
+        if (opts_.assetDir.empty() || !loadMaterialArrays(opts_.assetDir, "character", CHARACTER_LAYERS, skipMips, chars, err)) {
+            std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", err.c_str());
+            chars = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
+        }
+        renderer_->setCharacterMaterials(std::move(chars));
     }
     std::printf("%s: Portal bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
@@ -295,6 +308,9 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.browColour = s.browColour;
         d.lips = s.lips;
         d.lipColour = s.lipColour;
+        d.surfaceLayer = s.relief;
+        d.surfaceScale = s.reliefScale;
+        d.surfaceDepth = s.reliefDepth;
         return d;
     };
     for (int s = 0; s < SLOT_COUNT; ++s) {
@@ -313,7 +329,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
 }
 
 void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo, int type, float emissive, float seed, float rough,
-                   float metal) {
+                   float metal, int relief, float reliefTile) {
     DynamicInstance d;
     d.mesh = mesh;
     d.model = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale(size);
@@ -323,6 +339,8 @@ void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo,
     d.emissive = emissive;
     d.material = type;
     d.seed = seed;
+    d.surfaceLayer = relief;  // tileable character layer (CM_*), sampled triplanar in metres
+    d.surfaceScale = 1.0f / reliefTile;
     dynamic_.push_back(d);
 }
 
@@ -389,8 +407,9 @@ void Game::addDungeon(const Vec3& cam) {
     if (run.active && run.bossDead) {
         const Vec3 c{dungeon_.bossPos.x, dungeon_.floorY, dungeon_.bossPos.y};
         const Vec3 gold = srgb(0.85f, 0.62f, 0.25f);
-        addProp(boxMesh_, c, {1.3f, 0.7f, 0.85f}, 0, srgb(0.3f, 0.18f, 0.1f), 3, 0, 3);
-        addProp(boxMesh_, c + Vec3{0, run.chestOpened ? 0.95f : 0.7f, run.chestOpened ? 0.35f : 0.0f}, {1.36f, 0.22f, 0.9f}, 0, gold, 2, 0, 3, 0.3f, 1);
+        addProp(boxMesh_, c, {1.3f, 0.7f, 0.85f}, 0, srgb(0.3f, 0.18f, 0.1f), 3, 0, 3, 0.85f, 0, CM_LEATHER, 0.08f);
+        addProp(boxMesh_, c + Vec3{0, run.chestOpened ? 0.95f : 0.7f, run.chestOpened ? 0.35f : 0.0f}, {1.36f, 0.22f, 0.9f}, 0, gold, 2, 0, 3, 0.3f, 1,
+                CM_HAMMERED, 0.12f);
         if (!run.chestOpened && fx_.chance(0.6))
             sparks_.push_back({c + Vec3{float(fx_.range(-0.6, 0.6)), 0.9f, float(fx_.range(-0.4, 0.4))}, {0, float(fx_.range(0.3, 0.8)), 0},
                                float(fx_.range(0.6, 1.2)), 0, 0.03f, {1.0f, 0.75f, 0.3f}, true, -0.1f});

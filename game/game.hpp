@@ -75,7 +75,7 @@ private:
     void drawInstanceHud(float s, int w, int h);
     void addDungeon(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
-                 float seed = 0, float rough = 0.85f, float metal = 0);
+                 float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
     const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
     static Archetype archetypeOf(const Actor& a);
 

@@ -3,6 +3,7 @@
 #include "engine/net/interpolation.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
@@ -532,4 +533,48 @@ TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
     const game::CharacterModel mech = game::buildCharacter(a, {1, &testJobs()});
     CHECK(mech.lods[0].slots[game::METAL].indices.size() > natural.lods[0].slots[game::METAL].indices.size());
     CHECK(mech.lods[0].slots[game::SKIN].indices.size() < natural.lods[0].slots[game::SKIN].indices.size());
+}
+
+TEST("Figurenmaterialien: Modulation um neutral, jede Spezies bekommt passendes Relief") {
+    // the shader multiplies the palette by albedo x2 and adds alpha - 0.5: on average a layer must not
+    // shift the palette colour or roughness much, or the editor's swatches would lie
+    const auto specs = game::characterMaterialSpecs(1337);
+    CHECK_EQ(int(specs.size()), int(game::CHARACTER_LAYERS));
+    for (const mm::MaterialSpec& sp : specs) {
+        const mm::TexNoise n{sp.seed};
+        double alb = 0, rough = 0;
+        const int S = 48;
+        for (int y = 0; y < S; ++y)
+            for (int x = 0; x < S; ++x) {
+                const mm::MaterialSample m = sp.recipe((float(x) + 0.5f) / S, (float(y) + 0.5f) / S, n);
+                alb += (m.r + m.g + m.b) / 3.0;
+                rough += m.alpha;
+            }
+        alb /= S * S;
+        rough /= S * S;
+        CHECK(alb > 0.38 && alb < 0.55);
+        CHECK(rough > 0.4 && rough < 0.62);
+    }
+    for (game::Species sp : {game::Species::Human, game::Species::Automaton, game::Species::Ratfolk}) {
+        const game::Appearance a = game::presetAppearance(sp, 0);
+        const auto m = game::slotMaterials(a);
+        CHECK(m[game::CLOTH].relief == game::CM_TWILL && m[game::LEATHER].relief == game::CM_LEATHER);
+        CHECK(m[game::METAL].relief >= 0 && m[game::TRIM].relief >= 0 && m[game::HAIR].relief < 0);
+        if (sp == game::Species::Automaton) CHECK(m[game::SKIN].relief == game::CM_PLATE);
+        if (sp == game::Species::Human) CHECK(m[game::SKIN].relief == game::CM_PORES && m[game::SKIN].reliefScale > 30.0f);
+    }
+}
+
+TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {
+    for (const mm::MaterialSpec& sp : game::characterMaterialSpecs(7)) {
+        const mm::TexNoise n{sp.seed};
+        float worst = 0;
+        for (int k = 0; k < 64; ++k) {
+            const float u = (float(k % 8) + 0.37f) / 8.0f, v = (float(k / 8) + 0.61f) / 8.0f;
+            const mm::MaterialSample a = sp.recipe(u, v, n), b = sp.recipe(u + 1.0f, v, n), c = sp.recipe(u, v + 1.0f, n);
+            worst = std::max({worst, std::abs(a.height - b.height), std::abs(a.height - c.height), std::abs(a.r - b.r), std::abs(a.r - c.r)});
+        }
+        if (worst > 1e-3f) std::printf("    %s: Abweichung %.4f\n", sp.name, double(worst));
+        CHECK(worst < 1e-3f);
+    }
 }

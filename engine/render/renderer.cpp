@@ -110,9 +110,11 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
         gl::VertexArrayAttribFormat(dynVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 5) * 16);
         gl::VertexArrayAttribBinding(dynVao_, a, 1);
     }
-    gl::EnableVertexArrayAttrib(dynVao_, 14);  // lipstick (after the skin influences at 12, 13)
-    gl::VertexArrayAttribFormat(dynVao_, 14, 4, gl::FLOAT, gl::FALSE_, 7 * 16);
-    gl::VertexArrayAttribBinding(dynVao_, 14, 1);
+    for (gl::GLuint a = 14; a <= 15; ++a) {  // lipstick, surface relief (after the skin influences at 12, 13)
+        gl::EnableVertexArrayAttrib(dynVao_, a);
+        gl::VertexArrayAttribFormat(dynVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 7) * 16);
+        gl::VertexArrayAttribBinding(dynVao_, a, 1);
+    }
     // skin influences: second per-vertex stream, indexed like the pool's vertex buffer
     gl::VertexArrayVertexBuffer(dynVao_, 2, meshes_.skinVbo(), 0, sizeof(SkinInfluence));
     gl::EnableVertexArrayAttrib(dynVao_, 12);
@@ -161,7 +163,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     exposure_.upload(0, 0, gl::RED, gl::FLOAT, &unset);
 }
 
-size_t Renderer::materialBytes() const { return terrain_->materials().bytes + vegMaterials_.bytes; }
+size_t Renderer::materialBytes() const { return terrain_->materials().bytes + vegMaterials_.bytes + charMaterials_.bytes; }
 
 Renderer::~Renderer() {
     const gl::GLuint vaos[] = {emptyVao_, dynVao_, particleVao_, waterVao_};
@@ -373,7 +375,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     // dynamic instances grouped by mesh
     struct DynGpu {
         Mat4 m;
-        Vec4 albedoRough, material, skin, lips;
+        Vec4 albedoRough, material, skin, lips, surface;
     };
     std::vector<const DynamicInstance*> sorted;
     for (const DynamicInstance& d : dynamic) sorted.push_back(&d);
@@ -384,9 +386,13 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         const bool detail = d->detailLayer >= 0 && d->detailLayer < skinLayers_;
         auto q = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
         const uint32_t brow = q(d->browColour.x) | q(d->browColour.y) << 8 | q(d->browColour.z) << 16;
+        // surface relief: layer (< 0 none), scale, strength, 1 if the body relief map has this detail layer
+        const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
+        const bool bodyRelief = detail && d->detailLayer < skinNormalLayers_;
         dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
                            {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
-                           v4(d->lipColour, d->lips)});
+                           v4(d->lipColour, d->lips),
+                           {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
     }
     stats_.dynamicInstances = dynData.size();
     // one indirect command per distinct mesh -> every pass draws all dynamic meshes with ONE call
@@ -497,6 +503,12 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         vegMaterials_.normal.bind(4);
         vegMaterials_.aux.bind(9);
         if (skinLayers_ > 0) skinDetail_.bind(5);
+        if (skinNormalLayers_ > 0) skinNormal_.bind(11);
+        if (charMaterials_.layers > 0) {
+            charMaterials_.albedo.bind(12);
+            charMaterials_.normal.bind(13);
+            charMaterials_.aux.bind(14);
+        }
         // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
         // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
         drawDynamic(*dynMain_);

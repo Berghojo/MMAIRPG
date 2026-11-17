@@ -139,12 +139,16 @@ struct MaterialSpec {
     bool cutout = false;
     /** Evaluate at 2x resolution and filter down: anti-aliases millimetre detail (blades, needles). */
     bool supersample = false;
+    /** Alpha is a roughness offset around 0.5 (modulation layers on top of another material): the bake keeps
+     *  its mean instead of applying Toksvig, which only makes sense for absolute roughness. */
+    bool modulation = false;
 };
 
 /** Full-precision material planes at one resolution. */
 struct MaterialField {
     int size = 0;
     bool cutout = false;
+    bool modulation = false;    // alpha is a roughness offset (see MaterialSpec)
     std::vector<float> albedo;  // linear rgb
     std::vector<float> alpha;   // roughness or opacity
     std::vector<float> normal;  // xyz: mean of unit normals; length < 1 encodes normal variance (mips)

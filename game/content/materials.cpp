@@ -517,6 +517,208 @@ MaterialSample leaves(float u, float v, const TexNoise& n) {
     return outCutout(s);
 }
 
+// ===================================================================================== characters
+//
+// Tileable detail for character surfaces, sampled triplanar in bind space (cloth, leather, metal,
+// rubber) or in the body's UVs (skin pores). These are not colours but modulations of the palette:
+// albedo is a multiplier x0.5 (0.5 = unchanged), alpha a roughness offset around 0.5, height and AO as
+// usual. Real-world tile sizes are set per slot (appearance.cpp); element counts below assume them.
+
+/** Modulation sample: albedo multiplier, roughness offset. */
+MaterialSample outMod(Col mul, float roughOffset, float h, float ao) {
+    return {mul.r * 0.5f, mul.g * 0.5f, mul.b * 0.5f, 0.5f + roughOffset, sat(h), sat(ao)};
+}
+
+/**
+ * Woven cloth with `threads` warp and weft threads per tile. twill = false: plain weave (canvas, linen),
+ * true: 2/1 twill (diagonal ribs: denim, gabardine). Threads undulate over and under each other, are
+ * slightly irregular (thickness, slubs, waviness), twisted from plies and carry fuzz.
+ */
+MaterialSample weave(float u, float v, const TexNoise& n, int threads, bool twill) {
+    const float N = float(threads);
+    // waviness: threads are never perfectly straight
+    const float x = u * N + 0.07f * n.gradient(v * 4.0f, u * 4.0f, 4), y = v * N + 0.07f * n.gradient(u * 4.0f + 1.7f, v * 4.0f, 4);
+    const int i = int(std::floor(x)), j = int(std::floor(y));
+    const float fx = x - float(i) - 0.5f, fy = y - float(j) - 0.5f;
+    // thread ids wrapped into the tile (waviness pushes x, y slightly outside [0, N))
+    const int wi = ((i % threads) + threads) % threads, wj = ((j % threads) + threads) % threads;
+    auto warpTop = [&](int ci, int cj) {
+        const int ti = ((ci % threads) + threads) % threads, tj = ((cj % threads) + threads) % threads;
+        return twill ? ((ti + tj) % 3) < 2 : ((ti + tj) & 1) == 0;  // twill: warp over two, under one
+    };
+    auto thick = [&](int k, int salt) { return 1.0f + 0.14f * (rnd(hash2(n.seed, k, salt), 1) - 0.5f); };
+    auto level = [&](bool warp) {  // +1 on top at the cell centre, cosine transitions to the neighbour cell
+        const float f = warp ? fy : fx;
+        const int k = f < 0 ? -1 : 1;
+        const float a = warp ? (warpTop(i, j) ? 1.0f : -1.0f) : (warpTop(i, j) ? -1.0f : 1.0f);
+        const float b = warp ? (warpTop(i, j + k) ? 1.0f : -1.0f) : (warpTop(i + k, j) ? -1.0f : 1.0f);
+        return mixf(a, b, 0.5f * (1.0f - std::cos(3.14159265f * std::abs(f))));
+    };
+    // warp: runs along v at column i; weft: along u at row j
+    const float slubW = 0.06f * n.gradient(float(wi) * 3.1f, v * 8.0f, 1000, 8);
+    const float slubF = 0.06f * n.gradient(u * 8.0f, float(wj) * 3.1f, 8, 1000);
+    const float hwW = 0.43f * thick(wi, 11) + slubW, hwF = 0.43f * thick(wj, 12) + slubF;
+    const float cw = std::sqrt(std::max(0.0f, 1.0f - (fx / hwW) * (fx / hwW)));
+    const float cf = std::sqrt(std::max(0.0f, 1.0f - (fy / hwF) * (fy / hwF)));
+    const float lw = level(true), lf = level(false);
+    // twisted plies: slanted ridges across each thread
+    const float plyW = 0.5f + 0.5f * std::cos(TAU * (fx / hwW * 0.9f + y * 2.0f));
+    const float plyF = 0.5f + 0.5f * std::cos(TAU * (fy / hwF * 0.9f + x * 2.0f));
+    const float hW = cw > 0 ? 0.42f + 0.2f * lw + 0.3f * cw + 0.04f * plyW * cw : 0.0f;
+    const float hF = cf > 0 ? 0.42f + 0.2f * lf + 0.3f * cf + 0.04f * plyF * cf : 0.0f;
+    const bool onWarp = hW >= hF;
+    const float fuzz = n.gfbm(u, v, threads * 4, 3);
+    float h = std::max({hW, hF, 0.12f}) + 0.02f * fuzz;
+    // yarn-dyed look: warp a little darker than weft (strongest in twill), every thread its own shade
+    const float shade = 1.0f + 0.1f * (rnd(hash2(n.seed, onWarp ? wi : wj, onWarp ? 21 : 22), 2) - 0.5f);
+    const float tone = twill ? (onWarp ? 0.9f : 1.12f) : (onWarp ? 0.97f : 1.03f);
+    const float crossing = onWarp ? cw : cf;
+    const float gap = sstep(0.25f, 0.0f, std::max(cw, cf));
+    const float lw01 = (onWarp ? lw : lf) * 0.5f + 0.5f;
+    const float m = shade * tone * (0.82f + 0.18f * std::sqrt(crossing)) * (0.92f + 0.08f * lw01) * (1.0f - 0.35f * gap) * (1.0f + 0.05f * fuzz);
+    return outMod(Col{m, m, m}, 0.06f * gap + 0.04f * fuzz, h, 1.0f - 0.45f * gap - 0.15f * (1.0f - lw01));
+}
+
+MaterialSample canvasWeave(float u, float v, const TexNoise& n) { return weave(u, v, n, 32, false); }
+MaterialSample twillWeave(float u, float v, const TexNoise& n) { return weave(u, v, n, 48, true); }
+
+/** Full-grain leather: pebbled grain cells, a few bending creases, sparse pores, burnished tops. */
+MaterialSample leather(float u, float v, const TexNoise& n) {
+    const float wx = 0.012f * n.gfbm(u, v, 8, 3), wy = 0.012f * n.gfbm(u + 0.5f, v + 0.3f, 8, 3);
+    float f1, f2, g1, g2;
+    uint32_t id, id2;
+    n.voronoi(u + wx, v + wy, 44, f1, f2, id);
+    TexNoise n2{n.seed ^ 0x77u};
+    n2.voronoi(u + wx * 1.5f, v + wy * 1.5f, 90, g1, g2, id2);
+    const float edge = sstep(0.0f, 0.22f, f2 - f1), edge2 = sstep(0.0f, 0.18f, g2 - g1);
+    const float pebble = 0.65f * std::sqrt(edge) + 0.35f * std::sqrt(edge2);
+    // creases: elongated ridged-noise lines where the hide was bent
+    const float cr = 1.0f - std::abs(n.gfbm2(u + 0.13f, v, 3, 7, 4));
+    const float crease = std::pow(sat(cr), 10.0f) * sstep(-0.2f, 0.4f, n.gfbm(u, v, 3, 2));
+    const float pore = sstep(0.86f, 0.95f, n.value(u * 300.0f, v * 300.0f, 300)) * edge;
+    const float mottle = n.gfbm(u + 0.3f, v + 0.9f, 5, 4);
+    const float h = 0.55f + 0.18f * pebble + 0.03f * (rnd(id, 3) - 0.5f) - 0.3f * crease - 0.12f * pore + 0.04f * mottle;
+    const float m = (0.78f + 0.24f * pebble) * (1.0f - 0.3f * crease) * (1.0f + 0.12f * mottle) * (1.0f - 0.2f * pore);
+    const float rough = -0.1f * pebble + 0.04f + 0.18f * crease + 0.05f * pore;
+    return outMod(Col{m, m * 0.98f, m * 0.96f}, rough, h, 1.0f - 0.4f * (1.0f - pebble) - 0.4f * crease);
+}
+
+/** Brushed steel: fine directional grooves, random scratches, a few dings, fingerprint smudges. */
+MaterialSample brushedMetal(float u, float v, const TexNoise& n) {
+    const float brush = n.gfbm2(u, v, 3, 384, 2) * 0.7f + n.gfbm2(u + 0.3f, v, 12, 192, 2) * 0.3f;
+    Surf s;
+    s.h = 0.6f + 0.035f * brush;
+    float scratch = 0;
+    scatter(u, v, 8, 8, 6, 2, 0x51u, n, [&](float dx, float dy, uint32_t h) {
+        float lx, ly;
+        const float ang = rnd(h, 3) < 0.6f ? (rnd(h, 4) - 0.5f) * 0.5f : rnd(h, 4) * TAU;  // mostly along the brushing
+        rotate(dx, dy, ang, lx, ly);
+        const float len = rnd(h, 5) < 0.7f ? 0.08f + 0.3f * rnd(h, 8) : 0.4f + 1.2f * rnd(h, 8);
+        const float c = capsule(lx, ly, len, 0.004f + 0.006f * rnd(h, 6), 0.002f);
+        scratch = std::max(scratch, c * (0.25f + 0.75f * rnd(h, 7) * rnd(h, 7)));
+    });
+    float ding = 0;
+    scatter(u, v, 4, 4, 1, 1, 0x52u, n, [&](float dx, float dy, uint32_t h) {
+        if (rnd(h, 9) > 0.5f) return;
+        ding = std::max(ding, pebble(dx, dy, 0.06f + 0.06f * rnd(h, 4), h));
+    });
+    const float smudge = sstep(0.1f, 0.5f, n.gfbm(u, v, 4, 4));
+    const float h = s.h - 0.1f * scratch - 0.15f * ding;
+    const float m = 1.0f + 0.04f * brush + 0.12f * scratch;
+    return outMod(Col{m, m, m}, 0.04f * brush + 0.08f * scratch + 0.1f * smudge - 0.05f, h, 1.0f - 0.2f * scratch);
+}
+
+/** Hammered brass: overlapping shallow hammer dents, polished high points, patina mottling. */
+MaterialSample hammeredBrass(float u, float v, const TexNoise& n) {
+    const float wx = 0.02f * n.gfbm(u, v, 4, 3), wy = 0.02f * n.gfbm(u + 0.4f, v + 0.7f, 4, 3);
+    float f1, f2;
+    uint32_t id;
+    n.voronoi(u + wx, v + wy, 13, f1, f2, id);
+    const float dent = sat(f1 / 0.75f);
+    const float ridge = sstep(0.12f, 0.0f, f2 - f1);
+    const float fine = n.gfbm2(u, v, 4, 160, 2);
+    const float patina = sstep(0.0f, 0.5f, n.gfbm(u + 0.2f, v, 3, 5));
+    const float h = 0.3f + 0.55f * dent * dent + 0.03f * ridge + 0.01f * fine;
+    const Col tarnish{0.82f, 0.86f, 0.74f};
+    const Col c = mixc(Col{1, 1, 1}, tarnish, patina * (1.0f - 0.6f * ridge)) * (0.96f + 0.08f * ridge + 0.03f * fine);
+    return outMod(c, 0.06f * (rnd(id, 2) - 0.5f) - 0.06f * ridge + 0.14f * patina, h, 1.0f);
+}
+
+/**
+ * Riveted plating (automaton chassis): staggered panels 2 x 4 per tile with recessed seams, domed rivets
+ * along the panel edges, slightly tilted panel faces, grime in the seams.
+ */
+MaterialSample rivetPlate(float u, float v, const TexNoise& n) {
+    const int rows = 4, cols = 2;  // even row count: the staggering must repeat with the tile
+    const float y = v * float(rows);
+    const int r = int(std::floor(y));
+    const float x = u * float(cols) + ((r & 1) ? 0.5f : 0.0f);
+    const int c = int(std::floor(x));
+    const float px = x - float(c), py = y - float(r);  // position in the panel, 0..1
+    const float ex = std::min(px, 1 - px) / float(cols), ey = std::min(py, 1 - py) / float(rows);  // to the edge, tile units
+    const float e = std::min(ex, ey);
+    const uint32_t pid = hash2(n.seed, ((c % cols) + cols) % cols, r % rows);
+    const float seam = sstep(0.006f, 0.0025f, e);
+    const float bevel = sstep(0.0f, 0.012f, e);
+    const float tilt = (rnd(pid, 1) - 0.5f) * 0.04f * (px - 0.5f) + (rnd(pid, 2) - 0.5f) * 0.04f * (py - 0.5f);
+    // rivets along the horizontal panel edges every 1/12 tile, inset from the edge
+    float rivet = 0;
+    const float rp = 1.0f / 12.0f;
+    const float ru = std::fmod(u + 10.0f, rp) / rp - 0.5f;  // -0.5..0.5 between rivets
+    for (float edgeV : {float(r) / float(rows), float(r + 1) / float(rows)}) {
+        const float dv = (v - edgeV + (edgeV > v ? 0.016f : -0.016f)) / rp;
+        const float d = std::sqrt(ru * ru + dv * dv) / 0.11f;
+        if (d < 1) rivet = std::max(rivet, std::sqrt(1 - d * d));
+    }
+    const float dent = n.gfbm(u, v, 6, 3);
+    float scratch = 0;
+    scatter(u, v, 5, 5, 3, 1, 0x61u, n, [&](float dx, float dy, uint32_t h) {
+        float lx, ly;
+        rotate(dx, dy, rnd(h, 3) * TAU, lx, ly);
+        scratch = std::max(scratch, capsule(lx, ly, 0.2f + 0.5f * rnd(h, 5), 0.01f, 0.004f) * rnd(h, 6));
+    });
+    const float pillow = std::sin(3.14159265f * px) * std::sin(3.14159265f * py);  // panels bulge a little
+    const float h = 0.5f + 0.08f * bevel + 0.05f * pillow + tilt + 0.01f * dent - 0.35f * seam + 0.28f * rivet - 0.04f * scratch;
+    const float grime = sat(seam + 0.6f * sstep(0.02f, 0.004f, e) * sstep(0.0f, 0.6f, n.gfbm(u, v, 10, 3) + 0.3f));
+    const float m = (0.95f + 0.1f * (rnd(pid, 3) - 0.5f)) * (1.0f - 0.55f * grime) * (1.0f + 0.1f * scratch) * (1.0f + 0.06f * rivet);
+    return outMod(Col{m, m, m}, 0.18f * grime - 0.06f * rivet + 0.05f * scratch, h, 1.0f - 0.5f * seam);
+}
+
+/** Moulded rubber: fine stipple and soft lumps. */
+MaterialSample rubber(float u, float v, const TexNoise& n) {
+    const float stipple = n.gfbm(u, v, 96, 2);
+    const float lump = n.gfbm(u + 0.5f, v, 8, 3);
+    const float h = 0.5f + 0.1f * stipple + 0.08f * lump;
+    const float m = 1.0f + 0.05f * stipple + 0.06f * lump;
+    return outMod(Col{m, m, m}, 0.05f * stipple, h, 1.0f);
+}
+
+/**
+ * Skin micro-relief in body UVs: the polygonal network of fine furrows plus pores at roughly half a
+ * millimetre spacing (exaggerated a little: real pores are below a pixel at play distances, this
+ * mostly breaks up the specular highlight).
+ */
+MaterialSample skinPores(float u, float v, const TexNoise& n) {
+    const float wx = 0.01f * n.gfbm(u, v, 8, 3), wy = 0.01f * n.gfbm(u + 0.3f, v + 0.8f, 8, 3);
+    float f1, f2;
+    uint32_t id;
+    n.voronoi(u + wx, v + wy, 36, f1, f2, id);
+    const float furrow = sstep(0.09f, 0.0f, f2 - f1) * (0.5f + 0.5f * sstep(-0.3f, 0.3f, n.gfbm(u, v, 6, 3)));
+    float pore = 0;
+    scatter(u, v, 56, 56, 1, 1, 0x71u, n, [&](float dx, float dy, uint32_t h) {
+        if (rnd(h, 9) > 0.75f) return;
+        const float r = 0.1f + 0.08f * rnd(h, 4);
+        const float d2 = (dx * dx + dy * dy) / (r * r);
+        if (d2 < 1) pore = std::max(pore, (1 - d2) * (0.5f + 0.5f * rnd(h, 5)));
+    });
+    // millimetre-scale unevenness: what keeps skin from looking like plastic once pores are below a pixel
+    const float undulate = n.gfbm(u, v, 5, 3);
+    const float bumps = n.gfbm(u + 0.4f, v + 0.1f, 12, 3);
+    const float h = 0.6f + 0.08f * undulate + 0.25f * bumps - 0.22f * furrow - 0.4f * pore;
+    const float m = 1.0f - 0.06f * furrow - 0.1f * pore;
+    return outMod(Col{m, m * 0.98f, m * 0.98f}, 0.08f * furrow + 0.1f * pore, h, 1.0f - 0.25f * pore);
+}
+
 MaterialSpec spec(const char* name, MaterialRecipe r, uint32_t seed, float normalStrength, float ao, bool cutout = false,
                   bool supersample = false) {
     MaterialSpec s;
@@ -557,6 +759,24 @@ std::vector<MaterialSpec> vegetationMaterialSpecs(uint32_t seed) {
     s[V_LEAVES] = spec("leaves", leaves, seed + 13, 3.0f, 0.0f, true, true);
     s[V_BIRCH] = spec("birch", birch, seed + 14, 4.0f, 0.5f);
     return s;
+}
+
+std::vector<MaterialSpec> characterMaterialSpecs(uint32_t seed) {
+    std::vector<MaterialSpec> s(CHARACTER_LAYERS);
+    s[CM_PORES] = spec("pores", skinPores, seed + 21, 4.0f, 0.0f);
+    s[CM_CANVAS] = spec("canvas", canvasWeave, seed + 22, 3.0f, 0.4f);
+    s[CM_TWILL] = spec("twill", twillWeave, seed + 23, 3.0f, 0.4f);
+    s[CM_LEATHER] = spec("leather", leather, seed + 24, 2.5f, 0.3f);
+    s[CM_BRUSHED] = spec("brushed", brushedMetal, seed + 25, 2.0f, 0.0f, false, true);
+    s[CM_HAMMERED] = spec("hammered", hammeredBrass, seed + 26, 2.5f, 0.0f);
+    s[CM_PLATE] = spec("plate", rivetPlate, seed + 27, 3.0f, 0.5f, false, true);
+    s[CM_RUBBER] = spec("rubber", rubber, seed + 28, 1.5f, 0.0f);
+    for (MaterialSpec& m : s) m.modulation = true;  // multiplier/offset layers, see outMod
+    return s;
+}
+
+std::vector<MaterialPixels> buildCharacterMaterials(JobSystem& jobs, int size, uint32_t seed) {
+    return build(jobs, size, characterMaterialSpecs(seed));
 }
 
 std::vector<MaterialPixels> buildTerrainMaterials(JobSystem& jobs, int size, uint32_t seed) {
