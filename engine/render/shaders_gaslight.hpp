@@ -128,7 +128,7 @@ void main() {
  */
 inline const std::string GAS_HAZE_CS = glsl::HEADER + glsl::CLUSTERS + R"(
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(rgba16f, binding = 0) writeonly uniform image3D u_out;
+layout(r11f_g11f_b10f, binding = 0) writeonly uniform image3D u_out;
 float boundary(float u) {   // view depth of volume slice coordinate u (inverse of gasSliceCoord * sub)
   float sub = u_lightDepth.w;
   float first = u_lightDepth.x * exp2(1.0 / u_lightDepth.z);

@@ -32,7 +32,7 @@ Gaslight::Gaslight() {
     clusters_ = Buffer(sizeof(zero), zero);
     steam_buf_ = Buffer(sizeof(GpuSteam));
     gl::CreateTextures(TEXTURE_3D, 1, &hazeTex_);
-    gl::TextureStorage3D(hazeTex_, 1, gl::RGBA16F, 1, 1, 1);
+    gl::TextureStorage3D(hazeTex_, 1, gl::R11F_G11F_B10F, 1, 1, 1);
     hazeW_ = hazeH_ = hazeD_ = 1;
 }
 
@@ -97,7 +97,7 @@ void Gaslight::configure(const GaslightSettings& s, float haze) {
         if (w != hazeW_ || h != hazeH_ || d != hazeD_) {
             gl::DeleteTextures(1, &hazeTex_);
             gl::CreateTextures(TEXTURE_3D, 1, &hazeTex_);
-            gl::TextureStorage3D(hazeTex_, 1, gl::RGBA16F, w, h, d);
+            gl::TextureStorage3D(hazeTex_, 1, gl::R11F_G11F_B10F, w, h, d);
             gl::TextureParameteri(hazeTex_, gl::TEXTURE_MIN_FILTER, gl::LINEAR);
             gl::TextureParameteri(hazeTex_, gl::TEXTURE_MAG_FILTER, gl::LINEAR);
             for (gl::GLenum wrap : {gl::TEXTURE_WRAP_S, gl::TEXTURE_WRAP_T, TEXTURE_WRAP_R})
@@ -156,7 +156,7 @@ void Gaslight::buildClusters(RingBuffer& ring, const Frustum& frustum, const std
 }
 
 void Gaslight::buildHaze() {
-    gl::BindImageTexture(0, hazeTex_, 0, gl::TRUE_, 0, gl::WRITE_ONLY, gl::RGBA16F);
+    gl::BindImageTexture(0, hazeTex_, 0, gl::TRUE_, 0, gl::WRITE_ONLY, gl::R11F_G11F_B10F);
     haze_->use();
     haze_->dispatch(unsigned(hazeW_ + 7) / 8, unsigned(hazeH_ + 7) / 8);
     gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
