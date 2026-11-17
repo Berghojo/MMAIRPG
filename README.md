@@ -191,6 +191,17 @@ Marktständen, Stadtmauer mit Tortürmen; draußen Schlackehalden und tote Bäum
   Laternen ab der Dämmerung. Materialien (Ziegel, Pflaster, Nieteisen, Messing/Grünspan, Schiefer,
   Rußglas, Bretter, Stein) backt `mm_texbake` als Satz `city`.
 
+## Ton
+
+Alle Klänge entstehen prozedural beim Start (deterministisch aus dem Seed, keine Sounddateien): Schwert-Whoosh
+je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichrolle, Landung (lauter bei tiefem Fall) und
+Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der Unterstadt;
+Automaten schwer und metallisch, Rattenvolk leiser und heller). Ein eigener Mixer (48 kHz Stereo, 48 Stimmen
+mit Verdrängung, Entfernungsdämpfung, Panorama, Tiefpass mit Abstand, Limiter) läuft im Audio-Thread;
+miniaudio (`third_party/miniaudio`, Public Domain/MIT-0) liefert nur das Ausgabegerät.
+**M** schaltet stumm, **+/-** ändern die Lautstärke; `--no-audio`, `--volume 0..1`. Ohne Gerät läuft das Spiel
+stumm weiter. `mm_audiorender --out <dir>` schreibt alle Klänge als WAV.
+
 ## Code-Struktur
 
 ```

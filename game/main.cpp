@@ -55,6 +55,8 @@ void usage() {
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
         "  --quality <stufe>         potato|low|medium|high|ultra (Standard high; potato/low fuer iGPUs)\n"
+        "  --no-audio                ohne Ton starten\n"
+        "  --volume <0..1>           Lautstaerke (Standard 0.8; M stumm, +/- im Spiel)\n"
         "  --tex-skip <n>            groesste n Textur-Mips weglassen (je halbe Aufloesung, schwache GPUs)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
@@ -115,6 +117,8 @@ Args parse(int argc, char** argv) {
                 std::exit(2);
             }
         }
+        else if (k == "--no-audio") a.game.audio = false;
+        else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
         else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
         else {
             usage();
@@ -130,6 +134,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty();
+    if (headless) args.game.audio = false;  // screenshots, smoke test, bench: silent
     try {
         mm::WindowConfig wc;
         wc.width = args.width;
