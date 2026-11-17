@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <cstdio>
@@ -364,6 +365,25 @@ TEST("Gaslicht-Cluster: Kugel gegen Cluster-AABB") {
     CHECK(sphereIntersectsAabb({2.3f, 2.3f, 0}, 2.0f, lo, hi));
 }
 
+TEST("Gaslicht-Cluster: Listen packen und entpacken") {
+    for (int lpc : {1, 2, 7, 64, 160, 999}) {
+        const int stride = clusterStride(lpc);
+        const int maxL = clusterMaxLights(stride);
+        CHECK(maxL >= std::min(std::max(lpc, 2), 510));
+        CHECK(maxL <= std::min(std::max(lpc, 2), 510) + 1);
+        for (int n : {0, 1, 2, 3, maxL - 1, maxL, maxL + 5}) {  // empty, odd tail, full, overflow
+            std::vector<uint32_t> idx;
+            for (int i = 0; i < n; ++i) idx.push_back(uint32_t(i * 977 + (i & 1) * 65000) % 65536u);
+            std::vector<uint32_t> list(size_t(stride) + 1, 0xDEADBEEFu);  // sentinel behind the cluster
+            const int stored = packClusterList(idx, list.data(), stride);
+            CHECK_EQ(stored, std::min(n, maxL));
+            CHECK_EQ(list[0], uint32_t(stored));
+            for (int i = 0; i < stored; ++i) CHECK_EQ(clusterListIndex(list.data(), i), idx[size_t(i)]);
+            CHECK_EQ(list[size_t(stride)], 0xDEADBEEFu);
+        }
+    }
+}
+
 TEST("Gaslicht: Abfall endet genau am Radius") {
     for (float r : {2.0f, 8.0f, 25.0f}) {
         CHECK_EQ(lightAttenuation(r, r), 0.0f);
@@ -376,6 +396,12 @@ TEST("Gaslicht: Abfall endet genau am Radius") {
             CHECK(a <= prev);
             prev = a;
         }
+    }
+    // finite at the centre, zero (no NaN) for degenerate radii
+    CHECK_NEAR(lightAttenuation(0, 8), 1.0f / LIGHT_SOFT2, 1e-4);
+    for (float r : {0.0f, -1.0f}) {
+        CHECK_EQ(lightAttenuation(0, r), 0.0f);
+        CHECK_EQ(lightAttenuation(1, r), 0.0f);
     }
     // inverse square in the middle of the range: 2 m -> ~1/4 of 1 m
     CHECK_NEAR(lightAttenuation(2, 40) / lightAttenuation(1, 40), (1 + LIGHT_SOFT2) / (4 + LIGHT_SOFT2), 1e-3);

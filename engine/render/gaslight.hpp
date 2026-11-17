@@ -25,6 +25,7 @@ class Gaslight {
 public:
     static constexpr int MAX_VISIBLE = 4096;  // lights after culling per frame
     static constexpr int CLUSTERS_X = 16, CLUSTERS_Y = 9;
+    static_assert(MAX_VISIBLE <= CLUSTER_LIST_MAX_INDEX + 1, "cluster lists pack visible-light indices in 16 bits");
 
     Gaslight();
     ~Gaslight();

@@ -88,7 +88,7 @@ void Gaslight::configure(const GaslightSettings& s, float haze) {
     grid_.nz = std::clamp(s.clusterZ, 4, 64);
     grid_.near = 0.5f;
     grid_.far = std::max(s.clusterFar, 10.0f);
-    stride_ = 1 + (std::clamp(s.lightsPerCluster, 2, 510) + 1) / 2;
+    stride_ = clusterStride(s.lightsPerCluster);
     const size_t bytes = size_t(grid_.count()) * size_t(stride_) * 4;
     if (clusters_.size() != bytes) clusters_ = Buffer(bytes);
     hazeOn_ = haze > 0 && s.hazeTile > 0 && s.hazeSlices > 0;

@@ -45,7 +45,19 @@ bool sphereIntersectsAabb(Vec3 c, float r, Vec3 lo, Vec3 hi) {
     return dx * dx + dy * dy + dz * dz <= r * r;
 }
 
+int packClusterList(const std::vector<uint32_t>& indices, uint32_t* list, int stride) {
+    const int n = std::min(int(indices.size()), clusterMaxLights(stride));
+    for (int i = 0; i < n; ++i) {
+        const uint32_t idx = indices[size_t(i)] & 0xFFFFu;
+        if ((i & 1) == 0) list[1 + i / 2] = idx;
+        else list[1 + i / 2] |= idx << 16;
+    }
+    list[0] = uint32_t(n);
+    return n;
+}
+
 float lightAttenuation(float dist, float radius) {
+    if (!(radius > 0.0f)) return 0.0f;
     const float d2 = dist * dist, x = d2 / (radius * radius);
     float win = std::max(1.0f - x * x, 0.0f);
     win *= win;

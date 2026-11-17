@@ -56,6 +56,22 @@ bool sphereIntersectsAabb(Vec3 c, float r, Vec3 lo, Vec3 hi);
 constexpr float LIGHT_SOFT2 = 0.1f;
 float lightAttenuation(float dist, float radius);
 
+/**
+ * Per-cluster light list (SSBO 7, mirrored by GAS_CLUSTER_CS and gasLightIndex in glsl.hpp): `stride`
+ * uints per cluster, the first holds the count, then 16-bit light indices packed two per uint (low half
+ * first; an odd count leaves the high half of the last uint unused).
+ */
+constexpr int CLUSTER_LIST_MAX_INDEX = 65535;
+inline int clusterStride(int lightsPerCluster) {
+    const int n = lightsPerCluster < 2 ? 2 : lightsPerCluster > 510 ? 510 : lightsPerCluster;
+    return 1 + (n + 1) / 2;
+}
+inline int clusterMaxLights(int stride) { return (stride - 1) * 2; }
+/** Writes one cluster's list (truncated to clusterMaxLights); returns the stored count. */
+int packClusterList(const std::vector<uint32_t>& indices, uint32_t* list, int stride);
+/** Light index `i` of a packed cluster list. */
+inline uint32_t clusterListIndex(const uint32_t* list, int i) { return (list[1 + i / 2] >> ((i & 1) * 16)) & 0xFFFFu; }
+
 /** One steam particle as spawned: start position, velocity, lifetime and start size. */
 struct SteamSpawn {
     Vec3 pos, vel;
