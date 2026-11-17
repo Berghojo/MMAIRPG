@@ -314,6 +314,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     grass_->nearRadius = settings.grassNearRadius;
     grass_->cell = settings.grassCell;
     terrain_->detail = settings.terrainDetail;
+    terrain_->parallaxRange = settings.terrainParallax;  // HIRES
     vegetation_->lodScale = settings.vegetationLod;
     vegetation_->distanceScale = settings.vegetationDistance;
     vegetation_->shadowLod1 = settings.vegetationShadowLod1;
@@ -720,6 +721,8 @@ RenderSettings RenderSettings::preset(Quality q) {
         constexpr int budget[] = {512, 640, 1024, 1536, 3072}, upload[] = {8, 12, 16, 24, 32};
         s.textureBudgetMB = budget[int(q)];
         s.textureUploadMB = upload[int(q)];
+        constexpr float parallax[] = {0.0f, 0.0f, 10.0f, 16.0f, 24.0f};
+        s.terrainParallax = parallax[int(q)];
     }
     return s;
 }

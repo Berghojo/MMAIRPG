@@ -3,6 +3,7 @@
 #include <string>
 
 #include "engine/render/glsl.hpp"
+#include "engine/render/glsl_material.hpp"
 #include "engine/terrain/heightfield.hpp"
 
 namespace mm::shaders {
@@ -212,7 +213,7 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + COTANGENT + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;  // rgb: albedo x0.5, a: eyebrows
@@ -306,6 +307,7 @@ void main() {
   vec3 q = v_local * 40.0 + v_material.w * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
   bool uvRelief = type == 4 && v_detail.x >= 0.0;
+  vec3 skinNb = N;  // HIRES: skin scatter normal (geometry + a little macro relief, no pores)
   if (v_surface.x >= 0.0 && !uvRelief) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
     surfaceRelief(s, N, nL, v_surface.z);
@@ -344,7 +346,9 @@ void main() {
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
       }
+      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));  // HIRES
       N = perturb(N, v_world, v_uv, normalize(tn));
+      skinNb = Nmacro;
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
       s.rough = mix(s.rough, 0.7, brow);
@@ -427,7 +431,8 @@ void main() {
   }
   s.N = N;
   vec3 direct, ambient;
-  shade(s, v_world, direct, ambient);
+  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // HIRES: dual-lobe skin, scatter on skinNb
+  else shade(s, v_world, direct, ambient);
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

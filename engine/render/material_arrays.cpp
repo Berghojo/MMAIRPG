@@ -1,6 +1,8 @@
 #include "engine/render/material_arrays.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <fstream>
 
 #include "engine/render/texcodec.hpp"
 #include "engine/render/texture_stream.hpp"
@@ -96,6 +98,12 @@ bool openMaterialArrays(TextureStreamer& streamer, const TextureSet& set, int sk
     m.layers = set.headers[0].layers;
     m.compressed = true;
     m.bytes = streamer.allocatedBytes() - before;
+    const std::string& a = set.paths[0];  // <prefix>_albedo.dds -> <prefix>_tiles.txt
+    if (a.size() > 11 && a.compare(a.size() - 11, 11, "_albedo.dds") == 0) {
+        std::ifstream t(a.substr(0, a.size() - 11) + "_tiles.txt");
+        float v = 0;
+        for (int i = 0; i < 16 && (t >> v); ++i) m.tileMetres[i] = std::isfinite(v) ? std::clamp(v, 0.0f, 100.0f) : 0.0f;
+    }
     out = std::move(m);
     return true;
 }

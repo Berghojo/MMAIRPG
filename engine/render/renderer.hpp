@@ -93,6 +93,8 @@ struct RenderSettings {
      *  every set fits, see texbudget::chooseSkips) and streaming upload bytes per frame in MiB. */
     int textureBudgetMB = 1536;
     int textureUploadMB = 24;
+    /** Terrain parallax occlusion mapping: fade-out distance in metres, 0 = off (HIRES). */
+    float terrainParallax = 16.0f;
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
     static RenderSettings preset(Quality q);

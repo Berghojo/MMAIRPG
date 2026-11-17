@@ -21,6 +21,8 @@ struct MaterialArrays {
     int size = 0, layers = 0;
     bool compressed = false;
     size_t bytes = 0;  // GPU memory of all three arrays incl. mips
+    /** Real-world tile size per layer in metres from `<prefix>_tiles.txt` (scans); 0 = the shader's default. */
+    float tileMetres[16] = {};
 };
 
 /** Headers of the DDS files of one texture set (no texel data yet): what the VRAM budget is computed from. */

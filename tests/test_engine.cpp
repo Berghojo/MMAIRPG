@@ -500,6 +500,22 @@ TEST("Fotoscan: DirectX-Normalen -> OpenGL kippt nur Gruen, Feld zeigt +Y nach o
     CHECK_NEAR(hmax, 1.0, 1e-5);
 }
 
+TEST("Fotoscan: Farbabgleich zieht den Mittelwert zum Rezept, Kontrast bleibt") {
+    mm::MaterialField scan, ref;
+    scan.size = ref.size = 2;
+    scan.albedo = {0.2f, 0.4f, 0.1f, 0.6f, 0.8f, 0.3f, 0.2f, 0.4f, 0.1f, 0.6f, 0.8f, 0.3f};  // mean 0.4 0.6 0.2
+    ref.albedo = {0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f};   // mean 0.1 0.3 0.1
+    mm::MaterialField full = scan;
+    const std::array<float, 3> g = mm::scan::matchAlbedoMean(full, ref, 1.0f);
+    CHECK_NEAR(g[0], 0.25f, 1e-4f);
+    CHECK_NEAR(g[1], 0.5f, 1e-4f);
+    CHECK_NEAR(full.albedo[0] + full.albedo[3], 0.2f, 1e-4f);    // mean red 0.1
+    CHECK_NEAR(full.albedo[3] / full.albedo[0], 3.0f, 1e-3f);    // relative contrast unchanged
+    mm::MaterialField none = scan;
+    mm::scan::matchAlbedoMean(none, ref, 0.0f);
+    CHECK(none.albedo == scan.albedo);
+}
+
 TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {
     scan::ScanLayer l;
     l.size = 8;

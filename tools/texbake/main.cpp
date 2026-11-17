@@ -92,6 +92,9 @@ void writePreview(const std::string& dir, const char* name, const mm::MaterialFi
     mm::writePng(base + "_aux.png", f.size, f.size, aux);
 }
 
+/** How far scans are pulled to the recipes' mean colour (0 = raw photo colours, 1 = recipe palette). */
+constexpr float SCAN_PALETTE_MATCH = 0.85f;
+
 /** Layer source of a bake: a recipe, or a scan file that replaces it. */
 struct LayerSource {
     const mm::MaterialSpec* spec = nullptr;
@@ -132,6 +135,10 @@ int bakeScans(mm::JobSystem& jobs, const std::string& scans, const std::string& 
             }
             mm::MaterialField f = mm::scan::toField(layer);
             while (f.size > size) f = mm::downsampleField(jobs, f);
+            if (l.spec) {  // keep the world's palette: pull the scan's mean colour towards the recipe it replaces
+                const std::array<float, 3> g = mm::scan::matchAlbedoMean(f, mm::synthesizeField(jobs, 128, *l.spec), SCAN_PALETTE_MATCH);
+                std::printf("  %s/%s: Farbabgleich x%.2f %.2f %.2f\n", set.c_str(), l.name.c_str(), double(g[0]), double(g[1]), double(g[2]));
+            }
             fields.push_back(std::move(f));
             tiles.push_back(layer.tileMetres);
             ++found;

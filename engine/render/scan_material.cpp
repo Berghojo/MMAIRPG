@@ -98,4 +98,23 @@ MaterialField toField(const ScanLayer& l) {
     return f;
 }
 
+std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& reference, float strength) {
+    auto mean = [](const MaterialField& f) {
+        std::array<double, 3> m{};
+        const size_t n = f.albedo.size() / 3;
+        for (size_t i = 0; i < n; ++i)
+            for (int c = 0; c < 3; ++c) m[size_t(c)] += f.albedo[i * 3 + size_t(c)];
+        for (double& v : m) v /= double(std::max<size_t>(n, 1));
+        return m;
+    };
+    const std::array<double, 3> a = mean(scan), b = mean(reference);
+    std::array<float, 3> gain{};
+    for (int c = 0; c < 3; ++c) {
+        const float g = a[size_t(c)] > 1e-6 ? float(b[size_t(c)] / a[size_t(c)]) : 1.0f;
+        gain[size_t(c)] = 1.0f + (std::clamp(g, 0.1f, 10.0f) - 1.0f) * std::clamp(strength, 0.0f, 1.0f);
+    }
+    for (size_t i = 0; i < scan.albedo.size(); ++i) scan.albedo[i] = std::min(scan.albedo[i] * gain[i % 3], 1.0f);
+    return gain;
+}
+
 }  // namespace mm::scan

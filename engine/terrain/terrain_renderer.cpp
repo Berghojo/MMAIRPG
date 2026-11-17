@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "engine/render/glsl.hpp"
+#include "engine/render/glsl_material.hpp"
 
 namespace mm {
 namespace {
@@ -54,112 +55,122 @@ void main() {
 
 const std::string SHADOW_FS = "#version 450 core\nvoid main() {}\n";
 
-const std::string MAIN_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + R"(
+const std::string MAIN_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + R"(
 layout(binding = 1) uniform sampler2DArray u_albedo;  // grass, forest, rock, sand, snow
 layout(binding = 2) uniform sampler2DArray u_normal;  // tangent-space normal.xy
 layout(binding = 8) uniform sampler2DArray u_aux;     // ambient occlusion, height
-uniform float u_detail;                               // 0: one texture scale only (low presets)
+uniform float u_detail;                               // 0: no detail normals (low presets)
+uniform vec4 u_tiles[2];                              // metres per texture tile: layers 0-3, 4
+uniform vec3 u_pom;                                   // parallax: range in metres (0 = off), steps, depth in metres
 in vec3 v_world;
 in vec3 v_normal;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
 
-// whiteout-blended normal for a projection onto the plane orthogonal to `axis`
-vec3 sampleN(vec2 uv, float layer) {
-  vec2 t = texture(u_normal, vec3(uv, layer)).xy * 2.0 - 1.0;
-  return vec3(t, sqrt(max(1.0 - dot(t, t), 0.0)));
-}
+const float HEX_CELLS = 1.3, HEX_ROT = 1.0;  // ground scans have no direction: rotate freely
 
 void main() {
   vec3 N = normalize(v_normal);
   vec2 xz = v_world.xz;
+  vec3 toCam = u_camPos.xyz - v_world;
+  float dist = length(toCam);
+  vec3 V = toCam / max(dist, 1e-4);
   float var = th_noised(xz * 0.021).x;                 // macro variation, breaks repetition
   float var2 = th_noised(xz * 0.0043 + 17.0).x;
   float slope = N.y;
   float h = v_world.y;
+  vec2 dxz = dFdx(xz), dyz = dFdy(xz);                 // before any branch: derivatives need uniform control flow
 
   float wSand = smoothstep(3.2, 1.0, h + var * 1.5);
   float wSnow = smoothstep(150.0, 185.0, h + var * 25.0) * smoothstep(0.62, 0.8, slope);
   float wRock = smoothstep(0.83, 0.68, slope + var * 0.04);
   float wForest = forestDensity(xz) * 0.9;
-  float wGrass = 1.0;
-  // priority blending
+  // priority blending; planar layers: grass, forest, sand, snow (array layers 0, 1, 3, 4); rock is triplanar
   wForest *= (1.0 - wSand);
-  wGrass = (1.0 - wForest) * (1.0 - wSand);
-  vec4 w = vec4(wGrass, wForest, 0.0, wSand) * (1.0 - wRock) * (1.0 - wSnow);
+  float wGrass = (1.0 - wForest) * (1.0 - wSand);
   float wR = wRock * (1.0 - wSnow);
-  float wS = wSnow;
+  vec4 w = vec4(vec3(wGrass, wForest, wSand) * (1.0 - wRock) * (1.0 - wSnow), wSnow);
+  const float layerOf[4] = float[](0.0, 1.0, 3.0, 4.0);
+  float tileOf[4] = float[](u_tiles[0].x, u_tiles[0].y, u_tiles[0].w, u_tiles[1].x);
 
-  // two scales, rotated against each other, hide tiling
-  vec2 uvA = xz / 3.7;
-  vec2 uvB = vec2(xz.x * 0.8 - xz.y * 0.6, xz.x * 0.6 + xz.y * 0.8) / 11.3;
-  float mixAB = u_detail > 0.5 ? 0.5 + 0.3 * var2 : 0.0;
+  // parallax occlusion on the dominant planar layer near the camera; the shift applies to all planar layers
+  int dom = w.x >= max(w.y, max(w.z, w.w)) ? 0 : w.y >= max(w.z, w.w) ? 1 : w.z >= w.w ? 2 : 3;
+  vec2 p = xz;
+  float pomFade = u_pom.x > 0.0 ? 1.0 - smoothstep(u_pom.x * 0.6, u_pom.x, dist) : 0.0;
+  if (pomFade > 0.01 && w[dom] > 0.3 && wR < 0.5) {
+    float t = tileOf[dom];
+    vec2 uv = xz / t;
+    vec2 rayUV = -V.xz / max(dot(V, N), 0.25) * (u_pom.z * pomFade / t);
+    int steps = int(mix(4.0, u_pom.y, pomFade) + 0.5);
+    p = parallaxHex(u_aux, uv, dxz / t, dyz / t, rayUV, steps, HEX_CELLS, HEX_ROT, layerOf[dom]) * t;
+  }
 
-  vec3 albedo = vec3(0.0);
-  float rough = 0.0, ao = 0.0, hsum = 0.0;
-  vec3 nTan = vec3(0.0);
-  float layers[4] = float[](0.0, 1.0, 2.0, 3.0);
-  // height-aware blending of the planar layers (sharper, more natural transitions)
-  vec4 hw = vec4(0.0), aoL = vec4(1.0);
+  // planar layers: hex tiled, then blended by height
+  MatSample L[4];
+  vec4 hts = vec4(0.0);
   for (int i = 0; i < 4; i++) {
+    L[i] = MatSample(vec3(0.0), 0.0, vec2(0.0), 1.0, 0.0);
     if (w[i] < 0.01) continue;
-    vec2 ah = texture(u_aux, vec3(uvA, layers[i])).xy;
-    if (mixAB > 0.0) ah = mix(ah, texture(u_aux, vec3(uvB, layers[i])).xy, mixAB);
-    aoL[i] = ah.x;
-    hw[i] = w[i] * (ah.y + 0.25);
+    float t = tileOf[i];
+    HexTile ht = hexTile(p / t, dxz / t, dyz / t, HEX_CELLS, HEX_ROT);
+    L[i] = sampleHex(u_albedo, u_normal, u_aux, ht, layerOf[i]);
+    hts[i] = L[i].height;
   }
-  float hmax = max(max(hw.x, hw.y), max(hw.z, hw.w));
-  hw = max(hw - hmax * 0.55, 0.0);
-  float hsumw = hw.x + hw.y + hw.z + hw.w + 1e-5;
+  vec4 k = heightBlend(w, hts, 0.45);
+  vec3 albedo = vec3(0.0);
+  float rough = 0.0, ao = 0.0;
+  vec2 nt = vec2(0.0);
   for (int i = 0; i < 4; i++) {
-    if (hw[i] <= 0.0) continue;
-    float k = hw[i] / hsumw;
-    vec4 a = texture(u_albedo, vec3(uvA, layers[i]));
-    vec2 nm = texture(u_normal, vec3(uvA, layers[i])).xy;
-    if (mixAB > 0.0) {
-      a = mix(a, texture(u_albedo, vec3(uvB, layers[i])), mixAB);
-      nm = mix(nm, texture(u_normal, vec3(uvB, layers[i])).xy, mixAB);
-    }
-    albedo += a.rgb * k;
-    rough += a.a * k;
-    ao += aoL[i] * k;
-    vec2 t = nm.xy * 2.0 - 1.0;
-    nTan += vec3(t, sqrt(max(1.0 - dot(t, t), 0.0))) * k;
+    albedo += L[i].albedo * k[i];
+    rough += L[i].rough * k[i];
+    ao += L[i].ao * k[i];
+    nt += L[i].n * k[i];
   }
-  vec3 Nplanar = normalize(vec3(nTan.x + N.x, nTan.z * N.y, nTan.y + N.z));
+  // detail normal: the dominant layer again at ~1/5 of the tile, fading out before it could shimmer
+  float detailFade = u_detail > 0.5 ? 1.0 - smoothstep(3.0, 8.0, dist) : 0.0;
+  if (detailFade > 0.01) {
+    vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p * (5.3 / tileOf[dom]);
+    vec2 dn = textureGrad(u_normal, vec3(q, layerOf[dom]), mat2(0.8, 0.6, -0.6, 0.8) * dxz * (5.3 / tileOf[dom]),
+                          mat2(0.8, 0.6, -0.6, 0.8) * dyz * (5.3 / tileOf[dom])).xy * 2.0 - 1.0;
+    nt += (mat2(0.8, -0.6, 0.6, 0.8) * dn) * 0.4 * detailFade;
+  }
+  float ntz = sqrt(max(1.0 - dot(nt, nt), 0.04));
+  vec3 Nfinal = normalize(vec3(nt.x + N.x, ntz * N.y, nt.y + N.z));
+  float planarW = 1.0 - wR;
 
-  vec3 Nfinal = Nplanar;
-  float planarW = 1.0 - wR - wS;
   if (wR > 0.01) {
-    // triplanar rock on steep slopes
+    // triplanar rock on steep slopes, every projection hex tiled (skipped where its weight vanishes)
     vec3 bw = pow(abs(N), vec3(4.0));
     bw /= (bw.x + bw.y + bw.z);
-    vec3 p = v_world / 6.0;
-    vec4 ax = texture(u_albedo, vec3(p.zy, 2.0)), ay = texture(u_albedo, vec3(p.xz, 2.0)), az = texture(u_albedo, vec3(p.xy, 2.0));
-    vec4 nx = texture(u_normal, vec3(p.zy, 2.0)), ny = texture(u_normal, vec3(p.xz, 2.0)), nz = texture(u_normal, vec3(p.xy, 2.0));
-    vec4 ra = ax * bw.x + ay * bw.y + az * bw.z;
-    vec3 tx = vec3(nx.xy * 2.0 - 1.0, 1.0), ty = vec3(ny.xy * 2.0 - 1.0, 1.0), tz = vec3(nz.xy * 2.0 - 1.0, 1.0);
-    vec3 nr = normalize(vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z + N);
-    float rockAo = texture(u_aux, vec3(p.zy, 2.0)).x * bw.x + texture(u_aux, vec3(p.xz, 2.0)).x * bw.y + texture(u_aux, vec3(p.xy, 2.0)).x * bw.z;
-    albedo = albedo * planarW + ra.rgb * wR;
-    rough = rough * planarW + ra.a * wR;
-    ao = ao * planarW + rockAo * wR;
-    Nfinal = normalize(Nfinal * planarW + nr * wR);
-  }
-  if (wS > 0.01) {
-    vec4 s = texture(u_albedo, vec3(uvB, 4.0));
-    vec4 sn = texture(u_normal, vec3(uvB, 4.0));
-    albedo = albedo * (1.0 - wS) + s.rgb * wS;
-    rough = rough * (1.0 - wS) + s.a * wS;
-    ao = ao * (1.0 - wS) + texture(u_aux, vec3(uvB, 4.0)).x * wS;
-    vec2 t = sn.xy * 2.0 - 1.0;
-    Nfinal = normalize(mix(Nfinal, vec3(t.x + N.x, N.y, t.y + N.z), wS));
+    float t = u_tiles[0].z;
+    vec3 pr = v_world / t, dpx = dFdx(v_world) / t, dpy = dFdy(v_world) / t;
+    vec3 ra = vec3(0.0);
+    float rr = 0.0, rao = 0.0;
+    vec3 nr = vec3(0.0);
+    if (bw.x > 0.02) {
+      MatSample m = sampleHex(u_albedo, u_normal, u_aux, hexTile(pr.zy, dpx.zy, dpy.zy, HEX_CELLS, 0.15), 2.0);
+      ra += m.albedo * bw.x, rr += m.rough * bw.x, rao += m.ao * bw.x, nr += vec3(0.0, m.n.y, m.n.x) * bw.x;
+    }
+    if (bw.y > 0.02) {
+      MatSample m = sampleHex(u_albedo, u_normal, u_aux, hexTile(pr.xz, dpx.xz, dpy.xz, HEX_CELLS, 1.0), 2.0);
+      ra += m.albedo * bw.y, rr += m.rough * bw.y, rao += m.ao * bw.y, nr += vec3(m.n.x, 0.0, m.n.y) * bw.y;
+    }
+    if (bw.z > 0.02) {
+      MatSample m = sampleHex(u_albedo, u_normal, u_aux, hexTile(pr.xy, dpx.xy, dpy.xy, HEX_CELLS, 0.15), 2.0);
+      ra += m.albedo * bw.z, rr += m.rough * bw.z, rao += m.ao * bw.z, nr += vec3(m.n.x, m.n.y, 0.0) * bw.z;
+    }
+    float bs = (bw.x > 0.02 ? bw.x : 0.0) + (bw.y > 0.02 ? bw.y : 0.0) + (bw.z > 0.02 ? bw.z : 0.0);
+    ra /= bs, rr /= bs, rao /= bs, nr /= bs;
+    albedo = albedo * planarW + ra * wR;
+    rough = rough * planarW + rr * wR;
+    ao = ao * planarW + rao * wR;
+    Nfinal = normalize(Nfinal * planarW + normalize(nr + N) * wR);
   }
   albedo *= 0.88 + 0.24 * var;
 
   Surface s;
   s.albedo = albedo;
-  s.rough = clamp(rough, 0.05, 1.0);
+  s.rough = specularAA(Nfinal, clamp(rough, 0.05, 1.0));
   s.metal = 0.0;
   // canopy occlusion: under dense forest most of the sky is hidden by the crowns
   s.ao = ao * mix(1.0, 0.45, forestDensity(xz));
@@ -260,7 +271,14 @@ void TerrainRenderer::draw(RingBuffer& ring, const std::vector<Node>& nodes, Sha
 }
 
 void TerrainRenderer::drawMain(RingBuffer& ring, float alt) {
-    main_->use().setFloat("u_detail", detail ? 1.0f : 0.0f);
+    // procedural bakes were drawn for these tile sizes; scans bring their real size (scan_terrain_tiles.txt)
+    constexpr float defaults[5] = {3.7f, 3.7f, 6.0f, 3.7f, 11.3f};
+    float tiles[8] = {};
+    for (int i = 0; i < 5; ++i) tiles[i] = materials_.tileMetres[i] > 0.0f ? materials_.tileMetres[i] : defaults[i];
+    main_->use()
+        .setFloat("u_detail", detail ? 1.0f : 0.0f)
+        .setVec4Array("u_tiles", tiles, 2)
+        .setVec3("u_pom", parallaxRange, float(parallaxSteps), parallaxDepth);
     materials_.albedo.bind(1);
     materials_.normal.bind(2);
     materials_.aux.bind(8);
