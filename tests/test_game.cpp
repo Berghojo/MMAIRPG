@@ -1746,7 +1746,7 @@ TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
     CHECK_NEAR(p.energy, 0, 1e-6);
 }
 
-TEST("Energie: Ausweichen nur ab den vollen Kosten, drei Rollen am Stueck") {
+TEST("Energie: Ausweichen nur ab den vollen Kosten, drei Ausweichsprints am Stueck") {
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
     game::Actor& p = f.sim->player();
@@ -1760,7 +1760,7 @@ TEST("Energie: Ausweichen nur ab den vollen Kosten, drei Rollen am Stueck") {
     p.energy = p.maxEnergy;
     p.energyDelay = 0;
     int rolls = 0;
-    for (int i = 0; i < 4 * 40; ++i) {  // mash the roll for 2.7 s: no time to refill in between
+    for (int i = 0; i < 90; ++i) {  // mash the dash for 1.5 s: no time to refill in between
         const bool before = p.anim.action == game::Action::Dodge;
         const float t0 = p.anim.actionTime;
         f.sim->update(1.0f / 60, dodge);
@@ -2040,4 +2040,124 @@ TEST("Minimap: Oberweltkarte - Wasser, Strassen hell, Gebaeude dunkel") {
     // deterministic
     const game::MapImage again = game::bakeWorldMap(hf, city, nullptr, 256, 2.0f);
     CHECK(again.rgba == m.rgba);
+}
+
+// ---------------------------------------------------------------------------- dodge dash
+
+namespace {
+float angleDiffTest(float a, float b) { return std::remainder(b - a, 2 * mm::PI); }
+struct DashRun {
+    float dist = 0, burstDist = 0, yaw0 = 0, yaw1 = 0;
+    int ticks = 0;
+    Vec2 moved, local;
+};
+/** One dodge from standing, facing +Z, holding `move` (world) the whole time; until the action ends. */
+DashRun dash(Vec2 move, bool sprint = false) {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    p.anim.yaw = 0;
+    DashRun r;
+    r.yaw0 = p.anim.yaw;
+    const Vec3 start = p.anim.pos;
+    game::PlayerInput in;
+    in.move = move;
+    in.sprint = sprint;
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    in.dodge = false;
+    r.local = p.anim.dodgeDir;
+    r.ticks = 1;
+    while (p.anim.action == game::Action::Dodge && r.ticks < 120) {
+        if (r.ticks == int(std::lround(game::DODGE_BURST * 60)))
+            r.burstDist = length(Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z});
+        f.sim->update(1.0f / 60, in);
+        ++r.ticks;
+    }
+    r.moved = Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z};
+    r.dist = length(r.moved);
+    r.yaw1 = p.anim.yaw;
+    return r;
+}
+}  // namespace
+
+TEST("Ausweichsprint: kurz und schnell, 3,5-4,5 m in ~0,28 s, der Grossteil im Stoss") {
+    const DashRun r = dash({0, 0});
+    CHECK(std::abs(r.ticks - int(std::lround(game::DODGE_TIME * 60))) <= 1);
+    CHECK(game::DODGE_TIME >= 0.25f && game::DODGE_TIME <= 0.3f);
+    CHECK(r.dist >= 3.5f && r.dist <= 4.5f);
+    CHECK(r.burstDist > 0.85f * r.dist);  // the ease-out burst covers nearly all of it
+    const DashRun moving = dash({-1, 0});  // holding a direction: the recovery drifts on a little further
+    CHECK(moving.dist >= 3.5f && moving.dist <= 4.5f);
+}
+
+TEST("Ausweichsprint: Richtung relativ zur Blickrichtung, ohne sich zu drehen") {
+    // facing +Z, the character's left is +X (the D key moves along -X)
+    const DashRun left = dash({1, 0});
+    CHECK_NEAR(left.local.x, -1.0f, 1e-4);
+    CHECK_NEAR(left.local.y, 0.0f, 1e-4);
+    CHECK(left.moved.x > 3.0f && std::abs(left.moved.y) < 0.5f);
+    CHECK_NEAR(left.yaw1, left.yaw0, 1e-4);  // facing kept: a strafe dash
+    const DashRun right = dash({-1, 0});
+    CHECK_NEAR(right.local.x, 1.0f, 1e-4);
+    CHECK(right.moved.x < -3.0f);
+    // no input: a back dash, still facing forward
+    const DashRun back = dash({0, 0});
+    CHECK_NEAR(back.local.y, -1.0f, 1e-4);
+    CHECK(back.moved.y < -3.0f);
+    CHECK_NEAR(back.yaw1, back.yaw0, 1e-4);
+    // sprinting without a target: turns into a forward dash
+    const DashRun sprint = dash({1, 0}, true);
+    CHECK_NEAR(sprint.local.y, 1.0f, 1e-4);
+    CHECK(std::abs(angleDiffTest(sprint.yaw1, std::atan2(1.0f, 0.0f))) < 0.05f);
+}
+
+TEST("Ausweichsprint: Unverwundbar waehrend des Stosses, Kosten unveraendert, Angriff aus dem Ende") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    CHECK(f.sim->actors().size() > 1);
+    game::Actor& p = f.sim->player();
+    auto& e = f.sim->actors()[1];
+    // a sword swing in its damage window from an enemy kept right in front of the player
+    auto swing = [&](game::PlayerInput in) {
+        for (int i = 0; i < 2; ++i) {
+            e.anim.pos = p.anim.pos + Vec3{std::sin(p.anim.yaw), 0, std::cos(p.anim.yaw)} * 1.2f;
+            e.anim.yaw = p.anim.yaw + PI;
+            if (i == 0) {
+                e.anim.action = game::Action::Attack1;
+                e.anim.actionTime = 0.19f;
+                e.hitThisSwing.clear();
+                e.heavySwing = false;
+            }
+            f.sim->update(1.0f / 60, in);
+            in = {};
+        }
+    };
+    game::PlayerInput in;
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Dodge);
+    CHECK_NEAR(p.energy, p.maxEnergy - game::DODGE_ENERGY, 1e-4);
+    CHECK_EQ(game::DODGE_ENERGY, 30.0f);
+    const float hp0 = p.hp;
+    in = {};
+    in.attack = true;  // pressed during the burst: queued
+    swing(in);         // and the blow lands inside the burst: nothing
+    CHECK_NEAR(p.hp, hp0, 1e-6);
+    CHECK(p.anim.action == game::Action::Dodge);
+    for (int i = 0; i < 20 && p.anim.action != game::Action::Attack1; ++i) f.sim->update(1.0f / 60, {});
+    CHECK(p.anim.action == game::Action::Attack1);  // the queued attack swings out of the dash
+    for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
+    in = {};
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Dodge);
+    while (p.anim.actionTime < game::DODGE_BURST + 0.01f && p.anim.action == game::Action::Dodge) f.sim->update(1.0f / 60, {});
+    CHECK(p.anim.action == game::Action::Dodge);  // recovery
+    const float hp1 = p.hp;
+    swing({});  // the recovery is not covered
+    CHECK(p.hp < hp1);
 }

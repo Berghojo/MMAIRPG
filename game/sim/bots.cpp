@@ -63,7 +63,8 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     if (enemies) enemyCentre = enemyCentre * (1.0f / float(enemies));
     partyCentre = members ? partyCentre * (1.0f / float(members)) : flat(leader.anim.pos);
 
-    // ---- danger first: walk (or roll) out of hostile telegraphs; skills below may still fire on the move
+    // ---- danger first: walk (or dash) out of hostile telegraphs; skills below may still fire on the move. The dash
+    // keeps the facing (towards the fight), so escaping a cone or a circle on top of the bot is a side dash
     bool fleeing = false;
     for (const Telegraph& t : telegraphs_) {
         if (t.heal || t.from == a.faction || !t.contains(me)) continue;
@@ -73,11 +74,14 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             const Vec2 axis{std::sin(t.yaw), std::cos(t.yaw)}, side{-axis.y, axis.x};
             dir = dot(me - t.center, side) >= 0 ? side : side * -1.0f;
         } else {
-            dir = me - t.center;
-            if (length(dir) < 0.2f) dir = {std::sin(a.anim.yaw + 1.5f), std::cos(a.anim.yaw + 1.5f)};
+            dir = me - t.center;  // radially out: the shortest way
+            if (length(dir) < 0.6f) {  // centred on the bot: dash sideways, each bot to its own side (deterministic)
+                const float side = a.id % 2 ? PI / 2 : -PI / 2;
+                dir = {std::sin(a.anim.yaw + side), std::cos(a.anim.yaw + side)};
+            }
         }
         in.move = norm(dir);
-        if (t.windup - t.time < 0.5f && a.energy >= DODGE_ENERGY) in.dodge = true;  // too late to walk: roll through (Energie is kept for this)
+        if (t.windup - t.time < 0.5f && a.energy >= DODGE_ENERGY) in.dodge = true;  // too late to walk: dash out (Energie is kept for this)
         fleeing = true;
         break;
     }

@@ -43,7 +43,7 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
   statt mitten im Gang stehen zu bleiben.
 - **Boss Agathe Kesselrauch, die Druckmeisterin:** Kegelhieb, Drucknova, Dampferuptionen unter allen
   Gruppenmitgliedern, ab 50 % Diener + Brühdampf-Ring (sicher nur nah an ihr). Telegraphen in Brührot,
-  Glutorange und Messing sind nicht blockbar – Ausweichrolle mit Unverwundbarkeit hilft.
+  Glutorange und Messing sind nicht blockbar – der Ausweichsprint mit Unverwundbarkeit hilft.
 
 ## Bauen & Starten
 
@@ -66,8 +66,8 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten) · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken ·
-kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
+LMB Angriff (3er-Combo) · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z Waffe ziehen/wegstecken ·
+kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
 T Zeitraffer · M Karte nordwaerts/mitdrehend · Esc Ende
 
@@ -161,24 +161,30 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 **Animation & Gameplay**
 - Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
   3er-Schwertcombo im Laufen (weiches Zielen), Sprung (Bogen mit Schwerkraft, Fallen von Kanten),
-  Waffe im Kampf gezogen, sonst im Holster (Hüfte/Rücken), Federn für Gewichtsverlagerung, Landung und Treffer-Stopp, Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
-- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichrollen), Klassenfähigkeiten, Bedrohung,
+  Waffe im Kampf gezogen, sonst im Holster (Hüfte/Rücken), Federn für Gewichtsverlagerung, Landung und Treffer-Stopp, Ausweichsprint mit Unverwundbarkeit, Treffer- und Todesanimation.
+- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichsprints), Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
 ## Klassen und Gruppe
 
-Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Rolle, Sprung und Bewegung).
+Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
 Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar. Sie kosten nichts: einzig die
 **Abklingzeit** begrenzt sie (Fueller 0,8–6 s, grosse Faehigkeiten wie Ueberdruck, Druckgranate, Spott und Heilungen
 12–45 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
 Faehigkeit blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
 Heilungen auf den schwächsten Verbündeten).
 
-**Energie** (Leiste unter dem Leben, "ENERGIE n" = Rollen verfuegbar) braucht nur die Ausweichrolle: 30 je Rolle von
-100, also drei Rollen am Stueck; 1 s nach der letzten Rolle laedt sie mit 20/s nach (leer bis voll in 6 s). Angriffe,
+**Ausweichen (V)** ist ein kurzer Sprint von ~4 m in 0,28 s in Laufrichtung, ohne Eingabe nach hinten. Die Figur
+dreht sich dabei nicht (seitlich und rueckwaerts ausweichen, nur im Sprint ohne Ziel nach vorn); der Stoss (0,2 s)
+ist unverwundbar, in der kurzen Erholung greift die Laufeingabe schon wieder und ein Angriff kann starten (ein
+waehrend des Stosses gedrueckter Angriff kommt am Ende). `CharacterState::dodgeDir` gibt der Animation die Richtung
+im lokalen Rahmen.
+
+**Energie** (Leiste unter dem Leben, "ENERGIE n" = Ausweichsprints verfuegbar) braucht nur das Ausweichen: 30 je
+Sprint von 100, also drei am Stueck; 1 s nach dem letzten laedt sie mit 20/s nach (leer bis voll in 6 s). Angriffe,
 Combos, Sprung und Sprint kosten nichts und werden bei leerer Energie nie blockiert. Die Gruppe laeuft 5,3 m/s und
 sprintet 8,2 m/s, beschleunigt in ~0,2 s und bremst in ~0,17 s; Angriffe und Faehigkeiten ohne eigenen Sprung behalten
-im Laufen das volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Rolle, Treffer, Tod und Sprungbogen uebernehmen die
+im Laufen das volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Ausweichen, Treffer, Tod und Sprungbogen uebernehmen die
 Bewegung).
 
 | Klasse | Rolle | 1 | 2 | 3 | 4 |
@@ -200,7 +206,7 @@ Bewegung).
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
   Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt, und heben ihre Energie fuer
-  Rollen durch Telegraphen auf.
+  Ausweichsprints aus Telegraphen auf (seitlich aus Kegeln und aus Kreisen unter ihnen, sonst radial hinaus).
 
 ## Dampfstadt
 
@@ -263,7 +269,7 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 Alle Klaenge entstehen prozedural beim Start (deterministisch aus dem Seed, keine Sounddateien; ~9 MB 16-Bit-PCM,
 parallel in ~0,1 s synthetisiert). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
 
-- **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichrolle, Landung (lauter
+- **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichen, Landung (lauter
   bei tiefem Fall), Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der
   Unterstadt; Automaten schwer und metallisch, Rattenvolk leiser und heller), Querschlaeger, wenn eine Kugel eine Wand trifft.
 - **Klassenfaehigkeiten:** jede Wirkung hat ihren Klang (`game/sim/sound_cues.hpp`): Spott = Gong mit Dampfhorn,

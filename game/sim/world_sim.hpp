@@ -47,9 +47,19 @@ struct SkillEffects {
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
  *  sprinting are free, so low Energie never locks you out of fighting, only out of rolling. */
 constexpr float MAX_ENERGY = 100;
-constexpr float DODGE_ENERGY = 30;          // three rolls back to back from full; the fourth is refused
-constexpr float ENERGY_REGEN = 20;          // per second: 0 -> full in 5 s, one roll back in 1.5 s
-constexpr float ENERGY_REGEN_DELAY = 1.0f;  // seconds after a roll before refilling (longer than the 0.62 s roll)
+constexpr float DODGE_ENERGY = 30;          // three dashes back to back from full; the fourth is refused
+constexpr float ENERGY_REGEN = 20;          // per second: 0 -> full in 5 s, one dash back in 1.5 s
+constexpr float ENERGY_REGEN_DELAY = 1.0f;  // seconds after a dash before refilling
+
+/** The dodge is a quick dash (Action::Dodge) in the move-input direction, or backwards without input. The
+ *  facing is kept (strafe and back dashes), except a sprinting forward dash with no target. A fast burst
+ *  with ease-out (speed falls linearly from the peak to DODGE_END_SPEED, ~75 % of the burst distance in its
+ *  first 60 %) carries the i-frames; in the short recovery after it, movement input blends back in and an
+ *  attack can start (one pressed during the burst swings as the dash ends). */
+constexpr float DODGE_TIME = 0.28f;      // whole action; the animation's actionDuration(Action::Dodge) should match
+constexpr float DODGE_BURST = 0.2f;      // dash burst = i-frame window
+constexpr float DODGE_DIST = 3.6f;       // metres covered by the burst (~4 m in total with the recovery drift)
+constexpr float DODGE_END_SPEED = 5.0f;  // m/s at the end of the burst: about a run, so the recovery flows on
 
 /** Party locomotion (players and bots; enemies keep their own slower RUN). Attacks and non-dash skills
  *  never slow these down while moving: only dash skills, rolls, stagger, death and jump arcs take over. */
@@ -57,6 +67,7 @@ constexpr float PLAYER_RUN = 5.3f;      // m/s (was 4.2)
 constexpr float PLAYER_SPRINT = 8.2f;   // m/s (was 6.6), free
 constexpr float PLAYER_ACCEL = 14.0f;   // 1/s: 95 % of the target speed in ~0.21 s (enemies: 10, ~0.3 s)
 constexpr float PLAYER_DECEL = 18.0f;   // 1/s: stop / reverse to 5 % in ~0.17 s, quick but not instant
+constexpr float MAX_MOVE_STEP = 0.25f;  // m: faster party moves (dodge, skill dashes) are sub-stepped against colliders
 
 struct Actor {
     int id = 0;
@@ -75,6 +86,7 @@ struct Actor {
     mm::Vec2 castAt;
     float dashTime = 0, dashSpeed = 0;  // skill movement (charge, leap, back jump) or knock-back
     mm::Vec2 dashDir;
+    mm::Vec2 dodgeWorld;          // dodge dash direction (world, unit); anim.dodgeDir is the same in the local frame
     int dashSkill = -1, dashTarget = 0;  // impact when the dash ends
     SkillEffects fx;
     ThreatTable threat;           // hostiles: who they want to hit

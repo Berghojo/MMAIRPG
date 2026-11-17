@@ -254,7 +254,7 @@ void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threat
 void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, float threatMul, bool stagger) {
     if (!target.alive()) return;
     // dodge i-frames
-    if (target.anim.action == Action::Dodge && target.anim.actionTime > 0.05f && target.anim.actionTime < 0.42f) return;
+    if (target.anim.action == Action::Dodge && target.anim.actionTime < DODGE_BURST) return;  // the dash burst
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -322,7 +322,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
     s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
-    const float dur = actionDuration(s.action);
+    const float dur = s.action == Action::Dodge ? DODGE_TIME : actionDuration(s.action);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
     if (attacking && inHitWindow(s.action, t)) {
@@ -343,10 +343,15 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     }
     if (t >= 1.0f && s.action != Action::Death) {
         const bool chain = a.queuedAttack && attacking;
+        const bool fromDash = a.queuedAttack && s.action == Action::Dodge;  // attack pressed during the dash burst
         a.queuedAttack = false;
         if (chain) {
             a.combo = a.combo % 3 + 1;
             startAction(a, a.combo == 1 ? Action::Attack1 : a.combo == 2 ? Action::Attack2 : Action::Attack3);
+        } else if (fromDash) {
+            a.combo = 1;
+            a.holstered = false;
+            startAction(a, Action::Attack1);
         } else {
             s.action = Action::None;
             a.combo = 0;
@@ -474,18 +479,26 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     const bool moving = length(in.move) > 0.1f;
     if (in.attack && !s.airborne && p.dashTime <= 0) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionDuration(s.action);
-        if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && t > 0.75f)) {  // free: no Energie
-            p.combo = 1;  // also straight out of the last quarter of a roll; a stowed weapon is drawn on the way
+        if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST)) {
+            p.combo = 1;  // free (no Energie); also straight out of the dash recovery; a stowed weapon is drawn on the way
             p.holstered = false;
             startAction(p, Action::Attack1);
+        } else if (s.action == Action::Dodge) {
+            p.queuedAttack = true;  // during the burst: swings as the dash ends
         } else if (isAttack(s.action) && t > 0.35f) {
             p.queuedAttack = true;  // combo window
         }
     }
     if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s))) {
-        if (moving) s.yaw = std::atan2(in.move.x, in.move.y);
+        // dash along the move input (world space, camera relative), backwards without input; the facing is
+        // kept so strafe and back dashes read as such, only a sprint with no target turns into a forward dash
+        Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
+        if (moving && in.sprint && in.target == 0 && !softTarget(p, dir, 8.0f)) s.yaw = std::atan2(dir.x, dir.y);  // travel dash
+        const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};  // facing +Z, right is -X (as the D key)
+        p.dodgeWorld = dir;
+        s.dodgeDir = {dot(dir, right), dot(dir, fwd)};
         p.queuedAttack = false;
-        p.castSkill = -1;  // rolling cancels a cast
+        p.castSkill = -1;  // dashing cancels a cast
         startAction(p, Action::Dodge);
     }
     if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s))) {
@@ -537,7 +550,10 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     const float y0 = s.pos.y;
     const bool snappy = !s.airborne;  // in the air the old soft blend stays: air control is unchanged
-    moveActor(p, desired, maxSpeed, dt, turn, snappy ? PLAYER_ACCEL : 10.0f, snappy ? PLAYER_DECEL : 10.0f);
+    // dashes cover up to ~0.6 m a tick: sub-step so walls and props are tested along the way (no tunnelling)
+    const int sub = std::clamp(int(std::ceil(std::max(length(s.velocity), maxSpeed) * dt / MAX_MOVE_STEP)), 1, 8);
+    for (int k = 0; k < sub; ++k)
+        moveActor(p, desired, maxSpeed, dt / float(sub), turn, snappy ? PLAYER_ACCEL : 10.0f, snappy ? PLAYER_DECEL : 10.0f);
     if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
     const float groundY = s.pos.y;
     if (s.airborne) fall(s, y0, groundY, dt);
@@ -576,10 +592,13 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
     }
     if (s.action == Action::Cast) return false;  // casting on the move
     if (s.action == Action::Dodge) {
-        desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)};
-        // ~3.6 m roll (was ~3 m): its average speed stays above the faster party run so a roll never slows you
-        maxSpeed = 7.5f * std::sin(std::min(s.actionTime / actionDuration(Action::Dodge), 1.0f) * PI) + 1.5f;
-        turn = false;
+        turn = false;  // the facing is kept for the whole dash
+        if (s.actionTime >= DODGE_BURST) return false;  // recovery: movement input blends back in
+        // burst with ease-out: linear fall from the peak to DODGE_END_SPEED covers DODGE_DIST in DODGE_BURST
+        const float peak = 2.0f * (DODGE_DIST / DODGE_BURST - DODGE_END_SPEED) + DODGE_END_SPEED;
+        desired = a.dodgeWorld;
+        maxSpeed = DODGE_END_SPEED + (peak - DODGE_END_SPEED) * (1.0f - s.actionTime / DODGE_BURST);
+        a.anim.velocity = desired * maxSpeed;  // no acceleration ramp
         return true;
     }
     if (s.action == Action::Hit) {
