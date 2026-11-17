@@ -85,6 +85,11 @@ target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 
+# GPU-free character inspection: build costs and CPU-rasterised orthographic views (PNG)
+add_executable(mm_charview tools/charview/main.cpp)
+target_link_libraries(mm_charview PRIVATE mm_game_logic)
+target_compile_options(mm_charview PRIVATE ${MM_WARNINGS})
+
 # ---------------------------------------------------------------------------
 if(MM_BUILD_CLIENT)
   find_package(OpenGL QUIET)
