@@ -560,7 +560,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const Vec2 dir = g.dir;
     const float stand = 1.0f - moveK;
     // step into the swing (standing only: running swings keep the legs running)
-    const float stepK = isSwing(s.action) ? track(t, {{0, 0}, {keys.hit, 1, Ease::Out}, {0.82f, 1}, {1, 0}}) * sw * stand : 0.0f;
+    const float stepK = isSwing(s.action) ? track(t, {{0, 0}, {keys.hit, 1}, {0.82f, 1}, {1, 0}}) * sw * stand : 0.0f;
     const float stepLift = isSwing(s.action) ? 0.06f * (bump(0.04f, 0.12f, keys.hit - 0.1f, keys.hit, t) + bump(0.82f, 0.88f, 0.94f, 1.0f, t)) * sw * stand : 0.0f;
     Vec3 ankle[2];
     float footPitch[2], support[2];  // support: 1 planted .. 0 mid-swing (only planted feet hold the pelvis down)
@@ -571,9 +571,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         if (phase < sf) {  // stance: the foot moves backwards on the ground at body speed; the heel lifts at toe-off
             f = lerpf(0.5f, -0.5f, phase / sf) * stride;
             pitch = 0.45f * smooth(0.65f, 1.0f, phase / sf);
+            support[side] = 1.0f - 0.6f * smooth(0.75f, 1.0f, phase / sf) * strideK;  // weight rolls onto the other foot
         } else {           // swing: forward through the air (running: knee high, heel kicked back early)
             const float k = (phase - sf) / (1.0f - sf);
-            support[side] = 1.0f - bump(0.0f, 0.3f, 0.7f, 1.0f, k) * strideK;
+            support[side] = 1.0f - strideK * lerpf(0.6f, 1.0f, smooth(0.0f, 0.3f, k)) * (1.0f - smooth(0.6f, 0.95f, k));
             f = lerpf(-0.5f, 0.5f, ease(Ease::Smooth, k)) * stride;
             const float kk = k + 0.5f * runK * k * (1.0f - k);  // running: the foot peaks early (finite slope: no pop)
             up = std::sin(kk * PI) * lift;
@@ -593,7 +594,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         // terrain relative to the root, soft-limited: on a cliff edge the foot stays near the body's level instead of
         // dragging the pelvis down to a ledge a metre below (that showed as a pop when the support foot changed)
         const float groundY = 0.3f * std::tanh((ground.height(wx, wz) - s.pos.y) * inv / 0.3f);
-        ankle[side] = {lx, groundY + up + 0.08f, lz};
+        // the ankle rises as the foot rolls over its toes (heel off at toe-off) or tips onto the heel
+        ankle[side] = {lx, groundY + up + 0.08f + 0.13f * std::sin(std::abs(pitch * lerpf(strideK, 1.0f, dashLegW))), lz};
         footPitch[side] = lerpf(pitch * strideK, pitch, dashLegW);
     }
 
@@ -609,7 +611,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     Vec3 rootShift{id.hipShift, 0, 0};
     // swing: lunge into the hit (less while running: the legs keep their stride); hit: knocked back
     if (isSwing(s.action))
-        rootShift.z = track(t, {{0, 0}, {keys.wind, -0.04f - 0.04f * H}, {keys.hit, 0.12f + 0.1f * H, Ease::Out}, {keys.follow, 0.08f + 0.1f * H}, {1, 0}}) * sw * (1.0f - 0.7f * moveK);
+        rootShift.z = track(t, {{0, 0}, {keys.wind, -0.04f - 0.04f * H}, {keys.hit, 0.12f + 0.1f * H}, {keys.follow, 0.08f + 0.1f * H}, {1, 0}}) * sw * (1.0f - 0.7f * moveK);
     if (s.action == Action::Hit) rootShift.z -= 0.07f * hitRecoil(t) * std::max(0.3f, std::cos(s.hitDir));
     // hips sway over the stance leg (walk; heavy weapons swing the hips wider)
     const float stanceSway = std::cos(2 * PI * (s.walkPhase - sf * 0.5f)) * moveK * st.sway * (1.0f + 0.8f * heavyHeld);
