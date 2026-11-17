@@ -59,7 +59,23 @@ void WorldSim::spawnGroup() {
     const Actor& p = actors_[0];
     for (int tries = 0; tries < 20; ++tries) {
         const float a = float(rng_.range(0, 2 * PI)), d = float(rng_.range(28, 70));
-        const Vec2 c = findSpawn(p.anim.pos.x + std::cos(a) * d, p.anim.pos.z + std::sin(a) * d);
+        Vec2 c = findSpawn(p.anim.pos.x + std::cos(a) * d, p.anim.pos.z + std::sin(a) * d);
+        // ---- NPC: calm city - no groups in the district or within CITY_CALM_MARGIN of its wall; a site
+        // inside is pushed out along the ray from the city centre (hostiles still roam the wilderness)
+        if (city_) {
+            const float m = CITY_CALM_MARGIN + 6.0f;  // + the members' scatter
+            if (city_->bounds.contains(c.x, c.y, -m)) {
+                const Vec2 ctr = city_->bounds.center();
+                Vec2 dir = c - ctr;
+                dir = length(dir) > 1.0f ? normalize(dir) : Vec2{std::cos(a), std::sin(a)};
+                const float hx = city_->bounds.width() * 0.5f + m, hz = city_->bounds.depth() * 0.5f + m;
+                const float t = std::min(std::abs(dir.x) > 1e-4f ? hx / std::abs(dir.x) : 1e9f, std::abs(dir.y) > 1e-4f ? hz / std::abs(dir.y) : 1e9f);
+                const float out = t + 4.0f + float(rng_.range(0, 50));
+                c = findSpawn(ctr.x + dir.x * out, ctr.y + dir.y * out);
+            }
+            if (city_->bounds.contains(c.x, c.y, -m)) continue;
+        }
+        // ---- /NPC
         if (length(Vec2{c.x - p.anim.pos.x, c.y - p.anim.pos.z}) < 20) continue;
         const int n = rng_.intRange(2, 3);
         for (int i = 0; i < n; ++i) {
@@ -400,6 +416,10 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         for (size_t i = 1; i < actors_.size(); ++i) {
             Actor& e = actors_[i];
             if (!e.alive()) continue;
+            if (e.external) {  // NPC: NpcSim moves it, we only resolve its swings
+                updateCombat(e, dt);
+                continue;
+            }
             think(e, dt);
             updateCombat(e, dt);
         }
@@ -421,6 +441,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     const Vec3 pp = p.anim.pos;
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),
                                  [&](const Actor& a) {
+                                     if (a.external) return false;  // NPC: NpcSim removes it
                                      if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > 25.0f && a.kind != EnemyKind::Boss;
                                      const float d = length(Vec2{a.anim.pos.x - pp.x, a.anim.pos.z - pp.z});
                                      return (!a.alive() && a.deadTime > 25.0f) || d > 180.0f;
@@ -428,12 +449,46 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                   actors_.end());
     if (run_.active) return;
     int groups = 0;
-    for (size_t i = 1; i < actors_.size(); ++i) groups += actors_[i].alive() ? 1 : 0;
+    for (size_t i = 1; i < actors_.size(); ++i) groups += actors_[i].alive() && !actors_[i].external ? 1 : 0;
     spawnTimer_ -= dt;
     if (groups < enemyGroupsTarget * 2 && spawnTimer_ <= 0) {
         spawnGroup();
         spawnTimer_ = 20.0f;
     }
 }
+
+// ---- NPC hook (npc stream)
+int WorldSim::addExternal(const std::string& name, Vec2 at, float hp, float damageMul) {
+    Actor a;
+    a.id = nextId_++;
+    a.faction = Faction::Player;
+    a.external = true;
+    a.name = name;
+    a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+    a.hp = a.maxHp = hp;
+    a.damageMul = damageMul;
+    actors_.push_back(a);
+    return a.id;
+}
+
+void WorldSim::removeActor(int id) {
+    if (!actors_.empty() && actors_[0].id == id) return;  // never the player
+    std::erase_if(actors_, [id](const Actor& a) { return a.id == id; });
+}
+
+bool WorldSim::externalAttack(int id) {
+    Actor* a = find(id);
+    if (!a || !a->alive() || a->stamina <= 4) return false;
+    const CharacterState& s = a->anim;
+    const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
+    if (s.action == Action::None) {
+        a->combo = 1;
+        startAction(*a, Action::Attack1);
+        return true;
+    }
+    if (attacking && s.actionTime / actionDuration(s.action) > 0.35f) a->queuedAttack = true;
+    return false;
+}
+// ---- /NPC
 
 }  // namespace game

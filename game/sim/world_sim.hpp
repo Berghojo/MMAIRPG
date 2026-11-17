@@ -53,6 +53,9 @@ struct Actor {
     int abilityStep = 0;
     int phase = 1;
     float casting = 0;            // seconds left of a telegraph wind-up (stands still)
+    // NPC: moved, posed and drawn by NpcSim/Crowd (city guards, Faction::Player); WorldSim only resolves its
+    // combat. Movement, AI, stance/weapon-draw and rendering passes must skip actors with this flag.
+    bool external = false;
 
     bool alive() const { return hp > 0; }
 };
@@ -148,6 +151,16 @@ public:
     std::vector<Actor>& actors() { return actors_; }
     std::vector<CombatEvent>& events() { return events_; }
     int enemyGroupsTarget = 4;
+
+    /** NPC: open-world hostile groups never spawn within this distance (m) of the city wall. */
+    static constexpr float CITY_CALM_MARGIN = 120.0f;
+    // ---- NPC hook (npc stream): city guards join the combat sim while they fight
+    /** Adds an externally driven fighter on the player side; returns its actor id. */
+    int addExternal(const std::string& name, mm::Vec2 at, float hp, float damageMul);
+    void removeActor(int id);
+    /** Starts (or chains) a sword swing of an external actor; false while it can't attack. */
+    bool externalAttack(int id);
+    // ---- /NPC
 
 private:
     void moveActor(Actor& a, mm::Vec2 desired, float maxSpeed, float dt, bool turnToMove);

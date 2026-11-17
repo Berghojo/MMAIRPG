@@ -77,6 +77,14 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   props into one mesh per material batch at load (`buildDungeonView`); only braziers, seal and floor seal
   are per-frame instances. DYNAMIC_FS types 5-8 shade it (negative seed = interior: no sun, emissive only).
   `DungeonLayout::lights` / `vents` list the light-emitting props and steam vents for lights/particles.
+- Townsfolk: `game/sim/nav.*` (NavGraph over `CityNav`, A*, funnel, ORCA, SpatialHash; `makeTestTown`
+  for tests only), `game/sim/npc.*` (NpcSim: roles, schedule utility AI, perception, barks, `NpcMind`
+  hook), `game/sim/npc_anim.*` (pose; `npcStepLength` is shared by sim and animator so feet do not
+  slide - change both together), client view `game/crowd.*` + `game/content/model_cache.*`. NpcSim is
+  deterministic: no `rand()`, time or unordered iteration; parallel phases (perceive, move) may only
+  write their own NPC and read the per-tick snapshot. AI LOD is by distance to the nearest player
+  (`nearRadius`/`midRadius`). Guards fight through `WorldSim::addExternal` actors (`Actor::external`).
+  Crowd models must be added before `MeshPool::upload()` (the pool is static after that).
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

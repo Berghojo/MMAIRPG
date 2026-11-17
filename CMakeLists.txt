@@ -58,6 +58,7 @@ add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
   game/content/characters.cpp
+  game/content/model_cache.cpp
   game/content/humanbody.cpp
   game/content/humanhair.cpp
   game/content/sculpt_body.cpp
@@ -69,6 +70,9 @@ add_library(mm_game_logic STATIC
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
+  game/sim/nav.cpp
+  game/sim/npc.cpp
+  game/sim/npc_anim.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -114,7 +118,7 @@ if(MM_BUILD_CLIENT)
   endif()
   target_compile_options(mm_gfx PRIVATE ${MM_WARNINGS})
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp)
+  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
@@ -140,7 +144,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)

@@ -7,6 +7,7 @@
 
 #include "engine/core/math.hpp"
 #include "game/content/buildings.hpp"  // CITY
+#include "game/crowd.hpp"               // NPC
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
@@ -34,6 +35,12 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hf_.plateau = city_.plateau;
     // ---- /CITY
 
+    // ---- NPC: the townsfolk's ~24 models take the longest: start them first, on their own threads
+    if (opts_.npcs > 0) {
+        crowd_ = std::make_unique<Crowd>(jobs_);
+        crowd_->startBuild();
+    }
+    // ---- /NPC
     // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
     const int skipMips = opts_.textureSkipMips >= 0 ? opts_.textureSkipMips : preset.textureSkipMips;
@@ -99,6 +106,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     dungeon_ = generateDungeon(hf_, liftSite.pos, opts_.seed ^ 0x5eedu, 0.0f, 0.0f, liftSite.yaw);
     buildDungeonView();
     // ---- end undercity
+    if (crowd_) crowd_->upload(*meshes_);  // NPC
     meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
@@ -157,8 +165,37 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         renderer_->setPointLights(lamps);
         renderer_->setSteamEmitters(vents);
         std::printf("Gaslicht: %zu Lichter, %zu Dampfquellen\n", lamps.size(), vents.size());
+        gasLights_ = std::move(lamps);
+        gasLightPoi_.assign(gasLights_.size(), -1);
+        gasLightLit_.assign(gasLights_.size(), 1);
     }
     camFocus_ = sim_->player().anim.pos;
+    // ---- NPC: townsfolk on the city's walkways (populated on the first update, after --time / --teleport)
+    if (opts_.npcs > 0) {
+        NpcWorld nw;
+        nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
+        nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
+        nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
+        nw.height = [this](float x, float z) { return hf_.height(x, z); };
+        npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
+        // GASLIGHT x NPC: both lists come from the plan's GasLamp props - the light hangs 0.55 m out on the arm
+        // above the post, the LampPost POI sits at the post. Guard-post lanterns have no POI and stay lit.
+        const auto& pois = npcs_->nav().data().pois;
+        const std::vector<CityLight>& cl = cityLights(city_);
+        int mapped = 0;
+        for (size_t i = 0; i < cl.size() && i < gasLightPoi_.size(); ++i) {
+            if (cl[i].kind != CityLight::GasLamp) continue;
+            float bd = 0.8f;
+            for (size_t k = 0; k < pois.size(); ++k) {
+                if (pois[k].kind != CityNav::PoiKind::LampPost) continue;
+                const float d = length(pois[k].pos - Vec2{cl[i].pos.x, cl[i].pos.z});
+                if (d < bd) bd = d, gasLightPoi_[i] = int(k);
+            }
+            mapped += gasLightPoi_[i] >= 0;
+        }
+        std::printf("Laternenanzuender: %d Gaslaternen zugeordnet\n", mapped);
+    }
+    // ---- /NPC
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     const uint8_t w[4] = {255, 255, 255, 255};
@@ -322,9 +359,66 @@ void Game::update(float dt) {
         renderer_->invalidateShadows();
     }
     // ---- end undercity
+    updateNpcs(dt);  // NPC
     spawnEffects();
     in.endFrame();
 }
+
+// ---- NPC: townsfolk
+void Game::updateNpcs(float dt) {
+    if (!npcs_) return;
+    if (!npcsPopulated_) {
+        npcs_->populate(opts_.npcs, hours_);
+        crowd_->prepare(*npcs_);
+        npcsPopulated_ = true;
+    }
+    if (townFight_ == 1) {  // a hostile on the plaza, a few metres in front of the player
+        const Actor& p = sim_->player();
+        const Vec2 at = sim_->findSpawn(p.anim.pos.x + std::sin(p.anim.yaw) * 9.0f, p.anim.pos.z + std::cos(p.anim.yaw) * 9.0f);
+        Actor e;
+        e.id = 90000;
+        e.faction = Faction::Draugr;
+        e.name = "Kesselbrecher";
+        e.hp = e.maxHp = 400;
+        e.home = at;
+        e.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
+        e.anim.yaw = p.anim.yaw + PI;
+        sim_->actors().push_back(e);
+        // a watch patrol crossing the square behind the player
+        for (int k = 0; k < 2; ++k) {
+            const float side = k ? 1.5f : -1.5f;
+            const Vec2 g = sim_->findSpawn(p.anim.pos.x - std::sin(p.anim.yaw) * 14.0f + std::cos(p.anim.yaw) * side,
+                                           p.anim.pos.z - std::cos(p.anim.yaw) * 14.0f - std::sin(p.anim.yaw) * side);
+            npcs_->spawn(NpcRole::Guard, g, hours_);
+        }
+        townFight_ = 2;
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    npcs_->update(dt, hours_, sim_.get(), &jobs_);
+    crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    crowd_->update(*npcs_, dt);
+    syncLampLights();
+}
+
+// GASLIGHT x NPC: lamps the lamplighters have not lit (or have put out) drop out of the static light list.
+// The list only changes when a lamp flips, a few times a minute at dusk and dawn.
+void Game::syncLampLights() {
+    bool changed = false;
+    for (size_t i = 0; i < gasLightPoi_.size(); ++i) {
+        const uint8_t lit = gasLightPoi_[i] < 0 || npcs_->lampLit(gasLightPoi_[i]) ? 1 : 0;
+        changed |= lit != gasLightLit_[i];
+        gasLightLit_[i] = lit;
+    }
+    if (!changed) return;
+    std::vector<PointLight> lit;
+    lit.reserve(gasLights_.size());
+    for (size_t i = 0; i < gasLights_.size(); ++i)
+        if (gasLightLit_[i]) lit.push_back(gasLights_[i]);
+    renderer_->setPointLights(lit);
+}
+
+void Game::townFight() { townFight_ = 1; }
+// ---- /NPC
 
 void Game::spawnEffects() {
     for (const CombatEvent& e : sim_->events()) {
@@ -540,6 +634,7 @@ void Game::render(float dt) {
     renderer_->bones.clear();
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
+        if (a.external) continue;  // NPC: guards are drawn by the crowd
         if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.role == Role::Hero)) continue;
         addCharacter(a, lookOf(a));
     }
@@ -565,6 +660,8 @@ void Game::render(float dt) {
             addCharacter(a, lookOf(a));
         }
     }
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
+        crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
     addLightsDemo(cam);  // GASLIGHT
     // particles
@@ -648,6 +745,7 @@ void Game::drawHud(int w, int h) {
             font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
             bar(float(w) / 2 - bw / 2, 23 * s, bw, 3 * s, focus->hp / focus->maxHp, packColor(170, 32, 28), packColor(30, 8, 8, 200));
         }
+        if (crowd_ && npcsPopulated_ && crowd_->ready() && !sim_->run().active) crowd_->drawBarks(*npcs_, camera_, font_, *batch_, std::max(1.0f, s - 1));  // NPC
         for (const FloatText& t : texts_) {
             float sx, sy;
             if (!camera_.worldToScreen(t.pos, sx, sy)) continue;
@@ -673,6 +771,10 @@ void Game::drawHud(int w, int h) {
         lines.push_back(fmt("GPU GESAMT %.2f MS", renderer_->gpuTimers().totalMs()));
         for (const auto& r : renderer_->gpuTimers().results()) lines.push_back(fmt("  GPU %-26s %6.2f MS", r.first.c_str(), r.second));
         for (const auto& c : renderer_->cpuProfiler().sections()) lines.push_back(fmt("  CPU %-26s %6.2f MS", c.name.c_str(), c.smoothMs));
+        if (crowd_) {  // NPC
+            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-SIM", crowd_->simMs()));
+            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-ANIMATION", crowd_->drawMs()));
+        }
         float mw = 0;
         for (const auto& l : lines) mw = std::max(mw, font_.measure(l, s));
         rect(8 * s, 8 * s, mw + 8 * s, float(lines.size()) * 9 * s + 6 * s, packColor(6, 8, 12, 190));
@@ -771,6 +873,14 @@ std::string Game::profileReport() const {
     std::string r = fmt("GPU gesamt %.2f ms\n", renderer_->gpuTimers().totalMs());
     for (const auto& p : renderer_->gpuTimers().results()) r += fmt("  GPU %-26s %7.2f ms\n", p.first.c_str(), p.second);
     for (const auto& c : renderer_->cpuProfiler().sections()) r += fmt("  CPU %-26s %7.2f ms\n", c.name.c_str(), c.smoothMs);
+    if (crowd_ && npcs_) {  // NPC
+        const NpcProfile& np = npcs_->profile();
+        const Crowd::Stats& cs = crowd_->stats();
+        r += fmt("  CPU %-26s %7.2f ms\n", "NPC-Sim", crowd_->simMs());
+        r += fmt("  CPU %-26s %7.2f ms\n", "NPC-Animation", crowd_->drawMs());
+        r += fmt("NPCs %zu (nah %d, mittel %d, fern %d, drinnen %d), gezeichnet %d, animiert %d, eingefroren %d, %zu Modelle\n",
+                 npcs_->npcs().size(), np.near, np.mid, np.far, np.hidden, cs.drawn, cs.evaluated, cs.frozen, crowd_->models());
+    }
     const RenderStats& st = renderer_->stats();
     r += fmt("Draw Calls %d, Dispatches %d, Dreiecke %.2f Mio, Terrain-Knoten %zu, Vegetation %zu Instanzen\n", gpuStats.drawCalls,
              gpuStats.dispatches, double(gpuStats.triangles) / 1e6, st.terrainNodes, st.vegetationInstances);

@@ -1,0 +1,274 @@
+#include "game/content/model_cache.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+
+#include "engine/core/jobs.hpp"
+#include "game/content/humanbody.hpp"
+
+namespace game {
+
+uint64_t meshKey(Appearance a) {
+    a.colours.fill(0);
+    return a.hash();
+}
+
+// ------------------------------------------------------------------ disk format
+namespace {
+constexpr char MAGIC[4] = {'M', 'M', 'C', 'M'};
+constexpr uint32_t MAX_COUNT = 1u << 22;  // vertices / indices per mesh
+constexpr uint32_t MAX_BONES = 256, MAX_RIGID = 64;
+
+struct Writer {
+    std::vector<uint8_t> b;
+    template <class T>
+    void put(const T& v) {
+        const auto* p = reinterpret_cast<const uint8_t*>(&v);
+        b.insert(b.end(), p, p + sizeof(T));
+    }
+    template <class T>
+    void array(const std::vector<T>& v) {
+        put(uint32_t(v.size()));
+        const auto* p = reinterpret_cast<const uint8_t*>(v.data());
+        b.insert(b.end(), p, p + v.size() * sizeof(T));
+    }
+};
+
+struct Reader {
+    const std::vector<uint8_t>& b;
+    size_t at = 0;
+    bool ok = true;
+    template <class T>
+    T get() {
+        T v{};
+        if (at + sizeof(T) > b.size()) {
+            ok = false;
+            return v;
+        }
+        std::memcpy(&v, b.data() + at, sizeof(T));
+        at += sizeof(T);
+        return v;
+    }
+    template <class T>
+    bool array(std::vector<T>& v, uint32_t max) {
+        const uint32_t n = get<uint32_t>();
+        if (!ok || n > max || at + size_t(n) * sizeof(T) > b.size()) return ok = false;
+        v.resize(n);
+        if (n) std::memcpy(v.data(), b.data() + at, size_t(n) * sizeof(T));
+        at += size_t(n) * sizeof(T);
+        return true;
+    }
+};
+
+void putMesh(Writer& w, const mm::MeshData& m) {
+    w.array(m.vertices);
+    w.array(m.indices);
+    w.array(m.skin);
+}
+
+bool getMesh(Reader& r, mm::MeshData& m) {
+    if (!r.array(m.vertices, MAX_COUNT) || !r.array(m.indices, MAX_COUNT) || !r.array(m.skin, MAX_COUNT)) return false;
+    if (!m.skin.empty() && m.skin.size() != m.vertices.size()) return false;
+    if (m.indices.size() % 3) return false;
+    for (uint32_t i : m.indices)
+        if (i >= m.vertices.size()) return false;
+    for (const mm::MeshVertex& v : m.vertices)  // character meshes: metres around the root
+        if (!std::isfinite(v.px) || !std::isfinite(v.py) || !std::isfinite(v.pz) || std::abs(v.px) > 10 || std::abs(v.py) > 10 ||
+            std::abs(v.pz) > 10)
+            return false;
+    return true;
+}
+
+bool finite(const mm::Mat4& m) {
+    for (float f : m.m)
+        if (!std::isfinite(f)) return false;
+    return true;
+}
+}  // namespace
+
+bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const CharacterModel& m) {
+    Writer w;
+    for (char c : MAGIC) w.put(c);
+    w.put(MODEL_FILE_VERSION);
+    w.put(key);
+    w.put(stamp);
+    w.put(int32_t(m.lodCount));
+    for (int l = 0; l < m.lodCount; ++l)
+        for (const mm::MeshData& s : m.lods[size_t(l)].slots) putMesh(w, s);
+    w.put(uint32_t(m.rigid.size()));
+    for (const RigidPart& p : m.rigid) {
+        w.put(int32_t(p.bone));
+        w.put(int32_t(p.slot));
+        w.put(p.local);
+        putMesh(w, p.mesh);
+    }
+    w.put(uint32_t(m.skel.size()));
+    for (const mm::Bone& b : m.skel.bones()) {
+        w.put(uint32_t(b.name.size()));
+        w.b.insert(w.b.end(), b.name.begin(), b.name.end());
+        w.put(int32_t(b.parent));
+        w.put(b.offset);
+    }
+    w.array(m.inverseBind);
+    w.put(uint32_t(0x454e4421));  // "END!"
+    static std::atomic<uint32_t> serial{0};
+    const std::string tmp = path + ".tmp" + std::to_string(serial++) + "-" +
+                            std::to_string(uint64_t(std::chrono::steady_clock::now().time_since_epoch().count()) % 1000000007u);
+    {
+        std::ofstream f(tmp, std::ios::binary);
+        if (!f) return false;
+        f.write(reinterpret_cast<const char*>(w.b.data()), std::streamsize(w.b.size()));
+        if (!f) return false;
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) std::filesystem::remove(tmp, ec);
+    return !ec;
+}
+
+bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterModel& out) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return false;
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    Reader r{bytes};
+    if (bytes.size() < sizeof(MAGIC) || std::memcmp(bytes.data(), MAGIC, sizeof(MAGIC)) != 0) return false;
+    r.at = sizeof(MAGIC);
+    if (r.get<uint32_t>() != MODEL_FILE_VERSION || r.get<uint64_t>() != key || r.get<uint64_t>() != stamp) return false;
+    CharacterModel m;
+    m.lodCount = r.get<int32_t>();
+    if (!r.ok || m.lodCount < 1 || m.lodCount > CharacterModel::LODS) return false;
+    for (int l = 0; l < m.lodCount; ++l)
+        for (mm::MeshData& s : m.lods[size_t(l)].slots)
+            if (!getMesh(r, s)) return false;
+    const uint32_t rigid = r.get<uint32_t>();
+    if (!r.ok || rigid > MAX_RIGID) return false;
+    m.rigid.resize(rigid);
+    for (RigidPart& p : m.rigid) {
+        p.bone = r.get<int32_t>();
+        p.slot = r.get<int32_t>();
+        p.local = r.get<mm::Mat4>();
+        if (!r.ok || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || !getMesh(r, p.mesh)) return false;
+    }
+    const uint32_t bones = r.get<uint32_t>();
+    if (!r.ok || bones == 0 || bones > MAX_BONES) return false;
+    for (uint32_t i = 0; i < bones; ++i) {
+        const uint32_t len = r.get<uint32_t>();
+        if (!r.ok || len > 64 || r.at + len > bytes.size()) return false;
+        std::string name(reinterpret_cast<const char*>(bytes.data() + r.at), len);
+        r.at += len;
+        const int32_t parent = r.get<int32_t>();
+        const mm::Vec3 off = r.get<mm::Vec3>();
+        if (!r.ok || parent >= int32_t(i) || parent < -1 || !std::isfinite(off.x) || !std::isfinite(off.y) || !std::isfinite(off.z)) return false;
+        m.skel.add(name, parent, off);
+    }
+    if (!r.array(m.inverseBind, MAX_BONES) || m.inverseBind.size() != bones) return false;
+    for (const mm::Mat4& x : m.inverseBind)
+        if (!finite(x)) return false;
+    for (const RigidPart& p : m.rigid)
+        if (p.bone < 0 || p.bone >= int(bones)) return false;
+    for (int l = 0; l < m.lodCount; ++l)
+        for (const mm::MeshData& s : m.lods[size_t(l)].slots)
+            for (const mm::SkinInfluence& k : s.skin)
+                for (uint8_t b : k.bone)
+                    if (b >= bones) return false;
+    if (r.get<uint32_t>() != 0x454e4421u || !r.ok || r.at != bytes.size()) return false;
+    out = std::move(m);
+    return true;
+}
+
+uint64_t fileHash(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return 0;
+    uint64_t h = 1469598103934665603ull;
+    char buf[1 << 16];
+    while (f) {
+        f.read(buf, sizeof buf);
+        for (std::streamsize i = 0; i < f.gcount(); ++i) h = (h ^ uint8_t(buf[i])) * 1099511628211ull;
+    }
+    return h;
+}
+
+uint64_t characterBuildStamp(const std::string& executable) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    uint64_t h = 0x9e3779b97f4a7c15ull ^ MODEL_FILE_VERSION;
+    const uint64_t size = fs::file_size(executable, ec);
+    if (!ec) h = (h ^ size) * 1099511628211ull;
+    const auto t = fs::last_write_time(executable, ec);
+    if (!ec) h = (h ^ uint64_t(t.time_since_epoch().count())) * 1099511628211ull;
+    return (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
+}
+
+std::string defaultModelCacheDir() {
+    namespace fs = std::filesystem;
+    const char* xdg = std::getenv("XDG_CACHE_HOME");
+    const char* home = std::getenv("HOME");
+    fs::path dir;
+    if (xdg && *xdg) dir = fs::path(xdg) / "mmairpg";
+    else if (home && *home) dir = fs::path(home) / ".cache" / "mmairpg";
+    else return {};
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    return ec ? std::string() : dir.string();
+}
+
+// ------------------------------------------------------------------ cache
+
+int ModelCache::add(const Appearance& a) {
+    const uint64_t key = meshKey(a);
+    if (const auto it = index_.find(key); it != index_.end()) return it->second;
+    Entry e;
+    e.look = a;
+    e.look.colours.fill(0);
+    entries_.push_back(std::move(e));
+    const int i = int(entries_.size()) - 1;
+    index_.emplace(key, i);
+    return i;
+}
+
+int ModelCache::find(const Appearance& a) const {
+    const auto it = index_.find(meshKey(a));
+    return it == index_.end() ? -1 : it->second;
+}
+
+void ModelCache::build(mm::JobSystem* jobs, int lods) {
+    const auto t0 = std::chrono::steady_clock::now();
+    std::vector<int> todo;
+    for (size_t i = 0; i < entries_.size(); ++i)
+        if (!entries_[i].model) todo.push_back(int(i));
+    // one model per job: sculpting is ~1 s each and deterministic, so the order does not matter
+    std::atomic<int> loaded{0}, sculpted{0};
+    auto one = [&](int k) {
+        Entry& e = entries_[size_t(todo[size_t(k)])];
+        const uint64_t key = meshKey(e.look);
+        char name[64];
+        std::snprintf(name, sizeof name, "/npc-%016llx.mmc", static_cast<unsigned long long>(key));
+        const std::string path = dir_.empty() ? std::string() : dir_ + name;
+        auto m = std::make_unique<CharacterModel>();
+        if (!path.empty() && loadModel(path, key, stamp_, *m) && m->lodCount >= lods) {
+            ++loaded;
+        } else {
+            BuildOptions o;
+            o.lods = lods;
+            *m = buildCharacter(e.look, o);
+            ++sculpted;
+            if (!path.empty()) saveModel(path, key, stamp_, *m);
+        }
+        e.model = std::move(m);
+    };
+    if (jobs) jobs->parallelFor(int(todo.size()), 1, [&](int b, int en) {
+        for (int k = b; k < en; ++k) one(k);
+    });
+    else
+        for (int k = 0; k < int(todo.size()); ++k) one(k);
+    loaded_ = loaded, sculpted_ = sculpted;
+    buildMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+
+}  // namespace game

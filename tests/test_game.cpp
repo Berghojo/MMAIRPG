@@ -1020,6 +1020,8 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
             ++enemies;
             CHECK(!p.blocked(a.anim.pos.x, a.anim.pos.z, 0.38f));
             CHECK(p.reachable(a.anim.pos.x, a.anim.pos.z));
+            // NPC: calm city - no group spawns in the district or within CITY_CALM_MARGIN of its wall
+            CHECK(!p.bounds.contains(a.anim.pos.x, a.anim.pos.z, -game::WorldSim::CITY_CALM_MARGIN));
         }
         CHECK(enemies >= 12 * 2);
         for (int k = 0; k < 24; ++k) {  // respawn searches start 30 m off the corpse, anywhere in the district

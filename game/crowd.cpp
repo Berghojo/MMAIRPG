@@ -1,0 +1,272 @@
+#include "game/crowd.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <thread>
+
+#include "engine/core/math.hpp"
+#include "game/sim/character.hpp"
+#include "game/sim/npc_anim.hpp"
+
+namespace game {
+using namespace mm;
+
+Crowd::Crowd(JobSystem& jobs) : jobs_(jobs) {}
+
+Crowd::~Crowd() {
+    if (builder_.joinable()) builder_.join();
+}
+
+void Crowd::startBuild() {
+    if (started_) return;
+    started_ = true;
+    for (int r = 0; r < int(NpcRole::Count); ++r)
+        for (int v = 0; v < npcLookVariants(NpcRole(r)); ++v) cache_.add(npcVariantLook(NpcRole(r), v));
+    // sculpting costs ~1.5 s of CPU per model: build on a separate pool while the rest of the content generates
+    builder_ = std::thread([this] {
+        // built models persist in ~/.cache/mmairpg, keyed by mesh + format + executable + body asset:
+        // a warm start loads them in milliseconds (MMAIRPG_NO_MODEL_CACHE=1 forces a fresh sculpt)
+        const char* off = std::getenv("MMAIRPG_NO_MODEL_CACHE");
+        if (!off || !*off || *off == '0') cache_.setDiskCache(defaultModelCacheDir(), characterBuildStamp("/proc/self/exe"));
+        JobSystem pool(std::max(2u, std::thread::hardware_concurrency() / 2));
+        cache_.build(&pool);
+    });
+}
+
+void Crowd::upload(MeshPool& meshes) {
+    startBuild();
+    const auto t0 = std::chrono::steady_clock::now();
+    if (builder_.joinable()) builder_.join();
+    std::printf("Stadtbewohner: %zu Modellvarianten (%d aus dem Cache, %d neu modelliert) in %.0f ms (parallel, %.0f ms gewartet)\n",
+                cache_.size(), cache_.loaded(), cache_.sculpted(), cache_.buildMs(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    for (size_t i = models_.size(); i < cache_.size(); ++i) {
+        const CharacterModel& cm = cache_.model(int(i));
+        Model m;
+        for (int lod = 0; lod < cm.lodCount; ++lod)
+            for (int s = 0; s < SLOT_COUNT; ++s) {
+                const MeshData& md = cm.lods[size_t(lod)].slots[size_t(s)];
+                if (!md.indices.empty()) m.slots[size_t(lod)][size_t(s)] = meshes.add(md);
+            }
+        for (const RigidPart& p : cm.rigid) m.rigid.push_back({p.bone, meshes.add(p.mesh), p.local, p.slot});
+        m.skel = cm.skel;
+        m.inverseBind = cm.inverseBind;
+        m.height = cache_.appearance(int(i)).heightScale();
+        models_.push_back(std::move(m));
+    }
+}
+
+void Crowd::prepare(const NpcSim& sim) {
+    if (models_.empty()) return;
+    const auto& npcs = sim.npcs();
+    for (size_t i = views_.size(); i < npcs.size(); ++i) {
+        const Npc& n = npcs[i];
+        const Appearance look = npcLook(n.role, n.seed);
+        View v;
+        v.model = cache_.find(look);
+        v.look = slotMaterials(look);
+        v.scale = look.heightScale() * npcBodyScale(n.role);
+        views_.push_back(std::move(v));
+    }
+}
+
+void Crowd::update(const NpcSim& sim, float dt) {
+    time_ += dt;
+    for (Shown& s : shown_) s.age += dt;
+    std::erase_if(shown_, [](const Shown& s) { return s.age > s.duration; });
+    for (const NpcBark& b : sim.barks()) {
+        std::erase_if(shown_, [&](const Shown& s) { return s.npc == b.npc; });  // one line per speaker
+        shown_.push_back({b.npc, b.text, 0, b.duration});
+    }
+}
+
+void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lodScale, std::vector<Mat4>& bones,
+                 std::vector<DynamicInstance>& out, MeshHandle crate) {
+    const auto t0 = std::chrono::steady_clock::now();
+    ++frame_;
+    stats_ = {};
+    if (views_.size() < sim.npcs().size()) prepare(sim);
+    if (views_.size() < sim.npcs().size()) return;  // models still building
+    const auto& npcs = sim.npcs();
+    const Ground& ground = world.ground();
+    static const HumanoidAnimator animator;
+    draws_.clear();
+    const float lodDist = 9.0f * std::max(0.4f, lodScale);
+    auto pushInstances = [&](size_t i, const Model& m, int boneBase, int lod, const Mat4& root, const Mat4* boneWorld,
+                             bool worldIsLocal) {
+        const View& v = views_[i];
+        auto inst = [&](MeshHandle mesh, int slot) {
+            const SlotMaterial& s = v.look[size_t(slot)];
+            DynamicInstance d;
+            d.mesh = mesh;
+            d.albedo = s.albedo;
+            d.roughness = s.rough;
+            d.metallic = s.metal;
+            d.emissive = s.emissive;
+            d.material = s.type;
+            d.seed = float(npcs[i].seed % 17);
+            d.detailLayer = s.detailLayer;
+            d.brows = s.brows;
+            d.browColour = s.browColour;
+            d.lips = s.lips;
+            d.lipColour = s.lipColour;
+            return d;
+        };
+        for (int s = 0; s < SLOT_COUNT; ++s) {
+            const MeshHandle& mh = m.slots[size_t(lod)][size_t(s)];
+            if (mh.indexCount == 0) continue;
+            DynamicInstance d = inst(mh, s);
+            d.boneBase = boneBase;
+            out.push_back(d);
+        }
+        if (lod < 2)  // weapons and tools vanish in the distance
+            for (const Part& p : m.rigid) {
+                DynamicInstance d = inst(p.mesh, p.slot);
+                d.model = (worldIsLocal ? root * boneWorld[p.bone] : boneWorld[p.bone]) * p.local;
+                d.detailLayer = -1;
+                out.push_back(d);
+            }
+        stats_.instances += int(m.rigid.size()) + SLOT_COUNT;
+    };
+
+    std::vector<Mat4> scratch;
+    for (size_t i = 0; i < npcs.size(); ++i) {
+        const Npc& n = npcs[i];
+        View& v = views_[i];
+        if (n.hidden || v.model < 0) continue;
+        const Model& m = models_[size_t(v.model)];
+        // guards in a fight: the combat sim's actor drives the full combat animation set
+        if (const Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
+            const float dist = length(a->anim.pos - cam.eye);
+            if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
+                ++stats_.culled;
+                continue;
+            }
+            Pose pose;
+            Mat4 root;
+            CharacterState anim = a->anim;
+            anim.scale *= v.scale;
+            animator.evaluate(anim, ground, pose, root);
+            computeWorld(m.skel, pose, root, scratch);
+            const int base = int(bones.size());
+            for (size_t b = 0; b < scratch.size(); ++b) bones.push_back(scratch[b] * m.inverseBind[b]);
+            const int lod = dist < lodDist ? 0 : dist < lodDist * 2.5f ? 1 : 2;
+            pushInstances(i, m, base, lod, root, scratch.data(), false);
+            v.evaluatedFrame = -1000;  // re-evaluate the townsfolk pose when the fight ends
+            ++stats_.drawn, ++stats_.evaluated;
+            continue;
+        }
+        // extrapolate the AI-LOD movement step to this frame
+        const float since = std::min(n.sinceMove, 0.12f);
+        const Vec2 p2 = n.pos + n.vel * since;
+        const Vec3 pos{p2.x, n.y, p2.y};
+        const float dist = length(pos - cam.eye);
+        if (dist > maxDistance) {
+            ++stats_.culled;
+            continue;
+        }
+        const bool visible = cam.frustum.sphereVisible(pos + Vec3{0, 0.9f * v.scale, 0}, 1.3f * v.scale + 0.5f);
+        if (!visible && dist > 14) {  // close ones stay for their shadows (frozen)
+            ++stats_.culled;
+            continue;
+        }
+        const int every = dist < fullRate ? 1 : dist < halfRate ? 2 : 4;
+        const bool evaluate = visible && (v.evaluatedFrame < frame_ - every || (frame_ + int(i)) % every == 0);
+        if (!evaluate && v.local.empty()) continue;
+        Draw d;
+        d.npc = int(i);
+        d.pos = pos;
+        d.root = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, n.yaw)) * Mat4::scale({v.scale, v.scale, v.scale});
+        d.boneBase = int(bones.size());
+        d.evaluate = evaluate;
+        d.lod = dist < lodDist * v.scale ? 0 : dist < lodDist * 2.5f ? 1 : 2;
+        bones.resize(bones.size() + m.skel.size());
+        draws_.push_back(d);
+        ++stats_.drawn;
+        if (evaluate) ++stats_.evaluated;
+        else ++stats_.frozen;
+    }
+
+    // pose evaluation + palettes in parallel (each NPC writes only its own view and bone range)
+    auto work = [&](int b, int e) {
+        thread_local Pose pose;
+        thread_local std::vector<Mat4> mats;
+        for (int k = b; k < e; ++k) {
+            const Draw& d = draws_[size_t(k)];
+            const Npc& n = npcs[size_t(d.npc)];
+            View& v = views_[size_t(d.npc)];
+            const Model& m = models_[size_t(v.model)];
+            if (d.evaluate) {
+                NpcPoseInput in;
+                const float since = std::min(n.sinceMove, 0.12f);
+                in.pos = d.pos;
+                in.yaw = n.yaw;
+                in.speed = n.speed;
+                in.walkPhase = std::fmod(n.walkPhase + n.speed * since / (2.0f * npcStepLength(n.speed)), 1.0f);
+                in.headYaw = n.headYaw;
+                in.time = time_;
+                in.scale = v.scale;
+                in.posture = n.posture;
+                in.postureTime = n.postureTime;
+                in.seed = n.seed;
+                in.ground = d.lod == 0 ? &ground : nullptr;
+                Mat4 root;
+                evaluateNpcPose(in, pose, root);
+                computeWorld(m.skel, pose, Mat4{}, mats);
+                v.bonesLocal = mats;
+                v.local.resize(mats.size());
+                for (size_t j = 0; j < mats.size(); ++j) v.local[j] = mats[j] * m.inverseBind[j];
+                v.evaluatedFrame = frame_;
+            }
+            for (size_t j = 0; j < v.local.size(); ++j) bones[size_t(d.boneBase) + j] = d.root * v.local[j];
+        }
+    };
+    if (draws_.size() > 48) jobs_.parallelFor(int(draws_.size()), 16, work);
+    else work(0, int(draws_.size()));
+
+    for (const Draw& d : draws_) {
+        const View& v = views_[size_t(d.npc)];
+        const Model& m = models_[size_t(v.model)];
+        pushInstances(size_t(d.npc), m, d.boneBase, d.lod, d.root, v.bonesLocal.data(), true);
+        const Npc& n = npcs[size_t(d.npc)];
+        if (n.loaded && n.posture == NpcPosture::Carry && crate.indexCount) {  // the porter's crate between the hands
+            DynamicInstance c;
+            c.mesh = crate;
+            c.model = d.root * Mat4::translate({0, 0.9f, 0.42f}) * Mat4::scale({0.5f, 0.36f, 0.4f});
+            c.albedo = {0.32f, 0.2f, 0.1f};
+            c.roughness = 0.8f;
+            c.material = 3;
+            c.seed = float(n.seed % 13);
+            out.push_back(c);
+        }
+    }
+    stats_.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    drawMs_ = drawMs_ * 0.9 + stats_.ms * 0.1;
+}
+
+void Crowd::drawBarks(const NpcSim& sim, const Camera& cam, const PixelFont& font, SpriteBatch& batch, float scale) const {
+    const auto& npcs = sim.npcs();
+    for (const Shown& s : shown_) {
+        const Npc* n = nullptr;
+        for (const Npc& c : npcs)  // ids are indices + 1 in spawn order; fall back to a search
+            if (c.id == s.npc) {
+                n = &c;
+                break;
+            }
+        if (!n || n->hidden) continue;
+        const size_t i = size_t(n - npcs.data());
+        const float h = 2.05f * (i < views_.size() ? views_[i].scale : 1.0f);
+        const Vec3 head{n->pos.x, n->y + h, n->pos.y};
+        const float dist = length(head - cam.eye);
+        if (dist > 30) continue;
+        float sx, sy;
+        if (!cam.worldToScreen(head, sx, sy)) continue;
+        const float a = std::clamp(std::min(s.age * 6.0f, (s.duration - s.age) * 2.0f), 0.0f, 1.0f);
+        const float k = dist < 12 ? scale : std::max(1.0f, scale - 1);
+        font.draw(batch, s.text, sx, sy, k, packColor(250, 236, 200, uint32_t(a * 255)), Align::Center, packColor(0, 0, 0, uint32_t(a * 170)));
+    }
+}
+
+}  // namespace game

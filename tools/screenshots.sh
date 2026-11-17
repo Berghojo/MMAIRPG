@@ -36,6 +36,9 @@ SCENES=(
   # steam city: a tram avenue at dusk, an overview of the district
   "city|--time 18.2 --teleport 282,200 --camera 0,6,6"
   "cityview|--time 9.5 --camera 210,35,220"
+  # townsfolk: the busy market square, a hostile on the square (watch engages, crowd flees)
+  "npcs|--time 11.0 --camera 200,22,20"
+  "town|--time 16.0 --simulate town --camera 120,14,11 --frames $BOSS_FRAMES"
   # instance
   "dungeon|--time 15.0 --simulate dungeon --camera 180,20,7"
   "boss|--time 15.0 --simulate boss --camera 180,24,9 --frames $BOSS_FRAMES"
