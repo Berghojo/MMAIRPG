@@ -37,7 +37,6 @@ struct Actor {
     float deadTime = 0;
     float regenDelay = 0;
     float damageMul = 1;          // gear (hero), key level scaling (enemies)
-    float armor = 0;              // equipment armour (party: from their look's items); hits x armorFactor(armor)
     bool heavySwing = false;      // the current attack is a telegraph; its swing deals no extra damage
     // AI
     enum class Ai { Idle, Wander, Chase, Strafe } ai = Ai::Idle;

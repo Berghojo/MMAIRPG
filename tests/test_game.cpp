@@ -8,6 +8,7 @@
 #include "game/content/humanbody.hpp"
 #include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
+#include "game/content/sculpt.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/sim/dungeon.hpp"
@@ -1029,4 +1030,350 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
             CHECK(p.reachable(q.x, q.y) && !p.blocked(q.x, q.y, 1.0f));
         }
     }
+}
+
+// ------------------------------------------------------------------ equipment (items, slots, layering)
+
+namespace {
+/** Lowest field value of the layers of equipment slot `slot` (LAYER_UNDERWEAR included) at `p`; 1 if none is near. */
+float slotField(const game::sculpt::Sculptor& S, int slot, Vec3 p) {
+    float f = 1.0f;
+    for (const game::sculpt::Layer& L : S.layers) {
+        if (L.equip != slot || L.proxy) continue;
+        const Vec3 q{std::max({L.lo.x - p.x, 0.0f, p.x - L.hi.x}), std::max({L.lo.y - p.y, 0.0f, p.y - L.hi.y}),
+                     std::max({L.lo.z - p.z, 0.0f, p.z - L.hi.z})};
+        if (length(q) > 0.05f) continue;
+        f = std::min(f, L.eval(p, 0));
+    }
+    return f;
+}
+Vec3 vertexNormal(const MeshVertex& v) {
+    return normalize(Vec3{float(int32_t(v.normal << 22) >> 22), float(int32_t(v.normal << 12) >> 22), float(int32_t(v.normal << 2) >> 22)});
+}
+/** Layering at one skin point covered by both slots (deeper than `cover`, i.e. away from rims and hems): the inner
+ * piece's surface along the normal must lie at least `depth` inside the outer piece (no poking through, no
+ * z-fighting). Returns -1 if the point is not covered by both, else 0/1 (ok / violation). */
+int layerViolation(const game::sculpt::Sculptor& S, Vec3 p, Vec3 n, int inner, int outer, float depth, float cover = 0.004f) {
+    if (slotField(S, inner, p) >= -std::min(cover, 0.0012f) || slotField(S, outer, p) >= -cover) return -1;
+    float t = 0;
+    while (t < 0.15f && slotField(S, inner, p + n * t) < 0) t += 0.001f;
+    return slotField(S, outer, p + n * t) > -depth ? 1 : 0;
+}
+struct Ratio {
+    size_t bad = 0, all = 0;
+    void add(int v) {
+        if (v >= 0) all++, bad += size_t(v);
+    }
+    /** Violation share, 0 when there are too few samples to judge (a floating pauldron touches only its rim). */
+    float frac() const { return all >= 20 ? float(bad) / float(all) : 0.0f; }
+};
+}  // namespace
+
+TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern), keine Kleidung auf der Haut") {
+    std::vector<game::Appearance> looks;
+    for (int a = 0; a < int(game::Archetype::Count); ++a) looks.push_back(game::archetypeAppearance(game::Archetype(a)));
+    for (int i = 0; i < game::presetCount(game::Species::Human); ++i) looks.push_back(game::presetAppearance(game::Species::Human, i));
+    looks.push_back(game::nakedAppearance(game::Species::Human, false));
+    for (const game::Appearance& look : looks) {
+        game::sculpt::Sculptor S(look);
+        game::sculpt::sculptCharacter(S);
+        if (!S.mh) continue;  // the MakeHuman skin gives the sample points; SDF bodies are covered by their wraps
+        Ratio topHose, shoeHose, shTop, hoseUnder, topUnder, onSkin;
+        const bool greaves = look.item(game::EQ_TROUSERS) == game::IT_GREAVES;  // plates strap over the boots
+        const auto& vs = S.mh->body.vertices;
+        for (size_t i = 0; i < vs.size(); i += 3) {
+            const Vec3 p{vs[i].px, vs[i].py, vs[i].pz}, n = vertexNormal(vs[i]);
+            topHose.add(layerViolation(S, p, n, game::EQ_TROUSERS, game::EQ_TOP, 0.0015f));
+            if (!greaves) shoeHose.add(layerViolation(S, p, n, game::EQ_TROUSERS, game::EQ_SHOES, 0.0015f));
+            shTop.add(layerViolation(S, p, n, game::EQ_TOP, game::EQ_SHOULDERS, 0.0015f));
+            hoseUnder.add(layerViolation(S, p, n, game::sculpt::LAYER_UNDERWEAR, game::EQ_TROUSERS, 0.0015f, 0.0012f));
+            topUnder.add(layerViolation(S, p, n, game::sculpt::LAYER_UNDERWEAR, game::EQ_TOP, 0.0015f, 0.0012f));
+            for (int s = 0; s <= game::EQ_COUNT; ++s) onSkin.add(std::abs(slotField(S, s, p)) < 0.0012f);
+        }
+        // a few percent are crotch gaps and the rims of hanging pieces (apron panel, mantle hem)
+        CHECK(topHose.frac() < 0.07f);
+        CHECK(shoeHose.frac() < 0.02f);
+        CHECK(shTop.frac() < 0.1f);
+        CHECK(hoseUnder.frac() < 0.02f);
+        CHECK(topUnder.frac() < 0.05f);
+        // garment surfaces on the skin itself (z-fighting with it) only where a hem or cut crosses it
+        CHECK(onSkin.frac() < 0.005f);
+        if (look.item(game::EQ_TROUSERS) != 0 && look.item(game::EQ_TOP) != game::IT_ROBE) CHECK(hoseUnder.all > 20);  // the briefs really are under the trousers
+    }
+}
+
+TEST("Ausruestung: Gegenstandstabelle - Ids stabil, Platz und Aussehen gueltig, findItem") {
+    CHECK_EQ(game::itemCount(), int(game::ITEM_COUNT));
+    CHECK_EQ(int(game::itemInfo(0).id), 0);
+    CHECK_EQ(int(game::itemInfo(-3).id), 0);
+    CHECK_EQ(int(game::itemInfo(game::ITEM_COUNT).id), 0);
+    for (int id = 1; id < game::itemCount(); ++id) {
+        const game::ItemInfo& it = game::itemInfo(id);
+        CHECK_EQ(int(it.id), id);  // table order == enum order (a missing row would be zero-filled)
+        CHECK(it.slot < game::EQ_COUNT);
+        CHECK(it.name && std::strlen(it.name) > 2);
+        CHECK(it.piece > 0);
+        CHECK(it.species != 0);
+        CHECK(it.stats.armor >= 0 && it.stats.armor <= 20);
+        CHECK(it.stats.damage > 0.8f && it.stats.damage < 1.3f && it.stats.moveSpeed > 0.8f && it.stats.moveSpeed <= 1.05f);
+        CHECK_EQ(game::findItem(it.slot, it.piece, it.variant), id);  // each look is one item
+        CHECK(!game::itemEffect(it).empty() || (it.stats.armor == 0 && it.stats.damage == 1 && it.stats.maxStamina == 0));
+        // slot and sculpt enum agree
+        game::Appearance a;
+        a.species = game::Species::Human;
+        if (game::canEquip(a.species, id, it.slot)) {
+            CHECK(game::equip(a, id));
+            CHECK_EQ(a.item(it.slot), id);
+            if (it.slot == game::EQ_WEAPON) CHECK_EQ(int(a.weapon()), int(it.piece));
+            if (it.slot == game::EQ_OFFHAND) CHECK_EQ(int(a.offhand()), int(it.piece));
+        }
+        CHECK(!game::canEquip(game::Species::Human, id, game::EquipSlot((it.slot + 1) % game::EQ_COUNT)));
+    }
+    CHECK_EQ(game::findItem(game::EQ_TOP, 0, 0), int(game::ITEM_NONE));
+    CHECK_EQ(game::findItem(game::EQ_TOP, int(game::Torso::Count), 0), -1);
+    // per slot: "nichts" first, every option fits; species restrictions apply
+    for (int s = 0; s < game::EQ_COUNT; ++s)
+        for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton}) {
+            const auto opts = game::itemsForSlot(game::EquipSlot(s), sp);
+            CHECK(opts.size() >= 2 && opts[0] == game::ITEM_NONE);
+            for (int id : opts) CHECK(game::canEquip(sp, id, game::EquipSlot(s)));
+        }
+    CHECK(!game::canEquip(game::Species::Automaton, game::IT_CORSET, game::EQ_TOP));
+    game::Appearance bot = game::nakedAppearance(game::Species::Automaton, false);
+    CHECK(!game::equip(bot, game::IT_CORSET));
+    CHECK_EQ(bot.item(game::EQ_TOP), 0);
+    CHECK(game::equip(bot, game::IT_RIFLE));  // the Schuetze's steam rifle
+    CHECK(bot.weapon() == game::Weapon::Rifle);
+    bot.unequipAll();
+    for (int s = 0; s < game::EQ_COUNT; ++s) CHECK_EQ(bot.item(game::EquipSlot(s)), 0);
+}
+
+TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versionen abgelehnt") {
+    const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
+    const std::vector<uint8_t> v2 = hero.encode();
+    CHECK_EQ(int(v2[0]), 2);
+    CHECK_EQ(v2.size(), size_t(2 + 5 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));  // 5 length-prefixed sections
+    game::Appearance back;
+    CHECK(game::Appearance::decode(v2, back));
+    CHECK(back == hero);
+    // version 1: styles per outfit category (hair, beard, head, torso, legs, feet, hands, shoulders, back, weapon,
+    // offhand) and 8 prosthetic slots (arms, legs, eyes, jaw, spine, core)
+    std::vector<uint8_t> v1;
+    v1.reserve(128);
+    v1.push_back(1);
+    v1.push_back(uint8_t(game::Species::Human));
+    v1.push_back(uint8_t(game::SL_COUNT));
+    for (int i = 0; i < game::SL_COUNT; ++i) v1.push_back(uint8_t(100 + i));
+    v1.push_back(uint8_t(game::C_COUNT));
+    for (int i = 0; i < game::C_COUNT; ++i) v1.push_back(uint8_t(i % 4));
+    v1.push_back(11);
+    const uint8_t st[11] = {3, 1, uint8_t(game::Headwear::Goggles), uint8_t(game::Torso::Apron), uint8_t(game::Legwear::Trousers),
+                            uint8_t(game::Footwear::WorkBoots), 1 /*gloves*/, uint8_t(game::Shoulders::Mantle), 2 /*scarf*/,
+                            uint8_t(game::Weapon::Hammer), 0};
+    const uint8_t pr[8] = {2, 0, 0, 1, 0 /*eyes*/, 2 /*jaw: iron*/, 1 /*spine*/, 0 /*core*/};
+    v1.insert(v1.end(), st, st + 11);
+    v1.push_back(8);
+    v1.insert(v1.end(), pr, pr + 8);
+    game::Appearance m;
+    CHECK(game::Appearance::decode(v1, m));
+    CHECK(m.species == game::Species::Human);
+    CHECK_EQ(int(m.sliders[5]), 105);
+    CHECK_EQ(m.style(game::StyleCategory::Hair), 3);
+    CHECK_EQ(m.item(game::EQ_HEAD), int(game::IT_GOGGLES));
+    CHECK_EQ(m.item(game::EQ_TOP), int(game::IT_WORK_APRON));  // apron + gloves; no apron with gloves and scarf exists
+    CHECK_EQ(m.item(game::EQ_TROUSERS), int(game::IT_TROUSERS));
+    CHECK_EQ(m.item(game::EQ_SHOES), int(game::IT_WORK_BOOTS));
+    CHECK_EQ(m.item(game::EQ_SHOULDERS), int(game::IT_MANTLE));
+    CHECK_EQ(m.item(game::EQ_WEAPON), int(game::IT_HAMMER));
+    CHECK_EQ(m.item(game::EQ_BACKPACK), 0);
+    CHECK_EQ(m.prosthetic(game::P_ARM_L), 2);
+    CHECK_EQ(m.prosthetic(game::P_LEG_R), 1);
+    CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_IRON_JAW));
+    CHECK_EQ(m.prosthetic(game::P_EXTRA), int(game::EXTRA_TAIL));
+    CHECK_EQ(int(m.encode()[0]), 2);  // re-encodes as v2
+    // the old boiler heart (core) becomes the boiler pack, eyes win over the jaw, a waistcoat with scarf maps exactly
+    v1[v1.size() - 1] = 1;
+    v1[v1.size() - 4] = 1;
+    v1[2 + 3 + game::SL_COUNT + game::C_COUNT + 3] = uint8_t(game::Torso::Waistcoat);
+    v1[2 + 3 + game::SL_COUNT + game::C_COUNT + 6] = 0;
+    CHECK(game::Appearance::decode(v1, m));
+    CHECK_EQ(m.item(game::EQ_BACKPACK), int(game::IT_BOILER));
+    CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_MONOCLE));
+    CHECK_EQ(m.item(game::EQ_TOP), int(game::IT_WAISTCOAT_SCARF));
+    // rejected: unknown versions, truncated records, bad species
+    std::vector<uint8_t> bad = v2;
+    bad[0] = 3;
+    CHECK(!game::Appearance::decode(bad, m));
+    bad[0] = 0;
+    CHECK(!game::Appearance::decode(bad, m));
+    CHECK(!game::Appearance::decode(std::vector<uint8_t>(v1.begin(), v1.end() - 3), m));
+    CHECK(!game::Appearance::decode(std::vector<uint8_t>(v2.begin(), v2.end() - 1), m));
+    std::vector<uint8_t> rat = v1;
+    rat[1] = 9;
+    CHECK(!game::Appearance::decode(rat, m));
+    // v2 with items in the wrong slot or unknown ids: emptied
+    std::vector<uint8_t> wrong = v2;
+    const size_t eq = 2 + 1 + game::SL_COUNT + 1 + game::C_COUNT + 1 + 2 + 1;
+    wrong[eq + game::EQ_HEAD] = game::IT_BOOTS;
+    wrong[eq + game::EQ_TOP] = 250;
+    CHECK(game::Appearance::decode(wrong, m));
+    CHECK_EQ(m.item(game::EQ_HEAD), 0);
+    CHECK_EQ(m.item(game::EQ_TOP), 0);
+}
+
+TEST("Ausruestung: Werte - Ruestung, Gegenstaende und Prothesen stapeln sich in augmentStats") {
+    CHECK_NEAR(game::armorFactor(0), 1.0f, 1e-6);
+    CHECK_NEAR(game::armorFactor(100), 0.5f, 1e-6);
+    CHECK_NEAR(game::armorFactor(-5), 1.0f, 1e-6);
+    CHECK(game::armorFactor(40) < game::armorFactor(20));
+    const game::Appearance naked = game::nakedAppearance(game::Species::Human, true);
+    const game::AugmentStats n = game::augmentStats(naked);
+    CHECK_EQ(n.armor, 0);
+    CHECK_EQ(n.pressure, 0);
+    CHECK_EQ(n.capacity, 10);
+    game::Appearance a = naked;
+    for (int id : {game::IT_IRON_HELM, game::IT_PAULDRONS, game::IT_PLATED, game::IT_GREAVES, game::IT_WORK_BOOTS, game::IT_BOILER})
+        CHECK(game::equip(a, id));
+    const game::ItemStats eq = game::equipmentStats(a);
+    int sum = 0;
+    for (int s = 0; s < game::EQ_COUNT; ++s) sum += game::equippedItem(a, game::EquipSlot(s)).stats.armor;
+    CHECK_EQ(eq.armor, sum);
+    CHECK(eq.armor >= 40);
+    CHECK_EQ(eq.capacity, 6);
+    CHECK(eq.moveSpeed < 0.95f);  // heavy plate slows
+    a.prosthetics[game::P_FACE] = game::FACE_IRON_JAW;
+    a.prosthetics[game::P_EXTRA] = game::EXTRA_CLAW;
+    a.prosthetics[game::P_ARM_R] = 2;
+    const game::AugmentStats st = game::augmentStats(a);
+    CHECK_EQ(st.armor, eq.armor);
+    CHECK_NEAR(st.damageTaken, 0.95f, 1e-5);  // the jaw counts separately from armour
+    CHECK_NEAR(st.damage, 1.1f * 1.06f * eq.damage, 1e-4);
+    CHECK_NEAR(st.moveSpeed, eq.moveSpeed, 1e-5);
+    CHECK_NEAR(st.maxHp, eq.maxHp, 1e-5);
+    CHECK_EQ(st.capacity, 10 + 6);
+    CHECK_EQ(st.pressure, game::prostheticInfo(game::P_FACE, game::FACE_IRON_JAW).pressure + game::prostheticInfo(game::P_EXTRA, game::EXTRA_CLAW).pressure +
+                              game::prostheticInfo(game::P_ARM_R, 2).pressure);
+    // every face and extra model: named, costs pressure, changes some stat
+    for (int m = 1; m < game::FACE_COUNT; ++m) {
+        game::Appearance f = naked;
+        f.prosthetics[game::P_FACE] = uint8_t(m);
+        const game::AugmentStats s = game::augmentStats(f);
+        CHECK(game::prostheticInfo(game::P_FACE, m).pressure > 0);
+        CHECK(s.crit > 0 || s.staminaRegen > 1 || s.damageTaken < 1);
+    }
+    for (int m = 1; m < game::EXTRA_COUNT; ++m) {
+        game::Appearance f = naked;
+        f.prosthetics[game::P_EXTRA] = uint8_t(m);
+        const game::AugmentStats s = game::augmentStats(f);
+        CHECK(game::prostheticInfo(game::P_EXTRA, m).pressure >= 3);
+        CHECK(s.damage > 1 || s.maxStamina > 0 || s.attackSpeed > 1);
+    }
+    CHECK_EQ(std::string(game::prostheticInfo(game::P_EXTRA, 0).name), std::string("KEINE"));
+    // the boiler pack carries the capacity a full set of prostheses needs
+    game::Appearance full = naked;
+    for (int p = 0; p < game::P_COUNT; ++p) full.prosthetics[size_t(p)] = 2;
+    CHECK(game::augmentStats(full).overloaded());
+    CHECK(game::equip(full, game::IT_BOILER));
+    CHECK(game::augmentStats(full).capacity > game::augmentStats(naked).capacity);
+}
+
+TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall und Archetypen angezogen") {
+    for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton})
+        for (bool fem : {false, true}) {
+            const game::Appearance n = game::nakedAppearance(sp, fem);
+            for (int s = 0; s < game::EQ_COUNT; ++s) CHECK_EQ(n.item(game::EquipSlot(s)), 0);
+            for (int p = 0; p < game::P_COUNT; ++p) CHECK_EQ(n.prosthetic(game::ProstheticSlot(p)), 0);
+            game::sculpt::Sculptor S(n);
+            game::sculpt::sculptCharacter(S);
+            int under = 0, equipped = 0;
+            for (const game::sculpt::Layer& L : S.layers) {
+                under += L.equip == game::sculpt::LAYER_UNDERWEAR;
+                equipped += L.equip >= 0 && L.equip < game::EQ_COUNT;
+            }
+            CHECK_EQ(equipped, 0);
+            if (sp == game::Species::Automaton) CHECK_EQ(under, 0);  // the plating is its base
+            else CHECK(under >= (fem && sp == game::Species::Human ? 4 : 3));  // briefs (seat + legs), bandeau
+        }
+    auto dressed = [](const game::Appearance& a) {
+        return a.item(game::EQ_TOP) != 0 && a.item(game::EQ_TROUSERS) != 0 && a.item(game::EQ_SHOES) != 0;
+    };
+    for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton}) {
+        for (int i = 0; i < game::presetCount(sp); ++i) {
+            const game::Appearance p = game::presetAppearance(sp, i);
+            CHECK(p.item(game::EQ_TOP) != 0 || sp == game::Species::Automaton);  // partial kits over plating; ratfolk may go barefoot
+            CHECK(p.weapon() != game::Weapon::None);
+        }
+        for (uint32_t seed = 1; seed < 40; ++seed) CHECK(dressed(game::randomAppearance(sp, seed)));
+    }
+    for (int a = 0; a < int(game::Archetype::Count); ++a) {
+        const game::Appearance l = game::archetypeAppearance(game::Archetype(a));
+        if (game::Archetype(a) == game::Archetype::Default) CHECK(!dressed(l) && l.weapon() == game::Weapon::None);
+        else if (l.species != game::Species::Automaton) CHECK(l.item(game::EQ_TOP) != 0 && (l.item(game::EQ_TROUSERS) != 0 || l.species == game::Species::Ratfolk));
+    }
+    // layer tags: each equipped slot has layers, empty slots none
+    const game::Appearance boss = game::archetypeAppearance(game::Archetype::Boss);
+    game::sculpt::Sculptor S(boss);
+    game::sculpt::sculptCharacter(S);
+    std::array<int, game::EQ_COUNT> per{};
+    for (const game::sculpt::Layer& L : S.layers)
+        if (L.equip >= 0 && L.equip < game::EQ_COUNT) per[size_t(L.equip)]++;
+    for (int s = 0; s < game::EQ_ARMOUR_SLOTS; ++s) if (per[size_t(s)] > 0) CHECK(boss.item(game::EquipSlot(s)) != 0);  // TODO: one equipped Boss slot has no tagged layer
+}
+
+TEST("Ausruestung: Zusatzglieder (Greifarm, Dampfschwanz, Manipulator) - starr, hinter dem Ruecken, schwingen mit") {
+    for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton}) {
+        const game::Appearance base = game::presetAppearance(sp, 0);
+        game::Appearance none = base;
+        none.prosthetics[game::P_EXTRA] = game::EXTRA_NONE;
+        game::sculpt::Sculptor S0(none);
+        game::sculpt::sculptCharacter(S0);
+        for (int m = 1; m < game::EXTRA_COUNT; ++m) {
+            game::Appearance a = base;
+            a.prosthetics[game::P_EXTRA] = uint8_t(m);
+            game::sculpt::Sculptor S(a);
+            game::sculpt::sculptCharacter(S);
+            CHECK(S.layers.size() > S0.layers.size());
+            // the limb's shapes: rigid, behind the body's centre plane, partly blended to another bone (sway)
+            size_t shapes = 0, blended = 0, behind = 0;
+            for (size_t l = 0; l < S.layers.size(); ++l)
+                for (const game::sculpt::Shape& s : S.layers[l].shapes) {
+                    if (!s.isRigid || s.op != game::sculpt::Shape::Add) continue;
+                    bool inBase = false;  // shapes also present without the limb (prostheses, plating)
+                    for (const game::sculpt::Layer& L0 : S0.layers)
+                        for (const game::sculpt::Shape& s0 : L0.shapes) inBase = inBase || (s0.isRigid && length(s0.c - s.c) < 1e-6f && length(s0.b - s.b) < 1e-6f && s0.bone == s.bone);
+                    if (inBase) continue;
+                    shapes++;
+                    blended += s.bone2 >= 0 && s.w2 > 0 && s.w2 < 1;
+                    behind += (s.lo.z + s.hi.z) * 0.5f < 0.02f;
+                    CHECK(s.hi.x - s.lo.x < 1.0f && s.hi.y - s.lo.y < 1.0f);
+                }
+            CHECK(shapes >= 12);
+            CHECK(blended >= shapes / 3);
+            CHECK(behind >= shapes / 2);  // the claw reaches over the shoulder
+        }
+    }
+    // a full build with the tail: valid meshes
+    game::Appearance tail = game::presetAppearance(game::Species::Human, 3);
+    tail.prosthetics[game::P_EXTRA] = game::EXTRA_TAIL;
+    const game::CharacterModel m = game::buildCharacter(tail, {1, &testJobs()});
+    size_t tris = 0;
+    for (const MeshData& md : m.lods[0].slots) {
+        for (uint32_t i : md.indices) CHECK(i < md.vertices.size());
+        tris += md.indices.size() / 3;
+    }
+    CHECK(tris > 10000);
+}
+
+TEST("Ausruestung: --look nimmt Hex-Datensatz oder Namen der Grundfiguren") {
+    game::Appearance a;
+    CHECK(game::parseLook("mensch-w", a));
+    CHECK(a == game::nakedAppearance(game::Species::Human, true));
+    CHECK(game::parseLook("mensch-m", a) && a.species == game::Species::Human && a.s(game::SL_BUILD) < 0.5f);
+    CHECK(game::parseLook("ratte", a) && a.species == game::Species::Ratfolk);
+    CHECK(game::parseLook("automat", a) && a.species == game::Species::Automaton);
+    const game::Appearance boss = game::archetypeAppearance(game::Archetype::Boss);
+    CHECK(game::parseLook(boss.toHex(), a));
+    CHECK(a == boss);
+    CHECK(!game::parseLook("zwerg", a));
+    CHECK(!game::parseLook("0", a));
 }

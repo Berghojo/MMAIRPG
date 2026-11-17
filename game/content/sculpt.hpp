@@ -128,6 +128,11 @@ public:
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating
     std::vector<Shape> lips;  // upper and lower lip (tinted LIPS layer)
+    /** Volumes an outer garment must enclose (the trousers' loose seat/thigh shapes while the Oberteil is built):
+     * wrapCentre() over the hips adds them offset by max(LAYER_GAP, inflate - coverInflate), so baggy trousers
+     * never poke through the top. */
+    std::vector<Shape> cover;
+    float coverInflate = 0;
 
     static size_t I(int i) { return size_t(i); }
     static float SX(int side) { return side == 0 ? 1.0f : -1.0f; }

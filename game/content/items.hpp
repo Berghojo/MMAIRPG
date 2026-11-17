@@ -31,6 +31,7 @@ enum ItemId : uint8_t {
     IT_BOILER, IT_SATCHEL,
     // Waffe, Nebenhand
     IT_SABRE, IT_CLEAVER, IT_HAMMER, IT_LANTERN_STAFF, IT_RIOT_SHIELD, IT_OFF_CLEAVER,
+    IT_RIFLE,  // Waffe (appended: ids are stable)
     ITEM_COUNT
 };
 

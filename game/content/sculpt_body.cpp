@@ -376,6 +376,11 @@ void Sculptor::wrap(int l, uint32_t regions, float inflate, int side, float extr
 }
 
 void Sculptor::wrapCentre(int l, uint32_t regions, float inflate, float extraK) {
+    if (regions & bit(R_HIPS))
+        for (Shape c : cover) {  // the layer below must stay inside (see `cover`)
+            inflateShape(c, std::max(LAYER_GAP, inflate - coverInflate));
+            add(l, c);
+        }
     if (mh) {
         if (const uint32_t m = boneMask(regions, -2)) add(l, fieldShape(mh->field, m, inflate, r.chest)).k = extraK;
         return;

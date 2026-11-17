@@ -65,7 +65,7 @@ enum class Footwear : uint8_t { None, Boots, WorkBoots, HighBoots, Count };
 enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };  // part of an Oberteil item (TopVariant)
 enum class Shoulders : uint8_t { None, Pauldron, Pauldrons, Mantle, Count };
 enum class Back : uint8_t { None, Boiler, Satchel, Count };
-enum class Weapon : uint8_t { None, Sabre, Cleaver, Hammer, LanternStaff, Count };
+enum class Weapon : uint8_t { None, Sabre, Cleaver, Hammer, LanternStaff, Rifle, Count };
 enum class Offhand : uint8_t { None, RiotShield, Cleaver, Count };
 
 /**

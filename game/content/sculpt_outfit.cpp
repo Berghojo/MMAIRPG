@@ -604,6 +604,18 @@ void lanternStaff(Sculptor& S, int hand) {
                  at * Mat4::rotate(Quat::axisAngle({0, 1, 0}, float(k) * PI / 2)) * T(0.034f, 0.075f, 0), METAL);
 }
 
+/** Steam rifle (Schuetze): stock behind the grip, receiver with pressure canister and gauge, long barrel with cooling rings. */
+void steamRifle(Sculptor& S, int hand) {
+    S.attach(hand, makeCylinder(0.016f, 0.12f, 10), T(0, -0.06f, -0.06f) * alongZ(), LEATHER);              // grip
+    S.attach(hand, makeBox(), T(0, -0.035f, -0.24f) * Mat4::scale({0.018f, 0.04f, 0.13f}), LEATHER);         // stock
+    S.attach(hand, makeBox(), T(0, -0.02f, 0.08f) * Mat4::scale({0.022f, 0.03f, 0.1f}), METAL);              // receiver
+    S.attach(hand, makeCylinder(0.011f, 0.72f, 10), T(0, -0.005f, 0.17f) * alongZ(), METAL);                  // barrel
+    for (int k = 0; k < 4; ++k) S.attach(hand, makeCylinder(0.016f, 0.012f, 12), T(0, -0.005f, 0.3f + 0.12f * float(k)) * alongZ(), TRIM);
+    S.attach(hand, makeCylinder(0.026f, 0.2f, 14), T(0, -0.06f, 0.1f) * alongZ(), TRIM);                     // pressure canister
+    S.attach(hand, makeBlob({0.016f, 0.016f, 0.006f}, 0.8f, 10), T(0.026f, -0.02f, 0.06f) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, PI / 2)), GLOW);  // gauge
+    S.attach(hand, makeBlob(V(0.014f), 0.9f, 8), T(0, -0.005f, 0.895f), TRIM);                                // muzzle
+}
+
 void riotShield(Sculptor& S, int forearm, float sx) {
     const Mat4 tilt = Mat4::rotate(Quat::axisAngle({0, 0, 1}, sx * 0.05f));
     S.attach(forearm, makeBlob({0.022f, 0.36f, 0.24f}, 0.22f, 24), T(sx * 0.088f, -0.12f, 0.02f) * tilt, TRIM);
@@ -671,6 +683,16 @@ void dressOutfit(Sculptor& S) {
             break;
         default: break;
     }
+    // the top encloses the trousers above the knee: every added shape in its order and blend radius (so the smooth
+    // bulge of a baggy seat is reproduced exactly), offset outwards by the top's distance to the trousers
+    const uint32_t upper = S.boneMask(bit(R_HIPS) | bit(R_THIGH), -1);
+    for (size_t i = from; i < S.layers.size(); ++i)
+        for (Shape sh : S.layers[i].shapes) {
+            if (sh.op != Shape::Add || sh.region == R_SHIN || sh.region == R_FOOT) continue;
+            if (sh.kind == Shape::Field && !(sh.boneMask &= upper)) continue;
+            S.cover.push_back(sh);
+        }
+    S.coverInflate = hoseHips;
     tag(EQ_TROUSERS);
 
     // ---- Schuhe: over the trouser legs (tucked in)
@@ -790,6 +812,7 @@ void dressOutfit(Sculptor& S) {
     }
     if (top.variant & TV_SCARF) o.scarf(CLOTH2);
     tag(EQ_TOP);
+    S.cover.clear();
     outer += lift;
     o.off = S.clothOffset;
 
@@ -833,6 +856,7 @@ void attachWeapons(Sculptor& S) {
         case Weapon::Cleaver: cleaver(S, rh); break;
         case Weapon::Hammer: steamHammer(S, rh); break;
         case Weapon::LanternStaff: lanternStaff(S, rh); break;
+        case Weapon::Rifle: steamRifle(S, rh); break;
         default: break;
     }
     switch (S.look.offhand()) {

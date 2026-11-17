@@ -69,6 +69,7 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_LANTERN_STAFF, EQ_WEAPON,  "LATERNENSTAB", P(Weapon::LanternStaff), 0, LEATHER, -1, {.staminaRegen = 1.08f}, ALL, ANY_CLASS},
     {IT_RIOT_SHIELD,   EQ_OFFHAND, "SCHUTZSCHILD", P(Offhand::RiotShield),  0, METAL,   -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
     {IT_OFF_CLEAVER,   EQ_OFFHAND, "HACKMESSER",   P(Offhand::Cleaver),     0, METAL,   -1, {.damage = 1.03f}, ALL, ANY_CLASS},
+    {IT_RIFLE,         EQ_WEAPON,  "DAMPFGEWEHR",  P(Weapon::Rifle),        0, METAL,   -1, {.damage = 1.06f, .attackSpeed = 0.95f}, ALL, ANY_CLASS},
 };
 // clang-format on
 

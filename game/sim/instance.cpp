@@ -5,9 +5,6 @@
 
 #include "game/sim/world_sim.hpp"
 
-#include "game/content/characters.hpp"
-#include "game/content/items.hpp"
-
 namespace game {
 using namespace mm;
 
@@ -165,9 +162,6 @@ void WorldSim::enterInstance() {
         a.instance = true;
         a.maxHp = a.hp = c.hp;
         a.damageMul = c.dmg;
-        a.armor = float(equipmentStats(archetypeAppearance(c.role == Role::Vanguard ? Archetype::Vanguard
-                                                           : c.role == Role::Mender ? Archetype::Mender
-                                                                                    : Archetype::Striker)).armor);
         a.abilityTimer = 2.0f;
         a.anim.pos = {p.anim.pos.x + c.offset.x, dungeon_->floorY, p.anim.pos.z + c.offset.y};
         actors_.push_back(a);
