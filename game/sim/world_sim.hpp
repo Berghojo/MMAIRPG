@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
@@ -6,7 +7,9 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/vegetation.hpp"
 #include "game/sim/character.hpp"
+#include "game/sim/classes.hpp"
 #include "game/sim/dungeon.hpp"
+#include "game/sim/party.hpp"
 
 namespace game {
 
@@ -15,15 +18,53 @@ namespace game {
 enum class Faction { Player, Hostile, Draugr = Hostile };
 struct CityPlan;  // game/content/city.hpp
 
-/** Party roles come from a companion's kit, not from a strict holy trinity. */
-enum class Role { None, Hero, Vanguard, Mender, Striker };
+/** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
+struct ThreatTable {
+    static constexpr int N = 8;
+    std::array<int, N> id{};
+    std::array<float, N> value{};
+    void add(int actor, float amount);
+    float of(int actor) const;
+    void set(int actor, float amount);
+    void remove(int actor);
+    void clear() { id.fill(0), value.fill(0); }
+    bool empty() const;
+    float top() const;
+};
+
+/** Timed buffs and debuffs from class skills (fixed fields: an actor carries at most one of each). */
+struct SkillEffects {
+    float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
+    float shield = 0, shieldTime = 0;   // absorbs damage before health
+    float powerTime = 0, power = 0;     // outgoing damage +power (Ueberdruck)
+    float bleedTime = 0, bleed = 0;     // damage per second, dealt once a second
+    float bleedTick = 0;
+    int bleedBy = 0;
+    float tauntTime = 0;                // forced onto tauntBy
+    int tauntBy = 0;
+};
 
 struct Actor {
     int id = 0;
     Faction faction = Faction::Player;
-    Role role = Role::None;
     EnemyKind kind = EnemyKind::None;
-    int look = 0;                 // trash look variant (see Game::archetypeOf): 0 automaton, 1 ratfolk, 2 human gang
+    int look = 0;                 // trash look variant (see Game::archetypeOf): 0 automaton, 1 ratfolk, 2 human gang;
+                                  // party bots: BotProfile::look
+    // ---- classes / party
+    ClassId cls = ClassId::Klinge;  // party members only
+    int slot = -1;                // party slot (>= 0 = party member)
+    bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
+    float pressure = MAX_PRESSURE, maxPressure = MAX_PRESSURE;  // Dampfdruck: skill resource
+    std::array<float, SKILL_SLOTS> cooldown{};
+    int castSkill = -1;           // skill being cast (castTime > 0), resolves when castLeft hits 0
+    float castLeft = 0;
+    int castTarget = 0;
+    mm::Vec2 castAt;
+    float dashTime = 0, dashSpeed = 0;  // skill movement (charge, leap, back jump) or knock-back
+    mm::Vec2 dashDir;
+    int dashSkill = -1, dashTarget = 0;  // impact when the dash ends
+    SkillEffects fx;
+    ThreatTable threat;           // hostiles: who they want to hit
     std::string name;
     CharacterState anim;
     float hp = 100, maxHp = 100;
@@ -73,18 +114,33 @@ struct PlayerInput {
     bool jump = false;    // pressed this frame
     bool toggleWeapon = false;  // pressed this frame: draw / stow the weapon
     bool interact = false;  // pressed this frame (portal, loot chest)
+    int skill = -1;       // class skill slot 0..3 pressed this frame
+    int target = 0;       // focus actor id (soft target / bot focus); 0 = pick automatically
 };
+/** The intent of a party member: produced by a player's input or by a bot brain, executed identically. */
+using Intent = PlayerInput;
 
 struct CombatEvent {
-    enum Type { Hit, Blocked, Kill, Swing, Heal, Telegraph } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
+    int skill = -1;  // Skill: the slot used (with the attacker's class)
+};
+
+/** A steam-rifle bullet or thrown vial (class skills). */
+struct Projectile {
+    int owner = 0;
+    Faction from = Faction::Player;
+    mm::Vec3 pos;
+    mm::Vec2 dir;
+    float speed = 34, left = 20, damage = 10, threat = 1;
 };
 
 /**
  * A telegraphed area attack (or heal): shown on the ground while it winds up, resolved when it ends.
- * Dodging through it at the right moment avoids it (roll i-frames); it cannot be blocked.
+ * Dodging through it at the right moment avoids it (roll i-frames). Party skills use it too (grenade,
+ * heal mist).
  */
 struct Telegraph {
     enum Shape { Circle, Ring, Cone } shape = Circle;
@@ -95,7 +151,9 @@ struct Telegraph {
     float yaw = 0;            // cone direction
     float radius = 3, inner = 0, halfAngle = 0.6f;
     float windup = 1.5f, time = 0;
-    float amount = 30;
+    float amount = 30;        // ticking areas: per second
+    float tick = 0;           // > 0: applies every `tick` seconds while it lasts (heal mist) instead of once
+    float tickTimer = 0;
     bool animStarted = false;  // owner's heavy swing is timed to land when the telegraph resolves
 
     bool contains(mm::Vec2 p) const;
@@ -115,13 +173,15 @@ struct InstanceRun {
     float wipeTimer = -1;
     std::string loot;   // last loot drop, for the HUD
     int keyChange = 0;  // keystone upgrade after completion
+    int partySize = 5;  // members when the run started
+    float scale = 1;    // enemy health and damage factor from the party size
 };
 
 /**
  * Authoritative action-RPG simulation (CPU only): movement on the ground (terrain or dungeon floor)
- * with slope limit, water and collisions, sword combat with combo windows, stamina, blocking, dodge
- * i-frames, enemy AI with telegraphed attacks, respawning camps in the open world, and keystone
- * dungeon runs with a party of AI companions, trash packs and a scripted boss.
+ * with slope limit, water and collisions, sword combat with combo windows, stamina, dodge i-frames,
+ * class skills, threat, enemy AI with telegraphed attacks, respawning camps in the open world, and
+ * keystone dungeon runs with a party of five (players and bots), trash packs and a scripted boss.
  */
 class WorldSim {
 public:
@@ -129,7 +189,7 @@ public:
 
     WorldSim(const mm::Heightfield& hf, uint32_t seed, ColliderQuery colliders);
 
-    void spawnPlayer(const std::string& name, mm::Vec2 at);
+    void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls = ClassId::Klinge);
     void update(float dt, const PlayerInput& input);
     /** Searches a dry, gentle spot near (x, z) outside the dungeon. */
     mm::Vec2 findSpawn(float x, float z) const;
@@ -150,6 +210,24 @@ public:
     const std::vector<Telegraph>& telegraphs() const { return telegraphs_; }
     /** Hero damage multiplier from loot (persists across runs). */
     float gearScore() const { return gear_; }
+
+    // ---- party (game/sim/party.*, bots.cpp)
+    const Party& party() const { return party_; }
+    /** Fills the group with bots up to `targetSize` members (role need first) and spawns them. */
+    int fillParty(int targetSize = PARTY_SIZE);
+    /** Removes the last bot from the group and the world. */
+    bool removeBot();
+    /** Executes an intent for a party member: movement, attacks, dodge, skills. Players and bots both go through here. */
+    void applyIntent(Actor& a, const Intent& in, float dt) { updatePlayer(a, in, dt); }
+    /** What a bot in that seat wants to do this frame. */
+    Intent botIntent(Actor& a, float dt);
+    /** Starts class skill `slot` (cooldown, Dampfdruck, smart target). The only way any skill is used. */
+    bool useSkill(Actor& a, int slot, int targetId);
+    const std::vector<Projectile>& projectiles() const { return projectiles_; }
+    /** Hostile `e`'s current pick among the party (taunt, then threat). */
+    Actor* pickEnemyTarget(const Actor& e, float range);
+    /** Soft target: the nearest hostile within `range` and +-60 degrees of `ref` (move or camera direction). */
+    const Actor* softTarget(const Actor& p, mm::Vec2 ref, float range) const;
 
     Actor& player() { return actors_[0]; }
     Actor* find(int id);
@@ -177,8 +255,20 @@ private:
     void updateCombat(Actor& a, float dt);
     void think(Actor& a, float dt);
     void spawnGroup();
-    void damage(Actor& attacker, Actor& target, float amount, bool blockable = true);
-    void damageFrom(int attackerId, mm::Vec3 from, Actor& target, float amount, bool blockable);
+    void damage(Actor& attacker, Actor& target, float amount, float threatMul = 1.0f);
+    void damageFrom(int attackerId, mm::Vec3 from, Actor& target, float amount, float threatMul = 1.0f, bool stagger = true);
+    void heal(Actor& healer, Actor& target, float amount, float shield = 0, float shieldTime = 0);
+    // skills.cpp
+    void resolveSkill(Actor& a, int slot, int targetId, mm::Vec2 at);
+    void skillImpact(Actor& a, int slot, int targetId);
+    void tickSkills(Actor& a, float dt);
+    void updateProjectiles(float dt);
+    float outgoing(const Actor& a) const;
+    Actor* skillTarget(Actor& a, const SkillDef& sk, int targetId);
+    void playSkillAnim(Actor& a, Action act);
+    void startDash(Actor& a, mm::Vec2 dir, float dist, float time, int impactSkill, int target);
+    void spawnBot(int slot);
+    bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
@@ -188,14 +278,11 @@ private:
     void updateInstance(float dt, const PlayerInput& in);
     void thinkEnemy(Actor& a, float dt);
     void thinkBoss(Actor& a, float dt);
-    void thinkCompanion(Actor& a, float dt);
     void fight(Actor& a, Actor& target, float dt, float reach);
-    bool escapeTelegraphs(Actor& a, float dt);
     void updateTelegraphs(float dt);
     void spawnInstanceActor(EnemyKind kind, mm::Vec2 at, int pack);
     void openChest();
     void wipe();
-    Actor* pickEnemyTarget(const Actor& a, float range);
 
     const mm::Heightfield& hf_;
     Ground ground_;
@@ -207,9 +294,12 @@ private:
     std::vector<CombatEvent> events_;
     std::vector<mm::Collider> scratch_;
     std::vector<Telegraph> telegraphs_;
+    std::vector<Projectile> projectiles_;
+    Party party_;
     InstanceRun run_;
     float gear_ = 1.0f;
     int nextId_ = 1;
+    uint32_t seed_ = 0;
     float time_ = 0, spawnTimer_ = 0;
 };
 

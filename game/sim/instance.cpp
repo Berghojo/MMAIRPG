@@ -25,15 +25,6 @@ float heavyImpact() {
     return t;
 }
 
-float threat(const Actor& a) {
-    switch (a.role) {
-        case Role::Vanguard: return 3.5f;
-        case Role::Hero: return 1.6f;
-        case Role::Striker: return 1.2f;
-        default: return 1.0f;
-    }
-}
-
 // Undercity trash: rogue steam automatons, scrap constructs, sewer ratfolk gangs, pipe-gang thugs
 struct TrashType {
     const char* name;
@@ -119,9 +110,9 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack) {
             break;
         }
     }
-    e.maxHp *= 1.0f + 0.12f * k;
+    e.maxHp *= (1.0f + 0.12f * k) * run_.scale;  // key level and party size
     e.hp = e.maxHp;
-    e.damageMul = 1.0f + 0.08f * k;
+    e.damageMul = (1.0f + 0.08f * k) * run_.scale;
     actors_.push_back(e);
 }
 
@@ -133,38 +124,28 @@ void WorldSim::enterInstance() {
     run_.keyLevel = key;
     ground_.dungeon = dungeon_;
     telegraphs_.clear();
-    actors_.erase(actors_.begin() + 1, actors_.end());  // the open world is gone while inside
-    Actor& p = actors_[0];
-    p.instance = true;
-    p.hp = p.maxHp;
-    p.stamina = p.maxStamina;
-    p.anim.action = Action::None;
-    p.anim.pos = {dungeon_->entrance.x, dungeon_->floorY, dungeon_->entrance.y};
-    p.anim.yaw = 0;
-    p.anim.velocity = {0, 0};
-
-    // party: three companions whose role comes from their kit
-    struct Comp {
-        const char* name;
-        Role role;
-        float hp, dmg;
-        Vec2 offset;
-    };
-    const Comp comps[3] = {{"Konstanze", Role::Vanguard, 240, 0.75f, {1.4f, 1.2f}},   // city-watch enforcer, riot shield
-                           {"Salbei", Role::Mender, 140, 0.6f, {-1.4f, -1.0f}},      // ratfolk apothecary
-                           {"Ventil", Role::Striker, 150, 1.1f, {1.4f, -1.0f}}};    // brass errand automaton
-    for (const Comp& c : comps) {
-        Actor a;
-        a.id = nextId_++;
-        a.faction = Faction::Player;
-        a.role = c.role;
-        a.name = c.name;
+    // the open world is gone while inside; the party comes along (bots stay in their seats)
+    actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(), [](const Actor& a) { return a.slot < 0 || a.faction != Faction::Player; }),
+                  actors_.end());
+    projectiles_.clear();
+    run_.partySize = party_.members();
+    run_.scale = partyScale(run_.partySize);
+    int k = 0;
+    for (Actor& a : actors_) {
         a.instance = true;
-        a.maxHp = a.hp = c.hp;
-        a.damageMul = c.dmg;
-        a.abilityTimer = 2.0f;
-        a.anim.pos = {p.anim.pos.x + c.offset.x, dungeon_->floorY, p.anim.pos.z + c.offset.y};
-        actors_.push_back(a);
+        a.hp = a.maxHp;
+        a.stamina = a.maxStamina;
+        a.pressure = a.maxPressure;
+        a.cooldown = {};
+        a.fx = {};
+        a.castSkill = -1;
+        a.dashTime = 0;
+        a.anim.action = Action::None;
+        a.anim.velocity = {0, 0};
+        a.anim.yaw = 0;
+        const Vec2 off = k == 0 ? Vec2{0, 0} : Vec2{float(k % 2) * 2.8f - 1.4f, k <= 2 ? 1.2f : -1.0f};
+        a.anim.pos = {dungeon_->entrance.x + off.x, dungeon_->floorY, dungeon_->entrance.y + off.y};
+        ++k;
     }
     run_.trashTotal = 0;
     for (size_t i = 0; i < dungeon_->packs.size(); ++i) {
@@ -183,15 +164,23 @@ void WorldSim::enterInstance() {
 
 void WorldSim::leaveInstance() {
     if (!dungeon_) return;
-    actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(), [](const Actor& a) { return a.instance; }), actors_.end());
+    actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(), [](const Actor& a) { return a.instance && a.slot < 0; }), actors_.end());
     telegraphs_.clear();
-    Actor& p = actors_[0];
-    p.instance = false;
+    projectiles_.clear();
     ground_.dungeon = nullptr;
-    const Vec2 out = dungeon_->portal + Vec2{std::sin(dungeon_->portalYaw), std::cos(dungeon_->portalYaw)} * 4.0f;  // in front of the gate
-    p.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
-    p.anim.yaw = dungeon_->portalYaw;
-    p.hp = std::max(p.hp, 1.0f);
+    // the party rides up together and steps out through the headframe's gate (portalYaw), rows of three
+    const Vec2 gate{std::sin(dungeon_->portalYaw), std::cos(dungeon_->portalYaw)}, side{gate.y, -gate.x};
+    int k = 0;
+    for (Actor& a : actors_) {
+        if (a.external) continue;  // NPC guards are not part of the run
+        a.instance = false;
+        const Vec2 out = dungeon_->portal + gate * (4.0f + float(k / 3) * 1.4f) + side * (k % 3 == 0 ? 0.0f : k % 3 == 1 ? -1.4f : 1.4f);  // the player in the middle
+        a.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
+        a.anim.yaw = dungeon_->portalYaw;
+        a.hp = std::max(a.hp, 1.0f);
+        if (a.anim.action == Action::Death) a.anim.action = Action::None;
+        ++k;
+    }
     run_.active = false;
     spawnTimer_ = 5.0f;
 }
@@ -201,21 +190,6 @@ void WorldSim::engagePack(Actor& a) {
     if (a.pack < 0) return;
     for (Actor& o : actors_)
         if (o.instance && o.faction == Faction::Hostile && o.pack == a.pack && o.alive()) o.engaged = true;
-}
-
-Actor* WorldSim::pickEnemyTarget(const Actor& a, float range) {
-    Actor* best = nullptr;
-    float bestScore = 0;
-    for (Actor& o : actors_) {
-        if (o.faction == a.faction || !o.alive() || !o.instance) continue;
-        const float d = dist2d(a, o);
-        if (d > range) continue;
-        float s = threat(o) / (1.0f + d * 0.12f);
-        if (o.id == a.lastAttacker) s += 0.8f;
-        if (o.id == a.target) s += 0.5f;  // stickiness
-        if (s > bestScore) bestScore = s, best = &o;
-    }
-    return best;
 }
 
 void WorldSim::fight(Actor& a, Actor& t, float dt, float reach) {
@@ -251,38 +225,6 @@ void WorldSim::fight(Actor& a, Actor& t, float dt, float reach) {
     moveActor(a, desired, maxSpeed, dt, turn);
 }
 
-bool WorldSim::escapeTelegraphs(Actor& a, float dt) {
-    const Vec2 p = flat(a.anim.pos);
-    for (const Telegraph& t : telegraphs_) {
-        if (t.heal || t.from == a.faction || !t.contains(p)) continue;
-        const float left = t.windup - t.time;
-        Vec2 dir;
-        if (t.shape == Telegraph::Ring) {
-            dir = t.center - p;  // the safe spot is inside the ring
-        } else if (t.shape == Telegraph::Cone) {
-            const Vec2 axis{std::sin(t.yaw), std::cos(t.yaw)};
-            const Vec2 side{-axis.y, axis.x};
-            dir = dot(p - t.center, side) >= 0 ? side : side * -1.0f;
-        } else {
-            dir = p - t.center;
-            if (length(dir) < 0.2f) dir = {std::sin(a.anim.yaw + 1.5f), std::cos(a.anim.yaw + 1.5f)};
-        }
-        dir = dir * (1.0f / std::max(length(dir), 1e-3f));
-        CharacterState& s = a.anim;
-        if (left < 0.5f && s.action == Action::None && a.stamina > 22) {  // too late to walk: roll through
-            s.yaw = std::atan2(dir.x, dir.y);
-            startAction(a, Action::Dodge);
-        }
-        Vec2 desired = dir;
-        float maxSpeed = RUN;
-        bool turn = true;
-        busyMove(a, desired, maxSpeed, turn);
-        moveActor(a, desired, maxSpeed, dt, turn);
-        return true;
-    }
-    return false;
-}
-
 void WorldSim::thinkEnemy(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (a.casting > 0) {  // brute slam wind-up: plant feet, face the target
@@ -308,6 +250,7 @@ void WorldSim::thinkEnemy(Actor& a, float dt) {
         a.engaged = false;
         a.hp = a.maxHp;
         a.target = 0;
+        a.threat.clear();
         const Vec2 d = a.home - flat(s.pos);
         if (length(d) > 0.5f) moveActor(a, d * (1.0f / length(d)), RUN, dt, true);
         return;
@@ -443,91 +386,6 @@ void WorldSim::thinkBoss(Actor& a, float dt) {
     fight(a, *t, dt, 3.6f);
 }
 
-void WorldSim::thinkCompanion(Actor& a, float dt) {
-    CharacterState& s = a.anim;
-    Actor& p = actors_[0];
-    if (escapeTelegraphs(a, dt)) return;
-
-    // enemies fighting near the hero
-    Actor* nearest = nullptr;
-    Actor* weakest = nullptr;
-    Actor* peel = nullptr;
-    float dn = 1e9f, wk = 2, pd = 1e9f;
-    bool combat = false;
-    for (Actor& o : actors_) {
-        if (o.faction != Faction::Hostile || !o.alive() || !o.engaged || !o.instance) continue;
-        if (dist2d(o, p) > 24.0f) continue;
-        combat = true;
-        const float d = dist2d(a, o);
-        if (d < dn) dn = d, nearest = &o;
-        const float k = o.hp / o.maxHp;
-        if (k < wk && d < 16) wk = k, weakest = &o;
-        // vanguard: take enemies off the squishies, bosses and brutes first
-        const float prio = d - (o.kind != EnemyKind::Warrior ? 8.0f : 0.0f) - (o.target != a.id ? 4.0f : 0.0f);
-        if (prio < pd) pd = prio, peel = &o;
-    }
-
-    if (a.role == Role::Mender) {
-        a.abilityTimer -= dt;
-        bool hurt = false;
-        for (const Actor& o : actors_)
-            if (o.faction == Faction::Player && o.alive() && o.instance && o.hp < o.maxHp * 0.8f && dist2d(a, o) < 12.0f) hurt = true;
-        if (a.abilityTimer <= 0 && hurt && s.action == Action::None) {
-            Telegraph h;
-            h.shape = Telegraph::Circle;
-            h.from = Faction::Player;
-            h.heal = true;
-            h.owner = a.id;
-            h.center = flat(s.pos);
-            h.radius = 9.0f;
-            h.windup = 0.9f;
-            h.amount = 42.0f;
-            h.animStarted = true;
-            telegraphs_.push_back(h);
-            a.abilityTimer = 7.0f;
-            events_.push_back({CombatEvent::Telegraph, a.id, 0, 0, s.pos});
-        }
-    }
-
-    s.blocking += ((a.role == Role::Vanguard && combat && s.action == Action::None && peel && peel->anim.action != Action::None &&
-                            dist2d(a, *peel) < 3.5f
-                        ? 1.0f
-                        : 0.0f) -
-                   s.blocking) *
-                  (1.0f - std::exp(-dt * 10.0f));
-
-    Actor* t = nullptr;
-    if (combat) {
-        switch (a.role) {
-            case Role::Vanguard: t = peel; break;
-            case Role::Striker: t = weakest ? weakest : nearest; break;
-            default: t = dn < 7.0f ? nearest : nullptr; break;  // mender only swings at what reaches her
-        }
-    }
-    if (t) {
-        fight(a, *t, dt, 2.0f);
-        return;
-    }
-    // follow the hero in formation (mender keeps her distance in combat)
-    const float side = a.role == Role::Vanguard ? 1.0f : a.role == Role::Striker ? -1.0f : 0.0f;
-    const float back = a.role == Role::Mender ? (combat ? 6.0f : 2.4f) : 1.6f;
-    const Vec2 fwd{std::sin(p.anim.yaw), std::cos(p.anim.yaw)}, right{fwd.y, -fwd.x};
-    Vec2 goal = flat(p.anim.pos) - fwd * back + right * (side * 1.6f);
-    if (!dungeon_->walkable(goal.x, goal.y, ACTOR_RADIUS)) goal = flat(p.anim.pos) - fwd * 1.0f;
-    const Vec2 d = goal - flat(s.pos);
-    const float dist = length(d);
-    if (dist > 45.0f) {  // hopelessly stuck behind geometry: catch up
-        s.pos = {goal.x, ground_.height(goal.x, goal.y), goal.y};
-        return;
-    }
-    Vec2 desired = dist > 0.6f ? d * (1.0f / dist) : Vec2{0, 0};
-    float maxSpeed = dist > 9.0f ? SPRINT : dist > 2.5f ? RUN : WALK;
-    bool turn = true;
-    busyMove(a, desired, maxSpeed, turn);
-    moveActor(a, desired, maxSpeed, dt, turn);
-    if (dist < 0.6f && s.action == Action::None) s.yaw += angleDiff(s.yaw, p.anim.yaw) * (1.0f - std::exp(-dt * 4.0f));
-}
-
 void WorldSim::updateTelegraphs(float dt) {
     const float impact = heavyImpact();
     for (Telegraph& t : telegraphs_) {
@@ -539,18 +397,24 @@ void WorldSim::updateTelegraphs(float dt) {
             }
             t.animStarted = true;
         }
-        if (t.time < t.windup) continue;
+        float amount = t.amount;
+        if (t.tick > 0) {  // lasting area (heal mist): applies every tick while it lasts
+            if (t.time > t.windup || (t.tickTimer += dt) < t.tick) continue;
+            t.tickTimer -= t.tick;
+            amount = t.amount * t.tick;
+        } else if (t.time < t.windup) {
+            continue;
+        }
         const Actor* owner = find(t.owner);
         const Vec3 from = owner ? owner->anim.pos : Vec3{t.center.x, 0, t.center.y};
         for (size_t i = 0; i < actors_.size(); ++i) {
             Actor& o = actors_[i];
-            if (!o.alive() || !o.instance || !t.contains(flat(o.anim.pos))) continue;
+            if (!o.alive() || o.instance != run_.active || !t.contains(flat(o.anim.pos))) continue;
             if (t.heal && o.faction == t.from) {
-                const float before = o.hp;
-                o.hp = std::min(o.maxHp, o.hp + t.amount);
-                if (o.hp > before) events_.push_back({CombatEvent::Heal, t.owner, o.id, o.hp - before, o.anim.pos + Vec3{0, 1.8f, 0}});
+                if (Actor* h = find(t.owner)) heal(*h, o, amount);
+                else o.hp = std::min(o.maxHp, o.hp + amount);
             } else if (!t.heal && o.faction != t.from) {
-                damageFrom(t.owner, from, o, t.amount, false);
+                damageFrom(t.owner, from, o, amount, 1.0f, false);
             }
         }
     }
@@ -583,6 +447,8 @@ void WorldSim::wipe() {
             a.anim.pos = {at.x, dungeon_->floorY, at.y};
         } else if (a.alive()) {  // surviving enemies reset
             a.engaged = false;
+            a.threat.clear();
+            a.fx = {};
             a.hp = a.maxHp;
             a.casting = 0;
             a.phase = 1;
@@ -625,8 +491,13 @@ void WorldSim::updateInstance(float dt, const PlayerInput& in) {
     // index loop: the boss spawns adds in phase 2, which may reallocate actors_
     for (size_t i = 0; i < actors_.size(); ++i) {
         if (!actors_[i].alive() || !actors_[i].instance || actors_[i].id == heroId) continue;
-        if (actors_[i].faction == Faction::Player) thinkCompanion(actors_[i], dt);
-        else if (actors_[i].kind == EnemyKind::Boss) thinkBoss(actors_[i], dt);
+        if (actors_[i].faction == Faction::Player) {
+            if (actors_[i].slot >= 0) {  // bots: brain -> intent -> the same path the player's input takes
+                const Intent bi = botIntent(actors_[i], dt);
+                applyIntent(actors_[i], bi, dt);
+            }
+            continue;  // applyIntent ran updateCombat already
+        } else if (actors_[i].kind == EnemyKind::Boss) thinkBoss(actors_[i], dt);
         else thinkEnemy(actors_[i], dt);
         updateCombat(actors_[i], dt);
     }
@@ -653,7 +524,7 @@ void WorldSim::updateInstance(float dt, const PlayerInput& in) {
         run_.keyLevel += run_.keyChange;
         telegraphs_.clear();
         for (Actor& a : actors_)  // her remaining crew gives up with her
-            if (a.instance && a.faction == Faction::Hostile && a.alive()) damageFrom(heroId, a.anim.pos, a, a.hp + 1, false);
+            if (a.instance && a.faction == Faction::Hostile && a.alive()) damageFrom(heroId, a.anim.pos, a, a.hp + 1, 0.0f, false);
     }
 }
 

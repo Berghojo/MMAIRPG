@@ -64,6 +64,7 @@ float actionDuration(Action a) {
         case Action::Dodge: return 0.62f;
         case Action::Hit: return 0.38f;
         case Action::Death: return 1.2f;
+        case Action::Cast: return 0.42f;
         default: return 0;
     }
 }
@@ -176,18 +177,20 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[L_OUT] = lerpf(u[L_OUT], 0.9f, t);
             u[R_ELBOW] = u[L_ELBOW] = 0.2f;
             break;
+        case Action::Cast: {  // off hand thrust forward (shot, throw, heal, whistle) on the upper layer; legs keep striding
+            const float k = track(t, {{0.0f, 0.0f}, {0.25f, 1.0f}, {0.7f, 1.0f}, {1.0f, 0.0f}});
+            u[L_FWD] = lerpf(u[L_FWD], 1.45f, k);
+            u[L_OUT] = lerpf(u[L_OUT], -0.15f, k);
+            u[L_ELBOW] = lerpf(u[L_ELBOW], 0.15f, k);
+            u[CHEST_YAW] += 0.35f * k;
+            u[SPINE_PITCH] += track(t, {{0.0f, 0.0f}, {0.3f, -0.08f}, {0.5f, 0.06f}, {1.0f, 0.0f}});
+            break;
+        }
         default: break;
     }
     if (isSwing(s.action)) {
         const float w = swingWeight(s);
         for (size_t i = 0; i < u.size(); ++i) u[i] = lerpf(base[i], u[i], w);
-    }
-    // guard (party Vanguard AI): raise the sword across the body
-    if (s.blocking > 0 && s.action == Action::None) {
-        u[R_FWD] = lerpf(u[R_FWD], 1.3f, s.blocking);
-        u[R_OUT] = lerpf(u[R_OUT], 0.6f, s.blocking);
-        u[R_ELBOW] = lerpf(u[R_ELBOW], 1.5f, s.blocking);
-        u[R_TWIST] = lerpf(u[R_TWIST], 1.4f, s.blocking);
     }
     // jump: arms up at take-off, free arm out for balance in the air
     if (g.jump) {

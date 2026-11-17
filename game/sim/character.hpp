@@ -17,7 +17,8 @@ struct HumanoidRig {
 };
 const HumanoidRig& humanoidRig();
 
-enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death };
+/** Cast: a quick one-arm gesture (shot, throw, heal, whistle) that leaves the legs free to keep moving. */
+enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast };
 
 /**
  * Secondary-motion state of the procedural animation (springs), advanced by stepAnimation() once per
@@ -44,7 +45,6 @@ struct CharacterState {
     float walkPhase = 0;    // stride cycle [0,1)
     Action action = Action::None;
     float actionTime = 0;   // seconds since the action started
-    float blocking = 0;     // 0..1 guard blend
     bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
     float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
@@ -67,7 +67,7 @@ void stepAnimation(CharacterState& s, float dt);
 
 /**
  * Procedural humanoid animation: locomotion from foot targets (two-bone IK onto the real terrain,
- * pelvis drops for the lower foot), sword guard, three-hit combo, dodge roll, hit reaction, death.
+ * pelvis drops for the lower foot), sword guard, three-hit combo, skill cast, dodge roll, hit reaction, death.
  */
 class HumanoidAnimator {
 public:

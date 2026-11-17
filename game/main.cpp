@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +50,9 @@ void usage() {
         "mmairpg [optionen]\n"
         "  --seed <zahl|text>        Weltseed\n"
         "  --name <name>             Spielername\n"
+        "  --class <klasse>          bollwerk|feldscher|klinge|schuetze (Standard klinge)\n"
+        "  --bots <0..4>             Bots in der Gruppe (Standard: auf 5 auffuellen)\n"
+        "  --party-size <1..5>       Gruppengroesse inklusive Spieler, Rest Bots (Standard 5)\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
         "  --no-vsync                VSync aus (Benchmark)\n"
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
@@ -89,6 +93,14 @@ Args parse(int argc, char** argv) {
             const unsigned long n = std::strtoul(v.c_str(), &end, 10);
             a.game.seed = (end && *end == 0) ? uint32_t(n) : mm::hashString(v);
         } else if (k == "--name") a.game.name = val();
+        else if (k == "--class") {
+            const std::string v = val();
+            if (!game::parseClass(v, a.game.playerClass)) {
+                std::fprintf(stderr, "Unbekannte Klasse '%s' (bollwerk|feldscher|klinge|schuetze)\n", v.c_str());
+                std::exit(2);
+            }
+        } else if (k == "--bots") a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
+        else if (k == "--party-size") a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
@@ -161,7 +173,10 @@ int main(int argc, char** argv) {
         if (args.simulate == "combat") game.debugCombat(true);
         if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);
-        if (args.simulate == "dungeon" || args.simulate == "boss") game.startDungeon(args.simulate == "boss");
+        if (args.simulate == "dungeon" || args.simulate == "boss") {
+            game.startDungeon(args.simulate == "boss");
+            game.autoplay(true);  // the player's seat fights like a bot: skills and effects in the shot
+        }
         if (!args.dumpShaders.empty()) {  // all programs are built while loading; no frame needed
             std::printf("Shader nach %s geschrieben\n", args.dumpShaders.c_str());
             return 0;

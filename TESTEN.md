@@ -51,18 +51,24 @@ Oder von Hand:
 . tools/gpu-env.sh
 ./build-check/mmairpg --seed 1337                  # Fenster, Standardstufe
 ./build-check/mmairpg --seed 1337 --quality potato # niedrigste Stufe (Zielhardware RTX 2060)
+./build-check/mmairpg --class bollwerk             # Klasse: bollwerk|feldscher|klinge (Standard)|schuetze
+./build-check/mmairpg --bots 2                     # nur zwei Bots (Gruppe aus 3); --party-size 1 = ganz allein
 ```
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
-auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken · kein Blocken ·
+auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · **1–4 Klassenfähigkeiten** · Leertaste springen · V Ausweichrolle ·
+Z Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** mit Bots auffüllen, **X** Bot entfernen) ·
 E Portal/Truhe · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) ·
-1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
+F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 
 **Was man ausprobieren sollte**
 
 | Was | Wie |
 |---|---|
 | Kampf in der offenen Welt | Gegnern folgen, Combo, Sprung, Ausweichrolle (V) durch Angriffe |
+| Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt Abklingzeit und Dampfdruck |
+| Gruppe mit Bots | Standard: 4 Bots (Verteidiger, Heiler, 2× Schaden) folgen dir; **P** zeigt die 5 Plätze; `--bots 0..4` |
+| Bedrohung / Spott | als Klinge viel Schaden machen: Gegner wechseln auf dich, Konstanze (Bollwerk) holt sie per Kesselpfeife zurück |
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |
 | Bosskampf | `--simulate boss`: Telegraphen am Boden ausweichen, ab 50 % kommen Diener |
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
@@ -115,6 +121,7 @@ Bauen mit `tools/check.sh` im jeweiligen Ordner (erster Lauf: einige Minuten), d
 | `feat/hair-cards` / `../MMAIRPG-hair` | echte Haarsträhnen (MakeHuman-Frisuren), Glanz entlang der Strähnen | `--showcase all --camera 0,6,4.2`, Gesichter `--showcase 1 --camera 15,-2,0.5` |
 | `feat/surface-detail` / `../MMAIRPG-surface` | Reliefkarten: Hautporen, Stoffgewebe, Leder, gebürstetes Metall, Nieten | Nahaufnahme `--showcase 1 --camera 5,-2,0.32 --size 1000x800`, flaches Licht `--time 18` |
 | `feat/gaslight` / `../MMAIRPG-gaslight` | Gaslaternen (viele Punktlichter auf der GPU), Dunst, Dampfsäulen, Nässe | `--lights-demo --time 22.5`, Kohlebecken im Dungeon `--simulate dungeon --time 22` |
+| `feat/classes` / `../MMAIRPG-classes` | vier Klassen mit je 4 Fähigkeiten (1–4), Bedrohung/Spott, 5er-Gruppe mit Bots, Gegnerstärke nach Gruppengröße | `--class bollwerk --bots 2`, `--party-size 1 --simulate dungeon`, im Spiel **P** (F/X) |
 | `feat/steam-city`, `feat/undercity`, `feat/npc-ai` | Dampfstadt, Unterstadt-Dungeon, Stadtbewohner | in Arbeit – noch nicht testbar |
 
 Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen oder committen.

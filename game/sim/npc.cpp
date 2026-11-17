@@ -1045,11 +1045,11 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     if (world) {
         for (const Actor& a : world->actors()) {
             const Observer o{a.id, {a.anim.pos.x, a.anim.pos.z}, a.anim.velocity, a.anim.yaw, a.alive()};
-            if (a.role == Role::Hero) players_.push_back(o);
+            if (a.slot >= 0 && !a.bot && !a.external) players_.push_back(o);  // INTEGRATION: classes replaced Role::Hero
             else if (a.faction == Faction::Draugr && !a.instance && a.alive()) hostiles_.push_back(o);
         }
         for (const CombatEvent& e : world->events())
-            if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Blocked) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
+            if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Absorb) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
     }
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)
     const size_t count = npcs_.size();
