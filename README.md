@@ -115,6 +115,19 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
   Augenbrauen in Haarfarbe und Lippenstift-Maske; Wimpern sind ausgeschnittene Karten.
   Neu erzeugen: `tools/import_makehuman.py` (Morph-Targets) und `tools/bake_human_skin.py` +
   `mm_texbake --rgba` (Hauttexturen), siehe Kopf der Skripte.
+- **Ruestung und Stoff mit Volumen:** Oberteile werden ueber den Rumpf drapiert (konvexer Loft je Hoehenring:
+  Stoff spannt ueber Brust und Ruecken, faellt begrenzt ab, Mantel- und Robensaeume schwingen aus). Plattenteile
+  (Brustplatte mit Bauchreifen und Manometer, Halsberge, Bauchreifen und Beintaschen, Armschienen, Beinschienen
+  mit Kniekachel) sind Schalen mit 8 mm Dicke, stehen 1-2 cm vom Darunterliegenden ab, sind starr an einen
+  Knochen gebunden und tragen Messingraender und Nieten; eine unsichtbare Fuellung verdeckt Stoff und Haut
+  darunter. Guertel liegen auf dem drapierten Stoff, mit Schnalle und Taschen.
+- **Klassenfiguren** nach der Konzeptzeichnung `docs/concept/classes_all.png` (Gruppenplatz-Aussehen 0-3):
+  *Schuetze* (Schlapphut mit Brille, rotes Halstuch vor dem Gesicht, Staubmantel mit Patronengurt, Druckkessel
+  mit Schlauch, Dampfgewehr mit Zielfernrohr), *Bollwerk* (Kesselhelm mit leuchtendem Sehschlitz, Plattenrock mit
+  Signalhorn, Schulterplatten, Turmschild mit Sehschlitz und Zahnrad, Saebel), *Feldscherin* (heller Feldmantel,
+  Rotkreuz-Armbinde, rote Schaerpe, Messing-Sanitaetskasten, Brille im Haar, Laternenstab), *Klinge*
+  (Lederharnisch, genietete Schulter- und Armplatten, rotes Halstuch und Schaerpe, zwei Hackmesser mit
+  Loechern). Stadtvolk und Gegner behalten ihr Aussehen.
 - **Prothesen** (Arme: Uhrwerk/Kolben/Dampfhammer, Beine: Federbein/Hydraulik, Augen: Monokel/Okulare,
   Kiefer: Atemmaske/Eisenkiefer, Druckwirbelsäule, Kesselherz) verändern Aussehen *und* Werte
   (`augmentStats`: Schaden, Tempo, Rüstung, Sicht …) und belasten die Dampfdruck-Kapazität.
