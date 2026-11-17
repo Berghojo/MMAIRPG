@@ -61,6 +61,9 @@ Z Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** m
 E Lift/Lohnkiste · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 
+**Vollbild:** `./build-check/mmairpg --fullscreen` oder F11 im Spiel. Unter WSL randlos ueber X11 (Standard);
+`MM_GLFW_PLATFORM=x11|wayland|auto` und `MM_FULLSCREEN=borderless|exclusive|auto` schalten um (siehe Probleme).
+
 **Was man ausprobieren sollte**
 
 | Was | Wie |
@@ -139,4 +142,6 @@ Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen
 | sehr langsam, `OpenGL: ... llvmpipe` | `. tools/gpu-env.sh` vergessen |
 | `Hinweis: keine Hautdetails` / fehlende Haare | `assets/human/*.dds` fehlen; Repo vollständig auschecken (Git LFS ist nicht nötig) |
 | `[GL FEHLER] ...` in der Ausgabe | Treiber-/Shaderfehler: mit `--gl-debug` reproduzieren und melden |
+| Vollbild zeigt noch Fensterrahmen / ist verschoben (WSL) | Startzeile `Fenster: Plattform ...` pruefen; der Reihe nach probieren: `MM_FULLSCREEN=borderless MM_GLFW_PLATFORM=wayland`, `MM_FULLSCREEN=exclusive MM_GLFW_PLATFORM=x11`, `MM_FULLSCREEN=exclusive MM_GLFW_PLATFORM=wayland` (jeweils vor `./build-check/mmairpg --fullscreen`) |
+| Kamera dreht sich mit rechter Maustaste nicht | `MM_MOUSE_LOOK=soft` bzw. `lock` probieren |
 | Build bricht mit Warnung ab | `-Werror` ist Absicht; Warnung beheben, nicht abschalten |

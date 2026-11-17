@@ -53,8 +53,12 @@ struct WindowConfig {
     bool visible = true;
     bool vsync = true;
     bool debugGl = false;
-    bool fullscreen = false;  // borderless fullscreen on the primary monitor at its desktop resolution
+    bool fullscreen = false;  // fullscreen on the primary monitor at its desktop resolution (see FullscreenMode)
 };
+
+/** How fullscreen is done. Borderless: an undecorated window covering the monitor (WSLg keeps the Windows
+ * frame of a GLFW monitor-fullscreen window). Exclusive: glfwSetWindowMonitor. MM_FULLSCREEN=borderless|exclusive|auto. */
+enum class FullscreenMode { Borderless, Exclusive };
 
 /** GLFW window with an OpenGL 3.3 core context and the engine's GL loader. */
 class Window {
@@ -92,6 +96,8 @@ private:
     bool captured_ = false;
     bool fullscreen_ = false;
     bool softLook_ = false;  // mouse-look without cursor lock / raw motion (WSLg: no pointer warp over RDP)
+    FullscreenMode fsMode_ = FullscreenMode::Exclusive;
+    bool canPosition_ = true;  // false on Wayland: windows cannot read or set their position
     int winX_ = 100, winY_ = 100, winW_ = 1280, winH_ = 720;  // windowed geometry to restore
 };
 
