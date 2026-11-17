@@ -58,7 +58,7 @@ Oder von Hand:
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
 auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · **1–4 Klassenfähigkeiten** · Leertaste springen · V Ausweichrolle ·
 Z Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** mit Bots auffüllen, **X** Bot entfernen) ·
-E Portal/Truhe · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) ·
+E Lift/Lohnkiste · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 
 **Was man ausprobieren sollte**
@@ -122,7 +122,7 @@ Bauen mit `tools/check.sh` im jeweiligen Ordner (erster Lauf: einige Minuten), d
 | `feat/surface-detail` / `../MMAIRPG-surface` | Reliefkarten: Hautporen, Stoffgewebe, Leder, gebürstetes Metall, Nieten | Nahaufnahme `--showcase 1 --camera 5,-2,0.32 --size 1000x800`, flaches Licht `--time 18` |
 | `feat/gaslight` / `../MMAIRPG-gaslight` | Gaslaternen (viele Punktlichter auf der GPU), Dunst, Dampfsäulen, Nässe | `--lights-demo --time 22.5`, Kohlebecken im Dungeon `--simulate dungeon --time 22` |
 | `feat/classes` / `../MMAIRPG-classes` | vier Klassen mit je 4 Fähigkeiten (1–4), Bedrohung/Spott, 5er-Gruppe mit Bots, Gegnerstärke nach Gruppengröße | `--class bollwerk --bots 2`, `--party-size 1 --simulate dungeon`, im Spiel **P** (F/X) |
-| `feat/steam-city`, `feat/undercity`, `feat/npc-ai` | Dampfstadt, Unterstadt-Dungeon, Stadtbewohner | in Arbeit – noch nicht testbar |
+| Integrationsstand `feat/steam-world` / `../MMAIRPG-integrate` | alles zusammen: Dampfstadt, Unterstadt, Stadtbewohner, Gaslicht, Klassen/Steuerung, Haare, hochaufgelöste Texturen | `./start.sh` |
 
 Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen oder committen.
 
