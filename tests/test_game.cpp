@@ -797,3 +797,231 @@ TEST("Haare: LOD-Budget wie der Koerper, ein Mantel macht nicht kahl") {
         }
     }
 }
+
+// ------------------------------------------------------------------ steam city
+#include "game/content/city.hpp"
+
+namespace {
+const game::CityPlan& testCity() {
+    static const game::CityPlan p = [] {
+        Heightfield hf;
+        hf.seed = 1337;
+        return game::planCity(hf, 1337);
+    }();
+    return p;
+}
+}  // namespace
+
+TEST("Stadt: Plan ist deterministisch") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::CityPlan a = game::planCity(hf, 1337), &b = testCity();
+    CHECK_EQ(a.buildings.size(), b.buildings.size());
+    CHECK_EQ(a.props.size(), b.props.size());
+    CHECK_EQ(a.lights.size(), b.lights.size());
+    CHECK(a.buildings.size() > 150);
+    for (size_t i = 0; i < a.buildings.size(); ++i) {
+        CHECK_EQ(a.buildings[i].r.x0, b.buildings[i].r.x0);
+        CHECK_EQ(a.buildings[i].storeys, b.buildings[i].storeys);
+        CHECK(a.buildings[i].storeys >= 1 && a.buildings[i].storeys <= 10);
+    }
+    CHECK_EQ(a.spawn.x, b.spawn.x);
+    CHECK(!a.lights.empty() && !a.steam.empty());
+}
+
+TEST("Stadt: Grundstuecke ueberlappen weder Strassen noch einander") {
+    const game::CityPlan& p = testCity();
+    for (size_t i = 0; i < p.buildings.size(); ++i) {
+        const game::Rect& r = p.buildings[i].r;
+        CHECK(p.inner.contains(r.x0, r.z0) && p.inner.contains(r.x1, r.z1));
+        for (const game::CityStreet& s : p.streets) CHECK(!s.r.overlaps(r, -0.01f));
+        CHECK(!p.plaza.overlaps(r, -0.01f));
+        CHECK(!p.dungeonSite.area.overlaps(r, -0.01f));
+        for (size_t j = i + 1; j < p.buildings.size(); ++j) CHECK(!p.buildings[j].r.overlaps(r, -0.01f));
+    }
+}
+
+TEST("Stadt: Spawn auf der Strasse, nicht im Gebaeude; Waende blockieren") {
+    const game::CityPlan& p = testCity();
+    CHECK(p.onStreet(p.spawn.x, p.spawn.y));
+    CHECK(!p.blocked(p.spawn.x, p.spawn.y, 0.5f));
+    std::vector<Collider> cs;
+    p.colliders(p.spawn.x, p.spawn.y, 2.0f, cs);
+    for (const Collider& c : cs) CHECK(length(Vec2{c.x - p.spawn.x, c.z - p.spawn.y}) > c.radius + 0.4f);
+    size_t bi = 0;  // a tenement whose -z side is a street front with free sidewalk in front of its middle
+    for (size_t i = 0; i < p.buildings.size(); ++i) {
+        const game::CityBuilding& o = p.buildings[i];
+        const Vec2 m{o.r.center().x, o.r.z0 - 1.5f};
+        std::vector<Collider> near;
+        p.colliders(m.x, m.y, 2.5f, near);
+        if ((o.street & 1) && o.kind == game::BuildingKind::Tenement && near.empty() && !p.blocked(m.x, m.y, 0.5f)) {
+            bi = i;
+            break;
+        }
+    }
+    const game::CityBuilding& b = p.buildings[bi];
+    const Vec2 c = b.r.center();
+    CHECK(p.blocked(c.x, c.y));
+    CHECK_EQ(p.buildingAt(c.x, c.y), int(bi));
+    // the sim stops a walker at the facade
+    Heightfield hf;
+    hf.seed = 1337;
+    hf.plateau = p.plateau;
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setCity(&p);
+    sim.enemyGroupsTarget = 0;
+    const Vec2 start{c.x, b.r.z0 - 2.0f};
+    sim.spawnPlayer("Test", start);
+    game::PlayerInput in;
+    in.move = {0, 1};
+    for (int i = 0; i < 180; ++i) sim.update(1.0f / 60.0f, in);
+    CHECK(sim.player().anim.pos.z < b.r.z0);
+    CHECK(sim.player().anim.pos.z > b.r.z0 - 1.0f);
+}
+
+TEST("Stadt: Gelaende im Bezirk flach auf Strassenniveau") {
+    const game::CityPlan& p = testCity();
+    Heightfield hf;
+    hf.seed = 1337;
+    hf.plateau = p.plateau;
+    for (float z = p.bounds.z0; z <= p.bounds.z1; z += 7.3f)
+        for (float x = p.bounds.x0; x <= p.bounds.x1; x += 7.3f) CHECK_EQ(hf.height(x, z), p.groundY);
+    CHECK(p.groundY > Heightfield::SEA_LEVEL + 3.0f);
+}
+
+TEST("Stadt: Wegenetz zusammenhaengend, jeder POI erreichbar") {
+    const game::CityPlan& p = testCity();
+    const game::CityNav nav = game::cityNav(p);
+    CHECK(nav.nodes.size() > 100);
+    CHECK(nav.pois.size() > 50);
+    std::vector<std::vector<int>> adj(nav.nodes.size());
+    for (const auto& e : nav.edges) {
+        CHECK(e.a >= 0 && e.b >= 0 && size_t(e.a) < nav.nodes.size() && size_t(e.b) < nav.nodes.size());
+        adj[size_t(e.a)].push_back(e.b);
+        adj[size_t(e.b)].push_back(e.a);
+    }
+    std::vector<char> seen(nav.nodes.size(), 0);
+    std::vector<int> stack{0};
+    seen[0] = 1;
+    while (!stack.empty()) {
+        const int n = stack.back();
+        stack.pop_back();
+        for (int m : adj[size_t(n)])
+            if (!seen[size_t(m)]) seen[size_t(m)] = 1, stack.push_back(m);
+    }
+    size_t reached = 0;
+    for (char s : seen) reached += s ? 1 : 0;
+    CHECK_EQ(reached, nav.nodes.size());
+    for (const auto& n : nav.nodes) CHECK(!p.blocked(n.pos.x, n.pos.y));
+    for (const auto& poi : nav.pois) {
+        CHECK(poi.node >= 0);
+        if (poi.node < 0) continue;
+        CHECK(!p.blocked(poi.pos.x, poi.pos.y));
+        CHECK(length(nav.nodes[size_t(poi.node)].pos - poi.pos) < 40.0f);
+    }
+    int kinds[8] = {};
+    for (const auto& poi : nav.pois) kinds[int(poi.kind)]++;
+    for (int k : kinds) CHECK(k > 0);  // every POI kind occurs
+}
+
+#include <cstring>
+
+#include "game/content/buildings.hpp"
+#include "game/content/materials.hpp"
+
+TEST("Stadt: Baukasten hat gueltige Meshes in jeder LOD-Stufe") {
+    const std::vector<game::KitPiece> kit = game::buildCityKit();
+    CHECK_EQ(int(kit.size()), game::PIECE_COUNT);
+    for (const game::KitPiece& k : kit) {
+        CHECK(!k.lod[0].indices.empty());
+        CHECK(k.lodDistance[0] <= k.lodDistance[1]);
+        CHECK(k.lod[2].indices.empty());  // two LOD levels; the far one is already a handful of quads
+        for (const mm::MeshData& m : k.lod) {
+            CHECK_EQ(m.indices.size() % 3, size_t(0));
+            for (uint32_t i : m.indices) CHECK(i < m.vertices.size());
+            for (const mm::MeshVertex& v : m.vertices) CHECK(std::isfinite(v.px) && std::isfinite(v.py) && std::isfinite(v.pz));
+        }
+    }
+}
+
+TEST("Stadt: Instanzen nach Typ sortiert, jedes Gebaeude hat einen Koerper") {
+    const game::CityPlan& p = testCity();
+    const std::vector<mm::StaticInstance> inst = game::cityInstances(p);
+    CHECK(inst.size() > p.buildings.size() * 10);
+    CHECK(inst.size() < 120000);
+    int bodies = 0;
+    for (size_t i = 0; i < inst.size(); ++i) {
+        if (i > 0) CHECK(inst[i - 1].params[0] <= inst[i].params[0]);
+        for (float f : inst[i].m) CHECK(std::isfinite(f));
+        if (int(inst[i].params[0]) == int(game::Piece::Box) && inst[i].params[3] == float(game::C_BRICK)) ++bodies;
+    }
+    CHECK_EQ(bodies, int(p.buildings.size()));
+    // deterministic
+    const std::vector<mm::StaticInstance> again = game::cityInstances(p);
+    CHECK_EQ(again.size(), inst.size());
+    CHECK(std::memcmp(again.data(), inst.data(), inst.size() * sizeof(mm::StaticInstance)) == 0);
+}
+
+TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im Haus, Dungeon daneben") {
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        Heightfield hf;
+        hf.seed = seed;
+        const game::CityPlan p = game::planCity(hf, seed ^ 0xc17du);
+        // dry site on moderate ground
+        CHECK(p.groundY >= 4.5f && p.groundY <= 55.0f);
+        int wet = 0, samples = 0;  // the search samples every 22 m; a finer grid may catch a pond's edge
+        for (float z = p.inner.z0; z <= p.inner.z1; z += 10)
+            for (float x = p.inner.x0; x <= p.inner.x1; x += 10) ++samples, wet += hf.naturalHeight(x, z, 6) < 3.0f ? 1 : 0;
+        CHECK(wet * 100 <= samples);
+        // the mask: spawn and plaza reachable, building interiors not, streets mostly
+        CHECK(p.reachable(p.spawn.x, p.spawn.y));
+        int plazaFree = 0, plazaCells = 0;  // most of the plaza (monument and stalls excepted)
+        for (float z = p.plaza.z0 + 1; z < p.plaza.z1; z += 2)
+            for (float x = p.plaza.x0 + 1; x < p.plaza.x1; x += 2) ++plazaCells, plazaFree += p.reachable(x, z) ? 1 : 0;
+        CHECK(plazaFree * 10 >= plazaCells * 8);
+        for (const game::CityBuilding& b : p.buildings) CHECK(!p.reachable(b.r.center().x, b.r.center().y));
+        const game::CityNav nav = game::cityNav(p);
+        int streetNodes = 0, reached = 0;
+        for (const game::CityNav::Node& n : nav.nodes) {
+            if (n.kind == game::CityNav::NodeKind::Door) continue;
+            ++streetNodes;
+            reached += p.reachable(n.pos.x, n.pos.y) ? 1 : 0;
+        }
+        CHECK(reached * 100 >= streetNodes * 95);
+        // spawn, respawns and enemy groups
+        hf.plateau = p.plateau;
+        // the undercity's lift stands in the district's pumping-station yard (as game.cpp places it), reachable
+        // from the streets, and the works are buried below the plateau
+        const game::CitySite site = game::cityDungeonSite(p);
+        const game::DungeonLayout dg = game::generateDungeon(hf, site.pos, seed ^ 0x5eedu, 0.0f, 0.0f);
+        CHECK(length(dg.portal - site.pos) < 0.01f);
+        CHECK(site.area.contains(dg.portal.x, dg.portal.y, 2.0f));
+        bool liftReachable = false;
+        for (int k = 0; k < 16; ++k) {
+            const float a = float(k) / 16.0f * 6.2831853f;
+            liftReachable = liftReachable || p.reachable(dg.portal.x + std::cos(a) * 3.5f, dg.portal.y + std::sin(a) * 3.5f);
+        }
+        CHECK(liftReachable);
+        CHECK(dg.roofY < p.groundY - 2.9f);
+        game::WorldSim sim(hf, seed, [](float, float, float, std::vector<Collider>&) {});
+        sim.setDungeon(&dg);
+        sim.setCity(&p);
+        sim.enemyGroupsTarget = 12;
+        const Vec2 at = sim.findSpawn(p.spawn.x, p.spawn.y);
+        CHECK(p.reachable(at.x, at.y) && !p.blocked(at.x, at.y, 1.0f));
+        sim.spawnPlayer("Test", at);
+        int enemies = 0;
+        for (const game::Actor& a : sim.actors()) {
+            if (a.faction != game::Faction::Draugr) continue;
+            ++enemies;
+            CHECK(!p.blocked(a.anim.pos.x, a.anim.pos.z, 0.38f));
+            CHECK(p.reachable(a.anim.pos.x, a.anim.pos.z));
+        }
+        CHECK(enemies >= 12 * 2);
+        for (int k = 0; k < 24; ++k) {  // respawn searches start 30 m off the corpse, anywhere in the district
+            const float a = float(k) * 0.9f, r = 20.0f + float(k) * 6.0f;
+            const Vec2 q = sim.findSpawn(p.spawn.x + std::cos(a) * r + 30, p.spawn.y + std::sin(a) * r + 30);
+            CHECK(p.reachable(q.x, q.y) && !p.blocked(q.x, q.y, 1.0f));
+        }
+    }
+}

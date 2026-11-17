@@ -173,21 +173,27 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, f
     local = {local.x0 - 2, liftLocal.y - 4, local.x1 + 2, local.z1 + 2};
 
     // ---------------------------------------------------------------- anchor: driest, gentlest lift site
-    Vec2 best = near;
+    // candidates are lift positions (minDist..maxDist from `near`); the layout's anchor is the lift minus liftLocal
+    Vec2 best = near - liftLocal;
     float bestScore = 1e9f;
     for (float r = minDist; r <= maxDist; r += 30)
         for (int k = 0; k < 24; ++k) {
             const float a = float(k) / 24.0f * 2 * PI + r * 0.01f;
             const Vec2 c{near.x + std::cos(a) * r, near.y + std::sin(a) * r};
             float lo = 1e9f, hi = -1e9f;
+            bool plateau = false;
             for (float z = -4; z <= 4; z += 2)
                 for (float x = -4; x <= 4; x += 2) {
-                    const float h = hf.height(c.x + liftLocal.x + x, c.y + liftLocal.y + z, 6);
+                    const float h = hf.height(c.x + x, c.y + z, 6);
                     lo = std::min(lo, h), hi = std::max(hi, h);
+                    plateau = plateau || hf.plateauMask(c.x + x, c.y + z) > 0.0f;
                 }
             if (lo < 2.5f) continue;  // no lift in a lake
+            // CITY: a searched site never lands in the district's streets; an exact site (r = 0, the city's own
+            // pumping-station yard) may stand on the plateau
+            if (plateau && r > 0) continue;
             const float score = (hi - lo) + r * 0.004f + std::max(0.0f, hf.forest(c.x, c.y) - 0.5f) * 4;
-            if (score < bestScore) bestScore = score, best = c;
+            if (score < bestScore) bestScore = score, best = c - liftLocal;
             if (r <= 0) break;  // one sample at the centre
         }
     auto W = [&](Rect r) { return Rect{r.x0 + best.x, r.z0 + best.y, r.x1 + best.x, r.z1 + best.y}; };

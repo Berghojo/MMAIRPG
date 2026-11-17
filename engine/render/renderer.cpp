@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "engine/render/shaders_mesh.hpp"
+#include "engine/render/shaders_city.hpp"  // CITY
 #include "engine/render/shaders_post.hpp"
 
 namespace mm {
@@ -169,7 +170,17 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     exposure_.upload(0, 0, gl::RED, gl::FLOAT, &unset);
 }
 
-size_t Renderer::materialBytes() const { return terrain_->materials().bytes + vegMaterials_.bytes + charMaterials_.bytes; }
+size_t Renderer::materialBytes() const {
+    return terrain_->materials().bytes + vegMaterials_.bytes + charMaterials_.bytes + cityMaterials_.bytes;
+}
+
+// CITY: static props of the steam city
+void Renderer::setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials) {
+    city_ = std::make_unique<StaticProps>(meshes_, std::move(types), instances);
+    cityMaterials_ = std::move(materials);
+    cityMain_ = std::make_unique<Shader>(shaders::cityVS(false), shaders::CITY_FS, "city");
+    cityShadow_ = std::make_unique<Shader>(shaders::cityVS(true), shaders::EMPTY_FS, "city-shadow");
+}
 
 Renderer::~Renderer() {
     const gl::GLuint vaos[] = {emptyVao_, dynVao_, particleVao_, waterVao_};
@@ -377,6 +388,12 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     ubo.focus = v4(focus, 0);
     const size_t uboOff = ring_->push(&ubo, sizeof(ubo));
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(uboOff), sizeof(FrameUbo));
+    {  // CITY: flat district ground, read by Heightfield::glsl() (terrain, grass, water, resolve)
+        const Heightfield::Plateau& pl = hf_.plateau;
+        const float plateau[8] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0};
+        gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
+                            sizeof(plateau));
+    }
 
     // dynamic instances grouped by mesh
     struct DynGpu {
@@ -463,6 +480,18 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         }
         vegetation_->cull(views, maxd, 1 + CASCADES, cam.eye);
     }
+    if (city_) {  // CITY
+        GpuScope g(timers_, "Stadt (Compute)");
+        Frustum views[1 + CASCADES];
+        float maxd[1 + CASCADES];
+        views[0] = cam.frustum;
+        maxd[0] = 1e9f;
+        for (int i = 0; i < CASCADES; ++i) {  // no distance cap: tall far casters reach into near cascades at a low sun
+            views[i + 1] = cascadeFrustum_[size_t(i)];
+            maxd[i + 1] = 1e9f;
+        }
+        city_->cull(views, maxd, 1 + CASCADES, cam.eye);
+    }
     if (settings.grass) {
         GpuScope g(timers_, "Gras (Compute)");
         grass_->generate(cam);
@@ -490,6 +519,10 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
             if (settings.vegetation && i < settings.vegetationShadowCascades) {
                 vegShadow_->use().setMat4("u_lightViewProj", lm);
                 vegetation_->draw(i + 1);
+            }
+            if (city_) {  // CITY
+                cityShadow_->use().setMat4("u_lightViewProj", lm);
+                city_->draw(i + 1);
             }
             dynShadow_->use().setMat4("u_lightViewProj", lm);
             drawDynamic(*dynShadow_, 0, hairCmd, dynTris);  // depth only
@@ -529,6 +562,13 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
         // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
         drawDynamic(*dynMain_, 0, dynCmds.size(), dynTris + hairTris);
+        if (city_) {  // CITY: buildings occlude most of the terrain and grass in the district
+            cityMaterials_.albedo.bind(16);
+            cityMaterials_.normal.bind(17);
+            cityMaterials_.aux.bind(18);
+            cityMain_->use();
+            city_->draw(0);
+        }
         terrain_->drawMain(*ring_, camAlt);
         gl::Disable(gl::CULL_FACE);
         if (settings.vegetation) {

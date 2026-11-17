@@ -20,5 +20,7 @@ std::vector<VegetationMeshes> buildVegetationMeshes(uint32_t seed);
 std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf);
 /** Same, with nothing growing inside `keepClear` (e.g. the dungeon footprint plus a margin). */
 std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf, Rect keepClear);
+/** CITY: same with several clear rectangles. */
+std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf, std::vector<Rect> keepClear);
 
 }  // namespace game

@@ -14,6 +14,7 @@
 #include "engine/render/material_arrays.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/vegetation.hpp"
+#include "engine/render/static_props.hpp"  // CITY
 #include "engine/terrain/terrain_renderer.hpp"
 
 namespace mm {
@@ -132,6 +133,9 @@ public:
     void invalidateShadows() { forceCascades_ = true; }
     /** Skin detail array sampled by skin with a detailLayer: per body layer rgb = albedo multiplier x0.5,
      * a = eyebrows; the shared last layer holds eyelash strands (a) and the lip mask (r). */
+    // CITY: instanced city modules (static_props) with their material arrays (texture units 16-18)
+    void setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials);
+    StaticProps* city() { return city_.get(); }
     void setSkinDetail(GpuTexture t, int layers) {
         skinDetail_ = std::move(t);
         skinLayers_ = layers;
@@ -166,6 +170,9 @@ private:
     MeshPool& meshes_;
     std::unique_ptr<TerrainRenderer> terrain_;
     std::unique_ptr<VegetationSystem> vegetation_;
+    std::unique_ptr<StaticProps> city_;               // CITY
+    MaterialArrays cityMaterials_;                    // CITY
+    std::unique_ptr<Shader> cityMain_, cityShadow_;   // CITY
     std::unique_ptr<GrassSystem> grass_;
     std::unique_ptr<Atmosphere> atmosphere_;
     std::unique_ptr<RingBuffer> ring_;

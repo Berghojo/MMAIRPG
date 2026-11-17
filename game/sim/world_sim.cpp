@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/city.hpp"
+
 namespace game {
 using namespace mm;
 
@@ -24,13 +26,20 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             const float a = float(k) / 16.0f * 2 * PI;
             const float px = x + std::cos(a) * float(r), pz = z + std::sin(a) * float(r);
             const float h = hf_.height(px, pz);
-            if (h < 4 || h > 60) continue;
+            if (h < 4 || h > (city_ ? std::max(60.0f, city_->groundY + 4.0f) : 60.0f)) continue;  // CITY: plateau may lie higher
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
-            if (dungeon_ && dungeon_->bounds.contains(px, pz, -6.0f)) continue;
+            if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
+            if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // CITY: no sealed courtyards
             return {px, pz};
         }
     return {x, z};
+}
+
+bool WorldSim::walkable(const Actor& a, float x, float z) const {
+    if (!canStand(a, x, z)) return false;
+    if (dungeon_ && run_.active && a.instance) return true;  // in the works, below the district
+    return !(city_ && city_->blocked(x, z, ACTOR_RADIUS));
 }
 
 void WorldSim::spawnPlayer(const std::string& name, Vec2 at) {
@@ -60,7 +69,13 @@ void WorldSim::spawnGroup() {
             const int kind = rng_.intRange(0, 3);
             e.name = STREET_NAMES[kind];
             e.maxHp = e.hp = 50.0f + 18.0f * float(kind);
-            e.home = {c.x + float(rng_.range(-4, 4)), c.y + float(rng_.range(-4, 4))};
+            e.home = c;
+            for (int k = 0; k < 12; ++k) {  // CITY: re-roll members that would stand in a building or a sealed yard
+                const Vec2 q{c.x + float(rng_.range(-4, 4)), c.y + float(rng_.range(-4, 4))};
+                if (city_ && (city_->blocked(q.x, q.y, ACTOR_RADIUS + 0.2f) || !city_->reachable(q.x, q.y))) continue;
+                e.home = q;
+                break;
+            }
             e.anim.pos = {e.home.x, ground_.height(e.home.x, e.home.y), e.home.y};
             e.anim.yaw = float(rng_.range(0, 2 * PI));
             e.anim.scale = 0.97f + 0.08f * float(kind) / 3.0f;
@@ -86,9 +101,9 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
         s.velocity = {0, 0};
     }
     // walls: slide along them (try each axis on its own)
-    if (!canStand(a, s.pos.x + step.x, s.pos.z + step.y)) {
-        if (canStand(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
-        else if (canStand(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
+    if (!walkable(a, s.pos.x + step.x, s.pos.z + step.y)) {
+        if (walkable(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
+        else if (walkable(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
         else step = {0, 0}, s.velocity = {0, 0};
     }
     s.pos.x += step.x;
@@ -97,6 +112,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // buried props
+    else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // CITY: surface only, the works run beneath it
     const Vec3 beforePush = s.pos;
     for (const Collider& c : scratch_) {
         const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
@@ -106,7 +122,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
             s.pos.z += d.y / dist * (minD - dist);
         }
     }
-    if (!canStand(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
+    if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
     s.pos.y = ground_.height(s.pos.x, s.pos.z);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled
@@ -397,8 +413,8 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             const float dist = length(d), minD = ACTOR_RADIUS * (a.anim.scale + b.anim.scale);
             if (dist < minD && dist > 1e-4f) {
                 const Vec2 push = d * ((minD - dist) * 0.5f / dist);
-                if (canStand(a, a.anim.pos.x - push.x, a.anim.pos.z - push.y)) a.anim.pos.x -= push.x, a.anim.pos.z -= push.y;
-                if (canStand(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
+                if (walkable(a, a.anim.pos.x - push.x, a.anim.pos.z - push.y)) a.anim.pos.x -= push.x, a.anim.pos.z -= push.y;
+                if (walkable(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
             }
         }
     // remove long-dead or far-away enemies, keep the open-world population up

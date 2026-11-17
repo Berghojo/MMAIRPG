@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "engine/core/math.hpp"
+#include "game/content/buildings.hpp"  // CITY
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
@@ -27,6 +28,10 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
     hf_.seed = opts_.seed;
+    // ---- CITY: plan the district first, its plateau flattens the terrain everything else stands on
+    city_ = planCity(hf_, opts_.seed ^ 0xc17du, {0, 0});
+    hf_.plateau = city_.plateau;
+    // ---- /CITY
 
     // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
@@ -56,16 +61,48 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         types.push_back(t);
     }
     buildCharacterModels();
+    // ---- CITY: building kit into the shared mesh pool, textures, instances
+    std::vector<StaticPropType> cityTypes;
+    std::vector<StaticInstance> cityInst;
+    MaterialArrays cityTex;
+    {
+        const auto tc = clock::now();
+        const std::vector<KitPiece> kit = buildCityKit();
+        for (const KitPiece& k : kit) {
+            StaticPropType t;
+            for (int l = 0; l < 3; ++l) {
+                if (l > 0 && k.lodDistance[l - 1] >= 1e8f) break;  // never selected: keep it out of the pool
+                if (!k.lod[size_t(l)].indices.empty()) t.lod[l] = meshes_->add(k.lod[size_t(l)]);
+            }
+            t.lodDistance[0] = k.lodDistance[0], t.lodDistance[1] = k.lodDistance[1];
+            t.maxDistance = k.maxDistance;
+            t.castsShadow = k.castsShadow;
+            cityTypes.push_back(t);
+        }
+        cityInst = cityInstances(city_);
+        std::string err = "kein Asset-Verzeichnis";
+        if (opts_.assetDir.empty() || !loadMaterialArrays(opts_.assetDir, "city", CITY_LAYERS, skipMips, cityTex, err)) {
+            std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", err.c_str());
+            cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
+        }
+        std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
+                    city_.lights.size(), std::chrono::duration<double, std::milli>(clock::now() - tc).count());
+    }
+    // ---- /CITY
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
-    // ---- undercity: the pump works buried a few hundred metres from the spawn, baked into merged meshes
-    dungeon_ = generateDungeon(hf_, {0, 0}, opts_.seed ^ 0x5eedu);
+    // ---- undercity: the pump works buried below the district, baked into merged meshes. CITY: the lift
+    // headframe stands in the city's pumping-station yard (exact site, no search: minDist = maxDist = 0)
+    dungeon_ = generateDungeon(hf_, cityDungeonSite(city_).pos, opts_.seed ^ 0x5eedu, 0.0f, 0.0f);
     buildDungeonView();
     // ---- end undercity
     meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
-    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types, placementRules(hf_, clear));
+    const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
+    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types,
+                                           placementRules(hf_, std::vector<Rect>{clear, cityClear}));
+    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // CITY
     {  // photo-sourced skin detail of the MakeHuman bodies (optional: plain skin without it)
         GpuTexture skin;
         int layers = 0;
@@ -99,7 +136,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         renderer_->vegetation().colliders(x, z, r, out);
     });
     sim_->setDungeon(&dungeon_);
-    const Vec2 spawn = sim_->findSpawn(0, 0);
+    sim_->setCity(&city_);                                           // CITY
+    const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // CITY: on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn);
@@ -185,6 +223,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camYaw_ = yawDeg * PI / 180;
     camPitch_ = pitchDeg * PI / 180;
     camDist_ = camDistSmooth_ = distance;
+    camDistMax_ = std::max(10.0f, distance);  // CITY: overview shots from far away
 }
 
 void Game::update(float dt) {
@@ -224,7 +263,7 @@ void Game::update(float dt) {
     }
     if (in.isDown(GLFW_KEY_LEFT)) camYaw_ += dt * 2;
     if (in.isDown(GLFW_KEY_RIGHT)) camYaw_ -= dt * 2;
-    camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, 10.0f);
+    camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
 
     // camera-relative movement
     const Vec2 fwd{-std::sin(camYaw_), -std::cos(camYaw_)};
@@ -379,7 +418,10 @@ void Game::updateCamera(float dt) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
         // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
         const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
-        if (wall || ground.height(q.x, q.z) + 0.35f > q.y) {
+        // CITY: stay out of buildings and the city wall; the margin keeps the near plane off facades
+        const float top = inside ? 0.0f : city_.blockedTop(q.x, q.z, 0.3f);
+        const bool inHouse = top > 0 && q.y < city_.groundY + top;
+        if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
             dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
             break;
         }

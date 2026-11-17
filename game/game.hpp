@@ -12,6 +12,7 @@
 #include "engine/render/renderer.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/city.hpp"  // CITY
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -97,6 +98,8 @@ private:
     std::array<Look, size_t(Archetype::Count)> looks_;
     std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     DungeonLayout dungeon_;
+    CityPlan city_;  // CITY: the steam city district around the spawn
+    float camDistMax_ = 10.0f;  // CITY: raised by --camera for overview shots
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;

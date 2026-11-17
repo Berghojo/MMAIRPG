@@ -1,11 +1,11 @@
-// mm_texbake: offline material baker. Synthesises every terrain, vegetation and character material at high
+// mm_texbake: offline material baker. Synthesises every terrain, vegetation, character and city material at high
 // resolution, builds mip chains and block-compresses them into DDS texture arrays that the client
 // loads directly (no generation at startup, ~2.7x less GPU memory and bandwidth than RGBA8).
 //
 //   mm_texbake --out <dir> [--size 1024] [--seed 1337] [--preview]
 //
 // --preview additionally writes <dir>/preview/<material>_{albedo,normal,aux}.png of the top level;
-// --set terrain|vegetation|character bakes only that set (quick iteration on recipes).
+// --set terrain|vegetation|character|city bakes only that set (quick iteration on recipes).
 //
 //   mm_texbake --rgba <in.rgba> --dds <out.dds>
 //
@@ -153,7 +153,8 @@ int main(int argc, char** argv) {
     std::printf("mm_texbake: %s (%u Threads)\n", out.c_str(), jobs.workerCount());
     const std::pair<const char*, std::vector<mm::MaterialSpec>> sets[] = {{"terrain", game::terrainMaterialSpecs(seed)},
                                                                            {"vegetation", game::vegetationMaterialSpecs(seed)},
-                                                                           {"character", game::characterMaterialSpecs(seed)}};
+                                                                           {"character", game::characterMaterialSpecs(seed)},
+                                                                           {"city", game::cityMaterialSpecs(seed)}};
     bool ok = true;
     for (const auto& [name, specs] : sets)
         if (only.empty() || only == name) ok = ok && bakeSet(jobs, out, name, specs, size, preview);

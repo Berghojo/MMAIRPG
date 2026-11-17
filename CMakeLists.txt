@@ -43,7 +43,7 @@ target_link_libraries(mm_core PUBLIC Threads::Threads)
 target_compile_options(mm_core PRIVATE ${MM_WARNINGS})
 
 # Material recipes (no GPU). Separate so that only material changes re-run the texture bake.
-add_library(mm_materials STATIC game/content/materials.cpp)
+add_library(mm_materials STATIC game/content/materials.cpp game/content/materials_city.cpp)
 target_link_libraries(mm_materials PUBLIC mm_core)
 target_compile_options(mm_materials PRIVATE ${MM_WARNINGS})
 
@@ -62,6 +62,8 @@ add_library(mm_game_logic STATIC
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
   game/content/world_rules.cpp
+  game/content/city.cpp
+  game/content/buildings.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
@@ -98,6 +100,7 @@ if(MM_BUILD_CLIENT)
     engine/render/material_arrays.cpp
     engine/render/atmosphere.cpp
     engine/render/vegetation.cpp
+    engine/render/static_props.cpp
     engine/render/grass.cpp
     engine/render/renderer.cpp
     engine/terrain/terrain_renderer.cpp
@@ -117,7 +120,7 @@ if(MM_BUILD_CLIENT)
   set(MM_TEX_SIZE 1024 CACHE STRING "Resolution of baked material textures (power of two)")
   set(MM_TEX_DIR ${CMAKE_BINARY_DIR}/assets/textures)
   set(MM_TEX_FILES)
-  foreach(set terrain vegetation character)
+  foreach(set terrain vegetation character city)
     foreach(part albedo normal aux)
       list(APPEND MM_TEX_FILES ${MM_TEX_DIR}/${set}_${part}.dds)
     endforeach()

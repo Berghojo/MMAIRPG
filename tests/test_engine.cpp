@@ -103,6 +103,38 @@ TEST("Heightfield: deterministisch, stetig, abwechslungsreich") {
     CHECK(f >= 0 && f <= 1);
 }
 
+TEST("Heightfield: Plateau ist innen flach, aussen unveraendert, stetig am Rand") {
+    Heightfield a, b;
+    a.seed = b.seed = 7;
+    b.plateau = {-50, -40, 60, 30, 12.5f, 40};
+    for (int i = 0; i < 400; ++i) {
+        const float x = float(i % 20) * 5.4f - 49.0f, z = float(i / 20) * 3.4f - 39.0f;
+        CHECK_EQ(b.height(x, z), 12.5f);
+        CHECK_EQ(b.height(x, z, 5), 12.5f);
+        CHECK_EQ(b.naturalHeight(x, z), a.height(x, z));
+    }
+    CHECK_EQ(b.height(150, 0), a.height(150, 0));  // beyond the blend zone
+    CHECK_EQ(b.forest(150, 0), a.forest(150, 0));
+    CHECK_EQ(b.forest(0, 0), 0.0f);                  // no forest in the district
+    for (float x = 55; x < 110; x += 0.25f) CHECK(std::abs(b.height(x + 0.25f, 0) - b.height(x, 0)) < 0.6f);
+}
+
+TEST("Heightfield: GLSL-Hoehe mischt das Plateau wie die C++-Version") {
+    // invariant 1 (CPU and GPU height bit-for-bit): the GPU path must blend the same mask into the same
+    // natural height, read from the uniform block the renderer fills at PLATEAU_UBO
+    const std::string& g = Heightfield::glsl();
+    CHECK(g.find("layout(std140, binding = " + std::to_string(Heightfield::PLATEAU_UBO) + ") uniform Plateau") != std::string::npos);
+    CHECK(g.find("return 1.0 - smoothstep(0.0, u_plateauParam.y, sqrt(dx * dx + dz * dz));") != std::string::npos);
+    CHECK(g.find("return h * (1.0 - m) + u_plateauParam.x * m;") != std::string::npos);
+    CHECK(g.find("float keep = 1.0 - m * m * (3.0 - 2.0 * m);") != std::string::npos);
+    // and the mask itself: 1 inside, smoothstep over `blend` outside, 0 beyond
+    Heightfield b;
+    b.plateau = {-50, -40, 60, 30, 12.5f, 40};
+    CHECK_EQ(b.plateauMask(0, 0), 1.0f);
+    CHECK_NEAR(b.plateauMask(80, 0), 0.5, 1e-6);  // halfway through the blend
+    CHECK_EQ(b.plateauMask(100.5f, 0), 0.0f);
+}
+
 TEST("Two-Bone-IK erreicht erreichbare Ziele exakt") {
     const float l1 = 0.44f, l2 = 0.43f;
     for (Vec2 t : {Vec2{0.1f, 0.7f}, Vec2{-0.2f, 0.6f}, Vec2{0.3f, 0.5f}, Vec2{0.0f, 0.86f}}) {

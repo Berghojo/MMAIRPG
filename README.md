@@ -139,6 +139,29 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 - Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Blocken,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
+## Dampfstadt
+
+Der Startbereich ist ein ummauerter Steampunk-Bezirk (Dampf statt Strom), 300 x 300 m um den Spawn:
+Ziegel- und Eisen-Mietshäuser (3–8 Geschosse, Mansard-, Sattel- und Flachdächer, Messingkuppeln),
+Fabrikhallen mit Sheddächern und Schloten, Kopfsteinpflaster mit Straßenbahnschienen, Bürgersteige,
+Gaslaternen, Dampfgullis, Rohrbrücken, Ladenschilder, ein Marktplatz mit Zahnrad-Denkmal und
+Marktständen, Stadtmauer mit Tortürmen; draußen Schlackehalden und tote Bäume.
+
+- **Plan** (`game/content/city.*`, ohne GPU, deterministisch): Bauplatzsuche, Straßenraster
+  (Ring, Alleen, Straßen, Gassen), Blöcke, Parzellen, Gebäude, Möblierung, Kollision, Spawn,
+  Lichter (`CityLight`), Dampfquellen (`CitySteam`), Bauplatz der Unterstadt (`cityDungeonSite`) und
+  ein Wegenetz mit Interessenpunkten für NPCs (`CityNav`). Das Gelände wird per Plateau in der
+  Höhenfunktion (C++ und GLSL) auf Straßenniveau eingeebnet; Wald, Felsen und Gras bleiben draußen.
+- **Baukasten** (`game/content/buildings.*`): Fassadenfelder, Gesimse, Dächer, Kuppeln, Möbel als
+  instanzierbare Module mit bis zu drei LOD-Stufen in echten Maßen (Geschoss 3,5 m, Pflaster ~12 cm).
+  Ferne Fassaden sind ein einziges Quad, dessen Fenster der Shader zeichnet.
+- **Rendering** (`engine/render/static_props.*`, `shaders_city.hpp`): ~13 000 Instanzen, ein
+  Compute-Pass cullt gegen Kamera und alle Kaskaden und wählt die LOD-Stufe, dann ein
+  `glMultiDrawElementsIndirect` pro Ansicht – pro Frame keine CPU-Arbeit pro Instanz. Weltprojizierte
+  UVs (Module dürfen gestreckt werden), Ruß, aufsteigende Nässe, nasse Straßen, leuchtende Fenster und
+  Laternen ab der Dämmerung. Materialien (Ziegel, Pflaster, Nieteisen, Messing/Grünspan, Schiefer,
+  Rußglas, Bretter, Stein) backt `mm_texbake` als Satz `city`.
+
 ## Code-Struktur
 
 ```
@@ -162,6 +185,7 @@ Frühere Stände (2D-Tiles, Voxel-3D) liegen in der Git-Historie.
 - Fotorealistische Material-Rezepte (Streu-/Schichtaufbau statt Rauschen), Fantasy-Materialien.
 - Wald auf schwachen GPUs: Overdraw der Alpha-Test-Karten (Depth-Prepass oder Impostoren).
 - Charakter-Editor (Spezies, Körper, Gesicht, Farben, Kleidung, Prothesen; Orbit-Kamera, Werte-Panel).
-- Prothesen-Werte in der Simulation, Dampfstadt statt Naturwelt, Industrie-Unterstadt als Dungeon.
+- Prothesen-Werte in der Simulation, Industrie-Unterstadt als Dungeon unter der Dampfstadt.
+- Dampfstadt: Gaslicht als Punktlichter, Dampfpartikel, NPCs auf `CityNav`, Innenräume, POM für Pflaster.
 - Hi-Z-Occlusion-Culling, Impostoren für ferne Bäume.
 - Netzwerk-Transport + Server auf Basis von `game/sim` (läuft bereits ohne GPU).
