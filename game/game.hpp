@@ -13,6 +13,7 @@
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/city.hpp"  // CITY
+#include "game/sim/npc.hpp"      // NPC
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -26,7 +27,10 @@ struct GameOptions {
     /** Drop this many of the largest texture mips (each halves resolution and memory); -1 = from the preset. */
     int textureSkipMips = -1;
     mm::Quality quality = mm::Quality::High;
+    int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
 };
+
+class Crowd;  // NPC
 
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
 class Game {
@@ -51,6 +55,11 @@ public:
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
+    // ---- NPC: townsfolk
+    NpcSim* npcs() { return npcs_.get(); }
+    /** Headless demo: a hostile appears on the plaza; guards engage, civilians flee. */
+    void townFight();
+    // ---- /NPC
 
 private:
     struct Part {
@@ -127,6 +136,13 @@ private:
     bool debugCombat_ = false;
     int showcase_ = -1;
     int frame_ = 0;
+    // ---- NPC
+    void updateNpcs(float dt);
+    std::unique_ptr<NpcSim> npcs_;
+    std::unique_ptr<Crowd> crowd_;
+    bool npcsPopulated_ = false;
+    int townFight_ = 0;
+    // ---- /NPC
 };
 
 }  // namespace game

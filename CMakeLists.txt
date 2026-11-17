@@ -57,6 +57,7 @@ add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
   game/content/characters.cpp
+  game/content/model_cache.cpp
   game/content/humanbody.cpp
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
@@ -114,7 +115,7 @@ if(MM_BUILD_CLIENT)
   endif()
   target_compile_options(mm_gfx PRIVATE ${MM_WARNINGS})
 
-  add_executable(mmairpg game/main.cpp game/game.cpp)
+  add_executable(mmairpg game/main.cpp game/game.cpp game/crowd.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 

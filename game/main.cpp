@@ -59,7 +59,8 @@ void usage() {
         "  --time <stunden>          Tageszeit 0..24\n"
         "  --camera <yaw>,<pitch>,<abstand>\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
-        "  --simulate <combat|dungeon|boss>  Kampfdemo / Instanz starten / Bosskampf\n"
+        "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|0..6>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss)\n"
         "  --no-hud");
 }
@@ -92,6 +93,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--showcase") {
             const std::string v = val();
             a.showcase = v == "all" ? 7 : std::atoi(v.c_str());
@@ -135,6 +137,7 @@ int main(int argc, char** argv) {
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
         if (args.simulate == "combat") game.debugCombat(true);
+        if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);
         if (args.simulate == "dungeon" || args.simulate == "boss") game.startDungeon(args.simulate == "boss");
 

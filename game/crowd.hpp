@@ -1,0 +1,100 @@
+#pragma once
+// Client view of the townsfolk (NpcSim): shared cached models (~32 variants, recoloured per NPC),
+// skinning with animation LOD (full rate near, every 2nd/4th frame further away, frozen or culled
+// off-screen), porters' crates, and the speech lines above heads.
+#include <array>
+#include <string>
+#include <vector>
+
+#include "engine/anim/skeleton.hpp"
+#include "engine/core/jobs.hpp"
+#include "engine/gfx/font.hpp"
+#include "engine/gfx/sprite_batch.hpp"
+#include "engine/render/camera.hpp"
+#include "engine/render/renderer.hpp"
+#include "game/content/model_cache.hpp"
+#include "game/sim/npc.hpp"
+#include "game/sim/world_sim.hpp"
+
+namespace game {
+
+class Crowd {
+public:
+    Crowd(mm::JobSystem& jobs, mm::MeshPool& meshes);
+
+    /** Builds (once) and uploads every role's model variants; cheap on later calls. */
+    void prepare(const NpcSim& sim);
+    /** Collects the barks of the last sim update and ages the shown ones. */
+    void update(const NpcSim& sim, float dt);
+
+    struct Stats {
+        int drawn = 0, evaluated = 0, frozen = 0, culled = 0, instances = 0;
+        double ms = 0;
+    };
+    /** Appends the visible NPCs to `out` (skinning palettes into `bones`). `crate` = unit box mesh. */
+    void draw(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float lodScale, std::vector<mm::Mat4>& bones,
+              std::vector<mm::DynamicInstance>& out, mm::MeshHandle crate);
+    /** Speech lines over the speakers' heads (call inside the HUD's sprite batch). */
+    void drawBarks(const NpcSim& sim, const mm::Camera& cam, const mm::PixelFont& font, mm::SpriteBatch& batch, float scale) const;
+    const Stats& stats() const { return stats_; }
+    /** CPU time of the NPC sim tick (measured by the caller) and of draw(), smoothed like the profiler. */
+    void noteSimMs(double ms) { simMs_ = simMs_ * 0.9 + ms * 0.1; }
+    double simMs() const { return simMs_; }
+    double drawMs() const { return drawMs_; }
+    double buildMs() const { return cache_.buildMs(); }
+    size_t models() const { return cache_.size(); }
+
+    // animation LOD (metres from the camera)
+    float fullRate = 20, halfRate = 50, maxDistance = 130;
+
+private:
+    using Look = std::array<SlotMaterial, SLOT_COUNT>;
+    struct Part {
+        int bone;
+        mm::MeshHandle mesh;
+        mm::Mat4 local;
+        int slot;
+    };
+    struct Model {
+        std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
+        std::vector<Part> rigid;
+        mm::Skeleton skel;
+        std::vector<mm::Mat4> inverseBind;
+        float height = 1;
+    };
+    struct View {  // per NPC (index into NpcSim::npcs())
+        int model = -1;
+        Look look{};
+        float scale = 1;
+        std::vector<mm::Mat4> local;  // model-space skinning palette (world without the root) of the last evaluation
+        std::vector<mm::Mat4> bonesLocal;  // model-space bone world matrices (rigid parts)
+        int evaluatedFrame = -1000;
+    };
+    struct Draw {
+        int npc;
+        mm::Vec3 pos;
+        mm::Mat4 root;
+        int boneBase;
+        bool evaluate;
+        int lod;
+    };
+    struct Shown {
+        int npc;
+        std::string text;
+        float age, duration;
+    };
+
+    mm::JobSystem& jobs_;
+    mm::MeshPool& meshes_;
+    ModelCache cache_;
+    std::vector<Model> models_;
+    std::vector<View> views_;
+    std::vector<Draw> draws_;
+    std::vector<Shown> shown_;
+    Stats stats_;
+    int frame_ = 0;
+    float time_ = 0;
+    double simMs_ = 0, drawMs_ = 0;
+};
+
+}  // namespace game

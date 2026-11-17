@@ -11,6 +11,7 @@
 
 #include "engine/core/vecmath.hpp"
 #include "engine/render/vegetation.hpp"  // mm::Collider
+#include "game/content/appearance.hpp"
 #include "game/content/city.hpp"
 #include "game/sim/nav.hpp"
 
@@ -103,6 +104,20 @@ struct NpcBark {
     float duration = 3;
     NpcTrigger trigger = NpcTrigger::Greet;
 };
+
+// ------------------------------------------------------------------ looks
+
+/** Number of mesh variants per role (the crowd shares ~32 built models, see model_cache.hpp). */
+int npcLookVariants(NpcRole r);
+/** Mesh-defining appearance of variant `v` of a role: sliders, species, outfit; colours zero. */
+Appearance npcVariantLook(NpcRole r, int v);
+/** The variant an NPC wears (stable in its seed). */
+inline int npcVariantOf(NpcRole r, uint32_t seed) { return int((seed >> 8) % uint32_t(npcLookVariants(r))); }
+/** Full look of one NPC: its variant recoloured from the seed (colours never change the mesh).
+ * Guards and lamplighters keep their uniform colours. */
+Appearance npcLook(NpcRole r, uint32_t seed);
+/** Extra render scale on top of Appearance::heightScale() (urchins are children). */
+inline float npcBodyScale(NpcRole r) { return r == NpcRole::Urchin ? 0.8f : 1.0f; }
 
 // ------------------------------------------------------------------ dialogue hook
 

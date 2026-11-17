@@ -68,6 +68,102 @@ const Lines LINES[] = {
 };
 }  // namespace
 
+// ------------------------------------------------------------------ looks
+
+int npcLookVariants(NpcRole r) {
+    static constexpr int N[] = {8, 4, 1, 4, 2, 6, 3, 4};  // 32 models in all
+    return N[size_t(r) < std::size(N) ? size_t(r) : 0];
+}
+
+Appearance npcVariantLook(NpcRole r, int v) {
+    using SC = StyleCategory;
+    v = std::clamp(v, 0, npcLookVariants(r) - 1);
+    Species sp = Species::Human;
+    if (r == NpcRole::Porter) sp = Species::Automaton;
+    if ((r == NpcRole::Worker && v == 7) || (r == NpcRole::Loiterer && v == 5) || (r == NpcRole::Urchin && v == 2) ||
+        (r == NpcRole::Beggar && v == 1))
+        sp = Species::Ratfolk;
+    Appearance a = randomAppearance(sp, 0x6e7063u + uint32_t(r) * 131u + uint32_t(v) * 7919u);
+    Rng rng(uint32_t(r) * 977u + uint32_t(v) * 61u + 5u);
+    auto st = [&](SC c, int x) { a.styles[size_t(c)] = uint8_t(x); };
+    auto pick = [&](SC c, std::initializer_list<int> o) { st(c, *(o.begin() + rng.nextU32() % o.size())); };
+    if (sp == Species::Human) a.set(SL_BUILD, v % 2 ? 0.86f + float(rng.range(0, 0.1)) : 0.04f + float(rng.range(0, 0.12)));
+    st(SC::Weapon, 0), st(SC::Offhand, 0), st(SC::Shoulders, 0), st(SC::Back, 0);
+    a.prosthetics.fill(0);
+    switch (r) {
+        case NpcRole::Worker:  // factory hands: aprons, rolled shirts, caps and goggles
+            st(SC::Torso, std::array{1, 5, 4, 2, 5, 1, 4, 2}[size_t(v)]);
+            st(SC::Headwear, std::array{4, 1, 0, 4, 3, 0, 1, 4}[size_t(v)]);
+            st(SC::Legwear, int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::WorkBoots));
+            pick(SC::Handwear, {0, 1});
+            if (v == 3) a.prosthetics[P_ARM_R] = 2;
+            if (v == 6) st(SC::Back, int(Back::Boiler));
+            break;
+        case NpcRole::Vendor:
+            st(SC::Torso, std::array{5, 2, 5, 9}[size_t(v)]);
+            st(SC::Headwear, std::array{4, 3, 0, 0}[size_t(v)]);
+            st(SC::Legwear, v % 2 ? int(Legwear::Skirt) : int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::Boots));
+            st(SC::Back, v == 2 ? int(Back::Scarf) : 0);
+            break;
+        case NpcRole::Lamplighter:  // long coat, top hat, the lantern staff
+            a.set(SL_BUILD, 0.08f), a.set(SL_AGE, 0.75f), a.set(SL_HEIGHT, 0.7f);
+            st(SC::Torso, int(Torso::Greatcoat)), st(SC::Headwear, int(Headwear::TopHat)), st(SC::Legwear, int(Legwear::Trousers));
+            st(SC::Footwear, int(Footwear::Boots)), st(SC::Handwear, int(Handwear::Gloves)), st(SC::Weapon, int(Weapon::LanternStaff));
+            st(SC::FacialHair, int(FacialHair::MuttonChops));
+            break;
+        case NpcRole::Guard:  // the city watch in steam armour
+            a.set(SL_MUSCLE, 0.65f), a.set(SL_SHOULDERS, 0.62f);
+            st(SC::Torso, int(Torso::Plated)), st(SC::Headwear, int(Headwear::IronHelm)), st(SC::Legwear, int(Legwear::Trousers));
+            st(SC::Footwear, int(Footwear::HighBoots)), st(SC::Handwear, int(Handwear::Gauntlets));
+            st(SC::Shoulders, v < 2 ? int(Shoulders::Pauldrons) : int(Shoulders::Pauldron)), st(SC::Weapon, int(Weapon::Sabre));
+            st(SC::Back, v == 3 ? int(Back::Boiler) : 0);
+            break;
+        case NpcRole::Beggar:
+            a.set(SL_AGE, 0.85f), a.set(SL_WEIGHT, 0.15f);
+            st(SC::Torso, int(Torso::Rags)), st(SC::Headwear, v ? 0 : int(Headwear::Hood)), st(SC::Legwear, int(Legwear::Trousers));
+            st(SC::Footwear, 0), st(SC::Handwear, 0), st(SC::Back, int(Back::Scarf));
+            break;
+        case NpcRole::Loiterer:  // townsfolk in their better clothes
+            st(SC::Torso, std::array{3, 9, 2, 4, 7, 3}[size_t(v)]);
+            st(SC::Headwear, std::array{2, 0, 3, 1, 0, 0}[size_t(v)]);
+            st(SC::Legwear, std::array{1, 3, 2, 1, 1, 4}[size_t(v)]);
+            pick(SC::Footwear, {1, 3}), pick(SC::Handwear, {0, 1});
+            if (v == 1) st(SC::Shoulders, int(Shoulders::Mantle));
+            if (v == 4) a.prosthetics[P_EYES] = 1;
+            break;
+        case NpcRole::Urchin:
+            a.set(SL_AGE, 0.0f), a.set(SL_HEIGHT, 0.0f), a.set(SL_MUSCLE, 0.25f), a.set(SL_HEAD, 0.75f);
+            st(SC::Torso, v == 1 ? int(Torso::Rags) : int(Torso::Shirt)), st(SC::Headwear, v == 0 ? int(Headwear::FlatCap) : 0);
+            st(SC::Legwear, int(Legwear::Breeches)), st(SC::Footwear, v == 1 ? 0 : int(Footwear::Boots)), st(SC::Handwear, 0);
+            st(SC::FacialHair, 0);
+            break;
+        case NpcRole::Porter:  // automaton porters: bare chassis, a boiler, a few work arms
+            st(SC::Torso, 0), st(SC::Legwear, 0), st(SC::Footwear, 0), st(SC::Handwear, 0);
+            st(SC::Headwear, v == 2 ? int(Headwear::FlatCap) : 0), st(SC::Back, v % 2 ? int(Back::Boiler) : 0);
+            if (v == 1) a.prosthetics[P_ARM_L] = 1;
+            if (v == 3) a.prosthetics[P_ARM_R] = 2;
+            break;
+        default: break;
+    }
+    if (a.styles[size_t(SC::FacialHair)] && (a.s(SL_BUILD) > 0.5f || sp != Species::Human)) st(SC::FacialHair, 0);
+    a.colours.fill(0);
+    a.sanitize();
+    a.colours.fill(0);
+    return a;
+}
+
+Appearance npcLook(NpcRole r, uint32_t seed) {
+    Appearance a = npcVariantLook(r, npcVariantOf(r, seed));
+    Rng rng(seed * 2246822519u + 77u);
+    for (int c = 0; c < C_COUNT; ++c) a.colours[size_t(c)] = uint8_t(rng.nextU32() % uint32_t(paletteSize(ColourSlot(c), a.species)));
+    auto col = [&](ColourSlot c, int v) { a.colours[c] = uint8_t(std::min(v, paletteSize(c, a.species) - 1)); };
+    if (r == NpcRole::Guard) col(C_CLOTH, 3), col(C_CLOTH2, 1), col(C_LEATHER, 0), col(C_METAL, 1), col(C_TRIM, 0), col(C_GLOW, 3);
+    if (r == NpcRole::Lamplighter) col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_METAL, 2), col(C_GLOW, 0);
+    if (r == NpcRole::Beggar) col(C_CLOTH, 7), col(C_CLOTH2, 10);
+    col(C_LIPS, 0);
+    return a;
+}
+
 const char* npcRoleName(NpcRole r) {
     static constexpr const char* N[] = {"ARBEITER", "HAENDLER", "LATERNENANZUENDER", "STADTWACHE", "BETTLER", "FLANEUR", "GASSENKIND", "TRAEGERAUTOMAT"};
     return r < NpcRole::Count ? N[int(r)] : "?";

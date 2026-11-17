@@ -20,7 +20,9 @@ float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
 void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
     const HumanoidRig& r = humanoidRig();
-    p = Pose(r.skel.size());
+    p.rotation.assign(r.skel.size(), Quat{});  // reuses the caller's storage (no per-frame allocation)
+    p.rootOffset = {};
+    const float invScale = 1.0f / std::max(0.3f, s.scale);  // the pose is scaled with the root: plant feet in world metres
     const float seedPh = float(s.seed % 1000) * 0.00628f;
     const float speed = s.speed;
     const float moveK = smooth(0.08f, 0.6f, speed);
@@ -31,7 +33,7 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
     // ---- legs: planted feet. The sim advances walkPhase by speed / (2 * step), so during the stance
     // part of the cycle the body moves stanceFrac * 2 * step: that is exactly how far the foot slides back.
     const float stanceFrac = lerpf(0.6f, 0.4f, runK);
-    const float stride = 2.0f * npcStepLength(speed) * stanceFrac * moveK;
+    const float stride = 2.0f * npcStepLength(speed) * stanceFrac * moveK * invScale;
     const float lift = (0.08f + 0.12f * runK) * moveK;
     const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
     float footGround[2] = {0, 0}, footFwd[2], footLift[2];
@@ -47,8 +49,9 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
         }
         const float lx = side == 0 ? 0.1f : -0.1f;
         if (s.ground) {
-            const float wx = s.pos.x + lx * cy + f * sy, wz = s.pos.z - lx * sy + f * cy;
-            footGround[side] = s.ground->height(wx, wz) - s.pos.y;
+            const float wf = f * s.scale, wl = lx * s.scale;
+            const float wx = s.pos.x + wl * cy + wf * sy, wz = s.pos.z - wl * sy + wf * cy;
+            footGround[side] = (s.ground->height(wx, wz) - s.pos.y) * invScale;
         }
         footFwd[side] = f;
         footLift[side] = up;

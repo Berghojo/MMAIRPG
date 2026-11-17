@@ -7,6 +7,7 @@
 
 #include "engine/core/math.hpp"
 #include "game/content/buildings.hpp"  // CITY
+#include "game/crowd.hpp"               // NPC
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
@@ -129,6 +130,16 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn);
     camFocus_ = sim_->player().anim.pos;
+    // ---- NPC: townsfolk on the city's walkways (populated on the first update, after --time / --teleport)
+    if (opts_.npcs > 0) {
+        NpcWorld nw;
+        nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
+        nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
+        nw.height = [this](float x, float z) { return hf_.height(x, z); };
+        npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
+        crowd_ = std::make_unique<Crowd>(jobs_, *meshes_);
+    }
+    // ---- /NPC
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     const uint8_t w[4] = {255, 255, 255, 255};
@@ -282,9 +293,41 @@ void Game::update(float dt) {
         pin.attack = frame_ % 22 == 5;
     }
     sim_->update(dt, pin);
+    updateNpcs(dt);  // NPC
     spawnEffects();
     in.endFrame();
 }
+
+// ---- NPC: townsfolk
+void Game::updateNpcs(float dt) {
+    if (!npcs_) return;
+    if (!npcsPopulated_) {
+        npcs_->populate(opts_.npcs, hours_);
+        crowd_->prepare(*npcs_);
+        npcsPopulated_ = true;
+    }
+    if (townFight_ == 1) {  // a hostile on the plaza, a few metres in front of the player
+        const Actor& p = sim_->player();
+        const Vec2 at = sim_->findSpawn(p.anim.pos.x + std::sin(p.anim.yaw) * 9.0f, p.anim.pos.z + std::cos(p.anim.yaw) * 9.0f);
+        Actor e;
+        e.id = 90000;
+        e.faction = Faction::Draugr;
+        e.name = "Kesselbrecher";
+        e.hp = e.maxHp = 400;
+        e.home = at;
+        e.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
+        e.anim.yaw = p.anim.yaw + PI;
+        sim_->actors().push_back(e);
+        townFight_ = 2;
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    npcs_->update(dt, hours_, sim_.get(), &jobs_);
+    crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    crowd_->update(*npcs_, dt);
+}
+
+void Game::townFight() { townFight_ = 1; }
+// ---- /NPC
 
 void Game::spawnEffects() {
     for (const CombatEvent& e : sim_->events()) {
@@ -514,6 +557,7 @@ void Game::render(float dt) {
     renderer_->bones.clear();
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
+        if (a.external) continue;  // NPC: guards are drawn by the crowd
         if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.role == Role::Hero)) continue;
         addCharacter(a, lookOf(a));
     }
@@ -537,6 +581,8 @@ void Game::render(float dt) {
             addCharacter(a, lookOf(a));
         }
     }
+    if (crowd_ && npcsPopulated_ && showcase_ < 0)  // NPC
+        crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
     // particles
     for (Spark& s : sparks_) {
@@ -610,6 +656,7 @@ void Game::drawHud(int w, int h) {
             font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
             bar(float(w) / 2 - bw / 2, 23 * s, bw, 3 * s, focus->hp / focus->maxHp, packColor(170, 32, 28), packColor(30, 8, 8, 200));
         }
+        if (crowd_ && npcsPopulated_) crowd_->drawBarks(*npcs_, camera_, font_, *batch_, std::max(1.0f, s - 1));  // NPC
         for (const FloatText& t : texts_) {
             float sx, sy;
             if (!camera_.worldToScreen(t.pos, sx, sy)) continue;
@@ -632,6 +679,10 @@ void Game::drawHud(int w, int h) {
         lines.push_back(fmt("GPU GESAMT %.2f MS", renderer_->gpuTimers().totalMs()));
         for (const auto& r : renderer_->gpuTimers().results()) lines.push_back(fmt("  GPU %-26s %6.2f MS", r.first.c_str(), r.second));
         for (const auto& c : renderer_->cpuProfiler().sections()) lines.push_back(fmt("  CPU %-26s %6.2f MS", c.name.c_str(), c.smoothMs));
+        if (crowd_) {  // NPC
+            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-SIM", crowd_->simMs()));
+            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-ANIMATION", crowd_->drawMs()));
+        }
         float mw = 0;
         for (const auto& l : lines) mw = std::max(mw, font_.measure(l, s));
         rect(8 * s, 8 * s, mw + 8 * s, float(lines.size()) * 9 * s + 6 * s, packColor(6, 8, 12, 190));
@@ -730,6 +781,14 @@ std::string Game::profileReport() const {
     std::string r = fmt("GPU gesamt %.2f ms\n", renderer_->gpuTimers().totalMs());
     for (const auto& p : renderer_->gpuTimers().results()) r += fmt("  GPU %-26s %7.2f ms\n", p.first.c_str(), p.second);
     for (const auto& c : renderer_->cpuProfiler().sections()) r += fmt("  CPU %-26s %7.2f ms\n", c.name.c_str(), c.smoothMs);
+    if (crowd_ && npcs_) {  // NPC
+        const NpcProfile& np = npcs_->profile();
+        const Crowd::Stats& cs = crowd_->stats();
+        r += fmt("  CPU %-26s %7.2f ms\n", "NPC-Sim", crowd_->simMs());
+        r += fmt("  CPU %-26s %7.2f ms\n", "NPC-Animation", crowd_->drawMs());
+        r += fmt("NPCs %zu (nah %d, mittel %d, fern %d, drinnen %d), gezeichnet %d, animiert %d, eingefroren %d, %zu Modelle\n",
+                 npcs_->npcs().size(), np.near, np.mid, np.far, np.hidden, cs.drawn, cs.evaluated, cs.frozen, crowd_->models());
+    }
     const RenderStats& st = renderer_->stats();
     r += fmt("Draw Calls %d, Dispatches %d, Dreiecke %.2f Mio, Terrain-Knoten %zu, Vegetation %zu Instanzen\n", gpuStats.drawCalls,
              gpuStats.dispatches, double(gpuStats.triangles) / 1e6, st.terrainNodes, st.vegetationInstances);
