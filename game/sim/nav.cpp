@@ -146,6 +146,23 @@ int NavGraph::nearestNode(Vec2 p) const {
     return best;
 }
 
+void NavGraph::nodesNear(Vec2 p, float radius, std::vector<int>& out) const {
+    if (nav_.nodes.empty()) return;
+    const size_t first = out.size();
+    const int x0 = std::clamp(int((p.x - radius - x0_) / cell_), 0, gw_ - 1), x1 = std::clamp(int((p.x + radius - x0_) / cell_), 0, gw_ - 1);
+    const int z0 = std::clamp(int((p.y - radius - z0_) / cell_), 0, gh_ - 1), z1 = std::clamp(int((p.y + radius - z0_) / cell_), 0, gh_ - 1);
+    for (int z = z0; z <= z1; ++z)
+        for (int x = x0; x <= x1; ++x) {
+            const int c = z * gw_ + x;
+            for (int k = gridStart_[size_t(c)]; k < gridStart_[size_t(c) + 1]; ++k)
+                if (absSq(nav_.nodes[size_t(gridItems_[size_t(k)])].pos - p) <= radius * radius) out.push_back(gridItems_[size_t(k)]);
+        }
+    std::sort(out.begin() + std::ptrdiff_t(first), out.end(), [&](int a, int b) {
+        const float da = absSq(nav_.nodes[size_t(a)].pos - p), db = absSq(nav_.nodes[size_t(b)].pos - p);
+        return da < db || (da == db && a < b);
+    });
+}
+
 float NavGraph::edgeWidth(int a, int b) const {
     for (int k = arcStart_[size_t(a)]; k < arcStart_[size_t(a) + 1]; ++k)
         if (arcs_[size_t(k)].to == b) return arcs_[size_t(k)].width;

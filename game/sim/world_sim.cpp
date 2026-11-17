@@ -33,6 +33,14 @@ void fall(CharacterState& s, float fromY, float groundY, float dt) {
     s.airborne = false;
     s.vertVel = 0;
 }
+Vec2 flatPos(Vec3 p) { return {p.x, p.z}; }
+Vec2 rotated(Vec2 v, float a) {
+    const float c = std::cos(a), s = std::sin(a);
+    return {v.x * c - v.y * s, v.x * s + v.y * c};
+}
+// steering fan: straight on, then ever wider to either side (30 degree steps)
+constexpr float STEER_ANGLES[] = {0.0f, 0.5236f, 1.0472f, 1.5708f, 2.0944f};
+constexpr float STEER_LOOK = 0.9f;  // m checked ahead per candidate direction
 }  // namespace
 
 WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders)
@@ -173,6 +181,58 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     }
 }
 
+Vec2 WorldSim::steer(const Actor& a, Vec2 goal) {
+    const Vec2 p = flatPos(a.anim.pos);
+    if (dungeon_ && run_.active && a.instance) goal = dungeonWaypoint(p, goal);
+    const Vec2 d = goal - p;
+    const float len = length(d);
+    if (len < 1e-3f) return {0, 0};
+    const Vec2 dir = d * (1.0f / len);
+    const float look = std::min(STEER_LOOK, len);
+    const float h0 = a.anim.pos.y;
+    auto clear = [&](Vec2 v) {
+        for (float f : {0.5f, 1.0f}) {
+            const Vec2 q = p + v * (look * f);
+            if (!walkable(a, q.x, q.y)) return false;
+            const float h = ground_.height(q.x, q.y);
+            if ((h - h0) / (look * f) > 1.1f || h < Heightfield::SEA_LEVEL - 0.7f) return false;
+        }
+        return true;
+    };
+    // straight on if free, else the smallest turn; ties go to the actor's preferred side so it keeps
+    // following one wall instead of dithering in a corner
+    const float side = a.strafeDir < 0 ? -1.0f : 1.0f;
+    for (float ang : STEER_ANGLES) {
+        const Vec2 v1 = rotated(dir, ang * side);
+        if (clear(v1)) return v1;
+        if (ang == 0.0f) continue;
+        const Vec2 v2 = rotated(dir, -ang * side);
+        if (clear(v2)) return v2;
+    }
+    return dir;  // boxed in: push on (moveActor slides along what it can)
+}
+
+void WorldSim::watchProgress(Actor& a, bool wants, float dt) {
+    const Vec2 p = flatPos(a.anim.pos);
+    if (!wants || length(p - a.stuckAt) > 1.0f) {
+        a.stuckAt = p;
+        a.stuckTime = 0;
+        return;
+    }
+    a.stuckTime += dt;
+}
+
+void WorldSim::evade(Actor& a) {
+    a.threat.clear();
+    a.target = 0;
+    a.hp = a.maxHp;
+    a.evadeTime = 20.0f;  // at most this long deaf on the way home
+    a.closest = 1e9f;
+    a.stuckTime = 0;
+    a.stuckAt = flatPos(a.anim.pos);
+    if (!a.instance) a.ai = Actor::Ai::Idle;
+}
+
 void WorldSim::startAction(Actor& a, Action act) {
     a.anim.action = act;
     a.anim.actionTime = 0;
@@ -300,8 +360,24 @@ void WorldSim::think(Actor& a, float dt) {
     CharacterState& s = a.anim;
     a.aiTimer -= dt;
     a.attackCooldown -= dt;
+    // evading (gave up a chase): run home, deaf to everyone, until there or the time is up
+    if (a.evadeTime > 0) {
+        a.evadeTime -= dt;
+        a.threat.clear();
+        a.target = 0;
+        const float home = length(a.home - flatPos(s.pos));
+        if (home < 1.0f) a.evadeTime = 0;
+        if (a.evadeTime <= 0) a.calm = 12.0f;  // home (or gave up): don't run straight back at the same wall
+        const bool go = home >= 1.0f && s.action == Action::None;
+        const Vec2 desired = go ? steer(a, a.home) : Vec2{0, 0};
+        moveActor(a, desired, go ? RUN : 0.0f, dt, go);
+        watchProgress(a, go, dt);
+        if (a.stuckTime > 8.0f) a.home = flatPos(s.pos), a.evadeTime = 0, a.calm = 12.0f, a.stuckTime = 0;  // no way back: settle here
+        return;
+    }
+    if (a.calm > 0) a.calm -= dt;
     // the party member it hates most (taunt, threat), else whoever comes within aggro range
-    const Actor* t = pickEnemyTarget(a, a.threat.empty() ? 22.0f : 40.0f);
+    const Actor* t = pickEnemyTarget(a, a.threat.empty() ? (a.calm > 0 ? 0.0f : 22.0f) : 40.0f);
     if (!t) a.threat.clear();
     a.target = t ? t->id : 0;
     const Vec2 toP = t ? Vec2{t->anim.pos.x - s.pos.x, t->anim.pos.z - s.pos.z} : Vec2{0, 0};
@@ -310,6 +386,7 @@ void WorldSim::think(Actor& a, float dt) {
     Vec2 desired{0, 0};
     float maxSpeed = WALK;
     bool turn = true;
+    if (!t || a.ai != Actor::Ai::Chase) a.closest = 1e9f, a.stuckTime = 0;  // a fresh chase
     if (t) a.ai = dist < 3.2f ? Actor::Ai::Strafe : Actor::Ai::Chase;
     else if (a.ai == Actor::Ai::Chase || a.ai == Actor::Ai::Strafe) a.ai = Actor::Ai::Idle;
 
@@ -327,12 +404,21 @@ void WorldSim::think(Actor& a, float dt) {
                 a.ai = Actor::Ai::Idle;
                 a.aiTimer = float(rng_.range(2, 5));
             } else {
-                desired = d * (1.0f / length(d)) * 0.6f;
+                desired = steer(a, a.wanderTarget) * 0.6f;
             }
             break;
         }
         case Actor::Ai::Chase:
-            desired = toP * (1.0f / std::max(dist, 1e-3f));
+            // around walls and steep ground; gives up (evades home) when it can't close in for a while -
+            // the target stands behind the city wall or on a cliff - or when dragged too far from home
+            // (a target running away at full tilt is a kite, not a wall: only count while it holds still or we're pinned)
+            if (dist < a.closest - 1.0f) a.closest = dist, a.stuckTime = 0;
+            else if (!busy && (t->speed < 2.5f || a.speed < 1.0f)) a.stuckTime += a.speed < 1.0f ? 2.0f * dt : dt;  // pinned: sooner
+            if (a.stuckTime > 5.0f || length(a.home - flatPos(s.pos)) > 60.0f) {
+                evade(a);
+                return;
+            }
+            desired = steer(a, flatPos(t->anim.pos));
             maxSpeed = RUN;
             break;
         case Actor::Ai::Strafe: {

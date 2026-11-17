@@ -81,6 +81,7 @@ add_library(mm_game_logic STATIC
   game/sim/instance.cpp
   game/sim/nav.cpp
   game/sim/npc.cpp
+  game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
   game/sim/classes.cpp
   game/sim/party.cpp
@@ -90,6 +91,11 @@ add_library(mm_game_logic STATIC
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
+
+# Headless stuck diagnostic: townsfolk and hostiles for a few simulated minutes (no GPU)
+add_executable(mm_stuckprobe tools/stuckprobe/main.cpp)
+target_link_libraries(mm_stuckprobe PRIVATE mm_game_logic)
+target_compile_options(mm_stuckprobe PRIVATE ${MM_WARNINGS})
 
 # ---------------------------------------------------------------------------
 if(MM_BUILD_CLIENT)

@@ -10,6 +10,7 @@
 #include "game/content/model_cache.hpp"
 #include "game/sim/nav.hpp"
 #include "game/sim/npc.hpp"
+#include "game/sim/stuck_probe.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
 
@@ -308,6 +309,31 @@ TEST("NPC-Leistung: 300 Stadtbewohner, Zeit je Tick") {
     }
     std::printf("    NPC-Tick auf einem Kern: %.3f ms im Mittel\n", serial / 300);
     CHECK(serial / 300 < 6.0);
+}
+
+// Regression for "NPCs bleiben haengen": the headless stuck probe (game/sim/stuck_probe.*) on the real
+// generated city and Undercity. Before the unstick work, seed 1337 at the same threshold showed about 50 stuck
+// townsfolk per town scenario, 3 hostiles pinned at the city wall and 16 in the works (342 episodes in all).
+TEST("NPC-Festsitzen: Stadtvolk und Gegner bleiben nicht haengen (Sonde, 2 Welten)") {
+    int npcEpisodes = 0, hostileEpisodes = 0, watched = 0;
+    for (uint32_t seed : {1337u, 42u})
+        for (int s = 0; s < int(game::StuckScenario::Count); ++s) {
+            game::StuckProbeConfig cfg;
+            cfg.scenario = game::StuckScenario(s);
+            cfg.seed = seed;
+            cfg.seconds = 120;
+            cfg.threshold = 8;
+            const game::StuckReport r = game::runStuckProbe(cfg, &jobs());
+            watched += r.watched;
+            npcEpisodes += r.npcEpisodes;
+            hostileEpisodes += r.hostileEpisodes;
+            for (const game::StuckCase& c : r.cases)
+                std::printf("    %s %s #%d %s bei (%.1f, %.1f) %.1f s: %s\n", game::stuckScenarioName(cfg.scenario), c.npc ? "NPC" : "Gegner",
+                            c.id, c.what.c_str(), double(c.pos.x), double(c.pos.y), double(c.seconds), game::stuckReasonName(c.reason));
+        }
+    CHECK(watched > 1000);  // the scenarios really ran (townsfolk + hostiles)
+    CHECK(npcEpisodes <= 2);
+    CHECK(hostileEpisodes <= 1);
 }
 
 // ------------------------------------------------------------------ crowd model disk cache
