@@ -215,6 +215,21 @@ sprintet 8,2 m/s, beschleunigt in ~0,2 s und bremst in ~0,17 s; Angriffe und Fae
 im Laufen das volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Ausweichen, Treffer, Tod und Sprungbogen uebernehmen die
 Bewegung).
 
+**Grundangriffe** (LMB, `classes.cpp` `makeAttacks`): jede Klasse hat ihre eigene Waffe statt der gemeinsamen
+3er-Schwertcombo. Ein Druck im Combo-Fenster (letzte 0,3–0,35 s eines Schritts) kettet den naechsten Schritt; alle
+Angriffe behalten im Laufen das volle Tempo. Gegner, Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
+
+| Klasse | Waffe | Schritte (Ausholen/Treffer/Erholung in s) | Schaden | Besonderes | Zyklus-DPS* |
+|---|---|---|---|---|---|
+| Bollwerk | Saebel + Turmschild | Hieb 0,22/0,12/0,30 · Hieb 0,20/0,12/0,32 · Schildstoss 0,26/0,10/0,42 | 13 · 13 · 10 | Stoss: 1,6 m Rueckstoss, Taumeln, 2,5× Bedrohung (Hiebe 1,5×) | ~14 |
+| Feldscher | Laternenstab | Fegen 0,22/0,14/0,30 · Stoss 0,20/0,10/0,36 | 12 · 14 | Reichweite 2,9/3,2 m; **Funkenglut**: jeder Treffer heilt den schwaechsten Verbuendeten (14 m) um 4/6 | ~12 + ~7,6 Heilung/s |
+| Klinge | zwei Hackmesser | links/rechts/links je 0,10/0,08/0,14 · Kreuzhieb 0,16/0,12/0,28 | 8 · 8 · 8 · 20 | schnellste Kette, Finale breiter (2,2 m) | ~33 |
+| Schuetze | Dampfbuechse | Schuss 0,08/0,04/0,30 (alle 0,42 s) | 11 | Kugel 24 m, weiches Ziel in Blickrichtung, auch im Laufen; nach 6 Schuessen 0,9 s Dampf ablassen | ~21 |
+
+\* mit Klassenfaktoren, Treffer jedes Schritts angenommen. Kein Halten-Schild beim Bollwerk (die Eingabe kennt nur
+"gedrueckt"). Fuer die Animation: `CharacterState::attackStyle`/`attackStep` (Klinge Schritt 3 = Attack3, Schuetze
+Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
+
 | Klasse | Rolle | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
 | Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß) | Überdruckventil (Dampfstoß, viel Bedrohung) |

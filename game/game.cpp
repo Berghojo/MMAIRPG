@@ -403,6 +403,7 @@ void Game::updateAudio(float dt) {
         const Actor* tgt = sim_->find(e.target);
         switch (e.type) {
             case CombatEvent::Swing: {
+                if (e.style == AttackStyle::Rifle) break;  // the rifle's vent (step 1): no blade sound yet
                 const int k = att && att->anim.action == Action::Attack2 ? 1 : att && att->anim.action == Action::Attack3 ? 2 : 0;
                 play(Sfx(int(Sfx::Swing1) + k), e.where + Vec3{0, 1.2f, 0}, 0.8f);
                 break;
@@ -441,6 +442,11 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
+            case CombatEvent::Shot: {  // basic-attack rifle shot: the Dampfbuechse's report, a little quieter
+                Sfx sfx;
+                if (skillEventSound(ClassId::Schuetze, 0, sfx)) play(sfx, e.where, e.attacker == playerId ? 0.7f : 0.5f, 1.05f, 45, 1);
+                break;
+            }
         }
     }
     // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks

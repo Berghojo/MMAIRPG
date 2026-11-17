@@ -1466,7 +1466,7 @@ size_t combatFixture(SimFixture& f) {
 }
 }  // namespace
 
-TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
+TEST("Kampf: Angriff im Laufen, volles Tempo ueber den ganzen Schlag") {
     for (int sprint = 0; sprint < 2; ++sprint) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
@@ -1486,8 +1486,9 @@ TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
             minSpeed = std::min(minSpeed, length(p.anim.velocity));
         }
         const float covered = length(Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z});
-        CHECK(covered > (sprint ? 2.5f : 2.0f));
-        CHECK(minSpeed > 3.0f);  // no stop when the swing starts
+        const float swing = game::attackStepDuration(game::AttackStyle::DualCleaver, 0);  // the default class: Klinge
+        CHECK(covered > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * swing * 0.9f);
+        CHECK(minSpeed > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);  // no stop when the swing starts
     }
 }
 
@@ -1500,7 +1501,7 @@ TEST("Kampf: Combo laeuft in der Bewegung weiter") {
     for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
     bool second = false, third = false;
     for (int i = 0; i < 150; ++i) {
-        in.attack = i % 25 == 0;  // keeps pressing inside each combo window
+        in.attack = i % 6 == 0;  // keeps pressing inside each combo window (Klinge steps are 0.32 s)
         f.sim->update(1.0f / 60, in);
         second |= p.anim.action == game::Action::Attack2;
         third |= p.anim.action == game::Action::Attack3;
@@ -1513,27 +1514,27 @@ TEST("Kampf: Combo laeuft in der Bewegung weiter") {
 TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der Rolle") {
     for (int jump = 0; jump < 2; ++jump) {
         SimFixture f;
-        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
         game::Actor& p = f.sim->player();
         game::PlayerInput in;
         in.attack = true;
         f.sim->update(1.0f / 60, in);
         in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.3: still winding up / striking
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.18 s: still winding up (sabre cut: 0.22 s wind-up, 0.12 s strike)
         (jump ? in.jump : in.dodge) = true;
         f.sim->update(1.0f / 60, in);
         CHECK(p.anim.action == game::Action::Attack1);
         CHECK(!p.anim.airborne);
         in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.55: recovery
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.35 s: recovery
         (jump ? in.jump : in.dodge) = true;
         f.sim->update(1.0f / 60, in);
         if (jump) CHECK(p.anim.airborne && p.anim.action == game::Action::None);
         else CHECK(p.anim.action == game::Action::Dodge);
     }
-    // a swing can start in the last quarter of a roll, not earlier
+    // an attack pressed during the dash burst swings as the dash ends
     SimFixture f;
-    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
     game::Actor& p = f.sim->player();
     game::PlayerInput in;
     in.dodge = true;
@@ -1543,9 +1544,7 @@ TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der R
     f.sim->update(1.0f / 60, in);
     CHECK(p.anim.action == game::Action::Dodge);
     in = {};
-    for (int i = 0; i < 28; ++i) f.sim->update(1.0f / 60, in);  // 0.48 s of 0.62 s
-    in.attack = true;
-    f.sim->update(1.0f / 60, in);
+    for (int i = 0; i < 16; ++i) f.sim->update(1.0f / 60, in);  // past the 0.28 s dash
     CHECK(p.anim.action == game::Action::Attack1);
 }
 
@@ -1725,7 +1724,7 @@ TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
     f.sim->update(1.0f / 60, in);
     CHECK(p.anim.action == game::Action::Attack1);
     in.attack = false;
-    for (int i = 0; i < 20; ++i) f.sim->update(1.0f / 60, in);
+    for (int i = 0; i < 8; ++i) f.sim->update(1.0f / 60, in);
     in.attack = true;  // combo window: the next swing chains
     for (int i = 0; i < 60 && p.anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in), in.attack = false;
     CHECK(p.anim.action == game::Action::Attack2);
@@ -2160,4 +2159,222 @@ TEST("Ausweichsprint: Unverwundbar waehrend des Stosses, Kosten unveraendert, An
     const float hp1 = p.hp;
     swing({});  // the recovery is not covered
     CHECK(p.hp < hp1);
+}
+
+// ---------------------------------------------------------------------------- class basic attacks
+
+namespace {
+/** A player of class `c` facing -z (flat ground there) with one trash enemy (never a brute) `dist` m straight ahead, kept still and alive. */
+struct AttackFixture {
+    SimFixture f;
+    int enemy = 0;
+    explicit AttackFixture(game::ClassId c, float dist) {
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), c);
+        f.sim->enemyGroupsTarget = 1;
+        f.sim->update(1.0f / 60, {});
+        f.sim->enemyGroupsTarget = 0;
+        for (const game::Actor& a : f.sim->actors())
+            if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Brute && !enemy) enemy = a.id;
+        f.sim->player().anim.yaw = PI;
+        place(dist);
+    }
+    game::Actor& p() { return f.sim->player(); }
+    game::Actor* e() { return f.sim->find(enemy); }
+    void place(float dist) {
+        if (game::Actor* x = e()) {
+            x->anim.pos = p().anim.pos + Vec3{0, 0, -dist};
+            x->anim.yaw = 0;
+            x->attackCooldown = 100;
+            x->hp = x->maxHp = 5000;
+        }
+    }
+};
+}  // namespace
+
+TEST("Grundangriff: jede Klasse eigene Schritte, Zeiten und Schaden aus der Definition") {
+    using game::AttackStyle;
+    using game::ClassId;
+    CHECK(game::classDef(ClassId::Bollwerk).attackStyle == AttackStyle::SabreShield);
+    CHECK(game::classDef(ClassId::Feldscher).attackStyle == AttackStyle::LanternStaff);
+    CHECK(game::classDef(ClassId::Klinge).attackStyle == AttackStyle::DualCleaver);
+    CHECK(game::classDef(ClassId::Schuetze).attackStyle == AttackStyle::Rifle);
+    const game::BasicAttack &shield = game::basicAttack(AttackStyle::SabreShield), &staff = game::basicAttack(AttackStyle::LanternStaff),
+                            &blades = game::basicAttack(AttackStyle::DualCleaver), &rifle = game::basicAttack(AttackStyle::Rifle);
+    CHECK_EQ(int(shield.steps), 3);
+    CHECK_EQ(int(staff.steps), 2);
+    CHECK_EQ(int(blades.steps), 4);
+    CHECK_EQ(int(rifle.steps), 1);
+    CHECK(rifle.projectile && !blades.projectile);
+    for (const game::BasicAttack* b : {&shield, &staff, &blades, &rifle})
+        for (int k = 0; k < b->steps; ++k) {
+            const game::AttackStep& st = b->step[size_t(k)];
+            CHECK_NEAR(game::attackStepDuration(b->style, k), st.windup + st.active + st.recovery, 1e-6);
+            CHECK(st.damage > 0 && st.range > 1.5f && st.duration() < 1.0f);
+        }
+    CHECK(shield.step[2].knockback > 1.0f && shield.step[2].threat > shield.step[0].threat);  // the bash
+    CHECK(staff.step[0].heal > 0 && staff.step[1].heal > 0 && staff.step[0].range > blades.step[0].range);
+    CHECK(blades.step[3].damage > 2 * blades.step[0].damage);                                  // the finisher
+    CHECK(blades.step[0].duration() < 0.6f * shield.step[0].duration());                       // fast vs weighty
+    CHECK(rifle.step[0].range >= 24 && rifle.heatShots == 6 && rifle.step[1].duration() > rifle.step[0].duration());
+    CHECK_NEAR(game::attackStepDuration(AttackStyle::Sword, 0), game::actionDuration(game::Action::Attack1), 1e-3);
+    CHECK_NEAR(game::attackStepDuration(AttackStyle::Sword, 2), game::actionDuration(game::Action::Attack3), 1e-3);
+}
+
+TEST("Grundangriff: Klinge kettet vier Schritte, das Finale trifft am haertesten") {
+    AttackFixture a(game::ClassId::Klinge, 1.5f);
+    std::vector<int> steps;
+    std::vector<float> damage(4, 0.0f);
+    for (int i = 0; i < 150; ++i) {
+        game::PlayerInput in;
+        in.attack = i % 5 == 0;
+        a.place(1.5f);
+        a.f.sim->update(1.0f / 60, in);
+        const game::Actor& p = a.p();
+        const bool attacking = p.anim.action == game::Action::Attack1 || p.anim.action == game::Action::Attack2 || p.anim.action == game::Action::Attack3;
+        if (attacking && (steps.empty() || steps.back() != p.anim.attackStep)) steps.push_back(p.anim.attackStep);
+        if (attacking) CHECK(p.anim.attackStyle == game::AttackStyle::DualCleaver);
+        for (const auto& ev : a.f.sim->events())
+            if (ev.type == game::CombatEvent::Hit && ev.attacker == p.id) damage[p.anim.attackStep] = ev.damage;
+    }
+    CHECK(steps.size() >= 5);
+    for (size_t k = 0; k < steps.size() && k < 5; ++k) CHECK_EQ(steps[k], int(k % 4));  // 0 1 2 3 0
+    CHECK(damage[3] > 2 * damage[0] && damage[0] > 0);
+}
+
+TEST("Grundangriff: Schildstoss des Bollwerks stoesst zurueck und taumelt") {
+    AttackFixture a(game::ClassId::Bollwerk, 1.4f);
+    bool bashed = false;
+    for (int i = 0; i < 200 && !bashed; ++i) {
+        game::PlayerInput in;
+        in.attack = i % 8 == 0;
+        if (a.p().anim.attackStep < 2) a.place(1.4f);
+        a.f.sim->update(1.0f / 60, in);
+        for (const auto& ev : a.f.sim->events())
+            if (ev.type == game::CombatEvent::Hit && ev.attacker == a.p().id && a.p().anim.attackStep == 2) bashed = true;
+    }
+    CHECK(bashed);
+    game::Actor* e = a.e();
+    CHECK(e && e->dashTime > 0);  // shoved
+    CHECK(e && e->anim.action == game::Action::Hit);
+    const float d0 = length(Vec2{e->anim.pos.x - a.p().anim.pos.x, e->anim.pos.z - a.p().anim.pos.z});
+    for (int i = 0; i < 15; ++i) a.f.sim->update(1.0f / 60, {});
+    e = a.f.sim->find(a.enemy);
+    const float d1 = length(Vec2{e->anim.pos.x - a.p().anim.pos.x, e->anim.pos.z - a.p().anim.pos.z});
+    CHECK(d1 > d0 + 1.0f);
+}
+
+TEST("Grundangriff: Schuetze schiesst im Takt, jeder sechste Schuss laesst Dampf ab") {
+    AttackFixture a(game::ClassId::Schuetze, 12.0f);
+    std::vector<int> shots;
+    int vents = 0, hits = 0;
+    for (int i = 0; i < 60 * 5; ++i) {
+        game::PlayerInput in;
+        in.attack = i % 3 == 0;  // holding the trigger down
+        a.place(12.0f);
+        a.f.sim->update(1.0f / 60, in);
+        for (const auto& ev : a.f.sim->events()) {
+            if (ev.attacker != a.p().id) continue;
+            if (ev.type == game::CombatEvent::Shot) {
+                shots.push_back(i);
+                CHECK(ev.style == game::AttackStyle::Rifle);
+            }
+            if (ev.type == game::CombatEvent::Swing) vents += ev.style == game::AttackStyle::Rifle && ev.step == 1 ? 1 : 0;
+            if (ev.type == game::CombatEvent::Hit) ++hits;
+        }
+    }
+    const game::BasicAttack& r = game::basicAttack(game::AttackStyle::Rifle);
+    const int cadence = int(std::lround(r.step[0].duration() * 60)), vent = int(std::lround(r.step[1].duration() * 60));
+    CHECK(shots.size() >= 8);
+    CHECK(vents >= 1);
+    for (size_t k = 1; k < shots.size(); ++k) {
+        const int gap = shots[k] - shots[k - 1];
+        if (k % 6 == 0) CHECK(std::abs(gap - (cadence + vent)) <= 2);  // the vent after every 6th shot
+        else CHECK(std::abs(gap - cadence) <= 2);
+    }
+    CHECK(hits >= 6);  // the projectiles land on the target 12 m away
+}
+
+TEST("Grundangriff: Funkenglut des Feldschers heilt den schwaechsten Verbuendeten") {
+    AttackFixture a(game::ClassId::Feldscher, 2.0f);
+    game::Actor& p = a.p();
+    p.hp = p.maxHp * 0.5f;
+    float healed = 0;
+    for (int i = 0; i < 90; ++i) {
+        game::PlayerInput in;
+        in.attack = i % 8 == 0;
+        a.place(2.0f);
+        a.p().regenDelay = 100;  // no out-of-combat regeneration in the measurement
+        a.f.sim->update(1.0f / 60, in);
+        for (const auto& ev : a.f.sim->events())
+            if (ev.type == game::CombatEvent::Heal && ev.attacker == p.id && ev.target == p.id) healed += ev.damage;
+    }
+    const game::BasicAttack& s = game::basicAttack(game::AttackStyle::LanternStaff);
+    CHECK(healed >= s.step[0].heal + s.step[1].heal - 1e-3f);  // at least one full sweep + thrust
+    CHECK(healed < 40);                                          // small: weaving, not a heal button
+    // nobody hurt: no sparks
+    AttackFixture b(game::ClassId::Feldscher, 2.0f);
+    int heals = 0;
+    for (int i = 0; i < 60; ++i) {
+        game::PlayerInput in;
+        in.attack = i % 8 == 0;
+        b.place(2.0f);
+        b.f.sim->update(1.0f / 60, in);
+        for (const auto& ev : b.f.sim->events()) heals += ev.type == game::CombatEvent::Heal ? 1 : 0;
+    }
+    CHECK_EQ(heals, 0);
+}
+
+TEST("Grundangriff: keine Klasse verliert beim Angreifen im Lauf an Tempo") {
+    for (int c = 0; c < int(game::ClassId::Count); ++c) {
+        auto run = [c](bool swing) {
+            SimFixture f;
+            f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
+            game::Actor& p = f.sim->player();
+            game::PlayerInput in;
+            in.move = {1, 0};
+            std::vector<float> speed;
+            for (int i = 0; i < 100; ++i) {
+                in.attack = swing && i >= 20 && i % 5 == 0;
+                f.sim->update(1.0f / 60, in);
+                if (i >= 20) speed.push_back(p.speed);
+            }
+            return speed;
+        };
+        const auto plain = run(false), swinging = run(true);
+        for (size_t i = 0; i < plain.size() && i < swinging.size(); ++i) CHECK_NEAR(plain[i], swinging[i], 1e-4);
+    }
+}
+
+TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    const Vec2 pack = f.layout.packs[0].pos;
+    bool engaged = false;
+    int shots = 0, sabre = 0, cleaver = 0, staff = 0;
+    for (int i = 0; i < 60 * 60; ++i) {
+        game::Actor& p = f.sim->player();
+        game::Intent in;
+        if (!engaged) {
+            const Vec2 d = pack - Vec2{p.anim.pos.x, p.anim.pos.z};
+            in.move = length(d) > 0.5f ? d * (1.0f / length(d)) : Vec2{0, 0};
+        }
+        f.sim->update(1.0f / 60.0f, in);
+        for (const game::Actor& a : f.sim->actors()) engaged = engaged || (a.faction == game::Faction::Hostile && a.pack == 0 && a.engaged);
+        for (const auto& ev : f.sim->events()) {
+            const game::Actor* by = f.sim->find(ev.attacker);
+            if (!by || !by->bot) continue;
+            if (ev.type == game::CombatEvent::Shot) shots += by->cls == game::ClassId::Schuetze ? 1 : 0;
+            if (ev.type != game::CombatEvent::Swing) continue;
+            sabre += ev.style == game::AttackStyle::SabreShield && by->cls == game::ClassId::Bollwerk ? 1 : 0;
+            cleaver += ev.style == game::AttackStyle::DualCleaver && by->cls == game::ClassId::Klinge ? 1 : 0;
+            staff += ev.style == game::AttackStyle::LanternStaff && by->cls == game::ClassId::Feldscher ? 1 : 0;
+        }
+    }
+    std::printf("    (Bots: %d Schuesse, %d Saebel, %d Hackmesser, %d Laternenstab)\n", shots, sabre, cleaver, staff);
+    CHECK(engaged);
+    // the first pack dies within seconds: a few swings each is the whole fight
+    CHECK(shots >= 3);
+    CHECK(sabre >= 3);
+    CHECK(cleaver >= 3);
+    CHECK(staff >= 1);
 }

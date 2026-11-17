@@ -20,7 +20,11 @@ constexpr float WEAPON_STOW_AFTER = 6.0f;  // s without combat
 constexpr float AGGRO_RANGE = 15.0f;  // share of the ground steering left while airborne
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
 /** Past a swing's damage window (see inHitWindow): a dodge or jump may cancel the rest. */
-bool inRecovery(const CharacterState& s) {
+bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
+    if (ba && isAttack(s.action)) {  // class attack: after the step's active window
+        const AttackStep& st = ba->step[std::min<size_t>(s.attackStep, 3)];
+        return s.actionTime >= st.windup + st.active;
+    }
     return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
 }
 /** Ballistic step from height fromY; lands (and clears the airborne state) when it reaches the ground. */
@@ -237,10 +241,12 @@ void WorldSim::evade(Actor& a) {
 void WorldSim::startAction(Actor& a, Action act) {
     a.anim.action = act;
     a.anim.actionTime = 0;
-    if (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3) {
+    if (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3) {  // the classic sword combo
         a.swingId++;
         a.hitThisSwing.clear();
-        events_.push_back({CombatEvent::Swing, a.id, 0, 0, a.anim.pos});
+        a.anim.attackStyle = AttackStyle::Sword;
+        a.anim.attackStep = uint8_t(act == Action::Attack1 ? 0 : act == Action::Attack2 ? 1 : 2);
+        events_.push_back({CombatEvent::Swing, a.id, 0, 0, a.anim.pos, -1, AttackStyle::Sword, a.anim.attackStep});
     } else if (act == Action::Dodge) {
         a.energy = std::max(0.0f, a.energy - DODGE_ENERGY);  // Energie: the only thing that spends it
         a.energyDelay = ENERGY_REGEN_DELAY;
@@ -318,14 +324,102 @@ void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, fl
         if (e.faction == Faction::Hostile && e.alive() && !e.threat.empty() && e.instance == healer.instance) e.threat.add(healer.id, t);
 }
 
+// ---- class basic attacks (party members); enemies and guards keep the sword combo below
+
+const BasicAttack* WorldSim::classAttack(const Actor& a) const {
+    if (a.faction != Faction::Player || a.slot < 0 || a.external) return nullptr;
+    const AttackStyle st = classDef(a.cls).attackStyle;
+    return st == AttackStyle::Sword ? nullptr : &basicAttack(st);
+}
+
+float WorldSim::actionLength(const Actor& a) const {
+    const CharacterState& s = a.anim;
+    if (s.action == Action::Dodge) return DODGE_TIME;
+    if (isAttack(s.action))
+        if (const BasicAttack* ba = classAttack(a)) return ba->step[std::min<size_t>(s.attackStep, 3)].duration();
+    return actionDuration(s.action);
+}
+
+void WorldSim::startClassStep(Actor& a, int step) {
+    const BasicAttack* ba = classAttack(a);
+    if (!ba) return;
+    CharacterState& s = a.anim;
+    s.action = step == 0 ? Action::Attack1 : step == 1 ? Action::Attack2 : Action::Attack3;  // step 3 is Attack3 too
+    s.actionTime = 0;
+    s.attackStyle = ba->style;
+    s.attackStep = uint8_t(step);
+    a.combo = step + 1;
+    a.swingId++;
+    a.hitThisSwing.clear();
+    a.shotFired = false;
+    if (!ba->projectile || step == 1)  // a shot announces itself with CombatEvent::Shot when it leaves the muzzle
+        events_.push_back({CombatEvent::Swing, a.id, 0, 0, s.pos, -1, ba->style, uint8_t(step)});
+}
+
+void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
+    CharacterState& s = a.anim;
+    const AttackStep& st = ba.step[std::min<size_t>(s.attackStep, 3)];
+    if (s.actionTime < st.windup) return;
+    if (ba.projectile) {  // rifle: one shot when the wind-up ends, at the aimed target, else straight ahead
+        if (s.attackStep != 0 || a.shotFired) return;
+        a.shotFired = true;
+        ++a.heat;
+        Vec2 dir{std::sin(s.yaw), std::cos(s.yaw)};
+        if (const Actor* t = a.aimTarget ? find(a.aimTarget) : nullptr; t && t->alive() && t->faction != a.faction) {
+            const Vec2 d = flatPos(t->anim.pos) - flatPos(s.pos);
+            if (length(d) > 1e-3f && length(d) < st.range + 4.0f) dir = d * (1.0f / length(d));
+        }
+        Projectile pr;
+        pr.owner = a.id;
+        pr.from = a.faction;
+        pr.dir = dir;
+        pr.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
+        pr.speed = ba.projectileSpeed;
+        pr.left = st.range;
+        pr.damage = st.damage * outgoing(a);
+        pr.threat = st.threat;
+        projectiles_.push_back(pr);
+        events_.push_back({CombatEvent::Shot, a.id, a.aimTarget, pr.damage, pr.pos, -1, ba.style, 0});
+        return;
+    }
+    if (s.actionTime >= st.windup + st.active) return;
+    const float reach = st.range * s.scale, dmg = st.damage * outgoing(a);
+    for (size_t i = 0; i < actors_.size(); ++i) {
+        Actor& o = actors_[i];
+        if (o.id == a.id || o.faction == a.faction || !o.alive()) continue;
+        if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
+        const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
+        const float dist = length(d);
+        if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
+        if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > st.arc) continue;
+        a.hitThisSwing.push_back(o.id);
+        a.hitStop = o.hitStop = 0.045f;
+        damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
+        if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
+            startDash(o, d, st.knockback, 0.2f, -1, 0);  // shield bash: shoved back
+        if (st.heal > 0 && a.hitThisSwing.size() == 1) {  // Funkenglut: the first hit of the step heals the lowest ally
+            Actor* low = nullptr;
+            float k = 1.0f;
+            for (Actor& m : actors_)
+                if (m.faction == a.faction && m.slot >= 0 && m.alive() && m.instance == a.instance && m.hp < m.maxHp &&
+                    length(flatPos(m.anim.pos) - flatPos(s.pos)) <= ba.sparkRange && m.hp / m.maxHp < k)
+                    k = m.hp / m.maxHp, low = &m;
+            if (low) heal(a, *low, st.heal, 0, 0);
+        }
+    }
+}
+
 void WorldSim::updateCombat(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
     s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
-    const float dur = s.action == Action::Dodge ? DODGE_TIME : actionDuration(s.action);
+    const float dur = actionLength(a);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
-    if (attacking && inHitWindow(s.action, t)) {
+    const BasicAttack* ba = classAttack(a);
+    if (attacking && ba) {
+        classAttackHits(a, *ba);
+    } else if (attacking && inHitWindow(s.action, t)) {
         const float dmg = (s.action == Action::Attack3 ? 26.0f : 14.0f) * (a.faction == Faction::Player ? 1.0f : 0.8f) * outgoing(a);
         const float reach = 2.3f * s.scale;
         for (Actor& o : actors_) {
@@ -345,13 +439,18 @@ void WorldSim::updateCombat(Actor& a, float dt) {
         const bool chain = a.queuedAttack && attacking;
         const bool fromDash = a.queuedAttack && s.action == Action::Dodge;  // attack pressed during the dash burst
         a.queuedAttack = false;
-        if (chain) {
+        if (attacking && ba && ba->projectile && s.attackStep == 0 && a.heat >= ba->heatShots) {
+            a.heat = 0;  // the rifle is hot: vent instead of the next shot
+            startClassStep(a, 1);
+        } else if (chain && ba) {
+            startClassStep(a, ba->projectile ? 0 : (s.attackStep + 1) % ba->steps);
+        } else if (chain) {
             a.combo = a.combo % 3 + 1;
             startAction(a, a.combo == 1 ? Action::Attack1 : a.combo == 2 ? Action::Attack2 : Action::Attack3);
         } else if (fromDash) {
-            a.combo = 1;
             a.holstered = false;
-            startAction(a, Action::Attack1);
+            if (ba) startClassStep(a, 0);
+            else a.combo = 1, startAction(a, Action::Attack1);
         } else {
             s.action = Action::None;
             a.combo = 0;
@@ -477,19 +576,28 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     // ---- /classes
     const bool moving = length(in.move) > 0.1f;
+    const BasicAttack* ba = classAttack(p);  // nullptr: the classic sword combo
+    if (in.attack && ba && ba->projectile) {  // rifle aim: the focus target in range, else a soft target along the camera
+        const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
+        const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
+        const float range = ba->step[0].range;
+        const Actor* f = in.target ? find(in.target) : nullptr;
+        if (!(f && f->alive() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = softTarget(p, ref, range);
+        p.aimTarget = f ? f->id : 0;
+    }
     if (in.attack && !s.airborne && p.dashTime <= 0) {
-        const float t = s.action == Action::None ? 0.0f : s.actionTime / actionDuration(s.action);
+        const float t = s.action == Action::None ? 0.0f : s.actionTime / actionLength(p);
         if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST)) {
-            p.combo = 1;  // free (no Energie); also straight out of the dash recovery; a stowed weapon is drawn on the way
-            p.holstered = false;
-            startAction(p, Action::Attack1);
+            p.holstered = false;  // free (no Energie); also straight out of the dash recovery; a stowed weapon is drawn on the way
+            if (ba) startClassStep(p, 0);
+            else p.combo = 1, startAction(p, Action::Attack1);
         } else if (s.action == Action::Dodge) {
             p.queuedAttack = true;  // during the burst: swings as the dash ends
-        } else if (isAttack(s.action) && t > 0.35f) {
-            p.queuedAttack = true;  // combo window
+        } else if (isAttack(s.action) && t > (ba ? ba->comboWindow : 0.35f)) {
+            p.queuedAttack = true;  // combo window (rifle: the next shot)
         }
     }
-    if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s))) {
+    if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s, ba))) {
         // dash along the move input (world space, camera relative), backwards without input; the facing is
         // kept so strafe and back dashes read as such, only a sprint with no target turns into a forward dash
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
@@ -501,7 +609,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.castSkill = -1;  // dashing cancels a cast
         startAction(p, Action::Dodge);
     }
-    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s))) {
+    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s, ba))) {
         s.action = Action::None;  // cancels a swing's recovery
         p.combo = 0;
         p.queuedAttack = false;
@@ -520,18 +628,21 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (isAttack(s.action) && p.dashTime <= 0) {
         // swing on the move: full run / sprint speed and steering carry on (momentum is never killed by a
         // swing or a combo); only standing still gives the small forward lunge
-        const float t = s.actionTime / actionDuration(s.action);
+        const float t = s.actionTime / actionLength(p);
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
+        const bool rifle = ba && ba->projectile;
         if (!moving) {
-            desired = facing * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
+            desired = facing * (!rifle && t > 0.2f && t < 0.5f ? 0.6f : 0.0f);  // the rifle stands its ground
             maxSpeed = 2.0f;
         }
         // aim: turn quickly towards a soft target (nearest hostile within 3.5 m and +-60 degrees of the
         // move or camera direction), else the move direction, else camera forward; strafing is allowed
         const Vec2 ref = moving ? in.move : length(in.aim) > 0.1f ? in.aim : facing;
         float want = std::atan2(ref.x, ref.y);
-        if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->alive() && f->faction != p.faction &&
-                                                                    length(Vec2{f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z}) < 3.5f)
+        if (const Actor* r = rifle && p.aimTarget ? find(p.aimTarget) : nullptr; r && r->alive())
+            want = std::atan2(r->anim.pos.x - s.pos.x, r->anim.pos.z - s.pos.z);  // the rifle turns to its mark
+        else if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->alive() && f->faction != p.faction &&
+                                                                         length(Vec2{f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z}) < 3.5f)
             want = std::atan2(f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z);  // the bot's / focus target
         else if (const Actor* soft = softTarget(p, ref, 3.5f))
             want = std::atan2(soft->anim.pos.x - s.pos.x, soft->anim.pos.z - s.pos.z);

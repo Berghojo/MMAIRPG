@@ -28,6 +28,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     {
         ClassDef& d = c[size_t(ClassId::Bollwerk)];
         d = {"Bollwerk", "Verteidiger", PartyRole::Tank, 230, 0.8f, 3.0f, 1.8f, {}};
+        d.attackStyle = AttackStyle::SabreShield;
         SkillDef& taunt = d.skills[0] = skill("Kesselpfeife", "Spott: der Gegner greift 4 s nur dich an", E::Taunt, T::Enemy, 12);
         taunt.range = 16;
         taunt.duration = 4;
@@ -51,6 +52,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     {
         ClassDef& d = c[size_t(ClassId::Feldscher)];
         d = {"Feldscher", "Heiler", PartyRole::Healer, 150, 0.6f, 1.0f, 8.0f, {}};
+        d.attackStyle = AttackStyle::LanternStaff;
         SkillDef& heal = d.skills[0] = skill("Heiltinktur", "Heilt den schwaechsten Verbuendeten (40)", E::Heal, T::LowestAlly, 2.5f);
         heal.range = 16;
         heal.heal = 40;
@@ -73,6 +75,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     {
         ClassDef& d = c[size_t(ClassId::Klinge)];
         d = {"Klinge", "Nahkampf", PartyRole::Damage, 160, 1.15f, 1.0f, 1.6f, {}};
+        d.attackStyle = AttackStyle::DualCleaver;
         SkillDef& leap = d.skills[0] = skill("Hakensprung", "Sprung zum Gegner (bis 10 m) mit Treffer", E::Leap, T::Enemy, 10);
         leap.range = 10;
         leap.dash = 10;
@@ -94,6 +97,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     {
         ClassDef& d = c[size_t(ClassId::Schuetze)];
         d = {"Schuetze", "Fernkampf", PartyRole::Damage, 135, 1.1f, 1.0f, 11.0f, {}};
+        d.attackStyle = AttackStyle::Rifle;
         SkillDef& shot = d.skills[0] = skill("Dampfbuechse", "Gezielter Schuss (24 m)", E::Shot, T::Enemy, 0.8f);
         shot.range = 24;
         shot.damage = 20;
@@ -113,7 +117,79 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     }
     return c;
 }
+AttackStep step(float windup, float active, float recovery, float damage, float range, float arc) {
+    AttackStep s;
+    s.windup = windup;
+    s.active = active;
+    s.recovery = recovery;
+    s.damage = damage;
+    s.range = range;
+    s.arc = arc;
+    return s;
+}
+
+// Basic attacks (left mouse). Damage is before the class multiplier (Bollwerk 0.8, Feldscher 0.6, Klinge 1.15,
+// Schuetze 1.1); see README "Grundangriffe" for the resulting cycle damage per second.
+std::array<BasicAttack, 5> makeAttacks() {
+    std::array<BasicAttack, 5> b{};
+    {  // Bollwerk: weighty sabre cut, cut, then a shield bash (short frontal shove, stagger, bonus threat)
+        BasicAttack& a = b[size_t(AttackStyle::SabreShield)];
+        a.style = AttackStyle::SabreShield;
+        a.steps = 3;
+        a.step[0] = step(0.22f, 0.12f, 0.30f, 13, 2.4f, 1.1f);
+        a.step[1] = step(0.20f, 0.12f, 0.32f, 13, 2.4f, 1.1f);
+        a.step[2] = step(0.26f, 0.10f, 0.42f, 10, 1.9f, 0.8f);
+        a.step[0].threat = a.step[1].threat = 1.5f;
+        a.step[2].threat = 2.5f;
+        a.step[2].knockback = 1.6f;
+    }
+    {  // Feldscher: sweeping staff swing, then a thrust with the lantern end; each hitting step sparks a small heal
+        BasicAttack& a = b[size_t(AttackStyle::LanternStaff)];
+        a.style = AttackStyle::LanternStaff;
+        a.steps = 2;
+        a.step[0] = step(0.22f, 0.14f, 0.30f, 12, 2.9f, 1.3f);
+        a.step[1] = step(0.20f, 0.10f, 0.36f, 14, 3.2f, 0.5f);
+        a.step[0].heal = 4;
+        a.step[1].heal = 6;
+    }
+    {  // Klinge: fast alternating cleavers left, right, left, then a double cross-slash finisher
+        BasicAttack& a = b[size_t(AttackStyle::DualCleaver)];
+        a.style = AttackStyle::DualCleaver;
+        a.steps = 4;
+        a.comboWindow = 0.3f;
+        for (int k = 0; k < 3; ++k) a.step[size_t(k)] = step(0.10f, 0.08f, 0.14f, 8, 2.0f, 1.0f);
+        a.step[3] = step(0.16f, 0.12f, 0.28f, 20, 2.2f, 1.2f);
+    }
+    {  // Schuetze: hip-fired rifle shots at a steady cadence; every 6th shot the rifle vents its steam
+        BasicAttack& a = b[size_t(AttackStyle::Rifle)];
+        a.style = AttackStyle::Rifle;
+        a.steps = 1;
+        a.projectile = true;
+        a.comboWindow = 0.3f;
+        a.step[0] = step(0.08f, 0.04f, 0.30f, 11, 24.0f, 0.0f);
+        a.step[0].stagger = false;
+        a.step[1] = step(0.0f, 0.0f, 0.9f, 0, 0, 0);  // the vent: no shot
+    }
+    {  // Sword: the classic combo (enemies, guards); mirrors actionDuration / inHitWindow in character.cpp
+        BasicAttack& a = b[size_t(AttackStyle::Sword)];
+        a.style = AttackStyle::Sword;
+        a.steps = 3;
+        a.step[0] = a.step[1] = step(0.186f, 0.124f, 0.31f, 14, 2.3f, 1.25f);
+        a.step[2] = step(0.378f, 0.144f, 0.378f, 26, 2.3f, 1.25f);
+    }
+    return b;
+}
 }  // namespace
+
+const BasicAttack& basicAttack(AttackStyle s) {
+    static const auto attacks = makeAttacks();
+    return attacks[std::min(size_t(s), attacks.size() - 1)];
+}
+
+float attackStepDuration(AttackStyle style, int step) {
+    const BasicAttack& a = basicAttack(style);
+    return a.step[size_t(std::clamp(step, 0, 3))].duration();
+}
 
 const ClassDef& classDef(ClassId c) {
     static const auto classes = makeClasses();

@@ -5,6 +5,7 @@
 #include "engine/anim/skeleton.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/sim/anim_layers.hpp"
+#include "game/sim/classes.hpp"  // AttackStyle (SIM -> ANIM)
 #include "game/sim/dungeon.hpp"
 
 namespace game {
@@ -70,6 +71,8 @@ struct CharacterState {
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
     mm::Vec2 dodgeDir;      // SIM -> ANIM: dodge dash direction in the local frame (x = right, y = forward, unit), set at its start
+    AttackStyle attackStyle = AttackStyle::Sword;  // SIM -> ANIM: basic attack style of Attack1..3 (classes.hpp)
+    uint8_t attackStep = 0;  // SIM -> ANIM: step of that attack (0-based; Klinge 3 = finisher, Rifle 1 = vent), timing attackStepDuration
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
     AnimDynamics dyn;
