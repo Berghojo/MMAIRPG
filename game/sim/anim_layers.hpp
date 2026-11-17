@@ -83,9 +83,8 @@ int weaponAnimProfileCount();
 void overrideGrabPose(uint8_t weapon, const ArmReach& grab);
 /** First profile stowed at `holster` (StowReach); the unarmed row if none is. */
 const WeaponAnimProfile& holsterProfile(uint8_t holster);
-/** Ready-made row for the steam rifle (feat/equipment): when game::Weapon gains Rifle, the table's static_assert
- * fails until this row is added at that index. */
-extern const WeaponAnimProfile RIFLE_PROFILE;
+/** The steam rifle's row (= weaponAnimProfile(Weapon::Rifle)); the Schuetze's aim pose reads it by attack style. */
+extern const WeaponAnimProfile& RIFLE_PROFILE;
 
 /** Animation profile of the off-hand item (one row per game::Offhand): shield, second blade, ... */
 struct OffhandAnimProfile {

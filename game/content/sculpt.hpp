@@ -3,6 +3,7 @@
 // turns an Appearance into layered SDF surfaces (see characters.cpp for meshing).
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <optional>
 #include <vector>
 
@@ -33,8 +34,46 @@ constexpr uint32_t bit(Region r) { return 1u << r; }
 constexpr uint32_t ARMS = bit(R_UPPERARM) | bit(R_FOREARM) | bit(R_HAND);
 constexpr uint32_t LEGS = bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT);
 
+/**
+ * A lofted surface around an axis: radius per (ring along the axis, angle around it). Built by sampling another
+ * surface (Sculptor::makeLoft) and then made garment-like: every ring convex (fabric and plate bridge the cleavage,
+ * the spine furrow and the abs), the radius may only shrink slowly going down the axis (cloth falls from the
+ * widest point instead of following the waist in), optionally also going up (stiff plate), plus a stand-off.
+ * Angle 0 points along `az` (the front for torso lofts), +90 degrees along `ax`.
+ */
+struct Loft {
+    Vec3 o;                                      // axis origin (t = 0)
+    Vec3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};  // ay = axis
+    float t0 = 0, t1 = 1;                        // axis range of the rings
+    int nt = 2, na = 64;
+    std::vector<float> r;                        // nt * na radii
+    /** Catmull-Rom interpolated (t clamped, angle wrapped), optionally with the derivatives along t and angle. */
+    float radius(float t, float a, float* drdt = nullptr, float* drda = nullptr) const;
+    float dist(Vec3 p) const;                    // approximate signed distance (flat caps at t0, t1)
+    /** Surface point at axis parameter t, angle a, pushed out by `out`. */
+    Vec3 point(float t, float a, float out = 0) const;
+    Vec3 dir(float a) const { return ax * std::sin(a) + az * std::cos(a); }
+    float maxRadius() const;
+};
+
+/** How makeLoft turns a sampled surface into a garment or plate. */
+struct LoftStyle {
+    float offset = 0;      // stand-off over the sampled surface
+    bool convex = true;    // convex hull per ring
+    float hullArc = 4;     // ... applied within this angle of the front only (radians; > pi = all round)
+    float drop = 1e9f;     // max inward slope going down the axis (radius per axis metre)
+    float rise = 1e9f;     // max inward slope going up the axis (plates: stiff both ways)
+    int smooth = 1;        // blur passes (never below the sampled surface)
+    float rmax = 0.5f;     // rays march at most this far out
+    // plate forms, added after the offset
+    float ridge = 0, ridgeW = 0.3f;    // crease along angle 0 (height, half width in radians)
+    float flare0 = 0, flare1 = 0;      // flared rim at t0 / t1 (extra radius)
+    float flareLen = 0.03f;            // ... fading out over this much axis
+    float fade0 = 1e9f, fade1 = 1e9f;  // from axis t = fade0 to fade1 the loft returns to the sampled surface
+};
+
 struct Shape {
-    enum Kind : uint8_t { Ellipsoid, Cone, Box, Plane, Cylinder, Field };
+    enum Kind : uint8_t { Ellipsoid, Cone, Box, Plane, Cylinder, Field, LoftK };
     enum Op : uint8_t { Add, Sub, Clip };
     Kind kind = Ellipsoid;
     Op op = Add;
@@ -42,6 +81,7 @@ struct Shape {
     Vec3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};  // local frame (plane normal = ay)
     Vec3 r{0.1f, 0.1f, 0.1f};                    // radii, box half extents; cone: r.x start, r.y end; cylinder: r.x; field: r.x inflation
     const BodyField* field = nullptr;            // Field: the skin of the bones in `boneMask`
+    const Loft* loft = nullptr;                  // LoftK (r.x: inflation)
     uint32_t boneMask = 0;
     float round = 0, shellT = 0, k = 0, noiseAmp = 0, noiseFreq = 1;
     uint32_t seed = 0;
@@ -71,11 +111,27 @@ struct Layer {
     int slot = SKIN;
     float cell = 0.01f;
     bool proxy = false;  // not meshed: only shapes the field for occlusion and hidden-surface tests
+    bool hard = false;   // smooth hard-surface plate: simplified more coarsely
+    /** What the layer belongs to: an EquipSlot, LAYER_UNDERWEAR, or -1 (body, hair, prostheses). */
+    int8_t equip = -1;
     std::vector<Shape> shapes;
     Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     float eval(Vec3 p, float inflate) const;
     void finish();
 };
+
+constexpr int8_t LAYER_UNDERWEAR = EQ_COUNT;
+
+/**
+ * Equipment layering (inside -> out). Every piece wraps the body field with an offset; a piece that goes over
+ * another sits at least LAYER_GAP further out where they overlap, so the inner surface is buried deep enough for
+ * the hidden-surface test (characters.cpp drops triangles more than 4 mm inside another layer) and never z-fights:
+ *   skin < underwear (UNDERWEAR_OFFSET) < Hose < Schuhe (Hose tucked in) < Oberteil (over the waistband)
+ *   < Schultern (over the top) < Rucksack (outermost, placed on the outer surface); Kopf sits on the head.
+ * Greaves plates are the one exception: they strap over the boot shafts.
+ */
+constexpr float LAYER_GAP = 0.0045f;
+constexpr float UNDERWEAR_OFFSET = 0.002f;
 
 /** Body proportions derived from the sliders. */
 struct Physique {
@@ -110,9 +166,15 @@ public:
     std::vector<Shape> body;  // anatomy: skin weights + outfit wraps
     std::vector<Layer> layers;
     std::vector<RigidPart> rigid;  // separate meshes (weapons, whiskers)
+    std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating
     std::vector<Shape> lips;  // upper and lower lip (tinted LIPS layer)
+    /** Volumes an outer garment must enclose (the trousers' loose seat/thigh shapes while the Oberteil is built):
+     * wrapCentre() over the hips adds them offset by max(LAYER_GAP, inflate - coverInflate), so baggy trousers
+     * never poke through the top. */
+    std::vector<Shape> cover;
+    float coverInflate = 0;
 
     static size_t I(int i) { return size_t(i); }
     static float SX(int side) { return side == 0 ? 1.0f : -1.0f; }
@@ -145,6 +207,22 @@ public:
      * (MakeHuman bodies: their skin field instead). */
     void wrap(int l, uint32_t regions, float inflate, int side = -1, float extraK = 0);
     void wrapCentre(int l, uint32_t regions, float inflate, float extraK = 0);
+    /** Samples the current surface of layer `l` (shapes so far) into a loft around the axis `o` + t * `axis`
+     * (t over the layer's extent within [t0, t1]), shaped by `style`. `front` = angle 0 direction. */
+    const Loft& makeLoft(int l, Vec3 o, Vec3 axis, Vec3 front, float t0, float t1, const LoftStyle& style, int angles = 64);
+    /** Loft shape (r.x = inflation over the loft). */
+    Shape loftShape(const Loft& lf, float inflate = 0, int bone = 0) const;
+    /** Replaces the shapes of layer `l` added so far by a vertical loft of their surface (torso garments): cloth
+     * that bridges hollows and falls from the bust and the seat instead of shrink-wrapping the skin. */
+    const Loft& drapeTorso(int l, const LoftStyle& style);
+    /** Vertical loft of the centre anatomy of `regions` inflated by `inflate`, between the heights y0 < y1 (bind
+     * pose world y), around an axis through the middle of the section (plates over the torso and hips). */
+    const Loft& torsoLoft(uint32_t regions, float inflate, float y0, float y1, const LoftStyle& style);
+    /** Loft of one limb's anatomy along `bone` (its -Y runs down the limb) between bone-local heights y0 > y1;
+     * angle 0 = the bone's +Z (the front in the bind pose). */
+    /** Vertical loft around the surface of layer `l` between the heights y0 < y1 (belts over a garment). */
+    const Loft& layerLoft(int l, float y0, float y1, const LoftStyle& style);
+    const Loft& limbLoft(uint32_t regions, int side, int bone, float y0, float y1, float inflate, const LoftStyle& style);
     /** Front surface z (bind pose) of a layer at the height of `p`, by marching along -Z. */
     float frontZ(int l, Vec3 p);
     /** Outermost surface z of all layers so far at the x/y of `p`, marching from z = dir * 0.6 towards the body. */
@@ -163,14 +241,21 @@ public:
     Vec3 headSurface(int onLayer, Vec3 p, Vec3 dir);
     void automatonChassis();
     void prosthetics();
+    /** The plain base layer that is part of the body: briefs (humans, ratfolk), a bandeau on feminine bodies. */
+    void underwear();
+    /** Zusatzglied: spine mount plus claw arm, steam tail or manipulator (rigid, weights blended for sway). */
+    void extraLimb(int model);
     void mechArmPart(int side, int model, bool fullArm);
     void mechLegPart(int side, int model, bool fullLeg);
     /** Mechanical fist around a grip along the hand's +Z (prosthetics and automatons). */
     void mechHand(int side, int slot, float size);
 };
 
-/** Clothing, hair, headwear and weapons (sculpt_outfit.cpp). */
+/** Hair and the equipped items in layer order (sculpt_outfit.cpp); tags each item's layers with its slot. */
 void dressOutfit(Sculptor& S);
 void attachWeapons(Sculptor& S);
+/** The whole sculpting sequence of buildCharacter (body, underwear, chassis, outfit, prostheses, weapons),
+ * every layer finished; tests use it to inspect the layers without meshing. */
+void sculptCharacter(Sculptor& S);
 
 }  // namespace game::sculpt
