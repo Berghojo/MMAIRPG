@@ -1,6 +1,7 @@
 #pragma once
 // Procedural sound set: deterministic synthesis from a seed into PCM at load time (no sound files).
 #include <cstdint>
+#include <string>
 
 #include "engine/audio/mixer.hpp"
 
@@ -36,9 +37,15 @@ int sfxVariations(Sfx s);
 
 /** Synthesises one variation of a sound (pure function of id, variation and seed). */
 SoundBuffer synthesize(Sfx s, int variation, uint32_t seed);
-/** All sounds, sfxVariations() each (synthesised in parallel; the result does not depend on the threads). */
-SoundBank buildSoundBank(uint32_t seed);
-constexpr int SFX_VARIATIONS = 3;  // the most any sound has
+/**
+ * All sounds. A sound with recordings in `recordingDir` (`<sfxName>_<n>.wav`, n = 0.., at most
+ * MAX_RECORDED_VARIATIONS, see assets/audio/LICENSES.md) uses them; every other sound is synthesised,
+ * sfxVariations() each, in parallel (the result does not depend on the threads). An empty or missing
+ * directory gives the fully procedural bank (tests, headless).
+ */
+SoundBank buildSoundBank(uint32_t seed, const std::string& recordingDir = {});
+constexpr int MAX_RECORDED_VARIATIONS = 8;
+constexpr int SFX_VARIATIONS = 5;  // the most any sound has (footsteps, hits)
 /** RMS every ambience loop (beds, vent) is normalised to (-20 dBFS); bedLevel() then sets the mix. */
 constexpr float LOOP_RMS = 0.1f;
 

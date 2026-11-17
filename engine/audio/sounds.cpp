@@ -6,6 +6,7 @@
 #include <cmath>
 #include <vector>
 
+#include "engine/audio/wav.hpp"
 #include "engine/core/rng.hpp"
 
 namespace mm {
@@ -28,22 +29,6 @@ struct Svf {
         }
         if (lowOut) *lowOut = low;
         return band;
-    }
-};
-
-/** Two-pole resonator (one mode of a modal model), excited by its input. */
-struct Mode {
-    float a1 = 0, a2 = 0, y1 = 0, y2 = 0, amp = 1;
-    Mode(float freq, float decaySec, float amplitude) : amp(amplitude) {
-        const float r = std::exp(-1.0f / (decaySec * SR));
-        a1 = 2 * r * std::cos(TAU * freq / SR);
-        a2 = -r * r;
-    }
-    float step(float x) {
-        const float y = a1 * y1 + a2 * y2 + x;
-        y2 = y1;
-        y1 = y;
-        return y * amp;
     }
 };
 
@@ -85,33 +70,63 @@ void finish(std::vector<float>& x, float peak) {
         for (float& s : x) s *= peak / m;
 }
 
-/** Band-passed noise whose centre sweeps up then down under a bell envelope: a blade through air. */
+/** Sample index of `sec` clamped into the buffer. */
+size_t at(const Gen& g, float sec) { return std::min(g.n(), size_t(std::max(0.0f, sec) * SR)); }
+
+/** A blade (or body) through air: no pitched part, only noise. The swing's speed follows a skewed bell;
+ * the noise band rises with the speed and its level grows steeply with it (aerodynamic noise), two broad
+ * bands (body + edge) with randomised centres. */
 void whoosh(Gen& g, float dur, float fLo, float fHi, float q, float gain, float start = 0) {
-    Svf f;
-    const size_t s0 = size_t(start * SR), len = std::min(g.n() - s0, size_t(dur * SR));
+    Svf body, edge;
+    const size_t s0 = at(g, start), len = std::min(g.n() - s0, size_t(dur * SR));
+    const float skew = g.rnd(0.45f, 0.75f), qq = std::min(q, 1.2f), edgeK = g.rnd(1.9f, 2.6f), edgeG = g.rnd(0.25f, 0.45f);
     for (size_t i = 0; i < len; ++i) {
         const float u = float(i) / float(len);
-        const float bell = std::pow(std::sin(PI * std::pow(u, 0.7f)), 2.0f);
-        const float fc = fLo + (fHi - fLo) * std::sin(PI * u);
-        g.out[s0 + i] += f.step(g.noise(), fc, q) * bell * gain;
+        const float speed = std::pow(std::sin(PI * std::pow(u, skew)), 1.5f);
+        const float fc = fLo + (fHi - fLo) * speed;
+        const float w = g.noise();
+        const float y = body.step(w, fc, qq) + edge.step(w, fc * edgeK, qq) * edgeG * speed;
+        g.out[s0 + i] += y * speed * speed * gain;
     }
 }
 
-/** Low thump: a sine that drops in pitch. */
+/** Two-pole resonator normalised to ~unit gain at its peak (so low and high modes mix predictably). */
+struct DampedMode {
+    float a1, a2, y1 = 0, y2 = 0, k;
+    DampedMode(float freq, float decaySec, float amp) {
+        const float r = std::exp(-1.0f / (std::max(decaySec, 0.002f) * SR)), w = TAU * std::min(freq, SR * 0.45f) / SR;
+        a1 = 2 * r * std::cos(w);
+        a2 = -r * r;
+        k = amp * (1 - r) * 2 * std::max(std::sin(w), 0.01f);
+    }
+    float step(float x) {
+        const float y = a1 * y1 + a2 * y2 + x;
+        y2 = y1;
+        y1 = y;
+        return y * k;
+    }
+};
+
+/** A thud (body, boot, crate): a low-passed noise burst through a heavily damped low resonance. No
+ * pitch drop and no sine, so it never "boings". f0: brightness, f1: the damped body resonance. */
 void thump(Gen& g, float f0, float f1, float decay, float gain, float start = 0) {
-    float ph = 0;
-    for (size_t i = size_t(start * SR); i < g.n(); ++i) {
+    Svf lp;
+    DampedMode m(f1 * g.rnd(0.85f, 1.15f), std::min(decay * 0.4f, 0.025f), 1.0f);
+    const float dec = decay * g.rnd(0.75f, 1.2f) * 0.6f, fc = f0 * g.rnd(1.6f, 2.4f);
+    for (size_t i = at(g, start); i < g.n(); ++i) {
         const float t = Gen::t(i) - start;
-        const float f = f1 + (f0 - f1) * std::exp(-t / 0.03f);
-        ph += TAU * f / SR;
-        g.out[i] += std::sin(ph) * expEnv(t, 0.002f, decay) * gain;
+        const float e = expEnv(t, 0.0012f, dec);
+        if (t > 0.01f && e < 1e-4f) break;
+        float low;
+        lp.step(g.noise(), fc, 0.6f, &low);
+        g.out[i] += (low * 0.7f + m.step(low) * 1.5f) * e * gain;
     }
 }
 
 /** Filtered noise burst. */
 void burst(Gen& g, float fc, float q, float decay, float gain, float start = 0, bool lowpass = false) {
     Svf f;
-    for (size_t i = size_t(start * SR); i < g.n(); ++i) {
+    for (size_t i = at(g, start); i < g.n(); ++i) {
         const float t = Gen::t(i) - start;
         const float e = expEnv(t, 0.0008f, decay);
         if (e < 1e-4f && t > 0.01f) break;
@@ -121,111 +136,112 @@ void burst(Gen& g, float fc, float q, float decay, float gain, float start = 0, 
     }
 }
 
-/** Struck metal: inharmonic modes excited by a short noise click. */
+/**
+ * A struck solid (metal plate, chassis, gong): many inharmonic modes - the material's first ratios, then
+ * random ones further up - each damped the faster the higher it sits, with per-hit jitter of frequency,
+ * damping and amplitude, excited by a short noise transient whose length sets how hard the hit is. A
+ * broadband click rides on top. The layer is normalised to `gain`.
+ */
 void modal(Gen& g, float f0, const std::vector<float>& ratios, float decay, float gain, float start = 0, float bright = 1) {
-    std::vector<Mode> modes;
-    for (size_t k = 0; k < ratios.size(); ++k)
-        modes.emplace_back(f0 * ratios[k] * g.rnd(0.985f, 1.015f), decay * std::pow(0.75f, float(k)) * g.rnd(0.8f, 1.2f),
-                           g.rnd(0.5f, 1.0f) * std::pow(bright, float(k)) / float(k + 1));
-    const size_t exc = size_t(0.002f * SR);
-    for (size_t i = size_t(start * SR), j = 0; i < g.n(); ++i, ++j) {
-        const float x = j < exc ? g.noise() * (1.0f - float(j) / float(exc)) : 0.0f;
-        float s = 0;
-        for (Mode& m : modes) s += m.step(x);
-        g.out[i] += s * gain * 0.05f;
+    std::vector<DampedMode> modes;
+    float r = 1;
+    for (int k = 0; k < 16; ++k) {
+        r = size_t(k) < ratios.size() ? ratios[size_t(k)] : r * g.rnd(1.08f, 1.4f);
+        const float f = f0 * r * g.rnd(0.97f, 1.03f);
+        if (f > 15000) break;
+        const float d = decay * std::pow(f0 / f, 0.85f) * g.rnd(0.55f, 1.3f);
+        modes.emplace_back(f, d, g.rnd(0.25f, 1.0f) * std::pow(bright, float(k)) / std::sqrt(float(k + 1)));
     }
-}
-
-const std::vector<float> PLATE{1.0f, 2.76f, 5.40f, 8.93f, 13.34f};          // free plate / blade
-const std::vector<float> BOX{1.0f, 1.59f, 2.14f, 2.30f, 2.65f, 2.92f, 3.6f};  // hollow chassis
-
-
-const std::vector<float> GONG{1.0f, 1.52f, 2.0f, 2.36f, 2.74f, 3.2f, 4.15f};  // hammered brass gong
-const std::vector<float> BELL{1.0f, 2.0f, 2.99f, 4.07f, 5.2f};               // small brass bell / chime
-
-/** Sample index of `sec` clamped into the buffer. */
-size_t at(const Gen& g, float sec) { return std::min(g.n(), size_t(std::max(0.0f, sec) * SR)); }
-
-/** Struck modes with a soft mallet: a raised-cosine pulse of `exciteSec` instead of a noise click
- * (rounder attack, the high modes are barely excited): bells, gongs, chimes. */
-void mallet(Gen& g, float f0, const std::vector<float>& ratios, float decay, float gain, float start, float bright,
-            float exciteSec = 0.004f) {
-    std::vector<Mode> modes;
-    for (size_t k = 0; k < ratios.size(); ++k)
-        modes.emplace_back(f0 * ratios[k] * g.rnd(0.995f, 1.005f), decay * std::pow(0.8f, float(k)) * g.rnd(0.9f, 1.1f),
-                           g.rnd(0.7f, 1.0f) * std::pow(bright, float(k)));
-    const size_t exc = std::max<size_t>(1, size_t(exciteSec * SR)), s0 = at(g, start);
-    std::vector<float> y(g.n() - s0, 0.0f);  // resonator gain depends on pitch: normalise the layer itself
+    const size_t s0 = at(g, start), exc = std::max<size_t>(8, size_t(g.rnd(0.0005f, 0.0022f) * SR));
+    std::vector<float> y(g.n() - s0, 0.0f);
     for (size_t j = 0; j < y.size(); ++j) {
-        const float x = j < exc ? 0.5f - 0.5f * std::cos(TAU * float(j) / float(exc)) : 0.0f;
-        for (Mode& m : modes) y[j] += m.step(x);
+        const float x = j < exc ? g.noise() * (1.0f - float(j) / float(exc)) : 0.0f;
+        for (DampedMode& m : modes) y[j] += m.step(x);
     }
     float peak = 1e-9f;
     for (float v : y) peak = std::max(peak, std::abs(v));
     for (size_t j = 0; j < y.size(); ++j) g.out[s0 + j] += y[j] * gain / peak;
+    burst(g, g.rnd(3500, 7000), 0.5f, g.rnd(0.001f, 0.003f), gain * g.rnd(0.25f, 0.45f), start);  // contact click
 }
 
-/** Steam: band-passed noise with attack / hold / exponential decay whose centre glides from fc0 to fc1. */
+const std::vector<float> PLATE{1.0f, 2.76f, 5.40f, 8.93f, 13.34f};          // free plate / blade
+const std::vector<float> BOX{1.0f, 1.59f, 2.14f, 2.30f, 2.65f, 2.92f, 3.6f};  // hollow chassis
+const std::vector<float> GONG{1.0f, 1.52f, 2.0f, 2.36f, 2.74f, 3.2f, 4.15f};  // hammered brass gong
+const std::vector<float> GLASS{1.0f, 2.32f, 4.25f, 6.63f};                     // a thin glass vial
+
+/** Steam / air: band-passed noise with attack / hold / exponential decay whose centre glides from fc0 to
+ * fc1 (a jet's spectrum settling), plus a little low-passed rush under it as real jets have. */
 void hiss(Gen& g, float start, float attack, float hold, float decay, float fc0, float fc1, float q, float gain, float sweep = 3.0f) {
-    Svf f;
+    Svf f, lo;
+    const float jitter = g.rnd(0.9f, 1.1f);
     for (size_t i = at(g, start); i < g.n(); ++i) {
         const float t = Gen::t(i) - start;
         const float e = t < attack ? t / attack : t < attack + hold ? 1.0f : std::exp(-(t - attack - hold) / decay);
         if (t > attack + hold && e < 1e-4f) break;
-        const float fc = fc1 + (fc0 - fc1) * std::exp(-t * sweep);
-        g.out[i] += f.step(g.noise(), fc, q) * e * gain;
+        const float fc = (fc1 + (fc0 - fc1) * std::exp(-t * sweep)) * jitter;
+        const float w = g.noise();
+        float low;
+        lo.step(w, fc * 0.25f, 0.6f, &low);
+        g.out[i] += (f.step(w, fc, std::min(q, 1.0f)) + low * 0.25f) * e * gain;
     }
 }
 
-/** A small mechanical tick (ratchet pawl, latch): a ringing, very short band-passed click. */
-void tick(Gen& g, float start, float fc, float gain, float q = 6.0f) { burst(g, fc, q, 0.003f, gain, start); }
+/** A small mechanical tick (ratchet pawl, latch): a very short band-passed click, randomised per tick. */
+void tick(Gen& g, float start, float fc, float gain, float q = 4.0f) {
+    burst(g, fc * g.rnd(0.9f, 1.1f), q * g.rnd(0.7f, 1.0f), g.rnd(0.002f, 0.0035f), gain * g.rnd(0.8f, 1.0f), start);
+}
 
-/** Brass horn / steam whistle: harmonics (1/n, damped by `bright`^n) through a low-pass that opens with
- * the envelope, a pitch scoop of `glide` at the start, slight vibrato and breath noise. */
+/** Steam horn: a few detuned pipes (a reed spectrum through a low-pass that opens with the envelope), slow
+ * attack, a tiny pitch settle (no scoop), lots of breath noise. Real horns are pitched; nothing slides. */
 void horn(Gen& g, float start, float dur, float f0, float glide, float bright, float gain, float breath = 0.15f) {
     Svf lpf, br;
-    float ph = 0;
-    const size_t s0 = at(g, start), s1 = at(g, start + dur + 0.3f);
+    float ph[3] = {0, 0, 0};
+    const float det[3] = {1.0f, g.rnd(1.003f, 1.007f), g.rnd(0.993f, 0.997f)};
+    const size_t s0 = at(g, start), s1 = at(g, start + dur + 0.4f);
     for (size_t i = s0; i < s1; ++i) {
         const float t = Gen::t(i) - start;
-        const float env = t < 0.09f ? t / 0.09f : t < dur ? 1.0f : std::exp(-(t - dur) / 0.08f);
-        const float f = f0 * (1 - glide * std::exp(-t / 0.07f)) * (1 + 0.006f * std::sin(TAU * 5.3f * t));
-        ph += TAU * f / SR;
-        if (ph > TAU) ph -= TAU;
-        float x = 0, a = 1;
-        for (int n = 1; n <= 9; ++n, a *= bright) x += std::sin(ph * float(n)) * a / float(n);
+        const float env = t < 0.18f ? std::pow(t / 0.18f, 1.5f) : t < dur ? 1.0f : std::exp(-(t - dur) / 0.12f);
+        const float f = f0 * (1 - glide * std::exp(-t / 0.1f)) * (1 + 0.002f * g.noise());
+        float x = 0;
+        for (int p = 0; p < 3; ++p) {
+            ph[p] += TAU * f * det[p] / SR;
+            if (ph[p] > TAU) ph[p] -= TAU;
+            float a = 1;
+            for (int n = 1; n <= 9; ++n, a *= bright) x += std::sin(ph[p] * float(n)) * a / float(n);
+        }
         float low;
-        lpf.step(x, f0 * (1.5f + 7.0f * env * bright), 0.7f, &low);
-        const float b = br.step(g.noise(), f * 2.0f, 2.0f) * breath;
+        lpf.step(x * 0.33f, f0 * (1.2f + 6.0f * env * bright), 0.7f, &low);
+        const float b = br.step(g.noise(), f * 2.5f, 0.8f) * breath * (0.6f + 0.4f * env);
         g.out[i] += (low + b) * env * gain;
     }
 }
 
-/** Steam whistle: a near-sine gliding from f0 to f1 over `dur`, with breathy noise around it. */
-void whistle(Gen& g, float start, float dur, float f0, float f1, float gain) {
-    Svf br;
-    float ph = 0;
-    const size_t s0 = at(g, start), s1 = at(g, start + dur + 0.15f);
-    for (size_t i = s0; i < s1; ++i) {
-        const float t = Gen::t(i) - start;
-        const float u = std::min(t / dur, 1.0f);
-        const float env = (t < 0.08f ? t / 0.08f : 1.0f) * (t < dur ? 0.55f + 0.45f * u : std::exp(-(t - dur) / 0.04f));
-        const float f = f0 + (f1 - f0) * u * u * (1 + 0.004f * std::sin(TAU * 6.0f * t));
-        ph += TAU * f / SR;
-        if (ph > TAU) ph -= TAU;
-        const float tone = std::sin(ph) + 0.12f * std::sin(2 * ph);
-        g.out[i] += (tone * 0.8f + br.step(g.noise(), f, 3.0f) * 0.6f) * env * gain;
-    }
+/** A blast: low-passed roar with a body thud, a broadband crack, iron debris and a steam tail. */
+void explosion(Gen& g, float size) {
+    thump(g, 90, 45, 0.35f * size, 1.0f);
+    burst(g, 450, 0.6f, 0.5f * size, 1.4f, 0.0f, true);
+    burst(g, 2600, 0.5f, 0.06f, 0.9f);
+    for (int k = 0; k < 12; ++k) modal(g, g.rnd(900, 3200), PLATE, 0.04f, g.rnd(0.06f, 0.16f), g.rnd(0.15f, 1.2f), 0.7f);
+    for (int k = 0; k < 18; ++k) tick(g, g.rnd(0.1f, 1.0f), g.rnd(2000, 6000), g.rnd(0.04f, 0.1f), 2.0f);  // grit
+    hiss(g, 0.08f, 0.05f, 0.1f, 0.5f * size, 3000, 1200, 0.6f, 0.3f, 2.0f);
 }
 
-/** A blast: falling low thump, low-passed noise roar, crack, metal debris and a steam tail. */
-void explosion(Gen& g, float size) {
-    thump(g, 95, 30, 0.35f * size, 1.0f);
-    burst(g, 500, 0.7f, 0.45f * size, 1.4f, 0.0f, true);
-    burst(g, 2600, 0.8f, 0.07f, 0.9f);
-    for (int k = 0; k < 10; ++k)
-        modal(g, g.rnd(1400, 3200), PLATE, 0.05f, 0.18f, g.rnd(0.15f, 1.1f), 0.7f);
-    hiss(g, 0.08f, 0.05f, 0.1f, 0.5f * size, 3200, 900, 0.7f, 0.35f, 2.0f);
+/** A thin glass vial knocking against a buckle: few, high, very short modes. */
+void glassClink(Gen& g, float start, float gain) {
+    modal(g, g.rnd(2400, 3400), GLASS, 0.05f, gain, start, 0.8f);
+}
+
+/** Liquid moving in a vial: low band-passed noise with an irregular slosh envelope. */
+void slosh(Gen& g, float start, float dur, float gain) {
+    Svf f;
+    float env = 0, target = 0;
+    for (size_t i = at(g, start); i < at(g, start + dur); ++i) {
+        const float t = Gen::t(i) - start;
+        if (i % 480 == 0) target = g.rnd(0.0f, 1.0f);  // a new wave every 10 ms
+        env += (target - env) * 0.002f;
+        const float fade = std::min(1.0f, t / 0.03f) * std::min(1.0f, (dur - t) / 0.08f);
+        g.out[i] += f.step(g.noise(), g.rnd(500, 900), 1.2f) * env * fade * gain;
+    }
 }
 
 /** One-pole low-pass over the whole buffer (distant sounds). */
@@ -307,12 +323,12 @@ float strokeEnv(float t, float period, int strokes, float k) {
     return std::exp(-(ph - std::floor(ph)) * k);
 }
 
-/** The seamless ambience loops: noise layers over len + xfade, cross-faded into `len`, plus strictly
- * periodic tonal layers (whole cycles per loop) added afterwards. */
+/** The seamless ambience loops: noise layers (modulations periodic in the loop) over len + xfade,
+ * cross-faded into `len`; periodic events (fuse ticks) are folded in afterwards. No sine tones. */
 std::vector<float> ambienceLoop(Sfx s, Gen& g, float v) {
     const float L = s == Sfx::LoopVent ? 2.0f : s == Sfx::GrenadeFuse ? 1.0f : s == Sfx::LoopWorld ? 10.0f : 6.0f;
     const size_t len = size_t(L * SR), n = size_t((L + (s == Sfx::LoopVent ? 0.3f : LOOP_XFADE)) * SR);
-    std::vector<float> x(n, 0.0f), tonal(len, 0.0f);
+    std::vector<float> x(n, 0.0f);
     const float P = TAU / L;  // one cycle per loop
     const float ph = g.rnd(0, TAU);
     switch (s) {
@@ -349,16 +365,13 @@ std::vector<float> ambienceLoop(Sfx s, Gen& g, float v) {
                          f.step(w, 120, 0.7f, &low);
                          return low;
                      }), 0.08f);
-            for (size_t i = 0; i < len; ++i) {
-                const float t = Gen::t(i);
-                const float e = 0.45f + 0.55f * strokeEnv(t, L, strokes, 3.5f);
-                float th = 0;
-                for (int k = 1; k <= 5; ++k) th += std::sin(TAU * 47.0f * float(k) * t + float(k)) / float(k);  // 47 Hz: 282 cycles
-                tonal[i] = th * e + 0.05f * std::sin(TAU * 438.5f * t) * (0.5f + 0.5f * std::sin(3 * P * t));  // gear whine
-            }
+            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {  // the pump's stroke: a low, damped thud
+                         float low;
+                         f.step(w, 90, 0.8f, &low);
+                         return low * (0.35f + strokeEnv(t, L, strokes, 3.5f));
+                     }), 0.06f);
             dcBlock(x);
             loopify(x, len);
-            addLayer(x, tonal, 0.06f);
             break;
         }
         case Sfx::LoopUndercity: {  // deep rumble, resonating pipes, trickling water
@@ -368,7 +381,7 @@ std::vector<float> ambienceLoop(Sfx s, Gen& g, float v) {
                          return low * (0.8f + 0.2f * std::sin(P * t + ph));
                      }), 0.12f);
             {
-                Mode a(110.0f * (1 + 0.02f * v), 1.4f, 1), b(164.5f, 1.1f, 0.7f), c(233.0f, 0.7f, 0.4f);
+                DampedMode a(110.0f * (1 + 0.02f * v), 0.25f, 1), b(164.5f, 0.2f, 0.7f), c(233.0f, 0.15f, 0.5f);
                 addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {
                              float low;
                              f.step(w, 300, 0.7f, &low);
@@ -379,13 +392,8 @@ std::vector<float> ambienceLoop(Sfx s, Gen& g, float v) {
             addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {
                          return f.step(w, 1700, 2.5f) * std::pow(0.5f + 0.5f * std::sin(3 * P * t + ph * 2), 2.0f);
                      }), 0.012f);
-            for (size_t i = 0; i < len; ++i) {
-                const float t = Gen::t(i);
-                tonal[i] = std::sin(TAU * 40.0f * t) + 0.5f * std::sin(TAU * 80.0f * t + 0.7f);  // 240 cycles per loop
-            }
             dcBlock(x);
             loopify(x, len);
-            addLayer(x, tonal, 0.03f);
             break;
         }
         case Sfx::LoopVent: {  // a leaking valve: broad hiss with a fast flutter
@@ -414,10 +422,35 @@ std::vector<float> ambienceLoop(Sfx s, Gen& g, float v) {
     return x;
 }
 
-void step(Gen& g, float click, float clickQ, float body, float grit, float gritFc) {
-    burst(g, click, clickQ, 0.012f, 0.6f);
-    thump(g, body * 1.6f, body, 0.035f, 0.5f);
-    burst(g, gritFc, 1.2f, 0.05f, grit, 0.008f);
+enum class Surface { Cobble, Grass, Grate, Iron };
+
+/** One footfall: heel strike (broadband transient + damped body), the toe 40-80 ms later and weaker,
+ * then the surface's own grit - stone chips, grass rustle, a damped grate, an iron foot with a servo. */
+void footstep(Gen& g, Surface s, float weight) {
+    const float toe = g.rnd(0.04f, 0.08f), toeK = g.rnd(0.3f, 0.6f);
+    const bool soft = s == Surface::Grass;
+    for (int part = 0; part < 2; ++part) {
+        const float t0 = part ? toe : 0.0f, k = part ? toeK : 1.0f;
+        burst(g, g.rnd(soft ? 1200.0f : 2500.0f, soft ? 2200.0f : 4500.0f), 0.7f, g.rnd(0.0015f, 0.0035f), 0.6f * k * weight, t0);
+        thump(g, soft ? 120.0f : 180.0f, g.rnd(70, 110), 0.035f, 0.7f * k * weight, t0);
+        switch (s) {
+            case Surface::Cobble:  // grit under the sole, a loose chip or two
+                burst(g, g.rnd(2800, 4200), 0.8f, g.rnd(0.012f, 0.025f), 0.3f * k, t0 + 0.002f);
+                for (int c = 0; c < 2; ++c) tick(g, t0 + g.rnd(0.0f, 0.03f), g.rnd(3000, 6500), 0.12f * k, 2.5f);
+                break;
+            case Surface::Grass:  // blades brushing: many tiny high bursts spread over the step
+                for (int c = 0; c < 9; ++c) burst(g, g.rnd(2500, 7000), 0.7f, g.rnd(0.005f, 0.014f), 0.12f * k, t0 + g.rnd(0.0f, 0.1f));
+                break;
+            case Surface::Grate:  // the grating flexes: a dull, quickly damped metal ring + rattle
+                modal(g, g.rnd(380, 620), PLATE, 0.07f, 0.45f * k, t0, 0.75f);
+                tick(g, t0 + g.rnd(0.01f, 0.03f), g.rnd(1500, 2500), 0.15f * k, 2.0f);
+                break;
+            case Surface::Iron:  // an iron foot: hollow chassis knock, a servo breath on the heel
+                modal(g, g.rnd(120, 190), BOX, 0.09f, 0.6f * k, t0, 0.85f);
+                if (!part) hiss(g, 0.01f, 0.008f, 0.0f, 0.04f, 3800, 3000, 0.8f, 0.08f);
+                break;
+        }
+    }
 }
 }  // namespace
 
@@ -440,6 +473,7 @@ bool sfxLoops(Sfx s) { return s == Sfx::GrenadeFuse || s >= Sfx::LoopWorld; }
 int sfxVariations(Sfx s) {
     if (s == Sfx::LoopVent) return 2;
     if (sfxLoops(s)) return 1;
+    if ((s >= Sfx::StepCobble && s <= Sfx::StepAutomaton) || (s >= Sfx::HitFlesh && s <= Sfx::HitAutomaton)) return 5;
     if (s < Sfx::SkTaunt || s == Sfx::DodgeAutomaton || s == Sfx::SkShot || s == Sfx::AmbClank || s == Sfx::AmbDrip || s == Sfx::Ricochet || s == Sfx::HealTick)
         return 3;
     return 2;
@@ -460,187 +494,180 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
     switch (s) {
         case Sfx::Swing1:
         case Sfx::Swing2:
-        case Sfx::Swing3: {
+        case Sfx::Swing3: {  // the blade through air: noise only, band and level follow the swing speed
             const int k = int(s) - int(Sfx::Swing1);
-            const float dur = 0.22f + 0.06f * float(k) + 0.02f * v;
-            len(dur + 0.05f);
-            whoosh(g, dur, 350 - 60 * float(k), 2400 - 300 * float(k) + g.rnd(-200, 200), 2.2f, 1.0f);
-            whoosh(g, dur * 0.8f, 900, 4200, 4.0f, 0.25f, dur * 0.1f);  // thin edge whistle
-            peak = 0.6f + 0.1f * float(k);
+            const float dur = (0.2f + 0.05f * float(k)) * g.rnd(0.9f, 1.1f);
+            len(dur + 0.04f);
+            whoosh(g, dur, 250 - 30 * float(k), 1700 - 150 * float(k) + g.rnd(-200, 200), 0.9f, 1.0f);
+            peak = 0.55f + 0.08f * float(k);
             break;
         }
-        case Sfx::HitFlesh:
+        case Sfx::HitFlesh:  // a blade into a padded coat: body thud, wet slap, leather, a little crunch
             len(0.25f);
-            thump(g, 140 + 15 * v, 55, 0.06f, 1.0f);
-            burst(g, 900 + 250 * v, 1.0f, 0.03f, 0.9f);      // wet slap
-            burst(g, 300, 0.7f, 0.05f, 0.6f, 0.004f, true);  // crunch body
+            thump(g, g.rnd(180, 260), g.rnd(80, 120), 0.06f, 1.0f);
+            burst(g, g.rnd(900, 1400), 0.8f, g.rnd(0.012f, 0.02f), 0.7f, 0.001f);
+            burst(g, g.rnd(3000, 5000), 0.7f, 0.005f, 0.35f);
+            for (int c = 0; c < 3; ++c) tick(g, g.rnd(0.003f, 0.02f), g.rnd(1200, 2500), 0.12f, 2.0f);
             break;
-        case Sfx::HitMetal:
+        case Sfx::HitMetal:  // steel on an iron plate: many short inharmonic modes and a hard click
+            len(0.6f);
+            modal(g, g.rnd(480, 820), PLATE, g.rnd(0.18f, 0.3f), 1.0f, 0, 0.9f);
+            thump(g, 300, 140, 0.03f, 0.35f);
+            break;
+        case Sfx::HitAutomaton:  // a hollow chassis: dull box modes, a thud, loose plates rattling after
+            len(0.55f);
+            modal(g, g.rnd(150, 230), BOX, g.rnd(0.1f, 0.16f), 1.0f, 0, 0.9f);
+            thump(g, 220, 90, 0.06f, 0.7f);
+            for (int r = 0; r < 3; ++r) modal(g, g.rnd(900, 1700), PLATE, 0.03f, 0.18f, g.rnd(0.03f, 0.12f), 0.7f);
+            break;
+        case Sfx::Kill: {  // the last blow lands, a gasp of steam, the body hits the ground
             len(0.9f);
-            modal(g, g.rnd(620, 820), PLATE, 0.45f, 1.0f, 0, 0.9f);
-            burst(g, 4500, 1.5f, 0.006f, 0.8f);
-            thump(g, 160, 90, 0.04f, 0.4f);
-            break;
-        case Sfx::HitAutomaton:
-            len(0.7f);
-            modal(g, g.rnd(170, 230), BOX, 0.18f, 1.0f, 0, 0.95f);
-            thump(g, 120, 60, 0.07f, 0.8f);
-            for (int r = 0; r < 3; ++r)  // loose plates rattling after the blow
-                modal(g, g.rnd(900, 1600), PLATE, 0.05f, 0.25f, g.rnd(0.03f, 0.12f), 0.7f);
-            break;
-        case Sfx::Kill: {
-            len(0.9f);
-            thump(g, 90, 38, 0.25f, 1.0f);
-            Svf f;  // steam escaping, falling in pitch
-            for (size_t i = 0; i < g.n(); ++i) {
-                const float t = Gen::t(i);
-                g.out[i] += f.step(g.noise(), 2200 * std::exp(-t * 2.5f) + 300, 1.5f) * expEnv(t, 0.02f, 0.3f) * 0.5f;
-            }
+            thump(g, 170, 80, 0.12f, 1.0f);
+            hiss(g, 0.01f, 0.02f, 0.05f, 0.25f, 2600, 1500, 0.6f, 0.45f, 2.0f);
+            const float fall = g.rnd(0.28f, 0.42f);
+            thump(g, 140, 70, 0.08f, 0.6f, fall);
+            burst(g, 2200, 0.7f, 0.03f, 0.25f, fall + 0.002f);
             break;
         }
         case Sfx::Dodge:  // quick dash: a sharp burst of air and a short valve puff (no ground contact)
             len(0.2f);
-            whoosh(g, 0.13f + 0.015f * v, 450, 2600 + g.rnd(-250, 250), 2.0f, 1.0f);
-            hiss(g, 0.0f, 0.004f, 0.02f, 0.045f, 5200, 2600, 0.9f, 0.45f, 8.0f);
-            peak = 0.7f;
+            whoosh(g, 0.13f + 0.015f * v, 400, 2400 + g.rnd(-250, 250), 0.9f, 1.0f);
+            hiss(g, 0.0f, 0.004f, 0.02f, 0.045f, 4800, 3000, 0.8f, 0.4f, 8.0f);
+            peak = 0.65f;
             break;
         case Sfx::DodgeAutomaton:  // the chassis is shoved by a piston: stiffer, lower hiss with a clack
             len(0.2f);
-            whoosh(g, 0.12f + 0.015f * v, 300, 1600, 1.6f, 0.7f);
-            hiss(g, 0.0f, 0.002f, 0.04f, 0.05f, 3600, 1700, 0.7f, 0.9f, 6.0f);
-            tick(g, 0.0f, 1900 + 150 * v, 0.35f, 4.0f);
-            peak = 0.75f;
+            whoosh(g, 0.12f + 0.015f * v, 280, 1500, 0.9f, 0.7f);
+            hiss(g, 0.0f, 0.002f, 0.04f, 0.05f, 3400, 2000, 0.7f, 0.9f, 6.0f);
+            tick(g, 0.0f, 1900, 0.35f, 3.0f);
+            peak = 0.7f;
             break;
-        case Sfx::Land:
+        case Sfx::Land:  // boots hit the ground: heel thud, scuff, gravel
             len(0.3f);
-            thump(g, 120, 50, 0.07f, 1.0f);
-            burst(g, 1800, 0.9f, 0.04f, 0.5f, 0.003f);
+            thump(g, 200, 85, 0.06f, 1.0f);
+            burst(g, 2000, 0.7f, 0.03f, 0.4f, 0.003f);
+            for (int c = 0; c < 4; ++c) tick(g, g.rnd(0.005f, 0.06f), g.rnd(2500, 6000), 0.1f, 2.0f);
             break;
         case Sfx::StepCobble:
-            len(0.15f);
-            step(g, 2600 + 300 * v, 3.0f, 150, 0.25f, 3500);
+            len(0.18f);
+            footstep(g, Surface::Cobble, 1.0f);
             peak = 0.5f;
             break;
         case Sfx::StepGrass:
-            len(0.2f);
-            for (int k = 0; k < 8; ++k) burst(g, g.rnd(3000, 7000), 1.0f, 0.01f, 0.3f, g.rnd(0, 0.06f));
-            thump(g, 110, 70, 0.03f, 0.35f);
+            len(0.22f);
+            footstep(g, Surface::Grass, 0.8f);
             peak = 0.4f;
             break;
         case Sfx::StepGrate:
-            len(0.35f);
-            modal(g, g.rnd(380, 520), PLATE, 0.12f, 0.8f, 0, 0.8f);
-            step(g, 3000, 2.0f, 130, 0.1f, 2000);
+            len(0.3f);
+            footstep(g, Surface::Grate, 1.0f);
             peak = 0.5f;
             break;
         case Sfx::StepAutomaton:
-            len(0.4f);
-            thump(g, 100, 45, 0.08f, 1.0f);
-            modal(g, g.rnd(150, 210), BOX, 0.08f, 0.8f, 0.002f, 0.9f);
+            len(0.3f);
+            footstep(g, Surface::Iron, 1.2f);
             peak = 0.6f;
             break;
         // ---- class skills: brass, iron and steam
-        case Sfx::SkTaunt: {  // hammered gong with a short steam-horn blast: "over here"
-            len(2.0f);
-            const float f0 = g.rnd(92, 106);
-            mallet(g, f0, GONG, 1.7f, 1.0f, 0, 0.92f, 0.006f);
-            mallet(g, f0 * 3.1f, PLATE, 0.25f, 0.3f, 0, 0.8f, 0.002f);  // the hammer's clang on the rim
-            thump(g, 130, 70, 0.08f, 0.5f);
-            horn(g, 0.06f, 0.55f, f0 * 1.5f, 0.12f, 0.75f, 0.35f);
+        case Sfx::SkTaunt: {  // a hammer on a brass gong plate, a short blast from a pressure valve
+            len(1.6f);
+            modal(g, g.rnd(95, 115), GONG, 1.1f, 1.0f, 0, 0.93f);
+            thump(g, 260, 110, 0.06f, 0.5f);
+            hiss(g, 0.05f, 0.01f, 0.18f, 0.25f, 2600, 1600, 0.6f, 0.45f, 2.0f);
             peak = 0.85f;
             break;
         }
         case Sfx::SkGuard:  // two plates clamp shut over the arm, a latch, a breath of steam
-            len(0.6f);
-            modal(g, g.rnd(420, 500), PLATE, 0.18f, 1.0f, 0, 0.85f);
-            modal(g, g.rnd(300, 360), PLATE, 0.22f, 0.9f, 0.045f, 0.85f);
-            thump(g, 150, 80, 0.04f, 0.6f, 0.045f);
-            tick(g, 0.05f, 5000, 0.5f, 3.0f);
-            hiss(g, 0.06f, 0.005f, 0.0f, 0.08f, 4000, 3000, 1.0f, 0.2f);
+            len(0.5f);
+            modal(g, g.rnd(420, 520), PLATE, 0.1f, 1.0f, 0, 0.85f);
+            modal(g, g.rnd(300, 380), PLATE, 0.12f, 0.9f, g.rnd(0.035f, 0.055f), 0.85f);
+            thump(g, 260, 120, 0.03f, 0.5f, 0.045f);
+            tick(g, 0.05f, 4500, 0.4f, 3.0f);
+            hiss(g, 0.06f, 0.005f, 0.0f, 0.08f, 4000, 3000, 0.8f, 0.2f);
             peak = 0.8f;
             break;
         case Sfx::SkCharge:  // a piston drives you forward: steam jet, thud, rushing air, rattling chain
-            len(1.0f);
-            hiss(g, 0, 0.01f, 0.15f, 0.25f, 3200, 900, 0.8f, 0.9f);
-            thump(g, 70, 40, 0.3f, 1.0f);
-            whoosh(g, 0.5f, 200, 900, 1.4f, 0.7f, 0.05f);
-            for (int k = 0; k < 8; ++k) tick(g, g.rnd(0.1f, 0.5f), g.rnd(2500, 4500), 0.15f, 5.0f);
+            len(0.9f);
+            hiss(g, 0, 0.01f, 0.15f, 0.25f, 3000, 1200, 0.7f, 0.9f);
+            thump(g, 160, 70, 0.12f, 1.0f);
+            whoosh(g, 0.5f, 200, 900, 0.9f, 0.7f, 0.05f);
+            for (int c = 0; c < 8; ++c) tick(g, g.rnd(0.1f, 0.5f), g.rnd(2500, 4500), 0.15f, 3.0f);
             break;
-        case Sfx::SkVent:  // the big pressure release: valve clank, a roaring jet that falls, a low rumble
-            len(1.7f);
-            modal(g, g.rnd(250, 300), BOX, 0.12f, 0.6f);
-            hiss(g, 0.02f, 0.015f, 0.25f, 0.55f, 6000, 1400, 0.6f, 1.4f, 2.5f);
-            hiss(g, 0.02f, 0.03f, 0.2f, 0.7f, 1200, 500, 0.7f, 0.8f, 2.0f);
-            thump(g, 60, 35, 0.5f, 0.9f, 0.02f);
+        case Sfx::SkVent:  // the big pressure release: valve clank, a roaring jet, a low rumble
+            len(1.6f);
+            modal(g, g.rnd(250, 320), BOX, 0.08f, 0.6f);
+            hiss(g, 0.02f, 0.015f, 0.25f, 0.5f, 5000, 2000, 0.6f, 1.4f, 2.0f);
+            hiss(g, 0.02f, 0.03f, 0.2f, 0.6f, 1100, 700, 0.6f, 0.8f, 2.0f);
+            thump(g, 120, 60, 0.3f, 0.7f, 0.02f);
             peak = 0.95f;
             break;
-        case Sfx::SkHeal:  // brass chime, a fifth above, and a soft steam sigh
-            len(1.4f);
-            mallet(g, g.rnd(860, 900), BELL, 1.0f, 0.6f, 0, 0.6f);
-            mallet(g, g.rnd(1290, 1350), BELL, 0.8f, 0.35f, 0.09f, 0.55f);
-            hiss(g, 0.05f, 0.18f, 0.1f, 0.45f, 1600, 700, 0.8f, 0.35f);
-            peak = 0.7f;
+        case Sfx::SkHeal:  // a vial is uncorked: a soft steam sigh, a faint glass knock, liquid moving
+            len(1.0f);
+            hiss(g, 0.0f, 0.18f, 0.12f, 0.35f, 1500, 950, 0.6f, 0.6f, 1.0f);
+            glassClink(g, g.rnd(0.02f, 0.05f), 0.25f);
+            slosh(g, 0.08f, 0.45f, 0.35f);
+            peak = 0.6f;
             break;
-        case Sfx::SkHealArea:  // a valve ratchets open, a long sigh of healing mist, two chimes
-            len(1.9f);
-            for (int k = 0; k < 3; ++k) tick(g, 0.05f * float(k), 2600 + 300 * float(k), 0.4f);
-            thump(g, 140, 90, 0.03f, 0.3f, 0.12f);
-            hiss(g, 0.12f, 0.3f, 0.5f, 0.6f, 2200, 900, 0.7f, 0.5f);
-            mallet(g, g.rnd(650, 680), BELL, 1.1f, 0.45f, 0.2f, 0.6f);
-            mallet(g, g.rnd(980, 1010), BELL, 1.0f, 0.35f, 0.45f, 0.6f);
-            peak = 0.7f;
+        case Sfx::SkHealArea:  // a valve ratchets open, a long sigh of healing mist, vials clink
+            len(1.7f);
+            for (int c = 0; c < 3; ++c) tick(g, 0.05f * float(c), 2400 + 250 * float(c), 0.4f);
+            thump(g, 240, 120, 0.03f, 0.3f, 0.12f);
+            hiss(g, 0.12f, 0.3f, 0.5f, 0.5f, 1900, 1100, 0.6f, 0.6f, 1.0f);
+            glassClink(g, 0.2f, 0.18f);
+            glassClink(g, g.rnd(0.3f, 0.45f), 0.12f);
+            peak = 0.65f;
             break;
         case Sfx::SkShot:  // steam-rifle crack, a boom, the valve venting, then the bolt clacks back
-            len(0.75f);
-            burst(g, 3500 + 300 * v, 0.6f, 0.004f, 1.3f);
-            burst(g, 900, 0.7f, 0.03f, 0.9f, 0, true);
-            thump(g, 200, 60, 0.06f, 0.8f);
-            hiss(g, 0.02f, 0.01f, 0.0f, 0.18f, 5000, 2200, 1.0f, 0.35f);
-            modal(g, g.rnd(1700, 1900), PLATE, 0.03f, 0.3f, 0.32f, 0.8f);
-            tick(g, 0.38f, 3000, 0.3f, 3.0f);
+            len(0.7f);
+            burst(g, g.rnd(3000, 4200), 0.5f, g.rnd(0.003f, 0.005f), 1.3f);
+            burst(g, g.rnd(700, 1000), 0.6f, 0.035f, 0.9f, 0, true);
+            thump(g, 260, 100, 0.06f, 0.7f);
+            hiss(g, 0.02f, 0.01f, 0.0f, 0.18f, 4500, 2600, 0.8f, 0.35f);
+            modal(g, g.rnd(1600, 2000), PLATE, 0.03f, 0.3f, g.rnd(0.3f, 0.36f), 0.8f);
+            tick(g, 0.38f + g.rnd(0.0f, 0.03f), 3000, 0.3f, 2.5f);
             peak = 0.95f;
             break;
         case Sfx::SkLeap:  // leg pistons fire: thud and a jet, then air
-            len(0.8f);
-            thump(g, 90, 45, 0.12f, 0.9f);
-            hiss(g, 0, 0.008f, 0.08f, 0.18f, 4500, 1500, 0.7f, 0.9f);
-            whoosh(g, 0.45f, 300, 1600, 1.6f, 0.8f, 0.05f);
+            len(0.7f);
+            thump(g, 180, 75, 0.1f, 0.9f);
+            hiss(g, 0, 0.008f, 0.08f, 0.16f, 4200, 2000, 0.7f, 0.9f);
+            whoosh(g, 0.45f, 300, 1500, 0.9f, 0.8f, 0.05f);
             break;
         case Sfx::SkSpin: {  // the blade circles twice, a clockwork whirr winds down
             len(0.85f);
-            whoosh(g, 0.38f, 300, 2200, 2.0f, 1.0f);
-            whoosh(g, 0.4f, 280, 2000, 2.0f, 0.9f, 0.32f);
+            whoosh(g, 0.38f, 300, 1900, 0.9f, 1.0f);
+            whoosh(g, 0.4f, 280, 1800, 0.9f, 0.9f, 0.32f);
             float t = 0.02f, dt = 0.025f;
-            for (int k = 0; k < 14; ++k, t += dt, dt *= 1.12f) tick(g, t, g.rnd(3000, 4000), 0.12f);
+            for (int c = 0; c < 14; ++c, t += dt, dt *= 1.12f) tick(g, t, g.rnd(3000, 4000), 0.1f);
             break;
         }
-        case Sfx::SkBleed: {  // a serrated edge: swish, then a grinding scrape and a ring
-            len(0.65f);
-            whoosh(g, 0.25f, 400, 2600, 2.4f, 0.9f);
+        case Sfx::SkBleed: {  // a serrated edge: swish, then a grinding scrape over iron
+            len(0.6f);
+            whoosh(g, 0.25f, 400, 2200, 0.9f, 0.9f);
             Svf f;
             for (size_t i = at(g, 0.08f); i < at(g, 0.32f); ++i) {
                 const float t = Gen::t(i) - 0.08f;
-                const float teeth = std::pow(0.5f + 0.5f * std::sin(TAU * 60.0f * t), 4.0f);
-                g.out[i] += f.step(g.noise(), 3500 - 5000 * t, 8.0f) * teeth * expEnv(t, 0.01f, 0.08f) * 0.5f;
+                const float teeth = 0.4f + 0.6f * std::abs(g.noise());  // irregular stick-slip, not a buzz
+                g.out[i] += f.step(g.noise(), 3200 - 2500 * t, 2.0f) * teeth * expEnv(t, 0.01f, 0.07f) * 0.5f;
             }
-            modal(g, g.rnd(1100, 1300), PLATE, 0.12f, 0.4f, 0.08f, 0.8f);
+            modal(g, g.rnd(1100, 1400), PLATE, 0.06f, 0.3f, 0.08f, 0.8f);
             break;
         }
-        case Sfx::SkEmpower: {  // a spring is wound (accelerating ratchet), pressure whistles up, a latch snaps
-            len(1.3f);
+        case Sfx::SkEmpower: {  // a spring is wound (accelerating ratchet), pressure builds, a latch snaps
+            len(1.0f);
             float t = 0, dt = 0.09f;
-            for (int k = 0; k < 10; ++k, t += dt, dt *= 0.86f) tick(g, t, 2000 + 120 * float(k), 0.25f);
-            whistle(g, 0.1f, 0.5f, g.rnd(420, 460), 900, 0.3f);
-            tick(g, 0.62f, 4000, 0.6f, 4.0f);
-            thump(g, 200, 120, 0.03f, 0.4f, 0.62f);
-            hiss(g, 0.64f, 0.005f, 0.02f, 0.2f, 3500, 2000, 1.0f, 0.3f);
+            for (int c = 0; c < 10; ++c, t += dt, dt *= 0.86f) tick(g, t, 2200 + 100 * float(c), 0.25f);
+            hiss(g, 0.05f, 0.5f, 0.02f, 0.06f, 900, 2400, 0.6f, 0.3f, 2.0f);
+            tick(g, 0.6f, 4000, 0.6f, 3.0f);
+            thump(g, 300, 140, 0.03f, 0.4f, 0.6f);
+            hiss(g, 0.62f, 0.005f, 0.02f, 0.18f, 3400, 2400, 0.8f, 0.3f);
             peak = 0.8f;
             break;
         }
         case Sfx::SkGrenadeThrow:  // the pin rings off, the bomb tumbles through the air
-            len(0.45f);
-            modal(g, g.rnd(1800, 2200), PLATE, 0.1f, 0.5f, 0, 0.8f);
-            whoosh(g, 0.3f, 400, 1800, 1.8f, 0.7f, 0.03f);
+            len(0.4f);
+            modal(g, g.rnd(1800, 2400), PLATE, 0.05f, 0.5f, 0, 0.8f);
+            whoosh(g, 0.3f, 350, 1500, 0.9f, 0.7f, 0.03f);
             peak = 0.6f;
             break;
         case Sfx::GrenadeBlast:
@@ -649,119 +676,120 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             peak = 0.95f;
             break;
         case Sfx::SkBackJump:  // a jet of steam pushes you back
-            len(0.6f);
-            hiss(g, 0, 0.005f, 0.06f, 0.15f, 5000, 1800, 0.7f, 1.0f);
-            thump(g, 100, 50, 0.06f, 0.6f);
-            whoosh(g, 0.3f, 250, 1200, 1.5f, 0.6f, 0.02f);
+            len(0.55f);
+            hiss(g, 0, 0.005f, 0.06f, 0.14f, 4600, 2200, 0.7f, 1.0f);
+            thump(g, 180, 80, 0.06f, 0.6f);
+            whoosh(g, 0.3f, 250, 1200, 0.9f, 0.6f, 0.02f);
             break;
         // ---- combat cues
-        case Sfx::HealTick:
-            len(0.7f);
-            mallet(g, g.rnd(1300, 1450), BELL, 0.5f, 0.5f, 0, 0.5f);
-            hiss(g, 0.02f, 0.06f, 0.0f, 0.2f, 1800, 900, 0.8f, 0.1f);
-            peak = 0.5f;
+        case Sfx::HealTick:  // on the healed: a short sigh and a faint vial knock
+            len(0.45f);
+            hiss(g, 0.0f, 0.06f, 0.0f, 0.15f, 1600, 1100, 0.6f, 0.3f);
+            glassClink(g, g.rnd(0.0f, 0.03f), 0.2f);
+            peak = 0.45f;
             break;
-        case Sfx::TelegraphWarn: {  // the enemy builds pressure: whistle rising over a quickening ratchet
-            len(1.45f);
-            whistle(g, 0, 1.25f, g.rnd(500, 540), 1250, 0.55f);
+        case Sfx::TelegraphWarn: {  // pressure builds in the enemy's rig: a swelling hiss over a quickening
+                                    // ratchet, then a short burst from a real (fixed-pitch) steam whistle
+            len(1.4f);
+            hiss(g, 0, 1.0f, 0.1f, 0.12f, 700, 2600, 0.6f, 0.6f, 1.2f);
             float t = 0, dt = 0.16f;
-            for (int k = 0; k < 13 && t < 1.25f; ++k, t += dt, dt *= 0.85f) tick(g, t, 2600, 0.35f, 5.0f);
-            modal(g, 1600, PLATE, 0.1f, 0.5f, 1.28f, 0.8f);
+            for (int c = 0; c < 13 && t < 1.0f; ++c, t += dt, dt *= 0.85f) tick(g, t, 2400, 0.35f, 3.0f);
+            horn(g, 0.95f, 0.3f, g.rnd(880, 960), 0.0f, 0.35f, 0.4f, 0.6f);
             peak = 0.85f;
             break;
         }
-        case Sfx::TelegraphBoss: {  // a deep two-tone steam horn and a rising hiss: get out
-            len(2.8f);
-            const float f0 = g.rnd(73, 78);
-            horn(g, 0, 2.3f, f0, 0.15f, 0.85f, 1.0f);
-            horn(g, 0.3f, 2.0f, f0 * 1.5f, 0.1f, 0.8f, 0.6f);
-            hiss(g, 0, 1.8f, 0.45f, 0.2f, 1000, 4000, 0.8f, 0.35f, 0.8f);
+        case Sfx::TelegraphBoss: {  // a ship's steam horn (two pipes a third apart) and a rising pressure hiss
+            len(2.7f);
+            const float f0 = g.rnd(92, 100);
+            horn(g, 0, 2.1f, f0, 0.02f, 0.85f, 1.0f, 0.3f);
+            horn(g, 0.12f, 1.95f, f0 * 1.26f, 0.02f, 0.8f, 0.6f, 0.3f);
+            hiss(g, 0, 1.6f, 0.4f, 0.2f, 1000, 3000, 0.6f, 0.3f, 0.8f);
             peak = 0.95f;
             break;
         }
-        case Sfx::Ricochet: {  // bullet off iron: a ping and a falling whine, some dust
-            len(0.4f);
-            modal(g, g.rnd(2200, 2700), PLATE, 0.08f, 0.6f, 0, 0.7f);
-            burst(g, 1500, 0.8f, 0.03f, 0.6f);
-            float ph = 0;
-            const float f0 = g.rnd(2800, 3400);
-            for (size_t i = 0; i < at(g, 0.25f); ++i) {
-                const float t = Gen::t(i);
-                ph += TAU * (f0 - 1600 * t / 0.25f) / SR;
-                g.out[i] += std::sin(ph) * expEnv(t, 0.005f, 0.07f) * 0.25f;
-            }
+        case Sfx::Ricochet:  // bullet off iron: a hard click, a short metal ring, chips and dust
+            len(0.35f);
+            modal(g, g.rnd(1800, 2800), PLATE, 0.05f, 0.6f, 0, 0.75f);
+            burst(g, g.rnd(1200, 1800), 0.6f, 0.03f, 0.5f, 0.002f);
+            for (int c = 0; c < 5; ++c) tick(g, g.rnd(0.01f, 0.12f), g.rnd(2500, 6500), 0.1f, 2.0f);
             peak = 0.7f;
             break;
-        }
         // ---- interface: small, dry mechanics
         case Sfx::UiSkill:  // a lever latches
             len(0.09f);
-            tick(g, 0, 3200 + 200 * v, 0.6f, 8.0f);
-            tick(g, 0.022f, 1800, 0.5f, 6.0f);
-            thump(g, 300, 200, 0.01f, 0.2f);
+            tick(g, 0, 3000 + 200 * v, 0.6f, 5.0f);
+            tick(g, 0.022f, 1800, 0.5f, 4.0f);
+            burst(g, 400, 0.7f, 0.01f, 0.2f, 0, true);
             peak = 0.35f;
             break;
         case Sfx::UiDenied:  // a stuck valve: two dull clunks
             len(0.22f);
-            modal(g, 160 + 10 * v, BOX, 0.05f, 1.0f);
+            modal(g, 160 + 10 * v, BOX, 0.04f, 1.0f);
             burst(g, 700, 0.8f, 0.02f, 0.4f, 0, true);
-            modal(g, 130, BOX, 0.04f, 0.6f, 0.07f);
+            modal(g, 130, BOX, 0.03f, 0.6f, 0.07f);
             peak = 0.4f;
             break;
         case Sfx::UiTarget:  // one fine tick of a dial
             len(0.05f);
-            tick(g, 0, 4200 + 300 * v, 0.7f, 10.0f);
-            tick(g, 0.012f, 2600, 0.3f, 8.0f);
+            tick(g, 0, 4000 + 300 * v, 0.7f, 6.0f);
+            tick(g, 0.012f, 2600, 0.3f, 5.0f);
             peak = 0.25f;
             break;
         case Sfx::UiPanelOpen:  // ratchet up, latch
             len(0.26f);
-            for (int k = 0; k < 4; ++k) tick(g, 0.035f * float(k), 2200 + 300 * float(k), 0.5f);
-            tick(g, 0.16f, 1500, 0.7f, 4.0f);
-            thump(g, 260, 180, 0.012f, 0.3f, 0.16f);
+            for (int c = 0; c < 4; ++c) tick(g, 0.035f * float(c), 2200 + 300 * float(c), 0.5f);
+            tick(g, 0.16f, 1500, 0.7f, 3.0f);
+            burst(g, 400, 0.7f, 0.012f, 0.3f, 0.16f, true);
             peak = 0.3f;
             break;
         case Sfx::UiPanelClose:  // latch, ratchet down
             len(0.24f);
-            tick(g, 0, 1500, 0.7f, 4.0f);
-            thump(g, 240, 160, 0.012f, 0.3f);
-            for (int k = 0; k < 3; ++k) tick(g, 0.06f + 0.035f * float(k), 2800 - 300 * float(k), 0.45f);
+            tick(g, 0, 1500, 0.7f, 3.0f);
+            burst(g, 400, 0.7f, 0.012f, 0.3f, 0, true);
+            for (int c = 0; c < 3; ++c) tick(g, 0.06f + 0.035f * float(c), 2800 - 300 * float(c), 0.45f);
             peak = 0.3f;
             break;
         // ---- ambience accents
         case Sfx::AmbClank:  // somewhere iron hits iron, muffled by distance
-            len(0.9f);
-            modal(g, g.rnd(150, 250), BOX, 0.4f, 1.0f, 0, 0.8f);
-            modal(g, g.rnd(500, 700), PLATE, 0.3f, 0.4f, g.rnd(0.08f, 0.16f), 0.8f);
-            thump(g, 90, 60, 0.05f, 0.5f);
+            len(0.8f);
+            modal(g, g.rnd(150, 250), BOX, 0.25f, 1.0f, 0, 0.8f);
+            modal(g, g.rnd(500, 700), PLATE, 0.18f, 0.4f, g.rnd(0.08f, 0.16f), 0.8f);
+            thump(g, 200, 90, 0.05f, 0.5f);
             dull(g.out, 1800);
             peak = 0.7f;
             break;
-        case Sfx::AmbDrip: {  // a drop into a puddle: upward-gliding plop and a tiny ring
-            len(0.35f);
+        case Sfx::AmbDrip: {  // a drop into a puddle: a tiny tick and a short, small bubble
+            len(0.2f);
+            tick(g, 0, g.rnd(2500, 4000), 0.4f, 2.0f);
             float ph = 0;
-            const float f0 = g.rnd(600, 800), f1 = g.rnd(1500, 2100);
-            for (size_t i = 0; i < g.n(); ++i) {
-                const float t = Gen::t(i);
-                ph += TAU * (f1 + (f0 - f1) * std::exp(-t / 0.012f)) / SR;
-                g.out[i] += std::sin(ph) * expEnv(t, 0.001f, 0.035f);
+            const float f0 = g.rnd(900, 1300), f1 = f0 * g.rnd(1.15f, 1.3f), d = g.rnd(0.012f, 0.02f);
+            for (size_t i = at(g, 0.002f); i < g.n(); ++i) {
+                const float t = Gen::t(i) - 0.002f;
+                ph += TAU * (f1 + (f0 - f1) * std::exp(-t / 0.008f)) / SR;
+                g.out[i] += std::sin(ph) * expEnv(t, 0.001f, d) * 0.5f;
             }
-            mallet(g, f1 * 1.3f, BELL, 0.12f, 0.15f, 0.01f, 0.4f, 0.001f);
-            peak = 0.5f;
+            dull(g.out, 5000);
+            peak = 0.45f;
             break;
         }
-        case Sfx::AmbGroan: {  // a pipe under strain: a bent low tone through a moving resonance
+        case Sfx::AmbGroan: {  // a pipe under strain: stick-slip friction exciting low, damped pipe modes
             len(2.0f);
-            Svf res;
-            float ph = 0;
-            const float f0 = g.rnd(52, 70), bend = g.rnd(-0.18f, 0.18f);
+            std::vector<DampedMode> modes;
+            const float f0 = g.rnd(60, 90);
+            for (float r : {1.0f, 2.3f, 3.9f, 5.6f}) modes.emplace_back(f0 * r * g.rnd(0.97f, 1.03f), 0.12f, 1.0f / r);
+            float next = 0;
             for (size_t i = 0; i < g.n(); ++i) {
                 const float t = Gen::t(i);
-                const float e = t < 0.4f ? t / 0.4f : t < 1.2f ? 1.0f : std::exp(-(t - 1.2f) / 0.35f);
-                ph += TAU * f0 * (1 + bend * t / 2.0f + 0.02f * std::sin(TAU * 3.1f * t)) / SR;
-                const float saw = 2 * (ph / TAU - std::floor(ph / TAU)) - 1;
-                const float rough = 1 + 0.4f * g.noise();
-                g.out[i] += res.step(saw * rough, 300 + 250 * t / 2.0f, 6.0f) * e;
+                const float e = t < 0.4f ? t / 0.4f : t < 1.2f ? 1.0f : std::exp(-(t - 1.2f) / 0.3f);
+                float x = 0;
+                if (t >= next) {  // the next slip: 25-60 per second, irregular
+                    x = g.rnd(0.4f, 1.0f) * (g.rng.next() < 0.5 ? -1.0f : 1.0f);
+                    next = t + g.rnd(1.0f / 60, 1.0f / 25);
+                }
+                x += 0.05f * g.noise();
+                float y = 0;
+                for (DampedMode& m : modes) y += m.step(x);
+                g.out[i] += y * e;
             }
             dull(g.out, 1200);
             peak = 0.7f;
@@ -773,16 +801,30 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
     return SoundBuffer::fromFloat(g.out);
 }
 
-SoundBank buildSoundBank(uint32_t seed) {
+SoundBank buildSoundBank(uint32_t seed, const std::string& recordingDir) {
     SoundBank bank;
     bank.sounds.resize(size_t(Sfx::Count));
-    for (int s = 0; s < int(Sfx::Count); ++s) bank.sounds[size_t(s)].resize(size_t(sfxVariations(Sfx(s))));
-    // every (sound, variation) is a pure function of the seed: synthesise them on a few threads
+    bank.recorded.assign(size_t(Sfx::Count), 0);
+    // recordings first: a sound with at least <name>_0.wav takes its files instead of the synthesis
+    if (!recordingDir.empty())
+        for (int s = 0; s < int(Sfx::Count); ++s) {
+            if (sfxLoops(Sfx(s))) continue;  // loops must be seamless: synthesised only
+            for (int v = 0; v < MAX_RECORDED_VARIATIONS; ++v) {
+                std::vector<float> x;
+                std::string err;
+                if (!readWav(recordingDir + "/" + sfxName(Sfx(s)) + "_" + std::to_string(v) + ".wav", x, err)) break;
+                bank.sounds[size_t(s)].push_back(SoundBuffer::fromFloat(x));
+            }
+            bank.recorded[size_t(s)] = !bank.sounds[size_t(s)].empty();
+        }
+    for (int s = 0; s < int(Sfx::Count); ++s)
+        if (!bank.recorded[size_t(s)]) bank.sounds[size_t(s)].resize(size_t(sfxVariations(Sfx(s))));
+    // every synthesised (sound, variation) is a pure function of the seed: a few threads share the jobs
     std::atomic<int> next{0};
     auto work = [&] {
         for (int job; (job = next.fetch_add(1)) < int(Sfx::Count) * SFX_VARIATIONS;) {
             const int s = job / SFX_VARIATIONS, v = job % SFX_VARIATIONS;
-            if (v < sfxVariations(Sfx(s))) bank.sounds[size_t(s)][size_t(v)] = synthesize(Sfx(s), v, seed);
+            if (!bank.recorded[size_t(s)] && v < sfxVariations(Sfx(s))) bank.sounds[size_t(s)][size_t(v)] = synthesize(Sfx(s), v, seed);
         }
     };
     const unsigned threads = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);

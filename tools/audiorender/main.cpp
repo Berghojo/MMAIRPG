@@ -1,4 +1,4 @@
-// mm_audiorender --out <dir>: writes every procedural sound (all variations), a short combat mix, a class
+// mm_audiorender --out <dir> [--recordings <dir>]: writes every sound (recorded or procedural) (all variations), a short combat mix, a class
 // skill sequence and an ambience walk (open world -> city -> Undercity, with the environment reverb)
 // through the mixer as 16-bit WAV files, for listening and offline analysis. No audio device needed.
 #include <cstdio>
@@ -9,29 +9,25 @@
 
 #include "engine/audio/ambience.hpp"
 #include "engine/audio/sounds.hpp"
+#include "engine/audio/wav.hpp"
+
+#ifndef MM_AUDIO_DIR
+#define MM_AUDIO_DIR ""
+#endif
 
 namespace {
-void put32(std::FILE* f, uint32_t v) { std::fwrite(&v, 4, 1, f); }
-void put16(std::FILE* f, uint16_t v) { std::fwrite(&v, 2, 1, f); }
-bool writeWav(const std::string& path, const std::vector<float>& x, int channels) {
-    std::FILE* f = std::fopen(path.c_str(), "wb");
-    if (!f) return false;
-    const uint32_t bytes = uint32_t(x.size() * 2);
-    std::fwrite("RIFF", 1, 4, f), put32(f, 36 + bytes), std::fwrite("WAVEfmt ", 1, 8, f);
-    put32(f, 16), put16(f, 1), put16(f, uint16_t(channels)), put32(f, mm::Mixer::RATE);
-    put32(f, uint32_t(mm::Mixer::RATE * channels * 2)), put16(f, uint16_t(channels * 2)), put16(f, 16);
-    std::fwrite("data", 1, 4, f), put32(f, bytes);
-    for (float s : x) put16(f, uint16_t(int16_t(std::max(-1.0f, std::min(1.0f, s)) * 32767)));
-    return std::fclose(f) == 0;
-}
+bool writeWav(const std::string& path, const std::vector<float>& x, int channels) { return mm::writeWav(path, x, channels, mm::Mixer::RATE); }
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string out = "audio";
-    for (int i = 1; i + 1 < argc; ++i)
+    std::string out = "audio", recordings = MM_AUDIO_DIR;
+    for (int i = 1; i + 1 < argc; ++i) {
         if (!std::strcmp(argv[i], "--out")) out = argv[++i];
+        else if (!std::strcmp(argv[i], "--recordings")) recordings = argv[++i];  // "" = procedural only
+    }
     std::filesystem::create_directories(out);
-    const mm::SoundBank bank = mm::buildSoundBank(1337);
+    const mm::SoundBank bank = mm::buildSoundBank(1337, recordings);
+    std::printf("%d von %d Klaengen aus Aufnahmen (%s)\n", bank.recordedCount(), int(mm::Sfx::Count), recordings.c_str());
     for (int s = 0; s < int(mm::Sfx::Count); ++s)
         for (size_t v = 0; v < bank.sounds[size_t(s)].size(); ++v)
             writeWav(out + "/" + mm::sfxName(mm::Sfx(s)) + "_" + std::to_string(v) + ".wav", bank.sounds[size_t(s)][v].toFloat(), 1);

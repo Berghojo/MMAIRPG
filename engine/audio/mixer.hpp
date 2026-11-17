@@ -56,7 +56,9 @@ struct SoundBuffer {
 /** Sounds by id, each with a few variations. Built once at load time (engine/audio/sounds.cpp). */
 struct SoundBank {
     std::vector<std::vector<SoundBuffer>> sounds;
+    std::vector<uint8_t> recorded;  // per sound: 1 = the variations came from WAV files, 0 = synthesised
     size_t bytes() const;
+    int recordedCount() const;
 };
 
 constexpr float NEVER_STEAL = 100;
@@ -69,6 +71,8 @@ struct PlayParams {
     float minDist = 2, maxDist = 40;
     float priority = 1;   // stealing: lowest priority * audibility goes first; >= NEVER_STEAL: kept (ambience beds)
     float reverb = 1;     // send level into the environment reverb (the Ui and Music buses never send)
+    float bright = 1;     // 0..1: scales the voice's low-pass (1 = open)
+    bool vary = true;     // subtle per-play variation: pitch +-3 %, level -1.4..0 dB, brightness 0.8..1
 };
 
 class Mixer {

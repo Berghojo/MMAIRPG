@@ -79,7 +79,7 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
 | Figuren (alle Spezies) | `--showcase all --camera 0,6,4.2` |
 | Einzelne Figur / Gesicht | `--showcase 0` … `--showcase 6`, Gesicht mit `--camera 15,-2,0.5` |
-| Ton | Schritte, Schwerthiebe, Treffer; jede Klassenfaehigkeit (1-4) mit eigenem Klang, Klick bzw. Ventil-Klunk bei "nicht bereit"; Gegner-/Boss-Warnung vor Telegraphen; Granate tickt und explodiert; Zielwechsel-Tick, **P** Ratsche; Atmo Welt -> Stadt -> Unterstadt blendet ueber, Hall in der Unterstadt, Ventile zischen nah; **M** stumm („TON AUS“), **+/-** Lautstaerke; `--no-audio`, `--volume 0.5`; `mm_audiorender --out x` |
+| Ton | Schritte, Schwerthiebe, Treffer (realistisch, nicht comichaft, jedes Mal leicht anders); Wind leise; jede Klassenfaehigkeit (1-4) mit eigenem Klang, Klick bzw. Ventil-Klunk bei "nicht bereit"; Gegner-/Boss-Warnung vor Telegraphen; Granate tickt und explodiert; Zielwechsel-Tick, **P** Ratsche; Atmo Welt -> Stadt -> Unterstadt blendet ueber, Hall in der Unterstadt, Ventile zischen nah; **M** stumm („TON AUS“), **+/-** Lautstaerke; `--no-audio`, `--volume 0.5`; `mm_audiorender --out x` |
 | Minimap | oben rechts: dreht mit der Kamera, **N** = Norden oben; Stadtstrassen/Gebaeude, roter Punkt fuer nahe Feinde, Gruppe am Rand; in der Tiefe (`--simulate dungeon`) Raeume erscheinen beim Betreten |
 | Qualitätsstufen | `--quality potato|low|medium|high|ultra` oder **F2** im Spiel, Kosten mit **F3** |
 

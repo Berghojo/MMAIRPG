@@ -43,6 +43,7 @@ add_library(mm_core STATIC
   engine/audio/mixer.cpp
   engine/audio/sounds.cpp
   engine/audio/reverb.cpp
+  engine/audio/wav.cpp
 )
 target_include_directories(mm_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mm_core PUBLIC Threads::Threads)
@@ -61,6 +62,7 @@ target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 # Offline audio check: renders every procedural sound to WAV files (no device)
 add_executable(mm_audiorender tools/audiorender/main.cpp)
 target_link_libraries(mm_audiorender PRIVATE mm_core)
+target_compile_definitions(mm_audiorender PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio")
 target_compile_options(mm_audiorender PRIVATE ${MM_WARNINGS})
 
 # Game content + simulation (no GPU)
@@ -148,6 +150,7 @@ if(MM_BUILD_CLIENT)
 
   add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
+  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio")
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
   # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
