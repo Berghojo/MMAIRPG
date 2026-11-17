@@ -27,7 +27,7 @@ using GLubyte = unsigned char;
 using GLsizeiptr = std::ptrdiff_t;
 using GLintptr = std::ptrdiff_t;
 using GLuint64 = uint64_t;
-using GLsync = struct __GLsync*;
+typedef struct __GLsync* GLsync;  // typedef, not using: cppcheck 2.19 can't parse T(*)(...) with a pointer alias T
 using GLDEBUGPROC = void(MM_APIENTRY*)(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* msg,
                                          const void* user);
 
