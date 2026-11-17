@@ -14,8 +14,9 @@ namespace game {
 /** Cache key of the meshes an Appearance produces: its hash with the colours zeroed. */
 uint64_t meshKey(Appearance a);
 
-/** Bump when CharacterModel's layout or its serialisation changes. */
-constexpr uint32_t MODEL_FILE_VERSION = 1;
+/** Bump when CharacterModel's layout, its serialisation or the meshes the sculptor produces change.
+ * 2: lofted garments and hard-surface armour (plates, rims, fills), cascaded LOD simplification. */
+constexpr uint32_t MODEL_FILE_VERSION = 2;
 
 /** Writes a built model (versioned binary; `key` = meshKey, `stamp` = build fingerprint). Atomic (temp + rename). */
 bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const CharacterModel& m);

@@ -30,11 +30,25 @@ struct Outfit {
     bool legCovered(int s) const { return !S.mechLeg[s] || (S.automaton() && S.look.prosthetic(ProstheticSlot(P_LEG_L + s)) == 0); }
 
     // ---- garments
+    /** A draped bandeau stands off the skin more than its offset: a torso garment encloses it explicitly. */
+    void encloseUnderwear(int l) { enclose(l, LAYER_UNDERWEAR); }
+    /** Adds the draped (lofted) cloth of equipment slot `equip` to layer `l`, a layer gap further out. */
+    void enclose(int l, int equip, float gap = LAYER_GAP + 0.001f) {
+        for (size_t i = 0, n = S.layers.size(); i < n; ++i) {
+            if (S.layers[i].equip != equip || S.layers[i].proxy) continue;
+            for (Shape sh : S.layers[i].shapes)
+                if (sh.op == Shape::Add && sh.kind == Shape::LoftK && sh.shellT <= 0) {
+                    sh.r.x += gap;
+                    S.add(l, sh);
+                }
+        }
+    }
     /** Torso garment down to `hem` (pelvis-local y) with a skirt split front/back (and at the sides if `strips`). */
     int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0, float drop = 0.2f) {
         inflate += off;
         const int l = S.layer(slot, 0.011f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
+        encloseUnderwear(l);
         LoftStyle st;
         st.drop = drop;
         S.drapeTorso(l, st);
@@ -138,12 +152,20 @@ struct Outfit {
     void corset(int slot, int lacingSlot, int buskSlot) {
         const int l = S.layer(slot, 0.007f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), 0.0065f + off);
+        encloseUnderwear(l);
+        LoftStyle st;  // boned: pulls the waist in, but bridges the cleavage
+        st.drop = 2.0f, st.smooth = 2, st.hullArc = 1.1f;
+        S.drapeTorso(l, st);
         S.add(l, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.004f));      // neckline, lower at the back
         S.add(l, S.cut(r.pelvis, {0, -0.015f, 0}, {0, -1, -0.45f}, 0.004f));   // pointed at the front
         S.add(l, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();  // sweetheart dip
         // piping along the top edge
         const int p = S.layer(buskSlot, 0.0045f);
-        S.wrapCentre(p, bit(R_TORSO), 0.0085f + off);
+        {
+            Layer src = S.layers[I(l)];  // piping: the bodice itself, a little further out
+            for (Shape& sh : src.shapes)
+                if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.002f, S.add(p, sh);
+        }
         S.add(p, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.002f));
         S.add(p, S.cut(r.chest, {0, 0.066f, 0}, {0, -1, 0.3f}, 0.002f));
         S.add(p, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();
@@ -237,12 +259,14 @@ struct Outfit {
                 const Vec3 rad = Vec3{0.118f, i == 0 ? 0.085f : 0.06f, 0.12f} * (size * k);
                 const float lo = c.y - (i == 0 ? 0.01f : 0.028f) * size, hi = c.y + 0.012f * size;
                 const int l = S.layer(slot, 0.007f);
+                S.layers[I(l)].hard = true;
                 S.add(l, S.ell(ua, c, rad, 0, tilt)).shell(0.0075f).rigid(ua, r.chest, 0.4f);
                 S.add(l, S.cut(ua, {0, lo, 0}, {0, -1, 0}, 0.003f));
                 if (i > 0) S.add(l, S.cut(ua, {0, hi, 0}, {0, 1, 0}, 0.003f));
                 S.add(l, S.cut(ua, {-sx * 0.045f, 0, 0}, {-sx, 0, 0}, 0.004f));
                 if (trimSlot >= 0) {  // rolled edge along the rim, with rivets on the top plate
                     const int t = S.layer(trimSlot, 0.0055f);
+                    S.layers[I(t)].hard = true;
                     S.add(t, S.ell(ua, c, rad + V(0.003f), 0, tilt)).shell(0.0068f).rigid(ua, r.chest, 0.4f);
                     S.add(t, S.cut(ua, {0, lo, 0}, {0, -1, 0}, 0.002f));
                     S.add(t, S.cut(ua, {0, lo + 0.013f, 0}, {0, 1, 0}, 0.002f));
@@ -273,23 +297,24 @@ struct Outfit {
     /** A plate from a loft: shell of half thickness PLATE_T whose inner face lies on the loft (+ `out`). The same
      * volume, solid and slightly smaller, goes into a proxy layer: whatever is under the plate (cloth, skin) is
      * hidden there, which saves triangles and keeps the body from poking through when it bends under a rigid plate. */
-    int plate(int slot, const Loft& lf, float out, int b0, int b1 = -1, float w = 0) {
+    int plate(int slot, const Loft& lf, float out, int b0, int b1 = -1, float w = 0, float fillOut = -1) {
         const int l = S.layer(slot, 0.0045f);
         S.layers[I(l)].hard = true;
         S.add(l, S.loftShape(lf, out + PLATE_T, b0)).shell(PLATE_T).rigid(b0, b1, w);
         const int fill = S.layer(slot, 0.01f);
         S.layers[I(fill)].proxy = true;
-        S.add(fill, S.loftShape(lf, out - 0.002f, b0));
+        S.add(fill, S.loftShape(lf, fillOut >= 0 ? fillOut : out - 0.002f, b0));
         return l;
     }
     /** Applies a cut (or subtraction) to a plate and its fill proxy (the layer after it). */
-    void plateCut(int l, Shape c) {
+    void plateCut(int l, const Shape& c) {
         S.add(l, c);
         S.add(l + 1, c);
     }
     /** Rivets along a loft ring at axis parameter t, angles a0..a1. */
     void rivets(int slot, const Loft& lf, float t, float a0, float a1, int n, float out, int b0, int b1 = -1, float w = 0) {
         const int l = S.layer(slot, 0.003f);
+        S.layers[I(l)].hard = true;
         for (int i = 0; i < n; ++i) {
             const float a = n > 1 ? a0 + (a1 - a0) * float(i) / float(n - 1) : a0;
             S.add(l, wEll(b0, lf.point(t, a, out), V(0.0045f))).rigid(b0, b1, w);
@@ -323,8 +348,10 @@ struct Outfit {
         const int ch = r.chest, sp = r.spine, pv = r.pelvis;
         const float waist = Y(sp) - 0.02f, top = Y(ch) + 0.2f;
         LoftStyle st;
-        st.drop = 0.35f, st.rise = 0.7f, st.smooth = 8, st.ridge = 0.007f, st.ridgeW = 0.45f;
-        const Loft& lf = S.torsoLoft(bit(R_TORSO), over, waist - 0.03f, top, st);
+        st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8, st.ridge = 0.007f, st.ridgeW = 0.45f;  // stiffer than any shirt (drop 0.2) under it
+        st.flare0 = 0.01f;  // the plackart's lower edge
+        const float pTop = Y(sp) + 0.07f, pBot = std::min(Y(pv) + 0.035f, waist - 0.04f);
+        const Loft& lf = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), over, pBot - 0.01f, top, st);
         const float gap = 0.012f;  // air between the garment and the plate
         const int bp = plate(slot, lf, gap, ch, sp, 0.2f);
         plateCut(bp, loftCut(lf, ch, waist, false));
@@ -332,17 +359,14 @@ struct Outfit {
         plateCut(bp, S.cone(r.neck, {0, -0.12f, 0.012f}, r.neck, {0, 0.1f, 0.0f}, 0.088f + over, 0.08f + over, 0.012f).sub());
         for (int s = 0; s < 2; ++s) {  // arm openings
             const int ua = r.upperArm[I(s)];
-            plateCut(bp, S.ell(ua, {SX(s) * 0.01f, -0.03f, 0}, {0.085f + over, 0.15f, 0.09f + over}, 0.01f).sub());
+            plateCut(bp, S.ell(ua, {SX(s) * 0.02f, -0.05f, 0}, {0.08f + over, 0.15f, 0.09f + over}, 0.01f).sub());  // clear of the biceps
         }
         rim(trimSlot, lf, gap, waist, waist + 0.014f, ch, sp, 0.2f);
         rivets(trimSlot, lf, waist + 0.026f, -1.4f, 1.4f, 9, gap + 2 * PLATE_T, ch, sp, 0.2f);
         // plackart: over the lower half of the breastplate, pointed at the top, front and sides only
-        LoftStyle sp2 = st;
-        sp2.ridge = 0.004f, sp2.flare0 = 0.01f, sp2.drop = 0.3f;
-        const float pTop = Y(sp) + 0.07f, pBot = Y(pv) + 0.035f;
-        const Loft& pl = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), over, pBot - 0.02f, pTop + 0.03f, sp2);
+        const Loft& pl = lf;  // the same form, one plate thickness further out
         const float pOut = gap + 2 * PLATE_T + 0.004f;
-        const int pk = plate(slot, pl, pOut, sp, pv, 0.35f);
+        const int pk = plate(slot, pl, pOut, sp, pv, 0.35f, gap - 0.005f);  // the fill stays under the breastplate
         plateCut(pk, loftCut(pl, sp, pBot, false));
         for (float sx : {1.0f, -1.0f}) plateCut(pk, S.cut(sp, {0, pTop - Y(sp), pl.o.z}, {sx * 0.55f, 1, 0}, 0.004f));
         plateCut(pk, S.cut(sp, {0, 0, pl.o.z - 0.02f}, {0, 0, -1}, 0.006f));
@@ -437,6 +461,7 @@ struct Outfit {
         inflate += off;
         const int l = S.layer(slot, 0.009f);
         S.wrap(l, bit(R_TORSO) | bit(R_UPPERARM), inflate, -1, 0.02f);
+        enclose(l, EQ_TOP);  // over a draped top (a corset over the bandeau stands off the bust)
         Shape c = S.cut(r.chest, {0, 0.06f, 0}, {0, -1, 0}, 0.004f);
         if (ragged > 0) c.noisy(ragged, 25, seed + 9);
         S.add(l, c);
@@ -462,6 +487,7 @@ struct Outfit {
             // knee cop: a dome over the knee, half on the shin so it follows the bend
             const float kz = cl.radius(0.4f, 0) + 0.01f;
             const int kn = S.layer(slot, 0.004f);
+            S.layers[I(kn)].hard = true;
             S.add(kn, S.ell(sh, {0, 0.0f, kz * 0.5f}, {0.056f + over * 0.5f, 0.052f, 0.036f}, 0, {-0.2f, 0, 0})).shell(0.003f).rigid(sh, th, 0.5f);
             S.add(kn, S.cut(sh, {0, 0, kz * 0.5f}, {0, 0, -1}, 0.004f));
             S.add(kn, S.ell(sh, {SX(s) * 0.05f, 0.0f, kz * 0.3f}, {0.012f, 0.04f, 0.035f}, 0.004f)).rigid(sh, th, 0.5f);  // side wing
@@ -984,7 +1010,7 @@ void dressOutfit(Sculptor& S) {
         }
         case Torso::Corset:
             o.corset(tm, LEATHER, TRIM);
-            outer = 0.01f;
+            outer = 0.02f;  // draped over the bandeau: stands further off the bust than its offset
             break;
         case Torso::Rags: {
             const int rg = o.tunic(tm, 0.012f, -0.36f, 0.04f, true, 0.025f);

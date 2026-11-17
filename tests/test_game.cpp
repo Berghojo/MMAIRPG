@@ -8,6 +8,7 @@
 #include "game/content/humanbody.hpp"
 #include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
+#include "game/content/model_cache.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
@@ -503,7 +504,8 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
     for (int a = 0; a < int(game::Archetype::Count); ++a) {
         const game::CharacterModel& m = allCharacters()[size_t(a)];
         CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);  // every character shows a face
-        CHECK(m.lods[0].triangles() < 70000);
+        CHECK(m.lods[0].triangles() < 85000);  // full plate (Vanguard) is the most expensive close-up
+        CHECK(m.lods[2].triangles() < 8000);   // crowd LOD
         CHECK(m.lods[1].triangles() < m.lods[0].triangles() / 3);
         // the naked default is mostly MakeHuman skin, whose far LOD is bounded by its 9 mm error, not a sculpted layer
         const bool naked = game::Archetype(a) == game::Archetype::Default;
@@ -512,6 +514,84 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
         CHECK(naked || !m.rigid.empty());    // and carries a weapon (the naked default carries nothing)
         for (const game::CharacterLod& lod : m.lods) checkSkinned(lod);
     }
+}
+
+TEST("Figuren: alle Vertices endlich, keine entarteten Indizes") {
+    for (const game::CharacterModel& m : allCharacters())
+        for (const game::CharacterLod& lod : m.lods)
+            for (const MeshData& md : lod.slots) {
+                for (const MeshVertex& v : md.vertices) CHECK(std::isfinite(v.px) && std::isfinite(v.py) && std::isfinite(v.pz));
+                CHECK_EQ(md.indices.size() % 3, size_t(0));
+            }
+}
+
+TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
+    game::sculpt::Sculptor S(game::archetypeAppearance(game::Archetype::Default));
+    const int l = S.layer(game::CLOTH, 0.01f);
+    // two lobes with a hollow between them (a bust or a seat) and a waist below
+    S.add(l, S.ell(S.r.chest, {0.06f, 0, 0.05f}, {0.07f, 0.07f, 0.07f}));
+    S.add(l, S.ell(S.r.chest, {-0.06f, 0, 0.05f}, {0.07f, 0.07f, 0.07f}));
+    S.add(l, S.ell(S.r.chest, {0, -0.1f, 0.03f}, {0.08f, 0.15f, 0.06f}));
+    game::sculpt::LoftStyle st;
+    st.drop = 0.2f, st.offset = 0.003f;
+    const mm::Vec3 c = S.P(S.r.chest, {0, -0.05f, 0.04f});
+    const game::sculpt::Loft& lf = S.makeLoft(l, {0, 0, c.z}, {0, 1, 0}, {0, 0, 1}, -1e9f, 1e9f, st);
+    game::sculpt::Layer& L = S.layers[size_t(l)];
+    L.finish();
+    int inside = 0;
+    for (int i = 0; i < 4000; ++i) {  // every point of the source between the end rings lies inside the loft
+        const mm::Vec3 p = L.lo + mm::Vec3{float(i % 16) / 15.0f * (L.hi.x - L.lo.x), float((i / 16) % 16) / 15.0f * (L.hi.y - L.lo.y),
+                                           float(i / 256) / 15.0f * (L.hi.z - L.lo.z)};
+        if (L.eval(p, 0) > -0.002f || p.y < lf.t0 + 0.01f || p.y > lf.t1 - 0.01f) continue;
+        ++inside;
+        CHECK(std::isfinite(lf.dist(p)));
+        CHECK(lf.dist(p) < 0.0005f);
+    }
+    CHECK(inside > 100);
+    // the cleavage is bridged: at the lobe centres' height the front radius exceeds the source's hollow
+    const float yc = S.P(S.r.chest, {0, 0, 0}).y;
+    const mm::Vec3 front = lf.point(yc, 0, 0);
+    CHECK(L.eval(front, 0) > 0.0f);
+    // below the lobes the radius shrinks no faster than `drop` (plus the blur)
+    const float dt = 0.02f;
+    for (float t = lf.t0 + dt; t < yc; t += dt) CHECK(lf.radius(t - dt, 0) >= lf.radius(t, 0) - st.drop * dt - 0.004f);
+}
+
+TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
+    game::Appearance a = game::archetypeAppearance(game::Archetype::Vanguard);
+    game::sculpt::Sculptor S(a);
+    game::sculpt::sculptCharacter(S);
+    int plates = 0, samples = 0;
+    float minGap = 1;
+    for (size_t i = 0; i < S.layers.size(); ++i) {
+        const game::sculpt::Layer& L = S.layers[i];
+        if (L.proxy || !L.hard || L.shapes.empty() || L.shapes[0].kind != game::sculpt::Shape::LoftK) continue;
+        const game::sculpt::Shape& sh = L.shapes[0];
+        CHECK(sh.isRigid);  // plates and their rims follow one bone (or two), not the skin
+        if (i + 1 >= S.layers.size() || !S.layers[i + 1].proxy) continue;  // a rim; plates have the fill that hides what is under them
+        ++plates;
+        if (!S.mh) continue;
+        // the inner face of the plate, where the plate exists (not cut away), keeps clear of the skin
+        const game::sculpt::Loft& lf = *sh.loft;
+        for (int k = 0; k < 24; ++k)
+            for (int j = 0; j < 32; ++j) {
+                const float t = lf.t0 + (lf.t1 - lf.t0) * (float(k) + 0.5f) / 24.0f, ang = 2 * mm::PI * float(j) / 32.0f;
+                const mm::Vec3 p = lf.point(t, ang, sh.r.x - sh.shellT);
+                if (L.eval(p, 0) > 0.001f) continue;  // cut away here
+                ++samples;
+                minGap = std::min(minGap, S.mh->field.sample(p, 0xffffffffu, 1.0f));
+            }
+    }
+    CHECK(plates >= 10);  // breastplate, plackart, fauld lames, tassets, vambraces, cuisses, shin plates
+    if (S.mh) {
+        CHECK(samples > 500);
+        CHECK(minGap > 0.0f);  // air between every plate and the body
+    }
+}
+
+TEST("Modell-Cache: Version nach dem Umbau der Figuren erhoeht") {
+    // cached meshes from before the hard-surface armour and the draped garments must not load
+    CHECK(game::MODEL_FILE_VERSION >= 2u);
 }
 
 TEST("Figuren: Kopf folgt dem Kopfknochen, Haende der Hand") {
@@ -1757,7 +1837,7 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
         // a few percent are crotch gaps and the rims of hanging pieces (apron panel, mantle hem)
         CHECK(topHose.frac() < 0.07f);
         CHECK(shoeHose.frac() < 0.02f);
-        CHECK(shTop.frac() < 0.1f);
+        CHECK(shTop.frac() < 0.12f);  // a mantle over a bodice ends right at the bust: its hem samples count
         CHECK(hoseUnder.frac() < 0.02f);
         CHECK(topUnder.frac() < 0.05f);
         // garment surfaces on the skin itself (z-fighting with it) only where a hem or cut crosses it

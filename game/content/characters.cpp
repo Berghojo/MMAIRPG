@@ -181,7 +181,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
         // LOD 0 keeps ~1 mm of detail (less on the face), LOD 1 is for mid distance, LOD 2 for crowds far away;
         // smooth hard-surface plates tolerate more
         static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.06f, 0.35f, 1.0f};
-        const float hard = L.hard ? 2.5f : 1.0f;
+        const float hard = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
         simplifyMesh(pos, idx, std::min(MAX_ERR[lod], L.cell * CELL_ERR[lod]) * hard);
         const float h = L.cell * 0.25f;
         auto grad = [&](Vec3 p) {
