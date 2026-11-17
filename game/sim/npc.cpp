@@ -1,5 +1,6 @@
 #include "game/sim/npc.hpp"
 
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -7,6 +8,7 @@
 
 #include "engine/core/jobs.hpp"
 #include "engine/core/rng.hpp"
+#include "game/content/items.hpp"
 #include "game/sim/npc_anim.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -76,7 +78,6 @@ int npcLookVariants(NpcRole r) {
 }
 
 Appearance npcVariantLook(NpcRole r, int v) {
-    using SC = StyleCategory;
     v = std::clamp(v, 0, npcLookVariants(r) - 1);
     Species sp = Species::Human;
     if (r == NpcRole::Porter) sp = Species::Automaton;
@@ -85,52 +86,53 @@ Appearance npcVariantLook(NpcRole r, int v) {
         sp = Species::Ratfolk;
     Appearance a = randomAppearance(sp, 0x6e7063u + uint32_t(r) * 131u + uint32_t(v) * 7919u);
     Rng rng(uint32_t(r) * 977u + uint32_t(v) * 61u + 5u);
-    auto st = [&](SC c, int x) { a.styles[size_t(c)] = uint8_t(x); };
+    // role kit as equipment items (items.hpp); colours are assigned per NPC in npcLook
+    auto eq = [&](EquipSlot s, int item) { a.equipment[s] = uint8_t(item); };
     if (sp == Species::Human) a.set(SL_BUILD, v % 2 ? 0.86f + float(rng.range(0, 0.1)) : 0.04f + float(rng.range(0, 0.12)));
     // civilians carry no weapons; everything else is randomAppearance's (role-defining kit below only)
-    st(SC::Weapon, 0), st(SC::Offhand, 0);
+    eq(EQ_WEAPON, ITEM_NONE), eq(EQ_OFFHAND, ITEM_NONE);
     a.prosthetics.fill(0);
     switch (r) {
-        case NpcRole::Worker:  // outfits come from randomAppearance (the equipment system restyles them); only tools differ
+        case NpcRole::Worker:  // outfits come from randomAppearance; only tools differ
             if (v == 3) a.prosthetics[P_ARM_R] = 2;
             break;
         case NpcRole::Vendor: break;
         case NpcRole::Lamplighter:  // long coat, top hat, the lantern staff
             a.set(SL_BUILD, 0.08f), a.set(SL_AGE, 0.75f), a.set(SL_HEIGHT, 0.7f);
-            st(SC::Torso, int(Torso::Greatcoat)), st(SC::Headwear, int(Headwear::TopHat)), st(SC::Legwear, int(Legwear::Trousers));
-            st(SC::Footwear, int(Footwear::Boots)), st(SC::Handwear, int(Handwear::Gloves)), st(SC::Weapon, int(Weapon::LanternStaff));
-            st(SC::FacialHair, int(FacialHair::MuttonChops));
+            eq(EQ_TOP, IT_GREATCOAT), eq(EQ_HEAD, IT_TOP_HAT), eq(EQ_TROUSERS, IT_TROUSERS), eq(EQ_SHOES, IT_BOOTS);
+            eq(EQ_WEAPON, IT_LANTERN_STAFF);
+            a.styles[size_t(StyleCategory::FacialHair)] = uint8_t(FacialHair::MuttonChops);
             break;
         case NpcRole::Guard:  // the city watch in steam armour
             a.set(SL_MUSCLE, 0.65f), a.set(SL_SHOULDERS, 0.62f);
-            st(SC::Torso, int(Torso::Plated)), st(SC::Headwear, int(Headwear::IronHelm)), st(SC::Legwear, int(Legwear::Trousers));
-            st(SC::Footwear, int(Footwear::HighBoots)), st(SC::Handwear, int(Handwear::Gauntlets));
-            st(SC::Shoulders, v < 2 ? int(Shoulders::Pauldrons) : int(Shoulders::Pauldron)), st(SC::Weapon, int(Weapon::Sabre));
-            st(SC::Back, v == 3 ? int(Back::Boiler) : 0);
+            eq(EQ_TOP, IT_PLATED), eq(EQ_HEAD, IT_IRON_HELM), eq(EQ_TROUSERS, IT_TROUSERS), eq(EQ_SHOES, IT_HIGH_BOOTS);
+            eq(EQ_SHOULDERS, v < 2 ? IT_PAULDRONS : IT_PAULDRON), eq(EQ_WEAPON, IT_SABRE);
+            eq(EQ_BACKPACK, v == 3 ? IT_BOILER : ITEM_NONE);
             break;
         case NpcRole::Beggar:
             a.set(SL_AGE, 0.85f), a.set(SL_WEIGHT, 0.15f);
-            st(SC::Torso, int(Torso::Rags)), st(SC::Headwear, v ? 0 : int(Headwear::Hood)), st(SC::Legwear, int(Legwear::Trousers));
-            st(SC::Footwear, 0), st(SC::Handwear, 0), st(SC::Back, int(Back::Scarf));
+            eq(EQ_TOP, IT_RAGS), eq(EQ_HEAD, v ? ITEM_NONE : IT_HOOD), eq(EQ_TROUSERS, IT_TROUSERS);
+            eq(EQ_SHOES, ITEM_NONE), eq(EQ_BACKPACK, ITEM_NONE), eq(EQ_SHOULDERS, ITEM_NONE);
             break;
         case NpcRole::Loiterer:
-            if (v == 4) a.prosthetics[P_EYES] = 1;
+            if (v == 4) a.prosthetics[P_FACE] = FACE_MONOCLE;
             break;
         case NpcRole::Urchin:
             a.set(SL_AGE, 0.0f), a.set(SL_HEIGHT, 0.0f), a.set(SL_MUSCLE, 0.25f), a.set(SL_HEAD, 0.75f);
-            st(SC::Torso, v == 1 ? int(Torso::Rags) : int(Torso::Shirt)), st(SC::Headwear, v == 0 ? int(Headwear::FlatCap) : 0);
-            st(SC::Legwear, int(Legwear::Breeches)), st(SC::Footwear, v == 1 ? 0 : int(Footwear::Boots)), st(SC::Handwear, 0);
-            st(SC::FacialHair, 0);
+            eq(EQ_TOP, v == 1 ? IT_RAGS : IT_SHIRT), eq(EQ_HEAD, v == 0 ? IT_FLAT_CAP : ITEM_NONE);
+            eq(EQ_TROUSERS, IT_BREECHES), eq(EQ_SHOES, v == 1 ? ITEM_NONE : IT_BOOTS), eq(EQ_SHOULDERS, ITEM_NONE);
+            a.styles[size_t(StyleCategory::FacialHair)] = 0;
             break;
         case NpcRole::Porter:  // automaton porters: bare chassis, a boiler, a few work arms
-            st(SC::Torso, 0), st(SC::Legwear, 0), st(SC::Footwear, 0), st(SC::Handwear, 0);
-            st(SC::Headwear, v == 2 ? int(Headwear::FlatCap) : 0), st(SC::Back, v % 2 ? int(Back::Boiler) : 0);
+            eq(EQ_TOP, ITEM_NONE), eq(EQ_TROUSERS, ITEM_NONE), eq(EQ_SHOES, ITEM_NONE), eq(EQ_SHOULDERS, ITEM_NONE);
+            eq(EQ_HEAD, v == 2 ? IT_FLAT_CAP : ITEM_NONE), eq(EQ_BACKPACK, v % 2 ? IT_BOILER : ITEM_NONE);
             if (v == 1) a.prosthetics[P_ARM_L] = 1;
             if (v == 3) a.prosthetics[P_ARM_R] = 2;
             break;
         default: break;
     }
-    if (a.styles[size_t(SC::FacialHair)] && (a.s(SL_BUILD) > 0.5f || sp != Species::Human)) st(SC::FacialHair, 0);
+    if (a.facialHair() != FacialHair::None && (a.s(SL_BUILD) > 0.5f || sp != Species::Human))
+        a.styles[size_t(StyleCategory::FacialHair)] = 0;
     a.colours.fill(0);
     a.sanitize();
     a.colours.fill(0);

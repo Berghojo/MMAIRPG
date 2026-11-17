@@ -376,6 +376,11 @@ void Sculptor::wrap(int l, uint32_t regions, float inflate, int side, float extr
 }
 
 void Sculptor::wrapCentre(int l, uint32_t regions, float inflate, float extraK) {
+    if (regions & bit(R_HIPS))
+        for (Shape c : cover) {  // the layer below must stay inside (see `cover`)
+            inflateShape(c, std::max(LAYER_GAP, inflate - coverInflate));
+            add(l, c);
+        }
     if (mh) {
         if (const uint32_t m = boneMask(regions, -2)) add(l, fieldShape(mh->field, m, inflate, r.chest)).k = extraK;
         return;
@@ -1045,9 +1050,9 @@ void Sculptor::prosthetics() {
             if (const int m = a.prosthetic(ProstheticSlot(P_LEG_L + s))) mechLegPart(s, m, false);
         }
 
-    // ---- eyes
-    const int em = a.prosthetic(P_EYES);
-    if (em == 1) {  // brass monocle over the right eye, chained to the ear
+    // ---- Gesicht: goggle eyes (monocle, oculars) or a mouth piece (respirator, iron jaw)
+    const int fm = a.prosthetic(P_FACE);
+    if (fm == FACE_MONOCLE) {  // brass monocle over the right eye, chained to the ear
         const Vec3 c{-face.eye.x, face.eye.y, face.eye.z};
         const float R = face.eyeR + 0.0115f;
         const int t = layer(TRIM, 0.0022f);
@@ -1057,7 +1062,7 @@ void Sculptor::prosthetics() {
         add(t, cone(hd, c + Vec3{-0.019f, -0.006f, 0.012f}, hd, {-0.077f, 0.075f, 0.0f}, 0.0013f, 0.0013f)).rigid(hd);
         const int gl = layer(GLOW, 0.002f);
         add(gl, ell(hd, c + Vec3{0, 0, 0.017f}, {0.014f, 0.014f, 0.0015f})).rigid(hd);
-    } else if (em == 2) {  // twin telescopic oculars on a head strap
+    } else if (fm == FACE_OCULARS) {  // twin telescopic oculars on a head strap
         const int t = layer(TRIM, 0.0025f);
         const int gl = layer(GLOW, 0.002f);
         for (int s = 0; s < 2; ++s) {
@@ -1075,11 +1080,9 @@ void Sculptor::prosthetics() {
         add(strap, cut(hd, {0, 0, 0.055f}, {0, 0, 1}, 0.002f));
     }
 
-    // ---- jaw
-    const int jm = a.prosthetic(P_JAW);
     const float ml = rat() ? 0.045f + 0.04f * a.s(SL_MUZZLE) : 0;
     const Vec3 mouth = rat() ? Vec3{0, 0.056f, 0.06f + ml} : automaton() ? Vec3{0, 0.036f, 0.098f} : Vec3{0, 0.036f, 0.094f};
-    if (jm == 1) {  // respirator: mouth cup, twin filter canisters, hoses to the nape
+    if (fm == FACE_RESPIRATOR) {  // respirator: mouth cup, twin filter canisters, hoses to the nape
         const int l = layer(METAL, 0.003f);
         add(l, ell(hd, mouth + Vec3{0, 0, 0.002f}, {0.03f, 0.026f, 0.02f})).rigid(hd);
         const int t = layer(TRIM, 0.003f);
@@ -1090,7 +1093,7 @@ void Sculptor::prosthetics() {
             add(t, cyl(hd, mouth + Vec3{sx * 0.018f, -0.005f, 0.004f}, mouth + Vec3{sx * 0.046f, -0.022f, 0.016f}, 0.0125f, 0.002f, 0.002f));
             add(hose, cone(hd, mouth + Vec3{sx * 0.046f, -0.024f, 0.006f}, r.neck, {sx * 0.05f, 0.03f, -0.055f}, 0.005f, 0.005f));
         }
-    } else if (jm == 2) {  // iron jaw replacing the mandible, bolted at the hinge
+    } else if (fm == FACE_IRON_JAW) {  // iron jaw replacing the mandible, bolted at the hinge
         const int l = layer(METAL, 0.0035f);
         if (automaton()) {
             add(l, box(hd, {0, 0.016f, 0.062f}, {0.046f, 0.02f, 0.04f}, 0.015f)).rigid(hd);
@@ -1105,41 +1108,7 @@ void Sculptor::prosthetics() {
             add(t, cyl(hd, {SX(s) * 0.05f, 0.04f, -0.01f}, {SX(s) * 0.066f, 0.04f, -0.01f}, 0.009f, 0.0015f));
     }
 
-    // ---- pressure spine: vertebrae on the back, exhaust pipes rising over the shoulders
-    if (a.prosthetic(P_SPINE) > 0) {
-        const int v = layer(METAL, 0.004f);
-        for (int k = 0; k < 7; ++k) {
-            const float y = 1.08f + 0.05f * float(k);
-            const int bone = y < 1.25f ? r.spine : r.chest;
-            const float by = B[I(bone)].transformPoint({0, 0, 0}).y;
-            const float zb = outerZ({0, y, 0}, -1);
-            add(v, box(bone, {0, y - by, zb + 0.002f}, {0.022f - 0.001f * float(k), 0.013f, 0.012f}, 0.005f)).rigid(bone);
-        }
-        const int pipes = layer(TRIM, 0.0045f);
-        const float chestY = B[I(r.chest)].transformPoint({0, 0, 0}).y;
-        for (int s = 0; s < 2; ++s) {
-            const float sx = SX(s);
-            const float z0 = outerZ({sx * 0.05f, 1.15f, 0}, -1) - 0.006f, z1 = outerZ({sx * 0.07f, 1.45f, 0}, -1) - 0.01f;
-            add(pipes, cone(r.chest, {sx * 0.05f, 1.15f - chestY, z0}, r.chest, {sx * 0.07f, 1.45f - chestY, z1}, 0.011f, 0.011f)).rigid(r.chest);
-            add(pipes, cone(r.chest, {sx * 0.07f, 1.45f - chestY, z1}, r.chest, {sx * 0.075f, 1.66f - chestY, z1 + 0.01f}, 0.011f, 0.012f)).rigid(r.chest);
-            add(pipes, cyl(r.chest, {sx * 0.075f, 1.64f - chestY, z1 + 0.01f}, {sx * 0.075f, 1.675f - chestY, z1 + 0.01f}, 0.016f, 0.002f));
-        }
-    }
-
-    // ---- boiler heart: a glowing porthole on the chest
-    if (a.prosthetic(P_CORE) > 0) {
-        const float chestY = B[I(r.chest)].transformPoint({0, 0, 0}).y;
-        const Vec3 c{0.065f, chestY + 0.05f, 0};
-        const float zf = outerZ(c, 1);
-        const int t = layer(TRIM, 0.003f);
-        add(t, cyl(r.chest, {c.x, 0.05f, zf - 0.008f}, {c.x, 0.05f, zf + 0.007f}, 0.032f, 0.003f, 0.002f));
-        for (int k = 0; k < 6; ++k) {
-            const float ang = float(k) * PI / 3;
-            add(t, ell(r.chest, {c.x + 0.027f * std::cos(ang), 0.05f + 0.027f * std::sin(ang), zf + 0.008f}, V(0.0035f))).rigid(r.chest);
-        }
-        const int gl = layer(GLOW, 0.0025f);
-        add(gl, ell(r.chest, {c.x, 0.05f, zf + 0.008f}, {0.023f, 0.023f, 0.004f})).rigid(r.chest);
-    }
+    if (const int m = a.prosthetic(P_EXTRA)) extraLimb(m);
 
     // ---- automaton smokestacks
     if (automaton()) {
@@ -1156,6 +1125,124 @@ void Sculptor::prosthetics() {
             add(cap, cyl(r.chest, {x, tall - 0.04f, zb - 0.012f}, {x, tall + 0.04f, zb - 0.013f}, 0.019f, 0.001f)).sub();
             add(st, cyl(r.chest, {x, tall - 0.04f, zb - 0.012f}, {x, tall + 0.04f, zb - 0.013f}, 0.017f, 0.001f)).sub();
         }
+    }
+}
+
+// ------------------------------------------------------------------ underwear base layer
+
+void Sculptor::underwear() {
+    if (automaton()) return;  // the chassis plating is the base
+    const size_t from = layers.size();
+    const int brief = layer(CLOTH2, 0.005f);
+    wrapCentre(brief, bit(R_HIPS), UNDERWEAR_OFFSET);
+    add(brief, cut(r.spine, {0, -0.07f, 0}, {0, 1, 0}, 0.003f));  // waistband below the navel
+    for (int s = 0; s < 2; ++s) {  // short legs: covers the groin whatever the hip/thigh split of the body
+        const int leg = layer(CLOTH2, 0.005f);
+        wrap(leg, bit(R_THIGH), UNDERWEAR_OFFSET, s);
+        add(leg, cut(r.spine, {0, -0.07f, 0}, {0, 1, 0}, 0.003f));
+        add(leg, cut(r.thigh[I(s)], {0, -0.075f, 0}, {0, -1, 0}, 0.003f));
+    }
+    if (ph.fem >= 0.5f) {  // bandeau over the bust, lower at the back
+        const int band = layer(CLOTH2, 0.005f);
+        wrapCentre(band, bit(R_TORSO), UNDERWEAR_OFFSET);
+        add(band, cut(r.chest, {0, 0.095f, 0}, {0, 1, -0.3f}, 0.003f));
+        add(band, cut(r.chest, {0, -0.025f, 0}, {0, -1, 0}, 0.003f));
+    }
+    for (size_t i = from; i < layers.size(); ++i) layers[i].equip = LAYER_UNDERWEAR;
+}
+
+// ------------------------------------------------------------------ extra limb (Zusatzglied)
+
+void Sculptor::extraLimb(int model) {
+    // No bone of its own: each part is bound rigidly to the torso bone it hangs from, blended towards a bone that
+    // moves differently (spine/pelvis lag behind the chest in breathing, walking sway and attack twists), more so
+    // towards the tip. That gives the idle sway and the follow-through in combat without changing the rig.
+    const float chestY = B[I(r.chest)].transformPoint({0, 0, 0}).y, pelvisY = B[I(r.pelvis)].transformPoint({0, 0, 0}).y;
+    auto seg = [&](int l, int bone, Vec3 a, Vec3 b, float r1, float r2, int bone2, float w) {
+        add(l, cone(bone, a, bone, b, r1, r2, 0.002f)).rigid(bone, bone2, w);
+    };
+    auto joint = [&](int l, int bone, Vec3 c, float rad, int bone2, float w) { add(l, ell(bone, c, V(rad))).rigid(bone, bone2, w); };
+
+    // spine mount: brass vertebrae down the back (the former pressure spine)
+    const int vert = layer(METAL, 0.004f);
+    for (int k = 0; k < 7; ++k) {
+        const float y = chestY - 0.25f + 0.05f * float(k);
+        const int bone = y < chestY - 0.08f ? r.spine : r.chest;
+        const float by = B[I(bone)].transformPoint({0, 0, 0}).y;
+        const float zb = outerZ({0, y, 0}, -1);
+        add(vert, box(bone, {0, y - by, zb + 0.002f}, {0.022f - 0.001f * float(k), 0.013f, 0.012f}, 0.005f)).rigid(bone);
+    }
+    const int metal = layer(METAL, 0.0045f), trim = layer(TRIM, 0.004f), hose = layer(FLESH, 0.004f);
+    switch (model) {
+        case EXTRA_CLAW: {  // third arm from the shoulder blades, over the right shoulder, three-fingered claw
+            const int c = r.chest;
+            const float zb = outerZ({-0.05f, chestY + 0.02f, 0}, -1);
+            const Vec3 b0{-0.05f, 0.02f, zb - 0.015f}, j1{-0.12f, 0.2f, zb - 0.085f}, j2{-0.2f, 0.36f, zb - 0.04f}, j3{-0.25f, 0.33f, zb + 0.12f};
+            add(trim, box(c, b0, {0.045f, 0.05f, 0.016f}, 0.008f)).rigid(c);  // mount plate
+            seg(metal, c, b0, j1, 0.021f, 0.019f, r.spine, 0.1f);
+            seg(metal, c, j1, j2, 0.018f, 0.016f, r.spine, 0.22f);
+            seg(metal, c, j2, j3, 0.016f, 0.013f, r.spine, 0.35f);
+            joint(trim, c, j1, 0.028f, r.spine, 0.15f);
+            joint(trim, c, j2, 0.024f, r.spine, 0.3f);
+            joint(trim, c, j3, 0.02f, r.spine, 0.38f);
+            seg(trim, c, j1 + Vec3{0.02f, 0.01f, -0.025f}, j1 + (j2 - j1) * 0.75f + Vec3{0.015f, 0, -0.02f}, 0.007f, 0.007f, r.spine, 0.22f);  // piston
+            seg(hose, c, b0 + Vec3{0.02f, -0.02f, -0.015f}, j2 + Vec3{0.02f, -0.02f, -0.01f}, 0.006f, 0.006f, r.spine, 0.2f);
+            for (int k = 0; k < 3; ++k) {  // fingers: knuckle, bent tip
+                const float a = (float(k) - 1.0f) * 0.9f;
+                const Vec3 side{std::sin(a) * 0.03f, 0, std::cos(a) * 0.012f};
+                const Vec3 k1 = j3 + side + Vec3{0, -0.035f, 0.035f}, k2 = k1 + side * 0.5f + Vec3{0, -0.045f, 0.01f};
+                seg(metal, c, j3, k1, 0.009f, 0.007f, r.spine, 0.4f);
+                seg(metal, c, k1, k2, 0.007f, 0.0025f, r.spine, 0.42f);
+            }
+            break;
+        }
+        case EXTRA_TAIL: {  // steam tail from the sacrum: plated segments on a hose, a stabiliser fin and nozzle at the tip
+            const int p = r.pelvis;
+            const float zp = outerZ({0, pelvisY - 0.02f, 0}, -1);
+            add(trim, box(p, {0, -0.02f, zp - 0.01f}, {0.05f, 0.045f, 0.016f}, 0.008f)).rigid(p);
+            constexpr int N = 8;
+            Vec3 prev{};
+            for (int k = 0; k < N; ++k) {
+                const float t = float(k) / float(N - 1);
+                const Vec3 q{0, -0.03f - 0.5f * t + 0.18f * t * t, zp - 0.04f - 0.38f * t};
+                const float rad = 0.034f - 0.018f * t, w = 0.55f * t;
+                add(metal, ell(p, q, {rad * 1.15f, rad, rad * 1.15f})).rigid(p, r.spine, w);
+                if (k > 0) {
+                    seg(hose, p, prev, q, 0.011f, 0.011f, r.spine, w);
+                    joint(trim, p, (prev + q) * 0.5f, rad * 0.75f, r.spine, w);
+                }
+                prev = q;
+            }
+            add(metal, box(p, prev + Vec3{0, -0.01f, -0.03f}, {0.075f, 0.008f, 0.05f}, 0.006f, 0, {0.3f, 0, 0})).rigid(p, r.spine, 0.55f);  // fin
+            add(trim, cyl(p, prev + Vec3{0, 0.005f, -0.02f}, prev + Vec3{0, 0.02f, -0.07f}, 0.012f, 0.002f)).rigid(p, r.spine, 0.55f);
+            const int glow = layer(GLOW, 0.003f);
+            add(glow, ell(p, prev + Vec3{0, 0.021f, -0.072f}, {0.009f, 0.009f, 0.003f}, 0, {0.3f, 0, 0})).rigid(p, r.spine, 0.55f);
+            break;
+        }
+        case EXTRA_MANIPULATOR: {  // two folding tool arms from the lower back: pincer (left), welding nozzle (right)
+            const int c = r.chest;
+            const float zm = outerZ({0, chestY - 0.12f, 0}, -1);
+            add(trim, box(c, {0, -0.12f, zm - 0.012f}, {0.075f, 0.04f, 0.014f}, 0.006f)).rigid(c);
+            const int glow = layer(GLOW, 0.003f);
+            for (int s = 0; s < 2; ++s) {
+                const float sx = SX(s);
+                const Vec3 b0{sx * 0.05f, -0.12f, zm - 0.02f}, j1{sx * 0.13f, -0.1f, zm - 0.075f}, j2{sx * 0.17f, -0.24f, zm - 0.1f},
+                    tip{sx * 0.17f, -0.34f, zm - 0.06f};
+                seg(metal, c, b0, j1, 0.013f, 0.012f, r.pelvis, 0.15f);
+                seg(metal, c, j1, j2, 0.012f, 0.01f, r.pelvis, 0.3f);
+                seg(metal, c, j2, tip, 0.01f, 0.009f, r.pelvis, 0.42f);
+                joint(trim, c, j1, 0.019f, r.pelvis, 0.2f);
+                joint(trim, c, j2, 0.016f, r.pelvis, 0.35f);
+                if (s == 0) {  // pincer jaws
+                    for (float dz : {-0.012f, 0.012f}) seg(metal, c, tip, tip + Vec3{0, -0.045f, dz * 1.6f}, 0.006f, 0.002f, r.pelvis, 0.45f);
+                } else {  // welding nozzle with a glowing tip
+                    add(trim, cyl(c, tip, tip + Vec3{0, -0.05f, 0.01f}, 0.011f, 0.002f)).rigid(c, r.pelvis, 0.45f);
+                    add(glow, ell(c, tip + Vec3{0, -0.053f, 0.0105f}, V(0.006f))).rigid(c, r.pelvis, 0.45f);
+                }
+            }
+            break;
+        }
+        default: break;
     }
 }
 

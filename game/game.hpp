@@ -36,6 +36,8 @@ struct GameOptions {
     ClassId playerClass = ClassId::Klinge;
     /** Group members including the player (1..5); empty seats are filled with bots. */
     int partySize = PARTY_SIZE;
+    /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
+    std::string showcaseLook;
 };
 
 class Crowd;  // NPC
@@ -107,6 +109,8 @@ private:
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
     const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
+    /** Appearance of an archetype; the showcase's Default figure takes GameOptions::showcaseLook. */
+    Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
 
     mm::Window& window_;

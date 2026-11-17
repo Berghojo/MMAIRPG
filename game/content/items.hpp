@@ -1,0 +1,84 @@
+#pragma once
+// Equipment items: a data table (id, slot, German name, look, material/tint, armour, stat modifiers,
+// species/class restrictions). Characters store one item id per EquipSlot in Appearance::equipment.
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "game/content/appearance.hpp"
+
+namespace game {
+
+/**
+ * Stable item ids: the encoded character record stores them, so entries are only ever appended
+ * (never reordered or reused). ITEM_NONE (0) is the empty slot.
+ */
+enum ItemId : uint8_t {
+    ITEM_NONE,
+    // Kopf
+    IT_GOGGLES, IT_TOP_HAT, IT_BOWLER, IT_FLAT_CAP, IT_HOOD, IT_GAS_MASK, IT_IRON_HELM,
+    // Schultern
+    IT_PAULDRON, IT_PAULDRONS, IT_MANTLE,
+    // Oberteil
+    IT_SHIRT, IT_WAISTCOAT, IT_GREATCOAT, IT_JACKET, IT_APRON, IT_PLATED, IT_ROBE, IT_RAGS, IT_CORSET,
+    IT_WORK_APRON, IT_CORSET_GLOVES, IT_STREET_JACKET, IT_WAISTCOAT_SCARF, IT_JACKET_GAUNTLETS,
+    // Hose
+    IT_TROUSERS, IT_BREECHES, IT_SKIRT, IT_LEGGINGS, IT_GREAVES,
+    // Schuhe
+    IT_BOOTS, IT_WORK_BOOTS, IT_HIGH_BOOTS,
+    // Rucksack
+    IT_BOILER, IT_SATCHEL,
+    // Waffe, Nebenhand
+    IT_SABRE, IT_CLEAVER, IT_HAMMER, IT_LANTERN_STAFF, IT_RIOT_SHIELD, IT_OFF_CLEAVER,
+    IT_RIFLE,  // Waffe (appended: ids are stable)
+    ITEM_COUNT
+};
+
+/** Oberteil variant bits: gloves are part of a top (Handwear is no slot), the scarf is a neck variant. */
+enum TopVariant : uint8_t { TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4 };
+
+/** Stat modifiers of an item; multipliers multiply, the rest adds (same meaning as AugmentStats). */
+struct ItemStats {
+    int armor = 0;
+    float maxHp = 0, maxStamina = 0, crit = 0;
+    float damage = 1, attackSpeed = 1, moveSpeed = 1, staminaRegen = 1;
+    int capacity = 0;  // steam pressure capacity (the boiler pack carries the former boiler heart)
+};
+
+struct ItemInfo {
+    uint8_t id;
+    EquipSlot slot;
+    const char* name;  // German, upper case (pixel font)
+    /** Sculpt piece of the slot's enum (Headwear, Shoulders, Torso, Legwear, Footwear, Back, Weapon, Offhand). */
+    uint8_t piece;
+    uint8_t variant;   // Oberteil: TopVariant bits
+    uint8_t material;  // CharSlot of the main surface (CLOTH, CLOTH2, LEATHER, METAL)
+    int8_t tint;       // palette index the material's colour slot gets on equip(); -1 keeps the wearer's colour
+    ItemStats stats;
+    uint8_t species;   // bit mask of Species that can wear it
+    uint8_t classes;   // bit mask of character classes (all until the class system assigns them)
+};
+
+int itemCount();
+/** Item `id`; ids out of range give the empty item. */
+const ItemInfo& itemInfo(int id);
+/** The item in a character's slot (the empty item when nothing is equipped). */
+inline const ItemInfo& equippedItem(const Appearance& a, EquipSlot s) { return itemInfo(a.item(s)); }
+/** Whether `id` belongs to slot `s` and fits the species (ITEM_NONE always fits). */
+bool canEquip(Species sp, int id, EquipSlot s);
+/** Editor options of a slot for a species, ITEM_NONE ("NICHTS") first. */
+std::vector<int> itemsForSlot(EquipSlot s, Species sp);
+/** Puts an item into its slot and applies its tint; returns false (and changes nothing) if it does not fit. */
+bool equip(Appearance& a, int id);
+/** Short effect text for the editor, e.g. "RUESTUNG 8, TEMPO -2 %". */
+std::string itemEffect(const ItemInfo& it);
+/** Summed stats of every equipped item. */
+ItemStats equipmentStats(const Appearance& a);
+/** Damage multiplier of an armour value: 100 / (100 + armour), so 10 armour takes ~9 % off a hit. */
+inline float armorFactor(float armor) { return 100.0f / (100.0f + std::max(armor, 0.0f)); }
+
+/** Item of a sculpt piece + variant in a slot (ITEM_NONE for piece 0); -1 if no item has that look. */
+int findItem(EquipSlot s, int piece, int variant);
+
+}  // namespace game

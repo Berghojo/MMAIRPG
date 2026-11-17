@@ -7,6 +7,7 @@
 #include "engine/render/isosurface.hpp"
 #include "engine/render/simplify.hpp"
 #include "game/content/humanhair.hpp"
+#include "game/content/items.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/sim/character.hpp"
 
@@ -60,7 +61,8 @@ float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool 
 }
 
 /** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
- * them and limbs replaced by prosthetics are dropped. */
+ * them and limbs replaced by prosthetics are dropped. Underwear and equipment sit only a few millimetres over the
+ * skin, so skin counts as covered by them from 1.5 mm on (no skin pokes through the thin base layer). */
 MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
     const HumanoidRig& r = S.r;
     std::vector<uint8_t> hidden(src.vertices.size());
@@ -75,6 +77,13 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
         for (float hh : {0.012f, 0.025f, 0.05f, 0.1f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, true)) / hh, 0.0f, 1.0f);
         v.ao = uint8_t(std::lround(255.0f * (1.0f - 0.85f * occ / 4.0f)));
         hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.004f;
+        if (!hidden[i])
+            for (const Layer& L : S.layers)
+                if (L.equip >= 0 && !L.proxy && p.x >= L.lo.x && p.x <= L.hi.x && p.y >= L.lo.y && p.y <= L.hi.y && p.z >= L.lo.z &&
+                    p.z <= L.hi.z && L.eval(p, 0) < -0.0015f) {
+                    hidden[i] = 1;
+                    break;
+                }
         // prosthetic limbs: the flesh below the socket goes
         const SkinInfluence& sk = src.skin[i];
         for (int s = 0; s < 2; ++s) {
@@ -260,6 +269,7 @@ const char* archetypeName(Archetype a) {
         case Archetype::Boss: return "Die Druckmeisterin";
         case Archetype::Rustbot: return "Rostlaeufer";
         case Archetype::Ganger: return "Kanalratte";
+        case Archetype::Default: return "Grundfigur";
         default: return "?";
     }
 }
@@ -268,75 +278,84 @@ Appearance archetypeAppearance(Archetype a) {
     using SC = StyleCategory;
     Appearance p;
     auto st = [&](SC c, int v) { p.styles[size_t(c)] = uint8_t(v); };
+    auto wear = [&](std::initializer_list<int> items) {
+        for (int id : items) equip(p, id);
+    };
     auto col = [&](ColourSlot c, int v) { p.colours[c] = uint8_t(v); };
     auto sl = [&](Slider k, float v) { p.set(k, v); };
     switch (a) {
         case Archetype::Hero: p = presetAppearance(Species::Human, 0); break;
-        case Archetype::Vanguard:  // city watch enforcer: plated coat, iron helm, riot shield and sabre
+        case Archetype::Vanguard:  // city watch enforcer: plated coat with gauntlets, iron helm, greaves, riot shield and sabre
             p.species = Species::Human;
             sl(SL_BUILD, 0.92f), sl(SL_MUSCLE, 0.62f), sl(SL_HEIGHT, 0.6f), sl(SL_CHEEKBONES, 0.66f), sl(SL_LASHES, 0.7f), sl(SL_EYE_TILT, 0.58f);
             col(C_LIPS, 2);
-            st(SC::Hair, int(Hair::Braid)), st(SC::Headwear, int(Headwear::IronHelm)), st(SC::Torso, int(Torso::Plated));
-            st(SC::Legwear, int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::Boots)), st(SC::Handwear, int(Handwear::Gauntlets));
-            st(SC::Shoulders, int(Shoulders::Pauldrons)), st(SC::Weapon, int(Weapon::Sabre)), st(SC::Offhand, int(Offhand::RiotShield));
+            st(SC::Hair, int(Hair::Braid));
+            wear({IT_IRON_HELM, IT_PLATED, IT_GREAVES, IT_BOOTS, IT_PAULDRONS, IT_SABRE, IT_RIOT_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 4), col(C_EYES, 1), col(C_CLOTH, 3), col(C_CLOTH2, 1), col(C_LEATHER, 0), col(C_METAL, 1), col(C_TRIM, 0),
                 col(C_GLOW, 1);
             break;
         case Archetype::Mender: p = presetAppearance(Species::Ratfolk, 1); break;
         case Archetype::Striker:
             p = presetAppearance(Species::Automaton, 1);
-            st(SC::Offhand, int(Offhand::Cleaver));
+            wear({IT_OFF_CLEAVER});
             break;
-        case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, respirator, glowing oculars
+        case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_WEIGHT, 0.2f), sl(SL_MUSCLE, 0.45f), sl(SL_AGE, 0.45f), sl(SL_FACE_LENGTH, 0.58f), sl(SL_CHEEKS, 0.3f), sl(SL_JAW, 0.7f);
-            st(SC::Hair, int(Hair::Long)), st(SC::Headwear, int(Headwear::Respirator)), st(SC::Torso, int(Torso::Rags));
-            st(SC::Legwear, int(Legwear::Trousers)), st(SC::Weapon, int(Weapon::Cleaver));
+            st(SC::Hair, int(Hair::Long));
+            wear({IT_GAS_MASK, IT_RAGS, IT_TROUSERS, IT_CLEAVER});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_CLOTH, 7), col(C_CLOTH2, 10), col(C_LEATHER, 1), col(C_METAL, 4), col(C_TRIM, 4), col(C_GLOW, 2);
             p.prosthetics[P_ARM_R] = 2;
-            p.prosthetics[P_EYES] = 2;
+            p.prosthetics[P_FACE] = FACE_OCULARS;
             break;
         case Archetype::Brute: p = presetAppearance(Species::Automaton, 2); break;
-        case Archetype::Boss:  // the pressure mistress: corseted, caped, hammer fist, boiler heart
+        case Archetype::Boss:  // the pressure mistress: corseted, caped, hammer fist, boiler pack, steam tail
             p.species = Species::Human;
             sl(SL_BUILD, 0.95f), sl(SL_HEIGHT, 0.8f), sl(SL_MUSCLE, 0.55f), sl(SL_AGE, 0.42f), sl(SL_CHEEKBONES, 0.78f), sl(SL_EYE_TILT, 0.68f);
             sl(SL_LIP_UPPER, 0.6f), sl(SL_LIP_LOWER, 0.6f), sl(SL_LASHES, 0.92f), sl(SL_CHEST, 0.62f), sl(SL_WAIST, 0.3f), sl(SL_HIPS, 0.62f);
             col(C_LIPS, 4);
-            st(SC::Hair, int(Hair::Long)), st(SC::Torso, int(Torso::Corset)), st(SC::Legwear, int(Legwear::Leggings));
-            st(SC::Footwear, int(Footwear::HighBoots)), st(SC::Handwear, int(Handwear::Gloves)), st(SC::Shoulders, int(Shoulders::Mantle));
-            st(SC::Weapon, int(Weapon::Sabre));
+            st(SC::Hair, int(Hair::Long));
+            wear({IT_CORSET_GLOVES, IT_LEGGINGS, IT_HIGH_BOOTS, IT_MANTLE, IT_SABRE, IT_BOILER});
             col(C_SKIN, 0), col(C_HAIR, 13), col(C_EYES, 0), col(C_CLOTH, 11), col(C_CLOTH2, 0), col(C_LEATHER, 0), col(C_METAL, 0), col(C_TRIM, 1),
                 col(C_GLOW, 4);
             p.prosthetics[P_ARM_L] = 3;
-            p.prosthetics[P_SPINE] = 1;
-            p.prosthetics[P_CORE] = 1;
-            p.prosthetics[P_EYES] = 1;
-            // pressure exoskeleton of the pump works' matriarch: hydraulic legs and a boiler on her back
+            p.prosthetics[P_FACE] = FACE_MONOCLE;
+            p.prosthetics[P_EXTRA] = EXTRA_TAIL;
+            // pressure exoskeleton of the pump works' matriarch: hydraulic legs
             p.prosthetics[P_LEG_L] = 2;
             p.prosthetics[P_LEG_R] = 2;
-            st(SC::Back, int(Back::Boiler));
             break;
         case Archetype::Rustbot:  // rogue steam automaton / scrap construct: rusted plating, rags, cleaver, red furnace eyes
             p = presetAppearance(Species::Automaton, 0);
             sl(SL_MUSCLE, 0.5f), sl(SL_PLATING, 0.35f), sl(SL_STACKS, 0.65f), sl(SL_SHOULDERS, 0.55f);
-            st(SC::Headwear, int(Headwear::None)), st(SC::Shoulders, int(Shoulders::Pauldron)), st(SC::Torso, int(Torso::Rags));
-            st(SC::Weapon, int(Weapon::Cleaver)), st(SC::Offhand, int(Offhand::None));
+            p.unequipAll();
+            wear({IT_PAULDRON, IT_RAGS, IT_CLEAVER});
             col(C_SKIN, 1), col(C_METAL, 5), col(C_TRIM, 4), col(C_GLOW, 4), col(C_CLOTH, 10);
             p.prosthetics[P_ARM_L] = 2;
             break;
-        case Archetype::Ganger:  // sewer ratfolk ganger: goggles, patched jacket, scarf, sabre and cleaver
+        case Archetype::Ganger:  // sewer ratfolk ganger: goggles, street jacket with scarf, sabre and cleaver
             p = presetAppearance(Species::Ratfolk, 0);
             sl(SL_BUILD, 0.35f), sl(SL_MUSCLE, 0.6f), sl(SL_WHISKERS, 0.8f);
-            st(SC::Headwear, int(Headwear::Goggles)), st(SC::Torso, int(Torso::Jacket)), st(SC::Legwear, int(Legwear::Breeches));
-            st(SC::Footwear, int(Footwear::WorkBoots)), st(SC::Back, int(Back::Scarf)), st(SC::Weapon, int(Weapon::Sabre));
-            st(SC::Offhand, int(Offhand::Cleaver));
+            wear({IT_GOGGLES, IT_STREET_JACKET, IT_BREECHES, IT_WORK_BOOTS, IT_SABRE, IT_OFF_CLEAVER});
             col(C_SKIN, 4), col(C_CLOTH, 10), col(C_CLOTH2, 7), col(C_LEATHER, 1), col(C_GLOW, 0), col(C_EYES, 9);
-            p.prosthetics[P_EYES] = 1;
+            p.prosthetics[P_FACE] = FACE_MONOCLE;
             break;
+        case Archetype::Default: p = nakedAppearance(Species::Human, true); break;
         default: break;
     }
     p.sanitize();
     return p;
+}
+
+void sculpt::sculptCharacter(Sculptor& S) {
+    S.buildBody();
+    S.skin();
+    S.underwear();
+    if (S.automaton()) S.automatonChassis();
+    dressOutfit(S);
+    S.prosthetics();
+    attachWeapons(S);
+    for (Layer& L : S.layers) L.finish();
 }
 
 size_t CharacterLod::triangles() const {
@@ -380,13 +399,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     CharacterModel m;
     m.lodCount = std::clamp(opts.lods, 1, CharacterModel::LODS);
     Sculptor S(a);
-    S.buildBody();
-    S.skin();
-    if (S.automaton()) S.automatonChassis();
-    dressOutfit(S);
-    S.prosthetics();
-    attachWeapons(S);
-    for (Layer& L : S.layers) L.finish();
+    sculpt::sculptCharacter(S);
 
     // layers are independent: mesh them in parallel, merge in layer order (deterministic)
     std::vector<LayerMeshes> parts(S.layers.size());

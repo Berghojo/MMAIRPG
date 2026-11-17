@@ -71,11 +71,26 @@ struct Layer {
     int slot = SKIN;
     float cell = 0.01f;
     bool proxy = false;  // not meshed: only shapes the field for occlusion and hidden-surface tests
+    /** What the layer belongs to: an EquipSlot, LAYER_UNDERWEAR, or -1 (body, hair, prostheses). */
+    int8_t equip = -1;
     std::vector<Shape> shapes;
     Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     float eval(Vec3 p, float inflate) const;
     void finish();
 };
+
+constexpr int8_t LAYER_UNDERWEAR = EQ_COUNT;
+
+/**
+ * Equipment layering (inside -> out). Every piece wraps the body field with an offset; a piece that goes over
+ * another sits at least LAYER_GAP further out where they overlap, so the inner surface is buried deep enough for
+ * the hidden-surface test (characters.cpp drops triangles more than 4 mm inside another layer) and never z-fights:
+ *   skin < underwear (UNDERWEAR_OFFSET) < Hose < Schuhe (Hose tucked in) < Oberteil (over the waistband)
+ *   < Schultern (over the top) < Rucksack (outermost, placed on the outer surface); Kopf sits on the head.
+ * Greaves plates are the one exception: they strap over the boot shafts.
+ */
+constexpr float LAYER_GAP = 0.0045f;
+constexpr float UNDERWEAR_OFFSET = 0.002f;
 
 /** Body proportions derived from the sliders. */
 struct Physique {
@@ -113,6 +128,11 @@ public:
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating
     std::vector<Shape> lips;  // upper and lower lip (tinted LIPS layer)
+    /** Volumes an outer garment must enclose (the trousers' loose seat/thigh shapes while the Oberteil is built):
+     * wrapCentre() over the hips adds them offset by max(LAYER_GAP, inflate - coverInflate), so baggy trousers
+     * never poke through the top. */
+    std::vector<Shape> cover;
+    float coverInflate = 0;
 
     static size_t I(int i) { return size_t(i); }
     static float SX(int side) { return side == 0 ? 1.0f : -1.0f; }
@@ -163,14 +183,21 @@ public:
     Vec3 headSurface(int onLayer, Vec3 p, Vec3 dir);
     void automatonChassis();
     void prosthetics();
+    /** The plain base layer that is part of the body: briefs (humans, ratfolk), a bandeau on feminine bodies. */
+    void underwear();
+    /** Zusatzglied: spine mount plus claw arm, steam tail or manipulator (rigid, weights blended for sway). */
+    void extraLimb(int model);
     void mechArmPart(int side, int model, bool fullArm);
     void mechLegPart(int side, int model, bool fullLeg);
     /** Mechanical fist around a grip along the hand's +Z (prosthetics and automatons). */
     void mechHand(int side, int slot, float size);
 };
 
-/** Clothing, hair, headwear and weapons (sculpt_outfit.cpp). */
+/** Hair and the equipped items in layer order (sculpt_outfit.cpp); tags each item's layers with its slot. */
 void dressOutfit(Sculptor& S);
 void attachWeapons(Sculptor& S);
+/** The whole sculpting sequence of buildCharacter (body, underwear, chassis, outfit, prostheses, weapons),
+ * every layer finished; tests use it to inspect the layers without meshing. */
+void sculptCharacter(Sculptor& S);
 
 }  // namespace game::sculpt

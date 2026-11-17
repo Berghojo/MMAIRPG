@@ -1,10 +1,12 @@
-// Steam-age outfit catalogue: hair, facial hair, headwear, garments, footwear, gloves, shoulder and back
-// pieces (SDF layers wrapped around the anatomy), and the weapons (rigid meshes).
+// Steam-age outfit catalogue: hair, facial hair, and the sculpt pieces of the equipment items (items.hpp):
+// headwear, garments, footwear, gloves, shoulder and back pieces (SDF layers wrapped around the anatomy in a
+// fixed layer order, see LAYER_GAP in sculpt.hpp), and the weapons (rigid meshes).
 #include <algorithm>
 #include <cmath>
 #include <iterator>
 
 #include "game/content/humanhair.hpp"
+#include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/sculpt.hpp"
 
@@ -115,16 +117,16 @@ struct Outfit {
         }
     }
     /** Thigh-high boots: fitted shaft up to `top` (thigh-local y), slanted higher at the front, with a folded cuff. */
-    void highBoots(int slot, int cuffSlot, float top) {
+    void highBoots(int slot, int cuffSlot, float top, float shaft = 0.006f) {
         for (int s = 0; s < 2; ++s) {
             if (!legCovered(s)) continue;
             const int th = r.thigh[I(s)];
             const int l = S.layer(slot, 0.008f);
-            S.wrap(l, bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT), 0.006f + off, s);
+            S.wrap(l, bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT), shaft + off, s);
             S.add(l, S.box(r.foot[I(s)], {0, -0.071f, 0.045f}, {0.048f + off, 0.011f, 0.12f + off}, 0.009f, 0.01f));  // sole
             S.add(l, S.cut(th, {0, top, 0}, {0, 1, -0.35f}, 0.003f));
             const int c = S.layer(cuffSlot, 0.006f);
-            S.wrap(c, bit(R_THIGH), 0.011f + off, s);
+            S.wrap(c, bit(R_THIGH), shaft + 0.005f + off, s);
             S.add(c, S.cut(th, {0, top + 0.004f, 0}, {0, 1, -0.35f}, 0.002f));
             S.add(c, S.cut(th, {0, top - 0.035f, 0}, {0, -1, 0.35f}, 0.002f));
         }
@@ -266,6 +268,54 @@ struct Outfit {
         if (ragged > 0) c.noisy(ragged, 25, seed + 9);
         S.add(l, c);
         S.add(l, S.cone(r.neck, {0, -0.1f, -0.01f}, r.neck, {0, 0.1f, 0}, 0.062f + off, 0.062f + off, 0.01f)).sub();
+    }
+
+    /** Greaves over trousers of inflate `over`: thigh plates, knee cops and shin plates on the front of the legs
+     * (strapped over the boot shafts; a prosthetic leg keeps only the thigh plate). */
+    void greaves(int slot, int trimSlot, float over) {
+        over += off;
+        for (int s = 0; s < 2; ++s) {
+            const int th = r.thigh[I(s)], sh = r.shin[I(s)];
+            const int cuisse = S.layer(slot, 0.008f);
+            S.wrap(cuisse, bit(R_THIGH), over + LAYER_GAP + 0.004f, s);
+            S.add(cuisse, S.cut(th, {0, -0.07f, 0}, {0, 1, 0}, 0.003f));
+            S.add(cuisse, S.cut(th, {0, -0.33f, 0}, {0, -1, 0}, 0.003f));
+            S.add(cuisse, S.cut(th, {0, 0, -0.01f}, {0, 0, -1}, 0.004f));  // front half only
+            if (!legCovered(s)) continue;
+            const int knee = S.layer(trimSlot, 0.006f);
+            S.wrap(knee, bit(R_THIGH) | bit(R_SHIN), over + LAYER_GAP + 0.009f, s);
+            S.add(knee, S.cut(th, {0, -0.35f, 0}, {0, 1, 0}, 0.003f));
+            S.add(knee, S.cut(sh, {0, -0.06f, 0}, {0, -1, 0}, 0.003f));
+            S.add(knee, S.cut(sh, {0, 0, 0.0f}, {0, 0, -1}, 0.004f));
+            const int shin = S.layer(slot, 0.008f);
+            S.wrap(shin, bit(R_SHIN), over + LAYER_GAP + 0.01f, s);  // outside the boot shafts (boots: over + LAYER_GAP)
+            S.add(shin, S.cut(sh, {0, -0.065f, 0}, {0, 1, 0}, 0.003f));
+            S.add(shin, S.cut(sh, {0, -0.31f, 0}, {0, -1, 0}, 0.003f));
+            S.add(shin, S.cut(sh, {0, 0, -0.005f}, {0, 0, -1}, 0.004f));
+        }
+    }
+    /** Shoulder straps from the top of a back piece at depth `zb` to its lower corners over the chest. */
+    void backStraps(float zb) {
+        const int straps = S.layer(LEATHER, 0.006f);
+        for (float sx : {1.0f, -1.0f}) {
+            const Vec3 front = S.P(r.chest, {sx * 0.08f, 0.0f, 0});
+            const float zf = S.outerZ(front, 1);
+            S.add(straps, S.cone(r.chest, {sx * 0.07f, 0.12f, zb - 0.01f}, r.chest, {sx * 0.085f, 0.21f, -0.02f}, 0.012f, 0.012f)).rigid(r.chest);
+            S.add(straps, S.cone(r.chest, {sx * 0.085f, 0.21f, -0.02f}, r.chest, {sx * 0.08f, 0.02f, zf + 0.002f}, 0.012f, 0.012f)).rigid(r.chest);
+        }
+    }
+    /** Leather knapsack with a flap, buckles and a rolled blanket on top. */
+    void satchel(int slot, int trimSlot) {
+        const float chestY = S.B[I(r.chest)].transformPoint({0, 0, 0}).y;
+        const float zb = S.outerZ({0, chestY - 0.02f, 0}, -1);
+        const int l = S.layer(slot, 0.007f);
+        S.add(l, S.box(r.chest, {0, -0.06f, zb - 0.055f}, {0.125f, 0.14f, 0.048f}, 0.024f)).rigid(r.chest);
+        S.add(l, S.box(r.chest, {0, 0.035f, zb - 0.058f}, {0.13f, 0.055f, 0.053f}, 0.02f)).rigid(r.chest);  // flap
+        const int t = S.layer(trimSlot, 0.004f);
+        for (float sx : {1.0f, -1.0f}) S.add(t, S.box(r.chest, {sx * 0.06f, -0.01f, zb - 0.111f}, {0.014f, 0.012f, 0.004f}, 0.002f)).rigid(r.chest);
+        const int roll = S.layer(CLOTH2, 0.006f);
+        S.add(roll, S.cyl(r.chest, {-0.15f, 0.125f, zb - 0.06f}, {0.15f, 0.125f, zb - 0.06f}, 0.042f, 0.02f)).noisy(0.002f, 40, seed + 14);
+        backStraps(zb);
     }
 
     // ---- hair
@@ -497,13 +547,7 @@ struct Outfit {
         S.add(t, S.cyl(r.chest, {0, 0.0f, zc - 0.08f}, {0, 0.0f, zc - 0.098f}, 0.022f, 0.003f));  // valve wheel
         const int g = S.layer(GLOW, 0.003f);
         S.add(g, S.box(r.chest, {0, -0.07f, zc - 0.084f}, {0.032f, 0.022f, 0.004f}, 0.003f)).rigid(r.chest);
-        const int straps = S.layer(LEATHER, 0.006f);
-        for (float sx : {1.0f, -1.0f}) {
-            const Vec3 front = S.P(r.chest, {sx * 0.08f, 0.0f, 0});
-            const float zf = S.outerZ(front, 1);
-            S.add(straps, S.cone(r.chest, {sx * 0.07f, 0.12f, zb - 0.01f}, r.chest, {sx * 0.085f, 0.21f, -0.02f}, 0.012f, 0.012f)).rigid(r.chest);
-            S.add(straps, S.cone(r.chest, {sx * 0.085f, 0.21f, -0.02f}, r.chest, {sx * 0.08f, 0.02f, zf + 0.002f}, 0.012f, 0.012f)).rigid(r.chest);
-        }
+        backStraps(zb);
     }
     void scarf(int slot) {
         const int l = S.layer(slot, 0.007f);
@@ -561,6 +605,18 @@ void lanternStaff(Sculptor& S, int hand) {
                  at * Mat4::rotate(Quat::axisAngle({0, 1, 0}, float(k) * PI / 2)) * T(0.034f, 0.075f, 0), METAL);
 }
 
+/** Steam rifle (Schuetze): stock behind the grip, receiver with pressure canister and gauge, long barrel with cooling rings. */
+void steamRifle(Sculptor& S, int hand) {
+    S.attach(hand, makeCylinder(0.016f, 0.12f, 10), T(0, -0.06f, -0.06f) * alongZ(), LEATHER);              // grip
+    S.attach(hand, makeBox(), T(0, -0.035f, -0.24f) * Mat4::scale({0.018f, 0.04f, 0.13f}), LEATHER);         // stock
+    S.attach(hand, makeBox(), T(0, -0.02f, 0.08f) * Mat4::scale({0.022f, 0.03f, 0.1f}), METAL);              // receiver
+    S.attach(hand, makeCylinder(0.011f, 0.72f, 10), T(0, -0.005f, 0.17f) * alongZ(), METAL);                  // barrel
+    for (int k = 0; k < 4; ++k) S.attach(hand, makeCylinder(0.016f, 0.012f, 12), T(0, -0.005f, 0.3f + 0.12f * float(k)) * alongZ(), TRIM);
+    S.attach(hand, makeCylinder(0.026f, 0.2f, 14), T(0, -0.06f, 0.1f) * alongZ(), TRIM);                     // pressure canister
+    S.attach(hand, makeBlob({0.016f, 0.016f, 0.006f}, 0.8f, 10), T(0.026f, -0.02f, 0.06f) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, PI / 2)), GLOW);  // gauge
+    S.attach(hand, makeBlob(V(0.014f), 0.9f, 8), T(0, -0.005f, 0.895f), TRIM);                                // muzzle
+}
+
 void riotShield(Sculptor& S, int forearm, float sx) {
     const Mat4 tilt = Mat4::rotate(Quat::axisAngle({0, 0, 1}, sx * 0.05f));
     S.attach(forearm, makeBlob({0.022f, 0.36f, 0.24f}, 0.22f, 24), T(sx * 0.088f, -0.12f, 0.02f) * tilt, TRIM);
@@ -593,20 +649,82 @@ void dressOutfit(Sculptor& S) {
     }
     if (S.human()) o.facialHair(HAIR, a.facialHair());
 
-    // ---- torso garments; `outer` = how far the outermost torso layer sits over the anatomy
-    float outer = 0;
-    switch (a.torso()) {
+    // ---- equipment, inside -> out (see LAYER_GAP); each item's layers are tagged with its slot
+    const ItemInfo& head = equippedItem(a, EQ_HEAD);
+    const ItemInfo& shoulders = equippedItem(a, EQ_SHOULDERS);
+    const ItemInfo& top = equippedItem(a, EQ_TOP);
+    const ItemInfo& hose = equippedItem(a, EQ_TROUSERS);
+    const ItemInfo& shoes = equippedItem(a, EQ_SHOES);
+    const ItemInfo& pack = equippedItem(a, EQ_BACKPACK);
+    size_t from = S.layers.size();
+    auto tag = [&](EquipSlot slot) {
+        for (size_t i = from; i < S.layers.size(); ++i) S.layers[i].equip = int8_t(slot);
+        from = S.layers.size();
+    };
+    const float base = S.automaton() ? 0.0f : UNDERWEAR_OFFSET;  // automatons have no underwear, only plating (o.off)
+    const float minHose = base + LAYER_GAP;
+
+    // ---- Hose: over the underwear; `hoseHips` / `hoseShin` = its offset where the top and the shoes overlap it
+    const Torso torso = top.id ? Torso(top.piece) : Torso::None;
+    const bool longGarment = torso == Torso::Robe;
+    float hoseHips = base, hoseShin = base;
+    const int hm = hose.material;
+    switch (hose.id ? Legwear(hose.piece) : Legwear::None) {
+        case Legwear::Trousers:
+            if (!longGarment) o.trousers(hm, hoseHips = hoseShin = std::max(0.008f, minHose));
+            break;
+        case Legwear::Breeches: o.trousers(hm, hoseHips = hoseShin = 0.012f, -0.13f, 0.012f); break;
+        case Legwear::Skirt: o.skirt(hm, hoseHips = 0.012f, -0.5f, 0.08f); break;
+        case Legwear::Leggings:
+            if (!longGarment) o.trousers(hm, hoseHips = hoseShin = std::max(0.0055f, minHose), -1, 0, true);
+            break;
+        case Legwear::Greaves:
+            o.trousers(hm, hoseHips = hoseShin = std::max(0.009f, minHose), -1, 0, true);
+            o.greaves(METAL, TRIM, hoseShin);
+            break;
+        default: break;
+    }
+    // the top encloses the trousers above the knee: every added shape in its order and blend radius (so the smooth
+    // bulge of a baggy seat is reproduced exactly), offset outwards by the top's distance to the trousers
+    const uint32_t upper = S.boneMask(bit(R_HIPS) | bit(R_THIGH), -1);
+    for (size_t i = from; i < S.layers.size(); ++i)
+        for (Shape sh : S.layers[i].shapes) {
+            if (sh.op != Shape::Add || sh.region == R_SHIN || sh.region == R_FOOT) continue;
+            if (sh.kind == Shape::Field && !(sh.boneMask &= upper)) continue;
+            S.cover.push_back(sh);
+        }
+    S.coverInflate = hoseHips;
+    tag(EQ_TROUSERS);
+
+    // ---- Schuhe: over the trouser legs (tucked in)
+    const float shoe = hoseShin + LAYER_GAP;
+    const int sm = shoes.material;
+    switch (shoes.id ? Footwear(shoes.piece) : Footwear::None) {
+        case Footwear::Boots: o.boots(sm, Legwear(hose.piece) == Legwear::Breeches ? -0.1f : -0.16f, std::max(0.013f, shoe), false); break;
+        case Footwear::WorkBoots: o.boots(sm, -0.31f, std::max(0.018f, shoe), true, METAL); break;
+        case Footwear::HighBoots: o.highBoots(sm, sm, -0.2f, std::max(0.006f, shoe)); break;
+        default: break;
+    }
+    tag(EQ_SHOES);
+
+    // ---- Oberteil: over the waistband; the whole garment moves out by `lift` when the trousers are thicker
+    static constexpr float TOP_INFLATE[int(Torso::Count)] = {0, 0.0075f, 0.009f, 0.026f, 0.014f, 0.01f, 0.016f, 0.014f, 0.012f, 0.0065f};
+    const float lift = torso == Torso::None ? 0.0f : std::max(0.0f, hoseHips + LAYER_GAP - TOP_INFLATE[int(torso)]);
+    o.off = S.clothOffset + lift;
+    const int tm = top.material;
+    float outer = 0, sleeve = 0;  // how far the outermost torso / sleeve layer sits over the anatomy
+    switch (torso) {
         case Torso::Shirt:
-            o.tunic(CLOTH, 0.0075f, -0.13f, 0.02f, false);
-            o.collar(CLOTH, 0.012f, 0.006f);
-            o.sleeves(CLOTH, 0.0075f, -0.22f);
+            o.tunic(tm, 0.0075f, -0.13f, 0.02f, false);
+            o.collar(tm, 0.012f, 0.006f);
+            o.sleeves(tm, sleeve = 0.0075f, -0.22f);
             outer = 0.01f;
             break;
         case Torso::Waistcoat: {
             o.tunic(CLOTH2, 0.009f, -0.13f, 0.02f, false);
             o.collar(CLOTH2, 0.012f, 0.008f);
-            o.sleeves(CLOTH2, 0.01f, -0.22f);
-            const int v = S.layer(CLOTH, 0.009f);
+            o.sleeves(CLOTH2, sleeve = 0.01f, -0.22f);
+            const int v = S.layer(tm, 0.009f);
             S.wrapCentre(v, bit(R_TORSO) | bit(R_HIPS), 0.02f + o.off);
             S.add(v, S.cut(r.pelvis, {0, 0.0f, 0}, {0, -1, 0}, 0.004f));
             S.add(v, S.cone(r.neck, {0, -0.06f, -0.008f}, r.neck, {0, 0.05f, 0}, 0.07f + o.off, 0.064f + o.off, 0.01f)).sub();
@@ -619,9 +737,9 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Greatcoat: {
-            const int c = o.tunic(CLOTH, 0.026f, -0.74f, 0.14f, false);
-            o.collar(CLOTH, 0.05f, 0.022f);
-            o.sleeves(CLOTH, 0.022f, -0.24f, 0.012f);
+            const int c = o.tunic(tm, 0.026f, -0.74f, 0.14f, false);
+            o.collar(tm, 0.05f, 0.022f);
+            o.sleeves(tm, sleeve = 0.022f, -0.24f, 0.012f);
             for (int s = 0; s < 2; ++s) {  // lapels
                 const float sx = Outfit::SX(s);
                 const float z = S.frontZ(c, S.P(r.chest, {sx * 0.05f, 0.12f, 0}));
@@ -633,17 +751,17 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Jacket: {
-            const int j = o.tunic(LEATHER, 0.014f, -0.2f, 0.04f, false);
-            o.collar(LEATHER, 0.03f, 0.016f);
-            o.sleeves(LEATHER, 0.018f, -0.23f);
+            const int j = o.tunic(tm, 0.014f, -0.2f, 0.04f, false);
+            o.collar(tm, 0.03f, 0.016f);
+            o.sleeves(tm, sleeve = 0.018f, -0.23f);
             o.buttons(TRIM, j, 4, 0.08f, -0.16f, 0.02f);
             outer = 0.022f;
             break;
         }
         case Torso::Apron: {
-            o.tunic(CLOTH, 0.01f, -0.13f, 0.02f, false);
-            o.collar(CLOTH, 0.012f, 0.008f);
-            o.sleeves(CLOTH, 0.012f, -0.02f);  // rolled up to the elbow
+            o.tunic(tm, 0.01f, -0.13f, 0.02f, false);
+            o.collar(tm, 0.012f, 0.008f);
+            o.sleeves(tm, sleeve = 0.012f, -0.02f);  // rolled up to the elbow
             const int ap = S.layer(LEATHER, 0.009f);
             S.wrapCentre(ap, bit(R_TORSO) | bit(R_HIPS), 0.026f + o.off);
             S.add(ap, S.box(r.pelvis, {0, -0.3f, 0.12f}, {0.15f, 0.3f, 0.02f}, 0.012f, 0.03f, {0.08f, 0, 0}));
@@ -659,85 +777,76 @@ void dressOutfit(Sculptor& S) {
         }
         case Torso::Plated: {
             o.tunic(CLOTH, 0.016f, -0.36f, 0.06f, true);
-            o.sleeves(CLOTH, 0.014f, -0.2f);
-            const int c = o.cuirass(METAL, 0.034f, -0.03f);
+            o.sleeves(CLOTH, sleeve = 0.014f, -0.2f);
+            const int c = o.cuirass(tm, 0.034f, -0.03f);
             o.band(TRIM, bit(R_TORSO), 0.038f, r.spine, -0.03f, -0.01f);
-            o.faulds(METAL, 0.04f, -0.24f, 0.2f, 0.245f);
-            o.collar(METAL, 0.02f, 0.03f);
+            o.faulds(tm, 0.04f, -0.24f, 0.2f, 0.245f);
+            o.collar(tm, 0.02f, 0.03f);
             for (float x : {0.07f, -0.07f}) o.buttons(TRIM, c, 3, 0.12f, -0.08f, x);  // rivets
             outer = 0.04f;
             break;
         }
         case Torso::Robe:
-            o.tunic(CLOTH, 0.014f, -0.86f, 0.16f, false);
-            o.collar(CLOTH, 0.035f, 0.01f);
-            o.sleeves(CLOTH, 0.014f, -0.27f, 0.045f);
+            o.tunic(tm, 0.014f, -0.86f, 0.16f, false);
+            o.collar(tm, 0.035f, 0.01f);
+            o.sleeves(tm, sleeve = 0.014f, -0.27f, 0.045f);
             o.belt(CLOTH2, 0.07f, 0.03f, 0.03f, -1);
             outer = 0.016f;
             break;
         case Torso::Corset:
-            o.corset(CLOTH, LEATHER, TRIM);
+            o.corset(tm, LEATHER, TRIM);
             outer = 0.01f;
             break;
         case Torso::Rags:
-            o.tunic(CLOTH, 0.012f, -0.36f, 0.04f, true, 0.025f);
-            o.sleeves(CLOTH, 0.011f, 0.03f, 0, 0.012f);
+            o.tunic(tm, 0.012f, -0.36f, 0.04f, true, 0.025f);
+            o.sleeves(tm, sleeve = 0.011f, 0.03f, 0, 0.012f);
             o.belt(LEATHER, 0.05f, 0.012f, 0.03f, -1);
             outer = 0.014f;
             break;
         default: break;
     }
+    // gloves and the scarf belong to the top item
+    if (top.variant & TV_GLOVES) o.gloves(LEATHER, -0.2f, 0.008f);
+    if (top.variant & TV_GAUNTLETS) {
+        o.gloves(LEATHER, -0.18f, 0.012f);
+        o.vambraces(METAL, -0.06f, -0.21f, std::max(0.02f, sleeve + lift + LAYER_GAP));
+    }
+    if (top.variant & TV_SCARF) o.scarf(CLOTH2);
+    tag(EQ_TOP);
+    S.cover.clear();
+    outer += lift;
+    o.off = S.clothOffset;
 
-    // ---- legs and feet
-    const bool longGarment = a.torso() == Torso::Robe;
-    switch (a.legs()) {
-        case Legwear::Trousers: if (!longGarment) o.trousers(CLOTH2, 0.008f); break;
-        case Legwear::Breeches: o.trousers(CLOTH2, 0.012f, -0.13f, 0.012f); break;
-        case Legwear::Skirt: o.skirt(CLOTH2, 0.012f, -0.5f, 0.08f); break;
-        case Legwear::Leggings: if (!longGarment) o.trousers(CLOTH2, 0.0055f, -1, 0, true); break;
-        default:
-            if (S.human()) o.trousers(CLOTH2, 0.006f, 0.08f);  // short drawers
-            break;
-    }
-    switch (a.feet()) {
-        case Footwear::Boots: o.boots(LEATHER, a.legs() == Legwear::Breeches ? -0.1f : -0.16f, 0.013f, false); break;
-        case Footwear::WorkBoots: o.boots(LEATHER, -0.31f, 0.018f, true, METAL); break;
-        case Footwear::HighBoots: o.highBoots(LEATHER, LEATHER, -0.2f); break;
+    // ---- Schultern: over the top
+    switch (shoulders.id ? Shoulders(shoulders.piece) : Shoulders::None) {
+        case Shoulders::Pauldron: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 1); break;
+        case Shoulders::Pauldrons: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 3); break;
+        case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
         default: break;
     }
-    switch (a.hands()) {
-        case Handwear::Gloves: o.gloves(LEATHER, -0.2f, 0.008f); break;
-        case Handwear::Gauntlets:
-            o.gloves(LEATHER, -0.18f, 0.012f);
-            o.vambraces(METAL, -0.06f, -0.21f, 0.02f);
-            break;
-        default: break;
-    }
+    tag(EQ_SHOULDERS);
 
-    // ---- shoulders and back
-    switch (a.shoulders()) {
-        case Shoulders::Pauldron: o.pauldrons(METAL, 3, 1.05f, TRIM, 1); break;
-        case Shoulders::Pauldrons: o.pauldrons(METAL, 3, 1.05f, TRIM, 3); break;
-        case Shoulders::Mantle: o.mantle(CLOTH2, outer + 0.014f, 0.004f); break;
+    // ---- Rucksack: outermost, placed on the back surface of everything so far
+    switch (pack.id ? Back(pack.piece) : Back::None) {
+        case Back::Boiler: o.boilerPack(pack.material, TRIM); break;
+        case Back::Satchel: o.satchel(pack.material, TRIM); break;
         default: break;
     }
-    switch (a.back()) {
-        case Back::Boiler: o.boilerPack(METAL, TRIM); break;
-        case Back::Scarf: o.scarf(CLOTH2); break;
-        default: break;
-    }
+    tag(EQ_BACKPACK);
 
-    // ---- headwear
-    switch (a.headwear()) {
-        case Headwear::Goggles: o.goggles(GLOW, TRIM, LEATHER); break;
-        case Headwear::TopHat: o.topHat(CLOTH, CLOTH2); break;
-        case Headwear::Bowler: o.bowler(CLOTH, CLOTH2); break;
-        case Headwear::FlatCap: o.flatCap(CLOTH2); break;
-        case Headwear::Hood: o.hood(CLOTH); break;
-        case Headwear::Respirator: o.respirator(METAL, TRIM, LEATHER); break;
-        case Headwear::IronHelm: o.ironHelm(METAL, TRIM); break;
+    // ---- Kopf (rigid on the head)
+    const int km = head.material;
+    switch (head.id ? Headwear(head.piece) : Headwear::None) {
+        case Headwear::Goggles: o.goggles(GLOW, TRIM, km); break;
+        case Headwear::TopHat: o.topHat(km, CLOTH2); break;
+        case Headwear::Bowler: o.bowler(km, CLOTH2); break;
+        case Headwear::FlatCap: o.flatCap(km); break;
+        case Headwear::Hood: o.hood(km); break;
+        case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
+        case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
         default: break;
     }
+    tag(EQ_HEAD);
 }
 
 namespace {
@@ -760,6 +869,7 @@ const StowSocket WEAPON_STOW[size_t(Weapon::Count)] = {
     {StowReach::LowBack, false, -0.11f, 0.08f, 0.035f, 0, {0, PI / 2, 0.15f}},                        // cleaver: lower back, edge down
     {StowReach::Back, true, -0.14f, -0.22f, 0.09f, 0, {-PI / 2, PI / 2, -0.6f}},                      // hammer: across the back, head up left, flat
     {StowReach::Back, true, -0.12f, -0.4f, 0.05f, 0, {-PI / 2, PI, -0.45f}},                          // lantern staff: diagonal, lantern over the left shoulder
+    {StowReach::Back, true, 0.1f, -0.3f, 0.06f, 0, {-PI / 2, PI, 0.5f}},                             // rifle: slung diagonally, muzzle over the right shoulder
 };
 const StowSocket OFFHAND_STOW[size_t(Offhand::Count)] = {
     {},
@@ -814,6 +924,7 @@ void attachWeapons(Sculptor& S) {
         case Weapon::Cleaver: cleaver(S, rh); break;
         case Weapon::Hammer: steamHammer(S, rh); break;
         case Weapon::LanternStaff: lanternStaff(S, rh); break;
+        case Weapon::Rifle: steamRifle(S, rh); break;
         default: break;
     }
     if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
