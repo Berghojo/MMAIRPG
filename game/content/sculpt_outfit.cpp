@@ -31,10 +31,13 @@ struct Outfit {
 
     // ---- garments
     /** Torso garment down to `hem` (pelvis-local y) with a skirt split front/back (and at the sides if `strips`). */
-    int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0) {
+    int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0, float drop = 0.5f) {
         inflate += off;
         const int l = S.layer(slot, 0.011f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
+        LoftStyle st;
+        st.drop = drop;
+        S.drapeTorso(l, st);
         if (hem < -0.3f) {
             S.add(l, S.cone(r.pelvis, {0, -0.06f, -0.005f}, r.pelvis, {0, hem + 0.05f, -0.01f}, 0.165f + inflate, 0.165f + inflate + flare, 0.06f));
             // split from the hem up to the crotch, so each half follows its own leg

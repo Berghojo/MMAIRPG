@@ -85,6 +85,7 @@ float Shape::dist(Vec3 p) const {
         }
         case Plane: v = q.y; break;
         case Field: v = field->sample(p, boneMask, r.x + field->cell * 1.5f) - r.x; break;
+        case LoftK: v = loft->dist(p) - r.x; break;
         case Cylinder: {
             // rounded capped cylinder: radius and half length shrunk by the rounding, then inflated by it
             const Vec3 ba = b - c, pa = p - c;
@@ -122,6 +123,14 @@ void Shape::finish() {
             break;
         }
         case Plane: lo = V(-1e9f); hi = V(1e9f); break;
+        case LoftK: {
+            const Vec3 c0 = loft->o + loft->ay * ((loft->t0 + loft->t1) * 0.5f);
+            auto ab = [](Vec3 v) { return Vec3{std::abs(v.x), std::abs(v.y), std::abs(v.z)}; };
+            const Vec3 h = ab(loft->ay) * ((loft->t1 - loft->t0) * 0.5f) + (ab(loft->ax) + ab(loft->az)) * (loft->maxRadius() + r.x);
+            lo = c0 - h;
+            hi = c0 + h;
+            break;
+        }
         case Field:
             field->bounds(boneMask, lo, hi);
             lo -= V(r.x + field->cell * 2);
@@ -166,6 +175,41 @@ void Layer::finish() {
         lo = {std::min(lo.x, s.lo.x), std::min(lo.y, s.lo.y), std::min(lo.z, s.lo.z)};
         hi = {std::max(hi.x, s.hi.x), std::max(hi.y, s.hi.y), std::max(hi.z, s.hi.z)};
     }
+}
+
+// ------------------------------------------------------------------ lofts (draped garments, plates)
+
+float Loft::radius(float t, float a) const {
+    const float u = std::clamp((t - t0) / std::max(t1 - t0, 1e-6f) * float(nt - 1), 0.0f, float(nt - 1));
+    float v = a / (2 * PI) * float(na);
+    v -= std::floor(v / float(na)) * float(na);
+    const int i0 = std::min(int(u), nt - 2 < 0 ? 0 : nt - 2), j0 = int(v) % na, j1 = (j0 + 1) % na;
+    const int i1 = std::min(i0 + 1, nt - 1);
+    const float fu = u - float(i0), fv = v - std::floor(v);
+    auto R = [&](int i, int j) { return r[size_t(i) * size_t(na) + size_t(j)]; };
+    return mix(mix(R(i0, j0), R(i0, j1), fv), mix(R(i1, j0), R(i1, j1), fv), fu);
+}
+
+float Loft::maxRadius() const {
+    float m = 0;
+    for (float x : r) m = std::max(m, x);
+    return m;
+}
+
+Vec3 Loft::point(float t, float a, float out) const { return o + ay * t + dir(a) * (radius(t, a) + out); }
+
+float Loft::dist(Vec3 p) const {
+    const Vec3 q = p - o;
+    const float t = dot(q, ay), x = dot(q, ax), z = dot(q, az);
+    const float rho = std::sqrt(x * x + z * z), a = std::atan2(x, z);
+    const float rr = radius(t, a);
+    const float ht = (t1 - t0) / float(std::max(nt - 1, 1)), ha = 2 * PI / float(na);
+    const float drdt = (radius(t + ht, a) - radius(t - ht, a)) / (2 * ht);
+    const float drda = (radius(t, a + ha) - radius(t, a - ha)) / (2 * ha) / std::max(rho, 0.03f);
+    const float radial = (rho - rr) / std::sqrt(1 + std::min(drdt * drdt + drda * drda, 3.0f));
+    const float along = std::max(t0 - t, t - t1);
+    if (radial > 0 && along > 0) return std::sqrt(radial * radial + along * along);
+    return std::max(radial, along);
 }
 
 // ------------------------------------------------------------------ appearance -> proportions
@@ -328,7 +372,8 @@ void inflateShape(Shape& s, float inflate) {
             break;
         }
         case Shape::Plane: break;
-        case Shape::Field: s.r.x += inflate; break;
+        case Shape::Field:
+        case Shape::LoftK: s.r.x += inflate; break;
     }
 }
 }  // namespace
@@ -413,6 +458,151 @@ float Sculptor::outerZ(Vec3 p, float dir) {
             if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0) return z;
     }
     return z;
+}
+
+const Loft& Sculptor::makeLoft(int l, Vec3 o, Vec3 axis, Vec3 front, float t0, float t1, const LoftStyle& st, int angles) {
+    Layer src = layers[I(l)];
+    src.finish();
+    Loft lf;
+    lf.o = o;
+    lf.ay = normalize(axis);
+    lf.az = normalize(front - lf.ay * dot(front, lf.ay));
+    lf.ax = cross(lf.ay, lf.az);
+    // the layer's extent along the axis
+    float lo = 1e9f, hi = -1e9f;
+    for (int k = 0; k < 8; ++k) {
+        const Vec3 c{k & 1 ? src.hi.x : src.lo.x, k & 2 ? src.hi.y : src.lo.y, k & 4 ? src.hi.z : src.lo.z};
+        const float t = dot(c - o, lf.ay);
+        lo = std::min(lo, t), hi = std::max(hi, t);
+    }
+    t0 = std::max(t0, lo), t1 = std::min(t1, hi);
+    const int nt = std::max(2, int(std::ceil((t1 - t0) / 0.01f)) + 1), na = angles;
+    std::vector<float> R(size_t(nt) * size_t(na), 0.0f);
+    std::vector<uint8_t> hit(size_t(nt), 0);
+    // rays march outwards from the axis to the first exit (arms and legs beside the torso are not part of it); each
+    // ring takes the largest radius over its footprint along the axis, so bumps between rings stay inside
+    const float dt0 = (t1 - t0) / float(nt - 1);
+    for (int i = 0; i < nt; ++i) {
+        int hits = 0;
+        for (int j = 0; j < na; ++j) {
+            const Vec3 d = lf.dir(2 * PI * float(j) / float(na));
+            float best = -1;
+            for (float sub : {-0.5f, 0.0f, 0.5f}) {
+                const Vec3 c = o + lf.ay * (t0 + dt0 * (float(i) + sub));
+                if (src.eval(c, 0) >= 0) continue;  // the axis is outside the surface here
+                float rho = 0, next = 0.004f;
+                while (next < st.rmax && src.eval(c + d * next, 0) < 0) rho = next, next += 0.004f;
+                float a = rho, b = next;  // inside, outside
+                for (int k = 0; k < 6; ++k) {
+                    const float m = (a + b) * 0.5f;
+                    (src.eval(c + d * m, 0) < 0 ? a : b) = m;
+                }
+                best = std::max(best, (a + b) * 0.5f);
+            }
+            if (best < 0) continue;
+            R[size_t(i) * size_t(na) + size_t(j)] = best;
+            ++hits;
+        }
+        hit[size_t(i)] = hits == na;
+    }
+    // keep the rings that hit the surface
+    int first = 0, last = nt - 1;
+    while (first < nt - 1 && !hit[size_t(first)]) ++first;
+    while (last > first && !hit[size_t(last)]) --last;
+    if (last - first < 1) last = std::min(first + 1, nt - 1), first = std::max(0, last - 1);
+    const float ft0 = t0 + (t1 - t0) * float(first) / float(nt - 1), ft1 = t0 + (t1 - t0) * float(last) / float(nt - 1);
+    lf.nt = last - first + 1;
+    lf.na = na;
+    lf.t0 = ft0, lf.t1 = ft1;
+    lf.r.assign(R.begin() + ptrdiff_t(first) * na, R.begin() + ptrdiff_t(last + 1) * na);
+    auto at = [&](int i, int j) -> float& { return lf.r[size_t(i) * size_t(na) + size_t((j % na + na) % na)]; };
+    for (int j = 0; j < na; ++j)  // rays that missed (the axis left the surface): nearest ring that hit
+        for (int i = 0; i < lf.nt; ++i) {
+            if (at(i, j) > 0) continue;
+            for (int k = 1; k < lf.nt; ++k) {
+                if (i - k >= 0 && at(i - k, j) > 0) { at(i, j) = at(i - k, j); break; }
+                if (i + k < lf.nt && at(i + k, j) > 0) { at(i, j) = at(i + k, j); break; }
+            }
+        }
+    // convex rings: radius of the 2D hull along each ray (rays leave the axis, which lies inside the section)
+    if (st.convex)
+        for (int i = 0; i < lf.nt; ++i) {
+            std::vector<std::pair<float, float>> pts;
+            for (int j = 0; j < na; ++j) {
+                const float a = 2 * PI * float(j) / float(na), rr = at(i, j);
+                pts.push_back({rr * std::sin(a), rr * std::cos(a)});
+            }
+            std::sort(pts.begin(), pts.end());
+            std::vector<std::pair<float, float>> h(pts.size() * 2);
+            size_t k = 0;
+            auto crossz = [](std::pair<float, float> O, std::pair<float, float> A, std::pair<float, float> Bp) {
+                return (A.first - O.first) * (Bp.second - O.second) - (A.second - O.second) * (Bp.first - O.first);
+            };
+            for (size_t q = 0; q < pts.size(); ++q) {
+                while (k >= 2 && crossz(h[k - 2], h[k - 1], pts[q]) <= 0) --k;
+                h[k++] = pts[q];
+            }
+            for (size_t q = pts.size() - 1, lower = k + 1; q > 0; --q) {
+                while (k >= lower && crossz(h[k - 2], h[k - 1], pts[q - 1]) <= 0) --k;
+                h[k++] = pts[q - 1];
+            }
+            h.resize(k > 0 ? k - 1 : 0);
+            if (h.size() < 3) continue;
+            for (int j = 0; j < na; ++j) {
+                const float a = 2 * PI * float(j) / float(na), dx = std::sin(a), dz = std::cos(a);
+                if (std::min(a, 2 * PI - a) > st.hullArc) continue;
+                float best = 1e9f;
+                for (size_t e = 0; e < h.size(); ++e) {
+                    const auto A = h[e], Bq = h[(e + 1) % h.size()];
+                    const float nx = Bq.second - A.second, nz = -(Bq.first - A.first);  // outward for a ccw hull
+                    const float nd = nx * dx + nz * dz;
+                    if (std::abs(nd) < 1e-9f) continue;
+                    const float tt = (nx * A.first + nz * A.second) / nd;
+                    if (tt > 0) best = std::min(best, tt);
+                }
+                if (best < 1e8f) at(i, j) = std::max(at(i, j), best);
+            }
+        }
+    // fall: going down the axis the radius shrinks at most `drop` per metre (and going up at most `rise`)
+    const float dt = (lf.t1 - lf.t0) / float(lf.nt - 1);
+    for (int i = lf.nt - 2; i >= 0; --i)
+        for (int j = 0; j < na; ++j) at(i, j) = std::max(at(i, j), at(i + 1, j) - st.drop * dt);
+    for (int i = 1; i < lf.nt; ++i)
+        for (int j = 0; j < na; ++j) at(i, j) = std::max(at(i, j), at(i - 1, j) - st.rise * dt);
+    for (int pass = 0; pass < st.smooth; ++pass) {
+        const std::vector<float> o2 = lf.r;
+        auto oa = [&](int i, int j) { return o2[size_t(std::clamp(i, 0, lf.nt - 1)) * size_t(na) + size_t((j % na + na) % na)]; };
+        for (int i = 0; i < lf.nt; ++i)
+            for (int j = 0; j < na; ++j) {
+                float sum = 0;
+                for (int di = -1; di <= 1; ++di)
+                    for (int dj = -1; dj <= 1; ++dj) sum += oa(i + di, j + dj);
+                at(i, j) = std::max(oa(i, j), sum / 9.0f);
+            }
+    }
+    for (float& x : lf.r) x += st.offset;
+    lofts.push_back(std::move(lf));
+    return lofts.back();
+}
+
+Shape Sculptor::loftShape(const Loft& lf, float inflate, int bone) const {
+    Shape s;
+    s.kind = Shape::LoftK;
+    s.loft = &lf;
+    s.r = {inflate, 0, 0};
+    s.c = lf.o + lf.ay * ((lf.t0 + lf.t1) * 0.5f);
+    s.ax = lf.ax, s.ay = lf.ay, s.az = lf.az;
+    s.bone = bone;
+    return s;
+}
+
+const Loft& Sculptor::drapeTorso(int l, const LoftStyle& style) {
+    const Vec3 pv = B[I(r.pelvis)].transformPoint({0, 0, 0}), ch = B[I(r.chest)].transformPoint({0, 0, 0});
+    const Vec3 o{0, 0, (pv.z + ch.z) * 0.5f};
+    const Loft& lf = makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, -1e9f, 1e9f, style);
+    layers[I(l)].shapes.assign(1, loftShape(lf, 0, r.chest));
+    layers[I(l)].lo = Vec3{1e9f, 1e9f, 1e9f}, layers[I(l)].hi = Vec3{-1e9f, -1e9f, -1e9f};
+    return lf;
 }
 
 // ------------------------------------------------------------------ anatomy
@@ -1145,6 +1335,12 @@ void Sculptor::underwear() {
     if (ph.fem >= 0.5f) {  // bandeau over the bust, lower at the back
         const int band = layer(CLOTH2, 0.005f);
         wrapCentre(band, bit(R_TORSO), UNDERWEAR_OFFSET);
+        LoftStyle st;  // spans the cleavage instead of moulding each breast
+        st.drop = 1.2f;
+        st.smooth = 2;
+        st.hullArc = 1.1f;    // front only: under the arms it stays close
+        st.offset = 0.003f;   // over the field's rounding of the nipples
+        drapeTorso(band, st);
         add(band, cut(r.chest, {0, 0.095f, 0}, {0, 1, -0.3f}, 0.003f));
         add(band, cut(r.chest, {0, -0.025f, 0}, {0, -1, 0}, 0.003f));
     }
