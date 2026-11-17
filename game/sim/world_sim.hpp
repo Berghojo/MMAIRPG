@@ -94,6 +94,13 @@ struct Actor {
     int abilityStep = 0;
     int phase = 1;
     float casting = 0;            // seconds left of a telegraph wind-up (stands still)
+    // hostiles: progress watch (no metre gained for `stuckTime` s while chasing or returning) and evade
+    // (walks home ignoring everyone, healed, after a hopeless chase or past the leash)
+    mm::Vec2 stuckAt;
+    float stuckTime = 0;
+    float evadeTime = 0;
+    float calm = 0;        // after evading home: no aggro by proximity for this long (being hit still counts)
+    float closest = 1e9f;  // open-world chase: nearest it got to its target (gave up after a while without closing in)
     // NPC: moved, posed and drawn by NpcSim/Crowd (city guards, Faction::Player); WorldSim only resolves its
     // combat. Movement, AI, stance/weapon-draw and rendering passes must skip actors with this flag.
     bool external = false;
@@ -248,6 +255,15 @@ public:
 
 private:
     void moveActor(Actor& a, mm::Vec2 desired, float maxSpeed, float dt, bool turnToMove);
+    /** Unit direction towards `goal` that walks around obstacles: inside a run via the room graph (doorways),
+     *  then a look-ahead that turns away from walls, buildings and steep ground (prefers `a.strafeDir`'s side). */
+    mm::Vec2 steer(const Actor& a, mm::Vec2 goal);
+    /** Next point on the way from `from` to `to` through the works' rooms (`to` itself within one room). */
+    mm::Vec2 dungeonWaypoint(mm::Vec2 from, mm::Vec2 to);
+    /** Advances `a.stuckTime` while it wants to move but stays within a metre. */
+    static void watchProgress(Actor& a, bool wants, float dt);
+    /** Hostile gives up: threat cleared, healed, walks home for a while without aggro. */
+    void evade(Actor& a);
     bool canStand(const Actor& a, float x, float z) const;
     /** canStand() and not inside a city building or wall. */
     bool walkable(const Actor& a, float x, float z) const;
@@ -293,6 +309,13 @@ private:
     std::vector<Actor> actors_;
     std::vector<CombatEvent> events_;
     std::vector<mm::Collider> scratch_;
+    // dungeon room graph (setDungeon): per room its neighbours and the doorway point into them
+    struct RoomLink {
+        int room;
+        mm::Vec2 door;
+    };
+    std::vector<std::vector<RoomLink>> roomLinks_;
+    std::vector<int> roomPrev_, roomQueue_;
     std::vector<Telegraph> telegraphs_;
     std::vector<Projectile> projectiles_;
     Party party_;
