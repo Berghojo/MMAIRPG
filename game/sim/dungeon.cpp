@@ -116,7 +116,7 @@ void DungeonLayout::colliders(float x, float z, float radius, std::vector<Collid
     }
 }
 
-DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, float minDist, float maxDist) {
+DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, float minDist, float maxDist, float liftYaw) {
     Rng rng(seed ^ 0xd0d6e0u);
     Rng deco(seed ^ 0x57ea4u);  // props only: the room layout and packs keep their own stream
     DungeonLayout d;
@@ -438,11 +438,12 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, f
 
     // the lift headframe in the open world
     d.portal = {best.x + liftLocal.x, best.y + liftLocal.y};
-    d.portalYaw = PI;
+    d.portalYaw = liftYaw;  // only the surface headframe turns; the shaft below is a vertical cut
+    const Vec2 gate{std::sin(liftYaw), std::cos(liftYaw)}, stack = liftStackOffset(liftYaw);
     const float g = hf.height(d.portal.x, d.portal.y);
     prop(PropKind::Lift, {d.portal.x, g - 0.3f, d.portal.y}, {4.2f, 9.0f, 4.2f}, d.portalYaw);
-    d.lights.push_back({{d.portal.x, g + 3.4f, d.portal.y - 2.3f}, LAMP, 9.0f, false});
-    d.vents.push_back({{d.portal.x + 1.6f, g + 9.2f, d.portal.y}, {0, 1, 0}, 0.8f, {0.9f, 0.9f, 0.88f}, false});
+    d.lights.push_back({{d.portal.x + gate.x * 2.3f, g + 3.4f, d.portal.y + gate.y * 2.3f}, LAMP, 9.0f, false});
+    d.vents.push_back({{d.portal.x + stack.x, g + 9.2f, d.portal.y + stack.y}, {0, 1, 0}, 0.8f, {0.9f, 0.9f, 0.88f}, false});
     return d;
 }
 

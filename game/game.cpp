@@ -93,8 +93,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
     // ---- undercity: the pump works buried below the district, baked into merged meshes. CITY: the lift
-    // headframe stands in the city's pumping-station yard (exact site, no search: minDist = maxDist = 0)
-    dungeon_ = generateDungeon(hf_, cityDungeonSite(city_).pos, opts_.seed ^ 0x5eedu, 0.0f, 0.0f);
+    // headframe stands in the city's pumping-station yard (exact site, no search: minDist = maxDist = 0), gate to the street
+    const CitySite liftSite = cityDungeonSite(city_);
+    dungeon_ = generateDungeon(hf_, liftSite.pos, opts_.seed ^ 0x5eedu, 0.0f, 0.0f, liftSite.yaw);
     buildDungeonView();
     // ---- end undercity
     meshes_->upload();

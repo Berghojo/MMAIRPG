@@ -173,7 +173,8 @@ void Game::buildDungeonView() {
                 }
                 merged[S_IRON].append(gear, boxXf(pr.pos + Vec3{0, h + 1.2f, 0}, {2.6f, 2.6f, 0.3f}, pr.yaw + PI / 2));
                 merged[S_BRASS].append(cyl, axisXf(pr.pos + Vec3{0, h + 1.2f, 0} - side * 0.6f, pr.yaw + PI / 2, 0, 0.2f, 1.2f));
-                merged[S_IRON].append(cyl, axisXf(pr.pos + Vec3{1.6f, h - 1.5f, 0}, 0, PI / 2, 0.35f, 1.8f));  // exhaust stack
+                const Vec2 st = liftStackOffset(pr.yaw);
+                merged[S_IRON].append(cyl, axisXf(pr.pos + Vec3{st.x, h - 1.5f, st.y}, 0, PI / 2, 0.35f, 1.8f));  // exhaust stack
                 cage(pr.pos + Vec3{0, 0.3f, 0}, {2.8f, 3.2f, 2.6f}, pr.yaw, S_BRASS, false);
                 // gauge at the gate
                 merged[S_BRASS].append(cyl, axisXf(pr.pos + f * (0.5f * w + 0.1f) + side * 1.0f + Vec3{0, 1.9f, 0}, pr.yaw, 0, 0.5f, 0.1f));
@@ -210,7 +211,8 @@ void Game::addDungeon(const Vec3& cam) {
         const Vec3 lift{dungeon_.portal.x, 0, dungeon_.portal.y};
         if (near(lift, 400.0f)) dynamic_.insert(dynamic_.end(), dungeonSurface_.begin(), dungeonSurface_.end());
         if (near(lift, 50.0f) && fx_.chance(0.4)) {  // steam from the exhaust stack
-            const Vec3 top{lift.x + 1.6f, sim_->ground().height(lift.x, lift.z) + 8.9f, lift.z};
+            const Vec2 st = liftStackOffset(dungeon_.portalYaw);
+            const Vec3 top{lift.x + st.x, sim_->ground().height(lift.x, lift.z) + 8.9f, lift.z + st.y};
             sparks_.push_back({top, {float(fx_.range(-0.2, 0.2)), float(fx_.range(1.0, 1.8)), float(fx_.range(-0.2, 0.2))}, float(fx_.range(1.5, 2.6)), 0,
                                0.35f, {0.75f, 0.75f, 0.74f}, false, -0.2f});
         }

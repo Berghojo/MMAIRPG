@@ -993,8 +993,12 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
         // the undercity's lift stands in the district's pumping-station yard (as game.cpp places it), reachable
         // from the streets, and the works are buried below the plateau
         const game::CitySite site = game::cityDungeonSite(p);
-        const game::DungeonLayout dg = game::generateDungeon(hf, site.pos, seed ^ 0x5eedu, 0.0f, 0.0f);
+        const game::DungeonLayout dg = game::generateDungeon(hf, site.pos, seed ^ 0x5eedu, 0.0f, 0.0f, site.yaw);
         CHECK(length(dg.portal - site.pos) < 0.01f);
+        CHECK_EQ(dg.portalYaw, site.yaw);
+        // the gate faces the street: the exit spot 4 m in front of it (where leaving the run puts the player) is open ground
+        const Vec2 exitSpot = dg.portal + Vec2{std::sin(site.yaw), std::cos(site.yaw)} * 4.0f;
+        CHECK(p.reachable(exitSpot.x, exitSpot.y) && !p.blocked(exitSpot.x, exitSpot.y, 0.5f));
         CHECK(site.area.contains(dg.portal.x, dg.portal.y, 2.0f));
         bool liftReachable = false;
         for (int k = 0; k < 16; ++k) {

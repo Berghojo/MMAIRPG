@@ -105,7 +105,7 @@ struct DungeonLayout {
     std::vector<PackSpawn> packs;
     mm::Vec2 entrance;     // where the party appears inside (in front of the lift cage)
     mm::Vec2 portal;       // lift headframe in the open world, in front of the buried entrance hall
-    float portalYaw = 0;   // facing away from the works
+    float portalYaw = 0;   // direction the headframe's gate faces (0 = +z); the exit spot lies 4 m that way
     mm::Vec2 bossPos;
     Rect bossArena;
     Rect seal;             // doorway into the boss arena (blocked while sealed)
@@ -126,9 +126,14 @@ struct DungeonLayout {
 
 /**
  * Generates the works and buries them below the terrain; the lift head stands on the driest, gentlest
- * spot `minDist`..`maxDist` m from `near` (deterministic for a heightfield seed + dungeon seed).
+ * spot `minDist`..`maxDist` m from `near` (deterministic for a heightfield seed + dungeon seed). The headframe's
+ * gate faces `liftYaw` (0 = +z); the buried works keep their own fixed layout.
  */
-DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t seed, float minDist = 120, float maxDist = 450);
+/** Horizontal offset of the headframe's exhaust stack from its centre (beside the gate, turns with the gate). */
+inline mm::Vec2 liftStackOffset(float liftYaw) { return {-1.6f * std::cos(liftYaw), 1.6f * std::sin(liftYaw)}; }
+
+DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t seed, float minDist = 120, float maxDist = 450,
+                              float liftYaw = mm::PI);
 
 /** Ground height for simulation and animation: the dungeon floor where it exists (`dungeon` is only set
  * while a run is active, the works are buried), terrain elsewhere. */

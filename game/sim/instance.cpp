@@ -188,9 +188,9 @@ void WorldSim::leaveInstance() {
     Actor& p = actors_[0];
     p.instance = false;
     ground_.dungeon = nullptr;
-    const Vec2 out = dungeon_->portal + Vec2{0, -4.0f};
+    const Vec2 out = dungeon_->portal + Vec2{std::sin(dungeon_->portalYaw), std::cos(dungeon_->portalYaw)} * 4.0f;  // in front of the gate
     p.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
-    p.anim.yaw = PI;
+    p.anim.yaw = dungeon_->portalYaw;
     p.hp = std::max(p.hp, 1.0f);
     run_.active = false;
     spawnTimer_ = 5.0f;
