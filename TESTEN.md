@@ -61,6 +61,9 @@ Z Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** m
 E Lift/Lohnkiste · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 
+**Vollbild:** `./build-check/mmairpg --fullscreen` oder F11 im Spiel. Unter WSL randlos ueber X11 (Standard);
+`MM_GLFW_PLATFORM=x11|wayland|auto` und `MM_FULLSCREEN=borderless|exclusive|auto` schalten um (siehe Probleme).
+
 **Was man ausprobieren sollte**
 
 | Was | Wie |
@@ -76,7 +79,7 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
 | Figuren (alle Spezies) | `--showcase all --camera 0,6,4.2` |
 | Einzelne Figur / Gesicht | `--showcase 0` … `--showcase 6`, Gesicht mit `--camera 15,-2,0.5` |
-| Ton | Schritte, Schwerthiebe, Treffer; jede Klassenfaehigkeit (1-4) mit eigenem Klang, Klick bzw. Ventil-Klunk bei "nicht bereit"; Gegner-/Boss-Warnung vor Telegraphen; Granate tickt und explodiert; Zielwechsel-Tick, **P** Ratsche; Atmo Welt -> Stadt -> Unterstadt blendet ueber, Hall in der Unterstadt, Ventile zischen nah; **M** stumm („TON AUS“), **+/-** Lautstaerke; `--no-audio`, `--volume 0.5`; `mm_audiorender --out x` |
+| Ton | Schritte, Schwerthiebe, Treffer (realistisch, nicht comichaft, jedes Mal leicht anders); Wind leise; jede Klassenfaehigkeit (1-4) mit eigenem Klang, Klick bzw. Ventil-Klunk bei "nicht bereit"; Gegner-/Boss-Warnung vor Telegraphen; Granate tickt und explodiert; Zielwechsel-Tick, **P** Ratsche; Atmo Welt -> Stadt -> Unterstadt blendet ueber, Hall in der Unterstadt, Ventile zischen nah; **M** stumm („TON AUS“), **+/-** Lautstaerke; `--no-audio`, `--volume 0.5`; `mm_audiorender --out x` |
 | Minimap | oben rechts: dreht mit der Kamera, **N** = Norden oben; Stadtstrassen/Gebaeude, roter Punkt fuer nahe Feinde, Gruppe am Rand; in der Tiefe (`--simulate dungeon`) Raeume erscheinen beim Betreten |
 | Qualitätsstufen | `--quality potato|low|medium|high|ultra` oder **F2** im Spiel, Kosten mit **F3** |
 
@@ -139,4 +142,6 @@ Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen
 | sehr langsam, `OpenGL: ... llvmpipe` | `. tools/gpu-env.sh` vergessen |
 | `Hinweis: keine Hautdetails` / fehlende Haare | `assets/human/*.dds` fehlen; Repo vollständig auschecken (Git LFS ist nicht nötig) |
 | `[GL FEHLER] ...` in der Ausgabe | Treiber-/Shaderfehler: mit `--gl-debug` reproduzieren und melden |
+| Vollbild zeigt noch Fensterrahmen / ist verschoben (WSL) | Startzeile `Fenster: Plattform ...` pruefen; der Reihe nach probieren: `MM_FULLSCREEN=borderless MM_GLFW_PLATFORM=wayland`, `MM_FULLSCREEN=exclusive MM_GLFW_PLATFORM=x11`, `MM_FULLSCREEN=exclusive MM_GLFW_PLATFORM=wayland` (jeweils vor `./build-check/mmairpg --fullscreen`) |
+| Kamera dreht sich mit rechter Maustaste nicht | `MM_MOUSE_LOOK=soft` bzw. `lock` probieren |
 | Build bricht mit Warnung ab | `-Werror` ist Absicht; Warnung beheben, nicht abschalten |

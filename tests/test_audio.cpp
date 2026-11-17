@@ -2,10 +2,15 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <random>
+#include <string>
 #include <thread>
 
 #include "engine/audio/ambience.hpp"
 #include "engine/audio/sounds.hpp"
+#include "engine/audio/wav.hpp"
 #include "game/sim/sound_cues.hpp"
 #include "tests/test.hpp"
 
@@ -83,9 +88,13 @@ TEST("Audio: Limiter haelt Spitze unter 1, kein NaN, CPU im Budget") {
     m.setReverb(0.32f, 0.88f, 0.3f);  // the Undercity's reverb runs too
     for (int i = 0; i < Mixer::VOICES; ++i) m.play(i % int(Sfx::Count), {float(i % 7) - 3, 0, -1.0f - float(i % 5)}, loud);
     std::vector<float> buf(2 * Mixer::RATE);
-    const auto t0 = std::chrono::steady_clock::now();
-    for (int k = 0; k < 100; ++k) m.render(buf.data() + size_t(k) * 960, 480);  // 1 s in 10 ms chunks
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    // CPU: the fastest of 5 renders of 1 s each (wall clock; the minimum ignores a loaded machine)
+    double ms = 1e30;
+    for (int run = 0; run < 5; ++run) {
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int k = 0; k < 100; ++k) m.render(buf.data() + size_t(k) * 960, 480);  // 1 s in 10 ms chunks
+        ms = std::min(ms, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    }
     CHECK_EQ(m.activeVoices(), Mixer::VOICES);
     float peak = 0;
     for (float x : buf) {
@@ -93,7 +102,7 @@ TEST("Audio: Limiter haelt Spitze unter 1, kein NaN, CPU im Budget") {
         peak = std::max(peak, std::abs(x));
     }
     CHECK(peak <= 1.0f && peak > 0.3f);
-    CHECK(ms < 50);  // 48 voices for 1 s of audio
+    CHECK(ms < 50);  // 48 voices + reverb for 1 s of audio (a real regression is several times slower)
 }
 
 TEST("Audio: SPSC-Warteschlange unter Nebenlaeufigkeit") {
@@ -191,6 +200,7 @@ TEST("Audio: Schleifen sind nahtlos (letzte Probe -> erste wie ein normaler Schr
     m.setEnabled(true);
     PlayParams p;
     p.loop = true;
+    p.vary = false;  // at pitch 1 the wrap lands exactly on sample n
     p.spatial = false;
     m.play(0, {}, p);
     const int n = int(bank.sounds[0][0].size());
@@ -379,4 +389,70 @@ TEST("Audio: ausgeblendete Atmo-Schicht wird nie verdraengt") {
     for (int s : m.playingSounds()) beds += s == int(Sfx::LoopUndercity);
     CHECK_EQ(beds, 1);
     CHECK_EQ(m.activeVoices(), Mixer::VOICES);
+}
+
+TEST("Audio: Ausweichen ist ein kurzer Dash-Klang ohne Aufprall") {
+    for (Sfx s : {Sfx::Dodge, Sfx::DodgeAutomaton}) {
+        CHECK_EQ(sfxVariations(s), 3);
+        for (int v = 0; v < 3; ++v) {
+            const SoundBuffer b = synthesize(s, v, 5);
+            CHECK(b.pcm == synthesize(s, v, 5).pcm);
+            CHECK(b.size() >= size_t(Mixer::RATE * 0.15f) && b.size() <= size_t(Mixer::RATE * 0.2f) + 1);
+        }
+    }
+    CHECK(synthesize(Sfx::Dodge, 0, 5).pcm != synthesize(Sfx::Dodge, 1, 5).pcm);
+}
+
+TEST("Audio: Atmo-Schichten leise unter dem Spiel (-40..-35 dBFS RMS)") {
+    for (size_t b = 0; b < BEDS; ++b) {
+        const Sfx s = b == 0 ? Sfx::LoopWorld : b == 1 ? Sfx::LoopCity : Sfx::LoopUndercity;
+        const std::vector<float> x = synthesize(s, 0, 31).toFloat();
+        const double rms = std::sqrt(energy(x, 0, x.size()) / double(x.size()));
+        CHECK_NEAR(rms, LOOP_RMS, 0.01);
+        const double db = 20 * std::log10(rms * bedLevel(Bed(b)) * 0.7071);  // centred: -3 dB per channel
+        CHECK(db > -40 && db < -35);
+    }
+    CHECK(bedLevel(Bed::World) <= bedLevel(Bed::City));  // the wind is the quietest bed
+}
+
+TEST("Audio: Aufnahme ersetzt Synthese, fehlende Datei faellt auf Synthese zurueck") {
+    const auto dir = std::filesystem::temp_directory_path() / ("mm_audio_rec_" + std::to_string(std::random_device{}()));
+    std::filesystem::create_directories(dir);
+    // two recordings for HitMetal: one at 48 kHz, one stereo at 24 kHz (mixed down and resampled)
+    std::vector<float> a(4800), b(2 * 2400);
+    for (size_t i = 0; i < a.size(); ++i) a[i] = 0.5f * std::sin(float(i) * 0.05f) * (1.0f - float(i) / float(a.size()));
+    for (size_t i = 0; i < 2400; ++i) b[2 * i] = 0.4f, b[2 * i + 1] = 0.2f;
+    CHECK(writeWav((dir / (std::string(sfxName(Sfx::HitMetal)) + "_0.wav")).string(), a, 1, Mixer::RATE));
+    CHECK(writeWav((dir / (std::string(sfxName(Sfx::HitMetal)) + "_1.wav")).string(), b, 2, 24000));
+    // a gap stops the numbering: _3 without _2 is ignored
+    CHECK(writeWav((dir / (std::string(sfxName(Sfx::HitMetal)) + "_3.wav")).string(), a, 1, Mixer::RATE));
+    // a loop file is ignored (loops stay synthesised and seamless); a broken file falls back too
+    CHECK(writeWav((dir / (std::string(sfxName(Sfx::LoopWorld)) + "_0.wav")).string(), a, 1, Mixer::RATE));
+    if (std::FILE* f = std::fopen((dir / (std::string(sfxName(Sfx::HitFlesh)) + "_0.wav")).string().c_str(), "wb"))
+        std::fputs("RIFF....WAVEjunk", f), std::fclose(f);
+
+    const SoundBank rec = buildSoundBank(5, dir.string());
+    const SoundBank syn = buildSoundBank(5);
+    std::filesystem::remove_all(dir);
+    CHECK(rec.recordedCount() == 1);
+    CHECK(rec.recorded[size_t(Sfx::HitMetal)] == 1);
+    CHECK(rec.sounds[size_t(Sfx::HitMetal)].size() == 2);
+    const std::vector<float> got = rec.sounds[size_t(Sfx::HitMetal)][0].toFloat();
+    CHECK(got.size() == a.size());
+    float err = 0;
+    for (size_t i = 0; i < a.size() && i < got.size(); ++i) err = std::max(err, std::abs(got[i] - a[i]));
+    CHECK(err < 1e-3f);  // 16-bit round trip
+    const std::vector<float> got1 = rec.sounds[size_t(Sfx::HitMetal)][1].toFloat();
+    CHECK(std::abs(int(got1.size()) - 4800) <= 2);           // 24 kHz -> 48 kHz
+    CHECK(std::abs(got1[got1.size() / 2] - 0.3f) < 1e-3f);  // stereo mean
+    // everything else is the procedural bank, sample for sample
+    for (Sfx s : {Sfx::HitFlesh, Sfx::LoopWorld, Sfx::Dodge}) {
+        CHECK(rec.recorded[size_t(s)] == 0);
+        CHECK(rec.sounds[size_t(s)].size() == syn.sounds[size_t(s)].size());
+        CHECK(rec.sounds[size_t(s)][0].toFloat() == syn.sounds[size_t(s)][0].toFloat());
+    }
+    // a missing file reports why
+    std::vector<float> x;
+    std::string e;
+    CHECK(!readWav((dir / "fehlt.wav").string(), x, e) && !e.empty());
 }

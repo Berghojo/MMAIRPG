@@ -33,11 +33,7 @@ void appendUtf8(std::string& s, unsigned cp) {
 
 Input& inputOf(GLFWwindow* w) { return *static_cast<Input*>(glfwGetWindowUserPointer(w)); }
 
-/** Mouse-look mode: "soft" (hidden cursor, deltas from absolute positions) where GLFW's disabled cursor gets
- * no motion - WSLg forwards the pointer over RDP without warping or XInput2 raw events. MM_MOUSE_LOOK=soft|lock
- * overrides the detection. */
-bool useSoftLook() {
-    if (const char* m = std::getenv("MM_MOUSE_LOOK")) return std::strcmp(m, "lock") != 0;
+bool runningOnWsl() {
 #ifdef __linux__
     if (std::getenv("WSL_DISTRO_NAME")) return true;
     std::ifstream f("/proc/sys/kernel/osrelease");
@@ -48,27 +44,108 @@ bool useSoftLook() {
 #endif
 }
 
+/** Mouse-look mode: "soft" (hidden cursor, deltas from absolute positions) where GLFW's disabled cursor gets
+ * no motion - WSLg forwards the pointer over RDP without warping or XInput2 raw events. MM_MOUSE_LOOK=soft|lock
+ * overrides the detection. */
+bool useSoftLook() {
+    if (const char* m = std::getenv("MM_MOUSE_LOOK")) return std::strcmp(m, "lock") != 0;
+    return runningOnWsl();
+}
+
+bool envIs(const char* value, const char* want) { return value && std::strcmp(value, want) == 0; }
+
+/** MM_FULLSCREEN=borderless|exclusive|auto; auto = borderless on WSL (WSLg keeps the Windows frame around a
+ * monitor-fullscreen window), exclusive elsewhere. */
+FullscreenMode chooseFullscreenMode() {
+    const char* m = std::getenv("MM_FULLSCREEN");
+    if (envIs(m, "borderless")) return FullscreenMode::Borderless;
+    if (envIs(m, "exclusive")) return FullscreenMode::Exclusive;
+    if (m && !envIs(m, "auto") && *m) fprintf(stderr, "MM_FULLSCREEN=%s unbekannt (borderless|exclusive|auto), nehme auto\n", m);
+    return runningOnWsl() ? FullscreenMode::Borderless : FullscreenMode::Exclusive;
+}
+
+/** Picks the GLFW platform before glfwInit. MM_GLFW_PLATFORM=x11|wayland|auto. auto = X11 (XWayland) for visible
+ * windows on WSL: there a window can be positioned and undecorated, which borderless fullscreen needs (Wayland
+ * gives a client no position). Elsewhere GLFW decides. Returns true when a platform was forced by auto, so a
+ * failed init can retry with GLFW's own choice. */
+bool hintPlatform([[maybe_unused]] bool visible) {
+#ifdef GLFW_PLATFORM
+    const char* p = std::getenv("MM_GLFW_PLATFORM");
+    int want = GLFW_ANY_PLATFORM;
+    bool fromAuto = false;
+    if (envIs(p, "x11")) want = GLFW_PLATFORM_X11;
+    else if (envIs(p, "wayland")) want = GLFW_PLATFORM_WAYLAND;
+    else {
+        if (p && *p && !envIs(p, "auto")) fprintf(stderr, "MM_GLFW_PLATFORM=%s unbekannt (x11|wayland|auto), nehme auto\n", p);
+        if (visible && runningOnWsl() && std::getenv("DISPLAY") && glfwPlatformSupported(GLFW_PLATFORM_X11)) {
+            want = GLFW_PLATFORM_X11;
+            fromAuto = true;
+        }
+    }
+    glfwInitHint(GLFW_PLATFORM, want);
+    return fromAuto;
+#else
+    if (std::getenv("MM_GLFW_PLATFORM")) fprintf(stderr, "MM_GLFW_PLATFORM braucht GLFW >= 3.4, ignoriert\n");
+    return false;
+#endif
+}
+
+const char* platformName() {
+#ifdef GLFW_PLATFORM
+    switch (glfwGetPlatform()) {
+        case GLFW_PLATFORM_X11: return "X11";
+        case GLFW_PLATFORM_WAYLAND: return "Wayland";
+        case GLFW_PLATFORM_WIN32: return "Win32";
+        case GLFW_PLATFORM_COCOA: return "Cocoa";
+        case GLFW_PLATFORM_NULL: return "Null";
+        default: return "?";
+    }
+#else
+    return "Standard";
+#endif
+}
+
+const char* modeName(FullscreenMode m) { return m == FullscreenMode::Borderless ? "randlos" : "exklusiv"; }
+
 }  // namespace
 
 Window::Window(const WindowConfig& cfg) {
     glfwSetErrorCallback([](int code, const char* desc) { fprintf(stderr, "GLFW Fehler %d: %s\n", code, desc); });
-    if (!glfwInit()) throw std::runtime_error("GLFW konnte nicht initialisiert werden");
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
-    if (cfg.debugGl) glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-    glfwWindowHint(GLFW_VISIBLE, cfg.visible ? GLFW_TRUE : GLFW_FALSE);
-    glfwWindowHint(GLFW_DEPTH_BITS, 0);
-    glfwWindowHint(GLFW_STENCIL_BITS, 0);
-    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
-    handle_ = glfwCreateWindow(cfg.width, cfg.height, cfg.title.c_str(), nullptr, nullptr);
-    if (!handle_) {
-        glfwTerminate();
-        throw std::runtime_error("Fenster/OpenGL-4.5-Kontext konnte nicht erstellt werden (GPU/Treiber zu alt?)");
+    auto create = [&]() -> GLFWwindow* {
+        if (!glfwInit()) return nullptr;
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
+        if (cfg.debugGl) glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
+        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+        glfwWindowHint(GLFW_VISIBLE, cfg.visible ? GLFW_TRUE : GLFW_FALSE);
+        glfwWindowHint(GLFW_DEPTH_BITS, 0);
+        glfwWindowHint(GLFW_STENCIL_BITS, 0);
+        glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+        GLFWwindow* w = glfwCreateWindow(cfg.width, cfg.height, cfg.title.c_str(), nullptr, nullptr);
+        if (!w) glfwTerminate();
+        return w;
+    };
+    const bool autoPlatform = hintPlatform(cfg.visible);
+    handle_ = create();
+#ifdef GLFW_PLATFORM
+    if (!handle_ && autoPlatform) {  // X11 picked by auto but unusable (no XWayland/GLX): let GLFW choose
+        std::printf("Fenster: X11 nicht nutzbar, nehme GLFW-Standardplattform\n");
+        glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
+        handle_ = create();
     }
+#else
+    (void)autoPlatform;
+#endif
+    if (!handle_) throw std::runtime_error("Fenster/OpenGL-4.5-Kontext konnte nicht erstellt werden (GPU/Treiber zu alt?)");
     glfwMakeContextCurrent(handle_);
     softLook_ = useSoftLook();
+    fsMode_ = chooseFullscreenMode();
+#ifdef GLFW_PLATFORM
+    canPosition_ = glfwGetPlatform() != GLFW_PLATFORM_WAYLAND;
+#endif
+    if (cfg.visible)
+        std::printf("Fenster: Plattform %s, Vollbild %s, Mausblick %s\n", platformName(), modeName(fsMode_), softLook_ ? "weich (ohne Zeigerfang)" : "gefangen");
     if (cfg.fullscreen && cfg.visible) setFullscreen(true);
     glfwSwapInterval(cfg.vsync ? 1 : 0);
     if (const char* missing = gl::load([](const char* n) { return reinterpret_cast<void*>(glfwGetProcAddress(n)); }))
@@ -174,12 +251,33 @@ void Window::setFullscreen(bool on) {
     if (on) {
         GLFWmonitor* mon = glfwGetPrimaryMonitor();
         const GLFWvidmode* mode = mon ? glfwGetVideoMode(mon) : nullptr;
-        if (!mode) return;
-        glfwGetWindowPos(handle_, &winX_, &winY_);
+        if (!mode) {
+            std::printf("Vollbild nicht moeglich: kein Monitor gefunden\n");
+            return;
+        }
+        // Remember the windowed rect (client area, screen coordinates) to restore it exactly on the way back.
+        if (canPosition_) glfwGetWindowPos(handle_, &winX_, &winY_);
         glfwGetWindowSize(handle_, &winW_, &winH_);
-        glfwSetWindowMonitor(handle_, mon, 0, 0, mode->width, mode->height, mode->refreshRate);
+        int mx = 0, my = 0;
+        glfwGetMonitorPos(mon, &mx, &my);
+        if (fsMode_ == FullscreenMode::Borderless) {
+            // Undecorate first so the window manager does not keep room for a frame, then cover the monitor.
+            glfwSetWindowAttrib(handle_, GLFW_DECORATED, GLFW_FALSE);
+            if (canPosition_) glfwSetWindowPos(handle_, mx, my);
+            glfwSetWindowSize(handle_, mode->width, mode->height);
+        } else {
+            glfwSetWindowMonitor(handle_, mon, 0, 0, mode->width, mode->height, mode->refreshRate);
+        }
+        std::printf("Vollbild an: %s, %dx%d bei %d,%d (Plattform %s)\n", modeName(fsMode_), mode->width, mode->height, mx, my, platformName());
     } else {
-        glfwSetWindowMonitor(handle_, nullptr, winX_, winY_, winW_, winH_, 0);
+        if (fsMode_ == FullscreenMode::Borderless) {
+            glfwSetWindowAttrib(handle_, GLFW_DECORATED, GLFW_TRUE);
+            glfwSetWindowSize(handle_, winW_, winH_);
+            if (canPosition_) glfwSetWindowPos(handle_, winX_, winY_);
+        } else {
+            glfwSetWindowMonitor(handle_, nullptr, winX_, winY_, winW_, winH_, 0);
+        }
+        std::printf("Vollbild aus: Fenster %dx%d bei %d,%d\n", winW_, winH_, winX_, winY_);
     }
     fullscreen_ = on;
     input_.hasLast_ = false;  // the window moved under the cursor: re-base the next mouse delta

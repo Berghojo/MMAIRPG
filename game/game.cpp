@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
@@ -15,6 +16,10 @@
 #include "game/content/meshes.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/character.hpp"
+
+#ifndef MM_AUDIO_DIR  // set by CMake to the source tree's assets/audio
+#define MM_AUDIO_DIR "assets/audio"
+#endif
 
 namespace game {
 using namespace mm;
@@ -211,16 +216,20 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         species_[size_t(i)] = look.species;
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
-    // ---- AUDIO: procedural sounds, then the output device (none or --no-audio: silent, one line)
+    // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
+    //      (none or --no-audio: silent, one line)
     volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
     if (opts_.audio) {
         const auto a0 = clock::now();
-        sounds_ = std::make_unique<SoundBank>(buildSoundBank(opts_.seed));
+        std::error_code ec;
+        const std::string recordings = std::filesystem::is_directory(MM_AUDIO_DIR, ec) ? MM_AUDIO_DIR : "assets/audio";
+        sounds_ = std::make_unique<SoundBank>(buildSoundBank(opts_.seed, recordings));
         mixer_.setBank(sounds_.get());
         std::string err;
         audioDevice_ = AudioDevice::open(mixer_, err);
-        std::printf("Ton: %s (%zu Klaenge, %.1f MB, %.0f ms)\n", audioDevice_ ? audioDevice_->name().c_str() : ("aus - " + err).c_str(),
-                    sounds_->sounds.size(), double(sounds_->bytes()) / 1e6,
+        std::printf("Ton: %s (%zu Klaenge, davon %d aufgenommen, %.1f MB, %.0f ms)\n",
+                    audioDevice_ ? audioDevice_->name().c_str() : ("aus - " + err).c_str(), sounds_->sounds.size(),
+                    sounds_->recordedCount(), double(sounds_->bytes()) / 1e6,
                     std::chrono::duration<double, std::milli>(clock::now() - a0).count());
         mixer_.setMasterVolume(volume_);
     } else {
@@ -369,7 +378,7 @@ void Game::updateAudio(float dt) {
     auto play = [&](Sfx s, Vec3 at, float gain = 1, float pitch = 1, float maxDist = 40, float priority = 1) {
         PlayParams p;
         p.gain = gain;
-        p.pitch = pitch * float(fx_.range(0.95, 1.05));
+        p.pitch = pitch;  // the mixer varies pitch, level and brightness a little on every play
         p.maxDist = maxDist;
         p.priority = priority;
         return mixer_.play(int(s), at, p);
@@ -381,7 +390,6 @@ void Game::updateAudio(float dt) {
         p.spatial = false;
         p.reverb = 0;
         p.priority = 50;
-        p.pitch = float(fx_.range(0.97, 1.03));
         mixer_.play(int(s), {}, p);
     };
     auto species = [&](const Actor& a) { return archetypeAppearance(archetypeOf(a)).species; };
@@ -419,7 +427,7 @@ void Game::updateAudio(float dt) {
                 auto gate = std::find_if(healGate_.begin(), healGate_.end(), [&](const auto& g) { return g.first == e.target; });
                 if (gate != healGate_.end()) break;
                 healGate_.push_back({e.target, 0.4f});
-                play(Sfx::HealTick, e.where, std::clamp(0.3f + e.damage / 60, 0.3f, 0.8f), float(fx_.range(0.97, 1.06)));
+                play(Sfx::HealTick, e.where, std::clamp(0.3f + e.damage / 60, 0.3f, 0.8f));
                 break;
             }
             case CombatEvent::Telegraph: {  // enemy wind-up: loud, far-reaching and never stolen
@@ -492,7 +500,7 @@ void Game::updateAudio(float dt) {
             }
             t.fall = s.airborne ? std::min(it->fall, s.vertVel) : 0;
             if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);  // scaled by fall speed
-            if (s.action == Action::Dodge && it->action != Action::Dodge) play(Sfx::Dodge, s.pos + Vec3{0, 0.8f, 0}, 0.9f);
+            if (s.action == Action::Dodge && it->action != Action::Dodge) play(sp == Species::Automaton ? Sfx::DodgeAutomaton : Sfx::Dodge, s.pos + Vec3{0, 0.8f, 0}, 0.9f);
         }
         next.push_back(t);
     }
@@ -504,7 +512,6 @@ void Game::updateAmbience(float dt) {
     const bool under = sim_->run().active;
     // beds: one non-spatial loop each, always running; their gains crossfade by place
     constexpr Sfx bedSfx[BEDS] = {Sfx::LoopWorld, Sfx::LoopCity, Sfx::LoopUndercity};
-    constexpr float bedLevel[BEDS] = {0.5f, 0.55f, 0.7f};
     const BedWeights target = bedTargets(under, under ? 0.0f : hf_.plateauMask(pl.anim.pos.x, pl.anim.pos.z));
     if (!bedsSnapped_) beds_.snap(target), bedsSnapped_ = true;
     beds_.update(target, dt);
@@ -520,7 +527,7 @@ void Game::updateAmbience(float dt) {
             bedVoice_[b] = mixer_.play(int(bedSfx[b]), {}, p);
             bedGainSent_[b] = -1;
         }
-        const float g = beds_.gain(Bed(b)) * bedLevel[b];
+        const float g = beds_.gain(Bed(b)) * bedLevel(Bed(b));
         if (std::abs(g - bedGainSent_[b]) > 0.002f) mixer_.setGain(bedVoice_[b], g), bedGainSent_[b] = g;
     }
     const ReverbSetting rv = environmentReverb(beds_.weights());
@@ -545,7 +552,7 @@ void Game::updateAmbience(float dt) {
             PlayParams p;
             p.bus = Bus::Ambience;
             p.loop = true;
-            p.gain = 0.45f * ventGain_[size_t(list)][size_t(i)];
+            p.gain = 0.3f * ventGain_[size_t(list)][size_t(i)];
             p.pitch = 0.85f + 0.3f * float(hashToFloat(hash2(77, i, list)));
             p.minDist = 1.5f;
             p.maxDist = ventPool_.stopDist;

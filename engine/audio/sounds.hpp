@@ -1,6 +1,7 @@
 #pragma once
 // Procedural sound set: deterministic synthesis from a seed into PCM at load time (no sound files).
 #include <cstdint>
+#include <string>
 
 #include "engine/audio/mixer.hpp"
 
@@ -9,7 +10,7 @@ namespace mm {
 enum class Sfx : int {
     Swing1, Swing2, Swing3,  // sword whoosh per combo step
     HitFlesh, HitMetal, HitAutomaton, Kill,
-    Dodge, Land,
+    Dodge, Land,  // Dodge: the quick directional dash
     StepCobble, StepGrass, StepGrate, StepAutomaton,
     // class skills (one per game::SkillEffect; Grenade has throw, fuse loop and blast)
     SkTaunt, SkGuard, SkCharge, SkVent, SkHeal, SkHealArea, SkShot, SkLeap, SkSpin, SkBleed, SkEmpower,
@@ -23,6 +24,7 @@ enum class Sfx : int {
     UiSkill, UiDenied, UiTarget, UiPanelOpen, UiPanelClose,
     // ambience one-shots (scheduled around the listener)
     AmbClank, AmbDrip, AmbGroan,
+    DodgeAutomaton,  // the dash of an automaton (Dodge: everyone else)
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent,
     Count
@@ -35,9 +37,17 @@ int sfxVariations(Sfx s);
 
 /** Synthesises one variation of a sound (pure function of id, variation and seed). */
 SoundBuffer synthesize(Sfx s, int variation, uint32_t seed);
-/** All sounds, sfxVariations() each (synthesised in parallel; the result does not depend on the threads). */
-SoundBank buildSoundBank(uint32_t seed);
-constexpr int SFX_VARIATIONS = 3;  // the most any sound has
+/**
+ * All sounds. A sound with recordings in `recordingDir` (`<sfxName>_<n>.wav`, n = 0.., at most
+ * MAX_RECORDED_VARIATIONS, see assets/audio/LICENSES.md) uses them; every other sound is synthesised,
+ * sfxVariations() each, in parallel (the result does not depend on the threads). An empty or missing
+ * directory gives the fully procedural bank (tests, headless).
+ */
+SoundBank buildSoundBank(uint32_t seed, const std::string& recordingDir = {});
+constexpr int MAX_RECORDED_VARIATIONS = 8;
+constexpr int SFX_VARIATIONS = 5;  // the most any sound has (footsteps, hits)
+/** RMS every ambience loop (beds, vent) is normalised to (-20 dBFS); bedLevel() then sets the mix. */
+constexpr float LOOP_RMS = 0.1f;
 
 /** Feet that touched down while the stride phase went from `prev` to `cur` ([0,1), wraps): the left foot
  * lands at phase 0, the right at 0.5 (game/sim/character.cpp stance start). Bit 0 left, bit 1 right. */

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "engine/core/rng.hpp"
+
 namespace mm {
 
 SoundBuffer SoundBuffer::fromFloat(const std::vector<float>& x) {
@@ -25,6 +27,12 @@ size_t SoundBank::bytes() const {
     return n;
 }
 
+int SoundBank::recordedCount() const {
+    int n = 0;
+    for (uint8_t r : recorded) n += r;
+    return n;
+}
+
 // ---------------------------------------------------------------------------------------------- game thread
 void Mixer::push(const Command& c) {
     if (!enabled_) return;
@@ -42,6 +50,12 @@ Mixer::Handle Mixer::play(int sound, Vec3 pos, const PlayParams& p) {
     c.buf = &vars[(variation_++ * 2654435761u >> 7) % vars.size()];  // cycles the variations without repeats in a row
     c.a = pos;
     c.params = p;
+    if (p.vary) {  // deterministic per handle: no two plays of a sample are quite the same
+        auto u = [&](int k) { return float(hashToFloat(hash2(0x7a11, int(c.handle), k))); };
+        c.params.pitch *= 0.97f + 0.06f * u(0);
+        c.params.gain *= 0.85f + 0.15f * u(1);
+        c.params.bright *= 0.8f + 0.2f * u(2);
+    }
     if (!queue_.push(c)) {
         ++dropped_;
         return 0;
@@ -142,7 +156,7 @@ void Mixer::apply(const Command& c) {
             nv.at = c.a;
             nv.gain = c.params.gain;
             const float dist = length(c.a - lPos_);
-            nv.lpCoef = c.params.spatial ? std::clamp(1.0f - dist / (c.params.maxDist * 1.1f), 0.12f, 1.0f) : 1.0f;
+            nv.lpCoef = (c.params.spatial ? std::clamp(1.0f - dist / (c.params.maxDist * 1.1f), 0.12f, 1.0f) : 1.0f) * std::clamp(c.params.bright, 0.05f, 1.0f);
             Voice* slot = nullptr;
             for (Voice& v : voices_)
                 if (!v.on) {
@@ -198,7 +212,7 @@ void Mixer::mixVoice(Voice& v, float* dst, float* send, int frames) {
         const float dist = length(v.at - lPos_);
         float coef = std::clamp(1.0f - dist / (v.p.maxDist * 1.1f), 0.12f, 1.0f);
         if (dot(v.at - lPos_, lFwd_) < 0) coef *= 0.8f;  // behind the listener: a bit duller
-        v.lpCoef = coef;
+        v.lpCoef = coef * std::clamp(v.p.bright, 0.05f, 1.0f);
     } else {
         tl = tr = 0.7071f;
     }

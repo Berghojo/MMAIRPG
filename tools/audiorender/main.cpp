@@ -1,4 +1,4 @@
-// mm_audiorender --out <dir>: writes every procedural sound (all variations), a short combat mix, a class
+// mm_audiorender --out <dir> [--recordings <dir>]: writes every sound (recorded or procedural) (all variations), a short combat mix, a class
 // skill sequence and an ambience walk (open world -> city -> Undercity, with the environment reverb)
 // through the mixer as 16-bit WAV files, for listening and offline analysis. No audio device needed.
 #include <cstdio>
@@ -9,29 +9,25 @@
 
 #include "engine/audio/ambience.hpp"
 #include "engine/audio/sounds.hpp"
+#include "engine/audio/wav.hpp"
+
+#ifndef MM_AUDIO_DIR
+#define MM_AUDIO_DIR ""
+#endif
 
 namespace {
-void put32(std::FILE* f, uint32_t v) { std::fwrite(&v, 4, 1, f); }
-void put16(std::FILE* f, uint16_t v) { std::fwrite(&v, 2, 1, f); }
-bool writeWav(const std::string& path, const std::vector<float>& x, int channels) {
-    std::FILE* f = std::fopen(path.c_str(), "wb");
-    if (!f) return false;
-    const uint32_t bytes = uint32_t(x.size() * 2);
-    std::fwrite("RIFF", 1, 4, f), put32(f, 36 + bytes), std::fwrite("WAVEfmt ", 1, 8, f);
-    put32(f, 16), put16(f, 1), put16(f, uint16_t(channels)), put32(f, mm::Mixer::RATE);
-    put32(f, uint32_t(mm::Mixer::RATE * channels * 2)), put16(f, uint16_t(channels * 2)), put16(f, 16);
-    std::fwrite("data", 1, 4, f), put32(f, bytes);
-    for (float s : x) put16(f, uint16_t(int16_t(std::max(-1.0f, std::min(1.0f, s)) * 32767)));
-    return std::fclose(f) == 0;
-}
+bool writeWav(const std::string& path, const std::vector<float>& x, int channels) { return mm::writeWav(path, x, channels, mm::Mixer::RATE); }
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string out = "audio";
-    for (int i = 1; i + 1 < argc; ++i)
+    std::string out = "audio", recordings = MM_AUDIO_DIR;
+    for (int i = 1; i + 1 < argc; ++i) {
         if (!std::strcmp(argv[i], "--out")) out = argv[++i];
+        else if (!std::strcmp(argv[i], "--recordings")) recordings = argv[++i];  // "" = procedural only
+    }
     std::filesystem::create_directories(out);
-    const mm::SoundBank bank = mm::buildSoundBank(1337);
+    const mm::SoundBank bank = mm::buildSoundBank(1337, recordings);
+    std::printf("%d von %d Klaengen aus Aufnahmen (%s)\n", bank.recordedCount(), int(mm::Sfx::Count), recordings.c_str());
     for (int s = 0; s < int(mm::Sfx::Count); ++s)
         for (size_t v = 0; v < bank.sounds[size_t(s)].size(); ++v)
             writeWav(out + "/" + mm::sfxName(mm::Sfx(s)) + "_" + std::to_string(v) + ".wav", bank.sounds[size_t(s)][v].toFloat(), 1);
@@ -49,6 +45,7 @@ int main(int argc, char** argv) {
         if (c == 112) mix.play(int(mm::Sfx::HitMetal), {0.5f, 1.2f, -2});
         if (c == 165) mix.play(int(mm::Sfx::HitAutomaton), {0, 1.2f, -2}), mix.play(int(mm::Sfx::Kill), {0, 1, -2});
         if (c == 250) mix.play(int(mm::Sfx::Dodge), {0, 1, 0});
+        if (c == 275) mix.play(int(mm::Sfx::DodgeAutomaton), {4, 1, -6});
         if (c % 45 == 10 && c > 200) mix.play(int(mm::Sfx::StepAutomaton), {4, 0, -6});
         if (c == 300) mix.play(int(mm::Sfx::Land), {0, 0, 0});
         mix.render(pcm.data() + size_t(c) * chunk * 2, chunk);
@@ -97,7 +94,6 @@ int main(int argc, char** argv) {
         m.setListener({0, 1.6f, 0}, {0, 0, -1}, {0, 1, 0});
         mm::BedFader fader;
         const Sfx bedSfx[mm::BEDS] = {Sfx::LoopWorld, Sfx::LoopCity, Sfx::LoopUndercity};
-        const float bedLevel[mm::BEDS] = {0.5f, 0.55f, 0.7f};
         mm::Mixer::Handle bed[mm::BEDS];
         for (size_t b = 0; b < mm::BEDS; ++b) {
             mm::PlayParams p;
@@ -109,14 +105,14 @@ int main(int argc, char** argv) {
             const float t = float(c) * 0.01f;
             const mm::BedWeights target = t < 6 ? mm::bedTargets(false, 0) : t < 14 ? mm::bedTargets(false, 1) : mm::bedTargets(true, 0);
             fader.update(target, 0.01f);
-            for (size_t b = 0; b < mm::BEDS; ++b) m.setGain(bed[b], fader.gain(mm::Bed(b)) * bedLevel[b]);
+            for (size_t b = 0; b < mm::BEDS; ++b) m.setGain(bed[b], fader.gain(mm::Bed(b)) * mm::bedLevel(mm::Bed(b)));
             const mm::ReverbSetting rv = mm::environmentReverb(fader.weights());
             m.setReverb(rv.wet, rv.room, rv.damp);
             if (c == 300 || c == 1100 || c == 1900) m.play(int(Sfx::SkShot), at(1, -3));
             if (c == 900) m.play(int(Sfx::AmbClank), {-12, 3, -15});
             if (c == 1400) {
                 mm::PlayParams p;
-                p.bus = mm::Bus::Ambience, p.loop = true, p.gain = 0.45f, p.minDist = 1.5f, p.maxDist = 20, p.reverb = 0.4f;
+                p.bus = mm::Bus::Ambience, p.loop = true, p.gain = 0.3f, p.minDist = 1.5f, p.maxDist = 20, p.reverb = 0.4f;
                 m.play(int(Sfx::LoopVent), {-4, 1, -4}, p);
                 p.pitch = 1.15f;
                 m.play(int(Sfx::LoopVent), {9, 1, -9}, p);
