@@ -25,7 +25,7 @@ struct Args {
     float hours = -1;
     bool hasCamera = false;
     float yaw = 0, pitch = 15, dist = 4.6f;
-    bool noHud = false, vsync = true, debugGl = false, profiler = false;
+    bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
     int showcase = -1;
     std::string assets;
@@ -54,6 +54,7 @@ void usage() {
         "  --bots <0..4>             Bots in der Gruppe (Standard: auf 5 auffuellen)\n"
         "  --party-size <1..5>       Gruppengroesse inklusive Spieler, Rest Bots (Standard 5)\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
+        "  --fullscreen              Vollbild auf dem Hauptmonitor (im Spiel: F11)\n"
         "  --no-vsync                VSync aus (Benchmark)\n"
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
@@ -111,6 +112,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f,%f", &a.yaw, &a.pitch, &a.dist) == 3;
         else if (k == "--no-hud") a.noHud = true;
         else if (k == "--no-vsync") a.vsync = false;
+        else if (k == "--fullscreen") a.fullscreen = true;
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
@@ -162,6 +164,7 @@ int main(int argc, char** argv) {
         wc.visible = !headless;
         wc.vsync = args.vsync && !headless;
         wc.debugGl = args.debugGl;
+        wc.fullscreen = args.fullscreen && !headless;
         mm::Window window(wc);
         std::printf("OpenGL: %s\n", window.glInfo().c_str());
         game::Game game(window, args.game);

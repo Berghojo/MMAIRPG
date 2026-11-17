@@ -340,6 +340,7 @@ void Game::update(float dt) {
     if (in.wasPressed(GLFW_KEY_ESCAPE) && !window_.mouseCaptured()) window_.close();  // ignored while looking around (RMB)
     if (in.wasPressed(GLFW_KEY_F1)) hudVisible_ = !hudVisible_;
     if (in.wasPressed(GLFW_KEY_F3)) profiler_ = !profiler_;
+    if (in.wasPressed(GLFW_KEY_F11)) window_.setFullscreen(!window_.fullscreen());
     if (in.wasPressed(GLFW_KEY_F2)) {  // cycle quality presets (textures keep their load-time resolution)
         opts_.quality = Quality((int(opts_.quality) + 1) % 5);
         renderer_->settings = RenderSettings::preset(opts_.quality);

@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 
 #include "engine/gfx/gl.hpp"
@@ -29,6 +33,21 @@ void appendUtf8(std::string& s, unsigned cp) {
 
 Input& inputOf(GLFWwindow* w) { return *static_cast<Input*>(glfwGetWindowUserPointer(w)); }
 
+/** Mouse-look mode: "soft" (hidden cursor, deltas from absolute positions) where GLFW's disabled cursor gets
+ * no motion - WSLg forwards the pointer over RDP without warping or XInput2 raw events. MM_MOUSE_LOOK=soft|lock
+ * overrides the detection. */
+bool useSoftLook() {
+    if (const char* m = std::getenv("MM_MOUSE_LOOK")) return std::strcmp(m, "lock") != 0;
+#ifdef __linux__
+    if (std::getenv("WSL_DISTRO_NAME")) return true;
+    std::ifstream f("/proc/sys/kernel/osrelease");
+    const std::string rel{std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+    return rel.find("microsoft") != std::string::npos || rel.find("WSL") != std::string::npos;
+#else
+    return false;
+#endif
+}
+
 }  // namespace
 
 Window::Window(const WindowConfig& cfg) {
@@ -49,6 +68,8 @@ Window::Window(const WindowConfig& cfg) {
         throw std::runtime_error("Fenster/OpenGL-4.5-Kontext konnte nicht erstellt werden (GPU/Treiber zu alt?)");
     }
     glfwMakeContextCurrent(handle_);
+    softLook_ = useSoftLook();
+    if (cfg.fullscreen && cfg.visible) setFullscreen(true);
     glfwSwapInterval(cfg.vsync ? 1 : 0);
     if (const char* missing = gl::load([](const char* n) { return reinterpret_cast<void*>(glfwGetProcAddress(n)); }))
         throw std::runtime_error(std::string("OpenGL-Funktion fehlt: ") + missing);
@@ -140,8 +161,28 @@ void Window::captureMouse(bool capture) {
     // Drop pending motion and re-base the next delta so the mode switch (cursor warp) never reads as a jump.
     input_.mdx_ = input_.mdy_ = 0;
     input_.hasLast_ = false;
+    if (softLook_) {  // hide only: motion keeps arriving as absolute positions (stops at the screen edge)
+        glfwSetInputMode(handle_, GLFW_CURSOR, capture ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
+        return;
+    }
     glfwSetInputMode(handle_, GLFW_CURSOR, capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
     if (capture && glfwRawMouseMotionSupported()) glfwSetInputMode(handle_, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+}
+
+void Window::setFullscreen(bool on) {
+    if (on == fullscreen_) return;
+    if (on) {
+        GLFWmonitor* mon = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode = mon ? glfwGetVideoMode(mon) : nullptr;
+        if (!mode) return;
+        glfwGetWindowPos(handle_, &winX_, &winY_);
+        glfwGetWindowSize(handle_, &winW_, &winH_);
+        glfwSetWindowMonitor(handle_, mon, 0, 0, mode->width, mode->height, mode->refreshRate);
+    } else {
+        glfwSetWindowMonitor(handle_, nullptr, winX_, winY_, winW_, winH_, 0);
+    }
+    fullscreen_ = on;
+    input_.hasLast_ = false;  // the window moved under the cursor: re-base the next mouse delta
 }
 
 std::string Window::glInfo() const {

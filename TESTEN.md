@@ -58,7 +58,7 @@ Oder von Hand:
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
 auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · **1–4 Klassenfähigkeiten** · Leertaste springen · V Ausweichrolle ·
 Z Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** mit Bots auffüllen, **X** Bot entfernen) ·
-E Lift/Lohnkiste · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) ·
+E Lift/Lohnkiste · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 
 **Was man ausprobieren sollte**

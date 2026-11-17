@@ -63,7 +63,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten) · Mausrad Zoom ·
 LMB Angriff (3er-Combo) · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
-E Lift/Lohnkiste · F3 Profiler · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
+E Lift/Lohnkiste · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
 T Zeitraffer · Esc Ende
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
