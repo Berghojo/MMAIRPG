@@ -12,8 +12,13 @@ enum VegetationLayer { V_BARK = 0, V_NEEDLES, V_LEAVES, V_BIRCH, VEGETATION_LAYE
  * 0.5, normal, aux (ao, height). Pores tile in the body UVs, the rest triplanar in bind space.
  */
 enum CharacterLayer { CM_PORES = 0, CM_CANVAS, CM_TWILL, CM_LEATHER, CM_BRUSHED, CM_HAMMERED, CM_PLATE, CM_RUBBER, CHARACTER_LAYERS };
-// CITY: steam city materials (materials_city.cpp, texture units 16-18)
+// CITY: steam city materials (materials_city.cpp, texture units 16-18). One layer order for the procedural bake and
+// the photo scans (HIRES: tools/fetch_textures.py -> mm_texbake --scans -> scan_city_{albedo,normal,aux}.dds +
+// scan_city_tiles.txt). Same layout as the terrain arrays: albedo sRGB + roughness, normal xy (OpenGL +Y), aux = ao, height.
 enum CityLayer { C_BRICK = 0, C_COBBLE, C_IRON, C_BRASS, C_SLATE, C_GLASS, C_PLANKS, C_STONE, CITY_LAYERS };
+/** Scan layer (manifest name, <set>_<name>.mmsc) per CityLayer; a layer without a scan file (glass) keeps its recipe.
+ *  The manifest's "plaster" scan has no city layer yet and is not baked. */
+inline constexpr const char* CITY_SCAN_NAMES[CITY_LAYERS] = {"brick", "cobble", "iron", "brass", "slate", "glass", "wood", "concrete"};
 
 /** Recipes + bake parameters for every layer, in layer order. Used by mm_texbake and the runtime fallback. */
 std::vector<mm::MaterialSpec> terrainMaterialSpecs(uint32_t seed);

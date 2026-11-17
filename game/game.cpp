@@ -29,6 +29,7 @@ std::string fmt(const char* f, auto... args) {
 Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(opts)) {
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
+    startTime_ = t0;
     hf_.seed = opts_.seed;
     // ---- CITY: plan the district first, its plateau flattens the terrain everything else stands on
     city_ = planCity(hf_, opts_.seed ^ 0xc17du, {0, 0});
@@ -43,19 +44,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /NPC
     // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
-    const int skipMips = opts_.textureSkipMips >= 0 ? opts_.textureSkipMips : preset.textureSkipMips;
-    MaterialArrays terrainTex, vegTex;
-    std::string texError = "kein Asset-Verzeichnis";
-    const bool baked = !opts_.assetDir.empty() &&
-                       loadMaterialArrays(opts_.assetDir, "terrain", TERRAIN_LAYERS, skipMips, terrainTex, texError) &&
-                       loadMaterialArrays(opts_.assetDir, "vegetation", VEGETATION_LAYERS, skipMips, vegTex, texError);
-    if (!baked) {
-        std::printf("Hinweis: keine gebackenen Texturen (%s) - erzeuge Platzhalter zur Laufzeit\n", texError.c_str());
-        terrainTex = uploadMaterialArrays(buildTerrainMaterials(jobs_, 512, opts_.seed));
-        vegTex = uploadMaterialArrays(buildVegetationMaterials(jobs_, 512, opts_.seed));
-    }
-    std::printf("Texturen: %s, %d px, %.1f MB\n", terrainTex.compressed ? "gebacken, BC7/BC5" : "Laufzeit, unkomprimiert", terrainTex.size,
-                double(terrainTex.bytes + vegTex.bytes) / (1024.0 * 1024.0));
+    LoadedTextures tex = loadTextures(preset);  // HIRES
     const auto vegMeshes = buildVegetationMeshes(opts_.seed);
     meshes_ = std::make_unique<MeshPool>();
     std::vector<VegetationType> types;
@@ -88,11 +77,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
             cityTypes.push_back(t);
         }
         cityInst = cityInstances(city_);
-        std::string err = "kein Asset-Verzeichnis";
-        if (opts_.assetDir.empty() || !loadMaterialArrays(opts_.assetDir, "city", CITY_LAYERS, skipMips, cityTex, err)) {
-            std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", err.c_str());
-            cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
-        }
+        cityTex = std::move(tex.city);  // HIRES: scans > 4K bake > bake (budgeted, streamed), else generated now
+        if (cityTex.layers == 0) cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
         std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
                     city_.lights.size(), std::chrono::duration<double, std::milli>(clock::now() - tc).count());
     }
@@ -110,31 +96,14 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
-    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(terrainTex), std::move(vegTex), types,
+    renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
                                            placementRules(hf_, std::vector<Rect>{clear, cityClear}));
-    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // CITY
-    {  // photo-sourced skin detail of the MakeHuman bodies (optional: plain skin without it)
-        GpuTexture skin;
-        int layers = 0;
-        std::string err;
-        if (loadTextureArray(humanAssetDir() + "/skin.dds", skipMips, skin, layers, err)) renderer_->setSkinDetail(std::move(skin), layers);
-        else std::printf("Hinweis: keine Hautdetails (%s)\n", err.c_str());
-        GpuTexture relief;
-        if (loadTextureArray(humanAssetDir() + "/skin_normal.dds", skipMips, relief, layers, err, true))
-            renderer_->setSkinNormal(std::move(relief), layers);
-        else std::printf("Hinweis: kein Hautrelief (%s)\n", err.c_str());
-        GpuTexture hair;  // strand textures of the MakeHuman hair cards (without them the cards stay invisible)
-        if (loadTextureArray(humanAssetDir() + "/hair.dds", skipMips, hair, layers, err)) renderer_->setHairTextures(std::move(hair), layers);
-        else std::printf("Hinweis: keine Haartexturen (%s)\n", err.c_str());
-    }
-    {  // tileable relief of clothes, leather, metal and skin pores (baked by mm_texbake like the terrain)
-        MaterialArrays chars;
-        std::string err = "kein Asset-Verzeichnis";
-        if (opts_.assetDir.empty() || !loadMaterialArrays(opts_.assetDir, "character", CHARACTER_LAYERS, skipMips, chars, err)) {
-            std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", err.c_str());
-            chars = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
-        }
-        renderer_->setCharacterMaterials(std::move(chars));
+    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // CITY (+ HIRES scans when fetched)
+    {  // HIRES: photo-sourced skin detail + relief of the MakeHuman bodies, hair strands, tileable character relief
+        if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
+        if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
+        if (tex.hairLayers > 0) renderer_->setHairTextures(std::move(tex.hair), tex.hairLayers);  // without them the cards stay invisible
+        renderer_->setCharacterMaterials(std::move(tex.characters));
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
@@ -208,6 +177,90 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         looks_[size_t(i)] = slotMaterials(look);
         heights_[size_t(i)] = look.heightScale();
     }
+}
+
+// ---- HIRES: texture loading. Probes every baked set (headers only), fits them into the preset's VRAM budget by
+// dropping top mips, opens them with the mip tail resident and streams the rest (TextureStreamer).
+Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
+    LoadedTextures out;
+    streamer_ = std::make_unique<TextureStreamer>(jobs_);
+    const GpuMemoryInfo vram = queryGpuMemory();
+    const int budgetMB = opts_.textureBudgetMB >= 0 ? opts_.textureBudgetMB : preset.textureBudgetMB;
+    const size_t budget = texbudget::effectiveBudget(size_t(budgetMB) << 20, vram.totalKiB);
+
+    // scans (tools/fetch_textures.py) > 4K bake (MM_TEX_ULTRA) > default bake; first match per set wins
+    auto probeSet = [&](const char* prefix, int layers, TextureSet& set, std::string& err) {
+        if (opts_.assetDir.empty()) return err = "kein Asset-Verzeichnis", false;
+        const std::string scan = std::string("scan_") + prefix;
+        std::string e;
+        return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
+               probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
+    };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN, SKIN_NORMAL, CITY, HAIR, SETS };
+    std::array<TextureSet, SETS> sets;
+    std::array<bool, SETS> found{};
+    std::array<std::string, SETS> errors;
+    const int priority[SETS] = {3, 2, 3, 4, 4, 2, 4};
+    found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
+    found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
+    found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
+    found[SKIN] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN], errors[SKIN]);
+    found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
+    found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
+    found[HAIR] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR], errors[HAIR]);
+    if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
+
+    std::vector<texbudget::SetInfo> infos;
+    std::vector<int> index;
+    for (int i = 0; i < SETS; ++i)
+        if (found[size_t(i)]) {
+            infos.push_back(sets[size_t(i)].budgetInfo(priority[i]));
+            index.push_back(i);
+        }
+    const std::vector<int> skips = texbudget::chooseSkips(infos, budget);
+    std::array<int, SETS> skip{};
+    for (size_t k = 0; k < index.size(); ++k) skip[size_t(index[k])] = skips[k];
+
+    auto openSet = [&](int i, MaterialArrays& m) {
+        if (!found[size_t(i)]) return false;
+        if (openMaterialArrays(*streamer_, sets[size_t(i)], skip[size_t(i)], priority[i], m, errors[size_t(i)])) return true;
+        found[size_t(i)] = false;
+        return false;
+    };
+    if (!openSet(TERRAIN, out.terrain) || !openSet(VEGETATION, out.vegetation)) {
+        std::printf("Hinweis: keine gebackenen Texturen (%s) - erzeuge Platzhalter zur Laufzeit\n", errors[TERRAIN].c_str());
+        out.terrain = uploadMaterialArrays(buildTerrainMaterials(jobs_, 512, opts_.seed));
+        out.vegetation = uploadMaterialArrays(buildVegetationMaterials(jobs_, 512, opts_.seed));
+    }
+    if (!openSet(CHARACTER, out.characters)) {
+        std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", errors[CHARACTER].c_str());
+        out.characters = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
+    }
+    if (!(found[SKIN] && openTextureArray(*streamer_, sets[SKIN], skip[SKIN], priority[SKIN], out.skin, out.skinLayers, errors[SKIN])))
+        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN].c_str()), out.skinLayers = 0;
+    if (!(found[SKIN_NORMAL] && openTextureArray(*streamer_, sets[SKIN_NORMAL], skip[SKIN_NORMAL], priority[SKIN_NORMAL], out.skinNormal,
+                                                 out.skinNormalLayers, errors[SKIN_NORMAL])))
+        std::printf("Hinweis: kein Hautrelief (%s)\n", errors[SKIN_NORMAL].c_str()), out.skinNormalLayers = 0;
+    if (!openSet(CITY, out.city))
+        std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
+    if (!(found[HAIR] && openTextureArray(*streamer_, sets[HAIR], skip[HAIR], priority[HAIR], out.hair, out.hairLayers, errors[HAIR])))
+        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR].c_str()), out.hairLayers = 0;
+
+    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt", "Haare"};
+    for (int i = 0; i < SETS; ++i)
+        if (found[size_t(i)])
+            std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[i], sets[size_t(i)].name.c_str(),
+                        int(sets[size_t(i)].size() >> skip[size_t(i)]), int(sets[size_t(i)].size()),
+                        double(texbudget::setBytes(sets[size_t(i)].budgetInfo(0), skip[size_t(i)])) / 1048576.0);
+    std::printf("Texturen: %.0f MB VRAM (Budget %.0f MB, %s), davon %.1f MB sofort, %.0f MB werden gestreamt; Anisotropie %.0fx\n",
+                double(streamer_->allocatedBytes()) / 1048576.0, double(budget) / 1048576.0,
+                vram.totalKiB > 0 ? fmt("GPU %lld MB laut %s", (long long)(vram.totalKiB / 1024), vram.source).c_str() : "GPU-Speicher unbekannt",
+                double(streamer_->residentBytes()) / 1048576.0, double(streamer_->queuedBytes()) / 1048576.0, double(materialAnisotropy()));
+    return out;
+}
+
+void Game::finishTextureStreaming() {
+    if (streamer_) streamer_->finish();
 }
 
 Archetype Game::archetypeOf(const Actor& a) {
@@ -690,6 +743,18 @@ void Game::updateCamera(float dt) {
 void Game::render(float dt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
+    {  // HIRES: stream texture levels (per-frame upload budget), log time to first frame / full residency
+        streamer_->update(size_t(std::max(1, renderer_->settings.textureUploadMB)) << 20);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startTime_).count();
+        if (!firstFrameLogged_) {
+            firstFrameLogged_ = true;
+            std::printf("Erstes Bild nach %.0f ms (Texturen: %zu/%zu Teile gestreamt)\n", ms, streamer_->uploadedChunks(), streamer_->chunkCount());
+        }
+        if (!residencyLogged_ && streamer_->done()) {
+            residencyLogged_ = true;
+            std::printf("Texturen vollstaendig nach %.0f ms (%.0f MB)\n", ms, double(streamer_->residentBytes()) / 1048576.0);
+        }
+    }
     {  // real wall-clock frame rate (dt is clamped by the main loop)
         static auto last = std::chrono::steady_clock::now();
         const auto now = std::chrono::steady_clock::now();

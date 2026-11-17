@@ -99,8 +99,12 @@ struct RenderSettings {
     float vegetationDistance = 1.0f;   // multiplies the view distance of trees and bushes
     bool vegetationShadowLod1 = false; // shadow casters always use the cheap LOD
     float grassRadius = 38.0f, grassNearRadius = 12.0f, grassCell = 0.15f;
-    /** Texture mips to drop at load time (applied by the game, not the renderer). */
-    int textureSkipMips = 0;
+    /** VRAM for material textures in MiB (applied by the game at load time: largest mips are dropped until
+     *  every set fits, see texbudget::chooseSkips) and streaming upload bytes per frame in MiB. */
+    int textureBudgetMB = 1536;
+    int textureUploadMB = 24;
+    /** Terrain parallax occlusion mapping: fade-out distance in metres, 0 = off (HIRES). */
+    float terrainParallax = 16.0f;
     // GASLIGHT: clustered point lights, lamp haze volume, steam pool
     GaslightSettings gaslight;
 

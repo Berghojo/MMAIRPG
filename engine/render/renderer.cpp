@@ -180,6 +180,8 @@ void Renderer::setCity(std::vector<StaticPropType> types, const std::vector<Stat
     city_ = std::make_unique<StaticProps>(meshes_, std::move(types), instances);
     cityMaterials_ = std::move(materials);
     cityMain_ = std::make_unique<Shader>(shaders::cityVS(false), shaders::CITY_FS, "city");
+    cityMain_->use();
+    for (int i = 0; i < 8; ++i) cityMain_->setFloat(("u_cityTile[" + std::to_string(i) + "]").c_str(), cityMaterials_.tileMetres[i]);
     cityShadow_ = std::make_unique<Shader>(shaders::cityVS(true), shaders::EMPTY_FS, "city-shadow");
 }
 
@@ -332,6 +334,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     grass_->nearRadius = settings.grassNearRadius;
     grass_->cell = settings.grassCell;
     terrain_->detail = settings.terrainDetail;
+    terrain_->parallaxRange = settings.terrainParallax;  // HIRES
     vegetation_->lodScale = settings.vegetationLod;
     vegetation_->distanceScale = settings.vegetationDistance;
     vegetation_->shadowLod1 = settings.vegetationShadowLod1;
@@ -794,7 +797,6 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.terrainDetail = false;
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
             s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
-            s.textureSkipMips = 1;
             s.gaslight = {16, 100.0f, 64, 4, 2, 2048, true};  // GASLIGHT
             break;
         case Quality::Low:
@@ -807,7 +809,6 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.terrainDetail = false;
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
-            s.textureSkipMips = 1;
             s.gaslight = {20, 120.0f, 96, 5, 2, 4096, true};  // GASLIGHT
             break;
         case Quality::Medium:
@@ -825,6 +826,14 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowDistance = 300.0f;
             s.gaslight = {32, 250.0f, 192, 10, 3, 16384, false};  // GASLIGHT
             break;
+    }
+    {  // ---- HIRES: material texture VRAM budget (MiB) and streaming upload per frame (MiB). Every preset keeps the
+       // full 2K terrain/vegetation/character sets (~300 MiB); only 4K (ultra/ files) or extra sets are trimmed.
+        constexpr int budget[] = {512, 640, 1024, 1536, 3072}, upload[] = {8, 12, 16, 24, 32};
+        s.textureBudgetMB = budget[int(q)];
+        s.textureUploadMB = upload[int(q)];
+        constexpr float parallax[] = {0.0f, 0.0f, 10.0f, 16.0f, 24.0f};
+        s.terrainParallax = parallax[int(q)];
     }
     return s;
 }

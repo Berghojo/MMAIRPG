@@ -58,7 +58,7 @@ void usage() {
         "  --gl-debug                OpenGL-Debug-Ausgabe\n"
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
         "  --quality <stufe>         potato|low|medium|high|ultra (Standard high; potato/low fuer iGPUs)\n"
-        "  --tex-skip <n>            groesste n Textur-Mips weglassen (je halbe Aufloesung, schwache GPUs)\n"
+        "  --tex-budget <MB>         VRAM fuer Materialtexturen (Standard je Stufe; zu wenig -> kleinere Mips)\n"
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
@@ -127,11 +127,11 @@ Args parse(int argc, char** argv) {
             }
         }
         else if (k == "--dump-shaders") a.dumpShaders = val();
-        else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
         else if (k == "--lights-demo") {  // optional count
             a.game.lightsDemo = 48;
             if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.game.lightsDemo = std::atoi(argv[++i]);
         }
+        else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
@@ -189,6 +189,7 @@ int main(int argc, char** argv) {
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
                 if (args.hasCamera && args.orbit != 0) game.setCamera(args.yaw + args.orbit * float(f), args.pitch, args.dist);
+                if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 game.render(STEP);

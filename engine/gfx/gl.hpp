@@ -78,6 +78,11 @@ constexpr GLenum SYNC_GPU_COMMANDS_COMPLETE = 0x9117, ALREADY_SIGNALED = 0x911A,
                  CONDITION_SATISFIED = 0x911C, WAIT_FAILED = 0x911D;
 constexpr GLbitfield SYNC_FLUSH_COMMANDS_BIT = 0x0001;
 constexpr GLenum LOWER_LEFT = 0x8CA1, ZERO_TO_ONE = 0x935F, NEGATIVE_ONE_TO_ONE = 0x935E;
+// texture streaming / memory queries (HIRES)
+constexpr GLenum PIXEL_UNPACK_BUFFER = 0x88EC, TEXTURE_MIN_LOD = 0x813A, TEXTURE_BASE_LEVEL = 0x813C, EXTENSIONS = 0x1F03,
+                 NUM_EXTENSIONS = 0x821D, MAX_TEXTURE_MAX_ANISOTROPY = 0x84FF;
+constexpr GLenum GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX = 0x9047, GPU_MEMORY_INFO_TOTAL_AVAILABLE_MEMORY_NVX = 0x9048,
+                 GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX = 0x9049, TEXTURE_FREE_MEMORY_ATI = 0x87FC;
 constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG_SEVERITY_HIGH = 0x9146,
                  DEBUG_SEVERITY_MEDIUM = 0x9147, DEBUG_SEVERITY_LOW = 0x9148, DEBUG_SEVERITY_NOTIFICATION = 0x826B;
 // clang-format on
@@ -86,6 +91,8 @@ constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG
     X(const GLubyte*, GetString, (GLenum name))                                                                              \
     X(GLenum, GetError, ())                                                                                                  \
     X(void, GetIntegerv, (GLenum p, GLint * v))                                                                              \
+    X(const GLubyte*, GetStringi, (GLenum name, GLuint index))                                                               \
+    X(void, GetFloatv, (GLenum p, GLfloat * v))                                                                              \
     X(void, Viewport, (GLint x, GLint y, GLsizei w, GLsizei h))                                                              \
     X(void, ClearColor, (GLfloat r, GLfloat g, GLfloat b, GLfloat a))                                                        \
     X(void, Clear, (GLbitfield mask))                                                                                        \

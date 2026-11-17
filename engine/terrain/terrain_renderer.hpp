@@ -32,8 +32,12 @@ public:
     size_t nodeCount() const { return nodes_.size(); }
     /** Shadow casters are selected around the camera without view-frustum culling. */
     float shadowRange = 320.0f;
-    /** Sample the planar layers at a second rotated scale (hides tiling; doubles the texture fetches). */
+    /** Detail normals near the camera (one extra normal fetch). */
     bool detail = true;
+    /** Parallax occlusion mapping: fade-out distance in metres (0 = off), search steps, relief depth in metres. */
+    float parallaxRange = 0.0f;
+    int parallaxSteps = 8;
+    float parallaxDepth = 0.06f;
     const MaterialArrays& materials() const { return materials_; }
     float range(int lod) const { return ranges_[size_t(lod)]; }
 

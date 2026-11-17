@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "engine/gfx/texture.hpp"
 #include "engine/platform/window.hpp"
 #include "engine/render/renderer.hpp"
+#include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/city.hpp"  // CITY
@@ -24,8 +26,8 @@ struct GameOptions {
     bool profile = false;
     /** Directory with the textures baked by mm_texbake; empty or missing -> generated at runtime. */
     std::string assetDir;
-    /** Drop this many of the largest texture mips (each halves resolution and memory); -1 = from the preset. */
-    int textureSkipMips = -1;
+    /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
+    int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
@@ -68,6 +70,8 @@ public:
     /** Headless demo: a hostile appears on the plaza; guards engage, civilians flee. */
     void townFight();
     // ---- /NPC
+    /** Uploads every streamed texture level now (headless screenshots want final resolution). */
+    void finishTextureStreaming();
 
 private:
     struct Part {
@@ -110,6 +114,17 @@ private:
     mm::JobSystem jobs_;
     mm::Heightfield hf_;
     std::unique_ptr<mm::MeshPool> meshes_;
+    // ---- HIRES: streamed material textures
+    struct LoadedTextures {
+        mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
+        mm::GpuTexture skin, skinNormal, hair;
+        int skinLayers = 0, skinNormalLayers = 0, hairLayers = 0;
+    };
+    LoadedTextures loadTextures(const mm::RenderSettings& preset);
+    std::unique_ptr<mm::TextureStreamer> streamer_;
+    std::chrono::steady_clock::time_point startTime_;
+    bool firstFrameLogged_ = false, residencyLogged_ = false;
+    // ---- HIRES end
     std::unique_ptr<mm::Renderer> renderer_;
     std::unique_ptr<WorldSim> sim_;
     std::unique_ptr<mm::SpriteBatch> batch_;

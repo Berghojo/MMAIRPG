@@ -74,7 +74,8 @@ int assignIndices(const uint8_t* px, const Endpoint& a, const Endpoint& b, int i
 
 // ------------------------------------------------------------------------------------------- BC7
 
-void encodeBC7(const uint8_t rgba[64], uint8_t out[16]) {
+namespace {
+void encodeMode6(const uint8_t rgba[64], uint8_t out[16]) {
     // principal axis of the block's colours (power iteration on the covariance)
     C4 mean{0, 0, 0, 0};
     for (int p = 0; p < 16; ++p)
@@ -163,19 +164,212 @@ void encodeBC7(const uint8_t rgba[64], uint8_t out[16]) {
     for (int p = 1; p < 16; ++p) bw.put(uint32_t(bestIdx[p]), 4);
 }
 
-bool decodeBC7(const uint8_t in[16], uint8_t rgba[64]) {
-    if ((in[0] & 0x7F) != 0x40) return false;  // not mode 6
-    BitReader br{in};
-    br.get(7);
-    int q[2][4];
-    for (int c = 0; c < 4; ++c) {
-        q[0][c] = int(br.get(7));
-        q[1][c] = int(br.get(7));
+constexpr int BC7_W2[4] = {0, 21, 43, 64};
+constexpr int BC7_W3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
+inline int interpW(int e0, int e1, int w) { return ((64 - w) * e0 + w * e1 + 32) >> 6; }
+/** BC7 endpoint expansion of an n-bit value to 8 bits (replicates the top bits). */
+inline int unq(int v, int n) { return n >= 8 ? v : (v << (8 - n)) | (v >> (2 * n - 8)); }
+
+/**
+ * Single-subset endpoint fit without p-bits for `nch` channels starting at `c0` (modes 4 and 5: colour = 3
+ * channels, alpha = 1): principal axis, quantise, best indices, two least-squares refits. Returns the squared
+ * error over those channels.
+ */
+int fitChannels(const uint8_t* px, int c0, int nch, const int* W, int nIdx, int bits, int q0[3], int q1[3], int idx[16]) {
+    float mean[3] = {0, 0, 0};
+    for (int p = 0; p < 16; ++p)
+        for (int c = 0; c < nch; ++c) mean[c] += float(px[p * 4 + c0 + c]) / 16.0f;
+    float axis[3] = {1, 1, 1};
+    if (nch > 1) {
+        float cov[3][3] = {};
+        for (int p = 0; p < 16; ++p)
+            for (int i = 0; i < nch; ++i)
+                for (int j = 0; j < nch; ++j)
+                    cov[i][j] += (float(px[p * 4 + c0 + i]) - mean[i]) * (float(px[p * 4 + c0 + j]) - mean[j]);
+        for (int it = 0; it < 6; ++it) {
+            float n[3] = {0, 0, 0};
+            for (int i = 0; i < nch; ++i)
+                for (int j = 0; j < nch; ++j) n[i] += cov[i][j] * axis[j];
+            const float len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (len < 1e-6f) break;
+            for (int i = 0; i < 3; ++i) axis[i] = n[i] / len;
+        }
     }
-    const int p0 = int(br.get(1)), p1 = int(br.get(1));
+    float tmin = 1e9f, tmax = -1e9f;
     for (int p = 0; p < 16; ++p) {
-        const int i = int(br.get(p == 0 ? 3 : 4));
-        for (int c = 0; c < 4; ++c) rgba[p * 4 + c] = uint8_t(bc7Interp((q[0][c] << 1) | p0, (q[1][c] << 1) | p1, i));
+        float t = 0;
+        for (int c = 0; c < nch; ++c) t += (float(px[p * 4 + c0 + c]) - mean[c]) * axis[c];
+        tmin = std::min(tmin, t), tmax = std::max(tmax, t);
+    }
+    float e0[3], e1[3];
+    for (int c = 0; c < nch; ++c) {
+        e0[c] = std::clamp(mean[c] + axis[c] * tmin, 0.0f, 255.0f);
+        e1[c] = std::clamp(mean[c] + axis[c] * tmax, 0.0f, 255.0f);
+    }
+    const int maxQ = (1 << bits) - 1;
+    int bestErr = 1 << 30;
+    for (int iter = 0; iter < 3; ++iter) {
+        int a[3], b[3], pa[3], pb[3];
+        for (int c = 0; c < nch; ++c) {
+            a[c] = std::clamp(int(std::lround(e0[c] * float(maxQ) / 255.0f)), 0, maxQ);
+            b[c] = std::clamp(int(std::lround(e1[c] * float(maxQ) / 255.0f)), 0, maxQ);
+            pa[c] = unq(a[c], bits);
+            pb[c] = unq(b[c], bits);
+        }
+        int pal[8][3];
+        for (int i = 0; i < nIdx; ++i)
+            for (int c = 0; c < nch; ++c) pal[i][c] = interpW(pa[c], pb[c], W[i]);
+        int err = 0, cur[16];
+        for (int p = 0; p < 16; ++p) {
+            int best = 1 << 30, bi = 0;
+            for (int i = 0; i < nIdx; ++i) {
+                int e = 0;
+                for (int c = 0; c < nch; ++c) {
+                    const int d = pal[i][c] - px[p * 4 + c0 + c];
+                    e += d * d;
+                }
+                if (e < best) best = e, bi = i;
+            }
+            cur[p] = bi;
+            err += best;
+        }
+        if (err < bestErr) {
+            bestErr = err;
+            for (int c = 0; c < nch; ++c) q0[c] = a[c], q1[c] = b[c];
+            std::copy(cur, cur + 16, idx);
+        }
+        if (bestErr == 0) break;
+        float aa = 0, ab = 0, bb = 0, ax[3] = {0, 0, 0}, bx[3] = {0, 0, 0};
+        for (int p = 0; p < 16; ++p) {
+            const float w = float(W[cur[p]]) / 64.0f, iw = 1.0f - w;
+            aa += iw * iw, ab += iw * w, bb += w * w;
+            for (int c = 0; c < nch; ++c) ax[c] += iw * float(px[p * 4 + c0 + c]), bx[c] += w * float(px[p * 4 + c0 + c]);
+        }
+        const float det = aa * bb - ab * ab;
+        if (std::abs(det) < 1e-6f) break;
+        for (int c = 0; c < nch; ++c) {
+            e0[c] = std::clamp((ax[c] * bb - bx[c] * ab) / det, 0.0f, 255.0f);
+            e1[c] = std::clamp((bx[c] * aa - ax[c] * ab) / det, 0.0f, 255.0f);
+        }
+    }
+    return bestErr;
+}
+
+/** Anchor rule: pixel 0's index must have its top bit clear; otherwise swap the endpoints and mirror. */
+void fixAnchor(int q0[3], int q1[3], int nch, int idx[16], int nIdx) {
+    if (idx[0] < nIdx / 2) return;
+    for (int c = 0; c < nch; ++c) std::swap(q0[c], q1[c]);
+    for (int p = 0; p < 16; ++p) idx[p] = nIdx - 1 - idx[p];
+}
+
+/** Mode 4 (idxMode 0: colour 2-bit, alpha 3-bit; 1: swapped) or mode 5, rotation 0. Returns the RGBA error. */
+int encodeMode45(const uint8_t rgba[64], int mode, int idxMode, uint8_t out[16]) {
+    const bool m4 = mode == 4;
+    const int cBits = m4 ? 5 : 7, aBits = m4 ? 6 : 8;
+    const bool c3 = m4 && idxMode == 1, a3 = m4 && idxMode == 0;
+    const int* cW = c3 ? BC7_W3 : BC7_W2;
+    const int* aW = a3 ? BC7_W3 : BC7_W2;
+    const int cN = c3 ? 8 : 4, aN = a3 ? 8 : 4;
+    int cq0[3] = {}, cq1[3] = {}, ci[16] = {}, aq0[3] = {}, aq1[3] = {}, ai[16] = {};
+    const int err = fitChannels(rgba, 0, 3, cW, cN, cBits, cq0, cq1, ci) + fitChannels(rgba, 3, 1, aW, aN, aBits, aq0, aq1, ai);
+    fixAnchor(cq0, cq1, 3, ci, cN);
+    fixAnchor(aq0, aq1, 1, ai, aN);
+    std::memset(out, 0, 16);
+    BitWriter bw{out};
+    bw.put(1u << mode, mode + 1);
+    bw.put(0, 2);  // rotation
+    if (m4) bw.put(uint32_t(idxMode), 1);
+    for (int c = 0; c < 3; ++c) {
+        bw.put(uint32_t(cq0[c]), cBits);
+        bw.put(uint32_t(cq1[c]), cBits);
+    }
+    bw.put(uint32_t(aq0[0]), aBits);
+    bw.put(uint32_t(aq1[0]), aBits);
+    // the 2-bit index set is stored first (colour unless mode 4 swaps them via idxMode)
+    const int* first = (m4 && idxMode == 1) ? ai : ci;
+    const int* second = (m4 && idxMode == 1) ? ci : ai;
+    const int b1 = 2, b2 = m4 ? 3 : 2;
+    for (int p = 0; p < 16; ++p) bw.put(uint32_t(first[p]), p == 0 ? b1 - 1 : b1);
+    for (int p = 0; p < 16; ++p) bw.put(uint32_t(second[p]), p == 0 ? b2 - 1 : b2);
+    return err;
+}
+
+int blockError(const uint8_t a[64], const uint8_t b[64]) {
+    int e = 0;
+    for (int i = 0; i < 64; ++i) e += (int(a[i]) - int(b[i])) * (int(a[i]) - int(b[i]));
+    return e;
+}
+}  // namespace
+
+void encodeBC7(const uint8_t rgba[64], uint8_t out[16]) {
+    uint8_t dec[64];
+    encodeMode6(rgba, out);
+    decodeBC7(out, dec);
+    int best = blockError(rgba, dec);
+    // ~1 level of RMS error per channel is invisible: only harder blocks try the split colour/alpha modes,
+    // which win where roughness (alpha) varies independently of the colour
+    if (best <= 64) return;
+    uint8_t cand[16];
+    const int tries[3][2] = {{5, 0}, {4, 0}, {4, 1}};
+    for (const auto& t : tries) {
+        encodeMode45(rgba, t[0], t[1], cand);
+        decodeBC7(cand, dec);
+        const int e = blockError(rgba, dec);
+        if (e < best) {
+            best = e;
+            std::memcpy(out, cand, 16);
+        }
+    }
+}
+
+int bc7Mode(const uint8_t in[16]) {
+    for (int m = 0; m < 8; ++m)
+        if (in[0] & (1u << m)) return m;
+    return -1;
+}
+
+bool decodeBC7(const uint8_t in[16], uint8_t rgba[64]) {
+    const int mode = bc7Mode(in);
+    BitReader br{in};
+    br.get(mode + 1);
+    if (mode == 6) {
+        int q[2][4];
+        for (int c = 0; c < 4; ++c) {
+            q[0][c] = int(br.get(7));
+            q[1][c] = int(br.get(7));
+        }
+        const int p0 = int(br.get(1)), p1 = int(br.get(1));
+        for (int p = 0; p < 16; ++p) {
+            const int i = int(br.get(p == 0 ? 3 : 4));
+            for (int c = 0; c < 4; ++c) rgba[p * 4 + c] = uint8_t(bc7Interp((q[0][c] << 1) | p0, (q[1][c] << 1) | p1, i));
+        }
+        return true;
+    }
+    if (mode != 4 && mode != 5) return false;
+    const bool m4 = mode == 4;
+    const int rot = int(br.get(2)), idxMode = m4 ? int(br.get(1)) : 0;
+    const int cBits = m4 ? 5 : 7, aBits = m4 ? 6 : 8;
+    int e[2][4];
+    for (int c = 0; c < 3; ++c) {
+        e[0][c] = unq(int(br.get(cBits)), cBits);
+        e[1][c] = unq(int(br.get(cBits)), cBits);
+    }
+    e[0][3] = unq(int(br.get(aBits)), aBits);
+    e[1][3] = unq(int(br.get(aBits)), aBits);
+    int i1[16], i2[16];
+    const int b2 = m4 ? 3 : 2;
+    for (int p = 0; p < 16; ++p) i1[p] = int(br.get(p == 0 ? 1 : 2));
+    for (int p = 0; p < 16; ++p) i2[p] = int(br.get(p == 0 ? b2 - 1 : b2));
+    const bool swap = m4 && idxMode == 1;
+    const int* W1 = BC7_W2;
+    const int* W2 = m4 ? BC7_W3 : BC7_W2;
+    for (int p = 0; p < 16; ++p) {
+        const int cw = swap ? W2[i2[p]] : W1[i1[p]], aw = swap ? W1[i1[p]] : W2[i2[p]];
+        int v[4];
+        for (int c = 0; c < 3; ++c) v[c] = interpW(e[0][c], e[1][c], cw);
+        v[3] = interpW(e[0][3], e[1][3], aw);
+        if (rot > 0) std::swap(v[3], v[rot - 1]);
+        for (int c = 0; c < 4; ++c) rgba[p * 4 + c] = uint8_t(v[c]);
     }
     return true;
 }
@@ -426,12 +620,8 @@ bool writeDds(const std::string& path, const DdsTexture& t) {
     return bool(f);
 }
 
-bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) {
-        error = path + ": nicht lesbar";
-        return false;
-    }
+namespace {
+bool readHeader(std::ifstream& f, const std::string& path, DdsTexture& t, std::string& error) {
     uint32_t magic = 0;
     DdsHeader h;
     DdsHeaderDx10 x;
@@ -456,6 +646,34 @@ bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
     t.height = int(h.height);
     t.layers = int(x.arraySize);
     t.mips = int(h.mipCount);
+    t.data.clear();
+    return true;
+}
+}  // namespace
+
+bool readDdsHeader(const std::string& path, DdsTexture& t, std::string& error) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) {
+        error = path + ": nicht lesbar";
+        return false;
+    }
+    const auto fileSize = size_t(f.tellg());
+    f.seekg(0);
+    if (!readHeader(f, path, t, error)) return false;
+    if (fileSize < DDS_DATA_OFFSET + t.layerSize() * size_t(t.layers)) {
+        error = path + ": Datei zu kurz";
+        return false;
+    }
+    return true;
+}
+
+bool readDds(const std::string& path, DdsTexture& t, std::string& error) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        error = path + ": nicht lesbar";
+        return false;
+    }
+    if (!readHeader(f, path, t, error)) return false;
     t.data.resize(t.layerSize() * size_t(t.layers));
     f.read(reinterpret_cast<char*>(t.data.data()), std::streamsize(t.data.size()));
     if (!f) {

@@ -32,6 +32,8 @@ add_library(mm_core STATIC
   engine/terrain/heightfield.cpp
   engine/render/texgen.cpp
   engine/render/texcodec.cpp
+  engine/render/texture_budget.cpp
+  engine/render/scan_material.cpp
   engine/render/mesh.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
@@ -107,6 +109,7 @@ if(MM_BUILD_CLIENT)
     engine/gfx/font.cpp
     engine/render/mesh_pool.cpp
     engine/render/material_arrays.cpp
+    engine/render/texture_stream.cpp
     engine/render/atmosphere.cpp
     engine/render/gaslight.cpp
     engine/render/vegetation.cpp
@@ -127,7 +130,8 @@ if(MM_BUILD_CLIENT)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
   # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
-  set(MM_TEX_SIZE 1024 CACHE STRING "Resolution of baked material textures (power of two)")
+  set(MM_TEX_SIZE 2048 CACHE STRING "Resolution of baked material textures (power of two)")
+  option(MM_TEX_ULTRA "Also bake a 4096 px set (assets/textures/ultra; the game streams it when the VRAM budget allows)" OFF)
   set(MM_TEX_DIR ${CMAKE_BINARY_DIR}/assets/textures)
   set(MM_TEX_FILES)
   foreach(set terrain vegetation character city)
@@ -135,14 +139,61 @@ if(MM_BUILD_CLIENT)
       list(APPEND MM_TEX_FILES ${MM_TEX_DIR}/${set}_${part}.dds)
     endforeach()
   endforeach()
+  # re-bake only when the recipes, the synthesis or the codec change (not on every mm_core relink: a 2K bake
+  # takes minutes)
+  set(MM_TEX_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/texbake/main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/content/materials.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/game/content/materials.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/scan_material.cpp)
   add_custom_command(OUTPUT ${MM_TEX_FILES}
     COMMAND mm_texbake --out ${MM_TEX_DIR} --size ${MM_TEX_SIZE}
-    DEPENDS mm_texbake
+    DEPENDS ${MM_TEX_SOURCES}
     COMMENT "Backe Materialtexturen (${MM_TEX_SIZE} px)"
     VERBATIM)
+  if(MM_TEX_ULTRA)
+    set(MM_TEX_ULTRA_FILES)
+    foreach(f ${MM_TEX_FILES})
+      get_filename_component(n ${f} NAME)
+      list(APPEND MM_TEX_ULTRA_FILES ${MM_TEX_DIR}/ultra/${n})
+    endforeach()
+    add_custom_command(OUTPUT ${MM_TEX_ULTRA_FILES}
+      COMMAND mm_texbake --out ${MM_TEX_DIR}/ultra --size 4096
+      DEPENDS ${MM_TEX_SOURCES}
+      COMMENT "Backe Ultra-Materialtexturen (4096 px)"
+      VERBATIM)
+    list(APPEND MM_TEX_FILES ${MM_TEX_ULTRA_FILES})
+  endif()
   add_custom_target(mm_textures ALL DEPENDS ${MM_TEX_FILES})
+  add_dependencies(mm_textures mm_texbake)
   add_dependencies(mmairpg mm_textures)
   target_compile_definitions(mmairpg PRIVATE MM_ASSET_DIR="${MM_TEX_DIR}")
+
+  # Opt-in CC0 photo scans (assets/textures/README.md): `cmake --build <dir> --target fetch_textures`. Never part of ALL/CI.
+  option(MM_FETCH_TEXTURES "Add the fetch_textures target (downloads ~400 MB of CC0 scans, needs uv or Python with Pillow + NumPy)" OFF)
+  if(MM_FETCH_TEXTURES)
+    set(MM_TEX_DL_DIR "" CACHE PATH "Download directory for the scans (outside the source tree; untrusted data)")
+    set(MM_TEX_SCAN_RES "2k" CACHE STRING "Scan resolution: 2k or 4k")
+    if(NOT MM_TEX_DL_DIR)
+      message(FATAL_ERROR "MM_FETCH_TEXTURES braucht -DMM_TEX_DL_DIR=<Verzeichnis ausserhalb des Repos>")
+    endif()
+    find_program(MM_UV uv)
+    if(MM_UV)
+      set(MM_TEX_PY ${MM_UV} run -q --with pillow --with numpy python -I)
+    else()
+      find_package(Python3 REQUIRED COMPONENTS Interpreter)
+      set(MM_TEX_PY ${Python3_EXECUTABLE} -I)
+    endif()
+    add_custom_target(fetch_textures
+      COMMAND ${MM_TEX_PY} ${CMAKE_CURRENT_SOURCE_DIR}/tools/fetch_textures.py all --dl ${MM_TEX_DL_DIR}
+              --texbake $<TARGET_FILE:mm_texbake> --out ${MM_TEX_DIR} --res ${MM_TEX_SCAN_RES}
+      USES_TERMINAL VERBATIM)
+    add_dependencies(fetch_textures mm_texbake)
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------

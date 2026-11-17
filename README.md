@@ -11,9 +11,11 @@ Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschr
 | ![Kampf](docs/screenshots/combat.jpg) | ![Abend](docs/screenshots/dusk.jpg) |
 
 > **Texturen werden offline gebacken.** `mm_texbake` erzeugt alle Materialien prozedural in hoher
-> Auflösung (Standard 1024², `-DMM_TEX_SIZE=2048`), baut Mip-Ketten und komprimiert sie nach BC7/BC5
+> Auflösung (Standard 2048², `-DMM_TEX_ULTRA=ON` zusätzlich 4096²), baut Mip-Ketten und komprimiert sie nach BC7/BC5
 > (`build/assets/textures/*.dds`). Das passiert automatisch beim Bauen; fehlen die Dateien, erzeugt der
-> Client Platzhalter zur Laufzeit. Rezepte: `game/content/materials.cpp`.
+> Client Platzhalter zur Laufzeit. Rezepte: `game/content/materials.cpp`. Optional ersetzen CC0-Fotoscans
+> (ambientCG) die prozeduralen Ebenen: `tools/fetch_textures.py` bzw. `-DMM_FETCH_TEXTURES=ON`, siehe
+> `assets/textures/README.md`. Der Client streamt die Mips unter einem VRAM-Budget pro Preset nach.
 
 ## Instanzen – der Kern des Spiels
 
@@ -76,7 +78,7 @@ SSAO/Bloom, Terrain-Detailebene, Texturauflösung. Gemessen auf einer integriert
 | medium | 26,6 ms | 38,5 ms | ≈27 ms |
 | high | 39,5 ms | 59,0 ms | 38,4 ms |
 
-In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnten Figuren). Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-skip <n>` überschreibt die Texturauflösung,
+In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnten Figuren). Nachmessen: `MM_GPU=AMD tools/bench.sh`. `--tex-budget <MB>` überschreibt das Textur-VRAM-Budget,
 `--assets <dir>` wählt andere gebackene Texturen. Unter WSL2 wählt `. tools/gpu-env.sh` die dedizierte GPU statt llvmpipe/iGPU.
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
