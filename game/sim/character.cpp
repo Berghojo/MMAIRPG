@@ -105,18 +105,50 @@ struct Gait {
     Vec2 dir;   // local movement direction (+Y forward, +X left)
     bool jump;  // airborne pose (a roll or death keeps its own legs)
 };
+/** Local direction of the velocity (+Y forward, +X left); forward when standing. */
+Vec2 localDir(const CharacterState& s) {
+    const float v = length(s.velocity), cy = std::cos(s.yaw), sy = std::sin(s.yaw);
+    return v > 0.05f ? Vec2{s.velocity.x * cy - s.velocity.y * sy, s.velocity.x * sy + s.velocity.y * cy} * (1.0f / v) : Vec2{0, 1};
+}
 Gait gaitOf(const CharacterState& s) {
     Gait g;
-    g.speed = length(s.velocity);
+    // the gait shape follows an eased speed: instant velocity changes (dash bursts, hits) do not snap the legs
+    g.speed = s.dyn.init ? s.dyn.gaitSpeed : length(s.velocity);
     g.jump = s.airborne && s.action != Action::Dodge && s.action != Action::Death;
     g.moveK = g.jump ? 0.0f : smooth(0.1f, 1.2f, g.speed);
     g.plantK = g.jump ? 0.0f : smooth(0.05f, 0.5f, g.speed);  // stride fade: exact (no sliding) from 0.5 m/s
     g.runK = smooth(2.4f, 4.4f, g.speed);
     g.sprintK = smooth(4.8f, 6.4f, g.speed);
     g.ph = s.walkPhase * 2 * PI;
-    const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
-    g.dir = g.speed > 0.05f ? Vec2{s.velocity.x * cy - s.velocity.y * sy, s.velocity.x * sy + s.velocity.y * cy} * (1.0f / g.speed) : Vec2{0, 1};
+    g.dir = s.dyn.init ? s.dyn.gaitDir : localDir(s);
     return g;
+}
+/** Leg tuck of a jump: extended at take-off, tucked at the apex, reaching for the ground when falling. */
+float jumpTuck(float vertVel) {
+    const float k = std::clamp(vertVel / 7.0f, -1.0f, 1.0f);
+    return k > 0 ? 1.0f - 0.85f * smooth(0.4f, 1.0f, k) : 1.0f - 0.55f * smooth(0.0f, 1.0f, -k);
+}
+/** Directional dash: weights of the four dash animations (diagonals blend two; rig space, +X = left). */
+struct Dash {
+    float fwd = 0, back = 0, left = 0, right = 0;
+    Vec2 dir{0, 1};  // rig space: x left, y forward
+};
+Dash dashOf(const CharacterState& s) {
+    Dash d;
+    Vec2 v{-s.dodgeDir.x, s.dodgeDir.y};  // the sim's local frame has x to the right
+    const float len = length(v);
+    v = len > 1e-3f ? v * (1.0f / len) : Vec2{0, 1};
+    d.dir = v;
+    const float f = std::max(v.y, 0.0f), b = std::max(-v.y, 0.0f), l = std::max(v.x, 0.0f), r = std::max(-v.x, 0.0f);
+    const float sum = f + b + l + r;
+    d.fwd = f / sum, d.back = b / sum, d.left = l / sum, d.right = r / sum;
+    return d;
+}
+/** Dash envelope over normalised dodge time: quick push-off, low burst, recovery into the stance. */
+float dashBurst(float t, Species sp) {
+    // automatons: a stiff piston shove (linear, instant); others: an eased explosive start
+    const Ease e = sp == Species::Automaton ? Ease::Linear : Ease::Out;
+    return track(t, {{0, 0}, {DODGE_PUSH_OFF, 1, e}, {0.5f, 1}, {0.88f, 0}});
 }
 /** Swing weight: the attack layer blends in and out over 0.08 s (a combo passes the guard between swings). */
 float swingWeight(const CharacterState& s) {
@@ -210,13 +242,22 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.32f - 0.1f * H, windE}, {k.hit, 0.55f + 0.3f * H, Ease::Out}, {k.follow, 0.35f + 0.3f * H}, {1, 0}}) + 0.08f * shudder;
             u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.03f}, {k.hit, -0.16f - 0.12f * H, Ease::Out}, {k.follow, -0.1f - 0.1f * H}, {1, 0}});
             break;
-        case Action::Dodge: {  // dip, tucked forward roll, rise with the arms out for balance
-            const float hug = track(t, {{0, base[R_FWD]}, {0.12f, 0.6f}, {0.3f, 1.3f}, {0.75f, 1.3f}, {0.92f, 0.5f}, {1, base[R_FWD]}});
-            u[R_FWD] = u[L_FWD] = hug;
-            u[R_ELBOW] = u[L_ELBOW] = track(t, {{0, base[R_ELBOW]}, {0.2f, 1.6f}, {0.8f, 1.6f}, {1, base[R_ELBOW]}});
-            const float out = bump(0.72f, 0.9f, 0.92f, 1.0f, t) * 0.6f;
-            u[L_OUT] += out, u[R_OUT] -= out;
-            u[SPINE_PITCH] += track(t, {{0, 0}, {0.12f, 0.45f}, {0.3f, 1.1f}, {0.75f, 1.1f}, {0.9f, 0.15f}, {1, 0}});
+        case Action::Dodge: {  // directional dash: forward lunge, back hop, side push (blended by dodgeDir)
+            const Dash dd = dashOf(s);
+            const float b = dashBurst(t, s.species), lean = 1.0f + 0.4f * H;
+            const float side = dd.left - dd.right;  // + = dashing left
+            auto to = [&](UpperParam i, float v) { u[size_t(i)] = lerpf(u[size_t(i)], v, b); };
+            // arms: swept back (forward), weapon arm up guarding (back), balancing out to the sides (sideways)
+            to(R_FWD, dd.fwd * -0.85f + dd.back * 1.35f + (dd.left + dd.right) * 0.35f - 0.45f * H * (dd.fwd + dd.left + dd.right));
+            to(L_FWD, dd.fwd * -0.8f + dd.back * 0.55f + (dd.left + dd.right) * 0.2f);
+            to(R_ELBOW, dd.fwd * 0.35f + dd.back * 1.55f + (dd.left + dd.right) * 0.7f);
+            to(L_ELBOW, dd.fwd * 0.3f + dd.back * 1.05f + (dd.left + dd.right) * 0.6f);
+            to(R_OUT, dd.fwd * -0.25f + dd.back * -0.15f + dd.left * -0.55f + dd.right * -0.2f);
+            to(L_OUT, dd.fwd * 0.25f + dd.back * 0.1f + dd.right * 0.55f + dd.left * 0.2f);
+            to(R_TWIST, 0.0f);
+            u[SPINE_PITCH] += b * (0.5f * dd.fwd - 0.3f * dd.back + 0.12f * (dd.left + dd.right)) * lean;
+            u[SPINE_ROLL] -= b * 0.32f * side * lean;  // lean into the direction (- roll = towards +X)
+            u[CHEST_YAW] += b * 0.2f * side;
             break;
         }
         case Action::Hit: {  // sharp recoil away from the blow, flinching arms
@@ -287,8 +328,11 @@ void stepAnimation(CharacterState& s, float dt) {
         d.wasAirborne = s.airborne;
         d.lastVertVel = s.vertVel;
         d.airW = g.jump ? 1.0f : 0.0f;
+        d.tuck = g.jump ? jumpTuck(s.vertVel) : 0.0f;
         d.idleW = standingStill(s) ? 1.0f : 0.0f;
         d.stride = actorStanceTravel(g.speed, heavyInHand(s)) * g.plantK;
+        d.gaitSpeed = g.speed;
+        d.gaitDir = g.dir;
     }
     if (dt <= 0) return;
     // limbs overshoot a little; automatons move like servos (no overshoot), ratfolk snap quicker
@@ -314,9 +358,19 @@ void stepAnimation(CharacterState& s, float dt) {
     spring(d.land, d.landVel, 0.0f, 15.0f, 0.55f, dt);
     d.land = std::max(d.land, -0.28f);
     // stride: eases in on start-up and out on stops; equals the shared stride relation at a steady speed (no sliding)
-    spring(d.stride, d.strideVel, actorStanceTravel(g.speed, heavyInHand(s)) * g.plantK, 16.0f, 1.0f, dt);
+    if (s.action != Action::Dodge) {  // the dash has its own legs: gait speed and stride hold and resume after it
+        const float k = 1.0f - std::exp(-dt * 12.0f);
+        d.gaitSpeed += (length(s.velocity) - d.gaitSpeed) * k;
+        if (length(s.velocity) > 0.05f) {  // turns ease the stride direction; a reversal passes through a short stride
+            const Vec2 gd = d.gaitDir + (localDir(s) - d.gaitDir) * k;
+            const float gl = length(gd);
+            if (gl > 1e-3f) d.gaitDir = gd * (1.0f / gl);
+        }
+        spring(d.stride, d.strideVel, actorStanceTravel(g.speed, heavyInHand(s)) * g.plantK, 16.0f, 1.0f, dt);
+    }
     d.stride = std::max(d.stride, 0.0f);
     // legs: ground IK <-> airborne pose
+    if (g.jump) d.tuck = jumpTuck(s.vertVel);  // held on landing: the air pose fades out instead of popping straight
     spring(d.airW, d.airWVel, g.jump ? 1.0f : 0.0f, 28.0f, 1.0f, dt);
     d.airW = std::clamp(d.airW, 0.0f, 1.0f);
     // idle layer: fades in slowly when standing, out quickly when moving; its clock keeps running while it fades
@@ -350,7 +404,10 @@ void leftArmIK(const HumanoidRig& r, const Quat& sh, Vec3 target, const Quat& ha
     Vec3 to = sh.conjugate().rotate(target - a);  // shoulder frame
     float dist = length(to);
     const Vec3 dir = dist > 1e-4f ? to * (1.0f / dist) : Vec3{0, -1, 0};
-    dist = std::clamp(dist, std::abs(l1 - l2) + 1e-3f, (l1 + l2) * 0.999f);
+    // soft reach limit (as in solveLeg): the elbow eases straight instead of snapping when the grip overreaches
+    const float full = l1 + l2, soft0 = 0.9f * full;
+    if (dist > soft0) dist = soft0 + 0.09f * full * std::tanh((dist - soft0) / (0.09f * full));
+    dist = std::max(dist, std::abs(l1 - l2) + 1e-3f);
     const float cosE = std::clamp((l1 * l1 + l2 * l2 - dist * dist) / (2 * l1 * l2), -1.0f, 1.0f);
     const float bend = PI - std::acos(cosE);
     fa = fwd(bend);
@@ -383,13 +440,17 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
     const float heavyHeld = heavyInHand(s);
     const float scale = std::max(0.3f, s.scale), inv = 1.0f / scale;  // the pose is scaled with the root
-    const float speed = g.speed, moveK = g.moveK, runK = g.runK, ph = g.ph;
     const float dur = actionDuration(s.action);
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
     const float sw = swingWeight(s);
     const SwingKeys keys = swingKeys(s.action, H);
     const float airW = d.init ? d.airW : (g.jump ? 1.0f : 0.0f);
-    const float rollW = s.action == Action::Dodge ? bump(0.0f, 0.12f, 0.82f, 1.0f, t) : 0.0f;
+    const bool dodging = s.action == Action::Dodge;
+    const float dashLegW = dodging ? track(t, {{0, 0}, {0.1f, 1}, {0.6f, 1}, {0.95f, 0}}) : 0.0f;
+    // the gait (hip swing, bob, stride) fades out under the dash: it has its own legs and torso
+    const float speed = g.speed, moveK = g.moveK * (1.0f - dashLegW), runK = g.runK, ph = g.ph;
+    const Dash dash = dodging ? dashOf(s) : Dash{};
+    const float dashB = dodging ? dashBurst(t, s.species) : 0.0f;
     const float deathW = s.action == Action::Death ? smooth(0.0f, 0.15f, t) : 0.0f;
     const float lookW = d.init ? d.look : std::clamp(s.lookW, 0.0f, 1.0f);
 
@@ -448,28 +509,45 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float stepK = isSwing(s.action) ? track(t, {{0, 0}, {keys.hit, 1, Ease::Out}, {0.82f, 1}, {1, 0}}) * sw * stand : 0.0f;
     const float stepLift = isSwing(s.action) ? 0.06f * (bump(0.04f, 0.12f, keys.hit - 0.1f, keys.hit, t) + bump(0.82f, 0.88f, 0.94f, 1.0f, t)) * sw * stand : 0.0f;
     Vec3 ankle[2];
-    float footPitch[2];
+    float footPitch[2], support[2];  // support: 1 planted .. 0 mid-swing (only planted feet hold the pelvis down)
     for (int side = 0; side < 2; ++side) {
         const float phase = std::fmod(s.walkPhase + (side ? 0.5f : 0.0f), 1.0f);
         float f, up = 0, pitch;
+        support[side] = 1.0f;
         if (phase < sf) {  // stance: the foot moves backwards on the ground at body speed; the heel lifts at toe-off
             f = lerpf(0.5f, -0.5f, phase / sf) * stride;
             pitch = 0.45f * smooth(0.65f, 1.0f, phase / sf);
         } else {           // swing: forward through the air (running: knee high, heel kicked back early)
             const float k = (phase - sf) / (1.0f - sf);
+            support[side] = 1.0f - bump(0.0f, 0.3f, 0.7f, 1.0f, k) * strideK;
             f = lerpf(-0.5f, 0.5f, ease(Ease::Smooth, k)) * stride;
-            const float kk = lerpf(k, std::pow(k, 0.7f), runK);
+            const float kk = k + 0.5f * runK * k * (1.0f - k);  // running: the foot peaks early (finite slope: no pop)
             up = std::sin(kk * PI) * lift;
             pitch = 0.45f * (1.0f - smooth(0.0f, 0.35f, k)) - 0.25f * bump(0.5f, 0.85f, 0.95f, 1.0f, k);
         }
         const float sideSign = side == 0 ? 1.0f : -1.0f;
-        const float lx = sideSign * (0.11f + 0.04f * heavyHeld) + dir.x * f + id.footSide[side];
-        const float lz = dir.y * f + id.footFwd[side] + (side == 0 ? stepK * (0.2f + 0.12f * H) : -stepK * 0.04f);
+        float lx = sideSign * (0.11f + 0.04f * heavyHeld) + dir.x * f + id.footSide[side];
+        float lz = dir.y * f + id.footFwd[side] + (side == 0 ? stepK * (0.2f + 0.12f * H) : -stepK * 0.04f);
         up += id.footLift[side] + (side == 0 ? stepLift : 0.0f);
+        if (dashLegW > 0) {
+            // lead foot: the one on the side of the dash (forward: left, back: right), so the legs never cross;
+            // the trailing foot pushes off, extends behind the dash and lifts its heel / leaves the ground
+            const float lat = dash.dir.x;
+            const bool lead = std::abs(lat) > 0.3f ? (lat > 0) == (side == 0) : (dash.dir.y >= 0) == (side == 0);
+            const float spread = lead ? 0.3f : -(0.42f - 0.17f * std::abs(lat));  // sideways: a shorter trail
+            const float low = 1.0f + 0.25f * H;
+            const float dx = sideSign * (0.14f + 0.04f * H) + dash.dir.x * spread * low, dz = dash.dir.y * spread * low;
+            const float trailUp = lead ? 0.0f : 0.12f * bump(0.05f, 0.18f, 0.42f, 0.62f, t);
+            lx = lerpf(lx, dx, dashLegW), lz = lerpf(lz, dz, dashLegW), up = lerpf(up, trailUp, dashLegW);
+            pitch = lerpf(pitch, lead ? -0.05f : 0.5f * smooth(0.04f, 0.15f, t), dashLegW);
+            support[side] = lerpf(support[side], lead ? 1.0f : 1.0f - smooth(0.1f, 0.2f, t) * (1.0f - smooth(0.45f, 0.62f, t)), dashLegW);
+        }
         const float wx = s.pos.x + (lx * cy + lz * sy) * scale, wz = s.pos.z + (-lx * sy + lz * cy) * scale;
-        const float groundY = (ground.height(wx, wz) - s.pos.y) * inv;  // terrain relative to the root
+        // terrain relative to the root, soft-limited: on a cliff edge the foot stays near the body's level instead of
+        // dragging the pelvis down to a ledge a metre below (that showed as a pop when the support foot changed)
+        const float groundY = 0.3f * std::tanh((ground.height(wx, wz) - s.pos.y) * inv / 0.3f);
         ankle[side] = {lx, groundY + up + 0.08f, lz};
-        footPitch[side] = pitch * strideK;
+        footPitch[side] = lerpf(pitch * strideK, pitch, dashLegW);
     }
 
     // ---- pelvis: gait bob (walk: high over the stance leg, low at heel strike; run: low at mid-stance, high in
@@ -502,41 +580,44 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // the draw's torso twist stays above the pelvis (the hip holster turns with the pelvis)
     float pelvisYaw = -std::cos(ph) * hipYawA + (chestYaw - drawYaw) * follow;
     float rootPitch = leanY * 0.25f, rootRoll = 0.05f * (1.0f - 0.5f * runK) * stanceSway - leanX * 0.5f + id.hipRoll;
-    if (s.action == Action::Dodge) {  // dip, forward roll around the pelvis, rise
-        rootPitch = smooth(0.12f, 0.8f, t) * 2 * PI;
+    if (dodging) {  // the whole body leans into the dash (heavy weapons: further, the weapon drags)
+        const float lean = dashB * (1.0f + 0.4f * H) * (s.species == Species::Automaton ? 0.7f : 1.0f);
+        rootPitch += lean * (0.28f * dash.fwd - 0.18f * dash.back);
+        rootRoll -= lean * 0.22f * (dash.left - dash.right);
     } else if (s.action == Action::Death) {
         rootPitch = -smooth(0.0f, 0.7f, t) * (PI / 2 - 0.08f);
         rootRoll = smooth(0.2f, 0.8f, t) * 0.15f;
     }
     const Quat pelvisQ = ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll);
+    const Quat standQ = s.action == Action::Death ? ry(pelvisYaw) : pelvisQ;  // reach test without the fall
 
-    // ---- sink the pelvis until both ankles are within reach of the (rotated) hips; soft minimum: no kinks
+    // ---- sink the pelvis until the planted ankles are within reach of the (rotated) hips; soft minimum: no kinks
     float groundDrop = pelvisDrop;
     const Vec3 pelvisBase = r.skel.bones()[size_t(r.pelvis)].offset;
     for (int side = 0; side < 2; ++side) {
-        const Vec3 hip = pelvisBase + rootShift + pelvisQ.rotate(r.skel.bones()[size_t(r.thigh[size_t(side)])].offset);
+        const Vec3 hip = pelvisBase + rootShift + standQ.rotate(r.skel.bones()[size_t(r.thigh[size_t(side)])].offset);
         const float dx = ankle[side].x - hip.x, dz = ankle[side].z - hip.z;
         const float h2 = std::min(dx * dx + dz * dz, reachR * reachR * 0.9f);
-        const float limit = ankle[side].y + std::sqrt(reachR * reachR - h2) - hip.y;  // drop at which the leg is at full reach
+        // drop at which the leg is at full reach; a swinging foot barely counts (its knee bends instead)
+        const float limit = lerpf(pelvisDrop, ankle[side].y + std::sqrt(reachR * reachR - h2) - hip.y, support[side]);
         const float k = 0.04f, hdiff = std::max(k - std::abs(groundDrop - limit), 0.0f) / k;
         groundDrop = std::min(groundDrop, limit) - hdiff * hdiff * k * 0.25f;
     }
     groundDrop = std::max(groundDrop, pelvisDrop - 0.4f);
     // jump legs: extended at take-off, tucked at the apex, reaching for the ground when falling
-    float tuck = 0;
-    if (g.jump) {
-        const float k = std::clamp(s.vertVel / 7.0f, -1.0f, 1.0f);
-        tuck = k > 0 ? 1.0f - 0.85f * smooth(0.4f, 1.0f, k) : 1.0f - 0.55f * smooth(0.0f, 1.0f, -k);
-    }
+    const float tuck = d.init ? d.tuck : (g.jump ? jumpTuck(s.vertVel) : 0.0f);
     pelvisDrop = lerpf(groundDrop, -0.05f * tuck, airW);
 
-    if (s.action == Action::Dodge) pelvisDrop -= track(t, {{0, 0}, {0.12f, 0.18f}, {0.45f, 0.5f}, {0.8f, 0.25f}, {1, 0}});
-    else if (s.action == Action::Death) pelvisDrop -= smooth(0.0f, 0.7f, t) * 0.75f;
+    if (dodging) {  // push-off dip, low silhouette through the burst (ratfolk scurry lower)
+        const float low = 0.1f + 0.04f * H + (s.species == Species::Ratfolk ? 0.06f : 0.0f);
+        const float sink = track(t, {{0, 0}, {0.14f, 1}, {0.5f, 1}, {0.88f, 0}});  // smoother than the arms: no hop
+        pelvisDrop -= sink * low + 0.04f * bump(0.0f, 0.06f, 0.09f, 0.2f, t);
+    } else if (s.action == Action::Death) pelvisDrop -= smooth(0.0f, 0.7f, t) * 0.75f;
 
     // head: steady against the torso swing, looks at the nearest foe within limits, otherwise glances around
     const float torsoYaw = chestYaw * 1.15f + std::cos(ph) * shoulderA;
     float lookYaw = 0, lookPitch = 0;
-    if (lookW > 0.01f && s.action != Action::Death && s.action != Action::Dodge) {
+    if (lookW > 0.01f && s.action != Action::Death) {
         const Vec3 eye = s.pos + Vec3{0, 1.6f * s.scale, 0};
         const Vec3 to = s.lookAt - eye;
         const float lx = to.x * cy - to.z * sy, lz = to.x * sy + to.z * cy;
@@ -565,7 +646,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL{};
     // two-handed weapons: the off hand closes on the haft below the main hand (not while it casts, rolls or dies)
     const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
-    const float gripW = wp.twoHanded ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - rollW) * (1.0f - deathW) : 0.0f;
+    const float gripW = wp.twoHanded ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f;
     if (gripW > 0.001f) {
         Vec3 hand;
         Quat handRot;
@@ -585,7 +666,6 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
 
     // ---- legs: ground IK under the rotated pelvis, blended with the airborne / roll / death leg poses
     const Vec3 pelvisPos = r.skel.bones()[size_t(r.pelvis)].offset + p.rootOffset;
-    const float rollTuck = bump(0.08f, 0.3f, 0.7f, 0.88f, t);
     for (int side = 0; side < 2; ++side) {
         LegPose leg = solveLeg(r, side, pelvisQ, pelvisPos, ankle[side], footPitch[side]);
         auto mix = [&](float hipA, float knee, float w) {
@@ -595,7 +675,6 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             leg.foot = Quat::slerp(leg.foot, rx(hipA - knee), w);
         };
         mix(0.15f + (side == 0 ? 1.0f : 0.6f) * tuck, 0.3f + (side == 0 ? 1.6f : 1.15f) * tuck, airW);  // left leg leads
-        mix(0.3f + 1.9f * rollTuck, 0.3f + 2.1f * rollTuck, rollW);
         mix(0.3f, 0.2f + 0.9f * bump(0.0f, 0.2f, 0.4f, 0.7f, t), deathW);  // knees buckle first
         p.rotation[size_t(r.thigh[size_t(side)])] = leg.thigh;
         p.rotation[size_t(r.shin[size_t(side)])] = leg.shin;

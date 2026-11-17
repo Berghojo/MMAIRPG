@@ -36,9 +36,12 @@ struct AnimDynamics {
     bool wasAirborne = false;
     float lastVertVel = 0;
     float look = 0;                   // head look-at weight
+    float tuck = 0;                   // airborne leg tuck, held after landing while the air pose fades out
     float airW = 0, airWVel = 0;      // 0 feet on the ground (IK) .. 1 airborne leg pose: no pop at take-off / landing
     float idleW = 0;                  // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
     float stillClock = 0;             // seconds standing still: idle variant schedule (keeps running while fading out)
+    mm::Vec2 gaitDir{0, 1};          // local movement direction of the stride (+Y forward), eased the same way
+    float gaitSpeed = 0;              // ground speed driving the gait shape: eased, held through a dash burst
     float stride = 0, strideVel = 0;  // stance travel (m) eased in on start-up: feet never pop to full stride
 };
 
@@ -58,6 +61,7 @@ struct CharacterState {
     Species species = Species::Human;  // movement style; visual only, set by the client
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
+    mm::Vec2 dodgeDir{0, 1};  // dash direction of Action::Dodge in the LOCAL frame (x right, y forward, unit), set at its start
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
     AnimDynamics dyn;
@@ -66,6 +70,8 @@ struct CharacterState {
 };
 
 float actionDuration(Action a);
+/** Normalised dodge time of the push-off frame (the feet leave the ground): cue for a steam puff / dust VFX. */
+constexpr float DODGE_PUSH_OFF = 0.1f;
 /** Normalised [0,1] window in which an attack deals damage. */
 bool inHitWindow(Action a, float t);
 /** The weapon is in the hand (else in its holster): the hand reaches the holster at weaponDrawn 0.5. */

@@ -165,7 +165,8 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     s.pos.y = ground_.height(s.pos.x, s.pos.z);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled (shared with the animator's foot planting: no sliding)
-    s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f), 1.0f);
+    // the stride cycle pauses during a dodge dash (the animator plays dedicated dash legs; no footfalls mid-burst)
+    if (s.action != Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f), 1.0f);
     if (turnToMove && length(desired) > 0.1f) {
         const float want = std::atan2(desired.x, desired.y);
         s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 12.0f));

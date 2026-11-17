@@ -132,9 +132,12 @@ void poseDelta(const mm::Pose& a, const mm::Pose& b, float& rot, float& off) {
     for (size_t i = 0; i < a.rotation.size(); ++i) rot = std::max(rot, quatAngle(a.rotation[i], b.rotation[i]));
     off = length(a.rootOffset - b.rootOffset);
 }
+/** Terrain for the animation tests: seed 1337 around a plain with walkable slopes (up to ~13 deg; the origin of
+ * that seed is a 45 deg sea-floor flank no one walks on). */
 struct AnimWorld {
     Heightfield hf;
     game::Ground ground;
+    mm::Vec3 start() const { return {-100, ground.height(-100, 1600), 1600}; }
     AnimWorld() {
         hf.seed = 1337;
         ground.hf = &hf;
@@ -253,6 +256,16 @@ TEST("Idle-Ebene: stetig in der Zeit, Spezies verschieden, Menge nicht im Gleich
 }
 
 namespace {
+/** Dash like the sim: a burst of ~4 m in 0.3 s with ease-out along dodgeDir (local: x right, y forward), facing kept. */
+Vec2 dashVelocity(const game::CharacterState& s) {
+    const float tau = std::min(s.actionTime / 0.3f, 1.0f);
+    const float v = (2.0f * 4.0f / 0.3f) * (1.0f - tau);
+    const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
+    // local right = -X of the facing frame (world: (-cos yaw, sin yaw)), forward = (sin yaw, cos yaw)
+    const Vec2 right{-cy, sy}, fwd{sy, cy};
+    return (right * s.dodgeDir.x + fwd * s.dodgeDir.y) * v;
+}
+
 /** Drives a combatant through every state (idle, run, turn, stop, draw, combo, hit, roll, cast, running swing,
  * jump, stow, long idle) like WorldSim does and reports the largest per-step pose change. */
 void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, float& maxOff, int& variants) {
@@ -263,7 +276,7 @@ void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, floa
     s.species = sp;
     s.seed = 99;
     s.scale = 1.05f;
-    s.pos = {0, w.ground.height(0, 0), 0};
+    s.pos = w.start();
     mm::Pose prev, pose;
     Mat4 root;
     maxRot = maxOff = 0;
@@ -281,7 +294,7 @@ void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, floa
         if (T >= 7.5f) draw = 1;
         if (T >= 8.5f && T < 8.5f + dt) s.action = game::Action::Attack1, s.actionTime = 0;
         if (T >= 12.0f && T < 12.0f + dt) s.action = game::Action::Hit, s.actionTime = 0, s.hitDir = 0.7f;
-        if (T >= 13.0f && T < 13.0f + dt) s.action = game::Action::Dodge, s.actionTime = 0;
+        if (T >= 13.0f && T < 13.0f + dt) s.action = game::Action::Dodge, s.actionTime = 0, s.dodgeDir = {-0.6f, -0.8f};
         if (T >= 14.0f && T < 16.0f) target = 1.9f;
         if (T >= 14.5f && T < 14.5f + dt) s.action = game::Action::Cast, s.actionTime = 0;
         if (T >= 16.0f && T < 18.0f) target = 6.6f;
@@ -300,13 +313,12 @@ void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, floa
                 s.actionTime = 0;
             }
         }
-        if (s.action == game::Action::Dodge)
-            target = 6.0f * std::sin(std::min(s.actionTime / game::actionDuration(game::Action::Dodge), 1.0f) * PI) + 1.0f;
         const Vec2 want{std::sin(s.yaw) * target, std::cos(s.yaw) * target};
-        s.velocity = s.velocity + (want - s.velocity) * (1.0f - std::exp(-dt * 10.0f));
+        if (s.action == game::Action::Dodge) s.velocity = dashVelocity(s);
+        else s.velocity = s.velocity + (want - s.velocity) * (1.0f - std::exp(-dt * 10.0f));
         s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
         const float speed = length(s.velocity);
-        s.walkPhase = std::fmod(s.walkPhase + speed * dt / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
+        if (s.action != game::Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + speed * dt / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
         const float gy = w.ground.height(s.pos.x, s.pos.z);
         if (s.airborne) {
             s.pos.y += s.vertVel * dt;
@@ -357,13 +369,88 @@ TEST("Animation: keine Spruenge bei Zustandswechseln (Lauf, Combo, Rolle, Sprung
     }
 }
 
+TEST("Ausweichen: Sprint in acht Richtungen stetig, Uebergang in Lauf und Angriff, Richtung sichtbar") {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    const Vec2 dirs[] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {0.7071f, 0.7071f}, {-0.7071f, 0.7071f}, {0.7071f, -0.7071f}, {-0.7071f, -0.7071f}};
+    const game::Species species[] = {game::Species::Human, game::Species::Automaton, game::Species::Ratfolk};
+    mm::Pose burst[4];  // mid-burst pose of the four main directions (human, sabre)
+    int pops = 0;
+    for (int di = 0; di < 8; ++di) {
+        for (const game::Species sp : species) {
+            for (int wpn = 1; wpn <= int(game::Weapon::Hammer); wpn += 2) {  // sabre (light), hammer (heavy)
+                game::CharacterState s;
+                s.weapon = uint8_t(wpn);
+                s.weaponDrawn = 1;
+                s.species = sp;
+                s.seed = 7;
+                s.pos = w.start();
+                s.velocity = {0, 4.2f};
+                mm::Pose prev, pose;
+                Mat4 root;
+                float worstR = 0, worstO = 0;
+                const float dt = 1.0f / 960;
+                for (int i = 0; i < 960 * 2; ++i) {
+                    const float T = float(i) * dt;
+                    if (i == 480) s.action = game::Action::Dodge, s.actionTime = 0, s.dodgeDir = dirs[di];
+                    if (s.action != game::Action::None) {
+                        s.actionTime += dt;
+                        if (s.actionTime >= game::actionDuration(s.action)) {  // straight into a swing (Angriff)
+                            s.action = s.action == game::Action::Dodge ? game::Action::Attack1 : game::Action::None;
+                            s.actionTime = 0;
+                        }
+                    }
+                    if (s.action == game::Action::Dodge) s.velocity = dashVelocity(s);
+                    else s.velocity = s.velocity + (Vec2{0, 4.2f} - s.velocity) * (1.0f - std::exp(-dt * 14.0f));
+                    s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
+                    s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+                    const float speed = length(s.velocity);
+                    if (s.action != game::Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + speed * dt / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
+                    s.time = T;
+                    game::stepAnimation(s, dt);
+                    anim.evaluate(s, w.ground, pose, root);
+                    if (i > 0) {
+                        float r, o;
+                        poseDelta(prev, pose, r, o);
+                        worstR = std::max(worstR, r), worstO = std::max(worstO, o);
+                        if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > 0.008f)) {
+                            int wj = 0;
+                            for (size_t j = 0; j < pose.rotation.size(); ++j)
+                                if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(wj)], pose.rotation[size_t(wj)])) wj = int(j);
+                            std::printf("      dir %d T=%.4f r=%.3f o=%.4f %s action %d at %.3f\n", di, double(T), double(r), double(o),
+                                        rig.skel.bones()[size_t(wj)].name.c_str(), int(s.action), double(s.actionTime));
+                        }
+                    }
+                    if (di < 4 && sp == game::Species::Human && wpn == 1 && s.action == game::Action::Dodge &&
+                        s.actionTime < 0.3f * game::actionDuration(game::Action::Dodge))
+                        burst[di] = pose;
+                    std::swap(prev, pose);
+                }
+                if (worstR >= 0.06f || worstO >= 0.008f)
+                    std::printf("    Richtung %d %s %s: %.4f rad, %.4f m je 1/960 s\n", di, game::speciesName(sp),
+                                game::weaponAnimProfile(uint8_t(wpn)).name, double(worstR), double(worstO));
+                if (worstR >= 0.06f || worstO >= 0.008f) ++pops;
+            }
+        }
+    }
+    CHECK_EQ(pops, 0);
+    // the four dashes read differently: forward pitches the pelvis forward, back leans back, sideways roll opposite
+    const size_t pel = size_t(rig.pelvis);
+    const Vec3 upF = burst[0].rotation[pel].rotate({0, 1, 0}), upB = burst[1].rotation[pel].rotate({0, 1, 0});
+    const Vec3 upR = burst[2].rotation[pel].rotate({0, 1, 0}), upL = burst[3].rotation[pel].rotate({0, 1, 0});
+    CHECK(upF.z > upB.z + 0.1f);  // torso tipped forward vs back
+    CHECK(upR.x < upL.x - 0.1f);  // dash right (-X): leans right; dash left: leans left
+    CHECK(burst[0].rootOffset.y < -0.05f);  // low silhouette
+}
+
 TEST("Waffe ziehen und wegstecken: stetig im Lauf, Griffwechsel an der Hand") {
     AnimWorld w;
     const game::HumanoidAnimator anim;
     for (int wpn = 1; wpn < int(game::Weapon::Count); ++wpn) {
         game::CharacterState s;
         s.weapon = uint8_t(wpn);
-        s.pos = {0, w.ground.height(0, 0), 0};
+        s.pos = w.start();
         s.velocity = {0, 4.2f};
         mm::Pose prev, pose;
         Mat4 root;
@@ -399,7 +486,7 @@ float actorFootSlide(float speed, uint8_t weapon, float scale) {
     s.weapon = weapon;
     s.weaponDrawn = 1;
     s.scale = scale;
-    s.pos = {0, w.ground.height(0, 0), 0};
+    s.pos = w.start();
     s.velocity = {0, speed};
     const float dt = 1.0f / 480;
     mm::Pose pose;
@@ -479,7 +566,7 @@ TEST("Kurvenlage: in der Linkskurve neigt sich der Koerper nach links, Bremsen s
     const auto& rig = game::humanoidRig();
     auto headX = [&](float yawRate) {
         game::CharacterState s;
-        s.pos = {0, w.ground.height(0, 0), 0};
+        s.pos = w.start();
         const float dt = 1.0f / 120;
         for (int i = 0; i < 120; ++i) {
             s.yaw += yawRate * dt;
@@ -500,7 +587,7 @@ TEST("Kurvenlage: in der Linkskurve neigt sich der Koerper nach links, Bremsen s
     CHECK(headX(-1.5f) < headX(0.0f) - 0.03f);
     // braking: leans back, then the spring rocks forward past upright
     game::CharacterState s;
-    s.pos = {0, w.ground.height(0, 0), 0};
+    s.pos = w.start();
     const float dt = 1.0f / 120;
     float minLean = 0, maxAfter = 0;
     for (int i = 0; i < 240; ++i) {
@@ -524,7 +611,7 @@ TEST("Schwere Waffe: tieferer Schwerpunkt im Schlag, breiterer Stand, Schritt nu
         game::CharacterState s;
         s.weapon = uint8_t(wpn);
         s.weaponDrawn = 1;
-        s.pos = {0, w.ground.height(0, 0), 0};
+        s.pos = w.start();
         s.velocity = {0, speed};
         s.action = game::Action::Attack1;
         const float dt = 1.0f / 240;
