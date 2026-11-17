@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/characters.hpp"
 #include "game/content/city.hpp"
+#include "game/content/items.hpp"
 
 namespace game {
 using namespace mm;
@@ -51,6 +53,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at) {
     a.hp = a.maxHp = 120;
     a.role = Role::Hero;
     a.damageMul = gear_;
+    a.armor = float(equipmentStats(archetypeAppearance(Archetype::Hero)).armor);
     actors_.insert(actors_.begin(), a);
     for (int i = 0; i < enemyGroupsTarget; ++i) spawnGroup();
 }
@@ -158,6 +161,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     // dodge i-frames
     if (target.anim.action == Action::Dodge && target.anim.actionTime > 0.05f && target.anim.actionTime < 0.42f) return;
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
+    amount *= armorFactor(target.armor);  // equipment armour (items.hpp)
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
     // blocking towards the attacker absorbs most of the hit

@@ -16,6 +16,9 @@
 namespace game {
 using namespace mm;
 
+/** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
+constexpr int SHOWCASE_ID = -100;
+
 namespace {
 std::string fmt(const char* f, auto... args) {
     char buf[256];
@@ -149,13 +152,20 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
     for (int i = 0; i < int(Archetype::Count); ++i) {
-        const Appearance look = archetypeAppearance(Archetype(i));
+        const Appearance look = appearanceOf(Archetype(i));
         looks_[size_t(i)] = slotMaterials(look);
         heights_[size_t(i)] = look.heightScale();
     }
 }
 
+Appearance Game::appearanceOf(Archetype a) const {
+    Appearance look;
+    if (a == Archetype::Default && !opts_.showcaseLook.empty() && parseLook(opts_.showcaseLook, look)) return look;
+    return archetypeAppearance(a);
+}
+
 Archetype Game::archetypeOf(const Actor& a) {
+    if (a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count)) return Archetype(SHOWCASE_ID - a.id);  // showcase lineup
     switch (a.role) {
         case Role::Vanguard: return Archetype::Vanguard;
         case Role::Mender: return Archetype::Mender;
@@ -195,7 +205,7 @@ void Game::buildCharacterModels() {
     // sculpting + simplification takes ~1 s per archetype: build them all in parallel
     std::array<CharacterModel, size_t(Archetype::Count)> built;
     jobs_.parallelFor(int(Archetype::Count), 1, [&](int b, int e) {
-        for (int i = b; i < e; ++i) built[size_t(i)] = buildCharacter(Archetype(i));
+        for (int i = b; i < e; ++i) built[size_t(i)] = buildCharacter(appearanceOf(Archetype(i)));
     });
     for (size_t i = 0; i < built.size(); ++i) {
         for (int lod = 0; lod < CharacterModel::LODS; ++lod)
@@ -469,7 +479,7 @@ void Game::render(float dt) {
         for (int i = 0; i < int(Archetype::Count); ++i) {
             if (!all && i != showcase_) continue;
             Actor a = p;
-            a.id = 1000 + i;
+            a.id = SHOWCASE_ID - i;
             a.role = i <= int(Archetype::Striker) ? std::array{Role::Hero, Role::Vanguard, Role::Mender, Role::Striker}[size_t(i)] : Role::None;
             a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
             a.instance = i >= int(Archetype::Rustbot);
@@ -478,7 +488,7 @@ void Game::render(float dt) {
             a.anim.velocity = {};
             a.anim.action = Action::None;
             a.anim.blocking = 0;
-            const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.95f : 0.0f;
+            const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.85f : 0.0f;
             a.anim.pos = p.anim.pos + right * x;
             a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
             addCharacter(a, lookOf(a));

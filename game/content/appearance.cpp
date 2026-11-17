@@ -5,6 +5,7 @@
 
 #include "engine/core/rng.hpp"
 #include "game/content/humanhair.hpp"
+#include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 
 namespace game {
@@ -87,36 +88,34 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
 }
 Vec3 lin(Vec3 c) { return {std::pow(c.x, 2.2f), std::pow(c.y, 2.2f), std::pow(c.z, 2.2f)}; }
 
-constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART", "KOPFBEDECKUNG", "OBERTEIL", "BEINKLEID", "SCHUHE",
-                                          "HAENDE", "SCHULTERN", "RUECKEN", "WAFFE", "NEBENHAND"};
+constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART"};
 constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT"};
 constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART"};
-constexpr const char* HEAD_N[] = {"KEINE", "SCHUTZBRILLE", "ZYLINDER", "MELONE", "SCHIEBERMUETZE", "KAPUZE", "ATEMMASKE", "EISENHELM"};
-constexpr const char* TORSO_N[] = {"KEINES", "HEMD", "WESTE", "MANTEL", "JACKE", "SCHUERZE", "PANZERROCK", "ROBE", "LUMPEN", "KORSETT"};
-constexpr const char* LEGS_N[] = {"KEINE", "HOSE", "KNIEBUNDHOSE", "ROCK", "LEGGINGS"};
-constexpr const char* FEET_N[] = {"BARFUSS", "STIEFEL", "ARBEITSSTIEFEL", "OVERKNEESTIEFEL"};
-constexpr const char* HANDS_N[] = {"KEINE", "HANDSCHUHE", "PANZERHANDSCHUHE"};
-constexpr const char* SHOULDER_N[] = {"KEINE", "SCHULTERPLATTE", "SCHULTERPLATTEN", "UMHANG"};
-constexpr const char* BACK_N[] = {"NICHTS", "DRUCKKESSEL", "SCHAL"};
-constexpr const char* WEAPON_N[] = {"KEINE", "SAEBEL", "HACKMESSER", "DAMPFHAMMER", "LATERNENSTAB"};
-constexpr const char* OFFHAND_N[] = {"NICHTS", "SCHUTZSCHILD", "HACKMESSER"};
-constexpr int STYLE_COUNT[] = {int(Hair::Count),     int(FacialHair::Count), int(Headwear::Count), int(Torso::Count),
-                               int(Legwear::Count),  int(Footwear::Count),   int(Handwear::Count), int(Shoulders::Count),
-                               int(Back::Count),     int(Weapon::Count),     int(Offhand::Count)};
-const char* const* STYLE_NAMES[] = {HAIR_N, BEARD_N, HEAD_N, TORSO_N, LEGS_N, FEET_N, HANDS_N, SHOULDER_N, BACK_N, WEAPON_N, OFFHAND_N};
+constexpr int STYLE_COUNT[] = {int(Hair::Count), int(FacialHair::Count)};
+const char* const* STYLE_NAMES[] = {HAIR_N, BEARD_N};
+static_assert(sizeof(STYLE_COUNT) / sizeof(int) == size_t(StyleCategory::Count));
 
-constexpr const char* PROSTHETIC_SLOT_N[] = {"LINKER ARM", "RECHTER ARM", "LINKES BEIN", "RECHTES BEIN", "AUGEN", "KIEFER", "WIRBELSAEULE", "KERN"};
+constexpr const char* EQUIP_SLOT_N[] = {"KOPF", "SCHULTERN", "OBERTEIL", "HOSE", "SCHUHE", "RUCKSACK", "WAFFE", "NEBENHAND"};
+constexpr const char* PROSTHETIC_SLOT_N[] = {"ARM LINKS", "ARM RECHTS", "BEIN LINKS", "BEIN RECHTS", "GESICHT", "ZUSATZGLIED"};
 
-// model 0 is the natural part
-constexpr ProstheticInfo ARM[] = {{"NATUERLICH", "", 0},
+// model 0 is the natural part ("KEINE"; automatons: the standard chassis part)
+constexpr ProstheticInfo ARM[] = {{"KEINE", "", 0},
                                   {"UHRWERKARM", "ANGRIFFSTEMPO +8 %", 2},
                                   {"KOLBENARM", "SCHADEN +10 %", 3},
                                   {"DAMPFHAMMERFAUST", "SCHADEN +18 %, TEMPO -6 %", 4}};
-constexpr ProstheticInfo LEG[] = {{"NATUERLICH", "", 0}, {"FEDERBEIN", "LAUFTEMPO +5 %", 2}, {"HYDRAULIKBEIN", "AUSWEICHEN -15 % AUSDAUER", 2}};
-constexpr ProstheticInfo EYE[] = {{"NATUERLICH", "", 0}, {"MESSINGMONOKEL", "KRITISCH +8 %", 1}, {"PHOSPHOR-OKULARE", "KRITISCH +5 %, SCHADEN +4 %", 2}};
-constexpr ProstheticInfo JAW[] = {{"NATUERLICH", "", 0}, {"ATEMREGLER", "AUSDAUER-REGENERATION +20 %", 1}, {"EISENKIEFER", "ERLITTENER SCHADEN -5 %", 1}};
-constexpr ProstheticInfo SPINE[] = {{"NATUERLICH", "", 0}, {"DRUCKWIRBELSAEULE", "AUSDAUER +25, AUSWEICHEN -10 %", 3}};
-constexpr ProstheticInfo CORE[] = {{"NATUERLICH", "", 0}, {"KESSELHERZ", "DRUCK +6, LEBEN +20", 0}};
+constexpr ProstheticInfo LEG[] = {{"KEINE", "", 0}, {"FEDERBEIN", "LAUFTEMPO +5 %", 2}, {"HYDRAULIKBEIN", "AUSWEICHEN -15 % AUSDAUER", 2}};
+// Gesicht = the former eye and jaw slots: goggle eyes, respirator face, jaw plate
+constexpr ProstheticInfo FACE[] = {{"KEINE", "", 0},
+                                   {"MESSINGMONOKEL", "KRITISCH +8 %", 1},
+                                   {"PHOSPHOR-OKULARE", "KRITISCH +5 %, SCHADEN +4 %", 2},
+                                   {"ATEMREGLER", "AUSDAUER-REGENERATION +20 %", 1},
+                                   {"EISENKIEFER", "ERLITTENER SCHADEN -5 %", 1}};
+// Zusatzglied on a spine mount; the tail carries the former pressure spine's stats
+constexpr ProstheticInfo EXTRA[] = {{"KEINE", "", 0},
+                                    {"GREIFARM", "SCHADEN +6 %", 3},
+                                    {"DAMPFSCHWANZ", "AUSDAUER +25, AUSWEICHEN -10 %", 3},
+                                    {"MANIPULATOR", "ANGRIFFSTEMPO +6 %, KRITISCH +3 %", 3}};
+static_assert(sizeof(FACE) / sizeof(FACE[0]) == FACE_COUNT && sizeof(EXTRA) / sizeof(EXTRA[0]) == EXTRA_COUNT);
 
 const ProstheticInfo* prostheticTable(ProstheticSlot s, int& n) {
     switch (s) {
@@ -124,10 +123,8 @@ const ProstheticInfo* prostheticTable(ProstheticSlot s, int& n) {
         case P_ARM_R: return n = 4, ARM;
         case P_LEG_L:
         case P_LEG_R: return n = 3, LEG;
-        case P_EYES: return n = 3, EYE;
-        case P_JAW: return n = 3, JAW;
-        case P_SPINE: return n = 2, SPINE;
-        case P_CORE: return n = 2, CORE;
+        case P_FACE: return n = FACE_COUNT, FACE;
+        case P_EXTRA: return n = EXTRA_COUNT, EXTRA;
         default: return n = 1, ARM;
     }
 }
@@ -200,6 +197,12 @@ const ProstheticInfo& prostheticInfo(ProstheticSlot s, int model) {
     return t[std::clamp(model, 0, n - 1)];
 }
 
+const char* equipSlotName(EquipSlot s) { return EQUIP_SLOT_N[std::min<size_t>(s, EQ_COUNT - 1)]; }
+const char* editorGroupName(EditorGroup g) {
+    constexpr const char* N[] = {"AUSSEHEN", "AUSRUESTUNG", "PROTHESEN"};
+    return N[std::min<size_t>(size_t(g), size_t(EditorGroup::Count) - 1)];
+}
+
 const char* styleCategoryName(StyleCategory c) { return STYLE_CATEGORY[std::min<size_t>(size_t(c), size_t(StyleCategory::Count) - 1)]; }
 int styleOptions(StyleCategory c) { return STYLE_COUNT[std::min<size_t>(size_t(c), size_t(StyleCategory::Count) - 1)]; }
 const char* styleOptionName(StyleCategory c, int option) {
@@ -208,6 +211,9 @@ const char* styleOptionName(StyleCategory c, int option) {
 }
 
 void Appearance::set(Slider k, float v01) { sliders[k] = uint8_t(std::lround(std::clamp(v01, 0.0f, 1.0f) * 255.0f)); }
+
+Weapon Appearance::weapon() const { return item(EQ_WEAPON) ? Weapon(itemInfo(item(EQ_WEAPON)).piece) : Weapon::None; }
+Offhand Appearance::offhand() const { return item(EQ_OFFHAND) ? Offhand(itemInfo(item(EQ_OFFHAND)).piece) : Offhand::None; }
 
 float Appearance::heightScale() const {
     const float base = species == Species::Automaton ? 1.06f : species == Species::Ratfolk ? 0.92f : 1.0f;
@@ -218,6 +224,8 @@ void Appearance::sanitize() {
     if (uint8_t(species) >= uint8_t(Species::Count)) species = Species::Human;
     for (int c = 0; c < C_COUNT; ++c) colours[size_t(c)] = uint8_t(std::min(int(colours[size_t(c)]), paletteSize(ColourSlot(c), species) - 1));
     for (size_t k = 0; k < styles.size(); ++k) styles[k] = uint8_t(std::min(int(styles[k]), STYLE_COUNT[k] - 1));
+    for (int e = 0; e < EQ_COUNT; ++e)  // unknown items, items in the wrong slot or for another species: empty
+        if (!canEquip(species, equipment[size_t(e)], EquipSlot(e))) equipment[size_t(e)] = ITEM_NONE;
     for (int p = 0; p < P_COUNT; ++p) prosthetics[size_t(p)] = uint8_t(std::min(int(prosthetics[size_t(p)]), prostheticModels(ProstheticSlot(p)) - 1));
     if (species == Species::Automaton) {  // no hair on a boiler
         styles[size_t(StyleCategory::Hair)] = 0;
@@ -228,23 +236,73 @@ void Appearance::sanitize() {
 
 std::vector<uint8_t> Appearance::encode() const {
     std::vector<uint8_t> out;
-    out.push_back(1);  // version
+    out.push_back(VERSION);
     out.push_back(uint8_t(species));
     put(out, sliders.data(), sliders.size());
     put(out, colours.data(), colours.size());
     put(out, styles.data(), styles.size());
+    put(out, equipment.data(), equipment.size());
     put(out, prosthetics.data(), prosthetics.size());
     return out;
 }
 
+namespace {
+/**
+ * Version 1 records: one style option per outfit category (hair, beard, headwear, torso, legwear, footwear,
+ * handwear, shoulders, back, weapon, offhand) and the prosthetic slots arm l/r, leg l/r, eyes, jaw, spine, core.
+ * Outfit pieces become the items with that look; gloves and the scarf fold into the top (the plain top when no
+ * variant has them), eyes win over the jaw in the merged face slot, the pressure spine becomes the steam tail and
+ * the boiler heart the boiler pack (its stats moved there), unless the back already holds one.
+ */
+void migrateV1(const std::array<uint8_t, 11>& st, const std::array<uint8_t, 8>& pr, Appearance& a) {
+    enum { HAIR, BEARD, HEAD, TORSO, LEGS, FEET, HANDS, SHOULDERS, BACK, WEAPON, OFFHAND };
+    a.styles[size_t(StyleCategory::Hair)] = st[HAIR];
+    a.styles[size_t(StyleCategory::FacialHair)] = st[BEARD];
+    auto put1 = [&](EquipSlot s, int piece, int variant = 0) {
+        const int id = findItem(s, piece, variant);
+        a.equipment[s] = uint8_t(std::max(id, 0));
+    };
+    put1(EQ_HEAD, st[HEAD]);
+    put1(EQ_SHOULDERS, st[SHOULDERS]);
+    put1(EQ_TROUSERS, st[LEGS]);
+    put1(EQ_SHOES, st[FEET]);
+    put1(EQ_WEAPON, st[WEAPON]);
+    put1(EQ_OFFHAND, st[OFFHAND]);
+    // top: the closest variant with the old gloves and scarf
+    const int gloves = st[HANDS] == 1 ? TV_GLOVES : st[HANDS] == 2 ? TV_GAUNTLETS : 0, scarf = st[BACK] == 2 ? TV_SCARF : 0;
+    int top = ITEM_NONE;
+    if (st[TORSO] != 0)
+        for (int v : {gloves | scarf, gloves, scarf, 0})
+            if (const int id = findItem(EQ_TOP, st[TORSO], v); id > 0) {
+                top = id;
+                break;
+            }
+    for (int id = 1; top == ITEM_NONE && st[TORSO] != 0 && id < itemCount(); ++id)  // only a variant has that look
+        if (itemInfo(id).slot == EQ_TOP && itemInfo(id).piece == st[TORSO]) top = id;
+    a.equipment[EQ_TOP] = uint8_t(top);
+    a.equipment[EQ_BACKPACK] = uint8_t(st[BACK] == 1 || pr[7] > 0 ? IT_BOILER : ITEM_NONE);
+    for (int p = 0; p < 4; ++p) a.prosthetics[size_t(p)] = pr[size_t(p)];
+    a.prosthetics[P_FACE] = pr[4] == 1 ? FACE_MONOCLE : pr[4] == 2 ? FACE_OCULARS : pr[5] == 1 ? FACE_RESPIRATOR : pr[5] == 2 ? FACE_IRON_JAW : FACE_NONE;
+    a.prosthetics[P_EXTRA] = pr[6] > 0 ? EXTRA_TAIL : EXTRA_NONE;
+}
+}  // namespace
+
 bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
-    if (bytes.size() < 2 || bytes[0] != 1) return false;
+    if (bytes.size() < 2 || (bytes[0] != 1 && bytes[0] != VERSION)) return false;
     Appearance a;
     a.species = Species(bytes[1]);
     size_t at = 2;
-    if (!take(bytes, at, a.sliders.data(), a.sliders.size()) || !take(bytes, at, a.colours.data(), a.colours.size()) ||
-        !take(bytes, at, a.styles.data(), a.styles.size()) || !take(bytes, at, a.prosthetics.data(), a.prosthetics.size()))
+    if (!take(bytes, at, a.sliders.data(), a.sliders.size()) || !take(bytes, at, a.colours.data(), a.colours.size())) return false;
+    if (bytes[0] == 1) {
+        std::array<uint8_t, 11> st{};
+        std::array<uint8_t, 8> pr{};
+        if (!take(bytes, at, st.data(), st.size()) || !take(bytes, at, pr.data(), pr.size())) return false;
+        if (uint8_t(a.species) >= uint8_t(Species::Count)) return false;
+        migrateV1(st, pr, a);
+    } else if (!take(bytes, at, a.styles.data(), a.styles.size()) || !take(bytes, at, a.equipment.data(), a.equipment.size()) ||
+               !take(bytes, at, a.prosthetics.data(), a.prosthetics.size())) {
         return false;
+    }
     a.sanitize();
     out = a;
     return true;
@@ -290,17 +348,21 @@ Appearance randomAppearance(Species s, uint32_t seed) {
     auto pick = [&](StyleCategory c, std::initializer_list<int> options) {
         a.styles[size_t(c)] = uint8_t(*(options.begin() + rng.nextU32() % options.size()));
     };
+    auto wear = [&](std::initializer_list<int> options) {  // ITEM_NONE in the list = the slot may stay empty
+        const int id = *(options.begin() + rng.nextU32() % options.size());
+        if (id != ITEM_NONE) equip(a, id);
+    };
     pick(StyleCategory::Hair, {1, 2, 3, 4, 5, 6, 7, 0});
     pick(StyleCategory::FacialHair, {0, 0, 1, 2, 3, 4});
-    pick(StyleCategory::Headwear, {0, 0, 1, 2, 3, 4, 5, 6});
-    pick(StyleCategory::Torso, {1, 2, 3, 4, 5, 6});
-    pick(StyleCategory::Legwear, {1, 1, 2, 3});
-    pick(StyleCategory::Footwear, {1, 2});
-    pick(StyleCategory::Handwear, {0, 1, 1, 2});
-    pick(StyleCategory::Shoulders, {0, 0, 1, 2, 3});
-    pick(StyleCategory::Back, {0, 0, 1, 2});
-    pick(StyleCategory::Weapon, {1, 2, 3, 4});
-    pick(StyleCategory::Offhand, {0, 0, 1, 2});
+    // crowds are always dressed: top, trousers and shoes are never empty
+    wear({ITEM_NONE, ITEM_NONE, IT_GOGGLES, IT_TOP_HAT, IT_BOWLER, IT_FLAT_CAP, IT_HOOD, IT_GAS_MASK});
+    wear({IT_SHIRT, IT_WAISTCOAT, IT_GREATCOAT, IT_JACKET, IT_APRON, IT_PLATED, IT_WORK_APRON, IT_STREET_JACKET, IT_WAISTCOAT_SCARF, IT_JACKET_GAUNTLETS});
+    wear({IT_TROUSERS, IT_TROUSERS, IT_BREECHES, IT_SKIRT, IT_GREAVES});
+    wear({IT_BOOTS, IT_WORK_BOOTS});
+    wear({ITEM_NONE, ITEM_NONE, IT_PAULDRON, IT_PAULDRONS, IT_MANTLE});
+    wear({ITEM_NONE, ITEM_NONE, IT_BOILER, IT_SATCHEL});
+    wear({IT_SABRE, IT_CLEAVER, IT_HAMMER, IT_LANTERN_STAFF});
+    wear({ITEM_NONE, ITEM_NONE, IT_RIOT_SHIELD, IT_OFF_CLEAVER});
     for (int p = 0; p < P_COUNT; ++p)  // a few augments, kept within the pressure capacity
         if (rng.chance(s == Species::Automaton ? 0.5 : 0.25)) {
             Appearance b = a;
@@ -325,58 +387,62 @@ Appearance presetAppearance(Species s, int index) {
     Appearance a;
     a.species = s;
     auto st = [&](StyleCategory c, int v) { a.styles[size_t(c)] = uint8_t(v); };
+    auto wear = [&](std::initializer_list<int> items) {
+        for (int id : items) equip(a, id);
+    };
     auto col = [&](ColourSlot c, int v) { a.colours[c] = uint8_t(v); };
     auto sl = [&](Slider k, float v) { a.set(k, v); };
     const int i = std::clamp(index, 0, presetCount(s) - 1);
     if (s == Species::Human) {
         switch (i) {
-            case 0:  // boiler mender: rolled sleeves, apron, piston arm
+            case 0:  // boiler mender: rolled sleeves, work apron and gloves, piston arm
                 sl(SL_MUSCLE, 0.7f), sl(SL_JAW, 0.65f), sl(SL_SHOULDERS, 0.62f), sl(SL_BUILD, 0.1f);
-                st(StyleCategory::Hair, 1), st(StyleCategory::FacialHair, 1), st(StyleCategory::Headwear, 1), st(StyleCategory::Torso, 5);
-                st(StyleCategory::Legwear, 1), st(StyleCategory::Footwear, 2), st(StyleCategory::Handwear, 1), st(StyleCategory::Weapon, 3);
+                st(StyleCategory::Hair, 1), st(StyleCategory::FacialHair, 1);
+                wear({IT_GOGGLES, IT_WORK_APRON, IT_TROUSERS, IT_WORK_BOOTS, IT_HAMMER});
                 col(C_SKIN, 3), col(C_HAIR, 2), col(C_CLOTH, 2), col(C_CLOTH2, 15), col(C_LEATHER, 2), col(C_GLOW, 0), col(C_EYES, 4);
                 a.prosthetics[P_ARM_R] = 2;
                 break;
-            case 1:  // agent: corset, leggings, thigh boots, short cape, ocular
+            case 1:  // agent: corset with gloves, leggings, thigh boots, short cape, oculars
                 sl(SL_BUILD, 0.94f), sl(SL_HEIGHT, 0.6f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.64f), sl(SL_LIP_UPPER, 0.6f), sl(SL_LASHES, 0.85f);
                 sl(SL_WAIST, 0.32f), sl(SL_HIPS, 0.6f);
                 col(C_LIPS, 3);
-                st(StyleCategory::Hair, 7), st(StyleCategory::Torso, int(Torso::Corset)), st(StyleCategory::Legwear, int(Legwear::Leggings));
-                st(StyleCategory::Footwear, int(Footwear::HighBoots));
-                st(StyleCategory::Handwear, 1), st(StyleCategory::Weapon, 1), st(StyleCategory::Shoulders, 3);
+                st(StyleCategory::Hair, 7);
+                wear({IT_CORSET_GLOVES, IT_LEGGINGS, IT_HIGH_BOOTS, IT_SABRE, IT_MANTLE});
                 col(C_SKIN, 1), col(C_HAIR, 0), col(C_CLOTH, 0), col(C_CLOTH2, 12), col(C_LEATHER, 0), col(C_GLOW, 6), col(C_EYES, 2);
-                a.prosthetics[P_EYES] = 2;
+                a.prosthetics[P_FACE] = FACE_OCULARS;
                 break;
-            case 2:  // street doctor: waistcoat, top hat, lantern staff
+            case 2:  // street doctor: waistcoat, top hat, lantern staff, respirator face
                 sl(SL_BUILD, 0.35f), sl(SL_WEIGHT, 0.4f), sl(SL_AGE, 0.75f), sl(SL_NOSE_LENGTH, 0.7f), sl(SL_FACE_LENGTH, 0.65f);
-                st(StyleCategory::Hair, 2), st(StyleCategory::FacialHair, 4), st(StyleCategory::Headwear, 2), st(StyleCategory::Torso, 2);
-                st(StyleCategory::Legwear, 1), st(StyleCategory::Footwear, 1), st(StyleCategory::Weapon, 4);
+                st(StyleCategory::Hair, 2), st(StyleCategory::FacialHair, 4);
+                wear({IT_TOP_HAT, IT_WAISTCOAT, IT_TROUSERS, IT_BOOTS, IT_LANTERN_STAFF, IT_SATCHEL});
                 col(C_SKIN, 2), col(C_HAIR, 10), col(C_CLOTH, 11), col(C_CLOTH2, 14), col(C_LEATHER, 1), col(C_GLOW, 2), col(C_TRIM, 0);
-                a.prosthetics[P_JAW] = 1;
+                a.prosthetics[P_FACE] = FACE_RESPIRATOR;
                 break;
-            default:  // vagabond: hood, scarf, cleavers, spring leg
+            default:  // vagabond: street jacket with scarf, cleavers, spring leg, a claw arm on the back
                 sl(SL_BUILD, 0.6f), sl(SL_WEIGHT, 0.3f), sl(SL_FACE_WIDTH, 0.4f), sl(SL_EYE_SIZE, 0.6f);
-                st(StyleCategory::Hair, 3), st(StyleCategory::Headwear, 0), st(StyleCategory::Torso, 4), st(StyleCategory::Legwear, 2);
-                st(StyleCategory::Footwear, 1), st(StyleCategory::Back, 2), st(StyleCategory::Weapon, 2), st(StyleCategory::Offhand, 2);
+                st(StyleCategory::Hair, 3);
+                wear({IT_STREET_JACKET, IT_BREECHES, IT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
                 col(C_SKIN, 6), col(C_HAIR, 12), col(C_CLOTH, 10), col(C_CLOTH2, 5), col(C_LEATHER, 0), col(C_GLOW, 7), col(C_EYES, 6);
                 a.prosthetics[P_LEG_L] = 1;
+                a.prosthetics[P_EXTRA] = EXTRA_CLAW;
                 break;
         }
     } else if (s == Species::Automaton) {
         switch (i) {
             case 0:  // watch model: gunmetal, riot shield, helmet
                 sl(SL_MUSCLE, 0.75f), sl(SL_SHOULDERS, 0.7f), sl(SL_PLATING, 0.7f);
-                st(StyleCategory::Headwear, 7), st(StyleCategory::Shoulders, 2), st(StyleCategory::Weapon, 1), st(StyleCategory::Offhand, 1);
+                wear({IT_IRON_HELM, IT_PAULDRONS, IT_SABRE, IT_RIOT_SHIELD});
                 col(C_SKIN, 3), col(C_METAL, 0), col(C_TRIM, 0), col(C_GLOW, 3), col(C_CLOTH, 3);
                 break;
-            case 1:  // errand boy: slender brass, flat cap and scarf
+            case 1:  // errand boy: slender brass, flat cap, waistcoat and scarf, manipulator arms
                 sl(SL_MUSCLE, 0.25f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.35f), sl(SL_EYE_SIZE, 0.7f), sl(SL_STACKS, 0.2f);
-                st(StyleCategory::Headwear, 4), st(StyleCategory::Back, 2), st(StyleCategory::Torso, 2), st(StyleCategory::Weapon, 2);
+                wear({IT_FLAT_CAP, IT_WAISTCOAT_SCARF, IT_CLEAVER});
                 col(C_SKIN, 0), col(C_CLOTH, 12), col(C_CLOTH2, 9), col(C_GLOW, 0), col(C_TRIM, 2);
+                a.prosthetics[P_EXTRA] = EXTRA_MANIPULATOR;
                 break;
             default:  // foundry colossus: huge, boiler back, hammer
                 sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.85f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.9f), sl(SL_STACKS, 0.9f), sl(SL_HEAD, 0.3f);
-                st(StyleCategory::Back, 1), st(StyleCategory::Weapon, 3), st(StyleCategory::Shoulders, 1);
+                wear({IT_BOILER, IT_HAMMER, IT_PAULDRON});
                 col(C_SKIN, 2), col(C_METAL, 0), col(C_TRIM, 4), col(C_GLOW, 0);
                 a.prosthetics[P_ARM_R] = 3;
                 break;
@@ -385,29 +451,46 @@ Appearance presetAppearance(Species s, int index) {
         switch (i) {
             case 0:  // sewer prowler: hood, rags, cleavers
                 sl(SL_BUILD, 0.3f), sl(SL_WEIGHT, 0.25f), sl(SL_MUZZLE, 0.65f), sl(SL_TAIL, 0.7f);
-                st(StyleCategory::Headwear, 5), st(StyleCategory::Torso, 8), st(StyleCategory::Legwear, 2), st(StyleCategory::Weapon, 2);
-                st(StyleCategory::Offhand, 2), st(StyleCategory::Hair, 0);
+                st(StyleCategory::Hair, 0);
+                wear({IT_HOOD, IT_RAGS, IT_BREECHES, IT_CLEAVER, IT_OFF_CLEAVER});
                 col(C_SKIN, 0), col(C_CLOTH, 7), col(C_CLOTH2, 1), col(C_LEATHER, 1), col(C_EYES, 5), col(C_GLOW, 2);
                 break;
             case 1:  // apothecary: robe, goggles pushed up, monocle, lantern staff
                 sl(SL_BUILD, 0.85f), sl(SL_EYE_SIZE, 0.65f), sl(SL_EAR_SIZE, 0.7f), sl(SL_LASHES, 0.8f), sl(SL_MUZZLE, 0.35f);
-                a.prosthetics[P_EYES] = 1;
-                st(StyleCategory::Headwear, 1), st(StyleCategory::Torso, 7), st(StyleCategory::Weapon, 4), st(StyleCategory::Hair, 0);
-                st(StyleCategory::Footwear, 1);
+                a.prosthetics[P_FACE] = FACE_MONOCLE;
+                st(StyleCategory::Hair, 0);
+                wear({IT_GOGGLES, IT_ROBE, IT_LANTERN_STAFF, IT_BOOTS, IT_SATCHEL});
                 col(C_SKIN, 2), col(C_HAIR, 9), col(C_CLOTH, 14), col(C_CLOTH2, 6), col(C_LEATHER, 2), col(C_EYES, 5), col(C_GLOW, 2);
                 break;
-            default:  // scrap king: plated coat, crown-like goggles, both arms augmented
+            default:  // scrap king: plated coat, goggles, clockwork arm, boiler pack, steam tail
                 sl(SL_MUSCLE, 0.75f), sl(SL_WEIGHT, 0.7f), sl(SL_MUZZLE, 0.4f), sl(SL_WHISKERS, 0.9f);
-                st(StyleCategory::Headwear, 1), st(StyleCategory::Torso, 6), st(StyleCategory::Legwear, 1), st(StyleCategory::Footwear, 2);
-                st(StyleCategory::Shoulders, 3), st(StyleCategory::Weapon, 3), st(StyleCategory::Hair, 3);
+                st(StyleCategory::Hair, 3);
+                wear({IT_GOGGLES, IT_PLATED, IT_GREAVES, IT_WORK_BOOTS, IT_MANTLE, IT_HAMMER, IT_BOILER});
                 col(C_SKIN, 1), col(C_HAIR, 14), col(C_CLOTH, 12), col(C_CLOTH2, 8), col(C_METAL, 4), col(C_GLOW, 4), col(C_EYES, 9);
                 a.prosthetics[P_ARM_L] = 1;
-                a.prosthetics[P_CORE] = 1;
                 break;
         }
     }
     a.sanitize();
     return a;
+}
+
+Appearance nakedAppearance(Species s, bool feminine) {
+    Appearance a;
+    a.species = s;
+    a.set(SL_BUILD, feminine ? 0.85f : 0.15f);
+    if (s == Species::Human) a.styles[size_t(StyleCategory::Hair)] = uint8_t(feminine ? Hair::Long : Hair::Cropped);
+    a.colours[C_SKIN] = uint8_t(s == Species::Human ? 2 : 0);
+    a.colours[C_CLOTH2] = 15;  // underwear: plain undyed linen
+    a.sanitize();
+    return a;
+}
+
+bool parseLook(const std::string& text, Appearance& out) {
+    if (text == "mensch-w" || text == "mensch-m") return out = nakedAppearance(Species::Human, text == "mensch-w"), true;
+    if (text == "ratte") return out = nakedAppearance(Species::Ratfolk, false), true;
+    if (text == "automat") return out = nakedAppearance(Species::Automaton, false), true;
+    return Appearance::fromHex(text, out);
 }
 
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
@@ -447,7 +530,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};               // lenses
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};      // glossy beads
     else m[EYES] = {colour(C_EYES), 0.15f, 0, 0, 10};
-    if (a.prosthetic(P_EYES) == 2) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};              // ocular implants glow
+    if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};              // ocular implants glow
     // lip tint (painted on an automaton's porcelain mask) and lashes / eyeliner
     const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
     m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.33f, 0, 0, sp == Species::Automaton ? 0 : 4};
@@ -500,19 +583,26 @@ AugmentStats augmentStats(const Appearance& a) {
                 if (m == 1) st.moveSpeed *= 1.05f;
                 if (m == 2) st.dodgeCost *= 0.85f;
                 break;
-            case P_EYES:
-                if (m == 1) st.crit += 0.08f;
-                if (m == 2) st.crit += 0.05f, st.damage *= 1.04f;
+            case P_FACE:
+                if (m == FACE_MONOCLE) st.crit += 0.08f;
+                if (m == FACE_OCULARS) st.crit += 0.05f, st.damage *= 1.04f;
+                if (m == FACE_RESPIRATOR) st.staminaRegen *= 1.2f;
+                if (m == FACE_IRON_JAW) st.damageTaken *= 0.95f;
                 break;
-            case P_JAW:
-                if (m == 1) st.staminaRegen *= 1.2f;
-                if (m == 2) st.damageTaken *= 0.95f;
+            case P_EXTRA:
+                if (m == EXTRA_CLAW) st.damage *= 1.06f;
+                if (m == EXTRA_TAIL) st.maxStamina += 25, st.dodgeCost *= 0.9f;
+                if (m == EXTRA_MANIPULATOR) st.attackSpeed *= 1.06f, st.crit += 0.03f;
                 break;
-            case P_SPINE: st.maxStamina += 25, st.dodgeCost *= 0.9f; break;
-            case P_CORE: st.capacity += 6, st.maxHp += 20; break;
             default: break;
         }
     }
+    // equipment stacks on top (the boiler pack carries the former boiler heart's capacity and health)
+    const ItemStats eq = equipmentStats(a);
+    st.armor += eq.armor;
+    st.maxHp += eq.maxHp, st.maxStamina += eq.maxStamina, st.crit += eq.crit;
+    st.damage *= eq.damage, st.attackSpeed *= eq.attackSpeed, st.moveSpeed *= eq.moveSpeed, st.staminaRegen *= eq.staminaRegen;
+    st.capacity += eq.capacity;
     if (st.overloaded()) st.staminaRegen *= 0.5f;
     return st;
 }

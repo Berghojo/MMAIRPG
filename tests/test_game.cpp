@@ -3,6 +3,7 @@
 #include "engine/net/interpolation.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/content/humanhair.hpp"
@@ -502,9 +503,11 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
         CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);  // every character shows a face
         CHECK(m.lods[0].triangles() < 70000);
         CHECK(m.lods[1].triangles() < m.lods[0].triangles() / 3);
-        CHECK(m.lods[2].triangles() < m.lods[1].triangles() / 2);
+        // the naked default is mostly MakeHuman skin, whose far LOD is bounded by its 9 mm error, not a sculpted layer
+        const bool naked = game::Archetype(a) == game::Archetype::Default;
+        CHECK(m.lods[2].triangles() < m.lods[1].triangles() * (naked ? 6 : 5) / 10);
         CHECK(m.lods[2].triangles() > 500);  // still a figure, not a few blobs
-        CHECK(!m.rigid.empty());                                    // and carries a weapon
+        CHECK(naked || !m.rigid.empty());    // and carries a weapon (the naked default carries nothing)
         for (const game::CharacterLod& lod : m.lods) checkSkinned(lod);
     }
 }
@@ -579,11 +582,13 @@ TEST("Aussehen: sanitize begrenzt jedes Feld, Automaten ohne Haare") {
     a.species = game::Species::Automaton;
     a.colours.fill(255);
     a.styles.fill(255);
+    a.equipment.fill(255);
     a.prosthetics.fill(255);
     a.sanitize();
     for (int c = 0; c < game::C_COUNT; ++c) CHECK(a.colours[size_t(c)] < game::paletteSize(game::ColourSlot(c), a.species));
     for (int k = 0; k < int(game::StyleCategory::Count); ++k) CHECK(a.styles[size_t(k)] < game::styleOptions(game::StyleCategory(k)));
     for (int p = 0; p < game::P_COUNT; ++p) CHECK(a.prosthetics[size_t(p)] < game::prostheticModels(game::ProstheticSlot(p)));
+    for (int e = 0; e < game::EQ_COUNT; ++e) CHECK_EQ(a.equipment[size_t(e)], 0);
     CHECK(a.hair() == game::Hair::Bald);
     CHECK(a.facialHair() == game::FacialHair::None);
     for (int sp = 0; sp < int(game::Species::Count); ++sp)
@@ -606,13 +611,13 @@ TEST("Prothesen: Werte, Druck und Ueberlast") {
     CHECK(piston.damage > base.damage);
     CHECK(piston.pressure > 0);
     a.prosthetics[game::P_ARM_L] = 3;
-    a.prosthetics[game::P_SPINE] = 1;
+    a.prosthetics[game::P_EXTRA] = game::EXTRA_TAIL;
     a.prosthetics[game::P_LEG_L] = 2;
     a.prosthetics[game::P_LEG_R] = 2;
     const game::AugmentStats heavy = game::augmentStats(a);
     CHECK(heavy.overloaded());
     CHECK(heavy.staminaRegen < base.staminaRegen);  // overload costs stamina regeneration
-    a.prosthetics[game::P_CORE] = 1;                // boiler heart adds capacity
+    CHECK(game::equip(a, game::IT_BOILER));  // the boiler pack (former boiler heart) adds capacity
     CHECK(game::augmentStats(a).capacity > heavy.capacity);
     game::Appearance bot;
     bot.species = game::Species::Automaton;
@@ -633,7 +638,7 @@ TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
     // prosthetic limbs replace the natural ones: less skin, more metal
     game::Appearance a = game::presetAppearance(game::Species::Human, 0);  // rolled-up sleeves: bare forearms
     a.prosthetics[game::P_ARM_R] = 0;
-    a.styles[size_t(game::StyleCategory::Handwear)] = 0;
+    a.equipment[game::EQ_TOP] = game::IT_APRON;  // no gloves
     const game::CharacterModel natural = game::buildCharacter(a, {1, &testJobs()});
     a.prosthetics[game::P_ARM_L] = 2;
     a.prosthetics[game::P_ARM_R] = 2;
@@ -782,10 +787,10 @@ TEST("Haare: LOD-Budget wie der Koerper, ein Mantel macht nicht kahl") {
     };
     for (game::Hair h : {game::Hair::Cropped, game::Hair::Long, game::Hair::Bun}) {
         game::Appearance a = game::presetAppearance(game::Species::Human, 0);
-        a.styles[size_t(SC::Hair)] = uint8_t(h), a.styles[size_t(SC::Headwear)] = 0;
-        a.styles[size_t(SC::Torso)] = uint8_t(game::Torso::Shirt);
+        a.styles[size_t(SC::Hair)] = uint8_t(h), a.equipment[game::EQ_HEAD] = 0;
+        a.equipment[game::EQ_TOP] = game::IT_SHIRT;
         game::Appearance coat = a;
-        coat.styles[size_t(SC::Torso)] = uint8_t(game::Torso::Greatcoat);
+        coat.equipment[game::EQ_TOP] = game::IT_GREATCOAT;
         const game::CharacterModel m = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
         const game::CharacterModel mc = game::buildCharacter(coat, {game::CharacterModel::LODS, &testJobs()});
         for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {

@@ -1,0 +1,162 @@
+#include "game/content/items.hpp"
+
+#include <cmath>
+#include <cstdio>
+
+namespace game {
+
+namespace {
+constexpr uint8_t H = 1 << int(Species::Human), A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
+constexpr uint8_t ALL = H | A | R, ANY_CLASS = 0xff;
+
+constexpr uint8_t P(Headwear p) { return uint8_t(p); }
+constexpr uint8_t P(Shoulders p) { return uint8_t(p); }
+constexpr uint8_t P(Torso p) { return uint8_t(p); }
+constexpr uint8_t P(Legwear p) { return uint8_t(p); }
+constexpr uint8_t P(Footwear p) { return uint8_t(p); }
+constexpr uint8_t P(Back p) { return uint8_t(p); }
+constexpr uint8_t P(Weapon p) { return uint8_t(p); }
+constexpr uint8_t P(Offhand p) { return uint8_t(p); }
+
+// Armour values stay small (a full heavy set ~45, i.e. hits x0.69); light clothing is 0-4 per piece.
+// clang-format off
+constexpr ItemInfo ITEMS[ITEM_COUNT] = {
+    {ITEM_NONE, EQ_HEAD, "NICHTS", 0, 0, CLOTH, -1, {}, ALL, ANY_CLASS},
+    // ---- Kopf
+    {IT_GOGGLES,   EQ_HEAD, "SCHUTZBRILLE",   P(Headwear::Goggles),    0, LEATHER, -1, {.armor = 1, .crit = 0.02f}, ALL, ANY_CLASS},
+    {IT_TOP_HAT,   EQ_HEAD, "ZYLINDER",       P(Headwear::TopHat),     0, CLOTH,   -1, {.armor = 1, .maxStamina = 5}, ALL, ANY_CLASS},
+    {IT_BOWLER,    EQ_HEAD, "MELONE",         P(Headwear::Bowler),     0, CLOTH,   -1, {.armor = 2}, ALL, ANY_CLASS},
+    {IT_FLAT_CAP,  EQ_HEAD, "SCHIEBERMUETZE", P(Headwear::FlatCap),    0, CLOTH2,  -1, {.armor = 1, .moveSpeed = 1.01f}, ALL, ANY_CLASS},
+    {IT_HOOD,      EQ_HEAD, "KAPUZE",         P(Headwear::Hood),       0, CLOTH,   -1, {.armor = 1, .crit = 0.02f}, ALL, ANY_CLASS},
+    {IT_GAS_MASK,  EQ_HEAD, "GASMASKE",       P(Headwear::Respirator), 0, METAL,   -1, {.armor = 3, .staminaRegen = 1.05f}, ALL, ANY_CLASS},
+    {IT_IRON_HELM, EQ_HEAD, "EISENHELM",      P(Headwear::IronHelm),   0, METAL,   -1, {.armor = 8, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
+    // ---- Schultern
+    {IT_PAULDRON,  EQ_SHOULDERS, "SCHULTERPLATTE",  P(Shoulders::Pauldron),  0, METAL,  -1, {.armor = 4}, ALL, ANY_CLASS},
+    {IT_PAULDRONS, EQ_SHOULDERS, "SCHULTERPLATTEN", P(Shoulders::Pauldrons), 0, METAL,  -1, {.armor = 8, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
+    {IT_MANTLE,    EQ_SHOULDERS, "UMHANG",          P(Shoulders::Mantle),    0, CLOTH2, -1, {.armor = 1, .maxStamina = 5}, ALL, ANY_CLASS},
+    // ---- Oberteil
+    {IT_SHIRT,      EQ_TOP, "HEMD",       P(Torso::Shirt),     0, CLOTH,   -1, {.armor = 1}, ALL, ANY_CLASS},
+    {IT_WAISTCOAT,  EQ_TOP, "WESTE",      P(Torso::Waistcoat), 0, CLOTH,   -1, {.armor = 2, .crit = 0.01f}, ALL, ANY_CLASS},
+    {IT_GREATCOAT,  EQ_TOP, "MANTEL",     P(Torso::Greatcoat), 0, CLOTH,   -1, {.armor = 5, .maxHp = 5}, ALL, ANY_CLASS},
+    {IT_JACKET,     EQ_TOP, "LEDERJACKE", P(Torso::Jacket),    0, LEATHER, -1, {.armor = 5}, ALL, ANY_CLASS},
+    {IT_APRON,      EQ_TOP, "SCHUERZE",   P(Torso::Apron),     0, CLOTH,   -1, {.armor = 3}, ALL, ANY_CLASS},
+    {IT_PLATED,     EQ_TOP, "PANZERROCK", P(Torso::Plated),    TV_GAUNTLETS, METAL, -1, {.armor = 16, .maxHp = 10, .moveSpeed = 0.95f}, ALL, ANY_CLASS},
+    {IT_ROBE,       EQ_TOP, "ROBE",       P(Torso::Robe),      0, CLOTH,   -1, {.armor = 1, .staminaRegen = 1.06f}, ALL, ANY_CLASS},
+    {IT_RAGS,       EQ_TOP, "LUMPEN",     P(Torso::Rags),      0, CLOTH,   -1, {.moveSpeed = 1.01f}, ALL, ANY_CLASS},
+    {IT_CORSET,     EQ_TOP, "KORSETT",    P(Torso::Corset),    0, CLOTH,   -1, {.armor = 2, .maxStamina = 5}, H | R, ANY_CLASS},
+    {IT_WORK_APRON, EQ_TOP, "ARBEITSSCHUERZE", P(Torso::Apron), TV_GLOVES, CLOTH, -1, {.armor = 4}, ALL, ANY_CLASS},
+    {IT_CORSET_GLOVES, EQ_TOP, "KORSETT MIT HANDSCHUHEN", P(Torso::Corset), TV_GLOVES, CLOTH, -1, {.armor = 3, .maxStamina = 5}, H | R, ANY_CLASS},
+    {IT_STREET_JACKET, EQ_TOP, "STRASSENJACKE", P(Torso::Jacket), TV_SCARF, LEATHER, -1, {.armor = 5, .staminaRegen = 1.03f}, ALL, ANY_CLASS},
+    {IT_WAISTCOAT_SCARF, EQ_TOP, "WESTE MIT SCHAL", P(Torso::Waistcoat), TV_SCARF, CLOTH, -1, {.armor = 2, .crit = 0.01f, .staminaRegen = 1.03f}, ALL, ANY_CLASS},
+    {IT_JACKET_GAUNTLETS, EQ_TOP, "PANZERJACKE", P(Torso::Jacket), TV_GAUNTLETS, LEATHER, -1, {.armor = 10, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
+    // ---- Hose
+    {IT_TROUSERS, EQ_TROUSERS, "HOSE",             P(Legwear::Trousers), 0, CLOTH2, -1, {.armor = 1}, ALL, ANY_CLASS},
+    {IT_BREECHES, EQ_TROUSERS, "KNIEBUNDHOSE",     P(Legwear::Breeches), 0, CLOTH2, -1, {.armor = 1, .moveSpeed = 1.01f}, ALL, ANY_CLASS},
+    {IT_SKIRT,    EQ_TROUSERS, "ROCK",             P(Legwear::Skirt),    0, CLOTH2, -1, {.armor = 1}, ALL, ANY_CLASS},
+    {IT_LEGGINGS, EQ_TROUSERS, "LEGGINGS",         P(Legwear::Leggings), 0, CLOTH2, -1, {.moveSpeed = 1.02f}, H | R, ANY_CLASS},
+    {IT_GREAVES,  EQ_TROUSERS, "BEINSCHIENENHOSE", P(Legwear::Greaves),  0, CLOTH2, -1, {.armor = 9, .moveSpeed = 0.97f}, ALL, ANY_CLASS},
+    // ---- Schuhe
+    {IT_BOOTS,      EQ_SHOES, "STIEFEL",         P(Footwear::Boots),     0, LEATHER, -1, {.armor = 1}, ALL, ANY_CLASS},
+    {IT_WORK_BOOTS, EQ_SHOES, "ARBEITSSTIEFEL",  P(Footwear::WorkBoots), 0, LEATHER, -1, {.armor = 3}, ALL, ANY_CLASS},
+    {IT_HIGH_BOOTS, EQ_SHOES, "OVERKNEESTIEFEL", P(Footwear::HighBoots), 0, LEATHER, -1, {.armor = 2, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
+    // ---- Rucksack
+    {IT_BOILER,  EQ_BACKPACK, "DRUCKKESSEL", P(Back::Boiler),  0, METAL,   -1, {.armor = 2, .maxHp = 20, .capacity = 6}, ALL, ANY_CLASS},
+    {IT_SATCHEL, EQ_BACKPACK, "TORNISTER",   P(Back::Satchel), 0, LEATHER, -1, {.maxStamina = 10}, ALL, ANY_CLASS},
+    // ---- Waffe, Nebenhand
+    {IT_SABRE,         EQ_WEAPON,  "SAEBEL",       P(Weapon::Sabre),        0, METAL,   -1, {.attackSpeed = 1.05f}, ALL, ANY_CLASS},
+    {IT_CLEAVER,       EQ_WEAPON,  "HACKMESSER",   P(Weapon::Cleaver),      0, METAL,   -1, {.damage = 1.04f}, ALL, ANY_CLASS},
+    {IT_HAMMER,        EQ_WEAPON,  "DAMPFHAMMER",  P(Weapon::Hammer),       0, METAL,   -1, {.damage = 1.12f, .attackSpeed = 0.9f}, ALL, ANY_CLASS},
+    {IT_LANTERN_STAFF, EQ_WEAPON,  "LATERNENSTAB", P(Weapon::LanternStaff), 0, LEATHER, -1, {.staminaRegen = 1.08f}, ALL, ANY_CLASS},
+    {IT_RIOT_SHIELD,   EQ_OFFHAND, "SCHUTZSCHILD", P(Offhand::RiotShield),  0, METAL,   -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
+    {IT_OFF_CLEAVER,   EQ_OFFHAND, "HACKMESSER",   P(Offhand::Cleaver),     0, METAL,   -1, {.damage = 1.03f}, ALL, ANY_CLASS},
+};
+// clang-format on
+
+ColourSlot colourOf(int slot) {
+    switch (slot) {
+        case CLOTH2: return C_CLOTH2;
+        case LEATHER: return C_LEATHER;
+        case METAL: return C_METAL;
+        case TRIM: return C_TRIM;
+        default: return C_CLOTH;
+    }
+}
+
+int pct(float mul) { return int(std::lround((mul - 1.0f) * 100.0f)); }
+}  // namespace
+
+int itemCount() { return ITEM_COUNT; }
+
+const ItemInfo& itemInfo(int id) { return ITEMS[id >= 0 && id < ITEM_COUNT ? id : 0]; }
+
+bool canEquip(Species sp, int id, EquipSlot s) {
+    if (id == ITEM_NONE) return true;
+    if (id < 0 || id >= ITEM_COUNT) return false;
+    const ItemInfo& it = ITEMS[id];
+    return it.slot == s && (it.species & (1 << int(sp)));
+}
+
+std::vector<int> itemsForSlot(EquipSlot s, Species sp) {
+    std::vector<int> out{ITEM_NONE};
+    for (int id = 1; id < ITEM_COUNT; ++id)
+        if (canEquip(sp, id, s)) out.push_back(id);
+    return out;
+}
+
+bool equip(Appearance& a, int id) {
+    if (id <= ITEM_NONE || id >= ITEM_COUNT) return false;
+    const ItemInfo& it = ITEMS[id];
+    if (!canEquip(a.species, id, it.slot)) return false;
+    a.equipment[it.slot] = uint8_t(id);
+    if (it.tint >= 0) {
+        const ColourSlot c = colourOf(it.material);
+        a.colours[c] = uint8_t(std::min(int(it.tint), paletteSize(c, a.species) - 1));
+    }
+    return true;
+}
+
+std::string itemEffect(const ItemInfo& it) {
+    std::string s;
+    char buf[48];
+    auto add = [&](const char* text) {
+        if (!s.empty()) s += ", ";
+        s += text;
+    };
+    const ItemStats& st = it.stats;
+    if (st.armor) std::snprintf(buf, sizeof buf, "RUESTUNG %d", st.armor), add(buf);
+    if (st.maxHp != 0) std::snprintf(buf, sizeof buf, "LEBEN %+d", int(st.maxHp)), add(buf);
+    if (st.maxStamina != 0) std::snprintf(buf, sizeof buf, "AUSDAUER %+d", int(st.maxStamina)), add(buf);
+    if (st.capacity) std::snprintf(buf, sizeof buf, "DRUCK %+d", st.capacity), add(buf);
+    if (st.crit != 0) std::snprintf(buf, sizeof buf, "KRITISCH %+d %%", int(std::lround(st.crit * 100))), add(buf);
+    if (pct(st.damage)) std::snprintf(buf, sizeof buf, "SCHADEN %+d %%", pct(st.damage)), add(buf);
+    if (pct(st.attackSpeed)) std::snprintf(buf, sizeof buf, "ANGRIFFSTEMPO %+d %%", pct(st.attackSpeed)), add(buf);
+    if (pct(st.moveSpeed)) std::snprintf(buf, sizeof buf, "TEMPO %+d %%", pct(st.moveSpeed)), add(buf);
+    if (pct(st.staminaRegen)) std::snprintf(buf, sizeof buf, "AUSDAUER-REGENERATION %+d %%", pct(st.staminaRegen)), add(buf);
+    return s;
+}
+
+ItemStats equipmentStats(const Appearance& a) {
+    ItemStats sum;
+    for (int s = 0; s < EQ_COUNT; ++s) {
+        const ItemStats& st = equippedItem(a, EquipSlot(s)).stats;
+        sum.armor += st.armor;
+        sum.maxHp += st.maxHp;
+        sum.maxStamina += st.maxStamina;
+        sum.crit += st.crit;
+        sum.capacity += st.capacity;
+        sum.damage *= st.damage;
+        sum.attackSpeed *= st.attackSpeed;
+        sum.moveSpeed *= st.moveSpeed;
+        sum.staminaRegen *= st.staminaRegen;
+    }
+    return sum;
+}
+
+int findItem(EquipSlot s, int piece, int variant) {
+    if (piece == 0) return ITEM_NONE;
+    for (int id = 1; id < ITEM_COUNT; ++id)
+        if (ITEMS[id].slot == s && ITEMS[id].piece == piece && ITEMS[id].variant == variant) return id;
+    return -1;
+}
+
+}  // namespace game

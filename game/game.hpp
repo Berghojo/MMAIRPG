@@ -26,6 +26,8 @@ struct GameOptions {
     /** Drop this many of the largest texture mips (each halves resolution and memory); -1 = from the preset. */
     int textureSkipMips = -1;
     mm::Quality quality = mm::Quality::High;
+    /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
+    std::string showcaseLook;
 };
 
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
@@ -79,6 +81,8 @@ private:
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
     const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
+    /** Appearance of an archetype; the showcase's Default figure takes GameOptions::showcaseLook. */
+    Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
 
     mm::Window& window_;

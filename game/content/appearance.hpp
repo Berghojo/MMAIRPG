@@ -56,33 +56,54 @@ mm::Vec3 paletteColour(ColourSlot c, Species s, int index);
 
 enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Count };
 enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Count };
+
+// Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).
 enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, Count };
 enum class Torso : uint8_t { None, Shirt, Waistcoat, Greatcoat, Jacket, Apron, Plated, Robe, Rags, Corset, Count };
-enum class Legwear : uint8_t { None, Trousers, Breeches, Skirt, Leggings, Count };
+enum class Legwear : uint8_t { None, Trousers, Breeches, Skirt, Leggings, Greaves, Count };
 enum class Footwear : uint8_t { None, Boots, WorkBoots, HighBoots, Count };
-enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };
+enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };  // part of an Oberteil item (TopVariant)
 enum class Shoulders : uint8_t { None, Pauldron, Pauldrons, Mantle, Count };
-enum class Back : uint8_t { None, Boiler, Scarf, Count };
+enum class Back : uint8_t { None, Boiler, Satchel, Count };
 enum class Weapon : uint8_t { None, Sabre, Cleaver, Hammer, LanternStaff, Count };
 enum class Offhand : uint8_t { None, RiotShield, Cleaver, Count };
 
-/** Prosthetic slots. Model 0 is the natural part (for automatons: the standard chassis part). */
-enum ProstheticSlot : uint8_t { P_ARM_L, P_ARM_R, P_LEG_L, P_LEG_R, P_EYES, P_JAW, P_SPINE, P_CORE, P_COUNT };
+/**
+ * Steam prostheses. Model 0 is the natural part ("KEINE"; for automatons: the standard chassis part).
+ * Gesicht merges the former eye and jaw slots; Zusatzglied is an extra limb mounted on the spine.
+ */
+enum ProstheticSlot : uint8_t { P_ARM_L, P_ARM_R, P_LEG_L, P_LEG_R, P_FACE, P_EXTRA, P_COUNT };
+enum FaceModel : uint8_t { FACE_NONE, FACE_MONOCLE, FACE_OCULARS, FACE_RESPIRATOR, FACE_IRON_JAW, FACE_COUNT };
+enum ExtraLimb : uint8_t { EXTRA_NONE, EXTRA_CLAW, EXTRA_TAIL, EXTRA_MANIPULATOR, EXTRA_COUNT };
 const char* prostheticSlotName(ProstheticSlot s);
 int prostheticModels(ProstheticSlot s);  // including model 0
 
-/** Outfit/style option lists for the editor: name of option `i` of a category. */
-enum class StyleCategory : uint8_t { Hair, FacialHair, Headwear, Torso, Legwear, Footwear, Handwear, Shoulders, Back, Weapon, Offhand, Count };
+/** Look options (not equipment) for the editor: name of option `i` of a category. */
+enum class StyleCategory : uint8_t { Hair, FacialHair, Count };
 const char* styleCategoryName(StyleCategory c);
 int styleOptions(StyleCategory c);
 const char* styleOptionName(StyleCategory c, int option);
+
+/** Equipment slots: six armour slots (gear with stats, layered over the body) and the two weapon slots. */
+enum EquipSlot : uint8_t { EQ_HEAD, EQ_SHOULDERS, EQ_TOP, EQ_TROUSERS, EQ_SHOES, EQ_BACKPACK, EQ_WEAPON, EQ_OFFHAND, EQ_COUNT };
+constexpr int EQ_ARMOUR_SLOTS = 6;
+const char* equipSlotName(EquipSlot s);
+
+/** Editor groups: Aussehen (body, face, hair), Ausruestung (the slots), Prothesen. */
+enum class EditorGroup : uint8_t { Look, Equipment, Prosthetics, Count };
+const char* editorGroupName(EditorGroup g);
 
 struct Appearance {
     Species species = Species::Human;
     std::array<uint8_t, SL_COUNT> sliders;
     std::array<uint8_t, C_COUNT> colours{};
     std::array<uint8_t, size_t(StyleCategory::Count)> styles{};
+    std::array<uint8_t, EQ_COUNT> equipment{};  // item id per slot (items.hpp), 0 = empty: the body is naked by default
     std::array<uint8_t, P_COUNT> prosthetics{};
+
+    /** Encoding version: 1 = style slots per outfit category and 8 prosthetic slots (migrated on decode),
+     * 2 = item ids per equipment slot and 6 prosthetic slots. */
+    static constexpr uint8_t VERSION = 2;
 
     Appearance() { sliders.fill(128); }
 
@@ -92,22 +113,20 @@ struct Appearance {
     int style(StyleCategory k) const { return styles[size_t(k)]; }
     Hair hair() const { return Hair(styles[0]); }
     FacialHair facialHair() const { return FacialHair(styles[1]); }
-    Headwear headwear() const { return Headwear(styles[2]); }
-    Torso torso() const { return Torso(styles[3]); }
-    Legwear legs() const { return Legwear(styles[4]); }
-    Footwear feet() const { return Footwear(styles[5]); }
-    Handwear hands() const { return Handwear(styles[6]); }
-    Shoulders shoulders() const { return Shoulders(styles[7]); }
-    Back back() const { return Back(styles[8]); }
-    Weapon weapon() const { return Weapon(styles[9]); }
-    Offhand offhand() const { return Offhand(styles[10]); }
+    int item(EquipSlot s) const { return equipment[s]; }
+    /** Sculpt pieces of the equipped weapons (Weapon::None / Offhand::None when the slot is empty). */
+    Weapon weapon() const;
+    Offhand offhand() const;
     int prosthetic(ProstheticSlot p) const { return prosthetics[p]; }
+    /** Editor "Alles ablegen": every equipment slot emptied (the look and prostheses stay). */
+    void unequipAll() { equipment.fill(0); }
 
     /** Body height multiplier for the animation rig (species base x height slider). */
     float heightScale() const;
     /** Clamps every field into its valid range (after decoding or editing). */
     void sanitize();
 
+    /** Version 2 encoding; decode() also reads version 1 (migrated to items, see items.hpp) and rejects others. */
     std::vector<uint8_t> encode() const;
     static bool decode(const std::vector<uint8_t>& bytes, Appearance& out);
     std::string toHex() const;
@@ -117,12 +136,18 @@ struct Appearance {
     bool operator==(const Appearance& o) const { return encode() == o.encode(); }
 };
 
-/** Randomised but plausible appearance (editor "random", crowds). Deterministic in `seed`. */
+/** Randomised but plausible, always dressed appearance (editor "random", crowds). Deterministic in `seed`. */
 Appearance randomAppearance(Species s, uint32_t seed);
 /** Editor starting points per species. */
 int presetCount(Species s);
 Appearance presetAppearance(Species s, int index);
 const char* presetName(Species s, int index);
+/** The naked default of a species (no equipment, no prostheses; humans and ratfolk wear the plain underwear base
+ * layer that is part of the body). `feminine` picks the build slider's end. */
+Appearance nakedAppearance(Species s, bool feminine);
+/** A look from the command line: an encoded hex record, or a naked default by name
+ * ("mensch-w", "mensch-m", "ratte", "automat"). */
+bool parseLook(const std::string& text, Appearance& out);
 
 /** Linear-space material of one slot. `type` selects the procedural shading in the dynamic shader. */
 struct SlotMaterial {
@@ -158,9 +183,13 @@ struct AugmentStats {
     float damage = 1, attackSpeed = 1, moveSpeed = 1, staminaRegen = 1, dodgeCost = 1, damageTaken = 1;
     float maxHp = 0, maxStamina = 0, crit = 0;  // additive
     int pressure = 0, capacity = 10;
+    /** Sum of the equipment's armour; the damage path multiplies hits by armorFactor(armor) (items.hpp),
+     * separately from `damageTaken` (prosthetics), so the two never count twice. */
+    int armor = 0;
     bool overloaded() const { return pressure > capacity; }
 };
-/** Species traits + every installed prosthetic; overload halves stamina regeneration. */
+/** Species traits + every installed prosthetic + the equipped items (equipmentStats); overload halves stamina
+ * regeneration. */
 AugmentStats augmentStats(const Appearance& a);
 
 }  // namespace game

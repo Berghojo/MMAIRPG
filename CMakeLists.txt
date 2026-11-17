@@ -56,6 +56,7 @@ target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
+  game/content/items.cpp
   game/content/characters.cpp
   game/content/humanbody.cpp
   game/content/humanhair.cpp
