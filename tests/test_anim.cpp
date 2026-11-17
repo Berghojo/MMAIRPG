@@ -7,6 +7,7 @@
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/items.hpp"
 #include "game/sim/anim_layers.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc_anim.hpp"
@@ -60,8 +61,8 @@ GripGap gripGap(const game::CharacterModel& m, game::Weapon w, const mm::Pose* o
 }
 game::CharacterModel weaponModel(game::Weapon w, game::Offhand oh = game::Offhand::None) {
     game::Appearance a = game::presetAppearance(game::Species::Human, 0);
-    a.styles[size_t(game::StyleCategory::Weapon)] = uint8_t(w);
-    a.styles[size_t(game::StyleCategory::Offhand)] = uint8_t(oh);
+    a.equipment[game::EQ_WEAPON] = uint8_t(std::max(0, game::findItem(game::EQ_WEAPON, int(w), 0)));
+    a.equipment[game::EQ_OFFHAND] = uint8_t(std::max(0, game::findItem(game::EQ_OFFHAND, int(oh), 0)));
     return game::buildCharacter(a, {1, &animJobs()});
 }
 }  // namespace
@@ -118,10 +119,12 @@ TEST("Werkzeug: Griffposen an die Holster anpassen (nur mit MM_TUNE_GRAB)") {
 TEST("Werkzeug: Nebenhand-Griffposen anpassen (nur mit MM_TUNE_OFFHAND)") {
     if (!std::getenv("MM_TUNE_OFFHAND")) return;
     const auto& rig = game::humanoidRig();
-    const std::pair<game::Weapon, game::Offhand> kits[] = {{game::Weapon::Cleaver, game::Offhand::Cleaver}, {game::Weapon::Sabre, game::Offhand::RiotShield}};
+    const std::pair<game::Weapon, game::Offhand> kits[] = {{game::Weapon::Cleaver, game::Offhand::Cleaver}, {game::Weapon::Sabre, game::Offhand::RiotShield},
+                                                           {game::Weapon::Sabre, game::Offhand::TowerShield}};
     for (const auto& [wpn, oh] : kits) {
         const game::CharacterModel m = weaponModel(wpn, oh);
-        const int bone = oh == game::Offhand::RiotShield ? rig.foreArm[0] : rig.hand[0];
+        if (std::atoi(std::getenv("MM_TUNE_OFFHAND")) > 1 && int(oh) != std::atoi(std::getenv("MM_TUNE_OFFHAND")) - 1) continue;
+        const int bone = oh == game::Offhand::Cleaver ? rig.hand[0] : rig.foreArm[0];  // shields sit on the forearm
         const game::ArmReach orig = game::offhandAnimProfile(uint8_t(oh)).grab;
         auto cost = [&](const float* x) {
             game::overrideOffhandGrab(uint8_t(oh), {x[0], x[1], x[2], 0, x[3]});
@@ -209,33 +212,41 @@ TEST("Waffe ziehen: Hand am Holster beim Griffwechsel (kein Teleport der Waffe)"
         std::printf("    %s: Hand %.3f m vom Holstergriff\n", game::weaponAnimProfile(uint8_t(w)).name, double(gap.pos));
         CHECK(gap.found);
         // the renderer glides the weapon over the last cm (Game::addCharacter); before the fit it was 0.3-0.85 m.
-        // Sabre and staff keep a gap: their sockets sit where a comfortable torso twist cannot reach exactly.
-        const bool loose = w == int(game::Weapon::LanternStaff) || w == int(game::Weapon::Sabre);
+        // Sabre, staff and rifle keep a gap: their sockets sit where a comfortable torso twist cannot reach exactly
+        // (the rifle's sling stands 8 cm off the back).
+        const bool loose = w == int(game::Weapon::LanternStaff) || w == int(game::Weapon::Sabre) || w == int(game::Weapon::Rifle);
         CHECK(gap.pos < (loose ? 0.17f : 0.1f));
     }
     // off hand: the second cleaver (mirrored lower-back socket) and the tower shield (forearm, from the back)
     const auto& rig = game::humanoidRig();
     const game::CharacterModel dual = weaponModel(game::Weapon::Cleaver, game::Offhand::Cleaver);
     const GripGap left = gripGap(dual, game::Weapon::Cleaver, nullptr, game::Offhand::Cleaver, rig.hand[0]);
-    const game::CharacterModel bulwark = weaponModel(game::Weapon::Sabre, game::Offhand::RiotShield);
-    const GripGap shield = gripGap(bulwark, game::Weapon::Sabre, nullptr, game::Offhand::RiotShield, rig.foreArm[0]);
-    std::printf("    Zweitklinge: Hand %.3f m vom Holstergriff, Schild: Unterarm %.3f m\n", double(left.pos), double(shield.pos));
-    CHECK(left.found && shield.found);
+    CHECK(left.found);
     CHECK(left.pos < 0.1f);
-    CHECK(shield.pos < 0.15f);  // forearm-mounted: the renderer glides the shield onto the arm
+    std::printf("    Zweitklinge: Hand %.3f m vom Holstergriff\n", double(left.pos));
+    for (const game::Offhand oh : {game::Offhand::RiotShield, game::Offhand::TowerShield}) {
+        const game::CharacterModel bulwark = weaponModel(game::Weapon::Sabre, oh);
+        const GripGap shield = gripGap(bulwark, game::Weapon::Sabre, nullptr, oh, rig.foreArm[0]);
+        std::printf("    %s: Unterarm %.3f m vom Holstergriff\n", game::offhandAnimProfile(uint8_t(oh)).name, double(shield.pos));
+        CHECK(shield.found);
+        CHECK(shield.pos < 0.15f);  // forearm-mounted: the renderer glides the shield onto the arm
+    }
 }
 
 TEST("Nebenhand-Profile: Schild schwer und oben, Zweitklinge wechselt die Hand, Gewehr bereit") {
     CHECK_EQ(game::offhandAnimProfileCount(), int(game::Offhand::Count));
-    const auto& shield = game::offhandAnimProfile(uint8_t(game::Offhand::RiotShield));
+    const auto& shield = game::offhandAnimProfile(uint8_t(game::Offhand::TowerShield));
+    const auto& riot = game::offhandAnimProfile(uint8_t(game::Offhand::RiotShield));
+    CHECK(riot.holdInSwing > 0.5f && riot.bulk < shield.bulk);  // the riot shield is the lighter one
     const auto& blade = game::offhandAnimProfile(uint8_t(game::Offhand::Cleaver));
     CHECK(shield.holdInSwing > 0.5f && shield.mainLow && !shield.dual);
     CHECK(blade.dual && blade.holdInSwing == 0.0f);
     CHECK_EQ(game::offhandAnimProfile(200).bulk, 0.0f);  // unknown ids fall back to "none"
     // Bollwerk: a light sabre behind a tower shield counts as heavy
-    CHECK(game::loadoutHeaviness(uint8_t(game::Weapon::Sabre), uint8_t(game::Offhand::RiotShield)) >= 0.5f);
+    CHECK(game::loadoutHeaviness(uint8_t(game::Weapon::Sabre), uint8_t(game::Offhand::TowerShield)) >= 0.5f);
     CHECK_EQ(game::loadoutHeaviness(uint8_t(game::Weapon::Sabre), 0), 0.0f);
     CHECK(game::RIFLE_PROFILE.twoHanded && game::RIFLE_PROFILE.rest == game::WeaponRest::Shouldered);
+    CHECK(&game::weaponAnimProfile(uint8_t(game::Weapon::Rifle)) == &game::RIFLE_PROFILE);  // the table's rifle row
     CHECK(!game::weaponAnimProfile(uint8_t(game::Weapon::LanternStaff)).twoHanded);  // one hand on the staff, one free
 
     // dual blades: Attack2 swings the left arm, Attack1 the right; the shield arm barely moves in a swing
@@ -263,7 +274,7 @@ TEST("Nebenhand-Profile: Schild schwer und oben, Zweitklinge wechselt die Hand, 
     CHECK(armMotion(game::Weapon::Cleaver, game::Offhand::Cleaver, game::Action::Attack2, 0) >
           2.0f * armMotion(game::Weapon::Cleaver, game::Offhand::None, game::Action::Attack2, 0));
     CHECK(armMotion(game::Weapon::Cleaver, game::Offhand::Cleaver, game::Action::Attack1, 1) > 1.0f);
-    CHECK(armMotion(game::Weapon::Sabre, game::Offhand::RiotShield, game::Action::Attack1, 0) < 0.35f);
+    CHECK(armMotion(game::Weapon::Sabre, game::Offhand::TowerShield, game::Action::Attack1, 0) < 0.35f);
 }
 
 TEST("Idle-Varianten: deterministisch, nie zweimal hintereinander, je Figur versetzt") {
@@ -567,6 +578,12 @@ TEST("Waffe ziehen und wegstecken: stetig im Lauf, Griffwechsel an der Hand") {
                 float r, o;
                 poseDelta(prev, pose, r, o);
                 worst = std::max(worst, r);
+                if (std::getenv("MM_ANIM_DIAG") && r > 0.04f) {
+                    int wj = 0;
+                    for (size_t j = 0; j < pose.rotation.size(); ++j)
+                        if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(wj)], pose.rotation[size_t(wj)])) wj = int(j);
+                    std::printf("      waffe %d T=%.4f r=%.3f %s drawn %.3f\n", wpn, double(T), double(r), game::humanoidRig().skel.bones()[size_t(wj)].name.c_str(), double(s.weaponDrawn));
+                }
             }
             std::swap(prev, pose);
         }
@@ -864,10 +881,10 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
         game::Offhand oh;
         const char* name;
     };
-    const Case cases[] = {{game::AttackStyle::SabreShield, game::Weapon::Sabre, game::Offhand::RiotShield, "Bollwerk"},
+    const Case cases[] = {{game::AttackStyle::SabreShield, game::Weapon::Sabre, game::Offhand::TowerShield, "Bollwerk"},
                           {game::AttackStyle::LanternStaff, game::Weapon::LanternStaff, game::Offhand::None, "Feldscher"},
                           {game::AttackStyle::DualCleaver, game::Weapon::Cleaver, game::Offhand::Cleaver, "Klinge"},
-                          {game::AttackStyle::Rifle, game::Weapon::Sabre, game::Offhand::None, "Schuetze"},
+                          {game::AttackStyle::Rifle, game::Weapon::Rifle, game::Offhand::None, "Schuetze"},
                           {game::AttackStyle::Sword, game::Weapon::Cleaver, game::Offhand::Cleaver, "Schwert (Doppelklinge)"}};
     const game::Species species[] = {game::Species::Human, game::Species::Automaton, game::Species::Ratfolk};
     for (const Case& c : cases) {

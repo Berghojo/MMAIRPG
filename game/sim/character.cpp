@@ -289,7 +289,8 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
     const float heavyHeld = H * drawn;
-    const float two = wp.twoHanded ? smooth(0.5f, 1.0f, drawn) : 0.0f;  // off hand joins once the weapon is out
+    // off hand joins once the weapon is out; the rifle's support hand only joins to aim (springed grip below)
+    const float two = wp.twoHanded && wp.rest != WeaponRest::Shouldered ? smooth(0.5f, 1.0f, drawn) : 0.0f;
     // arms lag the legs a little (extreme just after the opposite heel strike); big pumping swing when running
     const float amp = (0.32f + 0.45f * g.runK + 0.25f * g.sprintK) * g.moveK * st.armSwing * (1.0f - 0.65f * heavyHeld);
     const float swingA = -std::cos(g.ph - 0.3f) * amp;
@@ -846,7 +847,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float drive = std::max(0.02f, keys.hit - std::max(keys.hit - keys.wind, 0.12f / std::max(dur, 0.12f)));
         rootShift.z = track(t, {{0, 0}, {drive, -0.04f - 0.04f * H}, {keys.hit, 0.12f + 0.1f * H}, {keys.follow, 0.08f + 0.1f * H}, {1, 0}}) * sw * (1.0f - 0.7f * moveK) * body.lunge;
     }
-    if (isSwing(s.action) && strike == Strike::RifleShot) rootShift.z -= 0.025f * rifleKick((t - keys.hit) * dur) * sw;  // recoil into the shoulder
+    if (isSwing(s.action) && strike == Strike::RifleShot) {  // recoil into the shoulder: the body takes it a little softer than the arms
+        const float sec = (t - keys.hit) * dur;
+        rootShift.z -= sec > 0 ? 0.022f * (1.0f - std::exp(-sec * 60.0f)) * std::exp(-sec * 13.0f) * sw : 0.0f;
+    }
     if (s.action == Action::Hit) rootShift.z -= 0.07f * hitRecoil(t) * std::max(0.3f, std::cos(s.hitDir));
     // hips sway over the stance leg (walk; heavy weapons swing the hips wider)
     const float stanceSway = std::cos(2 * PI * (s.walkPhase - sf * 0.5f)) * moveK * st.sway * (1.0f + 0.8f * heavyHeld);
@@ -931,15 +935,16 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // Schuetze: the off hand holds the rifle's fore-end while aiming (the hose stays put), lets go to fan the vent
     const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
     const float rifleGrip = (d.init ? d.grip : smooth(0.85f, 1.0f, aim) * (1.0f - vent)) * castFree * (1.0f - deathW);
-    const float gripW = std::max(wp.twoHanded ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
+    const bool twoGrip = wp.twoHanded && wp.rest != WeaponRest::Shouldered;  // rifle: the springed aim grip only
+    const float gripW = std::max(twoGrip ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;
         Quat handRot;
         rightHand(r, shR, uaR, faR, hdR, hand, handRot);
         Quat ua, fa, hd;
-        const float offGrip = lerpf(wp.twoHanded ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
+        const float offGrip = lerpf(twoGrip ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
         // the rifle's off hand supports the fore-end palm up (the right hand's grip turned half about its up axis)
-        const float rifleHand = wp.twoHanded ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
+        const float rifleHand = twoGrip ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
         if (rifleHand < 1.0f) leftArmIK(r, shL, hand + handRot.rotate({0, 0, offGrip}), handRot, ua, fa, hd);
         if (rifleHand > 0.0f) {
             Quat uaR2, faR2, hdR2;

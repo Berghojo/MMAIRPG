@@ -69,6 +69,7 @@ target_compile_options(mm_audiorender PRIVATE ${MM_WARNINGS})
 add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
+  game/content/items.cpp
   game/content/characters.cpp
   game/content/model_cache.cpp
   game/content/humanbody.cpp
@@ -96,6 +97,11 @@ add_library(mm_game_logic STATIC
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
+
+# GPU-free character inspection: build costs and CPU-rasterised orthographic views (PNG)
+add_executable(mm_charview tools/charview/main.cpp)
+target_link_libraries(mm_charview PRIVATE mm_game_logic)
+target_compile_options(mm_charview PRIVATE ${MM_WARNINGS})
 
 # Headless stuck diagnostic: townsfolk and hostiles for a few simulated minutes (no GPU)
 add_executable(mm_stuckprobe tools/stuckprobe/main.cpp)
