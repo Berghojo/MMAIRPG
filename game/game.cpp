@@ -8,6 +8,7 @@
 #include "engine/core/math.hpp"
 #include "game/content/buildings.hpp"  // CITY
 #include "game/crowd.hpp"               // NPC
+#include "game/minimap.hpp"             // MINIMAP
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
@@ -170,6 +171,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     const uint8_t w[4] = {255, 255, 255, 255};
     white_ = std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, w);
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad());  // MINIMAP: bakes its layers once
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
     for (int i = 0; i < int(Archetype::Count); ++i) {
@@ -357,6 +359,7 @@ void Game::update(float dt) {
     if (in.wasPressed(GLFW_KEY_P)) partyPanel_ = !partyPanel_;
     if (partyPanel_ && in.wasPressed(GLFW_KEY_F)) sim_->fillParty(PARTY_SIZE);
     if (partyPanel_ && in.wasPressed(GLFW_KEY_X)) sim_->removeBot();
+    if (in.wasPressed(GLFW_KEY_M)) minimap_->toggleNorthUp();  // MINIMAP: north-up / turn with the camera
     if (in.wasPressed(GLFW_KEY_T)) timeScale_ = timeScale_ == 1 ? 120 : 1;
     hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
 
@@ -902,6 +905,7 @@ void Game::drawHud(int w, int h) {
         }
         drawInstanceHud(s, w, h);
         drawPartyHud(s, w, h);
+        minimap_->draw(*batch_, font_, s, w, h, camYaw_, *sim_, npcs_.get());  // MINIMAP
         if (focus && !(sim_->run().active && sim_->run().bossEngaged && !sim_->run().bossDead)) {
             const float bw = 160 * s;
             font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
@@ -979,7 +983,7 @@ void Game::drawInstanceHud(float s, int w, int h) {
 
     // ---- tracker (top right)
     const float tw = 150 * s, tx = float(w) - tw - 12 * s;
-    float ty = 12 * s;
+    float ty = minimapLayout(s, w).bottom + 10 * s;  // MINIMAP: below the map
     rect(tx - 6 * s, ty - 5 * s, tw + 12 * s, 70 * s, packColor(8, 10, 14, 170));
     font_.draw(*batch_, fmt("%s +%d", dungeon_.name.c_str(), run.keyLevel - run.keyChange), tx, ty, s, gold);
     ty += 11 * s;

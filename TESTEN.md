@@ -74,6 +74,7 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
 | Figuren (alle Spezies) | `--showcase all --camera 0,6,4.2` |
 | Einzelne Figur / Gesicht | `--showcase 0` … `--showcase 6`, Gesicht mit `--camera 15,-2,0.5` |
+| Minimap | oben rechts: dreht mit der Kamera, **M** = Norden oben; Stadtstrassen/Gebaeude, roter Punkt fuer nahe Feinde, Gruppe am Rand; in der Tiefe (`--simulate dungeon`) Raeume erscheinen beim Betreten |
 | Qualitätsstufen | `--quality potato|low|medium|high|ultra` oder **F2** im Spiel, Kosten mit **F3** |
 
 Nützliche Schalter: `--teleport x,z` (Startpunkt), `--camera yaw,pitch,abstand`, `--size 1920x1080`,
@@ -122,6 +123,7 @@ Bauen mit `tools/check.sh` im jeweiligen Ordner (erster Lauf: einige Minuten), d
 | `feat/surface-detail` / `../MMAIRPG-surface` | Reliefkarten: Hautporen, Stoffgewebe, Leder, gebürstetes Metall, Nieten | Nahaufnahme `--showcase 1 --camera 5,-2,0.32 --size 1000x800`, flaches Licht `--time 18` |
 | `feat/gaslight` / `../MMAIRPG-gaslight` | Gaslaternen (viele Punktlichter auf der GPU), Dunst, Dampfsäulen, Nässe | `--lights-demo --time 22.5`, Kohlebecken im Dungeon `--simulate dungeon --time 22` |
 | `feat/classes` / `../MMAIRPG-classes` | vier Klassen mit je 4 Fähigkeiten (1–4), Bedrohung/Spott, 5er-Gruppe mit Bots, Gegnerstärke nach Gruppengröße | `--class bollwerk --bots 2`, `--party-size 1 --simulate dungeon`, im Spiel **P** (F/X) |
+| `feat/minimap` / `../MMAIRPG-minimap` | runde Minimap oben rechts (Messingrand, Vermessungsblatt mit Stadt, Unterstadt mit Nebel des Krieges), **M** schaltet Norden oben | `./start.sh` bzw. `--simulate dungeon`; Instanz-Panel steht unter der Karte |
 | Integrationsstand `feat/steam-world` / `../MMAIRPG-integrate` | alles zusammen: Dampfstadt, Unterstadt, Stadtbewohner, Gaslicht, Klassen/Steuerung, Haare, hochaufgelöste Texturen | `./start.sh` |
 
 Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen oder committen.

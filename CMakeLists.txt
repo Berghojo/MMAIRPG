@@ -68,6 +68,7 @@ add_library(mm_game_logic STATIC
   game/content/world_rules.cpp
   game/content/city.cpp
   game/content/buildings.cpp
+  game/content/minimap_map.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
@@ -125,7 +126,7 @@ if(MM_BUILD_CLIENT)
   endif()
   target_compile_options(mm_gfx PRIVATE ${MM_WARNINGS})
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp)
+  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
