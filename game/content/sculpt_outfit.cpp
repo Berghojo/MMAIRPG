@@ -31,7 +31,7 @@ struct Outfit {
 
     // ---- garments
     /** Torso garment down to `hem` (pelvis-local y) with a skirt split front/back (and at the sides if `strips`). */
-    int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0, float drop = 0.5f) {
+    int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0, float drop = 0.2f) {
         inflate += off;
         const int l = S.layer(slot, 0.011f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
@@ -926,6 +926,9 @@ void dressOutfit(Sculptor& S) {
             o.sleeves(tm, sleeve = 0.012f, -0.02f);  // rolled up to the elbow
             const int ap = S.layer(LEATHER, 0.009f);
             S.wrapCentre(ap, bit(R_TORSO) | bit(R_HIPS), 0.026f + o.off);
+            LoftStyle ast;  // stiff leather: hangs flat from the chest, no crotch or belly
+            ast.drop = 0.08f, ast.smooth = 3;
+            S.drapeTorso(ap, ast);
             S.add(ap, S.box(r.pelvis, {0, -0.3f, 0.12f}, {0.15f, 0.3f, 0.02f}, 0.012f, 0.03f, {0.08f, 0, 0}));
             S.add(ap, S.cut(r.chest, {0, 0.12f, 0}, {0, 1, 0}, 0.004f));
             S.add(ap, S.cut(r.chest, {0, 0, 0.03f}, {0, 0, -1}, 0.004f));
