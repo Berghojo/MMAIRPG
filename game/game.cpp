@@ -148,6 +148,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         NpcWorld nw;
         nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
         nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
+        nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
         nw.height = [this](float x, float z) { return hf_.height(x, z); };
         npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
     }
@@ -330,6 +331,13 @@ void Game::updateNpcs(float dt) {
         e.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
         e.anim.yaw = p.anim.yaw + PI;
         sim_->actors().push_back(e);
+        // a watch patrol crossing the square behind the player
+        for (int k = 0; k < 2; ++k) {
+            const float side = k ? 1.5f : -1.5f;
+            const Vec2 g = sim_->findSpawn(p.anim.pos.x - std::sin(p.anim.yaw) * 14.0f + std::cos(p.anim.yaw) * side,
+                                           p.anim.pos.z - std::cos(p.anim.yaw) * 14.0f - std::sin(p.anim.yaw) * side);
+            npcs_->spawn(NpcRole::Guard, g, hours_);
+        }
         townFight_ = 2;
     }
     const auto t0 = std::chrono::steady_clock::now();

@@ -165,6 +165,7 @@ struct NpcWorld {
     std::function<void(float x, float z, float r, std::vector<mm::Collider>& out)> colliders;  // round obstacles
     std::function<bool(float x, float z)> blocked;  // buildings and walls
     std::function<float(float x, float z)> height;  // ground
+    std::function<bool(float x, float z)> reachable;  // on foot from the street network (spawns and free points)
 };
 
 struct NpcProfile {
@@ -217,8 +218,9 @@ private:
         bool alive;
     };
     struct Noise {
-        mm::Vec2 pos;
+        mm::Vec2 pos;   // where the trouble is
         float age;
+        mm::Vec2 from;  // where the sound comes from (combat: the same; a cry for help: the fleeing civilian)
     };
     void perceive(Npc& n);
     void think(Npc& n, float hour);

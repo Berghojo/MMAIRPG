@@ -300,7 +300,7 @@ Vec2 NpcSim::plazaPoint(uint32_t h) const {
     for (int t = 0; t < 8; ++t) {
         const uint32_t k = hashU32(h + uint32_t(t) * 0x9e3779b9u);
         const Vec2 p{lo.x + (hi.x - lo.x) * hash01(k), lo.y + (hi.y - lo.y) * hash01(k >> 7 ^ 0x5bd1e995u)};
-        if (!world_.blocked || !world_.blocked(p.x, p.y)) return p;
+        if ((!world_.blocked || !world_.blocked(p.x, p.y)) && (!world_.reachable || world_.reachable(p.x, p.y))) return p;
     }
     return nav_.nodePos(plazaNodes_[h % plazaNodes_.size()]);
 }
@@ -449,7 +449,7 @@ void NpcSim::populate(int count, float hour) {
         const uint32_t h = hash2(seed_, int(i), 991);
         const int node = starts[h % starts.size()];
         Vec2 at = nav_.nodePos(node) + Vec2{hash01(h >> 3) - 0.5f, hash01(h >> 11) - 0.5f} * 3.0f;
-        if (world_.blocked && world_.blocked(at.x, at.y)) at = nav_.nodePos(node);
+        if ((world_.blocked && world_.blocked(at.x, at.y)) || (world_.reachable && !world_.reachable(at.x, at.y))) at = nav_.nodePos(node);
         // the market square is the heart of the district: idlers, children and some workers start there
         const uint32_t share = roles[i] == NpcRole::Loiterer || roles[i] == NpcRole::Urchin ? 60u : roles[i] == NpcRole::Worker ? 25u : 0u;
         if (hash2(seed_, int(i), 992) % 100 < share) at = plazaPoint(hash2(seed_, int(i), 993));
@@ -710,7 +710,7 @@ void NpcSim::perceive(Npc& n) {
     // hearing: combat noise carries further than sight, in every direction
     const float hear = guard ? 42.0f : 22.0f;
     for (const Noise& z : noise_)
-        if (length(z.pos - n.pos) < hear && z.age < 1.0f && n.threatAge > 0.5f) {
+        if (length(z.from - n.pos) < hear && z.age < 1.0f && n.threatAge > 0.5f) {
             n.threat = z.pos;
             n.threatActor = 0;
             n.threatAge = 0.5f;  // heard, not seen
@@ -743,6 +743,8 @@ void NpcSim::think(Npc& n, float hour) {
             return;
         }
     } else if (n.threatAge < 0.6f && n.activity != A::Flee) {
+        // a civilian who saw the hostile cries for help: guards in earshot of the cry come to look
+        if (n.threatActor != 0 && !n.hidden) noise_.push_back({n.threat, 0, n.pos});
         setActivity(n, A::Flee, hour);
         n.commit = 1e9f;
         n.posture = NpcPosture::Stand;
@@ -1052,7 +1054,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
             else if (a.faction == Faction::Draugr && !a.instance && a.alive()) hostiles_.push_back(o);
         }
         for (const CombatEvent& e : world->events())
-            if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Blocked) noise_.push_back({{e.where.x, e.where.z}, 0});
+            if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Blocked) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
     }
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)
     const size_t count = npcs_.size();
