@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "engine/audio/device.hpp"  // AUDIO
+#include "engine/audio/mixer.hpp"   // AUDIO
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/font.hpp"
 #include "engine/gfx/sprite_batch.hpp"
@@ -36,6 +38,10 @@ struct GameOptions {
     ClassId playerClass = ClassId::Klinge;
     /** Group members including the player (1..5); empty seats are filled with bots. */
     int partySize = PARTY_SIZE;
+    // ---- AUDIO
+    bool audio = true;    // false: --no-audio (and headless screenshots)
+    float volume = 0.8f;  // master volume 0..1 (--volume)
+    // ---- /AUDIO
 };
 
 class Crowd;  // NPC
@@ -96,6 +102,7 @@ private:
     void addCharacter(const Actor& a, const Look& look);
     void updateCamera(float dt);
     void spawnEffects();
+    void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
     void drawHud(int w, int h);
     void drawInstanceHud(float s, int w, int h);
     void drawPartyHud(float s, int w, int h);  // skill bar, party frames, group panel (P)
@@ -188,6 +195,20 @@ private:
     void syncLampLights();
     int townFight_ = 0;
     // ---- /NPC
+    // ---- AUDIO (the device is declared after the mixer: it stops the callback before the mixer goes)
+    std::unique_ptr<mm::SoundBank> sounds_;
+    mm::Mixer mixer_;
+    std::unique_ptr<mm::AudioDevice> audioDevice_;
+    struct AudioTrack {  // per-actor state of the previous step (edges: footfalls, jump, land, dodge)
+        int id = 0;
+        float phase = 0, fall = 0;
+        bool airborne = false;
+        Action action = Action::None;
+    };
+    std::vector<AudioTrack> audioTrack_;
+    bool muted_ = false;
+    float volume_ = 0.8f, volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
+    // ---- /AUDIO
 };
 
 }  // namespace game

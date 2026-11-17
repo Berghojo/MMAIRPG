@@ -1,6 +1,6 @@
 # MMAIRPG – notes for Claude
 
-Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. Only external dependency: GLFW.
+Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are synthesised procedurally in `engine/audio/`).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Quality gate

@@ -1,0 +1,267 @@
+#include "engine/audio/mixer.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace mm {
+
+size_t SoundBank::bytes() const {
+    size_t n = 0;
+    for (const auto& s : sounds)
+        for (const SoundBuffer& b : s) n += b.pcm.size() * sizeof(float);
+    return n;
+}
+
+// ---------------------------------------------------------------------------------------------- game thread
+void Mixer::push(const Command& c) {
+    if (!enabled_) return;
+    if (!queue_.push(c)) ++dropped_;
+}
+
+Mixer::Handle Mixer::play(int sound, Vec3 pos, const PlayParams& p) {
+    if (!enabled_ || !bank_ || sound < 0 || size_t(sound) >= bank_->sounds.size() || bank_->sounds[size_t(sound)].empty()) return 0;
+    const auto& vars = bank_->sounds[size_t(sound)];
+    Command c;
+    c.type = Command::Play;
+    c.handle = next_++;
+    if (next_ == 0) next_ = 1;
+    c.sound = sound;
+    c.buf = &vars[(variation_++ * 2654435761u >> 7) % vars.size()];  // cycles the variations without repeats in a row
+    c.a = pos;
+    c.params = p;
+    if (!queue_.push(c)) {
+        ++dropped_;
+        return 0;
+    }
+    return c.handle;
+}
+
+void Mixer::stop(Handle h) {
+    Command c;
+    c.type = Command::Stop;
+    c.handle = h;
+    if (h) push(c);
+}
+
+void Mixer::setPosition(Handle h, Vec3 pos) {
+    Command c;
+    c.type = Command::Pos;
+    c.handle = h;
+    c.a = pos;
+    if (h) push(c);
+}
+
+void Mixer::setGain(Handle h, float gain) {
+    Command c;
+    c.type = Command::Gain;
+    c.handle = h;
+    c.value = gain;
+    if (h) push(c);
+}
+
+void Mixer::setListener(Vec3 pos, Vec3 fwd, Vec3 up) {
+    Command c;
+    c.type = Command::Listener;
+    c.a = pos;
+    c.b = fwd;
+    c.c = up;
+    push(c);
+}
+
+void Mixer::setBusVolume(Bus b, float v) {
+    Command c;
+    c.type = Command::BusVol;
+    c.sound = int(b);
+    c.value = std::clamp(v, 0.0f, 1.0f);
+    push(c);
+}
+
+void Mixer::setMasterVolume(float v) {
+    Command c;
+    c.type = Command::Master;
+    c.value = std::clamp(v, 0.0f, 1.0f);
+    push(c);
+}
+
+// --------------------------------------------------------------------------------------------- audio thread
+void Mixer::spatialGains(Vec3 listener, Vec3 right, Vec3 src, float minDist, float maxDist, float& l, float& r) {
+    const Vec3 d = src - listener;
+    const float dist = length(d);
+    float g = minDist / std::max(dist, minDist);
+    const float fadeFrom = maxDist * 0.7f;  // fade to silence over the last 30 % of the range
+    if (dist > fadeFrom) g *= std::clamp(1.0f - (dist - fadeFrom) / (maxDist - fadeFrom), 0.0f, 1.0f);
+    // equal power: centre = 0.707 each; a source inside the min radius pans less (it surrounds you)
+    float pan = dist > 1e-4f ? dot(d, right) / dist : 0.0f;
+    pan *= std::clamp(dist / minDist, 0.0f, 1.0f);
+    const float th = (pan + 1) * 0.25f * PI;
+    l = g * std::cos(th);
+    r = g * std::sin(th);
+}
+
+float Mixer::audibility(const Voice& v) const {
+    if (!v.p.spatial) return v.gain;
+    float l, r;
+    spatialGains(lPos_, lRight_, v.at, v.p.minDist, v.p.maxDist, l, r);
+    return v.gain * (l + r);
+}
+
+void Mixer::apply(const Command& c) {
+    auto find = [&](Handle h) -> Voice* {
+        for (Voice& v : voices_)
+            if (v.on && v.handle == h) return &v;
+        return nullptr;
+    };
+    switch (c.type) {
+        case Command::Play: {
+            Voice nv;
+            nv.on = true;
+            nv.handle = c.handle;
+            nv.sound = c.sound;
+            nv.buf = c.buf;
+            nv.p = c.params;
+            nv.at = c.a;
+            nv.gain = c.params.gain;
+            const float dist = length(c.a - lPos_);
+            nv.lpCoef = c.params.spatial ? std::clamp(1.0f - dist / (c.params.maxDist * 1.1f), 0.12f, 1.0f) : 1.0f;
+            Voice* slot = nullptr;
+            for (Voice& v : voices_)
+                if (!v.on) {
+                    slot = &v;
+                    break;
+                }
+            if (!slot) {  // steal the least important voice if the new one matters more
+                const float mine = nv.p.priority * audibility(nv);
+                float worst = 1e30f;
+                for (Voice& v : voices_) {
+                    const float s = v.p.priority * audibility(v) * (v.stopping ? 0.1f : 1.0f);
+                    if (s < worst) worst = s, slot = &v;
+                }
+                if (worst >= mine) slot = nullptr;
+            }
+            if (slot) {
+                // start from the target gains (no ramp from silence for one-shots: transients stay sharp)
+                if (nv.p.spatial) spatialGains(lPos_, lRight_, nv.at, nv.p.minDist, nv.p.maxDist, nv.l, nv.r);
+                else nv.l = nv.r = 0.7071f;
+                nv.l *= nv.gain * bus_[size_t(nv.p.bus)];
+                nv.r *= nv.gain * bus_[size_t(nv.p.bus)];
+                *slot = nv;
+            }
+            break;
+        }
+        case Command::Stop:
+            if (Voice* v = find(c.handle)) v->stopping = true;
+            break;
+        case Command::Pos:
+            if (Voice* v = find(c.handle)) v->at = c.a;
+            break;
+        case Command::Gain:
+            if (Voice* v = find(c.handle)) v->gain = c.value;
+            break;
+        case Command::Listener: {
+            lPos_ = c.a;
+            lFwd_ = normalize(c.b);
+            lRight_ = normalize(cross(lFwd_, normalize(c.c)));
+            break;
+        }
+        case Command::BusVol: bus_[size_t(c.sound)] = c.value; break;
+        case Command::Master: master_ = c.value; break;
+    }
+}
+
+void Mixer::mixVoice(Voice& v, float* dst, int frames) {
+    float tl, tr;
+    if (v.p.spatial) {
+        spatialGains(lPos_, lRight_, v.at, v.p.minDist, v.p.maxDist, tl, tr);
+        // distance low-pass: far sounds lose their top end (one-pole coefficient 1 = open)
+        const float dist = length(v.at - lPos_);
+        float coef = std::clamp(1.0f - dist / (v.p.maxDist * 1.1f), 0.12f, 1.0f);
+        if (dot(v.at - lPos_, lFwd_) < 0) coef *= 0.8f;  // behind the listener: a bit duller
+        v.lpCoef = coef;
+    } else {
+        tl = tr = 0.7071f;
+    }
+    const float g = v.gain * bus_[size_t(v.p.bus)];
+    tl *= g;
+    tr *= g;
+    const std::vector<float>& pcm = v.buf->pcm;
+    const double len = double(pcm.size());
+    const double step = double(std::clamp(v.p.pitch, 0.25f, 4.0f));
+    const float dl = (tl - v.l) / float(frames), dr = (tr - v.r) / float(frames);
+    const float fadeStep = 1.0f / (0.03f * RATE);  // 30 ms stop fade
+    float l = v.l, r = v.r, lp = v.lp;
+    const float k = v.lpCoef;
+    for (int i = 0; i < frames; ++i) {
+        if (v.pos >= len - 1) {
+            if (!v.p.loop) {
+                v.on = false;
+                break;
+            }
+            v.pos -= len - 1;
+        }
+        const size_t i0 = size_t(v.pos);
+        const float f = float(v.pos - double(i0));
+        const float s = pcm[i0] + (pcm[i0 + 1] - pcm[i0]) * f;
+        lp += (s - lp) * k;
+        l += dl;
+        r += dr;
+        float fs = lp;
+        if (v.stopping) {
+            v.fade -= fadeStep;
+            if (v.fade <= 0) {
+                v.on = false;
+                break;
+            }
+            fs *= v.fade;
+        }
+        dst[2 * i] += fs * l;
+        dst[2 * i + 1] += fs * r;
+        v.pos += step;
+    }
+    v.l = tl;
+    v.r = tr;
+    v.lp = lp;
+}
+
+void Mixer::render(float* out, int frames) {
+    Command c;
+    while (queue_.pop(c)) apply(c);
+    int done = 0;
+    while (done < frames) {
+        const int n = std::min(BLOCK, frames - done);
+        float* dst = out + 2 * done;
+        std::fill(dst, dst + 2 * n, 0.0f);
+        int active = 0;
+        for (Voice& v : voices_)
+            if (v.on && v.buf && v.buf->pcm.size() > 1) {
+                mixVoice(v, dst, n);
+                ++active;
+            } else {
+                v.on = false;
+            }
+        active_.store(active, std::memory_order_relaxed);
+        // master volume (smoothed) + peak limiter: instant attack, ~150 ms release, never above 0.98
+        constexpr float CEIL = 0.98f;
+        const float release = std::exp(-1.0f / (0.15f * RATE));
+        for (int i = 0; i < n; ++i) {
+            masterSmooth_ += (master_ - masterSmooth_) * 0.002f;
+            float a = dst[2 * i] * masterSmooth_, b = dst[2 * i + 1] * masterSmooth_;
+            if (!std::isfinite(a)) a = 0;
+            if (!std::isfinite(b)) b = 0;
+            const float peak = std::max(std::abs(a), std::abs(b));
+            limEnv_ = std::max(peak, limEnv_ * release);
+            const float gl = limEnv_ > CEIL ? CEIL / limEnv_ : 1.0f;
+            dst[2 * i] = std::clamp(a * gl, -CEIL, CEIL);
+            dst[2 * i + 1] = std::clamp(b * gl, -CEIL, CEIL);
+        }
+        done += n;
+    }
+}
+
+std::vector<int> Mixer::playingSounds() const {
+    std::vector<int> r;
+    for (const Voice& v : voices_)
+        if (v.on) r.push_back(v.sound);
+    return r;
+}
+
+}  // namespace mm

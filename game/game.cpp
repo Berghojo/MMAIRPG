@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
 #include "game/content/buildings.hpp"  // CITY
 #include "game/crowd.hpp"               // NPC
@@ -177,6 +178,22 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         looks_[size_t(i)] = slotMaterials(look);
         heights_[size_t(i)] = look.heightScale();
     }
+    // ---- AUDIO: procedural sounds, then the output device (none or --no-audio: silent, one line)
+    volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
+    if (opts_.audio) {
+        const auto a0 = clock::now();
+        sounds_ = std::make_unique<SoundBank>(buildSoundBank(opts_.seed));
+        mixer_.setBank(sounds_.get());
+        std::string err;
+        audioDevice_ = AudioDevice::open(mixer_, err);
+        std::printf("Ton: %s (%zu Klaenge, %.1f MB, %.0f ms)\n", audioDevice_ ? audioDevice_->name().c_str() : ("aus - " + err).c_str(),
+                    sounds_->sounds.size(), double(sounds_->bytes()) / 1e6,
+                    std::chrono::duration<double, std::milli>(clock::now() - a0).count());
+        mixer_.setMasterVolume(volume_);
+    } else {
+        std::printf("Ton: aus (--no-audio)\n");
+    }
+    // ---- /AUDIO
 }
 
 // ---- HIRES: texture loading. Probes every baked set (headers only), fits them into the preset's VRAM budget by
@@ -296,6 +313,84 @@ void Game::startDungeon(bool atBoss) {
 }
 
 Game::~Game() = default;
+
+// ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
+void Game::updateAudio(float dt) {
+    Input& in = window_.input();
+    if (in.wasPressed(GLFW_KEY_M)) muted_ = !muted_;
+    const bool up = in.anyPressed(GLFW_KEY_EQUAL, GLFW_KEY_RIGHT_BRACKET, GLFW_KEY_KP_ADD);  // "+" on US and QWERTZ
+    const bool down = in.anyPressed(GLFW_KEY_MINUS, GLFW_KEY_SLASH, GLFW_KEY_KP_SUBTRACT);  // "-" on US and QWERTZ
+    if (up || down) {
+        volume_ = std::clamp(std::round((volume_ + (up ? 0.1f : -0.1f)) * 10) / 10, 0.0f, 1.0f);
+        volumeShown_ = 1.5f;
+    }
+    volumeShown_ = std::max(0.0f, volumeShown_ - dt);
+    if (!mixer_.enabled()) return;
+    GLFWwindow* win = glfwGetCurrentContext();
+    const bool focused = !win || glfwGetWindowAttrib(win, GLFW_FOCUSED);
+    static float lastMaster = -1;
+    const float master = muted_ ? 0.0f : volume_ * (focused ? 1.0f : 0.25f);  // quieter in the background
+    if (master != lastMaster) mixer_.setMasterVolume(master), lastMaster = master;
+    mixer_.setListener(camera_.eye, normalize(camera_.target - camera_.eye), {0, 1, 0});
+
+    auto play = [&](Sfx s, Vec3 at, float gain = 1, float pitch = 1, float maxDist = 40) {
+        PlayParams p;
+        p.gain = gain;
+        p.pitch = pitch * float(fx_.range(0.95, 1.05));
+        p.maxDist = maxDist;
+        mixer_.play(int(s), at, p);
+    };
+    auto species = [&](const Actor& a) { return archetypeAppearance(archetypeOf(a)).species; };
+    // combat events
+    for (const CombatEvent& e : sim_->events()) {
+        const Actor* att = sim_->find(e.attacker);
+        const Actor* tgt = sim_->find(e.target);
+        switch (e.type) {
+            case CombatEvent::Swing: {
+                const int k = att && att->anim.action == Action::Attack2 ? 1 : att && att->anim.action == Action::Attack3 ? 2 : 0;
+                play(Sfx(int(Sfx::Swing1) + k), e.where + Vec3{0, 1.2f, 0}, 0.8f);
+                break;
+            }
+            case CombatEvent::Hit:
+            case CombatEvent::Kill: {
+                const bool bot = tgt && species(*tgt) == Species::Automaton;
+                const bool armour = tgt && (tgt->fx.guard > 0 || tgt->kind == EnemyKind::Brute || tgt->kind == EnemyKind::Boss);
+                play(bot ? Sfx::HitAutomaton : armour ? Sfx::HitMetal : Sfx::HitFlesh, e.where, std::clamp(0.5f + e.damage / 40, 0.5f, 1.2f));
+                if (e.type == CombatEvent::Kill) play(Sfx::Kill, e.where, 1.0f, bot ? 0.85f : 1.0f);
+                break;
+            }
+            case CombatEvent::Absorb: play(Sfx::HitMetal, e.where, 0.6f, 1.3f); break;
+            default: break;  // heals, skills, telegraphs: later
+        }
+    }
+    // movement: footfalls, jump landings, dodge rolls (actors near the camera only)
+    std::vector<AudioTrack> next;
+    next.reserve(sim_->actors().size());
+    for (const Actor& a : sim_->actors()) {
+        const CharacterState& s = a.anim;
+        AudioTrack t{a.id, s.walkPhase, 0, s.airborne, s.action};
+        auto it = std::find_if(audioTrack_.begin(), audioTrack_.end(), [&](const AudioTrack& o) { return o.id == a.id; });
+        const bool near = length(s.pos - camera_.eye) < 35;
+        if (it != audioTrack_.end() && near && a.alive()) {
+            const Species sp = species(a);
+            const float lightK = sp == Species::Ratfolk ? 0.6f : 1.0f;
+            if (!s.airborne && !it->airborne && a.speed > 0.3f && footfalls(it->phase, s.walkPhase)) {
+                Sfx step = Sfx::StepGrass;
+                if (sim_->run().active) step = Sfx::StepGrate;
+                else if (hf_.plateauMask(s.pos.x, s.pos.z) > 0.5f) step = Sfx::StepCobble;
+                if (sp == Species::Automaton) step = Sfx::StepAutomaton;
+                const float gain = std::clamp(0.35f + a.speed * 0.08f, 0.3f, 0.9f) * lightK;
+                play(step, s.pos, gain, sp == Species::Ratfolk ? 1.25f : 1.0f, 25);
+            }
+            t.fall = s.airborne ? std::min(it->fall, s.vertVel) : 0;
+            if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);  // scaled by fall speed
+            if (s.action == Action::Dodge && it->action != Action::Dodge) play(Sfx::Dodge, s.pos + Vec3{0, 0.8f, 0}, 0.9f);
+        }
+        next.push_back(t);
+    }
+    audioTrack_.swap(next);
+}
+// ---- /AUDIO
 
 void Game::buildCharacterModels() {
     // sculpting + simplification takes ~1 s per archetype: build them all in parallel
@@ -426,6 +521,7 @@ void Game::update(float dt) {
     // ---- end undercity
     updateNpcs(dt);  // NPC
     spawnEffects();
+    updateAudio(dt);  // AUDIO
     in.endFrame();
 }
 
@@ -915,9 +1011,14 @@ void Game::drawHud(int w, int h) {
             font_.draw(*batch_, t.text, sx, sy, s, (t.color & 0x00ffffffu) | (uint32_t(a * 255) << 24), Align::Center,
                        packColor(0, 0, 0, uint32_t(a * 200)));
         }
+        // ---- AUDIO: mute / volume indicator
+        if (muted_ || volumeShown_ > 0)
+            font_.draw(*batch_, muted_ ? std::string("TON AUS") : fmt("LAUTSTAERKE %.0f %%", double(volume_ * 100)), float(w) - 14 * s,
+                       14 * s, s, packColor(235, 225, 200), Align::Right, packColor(0, 0, 0, 160));
+        // ---- /AUDIO
         if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
         if (!window_.mouseCaptured())
-            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · 1-4 FAEHIGKEITEN · LEERTASTE SPRINGEN · V AUSWEICHEN · Z WAFFE · SHIFT SPRINT · P GRUPPE · F3 PROFILER",
+            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · 1-4 FAEHIGKEITEN · LEERTASTE SPRINGEN · V AUSWEICHEN · Z WAFFE · SHIFT SPRINT · P GRUPPE · M TON · +/- LAUTSTAERKE · F3 PROFILER",
                        float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
     }
     if (profiler_) {

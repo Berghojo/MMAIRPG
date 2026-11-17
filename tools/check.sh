@@ -95,7 +95,7 @@ if [ $STATIC = 1 ]; then
     CPPC="$DIR/cppcheck"; mkdir -p "$CPPC/build"
     mapfile -t CSRC < <(find engine game tools tests -name '*.cpp' | sort)
     if ! cppcheck --enable=warning,performance,portability --std=c++20 --language=c++ --inline-suppr \
-          -I. -j "$(nproc 2>/dev/null || echo 4)" --quiet --cppcheck-build-dir="$CPPC/build" \
+          -I. --suppress='*:*third_party/*' -j "$(nproc 2>/dev/null || echo 4)" --quiet --cppcheck-build-dir="$CPPC/build" \
           --template='{file}:{line}:{severity}:{id}:{message}' "${CSRC[@]}" 2>"$CPPC/findings.txt"; then
       cat "$CPPC/findings.txt" | head -40; echo "FAIL: cppcheck did not run"; exit 1
     fi
