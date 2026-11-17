@@ -1,6 +1,7 @@
 #include "engine/render/grass.hpp"
 
 #include <cmath>
+#include <cstdio>
 
 #include "engine/render/glsl.hpp"
 #include "engine/terrain/heightfield.hpp"
@@ -10,7 +11,7 @@ namespace {
 
 const std::string GEN_CS = glsl::HEADER + Heightfield::glsl() + R"(
 layout(local_size_x = 8, local_size_y = 8) in;
-struct Clump { vec4 posRot; vec4 params; };   // xyz, rotation | height, density, colour seed, unused
+struct Clump { vec4 posRot; vec4 params; };   // xyz, rotation | height, width scale, colour seed, blade seed
 layout(std430, binding = 0) writeonly buffer Out { Clump clumps[]; };
 struct DrawCmd { uint count; uint instanceCount; uint first; uint baseInstance; };
 layout(std430, binding = 1) buffer Cmd { DrawCmd cmds[2]; };   // [0] near LOD, [1] far LOD
@@ -35,8 +36,14 @@ void main() {
   vec2 xz = (vec2(g) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_cell;
   float dist = distance(xz, u_camPos.xz);
   if (dist > u_radius) return;
-  // thin out with distance (blades get wider instead)
-  float keep = dist < u_nearRadius ? 1.0 : 0.3 - smoothstep(u_nearRadius, u_radius, dist) * 0.2;
+  // Everything below depends only on the world cell g (never on thread or atomic order), so a clump looks the same
+  // every frame. LOD switch: each clump flips at its own distance inside a band around u_nearRadius (dithered, no
+  // ring that pops); the density thins continuously across the band (blades get wider instead).
+  float band = 0.25 * u_nearRadius;
+  float edge = u_nearRadius + (float(hashu(uvec2(g) + 191u) & 1023u) / 1023.0 - 0.5) * band;
+  int lod = dist < edge ? 0 : 1;
+  float keep = mix(1.0, 0.3, smoothstep(u_nearRadius - 0.5 * band, u_nearRadius + 0.5 * band, dist)) -
+               smoothstep(u_nearRadius + 0.5 * band, u_radius, dist) * 0.2;
   if (float((h >> 20) & 1023u) / 1023.0 > keep) return;
   float y = terrainHeight(xz);
   vec3 c = vec3(xz.x, y + 0.35, xz.y);
@@ -50,7 +57,6 @@ void main() {
   float patchN = th_noised(xz * 0.05).x * 0.5 + 0.5;
   float dens = (0.55 + 0.45 * smoothstep(0.25, 0.6, patchN)) * (1.0 - forest * 0.7) * smoothstep(0.8, 0.9, n.y);
   if (float(hashu(uvec2(g) + 77u) & 1023u) / 1023.0 > dens) return;
-  int lod = dist < u_nearRadius ? 0 : 1;
   uint cap = uint(lod == 0 ? u_nearCap : u_cap);
   uint slot = atomicAdd(cmds[lod].instanceCount, 1u);
   if (slot >= cap) {
@@ -60,8 +66,11 @@ void main() {
   slot += lod == 0 ? 0u : uint(u_nearCap);
   float rot = float(hashu(uvec2(g) + 13u) & 4095u) / 4095.0 * 6.2831853;
   clumps[slot].posRot = vec4(xz.x, y - 0.03, xz.y, rot);
-  clumps[slot].params = vec4(0.22 + 0.3 * dens * patchN, lod == 0 ? 1.0 : mix(2.2, 3.5, smoothstep(u_nearRadius, u_radius, dist)),
-                             float(h & 255u) / 255.0, 0.0);
+  // far blades widen with distance; the outermost ones shrink away instead of popping at u_radius
+  float width = lod == 0 ? 1.0 : mix(2.2, 3.5, smoothstep(u_nearRadius, u_radius, dist));
+  float fade = 1.0 - smoothstep(0.85 * u_radius, u_radius, dist);
+  clumps[slot].params = vec4((0.22 + 0.3 * dens * patchN) * fade, width * fade, float(h & 255u) / 255.0,
+                             float(hashu(uvec2(g) + 29u) & 65535u) / 65535.0);
 }
 )";
 
@@ -93,7 +102,8 @@ void main() {
     side = k == 0 ? -1 : k == 1 ? 1 : 0;
   }
   float t = float(seg) / float(u_segments);
-  float seed = c.params.z * 91.7 + float(blade) * 13.1 + float(gl_InstanceID) * 0.0137;
+  // per clump from its world cell (params.w), never gl_InstanceID: the slot order changes every frame
+  float seed = c.params.z * 91.7 + float(blade) * 13.1 + c.params.w * 113.0;
   float ang = c.posRot.w + float(blade) * 2.1 + h1(seed) * 0.8;
   vec2 dir = vec2(cos(ang), sin(ang));
   vec2 offs = vec2(h1(seed + 1.0) - 0.5, h1(seed + 2.0) - 0.5) * 0.22;
@@ -158,6 +168,16 @@ GrassSystem::GrassSystem() {
 
 void GrassSystem::generate(const Camera& cam) {
     command_.copyFrom(commandTemplate_, 0, 0, 32);
+    // The capacities must hold every clump that can qualify: past them the survivors would depend on the GPU's
+    // atomic order (a different subset every frame). Upper bounds from the generator's keep() (dens <= 1):
+    // near = every cell out to the dithered LOD band, far = at most 30 % of the cells in the disc.
+    const float nearMax = PI * std::pow(nearRadius * 1.125f, 2.0f) / (cell * cell), farMax = 0.3f * PI * radius * radius / (cell * cell);
+    static bool warned = false;
+    if (!warned && (nearMax > float(NEAR_CAPACITY) || farMax > float(FAR_CAPACITY))) {
+        warned = true;
+        std::fprintf(stderr, "Warnung: Gras-Kapazitaet zu klein (nah %.0f/%u, fern %.0f/%u) - Halme flackern\n", double(nearMax),
+                     unsigned(NEAR_CAPACITY), double(farMax), unsigned(FAR_CAPACITY));
+    }
     const int n = int(std::ceil(radius * 2 / cell));
     float planes[24] = {};
     for (int p = 0; p < cam.frustum.count && p < 6; ++p) {

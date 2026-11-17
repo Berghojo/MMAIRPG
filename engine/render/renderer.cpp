@@ -370,9 +370,10 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     ubo.viewProj = cam.viewProj;
     ubo.invViewProj = cam.invViewProj;
     ubo.camPos = v4(cam.eye, 0);
-    static float time = 0;
-    time += dt;
-    ubo.camPos.w = std::fmod(time, 3600.0f);
+    // double: a float accumulator loses the frame step after hours (ULP 8 ms at 18 h) and the wind stutters
+    static double time = 0;
+    time += double(dt);
+    ubo.camPos.w = float(std::fmod(time, 3600.0));
     ubo.sunDir = v4(lightDir, day ? 1.f : 0.f);
     ubo.sunColor = v4(lightColor, 0);
     const float skyScale = 1.0f;
