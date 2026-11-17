@@ -92,7 +92,9 @@ Window::Window(const WindowConfig& cfg) {
         if (action == GLFW_PRESS) in.mousePressed_[size_t(button)] = true;
     });
     glfwSetWindowFocusCallback(handle_, [](GLFWwindow* w, int focused) {
-        if (!focused) inputOf(w).down_.fill(false);
+        if (focused) return;
+        inputOf(w).down_.fill(false);
+        inputOf(w).mouse_.fill(false);  // a button release may never arrive (would keep mouse-look captured)
     });
 }
 
@@ -134,6 +136,10 @@ std::vector<uint8_t> Window::readPixels(int& w, int& h) const {
 
 void Window::captureMouse(bool capture) {
     captured_ = capture;
+    // GLFW remembers the cursor position when disabling it and puts it back when it is shown again.
+    // Drop pending motion and re-base the next delta so the mode switch (cursor warp) never reads as a jump.
+    input_.mdx_ = input_.mdy_ = 0;
+    input_.hasLast_ = false;
     glfwSetInputMode(handle_, GLFW_CURSOR, capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
     if (capture && glfwRawMouseMotionSupported()) glfwSetInputMode(handle_, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
 }

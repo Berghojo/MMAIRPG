@@ -257,7 +257,10 @@ void Game::buildCharacterModels() {
                 const MeshData& md = built[i].lods[size_t(lod)].slots[size_t(s)];
                 if (!md.indices.empty()) models_[i].slots[size_t(lod)][size_t(s)] = meshes_->add(md);
             }
-        for (const RigidPart& p : built[i].rigid) models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot});
+        for (const RigidPart& p : built[i].rigid) {
+            models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot, p.stowBone, p.stowLocal});
+            if (models_[i].reach == StowReach::None && p.bone == humanoidRig().hand[1]) models_[i].reach = p.reach;
+        }
         models_[i].skel = std::move(built[i].skel);
         models_[i].inverseBind = std::move(built[i].inverseBind);
     }
@@ -282,15 +285,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
 
 void Game::update(float dt) {
     Input& in = window_.input();
-    if (in.wasPressed(GLFW_KEY_ESCAPE)) {
-        if (window_.mouseCaptured()) window_.captureMouse(false);
-        else window_.close();
-    }
-    if (in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) && !window_.mouseCaptured()) {
-        window_.captureMouse(true);
-        in.endFrame();
-        return;
-    }
+    if (in.wasPressed(GLFW_KEY_ESCAPE) && !window_.mouseCaptured()) window_.close();  // ignored while looking around (RMB)
     if (in.wasPressed(GLFW_KEY_F1)) hudVisible_ = !hudVisible_;
     if (in.wasPressed(GLFW_KEY_F3)) profiler_ = !profiler_;
     if (in.wasPressed(GLFW_KEY_F2)) {  // cycle quality presets (textures keep their load-time resolution)
@@ -308,13 +303,17 @@ void Game::update(float dt) {
     if (in.wasPressed(GLFW_KEY_T)) timeScale_ = timeScale_ == 1 ? 120 : 1;
     hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
 
-    // mouse look
+    // mouse look while the right button is held (MMO style): the cursor is hidden and locked meanwhile and
+    // reappears where it was. Only motion that happened while captured turns the camera, so neither the
+    // capture nor the release frame snaps it (captureMouse also drops the pending delta).
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (window_.mouseCaptured()) {
         camYaw_ -= float(mdx) * 0.0032f;
         camPitch_ = std::clamp(camPitch_ + float(mdy) * 0.0028f, -0.5f, 1.25f);
     }
+    const bool look = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT);
+    if (look != window_.mouseCaptured()) window_.captureMouse(look);
     if (in.isDown(GLFW_KEY_LEFT)) camYaw_ += dt * 2;
     if (in.isDown(GLFW_KEY_RIGHT)) camYaw_ -= dt * 2;
     camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
@@ -330,10 +329,12 @@ void Game::update(float dt) {
     if (length(mv) > 1) mv = mv * (1.0f / length(mv));
     PlayerInput pin;
     pin.move = mv;
+    pin.aim = fwd;
     pin.sprint = in.anyDown(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT);
     pin.attack = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) || in.wasPressed(GLFW_KEY_J);
-    pin.block = in.mouseDown(GLFW_MOUSE_BUTTON_RIGHT) || in.isDown(GLFW_KEY_K);
-    pin.dodge = in.wasPressed(GLFW_KEY_SPACE);
+    pin.dodge = in.wasPressed(GLFW_KEY_V);
+    pin.jump = in.wasPressed(GLFW_KEY_SPACE);
+    pin.toggleWeapon = in.anyPressed(GLFW_KEY_Z, GLFW_KEY_Y);  // US key names: also the Z key of QWERTZ layouts
     pin.interact = in.wasPressed(GLFW_KEY_E);
     if (debugCombat_) {
         ++frame_;
@@ -424,6 +425,8 @@ void Game::spawnEffects() {
     for (const CombatEvent& e : sim_->events()) {
         if (e.type == CombatEvent::Swing) continue;
         const bool blocked = e.type == CombatEvent::Blocked;
+        if ((e.type == CombatEvent::Hit || e.type == CombatEvent::Kill) && (e.damage >= 20 || e.target == sim_->player().id))
+            shake_ = std::min(1.0f, shake_ + (e.damage >= 20 ? 1.0f : 0.6f));
         const int n = blocked ? 26 : 16;
         for (int i = 0; i < n; ++i) {
             const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)), float(fx_.range(-1, 1))});
@@ -444,6 +447,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     Mat4 root;
     CharacterState anim = a.anim;
     anim.scale *= heights_[size_t(archetypeOf(a))];
+    anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
     std::vector<Mat4>& world = boneScratch_;
     const Model& model = models_[size_t(archetypeOf(a))];
@@ -484,9 +488,10 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.boneBase = boneBase;
         dynamic_.push_back(d);
     }
+    const bool inHand = weaponInHand(a.anim);
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh, p.slot);
-        d.model = world[size_t(p.bone)] * p.local;
+        d.model = p.stowBone >= 0 && !inHand ? world[size_t(p.stowBone)] * p.stowLocal : world[size_t(p.bone)] * p.local;
         d.detailLayer = -1;  // no body UVs
         dynamic_.push_back(d);
     }
@@ -592,8 +597,12 @@ void Game::updateCamera(float dt) {
     }
     Vec3 eye = pivot + back * dist;
     eye.y = std::max(eye.y, ground.height(eye.x, eye.z) + 0.4f);
-    camera_.eye = eye;
-    camera_.target = pivot + Vec3{0, -0.1f, 0};
+    // shake on big hits: a few cm, deterministic wobble from the sim clock, decays quickly
+    shake_ *= std::exp(-dt * 9.0f);
+    const float tt = p.anim.time;
+    const Vec3 jolt = Vec3{std::sin(tt * 71.0f), std::sin(tt * 53.0f + 1.3f), 0} * (shake_ * 0.06f);
+    camera_.eye = eye + jolt;
+    camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.5f;
     camera_.fovY = 1.0f;
     camera_.zNear = 0.08f;
 }
@@ -654,6 +663,9 @@ void Game::render(float dt) {
             a.anim.velocity = {};
             a.anim.action = Action::None;
             a.anim.blocking = 0;
+            a.anim.weaponDrawn = 0;  // lineup: weapons in their holsters
+            a.anim.lookW = 0;
+            a.anim.dyn.init = false;  // pose from the state, not the player's springs
             const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.95f : 0.0f;
             a.anim.pos = p.anim.pos + right * x;
             a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
@@ -755,7 +767,7 @@ void Game::drawHud(int w, int h) {
         }
         if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
         if (!window_.mouseCaptured())
-            font_.draw(*batch_, "KLICKEN ZUM SPIELEN · WASD LAUFEN · MAUS KAMERA · LMB ANGRIFF · RMB BLOCK · LEERTASTE AUSWEICHEN · SHIFT SPRINT · F3 PROFILER",
+            font_.draw(*batch_, "WASD LAUFEN · RMB HALTEN KAMERA · LMB ANGRIFF · LEERTASTE SPRINGEN · V AUSWEICHEN · Z WAFFE · SHIFT SPRINT · F3 PROFILER",
                        float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
     }
     if (profiler_) {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace game {
 using namespace mm;
@@ -73,22 +74,205 @@ bool inHitWindow(Action a, float t) {
     return false;
 }
 
+namespace {
+// springed upper-body parameters (AnimDynamics::pose)
+enum UpperParam { SPINE_PITCH, SPINE_ROLL, CHEST_YAW, R_FWD, R_OUT, R_ELBOW, R_TWIST, L_FWD, L_OUT, L_ELBOW, CROUCH };
+static_assert(CROUCH + 1 == AnimDynamics::POSE);
+using Upper = std::array<float, AnimDynamics::POSE>;
+
+bool isSwing(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
+
+struct Gait {
+    float speed, moveK, runK, sprintK, ph;
+    Vec2 dir;   // local movement direction (+Y forward, +X left)
+    bool jump;  // airborne pose (a roll or death keeps its own legs)
+};
+Gait gaitOf(const CharacterState& s) {
+    Gait g;
+    g.speed = length(s.velocity);
+    g.jump = s.airborne && s.action != Action::Dodge && s.action != Action::Death;
+    g.moveK = g.jump ? 0.0f : smooth(0.1f, 1.2f, g.speed);
+    g.runK = smooth(2.5f, 5.0f, g.speed);
+    g.sprintK = smooth(4.8f, 6.4f, g.speed);
+    g.ph = s.walkPhase * 2 * PI;
+    const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
+    g.dir = g.speed > 0.05f ? Vec2{s.velocity.x * cy - s.velocity.y * sy, s.velocity.x * sy + s.velocity.y * cy} * (1.0f / g.speed) : Vec2{0, 1};
+    return g;
+}
+/** Swing weight: the attack layer blends in and out over 0.08 s (a combo passes the guard between swings). */
+float swingWeight(const CharacterState& s) {
+    if (!isSwing(s.action)) return 0;
+    const float dur = actionDuration(s.action);
+    return smooth(0.0f, 0.08f, s.actionTime) * (1.0f - smooth(dur - 0.08f, dur, s.actionTime));
+}
+
+/**
+ * Target upper-body pose (before the springs): gait arms (relaxed when the weapon is stowed, guard when
+ * drawn), the attack layer over the locomotion, hit reaction, jump arms and the reach to the holster.
+ */
+Upper upperTarget(const CharacterState& s, const Gait& g) {
+    const float dur = actionDuration(s.action);
+    const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
+    const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
+    const float still = 1.0f - g.moveK;
+    // arms lag the legs a little; bigger swing when running and sprinting
+    const float swingA = std::sin(g.ph - 0.5f) * (0.25f + 0.35f * g.runK + 0.25f * g.sprintK) * g.moveK;
+    Upper u{};
+    u[SPINE_PITCH] = (0.05f * g.moveK + 0.14f * g.runK + 0.16f * g.sprintK) * (0.35f + 0.65f * std::max(g.dir.y, 0.0f)) + 0.06f * drawn;
+    u[CROUCH] = -0.035f * drawn * still;  // combat stance sinks a little
+    u[L_FWD] = 0.1f + swingA + 0.2f * drawn * still;
+    u[L_OUT] = 0.12f;
+    u[L_ELBOW] = 0.35f + 0.5f * g.runK + 0.4f * g.sprintK + 0.3f * drawn * still;
+    // right arm: free swing in counter-phase when stowed, sword guard when drawn
+    u[R_FWD] = lerpf(0.1f - swingA, 0.35f - swingA * 0.3f, drawn);
+    u[R_OUT] = lerpf(-0.12f, -0.15f, drawn);
+    u[R_ELBOW] = lerpf(0.35f + 0.5f * g.runK + 0.4f * g.sprintK, 1.15f, drawn);
+    const Upper base = u;
+    // swings: anticipation (wind-up) -> fast strike -> follow-through -> recovery; the torso drives them
+    switch (s.action) {
+        case Action::Attack1:  // forehand slash, right -> left
+            u[CHEST_YAW] = track(t, {{0.0f, 0.0f}, {0.28f, -0.8f}, {0.42f, 0.75f}, {0.7f, 0.45f}, {1.0f, 0.0f}});
+            u[R_FWD] = track(t, {{0.0f, 0.35f}, {0.28f, 1.2f}, {0.42f, 1.5f}, {1.0f, 0.35f}});
+            u[R_OUT] = track(t, {{0.0f, -0.15f}, {0.28f, -1.3f}, {0.42f, 0.4f}, {0.7f, 0.5f}, {1.0f, -0.15f}});
+            u[R_ELBOW] = track(t, {{0.0f, 1.15f}, {0.28f, 1.55f}, {0.42f, 0.2f}, {1.0f, 1.15f}});
+            u[SPINE_PITCH] += track(t, {{0.0f, 0.0f}, {0.28f, -0.06f}, {0.45f, 0.2f}, {1.0f, 0.0f}});
+            u[CROUCH] += track(t, {{0.0f, 0.0f}, {0.42f, -0.05f}, {1.0f, 0.0f}});
+            break;
+        case Action::Attack2:  // backhand, left -> right
+            u[CHEST_YAW] = track(t, {{0.0f, 0.4f}, {0.28f, 0.85f}, {0.42f, -0.7f}, {0.7f, -0.4f}, {1.0f, 0.0f}});
+            u[R_FWD] = track(t, {{0.0f, 0.5f}, {0.28f, 1.3f}, {0.42f, 1.4f}, {1.0f, 0.35f}});
+            u[R_OUT] = track(t, {{0.0f, 0.4f}, {0.28f, 0.8f}, {0.42f, -1.15f}, {0.7f, -0.9f}, {1.0f, -0.15f}});
+            u[R_ELBOW] = track(t, {{0.0f, 1.0f}, {0.28f, 1.7f}, {0.42f, 0.2f}, {1.0f, 1.15f}});
+            u[R_TWIST] = track(t, {{0.0f, 0.0f}, {0.3f, 1.2f}, {0.6f, 1.2f}, {1.0f, 0.0f}});
+            u[SPINE_PITCH] += track(t, {{0.0f, 0.0f}, {0.28f, -0.05f}, {0.45f, 0.17f}, {1.0f, 0.0f}});
+            u[CROUCH] += track(t, {{0.0f, 0.0f}, {0.42f, -0.05f}, {1.0f, 0.0f}});
+            break;
+        case Action::Attack3:  // overhead chop
+            u[R_FWD] = track(t, {{0.0f, 0.35f}, {0.38f, 3.0f}, {0.5f, 0.9f}, {0.75f, 0.7f}, {1.0f, 0.35f}});
+            u[R_OUT] = track(t, {{0.0f, -0.15f}, {0.38f, -0.3f}, {0.5f, -0.05f}, {1.0f, -0.15f}});
+            u[R_ELBOW] = track(t, {{0.0f, 1.15f}, {0.38f, 1.6f}, {0.5f, 0.15f}, {0.75f, 0.3f}, {1.0f, 1.15f}});
+            u[L_FWD] = track(t, {{0.0f, 0.1f}, {0.38f, 2.6f}, {0.5f, 0.8f}, {1.0f, 0.1f}});
+            u[L_ELBOW] = track(t, {{0.0f, 0.35f}, {0.38f, 1.4f}, {0.5f, 0.3f}, {1.0f, 0.35f}});
+            u[SPINE_PITCH] += track(t, {{0.0f, 0.0f}, {0.38f, -0.3f}, {0.53f, 0.5f}, {0.8f, 0.3f}, {1.0f, 0.0f}});
+            u[CROUCH] += track(t, {{0.0f, 0.0f}, {0.38f, 0.02f}, {0.55f, -0.14f}, {1.0f, 0.0f}});
+            break;
+        case Action::Dodge:  // forward roll (root pitch and drop are applied directly in evaluate)
+            u[SPINE_PITCH] += std::sin(t * PI) * 0.9f;
+            u[R_FWD] = u[L_FWD] = 0.9f * std::sin(t * PI) + 0.3f;
+            u[R_ELBOW] = u[L_ELBOW] = 1.4f;
+            break;
+        case Action::Hit: {  // twist away from the blow, bend back on frontal hits
+            const float k = std::sin(t * PI);
+            u[SPINE_PITCH] -= k * 0.35f * std::max(0.3f, std::cos(s.hitDir));
+            u[CHEST_YAW] += k * 0.45f * std::sin(s.hitDir);
+            u[SPINE_ROLL] -= k * 0.15f * std::sin(s.hitDir);
+            u[R_FWD] -= k * 0.4f;
+            break;
+        }
+        case Action::Death:
+            u[R_FWD] = lerpf(u[R_FWD], 1.6f, smooth(0.0f, 0.6f, t));
+            u[L_FWD] = lerpf(u[L_FWD], 1.4f, smooth(0.0f, 0.6f, t));
+            u[R_OUT] = lerpf(u[R_OUT], -0.9f, t);
+            u[L_OUT] = lerpf(u[L_OUT], 0.9f, t);
+            u[R_ELBOW] = u[L_ELBOW] = 0.2f;
+            break;
+        default: break;
+    }
+    if (isSwing(s.action)) {
+        const float w = swingWeight(s);
+        for (size_t i = 0; i < u.size(); ++i) u[i] = lerpf(base[i], u[i], w);
+    }
+    // guard (party Vanguard AI): raise the sword across the body
+    if (s.blocking > 0 && s.action == Action::None) {
+        u[R_FWD] = lerpf(u[R_FWD], 1.3f, s.blocking);
+        u[R_OUT] = lerpf(u[R_OUT], 0.6f, s.blocking);
+        u[R_ELBOW] = lerpf(u[R_ELBOW], 1.5f, s.blocking);
+        u[R_TWIST] = lerpf(u[R_TWIST], 1.4f, s.blocking);
+    }
+    // jump: arms up at take-off, free arm out for balance in the air
+    if (g.jump) {
+        const float up = smooth(0.3f, 1.0f, s.vertVel / 7.0f);
+        u[L_FWD] = lerpf(u[L_FWD], 0.75f + 0.6f * up, 0.8f);
+        u[L_OUT] = 0.55f;
+        u[L_ELBOW] = 0.9f - 0.4f * up;
+        u[SPINE_PITCH] += 0.1f - 0.15f * up;
+        if (s.action == Action::None) u[R_OUT] -= 0.3f, u[R_FWD] += 0.25f + 0.4f * up * (1 - drawn);
+    }
+    // draw / stow: the sword hand reaches the holster at weaponDrawn = 0.5, where the weapon changes socket
+    const float reach = s.weaponDrawn > 0.0f && s.weaponDrawn < 1.0f ? 1.0f - std::abs(2.0f * s.weaponDrawn - 1.0f) : 0.0f;
+    if (reach > 0 && s.stowReach > 0 && s.action != Action::Dodge && s.action != Action::Death) {
+        Upper r = u;
+        switch (s.stowReach) {
+            case 1: r[R_FWD] = 0.3f, r[R_OUT] = 0.55f, r[R_ELBOW] = 1.1f, r[CHEST_YAW] = 0.35f, r[SPINE_PITCH] += 0.08f; break;  // left hip
+            case 2: r[R_FWD] = 2.7f, r[R_OUT] = -0.2f, r[R_ELBOW] = 2.1f, r[CHEST_YAW] = -0.2f, r[SPINE_PITCH] -= 0.05f; break; // over the shoulder
+            default: r[R_FWD] = -0.6f, r[R_OUT] = -0.3f, r[R_ELBOW] = 1.3f, r[CHEST_YAW] = -0.25f; break;                     // lower back
+        }
+        const float w = smooth(0.0f, 1.0f, reach);
+        for (size_t i = 0; i < u.size(); ++i) u[i] = lerpf(u[i], r[i], w);
+    }
+    return u;
+}
+
+/** Semi-implicit damped spring (zeta 1 = critically damped, below = slight overshoot). */
+void spring(float& x, float& v, float target, float omega, float zeta, float dt) {
+    v += (omega * omega * (target - x) - 2.0f * zeta * omega * v) * dt;
+    x += v * dt;
+}
+}  // namespace
+
+void stepAnimation(CharacterState& s, float dt) {
+    AnimDynamics& d = s.dyn;
+    const Gait g = gaitOf(s);
+    const Upper target = upperTarget(s, g);
+    if (!d.init) {
+        d = AnimDynamics{};
+        d.init = true;
+        d.pose = target;
+        d.lastVel = s.velocity;
+        d.lastYaw = s.yaw;
+        d.wasAirborne = s.airborne;
+        d.lastVertVel = s.vertVel;
+    }
+    if (dt <= 0) return;
+    for (size_t i = 0; i < target.size(); ++i) spring(d.pose[i], d.poseVel[i], target[i], 30.0f, 0.72f, dt);  // limbs overshoot a little
+    // momentum lean: into acceleration and turns, back when stopping (critically damped)
+    const Vec2 acc = (s.velocity - d.lastVel) * (1.0f / dt);
+    const float accFwd = acc.x * std::sin(s.yaw) + acc.y * std::cos(s.yaw);
+    const float yawRate = std::remainder(s.yaw - d.lastYaw, 2 * PI) / dt;
+    Vec2 lean{std::clamp(yawRate * g.speed * 0.03f, -0.3f, 0.3f), std::clamp(accFwd * 0.03f, -0.22f, 0.22f)};
+    if (s.airborne || s.action == Action::Dodge || s.action == Action::Death) lean = {0, 0};
+    spring(d.lean.x, d.leanVel.x, lean.x, 9.0f, 1.0f, dt);
+    spring(d.lean.y, d.leanVel.y, lean.y, 9.0f, 1.0f, dt);
+    // landing compression scaled by the fall speed, short springy recovery
+    if (d.wasAirborne && !s.airborne) d.landVel -= std::min(std::max(-d.lastVertVel, 0.0f), 14.0f) * 0.4f;
+    spring(d.land, d.landVel, 0.0f, 15.0f, 0.55f, dt);
+    d.land = std::max(d.land, -0.25f);
+    d.look += (std::clamp(s.lookW, 0.0f, 1.0f) - d.look) * (1.0f - std::exp(-dt * 6.0f));
+    d.wasAirborne = s.airborne;
+    d.lastVertVel = s.vertVel;
+    d.lastVel = s.velocity;
+    d.lastYaw = s.yaw;
+}
+
 void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, Pose& p, Mat4& root) const {
     const HumanoidRig& r = humanoidRig();
     p = Pose(r.skel.size());
-    const float speed = length(s.velocity);
-    const float moveK = smooth(0.1f, 1.2f, speed);
-    const float runK = smooth(2.5f, 5.0f, speed);
-    const float ph = s.walkPhase * 2 * PI;
+    const AnimDynamics& d = s.dyn;
+    const Gait g = gaitOf(s);
+    const Upper u = d.init ? d.pose : upperTarget(s, g);
+    const float speed = g.speed, moveK = g.moveK, runK = g.runK, ph = g.ph;
+    const bool jump = g.jump;
     const float dur = actionDuration(s.action);
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
 
-    // ---- legs: foot targets from the stride cycle, IK onto the terrain
+    // ---- legs: foot targets from the stride cycle along the actual movement (which may differ from the
+    // facing: strafing / backpedalling while swinging), IK onto the terrain; stride and cadence grow with speed
     const float stride = std::clamp(speed * 0.36f, 0.0f, 1.25f);
-    const float lift = 0.07f + 0.13f * runK;
+    const float lift = 0.07f + 0.13f * runK + 0.05f * g.sprintK;
     const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
     auto toWorld = [&](float lx, float lz) { return Vec2{s.pos.x + lx * cy + lz * sy, s.pos.z - lx * sy + lz * cy}; };
-    float footGround[2], footFwd[2], footLift[2];
+    const Vec2 dir = g.dir;
+    float footGround[2], footFwd[2], footSide[2], footLift[2];
     for (int side = 0; side < 2; ++side) {
         float phase = std::fmod(s.walkPhase + (side ? 0.5f : 0.0f), 1.0f);
         float f, up;
@@ -101,109 +285,93 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             up = std::sin(k * PI) * lift * moveK;
         }
         const float lx = side == 0 ? 0.11f : -0.11f;
-        const Vec2 w = toWorld(lx, f);
+        const Vec2 w = toWorld(lx + dir.x * f, dir.y * f);
         footGround[side] = ground.height(w.x, w.y) - s.pos.y;   // terrain relative to the root
-        footFwd[side] = f;
+        footFwd[side] = dir.y * f;
+        footSide[side] = dir.x * f;
         footLift[side] = up;
     }
-    // pelvis: bob while moving, sink so that the lower foot can reach the ground
+    // pelvis: bob while moving, sink so that the lower foot can reach the ground, landing compression
     const float bob = -std::abs(std::sin(ph)) * (0.03f + 0.04f * runK) * moveK;
     const float sink = std::min(0.0f, std::min(footGround[0], footGround[1]));
-    float pelvisDrop = bob + sink - 0.03f * moveK - 0.06f * runK;
-
-    // ---- actions shape the whole body
-    float spinePitch = 0.06f * moveK + 0.16f * runK, spineYaw = 0, chestYaw = 0, rootPitch = 0, rootRoll = 0;
-    float armSwing = std::sin(ph) * (0.25f + 0.35f * runK) * moveK;
-    // sword arm guard pose (right): upper arm forward, elbow bent, sword up/forward
-    float rShoulderFwd = 0.35f, rShoulderOut = -0.15f, rElbow = 1.15f, rTwist = 0.0f;
-    float lShoulderFwd = 0.1f + armSwing, lShoulderOut = 0.12f, lElbow = 0.35f + 0.5f * runK;
-    switch (s.action) {
-        case Action::Attack1:  // forehand slash, right -> left
-            chestYaw = track(t, {{0.0f, 0.0f}, {0.28f, -0.75f}, {0.45f, 0.65f}, {0.7f, 0.4f}, {1.0f, 0.0f}});
-            rShoulderFwd = track(t, {{0.0f, 0.35f}, {0.28f, 1.2f}, {0.45f, 1.45f}, {1.0f, 0.35f}});
-            rShoulderOut = track(t, {{0.0f, -0.15f}, {0.28f, -1.25f}, {0.45f, 0.35f}, {0.7f, 0.5f}, {1.0f, -0.15f}});
-            rElbow = track(t, {{0.0f, 1.15f}, {0.28f, 1.5f}, {0.45f, 0.25f}, {1.0f, 1.15f}});
-            spinePitch += track(t, {{0.0f, 0.0f}, {0.45f, 0.18f}, {1.0f, 0.0f}});
-            break;
-        case Action::Attack2:  // backhand, left -> right
-            chestYaw = track(t, {{0.0f, 0.4f}, {0.28f, 0.8f}, {0.45f, -0.6f}, {0.7f, -0.35f}, {1.0f, 0.0f}});
-            rShoulderFwd = track(t, {{0.0f, 0.5f}, {0.28f, 1.3f}, {0.45f, 1.4f}, {1.0f, 0.35f}});
-            rShoulderOut = track(t, {{0.0f, 0.4f}, {0.28f, 0.8f}, {0.45f, -1.1f}, {0.7f, -0.9f}, {1.0f, -0.15f}});
-            rElbow = track(t, {{0.0f, 1.0f}, {0.28f, 1.7f}, {0.45f, 0.2f}, {1.0f, 1.15f}});
-            rTwist = track(t, {{0.0f, 0.0f}, {0.3f, 1.2f}, {0.6f, 1.2f}, {1.0f, 0.0f}});
-            spinePitch += track(t, {{0.0f, 0.0f}, {0.45f, 0.15f}, {1.0f, 0.0f}});
-            break;
-        case Action::Attack3:  // overhead chop
-            rShoulderFwd = track(t, {{0.0f, 0.35f}, {0.38f, 3.0f}, {0.52f, 0.9f}, {0.75f, 0.7f}, {1.0f, 0.35f}});
-            rShoulderOut = track(t, {{0.0f, -0.15f}, {0.38f, -0.3f}, {0.52f, -0.05f}, {1.0f, -0.15f}});
-            rElbow = track(t, {{0.0f, 1.15f}, {0.38f, 1.6f}, {0.52f, 0.15f}, {0.75f, 0.3f}, {1.0f, 1.15f}});
-            lShoulderFwd = track(t, {{0.0f, 0.1f}, {0.38f, 2.6f}, {0.52f, 0.8f}, {1.0f, 0.1f}});
-            lElbow = track(t, {{0.0f, 0.35f}, {0.38f, 1.4f}, {0.52f, 0.3f}, {1.0f, 0.35f}});
-            spinePitch += track(t, {{0.0f, 0.0f}, {0.38f, -0.25f}, {0.55f, 0.45f}, {0.8f, 0.3f}, {1.0f, 0.0f}});
-            pelvisDrop += track(t, {{0.0f, 0.0f}, {0.55f, -0.12f}, {1.0f, 0.0f}});
-            break;
-        case Action::Dodge:    // forward roll around the pelvis
-            rootPitch = smooth(0.05f, 0.85f, t) * 2 * PI;
-            pelvisDrop -= std::sin(t * PI) * 0.45f;
-            spinePitch += std::sin(t * PI) * 0.9f;
-            rShoulderFwd = lShoulderFwd = 0.9f * std::sin(t * PI) + 0.3f;
-            rElbow = lElbow = 1.4f;
-            break;
-        case Action::Hit:
-            spinePitch -= std::sin(t * PI) * 0.35f;
-            chestYaw += std::sin(t * PI) * 0.2f;
-            rShoulderFwd -= std::sin(t * PI) * 0.4f;
-            break;
-        case Action::Death:
-            rootPitch = -smooth(0.0f, 0.7f, t) * (PI / 2 - 0.08f);
-            rootRoll = smooth(0.2f, 0.8f, t) * 0.15f;
-            pelvisDrop -= smooth(0.0f, 0.7f, t) * 0.75f;
-            rShoulderFwd = lerpf(rShoulderFwd, 1.6f, smooth(0.0f, 0.6f, t));
-            lShoulderFwd = lerpf(lShoulderFwd, 1.4f, smooth(0.0f, 0.6f, t));
-            rShoulderOut = lerpf(rShoulderOut, -0.9f, t);
-            lShoulderOut = lerpf(lShoulderOut, 0.9f, t);
-            rElbow = lElbow = 0.2f;
-            break;
-        default: break;
+    float pelvisDrop = bob + sink - 0.03f * moveK - 0.06f * runK - 0.04f * g.sprintK + u[CROUCH] + (d.init ? d.land : 0.0f);
+    float spinePitch = u[SPINE_PITCH] + (d.init ? d.lean.y : 0.0f);
+    const float spineRoll = u[SPINE_ROLL] + (d.init ? d.lean.x : 0.0f);
+    const float chestYaw = u[CHEST_YAW];
+    float rootPitch = 0, rootRoll = std::sin(ph) * 0.04f * moveK;  // hips sway over the stance leg
+    Vec3 rootShift{0, 0, 0};
+    // idle: small weight shifts (phase from the position so a group does not sway in sync)
+    if (s.action == Action::None && !jump) {
+        const float idle = 1.0f - moveK;
+        const float w = std::sin(s.time * 0.37f + (s.pos.x * 0.37f + s.pos.z * 0.61f));
+        rootRoll += w * 0.03f * idle;
+        rootShift.x = w * 0.018f * idle;
     }
-    // guard: raise the sword across the body
-    if (s.blocking > 0 && s.action == Action::None) {
-        rShoulderFwd = lerpf(rShoulderFwd, 1.3f, s.blocking);
-        rShoulderOut = lerpf(rShoulderOut, 0.6f, s.blocking);
-        rElbow = lerpf(rElbow, 1.5f, s.blocking);
-        rTwist = lerpf(rTwist, 1.4f, s.blocking);
+    // swing: a slight step and lunge into the hit
+    if (isSwing(s.action)) rootShift.z = track(t, {{0.0f, 0.0f}, {0.28f, -0.03f}, {0.45f, 0.09f}, {0.75f, 0.05f}, {1.0f, 0.0f}}) * swingWeight(s);
+    if (s.action == Action::Dodge) {  // forward roll around the pelvis
+        rootPitch = smooth(0.05f, 0.85f, t) * 2 * PI;
+        pelvisDrop -= std::sin(t * PI) * 0.45f;
+    } else if (s.action == Action::Death) {
+        rootPitch = -smooth(0.0f, 0.7f, t) * (PI / 2 - 0.08f);
+        rootRoll = smooth(0.2f, 0.8f, t) * 0.15f;
+        pelvisDrop -= smooth(0.0f, 0.7f, t) * 0.75f;
+    }
+    // jump legs: extended at take-off, tucked at the apex, reaching for the ground when falling
+    float tuck = 0;
+    if (jump) {
+        const float k = std::clamp(s.vertVel / 7.0f, -1.0f, 1.0f);
+        tuck = k > 0 ? 1.0f - 0.85f * smooth(0.4f, 1.0f, k) : 1.0f - 0.55f * smooth(0.0f, 1.0f, -k);
+        pelvisDrop = -0.04f * tuck;  // no terrain under the feet to sink towards
     }
     const float breathe = std::sin(s.time * 1.9f) * 0.015f * (1 - moveK);
 
-    p.rootOffset = {0, pelvisDrop, 0};
-    p.rotation[size_t(r.pelvis)] = ry(std::sin(ph) * 0.12f * moveK + chestYaw * 0.3f) * rx(rootPitch) * rz(rootRoll);
-    p.rotation[size_t(r.spine)] = rx(spinePitch * 0.5f + breathe) * ry(spineYaw - std::sin(ph) * 0.08f * moveK + chestYaw * 0.35f);
-    p.rotation[size_t(r.chest)] = rx(spinePitch * 0.5f + breathe) * ry(chestYaw * 0.35f - std::sin(ph) * 0.1f * moveK);
-    p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f) * ry(-chestYaw * 0.4f);
-    p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f);
+    // head: stays steady against the torso swing and looks at the nearest foe within limits
+    const float torsoYaw = chestYaw * 1.15f;
+    float lookYaw = 0, lookPitch = 0;
+    const float lookW = d.init ? d.look : std::clamp(s.lookW, 0.0f, 1.0f);
+    if (lookW > 0.01f && s.action != Action::Death && s.action != Action::Dodge) {
+        const Vec3 eye = s.pos + Vec3{0, 1.6f * s.scale, 0};
+        const Vec3 to = s.lookAt - eye;
+        const float lx = to.x * cy - to.z * sy, lz = to.x * sy + to.z * cy;
+        lookYaw = std::clamp(std::atan2(lx, lz), -1.1f, 1.1f) * lookW;
+        lookPitch = -std::clamp(std::atan2(to.y, std::max(1e-3f, std::sqrt(lx * lx + lz * lz))), -0.4f, 0.4f) * lookW;
+    }
+
+    p.rootOffset = rootShift + Vec3{0, pelvisDrop, 0};
+    p.rotation[size_t(r.pelvis)] = ry(std::sin(ph) * 0.12f * moveK + chestYaw * 0.45f) * rx(rootPitch) * rz(rootRoll);
+    p.rotation[size_t(r.spine)] = rx(spinePitch * 0.5f + breathe) * ry(-std::sin(ph) * 0.08f * moveK + chestYaw * 0.35f) * rz(spineRoll * 0.5f);
+    // shoulders counter-rotate against the hips
+    p.rotation[size_t(r.chest)] = rx(spinePitch * 0.5f + breathe) * ry(chestYaw * 0.35f - std::sin(ph) * (0.1f + 0.06f * runK) * moveK) * rz(spineRoll * 0.5f);
+    p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f + lookPitch * 0.4f) * ry((lookYaw - torsoYaw) * 0.5f);
+    p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f + lookPitch * 0.6f) * ry((lookYaw - torsoYaw) * 0.5f);
 
     // arms ([0] left, [1] right)
-    p.rotation[size_t(r.upperArm[0])] = rz(lShoulderOut) * fwd(lShoulderFwd);
-    p.rotation[size_t(r.foreArm[0])] = fwd(lElbow);
-    p.rotation[size_t(r.upperArm[1])] = rz(rShoulderOut) * fwd(rShoulderFwd - armSwing * 0.3f) * ry(rTwist);
-    p.rotation[size_t(r.foreArm[1])] = fwd(rElbow);
+    p.rotation[size_t(r.upperArm[0])] = rz(u[L_OUT]) * fwd(u[L_FWD]);
+    p.rotation[size_t(r.foreArm[0])] = fwd(u[L_ELBOW]);
+    p.rotation[size_t(r.upperArm[1])] = rz(u[R_OUT]) * fwd(u[R_FWD]) * ry(u[R_TWIST]);
+    p.rotation[size_t(r.foreArm[1])] = fwd(u[R_ELBOW]);
     p.rotation[size_t(r.hand[1])] = fwd(-0.35f);
 
-    // legs via IK (in the pelvis-yaw-free leg plane); skip IK while rolling / dead
-    const bool ik = s.action != Action::Dodge && s.action != Action::Death;
+    // legs via IK (in the pelvis-yaw-free leg plane); skip IK while rolling / dead / airborne
+    const bool ik = s.action != Action::Dodge && s.action != Action::Death && !jump;
     for (int side = 0; side < 2; ++side) {
-        float hipA, knee;
-        if (ik) {
+        float hipA, knee, roll = 0;
+        if (jump) {  // left leg leads higher
+            hipA = 0.15f + (side == 0 ? 0.85f : 0.45f) * tuck;
+            knee = 0.25f + (side == 0 ? 1.35f : 0.95f) * tuck;
+        } else if (ik) {
             const float down = r.hipHeight + pelvisDrop - (footGround[side] + footLift[side]) - 0.08f;
-            twoBoneIK(r.thighLen, r.shinLen, {footFwd[side], down}, hipA, knee);
+            roll = std::atan2(footSide[side], down);  // sideways step: swing the leg out of the sagittal plane
+            twoBoneIK(r.thighLen, r.shinLen, {footFwd[side] - rootShift.z, std::sqrt(down * down + footSide[side] * footSide[side])}, hipA, knee);
             hipA -= spinePitch * 0.15f;
         } else {
             hipA = s.action == Action::Dodge ? 1.6f * std::sin(t * PI) : 0.3f;
             knee = s.action == Action::Dodge ? 2.0f * std::sin(t * PI) : 0.2f;
         }
-        p.rotation[size_t(r.thigh[size_t(side)])] = fwd(hipA);
+        p.rotation[size_t(r.thigh[size_t(side)])] = rz(roll) * fwd(hipA);
         p.rotation[size_t(r.shin[size_t(side)])] = rx(knee);
-        p.rotation[size_t(r.foot[size_t(side)])] = rx(hipA - knee);  // keep the sole level
+        p.rotation[size_t(r.foot[size_t(side)])] = rx(hipA - knee) * rz(-roll);  // keep the sole level
     }
     root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw)) * Mat4::scale({s.scale, s.scale, s.scale});
 }
