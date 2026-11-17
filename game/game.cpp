@@ -655,6 +655,9 @@ void Game::drawHud(int w, int h) {
                             double(gpuStats.triangles) / 1e6));
         lines.push_back(fmt("TERRAIN %zu KNOTEN · VEGETATION %zu INSTANZEN / %zu ZELLEN · %zu DYN", st.terrainNodes, st.vegetationInstances,
                             st.vegetationCells, st.dynamicInstances));
+        if (st.gaslight.visible > 0)  // GASLIGHT: cap hits drop the farthest lights
+            lines.push_back(fmt("GASLICHT %d SICHTBAR · %d VERWORFEN · %d CLUSTER VOLL", st.gaslight.visible, st.gaslight.dropped,
+                                st.gaslight.clusterOverflows));
         lines.push_back(fmt("GPU GESAMT %.2f MS", renderer_->gpuTimers().totalMs()));
         for (const auto& r : renderer_->gpuTimers().results()) lines.push_back(fmt("  GPU %-26s %6.2f MS", r.first.c_str(), r.second));
         for (const auto& c : renderer_->cpuProfiler().sections()) lines.push_back(fmt("  CPU %-26s %6.2f MS", c.name.c_str(), c.smoothMs));
@@ -759,6 +762,9 @@ std::string Game::profileReport() const {
     const RenderStats& st = renderer_->stats();
     r += fmt("Draw Calls %d, Dispatches %d, Dreiecke %.2f Mio, Terrain-Knoten %zu, Vegetation %zu Instanzen\n", gpuStats.drawCalls,
              gpuStats.dispatches, double(gpuStats.triangles) / 1e6, st.terrainNodes, st.vegetationInstances);
+    if (st.gaslight.visible > 0)  // GASLIGHT
+        r += fmt("Gaslicht: %d sichtbar, %d verworfen, %d Cluster voll\n", st.gaslight.visible, st.gaslight.dropped,
+                 st.gaslight.clusterOverflows);
     return r;
 }
 

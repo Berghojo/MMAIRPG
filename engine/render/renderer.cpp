@@ -451,6 +451,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         GpuScope g(timers_, "Gaslicht (Compute)");
         gaslight_->buildClusters(*ring_, cam.frustum, dynamicLights, env.lampLevel);
     }
+    stats_.gaslight = gasLights ? gaslight_->stats() : GaslightStats{};
     if (settings.vegetation) {
         GpuScope g(timers_, "Culling (Compute)");
         Frustum views[1 + CASCADES];

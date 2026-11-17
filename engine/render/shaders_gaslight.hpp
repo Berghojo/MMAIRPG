@@ -28,24 +28,28 @@ struct SteamParticle {
 };
 )";
 
-/** One thread per light: frustum + distance culling, flicker -> compact visible list (binding 8). */
-inline const std::string GAS_CULL_CS = glsl::HEADER + R"(
-layout(local_size_x = 64) in;
-struct GasLight { vec4 posRadius; vec4 colourFlicker; };
-layout(std430, binding = 6) readonly buffer StaticLights { GasLight s_lights[]; };
-layout(std430, binding = 0) readonly buffer DynamicLights { GasLight d_lights[]; };
-layout(std430, binding = 8) buffer GasLights { uvec4 g_lightCount; vec4 g_lights[]; };
+/**
+ * Light culling in two passes so the result never depends on thread timing (lights would pop when a
+ * cap is hit). gasCullCs, one thread per light: frustum + distance culling, appends a sort key
+ * (distance quantised to 16 bits << 16 | source index) - order-free. gasSortCs, one work group:
+ * bitonic sort of the keys, then writes the nearest MAX_VISIBLE lights (with flicker) in that order,
+ * so caps drop the farthest lights. Header of binding 8: x lights written, y lights that passed the
+ * cull, z clusters whose list overflowed (debug stats).
+ */
+inline std::string gasLightsBlock(int maxVisible, int sortCap) {
+  return "struct GasLight { vec4 posRadius; vec4 colourFlicker; };\n"
+         "layout(std430, binding = 6) readonly buffer StaticLights { GasLight s_lights[]; };\n"
+         "layout(std430, binding = 0) readonly buffer DynamicLights { GasLight d_lights[]; };\n"
+         "layout(std430, binding = 8) buffer GasLights { uvec4 g_lightCount; vec4 g_lights[" + std::to_string(maxVisible * 2) +
+         "]; uint g_keys[]; };\n#define SORT_CAP " + std::to_string(sortCap) + "u\n";
+}
+inline std::string gasCullCs(int maxVisible, int sortCap) {
+  return glsl::HEADER + "layout(local_size_x = 64) in;\n" + gasLightsBlock(maxVisible, sortCap) + R"(
 uniform int u_static;
 uniform int u_dynamic;
-uniform int u_capacity;
 uniform float u_lampLevel;
 uniform vec4 u_planes[6];
 uniform int u_planeCount;
-float noise1(float x) {
-  float i = floor(x), f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(fract(sin(i * 127.1) * 43758.5453), fract(sin((i + 1.0) * 127.1) * 43758.5453), f);
-}
 void main() {
   int i = int(gl_GlobalInvocationID.x);
   if (i >= u_static + u_dynamic) return;
@@ -58,23 +62,67 @@ void main() {
     if (dot(u_planes[k].xyz, p) + u_planes[k].w < -r) return;
   vec3 fwd = -vec3(u_view[0][2], u_view[1][2], u_view[2][2]);
   if (dot(p - u_camPos.xyz, fwd) - r > u_lightDepth.y) return;
-  // gas flame: slow breathing, quick guttering and rare deep dips; phase from the position (order-free)
-  float seed = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 97.0;
-  float t = u_time;
-  float n = noise1(t * 1.7 + seed) * 0.5 + noise1(t * 6.1 + seed * 1.3) * 0.32 + noise1(t * 15.0 + seed * 2.1) * 0.18;
-  float dip = smoothstep(0.78, 0.95, noise1(t * 0.6 + seed * 3.7));
-  float flick = 1.0 - l.colourFlicker.w * (0.42 * n + 0.35 * dip);
-  uint slot = atomicAdd(g_lightCount.x, 1u);
-  if (slot >= uint(u_capacity)) return;
-  g_lights[slot * 2u] = vec4(p, r);
-  g_lights[slot * 2u + 1u] = vec4(l.colourFlicker.rgb * (level * flick), 0.0);
+  float dist = max(length(p - u_camPos.xyz) - r, 0.0);
+  uint q = uint(clamp(dist / u_lightDepth.y, 0.0, 1.0) * 65535.0);
+  uint slot = atomicAdd(g_lightCount.y, 1u);
+  if (slot < SORT_CAP) g_keys[slot] = (q << 16) | uint(i);
 }
 )";
+}
+inline std::string gasSortCs(int maxVisible, int sortCap) {
+  return glsl::HEADER + "layout(local_size_x = 1024) in;\n" + gasLightsBlock(maxVisible, sortCap) + R"(
+uniform int u_static;
+uniform int u_capacity;
+uniform float u_lampLevel;
+shared uint s_key[SORT_CAP];
+float noise1(float x) {
+  float i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(fract(sin(i * 127.1) * 43758.5453), fract(sin((i + 1.0) * 127.1) * 43758.5453), f);
+}
+void main() {
+  uint t = gl_LocalInvocationID.x;
+  uint n = min(g_lightCount.y, SORT_CAP);
+  uint N = 1u;
+  while (N < n) N <<= 1u;
+  for (uint i = t; i < N; i += 1024u) s_key[i] = i < n ? g_keys[i] : 0xFFFFFFFFu;
+  barrier();
+  for (uint k = 2u; k <= N; k <<= 1u) {
+    for (uint j = k >> 1u; j > 0u; j >>= 1u) {
+      for (uint i = t; i < N; i += 1024u) {
+        uint o = i ^ j;
+        if (o > i) {
+          uint a = s_key[i], b = s_key[o];
+          if ((a > b) == ((i & k) == 0u)) { s_key[i] = b; s_key[o] = a; }
+        }
+      }
+      barrier();
+    }
+  }
+  uint m = min(n, uint(u_capacity));
+  for (uint i = t; i < m; i += 1024u) {
+    int src = int(s_key[i] & 0xFFFFu);
+    GasLight l = src < u_static ? s_lights[src] : d_lights[src - u_static];
+    float level = src < u_static ? u_lampLevel : 1.0;
+    vec3 p = l.posRadius.xyz;
+    // gas flame: slow breathing, quick guttering and rare deep dips; phase from the position (order-free)
+    float seed = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 97.0;
+    float tm = u_time;
+    float nz = noise1(tm * 1.7 + seed) * 0.5 + noise1(tm * 6.1 + seed * 1.3) * 0.32 + noise1(tm * 15.0 + seed * 2.1) * 0.18;
+    float dip = smoothstep(0.78, 0.95, noise1(tm * 0.6 + seed * 3.7));
+    float flick = 1.0 - l.colourFlicker.w * (0.42 * nz + 0.35 * dip);
+    g_lights[i * 2u] = l.posRadius;
+    g_lights[i * 2u + 1u] = vec4(l.colourFlicker.rgb * (level * flick), 0.0);
+  }
+  if (t == 0u) g_lightCount.x = m;
+}
+)";
+}
 
 /** One thread per cluster: view-space AABB (ClusterGrid::aabb) vs every visible light sphere. */
 inline const std::string GAS_CLUSTER_CS = glsl::HEADER + R"(
 layout(local_size_x = 64) in;
-layout(std430, binding = 8) readonly buffer GasLights { uvec4 g_lightCount; vec4 g_lights[]; };
+layout(std430, binding = 8) buffer GasLights { uvec4 g_lightCount; vec4 g_lights[]; };
 layout(std430, binding = 7) writeonly buffer GasClusters { uint g_clusters[]; };
 uniform int u_capacity;
 shared vec4 s_light[64];
@@ -95,6 +143,7 @@ void main() {
   uint base = uint(c) * stride;
   uint count = min(g_lightCount.x, uint(u_capacity));
   uint found = 0u, pending = 0u;
+  bool overflow = false;
   for (uint start = 0u; start < count; start += 64u) {
     uint li = start + gl_LocalInvocationID.x;
     if (li < count) {
@@ -104,10 +153,11 @@ void main() {
     barrier();
     uint m = min(64u, count - start);
     if (valid)
-      for (uint j = 0u; j < m && found < maxLights; j++) {
+      for (uint j = 0u; j < m && !overflow; j++) {  // lights arrive nearest first: a full list drops the farthest
         vec4 s = s_light[j];
         vec3 d = max(max(lo - s.xyz, s.xyz - hi), vec3(0.0));
         if (dot(d, d) > s.w * s.w) continue;
+        if (found == maxLights) { overflow = true; continue; }
         uint idx = start + j;
         if ((found & 1u) == 0u) pending = idx;
         else g_clusters[base + 1u + (found >> 1)] = pending | (idx << 16);
@@ -117,6 +167,7 @@ void main() {
   }
   if (!valid) return;
   if ((found & 1u) != 0u) g_clusters[base + 1u + (found >> 1)] = pending;
+  if (overflow) atomicAdd(g_lightCount.z, 1u);
   g_clusters[base] = found;
 }
 )";

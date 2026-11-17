@@ -101,6 +101,7 @@ struct RenderStats {
     size_t terrainNodes = 0, vegetationInstances = 0, vegetationCells = 0, dynamicInstances = 0;
     int cascadesUpdated = 0;
     bool skyUpdated = false;
+    GaslightStats gaslight;  // GASLIGHT: cap hits (3 frames late)
 };
 
 class Renderer {

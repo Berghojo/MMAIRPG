@@ -19,13 +19,17 @@ struct GpuSteam {  // SteamParticle in shaders_gaslight.hpp
 
 Gaslight::Gaslight() {
     using namespace shaders;
-    cull_ = std::make_unique<Shader>(ComputeSource{GAS_CULL_CS}, "gas-cull");
+    cull_ = std::make_unique<Shader>(ComputeSource{gasCullCs(MAX_VISIBLE, SORT_CAP)}, "gas-cull");
+    sort_ = std::make_unique<Shader>(ComputeSource{gasSortCs(MAX_VISIBLE, SORT_CAP)}, "gas-sort");
     cluster_ = std::make_unique<Shader>(ComputeSource{GAS_CLUSTER_CS}, "gas-clusters");
     haze_ = std::make_unique<Shader>(ComputeSource{GAS_HAZE_CS}, "gas-haze");
     steamSim_ = std::make_unique<Shader>(ComputeSource{STEAM_SIM_CS}, "steam-sim");
     steam_ = std::make_unique<Shader>(STEAM_VS, STEAM_FS, "steam");
     composite_ = std::make_unique<Shader>(FULLSCREEN_VS, STEAM_COMPOSITE_FS, "steam-composite");
-    visible_ = Buffer(16 + size_t(MAX_VISIBLE) * sizeof(GpuLight));
+    visible_ = Buffer(16 + size_t(MAX_VISIBLE) * sizeof(GpuLight) + size_t(SORT_CAP) * 4);
+    constexpr gl::GLbitfield rb = gl::MAP_READ_BIT | gl::MAP_PERSISTENT_BIT | gl::MAP_COHERENT_BIT;
+    readback_ = Buffer(4 * 16, nullptr, rb);
+    readbackPtr_ = static_cast<const uint32_t*>(gl::MapNamedBufferRange(readback_.id(), 0, 4 * 16, rb));
     const GpuLight none{};
     staticLights_ = Buffer(sizeof(GpuLight), &none);
     const uint32_t zero[4] = {0, 0, 0, 0};
@@ -118,7 +122,7 @@ void Gaslight::bindHaze() const { gl::BindTextureUnit(15, hazeTex_); }
 void Gaslight::buildClusters(RingBuffer& ring, const Frustum& frustum, const std::vector<PointLight>& dynamic, float lampLevel) {
     const uint32_t zero[4] = {0, 0, 0, 0};
     visible_.update(0, sizeof(zero), zero);
-    const int nDyn = int(std::min(dynamic.size(), size_t(MAX_VISIBLE)));
+    const int nDyn = int(std::min(dynamic.size(), size_t(std::max(0, std::min(MAX_VISIBLE, MAX_SOURCES - staticCount_)))));
     if (nDyn > 0) {  // dynamic lights (flashes) through the ring buffer; the scratch vector keeps its capacity
         dynScratch_.clear();
         for (int i = 0; i < nDyn; ++i) {
@@ -134,7 +138,7 @@ void Gaslight::buildClusters(RingBuffer& ring, const Frustum& frustum, const std
     staticLights_.bindBase(gl::SHADER_STORAGE_BUFFER, 6);
     visible_.bindBase(gl::SHADER_STORAGE_BUFFER, 8);
     gl::MemoryBarrier(gl::BUFFER_UPDATE_BARRIER_BIT);
-    const int nStatic = lampLevel > 0 ? staticCount_ : 0;
+    const int nStatic = lampLevel > 0 ? std::min(staticCount_, MAX_SOURCES) : 0;
     float planes[24];
     for (int i = 0; i < frustum.count; ++i) {
         const Vec4& p = frustum.planes[size_t(i)];
@@ -143,16 +147,26 @@ void Gaslight::buildClusters(RingBuffer& ring, const Frustum& frustum, const std
     cull_->use()
         .setInt("u_static", nStatic)
         .setInt("u_dynamic", nDyn)
-        .setInt("u_capacity", MAX_VISIBLE)
         .setFloat("u_lampLevel", lampLevel)
         .setVec4Array("u_planes", planes, frustum.count)
         .setInt("u_planeCount", frustum.count);
     cull_->dispatch(unsigned(nStatic + nDyn + 63) / 64);
     gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT);
+    sort_->use().setInt("u_static", nStatic).setInt("u_capacity", MAX_VISIBLE).setFloat("u_lampLevel", lampLevel);
+    sort_->dispatch(1);
+    gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT);
     clusters_.bindBase(gl::SHADER_STORAGE_BUFFER, 7);
     cluster_->use().setInt("u_capacity", MAX_VISIBLE);
     cluster_->dispatch(unsigned(grid_.count() + 63) / 64);
-    gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT);
+    gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT | gl::BUFFER_UPDATE_BARRIER_BIT);
+    // debug stats: copy this frame's header, read the one from 3 frames ago (the ring's fences have
+    // retired that frame by now, so this never stalls)
+    if (readbackPtr_) {
+        gl::CopyNamedBufferSubData(visible_.id(), readback_.id(), 0, gl::GLintptr((frame_ & 3u) * 16), 16);
+        const uint32_t* h = readbackPtr_ + ((frame_ + 1u) & 3u) * 4;
+        if (frame_ >= 3) stats_ = {int(h[1]), int(h[1] - h[0]), int(h[2])};
+        ++frame_;
+    }
 }
 
 void Gaslight::buildHaze() {

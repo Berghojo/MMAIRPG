@@ -11,6 +11,13 @@
 
 namespace mm {
 
+/** Per-frame cap hits (read back 3 frames late, no stall); shown in the F3 profiler. */
+struct GaslightStats {
+    int visible = 0;           // lights that passed the cull
+    int dropped = 0;           // beyond MAX_VISIBLE / the sort capacity (the farthest ones)
+    int clusterOverflows = 0;  // clusters whose list was full (dropped their farthest lights)
+};
+
 struct GaslightSettings {
     int clusterZ = 24;
     float clusterFar = 200.0f;
@@ -26,6 +33,9 @@ public:
     static constexpr int MAX_VISIBLE = 4096;  // lights after culling per frame
     static constexpr int CLUSTERS_X = 16, CLUSTERS_Y = 9;
     static_assert(MAX_VISIBLE <= CLUSTER_LIST_MAX_INDEX + 1, "cluster lists pack visible-light indices in 16 bits");
+    static constexpr int SORT_CAP = 8192;      // culled lights sorted per frame (one work group, 32 KiB shared)
+    static constexpr int MAX_SOURCES = 65536;  // static + dynamic lights (16-bit source index in the sort key)
+    static_assert(SORT_CAP >= MAX_VISIBLE && (SORT_CAP & (SORT_CAP - 1)) == 0, "bitonic sort needs a power of two");
 
     Gaslight();
     ~Gaslight();
@@ -42,6 +52,7 @@ public:
     int hazeSub() const { return settings_.hazeSlices; }
     int hazeTile() const { return settings_.hazeTile; }
     bool steamActive() const { return steamCount_ > 0; }
+    const GaslightStats& stats() const { return stats_; }
 
     /** Light culling + cluster lists (needs the frame UBO bound). Binds SSBO 7 and 8. */
     void buildClusters(RingBuffer& ring, const Frustum& frustum, const std::vector<PointLight>& dynamic, float lampLevel);
@@ -63,9 +74,13 @@ private:
     ClusterGrid grid_;
     int stride_ = 0;
     bool hazeOn_ = false;
-    std::unique_ptr<Shader> cull_, cluster_, haze_, steamSim_, steam_, composite_;
+    std::unique_ptr<Shader> cull_, sort_, cluster_, haze_, steamSim_, steam_, composite_;
     Buffer staticLights_, visible_, clusters_, steam_buf_;
     int staticCount_ = 0;
+    Buffer readback_;  // 4 frames x header (uvec4), persistently mapped
+    const uint32_t* readbackPtr_ = nullptr;
+    unsigned frame_ = 0;
+    GaslightStats stats_;
     gl::GLuint hazeTex_ = 0;
     int hazeW_ = 0, hazeH_ = 0, hazeD_ = 0;
     std::vector<SteamEmitter> emitters_;
