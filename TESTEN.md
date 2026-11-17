@@ -77,6 +77,7 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |
 | Bosskampf | `--simulate boss`: Telegraphen am Boden ausweichen, ab 50 % kommen Diener |
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
+| Animation | laufen, sprinten, scharf wenden, abrupt stoppen (Lage, Nachfedern); 10+ s stehen bleiben je Spezies (Leerlauf-Varianten); **Z** ziehen/wegstecken (Hand am Griff, kein Springen der Waffe); Combo im Stand und im Sprint; V in alle 8 Richtungen, direkt danach angreifen; Sprung und Landung |
 | Figuren (alle Spezies) | `--showcase all --camera 0,6,4.2` |
 | Einzelne Figur / Gesicht | `--showcase 0` … `--showcase 6`, Gesicht mit `--camera 15,-2,0.5` |
 | Ton | Schritte, Schwerthiebe, Treffer (realistisch, nicht comichaft, jedes Mal leicht anders); Wind leise; jede Klassenfaehigkeit (1-4) mit eigenem Klang, Klick bzw. Ventil-Klunk bei "nicht bereit"; Gegner-/Boss-Warnung vor Telegraphen; Granate tickt und explodiert; Zielwechsel-Tick, **P** Ratsche; Atmo Welt -> Stadt -> Unterstadt blendet ueber, Hall in der Unterstadt, Ventile zischen nah; **M** stumm („TON AUS“), **+/-** Lautstaerke; `--no-audio`, `--volume 0.5`; `mm_audiorender --out x` |

@@ -171,6 +171,25 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 - Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
   3er-Schwertcombo im Laufen (weiches Zielen), Sprung (Bogen mit Schwerkraft, Fallen von Kanten),
   Waffe im Kampf gezogen, sonst im Holster (Hüfte/Rücken), Federn für Gewichtsverlagerung, Landung und Treffer-Stopp, Ausweichsprint mit Unverwundbarkeit, Treffer- und Todesanimation.
+- **Lebendige Bewegung** (`game/sim/anim_layers.*`, `character.cpp`): Armschwung mit Gegenrotation von
+  Huefte und Schultern, Auf und Ab, Lage in Kurven und beim Beschleunigen/Bremsen (federt nach), Gehen und
+  Rennen deutlich verschieden (Flugphase, Ferse hoch). Schritte: Abrollen ueber die Zehen, Schrittlaenge und
+  Takt haengen an der echten Geschwindigkeit (`actorStepLength`, gemeinsam mit der Simulation: kein Rutschen
+  bis 8,2 m/s). Angriffe mit Ausholen, schnellem Schlag, Nachschwung und Rumpfdrehung; im Stand ein Schritt in
+  den Schlag, im Lauf laufen die Beine weiter. **Ausweichsprint** als gerichteter Satz (vorwaerts Ausfallschritt,
+  rueckwaerts Huepfer mit Deckung, seitlich Abstoss mit dem hinteren Bein; Diagonalen mischen), tiefer Schwerpunkt,
+  Abstoss bei `DODGE_PUSH_OFF` (Marke fuer Dampfstoss-Effekte), gefedert in Lauf, Angriff oder den naechsten Satz.
+- **Leerlauf**: Atmen, Gewichtsverlagerung, Umschauen; nach 3-6 s gelegentlich Strecken, Waffe pruefen,
+  Nacken knacken, Ausruestung richten, Fuesse umsetzen (deterministisch je Figur, nie zweimal dasselbe);
+  gezogene Waffe = Kampfstellung (breiter, tiefer). **Spezies**: Automaten steif mit Servozittern und
+  Dampfzucken, Rattenvolk geduckt und zappelig (Schnuppern, Ohrzucken). Dieselbe Ebene fuer die Stadtbewohner.
+- **Waffenprofile** (Tabelle in `anim_layers.cpp`, eine Zeile je Waffe bzw. Nebenhand): Gewicht, ein-/beidhaendig,
+  Holster, Bereitschaftshaltung, Griff am Holster. Ziehen/Wegstecken: greifen, ziehen im Bogen, einpendeln,
+  nur Oberkoerper, jederzeit unterbrechbar; die Hand ist beim Sockelwechsel am Griff (Testwerkzeug
+  `MM_TUNE_GRAB=1` passt die Griffposen an). Schwere Waffen (Dampfhammer): langsames grosses Ausholen,
+  Schwerpunkt tiefer, breiter Stand, Nachziehen, Hubbewegung beim Ziehen, langsamerer Schritt. Nebenhand:
+  Turmschild vorn und oben auch beim Schlagen (Saebel tief, Ladung schwer), zweites Hackmesser schlaegt im
+  Wechsel, Laternenstab aufrecht in einer Hand (Anlehnen im Stand), Gewehrzeile (`RIFLE_PROFILE`) vorbereitet.
 - Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichsprints), Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
@@ -269,7 +288,8 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
   der Tagesplan. 300 NPCs kosten ~0,1–0,15 ms CPU pro Tick (Test `NPC-Leistung`, `--profile`: NPC-Sim).
 - **Darstellung** (`game/crowd.*`, `game/content/model_cache.*`, `game/sim/npc_anim.*`): 24
   geformte Modellvarianten (nach Rolle), pro NPC umgefärbt; prozedurale Körpersprache mit
-  festen Füßen (Schrittlänge teilen Simulation und Animation). Animations-LOD: < 20 m jeder Frame,
+  festen Füßen (Schrittlänge teilen Simulation und Animation), dieselbe Leerlauf-Ebene wie die Kaempfer
+  (Atmen, Umschauen, Varianten je NPC versetzt) und Spezies-Gangart. Animations-LOD: < 20 m jeder Frame,
   < 50 m jeder 2., darüber jeder 4.; außerhalb des Bildes eingefroren oder verworfen.
   `--simulate town` setzt einen Angreifer auf den Marktplatz (Szenen `npcs`, `town`).
 
