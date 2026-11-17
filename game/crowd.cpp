@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <thread>
 
 #include "engine/core/math.hpp"
@@ -26,6 +27,10 @@ void Crowd::startBuild() {
         for (int v = 0; v < npcLookVariants(NpcRole(r)); ++v) cache_.add(npcVariantLook(NpcRole(r), v));
     // sculpting costs ~1.5 s of CPU per model: build on a separate pool while the rest of the content generates
     builder_ = std::thread([this] {
+        // built models persist in ~/.cache/mmairpg, keyed by mesh + format + executable + body asset:
+        // a warm start loads them in milliseconds (MMAIRPG_NO_MODEL_CACHE=1 forces a fresh sculpt)
+        const char* off = std::getenv("MMAIRPG_NO_MODEL_CACHE");
+        if (!off || !*off || *off == '0') cache_.setDiskCache(defaultModelCacheDir(), characterBuildStamp("/proc/self/exe"));
         JobSystem pool(std::max(2u, std::thread::hardware_concurrency() / 2));
         cache_.build(&pool);
     });
@@ -35,8 +40,8 @@ void Crowd::upload(MeshPool& meshes) {
     startBuild();
     const auto t0 = std::chrono::steady_clock::now();
     if (builder_.joinable()) builder_.join();
-    std::printf("Stadtbewohner: %zu Modellvarianten in %.0f ms (parallel zu den uebrigen Inhalten, %.0f ms gewartet)\n", cache_.size(),
-                cache_.buildMs(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    std::printf("Stadtbewohner: %zu Modellvarianten (%d aus dem Cache, %d neu modelliert) in %.0f ms (parallel, %.0f ms gewartet)\n",
+                cache_.size(), cache_.loaded(), cache_.sculpted(), cache_.buildMs(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     for (size_t i = models_.size(); i < cache_.size(); ++i) {
         const CharacterModel& cm = cache_.model(int(i));
         Model m;

@@ -1,9 +1,13 @@
 // NPC navigation, avoidance, schedule, reactions, determinism and cost (game/sim/nav.*, npc.*).
 #include <chrono>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 
 #include "engine/core/jobs.hpp"
+#include "game/content/model_cache.hpp"
 #include "game/sim/nav.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/world_sim.hpp"
@@ -304,4 +308,121 @@ TEST("NPC-Leistung: 300 Stadtbewohner, Zeit je Tick") {
     }
     std::printf("    NPC-Tick auf einem Kern: %.3f ms im Mittel\n", serial / 300);
     CHECK(serial / 300 < 6.0);
+}
+
+// ------------------------------------------------------------------ crowd model disk cache
+namespace {
+/** Small synthetic model (sculpting a real one takes ~1 s): two skinned LODs, a rigid part, a 3-bone rig. */
+game::CharacterModel cacheTestModel() {
+    game::CharacterModel m;
+    m.lodCount = 2;
+    for (int l = 0; l < m.lodCount; ++l) {
+        mm::MeshData& d = m.lods[size_t(l)].slots[0];
+        for (int i = 0; i < 6; ++i) {
+            d.vertex({float(i) * 0.1f, 1.0f + float(l), 0.2f}, {0, 1, 0}, 0.5f, float(i) / 6, uint8_t(l), 0, 0, 0.8f);
+            mm::SkinInfluence s;
+            s.bone[0] = uint8_t(i % 3), s.weight[0] = 255;
+            d.skin.push_back(s);
+        }
+        d.indices = {0, 1, 2, 3, 4, 5, 0, 2, 4};
+    }
+    game::RigidPart r;
+    r.bone = 2, r.slot = 1, r.local = mm::Mat4::translate({0, 0.3f, 0});
+    r.mesh.vertex({0, 0, 0}, {0, 0, 1}, 0, 0);
+    r.mesh.vertex({0.1f, 0, 0}, {0, 0, 1}, 1, 0);
+    r.mesh.vertex({0, 0.1f, 0}, {0, 0, 1}, 0, 1);
+    r.mesh.indices = {0, 1, 2};
+    m.rigid.push_back(r);
+    m.skel.add("root", -1, {0, 1, 0});
+    m.skel.add("spine", 0, {0, 0.3f, 0});
+    m.skel.add("hand_r", 1, {0.4f, 0.1f, 0});
+    for (int i = 0; i < 3; ++i) m.inverseBind.push_back(mm::Mat4::translate({0, -float(i), 0}));
+    return m;
+}
+
+template <class T>
+bool sameBytes(const std::vector<T>& a, const std::vector<T>& b) {
+    return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(T)) == 0);
+}
+
+bool sameMesh(const mm::MeshData& a, const mm::MeshData& b) {
+    return sameBytes(a.vertices, b.vertices) && sameBytes(a.indices, b.indices) && sameBytes(a.skin, b.skin);
+}
+
+std::string cacheTestPath(const char* name) {
+    const auto dir = std::filesystem::temp_directory_path() / "mmairpg-test-cache";
+    std::filesystem::create_directories(dir);
+    return (dir / name).string();
+}
+}  // namespace
+
+TEST("Modell-Cache: Speichern und Laden ergibt dasselbe Modell") {
+    const game::CharacterModel m = cacheTestModel();
+    const std::string path = cacheTestPath("roundtrip.mmc");
+    CHECK(game::saveModel(path, 0x1234, 0x5678, m));
+    game::CharacterModel l;
+    CHECK(game::loadModel(path, 0x1234, 0x5678, l));
+    CHECK_EQ(l.lodCount, m.lodCount);
+    for (int k = 0; k < m.lodCount; ++k)
+        for (size_t s = 0; s < m.lods[0].slots.size(); ++s) CHECK(sameMesh(l.lods[size_t(k)].slots[s], m.lods[size_t(k)].slots[s]));
+    CHECK_EQ(l.rigid.size(), m.rigid.size());
+    CHECK_EQ(l.rigid[0].bone, 2);
+    CHECK_EQ(l.rigid[0].slot, 1);
+    CHECK(std::memcmp(&l.rigid[0].local, &m.rigid[0].local, sizeof(mm::Mat4)) == 0);
+    CHECK(sameMesh(l.rigid[0].mesh, m.rigid[0].mesh));
+    CHECK_EQ(l.skel.size(), m.skel.size());
+    for (size_t b = 0; b < m.skel.size(); ++b) {
+        CHECK(l.skel.bones()[b].name == m.skel.bones()[b].name);
+        CHECK_EQ(l.skel.bones()[b].parent, m.skel.bones()[b].parent);
+        CHECK(std::memcmp(&l.skel.bones()[b].offset, &m.skel.bones()[b].offset, sizeof(mm::Vec3)) == 0);
+    }
+    CHECK(sameBytes(l.inverseBind, m.inverseBind));
+    std::filesystem::remove(path);
+}
+
+TEST("Modell-Cache: beschaedigte, gekuerzte oder fremde Dateien werden verworfen") {
+    const std::string path = cacheTestPath("corrupt.mmc");
+    CHECK(game::saveModel(path, 7, 9, cacheTestModel()));
+    std::vector<char> bytes;
+    {
+        std::ifstream f(path, std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
+    CHECK(bytes.size() > 64);
+    auto write = [&](const std::vector<char>& b) {
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        f.write(b.data(), std::streamsize(b.size()));
+    };
+    game::CharacterModel out;
+    CHECK(game::loadModel(path, 7, 9, out));
+    CHECK(!game::loadModel(path, 8, 9, out));                          // other mesh key
+    CHECK(!game::loadModel(path, 7, 10, out));                         // other executable / body asset
+    CHECK(!game::loadModel(cacheTestPath("missing.mmc"), 7, 9, out));  // no file
+    std::vector<char> b = bytes;
+    b[0] = 'X';  // magic
+    write(b);
+    CHECK(!game::loadModel(path, 7, 9, out));
+    b = bytes;
+    b[4] = char(game::MODEL_FILE_VERSION + 1);  // format version
+    write(b);
+    CHECK(!game::loadModel(path, 7, 9, out));
+    for (size_t cut : {size_t(3), size_t(30), bytes.size() / 2, bytes.size() - 1}) {  // truncated
+        write(std::vector<char>(bytes.begin(), bytes.begin() + std::ptrdiff_t(cut)));
+        CHECK(!game::loadModel(path, 7, 9, out));
+    }
+    b = bytes;
+    b.push_back(0);  // trailing garbage
+    write(b);
+    CHECK(!game::loadModel(path, 7, 9, out));
+    b = bytes;
+    const uint32_t huge = 0xfffffff0u;  // absurd vertex count of LOD 0 slot 0 (after magic, version, key, stamp, lodCount)
+    std::memcpy(b.data() + 4 + 4 + 8 + 8 + 4, &huge, 4);
+    write(b);
+    CHECK(!game::loadModel(path, 7, 9, out));
+    b = bytes;
+    const float inf = 1e30f;  // out-of-bounds position of the first vertex
+    std::memcpy(b.data() + 4 + 4 + 8 + 8 + 4 + 4, &inf, 4);
+    write(b);
+    CHECK(!game::loadModel(path, 7, 9, out));
+    std::filesystem::remove(path);
 }
