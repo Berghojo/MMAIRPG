@@ -9,13 +9,29 @@ README.md (German) describes features and architecture; this file covers how to 
 and a **render smoke test** (5 headless frames on the GPU: every shader is compiled and linked by the
 real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming anything works.
 
+**Agents use `tools/check.sh --static`** (no GPU, ~1 min warm, safe in many worktrees at once):
+-Werror build, unit tests, then
+- **cppcheck** (`warning,performance,portability`, C++20) on engine/game/tools/tests. Only findings
+  not in `tools/cppcheck-baseline.txt` fail (keyed file:id:message, no line numbers). Fix new ones, or
+  mark an intentional case with `// cppcheck-suppress <id>` on the line above. After fixing baseline
+  entries refresh it: `MM_CPPCHECK_BASELINE=1 tools/check.sh --static`.
+- **shaders on llvmpipe**: `mmairpg --dump-shaders <dir>` (potato; ultra + `--simulate boss --showcase
+  all`) builds every program on Mesa's CPU renderer (refuses anything but llvmpipe) and writes each
+  stage as passed to `glShaderSource` (env `MM_DUMP_SHADERS`, engine/gfx/shader.cpp). A Mesa compile/link
+  error fails; then glslangValidator re-checks every program as GLSL 4.50 with its stages linked (`-l`:
+  vertex/fragment interface mismatches); errors and warnings fail (`MM_GLSL_WARN_IGNORE` = regex to
+  tolerate). Coverage: each run must dump >= the `make_unique<Shader>(` + `Shader member;` count in the
+  source; a program built only later/conditionally fails it (build it while loading, or add a run).
+- Missing cppcheck/glslangValidator (`~/.local/bin`), GLFW or a display print `skip:`; say so.
+  It proves GLSL compiles and links, not that frames look right: end reports with a playtest checklist.
+
 - GPU selection: `tools/gpu-env.sh` (sourced by the scripts). On WSL2 it selects Mesa's d3d12 driver
   and the NVIDIA adapter; without it Mesa uses llvmpipe or the integrated GPU. Run the client by hand
   with `. tools/gpu-env.sh && ./build-check/mmairpg ...`. `MM_GPU=software` forces llvmpipe.
 - Without GLFW dev files the client can't link; check.sh then compile-checks client sources with
   `-fsyntax-only` against a fetched `glfw3.h` (no link, no render). Without a display the smoke
   test is skipped. Either case means rendering is unverified - say so.
-- A Stop hook (`.claude/hooks/check-on-stop.sh`) runs check.sh automatically when C++/CMake files
+- A Stop hook (`.claude/hooks/check-on-stop.sh`) runs `check.sh --static` automatically when C++/CMake files
   differ from HEAD and makes you continue if it's red. It only blocks again after you change
   something, so if you can't fix it, stop and say so plainly. Never call it "done" while red.
 - The smoke test proves shaders compile, not that the image is right. After renderer/shader changes,
