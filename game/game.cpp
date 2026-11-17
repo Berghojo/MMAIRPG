@@ -461,7 +461,7 @@ void Game::updateAudio(float dt) {
             }
             t.fall = s.airborne ? std::min(it->fall, s.vertVel) : 0;
             if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);  // scaled by fall speed
-            if (s.action == Action::Dodge && it->action != Action::Dodge) play(Sfx::Dodge, s.pos + Vec3{0, 0.8f, 0}, 0.9f);
+            if (s.action == Action::Dodge && it->action != Action::Dodge) play(sp == Species::Automaton ? Sfx::DodgeAutomaton : Sfx::Dodge, s.pos + Vec3{0, 0.8f, 0}, 0.9f);
         }
         next.push_back(t);
     }
