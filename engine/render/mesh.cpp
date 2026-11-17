@@ -6,6 +6,8 @@ namespace mm {
 
 void MeshData::append(const MeshData& o, const Mat4& xf) {
     const auto base = uint32_t(vertices.size());
+    // normals take the inverse transpose: with uneven scale (stretched domes, vaults) M itself would tilt them
+    const Mat4 inv = xf.inverse();
     for (MeshVertex v : o.vertices) {
         const Vec3 p = xf.transformPoint({v.px, v.py, v.pz});
         auto unpack = [](uint32_t n, int s) {
@@ -13,7 +15,9 @@ void MeshData::append(const MeshData& o, const Mat4& xf) {
             if (c & 0x200) c -= 0x400;
             return float(c) / 511.f;
         };
-        const Vec3 n = normalize(xf.transformDir({unpack(v.normal, 0), unpack(v.normal, 10), unpack(v.normal, 20)}));
+        const Vec3 on{unpack(v.normal, 0), unpack(v.normal, 10), unpack(v.normal, 20)};
+        const Vec3 n = normalize(Vec3{inv(0, 0) * on.x + inv(1, 0) * on.y + inv(2, 0) * on.z, inv(0, 1) * on.x + inv(1, 1) * on.y + inv(2, 1) * on.z,
+                                      inv(0, 2) * on.x + inv(1, 2) * on.y + inv(2, 2) * on.z});
         v.px = p.x;
         v.py = p.y;
         v.pz = p.z;

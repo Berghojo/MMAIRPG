@@ -174,7 +174,7 @@ struct DungeonFixture {
 };
 }  // namespace
 
-TEST("Dungeon: deterministisch, zusammenhaengend, ueber dem Gelaende") {
+TEST("Dungeon: deterministisch, zusammenhaengend, unter dem Gelaende vergraben") {
     Heightfield hf;
     hf.seed = 1337;
     const game::DungeonLayout a = game::generateDungeon(hf, {0, 0}, 7), b = game::generateDungeon(hf, {0, 0}, 7);
@@ -195,18 +195,113 @@ TEST("Dungeon: deterministisch, zusammenhaengend, ueber dem Gelaende") {
     // rooms never overlap except where they touch at a doorway
     for (size_t i = 0; i < a.rooms.size(); ++i)
         for (size_t j = i + 1; j < a.rooms.size(); ++j) CHECK(!a.rooms[i].r.overlaps(a.rooms[j].r, -0.05f));
-    // the floor is above the terrain everywhere, entrance/packs/boss are walkable, the portal is outside
-    for (const game::Room& r : a.rooms)
+    // the works are buried: terrain above every ceiling; entrance/packs/boss are walkable, the lift is outside
+    for (const game::Room& r : a.rooms) {
+        CHECK(a.floorY + r.height + 0.6f <= a.roofY + 1e-3f);
         for (float z = r.r.z0; z <= r.r.z1; z += 2)
-            for (float x = r.r.x0; x <= r.r.x1; x += 2) CHECK(hf.height(x, z) < a.floorY);
+            for (float x = r.r.x0; x <= r.r.x1; x += 2) CHECK(hf.height(x, z) > a.roofY && a.ceilingAt(x, z) <= a.roofY);
+    }
     CHECK(a.walkable(a.entrance.x, a.entrance.y, 0.4f));
     CHECK(a.walkable(a.bossPos.x, a.bossPos.y, 0.4f));
     for (const game::PackSpawn& p : a.packs) CHECK(a.walkable(p.pos.x, p.pos.y, 0.4f));
     CHECK(!a.walkable(a.portal.x, a.portal.y) && !a.onPlatform(a.portal.x, a.portal.y));
     CHECK(a.seal.width() > 0.5f && a.seal.depth() > 0.5f);
+    CHECK(a.ceilingAt(a.portal.x, a.portal.y) > 1e8f);
 }
 
-TEST("Instanz: Portal startet den Lauf mit Gruppe, Meuten und Boss") {
+TEST("Dungeon: Licht- und Dampfquellen fuer Gaslicht und Partikel") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::DungeonLayout a = game::generateDungeon(hf, {0, 0}, 7);
+    int braziers = 0, inside = 0, outside = 0;
+    for (const game::Prop& p : a.props) braziers += p.kind == game::PropKind::Brazier ? 1 : 0;
+    for (const game::DungeonLight& l : a.lights) {
+        CHECK(l.radius > 1.0f && l.colour.x > 0 && l.colour.y > 0);
+        if (l.inside) {
+            ++inside;
+            CHECK(a.onPlatform(l.pos.x, l.pos.z) && l.pos.y > a.floorY && l.pos.y < a.roofY);
+        } else {
+            ++outside;
+        }
+    }
+    CHECK(braziers >= 6 && inside >= braziers && outside == 1);
+    CHECK(a.vents.size() >= 8);
+    for (const game::SteamVent& v : a.vents) CHECK_NEAR(length(v.dir), 1.0, 1e-3);
+    // the buried floor only counts while the run is active: the open world above stays walkable terrain
+    game::Ground g{&hf, nullptr};
+    const Vec2 c = a.rooms[0].r.center();
+    CHECK_NEAR(g.height(c.x, c.y), hf.height(c.x, c.y), 1e-4);
+    g.dungeon = &a;
+    CHECK_NEAR(g.height(c.x, c.y), a.floorY, 1e-4);
+}
+
+TEST("Dungeon: Deckenhoehe folgt dem Gewoelbeprofil und den Zugankern") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, 7);
+    int halls = 0, rods = 0;
+    for (const game::Room& r : d.rooms) {
+        if (r.spring <= 0) continue;
+        ++halls;
+        const bool alongX = r.r.width() >= r.r.depth();
+        const Vec2 m = r.r.center();
+        const float span = alongX ? r.r.depth() : r.r.width(), rise = r.height - r.spring;
+        for (float u = -0.95f; u <= 0.951f; u += 0.05f) {  // across the span, between the tie rods
+            const Vec2 p = alongX ? Vec2{m.x - 0.75f, m.y + u * span * 0.5f} : Vec2{m.x + u * span * 0.5f, m.y - 0.75f};
+            const float ellipse = d.floorY + r.spring + rise * std::sqrt(1.0f - u * u);
+            const float c = d.ceilingAt(p.x, p.y);
+            CHECK(c <= ellipse + 1e-3f);
+            if (c < ellipse - 1e-3f) CHECK(c <= d.floorY + r.spring - 0.5f);  // only a tie rod lowers it
+        }
+        CHECK(d.ceilingAt(m.x, m.y) < d.floorY + r.height + 1e-3f);
+    }
+    // every tie rod (girder just under a springing line) is above the reported ceiling
+    for (const game::Prop& p : d.props) {
+        if (p.kind != game::PropKind::Girder) continue;
+        for (const game::Room& r : d.rooms)
+            if (r.spring > 0 && std::abs(p.pos.y - (d.floorY + r.spring - 0.35f)) < 1e-3f && r.r.contains(p.pos.x, p.pos.z, 0)) {
+                ++rods;
+                CHECK(d.ceilingAt(p.pos.x, p.pos.z) <= p.pos.y - p.size.y * 0.5f + 1e-3f);
+            }
+    }
+    CHECK(halls >= 3 && rods >= 3);
+}
+
+TEST("Dungeon: Ankunft im Lift ausser Aggroreichweite (200 Seeds)") {
+    // the party arrives 10 m into the lift hall: no pack member may stand within ~13 m (aggro is 11 m)
+    for (uint32_t s = 0; s < 200; ++s) {
+        Heightfield hf;
+        hf.seed = 1000 + s;
+        const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, s * 7919u + 3);
+        for (const game::PackSpawn& p : d.packs) CHECK(length(p.pos - d.entrance) - 1.6f > 13.0f);
+    }
+}
+
+TEST("Instanz: vergrabene Saeulen blockieren die Oberwelt nicht, Verlassen stellt das Gelaende her") {
+    DungeonFixture f;
+    // stand next to a buried column's footprint in the open world: nothing pushes the player
+    const game::Prop* col = nullptr;
+    for (const game::Prop& p : f.layout.props)
+        if (p.kind == game::PropKind::Pillar || p.kind == game::PropKind::Boiler) col = &p;
+    CHECK(col != nullptr);
+    const float x = col->pos.x + 0.2f, z = col->pos.z;
+    f.sim->player().anim.pos = {x, f.hf.height(x, z), z};
+    f.step(0.3f);
+    CHECK_NEAR(f.sim->player().anim.pos.x, x, 0.05);
+    CHECK_NEAR(f.sim->player().anim.pos.z, z, 0.05);
+    CHECK_NEAR(f.sim->player().anim.pos.y, f.hf.height(x, z), 0.1);
+    // into the works and back up: the player is on the terrain again, the floor no longer counts
+    f.sim->enterInstance();
+    f.step(0.5f);
+    CHECK(f.sim->player().anim.pos.y < f.layout.roofY);
+    f.sim->leaveInstance();
+    f.step(0.5f);
+    const Vec3 p = f.sim->player().anim.pos;
+    CHECK(!f.sim->run().active && f.sim->ground().dungeon == nullptr);
+    CHECK_NEAR(p.y, f.hf.height(p.x, p.z), 0.1);
+}
+
+TEST("Instanz: Lift startet den Lauf mit Gruppe, Meuten und Boss") {
     DungeonFixture f;
     f.sim->player().anim.pos = {f.layout.portal.x, f.hf.height(f.layout.portal.x, f.layout.portal.y), f.layout.portal.y};
     CHECK(f.sim->nearPortal());
@@ -218,15 +313,25 @@ TEST("Instanz: Portal startet den Lauf mit Gruppe, Meuten und Boss") {
     int companions = 0, enemies = 0;
     for (const game::Actor& a : f.sim->actors()) {
         if (a.faction == game::Faction::Player && a.role != game::Role::Hero) ++companions;
-        if (a.faction == game::Faction::Draugr) ++enemies;
+        if (a.faction == game::Faction::Hostile) ++enemies;
     }
     CHECK_EQ(companions, 3);
     CHECK(enemies > 6 && f.boss() != nullptr);
+    // Undercity cast: automatons, ratfolk and gang thugs among the trash, no draugr left
+    int looks[3] = {0, 0, 0};
+    for (const game::Actor& a : f.sim->actors())
+        if (a.faction == game::Faction::Hostile && a.kind == game::EnemyKind::Warrior) ++looks[std::clamp(a.look, 0, 2)];
+    CHECK(looks[0] > 0 && looks[0] + looks[1] + looks[2] == enemies - 1 - [&] {
+        int b = 0;
+        for (const game::Actor& a : f.sim->actors()) b += a.kind == game::EnemyKind::Brute ? 1 : 0;
+        return b;
+    }());
+    CHECK(f.boss()->name.find("Druckmeisterin") != std::string::npos);
     CHECK(run.trashRequired > 0 && run.trashRequired <= run.trashTotal);
     CHECK_NEAR(f.sim->player().anim.pos.y, f.layout.floorY, 1e-3);
 }
 
-TEST("Instanz: Waende halten die Gruppe auf dem Plateau, Begleiter folgen") {
+TEST("Instanz: Waende halten die Gruppe im Pumpwerk, Begleiter folgen") {
     DungeonFixture f;
     f.sim->enterInstance();
     game::PlayerInput in;
@@ -282,15 +387,15 @@ TEST("Telegraph: trifft nur innerhalb, Ausweichrolle schuetzt") {
     CHECK(f.sim->player().hp >= std::min(hpBefore, f.sim->player().maxHp) - 30.0f);  // the telegraph (38+) did not land
 }
 
-TEST("Instanz: Trash oeffnet das Siegel, Boss Phase 2, Truhe und Schluesselstufe") {
+TEST("Instanz: Trash oeffnet das Dampfschott, Boss Phase 2, Truhe und Schluesselstufe") {
     DungeonFixture f;
     f.sim->enterInstance();
     const int key = f.sim->run().keyLevel;
     // clear the trash
     for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Draugr && a.kind != game::EnemyKind::Boss) a.hp = 1;
+        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) a.hp = 1;
     for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Draugr && a.kind != game::EnemyKind::Boss) {
+        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) {
             a.engaged = true;
             a.anim.pos = f.sim->player().anim.pos + Vec3{1, 0, 0};
         }
@@ -298,7 +403,7 @@ TEST("Instanz: Trash oeffnet das Siegel, Boss Phase 2, Truhe und Schluesselstufe
     game::PlayerInput atk;
     for (int i = 0; i < 60 * 30 && f.sim->run().sealed; ++i) {
         for (game::Actor& a : f.sim->actors())
-            if (a.faction == game::Faction::Draugr && a.kind != game::EnemyKind::Boss && a.alive()) a.hp = std::min(a.hp, 1.0f);
+            if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss && a.alive()) a.hp = std::min(a.hp, 1.0f);
         atk.attack = i % 20 == 0;
         f.sim->update(1.0f / 60.0f, atk);
     }

@@ -256,8 +256,10 @@ const char* archetypeName(Archetype a) {
         case Archetype::Mender: return "Apothekerin";
         case Archetype::Striker: return "Laufbursche";
         case Archetype::Scrapper: return "Schrotthund";
-        case Archetype::Brute: return "Giesserei-Koloss";
+        case Archetype::Brute: return "Kesselkoloss";
         case Archetype::Boss: return "Die Druckmeisterin";
+        case Archetype::Rustbot: return "Rostlaeufer";
+        case Archetype::Ganger: return "Kanalratte";
         default: return "?";
     }
 }
@@ -278,7 +280,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Legwear, int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::Boots)), st(SC::Handwear, int(Handwear::Gauntlets));
             st(SC::Shoulders, int(Shoulders::Pauldrons)), st(SC::Weapon, int(Weapon::Sabre)), st(SC::Offhand, int(Offhand::RiotShield));
             col(C_SKIN, 2), col(C_HAIR, 4), col(C_EYES, 1), col(C_CLOTH, 3), col(C_CLOTH2, 1), col(C_LEATHER, 0), col(C_METAL, 1), col(C_TRIM, 0),
-                col(C_GLOW, 3);
+                col(C_GLOW, 1);
             break;
         case Archetype::Mender: p = presetAppearance(Species::Ratfolk, 1); break;
         case Archetype::Striker:
@@ -308,6 +310,27 @@ Appearance archetypeAppearance(Archetype a) {
             p.prosthetics[P_ARM_L] = 3;
             p.prosthetics[P_SPINE] = 1;
             p.prosthetics[P_CORE] = 1;
+            p.prosthetics[P_EYES] = 1;
+            // pressure exoskeleton of the pump works' matriarch: hydraulic legs and a boiler on her back
+            p.prosthetics[P_LEG_L] = 2;
+            p.prosthetics[P_LEG_R] = 2;
+            st(SC::Back, int(Back::Boiler));
+            break;
+        case Archetype::Rustbot:  // rogue steam automaton / scrap construct: rusted plating, rags, cleaver, red furnace eyes
+            p = presetAppearance(Species::Automaton, 0);
+            sl(SL_MUSCLE, 0.5f), sl(SL_PLATING, 0.35f), sl(SL_STACKS, 0.65f), sl(SL_SHOULDERS, 0.55f);
+            st(SC::Headwear, int(Headwear::None)), st(SC::Shoulders, int(Shoulders::Pauldron)), st(SC::Torso, int(Torso::Rags));
+            st(SC::Weapon, int(Weapon::Cleaver)), st(SC::Offhand, int(Offhand::None));
+            col(C_SKIN, 1), col(C_METAL, 5), col(C_TRIM, 4), col(C_GLOW, 4), col(C_CLOTH, 10);
+            p.prosthetics[P_ARM_L] = 2;
+            break;
+        case Archetype::Ganger:  // sewer ratfolk ganger: goggles, patched jacket, scarf, sabre and cleaver
+            p = presetAppearance(Species::Ratfolk, 0);
+            sl(SL_BUILD, 0.35f), sl(SL_MUSCLE, 0.6f), sl(SL_WHISKERS, 0.8f);
+            st(SC::Headwear, int(Headwear::Goggles)), st(SC::Torso, int(Torso::Jacket)), st(SC::Legwear, int(Legwear::Breeches));
+            st(SC::Footwear, int(Footwear::WorkBoots)), st(SC::Back, int(Back::Scarf)), st(SC::Weapon, int(Weapon::Sabre));
+            st(SC::Offhand, int(Offhand::Cleaver));
+            col(C_SKIN, 4), col(C_CLOTH, 10), col(C_CLOTH2, 7), col(C_LEATHER, 1), col(C_GLOW, 0), col(C_EYES, 9);
             p.prosthetics[P_EYES] = 1;
             break;
         default: break;

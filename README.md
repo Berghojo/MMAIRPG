@@ -7,7 +7,7 @@ Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschr
 | Wiese am Morgen | Wald |
 |---|---|
 | ![Wiese](docs/screenshots/meadow.jpg) | ![Wald](docs/screenshots/forest.jpg) |
-| **Kampf gegen Draugr am See** | **Goldene Stunde** |
+| **Kampf am See** | **Goldene Stunde** |
 | ![Kampf](docs/screenshots/combat.jpg) | ![Abend](docs/screenshots/dusk.jpg) |
 
 > **Texturen werden offline gebacken.** `mm_texbake` erzeugt alle Materialien prozedural in hoher
@@ -19,17 +19,24 @@ Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschr
 
 Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Support-Begleiter, Telegraph-Mechaniken):
 
-- **Ruinen-Tempel als Instanz:** irgendwo 120–450 m vom Start (Wegmarke im HUD), auf einem erhöhten Steinplateau.
-  Hybrid-Aufbau: feste Eingangshalle und Bossarena, dazwischen 3–4 per Seed erzeugte Kammern und Gänge.
-  Betreten am Runenportal mit **E**.
-- **4er-Gruppe mit flexiblen Rollen** (bis zum Netzwerkteil KI-Begleiter): *Brynja* (Vorhut, zieht Aggro, blockt),
-  *Eir* (Heilerin, telegrafierter Heilpuls), *Ragnar* (Klinge, fokussiert angeschlagene Gegner). Alle weichen
-  Boden-Telegraphen aus oder rollen hindurch.
-- **Schlüsselstein-Lauf:** Timer mit Todesstrafe, Feind-Prozent öffnet das Siegel zur Bossarena, Schlüsselstufe
-  skaliert Leben/Schaden der Gegner, +1/+2 bei Abschluss in der Zeit, Truhe mit Beute (erhöht den Schaden).
-- **Gegner:** Meuten werden gemeinsam gezogen, Bedrohungstabelle, Leinen; Grabkolosse mit Kegel-Schlag.
-- **Boss Hrafnhild:** Kegelhieb, Runennova, Eruptionen unter allen Gruppenmitgliedern, ab 50 % Diener + Seelenring
-  (sicher nur nah an ihr). Telegraphen sind nicht blockbar – Ausweichrolle mit Unverwundbarkeit hilft.
+- **Das Pumpwerk der Unterstadt als Instanz:** irgendwo 120–450 m vom Start (Wegmarke im HUD) steht ein
+  Förderturm mit Messingkorb – der Lift (**E**) fährt hinab in ein vergrabenes Industrie-Labyrinth aus
+  Ziegelgewölben, Rohrleitungen, Kesseln, Gitterrosten und Manometern. Das Gelände darüber wirft den
+  Schatten; Licht kommt von Kohlebecken, Kesselfeuern und Käfiglampen. Hybrid-Aufbau: feste Lifthalle
+  und Kesselhalle (Bossarena), dazwischen 3–4 per Seed erzeugte Kammern (Kesselhalle, Pumpenhalle mit
+  Zahnrädern, Zisterne mit Laufsteg) und Gänge. Die Geometrie wird beim Laden zu wenigen Meshes
+  zusammengefasst (kaum CPU-Kosten pro Frame); Licht- und Dampfquellen liegen als Liste im Layout.
+- **4er-Gruppe mit flexiblen Rollen** (bis zum Netzwerkteil KI-Begleiter): *Konstanze* (Vorhut, zieht Aggro,
+  blockt), *Salbei* (Heilerin, telegrafierter Heilpuls), *Ventil* (Klinge, fokussiert angeschlagene Gegner).
+  Alle weichen Boden-Telegraphen aus oder rollen hindurch.
+- **Schlüsselstein-Lauf:** Timer mit Todesstrafe, Feind-Prozent öffnet das Dampfschott zur Kesselhalle,
+  Schlüsselstufe skaliert Leben/Schaden der Gegner, +1/+2 bei Abschluss in der Zeit, Lohnkiste mit Beute
+  (erhöht den Schaden).
+- **Gegner:** Rostläufer und Schrottkonstrukte (Automaten), Kanalratten (Rattenvolk) und Rohrbanden-Schläger
+  ziehen als Meuten gemeinsam, Bedrohungstabelle, Leinen; Kesselkolosse mit Kegel-Schlag.
+- **Boss Agathe Kesselrauch, die Druckmeisterin:** Kegelhieb, Drucknova, Dampferuptionen unter allen
+  Gruppenmitgliedern, ab 50 % Diener + Brühdampf-Ring (sicher nur nah an ihr). Telegraphen in Brührot,
+  Glutorange und Messing sind nicht blockbar – Ausweichrolle mit Unverwundbarkeit hilft.
 
 ## Bauen & Starten
 
@@ -47,7 +54,7 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Portal/Truhe · F3 Profiler · F1 HUD · F2 Qualitätsstufe ·
+LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Lift/Lohnkiste · F3 Profiler · F1 HUD · F2 Qualitätsstufe ·
 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · Esc Maus frei / Ende
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit

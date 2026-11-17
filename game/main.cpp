@@ -60,7 +60,7 @@ void usage() {
         "  --camera <yaw>,<pitch>,<abstand>\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss>  Kampfdemo / Instanz starten / Bosskampf\n"
-        "  --showcase <all|0..6>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss)\n"
+        "  --showcase <all|0..8>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss, 7/8 Unterstadt-Gegner)\n"
         "  --no-hud");
 }
 
@@ -94,7 +94,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--simulate") a.simulate = val();
         else if (k == "--showcase") {
             const std::string v = val();
-            a.showcase = v == "all" ? 7 : std::atoi(v.c_str());
+            a.showcase = v == "all" ? int(game::Archetype::Count) : std::atoi(v.c_str());
         }
         else if (k == "--assets") a.assets = val();
         else if (k == "--quality") {

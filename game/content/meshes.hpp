@@ -23,4 +23,12 @@ mm::MeshData makeBox();
 /** Tapered square obelisk with a pyramid tip, unit footprint, height 1. */
 mm::MeshData makeObelisk();
 
+// ---- Undercity pump works (unit size, scaled per instance; see PropKind)
+/** Inner surface of a barrel vault: span x in [-0.5, 0.5], rise y in [0, 1], length z in [-0.5, 0.5], facing down. */
+mm::MeshData makeVault(int segments = 16);
+/** Toothed flywheel facing +z: diameter 1 in x/y, thickness 1 in z (centred), hub and spokes. */
+mm::MeshData makeGear(int teeth = 14);
+/** Valve handwheel facing +z: rim diameter 1, four spokes, hub. */
+mm::MeshData makeValveWheel();
+
 }  // namespace game

@@ -68,6 +68,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Dungeon runs live in `game/sim/dungeon.*` (layout, `Ground`) and `game/sim/instance.cpp` (WorldSim's
   instance half: party AI, packs, boss, telegraphs, keystone). Anything spawning actors may reallocate
   `actors_`: never hold `Actor&` across a spawn (index loops, re-`find()` by id).
+- The Undercity works are **buried** (terrain above every ceiling; only the lift headframe is in the open
+  world), so `Ground.dungeon` is set only while a run is active. `game/dungeon_view.cpp` merges the static
+  props into one mesh per material batch at load (`buildDungeonView`); only braziers, seal and floor seal
+  are per-frame instances. DYNAMIC_FS types 5-8 shade it (negative seed = interior: no sun, emissive only).
+  `DungeonLayout::lights` / `vents` list the light-emitting props and steam vents for lights/particles.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

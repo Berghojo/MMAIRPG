@@ -14,7 +14,8 @@ class JobSystem;
 namespace game {
 
 /** The fixed characters of the game world (party companions, enemies); the player designs their own. */
-enum class Archetype { Hero, Vanguard, Mender, Striker, Scrapper, Brute, Boss, Count };
+/** Undercity trash looks are appended (Rustbot, Ganger) so the showcase indices of the others stay stable. */
+enum class Archetype { Hero, Vanguard, Mender, Striker, Scrapper, Brute, Boss, Rustbot, Ganger, Count };
 const char* archetypeName(Archetype a);
 /** The look of an archetype (Hero: the default player character). */
 Appearance archetypeAppearance(Archetype a);

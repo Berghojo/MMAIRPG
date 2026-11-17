@@ -73,7 +73,8 @@ private:
     void spawnEffects();
     void drawHud(int w, int h);
     void drawInstanceHud(float s, int w, int h);
-    void addDungeon(const mm::Vec3& cam);
+    void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
+    void buildDungeonView();
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
     const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
@@ -97,6 +98,9 @@ private:
     std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     DungeonLayout dungeon_;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
+    // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
+    std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
+    std::vector<size_t> dungeonLive_;
     std::vector<mm::DynamicInstance> dynamic_;
     std::vector<mm::Mat4> boneScratch_;
     std::vector<mm::Particle> particles_;
@@ -118,6 +122,7 @@ private:
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
     mm::Vec3 camFocus_;
+    bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
     float fpsSmooth_ = 0;

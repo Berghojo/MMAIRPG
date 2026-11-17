@@ -34,8 +34,13 @@ float threat(const Actor& a) {
     }
 }
 
-const char* WARRIOR_NAMES[] = {"Draugr", "Draugr-Krieger", "Grabwaechter", "Draugr-Hauptmann"};
-const char* LOOT_NAMES[] = {"Runenklinge", "Draugrbrecher", "Waechterschwert", "Hrafnsklinge", "Seelenschneide"};
+// Undercity trash: rogue steam automatons, scrap constructs, sewer ratfolk gangs, pipe-gang thugs
+struct TrashType {
+    const char* name;
+    int look;  // Actor::look
+};
+const TrashType TRASH[] = {{"Rostlaeufer", 0}, {"Schrottkonstrukt", 0}, {"Kanalratte", 1}, {"Rohrbanden-Schlaeger", 2}};
+const char* LOOT_NAMES[] = {"Druckklinge", "Kolbenbrecher", "Ventilsaebel", "Kesselschneide", "Messingrapier"};
 const char* RARITY[] = {"ungewoehnlich", "selten", "episch"};
 }  // namespace
 
@@ -52,7 +57,7 @@ bool Telegraph::contains(Vec2 p) const {
 
 void WorldSim::setDungeon(const DungeonLayout* d) {
     dungeon_ = d;
-    ground_.dungeon = d;
+    ground_.dungeon = run_.active ? d : nullptr;  // the works are buried: their floor only counts inside
 }
 
 Actor* WorldSim::find(int id) {
@@ -68,7 +73,7 @@ bool WorldSim::canStand(const Actor& a, float x, float z) const {
         const bool sealed = run_.sealed || (run_.bossEngaged && !run_.bossDead);
         return !(sealed && dungeon_->seal.contains(x, z, -ACTOR_RADIUS));
     }
-    return !dungeon_->bounds.contains(x, z, -ACTOR_RADIUS);  // the ruin is only entered through the portal
+    return length(Vec2{x, z} - dungeon_->portal) > 1.6f + ACTOR_RADIUS;  // the lift headframe; the works are buried below
 }
 
 bool WorldSim::nearPortal() const {
@@ -83,7 +88,7 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack) {
     const float k = float(run_.keyLevel - 1);
     Actor e;
     e.id = nextId_++;
-    e.faction = Faction::Draugr;
+    e.faction = Faction::Hostile;
     e.kind = kind;
     e.instance = true;
     e.pack = pack;
@@ -94,22 +99,25 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack) {
     e.abilityTimer = float(rng_.range(2, 4));
     switch (kind) {
         case EnemyKind::Brute:
-            e.name = "Grabkoloss";
+            e.name = "Kesselkoloss";
             e.maxHp = 190;
             e.anim.scale = 1.32f;
             break;
         case EnemyKind::Boss:
-            e.name = "Hrafnhild, die Runenwaechterin";
+            e.name = "Agathe Kesselrauch, die Druckmeisterin";
             e.maxHp = 2600;
             e.anim.scale = 1.75f;
             e.anim.yaw = PI;
             e.abilityTimer = 3.0f;
             break;
-        default:
-            e.name = WARRIOR_NAMES[rng_.intRange(0, 3)];
+        default: {
+            const TrashType& t = TRASH[rng_.intRange(0, 3)];
+            e.name = t.name;
+            e.look = t.look;
             e.maxHp = 75;
             e.anim.scale = 0.98f + 0.06f * float(rng_.next());
             break;
+        }
     }
     e.maxHp *= 1.0f + 0.12f * k;
     e.hp = e.maxHp;
@@ -123,6 +131,7 @@ void WorldSim::enterInstance() {
     run_ = InstanceRun{};
     run_.active = true;
     run_.keyLevel = key;
+    ground_.dungeon = dungeon_;
     telegraphs_.clear();
     actors_.erase(actors_.begin() + 1, actors_.end());  // the open world is gone while inside
     Actor& p = actors_[0];
@@ -141,9 +150,9 @@ void WorldSim::enterInstance() {
         float hp, dmg;
         Vec2 offset;
     };
-    const Comp comps[3] = {{"Brynja", Role::Vanguard, 240, 0.75f, {1.4f, 1.2f}},
-                           {"Eir", Role::Mender, 140, 0.6f, {-1.4f, -1.0f}},
-                           {"Ragnar", Role::Striker, 150, 1.1f, {1.4f, -1.0f}}};
+    const Comp comps[3] = {{"Konstanze", Role::Vanguard, 240, 0.75f, {1.4f, 1.2f}},   // city-watch enforcer, riot shield
+                           {"Salbei", Role::Mender, 140, 0.6f, {-1.4f, -1.0f}},      // ratfolk apothecary
+                           {"Ventil", Role::Striker, 150, 1.1f, {1.4f, -1.0f}}};    // brass errand automaton
     for (const Comp& c : comps) {
         Actor a;
         a.id = nextId_++;
@@ -178,6 +187,7 @@ void WorldSim::leaveInstance() {
     telegraphs_.clear();
     Actor& p = actors_[0];
     p.instance = false;
+    ground_.dungeon = nullptr;
     const Vec2 out = dungeon_->portal + Vec2{0, -4.0f};
     p.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
     p.anim.yaw = PI;
@@ -190,7 +200,7 @@ void WorldSim::engagePack(Actor& a) {
     a.engaged = true;
     if (a.pack < 0) return;
     for (Actor& o : actors_)
-        if (o.instance && o.faction == Faction::Draugr && o.pack == a.pack && o.alive()) o.engaged = true;
+        if (o.instance && o.faction == Faction::Hostile && o.pack == a.pack && o.alive()) o.engaged = true;
 }
 
 Actor* WorldSim::pickEnemyTarget(const Actor& a, float range) {
@@ -336,7 +346,7 @@ void WorldSim::thinkBoss(Actor& a, float dt) {
     a.engaged = true;
     Actor* t = pickEnemyTarget(a, 80.0f);
     if (!t) return;
-    // phase 2 at half health: adds and the soul ring (safe only close to her)
+    // phase 2 at half health: adds and the scalding steam ring (safe only close to her)
     if (a.phase == 1 && a.hp < a.maxHp * 0.5f) {
         a.phase = 2;
         const Rect& ar = dungeon_->bossArena;
@@ -395,14 +405,14 @@ void WorldSim::thinkBoss(Actor& a, float dt) {
                 cast(tg);
                 break;
             }
-            case 1:  // rune nova: get away from her
+            case 1:  // pressure nova: get away from her
                 tg.shape = Telegraph::Circle;
                 tg.radius = 8.5f;
                 tg.windup = 2.4f;
                 tg.amount = 60.0f * dmg;
                 cast(tg);
                 break;
-            case 2:  // eruptions under every party member: spread out and move
+            case 2:  // steam eruptions under every party member: spread out and move
                 for (const Actor& o : actors_)
                     if (o.faction == Faction::Player && o.alive() && o.instance) {
                         Telegraph e;
@@ -417,7 +427,7 @@ void WorldSim::thinkBoss(Actor& a, float dt) {
                     }
                 a.casting = 1.0f;
                 break;
-            default:  // phase 2: soul ring again
+            default:  // phase 2: scalding steam ring again
                 tg.shape = Telegraph::Ring;
                 tg.inner = 4.0f;
                 tg.radius = 17.0f;
@@ -445,7 +455,7 @@ void WorldSim::thinkCompanion(Actor& a, float dt) {
     float dn = 1e9f, wk = 2, pd = 1e9f;
     bool combat = false;
     for (Actor& o : actors_) {
-        if (o.faction != Faction::Draugr || !o.alive() || !o.engaged || !o.instance) continue;
+        if (o.faction != Faction::Hostile || !o.alive() || !o.engaged || !o.instance) continue;
         if (dist2d(o, p) > 24.0f) continue;
         combat = true;
         const float d = dist2d(a, o);
@@ -598,7 +608,7 @@ void WorldSim::updateInstance(float dt, const PlayerInput& in) {
     }
     // the hero gets back up at the entrance; companions are revived once the fight is over
     bool inCombat = false;
-    for (const Actor& a : actors_) inCombat = inCombat || (a.instance && a.faction == Faction::Draugr && a.alive() && a.engaged);
+    for (const Actor& a : actors_) inCombat = inCombat || (a.instance && a.faction == Faction::Hostile && a.alive() && a.engaged);
     if (!p.alive() && p.deadTime > 6.0f && partyAlive) {
         p.hp = p.maxHp * 0.6f;
         p.anim.action = Action::None;
@@ -642,8 +652,8 @@ void WorldSim::updateInstance(float dt, const PlayerInput& in) {
         run_.keyChange = run_.inTime ? (run_.elapsed < run_.timeLimit * 0.7f ? 2 : 1) : 0;
         run_.keyLevel += run_.keyChange;
         telegraphs_.clear();
-        for (Actor& a : actors_)  // her remaining thralls crumble with her
-            if (a.instance && a.faction == Faction::Draugr && a.alive()) damageFrom(heroId, a.anim.pos, a, a.hp + 1, false);
+        for (Actor& a : actors_)  // her remaining crew gives up with her
+            if (a.instance && a.faction == Faction::Hostile && a.alive()) damageFrom(heroId, a.anim.pos, a, a.hp + 1, false);
     }
 }
 
