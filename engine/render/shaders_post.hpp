@@ -22,7 +22,7 @@ vec3 fogInscatter(vec3 dir) {
   float mu = dot(dir, u_sunDir.xyz);
   float g = 0.7;
   float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-  return sky + u_sunColor.rgb * hg * u_fog.z;
+  return (sky + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb;  // GASLIGHT: soot tint
 }
 float fogAmount(vec3 cam, vec3 dir, float dist) {
   float d0 = u_fog.x, k = u_fog.y;
@@ -89,14 +89,14 @@ void main() {
     }
     vec4 c = clouds(dir);
     col = mix(col, c.rgb, c.a);
-    o_color = vec4(col, 1.0);
+    o_color = vec4(col + gaslightHaze(v_uv, 1e30), 1.0);  // GASLIGHT
     return;
   }
   vec4 wp = u_invViewProj * vec4(ndc, depth, 1.0);
   vec3 world = wp.xyz / wp.w;
   float ao = texture(u_ao, v_uv).r;
   vec3 color = texelFetch(u_direct, px, 0).rgb + texelFetch(u_ambient, px, 0).rgb * ao;
-  o_color = vec4(applyFog(color, world), 1.0);
+  o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, u_misc.w / depth), 1.0);  // GASLIGHT
 }
 )";
 
@@ -185,9 +185,10 @@ layout(r32f, binding = 0) uniform image2D u_exposure;
 uniform float u_dt;
 uniform float u_lod;
 uniform float u_bias;
+uniform float u_key;  // middle grey (lower at night)
 void main() {
   float avgLog = textureLod(u_logLum, vec2(0.5), u_lod).r;
-  float target = 0.14 / exp2(avgLog) * u_bias;
+  float target = u_key / exp2(avgLog) * u_bias;
   target = clamp(target, 0.03, 80.0);
   float cur = imageLoad(u_exposure, ivec2(0)).r;
   if (!(cur > 0.0) || cur > 1e6) cur = target;
@@ -273,7 +274,6 @@ void main() {
   vec2 q = v_uv - 0.5;
   c *= 1.0 - dot(q, q) * 0.35;
   c = toSrgb(clamp(c, 0.0, 1.0));
-  c += (hash(gl_FragCoord.xy + fract(u_time) * 71.0) - 0.5) / 255.0;
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));  // luma in alpha for FXAA
 }
 )";
@@ -284,10 +284,17 @@ layout(binding = 0) uniform sampler2D u_ldr;
 uniform int u_enabled;
 in vec2 v_uv;
 out vec4 o_color;
+vec4 fxaa();
+// GASLIGHT: dither at output resolution (an upscaled internal-resolution dither blurs away -> banding in haze)
 void main() {
+  o_color = fxaa();
+  o_color.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+vec4 fxaa() {
+  vec4 o_color;
   vec2 rcp = 1.0 / vec2(textureSize(u_ldr, 0));
   vec4 rgbM = textureLod(u_ldr, v_uv, 0.0);
-  if (u_enabled == 0) { o_color = vec4(rgbM.rgb, 1.0); return; }
+  if (u_enabled == 0) return vec4(rgbM.rgb, 1.0);
   float lM = rgbM.a;
   float lN = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(0, 1)).a;
   float lS = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(0, -1)).a;
@@ -296,7 +303,7 @@ void main() {
   float maxL = max(max(lN, lS), max(max(lE, lW), lM));
   float minL = min(min(lN, lS), min(min(lE, lW), lM));
   float range = maxL - minL;
-  if (range < max(0.0312, maxL * 0.125)) { o_color = vec4(rgbM.rgb, 1.0); return; }
+  if (range < max(0.0312, maxL * 0.125)) return vec4(rgbM.rgb, 1.0);
   float lNW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, 1)).a;
   float lNE = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(1, 1)).a;
   float lSW = textureLodOffset(u_ldr, v_uv, 0.0, ivec2(-1, -1)).a;
@@ -336,7 +343,7 @@ void main() {
   finalOff = max(finalOff, sub * sub * 0.75);
   vec2 fuv = v_uv;
   if (horz) fuv.y += finalOff * step; else fuv.x += finalOff * step;
-  o_color = vec4(textureLod(u_ldr, fuv, 0.0).rgb, 1.0);
+  return vec4(textureLod(u_ldr, fuv, 0.0).rgb, 1.0);
 }
 )";
 
@@ -395,10 +402,12 @@ void main() {
   float spec = D_GGX(max(dot(N, H), 0.0), 0.07) * 0.25;
   float fres = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
   vec3 col = mix(under, refl, fres) + u_sunColor.rgb * spec * sh * max(u_sunDir.y, 0.0);
+  col += pointLights(wp, N, V, vec3(0.0), 0.08, 0.0);  // GASLIGHT
   float foam = smoothstep(0.6, 0.0, thick) * smoothstep(0.2, 0.7, th_noised(wp.xz * 2.2 + u_time * 0.3).x * 0.5 + 0.5);
   col = mix(col, (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0) * u_misc.x + u_sunColor.rgb * 0.25) * 0.8, foam * 0.7);
   float edge = smoothstep(0.0, 0.15, thick);   // soft shoreline
-  col = applyFog(col, wp);
+  // GASLIGHT: the refraction (u_scene) already holds the resolve-pass haze; only the reflected share lacks it
+  col = applyFog(col, wp) + gaslightHaze(suv, waterZ) * fres;
   o_color = vec4(col, edge);
 }
 )";

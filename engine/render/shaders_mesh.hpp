@@ -145,6 +145,7 @@ void main() {
   s.N = N;
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
+  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }
@@ -453,6 +454,8 @@ void main() {
       direct = v_albedoRough.rgb * v_material.y;
       ambient *= vec3(0.5, 0.4, 0.3);
     }
+    // GASLIGHT: lamps on the hair (volume normal, broad lobe), after the interior treatment as at the common output
+    direct += pointLights(v_world, Nv, V, col, max(rough, 0.45), 0.0) * mix(1.0, ao, 0.6);
     o_direct = vec4(direct, cover);
     o_ambient = vec4(ambient, cover);
     return;
@@ -602,6 +605,8 @@ void main() {
   }
   s.N = N;
   vec3 direct, ambient;
+  // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
+  if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
   shade(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
   // No sun or moon reaches it (even with shadows off or beyond the cascades); the sky light is only what
@@ -611,6 +616,8 @@ void main() {
     ambient *= vec3(0.5, 0.4, 0.3);
   }
   // ---- end undercity
+  // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
+  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

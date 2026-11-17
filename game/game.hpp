@@ -26,6 +26,8 @@ struct GameOptions {
     /** Drop this many of the largest texture mips (each halves resolution and memory); -1 = from the preset. */
     int textureSkipMips = -1;
     mm::Quality quality = mm::Quality::High;
+    /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
+    int lightsDemo = 0;
 };
 
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
@@ -76,6 +78,8 @@ private:
     void drawInstanceHud(float s, int w, int h);
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
+    void buildLightsDemo(mm::Vec2 spawn);  // GASLIGHT
+    void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
     const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
@@ -105,6 +109,8 @@ private:
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
     std::vector<size_t> dungeonLive_;
     std::vector<mm::DynamicInstance> dynamic_;
+    std::vector<mm::Vec3> demoLamps_;                 // GASLIGHT: lamp post feet
+    std::vector<std::pair<mm::Vec3, float>> demoVents_;  // GASLIGHT: vent base, chimney height (0 = grate)
     std::vector<mm::Mat4> boneScratch_;
     std::vector<mm::Particle> particles_;
     struct Spark {

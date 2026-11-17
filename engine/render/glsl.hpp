@@ -23,14 +23,74 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_cascadeTexel;  // world size of a shadow texel per cascade
   vec4 u_misc;          // sky scale, night factor, frame index, zNear
   vec4 u_focus;         // player position (xyz) for occluder fading, w unused
+  // GASLIGHT: clustered point lights, haze, weather (Renderer::FrameUbo)
+  vec4 u_lightGrid;     // clusters x, y, z, uints per cluster list (0 = no point lights this frame)
+  vec4 u_lightDepth;    // cluster near, far, slices / log2(far / near), haze sub-slices per cluster (0 = no haze)
+  vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, unused
+  vec4 u_fogTint;       // rgb multiplier of the height-fog inscatter (soot), w unused
 };
 #define u_seedOffset (u_seed.xy)
 #define u_time (u_camPos.w)
 const float PI = 3.14159265359;
 )";
 
+/**
+ * GASLIGHT: read side of the clustered point lights (any stage, also compute). Binding 7 holds one list
+ * per cluster (count + 16-bit light indices, u_lightGrid.w uints each), binding 8 the lights that
+ * survived this frame's culling (header + pos/radius, flickered colour). Mirrors gaslight_math.hpp.
+ */
+inline const std::string CLUSTERS = R"(
+layout(std430, binding = 7) readonly buffer GasClusters { uint g_clusters[]; };
+layout(std430, binding = 8) readonly buffer GasLights { uvec4 g_lightCount; vec4 g_lights[]; };
+// continuous cluster-slice coordinate of a view depth (ClusterGrid::sliceCoord)
+float gasSliceCoord(float z) {
+  float first = u_lightDepth.x * exp2(1.0 / u_lightDepth.z);
+  if (z < first) return max(z, 0.0) / first;
+  return log2(z / u_lightDepth.x) * u_lightDepth.z;
+}
+// start of the light list of the cluster containing wp, or -1; `fade` hides the end of the grid
+int gasClusterBase(vec3 wp, out float fade) {
+  fade = 0.0;
+  if (u_lightGrid.w < 0.5) return -1;
+  vec4 c = u_viewProj * vec4(wp, 1.0);
+  if (c.w <= 0.0 || c.w >= u_lightDepth.y) return -1;
+  fade = smoothstep(u_lightDepth.y, u_lightDepth.y * 0.8, c.w);
+  vec2 uv = c.xy / c.w * 0.5 + 0.5;
+  ivec3 n = ivec3(u_lightGrid.xyz);
+  ivec2 t = clamp(ivec2(floor(uv * vec2(n.xy))), ivec2(0), n.xy - 1);
+  int k = clamp(int(gasSliceCoord(c.w)), 0, n.z - 1);
+  return ((k * n.y + t.y) * n.x + t.x) * int(u_lightGrid.w);
+}
+uint gasLightIndex(int base, uint i) { return (g_clusters[base + 1 + int(i >> 1)] >> ((i & 1u) * 16u)) & 0xffffu; }
+// windowed inverse square (lightAttenuation): exactly 0 at the radius
+float gasAtten(float d2, float r2) {
+  float x = d2 / r2;
+  float w = max(1.0 - x * x, 0.0);
+  return w * w / (d2 + 0.1);
+}
+// light scattered at a point inside a medium (steam, haze), isotropic, with a softer core
+vec3 pointLightsVolume(vec3 wp) {
+  float fade;
+  int base = gasClusterBase(wp, fade);
+  if (base < 0) return vec3(0.0);
+  uint n = g_clusters[base];
+  vec3 sum = vec3(0.0);
+  for (uint i = 0u; i < n; i++) {
+    uint li = gasLightIndex(base, i);
+    vec4 pr = g_lights[li * 2u];
+    vec3 L = pr.xyz - wp;
+    float d2 = dot(L, L), r2 = pr.w * pr.w;
+    if (d2 >= r2) continue;
+    float x = d2 / r2;
+    float w = max(1.0 - x * x, 0.0);
+    sum += g_lights[li * 2u + 1u].rgb * (w * w / (d2 + 0.6));
+  }
+  return sum * fade * (1.0 / (4.0 * PI));
+}
+)";
+
 /** Physically based shading (GGX / Smith / Schlick) + sky image based lighting + cascaded shadows. */
-inline const std::string LIGHTING = R"(
+inline const std::string LIGHTING = CLUSTERS + R"(
 layout(binding = 6) uniform sampler2DArrayShadow u_shadowMap;
 layout(binding = 7) uniform sampler2D u_skyLut;   // equirect sky radiance with mips
 
@@ -126,6 +186,73 @@ void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
   prefiltered *= clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);  // ground occludes low reflections
   vec2 brdf = envBRDF(NoV, s.rough);
   ambient = (diffColor * irradiance + prefiltered * (f0 * brdf.x + brdf.y)) * s.ao;
+}
+
+// ---- GASLIGHT: clustered point lights (GGX, windowed inverse square, flicker baked in by the cull pass)
+vec3 pointLights(vec3 wp, vec3 N, vec3 V, vec3 albedo, float rough, float metallic) {
+  float fade;
+  int base = gasClusterBase(wp, fade);
+  if (base < 0) return vec3(0.0);
+  uint n = g_clusters[base];
+  float a = max(rough * rough, 0.002);
+  float NoV = max(dot(N, V), 1e-4);
+  vec3 f0 = mix(vec3(0.04), albedo, metallic);
+  vec3 diff = albedo * (1.0 - metallic) / PI;
+  vec3 sum = vec3(0.0);
+  for (uint i = 0u; i < n; i++) {
+    uint li = gasLightIndex(base, i);
+    vec4 pr = g_lights[li * 2u];
+    vec3 L = pr.xyz - wp;
+    float d2 = dot(L, L), r2 = pr.w * pr.w;
+    if (d2 >= r2) continue;
+    L *= inversesqrt(max(d2, 1e-8));
+    float NoL = dot(N, L);
+    if (NoL <= 0.0) continue;
+    vec3 H = normalize(V + L);
+    vec3 F = F_Schlick(f0, max(dot(V, H), 0.0));
+    vec3 spec = D_GGX(max(dot(N, H), 0.0), a) * V_SmithGGX(NoV, NoL, a) * F;
+    sum += (diff * (1.0 - F) + spec) * g_lights[li * 2u + 1u].rgb * (gasAtten(d2, r2) * NoL);
+  }
+  return sum * fade;
+}
+
+// ---- GASLIGHT: damp streets. Darkens porous albedo, smooths the surface, puddles on flat ground.
+float gasNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1, 0), vec2(127.1, 311.7))) * 43758.5453);
+  float c = fract(sin(dot(i + vec2(0, 1), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1, 1), vec2(127.1, 311.7))) * 43758.5453);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void applyWetness(inout Surface s, vec3 wp, float porosity, bool puddles) {
+  float w = u_weather.x;
+  if (w <= 0.0) return;
+  float up = clamp(s.N.y, 0.0, 1.0);
+  float wet = w * mix(0.55, 1.0, up);
+  s.albedo *= mix(1.0, 0.45, wet * porosity);
+  s.rough = mix(s.rough, min(s.rough, 0.18), wet * 0.9);
+  if (puddles) {
+    float p = gasNoise(wp.xz * 0.23) * 0.65 + gasNoise(wp.xz * 0.9 + 3.7) * 0.35;
+    float puddle = smoothstep(0.72 - 0.22 * w, 0.76 - 0.22 * w, p) * smoothstep(0.9, 0.98, up) * w;
+    s.albedo *= 1.0 - 0.35 * puddle;
+    s.rough = mix(s.rough, 0.03, puddle);
+    s.N = normalize(mix(s.N, vec3(0.0, 1.0, 0.0), puddle));
+  }
+}
+
+// ---- GASLIGHT: lamp haze in front of a pixel (froxel volume at unit 15, cumulative per slice)
+layout(binding = 15) uniform sampler3D u_gasHaze;
+vec3 gaslightHaze(vec2 uv, float viewDepth) {
+  if (u_lightDepth.w < 0.5) return vec3(0.0);
+  float vz = u_lightGrid.z * u_lightDepth.w;
+  float u = viewDepth >= u_lightDepth.y ? vz : gasSliceCoord(viewDepth) * u_lightDepth.w;
+  // Per-pixel jitter (one slice in depth, half a froxel across) hides the slice contours of the coarse volume.
+  float j = ign(gl_FragCoord.xy), k = ign(gl_FragCoord.yx + 17.0);
+  vec3 sz = vec3(textureSize(u_gasHaze, 0));
+  u = max(u + (j - 0.5), 0.0);
+  uv += (vec2(j, k) - 0.5) / sz.xy;
+  vec3 h = textureLod(u_gasHaze, vec3(uv, (u - 0.5) / vz), 0.0).rgb;
+  return h * min(u, 1.0);
 }
 )";
 

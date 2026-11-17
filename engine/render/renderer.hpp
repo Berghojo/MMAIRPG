@@ -10,6 +10,7 @@
 #include "engine/gfx/shader.hpp"
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
+#include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
 #include "engine/render/material_arrays.hpp"
 #include "engine/render/mesh.hpp"
@@ -24,6 +25,12 @@ struct Environment {
     float cloudCoverage = 0.3f;
     Vec2 windDir{1, 0};
     float windStrength = 1;
+    // ---- GASLIGHT: steam-city atmosphere (defaults = the plain daytime look)
+    float wetness = 0;            // 0 dry .. 1 soaked streets (darker porous albedo, glossy, puddles)
+    float haze = 0;               // lamp-haze scattering per metre (halos around point lights), e.g. 0.02
+    float fogDensity = 1;         // multiplier of the height fog
+    Vec3 fogTint{1, 1, 1};        // multiplier of the fog inscatter colour (soot: brownish grey)
+    float lampLevel = 1;          // 0..1 brightness of the static point-light set (gas lamps lit at dusk)
 };
 
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
@@ -94,6 +101,8 @@ struct RenderSettings {
     float grassRadius = 38.0f, grassNearRadius = 12.0f, grassCell = 0.15f;
     /** Texture mips to drop at load time (applied by the game, not the renderer). */
     int textureSkipMips = 0;
+    // GASLIGHT: clustered point lights, lamp haze volume, steam pool
+    GaslightSettings gaslight;
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
     static RenderSettings preset(Quality q);
@@ -103,6 +112,7 @@ struct RenderStats {
     size_t terrainNodes = 0, vegetationInstances = 0, vegetationCells = 0, dynamicInstances = 0;
     int cascadesUpdated = 0;
     bool skyUpdated = false;
+    GaslightStats gaslight;  // GASLIGHT: cap hits (3 frames late)
 };
 
 class Renderer {
@@ -137,6 +147,13 @@ public:
     // CITY: instanced city modules (static_props) with their material arrays (texture units 16-18)
     void setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials);
     StaticProps* city() { return city_.get(); }
+    // ---- GASLIGHT
+    /** Static point lights (gas lamps, braziers): uploaded once, culled and clustered on the GPU per frame. */
+    void setPointLights(const std::vector<PointLight>& lights) { gaslight_->setLights(lights); }
+    /** Steam vents: the particle pool is laid out once, simulated and lit in a compute shader. */
+    void setSteamEmitters(const std::vector<SteamEmitter>& emitters) { gaslight_->setEmitters(emitters); }
+    /** Per-frame extra lights (muzzle / furnace flashes), filled by the game before render(). */
+    std::vector<PointLight> dynamicLights;
     void setSkinDetail(GpuTexture t, int layers) {
         skinDetail_ = std::move(t);
         skinLayers_ = layers;
@@ -161,6 +178,7 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
+        Vec4 lightGrid, lightDepth, weather, fogTint;  // GASLIGHT (see glsl::HEADER)
     };
     void createTargets(int w, int h);
     void createShadowMap(int size);
@@ -176,6 +194,7 @@ private:
     std::unique_ptr<Shader> cityMain_, cityShadow_;   // CITY
     std::unique_ptr<GrassSystem> grass_;
     std::unique_ptr<Atmosphere> atmosphere_;
+    std::unique_ptr<Gaslight> gaslight_;
     std::unique_ptr<RingBuffer> ring_;
     GpuTimers timers_;
     CpuProfiler cpu_;

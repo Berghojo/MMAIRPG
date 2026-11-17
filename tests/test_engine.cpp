@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <cstdio>
@@ -6,6 +7,7 @@
 #include "engine/core/jobs.hpp"
 #include "engine/core/vecmath.hpp"
 #include "engine/core/rng.hpp"
+#include "engine/render/gaslight_math.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
@@ -422,4 +424,121 @@ TEST("Isoflaeche: Kugel geschlossen, Vertices auf der Flaeche, Dreiecke nach aus
     bool closed = true;
     for (const auto& [e, n] : edges) closed = closed && n == 2;
     CHECK(closed);
+}
+
+TEST("Gaslicht-Cluster: Tiefe <-> Scheibe (Reverse-Z, unendlich fern)") {
+    ClusterGrid g;
+    g.nz = 24, g.near = 0.5f, g.far = 200.0f;
+    // depth buffer value -> view depth -> slice; slice starts map back onto themselves
+    CHECK_NEAR(viewDepthFromReverseZ(1.0f, 0.08f), 0.08, 1e-6);
+    CHECK_NEAR(viewDepthFromReverseZ(0.08f / 37.0f, 0.08f), 37.0, 1e-3);
+    CHECK_EQ(g.slice(0.01f), 0);
+    CHECK_EQ(g.slice(199.0f), 23);
+    CHECK_EQ(g.slice(250.0f), -1);  // beyond the grid: no point lights
+    CHECK_EQ(g.slice(viewDepthFromReverseZ(0.0f, 0.08f)), -1);  // sky (depth 0)
+    int last = 0;
+    for (int k = 1; k < g.nz; ++k) {
+        const float s = g.sliceStart(k);
+        CHECK_EQ(g.slice(s * 1.0001f), k);
+        CHECK_EQ(g.slice(s * 0.9999f), k - 1);
+        CHECK_NEAR(g.sliceCoord(s), double(k), 1e-3);
+        CHECK(s > g.sliceStart(k - 1));
+        last = k;
+    }
+    CHECK_EQ(last, 23);
+    CHECK_NEAR(g.sliceStart(g.nz), 200.0, 1e-2);
+    for (float z = 0.0f; z < 199.0f; z += 0.37f) CHECK(g.sliceCoord(z + 0.37f) >= g.sliceCoord(z));  // monotonic, continuous at slice 1
+}
+
+TEST("Gaslicht-Cluster: Kugel gegen Cluster-AABB") {
+    ClusterGrid g;
+    const Mat4 proj = Mat4::perspectiveReverseZ(1.0f, 16.0f / 9.0f, 0.1f);
+    const float p00 = proj(0, 0), p11 = proj(1, 1);
+    // every point of the view frustum lies in the AABB of the cluster it is binned into
+    Rng rng(5);
+    for (int i = 0; i < 400; ++i) {
+        const float d = float(rng.range(0.05, 190.0));
+        const float nx = float(rng.range(-0.999, 0.999)), ny = float(rng.range(-0.999, 0.999));
+        const Vec3 p{nx * d / p00, ny * d / p11, -d};
+        const int cx = int((nx * 0.5f + 0.5f) * float(g.nx)), cy = int((ny * 0.5f + 0.5f) * float(g.ny)), cz = g.slice(d);
+        Vec3 lo, hi;
+        g.aabb(cx, cy, cz, p00, p11, lo, hi);
+        CHECK(sphereIntersectsAabb(p, 0.001f, lo, hi));
+    }
+    const Vec3 lo{-1, -1, -1}, hi{1, 1, 1};
+    CHECK(sphereIntersectsAabb({0, 0, 0}, 0.1f, lo, hi));
+    CHECK(sphereIntersectsAabb({2.9f, 0, 0}, 2.0f, lo, hi));
+    CHECK(!sphereIntersectsAabb({3.1f, 0, 0}, 2.0f, lo, hi));
+    CHECK(!sphereIntersectsAabb({2.5f, 2.5f, 0}, 2.0f, lo, hi));  // corner: sqrt(2) * 1.5 > 2
+    CHECK(sphereIntersectsAabb({2.3f, 2.3f, 0}, 2.0f, lo, hi));
+}
+
+TEST("Gaslicht-Cluster: Listen packen und entpacken") {
+    for (int lpc : {1, 2, 7, 64, 160, 999}) {
+        const int stride = clusterStride(lpc);
+        const int maxL = clusterMaxLights(stride);
+        CHECK(maxL >= std::min(std::max(lpc, 2), 510));
+        CHECK(maxL <= std::min(std::max(lpc, 2), 510) + 1);
+        for (int n : {0, 1, 2, 3, maxL - 1, maxL, maxL + 5}) {  // empty, odd tail, full, overflow
+            std::vector<uint32_t> idx;
+            for (int i = 0; i < n; ++i) idx.push_back(uint32_t(i * 977 + (i & 1) * 65000) % 65536u);
+            std::vector<uint32_t> list(size_t(stride) + 1, 0xDEADBEEFu);  // sentinel behind the cluster
+            const int stored = packClusterList(idx, list.data(), stride);
+            CHECK_EQ(stored, std::min(n, maxL));
+            CHECK_EQ(list[0], uint32_t(stored));
+            for (int i = 0; i < stored; ++i) CHECK_EQ(clusterListIndex(list.data(), i), idx[size_t(i)]);
+            CHECK_EQ(list[size_t(stride)], 0xDEADBEEFu);
+        }
+    }
+}
+
+TEST("Gaslicht: Abfall endet genau am Radius") {
+    for (float r : {2.0f, 8.0f, 25.0f}) {
+        CHECK_EQ(lightAttenuation(r, r), 0.0f);
+        CHECK_EQ(lightAttenuation(r * 1.5f, r), 0.0f);
+        CHECK(lightAttenuation(r * 0.99f, r) > 0.0f);
+        CHECK(lightAttenuation(r * 0.99f, r) < 0.001f);
+        float prev = 1e9f;
+        for (float d = 0; d < r; d += r / 50) {
+            const float a = lightAttenuation(d, r);
+            CHECK(a <= prev);
+            prev = a;
+        }
+    }
+    // finite at the centre, zero (no NaN) for degenerate radii
+    CHECK_NEAR(lightAttenuation(0, 8), 1.0f / LIGHT_SOFT2, 1e-4);
+    for (float r : {0.0f, -1.0f}) {
+        CHECK_EQ(lightAttenuation(0, r), 0.0f);
+        CHECK_EQ(lightAttenuation(1, r), 0.0f);
+    }
+    // inverse square in the middle of the range: 2 m -> ~1/4 of 1 m
+    CHECK_NEAR(lightAttenuation(2, 40) / lightAttenuation(1, 40), (1 + LIGHT_SOFT2) / (4 + LIGHT_SOFT2), 1e-3);
+}
+
+TEST("Dampf: Spawn deterministisch, im Emitter, Slots im Budget") {
+    SteamEmitter e;
+    e.pos = {10, 2, -5};
+    e.dir = normalize(Vec3{0.2f, 1, 0});
+    e.size = 0.6f;
+    const SteamSpawn a = steamSpawn(e, 17, 3), b = steamSpawn(e, 17, 3), c = steamSpawn(e, 17, 4), d = steamSpawn(e, 18, 3);
+    CHECK_EQ(a.pos.x, b.pos.x);
+    CHECK_EQ(a.vel.y, b.vel.y);
+    CHECK_EQ(a.life, b.life);
+    CHECK(a.pos.x != c.pos.x || a.pos.z != c.pos.z);
+    CHECK(a.pos.x != d.pos.x || a.pos.z != d.pos.z);
+    for (uint32_t s = 0; s < 300; ++s) {
+        const SteamSpawn p = steamSpawn(e, s, s / 7);
+        CHECK(length(p.pos - e.pos) <= e.size * 0.5f + 1e-4f);
+        CHECK(dot(p.vel, e.dir) > 1.5f);
+        CHECK(p.life >= STEAM_LIFE * 0.7f - 1e-4f && p.life <= STEAM_LIFE * 1.3f + 1e-4f);
+    }
+    std::vector<SteamEmitter> es(3, e);
+    es[1].rate = 40;
+    es[2].rate = 0;
+    const std::vector<int> n = steamSlots(es, 100000);
+    CHECK_EQ(n[0], int(std::lround(e.rate * STEAM_LIFE)));
+    CHECK_EQ(n[2], 0);
+    const std::vector<int> m = steamSlots(es, 60);
+    CHECK(m[0] + m[1] + m[2] <= 60);
+    CHECK(m[1] > m[0] * 2);
 }

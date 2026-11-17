@@ -35,6 +35,7 @@ add_library(mm_core STATIC
   engine/render/mesh.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
+  engine/render/gaslight_math.cpp
   engine/anim/skeleton.cpp
   engine/net/interpolation.cpp
 )
@@ -99,6 +100,7 @@ if(MM_BUILD_CLIENT)
     engine/render/mesh_pool.cpp
     engine/render/material_arrays.cpp
     engine/render/atmosphere.cpp
+    engine/render/gaslight.cpp
     engine/render/vegetation.cpp
     engine/render/static_props.cpp
     engine/render/grass.cpp

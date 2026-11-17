@@ -54,6 +54,7 @@ void usage() {
         "  --assets <verzeichnis>    gebackene Texturen (Standard: neben der Programmdatei)\n"
         "  --quality <stufe>         potato|low|medium|high|ultra (Standard high; potato/low fuer iGPUs)\n"
         "  --tex-skip <n>            groesste n Textur-Mips weglassen (je halbe Aufloesung, schwache GPUs)\n"
+        "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
@@ -110,6 +111,10 @@ Args parse(int argc, char** argv) {
             }
         }
         else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
+        else if (k == "--lights-demo") {  // optional count
+            a.game.lightsDemo = 48;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.game.lightsDemo = std::atoi(argv[++i]);
+        }
         else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
