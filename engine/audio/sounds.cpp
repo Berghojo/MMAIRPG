@@ -423,7 +423,7 @@ const char* sfxName(Sfx s) {
                                   "skill_grenade_throw", "grenade_fuse_loop", "grenade_blast", "skill_backjump",
                                   "heal_tick", "telegraph_warn", "telegraph_boss", "ricochet",
                                   "ui_skill", "ui_denied", "ui_target", "ui_panel_open", "ui_panel_close",
-                                  "amb_clank", "amb_drip", "amb_groan",
+                                  "amb_clank", "amb_drip", "amb_groan", "dodge_automaton",
                                   "loop_world", "loop_city", "loop_undercity", "loop_vent"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
     return names[size_t(s)];
@@ -434,7 +434,7 @@ bool sfxLoops(Sfx s) { return s == Sfx::GrenadeFuse || s >= Sfx::LoopWorld; }
 int sfxVariations(Sfx s) {
     if (s == Sfx::LoopVent) return 2;
     if (sfxLoops(s)) return 1;
-    if (s < Sfx::SkTaunt || s == Sfx::SkShot || s == Sfx::AmbClank || s == Sfx::AmbDrip || s == Sfx::Ricochet || s == Sfx::HealTick)
+    if (s < Sfx::SkTaunt || s == Sfx::DodgeAutomaton || s == Sfx::SkShot || s == Sfx::AmbClank || s == Sfx::AmbDrip || s == Sfx::Ricochet || s == Sfx::HealTick)
         return 3;
     return 2;
 }
@@ -491,11 +491,18 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             }
             break;
         }
-        case Sfx::Dodge:
-            len(0.45f);
-            whoosh(g, 0.3f, 250, 1300, 1.6f, 0.9f);
-            for (int k = 0; k < 14; ++k) burst(g, g.rnd(2500, 6000), 2.0f, 0.004f, 0.12f, g.rnd(0.02f, 0.3f));  // cloth
-            thump(g, 110, 60, 0.05f, 0.45f, 0.3f);
+        case Sfx::Dodge:  // quick dash: a sharp burst of air and a short valve puff (no ground contact)
+            len(0.2f);
+            whoosh(g, 0.13f + 0.015f * v, 450, 2600 + g.rnd(-250, 250), 2.0f, 1.0f);
+            hiss(g, 0.0f, 0.004f, 0.02f, 0.045f, 5200, 2600, 0.9f, 0.45f, 8.0f);
+            peak = 0.7f;
+            break;
+        case Sfx::DodgeAutomaton:  // the chassis is shoved by a piston: stiffer, lower hiss with a clack
+            len(0.2f);
+            whoosh(g, 0.12f + 0.015f * v, 300, 1600, 1.6f, 0.7f);
+            hiss(g, 0.0f, 0.002f, 0.04f, 0.05f, 3600, 1700, 0.7f, 0.9f, 6.0f);
+            tick(g, 0.0f, 1900 + 150 * v, 0.35f, 4.0f);
+            peak = 0.75f;
             break;
         case Sfx::Land:
             len(0.3f);

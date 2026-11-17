@@ -9,7 +9,7 @@ namespace mm {
 enum class Sfx : int {
     Swing1, Swing2, Swing3,  // sword whoosh per combo step
     HitFlesh, HitMetal, HitAutomaton, Kill,
-    Dodge, Land,
+    Dodge, Land,  // Dodge: the quick directional dash
     StepCobble, StepGrass, StepGrate, StepAutomaton,
     // class skills (one per game::SkillEffect; Grenade has throw, fuse loop and blast)
     SkTaunt, SkGuard, SkCharge, SkVent, SkHeal, SkHealArea, SkShot, SkLeap, SkSpin, SkBleed, SkEmpower,
@@ -23,6 +23,7 @@ enum class Sfx : int {
     UiSkill, UiDenied, UiTarget, UiPanelOpen, UiPanelClose,
     // ambience one-shots (scheduled around the listener)
     AmbClank, AmbDrip, AmbGroan,
+    DodgeAutomaton,  // the dash of an automaton (Dodge: everyone else)
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent,
     Count

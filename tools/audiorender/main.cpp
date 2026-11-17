@@ -49,6 +49,7 @@ int main(int argc, char** argv) {
         if (c == 112) mix.play(int(mm::Sfx::HitMetal), {0.5f, 1.2f, -2});
         if (c == 165) mix.play(int(mm::Sfx::HitAutomaton), {0, 1.2f, -2}), mix.play(int(mm::Sfx::Kill), {0, 1, -2});
         if (c == 250) mix.play(int(mm::Sfx::Dodge), {0, 1, 0});
+        if (c == 275) mix.play(int(mm::Sfx::DodgeAutomaton), {4, 1, -6});
         if (c % 45 == 10 && c > 200) mix.play(int(mm::Sfx::StepAutomaton), {4, 0, -6});
         if (c == 300) mix.play(int(mm::Sfx::Land), {0, 0, 0});
         mix.render(pcm.data() + size_t(c) * chunk * 2, chunk);
