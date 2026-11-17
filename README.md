@@ -71,6 +71,15 @@ kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) · P Gruppenfenster (F Bots
 E Lift/Lohnkiste · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
 T Zeitraffer · M Karte nordwaerts/mitdrehend · Esc Ende
 
+**Vollbild** (`--fullscreen` beim Start, F11 im Spiel schaltet hin und her): Hauptmonitor in Desktop-Aufloesung.
+Unter WSL2/WSLg randlos (unverziertes Fenster ueber den ganzen Monitor, ueber X11/XWayland), weil WSLg beim
+echten GLFW-Vollbild den Windows-Rahmen stehen laesst; sonst exklusiv (`glfwSetWindowMonitor`). Die Startausgabe
+`Fenster: Plattform ..., Vollbild ..., Mausblick ...` und jede Umschaltung (`Vollbild an/aus: ...`) zeigen, was
+benutzt wurde. Umgebungsvariablen zum Ausprobieren:
+`MM_GLFW_PLATFORM=x11|wayland|auto` (auto: X11 unter WSL, sonst GLFW-Wahl; braucht GLFW >= 3.4),
+`MM_FULLSCREEN=borderless|exclusive|auto` (auto: randlos unter WSL, sonst exklusiv),
+`MM_MOUSE_LOOK=soft|lock` (Mausblick ohne/mit Zeigerfang; unter WSL standardmaessig soft).
+
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
 Hochskalierung, Zahl/Größe der Schattenkaskaden, Vegetations-LOD und -Schatten (LOD1), Gras-Dichte,
 SSAO/Bloom, Terrain-Detailebene, Texturauflösung. Gemessen auf einer integrierten AMD-Radeon-iGPU
