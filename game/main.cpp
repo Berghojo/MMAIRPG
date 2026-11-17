@@ -17,6 +17,8 @@ struct Args {
     int width = 1600, height = 900;
     std::string screenshot;
     int frames = 60;
+    int sequence = 0;    // also save the last n frames as <stem>_NN.png (frame-to-frame stability checks)
+    float orbit = 0;     // camera yaw change per frame in degrees (with --camera)
     bool hasTeleport = false;
     float tx = 0, tz = 0;
     float hours = -1;
@@ -55,6 +57,8 @@ void usage() {
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
+        "  --sequence <n>            zusaetzlich die letzten n Frames als <name>_NN.png speichern\n"
+        "  --orbit <grad>            Kamera dreht sich pro Frame um <grad> (mit --camera)\n"
         "  --teleport <x>,<z>        Spielerposition\n"
         "  --time <stunden>          Tageszeit 0..24\n"
         "  --camera <yaw>,<pitch>,<abstand>\n"
@@ -84,6 +88,8 @@ Args parse(int argc, char** argv) {
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
+        else if (k == "--sequence") a.sequence = std::atoi(val().c_str());
+        else if (k == "--orbit") a.orbit = float(std::atof(val().c_str()));
         else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%f,%f", &a.tx, &a.tz) == 2;
         else if (k == "--time") a.hours = float(std::atof(val().c_str()));
         else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f,%f", &a.yaw, &a.pitch, &a.dist) == 3;
@@ -141,12 +147,21 @@ int main(int argc, char** argv) {
         constexpr float STEP = 1.0f / 60.0f;
         if (headless) {
             double cpuMs = 0;
+            const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
+                if (args.hasCamera && args.orbit != 0) game.setCamera(args.yaw + args.orbit * float(f), args.pitch, args.dist);
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 game.render(STEP);
                 cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                if (const int k = f - (args.frames - args.sequence); k >= 0 && f + 1 < args.frames) {
+                    int sw, sh;
+                    const auto spx = window.readPixels(sw, sh);
+                    char name[16];
+                    std::snprintf(name, sizeof name, "_%02d.png", k);
+                    if (!mm::writePng(stem + name, sw, sh, spx)) throw std::runtime_error("PNG konnte nicht geschrieben werden");
+                }
                 if (f + 1 < args.frames) window.swap();
             }
             int w, h;
