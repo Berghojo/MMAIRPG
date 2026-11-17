@@ -31,7 +31,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     const ClassDef& cd = classDef(a.cls);
     const Actor& leader = actors_[0];
     const Vec2 me = flat(a.anim.pos);
-    auto ready = [&](int slot) { return a.cooldown[size_t(slot)] <= 0 && a.pressure >= cd.skills[size_t(slot)].cost; };
+    auto ready = [&](int slot) { return a.cooldown[size_t(slot)] <= 0; };  // skills are gated by cooldown only
 
     // ---- the fight around the leader
     Actor* nearest = nullptr;  // nearest enemy in the fight
@@ -63,7 +63,8 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     if (enemies) enemyCentre = enemyCentre * (1.0f / float(enemies));
     partyCentre = members ? partyCentre * (1.0f / float(members)) : flat(leader.anim.pos);
 
-    // ---- danger first: walk (or roll) out of hostile telegraphs; skills below may still fire on the move
+    // ---- danger first: walk (or dash) out of hostile telegraphs; skills below may still fire on the move. The dash
+    // keeps the facing (towards the fight), so escaping a cone or a circle on top of the bot is a side dash
     bool fleeing = false;
     for (const Telegraph& t : telegraphs_) {
         if (t.heal || t.from == a.faction || !t.contains(me)) continue;
@@ -73,11 +74,14 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             const Vec2 axis{std::sin(t.yaw), std::cos(t.yaw)}, side{-axis.y, axis.x};
             dir = dot(me - t.center, side) >= 0 ? side : side * -1.0f;
         } else {
-            dir = me - t.center;
-            if (length(dir) < 0.2f) dir = {std::sin(a.anim.yaw + 1.5f), std::cos(a.anim.yaw + 1.5f)};
+            dir = me - t.center;  // radially out: the shortest way
+            if (length(dir) < 0.6f) {  // centred on the bot: dash sideways, each bot to its own side (deterministic)
+                const float side = a.id % 2 ? PI / 2 : -PI / 2;
+                dir = {std::sin(a.anim.yaw + side), std::cos(a.anim.yaw + side)};
+            }
         }
         in.move = norm(dir);
-        if (t.windup - t.time < 0.5f && a.stamina > 22) in.dodge = true;  // too late to walk: roll through
+        if (t.windup - t.time < 0.5f && a.energy >= DODGE_ENERGY) in.dodge = true;  // too late to walk: dash out (Energie is kept for this)
         fleeing = true;
         break;
     }
@@ -108,7 +112,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         if (low && k < 0.35f && ready(2)) in.skill = 2, in.target = low->id;            // Notventil
         else if (low && hurt >= 2 && ready(1)) in.skill = 1, in.target = low->id;      // Heilnebel
         else if (low && k < 0.85f && ready(0)) in.skill = 0, in.target = low->id;      // Heiltinktur
-        else if (focus && fd < cd.skills[3].range && a.pressure > 55 && ready(3)) in.skill = 3;  // spare pressure: acid
+        else if (focus && fd < cd.skills[3].range && ready(3)) in.skill = 3;            // nothing to heal: acid
     } else if (focus) {
         switch (a.cls) {
             case ClassId::Bollwerk:
@@ -163,11 +167,11 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         in.move = toward(a, goal, 0.5f);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;  // creep in: keeps the bot turned towards its target
-        in.sprint = fd > 12.0f && a.stamina > 30;
+        in.sprint = fd > 12.0f;
         // melee basic attack (everyone fights back when something reaches them)
         const float facingErr = std::abs(angleDiff(a.anim.yaw, std::atan2(fp.x - me.x, fp.y - me.y)));
         const bool melee = cd.role == PartyRole::Tank || a.cls == ClassId::Klinge || fd < 2.4f;
-        if (melee && fd < reach + 0.9f && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && a.anim.action == Action::None && a.stamina > 15)
+        if (melee && fd < reach + 0.9f && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && a.anim.action == Action::None)
             in.attack = true;
         return in;
     }

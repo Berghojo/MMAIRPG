@@ -41,6 +41,13 @@ struct AnimDynamics {
     float idleW = 0;                  // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
     float stillClock = 0;             // seconds standing still: idle variant schedule (keeps running while fading out)
     mm::Vec2 gaitDir{0, 1};          // local movement direction of the stride (+Y forward), eased the same way
+    float dashW = 0, dashWVel = 0;    // dash legs / lean / sink weight: springs out when a dash is cut (attack, new dash)
+    float dashT = 0;                  // normalised time of the last dash (held after it ends)
+    mm::Vec2 dashDir{0, 1};           // its local direction (x right, y forward)
+    std::array<mm::Vec4, 2> dashFoot{}, dashFootVel{};  // dash foot targets (x, z, lift, pitch; rig space), springed:
+                                                       // a chained dash in another direction re-plants the feet smoothly
+    std::array<float, 2> dashSupport{1, 1};             // planted weight of each foot in the dash
+    mm::Vec2 dashLean, dashLeanVel;                     // x: roll (+ = towards +X), y: pitch (+ = forward)
     float gaitSpeed = 0;              // ground speed driving the gait shape: eased, held through a dash burst
     float stride = 0, strideVel = 0;  // stance travel (m) eased in on start-up: feet never pop to full stride
 };
@@ -61,7 +68,7 @@ struct CharacterState {
     Species species = Species::Human;  // movement style; visual only, set by the client
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
-    mm::Vec2 dodgeDir{0, 1};  // dash direction of Action::Dodge in the LOCAL frame (x right, y forward, unit), set at its start
+    mm::Vec2 dodgeDir;      // SIM -> ANIM: dodge dash direction in the local frame (x = right, y = forward, unit), set at its start
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
     AnimDynamics dyn;
@@ -71,7 +78,7 @@ struct CharacterState {
 
 float actionDuration(Action a);
 /** Normalised dodge time of the push-off frame (the feet leave the ground): cue for a steam puff / dust VFX. */
-constexpr float DODGE_PUSH_OFF = 0.1f;
+constexpr float DODGE_PUSH_OFF = 0.12f;
 /** Normalised [0,1] window in which an attack deals damage. */
 bool inHitWindow(Action a, float t);
 /** The weapon is in the hand (else in its holster): the hand reaches the holster at weaponDrawn 0.5. */

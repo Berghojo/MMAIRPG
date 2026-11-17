@@ -49,6 +49,56 @@ bool Telegraph::contains(Vec2 p) const {
 void WorldSim::setDungeon(const DungeonLayout* d) {
     dungeon_ = d;
     ground_.dungeon = run_.active ? d : nullptr;  // the works are buried: their floor only counts inside
+    // room graph: rooms that overlap or touch along at least a body's width are joined by a doorway
+    roomLinks_.assign(d ? d->rooms.size() : 0, {});
+    if (!d) return;
+    for (size_t i = 0; i < d->rooms.size(); ++i)
+        for (size_t j = i + 1; j < d->rooms.size(); ++j) {
+            const Rect& a = d->rooms[i].r;
+            const Rect& b = d->rooms[j].r;
+            const float x0 = std::max(a.x0, b.x0) - 0.05f, x1 = std::min(a.x1, b.x1) + 0.05f;
+            const float z0 = std::max(a.z0, b.z0) - 0.05f, z1 = std::min(a.z1, b.z1) + 0.05f;
+            if (x1 < x0 || z1 < z0 || std::max(x1 - x0, z1 - z0) < 2.0f * ACTOR_RADIUS + 0.4f) continue;
+            const Vec2 door{(x0 + x1) * 0.5f, (z0 + z1) * 0.5f};
+            roomLinks_[i].push_back({int(j), door});
+            roomLinks_[j].push_back({int(i), door});
+        }
+}
+
+Vec2 WorldSim::dungeonWaypoint(Vec2 from, Vec2 to) {
+    if (!dungeon_ || roomLinks_.empty()) return to;
+    const auto& rooms = dungeon_->rooms;
+    auto roomOf = [&](Vec2 p) {
+        for (size_t i = 0; i < rooms.size(); ++i)
+            if (rooms[i].r.contains(p.x, p.y, -0.01f)) return int(i);
+        return -1;
+    };
+    const int src = roomOf(from), dst = roomOf(to);
+    if (src < 0 || dst < 0 || src == dst || rooms[size_t(dst)].r.contains(from.x, from.y, 0.2f)) return to;
+    // breadth-first over the rooms (a few dozen; scratch vectors, no allocation once warm)
+    roomPrev_.assign(rooms.size(), -2);
+    roomQueue_.clear();
+    roomQueue_.push_back(src);
+    roomPrev_[size_t(src)] = -1;
+    for (size_t q = 0; q < roomQueue_.size() && roomPrev_[size_t(dst)] == -2; ++q)
+        for (const RoomLink& l : roomLinks_[size_t(roomQueue_[q])])
+            if (roomPrev_[size_t(l.room)] == -2) roomPrev_[size_t(l.room)] = roomQueue_[q], roomQueue_.push_back(l.room);
+    if (roomPrev_[size_t(dst)] == -2) return to;  // not connected (sealed off): straight on
+    // the chain dst <- ... <- src; aim at the doorway out of the last room on it that we already stand well inside
+    roomQueue_.clear();
+    for (int r = dst; r >= 0; r = roomPrev_[size_t(r)]) roomQueue_.push_back(r);
+    std::reverse(roomQueue_.begin(), roomQueue_.end());  // src ... dst
+    size_t k = 0;
+    while (k + 1 < roomQueue_.size() && rooms[size_t(roomQueue_[k + 1])].r.contains(from.x, from.y, 0.2f)) ++k;
+    if (k + 1 >= roomQueue_.size()) return to;
+    const int here = roomQueue_[k], next = roomQueue_[k + 1];
+    for (const RoomLink& l : roomLinks_[size_t(here)])
+        if (l.room == next) {
+            // a step through the doorway: its centre lies on the edge, aim a little into the next room
+            const Vec2 c = rooms[size_t(next)].r.center() - l.door;
+            return l.door + (length(c) > 1e-3f ? normalize(c) : Vec2{0, 0}) * 1.0f;
+        }
+    return to;
 }
 
 Actor* WorldSim::find(int id) {
@@ -134,8 +184,7 @@ void WorldSim::enterInstance() {
     for (Actor& a : actors_) {
         a.instance = true;
         a.hp = a.maxHp;
-        a.stamina = a.maxStamina;
-        a.pressure = a.maxPressure;
+        a.energy = a.maxEnergy;
         a.cooldown = {};
         a.fx = {};
         a.castSkill = -1;
@@ -203,8 +252,9 @@ void WorldSim::fight(Actor& a, Actor& t, float dt, float reach) {
     Vec2 desired{0, 0};
     float maxSpeed = RUN;
     bool turn = true;
-    if (dist > reach + 0.8f) {
-        desired = dir;
+    const bool chase = dist > reach + 0.8f;
+    if (chase) {
+        desired = steer(a, flat(t.anim.pos));
     } else {
         const Vec2 side{-dir.y * a.strafeDir, dir.x * a.strafeDir};
         desired = side * 0.35f + dir * (dist > reach * 0.8f ? 0.5f : -0.25f);
@@ -223,6 +273,7 @@ void WorldSim::fight(Actor& a, Actor& t, float dt, float reach) {
     }
     busyMove(a, desired, maxSpeed, turn);
     moveActor(a, desired, maxSpeed, dt, turn);
+    watchProgress(a, chase && s.action == Action::None && a.casting <= 0, dt);
 }
 
 void WorldSim::thinkEnemy(Actor& a, float dt) {
@@ -237,22 +288,29 @@ void WorldSim::thinkEnemy(Actor& a, float dt) {
         return;
     }
     if (!a.engaged) {
-        for (const Actor& o : actors_)
-            if (o.faction == Faction::Player && o.alive() && o.instance && dist2d(a, o) < 11.0f) {
-                engagePack(a);
-                break;
-            }
-        moveActor(a, {0, 0}, 0, dt, false);
-        return;
+        // after a leash: run home through the doorways (not straight into the nearest wall), deaf to the party
+        // until there; it used to stop dead one step after letting go
+        const float home = length(a.home - flat(s.pos));
+        if (a.evadeTime > 0) a.evadeTime -= dt;
+        if (home < 1.0f) a.evadeTime = 0;
+        if (a.evadeTime <= 0)
+            for (const Actor& o : actors_)
+                if (o.faction == Faction::Player && o.alive() && o.instance && dist2d(a, o) < 11.0f) {
+                    engagePack(a);
+                    break;
+                }
+        if (!a.engaged) {
+            moveActor(a, home > 0.6f ? steer(a, a.home) : Vec2{0, 0}, home > 0.6f ? RUN : 0.0f, dt, home > 0.6f);
+            watchProgress(a, home > 0.6f, dt);
+            if (a.stuckTime > 8.0f) a.home = flat(s.pos), a.stuckTime = 0;  // nowhere to go: this is home now
+            return;
+        }
     }
     Actor* t = pickEnemyTarget(a, 45.0f);
-    if (!t || length(flat(s.pos) - a.home) > 42.0f) {  // leash: walk home, full health
+    // leash: too far from home, nobody to fight, or no way to the target for a while (a wall, a sealed door)
+    if (!t || length(flat(s.pos) - a.home) > 42.0f || a.stuckTime > 5.0f) {
         a.engaged = false;
-        a.hp = a.maxHp;
-        a.target = 0;
-        a.threat.clear();
-        const Vec2 d = a.home - flat(s.pos);
-        if (length(d) > 0.5f) moveActor(a, d * (1.0f / length(d)), RUN, dt, true);
+        evade(a);
         return;
     }
     if (a.kind == EnemyKind::Brute) {
@@ -442,7 +500,7 @@ void WorldSim::wipe() {
             const Vec2 at = dungeon_->entrance + Vec2{float(k % 2) * 1.6f - 0.8f, float(k / 2) * -1.4f};
             ++k;
             a.hp = a.maxHp;
-            a.stamina = a.maxStamina;
+            a.energy = a.maxEnergy;
             a.anim.action = Action::None;
             a.anim.pos = {at.x, dungeon_->floorY, at.y};
         } else if (a.alive()) {  // surviving enemies reset
@@ -453,6 +511,7 @@ void WorldSim::wipe() {
             a.casting = 0;
             a.phase = 1;
             a.abilityStep = 0;
+            a.evadeTime = a.stuckTime = 0;
             a.anim.action = Action::None;
             a.anim.pos = {a.home.x, dungeon_->floorY, a.home.y};
             if (a.kind == EnemyKind::Boss) a.abilityTimer = 3.0f;

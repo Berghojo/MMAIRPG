@@ -202,12 +202,11 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     if (slot < 0 || slot >= SKILL_SLOTS || !a.alive() || a.faction != Faction::Player) return false;
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     const Action act = a.anim.action;
-    if (a.cooldown[size_t(slot)] > 0 || a.pressure < sk.cost || a.castSkill >= 0 || a.dashTime > 0) return false;
+    if (a.cooldown[size_t(slot)] > 0 || a.castSkill >= 0 || a.dashTime > 0) return false;
     if (act == Action::Dodge || act == Action::Death) return false;
     Actor* t = skillTarget(a, sk, targetId);
     if (!t && sk.target == SkillTarget::Enemy) return false;  // nothing to hit: keep the cooldown
     a.cooldown[size_t(slot)] = sk.cooldown;
-    a.pressure -= sk.cost;
     a.holstered = false;  // a stowed weapon comes out on the way (fast draw while the skill swings)
     Vec2 at = flat(a.anim.pos) + facing(a) * std::min(sk.range, 8.0f);
     if (t && t != &a && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy)) {
@@ -390,7 +389,6 @@ void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
 
 void WorldSim::tickSkills(Actor& a, float dt) {
     for (float& c : a.cooldown) c = std::max(0.0f, c - dt);
-    if (a.faction == Faction::Player) a.pressure = std::min(a.maxPressure, a.pressure + PRESSURE_REGEN * dt);
     SkillEffects& f = a.fx;
     f.guardTime = std::max(0.0f, f.guardTime - dt);
     f.powerTime = std::max(0.0f, f.powerTime - dt);
@@ -440,7 +438,10 @@ void WorldSim::updateProjectiles(float dt) {
         const bool wall = run_.active && dungeon_ ? !dungeon_->walkable(pr.pos.x, pr.pos.z, 0.0f)
                                                   : (city_ && city_->blocked(pr.pos.x, pr.pos.z, 0.0f)) ||
                                                         pr.pos.y < ground_.height(pr.pos.x, pr.pos.z);
-        if (wall) pr.left = -1;
+        if (wall) {
+            pr.left = -1;
+            events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos});  // audio: ricochet
+        }
     }
     std::erase_if(projectiles_, [](const Projectile& p) { return p.left <= 0; });
 }

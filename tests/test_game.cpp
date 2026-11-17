@@ -96,7 +96,7 @@ TEST("Simulation: Spieler laeuft, bleibt auf dem Boden, Kollision mit Baum") {
     CHECK(g.sim->player().anim.pos.x < s.x + 1.5f - 0.5f);  // stopped in front of the trunk
 }
 
-TEST("Kampf: Combo, Treffer, Ausdauer, Tod") {
+TEST("Kampf: Combo, Treffer, Tod - Angriffe kosten keine Energie") {
     SimFixture f;
     const Vec2 s = f.sim->findSpawn(0, 0);
     f.sim->spawnPlayer("P", s);
@@ -112,7 +112,7 @@ TEST("Kampf: Combo, Treffer, Ausdauer, Tod") {
     e.attackCooldown = 100;
     e.hp = e.maxHp = 40;
     p.anim.yaw = 0;  // facing +Z
-    const float stamina0 = p.stamina;
+    const float energy0 = p.energy;
     int hits = 0;
     for (int i = 0; i < 240; ++i) {
         game::PlayerInput in;
@@ -121,7 +121,7 @@ TEST("Kampf: Combo, Treffer, Ausdauer, Tod") {
         e.attackCooldown = 100;
         f.sim->update(1.0f / 60, in);
         for (const auto& ev : f.sim->events()) hits += ev.type == game::CombatEvent::Hit || ev.type == game::CombatEvent::Kill;
-        if (i == 5) CHECK(p.stamina < stamina0);
+        if (i == 5) CHECK_NEAR(p.energy, energy0, 1e-6);  // swings are free
     }
     CHECK(hits >= 3);
     CHECK(!e.alive());
@@ -134,7 +134,7 @@ TEST("Ausweichrolle macht kurz unverwundbar") {
     in.dodge = true;
     f.sim->update(1.0f / 60, in);
     CHECK(f.sim->player().anim.action == game::Action::Dodge);
-    CHECK(f.sim->player().stamina < f.sim->player().maxStamina);
+    CHECK_NEAR(f.sim->player().energy, f.sim->player().maxEnergy - game::DODGE_ENERGY, 1e-4);  // a roll is the only cost
 }
 
 TEST("Netz-Interpolation (unveraendert vorhanden)") {
@@ -376,7 +376,7 @@ TEST("Telegraph: trifft nur innerhalb, Ausweichrolle schuetzt") {
     const float hpBefore = p.hp;
     // wait until a telegraph covers the hero, then roll just before it resolves
     bool rolled = false;
-    for (int i = 0; i < 60 * 20 && !rolled; ++i) {
+    for (int i = 0; i < 60 * 30 && !rolled; ++i) {
         game::PlayerInput in;
         for (const game::Telegraph& t : f.sim->telegraphs())
             if (!t.heal && t.contains({f.sim->player().anim.pos.x, f.sim->player().anim.pos.z}) && t.windup - t.time < 0.1f) in.dodge = rolled = true;
@@ -1064,7 +1064,7 @@ TEST("Klassen: vier Klassen mit je vier Faehigkeiten, Rollen und gueltigen Werte
         CHECK(d.maxHp > 0 && d.damage > 0 && d.threat >= 1);
         for (const game::SkillDef& s : d.skills) {
             CHECK(std::string(s.name).size() > 2);
-            CHECK(s.cooldown > 0 && s.cost >= 0 && s.cost <= game::MAX_PRESSURE);
+            CHECK(s.cooldown > 0 && s.cooldown <= 60);
             CHECK(s.castTime <= 0.5f);  // fluid combat: nothing longer than half a second
         }
     }
@@ -1135,23 +1135,22 @@ TEST("Gruppe: Bots in der Oberwelt folgen dem Spieler, entfernen und auffuellen"
     CHECK_EQ(int(f.sim->actors().size()), 5);
 }
 
-TEST("Faehigkeiten: Abklingzeit verhindert erneutes Wirken, Dampfdruck wird verbraucht") {
+TEST("Faehigkeiten: Abklingzeit verhindert erneutes Wirken") {
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
     game::Actor& p = f.sim->player();
-    const float pressure = p.pressure;
     CHECK(f.sim->useSkill(p, 3, 0));  // Ueberdruck: self buff
-    CHECK(p.pressure < pressure);
     CHECK(p.fx.powerTime > 0);
     CHECK(!f.sim->useSkill(p, 3, 0));  // on cooldown
     CHECK(!f.sim->useSkill(p, 2, 0));  // Saegezahn needs an enemy in reach: no cast, no cooldown
     CHECK_NEAR(p.cooldown[2], 0, 1e-6);
-    for (int i = 0; i < 60 * 21; ++i) f.sim->update(1.0f / 60, {});
+    const float cd = game::classDef(game::ClassId::Klinge).skills[3].cooldown;
+    for (int i = 0; i < int(60 * (cd + 1)); ++i) f.sim->update(1.0f / 60, {});
     CHECK_NEAR(p.cooldown[3], 0, 1e-6);
     game::PlayerInput in;
     in.skill = 3;  // the same skill through the input path
     f.sim->update(1.0f / 60, in);
-    CHECK(p.cooldown[3] > 19.0f);
+    CHECK(p.cooldown[3] > cd - 1.0f);
 }
 
 TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gleiches Ergebnis") {
@@ -1179,12 +1178,12 @@ TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gle
         shooter->anim.action = game::Action::None;
         e->anim.pos = shooter->anim.pos + Vec3{0, 0, 8.0f};
         e->hp = e->maxHp = 500;
-        const float hp0 = e->hp, pr0 = shooter->pressure;
+        const float hp0 = e->hp;
         game::Intent in;
         in.skill = 0;
         in.target = e->id;
         f.sim->applyIntent(*shooter, in, 1.0f / 60);
-        const float cd = shooter->cooldown[0], used = pr0 - shooter->pressure;
+        const float cd = shooter->cooldown[0], used = float(shooter->castSkill);
         const size_t bullets = f.sim->projectiles().size();
         game::Intent idle;
         for (int i = 0; i < 30; ++i) {
@@ -1199,7 +1198,7 @@ TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gle
     };
     const auto player = run(false), bot = run(true);
     CHECK_NEAR(player[0], bot[0], 1e-5);  // cooldown
-    CHECK_NEAR(player[1], bot[1], 1e-5);  // Dampfdruck
+    CHECK_NEAR(player[1], bot[1], 1e-5);  // cast state
     CHECK_EQ(player[2], 1.0f);            // one bullet
     CHECK_EQ(bot[2], 1.0f);
     CHECK(player[3] >= 20.0f && bot[3] >= 20.0f);  // the bullet landed
@@ -1337,12 +1336,12 @@ TEST("Sprung: etwa 1 m hoch, landet in unter 1 s wieder auf dem Boden") {
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
     game::Actor& p = f.sim->player();
-    const float stamina0 = p.stamina;
+    const float energy0 = p.energy;
     game::PlayerInput in;
     in.jump = true;
     f.sim->update(1.0f / 60, in);
     CHECK(p.anim.airborne);
-    CHECK(p.stamina < stamina0);  // costs a little stamina
+    CHECK_NEAR(p.energy, energy0, 1e-6);  // jumping is free
     in.jump = false;
     float apex = 0;
     int landed = -1;
@@ -1473,7 +1472,7 @@ TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
         game::Actor& p = f.sim->player();
         game::PlayerInput in;
-        in.move = {0, 1};
+        in.move = {1, 0};  // +x: open ground for the whole (now faster) run
         in.sprint = sprint == 1;
         for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);  // run up
         const Vec3 start = p.anim.pos;
@@ -1674,7 +1673,7 @@ TEST("Animation: Federn deterministisch, Landung staucht, Vorlage beim Anlaufen"
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
         game::Actor& p = f.sim->player();
         game::PlayerInput in;
-        in.move = {0, 1};
+        in.move = {-1, 0};  // -x: downhill (uphill, the faster jump lands on the rise and barely compresses)
         float lean = 0, land = 0;
         for (int i = 0; i < 12; ++i) f.sim->update(1.0f / 60, in), lean = std::max(lean, p.anim.dyn.lean.y);
         in.jump = true;
@@ -1689,4 +1688,476 @@ TEST("Animation: Federn deterministisch, Landung staucht, Vorlage beim Anlaufen"
     CHECK_EQ(a[0], b[0]);
     CHECK_EQ(a[1], b[1]);
     CHECK_EQ(a[2], b[2]);
+}
+
+// ---------------------------------------------------------------------------- skills on cooldown, Energie, momentum
+
+TEST("Faehigkeiten: genau nach Ablauf der Abklingzeit wieder nutzbar, ohne Ressource") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
+    game::Actor& p = f.sim->player();
+    const float cd = game::classDef(game::ClassId::Klinge).skills[3].cooldown;  // Ueberdruck: self buff
+    CHECK(f.sim->useSkill(p, 3, 0));
+    CHECK_NEAR(p.cooldown[3], cd, 1e-6);
+    const int ticks = int(std::lround(cd * 60));
+    for (int i = 0; i < ticks - 2; ++i) f.sim->update(1.0f / 60, {});
+    CHECK(p.cooldown[3] > 0);
+    CHECK(!f.sim->useSkill(p, 3, 0));  // one tick short: still refused
+    for (int i = 0; i < 4; ++i) f.sim->update(1.0f / 60, {});
+    CHECK_NEAR(p.cooldown[3], 0, 1e-6);
+    p.energy = 0;  // no resource of any kind gates a skill
+    CHECK(f.sim->useSkill(p, 3, 0));
+    // big skills wait clearly longer than the fillers of the same class
+    const game::ClassDef& k = game::classDef(game::ClassId::Klinge);
+    CHECK(k.skills[3].cooldown >= 3 * k.skills[2].cooldown);
+    const game::ClassDef& s = game::classDef(game::ClassId::Schuetze);
+    CHECK(s.skills[2].cooldown >= 10 * s.skills[0].cooldown);
+}
+
+TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    auto drain = [&] { p.energy = 0, p.energyDelay = 100; };
+    drain();
+    game::PlayerInput in;
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Attack1);
+    in.attack = false;
+    for (int i = 0; i < 20; ++i) f.sim->update(1.0f / 60, in);
+    in.attack = true;  // combo window: the next swing chains
+    for (int i = 0; i < 60 && p.anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in), in.attack = false;
+    CHECK(p.anim.action == game::Action::Attack2);
+    CHECK_NEAR(p.energy, 0, 1e-6);
+    for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
+    drain();
+    in = {};
+    in.jump = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.airborne);
+    for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
+    drain();
+    in = {};
+    in.move = {0, 1};
+    in.sprint = true;
+    for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p.speed > game::PLAYER_RUN + 1.0f);  // sprinting at 0 Energie
+    CHECK_NEAR(p.energy, 0, 1e-6);
+}
+
+TEST("Energie: Ausweichen nur ab den vollen Kosten, drei Ausweichsprints am Stueck") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput dodge;
+    dodge.dodge = true;
+    p.energy = game::DODGE_ENERGY - 0.01f;
+    p.energyDelay = 100;
+    f.sim->update(1.0f / 60, dodge);
+    CHECK(p.anim.action != game::Action::Dodge);  // refused
+    CHECK_NEAR(p.energy, game::DODGE_ENERGY - 0.01f, 1e-5);
+    p.energy = p.maxEnergy;
+    p.energyDelay = 0;
+    int rolls = 0;
+    for (int i = 0; i < 90; ++i) {  // mash the dash for 1.5 s: no time to refill in between
+        const bool before = p.anim.action == game::Action::Dodge;
+        const float t0 = p.anim.actionTime;
+        f.sim->update(1.0f / 60, dodge);
+        rolls += p.anim.action == game::Action::Dodge && (!before || p.anim.actionTime < t0) ? 1 : 0;
+    }
+    CHECK_EQ(rolls, 3);
+    CHECK(p.energy < game::DODGE_ENERGY);
+}
+
+TEST("Energie: Regeneration erst nach der Pause, dann ENERGY_REGEN je Sekunde") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput dodge;
+    dodge.dodge = true;
+    f.sim->update(1.0f / 60, dodge);
+    const float after = p.maxEnergy - game::DODGE_ENERGY;
+    CHECK_NEAR(p.energy, after, 1e-4);
+    const int pause = int(game::ENERGY_REGEN_DELAY * 60);
+    for (int i = 0; i < pause - 2; ++i) f.sim->update(1.0f / 60, {});
+    CHECK_NEAR(p.energy, after, 1e-4);  // nothing during the pause
+    for (int i = 0; i < 2 + 60; ++i) f.sim->update(1.0f / 60, {});
+    CHECK_NEAR(p.energy, after + game::ENERGY_REGEN, game::ENERGY_REGEN / 30);  // one second of refill
+    for (int i = 0; i < 60 * 3; ++i) f.sim->update(1.0f / 60, {});
+    CHECK_NEAR(p.energy, p.maxEnergy, 1e-4);
+    CHECK(game::MAX_ENERGY / game::DODGE_ENERGY >= 2.0f && game::MAX_ENERGY / game::DODGE_ENERGY < 4.0f);
+    CHECK(game::ENERGY_REGEN_DELAY + game::MAX_ENERGY / game::ENERGY_REGEN <= 7.0f);  // a meaningful, not glacial, refill
+}
+
+TEST("Bewegung: Angreifen im Lauf kostet keinen Schwung") {
+    // the same run twice, once swinging: identical speed every frame of the combo
+    auto run = [](bool swing, bool sprint) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.move = {1, 0};
+        in.sprint = sprint;
+        std::vector<float> speed;
+        for (int i = 0; i < 120; ++i) {
+            in.attack = swing && i >= 30 && i % 15 == 0;  // a chained combo
+            f.sim->update(1.0f / 60, in);
+            if (i >= 30) speed.push_back(p.speed);
+        }
+        return speed;
+    };
+    for (bool sprint : {false, true}) {
+        const auto plain = run(false, sprint), swinging = run(true, sprint);
+        CHECK_EQ(plain.size(), swinging.size());
+        for (size_t i = 0; i < plain.size() && i < swinging.size(); ++i) CHECK_NEAR(plain[i], swinging[i], 1e-4);
+        CHECK(plain.back() > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);
+    }
+}
+
+TEST("Bewegung: Sprung-Faehigkeit uebersteuert den Lauf") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Schuetze);
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.move = {0, 1};
+    for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+    p.anim.yaw = 0;  // facing the run direction (+Z)
+    in.skill = 3;    // Rueckstoss: dash 5 m backwards
+    f.sim->update(1.0f / 60, in);
+    in.skill = -1;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.dashTime > 0);
+    CHECK(p.anim.velocity.y < -game::PLAYER_SPRINT);  // backwards and faster than any run, despite holding forward
+}
+
+TEST("Bewegung: schnelles Anlaufen und Abbremsen, aber nicht sofort") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.move = {0, 1};
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.speed < game::PLAYER_RUN * 0.5f);  // not instant
+    for (int i = 1; i < 15; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p.speed > game::PLAYER_RUN * 0.95f);  // ~0.25 s to full run speed
+    CHECK(game::PLAYER_RUN >= 4.2f * 1.2f && game::PLAYER_SPRINT >= 6.6f * 1.2f);  // +20 % over the old speeds
+    in.move = {0, 0};
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.speed > game::PLAYER_RUN * 0.5f);  // not a dead stop
+    for (int i = 1; i < 12; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p.speed < game::PLAYER_RUN * 0.05f);  // ~0.2 s to a stand
+    // reversing: the new direction wins within a quarter second (no ice skating)
+    in.move = {0, 1};
+    for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
+    in.move = {0, -1};
+    for (int i = 0; i < 15; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.velocity.y < -game::PLAYER_RUN * 0.6f);
+}
+
+// ---- MINIMAP: view transform, rim clamping, marker filtering, baked layers
+#include "game/content/city.hpp"
+#include "game/content/minimap_map.hpp"
+#include "game/sim/npc.hpp"
+
+TEST("Minimap: Welt -> Karte -> Welt ist verlustfrei (beliebige Drehung)") {
+    for (float yaw : {0.0f, 0.7f, -2.3f, 3.1f})
+        for (bool north : {false, true}) {
+            const game::MapView v = game::makeMapView({120, -40}, yaw, north, 70, 104);
+            for (Vec2 w : {Vec2{120, -40}, Vec2{150, -10}, Vec2{80, -95}, Vec2{-300, 400}}) {
+                const Vec2 back = game::mapToWorld(v, game::worldToMap(v, w));
+                CHECK_NEAR(back.x, w.x, 1e-3);
+                CHECK_NEAR(back.y, w.y, 1e-3);
+            }
+            CHECK_NEAR(length(game::worldToMap(v, {120 + 70, -40})), 104.0, 1e-3);  // radius in metres -> pixels
+        }
+}
+
+TEST("Minimap: Kamerablick zeigt nach oben, Norden-oben-Modus ignoriert die Kamera") {
+    const float yaw = 1.1f;
+    const Vec2 fwd{-std::sin(yaw), -std::cos(yaw)}, right{-fwd.y, fwd.x};  // as in Game::update
+    const game::MapView v = game::makeMapView({0, 0}, yaw, false, 50, 100);
+    const Vec2 ahead = game::worldToMap(v, fwd * 10.0f), side = game::worldToMap(v, right * 10.0f);
+    CHECK_NEAR(ahead.x, 0.0, 1e-4);
+    CHECK(ahead.y < -19.9f);  // up on screen
+    CHECK(side.x > 19.9f);    // right on screen
+    CHECK_NEAR(side.y, 0.0, 1e-4);
+    const game::MapView n = game::makeMapView({0, 0}, yaw, true, 50, 100);
+    const Vec2 north = game::worldToMap(n, {0, -10}), east = game::worldToMap(n, {10, 0});
+    CHECK_NEAR(north.x, 0.0, 1e-5);
+    CHECK(north.y < 0);
+    CHECK(east.x > 0);
+    // icon rotation: up = 0, right = +90 degrees (SpriteBatch turns clockwise on screen)
+    CHECK_NEAR(game::mapSpriteRotation({0, -1}), 0.0, 1e-6);
+    CHECK_NEAR(game::mapSpriteRotation({1, 0}), double(PI) / 2, 1e-5);
+    CHECK_NEAR(game::mapSpriteRotation(game::worldDirToMap(v, fwd)), 0.0, 1e-4);
+}
+
+TEST("Minimap: Punkte ausserhalb werden auf den Rand gezogen") {
+    bool c = true;
+    Vec2 p = game::clampToRim({30, 40}, 100, c);
+    CHECK(!c);
+    CHECK_NEAR(p.x, 30.0, 1e-6);
+    p = game::clampToRim({300, -400}, 100, c);
+    CHECK(c);
+    CHECK_NEAR(length(p), 100.0, 1e-3);
+    CHECK_NEAR(p.x / p.y, 300.0 / -400.0, 1e-5);  // same direction
+    const game::MinimapLayout l = game::minimapLayout(2, 1920);
+    CHECK(l.cx + l.radius + l.bezel <= 1920.0f - 23.9f);  // margin at the right edge
+    CHECK(l.bottom > l.cy + l.radius);
+}
+
+TEST("Minimap: Markierungen - Gruppe am Rand, Feinde nur nah oder im Kampf") {
+    auto actor = [](int id, Vec2 at) {
+        game::Actor a;
+        a.id = id;
+        a.anim.pos = {at.x, 0, at.y};
+        return a;
+    };
+    std::vector<game::Actor> actors;
+    game::Actor me = actor(1, {0, 0});
+    me.slot = 0;
+    actors.push_back(me);
+    game::Actor mate = actor(2, {0, 500});  // far away: on the rim
+    mate.slot = 1;
+    mate.cls = game::ClassId::Klinge;
+    actors.push_back(mate);
+    auto hostile = [&](int id, Vec2 at) {
+        game::Actor a = actor(id, at);
+        a.faction = game::Faction::Hostile;
+        a.kind = game::EnemyKind::Warrior;
+        return a;
+    };
+    actors.push_back(hostile(10, {20, 0}));   // within 40 m: shown
+    actors.push_back(hostile(11, {0, -55}));  // inside the map but beyond the radar range, idle: hidden
+    game::Actor chase = hostile(12, {300, 0});  // engaged far away: on the rim
+    chase.engaged = true;
+    actors.push_back(chase);
+    game::Actor dead = hostile(13, {5, 5});
+    dead.hp = 0;
+    actors.push_back(dead);
+    game::Actor inst = hostile(14, {6, 0});  // belongs to a dungeon run: not in the open world
+    inst.instance = true;
+    actors.push_back(inst);
+    game::Actor boss = hostile(15, {10, 10});
+    boss.kind = game::EnemyKind::Boss;
+    actors.push_back(boss);
+
+    const game::MapView v = game::makeMapView({0, 0}, 0, true, 70, 100);
+    game::MapMarkers out;
+    game::selectActorMarkers(v, actors, 1, false, out);
+    CHECK_EQ(out.count, 4);
+    int party = 0, hostiles = 0, engaged = 0, bosses = 0;
+    for (int i = 0; i < out.count; ++i) {
+        const game::MapMarker& m = out.items[size_t(i)];
+        CHECK(length(m.px) <= 100.0f);
+        if (m.kind == game::MapMarkerKind::Party) {
+            ++party;
+            CHECK(m.onRim);
+            CHECK(m.px.y > 0);  // +z is down on a north-up map
+        }
+        hostiles += m.kind == game::MapMarkerKind::Hostile;
+        bosses += m.kind == game::MapMarkerKind::Boss;
+        if (m.kind == game::MapMarkerKind::Engaged) {
+            ++engaged;
+            CHECK(m.onRim);
+        }
+    }
+    CHECK_EQ(party, 1);
+    CHECK_EQ(hostiles, 1);
+    CHECK_EQ(engaged, 1);
+    CHECK_EQ(bosses, 1);
+    CHECK(out.items[size_t(out.count - 1)].kind == game::MapMarkerKind::Party);  // drawn last = on top
+
+    out.clear();
+    game::selectActorMarkers(v, actors, 1, true, out);  // in the run only instance enemies count
+    int inRun = 0;
+    for (int i = 0; i < out.count; ++i) inRun += out.items[size_t(i)].kind == game::MapMarkerKind::Hostile;
+    CHECK_EQ(inRun, 1);
+
+    std::vector<game::Npc> npcs(3);
+    npcs[0].role = game::NpcRole::Vendor, npcs[0].pos = {10, 10};
+    npcs[1].role = game::NpcRole::Vendor, npcs[1].pos = {10, 10}, npcs[1].hidden = true;
+    npcs[2].role = game::NpcRole::Worker, npcs[2].pos = {5, 5};
+    out.clear();
+    game::selectVendorMarkers(v, npcs, out);
+    CHECK_EQ(out.count, 1);
+    game::addPoiMarker(v, {0, 900}, game::MapMarkerKind::Lift, false, out);  // outside, no rim: dropped
+    CHECK_EQ(out.count, 1);
+    game::addPoiMarker(v, {0, 900}, game::MapMarkerKind::Lift, true, out);
+    CHECK_EQ(out.count, 2);
+    for (int i = 0; i < 200; ++i) game::addPoiMarker(v, {0, 0}, game::MapMarkerKind::Lift, true, out);  // never overflows
+    CHECK_EQ(out.count, game::MapMarkers::CAPACITY);
+}
+
+TEST("Minimap: Tiefenkarte traegt Raum-IDs, Nebel lichtet sich raumweise") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, 7);
+    const game::MapImage m = game::bakeDungeonMap(d, 256);
+    CHECK(m.w <= 256 && m.h <= 256 && m.w > 32 && m.h > 32);
+    CHECK_EQ(int(m.rgba.size()), m.w * m.h * 4);
+    CHECK(d.rooms.size() <= size_t(game::MAP_MAX_ROOMS));
+    for (size_t r = 0; r < d.rooms.size(); ++r) {  // the centre of every room carries its id
+        const Vec2 uv = m.uv(d.rooms[r].r.center());
+        const uint8_t* px = m.at(int(uv.x * float(m.w)), int(uv.y * float(m.h)));
+        CHECK_EQ(int(px[3]), int(r) + 1);
+    }
+    const Vec2 rock = m.uv({d.bounds.x0 - 4, d.bounds.z0 - 4});
+    CHECK_EQ(int(m.at(int(rock.x * float(m.w)), int(rock.y * float(m.h)))[3]), 0);
+
+    game::RoomsSeen seen{};
+    CHECK(game::revealRooms(d, d.entrance, 3, seen));
+    CHECK(seen[0] > 0);  // the entrance hall
+    CHECK(!game::revealRooms(d, d.entrance, 3, seen));  // nothing new
+    const int boss = game::bossRoom(d);
+    CHECK(boss > 0);
+    CHECK(seen[size_t(boss)] == 0);
+    CHECK(game::revealRooms(d, d.bossPos, 3, seen));
+    CHECK(seen[size_t(boss)] > 0);
+}
+
+TEST("Minimap: Oberweltkarte - Wasser, Strassen hell, Gebaeude dunkel") {
+    Heightfield hf;
+    hf.seed = 1337;
+    game::CityPlan city = game::planCity(hf, 1337u ^ 0xc17du, {0, 0});
+    hf.plateau = city.plateau;
+    JobSystem jobs;
+    const game::MapImage m = game::bakeWorldMap(hf, city, &jobs, 256, 2.0f);
+    CHECK_EQ(int(m.rgba.size()), 256 * 256 * 4);
+    auto lum = [&](Vec2 w) {
+        const Vec2 uv = m.uv(w);
+        const uint8_t* p = m.at(std::clamp(int(uv.x * 256), 0, 255), std::clamp(int(uv.y * 256), 0, 255));
+        CHECK_EQ(int(p[3]), 255);
+        return int(p[0]) + int(p[1]) + int(p[2]);
+    };
+    CHECK(!city.buildings.empty() && !city.streets.empty());
+    const game::Rect& b = city.buildings[0].r;
+    const game::Rect* wide = &city.streets[0].r;
+    for (const game::CityStreet& s : city.streets)
+        if (std::min(s.r.width(), s.r.depth()) > std::min(wide->width(), wide->depth())) wide = &s.r;
+    CHECK(lum(b.center()) < lum(wide->center()));
+    // deterministic
+    const game::MapImage again = game::bakeWorldMap(hf, city, nullptr, 256, 2.0f);
+    CHECK(again.rgba == m.rgba);
+}
+
+// ---------------------------------------------------------------------------- dodge dash
+
+namespace {
+float angleDiffTest(float a, float b) { return std::remainder(b - a, 2 * mm::PI); }
+struct DashRun {
+    float dist = 0, burstDist = 0, yaw0 = 0, yaw1 = 0;
+    int ticks = 0;
+    Vec2 moved, local;
+};
+/** One dodge from standing, facing +Z, holding `move` (world) the whole time; until the action ends. */
+DashRun dash(Vec2 move, bool sprint = false) {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    p.anim.yaw = 0;
+    DashRun r;
+    r.yaw0 = p.anim.yaw;
+    const Vec3 start = p.anim.pos;
+    game::PlayerInput in;
+    in.move = move;
+    in.sprint = sprint;
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    in.dodge = false;
+    r.local = p.anim.dodgeDir;
+    r.ticks = 1;
+    while (p.anim.action == game::Action::Dodge && r.ticks < 120) {
+        if (r.ticks == int(std::lround(game::DODGE_BURST * 60)))
+            r.burstDist = length(Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z});
+        f.sim->update(1.0f / 60, in);
+        ++r.ticks;
+    }
+    r.moved = Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z};
+    r.dist = length(r.moved);
+    r.yaw1 = p.anim.yaw;
+    return r;
+}
+}  // namespace
+
+TEST("Ausweichsprint: kurz und schnell, 3,5-4,5 m in ~0,28 s, der Grossteil im Stoss") {
+    const DashRun r = dash({0, 0});
+    CHECK(std::abs(r.ticks - int(std::lround(game::DODGE_TIME * 60))) <= 1);
+    CHECK(game::DODGE_TIME >= 0.25f && game::DODGE_TIME <= 0.3f);
+    CHECK(r.dist >= 3.5f && r.dist <= 4.5f);
+    CHECK(r.burstDist > 0.85f * r.dist);  // the ease-out burst covers nearly all of it
+    const DashRun moving = dash({-1, 0});  // holding a direction: the recovery drifts on a little further
+    CHECK(moving.dist >= 3.5f && moving.dist <= 4.5f);
+}
+
+TEST("Ausweichsprint: Richtung relativ zur Blickrichtung, ohne sich zu drehen") {
+    // facing +Z, the character's left is +X (the D key moves along -X)
+    const DashRun left = dash({1, 0});
+    CHECK_NEAR(left.local.x, -1.0f, 1e-4);
+    CHECK_NEAR(left.local.y, 0.0f, 1e-4);
+    CHECK(left.moved.x > 3.0f && std::abs(left.moved.y) < 0.5f);
+    CHECK_NEAR(left.yaw1, left.yaw0, 1e-4);  // facing kept: a strafe dash
+    const DashRun right = dash({-1, 0});
+    CHECK_NEAR(right.local.x, 1.0f, 1e-4);
+    CHECK(right.moved.x < -3.0f);
+    // no input: a back dash, still facing forward
+    const DashRun back = dash({0, 0});
+    CHECK_NEAR(back.local.y, -1.0f, 1e-4);
+    CHECK(back.moved.y < -3.0f);
+    CHECK_NEAR(back.yaw1, back.yaw0, 1e-4);
+    // sprinting without a target: turns into a forward dash
+    const DashRun sprint = dash({1, 0}, true);
+    CHECK_NEAR(sprint.local.y, 1.0f, 1e-4);
+    CHECK(std::abs(angleDiffTest(sprint.yaw1, std::atan2(1.0f, 0.0f))) < 0.05f);
+}
+
+TEST("Ausweichsprint: Unverwundbar waehrend des Stosses, Kosten unveraendert, Angriff aus dem Ende") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    CHECK(f.sim->actors().size() > 1);
+    game::Actor& p = f.sim->player();
+    auto& e = f.sim->actors()[1];
+    // a sword swing in its damage window from an enemy kept right in front of the player
+    auto swing = [&](game::PlayerInput in) {
+        for (int i = 0; i < 2; ++i) {
+            e.anim.pos = p.anim.pos + Vec3{std::sin(p.anim.yaw), 0, std::cos(p.anim.yaw)} * 1.2f;
+            e.anim.yaw = p.anim.yaw + PI;
+            if (i == 0) {
+                e.anim.action = game::Action::Attack1;
+                e.anim.actionTime = 0.19f;
+                e.hitThisSwing.clear();
+                e.heavySwing = false;
+            }
+            f.sim->update(1.0f / 60, in);
+            in = {};
+        }
+    };
+    game::PlayerInput in;
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Dodge);
+    CHECK_NEAR(p.energy, p.maxEnergy - game::DODGE_ENERGY, 1e-4);
+    CHECK_EQ(game::DODGE_ENERGY, 30.0f);
+    const float hp0 = p.hp;
+    in = {};
+    in.attack = true;  // pressed during the burst: queued
+    swing(in);         // and the blow lands inside the burst: nothing
+    CHECK_NEAR(p.hp, hp0, 1e-6);
+    CHECK(p.anim.action == game::Action::Dodge);
+    for (int i = 0; i < 20 && p.anim.action != game::Action::Attack1; ++i) f.sim->update(1.0f / 60, {});
+    CHECK(p.anim.action == game::Action::Attack1);  // the queued attack swings out of the dash
+    for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
+    in = {};
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Dodge);
+    while (p.anim.actionTime < game::DODGE_BURST + 0.01f && p.anim.action == game::Action::Dodge) f.sim->update(1.0f / 60, {});
+    CHECK(p.anim.action == game::Action::Dodge);  // recovery
+    const float hp1 = p.hp;
+    swing({});  // the recovery is not covered
+    CHECK(p.hp < hp1);
 }

@@ -1,0 +1,382 @@
+// Audio: procedural synthesis, mixer (voices, stealing, panning, limiter), SPSC queue. No device.
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <thread>
+
+#include "engine/audio/ambience.hpp"
+#include "engine/audio/sounds.hpp"
+#include "game/sim/sound_cues.hpp"
+#include "tests/test.hpp"
+
+using namespace mm;
+
+TEST("Audio: Synthese ist deterministisch und endlich") {
+    for (int s = 0; s < int(Sfx::Count); ++s) {
+        const SoundBuffer a = synthesize(Sfx(s), 1, 7), b = synthesize(Sfx(s), 1, 7);
+        CHECK(a.pcm == b.pcm);
+        CHECK(a.pcm.size() > 1000);
+        float peak = 0;
+        double sum = 0;
+        for (float x : a.toFloat()) {
+            CHECK(std::isfinite(x));
+            peak = std::max(peak, std::abs(x));
+            sum += x;
+        }
+        CHECK(peak <= 1.0f && peak > 0.1f);
+        CHECK(std::abs(sum / double(a.pcm.size())) < 0.02);  // no DC offset
+    }
+    CHECK(synthesize(Sfx::HitMetal, 0, 7).pcm != synthesize(Sfx::HitMetal, 1, 7).pcm);  // variations differ
+}
+
+TEST("Audio: Abstand und Panorama monoton, 0/90/180 Grad korrekt") {
+    float l, r;
+    const Vec3 right{1, 0, 0};
+    Mixer::spatialGains({}, right, {0, 0, -10}, 2, 40, l, r);  // in front
+    CHECK_NEAR(l, r, 1e-5);
+    Mixer::spatialGains({}, right, {10, 0, 0}, 2, 40, l, r);  // 90 deg right
+    CHECK(l < 1e-5f && r > 0.1f);
+    Mixer::spatialGains({}, right, {0, 0, 10}, 2, 40, l, r);  // behind
+    CHECK_NEAR(l, r, 1e-5);
+    float last = 10;
+    for (float d = 0.5f; d < 45; d += 0.5f) {
+        Mixer::spatialGains({}, right, {0, 0, -d}, 2, 40, l, r);
+        CHECK(l + r <= last + 1e-6f);
+        last = l + r;
+    }
+    CHECK(last == 0.0f);  // beyond the max distance: silent
+    Mixer::spatialGains({}, right, {0, 0, -1}, 2, 40, l, r);
+    CHECK_NEAR(l * l + r * r, 1.0, 1e-4);  // equal power inside the min radius
+}
+
+TEST("Audio: Stimmenlimit und Verdraengung der leisesten") {
+    SoundBank bank = buildSoundBank(3);
+    Mixer m(&bank);
+    m.setEnabled(true);
+    m.setListener({}, {0, 0, -1}, {0, 1, 0});
+    PlayParams loop;
+    loop.loop = true;
+    for (int i = 0; i < Mixer::VOICES; ++i) m.play(int(Sfx::StepGrass), {0, 0, -30}, loop);  // far and quiet
+    std::vector<float> buf(2 * 64);
+    m.render(buf.data(), 64);
+    CHECK_EQ(m.activeVoices(), Mixer::VOICES);
+    m.play(int(Sfx::HitMetal), {0, 0, -1}, loop);  // close: steals one quiet voice
+    PlayParams faint = loop;
+    faint.gain = 0.001f;
+    m.play(int(Sfx::Kill), {0, 0, -39}, faint);  // quieter than everything: dropped
+    m.render(buf.data(), 64);
+    CHECK_EQ(m.activeVoices(), Mixer::VOICES);
+    int metal = 0, kill = 0;
+    for (int s : m.playingSounds()) metal += s == int(Sfx::HitMetal), kill += s == int(Sfx::Kill);
+    CHECK_EQ(metal, 1);
+    CHECK_EQ(kill, 0);
+}
+
+TEST("Audio: Limiter haelt Spitze unter 1, kein NaN, CPU im Budget") {
+    SoundBank bank = buildSoundBank(5);
+    Mixer m(&bank);
+    m.setEnabled(true);
+    m.setListener({}, {0, 0, -1}, {0, 1, 0});
+    PlayParams loud;
+    loud.loop = true;
+    loud.gain = 4;
+    m.setReverb(0.32f, 0.88f, 0.3f);  // the Undercity's reverb runs too
+    for (int i = 0; i < Mixer::VOICES; ++i) m.play(i % int(Sfx::Count), {float(i % 7) - 3, 0, -1.0f - float(i % 5)}, loud);
+    std::vector<float> buf(2 * Mixer::RATE);
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int k = 0; k < 100; ++k) m.render(buf.data() + size_t(k) * 960, 480);  // 1 s in 10 ms chunks
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    CHECK_EQ(m.activeVoices(), Mixer::VOICES);
+    float peak = 0;
+    for (float x : buf) {
+        CHECK(std::isfinite(x));
+        peak = std::max(peak, std::abs(x));
+    }
+    CHECK(peak <= 1.0f && peak > 0.3f);
+    CHECK(ms < 50);  // 48 voices for 1 s of audio
+}
+
+TEST("Audio: SPSC-Warteschlange unter Nebenlaeufigkeit") {
+    static SpscQueue<int, 256> q;
+    constexpr int N = 200000;
+    long long sum = 0;
+    int got = 0, last = -1;
+    bool ordered = true;
+    std::thread consumer([&] {
+        int v;
+        while (got < N)
+            if (q.pop(v)) {
+                ordered = ordered && v == last + 1;
+                last = v, sum += v, ++got;
+            }
+    });
+    for (int i = 0; i < N; ++i)
+        while (!q.push(i)) std::this_thread::yield();
+    consumer.join();
+    CHECK(ordered);
+    CHECK_EQ(sum, (long long)N * (N - 1) / 2);
+}
+
+TEST("Audio: ohne Geraet stummer No-op") {
+    SoundBank bank = buildSoundBank(9);
+    Mixer m(&bank);  // never enabled: no device / --no-audio
+    for (int i = 0; i < 5000; ++i) CHECK_EQ(m.play(int(Sfx::HitFlesh), {}), 0u);
+    m.setListener({}, {0, 0, -1}, {0, 1, 0});
+    CHECK_EQ(m.droppedCommands(), 0);
+    std::vector<float> buf(2 * 128, 1.0f);
+    m.render(buf.data(), 128);
+    for (float x : buf) CHECK(x == 0.0f);
+}
+
+TEST("Audio: Schritte einmal pro Fusskontakt bei Phase 0 und 0,5") {
+    CHECK_EQ(footfalls(0.40f, 0.45f), 0);
+    CHECK_EQ(footfalls(0.45f, 0.55f), 2);
+    CHECK_EQ(footfalls(0.95f, 0.05f), 1);
+    CHECK_EQ(footfalls(0.3f, 0.3f), 0);
+    // walk 10 strides in small steps: exactly 10 left + 10 right footfalls
+    int left = 0, right = 0;
+    float ph = 0.1f;
+    for (int i = 0; i < 1000; ++i) {
+        const float next = std::fmod(ph + 0.01f, 1.0f);
+        const int f = footfalls(ph, next);
+        left += f & 1, right += (f >> 1) & 1;
+        ph = next;
+    }
+    CHECK_EQ(left, 10);
+    CHECK_EQ(right, 10);
+}
+
+namespace {
+double energy(const std::vector<float>& x, size_t from, size_t to) {
+    double e = 0;
+    for (size_t i = from; i < std::min(to, x.size()); ++i) e += double(x[i]) * double(x[i]);
+    return e;
+}
+}  // namespace
+
+TEST("Audio: Klangbank parallel gebaut = einzeln synthetisiert, Groesse im Rahmen") {
+    const SoundBank bank = buildSoundBank(11);
+    CHECK_EQ(bank.sounds.size(), size_t(Sfx::Count));
+    for (int s = 0; s < int(Sfx::Count); ++s) {
+        CHECK_EQ(bank.sounds[size_t(s)].size(), size_t(sfxVariations(Sfx(s))));
+        CHECK(bank.sounds[size_t(s)][0].pcm == synthesize(Sfx(s), 0, 11).pcm);
+    }
+    CHECK(bank.bytes() < 12u * 1000 * 1000);  // 16-bit mono: ~9 MB
+    CHECK(synthesize(Sfx::LoopCity, 0, 11).pcm != synthesize(Sfx::LoopCity, 0, 12).pcm);  // the seed matters
+}
+
+TEST("Audio: Schleifen sind nahtlos (letzte Probe -> erste wie ein normaler Schritt)") {
+    for (int s = 0; s < int(Sfx::Count); ++s) {
+        if (!sfxLoops(Sfx(s))) continue;
+        for (int v = 0; v < sfxVariations(Sfx(s)); ++v) {
+            const std::vector<float> x = synthesize(Sfx(s), v, 21).toFloat();
+            const size_t n = x.size();
+            CHECK(n > size_t(Mixer::RATE / 2));
+            std::vector<float> d;
+            for (size_t i = 1; i < n; ++i) d.push_back(std::abs(x[i] - x[i - 1]));
+            std::sort(d.begin(), d.end());
+            const float seam = std::abs(x[0] - x[n - 1]);
+            CHECK(seam <= d[size_t(double(d.size()) * 0.999)] + 1e-4f);  // no larger than the 99.9th percentile step
+            if (Sfx(s) != Sfx::GrenadeFuse) {  // beds: the level does not jump at the seam either
+                const size_t w = size_t(Mixer::RATE / 5);
+                const double head = energy(x, 0, w), tail = energy(x, n - w, n);
+                CHECK(head < tail * 2.5 && tail < head * 2.5);
+            }
+        }
+    }
+    // through the mixer: the wrap is as smooth as the buffer itself
+    SoundBank bank;
+    bank.sounds.push_back({synthesize(Sfx::LoopVent, 0, 21)});
+    Mixer m(&bank);
+    m.setEnabled(true);
+    PlayParams p;
+    p.loop = true;
+    p.spatial = false;
+    m.play(0, {}, p);
+    const int n = int(bank.sounds[0][0].size());
+    std::vector<float> out(size_t(n + 4000) * 2);
+    m.render(out.data(), n + 4000);
+    float worst = 0, atWrap = 0;
+    for (int i = 1; i < n + 4000; ++i) {
+        const float step = std::abs(out[size_t(2 * i)] - out[size_t(2 * i - 2)]);
+        worst = std::max(worst, step);
+        if (i == n) atWrap = step;
+    }
+    CHECK(atWrap <= worst);
+    CHECK(energy(out, size_t(2 * n), size_t(2 * n + 4000)) > 0);  // still playing after one period
+}
+
+TEST("Audio: Hall-Impulsantwort klingt ab und bleibt endlich") {
+    Reverb r;
+    CHECK(r.memoryUsed() <= Reverb::MEMORY);
+    r.set(1.0f, 0.88f, 0.3f);  // the Undercity's room
+    r.snap();
+    const int blocks = 6 * Mixer::RATE / 256;
+    std::vector<float> out(size_t(blocks) * 256 * 2, 0.0f);
+    std::vector<float> in(256, 0.0f);
+    for (int b = 0; b < blocks; ++b) {
+        in[0] = b == 0 ? 1.0f : 0.0f;
+        r.process(in.data(), out.data() + size_t(b) * 512, 256);
+    }
+    for (float x : out) CHECK(std::isfinite(x));
+    const size_t half = size_t(Mixer::RATE);  // 0.5 s of stereo samples
+    const double first = energy(out, 0, half), last = energy(out, out.size() - half, out.size());
+    CHECK(first > 1e-6);
+    CHECK(last < first * 1e-4);  // > 40 dB down after 5.5 s
+    double prev = 1e30;
+    for (size_t k = 1; k < 12; ++k) {  // the tail keeps falling (0.5 s windows after the first)
+        const double e = energy(out, k * half, (k + 1) * half);
+        CHECK(e < prev * 1.05);
+        prev = e;
+    }
+    // the largest room still decays (feedback < 1)
+    Reverb big;
+    big.set(1, 1, 0);
+    big.snap();
+    std::vector<float> o2(size_t(Mixer::RATE) * 2 * 20, 0.0f);
+    for (size_t b = 0; b * 256 < o2.size() / 2; ++b) {
+        in[0] = b == 0 ? 1.0f : 0.0f;
+        big.process(in.data(), o2.data() + b * 512, int(std::min<size_t>(256, o2.size() / 2 - b * 256)));
+    }
+    for (float x : o2) CHECK(std::isfinite(x));
+    CHECK(energy(o2, o2.size() - 2 * half, o2.size()) < energy(o2, 0, 2 * half) * 0.1);
+}
+
+TEST("Audio: Hall nur auf Sfx/Ambience, UI bleibt trocken") {
+    SoundBank bank;
+    bank.sounds.push_back({synthesize(Sfx::UiTarget, 0, 3)});
+    Mixer m(&bank);
+    m.setEnabled(true);
+    m.setReverb(0.5f, 0.9f, 0.3f);
+    PlayParams p;
+    p.spatial = false;
+    p.bus = Bus::Ui;
+    m.play(0, {}, p);
+    std::vector<float> out(size_t(Mixer::RATE) * 2);
+    m.render(out.data(), Mixer::RATE);
+    const size_t after = bank.sounds[0][0].size() * 2 + 512;
+    CHECK(energy(out, after, out.size()) == 0.0);  // nothing after the click: no tail
+    p.bus = Bus::Sfx;
+    m.play(0, {}, p);
+    m.render(out.data(), Mixer::RATE);
+    CHECK(energy(out, after, out.size()) > 1e-9);  // the same click on the Sfx bus rings on
+}
+
+TEST("Audio: Atmo-Ueberblendung ueber 2 s mit konstanter Leistung") {
+    BedWeights t = bedTargets(false, 0.0f);
+    CHECK_NEAR(t[0], 1, 1e-6);
+    t = bedTargets(false, 1.0f);
+    CHECK_NEAR(t[1], 1, 1e-6);
+    t = bedTargets(true, 1.0f);
+    CHECK_NEAR(t[2], 1, 1e-6);
+    t = bedTargets(false, 0.5f);
+    CHECK(t[0] > 0.1f && t[1] > 0.1f);
+    CHECK_NEAR(t[0] + t[1], 1, 1e-5);
+
+    BedFader f(2.0f);
+    f.snap(bedTargets(false, 0));
+    const BedWeights under = bedTargets(true, 0);
+    for (int i = 0; i < 10; ++i) f.update(under, 0.1f);  // 1 s: halfway
+    CHECK_NEAR(f.weight(Bed::World), 0.5, 1e-4);
+    CHECK_NEAR(f.weight(Bed::Undercity), 0.5, 1e-4);
+    float prevUnder = 0;
+    for (int i = 0; i < 12; ++i) {
+        const float p = f.gain(Bed::World) * f.gain(Bed::World) + f.gain(Bed::City) * f.gain(Bed::City) +
+                        f.gain(Bed::Undercity) * f.gain(Bed::Undercity);
+        CHECK_NEAR(p, 1.0, 1e-4);  // equal power throughout
+        CHECK(f.gain(Bed::Undercity) >= prevUnder);
+        prevUnder = f.gain(Bed::Undercity);
+        f.update(under, 0.1f);
+    }
+    CHECK_NEAR(f.weight(Bed::Undercity), 1, 1e-6);  // done after 2 s
+    CHECK_NEAR(f.gain(Bed::World), 0, 1e-6);
+    // reverb by place: dry outside, light in the streets, wet below
+    const ReverbSetting out = environmentReverb(bedTargets(false, 0)), city = environmentReverb(bedTargets(false, 1)),
+                        cave = environmentReverb(bedTargets(true, 0));
+    CHECK(out.wet == 0.0f);
+    CHECK(city.wet > 0 && cave.wet > city.wet * 2 && cave.room > city.room);
+}
+
+TEST("Audio: Dampfventil-Pool startet/stoppt nach Abstand, hoechstens 4 Stimmen") {
+    std::vector<Vec3> vents;
+    for (int i = 0; i < 40; ++i) vents.push_back({float(i) * 5, 0, 0});
+    LoopPool pool;
+    int starts = 0, stops = 0;
+    uint32_t next = 1;
+    auto start = [&](int) { ++starts; return next++; };
+    auto stop = [&](uint32_t) { ++stops; };
+    pool.update({0, 0, 0}, vents, 0, start, stop);
+    CHECK_EQ(pool.active(), 4);  // 0, 5, 10, 15 m
+    for (const auto& s : pool.slots()) CHECK(vents[size_t(s.index)].x <= 16);
+    for (float x = 0; x <= 100; x += 0.5f) {  // walk along the row
+        pool.update({x, 0, 0}, vents, 0, start, stop);
+        CHECK(pool.active() <= LoopPool::VOICES);
+        for (const auto& s : pool.slots())
+            if (s.index >= 0) CHECK(std::abs(vents[size_t(s.index)].x - x) <= pool.stopDist + 0.5f);
+    }
+    CHECK_EQ(starts - stops, pool.active());
+    CHECK(starts < 60);  // no thrashing: about one start per vent passed
+    pool.update({1000, 0, 0}, vents, 0, start, stop);
+    CHECK_EQ(pool.active(), 0);
+    pool.update({0, 0, 0}, vents, 0, start, stop);
+    pool.update({0, 0, 0}, {vents[0]}, 1, start, stop);  // another list (into the Undercity): all restart
+    CHECK_EQ(pool.active(), 1);
+    CHECK_EQ(starts - stops, 1);
+}
+
+TEST("Audio: jede Klassenfaehigkeit hat ihren Klang, Telegraphen-Start/-Ende") {
+    for (int c = 0; c < int(game::ClassId::Count); ++c)
+        for (int k = 0; k < game::SKILL_SLOTS; ++k) {
+            Sfx s;
+            CHECK(game::skillEventSound(game::ClassId(c), k, s));
+            CHECK(s >= Sfx::SkTaunt && s <= Sfx::SkBackJump);
+        }
+    Sfx s;
+    CHECK(!game::skillEventSound(game::ClassId::Klinge, -1, s));
+    CHECK(!game::skillEventSound(game::ClassId::Klinge, game::SKILL_SLOTS, s));
+    CHECK(game::skillSound(game::SkillEffect::Shot) != game::skillSound(game::SkillEffect::Vent));
+
+    game::TelegraphWatch w;
+    std::vector<game::Telegraph> tg(2);
+    tg[0].owner = 1, tg[0].center = {1, 2}, tg[0].from = game::Faction::Player;
+    tg[1].owner = 2, tg[1].center = {5, 5};
+    int started = 0, ended = 0, blasts = 0;
+    auto onStart = [&](const game::Telegraph& t) -> uint32_t { return uint32_t(++started * 10 + t.owner); };
+    auto onEnd = [&](const game::TelegraphWatch::Item& it) {
+        ++ended;
+        if (it.from == game::Faction::Player) blasts += it.voice == 11;
+    };
+    w.update(tg, onStart, onEnd);
+    w.update(tg, onStart, onEnd);  // unchanged: nothing new
+    CHECK_EQ(started, 2);
+    CHECK_EQ(ended, 0);
+    tg[1].time = 0.5f;  // winding up does not make it a new one
+    tg.erase(tg.begin());  // the grenade goes off
+    w.update(tg, onStart, onEnd);
+    CHECK_EQ(started, 2);
+    CHECK_EQ(ended, 1);
+    CHECK_EQ(blasts, 1);
+    tg.clear();
+    w.update(tg, onStart, onEnd);
+    CHECK_EQ(ended, 2);
+    CHECK_EQ(w.size(), size_t(0));
+}
+
+TEST("Audio: ausgeblendete Atmo-Schicht wird nie verdraengt") {
+    SoundBank bank = buildSoundBank(3);
+    Mixer m(&bank);
+    m.setEnabled(true);
+    m.setListener({}, {0, 0, -1}, {0, 1, 0});
+    PlayParams bed;
+    bed.loop = true, bed.spatial = false, bed.gain = 0, bed.bus = Bus::Ambience, bed.priority = NEVER_STEAL;
+    m.play(int(Sfx::LoopUndercity), {}, bed);
+    PlayParams loud;
+    loud.loop = true;
+    for (int i = 0; i < Mixer::VOICES + 10; ++i) m.play(int(Sfx::HitMetal), {0, 0, -1}, loud);
+    std::vector<float> buf(2 * 64);
+    m.render(buf.data(), 64);
+    int beds = 0;
+    for (int s : m.playingSounds()) beds += s == int(Sfx::LoopUndercity);
+    CHECK_EQ(beds, 1);
+    CHECK_EQ(m.activeVoices(), Mixer::VOICES);
+}

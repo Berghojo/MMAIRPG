@@ -76,8 +76,15 @@ struct Npc {
     std::vector<mm::Vec2> path;
     int pathIndex = 0;
     bool wantPath = false;
-    float stuck = 0, repath = 0;
     float side = 1;         // handedness for detours
+    // unstick escalation (see NpcSim::move): `stuck` counts seconds without progress towards the current
+    // waypoint; stages: 1 sidestep, 2 other side, 3 repath, 4 new destination, 5 nudge without avoidance
+    float stuck = 0;
+    float stuckDist = 0;    // distance to the waypoint when the current no-progress spell began
+    int stuckIndex = -1;    // waypoint index of that spell (-1: not moving)
+    uint8_t unstick = 0;    // escalation stage reached in this spell
+    bool giveUp = false;    // move() asks the serial phase for a new destination
+    float ghost = 0;        // seconds left of walking without local avoidance (last-resort nudge)
     // perception
     mm::Vec2 threat;
     float threatAge = 1e9f; // seconds since the last threat was perceived
@@ -237,6 +244,11 @@ private:
     uint32_t roll(const Npc& n, uint32_t salt) const;
     bool inside(NpcActivity a, NpcRole r) const;
     mm::Vec2 plazaPoint(uint32_t h) const;  // a free point on the market square
+    /** `goal` if an NPC can stand there, else the first free point on the way to `anchor` (a nav node). */
+    mm::Vec2 clearGoal(mm::Vec2 goal, mm::Vec2 anchor) const;
+    /** No building or wall within the walking margin on the first `maxLen` metres from a towards b. */
+    bool clearLine(mm::Vec2 a, mm::Vec2 b, float maxLen) const;
+    void releaseSeat(Npc& n);
 
     NavGraph nav_;
     uint32_t seed_;
@@ -252,7 +264,7 @@ private:
     mm::Vec2 plazaLo_{1e9f, 1e9f}, plazaHi_{-1e9f, -1e9f};
     std::vector<mm::Vec2> positions_;        // snapshot for the spatial hash
     std::vector<mm::Vec2> velocities_;
-    std::vector<int> scratchDue_;
+    std::vector<int> scratchDue_, scratchNodes_;
     SpatialHash hash_;
     std::vector<std::vector<mm::Collider>> statics_;  // per NPC, near tier only (refreshed serially)
     std::vector<mm::Vec2> staticsAt_;

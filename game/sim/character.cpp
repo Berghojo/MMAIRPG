@@ -54,7 +54,7 @@ float actionDuration(Action a) {
         case Action::Attack1: return 0.62f;
         case Action::Attack2: return 0.62f;
         case Action::Attack3: return 0.9f;
-        case Action::Dodge: return 0.62f;
+        case Action::Dodge: return 0.28f;  // = DODGE_TIME (world_sim.hpp): 0.2 s burst + recovery
         case Action::Hit: return 0.38f;
         case Action::Death: return 1.2f;
         case Action::Cast: return 0.42f;
@@ -133,9 +133,9 @@ struct Dash {
     float fwd = 0, back = 0, left = 0, right = 0;
     Vec2 dir{0, 1};  // rig space: x left, y forward
 };
-Dash dashOf(const CharacterState& s) {
+Dash dashOf(Vec2 dodgeDir) {
     Dash d;
-    Vec2 v{-s.dodgeDir.x, s.dodgeDir.y};  // the sim's local frame has x to the right
+    Vec2 v{-dodgeDir.x, dodgeDir.y};  // the sim's local frame has x to the right
     const float len = length(v);
     v = len > 1e-3f ? v * (1.0f / len) : Vec2{0, 1};
     d.dir = v;
@@ -148,7 +148,31 @@ Dash dashOf(const CharacterState& s) {
 float dashBurst(float t, Species sp) {
     // automatons: a stiff piston shove (linear, instant); others: an eased explosive start
     const Ease e = sp == Species::Automaton ? Ease::Linear : Ease::Out;
-    return track(t, {{0, 0}, {DODGE_PUSH_OFF, 1, e}, {0.5f, 1}, {0.88f, 0}});
+    return track(t, {{0, 0}, {DODGE_PUSH_OFF + 0.03f, 1, e}, {0.6f, 1}, {1, 0}});
+}
+/** Leg / pelvis weight of the dash over normalised time (DODGE_TIME: burst to ~0.7, then the recovery). */
+float dashLegEnvelope(float t) { return track(t, {{0, 0}, {0.18f, 1}, {0.6f, 1}, {1, 0}}); }
+/** Dash pose of the feet at normalised dash time t: the lead foot (on the side of the dash; forward: left, back:
+ * right, so the legs never cross) steps out, the trailing foot pushes off behind and leaves the ground. */
+struct DashFeet {
+    Vec4 foot[2];  // x, z (rig space, m), lift (m), sole pitch (rad)
+    float support[2];
+    Vec2 lean;  // x roll (+ = towards +X), y pitch (+ = forward)
+};
+DashFeet dashFeet(Vec2 dodgeDir, float t, float H, Species sp) {
+    const Dash dash = dashOf(dodgeDir);
+    DashFeet o;
+    for (int side = 0; side < 2; ++side) {
+        const float sideSign = side == 0 ? 1.0f : -1.0f, lat = dash.dir.x;
+        const bool lead = std::abs(lat) > 0.3f ? (lat > 0) == (side == 0) : (dash.dir.y >= 0) == (side == 0);
+        const float spread = (lead ? 0.3f : -(0.42f - 0.17f * std::abs(lat))) * (1.0f + 0.1f * H);  // sideways: shorter trail
+        o.foot[side] = {sideSign * (0.14f + 0.04f * H) + dash.dir.x * spread, dash.dir.y * spread,
+                        lead ? 0.0f : 0.12f * bump(0.08f, 0.25f, 0.55f, 0.8f, t), lead ? -0.05f : 0.5f * smooth(0.05f, 0.2f, t)};
+        o.support[side] = lead ? 1.0f : 1.0f - smooth(0.12f, 0.25f, t) * (1.0f - smooth(0.55f, 0.8f, t));
+    }
+    const float lean = (1.0f + 0.4f * H) * (sp == Species::Automaton ? 0.7f : 1.0f);  // heavy: further; automaton: stiff
+    o.lean = {0.22f * (dash.left - dash.right) * lean, (0.28f * dash.fwd - 0.18f * dash.back) * lean};
+    return o;
 }
 /** Swing weight: the attack layer blends in and out over 0.08 s (a combo passes the guard between swings). */
 float swingWeight(const CharacterState& s) {
@@ -243,7 +267,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.03f}, {k.hit, -0.16f - 0.12f * H, Ease::Out}, {k.follow, -0.1f - 0.1f * H}, {1, 0}});
             break;
         case Action::Dodge: {  // directional dash: forward lunge, back hop, side push (blended by dodgeDir)
-            const Dash dd = dashOf(s);
+            const Dash dd = dashOf(s.dodgeDir);
             const float b = dashBurst(t, s.species), lean = 1.0f + 0.4f * H;
             const float side = dd.left - dd.right;  // + = dashing left
             auto to = [&](UpperParam i, float v) { u[size_t(i)] = lerpf(u[size_t(i)], v, b); };
@@ -333,6 +357,11 @@ void stepAnimation(CharacterState& s, float dt) {
         d.stride = actorStanceTravel(g.speed, heavyInHand(s)) * g.plantK;
         d.gaitSpeed = g.speed;
         d.gaitDir = g.dir;
+        d.dashDir = s.dodgeDir;
+        const DashFeet df = dashFeet(d.dashDir, 0.0f, weaponAnimProfile(s.weapon).heaviness, s.species);
+        d.dashFoot = {df.foot[0], df.foot[1]};
+        d.dashSupport = {df.support[0], df.support[1]};
+        d.dashLean = df.lean;
     }
     if (dt <= 0) return;
     // limbs overshoot a little; automatons move like servos (no overshoot), ratfolk snap quicker
@@ -358,6 +387,26 @@ void stepAnimation(CharacterState& s, float dt) {
     spring(d.land, d.landVel, 0.0f, 15.0f, 0.55f, dt);
     d.land = std::max(d.land, -0.28f);
     // stride: eases in on start-up and out on stops; equals the shared stride relation at a steady speed (no sliding)
+    // dash: its leg weight springs (a dash cut by an attack or a new dash blends out instead of popping)
+    if (s.action == Action::Dodge) {
+        const float dur = actionDuration(s.action);
+        d.dashT = std::clamp(s.actionTime / dur, 0.0f, 1.0f);
+        d.dashDir = s.dodgeDir;
+    }
+    spring(d.dashW, d.dashWVel, s.action == Action::Dodge ? dashLegEnvelope(d.dashT) : 0.0f, 45.0f, 1.0f, dt);
+    d.dashW = std::clamp(d.dashW, 0.0f, 1.0f);
+    {
+        const DashFeet df = dashFeet(d.dashDir, d.dashT, weaponAnimProfile(s.weapon).heaviness, s.species);
+        for (size_t i = 0; i < 2; ++i) {
+            spring(d.dashFoot[i].x, d.dashFootVel[i].x, df.foot[i].x, 40.0f, 1.0f, dt);
+            spring(d.dashFoot[i].y, d.dashFootVel[i].y, df.foot[i].y, 40.0f, 1.0f, dt);
+            spring(d.dashFoot[i].z, d.dashFootVel[i].z, df.foot[i].z, 40.0f, 1.0f, dt);
+            spring(d.dashFoot[i].w, d.dashFootVel[i].w, df.foot[i].w, 40.0f, 1.0f, dt);
+            d.dashSupport[i] += (df.support[i] - d.dashSupport[i]) * (1.0f - std::exp(-dt * 30.0f));
+        }
+        spring(d.dashLean.x, d.dashLeanVel.x, df.lean.x, 30.0f, 1.0f, dt);
+        spring(d.dashLean.y, d.dashLeanVel.y, df.lean.y, 30.0f, 1.0f, dt);
+    }
     if (s.action != Action::Dodge) {  // the dash has its own legs: gait speed and stride hold and resume after it
         const float k = 1.0f - std::exp(-dt * 12.0f);
         d.gaitSpeed += (length(s.velocity) - d.gaitSpeed) * k;
@@ -445,12 +494,17 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float sw = swingWeight(s);
     const SwingKeys keys = swingKeys(s.action, H);
     const float airW = d.init ? d.airW : (g.jump ? 1.0f : 0.0f);
-    const bool dodging = s.action == Action::Dodge;
-    const float dashLegW = dodging ? track(t, {{0, 0}, {0.12f, 1}, {0.6f, 1}, {0.95f, 0}}) : 0.0f;
+    const bool dodgeNow = s.action == Action::Dodge;
+    const float dashLegW = d.init ? d.dashW : (dodgeNow ? dashLegEnvelope(t) : 0.0f);
+    const bool dodging = dashLegW > 1e-4f;
+    const float dt0 = d.init ? d.dashT : t;  // dash time (held while the dash blends out)
     // the gait (hip swing, bob, stride) fades out under the dash: it has its own legs and torso
     const float speed = g.speed, moveK = g.moveK * (1.0f - dashLegW), runK = g.runK, ph = g.ph;
-    const Dash dash = dodging ? dashOf(s) : Dash{};
-    const float dashB = dodging ? dashBurst(t, s.species) : 0.0f;
+    DashFeet dfeet = dashFeet(s.dodgeDir, dt0, H, s.species);
+    if (d.init) {
+        for (size_t i = 0; i < 2; ++i) dfeet.foot[i] = d.dashFoot[i], dfeet.support[i] = d.dashSupport[i];
+        dfeet.lean = d.dashLean;
+    }
     const float deathW = s.action == Action::Death ? smooth(0.0f, 0.15f, t) : 0.0f;
     const float lookW = d.init ? d.look : std::clamp(s.lookW, 0.0f, 1.0f);
 
@@ -529,18 +583,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         float lx = sideSign * (0.11f + 0.04f * heavyHeld) + dir.x * f + id.footSide[side];
         float lz = dir.y * f + id.footFwd[side] + (side == 0 ? stepK * (0.2f + 0.12f * H) : -stepK * 0.04f);
         up += id.footLift[side] + (side == 0 ? stepLift : 0.0f);
-        if (dashLegW > 0) {
-            // lead foot: the one on the side of the dash (forward: left, back: right), so the legs never cross;
-            // the trailing foot pushes off, extends behind the dash and lifts its heel / leaves the ground
-            const float lat = dash.dir.x;
-            const bool lead = std::abs(lat) > 0.3f ? (lat > 0) == (side == 0) : (dash.dir.y >= 0) == (side == 0);
-            const float spread = lead ? 0.3f : -(0.42f - 0.17f * std::abs(lat));  // sideways: a shorter trail
-            const float low = 1.0f + 0.1f * H;
-            const float dx = sideSign * (0.14f + 0.04f * H) + dash.dir.x * spread * low, dz = dash.dir.y * spread * low;
-            const float trailUp = lead ? 0.0f : 0.12f * bump(0.05f, 0.18f, 0.42f, 0.62f, t);
-            lx = lerpf(lx, dx, dashLegW), lz = lerpf(lz, dz, dashLegW), up = lerpf(up, trailUp, dashLegW);
-            pitch = lerpf(pitch, lead ? -0.05f : 0.5f * smooth(0.04f, 0.15f, t), dashLegW);
-            support[side] = lerpf(support[side], lead ? 1.0f : 1.0f - smooth(0.1f, 0.2f, t) * (1.0f - smooth(0.45f, 0.62f, t)), dashLegW);
+        if (dashLegW > 0) {  // the dash feet (springed in stepAnimation)
+            const Vec4& df = dfeet.foot[size_t(side)];
+            lx = lerpf(lx, df.x, dashLegW), lz = lerpf(lz, df.y, dashLegW), up = lerpf(up, df.z, dashLegW);
+            pitch = lerpf(pitch, df.w, dashLegW);
+            support[side] = lerpf(support[side], dfeet.support[side], dashLegW);
         }
         const float wx = s.pos.x + (lx * cy + lz * sy) * scale, wz = s.pos.z + (-lx * sy + lz * cy) * scale;
         // terrain relative to the root, soft-limited: on a cliff edge the foot stays near the body's level instead of
@@ -581,9 +628,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     float pelvisYaw = -std::cos(ph) * hipYawA + (chestYaw - drawYaw) * follow;
     float rootPitch = leanY * 0.25f, rootRoll = 0.05f * (1.0f - 0.5f * runK) * stanceSway - leanX * 0.5f + id.hipRoll;
     if (dodging) {  // the whole body leans into the dash (heavy weapons: further, the weapon drags)
-        const float lean = dashB * (1.0f + 0.4f * H) * (s.species == Species::Automaton ? 0.7f : 1.0f);
-        rootPitch += lean * (0.28f * dash.fwd - 0.18f * dash.back);
-        rootRoll -= lean * 0.22f * (dash.left - dash.right);
+        rootPitch += dashLegW * dfeet.lean.y;
+        rootRoll -= dashLegW * dfeet.lean.x;
     } else if (s.action == Action::Death) {
         rootPitch = -smooth(0.0f, 0.7f, t) * (PI / 2 - 0.08f);
         rootRoll = smooth(0.2f, 0.8f, t) * 0.15f;
@@ -610,8 +656,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
 
     if (dodging) {  // push-off dip, low silhouette through the burst (ratfolk scurry lower)
         const float low = 0.1f + 0.04f * H + (s.species == Species::Ratfolk ? 0.06f : 0.0f);
-        const float sink = track(t, {{0, 0}, {0.14f, 1}, {0.5f, 1}, {0.88f, 0}});  // smoother than the arms: no hop
-        pelvisDrop -= sink * low + 0.04f * bump(0.0f, 0.06f, 0.09f, 0.2f, t);
+        pelvisDrop -= dashLegW * low + 0.04f * bump(0.0f, 0.08f, 0.12f, 0.28f, dt0) * dashLegW;
     } else if (s.action == Action::Death) pelvisDrop -= smooth(0.0f, 0.7f, t) * 0.75f;
 
     // head: steady against the torso swing, looks at the nearest foe within limits, otherwise glances around

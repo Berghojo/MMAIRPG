@@ -10,6 +10,7 @@
 #include "game/sim/anim_layers.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc_anim.hpp"
+#include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -256,10 +257,12 @@ TEST("Idle-Ebene: stetig in der Zeit, Spezies verschieden, Menge nicht im Gleich
 }
 
 namespace {
-/** Dash like the sim: a burst of ~4 m in 0.3 s with ease-out along dodgeDir (local: x right, y forward), facing kept. */
+/** Dash like WorldSim: DODGE_DIST in the DODGE_BURST, speed falling linearly from the peak to DODGE_END_SPEED along
+ * dodgeDir (local: x right, y forward), facing kept; afterwards (recovery) the movement input takes over again. */
 Vec2 dashVelocity(const game::CharacterState& s) {
-    const float tau = std::min(s.actionTime / 0.3f, 1.0f);
-    const float v = (2.0f * 4.0f / 0.3f) * (1.0f - tau);
+    const float tau = std::min(s.actionTime / game::DODGE_BURST, 1.0f);
+    const float peak = 2.0f * game::DODGE_DIST / game::DODGE_BURST - game::DODGE_END_SPEED;
+    const float v = peak + (game::DODGE_END_SPEED - peak) * tau;
     const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
     // local right = -X of the facing frame (world: (-cos yaw, sin yaw)), forward = (sin yaw, cos yaw)
     const Vec2 right{-cy, sy}, fwd{sy, cy};
@@ -314,7 +317,7 @@ void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, floa
             }
         }
         const Vec2 want{std::sin(s.yaw) * target, std::cos(s.yaw) * target};
-        if (s.action == game::Action::Dodge) s.velocity = dashVelocity(s);
+        if (s.action == game::Action::Dodge && s.actionTime < game::DODGE_BURST) s.velocity = dashVelocity(s);
         else s.velocity = s.velocity + (want - s.velocity) * (1.0f - std::exp(-dt * 10.0f));
         s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
         const float speed = length(s.velocity);
@@ -370,6 +373,7 @@ TEST("Animation: keine Spruenge bei Zustandswechseln (Lauf, Combo, Rolle, Sprung
 }
 
 TEST("Ausweichen: Sprint in acht Richtungen stetig, Uebergang in Lauf und Angriff, Richtung sichtbar") {
+    CHECK_EQ(game::actionDuration(game::Action::Dodge), game::DODGE_TIME);  // the pose spans the whole sim dash
     AnimWorld w;
     const game::HumanoidAnimator anim;
     const auto& rig = game::humanoidRig();
@@ -390,18 +394,22 @@ TEST("Ausweichen: Sprint in acht Richtungen stetig, Uebergang in Lauf und Angrif
                 mm::Pose prev, pose;
                 Mat4 root;
                 float worstR = 0, worstO = 0;
+                int dashes = 0;
                 const float dt = 1.0f / 960;
                 for (int i = 0; i < 960 * 2; ++i) {
                     const float T = float(i) * dt;
-                    if (i == 480) s.action = game::Action::Dodge, s.actionTime = 0, s.dodgeDir = dirs[di];
+                    // dash, a second dash out of its recovery (other direction), then a swing out of that recovery
+                    if (i == 480) s.action = game::Action::Dodge, s.actionTime = 0, s.dodgeDir = dirs[di], dashes = 1;
                     if (s.action != game::Action::None) {
                         s.actionTime += dt;
-                        if (s.actionTime >= game::actionDuration(s.action)) {  // straight into a swing (Angriff)
-                            s.action = s.action == game::Action::Dodge ? game::Action::Attack1 : game::Action::None;
-                            s.actionTime = 0;
+                        if (s.action == game::Action::Dodge && s.actionTime >= game::DODGE_BURST + 0.02f) {
+                            if (dashes == 1) s.actionTime = 0, s.dodgeDir = dirs[(di + 3) % 8], dashes = 2;
+                            else s.action = game::Action::Attack1, s.actionTime = 0;
+                        } else if (s.actionTime >= game::actionDuration(s.action)) {
+                            s.action = game::Action::None, s.actionTime = 0;
                         }
                     }
-                    if (s.action == game::Action::Dodge) s.velocity = dashVelocity(s);
+                    if (s.action == game::Action::Dodge && s.actionTime < game::DODGE_BURST) s.velocity = dashVelocity(s);
                     else s.velocity = s.velocity + (Vec2{0, 4.2f} - s.velocity) * (1.0f - std::exp(-dt * 14.0f));
                     s.pos.x += s.velocity.x * dt, s.pos.z += s.velocity.y * dt;
                     s.pos.y = w.ground.height(s.pos.x, s.pos.z);
@@ -423,7 +431,7 @@ TEST("Ausweichen: Sprint in acht Richtungen stetig, Uebergang in Lauf und Angrif
                         }
                     }
                     if (di < 4 && sp == game::Species::Human && wpn == 1 && s.action == game::Action::Dodge &&
-                        s.actionTime < 0.3f * game::actionDuration(game::Action::Dodge))
+                        dashes == 1 && s.actionTime < 0.35f * game::DODGE_TIME)
                         burst[di] = pose;
                     std::swap(prev, pose);
                 }
