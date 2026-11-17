@@ -57,7 +57,23 @@ void WorldSim::spawnGroup() {
     const Actor& p = actors_[0];
     for (int tries = 0; tries < 20; ++tries) {
         const float a = float(rng_.range(0, 2 * PI)), d = float(rng_.range(28, 70));
-        const Vec2 c = findSpawn(p.anim.pos.x + std::cos(a) * d, p.anim.pos.z + std::sin(a) * d);
+        Vec2 c = findSpawn(p.anim.pos.x + std::cos(a) * d, p.anim.pos.z + std::sin(a) * d);
+        // ---- NPC: calm city - no groups in the district or within CITY_CALM_MARGIN of its wall; a site
+        // inside is pushed out along the ray from the city centre (hostiles still roam the wilderness)
+        if (city_) {
+            const float m = CITY_CALM_MARGIN + 6.0f;  // + the members' scatter
+            if (city_->bounds.contains(c.x, c.y, -m)) {
+                const Vec2 ctr = city_->bounds.center();
+                Vec2 dir = c - ctr;
+                dir = length(dir) > 1.0f ? normalize(dir) : Vec2{std::cos(a), std::sin(a)};
+                const float hx = city_->bounds.width() * 0.5f + m, hz = city_->bounds.depth() * 0.5f + m;
+                const float t = std::min(std::abs(dir.x) > 1e-4f ? hx / std::abs(dir.x) : 1e9f, std::abs(dir.y) > 1e-4f ? hz / std::abs(dir.y) : 1e9f);
+                const float out = t + 4.0f + float(rng_.range(0, 50));
+                c = findSpawn(ctr.x + dir.x * out, ctr.y + dir.y * out);
+            }
+            if (city_->bounds.contains(c.x, c.y, -m)) continue;
+        }
+        // ---- /NPC
         if (length(Vec2{c.x - p.anim.pos.x, c.y - p.anim.pos.z}) < 20) continue;
         const int n = rng_.intRange(2, 3);
         for (int i = 0; i < n; ++i) {
