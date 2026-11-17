@@ -32,11 +32,22 @@ enum ItemId : uint8_t {
     // Waffe, Nebenhand
     IT_SABRE, IT_CLEAVER, IT_HAMMER, IT_LANTERN_STAFF, IT_RIOT_SHIELD, IT_OFF_CLEAVER,
     IT_RIFLE,  // Waffe (appended: ids are stable)
+    // class looks (concept art docs/concept/classes_all.png), appended
+    IT_DOME_HELM, IT_WIDE_HAT,                          // Kopf
+    IT_PLATED_HORN, IT_FIELD_COAT, IT_LEATHER_ARMOUR, IT_DUSTER,  // Oberteil
+    IT_LEATHER_TROUSERS, IT_LEATHER_LEGGINGS,           // Hose
+    IT_TOWER_SHIELD,                                    // Nebenhand
     ITEM_COUNT
 };
 
-/** Oberteil variant bits: gloves are part of a top (Handwear is no slot), the scarf is a neck variant. */
-enum TopVariant : uint8_t { TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4 };
+/** Oberteil variant bits: gloves are part of a top (Handwear is no slot), the scarf is a neck variant; the rest are
+ * the accessories a top carries: armband with a red cross (left arm), sash with trailing ends, bandolier harness,
+ * medical kit at the right hip, signal horn at the right hip. */
+enum TopVariant : uint8_t {
+    TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128
+};
+/** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free. */
+enum LegVariant : uint8_t { LV_LEATHER = 1 };
 
 /** Stat modifiers of an item; multipliers multiply, the rest adds (same meaning as AugmentStats). */
 struct ItemStats {

@@ -70,6 +70,16 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_RIOT_SHIELD,   EQ_OFFHAND, "SCHUTZSCHILD", P(Offhand::RiotShield),  0, METAL,   -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
     {IT_OFF_CLEAVER,   EQ_OFFHAND, "HACKMESSER",   P(Offhand::Cleaver),     0, METAL,   -1, {.damage = 1.03f}, ALL, ANY_CLASS},
     {IT_RIFLE,         EQ_WEAPON,  "DAMPFGEWEHR",  P(Weapon::Rifle),        0, METAL,   -1, {.damage = 1.06f, .attackSpeed = 0.95f}, ALL, ANY_CLASS},
+    // ---- class looks (appended)
+    {IT_DOME_HELM, EQ_HEAD, "KESSELHELM", P(Headwear::DomeHelm), 0, METAL,   -1, {.armor = 10, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
+    {IT_WIDE_HAT,  EQ_HEAD, "SCHLAPPHUT", P(Headwear::WideHat),  0, LEATHER, -1, {.armor = 1, .crit = 0.03f}, H | R, ANY_CLASS},
+    {IT_PLATED_HORN,    EQ_TOP, "PANZERROCK MIT SIGNALHORN", P(Torso::Plated), TV_GAUNTLETS | TV_HORN, METAL, -1, {.armor = 16, .maxHp = 10, .moveSpeed = 0.95f}, ALL, ANY_CLASS},
+    {IT_FIELD_COAT,     EQ_TOP, "FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_SASH | TV_MEDKIT, CLOTH, -1, {.armor = 5, .staminaRegen = 1.05f}, H | R, ANY_CLASS},
+    {IT_LEATHER_ARMOUR, EQ_TOP, "LEDERHARNISCH",   P(Torso::LeatherArmour), TV_GAUNTLETS | TV_SCARF | TV_SASH, LEATHER, -1, {.armor = 8, .crit = 0.02f}, H | R, ANY_CLASS},
+    {IT_DUSTER,         EQ_TOP, "STAUBMANTEL",     P(Torso::Duster), TV_GLOVES | TV_HARNESS, CLOTH, -1, {.armor = 5, .crit = 0.02f}, ALL, ANY_CLASS},
+    {IT_LEATHER_TROUSERS, EQ_TROUSERS, "LEDERHOSE",      P(Legwear::Trousers), LV_LEATHER, LEATHER, -1, {.armor = 2}, ALL, ANY_CLASS},
+    {IT_LEATHER_LEGGINGS, EQ_TROUSERS, "LEDERLEGGINGS",  P(Legwear::Leggings), LV_LEATHER, LEATHER, -1, {.armor = 1, .moveSpeed = 1.02f}, H | R, ANY_CLASS},
+    {IT_TOWER_SHIELD, EQ_OFFHAND, "TURMSCHILD", P(Offhand::TowerShield), 0, METAL, -1, {.armor = 10, .moveSpeed = 0.96f}, ALL, ANY_CLASS},
 };
 // clang-format on
 

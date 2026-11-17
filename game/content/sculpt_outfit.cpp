@@ -278,6 +278,9 @@ struct Outfit {
     // ---- hard-surface armour: lofted plates with a stand-off over what they cover, real thickness, rigid binding
     static constexpr float PLATE_T = 0.004f;  // half thickness (shell): 8 mm, reads as plate at game distance
     float Y(int bone) const { return S.P(bone, {0, 0, 0}).y; }
+    /** World z of a bone: frontZ/outerZ give world depths, torso shapes take bone-local ones (the axes are aligned, the
+     * MakeHuman body's origin is not at z = 0). */
+    float Z(int bone) const { return S.P(bone, {0, 0, 0}).z; }
     /** Shape at a bind-pose point: an ellipsoid (rivet, boss) or a flat cylinder between two world points. */
     Shape wEll(int bone, Vec3 c, Vec3 rad) const {
         Shape e = S.ell(bone, {}, rad);
@@ -452,7 +455,7 @@ struct Outfit {
         const int l = S.layer(slot, 0.0025f);
         for (int i = 0; i < count; ++i) {
             const float y = count > 1 ? y0 + (y1 - y0) * float(i) / float(count - 1) : y0;
-            const float z = S.frontZ(on, S.P(r.chest, {x, y, 0}));
+            const float z = S.frontZ(on, S.P(r.chest, {x, y, 0})) - Z(r.chest);
             S.add(l, S.ell(r.chest, {x, y, z + 0.001f}, {0.0065f, 0.0065f, 0.0035f}));
         }
     }
@@ -512,7 +515,7 @@ struct Outfit {
         const int straps = S.layer(LEATHER, 0.006f);
         for (float sx : {1.0f, -1.0f}) {
             const Vec3 front = S.P(r.chest, {sx * 0.08f, 0.0f, 0});
-            const float zf = S.outerZ(front, 1);
+            const float zf = S.outerZ(front, 1) - Z(r.chest);
             S.add(straps, S.cone(r.chest, {sx * 0.07f, 0.12f, zb - 0.01f}, r.chest, {sx * 0.085f, 0.21f, -0.02f}, 0.012f, 0.012f)).rigid(r.chest);
             S.add(straps, S.cone(r.chest, {sx * 0.085f, 0.21f, -0.02f}, r.chest, {sx * 0.08f, 0.02f, zf + 0.002f}, 0.012f, 0.012f)).rigid(r.chest);
         }
@@ -520,7 +523,7 @@ struct Outfit {
     /** Leather knapsack with a flap, buckles and a rolled blanket on top. */
     void satchel(int slot, int trimSlot) {
         const float chestY = S.B[I(r.chest)].transformPoint({0, 0, 0}).y;
-        const float zb = S.outerZ({0, chestY - 0.02f, 0}, -1);
+        const float zb = S.outerZ({0, chestY - 0.02f, Z(r.chest)}, -1) - Z(r.chest);
         const int l = S.layer(slot, 0.007f);
         S.add(l, S.box(r.chest, {0, -0.06f, zb - 0.055f}, {0.125f, 0.14f, 0.048f}, 0.024f)).rigid(r.chest);
         S.add(l, S.box(r.chest, {0, 0.035f, zb - 0.058f}, {0.13f, 0.055f, 0.053f}, 0.02f)).rigid(r.chest);  // flap
@@ -743,9 +746,11 @@ struct Outfit {
     }
 
     // ---- back pieces
-    void boilerPack(int slot, int trimSlot) {
+    /** Boiler on the back; with `hose`, a pressure hose runs from its foot round the right hip to a brass coupling at
+     * the front of the hip, where the rifle's own hose stub meets it (a hose into the moving hand would stretch). */
+    void boilerPack(int slot, int trimSlot, bool hose = false) {
         const float chestY = S.B[I(r.chest)].transformPoint({0, 0, 0}).y;
-        const float zb = S.outerZ({0, chestY + 0.02f, 0}, -1);
+        const float zb = S.outerZ({0, chestY + 0.02f, Z(r.chest)}, -1) - Z(r.chest);
         const float zc = zb - 0.08f;
         const int l = S.layer(slot, 0.007f);
         S.add(l, S.cyl(r.chest, {0, -0.15f, zc}, {0, 0.17f, zc}, 0.085f, 0.03f));
@@ -761,14 +766,160 @@ struct Outfit {
         const int g = S.layer(GLOW, 0.003f);
         S.add(g, S.box(r.chest, {0, -0.07f, zc - 0.084f}, {0.032f, 0.022f, 0.004f}, 0.003f)).rigid(r.chest);
         backStraps(zb);
+        if (!hose) return;
+        const int pv = r.pelvis;
+        const float yb = Y(pv) + 0.08f, side = outerSide(yb, Z(pv), -1.0f);
+        const float back = S.outerZ({side + 0.06f, yb, Z(pv)}, -1) - Z(pv);
+        const Vec3 foot = S.B[I(pv)].inverse().transformPoint(S.P(r.chest, {-0.03f, -0.16f, zc + 0.03f}));
+        const Vec3 a{side + 0.04f, 0.08f, back - 0.012f}, b{side - 0.012f, 0.03f, 0.0f}, c{side - 0.016f, -0.01f, 0.06f};
+        const int h = S.layer(LEATHER, 0.005f);
+        S.add(h, S.cone(pv, foot, pv, a, 0.011f, 0.011f, 0.006f)).rigid(pv);
+        S.add(h, S.cone(pv, a, pv, b, 0.011f, 0.011f, 0.006f)).rigid(pv);
+        S.add(h, S.cone(pv, b, pv, c, 0.011f, 0.011f, 0.006f)).rigid(pv);
+        const int k = S.layer(trimSlot, 0.003f);
+        S.add(k, S.cyl(pv, c - Vec3{0, 0.004f, 0.012f}, c + Vec3{0, 0.002f, 0.01f}, 0.017f, 0.002f)).rigid(pv);
     }
     void scarf(int slot) {
         const int l = S.layer(slot, 0.007f);
         S.add(l, S.cone(r.neck, {0, -0.05f, -0.005f}, r.neck, {0, 0.035f, 0.0f}, 0.078f + off, 0.066f + off, 0.02f)).noisy(0.004f, 40, seed + 12);
         const float chestY = S.B[I(r.chest)].transformPoint({0, 0, 0}).y;
-        const float zf = S.outerZ({0.05f, chestY + 0.1f, 0}, 1);
+        const float zf = S.outerZ({0.05f, chestY + 0.1f, Z(r.chest)}, 1) - Z(r.chest);
         S.add(l, S.box(r.chest, {0.05f, 0.08f, zf + 0.004f}, {0.034f, 0.12f, 0.008f}, 0.006f, 0.02f, {0.1f, 0, 0.12f})).noisy(0.003f, 35, seed + 13);
         S.add(l, S.cone(r.neck, {0, -0.1f, -0.008f}, r.neck, {0, 0.1f, 0}, 0.05f + off, 0.046f + off, 0.004f)).sub();
+    }
+
+    // ---- class looks (docs/concept/classes_all.png)
+    /** Outermost surface x of the torso's layers at world height y and depth z, marching in from `side` (+1 = left)
+     * from just inside where the hanging hands are (A-pose bind), so they are not found instead. */
+    float outerSide(float y, float z, float side) {
+        S.outerZ({0, y, 0}, 1);  // finishes the layers
+        for (float x = 0.28f * side; x * side > 0; x -= 0.002f * side) {
+            const Vec3 q{x, y, z};
+            for (const Layer& L : S.layers)
+                if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0) return x;
+        }
+        return side * 0.17f;
+    }
+    /** Bollwerk's great helm: a closed iron dome with a narrow glowing visor slit, a breathing grille, a brass band
+     * and two pipes from the nape over the crown to a pressure valve. All rigid on the head. */
+    void domeHelm(int slot, int trimSlot) {
+        const int hd = r.head;
+        const int l = S.layer(slot, 0.006f);
+        S.layers[I(l)].hard = true;
+        S.add(l, S.ell(hd, {0, 0.105f, 0.004f}, {0.12f, 0.148f, 0.15f})).shell(0.005f).rigid(hd);
+        S.add(l, S.cut(hd, {0, -0.02f, 0}, {0, -1, -0.35f}, 0.004f));  // lower at the back
+        S.add(l, S.ell(hd, {0, 0.098f, 0.16f}, {0.06f, 0.009f, 0.03f}, 0.002f)).sub();  // visor slit
+        const int g = S.layer(GLOW, 0.003f);  // lit from inside
+        S.add(g, S.ell(hd, {0, 0.098f, 0.148f}, {0.058f, 0.008f, 0.006f})).rigid(hd);
+        const int t = S.layer(trimSlot, 0.004f);
+        S.layers[I(t)].hard = true;
+        for (float y : {0.114f, 0.082f})  // brow and cheek bars framing the slit
+            S.add(t, S.ell(hd, {0, y, 0.145f}, {0.075f, 0.0075f, 0.014f})).rigid(hd);
+        for (int k = 0; k < 3; ++k)  // breathing grille
+            S.add(t, S.ell(hd, {0, 0.05f - 0.014f * float(k), 0.14f - 0.008f * float(k)}, {0.032f - 0.004f * float(k), 0.004f, 0.012f})).rigid(hd);
+        S.add(t, S.ell(hd, {0, 0.105f, 0.004f}, {0.125f, 0.153f, 0.155f})).shell(0.004f).rigid(hd);  // band round the dome
+        S.add(t, S.cut(hd, {0, 0.17f, 0}, {0, 1, 0}, 0.002f));
+        S.add(t, S.cut(hd, {0, 0.152f, 0}, {0, -1, 0}, 0.002f));
+        for (float sx : {1.0f, -1.0f}) {  // pipes from the nape over the crown, cheek valves
+            S.add(t, S.cone(hd, {sx * 0.05f, 0.03f, -0.14f}, hd, {sx * 0.05f, 0.2f, -0.13f}, 0.009f, 0.009f, 0.004f)).rigid(hd);
+            S.add(t, S.cone(hd, {sx * 0.05f, 0.2f, -0.13f}, hd, {sx * 0.03f, 0.265f, -0.03f}, 0.009f, 0.009f, 0.004f)).rigid(hd);
+            S.add(t, S.cyl(hd, {sx * 0.112f, 0.06f, 0.05f}, {sx * 0.136f, 0.06f, 0.055f}, 0.018f, 0.002f)).rigid(hd);
+        }
+        S.add(t, S.cone(hd, {0, 0.24f, -0.01f}, hd, {0, 0.275f, -0.02f}, 0.016f, 0.011f, 0.003f)).rigid(hd);  // crown valve
+        S.add(t, S.ell(hd, {0, 0.278f, -0.02f}, {0.024f, 0.004f, 0.024f})).rigid(hd);
+    }
+    /** Schuetze's wide-brimmed hat with brass goggles on the crown and a cloth bandana over nose, mouth and chin. */
+    void wideHat(int slot, int scarfSlot) {
+        const int hd = r.head;
+        const int l = S.layer(slot, 0.004f);
+        S.add(l, S.ell(hd, {0, 0.19f, -0.012f}, {0.098f, 0.085f, 0.112f}, 0, {-0.08f, 0, 0})).rigid(hd);
+        S.add(l, S.ell(hd, {0, 0.285f, 0.0f}, {0.012f, 0.03f, 0.08f}, 0.012f)).sub();  // crease in the crown
+        S.add(l, S.cut(hd, {0, 0.155f, 0}, {0, -1, 0}, 0.002f));
+        S.add(l, S.ell(hd, {0, 0.163f, -0.006f}, {0.185f, 0.008f, 0.195f}, 0.01f, {-0.1f, 0, 0})).rigid(hd);  // brim, tilted down at the front
+        const int strap = S.layer(LEATHER, 0.003f);  // goggle strap round the crown
+        S.add(strap, S.ell(hd, {0, 0.19f, -0.012f}, {0.101f, 0.088f, 0.115f}, 0, {-0.08f, 0, 0})).shell(0.0025f).rigid(hd);
+        S.add(strap, S.cut(hd, {0, 0.2f, 0}, {0, 1, 0}, 0.001f));
+        S.add(strap, S.cut(hd, {0, 0.18f, 0}, {0, -1, 0}, 0.001f));
+        const int rim = S.layer(TRIM, 0.003f), lens = S.layer(GLOW, 0.0025f);
+        for (float sx : {1.0f, -1.0f}) {
+            const Vec3 a{sx * 0.034f, 0.19f, 0.088f}, b{sx * 0.036f, 0.192f, 0.116f};
+            S.add(rim, S.cyl(hd, a, b, 0.019f, 0.002f));
+            S.add(lens, S.ell(hd, b, {0.015f, 0.015f, 0.003f})).rigid(hd);
+        }
+        S.add(rim, S.cone(hd, {-0.018f, 0.19f, 0.112f}, hd, {0.018f, 0.19f, 0.112f}, 0.004f, 0.004f)).rigid(hd);
+        // bandana: a cloth shell over nose, mouth and chin, the point hanging onto the throat
+        const int b = S.layer(scarfSlot, 0.004f);
+        S.add(b, S.ell(hd, {0, 0.05f, 0.01f}, {0.095f, 0.088f, 0.11f})).shell(0.003f).noisy(0.001f, 40, seed + 31).rigid(hd);
+        S.add(b, S.cut(hd, {0, 0.085f, 0}, {0, 1, -0.25f}, 0.003f));
+        S.add(b, S.cut(hd, {0, -0.025f, 0}, {0, -1, -0.3f}, 0.003f));  // down over the chin, higher at the nape
+    }
+    /** Armband round the left upper arm over a sleeve of offset `over`, with a red cross on the outside. */
+    void armband(int slot, int crossSlot, float over) {
+        const int ua = r.upperArm[0];
+        if (!armCovered(0)) return;
+        const int l = S.layer(slot, 0.006f);
+        S.wrap(l, bit(R_UPPERARM), over + off + 0.006f, 0);
+        S.add(l, S.cut(ua, {0, -0.07f, 0}, {0, 1, 0}, 0.002f));
+        S.add(l, S.cut(ua, {0, -0.13f, 0}, {0, -1, 0}, 0.002f));
+        Layer& L = S.layers[I(l)];
+        L.finish();
+        float d = 0.15f;  // band surface on the outside of the arm
+        for (; d > 0; d -= 0.002f)
+            if (L.eval(S.P(ua, {d, -0.1f, 0}), 0) < 0) break;
+        const int c = S.layer(crossSlot, 0.003f);
+        S.add(c, S.box(ua, {d, -0.1f, 0}, {0.003f, 0.018f, 0.006f}, 0.001f)).rigid(ua);
+        S.add(c, S.box(ua, {d, -0.1f, 0}, {0.003f, 0.006f, 0.018f}, 0.001f)).rigid(ua);
+    }
+    /** Cloth sash over the belt line of garment `on`, knotted at the left hip with two trailing ends. */
+    void sash(int slot, int on) {
+        belt(slot, 0.05f, 0.03f, 0.04f, -1, on);
+        const float y = Y(r.pelvis) + 0.04f, z = 0.03f;
+        const float x = outerSide(y, Z(r.pelvis) + z, 1.0f);
+        const int k = S.layer(slot, 0.005f);
+        S.add(k, S.ell(r.pelvis, {x, 0.04f, z}, {0.022f, 0.026f, 0.03f}, 0.006f)).noisy(0.002f, 50, seed + 33).rigid(r.pelvis);  // knot
+        for (int e = 0; e < 2; ++e) {
+            const float zz = z + (e ? -0.03f : 0.025f), len = e ? 0.34f : 0.26f;
+            S.add(k, S.box(r.pelvis, {x + 0.006f, 0.02f - len * 0.5f, zz}, {0.005f, len * 0.5f, 0.028f}, 0.003f, 0.006f, {0, 0, -0.08f}))
+                .noisy(0.0025f, 35, seed + 34 + uint32_t(e))
+                .rigid(r.pelvis, r.thigh[0], 0.35f);
+        }
+    }
+    /** Brass medical case at the right hip, red cross on the lid, hung from the belt. */
+    void medkit(int slot, int crossSlot) {
+        const float y = Y(r.pelvis) - 0.03f, z = 0.0f;
+        const float x = outerSide(y, Z(r.pelvis) + z, -1.0f) - 0.04f;
+        const int l = S.layer(slot, 0.004f);
+        S.layers[I(l)].hard = true;
+        S.add(l, S.box(r.pelvis, {x, -0.03f, z}, {0.035f, 0.06f, 0.085f}, 0.012f)).rigid(r.pelvis);
+        S.add(l, S.cyl(r.pelvis, {x + 0.005f, 0.04f, z - 0.03f}, {x + 0.005f, 0.04f, z + 0.03f}, 0.008f, 0.002f)).rigid(r.pelvis);  // handle
+        const int c = S.layer(crossSlot, 0.003f);
+        S.add(c, S.box(r.pelvis, {x - 0.035f, -0.03f, z}, {0.004f, 0.034f, 0.011f}, 0.001f)).rigid(r.pelvis);
+        S.add(c, S.box(r.pelvis, {x - 0.035f, -0.03f, z}, {0.004f, 0.011f, 0.034f}, 0.001f)).rigid(r.pelvis);
+    }
+    /** Brass signal horn (the Kesselpfeife) hanging at the right hip, bell forward. */
+    void horn(int slot) {
+        const float y = Y(r.pelvis) + 0.02f;
+        const float x = outerSide(y, Z(r.pelvis), -1.0f) - 0.03f;
+        const int l = S.layer(slot, 0.0035f);
+        S.layers[I(l)].hard = true;
+        S.add(l, S.cone(r.pelvis, {x, 0.03f, -0.08f}, r.pelvis, {x - 0.01f, 0.0f, 0.03f}, 0.009f, 0.014f, 0.004f)).rigid(r.pelvis);
+        S.add(l, S.cone(r.pelvis, {x - 0.01f, 0.0f, 0.03f}, r.pelvis, {x - 0.012f, 0.01f, 0.1f}, 0.014f, 0.045f, 0.004f)).shell(0.003f).rigid(r.pelvis);
+        S.add(l, S.cut(r.pelvis, {0, 0, 0.1f}, {0, 0, 1}, 0.002f));
+        S.add(l, S.ell(r.pelvis, {x, 0.03f, -0.086f}, V(0.012f))).rigid(r.pelvis);  // mouthpiece
+    }
+    /** Bandolier from the left shoulder to the right hip over garment `on`, with brass cartridge loops. */
+    void bandolier(int slot, int trimSlot, int on) {
+        const int l = S.layer(slot, 0.006f), t = S.layer(trimSlot, 0.003f);
+        const Vec3 a{0.1f, 0.2f, 0}, b{-0.15f, -0.3f, 0};
+        Vec3 prev;
+        for (int i = 0; i <= 6; ++i) {
+            const Vec3 q = a + (b - a) * (float(i) / 6.0f);
+            const float z = S.frontZ(on, S.P(r.chest, q)) - Z(r.chest);
+            const Vec3 p{q.x, q.y, z + 0.006f};
+            if (i > 0) S.add(l, S.cone(r.chest, prev, r.chest, p, 0.012f, 0.012f, 0.004f));
+            if (i > 1 && i < 6) S.add(t, S.cyl(r.chest, p + Vec3{0, 0, 0.004f}, p + Vec3{0, 0, 0.016f}, 0.007f, 0.0015f));
+            prev = p;
+        }
     }
 };
 
@@ -788,11 +939,22 @@ void sabre(Sculptor& S, int hand) {
     S.attach(hand, makeBlade(0.8f, 0.034f), T(0, -0.06f, 0.07f), METAL);
 }
 
+/** Broad butcher's cleaver: a wide blade with two cut-out holes behind the edge, a thick spine and a serrated tip. */
 void cleaver(Sculptor& S, int hand) {
     S.attach(hand, makeCylinder(0.016f, 0.14f, 10), T(0, -0.06f, -0.08f) * alongZ(), LEATHER);
     S.attach(hand, makeBlob({0.022f, 0.022f, 0.01f}, 0.6f, 10), T(0, -0.06f, 0.066f), TRIM);
-    S.attach(hand, makeBox(), T(0, -0.155f, 0.235f) * Mat4::scale({0.007f, 0.11f, 0.33f}), METAL);
-    S.attach(hand, makeBox(), T(0, -0.05f, 0.235f) * Mat4::scale({0.011f, 0.012f, 0.33f}), METAL);  // thick spine
+    auto plate = [&](float y0, float y1, float z0, float z1) {  // flat blade strip between heights y0 > y1, lengths z0 < z1
+        S.attach(hand, makeBox(), T(0, y1, (z0 + z1) * 0.5f) * Mat4::scale({0.007f, y0 - y1, z1 - z0}), METAL);
+    };
+    plate(-0.125f, -0.215f, 0.07f, 0.43f);  // edge
+    plate(-0.045f, -0.08f, 0.07f, 0.43f);   // back
+    plate(-0.08f, -0.125f, 0.07f, 0.22f);   // between and around the holes
+    plate(-0.08f, -0.125f, 0.27f, 0.31f);
+    plate(-0.08f, -0.125f, 0.36f, 0.43f);
+    for (int k = 0; k < 4; ++k)  // teeth along the spine near the tip
+        S.attach(hand, makeBox(), T(0, -0.045f, 0.33f + 0.025f * float(k)) * Mat4::scale({0.006f, 0.012f, 0.012f}) *
+                                      Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 4)), METAL);
+    S.attach(hand, makeBox(), T(0, -0.05f, 0.25f) * Mat4::scale({0.011f, 0.012f, 0.36f}), METAL);  // thick spine
     for (int k = 0; k < 2; ++k) S.attach(hand, makeBlob({0.009f, 0.007f, 0.007f}, 0.9f, 8), T(0, -0.075f, 0.1f + 0.03f * float(k)), TRIM);
 }
 
@@ -828,6 +990,42 @@ void steamRifle(Sculptor& S, int hand) {
     S.attach(hand, makeCylinder(0.026f, 0.2f, 14), T(0, -0.06f, 0.1f) * alongZ(), TRIM);                     // pressure canister
     S.attach(hand, makeBlob({0.016f, 0.016f, 0.006f}, 0.8f, 10), T(0.026f, -0.02f, 0.06f) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, PI / 2)), GLOW);  // gauge
     S.attach(hand, makeBlob(V(0.014f), 0.9f, 8), T(0, -0.005f, 0.895f), TRIM);                                // muzzle
+    // telescopic sight on two brass rings, lenses lit
+    S.attach(hand, makeCylinder(0.013f, 0.24f, 12), T(0, 0.032f, -0.02f) * alongZ(), TRIM);
+    for (float z : {0.03f, 0.17f}) S.attach(hand, makeCylinder(0.008f, 0.02f, 8), T(0, 0.006f, z), METAL);
+    for (float z : {-0.02f, 0.22f}) S.attach(hand, makeBlob({0.012f, 0.012f, 0.003f}, 1.0f, 10), T(0, 0.032f, z), GLOW);
+    // glowing pressure tubes along the receiver, a hose stub from the canister to the back tank
+    for (float sx : {1.0f, -1.0f}) S.attach(hand, makeCylinder(0.0045f, 0.17f, 6), T(sx * 0.024f, -0.04f, 0.0f) * alongZ(), GLOW);
+    S.attach(hand, makeLimb(0.009f, 0.009f, 0.14f, 8), T(0, -0.07f, 0.0f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, 0.5f)), LEATHER);
+}
+
+/** Bollwerk's tower shield on the forearm: a tall riveted iron board in a brass frame, a lit viewing slot near the
+ * top under a brass hood, and a gear emblem. Built from boxes so it stays cheap (a few hundred triangles). */
+void towerShield(Sculptor& S, int forearm, float sx) {
+    const Mat4 tilt = Mat4::rotate(Quat::axisAngle({0, 0, 1}, sx * 0.05f));
+    auto box = [&](float x, float y0, float y1, float z, float tx, float wz, int slot) {
+        S.attach(forearm, makeBox(), tilt * T(sx * x, y0, z) * Mat4::scale({tx, y1 - y0, wz}), slot);
+    };
+    box(0.084f, -0.66f, 0.38f, 0.02f, 0.02f, 0.56f, TRIM);   // frame
+    box(0.092f, -0.635f, 0.355f, 0.02f, 0.012f, 0.51f, METAL);  // board
+    box(0.1f, 0.2f, 0.232f, 0.02f, 0.008f, 0.2f, GLOW);       // viewing slot
+    box(0.1f, 0.24f, 0.262f, 0.02f, 0.014f, 0.24f, TRIM);     // its hood
+    box(0.1f, 0.17f, 0.19f, 0.02f, 0.01f, 0.24f, TRIM);
+    for (float z : {-0.2f, 0.24f}) box(0.1f, -0.6f, 0.32f, z, 0.008f, 0.025f, TRIM);  // vertical straps
+    const Mat4 out = Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * PI / 2));      // cylinder axis y -> outwards
+    const Vec3 gc{sx * 0.098f, -0.2f, 0.02f};
+    S.attach(forearm, makeCylinder(0.09f, 0.012f, 16), tilt * T(gc.x, gc.y, gc.z) * out, TRIM);
+    S.attach(forearm, makeCylinder(0.04f, 0.02f, 12), tilt * T(gc.x, gc.y, gc.z) * out, METAL);
+    for (int k = 0; k < 8; ++k) {  // gear teeth
+        const float a = float(k) * PI / 4;
+        S.attach(forearm, makeBox(), tilt * T(gc.x, gc.y + std::sin(a) * 0.105f, gc.z + std::cos(a) * 0.105f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2 - a)) *
+                              Mat4::scale({0.012f, 0.03f, 0.03f}) * T(0, -0.5f, 0),
+                 TRIM);
+    }
+    for (int k = 0; k < 12; ++k) {  // rivets down both long edges
+        const float y = -0.6f + 0.085f * float(k);
+        for (float z : {-0.22f, 0.26f}) S.attach(forearm, makeBlob(V(0.009f), 0.9f, 6), tilt * T(sx * 0.1f, y, z), TRIM);
+    }
 }
 
 void riotShield(Sculptor& S, int forearm, float sx) {
@@ -922,7 +1120,7 @@ void dressOutfit(Sculptor& S) {
     tag(EQ_SHOES);
 
     // ---- Oberteil: over the waistband; the whole garment moves out by `lift` when the trousers are thicker
-    static constexpr float TOP_INFLATE[int(Torso::Count)] = {0, 0.0075f, 0.009f, 0.026f, 0.014f, 0.01f, 0.016f, 0.014f, 0.012f, 0.0065f};
+    static constexpr float TOP_INFLATE[int(Torso::Count)] = {0, 0.0075f, 0.009f, 0.026f, 0.014f, 0.01f, 0.016f, 0.014f, 0.012f, 0.0065f, 0.026f, 0.012f, 0.026f};
     const float lift = torso == Torso::None ? 0.0f : std::max(0.0f, hoseHips + LAYER_GAP - TOP_INFLATE[int(torso)]);
     o.off = S.clothOffset + lift;
     const int tm = top.material;
@@ -945,7 +1143,7 @@ void dressOutfit(Sculptor& S) {
             S.add(v, S.ell(r.chest, {0, 0.17f, 0.14f}, {0.045f, 0.14f, 0.07f}, 0.01f)).sub();  // open neckline
             o.buttons(TRIM, v, 4, -0.06f, -0.2f, 0);
             const int chain = S.layer(TRIM, 0.0025f);  // pocket watch chain
-            const float z = S.frontZ(v, S.P(r.spine, {0.05f, 0.05f, 0}));
+            const float z = S.frontZ(v, S.P(r.spine, {0.05f, 0.05f, 0})) - o.Z(r.spine);
             S.add(chain, S.cone(r.spine, {0, 0.06f, z + 0.002f}, r.spine, {0.07f, 0.03f, z - 0.006f}, 0.0018f, 0.0018f));
             outer = 0.022f;
             break;
@@ -956,7 +1154,7 @@ void dressOutfit(Sculptor& S) {
             o.sleeves(tm, sleeve = 0.022f, -0.24f, 0.012f);
             for (int s = 0; s < 2; ++s) {  // lapels
                 const float sx = Outfit::SX(s);
-                const float z = S.frontZ(c, S.P(r.chest, {sx * 0.05f, 0.12f, 0}));
+                const float z = S.frontZ(c, S.P(r.chest, {sx * 0.05f, 0.12f, 0})) - o.Z(r.chest);
                 S.add(c, S.box(r.chest, {sx * 0.05f, 0.12f, z - 0.004f}, {0.034f, 0.085f, 0.007f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
             }
             o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
@@ -966,7 +1164,7 @@ void dressOutfit(Sculptor& S) {
         }
         case Torso::Jacket: {
             const int j = o.tunic(tm, 0.014f, -0.2f, 0.04f, false);
-            o.collar(tm, 0.03f, 0.016f);
+            o.collar(tm, 0.0f, 0.014f);
             o.sleeves(tm, sleeve = 0.018f, -0.23f);
             o.buttons(TRIM, j, 4, 0.08f, -0.16f, 0.02f);
             outer = 0.022f;
@@ -1019,8 +1217,46 @@ void dressOutfit(Sculptor& S) {
             outer = 0.014f;
             break;
         }
+        case Torso::FieldCoat: {  // Feldscher: long canvas coat, flared from the belt (split front and back), stand-up collar
+            const int c = o.tunic(tm, 0.026f, -0.8f, 0.2f, false, 0, 0.1f);
+            o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
+            o.sleeves(tm, sleeve = 0.022f, -0.23f, 0.01f);
+            for (float x : {0.05f, -0.05f}) o.buttons(TRIM, c, 4, 0.1f, -0.16f, x);
+            if (top.variant & TV_SASH) o.sash(CLOTH2, c);
+            else o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
+            outer = 0.034f;
+            break;
+        }
+        case Torso::LeatherArmour: {  // Klinge: fitted leather jerkin, high collar, buckled belt with pouches
+            const int j = o.tunic(tm, 0.012f, -0.17f, 0.03f, false);
+            o.collar(tm, 0.0f, 0.014f);
+            o.sleeves(tm, sleeve = 0.012f, -0.22f);
+            o.buttons(TRIM, j, 5, 0.12f, -0.18f, 0.03f);
+            o.belt(LEATHER, 0.0f, 0.02f, 0.03f, TRIM, j, true);
+            if (top.variant & TV_SASH) o.sash(CLOTH2, j);
+            outer = 0.02f;
+            break;
+        }
+        case Torso::Duster: {  // Schuetze: long duster, high collar, split up the back
+            const int c = o.tunic(tm, 0.026f, -0.82f, 0.16f, false, 0, 0.1f);
+            S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();  // riding split
+            o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
+            o.sleeves(tm, sleeve = 0.022f, -0.24f, 0.012f);
+            for (int s = 0; s < 2; ++s) {  // lapels
+                const float sx = Outfit::SX(s);
+                const float z = S.frontZ(c, S.P(r.chest, {sx * 0.05f, 0.12f, 0})) - o.Z(r.chest);
+                S.add(c, S.box(r.chest, {sx * 0.05f, 0.12f, z - 0.004f}, {0.036f, 0.09f, 0.007f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
+            }
+            o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
+            if (top.variant & TV_HARNESS) o.bandolier(LEATHER, TRIM, c);
+            outer = 0.034f;
+            break;
+        }
         default: break;
     }
+    if (top.variant & TV_ARMBAND) o.armband(CLOTH, CLOTH2, sleeve + lift);
+    if (top.variant & TV_MEDKIT) o.medkit(TRIM, CLOTH2);
+    if (top.variant & TV_HORN) o.horn(TRIM);
     // gloves and the scarf belong to the top item
     if (top.variant & TV_GLOVES) o.gloves(LEATHER, -0.2f, 0.008f);
     if (top.variant & TV_GAUNTLETS) {
@@ -1044,7 +1280,7 @@ void dressOutfit(Sculptor& S) {
 
     // ---- Rucksack: outermost, placed on the back surface of everything so far
     switch (pack.id ? Back(pack.piece) : Back::None) {
-        case Back::Boiler: o.boilerPack(pack.material, TRIM); break;
+        case Back::Boiler: o.boilerPack(pack.material, TRIM, a.weapon() == Weapon::Rifle); break;
         case Back::Satchel: o.satchel(pack.material, TRIM); break;
         default: break;
     }
@@ -1060,6 +1296,8 @@ void dressOutfit(Sculptor& S) {
         case Headwear::Hood: o.hood(km); break;
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
+        case Headwear::DomeHelm: o.domeHelm(km, TRIM); break;
+        case Headwear::WideHat: o.wideHat(km, CLOTH2); break;
         default: break;
     }
     tag(EQ_HEAD);
@@ -1085,12 +1323,13 @@ const StowSocket WEAPON_STOW[size_t(Weapon::Count)] = {
     {StowReach::LowBack, false, -0.11f, 0.08f, 0.035f, 0, {0, PI / 2, 0.15f}},                        // cleaver: lower back, edge down
     {StowReach::Back, true, -0.14f, -0.22f, 0.09f, 0, {-PI / 2, PI / 2, -0.6f}},                      // hammer: across the back, head up left, flat
     {StowReach::Back, true, -0.12f, -0.4f, 0.05f, 0, {-PI / 2, PI, -0.45f}},                          // lantern staff: diagonal, lantern over the left shoulder
-    {StowReach::Back, true, 0.1f, -0.3f, 0.06f, 0, {-PI / 2, PI, 0.5f}},                             // rifle: slung diagonally, muzzle over the right shoulder
+    {StowReach::Back, true, 0.1f, -0.3f, 0.08f, 0, {-PI / 2, PI, 0.5f}},                             // rifle: slung diagonally, muzzle over the right shoulder, scope clear of the back
 };
 const StowSocket OFFHAND_STOW[size_t(Offhand::Count)] = {
     {},
     {StowReach::Back, true, 0.0f, 0.02f, 0.03f, 0, {0, PI / 2, 0}, 0.0f},                             // riot shield: on the back
     {StowReach::LowBack, false, 0.11f, 0.08f, 0.035f, 0, {0, -PI / 2, -0.15f}},                       // offhand cleaver: mirrored
+    {StowReach::Back, true, 0.0f, 0.06f, 0.04f, 0, {0, PI / 2, 0}, 0.0f},                             // tower shield: on the back
 };
 
 /** Outermost surface x of all layers at the y/z of `p`, marching from x = side * 0.6 towards the body. */
@@ -1148,6 +1387,7 @@ void attachWeapons(Sculptor& S) {
     switch (S.look.offhand()) {
         case Offhand::RiotShield: riotShield(S, r.foreArm[0], 1.0f); break;
         case Offhand::Cleaver: cleaver(S, lh); break;
+        case Offhand::TowerShield: towerShield(S, r.foreArm[0], 1.0f); break;
         default: break;
     }
     if (size_t(S.look.offhand()) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(S.look.offhand())]);

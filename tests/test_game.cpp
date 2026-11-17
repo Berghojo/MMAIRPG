@@ -589,6 +589,31 @@ TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
     }
 }
 
+TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
+    using game::Archetype;
+    const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),
+                           fs = game::archetypeAppearance(Archetype::Mender), kl = game::archetypeAppearance(Archetype::Striker);
+    for (const game::Appearance* a : {&sch, &bw, &fs, &kl}) CHECK(a->species == game::Species::Human);
+    CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
+    CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
+    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::IT_BOILER && sch.item(game::EQ_HEAD) == game::IT_WIDE_HAT);
+    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Sabre && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);
+    CHECK(game::equippedItem(bw, game::EQ_TOP).variant & game::TV_HORN);
+    CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_FIELD_COAT);
+    CHECK((game::equippedItem(fs, game::EQ_TOP).variant & (game::TV_ARMBAND | game::TV_MEDKIT)) == (game::TV_ARMBAND | game::TV_MEDKIT));
+    CHECK(kl.weapon() == game::Weapon::Cleaver && kl.offhand() == game::Offhand::Cleaver);
+    // the tower shield rides on the forearm and has a holster on the back like every other weapon
+    const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
+    const auto& rig = game::humanoidRig();
+    int shield = 0;
+    for (const game::RigidPart& part : m.rigid)
+        if (part.bone == rig.foreArm[0]) {
+            ++shield;
+            CHECK(part.stowBone == rig.chest);
+        }
+    CHECK(shield >= 20);  // board, frame, slot, gear, rivets
+}
+
 TEST("Modell-Cache: Version nach dem Umbau der Figuren erhoeht") {
     // cached meshes from before the hard-surface armour and the draped garments must not load
     CHECK(game::MODEL_FILE_VERSION >= 2u);

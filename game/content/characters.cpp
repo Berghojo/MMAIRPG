@@ -263,10 +263,10 @@ void appendMesh(MeshData& dst, MeshData&& src) {
 
 const char* archetypeName(Archetype a) {
     switch (a) {
-        case Archetype::Hero: return "Kesselflicker";
-        case Archetype::Vanguard: return "Ordnungshueterin";
-        case Archetype::Mender: return "Apothekerin";
-        case Archetype::Striker: return "Laufbursche";
+        case Archetype::Hero: return "Schuetze";
+        case Archetype::Vanguard: return "Bollwerk";
+        case Archetype::Mender: return "Feldscherin";
+        case Archetype::Striker: return "Klinge";
         case Archetype::Scrapper: return "Schrotthund";
         case Archetype::Brute: return "Kesselkoloss";
         case Archetype::Boss: return "Die Druckmeisterin";
@@ -287,20 +287,40 @@ Appearance archetypeAppearance(Archetype a) {
     auto col = [&](ColourSlot c, int v) { p.colours[c] = uint8_t(v); };
     auto sl = [&](Slider k, float v) { p.set(k, v); };
     switch (a) {
-        case Archetype::Hero: p = presetAppearance(Species::Human, 0); break;
-        case Archetype::Vanguard:  // city watch enforcer: plated coat with gauntlets, iron helm, greaves, riot shield and sabre
+        // The four class looks follow the concept art in docs/concept/classes_all.png (party.cpp: look 0..3).
+        case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.92f), sl(SL_MUSCLE, 0.62f), sl(SL_HEIGHT, 0.6f), sl(SL_CHEEKBONES, 0.66f), sl(SL_LASHES, 0.7f), sl(SL_EYE_TILT, 0.58f);
-            col(C_LIPS, 2);
-            st(SC::Hair, int(Hair::Braid));
-            wear({IT_IRON_HELM, IT_PLATED, IT_GREAVES, IT_BOOTS, IT_PAULDRONS, IT_SABRE, IT_RIOT_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 4), col(C_EYES, 1), col(C_CLOTH, 3), col(C_CLOTH2, 1), col(C_LEATHER, 0), col(C_METAL, 1), col(C_TRIM, 0),
+            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
+            st(SC::Hair, int(Hair::Cropped));
+            wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_WORK_BOOTS, IT_BOILER, IT_RIFLE});
+            col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+                col(C_GLOW, 0);
+            break;
+        case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.15f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 0.75f), sl(SL_SHOULDERS, 0.85f), sl(SL_JAW, 0.7f);
+            st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
+            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_WORK_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
+            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+                col(C_GLOW, 0);
+            break;
+        case Archetype::Mender:  // Feldscher: cream field coat with armband, red sash and medkit, goggles in the hair, lantern staff
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.9f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
+            col(C_LIPS, 1);
+            st(SC::Hair, int(Hair::Bun));
+            wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BOOTS, IT_LANTERN_STAFF});
+            col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 2), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 1);
             break;
-        case Archetype::Mender: p = presetAppearance(Species::Ratfolk, 1); break;
-        case Archetype::Striker:
-            p = presetAppearance(Species::Automaton, 1);
-            wear({IT_OFF_CLEAVER});
+        case Archetype::Striker:  // Klinge: fitted leather armour, riveted shoulder plates and vambraces, red neckerchief and sash, two cleavers
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.85f), sl(SL_MUSCLE, 0.68f), sl(SL_WEIGHT, 0.25f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
+            sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f);
+            st(SC::Hair, int(Hair::Cropped));
+            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_WORK_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+                col(C_GLOW, 0);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
             p.species = Species::Human;
