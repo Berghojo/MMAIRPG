@@ -66,7 +66,8 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Was | Wie |
 |---|---|
 | Kampf in der offenen Welt | Gegnern folgen, Combo, Sprung, Ausweichrolle (V) durch Angriffe |
-| Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt Abklingzeit und Dampfdruck |
+| Energie und Tempo | Leiste ENERGIE unter dem Leben: nur V kostet (3 Rollen am Stueck, dann rot); Angreifen im Lauf/Sprint behaelt das Tempo |
+| Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt die Abklingzeit (Blende + Sekunden), zu fruehe Taste blinkt rot; keine Kosten |
 | Gruppe mit Bots | Standard: 4 Bots (Verteidiger, Heiler, 2× Schaden) folgen dir; **P** zeigt die 5 Plätze; `--bots 0..4` |
 | Bedrohung / Spott | als Klinge viel Schaden machen: Gegner wechseln auf dich, Konstanze (Bollwerk) holt sie per Kesselpfeife zurück |
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |

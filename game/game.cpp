@@ -416,6 +416,19 @@ void Game::update(float dt) {
         }
         pin.attack = frame_ % 22 == 5;
     }
+    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a finished cooldown flashes once
+        const Actor& p = sim_->player();
+        for (int k = 0; k < SKILL_SLOTS; ++k) {
+            const size_t i = size_t(k);
+            skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
+            skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
+            if (lastCooldown_[i] > 0 && p.cooldown[i] <= 0) skillReadyFlash_[i] = 0.35f;
+            lastCooldown_[i] = p.cooldown[i];
+        }
+        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && p.cooldown[size_t(pin.skill)] > 0) skillDenied_[size_t(pin.skill)] = 0.45f;
+        dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
+        if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
+    }
     sim_->update(dt, pin);
     // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
     if (sim_->run().active != wasInside_) {
@@ -877,10 +890,17 @@ void Game::drawHud(int w, int h) {
 
     if (hudVisible_) {
         const Actor& p = sim_->player();
-        // health + stamina (bottom left)
-        const float bx = 14 * s, by = float(h) - 30 * s;
-        bar(bx, by, 110 * s, 5 * s, p.hp / p.maxHp, packColor(170, 32, 28), packColor(40, 10, 10, 200));
-        bar(bx, by + 9 * s, 110 * s, 3 * s, p.stamina / p.maxStamina, packColor(70, 160, 70), packColor(10, 30, 10, 200));
+        // health + Energie (bottom left). Energie is only for dodging: notches mark one roll each, the bar
+        // dims while a roll is not affordable and flashes red when one was refused.
+        const float bx = 14 * s, by = float(h) - 30 * s, ew = 110 * s;
+        bar(bx, by, ew, 5 * s, p.hp / p.maxHp, packColor(170, 32, 28), packColor(40, 10, 10, 200));
+        const bool canDodge = p.energy >= DODGE_ENERGY;
+        const uint32_t energyCol = dodgeDenied_ > 0 ? packColor(230, 60, 40) : canDodge ? packColor(225, 185, 70) : packColor(120, 100, 60);
+        bar(bx, by + 9 * s, ew, 4 * s, p.energy / p.maxEnergy, energyCol, dodgeDenied_ > 0 ? packColor(70, 15, 10, 220) : packColor(30, 25, 10, 200));
+        for (float e = DODGE_ENERGY; e < p.maxEnergy - 1; e += DODGE_ENERGY)
+            rect(bx + ew * e / p.maxEnergy - std::max(1.0f, s / 2) / 2, by + 9 * s, std::max(1.0f, s / 2), 4 * s, packColor(0, 0, 0, 200));
+        font_.draw(*batch_, fmt("ENERGIE %d", int(p.energy / DODGE_ENERGY)), bx + ew + 5 * s, by + 8 * s, std::max(1.0f, s - 1),
+                   energyCol);
         font_.draw(*batch_, p.name, bx, by - 11 * s, s, packColor(235, 225, 200));
 
         // nearest enemy in front: name + health above the head; boss-style bar at the top
@@ -1029,7 +1049,6 @@ void Game::drawPartyHud(float s, int w, int h) {
         rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
     };
     const uint32_t text = packColor(235, 228, 210), dim = packColor(150, 145, 135), gold = packColor(240, 190, 90);
-    const uint32_t steam = packColor(190, 215, 235);
     auto roleColor = [](PartyRole r) {
         return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
     };
@@ -1037,7 +1056,7 @@ void Game::drawPartyHud(float s, int w, int h) {
     const Actor& p = sim_->player();
     const ClassDef& pc = classDef(p.cls);
 
-    // ---- skill bar (bottom centre): key, name, cooldown sweep, Dampfdruck gauge
+    // ---- skill bar (bottom centre): key, name, cooldown sweep + seconds; red flash on a refused key, bright when ready
     {
         const float slot = 26 * s, gap = 4 * s;
         const float total = SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap;
@@ -1047,9 +1066,12 @@ void Game::drawPartyHud(float s, int w, int h) {
             const SkillDef& sk = pc.skills[size_t(k)];
             const float x = x0 + float(k) * (slot + gap);
             const float cd = p.cooldown[size_t(k)];
-            const bool affordable = p.pressure >= sk.cost;
-            rect(x - 1, y0 - 1, slot + 2, slot + 2, packColor(0, 0, 0, 190));
-            rect(x, y0, slot, slot, affordable ? packColor(58, 50, 40, 230) : packColor(30, 30, 38, 230));
+            const bool ready = cd <= 0;
+            const float denied = skillDenied_[size_t(k)], flash = skillReadyFlash_[size_t(k)];
+            const uint32_t frame = denied > 0 ? packColor(230, 50, 35, 240) : flash > 0 ? packColor(255, 235, 170, 240) : packColor(0, 0, 0, 190);
+            const float fw = denied > 0 || flash > 0 ? 2 * s : 1;
+            rect(x - fw, y0 - fw, slot + 2 * fw, slot + 2 * fw, frame);
+            rect(x, y0, slot, slot, ready ? packColor(58, 50, 40, 230) : packColor(30, 30, 38, 230));
             rect(x, y0, slot, 2 * s, roleColor(pc.role));
             if (cd > 0) {  // the sweep: a dark shutter that lifts as the cooldown runs out
                 const float k01 = std::clamp(cd / sk.cooldown, 0.0f, 1.0f);
@@ -1059,11 +1081,9 @@ void Game::drawPartyHud(float s, int w, int h) {
             font_.draw(*batch_, fmt("%d", k + 1), x + 2 * s, y0 + 3 * s, std::max(1.0f, s - 1), gold);
             std::string nm = sk.name;
             if (nm.size() > 7) nm.replace(6, std::string::npos, ".");
-            font_.draw(*batch_, nm, x + slot / 2, y0 + slot - 8 * s, std::max(1.0f, s - 1), affordable ? text : packColor(150, 150, 170),
+            font_.draw(*batch_, nm, x + slot / 2, y0 + slot - 8 * s, std::max(1.0f, s - 1), ready ? text : packColor(150, 150, 170),
                        Align::Center);
         }
-        bar(x0, y0 + slot + 4 * s, total, 3 * s, p.pressure / p.maxPressure, steam, packColor(20, 25, 32, 200));
-        font_.draw(*batch_, fmt("DAMPFDRUCK %.0f", double(p.pressure)), x0 + total + 6 * s, y0 + slot + 2 * s, std::max(1.0f, s - 1), steam);
     }
 
     // ---- party frames (left): all five seats, the player first
@@ -1109,7 +1129,7 @@ void Game::drawPartyHud(float s, int w, int h) {
     }
     y += 4 * s;
     for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
-        font_.draw(*batch_, fmt("%d %s: %s", k + 1, pc.skills[size_t(k)].name, pc.skills[size_t(k)].hint), px + 8 * s, y, std::max(1.0f, s - 1), dim);
+        font_.draw(*batch_, fmt("%d %s (%g s): %s", k + 1, pc.skills[size_t(k)].name, double(pc.skills[size_t(k)].cooldown), pc.skills[size_t(k)].hint), px + 8 * s, y, std::max(1.0f, s - 1), dim);
         y += 8 * s;
     }
     font_.draw(*batch_, "[F] MIT BOTS AUFFUELLEN · [X] BOT ENTFERNEN · [P] SCHLIESSEN", float(w) / 2, float(h) * 0.25f + ph - 10 * s, s, gold, Align::Center);

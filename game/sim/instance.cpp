@@ -134,8 +134,7 @@ void WorldSim::enterInstance() {
     for (Actor& a : actors_) {
         a.instance = true;
         a.hp = a.maxHp;
-        a.stamina = a.maxStamina;
-        a.pressure = a.maxPressure;
+        a.energy = a.maxEnergy;
         a.cooldown = {};
         a.fx = {};
         a.castSkill = -1;
@@ -442,7 +441,7 @@ void WorldSim::wipe() {
             const Vec2 at = dungeon_->entrance + Vec2{float(k % 2) * 1.6f - 0.8f, float(k / 2) * -1.4f};
             ++k;
             a.hp = a.maxHp;
-            a.stamina = a.maxStamina;
+            a.energy = a.maxEnergy;
             a.anim.action = Action::None;
             a.anim.pos = {at.x, dungeon_->floorY, at.y};
         } else if (a.alive()) {  // surviving enemies reset

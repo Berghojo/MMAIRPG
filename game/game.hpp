@@ -170,6 +170,9 @@ private:
     float shake_ = 0;  // camera shake on big hits (decays)
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
+    // HUD feedback (seconds left): refused skill key (on cooldown), cooldown just ran out, refused dodge (Energie)
+    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{}, lastCooldown_{};
+    float dodgeDenied_ = 0;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;
     bool autoplay_ = false;

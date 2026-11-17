@@ -157,15 +157,24 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 - Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
   3er-Schwertcombo im Laufen (weiches Zielen), Sprung (Bogen mit Schwerkraft, Fallen von Kanten),
   Waffe im Kampf gezogen, sonst im Holster (Hüfte/Rücken), Federn für Gewichtsverlagerung, Landung und Treffer-Stopp, Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
-- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Klassenfähigkeiten, Bedrohung,
+- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichrollen), Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
 ## Klassen und Gruppe
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Rolle, Sprung und Bewegung).
-Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar; sie kosten **Dampfdruck**
-(100, lädt 12/s nach) und haben Abklingzeiten. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
+Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar. Sie kosten nichts: einzig die
+**Abklingzeit** begrenzt sie (Fueller 0,8–6 s, grosse Faehigkeiten wie Ueberdruck, Druckgranate, Spott und Heilungen
+12–45 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
+Faehigkeit blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
 Heilungen auf den schwächsten Verbündeten).
+
+**Energie** (Leiste unter dem Leben, "ENERGIE n" = Rollen verfuegbar) braucht nur die Ausweichrolle: 30 je Rolle von
+100, also drei Rollen am Stueck; 1 s nach der letzten Rolle laedt sie mit 20/s nach (leer bis voll in 6 s). Angriffe,
+Combos, Sprung und Sprint kosten nichts und werden bei leerer Energie nie blockiert. Die Gruppe laeuft 5,3 m/s und
+sprintet 8,2 m/s, beschleunigt in ~0,2 s und bremst in ~0,17 s; Angriffe und Faehigkeiten ohne eigenen Sprung behalten
+im Laufen das volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Rolle, Treffer, Tod und Sprungbogen uebernehmen die
+Bewegung).
 
 | Klasse | Rolle | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
@@ -185,6 +194,8 @@ Heilungen auf den schwächsten Verbündeten).
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
+  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt, und heben ihre Energie fuer
+  Rollen durch Telegraphen auf.
 
 ## Dampfstadt
 
