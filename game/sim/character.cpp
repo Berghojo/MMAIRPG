@@ -446,7 +446,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const SwingKeys keys = swingKeys(s.action, H);
     const float airW = d.init ? d.airW : (g.jump ? 1.0f : 0.0f);
     const bool dodging = s.action == Action::Dodge;
-    const float dashLegW = dodging ? track(t, {{0, 0}, {0.1f, 1}, {0.6f, 1}, {0.95f, 0}}) : 0.0f;
+    const float dashLegW = dodging ? track(t, {{0, 0}, {0.12f, 1}, {0.6f, 1}, {0.95f, 0}}) : 0.0f;
     // the gait (hip swing, bob, stride) fades out under the dash: it has its own legs and torso
     const float speed = g.speed, moveK = g.moveK * (1.0f - dashLegW), runK = g.runK, ph = g.ph;
     const Dash dash = dodging ? dashOf(s) : Dash{};
@@ -535,7 +535,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             const float lat = dash.dir.x;
             const bool lead = std::abs(lat) > 0.3f ? (lat > 0) == (side == 0) : (dash.dir.y >= 0) == (side == 0);
             const float spread = lead ? 0.3f : -(0.42f - 0.17f * std::abs(lat));  // sideways: a shorter trail
-            const float low = 1.0f + 0.25f * H;
+            const float low = 1.0f + 0.1f * H;
             const float dx = sideSign * (0.14f + 0.04f * H) + dash.dir.x * spread * low, dz = dash.dir.y * spread * low;
             const float trailUp = lead ? 0.0f : 0.12f * bump(0.05f, 0.18f, 0.42f, 0.62f, t);
             lx = lerpf(lx, dx, dashLegW), lz = lerpf(lz, dz, dashLegW), up = lerpf(up, trailUp, dashLegW);
