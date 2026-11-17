@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/sculpt.hpp"
 
@@ -575,8 +576,8 @@ void dressOutfit(Sculptor& S) {
     const Appearance& a = S.look;
     Outfit o{S, r, S.seed * 7919u + 17u, S.clothOffset};
 
-    // ---- hair and facial hair
-    switch (a.hair()) {
+    // ---- hair and facial hair (MakeHuman bodies wear hair cards instead, see humanhair.hpp and characters.cpp)
+    switch (hairProxyStyle(a) >= 0 ? Hair::Bald : a.hair()) {
         case Hair::Cropped: o.hairCap(HAIR, 0.0f); break;
         case Hair::SweptBack:
             o.hairCap(HAIR, 0.004f, 0.172f, 0.05f, 0.0015f);

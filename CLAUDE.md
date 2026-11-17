@@ -87,6 +87,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   DYNAMIC_FS samples them triplanar in bind space (`v_tri`, metres even for scaled rigid parts); skin with body UVs
   tiles the pores in its UVs on top of the photo relief instead.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
+  Hair of MakeHuman humans = MakeHuman hair proxies (`game/content/humanhair.*`, `assets/human/hair.{mhh,dds}`):
+  alpha cards refitted to the morphed body, HAIR slot material type 12, layer in `detailLayer`, strand texture
+  at binding 10 (also cut out in the shadow pass); card UVs are shifted by `HAIR_CARD_U` to tell them apart
+  from sculpted beards in the same slot. Mohawk and bald stay sculpted; hair under headwear is pressed onto the
+  skin. Hair is its own indirect range: cut-out shadow program, plus a blended pass for the strand ends.
 
 ## Agentic workflow
 

@@ -405,6 +405,8 @@ void BodyField::bounds(uint32_t boneMask, Vec3& l, Vec3& h) const {
 
 bool humanBodyAvailable() { return asset().ok; }
 
+size_t humanBodyVertexCount() { return asset().ok ? asset().mesh("body")->vert.size() : 0; }
+
 HumanBody buildHumanBody(const Appearance& look) {
     const Asset& A = asset();
     const HumanoidRig& rig = humanoidRig();

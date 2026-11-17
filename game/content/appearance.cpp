@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "engine/core/rng.hpp"
+#include "game/content/humanhair.hpp"
 #include "game/content/materials.hpp"
 
 namespace game {
@@ -438,6 +439,11 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.25f : 0.32f, 1, 0, 2};
     m[GLOW] = {colour(C_GLOW), 0.3f, 0, 3.5f, 0};
     m[HAIR] = {colour(C_HAIR), 0.5f, 0, 0, 9};
+    if (const int layer = hairProxyLayer(a); layer >= 0) {  // MakeHuman hair cards (sculpted beards share the slot)
+        m[HAIR].type = 12;
+        m[HAIR].detailLayer = layer;
+        m[HAIR].rough = hairProxyRoughness(a);
+    }
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};               // lenses
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};      // glossy beads
     else m[EYES] = {colour(C_EYES), 0.15f, 0, 0, 10};

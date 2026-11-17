@@ -33,11 +33,12 @@ struct DynamicInstance {
     float roughness = 0.6f;
     float metallic = 0;
     float emissive = 0;
-    int material = 0;  // 0 plain, 1 cloth, 2 metal, 3 leather, 4 skin, 5+ stone/fx, 9 hair
+    int material = 0;  // 0 plain, 1 cloth, 2 metal, 3 leather, 4 skin, 5+ stone/fx, 9 hair, 12 hair cards
     float seed = 0;
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
-    /** Skin (material 4) with UVs: layer of the skin detail array (see Renderer::setSkinDetail), < 0 none. */
+    /** Skin (material 4) with UVs: layer of the skin detail array (see Renderer::setSkinDetail), < 0 none.
+     * Hair cards (material 12): layer of the hair array (see Renderer::setHairTextures). */
     int detailLayer = -1;
     float brows = 0;        // eyebrow opacity (detail alpha)
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear
@@ -142,6 +143,12 @@ public:
     }
     /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
     void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
+    /** Hair card strands (material 12, layer = DynamicInstance::detailLayer), texture unit 10: r strand luminance,
+     * gb root-to-tip direction in UV space, a coverage (see tools/import_makehuman_hair.py). */
+    void setHairTextures(GpuTexture t, int layers) {
+        hair_ = std::move(t);
+        hairLayers_ = layers;
+    }
 
 private:
     struct FrameUbo {
@@ -170,6 +177,8 @@ private:
     GpuTexture skinDetail_, skinNormal_;
     int skinLayers_ = 0, skinNormalLayers_ = 0;
     MaterialArrays charMaterials_;
+    GpuTexture hair_;
+    int hairLayers_ = 0;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;
     std::array<Mat4, CASCADES> cascadeMat_;
@@ -188,7 +197,8 @@ private:
 
     std::unique_ptr<Shader> marker_;
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
-        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
+        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_,
+        dynShadowHair_, dynHairFringe_;  // hair: shadow cut-out, blended strand ends
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
     Buffer waterVbo_, waterIbo_;
     gl::GLsizei waterIndices_ = 0;

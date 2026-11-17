@@ -75,6 +75,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         if (loadTextureArray(humanAssetDir() + "/skin_normal.dds", skipMips, relief, layers, err, true))
             renderer_->setSkinNormal(std::move(relief), layers);
         else std::printf("Hinweis: kein Hautrelief (%s)\n", err.c_str());
+        GpuTexture hair;  // strand textures of the MakeHuman hair cards (without them the cards stay invisible)
+        if (loadTextureArray(humanAssetDir() + "/hair.dds", skipMips, hair, layers, err)) renderer_->setHairTextures(std::move(hair), layers);
+        else std::printf("Hinweis: keine Haartexturen (%s)\n", err.c_str());
     }
     {  // tileable relief of clothes, leather, metal and skin pores (baked by mm_texbake like the terrain)
         MaterialArrays chars;

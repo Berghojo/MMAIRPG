@@ -65,6 +65,8 @@ struct HumanBody {
 std::string humanAssetDir();
 /** False when the converted asset is missing or unreadable (the SDF body is used then). */
 bool humanBodyAvailable();
+/** Vertex count of HumanBody::body (the render vertices of the skin mesh); 0 without the asset. */
+size_t humanBodyVertexCount();
 /** Morphs and fits the MakeHuman body for a human Appearance. Requires humanBodyAvailable(). */
 HumanBody buildHumanBody(const Appearance& a);
 
