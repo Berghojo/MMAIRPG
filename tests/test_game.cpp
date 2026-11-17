@@ -1854,3 +1854,190 @@ TEST("Bewegung: schnelles Anlaufen und Abbremsen, aber nicht sofort") {
     for (int i = 0; i < 15; ++i) f.sim->update(1.0f / 60, in);
     CHECK(p.anim.velocity.y < -game::PLAYER_RUN * 0.6f);
 }
+
+// ---- MINIMAP: view transform, rim clamping, marker filtering, baked layers
+#include "game/content/city.hpp"
+#include "game/content/minimap_map.hpp"
+#include "game/sim/npc.hpp"
+
+TEST("Minimap: Welt -> Karte -> Welt ist verlustfrei (beliebige Drehung)") {
+    for (float yaw : {0.0f, 0.7f, -2.3f, 3.1f})
+        for (bool north : {false, true}) {
+            const game::MapView v = game::makeMapView({120, -40}, yaw, north, 70, 104);
+            for (Vec2 w : {Vec2{120, -40}, Vec2{150, -10}, Vec2{80, -95}, Vec2{-300, 400}}) {
+                const Vec2 back = game::mapToWorld(v, game::worldToMap(v, w));
+                CHECK_NEAR(back.x, w.x, 1e-3);
+                CHECK_NEAR(back.y, w.y, 1e-3);
+            }
+            CHECK_NEAR(length(game::worldToMap(v, {120 + 70, -40})), 104.0, 1e-3);  // radius in metres -> pixels
+        }
+}
+
+TEST("Minimap: Kamerablick zeigt nach oben, Norden-oben-Modus ignoriert die Kamera") {
+    const float yaw = 1.1f;
+    const Vec2 fwd{-std::sin(yaw), -std::cos(yaw)}, right{-fwd.y, fwd.x};  // as in Game::update
+    const game::MapView v = game::makeMapView({0, 0}, yaw, false, 50, 100);
+    const Vec2 ahead = game::worldToMap(v, fwd * 10.0f), side = game::worldToMap(v, right * 10.0f);
+    CHECK_NEAR(ahead.x, 0.0, 1e-4);
+    CHECK(ahead.y < -19.9f);  // up on screen
+    CHECK(side.x > 19.9f);    // right on screen
+    CHECK_NEAR(side.y, 0.0, 1e-4);
+    const game::MapView n = game::makeMapView({0, 0}, yaw, true, 50, 100);
+    const Vec2 north = game::worldToMap(n, {0, -10}), east = game::worldToMap(n, {10, 0});
+    CHECK_NEAR(north.x, 0.0, 1e-5);
+    CHECK(north.y < 0);
+    CHECK(east.x > 0);
+    // icon rotation: up = 0, right = +90 degrees (SpriteBatch turns clockwise on screen)
+    CHECK_NEAR(game::mapSpriteRotation({0, -1}), 0.0, 1e-6);
+    CHECK_NEAR(game::mapSpriteRotation({1, 0}), double(PI) / 2, 1e-5);
+    CHECK_NEAR(game::mapSpriteRotation(game::worldDirToMap(v, fwd)), 0.0, 1e-4);
+}
+
+TEST("Minimap: Punkte ausserhalb werden auf den Rand gezogen") {
+    bool c = true;
+    Vec2 p = game::clampToRim({30, 40}, 100, c);
+    CHECK(!c);
+    CHECK_NEAR(p.x, 30.0, 1e-6);
+    p = game::clampToRim({300, -400}, 100, c);
+    CHECK(c);
+    CHECK_NEAR(length(p), 100.0, 1e-3);
+    CHECK_NEAR(p.x / p.y, 300.0 / -400.0, 1e-5);  // same direction
+    const game::MinimapLayout l = game::minimapLayout(2, 1920);
+    CHECK(l.cx + l.radius + l.bezel <= 1920.0f - 23.9f);  // margin at the right edge
+    CHECK(l.bottom > l.cy + l.radius);
+}
+
+TEST("Minimap: Markierungen - Gruppe am Rand, Feinde nur nah oder im Kampf") {
+    auto actor = [](int id, Vec2 at) {
+        game::Actor a;
+        a.id = id;
+        a.anim.pos = {at.x, 0, at.y};
+        return a;
+    };
+    std::vector<game::Actor> actors;
+    game::Actor me = actor(1, {0, 0});
+    me.slot = 0;
+    actors.push_back(me);
+    game::Actor mate = actor(2, {0, 500});  // far away: on the rim
+    mate.slot = 1;
+    mate.cls = game::ClassId::Klinge;
+    actors.push_back(mate);
+    auto hostile = [&](int id, Vec2 at) {
+        game::Actor a = actor(id, at);
+        a.faction = game::Faction::Hostile;
+        a.kind = game::EnemyKind::Warrior;
+        return a;
+    };
+    actors.push_back(hostile(10, {20, 0}));   // within 40 m: shown
+    actors.push_back(hostile(11, {0, -55}));  // inside the map but beyond the radar range, idle: hidden
+    game::Actor chase = hostile(12, {300, 0});  // engaged far away: on the rim
+    chase.engaged = true;
+    actors.push_back(chase);
+    game::Actor dead = hostile(13, {5, 5});
+    dead.hp = 0;
+    actors.push_back(dead);
+    game::Actor inst = hostile(14, {6, 0});  // belongs to a dungeon run: not in the open world
+    inst.instance = true;
+    actors.push_back(inst);
+    game::Actor boss = hostile(15, {10, 10});
+    boss.kind = game::EnemyKind::Boss;
+    actors.push_back(boss);
+
+    const game::MapView v = game::makeMapView({0, 0}, 0, true, 70, 100);
+    game::MapMarkers out;
+    game::selectActorMarkers(v, actors, 1, false, out);
+    CHECK_EQ(out.count, 4);
+    int party = 0, hostiles = 0, engaged = 0, bosses = 0;
+    for (int i = 0; i < out.count; ++i) {
+        const game::MapMarker& m = out.items[size_t(i)];
+        CHECK(length(m.px) <= 100.0f);
+        if (m.kind == game::MapMarkerKind::Party) {
+            ++party;
+            CHECK(m.onRim);
+            CHECK(m.px.y > 0);  // +z is down on a north-up map
+        }
+        hostiles += m.kind == game::MapMarkerKind::Hostile;
+        bosses += m.kind == game::MapMarkerKind::Boss;
+        if (m.kind == game::MapMarkerKind::Engaged) {
+            ++engaged;
+            CHECK(m.onRim);
+        }
+    }
+    CHECK_EQ(party, 1);
+    CHECK_EQ(hostiles, 1);
+    CHECK_EQ(engaged, 1);
+    CHECK_EQ(bosses, 1);
+    CHECK(out.items[size_t(out.count - 1)].kind == game::MapMarkerKind::Party);  // drawn last = on top
+
+    out.clear();
+    game::selectActorMarkers(v, actors, 1, true, out);  // in the run only instance enemies count
+    int inRun = 0;
+    for (int i = 0; i < out.count; ++i) inRun += out.items[size_t(i)].kind == game::MapMarkerKind::Hostile;
+    CHECK_EQ(inRun, 1);
+
+    std::vector<game::Npc> npcs(3);
+    npcs[0].role = game::NpcRole::Vendor, npcs[0].pos = {10, 10};
+    npcs[1].role = game::NpcRole::Vendor, npcs[1].pos = {10, 10}, npcs[1].hidden = true;
+    npcs[2].role = game::NpcRole::Worker, npcs[2].pos = {5, 5};
+    out.clear();
+    game::selectVendorMarkers(v, npcs, out);
+    CHECK_EQ(out.count, 1);
+    game::addPoiMarker(v, {0, 900}, game::MapMarkerKind::Lift, false, out);  // outside, no rim: dropped
+    CHECK_EQ(out.count, 1);
+    game::addPoiMarker(v, {0, 900}, game::MapMarkerKind::Lift, true, out);
+    CHECK_EQ(out.count, 2);
+    for (int i = 0; i < 200; ++i) game::addPoiMarker(v, {0, 0}, game::MapMarkerKind::Lift, true, out);  // never overflows
+    CHECK_EQ(out.count, game::MapMarkers::CAPACITY);
+}
+
+TEST("Minimap: Tiefenkarte traegt Raum-IDs, Nebel lichtet sich raumweise") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, 7);
+    const game::MapImage m = game::bakeDungeonMap(d, 256);
+    CHECK(m.w <= 256 && m.h <= 256 && m.w > 32 && m.h > 32);
+    CHECK_EQ(int(m.rgba.size()), m.w * m.h * 4);
+    CHECK(d.rooms.size() <= size_t(game::MAP_MAX_ROOMS));
+    for (size_t r = 0; r < d.rooms.size(); ++r) {  // the centre of every room carries its id
+        const Vec2 uv = m.uv(d.rooms[r].r.center());
+        const uint8_t* px = m.at(int(uv.x * float(m.w)), int(uv.y * float(m.h)));
+        CHECK_EQ(int(px[3]), int(r) + 1);
+    }
+    const Vec2 rock = m.uv({d.bounds.x0 - 4, d.bounds.z0 - 4});
+    CHECK_EQ(int(m.at(int(rock.x * float(m.w)), int(rock.y * float(m.h)))[3]), 0);
+
+    game::RoomsSeen seen{};
+    CHECK(game::revealRooms(d, d.entrance, 3, seen));
+    CHECK(seen[0] > 0);  // the entrance hall
+    CHECK(!game::revealRooms(d, d.entrance, 3, seen));  // nothing new
+    const int boss = game::bossRoom(d);
+    CHECK(boss > 0);
+    CHECK(seen[size_t(boss)] == 0);
+    CHECK(game::revealRooms(d, d.bossPos, 3, seen));
+    CHECK(seen[size_t(boss)] > 0);
+}
+
+TEST("Minimap: Oberweltkarte - Wasser, Strassen hell, Gebaeude dunkel") {
+    Heightfield hf;
+    hf.seed = 1337;
+    game::CityPlan city = game::planCity(hf, 1337u ^ 0xc17du, {0, 0});
+    hf.plateau = city.plateau;
+    JobSystem jobs;
+    const game::MapImage m = game::bakeWorldMap(hf, city, &jobs, 256, 2.0f);
+    CHECK_EQ(int(m.rgba.size()), 256 * 256 * 4);
+    auto lum = [&](Vec2 w) {
+        const Vec2 uv = m.uv(w);
+        const uint8_t* p = m.at(std::clamp(int(uv.x * 256), 0, 255), std::clamp(int(uv.y * 256), 0, 255));
+        CHECK_EQ(int(p[3]), 255);
+        return int(p[0]) + int(p[1]) + int(p[2]);
+    };
+    CHECK(!city.buildings.empty() && !city.streets.empty());
+    const game::Rect& b = city.buildings[0].r;
+    const game::Rect* wide = &city.streets[0].r;
+    for (const game::CityStreet& s : city.streets)
+        if (std::min(s.r.width(), s.r.depth()) > std::min(wide->width(), wide->depth())) wide = &s.r;
+    CHECK(lum(b.center()) < lum(wide->center()));
+    // deterministic
+    const game::MapImage again = game::bakeWorldMap(hf, city, nullptr, 256, 2.0f);
+    CHECK(again.rgba == m.rgba);
+}

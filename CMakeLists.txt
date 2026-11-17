@@ -76,6 +76,7 @@ add_library(mm_game_logic STATIC
   game/content/world_rules.cpp
   game/content/city.cpp
   game/content/buildings.cpp
+  game/content/minimap_map.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
@@ -145,7 +146,7 @@ if(MM_BUILD_CLIENT)
   target_compile_options(mm_miniaudio PRIVATE -w)
   target_link_libraries(mm_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp engine/audio/device.cpp)
+  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 

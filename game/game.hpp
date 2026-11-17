@@ -47,6 +47,7 @@ struct GameOptions {
 };
 
 class Crowd;  // NPC
+class Minimap;  // MINIMAP
 
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
 class Game {
@@ -138,6 +139,7 @@ private:
     std::unique_ptr<WorldSim> sim_;
     std::unique_ptr<mm::SpriteBatch> batch_;
     std::unique_ptr<mm::Texture> white_;
+    std::unique_ptr<Minimap> minimap_;  // MINIMAP: top right (game/minimap.*)
     mm::PixelFont font_;
     mm::Camera camera_;
     mm::Camera2D ui_;

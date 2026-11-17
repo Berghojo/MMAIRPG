@@ -69,7 +69,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 LMB Angriff (3er-Combo) · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
-T Zeitraffer · Esc Ende
+T Zeitraffer · M Karte nordwaerts/mitdrehend · Esc Ende
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
 Hochskalierung, Zahl/Größe der Schattenkaskaden, Vegetations-LOD und -Schatten (LOD1), Gras-Dichte,
@@ -290,6 +290,30 @@ Ausgabegeraet. **M** schaltet stumm, **+/-** aendern die Lautstaerke; `--no-audi
 laeuft das Spiel stumm weiter. `mm_audiorender --out <dir>` schreibt alle Klaenge als WAV, dazu `mix_kampf.wav`,
 `mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
 
+## Minimap
+
+Oben rechts sitzt eine runde Karte mit gealtertem Messingrand (Nieten, Patina) und einem **N** am Rand.
+Sie dreht sich mit der Kamera (Blickrichtung zeigt nach oben); **N** schaltet auf "Norden oben" und zurueck.
+
+- **Oberwelt:** vergilbtes Vermessungsblatt aus dem Heightfield (Schummerung von Nordwesten,
+  Hoehenlinien alle 10 m, jede fuenfte kraeftiger, Wasser mit Uferlinie), darueber die Dampfstadt aus
+  dem `CityPlan` (Strassen hell, Marktplatz, Gebaeudegrundrisse in Tusche, Stadtmauer). Radius 70 m;
+  ausserhalb des gebackenen Ausschnitts (1280 m um die Stadt) schraffiertes leeres Blatt.
+- **Unterstadt** (waehrend eines Laufs): dunkles Glas mit Phosphor-Umrissen, 5-m-Raster und Scanlines,
+  Radius 45 m. Nebel des Krieges pro Raum: ein Raum erscheint, sobald man ihm auf 3 m nahekommt; die
+  Kesselhalle (Boss) ist bernsteinfarben und wird markiert, sobald sie entdeckt ist.
+- **Markierungen:** Spieler als Pfeil in Blickrichtung in der Mitte; Gruppe als Punkte in Rollenfarbe
+  (Verteidiger blau, Heiler gruen, Schaden bernstein; ausserhalb als Pfeil am Rand); Feinde rot, nur im
+  Kampf (dann auch am Rand) oder innerhalb von 40 m; Boss als Raute; Haendler (NPC-Rolle Haendler) als
+  goldener Ring; Lift-Foerderturm als Messingquadrat (am Rand, wenn weiter weg), in der Tiefe der Liftkorb.
+- **Kosten:** beide Ebenen werden einmal beim Laden auf der CPU gebacken (Job-System, ~80-100 ms,
+  1024x1024 + bis 512x512 RGBA8 = ~5 MB VRAM) und danach nie wieder. Pro Frame: ein Quad (~230x230 px,
+  ein Texturzugriff pro Pixel, Drehung und Maske im Fragment-Shader, << 0,05 ms GPU) und die Markierungen
+  ueber den Sprite-Batch (2-3 Draw Calls, feste Markerliste ohne Heap-Allokation).
+- Code: `game/content/minimap_map.*` (GL-frei: Backen, Welt->Karte-Transformation, Randklemmung,
+  Markerauswahl; getestet in `tests/test_game.cpp`), `game/minimap.*` (Texturen, Shader, Zeichnen).
+  Das Instanz-Panel (Zeit, Feinde, Tode) steht jetzt unter der Karte.
+
 ## Code-Struktur
 
 ```
@@ -303,6 +327,7 @@ game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
 game/sim          Figuren-Animation, Welt-/Kampfsimulation; classes (Klassen/Fähigkeiten), party (5 Plätze, Bots),
                   skills (Bedrohung, Fähigkeiten, Geschosse), bots (Bot-Absicht)
 game/game.cpp     Client: Kamera, Eingabe, HUD, Profiler
+game/minimap.*    Minimap oben rechts (gebackene Karte + ein Quad pro Frame; Logik in game/content/minimap_map.*)
 tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
 web/              früherer 2D-Prototyp (TypeScript/WebGL2)
 ```
