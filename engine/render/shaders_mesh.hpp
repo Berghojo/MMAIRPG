@@ -287,7 +287,6 @@ void main() {
   } else if (type >= 5 && type <= 8) {  // ---- undercity (types 5-8): pump works below the steam city
     // seed: |w| = variant / sub-mode, w < 0 = buried interior. Merged static meshes carry the height
     // above the floor in v_uv.x (soot rises, wet streaks run down).
-    bool interior = v_material.w < 0.0;
     float sv = abs(v_material.w);
     float hgt = v_uv.x;
     vec3 bw = pow(abs(N), vec3(4.0));
@@ -422,20 +421,17 @@ void main() {
       s.rough = mix(s.rough, 0.15, wet);
     }
     s.N = N;
-    vec3 direct, ambient;
-    shade(s, v_world, direct, ambient);
-    if (interior) {
-      // buried: no sun or moon reaches the works (even with shadows off or beyond the cascades), and
-      // the sky light is only what seeps down the shafts; gas and furnace light comes from the lights
-      direct = s.emissive;
-      ambient *= vec3(0.5, 0.4, 0.3);  // seeped sky, warmed by soot and gaslight haze
-    }
-    o_direct = vec4(direct, 1.0);
-    o_ambient = vec4(ambient, 1.0);
-    return;
   }
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
+  // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
+  // No sun or moon reaches it (even with shadows off or beyond the cascades); the sky light is only what
+  // seeps down the shafts, warmed by soot and haze; gas and furnace light come from emissives / lights.
+  if (v_material.w < 0.0) {
+    direct = s.emissive;
+    ambient *= vec3(0.5, 0.4, 0.3);
+  }
+  // ---- end undercity
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

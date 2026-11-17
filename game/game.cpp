@@ -438,9 +438,13 @@ void Game::render(float dt) {
     }
 
     renderer_->focus = sim_->player().anim.pos;
-    // ---- undercity: below ground nothing of the open-world grass and foliage can be seen
+    // ---- undercity: below ground nothing of the open-world grass and foliage can be seen, and every
+    // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;
-    if (sim_->run().active) renderer_->settings.grass = renderer_->settings.vegetation = false;
+    if (sim_->run().active) {
+        renderer_->settings.grass = renderer_->settings.vegetation = false;
+        for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;
+    }
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
     renderer_->settings = outside;
     // ---- end undercity

@@ -268,7 +268,7 @@ void Game::addDungeon(const Vec3& cam) {
         m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
         m.color = t.heal                              ? Vec3{0.25f, 1.6f, 0.5f}
                   : t.shape == Telegraph::Ring        ? Vec3{2.1f, 0.25f, 0.1f}  // scalding ring: hostile = red/orange; white is decoration only
-                  : t.shape == Telegraph::Cone        ? Vec3{2.0f, 1.05f, 0.3f}
+                  : t.shape == Telegraph::Cone        ? Vec3{2.0f, 0.62f, 0.15f}
                                                       : Vec3{2.2f, 0.55f, 0.12f};
         m.progress = t.progress();
         renderer_->markers.push_back(m);
