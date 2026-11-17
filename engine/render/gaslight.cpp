@@ -139,7 +139,7 @@ void Gaslight::buildClusters(RingBuffer& ring, const Frustum& frustum, const std
     visible_.bindBase(gl::SHADER_STORAGE_BUFFER, 8);
     gl::MemoryBarrier(gl::BUFFER_UPDATE_BARRIER_BIT);
     const int nStatic = lampLevel > 0 ? std::min(staticCount_, MAX_SOURCES) : 0;
-    float planes[24];
+    float planes[24] = {};
     for (int i = 0; i < frustum.count; ++i) {
         const Vec4& p = frustum.planes[size_t(i)];
         planes[i * 4 + 0] = p.x, planes[i * 4 + 1] = p.y, planes[i * 4 + 2] = p.z, planes[i * 4 + 3] = p.w;

@@ -1,0 +1,6 @@
+game/content/sculpt_body.cpp:passedByValue:Function parameter 's' should be passed by const reference.
+game/content/sculpt_outfit.cpp:passedByValue:Function parameter 'region' should be passed by const reference.
+game/content/world_rules.cpp:passedByValue:Function parameter 'keepClear' should be passed by const reference.
+game/dungeon_view.cpp:passedByValue:Function parameter 'mesh' should be passed by const reference.
+game/game.cpp:passedByValue:Function parameter 'mesh' should be passed by const reference.
+game/game.cpp:passedByValue:Function parameter 'mesh' should be passed by const reference.

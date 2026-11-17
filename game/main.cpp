@@ -28,6 +28,7 @@ struct Args {
     std::string simulate;  // e.g. "attack" for screenshots in action
     int showcase = -1;
     std::string assets;
+    std::string dumpShaders;  // --dump-shaders: build every program, write the sources there, exit
 };
 
 /** Baked textures: --assets, else next to the executable, else the build tree that produced it. */
@@ -63,6 +64,7 @@ void usage() {
         "  --teleport <x>,<z>        Spielerposition\n"
         "  --time <stunden>          Tageszeit 0..24\n"
         "  --camera <yaw>,<pitch>,<abstand>\n"
+        "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
@@ -112,6 +114,7 @@ Args parse(int argc, char** argv) {
                 std::exit(2);
             }
         }
+        else if (k == "--dump-shaders") a.dumpShaders = val();
         else if (k == "--tex-skip") a.game.textureSkipMips = std::atoi(val().c_str());
         else if (k == "--lights-demo") {  // optional count
             a.game.lightsDemo = 48;
@@ -130,7 +133,15 @@ Args parse(int argc, char** argv) {
 int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
-    const bool headless = !args.screenshot.empty();
+    const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
+    if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
+        std::filesystem::create_directories(args.dumpShaders);
+#ifdef _WIN32
+        _putenv_s("MM_DUMP_SHADERS", args.dumpShaders.c_str());
+#else
+        setenv("MM_DUMP_SHADERS", args.dumpShaders.c_str(), 1);
+#endif
+    }
     try {
         mm::WindowConfig wc;
         wc.width = args.width;
@@ -151,6 +162,10 @@ int main(int argc, char** argv) {
         if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);
         if (args.simulate == "dungeon" || args.simulate == "boss") game.startDungeon(args.simulate == "boss");
+        if (!args.dumpShaders.empty()) {  // all programs are built while loading; no frame needed
+            std::printf("Shader nach %s geschrieben\n", args.dumpShaders.c_str());
+            return 0;
+        }
 
         constexpr float STEP = 1.0f / 60.0f;
         if (headless) {

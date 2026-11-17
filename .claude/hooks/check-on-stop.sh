@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code "Stop" hook: before Claude ends a turn, run tools/check.sh if C++/CMake sources
-# differ from HEAD. On failure, exit 2 so Claude sees the errors and keeps working.
+# differ from HEAD (--static: never uses the GPU). On failure, exit 2 so Claude sees the errors and keeps working.
 #
 # Loop protection without giving up early: the hook fingerprints the working tree. It only
 # blocks again if the tree changed since the last time it blocked - so every retry has to be
@@ -27,7 +27,7 @@ if [ "$(cat "$STATE/blocked" 2>/dev/null)" = "$fp" ]; then
   exit 0
 fi
 
-if out=$(tools/check.sh 2>&1); then
+if out=$(tools/check.sh --static 2>&1); then
   echo "$fp" >"$STATE/ok"
   exit 0
 fi

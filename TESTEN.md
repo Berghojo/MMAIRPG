@@ -78,9 +78,24 @@ Nützliche Schalter: `--teleport x,z` (Startpunkt), `--camera yaw,pitch,abstand`
 | Befehl | Zweck |
 |---|---|
 | `tools/check.sh` | Build + Unit-Tests + Render-Smoke-Test (Pflicht vor jedem Commit) |
+| `tools/check.sh --static` | ohne GPU: Build + Unit-Tests + cppcheck + alle Shader auf llvmpipe gebaut und mit glslangValidator geprüft (Gate für Agenten, parallel in mehreren Worktrees nutzbar) |
 | `tools/screenshots.sh build/shots` | 5 feste Szenen als PNG + GPU-Zeiten pro Pass |
 | `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato` | GPU-Zeit pro Szene; Ziel auf der RTX 4070 Super ≤ ~7 ms (≈ 16,7 ms auf einer RTX 2060) |
 | `tools/bench.sh` | alle Stufen × Szenen |
+
+`--static` im Detail:
+
+- **cppcheck** (`~/.local/bin/cppcheck`): nur Befunde, die nicht in `tools/cppcheck-baseline.txt` stehen,
+  lassen den Check scheitern. Absichtliche Fälle mit `// cppcheck-suppress <id>` in der Zeile darüber
+  markieren; nach dem Beheben alter Befunde die Liste neu schreiben:
+  `MM_CPPCHECK_BASELINE=1 tools/check.sh --static`.
+- **Shader**: `mmairpg --dump-shaders <verz.>` baut alle Shaderprogramme auf Mesas CPU-Renderer
+  (llvmpipe, nie die Grafikkarte), schreibt jede Stufe als Datei und beendet sich vor dem ersten Frame.
+  Ein Compiler- oder Linkfehler von Mesa lässt den Check scheitern; danach prüft `glslangValidator`
+  jedes Programm als GLSL 4.50 mit verlinkten Stufen (passen Vertex-Ausgaben und Fragment-Eingaben?).
+  Die Ausgaben liegen in `build-check/shaders/`.
+- Fehlt ein Werkzeug, GLFW oder ein Display, meldet das Skript `skip: …` statt zu scheitern.
+- Es beweist nur, dass alles kompiliert; wie die Bilder aussehen, zeigt erst ein Spieltest.
 
 Ein einzelnes Standbild ohne Fenster-Interaktion:
 

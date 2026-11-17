@@ -3,7 +3,7 @@ name: check
 description: Run the MMAIRPG quality gate (-Werror build, unit tests, client compile check) and fix what it reports. Use before saying a change works, before committing, or when asked to "build", "test" or "check".
 ---
 
-Run `tools/check.sh` (add `--no-client` for a quick core-only loop while iterating on sim code,
+Agents run `tools/check.sh --static` (no GPU: adds cppcheck + shader validation on llvmpipe). Otherwise run `tools/check.sh` (add `--no-client` for a quick core-only loop while iterating on sim code,
 `--client` to insist on a real client link where GLFW is installed).
 
 - Green: report the three `ok:` lines verbatim, nothing more.

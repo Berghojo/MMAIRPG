@@ -97,7 +97,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
     auto pushInstances = [&](size_t i, const Model& m, int boneBase, int lod, const Mat4& root, const Mat4* boneWorld,
                              bool worldIsLocal) {
         const View& v = views_[i];
-        auto inst = [&](MeshHandle mesh, int slot) {
+        auto inst = [&](const MeshHandle& mesh, int slot) {
             const SlotMaterial& s = v.look[size_t(slot)];
             DynamicInstance d;
             d.mesh = mesh;

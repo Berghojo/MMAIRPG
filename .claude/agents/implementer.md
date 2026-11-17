@@ -17,6 +17,8 @@ The worktree has its own `build-check/`; the first `tools/check.sh` is a full bu
 
 Rules:
 
+- Gate: `tools/check.sh --static`; no client runs on the GPU unless the brief says so; end the report with a playtest checklist.
+
 - Stay inside your owned files. A file owned by another stream may only be edited in the region the
   brief allows (e.g. one `else if (type == 9)` branch of DYNAMIC_FS); keep such edits small and
   self-contained so the coordinator's merge is mechanical. Need more? Say so in your report instead.
