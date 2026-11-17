@@ -209,6 +209,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         heights_[size_t(i)] = look.heightScale();
         weapons_[size_t(i)] = uint8_t(look.weapon());
         species_[size_t(i)] = look.species;
+        offhands_[size_t(i)] = uint8_t(look.offhand());
     }
     // ---- AUDIO: procedural sounds, then the output device (none or --no-audio: silent, one line)
     volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
@@ -704,6 +705,7 @@ void Game::update(float dt) {
         const size_t arch = size_t(archetypeOf(a));
         a.anim.weapon = weapons_[arch];
         a.anim.species = species_[arch];
+        a.anim.offhand = offhands_[arch];
         a.anim.stowReach = int(models_[arch].reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a finished cooldown flashes once
@@ -1125,6 +1127,7 @@ void Game::render(float dt) {
             a.anim.dyn.init = false;  // pose from the state, not the player's springs
             a.anim.weapon = weapons_[size_t(i)];
             a.anim.species = species_[size_t(i)];
+            a.anim.offhand = offhands_[size_t(i)];
             a.anim.seed = uint32_t(a.id) * 2654435761u;
             const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.95f : 0.0f;
             a.anim.pos = p.anim.pos + right * x;

@@ -69,7 +69,7 @@ bool inHitWindow(Action a, float t) {
 }
 
 float heavyInHand(const CharacterState& s) {
-    return weaponAnimProfile(s.weapon).heaviness * smoothRange(0.5f, 1.0f, s.weaponDrawn);
+    return loadoutHeaviness(s.weapon, s.offhand) * smoothRange(0.5f, 1.0f, s.weaponDrawn);
 }
 
 LegPose solveLeg(const HumanoidRig& r, int side, const Quat& pelvis, Vec3 pelvisPos, Vec3 ankle, float footPitch) {
@@ -203,10 +203,21 @@ float castCurve(float t) { return track(t, {{0.0f, 0.0f}, {0.2f, -0.35f}, {0.36f
  * The draw / stow reach is not springed: evaluate() lays it on top so the hand meets the holster exactly
  * when the weapon changes socket.
  */
+/** Left-right mirror of the upper-body parameters (dual-blade swings with the off hand). */
+Upper mirrorUpper(const Upper& a) {
+    Upper m = a;
+    m[R_FWD] = a[L_FWD], m[L_FWD] = a[R_FWD];
+    m[R_ELBOW] = a[L_ELBOW], m[L_ELBOW] = a[R_ELBOW];
+    m[R_OUT] = -a[L_OUT], m[L_OUT] = -a[R_OUT];  // out is + for the left arm, - for the right
+    m[CHEST_YAW] = -a[CHEST_YAW], m[SPINE_ROLL] = -a[SPINE_ROLL];
+    m[R_TWIST] = 0;  // the left arm has no twist parameter
+    return m;
+}
+
 Upper upperTarget(const CharacterState& s, const Gait& g) {
     const WeaponAnimProfile& wp = weaponAnimProfile(s.weapon);
     const SpeciesStyle& st = speciesStyle(s.species);
-    const float H = wp.heaviness;
+    const float H = loadoutHeaviness(s.weapon, s.offhand);  // a tower shield makes a light sabre heavy
     const float dur = actionDuration(s.action);
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
@@ -231,7 +242,24 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     u[L_FWD] = lerpf(u[L_FWD], wp.guardFwd + 0.15f, two);
     u[L_OUT] = lerpf(u[L_OUT], -0.3f, two);
     u[L_ELBOW] = lerpf(u[L_ELBOW], wp.guardElbow + 0.3f, two);
-    const Upper base = u;
+    // off-hand item: shield braced forward / second blade low and out; behind a shield the main weapon hangs low
+    const OffhandAnimProfile& op = offhandAnimProfile(s.offhand);
+    if (s.offhand != 0) {
+        u[L_FWD] = lerpf(u[L_FWD], op.guardFwd - swingA * 0.2f, drawn);
+        u[L_OUT] = lerpf(u[L_OUT], op.guardOut, drawn);
+        u[L_ELBOW] = lerpf(u[L_ELBOW], op.guardElbow, drawn);
+        if (op.mainLow) {
+            u[R_FWD] = lerpf(u[R_FWD], 0.15f - swingA * 0.2f, drawn);
+            u[R_OUT] = lerpf(u[R_OUT], -0.45f, drawn);
+            u[R_ELBOW] = lerpf(u[R_ELBOW], 0.5f, drawn);
+        }
+    }
+    const Upper base0 = u;
+    // dual blades: the second strike of the combo is the mirrored forehand of the off hand (left, right, left ...)
+    const bool mirrored = op.dual && s.action == Action::Attack2 && drawn > 0.5f;
+    const Upper base = mirrored ? mirrorUpper(base0) : base0;
+    if (mirrored) u = base;
+    const Action strike = mirrored ? Action::Attack1 : s.action;  // the attack style picks the swing (see swingKeys)
     const SwingKeys k = swingKeys(s.action, H);
     const Ease windE = H > 0.5f ? Ease::In : Ease::Smooth;  // heavy: slow start, then the weight takes over
     const float a = 1.0f + 0.4f * H;                       // bigger arcs for heavy weapons
@@ -239,7 +267,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     const float since = t - k.hit;
     const float shudder = since > 0 ? H * std::exp(-since * 25.0f) * std::sin(since * 70.0f) : 0.0f;
     // swings: anticipation (wind-up) -> fast strike -> follow-through -> recovery; the torso drives them
-    switch (s.action) {
+    switch (strike) {
         case Action::Attack1:  // forehand slash, right -> left
             u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, -0.95f * a, windE}, {k.hit, 0.85f * a, Ease::Out}, {k.follow, (0.95f + 0.3f * H) * a}, {1, 0}});
             u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, 1.25f + 0.4f * H, windE}, {k.hit, 1.5f, Ease::Out}, {k.follow, 1.1f - 0.6f * H}, {1, base[R_FWD]}});
@@ -313,9 +341,14 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
         }
         default: break;
     }
+    if (mirrored) u = mirrorUpper(u);
     if (isSwing(s.action)) {
         const float w = swingWeight(s);
-        for (size_t i = 0; i < u.size(); ++i) u[i] = lerpf(base[i], u[i], w);
+        for (size_t i = 0; i < u.size(); ++i) u[i] = lerpf(base0[i], u[i], w);
+        if (op.holdInSwing > 0) {  // the shield stays up between and during swings
+            const float hold = op.holdInSwing * drawn;
+            for (const UpperParam i : {L_FWD, L_OUT, L_ELBOW}) u[size_t(i)] = lerpf(u[size_t(i)], base0[size_t(i)], hold);
+        }
     }
     // jump: arms thrown up at take-off, free arm out for balance in the air
     if (g.jump) {
@@ -358,7 +391,7 @@ void stepAnimation(CharacterState& s, float dt) {
         d.gaitSpeed = g.speed;
         d.gaitDir = g.dir;
         d.dashDir = s.dodgeDir;
-        const DashFeet df = dashFeet(d.dashDir, 0.0f, weaponAnimProfile(s.weapon).heaviness, s.species);
+        const DashFeet df = dashFeet(d.dashDir, 0.0f, loadoutHeaviness(s.weapon, s.offhand), s.species);
         d.dashFoot = {df.foot[0], df.foot[1]};
         d.dashSupport = {df.support[0], df.support[1]};
         d.dashLean = df.lean;
@@ -396,7 +429,7 @@ void stepAnimation(CharacterState& s, float dt) {
     spring(d.dashW, d.dashWVel, s.action == Action::Dodge ? dashLegEnvelope(d.dashT) : 0.0f, 45.0f, 1.0f, dt);
     d.dashW = std::clamp(d.dashW, 0.0f, 1.0f);
     {
-        const DashFeet df = dashFeet(d.dashDir, d.dashT, weaponAnimProfile(s.weapon).heaviness, s.species);
+        const DashFeet df = dashFeet(d.dashDir, d.dashT, loadoutHeaviness(s.weapon, s.offhand), s.species);
         for (size_t i = 0; i < 2; ++i) {
             spring(d.dashFoot[i].x, d.dashFootVel[i].x, df.foot[i].x, 40.0f, 1.0f, dt);
             spring(d.dashFoot[i].y, d.dashFootVel[i].y, df.foot[i].y, 40.0f, 1.0f, dt);
@@ -485,7 +518,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     Upper u = d.init ? d.pose : upperTarget(s, g);
     const WeaponAnimProfile& wp = weaponAnimProfile(s.weapon);
     const SpeciesStyle& st = speciesStyle(s.species);
-    const float H = wp.heaviness;
+    const float H = loadoutHeaviness(s.weapon, s.offhand);  // a tower shield makes a light sabre heavy
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
     const float heavyHeld = heavyInHand(s);
     const float scale = std::max(0.3f, s.scale), inv = 1.0f / scale;  // the pose is scaled with the root
@@ -517,7 +550,12 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     ii.weight = d.init ? d.idleW : (standingStill(s) ? 1.0f : 0.0f);
     ii.combat = smooth(0.5f, 1.0f, drawn);
     ii.heavy = heavyHeld;
-    const IdlePose id = idleLayer(ii);
+    IdlePose id = idleLayer(ii);
+    if (wp.rest == WeaponRest::Upright) {  // leans on the upright staff at rest; the lantern hand sways a little
+        const float lean = ii.weight * smooth(0.5f, 1.0f, drawn);
+        id.spineRoll += 0.07f * lean, id.hipShift -= 0.025f * lean, id.hipRoll += 0.03f * lean;
+        id.rFwd += 0.035f * std::sin(s.time * 1.3f + float(s.seed % 7)) * lean;
+    }
 
     // ---- draw / stow: reach to the holster (grip at weaponDrawn 0.5, where the weapon changes socket), pull
     // through an arc and settle into the ready grip; reverse to stow. Upper body only, over any locomotion.
@@ -547,6 +585,15 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         }
     }
 
+    // the off hand draws its item at the same time (second blade, shield from the back): reach, grip, pull
+    if (s.offhand != 0 && drawn > 0.0f && drawn < 1.0f && s.action != Action::Death) {
+        const ArmReach& h = offhandAnimProfile(s.offhand).grab;
+        const float hp[3] = {h.rFwd, h.rOut, h.rElbow};
+        const int idx[3] = {L_FWD, L_OUT, L_ELBOW};
+        const float w = drawn <= 0.5f ? ease(Ease::Smooth, drawn / 0.5f) : 1.0f - ease(Ease::Smooth, (drawn - 0.5f) / 0.5f);
+        for (int i = 0; i < 3; ++i) u[size_t(idx[i])] = lerpf(u[size_t(idx[i])], hp[i], w);
+        u[SPINE_PITCH] += h.spinePitch * w;
+    }
     const float drawYaw = u[CHEST_YAW] - chestBeforeDraw;  // torso twist of the draw / stow reach
 
     // ---- legs: foot targets from the stride cycle along the actual movement (strafing / backpedalling while
@@ -699,7 +746,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         Quat handRot;
         rightHand(r, shR, uaR, faR, hdR, hand, handRot);
         Quat ua, fa, hd;
-        leftArmIK(r, shL, hand + handRot.rotate({0, 0, -0.16f}), handRot, ua, fa, hd);
+        leftArmIK(r, shL, hand + handRot.rotate({0, 0, wp.offGrip}), handRot, ua, fa, hd);
         uaL = Quat::slerp(uaL, ua, gripW);
         faL = Quat::slerp(faL, fa, gripW);
         hdL = Quat::slerp(hdL, hd, gripW);

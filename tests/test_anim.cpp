@@ -27,10 +27,13 @@ struct GripGap {
     float pos = 0;
     bool found = false;
 };
-GripGap gripGap(const game::CharacterModel& m, game::Weapon w, const mm::Pose* override = nullptr) {
+GripGap gripGap(const game::CharacterModel& m, game::Weapon w, const mm::Pose* override = nullptr, game::Offhand oh = game::Offhand::None,
+               int bone = -1) {
     const auto& rig = game::humanoidRig();
+    if (bone < 0) bone = rig.hand[1];
     game::CharacterState s;
     s.weapon = uint8_t(w);
+    s.offhand = uint8_t(oh);
     s.weaponDrawn = 0.5f;
     s.seed = 7;
     Heightfield hf;
@@ -47,18 +50,18 @@ GripGap gripGap(const game::CharacterModel& m, game::Weapon w, const mm::Pose* o
     computeWorld(m.skel, pose, Mat4{}, world);
     GripGap out;
     for (const game::RigidPart& p : m.rigid) {
-        if (p.bone != rig.hand[1] || p.stowBone < 0) continue;
+        if (p.bone != bone || p.stowBone < 0) continue;
         const Mat4 virtualHand = world[size_t(p.stowBone)] * p.stowLocal * p.local.inverse();
-        out.pos = length(translation(virtualHand) - translation(world[size_t(rig.hand[1])]));
+        out.pos = length(translation(virtualHand) - translation(world[size_t(bone)]));
         out.found = true;
         break;
     }
     return out;
 }
-game::CharacterModel weaponModel(game::Weapon w) {
+game::CharacterModel weaponModel(game::Weapon w, game::Offhand oh = game::Offhand::None) {
     game::Appearance a = game::presetAppearance(game::Species::Human, 0);
     a.styles[size_t(game::StyleCategory::Weapon)] = uint8_t(w);
-    a.styles[size_t(game::StyleCategory::Offhand)] = 0;
+    a.styles[size_t(game::StyleCategory::Offhand)] = uint8_t(oh);
     return game::buildCharacter(a, {1, &animJobs()});
 }
 }  // namespace
@@ -66,33 +69,18 @@ game::CharacterModel weaponModel(game::Weapon w) {
 // Temporary: fits the grab poses of the profile table (MM_TUNE_GRAB=1 mm_tests).
 TEST("Werkzeug: Griffposen an die Holster anpassen (nur mit MM_TUNE_GRAB)") {
     if (!std::getenv("MM_TUNE_GRAB")) return;
-    const auto& rig = game::humanoidRig();
+    const int only = std::atoi(std::getenv("MM_TUNE_GRAB"));  // 1 = all weapons, else the Weapon id + 1
     for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        if (only > 1 && w != only - 1) continue;
         const game::CharacterModel m = weaponModel(game::Weapon(w));
-        game::CharacterState s;
-        s.weapon = uint8_t(w);
-        s.weaponDrawn = 0.5f;
-        s.seed = 7;
-        for (const game::RigidPart& p : m.rigid)
-            if (p.bone == rig.hand[1] && p.stowBone >= 0) s.stowReach = int(p.reach);
-        Heightfield hf;
-        hf.seed = 1337;
-        game::Ground g{&hf};
-        s.pos = {0, hf.height(0, 0), 0};
-        mm::Pose pose;
-        Mat4 root;
-        game::HumanoidAnimator().evaluate(s, g, pose, root);
         const auto& prof = game::weaponAnimProfile(uint8_t(w));
-        const Quat sp0 = pose.rotation[size_t(rig.spine)], ch0 = pose.rotation[size_t(rig.chest)];
+        const game::ArmReach orig = prof.grab;
+        // through the real evaluate(): the fitted values go straight into the profile table
         auto cost = [&](const float* x) {
-            mm::Pose q = pose;
-            q.rotation[size_t(rig.spine)] = Quat::axisAngle({0, 1, 0}, x[3] * 0.5f) * Quat::axisAngle({1, 0, 0}, x[4]) * sp0;
-            q.rotation[size_t(rig.chest)] = Quat::axisAngle({0, 1, 0}, x[3] * 0.5f) * ch0;
-            q.rotation[size_t(rig.upperArm[1])] = Quat::axisAngle({0, 0, 1}, x[1]) * Quat::axisAngle({1, 0, 0}, -x[0]);
-            q.rotation[size_t(rig.foreArm[1])] = Quat::axisAngle({1, 0, 0}, -x[2]);
-            return gripGap(m, game::Weapon(w), &q).pos + 0.06f * (std::abs(x[3]) + std::abs(x[4]));
+            game::overrideGrabPose(uint8_t(w), {x[0], x[1], x[2], x[3], x[4]});
+            return gripGap(m, game::Weapon(w)).pos + 0.02f * (std::abs(x[3]) + std::abs(x[4]));
         };
-        const float lo[5] = {-1.6f, -1.2f, 0.0f, -1.2f, -0.2f}, hi[5] = {3.2f, 1.8f, 2.6f, 1.4f, 0.75f};
+        const float lo[5] = {-1.6f, -1.2f, 0.0f, -1.5f, -0.2f}, hi[5] = {3.2f, 2.4f, 2.6f, 1.7f, 0.7f};  // torso: at most ~70 deg twist, ~40 deg bend
         float best[5] = {0, 0, 0, 0, 0}, bc = 1e9f;
         float x[5];
         for (x[0] = lo[0]; x[0] <= hi[0]; x[0] += 0.2f)
@@ -116,9 +104,58 @@ TEST("Werkzeug: Griffposen an die Holster anpassen (nur mit MM_TUNE_GRAB)") {
                     }
                 if (!moved) break;
             }
-        std::printf("    %s: jetzt %.3f m -> %.3f m: fwd %.2f out %.2f elbow %.2f torsoYaw %+.2f pitch %+.2f\n", prof.name,
-                    double(gripGap(m, game::Weapon(w)).pos), double(bc), double(best[0]), double(best[1]), double(best[2]), double(best[3]),
+        game::overrideGrabPose(uint8_t(w), orig);
+        const float now = gripGap(m, game::Weapon(w)).pos;
+        game::overrideGrabPose(uint8_t(w), {best[0], best[1], best[2], best[3], best[4]});
+        const float fitted = gripGap(m, game::Weapon(w)).pos;
+        game::overrideGrabPose(uint8_t(w), orig);
+        std::printf("    %s: jetzt %.3f m -> %.3f m: {%.2ff, %.2ff, %.2ff, %.2ff, %.2ff}\n", prof.name, double(now), double(fitted), double(best[0]), double(best[1]), double(best[2]), double(best[3]),
                     double(best[4]));
+    }
+}
+
+// Temporary: fits the off-hand grab poses (MM_TUNE_OFFHAND=1 mm_tests): left arm fwd/out/elbow + spine pitch.
+TEST("Werkzeug: Nebenhand-Griffposen anpassen (nur mit MM_TUNE_OFFHAND)") {
+    if (!std::getenv("MM_TUNE_OFFHAND")) return;
+    const auto& rig = game::humanoidRig();
+    const std::pair<game::Weapon, game::Offhand> kits[] = {{game::Weapon::Cleaver, game::Offhand::Cleaver}, {game::Weapon::Sabre, game::Offhand::RiotShield}};
+    for (const auto& [wpn, oh] : kits) {
+        const game::CharacterModel m = weaponModel(wpn, oh);
+        const int bone = oh == game::Offhand::RiotShield ? rig.foreArm[0] : rig.hand[0];
+        const game::ArmReach orig = game::offhandAnimProfile(uint8_t(oh)).grab;
+        auto cost = [&](const float* x) {
+            game::overrideOffhandGrab(uint8_t(oh), {x[0], x[1], x[2], 0, x[3]});
+            return gripGap(m, wpn, nullptr, oh, bone).pos + 0.02f * std::abs(x[3]);
+        };
+        const float lo[4] = {-2.0f, -1.2f, 0.0f, -0.2f}, hi[4] = {3.0f, 2.0f, 2.6f, 0.6f};
+        float best[4] = {}, bc = 1e9f, x[4];
+        for (x[0] = lo[0]; x[0] <= hi[0]; x[0] += 0.15f)
+            for (x[1] = lo[1]; x[1] <= hi[1]; x[1] += 0.15f)
+                for (x[2] = lo[2]; x[2] <= hi[2]; x[2] += 0.2f)
+                    for (x[3] = lo[3]; x[3] <= hi[3]; x[3] += 0.2f) {
+                        const float c = cost(x);
+                        if (c < bc) bc = c, std::copy(x, x + 4, best);
+                    }
+        for (float st = 0.08f; st > 0.004f; st *= 0.5f)
+            for (int it = 0; it < 40; ++it) {
+                bool moved = false;
+                for (int k = 0; k < 4; ++k)
+                    for (float d : {-st, st}) {
+                        float y[4];
+                        std::copy(best, best + 4, y);
+                        y[k] = std::clamp(y[k] + d, lo[k], hi[k]);
+                        const float c = cost(y);
+                        if (c < bc) bc = c, std::copy(y, y + 4, best), moved = true;
+                    }
+                if (!moved) break;
+            }
+        game::overrideOffhandGrab(uint8_t(oh), orig);
+        const float now = gripGap(m, wpn, nullptr, oh, bone).pos;
+        game::overrideOffhandGrab(uint8_t(oh), {best[0], best[1], best[2], 0, best[3]});
+        const float fitted = gripGap(m, wpn, nullptr, oh, bone).pos;
+        game::overrideOffhandGrab(uint8_t(oh), orig);
+        std::printf("    %s: jetzt %.3f m -> %.3f m: {%.2ff, %.2ff, %.2ff, 0.0f, %.2ff}\n", game::offhandAnimProfile(uint8_t(oh)).name, double(now),
+                    double(fitted), double(best[0]), double(best[1]), double(best[2]), double(best[3]));
     }
 }
 
@@ -171,9 +208,62 @@ TEST("Waffe ziehen: Hand am Holster beim Griffwechsel (kein Teleport der Waffe)"
         const GripGap gap = gripGap(m, game::Weapon(w));
         std::printf("    %s: Hand %.3f m vom Holstergriff\n", game::weaponAnimProfile(uint8_t(w)).name, double(gap.pos));
         CHECK(gap.found);
-        // the renderer glides the weapon over the last few cm (Game::addCharacter); before the fit it was 0.3-0.85 m
-        CHECK(gap.pos < (w == int(game::Weapon::LanternStaff) ? 0.17f : 0.1f));
+        // the renderer glides the weapon over the last cm (Game::addCharacter); before the fit it was 0.3-0.85 m.
+        // Sabre and staff keep a gap: their sockets sit where a comfortable torso twist cannot reach exactly.
+        const bool loose = w == int(game::Weapon::LanternStaff) || w == int(game::Weapon::Sabre);
+        CHECK(gap.pos < (loose ? 0.17f : 0.1f));
     }
+    // off hand: the second cleaver (mirrored lower-back socket) and the tower shield (forearm, from the back)
+    const auto& rig = game::humanoidRig();
+    const game::CharacterModel dual = weaponModel(game::Weapon::Cleaver, game::Offhand::Cleaver);
+    const GripGap left = gripGap(dual, game::Weapon::Cleaver, nullptr, game::Offhand::Cleaver, rig.hand[0]);
+    const game::CharacterModel bulwark = weaponModel(game::Weapon::Sabre, game::Offhand::RiotShield);
+    const GripGap shield = gripGap(bulwark, game::Weapon::Sabre, nullptr, game::Offhand::RiotShield, rig.foreArm[0]);
+    std::printf("    Zweitklinge: Hand %.3f m vom Holstergriff, Schild: Unterarm %.3f m\n", double(left.pos), double(shield.pos));
+    CHECK(left.found && shield.found);
+    CHECK(left.pos < 0.1f);
+    CHECK(shield.pos < 0.15f);  // forearm-mounted: the renderer glides the shield onto the arm
+}
+
+TEST("Nebenhand-Profile: Schild schwer und oben, Zweitklinge wechselt die Hand, Gewehr bereit") {
+    CHECK_EQ(game::offhandAnimProfileCount(), int(game::Offhand::Count));
+    const auto& shield = game::offhandAnimProfile(uint8_t(game::Offhand::RiotShield));
+    const auto& blade = game::offhandAnimProfile(uint8_t(game::Offhand::Cleaver));
+    CHECK(shield.holdInSwing > 0.5f && shield.mainLow && !shield.dual);
+    CHECK(blade.dual && blade.holdInSwing == 0.0f);
+    CHECK_EQ(game::offhandAnimProfile(200).bulk, 0.0f);  // unknown ids fall back to "none"
+    // Bollwerk: a light sabre behind a tower shield counts as heavy
+    CHECK(game::loadoutHeaviness(uint8_t(game::Weapon::Sabre), uint8_t(game::Offhand::RiotShield)) >= 0.5f);
+    CHECK_EQ(game::loadoutHeaviness(uint8_t(game::Weapon::Sabre), 0), 0.0f);
+    CHECK(game::RIFLE_PROFILE.twoHanded && game::RIFLE_PROFILE.rest == game::WeaponRest::Shouldered);
+    CHECK(!game::weaponAnimProfile(uint8_t(game::Weapon::LanternStaff)).twoHanded);  // one hand on the staff, one free
+
+    // dual blades: Attack2 swings the left arm, Attack1 the right; the shield arm barely moves in a swing
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    auto armMotion = [&](game::Weapon wpn, game::Offhand oh, game::Action act, int arm) {
+        game::CharacterState s;
+        s.weapon = uint8_t(wpn), s.offhand = uint8_t(oh), s.weaponDrawn = 1, s.pos = w.start();
+        mm::Pose rest, hit;
+        Mat4 root;
+        const float dt = 1.0f / 120;
+        for (int i = 0; i < 120; ++i) game::stepAnimation(s, dt);
+        anim.evaluate(s, w.ground, rest, root);
+        s.action = act, s.actionTime = 0;
+        float most = 0;
+        for (float t = 0; t < game::actionDuration(act); t += dt) {
+            s.actionTime = t;
+            game::stepAnimation(s, dt);
+            anim.evaluate(s, w.ground, hit, root);
+            most = std::max(most, quatAngle(rest.rotation[size_t(rig.upperArm[size_t(arm)])], hit.rotation[size_t(rig.upperArm[size_t(arm)])]));
+        }
+        return most;
+    };
+    CHECK(armMotion(game::Weapon::Cleaver, game::Offhand::Cleaver, game::Action::Attack2, 0) >
+          2.0f * armMotion(game::Weapon::Cleaver, game::Offhand::None, game::Action::Attack2, 0));
+    CHECK(armMotion(game::Weapon::Cleaver, game::Offhand::Cleaver, game::Action::Attack1, 1) > 1.0f);
+    CHECK(armMotion(game::Weapon::Sabre, game::Offhand::RiotShield, game::Action::Attack1, 0) < 0.35f);
 }
 
 TEST("Idle-Varianten: deterministisch, nie zweimal hintereinander, je Figur versetzt") {
@@ -232,7 +322,7 @@ TEST("Idle-Ebene: stetig in der Zeit, Spezies verschieden, Menge nicht im Gleich
                 for (size_t k = 0; k < sizeof(game::IdlePose) / sizeof(float); ++k) worst = std::max(worst, std::abs(a[k] - b[k]));
                 prev = p;
             }
-            CHECK(worst < 0.03f);  // no jumps (variants ease in and out)
+            CHECK(worst < 0.05f);  // no jumps (variants ease in and out): < 12 rad/s, quick glances and gestures pass
         }
     game::IdleInput h, a, r;
     h.time = a.time = r.time = 10.3f;

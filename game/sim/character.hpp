@@ -65,6 +65,7 @@ struct CharacterState {
     float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
     int stowReach = 0;      // holster of the weapon (StowReach: 0 none, 1 hip, 2 back, 3 lower back), set by the renderer
     uint8_t weapon = 0;     // game::Weapon of the main hand (WeaponAnimProfile); visual only, set by the client
+    uint8_t offhand = 0;    // game::Offhand (OffhandAnimProfile: shield, second blade); visual only, set by the client
     Species species = Species::Human;  // movement style; visual only, set by the client
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
@@ -83,7 +84,7 @@ constexpr float DODGE_PUSH_OFF = 0.12f;
 bool inHitWindow(Action a, float t);
 /** The weapon is in the hand (else in its holster): the hand reaches the holster at weaponDrawn 0.5. */
 inline bool weaponInHand(const CharacterState& s) { return s.weaponDrawn >= 0.5f; }
-/** Heaviness of the weapon in the hand (0 when stowed): drives cadence (actorStepLength) in sim and animator alike. */
+/** Heaviness of the loadout in the hands (weapon + off hand, 0 when stowed): drives cadence (actorStepLength) in sim and animator alike. */
 float heavyInHand(const CharacterState& s);
 /** Advances the animation springs (momentum lean, pose transitions, landing, look-at) by one sim step. */
 void stepAnimation(CharacterState& s, float dt);

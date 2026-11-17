@@ -45,7 +45,13 @@ const SpeciesStyle& speciesStyle(Species s);
 // ---------------------------------------------------------------------------- weapons
 
 /** Where the weapon rests in the hand when drawn and not swinging. */
-enum class WeaponRest : uint8_t { Guard, LowHang, TwoHandLow };
+enum class WeaponRest : uint8_t {
+    Guard,       // blade up in front (sabre)
+    LowHang,     // held low and outward (cleavers)
+    TwoHandLow,  // both hands on a haft, head low (hammer)
+    Upright,     // staff held upright in one hand, the owner leans on it at rest (lantern staff)
+    Shouldered,  // long gun: both hands, stock at the shoulder (rifle)
+};
 
 /** Right arm + torso pose (rad) of a draw / stow: reach to the holster, or the arc swept while pulling. */
 struct ArmReach {
@@ -67,12 +73,36 @@ struct WeaponAnimProfile {
     float guardFwd, guardOut, guardElbow;  // right arm in the ready stance
     ArmReach grab;  // the hand on the holster grip at weaponDrawn 0.5 (the weapon changes socket there)
     ArmReach arc;   // swept through while pulling out / pushing back
+    float offGrip = -0.16f;  // two-handed: off-hand grip along the weapon from the main hand (m, - = below it)
 };
 /** Profile of a Weapon id (unknown ids fall back to the unarmed row). */
 const WeaponAnimProfile& weaponAnimProfile(uint8_t weapon);
 int weaponAnimProfileCount();
+/** Development aid for the grab-pose fitting tool (test "Werkzeug: Griffposen ..."): replaces a row's grab pose in
+ * place. Not for game code (the table is otherwise constant). */
+void overrideGrabPose(uint8_t weapon, const ArmReach& grab);
 /** First profile stowed at `holster` (StowReach); the unarmed row if none is. */
 const WeaponAnimProfile& holsterProfile(uint8_t holster);
+/** Ready-made row for the steam rifle (feat/equipment): when game::Weapon gains Rifle, the table's static_assert
+ * fails until this row is added at that index. */
+extern const WeaponAnimProfile RIFLE_PROFILE;
+
+/** Animation profile of the off-hand item (one row per game::Offhand): shield, second blade, ... */
+struct OffhandAnimProfile {
+    const char* name;
+    float bulk;                            // adds to the weapon's heaviness (a tower shield makes a light sabre heavy)
+    float guardFwd, guardOut, guardElbow;  // left arm in the ready stance (rig convention as the right arm, out = +)
+    float holdInSwing;                     // 0..1: the left arm keeps its guard during swings (a shield stays up)
+    bool dual;                             // a second blade: swings alternate hands (Attack2 is the mirrored strike)
+    bool mainLow;                          // the main weapon is held low to the side (behind a shield)
+    ArmReach grab;                         // left arm on the holster grip at weaponDrawn 0.5 (rFwd/rOut/rElbow = left arm)
+};
+const OffhandAnimProfile& offhandAnimProfile(uint8_t offhand);
+int offhandAnimProfileCount();
+/** Development aid for the grab-pose fitting tool, as overrideGrabPose. */
+void overrideOffhandGrab(uint8_t offhand, const ArmReach& grab);
+/** Heaviness of the whole loadout (weapon + off hand), 0..1. */
+float loadoutHeaviness(uint8_t weapon, uint8_t offhand);
 
 // ---------------------------------------------------------------------------- gait
 

@@ -149,6 +149,7 @@ private:
     std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     std::array<uint8_t, size_t(Archetype::Count)> weapons_{};  // main-hand Weapon per archetype (animation profile)
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
+    std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;
     CityPlan city_;  // CITY: the steam city district around the spawn
     float camDistMax_ = 10.0f;  // CITY: raised by --camera for overview shots

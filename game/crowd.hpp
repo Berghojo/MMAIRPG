@@ -75,6 +75,7 @@ private:
         float scale = 1;
         uint8_t weapon = 0;                  // main-hand Weapon (guards: animation profile)
         Species species = Species::Human;    // movement style
+        uint8_t offhand = 0;                 // off-hand item (guards: shield)
         std::vector<mm::Mat4> local;  // model-space skinning palette (world without the root) of the last evaluation
         std::vector<mm::Mat4> bonesLocal;  // model-space bone world matrices (rigid parts)
         int evaluatedFrame = -1000;

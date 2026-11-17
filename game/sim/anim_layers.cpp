@@ -49,7 +49,7 @@ const SpeciesStyle& speciesStyle(Species s) {
     //                                   hunch  sway  arms  bounce look  snap  jitter twitch
     static const SpeciesStyle HUMAN     {0.0f,  1.0f, 1.0f, 1.0f,  3.4f, 0.30f, 0.0f,  0.0f};
     static const SpeciesStyle AUTOMATON {-0.02f, 0.4f, 0.75f, 0.6f, 4.2f, 0.08f, 0.006f, 1.0f};
-    static const SpeciesStyle RATFOLK   {0.26f, 1.15f, 1.1f, 1.25f, 1.4f, 0.12f, 0.0f,  1.0f};
+    static const SpeciesStyle RATFOLK   {0.26f, 1.15f, 1.1f, 1.25f, 1.4f, 0.16f, 0.0f,  1.0f};
     switch (s) {
         case Species::Automaton: return AUTOMATON;
         case Species::Ratfolk: return RATFOLK;
@@ -63,23 +63,49 @@ namespace {
 constexpr uint8_t HIP = uint8_t(StowReach::Hip), BACK = uint8_t(StowReach::Back), LOWBACK = uint8_t(StowReach::LowBack);
 // One row per game::Weapon, in enum order. New weapon types (rifle, ...) add a row here.
 //  name            heavy two   holster  reach drawT rest                      guard fwd/out/elbow
-const std::array<WeaponAnimProfile, size_t(Weapon::Count)> PROFILES = {{
+std::array<WeaponAnimProfile, size_t(Weapon::Count)> PROFILES = {{  // mutable only for overrideGrabPose
     // grab poses fitted to the sculpted holster sockets (test "Waffe ziehen: Hand am Holster beim Griffwechsel")
     {"unbewaffnet", 0.0f, false, 0, 0.0f, 0.3f, WeaponRest::Guard, 0.3f, -0.15f, 1.3f, {}, {}},
     {"Saebel", 0.0f, false, HIP, 0.85f, 0.4f, WeaponRest::Guard, 0.35f, -0.15f, 1.15f,
-     {0.98f, 0.47f, 0.26f, 1.25f, 0.55f}, {0.5f, -0.3f, -0.2f, -0.3f, 0.0f}},    // cross-draw from the left hip, sweep out
-    {"Hackmesser", 0.4f, false, LOWBACK, 0.6f, 0.45f, WeaponRest::LowHang, 0.12f, -0.22f, 0.35f,
+     {0.88f, 0.66f, 0.01f, 1.7f, 0.7f}, {0.5f, -0.3f, -0.2f, -0.3f, 0.0f}},      // cross-draw from the left hip, sweep out
+    {"Hackmesser", 0.4f, false, LOWBACK, 0.6f, 0.45f, WeaponRest::LowHang, 0.15f, -0.42f, 0.45f,
      {-1.35f, 0.21f, 1.5f, -0.27f, 0.0f}, {0.2f, -0.6f, 0.3f, 0.15f, 0.0f}},     // behind the back, round the hip to the side
     {"Dampfhammer", 1.0f, true, BACK, 1.25f, 0.75f, WeaponRest::TwoHandLow, 0.5f, 0.12f, 0.85f,
      {-0.91f, 0.07f, 0.85f, -0.2f, -0.05f}, {1.2f, -0.4f, 0.3f, -0.3f, 0.1f}},   // haft low behind the back, heaved up and over
-    {"Laternenstab", 0.55f, true, BACK, 1.5f, 0.6f, WeaponRest::TwoHandLow, 0.55f, 0.08f, 1.0f,
-     {-0.25f, 0.16f, 0.02f, -0.2f, -0.05f}, {0.6f, -0.5f, 0.4f, 0.0f, 0.0f}},    // staff end at the right hip, swung round
+    {"Laternenstab", 0.55f, false, BACK, 1.5f, 0.6f, WeaponRest::Upright, 0.3f, -0.3f, 1.05f,
+     {-0.25f, 0.16f, 0.02f, -0.2f, -0.05f}, {0.6f, -0.5f, 0.4f, 0.0f, 0.0f}},    // upright in the right hand, free hand casts
 }};
 static_assert(PROFILES.size() == size_t(Weapon::Count), "one WeaponAnimProfile row per game::Weapon");
 }  // namespace
 
 const WeaponAnimProfile& weaponAnimProfile(uint8_t weapon) { return weapon < PROFILES.size() ? PROFILES[weapon] : PROFILES[0]; }
 int weaponAnimProfileCount() { return int(PROFILES.size()); }
+void overrideGrabPose(uint8_t weapon, const ArmReach& grab) {
+    if (weapon < PROFILES.size()) PROFILES[weapon].grab = grab;
+}
+const WeaponAnimProfile RIFLE_PROFILE = {"Dampfgewehr", 0.35f, true, BACK, 1.1f, 0.6f, WeaponRest::Shouldered, 0.95f, 0.35f, 1.7f,
+                                         {-0.91f, 0.07f, 0.85f, -0.2f, -0.05f}, {0.9f, -0.3f, 0.3f, -0.2f, 0.05f}, 0.32f};
+
+namespace {
+// One row per game::Offhand, in enum order (left-arm guard: fwd, out (+ = away from the body), elbow).
+//  name           bulk   guard fwd/out/elbow   hold  dual   mainLow  grab (left arm)
+std::array<OffhandAnimProfile, size_t(Offhand::Count)> OFFHANDS = {{  // mutable only for overrideOffhandGrab
+    {"keine", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, false, {}},
+    {"Turmschild", 0.6f, 1.05f, -0.15f, 1.5f, 1.0f, false, true, {-0.56f, -0.79f, 0.0f, 0.0f, 0.0f}},  // braced forward, stays up
+    {"Hackmesser", 0.0f, 0.15f, 0.42f, 0.45f, 0.0f, true, false, {-1.4f, -0.47f, 1.38f, 0.0f, -0.2f}},  // low and outward, alternating
+}};
+static_assert(OFFHANDS.size() == size_t(Offhand::Count), "one OffhandAnimProfile row per game::Offhand");
+}  // namespace
+
+const OffhandAnimProfile& offhandAnimProfile(uint8_t offhand) { return offhand < OFFHANDS.size() ? OFFHANDS[offhand] : OFFHANDS[0]; }
+int offhandAnimProfileCount() { return int(OFFHANDS.size()); }
+void overrideOffhandGrab(uint8_t offhand, const ArmReach& grab) {
+    if (offhand < OFFHANDS.size()) OFFHANDS[offhand].grab = grab;
+}
+float loadoutHeaviness(uint8_t weapon, uint8_t offhand) {
+    return std::min(1.0f, weaponAnimProfile(weapon).heaviness + offhandAnimProfile(offhand).bulk);
+}
+
 const WeaponAnimProfile& holsterProfile(uint8_t holster) {
     for (const WeaponAnimProfile& p : PROFILES)
         if (p.holster == holster) return p;

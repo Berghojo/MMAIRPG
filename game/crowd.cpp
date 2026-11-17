@@ -70,6 +70,7 @@ void Crowd::prepare(const NpcSim& sim) {
         v.scale = look.heightScale() * npcBodyScale(n.role);
         v.weapon = uint8_t(look.weapon());
         v.species = look.species;
+        v.offhand = uint8_t(look.offhand());
         views_.push_back(std::move(v));
     }
 }
@@ -143,6 +144,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
         if (Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
             a->anim.weapon = v.weapon;  // visual only: the guard's weapon profile and species style in the springs
             a->anim.species = v.species;
+            a->anim.offhand = v.offhand;
             const float dist = length(a->anim.pos - cam.eye);
             if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
                 ++stats_.culled;
