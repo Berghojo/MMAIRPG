@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "engine/audio/device.hpp"  // AUDIO
-#include "engine/audio/mixer.hpp"   // AUDIO
+#include "engine/audio/ambience.hpp"  // AUDIO
+#include "engine/audio/device.hpp"    // AUDIO
+#include "engine/audio/mixer.hpp"     // AUDIO
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/font.hpp"
 #include "engine/gfx/sprite_batch.hpp"
@@ -15,6 +16,7 @@
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/city.hpp"  // CITY
+#include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -166,6 +168,23 @@ private:
     std::vector<AudioTrack> audioTrack_;
     bool muted_ = false;
     float volume_ = 0.8f, volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
+    void updateAmbience(float dt);           // beds, reverb, vent loops, scattered accents
+    mm::BedFader beds_;
+    std::array<mm::Mixer::Handle, mm::BEDS> bedVoice_{};
+    std::array<float, mm::BEDS> bedGainSent_{};
+    bool bedsSnapped_ = false;
+    mm::ReverbSetting reverbSent_{-1, -1, -1};
+    mm::LoopPool ventPool_;
+    std::array<std::vector<mm::Vec3>, 2> ventPos_;  // [0] open world (city steam, lift head), [1] Undercity
+    std::array<std::vector<float>, 2> ventGain_;
+    bool ventsBuilt_ = false;
+    std::array<float, 4> accentTimer_{};  // seconds to the next clank / drip / groan / distant clank
+    TelegraphWatch telegraphWatch_;
+    std::vector<std::pair<int, float>> healGate_;  // target id, seconds until its next heal chime
+    int audioSkillPressed_ = -1;  // skill slot the player pressed this frame (UI: click or "not ready")
+    int audioFocus_ = 0;          // the HUD's focus enemy (UI: target switch tick)
+    float targetTickGate_ = 0;    // at most one tick per 0.4 s when the focus flickers between two
+    bool audioPanel_ = false;     // group panel state last frame
     // ---- /AUDIO
 };
 

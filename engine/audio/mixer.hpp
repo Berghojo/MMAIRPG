@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "engine/audio/reverb.hpp"
 #include "engine/core/vecmath.hpp"
 
 namespace mm {
@@ -40,9 +41,16 @@ private:
 
 enum class Bus : uint8_t { Sfx, Ambience, Ui, Music, Count };
 
-/** A mono PCM buffer at Mixer::RATE (immutable once the mixer runs). */
+/** A mono 16-bit PCM buffer at Mixer::RATE (immutable once the mixer runs). 16 bits halve the bank's
+ * memory against float; the synthesis is normalised to <= 0.9, so the quantisation stays ~-90 dB down. */
 struct SoundBuffer {
-    std::vector<float> pcm;
+    std::vector<int16_t> pcm;
+    static constexpr float SCALE = 1.0f / 32767.0f;
+    float sample(size_t i) const { return float(pcm[i]) * SCALE; }
+    size_t size() const { return pcm.size(); }
+    /** Quantises float samples (clamped to [-1, 1], rounded). */
+    static SoundBuffer fromFloat(const std::vector<float>& x);
+    std::vector<float> toFloat() const;
 };
 
 /** Sounds by id, each with a few variations. Built once at load time (engine/audio/sounds.cpp). */
@@ -51,13 +59,16 @@ struct SoundBank {
     size_t bytes() const;
 };
 
+constexpr float NEVER_STEAL = 100;
+
 struct PlayParams {
     float gain = 1, pitch = 1;
     Bus bus = Bus::Sfx;
     bool spatial = true;  // false: centred, no distance attenuation (UI)
     bool loop = false;
     float minDist = 2, maxDist = 40;
-    float priority = 1;   // stealing: lowest priority * audibility goes first
+    float priority = 1;   // stealing: lowest priority * audibility goes first; >= NEVER_STEAL: kept (ambience beds)
+    float reverb = 1;     // send level into the environment reverb (the Ui and Music buses never send)
 };
 
 class Mixer {
@@ -82,6 +93,8 @@ public:
     void setListener(Vec3 pos, Vec3 fwd, Vec3 up);
     void setBusVolume(Bus b, float v);
     void setMasterVolume(float v);
+    /** Environment reverb on the send (see Reverb::set); glides, so it can be set every frame. */
+    void setReverb(float wet, float room, float damp);
     int droppedCommands() const { return dropped_; }
 
     // ---- audio thread
@@ -96,7 +109,7 @@ public:
 
 private:
     struct Command {
-        enum Type : uint8_t { Play, Stop, Pos, Gain, Listener, BusVol, Master } type = Play;
+        enum Type : uint8_t { Play, Stop, Pos, Gain, Listener, BusVol, Master, Verb } type = Play;
         Handle handle = 0;
         int sound = 0;
         const SoundBuffer* buf = nullptr;
@@ -121,7 +134,7 @@ private:
     void push(const Command& c);
     void apply(const Command& c);
     float audibility(const Voice& v) const;
-    void mixVoice(Voice& v, float* dst, int frames);
+    void mixVoice(Voice& v, float* dst, float* send, int frames);
 
     const SoundBank* bank_;
     bool enabled_ = false;
@@ -134,6 +147,8 @@ private:
     Vec3 lPos_, lFwd_{0, 0, -1}, lRight_{1, 0, 0};
     std::array<float, size_t(Bus::Count)> bus_{1, 1, 1, 1};
     float master_ = 1, masterSmooth_ = 1, limEnv_ = 0;
+    Reverb reverb_;
+    std::array<float, BLOCK> send_{};
     std::atomic<int> active_{0};
 };
 

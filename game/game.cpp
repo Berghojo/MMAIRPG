@@ -226,14 +226,29 @@ void Game::updateAudio(float dt) {
     if (master != lastMaster) mixer_.setMasterVolume(master), lastMaster = master;
     mixer_.setListener(camera_.eye, normalize(camera_.target - camera_.eye), {0, 1, 0});
 
-    auto play = [&](Sfx s, Vec3 at, float gain = 1, float pitch = 1, float maxDist = 40) {
+    auto play = [&](Sfx s, Vec3 at, float gain = 1, float pitch = 1, float maxDist = 40, float priority = 1) {
         PlayParams p;
         p.gain = gain;
         p.pitch = pitch * float(fx_.range(0.95, 1.05));
         p.maxDist = maxDist;
-        mixer_.play(int(s), at, p);
+        p.priority = priority;
+        return mixer_.play(int(s), at, p);
+    };
+    auto ui = [&](Sfx s, float gain = 1) {  // interface: centred, dry, high priority
+        PlayParams p;
+        p.gain = gain;
+        p.bus = Bus::Ui;
+        p.spatial = false;
+        p.reverb = 0;
+        p.priority = 50;
+        p.pitch = float(fx_.range(0.97, 1.03));
+        mixer_.play(int(s), {}, p);
     };
     auto species = [&](const Actor& a) { return archetypeAppearance(archetypeOf(a)).species; };
+    const int playerId = sim_->player().id;
+    bool skillUsed = false;
+    for (auto& g : healGate_) g.second -= dt;
+    std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
     // combat events
     for (const CombatEvent& e : sim_->events()) {
         const Actor* att = sim_->find(e.attacker);
@@ -253,9 +268,69 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Absorb: play(Sfx::HitMetal, e.where, 0.6f, 1.3f); break;
-            default: break;  // heals, skills, telegraphs: later
+            case CombatEvent::Skill: {  // the class skill's own sound at the caster
+                Sfx sfx;
+                if (!att || !skillEventSound(att->cls, e.skill, sfx)) break;
+                if (e.attacker == playerId) skillUsed = true;
+                play(sfx, e.where, e.attacker == playerId ? 1.0f : 0.75f, 1.0f, 45, 2);
+                break;
+            }
+            case CombatEvent::Heal: {  // a small chime on the healed, at most every 0.4 s per target (heal mist ticks)
+                auto gate = std::find_if(healGate_.begin(), healGate_.end(), [&](const auto& g) { return g.first == e.target; });
+                if (gate != healGate_.end()) break;
+                healGate_.push_back({e.target, 0.4f});
+                play(Sfx::HealTick, e.where, std::clamp(0.3f + e.damage / 60, 0.3f, 0.8f), float(fx_.range(0.97, 1.06)));
+                break;
+            }
+            case CombatEvent::Telegraph: {  // enemy wind-up: loud, far-reaching and never stolen
+                const bool boss = att && att->kind == EnemyKind::Boss;
+                PlayParams p;
+                p.gain = boss ? 1.1f : 0.9f;
+                p.minDist = boss ? 12.0f : 6.0f;  // stays loud across the arena: it is a warning
+                p.maxDist = boss ? 80.0f : 45.0f;
+                p.priority = 8;
+                mixer_.play(int(boss ? Sfx::TelegraphBoss : Sfx::TelegraphWarn), e.where + Vec3{0, 1.5f, 0}, p);
+                break;
+            }
+            case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
         }
     }
+    // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks
+    telegraphWatch_.update(
+        sim_->telegraphs(),
+        [&](const Telegraph& t) -> uint32_t {
+            if (t.from != Faction::Player || t.heal) return 0;
+            PlayParams p;
+            p.loop = true;
+            p.gain = 0.55f;
+            p.maxDist = 30;
+            p.priority = 4;
+            return mixer_.play(int(Sfx::GrenadeFuse), {t.center.x, sim_->ground().height(t.center.x, t.center.y) + 0.3f, t.center.y}, p);
+        },
+        [&](const TelegraphWatch::Item& it) {
+            mixer_.stop(it.voice);
+            if (it.heal) return;
+            const Vec3 at{it.center.x, sim_->ground().height(it.center.x, it.center.y) + 0.5f, it.center.y};
+            if (it.from == Faction::Player) play(Sfx::GrenadeBlast, at, 1.1f, 1.0f, 60, 5);
+            else if (it.shape != Telegraph::Cone) play(Sfx::SkVent, at, 0.9f, 0.8f, 50, 5);  // cones end in the brute's swing
+        });
+    // interface: skill click / "not ready", target switch, group panel
+    if (audioSkillPressed_ >= 0 && sim_->player().alive()) ui(skillUsed ? Sfx::UiSkill : Sfx::UiDenied, skillUsed ? 0.5f : 0.6f);
+    audioSkillPressed_ = -1;
+    {
+        const Actor& p = sim_->player();
+        int focus = 0;
+        float best = 14;  // same pick as the HUD's focus frame
+        for (const Actor& a : sim_->actors())
+            if (a.faction != Faction::Player && a.alive())
+                if (const float d = length(a.anim.pos - p.anim.pos); d < best) best = d, focus = a.id;
+        targetTickGate_ -= dt;
+        if (focus != audioFocus_ && focus && targetTickGate_ <= 0) ui(Sfx::UiTarget, 0.45f), targetTickGate_ = 0.4f;
+        audioFocus_ = focus;
+    }
+    if (partyPanel_ != audioPanel_) ui(partyPanel_ ? Sfx::UiPanelOpen : Sfx::UiPanelClose, 0.6f);
+    audioPanel_ = partyPanel_;
+    updateAmbience(dt);
     // movement: footfalls, jump landings, dodge rolls (actors near the camera only)
     std::vector<AudioTrack> next;
     next.reserve(sim_->actors().size());
@@ -282,6 +357,84 @@ void Game::updateAudio(float dt) {
         next.push_back(t);
     }
     audioTrack_.swap(next);
+}
+
+void Game::updateAmbience(float dt) {
+    const Actor& pl = sim_->player();
+    const bool under = sim_->run().active;
+    // beds: one non-spatial loop each, always running; their gains crossfade by place
+    constexpr Sfx bedSfx[BEDS] = {Sfx::LoopWorld, Sfx::LoopCity, Sfx::LoopUndercity};
+    constexpr float bedLevel[BEDS] = {0.5f, 0.55f, 0.7f};
+    const BedWeights target = bedTargets(under, under ? 0.0f : hf_.plateauMask(pl.anim.pos.x, pl.anim.pos.z));
+    if (!bedsSnapped_) beds_.snap(target), bedsSnapped_ = true;
+    beds_.update(target, dt);
+    for (size_t b = 0; b < BEDS; ++b) {
+        if (!bedVoice_[b]) {
+            PlayParams p;
+            p.bus = Bus::Ambience;
+            p.spatial = false;
+            p.loop = true;
+            p.gain = 0;
+            p.reverb = 0;
+            p.priority = NEVER_STEAL;
+            bedVoice_[b] = mixer_.play(int(bedSfx[b]), {}, p);
+            bedGainSent_[b] = -1;
+        }
+        const float g = beds_.gain(Bed(b)) * bedLevel[b];
+        if (std::abs(g - bedGainSent_[b]) > 0.002f) mixer_.setGain(bedVoice_[b], g), bedGainSent_[b] = g;
+    }
+    const ReverbSetting rv = environmentReverb(beds_.weights());
+    if (std::abs(rv.wet - reverbSent_.wet) + std::abs(rv.room - reverbSent_.room) > 0.002f) {
+        mixer_.setReverb(rv.wet, rv.room, rv.damp);
+        reverbSent_ = rv;
+    }
+    // steam vents near the listener: a few looping hisses, started / stopped by distance
+    if (!ventsBuilt_) {
+        ventsBuilt_ = true;
+        for (const CitySteam& c : city_.steam)
+            if (c.strength <= 1.2f) ventPos_[0].push_back(c.pos), ventGain_[0].push_back(std::clamp(c.strength, 0.35f, 1.0f));
+        for (const SteamVent& v : dungeon_.vents) {
+            ventPos_[v.inside ? 1 : 0].push_back(v.pos);
+            ventGain_[v.inside ? 1 : 0].push_back(std::clamp(v.radius, 0.5f, 1.2f));
+        }
+    }
+    const int list = under ? 1 : 0;
+    ventPool_.update(
+        camera_.eye, ventPos_[size_t(list)], list,
+        [&](int i) -> uint32_t {
+            PlayParams p;
+            p.bus = Bus::Ambience;
+            p.loop = true;
+            p.gain = 0.45f * ventGain_[size_t(list)][size_t(i)];
+            p.pitch = 0.85f + 0.3f * float(hashToFloat(hash2(77, i, list)));
+            p.minDist = 1.5f;
+            p.maxDist = ventPool_.stopDist;
+            p.priority = 2;
+            p.reverb = 0.4f;
+            return mixer_.play(int(Sfx::LoopVent), ventPos_[size_t(list)][size_t(i)], p);
+        },
+        [&](uint32_t h) { mixer_.stop(h); });
+    // scattered one-shots around the listener: clanks in the streets, drips and groaning pipes below,
+    // now and then a clank of the far-off city out on the moor
+    auto accent = [&](size_t k, float weight, Sfx s, float minGap, float maxGap, float rMin, float rMax, float gain) {
+        if (weight < 0.3f) return;
+        if ((accentTimer_[k] -= dt) > 0) return;
+        accentTimer_[k] = float(fx_.range(minGap, maxGap));
+        const float ang = float(fx_.range(0, 2 * PI)), r = float(fx_.range(rMin, rMax));
+        PlayParams p;
+        p.bus = Bus::Ambience;
+        p.gain = gain * weight;
+        p.pitch = float(fx_.range(0.85, 1.15));
+        p.maxDist = rMax + 15;
+        p.minDist = 3;
+        p.reverb = 0.8f;
+        p.priority = 0.5f;
+        mixer_.play(int(s), camera_.eye + Vec3{std::sin(ang) * r, float(fx_.range(-1.0, 5.0)), std::cos(ang) * r}, p);
+    };
+    accent(0, beds_.weight(Bed::City), Sfx::AmbClank, 3, 8, 10, 28, 0.5f);
+    accent(1, beds_.weight(Bed::Undercity), Sfx::AmbDrip, 0.8f, 3.5f, 3, 14, 0.45f);
+    accent(2, beds_.weight(Bed::Undercity), Sfx::AmbGroan, 9, 20, 8, 25, 0.7f);
+    accent(3, beds_.weight(Bed::World), Sfx::AmbClank, 8, 16, 30, 40, 0.35f);
 }
 // ---- /AUDIO
 
@@ -387,6 +540,7 @@ void Game::update(float dt) {
         pin = sim_->botIntent(sim_->player(), dt);
         pin.interact = interact;
     }
+    audioSkillPressed_ = autoplay_ ? -1 : pin.skill;  // AUDIO
     if (debugCombat_) {
         ++frame_;
         Actor& p = sim_->player();

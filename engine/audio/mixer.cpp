@@ -5,10 +5,23 @@
 
 namespace mm {
 
+SoundBuffer SoundBuffer::fromFloat(const std::vector<float>& x) {
+    SoundBuffer b;
+    b.pcm.resize(x.size());
+    for (size_t i = 0; i < x.size(); ++i) b.pcm[i] = int16_t(std::lround(std::clamp(x[i], -1.0f, 1.0f) * 32767.0f));
+    return b;
+}
+
+std::vector<float> SoundBuffer::toFloat() const {
+    std::vector<float> x(pcm.size());
+    for (size_t i = 0; i < pcm.size(); ++i) x[i] = sample(i);
+    return x;
+}
+
 size_t SoundBank::bytes() const {
     size_t n = 0;
     for (const auto& s : sounds)
-        for (const SoundBuffer& b : s) n += b.pcm.size() * sizeof(float);
+        for (const SoundBuffer& b : s) n += b.pcm.size() * sizeof(int16_t);
     return n;
 }
 
@@ -83,6 +96,13 @@ void Mixer::setMasterVolume(float v) {
     push(c);
 }
 
+void Mixer::setReverb(float wet, float room, float damp) {
+    Command c;
+    c.type = Command::Verb;
+    c.a = {wet, room, damp};
+    push(c);
+}
+
 // --------------------------------------------------------------------------------------------- audio thread
 void Mixer::spatialGains(Vec3 listener, Vec3 right, Vec3 src, float minDist, float maxDist, float& l, float& r) {
     const Vec3 d = src - listener;
@@ -133,6 +153,7 @@ void Mixer::apply(const Command& c) {
                 const float mine = nv.p.priority * audibility(nv);
                 float worst = 1e30f;
                 for (Voice& v : voices_) {
+                    if (v.p.priority >= NEVER_STEAL && !v.stopping) continue;  // beds play at gain 0 while faded out
                     const float s = v.p.priority * audibility(v) * (v.stopping ? 0.1f : 1.0f);
                     if (s < worst) worst = s, slot = &v;
                 }
@@ -165,10 +186,11 @@ void Mixer::apply(const Command& c) {
         }
         case Command::BusVol: bus_[size_t(c.sound)] = c.value; break;
         case Command::Master: master_ = c.value; break;
+        case Command::Verb: reverb_.set(c.a.x, c.a.y, c.a.z); break;
     }
 }
 
-void Mixer::mixVoice(Voice& v, float* dst, int frames) {
+void Mixer::mixVoice(Voice& v, float* dst, float* send, int frames) {
     float tl, tr;
     if (v.p.spatial) {
         spatialGains(lPos_, lRight_, v.at, v.p.minDist, v.p.maxDist, tl, tr);
@@ -183,24 +205,36 @@ void Mixer::mixVoice(Voice& v, float* dst, int frames) {
     const float g = v.gain * bus_[size_t(v.p.bus)];
     tl *= g;
     tr *= g;
-    const std::vector<float>& pcm = v.buf->pcm;
-    const double len = double(pcm.size());
+    const int16_t* pcm = v.buf->pcm.data();
+    const size_t n = v.buf->pcm.size();
+    const double len = double(n);
     const double step = double(std::clamp(v.p.pitch, 0.25f, 4.0f));
     const float dl = (tl - v.l) / float(frames), dr = (tr - v.r) / float(frames);
     const float fadeStep = 1.0f / (0.03f * RATE);  // 30 ms stop fade
+    // send level: Ui and Music stay dry; mono send = the voice's mean channel gain
+    const float sendK = v.p.bus == Bus::Ui || v.p.bus == Bus::Music ? 0.0f : std::max(0.0f, v.p.reverb) * 0.5f;
     float l = v.l, r = v.r, lp = v.lp;
     const float k = v.lpCoef;
     for (int i = 0; i < frames; ++i) {
-        if (v.pos >= len - 1) {
-            if (!v.p.loop) {
+        size_t i0, i1;
+        if (v.p.loop) {
+            // a loop's period is the whole buffer: the last sample interpolates into the first (seamless
+            // loops are synthesised so that pcm[n-1] -> pcm[0] is an ordinary step)
+            if (v.pos >= len) v.pos -= len * std::floor(v.pos / len);
+            i0 = size_t(v.pos);
+            if (i0 >= n) i0 = 0;
+            i1 = i0 + 1 < n ? i0 + 1 : 0;
+        } else {
+            if (v.pos >= len - 1) {
                 v.on = false;
                 break;
             }
-            v.pos -= len - 1;
+            i0 = size_t(v.pos);
+            i1 = i0 + 1;
         }
-        const size_t i0 = size_t(v.pos);
         const float f = float(v.pos - double(i0));
-        const float s = pcm[i0] + (pcm[i0 + 1] - pcm[i0]) * f;
+        const float a = float(pcm[i0]) * SoundBuffer::SCALE, b = float(pcm[i1]) * SoundBuffer::SCALE;
+        const float s = a + (b - a) * f;
         lp += (s - lp) * k;
         l += dl;
         r += dr;
@@ -215,6 +249,7 @@ void Mixer::mixVoice(Voice& v, float* dst, int frames) {
         }
         dst[2 * i] += fs * l;
         dst[2 * i + 1] += fs * r;
+        send[i] += fs * (l + r) * sendK;
         v.pos += step;
     }
     v.l = tl;
@@ -230,15 +265,17 @@ void Mixer::render(float* out, int frames) {
         const int n = std::min(BLOCK, frames - done);
         float* dst = out + 2 * done;
         std::fill(dst, dst + 2 * n, 0.0f);
+        std::fill(send_.begin(), send_.begin() + n, 0.0f);
         int active = 0;
         for (Voice& v : voices_)
             if (v.on && v.buf && v.buf->pcm.size() > 1) {
-                mixVoice(v, dst, n);
+                mixVoice(v, dst, send_.data(), n);
                 ++active;
             } else {
                 v.on = false;
             }
         active_.store(active, std::memory_order_relaxed);
+        reverb_.process(send_.data(), dst, n);  // environment reverb (no-op while dry)
         // master volume (smoothed) + peak limiter: instant attack, ~150 ms release, never above 0.98
         constexpr float CEIL = 0.98f;
         const float release = std::exp(-1.0f / (0.15f * RATE));
