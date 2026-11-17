@@ -42,6 +42,11 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
 
 Schritt-für-Schritt-Anleitung zum Testen (Spielen, Prüfskripte, Feature-Branches): [TESTEN.md](TESTEN.md).
 
+Am einfachsten: `./start.sh` – wählt die GPU, baut bei Bedarf und startet das Spiel
+(weitere Argumente gehen ans Spiel, z. B. `./start.sh --quality potato`; `./start.sh --help`).
+
+Von Hand:
+
 ```bash
 sudo apt install build-essential cmake libglfw3-dev     # GLFW wird sonst automatisch geladen
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

@@ -34,6 +34,19 @@ ctest --test-dir build --output-on-failure
 
 ## 3. Spielen
 
+Am einfachsten mit dem Startskript im Projektordner. Es wählt die GPU, baut bei Bedarf
+inkrementell (Release, `build/`) und reicht alle Argumente ans Spiel weiter:
+
+```bash
+./start.sh                          # Standardwelt, Seed 1337
+./start.sh --quality potato         # niedrigste Stufe
+./start.sh --simulate dungeon       # direkt in die Instanz
+./start.sh --no-build --seed 42     # ohne Bauen starten
+./start.sh --software               # ohne GPU (llvmpipe, sehr langsam)
+```
+
+Oder von Hand:
+
 ```bash
 . tools/gpu-env.sh
 ./build-check/mmairpg --seed 1337                  # Fenster, Standardstufe
