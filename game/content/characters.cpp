@@ -174,12 +174,15 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     auto sdf = [&](Vec3 p) { return L.eval(p, 0); };
     const Vec3 pad{L.cell * 2, L.cell * 2, L.cell * 2};
     const IsoMesh iso = polygonize(sdf, L.lo - pad, L.hi + pad, L.cell);
+    // each LOD simplifies the previous one (cascade): the full surface-nets mesh is decimated once
+    std::vector<Vec3> pos = iso.positions;
+    std::vector<uint32_t> idx = iso.indices;
     for (int lod = 0; lod < lods; ++lod) {
-        std::vector<Vec3> pos = iso.positions;
-        std::vector<uint32_t> idx = iso.indices;
-        // LOD 0 keeps ~1 mm of detail (less on the face), LOD 1 is for mid distance, LOD 2 for crowds far away
+        // LOD 0 keeps ~1 mm of detail (less on the face), LOD 1 is for mid distance, LOD 2 for crowds far away;
+        // smooth hard-surface plates tolerate more
         static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.06f, 0.35f, 1.0f};
-        simplifyMesh(pos, idx, std::min(MAX_ERR[lod], L.cell * CELL_ERR[lod]));
+        const float hard = L.hard ? 2.5f : 1.0f;
+        simplifyMesh(pos, idx, std::min(MAX_ERR[lod], L.cell * CELL_ERR[lod]) * hard);
         const float h = L.cell * 0.25f;
         auto grad = [&](Vec3 p) {
             return Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),

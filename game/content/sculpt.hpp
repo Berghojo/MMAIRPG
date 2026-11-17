@@ -47,7 +47,8 @@ struct Loft {
     float t0 = 0, t1 = 1;                        // axis range of the rings
     int nt = 2, na = 64;
     std::vector<float> r;                        // nt * na radii
-    float radius(float t, float a) const;        // bilinear (t clamped, angle wrapped)
+    /** Catmull-Rom interpolated (t clamped, angle wrapped), optionally with the derivatives along t and angle. */
+    float radius(float t, float a, float* drdt = nullptr, float* drda = nullptr) const;
     float dist(Vec3 p) const;                    // approximate signed distance (flat caps at t0, t1)
     /** Surface point at axis parameter t, angle a, pushed out by `out`. */
     Vec3 point(float t, float a, float out = 0) const;
@@ -63,7 +64,12 @@ struct LoftStyle {
     float drop = 1e9f;     // max inward slope going down the axis (radius per axis metre)
     float rise = 1e9f;     // max inward slope going up the axis (plates: stiff both ways)
     int smooth = 1;        // blur passes (never below the sampled surface)
-    float rmax = 0.5f;     // rays start this far out
+    float rmax = 0.5f;     // rays march at most this far out
+    // plate forms, added after the offset
+    float ridge = 0, ridgeW = 0.3f;    // crease along angle 0 (height, half width in radians)
+    float flare0 = 0, flare1 = 0;      // flared rim at t0 / t1 (extra radius)
+    float flareLen = 0.03f;            // ... fading out over this much axis
+    float fade0 = 1e9f, fade1 = 1e9f;  // from axis t = fade0 to fade1 the loft returns to the sampled surface
 };
 
 struct Shape {
@@ -105,6 +111,7 @@ struct Layer {
     int slot = SKIN;
     float cell = 0.01f;
     bool proxy = false;  // not meshed: only shapes the field for occlusion and hidden-surface tests
+    bool hard = false;   // smooth hard-surface plate: simplified more coarsely
     /** What the layer belongs to: an EquipSlot, LAYER_UNDERWEAR, or -1 (body, hair, prostheses). */
     int8_t equip = -1;
     std::vector<Shape> shapes;
@@ -208,6 +215,12 @@ public:
     /** Replaces the shapes of layer `l` added so far by a vertical loft of their surface (torso garments): cloth
      * that bridges hollows and falls from the bust and the seat instead of shrink-wrapping the skin. */
     const Loft& drapeTorso(int l, const LoftStyle& style);
+    /** Vertical loft of the centre anatomy of `regions` inflated by `inflate`, between the heights y0 < y1 (bind
+     * pose world y), around an axis through the middle of the section (plates over the torso and hips). */
+    const Loft& torsoLoft(uint32_t regions, float inflate, float y0, float y1, const LoftStyle& style);
+    /** Loft of one limb's anatomy along `bone` (its -Y runs down the limb) between bone-local heights y0 > y1;
+     * angle 0 = the bone's +Z (the front in the bind pose). */
+    const Loft& limbLoft(uint32_t regions, int side, int bone, float y0, float y1, float inflate, const LoftStyle& style);
     /** Front surface z (bind pose) of a layer at the height of `p`, by marching along -Z. */
     float frontZ(int l, Vec3 p);
     /** Outermost surface z of all layers so far at the x/y of `p`, marching from z = dir * 0.6 towards the body. */

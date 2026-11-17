@@ -179,15 +179,31 @@ void Layer::finish() {
 
 // ------------------------------------------------------------------ lofts (draped garments, plates)
 
-float Loft::radius(float t, float a) const {
-    const float u = std::clamp((t - t0) / std::max(t1 - t0, 1e-6f) * float(nt - 1), 0.0f, float(nt - 1));
+float Loft::radius(float t, float a, float* drdt, float* drda) const {
+    // Catmull-Rom in both directions: C1 radii, so the distance gradient (the shading normal) has no creases
+    const float span = std::max(t1 - t0, 1e-6f);
+    const float uRaw = (t - t0) / span * float(nt - 1), u = std::clamp(uRaw, 0.0f, float(nt - 1));
     float v = a / (2 * PI) * float(na);
     v -= std::floor(v / float(na)) * float(na);
-    const int i0 = std::min(int(u), nt - 2 < 0 ? 0 : nt - 2), j0 = int(v) % na, j1 = (j0 + 1) % na;
-    const int i1 = std::min(i0 + 1, nt - 1);
+    const int i0 = std::min(int(u), std::max(nt - 2, 0)), j0 = int(v) % na;
     const float fu = u - float(i0), fv = v - std::floor(v);
-    auto R = [&](int i, int j) { return r[size_t(i) * size_t(na) + size_t(j)]; };
-    return mix(mix(R(i0, j0), R(i0, j1), fv), mix(R(i1, j0), R(i1, j1), fv), fu);
+    auto cr = [](const float* p, float x) {
+        return p[1] + 0.5f * x * (p[2] - p[0] + x * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3] + x * (3 * (p[1] - p[2]) + p[3] - p[0])));
+    };
+    auto crd = [](const float* p, float x) {
+        return 0.5f * (p[2] - p[0] + 2 * x * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3]) + 3 * x * x * (3 * (p[1] - p[2]) + p[3] - p[0]));
+    };
+    float row[4], drow[4];
+    for (int k = 0; k < 4; ++k) {
+        const size_t i = size_t(std::clamp(i0 - 1 + k, 0, nt - 1)) * size_t(na);
+        float p[4];
+        for (int q = 0; q < 4; ++q) p[q] = r[i + size_t((((j0 - 1 + q) % na) + na) % na)];
+        row[k] = cr(p, fv);
+        drow[k] = crd(p, fv);
+    }
+    if (drdt) *drdt = uRaw >= 0 && uRaw <= float(nt - 1) ? crd(row, fu) * float(nt - 1) / span : 0.0f;
+    if (drda) *drda = cr(drow, fu) * float(na) / (2 * PI);
+    return cr(row, fu);
 }
 
 float Loft::maxRadius() const {
@@ -202,10 +218,9 @@ float Loft::dist(Vec3 p) const {
     const Vec3 q = p - o;
     const float t = dot(q, ay), x = dot(q, ax), z = dot(q, az);
     const float rho = std::sqrt(x * x + z * z), a = std::atan2(x, z);
-    const float rr = radius(t, a);
-    const float ht = (t1 - t0) / float(std::max(nt - 1, 1)), ha = 2 * PI / float(na);
-    const float drdt = (radius(t + ht, a) - radius(t - ht, a)) / (2 * ht);
-    const float drda = (radius(t, a + ha) - radius(t, a - ha)) / (2 * ha) / std::max(rho, 0.03f);
+    float drdt = 0, dra = 0;
+    const float rr = radius(t, a, &drdt, &dra);
+    const float drda = dra / std::max(rho, 0.03f);
     const float radial = (rho - rr) / std::sqrt(1 + std::min(drdt * drdt + drda * drda, 3.0f));
     const float along = std::max(t0 - t, t - t1);
     if (radial > 0 && along > 0) return std::sqrt(radial * radial + along * along);
@@ -524,6 +539,7 @@ const Loft& Sculptor::makeLoft(int l, Vec3 o, Vec3 axis, Vec3 front, float t0, f
                 if (i + k < lf.nt && at(i + k, j) > 0) { at(i, j) = at(i + k, j); break; }
             }
         }
+    const std::vector<float> raw = lf.r;
     // convex rings: radius of the 2D hull along each ray (rays leave the axis, which lies inside the section)
     if (st.convex)
         for (int i = 0; i < lf.nt; ++i) {
@@ -569,6 +585,7 @@ const Loft& Sculptor::makeLoft(int l, Vec3 o, Vec3 axis, Vec3 front, float t0, f
         for (int j = 0; j < na; ++j) at(i, j) = std::max(at(i, j), at(i + 1, j) - st.drop * dt);
     for (int i = 1; i < lf.nt; ++i)
         for (int j = 0; j < na; ++j) at(i, j) = std::max(at(i, j), at(i - 1, j) - st.rise * dt);
+    const std::vector<float> sampled = lf.r;
     for (int pass = 0; pass < st.smooth; ++pass) {
         const std::vector<float> o2 = lf.r;
         auto oa = [&](int i, int j) { return o2[size_t(std::clamp(i, 0, lf.nt - 1)) * size_t(na) + size_t((j % na + na) % na)]; };
@@ -577,10 +594,36 @@ const Loft& Sculptor::makeLoft(int l, Vec3 o, Vec3 axis, Vec3 front, float t0, f
                 float sum = 0;
                 for (int di = -1; di <= 1; ++di)
                     for (int dj = -1; dj <= 1; ++dj) sum += oa(i + di, j + dj);
-                at(i, j) = std::max(oa(i, j), sum / 9.0f);
+                at(i, j) = sum / 9.0f;
             }
     }
-    for (float& x : lf.r) x += st.offset;
+    // the blur must not cut into the sampled surface: lift each ring by its largest deficit (itself smoothed
+    // along the axis), which keeps the blurred shape instead of reintroducing the creases with a max()
+    if (st.smooth > 0) {
+        std::vector<float> lift(size_t(lf.nt), 0.0f);
+        for (int i = 0; i < lf.nt; ++i)
+            for (int j = 0; j < na; ++j) lift[size_t(i)] = std::max(lift[size_t(i)], sampled[size_t(i) * size_t(na) + size_t(j)] - at(i, j));
+        std::vector<float> l2 = lift;
+        for (int i = 0; i < lf.nt; ++i)
+            for (int k = -2; k <= 2; ++k) l2[size_t(i)] = std::max(l2[size_t(i)], lift[size_t(std::clamp(i + k, 0, lf.nt - 1))] * (1 - 0.3f * float(std::abs(k))));
+        for (int i = 0; i < lf.nt; ++i)
+            for (int j = 0; j < na; ++j) at(i, j) += l2[size_t(i)];
+    }
+    for (int i = 0; i < lf.nt; ++i) {
+        const float t = float(i) * dt, fl = st.flareLen > 0 ? st.flareLen : 1;
+        const float flare = st.flare0 * std::max(0.0f, 1 - t / fl) * std::max(0.0f, 1 - t / fl) +
+                            st.flare1 * std::max(0.0f, 1 - (lf.t1 - lf.t0 - t) / fl) * std::max(0.0f, 1 - (lf.t1 - lf.t0 - t) / fl);
+        for (int j = 0; j < na; ++j) {
+            const float a = 2 * PI * float(j) / float(na), off = std::min(a, 2 * PI - a);
+            const float ridge = st.ridge > 0 ? st.ridge * std::max(0.0f, 1 - off / st.ridgeW) : 0;
+            at(i, j) += st.offset + flare + ridge;
+        }
+        const float ta = lf.t0 + t;
+        if (ta > st.fade0) {
+            const float f = std::clamp((ta - st.fade0) / std::max(st.fade1 - st.fade0, 1e-4f), 0.0f, 1.0f), w = f * f * (3 - 2 * f);
+            for (int j = 0; j < na; ++j) at(i, j) = mix(at(i, j), raw[size_t(i) * size_t(na) + size_t(j)] + st.offset, w);
+        }
+    }
     lofts.push_back(std::move(lf));
     return lofts.back();
 }
@@ -596,12 +639,61 @@ Shape Sculptor::loftShape(const Loft& lf, float inflate, int bone) const {
     return s;
 }
 
+namespace {
+/** Middle of a torso layer's section (the bones lie near the back): average front/back midpoint at x = 0. */
+float sectionCentreZ(Layer& L, float y0, float y1, float fallback) {
+    L.finish();
+    float zs = 0;
+    int n = 0;
+    for (int k = 0; k < 5; ++k) {
+        const float y = mix(y0, y1, float(k) / 4.0f);
+        float zf = 0.4f, zb = -0.4f;
+        while (zf > -0.4f && L.eval({0, y, zf}, 0) >= 0) zf -= 0.003f;
+        while (zb < zf && L.eval({0, y, zb}, 0) >= 0) zb += 0.003f;
+        if (zf > zb) zs += (zf + zb) * 0.5f, ++n;
+    }
+    return n ? zs / float(n) : fallback;
+}
+}  // namespace
+
 const Loft& Sculptor::drapeTorso(int l, const LoftStyle& style) {
     const Vec3 pv = B[I(r.pelvis)].transformPoint({0, 0, 0}), ch = B[I(r.chest)].transformPoint({0, 0, 0});
-    const Vec3 o{0, 0, (pv.z + ch.z) * 0.5f};
-    const Loft& lf = makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, -1e9f, 1e9f, style);
+    const Vec3 o{0, 0, sectionCentreZ(layers[I(l)], pv.y, ch.y + 0.08f, (pv.z + ch.z) * 0.5f)};
+    // over the shoulders the garment returns to the shape it wraps (a hull there would make a box of the
+    // trapezius and the neck): the loft fades back to the sampled surface, the original shapes take over above
+    LoftStyle st = style;
+    st.fade0 = std::min(st.fade0, ch.y + 0.03f), st.fade1 = std::min(st.fade1, ch.y + 0.13f);
+    const Loft& lf = makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, -1e9f, 1e9f, st);
+    std::vector<Shape> keep = std::move(layers[I(l)].shapes);
     layers[I(l)].shapes.assign(1, loftShape(lf, 0, r.chest));
+    for (Shape& sh : keep) {
+        if (sh.op != Shape::Add) continue;
+        sh.k = 0;
+        layers[I(l)].shapes.push_back(sh);
+    }
+    for (Shape& sh : keep)  // a layer may carry cuts already
+        if (sh.op != Shape::Add) layers[I(l)].shapes.push_back(sh);
     layers[I(l)].lo = Vec3{1e9f, 1e9f, 1e9f}, layers[I(l)].hi = Vec3{-1e9f, -1e9f, -1e9f};
+    return lf;
+}
+
+const Loft& Sculptor::torsoLoft(uint32_t regions, float inflate, float y0, float y1, const LoftStyle& style) {
+    const Vec3 pv = B[I(r.pelvis)].transformPoint({0, 0, 0}), ch = B[I(r.chest)].transformPoint({0, 0, 0});
+    const int l = layer(SKIN, 0.01f);  // scratch layer
+    wrapCentre(l, regions, inflate);
+    const float a = std::max(y0, pv.y), b = std::min(y1, ch.y + 0.08f);
+    const Vec3 o{0, 0, sectionCentreZ(layers[I(l)], a, std::max(a, b), (pv.z + ch.z) * 0.5f)};
+    const Loft& lf = makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, y0, y1, style);
+    layers.pop_back();
+    return lf;
+}
+
+const Loft& Sculptor::limbLoft(uint32_t regions, int side, int bone, float y0, float y1, float inflate, const LoftStyle& style) {
+    const int l = layer(SKIN, 0.01f);  // scratch layer
+    wrap(l, regions, inflate, side);
+    const Vec3 o = P(bone, {0, 0, 0});
+    const Loft& lf = makeLoft(l, o, D(bone, {0, -1, 0}), D(bone, {0, 0, 1}), -y0, -y1, style);
+    layers.pop_back();
     return lf;
 }
 
