@@ -655,7 +655,7 @@ MeshData chimneyStack() {
 
 MeshData wallPipe(int segs) {
     M m;
-    m.mat(C_BRASS, 0, {0.75f, 0.75f, 0.75f});
+    m.mat(C_IRON, 0, {0.55f, 0.55f, 0.55f});  // cast-iron downpipe (brass stays for domes, valves and fittings)
     m.tube({0, 0, 0.14f}, {0, 1, 0.14f}, 0.075f, 0.075f, segs, false);
     if (segs > 4) {
         m.mat(C_IRON);
