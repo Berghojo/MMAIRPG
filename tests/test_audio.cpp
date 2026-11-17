@@ -396,3 +396,15 @@ TEST("Audio: Ausweichen ist ein kurzer Dash-Klang ohne Aufprall") {
     }
     CHECK(synthesize(Sfx::Dodge, 0, 5).pcm != synthesize(Sfx::Dodge, 1, 5).pcm);
 }
+
+TEST("Audio: Atmo-Schichten leise unter dem Spiel (-40..-35 dBFS RMS)") {
+    for (size_t b = 0; b < BEDS; ++b) {
+        const Sfx s = b == 0 ? Sfx::LoopWorld : b == 1 ? Sfx::LoopCity : Sfx::LoopUndercity;
+        const std::vector<float> x = synthesize(s, 0, 31).toFloat();
+        const double rms = std::sqrt(energy(x, 0, x.size()) / double(x.size()));
+        CHECK_NEAR(rms, LOOP_RMS, 0.01);
+        const double db = 20 * std::log10(rms * bedLevel(Bed(b)) * 0.7071);  // centred: -3 dB per channel
+        CHECK(db > -40 && db < -35);
+    }
+    CHECK(bedLevel(Bed::World) <= bedLevel(Bed::City));  // the wind is the quietest bed
+}

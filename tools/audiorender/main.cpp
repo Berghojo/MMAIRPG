@@ -98,7 +98,6 @@ int main(int argc, char** argv) {
         m.setListener({0, 1.6f, 0}, {0, 0, -1}, {0, 1, 0});
         mm::BedFader fader;
         const Sfx bedSfx[mm::BEDS] = {Sfx::LoopWorld, Sfx::LoopCity, Sfx::LoopUndercity};
-        const float bedLevel[mm::BEDS] = {0.5f, 0.55f, 0.7f};
         mm::Mixer::Handle bed[mm::BEDS];
         for (size_t b = 0; b < mm::BEDS; ++b) {
             mm::PlayParams p;
@@ -110,14 +109,14 @@ int main(int argc, char** argv) {
             const float t = float(c) * 0.01f;
             const mm::BedWeights target = t < 6 ? mm::bedTargets(false, 0) : t < 14 ? mm::bedTargets(false, 1) : mm::bedTargets(true, 0);
             fader.update(target, 0.01f);
-            for (size_t b = 0; b < mm::BEDS; ++b) m.setGain(bed[b], fader.gain(mm::Bed(b)) * bedLevel[b]);
+            for (size_t b = 0; b < mm::BEDS; ++b) m.setGain(bed[b], fader.gain(mm::Bed(b)) * mm::bedLevel(mm::Bed(b)));
             const mm::ReverbSetting rv = mm::environmentReverb(fader.weights());
             m.setReverb(rv.wet, rv.room, rv.damp);
             if (c == 300 || c == 1100 || c == 1900) m.play(int(Sfx::SkShot), at(1, -3));
             if (c == 900) m.play(int(Sfx::AmbClank), {-12, 3, -15});
             if (c == 1400) {
                 mm::PlayParams p;
-                p.bus = mm::Bus::Ambience, p.loop = true, p.gain = 0.45f, p.minDist = 1.5f, p.maxDist = 20, p.reverb = 0.4f;
+                p.bus = mm::Bus::Ambience, p.loop = true, p.gain = 0.3f, p.minDist = 1.5f, p.maxDist = 20, p.reverb = 0.4f;
                 m.play(int(Sfx::LoopVent), {-4, 1, -4}, p);
                 p.pitch = 1.15f;
                 m.play(int(Sfx::LoopVent), {9, 1, -9}, p);

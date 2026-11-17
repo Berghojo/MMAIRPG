@@ -253,6 +253,16 @@ void loopify(std::vector<float>& x, size_t len) {
     x.resize(len);
 }
 
+/** Scales to the RMS `rms` (loops: loudness, not peak, decides how loud a bed sits), peak capped at 0.95. */
+void normaliseRms(std::vector<float>& x, float rms) {
+    double e = 0;
+    float m = 1e-9f;
+    for (float v : x) e += double(v) * double(v), m = std::max(m, std::abs(v));
+    if (e <= 0) return;
+    const float k = std::min(rms / float(std::sqrt(e / double(x.size()))), 0.95f / m);
+    for (float& v : x) v *= k;
+}
+
 void normalise(std::vector<float>& x, float peak) {
     float m = 0;
     for (float s : x) m = std::max(m, std::abs(s));
@@ -300,34 +310,30 @@ float strokeEnv(float t, float period, int strokes, float k) {
 /** The seamless ambience loops: noise layers over len + xfade, cross-faded into `len`, plus strictly
  * periodic tonal layers (whole cycles per loop) added afterwards. */
 std::vector<float> ambienceLoop(Sfx s, Gen& g, float v) {
-    const float L = s == Sfx::LoopVent ? 2.0f : s == Sfx::GrenadeFuse ? 1.0f : 6.0f;
+    const float L = s == Sfx::LoopVent ? 2.0f : s == Sfx::GrenadeFuse ? 1.0f : s == Sfx::LoopWorld ? 10.0f : 6.0f;
     const size_t len = size_t(L * SR), n = size_t((L + (s == Sfx::LoopVent ? 0.3f : LOOP_XFADE)) * SR);
     std::vector<float> x(n, 0.0f), tonal(len, 0.0f);
     const float P = TAU / L;  // one cycle per loop
     const float ph = g.rnd(0, TAU);
     switch (s) {
-        case Sfx::LoopWorld: {  // wind in gusts over the moor, a far-off rumble of the city
-            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {
-                         const float fc = 420 + 240 * std::sin(P * t + ph) + 130 * std::sin(3 * P * t + 1.3f);
-                         const float gust = 0.45f + 0.55f * std::pow(0.5f + 0.5f * std::sin(2 * P * t + 2.1f + ph), 2.0f);
-                         return f.step(w, fc, 1.3f) * gust;
-                     }), 0.10f);
-            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {  // thin whistle in the gust peaks
-                         const float gust = std::pow(0.5f + 0.5f * std::sin(2 * P * t + 2.1f + ph), 3.0f);
-                         return f.step(w, 1500 + 500 * std::sin(5 * P * t), 5.0f) * gust;
-                     }), 0.012f);
-            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float) {
+        case Sfx::LoopWorld: {  // a soft broadband wind over the moor, slow gusts, a far-off low city rumble
+            // gusts: one slow swell per 10 s loop, shallow (+-2.5 dB), no pitched component
+            auto gust = [&](float t) { return 0.78f + 0.22f * std::sin(P * t + ph) * (0.7f + 0.3f * std::sin(2 * P * t + 1.0f)); };
+            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {  // the body of the wind: low roar
                          float low;
-                         f.step(w, 110, 0.7f, &low);
-                         return low;
+                         f.step(w, 220 + 40 * std::sin(P * t + ph), 0.6f, &low);
+                         return low * gust(t);
                      }), 0.07f);
-            for (size_t i = 0; i < len; ++i) {  // the city: a distant engine hum (55 Hz = 330 cycles per loop)
-                const float t = Gen::t(i);
-                tonal[i] = (std::sin(TAU * 55.0f * t) + 0.4f * std::sin(TAU * 110.0f * t)) * (0.7f + 0.3f * std::sin(P * t));
-            }
+            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float t) {  // the hush in grass and stones: wide band
+                         return f.step(w, 650 + 120 * std::sin(P * t + ph + 0.8f), 0.45f) * gust(t) * gust(t);
+                     }), 0.03f);
+            addLayer(x, noiseLayer(g, n, [&](Svf& f, float w, float) {  // the city far off: rumble under everything
+                         float low;
+                         f.step(w, 70, 0.6f, &low);
+                         return low;
+                     }), 0.04f);
             dcBlock(x);
             loopify(x, len);
-            addLayer(x, tonal, 0.006f);
             break;
         }
         case Sfx::LoopCity: {  // pump-house thrum in strokes, steam hissing somewhere, iron-wheel rumble
@@ -444,7 +450,8 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
     Gen g(h, 0.1f);
     if (sfxLoops(s)) {
         std::vector<float> x = ambienceLoop(s, g, float(variation));
-        normalise(x, s == Sfx::GrenadeFuse ? 0.7f : 0.5f);
+        if (s == Sfx::GrenadeFuse) normalise(x, 0.7f);
+        else normaliseRms(x, LOOP_RMS);  // beds and vents: a known loudness, the game sets the level (bedLevel)
         return SoundBuffer::fromFloat(x);
     }
     auto len = [&](float sec) { g.out.assign(size_t(sec * SR), 0.0f); };

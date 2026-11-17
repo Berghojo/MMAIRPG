@@ -16,6 +16,14 @@ enum class Bed : uint8_t { World, City, Undercity, Count };
 constexpr size_t BEDS = size_t(Bed::Count);
 using BedWeights = std::array<float, BEDS>;
 
+/** Mix level of each bed (voice gain): with loops normalised to LOOP_RMS (-20 dBFS) and the centred pan
+ * (-3 dB) the beds sit at about -39.5 (wind), -37 (city) and -36 dBFS RMS (Undercity): clearly under
+ * footsteps and combat. */
+inline float bedLevel(Bed b) {
+    constexpr float level[BEDS] = {0.15f, 0.2f, 0.22f};
+    return level[size_t(b)];
+}
+
 /** Where the listener is -> target weights (sum 1): the Undercity while a run is active, otherwise the
  * open world blending into the city with the district's plateau mask (0 outside .. 1 in the streets). */
 inline BedWeights bedTargets(bool undercity, float cityMask) {

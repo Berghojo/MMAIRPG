@@ -39,6 +39,8 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed);
 /** All sounds, sfxVariations() each (synthesised in parallel; the result does not depend on the threads). */
 SoundBank buildSoundBank(uint32_t seed);
 constexpr int SFX_VARIATIONS = 3;  // the most any sound has
+/** RMS every ambience loop (beds, vent) is normalised to (-20 dBFS); bedLevel() then sets the mix. */
+constexpr float LOOP_RMS = 0.1f;
 
 /** Feet that touched down while the stride phase went from `prev` to `cur` ([0,1), wraps): the left foot
  * lands at phase 0, the right at 0.5 (game/sim/character.cpp stance start). Bit 0 left, bit 1 right. */

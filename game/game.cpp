@@ -473,7 +473,6 @@ void Game::updateAmbience(float dt) {
     const bool under = sim_->run().active;
     // beds: one non-spatial loop each, always running; their gains crossfade by place
     constexpr Sfx bedSfx[BEDS] = {Sfx::LoopWorld, Sfx::LoopCity, Sfx::LoopUndercity};
-    constexpr float bedLevel[BEDS] = {0.5f, 0.55f, 0.7f};
     const BedWeights target = bedTargets(under, under ? 0.0f : hf_.plateauMask(pl.anim.pos.x, pl.anim.pos.z));
     if (!bedsSnapped_) beds_.snap(target), bedsSnapped_ = true;
     beds_.update(target, dt);
@@ -489,7 +488,7 @@ void Game::updateAmbience(float dt) {
             bedVoice_[b] = mixer_.play(int(bedSfx[b]), {}, p);
             bedGainSent_[b] = -1;
         }
-        const float g = beds_.gain(Bed(b)) * bedLevel[b];
+        const float g = beds_.gain(Bed(b)) * bedLevel(Bed(b));
         if (std::abs(g - bedGainSent_[b]) > 0.002f) mixer_.setGain(bedVoice_[b], g), bedGainSent_[b] = g;
     }
     const ReverbSetting rv = environmentReverb(beds_.weights());
@@ -514,7 +513,7 @@ void Game::updateAmbience(float dt) {
             PlayParams p;
             p.bus = Bus::Ambience;
             p.loop = true;
-            p.gain = 0.45f * ventGain_[size_t(list)][size_t(i)];
+            p.gain = 0.3f * ventGain_[size_t(list)][size_t(i)];
             p.pitch = 0.85f + 0.3f * float(hashToFloat(hash2(77, i, list)));
             p.minDist = 1.5f;
             p.maxDist = ventPool_.stopDist;
