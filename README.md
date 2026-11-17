@@ -322,6 +322,12 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben je 5 Vari
 - **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichen, Landung (lauter
   bei tiefem Fall), Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der
   Unterstadt; Automaten schwer und metallisch, Rattenvolk leiser und heller), Querschlaeger, wenn eine Kugel eine Wand trifft.
+- **Grundangriffe je Klasse** (`swingCue`/`hitCue` in `game/sim/sound_cues.hpp`; Gegner behalten den Schwert-Whoosh):
+  Bollwerk = duenner, schneller Saebel, der Schildstoss trifft als schwere Eisenplatte mit Koerper-Wumms; Feldscher =
+  Stab aus Holz und Messing mit klirrendem Laternenglas und Kette, die Funkenglut-Heilung knistert leise am
+  Verbuendeten; Klinge = kurze, schwere Hackmesser abwechselnd links/rechts, das Kreuz-Finale hackt doppelt;
+  Schuetze = eigener, leichterer Gewehrknall pro Schuss (Knall + Druckstoss, 5 Varianten, leise genug fuer
+  Dauerfeuer alle 0,42 s; die Dampfbuechse-Faehigkeit bleibt schwerer) und Ventilzischen in der Abkuehlpause.
 - **Klassenfaehigkeiten:** jede Wirkung hat ihren Klang (`game/sim/sound_cues.hpp`): Spott = Gong mit Dampfhorn,
   Schutz = zuschnappende Platten, Ansturm = Kolbenstoss, Ablassen = grosser Ueberdruck-Strahl, Heilung = Dampfseufzer
   mit leisem Glas-Klirren und Gluckern einer Phiole, Heilnebel = Ventil-Ratsche, langer Seufzer, Glas,
@@ -346,7 +352,7 @@ Ein eigener Mixer (48 kHz Stereo, 48 Stimmen mit Verdraengung, Entfernungsdaempf
 Hall-Send, Limiter) laeuft im Audio-Thread; miniaudio (`third_party/miniaudio`, Public Domain/MIT-0) liefert nur das
 Ausgabegeraet. **M** schaltet stumm, **+/-** aendern die Lautstaerke; `--no-audio`, `--volume 0..1`. Ohne Geraet
 laeuft das Spiel stumm weiter. `mm_audiorender --out <dir> [--recordings <dir>]` schreibt alle Klaenge als WAV, dazu `mix_kampf.wav`,
-`mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
+`mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate), `mix_angriffe.wav` (Grundangriffe aller Klassen) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
 
 ## Minimap
 

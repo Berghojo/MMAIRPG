@@ -398,21 +398,34 @@ void Game::updateAudio(float dt) {
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
     // combat events
+    std::vector<int> staffHitBy;  // lantern-staff attackers that hit this frame (their Heal is the Funkenglut spark)
     for (const CombatEvent& e : sim_->events()) {
         const Actor* att = sim_->find(e.attacker);
         const Actor* tgt = sim_->find(e.target);
         switch (e.type) {
-            case CombatEvent::Swing: {
-                if (e.style == AttackStyle::Rifle) break;  // the rifle's vent (step 1): no blade sound yet
-                const int k = att && att->anim.action == Action::Attack2 ? 1 : att && att->anim.action == Action::Attack3 ? 2 : 0;
-                play(Sfx(int(Sfx::Swing1) + k), e.where + Vec3{0, 1.2f, 0}, 0.8f);
+            case CombatEvent::Swing: {  // the weapon through air (game/sim/sound_cues.hpp swingCue)
+                const SwingCue c = swingCue(e.style, e.step);
+                if (c.silent) break;
+                Vec3 at = e.where + Vec3{0, 1.2f, 0};
+                if (c.side != 0 && att) {  // the hand that swings: a little to the attacker's left or right
+                    const float yaw = att->anim.yaw;
+                    at = at + Vec3{std::cos(yaw), 0, -std::sin(yaw)} * (0.6f * c.side);
+                }
+                play(c.sfx, at, c.gain, c.pitch);
                 break;
             }
             case CombatEvent::Hit:
             case CombatEvent::Kill: {
                 const bool bot = tgt && species(*tgt) == Species::Automaton;
                 const bool armour = tgt && (tgt->fx.guard > 0 || tgt->kind == EnemyKind::Brute || tgt->kind == EnemyKind::Boss);
-                play(bot ? Sfx::HitAutomaton : armour ? Sfx::HitMetal : Sfx::HitFlesh, e.where, std::clamp(0.5f + e.damage / 40, 0.5f, 1.2f));
+                const float level = std::clamp(0.5f + e.damage / 40, 0.5f, 1.2f);
+                // a melee basic attack in progress may change the hit: shield bash, the cleavers' double chop
+                const bool basic = att && (att->anim.action == Action::Attack1 || att->anim.action == Action::Attack2 || att->anim.action == Action::Attack3);
+                const HitCue cue = basic ? hitCue(att->anim.attackStyle, att->anim.attackStep) : HitCue::Material;
+                if (cue == HitCue::ShieldBash) play(Sfx::ShieldBash, e.where, std::max(level, 0.9f));
+                else play(bot ? Sfx::HitAutomaton : armour ? Sfx::HitMetal : Sfx::HitFlesh, e.where, level);
+                if (cue == HitCue::MaterialPlusSecondChop) play(Sfx::CleaverSecondHit, e.where, level * 0.9f);
+                if (basic && att->anim.attackStyle == AttackStyle::LanternStaff) staffHitBy.push_back(att->id);
                 if (e.type == CombatEvent::Kill) play(Sfx::Kill, e.where, 1.0f, bot ? 0.85f : 1.0f);
                 break;
             }
@@ -424,7 +437,12 @@ void Game::updateAudio(float dt) {
                 play(sfx, e.where, e.attacker == playerId ? 1.0f : 0.75f, 1.0f, 45, 2);
                 break;
             }
-            case CombatEvent::Heal: {  // a small chime on the healed, at most every 0.4 s per target (heal mist ticks)
+            case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
+                // Funkenglut: the staff's hit (emitted just before, same frame, same healer) heals: a soft crackle
+                if (std::find(staffHitBy.begin(), staffHitBy.end(), e.attacker) != staffHitBy.end()) {
+                    play(Sfx::SparkHeal, e.where, 0.6f, 1.0f, 30);
+                    break;
+                }
                 auto gate = std::find_if(healGate_.begin(), healGate_.end(), [&](const auto& g) { return g.first == e.target; });
                 if (gate != healGate_.end()) break;
                 healGate_.push_back({e.target, 0.4f});
@@ -442,11 +460,9 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
-            case CombatEvent::Shot: {  // basic-attack rifle shot: the Dampfbuechse's report, a little quieter
-                Sfx sfx;
-                if (skillEventSound(ClassId::Schuetze, 0, sfx)) play(sfx, e.where, e.attacker == playerId ? 0.7f : 0.5f, 1.05f, 45, 1);
+            case CombatEvent::Shot:  // basic rifle shot (every 0.42 s): its own light report, kept below the skill shot
+                play(Sfx::RifleShot, e.where, e.attacker == playerId ? 0.6f : 0.4f, 1.0f, 45, 1);
                 break;
-            }
         }
     }
     // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks

@@ -463,6 +463,8 @@ const char* sfxName(Sfx s) {
                                   "heal_tick", "telegraph_warn", "telegraph_boss", "ricochet",
                                   "ui_skill", "ui_denied", "ui_target", "ui_panel_open", "ui_panel_close",
                                   "amb_clank", "amb_drip", "amb_groan", "dodge_automaton",
+                                  "swing_sabre", "shield_bash", "swing_staff", "spark_heal", "swing_cleaver",
+                                  "cleaver_finisher", "cleaver_second_hit", "rifle_shot", "rifle_vent",
                                   "loop_world", "loop_city", "loop_undercity", "loop_vent"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
     return names[size_t(s)];
@@ -474,6 +476,9 @@ int sfxVariations(Sfx s) {
     if (s == Sfx::LoopVent) return 2;
     if (sfxLoops(s)) return 1;
     if ((s >= Sfx::StepCobble && s <= Sfx::StepAutomaton) || (s >= Sfx::HitFlesh && s <= Sfx::HitAutomaton)) return 5;
+    if (s == Sfx::RifleShot) return SFX_VARIATIONS;  // spammed every 0.42 s: many takes so it never machine-guns
+    if (s == Sfx::RifleVent || s == Sfx::CleaverFinisher) return 2;
+    if (s >= Sfx::SwingSabre && s <= Sfx::CleaverSecondHit) return 4;
     if (s < Sfx::SkTaunt || s == Sfx::DodgeAutomaton || s == Sfx::SkShot || s == Sfx::AmbClank || s == Sfx::AmbDrip || s == Sfx::Ricochet || s == Sfx::HealTick)
         return 3;
     return 2;
@@ -714,6 +719,91 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             for (int c = 0; c < 5; ++c) tick(g, g.rnd(0.01f, 0.12f), g.rnd(2500, 6500), 0.1f, 2.0f);
             peak = 0.7f;
             break;
+        // ---- class basic attacks
+        case Sfx::SwingSabre: {  // a thin sabre: fast, high, narrow band; a faint steel shimmer at the fastest point
+            const float dur = g.rnd(0.13f, 0.17f);
+            len(dur + 0.04f);
+            whoosh(g, dur, 600, 3600 + g.rnd(-300, 300), 1.1f, 1.0f);
+            whoosh(g, dur * 0.8f, 1800, 6500, 1.2f, 0.25f, dur * 0.1f);  // the edge
+            peak = 0.5f;
+            break;
+        }
+        case Sfx::ShieldBash: {  // a riveted iron shield into a body: low plate modes, a heavy thud, rattling rivets
+            len(0.55f);
+            thump(g, 200, g.rnd(70, 95), 0.1f, 1.0f);
+            modal(g, g.rnd(170, 240), BOX, g.rnd(0.08f, 0.13f), 0.75f, 0.002f, 0.85f);
+            burst(g, g.rnd(800, 1200), 0.6f, 0.02f, 0.4f, 0.001f);
+            for (int r = 0; r < 4; ++r) modal(g, g.rnd(1400, 2600), PLATE, 0.02f, 0.1f, g.rnd(0.02f, 0.09f), 0.6f);
+            peak = 0.9f;
+            break;
+        }
+        case Sfx::SwingStaff: {  // a long pole: low, broad, slower air; the lantern's glass and chain rattle after
+            const float dur = g.rnd(0.3f, 0.38f);
+            len(dur + 0.35f);
+            whoosh(g, dur, 160, 1000 + g.rnd(-120, 120), 0.8f, 1.0f);
+            const float swing = dur * g.rnd(0.45f, 0.6f);
+            for (int c = 0; c < 6; ++c) tick(g, swing + g.rnd(0.0f, 0.22f), g.rnd(2600, 4800), g.rnd(0.06f, 0.14f), 2.5f);  // chain links
+            glassClink(g, swing + g.rnd(0.02f, 0.08f), 0.12f);  // the lantern's glass in its brass cage
+            modal(g, g.rnd(900, 1300), PLATE, 0.03f, 0.08f, swing + g.rnd(0.05f, 0.15f), 0.6f);  // cage knock
+            peak = 0.55f;
+            break;
+        }
+        case Sfx::SparkHeal: {  // embers settling on the ally: a soft, sparse crackle under a faint warm hiss
+            len(0.7f);
+            hiss(g, 0.0f, 0.08f, 0.1f, 0.2f, 1800, 1300, 0.6f, 0.15f, 1.0f);
+            float t = g.rnd(0.0f, 0.02f);
+            for (int c = 0; c < 22 && t < 0.55f; ++c, t += g.rnd(0.008f, 0.05f) * (1.0f + 2.0f * t))
+                burst(g, g.rnd(1500, 4500), 0.8f, g.rnd(0.0006f, 0.0018f), g.rnd(0.15f, 0.5f) * (1.0f - t), t);
+            dull(g.out, 5000);
+            peak = 0.4f;
+            break;
+        }
+        case Sfx::SwingCleaver: {  // a heavy cleaver chop: short, low and blunt, a quick stop
+            const float dur = g.rnd(0.12f, 0.15f);
+            len(dur + 0.04f);
+            whoosh(g, dur, 220, 1500 + g.rnd(-150, 150), 0.9f, 1.0f);
+            peak = 0.6f;
+            break;
+        }
+        case Sfx::CleaverFinisher: {  // both cleavers cross: two overlapping chops, a scrape where they meet
+            len(0.35f);
+            whoosh(g, 0.2f, 230, 1600, 0.9f, 1.0f);
+            whoosh(g, 0.19f, 200, 1400, 0.9f, 0.9f, g.rnd(0.05f, 0.07f));
+            burst(g, g.rnd(3500, 5000), 1.2f, 0.025f, 0.15f, 0.12f);  // the blades glance
+            peak = 0.7f;
+            break;
+        }
+        case Sfx::CleaverSecondHit: {  // the second chop of the finisher, ~70 ms after the first hit sound
+            len(0.35f);
+            const float t0 = g.rnd(0.065f, 0.08f);
+            thump(g, g.rnd(200, 260), g.rnd(85, 110), 0.07f, 1.0f, t0);
+            burst(g, g.rnd(1000, 1500), 0.8f, 0.015f, 0.6f, t0 + 0.001f);
+            burst(g, g.rnd(3000, 5000), 0.7f, 0.004f, 0.3f, t0);
+            peak = 0.75f;
+            break;
+        }
+        case Sfx::RifleShot: {  // basic shot: a short crack and a small pressure pop, no boom or bolt (lighter
+                                // than the Dampfbuechse); the high crack is kept brief so 0.42 s spam stays easy
+            len(0.4f);
+            burst(g, g.rnd(2200, 3200), 0.5f, g.rnd(0.0015f, 0.003f), 1.0f);
+            burst(g, g.rnd(500, 800), 0.6f, g.rnd(0.015f, 0.025f), 0.8f, 0, true);  // the pressure pop
+            thump(g, 220, g.rnd(110, 140), 0.025f, 0.35f);
+            hiss(g, 0.01f, 0.006f, 0.0f, g.rnd(0.05f, 0.09f), 3200, 1800, 0.7f, 0.22f, 4.0f);  // gas leaves the muzzle
+            tick(g, g.rnd(0.12f, 0.16f), g.rnd(2400, 3000), 0.12f, 2.5f);  // the valve resets
+            dull(g.out, 7000);
+            peak = 0.8f;
+            break;
+        }
+        case Sfx::RifleVent: {  // the hot barrel vents: a valve clank, a long falling jet, a gurgle of condensate
+            len(1.5f);
+            modal(g, g.rnd(380, 480), BOX, 0.05f, 0.35f);
+            hiss(g, 0.03f, 0.04f, 0.35f, 0.45f, 4200, 1600, 0.6f, 1.0f, 1.5f);
+            hiss(g, 0.03f, 0.08f, 0.25f, 0.4f, 1000, 650, 0.6f, 0.4f, 1.5f);
+            slosh(g, 0.6f, 0.4f, 0.12f);
+            tick(g, g.rnd(1.05f, 1.15f), 2600, 0.25f, 3.0f);  // valve closes
+            peak = 0.7f;
+            break;
+        }
         // ---- interface: small, dry mechanics
         case Sfx::UiSkill:  // a lever latches
             len(0.09f);

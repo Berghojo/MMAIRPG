@@ -1,5 +1,5 @@
 // mm_audiorender --out <dir> [--recordings <dir>]: writes every sound (recorded or procedural) (all variations), a short combat mix, a class
-// skill sequence and an ambience walk (open world -> city -> Undercity, with the environment reverb)
+// skill sequence, the class basic attacks and an ambience walk (open world -> city -> Undercity, with the environment reverb)
 // through the mixer as 16-bit WAV files, for listening and offline analysis. No audio device needed.
 #include <cstdio>
 #include <cstring>
@@ -85,6 +85,36 @@ int main(int argc, char** argv) {
             m.render(o.data() + size_t(c) * chunk * 2, chunk);
         }
         writeWav(out + "/mix_faehigkeiten.wav", o, 2);
+    }
+    // the class basic attacks with the game's levels (game.cpp / sound_cues.hpp swingCue): Bollwerk sabre, sabre,
+    // shield bash; Feldscher staff, staff hit + Funkenglut crackle at an ally; Klinge cleavers left/right/left and
+    // the crossed finisher with its double chop; Schuetze: 12 basic shots at the 0.42 s cadence, then the vent
+    {
+        mm::Mixer m(&bank);
+        m.setEnabled(true);
+        m.setListener({0, 2.2f, 3.5f}, {0, -0.15f, -1}, {0, 1, 0});  // the game camera: behind the player
+        auto p = [](float gain, float pitch = 1) {
+            mm::PlayParams q;
+            q.gain = gain, q.pitch = pitch;
+            return q;
+        };
+        std::vector<float> o(size_t(14 * mm::Mixer::RATE) * 2);
+        for (int c = 0; c * chunk < int(o.size() / 2); ++c) {
+            if (c == 0 || c == 55) m.play(int(Sfx::SwingSabre), at(0, 0), p(0.8f));
+            if (c == 8 || c == 63) m.play(int(Sfx::HitFlesh), at(0, -1.5f), p(0.8f));
+            if (c == 110) m.play(int(Sfx::SwingCleaver), at(0, 0), p(0.7f, 0.8f));
+            if (c == 125) m.play(int(Sfx::ShieldBash), at(0, -1.5f), p(0.9f));
+            if (c == 250 || c == 320) m.play(int(Sfx::SwingStaff), at(0, 0), p(0.75f));
+            if (c == 268) m.play(int(Sfx::HitFlesh), at(0, -2), p(0.8f)), m.play(int(Sfx::SparkHeal), at(-3, -2), p(0.6f));
+            for (int k = 0; k < 3; ++k)
+                if (c == 450 + 30 * k) m.play(int(Sfx::SwingCleaver), at(k == 1 ? 0.6f : -0.6f, 0), p(0.8f));
+            if (c == 550) m.play(int(Sfx::CleaverFinisher), at(0, 0), p(0.85f));
+            if (c == 565) m.play(int(Sfx::HitFlesh), at(0, -1.5f), p(0.9f)), m.play(int(Sfx::CleaverSecondHit), at(0, -1.5f), p(0.8f));
+            if (c >= 700 && c < 700 + 12 * 42 && (c - 700) % 42 == 0) m.play(int(Sfx::RifleShot), {0, 1.35f, -0.5f}, p(0.6f));
+            if (c == 700 + 12 * 42) m.play(int(Sfx::RifleVent), {0, 1.35f, 0}, p(0.55f));
+            m.render(o.data() + size_t(c) * chunk * 2, chunk);
+        }
+        writeWav(out + "/mix_angriffe.wav", o, 2);
     }
     // ambience walk: 6 s open world, 2 s crossfade into the city (6 s), 2 s crossfade into the Undercity
     // (8 s, vents, drips, a groan); the same steam-rifle shot in each place shows the reverb

@@ -25,6 +25,16 @@ enum class Sfx : int {
     // ambience one-shots (scheduled around the listener)
     AmbClank, AmbDrip, AmbGroan,
     DodgeAutomaton,  // the dash of an automaton (Dodge: everyone else)
+    // class basic attacks (game::AttackStyle); enemies keep Swing1..3
+    SwingSabre,        // Bollwerk sabre: thin, fast blade
+    ShieldBash,        // Bollwerk step 2 lands: iron plate struck, body thud
+    SwingStaff,        // Feldscher lantern staff: wooden/brass pole, lantern glass and chain rattle
+    SparkHeal,         // Funkenglut: the staff hit's heal arrives at the ally as a soft crackle
+    SwingCleaver,      // Klinge: short, heavy chopping cleaver
+    CleaverFinisher,   // Klinge step 3: both cleavers cross
+    CleaverSecondHit,  // Klinge step 3 hit: the second chop ~70 ms after the first (leading silence)
+    RifleShot,         // Schuetze basic shot: lighter report than the Dampfbuechse skill (SkShot)
+    RifleVent,         // Schuetze vent pause after every 6th shot
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent,
     Count

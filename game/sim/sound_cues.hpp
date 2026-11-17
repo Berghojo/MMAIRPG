@@ -1,6 +1,7 @@
 #pragma once
 // Which procedural sound a gameplay event makes (pure mapping + a telegraph start/end watcher), kept out
 // of game.cpp so it can be tested without a window or an audio device.
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -35,6 +36,41 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     if (slot < 0 || slot >= SKILL_SLOTS || cls >= ClassId::Count) return false;
     out = skillSound(classDef(cls).skills[size_t(slot)].effect);
     return true;
+}
+
+/** What a basic-attack swing sounds like (CombatEvent::Swing style + step). */
+struct SwingCue {
+    mm::Sfx sfx = mm::Sfx::Swing1;
+    float side = 0;  // -1 left, +1 right of the attacker (Klinge's alternating cleavers), 0 centred
+    float gain = 0.8f, pitch = 1;
+    bool silent = false;
+};
+inline SwingCue swingCue(AttackStyle style, int step) {
+    SwingCue c;
+    switch (style) {
+        case AttackStyle::SabreShield:  // step 2 is the shield bash: a heavier, lower shove (the impact is on the hit)
+            c.sfx = step == 2 ? mm::Sfx::SwingCleaver : mm::Sfx::SwingSabre;
+            if (step == 2) c.pitch = 0.8f, c.gain = 0.7f;
+            break;
+        case AttackStyle::LanternStaff: c.sfx = mm::Sfx::SwingStaff, c.gain = 0.75f; break;
+        case AttackStyle::DualCleaver:
+            if (step >= 3) c.sfx = mm::Sfx::CleaverFinisher, c.gain = 0.85f;
+            else c.sfx = mm::Sfx::SwingCleaver, c.side = step == 1 ? 1.0f : -1.0f;  // alternating hands
+            break;
+        case AttackStyle::Rifle:  // step 1 = the vent pause (the shot itself is CombatEvent::Shot)
+            c.sfx = mm::Sfx::RifleVent, c.gain = 0.55f, c.silent = step != 1;
+            break;
+        case AttackStyle::Sword: c.sfx = mm::Sfx(int(mm::Sfx::Swing1) + std::clamp(step, 0, 2)); break;
+    }
+    return c;
+}
+
+/** Extra or replacing hit sound of a melee basic attack, from the attacker's current step. */
+enum class HitCue { Material, ShieldBash, MaterialPlusSecondChop };
+inline HitCue hitCue(AttackStyle style, int step) {
+    if (style == AttackStyle::SabreShield && step == 2) return HitCue::ShieldBash;
+    if (style == AttackStyle::DualCleaver && step >= 3) return HitCue::MaterialPlusSecondChop;
+    return HitCue::Material;
 }
 
 /**
