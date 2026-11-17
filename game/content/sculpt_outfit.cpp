@@ -178,17 +178,43 @@ struct Outfit {
             S.add(l, S.cone(r.foreArm[I(s)], {0, cuff, 0}, r.hand[I(s)], {0, -0.005f, 0}, 0.038f + flare, 0.034f, 0.012f));
         }
     }
-    void belt(int slot, float y, float width, float inflate, int buckleSlot) {
+    /** Belt at pelvis-local height y. Over a draped garment (`on` >= 0) it is a loft of that garment's surface,
+     * so it sits on the cloth instead of sinking into it; with a buckle and, if `pouches`, two riveted pouches. */
+    void belt(int slot, float y, float width, float inflate, int buckleSlot, int on = -1, bool pouches = false) {
         inflate += off;
-        const int l = S.layer(slot, 0.008f);
-        S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
+        const int l = S.layer(slot, 0.006f);
+        const float yw = Y(r.pelvis) + y;
+        const Loft* lf = nullptr;
+        if (on >= 0) {
+            LoftStyle st;
+            st.drop = st.rise = 0.2f, st.smooth = 2, st.offset = 0.004f;
+            lf = &S.layerLoft(on, yw - width - 0.02f, yw + width + 0.02f, st);
+            S.add(l, S.loftShape(*lf, 0, r.pelvis));
+        } else {
+            S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
+        }
         S.add(l, S.cut(r.pelvis, {0, y + width, 0}, {0, 1, 0}, 0.003f));
         S.add(l, S.cut(r.pelvis, {0, y - width, 0}, {0, -1, 0}, 0.003f));
         if (buckleSlot >= 0) {
-            const int b = S.layer(buckleSlot, 0.005f);
-            const float z = S.frontZ(l, S.P(r.pelvis, {0, y, 0}));
-            S.add(b, S.box(r.pelvis, {0, y, z - 0.002f}, {0.026f, width * 1.1f, 0.009f}, 0.006f));
+            const int b = S.layer(buckleSlot, 0.004f);
+            const Vec3 c = lf ? lf->point(yw, 0, 0.002f) : Vec3{0, yw, S.frontZ(l, S.P(r.pelvis, {0, y, 0})) - 0.002f};
+            S.add(b, wCyl(r.pelvis, c - Vec3{0, 0, 0.004f}, c + Vec3{0, 0, 0.006f}, width * 1.25f, 0.002f));
+            S.add(b, wEll(r.pelvis, c + Vec3{0, 0, 0.006f}, {0.004f, width * 0.9f, 0.004f}));  // tongue
         }
+        if (pouches && lf)
+            for (float a : {1.05f, -1.05f}) {  // leather pouches on the hips, brass stud on the flap
+                const Vec3 n = lf->dir(a), c = lf->point(yw - width * 0.4f, a, 0.02f);
+                const Vec3 side = cross(Vec3{0, 1, 0}, n);
+                const int p = S.layer(LEATHER, 0.004f);
+                Shape box = S.box(r.pelvis, {}, {0.045f, 0.05f, 0.02f}, 0.008f);
+                box.c = c - Vec3{0, 0.03f, 0}, box.ax = side, box.ay = {0, 1, 0}, box.az = n;
+                S.add(p, box).rigid(r.pelvis);
+                Shape flap = box;
+                flap.c = c + n * 0.004f - Vec3{0, 0.006f, 0}, flap.r = {0.048f, 0.026f, 0.02f};
+                S.add(p, flap).rigid(r.pelvis);
+                const int t = S.layer(TRIM, 0.003f);
+                S.add(t, wEll(r.pelvis, c + n * 0.025f - Vec3{0, 0.022f, 0}, V(0.006f))).rigid(r.pelvis);
+            }
     }
     void band(int slot, uint32_t regions, float inflate, int bone, float y0, float y1) {
         inflate += off;
@@ -899,7 +925,7 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Greatcoat: {
-            const int c = o.tunic(tm, 0.026f, -0.74f, 0.14f, false);
+            const int c = o.tunic(tm, 0.026f, -0.74f, 0.14f, false, 0, 0.12f);
             o.collar(tm, 0.05f, 0.022f);
             o.sleeves(tm, sleeve = 0.022f, -0.24f, 0.012f);
             for (int s = 0; s < 2; ++s) {  // lapels
@@ -907,7 +933,7 @@ void dressOutfit(Sculptor& S) {
                 const float z = S.frontZ(c, S.P(r.chest, {sx * 0.05f, 0.12f, 0}));
                 S.add(c, S.box(r.chest, {sx * 0.05f, 0.12f, z - 0.004f}, {0.034f, 0.085f, 0.007f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
             }
-            o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM);
+            o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
             for (float x : {0.045f, -0.045f}) o.buttons(TRIM, c, 3, 0.04f, -0.12f, x);
             outer = 0.034f;
             break;
@@ -948,23 +974,25 @@ void dressOutfit(Sculptor& S) {
             o.gorget(tm, TRIM, 0.016f);
             break;
         }
-        case Torso::Robe:
-            o.tunic(tm, 0.014f, -0.86f, 0.16f, false);
+        case Torso::Robe: {
+            const int rb = o.tunic(tm, 0.014f, -0.86f, 0.16f, false, 0, 0.15f);
             o.collar(tm, 0.035f, 0.01f);
             o.sleeves(tm, sleeve = 0.014f, -0.27f, 0.045f);
-            o.belt(CLOTH2, 0.07f, 0.03f, 0.03f, -1);
+            o.belt(CLOTH2, 0.07f, 0.03f, 0.03f, -1, rb);
             outer = 0.016f;
             break;
+        }
         case Torso::Corset:
             o.corset(tm, LEATHER, TRIM);
             outer = 0.01f;
             break;
-        case Torso::Rags:
-            o.tunic(tm, 0.012f, -0.36f, 0.04f, true, 0.025f);
+        case Torso::Rags: {
+            const int rg = o.tunic(tm, 0.012f, -0.36f, 0.04f, true, 0.025f);
             o.sleeves(tm, sleeve = 0.011f, 0.03f, 0, 0.012f);
-            o.belt(LEATHER, 0.05f, 0.012f, 0.03f, -1);
+            o.belt(LEATHER, 0.05f, 0.012f, 0.03f, -1, rg, true);
             outer = 0.014f;
             break;
+        }
         default: break;
     }
     // gloves and the scarf belong to the top item

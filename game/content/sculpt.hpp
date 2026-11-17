@@ -220,6 +220,8 @@ public:
     const Loft& torsoLoft(uint32_t regions, float inflate, float y0, float y1, const LoftStyle& style);
     /** Loft of one limb's anatomy along `bone` (its -Y runs down the limb) between bone-local heights y0 > y1;
      * angle 0 = the bone's +Z (the front in the bind pose). */
+    /** Vertical loft around the surface of layer `l` between the heights y0 < y1 (belts over a garment). */
+    const Loft& layerLoft(int l, float y0, float y1, const LoftStyle& style);
     const Loft& limbLoft(uint32_t regions, int side, int bone, float y0, float y1, float inflate, const LoftStyle& style);
     /** Front surface z (bind pose) of a layer at the height of `p`, by marching along -Z. */
     float frontZ(int l, Vec3 p);

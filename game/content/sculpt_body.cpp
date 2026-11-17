@@ -662,17 +662,15 @@ const Loft& Sculptor::drapeTorso(int l, const LoftStyle& style) {
     // over the shoulders the garment returns to the shape it wraps (a hull there would make a box of the
     // trapezius and the neck): the loft fades back to the sampled surface, the original shapes take over above
     LoftStyle st = style;
-    st.fade0 = std::min(st.fade0, ch.y + 0.03f), st.fade1 = std::min(st.fade1, ch.y + 0.13f);
+    const float sh = B[I(r.upperArm[0])].transformPoint({0, 0, 0}).y;  // shoulder joint
+    st.fade0 = std::min(st.fade0, sh - 0.09f), st.fade1 = std::min(st.fade1, sh + 0.01f);
     const Loft& lf = makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, -1e9f, 1e9f, st);
     std::vector<Shape> keep = std::move(layers[I(l)].shapes);
     layers[I(l)].shapes.assign(1, loftShape(lf, 0, r.chest));
-    for (Shape& sh : keep) {
-        if (sh.op != Shape::Add) continue;
-        sh.k = 0;
-        layers[I(l)].shapes.push_back(sh);
-    }
-    for (Shape& sh : keep)  // a layer may carry cuts already
-        if (sh.op != Shape::Add) layers[I(l)].shapes.push_back(sh);
+    for (const Shape& k : keep)
+        if (k.op == Shape::Add) layers[I(l)].shapes.push_back(k);
+    for (const Shape& k : keep)  // a layer may carry cuts already
+        if (k.op != Shape::Add) layers[I(l)].shapes.push_back(k);
     layers[I(l)].lo = Vec3{1e9f, 1e9f, 1e9f}, layers[I(l)].hi = Vec3{-1e9f, -1e9f, -1e9f};
     return lf;
 }
@@ -686,6 +684,12 @@ const Loft& Sculptor::torsoLoft(uint32_t regions, float inflate, float y0, float
     const Loft& lf = makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, y0, y1, style);
     layers.pop_back();
     return lf;
+}
+
+const Loft& Sculptor::layerLoft(int l, float y0, float y1, const LoftStyle& style) {
+    const Vec3 pv = B[I(r.pelvis)].transformPoint({0, 0, 0});
+    const Vec3 o{0, 0, sectionCentreZ(layers[I(l)], y0, y1, pv.z)};
+    return makeLoft(l, o, {0, 1, 0}, {0, 0, 1}, y0, y1, style);
 }
 
 const Loft& Sculptor::limbLoft(uint32_t regions, int side, int bone, float y0, float y1, float inflate, const LoftStyle& style) {
