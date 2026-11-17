@@ -36,6 +36,11 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
   (erhöht den Schaden).
 - **Gegner:** Rostläufer und Schrottkonstrukte (Automaten), Kanalratten (Rattenvolk) und Rohrbanden-Schläger
   ziehen als Meuten gemeinsam, Bedrohungstabelle, Leinen; Kesselkolosse mit Kegel-Schlag.
+  Gegner laufen um Mauern, Gebaeude und steile Haenge herum (Blickfaecher), in der Unterstadt von Raum zu
+  Raum durch die Durchgaenge. Wer sein Ziel nicht erreicht (Spieler hinter der Stadtmauer, auf einem Felsen)
+  oder zu weit von zu Hause weggelockt wird, gibt auf: geheilt, ohne Bedrohung zurueck zum Ausgangspunkt
+  und bleibt dort eine Weile ruhig (nur Treffer holen ihn zurueck). Nach der Leine laufen Meuten heim,
+  statt mitten im Gang stehen zu bleiben.
 - **Boss Agathe Kesselrauch, die Druckmeisterin:** Kegelhieb, Drucknova, Dampferuptionen unter allen
   Gruppenmitgliedern, ab 50 % Diener + Brühdampf-Ring (sicher nur nah an ihr). Telegraphen in Brührot,
   Glutorange und Messing sind nicht blockbar – Ausweichrolle mit Unverwundbarkeit hilft.
@@ -222,6 +227,14 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 - **Navigation** (`game/sim/nav.*`): Wegenetz aus `CityNav`, A* mit Routen-Cache, Funnel-Glättung
   innerhalb der Wegbreiten, ORCA-Ausweichen (gegeneinander, vor Spielern, vor Laternen, Bänken,
   Ständen), räumlicher Hash.
+- **Entklemmen**: Ziele werden geprueft (nicht in Gebaeuden, Mauern oder abgeschlossenen Hoefen), ein
+  Wegpunkt gilt erst als erreicht, wenn der naechste frei sichtbar ist, und wer von der Spur
+  abgedraengt wurde, kehrt zuerst zum naechsten frei erreichbaren Knoten zurueck. Kommt jemand seinem
+  Wegpunkt nicht naeher, eskaliert es: seitlich ausweichen (1 s), andere Seite (2,5 s), neuer Weg (4 s),
+  neues Ziel (7 s), zuletzt kurz ohne Ausweichen durch das Gedraenge schieben (10 s), nie teleportieren.
+  `build-check/mm_stuckprobe` (ohne GPU) laesst Stadtvolk und Gegner einige Minuten laufen und listet
+  jeden, der laenger als `--threshold` Sekunden festsitzt, mit Ort und Grund (Szenarien `--list`);
+  der Test `NPC-Festsitzen` haelt das als Regression fest.
 - **Verhalten** (`game/sim/npc.*`): Utility-KI über Bedürfnisse und Tagesplan (Spielzeit, `--time`)
   mit Hysterese, Sichtkegel und Kampflärm, Fliehen/Nachsehen/Eingreifen. `NpcMind` ist die
   Schnittstelle für Dialog und Absichten (heute Regeln, später ein Sprachmodell auf dem Server).

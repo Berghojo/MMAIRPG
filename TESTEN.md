@@ -68,6 +68,7 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Kampf in der offenen Welt | Gegnern folgen, Combo, Sprung, Ausweichrolle (V) durch Angriffe |
 | Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt Abklingzeit und Dampfdruck |
 | Gruppe mit Bots | Standard: 4 Bots (Verteidiger, Heiler, 2× Schaden) folgen dir; **P** zeigt die 5 Plätze; `--bots 0..4` |
+| Festsitzende NPCs/Gegner | `--npcs 260` an Ecken, Marktstaenden und Hauseingaengen zusehen (niemand laeuft minutenlang gegen eine Wand); Gegner hinter die Stadtmauer locken: nach ein paar Sekunden geben sie auf und laufen heim; in der Unterstadt eine Meute ziehen und zum Eingang rennen: sie laufen durch die Durchgaenge zurueck |
 | Bedrohung / Spott | als Klinge viel Schaden machen: Gegner wechseln auf dich, Konstanze (Bollwerk) holt sie per Kesselpfeife zurück |
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |
 | Bosskampf | `--simulate boss`: Telegraphen am Boden ausweichen, ab 50 % kommen Diener |
@@ -88,6 +89,7 @@ Nützliche Schalter: `--teleport x,z` (Startpunkt), `--camera yaw,pitch,abstand`
 | `tools/screenshots.sh build/shots` | 5 feste Szenen als PNG + GPU-Zeiten pro Pass |
 | `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato` | GPU-Zeit pro Szene; Ziel auf der RTX 4070 Super ≤ ~7 ms (≈ 16,7 ms auf einer RTX 2060) |
 | `tools/bench.sh` | alle Stufen × Szenen |
+| `build-check/mm_stuckprobe` | ohne GPU: wer bleibt haengen? Stadtvolk (Tag, Abend, Kampf) und Gegner (Stadtmauer, Unterstadt-Leine) je 180 s, Liste mit Ort und Grund; `--scenario <name>`, `--seed`, `--threshold`, `--trace <npc-id>` |
 
 `--static` im Detail:
 
