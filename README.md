@@ -36,6 +36,11 @@ Inspiriert von aktuellen MMOs mit Instanz-Fokus (Mythic+-Schlüssel, Duty-Suppor
   (erhöht den Schaden).
 - **Gegner:** Rostläufer und Schrottkonstrukte (Automaten), Kanalratten (Rattenvolk) und Rohrbanden-Schläger
   ziehen als Meuten gemeinsam, Bedrohungstabelle, Leinen; Kesselkolosse mit Kegel-Schlag.
+  Gegner laufen um Mauern, Gebaeude und steile Haenge herum (Blickfaecher), in der Unterstadt von Raum zu
+  Raum durch die Durchgaenge. Wer sein Ziel nicht erreicht (Spieler hinter der Stadtmauer, auf einem Felsen)
+  oder zu weit von zu Hause weggelockt wird, gibt auf: geheilt, ohne Bedrohung zurueck zum Ausgangspunkt
+  und bleibt dort eine Weile ruhig (nur Treffer holen ihn zurueck). Nach der Leine laufen Meuten heim,
+  statt mitten im Gang stehen zu bleiben.
 - **Boss Agathe Kesselrauch, die Druckmeisterin:** Kegelhieb, Drucknova, Dampferuptionen unter allen
   Gruppenmitgliedern, ab 50 % Diener + Brühdampf-Ring (sicher nur nah an ihr). Telegraphen in Brührot,
   Glutorange und Messing sind nicht blockbar – Ausweichrolle mit Unverwundbarkeit hilft.
@@ -64,7 +69,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 LMB Angriff (3er-Combo) · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Rolle, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus ·
-T Zeitraffer · Esc Ende
+T Zeitraffer · M Karte nordwaerts/mitdrehend · Esc Ende
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
 Hochskalierung, Zahl/Größe der Schattenkaskaden, Vegetations-LOD und -Schatten (LOD1), Gras-Dichte,
@@ -157,15 +162,24 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 - Skelett mit Vorwärtskinematik, prozedurale Lauf-/Rennzyklen mit **Fuß-IK auf dem echten Gelände**,
   3er-Schwertcombo im Laufen (weiches Zielen), Sprung (Bogen mit Schwerkraft, Fallen von Kanten),
   Waffe im Kampf gezogen, sonst im Holster (Hüfte/Rücken), Federn für Gewichtsverlagerung, Landung und Treffer-Stopp, Ausweichrolle mit Unverwundbarkeit, Treffer- und Todesanimation.
-- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Ausdauer, Klassenfähigkeiten, Bedrohung,
+- Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichrollen), Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
 ## Klassen und Gruppe
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Rolle, Sprung und Bewegung).
-Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar; sie kosten **Dampfdruck**
-(100, lädt 12/s nach) und haben Abklingzeiten. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
+Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar. Sie kosten nichts: einzig die
+**Abklingzeit** begrenzt sie (Fueller 0,8–6 s, grosse Faehigkeiten wie Ueberdruck, Druckgranate, Spott und Heilungen
+12–45 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
+Faehigkeit blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
 Heilungen auf den schwächsten Verbündeten).
+
+**Energie** (Leiste unter dem Leben, "ENERGIE n" = Rollen verfuegbar) braucht nur die Ausweichrolle: 30 je Rolle von
+100, also drei Rollen am Stueck; 1 s nach der letzten Rolle laedt sie mit 20/s nach (leer bis voll in 6 s). Angriffe,
+Combos, Sprung und Sprint kosten nichts und werden bei leerer Energie nie blockiert. Die Gruppe laeuft 5,3 m/s und
+sprintet 8,2 m/s, beschleunigt in ~0,2 s und bremst in ~0,17 s; Angriffe und Faehigkeiten ohne eigenen Sprung behalten
+im Laufen das volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Rolle, Treffer, Tod und Sprungbogen uebernehmen die
+Bewegung).
 
 | Klasse | Rolle | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
@@ -185,6 +199,8 @@ Heilungen auf den schwächsten Verbündeten).
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
+  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt, und heben ihre Energie fuer
+  Rollen durch Telegraphen auf.
 
 ## Dampfstadt
 
@@ -222,6 +238,14 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 - **Navigation** (`game/sim/nav.*`): Wegenetz aus `CityNav`, A* mit Routen-Cache, Funnel-Glättung
   innerhalb der Wegbreiten, ORCA-Ausweichen (gegeneinander, vor Spielern, vor Laternen, Bänken,
   Ständen), räumlicher Hash.
+- **Entklemmen**: Ziele werden geprueft (nicht in Gebaeuden, Mauern oder abgeschlossenen Hoefen), ein
+  Wegpunkt gilt erst als erreicht, wenn der naechste frei sichtbar ist, und wer von der Spur
+  abgedraengt wurde, kehrt zuerst zum naechsten frei erreichbaren Knoten zurueck. Kommt jemand seinem
+  Wegpunkt nicht naeher, eskaliert es: seitlich ausweichen (1 s), andere Seite (2,5 s), neuer Weg (4 s),
+  neues Ziel (7 s), zuletzt kurz ohne Ausweichen durch das Gedraenge schieben (10 s), nie teleportieren.
+  `build-check/mm_stuckprobe` (ohne GPU) laesst Stadtvolk und Gegner einige Minuten laufen und listet
+  jeden, der laenger als `--threshold` Sekunden festsitzt, mit Ort und Grund (Szenarien `--list`);
+  der Test `NPC-Festsitzen` haelt das als Regression fest.
 - **Verhalten** (`game/sim/npc.*`): Utility-KI über Bedürfnisse und Tagesplan (Spielzeit, `--time`)
   mit Hysterese, Sichtkegel und Kampflärm, Fliehen/Nachsehen/Eingreifen. `NpcMind` ist die
   Schnittstelle für Dialog und Absichten (heute Regeln, später ein Sprachmodell auf dem Server).
@@ -233,6 +257,62 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
   festen Füßen (Schrittlänge teilen Simulation und Animation). Animations-LOD: < 20 m jeder Frame,
   < 50 m jeder 2., darüber jeder 4.; außerhalb des Bildes eingefroren oder verworfen.
   `--simulate town` setzt einen Angreifer auf den Marktplatz (Szenen `npcs`, `town`).
+
+## Ton
+
+Alle Klaenge entstehen prozedural beim Start (deterministisch aus dem Seed, keine Sounddateien; ~9 MB 16-Bit-PCM,
+parallel in ~0,1 s synthetisiert). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
+
+- **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichrolle, Landung (lauter
+  bei tiefem Fall), Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der
+  Unterstadt; Automaten schwer und metallisch, Rattenvolk leiser und heller), Querschlaeger, wenn eine Kugel eine Wand trifft.
+- **Klassenfaehigkeiten:** jede Wirkung hat ihren Klang (`game/sim/sound_cues.hpp`): Spott = Gong mit Dampfhorn,
+  Schutz = zuschnappende Platten, Ansturm = Kolbenstoss, Ablassen = grosser Ueberdruck-Strahl, Heilung = Messingglocke
+  und Dampfseufzer (am Geheilten ein leises Glockenspiel), Heilnebel = Ventil-Ratsche und langer Seufzer,
+  Schuss = Dampfgewehr-Knall, Ventilzischen, Verschluss, Sprung/Rueckwaertssprung = Kolben und Dampfstoss,
+  Wirbel = Klinge und Uhrwerk-Schnarren, Aderlass = Saegezahn-Kratzen, Ueberdruck = Feder aufziehen und Pfeife,
+  Granate = Wurf, tickender Zuender (Schleife bis zur Explosion), Explosion.
+- **Warnungen:** jede Gegner-Ausholbewegung (Telegraph) kuendigt sich mit steigender Druckpfeife ueber schneller
+  werdender Ratsche an, die Bossin mit tiefem zweitoenigem Dampfhorn; Flaechenangriffe enden in einem Dampfstoss.
+- **Oberflaeche** (Ui-Bus, ohne Raum): Faehigkeit ausgeloest (Hebel rastet ein), nicht bereit (stockendes Ventil),
+  Zielwechsel (Skalen-Tick), Gruppenfenster auf/zu (Ratsche und Riegel).
+- **Atmosphaere** (Ambience-Bus, nahtlose Schleifen mit Kreuzblende an der Nahtstelle): offene Welt (Wind in Boeen, ferne
+  Stadt), Dampfstadt (Pumpwerk-Stampfen, fernes Zischen, gelegentlich Eisengeklapper; nach der Plateau-Maske), Unterstadt
+  waehrend eines Laufs (tiefes Grollen, Rohrresonanzen, Tropfen, aechzende Rohre). Beim Ortswechsel blenden die
+  Schichten in ~2 s mit konstanter Leistung ueber (`engine/audio/ambience.hpp`). Dampfventile (Stadt und Unterstadt)
+  zischen positioniert in Schleife; hoechstens 4 Stimmen, nach Abstand gestartet/gestoppt.
+- **Hall:** Schroeder/Freeverb-Netz im Audio-Thread (feste Puffer, blockweise, keine Allokation) auf einem Send der
+  Sfx- und Atmo-Stimmen (UI nie): trocken im Freien, leicht in den Stadtstrassen, gross und nass in der Unterstadt.
+
+Ein eigener Mixer (48 kHz Stereo, 48 Stimmen mit Verdraengung, Entfernungsdaempfung, Panorama, Tiefpass mit Abstand,
+Hall-Send, Limiter) laeuft im Audio-Thread; miniaudio (`third_party/miniaudio`, Public Domain/MIT-0) liefert nur das
+Ausgabegeraet. **M** schaltet stumm, **+/-** aendern die Lautstaerke; `--no-audio`, `--volume 0..1`. Ohne Geraet
+laeuft das Spiel stumm weiter. `mm_audiorender --out <dir>` schreibt alle Klaenge als WAV, dazu `mix_kampf.wav`,
+`mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
+
+## Minimap
+
+Oben rechts sitzt eine runde Karte mit gealtertem Messingrand (Nieten, Patina) und einem **N** am Rand.
+Sie dreht sich mit der Kamera (Blickrichtung zeigt nach oben); **N** schaltet auf "Norden oben" und zurueck.
+
+- **Oberwelt:** vergilbtes Vermessungsblatt aus dem Heightfield (Schummerung von Nordwesten,
+  Hoehenlinien alle 10 m, jede fuenfte kraeftiger, Wasser mit Uferlinie), darueber die Dampfstadt aus
+  dem `CityPlan` (Strassen hell, Marktplatz, Gebaeudegrundrisse in Tusche, Stadtmauer). Radius 70 m;
+  ausserhalb des gebackenen Ausschnitts (1280 m um die Stadt) schraffiertes leeres Blatt.
+- **Unterstadt** (waehrend eines Laufs): dunkles Glas mit Phosphor-Umrissen, 5-m-Raster und Scanlines,
+  Radius 45 m. Nebel des Krieges pro Raum: ein Raum erscheint, sobald man ihm auf 3 m nahekommt; die
+  Kesselhalle (Boss) ist bernsteinfarben und wird markiert, sobald sie entdeckt ist.
+- **Markierungen:** Spieler als Pfeil in Blickrichtung in der Mitte; Gruppe als Punkte in Rollenfarbe
+  (Verteidiger blau, Heiler gruen, Schaden bernstein; ausserhalb als Pfeil am Rand); Feinde rot, nur im
+  Kampf (dann auch am Rand) oder innerhalb von 40 m; Boss als Raute; Haendler (NPC-Rolle Haendler) als
+  goldener Ring; Lift-Foerderturm als Messingquadrat (am Rand, wenn weiter weg), in der Tiefe der Liftkorb.
+- **Kosten:** beide Ebenen werden einmal beim Laden auf der CPU gebacken (Job-System, ~80-100 ms,
+  1024x1024 + bis 512x512 RGBA8 = ~5 MB VRAM) und danach nie wieder. Pro Frame: ein Quad (~230x230 px,
+  ein Texturzugriff pro Pixel, Drehung und Maske im Fragment-Shader, << 0,05 ms GPU) und die Markierungen
+  ueber den Sprite-Batch (2-3 Draw Calls, feste Markerliste ohne Heap-Allokation).
+- Code: `game/content/minimap_map.*` (GL-frei: Backen, Welt->Karte-Transformation, Randklemmung,
+  Markerauswahl; getestet in `tests/test_game.cpp`), `game/minimap.*` (Texturen, Shader, Zeichnen).
+  Das Instanz-Panel (Zeit, Feinde, Tode) steht jetzt unter der Karte.
 
 ## Code-Struktur
 
@@ -247,6 +327,7 @@ game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
 game/sim          Figuren-Animation, Welt-/Kampfsimulation; classes (Klassen/Fähigkeiten), party (5 Plätze, Bots),
                   skills (Bedrohung, Fähigkeiten, Geschosse), bots (Bot-Absicht)
 game/game.cpp     Client: Kamera, Eingabe, HUD, Profiler
+game/minimap.*    Minimap oben rechts (gebackene Karte + ein Quad pro Frame; Logik in game/content/minimap_map.*)
 tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
 web/              früherer 2D-Prototyp (TypeScript/WebGL2)
 ```

@@ -14,7 +14,7 @@ constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
 // jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
-constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f, JUMP_STAMINA = 8.0f;
+constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f;
 constexpr float AIR_CONTROL = 0.2f;
 constexpr float WEAPON_STOW_AFTER = 6.0f;  // s without combat
 constexpr float AGGRO_RANGE = 15.0f;  // share of the ground steering left while airborne
@@ -33,6 +33,14 @@ void fall(CharacterState& s, float fromY, float groundY, float dt) {
     s.airborne = false;
     s.vertVel = 0;
 }
+Vec2 flatPos(Vec3 p) { return {p.x, p.z}; }
+Vec2 rotated(Vec2 v, float a) {
+    const float c = std::cos(a), s = std::sin(a);
+    return {v.x * c - v.y * s, v.x * s + v.y * c};
+}
+// steering fan: straight on, then ever wider to either side (30 degree steps)
+constexpr float STEER_ANGLES[] = {0.0f, 0.5236f, 1.0472f, 1.5708f, 2.0944f};
+constexpr float STEER_LOOK = 0.9f;  // m checked ahead per candidate direction
 }  // namespace
 
 WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders)
@@ -125,10 +133,11 @@ void WorldSim::spawnGroup() {
     }
 }
 
-void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove) {
+void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate, float decelRate) {
     CharacterState& s = a.anim;
     const Vec2 target = desired * maxSpeed;
-    const float accel = 1.0f - std::exp(-dt * 10.0f);
+    const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;  // stopping or reversing
+    const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
     s.velocity = s.velocity + (target - s.velocity) * accel;
     Vec2 step = s.velocity * dt;
     // slope limit: refuse to walk up steep terrain, water deeper than knee height
@@ -173,18 +182,68 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     }
 }
 
+Vec2 WorldSim::steer(const Actor& a, Vec2 goal) {
+    const Vec2 p = flatPos(a.anim.pos);
+    if (dungeon_ && run_.active && a.instance) goal = dungeonWaypoint(p, goal);
+    const Vec2 d = goal - p;
+    const float len = length(d);
+    if (len < 1e-3f) return {0, 0};
+    const Vec2 dir = d * (1.0f / len);
+    const float look = std::min(STEER_LOOK, len);
+    const float h0 = a.anim.pos.y;
+    auto clear = [&](Vec2 v) {
+        for (float f : {0.5f, 1.0f}) {
+            const Vec2 q = p + v * (look * f);
+            if (!walkable(a, q.x, q.y)) return false;
+            const float h = ground_.height(q.x, q.y);
+            if ((h - h0) / (look * f) > 1.1f || h < Heightfield::SEA_LEVEL - 0.7f) return false;
+        }
+        return true;
+    };
+    // straight on if free, else the smallest turn; ties go to the actor's preferred side so it keeps
+    // following one wall instead of dithering in a corner
+    const float side = a.strafeDir < 0 ? -1.0f : 1.0f;
+    for (float ang : STEER_ANGLES) {
+        const Vec2 v1 = rotated(dir, ang * side);
+        if (clear(v1)) return v1;
+        if (ang == 0.0f) continue;
+        const Vec2 v2 = rotated(dir, -ang * side);
+        if (clear(v2)) return v2;
+    }
+    return dir;  // boxed in: push on (moveActor slides along what it can)
+}
+
+void WorldSim::watchProgress(Actor& a, bool wants, float dt) {
+    const Vec2 p = flatPos(a.anim.pos);
+    if (!wants || length(p - a.stuckAt) > 1.0f) {
+        a.stuckAt = p;
+        a.stuckTime = 0;
+        return;
+    }
+    a.stuckTime += dt;
+}
+
+void WorldSim::evade(Actor& a) {
+    a.threat.clear();
+    a.target = 0;
+    a.hp = a.maxHp;
+    a.evadeTime = 20.0f;  // at most this long deaf on the way home
+    a.closest = 1e9f;
+    a.stuckTime = 0;
+    a.stuckAt = flatPos(a.anim.pos);
+    if (!a.instance) a.ai = Actor::Ai::Idle;
+}
+
 void WorldSim::startAction(Actor& a, Action act) {
     a.anim.action = act;
     a.anim.actionTime = 0;
     if (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3) {
         a.swingId++;
         a.hitThisSwing.clear();
-        a.stamina -= act == Action::Attack3 ? 18.0f : 11.0f;
-        a.staminaDelay = 0.7f;
         events_.push_back({CombatEvent::Swing, a.id, 0, 0, a.anim.pos});
     } else if (act == Action::Dodge) {
-        a.stamina -= 22.0f;
-        a.staminaDelay = 0.8f;
+        a.energy = std::max(0.0f, a.energy - DODGE_ENERGY);  // Energie: the only thing that spends it
+        a.energyDelay = ENERGY_REGEN_DELAY;
     }
 }
 
@@ -283,7 +342,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
         }
     }
     if (t >= 1.0f && s.action != Action::Death) {
-        const bool chain = a.queuedAttack && attacking && a.stamina > 4;
+        const bool chain = a.queuedAttack && attacking;
         a.queuedAttack = false;
         if (chain) {
             a.combo = a.combo % 3 + 1;
@@ -300,8 +359,24 @@ void WorldSim::think(Actor& a, float dt) {
     CharacterState& s = a.anim;
     a.aiTimer -= dt;
     a.attackCooldown -= dt;
+    // evading (gave up a chase): run home, deaf to everyone, until there or the time is up
+    if (a.evadeTime > 0) {
+        a.evadeTime -= dt;
+        a.threat.clear();
+        a.target = 0;
+        const float home = length(a.home - flatPos(s.pos));
+        if (home < 1.0f) a.evadeTime = 0;
+        if (a.evadeTime <= 0) a.calm = 12.0f;  // home (or gave up): don't run straight back at the same wall
+        const bool go = home >= 1.0f && s.action == Action::None;
+        const Vec2 desired = go ? steer(a, a.home) : Vec2{0, 0};
+        moveActor(a, desired, go ? RUN : 0.0f, dt, go);
+        watchProgress(a, go, dt);
+        if (a.stuckTime > 8.0f) a.home = flatPos(s.pos), a.evadeTime = 0, a.calm = 12.0f, a.stuckTime = 0;  // no way back: settle here
+        return;
+    }
+    if (a.calm > 0) a.calm -= dt;
     // the party member it hates most (taunt, threat), else whoever comes within aggro range
-    const Actor* t = pickEnemyTarget(a, a.threat.empty() ? 22.0f : 40.0f);
+    const Actor* t = pickEnemyTarget(a, a.threat.empty() ? (a.calm > 0 ? 0.0f : 22.0f) : 40.0f);
     if (!t) a.threat.clear();
     a.target = t ? t->id : 0;
     const Vec2 toP = t ? Vec2{t->anim.pos.x - s.pos.x, t->anim.pos.z - s.pos.z} : Vec2{0, 0};
@@ -310,6 +385,7 @@ void WorldSim::think(Actor& a, float dt) {
     Vec2 desired{0, 0};
     float maxSpeed = WALK;
     bool turn = true;
+    if (!t || a.ai != Actor::Ai::Chase) a.closest = 1e9f, a.stuckTime = 0;  // a fresh chase
     if (t) a.ai = dist < 3.2f ? Actor::Ai::Strafe : Actor::Ai::Chase;
     else if (a.ai == Actor::Ai::Chase || a.ai == Actor::Ai::Strafe) a.ai = Actor::Ai::Idle;
 
@@ -327,12 +403,21 @@ void WorldSim::think(Actor& a, float dt) {
                 a.ai = Actor::Ai::Idle;
                 a.aiTimer = float(rng_.range(2, 5));
             } else {
-                desired = d * (1.0f / length(d)) * 0.6f;
+                desired = steer(a, a.wanderTarget) * 0.6f;
             }
             break;
         }
         case Actor::Ai::Chase:
-            desired = toP * (1.0f / std::max(dist, 1e-3f));
+            // around walls and steep ground; gives up (evades home) when it can't close in for a while -
+            // the target stands behind the city wall or on a cliff - or when dragged too far from home
+            // (a target running away at full tilt is a kite, not a wall: only count while it holds still or we're pinned)
+            if (dist < a.closest - 1.0f) a.closest = dist, a.stuckTime = 0;
+            else if (!busy && (t->speed < 2.5f || a.speed < 1.0f)) a.stuckTime += a.speed < 1.0f ? 2.0f * dt : dt;  // pinned: sooner
+            if (a.stuckTime > 5.0f || length(a.home - flatPos(s.pos)) > 60.0f) {
+                evade(a);
+                return;
+            }
+            desired = steer(a, flatPos(t->anim.pos));
             maxSpeed = RUN;
             break;
         case Actor::Ai::Strafe: {
@@ -389,7 +474,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     const bool moving = length(in.move) > 0.1f;
     if (in.attack && !s.airborne && p.dashTime <= 0) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionDuration(s.action);
-        if (p.stamina > 4 && (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && t > 0.75f))) {
+        if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && t > 0.75f)) {  // free: no Energie
             p.combo = 1;  // also straight out of the last quarter of a roll; a stowed weapon is drawn on the way
             p.holstered = false;
             startAction(p, Action::Attack1);
@@ -397,20 +482,18 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             p.queuedAttack = true;  // combo window
         }
     }
-    if (in.dodge && !s.airborne && p.stamina > 10 && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s))) {
+    if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s))) {
         if (moving) s.yaw = std::atan2(in.move.x, in.move.y);
         p.queuedAttack = false;
         p.castSkill = -1;  // rolling cancels a cast
         startAction(p, Action::Dodge);
     }
-    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s)) && p.stamina >= JUMP_STAMINA) {
+    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s))) {
         s.action = Action::None;  // cancels a swing's recovery
         p.combo = 0;
         p.queuedAttack = false;
         s.airborne = true;
         s.vertVel = JUMP_SPEED;
-        p.stamina -= JUMP_STAMINA;
-        p.staminaDelay = 0.5f;
     }
     if (in.toggleWeapon) {
         const bool drawn = !p.holstered && p.combatTime < WEAPON_STOW_AFTER;
@@ -418,22 +501,15 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         if (!drawn) p.combatTime = 0;
     }
     Vec2 desired = in.move;
-    float maxSpeed = in.sprint && p.stamina > 1 ? SPRINT : RUN;
-    if (in.sprint && moving && s.action == Action::None) {
-        p.stamina -= 9.0f * dt;
-        p.staminaDelay = 0.4f;
-    }
+    float maxSpeed = in.sprint ? PLAYER_SPRINT : PLAYER_RUN;  // sprinting is free (Energie is for dodging only)
     bool turn = true;
     if (p.castSkill >= 0 && classDef(p.cls).skills[size_t(p.castSkill)].roots) desired = {0, 0};
     if (isAttack(s.action) && p.dashTime <= 0) {
-        // swing on the move: the legs keep running (velocity carries over, moveActor blends it), a
-        // sprint is capped at run speed and costs extra; standing still keeps the small lunge
+        // swing on the move: full run / sprint speed and steering carry on (momentum is never killed by a
+        // swing or a combo); only standing still gives the small forward lunge
         const float t = s.actionTime / actionDuration(s.action);
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
-        if (moving) {
-            maxSpeed = in.sprint && p.stamina > 1 ? RUN : RUN * 0.85f;
-            if (in.sprint) p.stamina -= 14.0f * dt, p.staminaDelay = 0.4f;
-        } else {
+        if (!moving) {
             desired = facing * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
             maxSpeed = 2.0f;
         }
@@ -460,7 +536,8 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         turn = false;
     }
     const float y0 = s.pos.y;
-    moveActor(p, desired, maxSpeed, dt, turn);
+    const bool snappy = !s.airborne;  // in the air the old soft blend stays: air control is unchanged
+    moveActor(p, desired, maxSpeed, dt, turn, snappy ? PLAYER_ACCEL : 10.0f, snappy ? PLAYER_DECEL : 10.0f);
     if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
     const float groundY = s.pos.y;
     if (s.airborne) fall(s, y0, groundY, dt);
@@ -500,7 +577,8 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
     if (s.action == Action::Cast) return false;  // casting on the move
     if (s.action == Action::Dodge) {
         desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)};
-        maxSpeed = 6.0f * std::sin(std::min(s.actionTime / actionDuration(Action::Dodge), 1.0f) * PI) + 1.0f;
+        // ~3.6 m roll (was ~3 m): its average speed stays above the faster party run so a roll never slows you
+        maxSpeed = 7.5f * std::sin(std::min(s.actionTime / actionDuration(Action::Dodge), 1.0f) * PI) + 1.5f;
         turn = false;
         return true;
     }
@@ -569,13 +647,13 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z), dt);  // died mid-jump
             continue;
         }
-        if (a.staminaDelay > 0) a.staminaDelay -= dt;
-        else a.stamina = std::min(a.maxStamina, a.stamina + 24.0f * dt);
+        if (a.energyDelay > 0) a.energyDelay -= dt;
+        else a.energy = std::min(a.maxEnergy, a.energy + ENERGY_REGEN * dt);
         a.regenDelay -= dt;
         // out of combat regeneration (bosses and dungeon enemies don't regenerate while engaged)
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
-    for (size_t i = 0; i < actors_.size(); ++i)  // cooldowns, Dampfdruck, buffs, bleeds, dashes (bleeds may kill)
+    for (size_t i = 0; i < actors_.size(); ++i)  // cooldowns, buffs, bleeds, dashes (bleeds may kill)
         if (actors_[i].alive()) tickSkills(actors_[i], dt);
 
     if (in.interact) {
@@ -594,7 +672,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         } else if (p.deadTime > 4.0f) {  // respawn
             const Vec2 at = findSpawn(p.anim.pos.x + 30, p.anim.pos.z + 30);
             p.hp = p.maxHp;
-            p.stamina = p.maxStamina;
+            p.energy = p.maxEnergy;
             p.anim.action = Action::None;
             p.anim.airborne = false;
             p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
@@ -681,7 +759,7 @@ void WorldSim::removeActor(int id) {
 
 bool WorldSim::externalAttack(int id) {
     Actor* a = find(id);
-    if (!a || !a->alive() || a->stamina <= 4) return false;
+    if (!a || !a->alive()) return false;
     const CharacterState& s = a->anim;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
     if (s.action == Action::None) {

@@ -61,6 +61,8 @@ void usage() {
         "  --quality <stufe>         potato|low|medium|high|ultra (Standard high; potato/low fuer iGPUs)\n"
         "  --tex-budget <MB>         VRAM fuer Materialtexturen (Standard je Stufe; zu wenig -> kleinere Mips)\n"
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
+        "  --no-audio                ohne Ton starten\n"
+        "  --volume <0..1>           Lautstaerke (Standard 0.8; M stumm, +/- im Spiel)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
@@ -136,6 +138,8 @@ Args parse(int argc, char** argv) {
             if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.game.lightsDemo = std::atoi(argv[++i]);
         }
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
+        else if (k == "--no-audio") a.game.audio = false;
+        else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
         else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
@@ -158,6 +162,7 @@ int main(int argc, char** argv) {
         setenv("MM_DUMP_SHADERS", args.dumpShaders.c_str(), 1);
 #endif
     }
+    if (headless) args.game.audio = false;  // screenshots, smoke test, bench, shader dump: silent
     try {
         mm::WindowConfig wc;
         wc.width = args.width;

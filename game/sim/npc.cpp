@@ -292,6 +292,41 @@ Vec2 NpcSim::plazaPoint(uint32_t h) const {
     return nav_.nodePos(plazaNodes_[h % plazaNodes_.size()]);
 }
 
+Vec2 NpcSim::clearGoal(Vec2 goal, Vec2 anchor) const {
+    if (!world_.blocked) return goal;
+    auto free = [&](Vec2 p) { return !world_.blocked(p.x, p.y); };
+    auto ok = [&](Vec2 p) { return free(p) && (!world_.reachable || world_.reachable(p.x, p.y)); };
+    if (ok(goal)) return goal;
+    for (int pass = 0; pass < 2; ++pass)  // reachable and free, else at least free (the reach mask is a coarse 1 m grid)
+        for (int k = 1; k <= 8; ++k) {
+            const Vec2 p = goal + (anchor - goal) * (float(k) / 8.0f);
+            if (pass == 0 ? ok(p) : free(p)) return p;
+        }
+    return anchor;
+}
+
+bool NpcSim::clearLine(Vec2 a, Vec2 b, float maxLen) const {
+    if (!world_.blocked) return true;
+    const Vec2 d = b - a;
+    const float len = std::min(length(d), maxLen);
+    if (len < 1e-3f) return true;
+    const Vec2 u = d * (1.0f / length(d));
+    const int steps = int(std::ceil(len / 0.35f));
+    for (int k = 1; k <= steps; ++k) {
+        const Vec2 p = a + u * (len * float(k) / float(steps));
+        if (world_.blocked(p.x, p.y)) return false;
+    }
+    return true;
+}
+
+void NpcSim::releaseSeat(Npc& n) {
+    if (n.poi >= 0 && n.seat >= 0 && n.activity != NpcActivity::Vend) {  // leave the bench
+        auto& s = seats_[size_t(n.poi)][size_t(n.seat)];
+        if (s == n.id) s = 0;
+    }
+    if (n.activity != NpcActivity::Vend) n.seat = -1;
+}
+
 uint32_t NpcSim::roll(const Npc& n, uint32_t salt) const { return hash3(seed_ ^ n.seed, int32_t(n.decisions), int32_t(salt), n.id); }
 
 Npc* NpcSim::find(int id) {
@@ -452,10 +487,7 @@ void NpcSim::populate(int count, float hour) {
 // ------------------------------------------------------------------ behaviour
 
 void NpcSim::setActivity(Npc& n, NpcActivity a, float hour) {
-    if (n.poi >= 0 && n.seat >= 0 && n.activity != NpcActivity::Vend) {  // leave the bench
-        auto& s = seats_[size_t(n.poi)][size_t(n.seat)];
-        if (s == n.id) s = 0;
-    }
+    releaseSeat(n);
     if (n.hidden && !inside(a, n.role)) n.hidden = false;  // step out of the door
     const bool wasWork = n.activity == NpcActivity::Work;
     n.activity = a;
@@ -481,6 +513,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
     n.path.clear();
     n.pathIndex = 0;
     n.goalYaw = n.yaw;
+    n.stuck = 0, n.stuckIndex = -1, n.unstick = 0, n.ghost = 0, n.giveUp = false;
     auto toPoi = [&](int p) {
         if (p < 0) return false;
         n.poi = p;
@@ -565,8 +598,9 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
                 const float d = length(pois[size_t(lp)].pos - n.pos);
                 if ((lampLit_[size_t(lp)] != 0) != wantLit && d < bd) found = idx, bd = d;
             }
-            if (found < 0) {  // round done
-                n.commit = 0;
+            if (found < 0) {  // round done: stroll a while before looking again (commit 0 flip-flopped
+                                  // LightLamps -> Stroll -> LightLamps on every think, a new goal each time)
+                n.commit = 40.0f + float(roll(n, 49) % 40);
                 n.activity = A::Stroll;
                 chooseDestination(n, hour);
                 return;
@@ -647,6 +681,12 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             n.goal = n.pos;
             break;
         default: break;
+    }
+    // a goal must be standable: node jitter, stand points and free points can land in a building's margin
+    // or a sealed yard, and an NPC that can never come within arrival distance walks on the spot forever
+    if (n.wantPath && !inside(n.activity, n.role)) {
+        const int anchor = n.poi >= 0 && pois[size_t(n.poi)].node >= 0 ? pois[size_t(n.poi)].node : nav_.nearestNode(n.goal);
+        if (anchor >= 0) n.goal = clearGoal(n.goal, nav_.nodePos(anchor));
     }
 }
 
@@ -776,7 +816,10 @@ void NpcSim::think(Npc& n, float hour) {
                 case A::Investigate: n.commit = 0; break;
                 case A::Stroll:
                 case A::Patrol:
-                case A::Play: chooseDestination(n, hour); break;
+                case A::Play:  // a new roll: the same `decisions` picked the very spot it stands on again
+                    n.decisions++;
+                    chooseDestination(n, hour);
+                    break;
                 default: break;
             }
         }
@@ -883,30 +926,45 @@ void NpcSim::move(size_t i, float dt) {
         faceYaw = std::atan2(d.x, d.y), face = true;
     } else if (!n.arrived && !n.path.empty()) {
         // follow the string-pulled path; switch to the next corner once close or past it
+        // (only near the corner - "past" a far corner on the next leg's axis is not past it - and only when
+        // the way to the next corner is free: string-pulled corners hug building corners, cutting them walks
+        // into the wall)
         while (n.pathIndex + 1 < int(n.path.size())) {
             const Vec2 c = n.path[size_t(n.pathIndex)], nx = n.path[size_t(n.pathIndex) + 1];
-            if (length(c - n.pos) < 0.8f || dot(n.pos - c, nx - c) > 0) n.pathIndex++;
+            const float dc = length(c - n.pos);
+            const bool past = dc < 2.0f && dot(n.pos - c, nx - c) > 0;
+            if ((dc < 0.8f || past) && (dc < 0.3f || clearLine(n.pos, nx, 3.0f))) n.pathIndex++;
             else break;
         }
-        const Vec2 tgt = n.path[size_t(n.pathIndex)];
+        Vec2 tgt = n.path[size_t(n.pathIndex)];
+        bool rejoin = false;
+        // pushed out of the lane behind a corner (no free line to the waypoint): rejoin the leg first
+        if (n.stuck > 0.5f && n.pathIndex > 0 && !clearLine(n.pos, tgt, 1.2f)) {
+            const Vec2 a = n.path[size_t(n.pathIndex) - 1], ab = tgt - a;
+            const float t = std::clamp(dot(n.pos - a, ab) / std::max(dot(ab, ab), 1e-6f), 0.0f, 1.0f);
+            const Vec2 back = a + ab * t;
+            if (length(back - n.pos) > 0.3f && clearLine(n.pos, back, 1e9f)) tgt = back, rejoin = true;
+        }
         const Vec2 d = tgt - n.pos;
         const float dist = length(d);
-        const bool last = n.pathIndex + 1 == int(n.path.size());
-        if (last && dist < 0.25f) {
+        const bool last = n.pathIndex + 1 == int(n.path.size()) && !rejoin;
+        // close enough when the last metre is taken (a seat behind a prop, a crowd on the spot)
+        if (last && (dist < 0.25f || (n.stuck > 1.0f && dist < std::min(0.25f + 0.35f * n.stuck, 2.5f)))) {
             n.reached = true;
         } else {
             const float slow = last ? std::clamp(dist / 1.2f, 0.25f, 1.0f) : 1.0f;
             pref = d * (maxSpeed * slow / std::max(dist, 1e-4f));
         }
-        // detour when stuck (blocked by a crowd or an obstacle)
-        if (n.stuck > 1.0f) pref = pref + Vec2{-d.y, d.x} * (n.side * maxSpeed * 0.7f / std::max(dist, 1e-4f));
+        // unstick, stage 1-2: detour sideways (the other side after a while)
+        if (n.stuck > 1.0f && n.ghost <= 0) pref = pref + Vec2{-d.y, d.x} * (n.side * maxSpeed * 0.7f / std::max(dist, 1e-4f));
     } else if (n.arrived) {
         faceYaw = n.goalYaw, face = true;
     }
 
     // ---- local avoidance (near tier only): other NPCs, players, static obstacles
     Vec2 v = pref;
-    if (n.lod == 0 && !n.anchored) {
+    if (n.ghost > 0) n.ghost -= step;
+    if (n.lod == 0 && !n.anchored && n.ghost <= 0) {
         thread_local std::vector<OrcaAgent> others;
         others.clear();
         hash_.query(n.pos, 3.5f, [&](int j) {
@@ -935,7 +993,8 @@ void NpcSim::move(size_t i, float dt) {
     const float k = n.lod == 0 ? 1.0f - std::exp(-step * 9.0f) : 1.0f;
     n.vel = n.vel + (v - n.vel) * k;
     Vec2 delta = n.vel * step;
-    if (world_.blocked && length(delta) > 1e-5f && world_.blocked(n.pos.x + delta.x, n.pos.y + delta.y)) {
+    // (an NPC already inside a margin - pushed there by a crowd, spawned at a corner - may always walk out)
+    if (world_.blocked && length(delta) > 1e-5f && world_.blocked(n.pos.x + delta.x, n.pos.y + delta.y) && !world_.blocked(n.pos.x, n.pos.y)) {
         if (!world_.blocked(n.pos.x + delta.x, n.pos.y)) delta.y = 0, n.vel.y = 0;
         else if (!world_.blocked(n.pos.x, n.pos.y + delta.y)) delta.x = 0, n.vel.x = 0;
         else delta = {0, 0}, n.vel = {0, 0};
@@ -948,10 +1007,32 @@ void NpcSim::move(size_t i, float dt) {
     // facing: along the walk, or towards the goal / opponent when standing
     if (!face && n.speed > 0.25f) faceYaw = std::atan2(n.vel.x, n.vel.y), face = true;
     if (face) n.yaw += angleDiff(n.yaw, faceYaw) * (1.0f - std::exp(-step * (n.speed > 2.5f ? 10.0f : 6.0f)));
-    // stuck detection
-    if (length(pref) > 0.3f && n.speed < 0.2f) n.stuck += step;
-    else n.stuck = std::max(0.0f, n.stuck - step * 2.0f);
-    if (n.stuck > 6.0f) n.wantPath = true, n.stuck = 0;
+    // stuck detection: no progress towards the current waypoint (speed alone is no measure: a sidestep or
+    // sliding along a wall moves without getting anywhere). Escalation, once per stage and spell:
+    // 1 s sidestep, 2.5 s the other side, 4 s new path, 7 s new destination, 10 s nudge without avoidance
+    // (+ new path), 16 s start over.
+    if (!n.arrived && !n.path.empty() && length(pref) > 0.3f && n.activity != A::Engage) {
+        const float dWay = length(n.path[size_t(n.pathIndex)] - n.pos);
+        if (n.pathIndex != n.stuckIndex || dWay < n.stuckDist - 0.75f) {
+            n.stuckIndex = n.pathIndex, n.stuckDist = dWay;
+            n.stuck = 0, n.unstick = 0;
+        } else {
+            n.stuck += step;
+        }
+    } else if (n.unstick == 0) {
+        n.stuck = 0, n.stuckIndex = -1;
+    }
+    auto stage = [&](uint8_t s, float after) {
+        if (n.unstick >= s || n.stuck < after) return false;
+        n.unstick = s;
+        return true;
+    };
+    if (stage(1, 1.0f)) {}
+    if (stage(2, 2.5f)) n.side = -n.side;
+    if (stage(3, 4.0f)) n.wantPath = true;
+    if (stage(4, 7.0f)) n.giveUp = true;  // serial: chooseDestination claims seats
+    if (stage(5, 10.0f)) n.ghost = 4.0f, n.wantPath = true;
+    if (n.stuck > 16.0f) n.stuck = 0, n.unstick = 0;
     // head: towards the player we look at (near only)
     float head = 0;
     if (n.lod == 0 && n.lookActor != 0)
@@ -1112,14 +1193,30 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         profile_.paths++;
         const int goalNode = n.poi >= 0 && nav_.data().pois[size_t(n.poi)].node >= 0 ? nav_.data().pois[size_t(n.poi)].node : nav_.nearestNode(n.goal);
         const float keepRight = 0.3f + 0.3f * hash01(n.seed >> 13);
-        if (!nav_.findPath(n.pos, goalNode, n.goal, RADIUS, keepRight, n.path)) n.path = {n.goal};  // unreachable: walk straight
+        if (length(n.goal - n.pos) < 12.0f && clearLine(n.pos, n.goal, 1e9f)) {
+            n.path.assign(1, n.goal);  // close and in plain sight: no detour over the nodes of the network
+        } else if (!nav_.findPath(n.pos, goalNode, n.goal, RADIUS, keepRight, n.path)) {
+            n.path.assign(1, n.goal);  // unreachable: walk straight (the unstick ladder gives up on it)
+        }
         n.pathIndex = 0;
+        // off the corridor (pushed into a doorway or a gap between buildings by a crowd or a detour): the funnel
+        // assumes we stand in the lane, so the first leg may cut a building corner. Back to a node in plain sight first.
+        if (!clearLine(n.pos, n.path[0], 1e9f)) {
+            scratchNodes_.clear();
+            nav_.nodesNear(n.pos, 14.0f, scratchNodes_);
+            for (int c : scratchNodes_)
+                if (clearLine(n.pos, nav_.nodePos(c), 1e9f) && clearLine(nav_.nodePos(c), n.path[0], 1e9f)) {
+                    n.path.insert(n.path.begin(), nav_.nodePos(c));
+                    break;
+                }
+        }
+        if (n.unstick > 0) n.stuckIndex = 0, n.stuckDist = length(n.path[0] - n.pos);  // a repath does not end the spell
     }
     for (size_t i = 0; i < count; ++i) {
         Npc& n = npcs_[i];
         if (n.lod != 0 || n.hidden || !world_.colliders || length(n.pos - staticsAt_[i]) < 1.5f) continue;
         statics_[i].clear();
-        world_.colliders(n.pos.x, n.pos.y, 4.0f, statics_[i]);
+        world_.colliders(n.pos.x, n.pos.y, 3.0f, statics_[i]);  // <= 3 m: CityPlan's grid, not a scan of all props
         staticsAt_[i] = n.pos;
     }
     profile_.pathMs = msSince(t2);
@@ -1133,8 +1230,17 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     else moveRange(0, int(count));
     profile_.moveMs = msSince(t3);
 
-    // ---- serial: barks, guards in the combat sim
+    // ---- serial: barks, guards in the combat sim, NPCs that gave up their destination (unstick stage 4)
     const auto t4 = std::chrono::steady_clock::now();
+    for (Npc& n : npcs_) {
+        if (!n.giveUp) continue;
+        const float stuck = n.stuck;
+        const uint8_t stage = n.unstick;
+        n.decisions++;  // a different roll than the destination that failed
+        releaseSeat(n);
+        chooseDestination(n, hour);
+        n.stuck = stuck, n.unstick = stage;  // the spell goes on: a wedged NPC still reaches the nudge
+    }
     int barkBudget = 3;  // a crowd should not all talk at once
     for (Npc& n : npcs_) {
         if (n.pending == NpcTrigger::Count) continue;

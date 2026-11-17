@@ -27,6 +27,8 @@ public:
 
     /** Nearest node to p (grid accelerated). -1 for an empty graph. */
     int nearestNode(mm::Vec2 p) const;
+    /** Appends the nodes within `radius` of p to `out`, nearest first (ties by index). */
+    void nodesNear(mm::Vec2 p, float radius, std::vector<int>& out) const;
     /** Cheapest node sequence from -> to (pedestrians prefer sidewalks over roadway). Cached; deterministic. */
     bool route(int from, int to, std::vector<int>& nodes);
     /** Route length in metres along the nodes (no cost multipliers). */

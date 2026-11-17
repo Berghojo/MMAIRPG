@@ -66,14 +66,18 @@ F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 | Was | Wie |
 |---|---|
 | Kampf in der offenen Welt | Gegnern folgen, Combo, Sprung, Ausweichrolle (V) durch Angriffe |
-| Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt Abklingzeit und Dampfdruck |
+| Energie und Tempo | Leiste ENERGIE unter dem Leben: nur V kostet (3 Rollen am Stueck, dann rot); Angreifen im Lauf/Sprint behaelt das Tempo |
+| Klassen und Fähigkeiten | `--class bollwerk|feldscher|klinge|schuetze`, Tasten **1–4**; Leiste unten zeigt die Abklingzeit (Blende + Sekunden), zu fruehe Taste blinkt rot; keine Kosten |
 | Gruppe mit Bots | Standard: 4 Bots (Verteidiger, Heiler, 2× Schaden) folgen dir; **P** zeigt die 5 Plätze; `--bots 0..4` |
+| Festsitzende NPCs/Gegner | `--npcs 260` an Ecken, Marktstaenden und Hauseingaengen zusehen (niemand laeuft minutenlang gegen eine Wand); Gegner hinter die Stadtmauer locken: nach ein paar Sekunden geben sie auf und laufen heim; in der Unterstadt eine Meute ziehen und zum Eingang rennen: sie laufen durch die Durchgaenge zurueck |
 | Bedrohung / Spott | als Klinge viel Schaden machen: Gegner wechseln auf dich, Konstanze (Bollwerk) holt sie per Kesselpfeife zurück |
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |
 | Bosskampf | `--simulate boss`: Telegraphen am Boden ausweichen, ab 50 % kommen Diener |
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |
 | Figuren (alle Spezies) | `--showcase all --camera 0,6,4.2` |
 | Einzelne Figur / Gesicht | `--showcase 0` … `--showcase 6`, Gesicht mit `--camera 15,-2,0.5` |
+| Ton | Schritte, Schwerthiebe, Treffer; jede Klassenfaehigkeit (1-4) mit eigenem Klang, Klick bzw. Ventil-Klunk bei "nicht bereit"; Gegner-/Boss-Warnung vor Telegraphen; Granate tickt und explodiert; Zielwechsel-Tick, **P** Ratsche; Atmo Welt -> Stadt -> Unterstadt blendet ueber, Hall in der Unterstadt, Ventile zischen nah; **M** stumm („TON AUS“), **+/-** Lautstaerke; `--no-audio`, `--volume 0.5`; `mm_audiorender --out x` |
+| Minimap | oben rechts: dreht mit der Kamera, **N** = Norden oben; Stadtstrassen/Gebaeude, roter Punkt fuer nahe Feinde, Gruppe am Rand; in der Tiefe (`--simulate dungeon`) Raeume erscheinen beim Betreten |
 | Qualitätsstufen | `--quality potato|low|medium|high|ultra` oder **F2** im Spiel, Kosten mit **F3** |
 
 Nützliche Schalter: `--teleport x,z` (Startpunkt), `--camera yaw,pitch,abstand`, `--size 1920x1080`,
@@ -88,6 +92,7 @@ Nützliche Schalter: `--teleport x,z` (Startpunkt), `--camera yaw,pitch,abstand`
 | `tools/screenshots.sh build/shots` | 5 feste Szenen als PNG + GPU-Zeiten pro Pass |
 | `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato` | GPU-Zeit pro Szene; Ziel auf der RTX 4070 Super ≤ ~7 ms (≈ 16,7 ms auf einer RTX 2060) |
 | `tools/bench.sh` | alle Stufen × Szenen |
+| `build-check/mm_stuckprobe` | ohne GPU: wer bleibt haengen? Stadtvolk (Tag, Abend, Kampf) und Gegner (Stadtmauer, Unterstadt-Leine) je 180 s, Liste mit Ort und Grund; `--scenario <name>`, `--seed`, `--threshold`, `--trace <npc-id>` |
 
 `--static` im Detail:
 
@@ -122,6 +127,7 @@ Bauen mit `tools/check.sh` im jeweiligen Ordner (erster Lauf: einige Minuten), d
 | `feat/surface-detail` / `../MMAIRPG-surface` | Reliefkarten: Hautporen, Stoffgewebe, Leder, gebürstetes Metall, Nieten | Nahaufnahme `--showcase 1 --camera 5,-2,0.32 --size 1000x800`, flaches Licht `--time 18` |
 | `feat/gaslight` / `../MMAIRPG-gaslight` | Gaslaternen (viele Punktlichter auf der GPU), Dunst, Dampfsäulen, Nässe | `--lights-demo --time 22.5`, Kohlebecken im Dungeon `--simulate dungeon --time 22` |
 | `feat/classes` / `../MMAIRPG-classes` | vier Klassen mit je 4 Fähigkeiten (1–4), Bedrohung/Spott, 5er-Gruppe mit Bots, Gegnerstärke nach Gruppengröße | `--class bollwerk --bots 2`, `--party-size 1 --simulate dungeon`, im Spiel **P** (F/X) |
+| `feat/minimap` / `../MMAIRPG-minimap` | runde Minimap oben rechts (Messingrand, Vermessungsblatt mit Stadt, Unterstadt mit Nebel des Krieges), **N** schaltet Norden oben | `./start.sh` bzw. `--simulate dungeon`; Instanz-Panel steht unter der Karte |
 | Integrationsstand `feat/steam-world` / `../MMAIRPG-integrate` | alles zusammen: Dampfstadt, Unterstadt, Stadtbewohner, Gaslicht, Klassen/Steuerung, Haare, hochaufgelöste Texturen | `./start.sh` |
 
 Während Agenten in einem Worktree arbeiten, dort bitte nur starten, nicht bauen oder committen.

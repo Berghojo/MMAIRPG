@@ -40,6 +40,9 @@ add_library(mm_core STATIC
   engine/render/gaslight_math.cpp
   engine/anim/skeleton.cpp
   engine/net/interpolation.cpp
+  engine/audio/mixer.cpp
+  engine/audio/sounds.cpp
+  engine/audio/reverb.cpp
 )
 target_include_directories(mm_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mm_core PUBLIC Threads::Threads)
@@ -55,6 +58,11 @@ add_executable(mm_texbake tools/texbake/main.cpp)
 target_link_libraries(mm_texbake PRIVATE mm_materials)
 target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 
+# Offline audio check: renders every procedural sound to WAV files (no device)
+add_executable(mm_audiorender tools/audiorender/main.cpp)
+target_link_libraries(mm_audiorender PRIVATE mm_core)
+target_compile_options(mm_audiorender PRIVATE ${MM_WARNINGS})
+
 # Game content + simulation (no GPU)
 add_library(mm_game_logic STATIC
   game/content/meshes.cpp
@@ -69,12 +77,14 @@ add_library(mm_game_logic STATIC
   game/content/world_rules.cpp
   game/content/city.cpp
   game/content/buildings.cpp
+  game/content/minimap_map.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
   game/sim/nav.cpp
   game/sim/npc.cpp
+  game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
   game/sim/classes.cpp
   game/sim/party.cpp
@@ -89,6 +99,11 @@ target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 add_executable(mm_charview tools/charview/main.cpp)
 target_link_libraries(mm_charview PRIVATE mm_game_logic)
 target_compile_options(mm_charview PRIVATE ${MM_WARNINGS})
+
+# Headless stuck diagnostic: townsfolk and hostiles for a few simulated minutes (no GPU)
+add_executable(mm_stuckprobe tools/stuckprobe/main.cpp)
+target_link_libraries(mm_stuckprobe PRIVATE mm_game_logic)
+target_compile_options(mm_stuckprobe PRIVATE ${MM_WARNINGS})
 
 # ---------------------------------------------------------------------------
 if(MM_BUILD_CLIENT)
@@ -131,8 +146,14 @@ if(MM_BUILD_CLIENT)
   endif()
   target_compile_options(mm_gfx PRIVATE ${MM_WARNINGS})
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp)
-  target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic)
+  # miniaudio (third party): its implementation in one file with warnings off for that file only
+  add_library(mm_miniaudio STATIC third_party/miniaudio/miniaudio_impl.cpp)
+  target_include_directories(mm_miniaudio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+  target_compile_options(mm_miniaudio PRIVATE -w)
+  target_link_libraries(mm_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
+
+  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp engine/audio/device.cpp)
+  target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
   # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
@@ -205,7 +226,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)
