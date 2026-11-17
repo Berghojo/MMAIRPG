@@ -406,7 +406,8 @@ void main() {
   float foam = smoothstep(0.6, 0.0, thick) * smoothstep(0.2, 0.7, th_noised(wp.xz * 2.2 + u_time * 0.3).x * 0.5 + 0.5);
   col = mix(col, (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0) * u_misc.x + u_sunColor.rgb * 0.25) * 0.8, foam * 0.7);
   float edge = smoothstep(0.0, 0.15, thick);   // soft shoreline
-  col = applyFog(col, wp) + gaslightHaze(suv, waterZ);  // GASLIGHT
+  // GASLIGHT: the refraction (u_scene) already holds the resolve-pass haze; only the reflected share lacks it
+  col = applyFog(col, wp) + gaslightHaze(suv, waterZ) * fres;
   o_color = vec4(col, edge);
 }
 )";
