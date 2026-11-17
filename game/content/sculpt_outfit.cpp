@@ -2,6 +2,7 @@
 // pieces (SDF layers wrapped around the anatomy), and the weapons (rigid meshes).
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
@@ -739,9 +740,75 @@ void dressOutfit(Sculptor& S) {
     }
 }
 
+namespace {
+/**
+ * Holster socket of a weapon type: a virtual hand placed on the body surface (bind pose) that holds
+ * the weapon while it is stowed. Adding a weapon type = one row.
+ */
+struct StowSocket {
+    StowReach reach = StowReach::None;
+    bool chest = false;  // socket bone: chest (else pelvis)
+    float x = 0, y = 0;  // side (+ = left) and height relative to the bone; hip sockets use sign(x) for the side
+    float out = 0;       // gap to the outermost layer (hip: sideways, back: backwards)
+    float z = 0;         // hip sockets: forward offset
+    Vec3 euler;          // virtual hand rotation (Z * Y * X); the weapon's grip runs along the hand's +Z
+    float grip = 0.06f;  // hand joint above the grip (0 for forearm-mounted shields)
+};
+const StowSocket WEAPON_STOW[size_t(Weapon::Count)] = {
+    {},
+    {StowReach::Hip, false, 1.0f, -0.03f, 0.035f, 0.07f, {PI - 0.6f, 0.15f, 0}},                    // sabre: left hip, blade back-down
+    {StowReach::LowBack, false, -0.11f, 0.08f, 0.035f, 0, {0, PI / 2, 0.15f}},                        // cleaver: lower back, edge down
+    {StowReach::Back, true, -0.14f, -0.22f, 0.09f, 0, {-PI / 2, PI / 2, -0.6f}},                      // hammer: across the back, head up left, flat
+    {StowReach::Back, true, -0.12f, -0.4f, 0.05f, 0, {-PI / 2, PI, -0.45f}},                          // lantern staff: diagonal, lantern over the left shoulder
+};
+const StowSocket OFFHAND_STOW[size_t(Offhand::Count)] = {
+    {},
+    {StowReach::Back, true, 0.0f, 0.02f, 0.03f, 0, {0, PI / 2, 0}, 0.0f},                             // riot shield: on the back
+    {StowReach::LowBack, false, 0.11f, 0.08f, 0.035f, 0, {0, -PI / 2, -0.15f}},                       // offhand cleaver: mirrored
+};
+
+/** Outermost surface x of all layers at the y/z of `p`, marching from x = side * 0.6 towards the body. */
+float outerX(Sculptor& S, Vec3 p, float side) {
+    S.outerZ(p, 1);  // finishes the layers
+    for (float x = 0.6f * side; x * side > 0; x -= 0.002f * side) {
+        const Vec3 q{x, p.y, p.z};
+        for (const Layer& L : S.layers)
+            if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0) return x;
+    }
+    return 0;
+}
+
+/** Gives the parts added since `first` their holster transform. */
+void stow(Sculptor& S, size_t first, const StowSocket& k) {
+    if (k.reach == StowReach::None) return;
+    const int bone = k.chest ? S.r.chest : S.r.pelvis;
+    const Vec3 b = S.B[size_t(bone)].transformPoint({0, 0, 0});
+    Vec3 at{b.x + k.x, b.y + k.y, 0};
+    if (k.reach == StowReach::Hip) {
+        const float side = k.x >= 0 ? 1.0f : -1.0f;
+        float x = outerX(S, {0, at.y, k.z}, side);
+        if (x * side < 0.08f) x = side * 0.17f;  // no layer there (e.g. rigid chassis plates): typical hip width
+        at = {x + side * k.out, at.y, k.z};
+    } else {
+        float z = S.outerZ(at, -1);
+        if (z > b.z - 0.06f) z = b.z - 0.12f;  // no layer found behind the bone: typical torso depth
+        at.z = z - k.out;
+    }
+    const Mat4 rot = Mat4::rotate(Quat::axisAngle({0, 0, 1}, k.euler.z)) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, k.euler.y)) *
+                     Mat4::rotate(Quat::axisAngle({1, 0, 0}, k.euler.x));  // X first, then Y, then Z
+    const Mat4 socket = S.B[size_t(bone)].inverse() * Mat4::translate(at) * rot * Mat4::translate({0, k.grip, 0});
+    for (size_t i = first; i < S.rigid.size(); ++i) {
+        S.rigid[i].stowBone = bone;
+        S.rigid[i].stowLocal = socket * S.rigid[i].local;
+        S.rigid[i].reach = k.reach;
+    }
+}
+}  // namespace
+
 void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
+    size_t first = S.rigid.size();
     switch (S.look.weapon()) {
         case Weapon::Sabre: sabre(S, rh); break;
         case Weapon::Cleaver: cleaver(S, rh); break;
@@ -749,11 +816,14 @@ void attachWeapons(Sculptor& S) {
         case Weapon::LanternStaff: lanternStaff(S, rh); break;
         default: break;
     }
+    if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
+    first = S.rigid.size();
     switch (S.look.offhand()) {
         case Offhand::RiotShield: riotShield(S, r.foreArm[0], 1.0f); break;
         case Offhand::Cleaver: cleaver(S, lh); break;
         default: break;
     }
+    if (size_t(S.look.offhand()) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(S.look.offhand())]);
 }
 
 }  // namespace game::sculpt

@@ -13,6 +13,26 @@ constexpr float WALK = 1.9f, RUN = 4.2f, SPRINT = 6.6f;
 constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
+// jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
+constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f, JUMP_STAMINA = 8.0f;
+constexpr float AIR_CONTROL = 0.2f;
+constexpr float WEAPON_STOW_AFTER = 6.0f;  // s without combat
+constexpr float AGGRO_RANGE = 15.0f;  // share of the ground steering left while airborne
+bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
+/** Past a swing's damage window (see inHitWindow): a dodge or jump may cancel the rest. */
+bool inRecovery(const CharacterState& s) {
+    return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
+}
+/** Ballistic step from height fromY; lands (and clears the airborne state) when it reaches the ground. */
+void fall(CharacterState& s, float fromY, float groundY, float dt) {
+    s.pos.y = fromY + s.vertVel * dt - 0.5f * GRAVITY * dt * dt;
+    s.vertVel -= GRAVITY * dt;
+    if (s.pos.y > groundY) return;
+    s.pos.y = groundY;
+    if (s.vertVel > 0) return;  // still rising along an uphill slope
+    s.airborne = false;
+    s.vertVel = 0;
+}
 }  // namespace
 
 WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders)
@@ -196,7 +216,11 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         // hit reaction; party members keep their skill swings (fluid combat), bosses never flinch
         const bool flinch = stagger && target.kind != EnemyKind::Boss && target.castSkill < 0 &&
                             !(target.slot >= 0 && target.anim.action != Action::None && target.anim.action != Action::Hit);
-        if (flinch) startAction(target, Action::Hit);
+        if (flinch) {
+            const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
+            startAction(target, Action::Hit);
+            target.anim.hitDir = angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y));
+        }
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
@@ -222,7 +246,7 @@ void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, fl
 void WorldSim::updateCombat(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
-    s.actionTime += dt;
+    s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
     const float dur = actionDuration(s.action);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
@@ -238,6 +262,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
             if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
             if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > 1.25f) continue;
             a.hitThisSwing.push_back(o.id);
+            a.hitStop = o.hitStop = 0.045f;  // ~3 frames, attacker and target only (deterministic)
             damage(a, o, dmg);
         }
     }
@@ -328,54 +353,115 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     CharacterState& s = p.anim;
     // ---- classes: skills (players and bots alike), casts on the move
     if (in.target) p.target = in.target;  // the focus (bots follow the leader's)
-    if (in.skill >= 0) useSkill(p, in.skill, in.target);
+    if (in.skill >= 0 && in.skill < SKILL_SLOTS && !s.airborne) {
+        // no explicit focus: the soft target in the aim direction, within the skill's reach
+        int target = in.target;
+        const SkillDef& sk = classDef(p.cls).skills[size_t(in.skill)];
+        if (!target && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy)) {
+            const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
+            const Vec2 ref = length(in.move) > 0.1f ? in.move : length(in.aim) > 0.1f ? in.aim : facing;
+            if (const Actor* t = softTarget(p, ref, sk.range + 0.5f)) target = t->id;
+        }
+        useSkill(p, in.skill, target);
+    }
     if (p.castSkill >= 0 && (p.castLeft -= dt) <= 0) {
         const int slot = p.castSkill;
         p.castSkill = -1;
         resolveSkill(p, slot, p.castTarget, p.castAt);
     }
     // ---- /classes
-    const bool busy = s.action != Action::None && s.action != Action::Cast;
-    const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
-    if (in.attack && p.dashTime <= 0) {
-        if (!busy && p.stamina > 4) {
-            p.combo = 1;
-            if (const Actor* t = in.target ? find(in.target) : nullptr; t && t->alive() && t->faction != p.faction) {
-                const Vec2 d{t->anim.pos.x - s.pos.x, t->anim.pos.z - s.pos.z};  // soft target: swing at the focus
-                if (length(d) < 4.0f) s.yaw = std::atan2(d.x, d.y);
-            }
+    const bool moving = length(in.move) > 0.1f;
+    if (in.attack && !s.airborne && p.dashTime <= 0) {
+        const float t = s.action == Action::None ? 0.0f : s.actionTime / actionDuration(s.action);
+        if (p.stamina > 4 && (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && t > 0.75f))) {
+            p.combo = 1;  // also straight out of the last quarter of a roll; a stowed weapon is drawn on the way
+            p.holstered = false;
             startAction(p, Action::Attack1);
-        } else if (attacking && s.actionTime / actionDuration(s.action) > 0.35f) {
+        } else if (isAttack(s.action) && t > 0.35f) {
             p.queuedAttack = true;  // combo window
         }
     }
-    if (in.dodge && p.stamina > 10 && p.dashTime <= 0 &&
-        (!busy || (attacking && s.actionTime / actionDuration(s.action) > 0.55f))) {
-        if (length(in.move) > 0.1f) s.yaw = std::atan2(in.move.x, in.move.y);
+    if (in.dodge && !s.airborne && p.stamina > 10 && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s))) {
+        if (moving) s.yaw = std::atan2(in.move.x, in.move.y);
         p.queuedAttack = false;
         p.castSkill = -1;  // rolling cancels a cast
         startAction(p, Action::Dodge);
     }
+    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s)) && p.stamina >= JUMP_STAMINA) {
+        s.action = Action::None;  // cancels a swing's recovery
+        p.combo = 0;
+        p.queuedAttack = false;
+        s.airborne = true;
+        s.vertVel = JUMP_SPEED;
+        p.stamina -= JUMP_STAMINA;
+        p.staminaDelay = 0.5f;
+    }
+    if (in.toggleWeapon) {
+        const bool drawn = !p.holstered && p.combatTime < WEAPON_STOW_AFTER;
+        p.holstered = drawn;
+        if (!drawn) p.combatTime = 0;
+    }
     Vec2 desired = in.move;
     float maxSpeed = in.sprint && p.stamina > 1 ? SPRINT : RUN;
-    if (in.sprint && length(in.move) > 0.1f && s.action == Action::None) {
+    if (in.sprint && moving && s.action == Action::None) {
         p.stamina -= 9.0f * dt;
         p.staminaDelay = 0.4f;
     }
     bool turn = true;
     if (p.castSkill >= 0 && classDef(p.cls).skills[size_t(p.castSkill)].roots) desired = {0, 0};
-    if (attacking && p.dashTime <= 0) {
+    if (isAttack(s.action) && p.dashTime <= 0) {
+        // swing on the move: the legs keep running (velocity carries over, moveActor blends it), a
+        // sprint is capped at run speed and costs extra; standing still keeps the small lunge
         const float t = s.actionTime / actionDuration(s.action);
-        // small lunge into the swing; allow re-aiming early in the wind-up
-        desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)} * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
-        maxSpeed = 2.0f;
-        if (t < 0.25f && length(in.move) > 0.1f) s.yaw += angleDiff(s.yaw, std::atan2(in.move.x, in.move.y)) * (1 - std::exp(-dt * 10));
+        const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
+        if (moving) {
+            maxSpeed = in.sprint && p.stamina > 1 ? RUN : RUN * 0.85f;
+            if (in.sprint) p.stamina -= 14.0f * dt, p.staminaDelay = 0.4f;
+        } else {
+            desired = facing * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
+            maxSpeed = 2.0f;
+        }
+        // aim: turn quickly towards a soft target (nearest hostile within 3.5 m and +-60 degrees of the
+        // move or camera direction), else the move direction, else camera forward; strafing is allowed
+        const Vec2 ref = moving ? in.move : length(in.aim) > 0.1f ? in.aim : facing;
+        float want = std::atan2(ref.x, ref.y);
+        if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->alive() && f->faction != p.faction &&
+                                                                    length(Vec2{f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z}) < 3.5f)
+            want = std::atan2(f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z);  // the bot's / focus target
+        else if (const Actor* soft = softTarget(p, ref, 3.5f))
+            want = std::atan2(soft->anim.pos.x - s.pos.x, soft->anim.pos.z - s.pos.z);
+        s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 16.0f));
         turn = false;
     } else {
         busyMove(p, desired, maxSpeed, turn);
     }
+    // ---- airborne: keep the horizontal momentum with a little steering, height follows the jump arc
+    // instead of moveActor's ground snap; running off a ledge (drop steeper than any walkable slope) falls
+    if (s.airborne) {
+        const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * AIR_CONTROL;
+        maxSpeed = length(target);
+        desired = maxSpeed > 1e-4f ? target * (1.0f / maxSpeed) : Vec2{0, 0};
+        turn = false;
+    }
+    const float y0 = s.pos.y;
     moveActor(p, desired, maxSpeed, dt, turn);
+    if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
+    if (s.airborne) fall(s, y0, s.pos.y, dt);
     updateCombat(p, dt);
+}
+
+const Actor* WorldSim::softTarget(const Actor& p, Vec2 ref, float range) const {
+    const float refYaw = std::atan2(ref.x, ref.y);
+    const Actor* best = nullptr;
+    for (const Actor& o : actors_) {
+        if (o.faction == p.faction || !o.alive() || o.instance != p.instance) continue;
+        const Vec2 d{o.anim.pos.x - p.anim.pos.x, o.anim.pos.z - p.anim.pos.z};
+        const float dist = length(d);
+        if (dist > range || dist < 1e-3f || std::abs(angleDiff(refYaw, std::atan2(d.x, d.y))) > PI / 3) continue;
+        range = dist;
+        best = &o;
+    }
+    return best;
 }
 
 bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) const {
@@ -409,6 +495,41 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
     return false;
 }
 
+void WorldSim::updateStances(float dt) {
+    // an enemy is aggroed when it chases / circles the player or its dungeon pack is engaged
+    auto aggro = [](const Actor& e) {
+        return e.faction == Faction::Draugr && e.alive() && (e.ai == Actor::Ai::Chase || e.ai == Actor::Ai::Strafe || e.engaged || e.casting > 0);
+    };
+    for (Actor& a : actors_) {
+        CharacterState& s = a.anim;
+        s.lookW = 0;
+        if (a.alive()) {
+            bool combat = isAttack(s.action) || s.action == Action::Hit || s.action == Action::Cast || aggro(a);
+            if (s.action == Action::Hit) a.holstered = false;
+            // nearest foe: head look-at; for the player's side an aggroed foe nearby means combat
+            float best = 12.0f;
+            for (const Actor& o : actors_) {
+                if (o.faction == a.faction || !o.alive()) continue;
+                const float dist = length(Vec2{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z});
+                if (a.faction == Faction::Player && dist < AGGRO_RANGE && aggro(o)) combat = true;
+                if (dist < best) {
+                    best = dist;
+                    s.lookAt = o.anim.pos + Vec3{0, 1.5f * o.anim.scale, 0};
+                    s.lookW = 1;
+                }
+            }
+            a.combatTime = combat ? 0.0f : a.combatTime + dt;
+            // draw when in combat (fast when a swing is already under way: one flow into the attack), stow
+            // after WEAPON_STOW_AFTER s of peace or by hand
+            const bool armed = !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
+            const float rate = isAttack(s.action) ? 1.0f / 0.2f : 1.0f / 0.45f;
+            s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
+        }
+        a.hitStop = std::max(0.0f, a.hitStop - dt);
+        stepAnimation(s, dt);
+    }
+}
+
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
@@ -419,6 +540,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         if (!a.alive()) {
             a.deadTime += dt;
             if (a.anim.action == Action::Death) a.anim.actionTime = std::min(a.anim.actionTime + dt, actionDuration(Action::Death));
+            if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z), dt);  // died mid-jump
             continue;
         }
         if (a.staminaDelay > 0) a.staminaDelay -= dt;
@@ -448,6 +570,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             p.hp = p.maxHp;
             p.stamina = p.maxStamina;
             p.anim.action = Action::None;
+            p.anim.airborne = false;
             p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
         }
         // ---- bots follow the player and fight with the same intents a player would send; enemies
@@ -472,6 +595,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         updateTelegraphs(dt);
     }
     updateProjectiles(dt);
+    updateStances(dt);
     // separation between actors
     for (size_t i = 0; i < actors_.size(); ++i)
         for (size_t j = i + 1; j < actors_.size(); ++j) {

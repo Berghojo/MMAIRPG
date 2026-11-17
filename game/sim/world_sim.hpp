@@ -94,16 +94,22 @@ struct Actor {
     int abilityStep = 0;
     int phase = 1;
     float casting = 0;            // seconds left of a telegraph wind-up (stands still)
+    // weapon stance
+    float combatTime = 99;        // seconds since the last combat activity; the weapon is stowed after 6 s
+    bool holstered = false;       // player stowed it by hand (Z): aggro alone does not draw it again
+    float hitStop = 0;            // seconds of hit-stop left (action time runs slowly, the blow "connects")
 
     bool alive() const { return hp > 0; }
 };
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1
+    mm::Vec2 aim;         // camera forward on the ground (unit, or zero): soft-target cone when not moving
     bool sprint = false;
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame
-    bool block = false;   // held
+    bool jump = false;    // pressed this frame
+    bool toggleWeapon = false;  // pressed this frame: draw / stow the weapon
     bool interact = false;  // pressed this frame (portal, loot chest)
     int skill = -1;       // class skill slot 0..3 pressed this frame
     int target = 0;       // focus actor id (soft target / bot focus); 0 = pick automatically
@@ -217,6 +223,8 @@ public:
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     /** Hostile `e`'s current pick among the party (taunt, then threat). */
     Actor* pickEnemyTarget(const Actor& e, float range);
+    /** Soft target: the nearest hostile within `range` and +-60 degrees of `ref` (move or camera direction). */
+    const Actor* softTarget(const Actor& p, mm::Vec2 ref, float range) const;
 
     Actor& player() { return actors_[0]; }
     Actor* find(int id);
@@ -251,6 +259,8 @@ private:
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
+    /** Combat state, weapon draw/stow, head look-at and animation springs of every actor. */
+    void updateStances(float dt);
     // instance
     void updateInstance(float dt, const PlayerInput& in);
     void thinkEnemy(Actor& a, float dt);

@@ -20,12 +20,19 @@ const char* archetypeName(Archetype a);
 /** The look of an archetype (Hero: the default player character). */
 Appearance archetypeAppearance(Archetype a);
 
+/** Where a stowed weapon sits; the draw/stow animation reaches there (CharacterState::stowReach). */
+enum class StowReach : uint8_t { None, Hip, Back, LowBack };
+
 /** Weapon, whisker, tail segment etc. attached rigidly to one bone. */
 struct RigidPart {
     int bone;
     mm::MeshData mesh;
     mm::Mat4 local;
     int slot;
+    // weapons: transform while stowed (holster socket on stowBone); in the hand / on the arm otherwise
+    int stowBone = -1;
+    mm::Mat4 stowLocal;
+    StowReach reach = StowReach::None;
 };
 
 /** Skinned slot meshes (bind-pose positions in metres, character root at the origin, +Z forward). */

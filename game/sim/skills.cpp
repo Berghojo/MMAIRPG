@@ -208,6 +208,7 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     if (!t && sk.target == SkillTarget::Enemy) return false;  // nothing to hit: keep the cooldown
     a.cooldown[size_t(slot)] = sk.cooldown;
     a.pressure -= sk.cost;
+    a.holstered = false;  // a stowed weapon comes out on the way (fast draw while the skill swings)
     Vec2 at = flat(a.anim.pos) + facing(a) * std::min(sk.range, 8.0f);
     if (t && t != &a && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy)) {
         const Vec2 d = flat(t->anim.pos) - flat(a.anim.pos);

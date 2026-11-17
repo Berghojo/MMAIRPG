@@ -40,16 +40,16 @@ ctest --test-dir build --output-on-failure
 ./build-check/mmairpg --seed 1337 --quality potato # niedrigste Stufe (Zielhardware RTX 2060)
 ```
 
-**Steuerung:** Klick fängt die Maus · WASD laufen · Shift sprinten · Maus Kamera · Mausrad Zoom ·
-LMB Angriff (3er-Combo) · RMB blocken · Leertaste Ausweichrolle · E Portal/Truhe ·
-F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) · 1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation ·
-T Zeitraffer · Esc Maus frei / Ende
+**Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
+auch) · Mausrad Zoom · LMB Angriff (3er-Combo) · Leertaste springen · V Ausweichrolle · Z Waffe ziehen/wegstecken · kein Blocken ·
+E Portal/Truhe · F1 HUD · F2 Qualitätsstufe · F3 Profiler (GPU-Zeit pro Pass) ·
+1–6 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer · Esc Ende
 
 **Was man ausprobieren sollte**
 
 | Was | Wie |
 |---|---|
-| Kampf in der offenen Welt | Gegnern folgen, Combo, Blocken, Ausweichrolle durch Angriffe |
+| Kampf in der offenen Welt | Gegnern folgen, Combo, Sprung, Ausweichrolle (V) durch Angriffe |
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |
 | Bosskampf | `--simulate boss`: Telegraphen am Boden ausweichen, ab 50 % kommen Diener |
 | Tag/Nacht | `--time 6`, `--time 12`, `--time 19.5`, `--time 23`; im Spiel **T** für Zeitraffer |

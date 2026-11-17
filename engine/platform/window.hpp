@@ -76,7 +76,7 @@ public:
     /** Reads the current back buffer as top-down RGBA. */
     std::vector<uint8_t> readPixels(int& w, int& h) const;
     std::string glInfo() const;
-    /** Hides and captures the cursor for mouse-look. */
+    /** Hides and locks the cursor for mouse-look; releasing shows it again where it was. */
     void captureMouse(bool capture);
     bool mouseCaptured() const { return captured_; }
 

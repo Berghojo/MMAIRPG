@@ -1324,3 +1324,363 @@ TEST("Dungeon-Simulation: Gruppe aus Spieler und vier Bots raeumt die erste Meut
     CHECK(f.sim->run().wipeTimer < 0);
     CHECK_EQ(f.sim->run().deaths, 0);
 }
+
+// ---------------------------------------------------------------------------- controls: jump, dodge
+
+TEST("Sprung: etwa 1 m hoch, landet in unter 1 s wieder auf dem Boden") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    const float stamina0 = p.stamina;
+    game::PlayerInput in;
+    in.jump = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.airborne);
+    CHECK(p.stamina < stamina0);  // costs a little stamina
+    in.jump = false;
+    float apex = 0;
+    int landed = -1;
+    for (int i = 1; i < 90 && landed < 0; ++i) {
+        f.sim->update(1.0f / 60, in);
+        apex = std::max(apex, p.anim.pos.y - f.sim->ground().height(p.anim.pos.x, p.anim.pos.z));
+        if (!p.anim.airborne) landed = i;
+    }
+    CHECK(apex > 0.95f && apex < 1.25f);
+    CHECK(landed > 20 && landed <= 60);
+    CHECK_NEAR(p.anim.pos.y, f.sim->ground().height(p.anim.pos.x, p.anim.pos.z), 1e-4);
+}
+
+TEST("Sprung: Schwung bleibt in der Luft, Lenken nur schwach") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.move = {0, 1};
+    for (int i = 0; i < 60; ++i) f.sim->update(1.0f / 60, in);  // run up
+    const float runSpeed = length(p.anim.velocity);
+    in.jump = true;
+    f.sim->update(1.0f / 60, in);
+    in.jump = false;
+    in.move = {0, 0};  // let go of W in the air
+    for (int i = 0; i < 20; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.airborne);
+    CHECK(length(p.anim.velocity) > runSpeed * 0.5f);  // on the ground it would have stopped by now
+}
+
+TEST("Sprung: nicht waehrend Ausweichrolle, Angriff oder Trefferreaktion") {
+    for (int k = 0; k < 3; ++k) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::PlayerInput in;
+        in.dodge = k == 0;
+        in.attack = k == 1;
+        for (int i = 0; i < 6; ++i) f.sim->update(1.0f / 60, in);
+        if (k == 2) f.sim->player().anim.action = game::Action::Hit, f.sim->player().anim.actionTime = 0;
+        in.jump = true;
+        f.sim->update(1.0f / 60, in);
+        CHECK(!f.sim->player().anim.airborne);
+    }
+    // and no roll or swing while airborne
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::PlayerInput in;
+    in.jump = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    in.dodge = in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(f.sim->player().anim.action == game::Action::None);
+}
+
+TEST("Ausweichrolle: Unverwundbarkeit gegen einen Schwertschlag") {
+    for (int dodge = 0; dodge < 2; ++dodge) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        f.sim->enemyGroupsTarget = 1;
+        f.sim->update(1.0f / 60, {});
+        f.sim->enemyGroupsTarget = 0;
+        CHECK(f.sim->actors().size() > 1);
+        game::Actor& p = f.sim->player();
+        auto& e = f.sim->actors()[1];
+        const float hp0 = p.hp;
+        game::PlayerInput in;
+        in.dodge = dodge == 1;
+        f.sim->update(1.0f / 60, in);
+        in.dodge = false;
+        for (int i = 0; i < 14; ++i) {
+            // the enemy stands in front of the player, its swing is in the damage window
+            e.anim.pos = p.anim.pos + Vec3{std::sin(p.anim.yaw), 0, std::cos(p.anim.yaw)} * 1.2f;
+            e.anim.yaw = p.anim.yaw + PI;
+            if (i == 3) {
+                e.anim.action = game::Action::Attack1;
+                e.anim.actionTime = 0.19f;
+                e.hitThisSwing.clear();
+                e.heavySwing = false;
+            }
+            f.sim->update(1.0f / 60, in);
+        }
+        if (dodge) CHECK_EQ(p.hp, hp0);
+        else CHECK(p.hp < hp0);
+    }
+}
+
+TEST("Kein Blocken: ein frontaler Treffer auf den Spieler wird nie geblockt") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    CHECK(f.sim->actors().size() > 1);
+    game::Actor& p = f.sim->player();
+    auto& e = f.sim->actors()[1];
+    const float hp0 = p.hp;
+    for (int i = 0; i < 20; ++i) {
+        e.anim.pos = p.anim.pos + Vec3{std::sin(p.anim.yaw), 0, std::cos(p.anim.yaw)} * 1.2f;  // straight in front
+        e.anim.yaw = p.anim.yaw + PI;
+        if (i == 1) {
+            e.anim.action = game::Action::Attack1;
+            e.anim.actionTime = 0.19f;
+            e.hitThisSwing.clear();
+            e.heavySwing = false;
+        }
+        f.sim->update(1.0f / 60, {});
+    }
+    CHECK(p.hp < hp0 - 5);  // full damage (there is no block any more)
+}
+
+// ---------------------------------------------------------------------------- fluid combat (player)
+
+namespace {
+/** Player at a flat spot plus one enemy that never swings by itself; returns the enemy's index. */
+size_t combatFixture(SimFixture& f) {
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    return 1;
+}
+}  // namespace
+
+TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
+    for (int sprint = 0; sprint < 2; ++sprint) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.move = {0, 1};
+        in.sprint = sprint == 1;
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);  // run up
+        const Vec3 start = p.anim.pos;
+        in.attack = true;
+        f.sim->update(1.0f / 60, in);
+        in.attack = false;
+        CHECK(p.anim.action == game::Action::Attack1);
+        float minSpeed = 99;
+        while (p.anim.action == game::Action::Attack1) {
+            f.sim->update(1.0f / 60, in);
+            minSpeed = std::min(minSpeed, length(p.anim.velocity));
+        }
+        const float covered = length(Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z});
+        CHECK(covered > (sprint ? 2.5f : 2.0f));
+        CHECK(minSpeed > 3.0f);  // no stop when the swing starts
+    }
+}
+
+TEST("Kampf: Combo laeuft in der Bewegung weiter") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.move = {1, 0};
+    for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
+    bool second = false, third = false;
+    for (int i = 0; i < 150; ++i) {
+        in.attack = i % 25 == 0;  // keeps pressing inside each combo window
+        f.sim->update(1.0f / 60, in);
+        second |= p.anim.action == game::Action::Attack2;
+        third |= p.anim.action == game::Action::Attack3;
+        if (p.anim.action != game::Action::None) CHECK(length(p.anim.velocity) > 2.5f);
+    }
+    CHECK(second);
+    CHECK(third);
+}
+
+TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der Rolle") {
+    for (int jump = 0; jump < 2; ++jump) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.attack = true;
+        f.sim->update(1.0f / 60, in);
+        in = {};
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.3: still winding up / striking
+        (jump ? in.jump : in.dodge) = true;
+        f.sim->update(1.0f / 60, in);
+        CHECK(p.anim.action == game::Action::Attack1);
+        CHECK(!p.anim.airborne);
+        in = {};
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.55: recovery
+        (jump ? in.jump : in.dodge) = true;
+        f.sim->update(1.0f / 60, in);
+        if (jump) CHECK(p.anim.airborne && p.anim.action == game::Action::None);
+        else CHECK(p.anim.action == game::Action::Dodge);
+    }
+    // a swing can start in the last quarter of a roll, not earlier
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Dodge);
+    in = {};
+    for (int i = 0; i < 28; ++i) f.sim->update(1.0f / 60, in);  // 0.48 s of 0.62 s
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Attack1);
+}
+
+TEST("Kampf: weiches Ziel dreht zum Gegner im Kegel, ignoriert Gegner ausserhalb") {
+    for (int outside = 0; outside < 2; ++outside) {
+        SimFixture f;
+        const size_t ei = combatFixture(f);
+        CHECK(f.sim->actors().size() > ei);
+        game::Actor& p = f.sim->player();
+        auto& e = f.sim->actors()[ei];
+        p.anim.yaw = 0;
+        const float ang = outside ? 1.5f : 0.7f;  // 40 degrees is inside the +-60 degree cone, 86 is not
+        game::PlayerInput in;
+        in.aim = {0, 1};  // camera looks along +Z, the player stands still
+        in.attack = true;
+        for (int i = 0; i < 18; ++i) {
+            e.anim.pos = p.anim.pos + Vec3{std::sin(ang), 0, std::cos(ang)} * 2.5f;
+            e.attackCooldown = 100;
+            f.sim->update(1.0f / 60, in);
+            in.attack = false;
+        }
+        CHECK(p.anim.action == game::Action::Attack1);
+        if (outside) CHECK(std::abs(p.anim.yaw) < 0.1f);
+        else CHECK_NEAR(p.anim.yaw, ang, 0.1);
+    }
+}
+
+// ---------------------------------------------------------------------------- weapon stance, animation dynamics
+
+TEST("Waffe: Angriff aus dem Holster zieht und schlaegt in einem Fluss") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    f.sim->update(1.0f / 60, {});
+    CHECK(!game::weaponInHand(p.anim));  // nobody around: stowed
+    game::PlayerInput in;
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Attack1);  // no separate draw action
+    in = {};
+    int frames = 0;
+    while (!game::weaponInHand(p.anim) && frames < 60) f.sim->update(1.0f / 60, in), ++frames;
+    CHECK(p.anim.action == game::Action::Attack1);
+    // in the hand before the damage window opens (t = 0.3 of 0.62 s)
+    CHECK(p.anim.actionTime < 0.3f * game::actionDuration(game::Action::Attack1));
+}
+
+TEST("Waffe: nach 6 s ohne Kampf weggesteckt, Z zieht und steckt von Hand") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    for (int i = 0; i < 60 * 5; ++i) f.sim->update(1.0f / 60, in);  // 5 s
+    CHECK_EQ(p.anim.weaponDrawn, 1.0f);
+    for (int i = 0; i < 60 * 3; ++i) f.sim->update(1.0f / 60, in);  // 8 s: past the timeout and the stow motion
+    CHECK_EQ(p.anim.weaponDrawn, 0.0f);
+    in.toggleWeapon = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+    CHECK_EQ(p.anim.weaponDrawn, 1.0f);
+    in.toggleWeapon = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+    CHECK_EQ(p.anim.weaponDrawn, 0.0f);
+}
+
+TEST("Waffe: Gegner in der Naehe ziehen, Treffer ziehen trotz Holster") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    CHECK(f.sim->actors().size() > 1);
+    game::Actor& p = f.sim->player();
+    auto& e = f.sim->actors()[1];
+    for (int i = 0; i < 40; ++i) {
+        e.anim.pos = p.anim.pos + Vec3{0, 0, 6.0f};  // chases the player: aggro within 15 m
+        e.attackCooldown = 100;
+        f.sim->update(1.0f / 60, {});
+    }
+    CHECK(game::weaponInHand(p.anim));
+    CHECK(game::weaponInHand(e.anim));
+}
+
+TEST("Waffe: Holster-Sockel je Waffentyp, ausserhalb der Koerpermitte") {
+    for (int sp = 0; sp < int(game::Species::Count); ++sp)
+        for (int w = 1; w < int(game::Weapon::Count); ++w) {
+            game::Appearance a = game::presetAppearance(game::Species(sp), 0);
+            a.styles[size_t(game::StyleCategory::Weapon)] = uint8_t(w);
+            a.styles[size_t(game::StyleCategory::Offhand)] = uint8_t(w == 1 ? int(game::Offhand::RiotShield) : 0);
+            const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+            const auto& rig = game::humanoidRig();
+            const Vec3 pelvis = m.inverseBind[size_t(rig.pelvis)].inverse().transformPoint({0, 0, 0});
+            const Vec3 chest = m.inverseBind[size_t(rig.chest)].inverse().transformPoint({0, 0, 0});
+            int weapons = 0;
+            for (const game::RigidPart& part : m.rigid) {
+                if (part.bone != rig.hand[1] && part.bone != rig.foreArm[0] && part.bone != rig.hand[0]) continue;
+                CHECK(part.stowBone >= 0);  // every weapon part has a holster
+                if (part.stowBone < 0) continue;
+                ++weapons;
+                Vec3 c{0, 0, 0};
+                for (const MeshVertex& v : part.mesh.vertices) c += Vec3{v.px, v.py, v.pz};
+                c = c / float(std::max<size_t>(1, part.mesh.vertices.size()));
+                const Vec3 at = (m.inverseBind[size_t(part.stowBone)].inverse() * part.stowLocal).transformPoint(c);
+                switch (part.reach) {
+                    case game::StowReach::Hip: CHECK(at.x > pelvis.x + 0.1f); break;  // left hip, outside the leg
+                    case game::StowReach::Back: CHECK(at.z < chest.z - 0.06f); break;
+                    case game::StowReach::LowBack: CHECK(at.z < pelvis.z - 0.04f); break;
+                    default: CHECK(false);
+                }
+                CHECK(at.y > pelvis.y - 0.6f && at.y < chest.y + 0.9f);
+            }
+            CHECK(weapons > 0);
+        }
+}
+
+TEST("Animation: Federn deterministisch, Landung staucht, Vorlage beim Anlaufen") {
+    auto run = [] {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.move = {0, 1};
+        float lean = 0, land = 0;
+        for (int i = 0; i < 12; ++i) f.sim->update(1.0f / 60, in), lean = std::max(lean, p.anim.dyn.lean.y);
+        in.jump = true;
+        f.sim->update(1.0f / 60, in);
+        in.jump = false;
+        for (int i = 0; i < 60; ++i) f.sim->update(1.0f / 60, in), land = std::min(land, p.anim.dyn.land);
+        return std::array<float, 3>{lean, land, p.anim.dyn.pose[3]};
+    };
+    const auto a = run(), b = run();
+    CHECK(a[0] > 0.05f);   // leans forward into the acceleration
+    CHECK(a[1] < -0.05f);  // pelvis drops on landing
+    CHECK_EQ(a[0], b[0]);
+    CHECK_EQ(a[1], b[1]);
+    CHECK_EQ(a[2], b[2]);
+}
