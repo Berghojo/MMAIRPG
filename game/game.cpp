@@ -505,7 +505,7 @@ void Game::render(float dt) {
     // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;
     if (sim_->run().active) {
-        renderer_->settings.grass = renderer_->settings.vegetation = false;
+        renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;  // nothing above shows
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;
     }
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);

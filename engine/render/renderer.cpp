@@ -480,7 +480,8 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         }
         vegetation_->cull(views, maxd, 1 + CASCADES, cam.eye);
     }
-    if (city_) {  // CITY
+    const bool drawCity = city_ && settings.city;
+    if (drawCity) {  // CITY
         GpuScope g(timers_, "Stadt (Compute)");
         Frustum views[1 + CASCADES];
         float maxd[1 + CASCADES];
@@ -520,7 +521,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
                 vegShadow_->use().setMat4("u_lightViewProj", lm);
                 vegetation_->draw(i + 1);
             }
-            if (city_) {  // CITY
+            if (drawCity) {  // CITY
                 cityShadow_->use().setMat4("u_lightViewProj", lm);
                 city_->draw(i + 1);
             }
@@ -562,7 +563,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
         // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
         drawDynamic(*dynMain_, 0, dynCmds.size(), dynTris + hairTris);
-        if (city_) {  // CITY: buildings occlude most of the terrain and grass in the district
+        if (drawCity) {  // CITY: buildings occlude most of the terrain and grass in the district
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
             cityMaterials_.aux.bind(18);

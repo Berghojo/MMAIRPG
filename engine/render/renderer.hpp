@@ -79,6 +79,7 @@ bool parseQuality(const std::string& s, Quality& q);
 
 struct RenderSettings {
     bool shadows = true, ssao = true, bloom = true, fxaa = true, grass = true, vegetation = true;
+    bool city = true;  // steam city props (culling, shadows, main pass); off while the camera is in the buried works
     float shadowDistance = 220.0f;
     float exposureBias = 1.0f;
     /** Internal resolution relative to the window; the final FXAA pass upscales bilinearly. */
