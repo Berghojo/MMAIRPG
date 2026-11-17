@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-shot quality gate: warning-free build (-Werror) + unit tests + client compile check
-# + (with GLFW and a display) a render smoke test that compiles every shader on the real driver.
+# + (with GLFW and a display) a render smoke test that compiles every shader on the real driver,
+# or with --static an offline gate that never touches the GPU (cppcheck + shader validation on llvmpipe).
 # Used by humans, the Claude Code stop hook, subagents and CI. Output is deliberately terse:
 # one line per stage on success, the compiler/test output only when something fails.
 #
@@ -9,8 +10,12 @@
 #   tools/check.sh --no-client  core + tests only
 #   tools/check.sh --client     require a full client build (fails if GLFW is missing)
 #   tools/check.sh --no-render  skip the render smoke test
+#   tools/check.sh --static     no GPU: build + tests + cppcheck (vs. tools/cppcheck-baseline.txt) +
+#                               every shader built on Mesa llvmpipe (CPU), dumped and validated with
+#                               glslangValidator (GL 4.5, vertex+fragment linked). The agents' gate.
 #
 # Env: MM_CHECK_DIR (default build-check), CXX (compiler for the syntax pass, default c++).
+# All output stays in $MM_CHECK_DIR, so parallel runs in different worktrees don't collide.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,12 +23,14 @@ cd "$ROOT"
 DIR="${MM_CHECK_DIR:-build-check}"
 CLIENT=auto
 RENDER=1
+STATIC=0
 for a in "$@"; do
   case "$a" in
     --no-client) CLIENT=off ;;
     --client) CLIENT=full ;;
     --no-render) RENDER=0 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    --static) STATIC=1; RENDER=0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -73,6 +80,87 @@ if [ "$build_client" = ON ] && [ $RENDER = 1 ]; then
     else
       grep -E "Fehler|FEHLER|ERROR|error" "$LOG" | grep -vE "libEGL|MESA-LOADER|ZINK" | head -40
       echo "FAIL: render smoke test (full log: $LOG)"; exit 1
+    fi
+  fi
+fi
+
+# --- static 1. cppcheck: only findings missing from tools/cppcheck-baseline.txt fail ------------------
+# Findings are compared as "file:id:message" (no line numbers), so edits elsewhere in a file don't
+# invalidate the baseline. Intentional cases: "// cppcheck-suppress <id>" on the line above.
+# Refresh after fixing baseline entries: MM_CPPCHECK_BASELINE=1 tools/check.sh --static
+if [ $STATIC = 1 ]; then
+  if ! command -v cppcheck >/dev/null; then
+    echo "skip: cppcheck (not installed; e.g. ~/.local/bin/cppcheck)"
+  else
+    CPPC="$DIR/cppcheck"; mkdir -p "$CPPC/build"
+    mapfile -t CSRC < <(find engine game tools tests -name '*.cpp' | sort)
+    if ! cppcheck --enable=warning,performance,portability --std=c++20 --language=c++ --inline-suppr \
+          -I. -j "$(nproc 2>/dev/null || echo 4)" --quiet --cppcheck-build-dir="$CPPC/build" \
+          --template='{file}:{line}:{severity}:{id}:{message}' "${CSRC[@]}" 2>"$CPPC/findings.txt"; then
+      cat "$CPPC/findings.txt" | head -40; echo "FAIL: cppcheck did not run"; exit 1
+    fi
+    awk '{m=$0; sub(/^([^:]*:){4}/,"",m); split($0,a,":"); print a[1]":"a[4]":"m}' "$CPPC/findings.txt" | sort >"$CPPC/keys.txt"
+    if [ "${MM_CPPCHECK_BASELINE:-0}" = 1 ]; then cp "$CPPC/keys.txt" tools/cppcheck-baseline.txt; fi
+    sort tools/cppcheck-baseline.txt 2>/dev/null | comm -23 "$CPPC/keys.txt" - >"$CPPC/new.txt"
+    if [ -s "$CPPC/new.txt" ] || grep -q ":internalAstError:\|:syntaxError:" "$CPPC/findings.txt"; then
+      while IFS=: read -r f id _; do grep -F "$f:" "$CPPC/findings.txt" | grep -F ":$id:"; done <"$CPPC/new.txt" | sort -u
+      grep ":internalAstError:\|:syntaxError:" "$CPPC/findings.txt"
+      echo "FAIL: cppcheck ($(wc -l <"$CPPC/new.txt") new findings; fix them or add '// cppcheck-suppress <id>')"; exit 1
+    fi
+    echo "ok: cppcheck (${#CSRC[@]} files, $(wc -l <"$CPPC/keys.txt") baselined findings)"
+  fi
+fi
+
+# --- static 2. shaders: built on llvmpipe (CPU, never the GPU), dumped, validated by glslang ---------
+# Runs mmairpg --dump-shaders for two presets (+ dungeon boss + showcase): every Shader is compiled and
+# linked by Mesa (a failure exits non-zero), then each program is re-validated by glslangValidator as
+# desktop GLSL 4.50 with its stages linked (-l: vertex/fragment interface mismatches). Coverage check:
+# each run must dump at least as many programs as the source has Shader constructions.
+GLSL_WARN_IGNORE="${MM_GLSL_WARN_IGNORE:-^$}"   # regex of glslang WARNING lines to tolerate
+if [ $STATIC = 1 ]; then
+  if [ "$build_client" != ON ]; then
+    echo "skip: shader validation (client not built: GLFW missing)"
+  elif [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    echo "skip: shader validation (no DISPLAY / WAYLAND_DISPLAY for the llvmpipe context)"
+  else
+    SH="$DIR/shaders"; rm -rf "$SH"; mkdir -p "$SH"
+    sites=$(( $(grep -rhE 'make_unique<Shader>\(' engine game | wc -l) + $(grep -rhE '^\s*(mm::)?Shader\s+[A-Za-z_]+\s*[;{]' --include=*.hpp engine game | wc -l) ))
+    runs=("potato" "ultra --simulate boss --showcase all")
+    for r in "${runs[@]}"; do
+      q=${r%% *}; out="$SH/$q"
+      # shellcheck disable=SC2086
+      if ! env -u GALLIUM_DRIVER -u MESA_D3D12_DEFAULT_ADAPTER_NAME LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+           timeout 300 "$DIR/mmairpg" --seed 1337 --size 320x180 --gl-debug --quality $r --dump-shaders "$out" \
+           >"$SH/$q.log" 2>&1 || grep -q "\[GL FEHLER\]" "$SH/$q.log"; then
+        grep -E "Fehler|FEHLER|ERROR|error" "$SH/$q.log" | grep -vE "libEGL|MESA-LOADER|ZINK" | head -40
+        echo "FAIL: shaders on llvmpipe (--quality $r; full log: $SH/$q.log)"; exit 1
+      fi
+      if ! grep -q '^OpenGL:.*llvmpipe' "$SH/$q.log"; then
+        grep -m1 '^OpenGL' "$SH/$q.log"; echo "FAIL: shader run did not get llvmpipe (refusing to use a GPU)"; exit 1
+      fi
+      n=$(find "$out" -type f | sed 's/\.[a-z]*$//' | sort -u | wc -l)
+      if [ "$n" -lt "$sites" ]; then
+        echo "FAIL: shader coverage --quality $r: $n programs dumped, $sites Shader constructions in the source"
+        echo "      (a program built only later/conditionally: make it build while loading or add a run here)"; exit 1
+      fi
+    done
+    if ! command -v glslangValidator >/dev/null; then
+      echo "ok: shaders on llvmpipe ($n programs per run, glslang validation skipped)"
+      echo "skip: glslang validation (glslangValidator not installed; e.g. ~/.local/bin)"
+    else
+      : >"$SH/glslang.txt"; bad=0; total=0
+      while IFS= read -r p; do
+        total=$((total + 1))
+        res=$(glslangValidator -l "$p".* 2>&1); rc=$?
+        msgs=$(grep -E "ERROR|WARNING" <<<"$res" | grep -vE "$GLSL_WARN_IGNORE")
+        if [ $rc != 0 ] || [ -n "$msgs" ]; then
+          bad=$((bad + 1)); { echo "== $p (exit $rc)"; grep -vE '^\S+\.(vert|frag|comp)$' <<<"$res"; } >>"$SH/glslang.txt"
+        fi
+      done < <(find "$SH" -type f -name '*.*.*' | sed 's/\.[a-z]*$//' | sort -u)
+      if [ $bad != 0 ]; then
+        head -60 "$SH/glslang.txt"; echo "FAIL: glslang ($bad of $total programs; full output: $SH/glslang.txt)"; exit 1
+      fi
+      echo "ok: shaders ($total programs from ${#runs[@]} runs on llvmpipe, $sites constructions in source; glslang GL 4.50 linked)"
     fi
   fi
 fi
