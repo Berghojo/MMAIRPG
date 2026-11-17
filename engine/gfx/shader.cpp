@@ -1,5 +1,9 @@
 #include "engine/gfx/shader.hpp"
 
+#include <atomic>
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -11,7 +15,22 @@ const char* stageName(gl::GLenum type) {
     return type == gl::VERTEX_SHADER ? "vertex" : type == gl::FRAGMENT_SHADER ? "fragment" : "compute";
 }
 
-gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& name) {
+// MM_DUMP_SHADERS=<dir>: write each stage exactly as passed to glShaderSource to <dir>/<name>.<n>.<ext>
+// (offline validation by tools/check.sh --static). One getenv per program; nothing else when unset.
+void dumpStage(const char* dir, int n, gl::GLenum type, const std::string& src, std::string name) {
+    for (char& c : name)
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') c = '_';
+    const char* ext = type == gl::VERTEX_SHADER ? "vert" : type == gl::FRAGMENT_SHADER ? "frag" : "comp";
+    std::ofstream(std::string(dir) + "/" + name + "." + std::to_string(n) + "." + ext, std::ios::binary) << src;
+}
+
+int dumpIndex() {
+    static std::atomic<int> counter{0};
+    return std::getenv("MM_DUMP_SHADERS") ? counter++ : -1;
+}
+
+gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& name, int dump = -1) {
+    if (dump >= 0) dumpStage(std::getenv("MM_DUMP_SHADERS"), dump, type, src, name);
     const gl::GLuint sh = gl::CreateShader(type);
     const char* p = src.c_str();
     gl::ShaderSource(sh, 1, &p, nullptr);
@@ -52,11 +71,12 @@ gl::GLuint link(std::initializer_list<gl::GLuint> shaders, const std::string& na
 }  // namespace
 
 Shader::Shader(const std::string& vs, const std::string& fs, std::string name) : name_(std::move(name)) {
-    program_ = link({compile(gl::VERTEX_SHADER, vs, name_), compile(gl::FRAGMENT_SHADER, fs, name_)}, name_);
+    const int dump = dumpIndex();
+    program_ = link({compile(gl::VERTEX_SHADER, vs, name_, dump), compile(gl::FRAGMENT_SHADER, fs, name_, dump)}, name_);
 }
 
 Shader::Shader(const ComputeSource& cs, std::string name) : name_(std::move(name)) {
-    program_ = link({compile(gl::COMPUTE_SHADER, cs.src, name_)}, name_);
+    program_ = link({compile(gl::COMPUTE_SHADER, cs.src, name_, dumpIndex())}, name_);
 }
 
 Shader::~Shader() {
