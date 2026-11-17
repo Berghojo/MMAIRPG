@@ -39,8 +39,7 @@ struct SkillDef {
     const char* hint = "";  // one-line German description (group panel / README)
     SkillEffect effect = SkillEffect::Spin;
     SkillTarget target = SkillTarget::Self;
-    float cooldown = 5;     // seconds
-    float cost = 10;        // Dampfdruck
+    float cooldown = 5;     // seconds: the only gate (skills cost no resource)
     float castTime = 0;     // 0 = instant; otherwise the effect lands at the end of the cast
     bool roots = false;     // the caster stands still while casting (most skills are cast on the move)
     float range = 3;        // metres (target pick, dash length cap, projectile range)
@@ -68,8 +67,6 @@ struct ClassDef {
 };
 
 constexpr int SKILL_SLOTS = 4;
-constexpr float MAX_PRESSURE = 100;      // Dampfdruck
-constexpr float PRESSURE_REGEN = 12;     // per second
 
 const ClassDef& classDef(ClassId c);
 const char* roleName(PartyRole r);

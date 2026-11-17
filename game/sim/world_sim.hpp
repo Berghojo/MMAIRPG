@@ -44,6 +44,20 @@ struct SkillEffects {
     int tauntBy = 0;
 };
 
+/** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
+ *  sprinting are free, so low Energie never locks you out of fighting, only out of rolling. */
+constexpr float MAX_ENERGY = 100;
+constexpr float DODGE_ENERGY = 30;          // three rolls back to back from full; the fourth is refused
+constexpr float ENERGY_REGEN = 20;          // per second: 0 -> full in 5 s, one roll back in 1.5 s
+constexpr float ENERGY_REGEN_DELAY = 1.0f;  // seconds after a roll before refilling (longer than the 0.62 s roll)
+
+/** Party locomotion (players and bots; enemies keep their own slower RUN). Attacks and non-dash skills
+ *  never slow these down while moving: only dash skills, rolls, stagger, death and jump arcs take over. */
+constexpr float PLAYER_RUN = 5.3f;      // m/s (was 4.2)
+constexpr float PLAYER_SPRINT = 8.2f;   // m/s (was 6.6), free
+constexpr float PLAYER_ACCEL = 14.0f;   // 1/s: 95 % of the target speed in ~0.21 s (enemies: 10, ~0.3 s)
+constexpr float PLAYER_DECEL = 18.0f;   // 1/s: stop / reverse to 5 % in ~0.17 s, quick but not instant
+
 struct Actor {
     int id = 0;
     Faction faction = Faction::Player;
@@ -54,8 +68,7 @@ struct Actor {
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
-    float pressure = MAX_PRESSURE, maxPressure = MAX_PRESSURE;  // Dampfdruck: skill resource
-    std::array<float, SKILL_SLOTS> cooldown{};
+    std::array<float, SKILL_SLOTS> cooldown{};  // skills are gated by their cooldown only
     int castSkill = -1;           // skill being cast (castTime > 0), resolves when castLeft hits 0
     float castLeft = 0;
     int castTarget = 0;
@@ -68,8 +81,8 @@ struct Actor {
     std::string name;
     CharacterState anim;
     float hp = 100, maxHp = 100;
-    float stamina = 100, maxStamina = 100;
-    float staminaDelay = 0;
+    float energy = MAX_ENERGY, maxEnergy = MAX_ENERGY;  // Energie: spent by dodging only
+    float energyDelay = 0;        // seconds after a dodge before Energie refills
     float speed = 0;
     int combo = 0;
     int swingId = 0;              // increases with every swing (one hit per target per swing)
@@ -186,7 +199,7 @@ struct InstanceRun {
 
 /**
  * Authoritative action-RPG simulation (CPU only): movement on the ground (terrain or dungeon floor)
- * with slope limit, water and collisions, sword combat with combo windows, stamina, dodge i-frames,
+ * with slope limit, water and collisions, sword combat with combo windows, Energie-gated dodge i-frames,
  * class skills, threat, enemy AI with telegraphed attacks, respawning camps in the open world, and
  * keystone dungeon runs with a party of five (players and bots), trash packs and a scripted boss.
  */
@@ -228,7 +241,7 @@ public:
     void applyIntent(Actor& a, const Intent& in, float dt) { updatePlayer(a, in, dt); }
     /** What a bot in that seat wants to do this frame. */
     Intent botIntent(Actor& a, float dt);
-    /** Starts class skill `slot` (cooldown, Dampfdruck, smart target). The only way any skill is used. */
+    /** Starts class skill `slot` (cooldown only, smart target). The only way any skill is used. */
     bool useSkill(Actor& a, int slot, int targetId);
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     /** Hostile `e`'s current pick among the party (taunt, then threat). */
@@ -254,7 +267,9 @@ public:
     // ---- /NPC
 
 private:
-    void moveActor(Actor& a, mm::Vec2 desired, float maxSpeed, float dt, bool turnToMove);
+    /** Ground movement. Velocity blends towards desired * maxSpeed at `accelRate` (1/s, exponential), or at
+     *  `decelRate` when slowing down or reversing; enemies keep the default soft 10/10. */
+    void moveActor(Actor& a, mm::Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate = 10.0f, float decelRate = 10.0f);
     /** Unit direction towards `goal` that walks around obstacles: inside a run via the room graph (doorways),
      *  then a look-ahead that turns away from walls, buildings and steep ground (prefers `a.strafeDir`'s side). */
     mm::Vec2 steer(const Actor& a, mm::Vec2 goal);
