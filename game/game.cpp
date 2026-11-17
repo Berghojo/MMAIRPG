@@ -213,6 +213,7 @@ void Game::update(float dt) {
     if (length(mv) > 1) mv = mv * (1.0f / length(mv));
     PlayerInput pin;
     pin.move = mv;
+    pin.aim = fwd;
     pin.sprint = in.anyDown(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT);
     pin.attack = in.mousePressed(GLFW_MOUSE_BUTTON_LEFT) || in.wasPressed(GLFW_KEY_J);
     pin.dodge = in.wasPressed(GLFW_KEY_V);

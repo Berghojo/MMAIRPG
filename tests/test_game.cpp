@@ -660,3 +660,123 @@ TEST("Kein Blocken: ein frontaler Treffer auf den Spieler wird nie geblockt") {
     CHECK_EQ(blocked, 0);
     CHECK(p.hp < hp0 - 5);  // full damage, not the 15 % that a block lets through
 }
+
+// ---------------------------------------------------------------------------- fluid combat (player)
+
+namespace {
+/** Player at a flat spot plus one enemy that never swings by itself; returns the enemy's index. */
+size_t combatFixture(SimFixture& f) {
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    f.sim->enemyGroupsTarget = 1;
+    f.sim->update(1.0f / 60, {});
+    f.sim->enemyGroupsTarget = 0;
+    return 1;
+}
+}  // namespace
+
+TEST("Kampf: Angriff im Laufen, mindestens 2 m pro Schlag (mit Shift 2.5 m)") {
+    for (int sprint = 0; sprint < 2; ++sprint) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.move = {0, 1};
+        in.sprint = sprint == 1;
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);  // run up
+        const Vec3 start = p.anim.pos;
+        in.attack = true;
+        f.sim->update(1.0f / 60, in);
+        in.attack = false;
+        CHECK(p.anim.action == game::Action::Attack1);
+        float minSpeed = 99;
+        while (p.anim.action == game::Action::Attack1) {
+            f.sim->update(1.0f / 60, in);
+            minSpeed = std::min(minSpeed, length(p.anim.velocity));
+        }
+        const float covered = length(Vec2{p.anim.pos.x - start.x, p.anim.pos.z - start.z});
+        CHECK(covered > (sprint ? 2.5f : 2.0f));
+        CHECK(minSpeed > 3.0f);  // no stop when the swing starts
+    }
+}
+
+TEST("Kampf: Combo laeuft in der Bewegung weiter") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.move = {1, 0};
+    for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
+    bool second = false, third = false;
+    for (int i = 0; i < 150; ++i) {
+        in.attack = i % 25 == 0;  // keeps pressing inside each combo window
+        f.sim->update(1.0f / 60, in);
+        second |= p.anim.action == game::Action::Attack2;
+        third |= p.anim.action == game::Action::Attack3;
+        if (p.anim.action != game::Action::None) CHECK(length(p.anim.velocity) > 2.5f);
+    }
+    CHECK(second);
+    CHECK(third);
+}
+
+TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der Rolle") {
+    for (int jump = 0; jump < 2; ++jump) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+        game::Actor& p = f.sim->player();
+        game::PlayerInput in;
+        in.attack = true;
+        f.sim->update(1.0f / 60, in);
+        in = {};
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.3: still winding up / striking
+        (jump ? in.jump : in.dodge) = true;
+        f.sim->update(1.0f / 60, in);
+        CHECK(p.anim.action == game::Action::Attack1);
+        CHECK(!p.anim.airborne);
+        in = {};
+        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // t ~ 0.55: recovery
+        (jump ? in.jump : in.dodge) = true;
+        f.sim->update(1.0f / 60, in);
+        if (jump) CHECK(p.anim.airborne && p.anim.action == game::Action::None);
+        else CHECK(p.anim.action == game::Action::Dodge);
+    }
+    // a swing can start in the last quarter of a roll, not earlier
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
+    game::Actor& p = f.sim->player();
+    game::PlayerInput in;
+    in.dodge = true;
+    f.sim->update(1.0f / 60, in);
+    in = {};
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Dodge);
+    in = {};
+    for (int i = 0; i < 28; ++i) f.sim->update(1.0f / 60, in);  // 0.48 s of 0.62 s
+    in.attack = true;
+    f.sim->update(1.0f / 60, in);
+    CHECK(p.anim.action == game::Action::Attack1);
+}
+
+TEST("Kampf: weiches Ziel dreht zum Gegner im Kegel, ignoriert Gegner ausserhalb") {
+    for (int outside = 0; outside < 2; ++outside) {
+        SimFixture f;
+        const size_t ei = combatFixture(f);
+        CHECK(f.sim->actors().size() > ei);
+        game::Actor& p = f.sim->player();
+        auto& e = f.sim->actors()[ei];
+        p.anim.yaw = 0;
+        const float ang = outside ? 1.5f : 0.7f;  // 40 degrees is inside the +-60 degree cone, 86 is not
+        game::PlayerInput in;
+        in.aim = {0, 1};  // camera looks along +Z, the player stands still
+        in.attack = true;
+        for (int i = 0; i < 18; ++i) {
+            e.anim.pos = p.anim.pos + Vec3{std::sin(ang), 0, std::cos(ang)} * 2.5f;
+            e.attackCooldown = 100;
+            f.sim->update(1.0f / 60, in);
+            in.attack = false;
+        }
+        CHECK(p.anim.action == game::Action::Attack1);
+        if (outside) CHECK(std::abs(p.anim.yaw) < 0.1f);
+        else CHECK_NEAR(p.anim.yaw, ang, 0.1);
+    }
+}

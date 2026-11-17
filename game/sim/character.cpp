@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace game {
 using namespace mm;
@@ -85,12 +86,15 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float dur = actionDuration(s.action);
     const float t = dur > 0 ? std::clamp(s.actionTime / dur, 0.0f, 1.0f) : 0;
 
-    // ---- legs: foot targets from the stride cycle, IK onto the terrain
+    // ---- legs: foot targets from the stride cycle along the actual movement (which may differ from the
+    // facing: strafing / backpedalling while swinging), IK onto the terrain
     const float stride = std::clamp(speed * 0.36f, 0.0f, 1.25f);
     const float lift = 0.07f + 0.13f * runK;
     const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
     auto toWorld = [&](float lx, float lz) { return Vec2{s.pos.x + lx * cy + lz * sy, s.pos.z - lx * sy + lz * cy}; };
-    float footGround[2], footFwd[2], footLift[2];
+    const Vec2 dir = speed > 0.05f ? Vec2{s.velocity.x * cy - s.velocity.y * sy, s.velocity.x * sy + s.velocity.y * cy} * (1.0f / speed)
+                                   : Vec2{0, 1};  // local movement direction (+Y forward, +X left)
+    float footGround[2], footFwd[2], footSide[2], footLift[2];
     for (int side = 0; side < 2; ++side) {
         float phase = std::fmod(s.walkPhase + (side ? 0.5f : 0.0f), 1.0f);
         float f, up;
@@ -103,9 +107,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             up = std::sin(k * PI) * lift * moveK;
         }
         const float lx = side == 0 ? 0.11f : -0.11f;
-        const Vec2 w = toWorld(lx, f);
+        const Vec2 w = toWorld(lx + dir.x * f, dir.y * f);
         footGround[side] = ground.height(w.x, w.y) - s.pos.y;   // terrain relative to the root
-        footFwd[side] = f;
+        footFwd[side] = dir.y * f;
+        footSide[side] = dir.x * f;
         footLift[side] = up;
     }
     // pelvis: bob while moving, sink so that the lower foot can reach the ground
@@ -114,11 +119,18 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     float pelvisDrop = bob + sink - 0.03f * moveK - 0.06f * runK;
 
     // ---- actions shape the whole body
-    float spinePitch = 0.06f * moveK + 0.16f * runK, spineYaw = 0, chestYaw = 0, rootPitch = 0, rootRoll = 0;
+    float spinePitch = (0.06f * moveK + 0.16f * runK) * (0.35f + 0.65f * std::max(dir.y, 0.0f)), spineYaw = 0, chestYaw = 0, rootPitch = 0, rootRoll = 0;
     float armSwing = std::sin(ph) * (0.25f + 0.35f * runK) * moveK;
     // sword arm guard pose (right): upper arm forward, elbow bent, sword up/forward
     float rShoulderFwd = 0.35f, rShoulderOut = -0.15f, rElbow = 1.15f, rTwist = 0.0f;
     float lShoulderFwd = 0.1f + armSwing, lShoulderOut = 0.12f, lElbow = 0.35f + 0.5f * runK;
+    // swings are layered over the locomotion: they drive spine, arms and sword while the legs keep the
+    // stride, blending in and out over 0.08 s (a combo passes through the guard pose between swings)
+    float* const upper[] = {&spinePitch, &chestYaw, &rShoulderFwd, &rShoulderOut, &rElbow, &rTwist, &lShoulderFwd, &lElbow, &pelvisDrop};
+    float base[std::size(upper)];
+    for (size_t i = 0; i < std::size(upper); ++i) base[i] = *upper[i];
+    const bool swing = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
+    const float swingW = swing ? smooth(0.0f, 0.08f, s.actionTime) * (1.0f - smooth(dur - 0.08f, dur, s.actionTime)) : 0.0f;
     switch (s.action) {
         case Action::Attack1:  // forehand slash, right -> left
             chestYaw = track(t, {{0.0f, 0.0f}, {0.28f, -0.75f}, {0.45f, 0.65f}, {0.7f, 0.4f}, {1.0f, 0.0f}});
@@ -168,6 +180,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             break;
         default: break;
     }
+    if (swing)
+        for (size_t i = 0; i < std::size(upper); ++i) *upper[i] = lerpf(base[i], *upper[i], swingW);
     // jump: knees pull up towards the apex and stretch again for the landing, free arm lifts for balance
     float tuck = 0;
     if (jump) {
@@ -198,28 +212,29 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // arms ([0] left, [1] right)
     p.rotation[size_t(r.upperArm[0])] = rz(lShoulderOut) * fwd(lShoulderFwd);
     p.rotation[size_t(r.foreArm[0])] = fwd(lElbow);
-    p.rotation[size_t(r.upperArm[1])] = rz(rShoulderOut) * fwd(rShoulderFwd - armSwing * 0.3f) * ry(rTwist);
+    p.rotation[size_t(r.upperArm[1])] = rz(rShoulderOut) * fwd(rShoulderFwd - armSwing * 0.3f * (1.0f - swingW)) * ry(rTwist);
     p.rotation[size_t(r.foreArm[1])] = fwd(rElbow);
     p.rotation[size_t(r.hand[1])] = fwd(-0.35f);
 
     // legs via IK (in the pelvis-yaw-free leg plane); skip IK while rolling / dead / airborne
     const bool ik = s.action != Action::Dodge && s.action != Action::Death && !jump;
     for (int side = 0; side < 2; ++side) {
-        float hipA, knee;
+        float hipA, knee, roll = 0;
         if (jump) {  // left leg leads higher
             hipA = 0.15f + (side == 0 ? 0.85f : 0.45f) * tuck;
             knee = 0.25f + (side == 0 ? 1.35f : 0.95f) * tuck;
         } else if (ik) {
             const float down = r.hipHeight + pelvisDrop - (footGround[side] + footLift[side]) - 0.08f;
-            twoBoneIK(r.thighLen, r.shinLen, {footFwd[side], down}, hipA, knee);
+            roll = std::atan2(footSide[side], down);  // sideways step: swing the leg out of the sagittal plane
+            twoBoneIK(r.thighLen, r.shinLen, {footFwd[side], std::sqrt(down * down + footSide[side] * footSide[side])}, hipA, knee);
             hipA -= spinePitch * 0.15f;
         } else {
             hipA = s.action == Action::Dodge ? 1.6f * std::sin(t * PI) : 0.3f;
             knee = s.action == Action::Dodge ? 2.0f * std::sin(t * PI) : 0.2f;
         }
-        p.rotation[size_t(r.thigh[size_t(side)])] = fwd(hipA);
+        p.rotation[size_t(r.thigh[size_t(side)])] = rz(roll) * fwd(hipA);
         p.rotation[size_t(r.shin[size_t(side)])] = rx(knee);
-        p.rotation[size_t(r.foot[size_t(side)])] = rx(hipA - knee);  // keep the sole level
+        p.rotation[size_t(r.foot[size_t(side)])] = rx(hipA - knee) * rz(-roll);  // keep the sole level
     }
     root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw)) * Mat4::scale({s.scale, s.scale, s.scale});
 }

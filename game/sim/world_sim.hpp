@@ -55,6 +55,7 @@ struct Actor {
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1
+    mm::Vec2 aim;         // camera forward on the ground (unit, or zero): soft-target cone when not moving
     bool sprint = false;
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame

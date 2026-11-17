@@ -13,6 +13,11 @@ float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 // jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
 constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f, JUMP_STAMINA = 8.0f;
 constexpr float AIR_CONTROL = 0.2f;  // share of the ground steering left while airborne
+bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
+/** Past a swing's damage window (see inHitWindow): a dodge or jump may cancel the rest. */
+bool inRecovery(const CharacterState& s) {
+    return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
+}
 /** Ballistic step from height fromY; lands (and clears the airborne state) when it reaches the ground. */
 void fall(CharacterState& s, float fromY, float groundY, float dt) {
     s.pos.y = fromY + s.vertVel * dt - 0.5f * GRAVITY * dt * dt;
@@ -293,22 +298,25 @@ void WorldSim::think(Actor& a, float dt) {
 void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (!p.alive()) return;
     CharacterState& s = p.anim;
-    const bool busy = s.action != Action::None;
-    const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
+    const bool moving = length(in.move) > 0.1f;
     if (in.attack && !s.airborne) {
-        if (!busy && p.stamina > 4) {
-            p.combo = 1;
+        const float t = s.action == Action::None ? 0.0f : s.actionTime / actionDuration(s.action);
+        if (p.stamina > 4 && (s.action == Action::None || (s.action == Action::Dodge && t > 0.75f))) {
+            p.combo = 1;  // also straight out of the last quarter of a roll
             startAction(p, Action::Attack1);
-        } else if (attacking && s.actionTime / actionDuration(s.action) > 0.35f) {
+        } else if (isAttack(s.action) && t > 0.35f) {
             p.queuedAttack = true;  // combo window
         }
     }
-    if (in.dodge && !s.airborne && p.stamina > 10 && (s.action == Action::None || (attacking && s.actionTime / actionDuration(s.action) > 0.55f))) {
-        if (length(in.move) > 0.1f) s.yaw = std::atan2(in.move.x, in.move.y);
+    if (in.dodge && !s.airborne && p.stamina > 10 && (s.action == Action::None || inRecovery(s))) {
+        if (moving) s.yaw = std::atan2(in.move.x, in.move.y);
         p.queuedAttack = false;
         startAction(p, Action::Dodge);
     }
-    if (in.jump && !s.airborne && s.action == Action::None && p.stamina >= JUMP_STAMINA) {
+    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s)) && p.stamina >= JUMP_STAMINA) {
+        s.action = Action::None;  // cancels a swing's recovery
+        p.combo = 0;
+        p.queuedAttack = false;
         s.airborne = true;
         s.vertVel = JUMP_SPEED;
         p.stamina -= JUMP_STAMINA;
@@ -317,17 +325,37 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     s.blocking = 0;  // the player has no block: defence is dodging, jumping and footwork
     Vec2 desired = in.move;
     float maxSpeed = in.sprint && p.stamina > 1 ? SPRINT : RUN;
-    if (in.sprint && length(in.move) > 0.1f && s.action == Action::None) {
+    if (in.sprint && moving && s.action == Action::None) {
         p.stamina -= 9.0f * dt;
         p.staminaDelay = 0.4f;
     }
     bool turn = true;
-    if (attacking) {
+    if (isAttack(s.action)) {
+        // swing on the move: the legs keep running (velocity carries over, moveActor blends it), a
+        // sprint is capped at run speed and costs extra; standing still keeps the small lunge
         const float t = s.actionTime / actionDuration(s.action);
-        // small lunge into the swing; allow re-aiming early in the wind-up
-        desired = Vec2{std::sin(s.yaw), std::cos(s.yaw)} * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
-        maxSpeed = 2.0f;
-        if (t < 0.25f && length(in.move) > 0.1f) s.yaw += angleDiff(s.yaw, std::atan2(in.move.x, in.move.y)) * (1 - std::exp(-dt * 10));
+        const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
+        if (moving) {
+            maxSpeed = in.sprint && p.stamina > 1 ? RUN : RUN * 0.85f;
+            if (in.sprint) p.stamina -= 14.0f * dt, p.staminaDelay = 0.4f;
+        } else {
+            desired = facing * (t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
+            maxSpeed = 2.0f;
+        }
+        // aim: turn quickly towards a soft target (nearest hostile within 3.5 m and +-60 degrees of the
+        // move or camera direction), else the move direction, else camera forward; strafing is allowed
+        const Vec2 ref = moving ? in.move : length(in.aim) > 0.1f ? in.aim : facing;
+        const float refYaw = std::atan2(ref.x, ref.y);
+        float want = refYaw, best = 3.5f;
+        for (const Actor& o : actors_) {
+            if (o.faction == p.faction || !o.alive()) continue;
+            const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
+            const float dist = length(d), yaw = std::atan2(d.x, d.y);
+            if (dist > best || dist < 1e-3f || std::abs(angleDiff(refYaw, yaw)) > PI / 3) continue;
+            best = dist;
+            want = yaw;
+        }
+        s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 16.0f));
         turn = false;
     } else {
         busyMove(p, desired, maxSpeed, turn);
