@@ -32,7 +32,7 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
 
     // ---- legs: planted feet. The sim advances walkPhase by speed / (2 * step), so during the stance
     // part of the cycle the body moves stanceFrac * 2 * step: that is exactly how far the foot slides back.
-    const float stanceFrac = lerpf(0.6f, 0.4f, runK);
+    const float stanceFrac = lerpf(0.6f, 0.3f, runK);  // running: short ground contact, a flight phase
     const float stride = 2.0f * npcStepLength(speed) * stanceFrac * moveK * invScale;
     const float lift = (0.08f + 0.12f * runK) * moveK;
     const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
@@ -56,8 +56,8 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
         footFwd[side] = f;
         footLift[side] = up;
     }
-    const float bob = -std::abs(std::sin(ph)) * (0.025f + 0.04f * runK) * moveK;
-    float pelvisDrop = bob + std::min(0.0f, std::min(footGround[0], footGround[1])) - 0.02f * moveK - 0.05f * runK;
+    const float bob = -std::abs(std::sin(ph)) * (0.025f + 0.02f * runK) * moveK;
+    float pelvisDrop = bob + std::min(0.0f, std::min(footGround[0], footGround[1])) - 0.02f * moveK - 0.03f * runK;
     const float breathe = std::sin(t * 1.7f) * 0.012f;
 
     float spinePitch = 0.03f + 0.04f * moveK + 0.2f * runK, chestYaw = 0, rootPitch = 0, headPitch = 0;

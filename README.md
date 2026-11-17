@@ -153,6 +153,31 @@ Marktständen, Stadtmauer mit Tortürmen; draußen Schlackehalden und tote Bäum
   Laternen ab der Dämmerung. Materialien (Ziegel, Pflaster, Nieteisen, Messing/Grünspan, Schiefer,
   Rußglas, Bretter, Stein) backt `mm_texbake` als Satz `city`.
 
+## Stadtbewohner (NPC-KI)
+
+Rund 260 Stadtbewohner (`--npcs <n>`, 0 = keine) beleben Straßen und Marktplatz: Arbeiter pendeln
+zwischen Haustür, Fabriktor und Wirtshaus, Händler stehen hinter ihren Ständen und preisen Ware an,
+Laternenanzünder gehen in der Dämmerung die Gaslaternen ab, die Stadtwache in Dampfrüstung geht
+Streife, Bettler und Flaneure sitzen auf Bänken, Gassenkinder rennen herum, Trägerautomaten
+schleppen Kisten. Wer einen Feind sieht, flieht und ruft um Hilfe; Wachen in Hörweite eilen herbei
+und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt und umgangen; Sprüche
+(deutsch, mit Abklingzeit) erscheinen über den Köpfen.
+
+- **Navigation** (`game/sim/nav.*`): Wegenetz aus `CityNav`, A* mit Routen-Cache, Funnel-Glättung
+  innerhalb der Wegbreiten, ORCA-Ausweichen (gegeneinander, vor Spielern, vor Laternen, Bänken,
+  Ständen), räumlicher Hash.
+- **Verhalten** (`game/sim/npc.*`): Utility-KI über Bedürfnisse und Tagesplan (Spielzeit, `--time`)
+  mit Hysterese, Sichtkegel und Kampflärm, Fliehen/Nachsehen/Eingreifen. `NpcMind` ist die
+  Schnittstelle für Dialog und Absichten (heute Regeln, später ein Sprachmodell auf dem Server).
+  Deterministisch (Seed), ohne GPU, im Test und auf dem Server lauffähig.
+- **KI-LOD**: nah (< 40 m) jeder Tick mit ORCA, mittel jeder 2., fern jeder 4. Tick, drinnen nur
+  der Tagesplan. 300 NPCs kosten ~0,1–0,15 ms CPU pro Tick (Test `NPC-Leistung`, `--profile`: NPC-Sim).
+- **Darstellung** (`game/crowd.*`, `game/content/model_cache.*`, `game/sim/npc_anim.*`): 24
+  geformte Modellvarianten (nach Rolle), pro NPC umgefärbt; prozedurale Körpersprache mit
+  festen Füßen (Schrittlänge teilen Simulation und Animation). Animations-LOD: < 20 m jeder Frame,
+  < 50 m jeder 2., darüber jeder 4.; außerhalb des Bildes eingefroren oder verworfen.
+  `--simulate town` setzt einen Angreifer auf den Marktplatz (Szenen `npcs`, `town`).
+
 ## Code-Struktur
 
 ```

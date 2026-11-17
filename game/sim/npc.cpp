@@ -80,31 +80,21 @@ Appearance npcVariantLook(NpcRole r, int v) {
     v = std::clamp(v, 0, npcLookVariants(r) - 1);
     Species sp = Species::Human;
     if (r == NpcRole::Porter) sp = Species::Automaton;
-    if ((r == NpcRole::Worker && v == 7) || (r == NpcRole::Loiterer && v == 5) || (r == NpcRole::Urchin && v == 2) ||
+    if ((r == NpcRole::Worker && v == 5) || (r == NpcRole::Loiterer && v == 4) || (r == NpcRole::Urchin && v == 1) ||
         (r == NpcRole::Beggar && v == 1))
         sp = Species::Ratfolk;
     Appearance a = randomAppearance(sp, 0x6e7063u + uint32_t(r) * 131u + uint32_t(v) * 7919u);
     Rng rng(uint32_t(r) * 977u + uint32_t(v) * 61u + 5u);
     auto st = [&](SC c, int x) { a.styles[size_t(c)] = uint8_t(x); };
-    auto pick = [&](SC c, std::initializer_list<int> o) { st(c, *(o.begin() + rng.nextU32() % o.size())); };
     if (sp == Species::Human) a.set(SL_BUILD, v % 2 ? 0.86f + float(rng.range(0, 0.1)) : 0.04f + float(rng.range(0, 0.12)));
-    st(SC::Weapon, 0), st(SC::Offhand, 0), st(SC::Shoulders, 0), st(SC::Back, 0);
+    // civilians carry no weapons; everything else is randomAppearance's (role-defining kit below only)
+    st(SC::Weapon, 0), st(SC::Offhand, 0);
     a.prosthetics.fill(0);
     switch (r) {
-        case NpcRole::Worker:  // factory hands: aprons, rolled shirts, caps and goggles
-            st(SC::Torso, std::array{1, 5, 4, 2, 5, 1, 4, 2}[size_t(v)]);
-            st(SC::Headwear, std::array{4, 1, 0, 4, 3, 0, 1, 4}[size_t(v)]);
-            st(SC::Legwear, int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::WorkBoots));
-            pick(SC::Handwear, {0, 1});
+        case NpcRole::Worker:  // outfits come from randomAppearance (the equipment system restyles them); only tools differ
             if (v == 3) a.prosthetics[P_ARM_R] = 2;
-            if (v == 6) st(SC::Back, int(Back::Boiler));
             break;
-        case NpcRole::Vendor:
-            st(SC::Torso, std::array{5, 2, 5, 9}[size_t(v)]);
-            st(SC::Headwear, std::array{4, 3, 0, 0}[size_t(v)]);
-            st(SC::Legwear, v % 2 ? int(Legwear::Skirt) : int(Legwear::Trousers)), st(SC::Footwear, int(Footwear::Boots));
-            st(SC::Back, v == 2 ? int(Back::Scarf) : 0);
-            break;
+        case NpcRole::Vendor: break;
         case NpcRole::Lamplighter:  // long coat, top hat, the lantern staff
             a.set(SL_BUILD, 0.08f), a.set(SL_AGE, 0.75f), a.set(SL_HEIGHT, 0.7f);
             st(SC::Torso, int(Torso::Greatcoat)), st(SC::Headwear, int(Headwear::TopHat)), st(SC::Legwear, int(Legwear::Trousers));
@@ -123,12 +113,7 @@ Appearance npcVariantLook(NpcRole r, int v) {
             st(SC::Torso, int(Torso::Rags)), st(SC::Headwear, v ? 0 : int(Headwear::Hood)), st(SC::Legwear, int(Legwear::Trousers));
             st(SC::Footwear, 0), st(SC::Handwear, 0), st(SC::Back, int(Back::Scarf));
             break;
-        case NpcRole::Loiterer:  // townsfolk in their better clothes
-            st(SC::Torso, std::array{3, 9, 2, 4, 7, 3}[size_t(v)]);
-            st(SC::Headwear, std::array{2, 0, 3, 1, 0, 0}[size_t(v)]);
-            st(SC::Legwear, std::array{1, 3, 2, 1, 1, 4}[size_t(v)]);
-            pick(SC::Footwear, {1, 3}), pick(SC::Handwear, {0, 1});
-            if (v == 1) st(SC::Shoulders, int(Shoulders::Mantle));
+        case NpcRole::Loiterer:
             if (v == 4) a.prosthetics[P_EYES] = 1;
             break;
         case NpcRole::Urchin:
@@ -630,7 +615,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             const Vec2 away = normalize(n.pos - n.threat);
             if (n.role != NpcRole::Guard && n.home >= 0) {
                 const Vec2 door = pois[size_t(n.home)].pos;
-                if (length(door - n.pos) < 80.0f && dot(normalize(door - n.pos), away) > -0.2f && toPoi(n.home)) break;
+                if (length(door - n.pos) < 150.0f && dot(normalize(door - n.pos), away) > -0.4f && toPoi(n.home)) break;
             }
             int best = nav_.nearestNode(n.pos);
             float bs = -1e9f;
@@ -638,10 +623,14 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
                 const int k = int(roll(n, 90 + uint32_t(t)) % uint32_t(nav_.nodeCount()));
                 const float d = length(nav_.nodePos(k) - n.pos);
                 if (d > 70.0f) continue;
-                const float s = length(nav_.nodePos(k) - n.threat) - 0.3f * d;
+                const float s = length(nav_.nodePos(k) - n.threat) - 0.3f * d + 25.0f * hash01(roll(n, 110 + uint32_t(t)));
                 if (s > bs) bs = s, best = k;
             }
             toNode(best);
+            // spread out around the refuge instead of all crowding onto one node
+            const Vec2 off{hash01(roll(n, 120)) - 0.5f, hash01(roll(n, 121)) - 0.5f};
+            const Vec2 spread = n.goal + off * 9.0f;
+            if (!world_.blocked || !world_.blocked(spread.x, spread.y)) n.goal = spread;
             n.idle = 1e9f;
             break;
         }
@@ -964,8 +953,9 @@ void NpcSim::move(size_t i, float dt) {
     n.headYaw += (head - n.headYaw) * (1.0f - std::exp(-step * 5.0f));
     // posture while moving
     if (!n.arrived && n.activity != A::Engage && n.activity != A::Down)
-        n.posture = n.activity == A::Carry && n.loaded ? NpcPosture::Carry : n.activity == A::Flee && n.speed < 0.5f ? NpcPosture::Cower : NpcPosture::Stand;
+        n.posture = n.activity == A::Carry && n.loaded ? NpcPosture::Carry : NpcPosture::Stand;  // fleeing: run, also when jammed
     else if (n.posture == NpcPosture::Wave && n.postureTime > 2.0f) n.posture = NpcPosture::Stand;
+    else if (n.posture == NpcPosture::Cower && (n.threatAge > 6.0f || n.postureTime > 8.0f)) n.posture = NpcPosture::Look, n.postureTime = 0;
     else if (n.activity == A::Carry && n.arrived) n.posture = n.loaded ? NpcPosture::Carry : NpcPosture::Stand;
     // needs drift with the game clock (100 s per game hour at normal speed; scaled per step)
     const float hours = step / 100.0f;
