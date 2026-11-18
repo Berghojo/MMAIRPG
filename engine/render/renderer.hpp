@@ -185,7 +185,7 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
-        Vec4 lightGrid, lightDepth, weather, fogTint;  // GASLIGHT (see glsl::HEADER)
+        Vec4 lightGrid, lightDepth, weather, fogTint;  // GASLIGHT (see glsl::HEADER); fogTint.w = CONCEPT look on
     };
     void createTargets(int w, int h);
     void createShadowMap(int size);

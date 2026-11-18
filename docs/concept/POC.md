@@ -50,6 +50,17 @@ RTX 2060 bei Potato (Renderskalierung 0.5). **Nicht gemessen** - der Prototyp wu
 - Konturen sind 1 Pixel auf Renderaufloesung; bei Potato (0.5) werden sie nach dem Hochskalieren weich.
 - Gelaende in der Uebersicht wirkt oliv; die Wiese braucht fuer diesen Look eine eigene Palette.
 
+## Stand der vollen Entwicklung
+
+- **Schritt 1, Figurenshading - erster Durchgang** (`DYNAMIC_FS`, nur mit Konzept-Look; Flag `u_fogTint.w`):
+  Kruemmung aus Bildschirm-Ableitungen der Geometrienormale (`surfaceCurvature`). Metall wird an konvexen Kanten blank
+  gerieben (gleicher Farbton, glatter), Hohlraeume (Vertex-AO, konkav) oxidiert und verrusst; Leder und Stoff an
+  Kanten heller gescheuert, Schmutz in Falten (`conceptWear`). Dunkles Metall bekommt eine Oxid-Untergrenze
+  (Luminanz 0.1, braeunlich) - schwarzes Metall spiegelt sonst gar nichts und wirkt wie Kunststoff. Warmes
+  Fresnel-Randlicht aus dem Dunst, auf Metall mit der Albedo getoent (goldene Messingkanten), plus warmes statt
+  blaues Umgebungslicht auf Metall (`conceptLight`). Offen: Anisotropie fuer gebuerstetes Metall, Kanten aus der
+  Hoehe der Scans statt nur aus der Geometrie, ein eigenes Charakter-Key-Light.
+
 ## Vorschlag fuer die volle Entwicklung (Reihenfolge nach Wirkung)
 
 1. **Figurenshading** (DYNAMIC_FS): Messing/Kupfer als echtes Metall mit Anisotropie und Kantenabnutzung

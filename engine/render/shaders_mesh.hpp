@@ -294,6 +294,50 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   s.ao *= mix(1.0, ao, 0.8);
 }
 
+// ---- CONCEPT: mean curvature of the geometric surface in 1/m from screen derivatives (> 0 convex, < 0 concave).
+// Called in uniform control flow (top level of main), the result is used per material type below.
+float surfaceCurvature(vec3 Ng) {
+  vec3 dpx = dFdx(v_world), dpy = dFdy(v_world);
+  vec3 dnx = dFdx(Ng), dny = dFdy(Ng);
+  return 0.5 * (dot(dnx, dpx) / max(dot(dpx, dpx), 1e-12) + dot(dny, dpy) / max(dot(dpy, dpy), 1e-12));
+}
+// Worn edges and grimy cavities as in the concept art: metal rubbed bright on convex edges, oxidised and black in
+// the recesses; leather and cloth scuffed lighter on edges, dirt in the folds. Wear is broken up by noise.
+void conceptWear(inout Surface s, int type, float curv) {
+  float n = 0.5 + 0.5 * th_noised(v_tri.xy * 9.0 + v_tri.z * 7.0 + abs(v_material.w) * 3.1).x;
+  float edge = smoothstep(5.0, 25.0, curv) * smoothstep(0.25, 0.65, n);
+  float cavity = clamp(smoothstep(-4.0, -20.0, curv) + (1.0 - v_ao) * 1.5, 0.0, 1.0);
+  if (type == 2) {
+    // blackened iron is not black to a mirror: an oxide film keeps f0 at ~0.1 (brownish), so dark armour catches
+    // highlights; luminance floor only, brass and copper keep their hue
+    const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+    float lm = dot(s.albedo, LW);
+    if (s.metal > 0.5 && lm < 0.1) s.albedo = mix(vec3(0.11, 0.095, 0.08), s.albedo * (0.1 / max(lm, 1e-3)), lm / 0.1);
+    lm = max(dot(s.albedo, LW), 1e-3);
+    s.albedo = mix(s.albedo, min(s.albedo * max(1.7, 0.45 / lm), vec3(1.0)), edge);  // rubbed bright, same hue
+    s.rough = mix(s.rough, max(s.rough * 0.45, 0.1), edge);
+    s.albedo *= mix(1.0, 0.4, cavity);
+    s.rough = mix(s.rough, 0.85, cavity * 0.6);
+  } else {
+    s.albedo = mix(s.albedo, s.albedo * 1.4 + 0.015, edge * 0.7);
+    s.rough = min(s.rough + 0.1 * edge, 1.0);
+    s.albedo *= mix(1.0, 0.6, cavity);
+  }
+}
+// Light from the hazy air around a figure (the concept art's warm rim and golden metal): a Fresnel rim from the
+// haze, tinted by the albedo on metal, and warm instead of blue sky reflections on metal. Added to direct (no SSAO).
+vec3 conceptLight(Surface s, vec3 wp) {
+  vec3 V = normalize(u_camPos.xyz - wp);
+  float nv = clamp(dot(s.N, V), 0.0, 1.0);
+  float env = dot(skyRadiance(vec3(0.0, 1.0, 0.0), 3.0), vec3(0.2126, 0.7152, 0.0722)) * u_misc.x * u_fog.w;
+  if (v_material.w < 0.0) env *= 0.35;  // buried works: only furnace glow and lamps
+  vec3 warm = vec3(1.0, 0.7, 0.42) * env;
+  float rim = pow(1.0 - nv, 3.0) * (0.6 + 0.4 * s.ao);
+  vec3 tint = mix(vec3(0.5), s.albedo * max(1.6, 0.5 / max(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), 1e-3)), s.metal);
+  vec3 metalFill = s.albedo * s.metal * (0.25 + 0.25 * clamp(s.N.y, 0.0, 1.0)) * (1.0 - s.rough * 0.5);
+  return warm * (tint * rim + metalFill) * s.ao;
+}
+
 // hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
 float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
 // Kajiya-Kay strand highlight around tangent T (peak 1)
@@ -313,6 +357,8 @@ void main() {
   s.translucency = 0.0;
   s.emissive = v_albedoRough.rgb * v_material.y;
   int type = int(v_material.z + 0.5);
+  bool concept = u_fogTint.w > 0.5;  // CONCEPT
+  float curv = concept ? surfaceCurvature(N) : 0.0;
   // |seed|: a negative seed only marks the buried interior (undercity), it must not shift the pattern
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
@@ -607,6 +653,7 @@ void main() {
     }
     s.N = N;
   }
+  if (concept && type >= 1 && type <= 3) conceptWear(s, type, curv);  // CONCEPT
   s.N = N;
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
@@ -623,6 +670,7 @@ void main() {
   // ---- end undercity
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
+  if (concept && type != 7 && type != 10) direct += conceptLight(s, v_world);  // CONCEPT (not glow props, eyes)
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

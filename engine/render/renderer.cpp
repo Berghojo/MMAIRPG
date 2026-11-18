@@ -400,7 +400,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), gasLights ? float(gaslight_->stride()) : 0.0f};
         ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
         ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), 0};
-        ubo.fogTint = v4(env.fogTint, 0);
+        ubo.fogTint = v4(env.fogTint, settings.conceptLook ? 1.0f : 0.0f);  // w: CONCEPT look flag
         ubo.fog.x *= env.fogDensity;
     }
     // ---- GASLIGHT end
