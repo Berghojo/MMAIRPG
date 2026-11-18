@@ -478,11 +478,19 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Absorb: play(Sfx::HitMetal, e.where, 0.6f, 1.3f); break;
-            case CombatEvent::Skill: {  // the class skill's own sound at the caster
+            case CombatEvent::Skill:  // key press accepted (the interface click); the sound waits for the release frame
+                if (e.attacker == playerId) skillUsed = true;
+                break;
+            case CombatEvent::SkillRelease: {  // the class skill's own sound at the caster, on the animation's release frame
                 Sfx sfx;
                 if (!att || !skillEventSound(att->cls, e.skill, sfx)) break;
-                if (e.attacker == playerId) skillUsed = true;
                 play(sfx, e.where, e.attacker == playerId ? 1.0f : 0.75f, 1.0f, 45, 2);
+                break;
+            }
+            case CombatEvent::SkillImpact: {  // a movement skill lands: the ram's iron thud, the leap's / back jump's landing
+                Sfx sfx;
+                float gain = 0;
+                if (att && skillImpactSound(att->cls, e.skill, sfx, gain)) play(sfx, e.where, gain);
                 break;
             }
             case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
@@ -915,7 +923,7 @@ void Game::spawnEffects() {
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.5f, 0.18f, -0.4f);
                 texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("(%.0f)", e.damage), packColor(170, 200, 255), 0});
                 break;
-            case CombatEvent::Skill: {
+            case CombatEvent::SkillRelease: {  // the effect lands on the animation's release frame
                 const Actor* a = sim_->find(e.attacker);
                 if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
                 const SkillDef& sk = classDef(a->cls).skills[size_t(e.skill)];

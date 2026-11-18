@@ -144,7 +144,7 @@ void retrain(Actor& a, ClassId cls) {
     a.maxHp = classDef(cls).maxHp;
     if (a.alive()) a.hp = std::max(1.0f, a.maxHp * frac);
     a.cooldown.fill(0);
-    a.castSkill = -1, a.castLeft = 0, a.castTarget = 0;
+    a.castSkill = -1, a.castLeft = 0, a.castTarget = 0, a.skillFace = 0;
     a.dashTime = 0, a.dashSpeed = 0, a.dashSkill = -1, a.dashTarget = 0;
     a.combo = 0, a.queuedAttack = false, a.heavySwing = false;
     a.hitThisSwing.clear();
@@ -152,7 +152,7 @@ void retrain(Actor& a, ClassId cls) {
     a.fx = {};
     a.energy = a.maxEnergy, a.energyDelay = 0;
     const Action act = a.anim.action;  // a swing or cast of the old class is dropped, not finished with the new weapon
-    if (a.alive() && (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3 || act == Action::Cast))
+    if (a.alive() && (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3 || act == Action::Cast || act == Action::Skill))
         a.anim.action = Action::None, a.anim.actionTime = 0;
     a.anim.attackStyle = classDef(cls).attackStyle;
     a.anim.attackStep = 0;
@@ -219,14 +219,15 @@ Actor* WorldSim::skillTarget(Actor& a, const SkillDef& sk, int targetId) {
     return nullptr;
 }
 
-void WorldSim::playSkillAnim(Actor& a, Action act) {
-    a.anim.action = act;
+void WorldSim::playSkillAnim(Actor& a, const SkillDef& sk) {
+    a.anim.action = Action::Skill;
     a.anim.actionTime = 0;
+    a.anim.skillAnim = sk.anim;
     a.queuedAttack = false;
     a.combo = 0;
     a.swingId++;
     a.hitThisSwing.clear();
-    a.heavySwing = true;  // the skill deals its own damage; the swing animation does not
+    a.heavySwing = false;  // the skill deals its own damage at its release frame; no basic-attack hits run
 }
 
 void WorldSim::startDash(Actor& a, Vec2 dir, float dist, float time, int impactSkill, int target) {
@@ -256,16 +257,9 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     } else if (t && sk.target == SkillTarget::LowestAlly) {
         at = flat(t->anim.pos);
     }
-    // animation: melee skills swing (without the swing's own damage), everything else is a quick cast gesture
-    switch (sk.effect) {
-        case SkillEffect::Charge:
-        case SkillEffect::Bleed: playSkillAnim(a, Action::Attack1); break;
-        case SkillEffect::Spin: playSkillAnim(a, Action::Attack2); break;
-        case SkillEffect::Vent:
-        case SkillEffect::Leap: playSkillAnim(a, Action::Attack3); break;
-        case SkillEffect::BackJump: break;
-        default: playSkillAnim(a, Action::Cast); break;
-    }
+    // the skill's own animation; the effect lands on its release frame (castTime), which the animation is keyed to
+    playSkillAnim(a, sk);
+    a.skillFace = t && t != &a && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy) ? t->id : 0;
     events_.push_back({CombatEvent::Skill, a.id, t ? t->id : 0, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
     if (sk.castTime > 0) {
         a.castSkill = slot;
@@ -283,6 +277,8 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
     const float mul = outgoing(a);
     Actor* t = targetId ? find(targetId) : nullptr;
     if (t && !t->alive()) t = nullptr;
+    // the release frame: the skill's sound and effect (CombatEvent::Skill was the key press)
+    events_.push_back({CombatEvent::SkillRelease, a.id, t ? t->id : 0, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
     auto hitAround = [&](float radius, float halfAngle, float dmg, float threatMul) {
         int n = 0;
         for (size_t i = 0; i < actors_.size(); ++i) {
@@ -315,7 +311,7 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
         case SkillEffect::Charge: {
             const Vec2 d = t ? flat(t->anim.pos) - flat(a.anim.pos) : facing(a);
             const float dist = t ? std::clamp(length(d) - 1.4f, 0.0f, sk.dash) : sk.dash;
-            startDash(a, d, dist, 0.28f, slot, targetId);
+            startDash(a, d, dist, sk.dashTime, slot, targetId);
             break;
         }
         case SkillEffect::Vent: hitAround(sk.radius, PI, sk.damage * mul, sk.threat); break;
@@ -361,7 +357,7 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
         case SkillEffect::Leap: {
             const Vec2 d = t ? flat(t->anim.pos) - flat(a.anim.pos) : facing(a);
             const float dist = t ? std::clamp(length(d) - 1.3f, 0.0f, sk.dash) : std::min(sk.dash, 4.0f);
-            startDash(a, d, dist, 0.34f, slot, targetId);
+            startDash(a, d, dist, sk.dashTime, slot, targetId);
             break;
         }
         case SkillEffect::Spin: hitAround(sk.radius, PI, sk.damage * mul, sk.threat); break;
@@ -401,7 +397,8 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             for (const Actor& o : actors_)
                 if (o.faction != a.faction && o.alive() && o.instance == a.instance && dist2d(a, o) < best && dist2d(a, o) > 0.05f)
                     best = dist2d(a, o), dir = flat(a.anim.pos) - flat(o.anim.pos);
-            startDash(a, dir, sk.dash, 0.35f, -1, 0);
+            if (length(dir) > 1e-4f) a.anim.yaw = std::atan2(-dir.x, -dir.y);  // faces what it jumps away from (the shot's recoil)
+            startDash(a, dir, sk.dash, sk.dashTime, slot, 0);
             break;
         }
     }
@@ -410,6 +407,8 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
 void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     const float mul = outgoing(a);
+    // the landing / ram contact of a movement skill (audio: thud, shield bash)
+    events_.push_back({CombatEvent::SkillImpact, a.id, targetId, 0, a.anim.pos, slot});
     if (sk.effect == SkillEffect::Leap) {
         Actor* t = targetId ? find(targetId) : nullptr;
         if (t && t->alive() && dist2d(a, *t) < 2.8f * t->anim.scale) damage(a, *t, sk.damage * mul, sk.threat);

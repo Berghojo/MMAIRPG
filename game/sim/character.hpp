@@ -19,8 +19,10 @@ struct HumanoidRig {
 };
 const HumanoidRig& humanoidRig();
 
-/** Cast: a quick one-arm gesture (shot, throw, heal, whistle) that leaves the legs free to keep moving. */
-enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast };
+/** Cast: a quick one-arm gesture that leaves the legs free to keep moving (no class skill uses it any more).
+ *  Skill: a class skill's own animation (CharacterState::skillAnim, timing skillAnimTiming): the upper body acts,
+ *  the legs keep running unless the skill roots (leap, charge, kneeling heal). */
+enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast, Skill };
 
 /**
  * Secondary-motion state of the procedural animation (springs), advanced by stepAnimation() once per
@@ -75,6 +77,7 @@ struct CharacterState {
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
     mm::Vec2 dodgeDir;      // SIM -> ANIM: dodge dash direction in the local frame (x = right, y = forward, unit), set at its start
     AttackStyle attackStyle = AttackStyle::Sword;  // SIM -> ANIM: basic attack style of Attack1..3 (classes.hpp)
+    SkillAnim skillAnim = SkillAnim::None;  // SIM -> ANIM: the class skill of Action::Skill (timing from its SkillDef)
     uint8_t attackStep = 0;  // SIM -> ANIM: step of that attack (0-based; Klinge 3 = finisher, Rifle 1 = vent), timing attackStepDuration
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;

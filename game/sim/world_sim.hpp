@@ -84,6 +84,7 @@ struct Actor {
     float castLeft = 0;
     int castTarget = 0;
     mm::Vec2 castAt;
+    int skillFace = 0;            // enemy the current skill animation turns to (0 = none)
     float dashTime = 0, dashSpeed = 0;  // skill movement (charge, leap, back jump) or knock-back
     mm::Vec2 dashDir;
     mm::Vec2 dodgeWorld;          // dodge dash direction (world, unit); anim.dodgeDir is the same in the local frame
@@ -158,7 +159,9 @@ using Intent = PlayerInput;
 
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot } type;
+    // Skill: a class skill's key press (cooldown started); SkillRelease: its effect lands (the animation's release
+    // frame: sound + VFX); SkillImpact: a movement skill's landing / ram contact at the end of its dash
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, SkillRelease, SkillImpact } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
@@ -330,7 +333,7 @@ private:
     void updateProjectiles(float dt);
     float outgoing(const Actor& a) const;
     Actor* skillTarget(Actor& a, const SkillDef& sk, int targetId);
-    void playSkillAnim(Actor& a, Action act);
+    void playSkillAnim(Actor& a, const SkillDef& sk);
     void startDash(Actor& a, mm::Vec2 dir, float dist, float time, int impactSkill, int target);
     void spawnBot(int slot);
     bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }

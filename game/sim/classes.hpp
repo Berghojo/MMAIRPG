@@ -34,14 +34,44 @@ enum class SkillEffect : uint8_t {
     BackJump,     // dash `dash` metres backwards (away from where the caster faces)
 };
 
+/**
+ * The animation of a class skill (SIM -> ANIM, one per skill; character.cpp poses it, skill_anim.cpp keys it).
+ * Its timing comes from the SkillDef: the effect lands at castTime (the release frame), a movement skill travels
+ * for dashTime after it, and the whole animation lasts animTime.
+ */
+enum class SkillAnim : uint8_t {
+    None,
+    HornBlast,      // Kesselpfeife: inhale, raise the brass horn, blow with the chest out
+    ShieldPlant,    // Dampfschild: shield lifted, planted forward, braced low
+    ShieldRam,      // Kolbenramme: crouch, shield-first charge, impact recoil
+    VentSlam,       // Ueberdruckventil: rise, slam the fist down, vent burst stance
+    TinctureFlick,  // Heiltinktur: a quick backhand flick of the tincture towards the ally
+    MistPlant,      // Heilnebel: raise the lantern staff, plant it into the ground
+    KneelTreat,     // Notventil: drop to one knee, reach and inject, rise
+    VialThrow,      // Saeurephiole: overhand throw with the free hand
+    HookLeap,       // Hakensprung: crouch, leap arc with both cleavers raised, landing strike
+    SpinCleave,     // Kreiselhieb: full-body spin, both cleavers out
+    SawSlash,       // Saegezahn: heavy diagonal slash that saws on through
+    PowerUp,        // Ueberdruck: cleavers crossed, scraped apart, chest out
+    AimedShot,      // Dampfbuechse: shoulder, aim, recoil kick, vent
+    HipFan,         // Schrotfaecher: hip-fire sweep across the arc
+    GrenadeLob,     // Druckgranate: pull the pin, overhand lob
+    RecoilJump,     // Rueckstoss: fire, thrown backwards by the recoil, landing crouch
+    Count
+};
+
 struct SkillDef {
     const char* name = "";  // German UI name
     const char* hint = "";  // one-line German description (group panel / README)
     SkillEffect effect = SkillEffect::Spin;
     SkillTarget target = SkillTarget::Self;
     float cooldown = 5;     // seconds: the only gate (skills cost no resource)
-    float castTime = 0;     // 0 = instant; otherwise the effect lands at the end of the cast
-    bool roots = false;     // the caster stands still while casting (most skills are cast on the move)
+    float castTime = 0;     // seconds from the key press to the release frame of the animation, where the effect lands
+    float animTime = 0.6f;  // seconds of the whole skill animation (follow-through and recovery after the release)
+    float dashTime = 0;     // Charge / Leap / BackJump: seconds the dash travels after the release
+    bool roots = false;     // the caster stands still for the whole animation (leap, charge, kneeling heal);
+                            // everything else is cast on the move (the legs keep running, the upper body acts)
+    SkillAnim anim = SkillAnim::None;
     float range = 3;        // metres (target pick, dash length cap, projectile range)
     float radius = 0;       // circle / cone radius of the effect
     float halfAngle = 0.9f; // cone half angle (Charge, Bleed hit)
@@ -103,6 +133,16 @@ const ClassDef& classDef(ClassId c);
 const BasicAttack& basicAttack(AttackStyle s);
 /** Seconds of one step of a basic attack (Rifle step 1 = the vent). Pure: the animation calls it for Attack1..3. */
 float attackStepDuration(AttackStyle style, int step);
+/** Timing of a skill animation, from the one skill that uses it (all zero for SkillAnim::None). */
+struct SkillAnimTiming {
+    float release = 0;  // s: the effect lands (castTime)
+    float dash = 0;     // s: travel after the release (movement skills)
+    float length = 0;   // s: whole animation
+    bool roots = false;
+    float impact() const { return release + dash; }  // movement skills: the landing / ram contact
+};
+const SkillAnimTiming& skillAnimTiming(SkillAnim a);
+const char* skillAnimName(SkillAnim a);
 const char* roleName(PartyRole r);
 /** "bollwerk", "Feldscher", ... (case-insensitive, "schuetze"/"schutze" both accepted); false if unknown. */
 bool parseClass(const std::string& s, ClassId& out);
