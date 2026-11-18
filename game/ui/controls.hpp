@@ -11,7 +11,7 @@ namespace key {
 constexpr int SPACE = 32, MINUS = 45, SLASH = 47, NUM_1 = 49, NUM_2 = 50, NUM_3 = 51, NUM_4 = 52, EQUAL = 61;
 constexpr int A = 65, D = 68, E = 69, F = 70, J = 74, M = 77, N = 78, P = 80, S = 83, T = 84, V = 86, W = 87, X = 88, Y = 89, Z = 90;
 constexpr int RIGHT_BRACKET = 93, ESCAPE = 256, ENTER = 257, RIGHT = 262, LEFT = 263, DOWN = 264, UP = 265;
-constexpr int F1 = 290, F2 = 291, F3 = 292, F5 = 294, F6 = 295, F7 = 296, F8 = 297, F9 = 298, F10 = 299, F11 = 300;
+constexpr int F1 = 290, F2 = 291, F3 = 292, F4 = 293, F5 = 294, F6 = 295, F7 = 296, F8 = 297, F9 = 298, F10 = 299, F11 = 300;
 constexpr int KP_SUBTRACT = 333, KP_ADD = 334, KP_ENTER = 335, LEFT_SHIFT = 340, RIGHT_SHIFT = 344;
 constexpr int MOUSE_LEFT = 0, MOUSE_RIGHT = 1;
 }  // namespace key
@@ -25,7 +25,7 @@ enum class Control : uint8_t {
     PartyPanel, PartyFill, PartyRemove, MinimapNorth,
     Mute, VolumeUp, VolumeDown,
     Menu, MenuUp, MenuDown, MenuConfirm,
-    Hud, Quality, Profiler, Shadows, Ssao, Bloom, Fxaa, Grass, Vegetation, Fullscreen, TimeLapse,
+    Hud, Quality, Profiler, Shadows, Ssao, Bloom, Fxaa, Grass, Vegetation, Style, Fullscreen, TimeLapse,
     Count
 };
 

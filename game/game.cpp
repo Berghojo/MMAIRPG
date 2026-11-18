@@ -36,7 +36,7 @@ static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY
 static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
 static_assert(key::RIGHT_BRACKET == GLFW_KEY_RIGHT_BRACKET && key::ESCAPE == GLFW_KEY_ESCAPE && key::ENTER == GLFW_KEY_ENTER);
 static_assert(key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
-static_assert(key::F1 == GLFW_KEY_F1 && key::F2 == GLFW_KEY_F2 && key::F3 == GLFW_KEY_F3 && key::F5 == GLFW_KEY_F5 && key::F6 == GLFW_KEY_F6);
+static_assert(key::F1 == GLFW_KEY_F1 && key::F2 == GLFW_KEY_F2 && key::F3 == GLFW_KEY_F3 && key::F4 == GLFW_KEY_F4 && key::F5 == GLFW_KEY_F5 && key::F6 == GLFW_KEY_F6);
 static_assert(key::F7 == GLFW_KEY_F7 && key::F8 == GLFW_KEY_F8 && key::F9 == GLFW_KEY_F9 && key::F10 == GLFW_KEY_F10 && key::F11 == GLFW_KEY_F11);
 static_assert(key::KP_SUBTRACT == GLFW_KEY_KP_SUBTRACT && key::KP_ADD == GLFW_KEY_KP_ADD && key::KP_ENTER == GLFW_KEY_KP_ENTER);
 static_assert(key::LEFT_SHIFT == GLFW_KEY_LEFT_SHIFT && key::RIGHT_SHIFT == GLFW_KEY_RIGHT_SHIFT);
@@ -183,6 +183,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
+    renderer_->settings.conceptLook = opts_.conceptLook;  // CONCEPT
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
     std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
@@ -711,9 +712,14 @@ void Game::update(float dt) {
         if (pressed(in, Control::Quality)) {  // cycle quality presets (textures keep their load-time resolution)
             opts_.quality = Quality((int(opts_.quality) + 1) % 5);
             renderer_->settings = RenderSettings::preset(opts_.quality);
+            renderer_->settings.conceptLook = opts_.conceptLook;
             std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
         }
         RenderSettings& rs = renderer_->settings;
+        if (pressed(in, Control::Style)) {  // CONCEPT: A/B the concept-art look
+            opts_.conceptLook = rs.conceptLook = !rs.conceptLook;
+            std::printf("Bildstil: %s\n", rs.conceptLook ? "Konzept" : "Standard");
+        }
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
@@ -1179,6 +1185,15 @@ void Game::render(float dt) {
         env_.fogDensity = 1.0f + 2.5f * dusk;
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
         env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
+    }
+    // ---- CONCEPT: the concept art's air - warm coal smoke over the city at every hour (distant spires fade
+    // into amber haze instead of blue), heavier clouds, a little lamp haze even by day
+    if (renderer_->settings.conceptLook) {
+        const float day = smoothstep(-0.05f, 0.25f, env_.sunDir.y);
+        env_.cloudCoverage = 0.4f;
+        env_.fogDensity *= 1.6f + 1.0f * day;
+        env_.fogTint = env_.fogTint * Vec3{1.06f, 0.88f, 0.68f};
+        env_.haze += 0.008f;
     }
     renderer_->dynamicLights.clear();
 

@@ -744,7 +744,10 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         resolved_.bind(0);
         bloom_[0].bind(1);
         exposure_.bind(2);
-        tonemap_->use().setFloat("u_bloomStrength", settings.bloom ? 0.08f : 0.0f).setFloat("u_time", ubo.camPos.w);
+        depthCopy_.bind(3);  // CONCEPT: silhouettes and distance for the concept look
+        tonemap_->use()
+            .setFloat("u_bloomStrength", settings.bloom ? (settings.conceptLook ? 0.14f : 0.08f) : 0.0f)
+            .setInt("u_look", settings.conceptLook ? 1 : 0);
         drawFullscreen();
 
         gl::BindFramebuffer(gl::FRAMEBUFFER, 0);

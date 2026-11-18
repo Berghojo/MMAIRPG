@@ -36,6 +36,8 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
+    /** CONCEPT: concept-art look prototype (--style konzept, F4 in game). */
+    bool conceptLook = false;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)

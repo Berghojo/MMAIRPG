@@ -89,6 +89,9 @@ struct RenderSettings {
     bool city = true;  // steam city props (culling, shadows, main pass); off while the camera is in the buried works
     float shadowDistance = 220.0f;
     float exposureBias = 1.0f;
+    /** CONCEPT: stylised look after the concept art (painterly filter, ink/rim silhouettes, brass grade).
+     *  A prototype, toggled with --style / F4; the game also warms and thickens the air while it is on. */
+    bool conceptLook = false;
     /** Internal resolution relative to the window; the final FXAA pass upscales bilinearly. */
     float renderScale = 1.0f;
     int shadowCascades = 4;            // 1..4, spread over shadowDistance
