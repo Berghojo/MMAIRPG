@@ -75,7 +75,9 @@ struct LoftStyle {
 
 struct Shape {
     enum Kind : uint8_t { Ellipsoid, Cone, Box, Plane, Cylinder, Field, LoftK };
-    enum Op : uint8_t { Add, Sub, Clip };
+    /** Hollow: keeps only the outer `shellT` of everything before it (a coat that can open: cuts after it show
+     * what is inside instead of a solid wall). */
+    enum Op : uint8_t { Add, Sub, Clip, Hollow };
     Kind kind = Ellipsoid;
     Op op = Add;
     Vec3 c, b;                                   // centre / cone start, cone end
@@ -210,6 +212,12 @@ public:
     Shape box(int bone, Vec3 c, Vec3 half, float round, float k = 0, Vec3 euler = {}) const;
     /** Removes everything on the side the (bone-local) normal points to. */
     Shape cut(int bone, Vec3 point, Vec3 normal, float k = 0) const;
+    /** Op Hollow: the layer so far becomes a skin of thickness `t` (add it before the openings and the hem cut). */
+    static Shape hollow(float t) {
+        Shape s;
+        s.op = Shape::Hollow, s.shellT = t;
+        return s;
+    }
     /** Rigid capsule along a bone-local segment (cylinders, pipes, pistons). */
     Shape rod(int bone, Vec3 a, Vec3 b, float radius, float k = 0) const { return cone(bone, a, bone, b, radius, radius, k).rigid(bone); }
     /** Rigid flat-capped cylinder along a bone-local segment, edges rounded by `round` (canisters, lenses, stacks). */
@@ -303,8 +311,9 @@ void tassets(Sculptor& S, const TassetSpec& t);
 /** Two buckled straps round each thigh over trousers of inflate `over`; a pouch on the sides in `pouchSides`. */
 void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float over, unsigned pouchSides);
 /** The Klinge's cuirass over the jerkin: pectoral plates, belly lames, a gauge on the sternum; a back plate with a
- * spine bar and lames, buckled flank straps (strapSlot) joining the halves. */
-void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot);
+ * spine bar and lames, buckled flank straps (strapSlot) joining the halves. `neckline`: the pectoral plates leave
+ * the jerkin's V neckline free and the gauge sits lower. */
+void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot, bool neckline = false);
 /** The Bollwerk's gorget: four shingled steel lames from the breastplate's shoulder line up under the great helm,
  * fitted round whatever the probe finds (breastplate, collar, neck), brass-edged and riveted. */
 void heavyGorget(Sculptor& S, int slot, int trimSlot);

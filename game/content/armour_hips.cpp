@@ -165,7 +165,7 @@ void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float ove
     }
 }
 
-void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot) {
+void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot, bool neckline) {
     const HumanoidRig& r = S.r;
     const Probe pr(S);
     const Vec3 c0 = S.P(r.chest, {0, 0, 0});
@@ -180,12 +180,13 @@ void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strap
     // pectoral plates: from beside the sternum round to the armpit, top under the collar
     for (int s = 0; s < 2; ++s) {
         const float sx = s == 0 ? 1.0f : -1.0f;
-        ProbeGrid g = grid(sx * 0.07f, sx * 0.8f, c0.y + 0.15f, c0.y - 0.02f, 10, 8);  // short of the arm
+        ProbeGrid g = grid(sx * (neckline ? 0.12f : 0.07f), sx * 0.8f, c0.y + 0.15f, c0.y - 0.02f, 10, 8);  // short of the arm
         g.smooth(5);
         g.clearOf(pr, 0.0015f);
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
-            // the outer top corner is cut back along the line to the armpit
-            const float vv = v * (1.0f - 0.45f * u * u) + 0.45f * u * u;
+            // the outer top corner is cut back along the line to the armpit (and the inner one along the V neckline)
+            const float cut = 0.45f * u * u + (neckline ? 0.55f * (1 - u) * (1 - u) : 0.0f);
+            const float vv = v * (1.0f - cut) + cut;
             g.at(u, vv, 0.0015f + 0.003f * std::sin(PI * u) * std::sin(PI * vv), p, n);
         };
         chest.append(hs::plate(f, 10, 8, 0.004f, 0.002f, 15));
@@ -277,7 +278,7 @@ void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strap
     // a pressure gauge on the sternum between the plates
     {
         Hit h;
-        const Vec3 from{c0.x, c0.y + 0.1f, c0.z + 0.4f};
+        const Vec3 from{c0.x, c0.y + (neckline ? 0.02f : 0.1f), c0.z + 0.4f};
         if (pr.hit(from, {0, 0, -1}, 0.4f, h)) {
             const Mat4 at = frameZ(h.p + h.n * 0.002f, h.n, {0, 1, 0});
             trim.append(hs::extrude(hs::circle(0.021f, 18), {hs::circle(0.0165f, 18)}, {0.004f}, 0.0012f), at * Mat4::translate({0, 0, 0.004f}));

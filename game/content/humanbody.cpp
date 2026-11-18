@@ -380,7 +380,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     const float gw[2] = {fem, 1 - fem};  // female, male
     const float age = 0.5f + 0.75f * std::max(look.s(SL_AGE) - 0.5f, 0.0f);  // adults: 25 .. ~75 years
     const float aw[2] = {1 - (age - 0.5f) * 2, (age - 0.5f) * 2};             // young, old
-    const auto mw = levels(look.s(SL_MUSCLE)), ww = levels(0.5f + 0.9f * (look.s(SL_WEIGHT) - 0.5f));
+    const auto mw = levels(look.s(SL_MUSCLE)), ww = levels(look.s(SL_WEIGHT));  // full range: 0 = MakeHuman minweight (lean, concept-art builds)
     constexpr const char* GENDER[2] = {"female", "male"};
     constexpr const char* AGE[2] = {"young", "old"};
     for (const char* race : {"african", "asian", "caucasian"})
