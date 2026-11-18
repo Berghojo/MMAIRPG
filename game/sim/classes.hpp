@@ -5,7 +5,7 @@
 
 namespace game {
 
-/** Playable classes. Each one fills a party role through its four class skills. */
+/** Playable classes. Each one fills a party role through its eight class skills (docs/class_concepts.md). */
 enum class ClassId : uint8_t { Bollwerk, Feldscher, Klinge, Schuetze, Count };
 enum class PartyRole : uint8_t { Tank, Healer, Damage };
 
@@ -15,6 +15,7 @@ enum class SkillTarget : uint8_t {
     Enemy,        // the intent's target if hostile and in range, else the nearest enemy in front, else the nearest
     LowestAlly,   // the party member (caster included) in range with the lowest health fraction
     GroundEnemy,  // a spot on the ground: at the enemy target, or `range` ahead when there is none
+    DeadAlly,     // the nearest fallen party member in range (no cast without one)
 };
 
 /** What a skill does when it resolves. The numbers live in SkillDef; skills.cpp interprets them. */
@@ -32,6 +33,17 @@ enum class SkillEffect : uint8_t {
     Empower,      // outgoing damage x(1 + power) for `duration`
     Grenade,      // a telegraphed ground circle that explodes after `windup`
     BackJump,     // dash `dash` metres backwards (away from where the caster faces)
+    // ---- slots 5-8 (docs/class_concepts.md). Shot, Guard and Heal above also take the control / aura fields.
+    Pull,         // drags the target `dash` metres towards the caster (stops in melee), `damage` + `threat`
+    Stun,         // `radius` 0: the target in `range`; else every enemy within `radius`: interrupt + `stun` s
+    Intercept,    // dash to an ally (LowestAlly, others first): `shield` for `duration` on it, enemies within
+                  // `radius` of the arrival are taunted for `taunt` s
+    Regen,        // heal over time on the target: `heal` per second for `duration`
+    Revive,       // a fallen ally stands up with `power` of its health
+    Consume,      // the target's remaining bleed lands at once x`power`, plus `damage`; `leech` of it heals
+    Execute,      // single hit `damage`, x(1 + `power`) below `threshold` health
+    Barrage,      // a ground circle hurting enemies `dot` per second for `duration` (ticks every 0.5 s)
+    ThreatDrop,   // the caster's threat on every enemy x(1 - `power`)
 };
 
 struct SkillDef {
@@ -39,20 +51,31 @@ struct SkillDef {
     const char* hint = "";  // one-line German description (group panel / README)
     SkillEffect effect = SkillEffect::Spin;
     SkillTarget target = SkillTarget::Self;
-    float cooldown = 5;     // seconds: the only gate (skills cost no resource)
+    float cooldown = 5;     // seconds: the only gate (skills cost no resource); with charges: the lockout between two uses
+    int charges = 1;        // > 1: up to this many uses are stored; each comes back on its own after `recharge`
+    float recharge = 0;     // charges > 1: seconds to regain one charge (one at a time), independent of `cooldown`
     float castTime = 0;     // 0 = instant; otherwise the effect lands at the end of the cast
     bool roots = false;     // the caster stands still while casting (most skills are cast on the move)
     float range = 3;        // metres (target pick, dash length cap, projectile range)
-    float radius = 0;       // circle / cone radius of the effect
+    float radius = 0;       // circle / cone radius of the effect; Guard / Heal: > 0 = every party member within it
     float halfAngle = 0.9f; // cone half angle (Charge, Bleed hit)
     float damage = 0, heal = 0, shield = 0, dot = 0;
-    float power = 0;        // Guard: damage reduction 0..1; Empower: extra damage fraction
-    float duration = 0;     // buff / taunt / dot / heal area seconds
+    float power = 0;        // Guard: damage reduction 0..1; Empower: extra damage fraction; Revive: health fraction;
+                            // Consume: bleed multiplier; Execute: bonus fraction; ThreatDrop: share shed
+    float duration = 0;     // buff / taunt / dot / heal area / regen / barrage seconds
     float threat = 1;       // threat multiplier of the skill's damage on top of the class's
     float dash = 0;         // Charge / Leap / BackJump distance
     int count = 1;          // Shot: projectiles
     float spread = 0;       // Shot: fan angle
     float windup = 0;       // Grenade: telegraph seconds on the ground
+    float speed = 34;       // Shot: projectile speed m/s
+    // control (Shot, Stun): never on bosses; brutes can be stunned and interrupted but not moved
+    float stun = 0;         // seconds; > 0 also interrupts a wind-up (the telegraph is cancelled)
+    float slow = 0, slowTime = 0;  // movement x(1 - slow) for slowTime seconds
+    float knockback = 0;    // metres the hit pushes the enemy away from the caster
+    float taunt = 0;        // Intercept: taunt seconds on arrival
+    float leech = 0;        // Consume: fraction of the damage healed on the caster
+    float threshold = 0;    // Execute: health fraction below which the bonus applies
 };
 
 /** How a class's basic attack (left mouse) looks and works. Sword = the classic 3-hit combo of enemies, guards and
@@ -92,11 +115,11 @@ struct ClassDef {
     float damage;         // basic-attack and skill damage multiplier
     float threat;         // threat multiplier of everything the class does (the tank's passive)
     float preferredRange; // where bots of this class like to stand from their target
-    std::array<SkillDef, 4> skills;
+    std::array<SkillDef, 8> skills;  // keys 1-8: 0-3 the core kit, 4-7 control, group play and payoffs
     AttackStyle attackStyle = AttackStyle::Sword;  // the basic attack (basicAttack(attackStyle))
 };
 
-constexpr int SKILL_SLOTS = 4;
+constexpr int SKILL_SLOTS = 8;
 
 const ClassDef& classDef(ClassId c);
 /** The basic attack definition of a style (Sword: the classic combo, for reference and animation timing). */

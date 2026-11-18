@@ -37,17 +37,28 @@ enum ItemId : uint8_t {
     IT_PLATED_HORN, IT_FIELD_COAT, IT_LEATHER_ARMOUR, IT_DUSTER,  // Oberteil
     IT_LEATHER_TROUSERS, IT_LEATHER_LEGGINGS,           // Hose
     IT_TOWER_SHIELD,                                    // Nebenhand
+    IT_BUCKLE_BOOTS, IT_SPLINT_BOOTS, IT_PLATE_BOOTS,   // Schuhe
     ITEM_COUNT
 };
 
 /** Oberteil variant bits: gloves are part of a top (Handwear is no slot), the scarf is a neck variant; the rest are
  * the accessories a top carries: armband with a red cross (left arm), sash with trailing ends, bandolier harness,
- * medical kit at the right hip, signal horn at the right hip. */
-enum TopVariant : uint8_t {
-    TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128
+ * medical kit at the right hip, signal horn at the right hip; modelled pieces (armour_light.cpp): segmented forearm
+ * lames instead of the gauntlets' vambraces, buckled straps crossing the chest, one shoulder plate on the right
+ * and brass cuffs at the wrists; (armour_hips.cpp) lamed tassets from the belt, a leather cuirass with a sternum gauge,
+ * flap pockets on a long coat, and a short cape over it. */
+enum TopVariant : uint16_t {
+    TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128,
+    TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048,
+    TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768
 };
-/** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free. */
-enum LegVariant : uint8_t { LV_LEATHER = 1 };
+/** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
+ * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
+ * pouches (armour_hips.cpp). */
+enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4, LV_THIGHS = 8 };
+/** Schuhe variant (armour_gear.cpp): a tall shaft with buckled straps, a keeled shin plate strapped to it, a plated
+ * instep (sabaton) and a riveted toe cap. Every boot gets a modelled sole and welt. */
+enum FootVariant : uint16_t { FV_BUCKLES = 1, FV_SHIN = 2, FV_SABATON = 4, FV_TOECAP = 8 };
 
 /** Stat modifiers of an item; multipliers multiply, the rest adds (same meaning as AugmentStats). */
 struct ItemStats {
@@ -63,7 +74,7 @@ struct ItemInfo {
     const char* name;  // German, upper case (pixel font)
     /** Sculpt piece of the slot's enum (Headwear, Shoulders, Torso, Legwear, Footwear, Back, Weapon, Offhand). */
     uint8_t piece;
-    uint8_t variant;   // Oberteil: TopVariant bits
+    uint16_t variant;  // Oberteil: TopVariant bits, Hose: LegVariant bits, Schuhe: FootVariant bits
     uint8_t material;  // CharSlot of the main surface (CLOTH, CLOTH2, LEATHER, METAL)
     int8_t tint;       // palette index the material's colour slot gets on equip(); -1 keeps the wearer's colour
     ItemStats stats;
@@ -88,6 +99,12 @@ std::string itemEffect(const ItemInfo& it);
 ItemStats equipmentStats(const Appearance& a);
 /** Damage multiplier of an armour value: 100 / (100 + armour), so 10 armour takes ~9 % off a hit. */
 inline float armorFactor(float armor) { return 100.0f / (100.0f + std::max(armor, 0.0f)); }
+
+/** The material slots an item's PIECE_COLOURS colour channels recolour: its own material, then the brass trim, the
+ * accent cloth and whichever of leather / metal is left (CLOTH under a leather or metal piece keeps the wearer's). */
+std::array<CharSlot, PIECE_COLOURS> pieceChannels(int item);
+/** The colour slot (palette) of a material slot: CLOTH2, LEATHER, METAL, TRIM, else CLOTH. */
+ColourSlot colourOf(int slot);
 
 /** Item of a sculpt piece + variant in a slot (ITEM_NONE for piece 0); -1 if no item has that look. */
 int findItem(EquipSlot s, int piece, int variant);

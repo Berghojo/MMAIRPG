@@ -148,6 +148,16 @@ Appearance npcLook(NpcRole r, uint32_t seed) {
     if (r == NpcRole::Lamplighter) col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_METAL, 2), col(C_GLOW, 0);
     if (r == NpcRole::Beggar) col(C_CLOTH, 7), col(C_CLOTH2, 10);
     col(C_LIPS, 0);
+    // semi-random piece colours: civilians mix garments that were not bought together (each piece keeps the wearer's
+    // colours, or gets its own main colour and now and then its own fittings); uniforms stay uniform
+    if (r != NpcRole::Guard && r != NpcRole::Lamplighter)
+        for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e) {
+            const uint32_t roll = rng.nextU32();
+            if (!a.equipment[size_t(e)] || roll % 100 >= 45) continue;
+            const auto ch = pieceChannels(a.equipment[size_t(e)]);
+            a.pieceColours[size_t(e)][0] = uint8_t(1 + rng.nextU32() % uint32_t(paletteSize(colourOf(ch[0]), a.species)));
+            if (roll % 100 < 12) a.pieceColours[size_t(e)][1] = uint8_t(1 + rng.nextU32() % uint32_t(paletteSize(colourOf(ch[1]), a.species)));
+        }
     return a;
 }
 
@@ -347,15 +357,6 @@ int NpcSim::randomPoi(const Npc& n, PK kind, uint32_t salt, float maxDist) const
     for (size_t i = 0; i < pois.size(); ++i)
         if (pois[i].kind == kind && length(pois[i].pos - n.pos) <= maxDist && pick-- == 0) return int(i);
     return -1;
-}
-
-int NpcSim::nearestPoi(Vec2 p, PK kind) const {
-    const auto& pois = nav_.data().pois;
-    int best = -1;
-    float bd = 1e30f;
-    for (size_t i = 0; i < pois.size(); ++i)
-        if (pois[i].kind == kind && length(pois[i].pos - p) < bd) bd = length(pois[i].pos - p), best = int(i);
-    return best;
 }
 
 bool NpcSim::inside(NpcActivity a, NpcRole r) const {

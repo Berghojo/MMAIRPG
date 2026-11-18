@@ -168,6 +168,8 @@ constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG
     X(void, Uniform2f, (GLint l, GLfloat a, GLfloat b))                                                                      \
     X(void, Uniform3f, (GLint l, GLfloat a, GLfloat b, GLfloat c))                                                           \
     X(void, Uniform4f, (GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d))                                                \
+    X(void, Uniform1iv, (GLint l, GLsizei n, const GLint* v))                                                                \
+    X(void, Uniform1fv, (GLint l, GLsizei n, const GLfloat* v))                                                              \
     X(void, Uniform4fv, (GLint l, GLsizei n, const GLfloat* v))                                                              \
     X(void, UniformMatrix4fv, (GLint l, GLsizei n, GLboolean transpose, const GLfloat* v))                                   \
     /* DSA: buffers */                                                                                                       \

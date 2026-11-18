@@ -120,8 +120,8 @@ int npcLookVariants(NpcRole r);
 Appearance npcVariantLook(NpcRole r, int v);
 /** The variant an NPC wears (stable in its seed). */
 inline int npcVariantOf(NpcRole r, uint32_t seed) { return int((seed >> 8) % uint32_t(npcLookVariants(r))); }
-/** Full look of one NPC: its variant recoloured from the seed (colours never change the mesh).
- * Guards and lamplighters keep their uniform colours. */
+/** Full look of one NPC: its variant recoloured from the seed (colours never change the mesh), about half of its
+ * pieces in colours of their own (Appearance::pieceColours). Guards and lamplighters keep their uniform colours. */
 Appearance npcLook(NpcRole r, uint32_t seed);
 /** Extra render scale on top of Appearance::heightScale() (urchins are children). */
 inline float npcBodyScale(NpcRole r) { return r == NpcRole::Urchin ? 0.8f : 1.0f; }
@@ -239,7 +239,6 @@ private:
     void emitBark(Npc& n, NpcTrigger t, int other, float hour);
     void syncGuard(Npc& n, WorldSim& world, float dt);
     int randomPoi(const Npc& n, CityNav::PoiKind kind, uint32_t salt, float maxDist = 1e9f) const;
-    int nearestPoi(mm::Vec2 p, CityNav::PoiKind kind) const;
     mm::Vec2 standPoint(const Npc& n, int poi, float& yaw) const;
     uint32_t roll(const Npc& n, uint32_t salt) const;
     bool inside(NpcActivity a, NpcRole r) const;

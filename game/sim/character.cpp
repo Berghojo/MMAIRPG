@@ -56,7 +56,7 @@ float actionDuration(Action a) {
         case Action::Attack3: return 0.9f;
         case Action::Dodge: return 0.28f;  // = DODGE_TIME (world_sim.hpp): 0.2 s burst + recovery
         case Action::Hit: return 0.38f;
-        case Action::Death: return 1.2f;
+        case Action::Death: return 1.5f;
         case Action::Cast: return 0.42f;
         default: return 0;
     }
@@ -211,7 +211,9 @@ SwingKeys swingKeysOf(const CharacterState& s, float heavy) {
     if (!classSwing(s)) return swingKeys(s.action, heavy);
     const AttackStep& st = basicAttack(s.attackStyle).step[std::min<size_t>(s.attackStep, 3)];
     const float dur = std::max(st.duration(), 1e-3f);
-    return {st.windup / dur, (st.windup + 0.5f * st.active) / dur, (st.windup + st.active + 0.4f * st.recovery) / dur};
+    // heavy weapons: the follow-through drags on into the recovery (the weight carries the arms on)
+    return {st.windup / dur, (st.windup + 0.5f * st.active) / dur,
+            (st.windup + st.active + lerpf(0.4f, 0.65f, heavy) * st.recovery) / dur};
 }
 
 /** The animated strike of an attack: the action for the Sword combo, style + step for the party classes. */
@@ -252,6 +254,19 @@ StrikeBody strikeBody(Strike k) {
 float rifleKick(float sec) { return sec > 0 ? (1.0f - std::exp(-sec * 160.0f)) * std::exp(-sec * 13.0f) : 0.0f; }
 /** Vent of the rifle: tilted and lowered over the 0.9 s pause, then shouldered again. */
 float ventHold(float t) { return bump(0.0f, 0.2f, 0.78f, 1.0f, t); }
+
+/**
+ * Death fall (0 standing .. 1 on the ground): the killing blow jolts the body, the knees give, then it drops ever
+ * faster and slams into the ground at DEATH_IMPACT, bounces once and settles.
+ */
+float deathFall(float t) {
+    return track(t, {{0.0f, 0.0f}, {0.1f, 0.07f}, {DEATH_IMPACT, 1.0f, Ease::In}, {0.47f, 0.9f, Ease::Out}, {0.55f, 1.0f, Ease::In}, {0.61f, 0.975f, Ease::Out},
+                     {0.67f, 1.0f, Ease::In}, {1.0f, 1.0f}});
+}
+/** The blow that lands (death jolt), 0..1..0 within the first ~0.4 s. */
+float deathJolt(float t) { return bump(0.0f, 0.03f, 0.08f, 0.25f, t); }
+/** +1: thrown onto the back (blow from the front or side), -1: pitched onto the face (struck from behind). */
+float deathBack(const CharacterState& s) { return std::cos(s.hitDir) >= -0.35f ? 1.0f : -1.0f; }
 
 /** Hit reaction: a sharp recoil that eases back. */
 float hitRecoil(float t) { return track(t, {{0.0f, 0.0f}, {0.12f, 1.0f, Ease::Out}, {0.4f, 0.55f}, {1.0f, 0.0f}}); }
@@ -479,13 +494,24 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[CROUCH] -= r * 0.05f;
             break;
         }
-        case Action::Death:
-            u[R_FWD] = lerpf(u[R_FWD], 1.6f, smooth(0.0f, 0.6f, t));
-            u[L_FWD] = lerpf(u[L_FWD], 1.4f, smooth(0.0f, 0.6f, t));
-            u[R_OUT] = lerpf(u[R_OUT], -0.9f, t);
-            u[L_OUT] = lerpf(u[L_OUT], 0.9f, t);
-            u[R_ELBOW] = u[L_ELBOW] = 0.2f;
+        case Action::Death: {
+            // the blow snaps the torso away from it and flings the arms, they flail in the fall and lie splayed
+            const float back = deathBack(s), side = std::sin(s.hitDir), jolt = deathJolt(t);
+            const float fling = smooth(0.0f, 0.12f, t), limp = smooth(DEATH_IMPACT, DEATH_IMPACT + 0.25f, t);
+            const float flail = bump(0.12f, 0.22f, 0.3f, DEATH_IMPACT + 0.05f, t);
+            const float rf = back > 0 ? 2.1f : -0.5f, lf = back > 0 ? 1.9f : -0.4f;  // backwards: arms fly up, forwards: trail
+            u[R_FWD] = lerpf(lerpf(u[R_FWD], rf, fling), back > 0 ? 1.7f : 0.2f, limp) + 0.4f * flail;
+            u[L_FWD] = lerpf(lerpf(u[L_FWD], lf, fling), back > 0 ? 1.2f : 0.5f, limp) - 0.3f * flail;
+            u[R_OUT] = lerpf(lerpf(u[R_OUT], -1.2f, fling), -1.05f, limp);
+            u[L_OUT] = lerpf(lerpf(u[L_OUT], 1.3f, fling), 0.85f, limp);
+            u[R_ELBOW] = lerpf(lerpf(u[R_ELBOW], 0.25f, fling), 0.5f, limp) + 0.9f * flail;
+            u[L_ELBOW] = lerpf(lerpf(u[L_ELBOW], 0.4f, fling), 0.3f, limp) + 0.7f * flail;
+            u[R_TWIST] = 0;
+            u[SPINE_PITCH] = lerpf(u[SPINE_PITCH], 0.0f, limp) - back * (0.55f * jolt) + (back < 0 ? 0.35f * jolt : 0.0f);
+            u[CHEST_YAW] = lerpf(u[CHEST_YAW], 0.0f, fling) - side * (0.7f * jolt + 0.35f * limp);
+            u[SPINE_ROLL] += side * 0.3f * deathFall(t);
             break;
+        }
         case Action::Cast: {  // off hand: wind back, thrust (shot, throw, heal, whistle); legs keep striding
             const float c = castCurve(t);
             const float wind = std::max(0.0f, -c) / 0.35f;
@@ -871,9 +897,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     if (dodging) {  // the whole body leans into the dash (heavy weapons: further, the weapon drags)
         rootPitch += dashLegW * dfeet.lean.y;
         rootRoll -= dashLegW * dfeet.lean.x;
-    } else if (s.action == Action::Death) {
-        rootPitch = -smooth(0.0f, 0.7f, t) * (PI / 2 - 0.08f);
-        rootRoll = smooth(0.2f, 0.8f, t) * 0.15f;
+    } else if (s.action == Action::Death) {  // thrown away from the killing blow, twisting, onto back or face
+        const float f = deathFall(t), back = deathBack(s), side = std::sin(s.hitDir);
+        rootPitch = -back * (f * (PI / 2 - 0.06f) + 0.1f * deathJolt(t));
+        rootRoll = -side * 0.3f * f;
+        pelvisYaw -= side * 0.5f * f;
     }
     const Quat pelvisQ = ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll);
     const Quat standQ = s.action == Action::Death ? ry(pelvisYaw) : pelvisQ;  // reach test without the fall
@@ -898,7 +926,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     if (dodging) {  // push-off dip, low silhouette through the burst (ratfolk scurry lower)
         const float low = 0.1f + 0.04f * H + (s.species == Species::Ratfolk ? 0.06f : 0.0f);
         pelvisDrop -= dashLegW * low + 0.04f * bump(0.0f, 0.08f, 0.12f, 0.28f, dt0) * dashLegW;
-    } else if (s.action == Action::Death) pelvisDrop -= smooth(0.0f, 0.7f, t) * 0.75f;
+    } else if (s.action == Action::Death) {
+        pelvisDrop -= deathFall(t) * 0.78f;
+        rootShift.z -= deathBack(s) * 0.45f * smooth(0.0f, DEATH_IMPACT + 0.05f, t);  // carried back by the blow
+    }
 
     // head: steady against the torso swing, looks at the nearest foe within limits, otherwise glances around
     const float torsoYaw = chestYaw * 1.15f + std::cos(ph) * shoulderA;
@@ -974,7 +1005,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             leg.foot = Quat::slerp(leg.foot, rx(hipA - knee), w);
         };
         mix(0.15f + (side == 0 ? 1.0f : 0.6f) * tuck, 0.3f + (side == 0 ? 1.6f : 1.15f) * tuck, airW);  // left leg leads
-        mix(0.3f, 0.2f + 0.9f * bump(0.0f, 0.2f, 0.4f, 0.7f, t), deathW);  // knees buckle first
+        if (deathW > 0) {  // knees buckle under the blow, legs kick up as the body goes over, then lie loose
+            const float back = deathBack(s), kick = bump(0.15f, 0.3f, DEATH_IMPACT, 0.6f, t) * (side == 0 ? 1.0f : 0.6f);
+            mix(back > 0 ? 0.25f + 0.8f * kick : -0.1f, 0.2f + 1.0f * bump(0.0f, 0.12f, 0.3f, 0.6f, t) + 0.4f * kick, deathW);
+        }
         p.rotation[size_t(r.thigh[size_t(side)])] = leg.thigh;
         p.rotation[size_t(r.shin[size_t(side)])] = leg.shin;
         p.rotation[size_t(r.foot[size_t(side)])] = leg.foot;
@@ -985,6 +1019,30 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
 float animStrikeTime(const CharacterState& s) {
     if (!isSwing(s.action)) return -1.0f;
     return swingKeysOf(s, loadoutHeaviness(s.weapon, s.offhand)).hit * animActionLength(s);
+}
+
+SteamDrive weaponSteam(const CharacterState& s, bool offhand) {
+    SteamDrive d;
+    if (!weaponInHand(s)) return d;
+    // idle: the boiler ticks over (needle flutter, phase from the actor seed)
+    d.pressure = 0.12f + 0.04f * std::sin(s.time * 6.0f + float(s.seed % 97u)) * std::sin(s.time * 2.3f);
+    if (!isSwing(s.action)) return d;
+    const StrikeSel sel = strikeOf(s);
+    const bool both = sel.kind == Strike::CrossSlash;
+    if (!both && sel.mirror != offhand) return d;  // the other hand swings
+    const float dur = std::max(animActionLength(s), 1e-3f);
+    const float u = std::clamp(s.actionTime / dur, 0.0f, 1.0f);
+    const SwingKeys k = swingKeysOf(s, loadoutHeaviness(s.weapon, s.offhand));
+    d.pressure = std::max(d.pressure, smooth(0.0f, k.wind, u) * (1.0f - smooth(k.hit, k.follow, u)));
+    d.spin = smooth(0.0f, k.follow, u);
+    if (u >= k.hit) {
+        d.sinceHit = (u - k.hit) * dur;
+        // the ram fires within ~20 ms, holds through the follow-through and is drawn back during the recovery
+        d.piston = (1.0f - std::exp(-d.sinceHit * 140.0f)) * (1.0f - smooth(k.follow, 1.0f, u));
+    } else {
+        d.piston = 0.12f * smooth(k.wind, k.hit, u);  // pre-load as the strike starts
+    }
+    return d;
 }
 
 }  // namespace game

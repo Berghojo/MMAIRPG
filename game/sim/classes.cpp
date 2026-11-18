@@ -20,7 +20,8 @@ SkillDef skill(const char* name, const char* hint, E effect, T target, float coo
 }
 
 // Cooldowns are the only gate on skills (no resource): fillers stay short, burst / control / big heals
-// are long enough that they are decisions, not rotation spam (see README "Faehigkeiten").
+// are long enough that they are decisions, not rotation spam (see README "Faehigkeiten"). Slots 0-3 are the
+// core kit, 4-7 the second row; the class fantasies and roles behind them: docs/class_concepts.md.
 std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     std::array<ClassDef, size_t(ClassId::Count)> c{};
 
@@ -36,7 +37,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         guard.power = 0.5f;
         guard.shield = 40;
         guard.duration = 5;
-        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "Ansturm 6 m, stoesst Gegner zurueck", E::Charge, T::Enemy, 10);
+        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "2 Ladungen: Ansturm 6 m, stoesst Gegner zurueck", E::Charge, T::Enemy, 1.5f);
+        charge.charges = 2, charge.recharge = 12;  // in, out, in again
         charge.range = 9;
         charge.dash = 6;
         charge.radius = 2.8f;
@@ -47,13 +49,38 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         vent.radius = 4.5f;
         vent.damage = 14;
         vent.threat = 4;
+        // slots 5-8: position enemies, switch off wind-ups, spend the armour on others
+        SkillDef& anchor = d.skills[4] = skill("Schleppanker", "2 Ladungen: zieht einen Gegner bis 14 m heran", E::Pull, T::Enemy, 2);
+        anchor.charges = 2, anchor.recharge = 16;  // two harpoons in the shield
+        anchor.range = 14;
+        anchor.dash = 14;
+        anchor.damage = 10;
+        anchor.threat = 3;
+        SkillDef& slam = d.skills[5] = skill("Schottschlag", "Schildkante: unterbricht und betaeubt 1,5 s", E::Stun, T::Enemy, 16);
+        slam.range = 3.0f;
+        slam.damage = 12;
+        slam.stun = 1.5f;
+        slam.threat = 2;
+        SkillDef& wall = d.skills[6] = skill("Dampfwand", "Gruppe bis 10 m: 25 % weniger Schaden fuer 6 s", E::Guard, T::Self, 40);
+        wall.radius = 10;
+        wall.power = 0.25f;
+        wall.duration = 6;
+        SkillDef& succour = d.skills[7] = skill("Eiserner Beistand", "Zum bedraengten Verbuendeten: 45 Schild, Spott",
+                                                E::Intercept, T::LowestAlly, 25);
+        succour.range = 15;
+        succour.dash = 15;
+        succour.shield = 45;
+        succour.duration = 6;
+        succour.radius = 5;
+        succour.taunt = 3;
     }
     // ---- Feldscher: healer. Smart heals pick the lowest ally; the area heal ticks on the ground.
     {
         ClassDef& d = c[size_t(ClassId::Feldscher)];
         d = {"Feldscher", "Heiler", PartyRole::Healer, 150, 0.6f, 1.0f, 8.0f, {}};
         d.attackStyle = AttackStyle::LanternStaff;
-        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "Heilt den schwaechsten Verbuendeten (40)", E::Heal, T::LowestAlly, 2.5f);
+        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "3 Phiolen: heilt den Schwaechsten um 40", E::Heal, T::LowestAlly, 0.8f);
+        heal.charges = 3, heal.recharge = 3;  // a belt of three vials: burst on a spike, one back every 3 s
         heal.range = 16;
         heal.heal = 40;
         heal.castTime = 0.3f;  // cast on the move
@@ -70,13 +97,31 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         SkillDef& acid = d.skills[3] = skill("Saeurephiole", "Wurfphiole auf den Gegner", E::Shot, T::Enemy, 1.2f);
         acid.range = 18;
         acid.damage = 15;
+        // slots 5-8: heal over time, group heal, a lantern flash for herself, and nobody stays down
+        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "2 Tiegel: der Schwaechste heilt 9/s fuer 8 s", E::Regen, T::LowestAlly, 1);
+        salve.charges = 2, salve.recharge = 8;
+        salve.range = 16;
+        salve.heal = 9;
+        salve.duration = 8;
+        SkillDef& bell = d.skills[5] = skill("Lazarettglocke", "Heilt die ganze Gruppe bis 14 m um 30", E::Heal, T::Self, 24);
+        bell.radius = 14;
+        bell.heal = 30;
+        SkillDef& flash = d.skills[6] = skill("Blendlaterne", "Blitz: Gegner bis 6 m 2 s betaeubt, unterbrochen", E::Stun, T::Self, 30);
+        flash.radius = 6;
+        flash.stun = 2;
+        SkillDef& salts = d.skills[7] = skill("Riechsalz", "Belebt einen Gefallenen (10 m) mit 40 % Leben", E::Revive, T::DeadAlly, 60);
+        salts.range = 10;
+        salts.power = 0.4f;
+        salts.castTime = 0.5f;
+        salts.roots = true;
     }
     // ---- Klinge: melee damage.
     {
         ClassDef& d = c[size_t(ClassId::Klinge)];
         d = {"Klinge", "Nahkampf", PartyRole::Damage, 160, 1.15f, 1.0f, 1.6f, {}};
         d.attackStyle = AttackStyle::DualCleaver;
-        SkillDef& leap = d.skills[0] = skill("Hakensprung", "Sprung zum Gegner (bis 10 m) mit Treffer", E::Leap, T::Enemy, 10);
+        SkillDef& leap = d.skills[0] = skill("Hakensprung", "2 Ladungen: Sprung zum Gegner (10 m), Treffer", E::Leap, T::Enemy, 1);
+        leap.charges = 2, leap.recharge = 10;  // in and back out to the next target
         leap.range = 10;
         leap.dash = 10;
         leap.damage = 22;
@@ -92,6 +137,29 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         SkillDef& boost = d.skills[3] = skill("Ueberdruck", "+40 % Schaden fuer 6 s", E::Empower, T::Self, 30);
         boost.power = 0.4f;
         boost.duration = 6;
+        // slots 5-8: a snare and an interrupt for the group, then the payoffs: bleed and low health
+        SkillDef& throwC = d.skills[4] = skill("Beilwurf", "2 Beile, 15 m: 4 s um 50 % langsamer", E::Shot, T::Enemy, 0.8f);
+        throwC.charges = 2, throwC.recharge = 9;
+        throwC.range = 15;
+        throwC.damage = 14;
+        throwC.slow = 0.5f;
+        throwC.slowTime = 4;
+        throwC.speed = 30;
+        SkillDef& pommel = d.skills[5] = skill("Knaufschlag", "Unterbricht und betaeubt 1 s", E::Stun, T::Enemy, 14);
+        pommel.range = 2.6f;
+        pommel.damage = 8;
+        pommel.stun = 1;
+        SkillDef& letting = d.skills[6] = skill("Aderlass", "Blutung sofort x1,5, heilt dich um die Haelfte",
+                                                E::Consume, T::Enemy, 12);
+        letting.range = 2.8f;
+        letting.damage = 10;
+        letting.power = 1.5f;
+        letting.leech = 0.5f;
+        SkillDef& chop = d.skills[7] = skill("Schlachterhieb", "Doppelhieb 26, x2,5 unter 35 % Leben", E::Execute, T::Enemy, 9);
+        chop.range = 2.8f;
+        chop.damage = 26;
+        chop.power = 1.5f;
+        chop.threshold = 0.35f;
     }
     // ---- Schuetze: ranged damage with the steam rifle.
     {
@@ -106,14 +174,38 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         fan.damage = 10;
         fan.count = 5;
         fan.spread = 0.7f;
-        SkillDef& nade = d.skills[2] = skill("Druckgranate", "Granate: explodiert nach 0,9 s im Umkreis von 3,5 m", E::Grenade, T::GroundEnemy, 15);
+        SkillDef& nade = d.skills[2] = skill("Druckgranate", "2 Granaten: nach 0,9 s, Umkreis 3,5 m", E::Grenade, T::GroundEnemy, 1.5f);
+        nade.charges = 2, nade.recharge = 16;
         nade.range = 18;
         nade.radius = 3.5f;
         nade.damage = 42;
         nade.windup = 0.9f;
         nade.castTime = 0.2f;
-        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "Sprung 5 m zurueck", E::BackJump, T::Self, 8);
+        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "2 Ladungen: Sprung 5 m zurueck", E::BackJump, T::Self, 1);
+        jump.charges = 2, jump.recharge = 9;
         jump.dash = 5;
+        // slots 5-8: the scope, pressure as control, an area for packs, and smoke to leave the threat to the tank
+        SkillDef& scope = d.skills[4] = skill("Fernrohrschuss", "Anlegen (0,5 s, steht): 62 Schaden bis 32 m", E::Shot, T::Enemy, 10);
+        scope.range = 32;
+        scope.damage = 62;
+        scope.castTime = 0.5f;
+        scope.roots = true;
+        scope.speed = 70;
+        SkillDef& slug = d.skills[5] = skill("Prellschuss", "Stoesst 4 m zurueck, unterbricht und betaeubt 1 s", E::Shot, T::Enemy, 16);
+        slug.range = 18;
+        slug.damage = 14;
+        slug.knockback = 4;
+        slug.stun = 1;
+        slug.speed = 46;
+        SkillDef& barrage = d.skills[6] = skill("Sperrfeuer", "Moerser am Boden: 4 m, 16 je Sekunde, 4 s", E::Barrage, T::GroundEnemy, 20);
+        barrage.range = 20;
+        barrage.radius = 4;
+        barrage.dot = 16;
+        barrage.duration = 4;
+        barrage.castTime = 0.2f;
+        SkillDef& smoke = d.skills[7] = skill("Nebeltopf", "Rauch: halbiert deine Bedrohung bei allen Gegnern", E::ThreatDrop, T::Self, 25);
+        smoke.power = 0.5f;
+        smoke.radius = 3;
     }
     return c;
 }

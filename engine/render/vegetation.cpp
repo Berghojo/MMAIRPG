@@ -4,17 +4,12 @@
 #include <cmath>
 
 #include "engine/core/rng.hpp"
+#include "engine/render/gpu_cull.hpp"
 
 namespace mm {
 namespace {
 
-struct DrawCmd {
-    uint32_t count, instanceCount, firstIndex;
-    int32_t baseVertex;
-    uint32_t baseInstance;
-};
-
-const char* CULL_CS = R"(#version 450 core
+const std::string CULL_CS = std::string("#version 450 core\n") + glsl::CULL_VIEWS + R"(
 layout(local_size_x = 64) in;
 struct Inst { vec4 posScale; vec4 rotTypeSeed; };
 struct Cmd { uint count; uint instanceCount; uint firstIndex; int baseVertex; uint baseInstance; };
@@ -22,12 +17,7 @@ layout(std430, binding = 0) readonly buffer InBuf { Inst inst[]; };
 layout(std430, binding = 1) writeonly buffer OutBuf { Inst outInst[]; };
 layout(std430, binding = 2) buffer CmdBuf { Cmd cmds[]; };
 layout(std430, binding = 3) readonly buffer TypeBuf { vec4 typeInfo[]; };  // centerY, radius, lodDist, maxDist
-uniform vec4 u_planes[30];
-uniform int u_planeCount[5];
-uniform float u_viewMax[5];
-uniform int u_viewCount;
 uniform int u_typeCount;
-uniform vec3 u_cam;
 uniform int u_total;
 uniform int u_cap;
 uniform float u_lodScale;    // quality: switch to LOD1 earlier
@@ -47,30 +37,14 @@ void main() {
   if (dist - r > ti.w * u_distScale) return;
   uint camLod = dist < ti.z * u_lodScale ? 0u : 1u;
   for (int v = 0; v < u_viewCount; v++) {
-    if (dist - r > u_viewMax[v]) continue;
-    bool visible = true;
-    for (int p = 0; p < u_planeCount[v]; p++) {
-      vec4 pl = u_planes[v * 6 + p];
-      if (dot(pl.xyz, c) + pl.w < -r) { visible = false; break; }
-    }
-    if (!visible) continue;
+    if (dist - r > u_viewMax[v] || !cullSphere(v, c, r)) continue;
     uint lod = (v > 0 && u_shadowLod1 != 0) ? 1u : camLod;
     uint cmd = uint(v * u_typeCount * 2 + type * 2) + lod;
     uint slot = atomicAdd(cmds[cmd].instanceCount, 1u);
+    // full: undo, so the final count never exceeds the capacity (no clamp pass needed)
     if (slot < uint(u_cap)) outInst[cmds[cmd].baseInstance + slot] = it;
+    else atomicAdd(cmds[cmd].instanceCount, 0xFFFFFFFFu);
   }
-}
-)";
-
-const char* CLAMP_CS = R"(#version 450 core
-layout(local_size_x = 64) in;
-struct Cmd { uint count; uint instanceCount; uint firstIndex; int baseVertex; uint baseInstance; };
-layout(std430, binding = 2) buffer CmdBuf { Cmd cmds[]; };
-uniform int u_cmdCount;
-uniform int u_cap;
-void main() {
-  uint i = gl_GlobalInvocationID.x;
-  if (i < uint(u_cmdCount)) cmds[i].instanceCount = min(cmds[i].instanceCount, uint(u_cap));
 }
 )";
 
@@ -92,7 +66,7 @@ VegetationSystem::VegetationSystem(JobSystem& jobs, const Heightfield& hf, const
     const int cmdCount = MAX_VIEWS * typeCount * 2;
     visible_ = Buffer(size_t(cmdCount) * CAPACITY * sizeof(VegInstance), nullptr, 0);
 
-    std::vector<DrawCmd> cmds;
+    std::vector<DrawElementsCmd> cmds;
     std::vector<float> info;
     for (int v = 0; v < MAX_VIEWS; ++v)
         for (int t = 0; t < typeCount; ++t)
@@ -101,12 +75,11 @@ VegetationSystem::VegetationSystem(JobSystem& jobs, const Heightfield& hf, const
                 cmds.push_back({m.indexCount, 0, m.firstIndex, m.baseVertex, uint32_t(cmds.size()) * CAPACITY});
             }
     for (const VegetationType& t : types_) info.insert(info.end(), {t.lod0.center.y, t.lod0.radius, t.lodDistance, t.maxDistance});
-    commandTemplate_ = Buffer(cmds.size() * sizeof(DrawCmd), cmds.data(), 0);
-    commands_ = Buffer(cmds.size() * sizeof(DrawCmd), cmds.data(), 0);
+    commandTemplate_ = Buffer(cmds.size() * sizeof(DrawElementsCmd), cmds.data(), 0);
+    commands_ = Buffer(cmds.size() * sizeof(DrawElementsCmd), cmds.data(), 0);
     typeInfo_ = Buffer(info.size() * 4, info.data(), 0);
 
     cull_ = std::make_unique<Shader>(ComputeSource{CULL_CS}, "vegetation-cull");
-    clamp_ = std::make_unique<Shader>(ComputeSource{CLAMP_CS}, "vegetation-clamp");
 
     gl::CreateVertexArrays(1, &vao_);
     gl::VertexArrayVertexBuffer(vao_, 0, pool_.vbo(), 0, sizeof(MeshVertex));
@@ -195,55 +168,23 @@ void VegetationSystem::update(Vec3 cam, int budget) {
     }
 }
 
-void VegetationSystem::cull(const Frustum* views, const float* viewMax, int viewCount, Vec3 cam) {
-    const int typeCount = int(types_.size());
+void VegetationSystem::cull(const CullViews& views, Vec3 cam) {
     commands_.copyFrom(commandTemplate_, 0, 0, commands_.size());
-    float planes[MAX_VIEWS * 6 * 4] = {};
-    int counts[MAX_VIEWS] = {};
-    float maxd[MAX_VIEWS] = {};
-    for (int v = 0; v < viewCount; ++v) {
-        counts[v] = views[v].count;
-        maxd[v] = viewMax[v];
-        for (int p = 0; p < views[v].count; ++p) {
-            const Vec4& pl = views[v].planes[size_t(p)];
-            float* d = &planes[(v * 6 + p) * 4];
-            d[0] = pl.x;
-            d[1] = pl.y;
-            d[2] = pl.z;
-            d[3] = pl.w;
-        }
-    }
     instances_.bindBase(gl::SHADER_STORAGE_BUFFER, 0);
     visible_.bindBase(gl::SHADER_STORAGE_BUFFER, 1);
     commands_.bindBase(gl::SHADER_STORAGE_BUFFER, 2);
     typeInfo_.bindBase(gl::SHADER_STORAGE_BUFFER, 3);
-    cull_->use().setVec4Array("u_planes", planes, MAX_VIEWS * 6);
-    gl::GLint loc = gl::GetUniformLocation(cull_->program(), "u_planeCount");
-    for (int v = 0; v < MAX_VIEWS; ++v) gl::Uniform1i(loc + v, counts[v]);
-    loc = gl::GetUniformLocation(cull_->program(), "u_viewMax");
-    for (int v = 0; v < MAX_VIEWS; ++v) gl::Uniform1f(loc + v, maxd[v]);
+    setCullViews(*cull_, views, cam);
     cull_->setFloat("u_lodScale", lodScale).setFloat("u_distScale", distanceScale).setInt("u_shadowLod1", shadowLod1 ? 1 : 0);
-    cull_->setInt("u_viewCount", viewCount).setInt("u_typeCount", typeCount).setVec3("u_cam", cam.x, cam.y, cam.z);
-    gl::Uniform1i(gl::GetUniformLocation(cull_->program(), "u_total"), totalSlots_);
-    gl::Uniform1i(gl::GetUniformLocation(cull_->program(), "u_cap"), int(CAPACITY));
+    cull_->setInt("u_typeCount", int(types_.size())).setInt("u_total", totalSlots_).setInt("u_cap", int(CAPACITY));
     gl::MemoryBarrier(gl::BUFFER_UPDATE_BARRIER_BIT);
     cull_->dispatch(unsigned((totalSlots_ + 63) / 64));
-    gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT);
-    clamp_->use();
-    gl::Uniform1i(gl::GetUniformLocation(clamp_->program(), "u_cmdCount"), MAX_VIEWS * typeCount * 2);
-    gl::Uniform1i(gl::GetUniformLocation(clamp_->program(), "u_cap"), int(CAPACITY));
-    clamp_->dispatch(unsigned((MAX_VIEWS * typeCount * 2 + 63) / 64));
     gl::MemoryBarrier(gl::COMMAND_BARRIER_BIT | gl::VERTEX_ATTRIB_ARRAY_BARRIER_BIT);
 }
 
 void VegetationSystem::draw(int view) {
     const int n = int(types_.size()) * 2;
-    gl::BindVertexArray(vao_);
-    gl::BindBuffer(gl::DRAW_INDIRECT_BUFFER, commands_.id());
-    gl::MultiDrawElementsIndirect(gl::TRIANGLES, gl::UNSIGNED_INT, reinterpret_cast<const void*>(size_t(view * n) * sizeof(DrawCmd)), n,
-                                  sizeof(DrawCmd));
-    gl::BindBuffer(gl::DRAW_INDIRECT_BUFFER, 0);
-    gpuStats.drawCalls++;
+    multiDrawIndirect(vao_, commands_.id(), size_t(view * n) * sizeof(DrawElementsCmd), n);
 }
 
 void VegetationSystem::colliders(float x, float z, float radius, std::vector<Collider>& out) const {

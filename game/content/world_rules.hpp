@@ -18,9 +18,7 @@ struct VegetationMeshes {
 std::vector<VegetationMeshes> buildVegetationMeshes(uint32_t seed);
 /** Where trees and rocks grow (pure functions of the heightfield -> deterministic everywhere). */
 std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf);
-/** Same, with nothing growing inside `keepClear` (e.g. the dungeon footprint plus a margin). */
-std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf, Rect keepClear);
-/** CITY: same with several clear rectangles. */
+/** Same, with nothing growing inside the `keepClear` rectangles (city district, dungeon headframe). */
 std::vector<mm::PlacementRule> placementRules(const mm::Heightfield& hf, std::vector<Rect> keepClear);
 
 }  // namespace game

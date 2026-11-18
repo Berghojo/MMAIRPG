@@ -16,7 +16,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::Jump,         G::Movement, {key::SPACE},                               NO_MOUSE,        "LEERTASTE",        "Springen",                  "LEERTASTE SPRINGEN"},
     {C::Dodge,        G::Movement, {key::V},                                   NO_MOUSE,        "V",                "Ausweichsprint (Energie)",  "V AUSWEICHEN"},
     {C::Attack,       G::Combat,   {key::J},                                   key::MOUSE_LEFT, "LMB / J",          "Grundangriff (Combo)",      "LMB ANGRIFF"},
-    {C::Skills,       G::Combat,   {key::NUM_1, key::NUM_2, key::NUM_3, key::NUM_4}, NO_MOUSE,  "1 - 4",            "Klassenfaehigkeiten",       "1-4 FAEHIGKEITEN"},
+    {C::Skills,       G::Combat,   {key::NUM_1, key::NUM_2, key::NUM_3, key::NUM_4, key::NUM_5, key::NUM_6, key::NUM_7, key::NUM_8}, NO_MOUSE, "1 - 8", "Klassenfaehigkeiten", "1-8 FAEHIGKEITEN"},
     {C::ToggleWeapon, G::Combat,   {key::Z, key::Y},                           NO_MOUSE,        "Z / Y",            "Waffe ziehen / wegstecken", "Z WAFFE"},
     {C::Interact,     G::Combat,   {key::E},                                   NO_MOUSE,        "E",                "Lift / Lohnkiste",          nullptr},
     {C::Look,         G::Camera,   {},                                         key::MOUSE_RIGHT,"RMB HALTEN",       "Kamera drehen",             "RMB HALTEN KAMERA"},
@@ -43,6 +43,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::Fxaa,         G::Display,  {key::F8},                                  NO_MOUSE,        "F8",               "FXAA",                      nullptr},
     {C::Grass,        G::Display,  {key::F9},                                  NO_MOUSE,        "F9",               "Gras",                      nullptr},
     {C::Vegetation,   G::Display,  {key::F10},                                 NO_MOUSE,        "F10",              "Vegetation",                nullptr},
+    {C::Style,        G::Display,  {key::F4},                                  NO_MOUSE,        "F4",               "Bildstil (Konzept-Look)",   nullptr},
     {C::Fullscreen,   G::Display,  {key::F11},                                 NO_MOUSE,        "F11",              "Vollbild",                  nullptr},
     {C::TimeLapse,    G::Display,  {key::T},                                   NO_MOUSE,        "T",                "Zeitraffer",                nullptr},
 }};

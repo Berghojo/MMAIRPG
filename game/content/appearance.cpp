@@ -86,7 +86,6 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
         default: return n = 1, SW_CLOTH;
     }
 }
-Vec3 lin(Vec3 c) { return {std::pow(c.x, 2.2f), std::pow(c.y, 2.2f), std::pow(c.z, 2.2f)}; }
 
 constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART"};
 constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT"};
@@ -230,6 +229,13 @@ void Appearance::sanitize() {
     for (int e = 0; e < EQ_COUNT; ++e)  // unknown items, items in the wrong slot or for another species: empty
         if (!canEquip(species, equipment[size_t(e)], EquipSlot(e))) equipment[size_t(e)] = ITEM_NONE;
     for (int p = 0; p < P_COUNT; ++p) prosthetics[size_t(p)] = uint8_t(std::min(int(prosthetics[size_t(p)]), prostheticModels(ProstheticSlot(p)) - 1));
+    for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e) {  // channels of an empty slot are cleared; entries past the palette end clamp
+        auto& pc = pieceColours[size_t(e)];
+        if (!equipment[size_t(e)]) pc.fill(0);
+        const auto ch = pieceChannels(equipment[size_t(e)]);
+        for (int k = 0; k < PIECE_COLOURS; ++k)
+            if (pc[size_t(k)]) pc[size_t(k)] = uint8_t(std::min(int(pc[size_t(k)]), paletteSize(colourOf(ch[size_t(k)]), species)));
+    }
     if (species == Species::Automaton) {  // no hair on a boiler
         styles[size_t(StyleCategory::Hair)] = 0;
         styles[size_t(StyleCategory::FacialHair)] = 0;
@@ -246,6 +252,12 @@ std::vector<uint8_t> Appearance::encode() const {
     put(out, styles.data(), styles.size());
     put(out, equipment.data(), equipment.size());
     put(out, prosthetics.data(), prosthetics.size());
+    // piece colours, sparse: (armour slot * PIECE_COLOURS + channel, value) for every channel that is set
+    std::vector<uint8_t> pieces;
+    for (size_t e = 0; e < pieceColours.size(); ++e)
+        for (size_t k = 0; k < size_t(PIECE_COLOURS); ++k)
+            if (pieceColours[e][k]) pieces.insert(pieces.end(), {uint8_t(e * PIECE_COLOURS + k), pieceColours[e][k]});
+    put(out, pieces.data(), pieces.size());
     return out;
 }
 
@@ -291,7 +303,7 @@ void migrateV1(const std::array<uint8_t, 11>& st, const std::array<uint8_t, 8>& 
 }  // namespace
 
 bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
-    if (bytes.size() < 2 || (bytes[0] != 1 && bytes[0] != VERSION)) return false;
+    if (bytes.size() < 2 || bytes[0] < 1 || bytes[0] > VERSION) return false;
     Appearance a;
     a.species = Species(bytes[1]);
     size_t at = 2;
@@ -305,6 +317,14 @@ bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
     } else if (!take(bytes, at, a.styles.data(), a.styles.size()) || !take(bytes, at, a.equipment.data(), a.equipment.size()) ||
                !take(bytes, at, a.prosthetics.data(), a.prosthetics.size())) {
         return false;
+    } else if (bytes[0] >= 3) {
+        std::array<uint8_t, size_t(EQ_ARMOUR_SLOTS * PIECE_COLOURS * 2)> pieces{};
+        if (at >= bytes.size() || bytes[at] % 2 || bytes[at] > pieces.size() || !take(bytes, at, pieces.data(), pieces.size())) return false;
+        for (size_t i = 0; i < pieces.size(); i += 2) {
+            if (!pieces[i + 1]) continue;
+            if (pieces[i] >= EQ_ARMOUR_SLOTS * PIECE_COLOURS) return false;
+            a.pieceColours[pieces[i] / PIECE_COLOURS][pieces[i] % PIECE_COLOURS] = pieces[i + 1];
+        }
     }
     a.sanitize();
     out = a;
@@ -334,8 +354,15 @@ bool Appearance::fromHex(const std::string& hex, Appearance& out) {
 }
 
 uint64_t Appearance::hash() const {
+    // the shape only: piece colours are per instance (the mesh is shared), so they are left out and the hash stays the
+    // one of the version 2 bytes (sculpt seeds and model cache keys do not move)
+    Appearance shape = *this;
+    for (auto& pc : shape.pieceColours) pc.fill(0);
+    std::vector<uint8_t> bytes = shape.encode();
+    bytes[0] = 2;
+    bytes.pop_back();  // the empty piece colour section
     uint64_t h = 1469598103934665603ull;
-    for (uint8_t b : encode()) h = (h ^ b) * 1099511628211ull;
+    for (uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
     return h;
 }
 
@@ -498,24 +525,24 @@ bool parseLook(const std::string& text, Appearance& out) {
 
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     std::array<SlotMaterial, SLOT_COUNT> m{};
-    auto colour = [&](ColourSlot c) { return lin(paletteColour(c, a.species, a.colours[c])); };
+    auto colour = [&](ColourSlot c) { return srgb(paletteColour(c, a.species, a.colours[c])); };
     const Species sp = a.species;
     // body surface: skin, fur or plating
     if (sp == Species::Automaton) {
         const int k = a.colours[C_SKIN];
         const bool enamel = k >= 6, patina = k == 5;
         m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.42f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
-        m[FLESH] = {lin({0.09f, 0.085f, 0.08f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
+        m[FLESH] = {srgb({0.09f, 0.085f, 0.08f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
     } else if (sp == Species::Ratfolk) {
         m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};               // fur
-        m[FLESH] = {lin({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
+        m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
         m[SKIN] = {colour(C_SKIN), 0.5f, 0, 0, 4};
         m[FLESH] = m[SKIN];
         // the MakeHuman body samples the photo detail; brows in the hair colour, darker
         m[SKIN].detailLayer = a.s(SL_BUILD) >= 0.5f ? 0 : 1;
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
-        m[SKIN].browColour = colour(C_HAIR) * 0.33f + lin({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
+        m[SKIN].browColour = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
     }
     m[CLOTH] = {colour(C_CLOTH), 0.86f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.8f, 0, 0, 1};
@@ -538,7 +565,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
     m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.33f, 0, 0, sp == Species::Automaton ? 0 : 4};
     if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
-    m[LASH] = {lin({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
+    m[LASH] = {srgb({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
     if (sp == Species::Human) m[LASH].detailLayer = 2;  // MakeHuman lash cards: strands cut out of the detail texture
 
     // surface relief: real-world tile sizes (the recipes in materials.cpp count their elements per tile)
@@ -560,7 +587,22 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     relief(LEATHER, CM_LEATHER, 0.06f, 1.0f);  // pebbled grain ~1.4 mm
     relief(METAL, metalK >= 3 ? CM_HAMMERED : CM_BRUSHED, metalK >= 3 ? 0.1f : 0.12f, 1.0f);  // bronze, copper are beaten
     relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_HAMMERED, 0.1f, 1.0f);              // brass fittings: ~8 mm dents
+    // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
+    for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
+        for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
+            if (pieceAlbedo(a, EquipSlot(e), slot, m[slot].piece[size_t(e)])) m[slot].pieceMask = uint8_t(m[slot].pieceMask | 1 << e);
     return m;
+}
+
+bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
+    if (e >= EQ_ARMOUR_SLOTS || !a.equipment[e]) return false;
+    const auto ch = pieceChannels(a.equipment[e]);
+    for (int k = 0; k < PIECE_COLOURS; ++k)
+        if (ch[size_t(k)] == slot && a.pieceColours[e][size_t(k)]) {
+            out = srgb(paletteColour(colourOf(slot), a.species, a.pieceColours[e][size_t(k)] - 1));
+            return true;
+        }
+    return false;
 }
 
 AugmentStats augmentStats(const Appearance& a) {

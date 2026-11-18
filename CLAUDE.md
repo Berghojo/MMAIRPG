@@ -1,6 +1,7 @@
 # MMAIRPG – notes for Claude
 
-Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are procedural synthesis in `engine/audio/` plus optional CC0 recordings in `assets/audio/` (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
+Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, stb_truetype (vendored in
+`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are procedural synthesis in `engine/audio/` plus optional CC0 recordings in `assets/audio/` (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Quality gate
@@ -136,6 +137,21 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   at binding 10 (also cut out in the shadow pass); card UVs are shifted by `HAIR_CARD_U` to tell them apart
   from sculpted beards in the same slot. Mohawk and bald stay sculpted; hair under headwear is pressed onto the
   skin. Hair is its own indirect range: cut-out shadow program, plus a blended pass for the strand ends.
+
+## HUD and fonts
+
+- Text: `engine/gfx/font_atlas.*` (mm_core, GPU-free, tested) bakes the three faces (`mm::FontFace` Body / Bold /
+  Display) into one R8 signed distance field atlas; a missing font file falls back to the built-in 5x7 pixel glyphs.
+  `engine/gfx/font.*` draws it through the SpriteBatch's SDF mode (outline, dilation, soft shadow per TextStyle).
+- SpriteBatch instance modes: 0 textured, 1 SDF glyph, 2 procedural rounded box (border, gradient, soft edge for
+  glows/shadows, pie sweep for cooldowns). Shapes ride along with whatever texture is bound, so HUD text, panels and
+  icons batch into a few draw calls. The instance layout (16 floats) is mirrored in the sprite VS attributes.
+- Look and primitives: `game/ui/hud_kit.*` (palette, text roles, panel, bar with damage trail, keycap, ornament);
+  sizes are 1080p px times `Kit::u` (`hudScale()/2`, follows the framebuffer height). Screens: `game/hud.cpp`.
+  Glyphs (role emblems, attack, dodge, skull): `game/ui/hud_icons.*`; the skills' painted icons are
+  `game/content/skill_icons.*` (baked at the HUD scale by `Game::ensureSkillIcons`).
+- User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
+  menu/panel for headless screenshots.
 
 ## Steam city
 

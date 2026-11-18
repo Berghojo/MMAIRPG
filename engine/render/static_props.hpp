@@ -10,13 +10,14 @@
 
 #include "engine/gfx/gpu.hpp"
 #include "engine/gfx/shader.hpp"
+#include "engine/render/gpu_cull.hpp"
 #include "engine/render/static_instance.hpp"
 
 namespace mm {
 
 class StaticProps {
 public:
-    static constexpr int MAX_VIEWS = 5;
+    static constexpr int MAX_VIEWS = CullViews::MAX;
     static constexpr int LODS = 3;
     /** SSBO bindings that stay bound for the draw shaders (instance data, type table). */
     static constexpr int INSTANCE_SSBO = 10, TYPE_SSBO = 11;
@@ -26,7 +27,7 @@ public:
     StaticProps(const MeshPool& pool, std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances);
     ~StaticProps();
     /** GPU culling for view 0 (camera) and views 1.. (cascades), like VegetationSystem::cull. */
-    void cull(const Frustum* views, const float* viewMaxDist, int viewCount, Vec3 cam);
+    void cull(const CullViews& views, Vec3 cam);
     void draw(int view);
     size_t instanceCount() const { return count_; }
 

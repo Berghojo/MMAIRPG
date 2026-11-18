@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "engine/audio/ambience.hpp"  // AUDIO
@@ -19,11 +20,14 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
-#include "game/content/city.hpp"  // CITY
+#include "game/content/city.hpp"
+#include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
+#include "game/ui/hud_kit.hpp"     // HUD look
 #include "game/ui/pause_menu.hpp"  // MENU
+#include "game/ui/hud_icons.hpp"
 
 namespace game {
 
@@ -36,6 +40,8 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
+    /** CONCEPT: concept-art look prototype (--style konzept, F4 in game). */
+    bool conceptLook = false;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
@@ -76,6 +82,8 @@ public:
     void startDungeon(bool atBoss);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
+    /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
+    void showUi(const std::string& which);
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
@@ -95,11 +103,16 @@ private:
         int slot;  // material slot
         int stowBone = -1;  // weapons: holster transform while stowed
         mm::Mat4 stowLocal;
+        // steam-driven weapon part (RigidPart): moved by the wielder's SteamDrive about pivot / axis
+        uint8_t motion = 0, hand = 0;
+        mm::Vec3 pivot, axis;
+        float amount = 0;
     };
     /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
     struct Model {
         std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
         std::vector<Part> rigid;
+        std::vector<WeaponVent> vents;      // steam vents of the weapons (rigid part index)
         StowReach reach = StowReach::None;  // holster of the main weapon (draw animation)
         mm::Skeleton skel;                  // the archetype's fitted humanoid skeleton
         std::vector<mm::Mat4> inverseBind;
@@ -111,25 +124,32 @@ private:
     void updateCamera(float dt);
     void spawnEffects();
     void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
+    // ---- HUD (game/hud.cpp; look and primitives in game/ui/hud_kit.*)
     void drawHud(int w, int h);
-    void drawInstanceHud(float s, int w, int h);
-    void drawPartyHud(float s, int w, int h);  // skill bar, party frames, group panel (P)
-    /** Pixel scale of the HUD (2 at 1x, more on HiDPI). */
-    float hudScale() const { return float(std::max(2, int(std::lround(2 * window_.pixelRatio())))); }
+    void drawPlayerHud(const hud::Kit& K, int w, int h);    // health, energy, skill bar (bottom centre)
+    void drawTargetHud(const hud::Kit& K, int w, int h);    // nameplates, focus target frame, combat text
+    void drawInstanceHud(const hud::Kit& K, int w, int h);  // waypoint, prompts, dungeon tracker, boss bar, banners
+    void drawPartyHud(const hud::Kit& K, int w, int h);     // party frames, group panel (P)
+    void drawProfiler(const hud::Kit& K);
+    hud::Kit hudKit() const;
+    /** HUD scale: 2 at 1080p, proportional to the framebuffer height (720p .. 4K), never below 1.7. */
+    float hudScale() const { return 2 * std::max(0.85f, float(window_.framebufferHeight()) / 1080.0f); }
+    /** Damage trail of a bar (keyed by actor id; one update per frame). */
+    float hpTrail(int id, float k);
     // ---- MENU: pause menu on Escape (state machine in game/ui/pause_menu.*, bindings in game/ui/controls.*)
     struct MenuBox {
         float x = 0, y = 0, w = 0, h = 0;
         bool contains(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
     };
     struct MenuLayout {
-        float s = 2, ts = 2;  // HUD scale, text scale of the controls page
+        float s = 2, ts = 1;  // HUD scale, text scale factor of the controls page (shrinks in small windows)
         MenuBox panel;
         std::array<MenuBox, 8> entry{};  // selectable entries of the page (PauseMenu::entries())
         float keyW = 0, colW = 0;        // controls page: key column and column widths
     };
     /** Handles Escape / navigation / clicks; true if the menu was open at the start of the frame or is now. */
     bool updateMenu(mm::Input& in);
-    MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests
+    MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests (game/hud.cpp)
     void drawPauseMenu(int w, int h);
     void swapPlayerClass(ClassId c);
     PauseMenu menu_;
@@ -138,7 +158,7 @@ private:
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
-    void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);  // GASLIGHT
+    void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
@@ -152,7 +172,7 @@ private:
     mm::JobSystem jobs_;
     mm::Heightfield hf_;
     std::unique_ptr<mm::MeshPool> meshes_;
-    // ---- HIRES: streamed material textures
+    // streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::GpuTexture skin, skinNormal, hair;
@@ -162,13 +182,16 @@ private:
     std::unique_ptr<mm::TextureStreamer> streamer_;
     std::chrono::steady_clock::time_point startTime_;
     bool firstFrameLogged_ = false, residencyLogged_ = false;
-    // ---- HIRES end
     std::unique_ptr<mm::Renderer> renderer_;
     std::unique_ptr<WorldSim> sim_;
     std::unique_ptr<mm::SpriteBatch> batch_;
-    std::unique_ptr<mm::Texture> white_;
     std::unique_ptr<Minimap> minimap_;  // MINIMAP: top right (game/minimap.*)
-    mm::PixelFont font_;
+    std::unique_ptr<mm::Font> font_;      // UI text: distance-field atlas of assets/fonts
+    HudIconAtlas hudIconAtlas_;            // HUD glyphs (game/ui/hud_icons.*): roles, attack, dodge, skull
+    std::unique_ptr<mm::Texture> hudIcons_;
+    std::vector<hud::Trail> trails_;       // damage trails of the bars drawn last frame
+    float hudDt_ = 1.0f / 60.0f;           // frame time for HUD animation
+    int hudFrame_ = 0;
     mm::Camera camera_;
     mm::Camera2D ui_;
     mm::Environment env_;
@@ -179,15 +202,15 @@ private:
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
     std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;
-    CityPlan city_;  // CITY: the steam city district around the spawn
-    float camDistMax_ = 10.0f;  // CITY: raised by --camera for overview shots
+    CityPlan city_;  // the steam city district around the spawn
+    float camDistMax_ = 10.0f;  // raised by --camera for overview shots
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
     std::vector<size_t> dungeonLive_;
     std::vector<mm::DynamicInstance> dynamic_;
-    std::vector<mm::Vec3> demoLamps_;                 // GASLIGHT: lamp post feet
-    std::vector<std::pair<mm::Vec3, float>> demoVents_;  // GASLIGHT: vent base, chimney height (0 = grate)
+    std::vector<mm::Vec3> demoLamps_;                 // lamp post feet
+    std::vector<std::pair<mm::Vec3, float>> demoVents_;  // vent base, chimney height (0 = grate)
     std::vector<mm::Mat4> boneScratch_;
     std::vector<mm::Particle> particles_;
     struct Spark {
@@ -199,10 +222,13 @@ private:
     };
     std::vector<Spark> sparks_;
     struct FloatText {
+        enum Kind : uint8_t { Damage, Big, Heal, Absorb, SkillName };
         mm::Vec3 pos;
         std::string text;
         uint32_t color;
         float age;
+        Kind kind = Damage;
+        float drift = 0;  // sideways drift (-1..1) so numbers of a flurry fan out
     };
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
@@ -210,10 +236,29 @@ private:
     mm::Vec3 camFocus_;
     bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float shake_ = 0;  // camera shake on big hits (decays)
+    // per-actor visual state (client only): hit-stop, steam bursts, the death impact
+    struct ActorFx {
+        float freeze = 0;  // hit-stop seconds still to hold the animation
+        float lag = 0;     // seconds the animation runs behind the sim (caught up at 1.6x after the hold)
+        Action action = Action::None;
+        float lastTime = 0;           // sim actionTime last frame
+        float lastHit[2] = {-1, -1};  // SteamDrive::sinceHit last frame (main, off hand)
+    };
+    std::unordered_map<int, ActorFx> actorFx_;
+    std::vector<mm::Mat4> partScratch_;  // world matrices of the rigid parts of the character being drawn
+    float frameDt_ = 0;
+    void hitStop(int actorId, float seconds);
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
-    // HUD feedback (seconds left): refused skill key (on cooldown), cooldown just ran out, refused dodge (Energie)
-    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{}, lastCooldown_{};
+    // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)
+    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{};
+    std::array<int, SKILL_SLOTS> lastCharges_{};  // charges seen last frame (valid once chargesKnown_)
+    bool chargesKnown_ = false;
+    // skill icons (game/content/skill_icons.*): baked for the current HUD scale, rebuilt if it changes
+    std::unique_ptr<mm::Texture> icons_;
+    IconAtlas iconAtlas_;  // cell layout only (pixels dropped after upload)
+    int iconScale_ = 0;
+    void ensureSkillIcons(float s);
     float dodgeDenied_ = 0;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;
@@ -226,7 +271,7 @@ private:
     std::unique_ptr<NpcSim> npcs_;
     std::unique_ptr<Crowd> crowd_;
     bool npcsPopulated_ = false;
-    // GASLIGHT x NPC: the static light list; city gas lamps map to the LampPost POI the lamplighters tend (-1: always lit)
+    // the static light list; city gas lamps map to the LampPost POI the lamplighters tend (-1: always lit)
     std::vector<mm::PointLight> gasLights_;
     std::vector<int> gasLightPoi_;
     std::vector<uint8_t> gasLightLit_;

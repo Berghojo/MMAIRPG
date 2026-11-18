@@ -46,4 +46,12 @@ MaterialField toField(const ScanLayer& l);
  */
 std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& reference, float strength);
 
+/**
+ * Turns a scan into a modulation layer (MaterialSpec::modulation, e.g. character relief) like the recipe
+ * `reference` it replaces: the albedo is scaled per channel to the recipe's mean multiplier (only the scan's
+ * relative variation survives, desaturated to a fifth of its chroma; the slot palette keeps the colour), roughness becomes an offset around 0.5
+ * (deviation from the scan's mean x `roughGain`). Height, normals and AO are kept.
+ */
+void toModulation(MaterialField& scan, const MaterialField& reference, float roughGain);
+
 }  // namespace mm::scan

@@ -4,20 +4,25 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
-#include "game/content/buildings.hpp"  // CITY
+#include "game/content/buildings.hpp"
 #include "game/crowd.hpp"               // NPC
 #include "game/minimap.hpp"             // MINIMAP
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
+#include "game/content/weapons.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/character.hpp"
 #include "game/ui/controls.hpp"  // MENU
 
+#ifndef MM_FONT_DIR  // set by CMake to the source tree's assets/fonts
+#define MM_FONT_DIR "assets/fonts"
+#endif
 #ifndef MM_AUDIO_DIR  // set by CMake to the source tree's assets/audio
 #define MM_AUDIO_DIR "assets/audio"
 #endif
@@ -31,12 +36,13 @@ constexpr int SHOWCASE_ID = -100;
 // ---- MENU: the controls table (game/ui/controls.*) uses GLFW's key codes without including GLFW
 static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
 static_assert(key::NUM_1 == GLFW_KEY_1 && key::NUM_2 == GLFW_KEY_2 && key::NUM_3 == GLFW_KEY_3 && key::NUM_4 == GLFW_KEY_4);
+static_assert(key::NUM_5 == GLFW_KEY_5 && key::NUM_6 == GLFW_KEY_6 && key::NUM_7 == GLFW_KEY_7 && key::NUM_8 == GLFW_KEY_8);
 static_assert(key::A == GLFW_KEY_A && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
 static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
 static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
 static_assert(key::RIGHT_BRACKET == GLFW_KEY_RIGHT_BRACKET && key::ESCAPE == GLFW_KEY_ESCAPE && key::ENTER == GLFW_KEY_ENTER);
 static_assert(key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
-static_assert(key::F1 == GLFW_KEY_F1 && key::F2 == GLFW_KEY_F2 && key::F3 == GLFW_KEY_F3 && key::F5 == GLFW_KEY_F5 && key::F6 == GLFW_KEY_F6);
+static_assert(key::F1 == GLFW_KEY_F1 && key::F2 == GLFW_KEY_F2 && key::F3 == GLFW_KEY_F3 && key::F4 == GLFW_KEY_F4 && key::F5 == GLFW_KEY_F5 && key::F6 == GLFW_KEY_F6);
 static_assert(key::F7 == GLFW_KEY_F7 && key::F8 == GLFW_KEY_F8 && key::F9 == GLFW_KEY_F9 && key::F10 == GLFW_KEY_F10 && key::F11 == GLFW_KEY_F11);
 static_assert(key::KP_SUBTRACT == GLFW_KEY_KP_SUBTRACT && key::KP_ADD == GLFW_KEY_KP_ADD && key::KP_ENTER == GLFW_KEY_KP_ENTER);
 static_assert(key::LEFT_SHIFT == GLFW_KEY_LEFT_SHIFT && key::RIGHT_SHIFT == GLFW_KEY_RIGHT_SHIFT);
@@ -94,7 +100,6 @@ Mat4 blendRigid(const Mat4& a, const Mat4& b, float t) {
     split(b, tb, qb, sb);
     return Mat4::trs(lerp3(ta, tb, t), Quat::slerp(qa, qb, t), lerp3(sa, sb, t));
 }
-Vec3 srgb(float r, float g, float b) { return {std::pow(r, 2.2f), std::pow(g, 2.2f), std::pow(b, 2.2f)}; }  // GASLIGHT demo (dungeon_view.cpp has its own)
 std::string fmt(const char* f, auto... args) {
     char buf[256];
     std::snprintf(buf, sizeof(buf), f, args...);
@@ -107,7 +112,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const auto t0 = clock::now();
     startTime_ = t0;
     hf_.seed = opts_.seed;
-    // ---- CITY: plan the district first, its plateau flattens the terrain everything else stands on
+    // plan the district first, its plateau flattens the terrain everything else stands on
     city_ = planCity(hf_, opts_.seed ^ 0xc17du, {0, 0});
     hf_.plateau = city_.plateau;
     // ---- /CITY
@@ -120,7 +125,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /NPC
     // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
-    LoadedTextures tex = loadTextures(preset);  // HIRES
+    LoadedTextures tex = loadTextures(preset);
     const auto vegMeshes = buildVegetationMeshes(opts_.seed);
     meshes_ = std::make_unique<MeshPool>();
     std::vector<VegetationType> types;
@@ -134,7 +139,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         types.push_back(t);
     }
     buildCharacterModels();
-    // ---- CITY: building kit into the shared mesh pool, textures, instances
+    // building kit into the shared mesh pool, textures, instances
     std::vector<StaticPropType> cityTypes;
     std::vector<StaticInstance> cityInst;
     MaterialArrays cityTex;
@@ -153,7 +158,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
             cityTypes.push_back(t);
         }
         cityInst = cityInstances(city_);
-        cityTex = std::move(tex.city);  // HIRES: scans > 4K bake > bake (budgeted, streamed), else generated now
+        cityTex = std::move(tex.city);  // scans > 4K bake > bake (budgeted, streamed), else generated now
         if (cityTex.layers == 0) cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
         std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
                     city_.lights.size(), std::chrono::duration<double, std::milli>(clock::now() - tc).count());
@@ -174,8 +179,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
                                            placementRules(hf_, std::vector<Rect>{clear, cityClear}));
-    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // CITY (+ HIRES scans when fetched)
-    {  // HIRES: photo-sourced skin detail + relief of the MakeHuman bodies, hair strands, tileable character relief
+    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // + scans when fetched
+    {  // photo-sourced skin detail + relief of the MakeHuman bodies, hair strands, tileable character relief
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
         if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
         if (tex.hairLayers > 0) renderer_->setHairTextures(std::move(tex.hair), tex.hairLayers);  // without them the cards stay invisible
@@ -183,6 +188,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     renderer_->settings = preset;
+    renderer_->settings.conceptLook = opts_.conceptLook;  // CONCEPT
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
     std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
@@ -191,13 +197,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         renderer_->vegetation().colliders(x, z, r, out);
     });
     sim_->setDungeon(&dungeon_);
-    sim_->setCity(&city_);                                           // CITY
-    const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // CITY: on the plaza
+    sim_->setCity(&city_);
+    const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass);
     sim_->fillParty(opts_.partySize);  // empty seats get bots (tank, healer, then damage)
-    {  // GASLIGHT: the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
+    {  // the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
        // lampLevel); its vents and chimneys and the undercity's steam jets feed the steam particle pool
         std::vector<PointLight> lamps;
         std::vector<SteamEmitter> vents;
@@ -224,7 +230,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
         nw.height = [this](float x, float z) { return hf_.height(x, z); };
         npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
-        // GASLIGHT x NPC: both lists come from the plan's GasLamp props - the light hangs 0.55 m out on the arm
+        // both lists come from the plan's GasLamp props - the light hangs 0.55 m out on the arm
         // above the post, the LampPost POI sits at the post. Guard-post lanterns have no POI and stay lit.
         const auto& pois = npcs_->nav().data().pois;
         const std::vector<CityLight>& cl = cityLights(city_);
@@ -244,8 +250,18 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /NPC
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
-    const uint8_t w[4] = {255, 255, 255, 255};
-    white_ = std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, w);
+    {  // HUD: fonts (distance-field atlas) and icons
+        const auto hudStart = std::chrono::steady_clock::now();
+        std::error_code ec;
+        const char* env = std::getenv("MM_ASSETS");
+        std::string fonts = env && *env ? std::string(env) + "/fonts" : std::string();
+        if (fonts.empty() || !std::filesystem::is_directory(fonts, ec)) fonts = std::filesystem::is_directory(MM_FONT_DIR, ec) ? MM_FONT_DIR : "assets/fonts";
+        font_ = std::make_unique<Font>(fonts, &jobs_);
+        hudIconAtlas_ = bakeHudIcons(96);
+        hudIcons_ = std::make_unique<Texture>(hudIconAtlas_.width, hudIconAtlas_.height, TexFormat::RGBA8, TexFilter::Linear, hudIconAtlas_.rgba.data());
+        std::printf("HUD: Schriftatlas %dx%d, %d Symbole, %.0f ms\n", font_->atlas().width(), font_->atlas().height(), HUD_ICONS,
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - hudStart).count());
+    }
     minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad());  // MINIMAP: bakes its layers once
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
@@ -279,7 +295,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /AUDIO
 }
 
-// ---- HIRES: texture loading. Probes every baked set (headers only), fits them into the preset's VRAM budget by
+// texture loading. Probes every baked set (headers only), fits them into the preset's VRAM budget by
 // dropping top mips, opens them with the mip tail resident and streams the rest (TextureStreamer).
 Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     LoadedTextures out;
@@ -296,7 +312,7 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
                probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN, SKIN_NORMAL, CITY, HAIR, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, CITY, HAIR_STRANDS, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
@@ -304,10 +320,10 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
-    found[SKIN] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN], errors[SKIN]);
+    found[SKIN_DETAIL] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN_DETAIL], errors[SKIN_DETAIL]);
     found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
-    found[HAIR] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR], errors[HAIR]);
+    found[HAIR_STRANDS] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR_STRANDS], errors[HAIR_STRANDS]);
     if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
 
     std::vector<texbudget::SetInfo> infos;
@@ -336,15 +352,15 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", errors[CHARACTER].c_str());
         out.characters = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
     }
-    if (!(found[SKIN] && openTextureArray(*streamer_, sets[SKIN], skip[SKIN], priority[SKIN], out.skin, out.skinLayers, errors[SKIN])))
-        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN].c_str()), out.skinLayers = 0;
+    if (!(found[SKIN_DETAIL] && openTextureArray(*streamer_, sets[SKIN_DETAIL], skip[SKIN_DETAIL], priority[SKIN_DETAIL], out.skin, out.skinLayers, errors[SKIN_DETAIL])))
+        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN_DETAIL].c_str()), out.skinLayers = 0;
     if (!(found[SKIN_NORMAL] && openTextureArray(*streamer_, sets[SKIN_NORMAL], skip[SKIN_NORMAL], priority[SKIN_NORMAL], out.skinNormal,
                                                  out.skinNormalLayers, errors[SKIN_NORMAL])))
         std::printf("Hinweis: kein Hautrelief (%s)\n", errors[SKIN_NORMAL].c_str()), out.skinNormalLayers = 0;
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
-    if (!(found[HAIR] && openTextureArray(*streamer_, sets[HAIR], skip[HAIR], priority[HAIR], out.hair, out.hairLayers, errors[HAIR])))
-        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR].c_str()), out.hairLayers = 0;
+    if (!(found[HAIR_STRANDS] && openTextureArray(*streamer_, sets[HAIR_STRANDS], skip[HAIR_STRANDS], priority[HAIR_STRANDS], out.hair, out.hairLayers, errors[HAIR_STRANDS])))
+        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR_STRANDS].c_str()), out.hairLayers = 0;
 
     const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt", "Haare"};
     for (int i = 0; i < SETS; ++i)
@@ -511,13 +527,15 @@ void Game::updateAudio(float dt) {
             case CombatEvent::Shot:  // basic rifle shot (every 0.42 s): its own light report, kept below the skill shot
                 play(Sfx::RifleShot, e.where, e.attacker == playerId ? 0.6f : 0.4f, 1.0f, 45, 1);
                 break;
+            case CombatEvent::Interrupt: play(Sfx::ShieldBash, e.where, 1.0f, 1.25f, 45, 4); break;  // a wind-up snapped shut
+            case CombatEvent::Blast: play(Sfx::GrenadeBlast, e.where, 0.5f, 1.25f, 50, 2); break;   // one mortar shell
         }
     }
     // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks
     telegraphWatch_.update(
         sim_->telegraphs(),
         [&](const Telegraph& t) -> uint32_t {
-            if (t.from != Faction::Player || t.heal) return 0;
+            if (t.from != Faction::Player || t.heal || t.tick > 0) return 0;  // the barrage's shells are Blast events
             PlayParams p;
             p.loop = true;
             p.gain = 0.55f;
@@ -527,7 +545,7 @@ void Game::updateAudio(float dt) {
         },
         [&](const TelegraphWatch::Item& it) {
             mixer_.stop(it.voice);
-            if (it.heal) return;
+            if (it.heal || it.ticking) return;
             const Vec3 at{it.center.x, sim_->ground().height(it.center.x, it.center.y) + 0.5f, it.center.y};
             if (it.from == Faction::Player) play(Sfx::GrenadeBlast, at, 1.1f, 1.0f, 60, 5);
             else if (it.shape != Telegraph::Cone) play(Sfx::SkVent, at, 0.9f, 0.8f, 50, 5);  // cones end in the brute's swing
@@ -668,9 +686,10 @@ void Game::buildCharacterModels() {
                 if (!md.indices.empty()) models_[i].slots[size_t(lod)][size_t(s)] = meshes_->add(md);
             }
         for (const RigidPart& p : built[i].rigid) {
-            models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot, p.stowBone, p.stowLocal});
+            models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
             if (models_[i].reach == StowReach::None && p.bone == humanoidRig().hand[1]) models_[i].reach = p.reach;
         }
+        models_[i].vents = std::move(built[i].vents);
         models_[i].skel = std::move(built[i].skel);
         models_[i].inverseBind = std::move(built[i].inverseBind);
     }
@@ -690,7 +709,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camYaw_ = yawDeg * PI / 180;
     camPitch_ = pitchDeg * PI / 180;
     camDist_ = camDistSmooth_ = distance;
-    camDistMax_ = std::max(10.0f, distance);  // CITY: overview shots from far away
+    camDistMax_ = std::max(10.0f, distance);  // overview shots from far away
 }
 
 void Game::update(float dt) {
@@ -711,9 +730,14 @@ void Game::update(float dt) {
         if (pressed(in, Control::Quality)) {  // cycle quality presets (textures keep their load-time resolution)
             opts_.quality = Quality((int(opts_.quality) + 1) % 5);
             renderer_->settings = RenderSettings::preset(opts_.quality);
+            renderer_->settings.conceptLook = opts_.conceptLook;
             std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
         }
         RenderSettings& rs = renderer_->settings;
+        if (pressed(in, Control::Style)) {  // CONCEPT: A/B the concept-art look
+            opts_.conceptLook = rs.conceptLook = !rs.conceptLook;
+            std::printf("Bildstil: %s\n", rs.conceptLook ? "Konzept" : "Standard");
+        }
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
@@ -797,16 +821,18 @@ void Game::update(float dt) {
         a.anim.offhand = offhands_[arch];
         a.anim.stowReach = int(models_[arch].reach);
     }
-    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a finished cooldown flashes once
+    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
         const Actor& p = sim_->player();
         for (int k = 0; k < SKILL_SLOTS; ++k) {
             const size_t i = size_t(k);
             skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
             skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
-            if (lastCooldown_[i] > 0 && p.cooldown[i] <= 0) skillReadyFlash_[i] = 0.35f;
-            lastCooldown_[i] = p.cooldown[i];
+            const int charges = skillCharges(p, k);
+            if (chargesKnown_ && charges > lastCharges_[i]) skillReadyFlash_[i] = 0.35f;
+            lastCharges_[i] = charges;
         }
-        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && p.cooldown[size_t(pin.skill)] > 0) skillDenied_[size_t(pin.skill)] = 0.45f;
+        chargesKnown_ = true;
+        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
     }
@@ -860,7 +886,7 @@ void Game::updateNpcs(float dt) {
     syncLampLights();
 }
 
-// GASLIGHT x NPC: lamps the lamplighters have not lit (or have put out) drop out of the static light list.
+// lamps the lamplighters have not lit (or have put out) drop out of the static light list.
 // The list only changes when a lamp flips, a few times a minute at dusk and dawn.
 void Game::syncLampLights() {
     bool changed = false;
@@ -893,6 +919,22 @@ void Game::spawnEffects() {
             case CombatEvent::Hit:
             case CombatEvent::Kill: {
                 if (e.damage >= 20 || e.target == playerId) shake_ = std::min(1.0f, shake_ + (e.damage >= 20 ? 1.0f : 0.6f));
+                // weight: a melee blow stops both bodies for a beat (hit-stop), the player's own blows shake the view
+                if (const Actor* by = sim_->find(e.attacker); by && animStrikeTime(by->anim) >= 0 && by->anim.attackStyle != AttackStyle::Rifle) {
+                    const float hold = 0.05f + 0.04f * loadoutHeaviness(by->anim.weapon, by->anim.offhand);
+                    hitStop(e.attacker, hold);
+                    hitStop(e.target, hold);
+                    if (e.attacker == playerId) shake_ = std::min(1.0f, shake_ + 0.3f + 0.3f * loadoutHeaviness(by->anim.weapon, by->anim.offhand));
+                }
+                if (e.type == CombatEvent::Kill) {  // the killing blow: a spray of oil and blood, a gout of steam
+                    for (int i = 0; i < 26; ++i) {
+                        const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(0.1, 1.2)), float(fx_.range(-1, 1))});
+                        sparks_.push_back({e.where, dir * float(fx_.range(2.0, 5.0)), float(fx_.range(0.5, 1.0)), 0, float(fx_.range(0.025, 0.05)),
+                                           {0.28f, 0.03f, 0.02f}, false, 9.8f});
+                    }
+                    burst(e.where, 10, {0.82f, 0.82f, 0.8f}, false, 2.2f, 0.32f, -0.5f, 1.5f);
+                    if (e.attacker == playerId) shake_ = std::min(1.0f, shake_ + 0.5f);
+                }
                 for (int i = 0; i < 16; ++i) {
                     const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)), float(fx_.range(-1, 1))});
                     const float sp = float(fx_.range(1.5, 3.5));
@@ -904,16 +946,18 @@ void Game::spawnEffects() {
                 const Actor* t = sim_->find(e.target);
                 const bool friendHurt = t && t->faction == Faction::Player;
                 const uint32_t col = e.type == CombatEvent::Kill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0});
+                const bool big = e.type == CombatEvent::Kill || e.damage >= 20;
+                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0, big ? FloatText::Big : FloatText::Damage,
+                                  float(fx_.range(-1, 1))});
                 break;
             }
             case CombatEvent::Heal:  // green numbers and rising motes
                 burst(e.where - Vec3{0, 0.6f, 0}, 10, {0.25f, 1.0f, 0.4f}, true, 1.2f, 0.04f, -1.5f, 2.0f);
-                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(110, 240, 120), 0});
+                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Absorb:  // the steam shield eats the hit
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.5f, 0.18f, -0.4f);
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("(%.0f)", e.damage), packColor(170, 200, 255), 0});
+                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Skill: {
                 const Actor* a = sim_->find(e.attacker);
@@ -939,13 +983,49 @@ void Game::spawnEffects() {
                         break;
                     }
                     case SkillEffect::Heal:
-                    case SkillEffect::HealArea: burst(at, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f); break;
+                    case SkillEffect::HealArea:
+                    case SkillEffect::Regen:
+                        if (sk.radius > 0)  // Lazarettglocke: a golden ring rolls out over the group
+                            for (int i = 0; i < 36; ++i) {
+                                const float ang = float(i) / 36.0f * 2 * PI;
+                                sparks_.push_back({a->anim.pos + Vec3{0, 0.3f, 0}, Vec3{std::cos(ang), 0.05f, std::sin(ang)} * sk.radius * 0.9f, 1.0f, 0,
+                                                   0.05f, {1.0f, 0.85f, 0.4f}, true, -0.4f});
+                            }
+                        burst(at, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f);
+                        break;
+                    case SkillEffect::Revive: burst(at, 26, {1.0f, 0.9f, 0.55f}, true, 1.2f, 0.05f, -1.4f, 2.5f); break;  // the lantern's light
+                    case SkillEffect::Stun:
+                        if (sk.radius > 0) burst(at + Vec3{0, 0.5f, 0}, 40, {1.0f, 0.92f, 0.6f}, true, sk.radius * 1.2f, 0.06f, 0.0f);  // Blendlaterne flash
+                        else burst(at, 10, {1.0f, 0.75f, 0.35f}, true, 2.5f, 0.04f, 6.0f);  // sparks off the slam
+                        break;
+                    case SkillEffect::Pull:
+                    case SkillEffect::Intercept: burst(at, 12, {0.6f, 0.58f, 0.55f}, false, 1.6f, 0.16f, -0.2f); break;  // steam off the chain / the run
+                    case SkillEffect::Consume:
+                    case SkillEffect::Execute: burst(at, 14, {0.75f, 0.06f, 0.04f}, false, 2.4f, 0.05f, 6.0f); break;  // blood
+                    case SkillEffect::Barrage: burst(at + Vec3{0, 0.4f, 0}, 8, {0.7f, 0.7f, 0.68f}, false, 1.2f, 0.25f, -0.6f); break;  // mortar puff
+                    case SkillEffect::ThreatDrop:  // the smoke pot: a thick grey cloud around the shooter
+                        for (int i = 0; i < 40; ++i) {
+                            const float ang = float(i) * 2.4f;
+                            sparks_.push_back({a->anim.pos + Vec3{0, 0.4f, 0}, Vec3{std::cos(ang), float(fx_.range(0.1, 0.5)), std::sin(ang)} * sk.radius,
+                                               float(fx_.range(1.2, 2.2)), 0, 0.45f, {0.42f, 0.42f, 0.44f}, false, -0.2f});
+                        }
+                        break;
                     default: burst(a->anim.pos + Vec3{0, 0.3f, 0}, 10, {0.6f, 0.58f, 0.55f}, false, 1.2f, 0.18f, -0.2f); break;  // dust
                 }
                 if (a->id == playerId || a->bot)  // the skill's name over the caster, small
-                    texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f});
+                    texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f,
+                                      FloatText::SkillName, 0});
                 break;
             }
+            case CombatEvent::Interrupt:  // a wind-up snapped shut: says so over the enemy
+                burst(e.where, 14, {1.0f, 0.85f, 0.3f}, true, 2.2f, 0.04f, 4.0f);
+                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, "Unterbrochen", packColor(255, 210, 90), 0, FloatText::Big, 0});
+                break;
+            case CombatEvent::Blast:  // one barrage shell: fire, sparks and a puff of dirt
+                burst(e.where + Vec3{0, 0.3f, 0}, 12, {1.0f, 0.55f, 0.2f}, true, 3.0f, 0.06f, 5.0f, 1.6f);
+                burst(e.where + Vec3{0, 0.2f, 0}, 6, {0.3f, 0.27f, 0.24f}, false, 1.4f, 0.3f, -0.5f, 1.4f);
+                shake_ = std::min(1.0f, shake_ + 0.15f);
+                break;
             default: break;  // swings, telegraph starts
         }
     }
@@ -976,6 +1056,43 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     Mat4 root;
     CharacterState anim = a.anim;
     anim.scale *= heights_[size_t(archetypeOf(a))];
+    // ---- per-actor feel (client only): hit-stop hold and catch-up, death impact, corpses sinking away
+    ActorFx& fx = actorFx_[a.id];
+    if (fx.action != a.anim.action || a.anim.actionTime + 1e-4f < fx.lastTime) fx.lag = 0, fx.lastHit[0] = fx.lastHit[1] = -1;
+    if (fx.freeze > 0) {
+        const float f = std::min(fx.freeze, frameDt_);
+        fx.lag += f, fx.freeze -= f;
+    } else {
+        fx.lag = std::max(0.0f, fx.lag - frameDt_ * 0.6f);
+    }
+    anim.actionTime = std::max(0.0f, anim.actionTime - fx.lag);
+    const float camDist0 = length(a.anim.pos - camera_.eye);
+    if (a.anim.action == Action::Death) {
+        const float impact = DEATH_IMPACT * actionDuration(Action::Death);
+        if (fx.action == Action::Death && fx.lastTime < impact && anim.actionTime >= impact && camDist0 < 60) {  // the body slams down
+            const Vec3 at = a.anim.pos + Vec3{0, 0.1f, 0};
+            for (int i = 0; i < 22; ++i) {
+                const float ang = float(fx_.range(0, 2 * PI));
+                sparks_.push_back({at, Vec3{std::cos(ang), float(fx_.range(0.1, 0.6)), std::sin(ang)} * float(fx_.range(1.0, 2.6)), float(fx_.range(0.5, 1.1)), 0,
+                                   float(fx_.range(0.12, 0.26)), {0.3f, 0.27f, 0.23f}, false, 1.0f});
+            }
+            if (camDist0 < 14) shake_ = std::min(1.0f, shake_ + 0.4f * (1.0f - camDist0 / 14.0f));
+            if (mixer_.enabled()) {
+                PlayParams pp;
+                pp.gain = 0.9f, pp.pitch = 0.6f, pp.maxDist = 35;
+                mixer_.play(int(Sfx::Land), at, pp);
+            }
+        }
+    }
+    const bool corpseGoes = !a.alive() && a.faction == Faction::Hostile && !(a.instance && a.kind == EnemyKind::Boss);
+    if (corpseGoes && a.deadTime > CORPSE_TIME - CORPSE_SINK) {  // sinks into the ground, steaming, before the sim drops it
+        const float k = std::clamp((a.deadTime - (CORPSE_TIME - CORPSE_SINK)) / CORPSE_SINK, 0.0f, 1.0f);
+        anim.pos.y -= 1.1f * k * k * anim.scale;
+        if (camDist0 < 50 && fx_.range(0, 1) < frameDt_ * 9.0)
+            sparks_.push_back({a.anim.pos + Vec3{float(fx_.range(-0.5, 0.5)), 0.15f, float(fx_.range(-0.5, 0.5))}, Vec3{0, float(fx_.range(0.3, 0.8)), 0},
+                               float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.25, 0.5)), {0.72f, 0.71f, 0.68f}, false, -0.3f});
+    }
+    fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
     anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
     std::vector<Mat4>& world = boneScratch_;
@@ -1008,6 +1125,9 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.surfaceLayer = s.relief;
         d.surfaceScale = s.reliefScale;
         d.surfaceDepth = s.reliefDepth;
+        static_assert(DynamicInstance::PIECES == EQ_ARMOUR_SLOTS);
+        d.pieceColours = s.piece;
+        d.pieceMask = s.pieceMask;
         return d;
     };
     for (int s = 0; s < SLOT_COUNT; ++s) {
@@ -1020,15 +1140,67 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
     const float grip = smoothRange(0.42f, 0.58f, a.anim.weaponDrawn);
+    const SteamDrive drive[2] = {weaponSteam(anim, false), weaponSteam(anim, true)};
+    partScratch_.clear();
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh, p.slot);
         const Mat4 hand = world[size_t(p.bone)] * p.local;
         if (p.stowBone < 0 || grip >= 1.0f) d.model = hand;
         else if (grip <= 0.0f) d.model = world[size_t(p.stowBone)] * p.stowLocal;
         else d.model = blendRigid(world[size_t(p.stowBone)] * p.stowLocal, hand, grip);
+        partScratch_.push_back(d.model);
+        if (p.motion != 0) {  // steam machinery: pistons ram, gears turn, needles climb with the pressure
+            const SteamDrive& dr = drive[p.hand == 2 ? 1 : 0];
+            const auto about = [&](float angle) {
+                return Mat4::translate(p.pivot) * Mat4::rotate(Quat::axisAngle(p.axis, angle)) * Mat4::translate(p.pivot * -1.0f);
+            };
+            switch (SteamMotion(p.motion)) {
+                case SteamMotion::Piston: d.model = d.model * Mat4::translate(p.axis * (p.amount * dr.piston)); break;
+                case SteamMotion::Spin: d.model = d.model * about(2 * PI * p.amount * dr.spin); break;
+                case SteamMotion::Needle: d.model = d.model * about(p.amount * dr.pressure); break;
+                default: break;
+            }
+        }
         d.detailLayer = -1;  // no body UVs
         dynamic_.push_back(d);
     }
+    // vents: wisps while the pressure builds, a gout of steam (and a hiss) when the blow lands
+    if (!model.vents.empty() && camDist0 < 45 && a.alive()) {
+        bool burst[2] = {false, false};
+        for (int h = 0; h < 2; ++h) {
+            burst[h] = drive[h].sinceHit >= 0 && (fx.lastHit[h] < 0 || drive[h].sinceHit < fx.lastHit[h]);
+            fx.lastHit[h] = drive[h].sinceHit;
+        }
+        bool hissed = false;
+        for (const WeaponVent& v : model.vents) {
+            if (v.part < 0 || size_t(v.part) >= partScratch_.size()) continue;
+            const int h = model.rigid[size_t(v.part)].hand == 2 ? 1 : 0;
+            const Mat4& m = partScratch_[size_t(v.part)];
+            const Vec3 at = m.transformPoint(v.pos), dir = normalize(m.transformDir(v.dir));
+            const float wisp = (drive[h].pressure - 0.3f) * 30.0f * frameDt_;
+            if (wisp > 0 && fx_.range(0, 1) < wisp)
+                sparks_.push_back({at, dir * float(fx_.range(0.4, 0.9)) + Vec3{0, 0.2f, 0}, float(fx_.range(0.35, 0.6)), 0, v.size * 0.9f,
+                                   {0.85f, 0.85f, 0.83f}, false, -0.5f});
+            if (burst[h]) {
+                for (int i = 0; i < 7; ++i) {
+                    const Vec3 j{float(fx_.range(-0.4, 0.4)), float(fx_.range(-0.2, 0.5)), float(fx_.range(-0.4, 0.4))};
+                    sparks_.push_back({at, normalize(dir + j) * float(fx_.range(1.6, 3.2)), float(fx_.range(0.5, 0.95)), 0, v.size * float(fx_.range(1.3, 2.0)),
+                                       {0.9f, 0.9f, 0.88f}, false, -0.6f});
+                }
+                if (!hissed && mixer_.enabled()) {
+                    PlayParams pp;
+                    pp.gain = 0.35f, pp.pitch = 1.35f, pp.maxDist = 30;
+                    mixer_.play(int(Sfx::SkVent), at, pp);
+                    hissed = true;
+                }
+            }
+        }
+    }
+}
+
+void Game::hitStop(int actorId, float seconds) {
+    ActorFx& fx = actorFx_[actorId];
+    fx.freeze = std::max(fx.freeze, seconds);
 }
 
 void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo, int type, float emissive, float seed, float rough,
@@ -1049,7 +1221,7 @@ void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo,
 
 // Game::addDungeon and Game::buildDungeonView live in game/dungeon_view.cpp (undercity stream).
 
-// ---- GASLIGHT: debug scene before the city exists: lamp-lined streets and steam vents at the spawn
+// debug scene before the city exists: lamp-lined streets and steam vents at the spawn
 void Game::buildLightsDemo(Vec2 spawn, std::vector<PointLight>& lamps, std::vector<SteamEmitter>& vents) {
     struct Cand {
         float d;
@@ -1121,7 +1293,7 @@ void Game::updateCamera(float dt) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
         // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
         const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
-        // CITY: stay out of buildings and the city wall; the margin keeps the near plane off facades
+        // stay out of buildings and the city wall; the margin keeps the near plane off facades
         const float top = inside ? 0.0f : city_.blockedTop(q.x, q.z, 0.3f);
         const bool inHouse = top > 0 && q.y < city_.groundY + top;
         if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
@@ -1144,7 +1316,7 @@ void Game::updateCamera(float dt) {
 void Game::render(float dt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
-    {  // HIRES: stream texture levels (per-frame upload budget), log time to first frame / full residency
+    {  // stream texture levels (per-frame upload budget), log time to first frame / full residency
         streamer_->update(size_t(std::max(1, renderer_->settings.textureUploadMB)) << 20);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startTime_).count();
         if (!firstFrameLogged_) {
@@ -1171,7 +1343,7 @@ void Game::render(float dt) {
     env_.windStrength = 0.9f + 0.4f * std::sin(sim_->player().anim.time * 0.13f);
     env_.cloudCoverage = 0.22f;
 
-    // ---- GASLIGHT: gas lamps are lit at dusk; at night the air turns sooty and humid, streets damp
+    // gas lamps are lit at dusk; at night the air turns sooty and humid, streets damp
     {
         const float dusk = smoothstep(0.16f, -0.1f, env_.sunDir.y);  // 0 day .. 1 night
         env_.lampLevel = smoothstep(0.14f, 0.0f, env_.sunDir.y);
@@ -1180,11 +1352,23 @@ void Game::render(float dt) {
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
         env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
     }
+    // ---- CONCEPT: the concept art's air - warm coal smoke over the city at every hour (distant spires fade
+    // into amber haze instead of blue), heavier clouds, a little lamp haze even by day
+    if (renderer_->settings.conceptLook) {
+        const float day = smoothstep(-0.05f, 0.25f, env_.sunDir.y);
+        env_.cloudCoverage = 0.4f;
+        env_.fogDensity *= 1.6f + 1.0f * day;
+        env_.fogTint = env_.fogTint * Vec3{1.06f, 0.88f, 0.68f};
+        env_.haze += 0.008f;
+    }
     renderer_->dynamicLights.clear();
 
     updateCamera(dt);
 
     // characters
+    frameDt_ = dt;
+    if (actorFx_.size() > sim_->actors().size() + 64)  // forget actors the sim removed
+        std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->bones.clear();
     const Vec3 cam = camera_.eye;
@@ -1227,7 +1411,7 @@ void Game::render(float dt) {
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
         crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
-    addLightsDemo(cam);  // GASLIGHT
+    addLightsDemo(cam);
     if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette
     // particles
     for (Spark& s : sparks_) {
@@ -1255,355 +1439,13 @@ void Game::render(float dt) {
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
     renderer_->settings = outside;
     // ---- end undercity
+    hudDt_ = std::clamp(dt, 0.0f, 0.1f);
     drawHud(w, h);
 }
 
-void Game::drawHud(int w, int h) {
-    for (FloatText& t : texts_) {
-        t.age += 1.0f / 60.0f;
-        t.pos.y += 0.012f;
-    }
-    std::erase_if(texts_, [](const FloatText& t) { return t.age > 1.2f; });
+// HUD drawing, menu layout and pause menu drawing: game/hud.cpp
 
-    ui_.zoom = 1;
-    ui_.x = w / 2.0;
-    ui_.y = h / 2.0;
-    ui_.prepare(w, h);
-    batch_->begin(ui_);
-    const UvRect full{0, 0, 1, 1};
-    const float s = hudScale();
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
-        rect(x - 2, y - 2, bw + 4, bh + 4, packColor(0, 0, 0, 150));
-        rect(x, y, bw, bh, back);
-        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
-    };
-
-    if (hudVisible_) {
-        const Actor& p = sim_->player();
-        // health + Energie (bottom left). Energie is only for dodging: notches mark one roll each, the bar
-        // dims while a roll is not affordable and flashes red when one was refused.
-        const float bx = 14 * s, by = float(h) - 30 * s, ew = 110 * s;
-        bar(bx, by, ew, 5 * s, p.hp / p.maxHp, packColor(170, 32, 28), packColor(40, 10, 10, 200));
-        const bool canDodge = p.energy >= DODGE_ENERGY;
-        const uint32_t energyCol = dodgeDenied_ > 0 ? packColor(230, 60, 40) : canDodge ? packColor(225, 185, 70) : packColor(120, 100, 60);
-        bar(bx, by + 9 * s, ew, 4 * s, p.energy / p.maxEnergy, energyCol, dodgeDenied_ > 0 ? packColor(70, 15, 10, 220) : packColor(30, 25, 10, 200));
-        for (float e = DODGE_ENERGY; e < p.maxEnergy - 1; e += DODGE_ENERGY)
-            rect(bx + ew * e / p.maxEnergy - std::max(1.0f, s / 2) / 2, by + 9 * s, std::max(1.0f, s / 2), 4 * s, packColor(0, 0, 0, 200));
-        font_.draw(*batch_, fmt("ENERGIE %d", int(p.energy / DODGE_ENERGY)), bx + ew + 5 * s, by + 8 * s, std::max(1.0f, s - 1),
-                   energyCol);
-        font_.draw(*batch_, p.name, bx, by - 11 * s, s, packColor(235, 225, 200));
-
-        // nearest enemy in front: name + health above the head; boss-style bar at the top
-        const Actor* focus = nullptr;
-        float best = 1e9f;
-        for (const Actor& a : sim_->actors()) {
-            if (a.faction == Faction::Player || !a.alive()) continue;
-            const Vec3 d = a.anim.pos - p.anim.pos;
-            const float dist = length(d);
-            if (dist < 14 && dist < best) {
-                best = dist;
-                focus = &a;
-            }
-            float sx, sy;
-            if (dist < 22 && camera_.worldToScreen(a.anim.pos + Vec3{0, 2.05f, 0}, sx, sy)) {
-                const float k = a.hp / a.maxHp;
-                if (k < 1) bar(sx - 20 * s, sy, 40 * s, 2 * s, k, packColor(180, 40, 30), packColor(30, 10, 10, 180));
-            }
-        }
-        drawInstanceHud(s, w, h);
-        drawPartyHud(s, w, h);
-        minimap_->draw(*batch_, font_, s, w, h, camYaw_, *sim_, npcs_.get());  // MINIMAP
-        if (focus && !(sim_->run().active && sim_->run().bossEngaged && !sim_->run().bossDead)) {
-            const float bw = 160 * s;
-            font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
-            bar(float(w) / 2 - bw / 2, 23 * s, bw, 3 * s, focus->hp / focus->maxHp, packColor(170, 32, 28), packColor(30, 8, 8, 200));
-        }
-        if (crowd_ && npcsPopulated_ && crowd_->ready() && !sim_->run().active) crowd_->drawBarks(*npcs_, camera_, font_, *batch_, std::max(1.0f, s - 1));  // NPC
-        for (const FloatText& t : texts_) {
-            float sx, sy;
-            if (!camera_.worldToScreen(t.pos, sx, sy)) continue;
-            const float a = std::clamp(1.4f - t.age * 1.2f, 0.0f, 1.0f);
-            font_.draw(*batch_, t.text, sx, sy, s, (t.color & 0x00ffffffu) | (uint32_t(a * 255) << 24), Align::Center,
-                       packColor(0, 0, 0, uint32_t(a * 200)));
-        }
-        // ---- AUDIO: mute / volume indicator
-        if (muted_ || volumeShown_ > 0)
-            font_.draw(*batch_, muted_ ? std::string("TON AUS") : fmt("LAUTSTAERKE %.0f %%", double(volume_ * 100)), float(w) - 14 * s,
-                       14 * s, s, packColor(235, 225, 200), Align::Right, packColor(0, 0, 0, 160));
-        // ---- /AUDIO
-        if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
-        if (!window_.mouseCaptured() && !menu_.open()) {
-            static const std::string hint = controlHintLine();  // MENU: from the controls table
-            font_.draw(*batch_, hint, float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
-        }
-    }
-    if (profiler_) {
-        std::vector<std::string> lines;
-        const RenderStats& st = renderer_->stats();
-        lines.push_back(fmt("%.0f FPS · %d DRAW CALLS · %d DISPATCHES · %.2f MIO DREIECKE", fpsSmooth_, gpuStats.drawCalls, gpuStats.dispatches,
-                            double(gpuStats.triangles) / 1e6));
-        lines.push_back(fmt("TERRAIN %zu KNOTEN · VEGETATION %zu INSTANZEN / %zu ZELLEN · %zu DYN", st.terrainNodes, st.vegetationInstances,
-                            st.vegetationCells, st.dynamicInstances));
-        if (st.gaslight.visible > 0)  // GASLIGHT: cap hits drop the farthest lights
-            lines.push_back(fmt("GASLICHT %d SICHTBAR · %d VERWORFEN · %d CLUSTER VOLL", st.gaslight.visible, st.gaslight.dropped,
-                                st.gaslight.clusterOverflows));
-        lines.push_back(fmt("GPU GESAMT %.2f MS", renderer_->gpuTimers().totalMs()));
-        for (const auto& r : renderer_->gpuTimers().results()) lines.push_back(fmt("  GPU %-26s %6.2f MS", r.first.c_str(), r.second));
-        for (const auto& c : renderer_->cpuProfiler().sections()) lines.push_back(fmt("  CPU %-26s %6.2f MS", c.name.c_str(), c.smoothMs));
-        if (crowd_) {  // NPC
-            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-SIM", crowd_->simMs()));
-            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-ANIMATION", crowd_->drawMs()));
-        }
-        float mw = 0;
-        for (const auto& l : lines) mw = std::max(mw, font_.measure(l, s));
-        rect(8 * s, 8 * s, mw + 8 * s, float(lines.size()) * 9 * s + 6 * s, packColor(6, 8, 12, 190));
-        for (size_t i = 0; i < lines.size(); ++i) font_.draw(*batch_, lines[i], 12 * s, 11 * s + float(i) * 9 * s, s, packColor(220, 230, 220));
-    }
-    if (menu_.open()) drawPauseMenu(w, h);  // MENU: over everything, also with the HUD hidden (F1)
-    batch_->end();
-}
-
-void Game::drawInstanceHud(float s, int w, int h) {
-    const InstanceRun& run = sim_->run();
-    const Actor& p = sim_->player();
-    const UvRect full{0, 0, 1, 1};
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
-        rect(x - 1, y - 1, bw + 2, bh + 2, packColor(0, 0, 0, 160));
-        rect(x, y, bw, bh, back);
-        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
-    };
-    auto clock = [](float t) { return fmt("%02d:%02d", int(t) / 60, int(t) % 60); };
-    const uint32_t text = packColor(235, 228, 210), dim = packColor(170, 165, 150), gold = packColor(240, 190, 90);
-    const float cx = float(w) / 2;
-
-    if (!run.active) {
-        // waypoint to the portal
-        const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
-        const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
-        float sx, sy;
-        if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
-            rect(sx - 3 * s, sy - 3 * s, 6 * s, 6 * s, packColor(240, 175, 80, 220));  // brass lift beacon
-            font_.draw(*batch_, fmt("%s · %.0f M", dungeon_.name.c_str(), double(dist)), sx, sy - 12 * s, s, text, Align::Center, packColor(0, 0, 0, 160));
-        } else if (dist > 6) {
-            font_.draw(*batch_, fmt("%s · %.0f M (HINTER DIR)", dungeon_.name.c_str(), double(dist)), cx, 40 * s, s, dim, Align::Center,
-                       packColor(0, 0, 0, 160));
-        }
-        if (sim_->nearPortal())
-            font_.draw(*batch_, fmt("[E] LIFT IN DIE TIEFE · %s · SCHLUESSELSTUFE +%d", dungeon_.name.c_str(), run.keyLevel), cx, float(h) * 0.62f, s, gold,
-                       Align::Center, packColor(0, 0, 0, 180));
-        return;
-    }
-
-    // ---- tracker (top right)
-    const float tw = 150 * s, tx = float(w) - tw - 12 * s;
-    float ty = minimapLayout(s, w).bottom + 10 * s;  // MINIMAP: below the map
-    rect(tx - 6 * s, ty - 5 * s, tw + 12 * s, 70 * s, packColor(8, 10, 14, 170));
-    font_.draw(*batch_, fmt("%s +%d", dungeon_.name.c_str(), run.keyLevel - run.keyChange), tx, ty, s, gold);
-    ty += 11 * s;
-    const bool late = run.elapsed > run.timeLimit;
-    font_.draw(*batch_, clock(run.elapsed) + " / " + clock(run.timeLimit), tx, ty, s, late ? packColor(230, 80, 60) : text);
-    bar(tx, ty + 9 * s, tw, 2 * s, run.elapsed / run.timeLimit, late ? packColor(200, 60, 40) : packColor(225, 215, 195), packColor(20, 25, 35, 200));  // steam gauge
-    ty += 15 * s;
-    const float trash = std::min(1.0f, float(run.trash) / float(run.trashRequired));
-    font_.draw(*batch_, fmt("FEINDE %.0f %%", double(trash) * 100.0), tx, ty, s, trash >= 1 ? packColor(120, 220, 120) : text);
-    bar(tx, ty + 9 * s, tw, 2 * s, trash, packColor(200, 150, 70), packColor(30, 25, 15, 200));
-    ty += 15 * s;
-    font_.draw(*batch_, run.bossDead ? "DRUCKMEISTERIN BESIEGT" : run.sealed ? "DAMPFSCHOTT VERSCHLOSSEN" : "DAMPFSCHOTT OFFEN · KESSELHALLE", tx, ty, s,
-               run.bossDead ? packColor(120, 220, 120) : run.sealed ? dim : gold);
-    ty += 10 * s;
-    font_.draw(*batch_, fmt("TODE %d", run.deaths), tx, ty, s, dim);
-
-    // ---- boss bar
-    if (run.bossEngaged && !run.bossDead)
-        for (const Actor& a : sim_->actors()) {
-            if (a.id != run.bossId) continue;
-            const float bw = 240 * s;
-            font_.draw(*batch_, a.name, cx, 10 * s, s, packColor(255, 175, 90), Align::Center, packColor(0, 0, 0, 160));
-            bar(cx - bw / 2, 21 * s, bw, 5 * s, a.hp / a.maxHp, packColor(150, 30, 40), packColor(25, 8, 10, 220));
-            rect(cx - 0.5f * s, 20 * s, 1 * s, 7 * s, packColor(255, 255, 255, 140));  // phase 2 at 50 %
-            font_.draw(*batch_, a.phase == 2 ? "PHASE 2" : "", cx + bw / 2 + 6 * s, 20 * s, s, gold);
-        }
-
-    // ---- prompts and banners
-    if (run.wipeTimer >= 0) font_.draw(*batch_, "GRUPPE BESIEGT", cx, float(h) / 2 - 30 * s, s * 2, packColor(200, 40, 30), Align::Center);
-    if (run.completed) {
-        const std::string res = fmt("ABGESCHLOSSEN IN %s · %s", clock(run.elapsed).c_str(),
-                                    run.inTime ? fmt("SCHLUESSEL +%d", run.keyChange).c_str() : "ZEIT UEBERSCHRITTEN");
-        font_.draw(*batch_, res, cx, float(h) * 0.2f, s * 2, run.inTime ? gold : packColor(220, 120, 90), Align::Center, packColor(0, 0, 0, 180));
-        if (!run.loot.empty()) font_.draw(*batch_, "BEUTE: " + run.loot, cx, float(h) * 0.2f + 22 * s, s, text, Align::Center, packColor(0, 0, 0, 180));
-    }
-    if (sim_->nearChest())
-        font_.draw(*batch_, run.chestOpened ? "[E] LIFT NACH OBEN" : "[E] LOHNKISTE OEFFNEN", cx, float(h) * 0.62f, s, gold, Align::Center,
-                   packColor(0, 0, 0, 180));
-}
-
-void Game::drawPartyHud(float s, int w, int h) {
-    const UvRect full{0, 0, 1, 1};
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
-        rect(x - 1, y - 1, bw + 2, bh + 2, packColor(0, 0, 0, 160));
-        rect(x, y, bw, bh, back);
-        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
-    };
-    const uint32_t text = packColor(235, 228, 210), dim = packColor(150, 145, 135), gold = packColor(240, 190, 90);
-    auto roleColor = [](PartyRole r) {
-        return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
-    };
-    const Party& party = sim_->party();
-    const Actor& p = sim_->player();
-    const ClassDef& pc = classDef(p.cls);
-
-    // ---- skill bar (bottom centre): key, name, cooldown sweep + seconds; red flash on a refused key, bright when ready
-    {
-        const float slot = 26 * s, gap = 4 * s;
-        const float total = SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap;
-        const float x0 = float(w) / 2 - total / 2, y0 = float(h) - slot - 22 * s;
-        font_.draw(*batch_, fmt("%s · %s", pc.name, pc.roleName), float(w) / 2, y0 - 11 * s, s, gold, Align::Center, packColor(0, 0, 0, 160));
-        for (int k = 0; k < SKILL_SLOTS; ++k) {
-            const SkillDef& sk = pc.skills[size_t(k)];
-            const float x = x0 + float(k) * (slot + gap);
-            const float cd = p.cooldown[size_t(k)];
-            const bool ready = cd <= 0;
-            const float denied = skillDenied_[size_t(k)], flash = skillReadyFlash_[size_t(k)];
-            const uint32_t frame = denied > 0 ? packColor(230, 50, 35, 240) : flash > 0 ? packColor(255, 235, 170, 240) : packColor(0, 0, 0, 190);
-            const float fw = denied > 0 || flash > 0 ? 2 * s : 1;
-            rect(x - fw, y0 - fw, slot + 2 * fw, slot + 2 * fw, frame);
-            rect(x, y0, slot, slot, ready ? packColor(58, 50, 40, 230) : packColor(30, 30, 38, 230));
-            rect(x, y0, slot, 2 * s, roleColor(pc.role));
-            if (cd > 0) {  // the sweep: a dark shutter that lifts as the cooldown runs out
-                const float k01 = std::clamp(cd / sk.cooldown, 0.0f, 1.0f);
-                rect(x, y0 + slot * (1 - k01), slot, slot * k01, packColor(0, 0, 0, 170));
-                font_.draw(*batch_, fmt(cd >= 1 ? "%.0f" : "%.1f", double(cd)), x + slot / 2, y0 + slot / 2 - 3 * s, s, text, Align::Center);
-            }
-            font_.draw(*batch_, fmt("%d", k + 1), x + 2 * s, y0 + 3 * s, std::max(1.0f, s - 1), gold);
-            std::string nm = sk.name;
-            if (nm.size() > 7) nm.replace(6, std::string::npos, ".");
-            font_.draw(*batch_, nm, x + slot / 2, y0 + slot - 8 * s, std::max(1.0f, s - 1), ready ? text : packColor(150, 150, 170),
-                       Align::Center);
-        }
-    }
-
-    // ---- party frames (left): all five seats, the player first
-    float py = float(h) * 0.36f;
-    for (int i = 0; i < PARTY_SIZE; ++i) {
-        const PartySlot& ps = party.slots[size_t(i)];
-        if (ps.kind == PartySlot::Kind::Empty) continue;
-        const Actor* a = sim_->find(ps.actorId);
-        if (!a) continue;
-        const ClassDef& cd = classDef(a->cls);
-        rect(12 * s, py - 2 * s, 3 * s, 15 * s, roleColor(cd.role));
-        font_.draw(*batch_, fmt("%s · %s%s", a->name.c_str(), cd.name, ps.kind == PartySlot::Kind::Bot ? " · BOT" : ""), 18 * s, py, s,
-                   a->alive() ? text : dim);
-        bar(18 * s, py + 9 * s, 90 * s, 3 * s, a->hp / a->maxHp, a->alive() ? packColor(170, 40, 34) : packColor(60, 60, 60), packColor(30, 10, 10, 200));
-        if (a->fx.shield > 0) rect(18 * s, py + 8 * s, 90 * s * std::min(1.0f, a->fx.shield / a->maxHp), 1 * s, packColor(200, 220, 255));
-        py += 19 * s;
-    }
-
-    // ---- group panel (P)
-    if (!partyPanel_) return;
-    const float pw = 260 * s, ph = 150 * s, px = float(w) / 2 - pw / 2;
-    float y = float(h) * 0.25f;
-    rect(px, y, pw, ph, packColor(10, 12, 16, 220));
-    rect(px, y, pw, 2 * s, gold);
-    font_.draw(*batch_, fmt("GRUPPE %d / %d", party.members(), PARTY_SIZE), px + 8 * s, y + 6 * s, s, gold);
-    if (sim_->run().active)
-        font_.draw(*batch_, fmt("GEGNERSTAERKE X%.2f", double(sim_->run().scale)), px + pw - 8 * s, y + 6 * s, s, dim, Align::Right);
-    y += 20 * s;
-    for (int i = 0; i < PARTY_SIZE; ++i) {
-        const PartySlot& ps = party.slots[size_t(i)];
-        if (ps.kind == PartySlot::Kind::Empty) {
-            font_.draw(*batch_, fmt("%d  - FREI -", i + 1), px + 8 * s, y, s, dim);
-        } else {
-            const ClassDef& cd = classDef(ps.cls);
-            const Actor* a = sim_->find(ps.actorId);
-            rect(px + 8 * s, y - 1 * s, 3 * s, 9 * s, roleColor(cd.role));
-            font_.draw(*batch_, fmt("%d  %s", i + 1, a ? a->name.c_str() : "?"), px + 14 * s, y, s, text);
-            font_.draw(*batch_, fmt("%s · %s", cd.name, cd.roleName), px + 110 * s, y, s, text);
-            font_.draw(*batch_, ps.kind == PartySlot::Kind::Bot ? "BOT" : "SPIELER", px + pw - 8 * s, y, s,
-                       ps.kind == PartySlot::Kind::Bot ? dim : gold, Align::Right);
-        }
-        y += 12 * s;
-    }
-    y += 4 * s;
-    for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
-        font_.draw(*batch_, fmt("%d %s (%g s): %s", k + 1, pc.skills[size_t(k)].name, double(pc.skills[size_t(k)].cooldown), pc.skills[size_t(k)].hint), px + 8 * s, y, std::max(1.0f, s - 1), dim);
-        y += 8 * s;
-    }
-    font_.draw(*batch_, "[F] MIT BOTS AUFFUELLEN · [X] BOT ENTFERNEN · [P] SCHLIESSEN", float(w) / 2, float(h) * 0.25f + ph - 10 * s, s, gold, Align::Center);
-}
-
-// ---- MENU: pause menu (Escape). State machine: game/ui/pause_menu.*; key table: game/ui/controls.*
-namespace {
-/** The controls page's columns: groups up to Party on the left, the rest on the right. */
-int controlsColumn(ControlGroup g) { return g <= ControlGroup::Party ? 0 : 1; }
-/** Lines of a controls column: one per group heading plus one per listed binding (keyLabel set). */
-int controlsLines(int column) {
-    int n = 0;
-    for (int g = 0; g < int(ControlGroup::Count); ++g) {
-        if (controlsColumn(ControlGroup(g)) != column) continue;
-        ++n;
-        for (const ControlBinding& b : controlBindings()) n += b.group == ControlGroup(g) && b.keyLabel ? 1 : 0;
-    }
-    return n;
-}
-const char* menuTitle(MenuPage p) {
-    switch (p) {
-        case MenuPage::Main: return "PAUSE";
-        case MenuPage::Controls: return "STEUERUNG";
-        case MenuPage::SwapClass: return "KLASSE WECHSELN";
-        case MenuPage::Closed: break;
-    }
-    return "";
-}
-}  // namespace
-
-Game::MenuLayout Game::menuLayout(int w, int h) const {
-    MenuLayout L;
-    const float s = hudScale();
-    L.s = L.ts = s;
-    const float pad = 10 * s, title = 26 * s, gap = 4 * s, backH = 18 * s;
-    float pw = 200 * s, ph = 0;
-    const int n = menu_.entries();
-    switch (menu_.page()) {
-        case MenuPage::Main: ph = pad + title + float(n) * (18 * s + gap) - gap + pad; break;
-        case MenuPage::SwapClass: pw = 300 * s, ph = pad + title + float(int(ClassId::Count)) * (26 * s + gap) + 4 * s + backH + pad; break;
-        case MenuPage::Controls:
-            for (const float ts : {s, std::max(1.0f, s - 1)}) {  // smaller text when the window is too small
-                float kw = 0, aw = 0;
-                for (const ControlBinding& b : controlBindings()) {
-                    if (!b.keyLabel) continue;
-                    kw = std::max(kw, font_.measure(b.keyLabel, ts));
-                    aw = std::max(aw, font_.measure(b.action, ts));
-                }
-                for (int g = 0; g < int(ControlGroup::Count); ++g) aw = std::max(aw, font_.measure(controlGroupName(ControlGroup(g)), ts) - kw);
-                L.ts = ts, L.keyW = kw, L.colW = kw + 8 * ts + aw;
-                const float lines = float(std::max(controlsLines(0), controlsLines(1)));
-                pw = 2 * L.colW + 3 * pad;
-                ph = pad + title + lines * 10 * ts + 8 * s + backH + pad;
-                if (pw <= float(w) * 0.96f && ph <= float(h) * 0.92f) break;
-            }
-            break;
-        case MenuPage::Closed: return L;
-    }
-    L.panel = {std::floor((float(w) - pw) / 2), std::floor((float(h) - ph) / 2), pw, ph};
-    const MenuBox& P = L.panel;
-    float y = P.y + pad + title;
-    for (int i = 0; i < n && i < int(L.entry.size()); ++i) {
-        const bool back = i == menu_.backEntry();
-        if (back) {
-            const float bw = std::min(P.w - 2 * pad, 120 * s);
-            L.entry[size_t(i)] = {P.x + P.w / 2 - bw / 2, P.y + P.h - pad - backH, bw, backH};
-            continue;
-        }
-        const float eh = menu_.page() == MenuPage::SwapClass ? 26 * s : 18 * s;
-        L.entry[size_t(i)] = {P.x + pad, y, P.w - 2 * pad, eh};
-        y += eh + gap;
-    }
-    return L;
-}
-
+// ---- MENU: input (layout and drawing in game/hud.cpp)
 bool Game::updateMenu(Input& in) {
     const bool wasOpen = menu_.open();
     const ClassId current = sim_->player().cls;
@@ -1636,108 +1478,13 @@ bool Game::updateMenu(Input& in) {
 
 void Game::swapPlayerClass(ClassId c) {
     if (!sim_->swapPlayerClass(c)) return;
-    // the skill bar starts fresh: no "ready" flashes for cooldowns the swap cleared
-    skillDenied_.fill(0), skillReadyFlash_.fill(0), lastCooldown_.fill(0);
+    // the skill bar starts fresh: no "ready" flashes for charges the swap refilled
+    skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
     dodgeDenied_ = 0;
     opts_.playerClass = c;
     std::printf("Klasse gewechselt: %s\n", classDef(c).name);
 }
 
-void Game::drawPauseMenu(int w, int h) {
-    const MenuLayout L = menuLayout(w, h);
-    const float s = L.s;
-    const UvRect full{0, 0, 1, 1};
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    const uint32_t text = packColor(235, 228, 210), dim = packColor(160, 150, 132), gold = packColor(240, 190, 90);
-    const uint32_t brass = packColor(176, 128, 62), brassDark = packColor(78, 54, 28), rivet = packColor(228, 186, 112);
-    auto roleColor = [](PartyRole r) {
-        return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
-    };
-
-    rect(0, 0, float(w), float(h), packColor(4, 5, 8, 170));  // dim the world
-    const MenuBox& P = L.panel;
-    // brass-framed iron plate with rivets in the corners and a pipe under the title
-    rect(P.x - 4 * s, P.y - 4 * s, P.w + 8 * s, P.h + 8 * s, brassDark);
-    rect(P.x - 2 * s, P.y - 2 * s, P.w + 4 * s, P.h + 4 * s, brass);
-    rect(P.x, P.y, P.w, P.h, packColor(20, 17, 14, 245));
-    rect(P.x, P.y, P.w, 1 * s, packColor(60, 46, 30));
-    for (const float rx : {P.x + 3 * s, P.x + P.w - 6 * s})
-        for (const float ry : {P.y + 3 * s, P.y + P.h - 6 * s}) {
-            rect(rx, ry, 3 * s, 3 * s, rivet);
-            rect(rx + 2 * s, ry + 2 * s, 1 * s, 1 * s, brassDark);
-        }
-    const float pad = 10 * s, cx = P.x + P.w / 2;
-    const std::string title = menuTitle(menu_.page());
-    const float tscale = font_.measure(title, 2 * s) <= P.w - 2 * pad ? 2 * s : s;
-    font_.draw(*batch_, title, cx, P.y + pad, tscale, gold, Align::Center, packColor(0, 0, 0, 200));
-    rect(P.x + pad, P.y + pad + 19 * s, P.w - 2 * pad, 2 * s, brassDark);
-    rect(P.x + pad, P.y + pad + 19 * s, P.w - 2 * pad, 1 * s, brass);
-
-    auto entryFrame = [&](const MenuBox& b, bool sel) {
-        rect(b.x, b.y, b.w, b.h, sel ? packColor(74, 52, 26, 240) : packColor(34, 29, 24, 230));
-        rect(b.x, b.y + b.h - 1 * s, b.w, 1 * s, sel ? brass : packColor(52, 42, 32));
-        if (sel) {
-            rect(b.x, b.y, 3 * s, b.h, gold);
-            rect(b.x + b.w - 3 * s, b.y, 3 * s, b.h, gold);
-        }
-    };
-    const int cursor = menu_.cursor();
-    switch (menu_.page()) {
-        case MenuPage::Main:
-            for (int i = 0; i < int(MenuEntry::Count); ++i) {
-                const MenuBox& b = L.entry[size_t(i)];
-                entryFrame(b, i == cursor);
-                font_.draw(*batch_, PauseMenu::entryLabel(MenuEntry(i)), b.x + b.w / 2, b.y + b.h / 2 - 3.5f * s, s, i == cursor ? gold : text,
-                           Align::Center);
-            }
-            break;
-        case MenuPage::SwapClass: {
-            const ClassId current = sim_->player().cls;
-            for (int i = 0; i < int(ClassId::Count); ++i) {
-                const MenuBox& b = L.entry[size_t(i)];
-                const ClassDef& cd = classDef(ClassId(i));
-                entryFrame(b, i == cursor);
-                rect(b.x + 6 * s, b.y + 4 * s, 3 * s, b.h - 8 * s, roleColor(cd.role));
-                font_.draw(*batch_, fmt("%s · %s", cd.name, cd.roleName), b.x + 14 * s, b.y + 4 * s, s, i == cursor ? gold : text);
-                font_.draw(*batch_, PauseMenu::classWeapon(ClassId(i)), b.x + 14 * s, b.y + 15 * s, std::max(1.0f, s - 1), dim);
-                if (ClassId(i) == current) font_.draw(*batch_, "AKTIV", b.x + b.w - 8 * s, b.y + b.h / 2 - 3.5f * s, s, gold, Align::Right);
-            }
-            break;
-        }
-        case MenuPage::Controls: {
-            const float ts = L.ts;
-            for (int col = 0; col < 2; ++col) {
-                const float x = P.x + pad + float(col) * (L.colW + pad);
-                float y = P.y + pad + 26 * s;
-                for (int g = 0; g < int(ControlGroup::Count); ++g) {
-                    if (controlsColumn(ControlGroup(g)) != col) continue;
-                    font_.draw(*batch_, controlGroupName(ControlGroup(g)), x, y, ts, gold);
-                    rect(x, y + 8 * ts, L.colW, std::max(1.0f, ts / 2), brassDark);
-                    y += 10 * ts;
-                    for (const ControlBinding& b : controlBindings()) {
-                        if (b.group != ControlGroup(g) || !b.keyLabel) continue;
-                        font_.draw(*batch_, b.keyLabel, x, y, ts, rivet);
-                        font_.draw(*batch_, b.action, x + L.keyW + 8 * ts, y, ts, text);
-                        y += 10 * ts;
-                    }
-                }
-            }
-            break;
-        }
-        case MenuPage::Closed: break;
-    }
-    if (const int back = menu_.backEntry(); back >= 0) {
-        const MenuBox& b = L.entry[size_t(back)];
-        entryFrame(b, cursor == back);
-        font_.draw(*batch_, "ZURUECK", b.x + b.w / 2, b.y + b.h / 2 - 3.5f * s, s, cursor == back ? gold : text, Align::Center);
-    }
-    // key help under the plate (labels from the controls table)
-    font_.draw(*batch_,
-               fmt("%s WAEHLEN · %s BESTAETIGEN · %s %s", controlBinding(Control::MenuUp).keyLabel, controlBinding(Control::MenuConfirm).keyLabel,
-                   controlBinding(Control::Menu).keyLabel, menu_.page() == MenuPage::Main ? "SCHLIESSEN" : "ZURUECK"),
-               cx, std::min(float(h) - 10 * s, P.y + P.h + 9 * s), std::max(1.0f, s - 1), packColor(230, 225, 210, 220), Align::Center,
-               packColor(0, 0, 0, 200));
-}
 // ---- /MENU
 
 std::string Game::profileReport() const {
@@ -1755,7 +1502,7 @@ std::string Game::profileReport() const {
     const RenderStats& st = renderer_->stats();
     r += fmt("Draw Calls %d, Dispatches %d, Dreiecke %.2f Mio, Terrain-Knoten %zu, Vegetation %zu Instanzen\n", gpuStats.drawCalls,
              gpuStats.dispatches, double(gpuStats.triangles) / 1e6, st.terrainNodes, st.vegetationInstances);
-    if (st.gaslight.visible > 0)  // GASLIGHT
+    if (st.gaslight.visible > 0)
         r += fmt("Gaslicht: %d sichtbar, %d verworfen, %d Cluster voll\n", st.gaslight.visible, st.gaslight.dropped,
                  st.gaslight.clusterOverflows);
     return r;

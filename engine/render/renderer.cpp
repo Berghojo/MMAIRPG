@@ -7,7 +7,7 @@
 #include <cstring>
 
 #include "engine/render/shaders_mesh.hpp"
-#include "engine/render/shaders_city.hpp"  // CITY
+#include "engine/render/shaders_city.hpp"
 #include "engine/render/shaders_post.hpp"
 
 namespace mm {
@@ -27,9 +27,7 @@ GpuTexture makeTarget(int w, int h, gl::GLenum fmt, gl::GLenum filter = gl::LINE
     d.magFilter = filter;
     return GpuTexture(d);
 }
-}  // namespace
 
-namespace {
 // Ground telegraphs: one quad per marker, shape and fill evaluated per pixel, drawn additively.
 const std::string MARKER_VS = glsl::HEADER + R"(
 uniform vec4 u_m0;  // centre xyz, extent
@@ -76,7 +74,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     vegetation_ = std::make_unique<VegetationSystem>(jobs, hf, meshes, std::move(vegTypes), std::move(rules));
     grass_ = std::make_unique<GrassSystem>();
     atmosphere_ = std::make_unique<Atmosphere>();
-    gaslight_ = std::make_unique<Gaslight>();  // GASLIGHT
+    gaslight_ = std::make_unique<Gaslight>();
     ring_ = std::make_unique<RingBuffer>(8u << 20, 3);
 
     createShadowMap(settings.shadowSize);
@@ -171,11 +169,6 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     exposure_.upload(0, 0, gl::RED, gl::FLOAT, &unset);
 }
 
-size_t Renderer::materialBytes() const {
-    return terrain_->materials().bytes + vegMaterials_.bytes + charMaterials_.bytes + cityMaterials_.bytes;
-}
-
-// CITY: static props of the steam city
 void Renderer::setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials) {
     city_ = std::make_unique<StaticProps>(meshes_, std::move(types), instances);
     cityMaterials_ = std::move(materials);
@@ -220,7 +213,7 @@ void Renderer::createTargets(int w, int h) {
     resolved_ = makeTarget(w, h, gl::RGBA16F);
     sceneCopy_ = makeTarget(w, h, gl::RGBA16F);
     lum_ = makeTarget(LUM_SIZE, LUM_SIZE, gl::R16F, gl::LINEAR, 9);
-    ldr_ = makeTarget(w, h, gl::RGBA16F);  // GASLIGHT: quantised to 8 bit (dithered) only at output resolution
+    ldr_ = makeTarget(w, h, gl::RGBA16F);  // quantised to 8 bit (dithered) only at output resolution
     bloom_.clear();
     bloomFbo_.clear();
     for (int i = 0; i < BLOOM_LEVELS; ++i) {
@@ -326,247 +319,252 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     gpuStats.reset();
     timers_.beginFrame();
     ++frame_;
+    applySettings();
+    FrameState f;
+    f.outW = outW, f.outH = outH, f.dt = dt;
     // everything up to the final pass runs at the internal resolution
     const float scale = std::clamp(settings.renderScale, 0.25f, 1.0f);
-    const int w = std::max(16, int(std::lround(float(outW) * scale))), h = std::max(16, int(std::lround(float(outH) * scale)));
-    if (settings.shadowSize != shadowSize_) createShadowMap(settings.shadowSize);
-    grass_->radius = settings.grassRadius;
-    grass_->nearRadius = settings.grassNearRadius;
-    grass_->cell = settings.grassCell;
-    terrain_->detail = settings.terrainDetail;
-    terrain_->parallaxRange = settings.terrainParallax;  // HIRES
-    vegetation_->lodScale = settings.vegetationLod;
-    vegetation_->distanceScale = settings.vegetationDistance;
-    vegetation_->shadowLod1 = settings.vegetationShadowLod1;
-    if (w != width_ || h != height_) {
-        createTargets(w, h);
+    f.w = std::max(16, int(std::lround(float(outW) * scale)));
+    f.h = std::max(16, int(std::lround(float(outH) * scale)));
+    if (f.w != width_ || f.h != height_) {
+        createTargets(f.w, f.h);
         forceCascades_ = true;
     }
     ring_->beginFrame();
-    cam.update(w, h);
-
-    const bool day = env.sunDir.y > -0.02f;
-    Vec3 lightDir = env.sunDir;
-    Vec3 lightColor = Atmosphere::sunRadiance(env.sunDir);
-    float night = 0;
-    if (!day) {  // moonlight from the opposite side of the sky
-        lightDir = normalize(Vec3{-env.sunDir.x, std::max(-env.sunDir.y, 0.25f), -env.sunDir.z});
-        night = std::clamp(-env.sunDir.y * 6.0f, 0.0f, 1.0f);
-        lightColor = Vec3{0.13f, 0.17f, 0.27f} * night;
-    }
-
-    // ---------------------------------------------------------------- CPU work
-    float camAlt;
+    cam.update(f.w, f.h);
     {
         CpuScope s(cpu_, "terrain select");
-        camAlt = std::max(cam.eye.y - hf_.height(cam.eye.x, cam.eye.z, 6), 1.0f);
-        terrain_->select(cam, camAlt);
+        f.camAlt = std::max(cam.eye.y - hf_.height(cam.eye.x, cam.eye.z, 6), 1.0f);
+        terrain_->select(cam, f.camAlt);
     }
     {
         CpuScope s(cpu_, "vegetation stream");
         if (settings.vegetation) vegetation_->update(cam.eye, frame_ == 1 ? 0 : 6);
     }
+    uploadFrameUniforms(cam, env, f);
+    prepareDynamic(dynamic);
+
+    runCompute(cam, env, f);
+    renderShadows(f);
+    shadowMap_.bind(6);
+    if (gaslight_->steamActive()) {  // needs shadows + sky
+        GpuScope g(timers_, "Dampf (Compute)");
+        gaslight_->simulateSteam(dt);
+    }
+    renderScene(f);
+    renderLighting(cam, f);
+    renderForward(particles, f);
+    renderPost(f);
+    gl::BindVertexArray(0);
+    gl::DepthMask(gl::TRUE_);
+    ring_->endFrame();
+
+    stats_.terrainNodes = terrain_->nodeCount();
+    stats_.vegetationInstances = vegetation_->instanceCount();
+    stats_.vegetationCells = vegetation_->cellCount();
+    cpu_.endFrame();
+}
+
+void Renderer::applySettings() {
+    if (settings.shadowSize != shadowSize_) createShadowMap(settings.shadowSize);
+    grass_->radius = settings.grassRadius;
+    grass_->nearRadius = settings.grassNearRadius;
+    grass_->cell = settings.grassCell;
+    terrain_->detail = settings.terrainDetail;
+    terrain_->parallaxRange = settings.terrainParallax;
+    vegetation_->lodScale = settings.vegetationLod;
+    vegetation_->distanceScale = settings.vegetationDistance;
+    vegetation_->shadowLod1 = settings.vegetationShadowLod1;
+}
+
+void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f) {
+    const bool day = env.sunDir.y > -0.02f;
+    Vec3 lightDir = env.sunDir;
+    Vec3 lightColor = Atmosphere::sunRadiance(env.sunDir);
+    if (!day) {  // moonlight from the opposite side of the sky
+        lightDir = normalize(Vec3{-env.sunDir.x, std::max(-env.sunDir.y, 0.25f), -env.sunDir.z});
+        f.night = std::clamp(-env.sunDir.y * 6.0f, 0.0f, 1.0f);
+        lightColor = Vec3{0.13f, 0.17f, 0.27f} * f.night;
+    }
     computeCascades(cam, lightDir);
+    // double: a float accumulator loses the frame step after hours (ULP 8 ms at 18 h) and the wind stutters
+    time_ += double(f.dt);
+    f.time = float(std::fmod(time_, 3600.0));
+
+    gaslight_->configure(settings.gaslight, env.haze);
+    f.gasLights = gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
+    f.gasHaze = f.gasLights && gaslight_->hazeActive();
+    f.city = city_ && settings.city;
 
     FrameUbo ubo{};
     ubo.view = cam.view;
     ubo.proj = cam.proj;
     ubo.viewProj = cam.viewProj;
     ubo.invViewProj = cam.invViewProj;
-    ubo.camPos = v4(cam.eye, 0);
-    // double: a float accumulator loses the frame step after hours (ULP 8 ms at 18 h) and the wind stutters
-    static double time = 0;
-    time += double(dt);
-    ubo.camPos.w = float(std::fmod(time, 3600.0));
+    ubo.camPos = v4(cam.eye, f.time);
     ubo.sunDir = v4(lightDir, day ? 1.f : 0.f);
     ubo.sunColor = v4(lightColor, 0);
     const float skyScale = 1.0f;
-    ubo.fog = {0.0011f, 0.0095f, 0.35f, skyScale};
-    ubo.viewport = {float(w), float(h), 1.0f / float(w), 1.0f / float(h)};
+    ubo.fog = {0.0011f * env.fogDensity, 0.0095f, 0.35f, skyScale};
+    ubo.viewport = {float(f.w), float(f.h), 1.0f / float(f.w), 1.0f / float(f.h)};
     ubo.wind = {env.windDir.x, env.windDir.y, env.windStrength, 0};
     const Vec2 so = hf_.seedOffset();
     ubo.seed = {so.x, so.y, Heightfield::SEA_LEVEL, env.cloudCoverage};
     for (int i = 0; i < CASCADES; ++i) ubo.shadowMat[i] = cascadeMat_[size_t(i)];
     ubo.cascadeSplits = {cascadeEnd_[0], cascadeEnd_[1], cascadeEnd_[2], settings.shadows ? cascadeEnd_[3] : -1.0f};
     ubo.cascadeTexel = {cascadeTexel_[0], cascadeTexel_[1], cascadeTexel_[2], cascadeTexel_[3]};
-    ubo.misc = {skyScale, night, float(frame_ % 1024), cam.zNear};
+    ubo.misc = {skyScale, f.night, float(frame_ % 1024), cam.zNear};
     ubo.focus = v4(focus, 0);
-    // ---- GASLIGHT: cluster grid, haze and weather of this frame
-    gaslight_->configure(settings.gaslight, env.haze);
-    const bool gasLights = gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
-    const bool gasHaze = gasLights && gaslight_->hazeActive();
-    {
-        const ClusterGrid& cg = gaslight_->grid();
-        ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), gasLights ? float(gaslight_->stride()) : 0.0f};
-        ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
-        ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), 0};
-        ubo.fogTint = v4(env.fogTint, 0);
-        ubo.fog.x *= env.fogDensity;
-    }
-    // ---- GASLIGHT end
-    const size_t uboOff = ring_->push(&ubo, sizeof(ubo));
-    gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(uboOff), sizeof(FrameUbo));
-    {  // CITY: flat district ground, read by Heightfield::glsl() (terrain, grass, water, resolve)
-        const Heightfield::Plateau& pl = hf_.plateau;
-        const float plateau[8] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0};
-        gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
-                            sizeof(plateau));
-    }
+    const ClusterGrid& cg = gaslight_->grid();
+    ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), f.gasLights ? float(gaslight_->stride()) : 0.0f};
+    ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), f.gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
+    ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), 0};
+    ubo.fogTint = v4(env.fogTint, settings.conceptLook ? 1.0f : 0.0f);  // w: concept look flag
+    gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(FrameUbo));
 
-    // dynamic instances grouped by mesh
-    struct DynGpu {
-        Mat4 m;
-        Vec4 albedoRough, material, skin, lips, surface;
-    };
-    std::vector<const DynamicInstance*> sorted;
-    for (const DynamicInstance& d : dynamic) sorted.push_back(&d);
+    // flat city district, read by Heightfield::glsl() (terrain, grass, water, resolve)
+    const Heightfield::Plateau& pl = hf_.plateau;
+    const float plateau[8] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0};
+    gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
+                        sizeof(plateau));
+}
+
+void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
+    dynSorted_.clear();
+    for (const DynamicInstance& d : dynamic) dynSorted_.push_back(&d);
     // hair (material 12) last: shadows and the blended fringe draw it as a range of its own
-    std::sort(sorted.begin(), sorted.end(), [](auto a, auto b) {
+    std::sort(dynSorted_.begin(), dynSorted_.end(), [](auto a, auto b) {
         return std::pair(a->material == 12, a->mesh.firstIndex) < std::pair(b->material == 12, b->mesh.firstIndex);
     });
-    std::vector<DynGpu> dynData;
-    for (const DynamicInstance* d : sorted) {
-        // skin detail: layer, brow opacity, brow colour packed as 3x8 bit sqrt(linear) (exact in a float)
+    auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
+    dynData_.clear();
+    for (const DynamicInstance* d : dynSorted_) {
         const bool detail = d->detailLayer >= 0 && d->detailLayer < (d->material == 12 ? hairLayers_ : skinLayers_);
-        auto q = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
-        const uint32_t brow = q(d->browColour.x) | q(d->browColour.y) << 8 | q(d->browColour.z) << 16;
-        // surface relief: layer (< 0 none), scale, strength, 1 if the body relief map has this detail layer
+        // brow colour as 3x8 bit sqrt(linear): exact in a float
+        const uint32_t brow = sqrt8(d->browColour.x) | sqrt8(d->browColour.y) << 8 | sqrt8(d->browColour.z) << 16;
         const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
         const bool bodyRelief = detail && d->material != 12 && d->detailLayer < skinNormalLayers_;
-        dynData.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
-                           {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
-                           v4(d->lipColour, d->lips),
-                           {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+        dynData_.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
+                            {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
+                            v4(d->lipColour, d->lips),
+                            {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+        if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
+            float pc[DynamicInstance::PIECES];
+            for (int k = 0; k < DynamicInstance::PIECES; ++k) {
+                const Vec3 c = d->pieceColours[size_t(k)];
+                pc[k] = d->pieceMask >> k & 1 ? float((sqrt8(c.x) | sqrt8(c.y) << 8 | sqrt8(c.z) << 16) + 1) : 0.0f;
+            }
+            DynGpu& g = dynData_.back();
+            g.lips = {pc[0], pc[1], pc[2], pc[3]};
+            g.skin.z = pc[4], g.skin.w = pc[5];
+            g.surface.w = -1;  // flag: the attributes hold piece colours (body relief, the other use of w, needs a detail layer)
+        }
     }
-    stats_.dynamicInstances = dynData.size();
-    // one indirect command per distinct mesh -> every pass draws all dynamic meshes with ONE call
-    struct DrawCmd {
-        uint32_t count, instanceCount, firstIndex;
-        int32_t baseVertex;
-        uint32_t baseInstance;
-    };
-    std::vector<DrawCmd> dynCmds;
-    int64_t dynTris = 0, hairTris = 0;
-    size_t hairCmd = 0;  // first command of the hair range
-    for (size_t i = 0; i < sorted.size();) {
+    stats_.dynamicInstances = dynData_.size();
+    // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
+    dynCmds_.clear();
+    dynTris_ = hairTris_ = 0;
+    hairCmd_ = 0;
+    for (size_t i = 0; i < dynSorted_.size();) {
+        const bool hair = dynSorted_[i]->material == 12;
+        const MeshHandle& m = dynSorted_[i]->mesh;
         size_t j = i;
-        const bool hair = sorted[i]->material == 12;
-        while (j < sorted.size() && sorted[j]->mesh.firstIndex == sorted[i]->mesh.firstIndex && (sorted[j]->material == 12) == hair) ++j;
-        const MeshHandle& m = sorted[i]->mesh;
-        if (!hair) hairCmd = dynCmds.size() + 1;
-        dynCmds.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
-        (hair ? hairTris : dynTris) += int64_t(m.indexCount / 3) * int64_t(j - i);
+        while (j < dynSorted_.size() && dynSorted_[j]->mesh.firstIndex == m.firstIndex && (dynSorted_[j]->material == 12) == hair) ++j;
+        if (!hair) hairCmd_ = dynCmds_.size() + 1;
+        dynCmds_.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
+        (hair ? hairTris_ : dynTris_) += int64_t(m.indexCount / 3) * int64_t(j - i);
         i = j;
     }
-    size_t dynCmdOffset = 0;
-    if (!dynData.empty()) {
-        gl::VertexArrayVertexBuffer(dynVao_, 1, ring_->id(), gl::GLintptr(ring_->push(dynData)), sizeof(DynGpu));
-        dynCmdOffset = ring_->push(dynCmds);
+    if (!dynData_.empty()) {
+        gl::VertexArrayVertexBuffer(dynVao_, 1, ring_->id(), gl::GLintptr(ring_->push(dynData_)), sizeof(DynGpu));
+        dynCmdOffset_ = ring_->push(dynCmds_);
     }
-    // bone palette for skinned instances (binding 4 is reserved for it; compute passes use 0..3)
+    // bone palette (binding 4 is reserved for it; compute passes use 0..3)
     if (bones.empty()) bones.push_back(Mat4{});
     const size_t bonesBytes = bones.size() * sizeof(Mat4);
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 4, ring_->id(), gl::GLintptr(ring_->push(bones.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
-    // commands [first, last) of the dynamic meshes; [0, hairCmd) is everything but the hair
-    auto drawDynamic = [&](Shader& s, size_t first, size_t last, int64_t tris) {
-        if (first >= last) return;
-        s.use();
-        gl::BindVertexArray(dynVao_);
-        gl::BindBuffer(gl::DRAW_INDIRECT_BUFFER, ring_->id());
-        gl::MultiDrawElementsIndirect(gl::TRIANGLES, gl::UNSIGNED_INT, reinterpret_cast<const void*>(dynCmdOffset + first * sizeof(DrawCmd)),
-                                      gl::GLsizei(last - first), sizeof(DrawCmd));
-        gl::BindBuffer(gl::DRAW_INDIRECT_BUFFER, 0);
-        gpuStats.drawCalls++;
-        gpuStats.triangles += tris;
-    };
+}
 
-    // ---------------------------------------------------------------- GPU
+void Renderer::drawDynamic(size_t first, size_t last, int64_t tris) {
+    if (first < last) multiDrawIndirect(dynVao_, ring_->id(), dynCmdOffset_ + first * sizeof(DrawElementsCmd), int(last - first), tris);
+}
+
+void Renderer::runCompute(const Camera& cam, const Environment& env, const FrameState& f) {
     {
         GpuScope g(timers_, "Atmosphaere");
         stats_.skyUpdated = atmosphere_->update(env.sunDir);
     }
     atmosphere_->lut().bind(7);
-    gaslight_->bindEmpty();  // GASLIGHT: SSBO 7/8 + haze unit 15 always valid
-    if (gasLights) {
+    gaslight_->bindEmpty();  // SSBO 7/8 + haze unit 15 always valid
+    if (f.gasLights) {
         GpuScope g(timers_, "Gaslicht (Compute)");
         gaslight_->buildClusters(*ring_, cam.frustum, dynamicLights, env.lampLevel);
     }
-    stats_.gaslight = gasLights ? gaslight_->stats() : GaslightStats{};
+    stats_.gaslight = f.gasLights ? gaslight_->stats() : GaslightStats{};
+    // camera + every cascade; city props get no distance cap (tall far casters reach into near cascades
+    // at a low sun), vegetation stops a little past each cascade
+    static_assert(1 + CASCADES == CullViews::MAX);
+    CullViews views;
+    views.count = CullViews::MAX;
+    views.frustum[0] = cam.frustum;
+    for (float& d : views.maxDist) d = 1e9f;
+    for (int i = 0; i < CASCADES; ++i) views.frustum[i + 1] = cascadeFrustum_[size_t(i)];
+    if (f.city) {
+        GpuScope g(timers_, "Stadt (Compute)");
+        city_->cull(views, cam.eye);
+    }
     if (settings.vegetation) {
         GpuScope g(timers_, "Culling (Compute)");
-        Frustum views[1 + CASCADES];
-        float maxd[1 + CASCADES];
-        views[0] = cam.frustum;
-        maxd[0] = 1e9f;
-        for (int i = 0; i < CASCADES; ++i) {
-            views[i + 1] = cascadeFrustum_[size_t(i)];
-            maxd[i + 1] = cascadeEnd_[size_t(i)] + 30.0f;
-        }
-        vegetation_->cull(views, maxd, 1 + CASCADES, cam.eye);
-    }
-    const bool drawCity = city_ && settings.city;
-    if (drawCity) {  // CITY
-        GpuScope g(timers_, "Stadt (Compute)");
-        Frustum views[1 + CASCADES];
-        float maxd[1 + CASCADES];
-        views[0] = cam.frustum;
-        maxd[0] = 1e9f;
-        for (int i = 0; i < CASCADES; ++i) {  // no distance cap: tall far casters reach into near cascades at a low sun
-            views[i + 1] = cascadeFrustum_[size_t(i)];
-            maxd[i + 1] = 1e9f;
-        }
-        city_->cull(views, maxd, 1 + CASCADES, cam.eye);
+        for (int i = 0; i < CASCADES; ++i) views.maxDist[i + 1] = cascadeEnd_[size_t(i)] + 30.0f;
+        vegetation_->cull(views, cam.eye);
     }
     if (settings.grass) {
         GpuScope g(timers_, "Gras (Compute)");
         grass_->generate(cam);
     }
+}
 
-    // ---- 1. shadow cascades
+void Renderer::renderShadows(const FrameState& f) {
     gl::Enable(gl::DEPTH_TEST);
     gl::DepthMask(gl::TRUE_);
     setBlend(BlendMode::None);
-    if (settings.shadows) {
-        GpuScope g(timers_, "Schatten");
-        gl::Enable(gl::DEPTH_CLAMP);  // casters behind the near plane are pancaked
-        gl::Enable(gl::POLYGON_OFFSET_FILL);
-        gl::PolygonOffset(1.5f, 2.0f);
-        gl::Disable(gl::CULL_FACE);
-        gl::DepthFunc(gl::LESS);
-        vegMaterials_.albedo.bind(3);
-        if (hairLayers_ > 0) hair_.bind(10);
-        for (int i = 0; i < CASCADES; ++i) {
-            if (!(stats_.cascadesUpdated & (1 << i))) continue;
-            shadowFbo_[size_t(i)]->bind(shadowSize_, shadowSize_);
-            shadowFbo_[size_t(i)]->clearDepth(1.0f);
-            const float* lm = cascadeMat_[size_t(i)].data();
-            terrain_->drawShadow(*ring_, cascadeFrustum_[size_t(i)], cascadeMat_[size_t(i)], camAlt);
-            if (settings.vegetation && i < settings.vegetationShadowCascades) {
-                vegShadow_->use().setMat4("u_lightViewProj", lm);
-                vegetation_->draw(i + 1);
-            }
-            if (drawCity) {  // CITY
-                cityShadow_->use().setMat4("u_lightViewProj", lm);
-                city_->draw(i + 1);
-            }
-            dynShadow_->use().setMat4("u_lightViewProj", lm);
-            drawDynamic(*dynShadow_, 0, hairCmd, dynTris);  // depth only
-            dynShadowHair_->use().setMat4("u_lightViewProj", lm);
-            drawDynamic(*dynShadowHair_, hairCmd, dynCmds.size(), hairTris);  // strands cut out
+    if (!settings.shadows) return;
+    GpuScope g(timers_, "Schatten");
+    gl::Enable(gl::DEPTH_CLAMP);  // casters behind the near plane are pancaked
+    gl::Enable(gl::POLYGON_OFFSET_FILL);
+    gl::PolygonOffset(1.5f, 2.0f);
+    gl::Disable(gl::CULL_FACE);
+    gl::DepthFunc(gl::LESS);
+    vegMaterials_.albedo.bind(3);
+    if (hairLayers_ > 0) hair_.bind(10);
+    for (int i = 0; i < CASCADES; ++i) {
+        if (!(stats_.cascadesUpdated & (1 << i))) continue;
+        shadowFbo_[size_t(i)]->bind(shadowSize_, shadowSize_);
+        shadowFbo_[size_t(i)]->clearDepth(1.0f);
+        const float* lm = cascadeMat_[size_t(i)].data();
+        terrain_->drawShadow(*ring_, cascadeFrustum_[size_t(i)], cascadeMat_[size_t(i)], f.camAlt);
+        if (settings.vegetation && i < settings.vegetationShadowCascades) {
+            vegShadow_->use().setMat4("u_lightViewProj", lm);
+            vegetation_->draw(i + 1);
         }
-        gl::Disable(gl::POLYGON_OFFSET_FILL);
-        gl::Disable(gl::DEPTH_CLAMP);
+        if (f.city) {
+            cityShadow_->use().setMat4("u_lightViewProj", lm);
+            city_->draw(i + 1);
+        }
+        dynShadow_->use().setMat4("u_lightViewProj", lm);
+        drawDynamic(0, hairCmd_, dynTris_);
+        dynShadowHair_->use().setMat4("u_lightViewProj", lm);  // strands cut out
+        drawDynamic(hairCmd_, dynCmds_.size(), hairTris_);
     }
-    shadowMap_.bind(6);
-    if (gaslight_->steamActive()) {  // GASLIGHT: steam pool (needs shadows + sky)
-        GpuScope g(timers_, "Dampf (Compute)");
-        gaslight_->simulateSteam(dt);
-    }
+    gl::Disable(gl::POLYGON_OFFSET_FILL);
+    gl::Disable(gl::DEPTH_CLAMP);
+}
 
-    // ---- 2. main pass (MRT: direct light, ambient light)
+// MRT: direct light, ambient light
+void Renderer::renderScene(const FrameState& f) {
     {
         GpuScope g(timers_, "Szene");
-        mainFbo_->bind(w, h);
+        mainFbo_->bind(f.w, f.h);
         mainFbo_->clearColor(0, 0, 0, 0, 0);
         mainFbo_->clearColor(1, 0, 0, 0, 0);
         mainFbo_->clearDepth(0.0f);
@@ -588,47 +586,52 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
             charMaterials_.aux.bind(14);
         }
         if (hairLayers_ > 0) hair_.bind(10);
-        // opaque characters and ruins first: early depth rejection then skips the terrain, grass and
-        // foliage they cover (a dungeon platform hides a lot of expensively shaded ground)
-        drawDynamic(*dynMain_, 0, dynCmds.size(), dynTris + hairTris);
-        if (drawCity) {  // CITY: buildings occlude most of the terrain and grass in the district
+        // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
+        // shaded terrain, grass and foliage they cover
+        dynMain_->use();
+        drawDynamic(0, dynCmds_.size(), dynTris_ + hairTris_);
+        if (f.city) {
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
             cityMaterials_.aux.bind(18);
             cityMain_->use();
             city_->draw(0);
         }
-        terrain_->drawMain(*ring_, camAlt);
+        terrain_->drawMain(*ring_, f.camAlt);
         gl::Disable(gl::CULL_FACE);
         if (settings.vegetation) {
             vegMain_->use();
             vegetation_->draw(0);
         }
         if (settings.grass) grass_->draw();
-        if (hairCmd < dynCmds.size()) {  // soft hair ends over the finished opaque scene (no depth writes)
+        if (hairCmd_ < dynCmds_.size()) {  // soft hair ends over the finished opaque scene (no depth writes)
             gl::Enable(gl::BLEND);
             gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ZERO, gl::ONE);
             gl::DepthMask(gl::FALSE_);
             gl::Enable(gl::CULL_FACE);
-            drawDynamic(*dynHairFringe_, hairCmd, dynCmds.size(), hairTris);
+            dynHairFringe_->use();
+            drawDynamic(hairCmd_, dynCmds_.size(), hairTris_);
             gl::Disable(gl::CULL_FACE);
             gl::DepthMask(gl::TRUE_);
             gl::Disable(gl::BLEND);
         }
     }
-    gl::BlitNamedFramebuffer(mainFbo_->id(), depthCopyFbo_->id(), 0, 0, w, h, 0, 0, w, h, gl::DEPTH_BUFFER_BIT, gl::NEAREST);
+    gl::BlitNamedFramebuffer(mainFbo_->id(), depthCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::DEPTH_BUFFER_BIT, gl::NEAREST);
     gl::Disable(gl::DEPTH_TEST);
     gl::DepthMask(gl::FALSE_);
     depthCopy_.bind(3);
+}
 
-    // ---- 3. SSAO (half resolution) + depth-aware blur
+// SSAO (half resolution, depth-aware blur), lamp haze, then resolve: sky, clouds, aerial perspective, ambient * AO
+void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
     {
         GpuScope g(timers_, "SSAO");
+        const int hw = std::max(1, f.w / 2), hh = std::max(1, f.h / 2);
         if (settings.ssao) {
-            aoFbo_->bind(std::max(1, w / 2), std::max(1, h / 2));
+            aoFbo_->bind(hw, hh);
             ssao_->use();
             drawFullscreen();
-            aoBlurFbo_->bind(std::max(1, w / 2), std::max(1, h / 2));
+            aoBlurFbo_->bind(hw, hh);
             ao_.bind(0);
             aoBlur_s_->use().setFloat("u_near", cam.zNear);
             drawFullscreen();
@@ -636,28 +639,25 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
             aoBlurFbo_->clearColor(0, 1, 1, 1, 1);
         }
     }
-
-    if (gasHaze) {  // GASLIGHT: lamp haze volume
+    if (f.gasHaze) {
         GpuScope g(timers_, "Gaslicht-Dunst");
         gaslight_->buildHaze();
     }
+    GpuScope g(timers_, "Resolve/Himmel");
+    resolveFbo_->bind(f.w, f.h);
+    direct_.bind(0);
+    ambient_.bind(1);
+    aoBlur_.bind(2);
+    resolve_->use();
+    drawFullscreen();
+}
 
-    // ---- 4. resolve: sky, clouds, aerial perspective, ambient * AO
-    {
-        GpuScope g(timers_, "Resolve/Himmel");
-        resolveFbo_->bind(w, h);
-        direct_.bind(0);
-        ambient_.bind(1);
-        aoBlur_.bind(2);
-        resolve_->use();
-        drawFullscreen();
-    }
-
-    // ---- 5. water + particles (forward, over the resolved image)
+// water, telegraphs, particles and steam over the resolved image
+void Renderer::renderForward(const std::vector<Particle>& particles, const FrameState& f) {
     {
         GpuScope g(timers_, "Wasser/Partikel");
-        gl::BlitNamedFramebuffer(resolveFbo_->id(), sceneCopyFbo_->id(), 0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST);
-        resolveFbo_->bind(w, h);
+        gl::BlitNamedFramebuffer(resolveFbo_->id(), sceneCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::COLOR_BUFFER_BIT, gl::NEAREST);
+        resolveFbo_->bind(f.w, f.h);
         gl::Enable(gl::DEPTH_TEST);
         gl::DepthFunc(gl::GREATER);
         sceneCopy_.bind(4);
@@ -666,9 +666,9 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         gl::BindVertexArray(waterVao_);
         gl::DrawElements(gl::TRIANGLES, waterIndices_, gl::UNSIGNED_INT, nullptr);
         gpuStats.drawCalls++;
+        gl::Enable(gl::BLEND);
+        gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
         if (!markers.empty()) {
-            gl::Enable(gl::BLEND);
-            gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
             gl::DepthMask(gl::FALSE_);
             marker_->use();
             gl::BindVertexArray(emptyVao_);
@@ -681,13 +681,11 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
             }
         }
         if (!particles.empty()) {
-            std::vector<float> pd;
-            pd.reserve(particles.size() * 8);
+            particleData_.clear();
             for (const Particle& p : particles)
-                pd.insert(pd.end(), {p.pos.x, p.pos.y, p.pos.z, p.size, p.color.x, p.color.y, p.color.z, p.additive ? -p.alpha : p.alpha});
-            gl::VertexArrayVertexBuffer(particleVao_, 1, ring_->id(), gl::GLintptr(ring_->push(pd)), 32);
-            gl::Enable(gl::BLEND);
-            gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
+                particleData_.insert(particleData_.end(),
+                                     {p.pos.x, p.pos.y, p.pos.z, p.size, p.color.x, p.color.y, p.color.z, p.additive ? -p.alpha : p.alpha});
+            gl::VertexArrayVertexBuffer(particleVao_, 1, ring_->id(), gl::GLintptr(ring_->push(particleData_)), 32);
             particle_->use();
             gl::BindVertexArray(particleVao_);
             gl::DrawArraysInstanced(gl::TRIANGLE_STRIP, 0, 4, gl::GLsizei(particles.size()));
@@ -696,71 +694,67 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         setBlend(BlendMode::None);
         gl::Disable(gl::DEPTH_TEST);
     }
-    if (gaslight_->steamActive()) {  // GASLIGHT: steam plumes (WBOIT, optionally half resolution)
+    if (gaslight_->steamActive()) {  // WBOIT, optionally half resolution
         GpuScope g(timers_, "Dampf");
         depthCopy_.bind(3);
-        gaslight_->drawSteam(w, h, resolveFbo_->id(), emptyVao_);
+        gaslight_->drawSteam(f.w, f.h, resolveFbo_->id(), emptyVao_);
         gl::DepthMask(gl::FALSE_);
     }
+}
 
-    // ---- 6. exposure (GPU only), bloom, tone mapping, FXAA
-    {
-        GpuScope g(timers_, "Post (Bloom/Tonemap/FXAA)");
-        lumFbo_->bind(LUM_SIZE, LUM_SIZE);
+// exposure (GPU only), bloom, tone mapping, FXAA + upscale to the window
+void Renderer::renderPost(const FrameState& f) {
+    GpuScope g(timers_, "Post (Bloom/Tonemap/FXAA)");
+    lumFbo_->bind(LUM_SIZE, LUM_SIZE);
+    resolved_.bind(0);
+    luminance_->use();
+    drawFullscreen();
+    lum_.generateMips();
+    lum_.bind(0);
+    exposure_.bindImage(0, gl::READ_WRITE);
+    exposureCs_->use().setFloat("u_dt", std::min(f.dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias)
+        .setFloat("u_key", 0.14f * (1.0f - 0.55f * f.night));  // darker night key: lamps read as pools
+    exposureCs_->dispatch(1);
+    gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
+
+    if (settings.bloom) {
+        auto bindLevel = [&](int i) { bloomFbo_[size_t(i)]->bind(bloom_[size_t(i)].desc().width, bloom_[size_t(i)].desc().height); };
+        bindLevel(0);
         resolved_.bind(0);
-        luminance_->use();
+        exposure_.bind(1);
+        prefilter_->use();
         drawFullscreen();
-        lum_.generateMips();
-        lum_.bind(0);
-        exposure_.bindImage(0, gl::READ_WRITE);
-        exposureCs_->use().setFloat("u_dt", std::min(dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias)
-            .setFloat("u_key", 0.14f * (1.0f - 0.55f * night));  // GASLIGHT: darker night key, lamps read as pools
-        exposureCs_->dispatch(1);
-        gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
-
-        if (settings.bloom) {
-            bloomFbo_[0]->bind(bloom_[0].desc().width, bloom_[0].desc().height);
-            resolved_.bind(0);
-            exposure_.bind(1);
-            prefilter_->use();
+        down_->use();
+        for (int i = 1; i < BLOOM_LEVELS; ++i) {
+            bindLevel(i);
+            bloom_[size_t(i - 1)].bind(0);
             drawFullscreen();
-            for (int i = 1; i < BLOOM_LEVELS; ++i) {
-                bloomFbo_[size_t(i)]->bind(bloom_[size_t(i)].desc().width, bloom_[size_t(i)].desc().height);
-                bloom_[size_t(i - 1)].bind(0);
-                down_->use();
-                drawFullscreen();
-            }
-            gl::Enable(gl::BLEND);
-            gl::BlendFunc(gl::ONE, gl::ONE);
-            for (int i = BLOOM_LEVELS - 1; i > 0; --i) {
-                bloomFbo_[size_t(i - 1)]->bind(bloom_[size_t(i - 1)].desc().width, bloom_[size_t(i - 1)].desc().height);
-                bloom_[size_t(i)].bind(0);
-                up_->use();
-                drawFullscreen();
-            }
-            setBlend(BlendMode::None);
         }
-        ldrFbo_->bind(w, h);
-        resolved_.bind(0);
-        bloom_[0].bind(1);
-        exposure_.bind(2);
-        tonemap_->use().setFloat("u_bloomStrength", settings.bloom ? 0.08f : 0.0f).setFloat("u_time", ubo.camPos.w);
-        drawFullscreen();
-
-        gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
-        gl::Viewport(0, 0, outW, outH);
-        ldr_.bind(0);
-        fxaa_->use().setInt("u_enabled", settings.fxaa ? 1 : 0);
-        drawFullscreen();
+        gl::Enable(gl::BLEND);
+        gl::BlendFunc(gl::ONE, gl::ONE);
+        up_->use();
+        for (int i = BLOOM_LEVELS - 1; i > 0; --i) {
+            bindLevel(i - 1);
+            bloom_[size_t(i)].bind(0);
+            drawFullscreen();
+        }
+        setBlend(BlendMode::None);
     }
-    gl::BindVertexArray(0);
-    gl::DepthMask(gl::TRUE_);
-    ring_->endFrame();
+    ldrFbo_->bind(f.w, f.h);
+    resolved_.bind(0);
+    bloom_[0].bind(1);
+    exposure_.bind(2);
+    depthCopy_.bind(3);  // concept look: silhouettes and distance
+    tonemap_->use()
+        .setFloat("u_bloomStrength", settings.bloom ? (settings.conceptLook ? 0.14f : 0.08f) : 0.0f)
+        .setInt("u_look", settings.conceptLook ? 1 : 0);
+    drawFullscreen();
 
-    stats_.terrainNodes = terrain_->nodeCount();
-    stats_.vegetationInstances = vegetation_->instanceCount();
-    stats_.vegetationCells = vegetation_->cellCount();
-    cpu_.endFrame();
+    gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
+    gl::Viewport(0, 0, f.outW, f.outH);
+    ldr_.bind(0);
+    fxaa_->use().setInt("u_enabled", settings.fxaa ? 1 : 0);
+    drawFullscreen();
 }
 
 const char* qualityName(Quality q) {
@@ -797,7 +791,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.terrainDetail = false;
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
             s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
-            s.gaslight = {16, 100.0f, 64, 4, 2, 2048, true};  // GASLIGHT
+            s.gaslight = {16, 100.0f, 64, 4, 2, 2048, true};
             break;
         case Quality::Low:
             s.renderScale = 0.67f;
@@ -809,7 +803,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.terrainDetail = false;
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
-            s.gaslight = {20, 120.0f, 96, 5, 2, 4096, true};  // GASLIGHT
+            s.gaslight = {20, 120.0f, 96, 5, 2, 4096, true};
             break;
         case Quality::Medium:
             s.renderScale = 0.85f;
@@ -818,16 +812,16 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowDistance = 180.0f;
             s.grassRadius = 30.0f, s.grassNearRadius = 10.0f, s.grassCell = 0.17f;
             s.vegetationLod = 0.8f, s.vegetationShadowLod1 = true;
-            s.gaslight = {24, 150.0f, 128, 6, 2, 8192, true};  // GASLIGHT
+            s.gaslight = {24, 150.0f, 128, 6, 2, 8192, true};
             break;
         case Quality::High: break;
         case Quality::Ultra:
             s.shadowSize = 4096;
             s.shadowDistance = 300.0f;
-            s.gaslight = {32, 250.0f, 192, 10, 3, 16384, false};  // GASLIGHT
+            s.gaslight = {32, 250.0f, 192, 10, 3, 16384, false};
             break;
     }
-    {  // ---- HIRES: material texture VRAM budget (MiB) and streaming upload per frame (MiB). Every preset keeps the
+    {  // material texture VRAM budget (MiB) and streaming upload per frame (MiB). Every preset keeps the
        // full 2K terrain/vegetation/character sets (~300 MiB); only 4K (ultra/ files) or extra sets are trimmed.
         constexpr int budget[] = {512, 640, 1024, 1536, 3072}, upload[] = {8, 12, 16, 24, 32};
         s.textureBudgetMB = budget[int(q)];

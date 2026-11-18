@@ -12,7 +12,7 @@ inline const std::string MESH_INPUTS = R"(
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec4 a_normal;
 layout(location = 2) in vec2 a_uv;
-layout(location = 3) in vec4 a_color;   // wind, ao, -, -
+layout(location = 3) in vec4 a_color;   // wind, ao, r, g (characters: beard density, piece tag)
 layout(location = 4) in vec4 a_misc;    // layer, flags, -, -
 )";
 
@@ -161,11 +161,11 @@ layout(location = 7) in vec4 i_m2;
 layout(location = 8) in vec4 i_m3;
 layout(location = 9) in vec4 i_albedoRough;
 layout(location = 10) in vec4 i_material;   // metal, emissive, type, seed
-layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin detail layer (< 0: none), brow opacity, brow rgb (packed)
+layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin detail layer (< 0: none), brow opacity, brow rgb (packed) | pieces 5, 6
 layout(location = 12) in uvec4 a_bones;
 layout(location = 13) in vec4 a_weights;
-layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity
-layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map
+layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity | without a detail layer: piece colours 1-4
+layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map (< 0: piece colours)
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
@@ -178,6 +178,7 @@ flat out vec4 v_detail;   // layer, brow opacity
 flat out vec3 v_browCol;  // linear
 flat out vec4 v_lips;
 out float v_ao;
+out float v_beard;  // beard density on skin (vertex byte r, game::beardShadow)
 out vec3 v_tri;    // bind-space position in metres (triplanar relief sticks to the animated surface)
 out vec3 v_triN;   // bind-space normal (unnormalised)
 out vec3 v_axisX;  // world directions of the bind-space x and y axes
@@ -209,8 +210,19 @@ void main() {
   v_surface = i_surface;
   v_uv = a_uv;
   v_albedoRough = i_albedoRough;
+  // piece colour (DynamicInstance::pieceColours): vertex byte g = piece, colour packed as 3x8 bit sqrt(linear) + 1
+  int piece = int(a_color.w * 255.0 + 0.5);
+  if (i_surface.w < 0.0 && piece > 0 && piece <= 6) {
+    float pc = piece <= 4 ? i_lips[min(piece - 1, 3)] : (piece == 5 ? i_skin.z : i_skin.w);
+    if (pc > 0.0) {
+      uint c = uint(pc + 0.5) - 1u;
+      vec3 col = vec3(c & 255u, (c >> 8) & 255u, (c >> 16) & 255u) / 255.0;
+      v_albedoRough.rgb = col * col;
+    }
+  }
   v_material = i_material;
   v_ao = a_color.y;
+  v_beard = a_color.z;
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
@@ -233,6 +245,7 @@ flat in vec4 v_detail;
 flat in vec3 v_browCol;
 flat in vec4 v_lips;
 in float v_ao;
+in float v_beard;
 in vec3 v_tri;
 in vec3 v_triN;
 in vec3 v_axisX;
@@ -294,12 +307,79 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   s.ao *= mix(1.0, ao, 0.8);
 }
 
+// ---- CONCEPT: mean curvature of the geometric surface in 1/m from screen derivatives (> 0 convex, < 0 concave).
+// Called in uniform control flow (top level of main), the result is used per material type below.
+float surfaceCurvature(vec3 Ng) {
+  vec3 dpx = dFdx(v_world), dpy = dFdy(v_world);
+  vec3 dnx = dFdx(Ng), dny = dFdy(Ng);
+  return 0.5 * (dot(dnx, dpx) / max(dot(dpx, dpx), 1e-12) + dot(dny, dpy) / max(dot(dpy, dpy), 1e-12));
+}
+// Worn edges and grimy cavities as in the concept art: metal rubbed bright on convex edges, oxidised and black in
+// the recesses; leather and cloth scuffed lighter on edges, dirt in the folds. Wear is broken up by noise.
+void conceptWear(inout Surface s, int type, float curv) {
+  float n = 0.5 + 0.5 * th_noised(v_tri.xy * 9.0 + v_tri.z * 7.0 + abs(v_material.w) * 3.1).x;
+  float edge = smoothstep(5.0, 25.0, curv) * smoothstep(0.25, 0.65, n);
+  float cavity = clamp(smoothstep(-4.0, -20.0, curv) + (1.0 - v_ao) * 1.5, 0.0, 1.0);
+  if (type == 2) {
+    // blackened iron is not black to a mirror: an oxide film keeps f0 at ~0.1 (brownish), so dark armour catches
+    // highlights; luminance floor only, brass and copper keep their hue
+    const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+    float lm = dot(s.albedo, LW);
+    if (s.metal > 0.5 && lm < 0.1) s.albedo = mix(vec3(0.11, 0.095, 0.08), s.albedo * (0.1 / max(lm, 1e-3)), lm / 0.1);
+    lm = max(dot(s.albedo, LW), 1e-3);
+    s.albedo = mix(s.albedo, min(s.albedo * max(1.7, 0.45 / lm), vec3(1.0)), edge);  // rubbed bright, same hue
+    s.rough = mix(s.rough, max(s.rough * 0.45, 0.1), edge);
+    s.albedo *= mix(1.0, 0.4, cavity);
+    s.rough = mix(s.rough, 0.85, cavity * 0.6);
+  } else {
+    s.albedo = mix(s.albedo, s.albedo * 1.4 + 0.015, edge * 0.7);
+    s.rough = min(s.rough + 0.1 * edge, 1.0);
+    s.albedo *= mix(1.0, 0.6, cavity);
+  }
+}
+// Light from the hazy air around a figure (the concept art's warm rim and golden metal): a Fresnel rim from the
+// haze, tinted by the albedo on metal, and warm instead of blue sky reflections on metal. Added to direct (no SSAO).
+vec3 conceptLight(Surface s, vec3 wp) {
+  vec3 V = normalize(u_camPos.xyz - wp);
+  float nv = clamp(dot(s.N, V), 0.0, 1.0);
+  float env = dot(skyRadiance(vec3(0.0, 1.0, 0.0), 3.0), vec3(0.2126, 0.7152, 0.0722)) * u_misc.x * u_fog.w;
+  if (v_material.w < 0.0) env *= 0.35;  // buried works: only furnace glow and lamps
+  vec3 warm = vec3(1.0, 0.7, 0.42) * env;
+  float rim = pow(1.0 - nv, 3.0) * (0.6 + 0.4 * s.ao);
+  vec3 tint = mix(vec3(0.5), s.albedo * max(1.6, 0.5 / max(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), 1e-3)), s.metal);
+  vec3 metalFill = s.albedo * s.metal * (0.25 + 0.25 * clamp(s.N.y, 0.0, 1.0)) * (1.0 - s.rough * 0.5);
+  return warm * (tint * rim + metalFill) * s.ao;
+}
+
 // hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
 float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
 // Kajiya-Kay strand highlight around tangent T (peak 1)
 float strandSpec(vec3 T, vec3 H, float e) {
   float th = dot(T, H);
   return smoothstep(-1.0, 0.0, th) * pow(max(1.0 - th * th, 0.0), 0.5 * e);
+}
+// Beard cards (game/content/humanbeard, u = 16 + 2 * card seed + across, v root 0 .. tip 1): procedural strands.
+// Returns hair-texture channels: r strand luminance (mean ~0.5), gb root->tip direction in uv (+v), a coverage.
+// Two staggered layers of 9 strands cover ~2/3 of a card: the stubble shows through, no solid shards.
+// CPU twin: beardStrands() in tools/charview/main.cpp (keep both in sync).
+vec4 beardStrands(vec2 uv) {
+  float cardSeed = floor((uv.x - 16.0) * 0.5);
+  vec2 cu = vec2(uv.x - 16.0 - cardSeed * 2.0, uv.y);
+  // strands near the card's sides end early and thin out, so a card has no straight outline
+  float side = smoothstep(0.0, 0.45, 1.0 - abs(cu.x * 2.0 - 1.0));
+  float cover = 0.0, tone = 0.5;
+  for (int layer = 0; layer < 2; ++layer) {
+    float x = cu.x * 9.0 + float(layer) * 0.37;
+    float id = floor(x) + cardSeed * 11.0 + float(layer) * 31.0;
+    float h = fract(sin(id * 12.9898) * 43758.5453), h2 = fract(h * 91.7);
+    float c = fract(x) - 0.5 - (h - 0.5) * 0.5 - cu.y * cu.y * (h2 - 0.5) * 1.1;  // strands wander and curl
+    float w = 0.2 * (1.0 - 0.7 * cu.y);                                            // tapering to the tip
+    float len = (0.4 + 0.6 * fract(h * 7.31)) * (0.45 + 0.55 * side);              // uneven ends
+    float on = step(abs(c), w) * step(cu.y, len) * step(h2, 0.35 + 0.65 * side);
+    if (on > cover) tone = h;
+    cover = max(cover, on);
+  }
+  return vec4(0.3 + 0.4 * tone, 0.5, 1.0, cover);
 }
 void main() {
   vec3 N = normalize(v_normal);
@@ -313,18 +393,30 @@ void main() {
   s.translucency = 0.0;
   s.emissive = v_albedoRough.rgb * v_material.y;
   int type = int(v_material.z + 0.5);
+  bool concept = u_fogTint.w > 0.5;  // CONCEPT
+  float curv = concept ? surfaceCurvature(N) : 0.0;
   // |seed|: a negative seed only marks the buried interior (undercity), it must not shift the pattern
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
   bool uvRelief = type == 4 && v_detail.x >= 0.0;
-  vec3 skinNb = N;  // HIRES: skin scatter normal (geometry + a little macro relief, no pores)
+  vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
   if (v_surface.x >= 0.0 && !uvRelief) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
     surfaceRelief(s, N, nL, v_surface.z);
   }
   // large-scale variation on top (wear, dye, oil): centimetres to decimetres, never finer than a pixel
   vec3 wq = v_tri * 6.0 + abs(v_material.w) * 13.0;
-  if (type == 1) {          // woven cloth: uneven dye and wear
+  if (type == 9 && v_uv.x >= 12.0) {  // beard cards on a sculpted-hair slot: procedural strands, plain shading
+#ifdef HAIR_FRINGE
+    discard;
+#endif
+    vec4 bs = beardStrands(v_uv);
+    if (bs.a < 0.5) discard;
+    s.albedo *= 0.5 + bs.r;
+    s.ao *= mix(0.6, 1.0, v_uv.y - floor(v_uv.y));
+    s.rough = clamp(s.rough + 0.1 * bs.r, 0.35, 0.9);
+    s.translucency = 0.15;
+  } else if (type == 1) {          // woven cloth: uneven dye and wear
     float mottle = th_noised(wq.xz * 0.7 + wq.y).x;
     s.albedo *= 0.94 + 0.08 * mottle;
     s.rough = clamp(s.rough + 0.05 * mottle, 0.55, 1.0);
@@ -338,6 +430,12 @@ void main() {
     s.rough = clamp(s.rough + 0.06 * wear, 0.3, 0.95);
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
+    if (v_beard > 0.004) {  // stubble under a beard (game::beardShadow), in the brow colour: gaps read as hair
+      float st = clamp(v_beard * 1.3, 0.0, 1.0) * (0.75 + 0.2 * (0.5 + 0.5 * th_noised(v_tri.xy * 260.0 + v_tri.z * 190.0).x));
+      s.albedo = mix(s.albedo, v_browCol * 0.6 + 0.003, st);
+      s.rough = mix(s.rough, 0.75, st);
+      s.translucency *= 1.0 - 0.8 * st;
+    }
     if (v_detail.x >= 0.0) {  // photo-sourced detail in the body's UVs, tinted by the skin tone; eyebrows on top
       vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
       s.albedo *= d.rgb * 2.0;
@@ -356,7 +454,7 @@ void main() {
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
       }
-      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));  // HIRES
+      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
       N = perturb(N, v_world, v_uv, normalize(tn));
       skinNb = Nmacro;
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
@@ -400,9 +498,13 @@ void main() {
     // screen derivatives before any discard: they are undefined once neighbouring fragments are gone
     vec3 dp1 = dFdx(v_world), dp2 = dFdy(v_world);
     vec2 du1 = dFdx(v_uv), du2 = dFdy(v_uv);
-    float cut = hairCut(v_uv);
-    if (v_detail.x < 0.0) discard;  // no hair texture: better no hair than opaque cards
-    vec4 h = texture(u_hair, vec3(v_uv, v_detail.x));
+    bool beard = v_uv.x >= 12.0;  // procedural beard cards (opaque cut only, no fringe pass)
+    float cut = beard ? 0.5 : hairCut(v_uv);
+#ifdef HAIR_FRINGE
+    if (beard) discard;
+#endif
+    if (v_detail.x < 0.0 && !beard) discard;  // no hair texture: better no hair than opaque cards
+    vec4 h = beard ? beardStrands(v_uv) : texture(u_hair, vec3(v_uv, v_detail.x));
 #ifdef HAIR_FRINGE
     // second, blended pass: the thin strand ends below the opaque cut, so the hairline fades out
     if (h.a >= cut || h.a < 0.08) discard;
@@ -607,11 +709,12 @@ void main() {
     }
     s.N = N;
   }
+  if (concept && type >= 1 && type <= 3) conceptWear(s, type, curv);  // CONCEPT
   s.N = N;
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
-  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // HIRES: dual-lobe skin, scatter on skinNb
+  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // dual-lobe skin, scatter on skinNb
   else shade(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
   // No sun or moon reaches it (even with shadows off or beyond the cascades); the sky light is only what
@@ -623,6 +726,7 @@ void main() {
   // ---- end undercity
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
+  if (concept && type != 7 && type != 10) direct += conceptLight(s, v_world);  // CONCEPT (not glow props, eyes)
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }
@@ -630,8 +734,8 @@ void main() {
 
 inline const std::string EMPTY_FS = "#version 450 core\nvoid main() {}\n";
 
-/** Hair (material 12) as shadow caster: the cards (uv shifted by 8) cut out their strands; other dynamic meshes
- * use EMPTY_FS (depth only). */
+/** Hair (material 12) as shadow caster: the cards (uv shifted by 8) cut out their strands, beard cards (u >= 12)
+ * cast none; other dynamic meshes use EMPTY_FS (depth only). */
 inline const std::string DYNAMIC_SHADOW_FS = R"(#version 450 core
 layout(binding = 10) uniform sampler2DArray u_hair;
 in vec2 v_uv;
@@ -640,6 +744,7 @@ flat in vec4 v_detail;
 // hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
 float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
 void main() {
+  if (v_uv.x >= 12.0) discard;  // procedural beard cards: too fine to matter in the shadow map
   if (v_uv.x >= 4.0 && (v_detail.x < 0.0 || texture(u_hair, vec3(v_uv, v_detail.x)).a < hairCut(v_uv))) discard;
 }
 )";

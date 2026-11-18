@@ -189,7 +189,7 @@ DungeonLayout generateDungeon(const Heightfield& hf, Vec2 near, uint32_t seed, f
                     plateau = plateau || hf.plateauMask(c.x + x, c.y + z) > 0.0f;
                 }
             if (lo < 2.5f) continue;  // no lift in a lake
-            // CITY: a searched site never lands in the district's streets; an exact site (r = 0, the city's own
+            // a searched site never lands in the district's streets; an exact site (r = 0, the city's own
             // pumping-station yard) may stand on the plateau
             if (plateau && r > 0) continue;
             const float score = (hi - lo) + r * 0.004f + std::max(0.0f, hf.forest(c.x, c.y) - 0.5f) * 4;

@@ -13,6 +13,16 @@
 
 namespace mm {
 
+/** glMultiDrawElementsIndirect command; the culling shaders declare the same std430 struct (`Cmd`). */
+struct DrawElementsCmd {
+    uint32_t count, instanceCount, firstIndex;
+    int32_t baseVertex;
+    uint32_t baseInstance;
+};
+
+/** One indirect draw of `count` DrawElementsCmd starting at byte `offset` of `buffer` (TRIANGLES, uint indices). */
+void multiDrawIndirect(gl::GLuint vao, gl::GLuint buffer, size_t offset, int count, int64_t triangles = 0);
+
 /** Immutable-storage buffer. */
 class Buffer {
 public:
@@ -27,7 +37,6 @@ public:
     void update(size_t offset, size_t bytes, const void* data) const;
     void copyFrom(const Buffer& src, size_t srcOffset, size_t dstOffset, size_t bytes) const;
     void bindBase(gl::GLenum target, unsigned index) const { gl::BindBufferBase(target, index, id_); }
-    void bindRange(gl::GLenum target, unsigned index, size_t offset, size_t bytes) const;
     gl::GLuint id() const { return id_; }
     size_t size() const { return size_; }
 

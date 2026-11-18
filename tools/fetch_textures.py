@@ -10,7 +10,7 @@ Usage (Pillow + NumPy only for the convert step; run Python isolated, downloads 
 
     uv run -q --with pillow --with numpy python -I tools/fetch_textures.py all \\
         --dl <download dir outside the repo> --texbake build-check/mm_texbake \\
-        --out build-check/assets/textures [--res 2k|4k] [--sets terrain,vegetation,city]
+        --out build-check/assets/textures [--res 2k|4k] [--sets terrain,vegetation,city,character]
 
     python3 -I tools/fetch_textures.py fetch|unpack|convert|bake ...   single steps (same options)
     python3 -I tools/fetch_textures.py --selftest                       manifest/sha validation checks
@@ -38,6 +38,8 @@ SETS = {
     "terrain": ["grass", "forest", "rock", "sand", "snow"],
     "vegetation": ["bark", "needles", "leaves", "birch"],
     "city": ["brick", "cobble", "plaster", "slate", "iron", "brass", "wood", "concrete"],
+    # game::CharacterLayer; scanned layers become modulations (mm_texbake --scans), the rest keep their recipe
+    "character": ["pores", "canvas", "twill", "leather", "brushed", "hammered", "plate", "rubber"],
 }
 MAPS = {  # role -> file name suffixes inside the zip, first match wins
     "color": ["_Color.jpg", "_Color.png"],

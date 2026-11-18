@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "engine/core/bytes.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/sim/character.hpp"
 
@@ -34,54 +35,6 @@ struct Asset {
     bool ok = false;
 };
 
-class Reader {
-public:
-    explicit Reader(std::vector<uint8_t> d) : d_(std::move(d)) {}
-    bool good() const { return good_; }
-    size_t left() const { return d_.size() - p_; }
-    template <class T>
-    T get() {
-        T v{};
-        if (p_ + sizeof(T) > d_.size()) {
-            good_ = false;
-            return v;
-        }
-        std::memcpy(&v, d_.data() + p_, sizeof(T));
-        p_ += sizeof(T);
-        return v;
-    }
-    std::string str() {
-        const size_t n = get<uint8_t>();
-        if (p_ + n > d_.size()) {
-            good_ = false;
-            return {};
-        }
-        std::string s(reinterpret_cast<const char*>(d_.data() + p_), n);
-        p_ += n;
-        return s;
-    }
-
-private:
-    std::vector<uint8_t> d_;
-    size_t p_ = 0;
-    bool good_ = true;
-};
-
-std::vector<uint8_t> readFile(const std::string& path) {
-    std::vector<uint8_t> out;
-    FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return out;
-    std::fseek(f, 0, SEEK_END);
-    const long n = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    if (n > 0) {
-        out.resize(size_t(n));
-        if (std::fread(out.data(), 1, out.size(), f) != out.size()) out.clear();
-    }
-    std::fclose(f);
-    return out;
-}
-
 constexpr size_t VERT_BYTES = 3 * 4 + 3 * 4 + 3 * 4 + 3 * 4;
 
 /** Layer count of the strand texture (DX10 DDS array), 0 when it is missing: cards would render nothing then. */
@@ -100,10 +53,8 @@ uint32_t textureLayers() {
 Asset load() {
     Asset a;
     if (!humanBodyAvailable()) return a;
-    Reader r(readFile(humanAssetDir() + "/hair.mhh"));
-    char magic[4];
-    for (char& c : magic) c = char(r.get<uint8_t>());
-    if (!r.good() || std::memcmp(magic, "MMHH", 4) != 0 || r.get<uint32_t>() != 1) return a;
+    ByteReader r(readFileBytes(humanAssetDir() + "/hair.mhh"));
+    if (!r.magic("MMHH") || r.get<uint32_t>() != 1) return a;
     a.bodyVerts = r.get<uint32_t>();
     if (a.bodyVerts != humanBodyVertexCount()) return a;  // made for another body mesh: re-run the importer
     a.texSize = r.get<uint32_t>();

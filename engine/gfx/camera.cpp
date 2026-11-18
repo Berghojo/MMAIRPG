@@ -18,19 +18,4 @@ void Camera2D::prepare(int w, int h) {
     originY_ = std::floor(renderY_ / ORIGIN_GRID) * ORIGIN_GRID;
 }
 
-Bounds Camera2D::bounds(double margin) const {
-    const double hw = vw_ / 2.0 / zoom + margin, hh = vh_ / 2.0 / zoom + margin;
-    return {renderX_ - hw, renderY_ - hh, renderX_ + hw, renderY_ + hh};
-}
-
-void Camera2D::worldToScreen(double wx, double wy, double& sx, double& sy) const {
-    sx = (wx - renderX_) * zoom + vw_ / 2.0;
-    sy = (wy - renderY_) * zoom + vh_ / 2.0;
-}
-
-void Camera2D::screenToWorld(double sx, double sy, double& wx, double& wy) const {
-    wx = renderX_ + (sx - vw_ / 2.0) / zoom;
-    wy = renderY_ + (sy - vh_ / 2.0) / zoom;
-}
-
 }  // namespace mm

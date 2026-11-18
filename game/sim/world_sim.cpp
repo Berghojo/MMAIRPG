@@ -9,7 +9,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float WALK = 1.9f, RUN = 4.2f, SPRINT = 6.6f;
+constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
@@ -58,11 +58,12 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             const float a = float(k) / 16.0f * 2 * PI;
             const float px = x + std::cos(a) * float(r), pz = z + std::sin(a) * float(r);
             const float h = hf_.height(px, pz);
-            if (h < 4 || h > (city_ ? std::max(60.0f, city_->groundY + 4.0f) : 60.0f)) continue;  // CITY: plateau may lie higher
+            if (h < 4 || h > (city_ ? std::max(60.0f, city_->groundY + 4.0f) : 60.0f)) continue;  // plateau may lie higher
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
-            if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // CITY: no sealed courtyards
+            if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // no sealed courtyards
+            if (city_ && city_->buildingAt(px, pz) >= 0) continue;  // not inside a house
             return {px, pz};
         }
     return {x, z};
@@ -122,7 +123,7 @@ void WorldSim::spawnGroup() {
             e.name = STREET_NAMES[kind];
             e.maxHp = e.hp = 50.0f + 18.0f * float(kind);
             e.home = c;
-            for (int k = 0; k < 12; ++k) {  // CITY: re-roll members that would stand in a building or a sealed yard
+            for (int k = 0; k < 12; ++k) {  // re-roll members that would stand in a building or a sealed yard
                 const Vec2 q{c.x + float(rng_.range(-4, 4)), c.y + float(rng_.range(-4, 4))};
                 if (city_ && (city_->blocked(q.x, q.y, ACTOR_RADIUS + 0.2f) || !city_->reachable(q.x, q.y))) continue;
                 e.home = q;
@@ -140,6 +141,7 @@ void WorldSim::spawnGroup() {
 
 void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate, float decelRate) {
     CharacterState& s = a.anim;
+    if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;  // Beilwurf (dashes and knock-backs keep their speed)
     const Vec2 target = desired * maxSpeed;
     const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;  // stopping or reversing
     const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
@@ -165,7 +167,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // buried props
-    else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // CITY: surface only, the works run beneath it
+    else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // surface only, the works run beneath it
     const Vec3 beforePush = s.pos;
     for (const Collider& c : scratch_) {
         const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
@@ -284,6 +286,10 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         target.hp = 0;
         startAction(target, Action::Death);
         target.deadTime = 0;
+        {  // the killing blow throws the body away from the attacker (HumanoidAnimator's death fall)
+            const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
+            target.anim.hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
+        }
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
         if (run_.active && target.instance) {
             if (target.faction == Faction::Hostile) {
@@ -462,6 +468,14 @@ void WorldSim::updateCombat(Actor& a, float dt) {
 
 void WorldSim::think(Actor& a, float dt) {
     CharacterState& s = a.anim;
+    if (a.fx.stunTime > 0) {  // class skill stun: stands (a knock-back still carries it)
+        Vec2 d{0, 0};
+        float sp = 0;
+        bool turn = false;
+        busyMove(a, d, sp, turn);
+        moveActor(a, d, sp, dt, false);
+        return;
+    }
     a.aiTimer -= dt;
     a.attackCooldown -= dt;
     // evading (gave up a chase): run home, deaf to everyone, until there or the time is up
@@ -856,9 +870,9 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                                  [&](const Actor& a) {
                                      if (a.external) return false;  // NPC: NpcSim removes it
                                      if (a.slot >= 0 && a.faction == Faction::Player) return false;  // party members stay
-                                     if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > 25.0f && a.kind != EnemyKind::Boss;
+                                     if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > CORPSE_TIME && a.kind != EnemyKind::Boss;
                                      const float d = length(Vec2{a.anim.pos.x - pp.x, a.anim.pos.z - pp.z});
-                                     return (!a.alive() && a.deadTime > 25.0f) || d > 180.0f;
+                                     return (!a.alive() && a.deadTime > CORPSE_TIME) || d > 180.0f;
                                  }),
                   actors_.end());
     if (run_.active) return;

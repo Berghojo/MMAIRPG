@@ -1,8 +1,15 @@
 # MMAIRPG – realistisches Third-Person-Action-RPG mit eigener, optimierter C++-Engine
 
 Eigene Engine in **C++20 + OpenGL 4.5** (Direct State Access, Compute Shader, Multi-Draw-Indirect).
-Einzige externe Abhängigkeit ist **GLFW** (Fenster/Input). OpenGL-Loader, Renderer, Animation, Physik,
-Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschrieben.
+Einzige externe Abhängigkeit ist **GLFW** (Fenster/Input); mitgeliefert sind miniaudio (Audiogerät) und
+stb_truetype (liest die UI-Schriften). OpenGL-Loader, Renderer, Animation, Physik, Job-System, Profiler,
+Schrift-Atlas, PNG-Encoder und Test-Framework sind selbst geschrieben.
+
+**Oberflaeche:** Distanzfeld-Schrift (Cinzel fuer Titel und Namen, Barlow Semi Condensed fuer Beschriftungen und
+Zahlen, OFL, `assets/fonts/`) in jeder Groesse mit Kontur und Schatten aus einem Atlas; Rauchglas-Paneele, Leisten
+mit Schadensspur, prozedurale Faehigkeitssymbole mit Abklingkreis, Zielrahmen, Bossleiste mit Phasenmarke,
+Gruppenrahmen, Instanz-Tracker, Sprechblasen und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
+und Symbole teilen wenige Draw Calls); die Groesse skaliert mit der Aufloesung (720p bis 4K).
 
 | Wiese am Morgen | Wald |
 |---|---|
@@ -66,10 +73,10 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten links/rechts) · Mausrad Zoom ·
-LMB (oder J) Grundangriff der Klasse · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
+LMB (oder J) Grundangriff der Klasse · 1–8 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD ·
-F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+F2 Qualitätsstufe · F4 Bildstil (Konzept-Look) · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
 
 **Menü (Esc):** Weiterspielen · Steuerung (alle Tasten) · Klasse wechseln (zum Testen: sofort, mit Aussehen, Waffe,
 Fähigkeiten und Lebenspunkten; ein Bot dieser Klasse übernimmt deine alte) · Spiel beenden. Bedienung mit Maus
@@ -103,7 +110,10 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
+`--ui menu|steuerung|klassen|gruppe` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
 `--showcase all|0..6` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander.
+`--style konzept` schaltet den Prototyp des Concept-Art-Looks ein (Malfilter, Konturen, Messing-Grading, warmer
+Rauchdunst; Stand und Plan: `docs/concept/POC.md`).
 
 ## Engine-Architektur und Optimierungen
 
@@ -223,10 +233,17 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 ## Klassen und Gruppe
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
-Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar. Sie kosten nichts: einzig die
-**Abklingzeit** begrenzt sie (Fueller 0,8–6 s, grosse Faehigkeiten wie Ueberdruck, Druckgranate, Spott und Heilungen
-12–45 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
-Faehigkeit blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
+Jede Klasse hat acht Fähigkeiten auf **1–8**: 1–4 das Grundgeruest der Rolle, 5–8 Kontrolle, Gruppenspiel und
+Belohnungen (Konzept, Klassenfantasie und Bot-Prioritaeten: [docs/class_concepts.md](docs/class_concepts.md)). Alle
+sind sofort oder im Laufen wirkbar (hoechstens 0,5 s; nur Fernrohrschuss und Riechsalz halten die Figur kurz fest).
+Sie kosten nichts: einzig die **Abklingzeit** begrenzt sie (Fueller 0,8–9 s, Kontrolle und Spitzen 12–30 s, grosse
+Gruppen-Faehigkeiten wie Dampfwand, Notventil und Riechsalz 40–60 s). Acht Faehigkeiten haben stattdessen
+**Ladungen** (2–3, z. B. drei Heiltinkturen, zwei Hakenspruenge): jede verbrauchte Ladung waechst einzeln nach ihrer
+eigenen Nachladezeit nach, die Abklingzeit ist dann nur eine kurze Sperre (0,8–2 s) zwischen zwei Einsaetzen. Jede
+Faehigkeit hat ein eigenes, prozedural gezeichnetes **Symbol** (`game/content/skill_icons.*`, Ansicht:
+`build-check/mm_icons --flat --out symbole.png`). Die Leiste zeigt Symbol, Taste und Ladungen; die Restzeit
+(Sperre oder naechste Ladung) als Blende mit Sekunden, das Nachwachsen einer Ladung als blauer Balken. Eine zu fruehe
+Taste blinkt rot, eine zurueckgekehrte Ladung blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
 Heilungen auf den schwächsten Verbündeten).
 
 **Ausweichen (V)** ist ein kurzer Sprint von ~4 m in 0,28 s in Laufrichtung, ohne Eingabe nach hinten. Die Figur
@@ -259,10 +276,21 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
 | Klasse | Rolle | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
-| Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß) | Überdruckventil (Dampfstoß, viel Bedrohung) |
-| Feldscher | Heiler | Heiltinktur (schwächster Verbündeter) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
-| Klinge | Nahkampf | Hakensprung (zum Gegner) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
-| Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion) | Rückstoß (Sprung zurück) |
+| Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß; 2 Ladungen) | Überdruckventil (Dampfstoß, viel Bedrohung) |
+| Feldscher | Heiler | Heiltinktur (schwächster Verbündeter; 3 Ladungen) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
+| Klinge | Nahkampf | Hakensprung (zum Gegner; 2 Ladungen) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
+| Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion; 2 Ladungen) | Rückstoß (Sprung zurück; 2 Ladungen) |
+
+| Klasse | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|
+| Bollwerk | Schleppanker (zieht einen Gegner bis 14 m heran; 2 Ladungen) | Schottschlag (unterbricht, 1,5 s betäubt) | Dampfwand (Gruppe bis 10 m −25 % Schaden, 6 s) | Eiserner Beistand (Sprung zum bedrängten Verbündeten, 45 Schild, Spott ringsum) |
+| Feldscher | Wundsalbe (9 Heilung je s, 8 s; 2 Ladungen) | Lazarettglocke (Gruppe bis 14 m +30) | Blendlaterne (Gegner bis 6 m 2 s betäubt, unterbrochen) | Riechsalz (gefallenen Verbündeten mit 40 % aufrichten) |
+| Klinge | Beilwurf (15 m, verlangsamt 4 s um 50 %; 2 Ladungen) | Knaufschlag (unterbricht, 1 s betäubt) | Aderlass (Rest der Blutung sofort ×1,5, heilt die Hälfte) | Schlachterhieb (×2,5 unter 35 % Leben) |
+| Schütze | Fernrohrschuss (0,5 s zielen, 62 Schaden, 32 m) | Prellschuss (4 m zurück, unterbricht, 1 s betäubt) | Sperrfeuer (Mörserkreis 4 m, 16/s für 4 s) | Nebeltopf (halbiert die eigene Bedrohung) |
+
+- **Kontrolle:** Betäubung unterbricht eine Ausholbewegung (der Telegraph verschwindet, „UNTERBROCHEN“).
+  Die Druckmeisterin ist gegen jede Kontrolle immun; Kesselkolosse lassen sich unterbrechen und betäuben,
+  aber nicht ziehen oder stoßen.
 
 - **Bedrohung:** jeder Gegner führt eine Bedrohungstabelle (Schaden × Klassenfaktor, Heilung zieht auch);
   er greift den Spitzenreiter an und wechselt erst bei 10 % mehr; Spott erzwingt das Ziel für einige Sekunden.
@@ -275,7 +303,8 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
-  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt, und heben ihre Energie fuer
+  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt (Ladungen einzeln, die Reserve nur im
+  Notfall), und heben ihre Energie fuer
   Ausweichsprints aus Telegraphen auf (seitlich aus Kegeln und aus Kreisen unter ihnen, sonst radial hinaus).
 
 ## Dampfstadt
@@ -409,7 +438,8 @@ Sie dreht sich mit der Kamera (Blickrichtung zeigt nach oben); **N** schaltet au
 
 ```
 engine/core       Mathe (Vec/Quat/Mat4/Frustum), RNG, Rauschen, Job-System, CPU-Profiler
-engine/gfx        GL-4.5-Loader, DSA-Wrapper, Ring-Buffer, GPU-Timer, Shader, UI (Sprite-Batch, Pixel-Font)
+engine/gfx        GL-4.5-Loader, DSA-Wrapper, Ring-Buffer, GPU-Timer, Shader, UI (Sprite-Batch mit Distanzfeld-Text
+                  und Formen, Schrift-Atlas aus TrueType mit Pixelschrift als Ersatz)
 engine/terrain    Höhenfunktion (identisch in C++ und GLSL), CDLOD-Renderer
 engine/render     Renderer-Pipeline, Atmosphäre, Vegetation, Gras, Mesh-Pool, Textursynthese
 engine/anim       Skelett, FK, analytisches Two-Bone-IK
@@ -417,7 +447,8 @@ engine/net        Netzwerkprotokoll + Snapshot-Interpolation (für den späteren
 game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
 game/sim          Figuren-Animation, Welt-/Kampfsimulation; classes (Klassen/Fähigkeiten), party (5 Plätze, Bots),
                   skills (Bedrohung, Fähigkeiten, Geschosse), bots (Bot-Absicht)
-game/game.cpp     Client: Kamera, Eingabe, HUD, Profiler
+game/game.cpp     Client: Kamera, Eingabe
+game/hud.cpp      HUD, Profiler, Pausenmenue (Aussehen und Bausteine in game/ui/hud_kit.*, Glyphen in game/ui/hud_icons.*)
 game/minimap.*    Minimap oben rechts (gebackene Karte + ein Quad pro Frame; Logik in game/content/minimap_map.*)
 tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
 web/              früherer 2D-Prototyp (TypeScript/WebGL2)

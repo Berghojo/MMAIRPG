@@ -11,7 +11,6 @@ public:
 
     double noise2(double x, double y) const;
     /** Fractal Brownian motion, normalized to roughly [-1, 1]. */
-    double fbm(double x, double y, int octaves = 4, double lacunarity = 2.0, double gain = 0.5) const;
     /** Ridged multifractal in [0, 1]; values near 1 form long winding ridges (tunnels). */
     double ridged(double x, double y, int octaves = 3) const;
 

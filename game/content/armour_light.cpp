@@ -1,0 +1,339 @@
+// Light modelled armour of the Klinge, Schuetze and Feldscherin (docs/concept/classes_*.png), built directly with
+// the hard-surface kit like armour_heavy.cpp: faceted shoulder plates, segmented forearm lames, brass cuffs, knee
+// cops with a gear boss, shin lames, and buckled straps over the chest. Every piece is bound fully to one bone and
+// handed to buildCharacter through Sculptor::modelled (per-LOD reduction, merged into the slot meshes).
+#include <algorithm>
+#include <cmath>
+
+#include "game/content/sculpt.hpp"
+
+namespace game::sculpt {
+
+using mm::Mat4;
+using mm::PI;
+using mm::Quat;
+using mm::Vec2;
+namespace hs = mm::hs;
+
+namespace {
+
+void emit(Sculptor& S, int bone, int slot, hs::Soup s) {
+    if (!s.idx.empty()) S.modelled.push_back({bone, slot, std::move(s)});
+}
+
+/** Frame with +Z along the surface normal `n` and +Y as close to `up` as possible (extrusions lie on a surface). */
+Mat4 frameZ(Vec3 at, Vec3 n, Vec3 up) {
+    const Vec3 z = normalize(n);
+    Vec3 y = up - z * dot(up, z);
+    if (length(y) < 1e-4f) y = std::abs(z.y) < 0.9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
+    y = normalize(y - z * dot(y, z));
+    const Vec3 x = cross(y, z);
+    Mat4 m;
+    m(0, 0) = x.x, m(1, 0) = x.y, m(2, 0) = x.z;
+    m(0, 1) = y.x, m(1, 1) = y.y, m(2, 1) = y.z;
+    m(0, 2) = z.x, m(1, 2) = z.y, m(2, 2) = z.z;
+    m(0, 3) = at.x, m(1, 3) = at.y, m(2, 3) = at.z;
+    return m;
+}
+
+/** Ellipsoid patch (o = outward, y = up, z = forward); theta from the top, phi around y from o. */
+struct Dome {
+    Vec3 c, o, y, z, r;
+    void at(float th, float ph, Vec3& p, Vec3& n) const {
+        const float st = std::sin(th), ct = std::cos(th), sp = std::sin(ph), cp = std::cos(ph);
+        p = c + o * (r.x * st * cp) + y * (r.y * ct) + z * (r.z * st * sp);
+        n = normalize(o * (st * cp / r.x) + y * (ct / r.y) + z * (st * sp / r.z));
+    }
+};
+
+/** Point and normal of a loft at (t, a), `out` over it. */
+void loftAt(const Loft& lf, float t, float a, float out, Vec3& p, Vec3& n) {
+    p = lf.point(t, a, out);
+    n = normalize(lf.point(t, a, out + 0.01f) - p);
+}
+
+/** A ring of `n` loft points at axis parameter t (closed). */
+std::vector<Vec3> loftRing(const Loft& lf, float t, float out, int n, float a0 = -PI, float a1 = PI) {
+    std::vector<Vec3> ring;
+    const bool closed = a1 - a0 >= 2 * PI - 1e-3f;
+    const int count = closed ? n : n + 1;
+    for (int k = 0; k < count; ++k) ring.push_back(lf.point(t, a0 + (a1 - a0) * float(k) / float(n), out));
+    return ring;
+}
+
+/** First point inside any layer marching from `from` along `dir` (2 mm steps, at most `len`); `from` if none. */
+Vec3 surfaceHit(Sculptor& S, Vec3 from, Vec3 dir, float len = 0.6f) {
+    S.outerZ(from, 1);  // finishes the layers
+    for (float d = 0; d < len; d += 0.002f) {
+        const Vec3 q = from + dir * d;
+        for (const Layer& L : S.layers)
+            if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0)
+                return q - dir * 0.002f;
+    }
+    return from;
+}
+
+/** Flat brass buckle (frame, tongue bar) lying on a surface at `p` (normal n), the strap running along `along`. */
+hs::Soup buckle(Vec3 p, Vec3 n, Vec3 along, float w, float h) {
+    hs::Soup s;
+    const Mat4 at = frameZ(p + n * 0.003f, n, along);
+    s.append(hs::extrude(hs::roundRect(w, h, 0.004f), {hs::roundRect(w - 0.012f, h - 0.012f, 0.002f)}, {0.0028f}, 0.0012f), at);
+    s.append(hs::box({0, 0, 0.002f}, {w * 0.5f - 0.004f, 0.0018f, 0.0018f}, 0.0006f), at);  // tongue bar
+    return s;
+}
+
+}  // namespace
+
+void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames) {
+    const HumanoidRig& r = S.r;
+    const float sx = s == 0 ? 1.0f : -1.0f;
+    const int ua = r.upperArm[size_t(s)];
+    hs::Soup plate, trim;
+    for (int i = 0; i < lames; ++i) {
+        // shingles down the shoulder, each a little wider than the one above; open towards the neck
+        Dome d{{sx * 0.02f, (0.03f - 0.046f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
+               Vec3{0.108f + 0.009f * float(i), i == 0 ? 0.094f : 0.075f, 0.108f + 0.009f * float(i)} * size};
+        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.62f : 1.82f;  // each lame tucks under the one above
+        const float span = i == 0 ? 1.85f : 1.7f;
+        auto f = [&](float u, float v, Vec3& p, Vec3& n) { d.at(th0 + (th1 - th0) * v, (u - 0.5f) * 2 * span, p, n); };
+        plate.append(hs::plate(f, 7, i == 0 ? 3 : 2, 0.006f));  // faceted: forged panels
+        std::vector<Vec3> rim;
+        for (int k = 0; k <= 7; ++k) {
+            Vec3 p, n;
+            f(float(k) / 7.0f, 1.0f, p, n);
+            rim.push_back(p + n * 0.004f);
+        }
+        trim.append(hs::sweep(hs::roundRect(0.01f, 0.007f, 0.0f), rim, false, {0, 1, 0}));  // square bar along the edge
+        for (int k = 1; k < 7; k += (i == 0 ? 1 : 2)) {
+            Vec3 p, n;
+            f(float(k) / 7.0f, 0.8f, p, n);
+            trim.append(hs::rivet(p + n * 0.0055f, n, 0.0048f));
+        }
+    }
+    {  // a low ridge over the top lame, front to back
+        Dome d{{sx * 0.02f, 0.03f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.108f, 0.094f, 0.108f} * size};
+        std::vector<Vec3> ridge;
+        for (int k = 0; k <= 6; ++k) {
+            Vec3 p, n;
+            d.at(0.6f, -1.4f + 2.8f * float(k) / 6.0f, p, n);
+            ridge.push_back(p + n * 0.007f);
+        }
+        trim.append(hs::sweep(hs::roundRect(0.009f, 0.008f, 0.0f), ridge, false, {0, 1, 0}));
+    }
+    hs::Soup bp, bt;
+    bp.append(plate, S.B[size_t(ua)]);
+    bt.append(trim, S.B[size_t(ua)]);
+    emit(S, ua, slot, std::move(bp));
+    emit(S, ua, trimSlot, std::move(bt));
+}
+
+void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float inflate, int lames) {
+    const HumanoidRig& r = S.r;
+    for (int s = 0; s < 2; ++s) {
+        if (S.mechArm[s]) continue;
+        const int fa = r.foreArm[size_t(s)];
+        LoftStyle st;
+        st.drop = st.rise = 0.25f, st.smooth = 4;
+        const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.02f, -0.24f, inflate, st);
+        hs::Soup plate, trim, strap;
+        const float len = 0.17f / float(lames);
+        for (int i = 0; i < lames; ++i) {
+            // each lame further out than the one above it: shingles from the elbow to the wrist; open on the inside
+            const float t0 = 0.045f + len * float(i), t1 = t0 + len * 1.3f, out = 0.004f + 0.0035f * float(i);
+            auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+                const float a = -2.3f + 4.6f * u, t = t0 + (t1 - t0) * v;
+                loftAt(fl, t, a, out + 0.004f * std::sin(PI * v), p, n);  // a little ridged across each lame
+            };
+            plate.append(hs::plate(f, 9, 2, 0.005f));
+            std::vector<Vec3> edge;
+            for (int k = 0; k <= 9; ++k) {
+                Vec3 p, n;
+                f(float(k) / 9.0f, 1.0f, p, n);
+                edge.push_back(p + n * 0.0035f);
+            }
+            trim.append(hs::sweep(hs::roundRect(0.008f, 0.005f, 0.0f), edge, false, {0, 1, 0}));
+            for (float u : {0.25f, 0.75f}) {
+                Vec3 p, n;
+                f(u, 0.3f, p, n);
+                trim.append(hs::rivet(p + n * 0.005f, n, 0.0042f));
+            }
+        }
+        // two leather straps round the inside of the arm, buckled on the outside
+        for (float t : {0.08f, 0.17f}) {
+            strap.append(hs::sweep(hs::roundRect(0.004f, 0.014f, 0.0f), loftRing(fl, t, 0.003f, 12), true, {0, 1, 0}));
+            Vec3 p, n;
+            const float a = s == 0 ? 2.5f : -2.5f;  // under the open edge of the lames
+            loftAt(fl, t, a, 0.005f, p, n);
+            trim.append(buckle(p, n, fl.ay, 0.022f, 0.02f));
+        }
+        emit(S, fa, slot, std::move(plate));
+        emit(S, fa, trimSlot, std::move(trim));
+        emit(S, fa, strapSlot, std::move(strap));
+    }
+}
+
+void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell) {
+    const HumanoidRig& r = S.r;
+    for (int s = 0; s < 2; ++s) {
+        if (S.mechArm[s]) continue;
+        const int fa = r.foreArm[size_t(s)];
+        LoftStyle st;
+        st.drop = st.rise = 0.25f, st.smooth = 4;
+        const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.12f, end - 0.01f, inflate, st);
+        // Outfit::sleeves blends a cone (radius 0.05 + inflate at the elbow to 0.05 + bell at the hand) into the
+        // sleeve, which the anatomy loft does not see: the cuff stays outside both
+        const float len = length(S.P(r.hand[size_t(s)], {0, 0, 0}) - S.P(fa, {0, 0, 0}));
+        const float t0 = -end - 0.055f;
+        hs::Soup cuff;
+        auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+            // a flared brass band over the end of the sleeve: bars at both edges, a rivet row between
+            const float a = u * 2 * PI, t = t0 + 0.05f * v;
+            const float cone = 0.05f + inflate + (bell - inflate) * std::clamp(t / len, 0.0f, 1.0f);
+            const float rad = std::max(fl.radius(t, a), cone) + 0.006f + 0.007f * v;
+            p = fl.o + fl.ay * t + fl.dir(a) * rad;
+            n = fl.dir(a);
+        };
+        cuff.append(hs::trimmedPlate(f, [](float, float) { return 1.0f; }, 12, 2, 0.004f, true).soup);
+        for (float v : {0.0f, 1.0f}) {
+            std::vector<Vec3> ring;
+            for (int k = 0; k < 12; ++k) {
+                Vec3 p, n;
+                f(float(k) / 12.0f, v, p, n);
+                ring.push_back(p + n * 0.003f);
+            }
+            cuff.append(hs::sweep(hs::roundRect(0.006f, 0.006f, 0.0f), ring, true, {0, 1, 0}));
+        }
+        for (int k = 0; k < 6; ++k) {
+            Vec3 p, n;
+            f((float(k) + 0.5f) / 6.0f, 0.5f, p, n);
+            cuff.append(hs::rivet(p + n * 0.004f, n, 0.0035f));
+        }
+        emit(S, fa, slot, std::move(cuff));
+    }
+}
+
+void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
+    const HumanoidRig& r = S.r;
+    for (int s = 0; s < 2; ++s) {
+        if (S.mechLeg[s]) continue;
+        const float sx = s == 0 ? 1.0f : -1.0f;
+        const int sh = r.shin[size_t(s)];
+        LoftStyle st;
+        st.drop = st.rise = 0.3f, st.smooth = 4;
+        const Loft& kl = S.limbLoft(bit(R_SHIN) | bit(R_THIGH), s, sh, 0.09f, -0.12f, over, st);
+        hs::Soup cop, trim;
+        // the cop: a faceted cap over the front of the knee, highest in the middle
+        auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+            const float a = (u - 0.5f) * 2.0f, t = -0.045f + 0.095f * v;
+            const float bulge = std::sin(PI * v) * std::cos(0.75f * a);
+            loftAt(kl, t, a, 0.004f + 0.024f * bulge * bulge, p, n);  // a dome, highest over the kneecap
+        };
+        cop.append(hs::plate(f, 8, 5, 0.005f));
+        for (float v : {0.0f, 1.0f}) {
+            std::vector<Vec3> edge;
+            for (int k = 0; k <= 8; ++k) {
+                Vec3 p, n;
+                f(float(k) / 8.0f, v, p, n);
+                edge.push_back(p + n * 0.0035f);
+            }
+            trim.append(hs::sweep(hs::roundRect(0.008f, 0.006f, 0.0f), edge, false, {0, 1, 0}));
+        }
+        // a fan (wing) on the outside of the knee
+        auto w = [&](float u, float v, Vec3& p, Vec3& n) {
+            const float a = sx * (1.05f + 0.75f * u), t = -0.035f + 0.08f * v;
+            loftAt(kl, t, a, 0.012f + 0.01f * std::sin(PI * v), p, n);
+        };
+        cop.append(hs::plate(w, 3, 2, 0.004f));
+        // straps round the back of the leg above and below the knee
+        for (float t : {-0.06f, 0.065f}) trim.append(hs::sweep(hs::roundRect(0.004f, 0.012f, 0.0f), loftRing(kl, t, 0.002f, 12), true, {0, 1, 0}));
+        Vec3 p, n;
+        f(0.5f, 0.5f, p, n);
+        if (gear) {  // the Feldscherin's brass gear boss
+            const Mat4 at = frameZ(p + n * 0.004f, n, kl.ay);
+            trim.append(hs::extrude(hs::gearOutline(10, 0.017f, 0.022f), {hs::circle(0.0065f, 10)}, {0.003f}, 0.001f), at);
+            trim.append(hs::rivet(p + n * 0.006f, n, 0.0055f, 8));
+        } else {
+            trim.append(hs::rivet(p + n * 0.005f, n, 0.009f, 8));
+        }
+        emit(S, sh, slot, std::move(cop));
+        emit(S, sh, trimSlot, std::move(trim));
+    }
+}
+
+void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over) {
+    const HumanoidRig& r = S.r;
+    for (int s = 0; s < 2; ++s) {
+        if (S.mechLeg[s]) continue;
+        const int sh = r.shin[size_t(s)];
+        LoftStyle st;
+        st.drop = st.rise = 0.3f, st.smooth = 4, st.ridge = 0.006f, st.ridgeW = 0.5f;  // a keel down the shin
+        const Loft& gl = S.limbLoft(bit(R_SHIN), s, sh, -0.06f, -0.36f, over, st);
+        hs::Soup plate, trim, strap;
+        for (int i = 0; i < 3; ++i) {
+            const float t0 = 0.085f + 0.072f * float(i), t1 = t0 + 0.088f, out = 0.008f + 0.004f * float(i);
+            const float half = 1.2f - 0.08f * float(i);
+            auto f = [&](float u, float v, Vec3& p, Vec3& n) { loftAt(gl, t0 + (t1 - t0) * v, (u - 0.5f) * 2 * half, out, p, n); };
+            plate.append(hs::plate(f, 6, 2, 0.005f));
+            std::vector<Vec3> edge;
+            for (int k = 0; k <= 6; ++k) {
+                Vec3 p, n;
+                f(float(k) / 6.0f, 1.0f, p, n);
+                edge.push_back(p + n * 0.0035f);
+            }
+            trim.append(hs::sweep(hs::roundRect(0.008f, 0.005f, 0.0f), edge, false, {0, 1, 0}));
+            for (float u : {0.12f, 0.88f}) {
+                Vec3 p, n;
+                f(u, 0.25f, p, n);
+                trim.append(hs::rivet(p + n * 0.005f, n, 0.0045f));
+            }
+        }
+        for (float t : {0.13f, 0.26f}) strap.append(hs::sweep(hs::roundRect(0.004f, 0.016f, 0.0f), loftRing(gl, t, 0.004f, 12), true, {0, 1, 0}));
+        emit(S, sh, slot, std::move(plate));
+        emit(S, sh, trimSlot, std::move(trim));
+        emit(S, sh, strapSlot, std::move(strap));
+    }
+}
+
+void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lift) {
+    const HumanoidRig& r = S.r;
+    const int ch = r.chest;
+    const Vec3 c0 = S.P(ch, {0, 0, 0});
+    const float top = c0.y + 0.2f, hip = S.P(r.pelvis, {0, 0, 0}).y + 0.04f;
+    hs::Soup strap, trim;
+    // a strap from the top of one shoulder down across the chest to the other hip, and down the back the same way
+    for (int k = 0; k < (cross ? 2 : 1); ++k) {
+        const float sx = k == 0 ? 1.0f : -1.0f;
+        std::vector<Vec3> front, back;
+        for (int i = 0; i <= 10; ++i) {
+            const float u = float(i) / 10.0f;
+            const float x = c0.x + sx * (0.12f - 0.245f * u), y = top - 0.06f - (top - 0.06f - hip) * u;
+            front.push_back(surfaceHit(S, {x, y, c0.z + 0.5f}, {0, 0, -1}) + Vec3{0, 0, 0.003f + lift});
+            back.push_back(surfaceHit(S, {x, y, c0.z - 0.5f}, {0, 0, 1}) - Vec3{0, 0, 0.003f + lift});
+        }
+        // over the shoulder: a fan of rays from the back over the top to the front, so the strap follows the curve
+        std::vector<Vec3> path(back.rbegin(), back.rend());
+        const Vec3 q{c0.x + sx * 0.12f, top - 0.06f, c0.z};  // mid-shoulder, clear of the collar
+        for (int i = 1; i < 12; ++i) {  // the ends (ph = pi, 0) are the first points of the back and front columns
+            const float ph = PI * (1.0f - float(i) / 12.0f);  // pi = back, pi/2 = top, 0 = front
+            const Vec3 o{0, std::sin(ph), std::cos(ph)};
+            path.push_back(surfaceHit(S, q + o * 0.4f, o * -1.0f) + o * (0.003f + lift));
+        }
+        path.insert(path.end(), front.begin(), front.end());
+        // sweep frame: N = up x T, profile x along N. With up = +X, N is the surface normal everywhere along the path
+        // (front, over the shoulder, back: T never runs along X), so thickness goes along x and the width along y
+        strap.append(hs::sweep(hs::roundRect(0.005f, 0.032f, 0.001f), path, false, {1, 0, 0}));
+        // a buckle on the chest and one on the belly, rivets where it crosses the shoulder
+        for (int i : {3, 7}) {
+            const Vec3 along = normalize(front[size_t(i + 1)] - front[size_t(i - 1)]);
+            trim.append(buckle(front[size_t(i)], {0, 0, 1}, along, 0.04f, 0.036f));
+        }
+    }
+    if (cross) {  // a brass ring where the straps cross
+        const Vec3 p = surfaceHit(S, {c0.x, c0.y + 0.05f, c0.z + 0.5f}, {0, 0, -1}) + Vec3{0, 0, 0.006f};
+        trim.append(hs::extrude(hs::circle(0.024f, 16), {hs::circle(0.014f, 16)}, {0.004f}, 0.0015f), frameZ(p, {0, 0, 1}, {0, 1, 0}));
+    }
+    emit(S, ch, strapSlot, std::move(strap));
+    emit(S, ch, trimSlot, std::move(trim));
+}
+
+}  // namespace game::sculpt

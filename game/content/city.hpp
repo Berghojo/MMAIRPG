@@ -9,6 +9,7 @@
 #include "engine/core/vecmath.hpp"
 #include "engine/render/vegetation.hpp"  // mm::Collider
 #include "engine/terrain/heightfield.hpp"
+#include "game/content/interior.hpp"
 #include "game/sim/dungeon.hpp"           // Rect
 
 namespace game {
@@ -71,7 +72,26 @@ struct CityBuilding {
     int style = 0;       // window family 0..3 (see Bay)
     bool ridgeAlongX = true;
     int chimneys = 0;    // roof stacks (tenements) or tall chimneys (factories)
+    uint8_t turrets = 0; // corner turrets: bit c for corner c (0 (x1,z0), 1 (x1,z1), 2 (x0,z1), 3 (x0,z0))
+    bool spire = false;  // slate spire over the roof
+    float tower = 0;     // > 0: tower shaft of this height above the eaves (with a spire on top)
+    bool clock = false;  // the tower carries clock faces (the plaza landmark)
 };
+/** Covered skybridge between two facing buildings across a street (deck at a.y, a -> b horizontal). */
+struct CityBridge {
+    mm::Vec3 a, b;
+};
+/** Airship moored in the sky over the district (static), nose along yaw. */
+struct CityAirship {
+    mm::Vec3 pos;
+    float yaw = 0;
+    uint32_t seed = 0;
+};
+constexpr float TURRET_R = 1.9f;
+/** Spire width over a building and the clock tower's shaft width. */
+float spireWidth(const struct CityBuilding& b);
+float towerWidth(const struct CityBuilding& b);
+constexpr float SPIRE_RISE = 4.75f;  // spire height in units of its width (gallery to vane)
 
 enum class CityPropKind {
     GasLamp, SteamVent, Bench, MarketStall, Bollard, Crates, Monument, TramStop, GuardPost, DeadTree, SlagHeap, PipeBridge, WaterTank,
@@ -126,13 +146,17 @@ struct CityPlan {
     CitySite dungeonSite;
     std::vector<CityLight> lights;
     std::vector<CitySteam> steam;
+    std::vector<CityBridge> bridges;
+    std::vector<CityAirship> airships;
+    /** Walkable ground storey of every building (index = building); blocked() asks it inside the building. */
+    std::vector<BuildingInterior> interiors;
 
     static constexpr float WALL = 2.2f;          // wall thickness
     static constexpr float WALL_HEIGHT = 7.5f;
     static constexpr float GROUND_STOREY = 4.4f, STOREY = 3.5f;
     static constexpr float SIDEWALK_Y = 0.08f;   // sidewalk top above groundY (roadway is flush)
 
-    /** Inside a building or the city wall (with `margin` around them). */
+    /** A wall, furniture or the city wall within `margin` (inside buildings their interior decides: rooms are walkable). */
     bool blocked(float x, float z, float margin = 0) const;
     /** Height above groundY of the building or wall blocking (x, z) with `margin` (roof and stacks
      *  included), or 0 when nothing blocks it. */
@@ -140,6 +164,8 @@ struct CityPlan {
     /** Reachable on foot from the spawn (flood fill over REACH_CELL cells, ACTOR_MARGIN clearance from
      *  buildings, walls and props). Sealed courtyards are not; points outside the walls' grid are. */
     bool reachable(float x, float z) const;
+    /** Interior of the building whose floor (inside the shell) contains (x, z), or nullptr. */
+    const BuildingInterior* interiorAt(float x, float z) const;
     /** Index of the building containing (x, z), or -1. */
     int buildingAt(float x, float z) const;
     /** On a street, a sidewalk or the plaza. */

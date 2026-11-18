@@ -8,6 +8,7 @@
 #include "engine/core/jobs.hpp"
 #include "engine/core/vecmath.hpp"
 #include "engine/core/rng.hpp"
+#include "engine/gfx/font_atlas.hpp"
 #include "engine/render/gaslight_math.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/mesh.hpp"
@@ -695,6 +696,21 @@ TEST("Fotoscan: Farbabgleich zieht den Mittelwert zum Rezept, Kontrast bleibt") 
     CHECK(none.albedo == scan.albedo);
 }
 
+TEST("Fotoscan: als Modulation behaelt nur die relative Struktur") {
+    mm::MaterialField scan, ref;
+    scan.size = ref.size = 2;
+    scan.albedo = {0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f, 0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f};  // brown leather
+    scan.alpha = {0.3f, 0.7f, 0.3f, 0.7f};                                                       // mean 0.5
+    ref.albedo = std::vector<float>(12, 0.5f);  // recipe: neutral multiplier x0.5
+    mm::scan::toModulation(scan, ref, 0.5f);
+    CHECK(scan.modulation);
+    CHECK_NEAR(scan.albedo[0] + scan.albedo[3], 1.0f, 1e-4f);  // mean multiplier 0.5 in every channel
+    CHECK_NEAR(scan.albedo[2] + scan.albedo[5], 1.0f, 1e-4f);  // the brown is gone, the slot colours it
+    CHECK_NEAR(scan.albedo[3] / scan.albedo[0], 3.0f, 1e-3f);  // contrast kept
+    CHECK_NEAR(scan.alpha[0], 0.4f, 1e-5f);                    // roughness offset around 0.5, scaled
+    CHECK_NEAR(scan.alpha[1], 0.6f, 1e-5f);
+}
+
 TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {
     scan::ScanLayer l;
     l.size = 8;
@@ -720,4 +736,92 @@ TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {
     }
     CHECK(!scan::readScanLayer(path, r, err));
     std::remove(path.c_str());
+}
+
+// ---- UI fonts (engine/gfx/font_atlas.*)
+#ifndef MM_FONT_DIR
+#define MM_FONT_DIR "assets/fonts"
+#endif
+namespace {
+const FontAtlas& uiFonts() {
+    static const FontAtlas atlas(MM_FONT_DIR);
+    return atlas;
+}
+}  // namespace
+
+TEST("Schriftatlas: alle drei Schriften aus den Dateien, Distanzfeld mit Innen und Aussen") {
+    const FontAtlas& a = uiFonts();
+    for (int f = 0; f < FONT_FACES; ++f) CHECK(a.fromFile(FontFace(f)));
+    CHECK(a.width() >= 256);
+    CHECK(a.height() >= 64);
+    CHECK_EQ(a.pixels().size(), size_t(a.width()) * size_t(a.height()));
+    int inside = 0, edge = 0;
+    for (const uint8_t v : a.pixels()) inside += v > 170, edge += v > 100 && v < 156;
+    CHECK(inside > 1000);
+    CHECK(edge > 1000);
+}
+
+TEST("Schriftatlas: Umlaute, Mittelpunkt und Gedankenstrich vorhanden, Ersatzzeichen fuer Unbekanntes") {
+    const FontAtlas& a = uiFonts();
+    for (int f = 0; f < FONT_FACES; ++f)
+        for (const char32_t c : {U'A', U'z', U'0', U'Ä', U'ö', U'ß', U'·', U'%', U'—'}) CHECK(a.hasGlyph(FontFace(f), c));
+    CHECK(!a.hasGlyph(FontFace::Body, U'一'));
+    CHECK_NEAR(a.measure(FontFace::Body, "\xE4\xB8\x80", 20), a.measure(FontFace::Body, "?", 20), 1e-4);  // unknown -> '?'
+}
+
+TEST("Schriftatlas: Breite waechst mit Text, Groesse und Laufweite; Kerning wirkt") {
+    const FontAtlas& a = uiFonts();
+    const float w1 = a.measure(FontFace::Body, "Held", 20), w2 = a.measure(FontFace::Body, "Heldin", 20);
+    CHECK(w1 > 10);
+    CHECK(w2 > w1);
+    CHECK_NEAR(a.measure(FontFace::Body, "Held", 40), 2 * w1, 1e-3);
+    CHECK_NEAR(a.measure(FontFace::Body, "Held", 20, 0.1f), w1 + 3 * 0.1f * 20, 1e-3);  // n-1 gaps
+    CHECK_EQ(a.measure(FontFace::Body, "", 20), 0.0f);
+    CHECK(a.measure(FontFace::Bold, "WWWW", 20) > a.measure(FontFace::Bold, "iiii", 20));
+    CHECK(a.kerning(FontFace::Body, U'A', U'V') < 0);  // classic kerning pair
+    // metrics are proportional to the size and sane
+    CHECK(a.capHeight(FontFace::Body, 20) > 10 && a.capHeight(FontFace::Body, 20) < 18);
+    CHECK(a.ascent(FontFace::Display, 20) >= a.capHeight(FontFace::Display, 20));
+    CHECK(a.lineHeight(FontFace::Body, 20) > a.capHeight(FontFace::Body, 20));
+}
+
+TEST("Schriftatlas: Layout setzt Glyphen auf die Grundlinie, Quads im Atlas") {
+    const FontAtlas& a = uiFonts();
+    int n = 0;
+    float right = 0;
+    bool ok = true;
+    a.layout(FontFace::Bold, "Ab y", 100, 50, 30, 0, [&](const GlyphQuad& q) {
+        ++n;
+        right = q.x1;
+        ok = ok && q.x1 > q.x0 && q.y1 > q.y0 && q.y0 < 50 && q.u0 >= 0 && q.u1 <= 1 && q.v0 >= 0 && q.v1 <= 1 && q.u1 > q.u0;
+    });
+    CHECK_EQ(n, 3);  // the space has no quad
+    CHECK(ok);
+    CHECK(right > 100 && right < 100 + a.measure(FontFace::Bold, "Ab y", 30) + 30);
+}
+
+TEST("Schriftatlas: Zeilenumbruch an Leerzeichen, langes Wort bleibt ganz") {
+    const FontAtlas& a = uiFonts();
+    const std::string text = "Die Druckmeisterin schliesst das Dampfschott hinter der Gruppe";
+    const float maxW = a.measure(FontFace::Body, "Die Druckmeisterin", 16) + 1;
+    const std::vector<std::string> lines = a.wrap(FontFace::Body, text, 16, maxW);
+    CHECK(lines.size() >= 3);
+    std::string joined;
+    for (const std::string& l : lines) {
+        CHECK(a.measure(FontFace::Body, l, 16) <= maxW);
+        joined += (joined.empty() ? "" : " ") + l;
+    }
+    CHECK_EQ(joined, text);
+    CHECK_EQ(a.wrap(FontFace::Body, "Kesselhallenschott", 16, 5).size(), size_t(1));
+}
+
+TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
+    const FontAtlas a("/nonexistent-font-dir");
+    for (int f = 0; f < FONT_FACES; ++f) CHECK(!a.fromFile(FontFace(f)));
+    CHECK(a.hasGlyph(FontFace::Body, U'a'));  // lower case maps to the upper case glyph
+    CHECK_NEAR(a.measure(FontFace::Body, "abc", 10), a.measure(FontFace::Body, "ABC", 10), 1e-5);
+    CHECK_NEAR(a.measure(FontFace::Body, "AB", 10), 0.6f * 10 * 2, 1e-4);
+    int inside = 0;
+    for (const uint8_t v : a.pixels()) inside += v > 200;
+    CHECK(inside > 100);
 }

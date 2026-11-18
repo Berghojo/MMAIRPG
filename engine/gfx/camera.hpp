@@ -2,10 +2,6 @@
 
 namespace mm {
 
-struct Bounds {
-    double x0, y0, x1, y1;
-};
-
 /**
  * 2D camera with camera-relative rendering. World coordinates are doubles (16 px per tile)
  * and grow without bound in an endless world; GPU floats are 32 bit, so everything is
@@ -30,10 +26,6 @@ public:
     float relY() const { return float(renderY_ - originY_); }
     int viewportWidth() const { return vw_; }
     int viewportHeight() const { return vh_; }
-
-    Bounds bounds(double margin = 0) const;
-    void worldToScreen(double wx, double wy, double& sx, double& sy) const;
-    void screenToWorld(double sx, double sy, double& wx, double& wy) const;
 
 private:
     int vw_ = 1, vh_ = 1;
