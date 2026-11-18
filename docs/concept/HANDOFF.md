@@ -22,12 +22,12 @@ Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). Last pushed
 | 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | open: plan = per-vertex palette index in free MeshVertex bytes (g/b/a; `r` is now beard density on skin!), palette per equipped item in Appearance |
 | 14 | All armour "way more detailed" | open: panel lines, sub-plates, straps, buckles, rivets, bevels |
 
-## Beard work in progress (uncommitted)
+## Beard work in progress
 
 Committed: beard cards (`game/content/humanbeard.*`, u >= `BEARD_CARD_U`=16), appended to HAIR slot in
 `characters.cpp`, LODs keep every 1/2/4th card, test "Bart: ...".
 
-Uncommitted on top (all builds, 196 tests passed before the last shader edit):
+Second commit on top (builds, 196/196 tests pass; shader not yet verified in a render):
 - Card winding fixed: `across = cross(dir, n)` so the front face points out of the skin (was the cause of the black patches).
 - Denser cards (1 per 0.4 cm^2), narrower (5.5-8.5 mm), rooted 0.4 mm under the skin, steeper rise then lying down.
 - Moustache length 11 mm (full beard) / 13 mm (moustache) so it no longer hangs over the lips.
@@ -53,7 +53,7 @@ xvfb-run -a -s "-screen 0 1280x720x24" ./build/mmairpg --seed 1337 --size 900x90
 Next steps for beards:
 1. Look at the v5 renders. Still to judge: chunky "shard" look of the cards, how dark the beard reads in the standard style, ragged edge of the beard line on the cheeks.
 2. Run `tools/check.sh --static`. The 6 cppcheck findings (shader.cpp, atmosphere.cpp, texcodec.cpp x2, test_anim.cpp; one more is truncated in the output) are pre-existing baseline mismatches from apt cppcheck 2.13, not from this work.
-3. Commit (English, why in the body, trailer lines below) and push.
+3. Commit fixes (English, why in the body, trailer lines below) and push.
 
 Then continue in this order: #10 other classes, then #13 palettes, then #14 detail.
 
