@@ -35,6 +35,7 @@ add_library(mm_core STATIC
   engine/render/texture_budget.cpp
   engine/render/scan_material.cpp
   engine/render/mesh.cpp
+  engine/render/hardsurface.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
   engine/render/gaslight_math.cpp
@@ -232,7 +233,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hardsurface.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)
