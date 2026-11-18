@@ -137,7 +137,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   icons batch into a few draw calls. The instance layout (16 floats) is mirrored in the sprite VS attributes.
 - Look and primitives: `game/ui/hud_kit.*` (palette, text roles, panel, bar with damage trail, keycap, ornament);
   sizes are 1080p px times `Kit::u` (`hudScale()/2`, follows the framebuffer height). Screens: `game/hud.cpp`.
-  Icons: `game/ui/skill_icons.*` (one per SkillEffect, same order, plus Dodge/Attack/Skull; tested).
+  Glyphs (role emblems, attack, dodge, skull): `game/ui/hud_icons.*`; the skills' painted icons are
+  `game/content/skill_icons.*` (baked at the HUD scale by `Game::ensureSkillIcons`).
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

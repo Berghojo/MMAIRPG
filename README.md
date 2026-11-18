@@ -446,7 +446,7 @@ game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
 game/sim          Figuren-Animation, Welt-/Kampfsimulation; classes (Klassen/Fähigkeiten), party (5 Plätze, Bots),
                   skills (Bedrohung, Fähigkeiten, Geschosse), bots (Bot-Absicht)
 game/game.cpp     Client: Kamera, Eingabe
-game/hud.cpp      HUD, Profiler, Pausenmenue (Aussehen und Bausteine in game/ui/hud_kit.*, Symbole in game/ui/skill_icons.*)
+game/hud.cpp      HUD, Profiler, Pausenmenue (Aussehen und Bausteine in game/ui/hud_kit.*, Glyphen in game/ui/hud_icons.*)
 game/minimap.*    Minimap oben rechts (gebackene Karte + ein Quad pro Frame; Logik in game/content/minimap_map.*)
 tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
 web/              früherer 2D-Prototyp (TypeScript/WebGL2)
