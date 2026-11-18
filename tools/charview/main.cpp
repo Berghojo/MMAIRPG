@@ -6,7 +6,7 @@
 // anywhere, also in CI).
 //
 //   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
-//               [--facial 0..4] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>] --out <file.png>
+//               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -159,7 +159,12 @@ int main(int argc, char** argv) {
         } else if (k == "--lod") lod = std::clamp(std::atoi(val().c_str()), 0, 2);
         else if (k == "--size") size = std::max(200, std::atoi(val().c_str()));
         else if (k == "--zoom") std::sscanf(val().c_str(), "%f,%f", &zy0, &zy1);
-        else if (k == "--wire") wire = true;
+        else if (k == "--naked") look.equipment = {};  // body only: judge the shape without clothes
+        else if (k == "--slider") {                       // override a shape slider: index,value 0..255
+            int sk = 0, sv = 128;
+            std::sscanf(val().c_str(), "%d,%d", &sk, &sv);
+            look.sliders[size_t(std::clamp(sk, 0, int(game::SL_COUNT) - 1))] = uint8_t(std::clamp(sv, 0, 255));
+        } else if (k == "--wire") wire = true;
         else if (k == "--slots") slots = true;
         else if (k == "--obj") obj = val();
         else if (k == "--out") out = val();

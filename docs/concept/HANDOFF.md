@@ -21,6 +21,7 @@ Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). See `git lo
 | 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | done (see below); open: editor UI (no character editor exists yet) |
 | 14 | All armour "way more detailed" | in progress: boots, tassets, thigh rig, Klinge cuirass (+ back plate), Bollwerk legs + gorget, Schuetze pockets/cape done (see below) |
 | 15 | Long coats open at the front, more revealing female armour | done: hollow coat shells open from the belt down (legs show), Feldscherin bodice under a chest V, Klinge V neckline; see the notes below |
+| 16 | Slimmer bodies like the concept art | done: weight slider reaches MakeHuman minweight, lean class looks, coat skirts fitted to the hips (no bustle) |
 
 ## Light armour (#10), first pass
 
@@ -91,6 +92,12 @@ head turns in game.
   hem (and to the collar on the feminine field coat: a chain of cone subs on probed chest knots up to the throat, with a
   leather bodice under it). Klinge: `Outfit::vNeck` cuts jerkin, collar and scarf alike; pecs' inner edge wider,
   gauge lower. Test "Lange Maentel offen" guards legs in front of the coat, the bodice and the V.
+- Slim bodies (#16): `SL_WEIGHT` maps 0..1 straight onto MakeHuman's min/average/max weight (it stopped at 5 % / 95 %
+  before). Klinge 0.05, Feldscherin 0.08, Schuetze 0.22, boss 0.3 (leaner breaks her mantle-over-corset layering),
+  Bollwerk 0.59 (= his old look). Long coats: the skirt was one round cone of fixed radius round the pelvis joint,
+  which sits at the back of the MakeHuman hips, so it stood ~19 cm behind the seat. `Outfit::hipFit` now measures
+  the pelvis skin and fits two side-by-side cones (a stadium) centred on seat and belly; `coverThigh` widens the
+  coat over thigh straps/pouches. `mm_charview --naked` and `--slider k,v` judge body shapes without clothes.
 - Build dir for the game: `build/` (llvmpipe via xvfb, no GPU). `build-check/` for check.sh.
 - `mm_charview --npc <role>,<i> --facial <n>` prints `Look: <hex>` for `--showcase 9 --look`.
 - Commit trailer:
