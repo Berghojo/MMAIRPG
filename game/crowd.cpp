@@ -255,8 +255,9 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
     drawMs_ = drawMs_ * 0.9 + stats_.ms * 0.1;
 }
 
-void Crowd::drawBarks(const NpcSim& sim, const Camera& cam, const PixelFont& font, SpriteBatch& batch, float scale) const {
+void Crowd::drawBarks(const NpcSim& sim, const Camera& cam, const hud::Kit& K) const {
     const auto& npcs = sim.npcs();
+    const float u = K.u;
     for (const Shown& s : shown_) {
         const Npc* n = nullptr;
         for (const Npc& c : npcs)  // ids are indices + 1 in spawn order; fall back to a search
@@ -266,15 +267,23 @@ void Crowd::drawBarks(const NpcSim& sim, const Camera& cam, const PixelFont& fon
             }
         if (!n || n->hidden) continue;
         const size_t i = size_t(n - npcs.data());
-        const float h = 2.05f * (i < views_.size() ? views_[i].scale : 1.0f);
+        const float h = 2.15f * (i < views_.size() ? views_[i].scale : 1.0f);
         const Vec3 head{n->pos.x, n->y + h, n->pos.y};
         const float dist = length(head - cam.eye);
         if (dist > 30) continue;
         float sx, sy;
         if (!cam.worldToScreen(head, sx, sy)) continue;
         const float a = std::clamp(std::min(s.age * 6.0f, (s.duration - s.age) * 2.0f), 0.0f, 1.0f);
-        const float k = dist < 12 ? scale : std::max(1.0f, scale - 1);
-        font.draw(batch, s.text, sx, sy, k, packColor(250, 236, 200, uint32_t(a * 255)), Align::Center, packColor(0, 0, 0, uint32_t(a * 170)));
+        // a speech bubble: smaller further away, a little tail pointing at the speaker
+        const float k = std::clamp(1.25f - dist / 30.0f, 0.75f, 1.0f);
+        mm::TextStyle st = K.body(14 * k, hud::withAlpha(packColor(250, 240, 214), a));
+        st.shadow = 0;
+        const float tw = K.measure(s.text, st), bw = tw + 22 * u * k, bh = 26 * u * k;
+        const float bx = sx - bw / 2, by = sy - bh - 8 * u * k;
+        K.b.shape(bx, by + 2 * u, bw, bh, ShapeStyle{hud::withAlpha(hud::SHADOW, a * 0.7f), 0, bh / 2, 0, 8 * u});
+        K.diamond(sx, by + bh, 10 * u * k, hud::withAlpha(packColor(16, 17, 21, 225), a));
+        K.b.shape(bx, by, bw, bh, ShapeStyle{hud::withAlpha(packColor(16, 17, 21, 225), a), hud::withAlpha(hud::PANEL_EDGE, a), bh / 2, std::max(1.0f, u), 1, 0.8f});
+        K.text(s.text, sx, by + bh / 2, st.at(Align::Center, VAlign::Middle));
     }
 }
 

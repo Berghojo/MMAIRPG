@@ -23,12 +23,18 @@ else()
 endif()
 find_package(Threads REQUIRED)
 
+# stb_truetype (third party, font files -> glyph outlines): implementation in one file, warnings off for it only
+add_library(mm_stb STATIC third_party/stb/stb_truetype_impl.cpp)
+target_include_directories(mm_stb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(mm_stb PRIVATE -w)
+
 # ---------------------------------------------------------------------------
 # Engine core: no GPU (servers, tools, tests)
 add_library(mm_core STATIC
   engine/core/noise.cpp
   engine/core/jobs.cpp
   engine/gfx/image.cpp
+  engine/gfx/font_atlas.cpp
   engine/terrain/heightfield.cpp
   engine/render/texgen.cpp
   engine/render/texcodec.cpp
@@ -47,7 +53,7 @@ add_library(mm_core STATIC
   engine/audio/wav.cpp
 )
 target_include_directories(mm_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(mm_core PUBLIC Threads::Threads)
+target_link_libraries(mm_core PUBLIC Threads::Threads PRIVATE mm_stb)
 target_compile_options(mm_core PRIVATE ${MM_WARNINGS})
 
 # Material recipes (no GPU). Separate so that only material changes re-run the texture bake.
@@ -105,6 +111,7 @@ add_library(mm_game_logic STATIC
   game/sim/bots.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp
+  game/ui/hud_icons.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -170,9 +177,11 @@ if(MM_BUILD_CLIENT)
   target_compile_options(mm_miniaudio PRIVATE -w)
   target_link_libraries(mm_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp engine/audio/device.cpp)
+  add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp
+               engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
-  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio")
+  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
+                                            MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
   # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
@@ -247,6 +256,7 @@ if(MM_BUILD_TESTS)
   enable_testing()
   add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hardsurface.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
+  target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)
 endif()

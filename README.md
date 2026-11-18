@@ -1,8 +1,15 @@
 # MMAIRPG – realistisches Third-Person-Action-RPG mit eigener, optimierter C++-Engine
 
 Eigene Engine in **C++20 + OpenGL 4.5** (Direct State Access, Compute Shader, Multi-Draw-Indirect).
-Einzige externe Abhängigkeit ist **GLFW** (Fenster/Input). OpenGL-Loader, Renderer, Animation, Physik,
-Job-System, Profiler, Schrift, PNG-Encoder und Test-Framework sind selbst geschrieben.
+Einzige externe Abhängigkeit ist **GLFW** (Fenster/Input); mitgeliefert sind miniaudio (Audiogerät) und
+stb_truetype (liest die UI-Schriften). OpenGL-Loader, Renderer, Animation, Physik, Job-System, Profiler,
+Schrift-Atlas, PNG-Encoder und Test-Framework sind selbst geschrieben.
+
+**Oberflaeche:** Distanzfeld-Schrift (Cinzel fuer Titel und Namen, Barlow Semi Condensed fuer Beschriftungen und
+Zahlen, OFL, `assets/fonts/`) in jeder Groesse mit Kontur und Schatten aus einem Atlas; Rauchglas-Paneele, Leisten
+mit Schadensspur, prozedurale Faehigkeitssymbole mit Abklingkreis, Zielrahmen, Bossleiste mit Phasenmarke,
+Gruppenrahmen, Instanz-Tracker, Sprechblasen und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
+und Symbole teilen wenige Draw Calls); die Groesse skaliert mit der Aufloesung (720p bis 4K).
 
 | Wiese am Morgen | Wald |
 |---|---|
@@ -103,6 +110,7 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
+`--ui menu|steuerung|klassen|gruppe` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
 `--showcase all|0..6` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander.
 `--style konzept` schaltet den Prototyp des Concept-Art-Looks ein (Malfilter, Konturen, Messing-Grading, warmer
 Rauchdunst; Stand und Plan: `docs/concept/POC.md`).
@@ -430,7 +438,8 @@ Sie dreht sich mit der Kamera (Blickrichtung zeigt nach oben); **N** schaltet au
 
 ```
 engine/core       Mathe (Vec/Quat/Mat4/Frustum), RNG, Rauschen, Job-System, CPU-Profiler
-engine/gfx        GL-4.5-Loader, DSA-Wrapper, Ring-Buffer, GPU-Timer, Shader, UI (Sprite-Batch, Pixel-Font)
+engine/gfx        GL-4.5-Loader, DSA-Wrapper, Ring-Buffer, GPU-Timer, Shader, UI (Sprite-Batch mit Distanzfeld-Text
+                  und Formen, Schrift-Atlas aus TrueType mit Pixelschrift als Ersatz)
 engine/terrain    Höhenfunktion (identisch in C++ und GLSL), CDLOD-Renderer
 engine/render     Renderer-Pipeline, Atmosphäre, Vegetation, Gras, Mesh-Pool, Textursynthese
 engine/anim       Skelett, FK, analytisches Two-Bone-IK
@@ -438,7 +447,8 @@ engine/net        Netzwerkprotokoll + Snapshot-Interpolation (für den späteren
 game/content      Materialien, Bäume/Felsen/Figurenteile, Platzierungsregeln
 game/sim          Figuren-Animation, Welt-/Kampfsimulation; classes (Klassen/Fähigkeiten), party (5 Plätze, Bots),
                   skills (Bedrohung, Fähigkeiten, Geschosse), bots (Bot-Absicht)
-game/game.cpp     Client: Kamera, Eingabe, HUD, Profiler
+game/game.cpp     Client: Kamera, Eingabe
+game/hud.cpp      HUD, Profiler, Pausenmenue (Aussehen und Bausteine in game/ui/hud_kit.*, Glyphen in game/ui/hud_icons.*)
 game/minimap.*    Minimap oben rechts (gebackene Karte + ein Quad pro Frame; Logik in game/content/minimap_map.*)
 tests/            20 Tests (Mathe, IK, Job-System, Heightfield, Meshes, Platzierung, Kampf, Netz)
 web/              früherer 2D-Prototyp (TypeScript/WebGL2)
