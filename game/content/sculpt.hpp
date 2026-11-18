@@ -270,6 +270,16 @@ void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int be
 /** Big brass gauge on the breastplate (`lf`, chest height `yc`, outer face `out`) and riveted bands over the plackart. */
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
 
+/** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
+void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames);
+void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float inflate, int lames);
+/** Over sleeves that end at forearm-local y `end`, with Outfit::sleeves' `bell`. */
+void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell);
+void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear);
+void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over);
+/** Buckled straps from the shoulders across the chest (and down the back): one diagonal, or crossed with a ring. */
+void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross);
+
 
 /** Hair and the equipped items in layer order (sculpt_outfit.cpp); tags each item's layers with its slot. */
 void dressOutfit(Sculptor& S);

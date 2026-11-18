@@ -1104,6 +1104,8 @@ void dressOutfit(Sculptor& S) {
             break;
         default: break;
     }
+    if (hose.id && (hose.variant & LV_KNEES)) kneeCops(S, METAL, TRIM, hoseShin, !(hose.variant & LV_SHINS));  // gear boss: trousers
+    if (hose.id && (hose.variant & LV_SHINS)) shinLames(S, METAL, TRIM, LEATHER, hoseShin);
     // the top encloses the trousers above the knee: every added shape in its order and blend radius (so the smooth
     // bulge of a baggy seat is reproduced exactly), offset outwards by the top's distance to the trousers
     const uint32_t upper = S.boneMask(bit(R_HIPS) | bit(R_THIGH), -1);
@@ -1134,6 +1136,7 @@ void dressOutfit(Sculptor& S) {
     o.off = S.clothOffset + lift;
     const int tm = top.material;
     float outer = 0, sleeve = 0;  // how far the outermost torso / sleeve layer sits over the anatomy
+    float sleeveEnd = -0.22f, sleeveBell = 0;  // the cut and the bell of the sleeves (brass cuffs sit over them)
     switch (torso) {
         case Torso::Shirt:
             o.tunic(tm, 0.0075f, -0.13f, 0.02f, false);
@@ -1229,7 +1232,7 @@ void dressOutfit(Sculptor& S) {
         case Torso::FieldCoat: {  // Feldscher: long canvas coat, flared from the belt (split front and back), stand-up collar
             const int c = o.tunic(tm, 0.026f, -0.8f, 0.2f, false, 0, 0.1f);
             o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
-            o.sleeves(tm, sleeve = 0.022f, -0.23f, 0.01f);
+            o.sleeves(tm, sleeve = 0.022f, sleeveEnd = -0.23f, sleeveBell = 0.01f);
             for (float x : {0.05f, -0.05f}) o.buttons(TRIM, c, 4, 0.1f, -0.16f, x);
             if (top.variant & TV_SASH) o.sash(CLOTH2, c);
             else o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
@@ -1263,6 +1266,8 @@ void dressOutfit(Sculptor& S) {
         }
         default: break;
     }
+    // straps first: they are laid onto the garment, under the armband, scarf and pauldrons
+    if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat);
     if (top.variant & TV_ARMBAND) o.armband(CLOTH, CLOTH2, sleeve + lift);
     if (top.variant & TV_MEDKIT) o.medkit(TRIM, CLOTH2);
     if (top.variant & TV_HORN) o.horn(TRIM);
@@ -1271,10 +1276,15 @@ void dressOutfit(Sculptor& S) {
     if (top.variant & TV_GAUNTLETS) {
         o.gloves(LEATHER, -0.18f, 0.012f);
         const float armOut = std::max(0.02f, sleeve + lift + LAYER_GAP) + (o.heavy ? 0.012f : 0.0f);  // Bollwerk: thick arms
-        o.vambraces(METAL, TRIM, -0.06f, -0.21f, armOut);
+        if (top.variant & TV_BRACERS) lamedBracers(S, METAL, TRIM, LEATHER, armOut, 4);
+        else o.vambraces(METAL, TRIM, -0.06f, -0.21f, armOut);
         if (o.heavy) heavyArms(S, METAL, TRIM, armOut);
     }
     if (top.variant & TV_SCARF) o.scarf(CLOTH2);
+    if (top.variant & TV_CUFFS) brassCuffs(S, TRIM, sleeve + lift, sleeveEnd, sleeveBell + lift);
+    // one shoulder plate on the right (the weapon side): brass on the Feldscherin's coat, leather on the duster
+    if ((top.variant & TV_SHOULDER) && !shoulders.id)
+        lightPauldron(S, 1, torso == Torso::FieldCoat ? TRIM : LEATHER, TRIM, (1.05f + outer + lift) * S.ph.shoulders, 2);
     tag(EQ_TOP);
     S.cover.clear();
     outer += lift;
@@ -1285,7 +1295,8 @@ void dressOutfit(Sculptor& S) {
         case Shoulders::Pauldron: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 1); break;
         case Shoulders::Pauldrons:
             if (o.heavy) heavyPauldrons(S, shoulders.material, TRIM, (1.38f + outer * 2) * S.ph.shoulders);
-            else o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 3);
+            else
+                for (int s = 0; s < 2; ++s) lightPauldron(S, s, shoulders.material, TRIM, (1.08f + outer) * S.ph.shoulders, 3);
             break;
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
         default: break;

@@ -42,12 +42,16 @@ enum ItemId : uint8_t {
 
 /** Oberteil variant bits: gloves are part of a top (Handwear is no slot), the scarf is a neck variant; the rest are
  * the accessories a top carries: armband with a red cross (left arm), sash with trailing ends, bandolier harness,
- * medical kit at the right hip, signal horn at the right hip. */
-enum TopVariant : uint8_t {
-    TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128
+ * medical kit at the right hip, signal horn at the right hip; modelled pieces (armour_light.cpp): segmented forearm
+ * lames instead of the gauntlets' vambraces, buckled straps crossing the chest, one shoulder plate on the right
+ * and brass cuffs at the wrists. */
+enum TopVariant : uint16_t {
+    TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128,
+    TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048
 };
-/** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free. */
-enum LegVariant : uint8_t { LV_LEATHER = 1 };
+/** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
+ * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp). */
+enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4 };
 
 /** Stat modifiers of an item; multipliers multiply, the rest adds (same meaning as AugmentStats). */
 struct ItemStats {
@@ -63,7 +67,7 @@ struct ItemInfo {
     const char* name;  // German, upper case (pixel font)
     /** Sculpt piece of the slot's enum (Headwear, Shoulders, Torso, Legwear, Footwear, Back, Weapon, Offhand). */
     uint8_t piece;
-    uint8_t variant;   // Oberteil: TopVariant bits
+    uint16_t variant;  // Oberteil: TopVariant bits, Hose: LegVariant bits
     uint8_t material;  // CharSlot of the main surface (CLOTH, CLOTH2, LEATHER, METAL)
     int8_t tint;       // palette index the material's colour slot gets on equip(); -1 keeps the wearer's colour
     ItemStats stats;
