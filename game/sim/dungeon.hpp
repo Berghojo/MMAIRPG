@@ -21,12 +21,18 @@ struct Rect {
     float depth() const { return z1 - z0; }
 };
 
-enum class RoomKind { Entrance, Corridor, Chamber, BossArena };
+/**
+ * Pool: not walkable (toxic pool or abyss under catwalks and platforms); it still counts as inside the works
+ * (floor height, ceiling). Rooms may overlap (a round hall is a union of rectangles).
+ */
+enum class RoomKind { Entrance, Corridor, Chamber, BossArena, Pool };
 struct Room {
     Rect r;
     RoomKind kind;
     float height = 4;  // clear height under the ceiling (vault crown for halls)
     float spring = 0;  // halls: height where the vault springs from the walls (0: flat ceiling)
+    int section = 0;   // raid section (DungeonLayout::sections)
+    int segment = -1;  // >= 0: destructible platform piece, bit `segment` of the sim's destroyed mask
 };
 
 /**
@@ -53,6 +59,19 @@ enum class PropKind {
     LiftCage,   // brass lift cage inside (arrival in the entrance hall)
     Seal,       // steam curtain in front of the boss arena while it is sealed
     FloorSeal,  // brass turbine grate in the boss arena floor
+    // ---- Atoxic reactor raid (blockout pieces; the look is parked until the art direction is settled)
+    IronWall,       // riveted dark iron wall plate (box, like Wall)
+    ReactorColumn,  // glowing green reactor column: pos = bottom centre, size = (diameter, height, -) (collider, light)
+    ToxicPool,      // toxic liquid surface in a pool room: pos = centre of the surface, size = box extent
+    Track,          // maintenance rails on the floor along the facing, size = (gauge, -, length)
+    Gallery,        // one tier of the round hall's galleries: pos = hall centre at deck height, size = (radius, -, deck depth)
+    GasLamp,        // wall gas lamp facing out of the wall (light)
+    CoolantValve,   // coolant valve platform (Kernwaechter), tag = valve index
+    ShieldZone,     // lead-glass radiation shield: standing inside sheds radiation, size.x = diameter
+    PurgeVent,      // purge vent: interacting cleanses radiation, tag = vent index
+    ControlRing,    // purple control ring on the platform floor (Dampfladung), size.x = diameter
+    PlatformTile,   // destructible platform piece, tag = segment
+    ArcPylon,       // tesla pylon of the collapse: blue-white arcs (light)
 };
 
 /** A static piece of the works. */
@@ -63,6 +82,7 @@ struct Prop {
     float yaw = 0;
     uint32_t seed = 0;
     float pitch = 0;  // Pipe: angle above the horizontal (pi/2 = straight up)
+    int tag = -1;     // raid pieces: valve / vent / segment index, seal: boss site index
 };
 
 /** Light-emitting prop (gas brazier, furnace mouth, gauge glow, lift lamp) for the renderer's point lights. */
@@ -87,13 +107,48 @@ enum class EnemyKind { None, Warrior, Brute, Boss };
 struct PackSpawn {
     mm::Vec2 pos;
     std::vector<EnemyKind> members;
+    int section = 0;  // raid section the pack guards
+    int look = -1;    // trash look (Actor::look) of the pack, -1 = mixed
+};
+
+/** The three raid bosses of the Atoxic reactor, in order. */
+enum class RaidBoss : uint8_t { Kernwaechter, Dampfladung, Geistermaschine };
+constexpr int RAID_BOSSES = 3;
+const char* raidBossName(RaidBoss b);
+
+/** Where a boss fight happens. Entry seals close behind the raid while it fights; the exit stays shut until the boss is down. */
+struct BossSite {
+    RaidBoss boss = RaidBoss::Kernwaechter;
+    int section = 0;
+    Rect arena;          // engagement area (inside the round hall or the platform grid)
+    mm::Vec2 pos;        // boss start; the chest of the last boss
+    float yaw = 0;       // boss start facing
+    Rect entry, exit;    // seal rectangles in the doorways
+    mm::Vec2 rally;      // in front of the entry: where a wiped raid gathers again
+    int firstSegment = -1, segments = 0;  // destructible floor pieces of this arena
+};
+
+/** Mechanic spots on the floor. */
+struct RaidSite {
+    enum Kind : uint8_t { CoolantValve, ShieldZone, PurgeVent, ControlRing } kind;
+    mm::Vec2 pos;
+    float radius = 1.5f;
+    int boss = -1;  // boss site it belongs to (-1: any time)
+};
+
+/** One of the five sections of the raid, in order. */
+struct RaidSection {
+    const char* name;
+    Rect area;
+    float radiation = 0;  // ambient radiation outside boss fights (0..1)
 };
 
 /**
- * One instanced dungeon: the Undercity pump works, buried below the terrain and reached by a lift.
- * Hybrid layout - the entrance hall and the boss arena (turbine hall) are fixed templates, the boiler,
- * pump and cistern halls and the sewer tunnels between them are generated from the seed. Everything
- * walkable is a union of axis-aligned rooms at one floor height.
+ * One instanced dungeon: ATOXIC - RAID: DER REAKTOR, buried below the terrain and reached by a lift. Five
+ * sections in a row towards +z: Eingang - Die Wartungstunnel, Die Giftkammern, Der Reaktor-Kern (Kernwaechter),
+ * Die Steuerplattformen (Dampfladung), Der Zusammenbruch (Geistermaschine). The plan is a fixed template;
+ * the seed varies decoration and trash. Everything walkable is a union of axis-aligned rooms at one floor height.
+ * `bossArena`/`bossPos`/`seal` are the last boss's (chest, minimap).
  */
 struct DungeonLayout {
     std::string name;
@@ -111,9 +166,20 @@ struct DungeonLayout {
     Rect seal;             // doorway into the boss arena (blocked while sealed)
     Rect bounds;           // whole footprint including walls (kept clear of trees above)
     float roofY = 0;       // highest ceiling top; the terrain is above it everywhere
+    // ---- raid
+    std::vector<RaidSection> sections;
+    std::vector<BossSite> bossSites;
+    std::vector<RaidSite> sites;
+    std::vector<mm::Collider> solids;  // circular obstacles (columns, boilers, braziers, scrap, reactor columns)
 
-    /** On the floor (any room). `margin` keeps a body radius away from the walls. */
-    bool walkable(float x, float z, float margin = 0) const;
+    /** On the floor (any open room). `margin` keeps a body radius away from the walls; `down` = destroyed segments. */
+    bool walkable(float x, float z, float margin = 0, uint64_t down = 0) const;
+    /** Index of the open room containing (x, z), or -1. */
+    int roomAt(float x, float z, uint64_t down = 0) const;
+    /** Section of the room at (x, z) (or the nearest section area), 0 outside. */
+    int sectionAt(float x, float z) const;
+    /** Builds the lookup grid and the solid list (generateDungeon calls it; again after editing rooms/props by hand). */
+    void buildIndex();
     /** Inside the works' footprint (floor height applies while in the instance). */
     bool onPlatform(float x, float z) const;
     /** Lowest ceiling over (x, z) inside the works, or a huge value outside. */
@@ -122,6 +188,15 @@ struct DungeonLayout {
     void colliders(float x, float z, float radius, std::vector<mm::Collider>& out) const;
     /** Trash value of an enemy kind towards the completion percentage. */
     static int trashValue(EnemyKind k) { return k == EnemyKind::Warrior ? 2 : k == EnemyKind::Brute ? 5 : 0; }
+
+private:
+    // uniform grid over `bounds` (rooms grown by a wall's thickness), compressed rows: cell -> room indices
+    float cell_ = 2.0f;
+    int gw_ = 0, gh_ = 0;
+    std::vector<uint32_t> cellStart_;
+    std::vector<uint16_t> cellRooms_;
+    template <class F>
+    void forRoomsAt(float x, float z, F&& f) const;
 };
 
 /**

@@ -20,7 +20,7 @@ struct CityPlan;  // game/content/city.hpp
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
 struct ThreatTable {
-    static constexpr int N = 8;
+    static constexpr int N = 12;  // a raid of ten all on one boss
     std::array<int, N> id{};
     std::array<float, N> value{};
     void add(int actor, float amount);
@@ -137,6 +137,10 @@ struct Actor {
     int heat = 0;                 // Rifle: shots since the last vent
     bool shotFired = false;       // Rifle: this step's shot is out
     int aimTarget = 0;            // Rifle: who the current shot aims at (0 = straight ahead)
+    // raid
+    float rad = 0;                // party members: radiation stacks 0..RAD_MAX (game/sim/radiation.hpp)
+    int encounter = -1;           // raid bosses: their DungeonLayout::bossSites index
+    float stunned = 0;            // raid bosses: seconds left of a stun (overload interrupted)
 
     bool alive() const { return hp > 0; }
 };
@@ -194,6 +198,9 @@ struct Telegraph {
     float tick = 0;           // > 0: applies every `tick` seconds while it lasts (heal mist) instead of once
     float tickTimer = 0;
     bool animStarted = false;  // owner's heavy swing is timed to land when the telegraph resolves
+    int segment = -1;          // raid: the platform piece this volley destroys when it lands (hits whoever stands on it)
+    float radiation = 0;       // raid: radiation stacks added to every party member it hits
+    bool soak = false;         // raid: a soak circle (shown, never dealt by the telegraph itself, bots don't flee it)
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -214,6 +221,30 @@ struct InstanceRun {
     int keyChange = 0;  // keystone upgrade after completion
     int partySize = 5;  // members when the run started
     float scale = 1;    // enemy health and damage factor from the party size
+    // ---- raid (game/sim/raid.cpp). `sealed` = trash gate in front of the first boss; `bossEngaged`/`bossId` = the
+    // current encounter; `bossDead` = the last boss is down (chest, completion)
+    int encounter = 0;                  // boss site being fought or next
+    std::array<int, 3> bossIds{};       // actor of each boss site
+    std::array<bool, 3> downed{};       // boss site cleared
+    uint64_t platformsDown = 0;         // destroyed platform pieces (DungeonLayout Room::segment bits)
+    float radiation = 0;                // raid-wide ambient radiation 0..1 (HUD)
+    float fightTime = 0;                // seconds into the current boss fight
+    float overload = -1;                // Kernwaechter: seconds left of the core overload (< 0: none)
+    float valveHold = 0;                // seconds all four coolant valves have been held at once
+    int overloads = 0, overloadsInterrupted = 0, overloadsSoaked = 0;
+    std::array<int, 4> valveBy{};       // party member on each valve (0: free)
+    std::array<int, 4> valveJob{};      // bot sent to each valve during an overload
+    float ringTime = -1;                // Dampfladung: seconds the control ring stays live (< 0: off)
+    float ringHold = 0;                 // seconds >= 3 members have stood in the ring
+    std::array<int, 3> ringJob{};       // bots sent to the ring
+    float vented = 0;                   // Dampfladung: armour vented (double damage) for this long
+    int volleys = 0;
+    float collapseTimer = 0;            // Geistermaschine: next floor piece to crumble
+    bool collapsing = false;
+    int echoWaves = 0;
+    std::array<float, 16> purgeCooldown{};  // per DungeonLayout::sites index (purge vents)
+    std::string banner;                 // raid warning for the HUD ("KERNUEBERLADUNG!")
+    float bannerTime = 0;
 };
 
 /**
@@ -247,6 +278,19 @@ public:
     const InstanceRun& run() const { return run_; }
     InstanceRun& run() { return run_; }
     const std::vector<Telegraph>& telegraphs() const { return telegraphs_; }
+    // ---- raid (game/sim/raid.cpp)
+    /** Where the raid should head next: the next pack alive in raid order, else the current boss (or the chest). */
+    mm::Vec2 nextObjective() const;
+    /** A doorway seal of boss site `site` blocks movement right now (exit = the far doorway). */
+    bool sealClosed(int site, bool exit) const;
+    /** Party member standing inside a radiation shield. */
+    bool shielded(const Actor& a) const;
+    /** Purge vent (DungeonLayout::sites index) within reach of `a` and ready, or -1. */
+    int purgeVentNear(const Actor& a) const;
+    /** Interact at a purge vent: clears the actor's radiation; false if none is in reach and ready. */
+    bool tryPurge(Actor& a);
+    /** Whether destroying `segment` (with `down` already gone) keeps every protected piece reachable. */
+    bool segmentRemovable(int segment, uint64_t down) const;
     /** Hero damage multiplier from loot (persists across runs). */
     float gearScore() const { return gear_; }
 
@@ -348,6 +392,24 @@ private:
     void spawnInstanceActor(EnemyKind kind, mm::Vec2 at, int pack);
     void openChest();
     void wipe();
+    // raid.cpp
+    void spawnRaidBosses();
+    void updateRaid(float dt);
+    void thinkRaidBoss(Actor& a, float dt);
+    void thinkKernwaechter(Actor& a, Actor& t, float dt);
+    void thinkDampfladung(Actor& a, Actor& t, float dt);
+    void thinkGeistermaschine(Actor& a, Actor& t, float dt);
+    void onBossKilled(const Actor& boss);
+    float raidDamageTaken(const Actor& target) const;
+    void destroySegment(int segment);
+    void resetEncounter(int site);
+    void assignRaidJobs();
+    /** Bot side: a raid job (valve, ring, purge vent, shield, soak) for `a`; false if none. */
+    bool raidJob(const Actor& a, mm::Vec2& goal, bool& interact) const;
+    /** Nearest walkable spot outside every hostile telegraph (bots fleeing); false if there is none near. */
+    bool safeSpot(const Actor& a, mm::Vec2& out) const;
+    void castTelegraph(Actor& owner, Telegraph t);
+    std::vector<int> partyIds() const;
 
     const mm::Heightfield& hf_;
     Ground ground_;

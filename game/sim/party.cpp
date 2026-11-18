@@ -14,6 +14,13 @@ const BotProfile ROSTER[] = {
     {"Mirte", ClassId::Feldscher, 2},
     {"Sporn", ClassId::Klinge, 3},
     {"Lunte", ClassId::Schuetze, 0},
+    // raid companions (the second group)
+    {"Gerlinde", ClassId::Bollwerk, 1},
+    {"Ottilie", ClassId::Feldscher, 2},
+    {"Rasp", ClassId::Klinge, 3},
+    {"Zunder", ClassId::Schuetze, 0},
+    {"Kolben", ClassId::Klinge, 3},
+    {"Hahn", ClassId::Schuetze, 0},
 };
 uint32_t mix(uint32_t x) {
     x ^= x >> 16;
@@ -104,8 +111,19 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize) {
         const int i = party.freeSlot();
         if (i < 0) break;
         ClassId cls;
-        if (party.count(PartyRole::Tank) == 0) cls = ClassId::Bollwerk;
-        else if (party.count(PartyRole::Healer) == 0) cls = ClassId::Feldscher;
+        // role need of the seat's group first, then the raid's extra healer (only once the second group is filled)
+        const int g = groupOf(i);
+        int gTank = 0, gHeal = 0;
+        for (int k = g * GROUP_SIZE; k < (g + 1) * GROUP_SIZE; ++k) {
+            const PartySlot& o = party.slots[size_t(k)];
+            if (o.kind == PartySlot::Kind::Empty) continue;
+            gTank += classDef(o.cls).role == PartyRole::Tank ? 1 : 0;
+            gHeal += classDef(o.cls).role == PartyRole::Healer ? 1 : 0;
+        }
+        const int healers = targetSize >= RAID_SIZE ? 3 : targetSize > GROUP_SIZE ? 2 : 1;
+        if (gTank == 0) cls = ClassId::Bollwerk;
+        else if (gHeal == 0) cls = ClassId::Feldscher;
+        else if (g > 0 && party.count(PartyRole::Healer) < healers) cls = ClassId::Feldscher;
         else {
             int melee = 0, ranged = 0;
             for (const PartySlot& s : party.slots)
@@ -121,7 +139,7 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize) {
             for (const PartySlot& s : party.slots) used = used || (s.kind == PartySlot::Kind::Bot && s.roster == r);
             if (!used) roster = r;
         }
-        if (roster < 0) break;  // roster exhausted (cannot happen with five seats)
+        if (roster < 0) break;  // roster exhausted (cannot happen: three or more companions of every class)
         PartySlot& s = party.slots[size_t(i)];
         s = {};
         s.kind = PartySlot::Kind::Bot;
@@ -143,6 +161,6 @@ int removeBot(Party& party) {
     return 0;
 }
 
-float partyScale(int members) { return 0.5f + 0.125f * float(std::clamp(members, 1, PARTY_SIZE) - 1); }
+float partyScale(int members) { return 0.5f + 0.5f * float(std::clamp(members, 1, RAID_SIZE) - 1) / float(RAID_SIZE - 1); }
 
 }  // namespace game
