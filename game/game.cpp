@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 
 #include "engine/audio/sounds.hpp"  // AUDIO
@@ -18,6 +19,9 @@
 #include "game/sim/character.hpp"
 #include "game/ui/controls.hpp"  // MENU
 
+#ifndef MM_FONT_DIR  // set by CMake to the source tree's assets/fonts
+#define MM_FONT_DIR "assets/fonts"
+#endif
 #ifndef MM_AUDIO_DIR  // set by CMake to the source tree's assets/audio
 #define MM_AUDIO_DIR "assets/audio"
 #endif
@@ -244,8 +248,18 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /NPC
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
-    const uint8_t w[4] = {255, 255, 255, 255};
-    white_ = std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, w);
+    {  // HUD: fonts (distance-field atlas) and icons
+        const auto hudStart = std::chrono::steady_clock::now();
+        std::error_code ec;
+        const char* env = std::getenv("MM_ASSETS");
+        std::string fonts = env && *env ? std::string(env) + "/fonts" : std::string();
+        if (fonts.empty() || !std::filesystem::is_directory(fonts, ec)) fonts = std::filesystem::is_directory(MM_FONT_DIR, ec) ? MM_FONT_DIR : "assets/fonts";
+        font_ = std::make_unique<Font>(fonts, &jobs_);
+        hudIconAtlas_ = bakeHudIcons(96);
+        hudIcons_ = std::make_unique<Texture>(hudIconAtlas_.width, hudIconAtlas_.height, TexFormat::RGBA8, TexFilter::Linear, hudIconAtlas_.rgba.data());
+        std::printf("HUD: Schriftatlas %dx%d, %d Symbole, %.0f ms\n", font_->atlas().width(), font_->atlas().height(), HUD_ICONS,
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - hudStart).count());
+    }
     minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad());  // MINIMAP: bakes its layers once
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
@@ -799,16 +813,18 @@ void Game::update(float dt) {
         a.anim.offhand = offhands_[arch];
         a.anim.stowReach = int(models_[arch].reach);
     }
-    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a finished cooldown flashes once
+    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
         const Actor& p = sim_->player();
         for (int k = 0; k < SKILL_SLOTS; ++k) {
             const size_t i = size_t(k);
             skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
             skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
-            if (lastCooldown_[i] > 0 && p.cooldown[i] <= 0) skillReadyFlash_[i] = 0.35f;
-            lastCooldown_[i] = p.cooldown[i];
+            const int charges = skillCharges(p, k);
+            if (chargesKnown_ && charges > lastCharges_[i]) skillReadyFlash_[i] = 0.35f;
+            lastCharges_[i] = charges;
         }
-        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && p.cooldown[size_t(pin.skill)] > 0) skillDenied_[size_t(pin.skill)] = 0.45f;
+        chargesKnown_ = true;
+        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
     }
@@ -906,16 +922,18 @@ void Game::spawnEffects() {
                 const Actor* t = sim_->find(e.target);
                 const bool friendHurt = t && t->faction == Faction::Player;
                 const uint32_t col = e.type == CombatEvent::Kill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0});
+                const bool big = e.type == CombatEvent::Kill || e.damage >= 20;
+                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0, big ? FloatText::Big : FloatText::Damage,
+                                  float(fx_.range(-1, 1))});
                 break;
             }
             case CombatEvent::Heal:  // green numbers and rising motes
                 burst(e.where - Vec3{0, 0.6f, 0}, 10, {0.25f, 1.0f, 0.4f}, true, 1.2f, 0.04f, -1.5f, 2.0f);
-                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(110, 240, 120), 0});
+                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Absorb:  // the steam shield eats the hit
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.5f, 0.18f, -0.4f);
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("(%.0f)", e.damage), packColor(170, 200, 255), 0});
+                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Skill: {
                 const Actor* a = sim_->find(e.attacker);
@@ -971,12 +989,13 @@ void Game::spawnEffects() {
                     default: burst(a->anim.pos + Vec3{0, 0.3f, 0}, 10, {0.6f, 0.58f, 0.55f}, false, 1.2f, 0.18f, -0.2f); break;  // dust
                 }
                 if (a->id == playerId || a->bot)  // the skill's name over the caster, small
-                    texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f});
+                    texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f,
+                                      FloatText::SkillName, 0});
                 break;
             }
             case CombatEvent::Interrupt:  // a wind-up snapped shut: says so over the enemy
                 burst(e.where, 14, {1.0f, 0.85f, 0.3f}, true, 2.2f, 0.04f, 4.0f);
-                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, "UNTERBROCHEN", packColor(255, 210, 90), 0});
+                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, "Unterbrochen", packColor(255, 210, 90), 0, FloatText::Big, 0});
                 break;
             case CombatEvent::Blast:  // one barrage shell: fire, sparks and a puff of dirt
                 burst(e.where + Vec3{0, 0.3f, 0}, 12, {1.0f, 0.55f, 0.2f}, true, 3.0f, 0.06f, 5.0f, 1.6f);
@@ -1292,356 +1311,13 @@ void Game::render(float dt) {
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
     renderer_->settings = outside;
     // ---- end undercity
+    hudDt_ = std::clamp(dt, 0.0f, 0.1f);
     drawHud(w, h);
 }
 
-void Game::drawHud(int w, int h) {
-    for (FloatText& t : texts_) {
-        t.age += 1.0f / 60.0f;
-        t.pos.y += 0.012f;
-    }
-    std::erase_if(texts_, [](const FloatText& t) { return t.age > 1.2f; });
+// HUD drawing, menu layout and pause menu drawing: game/hud.cpp
 
-    ui_.zoom = 1;
-    ui_.x = w / 2.0;
-    ui_.y = h / 2.0;
-    ui_.prepare(w, h);
-    batch_->begin(ui_);
-    const UvRect full{0, 0, 1, 1};
-    const float s = hudScale();
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
-        rect(x - 2, y - 2, bw + 4, bh + 4, packColor(0, 0, 0, 150));
-        rect(x, y, bw, bh, back);
-        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
-    };
-
-    if (hudVisible_) {
-        const Actor& p = sim_->player();
-        // health + Energie (bottom left). Energie is only for dodging: notches mark one roll each, the bar
-        // dims while a roll is not affordable and flashes red when one was refused.
-        const float bx = 14 * s, by = float(h) - 30 * s, ew = 110 * s;
-        bar(bx, by, ew, 5 * s, p.hp / p.maxHp, packColor(170, 32, 28), packColor(40, 10, 10, 200));
-        const bool canDodge = p.energy >= DODGE_ENERGY;
-        const uint32_t energyCol = dodgeDenied_ > 0 ? packColor(230, 60, 40) : canDodge ? packColor(225, 185, 70) : packColor(120, 100, 60);
-        bar(bx, by + 9 * s, ew, 4 * s, p.energy / p.maxEnergy, energyCol, dodgeDenied_ > 0 ? packColor(70, 15, 10, 220) : packColor(30, 25, 10, 200));
-        for (float e = DODGE_ENERGY; e < p.maxEnergy - 1; e += DODGE_ENERGY)
-            rect(bx + ew * e / p.maxEnergy - std::max(1.0f, s / 2) / 2, by + 9 * s, std::max(1.0f, s / 2), 4 * s, packColor(0, 0, 0, 200));
-        font_.draw(*batch_, fmt("ENERGIE %d", int(p.energy / DODGE_ENERGY)), bx + ew + 5 * s, by + 8 * s, std::max(1.0f, s - 1),
-                   energyCol);
-        font_.draw(*batch_, p.name, bx, by - 11 * s, s, packColor(235, 225, 200));
-
-        // nearest enemy in front: name + health above the head; boss-style bar at the top
-        const Actor* focus = nullptr;
-        float best = 1e9f;
-        for (const Actor& a : sim_->actors()) {
-            if (a.faction == Faction::Player || !a.alive()) continue;
-            const Vec3 d = a.anim.pos - p.anim.pos;
-            const float dist = length(d);
-            if (dist < 14 && dist < best) {
-                best = dist;
-                focus = &a;
-            }
-            float sx, sy;
-            if (dist < 22 && camera_.worldToScreen(a.anim.pos + Vec3{0, 2.05f, 0}, sx, sy)) {
-                const float k = a.hp / a.maxHp;
-                if (k < 1) bar(sx - 20 * s, sy, 40 * s, 2 * s, k, packColor(180, 40, 30), packColor(30, 10, 10, 180));
-            }
-        }
-        drawInstanceHud(s, w, h);
-        drawPartyHud(s, w, h);
-        minimap_->draw(*batch_, font_, s, w, h, camYaw_, *sim_, npcs_.get());  // MINIMAP
-        if (focus && !(sim_->run().active && sim_->run().bossEngaged && !sim_->run().bossDead)) {
-            const float bw = 160 * s;
-            font_.draw(*batch_, focus->name, float(w) / 2, 12 * s, s, packColor(230, 220, 200), Align::Center);
-            bar(float(w) / 2 - bw / 2, 23 * s, bw, 3 * s, focus->hp / focus->maxHp, packColor(170, 32, 28), packColor(30, 8, 8, 200));
-        }
-        if (crowd_ && npcsPopulated_ && crowd_->ready() && !sim_->run().active) crowd_->drawBarks(*npcs_, camera_, font_, *batch_, std::max(1.0f, s - 1));  // NPC
-        for (const FloatText& t : texts_) {
-            float sx, sy;
-            if (!camera_.worldToScreen(t.pos, sx, sy)) continue;
-            const float a = std::clamp(1.4f - t.age * 1.2f, 0.0f, 1.0f);
-            font_.draw(*batch_, t.text, sx, sy, s, (t.color & 0x00ffffffu) | (uint32_t(a * 255) << 24), Align::Center,
-                       packColor(0, 0, 0, uint32_t(a * 200)));
-        }
-        // ---- AUDIO: mute / volume indicator
-        if (muted_ || volumeShown_ > 0)
-            font_.draw(*batch_, muted_ ? std::string("TON AUS") : fmt("LAUTSTAERKE %.0f %%", double(volume_ * 100)), float(w) - 14 * s,
-                       14 * s, s, packColor(235, 225, 200), Align::Right, packColor(0, 0, 0, 160));
-        // ---- /AUDIO
-        if (!p.alive()) font_.draw(*batch_, "IHR SEID GEFALLEN", float(w) / 2, float(h) / 2 - 20 * s, s * 2, packColor(200, 40, 30), Align::Center);
-        if (!window_.mouseCaptured() && !menu_.open()) {
-            static const std::string hint = controlHintLine();  // MENU: from the controls table
-            font_.draw(*batch_, hint, float(w) / 2, float(h) - 10 * s, std::max(1.0f, s - 1), packColor(230, 225, 210, 200), Align::Center);
-        }
-    }
-    if (profiler_) {
-        std::vector<std::string> lines;
-        const RenderStats& st = renderer_->stats();
-        lines.push_back(fmt("%.0f FPS · %d DRAW CALLS · %d DISPATCHES · %.2f MIO DREIECKE", fpsSmooth_, gpuStats.drawCalls, gpuStats.dispatches,
-                            double(gpuStats.triangles) / 1e6));
-        lines.push_back(fmt("TERRAIN %zu KNOTEN · VEGETATION %zu INSTANZEN / %zu ZELLEN · %zu DYN", st.terrainNodes, st.vegetationInstances,
-                            st.vegetationCells, st.dynamicInstances));
-        if (st.gaslight.visible > 0)  // cap hits drop the farthest lights
-            lines.push_back(fmt("GASLICHT %d SICHTBAR · %d VERWORFEN · %d CLUSTER VOLL", st.gaslight.visible, st.gaslight.dropped,
-                                st.gaslight.clusterOverflows));
-        lines.push_back(fmt("GPU GESAMT %.2f MS", renderer_->gpuTimers().totalMs()));
-        for (const auto& r : renderer_->gpuTimers().results()) lines.push_back(fmt("  GPU %-26s %6.2f MS", r.first.c_str(), r.second));
-        for (const auto& c : renderer_->cpuProfiler().sections()) lines.push_back(fmt("  CPU %-26s %6.2f MS", c.name.c_str(), c.smoothMs));
-        if (crowd_) {  // NPC
-            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-SIM", crowd_->simMs()));
-            lines.push_back(fmt("  CPU %-26s %6.2f MS", "NPC-ANIMATION", crowd_->drawMs()));
-        }
-        float mw = 0;
-        for (const auto& l : lines) mw = std::max(mw, font_.measure(l, s));
-        rect(8 * s, 8 * s, mw + 8 * s, float(lines.size()) * 9 * s + 6 * s, packColor(6, 8, 12, 190));
-        for (size_t i = 0; i < lines.size(); ++i) font_.draw(*batch_, lines[i], 12 * s, 11 * s + float(i) * 9 * s, s, packColor(220, 230, 220));
-    }
-    if (menu_.open()) drawPauseMenu(w, h);  // MENU: over everything, also with the HUD hidden (F1)
-    batch_->end();
-}
-
-void Game::drawInstanceHud(float s, int w, int h) {
-    const InstanceRun& run = sim_->run();
-    const Actor& p = sim_->player();
-    const UvRect full{0, 0, 1, 1};
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
-        rect(x - 1, y - 1, bw + 2, bh + 2, packColor(0, 0, 0, 160));
-        rect(x, y, bw, bh, back);
-        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
-    };
-    auto clock = [](float t) { return fmt("%02d:%02d", int(t) / 60, int(t) % 60); };
-    const uint32_t text = packColor(235, 228, 210), dim = packColor(170, 165, 150), gold = packColor(240, 190, 90);
-    const float cx = float(w) / 2;
-
-    if (!run.active) {
-        // waypoint to the portal
-        const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
-        const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
-        float sx, sy;
-        if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
-            rect(sx - 3 * s, sy - 3 * s, 6 * s, 6 * s, packColor(240, 175, 80, 220));  // brass lift beacon
-            font_.draw(*batch_, fmt("%s · %.0f M", dungeon_.name.c_str(), double(dist)), sx, sy - 12 * s, s, text, Align::Center, packColor(0, 0, 0, 160));
-        } else if (dist > 6) {
-            font_.draw(*batch_, fmt("%s · %.0f M (HINTER DIR)", dungeon_.name.c_str(), double(dist)), cx, 40 * s, s, dim, Align::Center,
-                       packColor(0, 0, 0, 160));
-        }
-        if (sim_->nearPortal())
-            font_.draw(*batch_, fmt("[E] LIFT IN DIE TIEFE · %s · SCHLUESSELSTUFE +%d", dungeon_.name.c_str(), run.keyLevel), cx, float(h) * 0.62f, s, gold,
-                       Align::Center, packColor(0, 0, 0, 180));
-        return;
-    }
-
-    // ---- tracker (top right)
-    const float tw = 150 * s, tx = float(w) - tw - 12 * s;
-    float ty = minimapLayout(s, w).bottom + 10 * s;  // MINIMAP: below the map
-    rect(tx - 6 * s, ty - 5 * s, tw + 12 * s, 70 * s, packColor(8, 10, 14, 170));
-    font_.draw(*batch_, fmt("%s +%d", dungeon_.name.c_str(), run.keyLevel - run.keyChange), tx, ty, s, gold);
-    ty += 11 * s;
-    const bool late = run.elapsed > run.timeLimit;
-    font_.draw(*batch_, clock(run.elapsed) + " / " + clock(run.timeLimit), tx, ty, s, late ? packColor(230, 80, 60) : text);
-    bar(tx, ty + 9 * s, tw, 2 * s, run.elapsed / run.timeLimit, late ? packColor(200, 60, 40) : packColor(225, 215, 195), packColor(20, 25, 35, 200));  // steam gauge
-    ty += 15 * s;
-    const float trash = std::min(1.0f, float(run.trash) / float(run.trashRequired));
-    font_.draw(*batch_, fmt("FEINDE %.0f %%", double(trash) * 100.0), tx, ty, s, trash >= 1 ? packColor(120, 220, 120) : text);
-    bar(tx, ty + 9 * s, tw, 2 * s, trash, packColor(200, 150, 70), packColor(30, 25, 15, 200));
-    ty += 15 * s;
-    font_.draw(*batch_, run.bossDead ? "DRUCKMEISTERIN BESIEGT" : run.sealed ? "DAMPFSCHOTT VERSCHLOSSEN" : "DAMPFSCHOTT OFFEN · KESSELHALLE", tx, ty, s,
-               run.bossDead ? packColor(120, 220, 120) : run.sealed ? dim : gold);
-    ty += 10 * s;
-    font_.draw(*batch_, fmt("TODE %d", run.deaths), tx, ty, s, dim);
-
-    // ---- boss bar
-    if (run.bossEngaged && !run.bossDead)
-        for (const Actor& a : sim_->actors()) {
-            if (a.id != run.bossId) continue;
-            const float bw = 240 * s;
-            font_.draw(*batch_, a.name, cx, 10 * s, s, packColor(255, 175, 90), Align::Center, packColor(0, 0, 0, 160));
-            bar(cx - bw / 2, 21 * s, bw, 5 * s, a.hp / a.maxHp, packColor(150, 30, 40), packColor(25, 8, 10, 220));
-            rect(cx - 0.5f * s, 20 * s, 1 * s, 7 * s, packColor(255, 255, 255, 140));  // phase 2 at 50 %
-            font_.draw(*batch_, a.phase == 2 ? "PHASE 2" : "", cx + bw / 2 + 6 * s, 20 * s, s, gold);
-        }
-
-    // ---- prompts and banners
-    if (run.wipeTimer >= 0) font_.draw(*batch_, "GRUPPE BESIEGT", cx, float(h) / 2 - 30 * s, s * 2, packColor(200, 40, 30), Align::Center);
-    if (run.completed) {
-        const std::string res = fmt("ABGESCHLOSSEN IN %s · %s", clock(run.elapsed).c_str(),
-                                    run.inTime ? fmt("SCHLUESSEL +%d", run.keyChange).c_str() : "ZEIT UEBERSCHRITTEN");
-        font_.draw(*batch_, res, cx, float(h) * 0.2f, s * 2, run.inTime ? gold : packColor(220, 120, 90), Align::Center, packColor(0, 0, 0, 180));
-        if (!run.loot.empty()) font_.draw(*batch_, "BEUTE: " + run.loot, cx, float(h) * 0.2f + 22 * s, s, text, Align::Center, packColor(0, 0, 0, 180));
-    }
-    if (sim_->nearChest())
-        font_.draw(*batch_, run.chestOpened ? "[E] LIFT NACH OBEN" : "[E] LOHNKISTE OEFFNEN", cx, float(h) * 0.62f, s, gold, Align::Center,
-                   packColor(0, 0, 0, 180));
-}
-
-void Game::drawPartyHud(float s, int w, int h) {
-    const UvRect full{0, 0, 1, 1};
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    auto bar = [&](float x, float y, float bw, float bh, float k, uint32_t c, uint32_t back) {
-        rect(x - 1, y - 1, bw + 2, bh + 2, packColor(0, 0, 0, 160));
-        rect(x, y, bw, bh, back);
-        rect(x, y, bw * std::clamp(k, 0.0f, 1.0f), bh, c);
-    };
-    const uint32_t text = packColor(235, 228, 210), dim = packColor(150, 145, 135), gold = packColor(240, 190, 90);
-    auto roleColor = [](PartyRole r) {
-        return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
-    };
-    const Party& party = sim_->party();
-    const Actor& p = sim_->player();
-    const ClassDef& pc = classDef(p.cls);
-
-    // ---- skill bar (bottom centre): key, name, cooldown sweep + seconds; red flash on a refused key, bright when ready.
-    // Keys 1-4 (core kit) and 5-8 (second row) sit in two groups of four with a wider gap between them.
-    {
-        const float slot = 26 * s, gap = 4 * s, groupGap = 10 * s;
-        const float total = SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + groupGap;
-        const float x0 = float(w) / 2 - total / 2, y0 = float(h) - slot - 22 * s;
-        font_.draw(*batch_, fmt("%s · %s", pc.name, pc.roleName), float(w) / 2, y0 - 11 * s, s, gold, Align::Center, packColor(0, 0, 0, 160));
-        for (int k = 0; k < SKILL_SLOTS; ++k) {
-            const SkillDef& sk = pc.skills[size_t(k)];
-            const float x = x0 + float(k) * (slot + gap) + (k >= SKILL_SLOTS / 2 ? groupGap : 0.0f);
-            const float cd = p.cooldown[size_t(k)];
-            const bool ready = cd <= 0;
-            const float denied = skillDenied_[size_t(k)], flash = skillReadyFlash_[size_t(k)];
-            const uint32_t frame = denied > 0 ? packColor(230, 50, 35, 240) : flash > 0 ? packColor(255, 235, 170, 240) : packColor(0, 0, 0, 190);
-            const float fw = denied > 0 || flash > 0 ? 2 * s : 1;
-            rect(x - fw, y0 - fw, slot + 2 * fw, slot + 2 * fw, frame);
-            rect(x, y0, slot, slot, ready ? packColor(58, 50, 40, 230) : packColor(30, 30, 38, 230));
-            rect(x, y0, slot, 2 * s, roleColor(pc.role));
-            if (cd > 0) {  // the sweep: a dark shutter that lifts as the cooldown runs out
-                const float k01 = std::clamp(cd / sk.cooldown, 0.0f, 1.0f);
-                rect(x, y0 + slot * (1 - k01), slot, slot * k01, packColor(0, 0, 0, 170));
-                font_.draw(*batch_, fmt(cd >= 1 ? "%.0f" : "%.1f", double(cd)), x + slot / 2, y0 + slot / 2 - 3 * s, s, text, Align::Center);
-            }
-            font_.draw(*batch_, fmt("%d", k + 1), x + 2 * s, y0 + 3 * s, std::max(1.0f, s - 1), gold);
-            std::string nm = sk.name;
-            if (nm.size() > 7) nm.replace(6, std::string::npos, ".");
-            font_.draw(*batch_, nm, x + slot / 2, y0 + slot - 8 * s, std::max(1.0f, s - 1), ready ? text : packColor(150, 150, 170),
-                       Align::Center);
-        }
-    }
-
-    // ---- party frames (left): all five seats, the player first
-    float py = float(h) * 0.36f;
-    for (int i = 0; i < PARTY_SIZE; ++i) {
-        const PartySlot& ps = party.slots[size_t(i)];
-        if (ps.kind == PartySlot::Kind::Empty) continue;
-        const Actor* a = sim_->find(ps.actorId);
-        if (!a) continue;
-        const ClassDef& cd = classDef(a->cls);
-        rect(12 * s, py - 2 * s, 3 * s, 15 * s, roleColor(cd.role));
-        font_.draw(*batch_, fmt("%s · %s%s", a->name.c_str(), cd.name, ps.kind == PartySlot::Kind::Bot ? " · BOT" : ""), 18 * s, py, s,
-                   a->alive() ? text : dim);
-        bar(18 * s, py + 9 * s, 90 * s, 3 * s, a->hp / a->maxHp, a->alive() ? packColor(170, 40, 34) : packColor(60, 60, 60), packColor(30, 10, 10, 200));
-        if (a->fx.shield > 0) rect(18 * s, py + 8 * s, 90 * s * std::min(1.0f, a->fx.shield / a->maxHp), 1 * s, packColor(200, 220, 255));
-        py += 19 * s;
-    }
-
-    // ---- group panel (P)
-    if (!partyPanel_) return;
-    const float pw = 260 * s, ph = (122 + 8 * SKILL_SLOTS) * s, px = float(w) / 2 - pw / 2;  // room for the whole kit
-    float y = float(h) * 0.25f;
-    rect(px, y, pw, ph, packColor(10, 12, 16, 220));
-    rect(px, y, pw, 2 * s, gold);
-    font_.draw(*batch_, fmt("GRUPPE %d / %d", party.members(), PARTY_SIZE), px + 8 * s, y + 6 * s, s, gold);
-    if (sim_->run().active)
-        font_.draw(*batch_, fmt("GEGNERSTAERKE X%.2f", double(sim_->run().scale)), px + pw - 8 * s, y + 6 * s, s, dim, Align::Right);
-    y += 20 * s;
-    for (int i = 0; i < PARTY_SIZE; ++i) {
-        const PartySlot& ps = party.slots[size_t(i)];
-        if (ps.kind == PartySlot::Kind::Empty) {
-            font_.draw(*batch_, fmt("%d  - FREI -", i + 1), px + 8 * s, y, s, dim);
-        } else {
-            const ClassDef& cd = classDef(ps.cls);
-            const Actor* a = sim_->find(ps.actorId);
-            rect(px + 8 * s, y - 1 * s, 3 * s, 9 * s, roleColor(cd.role));
-            font_.draw(*batch_, fmt("%d  %s", i + 1, a ? a->name.c_str() : "?"), px + 14 * s, y, s, text);
-            font_.draw(*batch_, fmt("%s · %s", cd.name, cd.roleName), px + 110 * s, y, s, text);
-            font_.draw(*batch_, ps.kind == PartySlot::Kind::Bot ? "BOT" : "SPIELER", px + pw - 8 * s, y, s,
-                       ps.kind == PartySlot::Kind::Bot ? dim : gold, Align::Right);
-        }
-        y += 12 * s;
-    }
-    y += 4 * s;
-    for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
-        font_.draw(*batch_, fmt("%d %s (%g s): %s", k + 1, pc.skills[size_t(k)].name, double(pc.skills[size_t(k)].cooldown), pc.skills[size_t(k)].hint), px + 8 * s, y, std::max(1.0f, s - 1), dim);
-        y += 8 * s;
-    }
-    font_.draw(*batch_, "[F] MIT BOTS AUFFUELLEN · [X] BOT ENTFERNEN · [P] SCHLIESSEN", float(w) / 2, float(h) * 0.25f + ph - 10 * s, s, gold, Align::Center);
-}
-
-// ---- MENU: pause menu (Escape). State machine: game/ui/pause_menu.*; key table: game/ui/controls.*
-namespace {
-/** The controls page's columns: groups up to Party on the left, the rest on the right. */
-int controlsColumn(ControlGroup g) { return g <= ControlGroup::Party ? 0 : 1; }
-/** Lines of a controls column: one per group heading plus one per listed binding (keyLabel set). */
-int controlsLines(int column) {
-    int n = 0;
-    for (int g = 0; g < int(ControlGroup::Count); ++g) {
-        if (controlsColumn(ControlGroup(g)) != column) continue;
-        ++n;
-        for (const ControlBinding& b : controlBindings()) n += b.group == ControlGroup(g) && b.keyLabel ? 1 : 0;
-    }
-    return n;
-}
-const char* menuTitle(MenuPage p) {
-    switch (p) {
-        case MenuPage::Main: return "PAUSE";
-        case MenuPage::Controls: return "STEUERUNG";
-        case MenuPage::SwapClass: return "KLASSE WECHSELN";
-        case MenuPage::Closed: break;
-    }
-    return "";
-}
-}  // namespace
-
-Game::MenuLayout Game::menuLayout(int w, int h) const {
-    MenuLayout L;
-    const float s = hudScale();
-    L.s = L.ts = s;
-    const float pad = 10 * s, title = 26 * s, gap = 4 * s, backH = 18 * s;
-    float pw = 200 * s, ph = 0;
-    const int n = menu_.entries();
-    switch (menu_.page()) {
-        case MenuPage::Main: ph = pad + title + float(n) * (18 * s + gap) - gap + pad; break;
-        case MenuPage::SwapClass: pw = 300 * s, ph = pad + title + float(int(ClassId::Count)) * (26 * s + gap) + 4 * s + backH + pad; break;
-        case MenuPage::Controls:
-            for (const float ts : {s, std::max(1.0f, s - 1)}) {  // smaller text when the window is too small
-                float kw = 0, aw = 0;
-                for (const ControlBinding& b : controlBindings()) {
-                    if (!b.keyLabel) continue;
-                    kw = std::max(kw, font_.measure(b.keyLabel, ts));
-                    aw = std::max(aw, font_.measure(b.action, ts));
-                }
-                for (int g = 0; g < int(ControlGroup::Count); ++g) aw = std::max(aw, font_.measure(controlGroupName(ControlGroup(g)), ts) - kw);
-                L.ts = ts, L.keyW = kw, L.colW = kw + 8 * ts + aw;
-                const float lines = float(std::max(controlsLines(0), controlsLines(1)));
-                pw = 2 * L.colW + 3 * pad;
-                ph = pad + title + lines * 10 * ts + 8 * s + backH + pad;
-                if (pw <= float(w) * 0.96f && ph <= float(h) * 0.92f) break;
-            }
-            break;
-        case MenuPage::Closed: return L;
-    }
-    L.panel = {std::floor((float(w) - pw) / 2), std::floor((float(h) - ph) / 2), pw, ph};
-    const MenuBox& P = L.panel;
-    float y = P.y + pad + title;
-    for (int i = 0; i < n && i < int(L.entry.size()); ++i) {
-        const bool back = i == menu_.backEntry();
-        if (back) {
-            const float bw = std::min(P.w - 2 * pad, 120 * s);
-            L.entry[size_t(i)] = {P.x + P.w / 2 - bw / 2, P.y + P.h - pad - backH, bw, backH};
-            continue;
-        }
-        const float eh = menu_.page() == MenuPage::SwapClass ? 26 * s : 18 * s;
-        L.entry[size_t(i)] = {P.x + pad, y, P.w - 2 * pad, eh};
-        y += eh + gap;
-    }
-    return L;
-}
-
+// ---- MENU: input (layout and drawing in game/hud.cpp)
 bool Game::updateMenu(Input& in) {
     const bool wasOpen = menu_.open();
     const ClassId current = sim_->player().cls;
@@ -1674,108 +1350,13 @@ bool Game::updateMenu(Input& in) {
 
 void Game::swapPlayerClass(ClassId c) {
     if (!sim_->swapPlayerClass(c)) return;
-    // the skill bar starts fresh: no "ready" flashes for cooldowns the swap cleared
-    skillDenied_.fill(0), skillReadyFlash_.fill(0), lastCooldown_.fill(0);
+    // the skill bar starts fresh: no "ready" flashes for charges the swap refilled
+    skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
     dodgeDenied_ = 0;
     opts_.playerClass = c;
     std::printf("Klasse gewechselt: %s\n", classDef(c).name);
 }
 
-void Game::drawPauseMenu(int w, int h) {
-    const MenuLayout L = menuLayout(w, h);
-    const float s = L.s;
-    const UvRect full{0, 0, 1, 1};
-    auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
-    const uint32_t text = packColor(235, 228, 210), dim = packColor(160, 150, 132), gold = packColor(240, 190, 90);
-    const uint32_t brass = packColor(176, 128, 62), brassDark = packColor(78, 54, 28), rivet = packColor(228, 186, 112);
-    auto roleColor = [](PartyRole r) {
-        return r == PartyRole::Tank ? packColor(110, 150, 230) : r == PartyRole::Healer ? packColor(90, 200, 110) : packColor(220, 90, 70);
-    };
-
-    rect(0, 0, float(w), float(h), packColor(4, 5, 8, 170));  // dim the world
-    const MenuBox& P = L.panel;
-    // brass-framed iron plate with rivets in the corners and a pipe under the title
-    rect(P.x - 4 * s, P.y - 4 * s, P.w + 8 * s, P.h + 8 * s, brassDark);
-    rect(P.x - 2 * s, P.y - 2 * s, P.w + 4 * s, P.h + 4 * s, brass);
-    rect(P.x, P.y, P.w, P.h, packColor(20, 17, 14, 245));
-    rect(P.x, P.y, P.w, 1 * s, packColor(60, 46, 30));
-    for (const float rx : {P.x + 3 * s, P.x + P.w - 6 * s})
-        for (const float ry : {P.y + 3 * s, P.y + P.h - 6 * s}) {
-            rect(rx, ry, 3 * s, 3 * s, rivet);
-            rect(rx + 2 * s, ry + 2 * s, 1 * s, 1 * s, brassDark);
-        }
-    const float pad = 10 * s, cx = P.x + P.w / 2;
-    const std::string title = menuTitle(menu_.page());
-    const float tscale = font_.measure(title, 2 * s) <= P.w - 2 * pad ? 2 * s : s;
-    font_.draw(*batch_, title, cx, P.y + pad, tscale, gold, Align::Center, packColor(0, 0, 0, 200));
-    rect(P.x + pad, P.y + pad + 19 * s, P.w - 2 * pad, 2 * s, brassDark);
-    rect(P.x + pad, P.y + pad + 19 * s, P.w - 2 * pad, 1 * s, brass);
-
-    auto entryFrame = [&](const MenuBox& b, bool sel) {
-        rect(b.x, b.y, b.w, b.h, sel ? packColor(74, 52, 26, 240) : packColor(34, 29, 24, 230));
-        rect(b.x, b.y + b.h - 1 * s, b.w, 1 * s, sel ? brass : packColor(52, 42, 32));
-        if (sel) {
-            rect(b.x, b.y, 3 * s, b.h, gold);
-            rect(b.x + b.w - 3 * s, b.y, 3 * s, b.h, gold);
-        }
-    };
-    const int cursor = menu_.cursor();
-    switch (menu_.page()) {
-        case MenuPage::Main:
-            for (int i = 0; i < int(MenuEntry::Count); ++i) {
-                const MenuBox& b = L.entry[size_t(i)];
-                entryFrame(b, i == cursor);
-                font_.draw(*batch_, PauseMenu::entryLabel(MenuEntry(i)), b.x + b.w / 2, b.y + b.h / 2 - 3.5f * s, s, i == cursor ? gold : text,
-                           Align::Center);
-            }
-            break;
-        case MenuPage::SwapClass: {
-            const ClassId current = sim_->player().cls;
-            for (int i = 0; i < int(ClassId::Count); ++i) {
-                const MenuBox& b = L.entry[size_t(i)];
-                const ClassDef& cd = classDef(ClassId(i));
-                entryFrame(b, i == cursor);
-                rect(b.x + 6 * s, b.y + 4 * s, 3 * s, b.h - 8 * s, roleColor(cd.role));
-                font_.draw(*batch_, fmt("%s · %s", cd.name, cd.roleName), b.x + 14 * s, b.y + 4 * s, s, i == cursor ? gold : text);
-                font_.draw(*batch_, PauseMenu::classWeapon(ClassId(i)), b.x + 14 * s, b.y + 15 * s, std::max(1.0f, s - 1), dim);
-                if (ClassId(i) == current) font_.draw(*batch_, "AKTIV", b.x + b.w - 8 * s, b.y + b.h / 2 - 3.5f * s, s, gold, Align::Right);
-            }
-            break;
-        }
-        case MenuPage::Controls: {
-            const float ts = L.ts;
-            for (int col = 0; col < 2; ++col) {
-                const float x = P.x + pad + float(col) * (L.colW + pad);
-                float y = P.y + pad + 26 * s;
-                for (int g = 0; g < int(ControlGroup::Count); ++g) {
-                    if (controlsColumn(ControlGroup(g)) != col) continue;
-                    font_.draw(*batch_, controlGroupName(ControlGroup(g)), x, y, ts, gold);
-                    rect(x, y + 8 * ts, L.colW, std::max(1.0f, ts / 2), brassDark);
-                    y += 10 * ts;
-                    for (const ControlBinding& b : controlBindings()) {
-                        if (b.group != ControlGroup(g) || !b.keyLabel) continue;
-                        font_.draw(*batch_, b.keyLabel, x, y, ts, rivet);
-                        font_.draw(*batch_, b.action, x + L.keyW + 8 * ts, y, ts, text);
-                        y += 10 * ts;
-                    }
-                }
-            }
-            break;
-        }
-        case MenuPage::Closed: break;
-    }
-    if (const int back = menu_.backEntry(); back >= 0) {
-        const MenuBox& b = L.entry[size_t(back)];
-        entryFrame(b, cursor == back);
-        font_.draw(*batch_, "ZURUECK", b.x + b.w / 2, b.y + b.h / 2 - 3.5f * s, s, cursor == back ? gold : text, Align::Center);
-    }
-    // key help under the plate (labels from the controls table)
-    font_.draw(*batch_,
-               fmt("%s WAEHLEN · %s BESTAETIGEN · %s %s", controlBinding(Control::MenuUp).keyLabel, controlBinding(Control::MenuConfirm).keyLabel,
-                   controlBinding(Control::Menu).keyLabel, menu_.page() == MenuPage::Main ? "SCHLIESSEN" : "ZURUECK"),
-               cx, std::min(float(h) - 10 * s, P.y + P.h + 9 * s), std::max(1.0f, s - 1), packColor(230, 225, 210, 220), Align::Center,
-               packColor(0, 0, 0, 200));
-}
 // ---- /MENU
 
 std::string Game::profileReport() const {

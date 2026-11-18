@@ -6,7 +6,6 @@
 // SpriteBatch from a small icon atlas. No per-frame heap allocation.
 #include <memory>
 
-#include "engine/gfx/font.hpp"
 #include "engine/gfx/gl.hpp"
 #include "engine/gfx/shader.hpp"
 #include "engine/gfx/sprite_batch.hpp"
@@ -20,6 +19,9 @@ struct Heightfield;
 
 namespace game {
 
+namespace hud {
+struct Kit;
+}
 struct CityPlan;
 class WorldSim;
 class NpcSim;
@@ -38,8 +40,7 @@ public:
 
     /** Draws inside an open SpriteBatch (begin() called, HUD camera = screen pixels). Flushes the batch once
      *  for its own quad, then queues the markers on it. `npcs` may be null. */
-    void draw(mm::SpriteBatch& batch, const mm::PixelFont& font, float s, int w, int h, float cameraYaw, const WorldSim& sim,
-              const NpcSim* npcs);
+    void draw(const hud::Kit& K, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs);
 
 private:
     struct Layer {

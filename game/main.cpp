@@ -27,6 +27,7 @@ struct Args {
     float yaw = 0, pitch = 15, dist = 4.6f;
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
+    std::string ui;        // --ui: open a menu / panel (screenshots of the interface)
     int showcase = -1;
     std::string assets;
     std::string dumpShaders;  // --dump-shaders: build every program, write the sources there, exit
@@ -74,6 +75,7 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --ui <menu|steuerung|klassen|gruppe>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|0..9>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss, 7/8 Unterstadt-Gegner, 9 Grundfigur)\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
@@ -119,6 +121,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--ui") a.ui = val();
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--showcase") {
             const std::string v = val();
@@ -180,6 +183,7 @@ int main(int argc, char** argv) {
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
+        if (!args.ui.empty()) game.showUi(args.ui);
         if (args.simulate == "combat") game.debugCombat(true);
         if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);

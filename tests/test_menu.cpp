@@ -222,3 +222,32 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     CHECK(f.sim->player().cls == ClassId::Schuetze);
     CHECK_EQ(f.sim->player().look, game::classLook(ClassId::Schuetze));
 }
+
+// ---- HUD glyphs (game/ui/hud_icons.*)
+#include "game/ui/hud_icons.hpp"
+
+TEST("HUD-Symbole: jedes Symbol sichtbar, keins fuellt die Zelle, alle verschieden, deterministisch") {
+    const game::HudIconAtlas a = game::bakeHudIcons(48);
+    CHECK_EQ(a.width, 48 * game::HUD_ICONS);
+    CHECK_EQ(a.rgba.size(), size_t(a.width) * size_t(a.height) * 4);
+    std::vector<std::vector<uint8_t>> alpha(game::HUD_ICONS);
+    for (int i = 0; i < game::HUD_ICONS; ++i) {
+        int covered = 0;
+        for (int y = 0; y < a.cell; ++y)
+            for (int x = 0; x < a.cell; ++x) {
+                const uint8_t v = a.rgba[(size_t(y) * size_t(a.width) + size_t(i * a.cell + x)) * 4 + 3];
+                alpha[size_t(i)].push_back(v);
+                covered += v > 127;
+            }
+        const float k = float(covered) / float(a.cell * a.cell);
+        CHECK(k > 0.06f);
+        CHECK(k < 0.7f);
+    }
+    for (int i = 0; i < game::HUD_ICONS; ++i)
+        for (int j = i + 1; j < game::HUD_ICONS; ++j) {
+            int diff = 0;
+            for (size_t p = 0; p < alpha[size_t(i)].size(); ++p) diff += (alpha[size_t(i)][p] > 127) != (alpha[size_t(j)][p] > 127);
+            CHECK(diff > a.cell * a.cell / 20);
+        }
+    CHECK(game::bakeHudIcons(48).rgba == a.rgba);
+}

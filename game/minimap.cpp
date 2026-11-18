@@ -12,6 +12,7 @@
 #include "game/content/city.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/world_sim.hpp"
+#include "game/ui/hud_kit.hpp"
 
 namespace game {
 using namespace mm;
@@ -199,7 +200,9 @@ Minimap::~Minimap() {
     if (vao_) gl::DeleteVertexArrays(1, &vao_);
 }
 
-void Minimap::draw(SpriteBatch& batch, const PixelFont& font, float s, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs) {
+void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs) {
+    SpriteBatch& batch = K.b;
+    const float s = K.u * 2;  // the map's layout unit (2 at 1080p)
     if (sim.actors().empty()) return;
     const MinimapLayout L = minimapLayout(s, w);
     const bool inside = sim.run().active;
@@ -276,11 +279,12 @@ void Minimap::draw(SpriteBatch& batch, const PixelFont& font, float s, int w, in
     const Vec2 face = worldDirToMap(v, {std::sin(p.anim.yaw), std::cos(p.anim.yaw)});
     icon(ARROW, {0, 0}, 10 * s, inside ? packColor(150, 255, 170) : packColor(60, 170, 95), mapSpriteRotation(face));
 
-    // N on the rim
+    // N on the rim: a dark brass stud with the letter
     const Vec2 north = normalize(worldDirToMap(v, {0, -1})) * (L.radius + L.bezel * 0.5f);
-    icon(DOT, north, 9 * s, packColor(40, 28, 18));
-    const float fs = std::max(1.0f, std::floor(s * 0.75f));
-    font.draw(batch, "N", double(L.cx + north.x), double(L.cy + north.y - 3.5f * fs), fs, packColor(245, 220, 150), Align::Center, 0);
+    const float stud = 9.5f * s;
+    batch.shape(L.cx + north.x - stud / 2, L.cy + north.y - stud / 2, stud, stud,
+                ShapeStyle{packColor(34, 24, 14, 245), packColor(214, 170, 96, 230), stud / 2, std::max(1.0f, s * 0.5f), 1, 0.7f});
+    K.text("N", L.cx + north.x, L.cy + north.y, K.label(10, packColor(250, 224, 160)).at(Align::Center, VAlign::Middle));
 }
 
 }  // namespace game

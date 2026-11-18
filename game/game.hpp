@@ -20,10 +20,13 @@
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/city.hpp"
+#include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
+#include "game/ui/hud_kit.hpp"     // HUD look
 #include "game/ui/pause_menu.hpp"  // MENU
+#include "game/ui/hud_icons.hpp"
 
 namespace game {
 
@@ -76,6 +79,8 @@ public:
     void startDungeon(bool atBoss);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
+    /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
+    void showUi(const std::string& which);
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
@@ -111,25 +116,32 @@ private:
     void updateCamera(float dt);
     void spawnEffects();
     void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
+    // ---- HUD (game/hud.cpp; look and primitives in game/ui/hud_kit.*)
     void drawHud(int w, int h);
-    void drawInstanceHud(float s, int w, int h);
-    void drawPartyHud(float s, int w, int h);  // skill bar, party frames, group panel (P)
-    /** Pixel scale of the HUD (2 at 1x, more on HiDPI). */
-    float hudScale() const { return float(std::max(2, int(std::lround(2 * window_.pixelRatio())))); }
+    void drawPlayerHud(const hud::Kit& K, int w, int h);    // health, energy, skill bar (bottom centre)
+    void drawTargetHud(const hud::Kit& K, int w, int h);    // nameplates, focus target frame, combat text
+    void drawInstanceHud(const hud::Kit& K, int w, int h);  // waypoint, prompts, dungeon tracker, boss bar, banners
+    void drawPartyHud(const hud::Kit& K, int w, int h);     // party frames, group panel (P)
+    void drawProfiler(const hud::Kit& K);
+    hud::Kit hudKit() const;
+    /** HUD scale: 2 at 1080p, proportional to the framebuffer height (720p .. 4K), never below 1.7. */
+    float hudScale() const { return 2 * std::max(0.85f, float(window_.framebufferHeight()) / 1080.0f); }
+    /** Damage trail of a bar (keyed by actor id; one update per frame). */
+    float hpTrail(int id, float k);
     // ---- MENU: pause menu on Escape (state machine in game/ui/pause_menu.*, bindings in game/ui/controls.*)
     struct MenuBox {
         float x = 0, y = 0, w = 0, h = 0;
         bool contains(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
     };
     struct MenuLayout {
-        float s = 2, ts = 2;  // HUD scale, text scale of the controls page
+        float s = 2, ts = 1;  // HUD scale, text scale factor of the controls page (shrinks in small windows)
         MenuBox panel;
         std::array<MenuBox, 8> entry{};  // selectable entries of the page (PauseMenu::entries())
         float keyW = 0, colW = 0;        // controls page: key column and column widths
     };
     /** Handles Escape / navigation / clicks; true if the menu was open at the start of the frame or is now. */
     bool updateMenu(mm::Input& in);
-    MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests
+    MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests (game/hud.cpp)
     void drawPauseMenu(int w, int h);
     void swapPlayerClass(ClassId c);
     PauseMenu menu_;
@@ -165,9 +177,13 @@ private:
     std::unique_ptr<mm::Renderer> renderer_;
     std::unique_ptr<WorldSim> sim_;
     std::unique_ptr<mm::SpriteBatch> batch_;
-    std::unique_ptr<mm::Texture> white_;
     std::unique_ptr<Minimap> minimap_;  // MINIMAP: top right (game/minimap.*)
-    mm::PixelFont font_;
+    std::unique_ptr<mm::Font> font_;      // UI text: distance-field atlas of assets/fonts
+    HudIconAtlas hudIconAtlas_;            // HUD glyphs (game/ui/hud_icons.*): roles, attack, dodge, skull
+    std::unique_ptr<mm::Texture> hudIcons_;
+    std::vector<hud::Trail> trails_;       // damage trails of the bars drawn last frame
+    float hudDt_ = 1.0f / 60.0f;           // frame time for HUD animation
+    int hudFrame_ = 0;
     mm::Camera camera_;
     mm::Camera2D ui_;
     mm::Environment env_;
@@ -198,10 +214,13 @@ private:
     };
     std::vector<Spark> sparks_;
     struct FloatText {
+        enum Kind : uint8_t { Damage, Big, Heal, Absorb, SkillName };
         mm::Vec3 pos;
         std::string text;
         uint32_t color;
         float age;
+        Kind kind = Damage;
+        float drift = 0;  // sideways drift (-1..1) so numbers of a flurry fan out
     };
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
@@ -211,8 +230,15 @@ private:
     float shake_ = 0;  // camera shake on big hits (decays)
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
-    // HUD feedback (seconds left): refused skill key (on cooldown), cooldown just ran out, refused dodge (Energie)
-    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{}, lastCooldown_{};
+    // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)
+    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{};
+    std::array<int, SKILL_SLOTS> lastCharges_{};  // charges seen last frame (valid once chargesKnown_)
+    bool chargesKnown_ = false;
+    // skill icons (game/content/skill_icons.*): baked for the current HUD scale, rebuilt if it changes
+    std::unique_ptr<mm::Texture> icons_;
+    IconAtlas iconAtlas_;  // cell layout only (pixels dropped after upload)
+    int iconScale_ = 0;
+    void ensureSkillIcons(float s);
     float dodgeDenied_ = 0;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;

@@ -1183,6 +1183,9 @@ TEST("Klassen: vier Klassen mit je acht Faehigkeiten, Rollen und gueltigen Werte
             CHECK(s.cooldown > 0 && s.cooldown <= 60);
             CHECK(s.castTime <= 0.5f);  // fluid combat: nothing longer than half a second
             CHECK(!s.roots || s.castTime > 0);
+            // charges: a few stored uses that regrow one at a time, slower than the lockout between two uses
+            CHECK(s.charges >= 1 && s.charges <= 3);
+            if (s.charges > 1) CHECK(s.recharge > s.cooldown && s.recharge <= 60);
             for (size_t j = 0; j < i; ++j) CHECK(std::string(d.skills[j].name) != s.name);
         }
     }
@@ -2176,11 +2179,12 @@ TEST("Faehigkeiten: genau nach Ablauf der Abklingzeit wieder nutzbar, ohne Resso
     CHECK_NEAR(p.cooldown[3], 0, 1e-6);
     p.energy = 0;  // no resource of any kind gates a skill
     CHECK(f.sim->useSkill(p, 3, 0));
-    // big skills wait clearly longer than the fillers of the same class
+    // big skills wait clearly longer than the fillers of the same class (charge skills: per charge)
+    auto wait = [](const game::SkillDef& sk) { return sk.charges > 1 ? sk.recharge : sk.cooldown; };
     const game::ClassDef& k = game::classDef(game::ClassId::Klinge);
-    CHECK(k.skills[3].cooldown >= 3 * k.skills[2].cooldown);
+    CHECK(wait(k.skills[3]) >= 3 * wait(k.skills[2]));
     const game::ClassDef& s = game::classDef(game::ClassId::Schuetze);
-    CHECK(s.skills[2].cooldown >= 10 * s.skills[0].cooldown);
+    CHECK(wait(s.skills[2]) >= 10 * wait(s.skills[0]));
 }
 
 TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
@@ -3173,4 +3177,97 @@ TEST("Faehigkeiten 5-8: Sperrfeuer trifft Gegner im Kreis jede halbe Sekunde, au
     CHECK_EQ(ticks, 8);
     CHECK(in > 16.0f * 4 * 0.99f);  // 16 per second (times the class's damage)
     CHECK_NEAR(out, 0.0f, 1e-6f);
+}
+
+// ---------------------------------------------------------------------------- skill charges and icons
+
+#include "game/content/skill_icons.hpp"
+
+TEST("Ladungen: zwei Einsaetze nach der kurzen Sperre, dann warten bis eine Ladung nachwaechst") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Schuetze);
+    game::Actor& p = f.sim->player();
+    const game::SkillDef& sk = game::classDef(game::ClassId::Schuetze).skills[3];  // Rueckstoss: 2 charges, self
+    CHECK_EQ(sk.charges, 2);
+    auto step = [&](float sec) {
+        for (int i = 0; i < int(std::lround(sec * 60)); ++i) f.sim->update(1.0f / 60, {});
+    };
+    CHECK_EQ(game::skillCharges(p, 3), 2);
+    CHECK(f.sim->useSkill(p, 3, 0));
+    CHECK_EQ(game::skillCharges(p, 3), 1);
+    CHECK(!f.sim->useSkill(p, 3, 0));  // the lockout, although a charge is left
+    CHECK(!game::skillReady(p, 3));
+    step(sk.cooldown + 0.1f);
+    CHECK(game::skillReady(p, 3));
+    CHECK(f.sim->useSkill(p, 3, 0));  // second charge, long before the first one is back
+    CHECK_EQ(game::skillCharges(p, 3), 0);
+    step(sk.cooldown + 0.1f);
+    CHECK(p.cooldown[3] <= 0);
+    CHECK(!f.sim->useSkill(p, 3, 0));  // lockout over, but no charge left
+    // the first charge returns `recharge` after its use, not after the cooldown; the second one a full `recharge` later
+    const float t1 = 2 * (sk.cooldown + 0.1f);
+    step(sk.recharge - t1 - 0.1f);
+    CHECK_EQ(game::skillCharges(p, 3), 0);
+    step(0.2f);
+    CHECK_EQ(game::skillCharges(p, 3), 1);
+    CHECK(p.recharge[3] > sk.recharge - 0.2f);  // the next one regrows at the same rate, one at a time
+    step(sk.recharge);
+    CHECK_EQ(game::skillCharges(p, 3), 2);
+    CHECK_EQ(int(p.spent[3]), 0);
+    CHECK_NEAR(p.recharge[3], 0, 1e-6);
+}
+
+TEST("Ladungen: einfache Faehigkeiten haben genau eine, Klassenwechsel und Dungeon fuellen auf") {
+    DungeonFixture f;
+    game::Actor& p = f.sim->player();
+    int slot = -1;
+    for (int k = 0; k < game::SKILL_SLOTS; ++k)
+        if (game::classDef(p.cls).skills[size_t(k)].charges > 1) slot = k;
+    CHECK(slot >= 0);  // every class has at least one charge skill
+    if (slot < 0) return;
+    p.spent[size_t(slot)] = uint8_t(game::classDef(p.cls).skills[size_t(slot)].charges);
+    p.recharge[size_t(slot)] = 5;
+    p.cooldown[size_t(slot)] = 1;
+    CHECK_EQ(game::skillCharges(p, slot), 0);
+    f.sim->enterInstance();
+    game::Actor& q = f.sim->player();
+    CHECK_EQ(game::skillCharges(q, slot), game::classDef(q.cls).skills[size_t(slot)].charges);
+    CHECK(game::skillReady(q, slot));
+    // a single-charge skill: one charge exactly while its cooldown is over
+    int single = 0;
+    while (game::classDef(q.cls).skills[size_t(single)].charges > 1) ++single;
+    CHECK_EQ(game::skillCharges(q, single), 1);
+    q.cooldown[size_t(single)] = 2;
+    CHECK_EQ(game::skillCharges(q, single), 0);
+    game::resetSkills(q);
+    CHECK_EQ(game::skillCharges(q, single), 1);
+    CHECK(!game::skillReady(q, -1) && !game::skillReady(q, game::SKILL_SLOTS));
+}
+
+TEST("Symbole: Atlas fuer alle Klassenfaehigkeiten, deterministisch, Rahmen deckend, Ecken frei") {
+    const game::IconAtlas a = game::buildSkillIcons(48);
+    CHECK_EQ(a.cols * a.rows, game::SKILL_ICON_COUNT);
+    CHECK_EQ(a.width(), 48 * game::SKILL_SLOTS);
+    CHECK_EQ(a.height(), 48 * int(game::ClassId::Count));
+    CHECK_EQ(a.rgba.size(), size_t(a.width()) * size_t(a.height()) * 4);
+    CHECK(a.rgba == game::buildSkillIcons(48).rgba);  // a pure function of the cell size
+    auto px = [&](int i, int x, int y) {
+        const int cx = i % a.cols * a.cell, cy = i / a.cols * a.cell;
+        return &a.rgba[(size_t(cy + y) * size_t(a.width()) + size_t(cx + x)) * 4];
+    };
+    std::set<uint64_t> seen;  // FNV-1a of each icon's colours
+    for (int i = 0; i < game::SKILL_ICON_COUNT; ++i) {
+        CHECK_EQ(int(px(i, 0, 0)[3]), 0);  // rounded corners
+        CHECK_EQ(int(px(i, a.cell - 1, a.cell - 1)[3]), 0);
+        CHECK_EQ(int(px(i, a.cell / 2, a.cell / 2)[3]), 255);  // opaque inside
+        CHECK_EQ(int(px(i, a.cell / 2, 2)[3]), 255);        // the frame
+        uint64_t h = 1469598103934665603ull;
+        for (int y = 0; y < a.cell; ++y)
+            for (int x = 0; x < a.cell; ++x)
+                for (int c = 0; c < 3; ++c) h = (h ^ px(i, x, y)[c]) * 1099511628211ull;
+        seen.insert(h);
+    }
+    CHECK_EQ(int(seen.size()), game::SKILL_ICON_COUNT);  // no two skills share an icon
+    const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Schuetze, 7));
+    CHECK(uv[0] > 7.0f / 8 && uv[2] < 1 && uv[1] > 0.75f && uv[3] < 1);
 }
