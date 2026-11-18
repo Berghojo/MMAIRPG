@@ -566,10 +566,12 @@ TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
     float minGap = 1;
     for (size_t i = 0; i < S.layers.size(); ++i) {
         const game::sculpt::Layer& L = S.layers[i];
-        if (L.proxy || !L.hard || L.shapes.empty() || L.shapes[0].kind != game::sculpt::Shape::LoftK) continue;
+        // plate and rim layers are trim masks of the modelled plates (proxies, hard, a loft shell)
+        if (!L.hard || L.shapes.empty() || L.shapes[0].kind != game::sculpt::Shape::LoftK || L.shapes[0].shellT <= 0) continue;
         const game::sculpt::Shape& sh = L.shapes[0];
         CHECK(sh.isRigid);  // plates and their rims follow one bone (or two), not the skin
-        if (i + 1 >= S.layers.size() || !S.layers[i + 1].proxy) continue;  // a rim; plates have the fill that hides what is under them
+        CHECK(L.proxy);     // not meshed by surface nets: the hard-surface kit builds the visible plate
+        if (i + 1 >= S.layers.size() || !S.layers[i + 1].proxy || S.layers[i + 1].hard) continue;  // a rim; plates have the fill
         ++plates;
         if (!S.mh) continue;
         // the inner face of the plate, where the plate exists (not cut away), keeps clear of the skin
@@ -584,6 +586,14 @@ TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
             }
     }
     CHECK(plates >= 10);  // breastplate, plackart, fauld lames, tassets, vambraces, cuisses, shin plates
+    // the modelled plates: merged per bone and material, closed meshes of real thickness
+    size_t tris = 0;
+    for (const auto& m : S.modelled) {
+        CHECK(m.bone >= 0 && m.bone < int(S.B.size()));
+        tris += m.soup.triangles();
+    }
+    CHECK(S.modelled.size() >= 8);
+    CHECK(tris > 5000);
     if (S.mh) {
         CHECK(samples > 500);
         CHECK(minGap > 0.0f);  // air between every plate and the body

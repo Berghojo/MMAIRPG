@@ -32,6 +32,10 @@ struct Soup {
     void bounds(Vec3& lo, Vec3& hi) const;
 };
 
+/** Welds the soup and reduces it by quadric edge collapses within `maxError` metres (flat plate regions collapse to
+ * a few triangles, curvature and silhouettes keep their vertices). Returns the triangle count. */
+size_t simplify(Soup& s, float maxError);
+
 /** Welds by position, splits normals at creases sharper than `creaseDeg`, ao per vertex = 1. */
 MeshData toMesh(const Soup& s, float creaseDeg = 40.0f);
 

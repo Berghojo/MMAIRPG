@@ -465,6 +465,19 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             }
         }
     }
+    // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
+    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.008f};
+    for (const Sculptor::Modelled& part : S.modelled)
+        for (int lod = 0; lod < m.lodCount; ++lod) {
+            mm::hs::Soup soup = part.soup;
+            mm::hs::simplify(soup, MODELLED_ERR[lod]);
+            MeshData md = mm::hs::toMesh(soup, 40.0f);
+            SkinInfluence inf;
+            inf.bone[0] = uint8_t(part.bone);
+            inf.weight[0] = 255;
+            md.skin.assign(md.vertices.size(), inf);
+            appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
+        }
     m.rigid = std::move(S.rigid);
     m.skel = S.mh ? S.mh->skel : S.r.skel;
     for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());

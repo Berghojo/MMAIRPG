@@ -1,5 +1,7 @@
 #include "engine/render/hardsurface.hpp"
 
+#include "engine/render/simplify.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -70,6 +72,32 @@ void Soup::bounds(Vec3& lo, Vec3& hi) const {
         lo = {std::min(lo.x, v.x), std::min(lo.y, v.y), std::min(lo.z, v.z)};
         hi = {std::max(hi.x, v.x), std::max(hi.y, v.y), std::max(hi.z, v.z)};
     }
+}
+
+size_t simplify(Soup& s, float maxError) {
+    std::map<std::tuple<int64_t, int64_t, int64_t>, uint32_t> weld;
+    std::vector<Vec3> pos;
+    std::vector<uint32_t> idx;
+    idx.reserve(s.idx.size());
+    for (uint32_t i : s.idx) {
+        const Vec3 v = s.p[i];
+        const auto q = [](float x) { return int64_t(std::llround(double(x) * 1e5)); };
+        const auto key = std::make_tuple(q(v.x), q(v.y), q(v.z));
+        auto it = weld.find(key);
+        if (it == weld.end()) {
+            it = weld.emplace(key, uint32_t(pos.size())).first;
+            pos.push_back(v);
+        }
+        idx.push_back(it->second);
+    }
+    // drop triangles that collapsed in the weld (the simplifier expects proper triangles)
+    std::vector<uint32_t> clean;
+    for (size_t t = 0; t + 2 < idx.size(); t += 3)
+        if (idx[t] != idx[t + 1] && idx[t + 1] != idx[t + 2] && idx[t] != idx[t + 2]) clean.insert(clean.end(), {idx[t], idx[t + 1], idx[t + 2]});
+    simplifyMesh(pos, clean, maxError);
+    s.p = std::move(pos);
+    s.idx = std::move(clean);
+    return s.triangles();
 }
 
 MeshData toMesh(const Soup& s, float creaseDeg) {

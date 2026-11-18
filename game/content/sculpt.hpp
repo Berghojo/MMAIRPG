@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "engine/core/math.hpp"
+#include "engine/render/hardsurface.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/humanbody.hpp"
@@ -166,6 +167,13 @@ public:
     std::vector<Shape> body;  // anatomy: skin weights + outfit wraps
     std::vector<Layer> layers;
     std::vector<RigidPart> rigid;  // separate meshes (weapons, whiskers)
+    /** Hand-modelled armour in bind-pose coordinates, bound fully to `bone`: buildCharacter simplifies it per LOD and
+     * merges it into the slot meshes (so it gets LODs and costs no extra draw instances). */
+    struct Modelled {
+        int bone, slot;
+        mm::hs::Soup soup;
+    };
+    std::vector<Modelled> modelled;
     std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating

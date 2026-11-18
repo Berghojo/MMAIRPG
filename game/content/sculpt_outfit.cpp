@@ -3,7 +3,9 @@
 // fixed layer order, see LAYER_GAP in sculpt.hpp), and the weapons (rigid meshes).
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
+#include <map>
 
 #include "game/content/humanhair.hpp"
 #include "game/content/items.hpp"
@@ -25,6 +27,27 @@ struct Outfit {
     float off;  // garment offset over automaton plating
     static size_t I(int i) { return size_t(i); }
     static float SX(int s) { return s == 0 ? 1.0f : -1.0f; }
+
+    // ---- modelled armour: plate layers are not meshed by surface nets; they are trim masks (and, like the fills,
+    // hide what lies under them). finishModelledArmour() builds the visible plates with the hard-surface kit.
+    struct ShellRec {
+        int layer, bone, slot;
+        bool edge;   // rolled edge along every border (plates; rims and bands are bands already)
+        int nu, nv;  // grid over the shell's surface
+    };
+    std::vector<ShellRec> shellRecs;
+    /** Layer `l` = one shell shape (ellipsoid, cone or loft) + cuts / subtractions: modelled instead of meshed. */
+    void modelShell(int l, int bone, int slot, bool edge = true, int nu = 64, int nv = 0) {
+        S.layers[I(l)].proxy = true;
+        S.layers[I(l)].hard = true;
+        shellRecs.push_back({l, bone, slot, edge, nu, nv});
+    }
+    struct RivetRec {
+        Vec3 p, n;
+        float r;
+        int bone, slot;
+    };
+    std::vector<RivetRec> rivetRecs;
 
     /** Sleeves and gloves fit over a limb unless it is a prosthetic (automaton standard limbs follow the proxy). */
     bool armCovered(int s) const { return !S.mechArm[s] || (S.automaton() && S.look.prosthetic(ProstheticSlot(P_ARM_L + s)) == 0); }
@@ -260,18 +283,18 @@ struct Outfit {
                 const Vec3 rad = Vec3{0.118f, i == 0 ? 0.085f : 0.06f, 0.12f} * (size * k);
                 const float lo = c.y - (i == 0 ? 0.01f : 0.028f) * size, hi = c.y + 0.012f * size;
                 const int l = S.layer(slot, 0.007f);
-                S.layers[I(l)].hard = true;
                 S.add(l, S.ell(ua, c, rad, 0, tilt)).shell(0.0075f).rigid(ua, r.chest, 0.4f);
                 S.add(l, S.cut(ua, {0, lo, 0}, {0, -1, 0}, 0.003f));
                 if (i > 0) S.add(l, S.cut(ua, {0, hi, 0}, {0, 1, 0}, 0.003f));
                 S.add(l, S.cut(ua, {-sx * 0.045f, 0, 0}, {-sx, 0, 0}, 0.004f));
-                if (trimSlot >= 0) {  // rolled edge along the rim, with rivets on the top plate
+                modelShell(l, ua, slot, true, 64, 40);
+                if (trimSlot >= 0) {  // rolled edge along the rim
                     const int t = S.layer(trimSlot, 0.0055f);
-                    S.layers[I(t)].hard = true;
                     S.add(t, S.ell(ua, c, rad + V(0.003f), 0, tilt)).shell(0.0068f).rigid(ua, r.chest, 0.4f);
                     S.add(t, S.cut(ua, {0, lo, 0}, {0, -1, 0}, 0.002f));
                     S.add(t, S.cut(ua, {0, lo + 0.013f, 0}, {0, 1, 0}, 0.002f));
                     S.add(t, S.cut(ua, {-sx * 0.045f, 0, 0}, {-sx, 0, 0}, 0.004f));
+                    modelShell(t, ua, trimSlot, false, 64, 48);
                 }
             }
         }
@@ -305,6 +328,7 @@ struct Outfit {
         const int l = S.layer(slot, 0.0045f);
         S.layers[I(l)].hard = true;
         S.add(l, S.loftShape(lf, out + PLATE_T, b0)).shell(PLATE_T).rigid(b0, b1, w);
+        modelShell(l, b0, slot, true);
         const int fill = S.layer(slot, 0.01f);
         S.layers[I(fill)].proxy = true;
         S.add(fill, S.loftShape(lf, fillOut >= 0 ? fillOut : out - 0.002f, b0));
@@ -317,11 +341,11 @@ struct Outfit {
     }
     /** Rivets along a loft ring at axis parameter t, angles a0..a1. */
     void rivets(int slot, const Loft& lf, float t, float a0, float a1, int n, float out, int b0, int b1 = -1, float w = 0) {
-        const int l = S.layer(slot, 0.003f);
-        S.layers[I(l)].hard = true;
+        (void)b1, (void)w;
         for (int i = 0; i < n; ++i) {
             const float a = n > 1 ? a0 + (a1 - a0) * float(i) / float(n - 1) : a0;
-            S.add(l, wEll(b0, lf.point(t, a, out), V(0.0045f))).rigid(b0, b1, w);
+            const Vec3 p = lf.point(t, a, out), q = lf.point(t, a, out + 0.01f);
+            rivetRecs.push_back({p, normalize(q - p), 0.0055f, b0, slot});
         }
     }
     /** Rolled rim: a thicker band of the plate between axis parameters t0 and t1. */
@@ -329,6 +353,7 @@ struct Outfit {
         const int l = S.layer(slot, 0.003f);
         S.layers[I(l)].hard = true;
         S.add(l, S.loftShape(lf, out + PLATE_T, b0)).shell(PLATE_T + 0.0025f).rigid(b0, b1, w);
+        modelShell(l, b0, slot, false);
         const Vec3 o = lf.o, ax = lf.ay;
         Shape lo = S.cut(b0, {}, {0, -1, 0}, 0.002f), hi = S.cut(b0, {}, {0, 1, 0}, 0.002f);
         lo.c = o + ax * t0, lo.ay = ax * -1.0f;
@@ -336,6 +361,70 @@ struct Outfit {
         S.add(l, lo), S.add(l, hi);
         return l;
     }
+    /**
+     * Builds the visible armour from the records: each plate is the loft surface trimmed where its layer (shell and
+     * every cut applied to it since) has material, with real thickness, walls and a rolled edge; rivets are modelled
+     * heads. Merged per (bone, material) into rigid meshes in the bone's frame.
+     */
+    void finishModelledArmour() {
+        std::map<std::pair<int, int>, mm::hs::Soup> acc;
+        for (const ShellRec& rec : shellRecs) {
+            Layer L = S.layers[I(rec.layer)];
+            L.finish();
+            const Shape sh = L.shapes[0];
+            const float half = sh.shellT;
+            // the shell's middle surface over (u, v) in [0, 1]^2, u wrapping around
+            std::function<Vec3(float, float)> mid;
+            std::function<Vec3(float, float, Vec3)> outward;  // reference direction to orient the normal
+            int nv = rec.nv;
+            if (sh.kind == Shape::LoftK) {
+                const Loft& lf = *sh.loft;
+                const float inflate = sh.r.x;
+                mid = [&lf, inflate](float u, float v) { return lf.point(lf.t0 + (lf.t1 - lf.t0) * v, -PI + 2 * PI * u, inflate); };
+                outward = [&lf](float u, float, Vec3) { return lf.dir(-PI + 2 * PI * u); };
+                if (nv <= 0) nv = std::clamp(int((lf.t1 - lf.t0) / 0.014f), 6, 48);
+            } else if (sh.kind == Shape::Ellipsoid) {
+                mid = [sh](float u, float v) {
+                    const float ph = 2 * PI * u, th = PI * v;
+                    return sh.c + sh.ax * (sh.r.x * std::sin(th) * std::cos(ph)) + sh.ay * (sh.r.y * std::cos(th)) + sh.az * (sh.r.z * std::sin(th) * std::sin(ph));
+                };
+                outward = [sh](float, float, Vec3 p) { return p - sh.c; };
+                if (nv <= 0) nv = 32;
+            } else if (sh.kind == Shape::Cone) {
+                const Vec3 A = sh.b - sh.c, e = normalize(A);
+                const Vec3 e1 = normalize(std::abs(e.y) < 0.9f ? cross(e, Vec3{0, 1, 0}) : cross(e, Vec3{1, 0, 0})), e2 = cross(e, e1);
+                mid = [sh, A, e1, e2](float u, float v) {
+                    const float ph = 2 * PI * u;
+                    return sh.c + A * v + (e1 * std::cos(ph) + e2 * std::sin(ph)) * (sh.r.x + (sh.r.y - sh.r.x) * v);
+                };
+                outward = [sh, A](float, float v, Vec3 p) { return p - (sh.c + A * v); };
+                if (nv <= 0) nv = 12;
+            } else {
+                continue;  // not a shell this can model: stays a proxy (should not happen)
+            }
+            auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+                const Vec3 m = mid(u, v);
+                const float e = 1e-3f;
+                n = normalize(cross(mid(u, v + e) - mid(u, v - e), mid(u + e, v) - mid(u - e, v)));
+                if (length(n) < 0.5f || dot(n, outward(u, v, m)) < 0) n = n * -1.0f;
+                if (length(n) < 0.5f) n = normalize(outward(u, v, m));
+                p = m - n * half;
+            };
+            auto keep = [&](float u, float v) { return -L.eval(mid(u, v), 0); };
+            const mm::hs::Trimmed t = mm::hs::trimmedPlate(f, keep, rec.nu, nv, 2 * half, true);
+            mm::hs::Soup& dst = acc[{rec.bone, rec.slot}];
+            dst.append(t.soup);
+            if (rec.edge)
+                for (size_t b = 0; b < t.borders.size(); ++b)
+                    dst.append(mm::hs::rimAlong(t.borders[b], t.borderUV[b], half + 0.0012f, [](mm::Vec2) { return true; }, -half, 5));
+        }
+        for (const RivetRec& rv : rivetRecs) acc[{rv.bone, rv.slot}].append(mm::hs::rivet(rv.p - rv.n * 0.0015f, rv.n, rv.r));
+        for (auto& [key, soup] : acc)
+            if (!soup.idx.empty()) S.modelled.push_back({key.first, key.second, std::move(soup)});
+        shellRecs.clear();
+        rivetRecs.clear();
+    }
+
     /** Cut across a loft's axis at parameter t, removing the part beyond it (`up`: towards t1). */
     Shape loftCut(const Loft& lf, int bone, float t, bool up, float k = 0.002f) const {
         Shape c = S.cut(bone, {}, {0, 1, 0}, k);
@@ -400,10 +489,10 @@ struct Outfit {
             const float y0 = base - 0.03f + 0.03f * float(i), y1 = y0 + 0.045f;
             const float r0 = 0.15f + over - 0.025f * float(i), r1 = 0.09f + over - 0.006f * float(i);
             const int l = S.layer(i ? trimSlot : slot, 0.0045f);
-            S.layers[I(l)].hard = true;
             S.add(l, S.cone(r.neck, {0, y0, 0.03f}, r.neck, {0, y1, 0.012f}, r0, r1, 0)).shell(PLATE_T * 0.8f).rigid(r.chest, r.neck, 0.15f + 0.25f * float(i));
             S.add(l, S.cut(r.neck, {0, y1 - 0.006f, 0}, {0, 1, -0.15f}, 0.002f));
             S.add(l, S.cut(r.neck, {0, y0 + 0.006f, 0}, {0, -1, 0.15f}, 0.002f));
+            modelShell(l, r.chest, i ? trimSlot : slot, true, 64, 12);
         }
     }
     /** Lames hanging from the waist over the hips (each a little further out than the one above, like shingles)
@@ -491,10 +580,12 @@ struct Outfit {
             // knee cop: a dome over the knee, half on the shin so it follows the bend
             const float kz = cl.radius(0.4f, 0) + 0.01f;
             const int kn = S.layer(slot, 0.004f);
-            S.layers[I(kn)].hard = true;
             S.add(kn, S.ell(sh, {0, 0.0f, kz * 0.5f}, {0.056f + over * 0.5f, 0.052f, 0.036f}, 0, {-0.2f, 0, 0})).shell(0.003f).rigid(sh, th, 0.5f);
             S.add(kn, S.cut(sh, {0, 0, kz * 0.5f}, {0, 0, -1}, 0.004f));
-            S.add(kn, S.ell(sh, {SX(s) * 0.05f, 0.0f, kz * 0.3f}, {0.012f, 0.04f, 0.035f}, 0.004f)).rigid(sh, th, 0.5f);  // side wing
+            modelShell(kn, sh, slot, true, 48, 24);
+            const int wing = S.layer(slot, 0.004f);
+            S.layers[I(wing)].hard = true;
+            S.add(wing, S.ell(sh, {SX(s) * 0.05f, 0.0f, kz * 0.3f}, {0.012f, 0.04f, 0.035f}, 0.004f)).rigid(sh, th, 0.5f);  // side wing
             LoftStyle ss = st;
             ss.flare1 = 0.014f, ss.flareLen = 0.05f, ss.flare0 = 0.006f;
             const Loft& gl = S.limbLoft(bit(R_SHIN), s, sh, -0.04f, -0.36f, over + LAYER_GAP + 0.004f, ss);
@@ -654,16 +745,20 @@ struct Outfit {
         const int l = S.layer(slot, 0.006f);
         S.add(l, S.ell(hd, {0, 0.126f, -0.014f}, {0.098f, 0.108f, 0.117f})).shell(0.0045f).rigid(hd);
         S.add(l, S.cut(hd, {0, 0.1f, 0}, {0, -1, 0.25f}, 0.003f));
-        S.add(l, S.box(hd, {0, 0.1f, 0.1075f}, {0.0075f, 0.03f, 0.0028f}, 0.002f, 0.004f, {-0.37f, 0, 0})).rigid(hd);  // nasal
+        modelShell(l, hd, slot, true, 64, 40);
+        const int nasal = S.layer(slot, 0.004f);
+        S.add(nasal, S.box(hd, {0, 0.1f, 0.1075f}, {0.0075f, 0.03f, 0.0028f}, 0.002f, 0.004f, {-0.37f, 0, 0})).rigid(hd);
         for (float sx : {1.0f, -1.0f}) {  // hinged cheek plates
             const int c = S.layer(slot, 0.005f);
             S.add(c, S.ell(hd, {0, 0.095f, -0.008f}, {0.086f, 0.1f, 0.104f})).shell(0.0035f).rigid(hd);
             S.add(c, S.box(hd, {sx * 0.08f, 0.075f, 0.018f}, {0.035f, 0.045f, 0.045f}, 0.02f)).clip();
+            modelShell(c, hd, slot, true, 64, 40);
         }
         const int t = S.layer(trimSlot, 0.005f);
         S.add(t, S.ell(hd, {0, 0.126f, -0.014f}, {0.103f, 0.112f, 0.121f})).shell(0.005f).rigid(hd);
         S.add(t, S.cut(hd, {0, 0.135f, 0}, {0, 1, 0}, 0.002f));
         S.add(t, S.cut(hd, {0, 0.115f, 0}, {0, -1, 0}, 0.002f));
+        modelShell(t, hd, trimSlot, false, 64, 64);
         const int v = S.layer(trimSlot, 0.004f);  // pressure valve on the crown
         S.add(v, S.cone(hd, {0, 0.225f, -0.01f}, hd, {0, 0.255f, -0.01f}, 0.014f, 0.01f, 0.003f)).rigid(hd);
         S.add(v, S.ell(hd, {0, 0.258f, -0.01f}, {0.022f, 0.004f, 0.022f})).rigid(hd);
@@ -806,10 +901,17 @@ struct Outfit {
     void domeHelm(int slot, int trimSlot) {
         const int hd = r.head;
         const int l = S.layer(slot, 0.006f);
-        S.layers[I(l)].hard = true;
         S.add(l, S.ell(hd, {0, 0.105f, 0.004f}, {0.12f, 0.148f, 0.15f})).shell(0.005f).rigid(hd);
         S.add(l, S.cut(hd, {0, -0.02f, 0}, {0, -1, -0.35f}, 0.004f));  // lower at the back
         S.add(l, S.ell(hd, {0, 0.098f, 0.16f}, {0.06f, 0.009f, 0.03f}, 0.002f)).sub();  // visor slit
+        modelShell(l, hd, slot, true, 72, 56);
+        {  // brass band round the dome
+            const int band = S.layer(trimSlot, 0.004f);
+            S.add(band, S.ell(hd, {0, 0.105f, 0.004f}, {0.125f, 0.153f, 0.155f})).shell(0.004f).rigid(hd);
+            S.add(band, S.cut(hd, {0, 0.17f, 0}, {0, 1, 0}, 0.002f));
+            S.add(band, S.cut(hd, {0, 0.152f, 0}, {0, -1, 0}, 0.002f));
+            modelShell(band, hd, trimSlot, false, 72, 96);
+        }
         const int g = S.layer(GLOW, 0.003f);  // lit from inside
         S.add(g, S.ell(hd, {0, 0.098f, 0.148f}, {0.058f, 0.008f, 0.006f})).rigid(hd);
         const int t = S.layer(trimSlot, 0.004f);
@@ -818,9 +920,6 @@ struct Outfit {
             S.add(t, S.ell(hd, {0, y, 0.145f}, {0.075f, 0.0075f, 0.014f})).rigid(hd);
         for (int k = 0; k < 3; ++k)  // breathing grille
             S.add(t, S.ell(hd, {0, 0.05f - 0.014f * float(k), 0.14f - 0.008f * float(k)}, {0.032f - 0.004f * float(k), 0.004f, 0.012f})).rigid(hd);
-        S.add(t, S.ell(hd, {0, 0.105f, 0.004f}, {0.125f, 0.153f, 0.155f})).shell(0.004f).rigid(hd);  // band round the dome
-        S.add(t, S.cut(hd, {0, 0.17f, 0}, {0, 1, 0}, 0.002f));
-        S.add(t, S.cut(hd, {0, 0.152f, 0}, {0, -1, 0}, 0.002f));
         for (float sx : {1.0f, -1.0f}) {  // pipes from the nape over the crown, cheek valves
             S.add(t, S.cone(hd, {sx * 0.05f, 0.03f, -0.14f}, hd, {sx * 0.05f, 0.2f, -0.13f}, 0.009f, 0.009f, 0.004f)).rigid(hd);
             S.add(t, S.cone(hd, {sx * 0.05f, 0.2f, -0.13f}, hd, {sx * 0.03f, 0.265f, -0.03f}, 0.009f, 0.009f, 0.004f)).rigid(hd);
@@ -1188,6 +1287,7 @@ void dressOutfit(Sculptor& S) {
         default: break;
     }
     tag(EQ_HEAD);
+    o.finishModelledArmour();  // after every cut: the plates are trimmed by their final layers
 }
 
 namespace {
