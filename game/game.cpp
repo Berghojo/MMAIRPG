@@ -800,16 +800,18 @@ void Game::update(float dt) {
         a.anim.offhand = offhands_[arch];
         a.anim.stowReach = int(models_[arch].reach);
     }
-    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a finished cooldown flashes once
+    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
         const Actor& p = sim_->player();
         for (int k = 0; k < SKILL_SLOTS; ++k) {
             const size_t i = size_t(k);
             skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
             skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
-            if (lastCooldown_[i] > 0 && p.cooldown[i] <= 0) skillReadyFlash_[i] = 0.35f;
-            lastCooldown_[i] = p.cooldown[i];
+            const int charges = skillCharges(p, k);
+            if (chargesKnown_ && charges > lastCharges_[i]) skillReadyFlash_[i] = 0.35f;
+            lastCharges_[i] = charges;
         }
-        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && p.cooldown[size_t(pin.skill)] > 0) skillDenied_[size_t(pin.skill)] = 0.45f;
+        chargesKnown_ = true;
+        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
     }
@@ -1477,6 +1479,14 @@ void Game::drawInstanceHud(float s, int w, int h) {
                    packColor(0, 0, 0, 180));
 }
 
+void Game::ensureSkillIcons(float s) {
+    if (icons_ && iconScale_ == int(s)) return;  // only on the first frame and after a HUD scale change
+    iconAtlas_ = buildSkillIcons(std::clamp(int(std::lround(30 * s)), 32, 192));
+    icons_ = std::make_unique<Texture>(iconAtlas_.width(), iconAtlas_.height(), TexFormat::RGBA8, TexFilter::Linear, iconAtlas_.rgba.data());
+    iconAtlas_.rgba = {};
+    iconScale_ = int(s);
+}
+
 void Game::drawPartyHud(float s, int w, int h) {
     const UvRect full{0, 0, 1, 1};
     auto rect = [&](float x, float y, float rw, float rh, uint32_t c) { batch_->draw(*white_, x + rw / 2, y + rh / 2, rw, rh, full, c); };
@@ -1493,34 +1503,55 @@ void Game::drawPartyHud(float s, int w, int h) {
     const Actor& p = sim_->player();
     const ClassDef& pc = classDef(p.cls);
 
-    // ---- skill bar (bottom centre): key, name, cooldown sweep + seconds; red flash on a refused key, bright when ready.
+    // ---- skill bar (bottom centre): icon, key, charges; a shutter + seconds while a skill waits (single-use skills:
+    // the cooldown; charge skills: the short lockout between uses, or the next charge once all are spent), a thin bar for
+    // the recharge of a spent charge; red flash on a refused key, bright when a charge comes back.
     // Keys 1-4 (core kit) and 5-8 (second row) sit in two groups of four with a wider gap between them.
+    ensureSkillIcons(s);
     {
-        const float slot = 26 * s, gap = 4 * s, groupGap = 10 * s;
+        const float slot = 30 * s, gap = 4 * s, groupGap = 10 * s;
         const float total = SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + groupGap;
-        const float x0 = float(w) / 2 - total / 2, y0 = float(h) - slot - 22 * s;
+        const float x0 = float(w) / 2 - total / 2, y0 = float(h) - slot - 24 * s;
+        const float small = std::max(1.0f, s - 1);
         font_.draw(*batch_, fmt("%s · %s", pc.name, pc.roleName), float(w) / 2, y0 - 11 * s, s, gold, Align::Center, packColor(0, 0, 0, 160));
         for (int k = 0; k < SKILL_SLOTS; ++k) {
-            const SkillDef& sk = pc.skills[size_t(k)];
+            const size_t i = size_t(k);
+            const SkillDef& sk = pc.skills[i];
             const float x = x0 + float(k) * (slot + gap) + (k >= SKILL_SLOTS / 2 ? groupGap : 0.0f);
-            const float cd = p.cooldown[size_t(k)];
-            const bool ready = cd <= 0;
-            const float denied = skillDenied_[size_t(k)], flash = skillReadyFlash_[size_t(k)];
-            const uint32_t frame = denied > 0 ? packColor(230, 50, 35, 240) : flash > 0 ? packColor(255, 235, 170, 240) : packColor(0, 0, 0, 190);
-            const float fw = denied > 0 || flash > 0 ? 2 * s : 1;
-            rect(x - fw, y0 - fw, slot + 2 * fw, slot + 2 * fw, frame);
-            rect(x, y0, slot, slot, ready ? packColor(58, 50, 40, 230) : packColor(30, 30, 38, 230));
-            rect(x, y0, slot, 2 * s, roleColor(pc.role));
-            if (cd > 0) {  // the sweep: a dark shutter that lifts as the cooldown runs out
-                const float k01 = std::clamp(cd / sk.cooldown, 0.0f, 1.0f);
-                rect(x, y0 + slot * (1 - k01), slot, slot * k01, packColor(0, 0, 0, 170));
-                font_.draw(*batch_, fmt(cd >= 1 ? "%.0f" : "%.1f", double(cd)), x + slot / 2, y0 + slot / 2 - 3 * s, s, text, Align::Center);
+            const int charges = skillCharges(p, k);
+            const bool ready = skillReady(p, k);
+            const float denied = skillDenied_[i], flash = skillReadyFlash_[i];
+            if (denied > 0 || flash > 0) {
+                const float fw = 2 * s;
+                rect(x - fw, y0 - fw, slot + 2 * fw, slot + 2 * fw, denied > 0 ? packColor(230, 50, 35, 240) : packColor(255, 235, 170, 240));
             }
-            font_.draw(*batch_, fmt("%d", k + 1), x + 2 * s, y0 + 3 * s, std::max(1.0f, s - 1), gold);
+            const std::array<float, 4> uv = iconAtlas_.uv(skillIconIndex(p.cls, k));
+            batch_->draw(*icons_, x + slot / 2, y0 + slot / 2, slot, slot, UvRect{uv[0], uv[1], uv[2], uv[3]},
+                         ready ? 0xffffffffu : packColor(125, 125, 140));
+            // what the slot waits for: the next charge (all spent) or the cooldown / lockout
+            float wait = p.cooldown[i], span = sk.cooldown;
+            if (sk.charges > 1 && charges == 0 && p.recharge[i] > wait) wait = p.recharge[i], span = sk.recharge;
+            if (wait > 0) {  // the sweep: a dark shutter that lifts as the wait runs out
+                const float k01 = std::clamp(wait / std::max(0.01f, span), 0.0f, 1.0f);
+                rect(x + 2 * s, y0 + 2 * s + (slot - 4 * s) * (1 - k01), slot - 4 * s, (slot - 4 * s) * k01, packColor(0, 0, 0, 150));
+                if (charges == 0 || wait >= 0.3f)
+                    font_.draw(*batch_, fmt(wait >= 1 ? "%.0f" : "%.1f", double(wait)), x + slot / 2, y0 + slot / 2 - 3 * s, s, text, Align::Center,
+                               packColor(0, 0, 0, 200));
+            }
+            if (sk.charges > 1) {  // stored charges (bottom right) and the regen of the next one (bottom edge)
+                if (p.spent[i] > 0) {
+                    const float k01 = 1 - std::clamp(p.recharge[i] / std::max(0.01f, sk.recharge), 0.0f, 1.0f);
+                    rect(x + 3 * s, y0 + slot - 4 * s, (slot - 6 * s), 2 * s, packColor(0, 0, 0, 200));
+                    rect(x + 3 * s, y0 + slot - 4 * s, (slot - 6 * s) * k01, 2 * s, packColor(120, 200, 255));
+                }
+                font_.draw(*batch_, fmt("%d", charges), x + slot - 4 * s, y0 + slot - 12 * s, s, charges > 0 ? gold : packColor(230, 80, 60),
+                           Align::Right, packColor(0, 0, 0, 200));
+            }
+            font_.draw(*batch_, fmt("%d", k + 1), x + 4 * s, y0 + 4 * s, small, gold, Align::Left, packColor(0, 0, 0, 200));
             std::string nm = sk.name;
-            if (nm.size() > 7) nm.replace(6, std::string::npos, ".");
-            font_.draw(*batch_, nm, x + slot / 2, y0 + slot - 8 * s, std::max(1.0f, s - 1), ready ? text : packColor(150, 150, 170),
-                       Align::Center);
+            if (nm.size() > 8) nm.replace(7, std::string::npos, ".");
+            font_.draw(*batch_, nm, x + slot / 2, y0 + slot + 3 * s, small, ready ? text : packColor(150, 150, 170), Align::Center,
+                       packColor(0, 0, 0, 160));
         }
     }
 
@@ -1542,7 +1573,7 @@ void Game::drawPartyHud(float s, int w, int h) {
 
     // ---- group panel (P)
     if (!partyPanel_) return;
-    const float pw = 260 * s, ph = (122 + 8 * SKILL_SLOTS) * s, px = float(w) / 2 - pw / 2;  // room for the whole kit
+    const float pw = 280 * s, ph = (122 + 8 * SKILL_SLOTS) * s, px = float(w) / 2 - pw / 2;  // room for the whole kit
     float y = float(h) * 0.25f;
     rect(px, y, pw, ph, packColor(10, 12, 16, 220));
     rect(px, y, pw, 2 * s, gold);
@@ -1566,8 +1597,12 @@ void Game::drawPartyHud(float s, int w, int h) {
         y += 12 * s;
     }
     y += 4 * s;
-    for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
-        font_.draw(*batch_, fmt("%d %s (%g s): %s", k + 1, pc.skills[size_t(k)].name, double(pc.skills[size_t(k)].cooldown), pc.skills[size_t(k)].hint), px + 8 * s, y, std::max(1.0f, s - 1), dim);
+    for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit: icon, key, name, wait (charge skills: per charge), hint
+        const SkillDef& sk = pc.skills[size_t(k)];
+        const std::array<float, 4> uv = iconAtlas_.uv(skillIconIndex(p.cls, k));
+        batch_->draw(*icons_, px + 11 * s, y + 2.5f * s, 7 * s, 7 * s, UvRect{uv[0], uv[1], uv[2], uv[3]});
+        const std::string wait = sk.charges > 1 ? fmt("je %g s", double(sk.recharge)) : fmt("%g s", double(sk.cooldown));
+        font_.draw(*batch_, fmt("%d %s (%s): %s", k + 1, sk.name, wait.c_str(), sk.hint), px + 17 * s, y, std::max(1.0f, s - 1), dim);
         y += 8 * s;
     }
     font_.draw(*batch_, "[F] MIT BOTS AUFFUELLEN · [X] BOT ENTFERNEN · [P] SCHLIESSEN", float(w) / 2, float(h) * 0.25f + ph - 10 * s, s, gold, Align::Center);
@@ -1675,8 +1710,8 @@ bool Game::updateMenu(Input& in) {
 
 void Game::swapPlayerClass(ClassId c) {
     if (!sim_->swapPlayerClass(c)) return;
-    // the skill bar starts fresh: no "ready" flashes for cooldowns the swap cleared
-    skillDenied_.fill(0), skillReadyFlash_.fill(0), lastCooldown_.fill(0);
+    // the skill bar starts fresh: no "ready" flashes for charges the swap refilled
+    skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
     dodgeDenied_ = 0;
     opts_.playerClass = c;
     std::printf("Klasse gewechselt: %s\n", classDef(c).name);

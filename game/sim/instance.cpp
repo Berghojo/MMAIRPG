@@ -185,7 +185,7 @@ void WorldSim::enterInstance() {
         a.instance = true;
         a.hp = a.maxHp;
         a.energy = a.maxEnergy;
-        a.cooldown = {};
+        resetSkills(a);
         a.fx = {};
         a.castSkill = -1;
         a.dashTime = 0;

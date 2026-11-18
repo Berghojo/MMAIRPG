@@ -83,7 +83,9 @@ struct Actor {
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
-    std::array<float, SKILL_SLOTS> cooldown{};  // skills are gated by their cooldown only
+    std::array<float, SKILL_SLOTS> cooldown{};  // skills are gated by their cooldown (charge skills: the lockout) only
+    std::array<uint8_t, SKILL_SLOTS> spent{};   // charge skills: charges used (0 = full)
+    std::array<float, SKILL_SLOTS> recharge{};  // charge skills: seconds until the next spent charge returns
     int castSkill = -1;           // skill being cast (castTime > 0), resolves when castLeft hits 0
     float castLeft = 0;
     int castTarget = 0;
@@ -144,6 +146,13 @@ struct Actor {
 
     bool alive() const { return hp > 0; }
 };
+
+/** Uses of skill `slot` the party member has stored right now (single-charge skills: 1 off cooldown, else 0). */
+int skillCharges(const Actor& a, int slot);
+/** True when skill `slot` can be used now: no lockout and at least one charge. */
+bool skillReady(const Actor& a, int slot);
+/** Clears every skill timer and refills all charges (instance start, class swap). */
+void resetSkills(Actor& a);
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1

@@ -227,8 +227,13 @@ Jede Klasse hat acht Fähigkeiten auf **1–8**: 1–4 das Grundgeruest der Roll
 Belohnungen (Konzept, Klassenfantasie und Bot-Prioritaeten: [docs/class_concepts.md](docs/class_concepts.md)). Alle
 sind sofort oder im Laufen wirkbar (hoechstens 0,5 s; nur Fernrohrschuss und Riechsalz halten die Figur kurz fest).
 Sie kosten nichts: einzig die **Abklingzeit** begrenzt sie (Fueller 0,8–9 s, Kontrolle und Spitzen 12–30 s, grosse
-Gruppen-Faehigkeiten wie Dampfwand, Notventil und Riechsalz 40–60 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
-Faehigkeit blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
+Gruppen-Faehigkeiten wie Dampfwand, Notventil und Riechsalz 40–60 s). Acht Faehigkeiten haben stattdessen
+**Ladungen** (2–3, z. B. drei Heiltinkturen, zwei Hakenspruenge): jede verbrauchte Ladung waechst einzeln nach ihrer
+eigenen Nachladezeit nach, die Abklingzeit ist dann nur eine kurze Sperre (0,8–2 s) zwischen zwei Einsaetzen. Jede
+Faehigkeit hat ein eigenes, prozedural gezeichnetes **Symbol** (`game/content/skill_icons.*`, Ansicht:
+`build-check/mm_icons --flat --out symbole.png`). Die Leiste zeigt Symbol, Taste und Ladungen; die Restzeit
+(Sperre oder naechste Ladung) als Blende mit Sekunden, das Nachwachsen einer Ladung als blauer Balken. Eine zu fruehe
+Taste blinkt rot, eine zurueckgekehrte Ladung blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
 Heilungen auf den schwächsten Verbündeten).
 
 **Ausweichen (V)** ist ein kurzer Sprint von ~4 m in 0,28 s in Laufrichtung, ohne Eingabe nach hinten. Die Figur
@@ -261,16 +266,16 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
 | Klasse | Rolle | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
-| Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß) | Überdruckventil (Dampfstoß, viel Bedrohung) |
-| Feldscher | Heiler | Heiltinktur (schwächster Verbündeter) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
-| Klinge | Nahkampf | Hakensprung (zum Gegner) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
-| Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion) | Rückstoß (Sprung zurück) |
+| Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß; 2 Ladungen) | Überdruckventil (Dampfstoß, viel Bedrohung) |
+| Feldscher | Heiler | Heiltinktur (schwächster Verbündeter; 3 Ladungen) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
+| Klinge | Nahkampf | Hakensprung (zum Gegner; 2 Ladungen) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
+| Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion; 2 Ladungen) | Rückstoß (Sprung zurück; 2 Ladungen) |
 
 | Klasse | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|
-| Bollwerk | Schleppanker (zieht einen Gegner bis 14 m heran) | Schottschlag (unterbricht, 1,5 s betäubt) | Dampfwand (Gruppe bis 10 m −25 % Schaden, 6 s) | Eiserner Beistand (Sprung zum bedrängten Verbündeten, 45 Schild, Spott ringsum) |
-| Feldscher | Wundsalbe (9 Heilung je s, 8 s) | Lazarettglocke (Gruppe bis 14 m +30) | Blendlaterne (Gegner bis 6 m 2 s betäubt, unterbrochen) | Riechsalz (gefallenen Verbündeten mit 40 % aufrichten) |
-| Klinge | Beilwurf (15 m, verlangsamt 4 s um 50 %) | Knaufschlag (unterbricht, 1 s betäubt) | Aderlass (Rest der Blutung sofort ×1,5, heilt die Hälfte) | Schlachterhieb (×2,5 unter 35 % Leben) |
+| Bollwerk | Schleppanker (zieht einen Gegner bis 14 m heran; 2 Ladungen) | Schottschlag (unterbricht, 1,5 s betäubt) | Dampfwand (Gruppe bis 10 m −25 % Schaden, 6 s) | Eiserner Beistand (Sprung zum bedrängten Verbündeten, 45 Schild, Spott ringsum) |
+| Feldscher | Wundsalbe (9 Heilung je s, 8 s; 2 Ladungen) | Lazarettglocke (Gruppe bis 14 m +30) | Blendlaterne (Gegner bis 6 m 2 s betäubt, unterbrochen) | Riechsalz (gefallenen Verbündeten mit 40 % aufrichten) |
+| Klinge | Beilwurf (15 m, verlangsamt 4 s um 50 %; 2 Ladungen) | Knaufschlag (unterbricht, 1 s betäubt) | Aderlass (Rest der Blutung sofort ×1,5, heilt die Hälfte) | Schlachterhieb (×2,5 unter 35 % Leben) |
 | Schütze | Fernrohrschuss (0,5 s zielen, 62 Schaden, 32 m) | Prellschuss (4 m zurück, unterbricht, 1 s betäubt) | Sperrfeuer (Mörserkreis 4 m, 16/s für 4 s) | Nebeltopf (halbiert die eigene Bedrohung) |
 
 - **Kontrolle:** Betäubung unterbricht eine Ausholbewegung (der Telegraph verschwindet, „UNTERBROCHEN“).
@@ -288,7 +293,8 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
-  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt, und heben ihre Energie fuer
+  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt (Ladungen einzeln, die Reserve nur im
+  Notfall), und heben ihre Energie fuer
   Ausweichsprints aus Telegraphen auf (seitlich aus Kegeln und aus Kreisen unter ihnen, sonst radial hinaus).
 
 ## Dampfstadt

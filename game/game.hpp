@@ -20,6 +20,7 @@
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/city.hpp"  // CITY
+#include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
@@ -212,8 +213,15 @@ private:
     float shake_ = 0;  // camera shake on big hits (decays)
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
-    // HUD feedback (seconds left): refused skill key (on cooldown), cooldown just ran out, refused dodge (Energie)
-    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{}, lastCooldown_{};
+    // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)
+    std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{};
+    std::array<int, SKILL_SLOTS> lastCharges_{};  // charges seen last frame (valid once chargesKnown_)
+    bool chargesKnown_ = false;
+    // skill icons (game/content/skill_icons.*): baked for the current HUD scale, rebuilt if it changes
+    std::unique_ptr<mm::Texture> icons_;
+    IconAtlas iconAtlas_;  // cell layout only (pixels dropped after upload)
+    int iconScale_ = 0;
+    void ensureSkillIcons(float s);
     float dodgeDenied_ = 0;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;
