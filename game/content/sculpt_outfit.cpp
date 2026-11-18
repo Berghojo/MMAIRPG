@@ -6,6 +6,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <tuple>
 
 #include "game/content/humanhair.hpp"
 #include "game/content/items.hpp"
@@ -47,6 +48,7 @@ struct Outfit {
         Vec3 p, n;
         float r;
         int bone, slot;
+        int8_t equip = -1;  // set by dressOutfit's tag()
     };
     std::vector<RivetRec> rivetRecs;
 
@@ -365,10 +367,10 @@ struct Outfit {
     /**
      * Builds the visible armour from the records: each plate is the loft surface trimmed where its layer (shell and
      * every cut applied to it since) has material, with real thickness, walls and a rolled edge; rivets are modelled
-     * heads. Merged per (bone, material) into rigid meshes in the bone's frame.
+     * heads. Merged per (bone, material, piece) into rigid meshes in the bone's frame.
      */
     void finishModelledArmour() {
-        std::map<std::pair<int, int>, mm::hs::Soup> acc;
+        std::map<std::tuple<int, int, int>, mm::hs::Soup> acc;
         for (const ShellRec& rec : shellRecs) {
             Layer L = S.layers[I(rec.layer)];
             L.finish();
@@ -413,15 +415,18 @@ struct Outfit {
             };
             auto keep = [&](float u, float v) { return -L.eval(mid(u, v), 0); };
             const mm::hs::Trimmed t = mm::hs::trimmedPlate(f, keep, rec.nu, nv, 2 * half, true);
-            mm::hs::Soup& dst = acc[{rec.bone, rec.slot}];
+            mm::hs::Soup& dst = acc[{rec.bone, rec.slot, L.equip}];
             dst.append(t.soup);
             if (rec.edge)  // a square-edged, slightly proud border (forged edge)
                 for (size_t b = 0; b < t.borders.size(); ++b)
                     dst.append(mm::hs::barAlong(t.borders[b], t.borderUV[b], 2 * half + 0.003f, 0.012f, [](mm::Vec2) { return true; }, -half));
         }
-        for (const RivetRec& rv : rivetRecs) acc[{rv.bone, rv.slot}].append(mm::hs::rivet(rv.p - rv.n * 0.0015f, rv.n, rv.r));
+        for (const RivetRec& rv : rivetRecs) acc[{rv.bone, rv.slot, rv.equip}].append(mm::hs::rivet(rv.p - rv.n * 0.0015f, rv.n, rv.r));
         for (auto& [key, soup] : acc)
-            if (!soup.idx.empty()) S.modelled.push_back({key.first, key.second, std::move(soup)});
+            if (!soup.idx.empty()) {
+                S.modelled.push_back({std::get<0>(key), std::get<1>(key), std::move(soup)});
+                S.modelled.back().equip = int8_t(std::get<2>(key));
+            }
         shellRecs.clear();
         rivetRecs.clear();
     }
@@ -1076,10 +1081,13 @@ void dressOutfit(Sculptor& S) {
     const ItemInfo& hose = equippedItem(a, EQ_TROUSERS);
     const ItemInfo& shoes = equippedItem(a, EQ_SHOES);
     const ItemInfo& pack = equippedItem(a, EQ_BACKPACK);
-    size_t from = S.layers.size();
+    // everything added since the last tag belongs to `slot`: layers, modelled plates, rivets (piece colours, layering)
+    size_t from = S.layers.size(), modelledFrom = S.modelled.size(), rivetFrom = o.rivetRecs.size();
     auto tag = [&](EquipSlot slot) {
         for (size_t i = from; i < S.layers.size(); ++i) S.layers[i].equip = int8_t(slot);
-        from = S.layers.size();
+        for (size_t i = modelledFrom; i < S.modelled.size(); ++i) S.modelled[i].equip = int8_t(slot);
+        for (size_t i = rivetFrom; i < o.rivetRecs.size(); ++i) o.rivetRecs[i].equip = int8_t(slot);
+        from = S.layers.size(), modelledFrom = S.modelled.size(), rivetFrom = o.rivetRecs.size();
     };
     const float base = S.automaton() ? 0.0f : UNDERWEAR_OFFSET;  // automatons have no underwear, only plating (o.off)
     const float minHose = base + LAYER_GAP;

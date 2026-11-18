@@ -165,6 +165,9 @@ MeshData simplifyMakeHuman(const MeshData& md, float maxError) {
 
 /** Polygonises one layer at every LOD: simplification, projection back onto the surface, hidden-surface
  * removal against the other layers, ambient occlusion from the whole character and skin weights. */
+/** Vertex piece tag (MeshVertex::g): armour slot + 1 for the pieces that take piece colours, 0 for everything else. */
+uint8_t pieceTag(int equip) { return equip >= 0 && equip < EQ_ARMOUR_SLOTS ? uint8_t(equip + 1) : 0; }
+
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     const std::vector<Layer>& layers = S.layers;
     const Layer& L = layers[li];
@@ -226,6 +229,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                     const float u = own ? dot(rel, own->ax) / std::max(own->r.x, 1e-3f) : 0.0f;
                     const float v2 = own ? dot(rel, own->ay) / std::max(own->r.y, 1e-3f) : 0.0f;
                     md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, 1.0f - 0.85f * occ / 4.0f);
+                    md.vertices.back().g = pieceTag(L.equip);
                     // skin weights: rigid pieces follow their bones, everything else the anatomy
                     std::fill(w.begin(), w.end(), 0.0f);
                     if (own && own->isRigid) {
@@ -491,6 +495,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             inf.bone[0] = uint8_t(part.bone);
             inf.weight[0] = 255;
             md.skin.assign(md.vertices.size(), inf);
+            for (MeshVertex& v : md.vertices) v.g = pieceTag(part.equip);
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);

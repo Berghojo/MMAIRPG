@@ -83,6 +83,11 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
 };
 // clang-format on
 
+int pct(float mul) { return int(std::lround((mul - 1.0f) * 100.0f)); }
+}  // namespace
+
+int itemCount() { return ITEM_COUNT; }
+
 ColourSlot colourOf(int slot) {
     switch (slot) {
         case CLOTH2: return C_CLOTH2;
@@ -93,10 +98,11 @@ ColourSlot colourOf(int slot) {
     }
 }
 
-int pct(float mul) { return int(std::lround((mul - 1.0f) * 100.0f)); }
-}  // namespace
-
-int itemCount() { return ITEM_COUNT; }
+std::array<CharSlot, PIECE_COLOURS> pieceChannels(int item) {
+    const int main = item > ITEM_NONE && item < ITEM_COUNT ? ITEMS[item].material : int(CLOTH);
+    const CharSlot own = main == LEATHER || main == METAL || main == CLOTH2 ? CharSlot(main) : CLOTH;
+    return {own, TRIM, own == CLOTH2 ? CLOTH : CLOTH2, own == LEATHER ? METAL : LEATHER};
+}
 
 const ItemInfo& itemInfo(int id) { return ITEMS[id >= 0 && id < ITEM_COUNT ? id : 0]; }
 

@@ -1,7 +1,7 @@
 # Handoff: concept-art pass (status 2026-11-18)
 
-Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). Last pushed commit: "Model light armour for the
-Klinge, Schuetze and Feldscherin" (on top of `ab15eee`, beards).
+Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). Last pushed commit: "Give each armour piece
+its own colours" (on top of `3918b3c`, light armour).
 
 ## User requests (in order) and status
 
@@ -19,7 +19,7 @@ Klinge, Schuetze and Feldscherin" (on top of `ab15eee`, beards).
 | 10 | Same treatment for Klinge, Schuetze, Feldscherin | first pass done (see below); open: open coat fronts |
 | 11 | NPCs: random clothing/armour pieces for the generator | open: seeded parametric piece library |
 | 12 | Beards look goofy | done: fine dense cards with soft edges, stubble, strand lighting; charview draws them |
-| 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | open: plan = per-vertex palette index in free MeshVertex bytes (g/b/a; `r` is now beard density on skin!), palette per equipped item in Appearance |
+| 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | done (see below); open: editor UI (no character editor exists yet) |
 | 14 | All armour "way more detailed" | open: panel lines, sub-plates, straps, buckles, rivets, bevels |
 
 ## Light armour (#10), first pass
@@ -44,7 +44,24 @@ Open / ideas for #14: open coat fronts were dropped. Garment layers are solid vo
 material instead of the trousers. It needs a shell coat or a trouser-coloured inner face. Knee cops are still a bit
 boxy. The Feldscherin's feet read as bare skin in charview (not checked whether that predates this work).
 
-Then continue in this order: #13 palettes, then #14 detail.
+## Piece colours (#13)
+
+- Data: `Appearance::pieceColours[EQ_ARMOUR_SLOTS][PIECE_COLOURS = 4]`, 0 = the wearer's colour, k = palette entry
+  k - 1. The channels map to material slots via `pieceChannels(item)` (items.cpp): own material, TRIM, accent
+  cloth, the leather/metal that is left. Encoding v3 adds a sparse section of (slot*4+channel, value) pairs; v1/v2
+  still decode. `Appearance::hash()` (sculpt seed, mesh key) leaves the piece colours out and equals the v2 hash.
+- Mesh: vertex byte `g` = armour slot + 1 (`pieceTag` in characters.cpp) on layers and modelled plates; `tag()` in
+  `dressOutfit` also tags `S.modelled` / rivets, and `finishModelledArmour` merges per (bone, slot, piece).
+  `MODEL_FILE_VERSION` = 8.
+- Render: `SlotMaterial::piece/pieceMask` (filled in `slotMaterials`) -> `DynamicInstance::pieceColours/pieceMask`
+  (game.cpp, crowd.cpp). The renderer packs them as sqrt-rgb24 + 1 floats into `i_lips.xyzw` + `i_skin.zw` (only
+  without a skin detail layer) and flags `i_surface.w = -1`; the dynamic VS swaps `v_albedoRough.rgb` per piece.
+  Roughness stays the wearer's (METAL/TRIM roughness depends on the base colour index).
+- NPCs: `npcLook` gives ~45 % of a civilian's pieces their own main colour (12 % also their own fittings);
+  guards and lamplighters stay uniform. Crowd meshes stay shared (`meshKey`).
+- Try it: `./build/mm_charview --archetype 1 --piece 2,0,4 --piece 1,0,6` (slot, channel, value).
+
+Next: #14 detail.
 
 ## Notes
 - Build dir for the game: `build/` (llvmpipe via xvfb, no GPU). `build-check/` for check.sh.

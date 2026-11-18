@@ -1014,6 +1014,9 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.surfaceLayer = s.relief;
         d.surfaceScale = s.reliefScale;
         d.surfaceDepth = s.reliefDepth;
+        static_assert(DynamicInstance::PIECES == EQ_ARMOUR_SLOTS);
+        d.pieceColours = s.piece;
+        d.pieceMask = s.pieceMask;
         return d;
     };
     for (int s = 0; s < SLOT_COUNT; ++s) {

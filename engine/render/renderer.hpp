@@ -60,6 +60,14 @@ struct DynamicInstance {
     int surfaceLayer = -1;
     float surfaceScale = 20;
     float surfaceDepth = 1;  // normal strength (0 flat .. 1 as baked .. 2 exaggerated)
+    /**
+     * Piece colours: vertices tagged with piece k (vertex byte g = k, 1..PIECES; characters tag their armour slot + 1)
+     * take pieceColours[k - 1] instead of `albedo` when bit k - 1 of pieceMask is set. Not on skin with a detailLayer
+     * (its lipstick and brows use the same instance attributes).
+     */
+    static constexpr int PIECES = 6;
+    std::array<Vec3, PIECES> pieceColours{};  // linear
+    uint8_t pieceMask = 0;
 };
 
 /** A telegraph on the ground: shape outline + a fill that grows with `progress` (0..1). */

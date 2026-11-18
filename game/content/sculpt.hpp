@@ -173,6 +173,7 @@ public:
         int bone, slot;
         mm::hs::Soup soup;
         float crease = ARMOUR_CREASE;  // faces meeting at more than this keep their own normal (hard, faceted plate)
+        int8_t equip = -1;             // EquipSlot it belongs to (as Layer::equip), -1 for none
     };
     /** Hard-surface armour reads as forged, faceted plate: facets meeting at more than this many degrees stay hard. */
     static constexpr float ARMOUR_CREASE = 14.0f;

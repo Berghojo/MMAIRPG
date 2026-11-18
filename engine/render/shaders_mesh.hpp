@@ -12,7 +12,7 @@ inline const std::string MESH_INPUTS = R"(
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec4 a_normal;
 layout(location = 2) in vec2 a_uv;
-layout(location = 3) in vec4 a_color;   // wind, ao, -, -
+layout(location = 3) in vec4 a_color;   // wind, ao, r, g (characters: beard density, piece tag)
 layout(location = 4) in vec4 a_misc;    // layer, flags, -, -
 )";
 
@@ -161,11 +161,11 @@ layout(location = 7) in vec4 i_m2;
 layout(location = 8) in vec4 i_m3;
 layout(location = 9) in vec4 i_albedoRough;
 layout(location = 10) in vec4 i_material;   // metal, emissive, type, seed
-layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin detail layer (< 0: none), brow opacity, brow rgb (packed)
+layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin detail layer (< 0: none), brow opacity, brow rgb (packed) | pieces 5, 6
 layout(location = 12) in uvec4 a_bones;
 layout(location = 13) in vec4 a_weights;
-layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity
-layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map
+layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity | without a detail layer: piece colours 1-4
+layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map (< 0: piece colours)
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
@@ -210,6 +210,16 @@ void main() {
   v_surface = i_surface;
   v_uv = a_uv;
   v_albedoRough = i_albedoRough;
+  // piece colour (DynamicInstance::pieceColours): vertex byte g = piece, colour packed as 3x8 bit sqrt(linear) + 1
+  int piece = int(a_color.w * 255.0 + 0.5);
+  if (i_surface.w < 0.0 && piece > 0 && piece <= 6) {
+    float pc = piece <= 4 ? i_lips[min(piece - 1, 3)] : (piece == 5 ? i_skin.z : i_skin.w);
+    if (pc > 0.0) {
+      uint c = uint(pc + 0.5) - 1u;
+      vec3 col = vec3(c & 255u, (c >> 8) & 255u, (c >> 16) & 255u) / 255.0;
+      v_albedoRough.rgb = col * col;
+    }
+  }
   v_material = i_material;
   v_ao = a_color.y;
   v_beard = a_color.z;

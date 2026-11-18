@@ -151,6 +151,11 @@ int main(int argc, char** argv) {
             look = game::npcVariantLook(game::NpcRole(roleOf(v.substr(0, c))), c == std::string::npos ? 0 : std::atoi(v.c_str() + c + 1));
         } else if (k == "--facial") {  // override the facial hair (0 none, 1 mutton chops, 2 full beard, 3 goatee, 4 moustache)
             facial = std::atoi(val().c_str());
+        } else if (k == "--piece") {  // piece colour: armour slot, channel, value (0 the wearer's, k palette entry k - 1)
+            int e = 0, c = 0, v = 0;
+            std::sscanf(val().c_str(), "%d,%d,%d", &e, &c, &v);
+            look.pieceColours[size_t(std::clamp(e, 0, game::EQ_ARMOUR_SLOTS - 1))][size_t(std::clamp(c, 0, game::PIECE_COLOURS - 1))] = uint8_t(std::clamp(v, 0, 255));
+            look.sanitize();
         } else if (k == "--lod") lod = std::clamp(std::atoi(val().c_str()), 0, 2);
         else if (k == "--size") size = std::max(200, std::atoi(val().c_str()));
         else if (k == "--zoom") std::sscanf(val().c_str(), "%f,%f", &zy0, &zy1);
@@ -199,7 +204,9 @@ int main(int argc, char** argv) {
                 if (slot < 0) slot = v.layer;
             }
             tr.beardCard = slot == game::HAIR && tr.u[0] >= game::BEARD_CARD_U;
-            Vec3 a = mats[size_t(std::clamp(slot, 0, game::SLOT_COUNT - 1))].albedo;
+            const game::SlotMaterial& sm = mats[size_t(std::clamp(slot, 0, game::SLOT_COUNT - 1))];
+            const int piece = md.vertices[md.indices[t]].g;  // piece colour as in the dynamic vertex shader
+            Vec3 a = piece >= 1 && piece <= game::EQ_ARMOUR_SLOTS && (sm.pieceMask >> (piece - 1) & 1) ? sm.piece[size_t(piece - 1)] : sm.albedo;
             a = gamma(a);
             if (slot == game::GLOW) a = {1.0f, 0.7f, 0.3f};
             tr.col = a;

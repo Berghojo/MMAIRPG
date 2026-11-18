@@ -93,6 +93,12 @@ ItemStats equipmentStats(const Appearance& a);
 /** Damage multiplier of an armour value: 100 / (100 + armour), so 10 armour takes ~9 % off a hit. */
 inline float armorFactor(float armor) { return 100.0f / (100.0f + std::max(armor, 0.0f)); }
 
+/** The material slots an item's PIECE_COLOURS colour channels recolour: its own material, then the brass trim, the
+ * accent cloth and whichever of leather / metal is left (CLOTH under a leather or metal piece keeps the wearer's). */
+std::array<CharSlot, PIECE_COLOURS> pieceChannels(int item);
+/** The colour slot (palette) of a material slot: CLOTH2, LEATHER, METAL, TRIM, else CLOTH. */
+ColourSlot colourOf(int slot);
+
 /** Item of a sculpt piece + variant in a slot (ITEM_NONE for piece 0); -1 if no item has that look. */
 int findItem(EquipSlot s, int piece, int variant);
 

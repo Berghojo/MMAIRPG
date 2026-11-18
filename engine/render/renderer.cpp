@@ -437,6 +437,17 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
                            {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                            v4(d->lipColour, d->lips),
                            {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+        if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
+            float pc[DynamicInstance::PIECES];
+            for (int k = 0; k < DynamicInstance::PIECES; ++k) {
+                const Vec3 c = d->pieceColours[size_t(k)];
+                pc[k] = d->pieceMask >> k & 1 ? float((q(c.x) | q(c.y) << 8 | q(c.z) << 16) + 1) : 0.0f;
+            }
+            DynGpu& g = dynData.back();
+            g.lips = {pc[0], pc[1], pc[2], pc[3]};
+            g.skin.z = pc[4], g.skin.w = pc[5];
+            g.surface.w = -1;  // flag: the attributes hold piece colours (body relief, the other use of w, needs a detail layer)
+        }
     }
     stats_.dynamicInstances = dynData.size();
     // one indirect command per distinct mesh -> every pass draws all dynamic meshes with ONE call

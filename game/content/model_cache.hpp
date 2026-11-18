@@ -16,7 +16,7 @@ uint64_t meshKey(Appearance a);
 
 /** Bump when CharacterModel's layout, its serialisation or the meshes the sculptor produces change.
  * 2: lofted garments and hard-surface armour (plates, rims, fills), cascaded LOD simplification. */
-constexpr uint32_t MODEL_FILE_VERSION = 7;  // 3: hand-modelled weapons, 4: modelled armour, 5: heavy plate, beard cards, 6: stubble, 7: light armour
+constexpr uint32_t MODEL_FILE_VERSION = 8;  // 3: hand-modelled weapons, 4: modelled armour, 5: heavy plate, beard cards, 6: stubble, 7: light armour, 8: vertex piece tag
 
 /** Writes a built model (versioned binary; `key` = meshKey, `stamp` = build fingerprint). Atomic (temp + rename). */
 bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const CharacterModel& m);

@@ -87,6 +87,8 @@ const char* styleOptionName(StyleCategory c, int option);
 /** Equipment slots: six armour slots (gear with stats, layered over the body) and the two weapon slots. */
 enum EquipSlot : uint8_t { EQ_HEAD, EQ_SHOULDERS, EQ_TOP, EQ_TROUSERS, EQ_SHOES, EQ_BACKPACK, EQ_WEAPON, EQ_OFFHAND, EQ_COUNT };
 constexpr int EQ_ARMOUR_SLOTS = 6;
+/** Colour channels of one equipped armour piece (items.hpp pieceChannels: the material slots they recolour). */
+constexpr int PIECE_COLOURS = 4;
 const char* equipSlotName(EquipSlot s);
 
 /** Editor groups: Aussehen (body, face, hair), Ausruestung (the slots), Prothesen. */
@@ -100,10 +102,13 @@ struct Appearance {
     std::array<uint8_t, size_t(StyleCategory::Count)> styles{};
     std::array<uint8_t, EQ_COUNT> equipment{};  // item id per slot (items.hpp), 0 = empty: the body is naked by default
     std::array<uint8_t, P_COUNT> prosthetics{};
+    /** Per armour piece (EQ_HEAD..EQ_BACKPACK) and channel: 0 = the wearer's colour of that material (`colours`),
+     * k = entry k - 1 of the material's palette. Recolours only that piece; the meshes are shared. */
+    std::array<std::array<uint8_t, PIECE_COLOURS>, EQ_ARMOUR_SLOTS> pieceColours{};
 
     /** Encoding version: 1 = style slots per outfit category and 8 prosthetic slots (migrated on decode),
-     * 2 = item ids per equipment slot and 6 prosthetic slots. */
-    static constexpr uint8_t VERSION = 2;
+     * 2 = item ids per equipment slot and 6 prosthetic slots, 3 = plus the piece colours. */
+    static constexpr uint8_t VERSION = 3;
 
     Appearance() { sliders.fill(128); }
 
@@ -126,12 +131,13 @@ struct Appearance {
     /** Clamps every field into its valid range (after decoding or editing). */
     void sanitize();
 
-    /** Version 2 encoding; decode() also reads version 1 (migrated to items, see items.hpp) and rejects others. */
+    /** Version 3 encoding; decode() also reads versions 1 (migrated to items, see items.hpp) and 2 (no piece colours). */
     std::vector<uint8_t> encode() const;
     static bool decode(const std::vector<uint8_t>& bytes, Appearance& out);
     std::string toHex() const;
     static bool fromHex(const std::string& hex, Appearance& out);
-    /** Stable 64-bit hash of the encoded form (cache key for built models). */
+    /** Stable 64-bit hash of the shape (cache key for built models, sculpt seed): the encoded form without the piece
+     * colours, which are per instance. */
     uint64_t hash() const;
     bool operator==(const Appearance& o) const { return encode() == o.encode(); }
 };
@@ -167,8 +173,15 @@ struct SlotMaterial {
     int relief = -1;
     float reliefScale = 20;
     float reliefDepth = 1;  // normal strength
+    /** Piece colours (Appearance::pieceColours): linear albedo of this slot on armour piece e (vertex tag e + 1) when
+     * bit e of pieceMask is set; the renderer's DynamicInstance::pieceColours. */
+    std::array<mm::Vec3, EQ_ARMOUR_SLOTS> piece{};
+    uint8_t pieceMask = 0;
 };
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a);
+/** Linear albedo the piece in armour slot `e` gives material slot `slot` (its own colour channel), or false when the
+ * piece keeps the wearer's colour there (`out` untouched). */
+bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, mm::Vec3& out);
 
 // ---- prosthetics as gameplay: stats limited by the steam pressure the body can carry
 

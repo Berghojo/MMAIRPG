@@ -1953,12 +1953,18 @@ TEST("Ausruestung: Gegenstandstabelle - Ids stabil, Platz und Aussehen gueltig, 
     for (int s = 0; s < game::EQ_COUNT; ++s) CHECK_EQ(bot.item(game::EquipSlot(s)), 0);
 }
 
-TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versionen abgelehnt") {
+TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere Versionen abgelehnt") {
     const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
-    const std::vector<uint8_t> v2 = hero.encode();
-    CHECK_EQ(int(v2[0]), 2);
-    CHECK_EQ(v2.size(), size_t(2 + 5 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));  // 5 length-prefixed sections
+    const std::vector<uint8_t> v3 = hero.encode();
+    CHECK_EQ(int(v3[0]), 3);
+    // 6 length-prefixed sections, the piece colours empty
+    CHECK_EQ(v3.size(), size_t(2 + 6 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));
     game::Appearance back;
+    CHECK(game::Appearance::decode(v3, back));
+    CHECK(back == hero);
+    // version 2 has no piece colours section
+    std::vector<uint8_t> v2(v3.begin(), v3.end() - 1);
+    v2[0] = 2;
     CHECK(game::Appearance::decode(v2, back));
     CHECK(back == hero);
     // version 1: styles per outfit category (hair, beard, head, torso, legs, feet, hands, shoulders, back, weapon,
@@ -1995,7 +2001,7 @@ TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versione
     CHECK_EQ(m.prosthetic(game::P_LEG_R), 1);
     CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_IRON_JAW));
     CHECK_EQ(m.prosthetic(game::P_EXTRA), int(game::EXTRA_TAIL));
-    CHECK_EQ(int(m.encode()[0]), 2);  // re-encodes as v2
+    CHECK_EQ(int(m.encode()[0]), 3);  // re-encodes as v3
     // the old boiler heart (core) becomes the boiler pack, eyes win over the jaw, a waistcoat with scarf maps exactly
     v1[v1.size() - 1] = 1;
     v1[v1.size() - 4] = 1;
@@ -2006,13 +2012,14 @@ TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versione
     CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_MONOCLE));
     CHECK_EQ(m.item(game::EQ_TOP), int(game::IT_WAISTCOAT_SCARF));
     // rejected: unknown versions, truncated records, bad species
-    std::vector<uint8_t> bad = v2;
-    bad[0] = 3;
+    std::vector<uint8_t> bad = v3;
+    bad[0] = 4;
     CHECK(!game::Appearance::decode(bad, m));
     bad[0] = 0;
     CHECK(!game::Appearance::decode(bad, m));
     CHECK(!game::Appearance::decode(std::vector<uint8_t>(v1.begin(), v1.end() - 3), m));
     CHECK(!game::Appearance::decode(std::vector<uint8_t>(v2.begin(), v2.end() - 1), m));
+    CHECK(!game::Appearance::decode(std::vector<uint8_t>(v3.begin(), v3.end() - 1), m));
     std::vector<uint8_t> rat = v1;
     rat[1] = 9;
     CHECK(!game::Appearance::decode(rat, m));
@@ -2024,6 +2031,61 @@ TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versione
     CHECK(game::Appearance::decode(wrong, m));
     CHECK_EQ(m.item(game::EQ_HEAD), 0);
     CHECK_EQ(m.item(game::EQ_TOP), 0);
+}
+
+TEST("Ausruestung: Teilfarben - je Stueck bis zu 4 Kanaele, kodiert, begrenzt, nur fuer das Stueck") {
+    game::Appearance a = game::archetypeAppearance(game::Archetype::Mender);  // field coat (cloth), leather trousers, boots
+    const auto coat = game::pieceChannels(a.item(game::EQ_TOP));
+    CHECK(coat[0] == game::CLOTH && coat[1] == game::TRIM && coat[2] == game::CLOTH2 && coat[3] == game::LEATHER);
+    const auto hose = game::pieceChannels(a.item(game::EQ_TROUSERS));
+    CHECK(hose[0] == game::LEATHER && hose[3] == game::METAL);
+    mm::Vec3 c{-1, -1, -1};
+    CHECK(!game::pieceAlbedo(a, game::EQ_TOP, game::CLOTH, c));  // nothing set: the wearer's colour
+    CHECK_EQ(c.x, -1.0f);
+    a.pieceColours[game::EQ_TOP][0] = 3;  // the coat in cloth colour 2, its brass in trim colour 0
+    a.pieceColours[game::EQ_TOP][1] = 1;
+    a.pieceColours[game::EQ_HEAD][2] = 200;  // clamped to the palette end
+    a.pieceColours[game::EQ_SHOULDERS][0] = 2;  // no shoulder item: cleared
+    a.sanitize();
+    CHECK_EQ(int(a.pieceColours[game::EQ_SHOULDERS][0]), 0);
+    CHECK_EQ(int(a.pieceColours[game::EQ_HEAD][2]), game::paletteSize(game::C_CLOTH2, a.species));
+    CHECK(game::pieceAlbedo(a, game::EQ_TOP, game::CLOTH, c));
+    const mm::Vec3 want = game::paletteColour(game::C_CLOTH, a.species, 2);
+    CHECK_NEAR(c.x, std::pow(want.x, 2.2f), 1e-5f);
+    CHECK(game::pieceAlbedo(a, game::EQ_TOP, game::TRIM, c));
+    CHECK(!game::pieceAlbedo(a, game::EQ_TOP, game::METAL, c));       // not one of the coat's channels
+    CHECK(!game::pieceAlbedo(a, game::EQ_TROUSERS, game::LEATHER, c));  // other pieces keep theirs
+    CHECK(!game::pieceAlbedo(a, game::EQ_WEAPON, game::METAL, c));      // weapons have no piece colours
+    // round trip, 2 bytes per channel set
+    game::Appearance b;
+    CHECK(game::Appearance::decode(a.encode(), b));
+    CHECK(a == b);
+    CHECK_EQ(a.encode().size(), game::archetypeAppearance(game::Archetype::Mender).encode().size() + 6);
+    CHECK(a.hash() == game::archetypeAppearance(game::Archetype::Mender).hash());  // same shape: the mesh is shared
+    std::vector<uint8_t> bad = a.encode();
+    bad[bad.size() - 2] = 250;  // channel key out of range
+    CHECK(!game::Appearance::decode(bad, b));
+}
+
+TEST("Ausruestung: Teilfarben - Ecken tragen ihr Stueck (Lagen und modellierte Platten), Haut keines") {
+    auto tags = [](const game::CharacterModel& m, int slot) {
+        std::array<size_t, game::EQ_ARMOUR_SLOTS + 2> n{};
+        for (int lod = 0; lod < m.lodCount; ++lod)
+            for (const MeshVertex& v : m.lods[size_t(lod)].slots[size_t(slot)].vertices) n[std::min(size_t(v.g), n.size() - 1)]++;
+        return n;
+    };
+    const game::CharacterModel& mender = allCharacters()[size_t(game::Archetype::Mender)];
+    const auto skin = tags(mender, game::SKIN), trim = tags(mender, game::TRIM), leather = tags(mender, game::LEATHER);
+    CHECK(skin[0] > 0);
+    for (size_t k = 1; k < skin.size(); ++k) CHECK_EQ(skin[k], size_t(0));
+    CHECK(trim[game::EQ_TOP + 1] > 0);         // brass cuffs, buckles (modelled)
+    CHECK(leather[game::EQ_TROUSERS + 1] > 0);  // leather trousers (layers)
+    CHECK(leather[game::EQ_TOP + 1] > 0);       // chest straps (modelled)
+    const game::CharacterModel& bollwerk = allCharacters()[size_t(game::Archetype::Vanguard)];
+    const auto metal = tags(bollwerk, game::METAL);
+    CHECK(metal[game::EQ_TOP + 1] > 0 && metal[game::EQ_SHOULDERS + 1] > 0);  // breastplate, heavy pauldrons
+    for (const game::CharacterModel& m : allCharacters())
+        for (int slot = 0; slot < game::SLOT_COUNT; ++slot) CHECK_EQ(tags(m, slot).back(), size_t(0));  // no tag past the armour slots
 }
 
 TEST("Ausruestung: Werte - Ruestung, Gegenstaende und Prothesen stapeln sich in augmentStats") {
@@ -2975,4 +3037,27 @@ TEST("Bart: Karten wachsen nur mit Bart, deterministisch und mit der Distanz due
     CHECK_EQ(stubble(bare), size_t(0));
     const game::CharacterModel again = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
     CHECK_EQ(beard(again.lods[0]), near);  // deterministic
+}
+
+TEST("Stadtvolk: Teilfarben halb zufaellig und stabil, Uniformen einheitlich, Netze geteilt") {
+    int civilians = 0, mixed = 0;
+    for (uint32_t seed = 1; seed <= 200; ++seed) {
+        const game::Appearance w = game::npcLook(game::NpcRole::Worker, seed);
+        CHECK(w == game::npcLook(game::NpcRole::Worker, seed));  // a pure function of the seed
+        // one shared mesh per variant: the colours (piece colours included) do not change it
+        CHECK(game::meshKey(w) == game::meshKey(game::npcVariantLook(game::NpcRole::Worker, game::npcVariantOf(game::NpcRole::Worker, seed))));
+        bool any = false;
+        for (int e = 0; e < game::EQ_ARMOUR_SLOTS; ++e) {
+            for (uint8_t v : w.pieceColours[size_t(e)]) any |= v != 0;
+            if (!w.equipment[size_t(e)]) for (uint8_t v : w.pieceColours[size_t(e)]) CHECK_EQ(int(v), 0);
+        }
+        civilians++, mixed += any;
+        game::Appearance clamped = w;
+        clamped.sanitize();
+        CHECK(clamped == w);  // every entry inside its palette
+        const game::Appearance g = game::npcLook(game::NpcRole::Guard, seed);
+        for (const auto& pc : g.pieceColours)
+            for (uint8_t v : pc) CHECK_EQ(int(v), 0);
+    }
+    CHECK(mixed > civilians / 3 && mixed < civilians);
 }
