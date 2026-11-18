@@ -101,9 +101,8 @@ Asset load() {
     Asset a;
     if (!humanBodyAvailable()) return a;
     Reader r(readFile(humanAssetDir() + "/hair.mhh"));
-    char magic[4];
-    for (char& c : magic) c = char(r.get<uint8_t>());
-    if (!r.good() || std::memcmp(magic, "MMHH", 4) != 0 || r.get<uint32_t>() != 1) return a;
+    const auto magic = r.get<std::array<char, 4>>();  // one read: GCC 13 flags the byte loop (stringop-overflow)
+    if (!r.good() || std::memcmp(magic.data(), "MMHH", 4) != 0 || r.get<uint32_t>() != 1) return a;
     a.bodyVerts = r.get<uint32_t>();
     if (a.bodyVerts != humanBodyVertexCount()) return a;  // made for another body mesh: re-run the importer
     a.texSize = r.get<uint32_t>();

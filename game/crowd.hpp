@@ -16,6 +16,7 @@
 #include "game/content/model_cache.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/world_sim.hpp"
+#include "game/ui/hud_kit.hpp"
 
 namespace game {
 
@@ -42,7 +43,7 @@ public:
     void draw(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float lodScale, std::vector<mm::Mat4>& bones,
               std::vector<mm::DynamicInstance>& out, mm::MeshHandle crate);
     /** Speech lines over the speakers' heads (call inside the HUD's sprite batch). */
-    void drawBarks(const NpcSim& sim, const mm::Camera& cam, const mm::PixelFont& font, mm::SpriteBatch& batch, float scale) const;
+    void drawBarks(const NpcSim& sim, const mm::Camera& cam, const hud::Kit& K) const;  // speech bubbles over the speakers
     const Stats& stats() const { return stats_; }
     /** CPU time of the NPC sim tick (measured by the caller) and of draw(), smoothed like the profiler. */
     void noteSimMs(double ms) { simMs_ = simMs_ * 0.9 + ms * 0.1; }
