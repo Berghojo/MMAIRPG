@@ -5,7 +5,7 @@
 // (agents share one GPU; this runs anywhere, also in CI).
 //
 //   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
-//               [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>] --out <file.png>
+//               [--facial 0..4] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -96,7 +96,7 @@ int roleOf(const std::string& s) {
 int main(int argc, char** argv) {
     game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
     std::string out, obj;
-    int lod = 0, size = 900;
+    int lod = 0, size = 900, facial = -1;
     float zy0 = 0, zy1 = 0;
     bool wire = false, slots = false;
     for (int i = 1; i < argc; ++i) {
@@ -112,6 +112,8 @@ int main(int argc, char** argv) {
             const std::string v = val();
             const size_t c = v.find(',');
             look = game::npcVariantLook(game::NpcRole(roleOf(v.substr(0, c))), c == std::string::npos ? 0 : std::atoi(v.c_str() + c + 1));
+        } else if (k == "--facial") {  // override the facial hair (0 none, 1 mutton chops, 2 full beard, 3 goatee, 4 moustache)
+            facial = std::atoi(val().c_str());
         } else if (k == "--lod") lod = std::clamp(std::atoi(val().c_str()), 0, 2);
         else if (k == "--size") size = std::max(200, std::atoi(val().c_str()));
         else if (k == "--zoom") std::sscanf(val().c_str(), "%f,%f", &zy0, &zy1);
@@ -124,6 +126,8 @@ int main(int argc, char** argv) {
 
     JobSystem jobs;
     const auto t0 = std::chrono::steady_clock::now();
+    if (facial >= 0) look.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(facial);
+    std::printf("Look: %s\n", look.toHex().c_str());  // for mmairpg --showcase 9 --look <hex>
     const game::CharacterModel m = game::buildCharacter(look, {game::CharacterModel::LODS, &jobs});
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::printf("Bauzeit %.0f ms\n", ms);

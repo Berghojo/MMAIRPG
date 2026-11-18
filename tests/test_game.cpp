@@ -6,6 +6,7 @@
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/content/humanbeard.hpp"
 #include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/model_cache.hpp"
@@ -900,10 +901,13 @@ TEST("Haare: Karten sitzen auf dem Kopf und folgen der Kopfform, Gewichte normie
 
 TEST("Haare: LOD-Budget wie der Koerper, ein Mantel macht nicht kahl") {
     using SC = game::StyleCategory;
-    auto cardTris = [](const game::CharacterLod& lod) {  // card triangles only (sculpted beards share the slot)
+    auto cardTris = [](const game::CharacterLod& lod) {  // scalp card triangles only (beards share the slot)
         const MeshData& md = lod.slots[game::HAIR];
         size_t n = 0;
-        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) n += md.vertices[md.indices[t]].u > 4.0f;
+        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+            const float u = md.vertices[md.indices[t]].u;
+            n += u > 4.0f && u < game::BEARD_CARD_U;
+        }
         return n;
     };
     for (game::Hair h : {game::Hair::Cropped, game::Hair::Long, game::Hair::Bun}) {
@@ -2941,4 +2945,26 @@ TEST("Haeuser: jedes Haus hat einen Eingang, alle Raeume erreichbar, Tueren frei
     const game::CityPlan again = game::planCity(hf, 1337);
     CHECK_EQ(again.interiors[7].furniture.size(), p.interiors[7].furniture.size());
     CHECK_EQ(again.interiors[7].walls.size(), p.interiors[7].walls.size());
+}
+
+TEST("Bart: Karten wachsen nur mit Bart, deterministisch und mit der Distanz duenner") {
+    using SC = game::StyleCategory;
+    auto beard = [](const game::CharacterLod& lod) {
+        const MeshData& md = lod.slots[game::HAIR];
+        size_t n = 0;
+        for (size_t i = 0; i < md.vertices.size(); ++i) n += md.vertices[i].u >= game::BEARD_CARD_U;
+        return n;
+    };
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(SC::FacialHair)] = uint8_t(game::FacialHair::None);
+    const game::CharacterModel bare = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+    CHECK_EQ(beard(bare.lods[0]), size_t(0));
+    a.styles[size_t(SC::FacialHair)] = uint8_t(game::FacialHair::FullBeard);
+    const game::CharacterModel full = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+    const size_t near = beard(full.lods[0]);
+    CHECK(near > 6 * 100);  // a few hundred cards of 6 vertices
+    CHECK(beard(full.lods[2]) < near / 2);
+    const game::CharacterModel again = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+    CHECK_EQ(beard(again.lods[0]), near);  // deterministic
 }

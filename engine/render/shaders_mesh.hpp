@@ -370,7 +370,29 @@ void main() {
   }
   // large-scale variation on top (wear, dye, oil): centimetres to decimetres, never finer than a pixel
   vec3 wq = v_tri * 6.0 + abs(v_material.w) * 13.0;
-  if (type == 1) {          // woven cloth: uneven dye and wear
+  if ((type == 9 || type == 12) && v_uv.x >= 12.0) {  // beard cards (game/content/humanbeard): procedural strands
+#ifdef HAIR_FRINGE
+    discard;
+#endif
+    float cardSeed = floor((v_uv.x - 16.0) * 0.5);
+    vec2 cu = vec2(v_uv.x - 16.0 - cardSeed * 2.0, v_uv.y);  // across 0..1, root 0 .. tip 1
+    float cover = 0.0, tone = 0.0;
+    for (int layer = 0; layer < 2; ++layer) {
+      float x = cu.x * 6.0 + float(layer) * 0.5;
+      float id = floor(x) + cardSeed * 7.0 + float(layer) * 31.0;
+      float h = fract(sin(id * 12.9898) * 43758.5453);
+      float c = fract(x) - 0.5 - (h - 0.5) * 0.4 - cu.y * cu.y * (h - 0.5) * 0.7;  // strands wander and curl
+      float w = 0.3 * (1.0 - 0.72 * cu.y);                                      // tapering to the tip
+      float len = 0.5 + 0.5 * fract(h * 7.31);                                   // uneven ends
+      float on = step(abs(c), w) * step(cu.y, len);
+      if (on > cover) tone = h;
+      cover = max(cover, on);
+    }
+    if (cover < 0.5) discard;
+    s.albedo *= 0.7 + 0.45 * tone;
+    s.rough = clamp(s.rough + 0.1 * tone, 0.35, 0.9);
+    s.translucency = 0.15;
+  } else if (type == 1) {          // woven cloth: uneven dye and wear
     float mottle = th_noised(wq.xz * 0.7 + wq.y).x;
     s.albedo *= 0.94 + 0.08 * mottle;
     s.rough = clamp(s.rough + 0.05 * mottle, 0.55, 1.0);

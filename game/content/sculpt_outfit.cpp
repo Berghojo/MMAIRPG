@@ -689,26 +689,33 @@ struct Outfit {
     }
     // ---- facial hair
     /** MakeHuman faces: facial hair is the skin of the face thickened, kept inside `region` (a Clip shape). */
+    /** Facial hair on a MakeHuman face: the skin inflated by `thick`, kept inside `region`. The region's smoothing
+     * (its k) feathers the edge, so hair thins out onto the skin instead of ending in a step; the noise breaks the
+     * surface into clumps (the strand shading of the HAIR slot adds the fine streaks). */
     void faceShell(int l, Shape region, float thick, uint32_t seedOff) {
         S.wrap(l, bit(R_HEAD), thick);
-        S.layers[I(l)].shapes.back().noisy(thick * 0.3f, 90, seed + seedOff).rigid(r.head);
+        S.layers[I(l)].shapes.back().noisy(thick * 0.45f, 55, seed + seedOff).rigid(r.head);
         S.add(l, region).clip();
     }
     void beardBase(int l) {
         if (S.mh) {
-            faceShell(l, S.ell(r.head, {0, 0.025f, 0.06f}, {0.075f, 0.065f, 0.08f}, 0.01f), 0.007f, 5);
+            // jaw and chin, feathered towards the cheeks; extra mass under the chin so the beard hangs
+            faceShell(l, S.ell(r.head, {0, 0.018f, 0.06f}, {0.08f, 0.072f, 0.088f}, 0.018f), 0.011f, 5);
+            S.add(l, S.ell(r.head, {0, -0.006f, 0.083f}, {0.034f, 0.036f, 0.028f}, 0.02f)).noisy(0.004f, 50, seed + 6).rigid(r.head);
         } else {
             S.add(l, S.ell(r.head, {0, 0.03f, 0.055f}, {0.066f, 0.07f, 0.058f})).noisy(0.0025f, 90, seed + 5);
             S.add(l, S.ell(r.head, {0, -0.004f, 0.08f}, {0.034f, 0.038f, 0.028f}, 0.02f)).noisy(0.002f, 90, seed + 6);
         }
-        S.add(l, S.cut(r.head, {0, 0.05f, 0.1f}, {0, 1, 0.25f}, 0.008f));
-        S.add(l, S.cut(r.head, {0, 0, -0.005f}, {0, 0, -1}, 0.01f));
+        S.add(l, S.cut(r.head, {0, 0.05f, 0.1f}, {0, 1, 0.25f}, 0.012f));
+        S.add(l, S.cut(r.head, {0, 0, -0.005f}, {0, 0, -1}, 0.014f));
     }
     void moustache(int l, bool handlebar) {
-        if (S.mh) {  // upper lip only; handlebars curl out past the mouth corners
+        if (S.mh) {  // two halves drooping from the parting under the nose; handlebars curl out past the mouth corners
             const int m = S.layer(HAIR, 0.003f);
-            faceShell(m, S.ell(r.head, {0, 0.045f, 0.1f}, {handlebar ? 0.036f : 0.03f, 0.011f, 0.03f}, 0.004f), 0.0045f, 9);
-            S.add(m, S.cut(r.head, {0, 0.033f, 0}, {0, -1, 0}, 0.002f));
+            for (float sx : {1.0f, -1.0f})
+                faceShell(m, S.ell(r.head, {sx * 0.017f, 0.043f, 0.1f}, {handlebar ? 0.024f : 0.021f, 0.012f, 0.03f}, 0.007f), 0.0065f, 9);
+            S.add(m, S.ell(r.head, {0, 0.05f, 0.112f}, {0.0028f, 0.012f, 0.02f}, 0.003f)).sub();  // parting
+            S.add(m, S.cut(r.head, {0, 0.031f, 0}, {0, -1, 0}, 0.004f));
             if (!handlebar) return;
         } else {
             S.add(l, S.cone(r.head, {-0.022f, 0.047f, 0.101f}, r.head, {0.022f, 0.047f, 0.101f}, 0.0065f, 0.0065f, 0.008f));
@@ -721,26 +728,30 @@ struct Outfit {
         const int l = S.layer(slot, 0.0055f);
         switch (kind) {
             case FacialHair::FullBeard: beardBase(l); moustache(l, false); break;
-            case FacialHair::MuttonChops:  // the face itself, thickened, kept only along sideburn -> jaw -> moustache
+            case FacialHair::MuttonChops:  // sideburns widening over the cheeks to the jaw, joined to the moustache
                 for (float sx : {1.0f, -1.0f}) {
                     const int c = S.layer(slot, 0.0045f);
-                    S.wrap(c, bit(R_HEAD), S.mh ? 0.006f : 0.0055f);
-                    for (Shape& sh : S.layers[I(c)].shapes) sh.rigid(r.head);
-                    S.add(c, S.cone(r.head, {sx * 0.07f, 0.11f, 0.0f}, r.head, {sx * 0.058f, 0.03f, 0.045f}, 0.016f, 0.026f, 0.012f).noisy(0.002f, 90, seed + 5)).clip();
-                    S.add(c, S.cut(r.head, {0, 0.012f, 0}, {0, -1, 0.1f}, 0.008f));
+                    if (S.mh) {
+                        faceShell(c, S.ell(r.head, {sx * 0.064f, 0.058f, 0.035f}, {0.03f, 0.062f, 0.052f}, 0.016f), 0.0085f, 5 + uint32_t(sx > 0));
+                    } else {
+                        S.wrap(c, bit(R_HEAD), 0.0055f);
+                        for (Shape& sh : S.layers[I(c)].shapes) sh.rigid(r.head);
+                        S.add(c, S.cone(r.head, {sx * 0.07f, 0.11f, 0.0f}, r.head, {sx * 0.058f, 0.03f, 0.045f}, 0.016f, 0.026f, 0.012f).noisy(0.002f, 90, seed + 5)).clip();
+                    }
+                    S.add(c, S.cut(r.head, {0, 0.012f, 0}, {0, -1, 0.1f}, 0.012f));
                 }
                 moustache(l, false);
                 for (float sx : {1.0f, -1.0f}) {
                     if (S.mh) {  // the cheek from the chop to the moustache
                         const int c = S.layer(slot, 0.0035f);
-                        faceShell(c, S.cone(r.head, {sx * 0.058f, 0.03f, 0.045f}, r.head, {sx * 0.024f, 0.046f, 0.1f}, 0.02f, 0.011f, 0.006f), 0.0055f, 7);
+                        faceShell(c, S.cone(r.head, {sx * 0.058f, 0.035f, 0.045f}, r.head, {sx * 0.024f, 0.046f, 0.1f}, 0.022f, 0.013f, 0.014f), 0.007f, 7);
                     } else {
                         S.add(l, S.cone(r.head, {sx * 0.02f, 0.046f, 0.1f}, r.head, {sx * 0.05f, 0.036f, 0.07f}, 0.0065f, 0.009f, 0.008f));
                     }
                 }
                 break;
             case FacialHair::Goatee:
-                if (S.mh) faceShell(l, S.ell(r.head, {0, 0.008f, 0.09f}, {0.02f, 0.026f, 0.04f}, 0.006f), 0.006f, 6);
+                if (S.mh) faceShell(l, S.ell(r.head, {0, 0.006f, 0.09f}, {0.022f, 0.03f, 0.04f}, 0.012f), 0.009f, 6);
                 else S.add(l, S.ell(r.head, {0, 0.008f, 0.084f}, {0.018f, 0.024f, 0.016f}, 0.01f)).noisy(0.0018f, 90, seed + 6);
                 moustache(l, false);
                 break;
@@ -1055,7 +1066,7 @@ void dressOutfit(Sculptor& S) {
         case Hair::Bun: o.topknot(HAIR, true); break;
         default: break;
     }
-    if (S.human()) o.facialHair(HAIR, a.facialHair());
+    if (S.human() && !S.mh) o.facialHair(HAIR, a.facialHair());  // MakeHuman faces get beard cards (humanbeard.cpp)
 
     // ---- equipment, inside -> out (see LAYER_GAP); each item's layers are tagged with its slot
     const ItemInfo& head = equippedItem(a, EQ_HEAD);

@@ -1,4 +1,5 @@
 #include "game/content/characters.hpp"
+#include "game/content/humanbeard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -463,6 +464,16 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 if (lod < 2) addHairBackFaces(l);
                 appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
             }
+        }
+    }
+    // procedural beard cards on MakeHuman faces (the sculptor leaves their facial hair out)
+    if (S.mh && S.look.facialHair() != FacialHair::None) {
+        const MeshData beard = beardCards(*S.mh, S.look.facialHair(), S.seed, S.r.head);
+        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 4};
+        for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {
+            MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
+            addHairBackFaces(l);
+            appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
         }
     }
     // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
