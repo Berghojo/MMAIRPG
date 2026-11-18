@@ -15,12 +15,12 @@ Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). See `git lo
 | 7 | Huge terraced procedural city on a plateau | open (terraces need C++/GLSL `plateau` equivalence, ramps) |
 | 8 | Huge steam-robot walker patrolling the city | open |
 | 9 | Bollwerk armour: rigid, edgy, concept proportions | done for now (faceted pauldrons, great helm, chest, belt; sliders) |
-| 10 | Same treatment for Klinge, Schuetze, Feldscherin | first pass done (see below); open: open coat fronts |
+| 10 | Same treatment for Klinge, Schuetze, Feldscherin | first pass done (see below); coat fronts open (#15) |
 | 11 | NPCs: random clothing/armour pieces for the generator | open: seeded parametric piece library |
 | 12 | Beards look goofy | done: fine dense cards with soft edges, stubble, strand lighting; charview draws them |
 | 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | done (see below); open: editor UI (no character editor exists yet) |
 | 14 | All armour "way more detailed" | in progress: boots, tassets, thigh rig, Klinge cuirass (+ back plate), Bollwerk legs + gorget, Schuetze pockets/cape done (see below) |
-| 15 | Long coats open at the front, more revealing female armour | open: WIP (`Shape::Hollow`, `Outfit::openCoat`) was not committed; see the notes below |
+| 15 | Long coats open at the front, more revealing female armour | done: hollow coat shells open from the belt down (legs show), Feldscherin bodice under a chest V, Klinge V neckline; see the notes below |
 
 ## Light armour (#10), first pass
 
@@ -40,9 +40,7 @@ behind new item variant bits (`items.hpp`: `TV_BRACERS/STRAPS/SHOULDER/CUFFS`, `
   a ring and buckles. Laid before armband/scarf (else the rays hit the scarf).
 - Judge with `./build/mm_charview --archetype {0,2,3} --size 700 --out f.png` (`--zoom y0,y1` for close-ups).
 
-Open / ideas for #14: open coat fronts were dropped. Garment layers are solid volumes, so a cut shows coat
-material instead of the trousers. It needs a shell coat or a trouser-coloured inner face. Knee cops are still a bit
-boxy. The Feldscherin's feet read as bare skin in charview (not checked whether that predates this work).
+Open / ideas for #14: knee cops are still a bit boxy. The Feldscherin's feet read as bare skin in charview (not checked whether that predates this work).
 
 ## Piece colours (#13)
 
@@ -88,10 +86,11 @@ Open: a sliver of the tunic collar shows under the helm at the back; check tasse
 head turns in game.
 
 ## Notes
-- Open coats (#15) approach: hollow the coat layer (`Shape::hollow(t)` after the Add shapes, before the split/hem
+- Open coats (#15), as built: hollow the coat layer (`Shape::hollow(t)` after the Add shapes, before the split/hem
   cuts: keeps the outer `t` of the volume so cuts show what is under it), then V cone subs from the belt to the
-  hem (and to the collar on the feminine field coat, with `o.corset` under it). Klinge: V neckline on the jerkin,
-  pecs' inner edge wider, gauge lower.
+  hem (and to the collar on the feminine field coat: a chain of cone subs on probed chest knots up to the throat, with a
+  leather bodice under it). Klinge: `Outfit::vNeck` cuts jerkin, collar and scarf alike; pecs' inner edge wider,
+  gauge lower. Test "Lange Maentel offen" guards legs in front of the coat, the bodice and the V.
 - Build dir for the game: `build/` (llvmpipe via xvfb, no GPU). `build-check/` for check.sh.
 - `mm_charview --npc <role>,<i> --facial <n>` prints `Look: <hex>` for `--showcase 9 --look`.
 - Commit trailer:

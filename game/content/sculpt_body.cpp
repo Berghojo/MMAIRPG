@@ -155,6 +155,7 @@ float Layer::eval(Vec3 p, float inflate) const {
                 d = smax(d, -s.dist(p), s.k);
                 break;
             case Shape::Clip: d = smax(d, s.dist(p), s.k); break;
+            case Shape::Hollow: d = std::max(d, -d - s.shellT); break;
         }
     }
     return d - inflate;
@@ -166,10 +167,11 @@ void Layer::finish() {
     // minimum thickness), so that the full thickness 2 * shellT exceeds the cell diagonal.
     constexpr float MIN_CELL = 0.0025f;
     for (const Shape& s : shapes)
-        if (s.shellT > 0) cell = std::min(cell, std::max(s.shellT, MIN_CELL));
+        if (s.shellT > 0) cell = std::min(cell, std::max(s.op == Shape::Hollow ? s.shellT * 0.55f : s.shellT, MIN_CELL));
     for (Shape& s : shapes)
-        if (s.shellT > 0) s.shellT = std::max(s.shellT, cell);
+        if (s.shellT > 0 && s.op != Shape::Hollow) s.shellT = std::max(s.shellT, cell);
     for (Shape& s : shapes) {
+        if (s.op == Shape::Hollow) continue;
         s.finish();
         if (s.op != Shape::Add) continue;
         lo = {std::min(lo.x, s.lo.x), std::min(lo.y, s.lo.y), std::min(lo.z, s.lo.z)};

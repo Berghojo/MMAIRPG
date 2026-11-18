@@ -20,6 +20,8 @@ using mm::PI;
 namespace {
 
 Vec3 V(float v) { return {v, v, v}; }
+/** Cloth thickness of an open long coat (tunic `hollow`): openings show the clothes and legs under it. */
+constexpr float COAT_SHELL = 0.016f;
 
 struct Outfit {
     Sculptor& S;
@@ -71,7 +73,7 @@ struct Outfit {
         }
     }
     /** Torso garment down to `hem` (pelvis-local y) with a skirt split front/back (and at the sides if `strips`). */
-    int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0, float drop = 0.2f) {
+    int tunic(int slot, float inflate, float hem, float flare, bool strips, float ragged = 0, float drop = 0.2f, float hollow = 0) {
         inflate += off;
         const int l = S.layer(slot, 0.011f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
@@ -81,6 +83,9 @@ struct Outfit {
         S.drapeTorso(l, st);
         if (hem < -0.3f) {
             S.add(l, S.cone(r.pelvis, {0, -0.06f, -0.005f}, r.pelvis, {0, hem + 0.05f, -0.01f}, 0.165f + inflate, 0.165f + inflate + flare, 0.06f));
+        }
+        if (hollow > 0) S.add(l, Sculptor::hollow(hollow));  // a coat of real thickness: openings show what is under it
+        if (hem < -0.3f) {
             // split from the hem up to the crotch, so each half follows its own leg
             const float y0 = hem - 0.06f, y1 = -0.13f;
             S.add(l, S.box(r.pelvis, {0, (y0 + y1) * 0.5f, 0}, {0.011f, (y1 - y0) * 0.5f, 0.45f}, 0.005f, 0.006f)).sub();
@@ -94,12 +99,46 @@ struct Outfit {
         S.add(l, S.cone(r.neck, {0, -0.06f, -0.008f}, r.neck, {0, 0.05f, 0}, 0.058f + inflate, 0.052f + inflate, 0.01f)).sub();
         return l;
     }
-    void collar(int slot, float height, float inflate) {
+    /** Opens the front of a hollow long coat `l` (tunic with `hollow`): a V from the belt down to the hem, the skirts
+     * swept apart over the legs, and with `chest` a V from the belt up to the collar over what is worn under it.
+     * `belt` = pelvis-local height of the belt's middle, `width` = half width of the opening at the hem. */
+    void openCoat(int l, float hem, float belt, float width, bool chest) {
+        auto front = [&](int bone, Vec3 at) { return S.frontZ(l, S.P(bone, at)) - Z(bone); };  // bone-local front z
+        // the chest V follows the front surface (over the bust) in a chain of cones: probe it before cutting anything
+        struct Knot {
+            int bone;
+            Vec3 at;
+            float r;
+        };
+        std::vector<Knot> v;
+        if (chest) {
+            const float pc = Y(r.chest) - Y(r.pelvis);  // chest height, pelvis-local
+            for (const auto& [y, rr] : {std::pair{belt + 0.035f, 0.004f}, {pc - 0.08f, 0.022f}, {pc - 0.02f, 0.04f}, {pc + 0.05f, 0.058f}, {pc + 0.11f, 0.072f}})
+                v.push_back({r.pelvis, {0, y, front(r.pelvis, {0, y, 0}) + 0.002f}, rr});
+            v.push_back({r.neck, {0, 0.03f, 0.045f}, 0.09f});  // the throat: the coat has no surface there to probe
+        }
+        const float y0 = belt - 0.035f, y1 = hem - 0.1f;
+        S.add(l, S.cone(r.pelvis, {0, y0, front(r.pelvis, {0.03f, y0, 0}) + 0.004f}, r.pelvis, {0, y1, front(r.pelvis, {0.06f, hem + 0.02f, 0}) + 0.07f},
+                        0.006f, width + 0.05f, 0.012f))
+            .sub();
+        for (size_t i = 1; i < v.size(); ++i) S.add(l, S.cone(v[i - 1].bone, v[i - 1].at, v[i].bone, v[i].at, v[i - 1].r, v[i].r, 0.006f)).sub();
+    }
+    int collar(int slot, float height, float inflate) {
         inflate += off;
         const int l = S.layer(slot, 0.008f);
         S.add(l, S.cone(r.neck, {0, -0.06f, -0.01f}, r.neck, {0, height, 0}, 0.075f + inflate, 0.062f + inflate, 0.02f));
         S.add(l, S.cone(r.neck, {0, -0.1f, -0.01f}, r.neck, {0, height + 0.05f, 0}, 0.05f + off, 0.05f + off, 0.005f)).sub();
+        return l;
     }
+    /** A V neckline cut into `garment` (and the collar `collar`) from chest-local height `bottom` up past the
+     * collar, `width` wide there (the cone reaches in to the skin: a jerkin is solid down to the body). */
+    void vNeck(int garment, int collar, float bottom, float width) {
+        const float z = S.frontZ(garment, S.P(r.chest, {0, bottom, 0})) - Z(r.chest);  // the collar has no surface there
+        neckline = S.cone(r.chest, {0, bottom, z + 0.004f}, r.neck, {0, 0.06f, 0.06f}, 0.004f, width, 0.008f).sub();
+        for (int l : {garment, collar}) S.add(l, neckline);
+    }
+    /** The V neckline cut (vNeck), also taken out of a scarf worn over it; op Add = none. */
+    Shape neckline;
     /** Sleeves from the shoulder to `end` (forearm-local y, <= 0; above 0 = short). Prosthetic arms keep a bare stump. */
     void sleeves(int slot, float inflate, float end, float bell = 0, float ragged = 0) {
         inflate += off;
@@ -911,6 +950,7 @@ struct Outfit {
         const float zf = S.outerZ({0.05f, chestY + 0.1f, Z(r.chest)}, 1) - Z(r.chest);
         S.add(l, S.box(r.chest, {0.05f, 0.08f, zf + 0.004f}, {0.034f, 0.12f, 0.008f}, 0.006f, 0.02f, {0.1f, 0, 0.12f})).noisy(0.003f, 35, seed + 13);
         S.add(l, S.cone(r.neck, {0, -0.1f, -0.008f}, r.neck, {0, 0.1f, 0}, 0.05f + off, 0.046f + off, 0.004f)).sub();
+        if (neckline.op == Shape::Sub) S.add(l, neckline);
     }
 
     // ---- class looks (docs/concept/classes_all.png)
@@ -1192,7 +1232,8 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Greatcoat: {
-            const int c = o.tunic(tm, 0.026f, -0.74f, 0.14f, false, 0, 0.12f);
+            const int c = o.tunic(tm, 0.026f, -0.74f, 0.14f, false, 0, 0.12f, COAT_SHELL);
+            o.openCoat(c, -0.74f, 0.06f, 0.2f, false);
             o.collar(tm, 0.05f, 0.022f);
             o.sleeves(tm, sleeve = 0.022f, -0.24f, 0.012f);
             for (int s = 0; s < 2; ++s) {  // lapels
@@ -1262,10 +1303,16 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::FieldCoat: {  // Feldscher: long canvas coat, flared from the belt (split front and back), stand-up collar
-            const int c = o.tunic(tm, 0.026f, -0.8f, 0.2f, false, 0, 0.1f);
-            o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
+            // a woman's coat opens over a laced bodice from the belt up (concept art); the skirts open over the legs
+            const bool bodice = S.ph.fem > 0.5f;
+            if (bodice) o.corset(LEATHER, CLOTH2, TRIM);
+            const int c = o.tunic(tm, 0.026f, -0.8f, 0.2f, false, 0, 0.1f, COAT_SHELL);
+            o.openCoat(c, -0.8f, 0.06f, 0.26f, bodice);
+            const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
+            if (bodice) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();  // open at the front
             o.sleeves(tm, sleeve = 0.022f, sleeveEnd = -0.23f, sleeveBell = 0.01f);
-            for (float x : {0.05f, -0.05f}) o.buttons(TRIM, c, 4, 0.1f, -0.16f, x);
+            if (!bodice)
+                for (float x : {0.05f, -0.05f}) o.buttons(TRIM, c, 4, 0.1f, -0.16f, x);
             if (top.variant & TV_SASH) o.sash(CLOTH2, c);
             else o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
             outer = 0.034f;
@@ -1273,17 +1320,19 @@ void dressOutfit(Sculptor& S) {
         }
         case Torso::LeatherArmour: {  // Klinge: fitted leather jerkin, high collar, buckled belt with pouches
             const int j = o.tunic(tm, 0.012f, -0.17f, 0.03f, false);
-            o.collar(tm, 0.0f, 0.014f);
+            const int cl = o.collar(tm, 0.0f, 0.014f);
             o.sleeves(tm, sleeve = 0.012f, -0.22f);
-            o.buttons(TRIM, j, 5, 0.12f, -0.18f, 0.03f);
+            if (S.ph.fem > 0.5f) o.vNeck(j, cl, 0.07f, 0.075f);  // a modest V down to the top of the cuirass
+            o.buttons(TRIM, j, 5, S.ph.fem > 0.5f ? 0.05f : 0.12f, -0.18f, 0.03f);
             o.belt(LEATHER, 0.0f, 0.02f, 0.03f, TRIM, j, true);
             if (top.variant & TV_SASH) o.sash(CLOTH2, j);
             outer = 0.02f;
             break;
         }
         case Torso::Duster: {  // Schuetze: long duster, high collar, split up the back
-            const int c = o.tunic(tm, 0.026f, -0.82f, 0.16f, false, 0, 0.1f);
+            const int c = o.tunic(tm, 0.026f, -0.82f, 0.16f, false, 0, 0.1f, COAT_SHELL);
             S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();  // riding split
+            o.openCoat(c, -0.82f, 0.06f, 0.22f, false);
             o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
             o.sleeves(tm, sleeve = 0.022f, -0.24f, 0.012f);
             for (int s = 0; s < 2; ++s) {  // lapels
@@ -1316,7 +1365,7 @@ void dressOutfit(Sculptor& S) {
         outer += 0.014f;
     }
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
-    if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER);
+    if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
     if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat, top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});

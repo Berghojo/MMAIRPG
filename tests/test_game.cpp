@@ -712,6 +712,58 @@ TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen a
     CHECK(shared > 100u);
 }
 
+TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermantel, V-Ausschnitt der Klinge") {
+    using game::Archetype;
+    const auto& r = game::humanoidRig();
+    // depth of the first material of the layers `pick` along a ray from the front at world (x, y); -1 if none
+    auto firstZ = [](game::sculpt::Sculptor& S, auto&& pick, float x, float y) {
+        for (game::sculpt::Layer& L : S.layers) L.finish();
+        for (float z = 0.5f; z > -0.4f; z -= 0.002f)
+            for (const game::sculpt::Layer& L : S.layers)
+                if (pick(L) && x >= L.lo.x && x <= L.hi.x && y >= L.lo.y && y <= L.hi.y && z >= L.lo.z && z <= L.hi.z && L.eval({x, y, z}, 0) < 0) return z;
+        return -1.0f;
+    };
+    auto isCoat = [](const game::sculpt::Layer& L) {
+        if (L.equip != game::EQ_TOP) return false;
+        for (const auto& sh : L.shapes)
+            if (sh.op == game::sculpt::Shape::Hollow) return true;
+        return false;
+    };
+    for (Archetype a : {Archetype::Hero, Archetype::Mender}) {  // duster, field coat
+        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+        game::sculpt::sculptCharacter(S);
+        // over the knee the first coat material from the front is the back of the coat: the skirts are open
+        for (int s = 0; s < 2; ++s) {
+            const Vec3 knee = S.P(r.shin[size_t(s)], {0, 0, 0});
+            const float z = firstZ(S, isCoat, knee.x * 0.6f, knee.y + 0.05f);
+            CHECK(z > -1.0f);
+            CHECK(z < knee.z);
+        }
+        // the sides of the coat are still there (hips)
+        const Vec3 hip = S.P(r.pelvis, {0, -0.1f, 0});
+        CHECK(firstZ(S, isCoat, hip.x + 0.14f, hip.y) > hip.z - 0.05f);
+        const Vec3 chest = S.P(r.chest, {0, 0.03f, 0});
+        const float coatChest = firstZ(S, isCoat, chest.x, chest.y);
+        if (a == Archetype::Mender) {
+            // the coat opens over a leather bodice from the belt up
+            CHECK(coatChest < chest.z);
+            CHECK(firstZ(S, [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && L.slot == game::LEATHER && !L.proxy; }, chest.x, chest.y) > chest.z);
+        } else {
+            CHECK(coatChest > chest.z);  // the Schuetze's coat stays closed above the belt
+        }
+    }
+    // Klinge: the jerkin is cut in a V at the throat (skin shows), still closed at the cuirass
+    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker));
+    game::sculpt::sculptCharacter(kl);
+    auto top = [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && !L.proxy; };
+    const Vec3 sternum = kl.P(r.chest, {0, 0.17f, 0}), low = kl.P(r.chest, {0, 0.0f, 0});
+    if (kl.mh) {  // skin is only a proxy field with the MakeHuman body
+        const float skinZ = firstZ(kl, [](const game::sculpt::Layer& L) { return L.equip < 0; }, sternum.x, sternum.y);
+        CHECK(firstZ(kl, top, sternum.x, sternum.y) < skinZ + 0.004f);
+    }
+    CHECK(firstZ(kl, top, low.x, low.y) > low.z);
+}
+
 TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
     using game::Archetype;
     const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),
