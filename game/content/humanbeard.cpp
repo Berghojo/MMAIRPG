@@ -33,18 +33,18 @@ Growth growth(FacialHair kind, Vec3 l) {
     const bool lips = ax < 0.026f && l.y > 0.019f && l.y < 0.036f && l.z > 0.085f;
     if (lips) return {};
     // upper lip, under the nose
-    const float upperLip = (ax < 0.031f && l.y >= 0.035f && l.y < 0.056f && l.z > 0.078f) ? 1.0f : 0.0f;
+    const float upperLip = (l.y >= 0.035f && l.z > 0.078f) ? smooth(0.034f, 0.027f, ax) * smooth(0.058f, 0.051f, l.y) : 0.0f;
     // the beard's upper edge runs from the sideburn (in front of the ear) down to the mouth corner
     const float edge = 0.112f - (0.112f - 0.045f) * smooth(0.068f, 0.03f, ax);
-    const float belowCheek = smooth(edge + 0.004f, edge - 0.008f, l.y);
-    const float sideburn = smooth(0.04f, 0.055f, ax) * smooth(0.122f, 0.108f, l.y) * smooth(-0.025f, -0.01f, l.z);
-    const float chin = (ax < 0.03f && l.y < 0.02f) ? 1.0f : 0.0f;
+    const float belowCheek = smooth(edge + 0.006f, edge - 0.014f, l.y);  // a soft, thinning edge
+    const float sideburn = smooth(0.04f, 0.055f, ax) * smooth(0.114f, 0.1f, l.y) * smooth(-0.025f, -0.01f, l.z);
+    const float chin = smooth(0.034f, 0.024f, ax) * smooth(0.022f, 0.012f, l.y);
     const float neck = smooth(-0.055f, -0.03f, l.y);  // the beard stops just under the jaw
     Growth g;
     switch (kind) {
         case FacialHair::FullBeard:
             g.density = std::max(upperLip, belowCheek * neck);
-            g.length = upperLip > 0 ? 0.011f : 0.016f + 0.02f * smooth(0.04f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax);
+            g.length = upperLip > 0.5f ? 0.011f : 0.016f + 0.02f * smooth(0.04f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax);
             break;
         case FacialHair::MuttonChops:
             g.density = std::max({upperLip, sideburn * smooth(0.01f, 0.03f, l.y), belowCheek * smooth(0.042f, 0.052f, ax) * smooth(0.012f, 0.03f, l.y)});
@@ -52,7 +52,7 @@ Growth growth(FacialHair kind, Vec3 l) {
             break;
         case FacialHair::Goatee:
             g.density = std::max(upperLip, chin * smooth(-0.05f, -0.03f, l.y));
-            g.length = upperLip > 0 ? 0.014f : 0.024f;
+            g.length = upperLip > 0.5f ? 0.014f : 0.024f;
             break;
         case FacialHair::Moustache:
             g.density = upperLip;
@@ -92,7 +92,7 @@ MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int hea
     const HeadLocal headLocal(hb, headBone);
     mm::Rng rng(seed ^ 0xbea7du);
     const MeshData& body = hb.body;
-    constexpr float CARDS_PER_M2 = 1.0f / 4.0e-5f;  // one card per 0.4 cm^2 of fully bearded skin
+    constexpr float CARDS_PER_M2 = 1.0f / 2.5e-5f;  // one card per 0.25 cm^2 of fully bearded skin
     mm::SkinInfluence inf;
     inf.bone[0] = uint8_t(headBone);
     inf.weight[0] = 255;
@@ -121,9 +121,9 @@ MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int hea
             down = normalize(down);
             const float lipSide = (lr.y > 0.034f && std::abs(lr.x) < 0.032f) ? (lr.x >= 0 ? 1.0f : -1.0f) * 0.75f : 0.0f;
             const Vec3 side = hb.bind[size_t(headBone)].transformDir({1, 0, 0});
-            Vec3 dir = normalize(down + side * lipSide + n * 0.6f + Vec3{float(rng.next()) - 0.5f, 0, float(rng.next()) - 0.5f} * 0.35f);
+            Vec3 dir = normalize(down + side * lipSide + n * 0.35f + Vec3{float(rng.next()) - 0.5f, 0, float(rng.next()) - 0.5f} * 0.35f);
             const float len = g.length * (0.75f + 0.5f * float(rng.next()));
-            const float w = 0.0055f + 0.003f * float(rng.next());
+            const float w = 0.0035f + 0.002f * float(rng.next());
             Vec3 across = cross(dir, n);  // front face (across x dir) points out of the skin
             if (length(across) < 1e-4f) across = side;
             across = normalize(across);

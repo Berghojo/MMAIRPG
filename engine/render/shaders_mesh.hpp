@@ -350,18 +350,20 @@ float strandSpec(vec3 T, vec3 H, float e) {
 }
 // Beard cards (game/content/humanbeard, u = 16 + 2 * card seed + across, v root 0 .. tip 1): procedural strands.
 // Returns hair-texture channels: r strand luminance (mean ~0.5), gb root->tip direction in uv (+v), a coverage.
+// Two staggered layers of 9 strands cover ~2/3 of a card: the stubble shows through, no solid shards.
+// CPU twin: beardStrands() in tools/charview/main.cpp (keep both in sync).
 vec4 beardStrands(vec2 uv) {
   float cardSeed = floor((uv.x - 16.0) * 0.5);
   vec2 cu = vec2(uv.x - 16.0 - cardSeed * 2.0, uv.y);
   // strands near the card's sides end early and thin out, so a card has no straight outline
   float side = smoothstep(0.0, 0.45, 1.0 - abs(cu.x * 2.0 - 1.0));
   float cover = 0.0, tone = 0.5;
-  for (int layer = 0; layer < 3; ++layer) {
+  for (int layer = 0; layer < 2; ++layer) {
     float x = cu.x * 9.0 + float(layer) * 0.37;
     float id = floor(x) + cardSeed * 11.0 + float(layer) * 31.0;
     float h = fract(sin(id * 12.9898) * 43758.5453), h2 = fract(h * 91.7);
     float c = fract(x) - 0.5 - (h - 0.5) * 0.5 - cu.y * cu.y * (h2 - 0.5) * 1.1;  // strands wander and curl
-    float w = 0.26 * (1.0 - 0.75 * cu.y);                                          // tapering to the tip
+    float w = 0.2 * (1.0 - 0.7 * cu.y);                                            // tapering to the tip
     float len = (0.4 + 0.6 * fract(h * 7.31)) * (0.45 + 0.55 * side);              // uneven ends
     float on = step(abs(c), w) * step(cu.y, len) * step(h2, 0.35 + 0.65 * side);
     if (on > cover) tone = h;

@@ -1,6 +1,12 @@
+engine/gfx/shader.cpp:ignoredReturnValue:Return value of function std::vector<char>log() is not used.
+engine/render/atmosphere.cpp:useInitializationList:Variable 'lut_' is assigned in constructor body. Consider performing initialization in initialization list.
+engine/render/texcodec.cpp:ignoredReturnValue:Return value of function std::vector<float>next() is not used.
+engine/render/texcodec.cpp:ignoredReturnValue:Return value of function std::vector<uint8_t>next() is not used.
 game/content/sculpt_body.cpp:passedByValue:Function parameter 's' should be passed by const reference.
 game/content/sculpt_outfit.cpp:passedByValue:Function parameter 'region' should be passed by const reference.
 game/content/world_rules.cpp:passedByValue:Function parameter 'keepClear' should be passed by const reference.
 game/dungeon_view.cpp:passedByValue:Function parameter 'mesh' should be passed by const reference.
 game/game.cpp:passedByValue:Function parameter 'mesh' should be passed by const reference.
 game/game.cpp:passedByValue:Function parameter 'mesh' should be passed by const reference.
+tests/test_anim.cpp:objectIndex:The address of local variable 'spinePitch' might be accessed at non-zero index.
+tests/test_anim.cpp:objectIndex:The address of local variable 'spinePitch' might be accessed at non-zero index.
