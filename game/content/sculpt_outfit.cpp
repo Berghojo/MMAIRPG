@@ -25,6 +25,7 @@ struct Outfit {
     const HumanoidRig& r;
     uint32_t seed;
     float off;  // garment offset over automaton plating
+    bool heavy = false;  // Bollwerk plate (plated top with the signal horn): bulkier, layered, belted
     static size_t I(int i) { return size_t(i); }
     static float SX(int s) { return s == 0 ? 1.0f : -1.0f; }
 
@@ -444,15 +445,17 @@ struct Outfit {
         st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8, st.ridge = 0.007f, st.ridgeW = 0.45f;  // stiffer than any shirt (drop 0.2) under it
         st.flare0 = 0.01f;  // the plackart's lower edge
         const float pTop = Y(sp) + 0.07f, pBot = std::min(Y(pv) + 0.035f, waist - 0.04f);
+        if (heavy) st.ridge = 0.02f, st.ridgeW = 0.8f;  // barrel chest with a strong medial ridge
         const Loft& lf = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), over, pBot - 0.01f, top, st);
-        const float gap = 0.012f;  // air between the garment and the plate
+        const float gap = heavy ? 0.03f : 0.012f;  // air between the garment and the plate
         const int bp = plate(slot, lf, gap, ch, sp, 0.2f);
         plateCut(bp, loftCut(lf, ch, waist, false));
         plateCut(bp, S.cut(ch, {0, top - Y(ch) - 0.03f, 0}, {0, 1, -0.25f}, 0.004f));  // shoulder line, lower at the back
         plateCut(bp, S.cone(r.neck, {0, -0.12f, 0.012f}, r.neck, {0, 0.1f, 0.0f}, 0.088f + over, 0.08f + over, 0.012f).sub());
         for (int s = 0; s < 2; ++s) {  // arm openings
             const int ua = r.upperArm[I(s)];
-            plateCut(bp, S.ell(ua, {SX(s) * 0.02f, -0.05f, 0}, {0.08f + over, 0.15f, 0.09f + over}, 0.01f).sub());  // clear of the biceps
+            const float g2 = gap - 0.012f;  // a heavier stand-off needs wider openings
+            plateCut(bp, S.ell(ua, {SX(s) * 0.02f, -0.05f, 0}, {0.08f + over + g2 * 1.4f, 0.15f + g2, 0.09f + over + g2 * 1.4f}, 0.01f).sub());  // clear of the biceps
         }
         rim(trimSlot, lf, gap, waist, waist + 0.014f, ch, sp, 0.2f);
         rivets(trimSlot, lf, waist + 0.026f, -1.4f, 1.4f, 9, gap + 2 * PLATE_T, ch, sp, 0.2f);
@@ -465,6 +468,10 @@ struct Outfit {
         plateCut(pk, S.cut(sp, {0, 0, pl.o.z - 0.02f}, {0, 0, -1}, 0.006f));
         S.add(rim(trimSlot, pl, pOut, pBot, pBot + 0.012f, sp, pv, 0.35f), S.cut(sp, {0, 0, pl.o.z - 0.02f}, {0, 0, -1}, 0.006f));
         rivets(trimSlot, pl, pBot + 0.024f, -1.1f, 1.1f, 7, pOut + 2 * PLATE_T, sp, pv, 0.35f);
+        if (heavy) {
+            plateBelt(S, pl, pBot + 0.04f, pOut + 2 * PLATE_T + 0.004f, sp, LEATHER, trimSlot);
+            heavyChest(S, lf, Y(ch), gap + 2 * PLATE_T, pl, pBot, pOut + 2 * PLATE_T, ch, sp, slot, trimSlot);
+        }
         // brass gauge on the left breast, pipe up over the left shoulder to the back
         const float gt = Y(ch) + 0.07f, ga = 0.62f;
         const Vec3 n = lf.dir(ga), g = lf.point(gt, ga, gap + 2 * PLATE_T);
@@ -571,16 +578,19 @@ struct Outfit {
             LoftStyle st;
             st.drop = st.rise = 0.3f, st.smooth = 4, st.ridge = 0.004f, st.ridgeW = 0.6f;
             const Loft& cl = S.limbLoft(bit(R_THIGH), s, th, -0.08f, -0.36f, over, st);
-            const int cu = plate(slot, cl, 0.01f, th);
+            const float cOut = 0.012f;
+            const int cu = plate(slot, cl, cOut, th);
+            plateCut(cu, S.cut(th, {-SX(s) * 0.03f, 0, 0}, {-SX(s), 0, 0}, 0.006f));  // front and outside only, clear of the other leg
             plateCut(cu, loftCut(cl, th, 0.1f, false));
             plateCut(cu, loftCut(cl, th, 0.34f, true));
             plateCut(cu, S.cut(th, {0, 0, -0.01f}, {0, 0, -1}, 0.006f));  // front half
-            rim(trimSlot, cl, 0.01f, 0.1f, 0.113f, th);
+            rim(trimSlot, cl, cOut, 0.1f, 0.113f, th);
             if (!legCovered(s)) continue;
             // knee cop: a dome over the knee, half on the shin so it follows the bend
             const float kz = cl.radius(0.4f, 0) + 0.01f;
             const int kn = S.layer(slot, 0.004f);
-            S.add(kn, S.ell(sh, {0, 0.0f, kz * 0.5f}, {0.056f + over * 0.5f, 0.052f, 0.036f}, 0, {-0.2f, 0, 0})).shell(0.003f).rigid(sh, th, 0.5f);
+            const float ks = heavy ? 1.45f : 1.0f;  // Bollwerk: big domed knee cops
+            S.add(kn, S.ell(sh, {0, 0.0f, kz * 0.5f}, Vec3{0.056f + over * 0.5f, 0.052f, 0.036f} * ks, 0, {-0.2f, 0, 0})).shell(0.003f).rigid(sh, th, 0.5f);
             S.add(kn, S.cut(sh, {0, 0, kz * 0.5f}, {0, 0, -1}, 0.004f));
             modelShell(kn, sh, slot, true, 48, 24);
             const int wing = S.layer(slot, 0.004f);
@@ -1050,6 +1060,7 @@ void dressOutfit(Sculptor& S) {
     const ItemInfo& head = equippedItem(a, EQ_HEAD);
     const ItemInfo& shoulders = equippedItem(a, EQ_SHOULDERS);
     const ItemInfo& top = equippedItem(a, EQ_TOP);
+    o.heavy = top.id && Torso(top.piece) == Torso::Plated && (top.variant & TV_HORN);  // Bollwerk (legs come first)
     const ItemInfo& hose = equippedItem(a, EQ_TROUSERS);
     const ItemInfo& shoes = equippedItem(a, EQ_SHOES);
     const ItemInfo& pack = equippedItem(a, EQ_BACKPACK);
@@ -1248,6 +1259,7 @@ void dressOutfit(Sculptor& S) {
     if (top.variant & TV_GAUNTLETS) {
         o.gloves(LEATHER, -0.18f, 0.012f);
         o.vambraces(METAL, TRIM, -0.06f, -0.21f, std::max(0.02f, sleeve + lift + LAYER_GAP));
+        if (o.heavy) heavyArms(S, METAL, TRIM, std::max(0.02f, sleeve + lift + LAYER_GAP));
     }
     if (top.variant & TV_SCARF) o.scarf(CLOTH2);
     tag(EQ_TOP);
@@ -1258,7 +1270,10 @@ void dressOutfit(Sculptor& S) {
     // ---- Schultern: over the top
     switch (shoulders.id ? Shoulders(shoulders.piece) : Shoulders::None) {
         case Shoulders::Pauldron: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 1); break;
-        case Shoulders::Pauldrons: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 3); break;
+        case Shoulders::Pauldrons:
+            if (o.heavy) heavyPauldrons(S, shoulders.material, TRIM, (1.2f + outer * 2) * S.ph.shoulders);
+            else o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 3);
+            break;
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
         default: break;
     }
@@ -1282,7 +1297,7 @@ void dressOutfit(Sculptor& S) {
         case Headwear::Hood: o.hood(km); break;
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
-        case Headwear::DomeHelm: o.domeHelm(km, TRIM); break;
+        case Headwear::DomeHelm: greatHelm(S, km, TRIM); break;  // Bollwerk: the great helm of the concept art
         case Headwear::WideHat: o.wideHat(km, CLOTH2); break;
         default: break;
     }
@@ -1362,8 +1377,12 @@ void attachWeapons(Sculptor& S) {
     const int rh = r.hand[1], lh = r.hand[0];
     // hand-modelled weapons (weapons.cpp): one mesh per material slot, in the hand / forearm frame
     auto attachModel = [&](int bone, const ModelParts& m) {
-        for (int s = 0; s < SLOT_COUNT; ++s)
-            if (!m[s].idx.empty()) S.attach(bone, mm::hs::toMesh(m[s], 40.0f), Mat4{}, s);
+        for (int s = 0; s < SLOT_COUNT; ++s) {
+            if (m[s].idx.empty()) continue;
+            mm::hs::Soup lean = m[s];
+            mm::hs::simplify(lean, 0.0004f);  // rigid parts have no LODs: drop what is flat anyway
+            S.attach(bone, mm::hs::toMesh(lean, 40.0f), Mat4{}, s);
+        }
     };
     size_t first = S.rigid.size();
     attachModel(rh, modelWeapon(S.look.weapon()));

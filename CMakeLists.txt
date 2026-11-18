@@ -78,6 +78,7 @@ add_library(mm_game_logic STATIC
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
   game/content/weapons.cpp
+  game/content/armour_heavy.cpp
   game/content/world_rules.cpp
   game/content/city.cpp
   game/content/buildings.cpp

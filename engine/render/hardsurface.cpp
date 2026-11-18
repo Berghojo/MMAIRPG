@@ -100,6 +100,42 @@ size_t simplify(Soup& s, float maxError) {
     return s.triangles();
 }
 
+size_t dropSmall(Soup& s, float minDiag) {
+    // union-find over welded positions
+    std::map<std::tuple<int64_t, int64_t, int64_t>, uint32_t> weld;
+    std::vector<uint32_t> wid(s.p.size());
+    for (size_t i = 0; i < s.p.size(); ++i) {
+        const auto q = [](float x) { return int64_t(std::llround(double(x) * 1e5)); };
+        const auto key = std::make_tuple(q(s.p[i].x), q(s.p[i].y), q(s.p[i].z));
+        wid[i] = weld.emplace(key, uint32_t(weld.size())).first->second;
+    }
+    std::vector<uint32_t> parent(weld.size());
+    for (size_t i = 0; i < parent.size(); ++i) parent[i] = uint32_t(i);
+    auto find = [&](uint32_t x) {
+        while (parent[x] != x) x = parent[x] = parent[parent[x]];
+        return x;
+    };
+    for (size_t t = 0; t + 2 < s.idx.size(); t += 3) {
+        const uint32_t a = find(wid[s.idx[t]]), b = find(wid[s.idx[t + 1]]), c = find(wid[s.idx[t + 2]]);
+        parent[b] = a;
+        parent[find(c)] = a;
+    }
+    std::vector<Vec3> lo(parent.size(), Vec3{1e30f, 1e30f, 1e30f}), hi(parent.size(), Vec3{-1e30f, -1e30f, -1e30f});
+    for (size_t i = 0; i < s.p.size(); ++i) {
+        const uint32_t r = find(wid[i]);
+        const Vec3 v = s.p[i];
+        lo[r] = {std::min(lo[r].x, v.x), std::min(lo[r].y, v.y), std::min(lo[r].z, v.z)};
+        hi[r] = {std::max(hi[r].x, v.x), std::max(hi[r].y, v.y), std::max(hi[r].z, v.z)};
+    }
+    std::vector<uint32_t> keep;
+    for (size_t t = 0; t + 2 < s.idx.size(); t += 3) {
+        const uint32_t r = find(wid[s.idx[t]]);
+        if (length(hi[r] - lo[r]) >= minDiag) keep.insert(keep.end(), {s.idx[t], s.idx[t + 1], s.idx[t + 2]});
+    }
+    s.idx = std::move(keep);
+    return s.triangles();
+}
+
 MeshData toMesh(const Soup& s, float creaseDeg) {
     MeshData m;
     const size_t nt = s.idx.size() / 3;

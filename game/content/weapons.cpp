@@ -110,13 +110,13 @@ ModelParts sabre() {
     std::vector<Vec2> edge, spine;
     for (int i = 0; i <= N; ++i) {
         const float t = float(i) / float(N), z = 0.075f + 0.74f * t;
-        const float c = GRIP_Y + 0.07f * t * t;       // the blade curves back towards the spine
-        const float w = 0.034f + 0.032f * t * t;      // falchion: wider towards the tip
+        const float c = GRIP_Y + 0.11f * t * t;       // the blade curves back towards the spine
+        const float w = 0.048f + 0.062f * t * t;      // falchion (concept art): broad, widening towards the tip
         edge.push_back({z, c - w * 0.62f});
         spine.push_back({z - (i == N ? 0.06f : 0.0f), c + w * 0.38f});  // clipped tip
     }
     std::vector<Vec2> o = edge;
-    o.push_back({0.075f + 0.74f + 0.02f, GRIP_Y + 0.07f + 0.005f});  // point
+    o.push_back({0.075f + 0.74f + 0.03f, GRIP_Y + 0.11f - 0.01f});  // point
     for (int i = N; i >= 0; --i) o.push_back(spine[size_t(i)]);
     std::vector<float> half;
     for (size_t i = 0; i < o.size(); ++i) {
@@ -277,19 +277,31 @@ ModelParts towerShield(float sx) {
         p = {x, y0 + (y1 - y0) * v, z};
         n = normalize(Vec3{std::cos(a), 0, std::sin(a) * 0.35f});
     };
-    m[METAL].append(hs::plate(board, 14, 10, 0.012f));
-    // rolled brass rim around the board
-    std::vector<Vec3> rim;
-    auto push = [&](float u, float v) {
-        Vec3 p, n;
-        board(u, v, p, n);
-        rim.push_back(p + n * 0.006f);
+    // arched top and a shallow point at the foot (concept art); the border is trimmed, not the grid
+    auto keep = [](float u, float v) {
+        const float x = 2 * u - 1;
+        const float top = 1.0f - 0.11f * x * x, foot = 0.035f * std::abs(x);
+        return std::min({top - v, v - foot, u - 0.004f, 0.996f - u}) * 0.3f;
     };
-    for (int k = 0; k < 14; ++k) push(float(k) / 14, 0);
-    for (int k = 0; k < 10; ++k) push(1, float(k) / 10);
-    for (int k = 0; k < 14; ++k) push(1 - float(k) / 14, 1);
-    for (int k = 0; k < 10; ++k) push(0, 1 - float(k) / 10);
-    m[TRIM].append(hs::sweep(hs::circle(0.011f, 8), rim, true, {1, 0, 0}));
+    const hs::Trimmed tb = hs::trimmedPlate(board, keep, 28, 30, 0.014f);
+    m[METAL].append(tb.soup);
+    for (size_t k = 0; k < tb.borders.size(); ++k) {
+        m[TRIM].append(hs::rimAlong(tb.borders[k], tb.borderUV[k], 0.012f, [](Vec2) { return true; }, -0.002f, 8));
+        // rivet frame just inside the rim
+        for (size_t i = 0; i < tb.borders[k].size(); i += 5) {
+            const Vec2 uv = tb.borderUV[k][i];
+            Vec3 p, n;
+            board(0.5f + (uv.x - 0.5f) * 0.94f, 0.5f + (uv.y - 0.5f) * 0.95f, p, n);
+            m[TRIM].append(hs::rivet(p + n * 0.0145f, n, 0.0075f));
+        }
+    }
+    // raised inner panel: a second, smaller brass frame
+    auto inner = [&](float u, float v) { return keep(0.5f + (u - 0.5f) * 1.2f, 0.5f + (v - 0.5f) * 1.18f); };
+    const hs::Trimmed ti = hs::trimmedPlate(board, inner, 28, 30, 0.014f);
+    for (size_t k = 0; k < ti.borders.size(); ++k) {
+        std::vector<std::pair<Vec3, Vec3>> lifted = ti.borders[k];
+        m[TRIM].append(hs::rimAlong(lifted, ti.borderUV[k], 0.0065f, [](Vec2) { return true; }, 0.003f, 6));
+    }
     // vertical straps with rivets, following the bulge
     for (float u : {0.2f, 0.8f}) {
         std::vector<Vec3> strap;

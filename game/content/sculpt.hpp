@@ -259,6 +259,15 @@ public:
     void mechHand(int side, int slot, float size);
 };
 
+/** Heavy plate of the Bollwerk (armour_heavy.cpp), modelled into Sculptor::modelled. */
+void heavyPauldrons(Sculptor& S, int slot, int trimSlot, float size);
+void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate);
+void greatHelm(Sculptor& S, int slot, int trimSlot);
+void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int beltSlot, int trimSlot);
+/** Big brass gauge on the breastplate (`lf`, chest height `yc`, outer face `out`) and riveted bands over the plackart. */
+void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
+
+
 /** Hair and the equipped items in layer order (sculpt_outfit.cpp); tags each item's layers with its slot. */
 void dressOutfit(Sculptor& S);
 void attachWeapons(Sculptor& S);

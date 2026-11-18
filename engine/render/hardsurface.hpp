@@ -36,6 +36,10 @@ struct Soup {
  * a few triangles, curvature and silhouettes keep their vertices). Returns the triangle count. */
 size_t simplify(Soup& s, float maxError);
 
+/** Removes closed parts (connected through welded vertices) whose bounding box diagonal is below `minDiag`
+ * (rivet heads, small bosses) - for distant LODs. Returns the triangles left. */
+size_t dropSmall(Soup& s, float minDiag);
+
 /** Welds by position, splits normals at creases sharper than `creaseDeg`, ao per vertex = 1. */
 MeshData toMesh(const Soup& s, float creaseDeg = 40.0f);
 

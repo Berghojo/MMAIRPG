@@ -298,7 +298,7 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
             p.species = Species::Human;
-            sl(SL_BUILD, 0.15f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 0.75f), sl(SL_SHOULDERS, 0.85f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 0.9f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_WORK_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
@@ -466,10 +466,12 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         }
     }
     // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
-    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.008f};
+    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.012f};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
+            static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.0f, 0.022f, 0.06f};  // rivets, then bosses
             mm::hs::Soup soup = part.soup;
+            if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
             mm::hs::simplify(soup, MODELLED_ERR[lod]);
             MeshData md = mm::hs::toMesh(soup, 40.0f);
             SkinInfluence inf;

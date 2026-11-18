@@ -134,3 +134,12 @@ TEST("Hartflaechen: beschnittene Platte (Armloch) ist geschlossen, Raender als S
     const hs::Soup rim = hs::rimAlong(band.borders[0], band.borderUV[0], 0.003f, [](Vec2) { return true; }, 0.001f);
     CHECK(watertight(rim));
 }
+
+TEST("Hartflaechen: kleine Teile (Nieten) fallen in fernen Stufen weg") {
+    hs::Soup s = hs::box({0, 0, 0}, {0.2f, 0.2f, 0.01f}, 0.002f);
+    const size_t plate = s.triangles();
+    for (int k = 0; k < 5; ++k) s.append(hs::rivet({-0.15f + 0.07f * float(k), 0.15f, 0.01f}, {0, 0, 1}, 0.005f));
+    CHECK(s.triangles() > plate);
+    hs::dropSmall(s, 0.03f);
+    CHECK_EQ(s.triangles(), plate);
+}
