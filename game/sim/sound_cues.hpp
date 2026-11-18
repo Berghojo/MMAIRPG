@@ -27,6 +27,16 @@ inline mm::Sfx skillSound(SkillEffect e) {
         case SkillEffect::Empower: return mm::Sfx::SkEmpower;
         case SkillEffect::Grenade: return mm::Sfx::SkGrenadeThrow;
         case SkillEffect::BackJump: return mm::Sfx::SkBackJump;
+        // slots 5-8 reuse the closest existing voice (a heavier or brighter variant comes from the effect's own hits)
+        case SkillEffect::Pull: return mm::Sfx::SkShot;             // the harpoon leaves the shield
+        case SkillEffect::Stun: return mm::Sfx::SkCharge;           // a slam / the lantern's clap
+        case SkillEffect::Intercept: return mm::Sfx::SkLeap;
+        case SkillEffect::Regen: return mm::Sfx::SkHeal;
+        case SkillEffect::Revive: return mm::Sfx::SkHealArea;
+        case SkillEffect::Consume: return mm::Sfx::SkBleed;
+        case SkillEffect::Execute: return mm::Sfx::SkSpin;
+        case SkillEffect::Barrage: return mm::Sfx::SkGrenadeThrow;  // the mortar's thump; the shells are Blast events
+        case SkillEffect::ThreatDrop: return mm::Sfx::SkVent;       // the smoke pot hisses
     }
     return mm::Sfx::SkSpin;
 }
@@ -86,6 +96,7 @@ public:
         Telegraph::Shape shape = Telegraph::Circle;
         Faction from = Faction::Hostile;
         bool heal = false;
+        bool ticking = false;  // a lasting zone (heal mist, barrage): no fuse and no blast of its own
         uint32_t voice = 0;  // what onStart returned (e.g. a fuse loop to stop)
         bool seen = false;
     };
@@ -104,7 +115,7 @@ public:
                 match->seen = true;
                 continue;
             }
-            Item it{t.owner, t.center, t.shape, t.from, t.heal, 0, true};
+            Item it{t.owner, t.center, t.shape, t.from, t.heal, t.tick > 0, 0, true};
             it.voice = onStart(t);
             items_.push_back(it);
         }

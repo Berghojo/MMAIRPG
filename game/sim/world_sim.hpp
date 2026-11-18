@@ -42,6 +42,10 @@ struct SkillEffects {
     int bleedBy = 0;
     float tauntTime = 0;                // forced onto tauntBy
     int tauntBy = 0;
+    float stunTime = 0;                 // stands still and does nothing (never on bosses)
+    float slowTime = 0, slow = 0;       // movement x(1 - slow)
+    float regen = 0, regenTick = 0;     // heal per tick, seconds to the next tick (Wundsalbe: one tick a second)
+    int regenTicks = 0, regenBy = 0;    // ticks left: a whole number, so the total never depends on frame timing
 };
 
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
@@ -150,15 +154,16 @@ struct PlayerInput {
     bool jump = false;    // pressed this frame
     bool toggleWeapon = false;  // pressed this frame: draw / stow the weapon
     bool interact = false;  // pressed this frame (portal, loot chest)
-    int skill = -1;       // class skill slot 0..3 pressed this frame
+    int skill = -1;       // class skill slot 0..SKILL_SLOTS-1 pressed this frame
     int target = 0;       // focus actor id (soft target / bot focus); 0 = pick automatically
 };
 /** The intent of a party member: produced by a player's input or by a bot brain, executed identically. */
 using Intent = PlayerInput;
 
 struct CombatEvent {
-    // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot } type;
+    // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
+    // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
@@ -174,6 +179,7 @@ struct Projectile {
     mm::Vec3 pos;
     mm::Vec2 dir;
     float speed = 34, left = 20, damage = 10, threat = 1;
+    float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
 };
 
 /**
@@ -191,7 +197,7 @@ struct Telegraph {
     float radius = 3, inner = 0, halfAngle = 0.6f;
     float windup = 1.5f, time = 0;
     float amount = 30;        // ticking areas: per second
-    float tick = 0;           // > 0: applies every `tick` seconds while it lasts (heal mist) instead of once
+    float tick = 0;           // > 0: applies every `tick` seconds while it lasts (heal mist, barrage) instead of once
     float tickTimer = 0;
     bool animStarted = false;  // owner's heavy swing is timed to land when the telegraph resolves
 
@@ -332,6 +338,9 @@ private:
     Actor* skillTarget(Actor& a, const SkillDef& sk, int targetId);
     void playSkillAnim(Actor& a, Action act);
     void startDash(Actor& a, mm::Vec2 dir, float dist, float time, int impactSkill, int target);
+    /** Skill control on an enemy: interrupt + stun, slow, knock-back along `push` (unit). Bosses are immune;
+     *  brutes are not moved. Returns true if a wind-up was broken. */
+    bool applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, mm::Vec2 push);
     void spawnBot(int slot);
     bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }
     void engagePack(Actor& a);

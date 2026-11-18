@@ -9,6 +9,7 @@ namespace game {
  *  does not include GLFW, so game.cpp static_asserts that every constant matches its GLFW name. */
 namespace key {
 constexpr int SPACE = 32, MINUS = 45, SLASH = 47, NUM_1 = 49, NUM_2 = 50, NUM_3 = 51, NUM_4 = 52, EQUAL = 61;
+constexpr int NUM_5 = 53, NUM_6 = 54, NUM_7 = 55, NUM_8 = 56;
 constexpr int A = 65, D = 68, E = 69, F = 70, J = 74, M = 77, N = 78, P = 80, S = 83, T = 84, V = 86, W = 87, X = 88, Y = 89, Z = 90;
 constexpr int RIGHT_BRACKET = 93, ESCAPE = 256, ENTER = 257, RIGHT = 262, LEFT = 263, DOWN = 264, UP = 265;
 constexpr int F1 = 290, F2 = 291, F3 = 292, F5 = 294, F6 = 295, F7 = 296, F8 = 297, F9 = 298, F10 = 299, F11 = 300;
@@ -34,7 +35,7 @@ enum class ControlGroup : uint8_t { Movement, Combat, Camera, Party, Sound, Menu
 struct ControlBinding {
     Control id;
     ControlGroup group;
-    std::array<int, 4> keys;  // key::* codes, 0 = unused (Skills: slot i = keys[i])
+    std::array<int, 8> keys;  // key::* codes, 0 = unused (Skills: slot i = keys[i])
     int mouse;                // key::MOUSE_* button, or -1
     const char* keyLabel;     // German key text for the controls page; nullptr = listed with the row before
     const char* action;       // German description

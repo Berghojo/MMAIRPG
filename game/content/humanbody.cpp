@@ -1,6 +1,7 @@
 #include "game/content/humanbody.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
