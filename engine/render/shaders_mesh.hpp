@@ -178,6 +178,7 @@ flat out vec4 v_detail;   // layer, brow opacity
 flat out vec3 v_browCol;  // linear
 flat out vec4 v_lips;
 out float v_ao;
+out float v_beard;  // beard density on skin (vertex byte r, game::beardShadow)
 out vec3 v_tri;    // bind-space position in metres (triplanar relief sticks to the animated surface)
 out vec3 v_triN;   // bind-space normal (unnormalised)
 out vec3 v_axisX;  // world directions of the bind-space x and y axes
@@ -211,6 +212,7 @@ void main() {
   v_albedoRough = i_albedoRough;
   v_material = i_material;
   v_ao = a_color.y;
+  v_beard = a_color.z;
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
@@ -233,6 +235,7 @@ flat in vec4 v_detail;
 flat in vec3 v_browCol;
 flat in vec4 v_lips;
 in float v_ao;
+in float v_beard;
 in vec3 v_tri;
 in vec3 v_triN;
 in vec3 v_axisX;
@@ -345,6 +348,27 @@ float strandSpec(vec3 T, vec3 H, float e) {
   float th = dot(T, H);
   return smoothstep(-1.0, 0.0, th) * pow(max(1.0 - th * th, 0.0), 0.5 * e);
 }
+// Beard cards (game/content/humanbeard, u = 16 + 2 * card seed + across, v root 0 .. tip 1): procedural strands.
+// Returns hair-texture channels: r strand luminance (mean ~0.5), gb root->tip direction in uv (+v), a coverage.
+vec4 beardStrands(vec2 uv) {
+  float cardSeed = floor((uv.x - 16.0) * 0.5);
+  vec2 cu = vec2(uv.x - 16.0 - cardSeed * 2.0, uv.y);
+  // strands near the card's sides end early and thin out, so a card has no straight outline
+  float side = smoothstep(0.0, 0.45, 1.0 - abs(cu.x * 2.0 - 1.0));
+  float cover = 0.0, tone = 0.5;
+  for (int layer = 0; layer < 3; ++layer) {
+    float x = cu.x * 9.0 + float(layer) * 0.37;
+    float id = floor(x) + cardSeed * 11.0 + float(layer) * 31.0;
+    float h = fract(sin(id * 12.9898) * 43758.5453), h2 = fract(h * 91.7);
+    float c = fract(x) - 0.5 - (h - 0.5) * 0.5 - cu.y * cu.y * (h2 - 0.5) * 1.1;  // strands wander and curl
+    float w = 0.26 * (1.0 - 0.75 * cu.y);                                          // tapering to the tip
+    float len = (0.4 + 0.6 * fract(h * 7.31)) * (0.45 + 0.55 * side);              // uneven ends
+    float on = step(abs(c), w) * step(cu.y, len) * step(h2, 0.35 + 0.65 * side);
+    if (on > cover) tone = h;
+    cover = max(cover, on);
+  }
+  return vec4(0.3 + 0.4 * tone, 0.5, 1.0, cover);
+}
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
@@ -370,27 +394,15 @@ void main() {
   }
   // large-scale variation on top (wear, dye, oil): centimetres to decimetres, never finer than a pixel
   vec3 wq = v_tri * 6.0 + abs(v_material.w) * 13.0;
-  if ((type == 9 || type == 12) && v_uv.x >= 12.0) {  // beard cards (game/content/humanbeard): procedural strands
+  if (type == 9 && v_uv.x >= 12.0) {  // beard cards on a sculpted-hair slot: procedural strands, plain shading
 #ifdef HAIR_FRINGE
     discard;
 #endif
-    float cardSeed = floor((v_uv.x - 16.0) * 0.5);
-    vec2 cu = vec2(v_uv.x - 16.0 - cardSeed * 2.0, v_uv.y);  // across 0..1, root 0 .. tip 1
-    float cover = 0.0, tone = 0.0;
-    for (int layer = 0; layer < 2; ++layer) {
-      float x = cu.x * 6.0 + float(layer) * 0.5;
-      float id = floor(x) + cardSeed * 7.0 + float(layer) * 31.0;
-      float h = fract(sin(id * 12.9898) * 43758.5453);
-      float c = fract(x) - 0.5 - (h - 0.5) * 0.4 - cu.y * cu.y * (h - 0.5) * 0.7;  // strands wander and curl
-      float w = 0.3 * (1.0 - 0.72 * cu.y);                                      // tapering to the tip
-      float len = 0.5 + 0.5 * fract(h * 7.31);                                   // uneven ends
-      float on = step(abs(c), w) * step(cu.y, len);
-      if (on > cover) tone = h;
-      cover = max(cover, on);
-    }
-    if (cover < 0.5) discard;
-    s.albedo *= 0.7 + 0.45 * tone;
-    s.rough = clamp(s.rough + 0.1 * tone, 0.35, 0.9);
+    vec4 bs = beardStrands(v_uv);
+    if (bs.a < 0.5) discard;
+    s.albedo *= 0.5 + bs.r;
+    s.ao *= mix(0.6, 1.0, v_uv.y - floor(v_uv.y));
+    s.rough = clamp(s.rough + 0.1 * bs.r, 0.35, 0.9);
     s.translucency = 0.15;
   } else if (type == 1) {          // woven cloth: uneven dye and wear
     float mottle = th_noised(wq.xz * 0.7 + wq.y).x;
@@ -406,6 +418,12 @@ void main() {
     s.rough = clamp(s.rough + 0.06 * wear, 0.3, 0.95);
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
+    if (v_beard > 0.004) {  // stubble under a beard (game::beardShadow), in the brow colour: gaps read as hair
+      float st = clamp(v_beard * 1.3, 0.0, 1.0) * (0.75 + 0.2 * (0.5 + 0.5 * th_noised(v_tri.xy * 260.0 + v_tri.z * 190.0).x));
+      s.albedo = mix(s.albedo, v_browCol * 0.6 + 0.003, st);
+      s.rough = mix(s.rough, 0.75, st);
+      s.translucency *= 1.0 - 0.8 * st;
+    }
     if (v_detail.x >= 0.0) {  // photo-sourced detail in the body's UVs, tinted by the skin tone; eyebrows on top
       vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
       s.albedo *= d.rgb * 2.0;
@@ -468,9 +486,13 @@ void main() {
     // screen derivatives before any discard: they are undefined once neighbouring fragments are gone
     vec3 dp1 = dFdx(v_world), dp2 = dFdy(v_world);
     vec2 du1 = dFdx(v_uv), du2 = dFdy(v_uv);
-    float cut = hairCut(v_uv);
-    if (v_detail.x < 0.0) discard;  // no hair texture: better no hair than opaque cards
-    vec4 h = texture(u_hair, vec3(v_uv, v_detail.x));
+    bool beard = v_uv.x >= 12.0;  // procedural beard cards (opaque cut only, no fringe pass)
+    float cut = beard ? 0.5 : hairCut(v_uv);
+#ifdef HAIR_FRINGE
+    if (beard) discard;
+#endif
+    if (v_detail.x < 0.0 && !beard) discard;  // no hair texture: better no hair than opaque cards
+    vec4 h = beard ? beardStrands(v_uv) : texture(u_hair, vec3(v_uv, v_detail.x));
 #ifdef HAIR_FRINGE
     // second, blended pass: the thin strand ends below the opaque cut, so the hairline fades out
     if (h.a >= cut || h.a < 0.08) discard;
@@ -700,8 +722,8 @@ void main() {
 
 inline const std::string EMPTY_FS = "#version 450 core\nvoid main() {}\n";
 
-/** Hair (material 12) as shadow caster: the cards (uv shifted by 8) cut out their strands; other dynamic meshes
- * use EMPTY_FS (depth only). */
+/** Hair (material 12) as shadow caster: the cards (uv shifted by 8) cut out their strands, beard cards (u >= 12)
+ * cast none; other dynamic meshes use EMPTY_FS (depth only). */
 inline const std::string DYNAMIC_SHADOW_FS = R"(#version 450 core
 layout(binding = 10) uniform sampler2DArray u_hair;
 in vec2 v_uv;
@@ -710,6 +732,7 @@ flat in vec4 v_detail;
 // hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
 float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
 void main() {
+  if (v_uv.x >= 12.0) discard;  // procedural beard cards: too fine to matter in the shadow map
   if (v_uv.x >= 4.0 && (v_detail.x < 0.0 || texture(u_hair, vec3(v_uv, v_detail.x)).a < hairCut(v_uv))) discard;
 }
 )";

@@ -44,7 +44,7 @@ Growth growth(FacialHair kind, Vec3 l) {
     switch (kind) {
         case FacialHair::FullBeard:
             g.density = std::max(upperLip, belowCheek * neck);
-            g.length = upperLip > 0 ? 0.017f : 0.016f + 0.02f * smooth(0.04f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax);
+            g.length = upperLip > 0 ? 0.011f : 0.016f + 0.02f * smooth(0.04f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax);
             break;
         case FacialHair::MuttonChops:
             g.density = std::max({upperLip, sideburn * smooth(0.01f, 0.03f, l.y), belowCheek * smooth(0.042f, 0.052f, ax) * smooth(0.012f, 0.03f, l.y)});
@@ -56,27 +56,43 @@ Growth growth(FacialHair kind, Vec3 l) {
             break;
         case FacialHair::Moustache:
             g.density = upperLip;
-            g.length = 0.018f;
+            g.length = 0.013f;
             break;
         default: break;
     }
     return g;
 }
 
+/** Inverse of HumanBody::headPoint on top of the head bone: bind position -> sculptor head-local layout. */
+struct HeadLocal {
+    const HumanBody& hb;
+    mm::Mat4 toHead;
+    HeadLocal(const HumanBody& b, int headBone) : hb(b), toHead(b.bind[size_t(headBone)].inverse()) {}
+    Vec3 operator()(Vec3 p) const {
+        const Vec3 q = toHead.transformPoint(p);
+        return Vec3{q.x / hb.sx, 0.1f + (q.y - hb.eyeMid.y) / (q.y >= hb.eyeMid.y ? hb.syUp : hb.syLow),
+                    0.078f + (q.z - hb.eyeMid.z) / (q.z >= hb.eyeMid.z ? hb.szFront : hb.szBack)};
+    }
+};
+
 }  // namespace
+
+void beardShadow(const HumanBody& hb, FacialHair kind, int headBone, MeshData& body) {
+    const HeadLocal headLocal(hb, headBone);
+    for (mm::MeshVertex& v : body.vertices) {
+        const Vec3 l = headLocal({v.px, v.py, v.pz});
+        const float d = (kind == FacialHair::None || l.y < -0.09f || l.y > 0.14f) ? 0.0f : growth(kind, l).density;
+        v.r = uint8_t(std::lround(255.0f * std::clamp(d, 0.0f, 1.0f)));
+    }
+}
 
 MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int headBone) {
     MeshData out;
     if (kind == FacialHair::None) return out;
-    const mm::Mat4 toHead = hb.bind[size_t(headBone)].inverse();
-    auto headLocal = [&](Vec3 p) {  // inverse of HumanBody::headPoint on top of the head bone
-        const Vec3 q = toHead.transformPoint(p);
-        return Vec3{q.x / hb.sx, 0.1f + (q.y - hb.eyeMid.y) / (q.y >= hb.eyeMid.y ? hb.syUp : hb.syLow),
-                    0.078f + (q.z - hb.eyeMid.z) / (q.z >= hb.eyeMid.z ? hb.szFront : hb.szBack)};
-    };
+    const HeadLocal headLocal(hb, headBone);
     mm::Rng rng(seed ^ 0xbea7du);
     const MeshData& body = hb.body;
-    constexpr float CARDS_PER_M2 = 1.0f / 7.0e-5f;  // one card per 0.7 cm^2 of fully bearded skin
+    constexpr float CARDS_PER_M2 = 1.0f / 4.0e-5f;  // one card per 0.4 cm^2 of fully bearded skin
     mm::SkinInfluence inf;
     inf.bone[0] = uint8_t(headBone);
     inf.weight[0] = 255;
@@ -97,7 +113,7 @@ MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int hea
             // a random point on the triangle, a hair's breadth above the skin
             float u = float(rng.next()), v = float(rng.next());
             if (u + v > 1) u = 1 - u, v = 1 - v;
-            const Vec3 root = a + (b - a) * u + (c - a) * v + n * 0.0006f;
+            const Vec3 root = a + (b - a) * u + (c - a) * v - n * 0.0004f;  // rooted just under the skin: no seam
             const Vec3 lr = headLocal(root);
             // growth: down the face, away from the midline on the upper lip, and a little out from the skin
             Vec3 down = Vec3{0, -1, 0} - n * (-n.y);
@@ -105,15 +121,16 @@ MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int hea
             down = normalize(down);
             const float lipSide = (lr.y > 0.034f && std::abs(lr.x) < 0.032f) ? (lr.x >= 0 ? 1.0f : -1.0f) * 0.75f : 0.0f;
             const Vec3 side = hb.bind[size_t(headBone)].transformDir({1, 0, 0});
-            Vec3 dir = normalize(down + side * lipSide + n * 0.45f + Vec3{float(rng.next()) - 0.5f, 0, float(rng.next()) - 0.5f} * 0.35f);
+            Vec3 dir = normalize(down + side * lipSide + n * 0.6f + Vec3{float(rng.next()) - 0.5f, 0, float(rng.next()) - 0.5f} * 0.35f);
             const float len = g.length * (0.75f + 0.5f * float(rng.next()));
-            const float w = 0.008f + 0.004f * float(rng.next());
-            Vec3 across = cross(n, dir);
+            const float w = 0.0055f + 0.003f * float(rng.next());
+            Vec3 across = cross(dir, n);  // front face (across x dir) points out of the skin
             if (length(across) < 1e-4f) across = side;
             across = normalize(across);
             // two segments, the tip curling a little further out
-            const Vec3 mid = root + dir * (len * 0.5f) + n * (len * 0.06f);
-            const Vec3 tip = root + dir * len + n * (len * 0.2f);
+            // the strands leave the skin steeply, then lie down along the face
+            const Vec3 mid = root + dir * (len * 0.5f) + n * (len * 0.12f);
+            const Vec3 tip = root + dir * len + n * (len * 0.1f) + down * (len * 0.15f);
             const float cardU = BEARD_CARD_U + 2.0f * float(rng.nextU32() % 64u);
             const uint32_t base = uint32_t(out.vertices.size());
             const Vec3 pts[3] = {root, mid, tip};

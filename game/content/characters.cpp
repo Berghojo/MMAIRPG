@@ -440,7 +440,9 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         const int slots[3] = {SKIN, EYES, LASH};
         for (int k = 0; k < 3; ++k) {
             if (parts3[k]->indices.empty()) continue;
-            const MeshData fitted = fitMakeHumanMesh(S, *parts3[k]);
+            MeshData src = *parts3[k];
+            if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);  // stubble under the cards
+            const MeshData fitted = fitMakeHumanMesh(S, src);
             static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0f, 0.003f, 0.009f};
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance

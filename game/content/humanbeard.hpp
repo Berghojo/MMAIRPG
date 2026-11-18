@@ -17,6 +17,10 @@ constexpr float BEARD_CARD_U = 16.0f;
 
 /** Bind-pose cards for `kind` on body `hb` (head bone `headBone`), one side per card, skinned to the head. */
 mm::MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int headBone);
+/** Writes the beard's growth density (0..255) into the free `r` byte of every vertex of `body` (bind pose of
+ * `hb`): DYNAMIC_FS shades skin under a beard as dense stubble in the brow colour, so gaps between cards read as
+ * hair, not bare skin. */
+void beardShadow(const HumanBody& hb, FacialHair kind, int headBone, mm::MeshData& body);
 /** Every n-th card of beardCards() (far LODs). */
 mm::MeshData everyNthBeardCard(const mm::MeshData& cards, int n);
 

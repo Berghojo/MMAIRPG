@@ -2965,6 +2965,14 @@ TEST("Bart: Karten wachsen nur mit Bart, deterministisch und mit der Distanz due
     const size_t near = beard(full.lods[0]);
     CHECK(near > 6 * 100);  // a few hundred cards of 6 vertices
     CHECK(beard(full.lods[2]) < near / 2);
+    // stubble under the cards: the skin carries the beard density in its free colour byte
+    auto stubble = [](const game::CharacterModel& m) {
+        size_t n = 0;
+        for (const mm::MeshVertex& v : m.lods[0].slots[game::SKIN].vertices) n += v.r > 128;
+        return n;
+    };
+    CHECK(stubble(full) > 50);
+    CHECK_EQ(stubble(bare), size_t(0));
     const game::CharacterModel again = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
     CHECK_EQ(beard(again.lods[0]), near);  // deterministic
 }
