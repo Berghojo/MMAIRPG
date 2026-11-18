@@ -63,6 +63,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
             if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // CITY: no sealed courtyards
+            if (city_ && city_->buildingAt(px, pz) >= 0) continue;  // CITY: not inside a house
             return {px, pz};
         }
     return {x, z};

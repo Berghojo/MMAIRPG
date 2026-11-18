@@ -105,17 +105,26 @@ bool CityPlan::blocked(float x, float z, float margin) const {
     const int c = cellOf(*this, x, z);
     if (c < 0) return false;
     if (margin > 3.0f) {  // the grid is padded by 3 m; wider queries scan everything
-        for (const CityBuilding& b : buildings)
-            if (b.r.contains(x, z, -margin)) return true;
+        for (size_t i = 0; i < buildings.size(); ++i)
+            if (buildings[i].r.contains(x, z, -margin) && (i >= interiors.size() || !HOUSES_WALKABLE || interiors[i].blocked(x, z, margin))) return true;
         for (const Rect& w : walls)
             if (w.contains(x, z, -margin)) return true;
         return false;
     }
     for (int id : gridBuildings[size_t(c)]) {
         const Rect& r = id >= 0 ? buildings[size_t(id)].r : walls[size_t(-1 - id)];
-        if (r.contains(x, z, -margin)) return true;
+        if (!r.contains(x, z, -margin)) continue;
+        if (id < 0 || size_t(id) >= interiors.size() || !HOUSES_WALKABLE) return true;
+        if (interiors[size_t(id)].blocked(x, z, margin)) return true;  // walls, furniture; the rooms are walkable
     }
     return false;
+}
+
+const BuildingInterior* CityPlan::interiorAt(float x, float z) const {
+    const int id = buildingAt(x, z);
+    if (id < 0 || size_t(id) >= interiors.size()) return nullptr;
+    const BuildingInterior& in = interiors[size_t(id)];
+    return in.inner.contains(x, z) ? &in : nullptr;
 }
 
 float CityPlan::blockedTop(float x, float z, float margin) const {
@@ -276,7 +285,8 @@ Bay bayKind(const CityBuilding& b, const FacadeSide& f, int storey, int bay) {
     }
     if (storeyBase(storey) < f.covered) return Bay::Blank;  // firewall above a lower neighbour
     if (storey == 0) {
-        if (!f.street) return (h % 7 == 0) ? Bay::Door : Bay::GroundWindow;
+        // every house gets a way in: courtyard / back doors, and always one per side of a house without a street front
+        if (!f.street) return (h % 7 == 0 || (b.street == 0 && bay == int(hash2(b.seed, f.side, 78) % uint32_t(f.bays)))) ? Bay::Door : Bay::GroundWindow;
         const int door = int(hash2(b.seed, f.side, 77) % uint32_t(f.bays));
         if (bay == door) return Bay::Door;
         if (f.bays >= 4 && (b.seed % 4) == 0 && bay == (door + f.bays / 2) % f.bays) return Bay::Arch;
@@ -622,6 +632,13 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
     }
 
     p.buildGrid();  // buildings and walls are final: blocked() / buildingAt() work from here on
+    // walkable ground storeys (after the grid: the facades read the neighbours); lamps join the district's lights
+    for (int i = 0; i < int(p.buildings.size()); ++i) {
+        p.interiors.push_back(planInterior(p, i));
+        for (const Furniture& f : p.interiors.back().furniture)
+            if (f.kind == FurnitureKind::Lamp)
+                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, 5.5f, Vec3{1.0f, 0.62f, 0.3f} * 2.2f, 0.06f, CityLight::Window});
+    }
 
     // ---------------------------------------------------------------- plaza
     {

@@ -986,8 +986,17 @@ TEST("Stadt: Spawn auf der Strasse, nicht im Gebaeude; Waende blockieren") {
         }
     }
     const game::CityBuilding& b = p.buildings[bi];
-    const Vec2 c = b.r.center();
-    CHECK(p.blocked(c.x, c.y));
+    // a solid stretch of the -z facade (houses are walkable inside: only walls and furniture block)
+    Vec2 c = b.r.center();
+    for (float t = 0.1f; t < 0.9f; t += 0.02f) {
+        const float x = b.r.x0 + b.r.width() * t;
+        if (p.interiors[bi].blocked(x - 0.9f, b.r.z0 + 0.2f, 0) && p.interiors[bi].blocked(x + 0.9f, b.r.z0 + 0.2f, 0) &&
+            p.interiors[bi].blocked(x, b.r.z0 + 0.2f, 0)) {
+            c.x = x;
+            break;
+        }
+    }
+    CHECK(p.blocked(c.x, b.r.z0 + 0.2f));
     CHECK_EQ(p.buildingAt(c.x, c.y), int(bi));
     // the sim stops a walker at the facade
     Heightfield hf;
@@ -1105,7 +1114,17 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
         for (float z = p.plaza.z0 + 1; z < p.plaza.z1; z += 2)
             for (float x = p.plaza.x0 + 1; x < p.plaza.x1; x += 2) ++plazaCells, plazaFree += p.reachable(x, z) ? 1 : 0;
         CHECK(plazaFree * 10 >= plazaCells * 8);
-        for (const game::CityBuilding& b : p.buildings) CHECK(!p.reachable(b.r.center().x, b.r.center().y));
+        // shell walls are never reachable; most houses have an entrance whose street side is
+        int entrance = 0;
+        for (size_t i = 0; i < p.buildings.size(); ++i) {
+            const game::CityBuilding& b = p.buildings[i];
+            CHECK(!p.reachable(b.r.x0 + 0.15f, b.r.z0 + 0.15f));  // shell corner: never a door
+            bool any = false;
+            for (const game::InteriorDoor& d : p.interiors[i].doors)
+                if (d.exterior) any = any || p.reachable(d.pos.x + d.normal.x * 1.5f, d.pos.y + d.normal.y * 1.5f);
+            entrance += any;
+        }
+        CHECK(entrance * 10 >= int(p.buildings.size()) * 7);
         const game::CityNav nav = game::cityNav(p);
         int streetNodes = 0, reached = 0;
         for (const game::CityNav::Node& n : nav.nodes) {
@@ -2870,4 +2889,56 @@ TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige
     for (int o = 1; o < int(game::Offhand::Count); ++o) CHECK(game::modelOffhand(game::Offhand(o)).triangles() > 100);
     // deterministic: same model twice
     CHECK(game::modelWeapon(game::Weapon::Cleaver).triangles() == game::modelWeapon(game::Weapon::Cleaver).triangles());
+}
+
+TEST("Haeuser: jedes Haus hat einen Eingang, alle Raeume erreichbar, Tueren frei") {
+    const game::CityPlan& p = testCity();
+    CHECK_EQ(p.interiors.size(), p.buildings.size());
+    int withRooms = 0;
+    for (size_t i = 0; i < p.interiors.size(); ++i) {
+        const game::BuildingInterior& in = p.interiors[i];
+        const game::CityBuilding& b = p.buildings[i];
+        int exits = 0;
+        for (const game::InteriorDoor& d : in.doors) exits += d.exterior;
+        CHECK(exits >= 1);
+        if (in.rooms.empty()) continue;
+        ++withRooms;
+        // flood fill on a 0.25 m grid from inside the first exterior door: every room is reached (actor clearance 0.3)
+        const float cell = 0.25f;
+        const int W = int(b.r.width() / cell) + 1, H = int(b.r.depth() / cell) + 1;
+        std::vector<uint8_t> seen(size_t(W * H), 0);
+        auto idx = [&](int x, int z) { return size_t(z * W + x); };
+        auto pos = [&](int x, int z) { return Vec2{b.r.x0 + (float(x) + 0.5f) * cell, b.r.z0 + (float(z) + 0.5f) * cell}; };
+        const game::InteriorDoor* door = nullptr;
+        for (const game::InteriorDoor& d : in.doors)
+            if (d.exterior) door = &d;
+        const Vec2 start = door->pos - door->normal * 0.9f;  // just inside
+        std::vector<std::pair<int, int>> stack{{int((start.x - b.r.x0) / cell), int((start.y - b.r.z0) / cell)}};
+        while (!stack.empty()) {
+            auto [x, z] = stack.back();
+            stack.pop_back();
+            if (x < 0 || z < 0 || x >= W || z >= H || seen[idx(x, z)]) continue;
+            const Vec2 q = pos(x, z);
+            if (!in.inner.contains(q.x, q.y) || in.blocked(q.x, q.y, 0.3f)) continue;
+            seen[idx(x, z)] = 1;
+            stack.insert(stack.end(), {{x + 1, z}, {x - 1, z}, {x, z + 1}, {x, z - 1}});
+        }
+        for (const game::InteriorRoom& rm : in.rooms) {
+            bool reached = false;
+            for (int z = 0; z < H && !reached; ++z)
+                for (int x = 0; x < W && !reached; ++x)
+                    if (seen[idx(x, z)] && rm.r.contains(pos(x, z).x, pos(x, z).y)) reached = true;
+            if (!reached) std::printf("        Haus %zu: Raum %.1f,%.1f-%.1f,%.1f nicht erreicht\n", i, double(rm.r.x0), double(rm.r.z0), double(rm.r.x1), double(rm.r.z1));
+            CHECK(reached);
+        }
+        // the street side of an exterior door is walkable, the doorway too: the house can be entered
+        CHECK(!in.blocked(door->pos.x, door->pos.y, 0.3f));
+    }
+    CHECK(withRooms > 100);
+    // deterministic
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::CityPlan again = game::planCity(hf, 1337);
+    CHECK_EQ(again.interiors[7].furniture.size(), p.interiors[7].furniture.size());
+    CHECK_EQ(again.interiors[7].walls.size(), p.interiors[7].walls.size());
 }

@@ -9,6 +9,7 @@
 #include "engine/core/vecmath.hpp"
 #include "engine/render/vegetation.hpp"  // mm::Collider
 #include "engine/terrain/heightfield.hpp"
+#include "game/content/interior.hpp"
 #include "game/sim/dungeon.hpp"           // Rect
 
 namespace game {
@@ -147,13 +148,15 @@ struct CityPlan {
     std::vector<CitySteam> steam;
     std::vector<CityBridge> bridges;
     std::vector<CityAirship> airships;
+    /** Walkable ground storey of every building (index = building); blocked() asks it inside the building. */
+    std::vector<BuildingInterior> interiors;
 
     static constexpr float WALL = 2.2f;          // wall thickness
     static constexpr float WALL_HEIGHT = 7.5f;
     static constexpr float GROUND_STOREY = 4.4f, STOREY = 3.5f;
     static constexpr float SIDEWALK_Y = 0.08f;   // sidewalk top above groundY (roadway is flush)
 
-    /** Inside a building or the city wall (with `margin` around them). */
+    /** A wall, furniture or the city wall within `margin` (inside buildings their interior decides: rooms are walkable). */
     bool blocked(float x, float z, float margin = 0) const;
     /** Height above groundY of the building or wall blocking (x, z) with `margin` (roof and stacks
      *  included), or 0 when nothing blocks it. */
@@ -161,6 +164,8 @@ struct CityPlan {
     /** Reachable on foot from the spawn (flood fill over REACH_CELL cells, ACTOR_MARGIN clearance from
      *  buildings, walls and props). Sealed courtyards are not; points outside the walls' grid are. */
     bool reachable(float x, float z) const;
+    /** Interior of the building whose floor (inside the shell) contains (x, z), or nullptr. */
+    const BuildingInterior* interiorAt(float x, float z) const;
     /** Index of the building containing (x, z), or -1. */
     int buildingAt(float x, float z) const;
     /** On a street, a sidewalk or the plaza. */
