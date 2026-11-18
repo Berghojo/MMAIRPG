@@ -239,7 +239,6 @@ private:
     void emitBark(Npc& n, NpcTrigger t, int other, float hour);
     void syncGuard(Npc& n, WorldSim& world, float dt);
     int randomPoi(const Npc& n, CityNav::PoiKind kind, uint32_t salt, float maxDist = 1e9f) const;
-    int nearestPoi(mm::Vec2 p, CityNav::PoiKind kind) const;
     mm::Vec2 standPoint(const Npc& n, int poi, float& yaw) const;
     uint32_t roll(const Npc& n, uint32_t salt) const;
     bool inside(NpcActivity a, NpcRole r) const;

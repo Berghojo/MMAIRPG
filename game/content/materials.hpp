@@ -12,7 +12,7 @@ enum VegetationLayer { V_BARK = 0, V_NEEDLES, V_LEAVES, V_BIRCH, VEGETATION_LAYE
  * 0.5, normal, aux (ao, height). Pores tile in the body UVs, the rest triplanar in bind space.
  */
 enum CharacterLayer { CM_PORES = 0, CM_CANVAS, CM_TWILL, CM_LEATHER, CM_BRUSHED, CM_HAMMERED, CM_PLATE, CM_RUBBER, CHARACTER_LAYERS };
-// CITY: steam city materials (materials_city.cpp, texture units 16-18). One layer order for the procedural bake and
+// steam city materials (materials_city.cpp, texture units 16-18). One layer order for the procedural bake and
 // the photo scans (HIRES: tools/fetch_textures.py -> mm_texbake --scans -> scan_city_{albedo,normal,aux}.dds +
 // scan_city_tiles.txt). Same layout as the terrain arrays: albedo sRGB + roughness, normal xy (OpenGL +Y), aux = ao, height.
 enum CityLayer { C_BRICK = 0, C_COBBLE, C_IRON, C_BRASS, C_SLATE, C_GLASS, C_PLANKS, C_STONE, CITY_LAYERS };
@@ -29,7 +29,6 @@ std::vector<mm::MaterialSpec> characterMaterialSpecs(uint32_t seed);
 std::vector<mm::MaterialPixels> buildTerrainMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
 std::vector<mm::MaterialPixels> buildVegetationMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
 std::vector<mm::MaterialPixels> buildCharacterMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
-// CITY:
 std::vector<mm::MaterialSpec> cityMaterialSpecs(uint32_t seed);
 std::vector<mm::MaterialPixels> buildCityMaterials(mm::JobSystem& jobs, int size, uint32_t seed);
 

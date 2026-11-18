@@ -94,7 +94,7 @@ void Shader::dispatch(unsigned x, unsigned y, unsigned z) {
 }
 
 gl::GLint Shader::loc(const char* name) {
-    auto it = locations_.find(name);
+    auto it = locations_.find(std::string_view(name));
     if (it != locations_.end()) return it->second;
     const gl::GLint l = gl::GetUniformLocation(program_, name);
     locations_.emplace(name, l);
@@ -108,5 +108,7 @@ Shader& Shader::setVec3(const char* n, float x, float y, float z) { gl::Uniform3
 Shader& Shader::setVec4(const char* n, float x, float y, float z, float w) { gl::Uniform4f(loc(n), x, y, z, w); return *this; }
 Shader& Shader::setMat4(const char* n, const float* m) { gl::UniformMatrix4fv(loc(n), 1, gl::FALSE_, m); return *this; }
 Shader& Shader::setVec4Array(const char* n, const float* v, int c) { gl::Uniform4fv(loc(n), c, v); return *this; }
+Shader& Shader::setIntArray(const char* n, const int* v, int c) { gl::Uniform1iv(loc(n), c, v); return *this; }
+Shader& Shader::setFloatArray(const char* n, const float* v, int c) { gl::Uniform1fv(loc(n), c, v); return *this; }
 
 }  // namespace mm

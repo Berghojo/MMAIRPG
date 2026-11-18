@@ -39,6 +39,9 @@ struct Vec3 {
 constexpr float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 constexpr Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 inline float length(Vec3 v) { return std::sqrt(dot(v, v)); }
+/** sRGB colour to linear (gamma 2.2 approximation). */
+inline Vec3 srgb(float r, float g, float b) { return {std::pow(r, 2.2f), std::pow(g, 2.2f), std::pow(b, 2.2f)}; }
+inline Vec3 srgb(Vec3 c) { return srgb(c.x, c.y, c.z); }
 inline Vec3 normalize(Vec3 v) {
     const float l = length(v);
     return l > 1e-12f ? v * (1.0f / l) : v;

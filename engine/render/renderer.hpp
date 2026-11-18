@@ -15,7 +15,7 @@
 #include "engine/render/material_arrays.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/vegetation.hpp"
-#include "engine/render/static_props.hpp"  // CITY
+#include "engine/render/static_props.hpp"
 #include "engine/terrain/terrain_renderer.hpp"
 
 namespace mm {
@@ -25,7 +25,7 @@ struct Environment {
     float cloudCoverage = 0.3f;
     Vec2 windDir{1, 0};
     float windStrength = 1;
-    // ---- GASLIGHT: steam-city atmosphere (defaults = the plain daytime look)
+    // steam-city atmosphere (defaults = the plain daytime look)
     float wetness = 0;            // 0 dry .. 1 soaked streets (darker porous albedo, glossy, puddles)
     float haze = 0;               // lamp-haze scattering per metre (halos around point lights), e.g. 0.02
     float fogDensity = 1;         // multiplier of the height fog
@@ -103,9 +103,9 @@ struct RenderSettings {
      *  every set fits, see texbudget::chooseSkips) and streaming upload bytes per frame in MiB. */
     int textureBudgetMB = 1536;
     int textureUploadMB = 24;
-    /** Terrain parallax occlusion mapping: fade-out distance in metres, 0 = off (HIRES). */
+    /** Terrain parallax occlusion mapping: fade-out distance in metres, 0 = off. */
     float terrainParallax = 16.0f;
-    // GASLIGHT: clustered point lights, lamp haze volume, steam pool
+    // clustered point lights, lamp haze volume, steam pool
     GaslightSettings gaslight;
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
@@ -116,7 +116,7 @@ struct RenderStats {
     size_t terrainNodes = 0, vegetationInstances = 0, vegetationCells = 0, dynamicInstances = 0;
     int cascadesUpdated = 0;
     bool skyUpdated = false;
-    GaslightStats gaslight;  // GASLIGHT: cap hits (3 frames late)
+    GaslightStats gaslight;  // cap hits (3 frames late)
 };
 
 class Renderer {
@@ -125,8 +125,6 @@ public:
 
     Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials, MaterialArrays vegetationMaterials,
              std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
-    /** GPU memory of the material arrays (terrain, vegetation, characters). */
-    size_t materialBytes() const;
     ~Renderer();
 
     void render(Camera& cam, const Environment& env, float dt, const std::vector<DynamicInstance>& dynamic,
@@ -146,18 +144,17 @@ public:
     gl::GLuint uiQuad() const { return quad_; }
     /** Forces every shadow cascade to be re-rendered next frame (teleports, big sun jumps). */
     void invalidateShadows() { forceCascades_ = true; }
-    /** Skin detail array sampled by skin with a detailLayer: per body layer rgb = albedo multiplier x0.5,
-     * a = eyebrows; the shared last layer holds eyelash strands (a) and the lip mask (r). */
-    // CITY: instanced city modules (static_props) with their material arrays (texture units 16-18)
+    /** Instanced city modules (static_props) with their material arrays (texture units 16-18). */
     void setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials);
     StaticProps* city() { return city_.get(); }
-    // ---- GASLIGHT
     /** Static point lights (gas lamps, braziers): uploaded once, culled and clustered on the GPU per frame. */
     void setPointLights(const std::vector<PointLight>& lights) { gaslight_->setLights(lights); }
     /** Steam vents: the particle pool is laid out once, simulated and lit in a compute shader. */
     void setSteamEmitters(const std::vector<SteamEmitter>& emitters) { gaslight_->setEmitters(emitters); }
     /** Per-frame extra lights (muzzle / furnace flashes), filled by the game before render(). */
     std::vector<PointLight> dynamicLights;
+    /** Skin detail array sampled by skin with a detailLayer: per body layer rgb = albedo multiplier x0.5,
+     * a = eyebrows; the shared last layer holds eyelash strands (a) and the lip mask (r). */
     void setSkinDetail(GpuTexture t, int layers) {
         skinDetail_ = std::move(t);
         skinLayers_ = layers;
@@ -182,8 +179,29 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
-        Vec4 lightGrid, lightDepth, weather, fogTint;  // GASLIGHT (see glsl::HEADER)
+        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER
     };
+    struct DynGpu {  // per-instance attributes 5-11, 14, 15 of the dynamic meshes
+        Mat4 m;
+        Vec4 albedoRough, material, skin, lips, surface;
+    };
+    /** What the passes of one frame share. */
+    struct FrameState {
+        int w = 0, h = 0, outW = 0, outH = 0;  // internal and window resolution
+        float dt = 0, time = 0, night = 0, camAlt = 0;
+        bool city = false, gasLights = false, gasHaze = false;
+    };
+    void applySettings();
+    void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
+    void prepareDynamic(const std::vector<DynamicInstance>& dynamic);
+    /** Dynamic mesh commands [first, last) with the bound program; [0, hairCmd_) is everything but hair. */
+    void drawDynamic(size_t first, size_t last, int64_t tris);
+    void runCompute(const Camera& cam, const Environment& env, const FrameState& f);
+    void renderShadows(const FrameState& f);
+    void renderScene(const FrameState& f);
+    void renderLighting(const Camera& cam, const FrameState& f);
+    void renderForward(const std::vector<Particle>& particles, const FrameState& f);
+    void renderPost(const FrameState& f);
     void createTargets(int w, int h);
     void createShadowMap(int size);
     void computeCascades(const Camera& cam, Vec3 sunDir);
@@ -193,9 +211,9 @@ private:
     MeshPool& meshes_;
     std::unique_ptr<TerrainRenderer> terrain_;
     std::unique_ptr<VegetationSystem> vegetation_;
-    std::unique_ptr<StaticProps> city_;               // CITY
-    MaterialArrays cityMaterials_;                    // CITY
-    std::unique_ptr<Shader> cityMain_, cityShadow_;   // CITY
+    std::unique_ptr<StaticProps> city_;
+    MaterialArrays cityMaterials_;
+    std::unique_ptr<Shader> cityMain_, cityShadow_;
     std::unique_ptr<GrassSystem> grass_;
     std::unique_ptr<Atmosphere> atmosphere_;
     std::unique_ptr<Gaslight> gaslight_;
@@ -218,6 +236,7 @@ private:
     bool forceCascades_ = true;
     Vec3 lastLightDir_{0, 1, 0};
     uint64_t frame_ = 0;
+    double time_ = 0;  // double: see uploadFrameUniforms
 
     int width_ = 0, height_ = 0;
     int shadowSize_ = 0, activeCascades_ = 0;
@@ -230,6 +249,13 @@ private:
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_,
         dynShadowHair_, dynHairFringe_;  // hair: shadow cut-out, blended strand ends
+    // per-frame scratch, kept to avoid reallocating every frame
+    std::vector<const DynamicInstance*> dynSorted_;
+    std::vector<DynGpu> dynData_;
+    std::vector<DrawElementsCmd> dynCmds_;
+    std::vector<float> particleData_;
+    size_t dynCmdOffset_ = 0, hairCmd_ = 0;
+    int64_t dynTris_ = 0, hairTris_ = 0;
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
     Buffer waterVbo_, waterIbo_;
     gl::GLsizei waterIndices_ = 0;

@@ -49,17 +49,6 @@ double SimplexNoise::noise2(double xin, double yin) const {
     return v < -1 ? -1 : (v > 1 ? 1 : v);
 }
 
-double SimplexNoise::fbm(double x, double y, int octaves, double lacunarity, double gain) const {
-    double amp = 1, freq = 1, sum = 0, norm = 0;
-    for (int o = 0; o < octaves; ++o) {
-        sum += amp * noise2(x * freq + o * 17.31, y * freq - o * 11.73);
-        norm += amp;
-        amp *= gain;
-        freq *= lacunarity;
-    }
-    return sum / norm;
-}
-
 double SimplexNoise::ridged(double x, double y, int octaves) const {
     double amp = 1, freq = 1, sum = 0, norm = 0;
     for (int o = 0; o < octaves; ++o) {

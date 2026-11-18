@@ -317,7 +317,7 @@ void main() {
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
   bool uvRelief = type == 4 && v_detail.x >= 0.0;
-  vec3 skinNb = N;  // HIRES: skin scatter normal (geometry + a little macro relief, no pores)
+  vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
   if (v_surface.x >= 0.0 && !uvRelief) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
     surfaceRelief(s, N, nL, v_surface.z);
@@ -356,7 +356,7 @@ void main() {
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
       }
-      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));  // HIRES
+      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
       N = perturb(N, v_world, v_uv, normalize(tn));
       skinNb = Nmacro;
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
@@ -611,7 +611,7 @@ void main() {
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
-  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // HIRES: dual-lobe skin, scatter on skinNb
+  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // dual-lobe skin, scatter on skinNb
   else shade(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
   // No sun or moon reaches it (even with shadows off or beyond the cascades); the sky light is only what

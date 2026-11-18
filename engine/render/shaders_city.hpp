@@ -59,7 +59,7 @@ layout(location = 1) out vec4 o_ambient;
 
 // world metres per texture tile: brick, cobble, iron, brass, slate, glass, planks, stone
 const float CITY_TILE_METRES[8] = float[](2.0, 1.5, 2.0, 1.0, 2.0, 1.0, 2.0, 2.0);
-uniform float u_cityTile[8];  // HIRES scans: real tile size per layer (scan_city_tiles.txt), 0 = the default above
+uniform float u_cityTile[8];  // scans: real tile size per layer (scan_city_tiles.txt), 0 = the default above
 const vec3 GAS = vec3(4.0, 2.6, 1.15);      // gas mantle through soot glass
 const vec3 INTERIOR = vec3(0.75, 0.42, 0.16);  // lamp-lit room behind a window
 

@@ -8,7 +8,7 @@
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
-#include "game/content/buildings.hpp"  // CITY
+#include "game/content/buildings.hpp"
 #include "game/crowd.hpp"               // NPC
 #include "game/minimap.hpp"             // MINIMAP
 #include "game/content/humanbody.hpp"
@@ -94,7 +94,6 @@ Mat4 blendRigid(const Mat4& a, const Mat4& b, float t) {
     split(b, tb, qb, sb);
     return Mat4::trs(lerp3(ta, tb, t), Quat::slerp(qa, qb, t), lerp3(sa, sb, t));
 }
-Vec3 srgb(float r, float g, float b) { return {std::pow(r, 2.2f), std::pow(g, 2.2f), std::pow(b, 2.2f)}; }  // GASLIGHT demo (dungeon_view.cpp has its own)
 std::string fmt(const char* f, auto... args) {
     char buf[256];
     std::snprintf(buf, sizeof(buf), f, args...);
@@ -107,7 +106,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const auto t0 = clock::now();
     startTime_ = t0;
     hf_.seed = opts_.seed;
-    // ---- CITY: plan the district first, its plateau flattens the terrain everything else stands on
+    // plan the district first, its plateau flattens the terrain everything else stands on
     city_ = planCity(hf_, opts_.seed ^ 0xc17du, {0, 0});
     hf_.plateau = city_.plateau;
     // ---- /CITY
@@ -120,7 +119,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /NPC
     // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
-    LoadedTextures tex = loadTextures(preset);  // HIRES
+    LoadedTextures tex = loadTextures(preset);
     const auto vegMeshes = buildVegetationMeshes(opts_.seed);
     meshes_ = std::make_unique<MeshPool>();
     std::vector<VegetationType> types;
@@ -134,7 +133,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         types.push_back(t);
     }
     buildCharacterModels();
-    // ---- CITY: building kit into the shared mesh pool, textures, instances
+    // building kit into the shared mesh pool, textures, instances
     std::vector<StaticPropType> cityTypes;
     std::vector<StaticInstance> cityInst;
     MaterialArrays cityTex;
@@ -153,7 +152,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
             cityTypes.push_back(t);
         }
         cityInst = cityInstances(city_);
-        cityTex = std::move(tex.city);  // HIRES: scans > 4K bake > bake (budgeted, streamed), else generated now
+        cityTex = std::move(tex.city);  // scans > 4K bake > bake (budgeted, streamed), else generated now
         if (cityTex.layers == 0) cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
         std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
                     city_.lights.size(), std::chrono::duration<double, std::milli>(clock::now() - tc).count());
@@ -174,8 +173,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
                                            placementRules(hf_, std::vector<Rect>{clear, cityClear}));
-    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // CITY (+ HIRES scans when fetched)
-    {  // HIRES: photo-sourced skin detail + relief of the MakeHuman bodies, hair strands, tileable character relief
+    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // + scans when fetched
+    {  // photo-sourced skin detail + relief of the MakeHuman bodies, hair strands, tileable character relief
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
         if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
         if (tex.hairLayers > 0) renderer_->setHairTextures(std::move(tex.hair), tex.hairLayers);  // without them the cards stay invisible
@@ -191,13 +190,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         renderer_->vegetation().colliders(x, z, r, out);
     });
     sim_->setDungeon(&dungeon_);
-    sim_->setCity(&city_);                                           // CITY
-    const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // CITY: on the plaza
+    sim_->setCity(&city_);
+    const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass);
     sim_->fillParty(opts_.partySize);  // empty seats get bots (tank, healer, then damage)
-    {  // GASLIGHT: the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
+    {  // the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
        // lampLevel); its vents and chimneys and the undercity's steam jets feed the steam particle pool
         std::vector<PointLight> lamps;
         std::vector<SteamEmitter> vents;
@@ -224,7 +223,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
         nw.height = [this](float x, float z) { return hf_.height(x, z); };
         npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
-        // GASLIGHT x NPC: both lists come from the plan's GasLamp props - the light hangs 0.55 m out on the arm
+        // both lists come from the plan's GasLamp props - the light hangs 0.55 m out on the arm
         // above the post, the LampPost POI sits at the post. Guard-post lanterns have no POI and stay lit.
         const auto& pois = npcs_->nav().data().pois;
         const std::vector<CityLight>& cl = cityLights(city_);
@@ -279,7 +278,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- /AUDIO
 }
 
-// ---- HIRES: texture loading. Probes every baked set (headers only), fits them into the preset's VRAM budget by
+// texture loading. Probes every baked set (headers only), fits them into the preset's VRAM budget by
 // dropping top mips, opens them with the mip tail resident and streams the rest (TextureStreamer).
 Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     LoadedTextures out;
@@ -690,7 +689,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camYaw_ = yawDeg * PI / 180;
     camPitch_ = pitchDeg * PI / 180;
     camDist_ = camDistSmooth_ = distance;
-    camDistMax_ = std::max(10.0f, distance);  // CITY: overview shots from far away
+    camDistMax_ = std::max(10.0f, distance);  // overview shots from far away
 }
 
 void Game::update(float dt) {
@@ -860,7 +859,7 @@ void Game::updateNpcs(float dt) {
     syncLampLights();
 }
 
-// GASLIGHT x NPC: lamps the lamplighters have not lit (or have put out) drop out of the static light list.
+// lamps the lamplighters have not lit (or have put out) drop out of the static light list.
 // The list only changes when a lamp flips, a few times a minute at dusk and dawn.
 void Game::syncLampLights() {
     bool changed = false;
@@ -1049,7 +1048,7 @@ void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo,
 
 // Game::addDungeon and Game::buildDungeonView live in game/dungeon_view.cpp (undercity stream).
 
-// ---- GASLIGHT: debug scene before the city exists: lamp-lined streets and steam vents at the spawn
+// debug scene before the city exists: lamp-lined streets and steam vents at the spawn
 void Game::buildLightsDemo(Vec2 spawn, std::vector<PointLight>& lamps, std::vector<SteamEmitter>& vents) {
     struct Cand {
         float d;
@@ -1121,7 +1120,7 @@ void Game::updateCamera(float dt) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
         // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
         const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
-        // CITY: stay out of buildings and the city wall; the margin keeps the near plane off facades
+        // stay out of buildings and the city wall; the margin keeps the near plane off facades
         const float top = inside ? 0.0f : city_.blockedTop(q.x, q.z, 0.3f);
         const bool inHouse = top > 0 && q.y < city_.groundY + top;
         if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
@@ -1144,7 +1143,7 @@ void Game::updateCamera(float dt) {
 void Game::render(float dt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
-    {  // HIRES: stream texture levels (per-frame upload budget), log time to first frame / full residency
+    {  // stream texture levels (per-frame upload budget), log time to first frame / full residency
         streamer_->update(size_t(std::max(1, renderer_->settings.textureUploadMB)) << 20);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startTime_).count();
         if (!firstFrameLogged_) {
@@ -1171,7 +1170,7 @@ void Game::render(float dt) {
     env_.windStrength = 0.9f + 0.4f * std::sin(sim_->player().anim.time * 0.13f);
     env_.cloudCoverage = 0.22f;
 
-    // ---- GASLIGHT: gas lamps are lit at dusk; at night the air turns sooty and humid, streets damp
+    // gas lamps are lit at dusk; at night the air turns sooty and humid, streets damp
     {
         const float dusk = smoothstep(0.16f, -0.1f, env_.sunDir.y);  // 0 day .. 1 night
         env_.lampLevel = smoothstep(0.14f, 0.0f, env_.sunDir.y);
@@ -1227,7 +1226,7 @@ void Game::render(float dt) {
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
         crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
-    addLightsDemo(cam);  // GASLIGHT
+    addLightsDemo(cam);
     if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette
     // particles
     for (Spark& s : sparks_) {
@@ -1345,7 +1344,7 @@ void Game::drawHud(int w, int h) {
                             double(gpuStats.triangles) / 1e6));
         lines.push_back(fmt("TERRAIN %zu KNOTEN · VEGETATION %zu INSTANZEN / %zu ZELLEN · %zu DYN", st.terrainNodes, st.vegetationInstances,
                             st.vegetationCells, st.dynamicInstances));
-        if (st.gaslight.visible > 0)  // GASLIGHT: cap hits drop the farthest lights
+        if (st.gaslight.visible > 0)  // cap hits drop the farthest lights
             lines.push_back(fmt("GASLICHT %d SICHTBAR · %d VERWORFEN · %d CLUSTER VOLL", st.gaslight.visible, st.gaslight.dropped,
                                 st.gaslight.clusterOverflows));
         lines.push_back(fmt("GPU GESAMT %.2f MS", renderer_->gpuTimers().totalMs()));
@@ -1755,7 +1754,7 @@ std::string Game::profileReport() const {
     const RenderStats& st = renderer_->stats();
     r += fmt("Draw Calls %d, Dispatches %d, Dreiecke %.2f Mio, Terrain-Knoten %zu, Vegetation %zu Instanzen\n", gpuStats.drawCalls,
              gpuStats.dispatches, double(gpuStats.triangles) / 1e6, st.terrainNodes, st.vegetationInstances);
-    if (st.gaslight.visible > 0)  // GASLIGHT
+    if (st.gaslight.visible > 0)
         r += fmt("Gaslicht: %d sichtbar, %d verworfen, %d Cluster voll\n", st.gaslight.visible, st.gaslight.dropped,
                  st.gaslight.clusterOverflows);
     return r;

@@ -34,10 +34,6 @@ void Buffer::copyFrom(const Buffer& src, size_t srcOffset, size_t dstOffset, siz
     gl::CopyNamedBufferSubData(src.id(), id_, gl::GLintptr(srcOffset), gl::GLintptr(dstOffset), gl::GLsizeiptr(bytes));
 }
 
-void Buffer::bindRange(gl::GLenum target, unsigned index, size_t offset, size_t bytes) const {
-    gl::BindBufferRange(target, index, id_, gl::GLintptr(offset), gl::GLsizeiptr(bytes));
-}
-
 // ------------------------------------------------------------------ RingBuffer
 
 RingBuffer::RingBuffer(size_t bytesPerFrame, int frames) : perFrame_(bytesPerFrame), frames_(frames), fences_(size_t(frames), nullptr) {
@@ -217,6 +213,16 @@ float GpuTimers::totalMs() const {
     float t = 0;
     for (const auto& r : results_) t += r.second;
     return t;
+}
+
+void multiDrawIndirect(gl::GLuint vao, gl::GLuint buffer, size_t offset, int count, int64_t triangles) {
+    if (count <= 0) return;
+    gl::BindVertexArray(vao);
+    gl::BindBuffer(gl::DRAW_INDIRECT_BUFFER, buffer);
+    gl::MultiDrawElementsIndirect(gl::TRIANGLES, gl::UNSIGNED_INT, reinterpret_cast<const void*>(offset), count, sizeof(DrawElementsCmd));
+    gl::BindBuffer(gl::DRAW_INDIRECT_BUFFER, 0);
+    gpuStats.drawCalls++;
+    gpuStats.triangles += triangles;
 }
 
 }  // namespace mm

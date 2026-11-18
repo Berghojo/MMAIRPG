@@ -58,11 +58,11 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             const float a = float(k) / 16.0f * 2 * PI;
             const float px = x + std::cos(a) * float(r), pz = z + std::sin(a) * float(r);
             const float h = hf_.height(px, pz);
-            if (h < 4 || h > (city_ ? std::max(60.0f, city_->groundY + 4.0f) : 60.0f)) continue;  // CITY: plateau may lie higher
+            if (h < 4 || h > (city_ ? std::max(60.0f, city_->groundY + 4.0f) : 60.0f)) continue;  // plateau may lie higher
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
-            if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // CITY: no sealed courtyards
+            if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // no sealed courtyards
             return {px, pz};
         }
     return {x, z};
@@ -122,7 +122,7 @@ void WorldSim::spawnGroup() {
             e.name = STREET_NAMES[kind];
             e.maxHp = e.hp = 50.0f + 18.0f * float(kind);
             e.home = c;
-            for (int k = 0; k < 12; ++k) {  // CITY: re-roll members that would stand in a building or a sealed yard
+            for (int k = 0; k < 12; ++k) {  // re-roll members that would stand in a building or a sealed yard
                 const Vec2 q{c.x + float(rng_.range(-4, 4)), c.y + float(rng_.range(-4, 4))};
                 if (city_ && (city_->blocked(q.x, q.y, ACTOR_RADIUS + 0.2f) || !city_->reachable(q.x, q.y))) continue;
                 e.home = q;
@@ -165,7 +165,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // buried props
-    else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // CITY: surface only, the works run beneath it
+    else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // surface only, the works run beneath it
     const Vec3 beforePush = s.pos;
     for (const Collider& c : scratch_) {
         const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};

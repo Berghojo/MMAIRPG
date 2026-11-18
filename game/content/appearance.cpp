@@ -86,7 +86,6 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
         default: return n = 1, SW_CLOTH;
     }
 }
-Vec3 lin(Vec3 c) { return {std::pow(c.x, 2.2f), std::pow(c.y, 2.2f), std::pow(c.z, 2.2f)}; }
 
 constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART"};
 constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT"};
@@ -498,24 +497,24 @@ bool parseLook(const std::string& text, Appearance& out) {
 
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     std::array<SlotMaterial, SLOT_COUNT> m{};
-    auto colour = [&](ColourSlot c) { return lin(paletteColour(c, a.species, a.colours[c])); };
+    auto colour = [&](ColourSlot c) { return srgb(paletteColour(c, a.species, a.colours[c])); };
     const Species sp = a.species;
     // body surface: skin, fur or plating
     if (sp == Species::Automaton) {
         const int k = a.colours[C_SKIN];
         const bool enamel = k >= 6, patina = k == 5;
         m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.42f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
-        m[FLESH] = {lin({0.09f, 0.085f, 0.08f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
+        m[FLESH] = {srgb({0.09f, 0.085f, 0.08f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
     } else if (sp == Species::Ratfolk) {
         m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};               // fur
-        m[FLESH] = {lin({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
+        m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
         m[SKIN] = {colour(C_SKIN), 0.5f, 0, 0, 4};
         m[FLESH] = m[SKIN];
         // the MakeHuman body samples the photo detail; brows in the hair colour, darker
         m[SKIN].detailLayer = a.s(SL_BUILD) >= 0.5f ? 0 : 1;
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
-        m[SKIN].browColour = colour(C_HAIR) * 0.33f + lin({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
+        m[SKIN].browColour = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
     }
     m[CLOTH] = {colour(C_CLOTH), 0.86f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.8f, 0, 0, 1};
@@ -538,7 +537,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
     m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.33f, 0, 0, sp == Species::Automaton ? 0 : 4};
     if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
-    m[LASH] = {lin({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
+    m[LASH] = {srgb({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
     if (sp == Species::Human) m[LASH].detailLayer = 2;  // MakeHuman lash cards: strands cut out of the detail texture
 
     // surface relief: real-world tile sizes (the recipes in materials.cpp count their elements per tile)

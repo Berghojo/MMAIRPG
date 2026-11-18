@@ -10,6 +10,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "engine/core/bytes.hpp"
 #include "game/content/characters.hpp"
 #include "game/sim/character.hpp"
 
@@ -51,53 +52,6 @@ struct Asset {
     }
 };
 
-class Reader {
-public:
-    explicit Reader(std::vector<uint8_t> d) : d_(std::move(d)) {}
-    bool good() const { return good_; }
-    template <class T>
-    T get() {
-        T v{};
-        if (p_ + sizeof(T) > d_.size()) {
-            good_ = false;
-            return v;
-        }
-        std::memcpy(&v, d_.data() + p_, sizeof(T));
-        p_ += sizeof(T);
-        return v;
-    }
-    std::string str() {
-        const size_t n = get<uint8_t>();
-        if (p_ + n > d_.size()) {
-            good_ = false;
-            return {};
-        }
-        std::string s(reinterpret_cast<const char*>(d_.data() + p_), n);
-        p_ += n;
-        return s;
-    }
-
-private:
-    std::vector<uint8_t> d_;
-    size_t p_ = 0;
-    bool good_ = true;
-};
-
-std::vector<uint8_t> readFile(const std::string& path) {
-    std::vector<uint8_t> out;
-    FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return out;
-    std::fseek(f, 0, SEEK_END);
-    const long n = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    if (n > 0) {
-        out.resize(size_t(n));
-        if (std::fread(out.data(), 1, out.size(), f) != out.size()) out.clear();
-    }
-    std::fclose(f);
-    return out;
-}
-
 }  // namespace
 
 std::string humanAssetDir() {
@@ -109,10 +63,8 @@ namespace {
 
 Asset loadAsset() {
     Asset a;
-    Reader r(readFile(humanAssetDir() + "/makehuman.mhb"));
-    char magic[4];
-    for (char& c : magic) c = char(r.get<uint8_t>());
-    if (!r.good() || std::memcmp(magic, "MMHB", 4) != 0 || r.get<uint32_t>() != 1) return a;
+    ByteReader r(readFileBytes(humanAssetDir() + "/makehuman.mhb"));
+    if (!r.magic("MMHB") || r.get<uint32_t>() != 1) return a;
     a.base.resize(r.get<uint32_t>());
     for (Vec3& v : a.base) v = {r.get<float>(), r.get<float>(), r.get<float>()};
     a.meshes.resize(r.get<uint32_t>());

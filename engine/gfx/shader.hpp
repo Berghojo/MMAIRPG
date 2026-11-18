@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 #include "engine/gfx/gl.hpp"
@@ -29,6 +30,8 @@ public:
     Shader& setVec4(const char* name, float x, float y, float z, float w);
     Shader& setMat4(const char* name, const float* columnMajor);
     Shader& setVec4Array(const char* name, const float* v, int count);
+    Shader& setIntArray(const char* name, const int* v, int count);
+    Shader& setFloatArray(const char* name, const float* v, int count);
     /** Dispatch a compute program (must be bound). */
     void dispatch(unsigned x, unsigned y = 1, unsigned z = 1);
     gl::GLuint program() const { return program_; }
@@ -37,7 +40,11 @@ private:
     gl::GLint loc(const char* name);
     gl::GLuint program_ = 0;
     std::string name_;
-    std::unordered_map<std::string, gl::GLint> locations_;
+    struct NameHash {  // heterogeneous lookup: set*("u_x") never builds a std::string
+        using is_transparent = void;
+        size_t operator()(std::string_view s) const { return std::hash<std::string_view>{}(s); }
+    };
+    std::unordered_map<std::string, gl::GLint, NameHash, std::equal_to<>> locations_;
 };
 
 /** GLSL snippet for the old 2D sprite path (UI). */

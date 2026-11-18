@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "engine/core/bytes.hpp"
 #include "engine/core/jobs.hpp"
 #include "game/content/humanbody.hpp"
 
@@ -25,54 +26,16 @@ constexpr char MAGIC[4] = {'M', 'M', 'C', 'M'};
 constexpr uint32_t MAX_COUNT = 1u << 22;  // vertices / indices per mesh
 constexpr uint32_t MAX_BONES = 256, MAX_RIGID = 64;
 
-struct Writer {
-    std::vector<uint8_t> b;
-    template <class T>
-    void put(const T& v) {
-        const auto* p = reinterpret_cast<const uint8_t*>(&v);
-        b.insert(b.end(), p, p + sizeof(T));
-    }
-    template <class T>
-    void array(const std::vector<T>& v) {
-        put(uint32_t(v.size()));
-        const auto* p = reinterpret_cast<const uint8_t*>(v.data());
-        b.insert(b.end(), p, p + v.size() * sizeof(T));
-    }
-};
+using mm::ByteReader;
+using mm::ByteWriter;
 
-struct Reader {
-    const std::vector<uint8_t>& b;
-    size_t at = 0;
-    bool ok = true;
-    template <class T>
-    T get() {
-        T v{};
-        if (at + sizeof(T) > b.size()) {
-            ok = false;
-            return v;
-        }
-        std::memcpy(&v, b.data() + at, sizeof(T));
-        at += sizeof(T);
-        return v;
-    }
-    template <class T>
-    bool array(std::vector<T>& v, uint32_t max) {
-        const uint32_t n = get<uint32_t>();
-        if (!ok || n > max || at + size_t(n) * sizeof(T) > b.size()) return ok = false;
-        v.resize(n);
-        if (n) std::memcpy(v.data(), b.data() + at, size_t(n) * sizeof(T));
-        at += size_t(n) * sizeof(T);
-        return true;
-    }
-};
-
-void putMesh(Writer& w, const mm::MeshData& m) {
+void putMesh(ByteWriter& w, const mm::MeshData& m) {
     w.array(m.vertices);
     w.array(m.indices);
     w.array(m.skin);
 }
 
-bool getMesh(Reader& r, mm::MeshData& m) {
+bool getMesh(ByteReader& r, mm::MeshData& m) {
     if (!r.array(m.vertices, MAX_COUNT) || !r.array(m.indices, MAX_COUNT) || !r.array(m.skin, MAX_COUNT)) return false;
     if (!m.skin.empty() && m.skin.size() != m.vertices.size()) return false;
     if (m.indices.size() % 3) return false;
@@ -93,8 +56,8 @@ bool finite(const mm::Mat4& m) {
 }  // namespace
 
 bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const CharacterModel& m) {
-    Writer w;
-    for (char c : MAGIC) w.put(c);
+    ByteWriter w;
+    w.bytes(MAGIC, sizeof MAGIC);
     w.put(MODEL_FILE_VERSION);
     w.put(key);
     w.put(stamp);
@@ -111,7 +74,7 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
     w.put(uint32_t(m.skel.size()));
     for (const mm::Bone& b : m.skel.bones()) {
         w.put(uint32_t(b.name.size()));
-        w.b.insert(w.b.end(), b.name.begin(), b.name.end());
+        w.bytes(b.name.data(), b.name.size());
         w.put(int32_t(b.parent));
         w.put(b.offset);
     }
@@ -133,38 +96,32 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
 }
 
 bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterModel& out) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
-    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    Reader r{bytes};
-    if (bytes.size() < sizeof(MAGIC) || std::memcmp(bytes.data(), MAGIC, sizeof(MAGIC)) != 0) return false;
-    r.at = sizeof(MAGIC);
-    if (r.get<uint32_t>() != MODEL_FILE_VERSION || r.get<uint64_t>() != key || r.get<uint64_t>() != stamp) return false;
+    ByteReader r(mm::readFileBytes(path));
+    if (!r.magic(MAGIC) || r.get<uint32_t>() != MODEL_FILE_VERSION || r.get<uint64_t>() != key || r.get<uint64_t>() != stamp) return false;
     CharacterModel m;
     m.lodCount = r.get<int32_t>();
-    if (!r.ok || m.lodCount < 1 || m.lodCount > CharacterModel::LODS) return false;
+    if (!r.good() || m.lodCount < 1 || m.lodCount > CharacterModel::LODS) return false;
     for (int l = 0; l < m.lodCount; ++l)
         for (mm::MeshData& s : m.lods[size_t(l)].slots)
             if (!getMesh(r, s)) return false;
     const uint32_t rigid = r.get<uint32_t>();
-    if (!r.ok || rigid > MAX_RIGID) return false;
+    if (!r.good() || rigid > MAX_RIGID) return false;
     m.rigid.resize(rigid);
     for (RigidPart& p : m.rigid) {
         p.bone = r.get<int32_t>();
         p.slot = r.get<int32_t>();
         p.local = r.get<mm::Mat4>();
-        if (!r.ok || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || !getMesh(r, p.mesh)) return false;
+        if (!r.good() || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || !getMesh(r, p.mesh)) return false;
     }
     const uint32_t bones = r.get<uint32_t>();
-    if (!r.ok || bones == 0 || bones > MAX_BONES) return false;
+    if (!r.good() || bones == 0 || bones > MAX_BONES) return false;
     for (uint32_t i = 0; i < bones; ++i) {
         const uint32_t len = r.get<uint32_t>();
-        if (!r.ok || len > 64 || r.at + len > bytes.size()) return false;
-        std::string name(reinterpret_cast<const char*>(bytes.data() + r.at), len);
-        r.at += len;
+        if (!r.good() || len > 64) return false;
+        std::string name = r.str(len);
         const int32_t parent = r.get<int32_t>();
         const mm::Vec3 off = r.get<mm::Vec3>();
-        if (!r.ok || parent >= int32_t(i) || parent < -1 || !std::isfinite(off.x) || !std::isfinite(off.y) || !std::isfinite(off.z)) return false;
+        if (!r.good() || parent >= int32_t(i) || parent < -1 || !std::isfinite(off.x) || !std::isfinite(off.y) || !std::isfinite(off.z)) return false;
         m.skel.add(name, parent, off);
     }
     if (!r.array(m.inverseBind, MAX_BONES) || m.inverseBind.size() != bones) return false;
@@ -177,7 +134,7 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
             for (const mm::SkinInfluence& k : s.skin)
                 for (uint8_t b : k.bone)
                     if (b >= bones) return false;
-    if (r.get<uint32_t>() != 0x454e4421u || !r.ok || r.at != bytes.size()) return false;
+    if (r.get<uint32_t>() != 0x454e4421u || !r.good() || r.left() != 0) return false;
     out = std::move(m);
     return true;
 }

@@ -19,7 +19,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
-#include "game/content/city.hpp"  // CITY
+#include "game/content/city.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
@@ -138,7 +138,7 @@ private:
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
-    void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);  // GASLIGHT
+    void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
@@ -152,7 +152,7 @@ private:
     mm::JobSystem jobs_;
     mm::Heightfield hf_;
     std::unique_ptr<mm::MeshPool> meshes_;
-    // ---- HIRES: streamed material textures
+    // streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::GpuTexture skin, skinNormal, hair;
@@ -162,7 +162,6 @@ private:
     std::unique_ptr<mm::TextureStreamer> streamer_;
     std::chrono::steady_clock::time_point startTime_;
     bool firstFrameLogged_ = false, residencyLogged_ = false;
-    // ---- HIRES end
     std::unique_ptr<mm::Renderer> renderer_;
     std::unique_ptr<WorldSim> sim_;
     std::unique_ptr<mm::SpriteBatch> batch_;
@@ -179,15 +178,15 @@ private:
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
     std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;
-    CityPlan city_;  // CITY: the steam city district around the spawn
-    float camDistMax_ = 10.0f;  // CITY: raised by --camera for overview shots
+    CityPlan city_;  // the steam city district around the spawn
+    float camDistMax_ = 10.0f;  // raised by --camera for overview shots
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
     std::vector<size_t> dungeonLive_;
     std::vector<mm::DynamicInstance> dynamic_;
-    std::vector<mm::Vec3> demoLamps_;                 // GASLIGHT: lamp post feet
-    std::vector<std::pair<mm::Vec3, float>> demoVents_;  // GASLIGHT: vent base, chimney height (0 = grate)
+    std::vector<mm::Vec3> demoLamps_;                 // lamp post feet
+    std::vector<std::pair<mm::Vec3, float>> demoVents_;  // vent base, chimney height (0 = grate)
     std::vector<mm::Mat4> boneScratch_;
     std::vector<mm::Particle> particles_;
     struct Spark {
@@ -226,7 +225,7 @@ private:
     std::unique_ptr<NpcSim> npcs_;
     std::unique_ptr<Crowd> crowd_;
     bool npcsPopulated_ = false;
-    // GASLIGHT x NPC: the static light list; city gas lamps map to the LampPost POI the lamplighters tend (-1: always lit)
+    // the static light list; city gas lamps map to the LampPost POI the lamplighters tend (-1: always lit)
     std::vector<mm::PointLight> gasLights_;
     std::vector<int> gasLightPoi_;
     std::vector<uint8_t> gasLightLit_;

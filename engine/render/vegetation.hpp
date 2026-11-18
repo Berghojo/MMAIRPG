@@ -7,6 +7,7 @@
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/gpu.hpp"
 #include "engine/gfx/shader.hpp"
+#include "engine/render/gpu_cull.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/terrain/heightfield.hpp"
 
@@ -50,7 +51,7 @@ public:
     static constexpr float CELL = 64.0f;
     static constexpr int CELL_RADIUS = 7;
     static constexpr int SLOTS_PER_CELL = 320;
-    static constexpr int MAX_VIEWS = 5;
+    static constexpr int MAX_VIEWS = CullViews::MAX;
     static constexpr uint32_t CAPACITY = 12288;  // per (view, type, lod)
     /** Quality knobs: LOD switch distance and view distance multipliers, LOD1 for shadow casters. */
     float lodScale = 1.0f, distanceScale = 1.0f;
@@ -63,7 +64,7 @@ public:
     /** Streams cells in/out around `cam`. `budget` = max cells generated per call (0 = all). */
     void update(Vec3 cam, int budget);
     /** GPU culling for view 0 (camera) and views 1.. (cascades). */
-    void cull(const Frustum* views, const float* viewMaxDist, int viewCount, Vec3 cam);
+    void cull(const CullViews& views, Vec3 cam);
     void draw(int view);
     void colliders(float x, float z, float radius, std::vector<Collider>& out) const;
     size_t instanceCount() const { return liveInstances_; }
@@ -84,7 +85,7 @@ private:
     std::unordered_map<int64_t, std::unique_ptr<Cell>> cells_;
     std::vector<int> freeSlots_;
     Buffer instances_, visible_, commands_, commandTemplate_, typeInfo_;
-    std::unique_ptr<Shader> cull_, clamp_;
+    std::unique_ptr<Shader> cull_;
     gl::GLuint vao_ = 0;
     int totalSlots_;
     size_t liveInstances_ = 0;

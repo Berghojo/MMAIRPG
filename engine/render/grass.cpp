@@ -50,7 +50,7 @@ void main() {
   for (int i = 0; i < 6; i++)
     if (dot(u_planes[i].xyz, c) + u_planes[i].w < -0.9) return;
   if (y < 2.6 || y > 150.0) return;
-  if (plateauMask(xz) > 0.35) return;  // CITY: no grass on the paved district
+  if (plateauMask(xz) > 0.35) return;  // no grass on the paved district
   vec3 n = terrainNormal(xz, 0.6, 6);
   if (n.y < 0.8) return;
   float forest = forestDensity(xz);

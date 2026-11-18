@@ -349,15 +349,6 @@ int NpcSim::randomPoi(const Npc& n, PK kind, uint32_t salt, float maxDist) const
     return -1;
 }
 
-int NpcSim::nearestPoi(Vec2 p, PK kind) const {
-    const auto& pois = nav_.data().pois;
-    int best = -1;
-    float bd = 1e30f;
-    for (size_t i = 0; i < pois.size(); ++i)
-        if (pois[i].kind == kind && length(pois[i].pos - p) < bd) bd = length(pois[i].pos - p), best = int(i);
-    return best;
-}
-
 bool NpcSim::inside(NpcActivity a, NpcRole r) const {
     return a == NpcActivity::Home || a == NpcActivity::Eat || (a == NpcActivity::Work && r == NpcRole::Worker) ||
            (a == NpcActivity::Flee && r != NpcRole::Guard);
