@@ -22,6 +22,8 @@ Rules:
 - Stay inside your owned files. A file owned by another stream may only be edited in the region the
   brief allows (e.g. one `else if (type == 9)` branch of DYNAMIC_FS); keep such edits small and
   self-contained so the coordinator's merge is mechanical. Need more? Say so in your report instead.
+- Code style (CLAUDE.md "Code style"): no comments, readable self-explaining code; only the
+  `// cppcheck-suppress` and `// GASLIGHT` markers are allowed.
 - Small green steps: build after each step; `tools/check.sh` must be green before you commit.
   Add tests for GPU-free logic (tests/test_engine.cpp, tests/test_game.cpp; German names, ASCII).
 - Rendering: the smoke test only proves shaders compile. Look at frames

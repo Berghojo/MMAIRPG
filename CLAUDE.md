@@ -71,9 +71,20 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 5. **Depth conventions:** camera passes use reverse-Z with an infinite far plane (1 = near, 0 = far,
    `DepthFunc(GREATER)`, clear to 0); shadow cascades use ordinary depth (`LESS`, clear to 1).
 
+## Code style
+
+- **No comments.** Make the code explain itself: descriptive names, small functions, named constants
+  instead of magic numbers, early returns instead of deep nesting. If a block needs a comment, extract it
+  into a function whose name says what it does.
+- Only exceptions are machine-read markers: `// cppcheck-suppress <id>` and the `// GASLIGHT` call-site
+  tags (invariant 3). No banner/section comments, no commented-out code, no TODO notes in code.
+- When you touch existing code, remove the comments in the lines you change and let the code carry it.
+- Readability over cleverness: plain control flow, one responsibility per function, no abbreviations
+  beyond the established ones (`ubo`, `ssbo`, `lod`, `npc`).
+
 ## Conventions
 
-- Code, identifiers and comments in English; user-facing strings, CLI help, README and test names
+- Code and identifiers in English; user-facing strings, CLI help, README and test names
   in German (ASCII transliteration: "ae/oe/ue", as in the existing tests).
 - Tests: `tests/test.hpp` mini framework – `TEST("…") { CHECK(…); CHECK_EQ(a,b); CHECK_NEAR(a,b,eps); }`,
   registered automatically; put them in test_core / test_engine / test_game by layer.
