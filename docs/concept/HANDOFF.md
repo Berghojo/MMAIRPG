@@ -19,7 +19,8 @@ Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). See `git lo
 | 11 | NPCs: random clothing/armour pieces for the generator | open: seeded parametric piece library |
 | 12 | Beards look goofy | done: fine dense cards with soft edges, stubble, strand lighting; charview draws them |
 | 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | done (see below); open: editor UI (no character editor exists yet) |
-| 14 | All armour "way more detailed" | in progress: boots, tassets, thigh rig, Klinge cuirass, Bollwerk legs, Schuetze pockets/cape done (see below) |
+| 14 | All armour "way more detailed" | in progress: boots, tassets, thigh rig, Klinge cuirass (+ back plate), Bollwerk legs + gorget, Schuetze pockets/cape done (see below) |
+| 15 | Long coats open at the front, more revealing female armour | open: WIP (`Shape::Hollow`, `Outfit::openCoat`) was not committed; see the notes below |
 
 ## Light armour (#10), first pass
 
@@ -76,10 +77,21 @@ Probe-based like the boots (`armour_kit.hpp`: rays onto the current layers, smoo
   `dressOutfit` (TV_CAPE: torso + upper arms wrap plus the coat's lofts a bit further out, cut at the chest).
 - `heavyLegs` (Bollwerk greaves): rivet rows on cuisses/greaves, a knee lame with a brass bar, gear bosses on the
   knee cops, rim and keel on the greaves.
-Open: the cuirass has no back plate; the Bollwerk gorget is unchanged; tassets are rigid on the thigh (no blend
-with the pelvis), so check deep lunges in game.
+- Klinge back plate (`leatherCuirass`, `MODEL_FILE_VERSION` = 12): a shoulder-blade shield with a riveted spine bar,
+  3 lames down to the belt, buckled flank straps (rays from 0.24 m: the A-pose arm hangs out at the side).
+- `heavyGorget` (Bollwerk, replaces the SDF `Outfit::gorget` for `o.heavy`): 4 shingled lames fitted to a probed,
+  monotone (cone-like), ring-smoothed radius from the breastplate's shoulder line up under the helm rim; brass
+  bottom edges and rivets. Bound to the neck and blended into the chest.
+- Blended modelled pieces: `Sculptor::Modelled::bone2/w2a/w2b/ga/gb` (second bone weight, linear between two bind
+  points; skinned in `buildCharacter`). Tassets: pelvis 0.85 at the belt down to 0.1 at the hem.
+Open: a sliver of the tunic collar shows under the helm at the back; check tassets and the gorget in deep lunges and
+head turns in game.
 
 ## Notes
+- Open coats (#15) approach: hollow the coat layer (`Shape::hollow(t)` after the Add shapes, before the split/hem
+  cuts: keeps the outer `t` of the volume so cuts show what is under it), then V cone subs from the belt to the
+  hem (and to the collar on the feminine field coat, with `o.corset` under it). Klinge: V neckline on the jerkin,
+  pecs' inner edge wider, gauge lower.
 - Build dir for the game: `build/` (llvmpipe via xvfb, no GPU). `build-check/` for check.sh.
 - `mm_charview --npc <role>,<i> --facial <n>` prints `Look: <hex>` for `--showcase 9 --look`.
 - Commit trailer:

@@ -495,6 +495,18 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             inf.bone[0] = uint8_t(part.bone);
             inf.weight[0] = 255;
             md.skin.assign(md.vertices.size(), inf);
+            if (part.bone2 >= 0) {
+                const Vec3 axis = part.gb - part.ga;
+                const float len2 = dot(axis, axis);
+                for (size_t i = 0; i < md.vertices.size(); ++i) {
+                    const float t = len2 > 1e-10f ? std::clamp(dot(Vec3{md.vertices[i].px, md.vertices[i].py, md.vertices[i].pz} - part.ga, axis) / len2, 0.0f, 1.0f) : 0.0f;
+                    const int w2 = int(std::lround(255.0f * std::clamp(part.w2a + (part.w2b - part.w2a) * t, 0.0f, 1.0f)));
+                    SkinInfluence& s = md.skin[i];
+                    s.bone[1] = uint8_t(part.bone2);
+                    s.weight[1] = uint8_t(w2);
+                    s.weight[0] = uint8_t(255 - w2);
+                }
+            }
             for (MeshVertex& v : md.vertices) v.g = pieceTag(part.equip);
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }

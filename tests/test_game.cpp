@@ -668,6 +668,50 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
     CHECK(count(Archetype::Hero, r.pelvis, game::LEATHER).verts > 100u);
 }
 
+TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen am Becken mitgefuehrt") {
+    using game::Archetype;
+    const auto& r = game::humanoidRig();
+    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker)), bw(game::archetypeAppearance(Archetype::Vanguard));
+    game::sculpt::sculptCharacter(kl);
+    game::sculpt::sculptCharacter(bw);
+    // Klinge: plate behind the chest (back plate), lames behind the spine
+    const float chestZ = kl.P(r.chest, {0, 0, 0}).z;
+    size_t backVerts = 0, blended = 0;
+    for (const auto& m : kl.modelled) {
+        if (m.slot == game::METAL && (m.bone == r.chest || m.bone == r.spine))
+            for (const Vec3& p : m.soup.p) backVerts += p.z < chestZ - 0.05f;
+        // tassets hang from the belt: blended into the pelvis, more at the top than at the bottom
+        if (m.bone == r.thigh[0] || m.bone == r.thigh[1]) {
+            if (m.slot == game::METAL) {
+                CHECK_EQ(m.bone2, r.pelvis);
+                CHECK(m.w2a > m.w2b);
+            }
+            blended += m.bone2 == r.pelvis;
+        }
+    }
+    CHECK(backVerts > 300u);
+    CHECK(blended >= 4u);
+    // Bollwerk: a lamed gorget on the neck, blended into the chest, clear of the skin
+    size_t gorget = 0, inside = 0;
+    for (const auto& m : bw.modelled)
+        if (m.bone == r.neck && m.slot == game::METAL) {
+            CHECK_EQ(m.bone2, r.chest);
+            gorget += m.soup.p.size();
+            if (bw.mh)
+                for (const Vec3& p : m.soup.p) inside += bw.mh->field.sample(p, 0xffffffffu, 1.0f) < -0.002f;
+        }
+    CHECK(gorget > 300u);
+    CHECK_EQ(inside, size_t(0));
+    // the built mesh carries the blend: tasset vertices on the thigh with a share of the pelvis
+    const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
+    size_t shared = 0;
+    for (size_t i = 0; i < m.lods[0].slots[game::METAL].skin.size(); ++i) {
+        const auto& sk = m.lods[0].slots[game::METAL].skin[i];
+        shared += (sk.bone[0] == r.thigh[0] || sk.bone[0] == r.thigh[1]) && sk.bone[1] == r.pelvis && sk.weight[1] > 30 && sk.weight[0] > 30;
+    }
+    CHECK(shared > 100u);
+}
+
 TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
     using game::Archetype;
     const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),

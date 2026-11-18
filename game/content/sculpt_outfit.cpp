@@ -1238,7 +1238,8 @@ void dressOutfit(Sculptor& S) {
             o.sleeves(CLOTH, sleeve = 0.014f, -0.2f);
             outer = o.breastplate(tm, TRIM, 0.016f);
             o.faulds(tm, TRIM, 0.016f, !o.heavy);  // Bollwerk: modelled tassets below
-            o.gorget(tm, TRIM, 0.016f);
+            if (o.heavy) heavyGorget(S, tm, TRIM);  // modelled lames fitted over the collar
+            else o.gorget(tm, TRIM, 0.016f);
             break;
         }
         case Torso::Robe: {
@@ -1315,7 +1316,7 @@ void dressOutfit(Sculptor& S) {
         outer += 0.014f;
     }
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
-    if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW);
+    if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
     if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat, top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});

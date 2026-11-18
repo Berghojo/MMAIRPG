@@ -1,6 +1,6 @@
 // Modelled armour detail over the hips, thighs and chest (docs/concept/classes_*.png): lamed tassets hanging from
 // the belt, buckled thigh straps with pouches, the Klinge's leather cuirass (pectoral plates, belly lames, a sternum
-// gauge) and the flap pockets of the Schuetze's duster. Like armour_gear.cpp the pieces are hard-surface soups laid
+// gauge, a back plate) and the flap pockets of the Schuetze's duster, plus the Bollwerk's lamed gorget. Like armour_gear.cpp the pieces are hard-surface soups laid
 // onto the current layers by probing them (armour_kit.hpp), each bound fully to one bone.
 #include <algorithm>
 #include <cmath>
@@ -47,6 +47,14 @@ struct Lames {
     float top(int i) const { return w0 + float(i) * span() * (1 - overlap); }
     float bottom(int i) const { return top(i) + span(); }
 };
+
+/** Emits a piece bound to `bone` that blends into `bone2`: weight `w2a` at bind point `ga` to `w2b` at `gb`. */
+void emitBlend(Sculptor& S, int bone, int slot, hs::Soup s, int bone2, float w2a, float w2b, Vec3 ga, Vec3 gb) {
+    if (s.idx.empty()) return;
+    S.modelled.push_back({bone, slot, std::move(s)});
+    Sculptor::Modelled& m = S.modelled.back();
+    m.bone2 = bone2, m.w2a = w2a, m.w2b = w2b, m.ga = ga, m.gb = gb;
+}
 
 }  // namespace
 
@@ -108,10 +116,14 @@ void tassets(Sculptor& S, const TassetSpec& t) {
             strap.append(hs::sweep(hs::roundRect(0.0035f, 0.015f, 0.001f), path, false, across));
             trim.append(buckle(p + n * (lift + 0.001f), n, L.axis, 0.022f, 0.02f));
         }
-        emit(S, th, t.firstSlot, std::move(first));
-        emit(S, th, t.slot, std::move(plate));
-        emit(S, th, t.trimSlot, std::move(trim));
-        emit(S, th, t.strapSlot, std::move(strap));
+        // hung from the belt: the top follows the pelvis, the lower lames more and more the thigh, so a lunge
+        // tilts the skirt of lames instead of opening a gap under the belt (and lifting it into the belly)
+        const Vec3 ga = L.o + L.axis * d0, gb = L.o + L.axis * d1;
+        constexpr float TOP = 0.85f, BOTTOM = 0.1f;
+        emitBlend(S, th, t.firstSlot, std::move(first), r.pelvis, TOP, BOTTOM, ga, gb);
+        emitBlend(S, th, t.slot, std::move(plate), r.pelvis, TOP, BOTTOM, ga, gb);
+        emitBlend(S, th, t.trimSlot, std::move(trim), r.pelvis, TOP, BOTTOM, ga, gb);
+        emitBlend(S, th, t.strapSlot, std::move(strap), r.pelvis, TOP, BOTTOM, ga, gb);
     }
 }
 
@@ -153,7 +165,7 @@ void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float ove
     }
 }
 
-void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot) {
+void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot) {
     const HumanoidRig& r = S.r;
     const Probe pr(S);
     const Vec3 c0 = S.P(r.chest, {0, 0, 0});
@@ -198,6 +210,70 @@ void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot) {
             }
         }
     }
+    // back plate: a shield over the shoulder blades with a riveted spine bar, lames below it down to the belt,
+    // and buckled straps over the flanks holding the front and back halves together
+    hs::Soup back, backLames, sides;
+    {
+        ProbeGrid g = grid(PI - 0.8f, PI + 0.8f, c0.y + 0.13f, c0.y - 0.035f, 12, 8);
+        g.smooth(5);
+        g.clearOf(pr, 0.0015f);
+        auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+            const float q = (2 * u - 1) * (2 * u - 1), vv = v * (1.0f - 0.35f * q) + 0.35f * q;  // shoulders cut back
+            g.at(u, vv, 0.0015f + 0.003f * std::sin(PI * u), p, n);
+        };
+        back.append(hs::plate(f, 12, 8, 0.004f, 0.002f, 15));
+        for (int b : {1, 3})
+            for (const auto& [p, n] : hs::plateBorder(f, b, 4, 0.004f, 0.012f)) trim.append(hs::rivet(p, n, 0.0032f));
+        std::vector<Vec3> spine;
+        for (int k = 0; k <= 8; ++k) {
+            Vec3 p, n;
+            f(0.5f, 0.04f + 0.92f * float(k) / 8.0f, p, n);
+            spine.push_back(p + n * 0.0055f);
+        }
+        trim.append(hs::sweep(hs::roundRect(0.003f, 0.012f, 0.001f), spine, false, {1, 0, 0}));
+        for (int k = 0; k < 4; ++k) {
+            Vec3 p, n;
+            f(0.5f, 0.15f + 0.24f * float(k), p, n);
+            trim.append(hs::rivet(p + n * 0.007f, n, 0.0034f));
+        }
+    }
+    {
+        const float yTop = c0.y - 0.035f, yBot = hip + 0.03f;
+        ProbeGrid g = grid(PI - 0.95f, PI + 0.95f, yTop, yBot, 14, 9);
+        g.smooth(5);
+        g.clearOf(pr, 0.0015f);
+        const Lames lm{3, 0.0f, 0.22f};
+        for (int i = 0; i < 3; ++i) {
+            const float w0 = lm.top(i), w1 = lm.bottom(i), out = 0.0015f + 0.003f * float(i);
+            auto f = [&, w0, w1, out](float u, float v, Vec3& p, Vec3& n) { g.at(u, w0 + (w1 - w0) * v, out + 0.002f * std::sin(PI * u), p, n); };
+            backLames.append(hs::plate(f, 14, 3, 0.0035f, 0.0018f, 1));
+            for (float u : {0.06f, 0.5f, 0.94f}) {
+                Vec3 p, n;
+                f(u, 0.45f, p, n);
+                trim.append(hs::rivet(p + n * 0.0035f, n, 0.0034f));
+            }
+        }
+        // the flank straps: from the front lames' edge round to the back lames' edge (rays from close in: the
+        // A-pose arm hangs out at the side)
+        for (int s = 0; s < 2; ++s) {
+            const float sx = s == 0 ? 1.0f : -1.0f;
+            for (float y : {c0.y - 0.075f, hip + 0.085f}) {
+                std::vector<Vec3> path;
+                Vec3 mid, midN;
+                for (int k = 0; k <= 10; ++k) {
+                    const float a = sx * (0.85f + (PI - 1.7f) * float(k) / 10.0f);
+                    Hit h;
+                    const Vec3 d = radial(a);
+                    if (!pr.hit(Vec3{c0.x, y, c0.z} + d * 0.24f, d * -1.0f, 0.24f, h)) continue;
+                    path.push_back(h.p + h.n * 0.0075f);
+                    if (k == 5) mid = h.p + h.n * 0.0075f, midN = h.n;
+                }
+                if (path.size() < 4) continue;
+                sides.append(hs::sweep(hs::roundRect(0.0025f, 0.016f, 0.001f), path, false, {0, 1, 0}));
+                if (length(midN) > 0.5f) trim.append(buckle(mid, midN, cross({0, 1, 0}, midN), 0.024f, 0.022f));
+            }
+        }
+    }
     // a pressure gauge on the sternum between the plates
     {
         Hit h;
@@ -213,9 +289,94 @@ void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot) {
         }
     }
     emit(S, r.chest, slot, std::move(chest));
+    emit(S, r.chest, slot, std::move(back));
     emit(S, r.spine, slot, std::move(belly));
+    emit(S, r.spine, slot, std::move(backLames));
+    emit(S, r.spine, strapSlot, std::move(sides));
     emit(S, r.chest, trimSlot, std::move(trim));
     emit(S, r.chest, glowSlot, std::move(glow));
+}
+
+void heavyGorget(Sculptor& S, int slot, int trimSlot) {
+    const HumanoidRig& r = S.r;
+    const Probe pr(S);
+    // from the breastplate's shoulder line up under the great helm's rim (head-local y -0.045, radius ~0.11)
+    const Vec3 n0 = S.P(r.neck, {0, 0, 0}), h0 = S.P(r.head, {0, -0.03f, 0});
+    const float yb = S.P(r.chest, {0, 0.2f, 0}).y - 0.06f, yt = h0.y;
+    auto centre = [&](float y) {
+        const float t = std::clamp((y - n0.y) / std::max(0.01f, h0.y - n0.y), 0.0f, 1.0f);
+        return Vec3{n0.x + (h0.x - n0.x) * t, y, n0.z + (h0.z - n0.z) * t};
+    };
+    auto radial = [](float a) { return Vec3{std::sin(a), 0, std::cos(a)}; };
+    // radius of the outer surface (breastplate, tunic collar, neck) per angle and height, then made monotone
+    // (never wider above than below: a cone of lames) and smoothed round the neck
+    constexpr int NA = 32, NY = 14;
+    std::vector<float> R(size_t(NA * (NY + 1)));
+    auto at = [&](int a, int y) -> float& { return R[size_t(y * NA + (a + NA) % NA)]; };
+    for (int j = 0; j <= NY; ++j)
+        for (int i = 0; i < NA; ++i) {
+            const float y = yb + (yt - yb) * float(j) / float(NY), a = 2 * PI * float(i) / float(NA);
+            const Vec3 c = centre(y), d = radial(a);
+            Hit h;
+            float rr = 0.055f;
+            if (pr.hit(c + d * 0.4f, d * -1.0f, 0.4f, h)) rr = std::max(rr, dot(h.p - c, d));
+            at(i, j) = rr;
+        }
+    for (int j = NY - 1; j >= 0; --j)
+        for (int i = 0; i < NA; ++i) at(i, j) = std::max(at(i, j), at(i, j + 1));
+    for (int it = 0; it < 3; ++it) {
+        std::vector<float> s = R;
+        for (int j = 0; j <= NY; ++j)
+            for (int i = 0; i < NA; ++i) s[size_t(j * NA + i)] = std::max(at(i, j), (at(i - 1, j) + 2 * at(i, j) + at(i + 1, j)) * 0.25f);
+        R = std::move(s);
+    }
+    auto radius = [&](float a, float y) {
+        const float fy = std::clamp((y - yb) / (yt - yb), 0.0f, 1.0f) * float(NY), fa = a / (2 * PI) * float(NA);
+        const int j = std::min(int(fy), NY - 1), i = int(std::floor(fa));
+        const float ty = fy - float(j), ta = fa - float(i);
+        const float r0 = at(i, j) + (at(i + 1, j) - at(i, j)) * ta, r1 = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * ta;
+        // follows the shoulders at the bottom; the top tucks in under the helm's rim (over the bare neck only)
+        const float top = std::clamp((y - yb) / (yt - yb) * 4.0f - 3.0f, 0.0f, 1.0f);
+        const float rr = r0 + (r1 - r0) * ty;
+        return rr + (std::min(rr, 0.1f) - rr) * top;
+    };
+    // four lames, the lower ones outside the upper ones (shingled downwards, as forged gorgets are)
+    constexpr int N = 4;
+    const float band = (yt - yb) / (float(N) - 0.3f * float(N - 1));
+    hs::Soup plate, trim;
+    for (int i = 0; i < N; ++i) {
+        const float y0 = yb + float(i) * band * 0.7f, y1 = y0 + band;
+        const float out = 0.004f + 0.005f * float(N - 1 - i), thick = 0.0038f;
+        auto f = [&, y0, y1, out](float u, float v, Vec3& p, Vec3& n) {
+            const float a = 2 * PI * u, y = y0 + (y1 - y0) * v;
+            const float flare = i == 0 ? 0.012f * (1 - v) : 0.0f;  // the bottom lame rolls out over the breastplate
+            const float rr = radius(a, y) + out + flare;
+            p = centre(y) + radial(a) * rr;
+            const float e = 0.004f;
+            const float dr = (radius(a, y + e) - radius(a, y - e)) / (2 * e) - (i == 0 ? 0.012f / (y1 - y0) : 0.0f);
+            const Vec3 tA = Vec3{std::cos(a), 0, -std::sin(a)}, tY = Vec3{0, 1, 0} + radial(a) * dr;
+            n = normalize(cross(tY, tA));
+            if (dot(n, radial(a)) < 0) n = n * -1.0f;
+        };
+        const hs::Trimmed t = hs::trimmedPlate(f, [](float, float) { return 1.0f; }, NA, 3, thick, true);
+        plate.append(t.soup);
+        // brass bar along the lower edge, rivets round the middle
+        std::vector<Vec3> edge;
+        for (int k = 0; k < NA; ++k) {
+            Vec3 p, n;
+            f(float(k) / float(NA), 0.0f, p, n);
+            edge.push_back(p + n * (thick + 0.0012f));
+        }
+        trim.append(hs::sweep(hs::roundRect(0.003f, 0.007f, 0.0008f), edge, true, {0, 1, 0}));
+        for (int k = 0; k < 8; ++k) {
+            Vec3 p, n;
+            f((float(k) + 0.5f) / 8.0f, 0.55f, p, n);
+            trim.append(hs::rivet(p + n * thick, n, 0.0036f));
+        }
+    }
+    // the gorget rides between the chest and the head: the top follows the neck, the bottom the chest
+    emitBlend(S, r.neck, slot, std::move(plate), r.chest, 1.0f, 0.2f, centre(yb), centre(yt));
+    emitBlend(S, r.neck, trimSlot, std::move(trim), r.chest, 1.0f, 0.2f, centre(yb), centre(yt));
 }
 
 void coatPockets(Sculptor& S, int slot, int flapSlot, int trimSlot) {

@@ -175,6 +175,11 @@ public:
         mm::hs::Soup soup;
         float crease = ARMOUR_CREASE;  // faces meeting at more than this keep their own normal (hard, faceted plate)
         int8_t equip = -1;             // EquipSlot it belongs to (as Layer::equip), -1 for none
+        /** Optional second bone: its weight runs linearly from `w2a` at bind-space point `ga` to `w2b` at `gb`
+         * (clamped; constant `w2a` if ga == gb). Tassets hang from the belt this way and still follow the thigh. */
+        int bone2 = -1;
+        float w2a = 0, w2b = 0;
+        mm::Vec3 ga{}, gb{};
     };
     /** Hard-surface armour reads as forged, faceted plate: facets meeting at more than this many degrees stay hard. */
     static constexpr float ARMOUR_CREASE = 14.0f;
@@ -297,8 +302,12 @@ struct TassetSpec {
 void tassets(Sculptor& S, const TassetSpec& t);
 /** Two buckled straps round each thigh over trousers of inflate `over`; a pouch on the sides in `pouchSides`. */
 void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float over, unsigned pouchSides);
-/** The Klinge's cuirass over the jerkin: pectoral plates, belly lames, a gauge on the sternum. */
-void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot);
+/** The Klinge's cuirass over the jerkin: pectoral plates, belly lames, a gauge on the sternum; a back plate with a
+ * spine bar and lames, buckled flank straps (strapSlot) joining the halves. */
+void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot);
+/** The Bollwerk's gorget: four shingled steel lames from the breastplate's shoulder line up under the great helm,
+ * fitted round whatever the probe finds (breastplate, collar, neck), brass-edged and riveted. */
+void heavyGorget(Sculptor& S, int slot, int trimSlot);
 /** The Bollwerk's greaves in detail: rivet rows, a knee lame, gear bosses on the knee cops, greave rims and keels
  * (`covered`: legs that are not prosthetic). */
 void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]);
