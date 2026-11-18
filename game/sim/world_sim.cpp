@@ -9,7 +9,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float WALK = 1.9f, RUN = 4.2f, SPRINT = 6.6f;
+constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
@@ -140,6 +140,7 @@ void WorldSim::spawnGroup() {
 
 void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate, float decelRate) {
     CharacterState& s = a.anim;
+    if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;  // Beilwurf (dashes and knock-backs keep their speed)
     const Vec2 target = desired * maxSpeed;
     const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;  // stopping or reversing
     const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
@@ -462,6 +463,14 @@ void WorldSim::updateCombat(Actor& a, float dt) {
 
 void WorldSim::think(Actor& a, float dt) {
     CharacterState& s = a.anim;
+    if (a.fx.stunTime > 0) {  // class skill stun: stands (a knock-back still carries it)
+        Vec2 d{0, 0};
+        float sp = 0;
+        bool turn = false;
+        busyMove(a, d, sp, turn);
+        moveActor(a, d, sp, dt, false);
+        return;
+    }
     a.aiTimer -= dt;
     a.attackCooldown -= dt;
     // evading (gave up a chase): run home, deaf to everyone, until there or the time is up

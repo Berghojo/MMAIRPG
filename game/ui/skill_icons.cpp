@@ -124,6 +124,54 @@ float iconSdf(HudIcon icon, P p) {
         case HudIcon::BackJump:
             return U(U(chevron(p, {-0.15f, 0}, 0.42f, 0.12f, -1), chevron(p, {-0.72f, 0}, 0.42f, 0.12f, -1)),
                      segment(p, {0.35f, 0}, {0.8f, 0}, 0.09f));
+        case HudIcon::Pull: {  // chain dragging toward the caster (left)
+            float d = triangle(p, {-0.92f, 0}, {-0.5f, -0.3f}, {-0.5f, 0.3f});
+            for (const float x : {-0.22f, 0.22f, 0.66f}) d = U(d, ring(p, {x, 0}, 0.2f, 0.065f));
+            return d;
+        }
+        case HudIcon::Stun: {  // five-pointed star with a halo arc
+            float d = circle(p, {0, 0.05f}, 0.16f);
+            for (int i = 0; i < 5; ++i) {
+                const float a = float(i) * 2 * mm::PI / 5;
+                const P tip = rot({0, -0.62f}, a), l = rot({-0.2f, 0}, a), r = rot({0.2f, 0}, a);
+                d = U(d, triangle(p, {tip.x, tip.y + 0.05f}, {l.x, l.y + 0.05f}, {r.x, r.y + 0.05f}));
+            }
+            return U(d, arc(p, {0, 0.05f}, 0.82f, 0.05f, 2 * mm::PI - 2.2f, 2 * mm::PI - 0.9f));
+        }
+        case HudIcon::Intercept:  // dash into a guarding wall: ">|"
+            return U(U(chevron(p, {0.2f, 0}, 0.48f, 0.12f, 1), segment(p, {-0.85f, 0}, {0.1f, 0}, 0.09f)), box(p, {0.62f, 0}, 0.1f, 0.68f, 0.04f));
+        case HudIcon::Regen: {  // a small cross inside a turning arrow
+            float d = U(box(p, {0, 0}, 0.1f, 0.32f, 0.04f), box(p, {0, 0}, 0.32f, 0.1f, 0.04f));
+            d = U(d, arc(p, {0, 0}, 0.66f, 0.08f, 0.5f, 2 * mm::PI - 0.3f));
+            const P c = rot({0, -0.66f}, 0.5f);
+            return U(d, triangle(p, {c.x - 0.24f, c.y - 0.14f}, {c.x + 0.12f, c.y - 0.3f}, {c.x + 0.08f, c.y + 0.2f}));
+        }
+        case HudIcon::Revive: {  // heart with a cross cut out
+            const float heart = smoothU(U(circle(p, {-0.3f, -0.22f}, 0.36f), circle(p, {0.3f, -0.22f}, 0.36f)),
+                                        triangle(p, {-0.64f, -0.08f}, {0.64f, -0.08f}, {0, 0.78f}), 0.05f);
+            return S(heart, U(box(p, {0, -0.04f}, 0.07f, 0.26f), box(p, {0, -0.04f}, 0.26f, 0.07f)));
+        }
+        case HudIcon::Consume:  // a droplet drawn into a closing ring
+            return U(smoothU(circle(p, {0, 0.16f}, 0.28f), triangle(p, {-0.24f, 0.02f}, {0.24f, 0.02f}, {0, -0.5f}), 0.04f),
+                     arc(p, {0, 0}, 0.74f, 0.08f, 0.4f, 2 * mm::PI - 0.4f));
+        case HudIcon::Execute: {  // three slashes
+            float d = 1;
+            for (const float o : {-0.42f, 0.0f, 0.42f}) d = U(d, segment(p, {-0.45f + o, 0.7f}, {0.45f + o, -0.7f}, 0.085f - std::abs(o) * 0.05f));
+            return d;
+        }
+        case HudIcon::Barrage: {  // three falling shells with trails
+            float d = 1;
+            for (const float x : {-0.55f, 0.0f, 0.55f}) {
+                const float y = x == 0.0f ? 0.35f : 0.05f;
+                d = U(d, circle(p, {x, y + 0.3f}, 0.17f));
+                d = U(d, segment(p, {x - 0.25f, y - 0.5f}, {x - 0.06f, y + 0.12f}, 0.05f));
+            }
+            return d;
+        }
+        case HudIcon::ThreatDrop:  // a smoke cloud over a falling arrow
+            return U(smoothU(smoothU(circle(p, {-0.35f, -0.25f}, 0.3f), circle(p, {0.1f, -0.42f}, 0.36f), 0.12f),
+                             U(circle(p, {0.45f, -0.2f}, 0.26f), box(p, {0, -0.12f}, 0.6f, 0.14f, 0.1f)), 0.12f),
+                     U(segment(p, {0, 0.18f}, {0, 0.6f}, 0.08f), triangle(p, {-0.28f, 0.52f}, {0.28f, 0.52f}, {0, 0.9f})));
         case HudIcon::Dodge: {  // swift: chevron with speed lines
             float d = chevron(p, {0.65f, 0}, 0.5f, 0.13f, 1);
             for (const float y : {-0.32f, 0.0f, 0.32f}) d = U(d, segment(p, {-0.8f + std::abs(y), y}, {0.05f, y}, 0.065f));
@@ -146,7 +194,8 @@ float iconSdf(HudIcon icon, P p) {
 
 }  // namespace
 
-static_assert(int(SkillEffect::BackJump) == int(HudIcon::BackJump), "HudIcon starts with the SkillEffect order");
+static_assert(int(SkillEffect::BackJump) == int(HudIcon::BackJump) && int(SkillEffect::ThreatDrop) == int(HudIcon::ThreatDrop),
+              "HudIcon starts with the SkillEffect order");
 HudIcon iconFor(SkillEffect e) { return HudIcon(int(e)); }
 
 IconAtlas bakeHudIcons(int cell) {

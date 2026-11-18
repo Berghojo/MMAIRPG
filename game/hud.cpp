@@ -164,13 +164,13 @@ void Game::drawHud(int w, int h) {
     batch_->end();
 }
 
-// ---- bottom centre: name, health, Energie pips, skill bar (basic attack, four skills, dodge)
+// ---- bottom centre: name, health, Energie pips, skill bar (basic attack, keys 1-4 and 5-8 as two groups, dodge)
 void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const Actor& p = sim_->player();
     const ClassDef& pc = classDef(p.cls);
-    const float slot = 60 * u, small = 46 * u, gap = 8 * u, side = 18 * u;
-    const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + side + small;
+    const float slot = 54 * u, small = 44 * u, gap = 6 * u, side = 18 * u, groupGap = 18 * u;
+    const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + groupGap + side + small;
     const float cx = float(w) / 2, x0 = cx - total / 2;
     const float slotY = float(h) - slot - 40 * u;
     const float energyY = slotY - 16 * u, hpY = energyY - 7 * u - 18 * u;
@@ -221,7 +221,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         const SkillDef& sk = pc.skills[size_t(s)];
         char key[2] = {char('1' + s), 0};
         drawSlot(x, slot, iconFor(sk.effect), tint, p.cooldown[size_t(s)], sk.cooldown, key, skillDenied_[size_t(s)], skillReadyFlash_[size_t(s)], -1);
-        x += slot + gap;
+        x += slot + gap + (s == SKILL_SLOTS / 2 - 1 ? groupGap : 0.0f);
     }
     x += side - gap;
     drawSlot(x, small, HudIcon::Dodge, hud::ENERGY, 0, 0, "V", dodgeDenied_, 0, int(p.energy / DODGE_ENERGY));
@@ -430,7 +430,7 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     if (!partyPanel_) return;
     // ---- group panel
     const float pw = std::min(640 * u, float(w) * 0.9f), pad = 22 * u;
-    const float rowH = 34 * u, kitH = 40 * u;
+    const float rowH = 32 * u, kitH = 36 * u;
     const float ph = pad + 50 * u + PARTY_SIZE * rowH + 24 * u + SKILL_SLOTS * kitH + 50 * u;
     const float px = float(w) / 2 - pw / 2, py = std::max(20 * u, float(h) * 0.5f - ph / 2);
     K.panel(px, py, pw, ph, hud::GOLD);
@@ -461,12 +461,12 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     yy += 22 * u;
     for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
         const SkillDef& sk = pc.skills[size_t(k)];
-        const float ic = 30 * u;
+        const float ic = 28 * u;
         K.b.shape(px + pad, yy, ic, ic, ShapeStyle{packColor(26, 27, 33, 240), packColor(150, 120, 78, 200), 6 * u, std::max(1.0f, u)});
         K.icon(iconFor(sk.effect), px + pad + ic / 2, yy + ic / 2, ic * 0.66f, hud::mix(hud::roleColor(int(pc.role)), hud::TEXT, 0.5f));
         K.text(fmt("%d  %s", k + 1, sk.name), px + pad + ic + 12 * u, yy + 1 * u, K.label(13, hud::TEXT));
         K.text(fmt("%g s", double(sk.cooldown)), px + pw - pad, yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
-        K.text(sk.hint, px + pad + ic + 12 * u, yy + 19 * u, K.font.fit(sk.hint, K.body(13, hud::DIM), pw - 2 * pad - ic - 12 * u, 9 * u));
+        K.text(sk.hint, px + pad + ic + 12 * u, yy + 17 * u, K.font.fit(sk.hint, K.body(13, hud::DIM), pw - 2 * pad - ic - 12 * u, 9 * u));
         yy += kitH;
     }
     // footer: key caps

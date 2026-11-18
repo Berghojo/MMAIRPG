@@ -12,6 +12,7 @@ namespace game {
 enum class HudIcon : uint8_t {
     // SkillEffect order first (iconFor relies on it)
     Taunt, Guard, Charge, Vent, Heal, HealArea, Shot, Leap, Spin, Bleed, Empower, Grenade, BackJump,
+    Pull, Stun, Intercept, Regen, Revive, Consume, Execute, Barrage, ThreatDrop,
     Dodge, Attack, Skull, Count
 };
 inline constexpr int HUD_ICONS = int(HudIcon::Count);

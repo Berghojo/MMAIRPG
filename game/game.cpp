@@ -35,6 +35,7 @@ constexpr int SHOWCASE_ID = -100;
 // ---- MENU: the controls table (game/ui/controls.*) uses GLFW's key codes without including GLFW
 static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
 static_assert(key::NUM_1 == GLFW_KEY_1 && key::NUM_2 == GLFW_KEY_2 && key::NUM_3 == GLFW_KEY_3 && key::NUM_4 == GLFW_KEY_4);
+static_assert(key::NUM_5 == GLFW_KEY_5 && key::NUM_6 == GLFW_KEY_6 && key::NUM_7 == GLFW_KEY_7 && key::NUM_8 == GLFW_KEY_8);
 static_assert(key::A == GLFW_KEY_A && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
 static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
 static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
@@ -310,7 +311,7 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
                probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN, SKIN_NORMAL, CITY, HAIR, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, CITY, HAIR_STRANDS, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
@@ -318,10 +319,10 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
-    found[SKIN] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN], errors[SKIN]);
+    found[SKIN_DETAIL] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN_DETAIL], errors[SKIN_DETAIL]);
     found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
-    found[HAIR] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR], errors[HAIR]);
+    found[HAIR_STRANDS] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR_STRANDS], errors[HAIR_STRANDS]);
     if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
 
     std::vector<texbudget::SetInfo> infos;
@@ -350,15 +351,15 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", errors[CHARACTER].c_str());
         out.characters = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
     }
-    if (!(found[SKIN] && openTextureArray(*streamer_, sets[SKIN], skip[SKIN], priority[SKIN], out.skin, out.skinLayers, errors[SKIN])))
-        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN].c_str()), out.skinLayers = 0;
+    if (!(found[SKIN_DETAIL] && openTextureArray(*streamer_, sets[SKIN_DETAIL], skip[SKIN_DETAIL], priority[SKIN_DETAIL], out.skin, out.skinLayers, errors[SKIN_DETAIL])))
+        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN_DETAIL].c_str()), out.skinLayers = 0;
     if (!(found[SKIN_NORMAL] && openTextureArray(*streamer_, sets[SKIN_NORMAL], skip[SKIN_NORMAL], priority[SKIN_NORMAL], out.skinNormal,
                                                  out.skinNormalLayers, errors[SKIN_NORMAL])))
         std::printf("Hinweis: kein Hautrelief (%s)\n", errors[SKIN_NORMAL].c_str()), out.skinNormalLayers = 0;
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
-    if (!(found[HAIR] && openTextureArray(*streamer_, sets[HAIR], skip[HAIR], priority[HAIR], out.hair, out.hairLayers, errors[HAIR])))
-        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR].c_str()), out.hairLayers = 0;
+    if (!(found[HAIR_STRANDS] && openTextureArray(*streamer_, sets[HAIR_STRANDS], skip[HAIR_STRANDS], priority[HAIR_STRANDS], out.hair, out.hairLayers, errors[HAIR_STRANDS])))
+        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR_STRANDS].c_str()), out.hairLayers = 0;
 
     const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt", "Haare"};
     for (int i = 0; i < SETS; ++i)
@@ -525,13 +526,15 @@ void Game::updateAudio(float dt) {
             case CombatEvent::Shot:  // basic rifle shot (every 0.42 s): its own light report, kept below the skill shot
                 play(Sfx::RifleShot, e.where, e.attacker == playerId ? 0.6f : 0.4f, 1.0f, 45, 1);
                 break;
+            case CombatEvent::Interrupt: play(Sfx::ShieldBash, e.where, 1.0f, 1.25f, 45, 4); break;  // a wind-up snapped shut
+            case CombatEvent::Blast: play(Sfx::GrenadeBlast, e.where, 0.5f, 1.25f, 50, 2); break;   // one mortar shell
         }
     }
     // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks
     telegraphWatch_.update(
         sim_->telegraphs(),
         [&](const Telegraph& t) -> uint32_t {
-            if (t.from != Faction::Player || t.heal) return 0;
+            if (t.from != Faction::Player || t.heal || t.tick > 0) return 0;  // the barrage's shells are Blast events
             PlayParams p;
             p.loop = true;
             p.gain = 0.55f;
@@ -541,7 +544,7 @@ void Game::updateAudio(float dt) {
         },
         [&](const TelegraphWatch::Item& it) {
             mixer_.stop(it.voice);
-            if (it.heal) return;
+            if (it.heal || it.ticking) return;
             const Vec3 at{it.center.x, sim_->ground().height(it.center.x, it.center.y) + 0.5f, it.center.y};
             if (it.from == Faction::Player) play(Sfx::GrenadeBlast, at, 1.1f, 1.0f, 60, 5);
             else if (it.shape != Telegraph::Cone) play(Sfx::SkVent, at, 0.9f, 0.8f, 50, 5);  // cones end in the brute's swing
@@ -955,7 +958,33 @@ void Game::spawnEffects() {
                         break;
                     }
                     case SkillEffect::Heal:
-                    case SkillEffect::HealArea: burst(at, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f); break;
+                    case SkillEffect::HealArea:
+                    case SkillEffect::Regen:
+                        if (sk.radius > 0)  // Lazarettglocke: a golden ring rolls out over the group
+                            for (int i = 0; i < 36; ++i) {
+                                const float ang = float(i) / 36.0f * 2 * PI;
+                                sparks_.push_back({a->anim.pos + Vec3{0, 0.3f, 0}, Vec3{std::cos(ang), 0.05f, std::sin(ang)} * sk.radius * 0.9f, 1.0f, 0,
+                                                   0.05f, {1.0f, 0.85f, 0.4f}, true, -0.4f});
+                            }
+                        burst(at, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f);
+                        break;
+                    case SkillEffect::Revive: burst(at, 26, {1.0f, 0.9f, 0.55f}, true, 1.2f, 0.05f, -1.4f, 2.5f); break;  // the lantern's light
+                    case SkillEffect::Stun:
+                        if (sk.radius > 0) burst(at + Vec3{0, 0.5f, 0}, 40, {1.0f, 0.92f, 0.6f}, true, sk.radius * 1.2f, 0.06f, 0.0f);  // Blendlaterne flash
+                        else burst(at, 10, {1.0f, 0.75f, 0.35f}, true, 2.5f, 0.04f, 6.0f);  // sparks off the slam
+                        break;
+                    case SkillEffect::Pull:
+                    case SkillEffect::Intercept: burst(at, 12, {0.6f, 0.58f, 0.55f}, false, 1.6f, 0.16f, -0.2f); break;  // steam off the chain / the run
+                    case SkillEffect::Consume:
+                    case SkillEffect::Execute: burst(at, 14, {0.75f, 0.06f, 0.04f}, false, 2.4f, 0.05f, 6.0f); break;  // blood
+                    case SkillEffect::Barrage: burst(at + Vec3{0, 0.4f, 0}, 8, {0.7f, 0.7f, 0.68f}, false, 1.2f, 0.25f, -0.6f); break;  // mortar puff
+                    case SkillEffect::ThreatDrop:  // the smoke pot: a thick grey cloud around the shooter
+                        for (int i = 0; i < 40; ++i) {
+                            const float ang = float(i) * 2.4f;
+                            sparks_.push_back({a->anim.pos + Vec3{0, 0.4f, 0}, Vec3{std::cos(ang), float(fx_.range(0.1, 0.5)), std::sin(ang)} * sk.radius,
+                                               float(fx_.range(1.2, 2.2)), 0, 0.45f, {0.42f, 0.42f, 0.44f}, false, -0.2f});
+                        }
+                        break;
                     default: burst(a->anim.pos + Vec3{0, 0.3f, 0}, 10, {0.6f, 0.58f, 0.55f}, false, 1.2f, 0.18f, -0.2f); break;  // dust
                 }
                 if (a->id == playerId || a->bot)  // the skill's name over the caster, small
@@ -963,6 +992,15 @@ void Game::spawnEffects() {
                                       FloatText::SkillName, 0});
                 break;
             }
+            case CombatEvent::Interrupt:  // a wind-up snapped shut: says so over the enemy
+                burst(e.where, 14, {1.0f, 0.85f, 0.3f}, true, 2.2f, 0.04f, 4.0f);
+                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, "Unterbrochen", packColor(255, 210, 90), 0, FloatText::Big, 0});
+                break;
+            case CombatEvent::Blast:  // one barrage shell: fire, sparks and a puff of dirt
+                burst(e.where + Vec3{0, 0.3f, 0}, 12, {1.0f, 0.55f, 0.2f}, true, 3.0f, 0.06f, 5.0f, 1.6f);
+                burst(e.where + Vec3{0, 0.2f, 0}, 6, {0.3f, 0.27f, 0.24f}, false, 1.4f, 0.3f, -0.5f, 1.4f);
+                shake_ = std::min(1.0f, shake_ + 0.15f);
+                break;
             default: break;  // swings, telegraph starts
         }
     }

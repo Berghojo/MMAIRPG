@@ -73,7 +73,7 @@ Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten links/rechts) · Mausrad Zoom ·
-LMB (oder J) Grundangriff der Klasse · 1–4 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
+LMB (oder J) Grundangriff der Klasse · 1–8 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD ·
 F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
@@ -231,9 +231,11 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 ## Klassen und Gruppe
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
-Jede Klasse hat vier Fähigkeiten auf **1–4**, alle sofort oder im Laufen wirkbar. Sie kosten nichts: einzig die
-**Abklingzeit** begrenzt sie (Fueller 0,8–6 s, grosse Faehigkeiten wie Ueberdruck, Druckgranate, Spott und Heilungen
-12–45 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
+Jede Klasse hat acht Fähigkeiten auf **1–8**: 1–4 das Grundgeruest der Rolle, 5–8 Kontrolle, Gruppenspiel und
+Belohnungen (Konzept, Klassenfantasie und Bot-Prioritaeten: [docs/class_concepts.md](docs/class_concepts.md)). Alle
+sind sofort oder im Laufen wirkbar (hoechstens 0,5 s; nur Fernrohrschuss und Riechsalz halten die Figur kurz fest).
+Sie kosten nichts: einzig die **Abklingzeit** begrenzt sie (Fueller 0,8–9 s, Kontrolle und Spitzen 12–30 s, grosse
+Gruppen-Faehigkeiten wie Dampfwand, Notventil und Riechsalz 40–60 s). Die Leiste zeigt die Restzeit als Blende mit Sekunden, eine zu fruehe Taste blinkt rot, eine wieder bereite
 Faehigkeit blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
 Heilungen auf den schwächsten Verbündeten).
 
@@ -271,6 +273,17 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 | Feldscher | Heiler | Heiltinktur (schwächster Verbündeter) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
 | Klinge | Nahkampf | Hakensprung (zum Gegner) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
 | Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion) | Rückstoß (Sprung zurück) |
+
+| Klasse | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|
+| Bollwerk | Schleppanker (zieht einen Gegner bis 14 m heran) | Schottschlag (unterbricht, 1,5 s betäubt) | Dampfwand (Gruppe bis 10 m −25 % Schaden, 6 s) | Eiserner Beistand (Sprung zum bedrängten Verbündeten, 45 Schild, Spott ringsum) |
+| Feldscher | Wundsalbe (9 Heilung je s, 8 s) | Lazarettglocke (Gruppe bis 14 m +30) | Blendlaterne (Gegner bis 6 m 2 s betäubt, unterbrochen) | Riechsalz (gefallenen Verbündeten mit 40 % aufrichten) |
+| Klinge | Beilwurf (15 m, verlangsamt 4 s um 50 %) | Knaufschlag (unterbricht, 1 s betäubt) | Aderlass (Rest der Blutung sofort ×1,5, heilt die Hälfte) | Schlachterhieb (×2,5 unter 35 % Leben) |
+| Schütze | Fernrohrschuss (0,5 s zielen, 62 Schaden, 32 m) | Prellschuss (4 m zurück, unterbricht, 1 s betäubt) | Sperrfeuer (Mörserkreis 4 m, 16/s für 4 s) | Nebeltopf (halbiert die eigene Bedrohung) |
+
+- **Kontrolle:** Betäubung unterbricht eine Ausholbewegung (der Telegraph verschwindet, „UNTERBROCHEN“).
+  Die Druckmeisterin ist gegen jede Kontrolle immun; Kesselkolosse lassen sich unterbrechen und betäuben,
+  aber nicht ziehen oder stoßen.
 
 - **Bedrohung:** jeder Gegner führt eine Bedrohungstabelle (Schaden × Klassenfaktor, Heilung zieht auch);
   er greift den Spitzenreiter an und wechselt erst bei 10 % mehr; Spott erzwingt das Ziel für einige Sekunden.

@@ -1,4 +1,5 @@
 #include <memory>
+#include <set>
 #include "engine/core/jobs.hpp"
 #include "engine/net/interpolation.hpp"
 #include "game/content/appearance.hpp"
@@ -1164,7 +1165,7 @@ game::Actor* botOf(game::WorldSim& sim, game::ClassId c) {
 }
 }  // namespace
 
-TEST("Klassen: vier Klassen mit je vier Faehigkeiten, Rollen und gueltigen Werten") {
+TEST("Klassen: vier Klassen mit je acht Faehigkeiten, Rollen und gueltigen Werten") {
     using game::ClassId;
     CHECK(game::classDef(ClassId::Bollwerk).role == game::PartyRole::Tank);
     CHECK(game::classDef(ClassId::Feldscher).role == game::PartyRole::Healer);
@@ -1173,10 +1174,16 @@ TEST("Klassen: vier Klassen mit je vier Faehigkeiten, Rollen und gueltigen Werte
     for (int c = 0; c < int(ClassId::Count); ++c) {
         const game::ClassDef& d = game::classDef(ClassId(c));
         CHECK(d.maxHp > 0 && d.damage > 0 && d.threat >= 1);
-        for (const game::SkillDef& s : d.skills) {
+        CHECK_EQ(int(d.skills.size()), game::SKILL_SLOTS);
+        CHECK_EQ(game::SKILL_SLOTS, 8);
+        for (size_t i = 0; i < d.skills.size(); ++i) {
+            const game::SkillDef& s = d.skills[i];
             CHECK(std::string(s.name).size() > 2);
+            CHECK(std::string(s.hint).size() > 10 && std::string(s.hint).size() <= 52);  // fits the group panel
             CHECK(s.cooldown > 0 && s.cooldown <= 60);
             CHECK(s.castTime <= 0.5f);  // fluid combat: nothing longer than half a second
+            CHECK(!s.roots || s.castTime > 0);
+            for (size_t j = 0; j < i; ++j) CHECK(std::string(d.skills[j].name) != s.name);
         }
     }
     CHECK(game::classDef(ClassId::Bollwerk).threat > 2 * game::classDef(ClassId::Klinge).threat);
@@ -1364,6 +1371,7 @@ TEST("Bedrohung: der Bollwerk-Bot zieht Gegner per Spott vom Spieler ab") {
     bool taunted = false;
     for (int i = 0; i < 60 * 6 && !taunted; ++i) {
         f.sim->player().hp = f.sim->player().maxHp;
+        if (game::Actor* keep = f.sim->find(eid)) keep->hp = keep->maxHp;  // the damage bots' burst must not end the test early
         f.step(1.0f / 60.0f);
         e = f.sim->find(eid);
         taunted = e && e->fx.tauntTime > 0;
@@ -1414,6 +1422,7 @@ TEST("Dungeon-Simulation: Gruppe aus Spieler und vier Bots raeumt die erste Meut
     int alive = 0;
     float time = 0;
     bool engaged = false;
+    std::set<int> secondRow;  // class * 8 + slot of every skill from slots 5-8 that was used
     for (int i = 0; i < 60 * 120; ++i) {
         // the player walks to the first pack, then fights like a bot would (same brain, same intents)
         game::Actor& p = f.sim->player();
@@ -1426,6 +1435,9 @@ TEST("Dungeon-Simulation: Gruppe aus Spieler und vier Bots raeumt die erste Meut
         }
         f.sim->update(1.0f / 60.0f, in);
         time += 1.0f / 60.0f;
+        for (const game::CombatEvent& ev : f.sim->events())
+            if (ev.type == game::CombatEvent::Skill && ev.skill >= 4)
+                if (const game::Actor* by = f.sim->find(ev.attacker)) secondRow.insert(int(by->cls) * game::SKILL_SLOTS + ev.skill);
         alive = 0;
         for (const game::Actor& a : f.sim->actors()) {
             if (a.faction != game::Faction::Hostile || a.pack != 0) continue;
@@ -1437,6 +1449,7 @@ TEST("Dungeon-Simulation: Gruppe aus Spieler und vier Bots raeumt die erste Meut
     CHECK(engaged);
     CHECK_EQ(alive, 0);
     CHECK(time < 90.0f);
+    CHECK(secondRow.size() >= 3);  // the bots fight with the new abilities too, not only slots 1-4
     CHECK(f.sim->run().wipeTimer < 0);
     CHECK_EQ(f.sim->run().deaths, 0);
 }
@@ -2834,4 +2847,330 @@ TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
     CHECK(sabre >= 3);
     CHECK(cleaver >= 3);
     CHECK(staff >= 1);
+}
+
+// ---------------------------------------------------------------------------- class skills, slots 5-8
+
+namespace {
+Vec2 flat(Vec3 p) { return {p.x, p.z}; }
+
+/** Open world: a player of class `c` with four bots (spread around them) and nobody hostile. */
+struct PartyFixture {
+    SimFixture f;
+    explicit PartyFixture(game::ClassId c) {
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), c);
+        f.sim->fillParty();
+        f.sim->update(1.0f / 60, {});
+    }
+    game::Actor& p() { return f.sim->player(); }
+    std::vector<int> bots() {
+        std::vector<int> ids;
+        for (const game::Actor& a : f.sim->actors())
+            if (a.bot) ids.push_back(a.id);
+        return ids;
+    }
+    void step(float seconds) {
+        for (int i = 0; i < int(seconds * 60); ++i) {
+            p().regenDelay = 100;  // only skills heal
+            f.sim->update(1.0f / 60, {});
+        }
+    }
+};
+}  // namespace
+
+TEST("Faehigkeiten 5-8: Schottschlag unterbricht den Kesselkoloss, der Boss bleibt unbeeindruckt") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    for (game::Actor& a : f.sim->actors())
+        if (a.bot) a.hp = 0, a.anim.action = game::Action::Death;  // no tank bot that interrupts first
+    game::Actor& p0 = f.sim->player();
+    int bruteId = 0;
+    for (const game::Actor& a : f.sim->actors())
+        if (a.faction == game::Faction::Hostile && a.kind == game::EnemyKind::Brute && !bruteId) bruteId = a.id;
+    CHECK(bruteId != 0);
+    if (!bruteId) return;
+    // the hero (Klinge: Knaufschlag in slot 6) stands at the brute and gets its cone slam
+    game::Actor* b = f.sim->find(bruteId);
+    p0.anim.pos = b->anim.pos + Vec3{0, 0, 2.2f};
+    b->threat.add(p0.id, 50);
+    b->engaged = true;
+    b->abilityTimer = 0;
+    bool winding = false;
+    for (int i = 0; i < 120 && !winding; ++i) {
+        f.sim->player().hp = f.sim->player().maxHp;
+        f.step(1.0f / 60.0f);
+        b = f.sim->find(bruteId);
+        winding = b && b->casting > 0;
+    }
+    CHECK(winding);
+    if (!winding) return;
+    auto telegraphOf = [&](int owner) {
+        for (const game::Telegraph& t : f.sim->telegraphs())
+            if (t.owner == owner) return true;
+        return false;
+    };
+    CHECK(telegraphOf(bruteId));
+    game::Actor& p = f.sim->player();
+    p.anim.pos = b->anim.pos + Vec3{0, 0, 2.0f};
+    f.sim->events().clear();
+    CHECK(f.sim->useSkill(p, 5, bruteId));  // Knaufschlag
+    b = f.sim->find(bruteId);
+    CHECK_NEAR(b->casting, 0.0f, 1e-6f);
+    CHECK(!telegraphOf(bruteId));  // the slam never lands
+    CHECK(b->fx.stunTime > 0.9f);
+    bool interrupt = false;
+    for (const game::CombatEvent& ev : f.sim->events()) interrupt = interrupt || (ev.type == game::CombatEvent::Interrupt && ev.target == bruteId);
+    CHECK(interrupt);
+    // the Druckmeisterin's wind-ups are something to dodge, not to switch off
+    game::Actor* boss = f.boss();
+    CHECK(boss != nullptr);
+    if (!boss) return;
+    const int bossId = boss->id;
+    p.cooldown = {};
+    p.anim.pos = boss->anim.pos + Vec3{0, 0, 2.0f};
+    boss->casting = 1.0f;
+    CHECK(f.sim->useSkill(p, 5, bossId));
+    boss = f.sim->find(bossId);
+    CHECK_NEAR(boss->casting, 1.0f, 1e-6f);
+    CHECK_NEAR(boss->fx.stunTime, 0.0f, 1e-6f);
+    CHECK(boss->hp < boss->maxHp);  // the blow itself still lands
+}
+
+TEST("Faehigkeiten 5-8: Schleppanker zieht kleine Gegner heran, Kesselkolosse nicht") {
+    AttackFixture a(game::ClassId::Bollwerk, 10.0f);
+    game::Actor* e = a.e();
+    CHECK(e != nullptr);
+    if (!e) return;
+    CHECK(a.f.sim->useSkill(a.p(), 4, a.enemy));  // Schleppanker
+    e = a.e();
+    CHECK(e->hp < e->maxHp);
+    CHECK(e->dashTime > 0);  // the chain hauls it in ...
+    const Vec2 toHero = flat(a.p().anim.pos) - flat(e->anim.pos);
+    CHECK(dot(e->dashDir, toHero) > 0);  // ... towards the tank
+    for (int i = 0; i < 40; ++i) a.f.sim->update(1.0f / 60, {});
+    e = a.e();
+    CHECK(length(flat(a.p().anim.pos) - flat(e->anim.pos)) < 4.0f);
+    // a Kesselkoloss is too heavy: the hook bites, the chain does not move it
+    a.place(10.0f);
+    e = a.e();
+    e->kind = game::EnemyKind::Brute;
+    e->dashTime = 0;
+    a.p().cooldown = {};
+    CHECK(a.f.sim->useSkill(a.p(), 4, a.enemy));
+    CHECK_NEAR(a.e()->dashTime, 0.0f, 1e-6f);
+}
+
+TEST("Faehigkeiten 5-8: Beilwurf verlangsamt, Prellschuss stoesst zurueck und betaeubt") {
+    {
+        AttackFixture a(game::ClassId::Klinge, 8.0f);
+        CHECK(a.f.sim->useSkill(a.p(), 4, a.enemy));  // Beilwurf: a projectile
+        CHECK(!a.f.sim->projectiles().empty());
+        bool hit = false;
+        for (int i = 0; i < 60 && !hit; ++i) {
+            a.f.sim->update(1.0f / 60, {});
+            hit = a.e()->fx.slowTime > 0;
+        }
+        CHECK(hit);
+        CHECK_NEAR(a.e()->fx.slow, 0.5f, 1e-6f);
+        CHECK(a.e()->fx.slowTime > 3.5f);
+        CHECK_NEAR(a.e()->fx.stunTime, 0.0f, 1e-6f);
+    }
+    {
+        AttackFixture a(game::ClassId::Schuetze, 8.0f);
+        CHECK(a.f.sim->useSkill(a.p(), 5, a.enemy));  // Prellschuss
+        bool hit = false;
+        for (int i = 0; i < 60 && !hit; ++i) {
+            a.f.sim->update(1.0f / 60, {});
+            hit = a.e()->fx.stunTime > 0;
+        }
+        CHECK(hit);
+        game::Actor* e = a.e();
+        CHECK(e->fx.stunTime > 0.8f);
+        CHECK(e->dashTime > 0);  // thrown back ...
+        CHECK(dot(e->dashDir, flat(e->anim.pos) - flat(a.p().anim.pos)) > 0);  // ... away from the shooter
+    }
+}
+
+TEST("Faehigkeiten 5-8: Aderlass loest die Blutung sofort aus und heilt, Schlachterhieb trifft Schwache haerter") {
+    AttackFixture a(game::ClassId::Klinge, 2.0f);
+    game::Actor& p = a.p();
+    // without a bleed: only the cut itself
+    float hp0 = a.e()->hp;
+    CHECK(a.f.sim->useSkill(p, 6, a.enemy));  // Aderlass
+    const float plain = hp0 - a.e()->hp;
+    CHECK(plain > 0);
+    // with 4 s of a 7/s bleed left: x1.5 of the rest on top, the bleed is used up, half of it heals the Klinge
+    p.cooldown = {};
+    p.anim.action = game::Action::None;
+    a.e()->fx.bleed = 7, a.e()->fx.bleedTime = 4, a.e()->fx.bleedBy = p.id, a.e()->fx.bleedTick = 1;
+    p.hp = 1;
+    hp0 = a.e()->hp;
+    CHECK(a.f.sim->useSkill(p, 6, a.enemy));
+    const float bled = hp0 - a.e()->hp;
+    CHECK_NEAR(bled - plain, 7 * 4 * 1.5f, 1e-2f);  // the bleed already carries its multiplier
+    CHECK_NEAR(a.e()->fx.bleedTime, 0.0f, 1e-6f);
+    CHECK_NEAR(p.hp, std::min(p.maxHp, 1 + bled * 0.5f), 1e-3f);
+    // Schlachterhieb: x2.5 below 35 % health
+    p.cooldown = {};
+    p.anim.action = game::Action::None;
+    hp0 = a.e()->hp = a.e()->maxHp;
+    CHECK(a.f.sim->useSkill(p, 7, a.enemy));
+    const float high = hp0 - a.e()->hp;
+    p.cooldown = {};
+    p.anim.action = game::Action::None;
+    hp0 = a.e()->hp = a.e()->maxHp * 0.3f;
+    CHECK(a.f.sim->useSkill(p, 7, a.enemy));
+    const float low = hp0 - a.e()->hp;
+    CHECK(high > 0);
+    CHECK_NEAR(low / high, 2.5f, 1e-3f);
+}
+
+TEST("Faehigkeiten 5-8: Wundsalbe heilt 9 je Sekunde ueber 8 s, unabhaengig von der Bildrate") {
+    for (const float dt : {1.0f / 60, 1.0f / 144, 1.0f / 25}) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Feldscher);
+        game::Actor& p = f.sim->player();
+        p.hp = 20;
+        CHECK(f.sim->useSkill(p, 4, 0));  // alone: the salve goes on herself
+        for (int i = 0; i < int(10.0f / dt); ++i) {
+            p.regenDelay = 100;
+            f.sim->update(dt, {});
+        }
+        CHECK_NEAR(p.hp, 20.0f + 9 * 8, 1e-3f);
+    }
+}
+
+TEST("Faehigkeiten 5-8: Dampfwand und Lazarettglocke erreichen nahe Verbuendete, ferne nicht") {
+    {
+        PartyFixture t(game::ClassId::Bollwerk);
+        const std::vector<int> ids = t.bots();
+        CHECK(ids.size() >= 2);
+        if (ids.size() < 2) return;
+        game::Actor& near = *t.f.sim->find(ids[0]);
+        game::Actor& far = *t.f.sim->find(ids[1]);
+        near.anim.pos = t.p().anim.pos + Vec3{4, 0, 0};
+        far.anim.pos = t.p().anim.pos + Vec3{20, 0, 0};
+        CHECK(t.f.sim->useSkill(t.p(), 6, 0));  // Dampfwand
+        CHECK_NEAR(near.fx.guard, 0.25f, 1e-6f);
+        CHECK(near.fx.guardTime > 5.9f);
+        CHECK(t.p().fx.guardTime > 5.9f);
+        CHECK_NEAR(far.fx.guardTime, 0.0f, 1e-6f);
+        // the stronger Dampfschild inside the wall keeps its 50 %
+        t.p().cooldown = {};
+        t.p().anim.action = game::Action::None;
+        CHECK(t.f.sim->useSkill(t.p(), 1, 0));
+        CHECK_NEAR(t.p().fx.guard, 0.5f, 1e-6f);
+    }
+    {
+        PartyFixture t(game::ClassId::Feldscher);
+        const std::vector<int> ids = t.bots();
+        CHECK(ids.size() >= 2);
+        if (ids.size() < 2) return;
+        game::Actor& near = *t.f.sim->find(ids[0]);
+        game::Actor& far = *t.f.sim->find(ids[1]);
+        near.anim.pos = t.p().anim.pos + Vec3{8, 0, 0};
+        far.anim.pos = t.p().anim.pos + Vec3{0, 0, 25};
+        near.hp = near.maxHp * 0.5f, far.hp = far.maxHp * 0.5f, t.p().hp = t.p().maxHp * 0.5f;
+        const float near0 = near.hp, far0 = far.hp, self0 = t.p().hp;
+        CHECK(t.f.sim->useSkill(t.p(), 5, 0));  // Lazarettglocke
+        CHECK_NEAR(near.hp - near0, 30.0f, 1e-3f);
+        CHECK_NEAR(t.p().hp - self0, 30.0f, 1e-3f);
+        CHECK_NEAR(far.hp, far0, 1e-6f);
+    }
+}
+
+TEST("Faehigkeiten 5-8: Riechsalz holt einen gefallenen Verbuendeten mit 40 % zurueck") {
+    PartyFixture t(game::ClassId::Feldscher);
+    CHECK(!t.f.sim->useSkill(t.p(), 7, 0));  // nobody down: refused, the cooldown is kept
+    CHECK_NEAR(t.p().cooldown[7], 0.0f, 1e-6f);
+    const std::vector<int> ids = t.bots();
+    CHECK(!ids.empty());
+    if (ids.empty()) return;
+    game::Actor* fallen = t.f.sim->find(ids[0]);
+    fallen->hp = 0;
+    fallen->anim.action = game::Action::Death;
+    fallen->anim.pos = t.p().anim.pos + Vec3{3, 0, 0};
+    CHECK(t.f.sim->useSkill(t.p(), 7, 0));
+    CHECK_EQ(t.p().castSkill, 7);  // half a second on her knees
+    CHECK(!t.f.sim->find(ids[0])->alive());
+    t.step(0.6f);
+    fallen = t.f.sim->find(ids[0]);
+    CHECK(fallen->alive());
+    CHECK_NEAR(fallen->hp, fallen->maxHp * 0.4f, 1e-3f);
+    CHECK(fallen->anim.action != game::Action::Death);
+    CHECK(t.p().cooldown[7] > 50.0f);
+}
+
+TEST("Faehigkeiten 5-8: Eiserner Beistand springt zum bedraengten Verbuendeten, schuetzt ihn und spottet") {
+    PartyFixture t(game::ClassId::Bollwerk);
+    t.f.sim->enemyGroupsTarget = 1;
+    t.f.sim->update(1.0f / 60, {});
+    t.f.sim->enemyGroupsTarget = 0;
+    int eid = 0;
+    for (const game::Actor& a : t.f.sim->actors())
+        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Brute && !eid) eid = a.id;
+    const std::vector<int> ids = t.bots();
+    CHECK(eid != 0 && !ids.empty());
+    if (!eid || ids.empty()) return;
+    const int allyId = ids[0];
+    const Vec3 at = t.p().anim.pos;
+    for (const int id : ids) t.f.sim->find(id)->anim.pos = at + Vec3{2, 0, 2};  // everyone else safe and healthy
+    game::Actor* ally = t.f.sim->find(allyId);
+    ally->anim.pos = at + Vec3{0, 0, -10};
+    ally->hp = ally->maxHp * 0.3f;
+    for (game::Actor& a : t.f.sim->actors())
+        if (a.faction == game::Faction::Hostile) a.anim.pos = at + Vec3{0, 0, a.id == eid ? -12.0f : 60.0f}, a.attackCooldown = 100;
+    t.p().anim.yaw = PI;
+    CHECK(t.f.sim->useSkill(t.p(), 7, 0));  // smart target: the ally in trouble, not the tank himself
+    CHECK(t.p().dashTime > 0);
+    CHECK_EQ(t.p().dashTarget, allyId);
+    for (int i = 0; i < 30; ++i) {
+        if (game::Actor* e = t.f.sim->find(eid)) e->attackCooldown = 100;
+        t.f.sim->update(1.0f / 60, {});
+    }
+    ally = t.f.sim->find(allyId);
+    CHECK(ally->fx.shield > 40.0f);
+    CHECK(ally->fx.shieldTime > 5.0f);
+    const game::Actor* e = t.f.sim->find(eid);
+    CHECK(e->fx.tauntTime > 2.0f);
+    CHECK_EQ(e->fx.tauntBy, t.p().id);
+    CHECK(length(flat(t.p().anim.pos) - flat(ally->anim.pos)) < 3.0f);
+}
+
+TEST("Faehigkeiten 5-8: Nebeltopf halbiert die Bedrohung und loest den Gegner vom Schuetzen") {
+    AttackFixture a(game::ClassId::Schuetze, 5.0f);
+    game::Actor* e = a.e();
+    e->threat.add(a.p().id, 100);
+    e->target = a.p().id;
+    CHECK(a.f.sim->useSkill(a.p(), 7, 0));  // Nebeltopf
+    e = a.e();
+    CHECK_NEAR(e->threat.of(a.p().id), 50.0f, 1e-3f);
+    CHECK_EQ(e->target, 0);
+}
+
+TEST("Faehigkeiten 5-8: Sperrfeuer trifft Gegner im Kreis jede halbe Sekunde, ausserhalb nicht") {
+    AttackFixture a(game::ClassId::Schuetze, 12.0f);
+    const int inId = a.enemy;
+    int outId = 0;
+    for (const game::Actor& x : a.f.sim->actors())
+        if (x.faction == game::Faction::Hostile && x.id != inId && !outId) outId = x.id;
+    const int heroId = a.p().id;
+    CHECK(a.f.sim->useSkill(a.p(), 6, inId));  // Sperrfeuer: castTime 0.2
+    float in = 0, out = 0;
+    int blasts = 0, ticks = 0;
+    for (int i = 0; i < 60 * 5; ++i) {
+        a.place(12.0f);  // the target stays in the circle (placed at the spot it was aimed at)
+        if (game::Actor* o = a.f.sim->find(outId)) o->anim.pos = a.e()->anim.pos + Vec3{9, 0, 0}, o->attackCooldown = 100;
+        a.f.sim->update(1.0f / 60, {});
+        for (const game::CombatEvent& ev : a.f.sim->events()) {
+            blasts += ev.type == game::CombatEvent::Blast;
+            if (ev.type != game::CombatEvent::Hit || ev.attacker != heroId) continue;
+            if (ev.target == inId) in += ev.damage, ++ticks;
+            if (ev.target == outId) out += ev.damage;
+        }
+    }
+    CHECK_EQ(blasts, 8);  // every half second for 4 s
+    CHECK_EQ(ticks, 8);
+    CHECK(in > 16.0f * 4 * 0.99f);  // 16 per second (times the class's damage)
+    CHECK_NEAR(out, 0.0f, 1e-6f);
 }

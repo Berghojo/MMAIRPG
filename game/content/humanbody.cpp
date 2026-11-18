@@ -1,6 +1,7 @@
 #include "game/content/humanbody.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -110,7 +111,8 @@ namespace {
 Asset loadAsset() {
     Asset a;
     Reader r(readFile(humanAssetDir() + "/makehuman.mhb"));
-    const auto magic = r.get<std::array<char, 4>>();  // one read: GCC 13 flags the byte loop (stringop-overflow)
+    // one 4-byte read: a byte loop into a char[4] trips GCC 13's -O3 stringop-overflow false positive
+    const auto magic = r.get<std::array<char, 4>>();
     if (!r.good() || std::memcmp(magic.data(), "MMHB", 4) != 0 || r.get<uint32_t>() != 1) return a;
     a.base.resize(r.get<uint32_t>());
     for (Vec3& v : a.base) v = {r.get<float>(), r.get<float>(), r.get<float>()};
