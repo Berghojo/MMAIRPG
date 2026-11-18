@@ -499,6 +499,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
+    m.vents = std::move(S.vents);
     m.skel = S.mh ? S.mh->skel : S.r.skel;
     for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());
     return m;

@@ -90,6 +90,19 @@ float animActionLength(const CharacterState& s);
 /** Seconds into the current attack step at which the animated strike lands (blade impact, shield contact,
  *  muzzle flash): always inside the step's active window. Negative when no attack is running. */
 float animStrikeTime(const CharacterState& s);
+/**
+ * Steam drive of the weapon in one hand (pure function of the state, like the pose): the client turns it into
+ * moving pistons, spinning gears, gauge needles and vented steam (game/content/weapons.hpp SteamMotion).
+ */
+struct SteamDrive {
+    float pressure = 0;   // 0..1: idles low, builds through the wind-up, released at the impact
+    float piston = 0;     // 0..1: slams out at the impact, drawn back in by the end of the action
+    float spin = 0;       // 0..1: fraction of the gears' turns per swing (0 and 1 are the same angle)
+    float sinceHit = -1;  // seconds since the impact of this swing (-1 before it / no swing)
+};
+SteamDrive weaponSteam(const CharacterState& s, bool offhand);
+/** Normalised death time at which the falling body slams into the ground: cue for dust, a thud and a shake. */
+constexpr float DEATH_IMPACT = 0.4f;
 /** Normalised dodge time of the push-off frame (the feet leave the ground): cue for a steam puff / dust VFX. */
 constexpr float DODGE_PUSH_OFF = 0.12f;
 /** Normalised [0,1] window in which an attack deals damage. */

@@ -1373,7 +1373,7 @@ const StowSocket WEAPON_STOW[size_t(Weapon::Count)] = {
     {},
     {StowReach::Hip, false, 1.0f, -0.03f, 0.035f, 0.07f, {PI - 0.6f, 0.15f, 0}},                    // sabre: left hip, blade back-down
     {StowReach::LowBack, false, -0.11f, 0.08f, 0.035f, 0, {0, PI / 2, 0.15f}},                        // cleaver: lower back, edge down
-    {StowReach::Back, true, -0.14f, -0.22f, 0.09f, 0, {-PI / 2, PI / 2, -0.6f}},                      // hammer: across the back, head up left, flat
+    {StowReach::Back, true, -0.14f, -0.22f, 0.14f, 0, {-PI / 2, PI / 2, -0.6f}},                      // hammer: across the back, head up left, flat
     {StowReach::Back, true, -0.12f, -0.4f, 0.05f, 0, {-PI / 2, PI, -0.45f}},                          // lantern staff: diagonal, lantern over the left shoulder
     {StowReach::Back, true, 0.1f, -0.3f, 0.08f, 0, {-PI / 2, PI, 0.5f}},                             // rifle: slung diagonally, muzzle over the right shoulder, scope clear of the back
 };
@@ -1426,20 +1426,31 @@ void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
     // hand-modelled weapons (weapons.cpp): one mesh per material slot, in the hand / forearm frame
-    auto attachModel = [&](int bone, const ModelParts& m) {
+    auto attachModel = [&](int bone, const ModelParts& m, uint8_t hand) {
+        const size_t first = S.rigid.size();
         for (int s = 0; s < SLOT_COUNT; ++s) {
             if (m[s].idx.empty()) continue;
             mm::hs::Soup lean = m[s];
             mm::hs::simplify(lean, 0.0004f);  // rigid parts have no LODs: drop what is flat anyway
             S.attach(bone, mm::hs::toMesh(lean, 40.0f), Mat4{}, s);
+            S.rigid.back().hand = hand;
         }
+        // steam machinery: every moving part its own rigid part (same frame, so the holster transform fits too)
+        for (const MovingPart& mp : m.moving) {
+            if (mp.soup.idx.empty()) continue;
+            S.attach(bone, mm::hs::toMesh(mp.soup, 40.0f), Mat4{}, mp.slot);
+            RigidPart& p = S.rigid.back();
+            p.hand = hand, p.motion = uint8_t(mp.motion), p.pivot = mp.pivot, p.axis = mp.axis, p.amount = mp.amount;
+        }
+        if (S.rigid.size() > first)
+            for (const VentSpec& v : m.vents) S.vents.push_back({int(first), v.pos, v.dir, v.size});
     };
     size_t first = S.rigid.size();
-    attachModel(rh, modelWeapon(S.look.weapon()));
+    attachModel(rh, modelWeapon(S.look.weapon()), 1);
     if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
     first = S.rigid.size();
     const Offhand off = S.look.offhand();
-    attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], modelOffhand(off, 1.0f));
+    attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], modelOffhand(off, 1.0f), 2);
     if (size_t(off) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(off)]);
 }
 

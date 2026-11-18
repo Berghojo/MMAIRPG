@@ -454,6 +454,26 @@ TEST("Instanz: Trash oeffnet das Dampfschott, Boss Phase 2, Truhe und Schluessel
     for (const game::Actor& a : f.sim->actors()) CHECK(!a.instance);
 }
 
+TEST("Instanz: gefallene Gegner verschwinden nach CORPSE_TIME, der Boss bleibt liegen") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    int trash = -1;
+    for (game::Actor& a : f.sim->actors())
+        if (a.instance && a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) {
+            trash = a.id;
+            a.hp = 0, a.anim.action = game::Action::Death, a.anim.actionTime = 0;
+            break;
+        }
+    CHECK(trash >= 0);
+    f.boss()->hp = 0, f.boss()->anim.action = game::Action::Death;
+    static_assert(game::CORPSE_SINK < game::CORPSE_TIME);
+    f.step(game::CORPSE_TIME - 1.0f);
+    CHECK(f.sim->find(trash) != nullptr);  // still lying there (the client is sinking it by now)
+    f.step(2.0f);
+    CHECK(f.sim->find(trash) == nullptr);
+    CHECK(f.boss() != nullptr);
+}
+
 TEST("Instanz: Wipe setzt Gruppe an den Eingang und den Boss zurueck") {
     DungeonFixture f;
     f.sim->enterInstance();
@@ -2949,12 +2969,69 @@ TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige
             hi = {std::max(hi.x, b.x), std::max(hi.y, b.y), std::max(hi.z, b.z)};
         }
         CHECK(lo.z < 0.0f && hi.z > 0.3f);    // grip behind the hand, blade / head ahead
-        CHECK(hi.z - lo.z < 1.8f);
+        CHECK(hi.z - lo.z < 2.0f);
+        // steam machinery: every weapon has something that moves and somewhere to vent
+        CHECK(!m.moving.empty());
+        CHECK(!m.vents.empty());
+        for (const game::MovingPart& mp : m.moving) {
+            CHECK(mp.motion != game::SteamMotion::None && !mp.soup.idx.empty());
+            CHECK_NEAR(length(mp.axis), 1.0f, 1e-3f);
+            CHECK(mp.amount > 0);
+        }
         CHECK(std::abs(lo.x) < 0.2f && hi.x < 0.2f);  // thin across the hand
     }
     for (int o = 1; o < int(game::Offhand::Count); ++o) CHECK(game::modelOffhand(game::Offhand(o)).triangles() > 100);
     // deterministic: same model twice
     CHECK(game::modelWeapon(game::Weapon::Cleaver).triangles() == game::modelWeapon(game::Weapon::Cleaver).triangles());
+}
+
+TEST("Waffenmodelle: uebergross - Klinge und Kopf weit groesser als der Griff") {
+    auto extent = [](const game::ModelParts& m, float& lenAhead, float& depth) {
+        float hiZ = -1e9f, loY = 1e9f;
+        for (int s = 0; s < game::SLOT_COUNT; ++s)
+            for (const mm::Vec3& p : m[s].p) hiZ = std::max(hiZ, p.z), loY = std::min(loY, p.y);
+        lenAhead = hiZ, depth = -0.06f - loY;  // reach beyond the hand, drop below the grip axis
+    };
+    float len = 0, depth = 0;
+    extent(game::modelWeapon(game::Weapon::Cleaver), len, depth);
+    CHECK(len > 0.6f && depth > 0.24f);  // the butcher's cleaver is a slab of iron
+    extent(game::modelWeapon(game::Weapon::Sabre), len, depth);
+    CHECK(len > 1.1f);
+    extent(game::modelWeapon(game::Weapon::Hammer), len, depth);
+    CHECK(depth > 0.2f);  // the hammer head is a drum the size of a barrel
+    // the grip keeps the size of a hand: the wrap stays within 2.6 cm of the grip axis
+    for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        if (game::Weapon(w) == game::Weapon::Rifle) continue;  // held at stock and receiver
+        const game::ModelParts m = game::modelWeapon(game::Weapon(w));
+        float r = 0;
+        for (const mm::Vec3& p : m[w == int(game::Weapon::Hammer) || w == int(game::Weapon::LanternStaff) ? game::CLOTH2 : game::LEATHER].p)
+            if (p.z > -0.04f && p.z < 0.04f) r = std::max(r, std::hypot(p.x, p.y + 0.06f));
+        CHECK(r > 0.01f && r < 0.026f);
+    }
+}
+
+TEST("Waffen am Charakter: bewegliche Dampfteile und Ventile werden mitgebaut und gespeichert") {
+    game::CharacterModel m = game::buildCharacter(game::Archetype::Striker, {1});  // Klinge: two cleavers
+    int moving[3] = {0, 0, 0};
+    for (const game::RigidPart& p : m.rigid)
+        if (p.motion != 0) ++moving[p.hand];
+    CHECK(moving[1] > 0 && moving[2] > 0);  // both cleavers have their own pistons and gears
+    CHECK(moving[0] == 0);
+    CHECK(m.vents.size() >= 4);
+    for (const game::WeaponVent& v : m.vents) CHECK(v.part >= 0 && size_t(v.part) < m.rigid.size() && m.rigid[size_t(v.part)].hand != 0);
+    // round trip through the model cache keeps them
+    const std::string path = "test_weapon_parts.mmm";
+    CHECK(game::saveModel(path, 1, 2, m));
+    game::CharacterModel back;
+    CHECK(game::loadModel(path, 1, 2, back));
+    std::remove(path.c_str());
+    CHECK_EQ(back.rigid.size(), m.rigid.size());
+    CHECK_EQ(back.vents.size(), m.vents.size());
+    for (size_t i = 0; i < m.rigid.size() && i < back.rigid.size(); ++i) {
+        CHECK_EQ(int(back.rigid[i].motion), int(m.rigid[i].motion));
+        CHECK_EQ(int(back.rigid[i].hand), int(m.rigid[i].hand));
+        CHECK_NEAR(back.rigid[i].amount, m.rigid[i].amount, 1e-6f);
+    }
 }
 
 TEST("Haeuser: jedes Haus hat einen Eingang, alle Raeume erreichbar, Tueren frei") {

@@ -56,6 +56,10 @@ constexpr float ENERGY_REGEN_DELAY = 1.0f;  // seconds after a dash before refil
  *  with ease-out (speed falls linearly from the peak to DODGE_END_SPEED, ~75 % of the burst distance in its
  *  first 60 %) carries the i-frames; in the short recovery after it, movement input blends back in and an
  *  attack can start (one pressed during the burst swings as the dash ends). */
+// Fallen enemies lie for CORPSE_TIME seconds and are then removed; the client sinks them into the ground (and lets
+// steam off them) over the last CORPSE_SINK seconds, so they never pop out of sight.
+constexpr float CORPSE_TIME = 14.0f;
+constexpr float CORPSE_SINK = 3.0f;
 constexpr float DODGE_TIME = 0.28f;      // whole action; the animation's actionDuration(Action::Dodge) should match
 constexpr float DODGE_BURST = 0.2f;      // dash burst = i-frame window
 constexpr float DODGE_DIST = 3.6f;       // metres covered by the burst (~4 m in total with the recovery drift)

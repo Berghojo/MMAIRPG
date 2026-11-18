@@ -14,6 +14,7 @@
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
+#include "game/content/weapons.hpp"
 #include "game/content/world_rules.hpp"
 #include "game/sim/character.hpp"
 #include "game/ui/controls.hpp"  // MENU
@@ -669,9 +670,10 @@ void Game::buildCharacterModels() {
                 if (!md.indices.empty()) models_[i].slots[size_t(lod)][size_t(s)] = meshes_->add(md);
             }
         for (const RigidPart& p : built[i].rigid) {
-            models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot, p.stowBone, p.stowLocal});
+            models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
             if (models_[i].reach == StowReach::None && p.bone == humanoidRig().hand[1]) models_[i].reach = p.reach;
         }
+        models_[i].vents = std::move(built[i].vents);
         models_[i].skel = std::move(built[i].skel);
         models_[i].inverseBind = std::move(built[i].inverseBind);
     }
@@ -899,6 +901,22 @@ void Game::spawnEffects() {
             case CombatEvent::Hit:
             case CombatEvent::Kill: {
                 if (e.damage >= 20 || e.target == playerId) shake_ = std::min(1.0f, shake_ + (e.damage >= 20 ? 1.0f : 0.6f));
+                // weight: a melee blow stops both bodies for a beat (hit-stop), the player's own blows shake the view
+                if (const Actor* by = sim_->find(e.attacker); by && animStrikeTime(by->anim) >= 0 && by->anim.attackStyle != AttackStyle::Rifle) {
+                    const float hold = 0.05f + 0.04f * loadoutHeaviness(by->anim.weapon, by->anim.offhand);
+                    hitStop(e.attacker, hold);
+                    hitStop(e.target, hold);
+                    if (e.attacker == playerId) shake_ = std::min(1.0f, shake_ + 0.3f + 0.3f * loadoutHeaviness(by->anim.weapon, by->anim.offhand));
+                }
+                if (e.type == CombatEvent::Kill) {  // the killing blow: a spray of oil and blood, a gout of steam
+                    for (int i = 0; i < 26; ++i) {
+                        const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(0.1, 1.2)), float(fx_.range(-1, 1))});
+                        sparks_.push_back({e.where, dir * float(fx_.range(2.0, 5.0)), float(fx_.range(0.5, 1.0)), 0, float(fx_.range(0.025, 0.05)),
+                                           {0.28f, 0.03f, 0.02f}, false, 9.8f});
+                    }
+                    burst(e.where, 10, {0.82f, 0.82f, 0.8f}, false, 2.2f, 0.32f, -0.5f, 1.5f);
+                    if (e.attacker == playerId) shake_ = std::min(1.0f, shake_ + 0.5f);
+                }
                 for (int i = 0; i < 16; ++i) {
                     const Vec3 dir = normalize(Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.2, 1)), float(fx_.range(-1, 1))});
                     const float sp = float(fx_.range(1.5, 3.5));
@@ -982,6 +1000,43 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     Mat4 root;
     CharacterState anim = a.anim;
     anim.scale *= heights_[size_t(archetypeOf(a))];
+    // ---- per-actor feel (client only): hit-stop hold and catch-up, death impact, corpses sinking away
+    ActorFx& fx = actorFx_[a.id];
+    if (fx.action != a.anim.action || a.anim.actionTime + 1e-4f < fx.lastTime) fx.lag = 0, fx.lastHit[0] = fx.lastHit[1] = -1;
+    if (fx.freeze > 0) {
+        const float f = std::min(fx.freeze, frameDt_);
+        fx.lag += f, fx.freeze -= f;
+    } else {
+        fx.lag = std::max(0.0f, fx.lag - frameDt_ * 0.6f);
+    }
+    anim.actionTime = std::max(0.0f, anim.actionTime - fx.lag);
+    const float camDist0 = length(a.anim.pos - camera_.eye);
+    if (a.anim.action == Action::Death) {
+        const float impact = DEATH_IMPACT * actionDuration(Action::Death);
+        if (fx.action == Action::Death && fx.lastTime < impact && anim.actionTime >= impact && camDist0 < 60) {  // the body slams down
+            const Vec3 at = a.anim.pos + Vec3{0, 0.1f, 0};
+            for (int i = 0; i < 22; ++i) {
+                const float ang = float(fx_.range(0, 2 * PI));
+                sparks_.push_back({at, Vec3{std::cos(ang), float(fx_.range(0.1, 0.6)), std::sin(ang)} * float(fx_.range(1.0, 2.6)), float(fx_.range(0.5, 1.1)), 0,
+                                   float(fx_.range(0.12, 0.26)), {0.3f, 0.27f, 0.23f}, false, 1.0f});
+            }
+            if (camDist0 < 14) shake_ = std::min(1.0f, shake_ + 0.4f * (1.0f - camDist0 / 14.0f));
+            if (mixer_.enabled()) {
+                PlayParams pp;
+                pp.gain = 0.9f, pp.pitch = 0.6f, pp.maxDist = 35;
+                mixer_.play(int(Sfx::Land), at, pp);
+            }
+        }
+    }
+    const bool corpseGoes = !a.alive() && a.faction == Faction::Hostile && !(a.instance && a.kind == EnemyKind::Boss);
+    if (corpseGoes && a.deadTime > CORPSE_TIME - CORPSE_SINK) {  // sinks into the ground, steaming, before the sim drops it
+        const float k = std::clamp((a.deadTime - (CORPSE_TIME - CORPSE_SINK)) / CORPSE_SINK, 0.0f, 1.0f);
+        anim.pos.y -= 1.1f * k * k * anim.scale;
+        if (camDist0 < 50 && fx_.range(0, 1) < frameDt_ * 9.0)
+            sparks_.push_back({a.anim.pos + Vec3{float(fx_.range(-0.5, 0.5)), 0.15f, float(fx_.range(-0.5, 0.5))}, Vec3{0, float(fx_.range(0.3, 0.8)), 0},
+                               float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.25, 0.5)), {0.72f, 0.71f, 0.68f}, false, -0.3f});
+    }
+    fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
     anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
     std::vector<Mat4>& world = boneScratch_;
@@ -1029,15 +1084,67 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
     const float grip = smoothRange(0.42f, 0.58f, a.anim.weaponDrawn);
+    const SteamDrive drive[2] = {weaponSteam(anim, false), weaponSteam(anim, true)};
+    partScratch_.clear();
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh, p.slot);
         const Mat4 hand = world[size_t(p.bone)] * p.local;
         if (p.stowBone < 0 || grip >= 1.0f) d.model = hand;
         else if (grip <= 0.0f) d.model = world[size_t(p.stowBone)] * p.stowLocal;
         else d.model = blendRigid(world[size_t(p.stowBone)] * p.stowLocal, hand, grip);
+        partScratch_.push_back(d.model);
+        if (p.motion != 0) {  // steam machinery: pistons ram, gears turn, needles climb with the pressure
+            const SteamDrive& dr = drive[p.hand == 2 ? 1 : 0];
+            const auto about = [&](float angle) {
+                return Mat4::translate(p.pivot) * Mat4::rotate(Quat::axisAngle(p.axis, angle)) * Mat4::translate(p.pivot * -1.0f);
+            };
+            switch (SteamMotion(p.motion)) {
+                case SteamMotion::Piston: d.model = d.model * Mat4::translate(p.axis * (p.amount * dr.piston)); break;
+                case SteamMotion::Spin: d.model = d.model * about(2 * PI * p.amount * dr.spin); break;
+                case SteamMotion::Needle: d.model = d.model * about(p.amount * dr.pressure); break;
+                default: break;
+            }
+        }
         d.detailLayer = -1;  // no body UVs
         dynamic_.push_back(d);
     }
+    // vents: wisps while the pressure builds, a gout of steam (and a hiss) when the blow lands
+    if (!model.vents.empty() && camDist0 < 45 && a.alive()) {
+        bool burst[2] = {false, false};
+        for (int h = 0; h < 2; ++h) {
+            burst[h] = drive[h].sinceHit >= 0 && (fx.lastHit[h] < 0 || drive[h].sinceHit < fx.lastHit[h]);
+            fx.lastHit[h] = drive[h].sinceHit;
+        }
+        bool hissed = false;
+        for (const WeaponVent& v : model.vents) {
+            if (v.part < 0 || size_t(v.part) >= partScratch_.size()) continue;
+            const int h = model.rigid[size_t(v.part)].hand == 2 ? 1 : 0;
+            const Mat4& m = partScratch_[size_t(v.part)];
+            const Vec3 at = m.transformPoint(v.pos), dir = normalize(m.transformDir(v.dir));
+            const float wisp = (drive[h].pressure - 0.3f) * 30.0f * frameDt_;
+            if (wisp > 0 && fx_.range(0, 1) < wisp)
+                sparks_.push_back({at, dir * float(fx_.range(0.4, 0.9)) + Vec3{0, 0.2f, 0}, float(fx_.range(0.35, 0.6)), 0, v.size * 0.9f,
+                                   {0.85f, 0.85f, 0.83f}, false, -0.5f});
+            if (burst[h]) {
+                for (int i = 0; i < 7; ++i) {
+                    const Vec3 j{float(fx_.range(-0.4, 0.4)), float(fx_.range(-0.2, 0.5)), float(fx_.range(-0.4, 0.4))};
+                    sparks_.push_back({at, normalize(dir + j) * float(fx_.range(1.6, 3.2)), float(fx_.range(0.5, 0.95)), 0, v.size * float(fx_.range(1.3, 2.0)),
+                                       {0.9f, 0.9f, 0.88f}, false, -0.6f});
+                }
+                if (!hissed && mixer_.enabled()) {
+                    PlayParams pp;
+                    pp.gain = 0.35f, pp.pitch = 1.35f, pp.maxDist = 30;
+                    mixer_.play(int(Sfx::SkVent), at, pp);
+                    hissed = true;
+                }
+            }
+        }
+    }
+}
+
+void Game::hitStop(int actorId, float seconds) {
+    ActorFx& fx = actorFx_[actorId];
+    fx.freeze = std::max(fx.freeze, seconds);
 }
 
 void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo, int type, float emissive, float seed, float rough,
@@ -1203,6 +1310,9 @@ void Game::render(float dt) {
     updateCamera(dt);
 
     // characters
+    frameDt_ = dt;
+    if (actorFx_.size() > sim_->actors().size() + 64)  // forget actors the sim removed
+        std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->bones.clear();
     const Vec3 cam = camera_.eye;

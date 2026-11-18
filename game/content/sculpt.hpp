@@ -167,6 +167,7 @@ public:
     std::vector<Shape> body;  // anatomy: skin weights + outfit wraps
     std::vector<Layer> layers;
     std::vector<RigidPart> rigid;  // separate meshes (weapons, whiskers)
+    std::vector<WeaponVent> vents;  // steam vents of the weapons (rigid part index)
     /** Hand-modelled armour in bind-pose coordinates, bound fully to `bone`: buildCharacter simplifies it per LOD and
      * merges it into the slot meshes (so it gets LODs and costs no extra draw instances). */
     struct Modelled {

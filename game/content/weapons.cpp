@@ -15,6 +15,7 @@ namespace hs = mm::hs;
 size_t ModelParts::triangles() const {
     size_t n = 0;
     for (const hs::Soup& s : slot) n += s.triangles();
+    for (const MovingPart& mp : moving) n += mp.soup.triangles();
     return n;
 }
 
@@ -62,6 +63,76 @@ void pommel(ModelParts& m, float z, float r) {
     m[TRIM].append(p, T(0, GRIP_Y, z) * yToZ());
 }
 
+
+// ------------------------------------------------------------------------------------------------ steam machinery
+
+void addMoving(ModelParts& m, int slot, hs::Soup soup, SteamMotion motion, Vec3 pivot, Vec3 axis, float amount) {
+    m.moving.push_back({slot, std::move(soup), motion, pivot, normalize(axis), amount});
+}
+/** Brass steam cylinder along +Z (z0..z1) at (x, y) with end caps, and its iron piston rod sliding out of the front
+ * end by `stroke` at the impact. */
+void steamCylinder(ModelParts& m, float x, float y, float z0, float z1, float r, float stroke) {
+    m[TRIM].append(hs::cylinder(r, z0, z1, 12, r * 0.25f), T(x, y, 0) * yToZ());
+    for (float z : {z0, z1}) m[METAL].append(hs::cylinder(r * 1.18f, z - 0.004f, z + 0.004f, 12, 0.0015f), T(x, y, 0) * yToZ());
+    hs::Soup rod;
+    rod.append(hs::cylinder(r * 0.42f, z1 - 0.01f, z1 + 0.045f, 8, 0.001f), T(x, y, 0) * yToZ());
+    rod.append(hs::cylinder(r * 0.75f, z1 + 0.045f, z1 + 0.055f, 8, 0.0015f), T(x, y, 0) * yToZ());  // crosshead
+    addMoving(m, METAL, std::move(rod), SteamMotion::Piston, {x, y, z1}, {0, 0, 1}, stroke);
+    m.vents.push_back({{x, y, z0 - 0.006f}, normalize(Vec3{x > 0 ? 0.5f : (x < 0 ? -0.5f : 0.0f), 0.5f, -1}), r * 4});
+}
+/** Flywheel / gear turning about `axis` (one of the frame axes, frame `at` maps local Z onto it). */
+void flywheel(ModelParts& m, const Mat4& at, Vec3 centre, Vec3 axis, float r, int teeth, float turns) {
+    hs::Soup g;
+    g.append(hs::extrude(hs::gearOutline(teeth, r * 0.86f, r), {hs::circle(r * 0.55f, 12)}, {0.0035f}, 0.0008f), at);
+    for (int k = 0; k < 3; ++k)  // three spokes and a hub
+        g.append(hs::box({r * 0.4f, 0, 0}, {r * 0.3f, r * 0.07f, 0.0026f}, 0.0006f), at * rotZ(float(k) * 2 * PI / 3));
+    g.append(hs::cylinder(r * 0.16f, -0.006f, 0.006f, 10, 0.0015f), at * rotX(PI / 2));
+    addMoving(m, TRIM, std::move(g), SteamMotion::Spin, centre, axis, turns);
+}
+/** Pressure gauge: brass bezel, glowing dial facing `n` (frame `at` maps local +Y onto n) and a needle on it. */
+void gauge(ModelParts& m, const Mat4& at, Vec3 centre, Vec3 n, float r, float sweep) {
+    m[TRIM].append(hs::lathe({{0, -0.004f}, {r, -0.004f}, {r * 1.08f, 0.002f}, {r * 0.92f, 0.004f}, {0, 0.002f}}, 14), at);
+    m[GLOW].append(hs::cylinder(r * 0.88f, 0.0f, 0.0035f, 14), at);
+    hs::Soup needle;
+    needle.append(hs::box({0, 0.0055f, r * 0.4f}, {0.0012f, 0.0008f, r * 0.45f}, 0), at * rotY(-sweep * 0.5f));
+    addMoving(m, METAL, std::move(needle), SteamMotion::Needle, centre, n, sweep);
+}
+/** Short exhaust stack from `base` towards `dir`, its mouth a vent. */
+void exhaust(ModelParts& m, Vec3 base, Vec3 dir, float len, float r, float puff) {
+    dir = normalize(dir);
+    m[METAL].append(hs::sweep(hs::circle(r, 8), {base, base + dir * len}));
+    m[TRIM].append(hs::sweep(hs::circle(r * 1.3f, 8), {base + dir * (len - 0.008f), base + dir * (len + 0.002f)}));
+    m.vents.push_back({base + dir * (len + 0.004f), dir, puff});
+}
+
+/**
+ * Oversizes a weapon beyond its grip: everything past z0 is `len` times longer and, from `crossFrom` on (ramping in
+ * over 6 cm), `cross` times thicker around the grip axis, so the blade or head is huge while the hand still fits.
+ */
+struct Enlarge {
+    float z0, len, cross, crossFrom;
+    Vec3 operator()(Vec3 p) const {
+        if (p.z <= z0) return p;
+        const float s = 1.0f + (cross - 1.0f) * smooth01(crossFrom, crossFrom + 0.06f, p.z);
+        return {p.x * s, GRIP_Y + (p.y - GRIP_Y) * s, z0 + (p.z - z0) * len};
+    }
+    Vec3 dir(Vec3 at, Vec3 d) const { return normalize((*this)(at + d * 0.01f) - (*this)(at)); }
+};
+void enlarge(ModelParts& m, const Enlarge& e) {
+    for (hs::Soup& s : m.slot)
+        for (Vec3& p : s.p) p = e(p);
+    for (MovingPart& mp : m.moving) {
+        for (Vec3& p : mp.soup.p) p = e(p);
+        const Vec3 a = e.dir(mp.pivot, mp.axis);
+        if (mp.motion == SteamMotion::Piston) mp.amount *= length(e(mp.pivot + mp.axis * 0.01f) - e(mp.pivot)) / 0.01f;
+        mp.pivot = e(mp.pivot), mp.axis = a;
+    }
+    for (VentSpec& v : m.vents) {
+        v.dir = e.dir(v.pos, v.dir), v.pos = e(v.pos);
+        v.size *= e.cross;
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ cleaver
 
 /** Butcher's cleaver (Klinge, concept art): broad wedge-ground blade with three punched holes, a serrated spine
@@ -97,6 +168,12 @@ ModelParts cleaver() {
     m[TRIM].append(hs::box({0, GRIP_Y + 0.004f, 0.062f}, {0.011f, 0.026f, 0.012f}, 0.003f));
     grip(m, -0.075f, 0.05f, 0.0155f);
     pommel(m, -0.082f, 0.017f);
+    // steam drive: a cylinder along the spine pushing a rod towards the tip, a gear over the heel and a stack
+    steamCylinder(m, 0, -0.029f, 0.085f, 0.2f, 0.011f, 0.035f);
+    for (float z : {0.11f, 0.17f}) m[METAL].append(hs::box({0, -0.038f, z}, {0.006f, 0.006f, 0.004f}, 0.001f));  // saddles
+    flywheel(m, T(h({0, -0.11f}) + 0.0075f, -0.11f, 0.112f) * rotY(PI / 2), {h({0, -0.11f}) + 0.0075f, -0.11f, 0.112f}, {1, 0, 0}, 0.03f, 12, 2.0f);
+    exhaust(m, {0, -0.04f, 0.245f}, {0, 1, 0.35f}, 0.04f, 0.006f, 0.1f);
+    enlarge(m, {0.07f, 1.5f, 1.6f, 0.07f});
     return m;
 }
 
@@ -148,6 +225,14 @@ ModelParts sabre() {
             return ring;
         }(), true));
     pommel(m, -0.092f, 0.016f);
+    // steam drive: twin cylinders on the blade faces under the spine, a pressure gauge on the guard, a stack behind
+    for (float sx : {1.0f, -1.0f}) {
+        steamCylinder(m, sx * 0.0128f, -0.047f, 0.1f, 0.24f, 0.0085f, 0.05f);
+        for (float z : {0.13f, 0.2f}) m[METAL].append(hs::box({sx * 0.0062f, -0.047f, z}, {0.0025f, 0.005f, 0.004f}, 0.0008f));
+    }
+    gauge(m, T(0.012f, -0.026f, 0.066f) * rotZ(-PI / 2), {0.012f, -0.026f, 0.066f}, {1, 0, 0}, 0.013f, 2.4f);
+    exhaust(m, {0, -0.012f, 0.062f}, {0, 1, -0.6f}, 0.035f, 0.0055f, 0.08f);
+    enlarge(m, {0.075f, 1.45f, 1.5f, 0.075f});
     return m;
 }
 
@@ -162,15 +247,23 @@ ModelParts steamHammer() {
     const Mat4 head = T(0, GRIP_Y, 0.72f);
     m[METAL].append(hs::cylinder(0.07f, -0.14f, 0.14f, 20, 0.012f), head);
     for (float y : {-0.13f, 0.13f}) m[TRIM].append(hs::cylinder(0.076f, y - 0.018f, y + 0.018f, 20, 0.004f), head);
-    m[TRIM].append(hs::lathe({{0, -0.155f}, {0.05f, -0.155f}, {0.06f, -0.14f}, {0, -0.14f}}, 16), head);  // striking face
+    hs::Soup face;  // striking face: a steam ram that slams out at the impact
+    face.append(hs::lathe({{0, -0.155f}, {0.05f, -0.155f}, {0.06f, -0.14f}, {0.04f, -0.1f}, {0, -0.1f}}, 16), head);
+    addMoving(m, TRIM, std::move(face), SteamMotion::Piston, {0, GRIP_Y - 0.14f, 0.72f}, {0, -1, 0}, 0.04f);
     m[METAL].append(hs::cylinder(0.018f, 0.0f, 0.12f, 10, 0.003f), head * rotX(PI / 2) * T(0, 0.06f, 0));
     m[TRIM].append(hs::cylinder(0.026f, 0.0f, 0.02f, 10, 0.004f), head * rotX(PI / 2) * T(0, 0.17f, 0));
-    m[GLOW].append(hs::box({0.068f, 0, 0}, {0.006f, 0.05f, 0.022f}, 0.002f), head);
+    m[GLOW].append(hs::box({-0.068f, 0, 0}, {0.006f, 0.05f, 0.022f}, 0.002f), head);
     for (int k = 0; k < 6; ++k) {
         const float a = float(k) * PI / 3;
         for (float y : {-0.1f, 0.1f}) m[TRIM].append(hs::rivet({std::sin(a) * 0.071f, y, std::cos(a) * 0.071f}, {std::sin(a), 0, std::cos(a)}, 0.006f), head);
     }
     pommel(m, -0.225f, 0.022f);
+    // flywheel on the outer face (+x: away from the back when stowed), gauge on the other
+    flywheel(m, T(0.08f, GRIP_Y, 0.72f) * rotY(PI / 2), {0.08f, GRIP_Y, 0.72f}, {1, 0, 0}, 0.05f, 14, 2.0f);
+    m[METAL].append(hs::cylinder(0.012f, 0.0f, 0.012f, 10, 0.002f), T(0.068f, GRIP_Y, 0.72f) * rotZ(-PI / 2));  // axle boss
+    gauge(m, T(-0.075f, GRIP_Y + 0.07f, 0.72f) * rotZ(PI / 2), {-0.075f, GRIP_Y + 0.07f, 0.72f}, {-1, 0, 0}, 0.018f, 2.6f);
+    for (float sz : {1.0f, -1.0f}) exhaust(m, {0, GRIP_Y + 0.14f, 0.72f + sz * 0.04f}, {0, 1, sz * 0.4f}, 0.04f, 0.008f, 0.14f);
+    enlarge(m, {0.0f, 1.3f, 1.8f, 0.6f});
     return m;
 }
 
@@ -211,6 +304,12 @@ ModelParts lanternStaff() {
         return ring;
     }(), true), L);
     pommel(m, -0.47f, 0.02f);
+    // steam drive: a cylinder clamped to the shaft, a gauge below it, a chimney on the lantern roof
+    steamCylinder(m, 0.027f, GRIP_Y, 0.56f, 0.76f, 0.0095f, 0.04f);
+    for (float z : {0.6f, 0.72f}) m[METAL].append(hs::box({0.018f, GRIP_Y, z}, {0.004f, 0.006f, 0.006f}, 0.001f));
+    gauge(m, T(0.021f, GRIP_Y, 0.32f) * rotZ(-PI / 2), {0.021f, GRIP_Y, 0.32f}, {1, 0, 0}, 0.017f, 2.4f);
+    exhaust(m, {apex.x, apex.y, apex.z - 0.035f}, {0, 0.25f, 1}, 0.03f, 0.005f, 0.1f);
+    enlarge(m, {0.1f, 1.15f, 1.3f, 0.1f});
     return m;
 }
 
@@ -260,6 +359,14 @@ ModelParts steamRifle() {
         std::vector<Vec3> tube{{sx * 0.022f, -0.05f, 0.21f}, {sx * 0.026f, -0.03f, 0.23f}, {sx * 0.016f, -0.01f, 0.25f}, {sx * 0.012f, -0.002f, 0.28f}};
         m[GLOW].append(hs::sweep(hs::circle(0.0035f, 6), tube));
     }
+    // steam drive: a bolt that kicks back with the shot, a gear on the receiver, steam out of the brake ports
+    hs::Soup bolt;
+    bolt.append(hs::cylinder(0.0045f, 0.0f, 0.03f, 8, 0.001f), T(0.021f, 0.006f, 0.1f) * rotZ(-PI / 2));
+    bolt.append(hs::lathe({{0, -0.008f}, {0.006f, -0.007f}, {0.0075f, 0}, {0.006f, 0.007f}, {0, 0.008f}}, 8), T(0.054f, 0.006f, 0.1f) * rotZ(-PI / 2));
+    addMoving(m, METAL, std::move(bolt), SteamMotion::Piston, {0.021f, 0.006f, 0.1f}, {0, 0, -1}, 0.045f);
+    flywheel(m, T(-0.028f, -0.014f, 0.08f) * rotY(-PI / 2), {-0.028f, -0.014f, 0.08f}, {-1, 0, 0}, 0.019f, 10, 1.0f);
+    for (float sx : {1.0f, -1.0f}) m.vents.push_back({{sx * 0.02f, -0.002f, 0.93f}, normalize(Vec3{sx, 0.25f, 0.1f}), 0.07f});
+    enlarge(m, {0.2f, 1.3f, 1.0f, 0.2f});
     return m;
 }
 
