@@ -172,7 +172,10 @@ public:
     struct Modelled {
         int bone, slot;
         mm::hs::Soup soup;
+        float crease = ARMOUR_CREASE;  // faces meeting at more than this keep their own normal (hard, faceted plate)
     };
+    /** Hard-surface armour reads as forged, faceted plate: facets meeting at more than this many degrees stay hard. */
+    static constexpr float ARMOUR_CREASE = 14.0f;
     std::vector<Modelled> modelled;
     std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
     uint32_t seed = 1;

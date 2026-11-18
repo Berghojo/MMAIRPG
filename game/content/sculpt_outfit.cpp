@@ -38,7 +38,7 @@ struct Outfit {
     };
     std::vector<ShellRec> shellRecs;
     /** Layer `l` = one shell shape (ellipsoid, cone or loft) + cuts / subtractions: modelled instead of meshed. */
-    void modelShell(int l, int bone, int slot, bool edge = true, int nu = 64, int nv = 0) {
+    void modelShell(int l, int bone, int slot, bool edge = true, int nu = 20, int nv = 0) {
         S.layers[I(l)].proxy = true;
         S.layers[I(l)].hard = true;
         shellRecs.push_back({l, bone, slot, edge, nu, nv});
@@ -288,14 +288,14 @@ struct Outfit {
                 S.add(l, S.cut(ua, {0, lo, 0}, {0, -1, 0}, 0.003f));
                 if (i > 0) S.add(l, S.cut(ua, {0, hi, 0}, {0, 1, 0}, 0.003f));
                 S.add(l, S.cut(ua, {-sx * 0.045f, 0, 0}, {-sx, 0, 0}, 0.004f));
-                modelShell(l, ua, slot, true, 64, 40);
+                modelShell(l, ua, slot, true, 14, 8);
                 if (trimSlot >= 0) {  // rolled edge along the rim
                     const int t = S.layer(trimSlot, 0.0055f);
                     S.add(t, S.ell(ua, c, rad + V(0.003f), 0, tilt)).shell(0.0068f).rigid(ua, r.chest, 0.4f);
                     S.add(t, S.cut(ua, {0, lo, 0}, {0, -1, 0}, 0.002f));
                     S.add(t, S.cut(ua, {0, lo + 0.013f, 0}, {0, 1, 0}, 0.002f));
                     S.add(t, S.cut(ua, {-sx * 0.045f, 0, 0}, {-sx, 0, 0}, 0.004f));
-                    modelShell(t, ua, trimSlot, false, 64, 48);
+                    modelShell(t, ua, trimSlot, false, 14, 24);
                 }
             }
         }
@@ -383,14 +383,14 @@ struct Outfit {
                 const float inflate = sh.r.x;
                 mid = [&lf, inflate](float u, float v) { return lf.point(lf.t0 + (lf.t1 - lf.t0) * v, -PI + 2 * PI * u, inflate); };
                 outward = [&lf](float u, float, Vec3) { return lf.dir(-PI + 2 * PI * u); };
-                if (nv <= 0) nv = std::clamp(int((lf.t1 - lf.t0) / 0.014f), 6, 48);
+                if (nv <= 0) nv = std::clamp(int((lf.t1 - lf.t0) / 0.03f), 3, 24);  // faceted: forged plate, not cloth
             } else if (sh.kind == Shape::Ellipsoid) {
                 mid = [sh](float u, float v) {
                     const float ph = 2 * PI * u, th = PI * v;
                     return sh.c + sh.ax * (sh.r.x * std::sin(th) * std::cos(ph)) + sh.ay * (sh.r.y * std::cos(th)) + sh.az * (sh.r.z * std::sin(th) * std::sin(ph));
                 };
                 outward = [sh](float, float, Vec3 p) { return p - sh.c; };
-                if (nv <= 0) nv = 32;
+                if (nv <= 0) nv = 10;
             } else if (sh.kind == Shape::Cone) {
                 const Vec3 A = sh.b - sh.c, e = normalize(A);
                 const Vec3 e1 = normalize(std::abs(e.y) < 0.9f ? cross(e, Vec3{0, 1, 0}) : cross(e, Vec3{1, 0, 0})), e2 = cross(e, e1);
@@ -399,7 +399,7 @@ struct Outfit {
                     return sh.c + A * v + (e1 * std::cos(ph) + e2 * std::sin(ph)) * (sh.r.x + (sh.r.y - sh.r.x) * v);
                 };
                 outward = [sh, A](float, float v, Vec3 p) { return p - (sh.c + A * v); };
-                if (nv <= 0) nv = 12;
+                if (nv <= 0) nv = 3;
             } else {
                 continue;  // not a shell this can model: stays a proxy (should not happen)
             }
@@ -415,9 +415,9 @@ struct Outfit {
             const mm::hs::Trimmed t = mm::hs::trimmedPlate(f, keep, rec.nu, nv, 2 * half, true);
             mm::hs::Soup& dst = acc[{rec.bone, rec.slot}];
             dst.append(t.soup);
-            if (rec.edge)
+            if (rec.edge)  // a square-edged, slightly proud border (forged edge)
                 for (size_t b = 0; b < t.borders.size(); ++b)
-                    dst.append(mm::hs::rimAlong(t.borders[b], t.borderUV[b], half + 0.0012f, [](mm::Vec2) { return true; }, -half, 5));
+                    dst.append(mm::hs::barAlong(t.borders[b], t.borderUV[b], 2 * half + 0.003f, 0.012f, [](mm::Vec2) { return true; }, -half));
         }
         for (const RivetRec& rv : rivetRecs) acc[{rv.bone, rv.slot}].append(mm::hs::rivet(rv.p - rv.n * 0.0015f, rv.n, rv.r));
         for (auto& [key, soup] : acc)
@@ -445,12 +445,13 @@ struct Outfit {
         st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8, st.ridge = 0.007f, st.ridgeW = 0.45f;  // stiffer than any shirt (drop 0.2) under it
         st.flare0 = 0.01f;  // the plackart's lower edge
         const float pTop = Y(sp) + 0.07f, pBot = std::min(Y(pv) + 0.035f, waist - 0.04f);
-        if (heavy) st.ridge = 0.02f, st.ridgeW = 0.8f;  // barrel chest with a strong medial ridge
+        if (heavy) st.ridge = 0.03f, st.ridgeW = 0.3f;  // barrel chest with a sharp medial keel
         const Loft& lf = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), over, pBot - 0.01f, top, st);
-        const float gap = heavy ? 0.03f : 0.012f;  // air between the garment and the plate
+        const float gap = heavy ? 0.042f : 0.012f;  // air between the garment and the plate (Bollwerk: massive chest)
         const int bp = plate(slot, lf, gap, ch, sp, 0.2f);
         plateCut(bp, loftCut(lf, ch, waist, false));
-        plateCut(bp, S.cut(ch, {0, top - Y(ch) - 0.03f, 0}, {0, 1, -0.25f}, 0.004f));  // shoulder line, lower at the back
+        // shoulder line, lower at the back (the Bollwerk's backplate goes up as high as the front)
+        plateCut(bp, S.cut(ch, {0, top - Y(ch) - 0.03f, 0}, {0, 1, heavy ? 0.0f : -0.25f}, 0.004f));
         plateCut(bp, S.cone(r.neck, {0, -0.12f, 0.012f}, r.neck, {0, 0.1f, 0.0f}, 0.088f + over, 0.08f + over, 0.012f).sub());
         for (int s = 0; s < 2; ++s) {  // arm openings
             const int ua = r.upperArm[I(s)];
@@ -499,7 +500,7 @@ struct Outfit {
             S.add(l, S.cone(r.neck, {0, y0, 0.03f}, r.neck, {0, y1, 0.012f}, r0, r1, 0)).shell(PLATE_T * 0.8f).rigid(r.chest, r.neck, 0.15f + 0.25f * float(i));
             S.add(l, S.cut(r.neck, {0, y1 - 0.006f, 0}, {0, 1, -0.15f}, 0.002f));
             S.add(l, S.cut(r.neck, {0, y0 + 0.006f, 0}, {0, -1, 0.15f}, 0.002f));
-            modelShell(l, r.chest, i ? trimSlot : slot, true, 64, 12);
+            modelShell(l, r.chest, i ? trimSlot : slot, true, 16, 3);
         }
     }
     /** Lames hanging from the waist over the hips (each a little further out than the one above, like shingles)
@@ -592,7 +593,7 @@ struct Outfit {
             const float ks = heavy ? 1.45f : 1.0f;  // Bollwerk: big domed knee cops
             S.add(kn, S.ell(sh, {0, 0.0f, kz * 0.5f}, Vec3{0.056f + over * 0.5f, 0.052f, 0.036f} * ks, 0, {-0.2f, 0, 0})).shell(0.003f).rigid(sh, th, 0.5f);
             S.add(kn, S.cut(sh, {0, 0, kz * 0.5f}, {0, 0, -1}, 0.004f));
-            modelShell(kn, sh, slot, true, 48, 24);
+            modelShell(kn, sh, slot, true, 12, 6);
             const int wing = S.layer(slot, 0.004f);
             S.layers[I(wing)].hard = true;
             S.add(wing, S.ell(sh, {SX(s) * 0.05f, 0.0f, kz * 0.3f}, {0.012f, 0.04f, 0.035f}, 0.004f)).rigid(sh, th, 0.5f);  // side wing
@@ -755,20 +756,20 @@ struct Outfit {
         const int l = S.layer(slot, 0.006f);
         S.add(l, S.ell(hd, {0, 0.126f, -0.014f}, {0.098f, 0.108f, 0.117f})).shell(0.0045f).rigid(hd);
         S.add(l, S.cut(hd, {0, 0.1f, 0}, {0, -1, 0.25f}, 0.003f));
-        modelShell(l, hd, slot, true, 64, 40);
+        modelShell(l, hd, slot, true, 16, 9);
         const int nasal = S.layer(slot, 0.004f);
         S.add(nasal, S.box(hd, {0, 0.1f, 0.1075f}, {0.0075f, 0.03f, 0.0028f}, 0.002f, 0.004f, {-0.37f, 0, 0})).rigid(hd);
         for (float sx : {1.0f, -1.0f}) {  // hinged cheek plates
             const int c = S.layer(slot, 0.005f);
             S.add(c, S.ell(hd, {0, 0.095f, -0.008f}, {0.086f, 0.1f, 0.104f})).shell(0.0035f).rigid(hd);
             S.add(c, S.box(hd, {sx * 0.08f, 0.075f, 0.018f}, {0.035f, 0.045f, 0.045f}, 0.02f)).clip();
-            modelShell(c, hd, slot, true, 64, 40);
+            modelShell(c, hd, slot, true, 16, 9);
         }
         const int t = S.layer(trimSlot, 0.005f);
         S.add(t, S.ell(hd, {0, 0.126f, -0.014f}, {0.103f, 0.112f, 0.121f})).shell(0.005f).rigid(hd);
         S.add(t, S.cut(hd, {0, 0.135f, 0}, {0, 1, 0}, 0.002f));
         S.add(t, S.cut(hd, {0, 0.115f, 0}, {0, -1, 0}, 0.002f));
-        modelShell(t, hd, trimSlot, false, 64, 64);
+        modelShell(t, hd, trimSlot, false, 16, 64);
         const int v = S.layer(trimSlot, 0.004f);  // pressure valve on the crown
         S.add(v, S.cone(hd, {0, 0.225f, -0.01f}, hd, {0, 0.255f, -0.01f}, 0.014f, 0.01f, 0.003f)).rigid(hd);
         S.add(v, S.ell(hd, {0, 0.258f, -0.01f}, {0.022f, 0.004f, 0.022f})).rigid(hd);
@@ -1258,8 +1259,9 @@ void dressOutfit(Sculptor& S) {
     if (top.variant & TV_GLOVES) o.gloves(LEATHER, -0.2f, 0.008f);
     if (top.variant & TV_GAUNTLETS) {
         o.gloves(LEATHER, -0.18f, 0.012f);
-        o.vambraces(METAL, TRIM, -0.06f, -0.21f, std::max(0.02f, sleeve + lift + LAYER_GAP));
-        if (o.heavy) heavyArms(S, METAL, TRIM, std::max(0.02f, sleeve + lift + LAYER_GAP));
+        const float armOut = std::max(0.02f, sleeve + lift + LAYER_GAP) + (o.heavy ? 0.012f : 0.0f);  // Bollwerk: thick arms
+        o.vambraces(METAL, TRIM, -0.06f, -0.21f, armOut);
+        if (o.heavy) heavyArms(S, METAL, TRIM, armOut);
     }
     if (top.variant & TV_SCARF) o.scarf(CLOTH2);
     tag(EQ_TOP);
@@ -1271,7 +1273,7 @@ void dressOutfit(Sculptor& S) {
     switch (shoulders.id ? Shoulders(shoulders.piece) : Shoulders::None) {
         case Shoulders::Pauldron: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 1); break;
         case Shoulders::Pauldrons:
-            if (o.heavy) heavyPauldrons(S, shoulders.material, TRIM, (1.2f + outer * 2) * S.ph.shoulders);
+            if (o.heavy) heavyPauldrons(S, shoulders.material, TRIM, (1.38f + outer * 2) * S.ph.shoulders);
             else o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 3);
             break;
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;

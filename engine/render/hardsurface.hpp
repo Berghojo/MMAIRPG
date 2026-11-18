@@ -105,6 +105,9 @@ Trimmed trimmedPlate(const SurfaceFn& f, const KeepFn& keep, int nu, int nv, flo
 /** Rolled rim (tube of radius r) along a border loop of a trimmed plate, only where `on(u, v)` holds (open runs). */
 Soup rimAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, float r, const std::function<bool(Vec2)>& on,
               float lift, int segments = 6);
+/** The same with a flat, square-edged bar (width x height) instead of a round tube: forged edges. */
+Soup barAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, float width, float height,
+              const std::function<bool(Vec2)>& on, float lift);
 
 /** Frame with +Y along `dir` (any perpendicular twist) placed at `at`. */
 Mat4 frameY(Vec3 at, Vec3 dir);

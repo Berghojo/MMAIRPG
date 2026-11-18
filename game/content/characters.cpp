@@ -298,7 +298,7 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
             p.species = Species::Human;
-            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 0.9f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_WORK_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
@@ -473,7 +473,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             mm::hs::Soup soup = part.soup;
             if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
             mm::hs::simplify(soup, MODELLED_ERR[lod]);
-            MeshData md = mm::hs::toMesh(soup, 40.0f);
+            MeshData md = mm::hs::toMesh(soup, part.crease);
             SkinInfluence inf;
             inf.bone[0] = uint8_t(part.bone);
             inf.weight[0] = 255;

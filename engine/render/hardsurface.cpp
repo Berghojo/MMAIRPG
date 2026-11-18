@@ -671,12 +671,24 @@ Trimmed trimmedPlate(const SurfaceFn& f, const KeepFn& keep, int nu, int nv, flo
     return out;
 }
 
+Soup profileAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, const std::vector<Vec2>& tube,
+                  const std::function<bool(Vec2)>& on, float lift);
+
 Soup rimAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, float r, const std::function<bool(Vec2)>& on, float lift,
               int segments) {
+    return profileAlong(loop, uv, circle(r, segments), on, lift);
+}
+
+Soup barAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, float width, float height,
+              const std::function<bool(Vec2)>& on, float lift) {
+    return profileAlong(loop, uv, roundRect(width, height, 0.0f), on, lift);
+}
+
+Soup profileAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, const std::vector<Vec2>& tube,
+                  const std::function<bool(Vec2)>& on, float lift) {
     Soup s;
     const size_t n = loop.size();
     if (n < 3) return s;
-    const std::vector<Vec2> tube = circle(r, segments);
     bool all = true;
     for (size_t i = 0; i < n && all; ++i) all = on(uv[i]);
     if (all) {  // closed ring
