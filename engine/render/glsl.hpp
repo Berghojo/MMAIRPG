@@ -152,9 +152,55 @@ struct Surface {
   float translucency;
 };
 
+// ---- ART DIRECTION: surface stylisation of the active ArtStyle (Renderer::StyleUbo, engine/render/art_style.hpp)
+layout(std140, binding = 4) uniform Style {
+  vec4 u_styleSurf;  // albedo detail (1 as baked .. 0 simplified), normal strength, roughness bias, simplify mip bias
+  vec4 u_styleRim;   // rim colour x strength, rim exponent
+  vec4 u_styleEdge;  // edge-wear strength, curvature start / full (1/m), rim floor (absolute radiance)
+  vec4 u_styleMisc;  // unused
+};
+// Set by the shader's main (styleBegin in uniform control flow); the masks choose which surfaces get rim and edges.
+vec3 g_styleGeoN = vec3(0.0);
+float g_styleCurv = 0.0;
+float g_styleEdgeMask = 0.0;
+float g_styleRimMask = 0.0;
+void styleBegin(vec3 geoN, vec3 wp) {
+  g_styleGeoN = geoN;
+  g_styleCurv = length(fwidth(geoN)) / max(length(fwidth(wp)), 1e-5);  // ~ 1 / radius of the geometry
+}
+// normal strength: geometry normal (styleBegin) .. the detailed one
+vec3 styleNormal(vec3 N) {
+  if (dot(g_styleGeoN, g_styleGeoN) < 0.5 || u_styleSurf.y == 1.0) return N;
+  return normalize(mix(g_styleGeoN, N, u_styleSurf.y));
+}
+// albedo detail: towards a blurred mip (value groups instead of photo grain)
+vec4 styleTex(sampler2DArray t, vec3 uvw) {
+  vec4 d = texture(t, uvw);
+  if (u_styleSurf.x >= 1.0) return d;
+  return mix(texture(t, uvw, u_styleSurf.w), d, u_styleSurf.x);
+}
+// roughness bias + bright worn edges where the geometry curves sharply (masked to metal / leather)
+void styleSurface(inout Surface s) {
+  s.rough = clamp(s.rough + u_styleSurf.z, 0.04, 1.0);
+  float e = u_styleEdge.x * g_styleEdgeMask * smoothstep(u_styleEdge.y, u_styleEdge.z, g_styleCurv);
+  if (e > 0.0) {
+    s.albedo = mix(s.albedo, min(s.albedo * 2.4 + vec3(0.05, 0.04, 0.02), vec3(0.95)), min(e, 1.0));
+    s.rough = mix(s.rough, s.rough * 0.55, min(e, 1.0));
+  }
+}
+// fresnel rim, scaled by the sky light around the normal (+ a floor for skyless scenes)
+vec3 styleRim(vec3 N, vec3 wp) {
+  if (g_styleRimMask <= 0.0 || u_styleRim.w <= 0.0) return vec3(0.0);
+  vec3 V = normalize(u_camPos.xyz - wp);
+  float f = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), u_styleRim.w);
+  vec3 sky = skyRadiance(N, 5.0) * u_fog.w + u_sunColor.rgb * 0.06;
+  return u_styleRim.rgb * f * g_styleRimMask * (dot(sky, vec3(0.2126, 0.7152, 0.0722)) + u_styleEdge.w);
+}
+
 // Writes direct (sun) and ambient (sky IBL) light separately: screen-space AO is applied to
 // the ambient part later in the resolve pass.
 void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
+  styleSurface(s);  // ART DIRECTION
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 L = u_sunDir.xyz;
   vec3 N = s.N;

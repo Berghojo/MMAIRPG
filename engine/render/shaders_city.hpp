@@ -86,6 +86,7 @@ vec3 brickTone(float seed) {
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
+  styleBegin(N, v_world);  // ART DIRECTION
   int layer = clamp(int(v_layer + 0.5), 0, 7);
   float tile = u_cityTile[layer] > 0.0 ? u_cityTile[layer] : CITY_TILE_METRES[layer];
   vec3 an = abs(N);
@@ -96,7 +97,8 @@ void main() {
   else uv = vec2(-v_world.x * sign(N.z), v_world.y) / tile;
   uv += vec2(h11(v_params.y) * 0.37, 0.0) * float(layer == 0);  // buildings do not share brick seams
 
-  vec4 a = texture(u_cAlbedo, vec3(uv, layer));
+  vec4 a = styleTex(u_cAlbedo, vec3(uv, layer));  // ART DIRECTION: albedo detail
+  g_styleEdgeMask = layer == 3 ? 1.0 : layer == 2 ? 0.8 : 0.25;  // brass, iron, the rest
   vec4 nm = texture(u_cNormal, vec3(uv, layer));
   vec4 aux = texture(u_cAux, vec3(uv, layer));
   vec2 t = nm.xy * 2.0 - 1.0;
@@ -194,7 +196,7 @@ void main() {
   // light bounced off the sunlit street: shaded facades in narrow streets are not black
   float wall = 1.0 - max(Np.y, 0.0);
   s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.035 * wall * s.ao;
-  s.N = Np;
+  s.N = styleNormal(Np);  // ART DIRECTION: normal strength
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
   // GASLIGHT: point lights

@@ -259,6 +259,7 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   vec3 sg = vec3(nL.x < 0.0 ? -1.0 : 1.0, nL.y < 0.0 ? -1.0 : 1.0, nL.z < 0.0 ? -1.0 : 1.0);
   vec2 uvX = vec2(p.z * sg.x, p.y), uvY = vec2(p.x * sg.y, p.z), uvZ = vec2(-p.x * sg.z, p.y);
   vec4 a = texture(u_cAlbedo, vec3(uvX, layer)) * w.x + texture(u_cAlbedo, vec3(uvY, layer)) * w.y + texture(u_cAlbedo, vec3(uvZ, layer)) * w.z;
+  a = mix(vec4(0.5), a, u_styleSurf.x);  // ART DIRECTION: albedo detail (0.5 = neutral multiplier / roughness offset)
   float ao = texture(u_cAux, vec3(uvX, layer)).x * w.x + texture(u_cAux, vec3(uvY, layer)).x * w.y + texture(u_cAux, vec3(uvZ, layer)).x * w.z;
   // Woven cloth (CM_CANVAS = 1, CM_TWILL = 2): once a thread covers only a few px the weave reads as stipple,
   // not texture, so relief and thread colour fade to a soft residue. LOD is measured at the 1024 px bake the thread sizes refer to.
@@ -304,6 +305,7 @@ float strandSpec(vec3 T, vec3 H, float e) {
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
+  styleBegin(N, v_world);  // ART DIRECTION: curvature for edge wear, geometry normal for the normal strength
   Surface s;
   s.albedo = v_albedoRough.rgb;
   s.rough = v_albedoRough.a;
@@ -313,6 +315,9 @@ void main() {
   s.translucency = 0.0;
   s.emissive = v_albedoRough.rgb * v_material.y;
   int type = int(v_material.z + 0.5);
+  // ART DIRECTION: worn edges on metal and leather (less on cloth and plain props), rim on all but works walls / glow
+  g_styleEdgeMask = type == 2 || type == 3 || type == 6 ? 1.0 : type == 1 ? 0.3 : type == 0 ? 0.5 : 0.0;
+  g_styleRimMask = type == 5 || type == 7 ? 0.0 : 1.0;
   // |seed|: a negative seed only marks the buried interior (undercity), it must not shift the pattern
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
@@ -607,7 +612,7 @@ void main() {
     }
     s.N = N;
   }
-  s.N = N;
+  s.N = styleNormal(N);  // ART DIRECTION: normal strength
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
@@ -621,6 +626,7 @@ void main() {
     ambient *= vec3(0.5, 0.4, 0.3);
   }
   // ---- end undercity
+  direct += styleRim(s.N, v_world) * s.ao;  // ART DIRECTION: rim light
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
