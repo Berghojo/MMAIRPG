@@ -35,6 +35,7 @@ add_library(mm_core STATIC
   engine/render/texture_budget.cpp
   engine/render/scan_material.cpp
   engine/render/mesh.cpp
+  engine/render/hardsurface.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
   engine/render/gaslight_math.cpp
@@ -74,11 +75,19 @@ add_library(mm_game_logic STATIC
   game/content/model_cache.cpp
   game/content/humanbody.cpp
   game/content/humanhair.cpp
+  game/content/humanbeard.cpp
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
+  game/content/weapons.cpp
+  game/content/armour_heavy.cpp
+  game/content/armour_light.cpp
+  game/content/armour_gear.cpp
+  game/content/armour_hips.cpp
   game/content/world_rules.cpp
   game/content/city.cpp
   game/content/buildings.cpp
+  game/content/buildings_modelled.cpp
+  game/content/interior.cpp
   game/sim/anim_layers.cpp
   game/content/minimap_map.cpp
   game/content/skill_icons.cpp
@@ -236,7 +245,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hardsurface.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)

@@ -105,17 +105,26 @@ bool CityPlan::blocked(float x, float z, float margin) const {
     const int c = cellOf(*this, x, z);
     if (c < 0) return false;
     if (margin > 3.0f) {  // the grid is padded by 3 m; wider queries scan everything
-        for (const CityBuilding& b : buildings)
-            if (b.r.contains(x, z, -margin)) return true;
+        for (size_t i = 0; i < buildings.size(); ++i)
+            if (buildings[i].r.contains(x, z, -margin) && (i >= interiors.size() || !HOUSES_WALKABLE || interiors[i].blocked(x, z, margin))) return true;
         for (const Rect& w : walls)
             if (w.contains(x, z, -margin)) return true;
         return false;
     }
     for (int id : gridBuildings[size_t(c)]) {
         const Rect& r = id >= 0 ? buildings[size_t(id)].r : walls[size_t(-1 - id)];
-        if (r.contains(x, z, -margin)) return true;
+        if (!r.contains(x, z, -margin)) continue;
+        if (id < 0 || size_t(id) >= interiors.size() || !HOUSES_WALKABLE) return true;
+        if (interiors[size_t(id)].blocked(x, z, margin)) return true;  // walls, furniture; the rooms are walkable
     }
     return false;
+}
+
+const BuildingInterior* CityPlan::interiorAt(float x, float z) const {
+    const int id = buildingAt(x, z);
+    if (id < 0 || size_t(id) >= interiors.size()) return nullptr;
+    const BuildingInterior& in = interiors[size_t(id)];
+    return in.inner.contains(x, z) ? &in : nullptr;
 }
 
 float CityPlan::blockedTop(float x, float z, float margin) const {
@@ -128,7 +137,11 @@ float CityPlan::blockedTop(float x, float z, float margin) const {
             continue;
         }
         const CityBuilding& b = buildings[size_t(id)];
-        if (b.r.contains(x, z, -margin)) top = std::max(top, b.height + roofRise(b) + 2.5f);  // stacks, domes
+        if (b.r.contains(x, z, -margin)) {
+            top = std::max(top, b.height + roofRise(b) + 2.5f);  // stacks, domes
+            if (b.tower > 0) top = std::max(top, b.height + b.tower + towerWidth(b) * SPIRE_RISE);
+            else if (b.spire) top = std::max(top, b.height + roofRise(b) + spireWidth(b) * SPIRE_RISE);
+        }
     }
     return top;
 }
@@ -211,6 +224,9 @@ void CityPlan::colliders(float x, float z, float radius, std::vector<Collider>& 
 
 // ===================================================================== facade layout
 
+float spireWidth(const CityBuilding& b) { return std::clamp(std::min(b.r.width(), b.r.depth()) * 0.32f, 2.4f, 4.5f); }
+float towerWidth(const CityBuilding& b) { return std::clamp(std::min(b.r.width(), b.r.depth()) * 0.5f, 5.0f, 7.5f); }
+
 float roofRise(const CityBuilding& b) {
     switch (b.roof) {
         case RoofKind::Mansard: return 4.2f;
@@ -269,7 +285,8 @@ Bay bayKind(const CityBuilding& b, const FacadeSide& f, int storey, int bay) {
     }
     if (storeyBase(storey) < f.covered) return Bay::Blank;  // firewall above a lower neighbour
     if (storey == 0) {
-        if (!f.street) return (h % 7 == 0) ? Bay::Door : Bay::GroundWindow;
+        // every house gets a way in: courtyard / back doors, and always one per side of a house without a street front
+        if (!f.street) return (h % 7 == 0 || (b.street == 0 && bay == int(hash2(b.seed, f.side, 78) % uint32_t(f.bays)))) ? Bay::Door : Bay::GroundWindow;
         const int door = int(hash2(b.seed, f.side, 77) % uint32_t(f.bays));
         if (bay == door) return Bay::Door;
         if (f.bays >= 4 && (b.seed % 4) == 0 && bay == (door + f.bays / 2) % f.bays) return Bay::Arch;
@@ -470,8 +487,9 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         const Vec2 c = lot.center();
         const float central = 1.0f - std::clamp(length(c - pc) / maxDist, 0.0f, 1.0f);
         const bool onAvenue = std::abs(c.x - lx[size_t(avX)].pos) < 40 || std::abs(c.y - lz[size_t(avZ)].pos) < 40;
-        const float base = 3.0f + central * 4.2f + (onAvenue ? 0.8f : 0.0f);
-        b.storeys = std::clamp(int(std::lround(base + float(int(b.seed % 5u) - 2) * 0.6f)), 3, 8);
+        // CONCEPT: a dense, vertical core (the concept art's skyline): up to nine storeys towards the centre
+        const float base = 3.2f + central * 5.2f + (onAvenue ? 0.8f : 0.0f);
+        b.storeys = std::clamp(int(std::lround(base + float(int(b.seed % 5u) - 2) * 0.6f)), 3, 9);
         const float rr = rnd01(hashU32(b.seed));
         if (b.storeys >= 6) b.roof = rr < 0.45f ? RoofKind::Flat : rr < 0.9f ? RoofKind::Mansard : RoofKind::Gable;
         else b.roof = rr < 0.3f ? RoofKind::Flat : rr < 0.6f ? RoofKind::Mansard : RoofKind::Gable;
@@ -564,6 +582,37 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         }
     }
 
+    // ---------------------------------------------------------------- CONCEPT: gothic skyline
+    // corner turrets where two streets meet, spires over tall gabled / mansard houses, one clock tower on the plaza
+    {
+        int towerAt = -1;
+        float towerScore = 0;
+        for (size_t i = 0; i < p.buildings.size(); ++i) {
+            CityBuilding& b = p.buildings[i];
+            if (b.kind != BuildingKind::Tenement || b.roof == RoofKind::Dome) continue;
+            for (int c = 0; c < 4; ++c) {  // corner c joins street sides c and c + 1
+                const bool corner = ((b.street >> c) & 1) && ((b.street >> ((c + 1) % 4)) & 1);
+                if (corner && b.storeys >= 4 && rnd01(hash2(b.seed, c, 41)) < 0.55f) b.turrets |= uint8_t(1u << c);
+            }
+            if (b.storeys >= 5 && b.roof != RoofKind::Flat && rnd01(hash2(b.seed, 5, 43)) < 0.35f) b.spire = true;
+            if (b.storeys >= 7 && rnd01(hash2(b.seed, 6, 47)) < 0.22f) {  // belfries: short towers with a spire
+                b.tower = 2 * CityPlan::STOREY;
+                b.spire = false;
+            }
+            const Vec2 c = b.r.center();
+            const float dPlaza = std::max(std::abs(c.x - pc.x) - p.plaza.width() / 2, std::abs(c.y - pc.y) - p.plaza.depth() / 2);
+            const float score = (dPlaza > 0 && dPlaza < 25 ? 1.0f : 0.0f) * std::min(b.r.width(), b.r.depth());
+            if (score > towerScore) towerScore = score, towerAt = int(i);
+        }
+        if (towerAt >= 0) {
+            CityBuilding& b = p.buildings[size_t(towerAt)];
+            b.tower = 4 * CityPlan::STOREY;
+            b.clock = true;
+            b.spire = false;
+            b.turrets = 0;
+        }
+    }
+
     // ---------------------------------------------------------------- walls and gates
     const float aX = lx[size_t(avX)].pos, aZ = lz[size_t(avZ)].pos;
     const float gw = 14.0f;
@@ -583,6 +632,13 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
     }
 
     p.buildGrid();  // buildings and walls are final: blocked() / buildingAt() work from here on
+    // walkable ground storeys (after the grid: the facades read the neighbours); lamps join the district's lights
+    for (int i = 0; i < int(p.buildings.size()); ++i) {
+        p.interiors.push_back(planInterior(p, i));
+        for (const Furniture& f : p.interiors.back().furniture)
+            if (f.kind == FurnitureKind::Lamp)
+                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, 5.5f, Vec3{1.0f, 0.62f, 0.3f} * 2.2f, 0.06f, CityLight::Window});
+    }
 
     // ---------------------------------------------------------------- plaza
     {
@@ -764,6 +820,35 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
                                         shop ? Vec3{2.0f, 1.25f, 0.6f} : Vec3{1.1f, 0.7f, 0.35f}, 0.05f, shop ? CityLight::Shop : CityLight::Window});
                 }
             }
+        }
+    }
+    // ---------------------------------------------------------------- CONCEPT: skybridges and airships
+    for (const CityStreet& st : p.streets) {
+        if (st.kind != StreetKind::Street && st.kind != StreetKind::Lane) continue;
+        const float len = st.alongX ? st.r.width() : st.r.depth();
+        const float across = st.alongX ? st.r.depth() : st.r.width();
+        if (across > 16 || len < 24) continue;
+        const uint32_t h = hash2(seed ^ 0xb21du, int(st.r.x0), int(st.r.z0));
+        if (rnd01(h) > 0.35f) continue;
+        const float t = 0.3f + 0.4f * rnd01(hashU32(h));
+        const float along = (st.alongX ? st.r.x0 : st.r.z0) + len * t;
+        auto at = [&](float off) { return st.alongX ? Vec2{along, off} : Vec2{off, along}; };
+        const float lo = st.alongX ? st.r.z0 : st.r.x0, hi = st.alongX ? st.r.z1 : st.r.x1;
+        const int ba = p.buildingAt(at(lo - 1.5f).x, at(lo - 1.5f).y), bb = p.buildingAt(at(hi + 1.5f).x, at(hi + 1.5f).y);
+        if (ba < 0 || bb < 0) continue;
+        const CityBuilding &A = p.buildings[size_t(ba)], &B = p.buildings[size_t(bb)];
+        if (A.kind != BuildingKind::Tenement || B.kind != BuildingKind::Tenement || std::min(A.storeys, B.storeys) < 5) continue;
+        const float y = Y + storeyBase(3) + 0.05f;
+        const float fa = st.alongX ? A.r.z1 : A.r.x1, fb = st.alongX ? B.r.z0 : B.r.x0;  // facades facing the street
+        const Vec2 pa = st.alongX ? Vec2{along, fa} : Vec2{fa, along}, pb = st.alongX ? Vec2{along, fb} : Vec2{fb, along};
+        p.bridges.push_back({{pa.x, y, pa.y}, {pb.x, y, pb.y}});
+    }
+    {
+        Rng ar(hash2(seed, 0xa1, 0x5));
+        for (int k = 0; k < 3; ++k) {
+            const float x = p.inner.x0 + p.inner.width() * float(ar.range(0.15, 0.85));
+            const float z = p.inner.z0 + p.inner.depth() * float(ar.range(0.15, 0.85));
+            p.airships.push_back({{x, Y + float(ar.range(85.0, 140.0)), z}, float(ar.range(0.0, 6.28)), ar.nextU32()});
         }
     }
     return p;

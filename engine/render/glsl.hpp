@@ -27,7 +27,7 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_lightGrid;     // clusters x, y, z, uints per cluster list (0 = no point lights this frame)
   vec4 u_lightDepth;    // cluster near, far, slices / log2(far / near), haze sub-slices per cluster (0 = no haze)
   vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, unused
-  vec4 u_fogTint;       // rgb multiplier of the height-fog inscatter (soot), w unused
+  vec4 u_fogTint;       // rgb multiplier of the height-fog inscatter (soot), w = 1: CONCEPT look (RenderSettings::conceptLook)
 };
 #define u_seedOffset (u_seed.xy)
 #define u_time (u_camPos.w)

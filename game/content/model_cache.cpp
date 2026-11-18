@@ -106,8 +106,11 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
         w.put(int32_t(p.bone));
         w.put(int32_t(p.slot));
         w.put(p.local);
+        w.put(p.motion), w.put(p.hand), w.put(p.pivot), w.put(p.axis), w.put(p.amount);
         putMesh(w, p.mesh);
     }
+    w.put(uint32_t(m.vents.size()));
+    for (const WeaponVent& v : m.vents) w.put(int32_t(v.part)), w.put(v.pos), w.put(v.dir), w.put(v.size);
     w.put(uint32_t(m.skel.size()));
     for (const mm::Bone& b : m.skel.bones()) {
         w.put(uint32_t(b.name.size()));
@@ -153,7 +156,19 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
         p.bone = r.get<int32_t>();
         p.slot = r.get<int32_t>();
         p.local = r.get<mm::Mat4>();
-        if (!r.ok || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || !getMesh(r, p.mesh)) return false;
+        p.motion = r.get<uint8_t>(), p.hand = r.get<uint8_t>();
+        p.pivot = r.get<mm::Vec3>(), p.axis = r.get<mm::Vec3>(), p.amount = r.get<float>();
+        if (!r.ok || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || p.motion > 3 || p.hand > 2 || !std::isfinite(p.amount) ||
+            !std::isfinite(p.pivot.x + p.pivot.y + p.pivot.z + p.axis.x + p.axis.y + p.axis.z) || !getMesh(r, p.mesh))
+            return false;
+    }
+    const uint32_t vents = r.get<uint32_t>();
+    if (!r.ok || vents > MAX_RIGID) return false;
+    m.vents.resize(vents);
+    for (WeaponVent& v : m.vents) {
+        v.part = r.get<int32_t>(), v.pos = r.get<mm::Vec3>(), v.dir = r.get<mm::Vec3>(), v.size = r.get<float>();
+        if (!r.ok || v.part < 0 || v.part >= int32_t(rigid) || !std::isfinite(v.pos.x + v.pos.y + v.pos.z + v.dir.x + v.dir.y + v.dir.z + v.size))
+            return false;
     }
     const uint32_t bones = r.get<uint32_t>();
     if (!r.ok || bones == 0 || bones > MAX_BONES) return false;

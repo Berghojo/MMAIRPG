@@ -115,6 +115,8 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
             d.browColour = s.browColour;
             d.lips = s.lips;
             d.lipColour = s.lipColour;
+            d.pieceColours = s.piece;  // per NPC on the shared variant mesh
+            d.pieceMask = s.pieceMask;
             return d;
         };
         for (int s = 0; s < SLOT_COUNT; ++s) {

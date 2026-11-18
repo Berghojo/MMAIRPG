@@ -76,6 +76,7 @@ void usage() {
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|0..9>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss, 7/8 Unterstadt-Gegner, 9 Grundfigur)\n"
+        "  --style <standard|konzept> Bildstil; konzept = Prototyp des Concept-Art-Looks (im Spiel F4)\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
         "  --no-hud");
 }
@@ -125,6 +126,14 @@ Args parse(int argc, char** argv) {
             a.showcase = v == "all" ? int(game::Archetype::Count) : std::atoi(v.c_str());
         }
         else if (k == "--look") a.game.showcaseLook = val();
+        else if (k == "--style") {  // CONCEPT
+            const std::string v = val();
+            if (v != "standard" && v != "konzept" && v != "concept") {
+                usage();
+                std::exit(2);
+            }
+            a.game.conceptLook = v != "standard";
+        }
         else if (k == "--assets") a.assets = val();
         else if (k == "--quality") {
             if (!mm::parseQuality(val(), a.game.quality)) {

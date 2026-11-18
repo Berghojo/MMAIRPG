@@ -74,14 +74,22 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_DOME_HELM, EQ_HEAD, "KESSELHELM", P(Headwear::DomeHelm), 0, METAL,   -1, {.armor = 10, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
     {IT_WIDE_HAT,  EQ_HEAD, "SCHLAPPHUT", P(Headwear::WideHat),  0, LEATHER, -1, {.armor = 1, .crit = 0.03f}, H | R, ANY_CLASS},
     {IT_PLATED_HORN,    EQ_TOP, "PANZERROCK MIT SIGNALHORN", P(Torso::Plated), TV_GAUNTLETS | TV_HORN, METAL, -1, {.armor = 16, .maxHp = 10, .moveSpeed = 0.95f}, ALL, ANY_CLASS},
-    {IT_FIELD_COAT,     EQ_TOP, "FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_SASH | TV_MEDKIT, CLOTH, -1, {.armor = 5, .staminaRegen = 1.05f}, H | R, ANY_CLASS},
-    {IT_LEATHER_ARMOUR, EQ_TOP, "LEDERHARNISCH",   P(Torso::LeatherArmour), TV_GAUNTLETS | TV_SCARF | TV_SASH, LEATHER, -1, {.armor = 8, .crit = 0.02f}, H | R, ANY_CLASS},
-    {IT_DUSTER,         EQ_TOP, "STAUBMANTEL",     P(Torso::Duster), TV_GLOVES | TV_HARNESS, CLOTH, -1, {.armor = 5, .crit = 0.02f}, ALL, ANY_CLASS},
-    {IT_LEATHER_TROUSERS, EQ_TROUSERS, "LEDERHOSE",      P(Legwear::Trousers), LV_LEATHER, LEATHER, -1, {.armor = 2}, ALL, ANY_CLASS},
-    {IT_LEATHER_LEGGINGS, EQ_TROUSERS, "LEDERLEGGINGS",  P(Legwear::Leggings), LV_LEATHER, LEATHER, -1, {.armor = 1, .moveSpeed = 1.02f}, H | R, ANY_CLASS},
+    {IT_FIELD_COAT,     EQ_TOP, "FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_SASH | TV_MEDKIT | TV_STRAPS | TV_SHOULDER | TV_CUFFS, CLOTH, -1, {.armor = 5, .staminaRegen = 1.05f}, H | R, ANY_CLASS},
+    {IT_LEATHER_ARMOUR, EQ_TOP, "LEDERHARNISCH",   P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_SASH | TV_STRAPS | TV_TASSETS | TV_CUIRASS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, H | R, ANY_CLASS},
+    {IT_DUSTER,         EQ_TOP, "STAUBMANTEL",     P(Torso::Duster), TV_GLOVES | TV_HARNESS | TV_SHOULDER | TV_POCKETS | TV_CAPE, CLOTH, -1, {.armor = 5, .crit = 0.02f}, ALL, ANY_CLASS},
+    {IT_LEATHER_TROUSERS, EQ_TROUSERS, "LEDERHOSE",      P(Legwear::Trousers), LV_LEATHER | LV_KNEES, LEATHER, -1, {.armor = 2}, ALL, ANY_CLASS},
+    {IT_LEATHER_LEGGINGS, EQ_TROUSERS, "LEDERLEGGINGS",  P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_THIGHS, LEATHER, -1, {.armor = 1, .moveSpeed = 1.02f}, H | R, ANY_CLASS},
     {IT_TOWER_SHIELD, EQ_OFFHAND, "TURMSCHILD", P(Offhand::TowerShield), 0, METAL, -1, {.armor = 10, .moveSpeed = 0.96f}, ALL, ANY_CLASS},
+    {IT_BUCKLE_BOOTS, EQ_SHOES, "SCHNALLENSTIEFEL", P(Footwear::Boots),     FV_BUCKLES | FV_TOECAP, LEATHER, -1, {.armor = 3}, ALL, ANY_CLASS},
+    {IT_SPLINT_BOOTS, EQ_SHOES, "SCHIENENSTIEFEL",  P(Footwear::Boots),     FV_BUCKLES | FV_SHIN | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, H | R, ANY_CLASS},
+    {IT_PLATE_BOOTS,  EQ_SHOES, "PANZERSCHUHE",     P(Footwear::WorkBoots), FV_SABATON | FV_TOECAP, METAL, -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
 };
 // clang-format on
+
+int pct(float mul) { return int(std::lround((mul - 1.0f) * 100.0f)); }
+}  // namespace
+
+int itemCount() { return ITEM_COUNT; }
 
 ColourSlot colourOf(int slot) {
     switch (slot) {
@@ -93,10 +101,11 @@ ColourSlot colourOf(int slot) {
     }
 }
 
-int pct(float mul) { return int(std::lround((mul - 1.0f) * 100.0f)); }
-}  // namespace
-
-int itemCount() { return ITEM_COUNT; }
+std::array<CharSlot, PIECE_COLOURS> pieceChannels(int item) {
+    const int main = item > ITEM_NONE && item < ITEM_COUNT ? ITEMS[item].material : int(CLOTH);
+    const CharSlot own = main == LEATHER || main == METAL || main == CLOTH2 ? CharSlot(main) : CLOTH;
+    return {own, TRIM, own == CLOTH2 ? CLOTH : CLOTH2, own == LEATHER ? METAL : LEATHER};
+}
 
 const ItemInfo& itemInfo(int id) { return ITEMS[id >= 0 && id < ITEM_COUNT ? id : 0]; }
 

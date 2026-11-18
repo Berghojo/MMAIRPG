@@ -1,0 +1,315 @@
+#include "game/content/interior.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "engine/core/rng.hpp"
+#include "game/content/city.hpp"
+
+namespace game {
+
+using mm::Rng;
+using mm::Vec2;
+using mm::Vec3;
+
+namespace {
+
+constexpr float NOMINAL_BAY = 3.4f;               // the door bay's design width (buildings.cpp doorBay)
+constexpr float DOOR_CENTRE = 1.7f, DOOR_W = 1.3f;  // door opening centre / width in a nominal bay
+constexpr float KEEP_CLEAR = 1.1f;                // free radius in front of every doorway
+constexpr float MIN_ROOM = 3.0f;
+
+bool boxOverlapsCircle(Vec2 c, Vec2 half, Vec2 p, float r) {
+    const float dx = std::max(std::abs(p.x - c.x) - half.x, 0.0f), dz = std::max(std::abs(p.y - c.y) - half.y, 0.0f);
+    return dx * dx + dz * dz < r * r;
+}
+
+struct Builder {
+    const CityPlan& plan;
+    const CityBuilding& b;
+    BuildingInterior& in;
+    Rng rng;
+
+    /** Shell wall along side s, with the exterior door openings on that side cut out. */
+    void shellSide(int s) {
+        const Rect& r = b.r;
+        const bool alongX = s == 0 || s == 2;
+        const float lo = alongX ? r.x0 : r.z0, hi = alongX ? r.x1 : r.z1;
+        std::vector<std::pair<float, float>> gaps;
+        for (const InteriorDoor& d : in.doors)
+            if (d.exterior && d.side == s) {
+                const float c = alongX ? d.pos.x : d.pos.y;
+                gaps.push_back({c - d.width / 2, c + d.width / 2});
+            }
+        std::sort(gaps.begin(), gaps.end());
+        auto wall = [&](float a, float e) {
+            if (e - a < 0.01f) return;
+            Rect w;
+            switch (s) {
+                case 0: w = {a, r.z0, e, r.z0 + SHELL}; break;
+                case 2: w = {a, r.z1 - SHELL, e, r.z1}; break;
+                case 1: w = {r.x1 - SHELL, a, r.x1, e}; break;
+                default: w = {r.x0, a, r.x0 + SHELL, e}; break;
+            }
+            in.walls.push_back({w, 0, in.ceilingY, true});
+        };
+        float at = lo;
+        for (const auto& [g0, g1] : gaps) {
+            wall(at, g0);
+            at = g1;
+        }
+        wall(at, hi);
+    }
+
+    /** True if a partition at `pos` across `axisX` (x = pos when true) keeps clear of the doors on the walls it meets. */
+    bool partitionOk(const Rect& reg, bool atX, float pos) {
+        for (const InteriorDoor& d : in.doors) {
+            const float along = atX ? d.pos.x : d.pos.y;  // the door's coordinate on the split axis
+            const float across = atX ? d.pos.y : d.pos.x;
+            const float lo = atX ? reg.z0 : reg.x0, hi = atX ? reg.z1 : reg.x1;
+            if (across < lo - SHELL - 0.3f || across > hi + SHELL + 0.3f) continue;  // not on this region's boundary
+            if (std::abs(along - pos) < d.width / 2 + PARTITION + 0.35f) return false;
+        }
+        return true;
+    }
+
+    void split(const Rect& reg, int depth, std::vector<Rect>& leaves) {
+        const bool atX = reg.width() >= reg.depth();  // split the longer side
+        const float len = atX ? reg.width() : reg.depth();
+        if (len < 2 * MIN_ROOM + PARTITION || depth >= 3 || (len < 7.5f && rng.chance(0.5))) {
+            leaves.push_back(reg);
+            return;
+        }
+        const float lo = atX ? reg.x0 : reg.z0;
+        float pos = -1;
+        for (int k = 0; k < 8 && pos < 0; ++k) {
+            const float p = lo + len * float(rng.range(0.36, 0.64));
+            if (p - lo >= MIN_ROOM && lo + len - p >= MIN_ROOM && partitionOk(reg, atX, p)) pos = p;
+        }
+        if (pos < 0) {
+            leaves.push_back(reg);
+            return;
+        }
+        // partition with one doorway
+        const float c0 = atX ? reg.z0 : reg.x0, c1 = atX ? reg.z1 : reg.x1;
+        const float dc = c0 + 0.6f + DOORWAY / 2 + float(rng.next()) * std::max(0.0f, (c1 - c0) - 1.2f - DOORWAY);
+        auto part = [&](float a, float e) {
+            if (e - a < 0.01f) return;
+            const Rect w = atX ? Rect{pos - PARTITION / 2, a, pos + PARTITION / 2, e} : Rect{a, pos - PARTITION / 2, e, pos + PARTITION / 2};
+            in.walls.push_back({w, 0, in.ceilingY, false});
+        };
+        part(c0, dc - DOORWAY / 2);
+        part(dc + DOORWAY / 2, c1);
+        InteriorDoor d;
+        d.pos = atX ? Vec2{pos, dc} : Vec2{dc, pos};
+        d.normal = atX ? Vec2{1, 0} : Vec2{0, 1};
+        d.width = DOORWAY;
+        in.doors.push_back(d);
+        const Rect a = atX ? Rect{reg.x0, reg.z0, pos - PARTITION / 2, reg.z1} : Rect{reg.x0, reg.z0, reg.x1, pos - PARTITION / 2};
+        const Rect e = atX ? Rect{pos + PARTITION / 2, reg.z0, reg.x1, reg.z1} : Rect{reg.x0, pos + PARTITION / 2, reg.x1, reg.z1};
+        split(a, depth + 1, leaves);
+        split(e, depth + 1, leaves);
+    }
+
+    bool fits(const Rect& room, Vec2 c, Vec2 half) const {
+        if (c.x - half.x < room.x0 + 0.02f || c.x + half.x > room.x1 - 0.02f || c.y - half.y < room.z0 + 0.02f || c.y + half.y > room.z1 - 0.02f) return false;
+        for (const InteriorDoor& d : in.doors)
+            if (boxOverlapsCircle(c, half, d.pos, KEEP_CLEAR + (d.exterior ? 0.5f : 0.0f))) return false;
+        for (const Furniture& f : in.furniture)
+            if (f.half.x > 0 && std::abs(c.x - f.pos.x) < half.x + f.half.x + 0.3f && std::abs(c.y - f.pos.z) < half.y + f.half.y + 0.3f) return false;
+        return true;
+    }
+    void put(FurnitureKind k, Vec2 c, float yaw, Vec2 half) { in.furniture.push_back({k, {c.x, in.floorY, c.y}, yaw, half}); }
+    /** Against a wall of the room (the item's back to the wall, depth `d`, width `w`), first free spot. */
+    bool againstWall(const Rect& room, FurnitureKind k, float w, float d) {
+        const int start = int(rng.nextU32() % 4u);
+        for (int t = 0; t < 4; ++t) {
+            const int s = (start + t) % 4;  // wall: 0 -z, 1 +x, 2 +z, 3 -x
+            const bool alongX = s == 0 || s == 2;
+            const Vec2 half = alongX ? Vec2{w / 2, d / 2} : Vec2{d / 2, w / 2};
+            const float yaw = float(s) * mm::PI / 2;  // item faces into the room
+            const float len = alongX ? room.width() : room.depth();
+            for (int k2 = 0; k2 < 5; ++k2) {
+                const float a = (alongX ? room.x0 : room.z0) + w / 2 + 0.05f + float(rng.next()) * std::max(0.0f, len - w - 0.1f);
+                Vec2 c;
+                switch (s) {
+                    case 0: c = {a, room.z0 + d / 2 + 0.02f}; break;
+                    case 2: c = {a, room.z1 - d / 2 - 0.02f}; break;
+                    case 1: c = {room.x1 - d / 2 - 0.02f, a}; break;
+                    default: c = {room.x0 + d / 2 + 0.02f, a}; break;
+                }
+                if (fits(room, c, half)) {
+                    put(k, c, yaw, half);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    /** Table with chairs in the middle of the room. */
+    void tableSet(const Rect& room, bool chairs) {
+        const Vec2 c = room.center();
+        const bool alongX = room.width() >= room.depth();
+        const Vec2 half = alongX ? Vec2{0.7f, 0.42f} : Vec2{0.42f, 0.7f};
+        if (!fits(room, c, half)) return;
+        put(FurnitureKind::Table, c, alongX ? 0.0f : mm::PI / 2, half);
+        if (!chairs) return;
+        for (int s = 0; s < 4; ++s) {
+            const Vec2 dir = s == 0 ? Vec2{0, -1} : s == 1 ? Vec2{1, 0} : s == 2 ? Vec2{0, 1} : Vec2{-1, 0};
+            const Vec2 at = c + Vec2{dir.x * (half.x + 0.32f), dir.y * (half.y + 0.32f)};
+            if (fits(room, at, {0.2f, 0.2f})) put(FurnitureKind::Chair, at, float(s) * mm::PI / 2 + mm::PI, {0.2f, 0.2f});
+        }
+    }
+
+    void furnish(const InteriorRoom& room) {
+        const Rect& r = room.r;
+        switch (room.kind) {
+            case HouseRoom::Hall: againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f); break;
+            case HouseRoom::Parlour:
+                tableSet(r, true);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                break;
+            case HouseRoom::Kitchen:
+                againstWall(r, FurnitureKind::Stove, 0.8f, 0.7f);
+                tableSet(r, true);
+                againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                break;
+            case HouseRoom::Bedroom:
+                againstWall(r, FurnitureKind::Bed, 1.0f, 2.0f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                break;
+            case HouseRoom::Store:
+                for (int k = 0; k < 3; ++k) againstWall(r, k == 1 ? FurnitureKind::Barrel : FurnitureKind::Crates, 0.9f, 0.9f);
+                break;
+            case HouseRoom::Shop:
+                againstWall(r, FurnitureKind::Counter, 2.4f, 0.6f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                break;
+            case HouseRoom::Workshop:
+                for (int k = 0; k < 4; ++k) againstWall(r, FurnitureKind::Workbench, 1.8f, 0.8f);
+                for (int k = 0; k < 3; ++k) againstWall(r, FurnitureKind::Crates, 0.9f, 0.9f);
+                break;
+        }
+        // a hanging gas lamp in the middle of every room (no collision)
+        put(FurnitureKind::Lamp, r.center(), 0, {0, 0});
+        in.furniture.back().pos.y = in.ceilingY;
+    }
+};
+
+/** Flood fill (0.25 m cells, 0.3 m actor clearance) from just inside each exterior door: does it reach every room? */
+bool allRoomsReachable(const BuildingInterior& in) {
+    if (in.rooms.empty()) return true;
+    const float cell = 0.25f;
+    const Rect& r = in.inner;
+    const int W = int(r.width() / cell) + 1, H = int(r.depth() / cell) + 1;
+    std::vector<uint8_t> seen(size_t(W * H), 0);
+    auto pos = [&](int x, int z) { return Vec2{r.x0 + (float(x) + 0.5f) * cell, r.z0 + (float(z) + 0.5f) * cell}; };
+    std::vector<std::pair<int, int>> stack;
+    for (const InteriorDoor& d : in.doors)
+        if (d.exterior) {
+            const Vec2 p = d.pos - d.normal * 0.9f;
+            stack.push_back({int((p.x - r.x0) / cell), int((p.y - r.z0) / cell)});
+        }
+    while (!stack.empty()) {
+        const auto [x, z] = stack.back();
+        stack.pop_back();
+        if (x < 0 || z < 0 || x >= W || z >= H || seen[size_t(z * W + x)]) continue;
+        const Vec2 q = pos(x, z);
+        if (in.blocked(q.x, q.y, 0.3f)) continue;
+        seen[size_t(z * W + x)] = 1;
+        stack.insert(stack.end(), {{x + 1, z}, {x - 1, z}, {x, z + 1}, {x, z - 1}});
+    }
+    for (const InteriorRoom& rm : in.rooms) {
+        bool reached = false;
+        for (int z = 0; z < H && !reached; ++z)
+            for (int x = 0; x < W && !reached; ++x)
+                reached = seen[size_t(z * W + x)] && rm.r.contains(pos(x, z).x, pos(x, z).y);
+        if (!reached) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool BuildingInterior::blocked(float x, float z, float margin) const {
+    for (const InteriorWall& w : walls)
+        if (w.r.contains(x, z, -margin)) return true;
+    for (const Furniture& f : furniture)
+        if (f.half.x > 0 && std::abs(x - f.pos.x) < f.half.x + margin && std::abs(z - f.pos.z) < f.half.y + margin) return true;
+    return false;
+}
+
+int BuildingInterior::roomAt(float x, float z) const {
+    for (size_t i = 0; i < rooms.size(); ++i)
+        if (rooms[i].r.contains(x, z, -PARTITION)) return int(i);
+    return -1;
+}
+
+BuildingInterior planInterior(const CityPlan& plan, int index) {
+    const CityBuilding& b = plan.buildings[size_t(index)];
+    BuildingInterior in;
+    in.building = index;
+    in.inner = {b.r.x0 + SHELL, b.r.z0 + SHELL, b.r.x1 - SHELL, b.r.z1 - SHELL};
+    in.floorY = CityPlan::SIDEWALK_Y;
+    const bool factory = b.kind == BuildingKind::Factory;
+    in.ceilingY = factory ? b.height : CityPlan::GROUND_STOREY;
+    Builder B{plan, b, in, Rng(b.seed ^ 0x1a7e0u)};
+
+    // entrances: the facade's ground-storey door bays (factories: their gates)
+    for (const FacadeSide& f : facadeSides(plan, index))
+        for (int j = 0; j < f.bays; ++j) {
+            const Bay bay = bayKind(b, f, 0, j);
+            if (bay != Bay::Door && bay != Bay::FactoryGate) continue;
+            const float scale = f.bayWidth / (factory ? 6.0f : NOMINAL_BAY);
+            const float centre = factory ? f.bayWidth / 2 : DOOR_CENTRE * scale;
+            InteriorDoor d;
+            d.pos = f.origin + f.along * (float(j) * f.bayWidth + centre) - f.normal * (SHELL / 2);
+            d.normal = f.normal;
+            d.width = factory ? 3.4f * scale : DOOR_W * scale;
+            d.exterior = true;
+            d.side = f.side;
+            d.bay = j;
+            in.doors.push_back(d);
+        }
+    for (int s = 0; s < 4; ++s) B.shellSide(s);
+    if (in.inner.width() < 1.5f || in.inner.depth() < 1.5f) return in;
+
+    // rooms (factories: one hall)
+    std::vector<Rect> leaves;
+    if (factory) leaves.push_back(in.inner);
+    else B.split(in.inner, 0, leaves);
+    const Vec2 mainDoor = in.doors.empty() ? in.inner.center() : in.doors.front().pos;
+    size_t hall = 0;
+    float best = 1e9f;
+    for (size_t i = 0; i < leaves.size(); ++i) {
+        const Vec2 c = leaves[i].center();
+        const float dd = length(c - mainDoor);
+        if (dd < best) best = dd, hall = i;
+    }
+    static constexpr HouseRoom CYCLE[] = {HouseRoom::Parlour, HouseRoom::Kitchen, HouseRoom::Bedroom, HouseRoom::Store, HouseRoom::Parlour};
+    int next = int(b.seed % 5u);
+    for (size_t i = 0; i < leaves.size(); ++i) {
+        InteriorRoom room{leaves[i], HouseRoom::Parlour};
+        if (factory) room.kind = HouseRoom::Workshop;
+        else if (i == hall) room.kind = (b.seed >> 9) % 3u == 0 ? HouseRoom::Shop : HouseRoom::Hall;
+        else room.kind = CYCLE[size_t(next++ % 5)];
+        in.rooms.push_back(room);
+    }
+    // the stairs up (the upper storeys are not walkable yet): against a wall of the hall, else any room
+    if (!factory && !in.rooms.empty()) {
+        if (!B.againstWall(in.rooms[hall].r, FurnitureKind::Stairs, 1.1f, 2.6f))
+            for (const InteriorRoom& rm : in.rooms)
+                if (B.againstWall(rm.r, FurnitureKind::Stairs, 1.1f, 2.6f)) break;
+    }
+    for (const InteriorRoom& rm : in.rooms) B.furnish(rm);
+    // every room must stay reachable from the entrances: drop furniture (last placed first) until it is
+    while (!allRoomsReachable(in)) {
+        size_t last = in.furniture.size();
+        while (last > 0 && in.furniture[last - 1].half.x <= 0) --last;  // lamps never block
+        if (last == 0) break;
+        in.furniture.erase(in.furniture.begin() + std::ptrdiff_t(last - 1));
+    }
+    return in;
+}
+
+}  // namespace game

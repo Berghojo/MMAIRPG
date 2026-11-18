@@ -34,6 +34,18 @@ struct RigidPart {
     int stowBone = -1;
     mm::Mat4 stowLocal;
     StowReach reach = StowReach::None;
+    // steam-driven weapon part (weapons.hpp MovingPart): moved about pivot/axis (mesh frame) by the wielder's
+    // SteamDrive; motion 0 = still (weapons.hpp SteamMotion)
+    uint8_t motion = 0;
+    uint8_t hand = 0;  // weapons: 1 main hand, 2 off hand (whose SteamDrive moves it); 0 not a weapon
+    mm::Vec3 pivot, axis{0, 0, 1};
+    float amount = 0;
+};
+/** Steam vent of a weapon, in the mesh frame of rigid part `part` (follows it in the hand and the holster). */
+struct WeaponVent {
+    int part = 0;
+    mm::Vec3 pos, dir{0, 1, 0};
+    float size = 0.1f;
 };
 
 /** Skinned slot meshes (bind-pose positions in metres, character root at the origin, +Z forward). */
@@ -46,6 +58,7 @@ struct CharacterModel {
     static constexpr int LODS = 3;
     std::array<CharacterLod, LODS> lods;
     std::vector<RigidPart> rigid;
+    std::vector<WeaponVent> vents;
     int lodCount = LODS;  // previews build only LOD 0
     /** humanoidRig() hierarchy; MakeHuman bodies refit its offsets to their own proportions. */
     mm::Skeleton skel;

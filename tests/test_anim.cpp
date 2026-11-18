@@ -927,3 +927,75 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
         }
     }
 }
+
+TEST("Dampfantrieb: Druck steigt im Ausholen, Kolben schlaegt beim Treffer aus und faehrt zurueck") {
+    game::CharacterState s;
+    s.weapon = uint8_t(game::Weapon::Cleaver);
+    s.offhand = uint8_t(game::Offhand::Cleaver);
+    s.weaponDrawn = 1;
+    s.action = game::Action::Attack2;
+    s.attackStyle = game::AttackStyle::DualCleaver;
+    s.attackStep = 1;  // the right hand's chop
+    const float dur = game::animActionLength(s), hit = game::animStrikeTime(s);
+    CHECK(hit > 0 && hit < dur);
+    s.actionTime = 0;
+    const float idle = game::weaponSteam(s, false).pressure;
+    s.actionTime = hit * 0.8f;
+    game::SteamDrive d = game::weaponSteam(s, false);
+    CHECK(d.pressure > idle + 0.3f);
+    CHECK(d.piston < 0.2f);
+    CHECK_EQ(d.sinceHit, -1.0f);
+    CHECK_EQ(game::weaponSteam(s, true).sinceHit, -1.0f);  // the left cleaver waits for its own chop
+    s.actionTime = hit + 0.04f;
+    d = game::weaponSteam(s, false);
+    CHECK(d.piston > 0.9f);
+    CHECK_NEAR(d.sinceHit, 0.04f, 1e-3f);
+    CHECK(d.spin > 0.3f && d.spin <= 1.0f);
+    s.actionTime = dur;
+    d = game::weaponSteam(s, false);
+    CHECK(d.piston < 0.02f);
+    CHECK_NEAR(d.spin, 1.0f, 1e-4f);  // whole turns: back to the rest angle
+    // cross finisher: both blades fire; stowed weapons are cold
+    s.attackStep = 3;
+    s.actionTime = game::animStrikeTime(s) + 0.05f;
+    CHECK(game::weaponSteam(s, false).piston > 0.9f && game::weaponSteam(s, true).piston > 0.9f);
+    s.weaponDrawn = 0;
+    CHECK_EQ(game::weaponSteam(s, false).pressure, 0.0f);
+}
+
+TEST("Tod: der Schlag wirft den Koerper weg, er schlaegt hart auf und bleibt liegen") {
+    const game::HumanoidRig& rig = game::humanoidRig();
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground g{&hf};
+    auto pelvisAt = [&](float hitDir, float u, Mat4& pelvis) {
+        game::CharacterState s;
+        s.pos = {0, hf.height(0, 0), 0};
+        s.action = game::Action::Death;
+        s.hitDir = hitDir;
+        s.actionTime = u * game::actionDuration(game::Action::Death);
+        mm::Pose pose;
+        Mat4 root;
+        game::HumanoidAnimator().evaluate(s, g, pose, root);
+        std::vector<Mat4> world;
+        computeWorld(rig.skel, pose, Mat4{}, world);
+        pelvis = world[size_t(rig.pelvis)];
+        return translation(world[size_t(rig.pelvis)]);
+    };
+    Mat4 m;
+    const Vec3 stand = pelvisAt(0, 0, m);
+    const Vec3 early = pelvisAt(0, 0.2f, m);
+    const Vec3 down = pelvisAt(0, game::DEATH_IMPACT, m);
+    const Vec3 end = pelvisAt(0, 1, m);
+    CHECK(stand.y - early.y < 0.4f);  // still going down when the impact comes
+    CHECK(stand.y - down.y > 0.6f);   // on the ground at the impact
+    CHECK(std::abs(end.y - down.y) < 0.05f);  // and stays there after the bounce
+    CHECK(down.z < stand.z - 0.2f);  // struck from the front: thrown backwards
+    // struck from behind: pitched forwards onto the face (the pelvis turns the other way)
+    Mat4 back, front;
+    pelvisAt(0, 1, back);
+    pelvisAt(PI, 1, front);
+    const Vec3 upBack = back.transformDir({0, 1, 0}), upFront = front.transformDir({0, 1, 0});
+    CHECK(upBack.z < -0.7f);
+    CHECK(upFront.z > 0.7f);
+}

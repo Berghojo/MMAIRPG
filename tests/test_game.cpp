@@ -7,6 +7,7 @@
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/content/humanbeard.hpp"
 #include "game/content/humanhair.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/model_cache.hpp"
@@ -14,6 +15,7 @@
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/sim/dungeon.hpp"
+#include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -453,6 +455,26 @@ TEST("Instanz: Trash oeffnet das Dampfschott, Boss Phase 2, Truhe und Schluessel
     for (const game::Actor& a : f.sim->actors()) CHECK(!a.instance);
 }
 
+TEST("Instanz: gefallene Gegner verschwinden nach CORPSE_TIME, der Boss bleibt liegen") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    int trash = -1;
+    for (game::Actor& a : f.sim->actors())
+        if (a.instance && a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) {
+            trash = a.id;
+            a.hp = 0, a.anim.action = game::Action::Death, a.anim.actionTime = 0;
+            break;
+        }
+    CHECK(trash >= 0);
+    f.boss()->hp = 0, f.boss()->anim.action = game::Action::Death;
+    static_assert(game::CORPSE_SINK < game::CORPSE_TIME);
+    f.step(game::CORPSE_TIME - 1.0f);
+    CHECK(f.sim->find(trash) != nullptr);  // still lying there (the client is sinking it by now)
+    f.step(2.0f);
+    CHECK(f.sim->find(trash) == nullptr);
+    CHECK(f.boss() != nullptr);
+}
+
 TEST("Instanz: Wipe setzt Gruppe an den Eingang und den Boss zurueck") {
     DungeonFixture f;
     f.sim->enterInstance();
@@ -566,10 +588,12 @@ TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
     float minGap = 1;
     for (size_t i = 0; i < S.layers.size(); ++i) {
         const game::sculpt::Layer& L = S.layers[i];
-        if (L.proxy || !L.hard || L.shapes.empty() || L.shapes[0].kind != game::sculpt::Shape::LoftK) continue;
+        // plate and rim layers are trim masks of the modelled plates (proxies, hard, a loft shell)
+        if (!L.hard || L.shapes.empty() || L.shapes[0].kind != game::sculpt::Shape::LoftK || L.shapes[0].shellT <= 0) continue;
         const game::sculpt::Shape& sh = L.shapes[0];
         CHECK(sh.isRigid);  // plates and their rims follow one bone (or two), not the skin
-        if (i + 1 >= S.layers.size() || !S.layers[i + 1].proxy) continue;  // a rim; plates have the fill that hides what is under them
+        CHECK(L.proxy);     // not meshed by surface nets: the hard-surface kit builds the visible plate
+        if (i + 1 >= S.layers.size() || !S.layers[i + 1].proxy || S.layers[i + 1].hard) continue;  // a rim; plates have the fill
         ++plates;
         if (!S.mh) continue;
         // the inner face of the plate, where the plate exists (not cut away), keeps clear of the skin
@@ -584,10 +608,109 @@ TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
             }
     }
     CHECK(plates >= 10);  // breastplate, plackart, fauld lames, tassets, vambraces, cuisses, shin plates
+    // the modelled plates: merged per bone and material, closed meshes of real thickness
+    size_t tris = 0;
+    for (const auto& m : S.modelled) {
+        CHECK(m.bone >= 0 && m.bone < int(S.B.size()));
+        tris += m.soup.triangles();
+    }
+    CHECK(S.modelled.size() >= 8);
+    CHECK(tris > 5000);
     if (S.mh) {
         CHECK(samples > 500);
         CHECK(minGap > 0.0f);  // air between every plate and the body
     }
+}
+
+TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - modelliert, ausserhalb der Haut") {
+    using game::Archetype;
+    const auto& r = game::humanoidRig();
+    struct Count {
+        int pieces = 0;
+        size_t verts = 0, inside = 0;
+    };
+    auto sculpt = [](Archetype a, auto&& visit) {
+        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+        game::sculpt::sculptCharacter(S);
+        for (const auto& m : S.modelled) visit(S, m);
+    };
+    // count the modelled pieces on (bone, slot) and their vertices that sink into the skin
+    auto count = [&](Archetype a, int bone, int slot) {
+        Count c;
+        sculpt(a, [&](game::sculpt::Sculptor& S, const game::sculpt::Sculptor::Modelled& m) {
+            if (m.bone != bone || m.slot != slot) return;
+            ++c.pieces;
+            c.verts += m.soup.p.size();
+            if (S.mh)
+                for (const Vec3& p : m.soup.p) c.inside += S.mh->field.sample(p, 0xffffffffu, 1.0f) < -0.002f;
+        });
+        return c;
+    };
+    for (int s = 0; s < 2; ++s) {
+        // Klinge: tassets (leather top lame, metal lames), thigh straps and pouches, all on the thigh
+        const Count lames = count(Archetype::Striker, r.thigh[size_t(s)], game::METAL);
+        const Count leather = count(Archetype::Striker, r.thigh[size_t(s)], game::LEATHER);
+        CHECK(lames.verts > 200 && leather.verts > 200);
+        CHECK(lames.inside == 0u);
+        CHECK(leather.inside == 0u);
+        // Bollwerk: four brass-edged lames under the faulds, gear bosses and greave trim on the shin
+        CHECK(count(Archetype::Vanguard, r.thigh[size_t(s)], game::METAL).verts > 400);
+        const Count boss = count(Archetype::Vanguard, r.shin[size_t(s)], game::TRIM);
+        CHECK(boss.verts > 100);
+        CHECK(boss.inside == 0u);
+    }
+    // Klinge: pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
+    const Count pecs = count(Archetype::Striker, r.chest, game::METAL), belly = count(Archetype::Striker, r.spine, game::METAL);
+    CHECK(pecs.verts > 200 && belly.verts > 200);
+    CHECK(pecs.inside == 0u);
+    CHECK(belly.inside == 0u);
+    CHECK(count(Archetype::Striker, r.chest, game::GLOW).verts > 0u);
+    // Schuetze: flap pockets on the duster's hips (leather flaps)
+    CHECK(count(Archetype::Hero, r.pelvis, game::LEATHER).verts > 100u);
+}
+
+TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen am Becken mitgefuehrt") {
+    using game::Archetype;
+    const auto& r = game::humanoidRig();
+    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker)), bw(game::archetypeAppearance(Archetype::Vanguard));
+    game::sculpt::sculptCharacter(kl);
+    game::sculpt::sculptCharacter(bw);
+    // Klinge: plate behind the chest (back plate), lames behind the spine
+    const float chestZ = kl.P(r.chest, {0, 0, 0}).z;
+    size_t backVerts = 0, blended = 0;
+    for (const auto& m : kl.modelled) {
+        if (m.slot == game::METAL && (m.bone == r.chest || m.bone == r.spine))
+            for (const Vec3& p : m.soup.p) backVerts += p.z < chestZ - 0.05f;
+        // tassets hang from the belt: blended into the pelvis, more at the top than at the bottom
+        if (m.bone == r.thigh[0] || m.bone == r.thigh[1]) {
+            if (m.slot == game::METAL) {
+                CHECK_EQ(m.bone2, r.pelvis);
+                CHECK(m.w2a > m.w2b);
+            }
+            blended += m.bone2 == r.pelvis;
+        }
+    }
+    CHECK(backVerts > 300u);
+    CHECK(blended >= 4u);
+    // Bollwerk: a lamed gorget on the neck, blended into the chest, clear of the skin
+    size_t gorget = 0, inside = 0;
+    for (const auto& m : bw.modelled)
+        if (m.bone == r.neck && m.slot == game::METAL) {
+            CHECK_EQ(m.bone2, r.chest);
+            gorget += m.soup.p.size();
+            if (bw.mh)
+                for (const Vec3& p : m.soup.p) inside += bw.mh->field.sample(p, 0xffffffffu, 1.0f) < -0.002f;
+        }
+    CHECK(gorget > 300u);
+    CHECK_EQ(inside, size_t(0));
+    // the built mesh carries the blend: tasset vertices on the thigh with a share of the pelvis
+    const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
+    size_t shared = 0;
+    for (size_t i = 0; i < m.lods[0].slots[game::METAL].skin.size(); ++i) {
+        const auto& sk = m.lods[0].slots[game::METAL].skin[i];
+        shared += (sk.bone[0] == r.thigh[0] || sk.bone[0] == r.thigh[1]) && sk.bone[1] == r.pelvis && sk.weight[1] > 30 && sk.weight[0] > 30;
+    }
+    CHECK(shared > 100u);
 }
 
 TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
@@ -607,12 +730,15 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, 
     const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
     const auto& rig = game::humanoidRig();
     int shield = 0;
+    size_t tris = 0;
     for (const game::RigidPart& part : m.rigid)
         if (part.bone == rig.foreArm[0]) {
             ++shield;
+            tris += part.mesh.indices.size() / 3;
             CHECK(part.stowBone == rig.chest);
         }
-    CHECK(shield >= 20);  // board, frame, slot, gear, rivets
+    CHECK(shield >= 3);     // hand-modelled: one mesh per material (board, brass rim/gear/rivets, lit slot)
+    CHECK(tris >= 1000);
 }
 
 TEST("Modell-Cache: Version nach dem Umbau der Figuren erhoeht") {
@@ -887,10 +1013,13 @@ TEST("Haare: Karten sitzen auf dem Kopf und folgen der Kopfform, Gewichte normie
 
 TEST("Haare: LOD-Budget wie der Koerper, ein Mantel macht nicht kahl") {
     using SC = game::StyleCategory;
-    auto cardTris = [](const game::CharacterLod& lod) {  // card triangles only (sculpted beards share the slot)
+    auto cardTris = [](const game::CharacterLod& lod) {  // scalp card triangles only (beards share the slot)
         const MeshData& md = lod.slots[game::HAIR];
         size_t n = 0;
-        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) n += md.vertices[md.indices[t]].u > 4.0f;
+        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+            const float u = md.vertices[md.indices[t]].u;
+            n += u > 4.0f && u < game::BEARD_CARD_U;
+        }
         return n;
     };
     for (game::Hair h : {game::Hair::Cropped, game::Hair::Long, game::Hair::Bun}) {
@@ -973,8 +1102,17 @@ TEST("Stadt: Spawn auf der Strasse, nicht im Gebaeude; Waende blockieren") {
         }
     }
     const game::CityBuilding& b = p.buildings[bi];
-    const Vec2 c = b.r.center();
-    CHECK(p.blocked(c.x, c.y));
+    // a solid stretch of the -z facade (houses are walkable inside: only walls and furniture block)
+    Vec2 c = b.r.center();
+    for (float t = 0.1f; t < 0.9f; t += 0.02f) {
+        const float x = b.r.x0 + b.r.width() * t;
+        if (p.interiors[bi].blocked(x - 0.9f, b.r.z0 + 0.2f, 0) && p.interiors[bi].blocked(x + 0.9f, b.r.z0 + 0.2f, 0) &&
+            p.interiors[bi].blocked(x, b.r.z0 + 0.2f, 0)) {
+            c.x = x;
+            break;
+        }
+    }
+    CHECK(p.blocked(c.x, b.r.z0 + 0.2f));
     CHECK_EQ(p.buildingAt(c.x, c.y), int(bi));
     // the sim stops a walker at the facade
     Heightfield hf;
@@ -1092,7 +1230,17 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
         for (float z = p.plaza.z0 + 1; z < p.plaza.z1; z += 2)
             for (float x = p.plaza.x0 + 1; x < p.plaza.x1; x += 2) ++plazaCells, plazaFree += p.reachable(x, z) ? 1 : 0;
         CHECK(plazaFree * 10 >= plazaCells * 8);
-        for (const game::CityBuilding& b : p.buildings) CHECK(!p.reachable(b.r.center().x, b.r.center().y));
+        // shell walls are never reachable; most houses have an entrance whose street side is
+        int entrance = 0;
+        for (size_t i = 0; i < p.buildings.size(); ++i) {
+            const game::CityBuilding& b = p.buildings[i];
+            CHECK(!p.reachable(b.r.x0 + 0.15f, b.r.z0 + 0.15f));  // shell corner: never a door
+            bool any = false;
+            for (const game::InteriorDoor& d : p.interiors[i].doors)
+                if (d.exterior) any = any || p.reachable(d.pos.x + d.normal.x * 1.5f, d.pos.y + d.normal.y * 1.5f);
+            entrance += any;
+        }
+        CHECK(entrance * 10 >= int(p.buildings.size()) * 7);
         const game::CityNav nav = game::cityNav(p);
         int streetNodes = 0, reached = 0;
         for (const game::CityNav::Node& n : nav.nodes) {
@@ -1932,12 +2080,18 @@ TEST("Ausruestung: Gegenstandstabelle - Ids stabil, Platz und Aussehen gueltig, 
     for (int s = 0; s < game::EQ_COUNT; ++s) CHECK_EQ(bot.item(game::EquipSlot(s)), 0);
 }
 
-TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versionen abgelehnt") {
+TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere Versionen abgelehnt") {
     const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
-    const std::vector<uint8_t> v2 = hero.encode();
-    CHECK_EQ(int(v2[0]), 2);
-    CHECK_EQ(v2.size(), size_t(2 + 5 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));  // 5 length-prefixed sections
+    const std::vector<uint8_t> v3 = hero.encode();
+    CHECK_EQ(int(v3[0]), 3);
+    // 6 length-prefixed sections, the piece colours empty
+    CHECK_EQ(v3.size(), size_t(2 + 6 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));
     game::Appearance back;
+    CHECK(game::Appearance::decode(v3, back));
+    CHECK(back == hero);
+    // version 2 has no piece colours section
+    std::vector<uint8_t> v2(v3.begin(), v3.end() - 1);
+    v2[0] = 2;
     CHECK(game::Appearance::decode(v2, back));
     CHECK(back == hero);
     // version 1: styles per outfit category (hair, beard, head, torso, legs, feet, hands, shoulders, back, weapon,
@@ -1974,7 +2128,7 @@ TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versione
     CHECK_EQ(m.prosthetic(game::P_LEG_R), 1);
     CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_IRON_JAW));
     CHECK_EQ(m.prosthetic(game::P_EXTRA), int(game::EXTRA_TAIL));
-    CHECK_EQ(int(m.encode()[0]), 2);  // re-encodes as v2
+    CHECK_EQ(int(m.encode()[0]), 3);  // re-encodes as v3
     // the old boiler heart (core) becomes the boiler pack, eyes win over the jaw, a waistcoat with scarf maps exactly
     v1[v1.size() - 1] = 1;
     v1[v1.size() - 4] = 1;
@@ -1985,13 +2139,14 @@ TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versione
     CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_MONOCLE));
     CHECK_EQ(m.item(game::EQ_TOP), int(game::IT_WAISTCOAT_SCARF));
     // rejected: unknown versions, truncated records, bad species
-    std::vector<uint8_t> bad = v2;
-    bad[0] = 3;
+    std::vector<uint8_t> bad = v3;
+    bad[0] = 4;
     CHECK(!game::Appearance::decode(bad, m));
     bad[0] = 0;
     CHECK(!game::Appearance::decode(bad, m));
     CHECK(!game::Appearance::decode(std::vector<uint8_t>(v1.begin(), v1.end() - 3), m));
     CHECK(!game::Appearance::decode(std::vector<uint8_t>(v2.begin(), v2.end() - 1), m));
+    CHECK(!game::Appearance::decode(std::vector<uint8_t>(v3.begin(), v3.end() - 1), m));
     std::vector<uint8_t> rat = v1;
     rat[1] = 9;
     CHECK(!game::Appearance::decode(rat, m));
@@ -2003,6 +2158,61 @@ TEST("Ausruestung: Kodierung v2, v1-Datensaetze werden migriert, andere Versione
     CHECK(game::Appearance::decode(wrong, m));
     CHECK_EQ(m.item(game::EQ_HEAD), 0);
     CHECK_EQ(m.item(game::EQ_TOP), 0);
+}
+
+TEST("Ausruestung: Teilfarben - je Stueck bis zu 4 Kanaele, kodiert, begrenzt, nur fuer das Stueck") {
+    game::Appearance a = game::archetypeAppearance(game::Archetype::Mender);  // field coat (cloth), leather trousers, boots
+    const auto coat = game::pieceChannels(a.item(game::EQ_TOP));
+    CHECK(coat[0] == game::CLOTH && coat[1] == game::TRIM && coat[2] == game::CLOTH2 && coat[3] == game::LEATHER);
+    const auto hose = game::pieceChannels(a.item(game::EQ_TROUSERS));
+    CHECK(hose[0] == game::LEATHER && hose[3] == game::METAL);
+    mm::Vec3 c{-1, -1, -1};
+    CHECK(!game::pieceAlbedo(a, game::EQ_TOP, game::CLOTH, c));  // nothing set: the wearer's colour
+    CHECK_EQ(c.x, -1.0f);
+    a.pieceColours[game::EQ_TOP][0] = 3;  // the coat in cloth colour 2, its brass in trim colour 0
+    a.pieceColours[game::EQ_TOP][1] = 1;
+    a.pieceColours[game::EQ_HEAD][2] = 200;  // clamped to the palette end
+    a.pieceColours[game::EQ_SHOULDERS][0] = 2;  // no shoulder item: cleared
+    a.sanitize();
+    CHECK_EQ(int(a.pieceColours[game::EQ_SHOULDERS][0]), 0);
+    CHECK_EQ(int(a.pieceColours[game::EQ_HEAD][2]), game::paletteSize(game::C_CLOTH2, a.species));
+    CHECK(game::pieceAlbedo(a, game::EQ_TOP, game::CLOTH, c));
+    const mm::Vec3 want = game::paletteColour(game::C_CLOTH, a.species, 2);
+    CHECK_NEAR(c.x, std::pow(want.x, 2.2f), 1e-5f);
+    CHECK(game::pieceAlbedo(a, game::EQ_TOP, game::TRIM, c));
+    CHECK(!game::pieceAlbedo(a, game::EQ_TOP, game::METAL, c));       // not one of the coat's channels
+    CHECK(!game::pieceAlbedo(a, game::EQ_TROUSERS, game::LEATHER, c));  // other pieces keep theirs
+    CHECK(!game::pieceAlbedo(a, game::EQ_WEAPON, game::METAL, c));      // weapons have no piece colours
+    // round trip, 2 bytes per channel set
+    game::Appearance b;
+    CHECK(game::Appearance::decode(a.encode(), b));
+    CHECK(a == b);
+    CHECK_EQ(a.encode().size(), game::archetypeAppearance(game::Archetype::Mender).encode().size() + 6);
+    CHECK(a.hash() == game::archetypeAppearance(game::Archetype::Mender).hash());  // same shape: the mesh is shared
+    std::vector<uint8_t> bad = a.encode();
+    bad[bad.size() - 2] = 250;  // channel key out of range
+    CHECK(!game::Appearance::decode(bad, b));
+}
+
+TEST("Ausruestung: Teilfarben - Ecken tragen ihr Stueck (Lagen und modellierte Platten), Haut keines") {
+    auto tags = [](const game::CharacterModel& m, int slot) {
+        std::array<size_t, game::EQ_ARMOUR_SLOTS + 2> n{};
+        for (int lod = 0; lod < m.lodCount; ++lod)
+            for (const MeshVertex& v : m.lods[size_t(lod)].slots[size_t(slot)].vertices) n[std::min(size_t(v.g), n.size() - 1)]++;
+        return n;
+    };
+    const game::CharacterModel& mender = allCharacters()[size_t(game::Archetype::Mender)];
+    const auto skin = tags(mender, game::SKIN), trim = tags(mender, game::TRIM), leather = tags(mender, game::LEATHER);
+    CHECK(skin[0] > 0);
+    for (size_t k = 1; k < skin.size(); ++k) CHECK_EQ(skin[k], size_t(0));
+    CHECK(trim[game::EQ_TOP + 1] > 0);         // brass cuffs, buckles (modelled)
+    CHECK(leather[game::EQ_TROUSERS + 1] > 0);  // leather trousers (layers)
+    CHECK(leather[game::EQ_TOP + 1] > 0);       // chest straps (modelled)
+    const game::CharacterModel& bollwerk = allCharacters()[size_t(game::Archetype::Vanguard)];
+    const auto metal = tags(bollwerk, game::METAL);
+    CHECK(metal[game::EQ_TOP + 1] > 0 && metal[game::EQ_SHOULDERS + 1] > 0);  // breastplate, heavy pauldrons
+    for (const game::CharacterModel& m : allCharacters())
+        for (int slot = 0; slot < game::SLOT_COUNT; ++slot) CHECK_EQ(tags(m, slot).back(), size_t(0));  // no tag past the armour slots
 }
 
 TEST("Ausruestung: Werte - Ruestung, Gegenstaende und Prothesen stapeln sich in augmentStats") {
@@ -3270,4 +3480,188 @@ TEST("Symbole: Atlas fuer alle Klassenfaehigkeiten, deterministisch, Rahmen deck
     CHECK_EQ(int(seen.size()), game::SKILL_ICON_COUNT);  // no two skills share an icon
     const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Schuetze, 7));
     CHECK(uv[0] > 7.0f / 8 && uv[2] < 1 && uv[1] > 0.75f && uv[3] < 1);
+}
+
+TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige Groesse") {
+    for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        const game::ModelParts m = game::modelWeapon(game::Weapon(w));
+        CHECK(m.triangles() > 200);
+        CHECK(m.triangles() < 20000);
+        mm::Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+        for (int s = 0; s < game::SLOT_COUNT; ++s) {
+            if (m[s].p.empty()) continue;
+            mm::Vec3 a, b;
+            m[s].bounds(a, b);
+            lo = {std::min(lo.x, a.x), std::min(lo.y, a.y), std::min(lo.z, a.z)};
+            hi = {std::max(hi.x, b.x), std::max(hi.y, b.y), std::max(hi.z, b.z)};
+        }
+        CHECK(lo.z < 0.0f && hi.z > 0.3f);    // grip behind the hand, blade / head ahead
+        CHECK(hi.z - lo.z < 2.0f);
+        // steam machinery: every weapon has something that moves and somewhere to vent
+        CHECK(!m.moving.empty());
+        CHECK(!m.vents.empty());
+        for (const game::MovingPart& mp : m.moving) {
+            CHECK(mp.motion != game::SteamMotion::None && !mp.soup.idx.empty());
+            CHECK_NEAR(length(mp.axis), 1.0f, 1e-3f);
+            CHECK(mp.amount > 0);
+        }
+        CHECK(std::abs(lo.x) < 0.2f && hi.x < 0.2f);  // thin across the hand
+    }
+    for (int o = 1; o < int(game::Offhand::Count); ++o) CHECK(game::modelOffhand(game::Offhand(o)).triangles() > 100);
+    // deterministic: same model twice
+    CHECK(game::modelWeapon(game::Weapon::Cleaver).triangles() == game::modelWeapon(game::Weapon::Cleaver).triangles());
+}
+
+TEST("Waffenmodelle: uebergross - Klinge und Kopf weit groesser als der Griff") {
+    auto extent = [](const game::ModelParts& m, float& lenAhead, float& depth) {
+        float hiZ = -1e9f, loY = 1e9f;
+        for (int s = 0; s < game::SLOT_COUNT; ++s)
+            for (const mm::Vec3& p : m[s].p) hiZ = std::max(hiZ, p.z), loY = std::min(loY, p.y);
+        lenAhead = hiZ, depth = -0.06f - loY;  // reach beyond the hand, drop below the grip axis
+    };
+    float len = 0, depth = 0;
+    extent(game::modelWeapon(game::Weapon::Cleaver), len, depth);
+    CHECK(len > 0.6f && depth > 0.24f);  // the butcher's cleaver is a slab of iron
+    extent(game::modelWeapon(game::Weapon::Sabre), len, depth);
+    CHECK(len > 1.1f);
+    extent(game::modelWeapon(game::Weapon::Hammer), len, depth);
+    CHECK(depth > 0.2f);  // the hammer head is a drum the size of a barrel
+    // the grip keeps the size of a hand: the wrap stays within 2.6 cm of the grip axis
+    for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        if (game::Weapon(w) == game::Weapon::Rifle) continue;  // held at stock and receiver
+        const game::ModelParts m = game::modelWeapon(game::Weapon(w));
+        float r = 0;
+        for (const mm::Vec3& p : m[w == int(game::Weapon::Hammer) || w == int(game::Weapon::LanternStaff) ? game::CLOTH2 : game::LEATHER].p)
+            if (p.z > -0.04f && p.z < 0.04f) r = std::max(r, std::hypot(p.x, p.y + 0.06f));
+        CHECK(r > 0.01f && r < 0.026f);
+    }
+}
+
+TEST("Waffen am Charakter: bewegliche Dampfteile und Ventile werden mitgebaut und gespeichert") {
+    game::CharacterModel m = game::buildCharacter(game::Archetype::Striker, {1});  // Klinge: two cleavers
+    int moving[3] = {0, 0, 0};
+    for (const game::RigidPart& p : m.rigid)
+        if (p.motion != 0) ++moving[p.hand];
+    CHECK(moving[1] > 0 && moving[2] > 0);  // both cleavers have their own pistons and gears
+    CHECK(moving[0] == 0);
+    CHECK(m.vents.size() >= 4);
+    for (const game::WeaponVent& v : m.vents) CHECK(v.part >= 0 && size_t(v.part) < m.rigid.size() && m.rigid[size_t(v.part)].hand != 0);
+    // round trip through the model cache keeps them
+    const std::string path = "test_weapon_parts.mmm";
+    CHECK(game::saveModel(path, 1, 2, m));
+    game::CharacterModel back;
+    CHECK(game::loadModel(path, 1, 2, back));
+    std::remove(path.c_str());
+    CHECK_EQ(back.rigid.size(), m.rigid.size());
+    CHECK_EQ(back.vents.size(), m.vents.size());
+    for (size_t i = 0; i < m.rigid.size() && i < back.rigid.size(); ++i) {
+        CHECK_EQ(int(back.rigid[i].motion), int(m.rigid[i].motion));
+        CHECK_EQ(int(back.rigid[i].hand), int(m.rigid[i].hand));
+        CHECK_NEAR(back.rigid[i].amount, m.rigid[i].amount, 1e-6f);
+    }
+}
+
+TEST("Haeuser: jedes Haus hat einen Eingang, alle Raeume erreichbar, Tueren frei") {
+    const game::CityPlan& p = testCity();
+    CHECK_EQ(p.interiors.size(), p.buildings.size());
+    int withRooms = 0;
+    for (size_t i = 0; i < p.interiors.size(); ++i) {
+        const game::BuildingInterior& in = p.interiors[i];
+        const game::CityBuilding& b = p.buildings[i];
+        int exits = 0;
+        for (const game::InteriorDoor& d : in.doors) exits += d.exterior;
+        CHECK(exits >= 1);
+        if (in.rooms.empty()) continue;
+        ++withRooms;
+        // flood fill on a 0.25 m grid from inside the first exterior door: every room is reached (actor clearance 0.3)
+        const float cell = 0.25f;
+        const int W = int(b.r.width() / cell) + 1, H = int(b.r.depth() / cell) + 1;
+        std::vector<uint8_t> seen(size_t(W * H), 0);
+        auto idx = [&](int x, int z) { return size_t(z * W + x); };
+        auto pos = [&](int x, int z) { return Vec2{b.r.x0 + (float(x) + 0.5f) * cell, b.r.z0 + (float(z) + 0.5f) * cell}; };
+        const game::InteriorDoor* door = nullptr;
+        for (const game::InteriorDoor& d : in.doors)
+            if (d.exterior) door = &d;
+        const Vec2 start = door->pos - door->normal * 0.9f;  // just inside
+        std::vector<std::pair<int, int>> stack{{int((start.x - b.r.x0) / cell), int((start.y - b.r.z0) / cell)}};
+        while (!stack.empty()) {
+            auto [x, z] = stack.back();
+            stack.pop_back();
+            if (x < 0 || z < 0 || x >= W || z >= H || seen[idx(x, z)]) continue;
+            const Vec2 q = pos(x, z);
+            if (!in.inner.contains(q.x, q.y) || in.blocked(q.x, q.y, 0.3f)) continue;
+            seen[idx(x, z)] = 1;
+            stack.insert(stack.end(), {{x + 1, z}, {x - 1, z}, {x, z + 1}, {x, z - 1}});
+        }
+        for (const game::InteriorRoom& rm : in.rooms) {
+            bool reached = false;
+            for (int z = 0; z < H && !reached; ++z)
+                for (int x = 0; x < W && !reached; ++x)
+                    if (seen[idx(x, z)] && rm.r.contains(pos(x, z).x, pos(x, z).y)) reached = true;
+            if (!reached) std::printf("        Haus %zu: Raum %.1f,%.1f-%.1f,%.1f nicht erreicht\n", i, double(rm.r.x0), double(rm.r.z0), double(rm.r.x1), double(rm.r.z1));
+            CHECK(reached);
+        }
+        // the street side of an exterior door is walkable, the doorway too: the house can be entered
+        CHECK(!in.blocked(door->pos.x, door->pos.y, 0.3f));
+    }
+    CHECK(withRooms > 100);
+    // deterministic
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::CityPlan again = game::planCity(hf, 1337);
+    CHECK_EQ(again.interiors[7].furniture.size(), p.interiors[7].furniture.size());
+    CHECK_EQ(again.interiors[7].walls.size(), p.interiors[7].walls.size());
+}
+
+TEST("Bart: Karten wachsen nur mit Bart, deterministisch und mit der Distanz duenner") {
+    using SC = game::StyleCategory;
+    auto beard = [](const game::CharacterLod& lod) {
+        const MeshData& md = lod.slots[game::HAIR];
+        size_t n = 0;
+        for (size_t i = 0; i < md.vertices.size(); ++i) n += md.vertices[i].u >= game::BEARD_CARD_U;
+        return n;
+    };
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(SC::FacialHair)] = uint8_t(game::FacialHair::None);
+    const game::CharacterModel bare = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+    CHECK_EQ(beard(bare.lods[0]), size_t(0));
+    a.styles[size_t(SC::FacialHair)] = uint8_t(game::FacialHair::FullBeard);
+    const game::CharacterModel full = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+    const size_t near = beard(full.lods[0]);
+    CHECK(near > 6 * 100);  // a few hundred cards of 6 vertices
+    CHECK(beard(full.lods[2]) < near / 2);
+    // stubble under the cards: the skin carries the beard density in its free colour byte
+    auto stubble = [](const game::CharacterModel& m) {
+        size_t n = 0;
+        for (const mm::MeshVertex& v : m.lods[0].slots[game::SKIN].vertices) n += v.r > 128;
+        return n;
+    };
+    CHECK(stubble(full) > 50);
+    CHECK_EQ(stubble(bare), size_t(0));
+    const game::CharacterModel again = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
+    CHECK_EQ(beard(again.lods[0]), near);  // deterministic
+}
+
+TEST("Stadtvolk: Teilfarben halb zufaellig und stabil, Uniformen einheitlich, Netze geteilt") {
+    int civilians = 0, mixed = 0;
+    for (uint32_t seed = 1; seed <= 200; ++seed) {
+        const game::Appearance w = game::npcLook(game::NpcRole::Worker, seed);
+        CHECK(w == game::npcLook(game::NpcRole::Worker, seed));  // a pure function of the seed
+        // one shared mesh per variant: the colours (piece colours included) do not change it
+        CHECK(game::meshKey(w) == game::meshKey(game::npcVariantLook(game::NpcRole::Worker, game::npcVariantOf(game::NpcRole::Worker, seed))));
+        bool any = false;
+        for (int e = 0; e < game::EQ_ARMOUR_SLOTS; ++e) {
+            for (uint8_t v : w.pieceColours[size_t(e)]) any |= v != 0;
+            if (!w.equipment[size_t(e)]) for (uint8_t v : w.pieceColours[size_t(e)]) CHECK_EQ(int(v), 0);
+        }
+        civilians++, mixed += any;
+        game::Appearance clamped = w;
+        clamped.sanitize();
+        CHECK(clamped == w);  // every entry inside its palette
+        const game::Appearance g = game::npcLook(game::NpcRole::Guard, seed);
+        for (const auto& pc : g.pieceColours)
+            for (uint8_t v : pc) CHECK_EQ(int(v), 0);
+    }
+    CHECK(mixed > civilians / 3 && mixed < civilians);
 }

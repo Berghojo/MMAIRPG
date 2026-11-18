@@ -31,6 +31,8 @@ enum class Piece : int {
     Cobbles, Rails, GateTower,
     GasLamp, SteamVent, Bench, MarketStall, Bollard, Crates, Monument, TramStop, GuardPost, DeadTree, SlagHeap, PipeBridge,
     WaterTank, FactoryChimney,
+    // hand-modelled (buildings_modelled.cpp)
+    TurretStorey, TurretCorbel, TurretRoof, Spire, TowerStorey, ClockFace, BridgeSegment, Airship,
     COUNT
 };
 constexpr int PIECE_COUNT = int(Piece::COUNT);
@@ -43,6 +45,9 @@ struct KitPiece {
     float maxDistance = 1500;
     bool castsShadow = true;
 };
+
+/** Fills the hand-modelled pieces (turrets, spires, clock towers, skybridges, airships) into the kit. */
+void addModelledPieces(std::vector<KitPiece>& kit);
 
 /** All pieces, indexed by Piece. Deterministic, no GPU. */
 std::vector<KitPiece> buildCityKit();

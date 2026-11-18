@@ -13,7 +13,7 @@ struct MeshVertex {
     float px, py, pz;
     uint32_t normal;    // INT_2_10_10_10_REV
     float u, v;
-    uint8_t wind, ao, r, g;   // wind weight, baked occlusion, free
+    uint8_t wind, ao, r, g;   // wind weight, baked occlusion, free (characters: r beard density, g piece tag)
     uint8_t layer, flags, b, a;
 };
 static_assert(sizeof(MeshVertex) == 32);

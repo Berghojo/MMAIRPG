@@ -66,15 +66,15 @@ constexpr uint8_t HIP = uint8_t(StowReach::Hip), BACK = uint8_t(StowReach::Back)
 std::array<WeaponAnimProfile, size_t(Weapon::Count)> PROFILES = {{  // mutable only for overrideGrabPose
     // grab poses fitted to the sculpted holster sockets (test "Waffe ziehen: Hand am Holster beim Griffwechsel")
     {"unbewaffnet", 0.0f, false, 0, 0.0f, 0.3f, WeaponRest::Guard, 0.3f, -0.15f, 1.3f, {}, {}},
-    {"Saebel", 0.0f, false, HIP, 0.85f, 0.4f, WeaponRest::Guard, 0.35f, -0.15f, 1.15f,
+    {"Saebel", 0.0f, false, HIP, 1.2f, 0.4f, WeaponRest::Guard, 0.35f, -0.15f, 1.15f,
      {0.88f, 0.66f, 0.01f, 1.7f, 0.7f}, {0.5f, -0.3f, -0.2f, -0.3f, 0.0f}},      // cross-draw from the left hip, sweep out
-    {"Hackmesser", 0.4f, false, LOWBACK, 0.6f, 0.45f, WeaponRest::LowHang, 0.15f, -0.42f, 0.45f,
+    {"Hackmesser", 0.5f, false, LOWBACK, 0.85f, 0.45f, WeaponRest::LowHang, 0.15f, -0.42f, 0.45f,
      {-1.21f, 0.22f, 1.55f, -0.32f, 0.14f}, {0.2f, -0.6f, 0.3f, 0.15f, 0.0f}},     // behind the back, round the hip to the side
-    {"Dampfhammer", 1.0f, true, BACK, 1.25f, 0.75f, WeaponRest::TwoHandLow, 0.5f, 0.12f, 0.85f,
+    {"Dampfhammer", 1.0f, true, BACK, 1.55f, 0.75f, WeaponRest::TwoHandLow, 0.5f, 0.12f, 0.85f,
      {-0.91f, 0.07f, 0.79f, 0.0f, 0.0f}, {1.2f, -0.4f, 0.3f, -0.3f, 0.1f}},   // haft low behind the back, heaved up and over
-    {"Laternenstab", 0.55f, false, BACK, 1.5f, 0.6f, WeaponRest::Upright, 0.3f, -0.3f, 1.05f,
+    {"Laternenstab", 0.65f, false, BACK, 1.65f, 0.6f, WeaponRest::Upright, 0.3f, -0.3f, 1.05f,
      {-0.25f, 0.16f, 0.02f, -0.2f, -0.05f}, {0.6f, -0.5f, 0.4f, 0.0f, 0.0f}},    // upright in the right hand, free hand casts
-    {"Dampfgewehr", 0.35f, true, BACK, 1.1f, 0.6f, WeaponRest::Shouldered, 0.95f, 0.35f, 1.7f,
+    {"Dampfgewehr", 0.45f, true, BACK, 1.3f, 0.6f, WeaponRest::Shouldered, 0.95f, 0.35f, 1.7f,
      {-0.25f, 0.54f, 0.01f, 0.0f, 0.0f}, {0.9f, -0.3f, 0.3f, -0.2f, 0.05f}, 0.32f},  // slung diagonally, muzzle over the right shoulder
 }};
 static_assert(PROFILES.size() == size_t(Weapon::Count), "one WeaponAnimProfile row per game::Weapon");

@@ -117,4 +117,20 @@ std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& r
     return gain;
 }
 
+constexpr float MODULATION_CHROMA = 0.2f;
+
+void toModulation(MaterialField& scan, const MaterialField& reference, float roughGain) {
+    // photo stains are mostly hue (patina, dye): keep a fifth of the chroma, the slot palette colours the rest
+    for (size_t i = 0; i + 2 < scan.albedo.size(); i += 3) {
+        const float l = 0.2126f * scan.albedo[i] + 0.7152f * scan.albedo[i + 1] + 0.0722f * scan.albedo[i + 2];
+        for (size_t c = 0; c < 3; ++c) scan.albedo[i + c] = l + (scan.albedo[i + c] - l) * MODULATION_CHROMA;
+    }
+    matchAlbedoMean(scan, reference, 1.0f);
+    double mean = 0;
+    for (float r : scan.alpha) mean += r;
+    mean /= double(std::max<size_t>(scan.alpha.size(), 1));
+    for (float& r : scan.alpha) r = std::clamp(0.5f + (r - float(mean)) * roughGain, 0.0f, 1.0f);
+    scan.modulation = true;
+}
+
 }  // namespace mm::scan
