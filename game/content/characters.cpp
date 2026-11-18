@@ -295,7 +295,7 @@ Appearance archetypeAppearance(Archetype a) {
         // The four class looks follow the concept art in docs/concept/classes_all.png (party.cpp: look 0..3).
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
+            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_WEIGHT, 0.22f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_BOILER, IT_RIFLE});
             col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
@@ -303,7 +303,7 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
             p.species = Species::Human;
-            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.59f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
@@ -311,7 +311,7 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Mender:  // Feldscher: cream field coat with armband, red sash and medkit, goggles in the hair, lantern staff
             p.species = Species::Human;
-            sl(SL_BUILD, 0.9f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_BUILD, 0.9f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.55f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 1);
             st(SC::Hair, int(Hair::Bun));
             wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_LANTERN_STAFF});
@@ -320,7 +320,7 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Striker:  // Klinge: fitted leather armour, riveted shoulder plates and vambraces, red neckerchief and sash, two cleavers
             p.species = Species::Human;
-            sl(SL_BUILD, 0.85f), sl(SL_MUSCLE, 0.68f), sl(SL_WEIGHT, 0.25f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
+            sl(SL_BUILD, 0.85f), sl(SL_MUSCLE, 0.68f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
             sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
@@ -339,7 +339,7 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Brute: p = presetAppearance(Species::Automaton, 2); break;
         case Archetype::Boss:  // the pressure mistress: corseted, caped, hammer fist, boiler pack, steam tail
             p.species = Species::Human;
-            sl(SL_BUILD, 0.95f), sl(SL_HEIGHT, 0.8f), sl(SL_MUSCLE, 0.55f), sl(SL_AGE, 0.42f), sl(SL_CHEEKBONES, 0.78f), sl(SL_EYE_TILT, 0.68f);
+            sl(SL_BUILD, 0.95f), sl(SL_HEIGHT, 0.8f), sl(SL_MUSCLE, 0.55f), sl(SL_WEIGHT, 0.3f), sl(SL_AGE, 0.42f), sl(SL_CHEEKBONES, 0.78f), sl(SL_EYE_TILT, 0.68f);
             sl(SL_LIP_UPPER, 0.6f), sl(SL_LIP_LOWER, 0.6f), sl(SL_LASHES, 0.92f), sl(SL_CHEST, 0.62f), sl(SL_WAIST, 0.3f), sl(SL_HIPS, 0.62f);
             col(C_LIPS, 4);
             st(SC::Hair, int(Hair::Long));

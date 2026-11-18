@@ -713,6 +713,58 @@ TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen a
     CHECK(shared > 100u);
 }
 
+TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermantel, V-Ausschnitt der Klinge") {
+    using game::Archetype;
+    const auto& r = game::humanoidRig();
+    // depth of the first material of the layers `pick` along a ray from the front at world (x, y); -1 if none
+    auto firstZ = [](game::sculpt::Sculptor& S, auto&& pick, float x, float y) {
+        for (game::sculpt::Layer& L : S.layers) L.finish();
+        for (float z = 0.5f; z > -0.4f; z -= 0.002f)
+            for (const game::sculpt::Layer& L : S.layers)
+                if (pick(L) && x >= L.lo.x && x <= L.hi.x && y >= L.lo.y && y <= L.hi.y && z >= L.lo.z && z <= L.hi.z && L.eval({x, y, z}, 0) < 0) return z;
+        return -1.0f;
+    };
+    auto isCoat = [](const game::sculpt::Layer& L) {
+        if (L.equip != game::EQ_TOP) return false;
+        for (const auto& sh : L.shapes)
+            if (sh.op == game::sculpt::Shape::Hollow) return true;
+        return false;
+    };
+    for (Archetype a : {Archetype::Hero, Archetype::Mender}) {  // duster, field coat
+        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+        game::sculpt::sculptCharacter(S);
+        // over the knee the first coat material from the front is the back of the coat: the skirts are open
+        for (int s = 0; s < 2; ++s) {
+            const Vec3 knee = S.P(r.shin[size_t(s)], {0, 0, 0});
+            const float z = firstZ(S, isCoat, knee.x * 0.6f, knee.y + 0.05f);
+            CHECK(z > -1.0f);
+            CHECK(z < knee.z);
+        }
+        // the sides of the coat are still there (hips)
+        const Vec3 hip = S.P(r.pelvis, {0, -0.1f, 0});
+        CHECK(firstZ(S, isCoat, hip.x + 0.14f, hip.y) > hip.z - 0.05f);
+        const Vec3 chest = S.P(r.chest, {0, 0.03f, 0});
+        const float coatChest = firstZ(S, isCoat, chest.x, chest.y);
+        if (a == Archetype::Mender) {
+            // the coat opens over a leather bodice from the belt up
+            CHECK(coatChest < chest.z);
+            CHECK(firstZ(S, [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && L.slot == game::LEATHER && !L.proxy; }, chest.x, chest.y) > chest.z);
+        } else {
+            CHECK(coatChest > chest.z);  // the Schuetze's coat stays closed above the belt
+        }
+    }
+    // Klinge: the jerkin is cut in a V at the throat (skin shows), still closed at the cuirass
+    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker));
+    game::sculpt::sculptCharacter(kl);
+    auto top = [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && !L.proxy; };
+    const Vec3 sternum = kl.P(r.chest, {0, 0.17f, 0}), low = kl.P(r.chest, {0, 0.0f, 0});
+    if (kl.mh) {  // skin is only a proxy field with the MakeHuman body
+        const float skinZ = firstZ(kl, [](const game::sculpt::Layer& L) { return L.equip < 0; }, sternum.x, sternum.y);
+        CHECK(firstZ(kl, top, sternum.x, sternum.y) < skinZ + 0.004f);
+    }
+    CHECK(firstZ(kl, top, low.x, low.y) > low.z);
+}
+
 TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
     using game::Archetype;
     const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),
@@ -3664,4 +3716,76 @@ TEST("Stadtvolk: Teilfarben halb zufaellig und stabil, Uniformen einheitlich, Ne
             for (uint8_t v : pc) CHECK_EQ(int(v), 0);
     }
     CHECK(mixed > civilians / 3 && mixed < civilians);
+}
+
+TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folgt der Huefte und deckt sie") {
+    using game::Archetype;
+    namespace sc = game::sculpt;
+    const auto& r = game::humanoidRig();
+    // outermost x (from the +x side) of the coat on the line at world (y, z); -1 if none
+    auto coatX = [](sc::Sculptor& S, float y, float z) {
+        for (sc::Layer& L : S.layers) L.finish();
+        for (float x = 0.5f; x > 0.0f; x -= 0.002f)
+            for (const sc::Layer& L : S.layers) {
+                if (L.equip != game::EQ_TOP || x < L.lo.x || x > L.hi.x || y < L.lo.y || y > L.hi.y || z < L.lo.z || z > L.hi.z) continue;
+                bool coat = false;
+                for (const auto& sh : L.shapes) coat |= sh.op == sc::Shape::Hollow;
+                if (coat && L.eval({x, y, z}, 0) < 0) return x;
+            }
+        return -1.0f;
+    };
+    // the same for the skin of the hips and thighs (the hands hang beside them in the bind pose)
+    auto skinX = [](sc::Sculptor& S, float y, float z) {
+        const uint32_t m = S.boneMask(sc::bit(sc::R_HIPS) | sc::bit(sc::R_THIGH), -1);
+        for (float x = 0.5f; x > 0.0f; x -= 0.002f)
+            if (S.mh->field.sample({x, y, z}, m, 1.0f) < 0) return x;
+        return -1.0f;
+    };
+    // world z halfway between belly and back (the pelvis joint sits near the back)
+    auto hipZ = [&](sc::Sculptor& S) {
+        const uint32_t m = S.boneMask(sc::bit(sc::R_HIPS), -1);
+        const Vec3 p = S.P(r.pelvis, {0, 0.02f, 0});
+        float front = p.z + 0.4f, back = p.z - 0.4f;
+        while (front > p.z - 0.4f && S.mh->field.sample({0, p.y, front}, m, 1.0f) >= 0) front -= 0.002f;
+        while (back < front && S.mh->field.sample({0, p.y, back}, m, 1.0f) >= 0) back += 0.002f;
+        return (front + back) * 0.5f;
+    };
+    game::Appearance slim = game::archetypeAppearance(Archetype::Mender), heavy = slim;
+    heavy.set(game::SL_WEIGHT, 0.75f);
+    CHECK(slim.s(game::SL_WEIGHT) < 0.15f);  // the concept-art classes are lean
+    sc::Sculptor A(slim), B(heavy);
+    sc::sculptCharacter(A);
+    sc::sculptCharacter(B);
+    if (!A.mh) return;  // the weight macro belongs to the MakeHuman body
+    const float za = hipZ(A), zb = hipZ(B);
+    for (float y : {-0.06f, -0.2f}) {
+        const float ya = A.P(r.pelvis, {0, y, 0}).y, yb = B.P(r.pelvis, {0, y, 0}).y;
+        const float skinA = skinX(A, ya, za), skinB = skinX(B, yb, zb), coatA = coatX(A, ya, za), coatB = coatX(B, yb, zb);
+        CHECK(skinA < skinB - 0.008f);  // a slimmer body ...
+        CHECK(coatA < coatB - 0.008f);  // ... in a slimmer coat
+        CHECK(coatA > skinA + 0.01f);   // that still covers the hips
+    }
+    // and the skirt no longer stands out behind her like a bustle (the old round skirt stood ~0.19 m behind the seat)
+    for (sc::Layer& L : A.layers) L.finish();
+    auto coatAt = [&](Vec3 p) {
+        for (const sc::Layer& L : A.layers) {
+            bool coat = false;
+            for (const auto& sh : L.shapes) coat |= sh.op == sc::Shape::Hollow;
+            if (coat && L.equip == game::EQ_TOP && L.eval(p, 0) < 0) return true;
+        }
+        return false;
+    };
+    const uint32_t hips = A.boneMask(sc::bit(sc::R_HIPS), -1);
+    float rearSkin = 1;  // rearmost point of the seat
+    for (float y = 0.0f; y >= -0.2f; y -= 0.02f) {
+        const Vec3 p = A.P(r.pelvis, {0.05f, y, 0});
+        float z = p.z - 0.4f;
+        while (z < p.z + 0.3f && A.mh->field.sample({p.x, p.y, z}, hips, 1.0f) >= 0) z += 0.002f;
+        rearSkin = std::min(rearSkin, z);
+    }
+    const Vec3 seat = A.P(r.pelvis, {0.05f, -0.12f, 0});
+    float backCoat = seat.z - 0.5f;
+    while (backCoat < seat.z + 0.3f && !coatAt({seat.x, seat.y, backCoat})) backCoat += 0.002f;
+    CHECK(rearSkin - backCoat > 0.02f);  // over the seat ...
+    CHECK(rearSkin - backCoat < 0.09f);  // ... but close to it
 }
