@@ -223,6 +223,13 @@ layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (g
 layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
 layout(binding = 14) uniform sampler2DArray u_cAux;       // ao, height
 layout(binding = 10) uniform sampler2DArray u_hair;  // hair cards: r strand luminance (mean 0.5), gb root->tip in uv, a coverage
+// SCANS: undercity photo scans (game::UndercityLayer), only sampled when u_uLayers > 0 (else procedural)
+layout(binding = 19) uniform sampler2DArray u_uAlbedo;  // sRGB rgb + roughness
+layout(binding = 20) uniform sampler2DArray u_uNormal;  // tangent xy
+layout(binding = 21) uniform sampler2DArray u_uAux;     // ao, height
+uniform int u_uLayers;      // 0: no undercity scans
+uniform float u_uTile[8];   // real tile size per layer in metres (scan_undercity_tiles.txt)
+uniform int u_cScanMask;    // bit per CharacterLayer that is a photo scan (no recipe thread counts)
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
@@ -262,7 +269,7 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   float ao = texture(u_cAux, vec3(uvX, layer)).x * w.x + texture(u_cAux, vec3(uvY, layer)).x * w.y + texture(u_cAux, vec3(uvZ, layer)).x * w.z;
   // Woven cloth (CM_CANVAS = 1, CM_TWILL = 2): once a thread covers only a few px the weave reads as stipple,
   // not texture, so relief and thread colour fade to a soft residue. LOD is measured at the 1024 px bake the thread sizes refer to.
-  if (layer == 1.0 || layer == 2.0) {
+  if ((layer == 1.0 || layer == 2.0) && ((u_cScanMask >> int(layer)) & 1) == 0) {
     vec2 uvMain = w.x > w.y ? (w.x > w.z ? uvX : uvZ) : (w.y > w.z ? uvY : uvZ);
     float lod = textureQueryLod(u_cNormal, uvMain).y + log2(1024.0 / float(textureSize(u_cNormal, 0).x));
     float thread = layer == 1.0 ? 5.0 : 4.4;  // log2 of texels per thread: 1024/32, 1024/48
@@ -292,6 +299,46 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   float a2 = r * r * r * r + min(0.5 * (dot(dNx, dNx) + dot(dNy, dNy)), 0.18);
   s.rough = sqrt(sqrt(min(a2, 1.0)));
   s.ao *= mix(1.0, ao, 0.8);
+}
+
+// SCANS: undercity scan layer, triplanar in world space (metres / u_uTile), whiteout-blended normals as in
+// surfaceRelief. Layers (game::UndercityLayer): 0 brick, 1 floor, 2 iron, 3 rust, 4 brass, 5 grate, 6 concrete.
+struct UScan {
+  vec4 a;        // linear albedo, roughness
+  vec3 N;        // perturbed world normal
+  float ao;
+  vec3 detail;   // albedo / the layer's mean albedo (palette-neutral detail)
+  float rough;   // roughness - the layer's mean roughness
+};
+UScan underScan(float layer, vec3 wp, vec3 nW, float strength) {
+  float tile = u_uTile[int(layer)] > 0.0 ? u_uTile[int(layer)] : 2.0;
+  vec3 p = wp / tile;
+  vec3 w = pow(abs(nW), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  vec3 sg = vec3(nW.x < 0.0 ? -1.0 : 1.0, nW.y < 0.0 ? -1.0 : 1.0, nW.z < 0.0 ? -1.0 : 1.0);
+  vec3 cX = vec3(p.z * sg.x, p.y, layer), cY = vec3(p.x * sg.y, p.z, layer), cZ = vec3(-p.x * sg.z, p.y, layer);
+  UScan u;
+  u.a = texture(u_uAlbedo, cX) * w.x + texture(u_uAlbedo, cY) * w.y + texture(u_uAlbedo, cZ) * w.z;
+  u.ao = texture(u_uAux, cX).x * w.x + texture(u_uAux, cY).x * w.y + texture(u_uAux, cZ).x * w.z;
+  vec3 tX = unpackTangent(texture(u_uNormal, cX).xy, strength);
+  vec3 tY = unpackTangent(texture(u_uNormal, cY).xy, strength);
+  vec3 tZ = unpackTangent(texture(u_uNormal, cZ).xy, strength);
+  tX.x *= sg.x;
+  tY.x *= sg.y;
+  tZ.x *= -sg.z;
+  tX = vec3(tX.xy + nW.zy, abs(tX.z) * nW.x);
+  tY = vec3(tY.xy + nW.xz, abs(tY.z) * nW.y);
+  tZ = vec3(tZ.xy + nW.xy, abs(tZ.z) * nW.z);
+  u.N = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
+  vec4 mean = textureLod(u_uAlbedo, vec3(0.5, 0.5, layer), 16.0);  // 1x1 mip = the layer's mean
+  u.detail = u.a.rgb / max(mean.rgb, vec3(0.01));
+  u.rough = u.a.a - mean.a;
+  return u;
+}
+/** Palette colour with the scan's detail: `chroma` = share of the scan's own hue in the variation. */
+vec3 underTint(vec3 palette, UScan u, float chroma) {
+  float l = dot(u.detail, vec3(0.2126, 0.7152, 0.0722));
+  return palette * clamp(mix(vec3(l), u.detail, chroma), 0.0, 2.5);
 }
 
 // hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
@@ -482,7 +529,39 @@ void main() {
     float soot = smoothstep(2.0, 9.0, hgt) * (0.55 + 0.45 * grime);
     float wet = streak * (1.0 - smoothstep(0.5, 4.5, hgt)) * step(abs(N.y), 0.7);
     s.emissive = vec3(0.0);
-    if (type == 5) {        // brick walls and vaults, stone flags on the floor
+    bool scans = u_uLayers > 0;  // SCANS: photo-scanned works (scan_undercity_*), else the procedural surfaces below
+    if (type == 5 && scans) {
+      float puddle = smoothstep(0.55, 0.75, 0.5 + 0.5 * th_noised(wp.xz * 0.21).x);
+      if (N.y > 0.7) {         // stone flags, standing water in the hollows
+        UScan u = underScan(1.0, wp, N, 1.0);
+        s.albedo = u.a.rgb * vec3(0.62, 0.6, 0.56) * (0.7 + 0.3 * grime) * mix(1.0, 0.55, puddle);
+        s.rough = mix(u.a.a, 0.12, puddle);
+        s.ao *= u.ao;
+        N = normalize(mix(u.N, N, puddle));
+      } else if (N.y < -0.6) { // vault ceilings: damp concrete
+        UScan u = underScan(6.0, wp, N, 1.0);
+        s.albedo = u.a.rgb * 0.6;
+        s.rough = u.a.a;
+        s.ao *= u.ao;
+        N = u.N;
+      } else {                 // sooty brick in the batch's colour
+        UScan u = underScan(0.0, wp, N, 1.0);
+        s.albedo = underTint(v_albedoRough.rgb, u, 0.35);
+        s.rough = clamp(0.88 + u.rough, 0.3, 1.0);
+        s.ao *= u.ao;
+        N = u.N;
+      }
+    } else if (type == 6 && scans) {
+      // batch seeds (dungeon_view.cpp): 2 iron, 3 rusty sheet, 4 brass, 5 copper, 6 red paint, >= 200 grating
+      float layer = sv > 199.0 ? 5.0 : sv < 2.5 ? 2.0 : sv < 3.5 || sv > 5.5 ? 3.0 : 4.0;
+      UScan u = underScan(layer, wp, N, 1.0);
+      s.albedo = underTint(v_albedoRough.rgb, u, layer == 3.0 ? 0.6 : layer == 4.0 ? 0.5 : 0.3);
+      s.rough = clamp(v_albedoRough.a + u.rough, 0.05, 1.0);
+      float corrosion = layer == 2.0 || layer == 3.0 ? smoothstep(0.55, 0.85, u.a.a) : 0.0;  // rough patches = rust, not bare metal
+      s.metal = mix(v_material.x, 0.1, corrosion);
+      s.ao *= u.ao;
+      N = u.N;
+    } else if (type == 5) {        // brick walls and vaults, stone flags on the floor
       if (N.y > 0.7) {
         vec3 p = wp / 2.6;
         vec4 rock = texture(u_tAlbedo, vec3(p.xz, 2.0));

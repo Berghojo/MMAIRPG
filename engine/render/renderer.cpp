@@ -172,7 +172,23 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
 }
 
 size_t Renderer::materialBytes() const {
-    return terrain_->materials().bytes + vegMaterials_.bytes + charMaterials_.bytes + cityMaterials_.bytes;
+    return terrain_->materials().bytes + vegMaterials_.bytes + charMaterials_.bytes + cityMaterials_.bytes + underMaterials_.bytes;
+}
+
+void Renderer::setCharacterMaterials(MaterialArrays m) {
+    charMaterials_ = std::move(m);
+    int mask = 0;
+    for (int i = 0; i < std::min(charMaterials_.layers, 16); ++i) mask |= charMaterials_.tileMetres[i] > 0.0f ? 1 << i : 0;
+    for (Shader* s : {dynMain_.get(), dynHairFringe_.get()}) s->use().setInt("u_cScanMask", mask);
+}
+
+// SCANS: undercity photo scans for DYNAMIC_FS types 5/6
+void Renderer::setUndercityMaterials(MaterialArrays m) {
+    underMaterials_ = std::move(m);
+    for (Shader* s : {dynMain_.get(), dynHairFringe_.get()}) {
+        s->use().setInt("u_uLayers", underMaterials_.layers);
+        for (int i = 0; i < 8; ++i) s->setFloat(("u_uTile[" + std::to_string(i) + "]").c_str(), underMaterials_.tileMetres[i]);
+    }
 }
 
 // CITY: static props of the steam city
@@ -586,6 +602,11 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
             charMaterials_.albedo.bind(12);
             charMaterials_.normal.bind(13);
             charMaterials_.aux.bind(14);
+        }
+        if (underMaterials_.layers > 0) {  // SCANS: undercity works
+            underMaterials_.albedo.bind(19);
+            underMaterials_.normal.bind(20);
+            underMaterials_.aux.bind(21);
         }
         if (hairLayers_ > 0) hair_.bind(10);
         // opaque characters and ruins first: early depth rejection then skips the terrain, grass and

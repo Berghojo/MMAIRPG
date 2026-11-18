@@ -167,8 +167,12 @@ public:
         skinNormal_ = std::move(t);
         skinNormalLayers_ = layers;
     }
-    /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
-    void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
+    /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. Layers with a
+     *  real tile size (scans) skip the recipe's woven-thread fade in DYNAMIC_FS (u_cScanMask). */
+    void setCharacterMaterials(MaterialArrays m);
+    /** SCANS: photo scans of the undercity works (game::UndercityLayer), bindings 19 albedo, 20 normal, 21 aux, sampled by
+     *  DYNAMIC_FS types 5/6. Without them (layers == 0) the shader keeps its procedural surfaces. */
+    void setUndercityMaterials(MaterialArrays m);
     /** Hair card strands (material 12, layer = DynamicInstance::detailLayer), texture unit 10: r strand luminance,
      * gb root-to-tip direction in UV space, a coverage (see tools/import_makehuman_hair.py). */
     void setHairTextures(GpuTexture t, int layers) {
@@ -208,6 +212,7 @@ private:
     GpuTexture skinDetail_, skinNormal_;
     int skinLayers_ = 0, skinNormalLayers_ = 0;
     MaterialArrays charMaterials_;
+    MaterialArrays underMaterials_;  // SCANS: undercity (units 19-21), layers == 0 when absent
     GpuTexture hair_;
     int hairLayers_ = 0;
     GpuTexture shadowMap_;

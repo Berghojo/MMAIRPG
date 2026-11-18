@@ -155,10 +155,15 @@ private:
     // ---- HIRES: streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
+        mm::MaterialArrays undercity;  // SCANS: photo scans only, layers == 0 without them (procedural shader)
         mm::GpuTexture skin, skinNormal, hair;
         int skinLayers = 0, skinNormalLayers = 0, hairLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
+    /** SCANS: real tile size per CharacterLayer of scanned layers (0 = recipe, keep the slot's tile). */
+    std::array<float, 16> charScanTile_{};
+    /** SCANS: a scanned character layer brings its own tile size and the CHARACTER_SCAN relief strength. */
+    void applyScanRelief(mm::DynamicInstance& d) const;
     std::unique_ptr<mm::TextureStreamer> streamer_;
     std::chrono::steady_clock::time_point startTime_;
     bool firstFrameLogged_ = false, residencyLogged_ = false;

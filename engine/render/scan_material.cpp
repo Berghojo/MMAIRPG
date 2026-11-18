@@ -117,4 +117,30 @@ std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& r
     return gain;
 }
 
+void toModulation(MaterialField& f, float albedoContrast, float chroma, float roughContrast) {
+    const size_t n = f.alpha.size();
+    if (n == 0) return;
+    double m[3] = {}, r = 0;
+    for (size_t i = 0; i < n; ++i) {
+        for (int c = 0; c < 3; ++c) m[c] += f.albedo[i * 3 + size_t(c)];
+        r += f.alpha[i];
+    }
+    float mean[3];
+    for (int c = 0; c < 3; ++c) mean[c] = std::max(float(m[c] / double(n)), 1e-4f);
+    const float meanRough = float(r / double(n));
+    auto lum = [](const float* v) { return 0.2126f * v[0] + 0.7152f * v[1] + 0.0722f * v[2]; };
+    const float meanLum = std::max(lum(mean), 1e-4f);
+    const float k = std::clamp(chroma, 0.0f, 1.0f);
+    for (size_t i = 0; i < n; ++i) {
+        float* a = &f.albedo[i * 3];
+        const float l = lum(a) / meanLum;
+        for (int c = 0; c < 3; ++c) {
+            const float mul = 1.0f + ((l + (a[c] / mean[c] - l) * k) - 1.0f) * albedoContrast;
+            a[c] = std::clamp(mul, 0.0f, 2.0f) * 0.5f;
+        }
+        f.alpha[i] = std::clamp(0.5f + (f.alpha[i] - meanRough) * roughContrast, 0.0f, 1.0f);
+    }
+    f.modulation = true;
+}
+
 }  // namespace mm::scan

@@ -695,6 +695,27 @@ TEST("Fotoscan: Farbabgleich zieht den Mittelwert zum Rezept, Kontrast bleibt") 
     CHECK(none.albedo == scan.albedo);
 }
 
+TEST("Fotoscan: Modulationsebene ist farbneutral mit Mittel 0.5, Kontrast skaliert") {
+    mm::MaterialField f;
+    f.size = 2;
+    f.albedo = {0.4f, 0.2f, 0.1f, 0.8f, 0.4f, 0.2f, 0.4f, 0.2f, 0.1f, 0.8f, 0.4f, 0.2f};  // brown, two brightnesses
+    f.alpha = {0.3f, 0.7f, 0.3f, 0.7f};
+    mm::MaterialField full = f;
+    mm::scan::toModulation(full, 1.0f, 0.0f, 1.0f);
+    CHECK(full.modulation);
+    float sum = 0;
+    for (float v : full.albedo) sum += v;
+    CHECK_NEAR(sum / 12.0f, 0.5f, 1e-4f);              // mean multiplier 1: the palette keeps its colour
+    CHECK_NEAR(full.albedo[0], full.albedo[2], 1e-5f);  // chroma 0: grey multiplier, no brown cast
+    CHECK_NEAR(full.albedo[3] / full.albedo[0], 2.0f, 1e-3f);
+    CHECK_NEAR(full.alpha[0], 0.3f, 1e-5f);  // roughness offset around 0.5
+    CHECK_NEAR(full.alpha[1], 0.7f, 1e-5f);
+    mm::MaterialField soft = f;
+    mm::scan::toModulation(soft, 0.5f, 0.0f, 0.5f);
+    CHECK_NEAR(soft.albedo[3] - soft.albedo[0], 0.5f * (full.albedo[3] - full.albedo[0]), 1e-4f);
+    CHECK_NEAR(soft.alpha[1], 0.6f, 1e-5f);
+}
+
 TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {
     scan::ScanLayer l;
     l.size = 8;

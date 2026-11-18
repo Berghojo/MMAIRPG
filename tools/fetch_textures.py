@@ -10,7 +10,7 @@ Usage (Pillow + NumPy only for the convert step; run Python isolated, downloads 
 
     uv run -q --with pillow --with numpy python -I tools/fetch_textures.py all \\
         --dl <download dir outside the repo> --texbake build-check/mm_texbake \\
-        --out build-check/assets/textures [--res 2k|4k] [--sets terrain,vegetation,city]
+        --out build-check/assets/textures [--res 2k|4k] [--sets terrain,vegetation,city,character,undercity]
 
     python3 -I tools/fetch_textures.py fetch|unpack|convert|bake ...   single steps (same options)
     python3 -I tools/fetch_textures.py --selftest                       manifest/sha validation checks
@@ -38,7 +38,12 @@ SETS = {
     "terrain": ["grass", "forest", "rock", "sand", "snow"],
     "vegetation": ["bark", "needles", "leaves", "birch"],
     "city": ["brick", "cobble", "plaster", "slate", "iron", "brass", "wood", "concrete"],
+    # game::CharacterLayer names (pores stays procedural); baked as palette modulation, see game::CHARACTER_SCAN
+    "character": ["canvas", "twill", "leather", "brushed", "hammered", "plate", "rubber"],
+    # game::UNDERCITY_SCAN_NAMES: scans only, every layer needed (the shader is the procedural fallback)
+    "undercity": ["brick", "floor", "iron", "rust", "brass", "grate", "concrete"],
 }
+DEFAULT_SETS = "terrain,vegetation,city,character,undercity"
 MAPS = {  # role -> file name suffixes inside the zip, first match wins
     "color": ["_Color.jpg", "_Color.png"],
     "normal_gl": ["_NormalGL.jpg", "_NormalGL.png"],
@@ -46,6 +51,7 @@ MAPS = {  # role -> file name suffixes inside the zip, first match wins
     "rough": ["_Roughness.jpg", "_Roughness.png"],
     "ao": ["_AmbientOcclusion.jpg", "_AmbientOcclusion.png"],
     "height": ["_Displacement.jpg", "_Displacement.png"],
+    "opacity": ["_Opacity.jpg", "_Opacity.png"],
 }
 SIZES = {"2k": 2048, "4k": 4096}
 
@@ -70,6 +76,8 @@ def validate_manifest(m):
         if (a["set"], a["layer"]) in seen:
             raise ManifestError(f"manifest: Ebene {a['set']}/{a['layer']} doppelt")
         seen.add((a["set"], a["layer"]))
+        if a.get("holes", "dark") != "dark":
+            raise ManifestError(f"manifest: {a['id']}: 'holes' kennt nur \"dark\"")
         for res, f in a["files"].items():
             if res not in SIZES or not str(f.get("url", "")).startswith("https://"):
                 raise ManifestError(f"manifest: {a['id']} {res}: nur https-URLs fuer 2k/4k")
@@ -207,6 +215,14 @@ def cmd_convert(assets, dl, res):
             load(find_map(folder, "ao"), "L", 255),
             load(height, "L", 128),
         ]
+        opacity = find_map(folder, "opacity")
+        if a.get("holes") == "dark" and opacity:  # grating: the holes become a dark, rough drain below the bars
+            o = load(opacity, "L").astype(np.float32) / 255.0
+            planes[0] = (planes[0] * (0.04 + 0.96 * o[..., None])).astype(np.uint8)
+            planes[1] = np.maximum(planes[1], ((1.0 - o) * 255.0).astype(np.uint8))
+            planes[2] = (planes[2] * o[..., None] + np.array([128, 128, 255], np.float32) * (1.0 - o[..., None])).astype(np.uint8)
+            planes[3] = (planes[3] * (0.15 + 0.85 * o)).astype(np.uint8)
+            planes[4] = (planes[4] * o).astype(np.uint8)
         out = os.path.join(dl, "mmsc", f"{a['set']}_{a['layer']}.mmsc")
         with open(out + ".part", "wb") as f:
             f.write(b"MMSC" + struct.pack("<IIIf", 1, size, 1 if dx else 0, float(a["tile_m"])))
@@ -303,7 +319,7 @@ def main(argv):
         opts[k.lstrip("-")] = argv[i + 1]
         i += 2
     res = opts.get("res", "2k")
-    sets = set(opts.get("sets", "terrain,vegetation,city").split(","))
+    sets = set(opts.get("sets", DEFAULT_SETS).split(","))
     dl = opts.get("dl")
     if res not in SIZES or not dl or not sets <= set(SETS):
         print(__doc__)

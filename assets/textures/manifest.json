@@ -281,6 +281,287 @@
      "sha256": null
     }
    }
+  },
+  {
+   "set": "character",
+   "layer": "canvas",
+   "id": "Fabric030",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Fabric030",
+   "licence": "CC0-1.0",
+   "tile_m": 0.25,
+   "note": "grey plain-weave cloth (canvas/linen), clean, photo-approximated",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Fabric030_2K-JPG.zip",
+     "sha256": "7fc77fde6203911713a2fa41fa54f41f400c2670f7f7a3f4d57567dfdbf733e8"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Fabric030_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "twill",
+   "id": "Fabric077",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Fabric077",
+   "licence": "CC0-1.0",
+   "tile_m": 0.25,
+   "note": "denim twill, diagonal ribs (coat wool, drill)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Fabric077_2K-JPG.zip",
+     "sha256": "ea5114459059ed591aa43af2d475389f6be220252156c4ed642b440cedb5bbd5"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Fabric077_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "leather",
+   "id": "Leather037",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Leather037",
+   "licence": "CC0-1.0",
+   "tile_m": 0.35,
+   "note": "clean fine-grain leather, multi-angle scan",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Leather037_2K-JPG.zip",
+     "sha256": "edfefef45891df244eee88d392e30bf70e797b77898926f00ea7cde7b88e1c14"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Leather037_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "brushed",
+   "id": "Metal009",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal009",
+   "licence": "CC0-1.0",
+   "tile_m": 0.5,
+   "note": "brushed steel with light scratches",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal009_2K-JPG.zip",
+     "sha256": "6f79f53d5073e65707c5765316fa9257f4604e1790093be5a51ed8226761a7f0"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal009_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "hammered",
+   "id": "Metal048C",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal048C",
+   "licence": "CC0-1.0",
+   "tile_m": 0.4,
+   "note": "worn impure brass, soft dents",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal048C_2K-JPG.zip",
+     "sha256": "87956a079c1ea92f90fc9e32ef8566e9d5115087cf8eb36c61a0b93bf3a45324"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal048C_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "plate",
+   "id": "Metal038",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal038",
+   "licence": "CC0-1.0",
+   "tile_m": 0.5,
+   "note": "scratched dark steel plate",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal038_2K-JPG.zip",
+     "sha256": "9c4cd701a53ea208decbc160bcae71e204f6d518e442f6dfcf9d4c9e2af712bf"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal038_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "rubber",
+   "id": "Plastic012B",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Plastic012B",
+   "licence": "CC0-1.0",
+   "tile_m": 0.3,
+   "note": "matte black rubber/plastic, orange-peel bumps (hoses, gaskets)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Plastic012B_2K-JPG.zip",
+     "sha256": "c49168dfd0a4cc2df8a08dbc4bcb027499d7bd87a2cb89c732162d3c388c32b9"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Plastic012B_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "undercity",
+   "layer": "brick",
+   "id": "Bricks097",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Bricks097",
+   "licence": "CC0-1.0",
+   "tile_m": 2.0,
+   "note": "dirty industrial brick, sooty maintenance tunnels",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Bricks097_2K-JPG.zip",
+     "sha256": "0c4ea4f9ba8373ba9a6f12b0f92a2b1859686e8c670f44616b38be095f65b71f"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Bricks097_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "undercity",
+   "layer": "floor",
+   "id": "Tiles130",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Tiles130",
+   "licence": "CC0-1.0",
+   "tile_m": 2.3,
+   "note": "broken stone flags (2:1, repeated to a square)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Tiles130_2K-JPG.zip",
+     "sha256": "ff7ddbe48ced529e5b765ca3497a4939d85a9798bdcf880a2f7e7add7b077bb8"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Tiles130_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "undercity",
+   "layer": "iron",
+   "id": "MetalPlates010",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/MetalPlates010",
+   "licence": "CC0-1.0",
+   "tile_m": 1.6,
+   "note": "dark riveted iron plates with rust streaks",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=MetalPlates010_2K-JPG.zip",
+     "sha256": "dbd83c383f84767e561606561de99461aa32eeaaad97f397375a8e57d3eeec9b"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=MetalPlates010_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "undercity",
+   "layer": "rust",
+   "id": "Metal053C",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal053C",
+   "licence": "CC0-1.0",
+   "tile_m": 1.5,
+   "note": "damaged, rusted iron (rusty sheet, red paint wear)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal053C_2K-JPG.zip",
+     "sha256": "3253fb542d5b1eec7c584a4a913b482eabe4c257c3acf369539631fdd492b072"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal053C_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "undercity",
+   "layer": "brass",
+   "id": "Metal058B",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal058B",
+   "licence": "CC0-1.0",
+   "tile_m": 1.0,
+   "note": "oxidised copper/brass with verdigris (pipes)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal058B_2K-JPG.zip",
+     "sha256": "8a6de734753000125a148409c8ff5ca717c87b2112a83a846d893965abc4067a"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal058B_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "undercity",
+   "layer": "grate",
+   "id": "MetalWalkway013",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/MetalWalkway013",
+   "licence": "CC0-1.0",
+   "tile_m": 1.0,
+   "note": "slotted steel walkway grating; holes baked dark (opacity)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=MetalWalkway013_2K-JPG.zip",
+     "sha256": "afedaf0ad8d9351853b6290f733d33db744c79b0be7a1e8c236e45d3ed868ecb"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=MetalWalkway013_4K-JPG.zip",
+     "sha256": null
+    }
+   },
+   "holes": "dark"
+  },
+  {
+   "set": "undercity",
+   "layer": "concrete",
+   "id": "Concrete040",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Concrete040",
+   "licence": "CC0-1.0",
+   "tile_m": 1.4,
+   "note": "rough brown concrete (vaults, wet tunnel ceilings)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Concrete040_2K-JPG.zip",
+     "sha256": "f757c69e3c9e380b76bfd9fd0641f519d3717b8ecd1dd76a99e14c3a3695dd7f"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Concrete040_4K-JPG.zip",
+     "sha256": null
+    }
+   }
   }
  ]
 }
