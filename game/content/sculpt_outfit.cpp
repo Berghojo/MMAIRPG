@@ -9,6 +9,7 @@
 #include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/sculpt.hpp"
+#include "game/content/weapons.hpp"
 
 namespace game::sculpt {
 using mm::PI;
@@ -923,120 +924,6 @@ struct Outfit {
     }
 };
 
-// ------------------------------------------------------------------ weapons (rigid meshes in the hand frame, grip along +Z)
-
-Mat4 T(float x, float y, float z) { return Mat4::translate({x, y, z}); }
-const Mat4& alongZ() {
-    static const Mat4 m = Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2));
-    return m;
-}
-
-void sabre(Sculptor& S, int hand) {
-    S.attach(hand, makeCylinder(0.015f, 0.13f, 10), T(0, -0.06f, -0.075f) * alongZ(), LEATHER);
-    S.attach(hand, makeBlob({0.05f, 0.055f, 0.016f}, 0.7f, 14), T(0, -0.075f, 0.064f), TRIM);  // cup guard
-    S.attach(hand, makeLimb(0.005f, 0.005f, 0.13f, 6), T(0, -0.11f, 0.06f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2 + 0.25f)), TRIM);  // knuckle bow
-    S.attach(hand, makeBlob(V(0.02f), 0.9f, 10), T(0, -0.06f, -0.085f), TRIM);
-    S.attach(hand, makeBlade(0.8f, 0.034f), T(0, -0.06f, 0.07f), METAL);
-}
-
-/** Broad butcher's cleaver: a wide blade with two cut-out holes behind the edge, a thick spine and a serrated tip. */
-void cleaver(Sculptor& S, int hand) {
-    S.attach(hand, makeCylinder(0.016f, 0.14f, 10), T(0, -0.06f, -0.08f) * alongZ(), LEATHER);
-    S.attach(hand, makeBlob({0.022f, 0.022f, 0.01f}, 0.6f, 10), T(0, -0.06f, 0.066f), TRIM);
-    auto plate = [&](float y0, float y1, float z0, float z1) {  // flat blade strip between heights y0 > y1, lengths z0 < z1
-        S.attach(hand, makeBox(), T(0, y1, (z0 + z1) * 0.5f) * Mat4::scale({0.007f, y0 - y1, z1 - z0}), METAL);
-    };
-    plate(-0.125f, -0.215f, 0.07f, 0.43f);  // edge
-    plate(-0.045f, -0.08f, 0.07f, 0.43f);   // back
-    plate(-0.08f, -0.125f, 0.07f, 0.22f);   // between and around the holes
-    plate(-0.08f, -0.125f, 0.27f, 0.31f);
-    plate(-0.08f, -0.125f, 0.36f, 0.43f);
-    for (int k = 0; k < 4; ++k)  // teeth along the spine near the tip
-        S.attach(hand, makeBox(), T(0, -0.045f, 0.33f + 0.025f * float(k)) * Mat4::scale({0.006f, 0.012f, 0.012f}) *
-                                      Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 4)), METAL);
-    S.attach(hand, makeBox(), T(0, -0.05f, 0.25f) * Mat4::scale({0.011f, 0.012f, 0.36f}), METAL);  // thick spine
-    for (int k = 0; k < 2; ++k) S.attach(hand, makeBlob({0.009f, 0.007f, 0.007f}, 0.9f, 8), T(0, -0.075f, 0.1f + 0.03f * float(k)), TRIM);
-}
-
-void steamHammer(Sculptor& S, int hand) {
-    S.attach(hand, makeCylinder(0.02f, 0.98f, 10), T(0, -0.06f, -0.22f) * alongZ(), LEATHER);
-    S.attach(hand, makeCylinder(0.024f, 0.16f, 10), T(0, -0.06f, -0.08f) * alongZ(), CLOTH2);  // grip wrap
-    S.attach(hand, makeCylinder(0.068f, 0.27f, 18), T(0, -0.195f, 0.72f), METAL);
-    for (float y : {-0.2f, 0.045f}) S.attach(hand, makeCylinder(0.074f, 0.03f, 18), T(0, y, 0.72f), TRIM);
-    S.attach(hand, makeCylinder(0.016f, 0.2f, 10), T(0, -0.06f, 0.78f) * alongZ(), TRIM);  // piston
-    S.attach(hand, makeBlob({0.026f, 0.012f, 0.026f}, 0.8f, 10), T(0.06f, -0.06f, 0.72f), GLOW);
-}
-
-void lanternStaff(Sculptor& S, int hand) {
-    S.attach(hand, makeCylinder(0.017f, 1.55f, 10), T(0, -0.06f, -0.45f) * alongZ(), LEATHER);
-    S.attach(hand, makeCylinder(0.021f, 0.15f, 10), T(0, -0.06f, -0.08f) * alongZ(), CLOTH2);
-    S.attach(hand, makeLimb(0.012f, 0.008f, 0.2f, 8), T(0, -0.06f, 1.08f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, -PI / 2 + 0.7f)), METAL);  // hook
-    const Mat4 at = T(0, -0.2f, 1.2f);
-    S.attach(hand, makeBlob({0.04f, 0.012f, 0.04f}, 0.7f, 12), at * T(0, 0.075f, 0), TRIM);  // lid
-    S.attach(hand, makeBlob({0.036f, 0.01f, 0.036f}, 0.7f, 12), at * T(0, -0.075f, 0), TRIM);
-    S.attach(hand, makeBlob({0.028f, 0.055f, 0.028f}, 1.0f, 12), at, GLOW);
-    for (int k = 0; k < 4; ++k)
-        S.attach(hand, makeLimb(0.0035f, 0.0035f, 0.15f, 5),
-                 at * Mat4::rotate(Quat::axisAngle({0, 1, 0}, float(k) * PI / 2)) * T(0.034f, 0.075f, 0), METAL);
-}
-
-/** Steam rifle (Schuetze): stock behind the grip, receiver with pressure canister and gauge, long barrel with cooling rings. */
-void steamRifle(Sculptor& S, int hand) {
-    S.attach(hand, makeCylinder(0.016f, 0.12f, 10), T(0, -0.06f, -0.06f) * alongZ(), LEATHER);              // grip
-    S.attach(hand, makeBox(), T(0, -0.035f, -0.24f) * Mat4::scale({0.018f, 0.04f, 0.13f}), LEATHER);         // stock
-    S.attach(hand, makeBox(), T(0, -0.02f, 0.08f) * Mat4::scale({0.022f, 0.03f, 0.1f}), METAL);              // receiver
-    S.attach(hand, makeCylinder(0.011f, 0.72f, 10), T(0, -0.005f, 0.17f) * alongZ(), METAL);                  // barrel
-    for (int k = 0; k < 4; ++k) S.attach(hand, makeCylinder(0.016f, 0.012f, 12), T(0, -0.005f, 0.3f + 0.12f * float(k)) * alongZ(), TRIM);
-    S.attach(hand, makeCylinder(0.026f, 0.2f, 14), T(0, -0.06f, 0.1f) * alongZ(), TRIM);                     // pressure canister
-    S.attach(hand, makeBlob({0.016f, 0.016f, 0.006f}, 0.8f, 10), T(0.026f, -0.02f, 0.06f) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, PI / 2)), GLOW);  // gauge
-    S.attach(hand, makeBlob(V(0.014f), 0.9f, 8), T(0, -0.005f, 0.895f), TRIM);                                // muzzle
-    // telescopic sight on two brass rings, lenses lit
-    S.attach(hand, makeCylinder(0.013f, 0.24f, 12), T(0, 0.032f, -0.02f) * alongZ(), TRIM);
-    for (float z : {0.03f, 0.17f}) S.attach(hand, makeCylinder(0.008f, 0.02f, 8), T(0, 0.006f, z), METAL);
-    for (float z : {-0.02f, 0.22f}) S.attach(hand, makeBlob({0.012f, 0.012f, 0.003f}, 1.0f, 10), T(0, 0.032f, z), GLOW);
-    // glowing pressure tubes along the receiver, a hose stub from the canister to the back tank
-    for (float sx : {1.0f, -1.0f}) S.attach(hand, makeCylinder(0.0045f, 0.17f, 6), T(sx * 0.024f, -0.04f, 0.0f) * alongZ(), GLOW);
-    S.attach(hand, makeLimb(0.009f, 0.009f, 0.14f, 8), T(0, -0.07f, 0.0f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, 0.5f)), LEATHER);
-}
-
-/** Bollwerk's tower shield on the forearm: a tall riveted iron board in a brass frame, a lit viewing slot near the
- * top under a brass hood, and a gear emblem. Built from boxes so it stays cheap (a few hundred triangles). */
-void towerShield(Sculptor& S, int forearm, float sx) {
-    const Mat4 tilt = Mat4::rotate(Quat::axisAngle({0, 0, 1}, sx * 0.05f));
-    auto box = [&](float x, float y0, float y1, float z, float tx, float wz, int slot) {
-        S.attach(forearm, makeBox(), tilt * T(sx * x, y0, z) * Mat4::scale({tx, y1 - y0, wz}), slot);
-    };
-    box(0.084f, -0.66f, 0.38f, 0.02f, 0.02f, 0.56f, TRIM);   // frame
-    box(0.092f, -0.635f, 0.355f, 0.02f, 0.012f, 0.51f, METAL);  // board
-    box(0.1f, 0.2f, 0.232f, 0.02f, 0.008f, 0.2f, GLOW);       // viewing slot
-    box(0.1f, 0.24f, 0.262f, 0.02f, 0.014f, 0.24f, TRIM);     // its hood
-    box(0.1f, 0.17f, 0.19f, 0.02f, 0.01f, 0.24f, TRIM);
-    for (float z : {-0.2f, 0.24f}) box(0.1f, -0.6f, 0.32f, z, 0.008f, 0.025f, TRIM);  // vertical straps
-    const Mat4 out = Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * PI / 2));      // cylinder axis y -> outwards
-    const Vec3 gc{sx * 0.098f, -0.2f, 0.02f};
-    S.attach(forearm, makeCylinder(0.09f, 0.012f, 16), tilt * T(gc.x, gc.y, gc.z) * out, TRIM);
-    S.attach(forearm, makeCylinder(0.04f, 0.02f, 12), tilt * T(gc.x, gc.y, gc.z) * out, METAL);
-    for (int k = 0; k < 8; ++k) {  // gear teeth
-        const float a = float(k) * PI / 4;
-        S.attach(forearm, makeBox(), tilt * T(gc.x, gc.y + std::sin(a) * 0.105f, gc.z + std::cos(a) * 0.105f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, PI / 2 - a)) *
-                              Mat4::scale({0.012f, 0.03f, 0.03f}) * T(0, -0.5f, 0),
-                 TRIM);
-    }
-    for (int k = 0; k < 12; ++k) {  // rivets down both long edges
-        const float y = -0.6f + 0.085f * float(k);
-        for (float z : {-0.22f, 0.26f}) S.attach(forearm, makeBlob(V(0.009f), 0.9f, 6), tilt * T(sx * 0.1f, y, z), TRIM);
-    }
-}
-
-void riotShield(Sculptor& S, int forearm, float sx) {
-    const Mat4 tilt = Mat4::rotate(Quat::axisAngle({0, 0, 1}, sx * 0.05f));
-    S.attach(forearm, makeBlob({0.022f, 0.36f, 0.24f}, 0.22f, 24), T(sx * 0.088f, -0.12f, 0.02f) * tilt, TRIM);
-    S.attach(forearm, makeBlob({0.026f, 0.335f, 0.215f}, 0.22f, 24), T(sx * 0.09f, -0.12f, 0.02f) * tilt, METAL);
-    S.attach(forearm, makeBlob({0.03f, 0.018f, 0.12f}, 0.4f, 12), T(sx * 0.1f, 0.12f, 0.02f) * tilt, GLOW);  // lit view slit
-    for (int k = 0; k < 4; ++k)
-        S.attach(forearm, makeBlob(V(0.009f), 0.9f, 8), T(sx * 0.115f, k / 2 ? 0.14f : -0.38f, 0.02f + (k % 2 ? 0.17f : -0.17f)) * tilt, TRIM);
-}
-
 }  // namespace
 
 void dressOutfit(Sculptor& S) {
@@ -1373,24 +1260,18 @@ void stow(Sculptor& S, size_t first, const StowSocket& k) {
 void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
+    // hand-modelled weapons (weapons.cpp): one mesh per material slot, in the hand / forearm frame
+    auto attachModel = [&](int bone, const ModelParts& m) {
+        for (int s = 0; s < SLOT_COUNT; ++s)
+            if (!m[s].idx.empty()) S.attach(bone, mm::hs::toMesh(m[s], 40.0f), Mat4{}, s);
+    };
     size_t first = S.rigid.size();
-    switch (S.look.weapon()) {
-        case Weapon::Sabre: sabre(S, rh); break;
-        case Weapon::Cleaver: cleaver(S, rh); break;
-        case Weapon::Hammer: steamHammer(S, rh); break;
-        case Weapon::LanternStaff: lanternStaff(S, rh); break;
-        case Weapon::Rifle: steamRifle(S, rh); break;
-        default: break;
-    }
+    attachModel(rh, modelWeapon(S.look.weapon()));
     if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
     first = S.rigid.size();
-    switch (S.look.offhand()) {
-        case Offhand::RiotShield: riotShield(S, r.foreArm[0], 1.0f); break;
-        case Offhand::Cleaver: cleaver(S, lh); break;
-        case Offhand::TowerShield: towerShield(S, r.foreArm[0], 1.0f); break;
-        default: break;
-    }
-    if (size_t(S.look.offhand()) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(S.look.offhand())]);
+    const Offhand off = S.look.offhand();
+    attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], modelOffhand(off, 1.0f));
+    if (size_t(off) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(off)]);
 }
 
 }  // namespace game::sculpt

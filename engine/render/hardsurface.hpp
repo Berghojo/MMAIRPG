@@ -79,6 +79,25 @@ Soup plate(const SurfaceFn& f, int nu, int nv, float thick, float rim = 0, unsig
 /** Points along one plate border (outer face), for rivet rows: border 0 v=0, 1 u=1, 2 v=1, 3 u=0. */
 std::vector<std::pair<Vec3, Vec3>> plateBorder(const SurfaceFn& f, int border, int count, float thick, float inset);
 
+/** Trim mask over the surface domain: > 0 keeps material (e.g. minus the signed distance of cut shapes). */
+using KeepFn = std::function<float(float u, float v)>;
+struct Trimmed {
+    Soup soup;
+    /** Border loops on the outer face (point, outward surface normal), counter-clockwise in (u, v). */
+    std::vector<std::vector<std::pair<Vec3, Vec3>>> borders;
+    /** The (u, v) of every border point, same layout as `borders`. */
+    std::vector<std::vector<Vec2>> borderUV;
+};
+/**
+ * Plate over the part of a parametric surface where `keep` > 0: the trim line is found per grid cell (marching
+ * squares, linear crossings), so openings and cut edges follow smooth contours instead of the grid. Inner face on
+ * the surface, outer face `thick` out along the normal, walls along every border. `wrapU`: u = 0 and 1 meet (tubes).
+ */
+Trimmed trimmedPlate(const SurfaceFn& f, const KeepFn& keep, int nu, int nv, float thick, bool wrapU = false);
+/** Rolled rim (tube of radius r) along a border loop of a trimmed plate, only where `on(u, v)` holds (open runs). */
+Soup rimAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, float r, const std::function<bool(Vec2)>& on,
+              float lift, int segments = 6);
+
 /** Frame with +Y along `dir` (any perpendicular twist) placed at `at`. */
 Mat4 frameY(Vec3 at, Vec3 dir);
 

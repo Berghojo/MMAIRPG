@@ -13,6 +13,7 @@
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/sim/dungeon.hpp"
+#include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -606,12 +607,15 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, 
     const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
     const auto& rig = game::humanoidRig();
     int shield = 0;
+    size_t tris = 0;
     for (const game::RigidPart& part : m.rigid)
         if (part.bone == rig.foreArm[0]) {
             ++shield;
+            tris += part.mesh.indices.size() / 3;
             CHECK(part.stowBone == rig.chest);
         }
-    CHECK(shield >= 20);  // board, frame, slot, gear, rivets
+    CHECK(shield >= 3);     // hand-modelled: one mesh per material (board, brass rim/gear/rivets, lit slot)
+    CHECK(tris >= 1000);
 }
 
 TEST("Modell-Cache: Version nach dem Umbau der Figuren erhoeht") {
@@ -2834,4 +2838,26 @@ TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
     CHECK(sabre >= 3);
     CHECK(cleaver >= 3);
     CHECK(staff >= 1);
+}
+
+TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige Groesse") {
+    for (int w = 1; w < int(game::Weapon::Count); ++w) {
+        const game::ModelParts m = game::modelWeapon(game::Weapon(w));
+        CHECK(m.triangles() > 200);
+        CHECK(m.triangles() < 20000);
+        mm::Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+        for (int s = 0; s < game::SLOT_COUNT; ++s) {
+            if (m[s].p.empty()) continue;
+            mm::Vec3 a, b;
+            m[s].bounds(a, b);
+            lo = {std::min(lo.x, a.x), std::min(lo.y, a.y), std::min(lo.z, a.z)};
+            hi = {std::max(hi.x, b.x), std::max(hi.y, b.y), std::max(hi.z, b.z)};
+        }
+        CHECK(lo.z < 0.0f && hi.z > 0.3f);    // grip behind the hand, blade / head ahead
+        CHECK(hi.z - lo.z < 1.8f);
+        CHECK(std::abs(lo.x) < 0.2f && hi.x < 0.2f);  // thin across the hand
+    }
+    for (int o = 1; o < int(game::Offhand::Count); ++o) CHECK(game::modelOffhand(game::Offhand(o)).triangles() > 100);
+    // deterministic: same model twice
+    CHECK(game::modelWeapon(game::Weapon::Cleaver).triangles() == game::modelWeapon(game::Weapon::Cleaver).triangles());
 }

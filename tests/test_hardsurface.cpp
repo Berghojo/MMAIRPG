@@ -110,3 +110,27 @@ TEST("Hartflaechen: Spiegeln dreht die Wicklung mit") {
     CHECK(volume(s) > 0);
     CHECK(watertight(s));
 }
+
+TEST("Hartflaechen: beschnittene Platte (Armloch) ist geschlossen, Raender als Schleifen") {
+    auto f = [](float u, float v, Vec3& p, Vec3& n) {
+        const float a = (u - 0.5f) * 2.0f;
+        n = {std::sin(a), 0, std::cos(a)};
+        p = n * 0.15f + Vec3{0, v * 0.3f, 0};
+    };
+    auto keep = [](float u, float v) { return length(Vec2{u - 0.5f, v - 0.5f}) - 0.2f; };  // round opening in the middle
+    const hs::Trimmed t = hs::trimmedPlate(f, keep, 24, 16, 0.004f);
+    CHECK(watertight(t.soup));
+    CHECK(volume(t.soup) > 0);
+    CHECK_EQ(t.borders.size(), size_t(2));  // outer edge + the opening
+    // a tube (wrapped) cut to a band has two border loops and is closed
+    auto tube = [](float u, float v, Vec3& p, Vec3& n) {
+        const float a = u * 2 * PI;
+        n = {std::sin(a), 0, std::cos(a)};
+        p = n * 0.05f + Vec3{0, v * 0.2f, 0};
+    };
+    const hs::Trimmed band = hs::trimmedPlate(tube, [](float, float v) { return 0.3f - std::abs(v - 0.5f); }, 32, 10, 0.003f, true);
+    CHECK(watertight(band.soup));
+    CHECK_EQ(band.borders.size(), size_t(2));
+    const hs::Soup rim = hs::rimAlong(band.borders[0], band.borderUV[0], 0.003f, [](Vec2) { return true; }, 0.001f);
+    CHECK(watertight(rim));
+}

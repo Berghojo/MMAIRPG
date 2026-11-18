@@ -490,4 +490,154 @@ std::vector<std::pair<Vec3, Vec3>> plateBorder(const SurfaceFn& f, int border, i
     return out;
 }
 
+Trimmed trimmedPlate(const SurfaceFn& f, const KeepFn& keep, int nu, int nv, float thick, bool wrapU) {
+    Trimmed out;
+    const int cu = nu + 1, cv = nv + 1;
+    std::vector<float> K(size_t(cu * cv));
+    for (int j = 0; j < cv; ++j)
+        for (int i = 0; i < cu; ++i) K[size_t(j * cu + i)] = (wrapU && i == nu) ? keep(0.0f, float(j) / float(nv)) : keep(float(i) / float(nu), float(j) / float(nv));
+    auto k = [&](int i, int j) { return K[size_t(j * cu + i)]; };
+    // 2D vertices (u, v), deduplicated on a fine grid (u wrapped)
+    std::map<std::pair<int64_t, int64_t>, uint32_t> vid;
+    std::vector<Vec2> uv;
+    auto vert = [&](Vec2 p) {
+        if (wrapU && p.x >= 1.0f - 1e-6f) p.x = 0.0f;
+        const auto key = std::make_pair(int64_t(std::llround(double(p.x) * 1e6)), int64_t(std::llround(double(p.y) * 1e6)));
+        const auto it = vid.find(key);
+        if (it != vid.end()) return it->second;
+        uv.push_back(p);
+        return vid[key] = uint32_t(uv.size() - 1);
+    };
+    std::vector<uint32_t> tris;
+    auto cross0 = [](Vec2 a, float ka, Vec2 b, float kb) {
+        // canonical order so both cells sharing the edge compute the same point
+        if (a.x > b.x || (a.x == b.x && a.y > b.y)) std::swap(a, b), std::swap(ka, kb);
+        const float t = ka / (ka - kb);
+        return a + (b - a) * std::clamp(t, 0.0f, 1.0f);
+    };
+    for (int j = 0; j < nv; ++j)
+        for (int i = 0; i < nu; ++i) {
+            const Vec2 c[4] = {{float(i) / float(nu), float(j) / float(nv)}, {float(i + 1) / float(nu), float(j) / float(nv)},
+                               {float(i + 1) / float(nu), float(j + 1) / float(nv)}, {float(i) / float(nu), float(j + 1) / float(nv)}};
+            const float kc[4] = {k(i, j), k(i + 1, j), k(i + 1, j + 1), k(i, j + 1)};
+            const int in = (kc[0] > 0) + (kc[1] > 0) + (kc[2] > 0) + (kc[3] > 0);
+            if (in == 0) continue;
+            auto emit = [&](const std::vector<Vec2>& poly) {
+                if (poly.size() < 3) return;
+                const uint32_t a0 = vert(poly[0]);
+                for (size_t q = 1; q + 1 < poly.size(); ++q) tris.insert(tris.end(), {a0, vert(poly[q]), vert(poly[q + 1])});
+            };
+            const bool saddle = in == 2 && (kc[0] > 0) == (kc[2] > 0);
+            if (saddle && (kc[0] + kc[1] + kc[2] + kc[3]) * 0.25f <= 0) {  // two separate corners
+                for (int q = 0; q < 4; ++q) {
+                    if (kc[q] <= 0) continue;
+                    const int p0 = (q + 3) % 4, p1 = (q + 1) % 4;
+                    emit({cross0(c[p0], kc[p0], c[q], kc[q]), c[q], cross0(c[q], kc[q], c[p1], kc[p1])});
+                }
+                continue;
+            }
+            std::vector<Vec2> poly;
+            for (int q = 0; q < 4; ++q) {
+                const int n = (q + 1) % 4;
+                if (kc[q] > 0) poly.push_back(c[q]);
+                if ((kc[q] > 0) != (kc[n] > 0)) poly.push_back(cross0(c[q], kc[q], c[n], kc[n]));
+            }
+            emit(poly);
+        }
+    // surface samples per 2D vertex
+    std::vector<Vec3> P(uv.size()), N(uv.size());
+    for (size_t q = 0; q < uv.size(); ++q) {
+        f(uv[q].x, uv[q].y, P[q], N[q]);
+        N[q] = normalize(N[q]);
+    }
+    Soup& s = out.soup;
+    for (size_t t = 0; t + 2 < tris.size(); t += 3) {
+        const uint32_t a = tris[t], b = tris[t + 1], c = tris[t + 2];
+        const Vec3 want = N[a] + N[b] + N[c];
+        auto face = [&](Vec3 pa, Vec3 pb, Vec3 pc, Vec3 w) {
+            if (dot(cross(pb - pa, pc - pa), w) >= 0) s.tri(s.add(pa), s.add(pb), s.add(pc));
+            else s.tri(s.add(pa), s.add(pc), s.add(pb));
+        };
+        face(P[a] + N[a] * thick, P[b] + N[b] * thick, P[c] + N[c] * thick, want);
+        face(P[a], P[b], P[c], -want);
+    }
+    // border: directed edges used once (2D triangles are counter-clockwise in (u, v) unless the domain is mirrored)
+    std::map<std::pair<uint32_t, uint32_t>, int> use;
+    for (size_t t = 0; t + 2 < tris.size(); t += 3)
+        for (int e = 0; e < 3; ++e) use[{tris[t + size_t(e)], tris[t + size_t((e + 1) % 3)]}]++;
+    std::map<uint32_t, uint32_t> next;
+    for (const auto& [e, n] : use)
+        if (!use.count({e.second, e.first})) next[e.first] = e.second;
+    for (const auto& [a, b] : next) {
+        // wall, facing away from the plate: towards the side of the edge no triangle covers
+        const Vec3 mid = (P[a] + P[b]) * 0.5f;
+        Vec2 ub = uv[b];
+        if (wrapU && ub.x - uv[a].x > 0.5f) ub.x -= 1.0f;  // across the seam: unwrap
+        if (wrapU && uv[a].x - ub.x > 0.5f) ub.x += 1.0f;
+        const Vec2 d = ub - uv[a];
+        float su = (uv[a].x + ub.x) * 0.5f + d.y * 0.01f;
+        su = wrapU ? su - std::floor(su) : std::clamp(su, 0.0f, 1.0f);
+        Vec3 pr, nr;
+        f(su, std::clamp((uv[a].y + ub.y) * 0.5f - d.x * 0.01f, 0.0f, 1.0f), pr, nr);
+        Vec3 want = pr - mid;  // right of a CCW border = outside
+        if (length(want) < 1e-9f) want = mid - (P[a] + P[b] + N[a] * thick) * 0.5f;
+        s.quadFacing(P[a], P[b], P[b] + N[b] * thick, P[a] + N[a] * thick, want);
+    }
+    // chain the border loops
+    std::map<uint32_t, bool> done;
+    for (const auto& [start, unused] : next) {
+        (void)unused;
+        if (done[start]) continue;
+        std::vector<std::pair<Vec3, Vec3>> loop;
+        std::vector<Vec2> luv;
+        uint32_t cur = start;
+        for (size_t guard = 0; guard <= next.size() && !done[cur]; ++guard) {
+            done[cur] = true;
+            loop.push_back({P[cur] + N[cur] * thick, N[cur]});
+            luv.push_back(uv[cur]);
+            const auto it = next.find(cur);
+            if (it == next.end()) break;
+            cur = it->second;
+        }
+        if (loop.size() >= 3) {
+            out.borders.push_back(std::move(loop));
+            out.borderUV.push_back(std::move(luv));
+        }
+    }
+    return out;
+}
+
+Soup rimAlong(const std::vector<std::pair<Vec3, Vec3>>& loop, const std::vector<Vec2>& uv, float r, const std::function<bool(Vec2)>& on, float lift,
+              int segments) {
+    Soup s;
+    const size_t n = loop.size();
+    if (n < 3) return s;
+    const std::vector<Vec2> tube = circle(r, segments);
+    bool all = true;
+    for (size_t i = 0; i < n && all; ++i) all = on(uv[i]);
+    if (all) {  // closed ring
+        std::vector<Vec3> path;
+        for (const auto& [p, nn] : loop) path.push_back(p + nn * lift);
+        s.append(sweep(tube, path, true, loop[0].second));
+        return s;
+    }
+    // open runs: start after a point that is off
+    size_t first = 0;
+    while (on(uv[first])) ++first;
+    std::vector<Vec3> run;
+    Vec3 up{0, 1, 0};
+    for (size_t k = 1; k <= n; ++k) {
+        const size_t i = (first + k) % n;
+        if (on(uv[i])) {
+            run.push_back(loop[i].first + loop[i].second * lift);
+            up = loop[i].second;
+        }
+        if ((!on(uv[i]) || k == n) && run.size() >= 2) {
+            s.append(sweep(tube, run, false, up));
+            run.clear();
+        } else if (!on(uv[i])) run.clear();
+    }
+    return s;
+}
+
 }  // namespace mm::hs
