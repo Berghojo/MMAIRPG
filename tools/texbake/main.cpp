@@ -17,7 +17,7 @@
 // compresses raw tangent-space normal layers (same container, rgb = normal * 0.5 + 0.5) into a BC5 (xy)
 // array; every mip averages and renormalises the normals of the level above.
 //
-//   mm_texbake --scans <dir> --out <dir> [--size 2048] [--set terrain|vegetation|city]
+//   mm_texbake --scans <dir> --out <dir> [--size 2048] [--set terrain|vegetation|character|city]
 //
 // bakes photo-scanned layers (<dir>/<set>_<layer>.mmsc from tools/fetch_textures.py) into
 // <out>/scan_<set>_{albedo,normal,aux}.dds: scanned layers replace the recipe of the same name, layers without a
@@ -43,7 +43,7 @@ void usage() {
     std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview] [--set <name>]\n"
               "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>\n"
               "mm_texbake --rgba-normal <rohdatei> --dds <ausgabe.dds>   (Normalen -> BC5)\n"
-              "mm_texbake --scans <verzeichnis> --out <verzeichnis> [--size <px>] [--set terrain|vegetation|city]   (Fotoscans)");
+              "mm_texbake --scans <verzeichnis> --out <verzeichnis> [--size <px>] [--set terrain|vegetation|character|city]   (Fotoscans)");
 }
 
 int convertRgba(const std::string& in, const std::string& out, bool normals) {
@@ -94,6 +94,8 @@ void writePreview(const std::string& dir, const char* name, const mm::MaterialFi
 
 /** How far scans are pulled to the recipes' mean colour (0 = raw photo colours, 1 = recipe palette). */
 constexpr float SCAN_PALETTE_MATCH = 0.85f;
+/** Modulation scans (character relief): how much of the scan's roughness variation becomes the offset. */
+constexpr float SCAN_ROUGHNESS_GAIN = 0.6f;
 
 /** Layer source of a bake: a recipe, or a scan file that replaces it. */
 struct LayerSource {
@@ -135,7 +137,10 @@ int bakeScans(mm::JobSystem& jobs, const std::string& scans, const std::string& 
             }
             mm::MaterialField f = mm::scan::toField(layer);
             while (f.size > size) f = mm::downsampleField(jobs, f);
-            if (l.spec) {  // keep the world's palette: pull the scan's mean colour towards the recipe it replaces
+            if (l.spec && l.spec->modulation) {  // character relief: multiplier/offset like the recipe it replaces
+                mm::scan::toModulation(f, mm::synthesizeField(jobs, 128, *l.spec), SCAN_ROUGHNESS_GAIN);
+                std::printf("  %s/%s: als Modulation (Multiplikator + Rauheitsversatz)\n", set.c_str(), l.name.c_str());
+            } else if (l.spec) {  // keep the world's palette: pull the scan's mean colour towards the recipe it replaces
                 const std::array<float, 3> g = mm::scan::matchAlbedoMean(f, mm::synthesizeField(jobs, 128, *l.spec), SCAN_PALETTE_MATCH);
                 std::printf("  %s/%s: Farbabgleich x%.2f %.2f %.2f\n", set.c_str(), l.name.c_str(), double(g[0]), double(g[1]), double(g[2]));
             }
@@ -229,7 +234,6 @@ int main(int argc, char** argv) {
     if (!scans.empty()) {
         std::vector<std::pair<std::string, std::vector<LayerSource>>> scanSets;
         for (const auto& [name, specs] : sets) {
-            if (std::string(name) == "character") continue;
             std::vector<LayerSource> l;
             const bool city = std::string(name) == "city";  // INTEGRATION: scans named by CITY_SCAN_NAMES, recipes for the rest
             for (size_t i = 0; i < specs.size(); ++i)

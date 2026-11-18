@@ -696,6 +696,21 @@ TEST("Fotoscan: Farbabgleich zieht den Mittelwert zum Rezept, Kontrast bleibt") 
     CHECK(none.albedo == scan.albedo);
 }
 
+TEST("Fotoscan: als Modulation behaelt nur die relative Struktur") {
+    mm::MaterialField scan, ref;
+    scan.size = ref.size = 2;
+    scan.albedo = {0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f, 0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f};  // brown leather
+    scan.alpha = {0.3f, 0.7f, 0.3f, 0.7f};                                                       // mean 0.5
+    ref.albedo = std::vector<float>(12, 0.5f);  // recipe: neutral multiplier x0.5
+    mm::scan::toModulation(scan, ref, 0.5f);
+    CHECK(scan.modulation);
+    CHECK_NEAR(scan.albedo[0] + scan.albedo[3], 1.0f, 1e-4f);  // mean multiplier 0.5 in every channel
+    CHECK_NEAR(scan.albedo[2] + scan.albedo[5], 1.0f, 1e-4f);  // the brown is gone, the slot colours it
+    CHECK_NEAR(scan.albedo[3] / scan.albedo[0], 3.0f, 1e-3f);  // contrast kept
+    CHECK_NEAR(scan.alpha[0], 0.4f, 1e-5f);                    // roughness offset around 0.5, scaled
+    CHECK_NEAR(scan.alpha[1], 0.6f, 1e-5f);
+}
+
 TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {
     scan::ScanLayer l;
     l.size = 8;

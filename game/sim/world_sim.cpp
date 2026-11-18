@@ -63,6 +63,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
             if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // no sealed courtyards
+            if (city_ && city_->buildingAt(px, pz) >= 0) continue;  // not inside a house
             return {px, pz};
         }
     return {x, z};
@@ -285,6 +286,10 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         target.hp = 0;
         startAction(target, Action::Death);
         target.deadTime = 0;
+        {  // the killing blow throws the body away from the attacker (HumanoidAnimator's death fall)
+            const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
+            target.anim.hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
+        }
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
         if (run_.active && target.instance) {
             if (target.faction == Faction::Hostile) {
@@ -865,9 +870,9 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                                  [&](const Actor& a) {
                                      if (a.external) return false;  // NPC: NpcSim removes it
                                      if (a.slot >= 0 && a.faction == Faction::Player) return false;  // party members stay
-                                     if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > 25.0f && a.kind != EnemyKind::Boss;
+                                     if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > CORPSE_TIME && a.kind != EnemyKind::Boss;
                                      const float d = length(Vec2{a.anim.pos.x - pp.x, a.anim.pos.z - pp.z});
-                                     return (!a.alive() && a.deadTime > 25.0f) || d > 180.0f;
+                                     return (!a.alive() && a.deadTime > CORPSE_TIME) || d > 180.0f;
                                  }),
                   actors_.end());
     if (run_.active) return;

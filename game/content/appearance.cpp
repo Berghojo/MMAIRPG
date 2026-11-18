@@ -229,6 +229,13 @@ void Appearance::sanitize() {
     for (int e = 0; e < EQ_COUNT; ++e)  // unknown items, items in the wrong slot or for another species: empty
         if (!canEquip(species, equipment[size_t(e)], EquipSlot(e))) equipment[size_t(e)] = ITEM_NONE;
     for (int p = 0; p < P_COUNT; ++p) prosthetics[size_t(p)] = uint8_t(std::min(int(prosthetics[size_t(p)]), prostheticModels(ProstheticSlot(p)) - 1));
+    for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e) {  // channels of an empty slot are cleared; entries past the palette end clamp
+        auto& pc = pieceColours[size_t(e)];
+        if (!equipment[size_t(e)]) pc.fill(0);
+        const auto ch = pieceChannels(equipment[size_t(e)]);
+        for (int k = 0; k < PIECE_COLOURS; ++k)
+            if (pc[size_t(k)]) pc[size_t(k)] = uint8_t(std::min(int(pc[size_t(k)]), paletteSize(colourOf(ch[size_t(k)]), species)));
+    }
     if (species == Species::Automaton) {  // no hair on a boiler
         styles[size_t(StyleCategory::Hair)] = 0;
         styles[size_t(StyleCategory::FacialHair)] = 0;
@@ -245,6 +252,12 @@ std::vector<uint8_t> Appearance::encode() const {
     put(out, styles.data(), styles.size());
     put(out, equipment.data(), equipment.size());
     put(out, prosthetics.data(), prosthetics.size());
+    // piece colours, sparse: (armour slot * PIECE_COLOURS + channel, value) for every channel that is set
+    std::vector<uint8_t> pieces;
+    for (size_t e = 0; e < pieceColours.size(); ++e)
+        for (size_t k = 0; k < size_t(PIECE_COLOURS); ++k)
+            if (pieceColours[e][k]) pieces.insert(pieces.end(), {uint8_t(e * PIECE_COLOURS + k), pieceColours[e][k]});
+    put(out, pieces.data(), pieces.size());
     return out;
 }
 
@@ -290,7 +303,7 @@ void migrateV1(const std::array<uint8_t, 11>& st, const std::array<uint8_t, 8>& 
 }  // namespace
 
 bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
-    if (bytes.size() < 2 || (bytes[0] != 1 && bytes[0] != VERSION)) return false;
+    if (bytes.size() < 2 || bytes[0] < 1 || bytes[0] > VERSION) return false;
     Appearance a;
     a.species = Species(bytes[1]);
     size_t at = 2;
@@ -304,6 +317,14 @@ bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
     } else if (!take(bytes, at, a.styles.data(), a.styles.size()) || !take(bytes, at, a.equipment.data(), a.equipment.size()) ||
                !take(bytes, at, a.prosthetics.data(), a.prosthetics.size())) {
         return false;
+    } else if (bytes[0] >= 3) {
+        std::array<uint8_t, size_t(EQ_ARMOUR_SLOTS * PIECE_COLOURS * 2)> pieces{};
+        if (at >= bytes.size() || bytes[at] % 2 || bytes[at] > pieces.size() || !take(bytes, at, pieces.data(), pieces.size())) return false;
+        for (size_t i = 0; i < pieces.size(); i += 2) {
+            if (!pieces[i + 1]) continue;
+            if (pieces[i] >= EQ_ARMOUR_SLOTS * PIECE_COLOURS) return false;
+            a.pieceColours[pieces[i] / PIECE_COLOURS][pieces[i] % PIECE_COLOURS] = pieces[i + 1];
+        }
     }
     a.sanitize();
     out = a;
@@ -333,8 +354,15 @@ bool Appearance::fromHex(const std::string& hex, Appearance& out) {
 }
 
 uint64_t Appearance::hash() const {
+    // the shape only: piece colours are per instance (the mesh is shared), so they are left out and the hash stays the
+    // one of the version 2 bytes (sculpt seeds and model cache keys do not move)
+    Appearance shape = *this;
+    for (auto& pc : shape.pieceColours) pc.fill(0);
+    std::vector<uint8_t> bytes = shape.encode();
+    bytes[0] = 2;
+    bytes.pop_back();  // the empty piece colour section
     uint64_t h = 1469598103934665603ull;
-    for (uint8_t b : encode()) h = (h ^ b) * 1099511628211ull;
+    for (uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
     return h;
 }
 
@@ -559,7 +587,22 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     relief(LEATHER, CM_LEATHER, 0.06f, 1.0f);  // pebbled grain ~1.4 mm
     relief(METAL, metalK >= 3 ? CM_HAMMERED : CM_BRUSHED, metalK >= 3 ? 0.1f : 0.12f, 1.0f);  // bronze, copper are beaten
     relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_HAMMERED, 0.1f, 1.0f);              // brass fittings: ~8 mm dents
+    // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
+    for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
+        for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
+            if (pieceAlbedo(a, EquipSlot(e), slot, m[slot].piece[size_t(e)])) m[slot].pieceMask = uint8_t(m[slot].pieceMask | 1 << e);
     return m;
+}
+
+bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
+    if (e >= EQ_ARMOUR_SLOTS || !a.equipment[e]) return false;
+    const auto ch = pieceChannels(a.equipment[e]);
+    for (int k = 0; k < PIECE_COLOURS; ++k)
+        if (ch[size_t(k)] == slot && a.pieceColours[e][size_t(k)]) {
+            out = srgb(paletteColour(colourOf(slot), a.species, a.pieceColours[e][size_t(k)] - 1));
+            return true;
+        }
+    return false;
 }
 
 AugmentStats augmentStats(const Appearance& a) {

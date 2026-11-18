@@ -419,7 +419,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), f.gasLights ? float(gaslight_->stride()) : 0.0f};
     ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), f.gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
     ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), 0};
-    ubo.fogTint = v4(env.fogTint, 0);
+    ubo.fogTint = v4(env.fogTint, settings.conceptLook ? 1.0f : 0.0f);  // w: concept look flag
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(FrameUbo));
 
     // flat city district, read by Heightfield::glsl() (terrain, grass, water, resolve)
@@ -448,6 +448,17 @@ void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
                             {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                             v4(d->lipColour, d->lips),
                             {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+        if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
+            float pc[DynamicInstance::PIECES];
+            for (int k = 0; k < DynamicInstance::PIECES; ++k) {
+                const Vec3 c = d->pieceColours[size_t(k)];
+                pc[k] = d->pieceMask >> k & 1 ? float((sqrt8(c.x) | sqrt8(c.y) << 8 | sqrt8(c.z) << 16) + 1) : 0.0f;
+            }
+            DynGpu& g = dynData_.back();
+            g.lips = {pc[0], pc[1], pc[2], pc[3]};
+            g.skin.z = pc[4], g.skin.w = pc[5];
+            g.surface.w = -1;  // flag: the attributes hold piece colours (body relief, the other use of w, needs a detail layer)
+        }
     }
     stats_.dynamicInstances = dynData_.size();
     // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
@@ -733,7 +744,10 @@ void Renderer::renderPost(const FrameState& f) {
     resolved_.bind(0);
     bloom_[0].bind(1);
     exposure_.bind(2);
-    tonemap_->use().setFloat("u_bloomStrength", settings.bloom ? 0.08f : 0.0f).setFloat("u_time", f.time);
+    depthCopy_.bind(3);  // concept look: silhouettes and distance
+    tonemap_->use()
+        .setFloat("u_bloomStrength", settings.bloom ? (settings.conceptLook ? 0.14f : 0.08f) : 0.0f)
+        .setInt("u_look", settings.conceptLook ? 1 : 0);
     drawFullscreen();
 
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);

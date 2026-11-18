@@ -76,7 +76,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 LMB (oder J) Grundangriff der Klasse · 1–8 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD ·
-F2 Qualitätsstufe · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+F2 Qualitätsstufe · F4 Bildstil (Konzept-Look) · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
 
 **Menü (Esc):** Weiterspielen · Steuerung (alle Tasten) · Klasse wechseln (zum Testen: sofort, mit Aussehen, Waffe,
 Fähigkeiten und Lebenspunkten; ein Bot dieser Klasse übernimmt deine alte) · Spiel beenden. Bedienung mit Maus
@@ -112,6 +112,8 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
 `--ui menu|steuerung|klassen|gruppe` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
 `--showcase all|0..6` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander.
+`--style konzept` schaltet den Prototyp des Concept-Art-Looks ein (Malfilter, Konturen, Messing-Grading, warmer
+Rauchdunst; Stand und Plan: `docs/concept/POC.md`).
 
 ## Engine-Architektur und Optimierungen
 

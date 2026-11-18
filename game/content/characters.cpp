@@ -1,4 +1,5 @@
 #include "game/content/characters.hpp"
+#include "game/content/humanbeard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -164,6 +165,9 @@ MeshData simplifyMakeHuman(const MeshData& md, float maxError) {
 
 /** Polygonises one layer at every LOD: simplification, projection back onto the surface, hidden-surface
  * removal against the other layers, ambient occlusion from the whole character and skin weights. */
+/** Vertex piece tag (MeshVertex::g): armour slot + 1 for the pieces that take piece colours, 0 for everything else. */
+uint8_t pieceTag(int equip) { return equip >= 0 && equip < EQ_ARMOUR_SLOTS ? uint8_t(equip + 1) : 0; }
+
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     const std::vector<Layer>& layers = S.layers;
     const Layer& L = layers[li];
@@ -225,6 +229,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                     const float u = own ? dot(rel, own->ax) / std::max(own->r.x, 1e-3f) : 0.0f;
                     const float v2 = own ? dot(rel, own->ay) / std::max(own->r.y, 1e-3f) : 0.0f;
                     md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, 1.0f - 0.85f * occ / 4.0f);
+                    md.vertices.back().g = pieceTag(L.equip);
                     // skin weights: rigid pieces follow their bones, everything else the anatomy
                     std::fill(w.begin(), w.end(), 0.0f);
                     if (own && own->isRigid) {
@@ -292,15 +297,15 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
             st(SC::Hair, int(Hair::Cropped));
-            wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_WORK_BOOTS, IT_BOILER, IT_RIFLE});
+            wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_BOILER, IT_RIFLE});
             col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 0);
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
             p.species = Species::Human;
-            sl(SL_BUILD, 0.15f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 0.75f), sl(SL_SHOULDERS, 0.85f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
-            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_WORK_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
+            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
                 col(C_GLOW, 0);
             break;
@@ -309,7 +314,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.9f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 1);
             st(SC::Hair, int(Hair::Bun));
-            wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BOOTS, IT_LANTERN_STAFF});
+            wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_LANTERN_STAFF});
             col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 2), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 1);
             break;
@@ -318,7 +323,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.85f), sl(SL_MUSCLE, 0.68f), sl(SL_WEIGHT, 0.25f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
             sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f);
             st(SC::Hair, int(Hair::Cropped));
-            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_WORK_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 0);
             break;
@@ -439,7 +444,9 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         const int slots[3] = {SKIN, EYES, LASH};
         for (int k = 0; k < 3; ++k) {
             if (parts3[k]->indices.empty()) continue;
-            const MeshData fitted = fitMakeHumanMesh(S, *parts3[k]);
+            MeshData src = *parts3[k];
+            if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);  // stubble under the cards
+            const MeshData fitted = fitMakeHumanMesh(S, src);
             static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0f, 0.003f, 0.009f};
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance
@@ -465,7 +472,46 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             }
         }
     }
+    // procedural beard cards on MakeHuman faces (the sculptor leaves their facial hair out)
+    if (S.mh && S.look.facialHair() != FacialHair::None) {
+        const MeshData beard = beardCards(*S.mh, S.look.facialHair(), S.seed, S.r.head);
+        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 4};
+        for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {
+            MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
+            addHairBackFaces(l);
+            appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
+        }
+    }
+    // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
+    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.012f};
+    for (const Sculptor::Modelled& part : S.modelled)
+        for (int lod = 0; lod < m.lodCount; ++lod) {
+            static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.0f, 0.022f, 0.06f};  // rivets, then bosses
+            mm::hs::Soup soup = part.soup;
+            if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
+            mm::hs::simplify(soup, MODELLED_ERR[lod]);
+            MeshData md = mm::hs::toMesh(soup, part.crease);
+            SkinInfluence inf;
+            inf.bone[0] = uint8_t(part.bone);
+            inf.weight[0] = 255;
+            md.skin.assign(md.vertices.size(), inf);
+            if (part.bone2 >= 0) {
+                const Vec3 axis = part.gb - part.ga;
+                const float len2 = dot(axis, axis);
+                for (size_t i = 0; i < md.vertices.size(); ++i) {
+                    const float t = len2 > 1e-10f ? std::clamp(dot(Vec3{md.vertices[i].px, md.vertices[i].py, md.vertices[i].pz} - part.ga, axis) / len2, 0.0f, 1.0f) : 0.0f;
+                    const int w2 = int(std::lround(255.0f * std::clamp(part.w2a + (part.w2b - part.w2a) * t, 0.0f, 1.0f)));
+                    SkinInfluence& s = md.skin[i];
+                    s.bone[1] = uint8_t(part.bone2);
+                    s.weight[1] = uint8_t(w2);
+                    s.weight[0] = uint8_t(255 - w2);
+                }
+            }
+            for (MeshVertex& v : md.vertices) v.g = pieceTag(part.equip);
+            appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
+        }
     m.rigid = std::move(S.rigid);
+    m.vents = std::move(S.vents);
     m.skel = S.mh ? S.mh->skel : S.r.skel;
     for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());
     return m;

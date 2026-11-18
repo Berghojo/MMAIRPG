@@ -244,12 +244,19 @@ void main() {
 }
 )";
 
-inline const std::string TONEMAP_FS = R"(#version 450 core
+/**
+ * Exposure, bloom, ACES and grading. CONCEPT (u_look = 1): a prototype of the concept art's look on top -
+ * a small Kuwahara filter flattens surfaces into brush strokes (more with distance), the depth Laplacian
+ * draws ink lines behind silhouettes and a warm rim light on their inner edge (planes have a linear
+ * reverse-Z depth in screen space, so only creases and silhouettes respond), then a brass/umber grade.
+ */
+inline const std::string TONEMAP_FS = glsl::HEADER + R"(
 layout(binding = 0) uniform sampler2D u_hdr;
 layout(binding = 1) uniform sampler2D u_bloom;
 layout(binding = 2) uniform sampler2D u_exposure;
+layout(binding = 3) uniform sampler2D u_depth;  // CONCEPT: scene depth (reverse-Z, view depth = near / depth)
 uniform float u_bloomStrength;
-uniform float u_time;
+uniform int u_look;  // CONCEPT: 0 standard, 1 concept-art look
 in vec2 v_uv;
 out vec4 o_color;
 // Stephen Hill's ACES fit (sRGB -> AP1 -> RRT/ODT -> sRGB)
@@ -263,16 +270,102 @@ vec3 acesFitted(vec3 c) {
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// ---- CONCEPT
+float rawDepth(ivec2 p, ivec2 hi) { return texelFetch(u_depth, clamp(p, ivec2(0), hi), 0).r; }
+// Kuwahara over four overlapping 3x3 quadrants; colours compressed (c / (1 + c)) so highlights do not
+// dominate the variance, the quadrants weighted by inverse variance instead of a hard pick (no block noise)
+vec3 painterly(ivec2 px, ivec2 hi, float exposure) {
+  vec3 acc = vec3(0.0);
+  float wsum = 0.0;
+  for (int q = 0; q < 4; q++) {
+    ivec2 dir = ivec2((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1);
+    vec3 m = vec3(0.0), m2 = vec3(0.0);
+    for (int j = 0; j < 3; j++)
+      for (int i = 0; i < 3; i++) {
+        vec3 c = texelFetch(u_hdr, clamp(px + ivec2(i, j) * dir, ivec2(0), hi), 0).rgb * exposure;
+        c = c / (1.0 + c);
+        m += c;
+        m2 += c * c;
+      }
+    m /= 9.0;
+    vec3 v = max(m2 / 9.0 - m * m, 0.0);
+    float w = 1.0 / (1e-5 + 64.0 * pow(v.r + v.g + v.b, 2.0));
+    acc += m * w;
+    wsum += w;
+  }
+  vec3 c = min(acc / wsum, vec3(0.995));
+  return c / (1.0 - c);
+}
+vec3 conceptGrade(vec3 c, ivec2 px) {
+  // pull greens and blues towards the umber/brass palette (the concept art has hardly any); reds, brass
+  // and fire keep their colour - they are the accents
+  float l = luma(c);
+  vec3 sepia = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));
+  sepia *= l / max(luma(sepia), 1e-4);
+  float cool = smoothstep(-0.02, 0.12, max(c.g, c.b) - c.r);
+  c = mix(c, sepia, 0.15 + 0.45 * cool);
+  l = luma(c);
+  c = max(mix(vec3(l), c, 1.22), 0.0);
+  // split toning: cool umber shadows, golden highlights
+  c *= mix(vec3(0.97, 0.94, 0.93), vec3(1.08, 0.99, 0.82), smoothstep(0.04, 0.6, l));
+  // open the shadows (painted darks are never black), gentle S-curve, lifted warm blacks
+  vec3 g = pow(clamp(c, 0.0, 1.0), vec3(0.45));
+  g = mix(g, g * g * (3.0 - 2.0 * g), 0.15);
+  c = g * g * 0.94 + vec3(0.03, 0.022, 0.014);
+  // brown vignette
+  vec2 q = v_uv - 0.5;
+  c *= mix(vec3(1.0), vec3(0.58, 0.47, 0.38), smoothstep(0.08, 0.5, dot(q, q)));
+  // static canvas grain
+  return c * (1.0 + (hash(vec2(px)) - 0.5) * 0.035);
+}
+// ---- /CONCEPT
+
 void main() {
   float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
-  vec3 hdr = texture(u_hdr, v_uv).rgb * exposure + texture(u_bloom, v_uv).rgb * u_bloomStrength;
-  vec3 c = acesFitted(hdr);
-  // gentle grading: a touch of saturation and warm highlights / cool shadows
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, 1.08);
-  c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l));
-  vec2 q = v_uv - 0.5;
-  c *= 1.0 - dot(q, q) * 0.35;
+  vec3 bloom = texture(u_bloom, v_uv).rgb * u_bloomStrength;
+  vec3 c;
+  if (u_look == 1) {  // CONCEPT
+    ivec2 px = ivec2(gl_FragCoord.xy);
+    ivec2 hi = textureSize(u_hdr, 0) - 1;
+    float dc = rawDepth(px, hi);
+    float dl = rawDepth(px + ivec2(-1, 0), hi), dr = rawDepth(px + ivec2(1, 0), hi);
+    float dd = rawDepth(px + ivec2(0, -1), hi), du = rawDepth(px + ivec2(0, 1), hi);
+    float d1 = rawDepth(px + ivec2(-1, -1), hi), d2 = rawDepth(px + ivec2(1, 1), hi);
+    float d3 = rawDepth(px + ivec2(-1, 1), hi), d4 = rawDepth(px + ivec2(1, -1), hi);
+    // > 0: a nearer surface borders this pixel (outline side), < 0: this pixel is the near edge (rim side)
+    float lap = (dl + dr - 2.0 * dc) + (dd + du - 2.0 * dc) + 0.5 * ((d1 + d2 - 2.0 * dc) + (d3 + d4 - 2.0 * dc));
+    float rel = lap / max(dc, 1e-7);
+    float front = u_misc.w / max(max(max(dl, dr), max(dd, du)), max(max(d1, d2), max(d3, d4)));
+    float dist = dc > 0.0 ? u_misc.w / dc : 1e5;
+    float ink = smoothstep(0.3, 1.0, rel) * (1.0 - smoothstep(20.0, 120.0, front));
+    float rim = smoothstep(0.04, 0.25, -rel) * (1.0 - smoothstep(15.0, 45.0, dist));
+
+    vec3 hdr = texelFetch(u_hdr, px, 0).rgb * exposure;
+    // brush strokes only behind the action: figures and props up close stay crisp, as in the concept art
+    float paint = 0.85 * smoothstep(10.0, 60.0, dist);
+    if (paint > 0.01) hdr = mix(hdr, painterly(px, hi, exposure), paint);
+    if (rim > 0.01) {  // light wrapping around a silhouette from the bright haze behind it
+      float back = 0.0;
+      for (int k = 0; k < 4; k++) {
+        ivec2 o = k == 0 ? ivec2(-2, 0) : k == 1 ? ivec2(2, 0) : k == 2 ? ivec2(0, -2) : ivec2(0, 2);
+        back = max(back, luma(texelFetch(u_hdr, clamp(px + o, ivec2(0), hi), 0).rgb * exposure));
+      }
+      hdr += vec3(1.0, 0.68, 0.4) * 0.6 * rim * min(back, 1.5);
+    }
+    hdr += bloom;
+    hdr *= mix(1.0, 0.5, ink);  // umber ink line, applied in HDR so bloom cannot wash it out
+    c = conceptGrade(acesFitted(hdr), px);
+  } else {
+    c = acesFitted(texture(u_hdr, v_uv).rgb * exposure + bloom);
+    // gentle grading: a touch of saturation and warm highlights / cool shadows
+    float l = luma(c);
+    c = mix(vec3(l), c, 1.08);
+    c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l));
+    vec2 q = v_uv - 0.5;
+    c *= 1.0 - dot(q, q) * 0.35;
+  }
   c = toSrgb(clamp(c, 0.0, 1.0));
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));  // luma in alpha for FXAA
 }

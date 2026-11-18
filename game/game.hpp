@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "engine/audio/ambience.hpp"  // AUDIO
@@ -39,6 +40,8 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
+    /** CONCEPT: concept-art look prototype (--style konzept, F4 in game). */
+    bool conceptLook = false;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
@@ -100,11 +103,16 @@ private:
         int slot;  // material slot
         int stowBone = -1;  // weapons: holster transform while stowed
         mm::Mat4 stowLocal;
+        // steam-driven weapon part (RigidPart): moved by the wielder's SteamDrive about pivot / axis
+        uint8_t motion = 0, hand = 0;
+        mm::Vec3 pivot, axis;
+        float amount = 0;
     };
     /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
     struct Model {
         std::array<std::array<mm::MeshHandle, SLOT_COUNT>, CharacterModel::LODS> slots{};
         std::vector<Part> rigid;
+        std::vector<WeaponVent> vents;      // steam vents of the weapons (rigid part index)
         StowReach reach = StowReach::None;  // holster of the main weapon (draw animation)
         mm::Skeleton skel;                  // the archetype's fitted humanoid skeleton
         std::vector<mm::Mat4> inverseBind;
@@ -228,6 +236,18 @@ private:
     mm::Vec3 camFocus_;
     bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float shake_ = 0;  // camera shake on big hits (decays)
+    // per-actor visual state (client only): hit-stop, steam bursts, the death impact
+    struct ActorFx {
+        float freeze = 0;  // hit-stop seconds still to hold the animation
+        float lag = 0;     // seconds the animation runs behind the sim (caught up at 1.6x after the hold)
+        Action action = Action::None;
+        float lastTime = 0;           // sim actionTime last frame
+        float lastHit[2] = {-1, -1};  // SteamDrive::sinceHit last frame (main, off hand)
+    };
+    std::unordered_map<int, ActorFx> actorFx_;
+    std::vector<mm::Mat4> partScratch_;  // world matrices of the rigid parts of the character being drawn
+    float frameDt_ = 0;
+    void hitStop(int actorId, float seconds);
     float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
     // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)

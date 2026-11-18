@@ -95,12 +95,16 @@ void main() {
   o_color = c;
 })";
 
+/** 1x1 opaque white: untextured shapes and rects sample it. */
+std::unique_ptr<Texture> whiteTexture() {
+    const uint32_t w = 0xffffffffu;
+    return std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, &w);
+}
+
 }  // namespace
 
 SpriteBatch::SpriteBatch(gl::GLuint quad, int capacity)
-    : shader_(VS, FS, "sprite"), data_(size_t(capacity) * FLOATS), capacity_(capacity) {
-    const uint32_t w = 0xffffffffu;
-    white_ = std::make_unique<Texture>(1, 1, TexFormat::RGBA8, TexFilter::Nearest, &w);
+    : shader_(VS, FS, "sprite"), white_(whiteTexture()), data_(size_t(capacity) * FLOATS), capacity_(capacity) {
     gl::GenVertexArrays(1, &vao_);
     gl::BindVertexArray(vao_);
     bindUnitQuad(quad);

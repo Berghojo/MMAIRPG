@@ -281,6 +281,106 @@
      "sha256": null
     }
    }
+  },
+  {
+   "set": "character",
+   "layer": "canvas",
+   "id": "Fabric030",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Fabric030",
+   "licence": "CC0-1.0",
+   "tile_m": 0.5,
+   "note": "grey plain-weave cloth (coats, canvas)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Fabric030_2K-JPG.zip",
+     "sha256": "7fc77fde6203911713a2fa41fa54f41f400c2670f7f7a3f4d57567dfdbf733e8"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Fabric030_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "twill",
+   "id": "Fabric069",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Fabric069",
+   "licence": "CC0-1.0",
+   "tile_m": 0.5,
+   "note": "denim twill",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Fabric069_2K-JPG.zip",
+     "sha256": "2b8cf27a9d3e2e1a1c485a83e7f671265a36394d30ec1e68cecff667f0ff4afe"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Fabric069_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "leather",
+   "id": "Leather014",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Leather014",
+   "licence": "CC0-1.0",
+   "tile_m": 0.6,
+   "note": "old, scratched brown leather",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Leather014_2K-JPG.zip",
+     "sha256": "d97df76af26ae3f3390e44040988e5b82424c91eb3605ddecedba6e4d6172619"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Leather014_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "brushed",
+   "id": "Metal009",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal009",
+   "licence": "CC0-1.0",
+   "tile_m": 0.5,
+   "note": "brushed, scratched steel",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal009_2K-JPG.zip",
+     "sha256": "6f79f53d5073e65707c5765316fa9257f4604e1790093be5a51ed8226761a7f0"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal009_4K-JPG.zip",
+     "sha256": null
+    }
+   }
+  },
+  {
+   "set": "character",
+   "layer": "hammered",
+   "id": "Metal007",
+   "source": "ambientCG",
+   "page": "https://ambientcg.com/a/Metal007",
+   "licence": "CC0-1.0",
+   "tile_m": 0.5,
+   "note": "bumpy, scratched metal (hammered brass)",
+   "files": {
+    "2k": {
+     "url": "https://ambientcg.com/get?file=Metal007_2K-JPG.zip",
+     "sha256": "172d573a1c4ca919ae52cc83f015194ea829e8fa209d72e4b011ae6a26615d22"
+    },
+    "4k": {
+     "url": "https://ambientcg.com/get?file=Metal007_4K-JPG.zip",
+     "sha256": null
+    }
+   }
   }
  ]
 }

@@ -3,9 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
 
+#include "engine/core/bytes.hpp"
 #include "engine/core/jobs.hpp"
 #include "third_party/stb/stb_truetype_wrap.h"
 
@@ -115,13 +114,6 @@ struct Pending {  // one baked glyph waiting for its place in the atlas
     Bitmap bmp;
 };
 
-bool readFile(const std::string& path, std::vector<unsigned char>& out) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return false;
-    out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-    return out.size() > 12;
-}
-
 /** Signed distance field of a pixel glyph, `pad` atlas px of reach around the 5x7 cells. */
 Bitmap pixelGlyphSdf(const PixelGlyph& g) {
     const int pad = FontAtlas::SPREAD + 1;
@@ -175,7 +167,8 @@ FontAtlas::FontAtlas(const std::string& dir, JobSystem* jobs) {
         Face& F = faces_[size_t(f)];
         const std::string path = dir + "/" + FACE_FILES[f];
         stbtt_fontinfo& info = infos[size_t(f)];
-        F.fromFile = readFile(path, files[size_t(f)]) &&
+        files[size_t(f)] = readFileBytes(path);
+        F.fromFile = files[size_t(f)].size() > 12 &&
                      stbtt_InitFont(&info, files[size_t(f)].data(), stbtt_GetFontOffsetForIndex(files[size_t(f)].data(), 0)) != 0;
         if (!F.fromFile) {
             std::fprintf(stderr, "Schrift %s fehlt - Pixelschrift als Ersatz\n", path.c_str());

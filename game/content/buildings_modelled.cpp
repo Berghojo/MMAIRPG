@@ -1,0 +1,298 @@
+// Hand-modelled gothic / steampunk pieces of the city kit (hard-surface kit, engine/render/hardsurface.hpp), after
+// the skyline of docs/concept: corner turrets, slate spires with lucarnes, clock towers, covered skybridges and
+// airships. Each piece is assembled from closed parts per city material layer; LOD 1 is the same model reduced by
+// quadric edge collapses. Textures are projected from world space by CITY_FS (no CF_MESHUV), so pieces can be
+// scaled without stretching bricks.
+#include <cmath>
+
+#include "engine/render/hardsurface.hpp"
+#include "game/content/buildings.hpp"
+#include "game/content/materials.hpp"
+
+namespace game {
+
+using mm::Mat4;
+using mm::MeshData;
+using mm::PI;
+using mm::Quat;
+using mm::Vec2;
+using mm::Vec3;
+namespace hs = mm::hs;
+
+namespace {
+
+/** A piece under construction: one soup per (layer, flags). */
+struct Parts {
+    struct Part {
+        int layer;
+        uint8_t flags;
+        hs::Soup soup;
+    };
+    std::vector<Part> parts;
+    hs::Soup& at(int layer, uint8_t flags = 0) {
+        for (Part& p : parts)
+            if (p.layer == layer && p.flags == flags) return p.soup;
+        parts.push_back({layer, flags, {}});
+        return parts.back().soup;
+    }
+    /** Mesh with the city vertex attributes; `maxError` > 0 reduces it first (LOD 1). */
+    MeshData mesh(float maxError = 0) const {
+        MeshData out;
+        for (const Part& p : parts) {
+            hs::Soup s = p.soup;
+            if (s.idx.empty()) continue;
+            if (maxError > 0) hs::simplify(s, maxError);
+            MeshData m = hs::toMesh(s, 40.0f);
+            for (mm::MeshVertex& v : m.vertices) {
+                v.layer = uint8_t(p.layer);
+                v.flags = p.flags;
+                v.r = v.g = v.b = v.a = 255;
+                v.ao = 255;
+            }
+            out.append(m, Mat4{});
+        }
+        return out;
+    }
+};
+
+Mat4 T(float x, float y, float z) { return Mat4::translate({x, y, z}); }
+Mat4 rotY(float a) { return Mat4::rotate(Quat::axisAngle({0, 1, 0}, a)); }
+Mat4 rotX(float a) { return Mat4::rotate(Quat::axisAngle({1, 0, 0}, a)); }
+Mat4 rotZ(float a) { return Mat4::rotate(Quat::axisAngle({0, 0, 1}, a)); }
+
+KitPiece kit(const Parts& p, float lodErr, float lod1, float maxDist, bool shadow = true) {
+    KitPiece k;
+    k.lod[0] = p.mesh();
+    k.lod[1] = p.mesh(lodErr);
+    k.lodDistance[0] = lod1;
+    k.lodDistance[1] = 1e9f;
+    k.maxDistance = maxDist;
+    k.castsShadow = shadow;
+    return k;
+}
+
+/** Small gabled dormer window (lucarne) facing +z, base centre at the origin, width w. */
+void lucarne(Parts& m, const Mat4& at, float w) {
+    const float h = w * 1.25f, d = w * 0.9f;
+    m.at(C_STONE).append(hs::box({0, h * 0.5f, -d * 0.5f}, {w * 0.5f, h * 0.5f, d * 0.5f}, w * 0.03f), at);
+    m.at(C_GLASS, CF_GLASS).append(hs::box({0, h * 0.5f, 0.0f}, {w * 0.3f, h * 0.38f, 0.02f}, 0), at);
+    const std::vector<Vec2> gable{{-w * 0.62f, 0}, {w * 0.62f, 0}, {0, w * 0.6f}};
+    m.at(C_SLATE).append(hs::extrude(gable, d * 0.55f, w * 0.02f), at * T(0, h, -d * 0.45f));
+}
+
+/** Brass finial: a rod with two balls and a spike. */
+void finial(Parts& m, const Mat4& at, float s) {
+    m.at(C_BRASS).append(hs::lathe({{0, 0}, {0.05f * s, 0}, {0.04f * s, 0.25f * s}, {0.11f * s, 0.32f * s}, {0.11f * s, 0.4f * s},
+                                    {0.03f * s, 0.48f * s}, {0.03f * s, 0.8f * s}, {0.07f * s, 0.86f * s}, {0.07f * s, 0.92f * s},
+                                    {0.012f * s, 0.98f * s}, {0, 1.35f * s}},
+                                   8),
+                         at);
+}
+
+// ------------------------------------------------------------------------------------------------ turret
+
+/** One storey of an octagonal corner turret: radius 1 (scaled), 3.5 m high, brick with a stone band and two
+ * windows facing out (+x, +z quadrant faces; the turret sits on a corner, the other faces are buried). */
+Parts turretStorey() {
+    Parts m;
+    m.at(C_BRICK).append(hs::lathe({{1.0f, 0}, {1.0f, 3.5f}}, 8, PI / 8, PI / 8 + 2 * PI));
+    m.at(C_STONE).append(hs::lathe({{0.98f, 3.18f}, {1.07f, 3.22f}, {1.07f, 3.45f}, {0.98f, 3.5f}}, 8, PI / 8, PI / 8 + 2 * PI));
+    for (int k = 0; k < 8; ++k) {
+        const float a = float(k) * PI / 4;  // face centres (the octagon's flats)
+        const Mat4 face = rotY(a) * T(0, 0, 0.924f);
+        if (k == 1 || k == 3 || k == 5) {
+            m.at(C_STONE).append(hs::box({0, 1.75f, 0.03f}, {0.3f, 0.95f, 0.04f}, 0.012f), face);   // frame
+            m.at(C_GLASS, CF_GLASS).append(hs::box({0, 1.75f, 0.05f}, {0.22f, 0.86f, 0.02f}, 0), face);
+            m.at(C_STONE).append(hs::box({0, 0.74f, 0.08f}, {0.34f, 0.05f, 0.08f}, 0.01f), face);  // sill
+        }
+    }
+    return m;
+}
+
+/** Corbel under the turret (stepped stone cone), radius 1 at the top, hangs 1.6 below the origin. */
+Parts turretCorbel() {
+    Parts m;
+    m.at(C_STONE).append(hs::lathe({{0, -1.7f}, {0.12f, -1.7f}, {0.3f, -1.4f}, {0.42f, -1.4f}, {0.62f, -0.9f}, {0.72f, -0.9f}, {0.92f, -0.3f},
+                                    {1.04f, -0.3f}, {1.04f, 0}, {0, 0}},
+                                   8, PI / 8, PI / 8 + 2 * PI));
+    return m;
+}
+
+/** Bell-flared octagonal cone roof (radius 1), with a lucarne and a finial. */
+Parts turretRoof() {
+    Parts m;
+    m.at(C_SLATE).append(hs::lathe({{0, 0}, {1.16f, 0}, {1.12f, 0.12f}, {0.88f, 0.55f}, {0.5f, 1.4f}, {0.2f, 2.3f}, {0.04f, 2.85f}, {0, 2.9f}}, 8,
+                                   PI / 8, PI / 8 + 2 * PI));
+    m.at(C_IRON).append(hs::lathe({{0, -0.06f}, {1.2f, -0.06f}, {1.2f, 0.04f}, {0, 0.04f}}, 8, PI / 8, PI / 8 + 2 * PI));  // gutter ring
+    lucarne(m, rotY(PI / 4) * T(0, 0.35f, 0.72f), 0.42f);
+    finial(m, T(0, 2.85f, 0), 1.0f);
+    return m;
+}
+
+// ------------------------------------------------------------------------------------------------ spire
+
+/** Slate spire over a roof: square stone gallery (width 1), octagonal drum, needle spire with ribs and four
+ * lucarnes, brass finial with a weather vane. Scaled uniformly by the building's spire width; ~4.4 units tall. */
+Parts spire() {
+    Parts m;
+    // gallery: a stone platform with a pierced parapet
+    m.at(C_STONE).append(hs::box({0, 0.04f, 0}, {0.52f, 0.04f, 0.52f}, 0.01f));
+    for (int s = 0; s < 4; ++s) {
+        const Mat4 side = rotY(float(s) * PI / 2);
+        m.at(C_STONE).append(hs::box({0, 0.16f, 0.49f}, {0.52f, 0.02f, 0.03f}, 0.005f), side);
+        for (int k = 0; k < 7; ++k) m.at(C_STONE).append(hs::box({-0.45f + 0.15f * float(k), 0.12f, 0.49f}, {0.018f, 0.06f, 0.02f}, 0), side);
+    }
+    // octagonal drum with tall louvred openings
+    m.at(C_BRICK).append(hs::lathe({{0.38f, 0.08f}, {0.38f, 0.9f}}, 8, PI / 8, PI / 8 + 2 * PI));
+    m.at(C_STONE).append(hs::lathe({{0.37f, 0.86f}, {0.43f, 0.88f}, {0.43f, 0.95f}, {0, 0.95f}}, 8, PI / 8, PI / 8 + 2 * PI));
+    for (int k = 0; k < 8; ++k) {
+        const Mat4 face = rotY(float(k) * PI / 4) * T(0, 0, 0.351f);
+        m.at(C_IRON).append(hs::box({0, 0.48f, 0.0f}, {0.08f, 0.26f, 0.012f}, 0), face);
+        const std::vector<Vec2> arch{{-0.1f, 0}, {0.1f, 0}, {0.1f, 0.08f}, {0.07f, 0.14f}, {0, 0.17f}, {-0.07f, 0.14f}, {-0.1f, 0.08f}};
+        m.at(C_STONE).append(hs::extrude(arch, 0.02f, 0.004f), face * T(0, 0.74f, 0.01f));
+    }
+    // needle
+    m.at(C_SLATE).append(hs::lathe({{0, 0.94f}, {0.44f, 0.94f}, {0.4f, 1.05f}, {0.3f, 1.6f}, {0.17f, 2.6f}, {0.06f, 3.6f}, {0.015f, 4.1f}, {0, 4.12f}}, 8,
+                                   PI / 8, PI / 8 + 2 * PI));
+    for (int k = 0; k < 8; ++k) {  // iron ribs on the hips of the needle
+        const float a = PI / 8 + float(k) * PI / 4, c = std::sin(a), s = std::cos(a);
+        std::vector<Vec3> rib;
+        const float rr[5] = {0.44f, 0.3f, 0.17f, 0.06f, 0.015f}, yy[5] = {0.98f, 1.6f, 2.6f, 3.6f, 4.1f};
+        for (int i = 0; i < 5; ++i) rib.push_back({c * (rr[i] + 0.006f), yy[i], s * (rr[i] + 0.006f)});
+        m.at(C_IRON).append(hs::sweep(hs::circle(0.012f, 4), rib));
+    }
+    for (int s = 0; s < 4; ++s) lucarne(m, rotY(float(s) * PI / 2) * T(0, 1.32f, 0.26f), 0.16f);
+    finial(m, T(0, 4.05f, 0), 0.6f);
+    // weather vane: an arrow on the finial
+    const std::vector<Vec2> vane{{-0.25f, -0.02f}, {0.12f, -0.02f}, {0.12f, -0.06f}, {0.25f, 0}, {0.12f, 0.06f}, {0.12f, 0.02f}, {-0.25f, 0.02f},
+                                {-0.3f, 0.07f}, {-0.3f, -0.07f}};
+    m.at(C_BRASS).append(hs::extrude(vane, 0.006f, 0), T(0, 4.6f, 0));
+    return m;
+}
+
+// ------------------------------------------------------------------------------------------------ clock tower
+
+/** One storey of a square tower shaft (width 1, scaled), 3.5 m: stone corner pilasters, brick panels, a lancet
+ * window per side under a pointed arch, a cornice band. */
+Parts towerStorey() {
+    Parts m;
+    m.at(C_BRICK).append(hs::box({0, 1.75f, 0}, {0.47f, 1.75f, 0.47f}, 0));
+    for (int c = 0; c < 4; ++c) {
+        const Mat4 r = rotY(float(c) * PI / 2);
+        m.at(C_STONE).append(hs::box({0.46f, 1.75f, 0.46f}, {0.06f, 1.75f, 0.06f}, 0.008f), r);   // pilaster
+        m.at(C_STONE).append(hs::box({0, 3.4f, 0.48f}, {0.54f, 0.08f, 0.035f}, 0.01f), r);         // band
+        const std::vector<Vec2> lancet{{-0.11f, 0}, {0.11f, 0}, {0.11f, 1.2f}, {0.06f, 1.42f}, {0, 1.52f}, {-0.06f, 1.42f}, {-0.11f, 1.2f}};
+        std::vector<Vec2> frame = lancet;
+        for (Vec2& p : frame) p = {p.x * 1.45f, p.y * 1.06f - 0.05f};
+        m.at(C_STONE).append(hs::extrude(frame, 0.025f, 0.005f), r * T(0, 0.9f, 0.47f));
+        m.at(C_GLASS, CF_GLASS).append(hs::extrude(lancet, 0.012f, 0), r * T(0, 0.9f, 0.49f));
+    }
+    return m;
+}
+
+/** Clock face (radius 1, facing +z): brass bezel, a dial lit from dusk (CF_LAMP), hour marks, hands, and a
+ * quarter of a great gear showing behind it. */
+Parts clockFace() {
+    Parts m;
+    std::vector<Vec3> ring;
+    for (int k = 0; k < 32; ++k) ring.push_back({std::cos(float(k) * PI / 16), std::sin(float(k) * PI / 16), 0.06f});
+    m.at(C_BRASS).append(hs::sweep(hs::circle(0.06f, 6), ring, true, {0, 0, 1}));
+    m.at(C_STONE, CF_LAMP).append(hs::cylinder(0.95f, -0.02f, 0.04f, 32, 0.01f), rotX(PI / 2));
+    for (int h = 0; h < 12; ++h) {
+        const float a = float(h) * PI / 6;
+        const float len = h % 3 == 0 ? 0.16f : 0.09f;
+        m.at(C_IRON).append(hs::box({0, 0.8f - len * 0.5f, 0.06f}, {h % 3 == 0 ? 0.035f : 0.02f, len * 0.5f, 0.015f}, 0), rotZ(a));
+    }
+    m.at(C_IRON).append(hs::box({0, 0.25f, 0.09f}, {0.035f, 0.28f, 0.012f}, 0.004f), rotZ(-0.9f));  // hour hand
+    m.at(C_IRON).append(hs::box({0, 0.36f, 0.11f}, {0.022f, 0.4f, 0.012f}, 0.004f), rotZ(2.2f));    // minute hand
+    m.at(C_BRASS).append(hs::cylinder(0.07f, 0.05f, 0.14f, 12, 0.01f), rotX(PI / 2));
+    m.at(C_BRASS).append(hs::extrude(hs::gearOutline(18, 1.12f, 1.28f), {hs::circle(0.9f, 24)}, {0.05f}, 0.01f), T(0, 0, -0.02f));
+    return m;
+}
+
+// ------------------------------------------------------------------------------------------------ skybridge
+
+/** A 3 m segment of a covered iron-and-glass bridge between buildings (along +x, centred on z, floor top at y = 0):
+ * an arched stone soffit below, riveted iron frames with glazing, a slate saddle roof. */
+Parts bridgeSegment() {
+    Parts m;
+    const float W = 1.6f, H = 2.9f;
+    m.at(C_STONE).append(hs::box({1.5f, -0.25f, 0}, {1.5f, 0.25f, W + 0.15f}, 0.03f));
+    // arched soffit under the deck (a shallow vault across the bridge)
+    const std::vector<Vec2> vault{{-W - 0.15f, 0}, {W + 0.15f, 0}, {W + 0.15f, -0.25f}, {W * 0.6f, -0.55f}, {0, -0.65f}, {-W * 0.6f, -0.55f},
+                                  {-W - 0.15f, -0.25f}};
+    m.at(C_BRICK).append(hs::extrude(vault, 1.5f, 0.02f), T(1.5f, -0.25f, 0) * rotY(PI / 2));
+    for (float sz : {-1.0f, 1.0f}) {
+        for (float x : {0.0f, 3.0f}) m.at(C_IRON).append(hs::box({x, H * 0.5f, sz * W}, {0.07f, H * 0.5f, 0.07f}, 0.01f));  // posts
+        m.at(C_IRON).append(hs::box({1.5f, H, sz * W}, {1.55f, 0.07f, 0.08f}, 0.01f));        // top rail
+        m.at(C_IRON).append(hs::box({1.5f, 0.55f, sz * W}, {1.55f, 0.06f, 0.07f}, 0.01f));    // sill rail
+        m.at(C_GLASS, CF_GLASS).append(hs::box({1.5f, (H + 0.6f) * 0.5f, sz * W}, {1.45f, (H - 0.6f) * 0.5f, 0.015f}, 0));
+        m.at(C_IRON).append(hs::sweep(hs::circle(0.025f, 4), {{0.05f, 0.6f, sz * (W + 0.02f)}, {2.95f, H - 0.05f, sz * (W + 0.02f)}}));  // brace
+        m.at(C_BRASS).append(hs::box({1.5f, 0.3f, sz * (W + 0.02f)}, {1.5f, 0.2f, 0.03f}, 0.01f));  // kick plate
+    }
+    const std::vector<Vec2> roof{{-W - 0.35f, 0}, {W + 0.35f, 0}, {0, 1.1f}};
+    m.at(C_SLATE).append(hs::extrude(roof, 1.52f, 0.02f), T(1.5f, H + 0.05f, 0) * rotY(PI / 2));
+    return m;
+}
+
+// ------------------------------------------------------------------------------------------------ airship
+
+/** A cargo airship (~46 m along +x): ribbed canvas envelope (painted, CF_TINT), tail fins, a gondola with lit windows
+ * on struts, two engine pods with four-bladed propellers. */
+Parts airship() {
+    Parts m;
+    std::vector<Vec2> env;
+    const int N = 22;
+    for (int i = 0; i <= N; ++i) {  // radius along the length (y of the lathe), blunt nose, long tapering tail
+        const float t = float(i) / float(N), x = -23.0f + 46.0f * t;
+        const float r = 7.0f * std::pow(std::sin(PI * std::pow(t, 0.72f)), 0.75f);
+        env.push_back({std::max(r, 0.0f), x});
+    }
+    env.front().x = 0, env.back().x = 0;
+    const Mat4 alongX = rotZ(-PI / 2);  // lathe +y -> +x
+    m.at(C_STONE, CF_TINT).append(hs::lathe(env, 20), alongX);
+    for (int k = 0; k < 9; ++k) {  // hoops
+        const float t = 0.12f + 0.09f * float(k), x = -23.0f + 46.0f * t;
+        const float r = 7.0f * std::pow(std::sin(PI * std::pow(t, 0.72f)), 0.75f) + 0.05f;
+        std::vector<Vec3> hoop;
+        for (int j = 0; j < 20; ++j) hoop.push_back({x, r * std::cos(float(j) * PI / 10), r * std::sin(float(j) * PI / 10)});
+        m.at(C_BRASS).append(hs::sweep(hs::circle(0.12f, 5), hoop, true, {1, 0, 0}));
+    }
+    // tail fins (cross)
+    const std::vector<Vec2> fin{{0, 0}, {6.5f, 0}, {8.0f, 4.2f}, {3.5f, 4.6f}};
+    for (int k = 0; k < 4; ++k) m.at(C_PLANKS).append(hs::extrude(fin, 0.12f, 0.03f), rotX(float(k) * PI / 2) * T(13.5f, 2.2f, 0));
+    // gondola on struts under the envelope
+    m.at(C_PLANKS).append(hs::box({1.0f, -8.6f, 0}, {6.0f, 1.2f, 1.7f}, 0.15f));
+    m.at(C_IRON).append(hs::box({1.0f, -7.3f, 0}, {6.2f, 0.12f, 1.85f}, 0.04f));
+    for (int k = 0; k < 7; ++k)
+        for (float sz : {-1.0f, 1.0f}) m.at(C_GLASS, CF_LAMP).append(hs::box({-3.6f + 1.25f * float(k), -8.5f, sz * 1.71f}, {0.4f, 0.35f, 0.03f}, 0));
+    for (float x : {-4.0f, 1.0f, 6.0f})
+        for (float sz : {-1.0f, 1.0f}) m.at(C_IRON).append(hs::sweep(hs::circle(0.09f, 4), {{x, -7.4f, sz * 1.5f}, {x * 0.95f, -5.4f, sz * 2.6f}}));
+    // engine pods on outriggers
+    for (float sz : {-1.0f, 1.0f}) {
+        const Vec3 pod{-2.0f, -7.0f, sz * 5.0f};
+        m.at(C_IRON).append(hs::sweep(hs::circle(0.12f, 4), {{-2.0f, -7.6f, sz * 1.6f}, pod}));
+        m.at(C_BRASS).append(hs::lathe({{0, -1.6f}, {0.5f, -1.4f}, {0.7f, -0.6f}, {0.7f, 0.8f}, {0.45f, 1.5f}, {0, 1.6f}}, 10), T(pod.x, pod.y, pod.z) * alongX);
+        for (int b = 0; b < 4; ++b) {
+            const std::vector<Vec2> blade{{0.1f, -0.15f}, {2.0f, -0.25f}, {2.2f, 0}, {2.0f, 0.25f}, {0.1f, 0.15f}};
+            m.at(C_PLANKS).append(hs::extrude(blade, 0.05f, 0.01f), T(pod.x - 1.75f, pod.y, pod.z) * rotY(PI / 2) * rotZ(float(b) * PI / 2 + 0.3f));
+        }
+    }
+    return m;
+}
+
+}  // namespace
+
+void addModelledPieces(std::vector<KitPiece>& k) {
+    auto set = [&](Piece p, KitPiece v) { k[size_t(int(p))] = std::move(v); };
+    set(Piece::TurretStorey, kit(turretStorey(), 0.02f, 90, 1500));
+    set(Piece::TurretCorbel, kit(turretCorbel(), 0.02f, 90, 1200));
+    set(Piece::TurretRoof, kit(turretRoof(), 0.02f, 120, 2500));
+    set(Piece::Spire, kit(spire(), 0.004f, 150, 3000));
+    set(Piece::TowerStorey, kit(towerStorey(), 0.004f, 120, 2500));
+    set(Piece::ClockFace, kit(clockFace(), 0.01f, 150, 2500));
+    set(Piece::BridgeSegment, kit(bridgeSegment(), 0.03f, 80, 900));
+    set(Piece::Airship, kit(airship(), 0.15f, 300, 4000));
+}
+
+}  // namespace game
