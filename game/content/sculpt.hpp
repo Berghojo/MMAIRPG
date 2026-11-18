@@ -282,6 +282,19 @@ void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over);
 void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross);
 
 
+/** Modelled boot detail (armour_gear.cpp) over the sculpted boots, shaft top at shin-local y `top`. */
+struct BootDetail {
+    float top = -0.16f;
+    int straps = 0;          // buckled straps up the shaft
+    bool ankleStrap = false; // one more round the ankle
+    bool cuff = false;       // turned cuff at the top of the shaft
+    bool toeCap = false;     // riveted plate over the toe box
+    bool sabaton = false;    // plated instep
+    bool shinPlate = false;  // keeled plate down the front of the shaft (straps ride over it)
+};
+/** Sole, welt and the BootDetail parts on both feet; `covered[s]` = that leg wears the boot (no prosthesis). */
+void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int trimSlot, int plateSlot, const BootDetail& d);
+
 /** Hair and the equipped items in layer order (sculpt_outfit.cpp); tags each item's layers with its slot. */
 void dressOutfit(Sculptor& S);
 void attachWeapons(Sculptor& S);

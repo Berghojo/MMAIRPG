@@ -81,6 +81,7 @@ add_library(mm_game_logic STATIC
   game/content/weapons.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
+  game/content/armour_gear.cpp
   game/content/world_rules.cpp
   game/content/city.cpp
   game/content/buildings.cpp

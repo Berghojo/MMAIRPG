@@ -37,6 +37,7 @@ enum ItemId : uint8_t {
     IT_PLATED_HORN, IT_FIELD_COAT, IT_LEATHER_ARMOUR, IT_DUSTER,  // Oberteil
     IT_LEATHER_TROUSERS, IT_LEATHER_LEGGINGS,           // Hose
     IT_TOWER_SHIELD,                                    // Nebenhand
+    IT_BUCKLE_BOOTS, IT_SPLINT_BOOTS, IT_PLATE_BOOTS,   // Schuhe
     ITEM_COUNT
 };
 
@@ -52,6 +53,9 @@ enum TopVariant : uint16_t {
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
  * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp). */
 enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4 };
+/** Schuhe variant (armour_gear.cpp): a tall shaft with buckled straps, a keeled shin plate strapped to it, a plated
+ * instep (sabaton) and a riveted toe cap. Every boot gets a modelled sole and welt. */
+enum FootVariant : uint16_t { FV_BUCKLES = 1, FV_SHIN = 2, FV_SABATON = 4, FV_TOECAP = 8 };
 
 /** Stat modifiers of an item; multipliers multiply, the rest adds (same meaning as AugmentStats). */
 struct ItemStats {
@@ -67,7 +71,7 @@ struct ItemInfo {
     const char* name;  // German, upper case (pixel font)
     /** Sculpt piece of the slot's enum (Headwear, Shoulders, Torso, Legwear, Footwear, Back, Weapon, Offhand). */
     uint8_t piece;
-    uint16_t variant;  // Oberteil: TopVariant bits, Hose: LegVariant bits
+    uint16_t variant;  // Oberteil: TopVariant bits, Hose: LegVariant bits, Schuhe: FootVariant bits
     uint8_t material;  // CharSlot of the main surface (CLOTH, CLOTH2, LEATHER, METAL)
     int8_t tint;       // palette index the material's colour slot gets on equip(); -1 keeps the wearer's colour
     ItemStats stats;

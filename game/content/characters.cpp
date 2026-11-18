@@ -297,7 +297,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
             st(SC::Hair, int(Hair::Cropped));
-            wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_WORK_BOOTS, IT_BOILER, IT_RIFLE});
+            wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_BOILER, IT_RIFLE});
             col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 0);
             break;
@@ -305,7 +305,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.6f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
-            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_WORK_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
+            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
                 col(C_GLOW, 0);
             break;
@@ -314,7 +314,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.9f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 1);
             st(SC::Hair, int(Hair::Bun));
-            wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BOOTS, IT_LANTERN_STAFF});
+            wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_LANTERN_STAFF});
             col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 2), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 1);
             break;
@@ -323,7 +323,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.85f), sl(SL_MUSCLE, 0.68f), sl(SL_WEIGHT, 0.25f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
             sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f);
             st(SC::Hair, int(Hair::Cropped));
-            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_WORK_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
                 col(C_GLOW, 0);
             break;

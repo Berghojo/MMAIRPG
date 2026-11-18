@@ -149,7 +149,9 @@ struct Outfit {
             if (!legCovered(s)) continue;
             const int l = S.layer(slot, 0.009f);
             S.wrap(l, bit(R_SHIN) | bit(R_FOOT), inflate, s);
-            S.add(l, S.box(r.foot[I(s)], {0, -0.07f, 0.045f}, {0.05f + inflate, 0.012f + 0.004f * (capSlot >= 0), 0.122f + inflate}, 0.01f, 0.01f));  // sole
+            S.add(l, S.box(r.foot[I(s)], {0, -0.07f, 0.045f}, {0.05f + inflate, 0.016f, 0.122f + inflate}, 0.01f, 0.01f));  // sole (deep enough to hide the foot)
+            // a stiff toe box over the toes, so the last reads as a boot, not a wrapped foot
+            S.add(l, S.ell(r.foot[I(s)], {0, -0.05f, 0.118f}, {0.047f + inflate, 0.026f + inflate * 0.5f, 0.056f + inflate * 0.5f}, 0.014f));
             S.add(l, S.cut(r.shin[I(s)], {0, top, 0}, {0, 1, 0}, 0.003f));
             if (cuff) S.add(l, S.cone(r.shin[I(s)], {0, top + 0.012f, 0.004f}, r.shin[I(s)], {0, top - 0.05f, 0.004f}, 0.07f + inflate, 0.064f + inflate, 0.01f));
             if (capSlot >= 0) {
@@ -1130,11 +1132,27 @@ void dressOutfit(Sculptor& S) {
     // ---- Schuhe: over the trouser legs (tucked in)
     const float shoe = hoseShin + LAYER_GAP;
     const int sm = shoes.material;
+    const uint16_t fv = shoes.variant;
+    BootDetail bd;
     switch (shoes.id ? Footwear(shoes.piece) : Footwear::None) {
-        case Footwear::Boots: o.boots(sm, Legwear(hose.piece) == Legwear::Breeches ? -0.1f : -0.16f, std::max(0.013f, shoe), false); break;
-        case Footwear::WorkBoots: o.boots(sm, -0.31f, std::max(0.018f, shoe), true, METAL); break;
+        case Footwear::Boots:
+            bd.top = fv & FV_BUCKLES ? -0.075f : Legwear(hose.piece) == Legwear::Breeches ? -0.1f : -0.16f;
+            o.boots(sm, bd.top, std::max(fv & FV_BUCKLES ? 0.009f : 0.013f, shoe), false);
+            bd.straps = fv & FV_BUCKLES ? 3 : 0, bd.cuff = fv & FV_BUCKLES, bd.ankleStrap = fv & FV_BUCKLES;
+            break;
+        case Footwear::WorkBoots:
+            bd.top = -0.31f;
+            // the modelled toe cap replaces the sculpted one
+            o.boots(sm, bd.top, std::max(0.018f, shoe), !(fv & FV_SABATON), fv & FV_TOECAP ? -1 : METAL);
+            bd.straps = fv & FV_SABATON ? 0 : 1;
+            break;
         case Footwear::HighBoots: o.highBoots(sm, sm, -0.2f, std::max(0.006f, shoe)); break;
         default: break;
+    }
+    if (shoes.id && Footwear(shoes.piece) != Footwear::HighBoots) {
+        bd.toeCap = fv & FV_TOECAP, bd.sabaton = fv & FV_SABATON, bd.shinPlate = fv & FV_SHIN;
+        const bool covered[2] = {o.legCovered(0), o.legCovered(1)};
+        bootDetail(S, covered, sm, LEATHER, TRIM, METAL, bd);
     }
     tag(EQ_SHOES);
 
