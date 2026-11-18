@@ -512,7 +512,7 @@ struct Outfit {
     }
     /** Lames hanging from the waist over the hips (each a little further out than the one above, like shingles)
      * and a tasset on each thigh, bound to the thigh with some pelvis so it lifts with the leg. */
-    void faulds(int slot, int trimSlot, float over) {
+    void faulds(int slot, int trimSlot, float over, bool thighs = true) {
         over += off;
         const int pv = r.pelvis;
         LoftStyle st;
@@ -527,7 +527,7 @@ struct Outfit {
             plateCut(l, S.cut(pv, {0, 0, lf.o.z - 0.035f}, {0, 0, -1}, 0.006f));
             rivets(trimSlot, lf, hi - 0.012f, -0.9f, 0.9f, 2, out + 2 * PLATE_T, pv);
         }
-        for (int s = 0; s < 2; ++s) {
+        for (int s = 0; s < 2 && thighs; ++s) {
             const int th = r.thigh[I(s)];
             LoftStyle ts;
             ts.drop = ts.rise = 0.3f, ts.smooth = 4, ts.flare1 = 0.008f;
@@ -1111,11 +1111,16 @@ void dressOutfit(Sculptor& S) {
         case Legwear::Greaves:
             o.trousers(hm, hoseHips = hoseShin = std::max(0.009f, minHose), -1, 0, true);
             o.greaves(METAL, TRIM, hoseShin);
+            if (o.heavy) {
+                bool covered[2] = {o.legCovered(0), o.legCovered(1)};
+                heavyLegs(S, METAL, TRIM, covered);
+            }
             break;
         default: break;
     }
     if (hose.id && (hose.variant & LV_KNEES)) kneeCops(S, METAL, TRIM, hoseShin, !(hose.variant & LV_SHINS));  // gear boss: trousers
     if (hose.id && (hose.variant & LV_SHINS)) shinLames(S, METAL, TRIM, LEATHER, hoseShin);
+    if (hose.id && (hose.variant & LV_THIGHS)) thighRig(S, LEATHER, TRIM, LEATHER, hoseShin, 3);  // straps, pouches
     // the top encloses the trousers above the knee: every added shape in its order and blend radius (so the smooth
     // bulge of a baggy seat is reproduced exactly), offset outwards by the top's distance to the trousers
     const uint32_t upper = S.boneMask(bit(R_HIPS) | bit(R_THIGH), -1);
@@ -1232,7 +1237,7 @@ void dressOutfit(Sculptor& S) {
             o.tunic(CLOTH, 0.016f, -0.22f, 0.03f, true);
             o.sleeves(CLOTH, sleeve = 0.014f, -0.2f);
             outer = o.breastplate(tm, TRIM, 0.016f);
-            o.faulds(tm, TRIM, 0.016f);
+            o.faulds(tm, TRIM, 0.016f, !o.heavy);  // Bollwerk: modelled tassets below
             o.gorget(tm, TRIM, 0.016f);
             break;
         }
@@ -1292,8 +1297,35 @@ void dressOutfit(Sculptor& S) {
         }
         default: break;
     }
-    // straps first: they are laid onto the garment, under the armband, scarf and pauldrons
-    if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat);
+    // the short cape over a long coat: the coat's drape a little further out, down to the chest
+    if (top.variant & TV_CAPE) {
+        const size_t n = S.layers.size();
+        const int cp = S.layer(tm, 0.009f);
+        S.wrap(cp, bit(R_TORSO) | bit(R_UPPERARM), outer + 0.012f + o.off, -1, 0.02f);
+        for (size_t i = from; i < n; ++i) {
+            if (S.layers[i].proxy) continue;
+            for (Shape sh : S.layers[i].shapes)
+                if (sh.op == Shape::Add && sh.kind == Shape::LoftK && sh.shellT <= 0) {
+                    sh.r.x += 0.012f;
+                    S.add(cp, sh);
+                }
+        }
+        S.add(cp, S.cut(r.chest, {0, 0.02f, 0}, {0, -1, 0}, 0.004f));
+        S.add(cp, S.cone(r.neck, {0, -0.1f, -0.01f}, r.neck, {0, 0.1f, 0}, 0.066f + o.off, 0.066f + o.off, 0.01f)).sub();
+        outer += 0.014f;
+    }
+    // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
+    if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW);
+    if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
+    if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat, top.variant & TV_CUIRASS ? 0.008f : 0.0f);
+    if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
+    if (o.heavy) {  // Bollwerk: four big riveted lames under the faulds, brass-edged
+        TassetSpec ts;
+        ts.lames = 4, ts.top = -0.07f, ts.len = 0.23f, ts.a0 = -0.45f, ts.a1 = 1.6f;
+        ts.stand = 0.006f, ts.step = 0.0055f, ts.flare = 0.014f, ts.bow = 0.004f;
+        ts.firstSlot = ts.slot = tm, ts.edgeTrim = true, ts.hangers = false;
+        tassets(S, ts);
+    }
     if (top.variant & TV_ARMBAND) o.armband(CLOTH, CLOTH2, sleeve + lift);
     if (top.variant & TV_MEDKIT) o.medkit(TRIM, CLOTH2);
     if (top.variant & TV_HORN) o.horn(TRIM);

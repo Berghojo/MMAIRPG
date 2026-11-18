@@ -294,7 +294,7 @@ void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over) {
     }
 }
 
-void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross) {
+void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lift) {
     const HumanoidRig& r = S.r;
     const int ch = r.chest;
     const Vec3 c0 = S.P(ch, {0, 0, 0});
@@ -307,8 +307,8 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross) {
         for (int i = 0; i <= 10; ++i) {
             const float u = float(i) / 10.0f;
             const float x = c0.x + sx * (0.12f - 0.245f * u), y = top - 0.06f - (top - 0.06f - hip) * u;
-            front.push_back(surfaceHit(S, {x, y, c0.z + 0.5f}, {0, 0, -1}) + Vec3{0, 0, 0.003f});
-            back.push_back(surfaceHit(S, {x, y, c0.z - 0.5f}, {0, 0, 1}) - Vec3{0, 0, 0.003f});
+            front.push_back(surfaceHit(S, {x, y, c0.z + 0.5f}, {0, 0, -1}) + Vec3{0, 0, 0.003f + lift});
+            back.push_back(surfaceHit(S, {x, y, c0.z - 0.5f}, {0, 0, 1}) - Vec3{0, 0, 0.003f + lift});
         }
         // over the shoulder: a fan of rays from the back over the top to the front, so the strap follows the curve
         std::vector<Vec3> path(back.rbegin(), back.rend());
@@ -316,7 +316,7 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross) {
         for (int i = 1; i < 12; ++i) {  // the ends (ph = pi, 0) are the first points of the back and front columns
             const float ph = PI * (1.0f - float(i) / 12.0f);  // pi = back, pi/2 = top, 0 = front
             const Vec3 o{0, std::sin(ph), std::cos(ph)};
-            path.push_back(surfaceHit(S, q + o * 0.4f, o * -1.0f) + o * 0.003f);
+            path.push_back(surfaceHit(S, q + o * 0.4f, o * -1.0f) + o * (0.003f + lift));
         }
         path.insert(path.end(), front.begin(), front.end());
         // sweep frame: N = up x T, profile x along N. With up = +X, N is the surface normal everywhere along the path

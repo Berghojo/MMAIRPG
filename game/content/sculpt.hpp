@@ -280,8 +280,30 @@ void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell);
 void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear);
 void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over);
 /** Buckled straps from the shoulders across the chest (and down the back): one diagonal, or crossed with a ring. */
-void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross);
+void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lift = 0);
 
+
+/** Lamed tassets hanging from the belt over the front and outside of each thigh (armour_hips.cpp). */
+struct TassetSpec {
+    int lames = 3;
+    float top = -0.02f;              // pelvis-local height of the top edge (just under the belt)
+    float len = 0.19f;               // down the thigh
+    float a0 = -0.3f, a1 = 1.45f;    // angular extent round the thigh (0 = front, > 0 = outside)
+    float stand = 0.003f, step = 0.004f, flare = 0.006f, bow = 0.003f;  // stand-off, per lame, lower edge, across
+    int firstSlot = LEATHER, slot = METAL, trimSlot = TRIM, strapSlot = LEATHER;  // the top lame may be leather
+    bool edgeTrim = false;           // brass bars along the lames' visible edges
+    bool hangers = true;             // buckled straps from the belt
+};
+void tassets(Sculptor& S, const TassetSpec& t);
+/** Two buckled straps round each thigh over trousers of inflate `over`; a pouch on the sides in `pouchSides`. */
+void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float over, unsigned pouchSides);
+/** The Klinge's cuirass over the jerkin: pectoral plates, belly lames, a gauge on the sternum. */
+void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot);
+/** The Bollwerk's greaves in detail: rivet rows, a knee lame, gear bosses on the knee cops, greave rims and keels
+ * (`covered`: legs that are not prosthetic). */
+void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]);
+/** Patch pockets with a flap (flapSlot) and a brass button on the hips of a long coat. */
+void coatPockets(Sculptor& S, int slot, int flapSlot, int trimSlot);
 
 /** Modelled boot detail (armour_gear.cpp) over the sculpted boots, shaft top at shin-local y `top`. */
 struct BootDetail {

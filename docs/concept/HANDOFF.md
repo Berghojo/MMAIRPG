@@ -1,7 +1,6 @@
 # Handoff: concept-art pass (status 2026-11-18)
 
-Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). Last pushed commit: "Give each armour piece
-its own colours" (on top of `3918b3c`, light armour).
+Branch `ccr-237d37b4-o3s3s7` (push only there, no PRs unless asked). See `git log` for the last pushed commit.
 
 ## User requests (in order) and status
 
@@ -20,7 +19,7 @@ its own colours" (on top of `3918b3c`, light armour).
 | 11 | NPCs: random clothing/armour pieces for the generator | open: seeded parametric piece library |
 | 12 | Beards look goofy | done: fine dense cards with soft edges, stubble, strand lighting; charview draws them |
 | 13 | Each armour piece: palette of max 4 colours, changeable; NPCs semi-random | done (see below); open: editor UI (no character editor exists yet) |
-| 14 | All armour "way more detailed" | open: panel lines, sub-plates, straps, buckles, rivets, bevels |
+| 14 | All armour "way more detailed" | in progress: boots, tassets, thigh rig, Klinge cuirass, Bollwerk legs, Schuetze pockets/cape done (see below) |
 
 ## Light armour (#10), first pass
 
@@ -62,6 +61,23 @@ boxy. The Feldscherin's feet read as bare skin in charview (not checked whether 
 - Try it: `./build/mm_charview --archetype 1 --piece 2,0,4 --piece 1,0,6` (slot, channel, value).
 
 Next: #14 detail.
+
+## Hip, thigh and chest detail (#14, armour_hips.cpp)
+
+Probe-based like the boots (`armour_kit.hpp`: rays onto the current layers, smoothed grids, `clearOf`). New bits:
+`TV_TASSETS`, `TV_CUIRASS`, `TV_POCKETS`, `TV_CAPE` (items.hpp, top) and `LV_THIGHS` (hose). `MODEL_FILE_VERSION` = 11.
+- `tassets(TassetSpec)`: shingled lames over front + outside of each thigh, bound to the thigh, each lower lame further
+  out. Klinge: leather top lame + 2 metal, hanger straps with buckles. Bollwerk (`o.heavy`): 4 brass-edged lames
+  replacing the SDF thigh tasset of `faulds(..., thighs=false)`.
+- `thighRig`: two buckled straps round each thigh (limb loft) and a flapped pouch on the outside (Klinge leggings).
+- `leatherCuirass` (Klinge): pectoral plates (stop short of the arm: rays at the side hit the A-pose arm), 3 belly
+  lames on the spine, a GLOW gauge on the sternum. `chestStraps(..., lift)` rides over it.
+- `coatPockets` (Schuetze): patch pockets with leather flaps and brass buttons; the cape is an SDF layer in
+  `dressOutfit` (TV_CAPE: torso + upper arms wrap plus the coat's lofts a bit further out, cut at the chest).
+- `heavyLegs` (Bollwerk greaves): rivet rows on cuisses/greaves, a knee lame with a brass bar, gear bosses on the
+  knee cops, rim and keel on the greaves.
+Open: the cuirass has no back plate; the Bollwerk gorget is unchanged; tassets are rigid on the thigh (no blend
+with the pelvis), so check deep lunges in game.
 
 ## Notes
 - Build dir for the game: `build/` (llvmpipe via xvfb, no GPU). `build-check/` for check.sh.

@@ -621,6 +621,53 @@ TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
     }
 }
 
+TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - modelliert, ausserhalb der Haut") {
+    using game::Archetype;
+    const auto& r = game::humanoidRig();
+    struct Count {
+        int pieces = 0;
+        size_t verts = 0, inside = 0;
+    };
+    auto sculpt = [](Archetype a, auto&& visit) {
+        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+        game::sculpt::sculptCharacter(S);
+        for (const auto& m : S.modelled) visit(S, m);
+    };
+    // count the modelled pieces on (bone, slot) and their vertices that sink into the skin
+    auto count = [&](Archetype a, int bone, int slot) {
+        Count c;
+        sculpt(a, [&](game::sculpt::Sculptor& S, const game::sculpt::Sculptor::Modelled& m) {
+            if (m.bone != bone || m.slot != slot) return;
+            ++c.pieces;
+            c.verts += m.soup.p.size();
+            if (S.mh)
+                for (const Vec3& p : m.soup.p) c.inside += S.mh->field.sample(p, 0xffffffffu, 1.0f) < -0.002f;
+        });
+        return c;
+    };
+    for (int s = 0; s < 2; ++s) {
+        // Klinge: tassets (leather top lame, metal lames), thigh straps and pouches, all on the thigh
+        const Count lames = count(Archetype::Striker, r.thigh[size_t(s)], game::METAL);
+        const Count leather = count(Archetype::Striker, r.thigh[size_t(s)], game::LEATHER);
+        CHECK(lames.verts > 200 && leather.verts > 200);
+        CHECK(lames.inside == 0u);
+        CHECK(leather.inside == 0u);
+        // Bollwerk: four brass-edged lames under the faulds, gear bosses and greave trim on the shin
+        CHECK(count(Archetype::Vanguard, r.thigh[size_t(s)], game::METAL).verts > 400);
+        const Count boss = count(Archetype::Vanguard, r.shin[size_t(s)], game::TRIM);
+        CHECK(boss.verts > 100);
+        CHECK(boss.inside == 0u);
+    }
+    // Klinge: pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
+    const Count pecs = count(Archetype::Striker, r.chest, game::METAL), belly = count(Archetype::Striker, r.spine, game::METAL);
+    CHECK(pecs.verts > 200 && belly.verts > 200);
+    CHECK(pecs.inside == 0u);
+    CHECK(belly.inside == 0u);
+    CHECK(count(Archetype::Striker, r.chest, game::GLOW).verts > 0u);
+    // Schuetze: flap pockets on the duster's hips (leather flaps)
+    CHECK(count(Archetype::Hero, r.pelvis, game::LEATHER).verts > 100u);
+}
+
 TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
     using game::Archetype;
     const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),

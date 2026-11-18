@@ -45,14 +45,17 @@ enum ItemId : uint8_t {
  * the accessories a top carries: armband with a red cross (left arm), sash with trailing ends, bandolier harness,
  * medical kit at the right hip, signal horn at the right hip; modelled pieces (armour_light.cpp): segmented forearm
  * lames instead of the gauntlets' vambraces, buckled straps crossing the chest, one shoulder plate on the right
- * and brass cuffs at the wrists. */
+ * and brass cuffs at the wrists; (armour_hips.cpp) lamed tassets from the belt, a leather cuirass with a sternum gauge,
+ * flap pockets on a long coat, and a short cape over it. */
 enum TopVariant : uint16_t {
     TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128,
-    TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048
+    TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048,
+    TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768
 };
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
- * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp). */
-enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4 };
+ * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
+ * pouches (armour_hips.cpp). */
+enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4, LV_THIGHS = 8 };
 /** Schuhe variant (armour_gear.cpp): a tall shaft with buckled straps, a keeled shin plate strapped to it, a plated
  * instep (sabaton) and a riveted toe cap. Every boot gets a modelled sole and welt. */
 enum FootVariant : uint16_t { FV_BUCKLES = 1, FV_SHIN = 2, FV_SABATON = 4, FV_TOECAP = 8 };
