@@ -247,6 +247,49 @@ MeshData makeBlob(Vec3 radii, float e, int segs) {
     return m;
 }
 
+MeshData makeBladeProfile(const std::vector<BladeStation>& st) {
+    MeshData m;
+    // section points: 0 spine +x, 1 bevel +x, 2 edge, 3 bevel -x, 4 spine -x
+    auto section = [](const BladeStation& s, Vec3* p) {
+        const float bev = s.spineY + (s.edgeY - s.spineY) * 0.6f;
+        p[0] = {s.thick, s.spineY, s.z};
+        p[1] = {s.thick * 0.85f, bev, s.z};
+        p[2] = {0, s.edgeY, s.z};
+        p[3] = {-s.thick * 0.85f, bev, s.z};
+        p[4] = {-s.thick, s.spineY, s.z};
+    };
+    auto centre = [](const Vec3* p) { return (p[0] + p[1] + p[2] + p[3] + p[4]) * 0.2f; };
+    // one flat-shaded triangle, wound counter-clockwise seen from the side `out` points to
+    auto tri = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 out) {
+        Vec3 n = cross(b - a, c - a);
+        if (dot(n, n) < 1e-14f) return;
+        if (dot(n, out) < 0) std::swap(b, c), n = n * -1.0f;
+        const uint32_t i0 = m.vertex(a, n, 0, 0), i1 = m.vertex(b, n, 1, 0), i2 = m.vertex(c, n, 1, 1);
+        m.tri(i0, i1, i2);
+    };
+    for (size_t i = 0; i + 1 < st.size(); ++i) {
+        Vec3 a[5], b[5];
+        section(st[i], a);
+        section(st[i + 1], b);
+        const Vec3 c = (centre(a) + centre(b)) * 0.5f;
+        for (int f = 0; f < 5; ++f) {
+            const int j = f, k = (f + 1) % 5;
+            const Vec3 mid = (a[j] + a[k] + b[j] + b[k]) * 0.25f;
+            Vec3 out = mid - c;
+            out.z = 0;
+            tri(a[j], a[k], b[k], out);
+            tri(a[j], b[k], b[j], out);
+        }
+    }
+    for (int end = 0; end < 2; ++end) {  // caps (the fan collapses at a point)
+        Vec3 p[5];
+        section(end ? st.back() : st.front(), p);
+        const Vec3 c = centre(p), out{0, 0, end ? 1.0f : -1.0f};
+        for (int f = 0; f < 5; ++f) tri(c, p[f], p[(f + 1) % 5], out);
+    }
+    return m;
+}
+
 MeshData makeBlade(float length, float width) {
     // diamond cross-section, fuller groove, tapering to a point
     MeshData m;

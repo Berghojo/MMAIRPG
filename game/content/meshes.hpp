@@ -17,6 +17,14 @@ mm::MeshData makeLimb(float r0, float r1, float length, int segments = 12);
 mm::MeshData makeBlob(mm::Vec3 radii, float exponent, int segments = 16);
 /** Longsword along +Z from the hand (0,0,0): grip, guard, pommel are separate meshes. */
 mm::MeshData makeBlade(float length, float width);
+/** Cross-section of a flat single-edged blade at hand-frame z: the spine at height spineY, the edge at edgeY,
+ * spine half thickness `thick` (the flats bevel down to a sharp edge). */
+struct BladeStation {
+    float z, spineY, edgeY, thick;
+};
+/** Flat single-edged blade through the stations (>= 2, z increasing, blade plane = yz): spine, two flats and two
+ * edge bevels with crisp (per-face) normals, capped at both ends. Curving the stations' y gives sabres and cleavers. */
+mm::MeshData makeBladeProfile(const std::vector<BladeStation>& stations);
 mm::MeshData makeCylinder(float radius, float height, int segments = 12);
 /** Unit box: x, z in [-0.5, 0.5], y in [0, 1] (scaled per instance for ruin blocks, slabs, steps). */
 mm::MeshData makeBox();
