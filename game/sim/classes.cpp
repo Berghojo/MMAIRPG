@@ -20,7 +20,8 @@ SkillDef skill(const char* name, const char* hint, E effect, T target, float coo
 }
 
 // Cooldowns are the only gate on skills (no resource): fillers stay short, burst / control / big heals
-// are long enough that they are decisions, not rotation spam (see README "Faehigkeiten").
+// are long enough that they are decisions, not rotation spam (see README "Faehigkeiten"). Slots 0-3 are the
+// core kit, 4-7 the second row; the class fantasies and roles behind them: docs/class_concepts.md.
 std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     std::array<ClassDef, size_t(ClassId::Count)> c{};
 
@@ -47,6 +48,29 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         vent.radius = 4.5f;
         vent.damage = 14;
         vent.threat = 4;
+        // slots 5-8: position enemies, switch off wind-ups, spend the armour on others
+        SkillDef& anchor = d.skills[4] = skill("Schleppanker", "Kettenharpune: zieht einen Gegner bis 14 m zu dir", E::Pull, T::Enemy, 14);
+        anchor.range = 14;
+        anchor.dash = 14;
+        anchor.damage = 10;
+        anchor.threat = 3;
+        SkillDef& slam = d.skills[5] = skill("Schottschlag", "Schildkante: unterbricht und betaeubt 1,5 s", E::Stun, T::Enemy, 16);
+        slam.range = 3.0f;
+        slam.damage = 12;
+        slam.stun = 1.5f;
+        slam.threat = 2;
+        SkillDef& wall = d.skills[6] = skill("Dampfwand", "Gruppe bis 10 m: 25 % weniger Schaden fuer 6 s", E::Guard, T::Self, 40);
+        wall.radius = 10;
+        wall.power = 0.25f;
+        wall.duration = 6;
+        SkillDef& succour = d.skills[7] = skill("Eiserner Beistand", "Zum bedraengten Verbuendeten: 45 Schild, Spott",
+                                                E::Intercept, T::LowestAlly, 25);
+        succour.range = 15;
+        succour.dash = 15;
+        succour.shield = 45;
+        succour.duration = 6;
+        succour.radius = 5;
+        succour.taunt = 3;
     }
     // ---- Feldscher: healer. Smart heals pick the lowest ally; the area heal ticks on the ground.
     {
@@ -70,6 +94,22 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         SkillDef& acid = d.skills[3] = skill("Saeurephiole", "Wurfphiole auf den Gegner", E::Shot, T::Enemy, 1.2f);
         acid.range = 18;
         acid.damage = 15;
+        // slots 5-8: heal over time, group heal, a lantern flash for herself, and nobody stays down
+        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "Schwaechster Verbuendeter heilt 9 je Sekunde, 8 s", E::Regen, T::LowestAlly, 6);
+        salve.range = 16;
+        salve.heal = 9;
+        salve.duration = 8;
+        SkillDef& bell = d.skills[5] = skill("Lazarettglocke", "Heilt die ganze Gruppe bis 14 m um 30", E::Heal, T::Self, 24);
+        bell.radius = 14;
+        bell.heal = 30;
+        SkillDef& flash = d.skills[6] = skill("Blendlaterne", "Blitz: Gegner bis 6 m 2 s betaeubt, unterbrochen", E::Stun, T::Self, 30);
+        flash.radius = 6;
+        flash.stun = 2;
+        SkillDef& salts = d.skills[7] = skill("Riechsalz", "Belebt einen Gefallenen (10 m) mit 40 % Leben", E::Revive, T::DeadAlly, 60);
+        salts.range = 10;
+        salts.power = 0.4f;
+        salts.castTime = 0.5f;
+        salts.roots = true;
     }
     // ---- Klinge: melee damage.
     {
@@ -92,6 +132,28 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         SkillDef& boost = d.skills[3] = skill("Ueberdruck", "+40 % Schaden fuer 6 s", E::Empower, T::Self, 30);
         boost.power = 0.4f;
         boost.duration = 6;
+        // slots 5-8: a snare and an interrupt for the group, then the payoffs: bleed and low health
+        SkillDef& throwC = d.skills[4] = skill("Beilwurf", "Hackmesser-Wurf 15 m: 4 s um 50 % langsamer", E::Shot, T::Enemy, 8);
+        throwC.range = 15;
+        throwC.damage = 14;
+        throwC.slow = 0.5f;
+        throwC.slowTime = 4;
+        throwC.speed = 30;
+        SkillDef& pommel = d.skills[5] = skill("Knaufschlag", "Unterbricht und betaeubt 1 s", E::Stun, T::Enemy, 14);
+        pommel.range = 2.6f;
+        pommel.damage = 8;
+        pommel.stun = 1;
+        SkillDef& letting = d.skills[6] = skill("Aderlass", "Blutung sofort x1,5, heilt dich um die Haelfte",
+                                                E::Consume, T::Enemy, 12);
+        letting.range = 2.8f;
+        letting.damage = 10;
+        letting.power = 1.5f;
+        letting.leech = 0.5f;
+        SkillDef& chop = d.skills[7] = skill("Schlachterhieb", "Doppelhieb 26, x2,5 unter 35 % Leben", E::Execute, T::Enemy, 9);
+        chop.range = 2.8f;
+        chop.damage = 26;
+        chop.power = 1.5f;
+        chop.threshold = 0.35f;
     }
     // ---- Schuetze: ranged damage with the steam rifle.
     {
@@ -114,6 +176,28 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         nade.castTime = 0.2f;
         SkillDef& jump = d.skills[3] = skill("Rueckstoss", "Sprung 5 m zurueck", E::BackJump, T::Self, 8);
         jump.dash = 5;
+        // slots 5-8: the scope, pressure as control, an area for packs, and smoke to leave the threat to the tank
+        SkillDef& scope = d.skills[4] = skill("Fernrohrschuss", "Anlegen (0,5 s, steht): 62 Schaden bis 32 m", E::Shot, T::Enemy, 10);
+        scope.range = 32;
+        scope.damage = 62;
+        scope.castTime = 0.5f;
+        scope.roots = true;
+        scope.speed = 70;
+        SkillDef& slug = d.skills[5] = skill("Prellschuss", "Stoesst 4 m zurueck, unterbricht und betaeubt 1 s", E::Shot, T::Enemy, 16);
+        slug.range = 18;
+        slug.damage = 14;
+        slug.knockback = 4;
+        slug.stun = 1;
+        slug.speed = 46;
+        SkillDef& barrage = d.skills[6] = skill("Sperrfeuer", "Moerser am Boden: 4 m, 16 je Sekunde, 4 s", E::Barrage, T::GroundEnemy, 20);
+        barrage.range = 20;
+        barrage.radius = 4;
+        barrage.dot = 16;
+        barrage.duration = 4;
+        barrage.castTime = 0.2f;
+        SkillDef& smoke = d.skills[7] = skill("Nebeltopf", "Rauch: halbiert deine Bedrohung bei allen Gegnern", E::ThreatDrop, T::Self, 25);
+        smoke.power = 0.5f;
+        smoke.radius = 3;
     }
     return c;
 }

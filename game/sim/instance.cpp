@@ -278,8 +278,8 @@ void WorldSim::fight(Actor& a, Actor& t, float dt, float reach) {
 
 void WorldSim::thinkEnemy(Actor& a, float dt) {
     CharacterState& s = a.anim;
-    if (a.casting > 0) {  // brute slam wind-up: plant feet, face the target
-        a.casting -= dt;
+    if (a.casting > 0 || a.fx.stunTime > 0) {  // brute slam wind-up: plant feet, face the target; stunned: just stand
+        if (a.casting > 0) a.casting -= dt;
         Vec2 d{0, 0};
         float sp = 0;
         bool turn = false;
@@ -460,6 +460,11 @@ void WorldSim::updateTelegraphs(float dt) {
             if (t.time > t.windup || (t.tickTimer += dt) < t.tick) continue;
             t.tickTimer -= t.tick;
             amount = t.amount * t.tick;
+            if (!t.heal) {  // Sperrfeuer: one shell lands somewhere in the circle (a pure function of the zone's clock)
+                const float ang = t.time * 7.31f + float(t.owner) * 1.7f, r = t.radius * (0.25f + 0.6f * std::fmod(t.time * 3.17f, 1.0f));
+                const Vec2 c = t.center + Vec2{std::sin(ang), std::cos(ang)} * r;
+                events_.push_back({CombatEvent::Blast, t.owner, 0, 0, {c.x, ground_.height(c.x, c.y), c.y}});
+            }
         } else if (t.time < t.windup) {
             continue;
         }

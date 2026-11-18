@@ -120,7 +120,7 @@ TEST("Steuerung: Tabelle vollstaendig, Esc ist das Menue, keine doppelten Spielt
     for (int k = 0; k < game::SKILL_SLOTS; ++k) CHECK(game::controlBinding(game::Control::Skills).keys[size_t(k)] == game::key::NUM_1 + k);
     const std::string hint = game::controlHintLine();
     CHECK(hint.rfind("ESC MENUE", 0) == 0);
-    CHECK(hint.find("1-4") != std::string::npos);
+    CHECK(hint.find("1-8") != std::string::npos);
 }
 
 TEST("Gruppe: Klassentausch gibt dem Bot der neuen Klasse die alte") {
