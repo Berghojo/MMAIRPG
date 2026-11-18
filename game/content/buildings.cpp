@@ -1189,6 +1189,38 @@ void placeBuilding(Out& out, const CityPlan& plan, int index) {
         }
     }
     for (const Vec3& t : buildingChimneys(plan, b)) out.add(Piece::ChimneyStack, yawFrame(t, b.ridgeAlongX ? 0.0f : PI / 2), {1, 1, 1}, seed);
+
+    // ---- CONCEPT: gothic skyline (hand-modelled pieces)
+    // corner turrets: corbelled out above the ground storey, one storey higher than the eaves, cone roof
+    for (int cnr = 0; cnr < 4; ++cnr) {
+        if (!((b.turrets >> cnr) & 1)) continue;
+        const Vec2 corner = cnr == 0 ? Vec2{b.r.x1, b.r.z0} : cnr == 1 ? Vec2{b.r.x1, b.r.z1} : cnr == 2 ? Vec2{b.r.x0, b.r.z1} : Vec2{b.r.x0, b.r.z0};
+        const Vec2 dir = normalize(corner - c);
+        const Vec2 at = corner - dir * (TURRET_R * 0.45f);  // half buried in the corner
+        const float yaw = std::atan2(dir.x, dir.y) - PI / 4;  // windows (faces 1, 3, 5) towards the corner
+        const float R = TURRET_R;
+        out.add(Piece::TurretCorbel, yawFrame({at.x, Y + storeyBase(1), at.y}, yaw), {R, R, R}, seed);
+        for (int st = 1; st <= b.storeys; ++st)
+            out.add(Piece::TurretStorey, yawFrame({at.x, Y + storeyBase(st), at.y}, yaw), {R, 1, R}, seed, windowLit(b, 4 + cnr, st, 0) ? 1u : 0u);
+        out.add(Piece::TurretRoof, yawFrame({at.x, Y + storeyBase(b.storeys + 1), at.y}, yaw), {R, R, R}, seed);
+    }
+    if (b.tower > 0) {  // clock tower rising from the middle of the roof, clock faces on every side, spire on top
+        const float W = towerWidth(b);
+        const int n = std::max(1, int(std::lround(b.tower / CityPlan::STOREY)));
+        for (int k = 0; k < n; ++k)
+            out.add(Piece::TowerStorey, yawFrame({c.x, top + CityPlan::STOREY * float(k), c.y}, 0), {W, 1, W}, seed, (hash2(b.seed, k, 77) & 1u));
+        const float cy = top + CityPlan::STOREY * (float(n) - 0.5f);
+        for (int sd = 0; sd < 4 && b.clock; ++sd) {
+            const float yaw = float(sd) * PI / 2;
+            const Frame f = yawFrame({c.x + std::sin(yaw) * (W * 0.5f + 0.06f), cy, c.y + std::cos(yaw) * (W * 0.5f + 0.06f)}, yaw);
+            out.add(Piece::ClockFace, f, Vec3{1, 1, 1} * (W * 0.34f), seed, 1);
+        }
+        out.add(Piece::Spire, yawFrame({c.x, top + CityPlan::STOREY * float(n), c.y}, 0), Vec3{1, 1, 1} * W, seed);
+    } else if (b.spire) {
+        const float W = spireWidth(b);
+        const float base = b.roof == RoofKind::Mansard ? top + MANSARD_UP : b.roof == RoofKind::Gable ? top + roofRise(b) * 0.8f : top + 0.5f;
+        out.add(Piece::Spire, yawFrame({c.x, base, c.y}, b.ridgeAlongX ? 0.0f : PI / 2), Vec3{1, 1, 1} * W, seed);
+    }
 }
 
 }  // namespace
@@ -1248,6 +1280,7 @@ std::vector<KitPiece> buildCityKit() {
     set(Piece::PipeBridge, twoLod(pipeBridge(true), pipeBridge(false), 60, 600));
     set(Piece::WaterTank, twoLod(waterTank(true), waterTank(false), 80, 900));
     set(Piece::FactoryChimney, twoLod(factoryChimney(true), factoryChimney(false), 150, 2500));
+    addModelledPieces(k);
     return k;
 }
 
@@ -1306,6 +1339,20 @@ std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
                           std::max(a.x, b2.x) + std::abs(fwd.x) * 1.6f, std::max(a.y, b2.y) + std::abs(fwd.y) * 1.6f};
         out.box(bridge, Y + 7.6f, 2.2f, C_STONE, 0.4f);
     }
+
+    for (const CityBridge& br : plan.bridges) {  // CONCEPT: covered skybridges, 3 m segments
+        const Vec3 d = br.b - br.a;
+        const float len = length(d);
+        const int n = std::max(1, int(std::lround(len / 3.0f)));
+        const Vec3 X = d / len;
+        const Frame f{br.a, X, {0, 1, 0}, cross(X, Vec3{0, 1, 0})};  // right-handed: local +z = X x up
+        for (int k = 0; k < n; ++k) {
+            Frame fk = f;
+            fk.o = br.a + X * (len * float(k) / float(n));
+            out.add(Piece::BridgeSegment, fk, {len / float(n) / 3.0f, 1, 1}, rnd01(hash2(uint32_t(k), int(br.a.x), int(br.a.z))), 1);
+        }
+    }
+    for (const CityAirship& a : plan.airships) out.add(Piece::Airship, yawFrame(a.pos, a.yaw), {1, 1, 1}, rnd01(a.seed), 1);
 
     for (const CityProp& p : plan.props) {
         const Frame f = yawFrame(p.pos, p.yaw);

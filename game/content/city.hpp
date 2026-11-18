@@ -71,7 +71,26 @@ struct CityBuilding {
     int style = 0;       // window family 0..3 (see Bay)
     bool ridgeAlongX = true;
     int chimneys = 0;    // roof stacks (tenements) or tall chimneys (factories)
+    uint8_t turrets = 0; // corner turrets: bit c for corner c (0 (x1,z0), 1 (x1,z1), 2 (x0,z1), 3 (x0,z0))
+    bool spire = false;  // slate spire over the roof
+    float tower = 0;     // > 0: tower shaft of this height above the eaves (with a spire on top)
+    bool clock = false;  // the tower carries clock faces (the plaza landmark)
 };
+/** Covered skybridge between two facing buildings across a street (deck at a.y, a -> b horizontal). */
+struct CityBridge {
+    mm::Vec3 a, b;
+};
+/** Airship moored in the sky over the district (static), nose along yaw. */
+struct CityAirship {
+    mm::Vec3 pos;
+    float yaw = 0;
+    uint32_t seed = 0;
+};
+constexpr float TURRET_R = 1.9f;
+/** Spire width over a building and the clock tower's shaft width. */
+float spireWidth(const struct CityBuilding& b);
+float towerWidth(const struct CityBuilding& b);
+constexpr float SPIRE_RISE = 4.75f;  // spire height in units of its width (gallery to vane)
 
 enum class CityPropKind {
     GasLamp, SteamVent, Bench, MarketStall, Bollard, Crates, Monument, TramStop, GuardPost, DeadTree, SlagHeap, PipeBridge, WaterTank,
@@ -126,6 +145,8 @@ struct CityPlan {
     CitySite dungeonSite;
     std::vector<CityLight> lights;
     std::vector<CitySteam> steam;
+    std::vector<CityBridge> bridges;
+    std::vector<CityAirship> airships;
 
     static constexpr float WALL = 2.2f;          // wall thickness
     static constexpr float WALL_HEIGHT = 7.5f;
