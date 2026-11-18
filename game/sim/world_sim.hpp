@@ -17,6 +17,7 @@ namespace game {
  * the parallel streams are merged (then remove it). */
 enum class Faction { Player, Hostile, Draugr = Hostile };
 struct CityPlan;  // game/content/city.hpp
+struct MapPlan;   // game/content/maps.hpp
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
 struct ThreatTable {
@@ -237,6 +238,17 @@ public:
     void setDungeon(const DungeonLayout* d);
     /** CITY: the steam city district (buildings and the wall block movement, props collide); may be null. */
     void setCity(const CityPlan* c) { city_ = c; }
+    /** MAPS: the current map (bounds, lifts, its district, calm margin, hostile groups); sets the city too. May be null
+     *  (unbounded test worlds). Does not touch the actors - see changeMap. */
+    void setMap(const MapPlan* m);
+    const MapPlan* map() const { return map_; }
+    /** MAPS: the party arrives in map `m` (lift ride or teleport): every actor that is not a party member is gone
+     *  (hostiles, NPC guards, run actors), telegraphs and projectiles too; the party stands in rows of three at
+     *  `arrival` facing `yaw`, actions and dashes reset; the new map's hostile groups spawn. `d` is the map's
+     *  Undercity (nullptr when it has no raid lift). Actor ids of the party stay valid. */
+    void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw);
+    /** MAPS: index of the map lift (not the Undercity lift) the player can use, or -1. */
+    int nearElevator() const;
     const DungeonLayout* dungeon() const { return dungeon_; }
     const Ground& ground() const { return ground_; }
     /** Starts a keystone run: party of companions, packs, boss. */
@@ -283,7 +295,7 @@ public:
     int enemyGroupsTarget = 4;
 
     /** NPC: open-world hostile groups never spawn within this distance (m) of the city wall. */
-    static constexpr float CITY_CALM_MARGIN = 120.0f;
+    static constexpr float CITY_CALM_MARGIN = 120.0f;  // default; a map sets its own (MapPlan::calmMargin)
     // ---- NPC hook (npc stream): city guards join the combat sim while they fight
     /** Adds an externally driven fighter on the player side; returns its actor id. */
     int addExternal(const std::string& name, mm::Vec2 at, float hp, float damageMul);
@@ -353,6 +365,8 @@ private:
     Ground ground_;
     const DungeonLayout* dungeon_ = nullptr;
     const CityPlan* city_ = nullptr;
+    const MapPlan* map_ = nullptr;
+    float calmMargin_ = CITY_CALM_MARGIN;
     ColliderQuery colliders_;
     mm::Rng rng_;
     std::vector<Actor> actors_;

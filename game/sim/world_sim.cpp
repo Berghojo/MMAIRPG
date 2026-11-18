@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "game/content/city.hpp"
+#include "game/content/maps.hpp"
 
 namespace game {
 using namespace mm;
@@ -63,6 +64,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
             if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;  // CITY: no sealed courtyards
+            if (map_ && (!map_->inBounds(px, pz, 3.0f) || map_->elevatorAt(px, pz) >= 0)) continue;  // MAPS: inside the map, off the lifts
             return {px, pz};
         }
     return {x, z};
@@ -71,7 +73,64 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
 bool WorldSim::walkable(const Actor& a, float x, float z) const {
     if (!canStand(a, x, z)) return false;
     if (dungeon_ && run_.active && a.instance) return true;  // in the works, below the district
+    if (map_) {  // MAPS: the map edge and the lift headframes
+        if (!map_->inBounds(x, z, ACTOR_RADIUS)) return false;
+        for (const ElevatorSite& e : map_->elevators)
+            if (e.kind == ElevatorSite::Kind::MapLift && length(e.pos - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS) return false;
+    }
     return !(city_ && city_->blocked(x, z, ACTOR_RADIUS));
+}
+
+void WorldSim::setMap(const MapPlan* m) {
+    map_ = m;
+    city_ = m ? &m->city : nullptr;
+    calmMargin_ = m ? m->calmMargin : CITY_CALM_MARGIN;
+    if (m) enemyGroupsTarget = m->info().hostileGroups;
+}
+
+void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw) {
+    if (run_.active) {  // never expected (the lifts are on the surface); end the run cleanly
+        const int key = run_.keyLevel;
+        run_ = InstanceRun{};
+        run_.keyLevel = key;
+    }
+    // the old map's population stays behind: hostiles, NPC guards, run actors - only the party rides along
+    actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(), [](const Actor& a) { return a.external || a.slot < 0 || a.faction != Faction::Player; }),
+                  actors_.end());
+    telegraphs_.clear();
+    projectiles_.clear();
+    setMap(m);
+    setDungeon(d);
+    ground_.dungeon = nullptr;
+    const Vec2 gate{std::sin(yaw), std::cos(yaw)}, side{gate.y, -gate.x};
+    int k = 0;
+    for (Actor& a : actors_) {  // rows of three, the player in front in the middle
+        Vec2 at = arrival + gate * (float(k / 3) * 1.4f) + side * (k % 3 == 0 ? 0.0f : k % 3 == 1 ? -1.4f : 1.4f);
+        if (!walkable(a, at.x, at.y)) at = arrival;
+        a.instance = false;
+        a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+        a.anim.yaw = yaw;
+        a.anim.velocity = {0, 0};
+        a.anim.airborne = false;
+        a.anim.vertVel = 0;
+        if (a.anim.action != Action::Death || a.alive()) a.anim.action = Action::None;
+        a.castSkill = -1;
+        a.castLeft = 0;
+        a.dashTime = 0;
+        a.queuedAttack = false;
+        a.threat.clear();
+        a.target = 0;
+        a.home = at;
+        ++k;
+    }
+    spawnTimer_ = 5.0f;
+    for (int i = 0; i < enemyGroupsTarget; ++i) spawnGroup();
+}
+
+int WorldSim::nearElevator() const {
+    if (!map_ || run_.active || actors_.empty() || !actors_[0].alive()) return -1;
+    const int i = map_->elevatorAt(actors_[0].anim.pos.x, actors_[0].anim.pos.z);
+    return i >= 0 && map_->elevators[size_t(i)].kind == ElevatorSite::Kind::MapLift ? i : -1;
 }
 
 void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls) {
@@ -99,7 +158,7 @@ void WorldSim::spawnGroup() {
         // ---- NPC: calm city - no groups in the district or within CITY_CALM_MARGIN of its wall; a site
         // inside is pushed out along the ray from the city centre (hostiles still roam the wilderness)
         if (city_) {
-            const float m = CITY_CALM_MARGIN + 6.0f;  // + the members' scatter
+            const float m = calmMargin_ + 6.0f;  // + the members' scatter
             if (city_->bounds.contains(c.x, c.y, -m)) {
                 const Vec2 ctr = city_->bounds.center();
                 Vec2 dir = c - ctr;

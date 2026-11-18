@@ -309,7 +309,7 @@ std::vector<Vec3> buildingChimneys(const CityPlan& plan, const CityBuilding& b) 
 
 // ===================================================================== plan
 
-CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
+CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityStyle& style) {
     CityPlan p;
     p.seed = seed;
     Rng rng(seed ^ 0xc17du);
@@ -415,7 +415,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         for (int i = 0; i < nbx; ++i)
             if ((i == 0 || j == 0 || i == nbx - 1 || j == nbz - 1) && std::abs(i - plazaI) + std::abs(j - plazaJ) > 1) outer.push_back(blockAt(i, j));
     for (size_t k = outer.size(); k > 1; --k) std::swap(outer[k - 1], outer[hashU32(seed + uint32_t(k)) % k]);
-    const int factories = std::min<int>(3, int(outer.size()) - 1);
+    const int factories = std::clamp(style.factories, 0, int(outer.size()) - 1);
     for (int k = 0; k < factories; ++k) p.blocks[size_t(outer[size_t(k)])].kind = BlockKind::Factory;
     // the undercity entrance: a yard on the ring-side edge of another outer block
     {
@@ -470,7 +470,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         const Vec2 c = lot.center();
         const float central = 1.0f - std::clamp(length(c - pc) / maxDist, 0.0f, 1.0f);
         const bool onAvenue = std::abs(c.x - lx[size_t(avX)].pos) < 40 || std::abs(c.y - lz[size_t(avZ)].pos) < 40;
-        const float base = 3.0f + central * 4.2f + (onAvenue ? 0.8f : 0.0f);
+        const float base = 3.0f + central * 4.2f + (onAvenue ? 0.8f : 0.0f) + style.storeyBonus;
         b.storeys = std::clamp(int(std::lround(base + float(int(b.seed % 5u) - 2) * 0.6f)), 3, 8);
         const float rr = rnd01(hashU32(b.seed));
         if (b.storeys >= 6) b.roof = rr < 0.45f ? RoofKind::Flat : rr < 0.9f ? RoofKind::Mansard : RoofKind::Gable;
@@ -557,7 +557,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         const Vec2 c = b.r.center();
         const float dPlaza = std::max(std::abs(c.x - pc.x) - p.plaza.width() / 2, std::abs(c.y - pc.y) - p.plaza.depth() / 2);
         const bool facesPlaza = dPlaza < 30 && dPlaza > 0 && std::abs(c.x - pc.x) > p.plaza.width() / 2 - 2 && std::abs(c.y - pc.y) > p.plaza.depth() / 2 - 2;
-        if (facesPlaza || rnd01(hash2(b.seed, 3, 9)) < 0.08f) {
+        if (facesPlaza || rnd01(hash2(b.seed, 3, 9)) < style.domeChance) {
             b.roof = RoofKind::Dome;
             b.storeys = std::min(8, b.storeys + (facesPlaza ? 2 : 1));
             b.height = CityPlan::GROUND_STOREY + float(b.storeys - 1) * CityPlan::STOREY;
@@ -573,6 +573,10 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
                {p.bounds.x0, p.inner.z1, aX - gw / 2, p.bounds.z1}, {aX + gw / 2, p.inner.z1, p.bounds.x1, p.bounds.z1},
                {p.bounds.x0, p.inner.z0, p.inner.x0, aZ - gw / 2}, {p.bounds.x0, aZ + gw / 2, p.inner.x0, p.inner.z1},
                {p.inner.x1, p.inner.z0, p.bounds.x1, aZ - gw / 2}, {p.inner.x1, aZ + gw / 2, p.bounds.x1, p.inner.z1}};
+    if (!style.openGates)  // a bounded district: the gateways are walled up (towers and bridges stay as decoration)
+        for (const CityGate& g : p.gates)
+            p.walls.push_back(g.yaw == 0 ? Rect{g.pos.x - gw / 2, g.pos.y - CityPlan::WALL / 2, g.pos.x + gw / 2, g.pos.y + CityPlan::WALL / 2}
+                                         : Rect{g.pos.x - CityPlan::WALL / 2, g.pos.y - gw / 2, g.pos.x + CityPlan::WALL / 2, g.pos.y + gw / 2});
     for (const CityGate& g : p.gates) {  // sentry boxes inside the gate
         const Vec2 along = g.yaw == 0 ? Vec2{1, 0} : Vec2{0, 1};
         const Vec2 inward = g.yaw == 0 ? Vec2{0, g.pos.y < best.y ? 1.0f : -1.0f} : Vec2{g.pos.x < best.x ? 1.0f : -1.0f, 0};
@@ -685,7 +689,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
         }
 
     // ---------------------------------------------------------------- industrial fringe outside the wall
-    {
+    if (style.fringe) {
         Rng fr(seed ^ 0xf41u);
         auto outside = [&](float minD, float maxD) {
             for (int tries = 0; tries < 40; ++tries) {

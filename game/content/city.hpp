@@ -160,12 +160,22 @@ struct CityPlan {
     void buildReach();
 };
 
+/** Per-district knobs of planCity (the defaults are the original steam city, now the Industriebezirk). Data only:
+ *  every district is built from the same generic CityBuilding records, so the building kit applies everywhere. */
+struct CityStyle {
+    int factories = 3;          // factory blocks on the outer ring (0 = none)
+    float storeyBonus = 0;      // extra storeys of the tenements (grander quarters)
+    float domeChance = 0.08f;   // landmark domes on corner lots away from the plaza
+    bool fringe = true;         // slag heaps and dead trees outside the wall
+    bool openGates = true;      // false: the wall runs through the gateways (a bounded district map)
+};
+
 /**
  * Plans the district on the most suitable dry, gentle site near `near` (natural terrain of `hf`;
  * `hf.plateau` is ignored). Set `hf.plateau = plan.plateau` afterwards so terrain, physics and
  * rendering use the flattened ground.
  */
-CityPlan planCity(const mm::Heightfield& hf, uint32_t seed, mm::Vec2 near = {0, 0});
+CityPlan planCity(const mm::Heightfield& hf, uint32_t seed, mm::Vec2 near = {0, 0}, const CityStyle& style = {});
 
 /** Where the undercity entrance should go (a sunken pumping station yard at the district edge). */
 inline CitySite cityDungeonSite(const CityPlan& p) { return p.dungeonSite; }

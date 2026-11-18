@@ -78,11 +78,13 @@ add_library(mm_game_logic STATIC
   game/content/sculpt_outfit.cpp
   game/content/world_rules.cpp
   game/content/city.cpp
+  game/content/maps.cpp
   game/content/buildings.cpp
   game/sim/anim_layers.cpp
   game/content/minimap_map.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
+  game/sim/travel.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
   game/sim/nav.cpp
@@ -232,7 +234,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_maps.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)
