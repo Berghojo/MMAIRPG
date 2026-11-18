@@ -9,7 +9,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float WALK = 1.9f, RUN = 4.2f, SPRINT = 6.6f;
+constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }

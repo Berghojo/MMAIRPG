@@ -296,7 +296,7 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
                probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN, SKIN_NORMAL, CITY, HAIR, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, CITY, HAIR_STRANDS, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
@@ -304,10 +304,10 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
-    found[SKIN] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN], errors[SKIN]);
+    found[SKIN_DETAIL] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN_DETAIL], errors[SKIN_DETAIL]);
     found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
-    found[HAIR] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR], errors[HAIR]);
+    found[HAIR_STRANDS] = probeTextureArray(humanAssetDir() + "/hair.dds", false, sets[HAIR_STRANDS], errors[HAIR_STRANDS]);
     if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
 
     std::vector<texbudget::SetInfo> infos;
@@ -336,15 +336,15 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", errors[CHARACTER].c_str());
         out.characters = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
     }
-    if (!(found[SKIN] && openTextureArray(*streamer_, sets[SKIN], skip[SKIN], priority[SKIN], out.skin, out.skinLayers, errors[SKIN])))
-        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN].c_str()), out.skinLayers = 0;
+    if (!(found[SKIN_DETAIL] && openTextureArray(*streamer_, sets[SKIN_DETAIL], skip[SKIN_DETAIL], priority[SKIN_DETAIL], out.skin, out.skinLayers, errors[SKIN_DETAIL])))
+        std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN_DETAIL].c_str()), out.skinLayers = 0;
     if (!(found[SKIN_NORMAL] && openTextureArray(*streamer_, sets[SKIN_NORMAL], skip[SKIN_NORMAL], priority[SKIN_NORMAL], out.skinNormal,
                                                  out.skinNormalLayers, errors[SKIN_NORMAL])))
         std::printf("Hinweis: kein Hautrelief (%s)\n", errors[SKIN_NORMAL].c_str()), out.skinNormalLayers = 0;
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
-    if (!(found[HAIR] && openTextureArray(*streamer_, sets[HAIR], skip[HAIR], priority[HAIR], out.hair, out.hairLayers, errors[HAIR])))
-        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR].c_str()), out.hairLayers = 0;
+    if (!(found[HAIR_STRANDS] && openTextureArray(*streamer_, sets[HAIR_STRANDS], skip[HAIR_STRANDS], priority[HAIR_STRANDS], out.hair, out.hairLayers, errors[HAIR_STRANDS])))
+        std::printf("Hinweis: keine Haartexturen (%s)\n", errors[HAIR_STRANDS].c_str()), out.hairLayers = 0;
 
     const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt", "Haare"};
     for (int i = 0; i < SETS; ++i)
