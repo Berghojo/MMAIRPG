@@ -256,8 +256,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::string fonts = env && *env ? std::string(env) + "/fonts" : std::string();
         if (fonts.empty() || !std::filesystem::is_directory(fonts, ec)) fonts = std::filesystem::is_directory(MM_FONT_DIR, ec) ? MM_FONT_DIR : "assets/fonts";
         font_ = std::make_unique<Font>(fonts, &jobs_);
-        iconAtlas_ = bakeHudIcons(96);
-        icons_ = std::make_unique<Texture>(iconAtlas_.width, iconAtlas_.height, TexFormat::RGBA8, TexFilter::Linear, iconAtlas_.rgba.data());
+        hudIconAtlas_ = bakeHudIcons(96);
+        hudIcons_ = std::make_unique<Texture>(hudIconAtlas_.width, hudIconAtlas_.height, TexFormat::RGBA8, TexFilter::Linear, hudIconAtlas_.rgba.data());
         std::printf("HUD: Schriftatlas %dx%d, %d Symbole, %.0f ms\n", font_->atlas().width(), font_->atlas().height(), HUD_ICONS,
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - hudStart).count());
     }
@@ -814,16 +814,18 @@ void Game::update(float dt) {
         a.anim.offhand = offhands_[arch];
         a.anim.stowReach = int(models_[arch].reach);
     }
-    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a finished cooldown flashes once
+    {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
         const Actor& p = sim_->player();
         for (int k = 0; k < SKILL_SLOTS; ++k) {
             const size_t i = size_t(k);
             skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
             skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
-            if (lastCooldown_[i] > 0 && p.cooldown[i] <= 0) skillReadyFlash_[i] = 0.35f;
-            lastCooldown_[i] = p.cooldown[i];
+            const int charges = skillCharges(p, k);
+            if (chargesKnown_ && charges > lastCharges_[i]) skillReadyFlash_[i] = 0.35f;
+            lastCharges_[i] = charges;
         }
-        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && p.cooldown[size_t(pin.skill)] > 0) skillDenied_[size_t(pin.skill)] = 0.45f;
+        chargesKnown_ = true;
+        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
     }
@@ -1349,8 +1351,8 @@ bool Game::updateMenu(Input& in) {
 
 void Game::swapPlayerClass(ClassId c) {
     if (!sim_->swapPlayerClass(c)) return;
-    // the skill bar starts fresh: no "ready" flashes for cooldowns the swap cleared
-    skillDenied_.fill(0), skillReadyFlash_.fill(0), lastCooldown_.fill(0);
+    // the skill bar starts fresh: no "ready" flashes for charges the swap refilled
+    skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
     dodgeDenied_ = 0;
     opts_.playerClass = c;
     std::printf("Klasse gewechselt: %s\n", classDef(c).name);

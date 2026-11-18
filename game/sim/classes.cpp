@@ -37,7 +37,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         guard.power = 0.5f;
         guard.shield = 40;
         guard.duration = 5;
-        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "Ansturm 6 m, stoesst Gegner zurueck", E::Charge, T::Enemy, 10);
+        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "2 Ladungen: Ansturm 6 m, stoesst Gegner zurueck", E::Charge, T::Enemy, 1.5f);
+        charge.charges = 2, charge.recharge = 12;  // in, out, in again
         charge.range = 9;
         charge.dash = 6;
         charge.radius = 2.8f;
@@ -49,7 +50,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         vent.damage = 14;
         vent.threat = 4;
         // slots 5-8: position enemies, switch off wind-ups, spend the armour on others
-        SkillDef& anchor = d.skills[4] = skill("Schleppanker", "Kettenharpune: zieht einen Gegner bis 14 m zu dir", E::Pull, T::Enemy, 14);
+        SkillDef& anchor = d.skills[4] = skill("Schleppanker", "2 Ladungen: zieht einen Gegner bis 14 m heran", E::Pull, T::Enemy, 2);
+        anchor.charges = 2, anchor.recharge = 16;  // two harpoons in the shield
         anchor.range = 14;
         anchor.dash = 14;
         anchor.damage = 10;
@@ -77,7 +79,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         ClassDef& d = c[size_t(ClassId::Feldscher)];
         d = {"Feldscher", "Heiler", PartyRole::Healer, 150, 0.6f, 1.0f, 8.0f, {}};
         d.attackStyle = AttackStyle::LanternStaff;
-        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "Heilt den schwaechsten Verbuendeten (40)", E::Heal, T::LowestAlly, 2.5f);
+        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "3 Phiolen: heilt den Schwaechsten um 40", E::Heal, T::LowestAlly, 0.8f);
+        heal.charges = 3, heal.recharge = 3;  // a belt of three vials: burst on a spike, one back every 3 s
         heal.range = 16;
         heal.heal = 40;
         heal.castTime = 0.3f;  // cast on the move
@@ -95,7 +98,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         acid.range = 18;
         acid.damage = 15;
         // slots 5-8: heal over time, group heal, a lantern flash for herself, and nobody stays down
-        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "Schwaechster Verbuendeter heilt 9 je Sekunde, 8 s", E::Regen, T::LowestAlly, 6);
+        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "2 Tiegel: der Schwaechste heilt 9/s fuer 8 s", E::Regen, T::LowestAlly, 1);
+        salve.charges = 2, salve.recharge = 8;
         salve.range = 16;
         salve.heal = 9;
         salve.duration = 8;
@@ -116,7 +120,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         ClassDef& d = c[size_t(ClassId::Klinge)];
         d = {"Klinge", "Nahkampf", PartyRole::Damage, 160, 1.15f, 1.0f, 1.6f, {}};
         d.attackStyle = AttackStyle::DualCleaver;
-        SkillDef& leap = d.skills[0] = skill("Hakensprung", "Sprung zum Gegner (bis 10 m) mit Treffer", E::Leap, T::Enemy, 10);
+        SkillDef& leap = d.skills[0] = skill("Hakensprung", "2 Ladungen: Sprung zum Gegner (10 m), Treffer", E::Leap, T::Enemy, 1);
+        leap.charges = 2, leap.recharge = 10;  // in and back out to the next target
         leap.range = 10;
         leap.dash = 10;
         leap.damage = 22;
@@ -133,7 +138,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         boost.power = 0.4f;
         boost.duration = 6;
         // slots 5-8: a snare and an interrupt for the group, then the payoffs: bleed and low health
-        SkillDef& throwC = d.skills[4] = skill("Beilwurf", "Hackmesser-Wurf 15 m: 4 s um 50 % langsamer", E::Shot, T::Enemy, 8);
+        SkillDef& throwC = d.skills[4] = skill("Beilwurf", "2 Beile, 15 m: 4 s um 50 % langsamer", E::Shot, T::Enemy, 0.8f);
+        throwC.charges = 2, throwC.recharge = 9;
         throwC.range = 15;
         throwC.damage = 14;
         throwC.slow = 0.5f;
@@ -168,13 +174,15 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         fan.damage = 10;
         fan.count = 5;
         fan.spread = 0.7f;
-        SkillDef& nade = d.skills[2] = skill("Druckgranate", "Granate: explodiert nach 0,9 s im Umkreis von 3,5 m", E::Grenade, T::GroundEnemy, 15);
+        SkillDef& nade = d.skills[2] = skill("Druckgranate", "2 Granaten: nach 0,9 s, Umkreis 3,5 m", E::Grenade, T::GroundEnemy, 1.5f);
+        nade.charges = 2, nade.recharge = 16;
         nade.range = 18;
         nade.radius = 3.5f;
         nade.damage = 42;
         nade.windup = 0.9f;
         nade.castTime = 0.2f;
-        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "Sprung 5 m zurueck", E::BackJump, T::Self, 8);
+        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "2 Ladungen: Sprung 5 m zurueck", E::BackJump, T::Self, 1);
+        jump.charges = 2, jump.recharge = 9;
         jump.dash = 5;
         // slots 5-8: the scope, pressure as control, an area for packs, and smoke to leave the threat to the tank
         SkillDef& scope = d.skills[4] = skill("Fernrohrschuss", "Anlegen (0,5 s, steht): 62 Schaden bis 32 m", E::Shot, T::Enemy, 10);

@@ -8,7 +8,7 @@
 #include "engine/core/math.hpp"
 #include "engine/gfx/font.hpp"
 #include "engine/gfx/sprite_batch.hpp"
-#include "game/ui/skill_icons.hpp"
+#include "game/ui/hud_icons.hpp"
 
 namespace game::hud {
 
@@ -57,8 +57,8 @@ struct Trail {
 struct Kit {
     mm::SpriteBatch& b;
     const mm::Font& font;
-    const mm::Texture& icons;
-    const IconAtlas& iconInfo;
+    const mm::Texture& icons;      // HUD glyphs (game/ui/hud_icons.*)
+    const HudIconAtlas& iconInfo;
     float u = 1;  // device px per 1080p px
 
     float px(float v) const { return v * u; }

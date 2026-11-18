@@ -51,7 +51,9 @@ struct SkillDef {
     const char* hint = "";  // one-line German description (group panel / README)
     SkillEffect effect = SkillEffect::Spin;
     SkillTarget target = SkillTarget::Self;
-    float cooldown = 5;     // seconds: the only gate (skills cost no resource)
+    float cooldown = 5;     // seconds: the only gate (skills cost no resource); with charges: the lockout between two uses
+    int charges = 1;        // > 1: up to this many uses are stored; each comes back on its own after `recharge`
+    float recharge = 0;     // charges > 1: seconds to regain one charge (one at a time), independent of `cooldown`
     float castTime = 0;     // 0 = instant; otherwise the effect lands at the end of the cast
     bool roots = false;     // the caster stands still while casting (most skills are cast on the move)
     float range = 3;        // metres (target pick, dash length cap, projectile range)

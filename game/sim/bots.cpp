@@ -31,7 +31,13 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     const ClassDef& cd = classDef(a.cls);
     const Actor& leader = actors_[0];
     const Vec2 me = flat(a.anim.pos);
-    auto ready = [&](int slot) { return a.cooldown[size_t(slot)] <= 0; };  // skills are gated by cooldown only
+    // Skills are gated by cooldown and charges only. Bots pace charge skills: they spend one and wait for it to come
+    // back, keeping the rest as a reserve (`urgent` spends it), so a short lockout does not turn a kit into a spam loop.
+    auto urgent = [&](int slot) { return skillReady(a, slot); };
+    auto ready = [&](int slot) {
+        const SkillDef& sk = cd.skills[size_t(slot)];
+        return urgent(slot) && (sk.charges <= 1 || skillCharges(a, slot) >= sk.charges);
+    };
 
     // ---- the fight around the leader
     Actor* nearest = nullptr;  // nearest enemy in the fight
@@ -126,7 +132,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         else if (fallen && ready(7)) in.skill = 7, in.target = fallen->id;                    // Riechsalz
         else if (hurt >= 3 && ready(5)) in.skill = 5;                                         // Lazarettglocke
         else if (low && hurt >= 2 && ready(1)) in.skill = 1, in.target = low->id;           // Heilnebel
-        else if (low && k < 0.85f && ready(0)) in.skill = 0, in.target = low->id;           // Heiltinktur
+        else if (low && (k < 0.5f ? urgent(0) : k < 0.85f && ready(0))) in.skill = 0, in.target = low->id;  // Heiltinktur: all vials when it's bad
         else if (dn < 3.5f && ready(6)) in.skill = 6;                                         // Blendlaterne: get off me
         else if (salveFor && ready(4)) in.skill = 4, in.target = salveFor->id;              // Wundsalbe
         else if (focus && fd < cd.skills[3].range && ready(3) && fd > 4.0f) in.skill = 3;  // nothing to heal: acid
@@ -176,7 +182,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
                     hunting += o.target == a.id ? 1 : 0;
                 }
                 if (interruptible(focus) && inReach(5) && ready(5)) in.skill = 5;                         // Prellschuss on a wind-up
-                else if (dn < 3.5f && ready(3)) in.skill = 3;                                              // too close: jump back
+                else if (dn < 3.5f && (dn < 1.8f ? urgent(3) : ready(3))) in.skill = 3;                   // too close: jump back
                 else if (dn < 3.5f && nearest && ready(5)) in.skill = 5, in.target = nearest->id;          // or push it away
                 else if (hunting > 0 && tank && tank->alive() && ready(7)) in.skill = 7;                   // Nebeltopf: leave it to the tank
                 else if (clustered >= 3 && fd < cd.skills[6].range && ready(6)) in.skill = 6;              // Sperrfeuer

@@ -143,7 +143,7 @@ void retrain(Actor& a, ClassId cls) {
     a.look = classLook(cls);
     a.maxHp = classDef(cls).maxHp;
     if (a.alive()) a.hp = std::max(1.0f, a.maxHp * frac);
-    a.cooldown.fill(0);
+    resetSkills(a);
     a.castSkill = -1, a.castLeft = 0, a.castTarget = 0;
     a.dashTime = 0, a.dashSpeed = 0, a.dashSkill = -1, a.dashTarget = 0;
     a.combo = 0, a.queuedAttack = false, a.heavySwing = false;
@@ -180,6 +180,23 @@ bool WorldSim::swapPlayerClass(ClassId cls) {
 float WorldSim::outgoing(const Actor& a) const {
     if (a.faction != Faction::Player) return a.damageMul;
     return classDef(a.cls).damage * a.damageMul * (a.fx.powerTime > 0 ? 1.0f + a.fx.power : 1.0f);
+}
+
+int skillCharges(const Actor& a, int slot) {
+    if (slot < 0 || slot >= SKILL_SLOTS) return 0;
+    const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
+    if (sk.charges <= 1) return a.cooldown[size_t(slot)] > 0 ? 0 : 1;
+    return std::max(0, sk.charges - int(a.spent[size_t(slot)]));
+}
+
+bool skillReady(const Actor& a, int slot) {
+    return slot >= 0 && slot < SKILL_SLOTS && a.cooldown[size_t(slot)] <= 0 && skillCharges(a, slot) > 0;
+}
+
+void resetSkills(Actor& a) {
+    a.cooldown = {};
+    a.spent = {};
+    a.recharge = {};
 }
 
 Actor* WorldSim::skillTarget(Actor& a, const SkillDef& sk, int targetId) {
@@ -255,11 +272,12 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     if (slot < 0 || slot >= SKILL_SLOTS || !a.alive() || a.faction != Faction::Player) return false;
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     const Action act = a.anim.action;
-    if (a.cooldown[size_t(slot)] > 0 || a.castSkill >= 0 || a.dashTime > 0) return false;
+    if (!skillReady(a, slot) || a.castSkill >= 0 || a.dashTime > 0) return false;
     if (act == Action::Dodge || act == Action::Death) return false;
     Actor* t = skillTarget(a, sk, targetId);
     if (!t && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::DeadAlly)) return false;  // nothing to hit / raise: keep the cooldown
     a.cooldown[size_t(slot)] = sk.cooldown;
+    if (sk.charges > 1 && a.spent[size_t(slot)]++ == 0) a.recharge[size_t(slot)] = sk.recharge;  // the first spent charge starts the clock
     a.holstered = false;  // a stowed weapon comes out on the way (fast draw while the skill swings)
     Vec2 at = flat(a.anim.pos) + facing(a) * std::min(sk.range, 8.0f);
     if (t && t != &a && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy)) {
@@ -599,6 +617,11 @@ void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
 
 void WorldSim::tickSkills(Actor& a, float dt) {
     for (float& c : a.cooldown) c = std::max(0.0f, c - dt);
+    for (size_t k = 0; k < a.spent.size(); ++k) {  // charges come back one at a time, each after the skill's recharge
+        if (a.spent[k] == 0 || (a.recharge[k] -= dt) > 0) continue;
+        const float per = classDef(a.cls).skills[k].recharge;
+        a.recharge[k] = --a.spent[k] > 0 ? a.recharge[k] + per : 0.0f;
+    }
     SkillEffects& f = a.fx;
     f.guardTime = std::max(0.0f, f.guardTime - dt);
     f.powerTime = std::max(0.0f, f.powerTime - dt);

@@ -9,6 +9,18 @@ Design document for the playable classes. Read with the concept art
 
 - **No resource.** The cooldown is the only gate. Fillers are short (under 10 s), control and burst
   are 12-30 s, the big party cooldowns (group mitigation, revive) are 40-60 s, so they are decisions.
+- **Charges.** Eight skills store 2-3 uses (`SkillDef::charges`). Each spent charge regrows on its own
+  timer (`recharge`, one at a time, independent of the cooldown); `cooldown` is then only a short lockout
+  (0.8-2 s) between two uses. Charges go to the skills whose fantasy is "a pouch of" something or a
+  burst of mobility: Kolbenramme and Schleppanker (2 / 12 s and 16 s), Heiltinktur (3 vials / 3 s),
+  Wundsalbe (2 / 8 s), Hakensprung (2 / 10 s), Beilwurf (2 / 9 s), Druckgranate (2 / 16 s), Rueckstoss
+  (2 / 9 s). They allow a double gap-close or a quick re-position, but sustained use is paced by the
+  recharge, which matches the old cooldown. Rules (tested): 1-3 charges, recharge longer than the
+  lockout and at most 60 s. Bots spend one charge and wait for it to regrow; they burn the reserve only
+  in an emergency (Heiltinktur under 50 %, Rueckstoss with an enemy under 1.8 m).
+- **Icons.** Every skill has a procedural icon (`game/content/skill_icons.*`, 2D signed distances,
+  class-coloured ground, brass frame for 1-4 and copper for 5-8). `build-check/mm_icons --out x.png --flat`
+  writes the atlas for review.
 - **Fluid combat.** Everything is instant or cast on the move. A cast is never longer than 0.5 s;
   only two skills root the caster (the sniper shot and the revive), and both are short.
 - **Smart targets.** Nobody clicks frames: enemy skills take the soft target in the aim direction,

@@ -223,11 +223,11 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     CHECK_EQ(f.sim->player().look, game::classLook(ClassId::Schuetze));
 }
 
-// ---- HUD icons (game/ui/skill_icons.*)
-#include "game/ui/skill_icons.hpp"
+// ---- HUD glyphs (game/ui/hud_icons.*)
+#include "game/ui/hud_icons.hpp"
 
 TEST("HUD-Symbole: jedes Symbol sichtbar, keins fuellt die Zelle, alle verschieden, deterministisch") {
-    const game::IconAtlas a = game::bakeHudIcons(48);
+    const game::HudIconAtlas a = game::bakeHudIcons(48);
     CHECK_EQ(a.width, 48 * game::HUD_ICONS);
     CHECK_EQ(a.rgba.size(), size_t(a.width) * size_t(a.height) * 4);
     std::vector<std::vector<uint8_t>> alpha(game::HUD_ICONS);
@@ -250,5 +250,4 @@ TEST("HUD-Symbole: jedes Symbol sichtbar, keins fuellt die Zelle, alle verschied
             CHECK(diff > a.cell * a.cell / 20);
         }
     CHECK(game::bakeHudIcons(48).rgba == a.rgba);
-    CHECK(game::iconFor(game::SkillEffect::Heal) == game::HudIcon::Heal);
 }

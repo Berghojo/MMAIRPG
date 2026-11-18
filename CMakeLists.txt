@@ -87,6 +87,7 @@ add_library(mm_game_logic STATIC
   game/content/buildings.cpp
   game/sim/anim_layers.cpp
   game/content/minimap_map.cpp
+  game/content/skill_icons.cpp
   game/sim/character.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
@@ -101,7 +102,7 @@ add_library(mm_game_logic STATIC
   game/sim/bots.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp
-  game/ui/skill_icons.cpp
+  game/ui/hud_icons.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -111,6 +112,9 @@ target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 add_executable(mm_charview tools/charview/main.cpp)
 target_link_libraries(mm_charview PRIVATE mm_game_logic)
 target_compile_options(mm_charview PRIVATE ${MM_WARNINGS})
+add_executable(mm_icons tools/iconview/main.cpp)
+target_link_libraries(mm_icons PRIVATE mm_game_logic)
+target_compile_options(mm_icons PRIVATE ${MM_WARNINGS})
 
 # Headless stuck diagnostic: townsfolk and hostiles for a few simulated minutes (no GPU)
 add_executable(mm_stuckprobe tools/stuckprobe/main.cpp)

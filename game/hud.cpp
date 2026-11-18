@@ -78,7 +78,7 @@ void Game::showUi(const std::string& which) {
     if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c);
 }
 
-hud::Kit Game::hudKit() const { return hud::Kit{*batch_, *font_, *icons_, iconAtlas_, hudScale() / 2}; }
+hud::Kit Game::hudKit() const { return hud::Kit{*batch_, *font_, *hudIcons_, hudIconAtlas_, hudScale() / 2}; }
 
 float Game::hpTrail(int id, float k) {
     for (hud::Trail& t : trails_)
@@ -108,6 +108,7 @@ void Game::drawHud(int w, int h) {
     const float u = K.u;
 
     if (hudVisible_) {
+        ensureSkillIcons(hudScale());  // skill bar and group panel
         drawTargetHud(K, w, h);
         drawInstanceHud(K, w, h);
         drawPartyHud(K, w, h);
@@ -191,40 +192,86 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     eb.radius = 2, eb.segments = int(std::lround(p.maxEnergy / DODGE_ENERGY));
     K.bar(x0 + total * 0.2f, energyY, total * 0.6f, 7 * u, p.energy / p.maxEnergy, eb);
 
-    // one action slot: icon, key cap, cooldown sweep + seconds, ready flash, refused flash
-    auto drawSlot = [&](float x, float sz, HudIcon icon, uint32_t tint, float cd, float cdMax, const char* key, float denied, float flash,
-                        int count) {
+    // one action slot: icon, key cap, wait sweep + seconds, stored charges + recharge line, ready / refused glows
+    struct Slot {
+        HudIcon glyph = HudIcon::Attack;  // used when `painted` is false
+        uint32_t tint = hud::TEXT;
+        bool painted = false;  // a class skill: its painted icon (game/content/skill_icons.*)
+        std::array<float, 4> uv{};
+        bool ready = true;
+        float wait = 0, span = 0;  // seconds left of what the slot waits for, and its full length
+        int count = -1;            // stored charges / dodges (-1 = none shown)
+        float refill = -1;         // 0..1 progress of the next charge (-1 = none)
+        float denied = 0, flash = 0;
+    };
+    auto drawSlot = [&](float x, float sz, const char* key, const Slot& sl) {
         const float y = slotY + (slot - sz);
         const float r = 9 * u;
-        const bool ready = cd <= 0;
-        if (flash > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::GOLD, std::min(1.0f, flash * 4)), 18 * u, 9);
-        if (denied > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::HOSTILE, std::min(1.0f, denied * 3)), 16 * u, 9);
+        if (sl.flash > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::GOLD, std::min(1.0f, sl.flash * 4)), 18 * u, 9);
+        if (sl.denied > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::HOSTILE, std::min(1.0f, sl.denied * 3)), 16 * u, 9);
         K.b.shape(x, y + 3 * u, sz, sz, ShapeStyle{packColor(0, 0, 0, 160), 0, r + 4 * u, 0, 10 * u});
-        const uint32_t edge = denied > 0 ? hud::HOSTILE : flash > 0 ? hud::GOLD : ready ? packColor(150, 120, 78, 230) : packColor(70, 66, 60, 230);
+        const uint32_t edge = sl.denied > 0 ? hud::HOSTILE : sl.flash > 0 ? hud::GOLD : sl.ready ? packColor(150, 120, 78, 230) : packColor(70, 66, 60, 230);
         K.b.shape(x, y, sz, sz, ShapeStyle{packColor(26, 27, 33, 242), edge, r, std::max(1.0f, 1.5f * u), 1, 0.55f});
-        K.b.shape(x + 3 * u, y + 3 * u, sz - 6 * u, sz - 6 * u, ShapeStyle{hud::withAlpha(tint, ready ? 0.22f : 0.08f), 0, r - 3 * u, 0, 1, 0.25f});
-        K.icon(icon, x + sz / 2, y + sz / 2, sz * 0.64f, ready ? hud::mix(tint, hud::TEXT, 0.5f) : packColor(118, 116, 120));
-        if (!ready && cdMax > 0) {
-            const float frac = std::clamp(cd / cdMax, 0.0f, 1.0f);
-            K.b.shape(x + 2 * u, y + 2 * u, sz - 4 * u, sz - 4 * u, ShapeStyle{packColor(0, 0, 0, 165), 0, r - 2 * u, 0, 1, 1, frac});
-            K.text(fmt(cd >= 1 ? "%.0f" : "%.1f", double(cd)), x + sz / 2, y + sz / 2, K.number(sz / u * 0.36f).at(Align::Center, VAlign::Middle));
+        if (sl.painted) {
+            const float in = 3 * u;
+            K.b.draw(*icons_, double(x + sz / 2), double(y + sz / 2), sz - 2 * in, sz - 2 * in, UvRect{sl.uv[0], sl.uv[1], sl.uv[2], sl.uv[3]},
+                     sl.ready ? 0xffffffffu : packColor(118, 118, 132));
+        } else {
+            K.b.shape(x + 3 * u, y + 3 * u, sz - 6 * u, sz - 6 * u, ShapeStyle{hud::withAlpha(sl.tint, sl.ready ? 0.22f : 0.08f), 0, r - 3 * u, 0, 1, 0.25f});
+            K.icon(sl.glyph, x + sz / 2, y + sz / 2, sz * 0.64f, sl.ready ? hud::mix(sl.tint, hud::TEXT, 0.5f) : packColor(118, 116, 120));
         }
-        if (count >= 0)
-            K.text(fmt("%d", count), x + sz - 5 * u, y + sz - 5 * u, K.number(13, canDodge ? hud::TEXT : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
+        if (sl.wait > 0 && sl.span > 0) {  // the sweep: a dark wedge that turns away as the wait runs out
+            const float frac = std::clamp(sl.wait / sl.span, 0.0f, 1.0f);
+            K.b.shape(x + 2 * u, y + 2 * u, sz - 4 * u, sz - 4 * u, ShapeStyle{packColor(0, 0, 0, 165), 0, r - 2 * u, 0, 1, 1, frac});
+            if (sl.count <= 0 || sl.wait >= 0.3f)  // a charge skill's brief lockout between uses stays quiet
+                K.text(fmt(sl.wait >= 1 ? "%.0f" : "%.1f", double(sl.wait)), x + sz / 2, y + sz / 2, K.number(sz / u * 0.36f).at(Align::Center, VAlign::Middle));
+        }
+        if (sl.refill >= 0) {  // regrowth of the next charge along the bottom edge
+            K.b.shape(x + 6 * u, y + sz - 6 * u, sz - 12 * u, 3 * u, ShapeStyle{packColor(0, 0, 0, 200), 0, 1.5f * u});
+            K.b.shape(x + 6 * u, y + sz - 6 * u, (sz - 12 * u) * sl.refill, 3 * u, ShapeStyle{packColor(120, 200, 255), 0, 1.5f * u});
+        }
+        if (sl.count >= 0)
+            K.text(fmt("%d", sl.count), x + sz - 5 * u, y + sz - (sl.refill >= 0 ? 9 : 5) * u,
+                   K.number(14, sl.count > 0 ? hud::GOLD : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
         K.keycap(key, x - 5 * u, y - 7 * u, 18 * u);
     };
-    const uint32_t tint = hud::roleColor(int(pc.role));
     float x = x0;
-    drawSlot(x, small, HudIcon::Attack, packColor(220, 214, 200), 0, 0, "LMB", 0, 0, -1);
+    Slot attack;
+    attack.glyph = HudIcon::Attack, attack.tint = packColor(220, 214, 200);
+    drawSlot(x, small, "LMB", attack);
     x += small + side;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
-        const SkillDef& sk = pc.skills[size_t(s)];
+        const size_t i = size_t(s);
+        const SkillDef& sk = pc.skills[i];
+        Slot sl;
+        sl.painted = true, sl.uv = iconAtlas_.uv(skillIconIndex(p.cls, s));
+        sl.ready = skillReady(p, s);
+        const int charges = skillCharges(p, s);
+        // what the slot waits for: the next charge (all spent) or the cooldown / lockout
+        sl.wait = p.cooldown[i], sl.span = sk.cooldown;
+        if (sk.charges > 1 && charges == 0 && p.recharge[i] > sl.wait) sl.wait = p.recharge[i], sl.span = sk.recharge;
+        if (sk.charges > 1) {
+            sl.count = charges;
+            if (p.spent[i] > 0) sl.refill = 1 - std::clamp(p.recharge[i] / std::max(0.01f, sk.recharge), 0.0f, 1.0f);
+        }
+        sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
         char key[2] = {char('1' + s), 0};
-        drawSlot(x, slot, iconFor(sk.effect), tint, p.cooldown[size_t(s)], sk.cooldown, key, skillDenied_[size_t(s)], skillReadyFlash_[size_t(s)], -1);
+        drawSlot(x, slot, key, sl);
         x += slot + gap + (s == SKILL_SLOTS / 2 - 1 ? groupGap : 0.0f);
     }
     x += side - gap;
-    drawSlot(x, small, HudIcon::Dodge, hud::ENERGY, 0, 0, "V", dodgeDenied_, 0, int(p.energy / DODGE_ENERGY));
+    Slot dodge;
+    dodge.glyph = HudIcon::Dodge, dodge.tint = hud::ENERGY, dodge.ready = canDodge;
+    dodge.count = int(p.energy / DODGE_ENERGY), dodge.denied = dodgeDenied_;
+    drawSlot(x, small, "V", dodge);
+}
+
+void Game::ensureSkillIcons(float s) {
+    if (icons_ && iconScale_ == int(s * 4)) return;  // only on the first frame and after a HUD scale change
+    iconAtlas_ = buildSkillIcons(std::clamp(int(std::lround(30 * s)), 32, 192));
+    icons_ = std::make_unique<Texture>(iconAtlas_.width(), iconAtlas_.height(), TexFormat::RGBA8, TexFilter::Linear, iconAtlas_.rgba.data());
+    iconAtlas_.rgba = {};
+    iconScale_ = int(s * 4);
 }
 
 // ---- world-space overlays: enemy nameplates, the focus target frame (top), floating combat text
@@ -432,7 +479,7 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     const float pw = std::min(640 * u, float(w) * 0.9f), pad = 22 * u;
     const float rowH = 32 * u, kitH = 36 * u;
     const float ph = pad + 50 * u + PARTY_SIZE * rowH + 24 * u + SKILL_SLOTS * kitH + 50 * u;
-    const float px = float(w) / 2 - pw / 2, py = std::max(20 * u, float(h) * 0.5f - ph / 2);
+    const float px = float(w) / 2 - pw / 2, py = std::max(16 * u, std::min(float(h) * 0.5f - ph / 2, float(h) - 178 * u - ph));  // above the skill bar
     K.panel(px, py, pw, ph, hud::GOLD);
     K.text(fmt("Gruppe %d / %d", party.members(), PARTY_SIZE), px + pad, py + pad, K.title(22, hud::GOLD));
     if (sim_->run().active)
@@ -462,10 +509,11 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
         const SkillDef& sk = pc.skills[size_t(k)];
         const float ic = 28 * u;
-        K.b.shape(px + pad, yy, ic, ic, ShapeStyle{packColor(26, 27, 33, 240), packColor(150, 120, 78, 200), 6 * u, std::max(1.0f, u)});
-        K.icon(iconFor(sk.effect), px + pad + ic / 2, yy + ic / 2, ic * 0.66f, hud::mix(hud::roleColor(int(pc.role)), hud::TEXT, 0.5f));
+        const std::array<float, 4> iuv = iconAtlas_.uv(skillIconIndex(p.cls, k));
+        K.b.draw(*icons_, double(px + pad + ic / 2), double(yy + ic / 2), ic, ic, UvRect{iuv[0], iuv[1], iuv[2], iuv[3]});
         K.text(fmt("%d  %s", k + 1, sk.name), px + pad + ic + 12 * u, yy + 1 * u, K.label(13, hud::TEXT));
-        K.text(fmt("%g s", double(sk.cooldown)), px + pw - pad, yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
+        K.text(sk.charges > 1 ? fmt("%d Ladungen \xC2\xB7 je %g s", sk.charges, double(sk.recharge)) : fmt("%g s", double(sk.cooldown)), px + pw - pad,
+               yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
         K.text(sk.hint, px + pad + ic + 12 * u, yy + 17 * u, K.font.fit(sk.hint, K.body(13, hud::DIM), pw - 2 * pad - ic - 12 * u, 9 * u));
         yy += kitH;
     }
