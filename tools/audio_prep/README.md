@@ -4,7 +4,7 @@ Skripte, mit denen die CC0-Aufnahmen in `assets/audio` geschnitten, gepegelt und
 (Stand feat/audio-recordings). Nur Standardbibliothek + System-libsndfile (ctypes); immer mit `python3 -I`
 ausfuehren, Downloads in einem eigenen Verzeichnis ausserhalb des Repos halten.
 
-- `recipe.py <out.json>` - schreibt das Rezept (Quelldatei(en), Schnitt, Tonhoehe, Schichten, Zielpegel je Datei)
+- `recipe.json` - das verwendete Rezept; `recipe.py <out.json>` erzeugt es neu (Quelldatei(en), Schnitt, Tonhoehe, Schichten, Zielpegel)
 - `aud.py build <recipe.json> <quellordner> <assets/audio>` - dekodiert, schneidet Stille, mischt Schichten,
   pegelt auf den Spitzenwert der Synthese des jeweiligen Klangs, schreibt mono 48 kHz 16 bit
 - `lic.py <recipe.json>` - erzeugt die Tabellenzeilen fuer `assets/audio/LICENSES.md`

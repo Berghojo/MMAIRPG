@@ -1,0 +1,1055 @@
+{
+ "hit_flesh_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPunch_heavy_000.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.45,
+  "fade": 0.08
+ },
+ "hit_metal_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactMetal_heavy_000.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.05
+ },
+ "hit_automaton_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_heavy_000.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPunch_medium_000.ogg",
+    "gain_db": -8
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.55,
+  "fade": 0.1
+ },
+ "step_cobble_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_000.ogg"
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.2,
+  "fade": 0.03
+ },
+ "step_grass_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_grass_000.ogg"
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.3,
+  "fade": 0.08
+ },
+ "step_grate_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_000.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_002.ogg",
+    "gain_db": -7
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.35,
+  "fade": 0.12
+ },
+ "step_automaton_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_001.ogg",
+    "pitch": 0.75
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_000.ogg",
+    "pitch": 0.7,
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -4.436974992327127,
+  "maxlen": 0.4,
+  "fade": 0.12
+ },
+ "hit_flesh_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPunch_heavy_001.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.45,
+  "fade": 0.08
+ },
+ "hit_metal_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactMetal_heavy_001.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.05
+ },
+ "hit_automaton_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_heavy_001.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPunch_medium_001.ogg",
+    "gain_db": -8
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.55,
+  "fade": 0.1
+ },
+ "step_cobble_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_001.ogg"
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.2,
+  "fade": 0.03
+ },
+ "step_grass_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_grass_001.ogg"
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.3,
+  "fade": 0.08
+ },
+ "step_grate_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_001.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_003.ogg",
+    "gain_db": -7
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.35,
+  "fade": 0.12
+ },
+ "step_automaton_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_002.ogg",
+    "pitch": 0.75
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_001.ogg",
+    "pitch": 0.7,
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -4.436974992327127,
+  "maxlen": 0.4,
+  "fade": 0.12
+ },
+ "hit_flesh_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPunch_heavy_002.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.45,
+  "fade": 0.08
+ },
+ "hit_metal_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactMetal_heavy_002.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.05
+ },
+ "hit_automaton_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_heavy_002.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPunch_medium_002.ogg",
+    "gain_db": -8
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.55,
+  "fade": 0.1
+ },
+ "step_cobble_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_002.ogg"
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.2,
+  "fade": 0.03
+ },
+ "step_grass_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_grass_002.ogg"
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.3,
+  "fade": 0.08
+ },
+ "step_grate_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_002.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_004.ogg",
+    "gain_db": -7
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.35,
+  "fade": 0.12
+ },
+ "step_automaton_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_003.ogg",
+    "pitch": 0.75
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_002.ogg",
+    "pitch": 0.7,
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -4.436974992327127,
+  "maxlen": 0.4,
+  "fade": 0.12
+ },
+ "hit_flesh_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPunch_heavy_003.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.45,
+  "fade": 0.08
+ },
+ "hit_metal_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactMetal_heavy_003.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.05
+ },
+ "hit_automaton_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_heavy_003.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPunch_medium_003.ogg",
+    "gain_db": -8
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.55,
+  "fade": 0.1
+ },
+ "step_cobble_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_003.ogg"
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.2,
+  "fade": 0.03
+ },
+ "step_grass_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_grass_003.ogg"
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.3,
+  "fade": 0.08
+ },
+ "step_grate_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_003.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_000.ogg",
+    "gain_db": -7
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.35,
+  "fade": 0.12
+ },
+ "step_automaton_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_004.ogg",
+    "pitch": 0.75
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_003.ogg",
+    "pitch": 0.7,
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -4.436974992327127,
+  "maxlen": 0.4,
+  "fade": 0.12
+ },
+ "hit_flesh_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPunch_heavy_004.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.45,
+  "fade": 0.08
+ },
+ "hit_metal_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactMetal_heavy_004.ogg"
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.05
+ },
+ "hit_automaton_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_heavy_004.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPunch_medium_004.ogg",
+    "gain_db": -8
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.55,
+  "fade": 0.1
+ },
+ "step_cobble_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_004.ogg"
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.2,
+  "fade": 0.03
+ },
+ "step_grass_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_grass_004.ogg"
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.3,
+  "fade": 0.08
+ },
+ "step_grate_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_004.ogg"
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_001.ogg",
+    "gain_db": -7
+   }
+  ],
+  "peak_db": -6.020599913279624,
+  "maxlen": 0.35,
+  "fade": 0.12
+ },
+ "step_automaton_4": {
+  "layers": [
+   {
+    "src": "impact-sounds/footstep_concrete_000.ogg",
+    "pitch": 0.75
+   },
+   {
+    "src": "impact-sounds/impactPlate_light_004.ogg",
+    "pitch": 0.7,
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -4.436974992327127,
+  "maxlen": 0.4,
+  "fade": 0.12
+ },
+ "swing1_0": {
+  "layers": [
+   {
+    "src": "swishes/swish-10.wav",
+    "pitch": 0.9
+   }
+  ],
+  "peak_db": -5.192746210115122
+ },
+ "swing1_1": {
+  "layers": [
+   {
+    "src": "swishes/swish-11.wav",
+    "pitch": 0.9
+   }
+  ],
+  "peak_db": -5.192746210115122
+ },
+ "swing1_2": {
+  "layers": [
+   {
+    "src": "swishes/swish-12.wav",
+    "pitch": 0.9
+   }
+  ],
+  "peak_db": -5.192746210115122
+ },
+ "swing2_0": {
+  "layers": [
+   {
+    "src": "swishes/swish-1.wav",
+    "pitch": 0.82
+   }
+  ],
+  "peak_db": -4.013189010928365
+ },
+ "swing2_1": {
+  "layers": [
+   {
+    "src": "swishes/swish-6.wav",
+    "pitch": 0.82
+   }
+  ],
+  "peak_db": -4.013189010928365
+ },
+ "swing2_2": {
+  "layers": [
+   {
+    "src": "swishes/swish-9.wav",
+    "pitch": 0.82
+   }
+  ],
+  "peak_db": -4.013189010928365
+ },
+ "swing3_0": {
+  "layers": [
+   {
+    "src": "swishes/swish-3.wav",
+    "pitch": 0.75
+   }
+  ],
+  "peak_db": -2.9748330256184947
+ },
+ "swing3_1": {
+  "layers": [
+   {
+    "src": "swishes/swish-7.wav",
+    "pitch": 0.75
+   }
+  ],
+  "peak_db": -2.9748330256184947
+ },
+ "swing3_2": {
+  "layers": [
+   {
+    "src": "swishes/swish-8.wav",
+    "pitch": 0.75
+   }
+  ],
+  "peak_db": -2.9748330256184947
+ },
+ "swing_sabre_0": {
+  "layers": [
+   {
+    "src": "swishes/swish-13.wav",
+    "pitch": 0.95
+   }
+  ],
+  "peak_db": -6.020599913279624
+ },
+ "swing_sabre_1": {
+  "layers": [
+   {
+    "src": "swishes/swish-5.wav",
+    "pitch": 0.95
+   }
+  ],
+  "peak_db": -6.020599913279624
+ },
+ "swing_sabre_2": {
+  "layers": [
+   {
+    "src": "swishes/swish-2.wav",
+    "pitch": 0.95
+   }
+  ],
+  "peak_db": -6.020599913279624
+ },
+ "swing_sabre_3": {
+  "layers": [
+   {
+    "src": "swishes/swish-4.wav",
+    "pitch": 0.95
+   }
+  ],
+  "peak_db": -6.020599913279624
+ },
+ "swing_staff_0": {
+  "layers": [
+   {
+    "src": "melee/melee_sound.wav",
+    "pitch": 0.88
+   }
+  ],
+  "peak_db": -5.192746210115122,
+  "trim_db": -24,
+  "maxlen": 0.3,
+  "fade": 0.12
+ },
+ "swing_staff_1": {
+  "layers": [
+   {
+    "src": "melee/melee_sound.wav",
+    "pitch": 0.96
+   }
+  ],
+  "peak_db": -5.192746210115122,
+  "trim_db": -24,
+  "maxlen": 0.3,
+  "fade": 0.12
+ },
+ "swing_staff_2": {
+  "layers": [
+   {
+    "src": "melee/melee_sound.wav",
+    "pitch": 1.04
+   }
+  ],
+  "peak_db": -5.192746210115122,
+  "trim_db": -24,
+  "maxlen": 0.3,
+  "fade": 0.12
+ },
+ "swing_staff_3": {
+  "layers": [
+   {
+    "src": "melee/melee_sound.wav",
+    "pitch": 0.92
+   }
+  ],
+  "peak_db": -5.192746210115122,
+  "trim_db": -24,
+  "maxlen": 0.3,
+  "fade": 0.12
+ },
+ "swing_cleaver_0": {
+  "layers": [
+   {
+    "src": "swishes/swish-3.wav",
+    "pitch": 0.68
+   }
+  ],
+  "peak_db": -4.436974992327127
+ },
+ "swing_cleaver_1": {
+  "layers": [
+   {
+    "src": "swishes/swish-7.wav",
+    "pitch": 0.65
+   }
+  ],
+  "peak_db": -4.436974992327127
+ },
+ "swing_cleaver_2": {
+  "layers": [
+   {
+    "src": "swishes/swish-8.wav",
+    "pitch": 0.7
+   }
+  ],
+  "peak_db": -4.436974992327127
+ },
+ "swing_cleaver_3": {
+  "layers": [
+   {
+    "src": "swishes/swish-9.wav",
+    "pitch": 0.66
+   }
+  ],
+  "peak_db": -4.436974992327127
+ },
+ "shield_bash_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_medium_000.ogg"
+   },
+   {
+    "src": "impact-sounds/impactSoft_heavy_001.ogg",
+    "gain_db": -3
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.12
+ },
+ "shield_bash_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_medium_001.ogg"
+   },
+   {
+    "src": "impact-sounds/impactSoft_heavy_002.ogg",
+    "gain_db": -3
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.12
+ },
+ "shield_bash_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_medium_002.ogg"
+   },
+   {
+    "src": "impact-sounds/impactSoft_heavy_003.ogg",
+    "gain_db": -3
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.12
+ },
+ "shield_bash_3": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactPlate_medium_003.ogg"
+   },
+   {
+    "src": "impact-sounds/impactSoft_heavy_004.ogg",
+    "gain_db": -3
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.5,
+  "fade": 0.12
+ },
+ "land_0": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactSoft_heavy_000.ogg"
+   },
+   {
+    "src": "impact-sounds/footstep_concrete_002.ogg",
+    "gain_db": -6
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.4,
+  "fade": 0.1
+ },
+ "dodge_0": {
+  "layers": [
+   {
+    "src": "swishes/swish-4.wav",
+    "pitch": 0.8
+   },
+   {
+    "src": "rpg-audio/cloth1.ogg",
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -3.741732867142888,
+  "maxlen": 0.3,
+  "fade": 0.1
+ },
+ "land_1": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactSoft_heavy_001.ogg"
+   },
+   {
+    "src": "impact-sounds/footstep_concrete_003.ogg",
+    "gain_db": -6
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.4,
+  "fade": 0.1
+ },
+ "dodge_1": {
+  "layers": [
+   {
+    "src": "swishes/swish-4.wav",
+    "pitch": 0.8500000000000001
+   },
+   {
+    "src": "rpg-audio/cloth2.ogg",
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -3.741732867142888,
+  "maxlen": 0.3,
+  "fade": 0.1
+ },
+ "land_2": {
+  "layers": [
+   {
+    "src": "impact-sounds/impactSoft_heavy_002.ogg"
+   },
+   {
+    "src": "impact-sounds/footstep_concrete_004.ogg",
+    "gain_db": -6
+   }
+  ],
+  "peak_db": -0.9151498112135024,
+  "maxlen": 0.4,
+  "fade": 0.1
+ },
+ "dodge_2": {
+  "layers": [
+   {
+    "src": "swishes/swish-4.wav",
+    "pitch": 0.9
+   },
+   {
+    "src": "rpg-audio/cloth3.ogg",
+    "gain_db": -5
+   }
+  ],
+  "peak_db": -3.741732867142888,
+  "maxlen": 0.3,
+  "fade": 0.1
+ },
+ "rifle_shot_0": {
+  "layers": [
+   {
+    "src": "kurtguns/Black_Powder.wav",
+    "start": 0.12,
+    "end": 0.74
+   }
+  ],
+  "peak_db": -1.938200260161128,
+  "highpass": 50.0,
+  "maxlen": 0.6,
+  "fade": 0.2
+ },
+ "rifle_shot_1": {
+  "layers": [
+   {
+    "src": "kurtguns/Black_Powder.wav",
+    "start": 0.82,
+    "end": 1.44
+   }
+  ],
+  "peak_db": -1.938200260161128,
+  "highpass": 50.0,
+  "maxlen": 0.6,
+  "fade": 0.2
+ },
+ "rifle_shot_2": {
+  "layers": [
+   {
+    "src": "kurtguns/Black_Powder.wav",
+    "start": 1.52,
+    "end": 2.14
+   }
+  ],
+  "peak_db": -1.938200260161128,
+  "highpass": 50.0,
+  "maxlen": 0.6,
+  "fade": 0.2
+ },
+ "rifle_shot_3": {
+  "layers": [
+   {
+    "src": "kurtguns/Black_Powder.wav",
+    "start": 2.24,
+    "end": 2.8600000000000003
+   }
+  ],
+  "peak_db": -1.938200260161128,
+  "highpass": 50.0,
+  "maxlen": 0.6,
+  "fade": 0.2
+ },
+ "rifle_shot_4": {
+  "layers": [
+   {
+    "src": "kurtguns/Black_Powder.wav",
+    "start": 2.94,
+    "end": 3.56
+   }
+  ],
+  "peak_db": -1.938200260161128,
+  "highpass": 50.0,
+  "maxlen": 0.6,
+  "fade": 0.2
+ },
+ "grenade_blast_0": {
+  "layers": [
+   {
+    "src": "bangs/cannon_02.ogg"
+   },
+   {
+    "src": "misc/NenadSimic_-_Muffled_Distant_Explosion.wav",
+    "gain_db": -2,
+    "end": 2.2
+   }
+  ],
+  "peak_db": -0.44552789422304506,
+  "maxlen": 2.0,
+  "fade": 0.5
+ },
+ "grenade_blast_1": {
+  "layers": [
+   {
+    "src": "bangs/cannon_01.ogg"
+   },
+   {
+    "src": "misc/NenadSimic_-_Muffled_Distant_Explosion.wav",
+    "pitch": 0.9,
+    "gain_db": -2,
+    "end": 2.2
+   }
+  ],
+  "peak_db": -0.44552789422304506,
+  "maxlen": 2.0,
+  "fade": 0.5
+ },
+ "grenade_blast_2": {
+  "layers": [
+   {
+    "src": "bangs/cannon_04.ogg"
+   },
+   {
+    "src": "misc/NenadSimic_-_Muffled_Distant_Explosion.wav",
+    "pitch": 0.95,
+    "gain_db": -2,
+    "end": 2.2
+   }
+  ],
+  "peak_db": -0.44552789422304506,
+  "maxlen": 2.0,
+  "fade": 0.5
+ },
+ "ui_skill_0": {
+  "layers": [
+   {
+    "src": "ui-audio/switch22.ogg"
+   }
+  ],
+  "peak_db": -9.118639112994488,
+  "maxlen": 0.2
+ },
+ "ui_skill_1": {
+  "layers": [
+   {
+    "src": "ui-audio/switch26.ogg"
+   }
+  ],
+  "peak_db": -9.118639112994488,
+  "maxlen": 0.2
+ },
+ "ui_skill_2": {
+  "layers": [
+   {
+    "src": "ui-audio/switch27.ogg"
+   }
+  ],
+  "peak_db": -9.118639112994488,
+  "maxlen": 0.2
+ },
+ "ui_denied_0": {
+  "layers": [
+   {
+    "src": "ui-audio/switch20.ogg",
+    "pitch": 0.85
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.25
+ },
+ "ui_denied_1": {
+  "layers": [
+   {
+    "src": "ui-audio/switch21.ogg",
+    "pitch": 0.85
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.25
+ },
+ "ui_denied_2": {
+  "layers": [
+   {
+    "src": "ui-audio/switch24.ogg",
+    "pitch": 0.85
+   }
+  ],
+  "peak_db": -7.958800173440752,
+  "maxlen": 0.25
+ },
+ "ui_target_0": {
+  "layers": [
+   {
+    "src": "ui-audio/switch13.ogg"
+   }
+  ],
+  "peak_db": -12.041199826559248
+ },
+ "ui_target_1": {
+  "layers": [
+   {
+    "src": "ui-audio/switch14.ogg"
+   }
+  ],
+  "peak_db": -12.041199826559248
+ },
+ "ui_target_2": {
+  "layers": [
+   {
+    "src": "ui-audio/switch12.ogg"
+   }
+  ],
+  "peak_db": -12.041199826559248
+ },
+ "ui_panel_open_0": {
+  "layers": [
+   {
+    "src": "ui-audio/switch16.ogg",
+    "pitch": 1.05
+   }
+  ],
+  "peak_db": -10.457574905606752,
+  "maxlen": 0.25
+ },
+ "ui_panel_open_1": {
+  "layers": [
+   {
+    "src": "ui-audio/switch31.ogg",
+    "pitch": 1.05
+   }
+  ],
+  "peak_db": -10.457574905606752,
+  "maxlen": 0.25
+ },
+ "ui_panel_open_2": {
+  "layers": [
+   {
+    "src": "ui-audio/switch23.ogg",
+    "pitch": 1.05
+   }
+  ],
+  "peak_db": -10.457574905606752,
+  "maxlen": 0.25
+ },
+ "ui_panel_close_0": {
+  "layers": [
+   {
+    "src": "ui-audio/switch18.ogg",
+    "pitch": 0.92
+   }
+  ],
+  "peak_db": -10.457574905606752,
+  "maxlen": 0.25
+ },
+ "ui_panel_close_1": {
+  "layers": [
+   {
+    "src": "ui-audio/switch32.ogg",
+    "pitch": 0.92
+   }
+  ],
+  "peak_db": -10.457574905606752,
+  "maxlen": 0.25
+ },
+ "ui_panel_close_2": {
+  "layers": [
+   {
+    "src": "ui-audio/switch30.ogg",
+    "pitch": 0.92
+   }
+  ],
+  "peak_db": -10.457574905606752,
+  "maxlen": 0.25
+ },
+ "amb_clank_0": {
+  "layers": [
+   {
+    "src": "rpg-audio/metalPot1.ogg",
+    "pitch": 0.7
+   }
+  ],
+  "peak_db": -3.0980391997148637,
+  "highpass": 60.0,
+  "maxlen": 1.6,
+  "fade": 0.4
+ },
+ "amb_clank_1": {
+  "layers": [
+   {
+    "src": "rpg-audio/metalPot2.ogg",
+    "pitch": 0.75
+   }
+  ],
+  "peak_db": -3.0980391997148637,
+  "highpass": 60.0,
+  "maxlen": 1.6,
+  "fade": 0.4
+ },
+ "amb_clank_2": {
+  "layers": [
+   {
+    "src": "rpg-audio/metalPot3.ogg",
+    "pitch": 0.65
+   }
+  ],
+  "peak_db": -3.0980391997148637,
+  "highpass": 60.0,
+  "maxlen": 1.6,
+  "fade": 0.4
+ }
+}
