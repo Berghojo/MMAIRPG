@@ -58,7 +58,7 @@
   {"name": "schuetze_koerper_w", "showcase": 4, "args": "--nackt", "views": [
    {"view": "front", "yaw": 0, "concept": "schuetze_body_slots.png", "box": [836, 50, 1122, 432], "args": "--armwinkel 78 --beinwinkel 6"},
    {"view": "seite_l", "yaw": 90, "concept": "schuetze_body_slots.png", "box": [1128, 50, 1204, 432], "args": "--armwinkel 6"},
-   {"view": "ruecken", "yaw": 180, "concept": "schuetze_body_slots.png", "box": [1210, 50, 1428, 432], "args": "--armwinkel 70 --beinwinkel 0.5"},
+   {"view": "ruecken", "yaw": 180, "concept": "schuetze_body_slots.png", "box": [1210, 50, 1428, 432], "args": "--armwinkel 80 --beinwinkel 0.5"},
    {"view": "seite_r", "yaw": 270, "concept": "schuetze_body_slots.png", "box": [1426, 50, 1504, 432], "args": "--armwinkel 6"}
   ]}
  ]

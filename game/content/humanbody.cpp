@@ -26,6 +26,37 @@ namespace {
 
 constexpr float DELTA_UNIT = 1.0f / 50000.0f;
 constexpr float MASCULINE_TAPER = 1.0f;
+constexpr float BREAST_FIRMNESS = 1.0f;
+constexpr float BUST_LIFT = 0.02f;
+constexpr Vec3 BUST_LIFT_REACH{0.08f, 0.11f, 0.1f};
+constexpr float BUST_TISSUE_DEPTH = 0.07f;
+constexpr float BUST_RADIUS = 0.08f, BUST_ROUNDING = 0.4f, BUST_ROUND_REACH = 1.8f;
+constexpr float BUST_SHAPED_FROM_CHEST = 0.2f, BUST_FULLY_SHAPED_CHEST = 0.4f;
+
+float bustFront(float dz) { return std::clamp((dz + BUST_TISSUE_DEPTH) / BUST_TISSUE_DEPTH, 0.0f, 1.0f); }
+
+void roundBust(std::vector<Vec3>& p, Vec3 tip, float amount) {
+    const Vec3 centre = tip - Vec3{0, 0, BUST_RADIUS};
+    const float reach = BUST_RADIUS * BUST_ROUND_REACH;
+    for (Vec3& v : p) {
+        const Vec3 d = v - centre;
+        const float dist = length(d);
+        if (dist >= reach || dist < 1e-5f || d.z <= 0) continue;
+        const float r = dist / reach, falloff = (1.0f - r * r) * (1.0f - r * r);
+        const float facing = std::clamp(d.z / dist * 2.0f, 0.0f, 1.0f);
+        v += d * ((BUST_RADIUS / dist - 1.0f) * amount * BUST_ROUNDING * falloff * facing);
+    }
+}
+
+void liftBust(std::vector<Vec3>& p, Vec3 tip, float lift) {
+    for (Vec3& v : p) {
+        const Vec3 d = v - tip;
+        const Vec3 q{d.x / BUST_LIFT_REACH.x, d.y / BUST_LIFT_REACH.y, d.z / BUST_LIFT_REACH.z};
+        const float r2 = dot(q, q);
+        if (r2 >= 1.0f) continue;
+        v.y += lift * (1.0f - r2) * (1.0f - r2) * bustFront(d.z);
+    }
+}
 
 struct Asset {
     struct Mesh {
@@ -397,7 +428,7 @@ HumanBody buildHumanBody(const Appearance& look) {
                     apply("proportions/" + key, k);  // ideal proportions
                 }
     // breasts: cup size from the chest slider, firm
-    const auto cw = levels(0.5f + 0.5f * look.c(SL_CHEST)), fw = levels(0.8f);
+    const auto cw = levels(0.5f + 0.5f * look.c(SL_CHEST)), fw = levels(BREAST_FIRMNESS);
     for (int ag = 0; ag < 2; ++ag)
         for (int c = 0; c < 3; ++c)
             for (int f = 0; f < 3; ++f)
@@ -445,6 +476,15 @@ HumanBody buildHumanBody(const Appearance& look) {
     const float scale = hipBind / std::max(hipY - sole, 0.1f);
     const Vec3 origin{0, sole, root.z};
     for (Vec3& v : p) v = (v - origin) * scale;
+    const float fullBust = fem * std::clamp((look.c(SL_CHEST) - BUST_SHAPED_FROM_CHEST) / (BUST_FULLY_SHAPED_CHEST - BUST_SHAPED_FROM_CHEST), 0.0f, 1.0f);
+    for (const char* side : {"breast.L____tail", "breast.R____tail"})
+        if (const auto it = A.joints.find(side); fullBust > 0 && it != A.joints.end() && !it->second.empty()) {
+            Vec3 tip{};
+            for (uint16_t v : it->second) tip += p[v];
+            tip = tip * (1.0f / float(it->second.size()));
+            roundBust(p, tip, fullBust);
+            liftBust(p, tip, BUST_LIFT * fullBust);
+        }
     auto Jf = [&](const std::string& bone) { return J(bone); };  // after the fit (J reads p)
 
     // ---- bind-pose joint targets and limb segments

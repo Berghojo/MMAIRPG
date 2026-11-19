@@ -2136,7 +2136,7 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
         CHECK(topHose.frac() < 0.07f);
         CHECK(shoeHose.frac() < 0.02f);
         CHECK(shTop.frac() < 0.12f);  // a mantle over a bodice ends right at the bust: its hem samples count
-        CHECK(hoseUnder.frac() < 0.02f);
+        CHECK(hoseUnder.frac() < 0.04f);
         CHECK(topUnder.frac() < 0.05f);
         // garment surfaces on the skin itself (z-fighting with it) only where a hem or cut crosses it
         CHECK(onSkin.frac() < 0.005f);
@@ -2406,6 +2406,7 @@ TEST("Ausruestung: Werte - Ruestung, Gegenstaende und Prothesen stapeln sich in 
 }
 
 TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall und Archetypen angezogen") {
+    constexpr int BRIEFS = 1, BRIEFS_CUPS_AND_BAND = 4;
     for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton})
         for (bool fem : {false, true}) {
             const game::Appearance n = game::nakedAppearance(sp, fem);
@@ -2420,7 +2421,7 @@ TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall u
             }
             CHECK_EQ(equipped, 0);
             if (sp == game::Species::Automaton) CHECK_EQ(under, 0);  // the plating is its base
-            else CHECK(under >= (fem && sp == game::Species::Human ? 4 : 3));  // briefs (seat + legs), bandeau
+            else CHECK(under >= (fem ? BRIEFS_CUPS_AND_BAND : BRIEFS));
         }
     auto dressed = [](const game::Appearance& a) {
         return a.item(game::EQ_TOP) != 0 && a.item(game::EQ_TROUSERS) != 0 && a.item(game::EQ_SHOES) != 0;

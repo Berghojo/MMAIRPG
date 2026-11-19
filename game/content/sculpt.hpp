@@ -245,6 +245,7 @@ public:
      * (MakeHuman bodies: their skin field instead). */
     void wrap(int l, uint32_t regions, float inflate, int side = -1, float extraK = 0);
     void wrapCentre(int l, uint32_t regions, float inflate, float extraK = 0);
+    void wrapJoined(int l, uint32_t centre, uint32_t limb, int side, float inflate);
     /** Samples the current surface of layer `l` (shapes so far) into a loft around the axis `o` + t * `axis`
      * (t over the layer's extent within [t0, t1]), shaped by `style`. `front` = angle 0 direction. */
     const Loft& makeLoft(int l, Vec3 o, Vec3 axis, Vec3 front, float t0, float t1, const LoftStyle& style, int angles = 64);
@@ -292,8 +293,19 @@ public:
     Vec3 headSurface(int onLayer, Vec3 p, Vec3 dir);
     void automatonChassis();
     void prosthetics();
-    /** The plain base layer that is part of the body: briefs (humans, ratfolk), a bandeau on feminine bodies. */
     void underwear();
+    int briefsBase(float offset);
+    void boxerBriefs();
+    void tanga();
+    void bikiniTop();
+    void halterStraps(const std::array<Vec3, 2>& cupTips);
+    void halterNeckBand(float height, float frontZ);
+    /** Bind-pose point of the bust's furthest forward skin on `side`. */
+    Vec3 bustApex(int side);
+    /** cut() with a bind-pose (world) point and normal. */
+    Shape worldCut(int bone, Vec3 point, Vec3 normal, float k = 0) const;
+    /** Cut along the vertical plane through a and b (bind pose), keeping the side of `inside`. */
+    Shape edgeCut(int bone, Vec3 a, Vec3 b, Vec3 inside) const;
     /** Zusatzglied: spine mount plus claw arm, steam tail or manipulator (rigid, weights blended for sway). */
     void extraLimb(int model);
     void mechArmPart(int side, int model, bool fullArm);

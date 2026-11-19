@@ -35,6 +35,7 @@ struct Tri {
     Vec3 p[3], n[3];
     float ao[3], u[3], v[3], beard[3];
     Vec3 col, beardCol;
+    int slot = 0;
 };
 
 struct Canvas {
@@ -181,6 +182,7 @@ int main(int argc, char** argv) {
             a = gamma(a);
             if (slot == game::GLOW) a = {1.0f, 0.7f, 0.3f};
             tr.col = a;
+            tr.slot = slot;
             const Vec3 bc = mats[game::SKIN].browColour;  // squared in the shader
             tr.beardCol = gamma(Vec3{bc.x * bc.x, bc.y * bc.y, bc.z * bc.z} * 0.85f);
             tris.push_back(tr);
@@ -196,7 +198,11 @@ int main(int argc, char** argv) {
         std::ofstream f(obj);
         for (const Tri& t : tris)
             for (int k = 0; k < 3; ++k) f << "v " << t.p[k].x << ' ' << t.p[k].y << ' ' << t.p[k].z << '\n';
-        for (size_t i = 0; i < tris.size(); ++i) f << "f " << i * 3 + 1 << ' ' << i * 3 + 2 << ' ' << i * 3 + 3 << '\n';
+        int group = -1;
+        for (size_t i = 0; i < tris.size(); ++i) {
+            if (tris[i].slot != group) group = tris[i].slot, f << "g " << SLOT[std::clamp(group, 0, game::SLOT_COUNT - 1)] << '\n';
+            f << "f " << i * 3 + 1 << ' ' << i * 3 + 2 << ' ' << i * 3 + 3 << '\n';
+        }
     }
     if (out.empty()) return 0;
 

@@ -394,6 +394,20 @@ void unwrapHairSeam(MeshData& md) {
     }
 }
 
+constexpr float SKIN_TIGHT_MAX_ERR = sculpt::UNDERWEAR_OFFSET * 0.4f;
+
+float simplifyError(const Layer& L, int lod) {
+    static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
+    static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
+    if (L.slot == HAIR) return HAIR_MAX_ERR[lod];
+    const float hardSurfaceTolerance = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
+    const bool glowFaceOverBezel = L.slot == GLOW;
+    const int detail = glowFaceOverBezel ? 0 : lod;
+    const float error = std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hardSurfaceTolerance;
+    const bool skinTight = L.equip == sculpt::LAYER_UNDERWEAR && lod == 0;
+    return skinTight ? std::min(error, SKIN_TIGHT_MAX_ERR) : error;
+}
+
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     const std::vector<Layer>& layers = S.layers;
     const Layer& L = layers[li];
@@ -408,13 +422,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     std::vector<Vec3> pos = iso.positions;
     std::vector<uint32_t> idx = iso.indices;
     for (int lod = 0; lod < lods; ++lod) {
-        // LOD 0 keeps ~1 mm of detail (less on the face), LOD 1 is for mid distance, LOD 2 for crowds far away;
-        // smooth hard-surface plates tolerate more
-        static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
-        const float hard = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
-        const int detail = L.slot == GLOW ? 0 : lod;  // glowing gauge faces sit a hair over their bezels: keep them exact
-        static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
-        simplifyMesh(pos, idx, L.slot == HAIR ? HAIR_MAX_ERR[lod] : std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hard);
+        simplifyMesh(pos, idx, simplifyError(L, lod));
         const float h = L.cell * 0.25f;
         auto grad = [&](Vec3 p) {
             return Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),
@@ -548,8 +556,8 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
             p.species = Species::Human;
             sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
-            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.65f), sl(SL_LIP_UPPER, 0.55f);
-            sl(SL_CHEST, 1.0f), sl(SL_LEGS, 0.55f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f);
+            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.85f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_CHEST, 0.7f), sl(SL_LEGS, 0.85f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f), sl(SL_SHOULDERS, 0.35f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});

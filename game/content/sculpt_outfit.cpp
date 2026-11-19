@@ -23,6 +23,11 @@ namespace {
 
 Vec3 V(float v) { return {v, v, v}; }
 /** Cloth thickness of an open long coat (tunic `hollow`): openings show the clothes and legs under it. */
+constexpr Vec3 PONYTAIL_TIE{0, 0.175f, -0.105f};
+constexpr float PONYTAIL_FULL_RADIUS = 0.022f;
+constexpr float PONYTAIL_TIP_RADIUS = 0.006f;
+constexpr float PONYTAIL_NAPE_BELOW_NECK = 0.02f;
+constexpr float PONYTAIL_TIP_BELOW_NECK = 0.16f;
 constexpr float COAT_SHELL = 0.016f;
 constexpr float DUSTER_BELT_HALF_WIDTH = 0.032f;
 constexpr float DUSTER_BELT_HEIGHT = 0.06f;
@@ -1184,16 +1189,39 @@ struct Outfit {
         }
         S.add(l, S.cut(r.head, {0, 0.142f, 0.06f}, {0, -0.3f, 1}, 0.01f));
     }
+    Vec3 overUpperBack(float heightBelowNeck, float standOff) {
+        const Vec3 neck = S.P(r.neck, {0, 0, 0});
+        const Vec3 world{0, neck.y - heightBelowNeck, 0};
+        const Vec3 onBack{0, world.y, S.outerZ(world, -1) - standOff};
+        return onBack - S.P(r.chest, {0, 0, 0});
+    }
     void ponytail(int slot) {
         lockedCap(slot, CROWN, SLICKED_LOCKS, 0.002f, 0.165f, 0.05f);
-        const Vec3 tie{0, 0.13f, -0.11f};
         const int l = S.layer(slot, 0.006f);
-        S.add(l, S.ell(r.head, tie, {0.024f, 0.022f, 0.022f}, 0.008f)).rigid(r.head);
-        for (float sx : {-1.0f, 0.0f, 1.0f})
-            S.add(l, S.cone(r.head, tie + Vec3{sx * 0.008f, -0.01f, -0.012f}, r.chest, {sx * 0.012f, 0.06f - 0.02f * std::abs(sx), -0.17f}, 0.017f, 0.006f, 0.01f))
-                .noisy(0.002f, 50, seed + 40 + uint32_t(sx + 1));
+        S.add(l, S.ell(r.head, PONYTAIL_TIE, {0.026f, 0.024f, 0.024f}, 0.008f)).rigid(r.head);
+        const Vec3 crest = PONYTAIL_TIE + Vec3{0, -0.07f, -0.035f};
+        const Vec3 nape = overUpperBack(PONYTAIL_NAPE_BELOW_NECK, PONYTAIL_FULL_RADIUS);
+        const Vec3 tip = overUpperBack(PONYTAIL_TIP_BELOW_NECK, PONYTAIL_TIP_RADIUS * 2.0f);
+        for (float sx : {-1.0f, 0.0f, 1.0f}) {
+            const Vec3 spread{sx * 0.009f, 0, 0};
+            const uint32_t lockSeed = seed + 40 + uint32_t(sx + 1);
+            S.add(l, S.cone(r.head, PONYTAIL_TIE + Vec3{0, -0.006f, -0.014f}, r.head, crest + spread, 0.017f, 0.022f, 0.012f)).noisy(0.002f, 50, lockSeed).rigid(r.head);
+            S.add(l, S.cone(r.head, crest + spread, r.chest, nape + spread, 0.022f, 0.018f, 0.012f)).noisy(0.002f, 50, lockSeed);
+            S.add(l, S.cone(r.chest, nape + spread, r.chest, tip + spread * 0.5f, 0.018f, PONYTAIL_TIP_RADIUS, 0.01f)).noisy(0.002f, 50, lockSeed);
+        }
         const int band = S.layer(LEATHER, 0.003f);
-        S.add(band, S.ell(r.head, tie + Vec3{0, -0.004f, -0.012f}, {0.017f, 0.01f, 0.012f}, 0.002f)).rigid(r.head);
+        S.add(band, S.ell(r.head, PONYTAIL_TIE + Vec3{0, -0.005f, -0.016f}, {0.019f, 0.011f, 0.013f}, 0.002f)).rigid(r.head);
+        faceFramingStrands(l);
+    }
+    void faceFramingStrands(int l) {
+        for (float sx : {-1.0f, 1.0f}) {
+            const uint32_t strandSeed = seed + 47 + uint32_t(sx + 1);
+            for (float forward : {0.0f, 0.016f}) {
+                const Vec3 root{sx * (0.06f - forward), 0.17f, 0.05f + forward}, cheek{sx * 0.078f, 0.095f, 0.04f + forward}, end{sx * 0.074f, 0.035f, 0.03f + forward};
+                S.add(l, S.cone(r.head, root, r.head, cheek, 0.012f, 0.01f, 0.008f)).noisy(0.0015f, 60, strandSeed).rigid(r.head);
+                S.add(l, S.cone(r.head, cheek, r.head, end, 0.01f, 0.004f, 0.008f)).noisy(0.0015f, 60, strandSeed).rigid(r.head);
+            }
+        }
     }
     void undercut(int slot) {
         shavedScalp(slot, 0.17f, 0.06f);
