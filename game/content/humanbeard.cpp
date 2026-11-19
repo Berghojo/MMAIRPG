@@ -92,7 +92,8 @@ MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int hea
     const HeadLocal headLocal(hb, headBone);
     mm::Rng rng(seed ^ 0xbea7du);
     const MeshData& body = hb.body;
-    constexpr float CARDS_PER_M2 = 1.0f / 2.5e-5f;  // one card per 0.25 cm^2 of fully bearded skin
+    constexpr float CARDS_PER_M2 = 1.0f / 4.2e-5f;  // one card per 0.42 cm^2 of fully bearded skin: fewer, wider cards
+    constexpr float WIDTH = 0.0049f, WIDTH_SPREAD = 0.0028f;  // about the same coverage with ~60 % of the cards
     mm::SkinInfluence inf;
     inf.bone[0] = uint8_t(headBone);
     inf.weight[0] = 255;
@@ -123,7 +124,7 @@ MeshData beardCards(const HumanBody& hb, FacialHair kind, uint32_t seed, int hea
             const Vec3 side = hb.bind[size_t(headBone)].transformDir({1, 0, 0});
             Vec3 dir = normalize(down + side * lipSide + n * 0.35f + Vec3{float(rng.next()) - 0.5f, 0, float(rng.next()) - 0.5f} * 0.35f);
             const float len = g.length * (0.75f + 0.5f * float(rng.next()));
-            const float w = 0.0035f + 0.002f * float(rng.next());
+            const float w = WIDTH + WIDTH_SPREAD * float(rng.next());
             Vec3 across = cross(dir, n);  // front face (across x dir) points out of the skin
             if (length(across) < 1e-4f) across = side;
             across = normalize(across);

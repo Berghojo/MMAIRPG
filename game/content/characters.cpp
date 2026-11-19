@@ -829,12 +829,13 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             // LOD 0 keeps every card (fewer leave holes in the dense styles up close). Cards barely simplify
             // (their open edges stay), so the far LODs keep fewer whole cards instead: the
             // outermost by the style's own occlusion (not the outfit's: a collar must not make the hair go
-            // first). One side per card; near LODs are doubled, the far one faces outwards only.
+            // first). One sheet per card, drawn from both sides. The proxies' cards are connected sheets: even LOD 0
+            // collapses their inside within a millimetre or two (open borders stay, so every sheet keeps its outline
+            // and the strand texture carries the detail).
             static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {9000, 900, 150};
-            static constexpr float HAIR_ERR[CharacterModel::LODS] = {0.0f, 0.004f, 0.012f};
+            static constexpr float HAIR_ERR[CharacterModel::LODS] = {0.0015f, 0.004f, 0.012f};
             for (int lod = 0; lod < m.lodCount && !cards.indices.empty(); ++lod) {
                 MeshData l = simplifyMakeHuman(reduceHairCards(cards, HAIR_TRIS[lod], lod == 2), HAIR_ERR[lod]);
-                if (lod < 2) addHairBackFaces(l);
                 appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
             }
         }
@@ -846,7 +847,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {  // keeps only the stubble painted on the skin
             if (EVERY[lod] == 0) continue;
             MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
-            addHairBackFaces(l);
+            if (hairProxyStyle(S.look) < 0) addHairBackFaces(l);  // with hair cards the slot is drawn from both sides
             appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
         }
     }

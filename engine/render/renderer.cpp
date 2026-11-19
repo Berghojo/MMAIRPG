@@ -603,7 +603,10 @@ void Renderer::renderScene(const FrameState& f) {
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
         dynMain_->use();
-        drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris + dynMainList_.hairTris);
+        drawDynamic(dynMainList_, 0, dynMainList_.hairCmd, dynMainList_.tris);
+        gl::Disable(gl::CULL_FACE);  // hair cards are single sheets seen from both sides (DYNAMIC_FS flips the normal)
+        drawDynamic(dynMainList_, dynMainList_.hairCmd, dynMainList_.cmds.size(), dynMainList_.hairTris);
+        gl::Enable(gl::CULL_FACE);
         if (f.city) {
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
@@ -622,10 +625,8 @@ void Renderer::renderScene(const FrameState& f) {
             gl::Enable(gl::BLEND);
             gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ZERO, gl::ONE);
             gl::DepthMask(gl::FALSE_);
-            gl::Enable(gl::CULL_FACE);
             dynHairFringe_->use();
             drawDynamic(dynMainList_, dynMainList_.hairCmd, dynMainList_.cmds.size(), dynMainList_.hairTris);
-            gl::Disable(gl::CULL_FACE);
             gl::DepthMask(gl::TRUE_);
             gl::Disable(gl::BLEND);
         }
