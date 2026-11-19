@@ -41,6 +41,8 @@ constexpr Vec3 SIDE_PARTING{0.038f, 0.2f, 0.035f};
 constexpr float SCULPTED_HAIRLINE_Z = 0.066f;
 constexpr float MAKEHUMAN_HAIRLINE_Z = 0.09f;
 constexpr float HAIR_CELL = 0.0045f;
+constexpr float SHAVED_SCALP_VOLUME = -0.004f;
+constexpr float HAIRLINE_RAGGEDNESS = 0.0025f;
 constexpr float FULL_BEARD_THICKNESS = 0.011f;
 constexpr float SHORT_BEARD_THICKNESS = 0.0055f;
 constexpr float LOCK_BLEND = 0.006f;
@@ -1025,13 +1027,18 @@ struct Outfit {
     void hairline(int l, float height, float sides) {
         const int hd = r.head;
         const float z = S.mh ? MAKEHUMAN_HAIRLINE_Z : SCULPTED_HAIRLINE_Z;
-        S.add(l, S.cut(hd, {0, height, z}, {0, -0.8f, 1}, 0.006f));
+        S.add(l, S.cut(hd, {0, height, z}, {0, -0.8f, 1}, 0.006f)).noisy(HAIRLINE_RAGGEDNESS, 120, seed + 3);
         S.add(l, S.cut(hd, {0, sides, 0}, {0, -1, 0}, 0.006f));
         for (float sx : {1.0f, -1.0f}) S.add(l, S.ell(hd, {sx * 0.08f, 0.075f, 0.0f}, {0.03f, 0.04f, 0.035f}, 0.008f)).sub();
     }
-    void hairCap(int slot, float volume, float height = 0.158f, float sides = 0.045f, float noise = 0.0035f) {
+    int hairCap(int slot, float volume, float height = 0.158f, float sides = 0.045f, float noise = 0.0035f) {
         const int l = scalpLayer(slot, volume, noise);
         hairline(l, height, sides);
+        return l;
+    }
+    void shavedScalp(int slot, float height, float sides) {
+        const int l = hairCap(slot, SHAVED_SCALP_VOLUME, height, sides, 0);
+        S.layers[I(l)].proxy = true;
     }
     int lockedCap(int slot, Vec3 origin, const LockPattern& locks, float volume, float height, float sides) {
         const int l = scalpLayer(slot, volume, 0.0015f);
@@ -1067,8 +1074,8 @@ struct Outfit {
         S.add(band, S.ell(r.head, tie + Vec3{0, -0.004f, -0.012f}, {0.017f, 0.01f, 0.012f}, 0.002f)).rigid(r.head);
     }
     void undercut(int slot) {
-        hairCap(slot, -0.005f, 0.17f, 0.06f, 0.0015f);
-        const int l = scalpLayer(slot, 0.01f, 0.0015f);
+        shavedScalp(slot, 0.17f, 0.06f);
+        const int l = scalpLayer(slot, 0.008f, 0.0015f);
         combedLocks(l, FOREHEAD_PARTING, UNDERCUT_LOCKS, 33);
         S.add(l, S.cut(r.head, {0, 0.172f, 0}, {0, -1, 0.15f}, 0.006f));
         hairline(l, 0.17f, 0.06f);
@@ -1091,7 +1098,7 @@ struct Outfit {
         }
     }
     void mohawk(int slot) {
-        hairCap(slot, -0.005f, 0.17f, 0.06f, 0.0015f);
+        shavedScalp(slot, 0.17f, 0.06f);
         const int l = S.layer(slot, 0.005f);
         S.add(l, S.ell(r.head, {0, 0.205f, -0.02f}, {0.016f, 0.05f, 0.105f}, 0.01f, {-0.15f, 0, 0})).noisy(0.004f, 55, seed + 3).rigid(r.head);
         S.add(l, S.cut(r.head, {0, 0.17f, 0}, {0, -1, 0}, 0.006f));

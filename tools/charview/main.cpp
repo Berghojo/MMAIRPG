@@ -1,7 +1,7 @@
 // mm_charview: GPU-free character inspection. Builds a character exactly like the client (buildCharacter),
 // prints its cost (triangles and vertices per LOD and slot, build time) and rasterises it on the CPU into a PNG:
 // four orthographic views (front, three-quarter, side, back) with flat material colours, a key light, baked
-// occlusion and optional wireframe; beards as in the client (strand cut-out on the cards, stubble on the skin).
+// occlusion and optional wireframe; beards as in the client (solid beard layers, stubble on the skin).
 // Used to judge silhouettes, armour stand-off and anatomy without a GPU (agents share one GPU; this runs
 // anywhere, also in CI).
 //
@@ -70,7 +70,7 @@ void raster(Canvas& cv, int x0, int pw, const std::vector<Tri>& tris, float yaw,
                 float b2 = 1 - b0 - b1;
                 if (b0 < 0 || b1 < 0 || b2 < 0) continue;
                 Vec3 base = t.col;
-                const float stubble = std::clamp((t.beard[0] * b0 + t.beard[1] * b1 + t.beard[2] * b2) * 1.3f, 0.0f, 1.0f) * 0.85f;
+                const float stubble = std::clamp(t.beard[0] * b0 + t.beard[1] * b1 + t.beard[2] * b2, 0.0f, 1.0f) * 0.6f;
                 base = base + (t.beardCol - base) * stubble;
                 const float zz = s[0].z * b0 + s[1].z * b1 + s[2].z * b2;
                 const size_t i = size_t(y) * size_t(cv.w) + size_t(x);
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
             if (slot == game::GLOW) a = {1.0f, 0.7f, 0.3f};
             tr.col = a;
             const Vec3 bc = mats[game::SKIN].browColour;  // squared in the shader
-            tr.beardCol = gamma(Vec3{bc.x * bc.x, bc.y * bc.y, bc.z * bc.z} * 0.6f);
+            tr.beardCol = gamma(Vec3{bc.x * bc.x, bc.y * bc.y, bc.z * bc.z} * 0.85f);
             tris.push_back(tr);
         }
     };

@@ -12,6 +12,8 @@ using mm::Vec3;
 
 namespace {
 
+constexpr float STUBBLE_DENSITY = 0.7f;
+
 float smooth(float a, float b, float x) {
     const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
     return t * t * (3 - 2 * t);
@@ -40,7 +42,7 @@ Growth growth(FacialHair kind, Vec3 l) {
         case FacialHair::FullBeard:
         case FacialHair::ShortBeard:
         case FacialHair::Stubble:
-            g.density = std::max(upperLip, belowCheek * neck);
+            g.density = std::max(upperLip, belowCheek * neck) * (kind == FacialHair::Stubble ? STUBBLE_DENSITY : 1.0f);
             g.length = upperLip > 0.5f ? 0.011f : 0.016f + 0.02f * smooth(0.04f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax);
             break;
         case FacialHair::MuttonChops:

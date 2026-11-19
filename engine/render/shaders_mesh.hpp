@@ -369,6 +369,8 @@ void main() {
   bool flowHair = type == 9 && v_detail.x < 0.0;
   bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair;
   vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
+  vec3 hairTangent = vec3(0.0);
+  float hairShiftJitter = 0.0;
   if (v_surface.x >= 0.0 && !uvRelief) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
     surfaceRelief(s, N, nL, v_surface.z);
@@ -389,9 +391,12 @@ void main() {
     s.rough = clamp(s.rough + 0.06 * wear, 0.3, 0.95);
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
-    if (v_beard > 0.004) {  // stubble under a beard (game::beardShadow), in the brow colour: gaps read as hair
-      float st = clamp(v_beard * 1.3, 0.0, 1.0) * (0.75 + 0.2 * (0.5 + 0.5 * th_noised(v_tri.xy * 260.0 + v_tri.z * 190.0).x));
-      s.albedo = mix(s.albedo, v_browCol * 0.6 + 0.003, st);
+    if (v_beard > 0.004) {
+      vec2 stubbleCell = v_tri.xy * 900.0 + v_tri.z * 700.0;
+      float grain = 0.5 + 0.5 * th_noised(stubbleCell).x;
+      float resolved = 1.0 - smoothstep(0.5, 1.2, length(fwidth(stubbleCell)));
+      float st = clamp(v_beard, 0.0, 1.0) * 0.6 * mix(1.0, 0.35 + 1.1 * grain, resolved);
+      s.albedo = mix(s.albedo, v_browCol * 0.85 + 0.003, clamp(st, 0.0, 1.0));
       s.rough = mix(s.rough, 0.75, st);
       s.translucency *= 1.0 - 0.8 * st;
     }
@@ -431,13 +436,16 @@ void main() {
     if (texture(u_skinDetail, vec3(v_uv, v_detail.x)).a < 0.35) discard;
     s.translucency = 0.15;
   } else if (flowHair) {
+    hairTangent = strandTangent(N, v_world, v_uv);
     if (v_surface.x >= 0.0) {
       vec3 hq = vec3(v_uv * v_surface.y, v_surface.x);
       vec4 strands = texture(u_cAlbedo, hq);
+      vec2 aux = texture(u_cAux, hq).xy;
       N = perturb(N, v_world, v_uv, unpackTangent(texture(u_cNormal, hq).xy, v_surface.z));
       s.albedo *= strands.rgb * 2.0;
       s.rough = clamp(s.rough + (strands.a - 0.5) * 0.6, 0.25, 0.9);
-      s.ao *= texture(u_cAux, hq).x;
+      s.ao *= aux.x;
+      hairShiftJitter = (aux.y - 0.5) * 0.25;
     }
     s.translucency = 0.15;
   } else if (type == 11) {  // short fur: strands combed downwards, dark roots between tufts, soft sheen at grazing angles
@@ -599,6 +607,7 @@ void main() {
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
   if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // dual-lobe skin, scatter on skinNb
+  else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);
   else shade(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
   // No sun or moon reaches it (even with shadows off or beyond the cascades); the sky light is only what

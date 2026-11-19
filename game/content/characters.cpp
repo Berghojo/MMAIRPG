@@ -63,6 +63,30 @@ float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool 
     return d;
 }
 
+constexpr float HAIRLINE_FADE = 0.012f;
+constexpr float SHAVED_SCALP_DENSITY = 0.75f;
+
+float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
+    float density = 0;
+    for (const Layer& L : layers) {
+        if (L.slot != HAIR) continue;
+        const Vec3 outside{std::max({L.lo.x - p.x, 0.0f, p.x - L.hi.x}), std::max({L.lo.y - p.y, 0.0f, p.y - L.hi.y}),
+                           std::max({L.lo.z - p.z, 0.0f, p.z - L.hi.z})};
+        if (length(outside) > HAIRLINE_FADE) continue;
+        const float t = std::clamp(1.0f - L.eval(p, 0) / HAIRLINE_FADE, 0.0f, 1.0f);
+        const float nearHair = t * t * (3 - 2 * t);
+        density = std::max(density, L.proxy ? nearHair * SHAVED_SCALP_DENSITY : nearHair);
+    }
+    return density;
+}
+
+void hairShadow(const std::vector<Layer>& layers, MeshData& skin) {
+    for (MeshVertex& v : skin.vertices) {
+        const float density = hairShadowDensity(layers, {v.px, v.py, v.pz});
+        v.r = std::max(v.r, uint8_t(std::lround(255.0f * density)));
+    }
+}
+
 /** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
  * them and limbs replaced by prosthetics are dropped. Underwear and equipment sit only a few millimetres over the
  * skin, so skin counts as covered by them from 1.5 mm on (no skin pokes through the thin base layer). */
@@ -770,7 +794,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (parts3[k]->indices.empty()) continue;
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
-            const MeshData fitted = fitMakeHumanMesh(S, src);
+            MeshData fitted = fitMakeHumanMesh(S, src);
+            if (slots[k] == SKIN) hairShadow(S.layers, fitted);
             // the face keeps the MakeHuman detail (a few millimetres move lips, lids and nose); the body under the
             // clothes may coarsen more. Split at the neck: the cut is an open edge both halves keep, so no crack opens
             static constexpr float HEAD_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};

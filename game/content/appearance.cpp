@@ -46,7 +46,8 @@ constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.35f, 0.22f, 0.12f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
 constexpr float HAIR_ROUGHNESS = 0.45f;
-constexpr float HAIR_RELIEF_DEPTH = 1.0f;
+constexpr float HAIR_RELIEF_DEPTH = 0.8f;
+constexpr float HAIR_RELIEF_TILE = 2.0f;
 constexpr Swatch SW_HAIR[] = {{0.06f, 0.05f, 0.05f}, {0.16f, 0.1f, 0.07f}, {0.28f, 0.18f, 0.11f}, {0.38f, 0.22f, 0.12f}, {0.45f, 0.17f, 0.08f},
                            {0.6f, 0.25f, 0.1f},   {0.36f, 0.15f, 0.06f}, {0.55f, 0.42f, 0.25f}, {0.75f, 0.6f, 0.36f}, {0.88f, 0.84f, 0.72f},
                            {0.5f, 0.5f, 0.5f},    {0.86f, 0.87f, 0.9f},  {0.1f, 0.55f, 0.55f},  {0.45f, 0.2f, 0.65f},  {0.7f, 0.08f, 0.12f},
@@ -584,7 +585,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);  // riveted panels ~15 x 7.5 cm; enamel hides some
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
-    relief(HAIR, CM_HAIR, 1.0f, HAIR_RELIEF_DEPTH);
+    relief(HAIR, CM_HAIR, HAIR_RELIEF_TILE, HAIR_RELIEF_DEPTH);
     relief(CLOTH, CM_TWILL, 0.045f, 0.7f);     // 48 threads: ~0.9 mm (coat wool, drill)
     relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);    // 32 threads: ~1.25 mm (canvas, linen)
     relief(LEATHER, CM_LEATHER, 0.06f, 1.0f);  // pebbled grain ~1.4 mm

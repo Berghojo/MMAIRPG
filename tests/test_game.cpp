@@ -1082,7 +1082,9 @@ TEST("Haare: jede Frisur ist eine feste Flaeche mit Straehnenfluss, fern sparsam
             CHECK_EQ(near.indices.size(), size_t(0));
             continue;
         }
-        CHECK(near.indices.size() / 3 > 150);
+        const bool shavedSides = game::Hair(h) == game::Hair::Mohawk || game::Hair(h) == game::Hair::Undercut;
+        const size_t minimumTriangles = shavedSides ? 50 : 150;
+        CHECK(near.indices.size() / 3 > minimumTriangles);
         CHECK(m.lods[2].slots[game::HAIR].indices.size() < near.indices.size());
         float uMin = 1e9f, uMax = -1e9f, vMax = 0;
         for (const MeshVertex& v : near.vertices) uMin = std::min(uMin, v.u), uMax = std::max(uMax, v.u), vMax = std::max(vMax, v.v);
@@ -1092,6 +1094,24 @@ TEST("Haare: jede Frisur ist eine feste Flaeche mit Straehnenfluss, fern sparsam
         const game::CharacterModel again = game::buildCharacter(a, {game::CharacterModel::LODS, &testJobs()});
         CHECK_EQ(again.lods[0].slots[game::HAIR].indices.size(), near.indices.size());
     }
+}
+
+TEST("Haare: rasierte Seiten und Haaransatz liegen als Schatten auf der Haut, Glatze ohne Bart bleibt frei") {
+    using SC = game::StyleCategory;
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(SC::FacialHair)] = uint8_t(game::FacialHair::None);
+    auto shadedSkinVertices = [&](game::Hair h) {
+        a.styles[size_t(SC::Hair)] = uint8_t(h);
+        const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+        int shaded = 0;
+        for (const MeshVertex& v : m.lods[0].slots[game::SKIN].vertices) shaded += v.r > 64;
+        return shaded;
+    };
+    CHECK_EQ(shadedSkinVertices(game::Hair::Bald), 0);
+    const int undercut = shadedSkinVertices(game::Hair::Undercut);
+    CHECK(undercut > 50);
+    CHECK(shadedSkinVertices(game::Hair::Cropped) > 0);
 }
 
 TEST("Haare: MakeHuman-Kopf - Oberkopf bedeckt, Stirn frei") {

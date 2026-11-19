@@ -740,9 +740,9 @@ MaterialSample hairStrands(float u, float v, const TexNoise& n) {
         stray = std::max(stray, capsule(lx, ly, 0.12f + 0.2f * rnd(h, 4), 0.004f, 0.0015f));
     });
     const float h = 0.3f + 0.4f * crown + lift + 0.1f * fine + 0.06f * strand + 0.08f * stray;
-    const float m = (0.62f + 0.42f * crown) * (1.0f + 0.25f * fine + 0.12f * strand) * (0.88f + 0.24f * rnd(id, 2)) + 0.1f * stray;
+    const float m = (0.8f + 0.22f * crown) * (1.0f + 0.14f * fine + 0.08f * strand) * (0.9f + 0.18f * rnd(id, 2)) + 0.06f * stray;
     const float rough = -0.1f * crown + 0.05f * fine + 0.08f * (1.0f - crown);
-    return outMod(Col{m, m * 0.98f, m * 0.95f}, rough, h, 1.0f - 0.55f * (1.0f - crown) * (1.0f - crown));
+    return outMod(Col{m, m * 0.98f, m * 0.95f}, rough, h, 1.0f - 0.3f * (1.0f - crown) * (1.0f - crown));
 }
 
 MaterialSpec spec(const char* name, MaterialRecipe r, uint32_t seed, float normalStrength, float ao, bool cutout = false,
@@ -797,7 +797,7 @@ std::vector<MaterialSpec> characterMaterialSpecs(uint32_t seed) {
     s[CM_HAMMERED] = spec("hammered", hammeredBrass, seed + 26, 2.5f, 0.0f);
     s[CM_PLATE] = spec("plate", rivetPlate, seed + 27, 3.0f, 0.5f, false, true);
     s[CM_RUBBER] = spec("rubber", rubber, seed + 28, 1.5f, 0.0f);
-    s[CM_HAIR] = spec("hair", hairStrands, seed + 29, 3.5f, 0.5f, false, true);
+    s[CM_HAIR] = spec("hair", hairStrands, seed + 29, 2.0f, 0.5f, false, true);
     for (MaterialSpec& m : s) m.modulation = true;  // multiplier/offset layers, see outMod
     return s;
 }
