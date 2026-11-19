@@ -139,6 +139,10 @@ Rauchdunst; Stand und Plan: `docs/concept/POC.md`).
   Distanzfeld um die Haut (6-mm-Gitter mit nächstem Hautdreieck, daraus auch ihre Hautgewichte).
   Die Haut trägt fotobasierte Detailtexturen (tonneutral, der Hautton kommt aus der Palette) mit
   Augenbrauen in Haarfarbe und Lippenstift-Maske; Wimpern sind ausgeschnittene Karten.
+  Haare und Bärte sind feste Flächen: Kopfhaut plus Strähnen-Kegel entlang der Kämmrichtung, schattiert mit
+  einer gebackenen Strähnentextur (Albedo, Normalen, Tiefe) in Fluss-UVs vom Wirbel, Scheitel oder Kinn aus.
+  12 Frisuren (u. a. Pferdeschwanz, Undercut, Seitenscheitel, Locken) und 7 Bartformen (Stoppeln als
+  Hautschatten), alle in jeder Haarfarbe der Palette (natürliche Töne und Färbungen).
   Neu erzeugen: `tools/import_makehuman.py` (Morph-Targets) und `tools/bake_human_skin.py` +
   `mm_texbake --rgba` (Hauttexturen), siehe Kopf der Skripte.
 - **Ruestung und Stoff mit Volumen:** Oberteile werden ueber den Rumpf drapiert (konvexer Loft je Hoehenring:

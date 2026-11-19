@@ -234,7 +234,6 @@ layout(binding = 11) uniform sampler2DArray u_skinNormal; // body relief per ski
 layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (game::CharacterLayer): albedo multiplier x0.5, roughness offset + 0.5
 layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
 layout(binding = 14) uniform sampler2DArray u_cAux;       // ao, height
-layout(binding = 10) uniform sampler2DArray u_hair;  // hair cards: r strand luminance (mean 0.5), gb root->tip in uv, a coverage
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
@@ -351,36 +350,6 @@ vec3 conceptLight(Surface s, vec3 wp) {
   return warm * (tint * rim + metalFill) * s.ao;
 }
 
-// hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
-float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
-// Kajiya-Kay strand highlight around tangent T (peak 1)
-float strandSpec(vec3 T, vec3 H, float e) {
-  float th = dot(T, H);
-  return smoothstep(-1.0, 0.0, th) * pow(max(1.0 - th * th, 0.0), 0.5 * e);
-}
-// Beard cards (game/content/humanbeard, u = 16 + 2 * card seed + across, v root 0 .. tip 1): procedural strands.
-// Returns hair-texture channels: r strand luminance (mean ~0.5), gb root->tip direction in uv (+v), a coverage.
-// Two staggered layers of 9 strands cover ~2/3 of a card: the stubble shows through, no solid shards.
-// CPU twin: beardStrands() in tools/charview/main.cpp (keep both in sync).
-vec4 beardStrands(vec2 uv) {
-  float cardSeed = floor((uv.x - 16.0) * 0.5);
-  vec2 cu = vec2(uv.x - 16.0 - cardSeed * 2.0, uv.y);
-  // strands near the card's sides end early and thin out, so a card has no straight outline
-  float side = smoothstep(0.0, 0.45, 1.0 - abs(cu.x * 2.0 - 1.0));
-  float cover = 0.0, tone = 0.5;
-  for (int layer = 0; layer < 2; ++layer) {
-    float x = cu.x * 9.0 + float(layer) * 0.37;
-    float id = floor(x) + cardSeed * 11.0 + float(layer) * 31.0;
-    float h = fract(sin(id * 12.9898) * 43758.5453), h2 = fract(h * 91.7);
-    float c = fract(x) - 0.5 - (h - 0.5) * 0.5 - cu.y * cu.y * (h2 - 0.5) * 1.1;  // strands wander and curl
-    float w = 0.2 * (1.0 - 0.7 * cu.y);                                            // tapering to the tip
-    float len = (0.4 + 0.6 * fract(h * 7.31)) * (0.45 + 0.55 * side);              // uneven ends
-    float on = step(abs(c), w) * step(cu.y, len) * step(h2, 0.35 + 0.65 * side);
-    if (on > cover) tone = h;
-    cover = max(cover, on);
-  }
-  return vec4(0.3 + 0.4 * tone, 0.5, 1.0, cover);
-}
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
@@ -397,7 +366,8 @@ void main() {
   // |seed|: a negative seed only marks the buried interior (undercity), it must not shift the pattern
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
-  bool uvRelief = type == 4 && v_detail.x >= 0.0;
+  bool flowHair = type == 9 && v_detail.x < 0.0;
+  bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair;
   vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
   if (v_surface.x >= 0.0 && !uvRelief) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -405,17 +375,7 @@ void main() {
   }
   // large-scale variation on top (wear, dye, oil): centimetres to decimetres, never finer than a pixel
   vec3 wq = v_tri * 6.0 + abs(v_material.w) * 13.0;
-  if (type == 9 && v_uv.x >= 12.0) {  // beard cards on a sculpted-hair slot: procedural strands, plain shading
-#ifdef HAIR_FRINGE
-    discard;
-#endif
-    vec4 bs = beardStrands(v_uv);
-    if (bs.a < 0.5) discard;
-    s.albedo *= 0.5 + bs.r;
-    s.ao *= mix(0.6, 1.0, v_uv.y - floor(v_uv.y));
-    s.rough = clamp(s.rough + 0.1 * bs.r, 0.35, 0.9);
-    s.translucency = 0.15;
-  } else if (type == 1) {          // woven cloth: uneven dye and wear
+  if (type == 1) {
     float mottle = th_noised(wq.xz * 0.7 + wq.y).x;
     s.albedo *= 0.94 + 0.08 * mottle;
     s.rough = clamp(s.rough + 0.05 * mottle, 0.55, 1.0);
@@ -470,11 +430,15 @@ void main() {
   } else if (type == 9 && v_detail.x >= 0.0) {  // eyelash cards: strands cut out of the detail layer
     if (texture(u_skinDetail, vec3(v_uv, v_detail.x)).a < 0.35) discard;
     s.translucency = 0.15;
-  } else if (type == 9) {   // hair: fine streaks along the strands, clumps, a little sheen
-    float streak = th_noised(vec2((v_local.x + v_local.z) * 260.0, v_local.y * 12.0)).x;
-    float clump = th_noised(vec2((v_local.x - v_local.z) * 55.0, v_local.y * 4.0)).x;
-    s.albedo *= 0.72 + 0.28 * streak + 0.18 * clump;
-    s.rough = clamp(s.rough + 0.12 * streak, 0.25, 0.9);
+  } else if (flowHair) {
+    if (v_surface.x >= 0.0) {
+      vec3 hq = vec3(v_uv * v_surface.y, v_surface.x);
+      vec4 strands = texture(u_cAlbedo, hq);
+      N = perturb(N, v_world, v_uv, unpackTangent(texture(u_cNormal, hq).xy, v_surface.z));
+      s.albedo *= strands.rgb * 2.0;
+      s.rough = clamp(s.rough + (strands.a - 0.5) * 0.6, 0.25, 0.9);
+      s.ao *= texture(u_cAux, hq).x;
+    }
     s.translucency = 0.15;
   } else if (type == 11) {  // short fur: strands combed downwards, dark roots between tufts, soft sheen at grazing angles
     float strand = th_noised(vec2((v_local.x + v_local.z) * 420.0, v_local.y * 30.0)).x;
@@ -485,85 +449,6 @@ void main() {
     s.albedo += v_albedoRough.rgb * 0.35 * rim * rim;
     s.rough = clamp(s.rough + 0.1 * strand, 0.6, 1.0);
     s.translucency = 0.2;
-  } else if (type == 12 && v_uv.x < 4.0) {  // sculpted facial hair next to hair cards: streaks as type 9
-#ifdef HAIR_FRINGE
-    discard;
-#endif
-    float streak = th_noised(vec2((v_local.x + v_local.z) * 260.0, v_local.y * 12.0)).x;
-    s.albedo *= 0.72 + 0.28 * streak;
-    s.rough = clamp(s.rough + 0.12 * streak, 0.25, 0.9);
-    s.translucency = 0.15;
-  } else if (type == 12) {  // hair cards (MakeHuman proxies, uv shifted by 8): strand texture, two shifted lobes + transmission
-    // screen derivatives before any discard: they are undefined once neighbouring fragments are gone
-    vec3 dp1 = dFdx(v_world), dp2 = dFdy(v_world);
-    vec2 du1 = dFdx(v_uv), du2 = dFdy(v_uv);
-    bool beard = v_uv.x >= 12.0;  // procedural beard cards (opaque cut only, no fringe pass)
-    float cut = beard ? 0.5 : hairCut(v_uv);
-#ifdef HAIR_FRINGE
-    if (beard) discard;
-#endif
-    if (v_detail.x < 0.0 && !beard) discard;  // no hair texture: better no hair than opaque cards
-    vec4 h = beard ? beardStrands(v_uv) : texture(u_hair, vec3(v_uv, v_detail.x));
-#ifdef HAIR_FRINGE
-    // second, blended pass: the thin strand ends below the opaque cut, so the hairline fades out
-    if (h.a >= cut || h.a < 0.08) discard;
-    float cover = smoothstep(0.08, cut, h.a);
-#else
-    if (h.a < cut) discard;
-    float cover = 1.0;
-#endif
-    // strand tangent: the texture's uv direction mapped to world space through the screen derivatives
-    float det = du1.x * du2.y - du1.y * du2.x;
-    det = det < 0.0 ? min(det, -1e-14) : max(det, 1e-14);
-    vec2 f = h.gb * 2.0 - 1.0;
-    vec3 T = ((dp1 * du2.y - dp2 * du1.y) * f.x + (dp2 * du1.x - dp1 * du2.x) * f.y) / det;
-    T = dot(T, T) > 1e-20 ? normalize(T) : vec3(0.0, -1.0, 0.0);
-    vec3 Nv = N;                         // volume normal (outwards from the head), shared by both card sides
-    // the comb direction: down along the volume (smooth, gives the ring highlight), bent by the strands; on the
-    // crown, where it vanishes, the strand direction takes over
-    vec3 comb = vec3(0.0, -1.0, 0.0) - Nv * -Nv.y;
-    float cl = length(comb);
-    T = normalize(comb + T * (dot(T, comb) < 0.0 ? -1.0 : 1.0) * mix(0.6, 0.12, cl));
-    vec3 V = normalize(u_camPos.xyz - v_world), L = u_sunDir.xyz, H = normalize(L + V);
-    vec3 col = v_albedoRough.rgb * h.r * 2.0;   // strand luminance around the hair colour
-    float ao = v_ao;
-    // lobes: R (white, shifted towards the tip) and TRT (hair colour, shifted towards the root, broader, sparkling)
-    float jitter = (h.r - 0.5) * 0.25;
-    float rough = v_albedoRough.a;
-    float a = max(rough * rough, 0.02);
-    float e1 = 2.0 / (a * a) - 2.0, e2 = e1 * 0.2;
-    float r1 = strandSpec(normalize(T + Nv * (0.1 + jitter)), H, e1);
-    float r2 = strandSpec(normalize(T - Nv * (0.15 - jitter)), H, e2);
-    float sparkle = 0.6 + 0.8 * h.r;
-    float NoL = dot(Nv, L);
-    float viewDepth = dot(v_world - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
-    float sh = shadowFactor(v_world, Nv, viewDepth);
-    float wrap = clamp((NoL + 0.4) / 1.4, 0.0, 1.0);
-    float lit = clamp(NoL * 2.0 + 0.6, 0.0, 1.0);  // highlights fade on the dark side of the head
-    // weights stay low: the comb aligns the lobes over large areas, and strong lobes read as grey plastic
-    vec3 spec = (vec3(0.02) * r1 * (0.4 + h.r) + col * 0.3 * r2 * sparkle) * lit;
-    // TT: light through the hair towards the eye when it is backlit (soft, partly past the self-shadow)
-    float back = pow(clamp(dot(-L, V), 0.0, 1.0), 6.0);
-    vec3 tt = col * back * 1.2 * (0.35 + 0.65 * sh) * clamp(1.0 - abs(dot(T, L)), 0.0, 1.0);
-    vec3 direct = ((col / 3.14159265 * wrap + spec) * sh + tt) * u_sunColor.rgb * mix(1.0, ao, 0.6);
-    direct += v_albedoRough.rgb * v_material.y;  // hit flash
-    // ambient: hair colour from the sky plus the uncoloured surface reflection (Fresnel, like shade())
-    vec3 irradiance = skyRadiance(Nv, 5.0) * u_fog.w;
-    vec3 R = reflect(-V, Nv);
-    // (blurred and halved: the fibres scatter it, and the smooth volume normal would mirror the sky like a shell)
-    float envRough = max(rough, 0.55);
-    vec3 pre = skyRadiance(R, envRough * 6.0) * u_fog.w * clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
-    vec2 brdf = envBRDF(max(dot(Nv, V), 1e-4), envRough);
-    vec3 ambient = (col * irradiance + pre * (0.04 * brdf.x + brdf.y) * 0.5) * ao;
-    if (v_material.w < 0.0) {  // undercity interior, as at the common output below (this branch returns early)
-      direct = v_albedoRough.rgb * v_material.y;
-      ambient *= vec3(0.5, 0.4, 0.3);
-    }
-    // GASLIGHT: lamps on the hair (volume normal, broad lobe), after the interior treatment as at the common output
-    direct += pointLights(v_world, Nv, V, col, max(rough, 0.45), 0.0) * mix(1.0, ao, 0.6);
-    o_direct = vec4(direct, cover);
-    o_ambient = vec4(ambient, cover);
-    return;
   } else if (type == 10) {  // eye: sclera, iris (albedo), pupil, wet cornea
     float r = length(v_uv);
     float iris = smoothstep(0.52, 0.45, r), pupil = smoothstep(0.21, 0.17, r);
@@ -732,20 +617,5 @@ void main() {
 )";
 
 inline const std::string EMPTY_FS = "#version 450 core\nvoid main() {}\n";
-
-/** Hair (material 12) as shadow caster: the cards (uv shifted by 8) cut out their strands, beard cards (u >= 12)
- * cast none; other dynamic meshes use EMPTY_FS (depth only). */
-inline const std::string DYNAMIC_SHADOW_FS = R"(#version 450 core
-layout(binding = 10) uniform sampler2DArray u_hair;
-in vec2 v_uv;
-flat in vec4 v_material;
-flat in vec4 v_detail;
-// hair card coverage cut: lower on distant mips so thinning strands keep the volume (same in the shadow pass)
-float hairCut(vec2 uv) { return mix(0.5, 0.28, clamp(textureQueryLod(u_hair, uv).x * 0.25, 0.0, 1.0)); }
-void main() {
-  if (v_uv.x >= 12.0) discard;  // procedural beard cards: too fine to matter in the shadow map
-  if (v_uv.x >= 4.0 && (v_detail.x < 0.0 || texture(u_hair, vec3(v_uv, v_detail.x)).a < hairCut(v_uv))) discard;
-}
-)";
 
 }  // namespace mm::shaders

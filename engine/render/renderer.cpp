@@ -97,12 +97,6 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     vegShadow_ = std::make_unique<Shader>(vegetationVS(true), VEGETATION_SHADOW_FS, "vegetation-shadow");
     dynMain_ = std::make_unique<Shader>(dynamicVS(false), DYNAMIC_FS, "dynamic");
     dynShadow_ = std::make_unique<Shader>(dynamicVS(true), EMPTY_FS, "dynamic-shadow");
-    dynShadowHair_ = std::make_unique<Shader>(dynamicVS(true), DYNAMIC_SHADOW_FS, "dynamic-shadow-hair");
-    {  // hair fringe: the same shader, blended, keeping only the strand ends below the opaque cut
-        std::string fs = DYNAMIC_FS;
-        fs.insert(fs.find('\n') + 1, "#define HAIR_FRINGE\n");
-        dynHairFringe_ = std::make_unique<Shader>(dynamicVS(false), fs, "dynamic-hair-fringe");
-    }
 
     gl::CreateVertexArrays(1, &emptyVao_);
     // dynamic meshes: pool vertices + per-instance attributes from the ring buffer (binding 1)
@@ -444,8 +438,8 @@ void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
     buildDynamicList(dynShadowList_, true);
     stats_.dynamicInstances = dynMainList_.data.size();
     stats_.dynamicDraws = dynMainList_.cmds.size(), stats_.dynamicShadowDraws = dynShadowList_.cmds.size();
-    stats_.dynamicTriangles = dynMainList_.tris + dynMainList_.hairTris;
-    stats_.dynamicShadowTriangles = dynShadowList_.tris + dynShadowList_.hairTris;
+    stats_.dynamicTriangles = dynMainList_.tris;
+    stats_.dynamicShadowTriangles = dynShadowList_.tris;
     // bone palette (binding 4 is reserved for it; compute passes use 0..3)
     if (bones.empty()) bones.push_back(Mat4{});
     const size_t bonesBytes = bones.size() * sizeof(Mat4);
@@ -457,18 +451,15 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     list.sorted.clear();
     for (const DynamicInstance& d : *dynamic_)
         if (!shadow || d.castsShadow) list.sorted.push_back(&d);
-    // hair (material 12) last: shadows and the blended fringe draw it as a range of its own
-    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) {
-        return std::pair(a->material == 12, meshOf(a).firstIndex) < std::pair(b->material == 12, meshOf(b).firstIndex);
-    });
+    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return meshOf(a).firstIndex < meshOf(b).firstIndex; });
     auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
     list.data.clear();
     for (const DynamicInstance* d : list.sorted) {
-        const bool detail = d->detailLayer >= 0 && d->detailLayer < (d->material == 12 ? hairLayers_ : skinLayers_);
+        const bool detail = d->detailLayer >= 0 && d->detailLayer < skinLayers_;
         // brow colour as 3x8 bit sqrt(linear): exact in a float
         const uint32_t brow = sqrt8(d->browColour.x) | sqrt8(d->browColour.y) << 8 | sqrt8(d->browColour.z) << 16;
         const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
-        const bool bodyRelief = detail && d->material != 12 && d->detailLayer < skinNormalLayers_;
+        const bool bodyRelief = detail && d->detailLayer < skinNormalLayers_;
         list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
                              {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),
@@ -487,16 +478,13 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     }
     // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
     list.cmds.clear();
-    list.tris = list.hairTris = 0;
-    list.hairCmd = 0;
+    list.tris = 0;
     for (size_t i = 0; i < list.sorted.size();) {
-        const bool hair = list.sorted[i]->material == 12;
         const MeshHandle& m = meshOf(list.sorted[i]);
         size_t j = i;
-        while (j < list.sorted.size() && meshOf(list.sorted[j]).firstIndex == m.firstIndex && (list.sorted[j]->material == 12) == hair) ++j;
-        if (!hair) list.hairCmd = list.cmds.size() + 1;
+        while (j < list.sorted.size() && meshOf(list.sorted[j]).firstIndex == m.firstIndex) ++j;
         list.cmds.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
-        (hair ? list.hairTris : list.tris) += int64_t(m.indexCount / 3) * int64_t(j - i);
+        list.tris += int64_t(m.indexCount / 3) * int64_t(j - i);
         i = j;
     }
     if (!list.data.empty()) {
@@ -558,7 +546,6 @@ void Renderer::renderShadows(const FrameState& f) {
     gl::Disable(gl::CULL_FACE);
     gl::DepthFunc(gl::LESS);
     vegMaterials_.albedo.bind(3);
-    if (hairLayers_ > 0) hair_.bind(10);
     for (int i = 0; i < CASCADES; ++i) {
         if (!(stats_.cascadesUpdated & (1 << i))) continue;
         shadowFbo_[size_t(i)]->bind(shadowSize_, shadowSize_);
@@ -575,9 +562,7 @@ void Renderer::renderShadows(const FrameState& f) {
         }
         const DynamicList& sh = dynShadowList_;
         dynShadow_->use().setMat4("u_lightViewProj", lm);
-        drawDynamic(sh, 0, sh.hairCmd, sh.tris);
-        dynShadowHair_->use().setMat4("u_lightViewProj", lm);  // strands cut out
-        drawDynamic(sh, sh.hairCmd, sh.cmds.size(), sh.hairTris);
+        drawDynamic(sh, 0, sh.cmds.size(), sh.tris);
     }
     gl::Disable(gl::POLYGON_OFFSET_FILL);
     gl::Disable(gl::DEPTH_CLAMP);
@@ -608,14 +593,10 @@ void Renderer::renderScene(const FrameState& f) {
             charMaterials_.normal.bind(13);
             charMaterials_.aux.bind(14);
         }
-        if (hairLayers_ > 0) hair_.bind(10);
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
         dynMain_->use();
-        drawDynamic(dynMainList_, 0, dynMainList_.hairCmd, dynMainList_.tris);
-        gl::Disable(gl::CULL_FACE);  // hair cards are single sheets seen from both sides (DYNAMIC_FS flips the normal)
-        drawDynamic(dynMainList_, dynMainList_.hairCmd, dynMainList_.cmds.size(), dynMainList_.hairTris);
-        gl::Enable(gl::CULL_FACE);
+        drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris);
         if (f.city) {
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
@@ -630,15 +611,6 @@ void Renderer::renderScene(const FrameState& f) {
             vegetation_->draw(0);
         }
         if (settings.grass) grass_->draw();
-        if (dynMainList_.hairCmd < dynMainList_.cmds.size()) {  // soft hair ends over the finished opaque scene (no depth writes)
-            gl::Enable(gl::BLEND);
-            gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ZERO, gl::ONE);
-            gl::DepthMask(gl::FALSE_);
-            dynHairFringe_->use();
-            drawDynamic(dynMainList_, dynMainList_.hairCmd, dynMainList_.cmds.size(), dynMainList_.hairTris);
-            gl::DepthMask(gl::TRUE_);
-            gl::Disable(gl::BLEND);
-        }
     }
     gl::BlitNamedFramebuffer(mainFbo_->id(), depthCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::DEPTH_BUFFER_BIT, gl::NEAREST);
     gl::Disable(gl::DEPTH_TEST);

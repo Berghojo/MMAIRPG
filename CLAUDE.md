@@ -139,11 +139,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   DYNAMIC_FS samples them triplanar in bind space (`v_tri`, metres even for scaled rigid parts); skin with body UVs
   tiles the pores in its UVs on top of the photo relief instead.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
-  Hair of MakeHuman humans = MakeHuman hair proxies (`game/content/humanhair.*`, `assets/human/hair.{mhh,dds}`):
-  alpha cards refitted to the morphed body, HAIR slot material type 12, layer in `detailLayer`, strand texture
-  at binding 10 (also cut out in the shadow pass); card UVs are shifted by `HAIR_CARD_U` to tell them apart
-  from sculpted beards in the same slot. Mohawk and bald stay sculpted; hair under headwear is pressed onto the
-  skin. Hair is its own indirect range: cut-out shadow program, plus a blended pass for the strand ends.
+  Hair and beards are solid sculpted layers (HAIR slot, material type 9): `sculpt_outfit.cpp` builds each style
+  from the scalp (MakeHuman: the head skin field inflated) plus tapered locks laid along the strand flow
+  (`combedLocks`, `LockPattern`), then cuts the hairline; the head's layout points are mapped onto the MakeHuman
+  head (`HumanBody::headPoint`), whose forehead sits further forward (`MAKEHUMAN_HAIRLINE_Z`). `Layer::flow`
+  (`HairFlow`) gives the mesher flow UVs (strands radiate from the crown, a parting or under the nose; the seam is
+  unwrapped in `unwrapHairSeam`), and DYNAMIC_FS tiles the `CM_HAIR` character layer (strand albedo, normal, ao)
+  in them. Closed helms and hoods hide the hair, the iron helm clips it at its rim (`hairRim`). Stubble is the
+  skin's beard shadow only (`humanbeard.*`, vertex byte r). Hair and facial hair enums are stored in looks:
+  only append.
 
 ## HUD and fonts
 

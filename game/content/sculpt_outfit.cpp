@@ -10,7 +10,7 @@
 #include <tuple>
 
 #include "engine/render/simplify.hpp"
-#include "game/content/humanhair.hpp"
+#include "engine/core/rng.hpp"
 #include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/sculpt.hpp"
@@ -32,6 +32,79 @@ constexpr float TABARD_LENGTH = 0.42f;
 constexpr float TABARD_HALF_WIDTH = 0.055f;
 constexpr float TABARD_STANDOFF = 0.012f;
 constexpr float FRONT_OPENING = 0.22f;
+constexpr Vec3 HEAD_CENTRE{0, 0.1f, -0.01f};
+constexpr Vec3 CROWN{0, 0.215f, -0.045f};
+constexpr Vec3 FOREHEAD_PARTING{0, 0.19f, 0.06f};
+constexpr Vec3 BEARD_FLOW_ORIGIN{0, 0.075f, 0.1f};
+constexpr Vec3 BEARD_FLOW_TOWARD{0, -0.05f, 0.04f};
+constexpr Vec3 SIDE_PARTING{0.038f, 0.2f, 0.035f};
+constexpr float SCULPTED_HAIRLINE_Z = 0.066f;
+constexpr float MAKEHUMAN_HAIRLINE_Z = 0.09f;
+constexpr float HAIR_CELL = 0.0045f;
+constexpr float FULL_BEARD_THICKNESS = 0.011f;
+constexpr float SHORT_BEARD_THICKNESS = 0.0055f;
+constexpr float LOCK_BLEND = 0.006f;
+constexpr float LOCK_SINK = 0.5f;
+constexpr float LOCK_LENGTH_SPREAD = 0.4f;
+constexpr float LOCK_AZIMUTH_JITTER = 0.35f;
+constexpr float HIGHEST_LOCK_ELEVATION = 1.42f;
+constexpr float WHORL_RADIUS = 0.012f;
+constexpr float SCALP_PROBE_START = 0.03f;
+constexpr float SCALP_PROBE_STEP = 0.0015f;
+constexpr float SCALP_PROBE_REACH = 0.2f;
+
+Vec3 hairFlowOrigin(Hair h) {
+    switch (h) {
+        case Hair::SweptBack:
+        case Hair::Mohawk:
+        case Hair::Undercut: return FOREHEAD_PARTING;
+        case Hair::SidePart: return SIDE_PARTING;
+        default: return CROWN;
+    }
+}
+
+constexpr float HAIR_UNCOVERED = 1.0f;
+constexpr float HAIR_HIDDEN = -1.0f;
+constexpr float IRON_HELM_RIM = 0.1f;
+
+float hairRim(const ItemInfo& head) {
+    if (!head.id) return HAIR_UNCOVERED;
+    switch (Headwear(head.piece)) {
+        case Headwear::DomeHelm:
+        case Headwear::Hood: return HAIR_HIDDEN;
+        case Headwear::IronHelm: return IRON_HELM_RIM;
+        default: return HAIR_UNCOVERED;
+    }
+}
+
+struct LockPattern {
+    int rings = 4;
+    int perRing = 14;
+    float lowestElevation = -0.3f;
+    float length = 0.045f;
+    float rootRadius = 0.011f;
+    float tipRadius = 0.006f;
+    float lift = 0.007f;
+};
+constexpr LockPattern CROPPED_LOCKS{};
+constexpr LockPattern SWEPT_LOCKS{4, 13, -0.1f, 0.065f, 0.012f, 0.006f, 0.009f};
+constexpr LockPattern SLICKED_LOCKS{4, 12, -0.2f, 0.06f, 0.009f, 0.005f, 0.004f};
+constexpr LockPattern UNDERCUT_LOCKS{3, 12, 0.55f, 0.07f, 0.013f, 0.007f, 0.012f};
+constexpr LockPattern PARTED_LOCKS{4, 14, -0.25f, 0.06f, 0.011f, 0.006f, 0.008f};
+constexpr LockPattern CURLS{5, 17, -0.4f, 0.008f, 0.013f, 0.012f, 0.01f};
+constexpr LockPattern LONG_TOP_LOCKS{4, 13, 0.0f, 0.07f, 0.011f, 0.006f, 0.007f};
+
+bool scalpAlong(const Layer& scalp, Vec3 from, Vec3 dir, Vec3& hit) {
+    if (scalp.eval(from + dir * SCALP_PROBE_START, 0) > 0) return false;
+    for (float t = SCALP_PROBE_START; t < SCALP_PROBE_REACH; t += SCALP_PROBE_STEP) {
+        const Vec3 p = from + dir * (t + SCALP_PROBE_STEP);
+        if (scalp.eval(p, 0) > 0) {
+            hit = from + dir * t;
+            return true;
+        }
+    }
+    return false;
+}
 constexpr float ROUNDED_PAULDRON = 1.0f;
 constexpr int ROUNDED_PAULDRON_LAMES = 4;
 constexpr float WIDE_FRONT_OPENING = 0.3f;
@@ -899,28 +972,110 @@ struct Outfit {
         backStraps(zb);
     }
 
-    // ---- hair
-    void hairCap(int slot, float volume, float hairline = 0.158f, float sides = 0.045f, float noise = 0.0035f) {
+    void combFrom(size_t firstLayer, Vec3 origin, Vec3 toward, Vec3 seam) {
+        HairFlow flow;
+        flow.on = true;
+        flow.origin = S.P(r.head, origin);
+        flow.axis = S.P(r.head, toward) - flow.origin;
+        flow.seam = S.P(r.head, seam) - S.P(r.head, {0, 0, 0});
+        for (size_t i = firstLayer; i < S.layers.size(); ++i)
+            if (S.layers[i].slot == HAIR) S.layers[i].flow = flow;
+    }
+    void combedLocks(int l, Vec3 origin, const LockPattern& pattern, uint32_t seedOff) {
         const int hd = r.head;
-        const int l = S.layer(slot, 0.0055f);
-        if (S.mh) {  // the scalp itself, thickened
-            S.wrap(l, bit(R_HEAD), 0.006f + volume);
-            S.layers[I(l)].shapes.back().noisy(noise, 70, seed).rigid(hd);
-        } else {
-            S.add(l, S.ell(hd, {0, 0.123f, -0.016f}, Vec3{0.083f, 0.096f, 0.104f} + V(volume))).noisy(noise, 70, seed).rigid(hd);
+        Layer scalp = S.layers[I(l)];
+        scalp.finish();
+        const Vec3 centre = S.P(hd, HEAD_CENTRE), from = S.P(hd, origin);
+        const Vec3 up = S.D(hd, {0, 1, 0}), forward = S.D(hd, {0, 0, 1}), side = cross(up, forward);
+        mm::Rng rng(seed + seedOff);
+        for (int ring = 0; ring < pattern.rings; ++ring) {
+            const float elevation = pattern.lowestElevation + (HIGHEST_LOCK_ELEVATION - pattern.lowestElevation) * (float(ring) + 0.5f) / float(pattern.rings);
+            const int count = std::max(3, int(std::lround(float(pattern.perRing) * std::cos(elevation))));
+            for (int i = 0; i < count; ++i) {
+                const float jitter = float(rng.range(-LOCK_AZIMUTH_JITTER, LOCK_AZIMUTH_JITTER));
+                const float azimuth = 2 * PI * (float(i) + 0.5f * float(ring & 1) + jitter) / float(count);
+                const Vec3 dir = up * std::sin(elevation) + (forward * std::cos(azimuth) + side * std::sin(azimuth)) * std::cos(elevation);
+                Vec3 root;
+                if (!scalpAlong(scalp, centre, dir, root)) continue;
+                Vec3 flow = root - from;
+                flow = flow - dir * dot(flow, dir);
+                if (length(flow) < WHORL_RADIUS) continue;
+                flow = normalize(flow);
+                const float len = pattern.length * (1 + float(rng.range(-LOCK_LENGTH_SPREAD, LOCK_LENGTH_SPREAD)) * 0.5f);
+                const Vec3 tipDir = normalize(root + flow * len - centre);
+                Shape lock = S.cone(hd, {}, hd, {}, pattern.rootRadius, pattern.tipRadius, LOCK_BLEND);
+                lock.c = root - dir * (pattern.rootRadius * LOCK_SINK);
+                lock.b = centre + tipDir * (length(root - centre) + pattern.lift);
+                S.add(l, lock.rigid(hd));
+            }
         }
-        S.add(l, S.cut(hd, {0, hairline, 0.066f}, {0, -0.8f, 1}, 0.006f));  // hairline
+    }
+    int scalpLayer(int slot, float volume, float noise) {
+        const int l = S.layer(slot, HAIR_CELL);
+        if (S.mh) {
+            S.wrap(l, bit(R_HEAD), 0.006f + volume);
+            S.layers[I(l)].shapes.back().noisy(noise, 70, seed).rigid(r.head);
+        } else {
+            S.add(l, S.ell(r.head, {0, 0.123f, -0.016f}, Vec3{0.083f, 0.096f, 0.104f} + V(volume))).noisy(noise, 70, seed).rigid(r.head);
+        }
+        return l;
+    }
+    void hairline(int l, float height, float sides) {
+        const int hd = r.head;
+        const float z = S.mh ? MAKEHUMAN_HAIRLINE_Z : SCULPTED_HAIRLINE_Z;
+        S.add(l, S.cut(hd, {0, height, z}, {0, -0.8f, 1}, 0.006f));
         S.add(l, S.cut(hd, {0, sides, 0}, {0, -1, 0}, 0.006f));
-        for (float sx : {1.0f, -1.0f}) S.add(l, S.ell(hd, {sx * 0.08f, 0.075f, 0.0f}, {0.03f, 0.04f, 0.035f}, 0.008f)).sub();  // free the ears
+        for (float sx : {1.0f, -1.0f}) S.add(l, S.ell(hd, {sx * 0.08f, 0.075f, 0.0f}, {0.03f, 0.04f, 0.035f}, 0.008f)).sub();
+    }
+    void hairCap(int slot, float volume, float height = 0.158f, float sides = 0.045f, float noise = 0.0035f) {
+        const int l = scalpLayer(slot, volume, noise);
+        hairline(l, height, sides);
+    }
+    int lockedCap(int slot, Vec3 origin, const LockPattern& locks, float volume, float height, float sides) {
+        const int l = scalpLayer(slot, volume, 0.0015f);
+        combedLocks(l, origin, locks, 31);
+        hairline(l, height, sides);
+        return l;
     }
     void hairLong(int slot, float len) {
-        hairCap(slot, 0.006f);
-        const int l = S.layer(slot, 0.007f);
-        S.add(l, S.cone(r.head, {0, 0.11f, -0.07f}, r.chest, {0, 0.24f - len, -0.13f}, 0.075f, 0.06f, 0.03f)).noisy(0.005f, 45, seed + 1);
-        for (float sx : {1.0f, -1.0f})
-            S.add(l, S.cone(r.head, {sx * 0.075f, 0.1f, -0.03f}, r.chest, {sx * 0.1f, 0.25f - len * 0.6f, -0.06f}, 0.03f, 0.022f, 0.03f)).noisy(0.004f, 45, seed + 2);
+        lockedCap(slot, CROWN, LONG_TOP_LOCKS, 0.006f, 0.158f, 0.045f);
+        constexpr int HANGING_LOCKS = 9;
+        constexpr float BACK_SPAN = 1.9f;
+        const int l = S.layer(slot, 0.006f);
+        S.add(l, S.cone(r.head, {0, 0.11f, -0.07f}, r.chest, {0, 0.24f - len, -0.12f}, 0.068f, 0.05f, 0.03f)).noisy(0.003f, 45, seed + 1);
+        mm::Rng rng(seed + 2);
+        for (int i = 0; i < HANGING_LOCKS; ++i) {
+            const float a = BACK_SPAN * (float(i) / float(HANGING_LOCKS - 1) - 0.5f);
+            const float drop = len * (0.85f + 0.2f * float(rng.next()));
+            const Vec3 top{0.072f * std::sin(a), 0.11f, -0.03f - 0.05f * std::cos(a)};
+            const Vec3 tip{0.1f * std::sin(a), 0.25f - drop, -0.07f - 0.07f * std::cos(a)};
+            S.add(l, S.cone(r.head, top, r.chest, tip, 0.024f, 0.009f, 0.012f)).noisy(0.002f, 50, seed + 3 + uint32_t(i));
+        }
         S.add(l, S.cut(r.head, {0, 0.142f, 0.06f}, {0, -0.3f, 1}, 0.01f));
     }
+    void ponytail(int slot) {
+        lockedCap(slot, CROWN, SLICKED_LOCKS, 0.002f, 0.165f, 0.05f);
+        const Vec3 tie{0, 0.13f, -0.11f};
+        const int l = S.layer(slot, 0.006f);
+        S.add(l, S.ell(r.head, tie, {0.024f, 0.022f, 0.022f}, 0.008f)).rigid(r.head);
+        for (float sx : {-1.0f, 0.0f, 1.0f})
+            S.add(l, S.cone(r.head, tie + Vec3{sx * 0.008f, -0.01f, -0.012f}, r.chest, {sx * 0.012f, 0.06f - 0.02f * std::abs(sx), -0.17f}, 0.017f, 0.006f, 0.01f))
+                .noisy(0.002f, 50, seed + 40 + uint32_t(sx + 1));
+        const int band = S.layer(LEATHER, 0.003f);
+        S.add(band, S.ell(r.head, tie + Vec3{0, -0.004f, -0.012f}, {0.017f, 0.01f, 0.012f}, 0.002f)).rigid(r.head);
+    }
+    void undercut(int slot) {
+        hairCap(slot, -0.005f, 0.17f, 0.06f, 0.0015f);
+        const int l = scalpLayer(slot, 0.01f, 0.0015f);
+        combedLocks(l, FOREHEAD_PARTING, UNDERCUT_LOCKS, 33);
+        S.add(l, S.cut(r.head, {0, 0.172f, 0}, {0, -1, 0.15f}, 0.006f));
+        hairline(l, 0.17f, 0.06f);
+    }
+    void sidePart(int slot) {
+        const int l = lockedCap(slot, SIDE_PARTING, PARTED_LOCKS, 0.004f, 0.16f, 0.045f);
+        S.add(l, S.ell(r.head, SIDE_PARTING + Vec3{0, 0.006f, -0.03f}, {0.0025f, 0.012f, 0.06f}, 0.003f)).sub();
+    }
+    void curls(int slot) { lockedCap(slot, CROWN, CURLS, 0.012f, 0.155f, 0.04f); }
     void braid(int slot) {
         const int l = S.layer(slot, 0.006f);
         const Vec3 a = S.P(r.head, {0, 0.07f, -0.1f}), b = S.P(r.chest, {0, 0.02f, -0.2f});
@@ -934,13 +1089,13 @@ struct Outfit {
         }
     }
     void mohawk(int slot) {
-        hairCap(slot, -0.005f, 0.17f, 0.06f, 0.0015f);  // stubble on the sides
+        hairCap(slot, -0.005f, 0.17f, 0.06f, 0.0015f);
         const int l = S.layer(slot, 0.005f);
         S.add(l, S.ell(r.head, {0, 0.205f, -0.02f}, {0.016f, 0.05f, 0.105f}, 0.01f, {-0.15f, 0, 0})).noisy(0.004f, 55, seed + 3).rigid(r.head);
         S.add(l, S.cut(r.head, {0, 0.17f, 0}, {0, -1, 0}, 0.006f));
     }
     void topknot(int slot, bool bun) {
-        hairCap(slot, 0.002f, 0.165f, 0.05f, 0.002f);
+        lockedCap(slot, CROWN, SLICKED_LOCKS, 0.002f, 0.165f, 0.05f);
         const int l = S.layer(slot, 0.005f);
         if (bun) {
             S.add(l, S.ell(r.head, {0, 0.13f, -0.12f}, {0.04f, 0.036f, 0.032f}, 0.01f)).noisy(0.002f, 60, seed + 4).rigid(r.head);
@@ -959,11 +1114,10 @@ struct Outfit {
         S.layers[I(l)].shapes.back().noisy(thick * 0.45f, 55, seed + seedOff).rigid(r.head);
         S.add(l, region).clip();
     }
-    void beardBase(int l) {
+    void beardBase(int l, float thick, bool hanging) {
         if (S.mh) {
-            // jaw and chin, feathered towards the cheeks; extra mass under the chin so the beard hangs
-            faceShell(l, S.ell(r.head, {0, 0.018f, 0.06f}, {0.08f, 0.072f, 0.088f}, 0.018f), 0.011f, 5);
-            S.add(l, S.ell(r.head, {0, -0.006f, 0.083f}, {0.034f, 0.036f, 0.028f}, 0.02f)).noisy(0.004f, 50, seed + 6).rigid(r.head);
+            faceShell(l, S.ell(r.head, {0, 0.018f, 0.06f}, {0.08f, 0.072f, 0.088f}, 0.018f), thick, 5);
+            if (hanging) S.add(l, S.ell(r.head, {0, -0.006f, 0.083f}, {0.034f, 0.036f, 0.028f}, 0.02f)).noisy(0.004f, 50, seed + 6).rigid(r.head);
         } else {
             S.add(l, S.ell(r.head, {0, 0.03f, 0.055f}, {0.066f, 0.07f, 0.058f})).noisy(0.0025f, 90, seed + 5);
             S.add(l, S.ell(r.head, {0, -0.004f, 0.08f}, {0.034f, 0.038f, 0.028f}, 0.02f)).noisy(0.002f, 90, seed + 6);
@@ -989,7 +1143,14 @@ struct Outfit {
     void facialHair(int slot, FacialHair kind) {
         const int l = S.layer(slot, 0.0055f);
         switch (kind) {
-            case FacialHair::FullBeard: beardBase(l); moustache(l, false); break;
+            case FacialHair::FullBeard:
+                beardBase(l, FULL_BEARD_THICKNESS, true);
+                moustache(l, false);
+                break;
+            case FacialHair::ShortBeard:
+                beardBase(l, SHORT_BEARD_THICKNESS, false);
+                moustache(l, false);
+                break;
             case FacialHair::MuttonChops:  // sideburns widening over the cheeks to the jaw, joined to the moustache
                 for (float sx : {1.0f, -1.0f}) {
                     const int c = S.layer(slot, 0.0045f);
@@ -1344,21 +1505,31 @@ void dressOutfit(Sculptor& S) {
     const Appearance& a = S.look;
     Outfit o{S, r, S.seed * 7919u + 17u, S.clothOffset};
 
-    // ---- hair and facial hair (MakeHuman bodies wear hair cards instead, see humanhair.hpp and characters.cpp)
-    switch (hairProxyStyle(a) >= 0 ? Hair::Bald : a.hair()) {
-        case Hair::Cropped: o.hairCap(HAIR, 0.0f); break;
-        case Hair::SweptBack:
-            o.hairCap(HAIR, 0.004f, 0.172f, 0.05f, 0.0015f);
-            S.add(int(S.layers.size()) - 1, S.ell(r.head, {0, 0.13f, -0.06f}, {0.075f, 0.075f, 0.08f}, 0.02f)).noisy(0.0015f, 70, o.seed + 30);
-            break;
+    const float rim = hairRim(equippedItem(a, EQ_HEAD));
+    const size_t hairFrom = S.layers.size();
+    switch (rim == HAIR_HIDDEN ? Hair::Bald : a.hair()) {
+        case Hair::Cropped: o.lockedCap(HAIR, CROWN, CROPPED_LOCKS, 0.0f, 0.158f, 0.045f); break;
+        case Hair::SweptBack: o.lockedCap(HAIR, FOREHEAD_PARTING, SWEPT_LOCKS, 0.004f, 0.172f, 0.05f); break;
         case Hair::Mohawk: o.mohawk(HAIR); break;
         case Hair::Long: o.hairLong(HAIR, 0.32f); break;
-        case Hair::Braid: o.hairCap(HAIR, 0.0f); o.braid(HAIR); break;
+        case Hair::Braid:
+            o.lockedCap(HAIR, CROWN, SLICKED_LOCKS, 0.0f, 0.158f, 0.045f);
+            o.braid(HAIR);
+            break;
         case Hair::Topknot: o.topknot(HAIR, false); break;
         case Hair::Bun: o.topknot(HAIR, true); break;
+        case Hair::Ponytail: o.ponytail(HAIR); break;
+        case Hair::Undercut: o.undercut(HAIR); break;
+        case Hair::SidePart: o.sidePart(HAIR); break;
+        case Hair::Curls: o.curls(HAIR); break;
         default: break;
     }
-    if (S.human() && !S.mh) o.facialHair(HAIR, a.facialHair());  // MakeHuman faces get beard cards (humanbeard.cpp)
+    if (rim != HAIR_UNCOVERED)
+        for (size_t i = hairFrom; i < S.layers.size(); ++i) S.add(int(i), S.cut(r.head, {0, rim, 0}, {0, 1, -0.25f}, 0.004f));
+    o.combFrom(hairFrom, hairFlowOrigin(a.hair()), HEAD_CENTRE, {0, 0, 1});
+    const size_t beardFrom = S.layers.size();
+    if (S.human()) o.facialHair(HAIR, a.facialHair());
+    o.combFrom(beardFrom, BEARD_FLOW_ORIGIN, BEARD_FLOW_TOWARD, {0, 1, 0});
 
     // ---- equipment, inside -> out (see LAYER_GAP); each item's layers are tagged with its slot
     const ItemInfo& head = equippedItem(a, EQ_HEAD);

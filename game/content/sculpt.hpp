@@ -112,6 +112,14 @@ struct Shape {
     Shape& nearOnly() { inProxy = false; return *this; }
 };
 
+struct HairFlow {
+    bool on = false;
+    Vec3 origin, axis{0, -1, 0}, seam{0, 0, 1};
+    void uv(Vec3 p, float& u, float& v) const;
+};
+constexpr int HAIR_TILES_AROUND = 12;
+constexpr float HAIR_TILE_LENGTH = 0.05f;
+
 /** One polygonised surface (several layers can share a material slot). */
 struct Layer {
     int slot = SKIN;
@@ -120,6 +128,7 @@ struct Layer {
     bool hard = false;   // smooth hard-surface plate: simplified more coarsely
     /** What the layer belongs to: an EquipSlot, LAYER_UNDERWEAR, or -1 (body, hair, prostheses). */
     int8_t equip = -1;
+    HairFlow flow;
     std::vector<Shape> shapes;
     Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     float eval(Vec3 p, float inflate) const;

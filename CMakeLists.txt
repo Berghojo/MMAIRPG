@@ -80,7 +80,6 @@ add_library(mm_game_logic STATIC
   game/content/characters.cpp
   game/content/model_cache.cpp
   game/content/humanbody.cpp
-  game/content/humanhair.cpp
   game/content/humanbeard.cpp
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp

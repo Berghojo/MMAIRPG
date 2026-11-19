@@ -10,7 +10,6 @@
 #include "engine/core/jobs.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/simplify.hpp"
-#include "game/content/humanhair.hpp"
 #include "game/content/items.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/sim/character.hpp"
@@ -105,48 +104,6 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
     return md;
 }
 
-/** MakeHuman hair cards on a sculpted character: hair under headwear (or a collar, a cape) is pressed onto the
- * scalp beneath it, cards entirely under it are dropped, and the layers shade the rest (the cards' own root
- * occlusion is kept). Pressing instead of cutting leaves no gaps at the edge of a hat, goggles or a hood. */
-MeshData fitHairCards(const Sculptor& S, MeshData md) {
-    std::vector<uint8_t> hidden(md.vertices.size());
-    float top = -1e9f;
-    for (const MeshVertex& v : md.vertices) top = std::max(top, v.py);
-    const BodyField& skin = S.mh->field;
-    auto skinDist = [&](Vec3 p) { return skin.sample(p, 0xffffffffu, 1.0f); };
-    for (size_t i = 0; i < md.vertices.size(); ++i) {
-        MeshVertex& v = md.vertices[i];
-        Vec3 p{v.px, v.py, v.pz};
-        const float nx = float(int32_t(v.normal << 22) >> 22) / 511.0f, ny = float(int32_t(v.normal << 12) >> 22) / 511.0f,
-                    nz = float(int32_t(v.normal << 2) >> 22) / 511.0f;
-        const Vec3 n = normalize(Vec3{nx, ny, nz});
-        float occ = 0;
-        for (float hh : {0.012f, 0.025f, 0.05f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, false)) / hh, 0.0f, 1.0f);
-        v.ao = uint8_t(std::lround(float(v.ao) * (1.0f - 0.7f * occ / 3.0f)));
-        // covered: inside a layer, poking just through it (around the head, where hoods are thin shells), or
-        // with a layer further out along the hair's normal (lower down the hair may lie on the clothes)
-        const bool head = p.y > top - 0.22f;
-        bool covered = fieldAt(S.layers, p, nullptr, false) < (head ? 0.003f : -0.002f);
-        for (float hh : {0.012f, 0.025f, 0.04f}) covered = covered || fieldAt(S.layers, p + n * hh, nullptr, false) < 0.0f;
-        if (!covered) continue;
-        hidden[i] = 1;
-        const float d = skinDist(p);  // pressed to 3 mm above the skin, under the layer
-        constexpr float H = 0.003f;
-        const Vec3 g{skinDist(p + Vec3{H, 0, 0}) - skinDist(p - Vec3{H, 0, 0}), skinDist(p + Vec3{0, H, 0}) - skinDist(p - Vec3{0, H, 0}),
-                     skinDist(p + Vec3{0, 0, H}) - skinDist(p - Vec3{0, 0, H})};
-        if (d > 0.003f && length(g) > 1e-6f) p = p - normalize(g) * (d - 0.003f);
-        v.px = p.x, v.py = p.y, v.pz = p.z;
-    }
-    std::vector<uint32_t> idx;
-    for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
-        const uint32_t a = md.indices[t], b = md.indices[t + 1], c = md.indices[t + 2];
-        if (hidden[a] && hidden[b] && hidden[c]) continue;
-        idx.insert(idx.end(), {a, b, c});
-    }
-    md.indices = std::move(idx);
-    return md;
-}
-
 /** A level of detail of a MakeHuman mesh: unused vertices dropped, edges collapsed within `maxError` metres (and
  * down to `targetTriangles` if given). UV seams are open boundaries in the split render mesh and stay put; vertices
  * keep their attributes. */
@@ -165,34 +122,6 @@ MeshData simplifyMakeHuman(const MeshData& md, float maxError, size_t targetTria
         out.skin.push_back(md.skin[origin[i]]);
     }
     return out;
-}
-
-/**
- * Hair underlay: the scalp under the hair cards takes the hair's colour (the stubble tint, vertex byte r), so wherever
- * thinner LODs or alpha cut-outs open a gap between cards, hair shows instead of bare skin.
- */
-void hairUnderlay(const MeshData& cards, const Mat4& toHead, MeshData& skin) {
-    constexpr float BROW_HEIGHT = 0.15f, BEHIND_EARS = -0.02f, NAPE = 0.02f;  // head-local: the face stays skin
-    constexpr float CELL = 0.015f;
-    auto key = [](Vec3 p) {
-        return std::make_tuple(int(std::floor(p.x / CELL)), int(std::floor(p.y / CELL)), int(std::floor(p.z / CELL)));
-    };
-    std::map<std::tuple<int, int, int>, int> covered;
-    for (const MeshVertex& v : cards.vertices) ++covered[key({v.px, v.py, v.pz})];
-    for (MeshVertex& v : skin.vertices) {
-        const Vec3 l = toHead.transformPoint({v.px, v.py, v.pz});
-        const bool scalp = l.y > BROW_HEIGHT || (l.z < BEHIND_EARS && l.y > NAPE);
-        if (!scalp) continue;
-        const auto [x, y, z] = key({v.px, v.py, v.pz});
-        int near = 0;
-        for (int dx = -1; dx <= 1; ++dx)
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dz = -1; dz <= 1; ++dz)
-                    if (auto it = covered.find({x + dx, y + dy, z + dz}); it != covered.end()) near += it->second;
-        constexpr int FULL = 6;
-        const int tint = std::min(255, near * 255 / FULL);
-        v.r = uint8_t(std::max<int>(v.r, tint));
-    }
 }
 
 /** Bones whose skin is the face and scalp: the head and every bone below it in the hierarchy (jaw, eyes). */
@@ -419,6 +348,28 @@ void buildProxy(const Sculptor& S, const CharacterLod& near, CharacterLod& proxy
 /** Vertex piece tag (MeshVertex::g): armour slot + 1 for the pieces that take piece colours, 0 for everything else. */
 uint8_t pieceTag(int equip) { return equip >= 0 && equip < EQ_ARMOUR_SLOTS ? uint8_t(equip + 1) : 0; }
 
+void unwrapHairSeam(MeshData& md) {
+    constexpr float TURN = float(sculpt::HAIR_TILES_AROUND);
+    std::vector<uint32_t> shifted(md.vertices.size(), UINT32_MAX);
+    for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+        float lo = 1e9f, hi = -1e9f;
+        for (int k = 0; k < 3; ++k) lo = std::min(lo, md.vertices[md.indices[t + size_t(k)]].u), hi = std::max(hi, md.vertices[md.indices[t + size_t(k)]].u);
+        if (hi - lo < TURN * 0.5f) continue;
+        for (int k = 0; k < 3; ++k) {
+            uint32_t& i = md.indices[t + size_t(k)];
+            if (md.vertices[i].u >= 0) continue;
+            if (shifted[i] == UINT32_MAX) {
+                shifted[i] = uint32_t(md.vertices.size());
+                MeshVertex copy = md.vertices[i];
+                copy.u += TURN;
+                md.vertices.push_back(copy);
+                md.skin.push_back(md.skin[i]);
+            }
+            i = shifted[i];
+        }
+    }
+}
+
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     const std::vector<Layer>& layers = S.layers;
     const Layer& L = layers[li];
@@ -438,7 +389,8 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
         static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
         const float hard = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
         const int detail = L.slot == GLOW ? 0 : lod;  // glowing gauge faces sit a hair over their bezels: keep them exact
-        simplifyMesh(pos, idx, std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hard);
+        static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.0025f, 0.007f, 0.016f};
+        simplifyMesh(pos, idx, L.slot == HAIR ? HAIR_MAX_ERR[lod] : std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hard);
         const float h = L.cell * 0.25f;
         auto grad = [&](Vec3 p) {
             return Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),
@@ -478,8 +430,9 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                             if (d < ownD) ownD = d, own = &s;
                         }
                     const Vec3 rel = own ? p - own->c : Vec3{};
-                    const float u = own ? dot(rel, own->ax) / std::max(own->r.x, 1e-3f) : 0.0f;
-                    const float v2 = own ? dot(rel, own->ay) / std::max(own->r.y, 1e-3f) : 0.0f;
+                    float u = own ? dot(rel, own->ax) / std::max(own->r.x, 1e-3f) : 0.0f;
+                    float v2 = own ? dot(rel, own->ay) / std::max(own->r.y, 1e-3f) : 0.0f;
+                    if (L.flow.on) L.flow.uv(p, u, v2);
                     md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, 1.0f - 0.85f * occ / 4.0f);
                     md.vertices.back().g = pieceTag(L.equip);
                     // skin weights: rigid pieces follow their bones, everything else the anatomy
@@ -506,6 +459,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                 md.indices.push_back(remap[v]);
             }
         }
+        if (L.flow.on) unwrapHairSeam(md);
     }
 }
 
@@ -815,7 +769,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         for (int k = 0; k < 3; ++k) {
             if (parts3[k]->indices.empty()) continue;
             MeshData src = *parts3[k];
-            if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);  // stubble under the cards
+            if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             const MeshData fitted = fitMakeHumanMesh(S, src);
             // the face keeps the MakeHuman detail (a few millimetres move lips, lids and nose); the body under the
             // clothes may coarsen more. Split at the neck: the cut is an open edge both halves keep, so no crack opens
@@ -828,38 +782,6 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 appendMesh(dst, simplifyMakeHuman(head, HEAD_ERR[lod]));
                 appendMesh(dst, simplifyMakeHuman(body, BODY_ERR[lod]));
             }
-        }
-        // hair cards (the sculptor left the hair out for these styles); simplified on one side, then doubled
-        if (const int style = hairProxyStyle(S.look); style >= 0) {
-            // sculpted facial hair shares the slot: its UVs (unused by its shading) must not look like a card's
-            for (int lod = 0; lod < m.lodCount; ++lod)
-                for (MeshVertex& v : m.lods[size_t(lod)].slots[HAIR].vertices) v.u = v.v = 0;
-            const MeshData cards = fitHairCards(S, fitHairStyle(*S.mh, style));
-            const Mat4 toHead = S.B[size_t(S.r.head)].inverse();
-            for (int lod = 0; lod < m.lodCount; ++lod) hairUnderlay(cards, toHead, m.lods[size_t(lod)].slots[SKIN]);
-            // LOD 0 keeps every card (fewer leave holes in the dense styles up close). Cards barely simplify
-            // (their open edges stay), so the far LODs keep fewer whole cards instead: the
-            // outermost by the style's own occlusion (not the outfit's: a collar must not make the hair go
-            // first). One sheet per card, drawn from both sides. The proxies' cards are connected sheets: even LOD 0
-            // collapses their inside within a millimetre or two (open borders stay, so every sheet keeps its outline
-            // and the strand texture carries the detail).
-            static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {9000, 900, 150};
-            static constexpr float HAIR_ERR[CharacterModel::LODS] = {0.0015f, 0.004f, 0.012f};
-            for (int lod = 0; lod < m.lodCount && !cards.indices.empty(); ++lod) {
-                MeshData l = simplifyMakeHuman(reduceHairCards(cards, HAIR_TRIS[lod], lod == 2), HAIR_ERR[lod]);
-                appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
-            }
-        }
-    }
-    // procedural beard cards on MakeHuman faces (the sculptor leaves their facial hair out)
-    if (S.mh && S.look.facialHair() != FacialHair::None) {
-        const MeshData beard = beardCards(*S.mh, S.look.facialHair(), S.seed, S.r.head);
-        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 0};  // cards cannot collapse: every n-th; the proxy
-        for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {  // keeps only the stubble painted on the skin
-            if (EVERY[lod] == 0) continue;
-            MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
-            if (hairProxyStyle(S.look) < 0) addHairBackFaces(l);  // with hair cards the slot is drawn from both sides
-            appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
         }
     }
     // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone

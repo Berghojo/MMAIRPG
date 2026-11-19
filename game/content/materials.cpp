@@ -719,6 +719,32 @@ MaterialSample skinPores(float u, float v, const TexNoise& n) {
     return outMod(Col{m, m * 0.98f, m * 0.98f}, 0.08f * furrow + 0.1f * pore, h, 1.0f - 0.25f * pore);
 }
 
+MaterialSample hairStrands(float u, float v, const TexNoise& n) {
+    constexpr int HAIR_CLUMPS = 6;
+    const float wander = 0.3f * n.gfbm2(u, v, HAIR_CLUMPS, 2, 2);
+    const float x = u * float(HAIR_CLUMPS) + wander;
+    const int clump = int(std::floor(x));
+    const float across = x - float(clump);
+    const uint32_t id = hash2(n.seed, ((clump % HAIR_CLUMPS) + HAIR_CLUMPS) % HAIR_CLUMPS, 7);
+    const float crown = std::pow(std::sin(3.14159265f * across), 0.6f);
+    const float fine = n.gfbm2(u, v, 96, 3, 3);
+    const float strand = n.gfbm2(u + 0.37f, v, 40, 2, 2);
+    const float lift = 0.1f * (rnd(id, 1) - 0.5f);
+    float stray = 0;
+    constexpr int STRAY_CELLS_ACROSS = 8, STRAY_CELLS_ALONG = 2;
+    scatter(u, v, STRAY_CELLS_ACROSS, STRAY_CELLS_ALONG, 1, 1, 0x91u, n, [&](float dx, float dy, uint32_t h) {
+        if (rnd(h, 2) > 0.5f) return;
+        float lx, ly;
+        const float alongV = 1.5707963f + (rnd(h, 3) - 0.5f) * 0.25f;
+        rotate(dx / float(STRAY_CELLS_ACROSS), dy / float(STRAY_CELLS_ALONG), alongV, lx, ly);
+        stray = std::max(stray, capsule(lx, ly, 0.12f + 0.2f * rnd(h, 4), 0.004f, 0.0015f));
+    });
+    const float h = 0.3f + 0.4f * crown + lift + 0.1f * fine + 0.06f * strand + 0.08f * stray;
+    const float m = (0.62f + 0.42f * crown) * (1.0f + 0.25f * fine + 0.12f * strand) * (0.88f + 0.24f * rnd(id, 2)) + 0.1f * stray;
+    const float rough = -0.1f * crown + 0.05f * fine + 0.08f * (1.0f - crown);
+    return outMod(Col{m, m * 0.98f, m * 0.95f}, rough, h, 1.0f - 0.55f * (1.0f - crown) * (1.0f - crown));
+}
+
 MaterialSpec spec(const char* name, MaterialRecipe r, uint32_t seed, float normalStrength, float ao, bool cutout = false,
                   bool supersample = false) {
     MaterialSpec s;
@@ -771,6 +797,7 @@ std::vector<MaterialSpec> characterMaterialSpecs(uint32_t seed) {
     s[CM_HAMMERED] = spec("hammered", hammeredBrass, seed + 26, 2.5f, 0.0f);
     s[CM_PLATE] = spec("plate", rivetPlate, seed + 27, 3.0f, 0.5f, false, true);
     s[CM_RUBBER] = spec("rubber", rubber, seed + 28, 1.5f, 0.0f);
+    s[CM_HAIR] = spec("hair", hairStrands, seed + 29, 3.5f, 0.5f, false, true);
     for (MaterialSpec& m : s) m.modulation = true;  // multiplier/offset layers, see outMod
     return s;
 }

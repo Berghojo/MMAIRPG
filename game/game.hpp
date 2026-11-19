@@ -193,8 +193,8 @@ private:
     // streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
-        mm::GpuTexture skin, skinNormal, hair;
-        int skinLayers = 0, skinNormalLayers = 0, hairLayers = 0;
+        mm::GpuTexture skin, skinNormal;
+        int skinLayers = 0, skinNormalLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
     std::unique_ptr<mm::TextureStreamer> streamer_;

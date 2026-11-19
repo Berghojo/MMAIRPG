@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "engine/core/rng.hpp"
-#include "game/content/humanhair.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 
@@ -45,9 +45,13 @@ constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f
                               {0.62f, 0.63f, 0.65f}, {0.35f, 0.55f, 0.48f}, {0.5f, 0.12f, 0.1f}, {0.8f, 0.76f, 0.66f}};
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.35f, 0.22f, 0.12f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
+constexpr float HAIR_ROUGHNESS = 0.45f;
+constexpr float HAIR_RELIEF_DEPTH = 1.0f;
 constexpr Swatch SW_HAIR[] = {{0.06f, 0.05f, 0.05f}, {0.16f, 0.1f, 0.07f}, {0.28f, 0.18f, 0.11f}, {0.38f, 0.22f, 0.12f}, {0.45f, 0.17f, 0.08f},
                            {0.6f, 0.25f, 0.1f},   {0.36f, 0.15f, 0.06f}, {0.55f, 0.42f, 0.25f}, {0.75f, 0.6f, 0.36f}, {0.88f, 0.84f, 0.72f},
-                           {0.5f, 0.5f, 0.5f},    {0.86f, 0.87f, 0.9f},  {0.1f, 0.55f, 0.55f},  {0.45f, 0.2f, 0.65f},  {0.7f, 0.08f, 0.12f}};
+                           {0.5f, 0.5f, 0.5f},    {0.86f, 0.87f, 0.9f},  {0.1f, 0.55f, 0.55f},  {0.45f, 0.2f, 0.65f},  {0.7f, 0.08f, 0.12f},
+                           {0.62f, 0.3f, 0.14f},  {0.93f, 0.91f, 0.85f}, {0.66f, 0.6f, 0.5f},   {0.22f, 0.3f, 0.5f},   {0.25f, 0.4f, 0.18f},
+                           {0.78f, 0.38f, 0.48f}};
 constexpr Swatch SW_CLOTH[] = {{0.08f, 0.08f, 0.09f}, {0.2f, 0.2f, 0.21f},   {0.3f, 0.34f, 0.38f}, {0.12f, 0.16f, 0.3f},
                             {0.2f, 0.18f, 0.42f},  {0.1f, 0.35f, 0.38f},  {0.13f, 0.28f, 0.17f}, {0.33f, 0.34f, 0.18f},
                             {0.62f, 0.5f, 0.18f},  {0.6f, 0.4f, 0.2f},    {0.5f, 0.24f, 0.12f}, {0.36f, 0.08f, 0.08f},
@@ -89,11 +93,13 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
 }
 
 constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART"};
-constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT"};
-constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART"};
+constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT", "PFERDESCHWANZ", "UNDERCUT", "SEITENSCHEITEL", "LOCKEN"};
+constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART", "STOPPELN", "KURZBART"};
 constexpr int STYLE_COUNT[] = {int(Hair::Count), int(FacialHair::Count)};
 const char* const* STYLE_NAMES[] = {HAIR_N, BEARD_N};
 static_assert(sizeof(STYLE_COUNT) / sizeof(int) == size_t(StyleCategory::Count));
+static_assert(std::size(HAIR_N) == size_t(Hair::Count));
+static_assert(std::size(BEARD_N) == size_t(FacialHair::Count));
 
 constexpr const char* EQUIP_SLOT_N[] = {"KOPF", "SCHULTERN", "OBERTEIL", "HOSE", "SCHUHE", "RUCKSACK", "WAFFE", "NEBENHAND"};
 constexpr const char* PROSTHETIC_SLOT_N[] = {"ARM LINKS", "ARM RECHTS", "BEIN LINKS", "BEIN RECHTS", "GESICHT", "ZUSATZGLIED"};
@@ -383,8 +389,8 @@ Appearance randomAppearance(Species s, uint32_t seed) {
         const int id = *(options.begin() + rng.nextU32() % options.size());
         if (id != ITEM_NONE) equip(a, id);
     };
-    pick(StyleCategory::Hair, {1, 2, 3, 4, 5, 6, 7, 0});
-    pick(StyleCategory::FacialHair, {0, 0, 1, 2, 3, 4});
+    pick(StyleCategory::Hair, {1, 2, 3, 4, 5, 6, 7, 0, 8, 9, 10, 11});
+    pick(StyleCategory::FacialHair, {0, 0, 1, 2, 3, 4, 5, 6});
     // crowds are always dressed: top, trousers and shoes are never empty
     wear({ITEM_NONE, ITEM_NONE, IT_GOGGLES, IT_TOP_HAT, IT_BOWLER, IT_FLAT_CAP, IT_HOOD, IT_GAS_MASK});
     wear({IT_SHIRT, IT_WAISTCOAT, IT_GREATCOAT, IT_JACKET, IT_APRON, IT_PLATED, IT_WORK_APRON, IT_STREET_JACKET, IT_WAISTCOAT_SCARF, IT_JACKET_GAUNTLETS});
@@ -552,12 +558,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     m[METAL] = {colour(C_METAL), metalK == 0 ? 0.6f : 0.45f, 1, 0, 2};
     m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.25f : 0.32f, 1, 0, 2};
     m[GLOW] = {colour(C_GLOW), 0.3f, 0, 3.5f, 0};
-    m[HAIR] = {colour(C_HAIR), 0.5f, 0, 0, 9};
-    if (const int layer = hairProxyLayer(a); layer >= 0) {  // MakeHuman hair cards (sculpted beards share the slot)
-        m[HAIR].type = 12;
-        m[HAIR].detailLayer = layer;
-        m[HAIR].rough = hairProxyRoughness(a);
-    }
+    m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};               // lenses
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};      // glossy beads
     else m[EYES] = {colour(C_EYES), 0.15f, 0, 0, 10};
@@ -583,6 +584,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);  // riveted panels ~15 x 7.5 cm; enamel hides some
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
+    relief(HAIR, CM_HAIR, 1.0f, HAIR_RELIEF_DEPTH);
     relief(CLOTH, CM_TWILL, 0.045f, 0.7f);     // 48 threads: ~0.9 mm (coat wool, drill)
     relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);    // 32 threads: ~1.25 mm (canvas, linen)
     relief(LEATHER, CM_LEATHER, 0.06f, 1.0f);  // pebbled grain ~1.4 mm

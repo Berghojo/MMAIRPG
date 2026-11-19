@@ -21,7 +21,6 @@
 #include "engine/gfx/image.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
-#include "game/content/humanbeard.hpp"
 #include "game/sim/npc.hpp"
 
 using namespace mm;
@@ -36,33 +35,7 @@ struct Tri {
     Vec3 p[3], n[3];
     float ao[3], u[3], v[3], beard[3];
     Vec3 col, beardCol;
-    bool beardCard = false;
 };
-
-/** CPU twin of DYNAMIC_FS beardStrands() (shaders_mesh.hpp): x strand luminance, y coverage for beard card uv. */
-Vec2 beardStrands(float u, float v) {
-    const float cardSeed = std::floor((u - game::BEARD_CARD_U) * 0.5f);
-    const float cu = u - game::BEARD_CARD_U - cardSeed * 2.0f;
-    auto fract = [](float x) { return x - std::floor(x); };
-    auto sstep = [](float a, float b, float x) {
-        const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
-        return t * t * (3 - 2 * t);
-    };
-    const float side = sstep(0.0f, 0.45f, 1.0f - std::abs(cu * 2.0f - 1.0f));
-    float cover = 0, tone = 0.5f;
-    for (int layer = 0; layer < 2; ++layer) {
-        const float x = cu * 9.0f + float(layer) * 0.37f;
-        const float id = std::floor(x) + cardSeed * 11.0f + float(layer) * 31.0f;
-        const float h = fract(std::sin(id * 12.9898f) * 43758.5453f), h2 = fract(h * 91.7f);
-        const float c = fract(x) - 0.5f - (h - 0.5f) * 0.5f - v * v * (h2 - 0.5f) * 1.1f;
-        const float w = 0.2f * (1.0f - 0.7f * v);
-        const float len = (0.4f + 0.6f * fract(h * 7.31f)) * (0.45f + 0.55f * side);
-        const float on = (std::abs(c) <= w && v <= len && h2 <= 0.35f + 0.65f * side) ? 1.0f : 0.0f;
-        if (on > cover) tone = h;
-        cover = std::max(cover, on);
-    }
-    return {0.3f + 0.4f * tone, cover};
-}
 
 struct Canvas {
     int w, h;
@@ -97,14 +70,8 @@ void raster(Canvas& cv, int x0, int pw, const std::vector<Tri>& tris, float yaw,
                 float b2 = 1 - b0 - b1;
                 if (b0 < 0 || b1 < 0 || b2 < 0) continue;
                 Vec3 base = t.col;
-                if (t.beardCard) {  // procedural strands, alpha-tested like the client
-                    const Vec2 bs = beardStrands(t.u[0] * b0 + t.u[1] * b1 + t.u[2] * b2, t.v[0] * b0 + t.v[1] * b1 + t.v[2] * b2);
-                    if (bs.y < 0.5f) continue;
-                    base = base * (0.5f + bs.x);
-                } else {  // stubble under a beard (vertex byte r), as DYNAMIC_FS shades skin
-                    const float st = std::clamp((t.beard[0] * b0 + t.beard[1] * b1 + t.beard[2] * b2) * 1.3f, 0.0f, 1.0f) * 0.85f;
-                    base = base + (t.beardCol - base) * st;
-                }
+                const float stubble = std::clamp((t.beard[0] * b0 + t.beard[1] * b1 + t.beard[2] * b2) * 1.3f, 0.0f, 1.0f) * 0.85f;
+                base = base + (t.beardCol - base) * stubble;
                 const float zz = s[0].z * b0 + s[1].z * b1 + s[2].z * b2;
                 const size_t i = size_t(y) * size_t(cv.w) + size_t(x);
                 if (zz <= cv.z[i]) continue;
@@ -208,7 +175,6 @@ int main(int argc, char** argv) {
                 tr.beard[k] = slotOverride == game::SKIN ? float(v.r) / 255.0f : 0.0f;
                 if (slot < 0) slot = v.layer;
             }
-            tr.beardCard = slot == game::HAIR && tr.u[0] >= game::BEARD_CARD_U;
             const game::SlotMaterial& sm = mats[size_t(std::clamp(slot, 0, game::SLOT_COUNT - 1))];
             const int piece = md.vertices[md.indices[t]].g;  // piece colour as in the dynamic vertex shader
             Vec3 a = piece >= 1 && piece <= game::EQ_ARMOUR_SLOTS && (sm.pieceMask >> (piece - 1) & 1) ? sm.piece[size_t(piece - 1)] : sm.albedo;

@@ -142,6 +142,15 @@ void Shape::finish() {
     hi += V(m);
 }
 
+void HairFlow::uv(Vec3 p, float& u, float& v) const {
+    const Vec3 a = normalize(axis);
+    const Vec3 away = seam * -1.0f;
+    const Vec3 e1 = normalize(away - a * dot(away, a)), e2 = cross(a, e1);
+    const Vec3 d = p - origin;
+    u = std::atan2(dot(d, e2), dot(d, e1)) / (2 * PI) * float(HAIR_TILES_AROUND);
+    v = length(d) / HAIR_TILE_LENGTH;
+}
+
 float Layer::eval(Vec3 p, float inflate) const {
     float d = 1e9f;
     for (const Shape& s : shapes) {
