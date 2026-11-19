@@ -83,6 +83,11 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_BUCKLE_BOOTS, EQ_SHOES, "SCHNALLENSTIEFEL", P(Footwear::Boots),     FV_BUCKLES | FV_TOECAP, LEATHER, -1, {.armor = 3}, ALL, ANY_CLASS},
     {IT_SPLINT_BOOTS, EQ_SHOES, "SCHIENENSTIEFEL",  P(Footwear::Boots),     FV_BUCKLES | FV_SHIN | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, H | R, ANY_CLASS},
     {IT_PLATE_BOOTS,  EQ_SHOES, "PANZERSCHUHE",     P(Footwear::WorkBoots), FV_SABATON | FV_TOECAP, METAL, -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
+    {IT_SHORT_DUSTER,     EQ_TOP, "KURZER STAUBMANTEL", P(Torso::Duster), TV_GLOVES | TV_SHOULDER | TV_SHORT | TV_BARE_MIDRIFF, CLOTH, -1, {.armor = 4, .crit = 0.03f}, H | R, ANY_CLASS},
+    {IT_PLATE_BUSTIER,    EQ_TOP, "PANZERMIEDER",       P(Torso::Plated), TV_GAUNTLETS | TV_HORN | TV_REVEALING, METAL, -1, {.armor = 13, .maxHp = 10, .moveSpeed = 0.97f}, H | R, ANY_CLASS},
+    {IT_SHORT_FIELD_COAT, EQ_TOP, "KURZER FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_MEDKIT | TV_SHOULDER | TV_CUFFS | TV_SHORT | TV_BARE_MIDRIFF, CLOTH, -1, {.armor = 4, .staminaRegen = 1.06f}, H | R, ANY_CLASS},
+    {IT_LEATHER_BUSTIER,  EQ_TOP, "LEDERMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_TASSETS | TV_REVEALING, LEATHER, -1, {.armor = 6, .crit = 0.03f, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
+    {IT_ASYM_PAULDRONS,   EQ_SHOULDERS, "EINSEITIGE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ASYMMETRIC, METAL, -1, {.armor = 6}, ALL, ANY_CLASS},
 };
 // clang-format on
 
@@ -175,7 +180,7 @@ ItemStats equipmentStats(const Appearance& a) {
 int findItem(EquipSlot s, int piece, int variant) {
     if (piece == 0) return ITEM_NONE;
     for (int id = 1; id < ITEM_COUNT; ++id)
-        if (ITEMS[id].slot == s && ITEMS[id].piece == piece && ITEMS[id].variant == variant) return id;
+        if (ITEMS[id].slot == s && ITEMS[id].piece == piece && ITEMS[id].variant == uint32_t(variant)) return id;
     return -1;
 }
 

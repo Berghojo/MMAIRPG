@@ -44,9 +44,11 @@ struct Dome {
 
 }  // namespace
 
-void heavyPauldrons(Sculptor& S, int slot, int trimSlot, float size) {
+void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> sizes) {
     const HumanoidRig& r = S.r;
     for (int s = 0; s < 2; ++s) {
+        const float size = sizes[size_t(s)];
+        if (size <= 0) continue;
         const float sx = s == 0 ? 1.0f : -1.0f;
         const int ua = r.upperArm[size_t(s)];
         hs::Soup plate, trim;

@@ -38,6 +38,8 @@ enum ItemId : uint8_t {
     IT_LEATHER_TROUSERS, IT_LEATHER_LEGGINGS,           // Hose
     IT_TOWER_SHIELD,                                    // Nebenhand
     IT_BUCKLE_BOOTS, IT_SPLINT_BOOTS, IT_PLATE_BOOTS,   // Schuhe
+    IT_SHORT_DUSTER, IT_PLATE_BUSTIER, IT_SHORT_FIELD_COAT, IT_LEATHER_BUSTIER,  // Oberteil: the women's class looks
+    IT_ASYM_PAULDRONS,                                                       // Schultern
     ITEM_COUNT
 };
 
@@ -47,11 +49,18 @@ enum ItemId : uint8_t {
  * lames instead of the gauntlets' vambraces, buckled straps crossing the chest, one shoulder plate on the right
  * and brass cuffs at the wrists; (armour_hips.cpp) lamed tassets from the belt, a leather cuirass with a sternum gauge,
  * flap pockets on a long coat, and a short cape over it. */
-enum TopVariant : uint16_t {
+enum TopVariant : uint32_t {
     TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128,
     TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048,
-    TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768
+    TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768,
+    TV_SHORT = 1u << 16, TV_BARE_MIDRIFF = 1u << 17, TV_SLEEVELESS = 1u << 18
 };
+/** The women's class looks: TV_SHORT cuts a long coat at mid-thigh; TV_BARE_MIDRIFF trades the garment's front between
+ * the belt and the bust for a cropped bustier (leather, or a plate bustier on plated tops); TV_SLEEVELESS leaves the
+ * shoulders and upper arms bare (gloves, bracers and gauntlets stay). */
+constexpr uint32_t TV_REVEALING = TV_BARE_MIDRIFF | TV_SLEEVELESS;
+/** Schultern variant: one big plate on the left (shield / off-hand side), a small one on the right. */
+enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1 };
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
  * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
  * pouches (armour_hips.cpp). */
@@ -74,7 +83,7 @@ struct ItemInfo {
     const char* name;  // German, upper case (pixel font)
     /** Sculpt piece of the slot's enum (Headwear, Shoulders, Torso, Legwear, Footwear, Back, Weapon, Offhand). */
     uint8_t piece;
-    uint16_t variant;  // Oberteil: TopVariant bits, Hose: LegVariant bits, Schuhe: FootVariant bits
+    uint32_t variant;  // Oberteil: TopVariant bits, Schultern: ShoulderVariant, Hose: LegVariant bits, Schuhe: FootVariant bits
     uint8_t material;  // CharSlot of the main surface (CLOTH, CLOTH2, LEATHER, METAL)
     int8_t tint;       // palette index the material's colour slot gets on equip(); -1 keeps the wearer's colour
     ItemStats stats;

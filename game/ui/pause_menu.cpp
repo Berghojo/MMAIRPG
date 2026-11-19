@@ -6,13 +6,13 @@ int PauseMenu::entries() const {
     switch (page_) {
         case MenuPage::Main: return int(MenuEntry::Count);
         case MenuPage::Controls: return 1;                         // Back
-        case MenuPage::SwapClass: return int(ClassId::Count) + 1;  // the classes + Back
+        case MenuPage::SwapClass: return SEX_ENTRY + 2;
         case MenuPage::Closed: break;
     }
     return 0;
 }
 
-MenuCommand PauseMenu::press(MenuKey k, ClassId current) {
+MenuCommand PauseMenu::press(MenuKey k, ClassId current, Sex currentSex) {
     switch (k) {
         case MenuKey::Escape:
             if (page_ == MenuPage::Closed) openPage(MenuPage::Main, 0);
@@ -25,15 +25,15 @@ MenuCommand PauseMenu::press(MenuKey k, ClassId current) {
             if (n > 0) cursor_ = (cursor_ + (k == MenuKey::Up ? n - 1 : 1)) % n;
             return {};
         }
-        case MenuKey::Confirm: return open() ? activate(cursor_, current) : MenuCommand{};
+        case MenuKey::Confirm: return open() ? activate(cursor_, current, currentSex) : MenuCommand{};
     }
     return {};
 }
 
-MenuCommand PauseMenu::activate(int i, ClassId current) {
+MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
     if (i < 0 || i >= entries()) return {};
     if (i == backEntry()) {
-        press(MenuKey::Escape, current);
+        press(MenuKey::Escape, current, currentSex);
         return {};
     }
     switch (page_) {
@@ -41,16 +41,23 @@ MenuCommand PauseMenu::activate(int i, ClassId current) {
             switch (MenuEntry(i)) {
                 case MenuEntry::Resume: close(); break;
                 case MenuEntry::Controls: openPage(MenuPage::Controls, 0); break;
-                case MenuEntry::SwapClass: openPage(MenuPage::SwapClass, int(current)); break;
+                case MenuEntry::SwapClass:
+                    openPage(MenuPage::SwapClass, int(current));
+                    sex_ = currentSex;
+                    break;
                 case MenuEntry::Quit: close(); return {MenuCommand::Kind::Quit};
                 case MenuEntry::Count: break;
             }
             return {};
         case MenuPage::SwapClass: {
+            if (i == SEX_ENTRY) {
+                sex_ = sex_ == Sex::Male ? Sex::Female : Sex::Male;
+                return {};
+            }
             close();
             const ClassId c = ClassId(i);
-            if (c == current) return {};
-            return {MenuCommand::Kind::SwapClass, c};
+            if (c == current && sex_ == currentSex) return {};
+            return {MenuCommand::Kind::SwapClass, c, sex_};
         }
         case MenuPage::Controls:
         case MenuPage::Closed: break;
@@ -75,7 +82,7 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
 
 const char* PauseMenu::classWeapon(ClassId c) {
     switch (c) {
-        case ClassId::Bollwerk: return "SAEBEL + TURMSCHILD";
+        case ClassId::Bollwerk: return "DAMPFHAMMER + TURMSCHILD";
         case ClassId::Feldscher: return "LATERNENSTAB";
         case ClassId::Klinge: return "ZWEI HACKMESSER";
         case ClassId::Schuetze: return "DAMPFGEWEHR";

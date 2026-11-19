@@ -77,6 +77,9 @@ struct WeaponAnimProfile {
 };
 /** Profile of a Weapon id (unknown ids fall back to the unarmed row). */
 const WeaponAnimProfile& weaponAnimProfile(uint8_t weapon);
+/** The off hand closes on the haft of a two-handed weapon only when it carries nothing itself: a shield arm keeps its
+ * guard and the weapon is swung one-handed (the Bollwerk's steam hammer behind the tower shield). */
+inline bool gripsWithBothHands(const WeaponAnimProfile& wp, uint8_t offhand) { return wp.twoHanded && offhand == 0; }
 int weaponAnimProfileCount();
 /** Development aid for the grab-pose fitting tool (test "Werkzeug: Griffposen ..."): replaces a row's grab pose in
  * place. Not for game code (the table is otherwise constant). */

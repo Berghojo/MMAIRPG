@@ -47,6 +47,8 @@ struct GameOptions {
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
     /** Class of the local player. */
     ClassId playerClass = ClassId::Klinge;
+    /** Sex of the local player's class look. */
+    Sex playerSex = Sex::Female;
     /** Group members including the player (1..5); empty seats are filled with bots. */
     int partySize = PARTY_SIZE;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
@@ -76,8 +78,11 @@ public:
     void showProfiler(bool on) { profiler_ = on; }
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
-    /** Character line-up at the player (camera via setCamera): -1 = off, Archetype::Count = all, else one. */
+    /** Character line-up at the player (camera via setCamera): -1 = off, SHOWCASE_ALL, SHOWCASE_CLASSES (the eight
+     * class looks, weapons drawn), else one archetype. */
     void showcase(int which) { showcase_ = which; }
+    static constexpr int SHOWCASE_ALL = int(Archetype::Count);
+    static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
     /** Headless demo: start a dungeon run; `atBoss` skips the trash and places the party in the arena. */
     void startDungeon(bool atBoss);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
@@ -151,7 +156,7 @@ private:
     bool updateMenu(mm::Input& in);
     MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests (game/hud.cpp)
     void drawPauseMenu(int w, int h);
-    void swapPlayerClass(ClassId c);
+    void swapPlayerClass(ClassId c, Sex sex);
     PauseMenu menu_;
     float menuMouseX_ = -1, menuMouseY_ = -1;  // cursor last frame (hover follows the mouse only when it moves)
     // ---- /MENU
@@ -166,6 +171,7 @@ private:
     /** Appearance of an archetype; the showcase's Default figure takes GameOptions::showcaseLook. */
     Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
+    void addShowcase();
 
     mm::Window& window_;
     GameOptions opts_;

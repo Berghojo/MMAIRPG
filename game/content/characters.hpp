@@ -16,7 +16,9 @@ namespace game {
 /** The fixed characters of the game world (party companions, enemies); the player designs their own. */
 /** Undercity trash looks are appended (Rustbot, Ganger) so the showcase indices of the others stay stable.
  * Default is the naked default figure (showcase only; `--look` replaces it with another appearance). */
-enum class Archetype { Hero, Vanguard, Mender, Striker, Scrapper, Brute, Boss, Rustbot, Ganger, Default, Count };
+/** Party archetypes come first, in party-look order (game/sim/party.hpp classLook): Hero..Striker are the classes'
+ * first looks, Gunslinger..Reaver the other sex of each class. */
+enum class Archetype { Hero, Vanguard, Mender, Striker, Gunslinger, Shieldmaiden, Surgeon, Reaver, Scrapper, Brute, Boss, Rustbot, Ganger, Default, Count };
 const char* archetypeName(Archetype a);
 /** The look of an archetype (Hero: the default player character). */
 Appearance archetypeAppearance(Archetype a);

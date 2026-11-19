@@ -97,6 +97,31 @@ void gauge(ModelParts& m, const Mat4& at, Vec3 centre, Vec3 n, float r, float sw
     needle.append(hs::box({0, 0.0055f, r * 0.4f}, {0.0012f, 0.0008f, r * 0.45f}, 0), at * rotY(-sweep * 0.5f));
     addMoving(m, METAL, std::move(needle), SteamMotion::Needle, centre, n, sweep);
 }
+/** Glass energy chamber along +Z (z0..z1) at (x, y): the glowing steam core in a caged brass frame, end caps and
+ * clamp bands. The blue core is the signature of every steam weapon. */
+void energyChamber(ModelParts& m, float x, float y, float z0, float z1, float r) {
+    const Mat4 axis = T(x, y, 0) * yToZ();
+    m[GLOW].append(hs::cylinder(r, z0, z1, 14, r * 0.3f), axis);
+    for (float z : {z0, z1}) m[TRIM].append(hs::cylinder(r * 1.3f, z - 0.007f, z + 0.007f, 14, 0.002f), axis);
+    constexpr int BARS = 4;
+    for (int k = 0; k < BARS; ++k) {
+        const float a = (float(k) + 0.5f) * 2 * PI / BARS;
+        const Vec3 d{std::cos(a) * r * 1.12f, std::sin(a) * r * 1.12f, 0};
+        m[METAL].append(hs::sweep(hs::circle(r * 0.14f, 5), {Vec3{x, y, z0} + d, Vec3{x, y, z1} + d}));
+    }
+}
+/** A brass ring of radius `r` round the axis `axis` through `centre` that spins with the steam drive. */
+void spinningRing(ModelParts& m, Vec3 centre, Vec3 axis, Vec3 across, float r, float thick, float turns) {
+    const Vec3 a = normalize(axis), u = normalize(across), v = cross(a, u);
+    std::vector<Vec3> ring;
+    constexpr int SEGMENTS = 18;
+    for (int k = 0; k < SEGMENTS; ++k) {
+        const float t = float(k) * 2 * PI / SEGMENTS;
+        ring.push_back(centre + u * (std::cos(t) * r) + v * (std::sin(t) * r));
+    }
+    hs::Soup soup = hs::sweep(hs::roundRect(thick, thick * 1.6f, thick * 0.3f), ring, true, a);
+    addMoving(m, TRIM, std::move(soup), SteamMotion::Spin, centre, a, turns);
+}
 /** Short exhaust stack from `base` towards `dir`, its mouth a vent. */
 void exhaust(ModelParts& m, Vec3 base, Vec3 dir, float len, float r, float puff) {
     dir = normalize(dir);
@@ -156,6 +181,10 @@ ModelParts cleaver() {
     for (const auto& hole : holes)
         for (const Vec2& p : hole) half.push_back(h(p));
     m[METAL].append(hs::extrude(o, holes, half, 0.0006f), bladePlane());
+    for (size_t k = 0; k + 1 < holes.size(); ++k) {
+        const std::vector<Vec2> cell = holes[k];
+        m[GLOW].append(hs::extrude(cell, h(cell.front()) * 0.7f, 0.0005f), bladePlane());
+    }
     // brass heel plates riveted through the blade, both faces
     const std::vector<Vec2> heel{{0.07f, -0.17f}, {0.13f, -0.17f}, {0.15f, -0.12f}, {0.13f, -0.05f}, {0.07f, -0.05f}};
     for (float sx : {1.0f, -1.0f}) {
@@ -243,6 +272,12 @@ ModelParts steamHammer() {
     m[LEATHER].append(hs::cylinder(0.019f, -0.22f, 0.66f, 12, 0.004f), T(0, GRIP_Y, 0) * yToZ());
     grip(m, -0.2f, -0.02f, 0.023f, CLOTH2);
     for (float z : {0.1f, 0.4f, 0.62f}) m[TRIM].append(hs::cylinder(0.024f, -0.012f, 0.012f, 12, 0.003f), T(0, GRIP_Y, z) * yToZ());
+    energyChamber(m, 0, GRIP_Y, 0.12f, 0.38f, 0.026f);
+    energyChamber(m, 0, GRIP_Y, 0.42f, 0.6f, 0.026f);
+    for (float sx : {1.0f, -1.0f}) {
+        steamCylinder(m, sx * 0.05f, GRIP_Y, 0.3f, 0.52f, 0.013f, 0.05f);
+        for (float z : {0.34f, 0.48f}) m[METAL].append(hs::box({sx * 0.036f, GRIP_Y, z}, {0.012f, 0.006f, 0.006f}, 0.001f));
+    }
     // head: an iron drum across the shaft with brass end bands, a piston on top and a glowing pressure window
     const Mat4 head = T(0, GRIP_Y, 0.72f);
     m[METAL].append(hs::cylinder(0.07f, -0.14f, 0.14f, 20, 0.012f), head);
@@ -304,6 +339,10 @@ ModelParts lanternStaff() {
         return ring;
     }(), true), L);
     pommel(m, -0.47f, 0.02f);
+    energyChamber(m, 0, GRIP_Y, 0.88f, 1.04f, 0.03f);
+    const Vec3 lantern{apex.x, apex.y, apex.z - 0.135f};
+    spinningRing(m, lantern, {0, 0, 1}, {1, 0, 0}, 0.06f, 0.0045f, 1.5f);
+    spinningRing(m, lantern, {0, -1, -0.35f}, {1, 0, 0}, 0.07f, 0.004f, 1.0f);
     // steam drive: a cylinder clamped to the shaft, a gauge below it, a chimney on the lantern roof
     steamCylinder(m, 0.027f, GRIP_Y, 0.56f, 0.76f, 0.0095f, 0.04f);
     for (float z : {0.6f, 0.72f}) m[METAL].append(hs::box({0.018f, GRIP_Y, z}, {0.004f, 0.006f, 0.006f}, 0.001f));
@@ -359,6 +398,9 @@ ModelParts steamRifle() {
         std::vector<Vec3> tube{{sx * 0.022f, -0.05f, 0.21f}, {sx * 0.026f, -0.03f, 0.23f}, {sx * 0.016f, -0.01f, 0.25f}, {sx * 0.012f, -0.002f, 0.28f}};
         m[GLOW].append(hs::sweep(hs::circle(0.0035f, 6), tube));
     }
+    energyChamber(m, 0, 0.03f, 0.24f, 0.62f, 0.016f);
+    for (float z : {0.36f, 0.5f}) m[METAL].append(hs::box({0, 0.015f, z}, {0.005f, 0.008f, 0.005f}, 0.001f));
+    for (float sx : {1.0f, -1.0f}) steamCylinder(m, sx * 0.03f, -0.006f, 0.17f, 0.3f, 0.0105f, 0.03f);
     // steam drive: a bolt that kicks back with the shot, a gear on the receiver, steam out of the brake ports
     hs::Soup bolt;
     bolt.append(hs::cylinder(0.0045f, 0.0f, 0.03f, 8, 0.001f), T(0.021f, 0.006f, 0.1f) * rotZ(-PI / 2));
@@ -430,12 +472,35 @@ ModelParts towerShield(float sx) {
     Vec3 gp, gn;
     board(0.5f, 0.42f, gp, gn);
     const Mat4 gear = T(gp.x + 0.014f, gp.y, gp.z) * rotY(PI / 2);
-    m[TRIM].append(hs::extrude(hs::gearOutline(10, 0.085f, 0.105f), {hs::circle(0.045f, 16)}, {0.006f}, 0.0015f), gear);
+    hs::Soup wheel;
+    wheel.append(hs::extrude(hs::gearOutline(10, 0.085f, 0.105f), {hs::circle(0.045f, 16)}, {0.006f}, 0.0015f), gear);
+    addMoving(m, TRIM, std::move(wheel), SteamMotion::Spin, {gp.x + 0.014f, gp.y, gp.z}, {1, 0, 0}, 0.5f);
     m[METAL].append(hs::cylinder(0.04f, -0.004f, 0.012f, 16, 0.003f), gear * rotX(PI / 2));
-    m[TRIM].append(hs::cylinder(0.016f, 0.008f, 0.02f, 10, 0.003f), gear * rotX(PI / 2));
+    m[GLOW].append(hs::cylinder(0.03f, 0.012f, 0.016f, 16, 0.001f), gear * rotX(PI / 2));
+    m[TRIM].append(hs::cylinder(0.016f, 0.008f, 0.022f, 10, 0.003f), gear * rotX(PI / 2));
+    Vec3 cp, cn;
+    board(0.5f, 0.2f, cp, cn);
+    steamCylinder(m, cp.x + 0.03f, cp.y, -0.13f, 0.09f, 0.017f, 0.05f);
+    for (float u : {0.25f, 0.75f}) {
+        Vec3 tp, tn;
+        board(u, 0.93f, tp, tn);
+        exhaust(m, tp + tn * 0.02f, {0.3f, 1, 0}, 0.06f, 0.011f, 0.16f);
+    }
     if (sx < 0) {
+        const Mat4 mirror = Mat4::scale({-1, 1, 1});
         ModelParts mm;
-        for (int s = 0; s < SLOT_COUNT; ++s) mm[s].append(m[s], Mat4::scale({-1, 1, 1}));
+        for (int s = 0; s < SLOT_COUNT; ++s) mm[s].append(m[s], mirror);
+        for (MovingPart mp : m.moving) {
+            hs::Soup soup;
+            soup.append(mp.soup, mirror);
+            mp.soup = std::move(soup);
+            mp.pivot.x = -mp.pivot.x, mp.axis.x = -mp.axis.x;
+            mm.moving.push_back(std::move(mp));
+        }
+        for (VentSpec v : m.vents) {
+            v.pos.x = -v.pos.x, v.dir.x = -v.dir.x;
+            mm.vents.push_back(v);
+        }
         return mm;
     }
     return m;

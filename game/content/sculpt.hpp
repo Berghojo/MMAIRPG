@@ -2,6 +2,7 @@
 // Internal to the character generator: signed distance shapes, layers and the sculptor that
 // turns an Appearance into layered SDF surfaces (see characters.cpp for meshing).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <deque>
 #include <optional>
@@ -278,7 +279,8 @@ public:
 };
 
 /** Heavy plate of the Bollwerk (armour_heavy.cpp), modelled into Sculptor::modelled. */
-void heavyPauldrons(Sculptor& S, int slot, int trimSlot, float size);
+/** Left and right pauldron sizes (0 = none on that side). */
+void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> sizes);
 void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate);
 void greatHelm(Sculptor& S, int slot, int trimSlot);
 void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int beltSlot, int trimSlot);

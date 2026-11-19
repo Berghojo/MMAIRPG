@@ -20,81 +20,118 @@ TEST("Menue: Esc oeffnet und schliesst, Pfeile laufen im Kreis") {
     game::PauseMenu m;
     CHECK(!m.open());
     CHECK_EQ(m.entries(), 0);
-    m.press(MenuKey::Down, ClassId::Klinge);  // closed: navigation does nothing
-    m.press(MenuKey::Confirm, ClassId::Klinge);
+    m.press(MenuKey::Down, ClassId::Klinge, game::Sex::Female);  // closed: navigation does nothing
+    m.press(MenuKey::Confirm, ClassId::Klinge, game::Sex::Female);
     CHECK(!m.open());
-    m.press(MenuKey::Escape, ClassId::Klinge);
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
     CHECK(m.page() == MenuPage::Main);
     CHECK_EQ(m.cursor(), 0);
     CHECK_EQ(m.entries(), int(game::MenuEntry::Count));
-    m.press(MenuKey::Up, ClassId::Klinge);  // wraps to the last entry
+    m.press(MenuKey::Up, ClassId::Klinge, game::Sex::Female);  // wraps to the last entry
     CHECK_EQ(m.cursor(), int(game::MenuEntry::Quit));
-    m.press(MenuKey::Down, ClassId::Klinge);
+    m.press(MenuKey::Down, ClassId::Klinge, game::Sex::Female);
     CHECK_EQ(m.cursor(), 0);
-    m.press(MenuKey::Escape, ClassId::Klinge);
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
     CHECK(!m.open());
     // Resume closes
-    m.press(MenuKey::Escape, ClassId::Klinge);
-    CHECK(m.press(MenuKey::Confirm, ClassId::Klinge).kind == MenuCommand::Kind::None);
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    CHECK(m.press(MenuKey::Confirm, ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::None);
     CHECK(!m.open());
 }
 
 TEST("Menue: Untermenues, Esc fuehrt zurueck, Beenden") {
     game::PauseMenu m;
-    m.press(MenuKey::Escape, ClassId::Klinge);
-    m.press(MenuKey::Down, ClassId::Klinge);  // Controls
-    m.press(MenuKey::Confirm, ClassId::Klinge);
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    m.press(MenuKey::Down, ClassId::Klinge, game::Sex::Female);  // Controls
+    m.press(MenuKey::Confirm, ClassId::Klinge, game::Sex::Female);
     CHECK(m.page() == MenuPage::Controls);
     CHECK_EQ(m.backEntry(), 0);
-    m.press(MenuKey::Escape, ClassId::Klinge);  // back, cursor on the submenu's entry
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);  // back, cursor on the submenu's entry
     CHECK(m.page() == MenuPage::Main);
     CHECK_EQ(m.cursor(), int(game::MenuEntry::Controls));
-    CHECK(m.activate(int(game::MenuEntry::Controls), ClassId::Klinge).kind == MenuCommand::Kind::None);
+    CHECK(m.activate(int(game::MenuEntry::Controls), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::None);
     CHECK(m.page() == MenuPage::Controls);
-    m.activate(m.backEntry(), ClassId::Klinge);  // "Back" by click
+    m.activate(m.backEntry(), ClassId::Klinge, game::Sex::Female);  // "Back" by click
     CHECK(m.page() == MenuPage::Main);
-    const MenuCommand q = m.activate(int(game::MenuEntry::Quit), ClassId::Klinge);
+    const MenuCommand q = m.activate(int(game::MenuEntry::Quit), ClassId::Klinge, game::Sex::Female);
     CHECK(q.kind == MenuCommand::Kind::Quit);
     CHECK(!m.open());
 }
 
 TEST("Menue: Klassenwahl startet bei der aktiven Klasse, Maus und Tastatur") {
     game::PauseMenu m;
-    m.press(MenuKey::Escape, ClassId::Feldscher);
-    m.activate(int(game::MenuEntry::SwapClass), ClassId::Feldscher);
+    m.press(MenuKey::Escape, ClassId::Feldscher, game::Sex::Female);
+    m.activate(int(game::MenuEntry::SwapClass), ClassId::Feldscher, game::Sex::Female);
     CHECK(m.page() == MenuPage::SwapClass);
     CHECK_EQ(m.cursor(), int(ClassId::Feldscher));
-    CHECK_EQ(m.entries(), int(ClassId::Count) + 1);
-    CHECK_EQ(m.backEntry(), int(ClassId::Count));
+    CHECK_EQ(m.entries(), int(ClassId::Count) + 2);
+    CHECK_EQ(m.backEntry(), int(ClassId::Count) + 1);
     // the current class again: closes without a swap
-    CHECK(m.press(MenuKey::Confirm, ClassId::Feldscher).kind == MenuCommand::Kind::None);
+    CHECK(m.press(MenuKey::Confirm, ClassId::Feldscher, game::Sex::Female).kind == MenuCommand::Kind::None);
     CHECK(!m.open());
     // keyboard: one down from Feldscher is Klinge
-    m.press(MenuKey::Escape, ClassId::Feldscher);
-    m.press(MenuKey::Down, ClassId::Feldscher);
-    m.press(MenuKey::Down, ClassId::Feldscher);
-    m.press(MenuKey::Confirm, ClassId::Feldscher);
-    m.press(MenuKey::Down, ClassId::Feldscher);
-    MenuCommand c = m.press(MenuKey::Confirm, ClassId::Feldscher);
+    m.press(MenuKey::Escape, ClassId::Feldscher, game::Sex::Female);
+    m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
+    m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
+    m.press(MenuKey::Confirm, ClassId::Feldscher, game::Sex::Female);
+    m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
+    MenuCommand c = m.press(MenuKey::Confirm, ClassId::Feldscher, game::Sex::Female);
     CHECK(c.kind == MenuCommand::Kind::SwapClass);
     CHECK(c.cls == ClassId::Klinge);
     CHECK(!m.open());
     // mouse: hover moves the cursor, out-of-range clicks and hovers are ignored, a click picks
-    m.press(MenuKey::Escape, ClassId::Klinge);
-    m.activate(int(game::MenuEntry::SwapClass), ClassId::Klinge);
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    m.activate(int(game::MenuEntry::SwapClass), ClassId::Klinge, game::Sex::Female);
     m.hover(int(ClassId::Bollwerk));
     CHECK_EQ(m.cursor(), int(ClassId::Bollwerk));
     m.hover(99);
     CHECK_EQ(m.cursor(), int(ClassId::Bollwerk));
-    CHECK(m.activate(-1, ClassId::Klinge).kind == MenuCommand::Kind::None);
+    CHECK(m.activate(-1, ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::None);
     CHECK(m.page() == MenuPage::SwapClass);
-    m.press(MenuKey::Escape, ClassId::Klinge);  // back to Main, cursor on "Swap Class"
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);  // back to Main, cursor on "Swap Class"
     CHECK_EQ(m.cursor(), int(game::MenuEntry::SwapClass));
-    m.activate(int(game::MenuEntry::SwapClass), ClassId::Klinge);
-    c = m.activate(int(ClassId::Schuetze), ClassId::Klinge);
+    m.activate(int(game::MenuEntry::SwapClass), ClassId::Klinge, game::Sex::Female);
+    c = m.activate(int(ClassId::Schuetze), ClassId::Klinge, game::Sex::Female);
     CHECK(c.kind == MenuCommand::Kind::SwapClass);
     CHECK(c.cls == ClassId::Schuetze);
     for (int i = 0; i < int(ClassId::Count); ++i) CHECK(std::string(game::PauseMenu::classWeapon(ClassId(i))).size() > 0);
+}
+
+TEST("Menue: Geschlecht umschalten, gleiche Klasse wechselt nur das Aussehen") {
+    game::PauseMenu m;
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    m.activate(int(game::MenuEntry::SwapClass), ClassId::Klinge, game::Sex::Female);
+    CHECK(m.sex() == game::Sex::Female);
+    CHECK(m.activate(game::PauseMenu::SEX_ENTRY, ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::None);
+    CHECK(m.open());  // the toggle keeps the page open
+    CHECK(m.sex() == game::Sex::Male);
+    const MenuCommand c = m.activate(int(ClassId::Klinge), ClassId::Klinge, game::Sex::Female);
+    CHECK(c.kind == MenuCommand::Kind::SwapClass);
+    CHECK(c.cls == ClassId::Klinge && c.sex == game::Sex::Male);
+    CHECK(!m.open());
+    // reopening starts on the player's sex again
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Male);
+    m.activate(int(game::MenuEntry::SwapClass), ClassId::Klinge, game::Sex::Male);
+    CHECK(m.sex() == game::Sex::Male);
+}
+
+TEST("Klassenfiguren: acht Aussehen, je Klasse eins pro Geschlecht") {
+    std::set<int> looks;
+    for (int c = 0; c < int(ClassId::Count); ++c)
+        for (game::Sex sex : {game::Sex::Male, game::Sex::Female}) {
+            const int look = game::classLook(ClassId(c), sex);
+            CHECK(look >= 0 && look < game::CLASS_LOOKS);
+            CHECK(game::lookSex(look) == sex);
+            looks.insert(look);
+        }
+    CHECK_EQ(int(looks.size()), game::CLASS_LOOKS);
+    std::set<int> first;  // the classes' first looks keep the ids 0..3
+    for (int c = 0; c < int(ClassId::Count); ++c) first.insert(game::classLook(ClassId(c)));
+    CHECK(first == std::set<int>({0, 1, 2, 3}));
+    game::Sex sex{};
+    CHECK(game::parseSex("w", sex) && sex == game::Sex::Female);
+    CHECK(game::parseSex("Maennlich", sex) && sex == game::Sex::Male);
+    CHECK(!game::parseSex("x", sex));
 }
 
 TEST("Steuerung: Tabelle vollstaendig, Esc ist das Menue, keine doppelten Spieltasten") {
@@ -146,7 +183,10 @@ TEST("Gruppe: Klassentausch gibt dem Bot der neuen Klasse die alte") {
     const int only = game::addPlayer(solo, 0, ClassId::Klinge);
     CHECK_EQ(game::swapClass(solo, only, ClassId::Schuetze), -1);
     CHECK(solo.slots[size_t(only)].cls == ClassId::Schuetze);
-    for (int r = 0; r < game::botRosterSize(); ++r) CHECK_EQ(game::botProfile(r).look, game::classLook(game::botProfile(r).cls));  // players look like companions
+    for (int r = 0; r < game::botRosterSize(); ++r) {  // players look like companions of their class and sex
+        const game::BotProfile& b = game::botProfile(r);
+        CHECK_EQ(b.look, game::classLook(b.cls, game::lookSex(b.look)));
+    }
 }
 
 namespace {
@@ -183,7 +223,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     const game::Actor& p = f.sim->player();
     CHECK_EQ(p.id, id);
     CHECK(p.cls == ClassId::Bollwerk);
-    CHECK_EQ(p.look, game::classLook(ClassId::Bollwerk));
+    CHECK_EQ(p.look, game::classLook(ClassId::Bollwerk, game::Sex::Female));  // the Klinge was a woman: so is the Bollwerk
     CHECK_NEAR(p.maxHp, game::classDef(ClassId::Bollwerk).maxHp, 1e-4);
     CHECK_NEAR(p.hp / p.maxHp, 0.5f, 1e-4);
     CHECK_NEAR(p.energy, p.maxEnergy, 1e-4);
@@ -200,7 +240,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     for (const game::Actor& a : f.sim->actors()) {
         CHECK(a.slot >= 0);
         CHECK(a.cls == f.sim->party().slots[size_t(a.slot)].cls);
-        CHECK_EQ(a.look, game::classLook(a.cls));
+        CHECK_EQ(a.look, game::classLook(a.cls, game::lookSex(a.look)));  // every look wears its class
         CHECK(a.hp <= a.maxHp);
         CHECK(names.insert(a.name).second);
     }
@@ -220,7 +260,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     }
     CHECK(f.sim->swapPlayerClass(ClassId::Schuetze));
     CHECK(f.sim->player().cls == ClassId::Schuetze);
-    CHECK_EQ(f.sim->player().look, game::classLook(ClassId::Schuetze));
+    CHECK_EQ(f.sim->player().look, game::classLook(ClassId::Schuetze, game::Sex::Female));
 }
 
 // ---- HUD glyphs (game/ui/hud_icons.*)

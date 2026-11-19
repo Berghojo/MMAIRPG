@@ -1,19 +1,24 @@
 #include "game/sim/party.hpp"
 
 #include <algorithm>
+#include <cctype>
 
 namespace game {
 
 namespace {
+constexpr int LOOK_SCHUETZE_M = 0, LOOK_BOLLWERK_M = 1, LOOK_FELDSCHER_F = 2, LOOK_KLINGE_F = 3;
+constexpr int LOOK_SCHUETZE_F = 4, LOOK_BOLLWERK_F = 5, LOOK_FELDSCHER_M = 6, LOOK_KLINGE_M = 7;
+constexpr int OTHER_SEX_OFFSET = 4;
+
 const BotProfile ROSTER[] = {
-    {"Konstanze", ClassId::Bollwerk, 1},  // city-watch enforcer with the riot shield
-    {"Salbei", ClassId::Feldscher, 2},    // ratfolk apothecary
-    {"Ventil", ClassId::Klinge, 3},       // brass errand automaton
-    {"Kimme", ClassId::Schuetze, 0},      // tinker with a steam rifle
-    {"Bruno", ClassId::Bollwerk, 1},
-    {"Mirte", ClassId::Feldscher, 2},
-    {"Sporn", ClassId::Klinge, 3},
-    {"Lunte", ClassId::Schuetze, 0},
+    {"Konstanze", ClassId::Bollwerk, LOOK_BOLLWERK_F},
+    {"Salbei", ClassId::Feldscher, LOOK_FELDSCHER_F},
+    {"Ventil", ClassId::Klinge, LOOK_KLINGE_M},
+    {"Kimme", ClassId::Schuetze, LOOK_SCHUETZE_F},
+    {"Bruno", ClassId::Bollwerk, LOOK_BOLLWERK_M},
+    {"Mirko", ClassId::Feldscher, LOOK_FELDSCHER_M},
+    {"Sporn", ClassId::Klinge, LOOK_KLINGE_F},
+    {"Lunte", ClassId::Schuetze, LOOK_SCHUETZE_M},
 };
 uint32_t mix(uint32_t x) {
     x ^= x >> 16;
@@ -53,13 +58,34 @@ const BotProfile& botProfile(int roster) { return ROSTER[size_t(std::clamp(roste
 
 int classLook(ClassId cls) {
     switch (cls) {
-        case ClassId::Schuetze: return 0;
-        case ClassId::Bollwerk: return 1;
-        case ClassId::Feldscher: return 2;
-        case ClassId::Klinge: return 3;
+        case ClassId::Schuetze: return LOOK_SCHUETZE_M;
+        case ClassId::Bollwerk: return LOOK_BOLLWERK_M;
+        case ClassId::Feldscher: return LOOK_FELDSCHER_F;
+        case ClassId::Klinge: return LOOK_KLINGE_F;
         case ClassId::Count: break;
     }
-    return 0;
+    return LOOK_SCHUETZE_M;
+}
+
+Sex lookSex(int look) {
+    const int first = look % OTHER_SEX_OFFSET;
+    const bool firstIsFemale = first == LOOK_FELDSCHER_F || first == LOOK_KLINGE_F;
+    const bool other = look >= OTHER_SEX_OFFSET;
+    return firstIsFemale != other ? Sex::Female : Sex::Male;
+}
+
+int classLook(ClassId cls, Sex sex) {
+    const int first = classLook(cls);
+    return lookSex(first) == sex ? first : first + OTHER_SEX_OFFSET;
+}
+
+bool parseSex(const std::string& s, Sex& out) {
+    std::string k;
+    for (char ch : s) k += char(std::tolower(static_cast<unsigned char>(ch)));
+    if (k == "m" || k == "maennlich" || k == "mann") out = Sex::Male;
+    else if (k == "w" || k == "f" || k == "weiblich" || k == "frau") out = Sex::Female;
+    else return false;
+    return true;
 }
 
 int swapClass(Party& party, int slot, ClassId cls) {

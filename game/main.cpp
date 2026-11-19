@@ -52,6 +52,7 @@ void usage() {
         "  --seed <zahl|text>        Weltseed\n"
         "  --name <name>             Spielername\n"
         "  --class <klasse>          bollwerk|feldscher|klinge|schuetze (Standard klinge)\n"
+        "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --bots <0..4>             Bots in der Gruppe (Standard: auf 5 auffuellen)\n"
         "  --party-size <1..5>       Gruppengroesse inklusive Spieler, Rest Bots (Standard 5)\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
@@ -77,7 +78,8 @@ void usage() {
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "  --ui <menu|steuerung|klassen|gruppe>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
-        "  --showcase <all|0..9>    Figurentypen ansehen (mit --camera; 0 Held .. 6 Boss, 7/8 Unterstadt-Gegner, 9 Grundfigur)\n"
+        "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
+        "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
         "  --style <standard|konzept> Bildstil; konzept = Prototyp des Concept-Art-Looks (im Spiel F4)\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
         "  --no-hud");
@@ -85,6 +87,7 @@ void usage() {
 
 Args parse(int argc, char** argv) {
     Args a;
+    bool sexGiven = false;
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -106,6 +109,13 @@ Args parse(int argc, char** argv) {
                 std::fprintf(stderr, "Unbekannte Klasse '%s' (bollwerk|feldscher|klinge|schuetze)\n", v.c_str());
                 std::exit(2);
             }
+        } else if (k == "--geschlecht" || k == "--sex") {
+            const std::string v = val();
+            if (!game::parseSex(v, a.game.playerSex)) {
+                std::fprintf(stderr, "Unbekanntes Geschlecht '%s' (m|w)\n", v.c_str());
+                std::exit(2);
+            }
+            sexGiven = true;
         } else if (k == "--bots") a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
         else if (k == "--party-size") a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
@@ -126,7 +136,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--showcase") {
             const std::string v = val();
-            a.showcase = v == "all" ? int(game::Archetype::Count) : std::atoi(v.c_str());
+            a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
         }
         else if (k == "--look") a.game.showcaseLook = val();
         else if (k == "--style") {  // CONCEPT
@@ -157,6 +167,7 @@ Args parse(int argc, char** argv) {
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
         }
     }
+    if (!sexGiven) a.game.playerSex = game::lookSex(game::classLook(a.game.playerClass));
     return a;
 }
 

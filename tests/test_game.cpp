@@ -648,8 +648,8 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
     };
     for (int s = 0; s < 2; ++s) {
         // Klinge: tassets (leather top lame, metal lames), thigh straps and pouches, all on the thigh
-        const Count lames = count(Archetype::Striker, r.thigh[size_t(s)], game::METAL);
-        const Count leather = count(Archetype::Striker, r.thigh[size_t(s)], game::LEATHER);
+        const Count lames = count(Archetype::Reaver, r.thigh[size_t(s)], game::METAL);
+        const Count leather = count(Archetype::Reaver, r.thigh[size_t(s)], game::LEATHER);
         CHECK(lames.verts > 200 && leather.verts > 200);
         CHECK(lames.inside == 0u);
         CHECK(leather.inside == 0u);
@@ -659,12 +659,12 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         CHECK(boss.verts > 100);
         CHECK(boss.inside == 0u);
     }
-    // Klinge: pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
-    const Count pecs = count(Archetype::Striker, r.chest, game::METAL), belly = count(Archetype::Striker, r.spine, game::METAL);
+    // Klinge (the man's cuirass): pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
+    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL), belly = count(Archetype::Reaver, r.spine, game::METAL);
     CHECK(pecs.verts > 200 && belly.verts > 200);
     CHECK(pecs.inside == 0u);
     CHECK(belly.inside == 0u);
-    CHECK(count(Archetype::Striker, r.chest, game::GLOW).verts > 0u);
+    CHECK(count(Archetype::Reaver, r.chest, game::GLOW).verts > 0u);
     // Schuetze: flap pockets on the duster's hips (leather flaps)
     CHECK(count(Archetype::Hero, r.pelvis, game::LEATHER).verts > 100u);
 }
@@ -672,7 +672,7 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
 TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen am Becken mitgefuehrt") {
     using game::Archetype;
     const auto& r = game::humanoidRig();
-    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker)), bw(game::archetypeAppearance(Archetype::Vanguard));
+    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Reaver)), bw(game::archetypeAppearance(Archetype::Vanguard));
     game::sculpt::sculptCharacter(kl);
     game::sculpt::sculptCharacter(bw);
     // Klinge: plate behind the chest (back plate), lames behind the spine
@@ -730,7 +730,7 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
             if (sh.op == game::sculpt::Shape::Hollow) return true;
         return false;
     };
-    for (Archetype a : {Archetype::Hero, Archetype::Mender}) {  // duster, field coat
+    for (Archetype a : {Archetype::Hero, Archetype::Surgeon}) {  // duster, field coat
         game::sculpt::Sculptor S(game::archetypeAppearance(a));
         game::sculpt::sculptCharacter(S);
         // over the knee the first coat material from the front is the back of the coat: the skirts are open
@@ -745,7 +745,9 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
         CHECK(firstZ(S, isCoat, hip.x + 0.14f, hip.y) > hip.z - 0.05f);
         const Vec3 chest = S.P(r.chest, {0, 0.03f, 0});
         const float coatChest = firstZ(S, isCoat, chest.x, chest.y);
-        if (a == Archetype::Mender) {
+        if (a == Archetype::Surgeon) {
+            CHECK(coatChest > chest.z);  // a man's field coat is buttoned
+        } else if (a == Archetype::Mender) {
             // the coat opens over a leather bodice from the belt up
             CHECK(coatChest < chest.z);
             CHECK(firstZ(S, [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && L.slot == game::LEATHER && !L.proxy; }, chest.x, chest.y) > chest.z);
@@ -753,7 +755,7 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
             CHECK(coatChest > chest.z);  // the Schuetze's coat stays closed above the belt
         }
     }
-    // Klinge: the jerkin is cut in a V at the throat (skin shows), still closed at the cuirass
+    // Klinge: the bustier leaves the throat bare (skin shows) and covers the bust
     game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker));
     game::sculpt::sculptCharacter(kl);
     auto top = [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && !L.proxy; };
@@ -763,9 +765,21 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
         CHECK(firstZ(kl, top, sternum.x, sternum.y) < skinZ + 0.004f);
     }
     CHECK(firstZ(kl, top, low.x, low.y) > low.z);
+    // the women's class looks bare the midriff between the bustier and the belt; the men's stay covered
+    for (Archetype a : {Archetype::Gunslinger, Archetype::Shieldmaiden, Archetype::Mender, Archetype::Striker, Archetype::Hero, Archetype::Vanguard,
+                        Archetype::Surgeon, Archetype::Reaver}) {
+        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+        if (!S.mh) continue;
+        game::sculpt::sculptCharacter(S);
+        const float y = (S.P(r.pelvis, {0, 0.12f, 0}).y + S.P(r.chest, {0, -0.05f, 0}).y) * 0.5f;
+        const float skinZ = firstZ(S, [](const game::sculpt::Layer& L) { return L.equip < 0; }, 0.0f, y);
+        const float topZ = firstZ(S, top, 0.0f, y);
+        const bool woman = a == Archetype::Gunslinger || a == Archetype::Shieldmaiden || a == Archetype::Mender || a == Archetype::Striker;
+        CHECK_EQ(topZ < skinZ + 0.004f, woman);
+    }
 }
 
-TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, Schuetze)") {
+TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Feldscher, Klinge, Schuetze)") {
     using game::Archetype;
     const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),
                            fs = game::archetypeAppearance(Archetype::Mender), kl = game::archetypeAppearance(Archetype::Striker);
@@ -773,11 +787,24 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung (Bollwerk, Feldscher, Klinge, 
     CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
     CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
     CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::IT_BOILER && sch.item(game::EQ_HEAD) == game::IT_WIDE_HAT);
-    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Sabre && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);
+    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);
     CHECK(game::equippedItem(bw, game::EQ_TOP).variant & game::TV_HORN);
-    CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_FIELD_COAT);
+    CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_SHORT_FIELD_COAT);
     CHECK((game::equippedItem(fs, game::EQ_TOP).variant & (game::TV_ARMBAND | game::TV_MEDKIT)) == (game::TV_ARMBAND | game::TV_MEDKIT));
     CHECK(kl.weapon() == game::Weapon::Cleaver && kl.offhand() == game::Offhand::Cleaver);
+    // the other sex of each class: same weapons, the women in revealing short or plated tops, the men covered
+    const std::pair<Archetype, Archetype> pairs[] = {{Archetype::Hero, Archetype::Gunslinger}, {Archetype::Vanguard, Archetype::Shieldmaiden},
+                                                     {Archetype::Surgeon, Archetype::Mender}, {Archetype::Reaver, Archetype::Striker}};
+    for (const auto& [man, woman] : pairs) {
+        const game::Appearance m = game::archetypeAppearance(man), w = game::archetypeAppearance(woman);
+        CHECK(m.s(game::SL_BUILD) < 0.5f && w.s(game::SL_BUILD) >= 0.5f);
+        CHECK(m.weapon() == w.weapon() && m.offhand() == w.offhand());
+        CHECK(game::equippedItem(w, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF);
+        CHECK(!(game::equippedItem(m, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF));
+        CHECK(game::equippedItem(w, game::EQ_TOP).piece == game::equippedItem(m, game::EQ_TOP).piece);  // same garment family
+    }
+    for (Archetype a : {Archetype::Shieldmaiden, Archetype::Striker})  // one big shoulder plate
+        CHECK(game::equippedItem(game::archetypeAppearance(a), game::EQ_SHOULDERS).variant & game::SV_ASYMMETRIC);
     // the tower shield rides on the forearm and has a holster on the back like every other weapon
     const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
     const auto& rig = game::humanoidRig();

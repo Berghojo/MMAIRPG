@@ -272,6 +272,10 @@ const char* archetypeName(Archetype a) {
         case Archetype::Vanguard: return "Bollwerk";
         case Archetype::Mender: return "Feldscherin";
         case Archetype::Striker: return "Klinge";
+        case Archetype::Gunslinger: return "Schuetzin";
+        case Archetype::Shieldmaiden: return "Bollwerk-Kriegerin";
+        case Archetype::Surgeon: return "Feldscher";
+        case Archetype::Reaver: return "Klinge-Kaempfer";
         case Archetype::Scrapper: return "Schrotthund";
         case Archetype::Brute: return "Kesselkoloss";
         case Archetype::Boss: return "Die Druckmeisterin";
@@ -281,6 +285,10 @@ const char* archetypeName(Archetype a) {
         default: return "?";
     }
 }
+
+namespace {
+constexpr int GLOW_STEAM_BLUE = 3;
+}  // namespace
 
 Appearance archetypeAppearance(Archetype a) {
     using SC = StyleCategory;
@@ -299,33 +307,72 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_BOILER, IT_RIFLE});
             col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
-                col(C_GLOW, 0);
+                col(C_GLOW, GLOW_STEAM_BLUE);
+            break;
+        case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.6f), sl(SL_WEIGHT, 0.1f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
+            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.35f), sl(SL_HIPS, 0.55f), sl(SL_LIP_UPPER, 0.55f);
+            col(C_LIPS, 3);
+            st(SC::Hair, int(Hair::Topknot));
+            wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_LEATHER_LEGGINGS, IT_HIGH_BOOTS, IT_BOILER, IT_RIFLE});
+            col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+                col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
             p.species = Species::Human;
             sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.59f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
-            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_PAULDRONS, IT_SABRE, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
-                col(C_GLOW, 0);
+            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
+            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 12), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+                col(C_GLOW, GLOW_STEAM_BLUE);
+            break;
+        case Archetype::Shieldmaiden:  // Bollwerk-Kriegerin: plate bustier, bare midriff, one huge pauldron, greaves, hammer and tower shield
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.82f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.75f), sl(SL_AGE, 0.4f);
+            sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f), sl(SL_HIPS, 0.55f);
+            col(C_LIPS, 3);
+            st(SC::Hair, int(Hair::Topknot));
+            wear({IT_PLATE_BUSTIER, IT_GREAVES, IT_PLATE_BOOTS, IT_ASYM_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 12), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+                col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Mender:  // Feldscher: cream field coat with armband, red sash and medkit, goggles in the hair, lantern staff
             p.species = Species::Human;
             sl(SL_BUILD, 0.9f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.55f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 1);
             st(SC::Hair, int(Hair::Bun));
-            wear({IT_GOGGLES, IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_LANTERN_STAFF});
-            col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 2), col(C_METAL, 3), col(C_TRIM, 0),
-                col(C_GLOW, 1);
+            wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_LEATHER_LEGGINGS, IT_HIGH_BOOTS, IT_LANTERN_STAFF});
+            col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+                col(C_GLOW, GLOW_STEAM_BLUE);
+            break;
+        case Archetype::Surgeon:  // Feldscher: long ivory field coat with red cross, brass pauldrons, boiler pack, lantern staff
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.7f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.7f), sl(SL_SHOULDERS, 0.7f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.66f);
+            st(SC::Hair, int(Hair::SweptBack));
+            st(SC::FacialHair, int(FacialHair::FullBeard));
+            wear({IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_PAULDRONS, IT_BOILER, IT_LANTERN_STAFF});
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+                col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Striker:  // Klinge: fitted leather armour, riveted shoulder plates and vambraces, red neckerchief and sash, two cleavers
             p.species = Species::Human;
             sl(SL_BUILD, 0.85f), sl(SL_MUSCLE, 0.68f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
             sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f);
-            st(SC::Hair, int(Hair::Cropped));
-            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            col(C_LIPS, 3);
+            st(SC::Hair, int(Hair::Topknot));
+            wear({IT_LEATHER_BUSTIER, IT_ASYM_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
-                col(C_GLOW, 0);
+                col(C_GLOW, GLOW_STEAM_BLUE);
+            break;
+        case Archetype::Reaver:  // Klinge-Kaempfer: dark leather cuirass, big pauldrons, red scarf and sash, two steam cleavers
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.8f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.7f), sl(SL_SHOULDERS, 0.8f), sl(SL_AGE, 0.35f), sl(SL_JAW, 0.7f);
+            st(SC::Hair, int(Hair::Cropped));
+            st(SC::FacialHair, int(FacialHair::Goatee));
+            wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+                col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
             p.species = Species::Human;
@@ -475,7 +522,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     // procedural beard cards on MakeHuman faces (the sculptor leaves their facial hair out)
     if (S.mh && S.look.facialHair() != FacialHair::None) {
         const MeshData beard = beardCards(*S.mh, S.look.facialHair(), S.seed, S.r.head);
-        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 4};
+        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 10};
         for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {
             MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
             addHairBackFaces(l);

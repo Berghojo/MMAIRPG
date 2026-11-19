@@ -305,7 +305,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     const float drawn = std::clamp(s.weaponDrawn, 0.0f, 1.0f);
     const float heavyHeld = H * drawn;
     // off hand joins once the weapon is out; the rifle's support hand only joins to aim (springed grip below)
-    const float two = wp.twoHanded && wp.rest != WeaponRest::Shouldered ? smooth(0.5f, 1.0f, drawn) : 0.0f;
+    const float two = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered ? smooth(0.5f, 1.0f, drawn) : 0.0f;
     // arms lag the legs a little (extreme just after the opposite heel strike); big pumping swing when running
     const float amp = (0.32f + 0.45f * g.runK + 0.25f * g.sprintK) * g.moveK * st.armSwing * (1.0f - 0.65f * heavyHeld);
     const float swingA = -std::cos(g.ph - 0.3f) * amp;
@@ -540,7 +540,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     // jump: arms thrown up at take-off, free arm out for balance in the air
     if (g.jump) {
         const float up = smooth(0.3f, 1.0f, s.vertVel / 7.0f);
-        if (!wp.twoHanded || drawn < 0.5f) {
+        if (!gripsWithBothHands(wp, s.offhand) || drawn < 0.5f) {
             u[L_FWD] = lerpf(u[L_FWD], 0.9f + 0.8f * up, 0.85f);
             u[L_OUT] = 0.6f;
             u[L_ELBOW] = 0.9f - 0.5f * up;
@@ -966,7 +966,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // Schuetze: the off hand holds the rifle's fore-end while aiming (the hose stays put), lets go to fan the vent
     const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
     const float rifleGrip = (d.init ? d.grip : smooth(0.85f, 1.0f, aim) * (1.0f - vent)) * castFree * (1.0f - deathW);
-    const bool twoGrip = wp.twoHanded && wp.rest != WeaponRest::Shouldered;  // rifle: the springed aim grip only
+    const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;  // rifle: the springed aim grip only
     const float gripW = std::max(twoGrip ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;

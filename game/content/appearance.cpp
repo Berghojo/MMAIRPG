@@ -284,7 +284,7 @@ void migrateV1(const std::array<uint8_t, 11>& st, const std::array<uint8_t, 8>& 
     put1(EQ_WEAPON, st[WEAPON]);
     put1(EQ_OFFHAND, st[OFFHAND]);
     // top: the closest variant with the old gloves and scarf
-    const int gloves = st[HANDS] == 1 ? TV_GLOVES : st[HANDS] == 2 ? TV_GAUNTLETS : 0, scarf = st[BACK] == 2 ? TV_SCARF : 0;
+    const int gloves = st[HANDS] == 1 ? int(TV_GLOVES) : st[HANDS] == 2 ? int(TV_GAUNTLETS) : 0, scarf = st[BACK] == 2 ? int(TV_SCARF) : 0;
     int top = ITEM_NONE;
     if (st[TORSO] != 0)
         for (int v : {gloves | scarf, gloves, scarf, 0})

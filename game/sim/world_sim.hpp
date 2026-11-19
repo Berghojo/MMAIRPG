@@ -82,7 +82,7 @@ struct Actor {
     Faction faction = Faction::Player;
     EnemyKind kind = EnemyKind::None;
     int look = 0;                 // trash look variant (see Game::archetypeOf): 0 automaton, 1 ratfolk, 2 human gang;
-                                  // party bots: BotProfile::look
+                                  // party members: classLook(cls, sex) (bots: BotProfile::look)
     // ---- classes / party
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
@@ -248,6 +248,7 @@ public:
     WorldSim(const mm::Heightfield& hf, uint32_t seed, ColliderQuery colliders);
 
     void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls = ClassId::Klinge);
+    void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls, Sex sex);
     void update(float dt, const PlayerInput& input);
     /** Searches a dry, gentle spot near (x, z) outside the dungeon. */
     mm::Vec2 findSpawn(float x, float z) const;
@@ -282,6 +283,8 @@ public:
      * Returns false when the class is already the player's.
      */
     bool swapPlayerClass(ClassId cls);
+    /** Class and sex of the player's look; the same class in the other sex only changes the look. */
+    bool swapPlayerClass(ClassId cls, Sex sex);
     /** Executes an intent for a party member: movement, attacks, dodge, skills. Players and bots both go through here. */
     void applyIntent(Actor& a, const Intent& in, float dt) { updatePlayer(a, in, dt); }
     /** What a bot in that seat wants to do this frame. */

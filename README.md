@@ -111,7 +111,8 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
 `--ui menu|steuerung|klassen|gruppe` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
-`--showcase all|0..6` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander.
+`--showcase all|klassen|0..13` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander;
+`klassen` zeigt die acht Klassenfiguren mit gezogener Waffe (z. B. `--showcase klassen --bots 0 --teleport 282,200 --time 15 --camera 0,2,6.2`).
 `--style konzept` schaltet den Prototyp des Concept-Art-Looks ein (Malfilter, Konturen, Messing-Grading, warmer
 Rauchdunst; Stand und Plan: `docs/concept/POC.md`).
 
@@ -231,6 +232,18 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
 ## Klassen und Gruppe
+
+**Acht Klassenfiguren** (Konzept: `docs/concept/classes_lineup_ingame.png`): jede Klasse gibt es als Mann und als Frau,
+mit derselben Waffe und Klassenidentitaet, aber eigener Silhouette. Die Maenner sind breit und schwer gepanzert
+(langer Staubmantel, Vollplatte mit Kesselhelm, langer Feldschermantel mit Messing-Schulterplatten, Lederkuerass mit
+Schulterplatten), die Frauen tragen enger geschnittene, offenere Ruestung: kurzer offener Mantel bzw. Panzer- oder
+Ledermieder mit freier Taille (`TV_BARE_MIDRIFF`), freie Arme (`TV_SLEEVELESS`) und eine einzelne grosse
+Schulterplatte (`SV_ASYMMETRIC`). Bollwerk: Dampfhammer und Turmschild (der Schildarm haelt den Schild, der Hammer
+wird einhaendig gefuehrt). Alle Dampfwaffen tragen blau leuchtende Energiekammern (Gewehr ueber dem Lauf, Hammer im
+Stiel, Stab unter der Laterne, Zellen in den Hackmessern, Kern im Zahnrad des Schildes) und bewegliche Teile:
+Rueckstossdaempfer am Gewehr, Druckzylinder am Hammer, kreisende Messingringe um die Laterne, das Schildzahnrad.
+Das Geschlecht waehlt `--geschlecht m|w` (Standard: Schuetze und Bollwerk m, Feldscher und Klinge w) oder im Spiel
+Esc > Klasse wechseln > "FIGUR: MAENNLICH/WEIBLICH"; die Bots der Gruppe sind gemischt.
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
 Jede Klasse hat acht Fähigkeiten auf **1–8**: 1–4 das Grundgeruest der Rolle, 5–8 Kontrolle, Gruppenspiel und

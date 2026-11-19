@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <string>
 
 #include "game/sim/classes.hpp"
 
@@ -31,15 +32,27 @@ struct Party {
     int freeSlot() const;
 };
 
+enum class Sex : uint8_t { Male, Female };
+
+/** Party looks: 0..3 the classes' first variants (Schuetze, Bollwerk, Feldscherin, Klinge), 4..7 the other sex
+ * (Schuetzin, Bollwerk-Kriegerin, Feldscher, Klinge-Kaempfer). Game::archetypeOf maps them to character models. */
+constexpr int CLASS_LOOKS = 8;
+
 /** A named companion that can fill a slot. `look` picks the character model (client side). */
 struct BotProfile {
     const char* name;
     ClassId cls;
-    int look;  // 0 tinker (hero look), 1 watch enforcer, 2 ratfolk apothecary, 3 brass automaton
+    int look;  // classLook(cls, sex)
 };
 int botRosterSize();
-/** The companion look that wears a class (BotProfile::look): players and bots of a class look alike. */
+/** The class's first look (Schuetze and Bollwerk male, Feldscher and Klinge female). */
 int classLook(ClassId cls);
+/** The look of a class in one sex: players and bots of a class and sex look alike. */
+int classLook(ClassId cls, Sex sex);
+/** The sex of a party look (classLook). */
+Sex lookSex(int look);
+/** Parses "m"/"maennlich"/"w"/"weiblich" (case-insensitive). */
+bool parseSex(const std::string& s, Sex& out);
 const BotProfile& botProfile(int roster);
 
 /** Seats a player; returns the slot index or -1 when the group is full. */

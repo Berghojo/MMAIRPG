@@ -201,7 +201,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
-    sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass);
+    sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
     sim_->fillParty(opts_.partySize);  // empty seats get bots (tank, healer, then damage)
     {  // the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
        // lampLevel); its vents and chimneys and the undercity's steam jets feed the steam particle pool
@@ -387,14 +387,61 @@ Appearance Game::appearanceOf(Archetype a) const {
 
 Archetype Game::archetypeOf(const Actor& a) {
     if (a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count)) return Archetype(SHOWCASE_ID - a.id);  // showcase lineup
-    if (a.faction == Faction::Player && a.slot >= 0) {  // party: players and bots wear their class's look (classLook)
-        constexpr Archetype looks[] = {Archetype::Hero, Archetype::Vanguard, Archetype::Mender, Archetype::Striker};
-        return looks[size_t(std::clamp(a.look, 0, 3))];
-    }
+    if (a.faction == Faction::Player && a.slot >= 0) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
     if (a.kind == EnemyKind::Boss) return Archetype::Boss;
     if (a.kind == EnemyKind::Brute) return Archetype::Brute;
     // Undercity trash looks (Actor::look); open-world street gangs keep the scavenger look
     return a.instance && a.look == 0 ? Archetype::Rustbot : a.instance && a.look == 1 ? Archetype::Ganger : Archetype::Scrapper;
+}
+
+namespace {
+constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger, Archetype::Vanguard, Archetype::Shieldmaiden,
+                                      Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker};
+constexpr float LINEUP_SPACING = 0.85f;
+constexpr float CLASS_LINEUP_SPACING = 1.3f;
+}  // namespace
+
+void Game::addShowcase() {
+    if (showcase_ < 0) return;
+    const bool classes = showcase_ == SHOWCASE_CLASSES;
+    const bool all = showcase_ == SHOWCASE_ALL;
+    std::array<Archetype, size_t(Archetype::Count)> lineup{};
+    size_t count = 0;
+    if (classes)
+        for (Archetype c : CLASS_LINEUP) lineup[count++] = c;
+    else if (all)
+        for (int i = 0; i < int(Archetype::Count); ++i) lineup[count++] = Archetype(i);
+    else if (showcase_ < int(Archetype::Count))
+        lineup[count++] = Archetype(showcase_);
+    const Actor& p = sim_->player();
+    const Vec3 right{std::cos(p.anim.yaw), 0, -std::sin(p.anim.yaw)};
+    const float spacing = classes ? CLASS_LINEUP_SPACING : LINEUP_SPACING;
+    for (size_t k = 0; k < count; ++k) {
+        const int i = int(lineup[k]);
+        const bool party = i < CLASS_LOOKS;
+        Actor a = p;
+        a.id = SHOWCASE_ID - i;
+        a.slot = party ? 0 : -1;
+        a.bot = i > 0;
+        a.look = party ? i : i == int(Archetype::Ganger) ? 1 : 0;
+        a.faction = party ? Faction::Player : Faction::Hostile;
+        a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
+        a.instance = i >= int(Archetype::Rustbot);
+        a.anim.scale = 1;
+        a.anim.velocity = {};
+        a.anim.action = Action::None;
+        a.anim.weaponDrawn = classes ? 1.0f : 0.0f;
+        a.anim.lookW = 0;
+        a.anim.dyn.init = false;
+        a.anim.weapon = weapons_[size_t(i)];
+        a.anim.species = species_[size_t(i)];
+        a.anim.offhand = offhands_[size_t(i)];
+        a.anim.seed = uint32_t(a.id) * 2654435761u;
+        const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
+        a.anim.pos = p.anim.pos + right * x;
+        a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
+        addCharacter(a, lookOf(a));
+    }
 }
 
 void Game::startDungeon(bool atBoss) {
@@ -1377,37 +1424,7 @@ void Game::render(float dt) {
         if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
         addCharacter(a, lookOf(a));
     }
-    if (showcase_ >= 0) {
-        const Actor& p = sim_->player();
-        const Vec3 right{std::cos(p.anim.yaw), 0, -std::sin(p.anim.yaw)};
-        const bool all = showcase_ >= int(Archetype::Count);
-        for (int i = 0; i < int(Archetype::Count); ++i) {
-            if (!all && i != showcase_) continue;
-            Actor a = p;
-            a.id = SHOWCASE_ID - i;  // archetypeOf maps the id back to the lineup's archetype
-            a.slot = i <= int(Archetype::Striker) ? 0 : -1;
-            a.bot = i > 0;
-            a.look = i <= int(Archetype::Striker) ? i : 0;
-            a.faction = a.slot >= 0 ? Faction::Player : Faction::Hostile;
-            a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
-            a.instance = i >= int(Archetype::Rustbot);
-            if (a.slot < 0) a.look = i == int(Archetype::Ganger) ? 1 : 0;
-            a.anim.scale = 1;
-            a.anim.velocity = {};
-            a.anim.action = Action::None;
-            a.anim.weaponDrawn = 0;  // lineup: weapons in their holsters
-            a.anim.lookW = 0;
-            a.anim.dyn.init = false;  // pose from the state, not the player's springs
-            a.anim.weapon = weapons_[size_t(i)];
-            a.anim.species = species_[size_t(i)];
-            a.anim.offhand = offhands_[size_t(i)];
-            a.anim.seed = uint32_t(a.id) * 2654435761u;
-            const float x = all ? (float(i) - float(int(Archetype::Count) - 1) * 0.5f) * 0.85f : 0.0f;
-            a.anim.pos = p.anim.pos + right * x;
-            a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
-            addCharacter(a, lookOf(a));
-        }
-    }
+    addShowcase();
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
         crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
@@ -1449,6 +1466,7 @@ void Game::render(float dt) {
 bool Game::updateMenu(Input& in) {
     const bool wasOpen = menu_.open();
     const ClassId current = sim_->player().cls;
+    const Sex currentSex = lookSex(sim_->player().look);
     MenuCommand cmd;
     auto take = [&](MenuCommand c) {
         if (c.kind != MenuCommand::Kind::None) cmd = c;
@@ -1456,33 +1474,33 @@ bool Game::updateMenu(Input& in) {
     const float ratio = float(window_.pixelRatio());
     const float mx = float(in.mouseX) * ratio, my = float(in.mouseY) * ratio;
     if (pressed(in, Control::Menu)) {
-        take(menu_.press(MenuKey::Escape, current));
+        take(menu_.press(MenuKey::Escape, current, currentSex));
     } else if (menu_.open()) {
-        if (pressed(in, Control::MenuUp)) take(menu_.press(MenuKey::Up, current));
-        if (pressed(in, Control::MenuDown)) take(menu_.press(MenuKey::Down, current));
-        if (pressed(in, Control::MenuConfirm)) take(menu_.press(MenuKey::Confirm, current));
+        if (pressed(in, Control::MenuUp)) take(menu_.press(MenuKey::Up, current, currentSex));
+        if (pressed(in, Control::MenuDown)) take(menu_.press(MenuKey::Down, current, currentSex));
+        if (pressed(in, Control::MenuConfirm)) take(menu_.press(MenuKey::Confirm, current, currentSex));
         if (menu_.open() && cmd.kind == MenuCommand::Kind::None) {  // mouse: hover moves the cursor, a click activates
             const MenuLayout L = menuLayout(window_.framebufferWidth(), window_.framebufferHeight());
             int over = -1;
             for (int i = 0; i < menu_.entries() && i < int(L.entry.size()); ++i)
                 if (L.entry[size_t(i)].contains(mx, my)) over = i;
             if (over >= 0 && (mx != menuMouseX_ || my != menuMouseY_)) menu_.hover(over);
-            if (over >= 0 && in.mousePressed(key::MOUSE_LEFT)) take(menu_.activate(over, current));
+            if (over >= 0 && in.mousePressed(key::MOUSE_LEFT)) take(menu_.activate(over, current, currentSex));
         }
     }
     menuMouseX_ = mx, menuMouseY_ = my;
     if (cmd.kind == MenuCommand::Kind::Quit) window_.close();
-    if (cmd.kind == MenuCommand::Kind::SwapClass) swapPlayerClass(cmd.cls);
+    if (cmd.kind == MenuCommand::Kind::SwapClass) swapPlayerClass(cmd.cls, cmd.sex);
     return wasOpen || menu_.open();
 }
 
-void Game::swapPlayerClass(ClassId c) {
-    if (!sim_->swapPlayerClass(c)) return;
+void Game::swapPlayerClass(ClassId c, Sex sex) {
+    if (!sim_->swapPlayerClass(c, sex)) return;
     // the skill bar starts fresh: no "ready" flashes for charges the swap refilled
     skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
     dodgeDenied_ = 0;
-    opts_.playerClass = c;
-    std::printf("Klasse gewechselt: %s\n", classDef(c).name);
+    opts_.playerClass = c, opts_.playerSex = sex;
+    std::printf("Klasse gewechselt: %s (%s)\n", classDef(c).name, sex == Sex::Male ? "m" : "w");
 }
 
 // ---- /MENU

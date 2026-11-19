@@ -69,13 +69,14 @@ const std::vector<std::pair<std::string, std::string>>& hintPairs() {
 
 void Game::showUi(const std::string& which) {
     const ClassId c = sim_->player().cls;
+    const Sex sex = lookSex(sim_->player().look);
     if (which == "gruppe") {
         partyPanel_ = true;
         return;
     }
-    menu_.press(MenuKey::Escape, c);  // main page
-    if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c);
-    if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c);
+    menu_.press(MenuKey::Escape, c, sex);
+    if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c, sex);
+    if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c, sex);
 }
 
 hud::Kit Game::hudKit() const { return hud::Kit{*batch_, *font_, *hudIcons_, hudIconAtlas_, hudScale() / 2}; }
@@ -579,7 +580,7 @@ Game::MenuLayout Game::menuLayout(int w, int h) const {
     const int n = menu_.entries();
     switch (menu_.page()) {
         case MenuPage::Main: ph = pad + title + float(n) * (entryH + gap) - gap + pad; break;
-        case MenuPage::SwapClass: pw = 500 * u, ph = pad + title + float(int(ClassId::Count)) * (60 * u + gap) + 8 * u + backH + pad; break;
+        case MenuPage::SwapClass: pw = 500 * u, ph = pad + title + float(int(ClassId::Count)) * (60 * u + gap) + entryH + gap + 8 * u + backH + pad; break;
         case MenuPage::Controls:
             for (const float f : {1.0f, 0.85f, 0.72f, 0.6f}) {  // smaller text when the window is too small
                 float kw = 0, aw = 0;
@@ -610,7 +611,7 @@ Game::MenuLayout Game::menuLayout(int w, int h) const {
             L.entry[size_t(i)] = {P.x + P.w / 2 - bw / 2, P.y + P.h - pad - backH, bw, backH};
             continue;
         }
-        const float eh = menu_.page() == MenuPage::SwapClass ? 60 * u : entryH;
+        const float eh = menu_.page() == MenuPage::SwapClass && i < PauseMenu::SEX_ENTRY ? 60 * u : entryH;
         L.entry[size_t(i)] = {P.x + pad, y, P.w - 2 * pad, eh};
         y += eh + gap;
     }
@@ -668,6 +669,12 @@ void Game::drawPauseMenu(int w, int h) {
                     K.text("AKTIV", b.x + b.w - 14 * u - aw / 2, b.y + b.h / 2, TextStyle(as).at(Align::Center, VAlign::Middle));
                 }
             }
+            const MenuBox& b = L.entry[size_t(PauseMenu::SEX_ENTRY)];
+            const bool sel = cursor == PauseMenu::SEX_ENTRY;
+            button(b, sel);
+            TextStyle st = K.label(15, sel ? hud::GOLD : hud::TEXT);
+            st.tracking = 0.1f;
+            K.text(fmt("FIGUR: %s", menu_.sex() == Sex::Male ? "MAENNLICH" : "WEIBLICH"), b.x + b.w / 2, b.y + b.h / 2, st.at(Align::Center, VAlign::Middle));
             break;
         }
         case MenuPage::Controls: {

@@ -136,11 +136,11 @@ bool WorldSim::removeBot() {
 }
 
 namespace {
-/** Puts a party member into another class: pool, look and every class-bound timer; position and facing stay. */
-void retrain(Actor& a, ClassId cls) {
+/** Puts a party member into another class: pool, look (`look`) and every class-bound timer; position and facing stay. */
+void retrain(Actor& a, ClassId cls, int look) {
     const float frac = a.maxHp > 0 ? std::clamp(a.hp / a.maxHp, 0.0f, 1.0f) : 1.0f;
     a.cls = cls;
-    a.look = classLook(cls);
+    a.look = look;
     a.maxHp = classDef(cls).maxHp;
     if (a.alive()) a.hp = std::max(1.0f, a.maxHp * frac);
     resetSkills(a);
@@ -159,16 +159,23 @@ void retrain(Actor& a, ClassId cls) {
 }
 }  // namespace
 
-bool WorldSim::swapPlayerClass(ClassId cls) {
+bool WorldSim::swapPlayerClass(ClassId cls) { return !actors_.empty() && swapPlayerClass(cls, lookSex(actors_[0].look)); }
+
+bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
     if (actors_.empty() || cls == ClassId::Count) return false;
     Actor& p = actors_[0];
-    if (p.cls == cls) return false;
+    if (p.cls == cls) {
+        const int look = classLook(cls, sex);
+        if (p.look == look) return false;
+        p.look = look;
+        return true;
+    }
     const int botSlot = p.slot >= 0 ? swapClass(party_, p.slot, cls) : -1;
-    retrain(p, cls);
+    retrain(p, cls, classLook(cls, sex));
     if (botSlot >= 0) {
         const PartySlot& ps = party_.slots[size_t(botSlot)];
         if (Actor* b = find(ps.actorId)) {
-            retrain(*b, ps.cls);
+            retrain(*b, ps.cls, botProfile(ps.roster).look);
             b->name = botProfile(ps.roster).name;
         }
     }
