@@ -83,16 +83,16 @@ struct LockPattern {
     float lowestElevation = -0.3f;
     float length = 0.045f;
     float rootRadius = 0.011f;
-    float tipRadius = 0.006f;
-    float lift = 0.007f;
+    float tipRadius = 0.008f;
+    float lift = 0.002f;
 };
 constexpr LockPattern CROPPED_LOCKS{};
-constexpr LockPattern SWEPT_LOCKS{4, 13, -0.1f, 0.065f, 0.012f, 0.006f, 0.009f};
-constexpr LockPattern SLICKED_LOCKS{4, 12, -0.2f, 0.06f, 0.009f, 0.005f, 0.004f};
-constexpr LockPattern UNDERCUT_LOCKS{3, 12, 0.55f, 0.07f, 0.013f, 0.007f, 0.012f};
-constexpr LockPattern PARTED_LOCKS{4, 14, -0.25f, 0.06f, 0.011f, 0.006f, 0.008f};
-constexpr LockPattern CURLS{5, 17, -0.4f, 0.008f, 0.013f, 0.012f, 0.01f};
-constexpr LockPattern LONG_TOP_LOCKS{4, 13, 0.0f, 0.07f, 0.011f, 0.006f, 0.007f};
+constexpr LockPattern SWEPT_LOCKS{4, 13, -0.1f, 0.065f, 0.012f, 0.008f, 0.004f};
+constexpr LockPattern SLICKED_LOCKS{4, 12, -0.2f, 0.06f, 0.009f, 0.007f, 0.001f};
+constexpr LockPattern UNDERCUT_LOCKS{3, 12, 0.55f, 0.07f, 0.013f, 0.009f, 0.006f};
+constexpr LockPattern PARTED_LOCKS{4, 14, -0.25f, 0.06f, 0.011f, 0.008f, 0.003f};
+constexpr LockPattern CURLS{5, 17, -0.4f, 0.008f, 0.013f, 0.012f, 0.004f};
+constexpr LockPattern LONG_TOP_LOCKS{4, 13, 0.0f, 0.07f, 0.011f, 0.008f, 0.003f};
 
 bool scalpAlong(const Layer& scalp, Vec3 from, Vec3 dir, Vec3& hit) {
     if (scalp.eval(from + dir * SCALP_PROBE_START, 0) > 0) return false;
@@ -1003,9 +1003,11 @@ struct Outfit {
                 flow = normalize(flow);
                 const float len = pattern.length * (1 + float(rng.range(-LOCK_LENGTH_SPREAD, LOCK_LENGTH_SPREAD)) * 0.5f);
                 const Vec3 tipDir = normalize(root + flow * len - centre);
+                Vec3 tipOnScalp;
+                if (!scalpAlong(scalp, centre, tipDir, tipOnScalp)) continue;
                 Shape lock = S.cone(hd, {}, hd, {}, pattern.rootRadius, pattern.tipRadius, LOCK_BLEND);
                 lock.c = root - dir * (pattern.rootRadius * LOCK_SINK);
-                lock.b = centre + tipDir * (length(root - centre) + pattern.lift);
+                lock.b = tipOnScalp + tipDir * (pattern.lift - pattern.tipRadius * LOCK_SINK);
                 S.add(l, lock.rigid(hd));
             }
         }
