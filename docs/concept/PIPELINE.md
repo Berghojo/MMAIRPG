@@ -86,6 +86,17 @@ IoU 0.74, Profil 0.055, Palette dE 8.5, Helligkeit 23.5 / 16.4, Kontrast 15.7 / 
 0.74-0.75; Bild `pilot/schuetze_runde1.jpg`). Schnitte und Gurte sind `nearOnly()`: die Fern-Huelle (LOD 2) bleibt ein
 geschlossener Mantel im Budget.
 
+Koerperblatt `schuetze_body_slots.png` (Koerper und Ruestungsplaetze des Schuetzen): die Ziele `schuetze_koerper_m`
+und `schuetze_koerper_w` vergleichen den nackten Koerper (`--nackt`: Showcase-Figuren ohne Ausruestung, nur
+Unterwaesche) mit den vier Koerperansichten des Blatts. Das Blatt hat pro Ansicht eine eigene Haltung, darum tragen
+die Ansichten eigene Startargumente (`args` im Ziel oder in der Ansicht, an den Renderaufruf angehaengt):
+`--armwinkel <grad>` (Arme abgespreizt, Standard 43) und `--beinwinkel <grad>` (Beine gespreizt, Standard 2.9).
+`close` schliesst die Konzeptmaske um so viele Pixel, ohne Loecher zwischen den Beinen zu fuellen (die dunkle
+Unterhose verschwindet sonst im dunklen Hintergrund). Regler danach: Hero Gewicht 0.3, Taille 0.2, Schultern, Brust
+und Beine 1.0; Gunslinger Gewicht 0.12, Huefte 0.65, Brust 1.0, Beine 0.55. IoU vorne/links/hinten/rechts vorher
+(43 Grad, alte Regler) und nachher: Mann 0.58/0.60/0.66/0.73 -> 0.73/0.60/0.73/0.74, Frau 0.55/0.58/0.48/0.67 ->
+0.71/0.58/0.59/0.69. Die Seitenansichten begrenzt die Haltung im Blatt (leicht vorgebeugt), nicht der Koerper.
+
 Das Figurenlicht fuer die Spielwelt (Punkt 2) wird in der Stadt gemessen, nicht im Studio: das Studio bleibt
 neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
 
@@ -107,7 +118,7 @@ neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
   Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`). Er liest sich als Muskulatur, wirkt aber noch wie ein
   Anatomie-Schema (gerade Balken); besser: Displacement-Sculpt in Blender auf dem Basismesh (gleiche UVs, also
   direkt einsetzbar), der Prototyp liefert die Grundformen.
-- Die Pilotregler (Hero: Muskel 1.0 / Gewicht 0.3, Gunslinger: 0.78 / 0.03) sind bereits gesetzt.
+- Die Pilotregler (Hero: Muskel 1.0 / Gewicht 0.3, Gunslinger: 0.78 / 0.12) sind bereits gesetzt.
 
 ### Phase 3 (optional): KI-Bild-zu-3D fuer Waffen und Requisiten
 

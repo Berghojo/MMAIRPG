@@ -36,7 +36,6 @@ constexpr float STUDIO_EXPOSURE = 8.0f;
 constexpr float STUDIO_KEY_FRONT = 0.7f;
 constexpr float STUDIO_KEY_SIDE = 0.5f;
 constexpr float STUDIO_KEY_HEIGHT = 0.8f;
-constexpr float TURNAROUND_ARM_ANGLE = 0.75f;
 
 // ---- MENU: the controls table (game/ui/controls.*) uses GLFW's key codes without including GLFW
 static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
@@ -382,7 +381,9 @@ void Game::finishTextureStreaming() {
 Appearance Game::appearanceOf(Archetype a) const {
     Appearance look;
     if (a == Archetype::Default && !opts_.showcaseLook.empty() && parseLook(opts_.showcaseLook, look)) return look;
-    return archetypeAppearance(a);
+    look = archetypeAppearance(a);
+    if (opts_.showcaseNaked) look.equipment = {};
+    return look;
 }
 
 bool Game::isShowcaseFigure(const Actor& a) { return a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count); }
@@ -1177,7 +1178,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
     if (inTurnaroundPose(a)) {
-        static const Pose turnaround = characterTurnaroundPose(TURNAROUND_ARM_ANGLE);
+        static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f);
         pose = turnaround;
     }
     std::vector<Mat4>& world = boneScratch_;

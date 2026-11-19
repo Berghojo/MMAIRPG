@@ -48,6 +48,18 @@
    {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [1034, 814, 1116, 1013]},
    {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [1152, 814, 1317, 1013]},
    {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [1355, 814, 1434, 1013]}
+  ]},
+  {"name": "schuetze_koerper_m", "showcase": 0, "args": "--nackt", "views": [
+   {"view": "front", "yaw": 0, "concept": "schuetze_body_slots.png", "box": [20, 50, 338, 432], "close": 9, "args": "--armwinkel 75 --beinwinkel 8"},
+   {"view": "seite_l", "yaw": 90, "concept": "schuetze_body_slots.png", "box": [350, 50, 418, 432], "close": 9, "args": "--armwinkel 6"},
+   {"view": "ruecken", "yaw": 180, "concept": "schuetze_body_slots.png", "box": [436, 50, 700, 432], "close": 9, "args": "--armwinkel 66"},
+   {"view": "seite_r", "yaw": 270, "concept": "schuetze_body_slots.png", "box": [705, 50, 773, 432], "close": 9, "args": "--armwinkel 6"}
+  ]},
+  {"name": "schuetze_koerper_w", "showcase": 4, "args": "--nackt", "views": [
+   {"view": "front", "yaw": 0, "concept": "schuetze_body_slots.png", "box": [836, 50, 1122, 432], "args": "--armwinkel 78 --beinwinkel 6"},
+   {"view": "seite_l", "yaw": 90, "concept": "schuetze_body_slots.png", "box": [1128, 50, 1204, 432], "args": "--armwinkel 6"},
+   {"view": "ruecken", "yaw": 180, "concept": "schuetze_body_slots.png", "box": [1210, 50, 1428, 432], "args": "--armwinkel 70 --beinwinkel 0.5"},
+   {"view": "seite_r", "yaw": 270, "concept": "schuetze_body_slots.png", "box": [1426, 50, 1504, 432], "args": "--armwinkel 6"}
   ]}
  ]
 }

@@ -537,22 +537,22 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
-            sl(SL_SHOULDERS, 0.96f), sl(SL_CHEST, 0.84f), sl(SL_ARMS, 0.55f), sl(SL_LEGS, 0.75f), sl(SL_NECK, 0.72f), sl(SL_HEAD, 0.33f);
+            sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.33f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_WIDE_HAT, IT_ARMOURED_DUSTER, IT_ROUNDED_PAULDRONS, IT_LEATHER_TROUSERS, IT_SPLINT_BOOTS, IT_RIFLE});
-            col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.03f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
-            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.69f), sl(SL_LIP_UPPER, 0.55f);
-            sl(SL_CHEST, 0.84f), sl(SL_LEGS, 0.8f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f);
+            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
+            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.65f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_CHEST, 1.0f), sl(SL_LEGS, 0.55f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f);
             col(C_LIPS, 3);
-            st(SC::Hair, int(Hair::Topknot));
+            st(SC::Hair, int(Hair::Ponytail));
             wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_PAULDRONS, IT_PLATED_THIGH_BOOTS, IT_BOILER, IT_RIFLE});
-            col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
@@ -731,24 +731,29 @@ size_t CharacterLod::triangles() const {
     return n;
 }
 
-Pose characterBindRotations() {
+namespace {
+constexpr float BIND_ARM_ANGLE = 0.42f;
+
+void spreadLimbs(Pose& p, float upperArmAngle, float legAngle) {
     const HumanoidRig& r = humanoidRig();
-    Pose p(r.skel.size());
-    // A-pose: arms 24 degrees out and legs slightly apart keep limbs clear of the torso while sculpting
     for (int s = 0; s < 2; ++s) {
         const float sx = s == 0 ? 1.0f : -1.0f;
-        p.rotation[size_t(r.upperArm[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * 0.42f);
-        p.rotation[size_t(r.thigh[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * 0.05f);
-        p.rotation[size_t(r.foot[size_t(s)])] = Quat::axisAngle({0, 0, 1}, -sx * 0.05f);
+        p.rotation[size_t(r.upperArm[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * upperArmAngle);
+        p.rotation[size_t(r.thigh[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * legAngle);
+        p.rotation[size_t(r.foot[size_t(s)])] = Quat::axisAngle({0, 0, 1}, -sx * legAngle);
     }
+}
+}
+
+Pose characterBindRotations() {
+    Pose p(humanoidRig().skel.size());
+    spreadLimbs(p, BIND_ARM_ANGLE, BIND_LEG_ANGLE);
     return p;
 }
 
-Pose characterTurnaroundPose(float upperArmAngle) {
-    const HumanoidRig& r = humanoidRig();
+Pose characterTurnaroundPose(float upperArmAngle, float legAngle) {
     Pose p = characterBindRotations();
-    p.rotation[size_t(r.upperArm[0])] = Quat::axisAngle({0, 0, 1}, upperArmAngle);
-    p.rotation[size_t(r.upperArm[1])] = Quat::axisAngle({0, 0, 1}, -upperArmAngle);
+    spreadLimbs(p, upperArmAngle, legAngle);
     return p;
 }
 

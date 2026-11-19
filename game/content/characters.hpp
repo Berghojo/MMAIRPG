@@ -117,7 +117,8 @@ mm::Pose characterBindRotations();
 /** World matrices of humanoidRig() in the bind pose the meshes were sculpted in (A-pose). */
 const std::vector<mm::Mat4>& characterBindPose();
 /** The bind pose with the upper arms raised to upperArmAngle (radians from the body), as on turnaround sheets. */
-mm::Pose characterTurnaroundPose(float upperArmAngle);
+constexpr float BIND_LEG_ANGLE = 0.05f;
+mm::Pose characterTurnaroundPose(float upperArmAngle, float legAngle = BIND_LEG_ANGLE);
 /** Inverses of characterBindPose(): skinning matrix = animated world * inverse bind. */
 const std::vector<mm::Mat4>& characterInverseBind();
 

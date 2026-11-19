@@ -38,7 +38,7 @@ for t in spec["targets"]:
     if not re.search(sys.argv[2], t["name"]):
         continue
     for v in t["views"]:
-        print(f"{t['name']}_{v['view']}|{common} --showcase {t['showcase']} --camera {v['yaw']},{r['pitch']},{r['distance']}")
+        print(f"{t['name']}_{v['view']}|{common} --showcase {t['showcase']} --camera {v['yaw']},{r['pitch']},{r['distance']} {t.get('args', '')} {v.get('args', '')}".rstrip())
 PY
 )
 

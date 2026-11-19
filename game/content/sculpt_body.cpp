@@ -1427,6 +1427,9 @@ void Sculptor::prosthetics() {
 
 // ------------------------------------------------------------------ underwear base layer
 
+constexpr float BRIEF_LEG_LENGTH = 0.075f;
+constexpr float BOXER_LEG_LENGTH = 0.17f;
+
 void Sculptor::underwear() {
     if (automaton()) return;  // the chassis plating is the base
     const size_t from = layers.size();
@@ -1437,7 +1440,7 @@ void Sculptor::underwear() {
         const int leg = layer(CLOTH2, 0.005f);
         wrap(leg, bit(R_THIGH), UNDERWEAR_OFFSET, s);
         add(leg, cut(r.spine, {0, -0.07f, 0}, {0, 1, 0}, 0.003f));
-        add(leg, cut(r.thigh[I(s)], {0, -0.075f, 0}, {0, -1, 0}, 0.003f));
+        add(leg, cut(r.thigh[I(s)], {0, ph.fem >= 0.5f ? -BRIEF_LEG_LENGTH : -BOXER_LEG_LENGTH, 0}, {0, -1, 0}, 0.003f));
     }
     if (ph.fem >= 0.5f) {  // bandeau over the bust, lower at the back
         const int band = layer(CLOTH2, 0.005f);

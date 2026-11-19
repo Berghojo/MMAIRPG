@@ -59,6 +59,9 @@ struct GameOptions {
     float fixedExposure = 0.0f;
     bool studio = false;
     bool turnaroundPose = false;
+    float turnaroundArmDegrees = 43.0f;
+    float turnaroundLegDegrees = 2.9f;
+    bool showcaseNaked = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)

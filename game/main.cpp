@@ -89,6 +89,9 @@ void usage() {
         "  --studio                  neutrales Fotostudio: einfarbiger Hintergrund, festes Licht von der Kamera aus, ohne Gelaende,\n"
         "                            Stadt, Wasser, Nebel und Effekte (Figurenvergleich, tools/concept_compare.sh)\n"
         "  --turnaround              Showcase-Figuren in der Pose der Konzeptblaetter: Arme ausgestreckt, ohne Waffen\n"
+        "  --armwinkel <grad>        Turnaround-Pose: Arme so weit vom Koerper abgespreizt (Standard 43, T-Pose 90)\n"
+        "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
+        "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --no-hud");
 }
 
@@ -162,6 +165,9 @@ Args parse(int argc, char** argv) {
         else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
         else if (k == "--studio") a.game.studio = true;
         else if (k == "--turnaround") a.game.turnaroundPose = true;
+        else if (k == "--nackt") a.game.showcaseNaked = true;
+        else if (k == "--armwinkel") a.game.turnaroundArmDegrees = std::stof(val());
+        else if (k == "--beinwinkel") a.game.turnaroundLegDegrees = std::stof(val());
         else if (k == "--style") {  // CONCEPT
             const std::string v = val();
             if (v != "standard" && v != "konzept" && v != "concept") {

@@ -5,7 +5,7 @@
     python3 -I tools/concept_compare.py compare docs/concept/targets.json <render dir> <out dir>
 
 `masks` cuts the concept figures out once (turnaround sheet: background model; busy backgrounds: the target's
-traced polygon) and writes docs/concept/masks/<target>_<view>.png plus masks_review.png for a visual check.
+traced polygon; `close`: n px closing plus hole fill for dark clothing on a dark background) and writes docs/concept/masks/<target>_<view>.png plus masks_review.png for a visual check.
 `compare` reads the studio renders written by tools/concept_compare.sh (<target>_<view>.png and one empty studio
 frame leer.png), cuts the figure out by their difference, and writes per view:
 silhouette IoU after normalising both figures to the same height, the width profile over the height
@@ -112,6 +112,14 @@ def plain_background_mask(rgb):
         background = box_blur(lum, ~dilate(figure, 6), 40)
         figure = (np.abs(lum - background) > LUMINANCE_STEP) | (sat > SATURATION_STEP)
     return clean(without_floor_shadow(clean(figure, 3)), 1)
+
+
+def closed_without_holes(mask, steps):
+    padded = np.pad(mask, steps + 1)
+    closed = erode(dilate(padded, steps), steps)[steps + 1:-steps - 1, steps + 1:-steps - 1] | mask
+    border = np.zeros(mask.shape, dtype=bool)
+    border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
+    return ~flood(border, ~closed)
 
 
 def without_floor_shadow(mask):
@@ -317,6 +325,8 @@ def make_masks(targets_path):
                 mask = polygon_mask(crop.shape, [(x - x0, y - y0) for x, y in view["polygon"]])
             else:
                 mask = plain_background_mask(crop)
+            if "close" in view:
+                mask = closed_without_holes(mask, view["close"])
             Image.fromarray(np.uint8(mask) * 255).save(concept_mask_path(root, target, view))
             shown = crop * (0.35 + 0.65 * mask[..., None])
             shown[mask & ~erode(mask, 1)] = (1.0, 0.3, 0.2)
