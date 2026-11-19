@@ -26,6 +26,8 @@ constexpr float COAT_SHELL = 0.016f;
 /** Pelvis-local hem of a TV_SHORT coat at the front (mid-thigh; tails behind) and how far its skirt flares out. */
 constexpr float SHORT_HEM = -0.42f;
 constexpr float SHORT_FLARE = 0.05f;
+/** Pelvis-local top of a coat worn as tails only (bare midriff and arms): just over the belt it hangs from. */
+constexpr float TAILS_TOP = 0.09f;
 /** SV_ASYMMETRIC on heavy plate: the single great pauldron is cut to the wearer instead of a man's matched pair. */
 constexpr float FITTED_SHOULDER = 0.92f;
 /** Heavy pauldron size before the armour's stand-off: layered and broad, but the head still rises clear of them. */
@@ -338,7 +340,7 @@ struct Outfit {
         }
     }
     /** The V between the cups of a cropped bodice (it becomes an armoured bra instead of a band round the bust). */
-    Shape cleavage() const { return S.ell(r.chest, {0, 0.075f, 0.13f}, {0.02f, 0.085f, 0.075f}, 0.012f).sub(); }
+    Shape cleavage() const { return S.ell(r.chest, {0, 0.07f, 0.14f}, {0.03f, 0.1f, 0.09f}, 0.014f).sub(); }
     /** A band of piping `p` along the under-bust edge of the cropped bodice `l`: the bodice a little further out. */
     void bottomPiping(int l, int p) {
         const int band = S.layer(S.layers[I(p)].slot, 0.0045f);
@@ -347,10 +349,35 @@ struct Outfit {
         S.add(band, S.cut(r.chest, {0, UNDERBUST - 0.002f, 0}, {0, -1, 0}, 0.002f));
         S.add(band, S.cut(r.chest, {0, UNDERBUST + 0.01f, 0}, {0, 1, 0}, 0.002f));
     }
-    /** A TV_SHORT coat: the hem climbs from the calves at the back to mid-thigh at the front (tails behind, legs free). */
-    void cutFrontHigh(int coat) {
-        S.add(coat, S.cut(r.pelvis, {0, SHORT_HEM - 0.18f, 0}, normalize(Vec3{0, -1, 2.2f}), 0.006f));
+    /** Brass studs round the hem of the long coat `coat`, `above` the hem line (pelvis-local height `hemAt(z)` at
+     * pelvis-local depth z): each sits on the coat's surface where a ray from outside meets it, so the open front
+     * gets none. The studs are a layer of their own and follow the coat like its buttons. */
+    void hemStuds(int coat, const std::function<float(float)>& hemAt, float above) {
+        constexpr int STUDS = 30;
+        constexpr float STUD = 0.008f, REACH = 0.4f, STEP = 0.002f;  // chunky: read from the game camera
+        S.outerZ({0, 0, 0}, 1);  // finishes the layers
+        const Layer& L = S.layers[I(coat)];
+        const Vec3 axis = S.P(r.pelvis, {0, 0, 0});
+        const int l = S.layer(TRIM, 0.0035f);
+        for (int k = 0; k < STUDS; ++k) {
+            const float a = 2 * PI * (float(k) + 0.5f) / float(STUDS);
+            const Vec3 dir{std::sin(a), 0, std::cos(a)};
+            const float y = hemAt(dir.z * 0.15f) + above;
+            for (float d = REACH; d > 0.05f; d -= STEP) {
+                const Vec3 p = axis + Vec3{0, y, 0} + dir * d;
+                if (L.eval(p, 0) > 0) continue;
+                S.add(l, S.ell(r.pelvis, p + dir * 0.002f - axis, {STUD, STUD, STUD}));
+                break;
+            }
+        }
     }
+    /** A TV_SHORT coat: the hem climbs from the calves at the back to mid-thigh at the front (tails behind, legs free). */
+    static constexpr float SHORT_SLOPE = 2.2f;
+    void cutFrontHigh(int coat) {
+        S.add(coat, S.cut(r.pelvis, {0, SHORT_HEM - 0.18f, 0}, normalize(Vec3{0, -1, SHORT_SLOPE}), 0.006f));
+    }
+    /** Pelvis-local height of a TV_SHORT coat's hem at pelvis-local depth z (front positive). */
+    static float shortHemAt(float z) { return SHORT_HEM - 0.18f + SHORT_SLOPE * z; }
     void gloves(int slot, float cuff, float flare) {
         for (int s = 0; s < 2; ++s) {
             if (S.mechArm[s]) continue;
@@ -1460,8 +1487,13 @@ void dressOutfit(Sculptor& S) {
             if (shortCoat) o.cutFrontHigh(c);
             S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();  // riding split
             o.openCoat(c, hem, 0.06f, 0.22f, midriff, midriff);
-            const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
-            if (midriff) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();
+            if (top.variant & TV_STUDS) o.hemStuds(c, [&](float z) { return shortCoat ? std::max(hem, Outfit::shortHemAt(z)) : hem; }, 0.03f);
+            const bool tailsOnly = midriff && sleeveless;  // the gunslinger's coat is a skirt of tails from the belt
+            if (tailsOnly) S.add(c, S.cut(r.pelvis, {0, TAILS_TOP, 0}, {0, 1, 0}, 0.004f));
+            if (!(midriff && sleeveless)) {
+                const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
+                if (midriff) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();
+            }
             sleeve = sleevesUnless(tm, 0.017f, -0.24f, 0.012f);
             for (int s = 0; s < 2 && !midriff; ++s) {  // lapels
                 const float sx = Outfit::SX(s);

@@ -420,7 +420,8 @@ void Game::addShowcase() {
     else if (showcase_ < int(Archetype::Count))
         lineup[count++] = Archetype(showcase_);
     const Actor& p = sim_->player();
-    const Vec3 right{std::cos(p.anim.yaw), 0, -std::sin(p.anim.yaw)};
+    constexpr float SHOWCASE_FACING = 0;  // the figures face +Z: camera yaw 0 sees them from the front, 90 / 180 side and back
+    const Vec3 right{std::cos(SHOWCASE_FACING), 0, -std::sin(SHOWCASE_FACING)};
     const float spacing = classes ? CLASS_LINEUP_SPACING : LINEUP_SPACING;
     for (size_t k = 0; k < count; ++k) {
         const int i = int(lineup[k]);
@@ -433,6 +434,7 @@ void Game::addShowcase() {
         a.faction = party ? Faction::Player : Faction::Hostile;
         a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
         a.instance = i >= int(Archetype::Rustbot);
+        a.anim.yaw = SHOWCASE_FACING;
         a.anim.scale = 1;
         a.anim.velocity = {};
         a.anim.action = Action::None;

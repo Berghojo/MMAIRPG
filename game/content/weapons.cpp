@@ -431,7 +431,7 @@ ModelParts steamRifle() {
     addMoving(m, METAL, std::move(bolt), SteamMotion::Piston, {0.021f, 0.006f, 0.1f}, {0, 0, -1}, 0.045f);
     flywheel(m, T(-0.028f, -0.014f, 0.08f) * rotY(-PI / 2), {-0.028f, -0.014f, 0.08f}, {-1, 0, 0}, 0.019f, 10, 1.0f);
     for (float sx : {1.0f, -1.0f}) m.vents.push_back({{sx * 0.02f, -0.002f, 0.93f}, normalize(Vec3{sx, 0.25f, 0.1f}), 0.07f});
-    enlarge(m, {0.2f, 1.3f, 1.0f, 0.2f});
+    enlarge(m, {0.2f, 1.3f, 1.7f, 0.2f});  // the concept's massive rifle: barrel, chamber and canister thicken past the grip
     return m;
 }
 

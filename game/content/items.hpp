@@ -41,6 +41,7 @@ enum ItemId : uint8_t {
     IT_SHORT_DUSTER, IT_PLATE_BUSTIER, IT_SHORT_FIELD_COAT, IT_LEATHER_BUSTIER,  // Oberteil: the women's class looks
     IT_ASYM_PAULDRONS,                                                       // Schultern
     IT_PLATED_THIGH_BOOTS,                                                   // Schuhe: armoured thigh boots over bare thighs
+    IT_ARMOURED_DUSTER,                                                      // Oberteil: the Schuetze's studded duster
     ITEM_COUNT
 };
 
@@ -54,9 +55,9 @@ enum TopVariant : uint32_t {
     TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128,
     TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048,
     TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768,
-    TV_SHORT = 1u << 16, TV_BARE_MIDRIFF = 1u << 17, TV_SLEEVELESS = 1u << 18
+    TV_SHORT = 1u << 16, TV_BARE_MIDRIFF = 1u << 17, TV_SLEEVELESS = 1u << 18, TV_STUDS = 1u << 19
 };
-/** The women's class looks: TV_SHORT cuts a long coat at mid-thigh; TV_BARE_MIDRIFF trades the garment's front between
+/** TV_STUDS: brass studs round a long coat's hem (concept art). The women's class looks: TV_SHORT cuts a long coat at mid-thigh; TV_BARE_MIDRIFF trades the garment's front between
  * the belt and the bust for a cropped bustier (leather, or a plate bustier on plated tops); TV_SLEEVELESS leaves the
  * shoulders and upper arms bare (gloves, bracers and gauntlets stay). */
 constexpr uint32_t TV_REVEALING = TV_BARE_MIDRIFF | TV_SLEEVELESS;

@@ -560,7 +560,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_WEIGHT, 0.22f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::FullBeard));
-            wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_BOILER, IT_RIFLE});
+            wear({IT_WIDE_HAT, IT_ARMOURED_DUSTER, IT_PAULDRONS, IT_LEATHER_TROUSERS, IT_SPLINT_BOOTS, IT_BOILER, IT_RIFLE});
             col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
@@ -570,7 +570,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.35f), sl(SL_HIPS, 0.55f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Topknot));
-            wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_PLATED_THIGH_BOOTS, IT_BOILER, IT_RIFLE});
+            wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_PAULDRONS, IT_PLATED_THIGH_BOOTS, IT_BOILER, IT_RIFLE});
             col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
