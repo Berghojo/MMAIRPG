@@ -413,7 +413,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
         static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
         const float hard = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
         const int detail = L.slot == GLOW ? 0 : lod;  // glowing gauge faces sit a hair over their bezels: keep them exact
-        static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.0025f, 0.007f, 0.016f};
+        static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
         simplifyMesh(pos, idx, L.slot == HAIR ? HAIR_MAX_ERR[lod] : std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hard);
         const float h = L.cell * 0.25f;
         auto grad = [&](Vec3 p) {

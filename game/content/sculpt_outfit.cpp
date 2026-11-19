@@ -43,6 +43,7 @@ constexpr float MAKEHUMAN_HAIRLINE_Z = 0.09f;
 constexpr float HAIR_CELL = 0.0045f;
 constexpr float SHAVED_SCALP_VOLUME = -0.004f;
 constexpr float HAIRLINE_RAGGEDNESS = 0.0025f;
+constexpr float UNDERCUT_EDGE_ROUNDING = 0.018f;
 constexpr float FULL_BEARD_THICKNESS = 0.011f;
 constexpr float SHORT_BEARD_THICKNESS = 0.0055f;
 constexpr float LOCK_BLEND = 0.006f;
@@ -1075,9 +1076,9 @@ struct Outfit {
     }
     void undercut(int slot) {
         shavedScalp(slot, 0.17f, 0.06f);
-        const int l = scalpLayer(slot, 0.008f, 0.0015f);
+        const int l = scalpLayer(slot, 0.006f, 0.0015f);
         combedLocks(l, FOREHEAD_PARTING, UNDERCUT_LOCKS, 33);
-        S.add(l, S.cut(r.head, {0, 0.172f, 0}, {0, -1, 0.15f}, 0.006f));
+        S.add(l, S.cut(r.head, {0, 0.168f, 0}, {0, -1, 0.15f}, UNDERCUT_EDGE_ROUNDING));
         hairline(l, 0.17f, 0.06f);
     }
     void sidePart(int slot) {
