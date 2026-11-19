@@ -186,7 +186,12 @@ uniform float u_dt;
 uniform float u_lod;
 uniform float u_bias;
 uniform float u_key;  // middle grey (lower at night)
+uniform float u_fixed;
 void main() {
+  if (u_fixed > 0.0) {
+    imageStore(u_exposure, ivec2(0), vec4(u_fixed));
+    return;
+  }
   float avgLog = textureLod(u_logLum, vec2(0.5), u_lod).r;
   float target = u_key / exp2(avgLog) * u_bias;
   target = clamp(target, 0.03, 80.0);

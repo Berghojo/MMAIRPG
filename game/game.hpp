@@ -31,6 +31,8 @@
 
 namespace game {
 
+enum class ShowcaseFigure { Shown, Hidden, Shadowless };
+
 struct GameOptions {
     uint32_t seed = 1337;
     std::string name = "Held";
@@ -55,6 +57,9 @@ struct GameOptions {
     int partySize = PARTY_SIZE;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
     std::string showcaseLook;
+    ShowcaseFigure showcaseFigure = ShowcaseFigure::Shown;
+    float fixedExposure = 0.0f;
+    bool maskLighting = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)
@@ -174,6 +179,7 @@ private:
     Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
     void addShowcase();
+    void applyRenderSettings(const mm::RenderSettings& preset);
     /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
     float characterPixels(float scale, float distance) const;
 

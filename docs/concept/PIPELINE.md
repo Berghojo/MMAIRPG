@@ -37,6 +37,35 @@ Skelett, Animationen, Gameplay und das Ausruestungs-/Erscheinungssystem bleiben 
 Abnahme: ein Befehl erzeugt Blatt + Kennzahlen fuer das Schuetzen-Paar; die Kennzahlen bewegen sich bei
 Aenderungen sichtbar und in die erwartete Richtung.
 
+**Stand Vergleichsstand (umgesetzt):**
+
+- `tools/concept_compare.sh [outdir]` (Standard `build/concept`; `MM_CONCEPT_BUILD=build-check` nimmt einen
+  vorhandenen Build) rendert jede Ansicht dreimal: normal (Farbe, Licht), Figur ohne Schlagschatten mit
+  `--maskenlicht` (ohne Bloom, SSAO, Naesse) und die leere Platte (`--ohne-figur --maskenlicht`). Die Maske kommt
+  aus der Differenz der letzten beiden, alle mit fester Belichtung (`--belichtung`, sonst passt die
+  Augenanpassung jedes Bild anders an).
+- `python3 -I tools/concept_compare.py masks docs/concept/targets.json` schneidet die Konzeptfiguren neu aus
+  (Turnaround: Hintergrundmodell + Bodenschatten-Schnitt; Lineup: Polygon in `targets.json`) und schreibt
+  `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern.
+- Die Schuetzin gibt es nur im Lineup (Pose mit Gewehr, Hintergrund belebt, Polygon ohne Gewehr): ihre IoU ist
+  grober als die des Schuetzen am Turnaround-Blatt.
+- Kennzahlen lesen: IoU/Profil = Silhouette und Proportionen (Spiel = blau, Konzept = rot), `lightness`,
+  `contrast` (L*-Mittel und -Streuung in der Figur), `chroma`, `detail` (mittlerer L*-Gradient im Inneren:
+  Ornament-/Reliefdichte).
+
+Ausgangswerte (llvmpipe, 800x1200, Dusk 17.5 Uhr, Konzept/Spiel):
+
+| Ansicht | IoU | Profilfehler | Palette dE | Helligkeit | Kontrast | Detail |
+|---------|-----|--------------|------------|------------|----------|--------|
+| Schuetze vorne | 0.62 | 0.093 | 8.3 | 19.5 / 14.3 | 13.9 / 16.0 | 6.3 / 1.8 |
+| Schuetze Seite | 0.44 | 0.126 | 12.7 | 22.7 / 28.9 | 13.1 / 18.4 | 6.3 / 1.6 |
+| Schuetze hinten | 0.59 | 0.117 | 9.8 | 21.8 / 14.4 | 12.1 / 15.0 | 4.9 / 1.4 |
+| Schuetzin vorne | 0.57 | 0.097 | 10.2 | 26.5 / 23.2 | 19.5 / 20.7 | 7.1 / 2.9 |
+
+Befund: die Schulterbreite ist im Spiel fast doppelt so gross (Schulterplatten, 0.45 statt 0.26 der Hoehe), die
+Silhouette verliert ausserdem am Hut und am Mantelsaum; die Detaildichte liegt bei einem Drittel bis Viertel des
+Konzepts (Problem 2); Vorder- und Rueckseite sind im Gegenlicht zu dunkel (Problem 5).
+
 ### Phase 1: Blender als Asset-Werkzeug (Pilot: Gewehr und Schulterplatten des Schuetzen)
 
 - Blender headless ueber `bpy` (PyPI), ein Python-Skript pro Teil unter `tools/blender/`: Modellierung mit

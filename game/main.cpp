@@ -84,6 +84,10 @@ void usage() {
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
         "  --style <standard|konzept> Bildstil; konzept = Prototyp des Concept-Art-Looks (im Spiel F4)\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
+        "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
+        "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
+        "  --maskenlicht             ohne Bloom, SSAO und Naesse (Figurenmaske fuer tools/concept_compare.sh)\n"
+        "  --figur-ohne-schatten     Showcase-Figur wirft keinen Schatten (Figurenmaske fuer tools/concept_compare.sh)\n"
         "  --no-hud");
 }
 
@@ -153,6 +157,10 @@ Args parse(int argc, char** argv) {
             a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
         }
         else if (k == "--look") a.game.showcaseLook = val();
+        else if (k == "--ohne-figur") a.game.showcaseFigure = game::ShowcaseFigure::Hidden;
+        else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
+        else if (k == "--maskenlicht") a.game.maskLighting = true;
+        else if (k == "--figur-ohne-schatten") a.game.showcaseFigure = game::ShowcaseFigure::Shadowless;
         else if (k == "--style") {  // CONCEPT
             const std::string v = val();
             if (v != "standard" && v != "konzept" && v != "concept") {

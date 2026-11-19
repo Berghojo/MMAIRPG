@@ -120,6 +120,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   SDF layers (head/bone-local metres, A-pose bind); `characters.cpp` meshes the layers. Shells need
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
+- Concept fidelity (docs/concept/PIPELINE.md): `tools/concept_compare.sh` renders the targets of
+  `docs/concept/targets.json` (`--belichtung`, `--maskenlicht`, `--figur-ohne-schatten`, `--ohne-figur`) and writes a
+  sheet plus metrics (silhouette IoU, width profile, palette, lightness/contrast, detail) against the concept masks.
+  Run it before and after character changes and quote the numbers.
 - Humans use the MakeHuman base mesh (`game/content/humanbody.*`, assets in `assets/human/`, CC0 *assets*
   only: never copy MakeHuman code, it is AGPL). With a MakeHuman body the sculptor's `B` is the per-character
   bind pose (not `characterBindPose()`), skin is a proxy layer (field only), and outfits wrap the body

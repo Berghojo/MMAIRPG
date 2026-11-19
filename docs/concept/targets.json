@@ -1,0 +1,17 @@
+{
+ "render": {"size": "800x1200", "distance": 4.5, "pitch": 2, "seed": 1337, "time": 17.5, "teleport": "282,200", "exposure": 7},
+ "targets": [
+  {"name": "schuetze_m", "showcase": 0, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround.png", "box": [8, 120, 214, 710]},
+   {"view": "seite", "yaw": 90, "concept": "classes_turnaround.png", "box": [198, 125, 304, 705]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround.png", "box": [300, 125, 454, 705]}
+  ]},
+  {"name": "schuetze_w", "showcase": 4, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_lineup_ingame.png", "box": [210, 290, 420, 745],
+    "polygon": [[307, 304], [350, 337], [335, 357], [350, 367], [360, 390], [360, 425], [365, 470], [375, 510],
+                [380, 630], [392, 690], [400, 732], [357, 732], [345, 680], [330, 640], [318, 680], [303, 732], [275, 732], [227, 720],
+                [222, 675], [230, 610], [250, 540], [265, 495], [247, 470], [237, 425], [240, 380], [248, 368], [262, 355], [280, 347],
+                [268, 337]]}
+  ]}
+ ]
+}

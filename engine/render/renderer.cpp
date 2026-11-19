@@ -728,6 +728,7 @@ void Renderer::renderPost(const FrameState& f) {
     lum_.bind(0);
     exposure_.bindImage(0, gl::READ_WRITE);
     exposureCs_->use().setFloat("u_dt", std::min(f.dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias)
+        .setFloat("u_fixed", settings.fixedExposure)
         .setFloat("u_key", 0.14f * (1.0f - 0.55f * f.night));  // darker night key: lamps read as pools
     exposureCs_->dispatch(1);
     gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);

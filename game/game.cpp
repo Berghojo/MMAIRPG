@@ -187,8 +187,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         renderer_->setCharacterMaterials(std::move(tex.characters));
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
-    renderer_->settings = preset;
-    renderer_->settings.conceptLook = opts_.conceptLook;  // CONCEPT
+    applyRenderSettings(preset);
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
     std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
@@ -407,8 +406,16 @@ float Game::characterPixels(float scale, float distance) const {
     return projectedPixels(CHARACTER_HEIGHT * scale, distance, camera_.fovY, float(camera_.height)) * quality;
 }
 
+void Game::applyRenderSettings(const RenderSettings& preset) {
+    RenderSettings& rs = renderer_->settings;
+    rs = preset;
+    rs.conceptLook = opts_.conceptLook;  // CONCEPT
+    rs.fixedExposure = opts_.fixedExposure;
+    if (opts_.maskLighting) rs.bloom = rs.ssao = false;
+}
+
 void Game::addShowcase() {
-    if (showcase_ < 0) return;
+    if (showcase_ < 0 || opts_.showcaseFigure == ShowcaseFigure::Hidden) return;
     const bool classes = showcase_ == SHOWCASE_CLASSES;
     const bool all = showcase_ == SHOWCASE_ALL;
     std::array<Archetype, size_t(Archetype::Count)> lineup{};
@@ -448,7 +455,10 @@ void Game::addShowcase() {
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
         a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
+        const size_t first = dynamic_.size();
         addCharacter(a, lookOf(a));
+        if (opts_.showcaseFigure == ShowcaseFigure::Shadowless)
+            for (size_t d = first; d < dynamic_.size(); ++d) dynamic_[d].castsShadow = false;
     }
 }
 
@@ -789,8 +799,7 @@ void Game::update(float dt) {
         if (pressed(in, Control::Fullscreen)) window_.setFullscreen(!window_.fullscreen());
         if (pressed(in, Control::Quality)) {  // cycle quality presets (textures keep their load-time resolution)
             opts_.quality = Quality((int(opts_.quality) + 1) % 5);
-            renderer_->settings = RenderSettings::preset(opts_.quality);
-            renderer_->settings.conceptLook = opts_.conceptLook;
+            applyRenderSettings(RenderSettings::preset(opts_.quality));
             std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
         }
         RenderSettings& rs = renderer_->settings;
@@ -1419,7 +1428,7 @@ void Game::render(float dt) {
         env_.haze = 0.03f * dusk;
         env_.fogDensity = 1.0f + 2.5f * dusk;
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
-        env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
+        env_.wetness = opts_.maskLighting ? 0.0f : opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
     }
     // ---- CONCEPT: the concept art's air - warm coal smoke over the city at every hour (distant spires fade
     // into amber haze instead of blue), heavier clouds, a little lamp haze even by day
