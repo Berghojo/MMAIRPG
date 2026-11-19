@@ -2,6 +2,7 @@
 // headwear, garments, footwear, gloves, shoulder and back pieces (SDF layers wrapped around the anatomy in a
 // fixed layer order, see LAYER_GAP in sculpt.hpp), and the weapons (rigid meshes).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <iterator>
@@ -23,6 +24,9 @@ namespace {
 Vec3 V(float v) { return {v, v, v}; }
 /** Cloth thickness of an open long coat (tunic `hollow`): openings show the clothes and legs under it. */
 constexpr float COAT_SHELL = 0.016f;
+constexpr float DUSTER_BELT_HALF_WIDTH = 0.032f;
+constexpr float BUCKLE_RELIEF = 0.012f;
+constexpr float BANDOLIER_RADIUS = 0.015f;
 /** Pelvis-local hem of a TV_SHORT coat at the front (mid-thigh; tails behind) and how far its skirt flares out. */
 constexpr float SHORT_HEM = -0.42f;
 constexpr float SHORT_FLARE = 0.05f;
@@ -424,7 +428,19 @@ struct Outfit {
     }
     /** Belt at pelvis-local height y. Over a draped garment (`on` >= 0) it is a loft of that garment's surface,
      * so it sits on the cloth instead of sinking into it; with a buckle and, if `pouches`, two riveted pouches. */
-    void belt(int slot, float y, float width, float inflate, int buckleSlot, int on = -1, bool pouches = false) {
+    int solidScratchCopy(int l) {
+        const std::vector<Shape>& shapes = S.layers[I(l)].shapes;
+        const auto hollowAt = std::find_if(shapes.begin(), shapes.end(), [](const Shape& sh) { return sh.op == Shape::Hollow; });
+        if (hollowAt == shapes.end()) return l;
+        std::vector<Shape> solid(shapes.begin(), hollowAt);
+        const int copy = S.layer(S.layers[I(l)].slot, S.layers[I(l)].cell);
+        S.layers[I(copy)].shapes = std::move(solid);
+        return copy;
+    }
+    void dropScratchCopy(int copy, int original) {
+        if (copy != original) S.layers.pop_back();
+    }
+    void belt(int slot, float y, float width, float inflate, int buckleSlot, int on = -1, bool pouches = false, bool overHollowCoat = false) {
         inflate += off;
         const int l = S.layer(slot, 0.006f);
         const float yw = Y(r.pelvis) + y;
@@ -432,7 +448,9 @@ struct Outfit {
         if (on >= 0) {
             LoftStyle st;
             st.drop = st.rise = 0.2f, st.smooth = 2, st.offset = 0.004f;
-            lf = &S.layerLoft(on, yw - width - 0.02f, yw + width + 0.02f, st);
+            const int probe = overHollowCoat ? solidScratchCopy(on) : on;
+            lf = &S.layerLoft(probe, yw - width - 0.02f, yw + width + 0.02f, st);
+            dropScratchCopy(probe, on);
             S.add(l, S.loftShape(*lf, 0, r.pelvis));
         } else {
             S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
@@ -442,8 +460,8 @@ struct Outfit {
         if (buckleSlot >= 0) {
             const int b = S.layer(buckleSlot, 0.004f);
             const Vec3 c = lf ? lf->point(yw, 0, 0.002f) : Vec3{0, yw, S.frontZ(l, S.P(r.pelvis, {0, y, 0})) - 0.002f};
-            S.add(b, wCyl(r.pelvis, c - Vec3{0, 0, 0.004f}, c + Vec3{0, 0, 0.006f}, width * 1.25f, 0.002f));
-            S.add(b, wEll(r.pelvis, c + Vec3{0, 0, 0.006f}, {0.004f, width * 0.9f, 0.004f}));  // tongue
+            S.add(b, wCyl(r.pelvis, c - Vec3{0, 0, 0.004f}, c + Vec3{0, 0, BUCKLE_RELIEF}, width * 1.25f, 0.002f));
+            S.add(b, wEll(r.pelvis, c + Vec3{0, 0, BUCKLE_RELIEF}, {0.005f, width * 0.9f, 0.005f}));  // tongue
         }
         if (pouches && lf)
             for (float a : {1.05f, -1.05f}) {  // leather pouches on the hips, brass stud on the flap
@@ -1245,15 +1263,20 @@ struct Outfit {
     }
     /** Bandolier from the left shoulder to the right hip over garment `on`, with brass cartridge loops. */
     void bandolier(int slot, int trimSlot, int on) {
-        const int l = S.layer(slot, 0.006f), t = S.layer(trimSlot, 0.003f);
+        const int probe = solidScratchCopy(on);
         const Vec3 a{0.1f, 0.2f, 0}, b{-0.15f, -0.3f, 0};
+        std::array<Vec3, 7> path;
+        for (size_t i = 0; i < path.size(); ++i) {
+            const Vec3 q = a + (b - a) * (float(i) / 6.0f);
+            path[i] = {q.x, q.y, S.frontZ(probe, S.P(r.chest, q)) - Z(r.chest) + 0.006f};
+        }
+        dropScratchCopy(probe, on);
+        const int l = S.layer(slot, 0.006f), t = S.layer(trimSlot, 0.003f);
         Vec3 prev;
         for (int i = 0; i <= 6; ++i) {
-            const Vec3 q = a + (b - a) * (float(i) / 6.0f);
-            const float z = S.frontZ(on, S.P(r.chest, q)) - Z(r.chest);
-            const Vec3 p{q.x, q.y, z + 0.006f};
-            if (i > 0) S.add(l, S.cone(r.chest, prev, r.chest, p, 0.012f, 0.012f, 0.004f));
-            if (i > 1 && i < 6) S.add(t, S.cyl(r.chest, p + Vec3{0, 0, 0.004f}, p + Vec3{0, 0, 0.016f}, 0.007f, 0.0015f));
+            const Vec3 p = path[size_t(i)];
+            if (i > 0) S.add(l, S.cone(r.chest, prev, r.chest, p, BANDOLIER_RADIUS, BANDOLIER_RADIUS, 0.004f));
+            if (i > 1 && i < 6) S.add(t, S.cyl(r.chest, p + Vec3{0, 0, 0.006f}, p + Vec3{0, 0, 0.024f}, 0.01f, 0.002f));
             prev = p;
         }
     }
@@ -1548,7 +1571,7 @@ void dressOutfit(Sculptor& S) {
                 const float z = S.frontZ(c, S.P(r.chest, {sx * lx, 0.12f, 0})) - o.Z(r.chest);
                 S.add(c, S.box(r.chest, {sx * lx, 0.12f, z - 0.004f}, {width, 0.1f, 0.008f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
             }
-            o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
+            o.belt(LEATHER, 0.06f, DUSTER_BELT_HALF_WIDTH, 0.045f, TRIM, c, true, true);
             if (top.variant & TV_HARNESS) o.bandolier(LEATHER, TRIM, c);
             outer = 0.029f;
             break;

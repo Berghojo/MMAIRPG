@@ -25,6 +25,7 @@ using namespace mm;
 namespace {
 
 constexpr float DELTA_UNIT = 1.0f / 50000.0f;
+constexpr float MASCULINE_TAPER = 1.0f;
 
 struct Asset {
     struct Mesh {
@@ -423,6 +424,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     };
     for (const Map& m : MAP) detail(m.target, look.c(m.s) * m.k);
     detail("chest", look.c(SL_CHEST) * 0.6f * gw[1]);  // men: broader chest
+    detail("torso-v", look.c(SL_CHEST) * MASCULINE_TAPER * gw[1]);
     detail("stomach", -0.35f);                         // flat stomachs
     detail("nose-volume", -0.2f * fem);
 
