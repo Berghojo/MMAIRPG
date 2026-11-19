@@ -26,7 +26,7 @@ layout(std140, binding = 0) uniform Frame {
   // GASLIGHT: clustered point lights, haze, weather (Renderer::FrameUbo)
   vec4 u_lightGrid;     // clusters x, y, z, uints per cluster list (0 = no point lights this frame)
   vec4 u_lightDepth;    // cluster near, far, slices / log2(far / near), haze sub-slices per cluster (0 = no haze)
-  vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, unused
+  vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, studio (1: grey sky light)
   vec4 u_fogTint;       // rgb multiplier of the height-fog inscatter (soot), w = 1: CONCEPT look (RenderSettings::conceptLook)
 };
 #define u_seedOffset (u_seed.xy)
@@ -97,7 +97,10 @@ layout(binding = 7) uniform sampler2D u_skyLut;   // equirect sky radiance with 
 vec2 dirToEquirect(vec3 d) {
   return vec2(atan(d.z, d.x) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
-vec3 skyRadiance(vec3 d, float lod) { return textureLod(u_skyLut, dirToEquirect(d), lod).rgb; }
+vec3 skyRadiance(vec3 d, float lod) {
+  vec3 sky = textureLod(u_skyLut, dirToEquirect(d), lod).rgb;
+  return u_weather.w > 0.5 ? vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) : sky;
+}
 
 float D_GGX(float NoH, float a) {
   float a2 = a * a;

@@ -121,8 +121,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
 - Concept fidelity (docs/concept/PIPELINE.md): `tools/concept_compare.sh` renders the targets of
-  `docs/concept/targets.json` (`--belichtung`, `--maskenlicht`, `--figur-ohne-schatten`, `--ohne-figur`) and writes a
-  sheet plus metrics (silhouette IoU, width profile, palette, lightness/contrast, detail) against the concept masks.
+  `docs/concept/targets.json` in the neutral studio (`--studio`: flat background, camera-relative key light, grey sky
+  light, fixed exposure, no terrain/city/water/fog/effects; `RenderSettings::studio`, `u_weather.w`, resolve `u_studio`),
+  with and without the figure (`--ohne-figur`), and writes a sheet plus metrics (silhouette IoU, width profile,
+  palette, lightness/contrast, detail) against the concept masks.
   Run it before and after character changes and quote the numbers.
 - Humans use the MakeHuman base mesh (`game/content/humanbody.*`, assets in `assets/human/`, CC0 *assets*
   only: never copy MakeHuman code, it is AGPL). With a MakeHuman body the sculptor's `B` is the per-character

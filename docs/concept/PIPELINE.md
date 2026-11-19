@@ -40,10 +40,13 @@ Aenderungen sichtbar und in die erwartete Richtung.
 **Stand Vergleichsstand (umgesetzt):**
 
 - `tools/concept_compare.sh [outdir]` (Standard `build/concept`; `MM_CONCEPT_BUILD=build-check` nimmt einen
-  vorhandenen Build) rendert jede Ansicht dreimal: normal (Farbe, Licht), Figur ohne Schlagschatten mit
-  `--maskenlicht` (ohne Bloom, SSAO, Naesse) und die leere Platte (`--ohne-figur --maskenlicht`). Die Maske kommt
-  aus der Differenz der letzten beiden, alle mit fester Belichtung (`--belichtung`, sonst passt die
-  Augenanpassung jedes Bild anders an).
+  vorhandenen Build) rendert jede Ansicht zweimal im neutralen Fotostudio (`--studio`), mit und ohne Figur
+  (`--ohne-figur`); die Figurenmaske ist die Differenz der beiden.
+- Studio: einfarbiger Hintergrund wie das Turnaround-Blatt, kein Gelaende, keine Stadt, kein Wasser, Dampf, Nebel,
+  Gaslicht, Bloom oder SSAO; Hauptlicht fest von vorne links oben relativ zur Kamera (jede Ansicht gleich
+  beleuchtet, unabhaengig von Tageszeit und Ort), graues Himmelslicht ohne Blaustich, feste Belichtung 8
+  (`--belichtung` aendert sie). Die Figur wirft nur auf sich selbst Schatten. Ein Lauf ist rund 2.4x schneller als
+  in der Stadt (llvmpipe: 30 Bilder 41 s statt 96 s).
 - `python3 -I tools/concept_compare.py masks docs/concept/targets.json` schneidet die Konzeptfiguren neu aus
   (Turnaround: Hintergrundmodell + Bodenschatten-Schnitt; Lineup: Polygon in `targets.json`) und schreibt
   `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern.
@@ -53,18 +56,20 @@ Aenderungen sichtbar und in die erwartete Richtung.
   `contrast` (L*-Mittel und -Streuung in der Figur), `chroma`, `detail` (mittlerer L*-Gradient im Inneren:
   Ornament-/Reliefdichte).
 
-Ausgangswerte (llvmpipe, 800x1200, Dusk 17.5 Uhr, Konzept/Spiel):
+Ausgangswerte (Studio, llvmpipe, 800x1200, Konzept/Spiel):
 
 | Ansicht | IoU | Profilfehler | Palette dE | Helligkeit | Kontrast | Detail |
 |---------|-----|--------------|------------|------------|----------|--------|
-| Schuetze vorne | 0.62 | 0.093 | 8.3 | 19.5 / 14.3 | 13.9 / 16.0 | 6.3 / 1.8 |
-| Schuetze Seite | 0.44 | 0.126 | 12.7 | 22.7 / 28.9 | 13.1 / 18.4 | 6.3 / 1.6 |
-| Schuetze hinten | 0.59 | 0.117 | 9.8 | 21.8 / 14.4 | 12.1 / 15.0 | 4.9 / 1.4 |
-| Schuetzin vorne | 0.57 | 0.097 | 10.2 | 26.5 / 23.2 | 19.5 / 20.7 | 7.1 / 2.9 |
+| Schuetze vorne | 0.64 | 0.092 | 8.6 | 19.5 / 15.4 | 13.9 / 13.6 | 6.3 / 2.8 |
+| Schuetze Seite | 0.44 | 0.126 | 9.7 | 22.7 / 15.2 | 13.1 / 15.0 | 6.3 / 2.4 |
+| Schuetze hinten | 0.60 | 0.110 | 9.5 | 21.8 / 13.1 | 12.1 / 13.9 | 4.9 / 2.2 |
+| Schuetzin vorne | 0.56 | 0.101 | 9.4 | 26.5 / 25.3 | 19.5 / 19.9 | 7.1 / 3.9 |
 
 Befund: die Schulterbreite ist im Spiel fast doppelt so gross (Schulterplatten, 0.45 statt 0.26 der Hoehe), die
-Silhouette verliert ausserdem am Hut und am Mantelsaum; die Detaildichte liegt bei einem Drittel bis Viertel des
-Konzepts (Problem 2); Vorder- und Rueckseite sind im Gegenlicht zu dunkel (Problem 5).
+Silhouette verliert ausserdem am Hut und am Mantelsaum; die Detaildichte liegt bei etwa 40 % des Konzepts
+(Problem 2); der Schuetze ist auch bei gleichem Licht dunkler als das Konzept (Albedo des Mantels).
+Das Figurenlicht fuer die Spielwelt (Punkt 2) wird in der Stadt gemessen, nicht im Studio: das Studio bleibt
+neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
 
 ### Phase 1: Blender als Asset-Werkzeug (Pilot: Gewehr und Schulterplatten des Schuetzen)
 

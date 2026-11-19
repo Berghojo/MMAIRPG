@@ -307,6 +307,15 @@ void Renderer::computeCascades(const Camera& cam, Vec3 sunDir) {
     forceCascades_ = false;
 }
 
+bool Renderer::steamActive() const { return !settings.studio && gaslight_->steamActive(); }
+
+void Renderer::drawWater() {
+    water_->use().setFloat("u_extent", 1500.0f);
+    gl::BindVertexArray(waterVao_);
+    gl::DrawElements(gl::TRIANGLES, waterIndices_, gl::UNSIGNED_INT, nullptr);
+    gpuStats.drawCalls++;
+}
+
 void Renderer::drawFullscreen() {
     gl::BindVertexArray(emptyVao_);
     gl::DrawArrays(gl::TRIANGLES, 0, 3);
@@ -335,7 +344,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     {
         CpuScope s(cpu_, "terrain select");
         f.camAlt = std::max(cam.eye.y - hf_.height(cam.eye.x, cam.eye.z, 6), 1.0f);
-        terrain_->select(cam, f.camAlt);
+        if (!settings.studio) terrain_->select(cam, f.camAlt);
     }
     {
         CpuScope s(cpu_, "vegetation stream");
@@ -347,7 +356,7 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
     runCompute(cam, env, f);
     renderShadows(f);
     shadowMap_.bind(6);
-    if (gaslight_->steamActive()) {  // needs shadows + sky
+    if (steamActive()) {
         GpuScope g(timers_, "Dampf (Compute)");
         gaslight_->simulateSteam(dt);
     }
@@ -392,9 +401,9 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     f.time = float(std::fmod(time_, 3600.0));
 
     gaslight_->configure(settings.gaslight, env.haze);
-    f.gasLights = gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
+    f.gasLights = !settings.studio && gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
     f.gasHaze = f.gasLights && gaslight_->hazeActive();
-    f.city = city_ && settings.city;
+    f.city = city_ && settings.city && !settings.studio;
 
     FrameUbo ubo{};
     ubo.view = cam.view;
@@ -418,7 +427,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     const ClusterGrid& cg = gaslight_->grid();
     ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), f.gasLights ? float(gaslight_->stride()) : 0.0f};
     ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), f.gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
-    ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), 0};
+    ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), settings.studio ? 1.0f : 0.0f};
     ubo.fogTint = v4(env.fogTint, settings.conceptLook ? 1.0f : 0.0f);  // w: concept look flag
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(FrameUbo));
 
@@ -555,7 +564,7 @@ void Renderer::renderShadows(const FrameState& f) {
         shadowFbo_[size_t(i)]->bind(shadowSize_, shadowSize_);
         shadowFbo_[size_t(i)]->clearDepth(1.0f);
         const float* lm = cascadeMat_[size_t(i)].data();
-        terrain_->drawShadow(*ring_, cascadeFrustum_[size_t(i)], cascadeMat_[size_t(i)], f.camAlt);
+        if (!settings.studio) terrain_->drawShadow(*ring_, cascadeFrustum_[size_t(i)], cascadeMat_[size_t(i)], f.camAlt);
         if (settings.vegetation && i < settings.vegetationShadowCascades) {
             vegShadow_->use().setMat4("u_lightViewProj", lm);
             vegetation_->draw(i + 1);
@@ -614,7 +623,7 @@ void Renderer::renderScene(const FrameState& f) {
             cityMain_->use();
             city_->draw(0);
         }
-        terrain_->drawMain(*ring_, f.camAlt);
+        if (!settings.studio) terrain_->drawMain(*ring_, f.camAlt);
         gl::Disable(gl::CULL_FACE);
         if (settings.vegetation) {
             vegMain_->use();
@@ -663,7 +672,8 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
     direct_.bind(0);
     ambient_.bind(1);
     aoBlur_.bind(2);
-    resolve_->use();
+    const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
+    resolve_->use().setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f);
     drawFullscreen();
 }
 
@@ -677,10 +687,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         gl::DepthFunc(gl::GREATER);
         sceneCopy_.bind(4);
         setBlend(BlendMode::Alpha);
-        water_->use().setFloat("u_extent", 1500.0f);
-        gl::BindVertexArray(waterVao_);
-        gl::DrawElements(gl::TRIANGLES, waterIndices_, gl::UNSIGNED_INT, nullptr);
-        gpuStats.drawCalls++;
+        if (!settings.studio) drawWater();
         gl::Enable(gl::BLEND);
         gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
         if (!markers.empty()) {
@@ -709,7 +716,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         setBlend(BlendMode::None);
         gl::Disable(gl::DEPTH_TEST);
     }
-    if (gaslight_->steamActive()) {  // WBOIT, optionally half resolution
+    if (steamActive()) {
         GpuScope g(timers_, "Dampf");
         depthCopy_.bind(3);
         gaslight_->drawSteam(f.w, f.h, resolveFbo_->id(), emptyVao_);

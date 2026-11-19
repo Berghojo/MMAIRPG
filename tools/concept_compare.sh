@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renders every view of docs/concept/targets.json three times (figure, figure without cast shadow, --ohne-figur)
+# Renders every view of docs/concept/targets.json in the neutral studio (--studio), with and without the figure,
 # and compares it with the concept art.
 #   tools/concept_compare.sh [outdir]      default: build/concept
 # Writes <outdir>/renders/*.png, <outdir>/sheet.png, metrics.json and summary.txt (docs/concept/PIPELINE.md, phase 0).
@@ -31,7 +31,7 @@ mapfile -t SHOTS < <(python3 -I - "$TARGETS" <<'PY'
 import json, sys
 spec = json.load(open(sys.argv[1]))
 r = spec["render"]
-common = f"--seed {r['seed']} --size {r['size']} --time {r['time']} --teleport {r['teleport']} --belichtung {r['exposure']}"
+common = f"--seed {r['seed']} --size {r['size']} --teleport {r['teleport']} --studio"
 for t in spec["targets"]:
     for v in t["views"]:
         print(f"{t['name']}_{v['view']}|{common} --showcase {t['showcase']} --camera {v['yaw']},{r['pitch']},{r['distance']}")
@@ -41,10 +41,9 @@ PY
 for shot in "${SHOTS[@]}"; do
   name="${shot%%|*}"
   read -r -a args <<<"${shot#*|}"
-  for variant in "" "_maske" "_leer"; do
+  for variant in "" "_leer"; do
     extra=()
-    [ "$variant" = "_maske" ] && extra=(--figur-ohne-schatten --maskenlicht)
-    [ "$variant" = "_leer" ] && extra=(--ohne-figur --maskenlicht)
+    [ "$variant" = "_leer" ] && extra=(--ohne-figur)
     "${RUN[@]}" "${args[@]}" "${extra[@]}" --frames 6 --no-hud --no-audio --quality high --bots 0 --figuren-lod 2,1 \
       --screenshot "$OUT/renders/$name$variant.png" >"$OUT/renders/$name$variant.log" 2>&1 \
       || { echo "render failed: $name$variant (see $OUT/renders/$name$variant.log)"; exit 1; }

@@ -45,6 +45,7 @@ layout(binding = 0) uniform sampler2D u_direct;
 layout(binding = 1) uniform sampler2D u_ambient;
 layout(binding = 2) uniform sampler2D u_ao;
 layout(binding = 3) uniform sampler2D u_depth;
+uniform vec4 u_studio;
 in vec2 v_uv;
 out vec4 o_color;
 
@@ -76,6 +77,11 @@ void main() {
   vec2 ndc = v_uv * 2.0 - 1.0;
   vec4 nearP = u_invViewProj * vec4(ndc, 1.0, 1.0);
   vec3 dir = normalize(nearP.xyz / nearP.w - u_camPos.xyz);
+  bool studio = u_studio.w > 0.5;
+  if (studio && depth <= 0.0) {
+    o_color = vec4(u_studio.rgb, 1.0);
+    return;
+  }
   if (depth <= 0.0) {
     // sky
     vec3 col = skyRadiance(dir, 0.0) * u_misc.x;
@@ -96,6 +102,10 @@ void main() {
   vec3 world = wp.xyz / wp.w;
   float ao = texture(u_ao, v_uv).r;
   vec3 color = texelFetch(u_direct, px, 0).rgb + texelFetch(u_ambient, px, 0).rgb * ao;
+  if (studio) {
+    o_color = vec4(color, 1.0);
+    return;
+  }
   o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, u_misc.w / depth), 1.0);  // GASLIGHT
 }
 )";

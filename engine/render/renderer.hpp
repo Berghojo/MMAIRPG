@@ -101,6 +101,8 @@ struct RenderSettings {
     float shadowDistance = 220.0f;
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
+    bool studio = false;
+    Vec3 studioBackground{0.074f, 0.077f, 0.082f};
     /** CONCEPT: stylised look after the concept art (painterly filter, ink/rim silhouettes, brass grade).
      *  A prototype, toggled with --style / F4; the game also warms and thickens the air while it is on. */
     bool conceptLook = false;
@@ -196,7 +198,7 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
-        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; fogTint.w = concept look on
+        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; fogTint.w = concept look on, weather.w = studio
     };
     struct DynGpu {  // per-instance attributes 5-11, 14, 15 of the dynamic meshes
         Mat4 m;
@@ -232,6 +234,8 @@ private:
     void createShadowMap(int size);
     void computeCascades(const Camera& cam, Vec3 sunDir);
     void drawFullscreen();
+    void drawWater();
+    bool steamActive() const;
 
     const Heightfield& hf_;
     MeshPool& meshes_;

@@ -32,6 +32,10 @@ using namespace mm;
 
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
+constexpr float STUDIO_EXPOSURE = 8.0f;
+constexpr float STUDIO_KEY_FRONT = 0.7f;
+constexpr float STUDIO_KEY_SIDE = 0.5f;
+constexpr float STUDIO_KEY_HEIGHT = 0.8f;
 
 // ---- MENU: the controls table (game/ui/controls.*) uses GLFW's key codes without including GLFW
 static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
@@ -411,11 +415,23 @@ void Game::applyRenderSettings(const RenderSettings& preset) {
     rs = preset;
     rs.conceptLook = opts_.conceptLook;  // CONCEPT
     rs.fixedExposure = opts_.fixedExposure;
-    if (opts_.maskLighting) rs.bloom = rs.ssao = false;
+    if (!opts_.studio) return;
+    rs.studio = true;
+    rs.city = rs.vegetation = rs.grass = rs.bloom = rs.ssao = false;
+    if (rs.fixedExposure <= 0) rs.fixedExposure = STUDIO_EXPOSURE;
+}
+
+void Game::applyStudioEnvironment() {
+    const Vec3 towardsCamera{std::sin(camYaw_), 0, std::cos(camYaw_)};
+    const Vec3 cameraLeft{-towardsCamera.z, 0, towardsCamera.x};
+    env_.sunDir = normalize(towardsCamera * STUDIO_KEY_FRONT + cameraLeft * STUDIO_KEY_SIDE + Vec3{0, STUDIO_KEY_HEIGHT, 0});
+    env_.cloudCoverage = 0;
+    env_.wetness = env_.haze = env_.fogDensity = env_.lampLevel = 0;
+    env_.fogTint = {1, 1, 1};
 }
 
 void Game::addShowcase() {
-    if (showcase_ < 0 || opts_.showcaseFigure == ShowcaseFigure::Hidden) return;
+    if (showcase_ < 0 || opts_.showcaseHidden) return;
     const bool classes = showcase_ == SHOWCASE_CLASSES;
     const bool all = showcase_ == SHOWCASE_ALL;
     std::array<Archetype, size_t(Archetype::Count)> lineup{};
@@ -455,10 +471,7 @@ void Game::addShowcase() {
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
         a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
-        const size_t first = dynamic_.size();
         addCharacter(a, lookOf(a));
-        if (opts_.showcaseFigure == ShowcaseFigure::Shadowless)
-            for (size_t d = first; d < dynamic_.size(); ++d) dynamic_[d].castsShadow = false;
     }
 }
 
@@ -1428,7 +1441,7 @@ void Game::render(float dt) {
         env_.haze = 0.03f * dusk;
         env_.fogDensity = 1.0f + 2.5f * dusk;
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
-        env_.wetness = opts_.maskLighting ? 0.0f : opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
+        env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
     }
     // ---- CONCEPT: the concept art's air - warm coal smoke over the city at every hour (distant spires fade
     // into amber haze instead of blue), heavier clouds, a little lamp haze even by day
@@ -1442,6 +1455,7 @@ void Game::render(float dt) {
     renderer_->dynamicLights.clear();
 
     updateCamera(dt);
+    if (opts_.studio) applyStudioEnvironment();
 
     // characters
     frameDt_ = dt;

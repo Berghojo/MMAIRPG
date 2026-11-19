@@ -6,9 +6,8 @@
 
 `masks` cuts the concept figures out once (turnaround sheet: background model; busy backgrounds: the target's
 traced polygon) and writes docs/concept/masks/<target>_<view>.png plus masks_review.png for a visual check.
-`compare` reads the game renders written by tools/concept_compare.sh (<target>_<view>.png and the plate without
-the figure <target>_<view>_leer.png and the figure without its cast shadow <target>_<view>_maske.png), cuts the
-figure out by the difference of the last two, and writes per view:
+`compare` reads the studio renders written by tools/concept_compare.sh (<target>_<view>.png and the empty studio
+<target>_<view>_leer.png), cuts the figure out by their difference, and writes per view:
 silhouette IoU after normalising both figures to the same height, the width profile over the height
 (shoulder, waist, hip), colour (CIELAB mean, contrast, palette distance) and detail density
 (mean luminance gradient inside the figure). Output: metrics.json, summary.txt, sheet.png.
@@ -32,6 +31,7 @@ LUMINANCE_STEP = 0.07
 SATURATION_STEP = 0.05
 ANKLE_HEIGHT = 0.07
 FOOT_REACH = 14
+STUDIO_DIFFERENCE = 0.02
 
 
 def load_rgb(path):
@@ -130,12 +130,7 @@ def polygon_mask(shape, polygon):
 
 
 def difference_mask(with_figure, plate):
-    diff = np.abs(with_figure - plate).max(2)
-    ratio = with_figure / np.maximum(plate, 1e-3)
-    mean_ratio = ratio.mean(2)
-    spread = (ratio.max(2) - ratio.min(2)) / np.maximum(mean_ratio, 1e-3)
-    modulated = (spread < 0.14) & (mean_ratio > 0.15) & (mean_ratio < 2.2) & (diff < 0.35)
-    return clean((diff > 0.07) & ~modulated, 2)
+    return clean(np.abs(with_figure - plate).max(2) > STUDIO_DIFFERENCE, 2)
 
 
 def normalise(rgb, mask):
@@ -344,16 +339,15 @@ def compare(targets_path, render_dir, out_dir):
         for view in target["views"]:
             key = f"{target['name']}_{view['view']}"
             shot = os.path.join(render_dir, key + ".png")
-            unshadowed = os.path.join(render_dir, key + "_maske.png")
             plate = os.path.join(render_dir, key + "_leer.png")
-            missing = [p for p in (shot, unshadowed, plate) if not os.path.exists(p)]
+            missing = [p for p in (shot, plate) if not os.path.exists(p)]
             if missing:
                 print("fehlt: " + ", ".join(missing))
                 continue
             concept_rgb = concept_crop(root, view)
             concept_mask = np.asarray(Image.open(concept_mask_path(root, target, view))) > 127
             game_rgb = load_rgb(shot)
-            game_mask = difference_mask(load_rgb(unshadowed), load_rgb(plate))
+            game_mask = difference_mask(game_rgb, load_rgb(plate))
             if view.get("mirror"):
                 game_rgb, game_mask = game_rgb[:, ::-1], game_mask[:, ::-1]
             metrics, parts = compare_view(concept_rgb, concept_mask, game_rgb, game_mask)
