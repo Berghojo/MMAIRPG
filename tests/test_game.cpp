@@ -747,12 +747,11 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
         const float coatChest = firstZ(S, isCoat, chest.x, chest.y);
         if (a == Archetype::Surgeon) {
             CHECK(coatChest > chest.z);  // a man's field coat is buttoned
-        } else if (a == Archetype::Mender) {
-            // the coat opens over a leather bodice from the belt up
+        } else {
+            // the Schuetze's studded duster hangs open over a leather vest (concept turnaround), as the field coat over
+            // the Feldscherin's bodice
             CHECK(coatChest < chest.z);
             CHECK(firstZ(S, [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && L.slot == game::LEATHER && !L.proxy; }, chest.x, chest.y) > chest.z);
-        } else {
-            CHECK(coatChest > chest.z);  // the Schuetze's coat stays closed above the belt
         }
     }
     // Klinge: the bustier leaves the throat bare (skin shows) and covers the bust

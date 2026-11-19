@@ -288,22 +288,24 @@ struct Outfit {
             S.add(c, S.cut(th, {0, top - 0.035f, 0}, {0, -1, 0.35f}, 0.002f));
         }
     }
+    /** Chest-local height of a bodice's top edge (sweetheart neckline). */
+    static constexpr float NECKLINE = 0.078f, CUP_ABOVE_APEX = 0.05f;
     /** Chest-local height of the under-bust line: a cropped bodice ends here and a bare midriff starts. */
     static constexpr float UNDERBUST = -0.035f;
     /** Fitted, strapless bodice: sweetheart neckline, pointed front, busk and crossed front lacing; `cropped` ends it
      * under the bust (a bustier over a bare midriff). */
-    void corset(int slot, int lacingSlot, int buskSlot, bool cropped = false) {
+    int corset(int slot, int lacingSlot, int buskSlot, bool cropped = false, float topEdge = NECKLINE, float apex = 0.035f) {
         const int l = S.layer(slot, 0.007f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), 0.0065f + off);
         encloseUnderwear(l);
         LoftStyle st;  // boned: pulls the waist in, but bridges the cleavage
         st.drop = 2.0f, st.smooth = 2, st.hullArc = 1.1f;
         S.drapeTorso(l, st);
-        S.add(l, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.004f));      // neckline, lower at the back
+        S.add(l, S.cut(r.chest, {0, topEdge, 0}, {0, 1, -0.3f}, 0.004f));    // neckline, lower at the back
         S.add(l, S.cut(r.pelvis, {0, -0.015f, 0}, {0, -1, -0.45f}, 0.004f));   // pointed at the front
         S.add(l, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();  // sweetheart dip
         const Shape underBust = S.cut(r.chest, {0, UNDERBUST, 0}, {0, -1, 0}, 0.004f);
-        if (cropped) S.add(l, underBust), S.add(l, cleavage());
+        if (cropped) S.add(l, underBust), S.add(l, cleavage(apex));
         // piping along the top edge
         const int p = S.layer(buskSlot, 0.0045f);
         {
@@ -311,14 +313,14 @@ struct Outfit {
             for (Shape& sh : src.shapes)
                 if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.002f, S.add(p, sh);
         }
-        S.add(p, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.002f));
-        S.add(p, S.cut(r.chest, {0, 0.066f, 0}, {0, -1, 0.3f}, 0.002f));
+        S.add(p, S.cut(r.chest, {0, topEdge, 0}, {0, 1, -0.3f}, 0.002f));
+        S.add(p, S.cut(r.chest, {0, topEdge - 0.012f, 0}, {0, -1, 0.3f}, 0.002f));
         S.add(p, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();
-        if (cropped) bottomPiping(l, p), S.add(p, cleavage());
+        if (cropped) bottomPiping(l, p), S.add(p, cleavage(apex));
         // lacing: eyelets either side of the centre front, criss-crossed cord
         const int lace = S.layer(lacingSlot, 0.0022f);
         const float y0 = cropped ? Y(r.chest) + UNDERBUST + 0.012f : S.B[I(r.pelvis)].transformPoint({0, 0, 0}).y - 0.01f;
-        const float y1 = S.B[I(r.chest)].transformPoint({0, 0, 0}).y + 0.035f;
+        const float y1 = S.B[I(r.chest)].transformPoint({0, 0, 0}).y + std::min(0.035f, topEdge - 0.01f);
         constexpr int N = 7;
         Vec3 prev[2];
         for (int i = 0; i < N; ++i) {
@@ -338,9 +340,43 @@ struct Outfit {
                 prev[s] = e;
             }
         }
+        return l;
+    }
+    /** Chest-local height where the front of the body stands out furthest beside the sternum (bust or pectorals):
+     * bodies differ, so cups and bands are placed from it rather than at fixed heights. */
+    float bustApex() {
+        constexpr float X = 0.06f, LOW = -0.04f, HIGH = 0.22f, STEP = 0.005f;
+        float best = -1e9f, apex = 0.04f;
+        for (float y = LOW; y <= HIGH; y += STEP) {
+            const float z = S.outerZ(S.P(r.chest, {X, y, 0}), 1);
+            if (z > best) best = z, apex = y;
+        }
+        return apex;
+    }
+    /** Brass studs down both front edges of the open coat `coat`, from the pelvis-local height `bottom` up to `top`:
+     * along each height a ray from the front finds where the coat begins beside the opening. */
+    void frontEdgeStuds(int coat, float bottom, float top) {
+        constexpr float STUD = 0.011f, PITCH = 0.08f, STEP = 0.003f, INSET = 0.016f;
+        const int l = S.layer(TRIM, 0.0035f);  // before taking the coat: adding a layer may move the others
+        const Layer& L = S.layers[I(coat)];
+        const Vec3 axis = S.P(r.pelvis, {0, 0, 0});
+        for (float y = bottom; y <= top; y += PITCH)
+            for (int s = 0; s < 2; ++s) {
+                const float sx = SX(s);
+                for (float x = 0.0f; x < 0.2f; x += STEP) {
+                    bool hit = false;
+                    for (float z = 0.35f; z > -0.05f && !hit; z -= STEP) {
+                        const Vec3 p = axis + Vec3{sx * (x + INSET), y, z};
+                        if (L.eval(p, 0) > 0) continue;
+                        S.add(l, S.ell(r.pelvis, p + Vec3{0, 0, 0.002f} - axis, {STUD, STUD, STUD}));
+                        hit = true;
+                    }
+                    if (hit) break;
+                }
+            }
     }
     /** The V between the cups of a cropped bodice (it becomes an armoured bra instead of a band round the bust). */
-    Shape cleavage() const { return S.ell(r.chest, {0, 0.07f, 0.14f}, {0.03f, 0.1f, 0.09f}, 0.014f).sub(); }
+    Shape cleavage(float apex = 0.035f) const { return S.ell(r.chest, {0, apex + 0.04f, 0.14f}, {0.034f, 0.11f, 0.09f}, 0.014f).sub(); }
     /** A band of piping `p` along the under-bust edge of the cropped bodice `l`: the bodice a little further out. */
     void bottomPiping(int l, int p) {
         const int band = S.layer(S.layers[I(p)].slot, 0.0045f);
@@ -354,11 +390,11 @@ struct Outfit {
      * gets none. The studs are a layer of their own and follow the coat like its buttons. */
     void hemStuds(int coat, const std::function<float(float)>& hemAt, float above) {
         constexpr int STUDS = 30;
-        constexpr float STUD = 0.008f, REACH = 0.4f, STEP = 0.002f;  // chunky: read from the game camera
+        constexpr float STUD = 0.011f, REACH = 0.4f, STEP = 0.002f;  // chunky: read at game distance, survive the budget  // chunky: read from the game camera
         S.outerZ({0, 0, 0}, 1);  // finishes the layers
+        const int l = S.layer(TRIM, 0.0035f);  // before taking the coat: adding a layer may move the others
         const Layer& L = S.layers[I(coat)];
         const Vec3 axis = S.P(r.pelvis, {0, 0, 0});
-        const int l = S.layer(TRIM, 0.0035f);
         for (int k = 0; k < STUDS; ++k) {
             const float a = 2 * PI * (float(k) + 0.5f) / float(STUDS);
             const Vec3 dir{std::sin(a), 0, std::cos(a)};
@@ -1140,7 +1176,7 @@ struct Outfit {
         S.add(l, S.ell(hd, {0, 0.19f, -0.012f}, {0.098f, 0.085f, 0.112f}, 0, {-0.08f, 0, 0})).rigid(hd);
         S.add(l, S.ell(hd, {0, 0.285f, 0.0f}, {0.012f, 0.03f, 0.08f}, 0.012f)).sub();  // crease in the crown
         S.add(l, S.cut(hd, {0, 0.155f, 0}, {0, -1, 0}, 0.002f));
-        S.add(l, S.ell(hd, {0, 0.163f, -0.006f}, {0.185f, 0.008f, 0.195f}, 0.01f, {-0.1f, 0, 0})).rigid(hd);  // brim, tilted down at the front
+        S.add(l, S.ell(hd, {0, 0.163f, -0.006f}, {0.235f, 0.009f, 0.245f}, 0.01f, {-0.1f, 0, 0})).rigid(hd);  // wide brim, tilted down at the front
         const int strap = S.layer(LEATHER, 0.003f);  // goggle strap round the crown
         S.add(strap, S.ell(hd, {0, 0.19f, -0.012f}, {0.101f, 0.088f, 0.115f}, 0, {-0.08f, 0, 0})).shell(0.0025f).rigid(hd);
         S.add(strap, S.cut(hd, {0, 0.2f, 0}, {0, 1, 0}, 0.001f));
@@ -1482,23 +1518,35 @@ void dressOutfit(Sculptor& S) {
         }
         case Torso::Duster: {  // Schuetze: long duster, high collar, split up the back
             const float hem = -0.82f;
-            if (midriff) o.corset(LEATHER, CLOTH2, TRIM, true);
+            const bool studded = top.variant & TV_STUDS;
+            const bool vest = studded && !midriff;  // the armoured duster hangs open over a buttoned leather vest
+            if (midriff) {  // a steel bodice over the bust, split down the middle into two cups (the concept's armoured bra)
+                const float apex = o.bustApex();
+                o.corset(METAL, CLOTH2, TRIM, true, apex + Outfit::CUP_ABOVE_APEX, apex);
+            }
+            if (vest) {
+                const int v = o.tunic(LEATHER, 0.009f, -0.12f, 0.02f, false);
+                o.buttons(TRIM, v, 5, 0.13f, -0.1f, 0.0f);
+            }
             const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.16f, false, 0, 0.1f, COAT_SHELL);
             if (shortCoat) o.cutFrontHigh(c);
             S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();  // riding split
-            o.openCoat(c, hem, 0.06f, 0.22f, midriff, midriff);
-            if (top.variant & TV_STUDS) o.hemStuds(c, [&](float z) { return shortCoat ? std::max(hem, Outfit::shortHemAt(z)) : hem; }, 0.03f);
+            o.openCoat(c, hem, 0.06f, 0.22f, midriff || vest, midriff);
+            if (studded) {
+                o.hemStuds(c, [&](float z) { return shortCoat ? std::max(hem, Outfit::shortHemAt(z)) : hem; }, 0.03f);
+                o.frontEdgeStuds(c, shortCoat ? Outfit::shortHemAt(0.12f) + 0.04f : hem + 0.06f, vest ? 0.2f : 0.0f);
+            }
             const bool tailsOnly = midriff && sleeveless;  // the gunslinger's coat is a skirt of tails from the belt
             if (tailsOnly) S.add(c, S.cut(r.pelvis, {0, TAILS_TOP, 0}, {0, 1, 0}, 0.004f));
             if (!(midriff && sleeveless)) {
                 const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
-                if (midriff) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();
+                if (midriff || vest) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();
             }
             sleeve = sleevesUnless(tm, 0.017f, -0.24f, 0.012f);
-            for (int s = 0; s < 2 && !midriff; ++s) {  // lapels
-                const float sx = Outfit::SX(s);
-                const float z = S.frontZ(c, S.P(r.chest, {sx * 0.05f, 0.12f, 0})) - o.Z(r.chest);
-                S.add(c, S.box(r.chest, {sx * 0.05f, 0.12f, z - 0.004f}, {0.036f, 0.09f, 0.007f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
+            for (int s = 0; s < 2 && !midriff; ++s) {  // lapels: folded back wide either side of the open chest
+                const float sx = Outfit::SX(s), lx = vest ? 0.085f : 0.05f, width = vest ? 0.045f : 0.036f;
+                const float z = S.frontZ(c, S.P(r.chest, {sx * lx, 0.12f, 0})) - o.Z(r.chest);
+                S.add(c, S.box(r.chest, {sx * lx, 0.12f, z - 0.004f}, {width, 0.1f, 0.008f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
             }
             o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
             if (top.variant & TV_HARNESS) o.bandolier(LEATHER, TRIM, c);

@@ -571,7 +571,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Topknot));
             wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_PAULDRONS, IT_PLATED_THIGH_BOOTS, IT_BOILER, IT_RIFLE});
-            col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
