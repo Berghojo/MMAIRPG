@@ -16,7 +16,7 @@ uint64_t meshKey(Appearance a);
 
 /** Bump when CharacterModel's layout, its serialisation or the meshes the sculptor produces change.
  * 2: lofted garments and hard-surface armour (plates, rims, fills), cascaded LOD simplification. */
-constexpr uint32_t MODEL_FILE_VERSION = 15;  // 3: hand-modelled weapons, 4: modelled armour, 5: heavy plate, beard cards, 6: stubble, 7: light armour, 8: vertex piece tag, 9: modelled boots, 10: steam weapon parts, 11: tassets, thigh rig, cuirass, pockets, cape, 12: cuirass back plate, gorget, blended tassets, 13: open coats, bodice, V neckline, 14: slim builds, coats fitted to the hips, 15: eight class looks (bustiers, short coats, asymmetric pauldrons, steam hammer)
+constexpr uint32_t MODEL_FILE_VERSION = 16;  // 3: hand-modelled weapons, 4: modelled armour, 5: heavy plate, beard cards, 6: stubble, 7: light armour, 8: vertex piece tag, 9: modelled boots, 10: steam weapon parts, 11: tassets, thigh rig, cuirass, pockets, cape, 12: cuirass back plate, gorget, blended tassets, 13: open coats, bodice, V neckline, 14: slim builds, coats fitted to the hips, 15: eight class looks (bustiers, short coats, asymmetric pauldrons, steam hammer), 16: triangle budgets per LOD, weapon LODs
 
 /** Writes a built model (versioned binary; `key` = meshKey, `stamp` = build fingerprint). Atomic (temp + rename). */
 bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const CharacterModel& m);
@@ -36,7 +36,9 @@ public:
     /** Registers an appearance; returns the index of its (possibly shared) model. Not built yet. */
     int add(const Appearance& a);
     /** Persist built models in `dir` (empty = off); `stamp` from characterBuildStamp(). */
-    void setDiskCache(std::string dir, uint64_t stamp) { dir_ = std::move(dir), stamp_ = stamp; }
+    void setDiskCache(std::string dir, uint64_t stamp) { dir_ = std::move(dir), stamp_ = stamp ^ policyStamp(); }
+    /** Triangle budgets the models are built with (part of the disk cache key). Set before build(). */
+    void setPolicy(const CharacterLodPolicy& policy) { policy_ = policy; }
     /** Builds every model registered since the last call, in parallel when `jobs` is given; models
      * found in the disk cache are loaded instead of sculpted, new ones are saved. */
     void build(mm::JobSystem* jobs, int lods = CharacterModel::LODS);
@@ -61,6 +63,12 @@ private:
     double buildMs_ = 0;
     std::string dir_;
     uint64_t stamp_ = 0;
+    CharacterLodPolicy policy_;
+    uint64_t policyStamp() const {
+        uint64_t h = 0x9e3779b97f4a7c15ull;
+        for (uint32_t t : policy_.triangles) h = (h ^ t) * 0x100000001b3ull;
+        return h;
+    }
     int loaded_ = 0, sculpted_ = 0;
 };
 

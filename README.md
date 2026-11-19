@@ -231,7 +231,26 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 - Simulation ohne GPU (testbar): Hanglimit, Wasser, Kollision mit Bäumen/Felsen, Energie (nur fuer Ausweichsprints), Klassenfähigkeiten, Bedrohung,
   Treffer-Zonen, Gegner-KI (Patrouille, Verfolgen, Umkreisen, Angriffe mit Cooldown), Respawns.
 
+## Figuren-LOD (Dreiecksbudget, Bildhoehe, Proxy)
+
+Jede Figur hat drei Stufen mit festem **Dreiecksbudget** inklusive Waffen (`CharacterLodPolicy`, characters.hpp):
+LOD0 8000, LOD1 4000, Proxy 800; 19 % davon gehen an die Waffen (Ladestufen je Teil nach Anteil, kleine Teile wie
+Nadeln und Zahnraeder fallen in der Ferne weg, die Silhouette bleibt). Die Nah-Stufen werden fehlerbegrenzt
+vereinfacht (hoechstens 6 bzw. 14 mm Abweichung, kleine Einzelteile wie Knoepfe und Nieten gehen zuerst; Kratzer, Naehte
+und Abnutzung tragen die Materialtexturen): sie bleiben heil, ueberschreiten das Budget bei viel Ausruestung aber
+(Plattenruestung bis ~16k). Der **Proxy** ist eine geschlossene Huelle aller Schichten (Maentel als Volumen), grob
+polygonisiert und auf das Budget vereinfacht; Farben und Hautgewichte uebernimmt er von LOD1.
+Die Stufe waehlt die **Bildhoehe** der Figur in Pixeln (Sichtfeld und Aufloesung, nicht nur der Abstand), mit
+Hysterese gegen Flackern: LOD0 ab 220 px, LOD1 ab 70 px, darunter Proxy (`--figuren-lod 220,70`,
+`--figuren-budget 8000,4000,800`). Schatten wirft jede Figur eine Stufe groeber, bewegliche Dampfteile nur in LOD0;
+Spieler, Gruppe, Gegner und alle Stadtbewohner nutzen dasselbe System und dieselben instanzierten Multi-Draws.
+`--profile` / F3 zeigt sichtbare Figuren je Stufe, Dreiecke, Bildhoehe der naechsten Figur, Meshes im Multi-Draw
+(Kamera und Schatten) und die Groesse des Mesh-Pools. Stadtszene (llvmpipe, nur als Anhalt): 1,91 → 0,56 Mio. Dreiecke,
+Schattenpass -33 %. Vergleich LOD0 / LOD1 / Proxy aus der Naehe: `docs/screenshots/character_lods.jpg`.
+
 ## Klassen und Gruppe
+
+![Acht Klassenfiguren](docs/screenshots/classes.jpg)
 
 **Acht Klassenfiguren** (Konzept: `docs/concept/classes_lineup_ingame.png`): jede Klasse gibt es als Mann und als Frau,
 mit derselben Waffe und Klassenidentitaet, aber eigener Silhouette. Die Maenner sind breit und schwer gepanzert

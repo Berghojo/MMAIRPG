@@ -354,10 +354,10 @@ game::CharacterModel cacheTestModel() {
     }
     game::RigidPart r;
     r.bone = 2, r.slot = 1, r.local = mm::Mat4::translate({0, 0.3f, 0});
-    r.mesh.vertex({0, 0, 0}, {0, 0, 1}, 0, 0);
-    r.mesh.vertex({0.1f, 0, 0}, {0, 0, 1}, 1, 0);
-    r.mesh.vertex({0, 0.1f, 0}, {0, 0, 1}, 0, 1);
-    r.mesh.indices = {0, 1, 2};
+    r.lods[0].vertex({0, 0, 0}, {0, 0, 1}, 0, 0);
+    r.lods[0].vertex({0.1f, 0, 0}, {0, 0, 1}, 1, 0);
+    r.lods[0].vertex({0, 0.1f, 0}, {0, 0, 1}, 0, 1);
+    r.lods[0].indices = {0, 1, 2};
     m.rigid.push_back(r);
     m.skel.add("root", -1, {0, 1, 0});
     m.skel.add("spine", 0, {0, 0.3f, 0});
@@ -395,7 +395,7 @@ TEST("Modell-Cache: Speichern und Laden ergibt dasselbe Modell") {
     CHECK_EQ(l.rigid[0].bone, 2);
     CHECK_EQ(l.rigid[0].slot, 1);
     CHECK(std::memcmp(&l.rigid[0].local, &m.rigid[0].local, sizeof(mm::Mat4)) == 0);
-    CHECK(sameMesh(l.rigid[0].mesh, m.rigid[0].mesh));
+    for (size_t k = 0; k < l.rigid[0].lods.size(); ++k) CHECK(sameMesh(l.rigid[0].lods[k], m.rigid[0].lods[k]));
     CHECK_EQ(l.skel.size(), m.skel.size());
     for (size_t b = 0; b < m.skel.size(); ++b) {
         CHECK(l.skel.bones()[b].name == m.skel.bones()[b].name);

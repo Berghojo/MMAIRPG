@@ -14,7 +14,7 @@
 namespace game {
 using namespace mm;
 
-Crowd::Crowd(JobSystem& jobs) : jobs_(jobs) {}
+Crowd::Crowd(JobSystem& jobs, const CharacterLodPolicy& policy) : policy_(policy), jobs_(jobs) { cache_.setPolicy(policy); }
 
 Crowd::~Crowd() {
     if (builder_.joinable()) builder_.join();
@@ -50,7 +50,12 @@ void Crowd::upload(MeshPool& meshes) {
                 const MeshData& md = cm.lods[size_t(lod)].slots[size_t(s)];
                 if (!md.indices.empty()) m.slots[size_t(lod)][size_t(s)] = meshes.add(md);
             }
-        for (const RigidPart& p : cm.rigid) m.rigid.push_back({p.bone, meshes.add(p.mesh), p.local, p.slot});
+        for (const RigidPart& p : cm.rigid) {
+            std::array<MeshHandle, CharacterModel::LODS> lods{};
+            for (int lod = 0; lod < cm.lodCount; ++lod)
+                if (!p.lods[size_t(lod)].indices.empty()) lods[size_t(lod)] = meshes.add(p.lods[size_t(lod)]);
+            m.rigid.push_back({p.bone, lods, p.local, p.slot});
+        }
         m.skel = cm.skel;
         m.inverseBind = cm.inverseBind;
         m.height = cache_.appearance(int(i)).heightScale();
@@ -85,7 +90,7 @@ void Crowd::update(const NpcSim& sim, float dt) {
     }
 }
 
-void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lodScale, std::vector<Mat4>& bones,
+void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pixelScale, std::vector<Mat4>& bones,
                  std::vector<DynamicInstance>& out, MeshHandle crate) {
     const auto t0 = std::chrono::steady_clock::now();
     ++frame_;
@@ -96,7 +101,12 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
     const Ground& ground = world.ground();
     static const HumanoidAnimator animator;
     draws_.clear();
-    const float lodDist = 9.0f * std::max(0.4f, lodScale);
+    constexpr float CHARACTER_HEIGHT = 1.75f;
+    auto lodOf = [&](View& v, float distance) {
+        const float pixels = projectedPixels(CHARACTER_HEIGHT * v.scale, distance, cam.fovY, float(cam.height)) * pixelScale;
+        v.lod = characterLod(pixels, v.lod, policy_);
+        return v.lod;
+    };
     auto pushInstances = [&](size_t i, const Model& m, int boneBase, int lod, const Mat4& root, const Mat4* boneWorld,
                              bool worldIsLocal) {
         const View& v = views_[i];
@@ -119,21 +129,31 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
             d.pieceMask = s.pieceMask;
             return d;
         };
+        const int shadowLod = std::min(lod + 1, CharacterModel::LODS - 1);
         for (int s = 0; s < SLOT_COUNT; ++s) {
             const MeshHandle& mh = m.slots[size_t(lod)][size_t(s)];
             if (mh.indexCount == 0) continue;
             DynamicInstance d = inst(mh, s);
             d.boneBase = boneBase;
+            d.shadowMesh = m.slots[size_t(shadowLod)][size_t(s)];
+            d.castsShadow = d.shadowMesh.indexCount > 0;
             out.push_back(d);
+            stats_.triangles += mh.indexCount / 3;
+            ++stats_.instances;
         }
-        if (lod < 2)  // weapons and tools vanish in the distance
-            for (const Part& p : m.rigid) {
-                DynamicInstance d = inst(p.mesh, p.slot);
-                d.model = (worldIsLocal ? root * boneWorld[p.bone] : boneWorld[p.bone]) * p.local;
-                d.detailLayer = -1;
-                out.push_back(d);
-            }
-        stats_.instances += int(m.rigid.size()) + SLOT_COUNT;
+        for (const Part& p : m.rigid) {
+            const MeshHandle& mh = p.mesh[size_t(lod)];
+            if (mh.indexCount == 0) continue;
+            DynamicInstance d = inst(mh, p.slot);
+            d.model = (worldIsLocal ? root * boneWorld[p.bone] : boneWorld[p.bone]) * p.local;
+            d.detailLayer = -1;
+            d.shadowMesh = p.mesh[size_t(shadowLod)];
+            d.castsShadow = d.shadowMesh.indexCount > 0;
+            out.push_back(d);
+            stats_.triangles += mh.indexCount / 3;
+            ++stats_.instances;
+        }
+        ++stats_.perLod[size_t(lod)];
     };
 
     std::vector<Mat4> scratch;
@@ -160,8 +180,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
             computeWorld(m.skel, pose, root, scratch);
             const int base = int(bones.size());
             for (size_t b = 0; b < scratch.size(); ++b) bones.push_back(scratch[b] * m.inverseBind[b]);
-            const int lod = dist < lodDist ? 0 : dist < lodDist * 2.5f ? 1 : 2;
-            pushInstances(i, m, base, lod, root, scratch.data(), false);
+            pushInstances(i, m, base, lodOf(v, dist), root, scratch.data(), false);
             v.evaluatedFrame = -1000;  // re-evaluate the townsfolk pose when the fight ends
             ++stats_.drawn, ++stats_.evaluated;
             continue;
@@ -189,7 +208,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float lo
         d.root = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, n.yaw)) * Mat4::scale({v.scale, v.scale, v.scale});
         d.boneBase = int(bones.size());
         d.evaluate = evaluate;
-        d.lod = dist < lodDist * v.scale ? 0 : dist < lodDist * 2.5f ? 1 : 2;
+        d.lod = lodOf(v, dist);
         bones.resize(bones.size() + m.skel.size());
         draws_.push_back(d);
         ++stats_.drawn;

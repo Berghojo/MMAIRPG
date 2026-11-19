@@ -70,7 +70,7 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
         w.put(int32_t(p.slot));
         w.put(p.local);
         w.put(p.motion), w.put(p.hand), w.put(p.pivot), w.put(p.axis), w.put(p.amount);
-        putMesh(w, p.mesh);
+        for (const mm::MeshData& l : p.lods) putMesh(w, l);
     }
     w.put(uint32_t(m.vents.size()));
     for (const WeaponVent& v : m.vents) w.put(int32_t(v.part)), w.put(v.pos), w.put(v.dir), w.put(v.size);
@@ -117,8 +117,10 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
         p.motion = r.get<uint8_t>(), p.hand = r.get<uint8_t>();
         p.pivot = r.get<mm::Vec3>(), p.axis = r.get<mm::Vec3>(), p.amount = r.get<float>();
         if (!r.good() || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || p.motion > 3 || p.hand > 2 || !std::isfinite(p.amount) ||
-            !std::isfinite(p.pivot.x + p.pivot.y + p.pivot.z + p.axis.x + p.axis.y + p.axis.z) || !getMesh(r, p.mesh))
+            !std::isfinite(p.pivot.x + p.pivot.y + p.pivot.z + p.axis.x + p.axis.y + p.axis.z))
             return false;
+        for (mm::MeshData& l : p.lods)
+            if (!getMesh(r, l)) return false;
     }
     const uint32_t vents = r.get<uint32_t>();
     if (!r.good() || vents > MAX_RIGID) return false;
@@ -228,6 +230,7 @@ void ModelCache::build(mm::JobSystem* jobs, int lods) {
         } else {
             BuildOptions o;
             o.lods = lods;
+            o.policy = policy_;
             *m = buildCharacter(e.look, o);
             ++sculpted;
             if (!path.empty()) saveModel(path, key, stamp_, *m);

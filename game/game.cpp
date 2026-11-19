@@ -119,7 +119,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
 
     // ---- NPC: the townsfolk's ~24 models take the longest: start them first, on their own threads
     if (opts_.npcs > 0) {
-        crowd_ = std::make_unique<Crowd>(jobs_);
+        crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
         crowd_->startBuild();
     }
     // ---- /NPC
@@ -400,6 +400,12 @@ constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger,
 constexpr float LINEUP_SPACING = 0.85f;
 constexpr float CLASS_LINEUP_SPACING = 1.3f;
 }  // namespace
+
+float Game::characterPixels(float scale, float distance) const {
+    constexpr float CHARACTER_HEIGHT = 1.75f;
+    const float quality = std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f);  // lighter presets switch sooner
+    return projectedPixels(CHARACTER_HEIGHT * scale, distance, camera_.fovY, float(camera_.height)) * quality;
+}
 
 void Game::addShowcase() {
     if (showcase_ < 0) return;
@@ -724,7 +730,9 @@ void Game::buildCharacterModels() {
     // sculpting + simplification takes ~1 s per archetype: build them all in parallel
     std::array<CharacterModel, size_t(Archetype::Count)> built;
     jobs_.parallelFor(int(Archetype::Count), 1, [&](int b, int e) {
-        for (int i = b; i < e; ++i) built[size_t(i)] = buildCharacter(appearanceOf(Archetype(i)));
+        BuildOptions options;
+        options.policy = opts_.characterLod;
+        for (int i = b; i < e; ++i) built[size_t(i)] = buildCharacter(appearanceOf(Archetype(i)), options);
     });
     for (size_t i = 0; i < built.size(); ++i) {
         for (int lod = 0; lod < CharacterModel::LODS; ++lod)
@@ -733,7 +741,10 @@ void Game::buildCharacterModels() {
                 if (!md.indices.empty()) models_[i].slots[size_t(lod)][size_t(s)] = meshes_->add(md);
             }
         for (const RigidPart& p : built[i].rigid) {
-            models_[i].rigid.push_back({p.bone, meshes_->add(p.mesh), p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
+            std::array<MeshHandle, CharacterModel::LODS> lods{};
+            for (int lod = 0; lod < CharacterModel::LODS; ++lod)
+                if (!p.lods[size_t(lod)].indices.empty()) lods[size_t(lod)] = meshes_->add(p.lods[size_t(lod)]);
+            models_[i].rigid.push_back({p.bone, lods, p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
             if (models_[i].reach == StowReach::None && p.bone == humanoidRig().hand[1]) models_[i].reach = p.reach;
         }
         models_[i].vents = std::move(built[i].vents);
@@ -1149,10 +1160,12 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const auto& inv = model.inverseBind;
     const int boneBase = int(renderer_->bones.size());
     for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
-    // detail by screen size: the full mesh close to the camera, lighter ones beyond
-    const float lodDist = 9.0f * a.anim.scale * std::max(0.4f, renderer_->settings.vegetationLod);
     const float camDist = length(a.anim.pos - camera_.eye);
-    const int lod = camDist < lodDist ? 0 : camDist < lodDist * 2.5f ? 1 : 2;
+    const float pixels = characterPixels(anim.scale, camDist);
+    const int lod = fx.lod = characterLod(pixels, fx.lod, opts_.characterLod);
+    const int shadowLod = std::min(lod + 1, CharacterModel::LODS - 1);
+    ++charStats_.perLod[size_t(lod)];
+    charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
     const float flash = a.anim.action == Action::Hit && a.anim.actionTime < 0.12f ? 0.4f : 0.0f;  // hit flash
     auto instance = [&](MeshHandle mesh, int slot) {
         const SlotMaterial& s = look[size_t(slot)];
@@ -1182,6 +1195,9 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         if (m.indexCount == 0) continue;
         DynamicInstance d = instance(m, s);
         d.boneBase = boneBase;
+        d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
+        d.castsShadow = d.shadowMesh.indexCount > 0;
+        charStats_.triangles += m.indexCount / 3;
         dynamic_.push_back(d);
     }
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
@@ -1190,7 +1206,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const SteamDrive drive[2] = {weaponSteam(anim, false), weaponSteam(anim, true)};
     partScratch_.clear();
     for (const Part& p : model.rigid) {
-        DynamicInstance d = instance(p.mesh, p.slot);
+        DynamicInstance d = instance(p.mesh[size_t(lod)], p.slot);
         const Mat4 hand = world[size_t(p.bone)] * p.local;
         if (p.stowBone < 0 || grip >= 1.0f) d.model = hand;
         else if (grip <= 0.0f) d.model = world[size_t(p.stowBone)] * p.stowLocal;
@@ -1209,6 +1225,10 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             }
         }
         d.detailLayer = -1;  // no body UVs
+        if (d.mesh.indexCount == 0) continue;
+        d.shadowMesh = p.mesh[size_t(shadowLod)];
+        d.castsShadow = d.shadowMesh.indexCount > 0 && (p.motion == 0 || lod == 0);
+        charStats_.triangles += d.mesh.indexCount / 3;
         dynamic_.push_back(d);
     }
     // vents: wisps while the pressure builds, a gout of steam (and a hiss) when the blow lands
@@ -1418,6 +1438,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->bones.clear();
+    charStats_ = {};
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
         if (a.external) continue;  // NPC: guards are drawn by the crowd
@@ -1426,7 +1447,7 @@ void Game::render(float dt) {
     }
     addShowcase();
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
-        crowd_->draw(*npcs_, *sim_, camera_, renderer_->settings.vegetationLod, renderer_->bones, dynamic_, boxMesh_);
+        crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
     addLightsDemo(cam);
     if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette
@@ -1518,6 +1539,21 @@ std::string Game::profileReport() const {
                  npcs_->npcs().size(), np.near, np.mid, np.far, np.hidden, cs.drawn, cs.evaluated, cs.frozen, crowd_->models());
     }
     const RenderStats& st = renderer_->stats();
+    {
+        std::array<int, CharacterModel::LODS> perLod = charStats_.perLod;
+        int64_t tris = charStats_.triangles;
+        if (crowd_) {
+            for (int l = 0; l < CharacterModel::LODS; ++l) perLod[size_t(l)] += crowd_->stats().perLod[size_t(l)];
+            tris += crowd_->stats().triangles;
+        }
+        const CharacterLodPolicy& lp = opts_.characterLod;
+        r += fmt("Figuren %d sichtbar (LOD0 %d, LOD1 %d, Proxy %d), %.0fk Dreiecke; naechste %.0f px hoch; Wechsel bei %.0f/%.0f px, Budget %u/%u/%u\n",
+                 perLod[0] + perLod[1] + perLod[2], perLod[0], perLod[1], perLod[2], double(tris) / 1e3, charStats_.nearestPixels, lp.pixels[0],
+                 lp.pixels[1], lp.triangles[0], lp.triangles[1], lp.triangles[2]);
+        r += fmt("Dynamisch: %zu Instanzen, %zu Meshes im Multi-Draw (%.0fk Dreiecke), Schatten %zu Meshes (%.0fk Dreiecke); Mesh-Pool %.1f MB\n",
+                 st.dynamicInstances, st.dynamicDraws, double(st.dynamicTriangles) / 1e3, st.dynamicShadowDraws, double(st.dynamicShadowTriangles) / 1e3,
+                 double(meshes_->bytes()) / (1024.0 * 1024.0));
+    }
     r += fmt("Draw Calls %d, Dispatches %d, Dreiecke %.2f Mio, Terrain-Knoten %zu, Vegetation %zu Instanzen\n", gpuStats.drawCalls,
              gpuStats.dispatches, double(gpuStats.triangles) / 1e6, st.terrainNodes, st.vegetationInstances);
     if (st.gaslight.visible > 0)

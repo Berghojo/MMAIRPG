@@ -22,7 +22,7 @@ namespace game {
 
 class Crowd {
 public:
-    explicit Crowd(mm::JobSystem& jobs);
+    explicit Crowd(mm::JobSystem& jobs, const CharacterLodPolicy& policy = {});
     ~Crowd();
 
     /** Starts building every role's model variants on a background thread (once); call early. */
@@ -37,10 +37,12 @@ public:
 
     struct Stats {
         int drawn = 0, evaluated = 0, frozen = 0, culled = 0, instances = 0;
+        std::array<int, CharacterModel::LODS> perLod{};
+        int64_t triangles = 0;
         double ms = 0;
     };
     /** Appends the visible NPCs to `out` (skinning palettes into `bones`). `crate` = unit box mesh. */
-    void draw(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float lodScale, std::vector<mm::Mat4>& bones,
+    void draw(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float pixelScale, std::vector<mm::Mat4>& bones,
               std::vector<mm::DynamicInstance>& out, mm::MeshHandle crate);
     /** Speech lines over the speakers' heads (call inside the HUD's sprite batch). */
     void drawBarks(const NpcSim& sim, const mm::Camera& cam, const hud::Kit& K) const;  // speech bubbles over the speakers
@@ -59,7 +61,7 @@ private:
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     struct Part {
         int bone;
-        mm::MeshHandle mesh;
+        std::array<mm::MeshHandle, CharacterModel::LODS> mesh{};
         mm::Mat4 local;
         int slot;
     };
@@ -70,6 +72,7 @@ private:
         std::vector<mm::Mat4> inverseBind;
         float height = 1;
     };
+    CharacterLodPolicy policy_;
     struct View {  // per NPC (index into NpcSim::npcs())
         int model = -1;
         Look look{};
@@ -80,6 +83,7 @@ private:
         std::vector<mm::Mat4> local;  // model-space skinning palette (world without the root) of the last evaluation
         std::vector<mm::Mat4> bonesLocal;  // model-space bone world matrices (rigid parts)
         int evaluatedFrame = -1000;
+        int lod = -1;  // LOD drawn last frame (characterLod hysteresis)
     };
     struct Draw {
         int npc;

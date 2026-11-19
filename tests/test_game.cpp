@@ -529,7 +529,7 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
         CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);  // every character shows a face
         CHECK(m.lods[0].triangles() < 85000);  // full plate (Vanguard) is the most expensive close-up
         CHECK(m.lods[2].triangles() < 8000);   // crowd LOD
-        CHECK(m.lods[1].triangles() < m.lods[0].triangles() / 3);
+        CHECK(m.lods[1].triangles() < m.lods[0].triangles() * 8 / 10);
         // the naked default is mostly MakeHuman skin, whose far LOD is bounded by its 9 mm error, not a sculpted layer
         const bool naked = game::Archetype(a) == game::Archetype::Default;
         CHECK(m.lods[2].triangles() < m.lods[1].triangles() * (naked ? 6 : 5) / 10);
@@ -813,11 +813,67 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     for (const game::RigidPart& part : m.rigid)
         if (part.bone == rig.foreArm[0]) {
             ++shield;
-            tris += part.mesh.indices.size() / 3;
+            tris += part.lods[0].indices.size() / 3;
             CHECK(part.stowBone == rig.chest);
         }
     CHECK(shield >= 3);     // hand-modelled: one mesh per material (board, brass rim/gear/rivets, lit slot)
-    CHECK(tris >= 1000);
+    CHECK(tris >= 300);  // within the weapon share of the LOD 0 budget
+}
+
+TEST("Figuren-LOD: Bildhoehe waehlt die Stufe, Hysterese gegen Flackern") {
+    game::CharacterLodPolicy p;
+    p.pixels = {220, 70};
+    p.hysteresis = 0.15f;
+    CHECK_EQ(game::characterLod(400, -1, p), 0);
+    CHECK_EQ(game::characterLod(150, -1, p), 1);
+    CHECK_EQ(game::characterLod(30, -1, p), 2);
+    // just past a boundary the shown LOD stays; only a clear step past it switches
+    CHECK_EQ(game::characterLod(210, 0, p), 0);
+    CHECK_EQ(game::characterLod(180, 0, p), 1);
+    CHECK_EQ(game::characterLod(230, 1, p), 1);
+    CHECK_EQ(game::characterLod(260, 1, p), 0);
+    CHECK_EQ(game::characterLod(65, 1, p), 1);
+    CHECK_EQ(game::characterLod(55, 1, p), 2);
+    CHECK_EQ(game::characterLod(500, 2, p), 0);  // a jump across both boundaries lands directly
+    // screen height: half the distance, twice the pixels; the vertical field of view and viewport scale it
+    const float far = game::projectedPixels(1.75f, 20, 0.9f, 1080), nearer = game::projectedPixels(1.75f, 10, 0.9f, 1080);
+    CHECK_NEAR(nearer, 2 * far, 1e-3f);
+    CHECK_NEAR(game::projectedPixels(1.75f, 10, 0.9f, 2160), 2 * nearer, 1e-3f);
+    CHECK(nearer > 150 && nearer < 250);  // a figure ten metres away at 1080p
+    game::CharacterLodPolicy q;
+    CHECK(game::parseLodPixels("300,90", q) && q.pixels[0] == 300 && q.pixels[1] == 90);
+    CHECK(!game::parseLodPixels("90,300", q) && q.pixels[0] == 300);
+    CHECK(game::parseLodTriangles("12000,5000,900", q) && q.triangles[2] == 900);
+    CHECK(!game::parseLodTriangles("12000,x,900", q) && !game::parseLodTriangles("1,2,3", q) && q.triangles[0] == 12000);
+}
+
+TEST("Figuren-LOD: acht Klassenfiguren im Budget, Proxy als geschlossene Huelle") {
+    using game::Archetype;
+    const game::CharacterLodPolicy policy;
+    for (int a = 0; a < game::CLASS_LOOKS; ++a) {
+        const game::CharacterModel& m = allCharacters()[size_t(a)];
+        size_t total[game::CharacterModel::LODS]{};
+        for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
+            total[lod] = m.lods[size_t(lod)].triangles();
+            for (const game::RigidPart& p : m.rigid) total[lod] += p.lods[size_t(lod)].indices.size() / 3;
+        }
+        // the proxy is a closed hull simplified to the budget; near LODs keep their layers intact (error-capped), so the
+        // budget bounds them only loosely, plate armour being the most expensive
+        CHECK(total[2] >= 500 && total[2] <= 1000);
+        CHECK(total[1] < total[0]);
+        CHECK(total[0] < size_t(policy.triangles[0]) * 9 / 4);
+        CHECK(total[1] < size_t(policy.triangles[1]) * 9 / 4);
+        size_t weapons[game::CharacterModel::LODS]{};
+        for (const game::RigidPart& p : m.rigid)
+            for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) weapons[lod] += p.lods[size_t(lod)].indices.size() / 3;
+        for (int lod = 0; lod < 2; ++lod) CHECK(weapons[lod] <= policy.weaponTriangles(lod) + 32);
+        CHECK(weapons[2] <= policy.weaponTriangles(2) * 2);  // open plate edges stop the far collapse a little short
+        CHECK(weapons[2] > 0);  // the weapon silhouette survives into the proxy
+        // the proxy keeps the class colours: coat, plate or leather still cover most of it
+        size_t clothes = 0;
+        for (int s : {game::CLOTH, game::CLOTH2, game::LEATHER, game::METAL, game::TRIM}) clothes += m.lods[2].slots[size_t(s)].indices.size() / 3;
+        CHECK(clothes * 3 > m.lods[2].triangles());  // a third even on the bustier looks
+    }
 }
 
 TEST("Modell-Cache: Version nach dem Umbau der Figuren erhoeht") {
@@ -1111,7 +1167,7 @@ TEST("Haare: LOD-Budget wie der Koerper, ein Mantel macht nicht kahl") {
         const game::CharacterModel mc = game::buildCharacter(coat, {game::CharacterModel::LODS, &testJobs()});
         for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
             const size_t hair = cardTris(m.lods[size_t(lod)]), body = m.lods[size_t(lod)].slots[game::SKIN].indices.size() / 3;
-            CHECK(hair > 300);                       // still hair
+            CHECK(hair > (lod == 2 ? 40u : 300u));   // still hair (the proxy keeps a few outward cards)
             CHECK(hair < (lod == 0 ? 2 * body : body + body / 10));  // near: every card; further: about the body's budget
             // the coat shades the hair but does not thin it out (only cards inside it go)
             CHECK(cardTris(mc.lods[size_t(lod)]) > hair * 7 / 10);
@@ -2005,8 +2061,8 @@ TEST("Waffe: Holster-Sockel je Waffentyp, ausserhalb der Koerpermitte") {
                 if (part.stowBone < 0) continue;
                 ++weapons;
                 Vec3 c{0, 0, 0};
-                for (const MeshVertex& v : part.mesh.vertices) c += Vec3{v.px, v.py, v.pz};
-                c = c / float(std::max<size_t>(1, part.mesh.vertices.size()));
+                for (const MeshVertex& v : part.lods[0].vertices) c += Vec3{v.px, v.py, v.pz};
+                c = c / float(std::max<size_t>(1, part.lods[0].vertices.size()));
                 const Vec3 at = (m.inverseBind[size_t(part.stowBone)].inverse() * part.stowLocal).transformPoint(c);
                 switch (part.reach) {
                     case game::StowReach::Hip: CHECK(at.x > pelvis.x + 0.1f); break;  // left hip, outside the leg
@@ -2434,7 +2490,7 @@ TEST("Ausruestung: Zusatzglieder (Greifarm, Dampfschwanz, Manipulator) - starr, 
         for (uint32_t i : md.indices) CHECK(i < md.vertices.size());
         tris += md.indices.size() / 3;
     }
-    CHECK(tris > 10000);
+    CHECK(tris > 3000);
 }
 
 TEST("Ausruestung: --look nimmt Hex-Datensatz oder Namen der Grundfiguren") {

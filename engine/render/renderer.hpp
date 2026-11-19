@@ -36,6 +36,9 @@ struct Environment {
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
 struct DynamicInstance {
     MeshHandle mesh;
+    /** What the instance casts into the shadow cascades: a lighter mesh than `mesh` (indexCount 0 = `mesh` itself). */
+    MeshHandle shadowMesh;
+    bool castsShadow = true;
     Mat4 model;
     Vec3 albedo{0.5f, 0.5f, 0.5f};  // linear
     float roughness = 0.6f;
@@ -125,6 +128,8 @@ struct RenderSettings {
 
 struct RenderStats {
     size_t terrainNodes = 0, vegetationInstances = 0, vegetationCells = 0, dynamicInstances = 0;
+    size_t dynamicDraws = 0, dynamicShadowDraws = 0;  // indirect commands (distinct meshes) of the camera and shadow lists
+    int64_t dynamicTriangles = 0, dynamicShadowTriangles = 0;
     int cascadesUpdated = 0;
     bool skyUpdated = false;
     GaslightStats gaslight;  // cap hits (3 frames late)
@@ -204,9 +209,18 @@ private:
     };
     void applySettings();
     void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
+    /** Instanced draw list of dynamic meshes: one indirect command per distinct mesh, hair cards last. */
+    struct DynamicList {
+        std::vector<const DynamicInstance*> sorted;
+        std::vector<DynGpu> data;
+        std::vector<DrawElementsCmd> cmds;
+        size_t dataOffset = 0, cmdOffset = 0, hairCmd = 0;
+        int64_t tris = 0, hairTris = 0;
+    };
     void prepareDynamic(const std::vector<DynamicInstance>& dynamic);
-    /** Dynamic mesh commands [first, last) with the bound program; [0, hairCmd_) is everything but hair. */
-    void drawDynamic(size_t first, size_t last, int64_t tris);
+    void buildDynamicList(DynamicList& list, bool shadow);
+    /** Commands [first, last) of `list` with the bound program; [0, hairCmd) is everything but hair. */
+    void drawDynamic(const DynamicList& list, size_t first, size_t last, int64_t tris);
     void runCompute(const Camera& cam, const Environment& env, const FrameState& f);
     void renderShadows(const FrameState& f);
     void renderScene(const FrameState& f);
@@ -261,12 +275,9 @@ private:
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_,
         dynShadowHair_, dynHairFringe_;  // hair: shadow cut-out, blended strand ends
     // per-frame scratch, kept to avoid reallocating every frame
-    std::vector<const DynamicInstance*> dynSorted_;
-    std::vector<DynGpu> dynData_;
-    std::vector<DrawElementsCmd> dynCmds_;
+    const std::vector<DynamicInstance>* dynamic_ = nullptr;
+    DynamicList dynMainList_, dynShadowList_;
     std::vector<float> particleData_;
-    size_t dynCmdOffset_ = 0, hairCmd_ = 0;
-    int64_t dynTris_ = 0, hairTris_ = 0;
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
     Buffer waterVbo_, waterIbo_;
     gl::GLsizei waterIndices_ = 0;

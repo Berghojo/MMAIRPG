@@ -430,63 +430,76 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
 }
 
 void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
-    dynSorted_.clear();
-    for (const DynamicInstance& d : dynamic) dynSorted_.push_back(&d);
-    // hair (material 12) last: shadows and the blended fringe draw it as a range of its own
-    std::sort(dynSorted_.begin(), dynSorted_.end(), [](auto a, auto b) {
-        return std::pair(a->material == 12, a->mesh.firstIndex) < std::pair(b->material == 12, b->mesh.firstIndex);
-    });
-    auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
-    dynData_.clear();
-    for (const DynamicInstance* d : dynSorted_) {
-        const bool detail = d->detailLayer >= 0 && d->detailLayer < (d->material == 12 ? hairLayers_ : skinLayers_);
-        // brow colour as 3x8 bit sqrt(linear): exact in a float
-        const uint32_t brow = sqrt8(d->browColour.x) | sqrt8(d->browColour.y) << 8 | sqrt8(d->browColour.z) << 16;
-        const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
-        const bool bodyRelief = detail && d->material != 12 && d->detailLayer < skinNormalLayers_;
-        dynData_.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
-                            {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
-                            v4(d->lipColour, d->lips),
-                            {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
-        if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
-            float pc[DynamicInstance::PIECES];
-            for (int k = 0; k < DynamicInstance::PIECES; ++k) {
-                const Vec3 c = d->pieceColours[size_t(k)];
-                pc[k] = d->pieceMask >> k & 1 ? float((sqrt8(c.x) | sqrt8(c.y) << 8 | sqrt8(c.z) << 16) + 1) : 0.0f;
-            }
-            DynGpu& g = dynData_.back();
-            g.lips = {pc[0], pc[1], pc[2], pc[3]};
-            g.skin.z = pc[4], g.skin.w = pc[5];
-            g.surface.w = -1;  // flag: the attributes hold piece colours (body relief, the other use of w, needs a detail layer)
-        }
-    }
-    stats_.dynamicInstances = dynData_.size();
-    // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
-    dynCmds_.clear();
-    dynTris_ = hairTris_ = 0;
-    hairCmd_ = 0;
-    for (size_t i = 0; i < dynSorted_.size();) {
-        const bool hair = dynSorted_[i]->material == 12;
-        const MeshHandle& m = dynSorted_[i]->mesh;
-        size_t j = i;
-        while (j < dynSorted_.size() && dynSorted_[j]->mesh.firstIndex == m.firstIndex && (dynSorted_[j]->material == 12) == hair) ++j;
-        if (!hair) hairCmd_ = dynCmds_.size() + 1;
-        dynCmds_.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
-        (hair ? hairTris_ : dynTris_) += int64_t(m.indexCount / 3) * int64_t(j - i);
-        i = j;
-    }
-    if (!dynData_.empty()) {
-        gl::VertexArrayVertexBuffer(dynVao_, 1, ring_->id(), gl::GLintptr(ring_->push(dynData_)), sizeof(DynGpu));
-        dynCmdOffset_ = ring_->push(dynCmds_);
-    }
+    dynamic_ = &dynamic;
+    buildDynamicList(dynMainList_, false);
+    buildDynamicList(dynShadowList_, true);
+    stats_.dynamicInstances = dynMainList_.data.size();
+    stats_.dynamicDraws = dynMainList_.cmds.size(), stats_.dynamicShadowDraws = dynShadowList_.cmds.size();
+    stats_.dynamicTriangles = dynMainList_.tris + dynMainList_.hairTris;
+    stats_.dynamicShadowTriangles = dynShadowList_.tris + dynShadowList_.hairTris;
     // bone palette (binding 4 is reserved for it; compute passes use 0..3)
     if (bones.empty()) bones.push_back(Mat4{});
     const size_t bonesBytes = bones.size() * sizeof(Mat4);
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 4, ring_->id(), gl::GLintptr(ring_->push(bones.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
 }
 
-void Renderer::drawDynamic(size_t first, size_t last, int64_t tris) {
-    if (first < last) multiDrawIndirect(dynVao_, ring_->id(), dynCmdOffset_ + first * sizeof(DrawElementsCmd), int(last - first), tris);
+void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
+    auto meshOf = [shadow](const DynamicInstance* d) -> const MeshHandle& { return shadow && d->shadowMesh.indexCount > 0 ? d->shadowMesh : d->mesh; };
+    list.sorted.clear();
+    for (const DynamicInstance& d : *dynamic_)
+        if (!shadow || d.castsShadow) list.sorted.push_back(&d);
+    // hair (material 12) last: shadows and the blended fringe draw it as a range of its own
+    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) {
+        return std::pair(a->material == 12, meshOf(a).firstIndex) < std::pair(b->material == 12, meshOf(b).firstIndex);
+    });
+    auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
+    list.data.clear();
+    for (const DynamicInstance* d : list.sorted) {
+        const bool detail = d->detailLayer >= 0 && d->detailLayer < (d->material == 12 ? hairLayers_ : skinLayers_);
+        // brow colour as 3x8 bit sqrt(linear): exact in a float
+        const uint32_t brow = sqrt8(d->browColour.x) | sqrt8(d->browColour.y) << 8 | sqrt8(d->browColour.z) << 16;
+        const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
+        const bool bodyRelief = detail && d->material != 12 && d->detailLayer < skinNormalLayers_;
+        list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
+                             {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
+                             v4(d->lipColour, d->lips),
+                             {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+        if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
+            float pc[DynamicInstance::PIECES];
+            for (int k = 0; k < DynamicInstance::PIECES; ++k) {
+                const Vec3 c = d->pieceColours[size_t(k)];
+                pc[k] = d->pieceMask >> k & 1 ? float((sqrt8(c.x) | sqrt8(c.y) << 8 | sqrt8(c.z) << 16) + 1) : 0.0f;
+            }
+            DynGpu& g = list.data.back();
+            g.lips = {pc[0], pc[1], pc[2], pc[3]};
+            g.skin.z = pc[4], g.skin.w = pc[5];
+            g.surface.w = -1;  // flag: the attributes hold piece colours (body relief, the other use of w, needs a detail layer)
+        }
+    }
+    // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
+    list.cmds.clear();
+    list.tris = list.hairTris = 0;
+    list.hairCmd = 0;
+    for (size_t i = 0; i < list.sorted.size();) {
+        const bool hair = list.sorted[i]->material == 12;
+        const MeshHandle& m = meshOf(list.sorted[i]);
+        size_t j = i;
+        while (j < list.sorted.size() && meshOf(list.sorted[j]).firstIndex == m.firstIndex && (list.sorted[j]->material == 12) == hair) ++j;
+        if (!hair) list.hairCmd = list.cmds.size() + 1;
+        list.cmds.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
+        (hair ? list.hairTris : list.tris) += int64_t(m.indexCount / 3) * int64_t(j - i);
+        i = j;
+    }
+    if (!list.data.empty()) {
+        list.dataOffset = ring_->push(list.data);
+        list.cmdOffset = ring_->push(list.cmds);
+    }
+}
+
+void Renderer::drawDynamic(const DynamicList& list, size_t first, size_t last, int64_t tris) {
+    if (first >= last) return;
+    gl::VertexArrayVertexBuffer(dynVao_, 1, ring_->id(), gl::GLintptr(list.dataOffset), sizeof(DynGpu));
+    multiDrawIndirect(dynVao_, ring_->id(), list.cmdOffset + first * sizeof(DrawElementsCmd), int(last - first), tris);
 }
 
 void Renderer::runCompute(const Camera& cam, const Environment& env, const FrameState& f) {
@@ -551,10 +564,11 @@ void Renderer::renderShadows(const FrameState& f) {
             cityShadow_->use().setMat4("u_lightViewProj", lm);
             city_->draw(i + 1);
         }
+        const DynamicList& sh = dynShadowList_;
         dynShadow_->use().setMat4("u_lightViewProj", lm);
-        drawDynamic(0, hairCmd_, dynTris_);
+        drawDynamic(sh, 0, sh.hairCmd, sh.tris);
         dynShadowHair_->use().setMat4("u_lightViewProj", lm);  // strands cut out
-        drawDynamic(hairCmd_, dynCmds_.size(), hairTris_);
+        drawDynamic(sh, sh.hairCmd, sh.cmds.size(), sh.hairTris);
     }
     gl::Disable(gl::POLYGON_OFFSET_FILL);
     gl::Disable(gl::DEPTH_CLAMP);
@@ -589,7 +603,7 @@ void Renderer::renderScene(const FrameState& f) {
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
         dynMain_->use();
-        drawDynamic(0, dynCmds_.size(), dynTris_ + hairTris_);
+        drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris + dynMainList_.hairTris);
         if (f.city) {
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
@@ -604,13 +618,13 @@ void Renderer::renderScene(const FrameState& f) {
             vegetation_->draw(0);
         }
         if (settings.grass) grass_->draw();
-        if (hairCmd_ < dynCmds_.size()) {  // soft hair ends over the finished opaque scene (no depth writes)
+        if (dynMainList_.hairCmd < dynMainList_.cmds.size()) {  // soft hair ends over the finished opaque scene (no depth writes)
             gl::Enable(gl::BLEND);
             gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ZERO, gl::ONE);
             gl::DepthMask(gl::FALSE_);
             gl::Enable(gl::CULL_FACE);
             dynHairFringe_->use();
-            drawDynamic(hairCmd_, dynCmds_.size(), hairTris_);
+            drawDynamic(dynMainList_, dynMainList_.hairCmd, dynMainList_.cmds.size(), dynMainList_.hairTris);
             gl::Disable(gl::CULL_FACE);
             gl::DepthMask(gl::TRUE_);
             gl::Disable(gl::BLEND);

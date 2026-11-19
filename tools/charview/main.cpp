@@ -183,7 +183,7 @@ int main(int argc, char** argv) {
         size_t v = 0;
         for (const MeshData& s : m.lods[size_t(l)].slots) v += s.vertices.size();
         size_t rt = 0;
-        for (const game::RigidPart& p : m.rigid) rt += p.mesh.indices.size() / 3;
+        for (const game::RigidPart& p : m.rigid) rt += p.lods[size_t(l)].indices.size() / 3;
         std::printf("LOD %d: %zu Dreiecke (+%zu starr), %zu Vertices\n", l, m.lods[size_t(l)].triangles(), rt, v);
         if (slots)
             for (int s = 0; s < game::SLOT_COUNT; ++s)
@@ -224,7 +224,7 @@ int main(int argc, char** argv) {
     for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
     for (const game::RigidPart& p : m.rigid) {
         const Mat4 xf = m.inverseBind[size_t(p.bone)].inverse() * p.local;
-        addMesh(p.mesh, &xf, p.slot);
+        addMesh(p.lods[0], &xf, p.slot);
     }
     if (!obj.empty()) {
         std::ofstream f(obj);

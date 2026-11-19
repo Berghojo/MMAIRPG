@@ -49,6 +49,8 @@ struct GameOptions {
     ClassId playerClass = ClassId::Klinge;
     /** Sex of the local player's class look. */
     Sex playerSex = Sex::Female;
+    /** Character detail: triangle budgets per LOD and the screen heights (px) at which the LODs switch. */
+    CharacterLodPolicy characterLod;
     /** Group members including the player (1..5); empty seats are filled with bots. */
     int partySize = PARTY_SIZE;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
@@ -103,7 +105,7 @@ public:
 private:
     struct Part {
         int bone;
-        mm::MeshHandle mesh;
+        std::array<mm::MeshHandle, CharacterModel::LODS> mesh{};  // per LOD; indexCount 0: left out at that LOD
         mm::Mat4 local;
         int slot;  // material slot
         int stowBone = -1;  // weapons: holster transform while stowed
@@ -172,6 +174,8 @@ private:
     Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
     void addShowcase();
+    /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
+    float characterPixels(float scale, float distance) const;
 
     mm::Window& window_;
     GameOptions opts_;
@@ -249,7 +253,15 @@ private:
         Action action = Action::None;
         float lastTime = 0;           // sim actionTime last frame
         float lastHit[2] = {-1, -1};  // SteamDrive::sinceHit last frame (main, off hand)
+        int lod = -1;                 // LOD drawn last frame (hysteresis of characterLod)
     };
+    /** Characters drawn this frame (party, enemies, showcase; the crowd counts its own): per LOD and triangles. */
+    struct CharacterStats {
+        std::array<int, CharacterModel::LODS> perLod{};
+        int64_t triangles = 0;
+        float nearestPixels = 0;  // projected height of the nearest character
+    };
+    CharacterStats charStats_;
     std::unordered_map<int, ActorFx> actorFx_;
     std::vector<mm::Mat4> partScratch_;  // world matrices of the rigid parts of the character being drawn
     float frameDt_ = 0;

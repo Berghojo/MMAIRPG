@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <string>
+#include <tuple>
 
 #include "engine/core/jobs.hpp"
 #include "engine/render/isosurface.hpp"
@@ -144,14 +147,15 @@ MeshData fitHairCards(const Sculptor& S, MeshData md) {
     return md;
 }
 
-/** A level of detail of a MakeHuman mesh: unused vertices dropped, edges collapsed within `maxError` metres.
- * UV seams are open boundaries in the split render mesh and stay put; vertices keep their attributes. */
-MeshData simplifyMakeHuman(const MeshData& md, float maxError) {
+/** A level of detail of a MakeHuman mesh: unused vertices dropped, edges collapsed within `maxError` metres (and
+ * down to `targetTriangles` if given). UV seams are open boundaries in the split render mesh and stay put; vertices
+ * keep their attributes. */
+MeshData simplifyMakeHuman(const MeshData& md, float maxError, size_t targetTriangles = 0) {
     std::vector<Vec3> pos;
     pos.reserve(md.vertices.size());
     for (const MeshVertex& v : md.vertices) pos.push_back({v.px, v.py, v.pz});
     std::vector<uint32_t> idx = md.indices, origin;
-    simplifyMesh(pos, idx, maxError, 0, &origin);
+    simplifyMesh(pos, idx, maxError, targetTriangles, &origin);
     MeshData out;
     out.indices = std::move(idx);
     for (size_t i = 0; i < pos.size(); ++i) {
@@ -161,6 +165,180 @@ MeshData simplifyMakeHuman(const MeshData& md, float maxError) {
         out.skin.push_back(md.skin[origin[i]]);
     }
     return out;
+}
+
+/** For every vertex of `md` the index of the first vertex at the same position (split normals and UV seams joined). */
+std::vector<uint32_t> coincidentVertices(const MeshData& md) {
+    constexpr float QUANTUM = 1.0f / 4096.0f;
+    std::map<std::tuple<int, int, int>, uint32_t> first;
+    std::vector<uint32_t> out(md.vertices.size());
+    for (size_t i = 0; i < md.vertices.size(); ++i) {
+        const MeshVertex& v = md.vertices[i];
+        const auto key = std::make_tuple(int(std::lround(v.px / QUANTUM)), int(std::lround(v.py / QUANTUM)), int(std::lround(v.pz / QUANTUM)));
+        out[i] = first.emplace(key, uint32_t(i)).first->second;
+    }
+    return out;
+}
+
+/** Brings a slot mesh down towards `target` triangles without moving its surface more than `maxError` metres: seams,
+ * open edges and thin plates stay intact, so a slot that cannot get there keeps more triangles rather than holes. */
+MeshData simplifyToTriangles(const MeshData& md, size_t target, float maxError) { return simplifyMakeHuman(md, maxError, target); }
+
+/** Removes the connected pieces of `md` (coincident vertices joined) whose bounding box diagonal is under `minSize`
+ * metres: buttons, rivets, buckles and piping that the simplifier cannot merge into their neighbours. The vertices
+ * that stay keep their attributes (hard edges, seams). */
+void dropSmallPieces(MeshData& md, float minSize) {
+    const std::vector<uint32_t> same = coincidentVertices(md);
+    std::vector<uint32_t> parent(md.vertices.size());
+    for (uint32_t i = 0; i < parent.size(); ++i) parent[i] = i;
+    auto root = [&](uint32_t i) {
+        while (parent[i] != i) i = parent[i] = parent[parent[i]];
+        return i;
+    };
+    for (uint32_t i = 0; i < parent.size(); ++i) parent[root(i)] = root(same[i]);
+    for (size_t t = 0; t + 2 < md.indices.size(); t += 3)
+        for (int k = 1; k < 3; ++k) parent[root(md.indices[t + size_t(k)])] = root(md.indices[t]);
+    std::vector<Vec3> lo(parent.size(), Vec3{1e9f, 1e9f, 1e9f}), hi(parent.size(), Vec3{-1e9f, -1e9f, -1e9f});
+    for (uint32_t i = 0; i < parent.size(); ++i) {
+        const MeshVertex& v = md.vertices[i];
+        const uint32_t c = root(i);
+        lo[c] = {std::min(lo[c].x, v.px), std::min(lo[c].y, v.py), std::min(lo[c].z, v.pz)};
+        hi[c] = {std::max(hi[c].x, v.px), std::max(hi[c].y, v.py), std::max(hi[c].z, v.pz)};
+    }
+    std::vector<uint32_t> kept;
+    kept.reserve(md.indices.size());
+    for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+        const uint32_t c = root(md.indices[t]);
+        if (length(hi[c] - lo[c]) < minSize) continue;
+        kept.insert(kept.end(), {md.indices[t], md.indices[t + 1], md.indices[t + 2]});
+    }
+    md.indices = std::move(kept);
+}
+
+/** Slots of a few small parts (eyes, lashes, glowing steam cores): left as they are by the budget, which could only
+ * squeeze them into slivers. */
+bool tinySlot(int slot) { return slot == EYES || slot == LASH || slot == GLOW; }
+
+/** Slots whose small pieces carry the character (face, eyes, glowing steam cores): never thinned out by size. */
+bool keepsSmallPieces(int slot) { return slot == SKIN || slot == EYES || slot == LASH || slot == GLOW || slot == HAIR; }
+
+/** Shares `budget` triangles among the slots of `lod` by their current size and simplifies each slot down to its share;
+ * while that is not enough, small separate pieces go first (texture detail stands in for them), then it simplifies again. */
+void fitTriangleBudget(CharacterLod& lod, size_t budget, float maxError) {
+    constexpr size_t MIN_SLOT_TRIANGLES = 16;
+    constexpr double TOLERANCE = 1.05;
+    constexpr float PIECE_SIZES[] = {0.012f, 0.02f};
+    auto shareOut = [&] {
+        const size_t total = lod.triangles();
+        if (total <= budget) return;
+        for (int s = 0; s < SLOT_COUNT; ++s) {
+            MeshData& slot = lod.slots[size_t(s)];
+            const size_t tris = slot.indices.size() / 3;
+            if (tris == 0 || tinySlot(s)) continue;
+            const size_t share = std::max(MIN_SLOT_TRIANGLES, size_t(double(budget) * double(tris) / double(total)));
+            if (share < tris) slot = simplifyToTriangles(slot, share, maxError);
+        }
+    };
+    shareOut();
+    for (float minSize : PIECE_SIZES) {
+        if (double(lod.triangles()) <= double(budget) * TOLERANCE) return;
+        for (int s = 0; s < SLOT_COUNT; ++s)
+            if (!keepsSmallPieces(s) && !lod.slots[size_t(s)].indices.empty()) dropSmallPieces(lod.slots[size_t(s)], minSize);
+        shareOut();
+    }
+}
+
+/** A vertex of a nearer LOD the proxy borrows its attributes from (colours, UVs, skin weights). */
+struct ProxyRef {
+    Vec3 p;
+    const MeshVertex* vertex;
+    const SkinInfluence* skin;
+};
+
+/** Slots the proxy rebuilds from the character's hull; hair cards and eyes keep their own far meshes. */
+bool proxyCovers(int slot) { return slot != HAIR && slot != EYES && slot != LASH && slot != GLOW; }
+
+/**
+ * The far LOD as one closed hull: the surface of every layer together (skin, clothes, armour) polygonised at a coarse
+ * cell and simplified to `target` triangles. Being one closed surface it collapses far below what the separate layer
+ * meshes allow. Each triangle takes the slot of the layer forming the surface at its centre; each vertex the
+ * attributes and skin weights of the nearest vertex of `near` in that slot.
+ */
+void buildProxy(const Sculptor& S, const CharacterLod& near, CharacterLod& proxy, size_t target) {
+    constexpr float PROXY_CELL = 0.022f;
+    constexpr float UNCAPPED_ERROR = 1.0f;
+    Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+    for (const Layer& L : S.layers) {
+        if (L.shapes.empty()) continue;
+        lo = {std::min(lo.x, L.lo.x), std::min(lo.y, L.lo.y), std::min(lo.z, L.lo.z)};
+        hi = {std::max(hi.x, L.hi.x), std::max(hi.y, L.hi.y), std::max(hi.z, L.hi.z)};
+    }
+    if (lo.x > hi.x) return;
+    std::vector<Layer> solid = S.layers;  // open coats and thin plates as solid volumes: a coarse cell cannot hold a shell
+    for (Layer& L : solid) {
+        std::erase_if(L.shapes, [](const Shape& sh) { return sh.op == Shape::Hollow; });
+        for (Shape& sh : L.shapes)
+            if (sh.shellT > 0) sh.shellT = std::max(sh.shellT, PROXY_CELL);
+    }
+    auto sdf = [&](Vec3 p) { return fieldAt(solid, p, nullptr, true); };
+    const Vec3 pad{PROXY_CELL * 2, PROXY_CELL * 2, PROXY_CELL * 2};
+    const IsoMesh iso = polygonize(sdf, lo - pad, hi + pad, PROXY_CELL);
+    std::vector<Vec3> pos = iso.positions;
+    std::vector<uint32_t> idx = iso.indices;
+    simplifyMesh(pos, idx, UNCAPPED_ERROR, target);
+    std::array<std::vector<ProxyRef>, SLOT_COUNT> refs;
+    for (int s = 0; s < SLOT_COUNT; ++s) {
+        const MeshData& md = near.slots[size_t(s)];
+        for (size_t i = 0; i < md.vertices.size(); ++i)
+            refs[size_t(s)].push_back({{md.vertices[i].px, md.vertices[i].py, md.vertices[i].pz}, &md.vertices[i], md.skin.empty() ? nullptr : &md.skin[i]});
+    }
+    auto surfaceSlot = [&](Vec3 c) {
+        int slot = -1;
+        float best = 1e9f;
+        for (const Layer& L : solid) {
+            if (L.shapes.empty() || !proxyCovers(L.slot) || refs[size_t(L.slot)].empty()) continue;
+            const float d = L.eval(c, 0);
+            if (d < best) best = d, slot = L.slot;
+        }
+        return slot;
+    };
+    auto nearest = [&](int slot, Vec3 p) {
+        const ProxyRef* best = nullptr;
+        float bestD = 1e9f;
+        for (const ProxyRef& r : refs[size_t(slot)]) {
+            const Vec3 d = r.p - p;
+            const float d2 = dot(d, d);
+            if (d2 < bestD) bestD = d2, best = &r;
+        }
+        return best;
+    };
+    auto normalAt = [&](Vec3 p) {
+        const float h = PROXY_CELL * 0.25f;
+        return normalize(Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),
+                              sdf(p + Vec3{0, 0, h}) - sdf(p - Vec3{0, 0, h})});
+    };
+    for (int s = 0; s < SLOT_COUNT; ++s)
+        if (proxyCovers(s)) proxy.slots[size_t(s)] = MeshData{};
+    std::map<std::pair<int, uint32_t>, uint32_t> made;
+    for (size_t t = 0; t + 2 < idx.size(); t += 3) {
+        const Vec3 c = (pos[idx[t]] + pos[idx[t + 1]] + pos[idx[t + 2]]) * (1.0f / 3.0f);
+        const int slot = surfaceSlot(c);
+        if (slot < 0) continue;
+        MeshData& md = proxy.slots[size_t(slot)];
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t vi = idx[t + size_t(k)];
+            const auto [it, added] = made.emplace(std::pair{slot, vi}, uint32_t(md.vertices.size()));
+            if (added) {
+                const ProxyRef* r = nearest(slot, pos[vi]);
+                MeshVertex v = *r->vertex;
+                v.px = pos[vi].x, v.py = pos[vi].y, v.pz = pos[vi].z;
+                v.normal = packNormal(normalAt(pos[vi]));
+                md.vertices.push_back(v);
+                md.skin.push_back(r->skin ? *r->skin : SkinInfluence{});
+            }
+            md.indices.push_back(it->second);
+        }
+    }
 }
 
 /** Polygonises one layer at every LOD: simplification, projection back onto the surface, hidden-surface
@@ -184,9 +362,10 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     for (int lod = 0; lod < lods; ++lod) {
         // LOD 0 keeps ~1 mm of detail (less on the face), LOD 1 is for mid distance, LOD 2 for crowds far away;
         // smooth hard-surface plates tolerate more
-        static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.06f, 0.35f, 1.0f};
+        static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
         const float hard = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
-        simplifyMesh(pos, idx, std::min(MAX_ERR[lod], L.cell * CELL_ERR[lod]) * hard);
+        const int detail = L.slot == GLOW ? 0 : lod;  // glowing gauge faces sit a hair over their bezels: keep them exact
+        simplifyMesh(pos, idx, std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hard);
         const float h = L.cell * 0.25f;
         auto grad = [&](Vec3 p) {
             return Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),
@@ -433,6 +612,62 @@ void sculpt::sculptCharacter(Sculptor& S) {
     for (Layer& L : S.layers) L.finish();
 }
 
+int characterLod(float pixels, int previous, const CharacterLodPolicy& policy) {
+    auto levelAt = [&](float scale) {
+        int lod = 0;
+        while (lod < CHARACTER_LODS - 1 && pixels < policy.pixels[size_t(lod)] * scale) ++lod;
+        return lod;
+    };
+    const int nearest = levelAt(1.0f - policy.hysteresis), farthest = levelAt(1.0f + policy.hysteresis);
+    if (previous < 0) return levelAt(1.0f);
+    return std::clamp(previous, nearest, farthest);
+}
+
+float projectedPixels(float height, float distance, float fovY, float viewportHeight) {
+    return height * viewportHeight * 0.5f / (std::tan(fovY * 0.5f) * std::max(distance, 0.01f));
+}
+
+namespace {
+template <size_t N, typename T>
+bool parseList(const std::string& s, std::array<T, N>& out) {
+    std::array<T, N> v{};
+    size_t at = 0;
+    for (size_t k = 0; k < N; ++k) {
+        size_t used = 0;
+        double x = 0;
+        try {
+            x = std::stod(s.substr(at), &used);
+        } catch (...) {
+            return false;
+        }
+        if (x <= 0) return false;
+        v[k] = T(x);
+        at += used;
+        if (k + 1 < N) {
+            if (at >= s.size() || s[at] != ',') return false;
+            ++at;
+        }
+    }
+    if (at != s.size()) return false;
+    out = v;
+    return true;
+}
+}  // namespace
+
+bool parseLodPixels(const std::string& s, CharacterLodPolicy& policy) {
+    std::array<float, CHARACTER_LODS - 1> v{};
+    if (!parseList(s, v) || v[0] <= v[1]) return false;
+    policy.pixels = v;
+    return true;
+}
+
+bool parseLodTriangles(const std::string& s, CharacterLodPolicy& policy) {
+    std::array<uint32_t, CHARACTER_LODS> v{};
+    if (!parseList(s, v) || v[0] < v[1] || v[1] < v[2]) return false;
+    policy.triangles = v;
+    return true;
+}
+
 size_t CharacterLod::triangles() const {
     size_t n = 0;
     for (const MeshData& m : slots) n += m.indices.size() / 3;
@@ -474,6 +709,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     CharacterModel m;
     m.lodCount = std::clamp(opts.lods, 1, CharacterModel::LODS);
     Sculptor S(a);
+    for (int lod = 0; lod < CHARACTER_LODS; ++lod) S.weaponTriangles[size_t(lod)] = opts.policy.weaponTriangles(lod);
     sculpt::sculptCharacter(S);
 
     // layers are independent: mesh them in parallel, merge in layer order (deterministic)
@@ -494,7 +730,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);  // stubble under the cards
             const MeshData fitted = fitMakeHumanMesh(S, src);
-            static constexpr float MAX_ERR[CharacterModel::LODS] = {0.0f, 0.003f, 0.009f};
+            static constexpr float MAX_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance
                 appendMesh(m.lods[size_t(lod)].slots[size_t(slots[k])], simplifyMakeHuman(fitted, MAX_ERR[lod]));
@@ -510,7 +746,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             // (their open edges stay), so the far LODs keep fewer whole cards instead: the
             // outermost by the style's own occlusion (not the outfit's: a collar must not make the hair go
             // first). One side per card; near LODs are doubled, the far one faces outwards only.
-            static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {9000, 900, 650};
+            static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {700, 350, 90};
             static constexpr float HAIR_ERR[CharacterModel::LODS] = {0.0f, 0.004f, 0.012f};
             for (int lod = 0; lod < m.lodCount && !cards.indices.empty(); ++lod) {
                 MeshData l = simplifyMakeHuman(reduceHairCards(cards, HAIR_TRIS[lod], lod == 2), HAIR_ERR[lod]);
@@ -522,18 +758,20 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     // procedural beard cards on MakeHuman faces (the sculptor leaves their facial hair out)
     if (S.mh && S.look.facialHair() != FacialHair::None) {
         const MeshData beard = beardCards(*S.mh, S.look.facialHair(), S.seed, S.r.head);
-        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 10};
+        static constexpr size_t BEARD_TRIS[CharacterModel::LODS] = {900, 350, 100};  // cards cannot collapse: keep every n-th
+        const size_t beardTris = beard.indices.size() / 3;
         for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {
-            MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
+            const int every = int(std::max<size_t>(1, (beardTris + BEARD_TRIS[lod] - 1) / BEARD_TRIS[lod]));
+            MeshData l = fitHairCards(S, everyNthBeardCard(beard, every));
             addHairBackFaces(l);
             appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
         }
     }
     // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
-    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0005f, 0.0025f, 0.012f};
+    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.003f, 0.009f, 0.012f};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
-            static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.0f, 0.022f, 0.06f};  // rivets, then bosses
+            static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.012f, 0.025f, 0.06f};  // rivets, then bosses
             mm::hs::Soup soup = part.soup;
             if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
             mm::hs::simplify(soup, MODELLED_ERR[lod]);
@@ -558,6 +796,22 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
+    constexpr int PROXY_LOD = CHARACTER_LODS - 1;
+    if (m.lodCount == CHARACTER_LODS) {
+        size_t kept = 0;
+        for (int s = 0; s < SLOT_COUNT; ++s)
+            if (!proxyCovers(s)) kept += m.lods[PROXY_LOD].slots[size_t(s)].indices.size() / 3;
+        const size_t body = opts.policy.bodyTriangles(PROXY_LOD);
+        buildProxy(S, m.lods[PROXY_LOD - 1], m.lods[PROXY_LOD], body > kept + 64 ? body - kept : 64);
+    }
+    static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.006f, 0.014f, 0.02f};
+    for (int lod = 0; lod < m.lodCount; ++lod) {
+        size_t weapons = 0;
+        for (const RigidPart& p : m.rigid) weapons += p.lods[size_t(lod)].indices.size() / 3;
+        const size_t budget = opts.policy.triangles[size_t(lod)];
+        fitTriangleBudget(m.lods[size_t(lod)], budget > weapons ? std::max<size_t>(budget - weapons, opts.policy.bodyTriangles(lod) / 2) : opts.policy.bodyTriangles(lod) / 2,
+                          BUDGET_ERROR[lod]);
+    }
     m.vents = std::move(S.vents);
     m.skel = S.mh ? S.mh->skel : S.r.skel;
     for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());

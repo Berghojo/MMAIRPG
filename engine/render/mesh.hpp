@@ -83,6 +83,8 @@ public:
     gl::GLuint vao() const { return vao_; }
     gl::GLuint vbo() const { return vbo_.id(); }
     gl::GLuint ibo() const { return ibo_.id(); }
+    /** Bytes of vertex, index and skin data in the pool (GPU memory once uploaded). */
+    size_t bytes() const { return vertices_.size() * sizeof(MeshVertex) + indices_.size() * sizeof(uint32_t) + skin_.size() * sizeof(SkinInfluence); }
     /** Second vertex stream with the SkinInfluence of every vertex (same indexing as vbo()). */
     gl::GLuint skinVbo() const { return skinVbo_.id(); }
     ~MeshPool();

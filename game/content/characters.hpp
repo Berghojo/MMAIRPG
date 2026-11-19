@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "engine/anim/skeleton.hpp"
@@ -26,10 +27,13 @@ Appearance archetypeAppearance(Archetype a);
 /** Where a stowed weapon sits; the draw/stow animation reaches there (CharacterState::stowReach). */
 enum class StowReach : uint8_t { None, Hip, Back, LowBack };
 
+/** Levels of detail of a character: LOD 0 up close, LOD 1 at mid range, LOD 2 the far proxy. */
+constexpr int CHARACTER_LODS = 3;
+
 /** Weapon, whisker, tail segment etc. attached rigidly to one bone. */
 struct RigidPart {
     int bone;
-    mm::MeshData mesh;
+    std::array<mm::MeshData, CHARACTER_LODS> lods;  // an empty LOD: the part is left out at that detail
     mm::Mat4 local;
     int slot;
     // weapons: transform while stowed (holster socket on stowBone); in the hand / on the arm otherwise
@@ -57,7 +61,7 @@ struct CharacterLod {
 };
 
 struct CharacterModel {
-    static constexpr int LODS = 3;
+    static constexpr int LODS = CHARACTER_LODS;
     std::array<CharacterLod, LODS> lods;
     std::vector<RigidPart> rigid;
     std::vector<WeaponVent> vents;
@@ -67,10 +71,34 @@ struct CharacterModel {
     std::vector<mm::Mat4> inverseBind;  // skinning matrix = animated world * inverseBind
 };
 
+/**
+ * How characters trade detail for screen size. Each LOD has a triangle budget (body, clothes, armour and the weapons it
+ * holds together; weaponShare of it goes to the weapons). The LOD is chosen by the character's projected height in
+ * pixels: below pixels[k] LOD k gives way to LOD k + 1, with a hysteresis band against flicker at the boundary.
+ */
+struct CharacterLodPolicy {
+    std::array<uint32_t, CHARACTER_LODS> triangles{8000, 4000, 800};
+    float weaponShare = 0.19f;
+    std::array<float, CHARACTER_LODS - 1> pixels{220, 70};
+    float hysteresis = 0.15f;
+    uint32_t bodyTriangles(int lod) const { return uint32_t(float(triangles[size_t(lod)]) * (1.0f - weaponShare)); }
+    uint32_t weaponTriangles(int lod) const { return triangles[size_t(lod)] - bodyTriangles(lod); }
+};
+/** LOD of a character `projectedPixels` tall on screen that showed `previous` last frame (-1: none yet). Leaving a LOD
+ * takes a step `hysteresis` past its boundary, so a character at the boundary keeps its mesh. */
+int characterLod(float projectedPixels, int previous, const CharacterLodPolicy& policy);
+/** Height in pixels of an object `height` metres tall at `distance` from a camera with vertical field of view `fovY`
+ * (radians) rendering `viewportHeight` pixels. */
+float projectedPixels(float height, float distance, float fovY, float viewportHeight);
+/** Parses "a,b" into policy.pixels and "a,b,c" into policy.triangles; false (policy unchanged) on bad input. */
+bool parseLodPixels(const std::string& s, CharacterLodPolicy& policy);
+bool parseLodTriangles(const std::string& s, CharacterLodPolicy& policy);
+
 struct BuildOptions {
     int lods = CharacterModel::LODS;
     /** Layers are meshed in parallel when given (the result is identical either way). */
     mm::JobSystem* jobs = nullptr;
+    CharacterLodPolicy policy;
 };
 
 /**

@@ -255,7 +255,20 @@ public:
     /** Outermost surface z of all layers so far at the x/y of `p`, marching from z = dir * 0.6 towards the body. */
     float outerZ(Vec3 p, float dir);
     /** Rigid mesh attached to a bone (local transform in the bone frame). */
-    void attach(int bone, mm::MeshData mesh, const Mat4& local, int slot) { rigid.push_back({bone, std::move(mesh), local, slot}); }
+    void attach(int bone, std::array<mm::MeshData, CHARACTER_LODS> lods, const Mat4& local, int slot) {
+        RigidPart p;
+        p.bone = bone, p.lods = std::move(lods), p.local = local, p.slot = slot;
+        rigid.push_back(std::move(p));
+    }
+    /** A small rigid detail (whiskers): drawn at the near LODs only. */
+    void attach(int bone, mm::MeshData mesh, const Mat4& local, int slot) {
+        std::array<mm::MeshData, CHARACTER_LODS> lods;
+        lods[1] = mesh;
+        lods[0] = std::move(mesh);
+        attach(bone, std::move(lods), local, slot);
+    }
+    /** Triangles the hand-held weapons may use at each LOD (CharacterLodPolicy::weaponTriangles). */
+    std::array<uint32_t, CHARACTER_LODS> weaponTriangles{1520, 760, 152};
 
     // ---- species bodies (sculpt_body.cpp)
     void buildBody();      // anatomy for every species (automatons use it as proxy for clothes and weights)

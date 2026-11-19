@@ -8,6 +8,7 @@
 #include <map>
 #include <tuple>
 
+#include "engine/render/simplify.hpp"
 #include "game/content/humanhair.hpp"
 #include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
@@ -1631,23 +1632,71 @@ void stow(Sculptor& S, size_t first, const StowSocket& k) {
 }
 }  // namespace
 
+namespace {
+/** A weapon's parts welded for simplification: the static slot meshes and the steam-driven moving parts. */
+struct WeldedWeapon {
+    std::array<mm::hs::Soup, SLOT_COUNT> slot;
+    std::vector<mm::hs::Soup> moving;
+    size_t triangles = 0;
+};
+WeldedWeapon weld(const ModelParts& m) {
+    constexpr float WELD_ERROR = 0.0004f;
+    WeldedWeapon w;
+    for (int s = 0; s < SLOT_COUNT; ++s) {
+        w.slot[size_t(s)] = m[s];
+        mm::hs::simplify(w.slot[size_t(s)], WELD_ERROR);
+        w.triangles += w.slot[size_t(s)].triangles();
+    }
+    for (const MovingPart& mp : m.moving) {
+        w.moving.push_back(mp.soup);
+        mm::hs::simplify(w.moving.back(), WELD_ERROR);
+        w.triangles += w.moving.back().triangles();
+    }
+    return w;
+}
+/** A weapon part at every LOD: `share` of each LOD's weapon budget. Up close every part stays; farther out a part
+ * whose share is a few triangles is left out (needles, small gears) while the large shapes keep the silhouette. */
+std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const mm::hs::Soup& part, double share, const std::array<uint32_t, CHARACTER_LODS>& budget) {
+    constexpr size_t MIN_PART_TRIANGLES = 12;
+    constexpr float UNCAPPED_ERROR = 1.0f;
+    constexpr float CREASE_DEGREES = 40.0f;
+    std::array<mm::MeshData, CHARACTER_LODS> out;
+    for (int lod = 0; lod < CHARACTER_LODS; ++lod) {
+        size_t target = size_t(share * double(budget[size_t(lod)]));
+        if (target < MIN_PART_TRIANGLES) {
+            if (lod > 0) continue;
+            target = MIN_PART_TRIANGLES;
+        }
+        mm::hs::Soup soup = part;
+        if (soup.triangles() > target) mm::simplifyMesh(soup.p, soup.idx, UNCAPPED_ERROR, target);
+        if (!soup.idx.empty()) out[size_t(lod)] = mm::hs::toMesh(soup, CREASE_DEGREES);
+    }
+    return out;
+}
+}  // namespace
+
 void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
+    const ModelParts mainHand = modelWeapon(S.look.weapon());
+    const Offhand off = S.look.offhand();
+    const ModelParts offHand = modelOffhand(off, 1.0f);
+    const WeldedWeapon weldedMain = weld(mainHand), weldedOff = weld(offHand);
+    const double total = double(std::max<size_t>(1, weldedMain.triangles + weldedOff.triangles));
+    auto share = [&](const mm::hs::Soup& soup) { return double(soup.triangles()) / total; };
     // hand-modelled weapons (weapons.cpp): one mesh per material slot, in the hand / forearm frame
-    auto attachModel = [&](int bone, const ModelParts& m, uint8_t hand) {
+    auto attachModel = [&](int bone, const ModelParts& m, const WeldedWeapon& w, uint8_t hand) {
         const size_t first = S.rigid.size();
         for (int s = 0; s < SLOT_COUNT; ++s) {
-            if (m[s].idx.empty()) continue;
-            mm::hs::Soup lean = m[s];
-            mm::hs::simplify(lean, 0.0004f);  // rigid parts have no LODs: drop what is flat anyway
-            S.attach(bone, mm::hs::toMesh(lean, 40.0f), Mat4{}, s);
+            if (w.slot[size_t(s)].idx.empty()) continue;
+            S.attach(bone, weaponLods(w.slot[size_t(s)], share(w.slot[size_t(s)]), S.weaponTriangles), Mat4{}, s);
             S.rigid.back().hand = hand;
         }
         // steam machinery: every moving part its own rigid part (same frame, so the holster transform fits too)
-        for (const MovingPart& mp : m.moving) {
-            if (mp.soup.idx.empty()) continue;
-            S.attach(bone, mm::hs::toMesh(mp.soup, 40.0f), Mat4{}, mp.slot);
+        for (size_t k = 0; k < m.moving.size(); ++k) {
+            const MovingPart& mp = m.moving[k];
+            if (w.moving[k].idx.empty()) continue;
+            S.attach(bone, weaponLods(w.moving[k], share(w.moving[k]), S.weaponTriangles), Mat4{}, mp.slot);
             RigidPart& p = S.rigid.back();
             p.hand = hand, p.motion = uint8_t(mp.motion), p.pivot = mp.pivot, p.axis = mp.axis, p.amount = mp.amount;
         }
@@ -1655,11 +1704,10 @@ void attachWeapons(Sculptor& S) {
             for (const VentSpec& v : m.vents) S.vents.push_back({int(first), v.pos, v.dir, v.size});
     };
     size_t first = S.rigid.size();
-    attachModel(rh, modelWeapon(S.look.weapon()), 1);
+    attachModel(rh, mainHand, weldedMain, 1);
     if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
     first = S.rigid.size();
-    const Offhand off = S.look.offhand();
-    attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], modelOffhand(off, 1.0f), 2);
+    attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], offHand, weldedOff, 2);
     if (size_t(off) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(off)]);
 }
 
