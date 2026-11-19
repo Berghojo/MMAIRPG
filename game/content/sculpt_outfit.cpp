@@ -28,8 +28,8 @@ constexpr float DUSTER_BELT_HALF_WIDTH = 0.032f;
 constexpr float DUSTER_BELT_HEIGHT = 0.06f;
 constexpr float BACK_VENT_WIDTH = 0.24f;
 constexpr float BACK_VENT_BELOW_BELT = 0.05f;
-constexpr float TABARD_LENGTH = 0.42f;
-constexpr float TABARD_HALF_WIDTH = 0.055f;
+constexpr float TABARD_LENGTH = 0.5f;
+constexpr float TABARD_HALF_WIDTH = 0.07f;
 constexpr float TABARD_STANDOFF = 0.012f;
 constexpr float FRONT_OPENING = 0.22f;
 constexpr Vec3 HEAD_CENTRE{0, 0.1f, -0.01f};
@@ -108,16 +108,29 @@ bool scalpAlong(const Layer& scalp, Vec3 from, Vec3 dir, Vec3& hit) {
     }
     return false;
 }
-constexpr float ROUNDED_PAULDRON = 1.0f;
-constexpr int ROUNDED_PAULDRON_LAMES = 4;
+constexpr float ROUNDED_PAULDRON = 0.92f;
+constexpr int ROUNDED_PAULDRON_LAMES = 3;
 constexpr float WIDE_FRONT_OPENING = 0.3f;
 constexpr float HARNESS_STANDOFF = 0.006f;
 constexpr int HARNESS_KNOTS = 7;
 constexpr float BUCKLE_RELIEF = 0.012f;
+constexpr float WIDE_BRIM_HALF_WIDTH = 0.25f;
+constexpr float WIDE_BRIM_HALF_DEPTH = 0.258f;
+constexpr float WIDE_HAT_CROWN_HEIGHT = 0.085f;
+constexpr float WIDE_HAT_CROWN_CENTRE = 0.19f;
+constexpr float DUSTER_BUCKLE_RADIUS = 0.054f;
+constexpr float DUSTER_DRAPE_DROP = 0.32f;
+constexpr float SHORT_DUSTER_DRAPE_DROP = 0.1f;
 constexpr float BANDOLIER_RADIUS = 0.015f;
 /** Pelvis-local hem of a TV_SHORT coat at the front (mid-thigh; tails behind) and how far its skirt flares out. */
 constexpr float SHORT_HEM = -0.42f;
 constexpr float SHORT_FLARE = 0.05f;
+constexpr float LONG_DUSTER_FLARE = 0.2f;
+constexpr float SKIRT_CLIP_TOP = -0.14f;
+constexpr float SKIRT_FRONT_ALLOWANCE = 0.05f;
+constexpr float SKIRT_BACK_ALLOWANCE = 0.14f;
+constexpr float SKIRT_CLIP_SLAB = 0.3f;
+constexpr float SKIRT_CLIP_BLEND = 0.04f;
 /** Pelvis-local top of a coat worn as tails only (bare midriff and arms): just over the belt it hangs from. */
 constexpr float TAILS_TOP = 0.09f;
 /** SV_ASYMMETRIC on heavy plate: the single great pauldron is cut to the wearer instead of a man's matched pair. */
@@ -286,6 +299,19 @@ struct Outfit {
                         0.006f, width + 0.05f, 0.012f))
             .sub();
         for (size_t i = 1; i < v.size(); ++i) S.add(l, S.cone(v[i - 1].bone, v[i - 1].at, v[i].bone, v[i].at, v[i - 1].r, v[i].r, 0.006f)).sub();
+    }
+    void clipSkirtDepth(int l, float hem) {
+        const HipFit h = hipFit();
+        const float hipDepth = h.r + 0.021f + off;
+        const float top = SKIRT_CLIP_TOP, bottom = hem - 0.1f, midY = (top + bottom) * 0.5f, halfY = (top - bottom) * 0.5f;
+        const float front = h.cz + hipDepth + SKIRT_FRONT_ALLOWANCE, back = h.cz - hipDepth - SKIRT_BACK_ALLOWANCE;
+        std::vector<Shape>& shapes = S.layers[I(l)].shapes;
+        const auto hollowAt = std::find_if(shapes.begin(), shapes.end(), [](const Shape& sh) { return sh.op == Shape::Hollow; });
+        const size_t at = size_t(hollowAt - shapes.begin());
+        Shape frontCut = S.box(r.pelvis, {0, midY, front + SKIRT_CLIP_SLAB}, {0.6f, halfY, SKIRT_CLIP_SLAB}, 0.01f, SKIRT_CLIP_BLEND);
+        Shape backCut = S.box(r.pelvis, {0, midY, back - SKIRT_CLIP_SLAB}, {0.6f, halfY, SKIRT_CLIP_SLAB}, 0.01f, SKIRT_CLIP_BLEND);
+        frontCut.op = backCut.op = Shape::Sub;
+        shapes.insert(shapes.begin() + std::ptrdiff_t(at), {frontCut, backCut});
     }
     void backVent(int l, float hem, float belt, float width) {
         auto back = [&](Vec3 at) { return S.outerZ(S.P(r.pelvis, at), -1.0f) - Z(r.pelvis); };
@@ -543,7 +569,7 @@ struct Outfit {
     void dropScratchCopy(int copy, int original) {
         if (copy != original) S.layers.pop_back();
     }
-    void belt(int slot, float y, float width, float inflate, int buckleSlot, int on = -1, bool pouches = false, bool overHollowCoat = false) {
+    Vec3 belt(int slot, float y, float width, float inflate, int buckleSlot, int on = -1, bool pouches = false, bool overHollowCoat = false) {
         inflate += off;
         const int l = S.layer(slot, 0.006f);
         const float yw = Y(r.pelvis) + y;
@@ -560,11 +586,11 @@ struct Outfit {
         }
         S.add(l, S.cut(r.pelvis, {0, y + width, 0}, {0, 1, 0}, 0.003f));
         S.add(l, S.cut(r.pelvis, {0, y - width, 0}, {0, -1, 0}, 0.003f));
+        const Vec3 front = lf ? lf->point(yw, 0, 0.002f) : Vec3{0, yw, S.frontZ(l, S.P(r.pelvis, {0, y, 0})) - 0.002f};
         if (buckleSlot >= 0) {
             const int b = S.layer(buckleSlot, 0.004f);
-            const Vec3 c = lf ? lf->point(yw, 0, 0.002f) : Vec3{0, yw, S.frontZ(l, S.P(r.pelvis, {0, y, 0})) - 0.002f};
-            S.add(b, wCyl(r.pelvis, c - Vec3{0, 0, 0.004f}, c + Vec3{0, 0, BUCKLE_RELIEF}, width * 1.25f, 0.002f));
-            S.add(b, wEll(r.pelvis, c + Vec3{0, 0, BUCKLE_RELIEF}, {0.005f, width * 0.9f, 0.005f}));  // tongue
+            S.add(b, wCyl(r.pelvis, front - Vec3{0, 0, 0.004f}, front + Vec3{0, 0, BUCKLE_RELIEF}, width * 1.25f, 0.002f));
+            S.add(b, wEll(r.pelvis, front + Vec3{0, 0, BUCKLE_RELIEF}, {0.005f, width * 0.9f, 0.005f}));
         }
         if (pouches && lf)
             for (float a : {1.05f, -1.05f}) {  // leather pouches on the hips, brass stud on the flap
@@ -580,6 +606,17 @@ struct Outfit {
                 const int t = S.layer(TRIM, 0.003f);
                 S.add(t, wEll(r.pelvis, c + n * 0.025f - Vec3{0, 0.022f, 0}, V(0.006f))).rigid(r.pelvis);
             }
+        return front;
+    }
+    void roundBuckle(int slot, Vec3 c, float radius) {
+        const int b = S.layer(slot, 0.002f);
+        const Vec3 out{0, 0, 1};
+        auto disc = [&](float rad, float back, float front) { return wCyl(r.pelvis, c + out * back, c + out * front, rad, 0.0015f); };
+        S.add(b, disc(radius, -0.004f, 0.008f)).rigid(r.pelvis);
+        S.add(b, disc(radius * 0.8f, 0.005f, 0.02f)).sub();
+        S.add(b, disc(radius * 0.56f, 0.0f, 0.009f)).rigid(r.pelvis);
+        S.add(b, disc(radius * 0.4f, 0.0065f, 0.02f)).sub();
+        S.add(b, wEll(r.pelvis, c + out * 0.006f, {radius * 0.26f, radius * 0.26f, 0.006f})).rigid(r.pelvis);
     }
     void band(int slot, uint32_t regions, float inflate, int bone, float y0, float y1) {
         inflate += off;
@@ -1389,12 +1426,13 @@ struct Outfit {
     void wideHat(int slot) {
         const int hd = r.head;
         const int l = S.layer(slot, 0.004f);
-        S.add(l, S.ell(hd, {0, 0.19f, -0.012f}, {0.098f, 0.085f, 0.112f}, 0, {-0.08f, 0, 0})).rigid(hd);
-        S.add(l, S.ell(hd, {0, 0.285f, 0.0f}, {0.012f, 0.03f, 0.08f}, 0.012f)).sub();  // crease in the crown
+        const Vec3 crownCentre{0, WIDE_HAT_CROWN_CENTRE, -0.012f};
+        S.add(l, S.ell(hd, crownCentre, {0.098f, WIDE_HAT_CROWN_HEIGHT, 0.112f}, 0, {-0.08f, 0, 0})).rigid(hd);
+        S.add(l, S.ell(hd, {0, WIDE_HAT_CROWN_CENTRE + WIDE_HAT_CROWN_HEIGHT - 0.005f, 0.0f}, {0.012f, 0.03f, 0.08f}, 0.012f)).sub();
         S.add(l, S.cut(hd, {0, 0.155f, 0}, {0, -1, 0}, 0.002f));
-        S.add(l, S.ell(hd, {0, 0.163f, -0.006f}, {0.235f, 0.009f, 0.245f}, 0.01f, {-0.1f, 0, 0})).rigid(hd);  // wide brim, tilted down at the front
+        S.add(l, S.ell(hd, {0, 0.163f, -0.006f}, {WIDE_BRIM_HALF_WIDTH, 0.009f, WIDE_BRIM_HALF_DEPTH}, 0.01f, {-0.1f, 0, 0})).rigid(hd);
         const int strap = S.layer(LEATHER, 0.003f);
-        S.add(strap, S.ell(hd, {0, 0.19f, -0.012f}, {0.101f, 0.088f, 0.115f}, 0, {-0.08f, 0, 0})).shell(0.0025f).rigid(hd);
+        S.add(strap, S.ell(hd, crownCentre, {0.101f, WIDE_HAT_CROWN_HEIGHT + 0.003f, 0.115f}, 0, {-0.08f, 0, 0})).shell(0.0025f).rigid(hd);
         S.add(strap, S.cut(hd, {0, 0.2f, 0}, {0, 1, 0}, 0.001f));
         S.add(strap, S.cut(hd, {0, 0.18f, 0}, {0, -1, 0}, 0.001f));
         const int rim = S.layer(TRIM, 0.003f), lens = S.layer(METAL, 0.0025f);
@@ -1787,8 +1825,9 @@ void dressOutfit(Sculptor& S) {
                 const int v = o.tunic(LEATHER, 0.009f, -0.12f, 0.02f, false);
                 o.buttons(TRIM, v, 5, 0.13f, -0.1f, 0.0f);
             }
-            const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.16f, false, 0, 0.1f, COAT_SHELL);
+            const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : LONG_DUSTER_FLARE, false, 0, shortCoat ? SHORT_DUSTER_DRAPE_DROP : DUSTER_DRAPE_DROP, COAT_SHELL);
             if (shortCoat) o.cutFrontHigh(c);
+            else o.clipSkirtDepth(c, hem);
             if (top.variant & TV_BACK_VENT) o.backVent(c, hem, DUSTER_BELT_HEIGHT, BACK_VENT_WIDTH);
             else S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();
             const float opening = top.variant & TV_BACK_VENT ? WIDE_FRONT_OPENING : FRONT_OPENING;
@@ -1809,7 +1848,7 @@ void dressOutfit(Sculptor& S) {
                 const float z = S.frontZ(c, S.P(r.chest, {sx * lx, 0.12f, 0})) - o.Z(r.chest);
                 S.add(c, S.box(r.chest, {sx * lx, 0.12f, z - 0.004f}, {width, 0.1f, 0.008f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
             }
-            o.belt(LEATHER, DUSTER_BELT_HEIGHT, DUSTER_BELT_HALF_WIDTH, 0.045f, TRIM, c, true, true);
+            o.roundBuckle(TRIM, o.belt(LEATHER, DUSTER_BELT_HEIGHT, DUSTER_BELT_HALF_WIDTH, 0.045f, -1, c, true, true), DUSTER_BUCKLE_RADIUS);
             if (top.variant & TV_TABARD) o.tabard(CLOTH2, DUSTER_BELT_HEIGHT);
             if (top.variant & TV_HARNESS) o.bandolier(LEATHER, TRIM, c);
             if (top.variant & TV_CROSS_HARNESS) o.crossHarness(LEATHER, TRIM, c);
