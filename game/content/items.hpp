@@ -40,6 +40,7 @@ enum ItemId : uint8_t {
     IT_BUCKLE_BOOTS, IT_SPLINT_BOOTS, IT_PLATE_BOOTS,   // Schuhe
     IT_SHORT_DUSTER, IT_PLATE_BUSTIER, IT_SHORT_FIELD_COAT, IT_LEATHER_BUSTIER,  // Oberteil: the women's class looks
     IT_ASYM_PAULDRONS,                                                       // Schultern
+    IT_PLATED_THIGH_BOOTS,                                                   // Schuhe: armoured thigh boots over bare thighs
     ITEM_COUNT
 };
 
@@ -67,7 +68,7 @@ enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1 };
 enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4, LV_THIGHS = 8 };
 /** Schuhe variant (armour_gear.cpp): a tall shaft with buckled straps, a keeled shin plate strapped to it, a plated
  * instep (sabaton) and a riveted toe cap. Every boot gets a modelled sole and welt. */
-enum FootVariant : uint16_t { FV_BUCKLES = 1, FV_SHIN = 2, FV_SABATON = 4, FV_TOECAP = 8 };
+enum FootVariant : uint16_t { FV_BUCKLES = 1, FV_SHIN = 2, FV_SABATON = 4, FV_TOECAP = 8, FV_KNEE = 16 };
 
 /** Stat modifiers of an item; multipliers multiply, the rest adds (same meaning as AugmentStats). */
 struct ItemStats {

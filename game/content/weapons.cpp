@@ -158,6 +158,28 @@ void enlarge(ModelParts& m, const Enlarge& e) {
     }
 }
 
+/**
+ * Curves a blade along its length: past z0 every point drops towards the edge (-Y) by `drop` metres at z1, growing with
+ * the square of the distance, so the blade sweeps forward like a falchion and its spine machinery follows.
+ */
+struct Bend {
+    float z0, z1, drop;
+    Vec3 operator()(Vec3 p) const {
+        const float t = std::max(0.0f, (p.z - z0) / (z1 - z0));
+        return {p.x, p.y - drop * t * t, p.z};
+    }
+    Vec3 dir(Vec3 at, Vec3 d) const { return normalize((*this)(at + d * 0.01f) - (*this)(at)); }
+};
+void bend(ModelParts& m, const Bend& b) {
+    for (hs::Soup& s : m.slot)
+        for (Vec3& p : s.p) p = b(p);
+    for (MovingPart& mp : m.moving) {
+        for (Vec3& p : mp.soup.p) p = b(p);
+        mp.axis = b.dir(mp.pivot, mp.axis), mp.pivot = b(mp.pivot);
+    }
+    for (VentSpec& v : m.vents) v.dir = b.dir(v.pos, v.dir), v.pos = b(v.pos);
+}
+
 // ------------------------------------------------------------------------------------------------ cleaver
 
 /** Butcher's cleaver (Klinge, concept art): broad wedge-ground blade with three punched holes, a serrated spine
@@ -202,7 +224,8 @@ ModelParts cleaver() {
     for (float z : {0.11f, 0.17f}) m[METAL].append(hs::box({0, -0.038f, z}, {0.006f, 0.006f, 0.004f}, 0.001f));  // saddles
     flywheel(m, T(h({0, -0.11f}) + 0.0075f, -0.11f, 0.112f) * rotY(PI / 2), {h({0, -0.11f}) + 0.0075f, -0.11f, 0.112f}, {1, 0, 0}, 0.03f, 12, 2.0f);
     exhaust(m, {0, -0.04f, 0.245f}, {0, 1, 0.35f}, 0.04f, 0.006f, 0.1f);
-    enlarge(m, {0.07f, 1.5f, 1.6f, 0.07f});
+    bend(m, {0.1f, 0.49f, 0.07f});  // the concept's sweeping falchion blades
+    enlarge(m, {0.07f, 1.6f, 1.6f, 0.07f});
     return m;
 }
 

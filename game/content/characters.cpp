@@ -167,6 +167,71 @@ MeshData simplifyMakeHuman(const MeshData& md, float maxError, size_t targetTria
     return out;
 }
 
+/**
+ * Hair underlay: the scalp under the hair cards takes the hair's colour (the stubble tint, vertex byte r), so wherever
+ * thinner LODs or alpha cut-outs open a gap between cards, hair shows instead of bare skin.
+ */
+void hairUnderlay(const MeshData& cards, const Mat4& toHead, MeshData& skin) {
+    constexpr float BROW_HEIGHT = 0.15f, BEHIND_EARS = -0.02f, NAPE = 0.02f;  // head-local: the face stays skin
+    constexpr float CELL = 0.015f;
+    auto key = [](Vec3 p) {
+        return std::make_tuple(int(std::floor(p.x / CELL)), int(std::floor(p.y / CELL)), int(std::floor(p.z / CELL)));
+    };
+    std::map<std::tuple<int, int, int>, int> covered;
+    for (const MeshVertex& v : cards.vertices) ++covered[key({v.px, v.py, v.pz})];
+    for (MeshVertex& v : skin.vertices) {
+        const Vec3 l = toHead.transformPoint({v.px, v.py, v.pz});
+        const bool scalp = l.y > BROW_HEIGHT || (l.z < BEHIND_EARS && l.y > NAPE);
+        if (!scalp) continue;
+        const auto [x, y, z] = key({v.px, v.py, v.pz});
+        int near = 0;
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dz = -1; dz <= 1; ++dz)
+                    if (auto it = covered.find({x + dx, y + dy, z + dz}); it != covered.end()) near += it->second;
+        constexpr int FULL = 6;
+        const int tint = std::min(255, near * 255 / FULL);
+        v.r = uint8_t(std::max<int>(v.r, tint));
+    }
+}
+
+/** Bones whose skin is the face and scalp: the head and every bone below it in the hierarchy (jaw, eyes). */
+std::vector<uint8_t> headBones(const Sculptor& S) {
+    const mm::Skeleton& skel = S.mh ? S.mh->skel : S.r.skel;
+    std::vector<uint8_t> head(skel.size());
+    for (size_t b = 0; b < skel.size(); ++b) {
+        for (int p = int(b); p >= 0; p = skel.bones()[size_t(p)].parent)
+            if (p == S.r.head) head[b] = 1;
+    }
+    return head;
+}
+
+/** Splits `md` into the triangles whose first vertex is mostly bound to a bone in `inside` and the rest. Vertices are
+ * duplicated where the halves meet, so each half has an open edge there that its simplification keeps in place. */
+std::pair<MeshData, MeshData> splitByBones(const MeshData& md, const std::vector<uint8_t>& inside) {
+    std::pair<MeshData, MeshData> out;
+    std::vector<uint32_t> remap[2] = {std::vector<uint32_t>(md.vertices.size(), UINT32_MAX), std::vector<uint32_t>(md.vertices.size(), UINT32_MAX)};
+    auto isInside = [&](uint32_t v) {
+        const uint8_t b = md.skin.empty() ? 0 : md.skin[v].bone[0];
+        return b < inside.size() && inside[b];
+    };
+    for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+        const int part = isInside(md.indices[t]) || isInside(md.indices[t + 1]) || isInside(md.indices[t + 2]) ? 0 : 1;
+        MeshData& dst = part == 0 ? out.first : out.second;
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t v = md.indices[t + size_t(k)];
+            uint32_t& r = remap[part][v];
+            if (r == UINT32_MAX) {
+                r = uint32_t(dst.vertices.size());
+                dst.vertices.push_back(md.vertices[v]);
+                if (!md.skin.empty()) dst.skin.push_back(md.skin[v]);
+            }
+            dst.indices.push_back(r);
+        }
+    }
+    return out;
+}
+
 /** For every vertex of `md` the index of the first vertex at the same position (split normals and UV seams joined). */
 std::vector<uint32_t> coincidentVertices(const MeshData& md) {
     constexpr float QUANTUM = 1.0f / 4096.0f;
@@ -215,9 +280,9 @@ void dropSmallPieces(MeshData& md, float minSize) {
     md.indices = std::move(kept);
 }
 
-/** Slots of a few small parts (eyes, lashes, glowing steam cores): left as they are by the budget, which could only
- * squeeze them into slivers. */
-bool tinySlot(int slot) { return slot == EYES || slot == LASH || slot == GLOW; }
+/** Slots the budget leaves as they are: the face and scalp (skin, eyes, lashes, hair cards: their own error-capped
+ * and card LODs keep them consistent, a proportional squeeze tears them) and the glowing steam cores. */
+bool budgetExempt(int slot) { return slot == SKIN || slot == EYES || slot == LASH || slot == HAIR || slot == GLOW || slot == LIPS; }
 
 /** Slots whose small pieces carry the character (face, eyes, glowing steam cores): never thinned out by size. */
 bool keepsSmallPieces(int slot) { return slot == SKIN || slot == EYES || slot == LASH || slot == GLOW || slot == HAIR; }
@@ -227,21 +292,29 @@ bool keepsSmallPieces(int slot) { return slot == SKIN || slot == EYES || slot ==
 void fitTriangleBudget(CharacterLod& lod, size_t budget, float maxError) {
     constexpr size_t MIN_SLOT_TRIANGLES = 16;
     constexpr double TOLERANCE = 1.05;
+    auto outfitTriangles = [&] {
+        size_t n = 0;
+        for (int s = 0; s < SLOT_COUNT; ++s)
+            if (!budgetExempt(s)) n += lod.slots[size_t(s)].indices.size() / 3;
+        return n;
+    };
+    const size_t exempt = lod.triangles() - outfitTriangles();
+    budget = budget > exempt ? budget - exempt : budget / 4;  // the face and hair come first; the outfit shares the rest
     constexpr float PIECE_SIZES[] = {0.012f, 0.02f};
     auto shareOut = [&] {
-        const size_t total = lod.triangles();
+        const size_t total = outfitTriangles();
         if (total <= budget) return;
         for (int s = 0; s < SLOT_COUNT; ++s) {
             MeshData& slot = lod.slots[size_t(s)];
             const size_t tris = slot.indices.size() / 3;
-            if (tris == 0 || tinySlot(s)) continue;
+            if (tris == 0 || budgetExempt(s)) continue;
             const size_t share = std::max(MIN_SLOT_TRIANGLES, size_t(double(budget) * double(tris) / double(total)));
             if (share < tris) slot = simplifyToTriangles(slot, share, maxError);
         }
     };
     shareOut();
     for (float minSize : PIECE_SIZES) {
-        if (double(lod.triangles()) <= double(budget) * TOLERANCE) return;
+        if (double(outfitTriangles()) <= double(budget) * TOLERANCE) return;
         for (int s = 0; s < SLOT_COUNT; ++s)
             if (!keepsSmallPieces(s) && !lod.slots[size_t(s)].indices.empty()) dropSmallPieces(lod.slots[size_t(s)], minSize);
         shareOut();
@@ -467,6 +540,8 @@ const char* archetypeName(Archetype a) {
 
 namespace {
 constexpr int GLOW_STEAM_BLUE = 3;
+constexpr int DARK_STEEL = 1;      // blue-grey steel that still catches light (palette 0 is near black once metallic)
+constexpr int SADDLE_LEATHER = 2;  // mid brown oiled leather of the concept art
 }  // namespace
 
 Appearance archetypeAppearance(Archetype a) {
@@ -484,8 +559,9 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 0.6f), sl(SL_WEIGHT, 0.22f), sl(SL_HEIGHT, 0.6f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
             st(SC::Hair, int(Hair::Cropped));
+            st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_WIDE_HAT, IT_DUSTER, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_BOILER, IT_RIFLE});
-            col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
@@ -494,8 +570,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.35f), sl(SL_HIPS, 0.55f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Topknot));
-            wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_LEATHER_LEGGINGS, IT_HIGH_BOOTS, IT_BOILER, IT_RIFLE});
-            col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+            wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_PLATED_THIGH_BOOTS, IT_BOILER, IT_RIFLE});
+            col(C_SKIN, 2), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
@@ -503,7 +579,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.1f), sl(SL_MUSCLE, 0.85f), sl(SL_WEIGHT, 0.59f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));  // no beard: the helm is closed
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 12), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 12), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Shieldmaiden:  // Bollwerk-Kriegerin: plate bustier, bare midriff, one huge pauldron, greaves, hammer and tower shield
@@ -512,8 +588,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f), sl(SL_HIPS, 0.55f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Topknot));
-            wear({IT_PLATE_BUSTIER, IT_GREAVES, IT_PLATE_BOOTS, IT_ASYM_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 12), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+            wear({IT_PLATE_BUSTIER, IT_PLATED_THIGH_BOOTS, IT_ASYM_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 12), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Mender:  // Feldscher: cream field coat with armband, red sash and medkit, goggles in the hair, lantern staff
@@ -521,8 +597,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.9f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.55f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
             col(C_LIPS, 1);
             st(SC::Hair, int(Hair::Bun));
-            wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_LEATHER_LEGGINGS, IT_HIGH_BOOTS, IT_LANTERN_STAFF});
-            col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+            wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_PLATED_THIGH_BOOTS, IT_LANTERN_STAFF});
+            col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Surgeon:  // Feldscher: long ivory field coat with red cross, brass pauldrons, boiler pack, lantern staff
@@ -531,7 +607,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_FIELD_COAT, IT_LEATHER_TROUSERS, IT_BUCKLE_BOOTS, IT_PAULDRONS, IT_BOILER, IT_LANTERN_STAFF});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Striker:  // Klinge: fitted leather armour, riveted shoulder plates and vambraces, red neckerchief and sash, two cleavers
@@ -540,8 +616,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.4f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Topknot));
-            wear({IT_LEATHER_BUSTIER, IT_ASYM_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 3), col(C_TRIM, 0),
+            wear({IT_LEATHER_BUSTIER, IT_ASYM_PAULDRONS, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Reaver:  // Klinge-Kaempfer: dark leather cuirass, big pauldrons, red scarf and sash, two steam cleavers
@@ -550,7 +626,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::Goatee));
             wear({IT_LEATHER_ARMOUR, IT_PAULDRONS, IT_LEATHER_LEGGINGS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, 1), col(C_METAL, 0), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
@@ -730,10 +806,16 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);  // stubble under the cards
             const MeshData fitted = fitMakeHumanMesh(S, src);
-            static constexpr float MAX_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
+            // the face keeps the MakeHuman detail (a few millimetres move lips, lids and nose); the body under the
+            // clothes may coarsen more. Split at the neck: the cut is an open edge both halves keep, so no crack opens
+            static constexpr float HEAD_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
+            static constexpr float BODY_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
+            const auto [head, body] = splitByBones(fitted, headBones(S));
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance
-                appendMesh(m.lods[size_t(lod)].slots[size_t(slots[k])], simplifyMakeHuman(fitted, MAX_ERR[lod]));
+                MeshData& dst = m.lods[size_t(lod)].slots[size_t(slots[k])];
+                appendMesh(dst, simplifyMakeHuman(head, HEAD_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(body, BODY_ERR[lod]));
             }
         }
         // hair cards (the sculptor left the hair out for these styles); simplified on one side, then doubled
@@ -742,11 +824,13 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             for (int lod = 0; lod < m.lodCount; ++lod)
                 for (MeshVertex& v : m.lods[size_t(lod)].slots[HAIR].vertices) v.u = v.v = 0;
             const MeshData cards = fitHairCards(S, fitHairStyle(*S.mh, style));
+            const Mat4 toHead = S.B[size_t(S.r.head)].inverse();
+            for (int lod = 0; lod < m.lodCount; ++lod) hairUnderlay(cards, toHead, m.lods[size_t(lod)].slots[SKIN]);
             // LOD 0 keeps every card (fewer leave holes in the dense styles up close). Cards barely simplify
             // (their open edges stay), so the far LODs keep fewer whole cards instead: the
             // outermost by the style's own occlusion (not the outfit's: a collar must not make the hair go
             // first). One side per card; near LODs are doubled, the far one faces outwards only.
-            static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {700, 350, 90};
+            static constexpr size_t HAIR_TRIS[CharacterModel::LODS] = {9000, 900, 150};
             static constexpr float HAIR_ERR[CharacterModel::LODS] = {0.0f, 0.004f, 0.012f};
             for (int lod = 0; lod < m.lodCount && !cards.indices.empty(); ++lod) {
                 MeshData l = simplifyMakeHuman(reduceHairCards(cards, HAIR_TRIS[lod], lod == 2), HAIR_ERR[lod]);
@@ -758,11 +842,10 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     // procedural beard cards on MakeHuman faces (the sculptor leaves their facial hair out)
     if (S.mh && S.look.facialHair() != FacialHair::None) {
         const MeshData beard = beardCards(*S.mh, S.look.facialHair(), S.seed, S.r.head);
-        static constexpr size_t BEARD_TRIS[CharacterModel::LODS] = {900, 350, 100};  // cards cannot collapse: keep every n-th
-        const size_t beardTris = beard.indices.size() / 3;
-        for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {
-            const int every = int(std::max<size_t>(1, (beardTris + BEARD_TRIS[lod] - 1) / BEARD_TRIS[lod]));
-            MeshData l = fitHairCards(S, everyNthBeardCard(beard, every));
+        static constexpr int EVERY[CharacterModel::LODS] = {1, 2, 0};  // cards cannot collapse: every n-th; the proxy
+        for (int lod = 0; lod < m.lodCount && !beard.indices.empty(); ++lod) {  // keeps only the stubble painted on the skin
+            if (EVERY[lod] == 0) continue;
+            MeshData l = fitHairCards(S, everyNthBeardCard(beard, EVERY[lod]));
             addHairBackFaces(l);
             appendMesh(m.lods[size_t(lod)].slots[HAIR], std::move(l));
         }

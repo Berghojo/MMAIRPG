@@ -88,6 +88,7 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_SHORT_FIELD_COAT, EQ_TOP, "KURZER FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_MEDKIT | TV_SHOULDER | TV_CUFFS | TV_SHORT | TV_BARE_MIDRIFF, CLOTH, -1, {.armor = 4, .staminaRegen = 1.06f}, H | R, ANY_CLASS},
     {IT_LEATHER_BUSTIER,  EQ_TOP, "LEDERMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_TASSETS | TV_REVEALING, LEATHER, -1, {.armor = 6, .crit = 0.03f, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
     {IT_ASYM_PAULDRONS,   EQ_SHOULDERS, "EINSEITIGE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ASYMMETRIC, METAL, -1, {.armor = 6}, ALL, ANY_CLASS},
+    {IT_PLATED_THIGH_BOOTS, EQ_SHOES, "PANZER-OVERKNEES", P(Footwear::HighBoots), FV_BUCKLES | FV_SHIN | FV_TOECAP | FV_KNEE, LEATHER, -1, {.armor = 5, .moveSpeed = 1.0f}, H | R, ANY_CLASS},
 };
 // clang-format on
 

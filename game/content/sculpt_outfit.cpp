@@ -23,11 +23,13 @@ namespace {
 Vec3 V(float v) { return {v, v, v}; }
 /** Cloth thickness of an open long coat (tunic `hollow`): openings show the clothes and legs under it. */
 constexpr float COAT_SHELL = 0.016f;
-/** Pelvis-local hem of a TV_SHORT coat (mid-thigh) and how far its skirt flares out to the hem. */
+/** Pelvis-local hem of a TV_SHORT coat at the front (mid-thigh; tails behind) and how far its skirt flares out. */
 constexpr float SHORT_HEM = -0.42f;
 constexpr float SHORT_FLARE = 0.05f;
 /** SV_ASYMMETRIC on heavy plate: the single great pauldron is cut to the wearer instead of a man's matched pair. */
-constexpr float FITTED_SHOULDER = 0.86f;
+constexpr float FITTED_SHOULDER = 0.92f;
+/** Heavy pauldron size before the armour's stand-off: layered and broad, but the head still rises clear of them. */
+constexpr float HEAVY_PAULDRON = 1.02f;
 
 struct Outfit {
     Sculptor& S;
@@ -299,7 +301,7 @@ struct Outfit {
         S.add(l, S.cut(r.pelvis, {0, -0.015f, 0}, {0, -1, -0.45f}, 0.004f));   // pointed at the front
         S.add(l, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();  // sweetheart dip
         const Shape underBust = S.cut(r.chest, {0, UNDERBUST, 0}, {0, -1, 0}, 0.004f);
-        if (cropped) S.add(l, underBust);
+        if (cropped) S.add(l, underBust), S.add(l, cleavage());
         // piping along the top edge
         const int p = S.layer(buskSlot, 0.0045f);
         {
@@ -310,7 +312,7 @@ struct Outfit {
         S.add(p, S.cut(r.chest, {0, 0.078f, 0}, {0, 1, -0.3f}, 0.002f));
         S.add(p, S.cut(r.chest, {0, 0.066f, 0}, {0, -1, 0.3f}, 0.002f));
         S.add(p, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();
-        if (cropped) bottomPiping(l, p);
+        if (cropped) bottomPiping(l, p), S.add(p, cleavage());
         // lacing: eyelets either side of the centre front, criss-crossed cord
         const int lace = S.layer(lacingSlot, 0.0022f);
         const float y0 = cropped ? Y(r.chest) + UNDERBUST + 0.012f : S.B[I(r.pelvis)].transformPoint({0, 0, 0}).y - 0.01f;
@@ -335,6 +337,8 @@ struct Outfit {
             }
         }
     }
+    /** The V between the cups of a cropped bodice (it becomes an armoured bra instead of a band round the bust). */
+    Shape cleavage() const { return S.ell(r.chest, {0, 0.075f, 0.13f}, {0.02f, 0.085f, 0.075f}, 0.012f).sub(); }
     /** A band of piping `p` along the under-bust edge of the cropped bodice `l`: the bodice a little further out. */
     void bottomPiping(int l, int p) {
         const int band = S.layer(S.layers[I(p)].slot, 0.0045f);
@@ -342,6 +346,10 @@ struct Outfit {
             if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.002f, S.add(band, sh);
         S.add(band, S.cut(r.chest, {0, UNDERBUST - 0.002f, 0}, {0, -1, 0}, 0.002f));
         S.add(band, S.cut(r.chest, {0, UNDERBUST + 0.01f, 0}, {0, 1, 0}, 0.002f));
+    }
+    /** A TV_SHORT coat: the hem climbs from the calves at the back to mid-thigh at the front (tails behind, legs free). */
+    void cutFrontHigh(int coat) {
+        S.add(coat, S.cut(r.pelvis, {0, SHORT_HEM - 0.18f, 0}, normalize(Vec3{0, -1, 2.2f}), 0.006f));
     }
     void gloves(int slot, float cuff, float flare) {
         for (int s = 0; s < 2; ++s) {
@@ -592,6 +600,7 @@ struct Outfit {
         rim(trimSlot, lf, gap, waist, waist + 0.014f, ch, sp, 0.2f);
         rivets(trimSlot, lf, waist + 0.026f, -1.4f, 1.4f, 9, gap + 2 * PLATE_T, ch, sp, 0.2f);
         if (bustier) {
+            plateCut(bp, cleavage());
             if (heavy) plateBelt(S, lf, pBot + 0.04f, gap + 0.006f, sp, LEATHER, trimSlot);
             bustierCore(lf, gap + 2 * PLATE_T, trimSlot);
             return gap + 2 * PLATE_T + over + 0.003f;
@@ -1097,8 +1106,8 @@ struct Outfit {
         S.add(t, S.cone(hd, {0, 0.24f, -0.01f}, hd, {0, 0.275f, -0.02f}, 0.016f, 0.011f, 0.003f)).rigid(hd);  // crown valve
         S.add(t, S.ell(hd, {0, 0.278f, -0.02f}, {0.024f, 0.004f, 0.024f})).rigid(hd);
     }
-    /** Schuetze's wide-brimmed hat with brass goggles on the crown and a cloth bandana over nose, mouth and chin. */
-    void wideHat(int slot, int scarfSlot) {
+    /** Schuetze's wide-brimmed hat with brass goggles on the crown; the face stays free (concept lineup). */
+    void wideHat(int slot) {
         const int hd = r.head;
         const int l = S.layer(slot, 0.004f);
         S.add(l, S.ell(hd, {0, 0.19f, -0.012f}, {0.098f, 0.085f, 0.112f}, 0, {-0.08f, 0, 0})).rigid(hd);
@@ -1116,12 +1125,6 @@ struct Outfit {
             S.add(lens, S.ell(hd, b, {0.015f, 0.015f, 0.003f})).rigid(hd);
         }
         S.add(rim, S.cone(hd, {-0.018f, 0.19f, 0.112f}, hd, {0.018f, 0.19f, 0.112f}, 0.004f, 0.004f)).rigid(hd);
-        if (S.ph.fem > 0.5f) return;  // the gunslinger shows her face (concept art); the man hides his behind a bandana
-        // bandana: a cloth shell over nose, mouth and chin, the point hanging onto the throat
-        const int b = S.layer(scarfSlot, 0.004f);
-        S.add(b, S.ell(hd, {0, 0.05f, 0.01f}, {0.095f, 0.088f, 0.11f})).shell(0.003f).noisy(0.001f, 40, seed + 31).rigid(hd);
-        S.add(b, S.cut(hd, {0, 0.085f, 0}, {0, 1, -0.25f}, 0.003f));
-        S.add(b, S.cut(hd, {0, -0.025f, 0}, {0, -1, -0.3f}, 0.003f));  // down over the chin, higher at the nape
     }
     /** Armband round the left upper arm over a sleeve of offset `over`, with a red cross on the outside. */
     void armband(int slot, int crossSlot, float over) {
@@ -1292,14 +1295,17 @@ void dressOutfit(Sculptor& S) {
             o.boots(sm, bd.top, std::max(0.018f, shoe), !(fv & FV_SABATON), fv & FV_TOECAP ? -1 : METAL);
             bd.straps = fv & FV_SABATON ? 0 : 1;
             break;
-        case Footwear::HighBoots: o.highBoots(sm, sm, -0.2f, std::max(0.006f, shoe)); break;
+        case Footwear::HighBoots: o.highBoots(sm, sm, -0.2f, std::max(0.006f, shoe)); break;  // armoured: FV_* parts below
         default: break;
     }
-    if (shoes.id && Footwear(shoes.piece) != Footwear::HighBoots) {
+    const bool thighBoots = shoes.id && Footwear(shoes.piece) == Footwear::HighBoots;
+    if (thighBoots) bd.straps = fv & FV_BUCKLES ? 3 : 0, bd.top = -0.02f;
+    if (shoes.id && (!thighBoots || (fv & (FV_SHIN | FV_TOECAP)))) {
         bd.toeCap = fv & FV_TOECAP, bd.sabaton = fv & FV_SABATON, bd.shinPlate = fv & FV_SHIN;
         const bool covered[2] = {o.legCovered(0), o.legCovered(1)};
         bootDetail(S, covered, sm, LEATHER, TRIM, METAL, bd);
     }
+    if (thighBoots && (fv & FV_KNEE)) kneeCops(S, METAL, TRIM, std::max(0.006f, shoe) + LAYER_GAP, true);
     tag(EQ_SHOES);
 
     // ---- Oberteil: over the waistband; the whole garment moves out by `lift` when the trousers are thicker
@@ -1414,8 +1420,9 @@ void dressOutfit(Sculptor& S) {
             // a woman's coat opens over a laced bodice from the belt up (concept art); the skirts open over the legs
             const bool bodice = S.ph.fem > 0.5f || midriff;
             if (bodice) o.corset(LEATHER, CLOTH2, TRIM, midriff);
-            const float hem = shortCoat ? SHORT_HEM : -0.8f;
+            const float hem = -0.8f;
             const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.2f, false, 0, 0.1f, COAT_SHELL);
+            if (shortCoat) o.cutFrontHigh(c);
             o.openCoat(c, hem, 0.06f, 0.26f, bodice, midriff);
             const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
             if (bodice) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();  // open at the front
@@ -1447,9 +1454,10 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Duster: {  // Schuetze: long duster, high collar, split up the back
-            const float hem = shortCoat ? SHORT_HEM : -0.82f;
+            const float hem = -0.82f;
             if (midriff) o.corset(LEATHER, CLOTH2, TRIM, true);
             const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.16f, false, 0, 0.1f, COAT_SHELL);
+            if (shortCoat) o.cutFrontHigh(c);
             S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();  // riding split
             o.openCoat(c, hem, 0.06f, 0.22f, midriff, midriff);
             const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
@@ -1524,7 +1532,7 @@ void dressOutfit(Sculptor& S) {
         case Shoulders::Pauldrons: {
             const bool asym = shoulders.variant & SV_ASYMMETRIC;
             if (o.heavy) {
-                const float size = (1.38f + outer * 2) * S.ph.shoulders;
+                const float size = (HEAVY_PAULDRON + outer * 2) * S.ph.shoulders;
                 heavyPauldrons(S, shoulders.material, TRIM, {asym ? size * FITTED_SHOULDER : size, asym ? 0.0f : size});
                 if (asym) lightPauldron(S, 1, shoulders.material, TRIM, (1.12f + outer) * S.ph.shoulders, 3);
                 break;
@@ -1558,7 +1566,7 @@ void dressOutfit(Sculptor& S) {
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
         case Headwear::DomeHelm: greatHelm(S, km, TRIM); break;  // Bollwerk: the great helm of the concept art
-        case Headwear::WideHat: o.wideHat(km, CLOTH2); break;
+        case Headwear::WideHat: o.wideHat(km); break;
         default: break;
     }
     tag(EQ_HEAD);
