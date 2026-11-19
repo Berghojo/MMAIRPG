@@ -504,6 +504,16 @@ const std::vector<game::CharacterModel>& allCharacters() {
     }();
     return models;
 }
+game::Appearance dusterSchuetze() {
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment[game::EQ_HEAD] = game::IT_WIDE_HAT;
+    look.equipment[game::EQ_TOP] = game::IT_ARMOURED_DUSTER;
+    look.equipment[game::EQ_SHOULDERS] = game::IT_ROUNDED_PAULDRONS;
+    look.equipment[game::EQ_TROUSERS] = game::IT_LEATHER_TROUSERS;
+    look.equipment[game::EQ_SHOES] = game::IT_SPLINT_BOOTS;
+    look.equipment[game::EQ_BACKPACK] = 0;
+    return look;
+}
 void checkSkinned(const game::CharacterLod& lod) {
     const size_t bones = game::humanoidRig().skel.size();
     for (const MeshData& md : lod.slots) {
@@ -627,15 +637,15 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         int pieces = 0;
         size_t verts = 0, inside = 0;
     };
-    auto sculpt = [](Archetype a, auto&& visit) {
-        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+    auto sculpt = [](const game::Appearance& look, auto&& visit) {
+        game::sculpt::Sculptor S(look);
         game::sculpt::sculptCharacter(S);
         for (const auto& m : S.modelled) visit(S, m);
     };
     // count the modelled pieces on (bone, slot) and their vertices that sink into the skin
-    auto count = [&](Archetype a, int bone, int slot) {
+    auto countLook = [&](const game::Appearance& look, int bone, int slot) {
         Count c;
-        sculpt(a, [&](game::sculpt::Sculptor& S, const game::sculpt::Sculptor::Modelled& m) {
+        sculpt(look, [&](game::sculpt::Sculptor& S, const game::sculpt::Sculptor::Modelled& m) {
             if (m.bone != bone || m.slot != slot) return;
             ++c.pieces;
             c.verts += m.soup.p.size();
@@ -644,6 +654,7 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         });
         return c;
     };
+    auto count = [&](Archetype a, int bone, int slot) { return countLook(game::archetypeAppearance(a), bone, slot); };
     for (int s = 0; s < 2; ++s) {
         // Klinge: tassets (leather top lame, metal lames), thigh straps and pouches, all on the thigh
         const Count lames = count(Archetype::Reaver, r.thigh[size_t(s)], game::METAL);
@@ -663,8 +674,7 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
     CHECK(pecs.inside == 0u);
     CHECK(belly.inside == 0u);
     CHECK(count(Archetype::Reaver, r.chest, game::GLOW).verts > 0u);
-    // Schuetze: flap pockets on the duster's hips (leather flaps)
-    CHECK(count(Archetype::Hero, r.pelvis, game::LEATHER).verts > 100u);
+    CHECK(countLook(dusterSchuetze(), r.pelvis, game::LEATHER).verts > 100u);
 }
 
 TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen am Becken mitgefuehrt") {
@@ -728,8 +738,8 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
             if (sh.op == game::sculpt::Shape::Hollow) return true;
         return false;
     };
-    for (Archetype a : {Archetype::Hero, Archetype::Surgeon}) {  // duster, field coat
-        game::sculpt::Sculptor S(game::archetypeAppearance(a));
+    for (const bool duster : {true, false}) {
+        game::sculpt::Sculptor S(duster ? dusterSchuetze() : game::archetypeAppearance(Archetype::Surgeon));
         game::sculpt::sculptCharacter(S);
         // over the knee the first coat material from the front is the back of the coat: the skirts are open
         for (int s = 0; s < 2; ++s) {
@@ -743,11 +753,9 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
         CHECK(firstZ(S, isCoat, hip.x + 0.14f, hip.y) > hip.z - 0.05f);
         const Vec3 chest = S.P(r.chest, {0, 0.03f, 0});
         const float coatChest = firstZ(S, isCoat, chest.x, chest.y);
-        if (a == Archetype::Surgeon) {
-            CHECK(coatChest > chest.z);  // a man's field coat is buttoned
+        if (!duster) {
+            CHECK(coatChest > chest.z);
         } else {
-            // the Schuetze's studded duster hangs open over a leather vest (concept turnaround), as the field coat over
-            // the Feldscherin's bodice
             CHECK(coatChest < chest.z);
             CHECK(firstZ(S, [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && L.slot == game::LEATHER && !L.proxy; }, chest.x, chest.y) > chest.z);
         }
@@ -762,7 +770,6 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
         CHECK(firstZ(kl, top, sternum.x, sternum.y) < skinZ + 0.004f);
     }
     CHECK(firstZ(kl, top, low.x, low.y) > low.z);
-    // the women's class looks bare the midriff between the bustier and the belt; the men's stay covered
     for (Archetype a : {Archetype::Gunslinger, Archetype::Shieldmaiden, Archetype::Mender, Archetype::Striker, Archetype::Hero, Archetype::Vanguard,
                         Archetype::Surgeon, Archetype::Reaver}) {
         game::sculpt::Sculptor S(game::archetypeAppearance(a));
@@ -771,8 +778,8 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
         const float y = (S.P(r.pelvis, {0, 0.12f, 0}).y + S.P(r.chest, {0, -0.05f, 0}).y) * 0.5f;
         const float skinZ = firstZ(S, [](const game::sculpt::Layer& L) { return L.equip < 0; }, 0.0f, y);
         const float topZ = firstZ(S, top, 0.0f, y);
-        const bool woman = a == Archetype::Gunslinger || a == Archetype::Shieldmaiden || a == Archetype::Mender || a == Archetype::Striker;
-        CHECK_EQ(topZ < skinZ + 0.004f, woman);
+        const bool bareMidriff = game::equippedItem(S.look, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF;
+        CHECK_EQ(topZ < skinZ + 0.004f, bareMidriff);
     }
 }
 
@@ -783,10 +790,9 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     for (const game::Appearance* a : {&sch, &bw, &fs, &kl}) CHECK(a->species == game::Species::Human);
     CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
     CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
-    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == 0 && sch.item(game::EQ_HEAD) == game::IT_WIDE_HAT);
-    CHECK(sch.item(game::EQ_SHOULDERS) == game::IT_ROUNDED_PAULDRONS);
-    CHECK((game::equippedItem(sch, game::EQ_TOP).variant & (game::TV_BACK_VENT | game::TV_TABARD | game::TV_CROSS_HARNESS)) ==
-          (game::TV_BACK_VENT | game::TV_TABARD | game::TV_CROSS_HARNESS));
+    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::IT_QUIVER && sch.item(game::EQ_HEAD) == game::IT_MASKED_GUNNER_HAT);
+    CHECK(sch.item(game::EQ_SHOULDERS) == game::IT_CRESTED_PAULDRONS);
+    CHECK((game::equippedItem(sch, game::EQ_TOP).variant & (game::TV_TASSETS | game::TV_CROSS_HARNESS)) == (game::TV_TASSETS | game::TV_CROSS_HARNESS));
     CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);
     CHECK(game::equippedItem(bw, game::EQ_TOP).variant & game::TV_HORN);
     CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_SHORT_FIELD_COAT);
@@ -799,7 +805,7 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
         const game::Appearance m = game::archetypeAppearance(man), w = game::archetypeAppearance(woman);
         CHECK(m.s(game::SL_BUILD) < 0.5f && w.s(game::SL_BUILD) >= 0.5f);
         CHECK(m.weapon() == w.weapon() && m.offhand() == w.offhand());
-        CHECK(game::equippedItem(w, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF);
+        CHECK(game::equippedItem(w, game::EQ_TOP).variant & (game::TV_BARE_MIDRIFF | game::TV_PLUNGE));
         CHECK(!(game::equippedItem(m, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF));
         CHECK(game::equippedItem(w, game::EQ_TOP).piece == game::equippedItem(m, game::EQ_TOP).piece);  // same garment family
     }
@@ -2139,8 +2145,7 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
 }
 
 TEST("Ausruestung: beschlagener Staubmantel - vorn und hinten offen, Gurte lassen keine Hilfslage zurueck") {
-    const game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
-    CHECK_EQ(look.item(game::EQ_TOP), int(game::IT_ARMOURED_DUSTER));
+    const game::Appearance look = dusterSchuetze();
     game::sculpt::Sculptor S(look);
     game::sculpt::sculptCharacter(S);
     CHECK(S.mh.has_value());

@@ -43,6 +43,8 @@ enum ItemId : uint8_t {
     IT_PLATED_THIGH_BOOTS,                                                   // Schuhe: armoured thigh boots over bare thighs
     IT_ARMOURED_DUSTER,                                                      // Oberteil: the Schuetze's studded duster
     IT_ROUNDED_PAULDRONS,
+    IT_GUNNER_HAT, IT_MASKED_GUNNER_HAT, IT_CRESTED_PAULDRONS, IT_GUNNER_JACKET, IT_GUNNER_BODICE,
+    IT_PLATED_TROUSERS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER,
     ITEM_COUNT
 };
 
@@ -57,7 +59,7 @@ enum TopVariant : uint32_t {
     TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048,
     TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768,
     TV_SHORT = 1u << 16, TV_BARE_MIDRIFF = 1u << 17, TV_SLEEVELESS = 1u << 18, TV_STUDS = 1u << 19,
-    TV_BACK_VENT = 1u << 20, TV_TABARD = 1u << 21, TV_CROSS_HARNESS = 1u << 22
+    TV_BACK_VENT = 1u << 20, TV_TABARD = 1u << 21, TV_CROSS_HARNESS = 1u << 22, TV_PLUNGE = 1u << 23
 };
 /** TV_BACK_VENT: a long coat open up the back to the belt (the trousers show between the tails); TV_TABARD: a cloth
  * strip (CLOTH2) hanging from the belt at the front; TV_CROSS_HARNESS: two leather straps crossing over the chest
@@ -67,11 +69,12 @@ enum TopVariant : uint32_t {
  * shoulders and upper arms bare (gloves, bracers and gauntlets stay). */
 constexpr uint32_t TV_REVEALING = TV_BARE_MIDRIFF | TV_SLEEVELESS;
 /** Schultern variant: one big plate on the left (shield / off-hand side), a small one on the right. */
-enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1, SV_ROUNDED = 2 };
+enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1, SV_ROUNDED = 2, SV_CRESTED = 4 };
+enum HeadVariant : uint32_t { HV_FACE_MASK = 1 };
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
  * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
  * pouches (armour_hips.cpp). */
-enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4, LV_THIGHS = 8 };
+enum LegVariant : uint16_t { LV_LEATHER = 1, LV_KNEES = 2, LV_SHINS = 4, LV_THIGHS = 8, LV_GARTERS = 16 };
 /** Schuhe variant (armour_gear.cpp): a tall shaft with buckled straps, a keeled shin plate strapped to it, a plated
  * instep (sabaton) and a riveted toe cap. Every boot gets a modelled sole and welt. */
 enum FootVariant : uint16_t { FV_BUCKLES = 1, FV_SHIN = 2, FV_SABATON = 4, FV_TOECAP = 8, FV_KNEE = 16 };

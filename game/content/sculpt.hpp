@@ -312,7 +312,8 @@ void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int be
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
 
 /** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
-void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames, bool rounded = false);
+enum class PauldronStyle { Spiked, Rounded, Crested };
+void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames, PauldronStyle style = PauldronStyle::Spiked);
 void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float inflate, int lames);
 /** Over sleeves that end at forearm-local y `end`, with Outfit::sleeves' `bell`. */
 void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell);
@@ -336,6 +337,8 @@ struct TassetSpec {
 void tassets(Sculptor& S, const TassetSpec& t);
 /** Two buckled straps round each thigh over trousers of inflate `over`; a pouch on the sides in `pouchSides`. */
 void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float over, unsigned pouchSides);
+constexpr float THIGH_GUARD_TOP = 0.2f;
+void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over);
 /** The Klinge's cuirass over the jerkin: pectoral plates, belly lames, a gauge on the sternum; a back plate with a
  * spine bar and lames, buckled flank straps (strapSlot) joining the halves. `neckline`: the pectoral plates leave
  * the jerkin's V neckline free and the gauge sits lower. */

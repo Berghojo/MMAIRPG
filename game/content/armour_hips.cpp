@@ -3,6 +3,7 @@
 // gauge, a back plate) and the flap pockets of the Schuetze's duster, plus the Bollwerk's lamed gorget. Like armour_gear.cpp the pieces are hard-surface soups laid
 // onto the current layers by probing them (armour_kit.hpp), each bound fully to one bone.
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "game/content/armour_kit.hpp"
@@ -162,6 +163,82 @@ void thighRig(Sculptor& S, int strapSlot, int trimSlot, int pouchSlot, float ove
         emit(S, th, strapSlot, std::move(strap));
         emit(S, th, trimSlot, std::move(trim));
         emit(S, th, pouchSlot, std::move(pouch));
+    }
+}
+
+namespace {
+constexpr float THIGH_GUARD_BOTTOM = 0.39f;
+constexpr int THIGH_GUARD_LAMES = 2;
+constexpr float THIGH_GUARD_FRONT = -0.95f, THIGH_GUARD_OUTSIDE = 1.75f;
+constexpr float THIGH_GUARD_POINT = 0.03f;
+constexpr float THIGH_GUARD_EDGE_WIDTH = 0.012f, THIGH_GUARD_EDGE_HEIGHT = 0.007f;
+constexpr int THIGH_GUARD_SEGMENTS = 12;
+constexpr float GARTER_TOP = 0.04f;
+constexpr std::array<float, 2> GARTER_ANGLES{-0.3f, 1.25f};
+constexpr int GARTER_KNOTS = 7;
+
+float frontPoint(float u) {
+    const float front = -THIGH_GUARD_FRONT / (THIGH_GUARD_OUTSIDE - THIGH_GUARD_FRONT);
+    return std::max(0.0f, 1.0f - std::abs(u - front) * 2.0f);
+}
+}  // namespace
+
+void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over) {
+    const HumanoidRig& r = S.r;
+    for (int s = 0; s < 2; ++s) {
+        if (S.mechLeg[s]) continue;
+        const int th = r.thigh[size_t(s)];
+        const LimbFrame L(S, th);
+        LoftStyle st;
+        st.drop = st.rise = 0.3f, st.smooth = 4;
+        const Loft& kl = S.limbLoft(bit(R_THIGH), s, th, 0.0f, -0.42f, over, st);
+        const float aOut = dot(kl.ax, L.out) >= 0 ? 1.0f : -1.0f;
+        hs::Soup plate, trim, strap;
+        const float len = (THIGH_GUARD_BOTTOM - THIGH_GUARD_TOP) / float(THIGH_GUARD_LAMES);
+        for (int i = 0; i < THIGH_GUARD_LAMES; ++i) {
+            const float t0 = THIGH_GUARD_TOP + len * float(i), t1 = t0 + len * 1.25f, out = 0.006f + 0.004f * float(i);
+            auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+                const float a = aOut * (THIGH_GUARD_FRONT + (THIGH_GUARD_OUTSIDE - THIGH_GUARD_FRONT) * u);
+                const float t = t0 + (t1 - t0 + THIGH_GUARD_POINT * frontPoint(u)) * v;
+                const float lift = out + 0.004f * std::sin(PI * v);
+                p = kl.point(t, a, lift);
+                n = normalize(kl.point(t, a, lift + 0.01f) - p);
+            };
+            plate.append(hs::plate(f, THIGH_GUARD_SEGMENTS, 3, 0.005f));
+            for (float v : {0.0f, 1.0f}) {
+                std::vector<Vec3> edge;
+                for (int k = 0; k <= THIGH_GUARD_SEGMENTS; ++k) {
+                    Vec3 p, n;
+                    f(float(k) / float(THIGH_GUARD_SEGMENTS), v, p, n);
+                    edge.push_back(p + n * 0.004f);
+                }
+                trim.append(hs::sweep(hs::roundRect(THIGH_GUARD_EDGE_WIDTH, THIGH_GUARD_EDGE_HEIGHT, 0.001f), edge, false, kl.ay));
+            }
+            for (float u : {0.1f, 0.5f, 0.9f}) {
+                Vec3 p, n;
+                f(u, 0.3f, p, n);
+                trim.append(hs::rivet(p + n * 0.005f, n, 0.004f));
+            }
+        }
+        std::vector<Vec3> band;
+        for (int k = 0; k < 20; ++k) band.push_back(kl.point(THIGH_GUARD_TOP + 0.012f, -PI + 2 * PI * float(k) / 20.0f, 0.003f));
+        strap.append(hs::sweep(hs::roundRect(0.0035f, 0.016f, 0.001f), band, true, kl.ay));
+        for (float angle : GARTER_ANGLES) {
+            const float a = aOut * angle;
+            std::vector<Vec3> path;
+            for (int k = 0; k < GARTER_KNOTS; ++k) {
+                const float t = GARTER_TOP + (THIGH_GUARD_TOP + 0.012f - GARTER_TOP) * float(k) / float(GARTER_KNOTS - 1);
+                path.push_back(kl.point(t, a, 0.0025f));
+            }
+            const float mid = (GARTER_TOP + THIGH_GUARD_TOP) * 0.5f;
+            const Vec3 around = normalize(kl.point(mid, a + 0.05f, 0.0025f) - kl.point(mid, a - 0.05f, 0.0025f));
+            strap.append(hs::sweep(hs::roundRect(0.003f, 0.012f, 0.001f), path, false, around));
+            const Vec3 clip = kl.point(GARTER_TOP + 0.03f, a, 0.004f), n = normalize(kl.point(GARTER_TOP + 0.03f, a, 0.014f) - clip);
+            trim.append(buckle(clip, n, kl.ay, 0.018f, 0.016f));
+        }
+        emit(S, th, slot, std::move(plate));
+        emit(S, th, trimSlot, std::move(trim));
+        emit(S, th, strapSlot, std::move(strap));
     }
 }
 

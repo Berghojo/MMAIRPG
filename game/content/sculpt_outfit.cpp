@@ -70,6 +70,8 @@ constexpr float HAIR_UNCOVERED = 1.0f;
 constexpr float HAIR_HIDDEN = -1.0f;
 constexpr float IRON_HELM_RIM = 0.1f;
 
+bool wearsFaceMask(const ItemInfo& head) { return head.id && Headwear(head.piece) == Headwear::GunnerHat && (head.variant & HV_FACE_MASK); }
+
 float hairRim(const ItemInfo& head) {
     if (!head.id) return HAIR_UNCOVERED;
     switch (Headwear(head.piece)) {
@@ -110,6 +112,42 @@ bool scalpAlong(const Layer& scalp, Vec3 from, Vec3 dir, Vec3& hit) {
 }
 constexpr float ROUNDED_PAULDRON = 0.92f;
 constexpr int ROUNDED_PAULDRON_LAMES = 3;
+constexpr int CRESTED_PAULDRON_LAMES = 4;
+PauldronStyle pauldronStyle(uint32_t variant) {
+    if (variant & SV_ROUNDED) return PauldronStyle::Rounded;
+    if (variant & SV_CRESTED) return PauldronStyle::Crested;
+    return PauldronStyle::Spiked;
+}
+constexpr float GUNNER_BRIM_Y = 0.165f;
+constexpr float GUNNER_BRIM_HALF_WIDTH = 0.235f;
+constexpr float GUNNER_BRIM_HALF_DEPTH = 0.245f;
+constexpr float GUNNER_CROWN_BASE = 0.155f;
+constexpr float GUNNER_CROWN_SHOULDER = 0.235f;
+constexpr float GUNNER_CROWN_DOME_HEIGHT = 0.05f;
+constexpr float GUNNER_CROWN_TOP = GUNNER_CROWN_SHOULDER + GUNNER_CROWN_DOME_HEIGHT;
+constexpr float GUNNER_CROWN_BASE_RADIUS = 0.1f;
+constexpr float GUNNER_CROWN_SHOULDER_RADIUS = 0.086f;
+constexpr float GUNNER_CROWN_BACK_LEAN = 0.012f;
+constexpr float GUNNER_BAND_BOTTOM = 0.172f;
+constexpr float GUNNER_BAND_TOP = 0.2f;
+constexpr int GUNNER_BAND_RIVETS = 12;
+constexpr float GUNNER_BOSS_RADIUS = 0.022f;
+constexpr float FACE_MASK_TOP = 0.088f;
+constexpr float FACE_MASK_BACK = 0.015f;
+constexpr float FACE_MASK_OFFSET = 0.005f;
+constexpr float LEGGING_UNDER_GUARD = 0.02f;
+constexpr float GORGET_COLLAR_HEIGHT = 0.04f;
+constexpr float GORGET_COLLAR_INFLATE = 0.018f;
+constexpr Vec3 QUIVER_TOP{0.11f, 0.17f, 0};
+constexpr Vec3 QUIVER_BOTTOM{-0.02f, -0.36f, 0};
+constexpr float QUIVER_RADIUS = 0.042f;
+constexpr float QUIVER_GAP = 0.008f;
+constexpr float QUIVER_TIP_LENGTH = 0.055f;
+constexpr int QUIVER_ARROWS = 5;
+constexpr float QUIVER_ARROW_REACH = 0.13f;
+constexpr float QUIVER_STRAP_SHOULDER_X = 0.09f;
+constexpr float PLUNGE_NECKLINE_BOTTOM = -0.03f;
+constexpr float PLUNGE_NECKLINE_WIDTH = 0.11f;
 constexpr float WIDE_FRONT_OPENING = 0.3f;
 constexpr float HARNESS_STANDOFF = 0.006f;
 constexpr int HARNESS_KNOTS = 7;
@@ -375,6 +413,9 @@ struct Outfit {
         const int l = S.layer(slot, 0.011f);  // seat
         S.wrapCentre(l, bit(R_HIPS), inflate);
         S.add(l, S.cut(r.spine, {0, -0.04f, 0}, {0, 1, 0}, 0.004f));
+    }
+    void bareUpperThighs(size_t firstLeg) {
+        for (int s = 0; s < 2; ++s) S.add(int(firstLeg) + s, S.cut(r.thigh[I(s)], {0, -THIGH_GUARD_TOP - LEGGING_UNDER_GUARD, 0}, {0, 1, 0}, 0.003f));
     }
     void skirt(int slot, float inflate, float hem, float flare) {
         inflate += off;
@@ -1012,6 +1053,49 @@ struct Outfit {
         backStraps(zb);
     }
 
+    void quiver(int slot, int trimSlot) {
+        const int ch = r.chest;
+        const float chestY = S.B[I(ch)].transformPoint({0, 0, 0}).y;
+        const float zTop = S.outerZ({QUIVER_TOP.x, chestY + QUIVER_TOP.y, Z(ch)}, -1) - Z(ch);
+        const float zBottom = S.outerZ({QUIVER_BOTTOM.x, chestY + QUIVER_BOTTOM.y, Z(ch)}, -1) - Z(ch);
+        const float z = std::min(zTop, zBottom) - QUIVER_RADIUS - QUIVER_GAP;
+        const Vec3 top{QUIVER_TOP.x, QUIVER_TOP.y, z}, bottom{QUIVER_BOTTOM.x, QUIVER_BOTTOM.y, z};
+        const Vec3 axis = normalize(top - bottom);
+        auto along = [&](float t) { return bottom + (top - bottom) * t; };
+        const int l = S.layer(slot, 0.005f);
+        S.add(l, S.cone(ch, bottom, ch, top, QUIVER_RADIUS * 0.9f, QUIVER_RADIUS, 0.004f)).rigid(ch);
+        const int t = S.layer(trimSlot, 0.003f);
+        S.layers[I(t)].hard = true;
+        S.add(t, S.cone(ch, bottom + axis * 0.01f, ch, bottom - axis * QUIVER_TIP_LENGTH, QUIVER_RADIUS * 0.95f, 0.006f, 0.003f)).rigid(ch);
+        for (float band : {0.06f, 0.55f, 0.97f})
+            S.add(t, S.cyl(ch, along(band) - axis * 0.008f, along(band) + axis * 0.008f, QUIVER_RADIUS + 0.004f, 0.002f)).rigid(ch);
+        const Vec3 medallion = along(0.72f) + Vec3{0, 0, -QUIVER_RADIUS - 0.002f};
+        S.add(t, S.ell(ch, medallion, {0.028f, 0.042f, 0.007f})).rigid(ch);
+        S.add(t, S.ell(ch, medallion + Vec3{0, 0, -0.006f}, {0.017f, 0.026f, 0.005f}, 0.002f)).sub();
+        const int shafts = S.layer(LEATHER, 0.002f), fletching = S.layer(CLOTH2, 0.002f);
+        for (int k = 0; k < QUIVER_ARROWS; ++k) {
+            const float a = 2.0f * PI * float(k) / float(QUIVER_ARROWS);
+            const Vec3 offset = Vec3{std::cos(a), 0, std::sin(a)} * (QUIVER_RADIUS * 0.5f);
+            const Vec3 base = top - axis * 0.05f + offset, tip = top + axis * (QUIVER_ARROW_REACH + 0.012f * float(k % 2)) + offset * 1.6f;
+            S.add(shafts, S.cone(ch, base, ch, tip, 0.0045f, 0.0045f, 0.0f)).rigid(ch);
+            const Vec3 vane = normalize(tip - base);
+            for (float spin : {0.0f, PI * 0.5f}) {
+                const Vec3 side = Vec3{std::cos(a + spin), 0, std::sin(a + spin)};
+                S.add(fletching, S.cone(ch, tip - vane * 0.075f + side * 0.006f, ch, tip - vane * 0.01f + side * 0.006f, 0.003f, 0.007f, 0.0f)).rigid(ch);
+                S.add(fletching, S.cone(ch, tip - vane * 0.075f - side * 0.006f, ch, tip - vane * 0.01f - side * 0.006f, 0.003f, 0.007f, 0.0f)).rigid(ch);
+            }
+        }
+        quiverStrap(along(0.9f), along(0.15f));
+    }
+    void quiverStrap(Vec3 high, Vec3 low) {
+        const int straps = S.layer(LEATHER, 0.006f);
+        const Vec3 shoulder{QUIVER_STRAP_SHOULDER_X, 0.21f, -0.02f};
+        const Vec3 chestFront{-0.02f, 0.0f, S.outerZ(S.P(r.chest, {-0.02f, 0.0f, 0}), 1) - Z(r.chest) + 0.004f};
+        const Vec3 hip{-0.14f, -0.25f, S.outerZ(S.P(r.chest, {-0.14f, -0.25f, 0}), 1) - Z(r.chest) + 0.004f};
+        const Vec3 path[] = {low, high, shoulder, chestFront, hip};
+        for (size_t i = 1; i < std::size(path); ++i)
+            S.add(straps, S.cone(r.chest, path[i - 1], r.chest, path[i], 0.012f, 0.012f, 0.004f)).rigid(r.chest).nearOnly();
+    }
     void combFrom(size_t firstLayer, Vec3 origin, Vec3 toward, Vec3 seam) {
         HairFlow flow;
         flow.on = true;
@@ -1443,6 +1527,70 @@ struct Outfit {
         }
         S.add(rim, S.cone(hd, {-0.018f, 0.19f, 0.112f}, hd, {0.018f, 0.19f, 0.112f}, 0.004f, 0.004f)).rigid(hd);
     }
+    float gunnerCrownRadius(float y) const {
+        if (y <= GUNNER_CROWN_SHOULDER) {
+            const float t = (y - GUNNER_CROWN_BASE) / (GUNNER_CROWN_SHOULDER - GUNNER_CROWN_BASE);
+            return GUNNER_CROWN_BASE_RADIUS + (GUNNER_CROWN_SHOULDER_RADIUS - GUNNER_CROWN_BASE_RADIUS) * t;
+        }
+        const float d = std::min(1.0f, (y - GUNNER_CROWN_SHOULDER) / GUNNER_CROWN_DOME_HEIGHT);
+        return GUNNER_CROWN_SHOULDER_RADIUS * std::sqrt(1.0f - d * d);
+    }
+    Vec3 gunnerCrownAxis(float y) const {
+        const float t = (y - GUNNER_CROWN_BASE) / (GUNNER_CROWN_TOP - GUNNER_CROWN_BASE);
+        return {0, y, -0.01f - GUNNER_CROWN_BACK_LEAN * t};
+    }
+    Vec3 gunnerCrownPoint(float y, float angle, float out) const {
+        return gunnerCrownAxis(y) + Vec3{std::sin(angle), 0, std::cos(angle)} * (gunnerCrownRadius(y) + out);
+    }
+    void gunnerHat(int slot) {
+        const int hd = r.head;
+        const int l = S.layer(slot, 0.004f);
+        S.add(l, S.cone(hd, gunnerCrownAxis(GUNNER_CROWN_BASE), hd, gunnerCrownAxis(GUNNER_CROWN_SHOULDER), GUNNER_CROWN_BASE_RADIUS,
+                        GUNNER_CROWN_SHOULDER_RADIUS, 0.0f)).rigid(hd);
+        S.add(l, S.ell(hd, gunnerCrownAxis(GUNNER_CROWN_SHOULDER), {GUNNER_CROWN_SHOULDER_RADIUS, GUNNER_CROWN_DOME_HEIGHT, GUNNER_CROWN_SHOULDER_RADIUS * 1.06f},
+                       0.012f)).rigid(hd);
+        S.add(l, S.cone(hd, gunnerCrownAxis(GUNNER_CROWN_TOP - 0.012f), hd, gunnerCrownAxis(GUNNER_CROWN_TOP + 0.03f), 0.011f, 0.002f, 0.004f)).rigid(hd);
+        S.add(l, S.cut(hd, {0, GUNNER_CROWN_BASE, 0}, {0, -1, 0}, 0.002f));
+        S.add(l, S.ell(hd, {0, GUNNER_BRIM_Y, -0.006f}, {GUNNER_BRIM_HALF_WIDTH, 0.008f, GUNNER_BRIM_HALF_DEPTH}, 0.01f, {-0.08f, 0, 0})).rigid(hd);
+        const float ridgeLow = GUNNER_BAND_TOP + 0.005f, ridgeHigh = GUNNER_CROWN_SHOULDER + 0.025f;
+        S.add(l, S.cone(hd, gunnerCrownPoint(ridgeLow, 0, 0), hd, gunnerCrownPoint(ridgeHigh, 0, 0), 0.006f, 0.004f, 0.006f)).rigid(hd);
+        for (float sx : {1.0f, -1.0f}) {
+            const float y = GUNNER_CROWN_SHOULDER - 0.01f;
+            const Vec3 root = gunnerCrownPoint(y, sx * 1.25f, -0.004f);
+            S.add(l, S.cone(hd, root, hd, root + Vec3{sx * 0.03f, 0.05f, -0.004f}, 0.011f, 0.002f, 0.004f)).rigid(hd);
+        }
+        const int band = S.layer(LEATHER, 0.003f);
+        S.add(band, S.cone(hd, gunnerCrownAxis(GUNNER_CROWN_BASE), hd, gunnerCrownAxis(GUNNER_CROWN_SHOULDER), GUNNER_CROWN_BASE_RADIUS + 0.004f,
+                           GUNNER_CROWN_SHOULDER_RADIUS + 0.004f, 0.0f)).shell(0.0028f).rigid(hd);
+        S.add(band, S.cut(hd, {0, GUNNER_BAND_TOP, 0}, {0, 1, 0}, 0.001f));
+        S.add(band, S.cut(hd, {0, GUNNER_BAND_BOTTOM, 0}, {0, -1, 0}, 0.001f));
+        const int trim = S.layer(TRIM, 0.0025f);
+        S.layers[I(trim)].hard = true;
+        const float bandMid = (GUNNER_BAND_TOP + GUNNER_BAND_BOTTOM) * 0.5f;
+        for (int k = 1; k < GUNNER_BAND_RIVETS; ++k) {
+            const float angle = 2.0f * PI * float(k) / float(GUNNER_BAND_RIVETS);
+            S.add(trim, S.ell(hd, gunnerCrownPoint(bandMid, angle, 0.006f), V(0.0045f))).rigid(hd);
+        }
+        const Vec3 boss = gunnerCrownPoint(bandMid, 0, 0.004f);
+        S.add(trim, S.cyl(hd, boss, boss + Vec3{0, 0.002f, 0.008f}, GUNNER_BOSS_RADIUS, 0.002f)).rigid(hd);
+        S.add(trim, S.cyl(hd, boss + Vec3{0, 0.001f, 0.006f}, boss + Vec3{0, 0.002f, 0.012f}, GUNNER_BOSS_RADIUS * 0.6f, 0.0015f)).sub();
+        const int gem = S.layer(METAL, 0.002f);
+        S.add(gem, S.ell(hd, boss + Vec3{0, 0.0015f, 0.009f}, {0.009f, 0.009f, 0.006f})).rigid(hd);
+    }
+    void faceMask(int slot) {
+        const int hd = r.head;
+        const int l = S.layer(slot, 0.003f);
+        S.wrap(l, bit(R_HEAD), FACE_MASK_OFFSET);
+        S.add(l, S.cone(hd, {0, 0.0f, 0.05f}, r.neck, {0, 0.02f, 0.04f}, 0.07f, 0.06f + off, 0.02f));
+        S.add(l, S.cut(hd, {0, FACE_MASK_TOP, 0}, {0, 1, -0.2f}, 0.003f));
+        S.add(l, S.cut(hd, {0, 0, FACE_MASK_BACK}, {0, 0, -1}, 0.004f));
+        S.add(l, S.cut(r.neck, {0, -0.02f, 0}, {0, -1, 0}, 0.004f));
+        const int strap = S.layer(slot, 0.003f);
+        S.add(strap, S.ell(hd, {0, 0.06f, -0.016f}, {0.081f, 0.03f, 0.103f})).shell(0.0022f).rigid(hd);
+        S.add(strap, S.cut(hd, {0, 0, FACE_MASK_BACK + 0.01f}, {0, 0, 1}, 0.001f));
+        S.add(strap, S.cut(hd, {0, 0.07f, 0}, {0, 1, 0}, 0.001f));
+        S.add(strap, S.cut(hd, {0, 0.055f, 0}, {0, -1, 0}, 0.001f));
+    }
     /** Armband round the left upper arm over a sleeve of offset `over`, with a red cross on the outside. */
     void armband(int slot, int crossSlot, float over) {
         const int ua = r.upperArm[0];
@@ -1576,7 +1724,7 @@ void dressOutfit(Sculptor& S) {
         for (size_t i = hairFrom; i < S.layers.size(); ++i) S.add(int(i), S.cut(r.head, {0, rim, 0}, {0, 1, -0.25f}, 0.004f));
     o.combFrom(hairFrom, hairFlowOrigin(a.hair()), HEAD_CENTRE, {0, 0, 1});
     const size_t beardFrom = S.layers.size();
-    if (S.human()) o.facialHair(HAIR, a.facialHair());
+    if (S.human() && !wearsFaceMask(equippedItem(a, EQ_HEAD))) o.facialHair(HAIR, a.facialHair());
     o.combFrom(beardFrom, BEARD_FLOW_ORIGIN, BEARD_FLOW_TOWARD, {0, 1, 0});
 
     // ---- equipment, inside -> out (see LAYER_GAP); each item's layers are tagged with its slot
@@ -1610,7 +1758,9 @@ void dressOutfit(Sculptor& S) {
         case Legwear::Breeches: o.trousers(hm, hoseHips = hoseShin = 0.012f, -0.13f, 0.012f); break;
         case Legwear::Skirt: o.skirt(hm, hoseHips = 0.012f, -0.5f, 0.08f); break;
         case Legwear::Leggings:
-            if (!longGarment) o.trousers(hm, hoseHips = hoseShin = std::max(0.0055f, minHose), -1, 0, true);
+            if (longGarment) break;
+            o.trousers(hm, hoseHips = hoseShin = std::max(0.0055f, minHose), -1, 0, true);
+            if (hose.variant & LV_GARTERS) o.bareUpperThighs(from);
             break;
         case Legwear::Greaves:
             o.trousers(hm, hoseHips = hoseShin = std::max(0.009f, minHose), -1, 0, true);
@@ -1624,7 +1774,8 @@ void dressOutfit(Sculptor& S) {
     }
     if (hose.id && (hose.variant & LV_KNEES)) kneeCops(S, METAL, TRIM, hoseShin, !(hose.variant & LV_SHINS));  // gear boss: trousers
     if (hose.id && (hose.variant & LV_SHINS)) shinLames(S, METAL, TRIM, LEATHER, hoseShin);
-    if (hose.id && (hose.variant & LV_THIGHS)) thighRig(S, LEATHER, TRIM, LEATHER, hoseShin, 3);  // straps, pouches
+    if (hose.id && (hose.variant & LV_THIGHS)) thighRig(S, LEATHER, TRIM, LEATHER, hoseShin, 3);
+    if (hose.id && (hose.variant & LV_GARTERS)) thighGuards(S, METAL, TRIM, LEATHER, hoseShin);
     // the top encloses the trousers above the knee: every added shape in its order and blend radius (so the smooth
     // bulge of a baggy seat is reproduced exactly), offset outwards by the top's distance to the trousers
     const uint32_t upper = S.boneMask(bit(R_HIPS) | bit(R_THIGH), -1);
@@ -1804,10 +1955,13 @@ void dressOutfit(Sculptor& S) {
                 break;
             }
             const int j = o.tunic(tm, 0.012f, -0.17f, 0.03f, false);
-            const int cl = o.collar(tm, 0.0f, 0.014f);
+            const bool gorget = top.variant & TV_CROSS_HARNESS;
+            const int cl = o.collar(tm, gorget ? GORGET_COLLAR_HEIGHT : 0.0f, gorget ? GORGET_COLLAR_INFLATE : 0.014f);
             o.sleeves(tm, sleeve = 0.012f, -0.22f);
-            if (S.ph.fem > 0.5f) o.vNeck(j, cl, 0.07f, 0.075f);  // a modest V down to the top of the cuirass
-            o.buttons(TRIM, j, 5, S.ph.fem > 0.5f ? 0.05f : 0.12f, -0.18f, 0.03f);
+            const bool plunge = top.variant & TV_PLUNGE;
+            if (plunge) o.vNeck(j, cl, PLUNGE_NECKLINE_BOTTOM, PLUNGE_NECKLINE_WIDTH);
+            else if (S.ph.fem > 0.5f) o.vNeck(j, cl, 0.07f, 0.075f);
+            o.buttons(TRIM, j, plunge ? 3 : 5, plunge ? PLUNGE_NECKLINE_BOTTOM - 0.03f : S.ph.fem > 0.5f ? 0.05f : 0.12f, -0.18f, 0.03f);
             o.belt(LEATHER, 0.0f, 0.02f, 0.03f, TRIM, j, true);
             if (top.variant & TV_SASH) o.sash(CLOTH2, j);
             outer = 0.02f;
@@ -1877,7 +2031,7 @@ void dressOutfit(Sculptor& S) {
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
-    if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat, top.variant & TV_CUIRASS ? 0.008f : 0.0f);
+    if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
     if (o.heavy) {  // Bollwerk: four big riveted lames under the faulds, brass-edged
         TassetSpec ts;
@@ -1919,11 +2073,12 @@ void dressOutfit(Sculptor& S) {
                 if (asym) lightPauldron(S, 1, shoulders.material, TRIM, (1.12f + outer) * S.ph.shoulders, 3);
                 break;
             }
-            const bool rounded = shoulders.variant & SV_ROUNDED;
+            const PauldronStyle style = pauldronStyle(shoulders.variant);
+            const bool rounded = style == PauldronStyle::Rounded;
             const float size = ((rounded ? ROUNDED_PAULDRON : 1.08f) + outer) * S.ph.shoulders;
-            const int lames = rounded ? ROUNDED_PAULDRON_LAMES : 3;
-            lightPauldron(S, 0, shoulders.material, TRIM, size, asym ? 4 : lames, rounded);
-            if (!asym) lightPauldron(S, 1, shoulders.material, TRIM, size, lames, rounded);
+            const int lames = rounded ? ROUNDED_PAULDRON_LAMES : style == PauldronStyle::Crested ? CRESTED_PAULDRON_LAMES : 3;
+            lightPauldron(S, 0, shoulders.material, TRIM, size, asym ? 4 : lames, style);
+            if (!asym) lightPauldron(S, 1, shoulders.material, TRIM, size, lames, style);
             break;
         }
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
@@ -1935,6 +2090,7 @@ void dressOutfit(Sculptor& S) {
     switch (pack.id ? Back(pack.piece) : Back::None) {
         case Back::Boiler: o.boilerPack(pack.material, TRIM, a.weapon() == Weapon::Rifle); break;
         case Back::Satchel: o.satchel(pack.material, TRIM); break;
+        case Back::Quiver: o.quiver(pack.material, TRIM); break;
         default: break;
     }
     tag(EQ_BACKPACK);
@@ -1951,6 +2107,10 @@ void dressOutfit(Sculptor& S) {
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
         case Headwear::DomeHelm: greatHelm(S, km, TRIM); break;  // Bollwerk: the great helm of the concept art
         case Headwear::WideHat: o.wideHat(km); break;
+        case Headwear::GunnerHat:
+            o.gunnerHat(km);
+            if (head.variant & HV_FACE_MASK) o.faceMask(CLOTH2);
+            break;
         default: break;
     }
     tag(EQ_HEAD);

@@ -97,6 +97,17 @@ und Beine 1.0; Gunslinger Gewicht 0.12, Huefte 0.65, Brust 1.0, Beine 0.55. IoU 
 (43 Grad, alte Regler) und nachher: Mann 0.58/0.60/0.66/0.73 -> 0.73/0.60/0.73/0.74, Frau 0.55/0.58/0.48/0.67 ->
 0.71/0.58/0.59/0.69. Die Seitenansichten begrenzt die Haltung im Blatt (leicht vorgebeugt), nicht der Koerper.
 
+Die Ruestungsplaetze des Blatts sind eigene Gegenstaende (tauschbar, Mann und Frau aus denselben Bausteinen):
+Kopf `IT_GUNNER_HAT` / `IT_MASKED_GUNNER_HAT` (Glockenkrone mit Spitze, Grat, Hoernern, Nietenband und Schmuckstein;
+`HV_FACE_MASK` setzt die Gesichtsmaske, die den Bart verdeckt), Schultern `IT_CRESTED_PAULDRONS` (`SV_CRESTED`:
+Lamellen mit spitzem Unterrand und Kamm), Koerper `IT_GUNNER_JACKET` und `IT_GUNNER_BODICE` (Kreuzgurt, Tassetten,
+hoher Kragen; `TV_PLUNGE` = tiefer Ausschnitt), Beine `IT_PLATED_TROUSERS` und `IT_GARTER_GREAVES` (`LV_GARTERS`:
+Oberschenkel frei, Schenkelplatten an Strumpfbaendern), Schuhe `IT_GUNNER_BOOTS`, Ruecken `IT_QUIVER` (SDF-Lagen,
+damit das Gewehr aussen darueber haengt). Metall ist geschwaerzte Bronze (Palette 6), Kanten Kupfer. Gegen die alte
+Klassen-Drehansicht (Staubmantel) sinkt die IoU erwartungsgemaess: Mann 0.71/0.74/0.76/0.76 -> 0.60/0.60/0.64/0.60,
+Frau 0.61/0.64/0.57/0.67 -> 0.57/0.61/0.50/0.63; die Ziele `schuetze_m`/`schuetze_w` zeigen den Mantel, nicht das
+neue Blatt.
+
 Das Figurenlicht fuer die Spielwelt (Punkt 2) wird in der Stadt gemessen, nicht im Studio: das Studio bleibt
 neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
 

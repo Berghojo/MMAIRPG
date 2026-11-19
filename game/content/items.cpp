@@ -91,6 +91,15 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_PLATED_THIGH_BOOTS, EQ_SHOES, "PANZER-OVERKNEES", P(Footwear::HighBoots), FV_BUCKLES | FV_SHIN | FV_TOECAP | FV_KNEE, LEATHER, -1, {.armor = 5, .moveSpeed = 1.0f}, H | R, ANY_CLASS},
     {IT_ARMOURED_DUSTER,  EQ_TOP, "BESCHLAGENER STAUBMANTEL", P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_CROSS_HARNESS | TV_POCKETS | TV_STUDS | TV_BACK_VENT | TV_TABARD, CLOTH, -1, {.armor = 8, .crit = 0.02f}, ALL, ANY_CLASS},
     {IT_ROUNDED_PAULDRONS, EQ_SHOULDERS, "GERUNDETE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ROUNDED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
+    {IT_GUNNER_HAT,        EQ_HEAD,      "SCHUETZENHUT",           P(Headwear::GunnerHat), 0, LEATHER, -1, {.armor = 2, .crit = 0.03f}, H | R, ANY_CLASS},
+    {IT_MASKED_GUNNER_HAT, EQ_HEAD,      "SCHUETZENHUT MIT MASKE", P(Headwear::GunnerHat), HV_FACE_MASK, LEATHER, -1, {.armor = 2, .crit = 0.04f}, H | R, ANY_CLASS},
+    {IT_CRESTED_PAULDRONS, EQ_SHOULDERS, "KAMMSCHULTERPLATTEN",    P(Shoulders::Pauldrons), SV_CRESTED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
+    {IT_GUNNER_JACKET,     EQ_TOP,       "SCHUETZENWAMS",          P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, ALL, ANY_CLASS},
+    {IT_GUNNER_BODICE,     EQ_TOP,       "SCHUETZENMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS | TV_PLUNGE, LEATHER, -1, {.armor = 7, .crit = 0.03f}, H | R, ANY_CLASS},
+    {IT_PLATED_TROUSERS,   EQ_TROUSERS,  "BESCHLAGENE LEDERHOSE",  P(Legwear::Trousers), LV_LEATHER | LV_KNEES | LV_SHINS | LV_THIGHS, LEATHER, -1, {.armor = 4, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
+    {IT_GARTER_GREAVES,    EQ_TROUSERS,  "STRUMPFBANDPANZER",      P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_SHINS | LV_GARTERS, LEATHER, -1, {.armor = 3, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
+    {IT_GUNNER_BOOTS,      EQ_SHOES,     "SCHUETZENSTIEFEL",       P(Footwear::Boots), FV_BUCKLES | FV_SHIN | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
+    {IT_QUIVER,            EQ_BACKPACK,  "KOECHER",                P(Back::Quiver), 0, LEATHER, -1, {.maxStamina = 5, .crit = 0.02f}, ALL, ANY_CLASS},
 };
 // clang-format on
 

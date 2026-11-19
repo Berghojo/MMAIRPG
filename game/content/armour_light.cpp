@@ -99,18 +99,46 @@ hs::Soup spike(Vec3 base, Vec3 dir, float radius, float length) {
 
 constexpr int PAULDRON_SEGMENTS = 14;
 
-void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames, bool rounded) {
+namespace {
+constexpr float CRESTED_LAME_POINT = 0.22f;
+constexpr float CREST_THETA = 0.42f, CREST_SPAN = 1.25f, CREST_HEIGHT = 0.05f, CREST_THICKNESS = 0.006f;
+constexpr int CREST_SEGMENTS = 10;
+
+float crestRise(float u) { return std::sin(PI * u) * (1.25f - 0.5f * u); }
+
+void crest(const Dome& d, float size, hs::Soup& plate, hs::Soup& trim) {
+    auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+        Vec3 base, normal;
+        d.at(CREST_THETA, CREST_SPAN * (1.0f - 2.0f * u), base, normal);
+        p = base + d.y * (CREST_HEIGHT * size * crestRise(u) * v);
+        n = normalize(normal - d.y * dot(normal, d.y));
+    };
+    plate.append(hs::plate(f, CREST_SEGMENTS, 2, CREST_THICKNESS));
+    std::vector<Vec3> edge;
+    for (int k = 0; k <= CREST_SEGMENTS; ++k) {
+        Vec3 p, n;
+        f(float(k) / float(CREST_SEGMENTS), 1.0f, p, n);
+        edge.push_back(p + n * (CREST_THICKNESS * 0.5f) + d.y * 0.003f);
+    }
+    trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH * 0.7f, EDGE_BAR_HEIGHT, 0.0015f), edge, false, d.o));
+}
+}  // namespace
+
+void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames, PauldronStyle style) {
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
+    const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : 0.0f;
     hs::Soup plate, trim;
     for (int i = 0; i < lames; ++i) {
-        // shingles down the shoulder, each a little wider than the one above; open towards the neck
         Dome d{{sx * 0.02f, (0.03f - 0.046f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
                Vec3{0.108f + 0.009f * float(i), i == 0 ? 0.094f : 0.075f, 0.108f + 0.009f * float(i)} * size};
-        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.62f : 1.82f;  // each lame tucks under the one above
+        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.62f : 1.82f;
         const float span = i == 0 ? 1.85f : 1.7f;
-        auto f = [&](float u, float v, Vec3& p, Vec3& n) { d.at(th0 + (th1 - th0) * v, (u - 0.5f) * 2 * span, p, n); };
+        auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+            const float chevron = point * (1.0f - std::abs(2.0f * u - 1.0f));
+            d.at(th0 + (th1 + chevron - th0) * v, (u - 0.5f) * 2 * span, p, n);
+        };
         plate.append(hs::plate(f, PAULDRON_SEGMENTS, i == 0 ? 5 : 3, 0.006f));
         std::vector<Vec3> rim;
         for (int k = 0; k <= 7; ++k) {
@@ -133,11 +161,12 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
         ridge.push_back(p + n * 0.007f);
     }
     trim.append(hs::sweep(hs::roundRect(0.009f, 0.008f, 0.0f), ridge, false, {0, 1, 0}));
-    if (!rounded) {
+    if (style == PauldronStyle::Spiked) {
         Vec3 p, n;
         d.at(0.45f, -0.3f, p, n);
         plate.append(spike(p + n * 0.004f, normalize(n + Vec3{0, 0.7f, -0.45f}), SPIKE_RADIUS * size, SPIKE_LENGTH * size));
     }
+    if (style == PauldronStyle::Crested) crest(d, size, plate, trim);
     hs::Soup bp, bt;
     bp.append(plate, S.B[size_t(ua)]);
     bt.append(trim, S.B[size_t(ua)]);

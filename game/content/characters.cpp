@@ -518,6 +518,7 @@ const char* archetypeName(Archetype a) {
 
 namespace {
 constexpr int GLOW_STEAM_BLUE = 3;
+constexpr int BLACKENED_BRONZE = 6;
 constexpr int DARK_STEEL = 1;      // blue-grey steel that still catches light (palette 0 is near black once metallic)
 constexpr int SADDLE_LEATHER = 2;
 constexpr int OXBLOOD_COAT = 16;
@@ -540,8 +541,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.33f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::FullBeard));
-            wear({IT_WIDE_HAT, IT_ARMOURED_DUSTER, IT_ROUNDED_PAULDRONS, IT_LEATHER_TROUSERS, IT_SPLINT_BOOTS, IT_RIFLE});
-            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
+            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 2),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
@@ -551,8 +552,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_CHEST, 1.0f), sl(SL_LEGS, 0.55f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Ponytail));
-            wear({IT_WIDE_HAT, IT_SHORT_DUSTER, IT_PAULDRONS, IT_PLATED_THIGH_BOOTS, IT_BOILER, IT_RIFLE});
-            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
+            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 2),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Vanguard:  // Bollwerk: massive plate with a horn, layered pauldrons, domed helm, tower shield, curved sabre
