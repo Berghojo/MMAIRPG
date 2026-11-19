@@ -58,6 +58,7 @@ struct GameOptions {
     bool showcaseHidden = false;
     float fixedExposure = 0.0f;
     bool studio = false;
+    bool turnaroundPose = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)
@@ -176,6 +177,8 @@ private:
     /** Appearance of an archetype; the showcase's Default figure takes GameOptions::showcaseLook. */
     Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
+    static bool isShowcaseFigure(const Actor& a);
+    bool inTurnaroundPose(const Actor& a) const { return opts_.turnaroundPose && isShowcaseFigure(a); }
     void addShowcase();
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();

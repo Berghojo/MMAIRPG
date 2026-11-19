@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Renders every view of docs/concept/targets.json in the neutral studio (--studio), with and without the figure,
-# and compares it with the concept art.
+# Renders every view of docs/concept/targets.json in the neutral studio (--studio, --turnaround) plus one empty
+# studio frame (the background is the same for every camera) and compares the figures with the concept art.
 #   tools/concept_compare.sh [outdir]      default: build/concept
 # Writes <outdir>/renders/*.png, <outdir>/sheet.png, metrics.json and summary.txt (docs/concept/PIPELINE.md, phase 0).
 # MM_CONCEPT_BUILD=<dir> uses an existing client build instead of building build/.
@@ -31,23 +31,26 @@ mapfile -t SHOTS < <(python3 -I - "$TARGETS" <<'PY'
 import json, sys
 spec = json.load(open(sys.argv[1]))
 r = spec["render"]
-common = f"--seed {r['seed']} --size {r['size']} --teleport {r['teleport']} --studio"
+common = f"--seed {r['seed']} --size {r['size']} --teleport {r['teleport']} --studio --turnaround"
 for t in spec["targets"]:
     for v in t["views"]:
         print(f"{t['name']}_{v['view']}|{common} --showcase {t['showcase']} --camera {v['yaw']},{r['pitch']},{r['distance']}")
 PY
 )
 
+render() {
+  local name="$1"; shift
+  "${RUN[@]}" "$@" --frames 6 --no-hud --no-audio --quality high --bots 0 --figuren-lod 2,1 \
+    --screenshot "$OUT/renders/$name.png" >"$OUT/renders/$name.log" 2>&1 \
+    || { echo "render failed: $name (see $OUT/renders/$name.log)"; exit 1; }
+}
+
+read -r -a first <<<"${SHOTS[0]#*|}"
+render leer "${first[@]}" --ohne-figur
 for shot in "${SHOTS[@]}"; do
   name="${shot%%|*}"
   read -r -a args <<<"${shot#*|}"
-  for variant in "" "_leer"; do
-    extra=()
-    [ "$variant" = "_leer" ] && extra=(--ohne-figur)
-    "${RUN[@]}" "${args[@]}" "${extra[@]}" --frames 6 --no-hud --no-audio --quality high --bots 0 --figuren-lod 2,1 \
-      --screenshot "$OUT/renders/$name$variant.png" >"$OUT/renders/$name$variant.log" 2>&1 \
-      || { echo "render failed: $name$variant (see $OUT/renders/$name$variant.log)"; exit 1; }
-  done
+  render "$name" "${args[@]}"
   echo "gerendert: $name"
 done
 

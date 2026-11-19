@@ -88,6 +88,7 @@ void usage() {
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
         "  --studio                  neutrales Fotostudio: einfarbiger Hintergrund, festes Licht von der Kamera aus, ohne Gelaende,\n"
         "                            Stadt, Wasser, Nebel und Effekte (Figurenvergleich, tools/concept_compare.sh)\n"
+        "  --turnaround              Showcase-Figuren in der Pose der Konzeptblaetter: Arme ausgestreckt, ohne Waffen\n"
         "  --no-hud");
 }
 
@@ -160,6 +161,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--ohne-figur") a.game.showcaseHidden = true;
         else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
         else if (k == "--studio") a.game.studio = true;
+        else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--style") {  // CONCEPT
             const std::string v = val();
             if (v != "standard" && v != "konzept" && v != "concept") {

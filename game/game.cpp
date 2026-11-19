@@ -36,6 +36,7 @@ constexpr float STUDIO_EXPOSURE = 8.0f;
 constexpr float STUDIO_KEY_FRONT = 0.7f;
 constexpr float STUDIO_KEY_SIDE = 0.5f;
 constexpr float STUDIO_KEY_HEIGHT = 0.8f;
+constexpr float TURNAROUND_ARM_ANGLE = 0.75f;
 
 // ---- MENU: the controls table (game/ui/controls.*) uses GLFW's key codes without including GLFW
 static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
@@ -388,8 +389,10 @@ Appearance Game::appearanceOf(Archetype a) const {
     return archetypeAppearance(a);
 }
 
+bool Game::isShowcaseFigure(const Actor& a) { return a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count); }
+
 Archetype Game::archetypeOf(const Actor& a) {
-    if (a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count)) return Archetype(SHOWCASE_ID - a.id);  // showcase lineup
+    if (isShowcaseFigure(a)) return Archetype(SHOWCASE_ID - a.id);
     if (a.faction == Faction::Player && a.slot >= 0) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
     if (a.kind == EnemyKind::Boss) return Archetype::Boss;
     if (a.kind == EnemyKind::Brute) return Archetype::Brute;
@@ -1177,6 +1180,10 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
     anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
+    if (inTurnaroundPose(a)) {
+        static const Pose turnaround = characterTurnaroundPose(TURNAROUND_ARM_ANGLE);
+        pose = turnaround;
+    }
     std::vector<Mat4>& world = boneScratch_;
     const Model& model = models_[size_t(archetypeOf(a))];
     computeWorld(model.skel, pose, root, world);
@@ -1249,7 +1256,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             }
         }
         d.detailLayer = -1;  // no body UVs
-        if (d.mesh.indexCount == 0) continue;
+        const bool weapon = p.stowBone >= 0 || p.hand != 0;
+        if (d.mesh.indexCount == 0 || (weapon && inTurnaroundPose(a))) continue;
         d.shadowMesh = p.mesh[size_t(shadowLod)];
         d.castsShadow = d.shadowMesh.indexCount > 0 && (p.motion == 0 || lod == 0);
         charStats_.triangles += d.mesh.indexCount / 3;

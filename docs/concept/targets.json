@@ -2,16 +2,52 @@
  "render": {"size": "800x1200", "distance": 3.4, "pitch": 2, "seed": 1337, "teleport": "282,200"},
  "targets": [
   {"name": "schuetze_m", "showcase": 0, "views": [
-   {"view": "front", "yaw": 0, "concept": "classes_turnaround.png", "box": [8, 120, 214, 710]},
-   {"view": "seite", "yaw": 90, "concept": "classes_turnaround.png", "box": [198, 125, 304, 705]},
-   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround.png", "box": [300, 125, 454, 705]}
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [147, 220, 322, 415]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [392, 220, 476, 415]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [505, 220, 666, 415]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [684, 220, 762, 415]}
   ]},
   {"name": "schuetze_w", "showcase": 4, "views": [
-   {"view": "front", "yaw": 0, "concept": "classes_lineup_ingame.png", "box": [210, 290, 420, 745],
-    "polygon": [[307, 304], [350, 337], [335, 357], [350, 367], [360, 390], [360, 425], [365, 470], [375, 510],
-                [380, 630], [392, 690], [400, 732], [357, 732], [345, 680], [330, 640], [318, 680], [303, 732], [275, 732], [227, 720],
-                [222, 675], [230, 610], [250, 540], [265, 495], [247, 470], [237, 425], [240, 380], [248, 368], [262, 355], [280, 347],
-                [268, 337]]}
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [818, 220, 987, 415]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [1033, 220, 1114, 415]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [1148, 220, 1314, 415]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [1352, 220, 1434, 415]}
+  ]},
+  {"name": "bollwerk_m", "showcase": 1, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [151, 420, 320, 613]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [390, 420, 479, 613]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [510, 420, 665, 613]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [683, 420, 767, 613]}
+  ]},
+  {"name": "bollwerk_w", "showcase": 5, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [817, 420, 989, 613]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [1032, 420, 1120, 613]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [1148, 420, 1316, 613]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [1351, 420, 1435, 613]}
+  ]},
+  {"name": "feldscher_m", "showcase": 6, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [149, 618, 324, 809]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [396, 618, 476, 809]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [506, 618, 670, 809]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [687, 618, 764, 809]}
+  ]},
+  {"name": "feldscher_w", "showcase": 2, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [819, 618, 987, 809]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [1034, 618, 1120, 809]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [1150, 618, 1316, 809]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [1352, 618, 1434, 809]}
+  ]},
+  {"name": "klinge_m", "showcase": 7, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [149, 814, 321, 1013]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [393, 814, 475, 1013]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [505, 814, 671, 1013]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [688, 814, 764, 1013]}
+  ]},
+  {"name": "klinge_w", "showcase": 3, "views": [
+   {"view": "front", "yaw": 0, "concept": "classes_turnaround_all.png", "box": [821, 814, 988, 1013]},
+   {"view": "seite_l", "yaw": 90, "concept": "classes_turnaround_all.png", "box": [1034, 814, 1116, 1013]},
+   {"view": "ruecken", "yaw": 180, "concept": "classes_turnaround_all.png", "box": [1152, 814, 1317, 1013]},
+   {"view": "seite_r", "yaw": 270, "concept": "classes_turnaround_all.png", "box": [1355, 814, 1434, 1013]}
   ]}
  ]
 }

@@ -765,6 +765,14 @@ Pose characterBindRotations() {
     return p;
 }
 
+Pose characterTurnaroundPose(float upperArmAngle) {
+    const HumanoidRig& r = humanoidRig();
+    Pose p = characterBindRotations();
+    p.rotation[size_t(r.upperArm[0])] = Quat::axisAngle({0, 0, 1}, upperArmAngle);
+    p.rotation[size_t(r.upperArm[1])] = Quat::axisAngle({0, 0, 1}, -upperArmAngle);
+    return p;
+}
+
 const std::vector<Mat4>& characterBindPose() {
     static const std::vector<Mat4> bind = [] {
         std::vector<Mat4> world;

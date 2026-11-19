@@ -6,8 +6,8 @@
 
 `masks` cuts the concept figures out once (turnaround sheet: background model; busy backgrounds: the target's
 traced polygon) and writes docs/concept/masks/<target>_<view>.png plus masks_review.png for a visual check.
-`compare` reads the studio renders written by tools/concept_compare.sh (<target>_<view>.png and the empty studio
-<target>_<view>_leer.png), cuts the figure out by their difference, and writes per view:
+`compare` reads the studio renders written by tools/concept_compare.sh (<target>_<view>.png and one empty studio
+frame leer.png), cuts the figure out by their difference, and writes per view:
 silhouette IoU after normalising both figures to the same height, the width profile over the height
 (shoulder, waist, hip), colour (CIELAB mean, contrast, palette distance) and detail density
 (mean luminance gradient inside the figure). Output: metrics.json, summary.txt, sheet.png.
@@ -334,20 +334,23 @@ def compare(targets_path, render_dir, out_dir):
     root = os.path.dirname(os.path.abspath(targets_path))
     spec = json.load(open(targets_path))
     os.makedirs(out_dir, exist_ok=True)
+    plate_path = os.path.join(render_dir, "leer.png")
+    if not os.path.exists(plate_path):
+        print("fehlt: " + plate_path)
+        return
+    plate = load_rgb(plate_path)
     results, panels, lines = {}, [], []
     for target in spec["targets"]:
         for view in target["views"]:
             key = f"{target['name']}_{view['view']}"
             shot = os.path.join(render_dir, key + ".png")
-            plate = os.path.join(render_dir, key + "_leer.png")
-            missing = [p for p in (shot, plate) if not os.path.exists(p)]
-            if missing:
-                print("fehlt: " + ", ".join(missing))
+            if not os.path.exists(shot):
+                print("fehlt: " + shot)
                 continue
             concept_rgb = concept_crop(root, view)
             concept_mask = np.asarray(Image.open(concept_mask_path(root, target, view))) > 127
             game_rgb = load_rgb(shot)
-            game_mask = difference_mask(game_rgb, load_rgb(plate))
+            game_mask = difference_mask(game_rgb, plate)
             if view.get("mirror"):
                 game_rgb, game_mask = game_rgb[:, ::-1], game_mask[:, ::-1]
             metrics, parts = compare_view(concept_rgb, concept_mask, game_rgb, game_mask)

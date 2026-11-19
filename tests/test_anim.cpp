@@ -999,3 +999,20 @@ TEST("Tod: der Schlag wirft den Koerper weg, er schlaegt hart auf und bleibt lie
     CHECK(upBack.z < -0.7f);
     CHECK(upFront.z > 0.7f);
 }
+
+TEST("Turnaround-Pose hebt beide Arme symmetrisch, der Rest bleibt in der Bindepose") {
+    const auto& rig = game::humanoidRig();
+    std::vector<Mat4> bind, raised;
+    computeWorld(rig.skel, game::characterBindRotations(), Mat4{}, bind);
+    computeWorld(rig.skel, game::characterTurnaroundPose(0.75f), Mat4{}, raised);
+    for (int s = 0; s < 2; ++s) {
+        const Vec3 handBind = translation(bind[size_t(rig.hand[size_t(s)])]);
+        const Vec3 handRaised = translation(raised[size_t(rig.hand[size_t(s)])]);
+        CHECK(handRaised.y > handBind.y + 0.05f);
+        CHECK(std::abs(handRaised.x) > std::abs(handBind.x));
+    }
+    const Vec3 left = translation(raised[size_t(rig.hand[0])]), right = translation(raised[size_t(rig.hand[1])]);
+    CHECK_NEAR(left.x, -right.x, 1e-4f);
+    CHECK_NEAR(left.y, right.y, 1e-4f);
+    for (int f = 0; f < 2; ++f) CHECK_NEAR(length(translation(raised[size_t(rig.foot[size_t(f)])]) - translation(bind[size_t(rig.foot[size_t(f)])])), 0.0f, 1e-5f);
+}
