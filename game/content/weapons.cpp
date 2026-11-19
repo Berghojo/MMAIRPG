@@ -380,6 +380,7 @@ ModelParts lanternStaff() {
 /** Schuetze's steam rifle (concept art): shaped wooden stock, iron receiver with brass side plates, long barrel with
  * cooling rings and a muzzle brake, telescopic sight, pressure canister with gauge, glowing feed tubes. */
 ModelParts steamRifle() {
+    constexpr float BARREL_RADIUS = 0.015f;
     ModelParts m;
     // stock and fore-end (LEATHER slot = dark oiled wood/leather), profile in (u = Z, v = Y)
     const std::vector<Vec2> stock{{-0.36f, -0.115f}, {-0.3f, -0.12f}, {-0.12f, -0.085f}, {-0.07f, -0.1f}, {-0.035f, -0.1f}, {-0.02f, -0.045f},
@@ -401,8 +402,8 @@ ModelParts steamRifle() {
     }
     m[METAL].append(hs::sweep(hs::roundRect(0.008f, 0.003f, 0.001f), guard, false, {1, 0, 0}));
     // barrel, cooling rings, muzzle brake
-    m[METAL].append(hs::cylinder(0.011f, 0.15f, 0.9f, 12, 0.002f), T(0, -0.002f, 0) * yToZ());
-    for (int k = 0; k < 5; ++k) m[TRIM].append(hs::cylinder(0.0165f, -0.006f, 0.006f, 14, 0.002f), T(0, -0.002f, 0.38f + 0.09f * float(k)) * yToZ());
+    m[METAL].append(hs::cylinder(BARREL_RADIUS, 0.15f, 0.9f, 12, 0.002f), T(0, -0.002f, 0) * yToZ());
+    for (int k = 0; k < 5; ++k) m[TRIM].append(hs::cylinder(0.02f, -0.006f, 0.006f, 14, 0.002f), T(0, -0.002f, 0.38f + 0.09f * float(k)) * yToZ());
     m[TRIM].append(hs::lathe({{0, 0}, {0.011f, 0}, {0.017f, 0.006f}, {0.017f, 0.05f}, {0.014f, 0.056f}, {0.008f, 0.056f}, {0, 0.05f}}, 12),
                    T(0, -0.002f, 0.9f) * yToZ());
     for (float sx : {1.0f, -1.0f}) m[METAL].append(hs::box({sx * 0.017f, -0.002f, 0.93f}, {0.002f, 0.006f, 0.012f}, 0.0008f));  // brake ports
@@ -421,7 +422,11 @@ ModelParts steamRifle() {
         std::vector<Vec3> tube{{sx * 0.022f, -0.05f, 0.21f}, {sx * 0.026f, -0.03f, 0.23f}, {sx * 0.016f, -0.01f, 0.25f}, {sx * 0.012f, -0.002f, 0.28f}};
         m[GLOW].append(hs::sweep(hs::circle(0.0035f, 6), tube));
     }
-    energyChamber(m, 0, 0.03f, 0.24f, 0.62f, 0.016f);
+    energyChamber(m, 0, 0.034f, 0.24f, 0.74f, 0.02f);
+    // pressure tank under the barrel: dark iron, brass bands (the concept's heavy, two-storey rifle)
+    m[METAL].append(hs::cylinder(0.019f, 0.38f, 0.8f, 14, 0.005f), T(0, -0.04f, 0) * yToZ());
+    for (float z : {0.42f, 0.59f, 0.76f}) m[TRIM].append(hs::cylinder(0.022f, -0.008f, 0.008f, 14, 0.002f), T(0, -0.04f, z) * yToZ());
+    for (float z : {0.45f, 0.72f}) m[METAL].append(hs::box({0, -0.021f, z}, {0.007f, 0.01f, 0.008f}, 0.001f));  // saddles to the barrel
     for (float z : {0.36f, 0.5f}) m[METAL].append(hs::box({0, 0.015f, z}, {0.005f, 0.008f, 0.005f}, 0.001f));
     for (float sx : {1.0f, -1.0f}) steamCylinder(m, sx * 0.03f, -0.006f, 0.17f, 0.3f, 0.0105f, 0.03f);
     // steam drive: a bolt that kicks back with the shot, a gear on the receiver, steam out of the brake ports

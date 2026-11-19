@@ -84,6 +84,19 @@ hs::Soup buckle(Vec3 p, Vec3 n, Vec3 along, float w, float h) {
 
 }  // namespace
 
+namespace {
+/** Brass edging and rivets sized to read from the game camera (thinner ones vanish in the LOD budget). */
+constexpr float EDGE_BAR_WIDTH = 0.016f, EDGE_BAR_HEIGHT = 0.0095f, BIG_RIVET = 0.0068f;
+constexpr float SPIKE_RADIUS = 0.016f, SPIKE_LENGTH = 0.06f;
+/** A forged cone from `base` along `dir`: faceted, tapering to a blunt point. */
+hs::Soup spike(Vec3 base, Vec3 dir, float radius, float length) {
+    const Mat4 along = frameZ(base, dir, std::abs(dir.y) < 0.9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0}) * Mat4::rotate(mm::Quat::axisAngle({1, 0, 0}, PI / 2));
+    hs::Soup s;
+    s.append(hs::lathe({{0, -0.004f}, {radius, -0.004f}, {radius * 0.85f, length * 0.35f}, {radius * 0.12f, length}, {0, length}}, 6), along);
+    return s;
+}
+}  // namespace
+
 void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames) {
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
@@ -103,11 +116,11 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
             f(float(k) / 7.0f, 1.0f, p, n);
             rim.push_back(p + n * 0.004f);
         }
-        trim.append(hs::sweep(hs::roundRect(0.01f, 0.007f, 0.0f), rim, false, {0, 1, 0}));  // square bar along the edge
+        trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH, EDGE_BAR_HEIGHT, 0.0015f), rim, false, {0, 1, 0}));  // brass bar along the edge
         for (int k = 1; k < 7; k += (i == 0 ? 1 : 2)) {
             Vec3 p, n;
-            f(float(k) / 7.0f, 0.8f, p, n);
-            trim.append(hs::rivet(p + n * 0.0055f, n, 0.0048f));
+            f(float(k) / 7.0f, 0.78f, p, n);
+            trim.append(hs::rivet(p + n * 0.006f, n, BIG_RIVET));
         }
     }
     {  // a low ridge over the top lame, front to back
@@ -119,6 +132,9 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
             ridge.push_back(p + n * 0.007f);
         }
         trim.append(hs::sweep(hs::roundRect(0.009f, 0.008f, 0.0f), ridge, false, {0, 1, 0}));
+        Vec3 p, n;  // a forged spike on the crown of the plate, swept up and back (the concept's edgy shoulders)
+        d.at(0.45f, -0.3f, p, n);
+        plate.append(spike(p + n * 0.004f, normalize(n + Vec3{0, 0.7f, -0.45f}), SPIKE_RADIUS * size, SPIKE_LENGTH * size));
     }
     hs::Soup bp, bt;
     bp.append(plate, S.B[size_t(ua)]);
@@ -151,11 +167,11 @@ void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float infl
                 f(float(k) / 9.0f, 1.0f, p, n);
                 edge.push_back(p + n * 0.0035f);
             }
-            trim.append(hs::sweep(hs::roundRect(0.008f, 0.005f, 0.0f), edge, false, {0, 1, 0}));
+            trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH * 0.85f, EDGE_BAR_HEIGHT * 0.8f, 0.0012f), edge, false, {0, 1, 0}));
             for (float u : {0.25f, 0.75f}) {
                 Vec3 p, n;
                 f(u, 0.3f, p, n);
-                trim.append(hs::rivet(p + n * 0.005f, n, 0.0042f));
+                trim.append(hs::rivet(p + n * 0.005f, n, BIG_RIVET * 0.85f));
             }
         }
         // two leather straps round the inside of the arm, buckled on the outside
