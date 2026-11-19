@@ -785,7 +785,10 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     for (const game::Appearance* a : {&sch, &bw, &fs, &kl}) CHECK(a->species == game::Species::Human);
     CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
     CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
-    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::IT_BOILER && sch.item(game::EQ_HEAD) == game::IT_WIDE_HAT);
+    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == 0 && sch.item(game::EQ_HEAD) == game::IT_WIDE_HAT);
+    CHECK(sch.item(game::EQ_SHOULDERS) == game::IT_ROUNDED_PAULDRONS);
+    CHECK((game::equippedItem(sch, game::EQ_TOP).variant & (game::TV_BACK_VENT | game::TV_TABARD | game::TV_CROSS_HARNESS)) ==
+          (game::TV_BACK_VENT | game::TV_TABARD | game::TV_CROSS_HARNESS));
     CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);
     CHECK(game::equippedItem(bw, game::EQ_TOP).variant & game::TV_HORN);
     CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_SHORT_FIELD_COAT);
@@ -2170,6 +2173,31 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
         CHECK(onSkin.frac() < 0.005f);
         if (look.item(game::EQ_TROUSERS) != 0 && look.item(game::EQ_TOP) != game::IT_ROBE) CHECK(hoseUnder.all > 20);  // the briefs really are under the trousers
     }
+}
+
+TEST("Ausruestung: beschlagener Staubmantel - vorn und hinten offen, Gurte lassen keine Hilfslage zurueck") {
+    const game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    CHECK_EQ(look.item(game::EQ_TOP), int(game::IT_ARMOURED_DUSTER));
+    game::sculpt::Sculptor S(look);
+    game::sculpt::sculptCharacter(S);
+    CHECK(S.mh.has_value());
+    if (!S.mh) return;
+    const auto& vs = S.mh->body.vertices;
+    float lowest = 1e9f, highest = -1e9f;
+    for (const MeshVertex& v : vs) lowest = std::min(lowest, v.py), highest = std::max(highest, v.py);
+    const float shinLow = lowest + 0.15f * (highest - lowest), shinHigh = lowest + 0.28f * (highest - lowest);
+    Ratio frontCovered, backCovered;
+    for (const MeshVertex& v : vs) {
+        if (v.py < shinLow || v.py > shinHigh) continue;
+        const Vec3 p{v.px, v.py, v.pz}, n = vertexNormal(v);
+        const Vec3 outside = p + n * 0.02f;
+        if (n.z > 0.6f && std::abs(p.x) < 0.2f) frontCovered.add(slotField(S, game::EQ_TOP, outside) < 0);
+        if (n.z < -0.6f && std::abs(p.x) < 0.2f) backCovered.add(slotField(S, game::EQ_TOP, outside) < 0);
+    }
+    CHECK(frontCovered.all > 20);
+    CHECK(frontCovered.frac() < 0.3f);
+    CHECK(backCovered.all > 20);
+    CHECK(backCovered.frac() < 0.6f);
 }
 
 TEST("Ausruestung: Gegenstandstabelle - Ids stabil, Platz und Aussehen gueltig, findItem") {

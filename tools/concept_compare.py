@@ -14,6 +14,7 @@ silhouette IoU after normalising both figures to the same height, the width prof
 """
 import json
 import os
+import re
 import sys
 from collections import deque
 
@@ -330,7 +331,7 @@ def make_masks(targets_path):
     sheet.save(os.path.join(root, "masks", "masks_review.png"))
 
 
-def compare(targets_path, render_dir, out_dir):
+def compare(targets_path, render_dir, out_dir, only=""):
     root = os.path.dirname(os.path.abspath(targets_path))
     spec = json.load(open(targets_path))
     os.makedirs(out_dir, exist_ok=True)
@@ -341,6 +342,8 @@ def compare(targets_path, render_dir, out_dir):
     plate = load_rgb(plate_path)
     results, panels, lines = {}, [], []
     for target in spec["targets"]:
+        if not re.search(only, target["name"]):
+            continue
         for view in target["views"]:
             key = f"{target['name']}_{view['view']}"
             shot = os.path.join(render_dir, key + ".png")
@@ -376,7 +379,7 @@ def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "masks":
         make_masks(sys.argv[2])
     elif len(sys.argv) >= 5 and sys.argv[1] == "compare":
-        compare(sys.argv[2], sys.argv[3], sys.argv[4])
+        compare(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else "")
     else:
         print(__doc__)
         sys.exit(2)

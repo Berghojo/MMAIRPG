@@ -92,6 +92,7 @@ struct Shape {
     int bone = 0, bone2 = -1;
     float w2 = 0;
     bool isRigid = false;
+    bool inProxy = true;
     Region region = R_NONE;
     int side = -1;
     Vec3 lo, hi;
@@ -108,6 +109,7 @@ struct Shape {
     Shape& noisy(float amp, float freq, uint32_t s) { noiseAmp = amp; noiseFreq = freq; seed = s; return *this; }
     Shape& rigid(int b0, int b1 = -1, float w = 0) { isRigid = true; bone = b0; bone2 = b1; w2 = w; return *this; }
     Shape& smooth(float kk) { k = kk; return *this; }
+    Shape& nearOnly() { inProxy = false; return *this; }
 };
 
 /** One polygonised surface (several layers can share a material slot). */
@@ -301,7 +303,7 @@ void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int be
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
 
 /** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
-void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames);
+void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames, bool rounded = false);
 void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float inflate, int lames);
 /** Over sleeves that end at forearm-local y `end`, with Outfit::sleeves' `bell`. */
 void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell);

@@ -4,6 +4,7 @@
 #   tools/concept_compare.sh [outdir]      default: build/concept
 # Writes <outdir>/renders/*.png, <outdir>/sheet.png, metrics.json and summary.txt (docs/concept/PIPELINE.md, phase 0).
 # MM_CONCEPT_BUILD=<dir> uses an existing client build instead of building build/.
+# MM_CONCEPT_ONLY=<regex> renders and compares only the targets whose name matches (e.g. schuetze).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -27,12 +28,15 @@ if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
   RUN=(xvfb-run -a -s "-screen 0 1920x1080x24" "$BUILD/mmairpg")
 fi
 
-mapfile -t SHOTS < <(python3 -I - "$TARGETS" <<'PY'
-import json, sys
+ONLY="${MM_CONCEPT_ONLY:-}"
+mapfile -t SHOTS < <(python3 -I - "$TARGETS" "$ONLY" <<'PY'
+import json, re, sys
 spec = json.load(open(sys.argv[1]))
 r = spec["render"]
 common = f"--seed {r['seed']} --size {r['size']} --teleport {r['teleport']} --studio --turnaround"
 for t in spec["targets"]:
+    if not re.search(sys.argv[2], t["name"]):
+        continue
     for v in t["views"]:
         print(f"{t['name']}_{v['view']}|{common} --showcase {t['showcase']} --camera {v['yaw']},{r['pitch']},{r['distance']}")
 PY
@@ -54,5 +58,5 @@ for shot in "${SHOTS[@]}"; do
   echo "gerendert: $name"
 done
 
-python3 -I tools/concept_compare.py compare "$TARGETS" "$OUT/renders" "$OUT"
+python3 -I tools/concept_compare.py compare "$TARGETS" "$OUT/renders" "$OUT" "$ONLY"
 echo "Blatt: $OUT/sheet.png"

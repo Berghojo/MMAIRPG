@@ -349,7 +349,7 @@ void buildProxy(const Sculptor& S, const CharacterLod& near, CharacterLod& proxy
     if (lo.x > hi.x) return;
     std::vector<Layer> solid = S.layers;  // open coats and thin plates as solid volumes: a coarse cell cannot hold a shell
     for (Layer& L : solid) {
-        std::erase_if(L.shapes, [](const Shape& sh) { return sh.op == Shape::Hollow; });
+        std::erase_if(L.shapes, [](const Shape& sh) { return sh.op == Shape::Hollow || !sh.inProxy; });
         for (Shape& sh : L.shapes)
             if (sh.shellT > 0) sh.shellT = std::max(sh.shellT, PROXY_CELL);
     }
@@ -541,7 +541,8 @@ const char* archetypeName(Archetype a) {
 namespace {
 constexpr int GLOW_STEAM_BLUE = 3;
 constexpr int DARK_STEEL = 1;      // blue-grey steel that still catches light (palette 0 is near black once metallic)
-constexpr int SADDLE_LEATHER = 2;  // mid brown oiled leather of the concept art
+constexpr int SADDLE_LEATHER = 2;
+constexpr int OXBLOOD_COAT = 16;
 }  // namespace
 
 Appearance archetypeAppearance(Archetype a) {
@@ -558,11 +559,11 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
-            sl(SL_SHOULDERS, 0.96f), sl(SL_CHEST, 0.84f), sl(SL_ARMS, 0.75f), sl(SL_LEGS, 0.75f), sl(SL_NECK, 0.72f), sl(SL_HEAD, 0.33f);
+            sl(SL_SHOULDERS, 0.96f), sl(SL_CHEST, 0.84f), sl(SL_ARMS, 0.55f), sl(SL_LEGS, 0.75f), sl(SL_NECK, 0.72f), sl(SL_HEAD, 0.33f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::FullBeard));
-            wear({IT_WIDE_HAT, IT_ARMOURED_DUSTER, IT_PAULDRONS, IT_LEATHER_TROUSERS, IT_SPLINT_BOOTS, IT_BOILER, IT_RIFLE});
-            col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            wear({IT_WIDE_HAT, IT_ARMOURED_DUSTER, IT_ROUNDED_PAULDRONS, IT_LEATHER_TROUSERS, IT_SPLINT_BOOTS, IT_RIFLE});
+            col(C_SKIN, 3), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle

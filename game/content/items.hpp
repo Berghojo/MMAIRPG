@@ -42,6 +42,7 @@ enum ItemId : uint8_t {
     IT_ASYM_PAULDRONS,                                                       // Schultern
     IT_PLATED_THIGH_BOOTS,                                                   // Schuhe: armoured thigh boots over bare thighs
     IT_ARMOURED_DUSTER,                                                      // Oberteil: the Schuetze's studded duster
+    IT_ROUNDED_PAULDRONS,
     ITEM_COUNT
 };
 
@@ -55,14 +56,18 @@ enum TopVariant : uint32_t {
     TV_GLOVES = 1, TV_GAUNTLETS = 2, TV_SCARF = 4, TV_ARMBAND = 8, TV_SASH = 16, TV_HARNESS = 32, TV_MEDKIT = 64, TV_HORN = 128,
     TV_BRACERS = 256, TV_STRAPS = 512, TV_SHOULDER = 1024, TV_CUFFS = 2048,
     TV_TASSETS = 4096, TV_CUIRASS = 8192, TV_POCKETS = 16384, TV_CAPE = 32768,
-    TV_SHORT = 1u << 16, TV_BARE_MIDRIFF = 1u << 17, TV_SLEEVELESS = 1u << 18, TV_STUDS = 1u << 19
+    TV_SHORT = 1u << 16, TV_BARE_MIDRIFF = 1u << 17, TV_SLEEVELESS = 1u << 18, TV_STUDS = 1u << 19,
+    TV_BACK_VENT = 1u << 20, TV_TABARD = 1u << 21, TV_CROSS_HARNESS = 1u << 22
 };
+/** TV_BACK_VENT: a long coat open up the back to the belt (the trousers show between the tails); TV_TABARD: a cloth
+ * strip (CLOTH2) hanging from the belt at the front; TV_CROSS_HARNESS: two leather straps crossing over the chest
+ * and the back instead of the single bandolier. */
 /** TV_STUDS: brass studs round a long coat's hem (concept art). The women's class looks: TV_SHORT cuts a long coat at mid-thigh; TV_BARE_MIDRIFF trades the garment's front between
  * the belt and the bust for a cropped bustier (leather, or a plate bustier on plated tops); TV_SLEEVELESS leaves the
  * shoulders and upper arms bare (gloves, bracers and gauntlets stay). */
 constexpr uint32_t TV_REVEALING = TV_BARE_MIDRIFF | TV_SLEEVELESS;
 /** Schultern variant: one big plate on the left (shield / off-hand side), a small one on the right. */
-enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1 };
+enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1, SV_ROUNDED = 2 };
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
  * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
  * pouches (armour_hips.cpp). */

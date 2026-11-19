@@ -25,6 +25,18 @@ Vec3 V(float v) { return {v, v, v}; }
 /** Cloth thickness of an open long coat (tunic `hollow`): openings show the clothes and legs under it. */
 constexpr float COAT_SHELL = 0.016f;
 constexpr float DUSTER_BELT_HALF_WIDTH = 0.032f;
+constexpr float DUSTER_BELT_HEIGHT = 0.06f;
+constexpr float BACK_VENT_WIDTH = 0.24f;
+constexpr float BACK_VENT_BELOW_BELT = 0.05f;
+constexpr float TABARD_LENGTH = 0.42f;
+constexpr float TABARD_HALF_WIDTH = 0.055f;
+constexpr float TABARD_STANDOFF = 0.012f;
+constexpr float FRONT_OPENING = 0.22f;
+constexpr float ROUNDED_PAULDRON = 1.0f;
+constexpr int ROUNDED_PAULDRON_LAMES = 4;
+constexpr float WIDE_FRONT_OPENING = 0.3f;
+constexpr float HARNESS_STANDOFF = 0.006f;
+constexpr int HARNESS_KNOTS = 7;
 constexpr float BUCKLE_RELIEF = 0.012f;
 constexpr float BANDOLIER_RADIUS = 0.015f;
 /** Pelvis-local hem of a TV_SHORT coat at the front (mid-thigh; tails behind) and how far its skirt flares out. */
@@ -198,6 +210,21 @@ struct Outfit {
                         0.006f, width + 0.05f, 0.012f))
             .sub();
         for (size_t i = 1; i < v.size(); ++i) S.add(l, S.cone(v[i - 1].bone, v[i - 1].at, v[i].bone, v[i].at, v[i - 1].r, v[i].r, 0.006f)).sub();
+    }
+    void backVent(int l, float hem, float belt, float width) {
+        auto back = [&](Vec3 at) { return S.outerZ(S.P(r.pelvis, at), -1.0f) - Z(r.pelvis); };
+        const float y0 = belt - BACK_VENT_BELOW_BELT, y1 = hem - 0.1f;
+        S.add(l, S.cone(r.pelvis, {0, y0, back({0, y0, 0}) - 0.004f}, r.pelvis, {0, y1, back({0, hem + 0.02f, 0}) - 0.03f}, 0.006f, width, 0.012f))
+            .sub()
+            .nearOnly();
+    }
+    void tabard(int slot, float belt) {
+        const float top = belt - 0.02f, bottom = top - TABARD_LENGTH, mid = (top + bottom) * 0.5f;
+        const float z = S.outerZ(S.P(r.pelvis, {0, mid, 0}), 1.0f) - Z(r.pelvis) + TABARD_STANDOFF;
+        const int k = S.layer(slot, 0.004f);
+        S.add(k, S.box(r.pelvis, {0, mid, z}, {TABARD_HALF_WIDTH, TABARD_LENGTH * 0.5f, 0.004f}, 0.002f, 0.006f, {0.06f, 0, 0}))
+            .noisy(0.002f, 35, seed + 61)
+            .rigid(r.pelvis);
     }
     int collar(int slot, float height, float inflate) {
         inflate += off;
@@ -1195,11 +1222,11 @@ struct Outfit {
         S.add(l, S.ell(hd, {0, 0.285f, 0.0f}, {0.012f, 0.03f, 0.08f}, 0.012f)).sub();  // crease in the crown
         S.add(l, S.cut(hd, {0, 0.155f, 0}, {0, -1, 0}, 0.002f));
         S.add(l, S.ell(hd, {0, 0.163f, -0.006f}, {0.235f, 0.009f, 0.245f}, 0.01f, {-0.1f, 0, 0})).rigid(hd);  // wide brim, tilted down at the front
-        const int strap = S.layer(LEATHER, 0.003f);  // goggle strap round the crown
+        const int strap = S.layer(LEATHER, 0.003f);
         S.add(strap, S.ell(hd, {0, 0.19f, -0.012f}, {0.101f, 0.088f, 0.115f}, 0, {-0.08f, 0, 0})).shell(0.0025f).rigid(hd);
         S.add(strap, S.cut(hd, {0, 0.2f, 0}, {0, 1, 0}, 0.001f));
         S.add(strap, S.cut(hd, {0, 0.18f, 0}, {0, -1, 0}, 0.001f));
-        const int rim = S.layer(TRIM, 0.003f), lens = S.layer(GLOW, 0.0025f);
+        const int rim = S.layer(TRIM, 0.003f), lens = S.layer(METAL, 0.0025f);
         for (float sx : {1.0f, -1.0f}) {
             const Vec3 a{sx * 0.034f, 0.19f, 0.088f}, b{sx * 0.036f, 0.192f, 0.116f};
             S.add(rim, S.cyl(hd, a, b, 0.019f, 0.002f));
@@ -1262,6 +1289,34 @@ struct Outfit {
         S.add(l, S.ell(r.pelvis, {x, 0.03f, -0.086f}, V(0.012f))).rigid(r.pelvis);  // mouthpiece
     }
     /** Bandolier from the left shoulder to the right hip over garment `on`, with brass cartridge loops. */
+    void crossHarness(int slot, int trimSlot, int on) {
+        const int probe = solidScratchCopy(on);
+        auto onSurface = [&](Vec3 q, float face, float standoff) {
+            const Vec3 world = S.P(r.chest, q);
+            const float surface = face > 0 ? S.frontZ(probe, world) : S.outerZ(world, -1.0f);
+            return Vec3{q.x, q.y, surface - Z(r.chest) + face * standoff};
+        };
+        std::vector<std::array<Vec3, HARNESS_KNOTS>> straps;
+        struct Buckle {
+            Vec3 at, out;
+        };
+        std::vector<Buckle> buckles;
+        for (float face : {1.0f, -1.0f}) {
+            for (int s = 0; s < 2; ++s) {
+                const float sx = Outfit::SX(s);
+                const Vec3 a{sx * 0.11f, 0.2f, 0}, b{-sx * 0.13f, -0.26f, 0};
+                std::array<Vec3, HARNESS_KNOTS> strap;
+                for (size_t i = 0; i < strap.size(); ++i) strap[i] = onSurface(a + (b - a) * (float(i) / float(HARNESS_KNOTS - 1)), face, HARNESS_STANDOFF);
+                straps.push_back(strap);
+            }
+            buckles.push_back({onSurface({0, -0.03f, 0}, face, HARNESS_STANDOFF + 0.006f), {0, 0, face * 0.012f}});
+        }
+        dropScratchCopy(probe, on);
+        const int l = S.layer(slot, 0.006f), t = S.layer(trimSlot, 0.003f);
+        for (const auto& strap : straps)
+            for (size_t i = 1; i < strap.size(); ++i) S.add(l, S.cone(r.chest, strap[i - 1], r.chest, strap[i], BANDOLIER_RADIUS, BANDOLIER_RADIUS, 0.004f)).nearOnly();
+        for (const Buckle& b : buckles) S.add(t, S.cyl(r.chest, b.at, b.at + b.out, 0.02f, 0.003f)).nearOnly();
+    }
     void bandolier(int slot, int trimSlot, int on) {
         const int probe = solidScratchCopy(on);
         const Vec3 a{0.1f, 0.2f, 0}, b{-0.15f, -0.3f, 0};
@@ -1553,8 +1608,10 @@ void dressOutfit(Sculptor& S) {
             }
             const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.16f, false, 0, 0.1f, COAT_SHELL);
             if (shortCoat) o.cutFrontHigh(c);
-            S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();  // riding split
-            o.openCoat(c, hem, 0.06f, 0.22f, midriff || vest, midriff);
+            if (top.variant & TV_BACK_VENT) o.backVent(c, hem, DUSTER_BELT_HEIGHT, BACK_VENT_WIDTH);
+            else S.add(c, S.box(r.pelvis, {0, -0.45f, -0.2f}, {0.016f, 0.42f, 0.12f}, 0.006f, 0.01f)).sub();
+            const float opening = top.variant & TV_BACK_VENT ? WIDE_FRONT_OPENING : FRONT_OPENING;
+            o.openCoat(c, hem, DUSTER_BELT_HEIGHT, opening, midriff || vest, midriff);
             if (studded) {
                 o.hemStuds(c, [&](float z) { return shortCoat ? std::max(hem, Outfit::shortHemAt(z)) : hem; }, 0.03f);
                 o.frontEdgeStuds(c, shortCoat ? Outfit::shortHemAt(0.12f) + 0.04f : hem + 0.06f, vest ? 0.2f : 0.0f);
@@ -1571,8 +1628,10 @@ void dressOutfit(Sculptor& S) {
                 const float z = S.frontZ(c, S.P(r.chest, {sx * lx, 0.12f, 0})) - o.Z(r.chest);
                 S.add(c, S.box(r.chest, {sx * lx, 0.12f, z - 0.004f}, {width, 0.1f, 0.008f}, 0.005f, 0.008f, {0, 0, sx * 0.35f}));
             }
-            o.belt(LEATHER, 0.06f, DUSTER_BELT_HALF_WIDTH, 0.045f, TRIM, c, true, true);
+            o.belt(LEATHER, DUSTER_BELT_HEIGHT, DUSTER_BELT_HALF_WIDTH, 0.045f, TRIM, c, true, true);
+            if (top.variant & TV_TABARD) o.tabard(CLOTH2, DUSTER_BELT_HEIGHT);
             if (top.variant & TV_HARNESS) o.bandolier(LEATHER, TRIM, c);
+            if (top.variant & TV_CROSS_HARNESS) o.crossHarness(LEATHER, TRIM, c);
             outer = 0.029f;
             break;
         }
@@ -1640,9 +1699,11 @@ void dressOutfit(Sculptor& S) {
                 if (asym) lightPauldron(S, 1, shoulders.material, TRIM, (1.12f + outer) * S.ph.shoulders, 3);
                 break;
             }
-            const float size = (1.08f + outer) * S.ph.shoulders;
-            lightPauldron(S, 0, shoulders.material, TRIM, size, asym ? 4 : 3);
-            if (!asym) lightPauldron(S, 1, shoulders.material, TRIM, size, 3);
+            const bool rounded = shoulders.variant & SV_ROUNDED;
+            const float size = ((rounded ? ROUNDED_PAULDRON : 1.08f) + outer) * S.ph.shoulders;
+            const int lames = rounded ? ROUNDED_PAULDRON_LAMES : 3;
+            lightPauldron(S, 0, shoulders.material, TRIM, size, asym ? 4 : lames, rounded);
+            if (!asym) lightPauldron(S, 1, shoulders.material, TRIM, size, lames, rounded);
             break;
         }
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;

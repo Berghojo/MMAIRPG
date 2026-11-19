@@ -77,6 +77,15 @@ weniger (Bollwerk: breite Mantelschleppe und Schulterplatten im Konzept). Alle S
 kontraermer als das Konzept (Helligkeit 13 statt 24 beim Schuetzen: Albedo von Mantel und Leder), die
 Detaildichte liegt bei 40-80 %. Die Feldscherin weicht im Entwurf ab: im Blatt traegt sie dunkle Ruestung mit
 elfenbeinfarbenen Bahnen, im Spiel einen hellen Feldmantel (Helligkeit 83 statt 35).
+Schuetze, Runde 1 (nur Gegenstaende, Koerper getrennt): der Mantel ist der neue Gegenstand
+`BESCHLAGENER STAUBMANTEL` mit Rueckenschlitz (`TV_BACK_VENT`), rotem Latz (`TV_TABARD`) und gekreuzten Gurten vorn
+und hinten (`TV_CROSS_HARNESS`), dazu `GERUNDETE SCHULTERPLATTEN` (`SV_ROUNDED`: vier Lamellen, ohne Dorn und Grat),
+ochsenblutfarbenes Leder (Stoffpalette 16), dunkle Brillenglaeser am Hut, kein Kessel. Mittel der vier Ansichten:
+IoU 0.74, Profil 0.055, Palette dE 8.5, Helligkeit 23.5 / 16.4, Kontrast 15.7 / 10.3, Detail 4.8 / 2.0
+(Vorderansicht IoU 0.68 statt 0.71: die Beine zeigen sich jetzt im offenen Mantel, Seiten und Ruecken 0.74-0.78 statt
+0.74-0.75; Bild `pilot/schuetze_runde1.jpg`). Schnitte und Gurte sind `nearOnly()`: die Fern-Huelle (LOD 2) bleibt ein
+geschlossener Mantel im Budget.
+
 Das Figurenlicht fuer die Spielwelt (Punkt 2) wird in der Stadt gemessen, nicht im Studio: das Studio bleibt
 neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
 

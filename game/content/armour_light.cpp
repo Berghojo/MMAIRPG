@@ -97,7 +97,9 @@ hs::Soup spike(Vec3 base, Vec3 dir, float radius, float length) {
 }
 }  // namespace
 
-void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames) {
+constexpr int PAULDRON_SEGMENTS = 14;
+
+void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames, bool rounded) {
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
@@ -109,7 +111,7 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
         const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.62f : 1.82f;  // each lame tucks under the one above
         const float span = i == 0 ? 1.85f : 1.7f;
         auto f = [&](float u, float v, Vec3& p, Vec3& n) { d.at(th0 + (th1 - th0) * v, (u - 0.5f) * 2 * span, p, n); };
-        plate.append(hs::plate(f, 7, i == 0 ? 3 : 2, 0.006f));  // faceted: forged panels
+        plate.append(hs::plate(f, PAULDRON_SEGMENTS, i == 0 ? 5 : 3, 0.006f));
         std::vector<Vec3> rim;
         for (int k = 0; k <= 7; ++k) {
             Vec3 p, n;
@@ -123,7 +125,7 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
             trim.append(hs::rivet(p + n * 0.006f, n, BIG_RIVET));
         }
     }
-    {  // a low ridge over the top lame, front to back
+    if (!rounded) {
         Dome d{{sx * 0.02f, 0.03f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.108f, 0.094f, 0.108f} * size};
         std::vector<Vec3> ridge;
         for (int k = 0; k <= 6; ++k) {
@@ -132,7 +134,7 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
             ridge.push_back(p + n * 0.007f);
         }
         trim.append(hs::sweep(hs::roundRect(0.009f, 0.008f, 0.0f), ridge, false, {0, 1, 0}));
-        Vec3 p, n;  // a forged spike on the crown of the plate, swept up and back (the concept's edgy shoulders)
+        Vec3 p, n;
         d.at(0.45f, -0.3f, p, n);
         plate.append(spike(p + n * 0.004f, normalize(n + Vec3{0, 0.7f, -0.45f}), SPIKE_RADIUS * size, SPIKE_LENGTH * size));
     }
