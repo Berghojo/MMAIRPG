@@ -32,7 +32,7 @@ using namespace mm;
 
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
-constexpr float STUDIO_EXPOSURE = 8.0f;
+constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr float STUDIO_KEY_FRONT = 0.7f;
 constexpr float STUDIO_KEY_SIDE = 0.5f;
 constexpr float STUDIO_KEY_HEIGHT = 0.8f;
@@ -1204,7 +1204,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.metallic = s.metal;
         d.emissive = s.emissive + flash;
         d.material = s.type;
-        d.seed = float(a.id % 17);
+        d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
         d.brows = s.brows;
         d.browColour = s.browColour;

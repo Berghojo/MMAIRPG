@@ -50,7 +50,7 @@ Aenderungen sichtbar und in die erwartete Richtung.
   32 Ansichten dauern auf llvmpipe rund 10 Minuten.
 - Studio: einfarbiger Hintergrund wie das Klassenblatt, kein Gelaende, keine Stadt, kein Wasser, Dampf, Nebel,
   Gaslicht, Bloom oder SSAO; Hauptlicht fest von vorne links oben relativ zur Kamera (jede Ansicht gleich
-  beleuchtet), graues Himmelslicht ohne Blaustich, feste Belichtung 8 (`--belichtung` aendert sie). Die Figur wirft
+  beleuchtet), graues Himmelslicht ohne Blaustich, feste Belichtung 0.25 (`--belichtung` aendert sie). Die Figur wirft
   nur auf sich selbst Schatten. Ein Lauf ist rund 2.4x schneller als in der Stadt.
 - `python3 -I tools/concept_compare.py masks docs/concept/targets.json` schneidet die Konzeptfiguren neu aus
   (Hintergrundmodell + Bodenschatten-Schnitt; ein `polygon` im Ziel ersetzt das bei belebtem Hintergrund) und schreibt
