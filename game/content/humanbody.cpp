@@ -13,6 +13,7 @@
 #include <unordered_map>
 
 #include "engine/core/bytes.hpp"
+#include "engine/core/math.hpp"
 #include "game/content/characters.hpp"
 #include "game/sim/character.hpp"
 
@@ -33,6 +34,7 @@ constexpr Vec3 BUST_LIFT_REACH{0.08f, 0.11f, 0.1f};
 constexpr float BUST_TISSUE_DEPTH = 0.07f;
 constexpr float BUST_RADIUS = 0.08f, BUST_ROUNDING = 0.4f, BUST_ROUND_REACH = 1.8f;
 constexpr float BUST_SHAPED_FROM_CHEST = 0.2f, BUST_FULLY_SHAPED_CHEST = 0.4f;
+constexpr float SHOULDER_NARROWING_FROM = 0.35f;
 
 float bustFront(float dz) { return std::clamp((dz + BUST_TISSUE_DEPTH) / BUST_TISSUE_DEPTH, 0.0f, 1.0f); }
 
@@ -423,6 +425,62 @@ const std::vector<uint8_t>& humanUnderwearMarks() {
     return marks;
 }
 
+std::array<float, PART_COUNT> bodyPartShares(const SkinInfluence& skin) {
+    const HumanoidRig& r = humanoidRig();
+    auto partOf = [&](int bone) {
+        if (bone == r.neck || bone == r.head) return PART_HEAD;
+        for (size_t side = 0; side < 2; ++side) {
+            if (bone == r.hand[side]) return side == 0 ? PART_HAND_LEFT : PART_HAND_RIGHT;
+            if (bone == r.upperArm[side] || bone == r.foreArm[side]) return side == 0 ? PART_ARM_LEFT : PART_ARM_RIGHT;
+            if (bone == r.thigh[side] || bone == r.shin[side] || bone == r.foot[side]) return side == 0 ? PART_LEG_LEFT : PART_LEG_RIGHT;
+        }
+        return PART_TORSO;
+    };
+    std::array<float, PART_COUNT> share{};
+    for (size_t k = 0; k < 4; ++k) share[size_t(partOf(skin.bone[k]))] += float(skin.weight[k]) / 255.0f;
+    return share;
+}
+
+const std::array<ConceptFit, 2>& humanConceptFit() {
+    static const std::array<ConceptFit, 2> fit = [] {
+        constexpr uint32_t MAX_VERTICES = 1u << 20;
+        std::array<ConceptFit, 2> f;
+        ByteReader r(readFileBytes(humanAssetDir() + "/concept_fit.mhc"));
+        if (!r.magic("MMCF") || r.get<uint32_t>() != 3) return f;
+        const uint32_t count = r.get<uint32_t>();
+        if (!r.good() || count > MAX_VERTICES) return f;
+        for (ConceptFit& gender : f) {
+            gender.head = {r.get<float>(), r.get<float>(), r.get<float>()};
+            gender.shoulderInset = r.get<float>();
+            gender.armLength = r.get<float>();
+            gender.offsets.resize(count);
+            for (Vec3& offset : gender.offsets) offset = {r.get<float>(), r.get<float>(), r.get<float>()};
+        }
+        if (!r.good()) f = {};
+        return f;
+    }();
+    return fit;
+}
+
+namespace {
+
+void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& bodyVertices, const float genderWeight[2]) {
+    const auto& fit = humanConceptFit();
+    if (fit[0].offsets.size() != bodyVertices.size()) return;
+    std::vector<bool> moved(posed.size(), false);
+    for (size_t i = 0; i < bodyVertices.size(); ++i) {
+        const uint32_t v = bodyVertices[i];
+        if (moved[v]) continue;
+        moved[v] = true;
+        posed[v] += fit[0].offsets[i] * genderWeight[0] + fit[1].offsets[i] * genderWeight[1];
+    }
+    const Vec3 head = fit[0].head * genderWeight[0] + fit[1].head * genderWeight[1];
+    for (size_t v = 0; v < posed.size(); ++v)
+        if (!moved[v]) posed[v] += head;
+}
+
+}  // namespace
+
 HumanBody buildHumanBody(const Appearance& look) {
     const Asset& A = asset();
     const HumanoidRig& rig = humanoidRig();
@@ -520,6 +578,9 @@ HumanBody buildHumanBody(const Appearance& look) {
 
     // ---- bind-pose joint targets and limb segments
     const Pose bindRot = characterBindRotations();
+    const auto& fit = humanConceptFit();
+    const float shoulderInset = fit[0].shoulderInset * gw[0] + fit[1].shoulderInset * gw[1];
+    const float armLength = fit[0].armLength * gw[0] + fit[1].armLength * gw[1];
     std::vector<Vec3> target(rig.skel.size());
     std::unordered_map<std::string, Segment> seg;  // pose group -> transform (torso: identity)
     target[size_t(rig.pelvis)] = Jf("root");
@@ -536,15 +597,16 @@ HumanBody buildHumanBody(const Appearance& look) {
         const Vec3 armDir = bindRot.rotation[size_t(rig.upperArm[si])].rotate({0, -1, 0});
         Quat q;
         Vec3 at = Jf(std::string("upperarm01") + S);
+        at.x -= std::copysign(shoulderInset, at.x);
         const char* chain[4][2] = {{"upperarm01", "upperarm"}, {"lowerarm01", "forearm"}, {"wrist", "hand"}, {"finger3-1", nullptr}};
         const int armBones[3] = {rig.upperArm[si], rig.foreArm[si], rig.hand[si]};
         for (int k = 0; k < 3; ++k) {
             const Vec3 h = Jf(std::string(chain[k][0]) + S), t = Jf(std::string(chain[k + 1][0]) + S);
             q = fromTo(q.rotate(t - h), armDir) * q;
-            Segment sg{h, at, normalize(t - h), q, 1};
+            Segment sg{h, at, normalize(t - h), q, armLength};
             target[size_t(armBones[k])] = at;
             seg[std::string(chain[k][1]) + s] = sg;
-            at = at + armDir * length(t - h);
+            at = at + armDir * (length(t - h) * armLength);
         }
         for (int f = 1; f <= 5; ++f)
             for (int k = 1; k <= 3; ++k) seg["finger" + std::to_string(f) + "-" + std::to_string(k) + s] = seg[std::string("hand") + s];
@@ -591,6 +653,14 @@ HumanBody buildHumanBody(const Appearance& look) {
         const auto it = seg.find(n);
         if (it != seg.end()) groupSeg[g] = &it->second;
     }
+    const float armX = 0.5f * (std::abs(Jf("upperarm01.L").x) + std::abs(Jf("upperarm01.R").x));
+    const float narrowFromY = Jf("spine03").y, narrowFullY = 0.5f * (Jf("upperarm01.L").y + Jf("upperarm01.R").y);
+    auto narrowShoulders = [&](Vec3 x) {
+        const float across = float(mm::smoothstep(SHOULDER_NARROWING_FROM * armX, armX, std::abs(x.x)));
+        const float up = float(mm::smoothstep(narrowFromY, narrowFullY, x.y));
+        x.x -= std::copysign(shoulderInset * across * up, x.x);
+        return x;
+    };
     std::vector<Vec3> posed(p.size());
     std::vector<SkinInfluence> skin(p.size());
     for (size_t v = 0; v < p.size(); ++v) {
@@ -601,7 +671,7 @@ HumanBody buildHumanBody(const Appearance& look) {
             const float wk = float(w[size_t(4 + k)]) / 255.0f;
             if (wk <= 0 || w[size_t(k)] >= A.groups.size()) continue;
             const Segment* sg = groupSeg[w[size_t(k)]];
-            acc += (sg ? sg->apply(p[v]) : p[v]) * wk;
+            acc += (sg ? sg->apply(p[v]) : narrowShoulders(p[v])) * wk;
             boneW[groupBone[w[size_t(k)]]] += float(w[size_t(4 + k)]);
         }
         posed[v] = acc;
@@ -616,6 +686,8 @@ HumanBody buildHumanBody(const Appearance& look) {
         if (n == 0) si.bone[0] = uint8_t(rig.head), total = si.weight[0] = 255;
         si.weight[0] = uint8_t(si.weight[0] + (255 - total));
     }
+
+    applyConceptFit(posed, bodyMesh.vert, gw);
 
     // ---- meshes: normals per source vertex (smooth across UV seams)
     auto build = [&](const Asset::Mesh* m, MeshData& out, int slot) {

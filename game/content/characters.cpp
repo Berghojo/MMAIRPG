@@ -570,7 +570,7 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
-            sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.33f);
+            sl(SL_SHOULDERS, 0.5f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.16f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
@@ -783,15 +783,17 @@ Pose characterBindRotations() {
     return p;
 }
 
-Pose characterTurnaroundPose(float upperArmAngle, float legAngle, const TurnaroundArms& arms) {
+Pose characterTurnaroundPose(float upperArmAngle, float legAngle, const TurnaroundDetail& detail) {
     Pose p = characterBindRotations();
     spreadLimbs(p, upperArmAngle, legAngle);
     const HumanoidRig& r = humanoidRig();
+    p.rotation[size_t(r.pelvis)] = Quat::axisAngle({1, 0, 0}, detail.lean) * p.rotation[size_t(r.pelvis)];
     for (int s = 0; s < 2; ++s) {
         const float sx = s == 0 ? 1.0f : -1.0f;
+        p.rotation[size_t(r.shoulder[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * detail.shrug) * p.rotation[size_t(r.shoulder[size_t(s)])];
         Quat& upperArm = p.rotation[size_t(r.upperArm[size_t(s)])];
-        upperArm = Quat::axisAngle({0, 1, 0}, -sx * arms.forward) * upperArm;
-        p.rotation[size_t(r.foreArm[size_t(s)])] = Quat::axisAngle({1, 0, 0}, -arms.elbow);
+        upperArm = Quat::axisAngle({0, 0, 1}, -sx * detail.shrug) * Quat::axisAngle({0, 1, 0}, -sx * detail.armForward) * upperArm;
+        p.rotation[size_t(r.foreArm[size_t(s)])] = Quat::axisAngle({1, 0, 0}, -detail.elbow);
     }
     return p;
 }

@@ -12,7 +12,9 @@ silhouette IoU after normalising both figures to the same height, the width prof
 (shoulder, waist, hip), colour (CIELAB mean, contrast, palette distance) and detail density
 (mean luminance gradient inside the figure), plus a similarity per category in 0..1 (silhouette = IoU; profile = 1 -
 summed width difference / concept width; proportions and lightness, contrast, chroma, detail = smaller / larger;
-palette = 1 - delta E / PALETTE_SCALE). Output: metrics.json, summary.txt, sheet.png.
+palette = 1 - delta E / PALETTE_SCALE). Where docs/concept/masks/<target>_<view>_konsistent.png exists
+(tools/consistent_concept_masks.py: the sheet's views reconciled into silhouettes one body can match) the IoU against
+it is reported too ("konsistent"). Output: metrics.json, summary.txt, sheet.png.
 """
 import json
 import os
@@ -24,7 +26,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 NORMAL_HEIGHT = 512
-NORMAL_WIDTH = 448
+NORMAL_WIDTH = 640
 PALETTE_SIZE = 6
 PROFILE_LEVELS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 SHOULDER_BAND = (0.12, 0.3)
@@ -327,6 +329,19 @@ def concept_mask_path(root, target, view):
     return os.path.join(root, "masks", f"{target['name']}_{view['view']}.png")
 
 
+def consistent_mask_path(root, target, view):
+    return os.path.join(root, "masks", f"{target['name']}_{view['view']}_konsistent.png")
+
+
+def consistent_iou(root, target, view, game_mask):
+    path = consistent_mask_path(root, target, view)
+    if not os.path.exists(path):
+        return None
+    reference = np.asarray(Image.open(path).convert("L")) > 127
+    normalised_game = normalise(np.zeros(game_mask.shape + (3,)), game_mask)[1]
+    return float((reference & normalised_game).sum() / max((reference | normalised_game).sum(), 1))
+
+
 def concept_crop(root, view):
     rgb = load_rgb(os.path.join(root, view["concept"]))
     x0, y0, x1, y1 = view["box"]
@@ -388,9 +403,13 @@ def compare(targets_path, render_dir, out_dir, only=""):
             if view.get("mirror"):
                 game_rgb, game_mask = game_rgb[:, ::-1], game_mask[:, ::-1]
             metrics, parts = compare_view(concept_rgb, concept_mask, game_rgb, game_mask)
+            consistent = consistent_iou(root, target, view, game_mask)
+            if consistent is not None:
+                metrics["silhouette_iou_konsistent"] = consistent
             results[key] = metrics
             panels.append(view_panel(key, metrics, parts))
-            lines.append(f"{key:24s} IoU {metrics['silhouette_iou']:.3f}  Profil {metrics['profile_error']:.4f}  "
+            consistent_text = f" (konsistent {consistent:.3f})" if consistent is not None else ""
+            lines.append(f"{key:24s} IoU {metrics['silhouette_iou']:.3f}{consistent_text}  Profil {metrics['profile_error']:.4f}  "
                          f"Palette dE {metrics['palette_delta_e']:5.1f}  Helligkeit {metrics['lightness']['konzept']:5.1f}/"
                          f"{metrics['lightness']['spiel']:5.1f}  Kontrast {metrics['contrast']['konzept']:5.1f}/{metrics['contrast']['spiel']:5.1f}  "
                          f"Detail {metrics['detail']['konzept']:4.2f}/{metrics['detail']['spiel']:4.2f}")

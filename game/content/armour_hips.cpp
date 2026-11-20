@@ -400,6 +400,7 @@ void heavyGorget(Sculptor& S, int slot, int trimSlot) {
             if (pr.hit(c + d * 0.4f, d * -1.0f, 0.4f, h)) rr = std::max(rr, dot(h.p - c, d));
             at(i, j) = rr;
         }
+    const std::vector<float> surface = R;
     for (int j = NY - 1; j >= 0; --j)
         for (int i = 0; i < NA; ++i) at(i, j) = std::max(at(i, j), at(i, j + 1));
     for (int it = 0; it < 3; ++it) {
@@ -412,11 +413,14 @@ void heavyGorget(Sculptor& S, int slot, int trimSlot) {
         const float fy = std::clamp((y - yb) / (yt - yb), 0.0f, 1.0f) * float(NY), fa = a / (2 * PI) * float(NA);
         const int j = std::min(int(fy), NY - 1), i = int(std::floor(fa));
         const float ty = fy - float(j), ta = fa - float(i);
-        const float r0 = at(i, j) + (at(i + 1, j) - at(i, j)) * ta, r1 = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * ta;
-        // follows the shoulders at the bottom; the top tucks in under the helm's rim (over the bare neck only)
+        auto bilinear = [&](auto&& grid) {
+            const float r0 = grid(i, j) + (grid(i + 1, j) - grid(i, j)) * ta, r1 = grid(i, j + 1) + (grid(i + 1, j + 1) - grid(i, j + 1)) * ta;
+            return r0 + (r1 - r0) * ty;
+        };
+        const float rr = bilinear(at);
+        const float skin = bilinear([&](int ia, int iy) { return surface[size_t(iy * NA + (ia + NA) % NA)]; });
         const float top = std::clamp((y - yb) / (yt - yb) * 4.0f - 3.0f, 0.0f, 1.0f);
-        const float rr = r0 + (r1 - r0) * ty;
-        return rr + (std::min(rr, 0.1f) - rr) * top;
+        return rr + (std::max(std::min(rr, 0.1f), skin) - rr) * top;
     };
     // four lames, the lower ones outside the upper ones (shingled downwards, as forged gorgets are)
     constexpr int N = 4;

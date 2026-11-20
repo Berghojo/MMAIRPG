@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "engine/core/math.hpp"
 #include "engine/core/rng.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
@@ -515,6 +516,19 @@ Appearance presetAppearance(Species s, int index) {
 
 bool feminineSkin(const Appearance& a) { return a.s(SL_BUILD) >= 0.5f; }
 
+namespace {
+
+constexpr float DEFINED_FROM_MUSCLE = 0.35f, FULLY_DEFINED_MUSCLE = 0.9f;
+constexpr float DEFINITION_FADES_FROM_WEIGHT = 0.35f, DEFINITION_GONE_WEIGHT = 0.75f;
+
+float muscleDefinition(const Appearance& a) {
+    const float muscle = float(mm::smoothstep(DEFINED_FROM_MUSCLE, FULLY_DEFINED_MUSCLE, a.s(SL_MUSCLE)));
+    const float lean = 1.0f - float(mm::smoothstep(DEFINITION_FADES_FROM_WEIGHT, DEFINITION_GONE_WEIGHT, a.s(SL_WEIGHT)));
+    return muscle * lean;
+}
+
+}  // namespace
+
 Appearance nakedAppearance(Species s, bool feminine) {
     Appearance a;
     a.species = s;
@@ -551,6 +565,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[FLESH] = m[SKIN];
         // the MakeHuman body samples the photo detail; brows in the hair colour, darker
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
+        m[SKIN].muscleRelief = muscleDefinition(a);
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
         m[SKIN].browColour = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
     }

@@ -55,6 +55,35 @@ Aenderungen sichtbar und in die erwartete Richtung.
 - `python3 -I tools/concept_compare.py masks docs/concept/targets.json` schneidet die Konzeptfiguren neu aus
   (Hintergrundmodell + Bodenschatten-Schnitt; ein `polygon` im Ziel ersetzt das bei belebtem Hintergrund) und schreibt
   `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern.
+- Konsistente Masken: KI-Blaetter widersprechen sich zwischen den Ansichten (Schuetze: Ruecken rund 15 % schmaler als
+  die Front, eine Seite um gut einen Grad gekippt), 99 % IoU gegen das rohe Blatt sind fuer einen einzigen Koerper
+  unmoeglich. `tools/consistent_concept_masks.py` leitet pro Koerperziel Silhouetten ab, die ein Koerper treffen kann:
+  Front und Ruecken behalten ihre Pose und treffen sich pro Zeile in der Breite (geometrisches Mittel von Rumpf und
+  Beinen), beide Seiten werden der Median aus rechter und gedrehter linker Seite
+  (`masks/<ziel>_<ansicht>_konsistent.png`). `concept_compare.py` meldet daneben die IoU gegen diese Masken
+  ("konsistent"). Ziel: konsistent >= 0.97 je Ansicht, gegen das rohe Blatt hoechstens rund einen Punkt unter der
+  erreichbaren Decke.
+- Pose je Ansicht ist erlaubt, Koerperverformung je Ansicht nicht (ein Koerper im Spiel): `--armwinkel`,
+  `--beinwinkel`, `--armvor`, `--ellbogen`, `--neigung` (ganze Figur um die Huefte), `--schulter` (Schultern
+  hochgezogen, Armwinkel bleibt). Die Seiten des Schuetzen-Blatts zeigen haengende Arme.
+- `tools/fit_concept_body.py` passt die Menschenkoerper an (`assets/human/concept_fit.mhc`, Korrektur in Bindungslage
+  je Geschlecht, gilt fuer alle Menschenkoerper). Zuerst das Skelett: Schultergelenke nach innen und Armlaenge
+  je Geschlecht aus den Proportionszielen unten (nicht angepasst: das Blatt verkuerzt die Arme vorn und hinten, und die
+  IoU duenner Arme ist ein zu schwaches Signal). `buildHumanBody` setzt es beim Gelenkaufbau um: Ellbogen und Hand
+  wandern mit, die Rumpfhaut um die Schultern rueckt weich mit nach innen. Die Haut allein kann das nicht: zu breite
+  Gelenke unter schmaler Haut ergaben eine Schwimmhaut unter den Achseln und eingedrueckte Brueste. Das Vergleichsfeld ist 640 breit, damit Fingerspitzen zaehlen (bei 448 fielen
+  zu lange Arme nicht auf). Danach aendert sich der Koerper nur ueber glatte Querschnittsprofile je
+  Segment (`tools/body_segments.py`: Rumpf, Hals, Ober-/Unterarme, Ober-/Unterschenkel; je Stuetzstelle Breite
+  aussen/innen und Tiefe vorn/hinten, Hals nur wenig; am Rumpf bewegt die Breite die Flanken und die Tiefe Brust und
+  Ruecken), so bleibt die Oberflaeche faltenfrei. Eine erste Fassung mit
+  freien Verschiebungen je Scheitelpunkt traf die Umrisse besser, zerknuellte aber die Oberflaeche: Ergebnisse
+  immer auch schattiert ansehen, nicht nur die IoU. Pro Durchgang Masken und gehaeutete Haut aus `mm_charview`
+  (`--body-obj`: Lage, lineare Haeutung, Koerperteile, Knochengewichte, Gelenke), Umriss-Scheitel ziehen auf den
+  Konzeptumriss, Scheitel ausserhalb nach innen; kleinste Quadrate fuer die Profile, Posensuche je Ansicht alle drei
+  Durchgaenge, zum Schluss die beste Neigung je Seite. Front und Ruecken passt es an das rohe Blatt an
+  (Front und Ruecken des Schuetzen-Blatts widersprechen sich in 3D: Arme und Huefte hinten schmaler, kein Koerper
+  trifft beide), die Seiten an die konsistente Seite. Gewichte `VIEW_WEIGHTS`: Front 1.0, Seiten 0.5, Ruecken 0.35
+  (die Front zaehlt am meisten); behalten wird die Tabelle mit der besten gewichteten IoU.
 - Kennzahlen lesen: IoU/Profil = Silhouette und Proportionen (Spiel = blau, Konzept = rot), `lightness`,
   `contrast` (L*-Mittel und -Streuung in der Figur), `chroma`, `detail` (mittlerer L*-Gradient im Inneren:
   Ornament-/Reliefdichte). Die Figuren im Blatt sind nur rund 195 px hoch: ihr Detailwert ist eine Untergrenze.
@@ -111,6 +140,26 @@ neue Blatt.
 Das Figurenlicht fuer die Spielwelt (Punkt 2) wird in der Stadt gemessen, nicht im Studio: das Studio bleibt
 neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
 
+### Proportionen (attraktiv und konzepttreu)
+
+Das Skelett und grobe Masse folgen Zielwerten aus Zeichenlehre und Attraktivitaetsforschung; wo das Blatt extrem ist,
+geht die Forschung vor, die Haut passt der Silhouetten-Fit an. Gemessen am Bindungsmesh (`--body-obj`, Kopf = Scheitel
+bis Kinn):
+
+| Mass | Ziel | Quelle |
+|---|---|---|
+| Koerperhoehe | 8 Koepfe (heroisch 8-8.5) | Loomis, Proko "Idealistic Figures" |
+| Deltoidbreite Mann | ~2 1/3 Koepfe | Loomis |
+| Schultergelenke Mann / Frau | ~0.21 / ~0.19 der Hoehe, Spannweite ~1.0-1.03 der Hoehe | Anthropometrie; Armlaenge hat keinen Attraktivitaetseffekt (Versluys et al. 2018) |
+| Taille/Brust-Umfang Mann | ~0.7 (Schulter/Taille ~1.6), schlank-muskuloes (~12-15 % Fett) | Swami & Tovee; Studie China/Litauen/UK 2025 |
+| Taille/Huefte-Umfang Frau | ~0.7 im Mittel bevorzugt | Singh 1993, Meta-Analyse Uni Wien (d = 0.70) |
+| Beinlaenge | Durchschnitt bis +0.5 SD, nie extrem | Sorokowski et al. 2011 (27 Laender), Versluys et al. 2018 |
+| Brustwarzen / Nabel / Schritt | je ein Kopf tiefer ab dem Kinn | Richer/Loomis |
+
+Umgesetzt (Mann vorher -> nachher): Schultergelenke 0.295 -> 0.211 der Hoehe (Regler Schultern 1.0 -> 0.5, dazu
+5.4 cm Gelenkversatz je Seite in der Fit-Tabelle), Armlaenge x0.975, Spannweite 1.14 -> 1.03, Kopf 7.7 -> 7.9
+Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.95, unveraendert.
+
 ### Phase 1: Blender als Asset-Werkzeug (Pilot: Gewehr und Schulterplatten des Schuetzen)
 
 - Blender headless ueber `bpy` (PyPI), ein Python-Skript pro Teil unter `tools/blender/`: Modellierung mit
@@ -122,9 +171,13 @@ neutral, damit es Modell und Material vergleicht und nicht die Beleuchtung.
 
 ### Phase 2: stilisierter Koerper (Muskeln)
 
-- Muskelrelief als Normal-Map in den UVs des MakeHuman-Koerpers, als zusaetzliche Ebenen in
-  `skin_normal.dds` (weiblich, maennlich), pro Figur nach Muskel- und Gewichtsregler eingeblendet
-  (`DynamicInstance`, `DynGpu::surface.w`), damit ein beleibter Stadtbewohner kein Sixpack bekommt.
+- Muskelrelief als Normal-Map in den UVs des MakeHuman-Koerpers: `assets/human/skin_muscle.dds` (weiblich,
+  maennlich, Bindung 10), pro Figur nach Muskel- und Gewichtsregler eingeblendet (`SlotMaterial::muscleRelief`,
+  `DynamicInstance`, `surface.w`), damit ein beleibter Stadtbewohner kein Sixpack bekommt.
+- `tools/bake_muscle_relief.py` projiziert die Schattierung des Konzeptblatts (Front, Seiten, Ruecken, in den Posen
+  aus `targets.json`) ueber die angepassten Silhouetten in die UVs: nur sichtbare Haut (Tiefenpuffer), gewichtet nach
+  Blickwinkel, ohne Stoff, Haare und Kopf; Bandpass auf Muskelgroesse, hell = hoch. So folgt die Anatomie dem Konzept
+  statt einem Schema. Die grossen Massen (Deltoid, Brustmuskel, Waden) gehoeren in die Silhouette (Fit).
 - Prototyp vorhanden: `tools/muscle_relief/` (analytisches Hoehenfeld pro Region, per Pixel ausgewertet,
   Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`). Er liest sich als Muskulatur, wirkt aber noch wie ein
   Anatomie-Schema (gerade Balken); besser: Displacement-Sculpt in Blender auf dem Basismesh (gleiche UVs, also

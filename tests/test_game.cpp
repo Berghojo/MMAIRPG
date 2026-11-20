@@ -1056,6 +1056,18 @@ TEST("Figurenmaterialien: Modulation um neutral, jede Spezies bekommt passendes 
     }
 }
 
+TEST("Muskelrelief: muskuloese schlanke Menschen voll, beleibte und schmaechtige ohne") {
+    const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
+    CHECK(game::slotMaterials(hero)[game::SKIN].muscleRelief > 0.9f);
+    game::Appearance stout = hero;
+    stout.set(game::SL_WEIGHT, 0.9f);
+    CHECK(game::slotMaterials(stout)[game::SKIN].muscleRelief == 0.0f);
+    game::Appearance slight = hero;
+    slight.set(game::SL_MUSCLE, 0.2f);
+    CHECK(game::slotMaterials(slight)[game::SKIN].muscleRelief == 0.0f);
+    CHECK(game::slotMaterials(game::presetAppearance(game::Species::Automaton, 0))[game::SKIN].muscleRelief == 0.0f);
+}
+
 TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {
     for (const mm::MaterialSpec& sp : game::characterMaterialSpecs(7)) {
         const mm::TexNoise n{sp.seed};

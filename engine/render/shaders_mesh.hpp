@@ -165,7 +165,7 @@ layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin det
 layout(location = 12) in uvec4 a_bones;
 layout(location = 13) in vec4 a_weights;
 layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity | without a detail layer: piece colours 1-4
-layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map (< 0: piece colours)
+layout(location = 15) in vec4 i_surface;
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
@@ -230,6 +230,7 @@ inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl:
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;  // rgb: albedo x0.5, a: eyebrows
+layout(binding = 10) uniform sampler2DArray u_skinMuscle;
 layout(binding = 11) uniform sampler2DArray u_skinNormal; // body relief per skin detail layer: tangent xy
 layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (game::CharacterLayer): albedo multiplier x0.5, roughness offset + 0.5
 layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
@@ -405,11 +406,13 @@ void main() {
       s.albedo *= d.rgb * 2.0;
       // relief: creases and wrinkles from the photo (binding 11) + tiled pores (binding 13), in the UVs' tangent frame
       vec3 tn = vec3(0.0, 0.0, 1.0);
-      if (v_surface.w > 0.0) {
+      if (mod(v_surface.w, 2.0) >= 0.5) {
         // fade the macro relief once a texel is far below a pixel: it is folded into the shading normal anyway
         float lod = textureQueryLod(u_skinNormal, v_uv).x;
         tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.0 - 0.5 * smoothstep(3.0, 7.0, lod));
       }
+      float muscle = floor(v_surface.w * 0.5) / 255.0;
+      vec2 muscleSlope = muscle > 0.0 ? unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle).xy : vec2(0.0);
       if (v_surface.x >= 0.0) {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
         vec3 tp = unpackTangent(texture(u_cNormal, pq).xy, v_surface.z);
@@ -418,8 +421,8 @@ void main() {
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
       }
-      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
-      N = perturb(N, v_world, v_uv, normalize(tn));
+      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35 + muscleSlope, tn.z)));
+      N = perturb(N, v_world, v_uv, normalize(vec3(tn.xy + muscleSlope, tn.z)));
       skinNb = Nmacro;
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));

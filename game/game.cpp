@@ -187,6 +187,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     {
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
         if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
+        if (tex.skinMuscleLayers > 0) renderer_->setSkinMuscle(std::move(tex.skinMuscle), tex.skinMuscleLayers);
         renderer_->setCharacterMaterials(std::move(tex.characters));
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
@@ -314,16 +315,17 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
                probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, CITY, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, CITY, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
-    const int priority[SETS] = {3, 2, 3, 4, 4, 2};
+    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 2};
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
     found[SKIN_DETAIL] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN_DETAIL], errors[SKIN_DETAIL]);
     found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
+    found[SKIN_MUSCLE] = probeTextureArray(humanAssetDir() + "/skin_muscle.dds", true, sets[SKIN_MUSCLE], errors[SKIN_MUSCLE]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
     if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
 
@@ -358,10 +360,13 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     if (!(found[SKIN_NORMAL] && openTextureArray(*streamer_, sets[SKIN_NORMAL], skip[SKIN_NORMAL], priority[SKIN_NORMAL], out.skinNormal,
                                                  out.skinNormalLayers, errors[SKIN_NORMAL])))
         std::printf("Hinweis: kein Hautrelief (%s)\n", errors[SKIN_NORMAL].c_str()), out.skinNormalLayers = 0;
+    if (!(found[SKIN_MUSCLE] && openTextureArray(*streamer_, sets[SKIN_MUSCLE], skip[SKIN_MUSCLE], priority[SKIN_MUSCLE], out.skinMuscle,
+                                                 out.skinMuscleLayers, errors[SKIN_MUSCLE])))
+        std::printf("Hinweis: kein Muskelrelief (%s)\n", errors[SKIN_MUSCLE].c_str()), out.skinMuscleLayers = 0;
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
 
-    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt"};
+    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Stadt"};
     for (int i = 0; i < SETS; ++i)
         if (found[size_t(i)])
             std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[i], sets[size_t(i)].name.c_str(),
@@ -1179,7 +1184,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     animator.evaluate(anim, sim_->ground(), pose, root);
     if (inTurnaroundPose(a)) {
         static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f,
-                                                              {opts_.turnaroundArmForwardDegrees * PI / 180.0f, opts_.turnaroundElbowDegrees * PI / 180.0f});
+                                                              {opts_.turnaroundArmForwardDegrees * PI / 180.0f, opts_.turnaroundElbowDegrees * PI / 180.0f,
+                                                               opts_.turnaroundLeanDegrees * PI / 180.0f, opts_.turnaroundShrugDegrees * PI / 180.0f});
         pose = turnaround;
     }
     std::vector<Mat4>& world = boneScratch_;
@@ -1207,6 +1213,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.material = s.type;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
+        d.muscleRelief = s.muscleRelief;
         d.brows = s.brows;
         d.browColour = s.browColour;
         d.lips = s.lips;

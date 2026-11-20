@@ -49,6 +49,7 @@ struct DynamicInstance {
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
     int detailLayer = -1;
+    float muscleRelief = 0;
     float brows = 0;        // eyebrow opacity (detail alpha)
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear
     float lips = 0;      // lipstick opacity on the detail texture's lip mask
@@ -181,6 +182,10 @@ public:
         skinNormal_ = std::move(t);
         skinNormalLayers_ = layers;
     }
+    void setSkinMuscle(GpuTexture t, int layers) {
+        skinMuscle_ = std::move(t);
+        skinMuscleLayers_ = layers;
+    }
     /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
     void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
 
@@ -243,8 +248,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0;
     MaterialArrays charMaterials_;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;

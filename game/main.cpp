@@ -93,6 +93,8 @@ void usage() {
         "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
         "  --armvor <grad>           Turnaround-Pose: abgespreizte Arme so weit nach vorn geschwenkt (Standard 0)\n"
         "  --ellbogen <grad>         Turnaround-Pose: Ellbogen so weit gebeugt (Standard 0)\n"
+        "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
+        "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --no-hud");
 }
@@ -172,6 +174,8 @@ Args parse(int argc, char** argv) {
         else if (k == "--beinwinkel") a.game.turnaroundLegDegrees = std::stof(val());
         else if (k == "--armvor") a.game.turnaroundArmForwardDegrees = std::stof(val());
         else if (k == "--ellbogen") a.game.turnaroundElbowDegrees = std::stof(val());
+        else if (k == "--neigung") a.game.turnaroundLeanDegrees = std::stof(val());
+        else if (k == "--schulter") a.game.turnaroundShrugDegrees = std::stof(val());
         else if (k == "--style") {  // CONCEPT
             const std::string v = val();
             if (v != "standard" && v != "konzept" && v != "concept") {

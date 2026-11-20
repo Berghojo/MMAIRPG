@@ -70,6 +70,15 @@ bool humanBodyAvailable();
 size_t humanBodyVertexCount();
 enum UnderwearMark : uint8_t { UW_FEMININE_BRIEFS = 1, UW_FEMININE_TOP = 2, UW_MASCULINE_BRIEFS = 4 };
 const std::vector<uint8_t>& humanUnderwearMarks();
+enum BodyPart : uint8_t { PART_TORSO, PART_ARM_LEFT, PART_ARM_RIGHT, PART_HEAD, PART_LEG_LEFT, PART_LEG_RIGHT, PART_HAND_LEFT, PART_HAND_RIGHT, PART_COUNT };
+std::array<float, PART_COUNT> bodyPartShares(const mm::SkinInfluence& skin);
+struct ConceptFit {
+    mm::Vec3 head;
+    float shoulderInset = 0;
+    float armLength = 1;
+    std::vector<mm::Vec3> offsets;
+};
+const std::array<ConceptFit, 2>& humanConceptFit();
 /** Morphs and fits the MakeHuman body for a human Appearance. Requires humanBodyAvailable(). */
 HumanBody buildHumanBody(const Appearance& a);
 

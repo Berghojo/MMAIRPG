@@ -126,7 +126,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   in the sheet's pose (`--turnaround`: `characterTurnaroundPose`, arms out, weapons hidden), plus one empty frame
   (`--ohne-figur`), and writes a sheet plus metrics (silhouette IoU, width profile, palette, lightness/contrast, detail)
   against the concept masks. Target: `classes_turnaround_all.png`, the 8 class figures from 4 sides each.
-  Run it before and after character changes and quote the numbers.
+  Run it before and after character changes and quote the numbers. AI sheets contradict themselves between views, so
+  `tools/consistent_concept_masks.py` derives `*_konsistent.png` masks one body can match (IoU reported as
+  "konsistent"); `tools/fit_concept_body.py` fits the human silhouette corrective `assets/human/concept_fit.mhc`
+  (shoulder inset and arm length per gender for the skeleton, then smooth cross-section profiles per body segment,
+  `tools/body_segments.py`, stored as bind-space offsets per vertex and gender, `applyConceptFit`) to them. Refit after body pipeline changes; judge the shaded body too, not only the IoU.
 - Humans use the MakeHuman base mesh (`game/content/humanbody.*`, assets in `assets/human/`, CC0 *assets*
   only: never copy MakeHuman code, it is AGPL). With a MakeHuman body the sculptor's `B` is the per-character
   bind pose (not `characterBindPose()`), skin is a proxy layer (field only), and outfits wrap the body

@@ -63,6 +63,8 @@ struct GameOptions {
     float turnaroundLegDegrees = 2.9f;
     float turnaroundArmForwardDegrees = 0.0f;
     float turnaroundElbowDegrees = 0.0f;
+    float turnaroundLeanDegrees = 0.0f;
+    float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
@@ -198,8 +200,8 @@ private:
     // streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
-        mm::GpuTexture skin, skinNormal;
-        int skinLayers = 0, skinNormalLayers = 0;
+        mm::GpuTexture skin, skinNormal, skinMuscle;
+        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
     std::unique_ptr<mm::TextureStreamer> streamer_;

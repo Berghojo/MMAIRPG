@@ -7,7 +7,7 @@
 //
 //   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
-//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file>] --out <file.png>
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space)] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -23,6 +23,7 @@
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/sim/character.hpp"
 #include "game/sim/npc.hpp"
 
 using namespace mm;
@@ -91,18 +92,79 @@ void raster(Canvas& cv, int x0, int pw, const std::vector<Tri>& tris, float yaw,
     }
 }
 
-bool writeBodyObj(const game::Appearance& look, const std::string& path) {
-    if (!game::humanBodyAvailable()) return std::fprintf(stderr, "MakeHuman-Koerper fehlt\n"), false;
-    const MeshData body = game::buildHumanBody(look).body;
+bool writeBodyParts(const MeshData& body, const std::string& path) {
     std::ofstream f(path);
-    for (const MeshVertex& v : body.vertices) f << "v " << v.px << ' ' << v.py << ' ' << v.pz << "\nvt " << v.u << ' ' << v.v << '\n';
+    for (const SkinInfluence& s : body.skin) {
+        const auto share = game::bodyPartShares(s);
+        for (size_t p = 0; p < share.size(); ++p) f << (p ? " " : "") << share[p];
+        f << '\n';
+    }
+    return bool(f);
+}
+
+bool writeBodyWeights(const MeshData& body, const std::string& path) {
+    std::ofstream f(path);
+    for (const SkinInfluence& s : body.skin) {
+        for (size_t k = 0; k < 4; ++k) f << (k ? " " : "") << int(s.bone[k]) << ' ' << float(s.weight[k]) / 255.0f;
+        f << '\n';
+    }
+    return bool(f);
+}
+
+bool writeBodyRig(const game::HumanBody& hb, const std::string& path) {
+    const game::HumanoidRig& r = game::humanoidRig();
+    std::ofstream f(path);
+    auto joint = [&](const char* name, int bone) {
+        const Vec3 p = hb.bind[size_t(bone)].transformPoint({0, 0, 0});
+        f << name << ' ' << bone << ' ' << p.x << ' ' << p.y << ' ' << p.z << '\n';
+    };
+    joint("pelvis", r.pelvis), joint("spine", r.spine), joint("chest", r.chest), joint("neck", r.neck), joint("head", r.head);
+    static const char* SIDE[] = {"_l", "_r"};
+    for (size_t s = 0; s < 2; ++s) {
+        const std::string side = SIDE[s];
+        joint(("shoulder" + side).c_str(), r.shoulder[s]), joint(("upperarm" + side).c_str(), r.upperArm[s]);
+        joint(("forearm" + side).c_str(), r.foreArm[s]), joint(("hand" + side).c_str(), r.hand[s]);
+        joint(("thigh" + side).c_str(), r.thigh[s]), joint(("shin" + side).c_str(), r.shin[s]), joint(("foot" + side).c_str(), r.foot[s]);
+    }
+    return bool(f);
+}
+
+std::vector<Mat4> bodySkinning(const game::HumanBody& hb, const Pose* pose) {
+    std::vector<Mat4> skinning(hb.bind.size());
+    if (!pose) return skinning;
+    std::vector<Mat4> world;
+    computeWorld(hb.skel, *pose, Mat4{}, world);
+    for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * hb.bind[b].inverse();
+    return skinning;
+}
+
+bool writeBodyObj(const game::Appearance& look, const std::string& path, const Pose* pose) {
+    if (!game::humanBodyAvailable()) return std::fprintf(stderr, "MakeHuman-Koerper fehlt\n"), false;
+    const game::HumanBody hb = game::buildHumanBody(look);
+    const MeshData& body = hb.body;
+    const std::vector<Mat4> skinning = bodySkinning(hb, pose);
+    std::ofstream f(path), linear(path + ".skin");
+    for (size_t i = 0; i < body.vertices.size(); ++i) {
+        const MeshVertex& v = body.vertices[i];
+        Vec3 p{v.px, v.py, v.pz}, posed{}, axis[3]{};
+        for (size_t k = 0; k < 4; ++k) {
+            const float w = float(body.skin[i].weight[k]) / 255.0f;
+            const Mat4& m = skinning[body.skin[i].bone[k]];
+            posed += m.transformPoint(p) * w;
+            axis[0] += m.transformDir({1, 0, 0}) * w, axis[1] += m.transformDir({0, 1, 0}) * w, axis[2] += m.transformDir({0, 0, 1}) * w;
+        }
+        f << "v " << posed.x << ' ' << posed.y << ' ' << posed.z << "\nvt " << v.u << ' ' << v.v << '\n';
+        for (const Vec3& a : axis) linear << a.x << ' ' << a.y << ' ' << a.z << ' ';
+        linear << '\n';
+    }
     f << "g SKIN\n";
     for (size_t t = 0; t + 2 < body.indices.size(); t += 3) {
         f << 'f';
         for (size_t k = 0; k < 3; ++k) f << ' ' << body.indices[t + k] + 1 << '/' << body.indices[t + k] + 1;
         f << '\n';
     }
-    return bool(f);
+    return bool(f) && bool(linear) && writeBodyParts(body, path + ".parts") && writeBodyWeights(body, path + ".weights") &&
+           writeBodyRig(hb, path + ".bones");
 }
 
 int roleOf(const std::string& s) {
@@ -120,7 +182,7 @@ int main(int argc, char** argv) {
     int lod = 0, size = 900, facial = -1;
     float zy0 = 0, zy1 = 0;
     bool wire = false, slots = false, posed = false, maskOnly = false;
-    float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0;
+    float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
@@ -151,7 +213,7 @@ int main(int argc, char** argv) {
             std::sscanf(val().c_str(), "%d,%d", &sk, &sv);
             look.sliders[size_t(std::clamp(sk, 0, int(game::SL_COUNT) - 1))] = uint8_t(std::clamp(sv, 0, 255));
         } else if (k == "--turnaround") {
-            posed = std::sscanf(val().c_str(), "%f,%f,%f,%f", &armDegrees, &legDegrees, &armForwardDegrees, &elbowDegrees) >= 2;
+            posed = std::sscanf(val().c_str(), "%f,%f,%f,%f,%f,%f", &armDegrees, &legDegrees, &armForwardDegrees, &elbowDegrees, &leanDegrees, &shrugDegrees) >= 2;
         } else if (k == "--yaws") {
             float d[4] = {};
             if (std::sscanf(val().c_str(), "%f,%f,%f,%f", &d[0], &d[1], &d[2], &d[3]) == 4)
@@ -165,7 +227,12 @@ int main(int argc, char** argv) {
         else return std::fprintf(stderr, "unbekannte Option %s\n", k.c_str()), 2;
     }
 
-    if (!bodyObj.empty()) return writeBodyObj(look, bodyObj) ? 0 : 1;
+    if (!bodyObj.empty()) {
+        const game::TurnaroundDetail detail{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f, leanDegrees * PI / 180.0f,
+                                                shrugDegrees * PI / 180.0f};
+        const Pose pose = game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, detail);
+        return writeBodyObj(look, bodyObj, posed ? &pose : nullptr) ? 0 : 1;
+    }
     JobSystem jobs;
     const auto t0 = std::chrono::steady_clock::now();
     if (facial >= 0) look.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(facial);
@@ -193,8 +260,9 @@ int main(int argc, char** argv) {
     std::vector<Mat4> skinning(m.inverseBind.size());
     std::vector<Mat4> world;
     if (posed) {
-        const game::TurnaroundArms arms{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f};
-        computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, arms), Mat4{}, world);
+        const game::TurnaroundDetail detail{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f, leanDegrees * PI / 180.0f,
+                                                shrugDegrees * PI / 180.0f};
+        computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, detail), Mat4{}, world);
         for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
     }
     auto skinned = [&](const MeshData& md, uint32_t i, Vec3& p, Vec3& n) {
