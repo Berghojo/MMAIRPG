@@ -217,8 +217,6 @@ struct Outfit {
     bool legCovered(int s) const { return !S.mechLeg[s] || (S.automaton() && S.look.prosthetic(ProstheticSlot(P_LEG_L + s)) == 0); }
 
     // ---- garments
-    /** A draped bandeau stands off the skin more than its offset: a torso garment encloses it explicitly. */
-    void encloseUnderwear(int l) { enclose(l, LAYER_UNDERWEAR); }
     /** Adds the draped (lofted) cloth of equipment slot `equip` to layer `l`, a layer gap further out. */
     void enclose(int l, int equip, float gap = LAYER_GAP + 0.001f) {
         for (size_t i = 0, n = S.layers.size(); i < n; ++i) {
@@ -291,7 +289,6 @@ struct Outfit {
         inflate += off;
         const int l = S.layer(slot, 0.011f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), inflate);
-        encloseUnderwear(l);
         LoftStyle st;
         st.drop = drop;
         S.drapeTorso(l, st);
@@ -476,7 +473,6 @@ struct Outfit {
     int corset(int slot, int lacingSlot, int buskSlot, bool cropped = false, float topEdge = NECKLINE, float apex = 0.035f) {
         const int l = S.layer(slot, 0.007f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), 0.0065f + off);
-        encloseUnderwear(l);
         LoftStyle st;  // boned: pulls the waist in, but bridges the cleavage
         st.drop = 2.0f, st.smooth = 2, st.hullArc = 1.1f;
         S.drapeTorso(l, st);
@@ -1771,10 +1767,9 @@ void dressOutfit(Sculptor& S) {
         for (size_t i = rivetFrom; i < o.rivetRecs.size(); ++i) o.rivetRecs[i].equip = int8_t(slot);
         from = S.layers.size(), modelledFrom = S.modelled.size(), rivetFrom = o.rivetRecs.size();
     };
-    const float base = S.automaton() ? 0.0f : UNDERWEAR_OFFSET;  // automatons have no underwear, only plating (o.off)
+    const float base = S.automaton() ? 0.0f : SKIN_CLEARANCE;
     const float minHose = base + LAYER_GAP;
 
-    // ---- Hose: over the underwear; `hoseHips` / `hoseShin` = its offset where the top and the shoes overlap it
     const Torso torso = top.id ? Torso(top.piece) : Torso::None;
     const bool longGarment = torso == Torso::Robe;
     float hoseHips = base, hoseShin = base;

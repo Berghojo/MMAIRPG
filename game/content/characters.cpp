@@ -88,7 +88,7 @@ void hairShadow(const std::vector<Layer>& layers, MeshData& skin) {
 }
 
 /** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
- * them and limbs replaced by prosthetics are dropped. Underwear and equipment sit only a few millimetres over the
+ * them and limbs replaced by prosthetics are dropped. Equipment sits only a few millimetres over the
  * skin, so skin counts as covered by them from 1.5 mm on (no skin pokes through the thin base layer). */
 MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
     const HumanoidRig& r = S.r;
@@ -159,18 +159,15 @@ std::vector<uint8_t> headBones(const Sculptor& S) {
     return head;
 }
 
-/** Splits `md` into the triangles whose first vertex is mostly bound to a bone in `inside` and the rest. Vertices are
- * duplicated where the halves meet, so each half has an open edge there that its simplification keeps in place. */
-std::pair<MeshData, MeshData> splitByBones(const MeshData& md, const std::vector<uint8_t>& inside) {
-    std::pair<MeshData, MeshData> out;
-    std::vector<uint32_t> remap[2] = {std::vector<uint32_t>(md.vertices.size(), UINT32_MAX), std::vector<uint32_t>(md.vertices.size(), UINT32_MAX)};
-    auto isInside = [&](uint32_t v) {
-        const uint8_t b = md.skin.empty() ? 0 : md.skin[v].bone[0];
-        return b < inside.size() && inside[b];
-    };
+/** Splits `md` into `parts` meshes by `partOf(first index of a triangle)`. Vertices are duplicated where parts meet, so
+ * each part has an open edge there that its simplification keeps in place. */
+template <class PartOf>
+std::vector<MeshData> splitTriangles(const MeshData& md, size_t parts, PartOf partOf) {
+    std::vector<MeshData> out(parts);
+    std::vector<std::vector<uint32_t>> remap(parts, std::vector<uint32_t>(md.vertices.size(), UINT32_MAX));
     for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
-        const int part = isInside(md.indices[t]) || isInside(md.indices[t + 1]) || isInside(md.indices[t + 2]) ? 0 : 1;
-        MeshData& dst = part == 0 ? out.first : out.second;
+        const size_t part = partOf(t);
+        MeshData& dst = out[part];
         for (int k = 0; k < 3; ++k) {
             const uint32_t v = md.indices[t + size_t(k)];
             uint32_t& r = remap[part][v];
@@ -183,6 +180,26 @@ std::pair<MeshData, MeshData> splitByBones(const MeshData& md, const std::vector
         }
     }
     return out;
+}
+
+enum SkinPart : size_t { SKIN_HEAD, SKIN_UNDERWEAR_EDGE, SKIN_BODY, SKIN_PARTS };
+
+std::vector<MeshData> splitSkin(const Sculptor& S, const MeshData& md, bool paintedUnderwear) {
+    const std::vector<uint8_t> head = headBones(S);
+    const std::vector<uint8_t>& marks = humanUnderwearMarks();
+    const uint8_t pattern = !paintedUnderwear || marks.size() != md.vertices.size() ? 0
+                            : feminineSkin(S.look)                               ? uint8_t(UW_FEMININE_BRIEFS | UW_FEMININE_TOP)
+                                                                                 : uint8_t(UW_MASCULINE_BRIEFS);
+    auto inHead = [&](uint32_t v) {
+        const uint8_t b = md.skin.empty() ? 0 : md.skin[v].bone[0];
+        return b < head.size() && head[b];
+    };
+    return splitTriangles(md, SKIN_PARTS, [&](size_t t) {
+        const uint32_t* tri = &md.indices[t];
+        if (inHead(tri[0]) || inHead(tri[1]) || inHead(tri[2])) return SKIN_HEAD;
+        if ((marks.empty() ? 0 : (marks[tri[0]] | marks[tri[1]] | marks[tri[2]])) & pattern) return SKIN_UNDERWEAR_EDGE;
+        return SKIN_BODY;
+    });
 }
 
 /** For every vertex of `md` the index of the first vertex at the same position (split normals and UV seams joined). */
@@ -394,8 +411,6 @@ void unwrapHairSeam(MeshData& md) {
     }
 }
 
-constexpr float SKIN_TIGHT_MAX_ERR = sculpt::UNDERWEAR_OFFSET * 0.4f;
-
 float simplifyError(const Layer& L, int lod) {
     static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
     static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
@@ -404,8 +419,7 @@ float simplifyError(const Layer& L, int lod) {
     const bool glowFaceOverBezel = L.slot == GLOW;
     const int detail = glowFaceOverBezel ? 0 : lod;
     const float error = std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hardSurfaceTolerance;
-    const bool skinTight = L.equip == sculpt::LAYER_UNDERWEAR && lod == 0;
-    return skinTight ? std::min(error, SKIN_TIGHT_MAX_ERR) : error;
+    return error;
 }
 
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
@@ -670,7 +684,6 @@ Appearance archetypeAppearance(Archetype a) {
 void sculpt::sculptCharacter(Sculptor& S) {
     S.buildBody();
     S.skin();
-    S.underwear();
     if (S.automaton()) S.automatonChassis();
     dressOutfit(S);
     S.prosthetics();
@@ -810,16 +823,16 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (slots[k] == SKIN) hairShadow(S.layers, fitted);
-            // the face keeps the MakeHuman detail (a few millimetres move lips, lids and nose); the body under the
-            // clothes may coarsen more. Split at the neck: the cut is an open edge both halves keep, so no crack opens
-            static constexpr float HEAD_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
+            static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
-            const auto [head, body] = splitByBones(fitted, headBones(S));
+            const std::vector<MeshData> skinParts = splitSkin(S, fitted, slots[k] == SKIN);
             for (int lod = 0; lod < m.lodCount; ++lod) {
-                if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance
+                const bool lashesInvisibleInCrowd = slots[k] == LASH && lod == 2;
+                if (lashesInvisibleInCrowd) continue;
                 MeshData& dst = m.lods[size_t(lod)].slots[size_t(slots[k])];
-                appendMesh(dst, simplifyMakeHuman(head, HEAD_ERR[lod]));
-                appendMesh(dst, simplifyMakeHuman(body, BODY_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_HEAD], DETAIL_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_BODY], BODY_ERR[lod]));
             }
         }
     }

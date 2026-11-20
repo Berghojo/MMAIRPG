@@ -392,6 +392,17 @@ bool humanBodyAvailable() { return asset().ok; }
 
 size_t humanBodyVertexCount() { return asset().ok ? asset().mesh("body")->vert.size() : 0; }
 
+const std::vector<uint8_t>& humanUnderwearMarks() {
+    static const std::vector<uint8_t> marks = [] {
+        constexpr uint32_t MAX_VERTICES = 1u << 20;
+        ByteReader r(readFileBytes(humanAssetDir() + "/underwear.mhu"));
+        std::vector<uint8_t> v;
+        if (!r.magic("MMUW") || !r.array(v, MAX_VERTICES)) v.clear();
+        return v;
+    }();
+    return marks;
+}
+
 HumanBody buildHumanBody(const Appearance& look) {
     const Asset& A = asset();
     const HumanoidRig& rig = humanoidRig();

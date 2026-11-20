@@ -513,13 +513,15 @@ Appearance presetAppearance(Species s, int index) {
     return a;
 }
 
+bool feminineSkin(const Appearance& a) { return a.s(SL_BUILD) >= 0.5f; }
+
 Appearance nakedAppearance(Species s, bool feminine) {
     Appearance a;
     a.species = s;
     a.set(SL_BUILD, feminine ? 0.85f : 0.15f);
     if (s == Species::Human) a.styles[size_t(StyleCategory::Hair)] = uint8_t(feminine ? Hair::Long : Hair::Cropped);
     a.colours[C_SKIN] = uint8_t(s == Species::Human ? 2 : 0);
-    a.colours[C_CLOTH2] = 15;  // underwear: plain undyed linen
+    a.colours[C_CLOTH2] = 15;
     a.sanitize();
     return a;
 }
@@ -548,7 +550,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN] = {colour(C_SKIN), 0.5f, 0, 0, 4};
         m[FLESH] = m[SKIN];
         // the MakeHuman body samples the photo detail; brows in the hair colour, darker
-        m[SKIN].detailLayer = a.s(SL_BUILD) >= 0.5f ? 0 : 1;
+        m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
         m[SKIN].browColour = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
     }

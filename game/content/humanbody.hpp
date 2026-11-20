@@ -67,6 +67,8 @@ std::string humanAssetDir();
 bool humanBodyAvailable();
 /** Vertex count of HumanBody::body (the render vertices of the skin mesh); 0 without the asset. */
 size_t humanBodyVertexCount();
+enum UnderwearMark : uint8_t { UW_FEMININE_BRIEFS = 1, UW_FEMININE_TOP = 2, UW_MASCULINE_BRIEFS = 4 };
+const std::vector<uint8_t>& humanUnderwearMarks();
 /** Morphs and fits the MakeHuman body for a human Appearance. Requires humanBodyAvailable(). */
 HumanBody buildHumanBody(const Appearance& a);
 

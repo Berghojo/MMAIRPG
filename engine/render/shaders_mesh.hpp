@@ -429,6 +429,12 @@ void main() {
         s.albedo = mix(s.albedo, v_lips.rgb * (0.6 + 0.8 * d.rgb), lip);
         s.rough = mix(s.rough, 0.3, lip);
       }
+      vec2 underwear = texture(u_skinDetail, vec3(v_uv, float(textureSize(u_skinDetail, 0).z - 1))).gb;
+      bool feminineBody = v_detail.x < 0.5;
+      float fabric = feminineBody ? max(smoothstep(0.7, 0.9, underwear.x), smoothstep(0.4, 0.6, underwear.y)) : smoothstep(0.2, 0.4, underwear.x);
+      s.albedo = mix(s.albedo, vec3(0.03, 0.028, 0.03) * (0.7 + 0.6 * d.rgb), fabric);
+      s.rough = mix(s.rough, 0.72, fabric);
+      s.translucency *= 1.0 - fabric;
     } else {
       s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
     }

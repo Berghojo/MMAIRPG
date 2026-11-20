@@ -176,7 +176,8 @@ uint64_t characterBuildStamp(const std::string& executable) {
     if (!ec) h = (h ^ size) * 1099511628211ull;
     const auto t = fs::last_write_time(executable, ec);
     if (!ec) h = (h ^ uint64_t(t.time_since_epoch().count())) * 1099511628211ull;
-    return (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
+    h = (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
+    return (h ^ fileHash(humanAssetDir() + "/underwear.mhu")) * 1099511628211ull;
 }
 
 std::string defaultModelCacheDir() {

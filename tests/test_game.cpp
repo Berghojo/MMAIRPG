@@ -2077,7 +2077,7 @@ TEST("Animation: Federn deterministisch, Landung staucht, Vorlage beim Anlaufen"
 // ------------------------------------------------------------------ equipment (items, slots, layering)
 
 namespace {
-/** Lowest field value of the layers of equipment slot `slot` (LAYER_UNDERWEAR included) at `p`; 1 if none is near. */
+/** Lowest field value of the layers of equipment slot `slot` at `p`; 1 if none is near. */
 float slotField(const game::sculpt::Sculptor& S, int slot, Vec3 p) {
     float f = 1.0f;
     for (const game::sculpt::Layer& L : S.layers) {
@@ -2120,7 +2120,7 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
         game::sculpt::Sculptor S(look);
         game::sculpt::sculptCharacter(S);
         if (!S.mh) continue;  // the MakeHuman skin gives the sample points; SDF bodies are covered by their wraps
-        Ratio topHose, shoeHose, shTop, hoseUnder, topUnder, onSkin;
+        Ratio topHose, shoeHose, shTop, onSkin;
         const bool greaves = look.item(game::EQ_TROUSERS) == game::IT_GREAVES;  // plates strap over the boots
         const auto& vs = S.mh->body.vertices;
         for (size_t i = 0; i < vs.size(); i += 3) {
@@ -2128,19 +2128,14 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
             topHose.add(layerViolation(S, p, n, game::EQ_TROUSERS, game::EQ_TOP, 0.0015f));
             if (!greaves) shoeHose.add(layerViolation(S, p, n, game::EQ_TROUSERS, game::EQ_SHOES, 0.0015f));
             shTop.add(layerViolation(S, p, n, game::EQ_TOP, game::EQ_SHOULDERS, 0.0015f));
-            hoseUnder.add(layerViolation(S, p, n, game::sculpt::LAYER_UNDERWEAR, game::EQ_TROUSERS, 0.0015f, 0.0012f));
-            topUnder.add(layerViolation(S, p, n, game::sculpt::LAYER_UNDERWEAR, game::EQ_TOP, 0.0015f, 0.0012f));
-            for (int s = 0; s <= game::EQ_COUNT; ++s) onSkin.add(std::abs(slotField(S, s, p)) < 0.0012f);
+            for (int s = 0; s < game::EQ_COUNT; ++s) onSkin.add(std::abs(slotField(S, s, p)) < 0.0012f);
         }
         // a few percent are crotch gaps and the rims of hanging pieces (apron panel, mantle hem)
         CHECK(topHose.frac() < 0.07f);
         CHECK(shoeHose.frac() < 0.02f);
         CHECK(shTop.frac() < 0.12f);  // a mantle over a bodice ends right at the bust: its hem samples count
-        CHECK(hoseUnder.frac() < 0.04f);
-        CHECK(topUnder.frac() < 0.05f);
         // garment surfaces on the skin itself (z-fighting with it) only where a hem or cut crosses it
         CHECK(onSkin.frac() < 0.005f);
-        if (look.item(game::EQ_TROUSERS) != 0 && look.item(game::EQ_TOP) != game::IT_ROBE) CHECK(hoseUnder.all > 20);  // the briefs really are under the trousers
     }
 }
 
@@ -2405,8 +2400,7 @@ TEST("Ausruestung: Werte - Ruestung, Gegenstaende und Prothesen stapeln sich in 
     CHECK(game::augmentStats(full).capacity > game::augmentStats(naked).capacity);
 }
 
-TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall und Archetypen angezogen") {
-    constexpr int BRIEFS = 1, BRIEFS_CUPS_AND_BAND = 4;
+TEST("Ausruestung: Grundfigur nackt ohne Kleidungslagen, Voreinstellungen, Zufall und Archetypen angezogen") {
     for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton})
         for (bool fem : {false, true}) {
             const game::Appearance n = game::nakedAppearance(sp, fem);
@@ -2414,14 +2408,9 @@ TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall u
             for (int p = 0; p < game::P_COUNT; ++p) CHECK_EQ(n.prosthetic(game::ProstheticSlot(p)), 0);
             game::sculpt::Sculptor S(n);
             game::sculpt::sculptCharacter(S);
-            int under = 0, equipped = 0;
-            for (const game::sculpt::Layer& L : S.layers) {
-                under += L.equip == game::sculpt::LAYER_UNDERWEAR;
-                equipped += L.equip >= 0 && L.equip < game::EQ_COUNT;
-            }
+            int equipped = 0;
+            for (const game::sculpt::Layer& L : S.layers) equipped += L.equip >= 0;
             CHECK_EQ(equipped, 0);
-            if (sp == game::Species::Automaton) CHECK_EQ(under, 0);  // the plating is its base
-            else CHECK(under >= (fem ? BRIEFS_CUPS_AND_BAND : BRIEFS));
         }
     auto dressed = [](const game::Appearance& a) {
         return a.item(game::EQ_TOP) != 0 && a.item(game::EQ_TROUSERS) != 0 && a.item(game::EQ_SHOES) != 0;
