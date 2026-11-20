@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <tuple>
 #include <string>
@@ -380,13 +381,21 @@ void BodyField::weights(Vec3 p, float* out, size_t bones) const {
 
 Vec3 BodyField::nearestSkinPoint(Vec3 p) const {
     const Vec3 g = (p - lo) * (1.0f / cell);
-    const int i = int(std::lround(g.x)), j = int(std::lround(g.y)), k = int(std::lround(g.z));
-    if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return p;
-    const uint16_t t = tri[(size_t(k) * size_t(ny) + size_t(j)) * size_t(nx) + size_t(i)];
-    if (t == NONE) return p;
-    const Vec3 a = pos[idx[size_t(t) * 3]], b = pos[idx[size_t(t) * 3 + 1]], c = pos[idx[size_t(t) * 3 + 2]];
-    const Vec3 w = closestBary(p, a, b, c);
-    return a * w.x + b * w.y + c * w.z;
+    const int i0 = int(std::floor(g.x)), j0 = int(std::floor(g.y)), k0 = int(std::floor(g.z));
+    Vec3 nearest = p;
+    float nearestDistance = std::numeric_limits<float>::max();
+    for (int corner = 0; corner < 8; ++corner) {
+        const int i = i0 + (corner & 1), j = j0 + ((corner >> 1) & 1), k = k0 + (corner >> 2);
+        if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) continue;
+        const uint16_t t = tri[(size_t(k) * size_t(ny) + size_t(j)) * size_t(nx) + size_t(i)];
+        if (t == NONE) continue;
+        const Vec3 a = pos[idx[size_t(t) * 3]], b = pos[idx[size_t(t) * 3 + 1]], c = pos[idx[size_t(t) * 3 + 2]];
+        const Vec3 w = closestBary(p, a, b, c);
+        const Vec3 candidate = a * w.x + b * w.y + c * w.z;
+        const float distance = dot(candidate - p, candidate - p);
+        if (distance < nearestDistance) nearestDistance = distance, nearest = candidate;
+    }
+    return nearest;
 }
 
 void BodyField::bounds(uint32_t boneMask, Vec3& l, Vec3& h) const {
