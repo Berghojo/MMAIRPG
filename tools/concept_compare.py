@@ -10,7 +10,9 @@ traced polygon; `close`: n px closing plus hole fill for dark clothing on a dark
 frame leer.png), cuts the figure out by their difference, and writes per view:
 silhouette IoU after normalising both figures to the same height, the width profile over the height
 (shoulder, waist, hip), colour (CIELAB mean, contrast, palette distance) and detail density
-(mean luminance gradient inside the figure). Output: metrics.json, summary.txt, sheet.png.
+(mean luminance gradient inside the figure), plus a similarity per category in 0..1 (silhouette = IoU; profile = 1 -
+summed width difference / concept width; proportions and lightness, contrast, chroma, detail = smaller / larger;
+palette = 1 - delta E / PALETTE_SCALE). Output: metrics.json, summary.txt, sheet.png.
 """
 import json
 import os
@@ -33,6 +35,9 @@ SATURATION_STEP = 0.05
 ANKLE_HEIGHT = 0.07
 FOOT_REACH = 14
 STUDIO_DIFFERENCE = 0.02
+PALETTE_SCALE = 50.0
+PROPORTIONS = ("shoulder", "waist_to_shoulder", "hip_to_shoulder", "aspect")
+RATIO_CATEGORIES = ("lightness", "contrast", "chroma", "detail")
 
 
 def load_rgb(path):
@@ -222,6 +227,21 @@ def measure(rgb, mask):
     }
 
 
+def ratio(a, b):
+    return float(min(abs(a), abs(b)) / max(abs(a), abs(b), 1e-6))
+
+
+def similarity(c, g, iou, palette_delta_e):
+    rows = (c["profile"] > 0) | (g["profile"] > 0)
+    profile = 1 - np.abs(c["profile"] - g["profile"])[rows].sum() / max(c["profile"][rows].sum(), 1e-6)
+    out = {"silhouette": iou, "profile": float(max(0.0, profile)),
+           "proportions": float(np.mean([ratio(c[k], g[k]) for k in PROPORTIONS])),
+           "palette": float(max(0.0, 1 - palette_delta_e / PALETTE_SCALE))}
+    for k in RATIO_CATEGORIES:
+        out[k] = ratio(c[k], g[k])
+    return out
+
+
 def compare_view(concept_rgb, concept_mask, game_rgb, game_mask):
     c_rgb, c_mask = normalise(concept_rgb, concept_mask)
     g_rgb, g_mask = normalise(game_rgb, game_mask)
@@ -229,6 +249,7 @@ def compare_view(concept_rgb, concept_mask, game_rgb, game_mask):
     iou = float((c_mask & g_mask).sum() / max((c_mask | g_mask).sum(), 1))
     metrics = {"silhouette_iou": iou, "profile_error": float(np.abs(c["profile"] - g["profile"]).mean()),
                "palette_delta_e": palette_distance(c["palette"], g["palette"])}
+    metrics["similarity"] = similarity(c, g, iou, metrics["palette_delta_e"])
     for key in ("shoulder", "waist_to_shoulder", "hip_to_shoulder", "aspect", "lightness", "contrast", "chroma", "warmth", "detail"):
         metrics[key] = {"konzept": c[key], "spiel": g[key]}
     metrics["profile"] = {"konzept": [float(c["profile"][int(t * NORMAL_HEIGHT)]) for t in PROFILE_LEVELS],
@@ -373,6 +394,7 @@ def compare(targets_path, render_dir, out_dir, only=""):
                          f"Palette dE {metrics['palette_delta_e']:5.1f}  Helligkeit {metrics['lightness']['konzept']:5.1f}/"
                          f"{metrics['lightness']['spiel']:5.1f}  Kontrast {metrics['contrast']['konzept']:5.1f}/{metrics['contrast']['spiel']:5.1f}  "
                          f"Detail {metrics['detail']['konzept']:4.2f}/{metrics['detail']['spiel']:4.2f}")
+            lines.append(f"{'':24s} Aehnlichkeit " + "  ".join(f"{k} {v * 100:3.0f}%" for k, v in metrics["similarity"].items()))
     json.dump(results, open(os.path.join(out_dir, "metrics.json"), "w"), indent=1)
     open(os.path.join(out_dir, "summary.txt"), "w").write("\n".join(lines) + "\n")
     print("\n".join(lines))
