@@ -378,6 +378,17 @@ void BodyField::weights(Vec3 p, float* out, size_t bones) const {
         }
 }
 
+Vec3 BodyField::nearestSkinPoint(Vec3 p) const {
+    const Vec3 g = (p - lo) * (1.0f / cell);
+    const int i = int(std::lround(g.x)), j = int(std::lround(g.y)), k = int(std::lround(g.z));
+    if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return p;
+    const uint16_t t = tri[(size_t(k) * size_t(ny) + size_t(j)) * size_t(nx) + size_t(i)];
+    if (t == NONE) return p;
+    const Vec3 a = pos[idx[size_t(t) * 3]], b = pos[idx[size_t(t) * 3 + 1]], c = pos[idx[size_t(t) * 3 + 2]];
+    const Vec3 w = closestBary(p, a, b, c);
+    return a * w.x + b * w.y + c * w.z;
+}
+
 void BodyField::bounds(uint32_t boneMask, Vec3& l, Vec3& h) const {
     l = {1e9f, 1e9f, 1e9f};
     h = {-1e9f, -1e9f, -1e9f};

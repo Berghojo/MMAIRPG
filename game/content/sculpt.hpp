@@ -12,6 +12,7 @@
 #include "engine/render/hardsurface.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/humanbeard.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/sim/character.hpp"
 
@@ -85,6 +86,7 @@ struct Shape {
     Vec3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};  // local frame (plane normal = ay)
     Vec3 r{0.1f, 0.1f, 0.1f};                    // radii, box half extents; cone: r.x start, r.y end; cylinder: r.x; field: r.x inflation
     const BodyField* field = nullptr;            // Field: the skin of the bones in `boneMask`
+    const FacialHairGrowth* growth = nullptr;
     const Loft* loft = nullptr;                  // LoftK (r.x: inflation)
     uint32_t boneMask = 0;
     float round = 0, shellT = 0, k = 0, noiseAmp = 0, noiseFreq = 1;
@@ -197,6 +199,7 @@ public:
     static constexpr float ARMOUR_CREASE = 14.0f;
     std::vector<Modelled> modelled;
     std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
+    std::optional<FacialHairGrowth> facialHairGrowth;
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating
     std::vector<Shape> lips;  // upper and lower lip (tinted LIPS layer)

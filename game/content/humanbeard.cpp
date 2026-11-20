@@ -13,76 +13,130 @@ using mm::Vec3;
 namespace {
 
 constexpr float STUBBLE_DENSITY = 0.7f;
+constexpr float SPARSE_HAIR_DENSITY = 0.2f, FULL_HAIR_DENSITY = 1.0f;
+constexpr float BARE_SKIN_BURIES_HAIR = 0.0045f;
+constexpr float SIDEBURN_DENSITY = 0.65f;
+constexpr float STUBBLE_FEATHER = 0.018f;
+constexpr float FACE_TOP = 0.14f, FACE_BOTTOM = -0.09f;
 
 float smooth(float a, float b, float x) {
     const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
     return t * t * (3 - 2 * t);
 }
 
-/** Hair density (0..1) and strand length at a point of the sculptor's head-local layout (eyes at (+-0.032, 0.1,
- * 0.078), mouth line y 0.028, lips z 0.0985; +Y up, +Z forward). */
 struct Growth {
     float density = 0, length = 0;
 };
-Growth growth(FacialHair kind, Vec3 l) {
+
+struct BeardLength {
+    float upperLip, cheek, chin;
+};
+
+BeardLength beardLength(FacialHair kind) {
+    switch (kind) {
+        case FacialHair::FullBeard: return {0.0045f, 0.0055f, 0.011f};
+        case FacialHair::ShortBeard: return {0.0035f, 0.004f, 0.006f};
+        case FacialHair::MuttonChops: return {0.005f, 0.007f, 0.007f};
+        case FacialHair::Goatee: return {0.005f, 0.005f, 0.011f};
+        case FacialHair::Moustache: return {0.0055f, 0.0f, 0.0f};
+        default: return {0, 0, 0};
+    }
+}
+
+float lipsMask(float ax, Vec3 l) {
+    return smooth(0.032f, 0.02f, ax) * smooth(0.01f, 0.019f, l.y) * smooth(0.04f, 0.032f, l.y) * smooth(0.078f, 0.088f, l.z);
+}
+
+float lerp(float a, float b, float t) { return a + (b - a) * std::clamp(t, 0.0f, 1.0f); }
+
+float cheekLine(Vec3 l) {
+    constexpr float SIDEBURN_FOOT_Z = 0.005f, SIDEBURN_FOOT_Y = 0.07f, MOUTH_CORNER_Z = 0.075f, MOUTH_CORNER_Y = 0.036f;
+    return lerp(SIDEBURN_FOOT_Y, MOUTH_CORNER_Y, (l.z - SIDEBURN_FOOT_Z) / (MOUTH_CORNER_Z - SIDEBURN_FOOT_Z));
+}
+
+float frontOfEar(Vec3 l, float feather) {
+    const float besideEar = smooth(-0.008f - feather, 0.004f, l.z), behindJaw = smooth(-0.022f - feather, -0.004f, l.z);
+    return lerp(behindJaw, besideEar, smooth(0.02f, 0.045f, l.y));
+}
+
+float belowJaw(Vec3 l, float feather) {
+    constexpr float NAPE_SIDE_Z = -0.02f, NAPE_SIDE_Y = 0.005f, THROAT_Z = 0.05f, THROAT_Y = -0.035f;
+    const float neckline = lerp(NAPE_SIDE_Y, THROAT_Y, (l.z - NAPE_SIDE_Z) / (THROAT_Z - NAPE_SIDE_Z));
+    return smooth(neckline - 0.01f - feather, neckline + 0.01f, l.y);
+}
+
+float sideburnBand(float ax, Vec3 l) {
+    return smooth(0.045f, 0.06f, ax) * smooth(0.14f, 0.12f, l.y) * smooth(-0.006f, 0.002f, l.z) * smooth(0.034f, 0.016f, l.z);
+}
+
+float mouthCorners(float ax, Vec3 l) {
+    return smooth(0.024f, 0.03f, ax) * smooth(0.046f, 0.036f, ax) * smooth(0.012f, 0.022f, l.y) * smooth(0.046f, 0.036f, l.y) * smooth(0.06f, 0.07f, l.z);
+}
+
+float chinWeight(float ax, Vec3 l) { return smooth(0.03f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax); }
+
+Growth growth(FacialHair kind, Vec3 l, float feather) {
     const float ax = std::abs(l.x);
-    if (l.z < -0.03f) return {};
-    const bool lips = ax < 0.026f && l.y > 0.019f && l.y < 0.036f && l.z > 0.085f;
-    if (lips) return {};
-    // upper lip, under the nose
-    const float upperLip = (l.y >= 0.035f && l.z > 0.078f) ? smooth(0.034f, 0.027f, ax) * smooth(0.058f, 0.051f, l.y) : 0.0f;
-    // the beard's upper edge runs from the sideburn (in front of the ear) down to the mouth corner
-    const float edge = 0.112f - (0.112f - 0.045f) * smooth(0.068f, 0.03f, ax);
-    const float belowCheek = smooth(edge + 0.006f, edge - 0.014f, l.y);  // a soft, thinning edge
-    const float sideburn = smooth(0.04f, 0.055f, ax) * smooth(0.114f, 0.1f, l.y) * smooth(-0.025f, -0.01f, l.z);
+    const float upperLip = smooth(0.031f, 0.037f, l.y) * smooth(0.07f, 0.08f, l.z) * smooth(0.036f, 0.026f, ax) * smooth(0.058f, 0.047f, l.y);
+    const float edge = cheekLine(l);
+    const float sideburn = SIDEBURN_DENSITY * sideburnBand(ax, l);
+    const float belowCheek = std::max(smooth(edge + 0.008f + feather, edge - 0.014f, l.y), sideburn) * frontOfEar(l, feather);
+    const float moustache = std::max(upperLip, mouthCorners(ax, l));
     const float chin = smooth(0.034f, 0.024f, ax) * smooth(0.022f, 0.012f, l.y);
-    const float neck = smooth(-0.055f, -0.03f, l.y);  // the beard stops just under the jaw
-    Growth g;
+    const float neck = belowJaw(l, feather);
+    float density = 0;
     switch (kind) {
         case FacialHair::FullBeard:
         case FacialHair::ShortBeard:
         case FacialHair::Stubble:
-            g.density = std::max(upperLip, belowCheek * neck) * (kind == FacialHair::Stubble ? STUBBLE_DENSITY : 1.0f);
-            g.length = upperLip > 0.5f ? 0.011f : 0.016f + 0.02f * smooth(0.04f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax);
+            density = std::max(moustache, belowCheek * neck) * (kind == FacialHair::Stubble ? STUBBLE_DENSITY : 1.0f);
             break;
         case FacialHair::MuttonChops:
-            g.density = std::max({upperLip, sideburn * smooth(0.01f, 0.03f, l.y), belowCheek * smooth(0.042f, 0.052f, ax) * smooth(0.012f, 0.03f, l.y)});
-            g.length = 0.013f;
+            density = std::max({upperLip, sideburnBand(ax, l) * smooth(0.01f, 0.03f, l.y), belowCheek * smooth(0.042f, 0.052f, ax) * smooth(0.012f, 0.03f, l.y)});
             break;
-        case FacialHair::Goatee:
-            g.density = std::max(upperLip, chin * smooth(-0.05f, -0.03f, l.y));
-            g.length = upperLip > 0.5f ? 0.014f : 0.024f;
-            break;
-        case FacialHair::Moustache:
-            g.density = upperLip;
-            g.length = 0.013f;
-            break;
+        case FacialHair::Goatee: density = std::max(moustache, chin * smooth(-0.05f, -0.03f, l.y)); break;
+        case FacialHair::Moustache: density = upperLip; break;
         default: break;
     }
-    return g;
+    density *= 1.0f - lipsMask(ax, l);
+    const BeardLength len = beardLength(kind);
+    const float beard = len.cheek + (len.chin - len.cheek) * chinWeight(ax, l);
+    return {density, beard + (len.upperLip - beard) * upperLip};
 }
-
-/** Inverse of HumanBody::headPoint on top of the head bone: bind position -> sculptor head-local layout. */
-struct HeadLocal {
-    const HumanBody& hb;
-    mm::Mat4 toHead;
-    HeadLocal(const HumanBody& b, int headBone) : hb(b), toHead(b.bind[size_t(headBone)].inverse()) {}
-    Vec3 operator()(Vec3 p) const {
-        const Vec3 q = toHead.transformPoint(p);
-        return Vec3{q.x / hb.sx, 0.1f + (q.y - hb.eyeMid.y) / (q.y >= hb.eyeMid.y ? hb.syUp : hb.syLow),
-                    0.078f + (q.z - hb.eyeMid.z) / (q.z >= hb.eyeMid.z ? hb.szFront : hb.szBack)};
-    }
-};
 
 }  // namespace
 
+FacialHairGrowth::FacialHairGrowth(const HumanBody& hb, FacialHair kind, int headBone)
+    : hb_(hb), kind_(kind), toHead_(hb.bind[size_t(headBone)].inverse()) {}
+
+Vec3 FacialHairGrowth::headLocal(Vec3 bindPoint) const {
+    const Vec3 q = toHead_.transformPoint(bindPoint);
+    return Vec3{q.x / hb_.sx, 0.1f + (q.y - hb_.eyeMid.y) / (q.y >= hb_.eyeMid.y ? hb_.syUp : hb_.syLow),
+                0.078f + (q.z - hb_.eyeMid.z) / (q.z >= hb_.eyeMid.z ? hb_.szFront : hb_.szBack)};
+}
+
+float FacialHairGrowth::density(Vec3 bindPoint) const {
+    const Vec3 l = headLocal(bindPoint);
+    if (kind_ == FacialHair::None || l.y < FACE_BOTTOM || l.y > FACE_TOP) return 0.0f;
+    return std::clamp(growth(kind_, l, STUBBLE_FEATHER).density, 0.0f, 1.0f);
+}
+
+float FacialHairGrowth::thickness(Vec3 bindPoint) const {
+    const Vec3 l = headLocal(bindPoint);
+    if (kind_ == FacialHair::None || l.y < FACE_BOTTOM || l.y > FACE_TOP) return -BARE_SKIN_BURIES_HAIR;
+    const Growth g = growth(kind_, l, 0.0f);
+    const float full = g.length * hb_.headScale();
+    return -BARE_SKIN_BURIES_HAIR + (full + BARE_SKIN_BURIES_HAIR) * smooth(SPARSE_HAIR_DENSITY, FULL_HAIR_DENSITY, g.density);
+}
+
+float FacialHairGrowth::maxThickness() const {
+    const BeardLength len = beardLength(kind_);
+    return std::max({len.upperLip, len.cheek, len.chin}) * hb_.headScale();
+}
+
 void beardShadow(const HumanBody& hb, FacialHair kind, int headBone, MeshData& body) {
-    const HeadLocal headLocal(hb, headBone);
-    for (mm::MeshVertex& v : body.vertices) {
-        const Vec3 l = headLocal({v.px, v.py, v.pz});
-        const float d = (kind == FacialHair::None || l.y < -0.09f || l.y > 0.14f) ? 0.0f : growth(kind, l).density;
-        v.r = uint8_t(std::lround(255.0f * std::clamp(d, 0.0f, 1.0f)));
-    }
+    const FacialHairGrowth hair(hb, kind, headBone);
+    for (mm::MeshVertex& v : body.vertices) v.r = uint8_t(std::lround(255.0f * hair.density({v.px, v.py, v.pz})));
 }
 
 }  // namespace game

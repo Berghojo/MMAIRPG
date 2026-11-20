@@ -64,12 +64,18 @@ float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool 
 }
 
 constexpr float HAIRLINE_FADE = 0.012f;
+constexpr float HAIR_NORMAL_STEP = 0.003f;
+constexpr float FACIAL_HAIR_LEAST_AO = 0.6f;
 constexpr float SHAVED_SCALP_DENSITY = 0.75f;
+
+bool isGrownFacialHair(const Layer& L) {
+    return std::any_of(L.shapes.begin(), L.shapes.end(), [](const Shape& s) { return s.growth != nullptr; });
+}
 
 float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
     float density = 0;
     for (const Layer& L : layers) {
-        if (L.slot != HAIR) continue;
+        if (L.slot != HAIR || isGrownFacialHair(L)) continue;
         const Vec3 outside{std::max({L.lo.x - p.x, 0.0f, p.x - L.hi.x}), std::max({L.lo.y - p.y, 0.0f, p.y - L.hi.y}),
                            std::max({L.lo.z - p.z, 0.0f, p.z - L.hi.z})};
         if (length(outside) > HAIRLINE_FADE) continue;
@@ -432,17 +438,20 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     auto sdf = [&](Vec3 p) { return L.eval(p, 0); };
     const Vec3 pad{L.cell * 2, L.cell * 2, L.cell * 2};
     const IsoMesh iso = polygonize(sdf, L.lo - pad, L.hi + pad, L.cell);
+    const bool grownFacialHair = isGrownFacialHair(L);
     // each LOD simplifies the previous one (cascade): the full surface-nets mesh is decimated once
     std::vector<Vec3> pos = iso.positions;
     std::vector<uint32_t> idx = iso.indices;
     for (int lod = 0; lod < lods; ++lod) {
         simplifyMesh(pos, idx, simplifyError(L, lod));
         const float h = L.cell * 0.25f;
-        auto grad = [&](Vec3 p) {
-            return Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),
-                        sdf(p + Vec3{0, 0, h}) - sdf(p - Vec3{0, 0, h})} *
-                   (0.5f / h);
+        auto gradient = [&](Vec3 p, float step) {
+            return Vec3{sdf(p + Vec3{step, 0, 0}) - sdf(p - Vec3{step, 0, 0}), sdf(p + Vec3{0, step, 0}) - sdf(p - Vec3{0, step, 0}),
+                        sdf(p + Vec3{0, 0, step}) - sdf(p - Vec3{0, 0, step})} *
+                   (0.5f / step);
         };
+        auto grad = [&](Vec3 p) { return gradient(p, h); };
+        const float normalStep = L.slot == HAIR ? std::max(h, HAIR_NORMAL_STEP) : h;
         // back onto the true surface, then drop triangles buried inside other layers
         std::vector<uint8_t> hidden(pos.size());
         for (size_t i = 0; i < pos.size(); ++i) {
@@ -462,7 +471,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                 const uint32_t v = idx[t + size_t(k)];
                 if (remap[v] == UINT32_MAX) {
                     remap[v] = uint32_t(md.vertices.size());
-                    const Vec3 p = pos[v], n = normalize(grad(p));
+                    const Vec3 p = pos[v], n = normalize(gradient(p, normalStep));
                     // ambient occlusion from the whole character along the normal
                     float occ = 0;
                     for (float hh : {0.012f, 0.025f, 0.05f, 0.1f})
@@ -479,7 +488,8 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                     float u = own ? dot(rel, own->ax) / std::max(own->r.x, 1e-3f) : 0.0f;
                     float v2 = own ? dot(rel, own->ay) / std::max(own->r.y, 1e-3f) : 0.0f;
                     if (L.flow.on) L.flow.uv(p, u, v2);
-                    md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, 1.0f - 0.85f * occ / 4.0f);
+                    const float ao = 1.0f - 0.85f * occ / 4.0f;
+                    md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, grownFacialHair ? std::max(ao, FACIAL_HAIR_LEAST_AO) : ao);
                     md.vertices.back().g = pieceTag(L.equip);
                     // skin weights: rigid pieces follow their bones, everything else the anatomy
                     std::fill(w.begin(), w.end(), 0.0f);

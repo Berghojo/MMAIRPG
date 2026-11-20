@@ -39,6 +39,7 @@ struct BodyField {
     void weights(mm::Vec3 p, float* boneWeights, size_t bones) const;
     /** Bounds of the skin of the bones in `boneMask`. */
     void bounds(uint32_t boneMask, mm::Vec3& lo, mm::Vec3& hi) const;
+    mm::Vec3 nearestSkinPoint(mm::Vec3 p) const;
 };
 
 struct HumanBody {

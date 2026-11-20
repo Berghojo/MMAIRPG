@@ -84,7 +84,7 @@ float Shape::dist(Vec3 p) const {
             break;
         }
         case Plane: v = q.y; break;
-        case Field: v = field->sample(p, boneMask, r.x + field->cell * 1.5f) - r.x; break;
+        case Field: v = field->sample(p, boneMask, r.x + field->cell * 1.5f) - (growth ? growth->thickness(field->nearestSkinPoint(p)) : r.x); break;
         case LoftK: v = loft->dist(p) - r.x; break;
         case Cylinder: {
             // rounded capped cylinder: radius and half length shrunk by the rounding, then inflated by it
