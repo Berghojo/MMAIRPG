@@ -207,8 +207,11 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
 const float HAIR_WRAP = 0.35;
 const float HAIR_PRIMARY_SHIFT = -0.12;
 const float HAIR_SECONDARY_SHIFT = 0.18;
-const float HAIR_PRIMARY_STRENGTH = 0.32;
+const float HAIR_PRIMARY_STRENGTH = 0.1;
+const float HAIR_PRIMARY_TINT = 0.6;
 const float HAIR_SECONDARY_STRENGTH = 0.9;
+const float HAIR_LEAST_EXPONENT = 16.0;
+const float HAIR_GLOSSIEST_EXPONENT = 60.0;
 const float HAIR_AMBIENT_SHEEN = 0.06;
 
 float strandHighlight(vec3 T, vec3 H, float exponent) {
@@ -235,11 +238,13 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
   float wrapped = clamp((NoL + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);
   vec3 H = normalize(V + L);
   float gloss = 1.0 - clamp(s.rough, 0.0, 1.0);
-  float exponent = mix(24.0, 160.0, gloss);
+  float exponent = mix(HAIR_LEAST_EXPONENT, HAIR_GLOSSIEST_EXPONENT, gloss);
   vec3 primaryT = normalize(T + N * (HAIR_PRIMARY_SHIFT + shiftJitter));
   vec3 secondaryT = normalize(T + N * (HAIR_SECONDARY_SHIFT + shiftJitter));
   float facing = smoothstep(-0.1, 0.3, NoL);
-  vec3 highlight = vec3(HAIR_PRIMARY_STRENGTH * strandHighlight(primaryT, H, exponent))
+  vec3 hue = s.albedo / max(max(s.albedo.r, max(s.albedo.g, s.albedo.b)), 1e-3);
+  vec3 primaryColour = mix(vec3(1.0), hue, HAIR_PRIMARY_TINT);
+  vec3 highlight = primaryColour * HAIR_PRIMARY_STRENGTH * strandHighlight(primaryT, H, exponent)
                  + s.albedo * HAIR_SECONDARY_STRENGTH * strandHighlight(secondaryT, H, exponent * 0.35);
   direct = (s.albedo / PI * wrapped + highlight * facing) * u_sunColor.rgb * sh;
   if (s.translucency > 0.0) {
