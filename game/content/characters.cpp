@@ -783,9 +783,16 @@ Pose characterBindRotations() {
     return p;
 }
 
-Pose characterTurnaroundPose(float upperArmAngle, float legAngle) {
+Pose characterTurnaroundPose(float upperArmAngle, float legAngle, const TurnaroundArms& arms) {
     Pose p = characterBindRotations();
     spreadLimbs(p, upperArmAngle, legAngle);
+    const HumanoidRig& r = humanoidRig();
+    for (int s = 0; s < 2; ++s) {
+        const float sx = s == 0 ? 1.0f : -1.0f;
+        Quat& upperArm = p.rotation[size_t(r.upperArm[size_t(s)])];
+        upperArm = Quat::axisAngle({0, 1, 0}, -sx * arms.forward) * upperArm;
+        p.rotation[size_t(r.foreArm[size_t(s)])] = Quat::axisAngle({1, 0, 0}, -arms.elbow);
+    }
     return p;
 }
 

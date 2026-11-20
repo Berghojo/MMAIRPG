@@ -7,7 +7,7 @@
 //
 //   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
-//               [--turnaround <arm deg>,<leg deg>] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file>] --out <file.png>
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file>] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -120,7 +120,7 @@ int main(int argc, char** argv) {
     int lod = 0, size = 900, facial = -1;
     float zy0 = 0, zy1 = 0;
     bool wire = false, slots = false, posed = false, maskOnly = false;
-    float armDegrees = 0, legDegrees = 0;
+    float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
             std::sscanf(val().c_str(), "%d,%d", &sk, &sv);
             look.sliders[size_t(std::clamp(sk, 0, int(game::SL_COUNT) - 1))] = uint8_t(std::clamp(sv, 0, 255));
         } else if (k == "--turnaround") {
-            posed = std::sscanf(val().c_str(), "%f,%f", &armDegrees, &legDegrees) == 2;
+            posed = std::sscanf(val().c_str(), "%f,%f,%f,%f", &armDegrees, &legDegrees, &armForwardDegrees, &elbowDegrees) >= 2;
         } else if (k == "--yaws") {
             float d[4] = {};
             if (std::sscanf(val().c_str(), "%f,%f,%f,%f", &d[0], &d[1], &d[2], &d[3]) == 4)
@@ -193,7 +193,8 @@ int main(int argc, char** argv) {
     std::vector<Mat4> skinning(m.inverseBind.size());
     std::vector<Mat4> world;
     if (posed) {
-        computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f), Mat4{}, world);
+        const game::TurnaroundArms arms{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f};
+        computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, arms), Mat4{}, world);
         for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
     }
     auto skinned = [&](const MeshData& md, uint32_t i, Vec3& p, Vec3& n) {

@@ -1178,7 +1178,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
     if (inTurnaroundPose(a)) {
-        static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f);
+        static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f,
+                                                              {opts_.turnaroundArmForwardDegrees * PI / 180.0f, opts_.turnaroundElbowDegrees * PI / 180.0f});
         pose = turnaround;
     }
     std::vector<Mat4>& world = boneScratch_;
