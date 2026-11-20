@@ -237,6 +237,8 @@ int main(int argc, char** argv) {
     const game::CharacterLod& L = m.lods[size_t(std::min(lod, m.lodCount - 1))];
     for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
     for (const game::RigidPart& p : m.rigid) {
+        const bool weapon = p.stowBone >= 0 || p.hand != 0;
+        if (weapon && posed) continue;
         const Mat4 xf = (posed ? world[size_t(p.bone)] : m.inverseBind[size_t(p.bone)].inverse()) * p.local;
         addMesh(p.lods[0], &xf, p.slot);
     }
