@@ -1066,6 +1066,11 @@ TEST("Muskelrelief: muskuloese schlanke Menschen voll, beleibte und schmaechtige
     slight.set(game::SL_MUSCLE, 0.2f);
     CHECK(game::slotMaterials(slight)[game::SKIN].muscleRelief == 0.0f);
     CHECK(game::slotMaterials(game::presetAppearance(game::Species::Automaton, 0))[game::SKIN].muscleRelief == 0.0f);
+    const game::Appearance gunslinger = game::archetypeAppearance(game::Archetype::Gunslinger);
+    CHECK(game::slotMaterials(gunslinger)[game::SKIN].muscleRelief > 0.85f);
+    game::Appearance slightWoman = gunslinger;
+    slightWoman.set(game::SL_MUSCLE, 0.2f);
+    CHECK(game::slotMaterials(slightWoman)[game::SKIN].muscleRelief == 0.0f);
 }
 
 TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {

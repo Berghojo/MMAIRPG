@@ -518,11 +518,12 @@ bool feminineSkin(const Appearance& a) { return a.s(SL_BUILD) >= 0.5f; }
 
 namespace {
 
-constexpr float DEFINED_FROM_MUSCLE = 0.35f, FULLY_DEFINED_MUSCLE = 0.9f;
+constexpr float DEFINED_FROM_MUSCLE = 0.35f, FULLY_DEFINED_MASCULINE = 0.9f, FULLY_DEFINED_FEMININE = 0.585f;
 constexpr float DEFINITION_FADES_FROM_WEIGHT = 0.35f, DEFINITION_GONE_WEIGHT = 0.75f;
 
 float muscleDefinition(const Appearance& a) {
-    const float muscle = float(mm::smoothstep(DEFINED_FROM_MUSCLE, FULLY_DEFINED_MUSCLE, a.s(SL_MUSCLE)));
+    const float fullyDefined = FULLY_DEFINED_MASCULINE + (FULLY_DEFINED_FEMININE - FULLY_DEFINED_MASCULINE) * a.s(SL_BUILD);
+    const float muscle = float(mm::smoothstep(DEFINED_FROM_MUSCLE, fullyDefined, a.s(SL_MUSCLE)));
     const float lean = 1.0f - float(mm::smoothstep(DEFINITION_FADES_FROM_WEIGHT, DEFINITION_GONE_WEIGHT, a.s(SL_WEIGHT)));
     return muscle * lean;
 }
