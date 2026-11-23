@@ -174,14 +174,18 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
 - Muskelrelief als Normal-Map in den UVs des MakeHuman-Koerpers: `assets/human/skin_muscle.dds` (weiblich,
   maennlich, Bindung 10), pro Figur nach Muskel- und Gewichtsregler eingeblendet (`SlotMaterial::muscleRelief`,
   `DynamicInstance`, `surface.w`), damit ein beleibter Stadtbewohner kein Sixpack bekommt.
-- `tools/bake_muscle_relief.py` projiziert die Schattierung des Konzeptblatts (Front, Seiten, Ruecken, in den Posen
-  aus `targets.json`) ueber die angepassten Silhouetten in die UVs: nur sichtbare Haut (Tiefenpuffer), gewichtet nach
-  Blickwinkel, ohne Stoff, Haare und Kopf; Bandpass auf Muskelgroesse, hell = hoch. So folgt die Anatomie dem Konzept
-  statt einem Schema. Die grossen Massen (Deltoid, Brustmuskel, Waden) gehoeren in die Silhouette (Fit).
-- Prototyp vorhanden: `tools/muscle_relief/` (analytisches Hoehenfeld pro Region, per Pixel ausgewertet,
-  Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`). Er liest sich als Muskulatur, wirkt aber noch wie ein
-  Anatomie-Schema (gerade Balken); besser: Displacement-Sculpt in Blender auf dem Basismesh (gleiche UVs, also
-  direkt einsetzbar), der Prototyp liefert die Grundformen.
+- `tools/bake_muscle_relief.py` baut das Relief prozedural: `tools/muscle_anatomy.py` beschreibt jeden Muskel als
+  weichen Bauch und die Trennlinien als Furchen, je Geschlecht mit eigener Hoehe in Millimetern (maennlich: Brust,
+  Sixpack mit Linea alba, Schraege, Saegemuskel, Deltoid, Bizeps, Trizeps, Unterarm, Trapez, Latissimus,
+  Rueckenstrecker, Gesaess, Quadrizeps, Beinbeuger, Waden; weiblich dieselben Gruppen deutlich flacher, nichts auf der
+  Brust). Die Lage ist relativ zu den Rig-Gelenken und den gemessenen Querschnitten angegeben und auf die Koerperteile
+  begrenzt, das Relief folgt also einer geaenderten Koerperform nach einem neuen Bake. Ausgewertet wird pro Texel auf
+  dem Bind-Mesh, die Normalen entstehen mit metrischen Steigungen und passen so zum Tangentenrahmen im Shader.
+- `tools/preview_muscle_relief.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten (CPU-Rasterizer,
+  Front, Ruecken, Seiten, Nahaufnahmen). Die grossen Massen (Deltoid, Brustmuskel, Waden) gehoeren weiter in die
+  Silhouette (Fit).
+- Aelterer Prototyp: `tools/muscle_relief/` (Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`), vom
+  prozeduralen Bake abgeloest.
 - Die Pilotregler (Hero: Muskel 1.0 / Gewicht 0.3, Gunslinger: 0.78 / 0.12) sind bereits gesetzt.
 
 ### Phase 3 (optional): KI-Bild-zu-3D fuer Waffen und Requisiten
