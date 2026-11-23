@@ -14,6 +14,8 @@
 #include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/render/scan_material.hpp"
+#include "engine/render/simplify.hpp"
+#include "engine/render/surface_frame.hpp"
 #include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -824,4 +826,48 @@ TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
     int inside = 0;
     for (const uint8_t v : a.pixels()) inside += v > 200;
     CHECK(inside > 100);
+}
+
+TEST("Oberflaechenrahmen: orthonormal und stetig ausserhalb des Pols") {
+    constexpr int SAMPLES = 2000;
+    constexpr float GOLDEN_ANGLE = 2.39996323f;
+    constexpr float POLE_CAP_Y = 0.98f;
+    constexpr float STEP = 1e-3f;
+    constexpr float MAX_FRAME_CHANGE_PER_STEP = 40.0f * STEP;
+    for (int i = 0; i < SAMPLES; ++i) {
+        const float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(SAMPLES);
+        if (y > POLE_CAP_Y) continue;
+        const float radius = std::sqrt(1.0f - y * y), angle = GOLDEN_ANGLE * float(i);
+        const Vec3 n{radius * std::cos(angle), y, radius * std::sin(angle)};
+        const SurfaceFrame frame = surfaceFrameFromNormal(n);
+        CHECK_NEAR(dot(frame.tangent, frame.tangent), 1.0, 1e-4);
+        CHECK_NEAR(dot(frame.bitangent, frame.bitangent), 1.0, 1e-4);
+        CHECK_NEAR(dot(frame.tangent, frame.bitangent), 0.0, 1e-4);
+        CHECK_NEAR(dot(frame.tangent, n), 0.0, 1e-4);
+        CHECK_NEAR(dot(frame.bitangent, n), 0.0, 1e-4);
+        const SurfaceFrame nearby = surfaceFrameFromNormal(normalize(n + frame.tangent * STEP));
+        CHECK(length(nearby.tangent - frame.tangent) < MAX_FRAME_CHANGE_PER_STEP);
+        CHECK(length(nearby.bitangent - frame.bitangent) < MAX_FRAME_CHANGE_PER_STEP);
+    }
+}
+
+TEST("Vereinfachung mit Herkunft: Vertices bleiben auf ihren Eingabepunkten") {
+    constexpr int GRID = 12;
+    constexpr float CELL = 0.1f;
+    std::vector<Vec3> input;
+    std::vector<uint32_t> indices;
+    for (int z = 0; z <= GRID; ++z)
+        for (int x = 0; x <= GRID; ++x) input.push_back({float(x) * CELL, 0.002f * std::sin(float(x * z)), float(z) * CELL});
+    for (uint32_t z = 0; z < GRID; ++z)
+        for (uint32_t x = 0; x < GRID; ++x) {
+            const uint32_t corner = z * (GRID + 1) + x, row = GRID + 1;
+            indices.insert(indices.end(), {corner, corner + row, corner + 1, corner + 1, corner + row, corner + row + 1});
+        }
+    std::vector<Vec3> simplified = input;
+    std::vector<uint32_t> origin;
+    const size_t trianglesBefore = indices.size() / 3;
+    simplifyMesh(simplified, indices, 0.01f, 0, &origin);
+    CHECK(indices.size() / 3 < trianglesBefore);
+    CHECK_EQ(origin.size(), simplified.size());
+    for (size_t i = 0; i < simplified.size(); ++i) CHECK(length(simplified[i] - input[origin[i]]) == 0.0f);
 }

@@ -9,11 +9,13 @@ body part shares. tools/muscle_anatomy.py places the muscles (bellies and the gr
 rig and the measured cross-sections, so they follow the body when its shape changes. Every texel of the UV layout gets
 its bind-space position, normal and part shares; the height field (metres) is evaluated there in 3D, so both sides of a
 UV seam agree. The female bust and the painted underwear (tools/bake_underwear.py) fade the relief out. Slopes are
-metric: per texel the UV derivatives of height and position give the surface gradient, scaled the way DYNAMIC_FS's
-derivative-based tangent frame reads it (`perturb`), so a millimetre of height tilts the same everywhere regardless of UV
-stretch. Output: "MMRA" u32 width, height, layers (female, male), then RGBA8 rows per layer (rgb = normal * 0.5 + 0.5,
-+x = +u, +y = +v; a = height, HEIGHT_RANGE either side of 0.5), row 0 = v 0. The game blends it in by muscle and weight
-(appearance.cpp, muscleRelief). MM_PREVIEW=<dir> also writes the height and normal maps as PNG.
+metric: per texel the UV derivatives of height and position give the 3D surface gradient, stored in the orthonormal
+frame derived from the smooth bind normal alone (`surface_frame`, the same math as engine/render/surface_frame.hpp),
+so the tilt has no UV derivatives and is continuous across triangle edges. Texels at a UV seam take a central
+difference of the 3D height in that frame, so both sides of the seam agree. Output: "MMRA" u32 width, height,
+layers (female, male), then RGBA8 rows per layer (rgb = normal * 0.5 + 0.5, +x = frame tangent, +y = frame bitangent;
+a = height, HEIGHT_RANGE either side of 0.5), row 0 = v 0. The game blends it in by muscle and weight (appearance.cpp,
+muscleRelief). MM_PREVIEW=<dir> also writes the height and normal maps as PNG.
 """
 import os
 import struct
@@ -40,6 +42,8 @@ HEIGHT_RANGE = 0.012
 GUTTER = 16
 SAME_SURFACE_REACH = 0.012
 MIN_AREA_STRETCH = 0.01
+SURFACE_FRAME_POLE_GUARD = 1e-4
+SEAM_SLOPE_STEP = 0.002
 
 
 class Body:
@@ -109,13 +113,22 @@ def difference(field, positions, island, axis):
     forward = np.where(has_ahead[..., None], np.roll(field, -1, axis) - field, 0.0)
     backward = np.where(has_behind[..., None], field - np.roll(field, 1, axis), 0.0)
     count = has_ahead.astype(float) + has_behind.astype(float)
-    return (forward + backward) / np.maximum(count, 1.0)[..., None], count > 0
+    return (forward + backward) / np.maximum(count, 1.0)[..., None], count
 
 
-def metric_slopes(height, positions, island):
+def surface_frame(normals):
+    x, y, z = normals[..., 0], normals[..., 1], normals[..., 2]
+    a = 1.0 / np.maximum(1.0 - y, SURFACE_FRAME_POLE_GUARD)
+    b = -x * z * a
+    tangent = np.stack([b, z, 1.0 - z * z * a], -1)
+    bitangent = np.stack([1.0 - x * x * a, x, b], -1)
+    return tangent, bitangent
+
+
+def metric_slopes(height, positions, normals, island):
     stacked = np.concatenate([height[..., None], positions], -1)
-    per_u, defined_u = difference(stacked, positions, island, 1)
-    per_v, defined_v = difference(stacked, positions, island, 0)
+    per_u, neighbours_u = difference(stacked, positions, island, 1)
+    per_v, neighbours_v = difference(stacked, positions, island, 0)
     per_u, per_v = per_u * SIZE, -per_v * SIZE
     height_u, height_v = per_u[..., 0], per_v[..., 0]
     position_u, position_v = per_u[..., 1:], per_v[..., 1:]
@@ -123,16 +136,40 @@ def metric_slopes(height, positions, island):
     guv = (position_u * position_v).sum(-1)
     gvv = (position_v * position_v).sum(-1)
     determinant = guu * gvv - guv * guv
-    defined = defined_u & defined_v & (determinant > MIN_AREA_STRETCH * np.maximum(guu, gvv) ** 2)
+    defined = (neighbours_u > 0) & (neighbours_v > 0) & (determinant > MIN_AREA_STRETCH * np.maximum(guu, gvv) ** 2)
+    two_sided = (neighbours_u == 2) & (neighbours_v == 2)
     area = np.where(defined, determinant, 1.0)
-    gradient_scale = np.sqrt(np.maximum(gvv, guu) / area)
-    surface_slope = np.sqrt(np.maximum(gvv * height_u ** 2 - 2 * guv * height_u * height_v + guu * height_v ** 2, 0.0) / area)
-    slope_u, slope_v = -height_u * gradient_scale, -height_v * gradient_scale
-    return np.where(defined, slope_u, 0.0), np.where(defined, slope_v, 0.0), np.where(defined, surface_slope, 0.0), defined
+    along_u = (gvv * height_u - guv * height_v) / area
+    along_v = (guu * height_v - guv * height_u) / area
+    gradient = along_u[..., None] * position_u + along_v[..., None] * position_v
+    unit_normals = normals / np.maximum(np.linalg.norm(normals, axis=-1, keepdims=True), 1e-12)
+    tangent, bitangent = surface_frame(unit_normals)
+    slope_t = -(gradient * tangent).sum(-1)
+    slope_b = -(gradient * bitangent).sum(-1)
+    surface_slope = np.linalg.norm(gradient, axis=-1)
+    slopes = np.stack([slope_t, slope_b, surface_slope], -1)
+    return np.where(defined[..., None], slopes, 0.0), defined, two_sided
 
 
-def encode(height, slope_u, slope_v, defined):
-    normal = np.stack([slope_u, slope_v, np.ones_like(slope_u)], -1)
+def slope_along(points, direction, parts, fade, regions, gender):
+    ahead = anatomy.relief(points + SEAM_SLOPE_STEP * direction, parts, regions, anatomy.ANATOMY, gender)
+    behind = anatomy.relief(points - SEAM_SLOPE_STEP * direction, parts, regions, anatomy.ANATOMY, gender)
+    return -(ahead - behind) * fade / (2 * SEAM_SLOPE_STEP)
+
+
+def refine_seam_slopes(slopes, defined, two_sided, texel, island, regions, gender):
+    seam = island & ~two_sided
+    points, normals, parts, fade = texel[seam][:, 0:3], texel[seam][:, 3:6], texel[seam][:, 6:14], texel[seam][:, 14]
+    normals = normals / np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+    tangent, bitangent = surface_frame(normals)
+    slope_t = slope_along(points, tangent, parts, fade, regions, gender)
+    slope_b = slope_along(points, bitangent, parts, fade, regions, gender)
+    slopes[seam] = np.stack([slope_t, slope_b, np.hypot(slope_t, slope_b)], -1)
+    return slopes, defined | seam
+
+
+def encode(height, slope_t, slope_b, defined):
+    normal = np.stack([slope_t, slope_b, np.ones_like(slope_t)], -1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
     rgba = np.zeros(defined.shape + (4,))
     rgba[..., :3] = normal * 0.5 + 0.5
@@ -154,9 +191,10 @@ def bake_body(build, name, archetype, gender, garments, workdir):
     body = load_bind(build, archetype, workdir)
     texel, island, regions = texel_attributes(body, gender, garments)
     height = texel_height(texel, island, regions, gender)
-    slope_u, slope_v, surface_slope, defined = metric_slopes(height, texel[..., 0:3], island)
-    tilt_report(name, surface_slope, defined)
-    return encode(height, slope_u, slope_v, defined)[::-1]
+    slopes, defined, two_sided = metric_slopes(height, texel[..., 0:3], texel[..., 3:6], island)
+    slopes, defined = refine_seam_slopes(slopes, defined, two_sided, texel, island, regions, gender)
+    tilt_report(name, slopes[..., 2], defined)
+    return encode(height, slopes[..., 0], slopes[..., 1], defined)[::-1]
 
 
 def write_layers(out, layers):
