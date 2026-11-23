@@ -338,6 +338,32 @@ TEST("BC5-Normalen-Array: Mips mitteln und renormieren, flach bleibt flach") {
     CHECK(std::abs(texel(2, 1, 1) - 0.485f) < 0.02f);
 }
 
+TEST("BC5-Masken-Array: Mips mitteln r und g getrennt, ohne Normalisierung") {
+    const int SIZE = 8, LAYERS = 2;
+    std::vector<uint8_t> rgba(size_t(SIZE) * SIZE * 4 * LAYERS);
+    for (int layer = 0; layer < LAYERS; ++layer)
+        for (int y = 0; y < SIZE; ++y)
+            for (int x = 0; x < SIZE; ++x) {
+                uint8_t* texel = &rgba[(size_t(layer) * SIZE * SIZE + size_t(y) * SIZE + size_t(x)) * 4];
+                texel[0] = x % 2 ? 200 : 100;
+                texel[1] = layer == 0 ? 40 : 220;
+                texel[2] = 255, texel[3] = 0;
+            }
+    const tex::DdsTexture masks = tex::bakeBC5MaskArray(rgba.data(), SIZE, LAYERS);
+    CHECK_EQ(masks.mips, 4);
+    CHECK_EQ(masks.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(masks.data.size(), masks.layerSize() * size_t(LAYERS));
+    auto firstTexel = [&](int layer, int mip, int channel) {
+        uint8_t decoded[16];
+        tex::decodeBC4(masks.data.data() + masks.offset(layer, mip) + size_t(channel) * 8, decoded);
+        return int(decoded[0]);
+    };
+    CHECK(std::abs(firstTexel(0, 0, 0) - 100) <= 2);
+    CHECK(std::abs(firstTexel(0, 1, 0) - 150) <= 2);
+    CHECK(std::abs(firstTexel(0, 3, 1) - 40) <= 2);
+    CHECK(std::abs(firstTexel(1, 3, 1) - 220) <= 2);
+}
+
 TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
     Rng rng(7);
     for (int it = 0; it < 500; ++it) {

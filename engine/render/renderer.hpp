@@ -186,6 +186,11 @@ public:
         skinMuscle_ = std::move(t);
         skinMuscleLayers_ = layers;
     }
+    void setSkinUnderwear(GpuTexture material, GpuTexture normal, int layers) {
+        skinUnderwear_ = std::move(material);
+        skinUnderwearNormal_ = std::move(normal);
+        skinUnderwearLayers_ = layers;
+    }
     /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
     void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
 
@@ -248,8 +253,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_, skinMuscle_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0;
     MaterialArrays charMaterials_;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;

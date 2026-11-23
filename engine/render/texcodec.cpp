@@ -569,6 +569,40 @@ DdsTexture bakeBC5NormalArray(const uint8_t* rgba, int size, int layers, JobSyst
     return t;
 }
 
+DdsTexture bakeBC5MaskArray(const uint8_t* rgba, int size, int layers, JobSystem* jobs) {
+    DdsTexture t;
+    t.format = DXGI_BC5_UNORM;
+    t.width = t.height = size;
+    t.layers = layers;
+    t.mips = 1;
+    for (int s = size; s > 1; s >>= 1) ++t.mips;
+    const size_t texels = size_t(size) * size_t(size);
+    for (int l = 0; l < layers; ++l) {
+        std::vector<float> level(texels * 2);
+        for (size_t i = 0; i < texels; ++i)
+            for (size_t c = 0; c < 2; ++c) level[i * 2 + c] = float(rgba[(size_t(l) * texels + i) * 4 + c]);
+        for (int m = 0, s = size; m < t.mips; ++m, s = std::max(1, s / 2)) {
+            const size_t count = size_t(s) * size_t(s);
+            std::vector<uint8_t> rg(count * 2);
+            for (size_t i = 0; i < count * 2; ++i) rg[i] = uint8_t(std::lround(std::clamp(level[i], 0.0f, 255.0f)));
+            const std::vector<uint8_t> blocks = compressBC5(rg.data(), s, s, jobs);
+            t.data.insert(t.data.end(), blocks.begin(), blocks.end());
+            if (s == 1) break;
+            const int half = s / 2;
+            std::vector<float> next(size_t(half) * size_t(half) * 2);
+            for (int y = 0; y < half; ++y)
+                for (int x = 0; x < half; ++x)
+                    for (size_t c = 0; c < 2; ++c) {
+                        float sum = 0;
+                        for (int k = 0; k < 4; ++k) sum += level[(size_t(2 * y + k / 2) * size_t(s) + size_t(2 * x + k % 2)) * 2 + c];
+                        next[(size_t(y) * size_t(half) + size_t(x)) * 2 + c] = sum * 0.25f;
+                    }
+            level = std::move(next);
+        }
+    }
+    return t;
+}
+
 size_t DdsTexture::layerSize() const {
     size_t s = 0;
     for (int m = 0; m < mips; ++m) s += levelSize(m);

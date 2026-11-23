@@ -11,6 +11,9 @@ No MakeHuman program code is used (that code is AGPL and is not part of this pro
 | `skin.dds` | system assets `skins/young_caucasian_{female,male}` (diffuse), `eyebrows/eyebrow002`, `eyebrows/eyebrow001`, `eyelashes/eyelashes01` | `tools/bake_human_skin.py`, then `mm_texbake --rgba … --dds …` |
 | `concept_fit.mhc` | not MakeHuman data: silhouette corrective per gender fitted to the Schuetze concept sheet (`docs/concept/schuetze_body_slots.png`): shoulder inset and arm length per gender (applied when the skeleton is built), then smooth cross-section profiles per body segment (`tools/body_segments.py`) with the bust kept out of them (the torso profiles act on the flat-chest wall, the tissue rides on it and has its own size, lift, firmness and inward parameters), stored as an offset per body vertex in bind space plus a head translation, added after the morph targets (`applyConceptFit`) | `tools/fit_concept_body.py` |
 | `skin_muscle.dds` | not MakeHuman data: procedural anatomical relief per gender (layer 0 female, layer 1 male): muscle bellies and the grooves between them (`tools/muscle_anatomy.py`), placed relative to the rig's joints and the measured cross-sections and limited to their body parts, evaluated per texel on the bind mesh and converted to a tangent-space normal with metric slopes, 1024^2, BC5; blended in by muscle and weight (`SlotMaterial::muscleRelief`) | `tools/bake_muscle_relief.py`, then `mm_texbake --rgba-normal … --dds …` |
+| `skin_underwear.dds` | not MakeHuman data: painted underwear per body (layer 0 female, layer 1 male) from cuts anchored to measured landmarks, evaluated per texel on the bind mesh, 2048^2, BC5, 10.7 MB (1024^2 ripples at the edges: BC4 keeps only 8 levels per block): r = signed distance to the garment edge (0.5 = edge, inside > 0.5, 12 mm either side), g = shade (below 0.6 fabric albedo x4, from 0.6 up metal albedo); binding 19 | `tools/bake_underwear.py` |
+| `skin_underwear_normal.dds` | fabric relief of the same garments (ribs, seams, stitches, hardware) as a tangent-space normal with metric slopes, 1024^2, BC5, 2.7 MB; binding 20 | `tools/bake_underwear.py` |
+| `underwear.mhu` | one byte per body vertex: which garment edges run within 2 cm, so the skin simplifier keeps those triangles | `tools/bake_underwear.py` |
 | `skin_normal.dds` | relief derived from the same two skin photos (band-passed luminance -> height -> tangent-space normal, 2048^2, BC5, 10.7 MB) | `tools/bake_human_skin.py` (4th argument), then `mm_texbake --rgba-normal … --dds …` |
 
 Regenerate (MakeHuman data checkout + extracted `makehuman-system-assets`, kept outside the repo):
@@ -31,3 +34,9 @@ Rebake the muscle relief after a refit or any change to the body shape or `tools
     uv run -q --with numpy --with pillow --with scipy python -I tools/bake_muscle_relief.py build /tmp/muscle.rgba
     uv run -q --with numpy --with pillow --with scipy python -I tools/preview_muscle_relief.py build /tmp/muscle.rgba /tmp/muscle_preview [strength w] [strength m]
     build/mm_texbake --rgba-normal /tmp/muscle.rgba --dds assets/human/skin_muscle.dds
+
+Rebake the painted underwear after a refit or any change to the body shape, and rebake the muscle relief afterwards because it fades out under the garments. The CPU preview writes `unterwaesche_<w|m>*.png` next to the concept. `skin.dds` is only rewritten when a skin rebake left the fallback masks (g, b of the last layer) empty, so lips and lashes do not degrade from repeated BC7 encoding:
+
+    cmake --build build -j8 --target mm_charview mm_texbake
+    uv run -q --with numpy --with pillow --with scipy python -I tools/bake_underwear.py build
+    uv run -q --with numpy --with pillow --with scipy python -I tools/preview_underwear.py build /tmp/underwear_preview

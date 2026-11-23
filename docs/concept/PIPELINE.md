@@ -192,6 +192,13 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
 - `tools/preview_muscle_relief.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten (CPU-Rasterizer,
   Front, Ruecken, Seiten, Nahaufnahmen). Die grossen Massen (Deltoid, Brustmuskel, Waden) gehoeren weiter in die
   Silhouette (Fit).
+- Unterwaesche: `tools/bake_underwear.py` malt die Schnitte des Koerperblatts auf die Haut, ohne eigene Geometrie, damit
+  nichts durch Ruestung stoesst (Mann: kurze Hose mit Bund, Guertel, Schnalle und Rippen an den Seiten; Frau: Dreieckscups
+  mit Neckholder, Ring und Rueckenband, hoch geschnittener Slip mit Niete). Jede Kante haengt an gemessenen Landmarken
+  (Schritt, Huefte, Taille, Brustspitze, Hals), folgt also einer neuen Koerperform nach einem neuen Bake. Reihenfolge nach
+  einem Fit: erst Unterwaesche, dann Muskelrelief. `skin_underwear.dds` (Bindung 19) traegt Kantenabstand und Stoff/Metall,
+  `skin_underwear_normal.dds` (Bindung 20) das Stoffrelief; DYNAMIC_FS bildet daraus Kante, Paspel, Satinglanz und Metall.
+  `tools/preview_underwear.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten.
 - Aelterer Prototyp: `tools/muscle_relief/` (Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`), vom
   prozeduralen Bake abgeloest.
 - Die Pilotregler (Hero: Muskel 1.0 / Gewicht 0.3, Gunslinger: 0.78 / 0.12) sind bereits gesetzt.
