@@ -4,9 +4,9 @@
     uv run -q --with numpy --with pillow --with scipy python -I tools/preview_muscle_relief.py build /tmp/muscle.rgba <out dir> [strength w] [strength m]
 
 Per body mm_charview exports the skin in the concept's front and back pose (docs/concept/targets.json). A small
-orthographic rasteriser shades it with the baked normal map the way DYNAMIC_FS does: the tangent frame per triangle is
-the surface gradient of u and v scaled by the larger one (`perturb`), the map's xy is scaled by the strength (the
-appearance's muscleRelief, default 1) as in `unpackTangent`. Light: Lambert from the viewer's upper left plus a little
+orthographic rasteriser shades it with the baked normal map the way DYNAMIC_FS does (`muscledNormal`): the map's xy,
+scaled by the strength (the appearance's muscleRelief, default 1) as in `unpackTangent`, is an offset in the frame of the
+smooth bind normal, rotated into the pose by the interpolated skinning axes. Light: Lambert from the viewer's upper left plus a little
 ambient. Each sheet pairs the concept (cropped to the same frame: the figure's height on the sheet
 matched to the skin's) with the relief: muskel_<w|m>.png (front, back), muskel_<w|m>_seite.png (both sides), and the
 close-ups muskel_<w|m>_rumpf.png (torso, also without relief), muskel_<w|m>_beine.png (legs), muskel_<w|m>_arm.png.
@@ -22,6 +22,7 @@ from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import bake_muscle_relief as bake
 import bake_underwear as uw
 import fit_concept_body as fit
 
@@ -51,34 +52,30 @@ def view_pose(view_spec):
     return ",".join(f"{v:g}" for v in pose)
 
 
-def load_posed(build, archetype, pose, workdir):
+def smooth_normals(vertices, faces):
+    weld, inverse = fit.welded(vertices)
+    return fit.vertex_normals(vertices[weld], inverse[faces])[inverse]
+
+
+def load_bind_normals(build, archetype, workdir):
+    path = os.path.join(workdir, f"bind{archetype}.obj")
+    fit.run_charview(build, archetype, "--body-obj", path)
+    vertices, _, faces = uw.load_obj(path)
+    return smooth_normals(vertices, faces)
+
+
+def load_posed(build, archetype, pose, bind_normals, workdir):
     path = os.path.join(workdir, f"posed{archetype}.obj")
     fit.run_charview(build, archetype, "--turnaround", pose, "--body-obj", path)
     vertices, uvs, faces = uw.load_obj(path)
-    weld, inverse = fit.welded(vertices)
-    normals = fit.vertex_normals(vertices[weld], inverse[faces])[inverse]
-    return vertices, uvs, faces, normals
+    skinning_axes = np.loadtxt(path + ".skin").reshape(-1, 3, 3)
+    return vertices, uvs, faces, smooth_normals(vertices, faces), bind_normals, skinning_axes[:, 0], skinning_axes[:, 1]
 
 
 def load_layers(path):
     raw = np.fromfile(path, dtype=np.uint8)
     width, height, layers = np.frombuffer(raw[4:16].tobytes(), dtype="<u4")
     return raw[16:].reshape(layers, height, width, 4)
-
-
-def uv_gradients(vertices, uvs, faces):
-    e1 = vertices[faces[:, 1]] - vertices[faces[:, 0]]
-    e2 = vertices[faces[:, 2]] - vertices[faces[:, 0]]
-    d1 = uvs[faces[:, 1]] - uvs[faces[:, 0]]
-    d2 = uvs[faces[:, 2]] - uvs[faces[:, 0]]
-    g11, g12, g22 = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1)
-    det = np.where(np.abs(g11 * g22 - g12 * g12) < 1e-20, 1e-20, g11 * g22 - g12 * g12)
-    gradients = []
-    for k in range(2):
-        a = (g22 * d1[:, k] - g12 * d2[:, k]) / det
-        b = (g11 * d2[:, k] - g12 * d1[:, k]) / det
-        gradients.append(a[:, None] * e1 + b[:, None] * e2)
-    return gradients
 
 
 def view_basis(yaw):
@@ -134,7 +131,7 @@ def frame_size(frame, height_px):
 
 
 def shade(mesh, layer, strength, yaw, frame, height_px):
-    vertices, uvs, faces, normals = mesh
+    vertices, uvs, faces, normals = mesh[:4]
     right, toward_viewer = view_basis(yaw)
     left, _, _, top = frame
     scale, width_px = frame_size(frame, height_px)
@@ -147,7 +144,7 @@ def shade(mesh, layer, strength, yaw, frame, height_px):
     normal = (normals[hit_faces] * w[..., None]).sum(1)
     normal /= np.linalg.norm(normal, axis=1, keepdims=True)
     if layer is not None:
-        normal = perturbed(normal, (uvs[hit_faces] * w[..., None]).sum(1), face_id[hit], mesh, layer, strength)
+        normal = perturbed(normal, (uvs[hit_faces] * w[..., None]).sum(1), hit_faces, w, mesh, layer, strength)
     light = LIGHT[0] * right + LIGHT[1] * np.array([0.0, 1.0, 0.0]) + LIGHT[2] * toward_viewer
     light /= np.linalg.norm(light)
     lambert = np.clip(normal @ light, 0, 1)
@@ -155,16 +152,28 @@ def shade(mesh, layer, strength, yaw, frame, height_px):
     return np.uint8(np.clip(image, 0, 1) ** (1 / 2.2) * 255)
 
 
-def perturbed(normal, uv, face_ids, mesh, layer, strength):
-    vertices, uvs, faces, _ = mesh
-    grad_u, grad_v = uv_gradients(vertices, uvs, faces)
-    gu, gv = grad_u[face_ids], grad_v[face_ids]
-    gu = gu - normal * (gu * normal).sum(1, keepdims=True)
-    gv = gv - normal * (gv * normal).sum(1, keepdims=True)
-    longest = np.maximum(np.linalg.norm(gu, axis=1), np.linalg.norm(gv, axis=1))[:, None]
-    tangent = (sample(layer, uv) * 2 - 1) * strength
-    tz = np.sqrt(np.clip(1 - (tangent ** 2).sum(1), 0, 1))[:, None]
-    result = tangent[:, :1] * gu / longest + tangent[:, 1:] * gv / longest + tz * normal
+def interpolated(attribute, hit_faces, weights):
+    return (attribute[hit_faces] * weights[..., None]).sum(1)
+
+
+def rotated_by_axes(axis_x, axis_y, vectors):
+    ax = axis_x / np.linalg.norm(axis_x, axis=1, keepdims=True)
+    ay = axis_y - ax * (ax * axis_y).sum(1, keepdims=True)
+    ay /= np.linalg.norm(ay, axis=1, keepdims=True)
+    az = np.cross(ax, ay)
+    return ax * vectors[:, :1] + ay * vectors[:, 1:2] + az * vectors[:, 2:]
+
+
+def perturbed(normal, uv, hit_faces, weights, mesh, layer, strength):
+    bind_normals, axis_x, axis_y = mesh[4:]
+    bind_normal = interpolated(bind_normals, hit_faces, weights)
+    bind_normal /= np.linalg.norm(bind_normal, axis=1, keepdims=True)
+    tangent, bitangent = bake.surface_frame(bind_normal)
+    relief = (sample(layer, uv) * 2 - 1) * strength
+    relief_z = np.sqrt(np.clip(1 - (relief ** 2).sum(1), 0, 1))[:, None]
+    bind_offset = relief[:, :1] * tangent + relief[:, 1:] * bitangent
+    world_offset = rotated_by_axes(interpolated(axis_x, hit_faces, weights), interpolated(axis_y, hit_faces, weights), bind_offset)
+    result = relief_z * normal + world_offset
     return result / np.linalg.norm(result, axis=1, keepdims=True)
 
 
@@ -204,7 +213,8 @@ def comparison(target, meshes, layer, strength, view_names, frame_of, height_px,
 
 def preview_body(build, layers, out_dir, name, target, archetype, gender_layer, strength, workdir):
     views = {v["view"]: v for v in target["views"]}
-    meshes = {view: load_posed(build, archetype, view_pose(views[view]), workdir) for view in YAWS}
+    bind_normals = load_bind_normals(build, archetype, workdir)
+    meshes = {view: load_posed(build, archetype, view_pose(views[view]), bind_normals, workdir) for view in YAWS}
     layer = layers[gender_layer]
     sheets = {"": (("front", "ruecken"), full_frame, HEIGHT_PX, False),
               "_seite": (("seite_l", "seite_r"), full_frame, HEIGHT_PX, False),

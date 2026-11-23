@@ -140,6 +140,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   the tileable `character_{albedo,normal,aux}.dds` arrays (bindings 12-14, `game::CharacterLayer` recipes in
   materials.cpp, baked by mm_texbake: albedo = multiplier x0.5 + roughness offset, aux = ao, height). Slots pick a
   layer + real tile size in `slotMaterials` (`SlotMaterial::relief*`), passed as `DynGpu::surface` / attribute 15.
+  `skin_muscle.dds` (binding 10) stores slopes in the frame of the smooth bind normal, not in UV tangents: `surfaceFrameFromNormal`, its GLSL twin in
+  `engine/render/surface_frame.hpp` and `surface_frame` in `tools/bake_muscle_relief.py` must stay identical; a change means a rebake.
   DYNAMIC_FS samples them triplanar in bind space (`v_tri`, metres even for scaled rigid parts); skin with body UVs
   tiles the pores in its UVs on top of the photo relief instead.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.

@@ -1,7 +1,12 @@
+#include <array>
+#include <cmath>
+#include <map>
 #include <memory>
 #include <set>
 #include "engine/core/jobs.hpp"
+#include "engine/anim/skeleton.hpp"
 #include "engine/net/interpolation.hpp"
+#include "engine/render/surface_frame.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/items.hpp"
@@ -3882,4 +3887,95 @@ TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folg
     while (backCoat < seat.z + 0.3f && !coatAt({seat.x, seat.y, backCoat})) backCoat += 0.002f;
     CHECK(rearSkin - backCoat > 0.02f);  // over the seat ...
     CHECK(rearSkin - backCoat < 0.09f);  // ... but close to it
+}
+
+namespace {
+struct SkinnedReliefVertex {
+    mm::Vec3 worldNormal, axisX, axisY, bindNormal;
+};
+
+mm::Vec3 unpackedNormal(uint32_t packed) {
+    const auto component = [&](int shift) { return float(int32_t(packed << (22 - shift)) >> 22) / 511.0f; };
+    return mm::normalize(mm::Vec3{component(0), component(10), component(20)});
+}
+
+SkinnedReliefVertex skinnedReliefVertex(const mm::MeshData& mesh, uint32_t vertex, const std::vector<mm::Mat4>& skinning) {
+    SkinnedReliefVertex out{{}, {}, {}, unpackedNormal(mesh.vertices[vertex].normal)};
+    for (size_t k = 0; k < 4; ++k) {
+        const float weight = float(mesh.skin[vertex].weight[k]) / 255.0f;
+        const mm::Mat4& bone = skinning[mesh.skin[vertex].bone[k]];
+        out.worldNormal += bone.transformDir(out.bindNormal) * weight;
+        out.axisX += bone.transformDir({1, 0, 0}) * weight;
+        out.axisY += bone.transformDir({0, 1, 0}) * weight;
+    }
+    return out;
+}
+
+mm::Vec3 reliefNormalAtEdgeMiddle(const SkinnedReliefVertex& a, const SkinnedReliefVertex& b, mm::Vec3 relief) {
+    return mm::muscledNormal(mm::normalize(a.worldNormal + b.worldNormal), (a.axisX + b.axisX) * 0.5f, (a.axisY + b.axisY) * 0.5f,
+                             mm::normalize(a.bindNormal + b.bindNormal), relief);
+}
+
+std::array<int, 3> quantisedPosition(const mm::MeshVertex& v) {
+    constexpr float CELLS_PER_METRE = 4096.0f;
+    return {int(std::lround(v.px * CELLS_PER_METRE)), int(std::lround(v.py * CELLS_PER_METRE)), int(std::lround(v.pz * CELLS_PER_METRE))};
+}
+
+using EdgeSides = std::map<std::array<std::array<int, 3>, 2>, std::vector<std::array<uint32_t, 2>>>;
+
+EdgeSides edgeSidesByPosition(const mm::MeshData& mesh) {
+    EdgeSides sides;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3)
+        for (size_t k = 0; k < 3; ++k) {
+            uint32_t a = mesh.indices[t + k], b = mesh.indices[t + (k + 1) % 3];
+            if (quantisedPosition(mesh.vertices[b]) < quantisedPosition(mesh.vertices[a])) std::swap(a, b);
+            sides[{quantisedPosition(mesh.vertices[a]), quantisedPosition(mesh.vertices[b])}].push_back({a, b});
+        }
+    return sides;
+}
+}
+
+TEST("Muskelrelief: LOD0-Haut kippt an jeder Dreieckskante gleich, auch in Pose") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float MAX_JUMP_DEGREES = 0.5f;
+    constexpr float ARM_DEGREES = 25.0f, LEG_DEGREES = 8.0f;
+    const mm::Vec3 relief = mm::normalize(mm::Vec3{0.3f, 0.2f, 0.93f});
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    const mm::MeshData& skin = model.lods[0].slots[size_t(game::SKIN)];
+    std::vector<mm::Mat4> world;
+    mm::computeWorld(model.skel, game::characterTurnaroundPose(ARM_DEGREES * mm::PI / 180.0f, LEG_DEGREES * mm::PI / 180.0f), mm::Mat4{}, world);
+    std::vector<mm::Mat4> skinning(world.size());
+    for (size_t b = 0; b < world.size(); ++b) skinning[b] = world[b] * model.inverseBind[b];
+    size_t sharedEdges = 0;
+    float largestJump = 0.0f;
+    for (const auto& [edge, ends] : edgeSidesByPosition(skin)) {
+        if (ends.size() != 2) continue;
+        ++sharedEdges;
+        const mm::Vec3 first = reliefNormalAtEdgeMiddle(skinnedReliefVertex(skin, ends[0][0], skinning), skinnedReliefVertex(skin, ends[0][1], skinning), relief);
+        const mm::Vec3 second = reliefNormalAtEdgeMiddle(skinnedReliefVertex(skin, ends[1][0], skinning), skinnedReliefVertex(skin, ends[1][1], skinning), relief);
+        largestJump = std::max(largestJump, std::acos(std::clamp(mm::dot(first, second), -1.0f, 1.0f)) * 180.0f / mm::PI);
+    }
+    CHECK(sharedEdges > 1000);
+    CHECK(largestJump < MAX_JUMP_DEGREES);
+}
+
+TEST("Haut-LOD0: jeder Vertex sitzt exakt auf dem Koerperpunkt seiner UV") {
+    if (!game::humanBodyAvailable()) return;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::HumanBody body = game::buildHumanBody(look);
+    std::map<std::array<float, 2>, std::vector<mm::Vec3>> positionsByUv;
+    for (const mm::MeshVertex& v : body.body.vertices) positionsByUv[{v.u, v.v}].push_back({v.px, v.py, v.pz});
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    size_t displaced = 0;
+    for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::SKIN)].vertices) {
+        const auto found = positionsByUv.find({v.u, v.v});
+        const bool onBody = found != positionsByUv.end() && std::any_of(found->second.begin(), found->second.end(), [&](mm::Vec3 p) {
+            return mm::length(p - mm::Vec3{v.px, v.py, v.pz}) < 1e-5f;
+        });
+        if (!onBody) ++displaced;
+    }
+    CHECK_EQ(displaced, size_t(0));
 }

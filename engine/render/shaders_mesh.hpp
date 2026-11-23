@@ -4,6 +4,7 @@
 
 #include "engine/render/glsl.hpp"
 #include "engine/render/glsl_material.hpp"
+#include "engine/render/surface_frame.hpp"
 #include "engine/terrain/heightfield.hpp"
 
 namespace mm::shaders {
@@ -226,7 +227,7 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;  // rgb: albedo x0.5, a: eyebrows
@@ -293,10 +294,7 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   tY = vec3(tY.xy + nL.xz, abs(tY.z) * nL.y);
   tZ = vec3(tZ.xy + nL.xy, abs(tZ.z) * nL.z);
   vec3 nP = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
-  // bind space -> world: rotate the perturbation (nP - nL) with the instance's axes
-  vec3 ax = normalize(v_axisX), ay = normalize(v_axisY - ax * dot(ax, v_axisY));
-  mat3 R = mat3(ax, ay, cross(ax, ay));
-  N = normalize(N + R * (nP - nL));
+  N = normalize(N + rotationFromAxes(v_axisX, v_axisY) * (nP - nL));
   s.albedo *= a.rgb * 2.0;
   // The bake leaves roughness offsets without Toksvig (the base roughness is only known here): widen the
   // lobe by the normal variance across the pixel footprint instead (Kaplanyan-style specular AA).
@@ -412,7 +410,10 @@ void main() {
         tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.0 - 0.5 * smoothstep(3.0, 7.0, lod));
       }
       float muscle = floor(v_surface.w * 0.5) / 255.0;
-      vec2 muscleSlope = muscle > 0.0 ? unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle).xy : vec2(0.0);
+      if (muscle > 0.0) {
+        vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle);
+        N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
+      }
       if (v_surface.x >= 0.0) {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
         vec3 tp = unpackTangent(texture(u_cNormal, pq).xy, v_surface.z);
@@ -421,9 +422,8 @@ void main() {
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
       }
-      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35 + muscleSlope, tn.z)));
-      N = perturb(N, v_world, v_uv, normalize(vec3(tn.xy + muscleSlope, tn.z)));
-      skinNb = Nmacro;
+      skinNb = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
+      N = perturb(N, v_world, v_uv, normalize(tn));
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
       s.rough = mix(s.rough, 0.7, brow);
