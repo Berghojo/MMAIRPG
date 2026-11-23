@@ -9,6 +9,15 @@ the front does not squeeze the breasts or pecs. The neck may change only a littl
 not how the sheet's trapezius slope is built: that belongs to the upper torso). A vertex moves by its skin weights' share of each
 segment, so joints blend. The displacement is linear in the parameters (`jacobian`), and a scale stays a scale, so the
 surface cannot fold as long as the parameters stay above -1.
+
+The breasts (or pecs) are not part of the cross-section: scaling them round the torso's centre line squeezed a lateral
+bust flat and narrow whenever the fit narrowed the ribcage. With a bust region (`BustRegion`) the torso profiles are
+evaluated on the chest wall (the same body with a flat chest slider, blended in softly round each breast because the male
+slider also moves the ribcage), so the wall stays smooth and the tissue on top of it rides along unchanged, without a
+seam round the breast. Four own parameters shape it: `bust.groesse`
+scales the tissue (never smaller: the cup size is the look's chest slider), `bust.hoch` lifts it, `bust.straffung` lifts
+it the more the further it projects (a firmer, higher apex instead of a low lower pole) and `bust.innen` moves it towards
+the centre line. Pecs get tighter limits (`PEC_RANGES`): they stay where the ribcage puts them.
 """
 import numpy as np
 from scipy import sparse
@@ -27,6 +36,15 @@ SYMMETRIC_CHANNELS = ["breite", "vorn", "hinten"]
 LIMB_CHANNELS = ["aussen", "innen", "vorn", "hinten"]
 CORE_SHARE = 0.5
 DEPTH = np.array([0.0, 0.0, 1.0])
+BUST_TISSUE_RADII = np.array([0.11, 0.14, 0.16])
+BUST_TISSUE_PLATEAU = 0.35
+BUST_SHIFT_RADII = np.array([0.16, 0.21, 0.22])
+BUST_SHIFT_PLATEAU = 0.3
+BUST_REACH = 0.1
+BUST_CHANNELS = ["groesse", "hoch", "straffung", "innen"]
+BUST_RANGES = {"groesse": (0.0, 0.35), "hoch": (-0.3, 0.35), "straffung": (0.0, 0.6), "innen": (-0.2, 0.15)}
+PEC_RANGES = {"groesse": (0.0, 0.35), "hoch": (-0.15, 0.15), "straffung": (0.0, 0.6), "innen": (0.0, 0.0)}
+TORSO_BONES = ["pelvis", "spine", "chest", "shoulder"]
 
 
 def load_rig(path):
@@ -54,6 +72,41 @@ def hats(t, knots):
     h[np.arange(len(t)), low] = 1 - frac
     h[np.arange(len(t)), np.minimum(low + 1, len(knots) - 1)] += frac
     return h
+
+
+def smoothstep(low, high, x):
+    t = np.clip((x - low) / (high - low), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+class BustRegion:
+    def __init__(self, vertices, wall, tissue, torso_share):
+        centres = np.array([self.tissue_centre(wall, tissue, side) for side in (1.0, -1.0)])
+        shifts = np.stack([self.falloff(vertices, centre, BUST_SHIFT_RADII, BUST_SHIFT_PLATEAU) for centre in centres])
+        regions = np.stack([self.falloff(vertices, centre, BUST_TISSUE_RADII, BUST_TISSUE_PLATEAU) for centre in centres])
+        self.cup = (vertices - wall) * (regions.max(0) * torso_share)[:, None]
+        self.wall = vertices - self.cup
+        self.shift_weight = shifts.max(0) * torso_share
+        nearest_centre = centres[shifts.argmax(0)]
+        cleavage = np.clip(np.abs(vertices[:, 0]) / np.abs(nearest_centre[:, 0]), 0.0, 1.0)
+        across = -np.sign(vertices[:, 0]) * cleavage
+        self.inwards = np.stack([across, np.zeros(len(vertices)), np.zeros(len(vertices))], 1)
+
+    @staticmethod
+    def tissue_centre(wall, tissue, side):
+        on_side = tissue * (np.sign(wall[:, 0]) == side)
+        return on_side @ wall / on_side.sum()
+
+    @staticmethod
+    def falloff(vertices, centre, radii, plateau):
+        distance = np.linalg.norm((vertices - centre) / radii, axis=1)
+        return 1 - smoothstep(plateau, 1.0, distance)
+
+    def columns(self):
+        shift = self.shift_weight[:, None]
+        projection = self.cup[:, 2:3]
+        return [self.cup, shift * np.array([0.0, BUST_REACH, 0.0]),
+                projection * np.array([0.0, 1.0, 0.0]), shift * BUST_REACH * self.inwards]
 
 
 class Segment:
@@ -90,7 +143,10 @@ class Segment:
         offset = vertices - self.origin
         return offset @ self.width, offset @ self.depth
 
-    def columns(self, vertices):
+    def columns(self, vertices, bust=None):
+        return self.radial_columns(bust.wall if bust is not None and self.symmetric else vertices)
+
+    def radial_columns(self, vertices):
         h = hats(self.along(vertices), self.knots)
         rw, rd = self.radial(vertices)
         rw, rd = rw - h @ self.centre[:, 0], rd - h @ self.centre[:, 1]
@@ -106,7 +162,7 @@ class Segment:
 
 
 class BodyShape:
-    def __init__(self, vertices, rig_path, weights_path):
+    def __init__(self, vertices, rig_path, weights_path, bust=None):
         joints = load_rig(rig_path)
         bones, weights = load_weights(weights_path)
         self.count = len(vertices)
@@ -126,24 +182,45 @@ class BodyShape:
                 self.ranges += [SEGMENT_RANGES.get(name, PARAMETER_RANGE)] * knots
                 self.blocks.append((first + channels.index(channel) * knots, knots))
             columns += len(channels) * knots
+        self.bust = None
+        if bust is not None:
+            wall, tissue, bust_ranges = bust
+            torso_share = bone_share(bones, weights, [joints[b][0] for b in self.torso_bone_names(joints)])
+            self.bust = BustRegion(vertices, wall, tissue, torso_share)
+            self.bust_first = columns
+            for channel in BUST_CHANNELS:
+                self.names.append(f"bust.{channel}")
+                self.ranges.append(bust_ranges[channel])
+            columns += len(BUST_CHANNELS)
         self.parameters = columns
         self.lower, self.upper = np.array(self.ranges).T
         self.jacobian = self.build_jacobian(vertices)
         self.core = sum(segment.share for segment, _ in self.segments) > CORE_SHARE
 
+    @staticmethod
+    def torso_bone_names(joints):
+        return [b + s for b in TORSO_BONES for s in ("", "_l", "_r") if b + s in joints]
+
     def build_jacobian(self, vertices):
         rows, cols, values = [], [], []
         vertex_rows = np.arange(self.count) * 3
+
+        def add(column, displacement):
+            for axis in range(3):
+                value = displacement[:, axis]
+                used = np.abs(value) > 1e-9
+                rows.append(vertex_rows[used] + axis)
+                cols.append(np.full(used.sum(), column))
+                values.append(value[used])
+
         for segment, first in self.segments:
-            for c, block in enumerate(segment.columns(vertices)):
+            for c, block in enumerate(segment.columns(vertices, self.bust)):
                 knots = block.shape[1]
                 for k in range(knots):
-                    for axis in range(3):
-                        value = block[:, k, axis]
-                        used = np.abs(value) > 1e-9
-                        rows.append(vertex_rows[used] + axis)
-                        cols.append(np.full(used.sum(), first + c * knots + k))
-                        values.append(value[used])
+                    add(first + c * knots + k, block[:, k])
+        if self.bust is not None:
+            for c, displacement in enumerate(self.bust.columns()):
+                add(self.bust_first + c, displacement)
         return sparse.coo_matrix((np.concatenate(values), (np.concatenate(rows), np.concatenate(cols))),
                                  shape=(self.count * 3, self.parameters)).tocsr()
 
