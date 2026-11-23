@@ -75,7 +75,15 @@ Aenderungen sichtbar und in die erwartete Richtung.
   zu lange Arme nicht auf). Danach aendert sich der Koerper nur ueber glatte Querschnittsprofile je
   Segment (`tools/body_segments.py`: Rumpf, Hals, Ober-/Unterarme, Ober-/Unterschenkel; je Stuetzstelle Breite
   aussen/innen und Tiefe vorn/hinten, Hals nur wenig; am Rumpf bewegt die Breite die Flanken und die Tiefe Brust und
-  Ruecken), so bleibt die Oberflaeche faltenfrei. Eine erste Fassung mit
+  Ruecken), so bleibt die Oberflaeche faltenfrei. Die Brust gehoert nicht zu den Rumpfprofilen: skaliert um die
+  Rumpfmitte quetschte das Verschmaelern des Brustkorbs (Breite bis -40 % auf Brusthoehe, weil MakeHumans Brueste seitlich
+  ueber die Flanken quellen) die Brueste flach und schmal. Jetzt werden die Rumpfprofile auf der Brustwand ausgewertet
+  (`BustRegion`: derselbe Koerper mit Brust-Regler 0, weich um jede Brust eingeblendet, weil der Regler beim Mann auch
+  den Brustkorb bewegt), und das Gewebe darueber (Koerper minus Wand) faehrt unveraendert mit, ohne Naht um die Brust.
+  Vier eigene Parameter formen es: `bust.groesse` (skaliert das Gewebe, nie kleiner: die Koerbchengroesse ist Sache des
+  Brust-Reglers), `bust.hoch` (hebt, Obergrenze haelt die Brustwarze etwa einen Kopf unter dem Kinn), `bust.straffung`
+  (hebt, je weiter vorn, desto mehr; nie absenkend) und `bust.innen` (zur Mitte, ohne das Dekollete zu quetschen).
+  Die Brustmuskeln des Mannes haben engere Grenzen (`PEC_RANGES`: wenig Hub, kein Versatz zur Mitte). Eine erste Fassung mit
   freien Verschiebungen je Scheitelpunkt traf die Umrisse besser, zerknuellte aber die Oberflaeche: Ergebnisse
   immer auch schattiert ansehen, nicht nur die IoU. Pro Durchgang Masken und gehaeutete Haut aus `mm_charview`
   (`--body-obj`: Lage, lineare Haeutung, Koerperteile, Knochengewichte, Gelenke), Umriss-Scheitel ziehen auf den

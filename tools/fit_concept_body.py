@@ -7,7 +7,10 @@ Per body the skeleton is set from the proportion targets, not fitted (GENDERS "s
 metres, arm length scale; docs/concept/PIPELINE.md, "Proportionen": the sheet foreshortens the arms in front and back, and the IoU of
 thin arms is too weak a signal). The shape only changes through smooth
 cross-section profiles per segment (tools/body_segments.py: width outwards and
-inwards, depth forwards and backwards along the torso, neck and limbs), so the surface stays fold-free. Front and back
+inwards, depth forwards and backwards along the torso, neck and limbs), so the surface stays fold-free. The bust is kept
+out of the torso cross-sections: they are evaluated on the chest wall (the body with the chest slider at 0), the tissue on
+top rides along and has its own size, lift, firmness and inward parameters (body_segments.BustRegion; the region is where
+MakeHuman's cup targets add tissue, the female archetype rendered with the chest slider at 0 and 255). Front and back
 are fitted to the raw sheet masks ("konzept", default) or the consistent ones, the side to the consistent side
 (docs/concept/masks/*_konsistent.png, tools/consistent_concept_masks.py). Per iteration and body: render the
 turnaround masks with mm_charview (front, back and side pose of the sheet, a private copy of the binary) and export
@@ -42,9 +45,11 @@ SIZE = 768
 VIEWS = ["front", "seite_l", "ruecken", "seite_r"]
 GENDERS = [
     {"name": "w", "target": "schuetze_koerper_w", "archetype": 4,
-     "poses": {"front": [84, 6, 0], "ruecken": [84, -2, 0], "seite": [6, 0, 0]}, "skeleton": [0.0, 1.0]},
+     "poses": {"front": [84, 6, 0], "ruecken": [84, -2, 0], "seite": [6, 0, 0]}, "skeleton": [0.0, 1.0],
+     "bust_ranges": body_segments.BUST_RANGES},
     {"name": "m", "target": "schuetze_koerper_m", "archetype": 0,
-     "poses": {"front": [78, 6, 0], "ruecken": [72, 2, 0], "seite": [6, 0, 0]}, "skeleton": [0.054, 0.975]},
+     "poses": {"front": [78, 6, 0], "ruecken": [72, 2, 0], "seite": [6, 0, 0]}, "skeleton": [0.054, 0.975],
+     "bust_ranges": body_segments.PEC_RANGES},
 ]
 FITTED_VIEWS = [("front", "front", 0, 2, 0), ("ruecken", "ruecken", 2, 2, 0), ("seite", "seite_r", 1, 0, 2)]
 POSE_STEPS = {"front": [(-2, 0, 0), (2, 0, 0), (0, -1, 0), (0, 1, 0)], "ruecken": [(-2, 0, 0), (2, 0, 0), (0, -1, 0), (0, 1, 0)],
@@ -60,6 +65,8 @@ RELAX = 0.7
 LEAN_SEARCH = np.arange(-2, 2.01, 0.25)
 FRONT_BACK_REFERENCE = "konzept"
 VIEW_WEIGHTS = {"front": 1.0, "seite": 0.5, "ruecken": 0.35}
+FLAT_CHEST = "5,0"
+FULL_CHEST = "5,255"
 
 
 def front_back_reference(gender, view):
@@ -211,14 +218,28 @@ def body_vertex_count(build, workdir):
     return len(np.loadtxt(path + ".parts"))
 
 
-def bind_shape(build, g, offsets, workdir):
+def bind_body(build, archetype, workdir, *args):
     path = os.path.join(workdir, "bind.obj")
+    run_charview(build, archetype, *args, "--body-obj", path)
+    return load_obj(path)[0], path
+
+
+def bust_tissue(build, workdir):
+    archetype = GENDERS[0]["archetype"]
+    flat, _ = bind_body(build, archetype, workdir, "--slider", FLAT_CHEST)
+    full, _ = bind_body(build, archetype, workdir, "--slider", FULL_CHEST)
+    return np.linalg.norm(full - flat, axis=1)
+
+
+def bind_shape(build, g, offsets, tissue, workdir):
     clean = offsets.copy()
     clean[g] = 0
     write_table(clean)
-    run_charview(build, GENDERS[g]["archetype"], "--body-obj", path)
+    archetype = GENDERS[g]["archetype"]
+    wall, _ = bind_body(build, archetype, workdir, "--slider", FLAT_CHEST)
+    vertices, path = bind_body(build, archetype, workdir)
     write_table(offsets)
-    return body_segments.BodyShape(load_obj(path)[0], path + ".bones", path + ".weights")
+    return body_segments.BodyShape(vertices, path + ".bones", path + ".weights", (wall, tissue, GENDERS[g]["bust_ranges"]))
 
 
 def solve_step(shape, constraints, parameters):
@@ -282,6 +303,8 @@ def private_build(build, workdir):
 def report_parameters(gender, shape, parameters):
     strongest = np.argsort(-np.abs(parameters))[:8]
     print(f"{gender['name']} staerkste Profile " + " ".join(f"{shape.names[i]} {parameters[i]:+.2f}" for i in strongest), flush=True)
+    bust = [i for i, name in enumerate(shape.names) if name.startswith("bust.")]
+    print(f"{gender['name']} Brust " + " ".join(f"{shape.names[i]} {parameters[i]:+.2f}" for i in bust), flush=True)
 
 
 def main():
@@ -293,7 +316,9 @@ def main():
         if os.path.exists(TABLE):
             os.remove(TABLE)
         offsets = np.zeros((len(GENDERS), body_vertex_count(build, workdir), 3))
-        shapes = [bind_shape(build, g, offsets, workdir) for g in range(len(GENDERS))]
+        write_table(offsets)
+        tissue = bust_tissue(build, workdir)
+        shapes = [bind_shape(build, g, offsets, tissue, workdir) for g in range(len(GENDERS))]
         parameters = [np.zeros(shape.parameters) for shape in shapes]
         best = [(-np.inf, p.copy(), dict(gender["poses"])) for p, gender in zip(parameters, GENDERS)]
         for iteration in range(iterations + 1):
