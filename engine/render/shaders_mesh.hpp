@@ -236,6 +236,9 @@ layout(binding = 11) uniform sampler2DArray u_skinNormal; // body relief per ski
 layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (game::CharacterLayer): albedo multiplier x0.5, roughness offset + 0.5
 layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
 layout(binding = 14) uniform sampler2DArray u_cAux;       // ao, height
+layout(binding = 19) uniform sampler2DArray u_skinUnderwear;
+layout(binding = 20) uniform sampler2DArray u_skinUnderwearNormal;
+uniform int u_underwearLayers;
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
@@ -349,6 +352,78 @@ vec3 conceptLight(Surface s, vec3 wp) {
   return warm * (tint * rim + metalFill) * s.ao;
 }
 
+const float UNDERWEAR_EDGE_RANGE = 0.012;
+const float UNDERWEAR_PIPING_WIDTH = 0.0016;
+const float UNDERWEAR_PIPING_ALBEDO = 0.13;
+const float UNDERWEAR_PIPING_ROUGHNESS = 0.34;
+const float UNDERWEAR_CONTACT_SHADOW = 0.35;
+const float UNDERWEAR_CONTACT_REACH = 0.14;
+const float UNDERWEAR_SHEEN = 0.05;
+const float UNDERWEAR_FABRIC_SHADE_SCALE = 4.0;
+const float UNDERWEAR_METAL_SHADE = 0.6;
+const float UNDERWEAR_METAL_ROUGHNESS = 0.3;
+const float UNDERWEAR_FALLBACK_SHADE = 0.248;
+const vec3 UNDERWEAR_FABRIC_TINT = vec3(1.0, 0.95, 0.9);
+const vec3 UNDERWEAR_METAL_TINT = vec3(0.95, 0.72, 0.42);
+
+vec2 underwearMasks(bool baked) {
+  if (baked) return texture(u_skinUnderwear, vec3(v_uv, v_detail.x)).rg;
+  vec2 mask = texture(u_skinDetail, vec3(v_uv, float(textureSize(u_skinDetail, 0).z - 1))).gb;
+  float edge = v_detail.x < 0.5 ? max(smoothstep(0.7, 0.9, mask.x), smoothstep(0.4, 0.6, mask.y)) : smoothstep(0.2, 0.4, mask.x);
+  return vec2(edge, UNDERWEAR_FALLBACK_SHADE);
+}
+
+float underwearPiping(float edgeField, float metal) {
+  float inset = (edgeField - 0.5) * 2.0 * UNDERWEAR_EDGE_RANGE;
+  float footprint = max(fwidth(inset), 1e-5);
+  float resolved = 1.0 - smoothstep(0.6, 1.4, footprint / UNDERWEAR_PIPING_WIDTH);
+  return (1.0 - smoothstep(UNDERWEAR_PIPING_WIDTH - footprint, UNDERWEAR_PIPING_WIDTH + footprint, inset)) * resolved * (1.0 - metal);
+}
+
+float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
+  bool baked = float(u_underwearLayers) > v_detail.x;
+  vec2 masks = underwearMasks(baked);
+  float edgeWidth = max(fwidth(masks.x), 0.002);
+  float cover = smoothstep(0.5 - edgeWidth, 0.5 + edgeWidth, masks.x);
+  s.ao *= 1.0 - UNDERWEAR_CONTACT_SHADOW * (1.0 - cover) * smoothstep(0.5 - UNDERWEAR_CONTACT_REACH, 0.5, masks.x);
+  if (cover <= 0.0) return 0.0;
+  float metal = smoothstep(UNDERWEAR_METAL_SHADE - 0.08, UNDERWEAR_METAL_SHADE, masks.y);
+  float fabricAlbedo = masks.y / UNDERWEAR_FABRIC_SHADE_SCALE;
+  float metalAlbedo = clamp((masks.y - UNDERWEAR_METAL_SHADE) / (1.0 - UNDERWEAR_METAL_SHADE), 0.0, 1.0);
+  float albedo = mix(fabricAlbedo, metalAlbedo, metal);
+  float rough = mix(mix(0.5, 0.36, smoothstep(0.03, 0.1, fabricAlbedo)), UNDERWEAR_METAL_ROUGHNESS, metal);
+  vec3 fabricNormal = skinNormal;
+  if (baked) {
+    float piping = underwearPiping(masks.x, metal);
+    albedo = mix(albedo, UNDERWEAR_PIPING_ALBEDO, piping);
+    rough = mix(rough, UNDERWEAR_PIPING_ROUGHNESS, piping);
+    vec3 smoothNormal = normalize(mix(normalize(v_normal) * (gl_FrontFacing ? 1.0 : -1.0), skinNormal, 0.5));
+    fabricNormal = perturb(smoothNormal, v_world, v_uv, unpackTangent(texture(u_skinUnderwearNormal, vec3(v_uv, v_detail.x)).xy, 1.0));
+  }
+  float grazing = 1.0 - clamp(dot(fabricNormal, normalize(u_camPos.xyz - v_world)), 0.0, 1.0);
+  vec3 fabric = albedo * mix(UNDERWEAR_FABRIC_TINT, UNDERWEAR_METAL_TINT, metal) + UNDERWEAR_SHEEN * (1.0 - metal) * grazing * grazing * grazing;
+  s.albedo = mix(s.albedo, fabric, cover);
+  s.rough = mix(s.rough, rough, cover);
+  s.metal = mix(s.metal, metal, cover);
+  s.translucency *= 1.0 - cover;
+  N = normalize(mix(N, fabricNormal, cover));
+  skinNormal = normalize(mix(skinNormal, fabricNormal, cover));
+  return cover;
+}
+
+void shadeBody(Surface s, vec3 skinNormal, float underwear, vec3 wp, out vec3 direct, out vec3 ambient) {
+  if (underwear >= 1.0) {
+    shade(s, wp, direct, ambient);
+    return;
+  }
+  shadeSkin(s, skinNormal, wp, direct, ambient);
+  if (underwear <= 0.0) return;
+  vec3 garmentDirect, garmentAmbient;
+  shade(s, wp, garmentDirect, garmentAmbient);
+  direct = mix(direct, garmentDirect, underwear);
+  ambient = mix(ambient, garmentAmbient, underwear);
+}
+
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
@@ -368,6 +443,7 @@ void main() {
   bool flowHair = type == 9 && v_detail.x < 0.0;
   bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair;
   vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
+  float underwear = 0.0;
   vec3 hairTangent = vec3(0.0);
   float hairShiftJitter = 0.0;
   if (v_surface.x >= 0.0 && !uvRelief) {
@@ -432,12 +508,7 @@ void main() {
         s.albedo = mix(s.albedo, v_lips.rgb * (0.6 + 0.8 * d.rgb), lip);
         s.rough = mix(s.rough, 0.3, lip);
       }
-      vec2 underwear = texture(u_skinDetail, vec3(v_uv, float(textureSize(u_skinDetail, 0).z - 1))).gb;
-      bool feminineBody = v_detail.x < 0.5;
-      float fabric = feminineBody ? max(smoothstep(0.7, 0.9, underwear.x), smoothstep(0.4, 0.6, underwear.y)) : smoothstep(0.2, 0.4, underwear.x);
-      s.albedo = mix(s.albedo, vec3(0.03, 0.028, 0.03) * (0.7 + 0.6 * d.rgb), fabric);
-      s.rough = mix(s.rough, 0.72, fabric);
-      s.translucency *= 1.0 - fabric;
+      underwear = paintUnderwear(s, N, skinNb);
     } else {
       s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
     }
@@ -615,7 +686,7 @@ void main() {
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
-  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // dual-lobe skin, scatter on skinNb
+  if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
   else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);
   else shade(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).

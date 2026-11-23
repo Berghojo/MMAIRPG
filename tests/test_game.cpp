@@ -7,6 +7,7 @@
 #include "engine/anim/skeleton.hpp"
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
+#include "engine/render/texcodec.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/items.hpp"
@@ -3978,4 +3979,50 @@ TEST("Haut-LOD0: jeder Vertex sitzt exakt auf dem Koerperpunkt seiner UV") {
         if (!onBody) ++displaced;
     }
     CHECK_EQ(displaced, size_t(0));
+}
+
+namespace {
+
+float underwearEdgeField(const tex::DdsTexture& material, int layer, float u, float v) {
+    const int x = std::clamp(int(u * float(material.width)), 0, material.width - 1);
+    const int y = std::clamp(int(v * float(material.height)), 0, material.height - 1);
+    const size_t blocksPerRow = size_t(material.width + 3) / 4;
+    const size_t block = size_t(y / 4) * blocksPerRow + size_t(x / 4);
+    uint8_t decoded[16];
+    tex::decodeBC4(material.data.data() + material.offset(layer, 0) + block * 16, decoded);
+    return float(decoded[(y % 4) * 4 + x % 4]) / 255.0f;
+}
+
+size_t unmarkedEdgeVertices(const tex::DdsTexture& material, int layer, game::Archetype archetype, uint8_t pattern, size_t& edgeVertices) {
+    constexpr float EDGE_RANGE = 0.012f, CHECKED_REACH = 0.008f;
+    const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
+    const std::vector<uint8_t>& marks = game::humanUnderwearMarks();
+    size_t unmarked = 0;
+    for (size_t i = 0; i < body.body.vertices.size(); ++i) {
+        const MeshVertex& vertex = body.body.vertices[i];
+        const float metres = (underwearEdgeField(material, layer, vertex.u, vertex.v) - 0.5f) * 2.0f * EDGE_RANGE;
+        if (std::abs(metres) >= CHECKED_REACH) continue;
+        ++edgeVertices;
+        if (!(marks[i] & pattern)) ++unmarked;
+    }
+    return unmarked;
+}
+
+}
+
+TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkante ist markiert") {
+    if (!game::humanBodyAvailable()) return;
+    CHECK_EQ(game::humanUnderwearMarks().size(), game::humanBodyVertexCount());
+    tex::DdsTexture material;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/skin_underwear.dds", material, error));
+    CHECK_EQ(material.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(material.layers, 2);
+    size_t feminineEdge = 0, masculineEdge = 0;
+    const size_t feminineMissing = unmarkedEdgeVertices(material, 0, game::Archetype(4), uint8_t(game::UW_FEMININE_BRIEFS | game::UW_FEMININE_TOP), feminineEdge);
+    const size_t masculineMissing = unmarkedEdgeVertices(material, 1, game::Archetype(0), uint8_t(game::UW_MASCULINE_BRIEFS), masculineEdge);
+    CHECK(feminineEdge > 50);
+    CHECK(masculineEdge > 50);
+    CHECK_EQ(feminineMissing, size_t(0));
+    CHECK_EQ(masculineMissing, size_t(0));
 }

@@ -591,6 +591,10 @@ void Renderer::renderScene(const FrameState& f) {
         if (skinLayers_ > 0) skinDetail_.bind(5);
         if (skinNormalLayers_ > 0) skinNormal_.bind(11);
         if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
+        if (skinUnderwearLayers_ > 0) {
+            skinUnderwear_.bind(19);
+            skinUnderwearNormal_.bind(20);
+        }
         if (charMaterials_.layers > 0) {
             charMaterials_.albedo.bind(12);
             charMaterials_.normal.bind(13);
@@ -598,7 +602,7 @@ void Renderer::renderScene(const FrameState& f) {
         }
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
-        dynMain_->use();
+        dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris);
         if (f.city) {
             cityMaterials_.albedo.bind(16);

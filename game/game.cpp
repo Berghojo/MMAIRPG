@@ -188,6 +188,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
         if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
         if (tex.skinMuscleLayers > 0) renderer_->setSkinMuscle(std::move(tex.skinMuscle), tex.skinMuscleLayers);
+        if (tex.skinUnderwearLayers > 0) renderer_->setSkinUnderwear(std::move(tex.skinUnderwear), std::move(tex.skinUnderwearNormal), tex.skinUnderwearLayers);
         renderer_->setCharacterMaterials(std::move(tex.characters));
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
@@ -315,17 +316,19 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
                probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, CITY, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, SKIN_UNDERWEAR, SKIN_UNDERWEAR_NORMAL, CITY, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
-    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 2};
+    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 1, 4, 2};
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
     found[SKIN_DETAIL] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN_DETAIL], errors[SKIN_DETAIL]);
     found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
     found[SKIN_MUSCLE] = probeTextureArray(humanAssetDir() + "/skin_muscle.dds", true, sets[SKIN_MUSCLE], errors[SKIN_MUSCLE]);
+    found[SKIN_UNDERWEAR] = probeTextureArray(humanAssetDir() + "/skin_underwear.dds", true, sets[SKIN_UNDERWEAR], errors[SKIN_UNDERWEAR]);
+    found[SKIN_UNDERWEAR_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_underwear_normal.dds", true, sets[SKIN_UNDERWEAR_NORMAL], errors[SKIN_UNDERWEAR_NORMAL]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
     if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
 
@@ -363,10 +366,21 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     if (!(found[SKIN_MUSCLE] && openTextureArray(*streamer_, sets[SKIN_MUSCLE], skip[SKIN_MUSCLE], priority[SKIN_MUSCLE], out.skinMuscle,
                                                  out.skinMuscleLayers, errors[SKIN_MUSCLE])))
         std::printf("Hinweis: kein Muskelrelief (%s)\n", errors[SKIN_MUSCLE].c_str()), out.skinMuscleLayers = 0;
+    int underwearNormalLayers = 0;
+    const bool underwearOpen = found[SKIN_UNDERWEAR] && found[SKIN_UNDERWEAR_NORMAL] &&
+                               openTextureArray(*streamer_, sets[SKIN_UNDERWEAR], skip[SKIN_UNDERWEAR], priority[SKIN_UNDERWEAR], out.skinUnderwear,
+                                                out.skinUnderwearLayers, errors[SKIN_UNDERWEAR]) &&
+                               openTextureArray(*streamer_, sets[SKIN_UNDERWEAR_NORMAL], skip[SKIN_UNDERWEAR_NORMAL], priority[SKIN_UNDERWEAR_NORMAL],
+                                                out.skinUnderwearNormal, underwearNormalLayers, errors[SKIN_UNDERWEAR_NORMAL]);
+    if (!underwearOpen || underwearNormalLayers != out.skinUnderwearLayers) {
+        const std::string& reason = errors[SKIN_UNDERWEAR].empty() ? errors[SKIN_UNDERWEAR_NORMAL] : errors[SKIN_UNDERWEAR];
+        std::printf("Hinweis: keine Unterwaesche-Textur, einfache Maske aus der Haut (%s)\n", reason.c_str());
+        out.skinUnderwearLayers = 0;
+    }
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
 
-    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Stadt"};
+    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief", "Stadt"};
     for (int i = 0; i < SETS; ++i)
         if (found[size_t(i)])
             std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[i], sets[size_t(i)].name.c_str(),
