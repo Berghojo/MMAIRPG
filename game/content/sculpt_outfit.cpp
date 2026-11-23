@@ -50,7 +50,7 @@ constexpr float HAIR_CELL = 0.0045f;
 constexpr float SHAVED_SCALP_VOLUME = -0.004f;
 constexpr float HAIRLINE_RAGGEDNESS = 0.0025f;
 constexpr float UNDERCUT_EDGE_ROUNDING = 0.018f;
-constexpr float GROWN_FACIAL_HAIR_CELL = 0.0035f;
+constexpr float GROWN_FACIAL_HAIR_CELL = 0.0035f, GROOMED_BEARD_CELL = 0.0025f;
 constexpr float FACIAL_HAIR_CLUMPS = 0.0012f, FACIAL_HAIR_CLUMP_FREQUENCY = 55.0f;
 constexpr float LOCK_BLEND = 0.006f;
 constexpr float LOCK_SINK = 0.5f;
@@ -1263,7 +1263,7 @@ struct Outfit {
     void grownFacialHair(int slot, FacialHair kind) {
         if (kind == FacialHair::None || kind == FacialHair::Stubble) return;
         const FacialHairGrowth& growth = S.facialHairGrowth.emplace(*S.mh, kind, r.head);
-        const int l = S.layer(slot, GROWN_FACIAL_HAIR_CELL);
+        const int l = S.layer(slot, kind == FacialHair::GroomedBeard ? GROOMED_BEARD_CELL : GROWN_FACIAL_HAIR_CELL);
         S.wrap(l, bit(R_HEAD) | bit(R_NECK), growth.maxThickness());
         Shape& hair = S.layers[I(l)].shapes.back();
         hair.growth = &growth;
@@ -1292,6 +1292,7 @@ struct Outfit {
         switch (kind) {
             case FacialHair::FullBeard:
             case FacialHair::ShortBeard:
+            case FacialHair::GroomedBeard:
                 beardBase(l);
                 moustache(l, false);
                 break;

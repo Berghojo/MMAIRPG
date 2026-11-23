@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <numeric>
 #include <string>
 #include <tuple>
 
@@ -70,6 +71,28 @@ constexpr float SHAVED_SCALP_DENSITY = 0.75f;
 
 bool isGrownFacialHair(const Layer& L) {
     return std::any_of(L.shapes.begin(), L.shapes.end(), [](const Shape& s) { return s.growth != nullptr; });
+}
+
+std::vector<uint8_t> facialHairCrumbs(const std::vector<uint32_t>& indices, const std::vector<uint8_t>& buried) {
+    constexpr size_t SMALLEST_ISLAND_TRIANGLES = 12;
+    std::vector<uint32_t> parent(buried.size());
+    std::iota(parent.begin(), parent.end(), 0u);
+    auto root = [&](uint32_t v) {
+        while (parent[v] != v) v = parent[v] = parent[parent[v]];
+        return v;
+    };
+    auto isBuried = [&](size_t t) { return buried[indices[t]] && buried[indices[t + 1]] && buried[indices[t + 2]]; };
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) {
+        if (isBuried(t)) continue;
+        parent[root(indices[t + 1])] = root(indices[t]);
+        parent[root(indices[t + 2])] = root(indices[t]);
+    }
+    std::vector<size_t> islandTriangles(buried.size());
+    for (size_t t = 0; t + 2 < indices.size(); t += 3)
+        if (!isBuried(t)) ++islandTriangles[root(indices[t])];
+    std::vector<uint8_t> crumb(indices.size() / 3);
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) crumb[t / 3] = !isBuried(t) && islandTriangles[root(indices[t])] < SMALLEST_ISLAND_TRIANGLES;
+    return crumb;
 }
 
 float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
@@ -465,8 +488,9 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
         }
         MeshData& md = out[size_t(lod)];
         std::vector<uint32_t> remap(pos.size(), UINT32_MAX);
+        const std::vector<uint8_t> crumbs = grownFacialHair ? facialHairCrumbs(idx, hidden) : std::vector<uint8_t>(idx.size() / 3);
         for (size_t t = 0; t + 2 < idx.size(); t += 3) {
-            if (hidden[idx[t]] && hidden[idx[t + 1]] && hidden[idx[t + 2]]) continue;
+            if (crumbs[t / 3] || (hidden[idx[t]] && hidden[idx[t + 1]] && hidden[idx[t + 2]])) continue;
             for (int k = 0; k < 3; ++k) {
                 const uint32_t v = idx[t + size_t(k)];
                 if (remap[v] == UINT32_MAX) {
@@ -554,6 +578,34 @@ constexpr int BLACKENED_BRONZE = 6;
 constexpr int DARK_STEEL = 1;      // blue-grey steel that still catches light (palette 0 is near black once metallic)
 constexpr int SADDLE_LEATHER = 2;
 constexpr int OXBLOOD_COAT = 16;
+constexpr int NATURAL_ROSE_LIPS = 1;
+
+struct FaceSliderValue {
+    Slider slider;
+    float value;
+};
+
+constexpr FaceSliderValue SCHUETZE_FACE[] = {
+    {SL_FOREHEAD, 0.55f},    {SL_JAW, 0.58f},         {SL_JAW_TAPER, 0.62f},    {SL_CHEEKS, 0.36f},
+    {SL_BROWS, 0.95f},       {SL_BROW_HEIGHT, 0.46f}, {SL_BROW_DEPTH, 0.62f},   {SL_EYE_SIZE, 0.8f},
+    {SL_EYE_SPACING, 0.66f}, {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},    {SL_EYE_OPEN, 0.44f},
+    {SL_NOSE_WIDTH, 0.38f},  {SL_MOUTH_WIDTH, 0.42f}, {SL_MOUTH_HEIGHT, 0.66f}, {SL_LIP_UPPER, 0.3f},
+    {SL_LIP_LOWER, 0.42f},   {SL_UPPER_LIP_HEIGHT, 0.33f},
+};
+
+constexpr FaceSliderValue SCHUETZIN_FACE[] = {
+    {SL_FACE_WIDTH, 0.45f},  {SL_FOREHEAD, 0.498f},    {SL_JAW, 0.3f},           {SL_JAW_TAPER, 0.95f},
+    {SL_CHIN_LENGTH, 0.62f}, {SL_CHEEKBONES, 0.66f},  {SL_CHEEKS, 0.26f},       {SL_BROWS, 0.7f},
+    {SL_BROW_LEVEL, 0.85f},  {SL_LASHES, 0.75f},      {SL_EYE_SIZE, 0.76f},     {SL_EYE_SPACING, 0.78f},
+    {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},   {SL_EYE_OPEN, 0.4f},      {SL_NOSE_LENGTH, 0.46f},
+    {SL_NOSE_WIDTH, 0.4f},   {SL_NOSE_TIP, 0.56f},    {SL_MOUTH_WIDTH, 0.4f},   {SL_MOUTH_HEIGHT, 0.44f},
+    {SL_LIP_UPPER, 0.31f},   {SL_LIP_LOWER, 0.52f},    {SL_UPPER_LIP_HEIGHT, 0.12f},
+};
+
+template <size_t N>
+void applyFace(Appearance& look, const FaceSliderValue (&face)[N]) {
+    for (const FaceSliderValue& entry : face) look.set(entry.slider, entry.value);
+}
 }  // namespace
 
 Appearance archetypeAppearance(Archetype a) {
@@ -569,20 +621,22 @@ Appearance archetypeAppearance(Archetype a) {
         // The four class looks follow the concept art in docs/concept/classes_all.png (party.cpp: look 0..3).
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
+            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_FACE_LENGTH, 0.58f);
             sl(SL_SHOULDERS, 0.5f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.16f);
+            applyFace(p, SCHUETZE_FACE);
             st(SC::Hair, int(Hair::Cropped));
-            st(SC::FacialHair, int(FacialHair::FullBeard));
+            st(SC::FacialHair, int(FacialHair::GroomedBeard));
             wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 2),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
-            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.85f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f);
+            sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.85f);
             sl(SL_CHEST, 0.7f), sl(SL_LEGS, 0.85f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f), sl(SL_SHOULDERS, 0.35f);
-            col(C_LIPS, 3);
+            applyFace(p, SCHUETZIN_FACE);
+            col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 2),
