@@ -1173,6 +1173,164 @@ TEST("Haare: MakeHuman-Kopf - Oberkopf bedeckt, Stirn frei") {
     }
 }
 
+namespace {
+game::Appearance bareHeadedLook(game::Archetype archetype) {
+    game::Appearance a = game::archetypeAppearance(archetype);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(game::FacialHair::None);
+    return a;
+}
+
+std::array<int, 3> weldedPosition(const MeshVertex& v) {
+    constexpr float WELD_PER_METRE = 1e4f;
+    return {int(std::lround(v.px * WELD_PER_METRE)), int(std::lround(v.py * WELD_PER_METRE)), int(std::lround(v.pz * WELD_PER_METRE))};
+}
+
+float medianCreaseDegrees(const MeshData& mesh) {
+    std::map<std::pair<std::array<int, 3>, std::array<int, 3>>, std::vector<Vec3>> faceNormalsAtEdge;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+        const MeshVertex* corner[3] = {&mesh.vertices[mesh.indices[t]], &mesh.vertices[mesh.indices[t + 1]], &mesh.vertices[mesh.indices[t + 2]]};
+        const Vec3 a{corner[0]->px, corner[0]->py, corner[0]->pz}, b{corner[1]->px, corner[1]->py, corner[1]->pz}, c{corner[2]->px, corner[2]->py, corner[2]->pz};
+        const Vec3 faceNormal = cross(b - a, c - a);
+        if (dot(faceNormal, faceNormal) < 1e-14f) continue;
+        for (int k = 0; k < 3; ++k) {
+            auto from = weldedPosition(*corner[k]), to = weldedPosition(*corner[(k + 1) % 3]);
+            if (to < from) std::swap(from, to);
+            faceNormalsAtEdge[{from, to}].push_back(normalize(faceNormal));
+        }
+    }
+    std::vector<float> creases;
+    for (const auto& [edge, normals] : faceNormalsAtEdge)
+        if (normals.size() == 2) creases.push_back(std::acos(std::clamp(dot(normals[0], normals[1]), -1.0f, 1.0f)) * 180.0f / PI);
+    if (creases.empty()) return 0;
+    std::nth_element(creases.begin(), creases.begin() + std::ptrdiff_t(creases.size() / 2), creases.end());
+    return creases[creases.size() / 2];
+}
+
+std::vector<size_t> trianglesPerPiece(const MeshData& mesh) {
+    std::vector<uint32_t> parent(mesh.vertices.size());
+    for (uint32_t i = 0; i < parent.size(); ++i) parent[i] = i;
+    auto root = [&](uint32_t i) {
+        while (parent[i] != i) i = parent[i] = parent[parent[i]];
+        return i;
+    };
+    std::map<std::array<int, 3>, uint32_t> firstAtPosition;
+    for (uint32_t i = 0; i < parent.size(); ++i) {
+        const auto [known, inserted] = firstAtPosition.try_emplace(weldedPosition(mesh.vertices[i]), i);
+        if (!inserted) parent[root(i)] = root(known->second);
+    }
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+        parent[root(mesh.indices[t + 1])] = root(mesh.indices[t]);
+        parent[root(mesh.indices[t + 2])] = root(mesh.indices[t]);
+    }
+    std::map<uint32_t, size_t> triangles;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) ++triangles[root(mesh.indices[t])];
+    std::vector<size_t> counts;
+    for (const auto& [piece, count] : triangles) counts.push_back(count);
+    return counts;
+}
+
+bool hasNoLooseHairShreds(const MeshData& hair) {
+    constexpr size_t SMALLEST_REAL_PIECE_PERCENT = 5;
+    const size_t total = hair.indices.size() / 3;
+    for (size_t count : trianglesPerPiece(hair))
+        if (count * 100 < total * SMALLEST_REAL_PIECE_PERCENT) return false;
+    return true;
+}
+}  // namespace
+
+TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lose Reste") {
+    constexpr size_t MAX_HAIR_TRIANGLES[game::CharacterModel::LODS] = {3600, 540, 150};
+    constexpr float SOFTEST_FACETED_CREASE_DEGREES = 14.0f;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
+        const game::CharacterModel m = game::buildCharacter(bareHeadedLook(archetype), {game::CharacterModel::LODS, &testJobs()});
+        for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
+            const MeshData& hair = m.lods[size_t(lod)].slots[game::HAIR];
+            CHECK(hair.indices.size() / 3 <= MAX_HAIR_TRIANGLES[lod]);
+            CHECK(hasNoLooseHairShreds(hair));
+        }
+        CHECK(medianCreaseDegrees(m.lods[0].slots[game::HAIR]) < SOFTEST_FACETED_CREASE_DEGREES);
+    }
+}
+
+TEST("Haare: keine Frisur hinterlaesst lose Splitter am Kopf") {
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(game::FacialHair::None);
+    for (int h = 0; h < int(game::Hair::Count); ++h) {
+        a.styles[size_t(game::StyleCategory::Hair)] = uint8_t(h);
+        const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+        CHECK(hasNoLooseHairShreds(m.lods[0].slots[game::HAIR]));
+    }
+}
+
+TEST("Haare: unter Hueten ragt das Haar der Schuetzen nirgends heraus") {
+    constexpr float HAT_BAND_HEIGHT = 0.165f, COVER_SEARCH = 0.2f, COVER_STEP = 0.003f;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger})
+        for (int hat : {game::IT_GUNNER_HAT, game::IT_MASKED_GUNNER_HAT, game::IT_WIDE_HAT, game::IT_TOP_HAT, game::IT_BOWLER, game::IT_FLAT_CAP}) {
+            game::Appearance a = bareHeadedLook(archetype);
+            a.equipment[game::EQ_HEAD] = decltype(a.equipment)::value_type(hat);
+            game::sculpt::Sculptor S(a);
+            game::sculpt::sculptCharacter(S);
+            std::vector<const game::sculpt::Layer*> hatLayers;
+            for (const game::sculpt::Layer& L : S.layers)
+                if (L.equip == game::EQ_HEAD && !L.proxy) hatLayers.push_back(&L);
+            auto insideHat = [&](Vec3 p) {
+                for (const game::sculpt::Layer* L : hatLayers)
+                    if (L->eval(p, 0) < 0) return true;
+                return false;
+            };
+            const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+            const Vec3 up = S.D(S.r.head, {0, 1, 0});
+            const float bandHeight = S.P(S.r.head, {0, HAT_BAND_HEIGHT, 0}).y;
+            int uncovered = 0;
+            for (const MeshVertex& v : m.lods[0].slots[game::HAIR].vertices) {
+                const Vec3 p{v.px, v.py, v.pz};
+                if (p.y < bandHeight) continue;
+                bool covered = false;
+                for (float t = 0; t < COVER_SEARCH && !covered; t += COVER_STEP) covered = insideHat(p + up * t);
+                uncovered += !covered;
+            }
+            CHECK_EQ(uncovered, 0);
+        }
+}
+
+TEST("Haare: Zopf ist am Band gerafft, in der Mitte voll, laeuft spitz aus und haengt von Kopf zu Brust") {
+    const game::Appearance a = bareHeadedLook(game::Archetype::Gunslinger);
+    game::sculpt::Sculptor S(a);
+    game::sculpt::sculptCharacter(S);
+    game::sculpt::Layer* tail = nullptr;
+    for (game::sculpt::Layer& L : S.layers) {
+        if (L.slot != game::HAIR || L.shapes.empty()) continue;
+        L.finish();
+        if (!tail || L.lo.y < tail->lo.y) tail = &L;
+    }
+    CHECK(tail != nullptr);
+    if (!tail) return;
+    constexpr size_t MAIN_BUNDLE_SEGMENTS = 30;
+    CHECK(tail->shapes.size() >= MAIN_BUNDLE_SEGMENTS);
+    size_t fullest = 0;
+    for (size_t i = 0; i < MAIN_BUNDLE_SEGMENTS; ++i)
+        if (tail->shapes[i].r.y > tail->shapes[fullest].r.y) fullest = i;
+    const float fullRadius = tail->shapes[fullest].r.y;
+    CHECK(tail->shapes[0].r.x < fullRadius * 0.7f);
+    CHECK(tail->shapes[MAIN_BUNDLE_SEGMENTS - 1].r.y < fullRadius * 0.25f);
+    CHECK(fullest > MAIN_BUNDLE_SEGMENTS / 5 && fullest < MAIN_BUNDLE_SEGMENTS * 3 / 5);
+    float widestSway = 0;
+    for (size_t i = 0; i < MAIN_BUNDLE_SEGMENTS; ++i) widestSway = std::max(widestSway, std::abs(tail->shapes[i].b.x - tail->shapes[0].c.x));
+    CHECK(widestSway > 0.008f);
+
+    const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+    const MeshData& hair = m.lods[0].slots[game::HAIR];
+    size_t lowest = 0;
+    for (size_t i = 0; i < hair.vertices.size(); ++i)
+        if (hair.vertices[i].py < hair.vertices[lowest].py) lowest = i;
+    int chestWeight = 0;
+    for (int k = 0; k < 4; ++k)
+        if (hair.skin[lowest].bone[k] == uint8_t(S.r.chest)) chestWeight += hair.skin[lowest].weight[k];
+    CHECK(chestWeight > 128);
+}
+
 // ------------------------------------------------------------------ steam city
 #include "game/content/city.hpp"
 

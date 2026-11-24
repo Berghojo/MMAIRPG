@@ -204,20 +204,27 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y)) * s.ao;
 }
 
-const float HAIR_WRAP = 0.35;
-const float HAIR_PRIMARY_SHIFT = -0.12;
-const float HAIR_SECONDARY_SHIFT = 0.18;
-const float HAIR_PRIMARY_STRENGTH = 0.1;
-const float HAIR_PRIMARY_TINT = 0.6;
-const float HAIR_SECONDARY_STRENGTH = 0.9;
-const float HAIR_LEAST_EXPONENT = 16.0;
-const float HAIR_GLOSSIEST_EXPONENT = 60.0;
-const float HAIR_AMBIENT_SHEEN = 0.06;
+const float HAIR_WRAP = 0.5;
+const float HAIR_PRIMARY_SHIFT = -0.08;
+const float HAIR_SECONDARY_SHIFT = 0.12;
+const float HAIR_PRIMARY_STRENGTH = 0.035;
+const float HAIR_PRIMARY_TINT = 0.3;
+const float HAIR_SECONDARY_STRENGTH = 0.28;
+const float HAIR_SECONDARY_SPREAD = 0.5;
+const float HAIR_LEAST_EXPONENT = 7.0;
+const float HAIR_GLOSSIEST_EXPONENT = 22.0;
+const float HAIR_AMBIENT_SHEEN = 0.03;
+const float HAIR_SMOOTH_LOBE_SHARE = 0.65;
 
 float strandHighlight(vec3 T, vec3 H, float exponent) {
   float TdotH = dot(T, H);
   float sinTH = sqrt(max(1.0 - TdotH * TdotH, 0.0));
   return smoothstep(-1.0, 0.0, TdotH) * pow(sinTH, exponent);
+}
+
+float softStrandHighlight(vec3 T, vec3 N, vec3 H, float exponent) {
+  float smoothLobe = pow(clamp(dot(N, H), 0.0, 1.0), exponent);
+  return mix(strandHighlight(T, H, exponent), smoothLobe, HAIR_SMOOTH_LOBE_SHARE);
 }
 
 vec3 strandTangent(vec3 N, vec3 p, vec2 uv) {
@@ -244,8 +251,8 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
   float facing = smoothstep(-0.1, 0.3, NoL);
   vec3 hue = s.albedo / max(max(s.albedo.r, max(s.albedo.g, s.albedo.b)), 1e-3);
   vec3 primaryColour = mix(vec3(1.0), hue, HAIR_PRIMARY_TINT);
-  vec3 highlight = primaryColour * HAIR_PRIMARY_STRENGTH * strandHighlight(primaryT, H, exponent)
-                 + s.albedo * HAIR_SECONDARY_STRENGTH * strandHighlight(secondaryT, H, exponent * 0.35);
+  vec3 highlight = primaryColour * HAIR_PRIMARY_STRENGTH * softStrandHighlight(primaryT, N, H, exponent)
+                 + s.albedo * HAIR_SECONDARY_STRENGTH * softStrandHighlight(secondaryT, N, H, exponent * HAIR_SECONDARY_SPREAD);
   direct = (s.albedo / PI * wrapped + highlight * facing) * u_sunColor.rgb * sh;
   if (s.translucency > 0.0) {
     float back = pow(clamp(dot(V, -L), 0.0, 1.0), 4.0) * 0.6 + 0.25 * clamp(-NoL, 0.0, 1.0);
@@ -255,7 +262,7 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
 
   vec3 irradiance = skyRadiance(N, 5.0) * u_fog.w;
   vec3 skyAlongStrand = skyRadiance(normalize(N + vec3(0.0, 0.6, 0.0)), 4.0) * u_fog.w;
-  float sheen = strandHighlight(primaryT, normalize(V + vec3(0.0, 1.0, 0.0)), exponent * 0.5);
+  float sheen = softStrandHighlight(primaryT, N, normalize(V + vec3(0.0, 1.0, 0.0)), exponent * 0.5);
   ambient = (s.albedo * irradiance + skyAlongStrand * HAIR_AMBIENT_SHEEN * sheen) * s.ao;
 }
 )";
