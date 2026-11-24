@@ -170,14 +170,20 @@ struct LockPattern {
 };
 constexpr LockPattern CROPPED_LOCKS{5, 15, -0.3f, 0.055f, 0.015f, 0.008f, 0.004f};
 constexpr LockPattern PULLED_BACK_LOCKS{4, 13, -0.2f, 0.075f, 0.013f, 0.009f, 0.0015f};
-constexpr Vec3 CROPPED_TOP_CENTRE{0, 0.183f, 0.006f};
-constexpr Vec3 CROPPED_TOP_RADII{0.07f, 0.05f, 0.098f};
+constexpr Vec3 CROPPED_TOP_CENTRE{0, 0.176f, 0.006f};
+constexpr Vec3 CROPPED_TOP_RADII{0.07f, 0.036f, 0.098f};
+constexpr float CROPPED_TOP_TOUSLE = 0.0035f;
+constexpr float CROPPED_TOP_TOUSLE_FREQUENCY = 38.0f;
+constexpr int CROPPED_TUFTS = 7;
+constexpr Vec3 CROPPED_TUFT_RADII{0.016f, 0.009f, 0.022f};
+constexpr float CROPPED_TUFT_SPREAD = 0.045f;
+constexpr float CROPPED_TUFT_BLEND = 0.008f;
 constexpr float CROPPED_TOP_BLEND = 0.03f;
 constexpr Vec3 FRINGE_PARTING{0.034f, 0.203f, 0.05f};
 constexpr Vec3 FRINGE_LONG_SIDE_TEMPLE{-0.087f, 0.122f, 0.052f};
 constexpr Vec3 FRINGE_SHORT_SIDE_TEMPLE{0.09f, 0.128f, 0.046f};
 constexpr int FRINGE_SWEEP_STRANDS = 5;
-constexpr float FRINGE_SWEEP_ROOT_RADIUS = 0.0085f;
+constexpr float FRINGE_SWEEP_ROOT_RADIUS = 0.0075f;
 constexpr float FRINGE_SWEEP_TIP_RADIUS = 0.002f;
 constexpr float FRINGE_ROOT_SPAN = 0.08f;
 constexpr float FRINGE_BLEND = 0.01f;
@@ -188,7 +194,8 @@ constexpr float FRINGE_CELL = 0.0035f;
 constexpr float FRINGE_DIP_INWARD = 0.035f;
 constexpr float FRINGE_LONG_SIDE_DIP = -0.012f;
 constexpr float FRINGE_SHORT_SIDE_DIP = 0.012f;
-constexpr float FRINGE_SCALP_INFLATE = 0.001f;
+constexpr float FRINGE_SCALP_INFLATE = -0.004f;
+constexpr float PULLED_BACK_HAIRLINE_SOFTNESS = 0.045f;
 constexpr float STRAND_LEAVES_FACE_FROM = 0.4f;
 constexpr float STRAND_LEAVES_FACE_TO = 0.72f;
 constexpr int FRINGE_SEGMENTS = 18;
@@ -1203,9 +1210,9 @@ struct Outfit {
         for (size_t i = firstLayer; i < S.layers.size(); ++i)
             if (S.layers[i].slot == HAIR && !S.layers[i].flow.on) S.layers[i].flow = flow;
     }
-    Shape faceOval(float height) const {
+    Shape faceOval(float height, float softness = HAIRLINE_SOFTNESS) const {
         const float z = S.mh ? MAKEHUMAN_HAIRLINE_Z : SCULPTED_HAIRLINE_Z;
-        return S.ell(r.head, {0, height - FACE_OVAL_RADII.y, z + FACE_OVAL_FORWARD}, FACE_OVAL_RADII, HAIRLINE_SOFTNESS);
+        return S.ell(r.head, {0, height - FACE_OVAL_RADII.y, z + FACE_OVAL_FORWARD}, FACE_OVAL_RADII, softness);
     }
     bool nearHairEdge(Vec3 p, const Shape& oval, float sides) const {
         const float aboveNape = dot(p - S.P(r.head, {0, sides, 0}), S.D(r.head, {0, 1, 0}));
@@ -1299,9 +1306,20 @@ struct Outfit {
         const Vec3 world{0, neck.y - heightBelowNeck, 0};
         return {0, world.y, S.outerZ(world, -1) - standOff};
     }
+    void tousledTop(int l) {
+        S.add(l, S.ell(r.head, CROPPED_TOP_CENTRE, CROPPED_TOP_RADII, CROPPED_TOP_BLEND)).noisy(CROPPED_TOP_TOUSLE, CROPPED_TOP_TOUSLE_FREQUENCY, seed + 6).rigid(r.head);
+        mm::Rng rng(seed + 7);
+        for (int i = 0; i < CROPPED_TUFTS; ++i) {
+            const float across = float(rng.range(-1.0, 1.0)) * CROPPED_TUFT_SPREAD;
+            const float along = float(rng.range(-1.0, 1.0)) * CROPPED_TUFT_SPREAD * 1.4f;
+            const Vec3 centre = CROPPED_TOP_CENTRE + Vec3{across, CROPPED_TOP_RADII.y * 0.75f, along};
+            const float tilt = float(rng.range(-0.5, 0.5));
+            S.add(l, S.ell(r.head, centre, CROPPED_TUFT_RADII, CROPPED_TUFT_BLEND, {tilt, 0, 0})).rigid(r.head);
+        }
+    }
     void cropped(int slot, bool underHat) {
         const int l = scalpLayer(slot, 0.0f, 0.0015f);
-        if (!underHat) S.add(l, S.ell(r.head, CROPPED_TOP_CENTRE, CROPPED_TOP_RADII, CROPPED_TOP_BLEND)).rigid(r.head);
+        if (!underHat) tousledTop(l);
         combedLocks(l, CROWN, CROPPED_LOCKS, 31, 0.158f, 0.045f);
         hairline(l, 0.158f, 0.045f);
     }
@@ -1340,6 +1358,7 @@ struct Outfit {
     void ponytail(int slot, bool underHat) {
         const Vec3 tieLocal = underHat ? PONYTAIL_LOW_TIE : PONYTAIL_HIGH_TIE;
         const int cap = lockedCap(slot, tieLocal, PULLED_BACK_LOCKS, 0.003f, 0.165f, 0.05f);
+        S.add(cap, faceOval(0.165f, PULLED_BACK_HAIRLINE_SOFTNESS)).sub();
         S.add(cap, S.ell(r.head, SIDE_PARTING + Vec3{0, 0.008f, -0.03f}, {0.0022f, 0.009f, 0.055f}, 0.004f)).sub();
         for (float side : {1.0f, -1.0f}) S.add(cap, S.ell(r.head, {side * PULLED_BACK_EAR_CLEARING.x, PULLED_BACK_EAR_CLEARING.y, PULLED_BACK_EAR_CLEARING.z}, PULLED_BACK_EAR_RADII, PULLED_BACK_EAR_SOFTNESS)).sub();
         const int tail = S.layer(slot, PONYTAIL_CELL);
