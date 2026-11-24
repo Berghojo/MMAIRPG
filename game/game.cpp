@@ -413,12 +413,21 @@ float Game::characterPixels(float scale, float distance) const {
 void Game::applyRenderSettings(const RenderSettings& preset) {
     RenderSettings& rs = renderer_->settings;
     rs = preset;
-    rs.conceptLook = opts_.conceptLook;  // CONCEPT
+    rs.style = mm::artStyle(opts_.artStyle);
     rs.fixedExposure = opts_.fixedExposure;
     if (!opts_.studio) return;
     rs.studio = true;
     rs.city = rs.vegetation = rs.grass = rs.bloom = rs.ssao = false;
     if (rs.fixedExposure <= 0) rs.fixedExposure = STUDIO_EXPOSURE;
+}
+
+void Game::cycleArtStyle() {
+    constexpr float LABEL_SECONDS = 2.5f;
+    opts_.artStyle = (opts_.artStyle + 1) % mm::artStyleCount();
+    const mm::ArtStyle& style = mm::artStyle(opts_.artStyle);
+    renderer_->settings.style = style;
+    artStyleShown_ = LABEL_SECONDS;
+    std::printf("Bildstil %s: %s\n", style.key, style.name);
 }
 
 void Game::applyStudioEnvironment() {
@@ -797,6 +806,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
 
 void Game::update(float dt) {
     Input& in = window_.input();
+    artStyleShown_ = std::max(0.0f, artStyleShown_ - dt);
     // ---- MENU: Escape opens the pause menu; while it is open (or was at the start of this frame, so the click or
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
@@ -816,10 +826,7 @@ void Game::update(float dt) {
             std::printf("Qualitaet: %s\n", qualityName(opts_.quality));
         }
         RenderSettings& rs = renderer_->settings;
-        if (pressed(in, Control::Style)) {  // CONCEPT: A/B the concept-art look
-            opts_.conceptLook = rs.conceptLook = !rs.conceptLook;
-            std::printf("Bildstil: %s\n", rs.conceptLook ? "Konzept" : "Standard");
-        }
+        if (pressed(in, Control::Style)) cycleArtStyle();
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
@@ -1447,15 +1454,6 @@ void Game::render(float dt) {
         env_.fogDensity = 1.0f + 2.5f * dusk;
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
         env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
-    }
-    // ---- CONCEPT: the concept art's air - warm coal smoke over the city at every hour (distant spires fade
-    // into amber haze instead of blue), heavier clouds, a little lamp haze even by day
-    if (renderer_->settings.conceptLook) {
-        const float day = smoothstep(-0.05f, 0.25f, env_.sunDir.y);
-        env_.cloudCoverage = 0.4f;
-        env_.fogDensity *= 1.6f + 1.0f * day;
-        env_.fogTint = env_.fogTint * Vec3{1.06f, 0.88f, 0.68f};
-        env_.haze += 0.008f;
     }
     renderer_->dynamicLights.clear();
 

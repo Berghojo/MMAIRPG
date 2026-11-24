@@ -45,6 +45,7 @@ add_library(mm_core STATIC
   engine/render/isosurface.cpp
   engine/render/simplify.cpp
   engine/render/gaslight_math.cpp
+  engine/render/art_style.cpp
   engine/anim/skeleton.cpp
   engine/net/interpolation.cpp
   engine/audio/mixer.cpp

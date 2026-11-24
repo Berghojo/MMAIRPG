@@ -7,6 +7,7 @@
 #include <string>
 
 #include "engine/core/rng.hpp"
+#include "engine/render/art_style.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/platform/window.hpp"
 #include "game/game.hpp"
@@ -82,7 +83,9 @@ void usage() {
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
-        "  --style <standard|konzept> Bildstil; konzept = Prototyp des Concept-Art-Looks (im Spiel F4)\n"
+        "  --kunststil <A|B|C|D>     Bildstil (im Spiel F4 schaltet weiter): A Grounded (Standard), B Stylized PBR,\n"
+        "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric\n"
+        "  --style <standard|konzept> wie --kunststil A bzw. C\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
@@ -168,13 +171,14 @@ Args parse(int argc, char** argv) {
         else if (k == "--nackt") a.game.showcaseNaked = true;
         else if (k == "--armwinkel") a.game.turnaroundArmDegrees = std::stof(val());
         else if (k == "--beinwinkel") a.game.turnaroundLegDegrees = std::stof(val());
-        else if (k == "--style") {  // CONCEPT
+        else if (k == "--kunststil" || k == "--style") {
             const std::string v = val();
-            if (v != "standard" && v != "konzept" && v != "concept") {
-                usage();
+            const int style = mm::findArtStyle(v == "concept" ? "konzept" : v);
+            if (style < 0) {
+                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D, standard|konzept)\n", v.c_str());
                 std::exit(2);
             }
-            a.game.conceptLook = v != "standard";
+            a.game.artStyle = style;
         }
         else if (k == "--assets") a.assets = val();
         else if (k == "--quality") {

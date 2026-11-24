@@ -40,8 +40,7 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
-    /** CONCEPT: concept-art look prototype (--style konzept, F4 in game). */
-    bool conceptLook = false;
+    int artStyle = 0;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
@@ -142,6 +141,7 @@ private:
     void drawHud(int w, int h);
     void drawPlayerHud(const hud::Kit& K, int w, int h);    // health, energy, skill bar (bottom centre)
     void drawTargetHud(const hud::Kit& K, int w, int h);    // nameplates, focus target frame, combat text
+    void drawArtStyleLabel(const hud::Kit& K, int w);
     void drawInstanceHud(const hud::Kit& K, int w, int h);  // waypoint, prompts, dungeon tracker, boss bar, banners
     void drawPartyHud(const hud::Kit& K, int w, int h);     // party frames, group panel (P)
     void drawProfiler(const hud::Kit& K);
@@ -185,6 +185,7 @@ private:
     void addShowcase();
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();
+    void cycleArtStyle();
     /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
     float characterPixels(float scale, float distance) const;
 
@@ -320,6 +321,7 @@ private:
     std::vector<AudioTrack> audioTrack_;
     bool muted_ = false;
     float volume_ = 0.8f, volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
+    float artStyleShown_ = 0;
     void updateAmbience(float dt);           // beds, reverb, vent loops, scattered accents
     mm::BedFader beds_;
     std::array<mm::Mixer::Handle, mm::BEDS> bedVoice_{};

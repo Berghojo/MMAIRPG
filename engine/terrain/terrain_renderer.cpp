@@ -71,6 +71,7 @@ const float HEX_CELLS = 1.3, HEX_ROT = 1.0;  // ground scans have no direction: 
 
 void main() {
   vec3 N = normalize(v_normal);
+  styleBegin(N, v_world);
   vec2 xz = v_world.xz;
   vec3 toCam = u_camPos.xyz - v_world;
   float dist = length(toCam);
@@ -174,7 +175,7 @@ void main() {
   s.metal = 0.0;
   // canopy occlusion: under dense forest most of the sky is hidden by the crowns
   s.ao = ao * mix(1.0, 0.45, forestDensity(xz));
-  s.N = Nfinal;
+  s.N = styleNormal(Nfinal);
   s.emissive = vec3(0.0);
   s.translucency = 0.0;
   vec3 direct, ambient;
