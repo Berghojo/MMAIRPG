@@ -197,6 +197,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 
 For work with several independent parts the main session only coordinates; agents build.
 
+Model tiers (the coordinator's usage budget is the scarce one): the coordinator (Opus) plans, writes briefs, reviews
+diffs, runs GL checks and integrates. Delegated work runs on cheaper models, set per agent in `.claude/agents/*.md`
+(`model:`) or per spawn (`model` on the Agent call when spawning `general-purpose`):
+- **sonnet**: implementation streams with a precise brief (C++/GLSL features, tools, bakers), diff reviews.
+- **haiku**: mechanical work: run check.sh / bakes / render batches and summarise, measurement scripts, docs, renames.
+- **opus** only when a stream needs open-ended design or failed twice on sonnet; say why in the brief.
+Briefs for cheaper models must be self-contained: exact files, targets with numbers, interfaces, acceptance checks and
+what not to touch, so the agent does not have to rediscover context.
+
 1. **Plan** (coordinator): split the goal into streams with disjoint file ownership and explicit
    interfaces (struct fields, binding points, texture layers, shader branches). Shared hot spots
    (`shaders_mesh.hpp` DYNAMIC_FS, `renderer.cpp`, `game.cpp`, `appearance.cpp`) get a named region per

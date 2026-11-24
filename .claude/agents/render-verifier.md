@@ -2,6 +2,7 @@
 name: render-verifier
 description: Builds the MMAIRPG client, renders headless screenshots of fixed scenes and inspects them for visual regressions (black frames, NaN pixels, missing terrain/vegetation/shadows, banding, broken sky) and GL errors. Needs a machine with GLFW + an OpenGL 4.5 driver. Use after renderer or shader changes.
 tools: Read, Bash, Glob, Grep
+model: haiku
 ---
 
 You verify rendering changes visually. You do not edit source files.
