@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstddef>
 #include <map>
 #include <cstdio>
 #include <fstream>
@@ -9,6 +11,7 @@
 #include "engine/core/vecmath.hpp"
 #include "engine/core/rng.hpp"
 #include "engine/gfx/font_atlas.hpp"
+#include "engine/render/art_style.hpp"
 #include "engine/render/gaslight_math.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/mesh.hpp"
@@ -824,4 +827,114 @@ TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
     int inside = 0;
     for (const uint8_t v : a.pixels()) inside += v > 200;
     CHECK(inside > 100);
+}
+
+TEST("Kunststil: Vorgaben A bis D in Reihenfolge, alle Werte im gueltigen Bereich") {
+    CHECK_EQ(artStyleCount(), 4);
+    const char* keys[] = {"A", "B", "C", "D"};
+    for (int i = 0; i < artStyleCount(); ++i) {
+        const ArtStyle& s = artStyle(i);
+        CHECK_EQ(std::string(s.key), std::string(keys[i]));
+        CHECK_EQ(validateArtStyle(s), std::string());
+        CHECK_EQ(findArtStyle(s.key), i);
+        CHECK_EQ(findArtStyle(s.name), i);
+        CHECK_EQ(findArtStyle(s.alias), i);
+    }
+}
+
+TEST("Kunststil: A ist das bisherige Standardbild (keine Filter, neutrale Luft und Oberflaechen)") {
+    const ArtStyle& a = defaultArtStyle();
+    CHECK_EQ(&a, &artStyle(0));
+    CHECK(a.tonemapper == Tonemapper::Aces);
+    CHECK_EQ(a.exposure, 1.0f);
+    CHECK_EQ(a.painterly + a.outline + a.silhouetteGlow + a.shafts + a.grain + a.umberPull, 0.0f);
+    CHECK_EQ(a.bloomStrength, 0.08f);
+    CHECK_EQ(a.bloomThreshold, 1.3f);
+    CHECK_EQ(a.bloomKnee, 0.8f);
+    CHECK_EQ(a.saturation, 1.08f);
+    CHECK_EQ(a.vignette, 0.35f);
+    CHECK(!hasToneCurve(a));
+    CHECK_EQ(styledFogDensity(a, -0.5f), 1.0f);
+    CHECK_EQ(styledFogDensity(a, 0.1f), 1.0f);
+    CHECK_EQ(styledFogDensity(a, 0.9f), 1.0f);
+    CHECK_EQ(a.haze, 1.0f);
+    CHECK_EQ(a.hazeAdd, 0.0f);
+    CHECK(a.cloudCoverage < 0);
+    CHECK_EQ(a.ambient, 1.0f);
+    CHECK_EQ(a.albedoDetail, 1.0f);
+    CHECK_EQ(a.normalStrength, 1.0f);
+    CHECK_EQ(a.roughnessBias, 0.0f);
+    CHECK_EQ(a.rim + a.edgeWear + a.skyHorizonGlow, 0.0f);
+    CHECK_EQ(a.skySaturation, 1.0f);
+}
+
+TEST("Kunststil: nur C malt und zieht Konturen, D ist C ohne Filter") {
+    for (int i = 0; i < artStyleCount(); ++i) {
+        const ArtStyle& s = artStyle(i);
+        const bool filtered = s.painterly > 0 || s.outline > 0 || s.silhouetteGlow > 0;
+        CHECK_EQ(filtered, i == findArtStyle("konzept"));
+    }
+    const ArtStyle& c = artStyle(findArtStyle("C"));
+    const ArtStyle& d = artStyle(findArtStyle("D"));
+    CHECK(hasToneCurve(c));
+    CHECK_EQ(d.fogDensityDay, c.fogDensityDay);
+    CHECK_EQ(d.cloudCoverage, c.cloudCoverage);
+    CHECK(d.shafts > 0);
+}
+
+TEST("Kunststil: Suche ohne Gross-/Kleinschreibung, Index laeuft im Kreis") {
+    CHECK_EQ(findArtStyle("c"), 2);
+    CHECK_EQ(findArtStyle("KONZEPT"), 2);
+    CHECK_EQ(findArtStyle("Standard"), 0);
+    CHECK_EQ(findArtStyle("stylized pbr"), 1);
+    CHECK_EQ(findArtStyle("E"), -1);
+    CHECK_EQ(findArtStyle(""), -1);
+    CHECK_EQ(&artStyle(4), &artStyle(0));
+    CHECK_EQ(&artStyle(-1), &artStyle(3));
+}
+
+TEST("Kunststil: Bereichspruefung meldet Ausreisser, NaN und fehlende Namen") {
+    ArtStyle s;
+    s.exposure = std::nanf("");
+    CHECK(validateArtStyle(s).find("exposure") != std::string::npos);
+    s = ArtStyle{};
+    s.bloomKnee = s.bloomThreshold + 0.1f;
+    CHECK(validateArtStyle(s).find("bloomKnee") != std::string::npos);
+    s = ArtStyle{};
+    s.splitHigh = s.splitLow;
+    CHECK(validateArtStyle(s).find("splitHigh") != std::string::npos);
+    s = ArtStyle{};
+    s.cloudCoverage = 1.5f;
+    CHECK(validateArtStyle(s).find("cloudCoverage") != std::string::npos);
+    s = ArtStyle{};
+    s.name = "";
+    CHECK(!validateArtStyle(s).empty());
+}
+
+TEST("Kunststil: Konzept-Nebel bei Tag dichter als bei Nacht, stetig dazwischen") {
+    const ArtStyle& c = artStyle(findArtStyle("konzept"));
+    CHECK_NEAR(styledFogDensity(c, 0.6f), 2.6, 1e-6);
+    CHECK_NEAR(styledFogDensity(c, -0.4f), 1.6, 1e-6);
+    float previous = styledFogDensity(c, -0.1f);
+    for (float y = -0.09f; y < 0.3f; y += 0.01f) {
+        const float density = styledFogDensity(c, y);
+        CHECK(density >= previous);
+        previous = density;
+    }
+}
+
+TEST("Kunststil: Uniform-Block in std140-Lage, Tonkurve nur wenn noetig") {
+    CHECK_EQ(offsetof(StyleUbo, rimPower), size_t(12));
+    CHECK_EQ(offsetof(StyleUbo, glowColour), size_t(16));
+    CHECK_EQ(offsetof(StyleUbo, umberPull), size_t(140));
+    CHECK_EQ(offsetof(StyleUbo, albedoDetail), size_t(144));
+    CHECK_EQ(offsetof(StyleUbo, splitLow), size_t(208));
+    CHECK_EQ(offsetof(StyleUbo, tonemapper), size_t(216));
+    const StyleUbo a = styleUniforms(artStyle(0));
+    CHECK_EQ(a.toneCurve, 0);
+    CHECK_EQ(a.tonemapper, 0);
+    CHECK_EQ(a.bloomThreshold, 1.3f);
+    CHECK(a.edgeCurvatureStart < a.edgeCurvatureFull);
+    CHECK_EQ(styleUniforms(artStyle(2)).toneCurve, 1);
+    CHECK_EQ(styleUniforms(artStyle(1)).tonemapper, int(Tonemapper::Filmic));
 }

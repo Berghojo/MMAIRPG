@@ -8,6 +8,7 @@
 #include "engine/core/profiler.hpp"
 #include "engine/gfx/gpu.hpp"
 #include "engine/gfx/shader.hpp"
+#include "engine/render/art_style.hpp"
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/gaslight.hpp"
@@ -101,9 +102,7 @@ struct RenderSettings {
     float fixedExposure = 0.0f;
     bool studio = false;
     Vec3 studioBackground{0.074f, 0.077f, 0.082f};
-    /** CONCEPT: stylised look after the concept art (painterly filter, ink/rim silhouettes, brass grade).
-     *  A prototype, toggled with --style / F4; the game also warms and thickens the air while it is on. */
-    bool conceptLook = false;
+    ArtStyle style;
     /** Internal resolution relative to the window; the final FXAA pass upscales bilinearly. */
     float renderScale = 1.0f;
     int shadowCascades = 4;            // 1..4, spread over shadowDistance
@@ -190,7 +189,7 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
-        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; fogTint.w = concept look on, weather.w = studio
+        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; weather.w = studio
     };
     struct DynGpu {  // per-instance attributes 5-11, 14, 15 of the dynamic meshes
         Mat4 m;
@@ -204,6 +203,8 @@ private:
     };
     void applySettings();
     void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
+    const ArtStyle& activeStyle() const;
+    void uploadStyleUniforms();
     struct DynamicList {
         std::vector<const DynamicInstance*> sorted;
         std::vector<DynGpu> data;

@@ -1,0 +1,271 @@
+#include "engine/render/art_style.hpp"
+
+#include <algorithm>
+#include <cctype>
+
+namespace mm {
+
+namespace {
+
+constexpr float EDGE_CURVATURE_START = 6.0f;
+constexpr float EDGE_CURVATURE_FULL = 25.0f;
+constexpr float DAY_SUN_HEIGHT_START = -0.05f;
+constexpr float DAY_SUN_HEIGHT_FULL = 0.25f;
+
+ArtStyle groundedStyle() { return ArtStyle{}; }
+
+ArtStyle stylizedPbrStyle() {
+    ArtStyle s;
+    s.key = "B";
+    s.name = "Stylized PBR";
+    s.alias = "stilisiert";
+    s.summary = "Saubere Materialien, Randlicht, Kantenabrieb, satte Farben, weiches Bloom";
+    s.tonemapper = Tonemapper::Filmic;
+    s.exposure = 1.25f;
+    s.lift = {0.004f, 0.008f, 0.012f};
+    s.contrast = 1.15f;
+    s.saturation = 1.28f;
+    s.shadowTint = {0.93f, 0.99f, 1.07f};
+    s.highlightTint = {1.07f, 1.0f, 0.91f};
+    s.vignette = 0.3f;
+    s.bloomStrength = 0.13f;
+    s.bloomThreshold = 1.1f;
+    s.bloomKnee = 0.6f;
+    s.fogDensityDay = s.fogDensityNight = 1.2f;
+    s.haze = 1.2f;
+    s.albedoDetail = 0.3f;
+    s.simplifyBias = 2.5f;
+    s.normalStrength = 0.55f;
+    s.roughnessBias = 0.06f;
+    s.ambient = 1.2f;
+    s.rim = 0.7f;
+    s.rimColour = {1.0f, 0.88f, 0.7f};
+    s.rimPower = 3.5f;
+    s.rimFloor = 0.03f;
+    s.edgeWear = 0.8f;
+    s.skySaturation = 1.15f;
+    s.skyHorizon = {1.0f, 0.75f, 0.5f};
+    s.skyHorizonGlow = 0.12f;
+    return s;
+}
+
+ArtStyle conceptStyle() {
+    ArtStyle s;
+    s.key = "C";
+    s.name = "Konzept";
+    s.alias = "konzept";
+    s.summary = "Concept-Art-Look: Malfilter, Tuschekonturen, Messing-Grading, warmer Kohlenrauch";
+    s.painterly = 0.85f;
+    s.outline = 0.5f;
+    s.silhouetteGlow = 0.6f;
+    s.glowColour = {1.0f, 0.68f, 0.4f};
+    s.bloomStrength = 0.14f;
+    s.umberPull = 1.0f;
+    s.saturation = 1.22f;
+    s.shadowTint = {0.97f, 0.94f, 0.93f};
+    s.highlightTint = {1.08f, 0.99f, 0.82f};
+    s.splitLow = 0.04f;
+    s.splitHigh = 0.6f;
+    s.gamma = Vec3{1, 1, 1} * (0.5f / 0.45f);
+    s.contrast = 1.15f;
+    s.gain = {0.94f, 0.94f, 0.94f};
+    s.lift = {0.03f, 0.022f, 0.014f};
+    s.vignette = 1.0f;
+    s.vignetteColour = {0.58f, 0.47f, 0.38f};
+    s.vignetteInner = 0.08f;
+    s.grain = 0.035f;
+    s.fogDensityNight = 1.6f;
+    s.fogDensityDay = 2.6f;
+    s.fogTint = {1.06f, 0.88f, 0.68f};
+    s.hazeAdd = 0.008f;
+    s.cloudCoverage = 0.4f;
+    return s;
+}
+
+ArtStyle stylizedAtmosphericStyle() {
+    ArtStyle s = conceptStyle();
+    const ArtStyle materials = stylizedPbrStyle();
+    s.key = "D";
+    s.name = "Stylized Atmospheric";
+    s.alias = "atmosphaerisch";
+    s.summary = "Stilisierte Materialien von B mit Licht und Luft von C, ohne Filter";
+    s.tonemapper = Tonemapper::Painted;
+    s.exposure = 1.08f;
+    s.painterly = s.outline = s.silhouetteGlow = 0.0f;
+    s.grain = 0.0f;
+    s.shafts = 0.5f;
+    s.umberPull = 0.5f;
+    s.saturation = 1.2f;
+    s.shadowTint = {0.86f, 1.0f, 1.08f};
+    s.highlightTint = {1.12f, 1.0f, 0.84f};
+    s.splitLow = 0.05f;
+    s.splitHigh = 0.65f;
+    s.contrast = 1.1f;
+    s.vignette = 0.7f;
+    s.bloomStrength = 0.17f;
+    s.bloomThreshold = 1.0f;
+    s.bloomKnee = 0.5f;
+    s.albedoDetail = materials.albedoDetail;
+    s.simplifyBias = materials.simplifyBias;
+    s.normalStrength = 0.6f;
+    s.roughnessBias = materials.roughnessBias;
+    s.ambient = 1.1f;
+    s.rim = 0.85f;
+    s.rimColour = {1.0f, 0.72f, 0.42f};
+    s.rimFloor = 0.05f;
+    s.edgeWear = 0.9f;
+    s.skySaturation = 1.2f;
+    s.skyHorizon = {1.0f, 0.55f, 0.25f};
+    s.skyHorizonGlow = 0.25f;
+    return s;
+}
+
+std::string lowercase(std::string text) {
+    for (char& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return text;
+}
+
+bool within(float v, float lo, float hi) { return v >= lo && v <= hi; }
+bool within(Vec3 v, float lo, float hi) { return within(v.x, lo, hi) && within(v.y, lo, hi) && within(v.z, lo, hi); }
+bool isIdentity(Vec3 v, float one) { return v.x == one && v.y == one && v.z == one; }
+bool hasText(const char* text) { return text && *text; }
+
+float smoothstepf(float edge0, float edge1, float x) {
+    const float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+}  // namespace
+
+const std::vector<ArtStyle>& artStyles() {
+    static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle()};
+    return presets;
+}
+
+int artStyleCount() { return int(artStyles().size()); }
+
+const ArtStyle& artStyle(int index) {
+    const int n = artStyleCount();
+    return artStyles()[size_t(((index % n) + n) % n)];
+}
+
+const ArtStyle& defaultArtStyle() { return artStyles().front(); }
+
+int findArtStyle(const std::string& keyNameOrAlias) {
+    const std::string wanted = lowercase(keyNameOrAlias);
+    for (int i = 0; i < artStyleCount(); ++i) {
+        const ArtStyle& s = artStyles()[size_t(i)];
+        if (wanted == lowercase(s.key) || wanted == lowercase(s.name) || wanted == lowercase(s.alias)) return i;
+    }
+    return -1;
+}
+
+std::string validateArtStyle(const ArtStyle& s) {
+    if (!hasText(s.key) || !hasText(s.name) || !hasText(s.alias) || !hasText(s.summary)) return "Schluessel, Name, Alias oder Beschreibung fehlt";
+    struct Check {
+        const char* field;
+        bool ok;
+    };
+    const Check checks[] = {
+        {"tonemapper", int(s.tonemapper) >= 0 && int(s.tonemapper) <= 2},
+        {"exposure", within(s.exposure, 0.25f, 4.0f)},
+        {"painterly", within(s.painterly, 0.0f, 1.0f)},
+        {"outline", within(s.outline, 0.0f, 1.0f)},
+        {"silhouetteGlow", within(s.silhouetteGlow, 0.0f, 2.0f)},
+        {"glowColour", within(s.glowColour, 0.0f, 2.0f)},
+        {"shafts", within(s.shafts, 0.0f, 2.0f)},
+        {"bloomStrength", within(s.bloomStrength, 0.0f, 0.5f)},
+        {"bloomThreshold", within(s.bloomThreshold, 0.5f, 4.0f)},
+        {"bloomKnee", within(s.bloomKnee, 0.1f, s.bloomThreshold)},
+        {"umberPull", within(s.umberPull, 0.0f, 1.0f)},
+        {"saturation", within(s.saturation, 0.0f, 2.0f)},
+        {"shadowTint", within(s.shadowTint, 0.5f, 1.5f)},
+        {"highlightTint", within(s.highlightTint, 0.5f, 1.5f)},
+        {"splitLow", within(s.splitLow, 0.0f, 1.0f)},
+        {"splitHigh", within(s.splitHigh, s.splitLow + 0.05f, 1.0f)},
+        {"lift", within(s.lift, -0.1f, 0.1f)},
+        {"gamma", within(s.gamma, 0.5f, 2.0f)},
+        {"gain", within(s.gain, 0.5f, 2.0f)},
+        {"contrast", within(s.contrast, 0.5f, 2.0f)},
+        {"vignette", within(s.vignette, 0.0f, 1.0f)},
+        {"vignetteColour", within(s.vignetteColour, 0.0f, 1.0f)},
+        {"vignetteInner", within(s.vignetteInner, 0.0f, 0.45f)},
+        {"grain", within(s.grain, 0.0f, 0.2f)},
+        {"fogDensityDay", within(s.fogDensityDay, 0.0f, 8.0f)},
+        {"fogDensityNight", within(s.fogDensityNight, 0.0f, 8.0f)},
+        {"fogTint", within(s.fogTint, 0.0f, 2.0f)},
+        {"haze", within(s.haze, 0.0f, 6.0f)},
+        {"hazeAdd", within(s.hazeAdd, 0.0f, 0.05f)},
+        {"cloudCoverage", s.cloudCoverage == -1.0f || within(s.cloudCoverage, 0.0f, 1.0f)},
+        {"albedoDetail", within(s.albedoDetail, 0.0f, 1.0f)},
+        {"simplifyBias", within(s.simplifyBias, 0.0f, 6.0f)},
+        {"normalStrength", within(s.normalStrength, 0.0f, 1.5f)},
+        {"roughnessBias", within(s.roughnessBias, -0.3f, 0.3f)},
+        {"ambient", within(s.ambient, 0.25f, 3.0f)},
+        {"rim", within(s.rim, 0.0f, 3.0f)},
+        {"rimColour", within(s.rimColour, 0.0f, 2.0f)},
+        {"rimPower", within(s.rimPower, 1.0f, 8.0f)},
+        {"rimFloor", within(s.rimFloor, 0.0f, 0.5f)},
+        {"edgeWear", within(s.edgeWear, 0.0f, 2.0f)},
+        {"skySaturation", within(s.skySaturation, 0.0f, 2.0f)},
+        {"skyHorizon", within(s.skyHorizon, 0.0f, 2.0f)},
+        {"skyHorizonGlow", within(s.skyHorizonGlow, 0.0f, 1.0f)},
+    };
+    for (const Check& c : checks)
+        if (!c.ok) return std::string(s.key) + ": " + c.field + " ausserhalb des Bereichs";
+    return {};
+}
+
+bool hasToneCurve(const ArtStyle& s) {
+    return !isIdentity(s.lift, 0.0f) || !isIdentity(s.gamma, 1.0f) || !isIdentity(s.gain, 1.0f) || s.contrast != 1.0f;
+}
+
+float styledFogDensity(const ArtStyle& s, float sunHeight) {
+    const float day = smoothstepf(DAY_SUN_HEIGHT_START, DAY_SUN_HEIGHT_FULL, sunHeight);
+    return s.fogDensityNight + (s.fogDensityDay - s.fogDensityNight) * day;
+}
+
+StyleUbo styleUniforms(const ArtStyle& s) {
+    StyleUbo u{};
+    u.rimColour = s.rimColour;
+    u.rimPower = s.rimPower;
+    u.glowColour = s.glowColour;
+    u.silhouetteGlow = s.silhouetteGlow;
+    u.skyHorizon = s.skyHorizon;
+    u.skySaturation = s.skySaturation;
+    u.shadowTint = s.shadowTint;
+    u.saturation = s.saturation;
+    u.highlightTint = s.highlightTint;
+    u.grain = s.grain;
+    u.lift = s.lift;
+    u.contrast = s.contrast;
+    u.gamma = s.gamma;
+    u.vignette = s.vignette;
+    u.gain = s.gain;
+    u.vignetteInner = s.vignetteInner;
+    u.vignetteColour = s.vignetteColour;
+    u.umberPull = s.umberPull;
+    u.albedoDetail = s.albedoDetail;
+    u.normalStrength = s.normalStrength;
+    u.roughnessBias = s.roughnessBias;
+    u.simplifyBias = s.simplifyBias;
+    u.edgeWear = s.edgeWear;
+    u.edgeCurvatureStart = EDGE_CURVATURE_START;
+    u.edgeCurvatureFull = EDGE_CURVATURE_FULL;
+    u.rimFloor = s.rimFloor;
+    u.painterly = s.painterly;
+    u.outline = s.outline;
+    u.shafts = s.shafts;
+    u.rim = s.rim;
+    u.bloomStrength = s.bloomStrength;
+    u.bloomThreshold = s.bloomThreshold;
+    u.bloomKnee = s.bloomKnee;
+    u.skyHorizonGlow = s.skyHorizonGlow;
+    u.splitLow = s.splitLow;
+    u.splitHigh = s.splitHigh;
+    u.tonemapper = int(s.tonemapper);
+    u.toneCurve = hasToneCurve(s) ? 1 : 0;
+    return u;
+}
+
+}  // namespace mm

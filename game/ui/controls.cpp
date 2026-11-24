@@ -43,7 +43,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::Fxaa,         G::Display,  {key::F8},                                  NO_MOUSE,        "F8",               "FXAA",                      nullptr},
     {C::Grass,        G::Display,  {key::F9},                                  NO_MOUSE,        "F9",               "Gras",                      nullptr},
     {C::Vegetation,   G::Display,  {key::F10},                                 NO_MOUSE,        "F10",              "Vegetation",                nullptr},
-    {C::Style,        G::Display,  {key::F4},                                  NO_MOUSE,        "F4",               "Bildstil (Konzept-Look)",   nullptr},
+    {C::Style,        G::Display,  {key::F4},                                  NO_MOUSE,        "F4",               "Bildstil wechseln (A-D)",   nullptr},
     {C::Fullscreen,   G::Display,  {key::F11},                                 NO_MOUSE,        "F11",              "Vollbild",                  nullptr},
     {C::TimeLapse,    G::Display,  {key::T},                                   NO_MOUSE,        "T",                "Zeitraffer",                nullptr},
 }};

@@ -353,6 +353,7 @@ vec3 conceptLight(Surface s, vec3 wp) {
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
+  styleBegin(N, v_world);
   Surface s;
   s.albedo = v_albedoRough.rgb;
   s.rough = v_albedoRough.a;
@@ -363,6 +364,8 @@ void main() {
   s.emissive = v_albedoRough.rgb * v_material.y;
   int type = int(v_material.z + 0.5);
   float curv = surfaceCurvature(N);
+  g_styleEdgeMask = type == 2 || type == 3 || type == 6 ? 1.0 : type == 1 ? 0.3 : type == 0 ? 0.5 : 0.0;
+  g_styleRimMask = type == 5 || type == 7 ? 0.0 : 1.0;
   // |seed|: a negative seed only marks the buried interior (undercity), it must not shift the pattern
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
@@ -602,7 +605,7 @@ void main() {
     s.N = N;
   }
   if (type >= 1 && type <= 3) conceptWear(s, type, curv);  // worn edges, dark cavities, an oxide floor on black iron
-  s.N = N;
+  s.N = styleNormal(N);
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
@@ -617,6 +620,7 @@ void main() {
     ambient *= vec3(0.5, 0.4, 0.3);
   }
   // ---- end undercity
+  direct += styleRim(s.N, v_world) * s.ao;
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   if (type != 7 && type != 10) direct += conceptLight(s, v_world);  // warm rim from the hazy air (not glow props, eyes)

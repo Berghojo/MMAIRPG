@@ -27,8 +27,25 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_lightGrid;     // clusters x, y, z, uints per cluster list (0 = no point lights this frame)
   vec4 u_lightDepth;    // cluster near, far, slices / log2(far / near), haze sub-slices per cluster (0 = no haze)
   vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, studio (1: grey sky light)
-  vec4 u_fogTint;       // rgb multiplier of the height-fog inscatter (soot), w = 1: CONCEPT look (RenderSettings::conceptLook)
+  vec4 u_fogTint;
 };
+layout(std140, binding = 4) uniform Style {
+  vec3 rimColour; float rimPower;
+  vec3 glowColour; float silhouetteGlow;
+  vec3 skyHorizon; float skySaturation;
+  vec3 shadowTint; float saturation;
+  vec3 highlightTint; float grain;
+  vec3 lift; float contrast;
+  vec3 gamma; float vignette;
+  vec3 gain; float vignetteInner;
+  vec3 vignetteColour; float umberPull;
+  float albedoDetail, normalStrength, roughnessBias, simplifyBias;
+  float edgeWear, edgeCurvatureStart, edgeCurvatureFull, rimFloor;
+  float painterly, outline, shafts, rim;
+  float bloomStrength, bloomThreshold, bloomKnee, skyHorizonGlow;
+  float splitLow, splitHigh;
+  int tonemapper, toneCurve;
+} style;
 #define u_seedOffset (u_seed.xy)
 #define u_time (u_camPos.w)
 const float PI = 3.14159265359;
@@ -155,9 +172,44 @@ struct Surface {
   float translucency;
 };
 
+vec3 g_styleGeometryNormal = vec3(0.0);
+float g_styleCurvature = 0.0;
+float g_styleEdgeMask = 0.0;
+float g_styleRimMask = 0.0;
+void styleBegin(vec3 geometryNormal, vec3 wp) {
+  g_styleGeometryNormal = geometryNormal;
+  g_styleCurvature = length(fwidth(geometryNormal)) / max(length(fwidth(wp)), 1e-5);
+}
+vec3 styleNormal(vec3 N) {
+  if (style.normalStrength == 1.0 || dot(g_styleGeometryNormal, g_styleGeometryNormal) < 0.5) return N;
+  return normalize(mix(g_styleGeometryNormal, N, style.normalStrength));
+}
+vec4 styleTex(sampler2DArray t, vec3 uvw) {
+  vec4 detailed = texture(t, uvw);
+  if (style.albedoDetail >= 1.0) return detailed;
+  return mix(texture(t, uvw, style.simplifyBias), detailed, style.albedoDetail);
+}
+void styleSurface(inout Surface s) {
+  if (style.roughnessBias != 0.0) s.rough = clamp(s.rough + style.roughnessBias, 0.04, 1.0);
+  float edge = smoothstep(style.edgeCurvatureStart, style.edgeCurvatureFull, g_styleCurvature);
+  float wear = min(style.edgeWear * g_styleEdgeMask * edge, 1.0);
+  if (wear <= 0.0) return;
+  s.albedo = mix(s.albedo, min(s.albedo * 2.4 + vec3(0.05, 0.04, 0.02), vec3(0.95)), wear);
+  s.rough = mix(s.rough, s.rough * 0.55, wear);
+}
+vec3 styleRim(vec3 N, vec3 wp) {
+  if (style.rim <= 0.0 || g_styleRimMask <= 0.0) return vec3(0.0);
+  vec3 V = normalize(u_camPos.xyz - wp);
+  float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), style.rimPower);
+  vec3 surroundingLight = skyRadiance(N, 5.0) * u_fog.w + u_sunColor.rgb * 0.06;
+  float light = dot(surroundingLight, vec3(0.2126, 0.7152, 0.0722)) + style.rimFloor;
+  return style.rimColour * (style.rim * fresnel * g_styleRimMask * light);
+}
+
 // Writes direct (sun) and ambient (sky IBL) light separately: screen-space AO is applied to
 // the ambient part later in the resolve pass.
 void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
+  styleSurface(s);
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 L = u_sunDir.xyz;
   vec3 N = s.N;
