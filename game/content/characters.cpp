@@ -1,5 +1,6 @@
 #include "game/content/characters.hpp"
 #include "game/content/humanbeard.hpp"
+#include "game/content/humanface.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -74,7 +75,7 @@ bool isGrownFacialHair(const Layer& L) {
 }
 
 std::vector<uint8_t> facialHairCrumbs(const std::vector<uint32_t>& indices, const std::vector<uint8_t>& buried) {
-    constexpr size_t SMALLEST_ISLAND_TRIANGLES = 12;
+    constexpr size_t SMALLEST_ISLAND_TRIANGLES = 24;
     std::vector<uint32_t> parent(buried.size());
     std::iota(parent.begin(), parent.end(), 0u);
     auto root = [&](uint32_t v) {
@@ -587,19 +588,20 @@ struct FaceSliderValue {
 
 constexpr FaceSliderValue SCHUETZE_FACE[] = {
     {SL_FOREHEAD, 0.55f},    {SL_JAW, 0.58f},         {SL_JAW_TAPER, 0.62f},    {SL_CHEEKS, 0.36f},
-    {SL_BROWS, 0.95f},       {SL_BROW_HEIGHT, 0.46f}, {SL_BROW_DEPTH, 0.62f},   {SL_EYE_SIZE, 0.8f},
+    {SL_BROWS, 0.74f},       {SL_BROW_HEIGHT, 0.46f}, {SL_BROW_DEPTH, 0.62f},   {SL_EYE_SIZE, 0.8f},
     {SL_EYE_SPACING, 0.66f}, {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},    {SL_EYE_OPEN, 0.44f},
     {SL_NOSE_WIDTH, 0.38f},  {SL_MOUTH_WIDTH, 0.42f}, {SL_MOUTH_HEIGHT, 0.66f}, {SL_LIP_UPPER, 0.3f},
-    {SL_LIP_LOWER, 0.42f},   {SL_UPPER_LIP_HEIGHT, 0.33f},
+    {SL_LIP_LOWER, 0.42f},   {SL_UPPER_LIP_HEIGHT, 0.33f}, {SL_BROW_SOFTNESS, 0.66f},
 };
 
 constexpr FaceSliderValue SCHUETZIN_FACE[] = {
     {SL_FACE_WIDTH, 0.45f},  {SL_FOREHEAD, 0.498f},    {SL_JAW, 0.3f},           {SL_JAW_TAPER, 0.95f},
-    {SL_CHIN_LENGTH, 0.62f}, {SL_CHEEKBONES, 0.66f},  {SL_CHEEKS, 0.26f},       {SL_BROWS, 0.7f},
+    {SL_CHIN_LENGTH, 0.62f}, {SL_CHEEKBONES, 0.66f},  {SL_CHEEKS, 0.26f},       {SL_BROWS, 0.6f},
     {SL_BROW_LEVEL, 0.85f},  {SL_LASHES, 0.75f},      {SL_EYE_SIZE, 0.76f},     {SL_EYE_SPACING, 0.78f},
     {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},   {SL_EYE_OPEN, 0.4f},      {SL_NOSE_LENGTH, 0.46f},
     {SL_NOSE_WIDTH, 0.4f},   {SL_NOSE_TIP, 0.56f},    {SL_MOUTH_WIDTH, 0.4f},   {SL_MOUTH_HEIGHT, 0.44f},
-    {SL_LIP_UPPER, 0.31f},   {SL_LIP_LOWER, 0.52f},    {SL_UPPER_LIP_HEIGHT, 0.12f},
+    {SL_LIP_UPPER, 0.31f},   {SL_LIP_LOWER, 0.52f},    {SL_UPPER_LIP_HEIGHT, 0.12f}, {SL_JOWL_SLIM, 0.9f},
+    {SL_CHIN_JUT, 0.6f},     {SL_BROW_SOFTNESS, 0.8f}, {SL_EYE_SHADOW, 0.9f},
 };
 
 template <size_t N>
@@ -894,6 +896,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (parts3[k]->indices.empty()) continue;
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
+            if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (slots[k] == SKIN) hairShadow(S.layers, fitted);
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/humanbody.hpp"
+
 namespace game {
 
 using mm::Vec3;
@@ -23,6 +25,18 @@ constexpr float BROW_BACK_FIXED = 1.6f, BROW_FRONT_FREE = 0.65f;
 constexpr float UPPER_LIP_RESHAPE = 0.72f, UPPER_LIP_FULL_SHARE = 0.5f;
 constexpr float UPPER_LIP_REACH = 0.016f;
 constexpr float MOUTH_HALF_WIDTH = 1.05f, MOUTH_FULL_RESHAPE = 0.7f;
+
+constexpr float JOWL_NARROWING = 0.2f, JOWL_HOLLOW = 0.04f;
+constexpr float JOWL_TOP_ABOVE_MOUTH = 0.06f, JOWL_FULL_BELOW_MOUTH = 0.55f;
+constexpr float JOWL_FULL_ABOVE_CHIN = 0.12f, JOWL_END_BELOW_CHIN = 0.95f;
+constexpr float JOWL_INNER = 0.2f, JOWL_FULL_SIDE = 1.15f;
+
+constexpr float PAINTED_BROW_INNER_START = 0.28f, PAINTED_BROW_INNER_SOFT_UNTIL = 0.78f;
+constexpr float PAINTED_BROW_OUTER = 2.6f;
+constexpr float PAINTED_BROW_LOW = 0.15f, PAINTED_BROW_HIGH = 3.6f;
+constexpr float EYE_SHADOW_HALF_WIDTH = 1.45f, EYE_SHADOW_UP = 1.0f, EYE_SHADOW_DOWN = 0.62f;
+constexpr float EYE_SHADOW_CORE = 0.55f, EYE_SHADOW_EDGE = 1.0f;
+constexpr float EYE_REGION_BEHIND = 1.4f, EYE_REGION_FRONT = 0.2f;
 
 float ramp(float from, float to, float x) {
     const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
@@ -64,10 +78,52 @@ float upperLipShift(Vec3 p, const FaceAnchors& a, float height) {
     return height * UPPER_LIP_RESHAPE * aboveMouth * ramp(UPPER_LIP_REACH, UPPER_LIP_REACH * UPPER_LIP_FULL_SHARE, aboveMouth) * across * front;
 }
 
+float jowlShare(Vec3 p, const FaceAnchors& a) {
+    const float eyeToMouth = a.eyeMid.y - a.mouthY;
+    const float chinY = a.mouthY - eyeToMouth * CHIN_BELOW_MOUTH;
+    const float belowCheek = ramp(a.mouthY + eyeToMouth * JOWL_TOP_ABOVE_MOUTH, a.mouthY - eyeToMouth * JOWL_FULL_BELOW_MOUTH, p.y);
+    const float aboveNeck = ramp(chinY - eyeToMouth * JOWL_END_BELOW_CHIN, chinY + eyeToMouth * JOWL_FULL_ABOVE_CHIN, p.y);
+    const float beside = ramp(a.eyeHalfDistance * JOWL_INNER, a.eyeHalfDistance * JOWL_FULL_SIDE, std::abs(p.x));
+    const float front = ramp(a.eyeMid.z - a.eyeHalfDistance * JAW_BACK_FIXED, a.eyeMid.z - a.eyeHalfDistance * JAW_FRONT_FREE, p.z);
+    return belowCheek * aboveNeck * beside * front;
+}
+
+float paintedBrowSoftness(Vec3 p, Vec3 eye, float eyeHalfDistance, float eyeRadius, float softness) {
+    const float above = p.y - eye.y;
+    const float across = std::abs(p.x);
+    const bool onBrow = above > eyeRadius * PAINTED_BROW_LOW && above < eyeRadius * PAINTED_BROW_HIGH && across < eyeHalfDistance * PAINTED_BROW_OUTER &&
+                        p.z > eye.z - eyeRadius * EYE_REGION_BEHIND;
+    if (!onBrow) return 0;
+    const float innerStart = ramp(eyeHalfDistance * PAINTED_BROW_INNER_SOFT_UNTIL, eyeHalfDistance * PAINTED_BROW_INNER_START, across);
+    return softness + (1.0f - softness) * innerStart;
+}
+
+float eyeShadowShare(Vec3 p, Vec3 eye, float eyeRadius) {
+    const float across = (p.x - eye.x) / (eyeRadius * EYE_SHADOW_HALF_WIDTH);
+    const float along = (p.y - eye.y) / (eyeRadius * (p.y >= eye.y ? EYE_SHADOW_UP : EYE_SHADOW_DOWN));
+    const float front = ramp(eye.z - eyeRadius * EYE_REGION_BEHIND, eye.z - eyeRadius * EYE_REGION_FRONT, p.z);
+    return ramp(EYE_SHADOW_EDGE, EYE_SHADOW_CORE, std::sqrt(across * across + along * along)) * front;
+}
+
+uint8_t unitByte(float value) { return uint8_t(std::lround(255.0f * std::clamp(value, 0.0f, 1.0f))); }
+
 }  // namespace
 
 FaceCorrective faceCorrectiveOf(const Appearance& look) {
-    return {look.c(SL_JAW_TAPER), look.c(SL_BROW_LEVEL), look.c(SL_UPPER_LIP_HEIGHT)};
+    return {look.c(SL_JAW_TAPER), look.c(SL_BROW_LEVEL), look.c(SL_UPPER_LIP_HEIGHT), look.c(SL_JOWL_SLIM)};
+}
+
+FaceBlend faceBlendOf(const Appearance& look) { return {std::max(look.c(SL_BROW_SOFTNESS), 0.0f), std::max(look.c(SL_EYE_SHADOW), 0.0f)}; }
+
+void paintFaceBlend(const HumanBody& body, const FaceBlend& blend, mm::MeshData& skin) {
+    if (!blend.active()) return;
+    const float eyeHalfDistance = length(body.eyeCentre[0] - body.eyeCentre[1]) * 0.5f;
+    for (mm::MeshVertex& v : skin.vertices) {
+        const Vec3 p{v.px, v.py, v.pz};
+        const Vec3 eye = body.eyeCentre[p.x > 0 ? 0 : 1];
+        v.b = unitByte(blend.browSoftness > 0 ? paintedBrowSoftness(p, eye, eyeHalfDistance, body.eyeRadius, blend.browSoftness) : 0.0f);
+        v.a = unitByte(blend.eyeShadow * eyeShadowShare(p, eye, body.eyeRadius));
+    }
 }
 
 void refineFace(std::vector<Vec3>& positions, const std::vector<mm::SkinInfluence>& skin, int headBone, const FaceAnchors& anchors,
@@ -77,9 +133,11 @@ void refineFace(std::vector<Vec3>& positions, const std::vector<mm::SkinInfluenc
         const float share = headShare(skin[v], headBone);
         if (share <= 0) continue;
         const Vec3 p = positions[v];
-        const float x = taperedX(p, anchors, corrective.jawTaper);
+        const float jowl = corrective.jowlSlim * jowlShare(p, anchors);
+        const float x = taperedX(p, anchors, corrective.jawTaper) * (1.0f - JOWL_NARROWING * jowl);
+        const float z = p.z - anchors.eyeHalfDistance * JOWL_HOLLOW * jowl;
         const float y = p.y + browLift(p, anchors, corrective.browLevel) + upperLipShift(p, anchors, corrective.upperLipHeight);
-        positions[v] = p + (Vec3{x, y, p.z} - p) * share;
+        positions[v] = p + (Vec3{x, y, z} - p) * share;
     }
 }
 

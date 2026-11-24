@@ -39,7 +39,7 @@ BeardLength beardLength(FacialHair kind) {
     switch (kind) {
         case FacialHair::FullBeard: return {0.0045f, 0.0055f, 0.011f};
         case FacialHair::ShortBeard: return {0.0035f, 0.004f, 0.006f};
-        case FacialHair::GroomedBeard: return {0.0042f, 0.0048f, 0.0095f};
+        case FacialHair::GroomedBeard: return {0.0058f, 0.0048f, 0.0085f};
         case FacialHair::MuttonChops: return {0.005f, 0.007f, 0.007f};
         case FacialHair::Goatee: return {0.005f, 0.005f, 0.011f};
         case FacialHair::Moustache: return {0.0055f, 0.0f, 0.0f};
@@ -79,51 +79,68 @@ float mouthCorners(float ax, Vec3 l) {
 
 float chinWeight(float ax, Vec3 l) { return smooth(0.03f, -0.02f, l.y) * smooth(0.05f, 0.0f, ax); }
 
-float moustacheCrescent(float ax, Vec3 l, float feather) {
-    constexpr float HALF_WIDTH = 0.0395f, CENTRE_Y = 0.0432f, DROOP = 0.0125f, HALF_HEIGHT = 0.0068f, TIP_HALF_HEIGHT = 0.0032f;
-    constexpr float SOFT_OUTSIDE = 0.0025f, SOFT_INSIDE = 0.0015f, SKIN_FRONT_FROM = 0.07f, SKIN_FRONT_FULL = 0.08f;
-    const float across = std::clamp(ax / HALF_WIDTH, 0.0f, 1.0f);
-    const float centre = CENTRE_Y - DROOP * across * across;
-    const float halfHeight = TIP_HALF_HEIGHT + (HALF_HEIGHT - TIP_HALF_HEIGHT) * (1.0f - across * across);
-    return smooth(halfHeight + SOFT_OUTSIDE + feather, halfHeight - SOFT_INSIDE, std::abs(l.y - centre)) *
-           smooth(HALF_WIDTH + SOFT_OUTSIDE + feather, HALF_WIDTH - SOFT_INSIDE, ax) * smooth(SKIN_FRONT_FROM, SKIN_FRONT_FULL, l.z);
+struct GroomedMouth {
+    static constexpr float CENTRE_Y = 0.0295f, HALF_WIDTH = 0.0305f, UPPER = 0.0103f, LOWER = 0.0138f;
+};
+
+float lipOpening(float ax, Vec3 l) {
+    constexpr float SOFT = 0.0012f, FRONT_FROM = 0.074f, FRONT_FULL = 0.084f;
+    const float across = std::clamp(ax / GroomedMouth::HALF_WIDTH, 0.0f, 1.0f);
+    const float bulge = 1.0f - across * across;
+    const float top = GroomedMouth::CENTRE_Y + GroomedMouth::UPPER * bulge, bottom = GroomedMouth::CENTRE_Y - GroomedMouth::LOWER * bulge;
+    return smooth(top + SOFT, top - SOFT, l.y) * smooth(bottom - SOFT, bottom + SOFT, l.y) *
+           smooth(GroomedMouth::HALF_WIDTH + SOFT, GroomedMouth::HALF_WIDTH - SOFT, ax) * smooth(FRONT_FROM, FRONT_FULL, l.z);
 }
 
-float mouthOpening(float ax, Vec3 l) {
-    constexpr float CENTRE_Y = 0.0258f, HALF_WIDTH = 0.0348f, HALF_HEIGHT = 0.0118f, SOFT_OUTSIDE = 0.0035f, SOFT_INSIDE = 0.0015f;
-    constexpr float FRONT_FROM = 0.074f, FRONT_FULL = 0.084f;
-    const float across = ax / HALF_WIDTH, along = (l.y - CENTRE_Y) / HALF_HEIGHT;
-    const float radius = std::sqrt(across * across + along * along);
-    const float slopeX = across / HALF_WIDTH, slopeY = along / HALF_HEIGHT;
-    const float slope = std::sqrt(slopeX * slopeX + slopeY * slopeY);
-    const float distanceToEdge = slope > 0.0f ? radius * (radius - 1.0f) / slope : -HALF_HEIGHT;
-    return smooth(SOFT_OUTSIDE, -SOFT_INSIDE, distanceToEdge) * smooth(FRONT_FROM, FRONT_FULL, l.z);
+float fullMoustache(float ax, Vec3 l, float feather) {
+    constexpr float HALF_WIDTH = 0.047f, TOP_Y = 0.0472f, DROP_AT_ENDS = 0.0245f, LOWEST_Y = 0.012f, ENDS_TURN_DOWN_FROM = 0.5f, ENDS_TURN_DOWN_FULL = 0.85f;
+    constexpr float SOFT_ABOVE = 0.0022f, SOFT_BELOW = 0.002f, SKIN_SHADOW_REACH = 0.3f, SKIN_FRONT_FROM = 0.058f, SKIN_FRONT_FULL = 0.07f;
+    const float reach = feather * SKIN_SHADOW_REACH;
+    const float across = std::clamp(ax / HALF_WIDTH, 0.0f, 1.0f);
+    const float top = TOP_Y - DROP_AT_ENDS * across * across;
+    const float bottom = lerp(GroomedMouth::CENTRE_Y, LOWEST_Y, smooth(ENDS_TURN_DOWN_FROM, ENDS_TURN_DOWN_FULL, across));
+    return smooth(top + SOFT_ABOVE + reach, top - SOFT_BELOW, l.y) * smooth(bottom - SOFT_BELOW, bottom + SOFT_BELOW, l.y) *
+           smooth(HALF_WIDTH + SOFT_ABOVE + reach, HALF_WIDTH - SOFT_BELOW, ax) * smooth(SKIN_FRONT_FROM, SKIN_FRONT_FULL, l.z);
+}
+
+float soulPatchGap(float ax, Vec3 l, float feather) {
+    constexpr float TOP_Y = 0.0175f, TIP_Y = 0.0088f, HALF_WIDTH_AT_LIP = 0.0064f, SOFT = 0.0012f;
+    constexpr float FRONT_FROM = 0.07f, FRONT_FULL = 0.08f, SHADOW_KEPT_IN_GAP = 0.7f;
+    const float halfWidth = HALF_WIDTH_AT_LIP * std::clamp((l.y - TIP_Y) / (TOP_Y - TIP_Y), 0.0f, 1.0f);
+    const float belowLip = smooth(TOP_Y + SOFT, TOP_Y - SOFT, l.y);
+    const float gap = smooth(halfWidth + SOFT, halfWidth - SOFT, ax) * smooth(TIP_Y - SOFT, TIP_Y + SOFT, l.y) * belowLip * smooth(FRONT_FROM, FRONT_FULL, l.z);
+    return feather > 0.0f ? gap * (1.0f - SHADOW_KEPT_IN_GAP) : gap;
 }
 
 float groomedCheek(Vec3 l, float feather) {
-    constexpr float SIDEBURN_Z = 0.005f, SIDEBURN_Y = 0.078f, CORNER_Z = 0.08f, CORNER_Y = 0.038f, CONCAVE = 0.009f;
-    constexpr float SOFT_ABOVE = 0.006f, SOFT_BELOW = 0.008f;
+    constexpr float SIDEBURN_Z = 0.005f, SIDEBURN_Y = 0.074f, CORNER_Z = 0.08f, CORNER_Y = 0.034f, CONCAVE = 0.016f;
+    constexpr float SOFT_ABOVE = 0.006f, SOFT_BELOW = 0.008f, SKIN_SHADOW_REACH = 1.6f, SKIN_SHADOW_HOLDS = 0.5f;
     const float along = std::clamp((l.z - SIDEBURN_Z) / (CORNER_Z - SIDEBURN_Z), 0.0f, 1.0f);
     const float edge = lerp(SIDEBURN_Y, CORNER_Y, along) - CONCAVE * std::sin(mm::PI * along);
-    return smooth(edge + SOFT_ABOVE + feather, edge - SOFT_BELOW, l.y) * frontOfEar(l, feather);
+    const float reach = feather * SKIN_SHADOW_REACH;
+    return smooth(edge + SOFT_ABOVE + reach, edge - SOFT_BELOW + reach * SKIN_SHADOW_HOLDS, l.y) * frontOfEar(l, feather);
 }
 
-float aboveJawUnderside(float ax, Vec3 l, float feather) {
-    constexpr float CHIN_AX = 0.02f, JAW_CORNER_AX = 0.07f, UNDER_CHIN_Y = -0.058f, UNDER_CORNER_Y = -0.012f;
-    constexpr float SOFT_BELOW = 0.006f, SOFT_ABOVE = 0.004f;
-    const float underside = lerp(UNDER_CHIN_Y, UNDER_CORNER_Y, std::clamp((ax - CHIN_AX) / (JAW_CORNER_AX - CHIN_AX), 0.0f, 1.0f));
+float aboveRoundedJaw(float ax, Vec3 l, float feather) {
+    constexpr float UNDER_CHIN_Y = -0.036f, UNDER_CORNER_Y = 0.004f, JAW_CORNER_AX = 0.075f, NAPE_SIDE_Z = -0.02f, NAPE_SIDE_Y = 0.005f, THROAT_Z = 0.05f;
+    constexpr float SOFT_BELOW = 0.005f, SOFT_ABOVE = 0.004f;
+    const float across = std::clamp(ax / JAW_CORNER_AX, 0.0f, 1.0f);
+    const float jawline = UNDER_CHIN_Y + (UNDER_CORNER_Y - UNDER_CHIN_Y) * across * across;
+    const float behindJaw = lerp(NAPE_SIDE_Y, UNDER_CHIN_Y, (l.z - NAPE_SIDE_Z) / (THROAT_Z - NAPE_SIDE_Z));
+    const float underside = std::max(jawline, behindJaw);
     return smooth(underside - SOFT_BELOW - feather, underside + SOFT_ABOVE, l.y);
 }
 
 Growth groomedGrowth(Vec3 l, float feather) {
     const float ax = std::abs(l.x);
-    const float moustache = moustacheCrescent(ax, l, feather);
-    const float neck = belowJaw(l, feather) * aboveJawUnderside(ax, l, feather);
+    const float moustache = fullMoustache(ax, l, feather);
+    const float jaw = aboveRoundedJaw(ax, l, feather);
     const float sideburn = SIDEBURN_DENSITY * sideburnBand(ax, l);
-    const float density = std::max(moustache, std::max(groomedCheek(l, feather), sideburn) * neck) * (1.0f - mouthOpening(ax, l));
+    const float beard = std::max(groomedCheek(l, feather), sideburn) * jaw;
+    const float density = std::max(moustache, beard) * (1.0f - soulPatchGap(ax, l, feather)) * (1.0f - lipOpening(ax, l));
     const BeardLength len = beardLength(FacialHair::GroomedBeard);
-    const float beard = len.cheek + (len.chin - len.cheek) * chinWeight(ax, l);
-    return {density, beard + (len.upperLip - beard) * moustache};
+    const float length = len.cheek + (len.chin - len.cheek) * chinWeight(ax, l);
+    return {density, length + (len.upperLip - length) * moustache};
 }
 
 Growth growth(FacialHair kind, Vec3 l, float feather) {

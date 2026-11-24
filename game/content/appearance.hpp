@@ -34,7 +34,7 @@ enum Slider : uint8_t {
     SL_MUZZLE, SL_TAIL, SL_WHISKERS, SL_PLATING, SL_STACKS,
     // appended later (older saves keep the average): brows, lashes/eyeliner, automaton face mask
     SL_BROWS, SL_LASHES, SL_FACEPLATE,
-    SL_JAW_TAPER, SL_BROW_LEVEL, SL_UPPER_LIP_HEIGHT,
+    SL_JAW_TAPER, SL_BROW_LEVEL, SL_UPPER_LIP_HEIGHT, SL_JOWL_SLIM, SL_BROW_SOFTNESS, SL_EYE_SHADOW,
     SL_COUNT
 };
 constexpr Slider SL_FIRST_FACE_CORRECTIVE = SL_JAW_TAPER;

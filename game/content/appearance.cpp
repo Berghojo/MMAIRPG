@@ -31,7 +31,7 @@ constexpr SliderInfo SLIDERS[SL_COUNT] = {
     {"SCHNAUZE", G_SPECIES, R},       {"SCHWANZ", G_SPECIES, R},        {"SCHNURRHAARE", G_SPECIES, R}, {"PANZERUNG", G_SPECIES, A},
     {"SCHORNSTEINE", G_SPECIES, A},
     {"AUGENBRAUEN", G_EYES, H | R},   {"WIMPERN", G_EYES, H | R},       {"PORZELLANMASKE", G_SPECIES, A},
-    {"KIEFERLINIE", G_HEAD, H},       {"BRAUENVERLAUF", G_EYES, H},     {"OBERLIPPENHOEHE", G_FEATURES, H},
+    {"KIEFERLINIE", G_HEAD, H},       {"BRAUENVERLAUF", G_EYES, H},     {"OBERLIPPENHOEHE", G_FEATURES, H}, {"WANGENPARTIE", G_HEAD, H}, {"BRAUENWEICHE", G_EYES, H}, {"LIDSCHATTEN", G_EYES, H},
 };
 
 struct Swatch {
@@ -48,6 +48,7 @@ constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.35f, 0.22f, 0.12f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
 constexpr float HAIR_ROUGHNESS = 0.45f;
+constexpr float BROW_SOFTNESS_TOWARDS_HAIR = 1.4f;
 constexpr float HAIR_RELIEF_DEPTH = 0.8f;
 constexpr float HAIR_RELIEF_TILE = 2.0f;
 constexpr Swatch SW_HAIR[] = {{0.06f, 0.05f, 0.05f}, {0.16f, 0.1f, 0.07f}, {0.28f, 0.18f, 0.11f}, {0.38f, 0.22f, 0.12f}, {0.45f, 0.17f, 0.08f},
@@ -582,7 +583,8 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].muscleRelief = muscleDefinition(a);
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
-        m[SKIN].browColour = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
+        const Vec3 visibleOnFairHair = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;
+        m[SKIN].browColour = visibleOnFairHair + (colour(C_HAIR) - visibleOnFairHair) * std::max(a.c(SL_BROW_SOFTNESS), 0.0f) * BROW_SOFTNESS_TOWARDS_HAIR;
     }
     m[CLOTH] = {colour(C_CLOTH), 0.86f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.8f, 0, 0, 1};

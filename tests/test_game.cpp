@@ -4120,6 +4120,87 @@ TEST("Gesicht: neutrale Korrekturen lassen Hash, Zufallsfiguren und Vertices unv
     for (size_t i = 0; i < positions.size(); ++i) CHECK(mm::length(positions[i] - before[i]) == 0.0f);
 }
 
+TEST("Gesicht: Brauen- und Lidblende bleibt auf Schuetze und Schuetzin beschraenkt") {
+    if (!game::humanBodyAvailable()) return;
+    struct BlendCount {
+        size_t soft = 0, shadow = 0;
+    };
+    const auto blendOf = [](game::Archetype archetype) {
+        game::Appearance look = game::archetypeAppearance(archetype);
+        look.equipment = {};
+        const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+        BlendCount count;
+        for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::SKIN)].vertices) {
+            count.soft += v.b > 0;
+            count.shadow += v.a > 0;
+        }
+        return count;
+    };
+    const BlendCount neutral = blendOf(game::Archetype::Surgeon), hero = blendOf(game::Archetype::Hero), gunslinger = blendOf(game::Archetype::Gunslinger);
+    CHECK_EQ(neutral.soft, size_t(0));
+    CHECK_EQ(neutral.shadow, size_t(0));
+    CHECK(hero.soft > 0);
+    CHECK_EQ(hero.shadow, size_t(0));
+    CHECK(gunslinger.soft > 0);
+    CHECK(gunslinger.shadow > 0);
+}
+
+TEST("Gesicht: Wangenpartie verschlankt den Kiefer und laesst die Kopfgroesse") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr size_t CHIN_VERTEX = 1170, MOUTH_VERTEX = 521;
+    constexpr float JOWL_HEIGHT_ABOVE_CHIN = 0.45f, BAND = 0.004f, FACE_DEPTH = 0.045f, MIN_SLIMMING = 0.06f, SIZE_TOLERANCE = 0.002f;
+    const auto jowlWidth = [](const game::HumanBody& body) {
+        const mm::MeshVertex& chin = body.body.vertices[CHIN_VERTEX];
+        const float jowlY = chin.py + (body.body.vertices[MOUTH_VERTEX].py - chin.py) * JOWL_HEIGHT_ABOVE_CHIN;
+        float halfWidth = 0;
+        for (const mm::MeshVertex& v : body.body.vertices)
+            if (std::abs(v.py - jowlY) < BAND && v.pz > body.eyeCentre[0].z - FACE_DEPTH) halfWidth = std::max(halfWidth, std::abs(v.px));
+        return 2 * halfWidth;
+    };
+    game::Appearance slim = game::archetypeAppearance(game::Archetype::Gunslinger);
+    slim.equipment = {};
+    game::Appearance full = slim;
+    full.set(game::SL_JOWL_SLIM, 128.0f / 255.0f);
+    const game::HumanBody slimBody = game::buildHumanBody(slim), fullBody = game::buildHumanBody(full);
+    CHECK(jowlWidth(slimBody) < jowlWidth(fullBody) * (1.0f - MIN_SLIMMING));
+    const FaceMeasures slimFace = measureFace(slimBody), fullFace = measureFace(fullBody);
+    CHECK(std::abs(slimFace.headHeight / fullFace.headHeight - 1.0f) < SIZE_TOLERANCE);
+    CHECK(std::abs(slimFace.headWidth / fullFace.headWidth - 1.0f) < SIZE_TOLERANCE);
+}
+
+TEST("Bart: Schuetzenbart schliesst Oberlippe und Kinn mit kleiner Luecke unter der Lippe") {
+    if (!game::humanBodyAvailable()) return;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::HumanBody body = game::buildHumanBody(look);
+    const int head = game::humanoidRig().head;
+    const game::FacialHairGrowth growth(body, game::FacialHair::GroomedBeard, head);
+    const auto thicknessAt = [&](float x, float y, float z) {
+        return growth.thickness(body.bind[size_t(head)].transformPoint(body.headPoint({x, y, z})));
+    };
+    constexpr float FACE_FRONT_Z = 0.095f;
+    CHECK(thicknessAt(0.0f, 0.044f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.012f, 0.044f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.0f, 0.03f, FACE_FRONT_Z) < 0.0f);
+    CHECK(thicknessAt(0.012f, 0.006f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.0f, 0.0145f, FACE_FRONT_Z) < 0.0f);
+    CHECK(thicknessAt(0.0f, 0.0f, FACE_FRONT_Z) > 0.0f);
+}
+
+TEST("Bart: Schuetzenbart endet unter dem Kinn rund statt spitz") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float NEAR_MIDLINE = 0.006f, BESIDE_CHIN = 0.022f, COLUMN = 0.004f, MAX_TIP_DROP = 0.006f;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    float midline = 10.0f, beside = 10.0f;
+    for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::HAIR)].vertices) {
+        if (std::abs(v.px) < NEAR_MIDLINE) midline = std::min(midline, v.py);
+        if (std::abs(std::abs(v.px) - BESIDE_CHIN) < COLUMN) beside = std::min(beside, v.py);
+    }
+    CHECK(beside - midline < MAX_TIP_DROP);
+}
+
 TEST("Bart: gewachsener Bart laesst keine losen Stuecke auf Hals und Schultern") {
     if (!game::humanBodyAvailable()) return;
     constexpr float LOWEST_BEARD_BELOW_CHIN = 0.06f;
