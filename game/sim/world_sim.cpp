@@ -27,6 +27,17 @@ bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
     }
     return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
 }
+constexpr float SKILL_FOLLOW_THROUGH = 0.12f;
+
+bool skillRecovery(const Actor& a) {
+    const CharacterState& s = a.anim;
+    if (s.action != Action::Skill || a.castSkill >= 0 || a.dashTime > 0) return false;
+    return s.actionTime >= skillAnimTiming(s.skillAnim).impact() + SKILL_FOLLOW_THROUGH;
+}
+bool skillDodgeable(const Actor& a) {
+    if (a.anim.action != Action::Skill) return false;
+    return a.castSkill >= 0 || !skillAnimTiming(a.anim.skillAnim).roots || skillRecovery(a);
+}
 /** Ballistic step from height fromY; lands (and clears the airborne state) when it reaches the ground. */
 void fall(CharacterState& s, float fromY, float groundY, float dt) {
     s.pos.y = fromY + s.vertVel * dt - 0.5f * GRAVITY * dt * dt;
@@ -344,6 +355,7 @@ const BasicAttack* WorldSim::classAttack(const Actor& a) const {
 float WorldSim::actionLength(const Actor& a) const {
     const CharacterState& s = a.anim;
     if (s.action == Action::Dodge) return DODGE_TIME;
+    if (s.action == Action::Skill) return std::max(skillAnimTiming(s.skillAnim).length, 1e-3f);
     if (isAttack(s.action))
         if (const BasicAttack* ba = classAttack(a)) return ba->step[std::min<size_t>(s.attackStep, 3)].duration();
     return actionDuration(s.action);
@@ -446,7 +458,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     }
     if (t >= 1.0f && s.action != Action::Death) {
         const bool chain = a.queuedAttack && attacking;
-        const bool fromDash = a.queuedAttack && s.action == Action::Dodge;  // attack pressed during the dash burst
+        const bool fromDash = a.queuedAttack && (s.action == Action::Dodge || s.action == Action::Skill);
         a.queuedAttack = false;
         if (attacking && ba && ba->projectile && s.attackStep == 0 && a.heat >= ba->heatShots) {
             a.heat = 0;  // the rifle is hot: vent instead of the next shot
@@ -586,11 +598,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         }
         useSkill(p, in.skill, target);
     }
-    if (p.castSkill >= 0 && (p.castLeft -= dt) <= 0) {
-        const int slot = p.castSkill;
-        p.castSkill = -1;
-        resolveSkill(p, slot, p.castTarget, p.castAt);
-    }
+    releaseCastSkill(p, dt);
     // ---- /classes
     const bool moving = length(in.move) > 0.1f;
     const BasicAttack* ba = classAttack(p);  // nullptr: the classic sword combo
@@ -604,17 +612,18 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     if (in.attack && !s.airborne && p.dashTime <= 0) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionLength(p);
-        if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST)) {
+        if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST) || skillRecovery(p)) {
             p.holstered = false;  // free (no Energie); also straight out of the dash recovery; a stowed weapon is drawn on the way
             if (ba) startClassStep(p, 0);
             else p.combo = 1, startAction(p, Action::Attack1);
-        } else if (s.action == Action::Dodge) {
-            p.queuedAttack = true;  // during the burst: swings as the dash ends
+        } else if (s.action == Action::Dodge || s.action == Action::Skill) {
+            p.queuedAttack = true;
         } else if (isAttack(s.action) && t > (ba ? ba->comboWindow : 0.35f)) {
             p.queuedAttack = true;  // combo window (rifle: the next shot)
         }
     }
-    if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 && (s.action == Action::None || s.action == Action::Cast || inRecovery(s, ba))) {
+    if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 &&
+        (s.action == Action::None || s.action == Action::Cast || inRecovery(s, ba) || skillDodgeable(p))) {
         // dash along the move input (world space, camera relative), backwards without input; the facing is
         // kept so strafe and back dashes read as such, only a sprint with no target turns into a forward dash
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
@@ -623,10 +632,11 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.dodgeWorld = dir;
         s.dodgeDir = {dot(dir, right), dot(dir, fwd)};
         p.queuedAttack = false;
-        p.castSkill = -1;  // dashing cancels a cast
+        refundSkill(p, p.castSkill);
+        p.castSkill = -1;
         startAction(p, Action::Dodge);
     }
-    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s, ba))) {
+    if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s, ba) || skillRecovery(p))) {
         s.action = Action::None;  // cancels a swing's recovery
         p.combo = 0;
         p.queuedAttack = false;
@@ -667,6 +677,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         turn = false;
     } else {
         busyMove(p, desired, maxSpeed, turn);
+        if (faceSkillTarget(p, dt)) turn = false;
     }
     // ---- airborne: keep the horizontal momentum with a little steering, height follows the jump arc
     // instead of moveActor's ground snap; running off a ledge (drop steeper than any walkable slope) falls
@@ -719,6 +730,13 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
         return true;
     }
     if (s.action == Action::Cast) return false;  // casting on the move
+    if (s.action == Action::Skill) {
+        if (!skillAnimTiming(s.skillAnim).roots) return false;
+        desired = {0, 0};
+        maxSpeed = 1.0f;
+        turn = false;
+        return true;
+    }
     if (s.action == Action::Dodge) {
         turn = false;  // the facing is kept for the whole dash
         if (s.actionTime >= DODGE_BURST) return false;  // recovery: movement input blends back in
@@ -755,7 +773,7 @@ void WorldSim::updateStances(float dt) {
         // hit-stop and animation clock still run here
         if (!a.external) s.lookW = 0;
         if (a.alive() && !a.external) {
-            bool combat = isAttack(s.action) || s.action == Action::Hit || s.action == Action::Cast || aggro(a);
+            bool combat = isAttack(s.action) || s.action == Action::Hit || s.action == Action::Cast || s.action == Action::Skill || aggro(a);
             if (s.action == Action::Hit) a.holstered = false;
             // nearest foe: head look-at; for the player's side an aggroed foe nearby means combat
             float best = 12.0f;
@@ -774,7 +792,7 @@ void WorldSim::updateStances(float dt) {
             // after WEAPON_STOW_AFTER s of peace or by hand
             const bool armed = !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
             // calm draws take the weapon's time (a hammer is heaved); an attack always draws in 0.2 s
-            const float rate = isAttack(s.action) ? 1.0f / 0.2f : 1.0f / std::max(0.2f, weaponAnimProfile(s.weapon).drawTime);
+            const float rate = isAttack(s.action) || s.action == Action::Skill ? 1.0f / 0.2f : 1.0f / std::max(0.2f, weaponAnimProfile(s.weapon).drawTime);
             s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
         }
         a.hitStop = std::max(0.0f, a.hitStop - dt);

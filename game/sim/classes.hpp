@@ -46,6 +46,43 @@ enum class SkillEffect : uint8_t {
     ThreatDrop,   // the caster's threat on every enemy x(1 - `power`)
 };
 
+enum class SkillAnim : uint8_t {
+    None,
+    HornBlast,
+    ShieldPlant,
+    ShieldRam,
+    VentSlam,
+    AnchorHaul,
+    ShieldEdgeChop,
+    SteamWall,
+    IronRescue,
+    TinctureFlick,
+    MistPlant,
+    ValveBurst,
+    VialThrow,
+    SalveToss,
+    BellRing,
+    LanternFlash,
+    KneelRevive,
+    HookLeap,
+    SpinCleave,
+    SawSlash,
+    PowerUp,
+    AxeThrow,
+    PommelStrike,
+    BloodLetting,
+    ButcherChop,
+    AimedShot,
+    HipFan,
+    GrenadeLob,
+    RecoilJump,
+    ScopeShot,
+    SlugBlast,
+    MortarPlant,
+    SmokePot,
+    Count
+};
+
 struct SkillDef {
     const char* name = "";  // German UI name
     const char* hint = "";  // one-line German description (group panel / README)
@@ -54,8 +91,11 @@ struct SkillDef {
     float cooldown = 5;     // seconds: the only gate (skills cost no resource); with charges: the lockout between two uses
     int charges = 1;        // > 1: up to this many uses are stored; each comes back on its own after `recharge`
     float recharge = 0;     // charges > 1: seconds to regain one charge (one at a time), independent of `cooldown`
-    float castTime = 0;     // 0 = instant; otherwise the effect lands at the end of the cast
-    bool roots = false;     // the caster stands still while casting (most skills are cast on the move)
+    float castTime = 0;
+    float animTime = 0.6f;
+    float dashTime = 0;
+    bool roots = false;
+    SkillAnim anim = SkillAnim::None;
     float range = 3;        // metres (target pick, dash length cap, projectile range)
     float radius = 0;       // circle / cone radius of the effect; Guard / Heal: > 0 = every party member within it
     float halfAngle = 0.9f; // cone half angle (Charge, Bleed hit)
@@ -126,6 +166,15 @@ const ClassDef& classDef(ClassId c);
 const BasicAttack& basicAttack(AttackStyle s);
 /** Seconds of one step of a basic attack (Rifle step 1 = the vent). Pure: the animation calls it for Attack1..3. */
 float attackStepDuration(AttackStyle style, int step);
+struct SkillAnimTiming {
+    float release = 0;
+    float dash = 0;
+    float length = 0;
+    bool roots = false;
+    float impact() const { return release + dash; }
+};
+const SkillAnimTiming& skillAnimTiming(SkillAnim a);
+const char* skillAnimName(SkillAnim a);
 const char* roleName(PartyRole r);
 /** "bollwerk", "Feldscher", ... (case-insensitive, "schuetze"/"schutze" both accepted); false if unknown. */
 bool parseClass(const std::string& s, ClassId& out);

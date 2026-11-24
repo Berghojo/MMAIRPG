@@ -105,6 +105,7 @@ add_library(mm_game_logic STATIC
   game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
   game/sim/classes.cpp
+  game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/bots.cpp

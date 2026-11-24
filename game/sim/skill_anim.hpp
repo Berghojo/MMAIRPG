@@ -1,0 +1,32 @@
+#pragma once
+#include <cmath>
+
+#include "game/sim/classes.hpp"
+
+namespace game {
+
+struct SkillPose {
+    float weight = 0;
+    float spinePitch = 0, spineRoll = 0, chestYaw = 0, headPitch = 0;
+    float rFwd = 0, rOut = 0, rElbow = 0, rTwist = 0, rightWeight = 0;
+    float lFwd = 0, lOut = 0, lElbow = 0, leftWeight = 0;
+    float recoil = 0;
+    bool rifleAim = false;
+    bool rifleGrip = false;
+    float drop = 0;
+    float lunge = 0, side = 0;
+    float pelvisPitch = 0;
+    float spin = 0;
+    float hop = 0;
+    float footFwd[2] = {0, 0}, footSide[2] = {0, 0}, footLift[2] = {0, 0}, footPitch[2] = {0, 0};
+    float legOverride = 0;
+};
+
+SkillPose skillPose(SkillAnim anim, float sec);
+
+inline float recoilKick(float sec) {
+    if (sec <= 0) return 0;
+    return (1.0f - std::exp(-sec * 160.0f)) * std::exp(-sec * 13.0f);
+}
+
+}  // namespace game

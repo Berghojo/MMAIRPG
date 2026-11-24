@@ -92,6 +92,8 @@ void usage() {
         "  --armwinkel <grad>        Turnaround-Pose: Arme so weit vom Koerper abgespreizt (Standard 43, T-Pose 90)\n"
         "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
+        "  --faehigkeit <1..8>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..8), <s> Sekunden nach dem\n"
+        "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --no-hud");
 }
 
@@ -166,6 +168,11 @@ Args parse(int argc, char** argv) {
         else if (k == "--studio") a.game.studio = true;
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;
+        else if (k == "--faehigkeit") {
+            int key = 0;
+            std::sscanf(val().c_str(), "%d,%f", &key, &a.game.showcaseSkillTime);
+            a.game.showcaseSkill = std::clamp(key, 1, game::SKILL_SLOTS) - 1;
+        }
         else if (k == "--armwinkel") a.game.turnaroundArmDegrees = std::stof(val());
         else if (k == "--beinwinkel") a.game.turnaroundLegDegrees = std::stof(val());
         else if (k == "--style") {  // CONCEPT

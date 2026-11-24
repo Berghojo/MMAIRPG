@@ -402,6 +402,22 @@ constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger,
                                       Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker};
 constexpr float LINEUP_SPACING = 0.85f;
 constexpr float CLASS_LINEUP_SPACING = 1.3f;
+
+ClassId classOfLook(int look) {
+    for (int c = 0; c < int(ClassId::Count); ++c)
+        if (classLook(ClassId(c), Sex::Male) == look || classLook(ClassId(c), Sex::Female) == look) return ClassId(c);
+    return ClassId::Bollwerk;
+}
+
+void freezeInSkill(Actor& a, int slot, float sec) {
+    a.cls = classOfLook(a.look);
+    const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
+    a.anim.action = Action::Skill;
+    a.anim.skillAnim = sk.anim;
+    a.anim.actionTime = sec >= 0 ? sec : sk.castTime;
+    a.anim.attackStyle = classDef(a.cls).attackStyle;
+    a.anim.weaponDrawn = 1;
+}
 }  // namespace
 
 float Game::characterPixels(float scale, float distance) const {
@@ -468,6 +484,7 @@ void Game::addShowcase() {
         a.anim.species = species_[size_t(i)];
         a.anim.offhand = offhands_[size_t(i)];
         a.anim.seed = uint32_t(a.id) * 2654435761u;
+        if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime);
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
         a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
@@ -572,11 +589,19 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Absorb: play(Sfx::HitMetal, e.where, 0.6f, 1.3f); break;
-            case CombatEvent::Skill: {  // the class skill's own sound at the caster
+            case CombatEvent::Skill:
+                if (e.attacker == playerId) skillUsed = true;
+                break;
+            case CombatEvent::SkillRelease: {
                 Sfx sfx;
                 if (!att || !skillEventSound(att->cls, e.skill, sfx)) break;
-                if (e.attacker == playerId) skillUsed = true;
                 play(sfx, e.where, e.attacker == playerId ? 1.0f : 0.75f, 1.0f, 45, 2);
+                break;
+            }
+            case CombatEvent::SkillImpact: {
+                Sfx sfx;
+                float gain = 0;
+                if (att && skillImpactSound(att->cls, e.skill, sfx, gain)) play(sfx, e.where, gain);
                 break;
             }
             case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
@@ -1041,7 +1066,7 @@ void Game::spawnEffects() {
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.5f, 0.18f, -0.4f);
                 texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
-            case CombatEvent::Skill: {
+            case CombatEvent::SkillRelease: {
                 const Actor* a = sim_->find(e.attacker);
                 if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
                 const SkillDef& sk = classDef(a->cls).skills[size_t(e.skill)];
@@ -1099,6 +1124,10 @@ void Game::spawnEffects() {
                                       FloatText::SkillName, 0});
                 break;
             }
+            case CombatEvent::SkillImpact:
+                burst(e.where + Vec3{0, 0.1f, 0}, 14, {0.45f, 0.42f, 0.38f}, false, 2.2f, 0.22f, -0.3f, 0.4f);
+                if (e.attacker == playerId) shake_ = std::min(1.0f, shake_ + 0.35f);
+                break;
             case CombatEvent::Interrupt:  // a wind-up snapped shut: says so over the enemy
                 burst(e.where, 14, {1.0f, 0.85f, 0.3f}, true, 2.2f, 0.04f, 4.0f);
                 texts_.push_back({e.where + Vec3{0, 0.3f, 0}, "Unterbrochen", packColor(255, 210, 90), 0, FloatText::Big, 0});

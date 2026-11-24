@@ -94,6 +94,7 @@ struct Actor {
     float castLeft = 0;
     int castTarget = 0;
     mm::Vec2 castAt;
+    int skillFace = 0;
     float dashTime = 0, dashSpeed = 0;  // skill movement (charge, leap, back jump) or knock-back
     mm::Vec2 dashDir;
     mm::Vec2 dodgeWorld;          // dodge dash direction (world, unit); anim.dodgeDir is the same in the local frame
@@ -157,6 +158,7 @@ int skillCharges(const Actor& a, int slot);
 bool skillReady(const Actor& a, int slot);
 /** Clears every skill timer and refills all charges (instance start, class swap). */
 void resetSkills(Actor& a);
+void refundSkill(Actor& a, int slot);
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1
@@ -176,7 +178,7 @@ using Intent = PlayerInput;
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
@@ -291,6 +293,7 @@ public:
     Intent botIntent(Actor& a, float dt);
     /** Starts class skill `slot` (cooldown only, smart target). The only way any skill is used. */
     bool useSkill(Actor& a, int slot, int targetId);
+    void releaseCastSkill(Actor& a, float dt);
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     /** Hostile `e`'s current pick among the party (taunt, then threat). */
     Actor* pickEnemyTarget(const Actor& e, float range);
@@ -352,7 +355,8 @@ private:
     void updateProjectiles(float dt);
     float outgoing(const Actor& a) const;
     Actor* skillTarget(Actor& a, const SkillDef& sk, int targetId);
-    void playSkillAnim(Actor& a, Action act);
+    void playSkillAnim(Actor& a, const SkillDef& sk);
+    bool faceSkillTarget(Actor& a, float dt);
     void startDash(Actor& a, mm::Vec2 dir, float dist, float time, int impactSkill, int target);
     /** Skill control on an enemy: interrupt + stun, slow, knock-back along `push` (unit). Bosses are immune;
      *  brutes are not moved. Returns true if a wind-up was broken. */

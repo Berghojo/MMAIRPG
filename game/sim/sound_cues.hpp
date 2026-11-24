@@ -48,6 +48,17 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
+inline bool skillImpactSound(ClassId cls, int slot, mm::Sfx& out, float& gain) {
+    if (slot < 0 || slot >= SKILL_SLOTS || cls >= ClassId::Count) return false;
+    switch (classDef(cls).skills[size_t(slot)].effect) {
+        case SkillEffect::Charge: out = mm::Sfx::ShieldBash, gain = 1.0f; return true;
+        case SkillEffect::Leap: out = mm::Sfx::Land, gain = 1.0f; return true;
+        case SkillEffect::BackJump: out = mm::Sfx::Land, gain = 0.8f; return true;
+        case SkillEffect::Intercept: out = mm::Sfx::ShieldBash, gain = 0.7f; return true;
+        default: return false;
+    }
+}
+
 /** What a basic-attack swing sounds like (CombatEvent::Swing style + step). */
 struct SwingCue {
     mm::Sfx sfx = mm::Sfx::Swing1;

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/sim/skill_anim.hpp"
+
 namespace game {
 using namespace mm;
 
@@ -70,6 +72,7 @@ bool classSwing(const CharacterState& s) {
 }  // namespace
 
 float animActionLength(const CharacterState& s) {
+    if (s.action == Action::Skill) return skillAnimTiming(s.skillAnim).length;
     return classSwing(s) ? attackStepDuration(s.attackStyle, s.attackStep) : actionDuration(s.action);
 }
 
@@ -250,8 +253,6 @@ StrikeBody strikeBody(Strike k) {
         default: return {1.0f, 1.0f};
     }
 }
-/** Recoil of a rifle shot `sec` seconds after the muzzle flash: a hard kick within ~10 ms that settles. */
-float rifleKick(float sec) { return sec > 0 ? (1.0f - std::exp(-sec * 160.0f)) * std::exp(-sec * 13.0f) : 0.0f; }
 /** Vent of the rifle: tilted and lowered over the 0.9 s pause, then shouldered again. */
 float ventHold(float t) { return bump(0.0f, 0.2f, 0.78f, 1.0f, t); }
 
@@ -290,10 +291,38 @@ Upper mirrorUpper(const Upper& a) {
     return m;
 }
 
+void addRifleRecoil(Upper& u, float kick) {
+    u[R_FWD] += 0.22f * kick, u[R_ELBOW] += 0.28f * kick, u[R_OUT] += 0.04f * kick;
+    u[L_FWD] += 0.2f * kick, u[L_ELBOW] += 0.15f * kick;
+    u[CHEST_YAW] += 0.06f * kick;
+    u[SPINE_PITCH] -= 0.09f * kick;
+    u[SPINE_ROLL] += 0.03f * kick;
+}
+
+void layerSkillUpper(Upper& u, const SkillPose& sp) {
+    const float right = sp.weight * sp.rightWeight, left = sp.weight * sp.leftWeight;
+    u[R_FWD] = lerpf(u[R_FWD], sp.rFwd, right);
+    u[R_OUT] = lerpf(u[R_OUT], sp.rOut, right);
+    u[R_ELBOW] = lerpf(u[R_ELBOW], sp.rElbow, right);
+    u[R_TWIST] = lerpf(u[R_TWIST], sp.rTwist, right);
+    u[L_FWD] = lerpf(u[L_FWD], sp.lFwd, left);
+    u[L_OUT] = lerpf(u[L_OUT], sp.lOut, left);
+    u[L_ELBOW] = lerpf(u[L_ELBOW], sp.lElbow, left);
+    u[SPINE_PITCH] += sp.weight * sp.spinePitch;
+    u[SPINE_ROLL] += sp.weight * sp.spineRoll;
+    u[CHEST_YAW] += sp.weight * sp.chestYaw;
+    addRifleRecoil(u, sp.weight * sp.recoil);
+}
+
+SkillPose currentSkillPose(const CharacterState& s) {
+    return s.action == Action::Skill ? skillPose(s.skillAnim, s.actionTime) : SkillPose{};
+}
+
 /** Schuetze: how far the rifle is shouldered (springed in AnimDynamics; instant without dynamics). */
 float rifleAim(const CharacterState& s) {
     if (s.dyn.init) return std::clamp(s.dyn.aim, 0.0f, 1.0f);
-    return classSwing(s) && s.attackStyle == AttackStyle::Rifle ? 1.0f : 0.0f;
+    const bool shot = classSwing(s) && s.attackStyle == AttackStyle::Rifle;
+    return shot || currentSkillPose(s).rifleAim ? 1.0f : 0.0f;
 }
 
 Upper upperTarget(const CharacterState& s, const Gait& g) {
@@ -442,12 +471,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.03f}, {k.hit, -0.12f, Ease::Out}, {k.follow, -0.08f}, {1, 0}});
             break;
         case Strike::RifleShot: {  // Schuetze: aimed (see above); the shot kicks the muzzle up and the shoulder back
-            const float kick = rifleKick((t - k.hit) * dur);
-            u[R_FWD] += 0.22f * kick, u[R_ELBOW] += 0.28f * kick, u[R_OUT] += 0.04f * kick;
-            u[L_FWD] += 0.2f * kick, u[L_ELBOW] += 0.15f * kick;
-            u[CHEST_YAW] += 0.06f * kick;
-            u[SPINE_PITCH] -= 0.09f * kick;
-            u[SPINE_ROLL] += 0.03f * kick;
+            addRifleRecoil(u, recoilKick((t - k.hit) * dur));
             break;
         }
         case Strike::RifleVent: {  // Schuetze: rifle lowered and tilted while the tank blows off; the free hand fans the steam
@@ -537,6 +561,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     // only once the grip has let go: the grip blend would otherwise take the long way round)
     if (s.dyn.init && s.dyn.grip > 0 && !(isSwing(s.action) && strike == Strike::RifleShot))
         for (const auto& [i, v] : aimPose) u[size_t(i)] = v;
+    if (s.action == Action::Skill) layerSkillUpper(u, currentSkillPose(s));
     // jump: arms thrown up at take-off, free arm out for balance in the air
     if (g.jump) {
         const float up = smooth(0.3f, 1.0f, s.vertVel / 7.0f);
@@ -591,7 +616,9 @@ void stepAnimation(CharacterState& s, float dt) {
     float omega = 30.0f, zeta = 0.72f;
     if (s.species == Species::Automaton) omega = 34.0f, zeta = 1.0f;
     else if (s.species == Species::Ratfolk) omega = 38.0f, zeta = 0.62f;
-    const bool swing = isSwing(s.action);
+    const bool swing = isSwing(s.action) || s.action == Action::Skill;
+    const SkillPose skill = currentSkillPose(s);
+    const bool skillTravels = s.action == Action::Skill && skillAnimTiming(s.skillAnim).roots;
     for (size_t i = 0; i < target.size(); ++i) {
         const bool arm = i == R_FWD || i == R_OUT || i == R_ELBOW || i == R_TWIST || i == CHEST_YAW;
         spring(d.pose[i], d.poseVel[i], target[i], swing && arm ? omega * 1.45f : omega, zeta, dt);  // strikes stay crisp
@@ -602,7 +629,7 @@ void stepAnimation(CharacterState& s, float dt) {
     const float accFwd = acc.x * std::sin(s.yaw) + acc.y * std::cos(s.yaw);
     const float yawRate = std::remainder(s.yaw - d.lastYaw, 2 * PI) / dt;
     Vec2 lean{std::clamp(yawRate * g.speed * 0.035f, -0.35f, 0.35f), std::clamp(accFwd * 0.012f, -0.3f, 0.3f)};
-    if (s.airborne || s.action == Action::Dodge || s.action == Action::Death) lean = {0, 0};
+    if (s.airborne || s.action == Action::Dodge || s.action == Action::Death || skillTravels) lean = {0, 0};
     spring(d.lean.x, d.leanVel.x, lean.x, 10.0f, 0.8f, dt);
     spring(d.lean.y, d.leanVel.y, lean.y, 10.0f, 0.5f, dt);
     // landing compression scaled by the fall speed, short springy recovery
@@ -618,7 +645,7 @@ void stepAnimation(CharacterState& s, float dt) {
     }
     // rifle: shouldered on a shot, held between shots and through the vent, lowered 0.7 s after the last one;
     // a dash, a hit, a cast or death take the rifle down at once
-    if (classSwing(s) && s.attackStyle == AttackStyle::Rifle) d.aimClock = 0.7f;
+    if ((classSwing(s) && s.attackStyle == AttackStyle::Rifle) || skill.rifleAim) d.aimClock = 0.7f;
     else if (s.action != Action::None) d.aimClock = 0.0f;
     else d.aimClock = std::max(0.0f, d.aimClock - dt);
     spring(d.aim, d.aimVel, d.aimClock > 0 ? 1.0f : 0.0f, 28.0f, 1.0f, dt);  // snapped up in ~0.1 s
@@ -626,7 +653,8 @@ void stepAnimation(CharacterState& s, float dt) {
     {  // the grip closes only once the rifle is (nearly) up: on the way the hand target sweeps past the elbow pole
         const bool vent = classSwing(s) && s.attackStyle == AttackStyle::Rifle && s.attackStep == 1;
         const float tv = vent ? std::clamp(s.actionTime / animActionLength(s), 0.0f, 1.0f) : 0.0f;
-        const float gripT = d.aimClock > 0 && (!vent || tv > 0.97f) ? smooth(0.85f, 1.0f, d.aim) : 0.0f;
+        const bool skillLetsGo = s.action == Action::Skill && !skill.rifleGrip;
+        const float gripT = d.aimClock > 0 && (!vent || tv > 0.97f) && !skillLetsGo ? smooth(0.85f, 1.0f, d.aim) : 0.0f;
         // lets go fast (before the arm swings far from the grip: the blend would take the long way round)
         spring(d.grip, d.gripVel, gripT, gripT < d.grip ? 55.0f : 14.0f, 1.0f, dt);
         d.grip = std::clamp(d.grip, 0.0f, 1.0f);
@@ -646,7 +674,7 @@ void stepAnimation(CharacterState& s, float dt) {
         spring(d.dashLean.x, d.dashLeanVel.x, df.lean.x, 30.0f, 1.0f, dt);
         spring(d.dashLean.y, d.dashLeanVel.y, df.lean.y, 30.0f, 1.0f, dt);
     }
-    if (s.action != Action::Dodge) {  // the dash has its own legs: gait speed and stride hold and resume after it
+    if (s.action != Action::Dodge && !skillTravels) {
         const float k = 1.0f - std::exp(-dt * 12.0f);
         d.gaitSpeed += (length(s.velocity) - d.gaitSpeed) * k;
         if (length(s.velocity) > 0.05f) {  // turns ease the stride direction; a reversal passes through a short stride
@@ -740,7 +768,9 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const bool dodging = dashLegW > 1e-4f;
     const float dt0 = d.init ? d.dashT : t;  // dash time (held while the dash blends out)
     // the gait (hip swing, bob, stride) fades out under the dash: it has its own legs and torso
-    const float speed = g.speed, moveK = g.moveK * (1.0f - dashLegW), runK = g.runK, ph = g.ph;
+    const SkillPose skill = currentSkillPose(s);
+    const float skillLegW = skill.weight * skill.legOverride;
+    const float speed = g.speed, moveK = g.moveK * (1.0f - dashLegW) * (1.0f - skillLegW), runK = g.runK, ph = g.ph;
     DashFeet dfeet = dashFeet(s.dodgeDir, dt0, H, s.species);
     if (d.init) {
         for (size_t i = 0; i < 2; ++i) dfeet.foot[i] = d.dashFoot[i], dfeet.support[i] = d.dashSupport[i];
@@ -846,13 +876,23 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             pitch = lerpf(pitch, df.w, dashLegW);
             support[side] = lerpf(support[side], dfeet.support[side], dashLegW);
         }
+        const float skillAdd = skill.weight * stand;
+        lx += skill.footSide[side] * skillAdd, lz += skill.footFwd[side] * skillAdd, up += skill.footLift[side] * skillAdd;
+        if (skillLegW > 0) {
+            lx = lerpf(lx, sideSign * (0.11f + 0.04f * heavyHeld) + skill.footSide[side], skillLegW);
+            lz = lerpf(lz, skill.footFwd[side], skillLegW);
+            up = lerpf(up, skill.footLift[side], skillLegW);
+            support[side] = lerpf(support[side], 1.0f - smooth(0.02f, 0.08f, skill.footLift[side]), skillLegW);
+        }
+        up += skill.weight * skill.hop;
         const float wx = s.pos.x + (lx * cy + lz * sy) * scale, wz = s.pos.z + (-lx * sy + lz * cy) * scale;
         // terrain relative to the root, soft-limited: on a cliff edge the foot stays near the body's level instead of
         // dragging the pelvis down to a ledge a metre below (that showed as a pop when the support foot changed)
         const float groundY = 0.3f * std::tanh((ground.height(wx, wz) - s.pos.y) * inv / 0.3f);
         // the ankle rises as the foot rolls over its toes (heel off at toe-off) or tips onto the heel
-        ankle[side] = {lx, groundY + up + 0.08f + 0.13f * std::sin(std::abs(pitch * lerpf(strideK, 1.0f, dashLegW))), lz};
-        footPitch[side] = lerpf(pitch * strideK, pitch, dashLegW);
+        footPitch[side] = lerpf(pitch * strideK, pitch, dashLegW) + skill.footPitch[side] * skillAdd;
+        footPitch[side] = lerpf(footPitch[side], skill.footPitch[side], skillLegW);
+        ankle[side] = {lx, groundY + up + 0.08f + 0.13f * std::sin(std::abs(footPitch[side])), lz};
     }
 
     // ---- pelvis: gait bob (walk: high over the stance leg, low at heel strike; run: low at mid-stance, high in
@@ -863,6 +903,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float bob = lerpf(walkBob, runBob, runK) * moveK * st.bounce;
     float pelvisDrop = bob - 0.02f * moveK - 0.05f * runK - 0.04f * g.sprintK - 0.035f * heavyHeld * moveK + u[CROUCH] - id.crouch -
                        0.07f * heave + (d.init ? d.land : 0.0f);
+    pelvisDrop += skill.weight * (skill.hop - skill.drop * (1.0f - 0.6f * moveK));
     const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
     Vec3 rootShift{id.hipShift, 0, 0};
     // swing: lunge into the hit (less while running: the legs keep their stride); hit: knocked back
@@ -881,6 +922,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // hips sway over the stance leg (walk; heavy weapons swing the hips wider)
     const float stanceSway = std::cos(2 * PI * (s.walkPhase - sf * 0.5f)) * moveK * st.sway * (1.0f + 0.8f * heavyHeld);
     rootShift.x += 0.025f * (1.0f - 0.6f * runK) * stanceSway;
+    rootShift.z += skill.weight * skill.lunge * (1.0f - 0.7f * moveK);
+    rootShift.x += skill.weight * skill.side;
 
     // ---- torso and pelvis rotation (needed by the reach constraint below)
     const float leanX = d.init ? d.lean.x : 0.0f, leanY = d.init ? d.lean.y : 0.0f;
@@ -893,7 +936,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float follow = lerpf(0.5f + 0.15f * H, 0.2f, moveK);  // standing swings turn the hips too
     // the draw's torso twist stays above the pelvis (the hip holster turns with the pelvis)
     float pelvisYaw = -std::cos(ph) * hipYawA + (chestYaw - drawYaw) * follow;
-    float rootPitch = leanY * 0.25f, rootRoll = 0.05f * (1.0f - 0.5f * runK) * stanceSway - leanX * 0.5f + id.hipRoll;
+    float rootPitch = leanY * 0.25f + skill.weight * skill.pelvisPitch;
+    float rootRoll = 0.05f * (1.0f - 0.5f * runK) * stanceSway - leanX * 0.5f + id.hipRoll;
     if (dodging) {  // the whole body leans into the dash (heavy weapons: further, the weapon drags)
         rootPitch += dashLegW * dfeet.lean.y;
         rootRoll -= dashLegW * dfeet.lean.x;
@@ -938,18 +982,20 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const Vec3 eye = s.pos + Vec3{0, 1.6f * s.scale, 0};
         const Vec3 to = s.lookAt - eye;
         const float lx = to.x * cy - to.z * sy, lz = to.x * sy + to.z * cy;
-        lookYaw = std::clamp(std::atan2(lx, lz), -1.1f, 1.1f) * lookW;
+        const float spinning = std::abs(std::sin(0.5f * skill.spin));
+        lookYaw = std::clamp(std::atan2(lx, lz), -1.1f, 1.1f) * lookW * (1.0f - spinning);
         lookPitch = -std::clamp(std::atan2(to.y, std::max(1e-3f, std::sqrt(lx * lx + lz * lz))), -0.4f, 0.4f) * lookW;
     }
     const float idleHead = 1.0f - 0.8f * lookW;
+    const float skillHead = skill.weight * skill.headPitch;
 
     p.rootOffset = rootShift + Vec3{0, pelvisDrop, 0};
     p.rotation[size_t(r.pelvis)] = pelvisQ;
     p.rotation[size_t(r.spine)] = rx(spinePitch * 0.5f) * ry(std::cos(ph) * hipYawA * 0.5f + chestYaw * 0.35f) * rz(spineRoll * 0.5f);
     p.rotation[size_t(r.chest)] = rx(spinePitch * 0.5f) * ry(chestYaw * 0.35f + std::cos(ph) * (hipYawA * 0.5f + shoulderA)) * rz(spineRoll * 0.5f);
-    p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f + lookPitch * 0.4f + id.headPitch * 0.4f * idleHead) *
+    p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f + lookPitch * 0.4f + id.headPitch * 0.4f * idleHead + skillHead * 0.4f) *
                                  ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.4f * idleHead) * rz(leanX * 0.4f + id.headRoll * 0.4f * idleHead);
-    p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f + lookPitch * 0.6f + id.headPitch * 0.6f * idleHead) *
+    p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f + lookPitch * 0.6f + id.headPitch * 0.6f * idleHead + skillHead * 0.6f) *
                                  ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.6f * idleHead) * rz(id.headRoll * 0.6f * idleHead);
 
     // ---- arms ([0] left, [1] right); heavy weapons weigh the shoulders down, landing squashes them
@@ -965,7 +1011,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
     // Schuetze: the off hand holds the rifle's fore-end while aiming (the hose stays put), lets go to fan the vent
     const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
-    const float rifleGrip = (d.init ? d.grip : smooth(0.85f, 1.0f, aim) * (1.0f - vent)) * castFree * (1.0f - deathW);
+    const float skillGrip = s.action == Action::Skill && !skill.rifleGrip ? 0.0f : 1.0f;
+    const float rifleGrip = (d.init ? d.grip : smooth(0.85f, 1.0f, aim) * (1.0f - vent) * skillGrip) * castFree * (1.0f - deathW);
     const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;  // rifle: the springed aim grip only
     const float gripW = std::max(twoGrip ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
@@ -1013,7 +1060,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         p.rotation[size_t(r.shin[size_t(side)])] = leg.shin;
         p.rotation[size_t(r.foot[size_t(side)])] = leg.foot;
     }
-    root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw)) * Mat4::scale({s.scale, s.scale, s.scale});
+    root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw + skill.spin)) * Mat4::scale({s.scale, s.scale, s.scale});
 }
 
 float animStrikeTime(const CharacterState& s) {

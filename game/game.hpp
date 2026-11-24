@@ -62,6 +62,8 @@ struct GameOptions {
     float turnaroundArmDegrees = 43.0f;
     float turnaroundLegDegrees = 2.9f;
     bool showcaseNaked = false;
+    int showcaseSkill = -1;
+    float showcaseSkillTime = -1.0f;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)

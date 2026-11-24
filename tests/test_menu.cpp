@@ -190,6 +190,12 @@ TEST("Gruppe: Klassentausch gibt dem Bot der neuen Klasse die alte") {
 }
 
 namespace {
+bool useSkillAndRelease(game::WorldSim& sim, game::Actor& a, int slot, int target) {
+    if (!sim.useSkill(a, slot, target)) return false;
+    sim.releaseCastSkill(a, 10.0f);
+    return true;
+}
+
 struct MenuSim {
     Heightfield hf;
     std::unique_ptr<game::WorldSim> sim;
@@ -212,7 +218,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
         game::Actor& p = f.sim->player();
         p.hp = p.maxHp * 0.5f;
         p.energy = 0;
-        CHECK(f.sim->useSkill(p, 3, 0));  // Ueberdruck: cooldown + self buff
+        CHECK(useSkillAndRelease(*f.sim, p, 3, 0));
         CHECK(p.cooldown[3] > 0);
         CHECK(p.fx.powerTime > 0);
     }
@@ -246,7 +252,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     }
     // the new kit works: Bollwerk skill 2 (self guard), then a basic attack swings sabre-and-shield
     game::Actor& pm = f.sim->player();
-    CHECK(f.sim->useSkill(pm, 1, 0));  // Dampfschild
+    CHECK(useSkillAndRelease(*f.sim, pm, 1, 0));
     CHECK(pm.fx.guardTime > 0);
     game::PlayerInput atk;
     atk.attack = true;
