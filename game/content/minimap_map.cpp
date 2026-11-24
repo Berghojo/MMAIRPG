@@ -134,6 +134,16 @@ MapImage bakeWorldMap(const Heightfield& hf, const CityPlan& city, JobSystem* jo
 
 // ------------------------------------------------------------------ undercity
 
+int mapRoomAt(const DungeonLayout& d, float x, float z) {
+    int pool = -1;
+    for (size_t r = 0; r < d.rooms.size(); ++r) {
+        if (!d.rooms[r].r.contains(x, z)) continue;
+        if (d.rooms[r].kind != RoomKind::Pool) return int(r);
+        if (pool < 0) pool = int(r);
+    }
+    return pool;
+}
+
 MapImage bakeDungeonMap(const DungeonLayout& d, int maxSize) {
     MapImage m;
     const float pad = 6;
@@ -145,22 +155,17 @@ MapImage bakeDungeonMap(const DungeonLayout& d, int maxSize) {
     m.rooms = int(d.rooms.size());
     m.rgba.assign(size_t(m.w) * size_t(m.h) * 4, 0);
 
-    // room index per pixel (first room containing the pixel centre)
     std::vector<int16_t> id(size_t(m.w) * size_t(m.h), -1);
     for (int j = 0; j < m.h; ++j)
         for (int i = 0; i < m.w; ++i) {
             const float x = m.x0 + (float(i) + 0.5f) * m.metresPerPx, z = m.z0 + (float(j) + 0.5f) * m.metresPerPx;
-            for (size_t r = 0; r < d.rooms.size(); ++r)
-                if (d.rooms[r].r.contains(x, z)) {
-                    id[size_t(j) * size_t(m.w) + size_t(i)] = int16_t(r);
-                    break;
-                }
+            id[size_t(j) * size_t(m.w) + size_t(i)] = int16_t(mapRoomAt(d, x, z));
         }
     auto idAt = [&](int i, int j) { return i < 0 || j < 0 || i >= m.w || j >= m.h ? -1 : int(id[size_t(j) * size_t(m.w) + size_t(i)]); };
 
     // dark glass with a faint 5 m survey grid; floors dim green, the boss hall dim amber; phosphor outlines
     const Rgb rock{14, 18, 16}, grid{22, 34, 26}, floor{34, 54, 40}, tunnel{28, 44, 34}, hall{58, 44, 24};
-    const Rgb phosphor{110, 224, 140}, amber{236, 172, 72}, pillar{12, 16, 14};
+    const Rgb phosphor{110, 224, 140}, amber{236, 172, 72}, pillar{12, 16, 14}, toxic{52, 86, 22};
     const int gridPx = std::max(1, int(std::lround(5.0f / m.metresPerPx)));
     for (int j = 0; j < m.h; ++j)
         for (int i = 0; i < m.w; ++i) {
@@ -171,13 +176,17 @@ MapImage bakeDungeonMap(const DungeonLayout& d, int maxSize) {
                 continue;
             }
             const RoomKind k = d.rooms[size_t(r)].kind;
+            if (k == RoomKind::Pool) {
+                put(p, toxic, uint8_t(std::min(r + 1, 255)));
+                continue;
+            }
             const bool edge = idAt(i - 1, j) < 0 || idAt(i + 1, j) < 0 || idAt(i, j - 1) < 0 || idAt(i, j + 1) < 0;
             const Rgb fill = k == RoomKind::BossArena ? hall : k == RoomKind::Corridor ? tunnel : floor;
             put(p, edge ? (k == RoomKind::BossArena ? amber : phosphor) : fill, uint8_t(std::min(r + 1, 255)));
         }
     // columns and boilers as dark blots (alpha keeps the room id)
     for (const Prop& pr : d.props) {
-        if (pr.kind != PropKind::Pillar && pr.kind != PropKind::Boiler) continue;
+        if (pr.kind != PropKind::Pillar && pr.kind != PropKind::Boiler && pr.kind != PropKind::ReactorColumn) continue;
         const float rad = std::max(pr.size.x, pr.size.z) * 0.5f;
         const Rect r{pr.pos.x - rad, pr.pos.z - rad, pr.pos.x + rad, pr.pos.z + rad};
         const int i0 = std::max(0, int((r.x0 - m.x0) / m.metresPerPx)), i1 = std::min(m.w - 1, int((r.x1 - m.x0) / m.metresPerPx));
@@ -205,6 +214,8 @@ bool revealRooms(const DungeonLayout& d, Vec2 pos, float reach, RoomsSeen& seen)
 }
 
 int bossRoom(const DungeonLayout& d) {
+    const int finalHall = mapRoomAt(d, d.bossPos.x, d.bossPos.y);
+    if (finalHall >= 0) return finalHall;
     for (size_t i = 0; i < d.rooms.size(); ++i)
         if (d.rooms[i].kind == RoomKind::BossArena) return int(i);
     return -1;

@@ -21,12 +21,14 @@ struct Rect {
     float depth() const { return z1 - z0; }
 };
 
-enum class RoomKind { Entrance, Corridor, Chamber, BossArena };
+enum class RoomKind { Entrance, Corridor, Chamber, BossArena, Pool };
 struct Room {
     Rect r;
     RoomKind kind;
     float height = 4;  // clear height under the ceiling (vault crown for halls)
     float spring = 0;  // halls: height where the vault springs from the walls (0: flat ceiling)
+    int section = 0;
+    int segment = -1;
 };
 
 /**
@@ -53,6 +55,18 @@ enum class PropKind {
     LiftCage,   // brass lift cage inside (arrival in the entrance hall)
     Seal,       // steam curtain in front of the boss arena while it is sealed
     FloorSeal,  // brass turbine grate in the boss arena floor
+    IronWall,
+    ReactorColumn,
+    ToxicPool,
+    Track,
+    Gallery,
+    GasLamp,
+    CoolantValve,
+    ShieldZone,
+    PurgeVent,
+    ControlRing,
+    PlatformTile,
+    ArcPylon,
 };
 
 /** A static piece of the works. */
@@ -63,6 +77,7 @@ struct Prop {
     float yaw = 0;
     uint32_t seed = 0;
     float pitch = 0;  // Pipe: angle above the horizontal (pi/2 = straight up)
+    int tag = -1;
 };
 
 /** Light-emitting prop (gas brazier, furnace mouth, gauge glow, lift lamp) for the renderer's point lights. */
@@ -87,14 +102,42 @@ enum class EnemyKind { None, Warrior, Brute, Boss };
 struct PackSpawn {
     mm::Vec2 pos;
     std::vector<EnemyKind> members;
+    int section = 0;
+    int look = -1;
 };
 
-/**
- * One instanced dungeon: the Undercity pump works, buried below the terrain and reached by a lift.
- * Hybrid layout - the entrance hall and the boss arena (turbine hall) are fixed templates, the boiler,
- * pump and cistern halls and the sewer tunnels between them are generated from the seed. Everything
- * walkable is a union of axis-aligned rooms at one floor height.
- */
+enum class RaidBoss : uint8_t { Kernwaechter, Dampfladung, Geistermaschine };
+constexpr int RAID_BOSSES = 3;
+constexpr int RAID_VALVES = 4;
+constexpr int RAID_RING_CREW = 3;
+constexpr int RAID_MAX_SITES = 24;
+constexpr int RAID_MAX_SEGMENTS = 64;
+const char* raidBossName(RaidBoss b);
+
+struct BossSite {
+    RaidBoss boss = RaidBoss::Kernwaechter;
+    int section = 0;
+    Rect arena;
+    mm::Vec2 pos;
+    float yaw = 0;
+    Rect entry, exit;
+    mm::Vec2 rally;
+    int firstSegment = -1, segments = 0;
+};
+
+struct RaidSite {
+    enum Kind : uint8_t { CoolantValve, ShieldZone, PurgeVent, ControlRing } kind;
+    mm::Vec2 pos;
+    float radius = 1.5f;
+    int boss = -1;
+};
+
+struct RaidSection {
+    const char* name;
+    Rect area;
+    float radiation = 0;
+};
+
 struct DungeonLayout {
     std::string name;
     float floorY = 0;
@@ -111,9 +154,15 @@ struct DungeonLayout {
     Rect seal;             // doorway into the boss arena (blocked while sealed)
     Rect bounds;           // whole footprint including walls (kept clear of trees above)
     float roofY = 0;       // highest ceiling top; the terrain is above it everywhere
+    std::vector<RaidSection> sections;
+    std::vector<BossSite> bossSites;
+    std::vector<RaidSite> sites;
+    std::vector<mm::Collider> solids;
 
-    /** On the floor (any room). `margin` keeps a body radius away from the walls. */
-    bool walkable(float x, float z, float margin = 0) const;
+    bool walkable(float x, float z, float margin = 0, uint64_t down = 0) const;
+    int roomAt(float x, float z, uint64_t down = 0) const;
+    int sectionAt(float x, float z) const;
+    void buildIndex();
     /** Inside the works' footprint (floor height applies while in the instance). */
     bool onPlatform(float x, float z) const;
     /** Lowest ceiling over (x, z) inside the works, or a huge value outside. */
@@ -122,6 +171,14 @@ struct DungeonLayout {
     void colliders(float x, float z, float radius, std::vector<mm::Collider>& out) const;
     /** Trash value of an enemy kind towards the completion percentage. */
     static int trashValue(EnemyKind k) { return k == EnemyKind::Warrior ? 2 : k == EnemyKind::Brute ? 5 : 0; }
+
+private:
+    float cell_ = 2.0f;
+    int gw_ = 0, gh_ = 0;
+    std::vector<uint32_t> cellStart_;
+    std::vector<uint16_t> cellRooms_;
+    template <class F>
+    void forRoomsAt(float x, float z, F&& f) const;
 };
 
 /**

@@ -167,7 +167,7 @@ TEST("Gruppe: Klassentausch gibt dem Bot der neuen Klasse die alte") {
     const int tanks = p.count(game::PartyRole::Tank), healers = p.count(game::PartyRole::Healer);
     int tankSlot = -1;
     for (int i = 0; i < game::PARTY_SIZE; ++i)
-        if (p.slots[size_t(i)].cls == ClassId::Bollwerk) tankSlot = i;
+        if (p.slots[size_t(i)].cls == ClassId::Bollwerk && tankSlot < 0) tankSlot = i;
     CHECK(tankSlot >= 0);
     CHECK_EQ(game::swapClass(p, me, ClassId::Bollwerk), tankSlot);
     CHECK(p.slots[size_t(me)].cls == ClassId::Bollwerk);
@@ -205,7 +205,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     MenuSim f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), ClassId::Klinge);
     CHECK_EQ(f.sim->player().look, game::classLook(ClassId::Klinge));
-    CHECK_EQ(f.sim->fillParty(), 4);
+    CHECK_EQ(f.sim->fillParty(game::GROUP_SIZE), 4);
     const size_t actors = f.sim->actors().size();
     const int tanks = f.sim->party().count(game::PartyRole::Tank), healers = f.sim->party().count(game::PartyRole::Healer);
     {

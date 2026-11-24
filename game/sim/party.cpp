@@ -19,6 +19,12 @@ const BotProfile ROSTER[] = {
     {"Mirko", ClassId::Feldscher, LOOK_FELDSCHER_M},
     {"Sporn", ClassId::Klinge, LOOK_KLINGE_F},
     {"Lunte", ClassId::Schuetze, LOOK_SCHUETZE_M},
+    {"Gerlinde", ClassId::Bollwerk, LOOK_BOLLWERK_F},
+    {"Ottilie", ClassId::Feldscher, LOOK_FELDSCHER_F},
+    {"Rasp", ClassId::Klinge, LOOK_KLINGE_M},
+    {"Zunder", ClassId::Schuetze, LOOK_SCHUETZE_M},
+    {"Kolben", ClassId::Klinge, LOOK_KLINGE_F},
+    {"Hahn", ClassId::Schuetze, LOOK_SCHUETZE_F},
 };
 uint32_t mix(uint32_t x) {
     x ^= x >> 16;
@@ -26,6 +32,14 @@ uint32_t mix(uint32_t x) {
     x ^= x >> 15;
     x *= 0x846ca68bu;
     return x ^ (x >> 16);
+}
+int groupRoleCount(const Party& party, int group, PartyRole role) {
+    int count = 0;
+    for (int k = group * GROUP_SIZE; k < (group + 1) * GROUP_SIZE; ++k) {
+        const PartySlot& o = party.slots[size_t(k)];
+        if (o.kind != PartySlot::Kind::Empty && classDef(o.cls).role == role) ++count;
+    }
+    return count;
 }
 }  // namespace
 
@@ -130,8 +144,12 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize) {
         const int i = party.freeSlot();
         if (i < 0) break;
         ClassId cls;
-        if (party.count(PartyRole::Tank) == 0) cls = ClassId::Bollwerk;
-        else if (party.count(PartyRole::Healer) == 0) cls = ClassId::Feldscher;
+        const int g = groupOf(i);
+        const int gTank = groupRoleCount(party, g, PartyRole::Tank), gHeal = groupRoleCount(party, g, PartyRole::Healer);
+        const int healers = targetSize >= RAID_SIZE ? 3 : targetSize > GROUP_SIZE ? 2 : 1;
+        if (gTank == 0) cls = ClassId::Bollwerk;
+        else if (gHeal == 0) cls = ClassId::Feldscher;
+        else if (g > 0 && party.count(PartyRole::Healer) < healers) cls = ClassId::Feldscher;
         else {
             int melee = 0, ranged = 0;
             for (const PartySlot& s : party.slots)
@@ -139,7 +157,6 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize) {
             if (melee != ranged) cls = melee < ranged ? ClassId::Klinge : ClassId::Schuetze;
             else cls = (mix(seed + uint32_t(i) * 0x9e3779b9u) & 1u) ? ClassId::Schuetze : ClassId::Klinge;
         }
-        // first companion of that class not seated yet
         int roster = -1;
         for (int r = 0; r < botRosterSize() && roster < 0; ++r) {
             if (ROSTER[r].cls != cls) continue;
@@ -147,7 +164,7 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize) {
             for (const PartySlot& s : party.slots) used = used || (s.kind == PartySlot::Kind::Bot && s.roster == r);
             if (!used) roster = r;
         }
-        if (roster < 0) break;  // roster exhausted (cannot happen with five seats)
+        if (roster < 0) break;
         PartySlot& s = party.slots[size_t(i)];
         s = {};
         s.kind = PartySlot::Kind::Bot;
@@ -169,6 +186,6 @@ int removeBot(Party& party) {
     return 0;
 }
 
-float partyScale(int members) { return 0.5f + 0.125f * float(std::clamp(members, 1, PARTY_SIZE) - 1); }
+float partyScale(int members) { return 0.5f + 0.5f * float(std::clamp(members, 1, RAID_SIZE) - 1) / float(RAID_SIZE - 1); }
 
 }  // namespace game

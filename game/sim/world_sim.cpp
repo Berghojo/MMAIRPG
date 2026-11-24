@@ -141,6 +141,11 @@ void WorldSim::spawnGroup() {
     }
 }
 
+bool WorldSim::tooDeep(const Actor& a, float groundHeight) const {
+    const bool inWorks = dungeon_ && run_.active && a.instance;
+    return !inWorks && groundHeight < Heightfield::SEA_LEVEL - 0.7f;
+}
+
 void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate, float decelRate) {
     CharacterState& s = a.anim;
     if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;  // Beilwurf (dashes and knock-backs keep their speed)
@@ -153,7 +158,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     const float nx = s.pos.x + step.x, nz = s.pos.z + step.y;
     const float h0 = s.pos.y, h1 = ground_.height(nx, nz);
     const float run = length(step);
-    if (run > 1e-5f && ((h1 - h0) / run > 1.1f || h1 < Heightfield::SEA_LEVEL - 0.7f)) {
+    if (run > 1e-5f && ((h1 - h0) / run > 1.1f || tooDeep(a, h1))) {
         step = {0, 0};
         s.velocity = {0, 0};
     }
@@ -205,7 +210,7 @@ Vec2 WorldSim::steer(const Actor& a, Vec2 goal) {
             const Vec2 q = p + v * (look * f);
             if (!walkable(a, q.x, q.y)) return false;
             const float h = ground_.height(q.x, q.y);
-            if ((h - h0) / (look * f) > 1.1f || h < Heightfield::SEA_LEVEL - 0.7f) return false;
+            if ((h - h0) / (look * f) > 1.1f || tooDeep(a, h)) return false;
         }
         return true;
     };
@@ -266,6 +271,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (!target.alive()) return;
     // dodge i-frames
     if (target.anim.action == Action::Dodge && target.anim.actionTime < DODGE_BURST) return;  // the dash burst
+    if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -295,8 +301,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
         if (run_.active && target.instance) {
             if (target.faction == Faction::Hostile) {
-                run_.trash += DungeonLayout::trashValue(target.kind);
-                if (target.kind == EnemyKind::Boss) run_.bossDead = true;
+                if (target.pack >= 0) run_.trash += DungeonLayout::trashValue(target.kind);
             } else if (!run_.completed) {
                 run_.deaths++;
                 run_.elapsed += 5.0f;  // keystone death penalty
@@ -810,6 +815,8 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         else if (run_.active && nearChest()) {
             if (!run_.chestOpened) openChest();
             else leaveInstance();
+        } else if (run_.active) {
+            tryPurge(p);
         }
     }
     if (run_.active) {

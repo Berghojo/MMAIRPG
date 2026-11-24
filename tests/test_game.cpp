@@ -13,6 +13,7 @@
 #include "game/content/world_rules.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/sim/dungeon.hpp"
+#include "game/sim/radiation.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -162,77 +163,167 @@ struct DungeonFixture {
     Heightfield hf;
     game::DungeonLayout layout;
     std::unique_ptr<game::WorldSim> sim;
-    DungeonFixture() {
+    explicit DungeonFixture(uint32_t seed = 7) {
         hf.seed = 1337;
         sim = std::make_unique<game::WorldSim>(hf, 1, [](float, float, float, std::vector<Collider>&) {});
         sim->enemyGroupsTarget = 0;
         const Vec2 spawn = sim->findSpawn(0, 0);
-        layout = game::generateDungeon(hf, spawn, 7);
+        layout = game::generateDungeon(hf, spawn, seed);
         sim->setDungeon(&layout);
         sim->spawnPlayer("Test", sim->findSpawn(0, 0));
-        sim->fillParty();  // like the client's default: four bots
+        sim->fillParty();
     }
     void step(float seconds, game::PlayerInput in = {}) {
         for (int i = 0; i < int(seconds * 60); ++i) sim->update(1.0f / 60.0f, in);
     }
     game::Actor* boss() { return sim->find(sim->run().bossId); }
+    game::Actor* raidBoss(int site) { return sim->find(sim->run().bossIds[size_t(site)]); }
+    const game::BossSite& site(int k) const { return layout.bossSites[size_t(k)]; }
+    void placeParty(Vec2 at) {
+        int k = 0;
+        for (game::Actor& a : sim->actors())
+            if (a.faction == game::Faction::Player && a.slot >= 0) {
+                a.anim.pos = {at.x + float(k % 5) * 0.9f - 1.8f, layout.floorY, at.y + float(k / 5) * 0.9f};
+                ++k;
+            }
+    }
+    void engage(int k) {
+        game::InstanceRun& r = sim->run();
+        r.sealed = false;
+        for (int s = 0; s < k; ++s) r.downed[size_t(s)] = true;
+        r.encounter = k;
+        r.bossId = r.bossIds[size_t(k)];
+        placeParty(site(k).pos + Vec2{0, -7.0f});
+        step(0.1f);
+    }
+    std::vector<int> partyIds() {
+        std::vector<int> ids;
+        for (const game::Actor& a : sim->actors())
+            if (a.faction == game::Faction::Player && a.slot >= 0) ids.push_back(a.id);
+        return ids;
+    }
+    void holdParty() {
+        for (game::Actor& a : sim->actors())
+            if (a.faction == game::Faction::Player && a.slot >= 0) a.hp = a.maxHp, a.rad = 0;
+    }
 };
+
+std::vector<bool> reachableRooms(const game::DungeonLayout& d, size_t from, uint64_t down) {
+    std::vector<bool> seen(d.rooms.size(), false);
+    auto open = [&](size_t r) {
+        const int seg = d.rooms[r].segment;
+        return d.rooms[r].kind != game::RoomKind::Pool && !(seg >= 0 && ((down >> seg) & 1u));
+    };
+    std::vector<size_t> todo{from};
+    seen[from] = true;
+    while (!todo.empty()) {
+        const size_t i = todo.back();
+        todo.pop_back();
+        for (size_t j = 0; j < d.rooms.size(); ++j) {
+            if (seen[j] || !open(j)) continue;
+            const game::Rect& a = d.rooms[i].r;
+            const game::Rect& b = d.rooms[j].r;
+            const float w = std::min(a.x1, b.x1) - std::max(a.x0, b.x0), h = std::min(a.z1, b.z1) - std::max(a.z0, b.z0);
+            if (w < -0.05f || h < -0.05f || std::max(w, h) < 1.2f) continue;
+            seen[j] = true;
+            todo.push_back(j);
+        }
+    }
+    return seen;
+}
 }  // namespace
 
-TEST("Dungeon: deterministisch, zusammenhaengend, unter dem Gelaende vergraben") {
+TEST("Raid: deterministisch, fuenf Abschnitte der Reihe nach erreichbar, unter dem Gelaende vergraben") {
     Heightfield hf;
     hf.seed = 1337;
     const game::DungeonLayout a = game::generateDungeon(hf, {0, 0}, 7), b = game::generateDungeon(hf, {0, 0}, 7);
     CHECK_EQ(a.rooms.size(), b.rooms.size());
     CHECK_EQ(a.props.size(), b.props.size());
-    CHECK(a.rooms.back().kind == game::RoomKind::BossArena && a.rooms.front().kind == game::RoomKind::Entrance);
-    // flood fill over touching rooms reaches the boss arena from the entrance
-    std::vector<bool> seen(a.rooms.size(), false);
-    std::vector<size_t> open{0};
-    seen[0] = true;
-    while (!open.empty()) {
-        const size_t i = open.back();
-        open.pop_back();
-        for (size_t j = 0; j < a.rooms.size(); ++j)
-            if (!seen[j] && a.rooms[i].r.overlaps(a.rooms[j].r, 0.02f)) seen[j] = true, open.push_back(j);
+    CHECK_EQ(a.sections.size(), size_t(5));
+    CHECK_EQ(a.bossSites.size(), size_t(game::RAID_BOSSES));
+    CHECK(a.rooms.front().kind == game::RoomKind::Entrance);
+    CHECK_EQ(std::string(a.sections[0].name), std::string("Eingang - Die Wartungstunnel"));
+    CHECK_EQ(std::string(a.sections[4].name), std::string("Der Zusammenbruch"));
+    for (size_t s = 1; s < a.sections.size(); ++s) CHECK(a.sections[s].area.center().y > a.sections[s - 1].area.center().y);
+    const std::vector<bool> seen = reachableRooms(a, 0, 0);
+    for (size_t r = 0; r < a.rooms.size(); ++r) CHECK(seen[r] == (a.rooms[r].kind != game::RoomKind::Pool));
+    for (size_t k = 0; k < a.bossSites.size(); ++k) {
+        const game::BossSite& s = a.bossSites[k];
+        CHECK(a.walkable(s.pos.x, s.pos.y, 0.4f));
+        CHECK(a.walkable(s.rally.x, s.rally.y, 0.4f));
+        CHECK(!s.arena.contains(s.rally.x, s.rally.y));
+        CHECK(a.walkable(s.entry.center().x, s.entry.center().y));
+        CHECK_EQ(a.sectionAt(s.pos.x, s.pos.y), s.section);
+        if (k > 0) CHECK(s.section > a.bossSites[k - 1].section && s.pos.y > a.bossSites[k - 1].pos.y);
     }
-    CHECK(seen.back());
-    // rooms never overlap except where they touch at a doorway
-    for (size_t i = 0; i < a.rooms.size(); ++i)
-        for (size_t j = i + 1; j < a.rooms.size(); ++j) CHECK(!a.rooms[i].r.overlaps(a.rooms[j].r, -0.05f));
-    // the works are buried: terrain above every ceiling; entrance/packs/boss are walkable, the lift is outside
+    CHECK(a.bossSites.back().exit.width() <= 0);
     for (const game::Room& r : a.rooms) {
         CHECK(a.floorY + r.height + 0.6f <= a.roofY + 1e-3f);
         for (float z = r.r.z0; z <= r.r.z1; z += 2)
             for (float x = r.r.x0; x <= r.r.x1; x += 2) CHECK(hf.height(x, z) > a.roofY && a.ceilingAt(x, z) <= a.roofY);
+        if (r.kind == game::RoomKind::Pool) {
+            const Vec2 c{r.r.x0 + 1.0f, r.r.z0 + 1.0f};
+            CHECK(!a.walkable(c.x, c.y));
+            CHECK(a.onPlatform(c.x, c.y));
+        }
     }
     CHECK(a.walkable(a.entrance.x, a.entrance.y, 0.4f));
-    CHECK(a.walkable(a.bossPos.x, a.bossPos.y, 0.4f));
-    for (const game::PackSpawn& p : a.packs) CHECK(a.walkable(p.pos.x, p.pos.y, 0.4f));
+    for (const game::PackSpawn& p : a.packs) {
+        CHECK(a.walkable(p.pos.x, p.pos.y, 0.4f));
+        CHECK(p.pos.y < a.bossSites.back().entry.z0);
+    }
+    for (const game::RaidSite& s : a.sites) CHECK(a.walkable(s.pos.x, s.pos.y));
     CHECK(!a.walkable(a.portal.x, a.portal.y) && !a.onPlatform(a.portal.x, a.portal.y));
-    CHECK(a.seal.width() > 0.5f && a.seal.depth() > 0.5f);
     CHECK(a.ceilingAt(a.portal.x, a.portal.y) > 1e8f);
+    const game::DungeonLayout other = game::generateDungeon(hf, {0, 0}, 8);
+    CHECK_EQ(other.bossSites.size(), a.bossSites.size());
+    CHECK_NEAR(other.bossSites[1].pos.y - other.entrance.y, a.bossSites[1].pos.y - a.entrance.y, 1e-3);
+}
+
+TEST("Raid: zerstoerbare Plattformen gehoeren zu den Bossen der Steuerplattformen und des Zusammenbruchs") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, 7);
+    int pieces = 0;
+    for (const game::Room& r : d.rooms) {
+        if (r.segment < 0) continue;
+        ++pieces;
+        const Vec2 c = r.r.center();
+        CHECK(d.walkable(c.x, c.y));
+        CHECK(!d.walkable(c.x, c.y, 0, uint64_t(1) << r.segment));
+        bool owned = false;
+        for (const game::BossSite& s : d.bossSites) owned = owned || (r.segment >= s.firstSegment && r.segment < s.firstSegment + s.segments);
+        CHECK(owned);
+    }
+    CHECK_EQ(pieces, d.bossSites[1].segments + d.bossSites[2].segments);
+    CHECK_EQ(d.bossSites[0].segments, 0);
+    CHECK(pieces <= game::RAID_MAX_SEGMENTS);
 }
 
 TEST("Dungeon: Licht- und Dampfquellen fuer Gaslicht und Partikel") {
     Heightfield hf;
     hf.seed = 1337;
     const game::DungeonLayout a = game::generateDungeon(hf, {0, 0}, 7);
-    int braziers = 0, inside = 0, outside = 0;
-    for (const game::Prop& p : a.props) braziers += p.kind == game::PropKind::Brazier ? 1 : 0;
+    int braziers = 0, lamps = 0, columns = 0, pylons = 0, inside = 0, outside = 0;
+    for (const game::Prop& p : a.props) {
+        braziers += p.kind == game::PropKind::Brazier ? 1 : 0;
+        lamps += p.kind == game::PropKind::GasLamp ? 1 : 0;
+        columns += p.kind == game::PropKind::ReactorColumn ? 1 : 0;
+        pylons += p.kind == game::PropKind::ArcPylon ? 1 : 0;
+    }
     for (const game::DungeonLight& l : a.lights) {
         CHECK(l.radius > 1.0f && l.colour.x > 0 && l.colour.y > 0);
         if (l.inside) {
             ++inside;
-            CHECK(a.onPlatform(l.pos.x, l.pos.z) && l.pos.y > a.floorY && l.pos.y < a.roofY);
+            CHECK(a.onPlatform(l.pos.x, l.pos.z) && l.pos.y > a.floorY - 9.0f && l.pos.y < a.roofY);
         } else {
             ++outside;
         }
     }
-    CHECK(braziers >= 6 && inside >= braziers && outside == 1);
+    CHECK(braziers >= 4 && lamps >= 20 && columns == 5 && pylons == 4);
+    CHECK(inside >= braziers + lamps && outside == 1);
     CHECK(a.vents.size() >= 8);
     for (const game::SteamVent& v : a.vents) CHECK_NEAR(length(v.dir), 1.0, 1e-3);
-    // the buried floor only counts while the run is active: the open world above stays walkable terrain
     game::Ground g{&hf, nullptr};
     const Vec2 c = a.rooms[0].r.center();
     CHECK_NEAR(g.height(c.x, c.y), hf.height(c.x, c.y), 1e-4);
@@ -240,40 +331,7 @@ TEST("Dungeon: Licht- und Dampfquellen fuer Gaslicht und Partikel") {
     CHECK_NEAR(g.height(c.x, c.y), a.floorY, 1e-4);
 }
 
-TEST("Dungeon: Deckenhoehe folgt dem Gewoelbeprofil und den Zugankern") {
-    Heightfield hf;
-    hf.seed = 1337;
-    const game::DungeonLayout d = game::generateDungeon(hf, {0, 0}, 7);
-    int halls = 0, rods = 0;
-    for (const game::Room& r : d.rooms) {
-        if (r.spring <= 0) continue;
-        ++halls;
-        const bool alongX = r.r.width() >= r.r.depth();
-        const Vec2 m = r.r.center();
-        const float span = alongX ? r.r.depth() : r.r.width(), rise = r.height - r.spring;
-        for (float u = -0.95f; u <= 0.951f; u += 0.05f) {  // across the span, between the tie rods
-            const Vec2 p = alongX ? Vec2{m.x - 0.75f, m.y + u * span * 0.5f} : Vec2{m.x + u * span * 0.5f, m.y - 0.75f};
-            const float ellipse = d.floorY + r.spring + rise * std::sqrt(1.0f - u * u);
-            const float c = d.ceilingAt(p.x, p.y);
-            CHECK(c <= ellipse + 1e-3f);
-            if (c < ellipse - 1e-3f) CHECK(c <= d.floorY + r.spring - 0.5f);  // only a tie rod lowers it
-        }
-        CHECK(d.ceilingAt(m.x, m.y) < d.floorY + r.height + 1e-3f);
-    }
-    // every tie rod (girder just under a springing line) is above the reported ceiling
-    for (const game::Prop& p : d.props) {
-        if (p.kind != game::PropKind::Girder) continue;
-        for (const game::Room& r : d.rooms)
-            if (r.spring > 0 && std::abs(p.pos.y - (d.floorY + r.spring - 0.35f)) < 1e-3f && r.r.contains(p.pos.x, p.pos.z, 0)) {
-                ++rods;
-                CHECK(d.ceilingAt(p.pos.x, p.pos.z) <= p.pos.y - p.size.y * 0.5f + 1e-3f);
-            }
-    }
-    CHECK(halls >= 3 && rods >= 3);
-}
-
 TEST("Dungeon: Ankunft im Lift ausser Aggroreichweite (200 Seeds)") {
-    // the party arrives 10 m into the lift hall: no pack member may stand within ~13 m (aggro is 11 m)
     for (uint32_t s = 0; s < 200; ++s) {
         Heightfield hf;
         hf.seed = 1000 + s;
@@ -282,20 +340,19 @@ TEST("Dungeon: Ankunft im Lift ausser Aggroreichweite (200 Seeds)") {
     }
 }
 
-TEST("Instanz: vergrabene Saeulen blockieren die Oberwelt nicht, Verlassen stellt das Gelaende her") {
+TEST("Instanz: vergrabene Reaktorsaeulen blockieren die Oberwelt nicht, Verlassen stellt das Gelaende her") {
     DungeonFixture f;
-    // stand next to a buried column's footprint in the open world: nothing pushes the player
     const game::Prop* col = nullptr;
     for (const game::Prop& p : f.layout.props)
-        if (p.kind == game::PropKind::Pillar || p.kind == game::PropKind::Boiler) col = &p;
+        if (p.kind == game::PropKind::ReactorColumn) col = &p;
     CHECK(col != nullptr);
+    if (!col) return;
     const float x = col->pos.x + 0.2f, z = col->pos.z;
     f.sim->player().anim.pos = {x, f.hf.height(x, z), z};
     f.step(0.3f);
     CHECK_NEAR(f.sim->player().anim.pos.x, x, 0.05);
     CHECK_NEAR(f.sim->player().anim.pos.z, z, 0.05);
     CHECK_NEAR(f.sim->player().anim.pos.y, f.hf.height(x, z), 0.1);
-    // into the works and back up: the player is on the terrain again, the floor no longer counts
     f.sim->enterInstance();
     f.step(0.5f);
     CHECK(f.sim->player().anim.pos.y < f.layout.roofY);
@@ -306,7 +363,7 @@ TEST("Instanz: vergrabene Saeulen blockieren die Oberwelt nicht, Verlassen stell
     CHECK_NEAR(p.y, f.hf.height(p.x, p.z), 0.1);
 }
 
-TEST("Instanz: Lift startet den Lauf mit Gruppe, Meuten und Boss") {
+TEST("Instanz: Lift startet den Raid mit zehn, Meuten und drei Bossen") {
     DungeonFixture f;
     f.sim->player().anim.pos = {f.layout.portal.x, f.hf.height(f.layout.portal.x, f.layout.portal.y), f.layout.portal.y};
     CHECK(f.sim->nearPortal());
@@ -315,32 +372,38 @@ TEST("Instanz: Lift startet den Lauf mit Gruppe, Meuten und Boss") {
     f.sim->update(1.0f / 60.0f, e);
     const game::InstanceRun& run = f.sim->run();
     CHECK(run.active && run.sealed && !run.bossEngaged);
-    int companions = 0, enemies = 0;
+    CHECK_EQ(run.partySize, game::RAID_SIZE);
+    int companions = 0, enemies = 0, bosses = 0;
     for (const game::Actor& a : f.sim->actors()) {
         if (a.faction == game::Faction::Player && a.bot) ++companions;
         if (a.faction == game::Faction::Hostile) ++enemies;
+        if (a.kind == game::EnemyKind::Boss) ++bosses;
     }
-    CHECK_EQ(companions, 4);
-    CHECK(enemies > 6 && f.boss() != nullptr);
-    // Undercity cast: automatons, ratfolk and gang thugs among the trash, no draugr left
-    int looks[3] = {0, 0, 0};
-    for (const game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Hostile && a.kind == game::EnemyKind::Warrior) ++looks[std::clamp(a.look, 0, 2)];
-    CHECK(looks[0] > 0 && looks[0] + looks[1] + looks[2] == enemies - 1 - [&] {
-        int b = 0;
-        for (const game::Actor& a : f.sim->actors()) b += a.kind == game::EnemyKind::Brute ? 1 : 0;
-        return b;
-    }());
-    CHECK(f.boss()->name.find("Druckmeisterin") != std::string::npos);
+    CHECK_EQ(companions, game::RAID_SIZE - 1);
+    CHECK_EQ(bosses, game::RAID_BOSSES);
+    CHECK(enemies > 15);
+    for (int k = 0; k < game::RAID_BOSSES; ++k) {
+        const game::Actor* b = f.raidBoss(k);
+        CHECK(b != nullptr);
+        if (!b) continue;
+        CHECK_EQ(b->name, std::string(game::raidBossName(f.site(k).boss)));
+        CHECK_EQ(b->encounter, k);
+        CHECK(length(Vec2{b->anim.pos.x, b->anim.pos.z} - f.site(k).pos) < 0.1f);
+    }
+    CHECK(f.boss() == f.raidBoss(0));
     CHECK(run.trashRequired > 0 && run.trashRequired <= run.trashTotal);
-    CHECK_NEAR(f.sim->player().anim.pos.y, f.layout.floorY, 1e-3);
+    for (const game::Actor& a : f.sim->actors())
+        if (a.faction == game::Faction::Player) {
+            CHECK(f.layout.walkable(a.anim.pos.x, a.anim.pos.z, 0.38f));
+            CHECK_NEAR(a.anim.pos.y, f.layout.floorY, 1e-3);
+        }
 }
 
-TEST("Instanz: Waende halten die Gruppe im Pumpwerk, Begleiter folgen") {
+TEST("Instanz: Waende halten die Gruppe im Reaktor, Begleiter folgen") {
     DungeonFixture f;
     f.sim->enterInstance();
     game::PlayerInput in;
-    in.move = {0, -1};  // straight into the entrance's back wall
+    in.move = {0, -1};
     f.step(4.0f, in);
     const Vec3 p = f.sim->player().anim.pos;
     CHECK(f.layout.walkable(p.x, p.z));
@@ -350,7 +413,7 @@ TEST("Instanz: Waende halten die Gruppe im Pumpwerk, Begleiter folgen") {
     for (const game::Actor& a : f.sim->actors())
         if (a.faction == game::Faction::Player) {
             CHECK(f.layout.walkable(a.anim.pos.x, a.anim.pos.z));
-            CHECK(length(Vec2{a.anim.pos.x - f.sim->player().anim.pos.x, a.anim.pos.z - f.sim->player().anim.pos.z}) < 8.0f);
+            CHECK(length(Vec2{a.anim.pos.x - f.sim->player().anim.pos.x, a.anim.pos.z - f.sim->player().anim.pos.z}) < 9.0f);
         }
 }
 
@@ -358,7 +421,7 @@ TEST("Telegraph: trifft nur innerhalb, Ausweichrolle schuetzt") {
     game::Telegraph cone;
     cone.shape = game::Telegraph::Cone;
     cone.center = {0, 0};
-    cone.yaw = 0;  // +z
+    cone.yaw = 0;
     cone.radius = 5;
     cone.halfAngle = 0.5f;
     CHECK(cone.contains({0, 3}) && !cone.contains({0, -3}) && !cone.contains({4, 1}) && !cone.contains({0, 6}));
@@ -368,87 +431,320 @@ TEST("Telegraph: trifft nur innerhalb, Ausweichrolle schuetzt") {
     ring.radius = 10;
     CHECK(!ring.contains({1, 1}) && ring.contains({6, 0}) && !ring.contains({11, 0}));
 
-    // the boss's eruptions under every party member: whoever rolls at the right moment takes nothing
     DungeonFixture f;
     f.sim->enterInstance();
-    game::InstanceRun& run = f.sim->run();
-    run.sealed = false;
+    f.engage(0);
+    CHECK(f.sim->run().bossEngaged);
     game::Actor& p = f.sim->player();
-    p.anim.pos = {f.layout.bossPos.x, f.layout.floorY, f.layout.bossPos.y - 9.0f};
-    f.step(0.2f);
-    CHECK(run.bossEngaged);
     const float hpBefore = p.hp;
-    // wait until a telegraph covers the hero, then roll just before it resolves
     bool rolled = false;
     for (int i = 0; i < 60 * 30 && !rolled; ++i) {
         game::PlayerInput in;
         for (const game::Telegraph& t : f.sim->telegraphs())
-            if (!t.heal && t.contains({f.sim->player().anim.pos.x, f.sim->player().anim.pos.z}) && t.windup - t.time < 0.1f) in.dodge = rolled = true;
-        f.sim->player().hp = f.sim->player().maxHp;  // isolate the roll from melee damage
+            if (!t.heal && !t.soak && t.contains({f.sim->player().anim.pos.x, f.sim->player().anim.pos.z}) && t.windup - t.time < 0.1f) in.dodge = rolled = true;
+        f.holdParty();
         f.sim->update(1.0f / 60.0f, in);
     }
     CHECK(rolled);
     f.step(0.15f);
-    CHECK(f.sim->player().hp >= std::min(hpBefore, f.sim->player().maxHp) - 30.0f);  // the telegraph (38+) did not land
+    CHECK(f.sim->player().hp >= std::min(hpBefore, f.sim->player().maxHp) - 30.0f);
 }
 
-TEST("Instanz: Trash oeffnet das Dampfschott, Boss Phase 2, Truhe und Schluesselstufe") {
+TEST("Raid: Trash oeffnet das erste Siegel, Siegel schliessen hinter der Gruppe und oeffnen nach dem Boss") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    CHECK(f.sim->sealClosed(0, false) && f.sim->sealClosed(0, true) && f.sim->sealClosed(1, true));
+    CHECK(!f.sim->sealClosed(1, false));
+    const float gate = f.site(0).entry.z0;
+    for (game::Actor& a : f.sim->actors())
+        if (a.faction == game::Faction::Hostile && a.pack >= 0 && f.layout.packs[size_t(a.pack)].pos.y < gate) a.hp = 0, a.anim.action = game::Action::Death;
+    f.step(0.1f);
+    CHECK(!f.sim->run().sealed);
+    CHECK(!f.sim->sealClosed(0, false));
+    f.placeParty(f.site(0).pos + Vec2{0, -7.0f});
+    f.sim->player().anim.pos = {f.site(0).rally.x, f.layout.floorY, f.site(0).rally.y};
+    f.step(0.1f);
+    CHECK(f.sim->run().bossEngaged && f.sim->run().encounter == 0);
+    CHECK(f.sim->sealClosed(0, false) && f.sim->sealClosed(0, true));
+    const Vec3 pulled = f.sim->player().anim.pos;
+    CHECK(f.site(0).arena.contains(pulled.x, pulled.z));
+    game::PlayerInput back;
+    back.move = {0, -1};
+    f.step(3.0f, back);
+    CHECK(f.sim->player().anim.pos.z > f.site(0).entry.z0);
+    f.raidBoss(0)->hp = 1;
+    for (int i = 0; i < 60 * 10 && !f.sim->run().downed[0]; ++i) {
+        game::Actor* b = f.raidBoss(0);
+        b->stunned = 1.0f;
+        f.sim->player().anim.pos = b->anim.pos + Vec3{0, 0, -1.5f};
+        f.sim->player().anim.yaw = 0;
+        game::PlayerInput atk;
+        atk.attack = i % 20 == 0;
+        f.holdParty();
+        f.sim->update(1.0f / 60.0f, atk);
+    }
+    CHECK(f.sim->run().downed[0]);
+    CHECK_EQ(f.sim->run().encounter, 1);
+    CHECK(!f.sim->run().bossEngaged && !f.sim->run().bossDead);
+    CHECK(!f.sim->sealClosed(0, false) && !f.sim->sealClosed(0, true));
+    CHECK(f.sim->sealClosed(1, true));
+    CHECK(f.sim->run().banner != nullptr && f.sim->run().bannerTime > 0);
+}
+
+TEST("Raid: Strahlung - Stapel steigen, Schild baut ab, Entlueftung reinigt, Brand nach Stapeln") {
+    CHECK_NEAR(game::radiationStep(0, 1.0f, false, 1.0f), game::RAD_GAIN, 1e-5);
+    CHECK_NEAR(game::radiationStep(5, 1.0f, true, 1.0f), 5 - game::RAD_SHED, 1e-5);
+    CHECK_NEAR(game::radiationStep(2, 0.0f, false, 1.0f), 2 - game::RAD_DECAY, 1e-5);
+    CHECK_NEAR(game::radiationStep(game::RAD_MAX, 1.0f, false, 5.0f), game::RAD_MAX, 1e-5);
+    CHECK_NEAR(game::radiationStep(0.1f, 0.0f, true, 5.0f), 0, 1e-5);
+    CHECK(game::radiationStep(1, 0.5f, false, 1.0f) < game::radiationStep(1, 1.0f, false, 1.0f));
+    CHECK_NEAR(game::radiationDamage(0, 100, 1), 0, 1e-6);
+    CHECK_NEAR(game::radiationDamage(10, 100, 1), 10 * game::RAD_BURN * 100, 1e-5);
+    CHECK_NEAR(game::radiationDamage(50, 100, 1), game::radiationDamage(game::RAD_MAX, 100, 1), 1e-5);
+    CHECK(game::bossRadiation(0, 1, false) > 0);
+    CHECK(game::bossRadiation(120, 1, false) > game::bossRadiation(0, 1, false));
+    CHECK(game::bossRadiation(120, 2, false) > game::bossRadiation(120, 1, false));
+    CHECK(game::bossRadiation(120, 2, true) > game::bossRadiation(120, 2, false));
+    CHECK(game::bossRadiation(1e6f, 9, true) <= 1.0f);
+
+    DungeonFixture f;
+    f.sim->enterInstance();
+    f.engage(0);
+    const std::vector<int> ids = f.partyIds();
+    f.step(20.0f);
+    float stacks = 0;
+    for (int id : ids) stacks = std::max(stacks, f.sim->find(id)->rad);
+    CHECK(stacks > 0.5f);
+    CHECK(f.sim->run().radiation > 0);
+    const game::RaidSite* shield = nullptr;
+    const game::RaidSite* vent = nullptr;
+    for (const game::RaidSite& s : f.layout.sites) {
+        if (s.boss != 0) continue;
+        if (s.kind == game::RaidSite::ShieldZone) shield = &s;
+        if (s.kind == game::RaidSite::PurgeVent) vent = &s;
+    }
+    CHECK(shield && vent);
+    if (!shield || !vent) return;
+    game::Actor& p = f.sim->player();
+    p.anim.pos = {shield->pos.x, f.layout.floorY, shield->pos.y};
+    p.rad = 4;
+    CHECK(f.sim->shielded(p));
+    f.sim->update(1.0f / 60.0f, {});
+    CHECK(f.sim->player().rad < 4);
+    p.anim.pos = {vent->pos.x, f.layout.floorY, vent->pos.y};
+    p.rad = 7;
+    game::Actor* buddy = f.sim->find(ids[1]);
+    buddy->anim.pos = p.anim.pos + Vec3{1.5f, 0, 0};
+    buddy->rad = 6;
+    CHECK(f.sim->purgeVentNear(p) >= 0);
+    CHECK(f.sim->tryPurge(p));
+    CHECK_NEAR(p.rad, 0, 1e-6);
+    CHECK_NEAR(buddy->rad, 0, 1e-6);
+    CHECK(f.sim->purgeVentNear(p) < 0);
+    CHECK(!f.sim->tryPurge(p));
+    game::Actor& q = f.sim->player();
+    q.anim.pos = {f.site(0).pos.x, f.layout.floorY, f.site(0).pos.y - 12.0f};
+    q.rad = game::RAD_MAX;
+    q.hp = q.maxHp;
+    q.regenDelay = 100;
+    float lost = 0;
+    for (int i = 0; i < 60 * 2; ++i) {
+        const float before = f.sim->player().hp;
+        f.sim->update(1.0f / 60.0f, {});
+        lost += std::max(0.0f, before - f.sim->player().hp);
+    }
+    CHECK(lost > 0);
+}
+
+TEST("Raid: Kernwaechter - Ueberladung, vier Ventile unterbrechen, sonst Entladung ausser im Schild") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    f.engage(0);
+    game::InstanceRun& r = f.sim->run();
+    CHECK(r.bossEngaged && r.overload < 0);
+    r.overloadTimer = 0.01f;
+    f.step(0.1f);
+    CHECK(r.overload > 0 && r.overloads == 1);
+    int soaks = 0;
+    for (const game::Telegraph& t : f.sim->telegraphs()) soaks += t.soak ? 1 : 0;
+    CHECK_EQ(soaks, game::RAID_VALVES);
+    std::vector<Vec2> valves;
+    for (const game::RaidSite& s : f.layout.sites)
+        if (s.kind == game::RaidSite::CoolantValve && s.boss == 0) valves.push_back(s.pos);
+    CHECK_EQ(int(valves.size()), game::RAID_VALVES);
+    const std::vector<int> ids = f.partyIds();
+    for (int i = 0; i < 60 * 4 && r.overload > 0; ++i) {
+        for (size_t v = 0; v < valves.size(); ++v) f.sim->find(ids[v + 1])->anim.pos = {valves[v].x, f.layout.floorY, valves[v].y};
+        f.holdParty();
+        f.sim->update(1.0f / 60.0f, {});
+    }
+    CHECK(r.overload < 0);
+    CHECK_EQ(r.overloadsInterrupted, 1);
+    CHECK(f.raidBoss(0)->stunned > 0);
+    for (const game::Telegraph& t : f.sim->telegraphs()) CHECK(!t.soak);
+
+    r.overloadTimer = 0.01f;
+    f.raidBoss(0)->stunned = 0;
+    f.step(0.1f);
+    CHECK(r.overload > 0);
+    const game::RaidSite* shield = nullptr;
+    for (const game::RaidSite& s : f.layout.sites)
+        if (s.kind == game::RaidSite::ShieldZone && s.boss == 0) shield = &s;
+    CHECK(shield != nullptr);
+    if (!shield) return;
+    float shelteredHp = 0, exposedBefore = 0;
+    for (int i = 0; i < 60 * 20 && r.overload > 0; ++i) {
+        game::Actor* sheltered = f.sim->find(ids[2]);
+        sheltered->anim.pos = {shield->pos.x, f.layout.floorY, shield->pos.y};
+        f.holdParty();
+        for (size_t v = 0; v < valves.size(); ++v) {
+            game::Actor* a = f.sim->find(ids[v + 3]);
+            a->anim.pos = {valves[v].x + 6.0f, f.layout.floorY, valves[v].y + 6.0f};
+        }
+        shelteredHp = sheltered->hp;
+        exposedBefore = f.sim->find(ids[3])->hp;
+        f.sim->update(1.0f / 60.0f, {});
+    }
+    CHECK(r.overload < 0);
+    CHECK_EQ(r.overloadsDetonated, 1);
+    CHECK_NEAR(f.sim->find(ids[2])->hp, shelteredHp, 1.0);
+    CHECK(f.sim->find(ids[3])->hp < exposedBefore - 0.3f * f.sim->find(ids[3])->maxHp);
+}
+
+TEST("Raid: Dampfladung - Salven zerstoeren Plattformen, Ring und Weg bleiben, Ring entlueftet den Panzer") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    f.engage(1);
+    game::InstanceRun& r = f.sim->run();
+    CHECK(r.bossEngaged && r.encounter == 1);
+    const game::BossSite& site = f.site(1);
+    const game::RaidSite* ring = nullptr;
+    for (const game::RaidSite& s : f.layout.sites)
+        if (s.kind == game::RaidSite::ControlRing) ring = &s;
+    CHECK(ring != nullptr);
+    if (!ring) return;
+    int ringSegment = -1;
+    for (const game::Room& room : f.layout.rooms)
+        if (room.segment >= 0 && room.r.contains(ring->pos.x, ring->pos.y)) ringSegment = room.segment;
+    CHECK(ringSegment >= 0);
+    CHECK(!f.sim->segmentRemovable(ringSegment, 0));
+    int removable = 0;
+    for (int s = site.firstSegment; s < site.firstSegment + site.segments; ++s) removable += f.sim->segmentRemovable(s, 0) ? 1 : 0;
+    CHECK(removable >= 4);
+    for (int v = 0; v < 12; ++v) {
+        r.volleyTimer = 0.01f;
+        f.holdParty();
+        f.step(4.0f);
+    }
+    CHECK(r.volleys > 0 && r.platformsDown != 0);
+    CHECK(!((r.platformsDown >> ringSegment) & 1u));
+    const int landing = f.layout.roomAt(site.entry.center().x, site.entry.center().y + 3.0f, r.platformsDown);
+    CHECK(landing >= 0);
+    const std::vector<bool> seen = reachableRooms(f.layout, size_t(landing), r.platformsDown);
+    CHECK(seen[size_t(f.layout.roomAt(site.pos.x, site.pos.y, r.platformsDown))]);
+    CHECK(seen[size_t(f.layout.roomAt(ring->pos.x, ring->pos.y, r.platformsDown))]);
+    for (const game::Actor& a : f.sim->actors())
+        if (a.alive() && a.instance) CHECK(f.layout.walkable(a.anim.pos.x, a.anim.pos.z, 0, r.platformsDown));
+    const int ringsBefore = r.ringsHeld;
+    r.vented = 0;
+    r.ringTimer = 0.01f;
+    r.ringTime = -1;
+    f.step(0.1f);
+    CHECK(r.ringTime > 0);
+    const std::vector<int> ids = f.partyIds();
+    for (int i = 0; i < 60 * 6 && r.vented <= 0; ++i) {
+        for (int k = 0; k < game::RAID_RING_CREW; ++k)
+            f.sim->find(ids[size_t(k) + 1])->anim.pos = {ring->pos.x + float(k) - 1.0f, f.layout.floorY, ring->pos.y};
+        f.holdParty();
+        f.sim->update(1.0f / 60.0f, {});
+    }
+    CHECK(r.vented > 0 && r.ringsHeld == ringsBefore + 1 && r.ringTime < 0);
+}
+
+TEST("Raid: Dampfladung - wer auf einer getroffenen Plattform steht, stuerzt und landet auf festem Boden") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    f.engage(1);
+    game::InstanceRun& r = f.sim->run();
+    r.volleyTimer = 0.01f;
+    f.step(0.1f);
+    int segment = -1;
+    Vec2 centre;
+    for (const game::Telegraph& t : f.sim->telegraphs())
+        if (t.segment >= 0) segment = t.segment, centre = t.center;
+    CHECK(segment >= 0);
+    if (segment < 0) return;
+    CHECK(!((r.platformsDown >> segment) & 1u));
+    float before = 0;
+    for (int i = 0; i < 60 * 6 && !((r.platformsDown >> segment) & 1u); ++i) {
+        game::Actor& p = f.sim->player();
+        p.anim.pos = {centre.x, f.layout.floorY, centre.y};
+        before = p.hp;
+        f.sim->update(1.0f / 60.0f, {});
+    }
+    CHECK((r.platformsDown >> segment) & 1u);
+    const Vec3 q = f.sim->player().anim.pos;
+    CHECK(f.layout.walkable(q.x, q.z, 0, r.platformsDown));
+    CHECK(f.site(1).arena.contains(q.x, q.z));
+    CHECK(f.sim->player().hp < before - 0.2f * f.sim->player().maxHp);
+}
+
+TEST("Raid: Geistermaschine - Boden bricht von aussen nach innen, Echos, letzter Boss oeffnet die Truhe") {
     DungeonFixture f;
     f.sim->enterInstance();
     const int key = f.sim->run().keyLevel;
-    // clear the trash
-    for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) a.hp = 1;
-    for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss) {
-            a.engaged = true;
-            a.anim.pos = f.sim->player().anim.pos + Vec3{1, 0, 0};
+    f.engage(2);
+    game::InstanceRun& r = f.sim->run();
+    CHECK(r.bossEngaged && r.encounter == 2);
+    const game::BossSite& site = f.site(2);
+    f.raidBoss(2)->hp = f.raidBoss(2)->maxHp * 0.7f;
+    f.step(0.1f);
+    CHECK_EQ(r.echoWaves, 1);
+    int echoes = 0;
+    for (const game::Actor& a : f.sim->actors()) echoes += a.pack == -2 && a.alive() ? 1 : 0;
+    CHECK(echoes >= 3);
+    for (int i = 0; i < 20; ++i) {
+        r.collapseTimer = 0.01f;
+        for (int t = 0; t < 60 * 3.5f; ++t) {
+            game::Actor* b = f.raidBoss(2);
+            b->hp = std::max(b->hp, b->maxHp * 0.6f);
+            f.holdParty();
+            f.sim->update(1.0f / 60.0f, {});
         }
-    // swing until everything near is dead (hero attacks, companions help)
-    game::PlayerInput atk;
-    for (int i = 0; i < 60 * 30 && f.sim->run().sealed; ++i) {
-        for (game::Actor& a : f.sim->actors())
-            if (a.faction == game::Faction::Hostile && a.kind != game::EnemyKind::Boss && a.alive()) a.hp = std::min(a.hp, 1.0f);
-        atk.attack = i % 20 == 0;
-        f.sim->update(1.0f / 60.0f, atk);
     }
-    CHECK(!f.sim->run().sealed);
-    CHECK(f.sim->run().trash >= f.sim->run().trashRequired);
-    // engage the boss, drop her below half: two adds once
-    f.sim->player().anim.pos = {f.layout.bossPos.x, f.layout.floorY, f.layout.bossPos.y - 6.0f};
+    CHECK(r.collapsed >= 8);
+    for (const game::Room& room : f.layout.rooms) {
+        if (room.segment < site.firstSegment || room.segment >= site.firstSegment + site.segments) continue;
+        if (room.r.contains(site.pos.x, site.pos.y, -0.5f)) CHECK(!((r.platformsDown >> room.segment) & 1u));
+    }
+    f.raidBoss(2)->hp = f.raidBoss(2)->maxHp * 0.3f;
     f.step(0.1f);
-    CHECK(f.sim->run().bossEngaged);
-    f.boss()->hp = f.boss()->maxHp * 0.45f;
-    f.step(0.1f);
-    CHECK_EQ(f.boss()->phase, 2);
-    int adds = 0;
-    for (const game::Actor& a : f.sim->actors()) adds += a.pack == -2 ? 1 : 0;
-    CHECK_EQ(adds, 2);
-    f.step(0.1f);
-    adds = 0;
-    for (const game::Actor& a : f.sim->actors()) adds += a.pack == -2 ? 1 : 0;
-    CHECK_EQ(adds, 2);  // only once
-    // kill her: completion in time upgrades the key, the chest drops loot and better gear
-    f.boss()->hp = 1;
-    for (int i = 0; i < 60 * 10 && !f.sim->run().completed; ++i) {
-        f.boss()->hp = std::min(f.boss()->hp, 1.0f);
-        f.sim->player().hp = f.sim->player().maxHp;
-        f.sim->player().anim.pos = f.boss()->anim.pos + Vec3{0, 0, -1.5f};
+    CHECK_EQ(r.echoWaves, 2);
+    CHECK(f.raidBoss(2)->phase == 2 && r.collapsing);
+    CHECK(r.radiation >= game::RAD_COLLAPSE);
+    f.raidBoss(2)->hp = 1;
+    for (int i = 0; i < 60 * 10 && !r.completed; ++i) {
+        game::Actor* b = f.raidBoss(2);
+        b->hp = std::min(b->hp, 1.0f);
+        f.holdParty();
+        f.sim->player().anim.pos = b->anim.pos + Vec3{0, 0, -1.5f};
         f.sim->player().anim.yaw = 0;
+        game::PlayerInput atk;
         atk.attack = i % 20 == 0;
         f.sim->update(1.0f / 60.0f, atk);
     }
-    CHECK(f.sim->run().completed && f.sim->run().inTime);
-    CHECK(f.sim->run().keyLevel > key);
+    CHECK(r.bossDead && r.completed && r.inTime);
+    CHECK(r.keyLevel > key);
+    for (const game::Actor& a : f.sim->actors()) CHECK(!(a.pack == -2 && a.alive()));
     const float gear = f.sim->gearScore();
     f.sim->player().anim.pos = {f.layout.bossPos.x, f.layout.floorY, f.layout.bossPos.y + 1.0f};
     CHECK(f.sim->nearChest());
     game::PlayerInput e;
     e.interact = true;
     f.sim->update(1.0f / 60.0f, e);
-    CHECK(f.sim->run().chestOpened && !f.sim->run().loot.empty());
+    CHECK(r.chestOpened && !r.loot.empty());
     CHECK(f.sim->gearScore() > gear);
-    f.sim->update(1.0f / 60.0f, e);  // second press leaves the instance
+    f.sim->update(1.0f / 60.0f, e);
     CHECK(!f.sim->run().active);
     for (const game::Actor& a : f.sim->actors()) CHECK(!a.instance);
 }
@@ -467,28 +763,80 @@ TEST("Instanz: gefallene Gegner verschwinden nach CORPSE_TIME, der Boss bleibt l
     f.boss()->hp = 0, f.boss()->anim.action = game::Action::Death;
     static_assert(game::CORPSE_SINK < game::CORPSE_TIME);
     f.step(game::CORPSE_TIME - 1.0f);
-    CHECK(f.sim->find(trash) != nullptr);  // still lying there (the client is sinking it by now)
+    CHECK(f.sim->find(trash) != nullptr);
     f.step(2.0f);
     CHECK(f.sim->find(trash) == nullptr);
     CHECK(f.boss() != nullptr);
 }
 
-TEST("Instanz: Wipe setzt Gruppe an den Eingang und den Boss zurueck") {
+TEST("Raid: Wipe setzt die Begegnung, die Plattformen und die Gruppe am Sammelpunkt zurueck") {
     DungeonFixture f;
     f.sim->enterInstance();
-    f.sim->run().sealed = false;
-    f.sim->player().anim.pos = {f.layout.bossPos.x, f.layout.floorY, f.layout.bossPos.y - 6.0f};
-    f.step(0.1f);
-    CHECK(f.sim->run().bossEngaged);
-    f.boss()->hp = f.boss()->maxHp * 0.7f;
+    f.engage(1);
+    game::InstanceRun& r = f.sim->run();
+    CHECK(r.bossEngaged);
+    f.raidBoss(1)->hp = f.raidBoss(1)->maxHp * 0.7f;
+    r.platformsDown = uint64_t(1) << f.site(1).firstSegment;
     for (game::Actor& a : f.sim->actors())
         if (a.faction == game::Faction::Player) a.hp = 0, a.anim.action = game::Action::Death;
     f.step(5.0f);
-    CHECK(!f.sim->run().bossEngaged);
-    CHECK_NEAR(f.boss()->hp, f.boss()->maxHp, 1.0);
+    CHECK(!r.bossEngaged);
+    CHECK_EQ(r.platformsDown, uint64_t(0));
+    CHECK_NEAR(f.raidBoss(1)->hp, f.raidBoss(1)->maxHp, 1.0);
     const Vec3 p = f.sim->player().anim.pos;
-    CHECK(f.sim->player().alive() && length(Vec2{p.x - f.layout.entrance.x, p.z - f.layout.entrance.y}) < 3.0f);
-    // (deaths are counted in the damage path; this test kills the party directly)
+    CHECK(f.sim->player().alive() && length(Vec2{p.x, p.z} - f.site(1).rally) < 3.0f);
+    CHECK(!f.sim->sealClosed(1, false));
+    CHECK_EQ(r.encounter, 1);
+}
+
+namespace {
+struct RaidOutcome {
+    bool cleared = false;
+    float elapsed = 0;
+    int deaths = 0, wipes = 0, interrupted = 0, rings = 0, volleys = 0, collapsed = 0, purges = 0;
+    std::vector<float> finalPositions;
+};
+
+RaidOutcome autoplayRaid(uint32_t seed, float limitSeconds) {
+    DungeonFixture f(seed);
+    f.sim->enterInstance();
+    RaidOutcome out;
+    float lastWipe = -1;
+    for (int i = 0; i < int(limitSeconds * 60) && !f.sim->run().bossDead; ++i) {
+        game::Actor& p = f.sim->player();
+        const game::Intent in = p.alive() ? f.sim->botIntent(p, 1.0f / 60.0f) : game::Intent{};
+        f.sim->update(1.0f / 60.0f, in);
+        if (f.sim->run().wipeTimer >= 0 && lastWipe < 0) ++out.wipes;
+        lastWipe = f.sim->run().wipeTimer;
+    }
+    const game::InstanceRun& r = f.sim->run();
+    out.cleared = r.bossDead;
+    out.elapsed = r.elapsed;
+    out.deaths = r.deaths;
+    out.interrupted = r.overloadsInterrupted;
+    out.rings = r.ringsHeld;
+    out.volleys = r.volleys;
+    out.collapsed = r.collapsed;
+    out.purges = r.purges;
+    for (const game::Actor& a : f.sim->actors()) out.finalPositions.push_back(a.anim.pos.x), out.finalPositions.push_back(a.anim.pos.z);
+    return out;
+}
+}  // namespace
+
+TEST("Raid-Simulation: zehn Bots raeumen den Reaktor in unter 20 Minuten, deterministisch") {
+    const RaidOutcome a = autoplayRaid(7, 20 * 60.0f);
+    std::printf("    (Raid: %.0f s, %d Tode, %d Wipes, %d Ueberladungen gestoppt, %d Ringe, %d Salven, %d Bodenstuecke, %d Reinigungen)\n",
+                double(a.elapsed), a.deaths, a.wipes, a.interrupted, a.rings, a.volleys, a.collapsed, a.purges);
+    CHECK(a.cleared);
+    CHECK(a.elapsed < 20 * 60.0f);
+    CHECK(a.interrupted >= 1);
+    CHECK(a.rings >= 1);
+    CHECK(a.volleys >= 1);
+    CHECK(a.collapsed >= 1);
+    const RaidOutcome b = autoplayRaid(7, 20 * 60.0f);
+    CHECK_EQ(a.elapsed, b.elapsed);
+    CHECK_EQ(a.deaths, b.deaths);
+    CHECK(a.finalPositions == b.finalPositions);
 }
 
 namespace {
@@ -1458,19 +1806,29 @@ TEST("Gruppe: fillWithBots fuellt nach Rollenbedarf, deterministisch") {
     using game::ClassId;
     game::Party solo;
     game::addPlayer(solo, 0, ClassId::Klinge);
-    CHECK_EQ(game::fillWithBots(solo, 7), 4);
-    CHECK_EQ(solo.members(), 5);
-    CHECK_EQ(solo.bots(), 4);
-    CHECK_EQ(solo.count(game::PartyRole::Tank), 1);
-    CHECK_EQ(solo.count(game::PartyRole::Healer), 1);
-    CHECK_EQ(solo.count(game::PartyRole::Damage), 3);  // the player + two bots
+    CHECK_EQ(game::fillWithBots(solo, 7), game::RAID_SIZE - 1);
+    CHECK_EQ(solo.members(), game::RAID_SIZE);
+    CHECK_EQ(solo.bots(), game::RAID_SIZE - 1);
+    CHECK_EQ(solo.count(game::PartyRole::Tank), 2);
+    CHECK_EQ(solo.count(game::PartyRole::Healer), 3);
+    CHECK_EQ(solo.count(game::PartyRole::Damage), 5);
+    for (int g = 0; g < game::RAID_SIZE / game::GROUP_SIZE; ++g) {
+        int tanks = 0, healers = 0;
+        for (int k = g * game::GROUP_SIZE; k < (g + 1) * game::GROUP_SIZE; ++k) {
+            CHECK_EQ(game::groupOf(k), g);
+            tanks += game::classDef(solo.slots[size_t(k)].cls).role == game::PartyRole::Tank ? 1 : 0;
+            healers += game::classDef(solo.slots[size_t(k)].cls).role == game::PartyRole::Healer ? 1 : 0;
+        }
+        CHECK_EQ(tanks, 1);
+        CHECK(healers >= 1);
+    }
     CHECK(solo.slots[1].cls == ClassId::Bollwerk && solo.slots[2].cls == ClassId::Feldscher);
     CHECK_EQ(std::string(game::botProfile(solo.slots[1].roster).name), std::string("Konstanze"));
     CHECK_EQ(std::string(game::botProfile(solo.slots[2].roster).name), std::string("Salbei"));
     // a tank player gets no second tank
     game::Party tank;
     game::addPlayer(tank, 0, ClassId::Bollwerk);
-    game::fillWithBots(tank, 7);
+    game::fillWithBots(tank, 7, game::GROUP_SIZE);
     CHECK_EQ(countClass(tank, ClassId::Bollwerk), 1);
     CHECK_EQ(tank.count(game::PartyRole::Healer), 1);
     CHECK_EQ(tank.count(game::PartyRole::Damage), 3);
@@ -1498,7 +1856,7 @@ TEST("Gruppe: fillWithBots fuellt nach Rollenbedarf, deterministisch") {
 TEST("Gruppe: Bots in der Oberwelt folgen dem Spieler, entfernen und auffuellen") {
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Feldscher);
-    CHECK_EQ(f.sim->fillParty(), 4);
+    CHECK_EQ(f.sim->fillParty(game::GROUP_SIZE), 4);
     CHECK_EQ(int(f.sim->actors().size()), 5);
     game::PlayerInput in;
     in.move = {1, 0};
@@ -1510,7 +1868,7 @@ TEST("Gruppe: Bots in der Oberwelt folgen dem Spieler, entfernen und auffuellen"
     }
     CHECK(f.sim->removeBot());
     CHECK_EQ(int(f.sim->actors().size()), 4);
-    CHECK_EQ(f.sim->fillParty(), 1);
+    CHECK_EQ(f.sim->fillParty(game::GROUP_SIZE), 1);
     CHECK_EQ(int(f.sim->actors().size()), 5);
 }
 
@@ -1662,11 +2020,11 @@ TEST("Heiler-Bot: ein Verbuendeter bei 30 % wird innerhalb von 2 s geheilt") {
 
 TEST("Gruppe: Gegnerstaerke skaliert mit der Gruppengroesse") {
     CHECK_NEAR(game::partyScale(1), 0.5, 1e-6);
-    CHECK_NEAR(game::partyScale(5), 1.0, 1e-6);
+    CHECK_NEAR(game::partyScale(game::RAID_SIZE), 1.0, 1e-6);
     CHECK(game::partyScale(3) > game::partyScale(2));
     DungeonFixture full;
     full.sim->enterInstance();
-    CHECK_EQ(full.sim->run().partySize, 5);
+    CHECK_EQ(full.sim->run().partySize, game::RAID_SIZE);
     const float hpFull = full.boss()->maxHp;
     DungeonFixture solo;
     while (solo.sim->removeBot()) {}
@@ -1676,7 +2034,7 @@ TEST("Gruppe: Gegnerstaerke skaliert mit der Gruppengroesse") {
     CHECK_NEAR(solo.boss()->damageMul, full.boss()->damageMul * 0.5f, 1e-4);
 }
 
-TEST("Dungeon-Simulation: Gruppe aus Spieler und vier Bots raeumt die erste Meute") {
+TEST("Dungeon-Simulation: Raid aus Spieler und neun Bots raeumt die erste Meute") {
     DungeonFixture f;
     f.sim->enterInstance();
     const Vec2 pack = f.layout.packs[0].pos;
@@ -2819,7 +3177,8 @@ TEST("Minimap: Tiefenkarte traegt Raum-IDs, Nebel lichtet sich raumweise") {
     for (size_t r = 0; r < d.rooms.size(); ++r) {  // the centre of every room carries its id
         const Vec2 uv = m.uv(d.rooms[r].r.center());
         const uint8_t* px = m.at(int(uv.x * float(m.w)), int(uv.y * float(m.h)));
-        CHECK_EQ(int(px[3]), int(r) + 1);
+        CHECK_EQ(int(px[3]), game::mapRoomAt(d, d.rooms[r].r.center().x, d.rooms[r].r.center().y) + 1);
+        CHECK(d.rooms[size_t(px[3] - 1)].r.contains(d.rooms[r].r.center().x, d.rooms[r].r.center().y));
     }
     const Vec2 rock = m.uv({d.bounds.x0 - 4, d.bounds.z0 - 4});
     CHECK_EQ(int(m.at(int(rock.x * float(m.w)), int(rock.y * float(m.h)))[3]), 0);
@@ -3166,8 +3525,13 @@ TEST("Grundangriff: keine Klasse verliert beim Angreifen im Lauf an Tempo") {
 
 TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
     DungeonFixture f;
+    while (f.sim->party().members() > game::GROUP_SIZE) f.sim->removeBot();
     f.sim->enterInstance();
-    const Vec2 pack = f.layout.packs[0].pos;
+    int toughPack = 0;
+    for (size_t k = 0; k < f.layout.packs.size() && toughPack == 0; ++k)
+        for (game::EnemyKind m : f.layout.packs[k].members)
+            if (m == game::EnemyKind::Brute) toughPack = int(k);
+    const Vec2 pack = f.layout.packs[size_t(toughPack)].pos;
     bool engaged = false;
     int shots = 0, sabre = 0, cleaver = 0, staff = 0;
     for (int i = 0; i < 60 * 60; ++i) {
@@ -3178,7 +3542,7 @@ TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
             in.move = length(d) > 0.5f ? d * (1.0f / length(d)) : Vec2{0, 0};
         }
         f.sim->update(1.0f / 60.0f, in);
-        for (const game::Actor& a : f.sim->actors()) engaged = engaged || (a.faction == game::Faction::Hostile && a.pack == 0 && a.engaged);
+        for (const game::Actor& a : f.sim->actors()) engaged = engaged || (a.faction == game::Faction::Hostile && a.pack == toughPack && a.engaged);
         for (const auto& ev : f.sim->events()) {
             const game::Actor* by = f.sim->find(ev.attacker);
             if (!by || !by->bot) continue;

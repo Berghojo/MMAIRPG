@@ -69,6 +69,8 @@ void Game::buildDungeonView() {
         out.push_back(d);
     };
     const Vec3 phosphor = srgb(0.62f, 1.0f, 0.42f), fire = srgb(1.0f, 0.42f, 0.1f), flame = srgb(1.0f, 0.62f, 0.25f), lamp = srgb(1.0f, 0.8f, 0.5f);
+    const Vec3 reactorGlow = srgb(0.45f, 1.0f, 0.3f), shieldGlow = srgb(0.55f, 0.8f, 1.0f), controlGlow = srgb(0.7f, 0.35f, 1.0f),
+               arcGlow = srgb(0.8f, 0.9f, 1.0f);
     auto cage = [&](Vec3 p, Vec3 size, float yaw, int metal, bool inside) {
         const Vec3 f = facing(yaw), side{f.z, 0, -f.x};
         merged[size_t(metal)].append(box, boxXf(p, {size.x, 0.12f, size.z}, yaw));                             // floor plate
@@ -182,7 +184,65 @@ void Game::buildDungeonView() {
                 break;
             }
             case PropKind::Seal:
-            case PropKind::FloorSeal: dungeonLive_.push_back(i); break;
+            case PropKind::FloorSeal:
+            case PropKind::PlatformTile: dungeonLive_.push_back(i); break;
+            case PropKind::IronWall: merged[rusty ? RUST : IRON].append(box, boxXf(pr.pos, pr.size, pr.yaw)); break;
+            case PropKind::ReactorColumn: {
+                const float d = pr.size.x, h = pr.size.y;
+                merged[IRON].append(cyl, boxXf(pr.pos, {d * 1.25f, 1.2f, d * 1.25f}, 0));
+                merged[IRON].append(cyl, boxXf(pr.pos + Vec3{0, h - 1.2f, 0}, {d * 1.25f, 1.2f, d * 1.25f}, 0));
+                for (float y = 3.0f; y < h - 1.5f; y += 3.5f) merged[BRASS].append(cyl, boxXf(pr.pos + Vec3{0, y, 0}, {d * 1.08f, 0.18f, d * 1.08f}, 0));
+                fx(dungeonStatic_, cylMesh_, boxXf(pr.pos + Vec3{0, 1.2f, 0}, {d, h - 2.4f, d}, 0), reactorGlow, 1, 3.0f);
+                break;
+            }
+            case PropKind::ToxicPool: fx(dungeonStatic_, boxMesh_, boxXf(pr.pos, pr.size, pr.yaw), reactorGlow, 1, 0.6f); break;
+            case PropKind::Track: {
+                const Vec3 side{f.z, 0, -f.x};
+                for (float s : {-0.5f, 0.5f}) merged[IRON].append(box, boxXf(pr.pos + side * (s * pr.size.x), {0.12f, pr.size.y, pr.size.z}, pr.yaw));
+                for (float t = -0.5f; t <= 0.5f; t += 1.2f / pr.size.z)
+                    merged[RUST].append(box, boxXf(pr.pos + f * (t * pr.size.z), {pr.size.x + 0.5f, 0.08f, 0.3f}, pr.yaw));
+                break;
+            }
+            case PropKind::Gallery: {
+                const float radius = pr.size.x, depth = pr.size.z;
+                constexpr int GALLERY_PIECES = 32;
+                const float chord = 2.0f * PI * radius / float(GALLERY_PIECES);
+                for (int k = 0; k < GALLERY_PIECES; ++k) {
+                    const float a = 2.0f * PI * float(k) / float(GALLERY_PIECES);
+                    const Vec3 dir = facing(a);
+                    merged[GRATE].append(box, boxXf(pr.pos + dir * (radius - 0.5f * depth), {chord + 0.1f, pr.size.y, depth}, a));
+                    merged[IRON].append(box, boxXf(pr.pos + dir * (radius - depth) + Vec3{0, 1.0f, 0}, {chord, 0.06f, 0.06f}, a));
+                    merged[IRON].append(box, boxXf(pr.pos + dir * (radius - depth), {0.06f, 1.0f, 0.06f}, a));
+                }
+                break;
+            }
+            case PropKind::GasLamp:
+                merged[BRASS].append(box, boxXf(pr.pos - f * 0.1f, {pr.size.x, 0.08f, pr.size.z}, pr.yaw));
+                fx(dungeonStatic_, boxMesh_, boxXf(pr.pos, {pr.size.x * 0.6f, pr.size.y, pr.size.z * 0.6f}, pr.yaw), lamp, 4, 3.0f);
+                break;
+            case PropKind::CoolantValve:
+                merged[GRATE].append(cyl, boxXf(pr.pos, {pr.size.x, 0.15f, pr.size.z}, 0));
+                merged[IRON].append(cyl, boxXf(pr.pos, {0.3f, pr.size.y, 0.3f}, 0));
+                merged[RED].append(wheel, boxXf(pr.pos + Vec3{0, pr.size.y, 0}, Vec3{0.9f, 0.9f, 0.9f}, pr.yaw));
+                break;
+            case PropKind::ShieldZone:
+                merged[BRASS].append(cyl, boxXf(pr.pos, {pr.size.x, 0.12f, pr.size.z}, 0));
+                fx(dungeonStatic_, cylMesh_, boxXf(pr.pos + Vec3{0, 0.12f, 0}, {pr.size.x * 0.95f, 0.02f, pr.size.z * 0.95f}, 0), shieldGlow, 1, 0.8f);
+                break;
+            case PropKind::PurgeVent:
+                merged[GRATE].append(cyl, boxXf(pr.pos, pr.size, 0));
+                merged[BRASS].append(cyl, boxXf(pr.pos, {pr.size.x * 1.1f, 0.1f, pr.size.z * 1.1f}, 0));
+                break;
+            case PropKind::ControlRing:
+                fx(dungeonStatic_, cylMesh_, boxXf(pr.pos + Vec3{0, 0.01f, 0}, pr.size, 0), controlGlow, 1, 1.2f);
+                break;
+            case PropKind::ArcPylon: {
+                const float d = pr.size.x, h = pr.size.y;
+                merged[IRON].append(cyl, boxXf(pr.pos, {d, h, d}, 0));
+                for (float y = 1.0f; y < h; y += 1.2f) merged[COPPER].append(cyl, boxXf(pr.pos + Vec3{0, y, 0}, {d * 1.6f, 0.15f, d * 1.6f}, 0));
+                fx(dungeonStatic_, cylMesh_, boxXf(pr.pos + Vec3{0, h, 0}, {d * 1.2f, d * 1.2f, d * 1.2f}, 0), arcGlow, 1, 4.0f);
+                break;
+            }
         }
     }
     for (int b = 0; b < BATCHES; ++b) {
@@ -247,6 +307,10 @@ void Game::addDungeon(const Vec3& cam) {
             case PropKind::FloorSeal:  // brass turbine grate: the slots glow hot while the boss fight runs
                 addProp(cylMesh_, pr.pos + Vec3{0, 0.01f, 0}, pr.size, 0, srgb(0.8f, 0.6f, 0.3f), 8, run.bossEngaged && !run.bossDead ? 0.9f : 0.2f, seed,
                         0.35f, 1.0f);
+                break;
+            case PropKind::PlatformTile:
+                if (pr.tag < 0 || !(run.platformsDown >> pr.tag & 1u))
+                    addProp(boxMesh_, pr.pos, pr.size, pr.yaw, srgb(0.18f, 0.17f, 0.16f), 6, 0, seed, 0.6f, 0.8f);
                 break;
             default: break;
         }

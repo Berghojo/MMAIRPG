@@ -7,7 +7,10 @@
 
 namespace game {
 
-constexpr int PARTY_SIZE = 5;
+constexpr int GROUP_SIZE = 5;
+constexpr int RAID_SIZE = 10;
+constexpr int PARTY_SIZE = RAID_SIZE;
+constexpr int groupOf(int slot) { return slot / GROUP_SIZE; }
 
 /**
  * One seat in a group. Today the only player is the local one (localId 0); a networked player later
@@ -57,11 +60,6 @@ const BotProfile& botProfile(int roster);
 
 /** Seats a player; returns the slot index or -1 when the group is full. */
 int addPlayer(Party& party, int localId, ClassId cls);
-/**
- * Fills empty slots with bots until the group has `targetSize` members: a tank if there is none,
- * then a healer if there is none, then damage (alternating melee and ranged, ties broken by the seed).
- * Deterministic in (party, seed). Returns the number of bots added.
- */
 int fillWithBots(Party& party, uint32_t seed, int targetSize = PARTY_SIZE);
 /**
  * Retrains seat `slot` (a player) to `cls`. A bot of that class, if any, takes the seat's old class instead (and a
@@ -70,7 +68,6 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize = PARTY_SIZE);
 int swapClass(Party& party, int slot, ClassId cls);
 /** Empties the last bot slot (returns its actor id, 0 if there was no bot). */
 int removeBot(Party& party);
-/** Dungeon enemy health and damage factor by group size: x0.5 alone up to x1.0 with five. */
 float partyScale(int members);
 
 }  // namespace game
