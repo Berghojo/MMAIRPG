@@ -27,6 +27,15 @@ void JobSystem::run(Counter& counter, Job job) {
     cv_.notify_one();
 }
 
+void JobSystem::runBackground(Counter& counter, Job job) {
+    counter.pending.fetch_add(1, std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        background_.push_back({std::move(job), &counter});
+    }
+    cv_.notify_one();
+}
+
 bool JobSystem::runOne() {
     Item item;
     {
@@ -50,10 +59,11 @@ void JobSystem::workerLoop() {
         Item item;
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            cv_.wait(lock, [this] { return stop_ || !queue_.empty(); });
-            if (stop_ && queue_.empty()) return;
-            item = std::move(queue_.front());
-            queue_.pop_front();
+            cv_.wait(lock, [this] { return stop_ || !queue_.empty() || !background_.empty(); });
+            if (queue_.empty() && background_.empty()) return;
+            std::deque<Item>& source = queue_.empty() ? background_ : queue_;
+            item = std::move(source.front());
+            source.pop_front();
         }
         item.job();
         item.counter->pending.fetch_sub(1, std::memory_order_acq_rel);

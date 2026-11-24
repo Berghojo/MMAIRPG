@@ -79,6 +79,7 @@ add_library(mm_game_logic STATIC
   game/content/items.cpp
   game/content/characters.cpp
   game/content/model_cache.cpp
+  game/content/hero_model.cpp
   game/content/humanbody.cpp
   game/content/humanbeard.cpp
   game/content/sculpt_body.cpp
@@ -110,6 +111,7 @@ add_library(mm_game_logic STATIC
   game/sim/bots.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp
+  game/ui/hero_menu.cpp
   game/ui/hud_icons.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
@@ -176,7 +178,7 @@ if(MM_BUILD_CLIENT)
   target_compile_options(mm_miniaudio PRIVATE -w)
   target_link_libraries(mm_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/crowd.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
@@ -253,7 +255,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hardsurface.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})

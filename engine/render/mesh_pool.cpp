@@ -15,6 +15,27 @@ MeshHandle MeshPool::add(const MeshData& m) {
     return h;
 }
 
+MeshRegion MeshPool::reserve(uint32_t vertices, uint32_t indices) {
+    const MeshRegion region{uint32_t(vertices_.size()), vertices, uint32_t(indices_.size()), indices};
+    vertices_.resize(vertices_.size() + vertices);
+    skin_.resize(vertices_.size());
+    indices_.resize(indices_.size() + indices);
+    return region;
+}
+
+bool MeshPool::rewrite(const MeshRegion& region, const std::vector<MeshVertex>& vertices, const std::vector<SkinInfluence>& skin,
+                       const std::vector<uint32_t>& indices) {
+    const bool fits = vertices.size() <= region.vertexCapacity && indices.size() <= region.indexCapacity && skin.size() == vertices.size();
+    if (!fits || vertices.empty() || indices.empty()) return false;
+    const size_t vertexBytes = vertices.size() * sizeof(MeshVertex), skinBytes = skin.size() * sizeof(SkinInfluence);
+    const size_t indexBytes = indices.size() * sizeof(uint32_t);
+    const Buffer vertexStaging(vertexBytes, vertices.data(), 0), skinStaging(skinBytes, skin.data(), 0), indexStaging(indexBytes, indices.data(), 0);
+    vbo_.copyFrom(vertexStaging, 0, region.firstVertex * sizeof(MeshVertex), vertexBytes);
+    skinVbo_.copyFrom(skinStaging, 0, region.firstVertex * sizeof(SkinInfluence), skinBytes);
+    ibo_.copyFrom(indexStaging, 0, region.firstIndex * sizeof(uint32_t), indexBytes);
+    return true;
+}
+
 void setupMeshVertexFormat(gl::GLuint vao) {
     auto attr = [&](gl::GLuint i, int n, gl::GLenum type, bool norm, gl::GLuint off) {
         gl::EnableVertexArrayAttrib(vao, i);
