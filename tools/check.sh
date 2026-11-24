@@ -99,7 +99,7 @@ if [ $STATIC = 1 ]; then
           --template='{file}:{line}:{severity}:{id}:{message}' "${CSRC[@]}" 2>"$CPPC/findings.txt"; then
       cat "$CPPC/findings.txt" | head -40; echo "FAIL: cppcheck did not run"; exit 1
     fi
-    awk '{m=$0; sub(/^([^:]*:){4}/,"",m); split($0,a,":"); print a[1]":"a[4]":"m}' "$CPPC/findings.txt" | sort >"$CPPC/keys.txt"
+    awk '{m=$0; for (i = 0; i < 4; i++) sub(/^[^:]*:/,"",m); split($0,a,":"); print a[1]":"a[4]":"m}' "$CPPC/findings.txt" | sort >"$CPPC/keys.txt"
     if [ "${MM_CPPCHECK_BASELINE:-0}" = 1 ]; then cp "$CPPC/keys.txt" tools/cppcheck-baseline.txt; fi
     sort tools/cppcheck-baseline.txt 2>/dev/null | comm -23 "$CPPC/keys.txt" - >"$CPPC/new.txt"
     if [ -s "$CPPC/new.txt" ] || grep -q ":internalAstError:\|:syntaxError:" "$CPPC/findings.txt"; then
