@@ -28,6 +28,7 @@ struct Args {
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
     std::string ui;        // --ui: open a menu / panel (screenshots of the interface)
+    std::vector<game::ArmourChoice> armour;
     int showcase = -1;
     std::string assets;
     std::string dumpShaders;  // --dump-shaders: build every program, write the sources there, exit
@@ -78,7 +79,8 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
-        "  --ui <menu|steuerung|klassen|gruppe>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|held>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --anlegen <platz>:<item>  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
@@ -159,6 +161,15 @@ Args parse(int argc, char** argv) {
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
         else if (k == "--ui") a.ui = val();
+        else if (k == "--anlegen") {
+            const std::string v = val();
+            game::ArmourChoice choice;
+            if (!game::parseArmourChoice(v, choice)) {
+                std::fprintf(stderr, "Ungueltig: --anlegen '%s' (<platz>:<item>)\n", v.c_str());
+                std::exit(2);
+            }
+            a.armour.push_back(choice);
+        }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--showcase") {
             const std::string v = val();
@@ -240,6 +251,7 @@ int main(int argc, char** argv) {
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
+        if (!args.armour.empty() && !game.wearArmourNow(args.armour)) return 2;
         if (!args.ui.empty()) game.showUi(args.ui);
         if (args.simulate == "combat") game.debugCombat(true);
         if (args.simulate == "town") game.townFight();

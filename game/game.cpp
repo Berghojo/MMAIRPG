@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "game/ui/control_input.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -41,41 +42,20 @@ constexpr float STUDIO_KEY_HEIGHT = 0.8f;
 static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && key::SLASH == GLFW_KEY_SLASH && key::EQUAL == GLFW_KEY_EQUAL);
 static_assert(key::NUM_1 == GLFW_KEY_1 && key::NUM_2 == GLFW_KEY_2 && key::NUM_3 == GLFW_KEY_3 && key::NUM_4 == GLFW_KEY_4);
 static_assert(key::NUM_5 == GLFW_KEY_5 && key::NUM_6 == GLFW_KEY_6 && key::NUM_7 == GLFW_KEY_7 && key::NUM_8 == GLFW_KEY_8);
-static_assert(key::A == GLFW_KEY_A && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
+static_assert(key::A == GLFW_KEY_A && key::C == GLFW_KEY_C && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
 static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
 static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
 static_assert(key::RIGHT_BRACKET == GLFW_KEY_RIGHT_BRACKET && key::ESCAPE == GLFW_KEY_ESCAPE && key::ENTER == GLFW_KEY_ENTER);
-static_assert(key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
+static_assert(key::DELETE_KEY == GLFW_KEY_DELETE && key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
 static_assert(key::F1 == GLFW_KEY_F1 && key::F2 == GLFW_KEY_F2 && key::F3 == GLFW_KEY_F3 && key::F4 == GLFW_KEY_F4 && key::F5 == GLFW_KEY_F5 && key::F6 == GLFW_KEY_F6);
 static_assert(key::F7 == GLFW_KEY_F7 && key::F8 == GLFW_KEY_F8 && key::F9 == GLFW_KEY_F9 && key::F10 == GLFW_KEY_F10 && key::F11 == GLFW_KEY_F11);
 static_assert(key::KP_SUBTRACT == GLFW_KEY_KP_SUBTRACT && key::KP_ADD == GLFW_KEY_KP_ADD && key::KP_ENTER == GLFW_KEY_KP_ENTER);
 static_assert(key::LEFT_SHIFT == GLFW_KEY_LEFT_SHIFT && key::RIGHT_SHIFT == GLFW_KEY_RIGHT_SHIFT);
 static_assert(key::MOUSE_LEFT == GLFW_MOUSE_BUTTON_LEFT && key::MOUSE_RIGHT == GLFW_MOUSE_BUTTON_RIGHT);
 
-namespace {
-/** Held: any key of the binding (or its mouse button). */
-bool held(const Input& in, Control c) {
-    const ControlBinding& b = controlBinding(c);
-    for (int k : b.keys)
-        if (k && in.isDown(k)) return true;
-    return b.mouse >= 0 && in.mouseDown(b.mouse);
-}
-/** Pressed this frame: any key of the binding (or its mouse button). */
-bool pressed(const Input& in, Control c) {
-    const ControlBinding& b = controlBinding(c);
-    for (int k : b.keys)
-        if (k && in.wasPressed(k)) return true;
-    return b.mouse >= 0 && in.mousePressed(b.mouse);
-}
-/** Which key of the binding was pressed this frame (Skills: the slot), -1 = none. */
-int pressedIndex(const Input& in, Control c) {
-    const ControlBinding& b = controlBinding(c);
-    for (size_t i = 0; i < b.keys.size(); ++i)
-        if (b.keys[i] && in.wasPressed(b.keys[i])) return int(i);
-    return -1;
-}
 // ---- /MENU
 
+namespace {
 /** Rigid blend of two transforms (translation lerp, rotation slerp, per-axis scale lerp). */
 Mat4 blendRigid(const Mat4& a, const Mat4& b, float t) {
     auto split = [](const Mat4& m, Vec3& tr, Quat& q, Vec3& sc) {
@@ -178,6 +158,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     buildDungeonView();
     // ---- end undercity
     if (crowd_) crowd_->upload(*meshes_);  // NPC
+    reserveHeroBanks();
     meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
     const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
@@ -277,6 +258,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         species_[size_t(i)] = look.species;
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
+    for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, appearanceOf(Archetype(i)));
     // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
     //      (none or --no-audio: silent, one line)
     volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
@@ -417,6 +399,7 @@ Archetype Game::archetypeOf(const Actor& a) {
 }
 
 namespace {
+constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_PITCH_MIN = -0.5f, CAMERA_PITCH_MAX = 1.25f;
 constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger, Archetype::Vanguard, Archetype::Shieldmaiden,
                                       Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker};
 constexpr float LINEUP_SPACING = 0.85f;
@@ -519,7 +502,7 @@ Game::~Game() = default;
 // ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
 void Game::updateAudio(float dt) {
     Input& in = window_.input();
-    const bool keys = !menu_.open();  // MENU: the menu takes the keyboard
+    const bool keys = !menu_.open() && !heroMenu_.isOpen();
     if (keys && pressed(in, Control::Mute)) muted_ = !muted_;
     const bool up = keys && pressed(in, Control::VolumeUp);      // "+" on US and QWERTZ
     const bool down = keys && pressed(in, Control::VolumeDown);  // "-" on US and QWERTZ
@@ -770,6 +753,11 @@ void Game::updateAmbience(float dt) {
 }
 // ---- /AUDIO
 
+void Game::addRigidPart(Model& model, const RigidPart& p, const std::array<MeshHandle, CharacterModel::LODS>& lods) {
+    model.rigid.push_back({p.bone, lods, p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
+    if (model.reach == StowReach::None && p.bone == humanoidRig().hand[1]) model.reach = p.reach;
+}
+
 void Game::buildCharacterModels() {
     // sculpting + simplification takes ~1 s per archetype: build them all in parallel
     std::array<CharacterModel, size_t(Archetype::Count)> built;
@@ -788,8 +776,7 @@ void Game::buildCharacterModels() {
             std::array<MeshHandle, CharacterModel::LODS> lods{};
             for (int lod = 0; lod < CharacterModel::LODS; ++lod)
                 if (!p.lods[size_t(lod)].indices.empty()) lods[size_t(lod)] = meshes_->add(p.lods[size_t(lod)]);
-            models_[i].rigid.push_back({p.bone, lods, p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
-            if (models_[i].reach == StowReach::None && p.bone == humanoidRig().hand[1]) models_[i].reach = p.reach;
+            addRigidPart(models_[i], p, lods);
         }
         models_[i].vents = std::move(built[i].vents);
         models_[i].skel = std::move(built[i].skel);
@@ -814,15 +801,27 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camDistMax_ = std::max(10.0f, distance);  // overview shots from far away
 }
 
+void Game::updateMouseLook(Input& in, double mouseDx, double mouseDy) {
+    if (window_.mouseCaptured()) {
+        camYaw_ -= float(mouseDx) * MOUSE_YAW_SPEED;
+        camPitch_ = std::clamp(camPitch_ + float(mouseDy) * MOUSE_PITCH_SPEED, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX);
+    }
+    const bool look = held(in, Control::Look);
+    if (look != window_.mouseCaptured()) window_.captureMouse(look);
+}
+
 void Game::update(float dt) {
     Input& in = window_.input();
     // ---- MENU: Escape opens the pause menu; while it is open (or was at the start of this frame, so the click or
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
-    const bool menuOpen = updateMenu(in);
+    const bool heroMenuActive = updateHeroMenu(in);
+    const bool menuOpen = heroMenuActive || updateMenu(in);
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
-    if (menuOpen) {
+    if (heroMenu_.isOpen()) {
+        updateHeroCamera(in, mdx, mdy);
+    } else if (menuOpen) {
         in.consumeWheel();
         if (window_.mouseCaptured()) window_.captureMouse(false);  // free cursor for the menu
     } else {
@@ -852,15 +851,7 @@ void Game::update(float dt) {
         if (pressed(in, Control::MinimapNorth)) minimap_->toggleNorthUp();  // MINIMAP: north-up / turn with the camera
         if (pressed(in, Control::TimeLapse)) timeScale_ = timeScale_ == 1 ? 120 : 1;
 
-        // mouse look while the right button is held (MMO style): the cursor is hidden and locked meanwhile and
-        // reappears where it was. Only motion that happened while captured turns the camera, so neither the
-        // capture nor the release frame snaps it (captureMouse also drops the pending delta).
-        if (window_.mouseCaptured()) {
-            camYaw_ -= float(mdx) * 0.0032f;
-            camPitch_ = std::clamp(camPitch_ + float(mdy) * 0.0028f, -0.5f, 1.25f);
-        }
-        const bool look = held(in, Control::Look);
-        if (look != window_.mouseCaptured()) window_.captureMouse(look);
+        updateMouseLook(in, mdx, mdy);
         if (held(in, Control::TurnLeft)) camYaw_ += dt * 2;
         if (held(in, Control::TurnRight)) camYaw_ -= dt * 2;
         camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
@@ -887,9 +878,10 @@ void Game::update(float dt) {
     pin.toggleWeapon = pressed(in, Control::ToggleWeapon);  // US key names Z and Y: also the Z key of QWERTZ layouts
     pin.interact = pressed(in, Control::Interact);
     if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
-    if (menuOpen) {  // MENU: the character stands idle (the world goes on)
+    if (menuOpen) {
+        const float facing = sim_->player().anim.yaw;
         pin = PlayerInput{};
-        pin.aim = fwd;
+        pin.aim = heroMenuActive ? Vec2{std::sin(facing), std::cos(facing)} : fwd;
     }
     if (autoplay_ && !menuOpen && sim_->player().alive()) {  // headless demo: the player's seat is driven like a bot's
         const bool interact = pin.interact;
@@ -920,7 +912,7 @@ void Game::update(float dt) {
         a.anim.weapon = weapons_[arch];
         a.anim.species = species_[arch];
         a.anim.offhand = offhands_[arch];
-        a.anim.stowReach = int(models_[arch].reach);
+        a.anim.stowReach = int(modelOf(a).reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
         const Actor& p = sim_->player();
@@ -1194,7 +1186,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
                                float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.25, 0.5)), {0.72f, 0.71f, 0.68f}, false, -0.3f});
     }
     fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
-    anim.stowReach = int(models_[size_t(archetypeOf(a))].reach);
+    anim.stowReach = int(modelOf(a).reach);
     animator.evaluate(anim, sim_->ground(), pose, root);
     if (inTurnaroundPose(a)) {
         static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f,
@@ -1203,7 +1195,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         pose = turnaround;
     }
     std::vector<Mat4>& world = boneScratch_;
-    const Model& model = models_[size_t(archetypeOf(a))];
+    const Model& model = modelOf(a);
     computeWorld(model.skel, pose, root, world);
     // skinning palette
     const auto& inv = model.inverseBind;
@@ -1434,6 +1426,7 @@ void Game::updateCamera(float dt) {
 void Game::render(float dt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
+    installFinishedHeroModel();
     {  // stream texture levels (per-frame upload budget), log time to first frame / full residency
         streamer_->update(size_t(std::max(1, renderer_->settings.textureUploadMB)) << 20);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startTime_).count();
@@ -1573,6 +1566,8 @@ void Game::swapPlayerClass(ClassId c, Sex sex) {
     skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
     dodgeDenied_ = 0;
     opts_.playerClass = c, opts_.playerSex = sex;
+    heroModelLive_ = false;
+    refreshHeroModel(playerLook());
     std::printf("Klasse gewechselt: %s (%s)\n", classDef(c).name, sex == Sex::Male ? "m" : "w");
 }
 

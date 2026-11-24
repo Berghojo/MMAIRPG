@@ -1,0 +1,366 @@
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <tuple>
+#include <vector>
+
+#include "engine/core/jobs.hpp"
+#include "game/content/characters.hpp"
+#include "game/content/hero_model.hpp"
+#include "game/content/model_cache.hpp"
+#include "game/ui/controls.hpp"
+#include "game/ui/hero_menu.hpp"
+#include "tests/test.hpp"
+
+using namespace game;
+
+namespace {
+
+constexpr int TEST_LOOK = 0, OTHER_LOOK = 1;
+
+Appearance armouredLook() {
+    Appearance look = archetypeAppearance(Archetype(TEST_LOOK));
+    for (int slot = 0; slot < EQ_ARMOUR_SLOTS; ++slot) {
+        const std::vector<int> items = itemsForSlot(EquipSlot(slot), look.species);
+        if (look.equipment[size_t(slot)] == ITEM_NONE && items.size() > 1) equip(look, items[1]);
+    }
+    return look;
+}
+
+int otherItem(const Appearance& look, EquipSlot slot) {
+    for (int item : itemsForSlot(slot, look.species))
+        if (item != ITEM_NONE && item != look.equipment[size_t(slot)]) return item;
+    return ITEM_NONE;
+}
+
+int itemOfOtherSlot(const Appearance& look, EquipSlot slot) {
+    const EquipSlot other = slot == EQ_HEAD ? EQ_SHOES : EQ_HEAD;
+    for (int item : itemsForSlot(other, look.species))
+        if (item != ITEM_NONE) return item;
+    return ITEM_NONE;
+}
+
+HeroLoadouts loadoutsWith(const Appearance& look) {
+    HeroLoadouts loadouts;
+    for (int i = 0; i < CLASS_LOOKS; ++i) loadouts.setBase(i, look);
+    return loadouts;
+}
+
+CharacterModel tinyModel() {
+    CharacterModel model;
+    mm::MeshData triangle;
+    triangle.vertices.resize(3);
+    triangle.skin.resize(3);
+    triangle.indices = {0, 1, 2};
+    model.lods[0].slots[0] = triangle;
+    return model;
+}
+
+struct BuildGate {
+    std::mutex mutex;
+    std::condition_variable changed;
+    int released = 0;
+    int started = 0;
+
+    void release() {
+        std::lock_guard<std::mutex> lock(mutex);
+        ++released;
+        changed.notify_all();
+    }
+    void enterAndWait() {
+        std::unique_lock<std::mutex> lock(mutex);
+        const int turn = started++;
+        changed.notify_all();
+        changed.wait(lock, [&] { return released > turn; });
+    }
+    void waitUntilStarted(int count) {
+        std::unique_lock<std::mutex> lock(mutex);
+        changed.wait(lock, [&] { return started >= count; });
+    }
+};
+
+std::unique_ptr<HeroBuild> pollUntilIdle(HeroModelBuilder& builder) {
+    std::unique_ptr<HeroBuild> latest;
+    while (builder.busy()) {
+        if (std::unique_ptr<HeroBuild> result = builder.poll()) latest = std::move(result);
+        std::this_thread::yield();
+    }
+    return latest;
+}
+
+}  // namespace
+
+TEST("Heldenmenue: Navigation wechselt Plaetze und Spalten mit Umlauf") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu;
+    menu.setVisibleRows(4);
+    menu.open(worn, look.species);
+    CHECK_EQ(menu.slot(), int(EQ_HEAD));
+    menu.press(HeroKey::Up, worn);
+    CHECK_EQ(menu.slot(), int(EQ_BACKPACK));
+    menu.press(HeroKey::Down, worn);
+    CHECK_EQ(menu.slot(), int(EQ_HEAD));
+    menu.press(HeroKey::Right, worn);
+    CHECK(menu.column() == HeroColumn::Items);
+    const int count = int(menu.items().size());
+    for (int i = 0; i < count; ++i) menu.press(HeroKey::Down, worn);
+    CHECK_EQ(menu.slot(), int(EQ_HEAD));
+    CHECK(menu.itemCursor() >= menu.scroll());
+    CHECK(menu.itemCursor() < menu.scroll() + 4);
+    menu.press(HeroKey::Left, worn);
+    CHECK(menu.column() == HeroColumn::Slots);
+}
+
+TEST("Heldenmenue: Mausrad scrollt die Liste nur im gueltigen Bereich") {
+    const Appearance look = armouredLook();
+    HeroMenu menu;
+    menu.setVisibleRows(1);
+    menu.open(armourOf(look), look.species);
+    const int maximum = int(menu.items().size()) - 1;
+    menu.wheel(-1000);
+    CHECK_EQ(menu.scroll(), maximum);
+    menu.wheel(1000);
+    CHECK_EQ(menu.scroll(), 0);
+}
+
+TEST("Heldenmenue: Anlegen liefert das gewaehlte Item") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu;
+    menu.setVisibleRows(32);
+    menu.open(worn, look.species);
+    const int target = otherItem(look, EQ_HEAD);
+    CHECK(target != ITEM_NONE);
+    const auto row = std::find(menu.items().begin(), menu.items().end(), target) - menu.items().begin();
+    const HeroEquip change = menu.clickItem(int(row), worn);
+    CHECK(change.apply);
+    CHECK_EQ(int(change.slot), int(EQ_HEAD));
+    CHECK_EQ(change.item, target);
+}
+
+TEST("Heldenmenue: Leer, angelegtes Item und Entfernen legen ab") {
+    Appearance look = armouredLook();
+    if (look.equipment[EQ_HEAD] == ITEM_NONE) equip(look, otherItem(look, EQ_HEAD));
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu;
+    menu.setVisibleRows(32);
+    menu.open(worn, look.species);
+    const HeroEquip byEmptyRow = menu.clickItem(0, worn);
+    CHECK(byEmptyRow.apply);
+    CHECK_EQ(byEmptyRow.item, int(ITEM_NONE));
+    const auto wornRow = std::find(menu.items().begin(), menu.items().end(), int(worn[EQ_HEAD])) - menu.items().begin();
+    const HeroEquip byWornRow = menu.clickItem(int(wornRow), worn);
+    CHECK(byWornRow.apply);
+    CHECK_EQ(byWornRow.item, int(ITEM_NONE));
+    const HeroEquip byKey = menu.press(HeroKey::Clear, worn);
+    CHECK(byKey.apply);
+    CHECK_EQ(byKey.item, int(ITEM_NONE));
+    ArmourSet empty = worn;
+    empty[EQ_HEAD] = ITEM_NONE;
+    CHECK(!menu.press(HeroKey::Clear, empty).apply);
+    CHECK(!menu.clickItem(0, empty).apply);
+}
+
+TEST("Heldenmenue: ungueltige Items werden abgelehnt") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    const ArmourSet before = loadouts.armour(TEST_LOOK);
+    CHECK(!loadouts.put(TEST_LOOK, EQ_HEAD, itemOfOtherSlot(look, EQ_HEAD)));
+    CHECK(!loadouts.put(TEST_LOOK, EQ_WEAPON, ITEM_NONE));
+    CHECK(!loadouts.put(TEST_LOOK, -1, ITEM_NONE));
+    CHECK(!loadouts.put(-1, EQ_HEAD, ITEM_NONE));
+    CHECK(!loadouts.put(CLASS_LOOKS, EQ_HEAD, ITEM_NONE));
+    CHECK(!loadouts.put(TEST_LOOK, EQ_HEAD, itemCount()));
+    CHECK(loadouts.armour(TEST_LOOK) == before);
+}
+
+TEST("Heldenmenue: Waffen bleiben beim Umziehen unveraendert") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    for (int slot = 0; slot < EQ_ARMOUR_SLOTS; ++slot) CHECK(loadouts.put(TEST_LOOK, slot, ITEM_NONE));
+    const Appearance bare = loadouts.appearance(TEST_LOOK);
+    CHECK_EQ(int(bare.equipment[EQ_WEAPON]), int(look.equipment[EQ_WEAPON]));
+    CHECK_EQ(int(bare.equipment[EQ_OFFHAND]), int(look.equipment[EQ_OFFHAND]));
+    for (int slot = 0; slot < EQ_ARMOUR_SLOTS; ++slot) CHECK_EQ(int(bare.equipment[size_t(slot)]), int(ITEM_NONE));
+}
+
+TEST("Heldenmenue: jede Klassenfigur behaelt ihre Ausruestung") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    const int target = otherItem(look, EQ_HEAD);
+    CHECK(loadouts.wearsBaseArmour(TEST_LOOK));
+    CHECK(loadouts.put(TEST_LOOK, EQ_HEAD, target));
+    CHECK(!loadouts.wearsBaseArmour(TEST_LOOK));
+    CHECK(loadouts.wearsBaseArmour(OTHER_LOOK));
+    CHECK_EQ(int(loadouts.armour(OTHER_LOOK)[EQ_HEAD]), int(look.equipment[EQ_HEAD]));
+    CHECK_EQ(int(loadouts.appearance(TEST_LOOK).equipment[EQ_HEAD]), target);
+    CHECK(loadouts.put(TEST_LOOK, EQ_HEAD, look.equipment[EQ_HEAD]));
+    CHECK(loadouts.wearsBaseArmour(TEST_LOOK));
+    CHECK_EQ(loadouts.appearance(TEST_LOOK).hash(), look.hash());
+}
+
+TEST("Heldenmenue: Eingabe --anlegen wird geprueft") {
+    ArmourChoice choice;
+    CHECK(parseArmourChoice("2:0", choice));
+    CHECK_EQ(int(choice.slot), int(EQ_TOP));
+    CHECK_EQ(choice.item, int(ITEM_NONE));
+    CHECK(parseArmourChoice("kopf:1", choice));
+    CHECK_EQ(int(choice.slot), int(EQ_HEAD));
+    CHECK(!parseArmourChoice("6:1", choice));
+    CHECK(!parseArmourChoice("waffe:1", choice));
+    CHECK(!parseArmourChoice("1", choice));
+    CHECK(!parseArmourChoice("1:x", choice));
+    CHECK(!parseArmourChoice("1:-1", choice));
+    CHECK(!parseArmourChoice("1:9999", choice));
+}
+
+TEST("Heldenmenue: Layout passt bei 1080p und 720p auf den Schirm") {
+    for (const auto& [width, height, unit] : {std::tuple{1920, 1080, 1.0f}, std::tuple{1280, 720, 0.85f}}) {
+        const HeroLayout L = heroMenuLayout(width, height, unit);
+        CHECK(L.panel.x >= float(width) * 0.3f);
+        CHECK(L.panel.x + L.panel.w <= float(width));
+        CHECK(L.panel.y >= 0);
+        CHECK(L.panel.y + L.panel.h <= float(height));
+        CHECK(L.slots[EQ_BACKPACK].y + L.slots[EQ_BACKPACK].h <= L.stats.y);
+        CHECK(L.stats.y + L.stats.h <= L.footer.y + 0.01f);
+        CHECK(L.footer.y + L.footer.h <= L.panel.y + L.panel.h);
+        CHECK(L.list.y + float(L.visibleRows) * L.itemRowH <= L.footer.y + 0.01f);
+        CHECK(L.visibleRows >= 8);
+    }
+}
+
+TEST("Heldenmenue: C oeffnet und erscheint in der Hinweiszeile") {
+    CHECK_EQ(controlBinding(Control::HeroMenu).keys[0], key::C);
+    CHECK_EQ(std::string(controlBinding(Control::HeroMenu).hint), std::string("C HELD"));
+}
+
+TEST("Heldenmodell: die letzte Auswahl gewinnt, alte Ergebnisse fallen weg") {
+    mm::JobSystem jobs(1);
+    auto gate = std::make_shared<BuildGate>();
+    HeroModelBuilder builder(jobs, [gate](const Appearance&) {
+        gate->enterAndWait();
+        return tinyModel();
+    });
+    Appearance first, stale, latest;
+    first.equipment[EQ_HEAD] = 10, stale.equipment[EQ_HEAD] = 20, latest.equipment[EQ_HEAD] = 30;
+    builder.request(TEST_LOOK, first);
+    gate->waitUntilStarted(1);
+    builder.request(TEST_LOOK, stale);
+    builder.request(OTHER_LOOK, latest);
+    CHECK(builder.poll() == nullptr);
+    CHECK(builder.buildsLatest());
+    gate->release();
+    gate->release();
+    const std::unique_ptr<HeroBuild> result = pollUntilIdle(builder);
+    CHECK(result != nullptr);
+    CHECK(result->ok);
+    CHECK_EQ(result->look, OTHER_LOOK);
+    CHECK_EQ(int(result->appearance.equipment[EQ_HEAD]), 30);
+    CHECK_EQ(gate->started, 2);
+}
+
+TEST("Heldenmodell: Abbruch verwirft den laufenden Bau") {
+    mm::JobSystem jobs(1);
+    auto gate = std::make_shared<BuildGate>();
+    HeroModelBuilder builder(jobs, [gate](const Appearance&) {
+        gate->enterAndWait();
+        return tinyModel();
+    });
+    builder.request(TEST_LOOK, Appearance{});
+    gate->waitUntilStarted(1);
+    builder.cancel();
+    CHECK(!builder.buildsLatest());
+    gate->release();
+    CHECK(pollUntilIdle(builder) == nullptr);
+}
+
+TEST("Heldenmodell: fehlgeschlagener Bau meldet ok = false") {
+    mm::JobSystem jobs(1);
+    HeroModelBuilder builder(jobs, [](const Appearance&) -> CharacterModel { throw std::runtime_error("Testfehler"); });
+    builder.request(TEST_LOOK, Appearance{});
+    const std::unique_ptr<HeroBuild> result = builder.finish();
+    CHECK(result != nullptr);
+    CHECK(!result->ok);
+}
+
+TEST("Heldenmodell: Packen haelt Handles und Skin zusammen") {
+    CharacterModel model = tinyModel();
+    RigidPart part;
+    part.bone = 0, part.slot = 0;
+    part.lods[0].vertices.resize(4);
+    part.lods[0].indices = {0, 1, 2, 2, 3, 0};
+    model.rigid.push_back(part);
+    const PackedHeroModel packed = packHeroModel(std::move(model));
+    CHECK_EQ(packed.vertices.size(), size_t(7));
+    CHECK_EQ(packed.skin.size(), size_t(7));
+    CHECK_EQ(packed.indices.size(), size_t(9));
+    CHECK_EQ(packed.parts[0][0].firstIndex, uint32_t(3));
+    CHECK_EQ(packed.parts[0][0].baseVertex, 3);
+    const mm::MeshRegion region{100, 50, 200, 50};
+    const mm::MeshHandle placed = placedInRegion(packed.parts[0][0], region);
+    CHECK_EQ(placed.firstIndex, uint32_t(203));
+    CHECK_EQ(placed.baseVertex, 103);
+    CHECK_EQ(placedInRegion(mm::MeshHandle{}, region).indexCount, uint32_t(0));
+}
+
+TEST("Heldenmodell: Speicherbereich fasst die gemessenen Spitzenmodelle") {
+    constexpr uint32_t MEASURED_MAX_VERTICES = 52565, MEASURED_MAX_INDICES = 109359;
+    const HeroBankSize size = heroBankSize(CharacterLodPolicy{});
+    CHECK(size.vertices >= MEASURED_MAX_VERTICES * 13 / 10);
+    CHECK(size.indices >= MEASURED_MAX_INDICES * 13 / 10);
+}
+
+TEST("JobSystem: wait fuehrt Hintergrundjobs nicht auf dem wartenden Thread aus") {
+    mm::JobSystem jobs(1);
+    const std::thread::id caller = std::this_thread::get_id();
+    std::atomic<bool> ranOnCaller{false};
+    std::atomic<bool> release{false}, blocking{false};
+    mm::JobSystem::Counter blocker, background, foreground;
+    jobs.run(blocker, [&] {
+        blocking = true;
+        while (!release.load()) std::this_thread::yield();
+    });
+    while (!blocking.load()) std::this_thread::yield();
+    jobs.runBackground(background, [&] { ranOnCaller = std::this_thread::get_id() == caller; });
+    jobs.run(foreground, [] {});
+    jobs.wait(foreground);
+    CHECK(!background.done());
+    release = true;
+    jobs.wait(blocker);
+    jobs.wait(background);
+    CHECK(!ranOnCaller.load());
+}
+
+TEST("Modell-Cache: Holster und Reichweite ueberleben Speichern und Laden") {
+    CharacterModel model = tinyModel();
+    model.lodCount = 1;
+    model.skel.add("root", -1, {0, 1, 0});
+    model.skel.add("spine", 0, {0, 0.3f, 0});
+    model.skel.add("hand_r", 1, {0.4f, 0.1f, 0});
+    model.inverseBind.assign(model.skel.size(), mm::Mat4{});
+    RigidPart part;
+    part.bone = 1;
+    part.slot = 0;
+    part.stowBone = 2;
+    part.stowLocal = mm::Mat4::translate({0.1f, 0.2f, 0.3f});
+    part.reach = StowReach::LowBack;
+    part.lods[0].vertices.resize(3);
+    part.lods[0].indices = {0, 1, 2};
+    model.rigid.push_back(part);
+    const std::string path = (std::filesystem::temp_directory_path() / "mm_test_hero_stow.mmc").string();
+    CHECK(saveModel(path, 7, 11, model));
+    CharacterModel loaded;
+    CHECK(loadModel(path, 7, 11, loaded));
+    std::filesystem::remove(path);
+    CHECK_EQ(loaded.rigid.size(), size_t(1));
+    CHECK_EQ(loaded.rigid[0].stowBone, 2);
+    CHECK(loaded.rigid[0].reach == StowReach::LowBack);
+    CHECK_NEAR(loaded.rigid[0].stowLocal.m[12], 0.1f, 1e-6f);
+}
