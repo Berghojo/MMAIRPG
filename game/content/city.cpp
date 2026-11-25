@@ -100,9 +100,18 @@ int cellOf(const CityPlan& p, float x, float z) {
     return cz * p.gridW + cx;
 }
 
+constexpr float LAMP_RADIUS_MAX = 5.5f, LAMP_RADIUS_SPILL = 1.0f;
+
 bool buildingBlocks(const CityPlan& p, size_t id, float x, float z, float margin) {
     if (!HOUSES_WALKABLE || id >= p.interiors.size() || !p.interiors[id].walkable()) return true;
     return p.interiors[id].blocked(x, z, margin);
+}
+
+float roomLampRadius(const BuildingInterior& in, const Furniture& lamp) {
+    const int room = in.roomAt(lamp.pos.x, lamp.pos.z);
+    if (room < 0) return LAMP_RADIUS_MAX;
+    const Rect& r = in.rooms[size_t(room)].r;
+    return std::min(LAMP_RADIUS_MAX, 0.5f * std::hypot(r.width(), r.depth()) + LAMP_RADIUS_SPILL);
 }
 }  // namespace
 
@@ -639,9 +648,10 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near) {
     // walkable ground storeys (after the grid: the facades read the neighbours); lamps join the district's lights
     for (int i = 0; i < int(p.buildings.size()); ++i) {
         p.interiors.push_back(planInterior(p, i));
-        for (const Furniture& f : p.interiors.back().furniture)
+        const BuildingInterior& in = p.interiors.back();
+        for (const Furniture& f : in.furniture)
             if (f.kind == FurnitureKind::Lamp)
-                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, 5.5f, Vec3{1.0f, 0.62f, 0.3f} * 2.2f, 0.06f, CityLight::Window});
+                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, roomLampRadius(in, f), Vec3{1.0f, 0.62f, 0.3f} * 2.2f, 0.06f, CityLight::Window});
     }
 
     // ---------------------------------------------------------------- plaza

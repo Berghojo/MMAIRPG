@@ -263,6 +263,10 @@ bool BuildingInterior::blocked(float x, float z, float margin) const {
 
 bool BuildingInterior::walkable() const { return !rooms.empty(); }
 
+Vec2 BuildingInterior::clampInside(Vec2 p, float gap) const {
+    return {std::clamp(p.x, inner.x0 + gap, inner.x1 - gap), std::clamp(p.y, inner.z0 + gap, inner.z1 - gap)};
+}
+
 int BuildingInterior::roomAt(float x, float z) const {
     for (size_t i = 0; i < rooms.size(); ++i)
         if (rooms[i].r.contains(x, z, -PARTITION)) return int(i);

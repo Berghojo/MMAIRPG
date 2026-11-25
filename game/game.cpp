@@ -1482,6 +1482,11 @@ void Game::updateCamera(float dt) {
         }
     }
     Vec3 eye = pivot + back * dist;
+    if (!inside)
+        if (const BuildingInterior* room = city_.interiorAt(p.anim.pos.x, p.anim.pos.z)) {
+            const Vec2 clamped = room->clampInside({eye.x, eye.z}, CAMERA_WALL_GAP);
+            eye.x = clamped.x, eye.z = clamped.y;
+        }
     eye.y = std::max(eye.y, ground.height(eye.x, eye.z) + 0.4f);
     // shake on big hits: a few cm, deterministic wobble from the sim clock, decays quickly
     shake_ *= std::exp(-dt * 9.0f);

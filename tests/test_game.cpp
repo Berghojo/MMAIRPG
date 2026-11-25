@@ -4789,7 +4789,7 @@ TEST("Innenraeume: Moebel schauen in den Raum, Stuehle zum Tisch") {
     int facingWall = 0, chairs = 0, chairsToTable = 0;
     for (const game::BuildingInterior& in : p.interiors) {
         for (const game::Furniture& f : in.furniture) {
-            const Vec2 front{std::sin(f.yaw), std::cos(f.yaw)};
+            const Vec2 front = f.facing();
             if (f.kind == game::FurnitureKind::Shelf || f.kind == game::FurnitureKind::Bed || f.kind == game::FurnitureKind::Stove) {
                 const Vec2 ahead = Vec2{f.pos.x, f.pos.z} + front * 1.0f;
                 facingWall += in.wallBlocked(ahead.x, ahead.y, 0.0f) ? 1 : 0;
@@ -4824,4 +4824,39 @@ TEST("Innenraeume: eine Lampe pro Raum, alle Stadtlichter passen in die statisch
     std::printf("        %d Lampen, %zu Stadtlichter\n", lamps, p.lights.size());
     CHECK(lamps > 0 && lamps == rooms);
     CHECK(p.lights.size() < STATIC_LIGHT_CAPACITY);
+}
+
+TEST("Innenraeume: Lampenradius reicht hoechstens einen Meter ueber den Raum hinaus") {
+    const game::CityPlan& p = testCity();
+    int checked = 0;
+    for (const game::BuildingInterior& in : p.interiors)
+        for (const game::Furniture& f : in.furniture) {
+            if (f.kind != game::FurnitureKind::Lamp) continue;
+            const int room = in.roomAt(f.pos.x, f.pos.z);
+            CHECK(room >= 0);
+            if (room < 0) continue;
+            const game::Rect& r = in.rooms[size_t(room)].r;
+            const float reach = 0.5f * std::hypot(r.width(), r.depth()) + 1.0f;
+            bool found = false;
+            for (const game::CityLight& l : p.lights)
+                if (std::abs(l.pos.x - f.pos.x) < 1e-3f && std::abs(l.pos.z - f.pos.z) < 1e-3f) {
+                    found = true;
+                    CHECK(l.radius <= reach + 1e-3f);
+                }
+            CHECK(found);
+            ++checked;
+        }
+    CHECK(checked > 100);
+}
+
+TEST("Innenraeume: die Kamera wird in den Raum zurueckgeholt") {
+    const game::CityPlan& p = testCity();
+    for (const game::BuildingInterior& in : p.interiors) {
+        if (!in.walkable()) continue;
+        const Vec2 out = in.clampInside({in.inner.x0 - 5.0f, in.inner.z1 + 5.0f}, 0.25f);
+        CHECK_NEAR(out.x, in.inner.x0 + 0.25f, 1e-4f);
+        CHECK_NEAR(out.y, in.inner.z1 - 0.25f, 1e-4f);
+        const Vec2 mid = in.inner.center();
+        CHECK_NEAR(in.clampInside(mid, 0.25f).x, mid.x, 1e-4f);
+    }
 }
