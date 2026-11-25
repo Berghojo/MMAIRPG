@@ -9,6 +9,7 @@
 #include "engine/core/jobs.hpp"
 #include "engine/core/rng.hpp"
 #include "game/content/items.hpp"
+#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/npc_anim.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -73,72 +74,9 @@ const Lines LINES[] = {
 
 // ------------------------------------------------------------------ looks
 
-int npcLookVariants(NpcRole r) {
-    static constexpr int N[] = {6, 3, 1, 3, 2, 5, 2, 2};  // 24 models in all (~1.5 s of CPU each to sculpt)
-    return N[size_t(r) < std::size(N) ? size_t(r) : 0];
-}
+int npcLookVariants(NpcRole r) { return npcWardrobe(r).variants; }
 
-Appearance npcVariantLook(NpcRole r, int v) {
-    v = std::clamp(v, 0, npcLookVariants(r) - 1);
-    Species sp = Species::Human;
-    if (r == NpcRole::Porter) sp = Species::Automaton;
-    if ((r == NpcRole::Worker && v == 5) || (r == NpcRole::Loiterer && v == 4) || (r == NpcRole::Urchin && v == 1) ||
-        (r == NpcRole::Beggar && v == 1))
-        sp = Species::Ratfolk;
-    Appearance a = randomAppearance(sp, 0x6e7063u + uint32_t(r) * 131u + uint32_t(v) * 7919u);
-    Rng rng(uint32_t(r) * 977u + uint32_t(v) * 61u + 5u);
-    // role kit as equipment items (items.hpp); colours are assigned per NPC in npcLook
-    auto eq = [&](EquipSlot s, int item) { a.equipment[s] = uint8_t(item); };
-    if (sp == Species::Human) a.set(SL_BUILD, v % 2 ? 0.86f + float(rng.range(0, 0.1)) : 0.04f + float(rng.range(0, 0.12)));
-    // civilians carry no weapons; everything else is randomAppearance's (role-defining kit below only)
-    eq(EQ_WEAPON, ITEM_NONE), eq(EQ_OFFHAND, ITEM_NONE);
-    a.prosthetics.fill(0);
-    switch (r) {
-        case NpcRole::Worker:  // outfits come from randomAppearance; only tools differ
-            if (v == 3) a.prosthetics[P_ARM_R] = 2;
-            break;
-        case NpcRole::Vendor: break;
-        case NpcRole::Lamplighter:  // long coat, top hat, the lantern staff
-            a.set(SL_BUILD, 0.08f), a.set(SL_AGE, 0.75f), a.set(SL_HEIGHT, 0.7f);
-            eq(EQ_TOP, IT_GREATCOAT), eq(EQ_HEAD, IT_TOP_HAT), eq(EQ_TROUSERS, IT_TROUSERS), eq(EQ_SHOES, IT_BOOTS);
-            eq(EQ_WEAPON, IT_LANTERN_STAFF);
-            a.styles[size_t(StyleCategory::FacialHair)] = uint8_t(FacialHair::MuttonChops);
-            break;
-        case NpcRole::Guard:  // the city watch in steam armour
-            a.set(SL_MUSCLE, 0.65f), a.set(SL_SHOULDERS, 0.62f);
-            eq(EQ_TOP, IT_PLATED), eq(EQ_HEAD, IT_IRON_HELM), eq(EQ_TROUSERS, IT_TROUSERS), eq(EQ_SHOES, IT_HIGH_BOOTS);
-            eq(EQ_SHOULDERS, v < 2 ? IT_PAULDRONS : IT_PAULDRON), eq(EQ_WEAPON, IT_SABRE);
-            eq(EQ_BACKPACK, v == 3 ? IT_BOILER : ITEM_NONE);
-            break;
-        case NpcRole::Beggar:
-            a.set(SL_AGE, 0.85f), a.set(SL_WEIGHT, 0.15f);
-            eq(EQ_TOP, IT_RAGS), eq(EQ_HEAD, v ? ITEM_NONE : IT_HOOD), eq(EQ_TROUSERS, IT_TROUSERS);
-            eq(EQ_SHOES, ITEM_NONE), eq(EQ_BACKPACK, ITEM_NONE), eq(EQ_SHOULDERS, ITEM_NONE);
-            break;
-        case NpcRole::Loiterer:
-            if (v == 4) a.prosthetics[P_FACE] = FACE_MONOCLE;
-            break;
-        case NpcRole::Urchin:
-            a.set(SL_AGE, 0.0f), a.set(SL_HEIGHT, 0.0f), a.set(SL_MUSCLE, 0.25f), a.set(SL_HEAD, 0.75f);
-            eq(EQ_TOP, v == 1 ? IT_RAGS : IT_SHIRT), eq(EQ_HEAD, v == 0 ? IT_FLAT_CAP : ITEM_NONE);
-            eq(EQ_TROUSERS, IT_BREECHES), eq(EQ_SHOES, v == 1 ? ITEM_NONE : IT_BOOTS), eq(EQ_SHOULDERS, ITEM_NONE);
-            a.styles[size_t(StyleCategory::FacialHair)] = 0;
-            break;
-        case NpcRole::Porter:  // automaton porters: bare chassis, a boiler, a few work arms
-            eq(EQ_TOP, ITEM_NONE), eq(EQ_TROUSERS, ITEM_NONE), eq(EQ_SHOES, ITEM_NONE), eq(EQ_SHOULDERS, ITEM_NONE);
-            eq(EQ_HEAD, v == 2 ? IT_FLAT_CAP : ITEM_NONE), eq(EQ_BACKPACK, v % 2 ? IT_BOILER : ITEM_NONE);
-            if (v == 1) a.prosthetics[P_ARM_L] = 1;
-            if (v == 3) a.prosthetics[P_ARM_R] = 2;
-            break;
-        default: break;
-    }
-    if (a.facialHair() != FacialHair::None && (a.s(SL_BUILD) > 0.5f || sp != Species::Human))
-        a.styles[size_t(StyleCategory::FacialHair)] = 0;
-    a.colours.fill(0);
-    a.sanitize();
-    a.colours.fill(0);
-    return a;
-}
+Appearance npcVariantLook(NpcRole r, int v) { return composeNpcLook(r, v); }
 
 Appearance npcLook(NpcRole r, uint32_t seed) {
     Appearance a = npcVariantLook(r, npcVariantOf(r, seed));
