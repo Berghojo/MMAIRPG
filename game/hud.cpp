@@ -74,6 +74,10 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which == "held") {
+        openHeroMenu();
+        return;
+    }
     menu_.press(MenuKey::Escape, c, sex);
     if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c, sex);
     if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c, sex);
@@ -114,8 +118,8 @@ void Game::drawHud(int w, int h) {
         drawInstanceHud(K, w, h);
         drawPartyHud(K, w, h);
         drawPlayerHud(K, w, h);
-        minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());  // MINIMAP
-        {  // zone and time of day under the map
+        if (!heroMenu_.isOpen()) {
+            minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
             const MinimapLayout L = minimapLayout(hudScale(), w);
             const std::string zone = sim_->run().active ? dungeon_.name : std::string("Dampfstadt");
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::GOLD).at(Align::Center));
@@ -133,12 +137,13 @@ void Game::drawHud(int w, int h) {
             K.text(t, float(w) - 24 * u - tw / 2, float(h) - 96 * u + th / 2, TextStyle(st).at(Align::Center, VAlign::Middle));
         }
         // ---- /AUDIO
+        if (artStyleShown_ > 0) drawArtStyleLabel(K, w);
         if (!sim_->player().alive()) {
             K.band(float(h) * 0.42f - 50 * u, 100 * u, float(w), 1);
             K.text("Ihr seid gefallen", float(w) / 2, float(h) * 0.42f, K.title(58, hud::HOSTILE).at(Align::Center, VAlign::Middle));
             K.ornament(float(w) / 2, float(h) * 0.42f + 44 * u, 420 * u, hud::withAlpha(hud::HOSTILE, 0.8f));
         }
-        if (!window_.mouseCaptured() && !menu_.open()) {  // MENU: key hints from the controls table, as key caps
+        if (!window_.mouseCaptured() && !menu_.open() && !heroMenu_.isOpen()) {
             const auto& pairs = hintPairs();
             float kh = 17 * u, gap = 14 * u;
             TextStyle st = K.label(11, hud::withAlpha(hud::DIM, 0.95f));
@@ -162,11 +167,25 @@ void Game::drawHud(int w, int h) {
         }
     }
     if (profiler_) drawProfiler(K);
-    if (menu_.open()) drawPauseMenu(w, h);  // MENU: over everything, also with the HUD hidden (F1)
+    if (heroMenu_.isOpen()) drawHeroMenu(w, h);
+    if (menu_.open()) drawPauseMenu(w, h);
     batch_->end();
 }
 
 // ---- bottom centre: name, health, Energie pips, skill bar (basic attack, keys 1-4 and 5-8 as two groups, dodge)
+void Game::drawArtStyleLabel(const hud::Kit& K, int w) {
+    const float u = K.u;
+    const mm::ArtStyle& style = renderer_->settings.style;
+    const std::string title = fmt("Bildstil %s: %s", style.key, style.name);
+    const TextStyle titleStyle = K.label(15, hud::GOLD);
+    const TextStyle summaryStyle = K.body(12, hud::DIM);
+    const float width = std::max(K.measure(title, titleStyle), K.measure(style.summary, summaryStyle)) + 40 * u;
+    const float height = 52 * u, top = 70 * u, centre = float(w) / 2;
+    K.pill(centre - width / 2, top, width, height, std::min(1.0f, artStyleShown_ * 3));
+    K.text(title, centre, top + 17 * u, TextStyle(titleStyle).at(Align::Center, VAlign::Middle));
+    K.text(style.summary, centre, top + 36 * u, TextStyle(summaryStyle).at(Align::Center, VAlign::Middle));
+}
+
 void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const Actor& p = sim_->player();

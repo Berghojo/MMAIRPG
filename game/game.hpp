@@ -20,12 +20,14 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"     // HUD look
+#include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
 
@@ -40,8 +42,7 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
-    /** CONCEPT: concept-art look prototype (--style konzept, F4 in game). */
-    bool conceptLook = false;
+    int artStyle = 0;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
@@ -61,6 +62,10 @@ struct GameOptions {
     bool turnaroundPose = false;
     float turnaroundArmDegrees = 43.0f;
     float turnaroundLegDegrees = 2.9f;
+    float turnaroundArmForwardDegrees = 0.0f;
+    float turnaroundElbowDegrees = 0.0f;
+    float turnaroundLeanDegrees = 0.0f;
+    float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
@@ -98,6 +103,7 @@ public:
     void autoplay(bool on) { autoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
     void showUi(const std::string& which);
+    bool wearArmourNow(const std::vector<ArmourChoice>& choices);
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
@@ -134,6 +140,7 @@ private:
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
+    static void addRigidPart(Model& model, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
     void updateCamera(float dt);
     void spawnEffects();
@@ -142,6 +149,7 @@ private:
     void drawHud(int w, int h);
     void drawPlayerHud(const hud::Kit& K, int w, int h);    // health, energy, skill bar (bottom centre)
     void drawTargetHud(const hud::Kit& K, int w, int h);    // nameplates, focus target frame, combat text
+    void drawArtStyleLabel(const hud::Kit& K, int w);
     void drawInstanceHud(const hud::Kit& K, int w, int h);  // waypoint, prompts, dungeon tracker, boss bar, banners
     void drawPartyHud(const hud::Kit& K, int w, int h);     // party frames, group panel (P)
     void drawProfiler(const hud::Kit& K);
@@ -167,6 +175,31 @@ private:
     void drawPauseMenu(int w, int h);
     void swapPlayerClass(ClassId c, Sex sex);
     PauseMenu menu_;
+    void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
+    void reserveHeroBanks();
+    bool updateHeroMenu(mm::Input& in);
+    void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy);
+    void readHeroKeys(mm::Input& in);
+    void readHeroMouse(mm::Input& in);
+    void openHeroMenu();
+    void applyHeroEquip(const HeroEquip& change);
+    void refreshHeroModel(int look);
+    void installFinishedHeroModel();
+    void installHeroBuild(const HeroBuild& build);
+    void drawHeroMenu(int w, int h);
+    int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
+    bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == sim_->player().id && int(archetypeOf(a)) == heroModelLook_; }
+    const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
+    HeroMenu heroMenu_;
+    HeroLoadouts heroLoadouts_;
+    std::unique_ptr<HeroModelBuilder> heroBuilder_;
+    std::array<mm::MeshRegion, 2> heroBanks_{};
+    size_t heroBank_ = 0;
+    Model heroModel_;
+    Look heroMaterials_{};
+    int heroModelLook_ = -1;
+    bool heroModelLive_ = false;
+    bool heroModelFailed_ = false;
     float menuMouseX_ = -1, menuMouseY_ = -1;  // cursor last frame (hover follows the mouse only when it moves)
     // ---- /MENU
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
@@ -176,7 +209,7 @@ private:
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
-    const Look& lookOf(const Actor& a) const { return looks_[size_t(archetypeOf(a))]; }
+    const Look& lookOf(const Actor& a) const { return wearsHeroModel(a) ? heroMaterials_ : looks_[size_t(archetypeOf(a))]; }
     /** Appearance of an archetype; the showcase's Default figure takes GameOptions::showcaseLook. */
     Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
@@ -185,6 +218,7 @@ private:
     void addShowcase();
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();
+    void cycleArtStyle();
     /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
     float characterPixels(float scale, float distance) const;
 
@@ -196,8 +230,8 @@ private:
     // streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
-        mm::GpuTexture skin, skinNormal;
-        int skinLayers = 0, skinNormalLayers = 0;
+        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal;
+        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
     std::unique_ptr<mm::TextureStreamer> streamer_;
@@ -320,6 +354,7 @@ private:
     std::vector<AudioTrack> audioTrack_;
     bool muted_ = false;
     float volume_ = 0.8f, volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
+    float artStyleShown_ = 0;
     void updateAmbience(float dt);           // beds, reverb, vent loops, scattered accents
     mm::BedFader beds_;
     std::array<mm::Mixer::Handle, mm::BEDS> bedVoice_{};

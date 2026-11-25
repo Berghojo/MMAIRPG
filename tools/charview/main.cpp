@@ -6,7 +6,8 @@
 // anywhere, also in CI).
 //
 //   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
-//               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>] --out <file.png>
+//               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space)] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -21,6 +22,8 @@
 #include "engine/gfx/image.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/humanbody.hpp"
+#include "game/sim/character.hpp"
 #include "game/sim/npc.hpp"
 
 using namespace mm;
@@ -35,6 +38,7 @@ struct Tri {
     Vec3 p[3], n[3];
     float ao[3], u[3], v[3], beard[3];
     Vec3 col, beardCol;
+    int slot = 0;
 };
 
 struct Canvas {
@@ -88,6 +92,81 @@ void raster(Canvas& cv, int x0, int pw, const std::vector<Tri>& tris, float yaw,
     }
 }
 
+bool writeBodyParts(const MeshData& body, const std::string& path) {
+    std::ofstream f(path);
+    for (const SkinInfluence& s : body.skin) {
+        const auto share = game::bodyPartShares(s);
+        for (size_t p = 0; p < share.size(); ++p) f << (p ? " " : "") << share[p];
+        f << '\n';
+    }
+    return bool(f);
+}
+
+bool writeBodyWeights(const MeshData& body, const std::string& path) {
+    std::ofstream f(path);
+    for (const SkinInfluence& s : body.skin) {
+        for (size_t k = 0; k < 4; ++k) f << (k ? " " : "") << int(s.bone[k]) << ' ' << float(s.weight[k]) / 255.0f;
+        f << '\n';
+    }
+    return bool(f);
+}
+
+bool writeBodyRig(const game::HumanBody& hb, const std::string& path) {
+    const game::HumanoidRig& r = game::humanoidRig();
+    std::ofstream f(path);
+    auto joint = [&](const char* name, int bone) {
+        const Vec3 p = hb.bind[size_t(bone)].transformPoint({0, 0, 0});
+        f << name << ' ' << bone << ' ' << p.x << ' ' << p.y << ' ' << p.z << '\n';
+    };
+    joint("pelvis", r.pelvis), joint("spine", r.spine), joint("chest", r.chest), joint("neck", r.neck), joint("head", r.head);
+    static const char* SIDE[] = {"_l", "_r"};
+    for (size_t s = 0; s < 2; ++s) {
+        const std::string side = SIDE[s];
+        joint(("shoulder" + side).c_str(), r.shoulder[s]), joint(("upperarm" + side).c_str(), r.upperArm[s]);
+        joint(("forearm" + side).c_str(), r.foreArm[s]), joint(("hand" + side).c_str(), r.hand[s]);
+        joint(("thigh" + side).c_str(), r.thigh[s]), joint(("shin" + side).c_str(), r.shin[s]), joint(("foot" + side).c_str(), r.foot[s]);
+    }
+    return bool(f);
+}
+
+std::vector<Mat4> bodySkinning(const game::HumanBody& hb, const Pose* pose) {
+    std::vector<Mat4> skinning(hb.bind.size());
+    if (!pose) return skinning;
+    std::vector<Mat4> world;
+    computeWorld(hb.skel, *pose, Mat4{}, world);
+    for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * hb.bind[b].inverse();
+    return skinning;
+}
+
+bool writeBodyObj(const game::Appearance& look, const std::string& path, const Pose* pose) {
+    if (!game::humanBodyAvailable()) return std::fprintf(stderr, "MakeHuman-Koerper fehlt\n"), false;
+    const game::HumanBody hb = game::buildHumanBody(look);
+    const MeshData& body = hb.body;
+    const std::vector<Mat4> skinning = bodySkinning(hb, pose);
+    std::ofstream f(path), linear(path + ".skin");
+    for (size_t i = 0; i < body.vertices.size(); ++i) {
+        const MeshVertex& v = body.vertices[i];
+        Vec3 p{v.px, v.py, v.pz}, posed{}, axis[3]{};
+        for (size_t k = 0; k < 4; ++k) {
+            const float w = float(body.skin[i].weight[k]) / 255.0f;
+            const Mat4& m = skinning[body.skin[i].bone[k]];
+            posed += m.transformPoint(p) * w;
+            axis[0] += m.transformDir({1, 0, 0}) * w, axis[1] += m.transformDir({0, 1, 0}) * w, axis[2] += m.transformDir({0, 0, 1}) * w;
+        }
+        f << "v " << posed.x << ' ' << posed.y << ' ' << posed.z << "\nvt " << v.u << ' ' << v.v << '\n';
+        for (const Vec3& a : axis) linear << a.x << ' ' << a.y << ' ' << a.z << ' ';
+        linear << '\n';
+    }
+    f << "g SKIN\n";
+    for (size_t t = 0; t + 2 < body.indices.size(); t += 3) {
+        f << 'f';
+        for (size_t k = 0; k < 3; ++k) f << ' ' << body.indices[t + k] + 1 << '/' << body.indices[t + k] + 1;
+        f << '\n';
+    }
+    return bool(f) && bool(linear) && writeBodyParts(body, path + ".parts") && writeBodyWeights(body, path + ".weights") &&
+           writeBodyRig(hb, path + ".bones");
+}
+
 int roleOf(const std::string& s) {
     static const char* names[] = {"worker", "vendor", "lamplighter", "guard", "beggar", "loiterer", "urchin", "porter"};
     for (int i = 0; i < 8; ++i)
@@ -99,10 +178,12 @@ int roleOf(const std::string& s) {
 
 int main(int argc, char** argv) {
     game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
-    std::string out, obj;
+    std::string out, obj, bodyObj;
     int lod = 0, size = 900, facial = -1;
     float zy0 = 0, zy1 = 0;
-    bool wire = false, slots = false;
+    bool wire = false, slots = false, posed = false, maskOnly = false;
+    float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
+    float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -131,13 +212,27 @@ int main(int argc, char** argv) {
             int sk = 0, sv = 128;
             std::sscanf(val().c_str(), "%d,%d", &sk, &sv);
             look.sliders[size_t(std::clamp(sk, 0, int(game::SL_COUNT) - 1))] = uint8_t(std::clamp(sv, 0, 255));
-        } else if (k == "--wire") wire = true;
+        } else if (k == "--turnaround") {
+            posed = std::sscanf(val().c_str(), "%f,%f,%f,%f,%f,%f", &armDegrees, &legDegrees, &armForwardDegrees, &elbowDegrees, &leanDegrees, &shrugDegrees) >= 2;
+        } else if (k == "--yaws") {
+            float d[4] = {};
+            if (std::sscanf(val().c_str(), "%f,%f,%f,%f", &d[0], &d[1], &d[2], &d[3]) == 4)
+                for (int v = 0; v < 4; ++v) yaws[v] = d[v] * PI / 180.0f;
+        } else if (k == "--mask") maskOnly = true;
+        else if (k == "--wire") wire = true;
         else if (k == "--slots") slots = true;
         else if (k == "--obj") obj = val();
+        else if (k == "--body-obj") bodyObj = val();
         else if (k == "--out") out = val();
         else return std::fprintf(stderr, "unbekannte Option %s\n", k.c_str()), 2;
     }
 
+    if (!bodyObj.empty()) {
+        const game::TurnaroundDetail detail{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f, leanDegrees * PI / 180.0f,
+                                                shrugDegrees * PI / 180.0f};
+        const Pose pose = game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, detail);
+        return writeBodyObj(look, bodyObj, posed ? &pose : nullptr) ? 0 : 1;
+    }
     JobSystem jobs;
     const auto t0 = std::chrono::steady_clock::now();
     if (facial >= 0) look.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(facial);
@@ -162,13 +257,34 @@ int main(int argc, char** argv) {
     const auto mats = game::slotMaterials(look);
     std::vector<Tri> tris;
     auto gamma = [](Vec3 a) { return Vec3{std::pow(a.x, 1 / 2.2f), std::pow(a.y, 1 / 2.2f), std::pow(a.z, 1 / 2.2f)}; };
+    std::vector<Mat4> skinning(m.inverseBind.size());
+    std::vector<Mat4> world;
+    if (posed) {
+        const game::TurnaroundDetail detail{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f, leanDegrees * PI / 180.0f,
+                                                shrugDegrees * PI / 180.0f};
+        computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, detail), Mat4{}, world);
+        for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
+    }
+    auto skinned = [&](const MeshData& md, uint32_t i, Vec3& p, Vec3& n) {
+        if (!posed || md.skin.empty()) return;
+        Vec3 sp{}, sn{};
+        for (int k = 0; k < 4; ++k) {
+            const float w = float(md.skin[i].weight[k]) / 255.0f;
+            if (w <= 0) continue;
+            const Mat4& b = skinning[md.skin[i].bone[k]];
+            sp += b.transformPoint(p) * w, sn += b.transformDir(n) * w;
+        }
+        p = sp, n = normalize(sn);
+    };
     auto addMesh = [&](const MeshData& md, const Mat4* xf, int slotOverride) {
         for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
             Tri tr;
             int slot = slotOverride;
             for (int k = 0; k < 3; ++k) {
-                const MeshVertex& v = md.vertices[md.indices[t + size_t(k)]];
+                const uint32_t vi = md.indices[t + size_t(k)];
+                const MeshVertex& v = md.vertices[vi];
                 Vec3 p{v.px, v.py, v.pz}, n = unpackNormal(v.normal);
+                skinned(md, vi, p, n);
                 if (xf) p = xf->transformPoint(p), n = normalize(xf->transformDir(n));
                 tr.p[k] = p, tr.n[k] = n, tr.ao[k] = float(v.ao) / 255.0f;
                 tr.u[k] = v.u, tr.v[k] = v.v;
@@ -181,6 +297,7 @@ int main(int argc, char** argv) {
             a = gamma(a);
             if (slot == game::GLOW) a = {1.0f, 0.7f, 0.3f};
             tr.col = a;
+            tr.slot = slot;
             const Vec3 bc = mats[game::SKIN].browColour;  // squared in the shader
             tr.beardCol = gamma(Vec3{bc.x * bc.x, bc.y * bc.y, bc.z * bc.z} * 0.85f);
             tris.push_back(tr);
@@ -189,14 +306,20 @@ int main(int argc, char** argv) {
     const game::CharacterLod& L = m.lods[size_t(std::min(lod, m.lodCount - 1))];
     for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
     for (const game::RigidPart& p : m.rigid) {
-        const Mat4 xf = m.inverseBind[size_t(p.bone)].inverse() * p.local;
+        const bool weapon = p.stowBone >= 0 || p.hand != 0;
+        if (weapon && posed) continue;
+        const Mat4 xf = (posed ? world[size_t(p.bone)] : m.inverseBind[size_t(p.bone)].inverse()) * p.local;
         addMesh(p.lods[0], &xf, p.slot);
     }
     if (!obj.empty()) {
         std::ofstream f(obj);
         for (const Tri& t : tris)
-            for (int k = 0; k < 3; ++k) f << "v " << t.p[k].x << ' ' << t.p[k].y << ' ' << t.p[k].z << '\n';
-        for (size_t i = 0; i < tris.size(); ++i) f << "f " << i * 3 + 1 << ' ' << i * 3 + 2 << ' ' << i * 3 + 3 << '\n';
+            for (int k = 0; k < 3; ++k) f << "v " << t.p[k].x << ' ' << t.p[k].y << ' ' << t.p[k].z << "\nvt " << t.u[k] << ' ' << t.v[k] << '\n';
+        int group = -1;
+        for (size_t i = 0; i < tris.size(); ++i) {
+            if (tris[i].slot != group) group = tris[i].slot, f << "g " << SLOT[std::clamp(group, 0, game::SLOT_COUNT - 1)] << '\n';
+            f << "f " << i * 3 + 1 << '/' << i * 3 + 1 << ' ' << i * 3 + 2 << '/' << i * 3 + 2 << ' ' << i * 3 + 3 << '/' << i * 3 + 3 << '\n';
+        }
     }
     if (out.empty()) return 0;
 
@@ -204,11 +327,12 @@ int main(int argc, char** argv) {
     for (const Tri& t : tris)
         for (const Vec3& p : t.p) ylo = std::min(ylo, p.y), yhi = std::max(yhi, p.y);
     if (zy1 > zy0) ylo = zy0, yhi = zy1;
-    const int H = size, PW = size / 2 + (zy1 > zy0 ? size / 6 : 0);
+    const int H = size, PW = maskOnly ? size : size / 2 + (zy1 > zy0 ? size / 6 : 0);
     const float scale = float(H) * 0.94f / (yhi - ylo), cy = (ylo + yhi) * 0.5f;
     Canvas cv(PW * 4, H);
-    const float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int v = 0; v < 4; ++v) raster(cv, v * PW, PW, tris, yaws[v], scale, cy, wire);
+    if (maskOnly)
+        for (size_t i = 0; i < cv.c.size(); ++i) cv.c[i] = cv.z[i] > -1e9f ? Vec3{1, 1, 1} : Vec3{};
     std::vector<uint8_t> px(size_t(cv.w) * size_t(cv.h) * 4);
     for (size_t i = 0; i < cv.c.size(); ++i) {
         px[i * 4 + 0] = uint8_t(std::clamp(cv.c[i].x, 0.0f, 1.0f) * 255);

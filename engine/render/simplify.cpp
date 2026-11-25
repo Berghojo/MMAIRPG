@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numeric>
 #include <queue>
 
 namespace mm {
@@ -37,11 +38,12 @@ struct Candidate {
     float cost;
     uint32_t a, b, va, vb;
     Vec3 target;
+    bool takesAttributesOfB;
     bool operator>(const Candidate& o) const { return cost > o.cost; }
 };
 }  // namespace
 
-void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxError, size_t targetTriangles, std::vector<uint32_t>* origin) {
+void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxError, size_t targetTriangles, std::vector<uint32_t>* inputVertexOfOutput) {
     const size_t nv = pos.size(), nf = idx.size() / 3;
     if (nf == 0) return;
     std::vector<std::array<uint32_t, 3>> faces(nf);
@@ -81,20 +83,24 @@ void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxE
     std::vector<uint32_t> version(nv, 0);
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<Candidate>> heap;
     const double limit = double(maxError) * double(maxError);
+    const bool keepsInputPositions = inputVertexOfOutput != nullptr;
+    std::vector<uint32_t> attributeSource(nv);
+    std::iota(attributeSource.begin(), attributeSource.end(), 0u);
 
     auto push = [&](uint32_t a, uint32_t b) {
         if (locked[a] || locked[b]) return;
         Quadric q = Q[a];
         q += Q[b];
-        const Vec3 cands[3] = {pos[a], pos[b], (pos[a] + pos[b]) * 0.5f};
+        const Vec3 candidates[3] = {pos[a], pos[b], (pos[a] + pos[b]) * 0.5f};
+        const int candidateCount = keepsInputPositions ? 2 : 3;
         double best = 1e30;
-        Vec3 target = cands[2];
-        for (const Vec3& c : cands) {
-            const double e = q.eval(c);
-            if (e < best) best = e, target = c;
+        int bestCandidate = 0;
+        for (int k = 0; k < candidateCount; ++k) {
+            const double e = q.eval(candidates[k]);
+            if (e < best) best = e, bestCandidate = k;
         }
         if (best > limit) return;
-        heap.push({float(best), a, b, version[a], version[b], target});
+        heap.push({float(best), a, b, version[a], version[b], candidates[bestCandidate], bestCandidate == 1});
     };
     for (const auto& f : faces)
         for (int e = 0; e < 3; ++e) {
@@ -150,6 +156,7 @@ void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxE
         if (!ok) continue;
         // collapse b into a
         pos[c.a] = c.target;
+        if (c.takesAttributesOfB) attributeSource[c.a] = attributeSource[c.b];
         Q[c.a] += Q[c.b];
         for (uint32_t f : vf[c.b]) {
             if (faceDead[f]) continue;
@@ -175,14 +182,14 @@ void simplifyMesh(std::vector<Vec3>& pos, std::vector<uint32_t>& idx, float maxE
     std::vector<uint32_t> remap(nv, UINT32_MAX);
     std::vector<Vec3> outPos;
     std::vector<uint32_t> outIdx;
-    if (origin) origin->clear();
+    if (inputVertexOfOutput) inputVertexOfOutput->clear();
     for (size_t f = 0; f < nf; ++f) {
         if (faceDead[f]) continue;
         for (uint32_t v : faces[f]) {
             if (remap[v] == UINT32_MAX) {
                 remap[v] = uint32_t(outPos.size());
                 outPos.push_back(pos[v]);
-                if (origin) origin->push_back(v);
+                if (inputVertexOfOutput) inputVertexOfOutput->push_back(attributeSource[v]);
             }
             outIdx.push_back(remap[v]);
         }

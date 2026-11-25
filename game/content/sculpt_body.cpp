@@ -84,7 +84,7 @@ float Shape::dist(Vec3 p) const {
             break;
         }
         case Plane: v = q.y; break;
-        case Field: v = field->sample(p, boneMask, r.x + field->cell * 1.5f) - r.x; break;
+        case Field: v = field->sample(p, boneMask, r.x + field->cell * 1.5f) - (growth ? growth->thickness(field->nearestSkinPoint(p)) : r.x); break;
         case LoftK: v = loft->dist(p) - r.x; break;
         case Cylinder: {
             // rounded capped cylinder: radius and half length shrunk by the rounding, then inflated by it
@@ -1423,38 +1423,6 @@ void Sculptor::prosthetics() {
             add(st, cyl(r.chest, {x, tall - 0.04f, zb - 0.012f}, {x, tall + 0.04f, zb - 0.013f}, 0.017f, 0.001f)).sub();
         }
     }
-}
-
-// ------------------------------------------------------------------ underwear base layer
-
-constexpr float BRIEF_LEG_LENGTH = 0.075f;
-constexpr float BOXER_LEG_LENGTH = 0.17f;
-
-void Sculptor::underwear() {
-    if (automaton()) return;  // the chassis plating is the base
-    const size_t from = layers.size();
-    const int brief = layer(CLOTH2, 0.005f);
-    wrapCentre(brief, bit(R_HIPS), UNDERWEAR_OFFSET);
-    add(brief, cut(r.spine, {0, -0.07f, 0}, {0, 1, 0}, 0.003f));  // waistband below the navel
-    for (int s = 0; s < 2; ++s) {  // short legs: covers the groin whatever the hip/thigh split of the body
-        const int leg = layer(CLOTH2, 0.005f);
-        wrap(leg, bit(R_THIGH), UNDERWEAR_OFFSET, s);
-        add(leg, cut(r.spine, {0, -0.07f, 0}, {0, 1, 0}, 0.003f));
-        add(leg, cut(r.thigh[I(s)], {0, ph.fem >= 0.5f ? -BRIEF_LEG_LENGTH : -BOXER_LEG_LENGTH, 0}, {0, -1, 0}, 0.003f));
-    }
-    if (ph.fem >= 0.5f) {  // bandeau over the bust, lower at the back
-        const int band = layer(CLOTH2, 0.005f);
-        wrapCentre(band, bit(R_TORSO), UNDERWEAR_OFFSET);
-        LoftStyle st;  // spans the cleavage instead of moulding each breast
-        st.drop = 1.2f;
-        st.smooth = 2;
-        st.hullArc = 1.1f;    // front only: under the arms it stays close
-        st.offset = 0.003f;   // over the field's rounding of the nipples
-        drapeTorso(band, st);
-        add(band, cut(r.chest, {0, 0.095f, 0}, {0, 1, -0.3f}, 0.003f));
-        add(band, cut(r.chest, {0, -0.025f, 0}, {0, -1, 0}, 0.003f));
-    }
-    for (size_t i = from; i < layers.size(); ++i) layers[i].equip = LAYER_UNDERWEAR;
 }
 
 // ------------------------------------------------------------------ extra limb (Zusatzglied)

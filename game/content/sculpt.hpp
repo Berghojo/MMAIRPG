@@ -12,6 +12,7 @@
 #include "engine/render/hardsurface.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/humanbeard.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/sim/character.hpp"
 
@@ -85,6 +86,7 @@ struct Shape {
     Vec3 ax{1, 0, 0}, ay{0, 1, 0}, az{0, 0, 1};  // local frame (plane normal = ay)
     Vec3 r{0.1f, 0.1f, 0.1f};                    // radii, box half extents; cone: r.x start, r.y end; cylinder: r.x; field: r.x inflation
     const BodyField* field = nullptr;            // Field: the skin of the bones in `boneMask`
+    const FacialHairGrowth* growth = nullptr;
     const Loft* loft = nullptr;                  // LoftK (r.x: inflation)
     uint32_t boneMask = 0;
     float round = 0, shellT = 0, k = 0, noiseAmp = 0, noiseFreq = 1;
@@ -126,7 +128,7 @@ struct Layer {
     float cell = 0.01f;
     bool proxy = false;  // not meshed: only shapes the field for occlusion and hidden-surface tests
     bool hard = false;   // smooth hard-surface plate: simplified more coarsely
-    /** What the layer belongs to: an EquipSlot, LAYER_UNDERWEAR, or -1 (body, hair, prostheses). */
+    /** What the layer belongs to: an EquipSlot, or -1 (body, hair, prostheses). */
     int8_t equip = -1;
     HairFlow flow;
     std::vector<Shape> shapes;
@@ -135,18 +137,16 @@ struct Layer {
     void finish();
 };
 
-constexpr int8_t LAYER_UNDERWEAR = EQ_COUNT;
-
 /**
  * Equipment layering (inside -> out). Every piece wraps the body field with an offset; a piece that goes over
  * another sits at least LAYER_GAP further out where they overlap, so the inner surface is buried deep enough for
  * the hidden-surface test (characters.cpp drops triangles more than 4 mm inside another layer) and never z-fights:
- *   skin < underwear (UNDERWEAR_OFFSET) < Hose < Schuhe (Hose tucked in) < Oberteil (over the waistband)
+ *   skin (SKIN_CLEARANCE) < Hose < Schuhe (Hose tucked in) < Oberteil (over the waistband)
  *   < Schultern (over the top) < Rucksack (outermost, placed on the outer surface); Kopf sits on the head.
  * Greaves plates are the one exception: they strap over the boot shafts.
  */
 constexpr float LAYER_GAP = 0.0045f;
-constexpr float UNDERWEAR_OFFSET = 0.002f;
+constexpr float SKIN_CLEARANCE = 0.002f;
 
 /** Body proportions derived from the sliders. */
 struct Physique {
@@ -199,6 +199,7 @@ public:
     static constexpr float ARMOUR_CREASE = 14.0f;
     std::vector<Modelled> modelled;
     std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
+    std::optional<FacialHairGrowth> facialHairGrowth;
     uint32_t seed = 1;
     float clothOffset = 0;  // extra inflation for garments over automaton plating
     std::vector<Shape> lips;  // upper and lower lip (tinted LIPS layer)
@@ -292,8 +293,6 @@ public:
     Vec3 headSurface(int onLayer, Vec3 p, Vec3 dir);
     void automatonChassis();
     void prosthetics();
-    /** The plain base layer that is part of the body: briefs (humans, ratfolk), a bandeau on feminine bodies. */
-    void underwear();
     /** Zusatzglied: spine mount plus claw arm, steam tail or manipulator (rigid, weights blended for sway). */
     void extraLimb(int model);
     void mechArmPart(int side, int model, bool fullArm);
@@ -368,7 +367,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
 /** Hair and the equipped items in layer order (sculpt_outfit.cpp); tags each item's layers with its slot. */
 void dressOutfit(Sculptor& S);
 void attachWeapons(Sculptor& S);
-/** The whole sculpting sequence of buildCharacter (body, underwear, chassis, outfit, prostheses, weapons),
+/** The whole sculpting sequence of buildCharacter (body, chassis, outfit, prostheses, weapons),
  * every layer finished; tests use it to inspect the layers without meshing. */
 void sculptCharacter(Sculptor& S);
 

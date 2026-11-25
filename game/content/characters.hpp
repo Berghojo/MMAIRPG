@@ -118,7 +118,13 @@ mm::Pose characterBindRotations();
 const std::vector<mm::Mat4>& characterBindPose();
 /** The bind pose with the upper arms raised to upperArmAngle (radians from the body), as on turnaround sheets. */
 constexpr float BIND_LEG_ANGLE = 0.05f;
-mm::Pose characterTurnaroundPose(float upperArmAngle, float legAngle = BIND_LEG_ANGLE);
+struct TurnaroundDetail {
+    float armForward = 0;
+    float elbow = 0;
+    float lean = 0;
+    float shrug = 0;
+};
+mm::Pose characterTurnaroundPose(float upperArmAngle, float legAngle = BIND_LEG_ANGLE, const TurnaroundDetail& detail = {});
 /** Inverses of characterBindPose(): skinning matrix = animated world * inverse bind. */
 const std::vector<mm::Mat4>& characterInverseBind();
 

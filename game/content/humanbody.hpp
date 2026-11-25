@@ -39,6 +39,7 @@ struct BodyField {
     void weights(mm::Vec3 p, float* boneWeights, size_t bones) const;
     /** Bounds of the skin of the bones in `boneMask`. */
     void bounds(uint32_t boneMask, mm::Vec3& lo, mm::Vec3& hi) const;
+    mm::Vec3 nearestSkinPoint(mm::Vec3 p) const;
 };
 
 struct HumanBody {
@@ -67,6 +68,17 @@ std::string humanAssetDir();
 bool humanBodyAvailable();
 /** Vertex count of HumanBody::body (the render vertices of the skin mesh); 0 without the asset. */
 size_t humanBodyVertexCount();
+enum UnderwearMark : uint8_t { UW_FEMININE_BRIEFS = 1, UW_FEMININE_TOP = 2, UW_MASCULINE_BRIEFS = 4 };
+const std::vector<uint8_t>& humanUnderwearMarks();
+enum BodyPart : uint8_t { PART_TORSO, PART_ARM_LEFT, PART_ARM_RIGHT, PART_HEAD, PART_LEG_LEFT, PART_LEG_RIGHT, PART_HAND_LEFT, PART_HAND_RIGHT, PART_COUNT };
+std::array<float, PART_COUNT> bodyPartShares(const mm::SkinInfluence& skin);
+struct ConceptFit {
+    mm::Vec3 head;
+    float shoulderInset = 0;
+    float armLength = 1;
+    std::vector<mm::Vec3> offsets;
+};
+const std::array<ConceptFit, 2>& humanConceptFit();
 /** Morphs and fits the MakeHuman body for a human Appearance. Requires humanBodyAvailable(). */
 HumanBody buildHumanBody(const Appearance& a);
 
