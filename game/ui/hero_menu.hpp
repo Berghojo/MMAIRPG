@@ -90,7 +90,7 @@ private:
     void clampScroll();
     HeroEquip applyItem(int index, const ArmourSet& worn) const;
     HeroEquip pressInColours(HeroKey key, const ArmourSet& worn, const PieceColourSet& colours);
-    void enterColours(const ArmourSet& worn, const PieceColourSet& colours);
+    void enterColours(const PieceColourSet& colours);
     void selectChannel(int channel, const PieceColourSet& colours);
     HeroEquip colourChange(int value) const;
 

@@ -393,14 +393,17 @@ TEST("Farbspalte: Rechts aus den Items betritt sie, Links vom ersten Muster kehr
     CHECK(menu.column() == HeroColumn::Items);
 }
 
-TEST("Farbspalte: leerer Platz laesst sich nicht betreten") {
+TEST("Farbspalte: leerer Platz zeigt die Spalte, liefert aber keine Aenderung") {
     Appearance look = armouredLook();
     look.equipment[EQ_HEAD] = ITEM_NONE;
     const ArmourSet worn = armourOf(look);
-    HeroMenu menu;
-    menu.open(worn, look.species);
+    HeroMenu menu = menuOnColours(look);
+    CHECK(menu.column() == HeroColumn::Colours);
+    CHECK(!menu.press(HeroKey::Confirm, worn).setColour);
+    CHECK(!menu.press(HeroKey::Clear, worn).setColour);
     menu.press(HeroKey::Right, worn);
-    menu.press(HeroKey::Right, worn);
+    CHECK_EQ(menu.swatch(), 0);
+    menu.press(HeroKey::Left, worn);
     CHECK(menu.column() == HeroColumn::Items);
 }
 

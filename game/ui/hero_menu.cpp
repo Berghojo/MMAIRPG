@@ -135,8 +135,7 @@ void HeroMenu::selectChannel(int channel, const PieceColourSet& colours) {
     swatch_ = colours[size_t(slot_)][size_t(channel_)];
 }
 
-void HeroMenu::enterColours(const ArmourSet& worn, const PieceColourSet& colours) {
-    if (worn[size_t(slot_)] == ITEM_NONE) return;
+void HeroMenu::enterColours(const PieceColourSet& colours) {
     column_ = HeroColumn::Colours;
     selectChannel(0, colours);
 }
@@ -151,6 +150,8 @@ HeroEquip HeroMenu::colourChange(int value) const {
 }
 
 HeroEquip HeroMenu::pressInColours(HeroKey key, const ArmourSet& worn, const PieceColourSet& colours) {
+    const bool bare = worn[size_t(slot_)] == ITEM_NONE;
+    if (bare && key != HeroKey::Left) return {};
     const int count = pieceSwatchCount(worn[size_t(slot_)], channel_, species_);
     switch (key) {
         case HeroKey::Up: selectChannel(channel_ - 1, colours); return {};
@@ -186,7 +187,7 @@ HeroEquip HeroMenu::press(HeroKey key, const ArmourSet& worn, const PieceColourS
         }
         case HeroKey::Left: column_ = HeroColumn::Slots; return {};
         case HeroKey::Right:
-            if (column_ == HeroColumn::Items) enterColours(worn, colours);
+            if (column_ == HeroColumn::Items) enterColours(colours);
             else column_ = HeroColumn::Items;
             return {};
         case HeroKey::Confirm:
