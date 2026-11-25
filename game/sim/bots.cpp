@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/sim/formation.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -243,9 +244,8 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     }
     if (!leader.alive()) return in;
     const Vec2 fwd{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)}, right{fwd.y, -fwd.x};
-    const float side = (a.slot % 2 ? 1.0f : -1.0f) * (a.slot >= 3 ? 2.2f : 1.4f);
-    const float back = cd.role == PartyRole::Damage && a.cls == ClassId::Klinge ? 1.4f : cd.role == PartyRole::Tank ? 1.0f : 2.6f;
-    Vec2 goal = leaderPos - fwd * back + right * side;
+    const FormationSpot spot = formationSpot(a.slot, a.cls);
+    Vec2 goal = leaderPos - fwd * spot.back + right * spot.side;
     if (!walkable(a, goal.x, goal.y)) goal = leaderPos - fwd * 1.0f;
     const float dist = length(goal - me);
     if (dist > 45.0f) {  // hopelessly stuck behind geometry: catch up

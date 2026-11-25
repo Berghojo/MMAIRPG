@@ -22,6 +22,9 @@
 #include "game/sim/world_sim.hpp"
 #include "game/sim/dungeon.hpp"
 #include "game/sim/radiation.hpp"
+#include "game/sim/formation.hpp"
+#include "game/sim/raid_escape.hpp"
+#include "game/sim/raid_view.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -939,6 +942,61 @@ TEST("Raid-Simulation: zehn Bots raeumen den Reaktor in unter 20 Minuten, determ
     CHECK_EQ(a.elapsed, b.elapsed);
     CHECK_EQ(a.deaths, b.deaths);
     CHECK(a.finalPositions == b.finalPositions);
+}
+
+TEST("Raid-Flucht: das Ziel liegt auf festem Boden der Arena, nie auf angekuendigten oder gefallenen Stuecken") {
+    DungeonFixture f;
+    int tested = 0;
+    for (size_t k = 0; k < f.layout.bossSites.size(); ++k) {
+        const game::BossSite& site = f.layout.bossSites[k];
+        for (const game::Room& room : f.layout.rooms) {
+            if (room.segment < site.firstSegment || room.segment >= site.firstSegment + site.segments || room.kind == game::RoomKind::Pool) continue;
+            const uint64_t pending = game::segmentMask(room.segment);
+            const Vec2 from = room.r.center();
+            CHECK(game::standsOnSegments(f.layout, from, pending));
+            Vec2 goal;
+            CHECK(game::safeFloorGoal(f.layout, int(k), pending, from, goal));
+            CHECK(!game::standsOnSegments(f.layout, goal, pending));
+            CHECK(site.arena.contains(goal.x, goal.y, -2.0f));
+            ++tested;
+        }
+    }
+    CHECK(tested > 0);
+}
+
+TEST("Raid-Flucht: bei allen Stuecken unsicher liegt ein Ziel nie darauf, ungueltige Begegnung ohne Ziel") {
+    DungeonFixture f;
+    const game::BossSite& site = f.layout.bossSites[0];
+    uint64_t everything = 0;
+    for (const game::Room& room : f.layout.rooms) everything |= game::segmentMask(room.segment);
+    Vec2 goal;
+    if (game::safeFloorGoal(f.layout, 0, everything, site.pos, goal)) CHECK(!game::standsOnSegments(f.layout, goal, everything));
+    CHECK(!game::safeFloorGoal(f.layout, 99, 0, site.pos, goal));
+    CHECK(game::safeFloorGoal(f.layout, 0, 0, site.pos, goal));
+}
+
+TEST("Formation: zehn Plaetze in zwei Reihen ohne Ueberlappung, zweite Gruppe hinter der ersten") {
+    const game::ClassId classes[] = {game::ClassId::Bollwerk, game::ClassId::Klinge, game::ClassId::Schuetze, game::ClassId::Feldscher};
+    for (const game::ClassId a : classes)
+        for (const game::ClassId b : classes)
+            for (int i = 0; i < game::RAID_SIZE; ++i)
+                for (int j = i + 1; j < game::RAID_SIZE; ++j) {
+                    const game::FormationSpot p = game::formationSpot(i, a), q = game::formationSpot(j, b);
+                    CHECK(length(Vec2{p.side - q.side, p.back - q.back}) >= 1.4f);
+                }
+    for (int i = 0; i < game::GROUP_SIZE; ++i)
+        CHECK(game::formationSpot(i + game::GROUP_SIZE, game::ClassId::Bollwerk).back > game::formationSpot(i, game::ClassId::Feldscher).back - 1.7f);
+    CHECK_EQ(game::formationLane(0), 0);
+    CHECK_EQ(game::formationLane(1), 1);
+    CHECK_EQ(game::formationLane(2), -1);
+    CHECK_EQ(game::formationLane(game::GROUP_SIZE), 0);
+}
+
+TEST("Raid-Banner: blendet ein, steht, blendet aus") {
+    CHECK_NEAR(game::raidBannerAlpha(game::RAID_BANNER_SECONDS), 0.0, 1e-6);
+    CHECK_NEAR(game::raidBannerAlpha(game::RAID_BANNER_SECONDS * 0.5f), 1.0, 1e-6);
+    CHECK_NEAR(game::raidBannerAlpha(0.0f), 0.0, 1e-6);
+    CHECK(game::raidBannerAlpha(0.6f) > 0.4f && game::raidBannerAlpha(0.6f) < 0.6f);
 }
 
 namespace {
