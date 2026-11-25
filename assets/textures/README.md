@@ -52,7 +52,7 @@ mit; sie ersetzt die Rezeptkachel des Slots, die Reliefstaerke wird mit `CHARACT
 multipliziert, und DYNAMIC_FS laesst fuer gescannte Stoffe das Ausblenden der Rezept-Fadenstruktur weg.
 
 Unterstadt-Satz (`scan_undercity_*`, nur mit Scans vorhanden, Reihenfolge `game::UndercityLayer`): die vergrabenen
-Werke (DYNAMIC_FS Materialtypen 5/6, Textureinheiten 19-21). Fehlt der Satz, bleiben die prozeduralen Ziegel,
+Werke (DYNAMIC_FS Materialtypen 5/6, Textureinheiten 21-23). Fehlt der Satz, bleiben die prozeduralen Ziegel,
 Platten und Gitter.
 
 Jede Datei gibt es in 2K (gepinnt) und 4K (URL vorhanden, Hash beim ersten Laden mit `--pin` eintragen und den

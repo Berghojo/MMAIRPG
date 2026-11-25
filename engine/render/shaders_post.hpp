@@ -17,12 +17,19 @@ void main() {
 
 /** Aerial perspective: analytic exponential height fog lit by the sky and the sun (Mie lobe). */
 inline const std::string ATMOS = R"(
+vec3 styleSky(vec3 radiance, vec3 dir) {
+  if (style.skySaturation == 1.0 && style.skyHorizonGlow <= 0.0) return radiance;
+  float luminance = dot(radiance, vec3(0.2126, 0.7152, 0.0722));
+  vec3 graded = max(mix(vec3(luminance), radiance, style.skySaturation), 0.0);
+  float towardsHorizon = pow(1.0 - clamp(dir.y, 0.0, 1.0), 4.0);
+  return graded + style.skyHorizon * (style.skyHorizonGlow * towardsHorizon * luminance);
+}
 vec3 fogInscatter(vec3 dir) {
   vec3 sky = skyRadiance(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)), 2.5) * u_misc.x;
   float mu = dot(dir, u_sunDir.xyz);
   float g = 0.7;
   float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-  return (sky + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb;  // GASLIGHT: soot tint
+  return styleSky((sky + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb, dir);  // GASLIGHT: soot tint
 }
 float fogAmount(vec3 cam, vec3 dir, float dist) {
   float d0 = u_fog.x, k = u_fog.y;
@@ -94,7 +101,7 @@ void main() {
       col += vec3(star) * u_misc.y * smoothstep(0.0, 0.25, dir.y) * 0.25;
     }
     vec4 c = clouds(dir);
-    col = mix(col, c.rgb, c.a);
+    col = styleSky(mix(col, c.rgb, c.a), dir);
     o_color = vec4(col + gaslightHaze(v_uv, 1e30), 1.0);  // GASLIGHT
     return;
   }
@@ -213,7 +220,7 @@ void main() {
 }
 )";
 
-inline const std::string BLOOM_PREFILTER_FS = R"(#version 450 core
+inline const std::string BLOOM_PREFILTER_FS = glsl::HEADER + R"(
 layout(binding = 0) uniform sampler2D u_src;
 layout(binding = 1) uniform sampler2D u_exposure;
 in vec2 v_uv;
@@ -224,9 +231,9 @@ void main() {
             texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb) * 0.25;
   c *= texelFetch(u_exposure, ivec2(0), 0).r;
   float br = max(c.r, max(c.g, c.b));
-  float soft = clamp(br - 0.8, 0.0, 1.0);
+  float soft = clamp(br - style.bloomKnee, 0.0, 1.0);
   soft = soft * soft * 0.5;
-  float w = max(soft, br - 1.3) / max(br, 1e-4);
+  float w = max(soft, br - style.bloomThreshold) / max(br, 1e-4);
   o_color = vec4(min(c * w, vec3(60.0)), 1.0);
 }
 )";
@@ -259,22 +266,17 @@ void main() {
 }
 )";
 
-/**
- * Exposure, bloom, ACES and grading. CONCEPT (u_look = 1): a prototype of the concept art's look on top -
- * a small Kuwahara filter flattens surfaces into brush strokes (more with distance), the depth Laplacian
- * draws ink lines behind silhouettes and a warm rim light on their inner edge (planes have a linear
- * reverse-Z depth in screen space, so only creases and silhouettes respond), then a brass/umber grade.
- */
 inline const std::string TONEMAP_FS = glsl::HEADER + R"(
 layout(binding = 0) uniform sampler2D u_hdr;
 layout(binding = 1) uniform sampler2D u_bloom;
 layout(binding = 2) uniform sampler2D u_exposure;
-layout(binding = 3) uniform sampler2D u_depth;  // CONCEPT: scene depth (reverse-Z, view depth = near / depth)
-uniform float u_bloomStrength;
-uniform int u_look;  // CONCEPT: 0 standard, 1 concept-art look
+layout(binding = 3) uniform sampler2D u_depth;
 in vec2 v_uv;
 out vec4 o_color;
-// Stephen Hill's ACES fit (sRGB -> AP1 -> RRT/ODT -> sRGB)
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+const int TONEMAP_FILMIC = 1;
+const int TONEMAP_PAINTED = 2;
+
 vec3 acesFitted(vec3 c) {
   const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
   const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
@@ -283,15 +285,35 @@ vec3 acesFitted(vec3 c) {
   vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
   return clamp(outM * (a / b), 0.0, 1.0);
 }
+vec3 hableCurve(vec3 x) {
+  const float A = 0.15, B = 0.50, C = 0.10, D = 0.20, E = 0.02, F = 0.30;
+  return (x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F) - E / F;
+}
+vec3 hableFilmic(vec3 c) {
+  const float WHITE_POINT = 11.2, EXPOSURE_BIAS = 2.0;
+  return clamp(hableCurve(c * EXPOSURE_BIAS) / hableCurve(vec3(WHITE_POINT)), 0.0, 1.0);
+}
+vec3 acesOnLuminance(vec3 c) {
+  float luminance = dot(c, LUMA);
+  if (luminance <= 1e-6) return vec3(0.0);
+  vec3 mapped = c * (dot(acesFitted(vec3(luminance)), LUMA) / luminance);
+  float peak = max(mapped.r, max(mapped.g, mapped.b));
+  if (peak <= 1.0) return mapped;
+  return mix(mapped / peak, vec3(1.0), 1.0 - 1.0 / peak);
+}
+vec3 tonemap(vec3 c) {
+  if (style.tonemapper == TONEMAP_FILMIC) return hableFilmic(c);
+  if (style.tonemapper == TONEMAP_PAINTED) return acesOnLuminance(c);
+  return acesFitted(c);
+}
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float luma(vec3 c) { return dot(c, LUMA); }
 
-// ---- CONCEPT
 float rawDepth(ivec2 p, ivec2 hi) { return texelFetch(u_depth, clamp(p, ivec2(0), hi), 0).r; }
-// Kuwahara over four overlapping 3x3 quadrants; colours compressed (c / (1 + c)) so highlights do not
-// dominate the variance, the quadrants weighted by inverse variance instead of a hard pick (no block noise)
-vec3 painterly(ivec2 px, ivec2 hi, float exposure) {
+float viewDepth(float raw) { return raw > 0.0 ? u_misc.w / raw : 1e5; }
+
+vec3 kuwahara(ivec2 px, ivec2 hi, float exposure) {
   vec3 acc = vec3(0.0);
   float wsum = 0.0;
   for (int q = 0; q < 4; q++) {
@@ -313,76 +335,107 @@ vec3 painterly(ivec2 px, ivec2 hi, float exposure) {
   vec3 c = min(acc / wsum, vec3(0.995));
   return c / (1.0 - c);
 }
-vec3 conceptGrade(vec3 c, ivec2 px) {
-  // pull greens and blues towards the umber/brass palette (the concept art has hardly any); reds, brass
-  // and fire keep their colour - they are the accents
+
+struct Silhouette {
+  float ink;
+  float glow;
+  float distance;
+};
+Silhouette silhouette(ivec2 px, ivec2 hi) {
+  float dc = rawDepth(px, hi);
+  float dl = rawDepth(px + ivec2(-1, 0), hi), dr = rawDepth(px + ivec2(1, 0), hi);
+  float dd = rawDepth(px + ivec2(0, -1), hi), du = rawDepth(px + ivec2(0, 1), hi);
+  float d1 = rawDepth(px + ivec2(-1, -1), hi), d2 = rawDepth(px + ivec2(1, 1), hi);
+  float d3 = rawDepth(px + ivec2(-1, 1), hi), d4 = rawDepth(px + ivec2(1, -1), hi);
+  float laplacian = (dl + dr - 2.0 * dc) + (dd + du - 2.0 * dc) + 0.5 * ((d1 + d2 - 2.0 * dc) + (d3 + d4 - 2.0 * dc));
+  float nearerNeighbour = laplacian / max(dc, 1e-7);
+  float front = u_misc.w / max(max(max(dl, dr), max(dd, du)), max(max(d1, d2), max(d3, d4)));
+  Silhouette s;
+  s.distance = viewDepth(dc);
+  s.ink = smoothstep(0.3, 1.0, nearerNeighbour) * (1.0 - smoothstep(20.0, 120.0, front));
+  s.glow = smoothstep(0.04, 0.25, -nearerNeighbour) * (1.0 - smoothstep(15.0, 45.0, s.distance));
+  return s;
+}
+float brightestAround(ivec2 px, ivec2 hi, float exposure) {
+  float brightest = 0.0;
+  for (int k = 0; k < 4; k++) {
+    ivec2 o = k == 0 ? ivec2(-2, 0) : k == 1 ? ivec2(2, 0) : k == 2 ? ivec2(0, -2) : ivec2(0, 2);
+    brightest = max(brightest, luma(texelFetch(u_hdr, clamp(px + o, ivec2(0), hi), 0).rgb * exposure));
+  }
+  return brightest;
+}
+vec3 stylise(vec3 hdr, ivec2 px, ivec2 hi, float exposure, out float ink) {
+  Silhouette s = silhouette(px, hi);
+  ink = s.ink * style.outline;
+  float paint = style.painterly * smoothstep(10.0, 60.0, s.distance);
+  if (paint > 0.01) hdr = mix(hdr, kuwahara(px, hi, exposure), paint);
+  float glow = s.glow * style.silhouetteGlow;
+  if (glow > 0.01) hdr += style.glowColour * glow * min(brightestAround(px, hi, exposure), 1.5);
+  return hdr;
+}
+
+vec3 sunShafts(ivec2 hi) {
+  const int STEPS = 24;
+  const float DECAY = 0.94, STRENGTH = 0.05;
+  if (u_sunDir.w < 0.5) return vec3(0.0);
+  vec4 sunClip = u_viewProj * vec4(u_sunDir.xyz, 0.0);
+  if (sunClip.w <= 0.0) return vec3(0.0);
+  vec2 towardsSun = sunClip.xy / sunClip.w * 0.5 + 0.5 - v_uv;
+  float aspect = u_viewport.x * u_viewport.w;
+  float reach = 1.0 - smoothstep(0.15, 0.9, length(towardsSun * vec2(aspect, 1.0)));
+  if (reach <= 0.0) return vec3(0.0);
+  vec2 stepUv = towardsSun / float(STEPS);
+  vec2 uv = v_uv + stepUv * hash(gl_FragCoord.xy);
+  float open = 0.0, weight = 1.0, total = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
+    open += (rawDepth(ivec2(uv * vec2(hi + 1)), hi) <= 0.0 ? 1.0 : 0.0) * weight;
+    total += weight;
+    weight *= DECAY;
+    uv += stepUv;
+  }
+  return u_sunColor.rgb * (open / max(total, 1e-4)) * reach * reach * style.shafts * STRENGTH;
+}
+
+vec3 pullTowardsUmber(vec3 c) {
   float l = luma(c);
   vec3 sepia = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));
   sepia *= l / max(luma(sepia), 1e-4);
   float cool = smoothstep(-0.02, 0.12, max(c.g, c.b) - c.r);
-  c = mix(c, sepia, 0.15 + 0.45 * cool);
-  l = luma(c);
-  c = max(mix(vec3(l), c, 1.22), 0.0);
-  // split toning: cool umber shadows, golden highlights
-  c *= mix(vec3(0.97, 0.94, 0.93), vec3(1.08, 0.99, 0.82), smoothstep(0.04, 0.6, l));
-  // open the shadows (painted darks are never black), gentle S-curve, lifted warm blacks
-  vec3 g = pow(clamp(c, 0.0, 1.0), vec3(0.45));
-  g = mix(g, g * g * (3.0 - 2.0 * g), 0.15);
-  c = g * g * 0.94 + vec3(0.03, 0.022, 0.014);
-  // brown vignette
-  vec2 q = v_uv - 0.5;
-  c *= mix(vec3(1.0), vec3(0.58, 0.47, 0.38), smoothstep(0.08, 0.5, dot(q, q)));
-  // static canvas grain
-  return c * (1.0 + (hash(vec2(px)) - 0.5) * 0.035);
+  return mix(c, sepia, (0.15 + 0.45 * cool) * style.umberPull);
 }
-// ---- /CONCEPT
+vec3 toneCurve(vec3 c) {
+  vec3 g = pow(clamp(c, 0.0, 1.0), vec3(0.5) / style.gamma);
+  g = mix(g, g * g * (3.0 - 2.0 * g), style.contrast - 1.0);
+  return g * g * style.gain + style.lift;
+}
+vec3 grade(vec3 c, ivec2 px) {
+  if (style.umberPull > 0.0) c = pullTowardsUmber(c);
+  float l = luma(c);
+  c = max(mix(vec3(l), c, style.saturation), 0.0);
+  c *= mix(style.shadowTint, style.highlightTint, smoothstep(style.splitLow, style.splitHigh, l));
+  if (style.toneCurve != 0) c = toneCurve(c);
+  vec2 q = v_uv - 0.5;
+  float d = dot(q, q);
+  float edge = style.vignetteInner > 0.0 ? smoothstep(style.vignetteInner, 0.5, d) : d;
+  c *= mix(vec3(1.0), style.vignetteColour, style.vignette * edge);
+  if (style.grain > 0.0) c *= 1.0 + (hash(vec2(px)) - 0.5) * style.grain;
+  return c;
+}
 
 void main() {
   float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
-  vec3 bloom = texture(u_bloom, v_uv).rgb * u_bloomStrength;
-  vec3 c;
-  if (u_look == 1) {  // CONCEPT
-    ivec2 px = ivec2(gl_FragCoord.xy);
-    ivec2 hi = textureSize(u_hdr, 0) - 1;
-    float dc = rawDepth(px, hi);
-    float dl = rawDepth(px + ivec2(-1, 0), hi), dr = rawDepth(px + ivec2(1, 0), hi);
-    float dd = rawDepth(px + ivec2(0, -1), hi), du = rawDepth(px + ivec2(0, 1), hi);
-    float d1 = rawDepth(px + ivec2(-1, -1), hi), d2 = rawDepth(px + ivec2(1, 1), hi);
-    float d3 = rawDepth(px + ivec2(-1, 1), hi), d4 = rawDepth(px + ivec2(1, -1), hi);
-    // > 0: a nearer surface borders this pixel (outline side), < 0: this pixel is the near edge (rim side)
-    float lap = (dl + dr - 2.0 * dc) + (dd + du - 2.0 * dc) + 0.5 * ((d1 + d2 - 2.0 * dc) + (d3 + d4 - 2.0 * dc));
-    float rel = lap / max(dc, 1e-7);
-    float front = u_misc.w / max(max(max(dl, dr), max(dd, du)), max(max(d1, d2), max(d3, d4)));
-    float dist = dc > 0.0 ? u_misc.w / dc : 1e5;
-    float ink = smoothstep(0.3, 1.0, rel) * (1.0 - smoothstep(20.0, 120.0, front));
-    float rim = smoothstep(0.04, 0.25, -rel) * (1.0 - smoothstep(15.0, 45.0, dist));
-
-    vec3 hdr = texelFetch(u_hdr, px, 0).rgb * exposure;
-    // brush strokes only behind the action: figures and props up close stay crisp, as in the concept art
-    float paint = 0.85 * smoothstep(10.0, 60.0, dist);
-    if (paint > 0.01) hdr = mix(hdr, painterly(px, hi, exposure), paint);
-    if (rim > 0.01) {  // light wrapping around a silhouette from the bright haze behind it
-      float back = 0.0;
-      for (int k = 0; k < 4; k++) {
-        ivec2 o = k == 0 ? ivec2(-2, 0) : k == 1 ? ivec2(2, 0) : k == 2 ? ivec2(0, -2) : ivec2(0, 2);
-        back = max(back, luma(texelFetch(u_hdr, clamp(px + o, ivec2(0), hi), 0).rgb * exposure));
-      }
-      hdr += vec3(1.0, 0.68, 0.4) * 0.6 * rim * min(back, 1.5);
-    }
-    hdr += bloom;
-    hdr *= mix(1.0, 0.5, ink);  // umber ink line, applied in HDR so bloom cannot wash it out
-    c = conceptGrade(acesFitted(hdr), px);
-  } else {
-    c = acesFitted(texture(u_hdr, v_uv).rgb * exposure + bloom);
-    // gentle grading: a touch of saturation and warm highlights / cool shadows
-    float l = luma(c);
-    c = mix(vec3(l), c, 1.08);
-    c *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l));
-    vec2 q = v_uv - 0.5;
-    c *= 1.0 - dot(q, q) * 0.35;
-  }
-  c = toSrgb(clamp(c, 0.0, 1.0));
-  o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));  // luma in alpha for FXAA
+  vec3 bloom = texture(u_bloom, v_uv).rgb * style.bloomStrength;
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  ivec2 hi = textureSize(u_hdr, 0) - 1;
+  vec3 hdr = texture(u_hdr, v_uv).rgb * exposure;
+  float ink = 0.0;
+  if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, px, hi, exposure, ink);
+  if (style.shafts > 0.0) hdr += sunShafts(hi) * exposure;
+  hdr += bloom;
+  if (ink > 0.0) hdr *= 1.0 - ink;
+  vec3 c = toSrgb(clamp(grade(tonemap(hdr), px), 0.0, 1.0));
+  o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }
 )";
 

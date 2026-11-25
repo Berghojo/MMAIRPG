@@ -7,6 +7,7 @@
 #include <string>
 
 #include "engine/core/rng.hpp"
+#include "engine/render/art_style.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/platform/window.hpp"
 #include "game/game.hpp"
@@ -28,6 +29,7 @@ struct Args {
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;  // e.g. "attack" for screenshots in action
     std::string ui;        // --ui: open a menu / panel (screenshots of the interface)
+    std::vector<game::ArmourChoice> armour;
     int showcase = -1;
     std::string assets;
     std::string dumpShaders;  // --dump-shaders: build every program, write the sources there, exit
@@ -78,11 +80,14 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
-        "  --ui <menu|steuerung|klassen|gruppe>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|held>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --anlegen <platz>:<item>  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
-        "  --style <standard|konzept> Bildstil; konzept = Prototyp des Concept-Art-Looks (im Spiel F4)\n"
+        "  --kunststil <A|B|C|D>     Bildstil (im Spiel F4 schaltet weiter): A Grounded (Standard), B Stylized PBR,\n"
+        "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric\n"
+        "  --style <standard|konzept> wie --kunststil A bzw. C\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
@@ -91,6 +96,10 @@ void usage() {
         "  --turnaround              Showcase-Figuren in der Pose der Konzeptblaetter: Arme ausgestreckt, ohne Waffen\n"
         "  --armwinkel <grad>        Turnaround-Pose: Arme so weit vom Koerper abgespreizt (Standard 43, T-Pose 90)\n"
         "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
+        "  --armvor <grad>           Turnaround-Pose: abgespreizte Arme so weit nach vorn geschwenkt (Standard 0)\n"
+        "  --ellbogen <grad>         Turnaround-Pose: Ellbogen so weit gebeugt (Standard 0)\n"
+        "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
+        "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --no-hud");
 }
@@ -155,6 +164,15 @@ Args parse(int argc, char** argv) {
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
         else if (k == "--ui") a.ui = val();
+        else if (k == "--anlegen") {
+            const std::string v = val();
+            game::ArmourChoice choice;
+            if (!game::parseArmourChoice(v, choice)) {
+                std::fprintf(stderr, "Ungueltig: --anlegen '%s' (<platz>:<item>)\n", v.c_str());
+                std::exit(2);
+            }
+            a.armour.push_back(choice);
+        }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--showcase") {
             const std::string v = val();
@@ -168,13 +186,18 @@ Args parse(int argc, char** argv) {
         else if (k == "--nackt") a.game.showcaseNaked = true;
         else if (k == "--armwinkel") a.game.turnaroundArmDegrees = std::stof(val());
         else if (k == "--beinwinkel") a.game.turnaroundLegDegrees = std::stof(val());
-        else if (k == "--style") {  // CONCEPT
+        else if (k == "--armvor") a.game.turnaroundArmForwardDegrees = std::stof(val());
+        else if (k == "--ellbogen") a.game.turnaroundElbowDegrees = std::stof(val());
+        else if (k == "--neigung") a.game.turnaroundLeanDegrees = std::stof(val());
+        else if (k == "--schulter") a.game.turnaroundShrugDegrees = std::stof(val());
+        else if (k == "--kunststil" || k == "--style") {
             const std::string v = val();
-            if (v != "standard" && v != "konzept" && v != "concept") {
-                usage();
+            const int style = mm::findArtStyle(v == "concept" ? "konzept" : v);
+            if (style < 0) {
+                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D, standard|konzept)\n", v.c_str());
                 std::exit(2);
             }
-            a.game.conceptLook = v != "standard";
+            a.game.artStyle = style;
         }
         else if (k == "--assets") a.assets = val();
         else if (k == "--quality") {
@@ -232,6 +255,7 @@ int main(int argc, char** argv) {
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
+        if (!args.armour.empty() && !game.wearArmourNow(args.armour)) return 2;
         if (!args.ui.empty()) game.showUi(args.ui);
         if (args.simulate == "combat") game.debugCombat(true);
         if (args.simulate == "town") game.townFight();

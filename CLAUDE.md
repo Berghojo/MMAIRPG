@@ -105,6 +105,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   props into one mesh per material batch at load (`buildDungeonView`); only braziers, seal and floor seal
   are per-frame instances. DYNAMIC_FS types 5-8 shade it (negative seed = interior: no sun, emissive only).
   `DungeonLayout::lights` / `vents` list the light-emitting props and steam vents for lights/particles.
+  Optional photo scans (`scan_undercity_*`, `game::UndercityLayer`) bind to texture units **21-23** and replace
+  the procedural masonry/metal of types 5/6 (`u_uLayers` = 0 without them).
 - Townsfolk: `game/sim/nav.*` (NavGraph over `CityNav`, A*, funnel, ORCA, SpatialHash; `makeTestTown`
   for tests only), `game/sim/npc.*` (NpcSim: roles, schedule utility AI, perception, barks, `NpcMind`
   hook), `game/sim/npc_anim.*` (pose; `npcStepLength` is shared by sim and animator so feet do not
@@ -126,7 +128,13 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   in the sheet's pose (`--turnaround`: `characterTurnaroundPose`, arms out, weapons hidden), plus one empty frame
   (`--ohne-figur`), and writes a sheet plus metrics (silhouette IoU, width profile, palette, lightness/contrast, detail)
   against the concept masks. Target: `classes_turnaround_all.png`, the 8 class figures from 4 sides each.
-  Run it before and after character changes and quote the numbers.
+  Run it before and after character changes and quote the numbers. AI sheets contradict themselves between views, so
+  `tools/consistent_concept_masks.py` derives `*_konsistent.png` masks one body can match (IoU reported as
+  "konsistent"); `tools/fit_concept_body.py` fits the human silhouette corrective `assets/human/concept_fit.mhc`
+  (shoulder inset and arm length per gender for the skeleton, then smooth cross-section profiles per body segment,
+  `tools/body_segments.py`, evaluated on the flat-chest wall so the bust tissue rides on it unsqueezed and is fitted by its own
+  size/lift/firmness/inward parameters (`BustRegion`, tighter `PEC_RANGES` for men), stored as bind-space offsets per vertex and gender,
+  `applyConceptFit`) to them. Refit after body pipeline changes; judge the shaded body too, not only the IoU.
 - Humans use the MakeHuman base mesh (`game/content/humanbody.*`, assets in `assets/human/`, CC0 *assets*
   only: never copy MakeHuman code, it is AGPL). With a MakeHuman body the sculptor's `B` is the per-character
   bind pose (not `characterBindPose()`), skin is a proxy layer (field only), and outfits wrap the body
@@ -136,6 +144,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   the tileable `character_{albedo,normal,aux}.dds` arrays (bindings 12-14, `game::CharacterLayer` recipes in
   materials.cpp, baked by mm_texbake: albedo = multiplier x0.5 + roughness offset, aux = ao, height). Slots pick a
   layer + real tile size in `slotMaterials` (`SlotMaterial::relief*`), passed as `DynGpu::surface` / attribute 15.
+  `skin_muscle.dds` (binding 10) stores slopes in the frame of the smooth bind normal, not in UV tangents: `surfaceFrameFromNormal`, its GLSL twin in
+  `engine/render/surface_frame.hpp` and `surface_frame` in `tools/bake_muscle_relief.py` must stay identical; a change means a rebake.
   DYNAMIC_FS samples them triplanar in bind space (`v_tri`, metres even for scaled rigid parts); skin with body UVs
   tiles the pores in its UVs on top of the photo relief instead.
   The converters run untrusted downloads: keep MakeHuman data in its own directory, run Python with `-I`.
@@ -188,6 +198,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 ### Coordinated builds (multi-stream features)
 
 For work with several independent parts the main session only coordinates; agents build.
+
+Model tiers (the coordinator's usage budget is the scarce one): the coordinator (Opus) plans, writes briefs, reviews
+diffs, runs GL checks and integrates. Delegated work runs on cheaper models, set per agent in `.claude/agents/*.md`
+(`model:`) or per spawn (`model` on the Agent call when spawning `general-purpose`):
+- **sonnet**: implementation streams with a precise brief (C++/GLSL features, tools, bakers), diff reviews.
+- **haiku**: mechanical work: run check.sh / bakes / render batches and summarise, measurement scripts, docs, renames.
+- **opus** only when a stream needs open-ended design or failed twice on sonnet; say why in the brief.
+Briefs for cheaper models must be self-contained: exact files, targets with numbers, interfaces, acceptance checks and
+what not to touch, so the agent does not have to rediscover context.
 
 1. **Plan** (coordinator): split the goal into streams with disjoint file ownership and explicit
    interfaces (struct fields, binding points, texture layers, shader branches). Shared hot spots

@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstddef>
 #include <map>
 #include <cstdio>
 #include <fstream>
@@ -10,11 +12,14 @@
 #include "engine/core/vecmath.hpp"
 #include "engine/core/rng.hpp"
 #include "engine/gfx/font_atlas.hpp"
+#include "engine/render/art_style.hpp"
 #include "engine/render/gaslight_math.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/render/scan_material.hpp"
+#include "engine/render/simplify.hpp"
+#include "engine/render/surface_frame.hpp"
 #include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -337,6 +342,32 @@ TEST("BC5-Normalen-Array: Mips mitteln und renormieren, flach bleibt flach") {
     // 0.4 / |(0.4,0.4,0.6)| = 0.485 per axis; an un-renormalised mean would stay at 0.4
     CHECK(std::abs(texel(2, 1, 0) - 0.485f) < 0.02f);
     CHECK(std::abs(texel(2, 1, 1) - 0.485f) < 0.02f);
+}
+
+TEST("BC5-Masken-Array: Mips mitteln r und g getrennt, ohne Normalisierung") {
+    const int SIZE = 8, LAYERS = 2;
+    std::vector<uint8_t> rgba(size_t(SIZE) * SIZE * 4 * LAYERS);
+    for (int layer = 0; layer < LAYERS; ++layer)
+        for (int y = 0; y < SIZE; ++y)
+            for (int x = 0; x < SIZE; ++x) {
+                uint8_t* texel = &rgba[(size_t(layer) * SIZE * SIZE + size_t(y) * SIZE + size_t(x)) * 4];
+                texel[0] = x % 2 ? 200 : 100;
+                texel[1] = layer == 0 ? 40 : 220;
+                texel[2] = 255, texel[3] = 0;
+            }
+    const tex::DdsTexture masks = tex::bakeBC5MaskArray(rgba.data(), SIZE, LAYERS);
+    CHECK_EQ(masks.mips, 4);
+    CHECK_EQ(masks.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(masks.data.size(), masks.layerSize() * size_t(LAYERS));
+    auto firstTexel = [&](int layer, int mip, int channel) {
+        uint8_t decoded[16];
+        tex::decodeBC4(masks.data.data() + masks.offset(layer, mip) + size_t(channel) * 8, decoded);
+        return int(decoded[0]);
+    };
+    CHECK(std::abs(firstTexel(0, 0, 0) - 100) <= 2);
+    CHECK(std::abs(firstTexel(0, 1, 0) - 150) <= 2);
+    CHECK(std::abs(firstTexel(0, 3, 1) - 40) <= 2);
+    CHECK(std::abs(firstTexel(1, 3, 1) - 220) <= 2);
 }
 
 TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
@@ -901,4 +932,158 @@ TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
     int inside = 0;
     for (const uint8_t v : a.pixels()) inside += v > 200;
     CHECK(inside > 100);
+}
+
+TEST("Kunststil: Vorgaben A bis D in Reihenfolge, alle Werte im gueltigen Bereich") {
+    CHECK_EQ(artStyleCount(), 4);
+    const char* keys[] = {"A", "B", "C", "D"};
+    for (int i = 0; i < artStyleCount(); ++i) {
+        const ArtStyle& s = artStyle(i);
+        CHECK_EQ(std::string(s.key), std::string(keys[i]));
+        CHECK_EQ(validateArtStyle(s), std::string());
+        CHECK_EQ(findArtStyle(s.key), i);
+        CHECK_EQ(findArtStyle(s.name), i);
+        CHECK_EQ(findArtStyle(s.alias), i);
+    }
+}
+
+TEST("Kunststil: A ist das bisherige Standardbild (keine Filter, neutrale Luft und Oberflaechen)") {
+    const ArtStyle& a = defaultArtStyle();
+    CHECK_EQ(&a, &artStyle(0));
+    CHECK(a.tonemapper == Tonemapper::Aces);
+    CHECK_EQ(a.exposure, 1.0f);
+    CHECK_EQ(a.painterly + a.outline + a.silhouetteGlow + a.shafts + a.grain + a.umberPull, 0.0f);
+    CHECK_EQ(a.bloomStrength, 0.08f);
+    CHECK_EQ(a.bloomThreshold, 1.3f);
+    CHECK_EQ(a.bloomKnee, 0.8f);
+    CHECK_EQ(a.saturation, 1.08f);
+    CHECK_EQ(a.vignette, 0.35f);
+    CHECK(!hasToneCurve(a));
+    CHECK_EQ(styledFogDensity(a, -0.5f), 1.0f);
+    CHECK_EQ(styledFogDensity(a, 0.1f), 1.0f);
+    CHECK_EQ(styledFogDensity(a, 0.9f), 1.0f);
+    CHECK_EQ(a.haze, 1.0f);
+    CHECK_EQ(a.hazeAdd, 0.0f);
+    CHECK(a.cloudCoverage < 0);
+    CHECK_EQ(a.ambient, 1.0f);
+    CHECK_EQ(a.albedoDetail, 1.0f);
+    CHECK_EQ(a.normalStrength, 1.0f);
+    CHECK_EQ(a.roughnessBias, 0.0f);
+    CHECK_EQ(a.rim + a.edgeWear + a.skyHorizonGlow, 0.0f);
+    CHECK_EQ(a.skySaturation, 1.0f);
+}
+
+TEST("Kunststil: nur C malt und zieht Konturen, D ist C ohne Filter") {
+    for (int i = 0; i < artStyleCount(); ++i) {
+        const ArtStyle& s = artStyle(i);
+        const bool filtered = s.painterly > 0 || s.outline > 0 || s.silhouetteGlow > 0;
+        CHECK_EQ(filtered, i == findArtStyle("konzept"));
+    }
+    const ArtStyle& c = artStyle(findArtStyle("C"));
+    const ArtStyle& d = artStyle(findArtStyle("D"));
+    CHECK(hasToneCurve(c));
+    CHECK_EQ(d.fogDensityDay, c.fogDensityDay);
+    CHECK_EQ(d.cloudCoverage, c.cloudCoverage);
+    CHECK(d.shafts > 0);
+}
+
+TEST("Kunststil: Suche ohne Gross-/Kleinschreibung, Index laeuft im Kreis") {
+    CHECK_EQ(findArtStyle("c"), 2);
+    CHECK_EQ(findArtStyle("KONZEPT"), 2);
+    CHECK_EQ(findArtStyle("Standard"), 0);
+    CHECK_EQ(findArtStyle("stylized pbr"), 1);
+    CHECK_EQ(findArtStyle("E"), -1);
+    CHECK_EQ(findArtStyle(""), -1);
+    CHECK_EQ(&artStyle(4), &artStyle(0));
+    CHECK_EQ(&artStyle(-1), &artStyle(3));
+}
+
+TEST("Kunststil: Bereichspruefung meldet Ausreisser, NaN und fehlende Namen") {
+    ArtStyle s;
+    s.exposure = std::nanf("");
+    CHECK(validateArtStyle(s).find("exposure") != std::string::npos);
+    s = ArtStyle{};
+    s.bloomKnee = s.bloomThreshold + 0.1f;
+    CHECK(validateArtStyle(s).find("bloomKnee") != std::string::npos);
+    s = ArtStyle{};
+    s.splitHigh = s.splitLow;
+    CHECK(validateArtStyle(s).find("splitHigh") != std::string::npos);
+    s = ArtStyle{};
+    s.cloudCoverage = 1.5f;
+    CHECK(validateArtStyle(s).find("cloudCoverage") != std::string::npos);
+    s = ArtStyle{};
+    s.name = "";
+    CHECK(!validateArtStyle(s).empty());
+}
+
+TEST("Kunststil: Konzept-Nebel bei Tag dichter als bei Nacht, stetig dazwischen") {
+    const ArtStyle& c = artStyle(findArtStyle("konzept"));
+    CHECK_NEAR(styledFogDensity(c, 0.6f), 2.6, 1e-6);
+    CHECK_NEAR(styledFogDensity(c, -0.4f), 1.6, 1e-6);
+    float previous = styledFogDensity(c, -0.1f);
+    for (float y = -0.09f; y < 0.3f; y += 0.01f) {
+        const float density = styledFogDensity(c, y);
+        CHECK(density >= previous);
+        previous = density;
+    }
+}
+
+TEST("Kunststil: Uniform-Block in std140-Lage, Tonkurve nur wenn noetig") {
+    CHECK_EQ(offsetof(StyleUbo, rimPower), size_t(12));
+    CHECK_EQ(offsetof(StyleUbo, glowColour), size_t(16));
+    CHECK_EQ(offsetof(StyleUbo, umberPull), size_t(140));
+    CHECK_EQ(offsetof(StyleUbo, albedoDetail), size_t(144));
+    CHECK_EQ(offsetof(StyleUbo, splitLow), size_t(208));
+    CHECK_EQ(offsetof(StyleUbo, tonemapper), size_t(216));
+    const StyleUbo a = styleUniforms(artStyle(0));
+    CHECK_EQ(a.toneCurve, 0);
+    CHECK_EQ(a.tonemapper, 0);
+    CHECK_EQ(a.bloomThreshold, 1.3f);
+    CHECK(a.edgeCurvatureStart < a.edgeCurvatureFull);
+    CHECK_EQ(styleUniforms(artStyle(2)).toneCurve, 1);
+    CHECK_EQ(styleUniforms(artStyle(1)).tonemapper, int(Tonemapper::Filmic));
+}
+
+TEST("Oberflaechenrahmen: orthonormal und stetig ausserhalb des Pols") {
+    constexpr int SAMPLES = 2000;
+    constexpr float GOLDEN_ANGLE = 2.39996323f;
+    constexpr float POLE_CAP_Y = 0.98f;
+    constexpr float STEP = 1e-3f;
+    constexpr float MAX_FRAME_CHANGE_PER_STEP = 40.0f * STEP;
+    for (int i = 0; i < SAMPLES; ++i) {
+        const float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(SAMPLES);
+        if (y > POLE_CAP_Y) continue;
+        const float radius = std::sqrt(1.0f - y * y), angle = GOLDEN_ANGLE * float(i);
+        const Vec3 n{radius * std::cos(angle), y, radius * std::sin(angle)};
+        const SurfaceFrame frame = surfaceFrameFromNormal(n);
+        CHECK_NEAR(dot(frame.tangent, frame.tangent), 1.0, 1e-4);
+        CHECK_NEAR(dot(frame.bitangent, frame.bitangent), 1.0, 1e-4);
+        CHECK_NEAR(dot(frame.tangent, frame.bitangent), 0.0, 1e-4);
+        CHECK_NEAR(dot(frame.tangent, n), 0.0, 1e-4);
+        CHECK_NEAR(dot(frame.bitangent, n), 0.0, 1e-4);
+        const SurfaceFrame nearby = surfaceFrameFromNormal(normalize(n + frame.tangent * STEP));
+        CHECK(length(nearby.tangent - frame.tangent) < MAX_FRAME_CHANGE_PER_STEP);
+        CHECK(length(nearby.bitangent - frame.bitangent) < MAX_FRAME_CHANGE_PER_STEP);
+    }
+}
+
+TEST("Vereinfachung mit Herkunft: Vertices bleiben auf ihren Eingabepunkten") {
+    constexpr int GRID = 12;
+    constexpr float CELL = 0.1f;
+    std::vector<Vec3> input;
+    std::vector<uint32_t> indices;
+    for (int z = 0; z <= GRID; ++z)
+        for (int x = 0; x <= GRID; ++x) input.push_back({float(x) * CELL, 0.002f * std::sin(float(x * z)), float(z) * CELL});
+    for (uint32_t z = 0; z < GRID; ++z)
+        for (uint32_t x = 0; x < GRID; ++x) {
+            const uint32_t corner = z * (GRID + 1) + x, row = GRID + 1;
+            indices.insert(indices.end(), {corner, corner + row, corner + 1, corner + 1, corner + row, corner + row + 1});
+        }
+    std::vector<Vec3> simplified = input;
+    std::vector<uint32_t> origin;
+    const size_t trianglesBefore = indices.size() / 3;
+    simplifyMesh(simplified, indices, 0.01f, 0, &origin);
+    CHECK(indices.size() / 3 < trianglesBefore);
+    CHECK_EQ(origin.size(), simplified.size());
+    for (size_t i = 0; i < simplified.size(); ++i) CHECK(length(simplified[i] - input[origin[i]]) == 0.0f);
 }

@@ -64,12 +64,18 @@ float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool 
 }
 
 constexpr float HAIRLINE_FADE = 0.012f;
+constexpr float HAIR_NORMAL_STEP = 0.003f;
+constexpr float FACIAL_HAIR_LEAST_AO = 0.6f;
 constexpr float SHAVED_SCALP_DENSITY = 0.75f;
+
+bool isGrownFacialHair(const Layer& L) {
+    return std::any_of(L.shapes.begin(), L.shapes.end(), [](const Shape& s) { return s.growth != nullptr; });
+}
 
 float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
     float density = 0;
     for (const Layer& L : layers) {
-        if (L.slot != HAIR) continue;
+        if (L.slot != HAIR || isGrownFacialHair(L)) continue;
         const Vec3 outside{std::max({L.lo.x - p.x, 0.0f, p.x - L.hi.x}), std::max({L.lo.y - p.y, 0.0f, p.y - L.hi.y}),
                            std::max({L.lo.z - p.z, 0.0f, p.z - L.hi.z})};
         if (length(outside) > HAIRLINE_FADE) continue;
@@ -88,7 +94,7 @@ void hairShadow(const std::vector<Layer>& layers, MeshData& skin) {
 }
 
 /** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
- * them and limbs replaced by prosthetics are dropped. Underwear and equipment sit only a few millimetres over the
+ * them and limbs replaced by prosthetics are dropped. Equipment sits only a few millimetres over the
  * skin, so skin counts as covered by them from 1.5 mm on (no skin pokes through the thin base layer). */
 MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
     const HumanoidRig& r = S.r;
@@ -159,18 +165,15 @@ std::vector<uint8_t> headBones(const Sculptor& S) {
     return head;
 }
 
-/** Splits `md` into the triangles whose first vertex is mostly bound to a bone in `inside` and the rest. Vertices are
- * duplicated where the halves meet, so each half has an open edge there that its simplification keeps in place. */
-std::pair<MeshData, MeshData> splitByBones(const MeshData& md, const std::vector<uint8_t>& inside) {
-    std::pair<MeshData, MeshData> out;
-    std::vector<uint32_t> remap[2] = {std::vector<uint32_t>(md.vertices.size(), UINT32_MAX), std::vector<uint32_t>(md.vertices.size(), UINT32_MAX)};
-    auto isInside = [&](uint32_t v) {
-        const uint8_t b = md.skin.empty() ? 0 : md.skin[v].bone[0];
-        return b < inside.size() && inside[b];
-    };
+/** Splits `md` into `parts` meshes by `partOf(first index of a triangle)`. Vertices are duplicated where parts meet, so
+ * each part has an open edge there that its simplification keeps in place. */
+template <class PartOf>
+std::vector<MeshData> splitTriangles(const MeshData& md, size_t parts, PartOf partOf) {
+    std::vector<MeshData> out(parts);
+    std::vector<std::vector<uint32_t>> remap(parts, std::vector<uint32_t>(md.vertices.size(), UINT32_MAX));
     for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
-        const int part = isInside(md.indices[t]) || isInside(md.indices[t + 1]) || isInside(md.indices[t + 2]) ? 0 : 1;
-        MeshData& dst = part == 0 ? out.first : out.second;
+        const size_t part = partOf(t);
+        MeshData& dst = out[part];
         for (int k = 0; k < 3; ++k) {
             const uint32_t v = md.indices[t + size_t(k)];
             uint32_t& r = remap[part][v];
@@ -183,6 +186,26 @@ std::pair<MeshData, MeshData> splitByBones(const MeshData& md, const std::vector
         }
     }
     return out;
+}
+
+enum SkinPart : size_t { SKIN_HEAD, SKIN_UNDERWEAR_EDGE, SKIN_BODY, SKIN_PARTS };
+
+std::vector<MeshData> splitSkin(const Sculptor& S, const MeshData& md, bool paintedUnderwear) {
+    const std::vector<uint8_t> head = headBones(S);
+    const std::vector<uint8_t>& marks = humanUnderwearMarks();
+    const uint8_t pattern = !paintedUnderwear || marks.size() != md.vertices.size() ? 0
+                            : feminineSkin(S.look)                               ? uint8_t(UW_FEMININE_BRIEFS | UW_FEMININE_TOP)
+                                                                                 : uint8_t(UW_MASCULINE_BRIEFS);
+    auto inHead = [&](uint32_t v) {
+        const uint8_t b = md.skin.empty() ? 0 : md.skin[v].bone[0];
+        return b < head.size() && head[b];
+    };
+    return splitTriangles(md, SKIN_PARTS, [&](size_t t) {
+        const uint32_t* tri = &md.indices[t];
+        if (inHead(tri[0]) || inHead(tri[1]) || inHead(tri[2])) return SKIN_HEAD;
+        if ((marks.empty() ? 0 : (marks[tri[0]] | marks[tri[1]] | marks[tri[2]])) & pattern) return SKIN_UNDERWEAR_EDGE;
+        return SKIN_BODY;
+    });
 }
 
 /** For every vertex of `md` the index of the first vertex at the same position (split normals and UV seams joined). */
@@ -394,6 +417,17 @@ void unwrapHairSeam(MeshData& md) {
     }
 }
 
+float simplifyError(const Layer& L, int lod) {
+    static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
+    static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
+    if (L.slot == HAIR) return HAIR_MAX_ERR[lod];
+    const float hardSurfaceTolerance = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
+    const bool glowFaceOverBezel = L.slot == GLOW;
+    const int detail = glowFaceOverBezel ? 0 : lod;
+    const float error = std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hardSurfaceTolerance;
+    return error;
+}
+
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     const std::vector<Layer>& layers = S.layers;
     const Layer& L = layers[li];
@@ -404,23 +438,20 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     auto sdf = [&](Vec3 p) { return L.eval(p, 0); };
     const Vec3 pad{L.cell * 2, L.cell * 2, L.cell * 2};
     const IsoMesh iso = polygonize(sdf, L.lo - pad, L.hi + pad, L.cell);
+    const bool grownFacialHair = isGrownFacialHair(L);
     // each LOD simplifies the previous one (cascade): the full surface-nets mesh is decimated once
     std::vector<Vec3> pos = iso.positions;
     std::vector<uint32_t> idx = iso.indices;
     for (int lod = 0; lod < lods; ++lod) {
-        // LOD 0 keeps ~1 mm of detail (less on the face), LOD 1 is for mid distance, LOD 2 for crowds far away;
-        // smooth hard-surface plates tolerate more
-        static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
-        const float hard = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
-        const int detail = L.slot == GLOW ? 0 : lod;  // glowing gauge faces sit a hair over their bezels: keep them exact
-        static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
-        simplifyMesh(pos, idx, L.slot == HAIR ? HAIR_MAX_ERR[lod] : std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hard);
+        simplifyMesh(pos, idx, simplifyError(L, lod));
         const float h = L.cell * 0.25f;
-        auto grad = [&](Vec3 p) {
-            return Vec3{sdf(p + Vec3{h, 0, 0}) - sdf(p - Vec3{h, 0, 0}), sdf(p + Vec3{0, h, 0}) - sdf(p - Vec3{0, h, 0}),
-                        sdf(p + Vec3{0, 0, h}) - sdf(p - Vec3{0, 0, h})} *
-                   (0.5f / h);
+        auto gradient = [&](Vec3 p, float step) {
+            return Vec3{sdf(p + Vec3{step, 0, 0}) - sdf(p - Vec3{step, 0, 0}), sdf(p + Vec3{0, step, 0}) - sdf(p - Vec3{0, step, 0}),
+                        sdf(p + Vec3{0, 0, step}) - sdf(p - Vec3{0, 0, step})} *
+                   (0.5f / step);
         };
+        auto grad = [&](Vec3 p) { return gradient(p, h); };
+        const float normalStep = L.slot == HAIR ? std::max(h, HAIR_NORMAL_STEP) : h;
         // back onto the true surface, then drop triangles buried inside other layers
         std::vector<uint8_t> hidden(pos.size());
         for (size_t i = 0; i < pos.size(); ++i) {
@@ -440,7 +471,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                 const uint32_t v = idx[t + size_t(k)];
                 if (remap[v] == UINT32_MAX) {
                     remap[v] = uint32_t(md.vertices.size());
-                    const Vec3 p = pos[v], n = normalize(grad(p));
+                    const Vec3 p = pos[v], n = normalize(gradient(p, normalStep));
                     // ambient occlusion from the whole character along the normal
                     float occ = 0;
                     for (float hh : {0.012f, 0.025f, 0.05f, 0.1f})
@@ -457,7 +488,8 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                     float u = own ? dot(rel, own->ax) / std::max(own->r.x, 1e-3f) : 0.0f;
                     float v2 = own ? dot(rel, own->ay) / std::max(own->r.y, 1e-3f) : 0.0f;
                     if (L.flow.on) L.flow.uv(p, u, v2);
-                    md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, 1.0f - 0.85f * occ / 4.0f);
+                    const float ao = 1.0f - 0.85f * occ / 4.0f;
+                    md.vertex(p, n, u, v2, uint8_t(L.slot), 0, 0, grownFacialHair ? std::max(ao, FACIAL_HAIR_LEAST_AO) : ao);
                     md.vertices.back().g = pieceTag(L.equip);
                     // skin weights: rigid pieces follow their bones, everything else the anatomy
                     std::fill(w.begin(), w.end(), 0.0f);
@@ -538,7 +570,7 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
             sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
-            sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.33f);
+            sl(SL_SHOULDERS, 0.5f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.16f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
@@ -548,8 +580,8 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
             p.species = Species::Human;
             sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
-            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.65f), sl(SL_LIP_UPPER, 0.55f);
-            sl(SL_CHEST, 1.0f), sl(SL_LEGS, 0.55f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f);
+            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.85f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_CHEST, 0.7f), sl(SL_LEGS, 0.85f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f), sl(SL_SHOULDERS, 0.35f);
             col(C_LIPS, 3);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
@@ -662,7 +694,6 @@ Appearance archetypeAppearance(Archetype a) {
 void sculpt::sculptCharacter(Sculptor& S) {
     S.buildBody();
     S.skin();
-    S.underwear();
     if (S.automaton()) S.automatonChassis();
     dressOutfit(S);
     S.prosthetics();
@@ -752,9 +783,18 @@ Pose characterBindRotations() {
     return p;
 }
 
-Pose characterTurnaroundPose(float upperArmAngle, float legAngle) {
+Pose characterTurnaroundPose(float upperArmAngle, float legAngle, const TurnaroundDetail& detail) {
     Pose p = characterBindRotations();
     spreadLimbs(p, upperArmAngle, legAngle);
+    const HumanoidRig& r = humanoidRig();
+    p.rotation[size_t(r.pelvis)] = Quat::axisAngle({1, 0, 0}, detail.lean) * p.rotation[size_t(r.pelvis)];
+    for (int s = 0; s < 2; ++s) {
+        const float sx = s == 0 ? 1.0f : -1.0f;
+        p.rotation[size_t(r.shoulder[size_t(s)])] = Quat::axisAngle({0, 0, 1}, sx * detail.shrug) * p.rotation[size_t(r.shoulder[size_t(s)])];
+        Quat& upperArm = p.rotation[size_t(r.upperArm[size_t(s)])];
+        upperArm = Quat::axisAngle({0, 0, 1}, -sx * detail.shrug) * Quat::axisAngle({0, 1, 0}, -sx * detail.armForward) * upperArm;
+        p.rotation[size_t(r.foreArm[size_t(s)])] = Quat::axisAngle({1, 0, 0}, -detail.elbow);
+    }
     return p;
 }
 
@@ -802,16 +842,16 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (slots[k] == SKIN) hairShadow(S.layers, fitted);
-            // the face keeps the MakeHuman detail (a few millimetres move lips, lids and nose); the body under the
-            // clothes may coarsen more. Split at the neck: the cut is an open edge both halves keep, so no crack opens
-            static constexpr float HEAD_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
+            static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
-            const auto [head, body] = splitByBones(fitted, headBones(S));
+            const std::vector<MeshData> skinParts = splitSkin(S, fitted, slots[k] == SKIN);
             for (int lod = 0; lod < m.lodCount; ++lod) {
-                if (slots[k] == LASH && lod == 2) continue;  // invisible at crowd distance
+                const bool lashesInvisibleInCrowd = slots[k] == LASH && lod == 2;
+                if (lashesInvisibleInCrowd) continue;
                 MeshData& dst = m.lods[size_t(lod)].slots[size_t(slots[k])];
-                appendMesh(dst, simplifyMakeHuman(head, HEAD_ERR[lod]));
-                appendMesh(dst, simplifyMakeHuman(body, BODY_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_HEAD], DETAIL_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));
+                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_BODY], BODY_ERR[lod]));
             }
         }
     }

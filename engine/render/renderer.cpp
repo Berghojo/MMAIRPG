@@ -14,8 +14,17 @@ namespace mm {
 namespace {
 constexpr int BLOOM_LEVELS = 6;
 constexpr int LUM_SIZE = 256;
+constexpr gl::GLuint STYLE_UBO = 4;
 
 Vec4 v4(Vec3 v, float w) { return {v.x, v.y, v.z, w}; }
+
+Environment styledEnvironment(Environment env, const ArtStyle& style) {
+    env.fogDensity *= styledFogDensity(style, env.sunDir.y);
+    env.fogTint = env.fogTint * style.fogTint;
+    env.haze = env.haze * style.haze + style.hazeAdd;
+    if (style.cloudCoverage >= 0) env.cloudCoverage = style.cloudCoverage;
+    return env;
+}
 
 GpuTexture makeTarget(int w, int h, gl::GLenum fmt, gl::GLenum filter = gl::LINEAR, int levels = 1) {
     TextureDesc d;
@@ -331,7 +340,7 @@ void Renderer::drawFullscreen() {
     gpuStats.drawCalls++;
 }
 
-void Renderer::render(Camera& cam, const Environment& env, float dt, const std::vector<DynamicInstance>& dynamic,
+void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, const std::vector<DynamicInstance>& dynamic,
                       const std::vector<Particle>& particles, int outW, int outH) {
     cpu_.beginFrame();
     gpuStats.reset();
@@ -359,7 +368,9 @@ void Renderer::render(Camera& cam, const Environment& env, float dt, const std::
         CpuScope s(cpu_, "vegetation stream");
         if (settings.vegetation) vegetation_->update(cam.eye, frame_ == 1 ? 0 : 6);
     }
+    const Environment env = styledEnvironment(unstyledEnv, activeStyle());
     uploadFrameUniforms(cam, env, f);
+    uploadStyleUniforms();
     prepareDynamic(dynamic);
 
     runCompute(cam, env, f);
@@ -423,7 +434,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     ubo.sunDir = v4(lightDir, day ? 1.f : 0.f);
     ubo.sunColor = v4(lightColor, 0);
     const float skyScale = 1.0f;
-    ubo.fog = {0.0011f * env.fogDensity, 0.0095f, 0.35f, skyScale};
+    ubo.fog = {0.0011f * env.fogDensity, 0.0095f, 0.35f, skyScale * activeStyle().ambient};
     ubo.viewport = {float(f.w), float(f.h), 1.0f / float(f.w), 1.0f / float(f.h)};
     ubo.wind = {env.windDir.x, env.windDir.y, env.windStrength, 0};
     const Vec2 so = hf_.seedOffset();
@@ -437,7 +448,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), f.gasLights ? float(gaslight_->stride()) : 0.0f};
     ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), f.gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
     ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), settings.studio ? 1.0f : 0.0f};
-    ubo.fogTint = v4(env.fogTint, settings.conceptLook ? 1.0f : 0.0f);  // w: concept look flag
+    ubo.fogTint = v4(env.fogTint, 0);
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(FrameUbo));
 
     // flat city district, read by Heightfield::glsl() (terrain, grass, water, resolve)
@@ -445,6 +456,14 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     const float plateau[8] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0};
     gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
                         sizeof(plateau));
+}
+
+const ArtStyle& Renderer::activeStyle() const { return settings.studio ? defaultArtStyle() : settings.style; }
+
+void Renderer::uploadStyleUniforms() {
+    StyleUbo ubo = styleUniforms(activeStyle());
+    if (!settings.bloom) ubo.bloomStrength = 0;
+    gl::BindBufferRange(gl::UNIFORM_BUFFER, STYLE_UBO, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(StyleUbo));
 }
 
 void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
@@ -475,10 +494,12 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
         const uint32_t brow = sqrt8(d->browColour.x) | sqrt8(d->browColour.y) << 8 | sqrt8(d->browColour.z) << 16;
         const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
         const bool bodyRelief = detail && d->detailLayer < skinNormalLayers_;
+        const bool muscle = detail && d->detailLayer < skinMuscleLayers_;
+        const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f);
         list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
                              {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),
-                             {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+                             {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyFlags}});
         if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
             float pc[DynamicInstance::PIECES];
             for (int k = 0; k < DynamicInstance::PIECES; ++k) {
@@ -603,19 +624,24 @@ void Renderer::renderScene(const FrameState& f) {
         vegMaterials_.aux.bind(9);
         if (skinLayers_ > 0) skinDetail_.bind(5);
         if (skinNormalLayers_ > 0) skinNormal_.bind(11);
+        if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
+        if (skinUnderwearLayers_ > 0) {
+            skinUnderwear_.bind(19);
+            skinUnderwearNormal_.bind(20);
+        }
         if (charMaterials_.layers > 0) {
             charMaterials_.albedo.bind(12);
             charMaterials_.normal.bind(13);
             charMaterials_.aux.bind(14);
         }
         if (underMaterials_.layers > 0) {
-            underMaterials_.albedo.bind(19);
-            underMaterials_.normal.bind(20);
-            underMaterials_.aux.bind(21);
+            underMaterials_.albedo.bind(21);
+            underMaterials_.normal.bind(22);
+            underMaterials_.aux.bind(23);
         }
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
-        dynMain_->use();
+        dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris);
         if (f.city) {
             cityMaterials_.albedo.bind(16);
@@ -726,8 +752,9 @@ void Renderer::renderPost(const FrameState& f) {
     lum_.generateMips();
     lum_.bind(0);
     exposure_.bindImage(0, gl::READ_WRITE);
-    exposureCs_->use().setFloat("u_dt", std::min(f.dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias)
-        .setFloat("u_fixed", settings.fixedExposure)
+    const float styleExposure = activeStyle().exposure;
+    exposureCs_->use().setFloat("u_dt", std::min(f.dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias * styleExposure)
+        .setFloat("u_fixed", settings.fixedExposure * styleExposure)
         .setFloat("u_key", 0.14f * (1.0f - 0.55f * f.night));  // darker night key: lamps read as pools
     exposureCs_->dispatch(1);
     gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
@@ -759,10 +786,8 @@ void Renderer::renderPost(const FrameState& f) {
     resolved_.bind(0);
     bloom_[0].bind(1);
     exposure_.bind(2);
-    depthCopy_.bind(3);  // concept look: silhouettes and distance
-    tonemap_->use()
-        .setFloat("u_bloomStrength", settings.bloom ? (settings.conceptLook ? 0.14f : 0.08f) : 0.0f)
-        .setInt("u_look", settings.conceptLook ? 1 : 0);
+    depthCopy_.bind(3);
+    tonemap_->use();
     drawFullscreen();
 
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);

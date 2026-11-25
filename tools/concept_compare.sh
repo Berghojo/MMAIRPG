@@ -58,5 +58,5 @@ for shot in "${SHOTS[@]}"; do
   echo "gerendert: $name"
 done
 
-python3 -I tools/concept_compare.py compare "$TARGETS" "$OUT/renders" "$OUT" "$ONLY"
+"${MM_CONCEPT_PYTHON:-python3}" -I tools/concept_compare.py compare "$TARGETS" "$OUT/renders" "$OUT" "$ONLY"
 echo "Blatt: $OUT/sheet.png"

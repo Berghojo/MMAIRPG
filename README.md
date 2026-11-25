@@ -76,7 +76,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 LMB (oder J) Grundangriff der Klasse · 1–8 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
 kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
 E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD ·
-F2 Qualitätsstufe · F4 Bildstil (Konzept-Look) · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+F2 Qualitätsstufe · F4 Bildstil (A-D) · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
 
 **Menü (Esc):** Weiterspielen · Steuerung (alle Tasten) · Klasse wechseln (zum Testen: sofort, mit Aussehen, Waffe,
 Fähigkeiten und Lebenspunkten; ein Bot dieser Klasse übernimmt deine alte) · Spiel beenden. Bedienung mit Maus
@@ -113,8 +113,11 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 `--ui menu|steuerung|klassen|gruppe` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
 `--showcase all|klassen|0..13` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander;
 `klassen` zeigt die acht Klassenfiguren mit gezogener Waffe (z. B. `--showcase klassen --bots 0 --teleport 282,200 --time 15 --camera 0,2,6.2`).
-`--style konzept` schaltet den Prototyp des Concept-Art-Looks ein (Malfilter, Konturen, Messing-Grading, warmer
-Rauchdunst; Stand und Plan: `docs/concept/POC.md`).
+`--kunststil A|B|C|D` waehlt den Bildstil (`engine/render/art_style.*`, ein Datensatz fuer Tonemapping, Grading, Bloom,
+Nebel, Himmel, Oberflaechen und Filter; im Spiel schaltet F4 weiter): A Grounded (Standard), B Stylized PBR (Filmic,
+vereinfachte Materialien, Randlicht, Kantenabrieb), C Konzept (der Concept-Art-Look: Malfilter, Konturen, Messing-Grading,
+warmer Rauchdunst; Stand und Plan: `docs/concept/POC.md`, frueher `--style konzept`), D Stylized Atmospheric (Materialien
+von B in der Luft von C, Lichtstrahlen, ohne Filter). `--studio` bleibt immer bei A.
 
 ## Engine-Architektur und Optimierungen
 

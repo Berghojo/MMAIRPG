@@ -4,6 +4,7 @@
 
 #include "engine/render/glsl.hpp"
 #include "engine/render/glsl_material.hpp"
+#include "engine/render/surface_frame.hpp"
 #include "engine/terrain/heightfield.hpp"
 
 namespace mm::shaders {
@@ -165,7 +166,7 @@ layout(location = 11) in vec4 i_skin;       // first bone (< 0: rigid), skin det
 layout(location = 12) in uvec4 a_bones;
 layout(location = 13) in vec4 a_weights;
 layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity | without a detail layer: piece colours 1-4
-layout(location = 15) in vec4 i_surface;    // relief layer (< 0: none), tiles per metre | per UV unit, strength, body relief map (< 0: piece colours)
+layout(location = 15) in vec4 i_surface;
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 uniform mat4 u_lightViewProj;
 out vec3 v_world;
@@ -226,17 +227,21 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;  // terrain layers (rock = 2) for stone props
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;  // rgb: albedo x0.5, a: eyebrows
+layout(binding = 10) uniform sampler2DArray u_skinMuscle;
 layout(binding = 11) uniform sampler2DArray u_skinNormal; // body relief per skin detail layer: tangent xy
 layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (game::CharacterLayer): albedo multiplier x0.5, roughness offset + 0.5
 layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
 layout(binding = 14) uniform sampler2DArray u_cAux;       // ao, height
-layout(binding = 19) uniform sampler2DArray u_uAlbedo;
-layout(binding = 20) uniform sampler2DArray u_uNormal;
-layout(binding = 21) uniform sampler2DArray u_uAux;
+layout(binding = 19) uniform sampler2DArray u_skinUnderwear;
+layout(binding = 20) uniform sampler2DArray u_skinUnderwearNormal;
+uniform int u_underwearLayers;
+layout(binding = 21) uniform sampler2DArray u_uAlbedo;
+layout(binding = 22) uniform sampler2DArray u_uNormal;
+layout(binding = 23) uniform sampler2DArray u_uAux;
 uniform int u_uLayers;
 uniform float u_uTile[8];
 uniform int u_cScanMask;
@@ -300,10 +305,7 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   tY = vec3(tY.xy + nL.xz, abs(tY.z) * nL.y);
   tZ = vec3(tZ.xy + nL.xy, abs(tZ.z) * nL.z);
   vec3 nP = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
-  // bind space -> world: rotate the perturbation (nP - nL) with the instance's axes
-  vec3 ax = normalize(v_axisX), ay = normalize(v_axisY - ax * dot(ax, v_axisY));
-  mat3 R = mat3(ax, ay, cross(ax, ay));
-  N = normalize(N + R * (nP - nL));
+  N = normalize(N + rotationFromAxes(v_axisX, v_axisY) * (nP - nL));
   s.albedo *= a.rgb * 2.0;
   // The bake leaves roughness offsets without Toksvig (the base roughness is only known here): widen the
   // lobe by the normal variance across the pixel footprint instead (Kaplanyan-style specular AA).
@@ -442,9 +444,82 @@ vec3 conceptLight(Surface s, vec3 wp) {
   return warm * (tint * rim + metalFill) * s.ao;
 }
 
+const float UNDERWEAR_EDGE_RANGE = 0.012;
+const float UNDERWEAR_PIPING_WIDTH = 0.0016;
+const float UNDERWEAR_PIPING_ALBEDO = 0.13;
+const float UNDERWEAR_PIPING_ROUGHNESS = 0.34;
+const float UNDERWEAR_CONTACT_SHADOW = 0.35;
+const float UNDERWEAR_CONTACT_REACH = 0.14;
+const float UNDERWEAR_SHEEN = 0.05;
+const float UNDERWEAR_FABRIC_SHADE_SCALE = 4.0;
+const float UNDERWEAR_METAL_SHADE = 0.6;
+const float UNDERWEAR_METAL_ROUGHNESS = 0.3;
+const float UNDERWEAR_FALLBACK_SHADE = 0.248;
+const vec3 UNDERWEAR_FABRIC_TINT = vec3(1.0, 0.95, 0.9);
+const vec3 UNDERWEAR_METAL_TINT = vec3(0.95, 0.72, 0.42);
+
+vec2 underwearMasks(bool baked) {
+  if (baked) return texture(u_skinUnderwear, vec3(v_uv, v_detail.x)).rg;
+  vec2 mask = texture(u_skinDetail, vec3(v_uv, float(textureSize(u_skinDetail, 0).z - 1))).gb;
+  float edge = v_detail.x < 0.5 ? max(smoothstep(0.7, 0.9, mask.x), smoothstep(0.4, 0.6, mask.y)) : smoothstep(0.2, 0.4, mask.x);
+  return vec2(edge, UNDERWEAR_FALLBACK_SHADE);
+}
+
+float underwearPiping(float edgeField, float metal) {
+  float inset = (edgeField - 0.5) * 2.0 * UNDERWEAR_EDGE_RANGE;
+  float footprint = max(fwidth(inset), 1e-5);
+  float resolved = 1.0 - smoothstep(0.6, 1.4, footprint / UNDERWEAR_PIPING_WIDTH);
+  return (1.0 - smoothstep(UNDERWEAR_PIPING_WIDTH - footprint, UNDERWEAR_PIPING_WIDTH + footprint, inset)) * resolved * (1.0 - metal);
+}
+
+float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
+  bool baked = float(u_underwearLayers) > v_detail.x;
+  vec2 masks = underwearMasks(baked);
+  float edgeWidth = max(fwidth(masks.x), 0.002);
+  float cover = smoothstep(0.5 - edgeWidth, 0.5 + edgeWidth, masks.x);
+  s.ao *= 1.0 - UNDERWEAR_CONTACT_SHADOW * (1.0 - cover) * smoothstep(0.5 - UNDERWEAR_CONTACT_REACH, 0.5, masks.x);
+  if (cover <= 0.0) return 0.0;
+  float metal = smoothstep(UNDERWEAR_METAL_SHADE - 0.08, UNDERWEAR_METAL_SHADE, masks.y);
+  float fabricAlbedo = masks.y / UNDERWEAR_FABRIC_SHADE_SCALE;
+  float metalAlbedo = clamp((masks.y - UNDERWEAR_METAL_SHADE) / (1.0 - UNDERWEAR_METAL_SHADE), 0.0, 1.0);
+  float albedo = mix(fabricAlbedo, metalAlbedo, metal);
+  float rough = mix(mix(0.5, 0.36, smoothstep(0.03, 0.1, fabricAlbedo)), UNDERWEAR_METAL_ROUGHNESS, metal);
+  vec3 fabricNormal = skinNormal;
+  if (baked) {
+    float piping = underwearPiping(masks.x, metal);
+    albedo = mix(albedo, UNDERWEAR_PIPING_ALBEDO, piping);
+    rough = mix(rough, UNDERWEAR_PIPING_ROUGHNESS, piping);
+    vec3 smoothNormal = normalize(mix(normalize(v_normal) * (gl_FrontFacing ? 1.0 : -1.0), skinNormal, 0.5));
+    fabricNormal = perturb(smoothNormal, v_world, v_uv, unpackTangent(texture(u_skinUnderwearNormal, vec3(v_uv, v_detail.x)).xy, 1.0));
+  }
+  float grazing = 1.0 - clamp(dot(fabricNormal, normalize(u_camPos.xyz - v_world)), 0.0, 1.0);
+  vec3 fabric = albedo * mix(UNDERWEAR_FABRIC_TINT, UNDERWEAR_METAL_TINT, metal) + UNDERWEAR_SHEEN * (1.0 - metal) * grazing * grazing * grazing;
+  s.albedo = mix(s.albedo, fabric, cover);
+  s.rough = mix(s.rough, rough, cover);
+  s.metal = mix(s.metal, metal, cover);
+  s.translucency *= 1.0 - cover;
+  N = normalize(mix(N, fabricNormal, cover));
+  skinNormal = normalize(mix(skinNormal, fabricNormal, cover));
+  return cover;
+}
+
+void shadeBody(Surface s, vec3 skinNormal, float underwear, vec3 wp, out vec3 direct, out vec3 ambient) {
+  if (underwear >= 1.0) {
+    shade(s, wp, direct, ambient);
+    return;
+  }
+  shadeSkin(s, skinNormal, wp, direct, ambient);
+  if (underwear <= 0.0) return;
+  vec3 garmentDirect, garmentAmbient;
+  shade(s, wp, garmentDirect, garmentAmbient);
+  direct = mix(direct, garmentDirect, underwear);
+  ambient = mix(ambient, garmentAmbient, underwear);
+}
+
 void main() {
   vec3 N = normalize(v_normal);
   if (!gl_FrontFacing) N = -N;
+  styleBegin(N, v_world);
   Surface s;
   s.albedo = v_albedoRough.rgb;
   s.rough = v_albedoRough.a;
@@ -455,12 +530,15 @@ void main() {
   s.emissive = v_albedoRough.rgb * v_material.y;
   int type = int(v_material.z + 0.5);
   float curv = surfaceCurvature(N);
+  g_styleEdgeMask = type == 2 || type == 3 || type == 6 ? 1.0 : type == 1 ? 0.3 : type == 0 ? 0.5 : 0.0;
+  g_styleRimMask = type == 5 || type == 7 ? 0.0 : 1.0;
   // |seed|: a negative seed only marks the buried interior (undercity), it must not shift the pattern
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
   bool flowHair = type == 9 && v_detail.x < 0.0;
   bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair;
   vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
+  float underwear = 0.0;
   vec3 hairTangent = vec3(0.0);
   float hairShiftJitter = 0.0;
   if (v_surface.x >= 0.0 && !uvRelief) {
@@ -497,10 +575,15 @@ void main() {
       s.albedo *= d.rgb * 2.0;
       // relief: creases and wrinkles from the photo (binding 11) + tiled pores (binding 13), in the UVs' tangent frame
       vec3 tn = vec3(0.0, 0.0, 1.0);
-      if (v_surface.w > 0.0) {
+      if (mod(v_surface.w, 2.0) >= 0.5) {
         // fade the macro relief once a texel is far below a pixel: it is folded into the shading normal anyway
         float lod = textureQueryLod(u_skinNormal, v_uv).x;
         tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.0 - 0.5 * smoothstep(3.0, 7.0, lod));
+      }
+      float muscle = floor(v_surface.w * 0.5) / 255.0;
+      if (muscle > 0.0) {
+        vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle);
+        N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
       }
       if (v_surface.x >= 0.0) {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
@@ -510,9 +593,8 @@ void main() {
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
       }
-      vec3 Nmacro = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
+      skinNb = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
       N = perturb(N, v_world, v_uv, normalize(tn));
-      skinNb = Nmacro;
       float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
       s.rough = mix(s.rough, 0.7, brow);
@@ -521,6 +603,7 @@ void main() {
         s.albedo = mix(s.albedo, v_lips.rgb * (0.6 + 0.8 * d.rgb), lip);
         s.rough = mix(s.rough, 0.3, lip);
       }
+      underwear = paintUnderwear(s, N, skinNb);
     } else {
       s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
     }
@@ -698,11 +781,11 @@ void main() {
     s.N = N;
   }
   if (type >= 1 && type <= 3) conceptWear(s, type, curv);  // worn edges, dark cavities, an oxide floor on black iron
-  s.N = N;
+  s.N = styleNormal(N);
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
-  if (type == 4) shadeSkin(s, skinNb, v_world, direct, ambient);  // dual-lobe skin, scatter on skinNb
+  if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
   else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);
   else shade(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
@@ -713,6 +796,7 @@ void main() {
     ambient *= vec3(0.5, 0.4, 0.3);
   }
   // ---- end undercity
+  direct += styleRim(s.N, v_world) * s.ao;
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   if (type != 7 && type != 10) direct += conceptLight(s, v_world);  // warm rim from the hazy air (not glow props, eyes)

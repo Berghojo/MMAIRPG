@@ -148,8 +148,8 @@ Appearance randomAppearance(Species s, uint32_t seed);
 int presetCount(Species s);
 Appearance presetAppearance(Species s, int index);
 const char* presetName(Species s, int index);
-/** The naked default of a species (no equipment, no prostheses; humans and ratfolk wear the plain underwear base
- * layer that is part of the body). `feminine` picks the build slider's end. */
+/** The naked default of a species (no equipment, no prostheses; human skin carries painted underwear).
+ * `feminine` picks the build slider's end. */
 Appearance nakedAppearance(Species s, bool feminine);
 /** A look from the command line: an encoded hex record, or a naked default by name
  * ("mensch-w", "mensch-m", "ratte", "automat"). */
@@ -162,6 +162,7 @@ struct SlotMaterial {
     int type = 0;
     /** MakeHuman skin: layer of the skin detail texture (0 female, 1 male), eyebrows painted into it. */
     int detailLayer = -1;
+    float muscleRelief = 0;
     float brows = 0;
     mm::Vec3 browColour;
     float lips = 0;  // lipstick opacity (0: natural lips of the detail texture)
@@ -179,6 +180,7 @@ struct SlotMaterial {
     uint8_t pieceMask = 0;
 };
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a);
+bool feminineSkin(const Appearance& a);
 /** Linear albedo the piece in armour slot `e` gives material slot `slot` (its own colour channel), or false when the
  * piece keeps the wearer's colour there (`out` untouched). */
 bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, mm::Vec3& out);
