@@ -46,5 +46,5 @@ Rebake the muscle relief after a refit or any change to the body shape or `tools
 Rebake the painted underwear after a refit or any change to the body shape, and rebake the muscle relief afterwards because it fades out under the garments. The CPU preview writes `unterwaesche_<w|m>*.png` next to the concept. `skin.dds` is only rewritten when a skin rebake left the fallback masks (g, b of the last layer) empty, so lips and lashes do not degrade from repeated BC7 encoding:
 
     cmake --build build -j8 --target mm_charview mm_texbake
-    uv run -q --with numpy --with pillow --with scipy python -I tools/bake_underwear.py build
+    uv run -q --with numpy --with pillow --with scipy python -I tools/bake_underwear.py build [--write-skin-fallback]
     uv run -q --with numpy --with pillow --with scipy python -I tools/preview_underwear.py build /tmp/underwear_preview
