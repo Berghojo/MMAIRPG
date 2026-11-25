@@ -40,7 +40,7 @@ RoleWardrobe workerWardrobe() {
     w.species = {{Species::Human, 0.86f}, {Species::Ratfolk, 0.14f}};
     w.feminineShare = 0.3f;
     w.sliders = {{SL_MUSCLE, 0.4f, 0.8f}, {SL_AGE, 0.2f, 0.8f}, {SL_HEIGHT, 0.3f, 0.7f}, {SL_WEIGHT, 0.3f, 0.7f}, {SL_SHOULDERS, 0.4f, 0.7f}};
-    w.items[EQ_HEAD] = {{ITEM_NONE, 4}, {IT_FLAT_CAP, 3}, {IT_GOGGLES, 2}, {IT_HOOD, 1}, {IT_GAS_MASK, 1}, {IT_BOWLER, 1}};
+    w.items[EQ_HEAD] = {{ITEM_NONE, 4}, {IT_FLAT_CAP, 3}, {IT_GOGGLES, 1}, {IT_HOOD, 1}, {IT_GAS_MASK, 1}, {IT_BOWLER, 1}};
     w.items[EQ_SHOULDERS] = {{ITEM_NONE, 8}, {IT_MANTLE, 1}};
     w.items[EQ_TOP] = {{IT_SHIRT, 3},   {IT_APRON, 2},        {IT_WORK_APRON, 3}, {IT_WAISTCOAT, 1},       {IT_JACKET, 1},
                        {IT_STREET_JACKET, 1}, {IT_GREATCOAT, 1}, {IT_JACKET_GAUNTLETS, 1}, {IT_CORSET, 1, FEM}, {IT_CORSET_GLOVES, 1, FEM}};
@@ -60,7 +60,7 @@ RoleWardrobe vendorWardrobe() {
     w.species = {{Species::Human, 0.9f}, {Species::Ratfolk, 0.1f}};
     w.feminineShare = 0.45f;
     w.sliders = {{SL_MUSCLE, 0.25f, 0.6f}, {SL_AGE, 0.3f, 0.85f}, {SL_WEIGHT, 0.4f, 0.8f}, {SL_HEIGHT, 0.3f, 0.65f}};
-    w.items[EQ_HEAD] = {{ITEM_NONE, 3}, {IT_BOWLER, 3}, {IT_FLAT_CAP, 2}, {IT_TOP_HAT, 1}, {IT_GOGGLES, 1}};
+    w.items[EQ_HEAD] = {{ITEM_NONE, 3}, {IT_BOWLER, 3}, {IT_FLAT_CAP, 2}, {IT_TOP_HAT, 1}, {IT_GOGGLES, 0.5f}};
     w.items[EQ_SHOULDERS] = {{ITEM_NONE, 6}, {IT_MANTLE, 2}};
     w.items[EQ_TOP] = {{IT_WAISTCOAT, 3}, {IT_WAISTCOAT_SCARF, 3}, {IT_APRON, 3}, {IT_SHIRT, 2}, {IT_STREET_JACKET, 1}, {IT_CORSET, 1, FEM}};
     w.items[EQ_TROUSERS] = {{IT_TROUSERS, 4}, {IT_BREECHES, 2}, {IT_SKIRT, 3, FEM}};
@@ -133,7 +133,7 @@ RoleWardrobe loitererWardrobe() {
     w.species = {{Species::Human, 0.88f}, {Species::Ratfolk, 0.12f}};
     w.feminineShare = 0.5f;
     w.sliders = {{SL_MUSCLE, 0.2f, 0.55f}, {SL_AGE, 0.3f, 0.85f}, {SL_HEIGHT, 0.35f, 0.75f}, {SL_WEIGHT, 0.3f, 0.7f}};
-    w.items[EQ_HEAD] = {{IT_TOP_HAT, 3}, {IT_BOWLER, 3}, {IT_WIDE_HAT, 2}, {ITEM_NONE, 3}, {IT_GOGGLES, 1}};
+    w.items[EQ_HEAD] = {{IT_TOP_HAT, 3}, {IT_BOWLER, 3}, {IT_WIDE_HAT, 2}, {ITEM_NONE, 3}, {IT_GOGGLES, 0.5f}};
     w.items[EQ_SHOULDERS] = {{ITEM_NONE, 5}, {IT_MANTLE, 3}};
     w.items[EQ_TOP] = {{IT_GREATCOAT, 3}, {IT_WAISTCOAT, 3}, {IT_WAISTCOAT_SCARF, 2}, {IT_STREET_JACKET, 2}, {IT_DUSTER, 1},
                        {IT_ROBE, 1},      {IT_CORSET, 2, FEM},   {IT_CORSET_GLOVES, 2, FEM}, {IT_SHIRT, 1}};
@@ -143,7 +143,7 @@ RoleWardrobe loitererWardrobe() {
     w.hair = everyday();
     w.facialHair = commonBeards();
     w.facialHairChance = 0.5f;
-    w.prosthetics = {{P_FACE, FACE_MONOCLE, 0.2f}, {P_FACE, FACE_OCULARS, 0.08f}};
+    w.prosthetics = {{P_FACE, FACE_MONOCLE, 0.1f}, {P_FACE, FACE_OCULARS, 0.04f}};
     return w;
 }
 
@@ -153,7 +153,7 @@ RoleWardrobe urchinWardrobe() {
     w.species = {{Species::Human, 0.7f}, {Species::Ratfolk, 0.3f}};
     w.feminineShare = 0.4f;
     w.sliders = {{SL_AGE, 0.0f, 0.05f}, {SL_HEIGHT, 0.0f, 0.15f}, {SL_MUSCLE, 0.2f, 0.3f}, {SL_HEAD, 0.7f, 0.8f}};
-    w.items[EQ_HEAD] = {{IT_FLAT_CAP, 4}, {ITEM_NONE, 4}, {IT_GOGGLES, 1}};
+    w.items[EQ_HEAD] = {{IT_FLAT_CAP, 4}, {ITEM_NONE, 4}, {IT_GOGGLES, 0.5f}};
     w.items[EQ_TOP] = {{IT_SHIRT, 4}, {IT_RAGS, 3}, {IT_WAISTCOAT, 1}};
     w.items[EQ_TROUSERS] = {{IT_BREECHES, 4}, {IT_TROUSERS, 2}, {IT_SKIRT, 1, FEM}};
     w.items[EQ_SHOES] = {{IT_BOOTS, 3}, {ITEM_NONE, 3}};
