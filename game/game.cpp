@@ -366,7 +366,7 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
     if (!openSet(UNDERCITY, out.undercity)) {
-        std::printf("Hinweis: keine Unterstadt-Fotoscans - prozedurale Oberflaechen\n");
+        std::printf("Hinweis: keine Unterstadt-Fotoscans (%s) - prozedurale Oberflaechen\n", errors[UNDERCITY].c_str());
         out.undercity = {};
     }
 

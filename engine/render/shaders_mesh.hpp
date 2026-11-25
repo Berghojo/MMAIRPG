@@ -365,25 +365,24 @@ vec3 paletteWithScanDetail(vec3 palette, UndercityScan u, float scanHueShare) {
 
 const float SCAN_BRICK = 0.0, SCAN_FLOOR = 1.0, SCAN_IRON = 2.0, SCAN_RUST = 3.0, SCAN_BRASS = 4.0, SCAN_GRATE = 5.0, SCAN_CONCRETE = 6.0;
 
+float masonryScanLayer(vec3 N) { return N.y > 0.7 ? SCAN_FLOOR : N.y < -0.6 ? SCAN_CONCRETE : SCAN_BRICK; }
+
 void shadeScannedMasonry(inout Surface s, inout vec3 N, vec3 wp, float grime) {
-  if (N.y > 0.7) {
-    UndercityScan u = undercityScan(SCAN_FLOOR, wp, N);
+  float layer = masonryScanLayer(N);
+  UndercityScan u = undercityScan(layer, wp, N);
+  s.ao *= u.ao;
+  if (layer == SCAN_FLOOR) {
     float puddle = smoothstep(0.55, 0.75, 0.5 + 0.5 * th_noised(wp.xz * 0.21).x);
     s.albedo = u.albedoRough.rgb * vec3(0.62, 0.6, 0.56) * (0.7 + 0.3 * grime) * mix(1.0, 0.55, puddle);
     s.rough = mix(u.albedoRough.a, 0.12, puddle);
-    s.ao *= u.ao;
     N = normalize(mix(u.normal, N, puddle));
-  } else if (N.y < -0.6) {
-    UndercityScan u = undercityScan(SCAN_CONCRETE, wp, N);
+  } else if (layer == SCAN_CONCRETE) {
     s.albedo = u.albedoRough.rgb * 0.6;
     s.rough = u.albedoRough.a;
-    s.ao *= u.ao;
     N = u.normal;
   } else {
-    UndercityScan u = undercityScan(SCAN_BRICK, wp, N);
     s.albedo = paletteWithScanDetail(v_albedoRough.rgb, u, 0.35);
     s.rough = clamp(0.88 + u.roughOffset, 0.3, 1.0);
-    s.ao *= u.ao;
     N = u.normal;
   }
 }
