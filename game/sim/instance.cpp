@@ -9,7 +9,6 @@ using namespace mm;
 
 namespace {
 constexpr float WALK = 1.9f, RUN = 4.2f;
-constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
@@ -424,6 +423,19 @@ void WorldSim::resetEnemy(Actor& a) {
     if (a.kind == EnemyKind::Boss) a.abilityTimer = 3.0f, a.anim.yaw = PI;
 }
 
+Vec2 WorldSim::standableNear(const Actor& a, Vec2 want, Vec2 anchor) const {
+    constexpr int RINGS = 8, SPOKES = 8;
+    constexpr float RING_STEP = 0.8f;
+    if (canStand(a, want.x, want.y)) return want;
+    for (int ring = 1; ring <= RINGS; ++ring)
+        for (int spoke = 0; spoke < SPOKES; ++spoke) {
+            const float angle = float(spoke) * 2 * PI / float(SPOKES);
+            const Vec2 p = want + Vec2{std::sin(angle), std::cos(angle)} * (float(ring) * RING_STEP);
+            if (canStand(a, p.x, p.y)) return p;
+        }
+    return anchor;
+}
+
 void WorldSim::wipe() {
     run_.wipeTimer = -1;
     const Vec2 rally = respawnPoint();
@@ -435,7 +447,7 @@ void WorldSim::wipe() {
     for (Actor& a : actors_) {
         if (!a.instance) continue;
         if (a.faction == Faction::Player) {
-            const Vec2 at = rally + Vec2{float(k % 2) * 1.6f - 0.8f, float(k / 2) * -1.4f};
+            const Vec2 at = standableNear(a, rally + Vec2{float(k % 2) * 1.6f - 0.8f, float(k / 2) * -1.4f}, rally);
             ++k;
             a.hp = a.maxHp;
             a.energy = a.maxEnergy;
@@ -471,7 +483,8 @@ void WorldSim::reviveFallen() {
         if (a.instance && a.faction == Faction::Player && !a.alive() && a.deadTime > 6.0f) {
             a.hp = a.maxHp * 0.5f;
             a.anim.action = Action::None;
-            a.anim.pos = at + Vec3{0.8f, 0, -0.8f};
+            const Vec2 spot = standableNear(a, Vec2{at.x + 0.8f, at.z - 0.8f}, Vec2{at.x, at.z});
+            a.anim.pos = {spot.x, at.y, spot.y};
         }
 }
 

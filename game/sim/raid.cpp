@@ -271,6 +271,22 @@ void WorldSim::engageEncounter() {
     }
 }
 
+void WorldSim::skipToFinalBoss() {
+    if (!dungeon_ || !run_.active || dungeon_->bossSites.empty()) return;
+    run_.sealed = false;
+    run_.trash = run_.trashRequired;
+    const int finalSite = int(dungeon_->bossSites.size()) - 1;
+    for (int site = run_.encounter; site < finalSite; ++site) {
+        if (Actor* boss = find(run_.bossIds[size_t(site)]); boss && boss->alive()) {
+            boss->hp = 0;
+            startAction(*boss, Action::Death);
+        }
+        finishEncounter(site);
+    }
+    run_.banner = nullptr;
+    run_.bannerTime = 0;
+}
+
 void WorldSim::finishEncounter(int site) {
     run_.downed[size_t(site)] = true;
     run_.bossEngaged = false;
@@ -518,9 +534,10 @@ void WorldSim::dropFrom(int segment) {
     for (const Room& r : dungeon_->rooms) {
         if (r.segment != segment) continue;
         for (Actor& a : actors_) {
-            if (!a.instance || !a.alive() || !r.r.contains(a.anim.pos.x, a.anim.pos.z, -0.05f)) continue;
+            if (!a.instance || !a.alive() || !r.r.contains(a.anim.pos.x, a.anim.pos.z, -ACTOR_RADIUS)) continue;
             const Vec2 to = nearestFloor(flat(a.anim.pos));
-            if (a.faction == Faction::Player || a.kind != EnemyKind::Boss) damageFrom(0, a.anim.pos, a, a.maxHp * FALL_DAMAGE, 0.0f, false);
+            const bool falls = r.r.contains(a.anim.pos.x, a.anim.pos.z, -0.05f);
+            if (falls && (a.faction == Faction::Player || a.kind != EnemyKind::Boss)) damageFrom(0, a.anim.pos, a, a.maxHp * FALL_DAMAGE, 0.0f, false);
             a.anim.pos = {to.x, dungeon_->floorY, to.y};
             a.anim.velocity = {0, 0};
             a.dashTime = 0;

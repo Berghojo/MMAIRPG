@@ -795,6 +795,94 @@ TEST("Raid: Wipe setzt die Begegnung, die Plattformen und die Gruppe am Sammelpu
     CHECK_EQ(r.encounter, 1);
 }
 
+TEST("Raid: wer knapp neben einer stuerzenden Plattform steht, wird ohne Sturz auf festen Boden gesetzt") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    f.engage(1);
+    game::InstanceRun& r = f.sim->run();
+    r.volleyTimer = 0.01f;
+    f.step(0.1f);
+    int segment = -1;
+    for (const game::Telegraph& t : f.sim->telegraphs())
+        if (t.segment >= 0) segment = t.segment;
+    CHECK(segment >= 0);
+    if (segment < 0) return;
+    constexpr float JUST_OUTSIDE = 0.2f;
+    Vec2 edge;
+    bool found = false;
+    for (const game::Room& room : f.layout.rooms) {
+        if (room.segment != segment || found) continue;
+        const Vec2 c = room.r.center();
+        for (const Vec2 candidate : {Vec2{c.x, room.r.z0 - JUST_OUTSIDE}, Vec2{c.x, room.r.z1 + JUST_OUTSIDE}, Vec2{room.r.x0 - JUST_OUTSIDE, c.y},
+                                     Vec2{room.r.x1 + JUST_OUTSIDE, c.y}})
+            if (!found && f.layout.walkable(candidate.x, candidate.y, 0, r.platformsDown)) edge = candidate, found = true;
+    }
+    CHECK(found);
+    if (!found) return;
+    float before = 0;
+    for (int i = 0; i < 60 * 6 && !((r.platformsDown >> segment) & 1u); ++i) {
+        game::Actor& p = f.sim->player();
+        p.anim.pos = {edge.x, f.layout.floorY, edge.y};
+        p.hp = p.maxHp;
+        before = p.hp;
+        f.sim->update(1.0f / 60.0f, {});
+    }
+    CHECK((r.platformsDown >> segment) & 1u);
+    const Vec3 q = f.sim->player().anim.pos;
+    CHECK(f.layout.walkable(q.x, q.z, game::ACTOR_RADIUS, r.platformsDown));
+    CHECK(f.sim->player().hp > before - 0.2f * f.sim->player().maxHp);
+}
+
+TEST("Raid: Wipe nach dem zweiten Boss setzt niemanden ueber eingestuerzte Plattformen") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    game::InstanceRun& r = f.sim->run();
+    r.sealed = false;
+    r.downed[0] = r.downed[1] = true;
+    r.encounter = 2;
+    r.bossId = r.bossIds[2];
+    const Vec2 rally = f.site(1).pos;
+    for (const game::Room& room : f.layout.rooms) {
+        if (room.segment < 0 || room.r.contains(rally.x, rally.y)) continue;
+        for (int k = 0; k < game::PARTY_SIZE; ++k) {
+            const Vec2 spot = rally + Vec2{float(k % 2) * 1.6f - 0.8f, float(k / 2) * -1.4f};
+            if (room.r.contains(spot.x, spot.y, -game::ACTOR_RADIUS)) r.platformsDown |= uint64_t(1) << room.segment;
+        }
+    }
+    CHECK(r.platformsDown != 0);
+    f.placeParty(rally);
+    for (game::Actor& a : f.sim->actors())
+        if (a.faction == game::Faction::Player) a.hp = 0, a.anim.action = game::Action::Death;
+    f.step(5.0f);
+    int standing = 0;
+    for (const game::Actor& a : f.sim->actors()) {
+        if (a.faction != game::Faction::Player || a.slot < 0) continue;
+        CHECK(a.alive());
+        CHECK(f.layout.walkable(a.anim.pos.x, a.anim.pos.z, game::ACTOR_RADIUS, r.platformsDown));
+        ++standing;
+    }
+    CHECK_EQ(standing, game::PARTY_SIZE);
+}
+
+TEST("Raid: Sprung zum letzten Boss legt die ersten beiden nieder und der Endkampf beginnt") {
+    DungeonFixture f;
+    f.sim->enterInstance();
+    f.sim->skipToFinalBoss();
+    const game::InstanceRun& r = f.sim->run();
+    const int finalSite = int(f.layout.bossSites.size()) - 1;
+    CHECK_EQ(r.encounter, finalSite);
+    CHECK(!r.sealed);
+    for (int site = 0; site < finalSite; ++site) {
+        CHECK(r.downed[size_t(site)]);
+        CHECK(!f.raidBoss(site)->alive());
+    }
+    CHECK(!r.bossDead);
+    f.placeParty(f.layout.bossPos + Vec2{0, -8.0f});
+    f.step(0.5f);
+    CHECK(r.bossEngaged);
+    CHECK_EQ(r.bossId, r.bossIds[size_t(finalSite)]);
+}
+
 namespace {
 struct RaidOutcome {
     bool cleared = false;

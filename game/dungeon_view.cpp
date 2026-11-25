@@ -294,9 +294,10 @@ void Game::addDungeon(const Vec3& cam) {
                                        {float(fx_.range(-0.2, 0.2)), float(fx_.range(0.8, 1.8)), float(fx_.range(-0.2, 0.2))},
                                        float(fx_.range(0.6, 1.4)), 0, 0.03f, {1.0f, 0.42f, 0.1f}, true, -0.3f});
                 break;
-            case PropKind::Seal:  // scalding steam curtain: hissing while sealed, also while the boss fight runs
-                if (run.sealed || (run.bossEngaged && !run.bossDead)) {
-                    addProp(boxMesh_, pr.pos, pr.size, pr.yaw, run.sealed ? srgb(0.92f, 0.9f, 0.86f) : srgb(1.0f, 0.75f, 0.5f), 7, run.sealed ? 0.35f : 0.8f,
+            case PropKind::Seal:
+                if (pr.tag >= 0 && sim_->sealClosed(pr.tag / 2, pr.tag % 2 != 0)) {
+                    const bool trashGate = run.sealed && pr.tag == 0;
+                    addProp(boxMesh_, pr.pos, pr.size, pr.yaw, trashGate ? srgb(0.92f, 0.9f, 0.86f) : srgb(1.0f, 0.75f, 0.5f), 7, trashGate ? 0.35f : 0.8f,
                             -0.5f);
                     if (near(pr.pos, 40) && fx_.chance(0.6))
                         sparks_.push_back({pr.pos + Vec3{float(fx_.range(-pr.size.x * 0.5, pr.size.x * 0.5)), float(fx_.range(0.1, 1.0)),

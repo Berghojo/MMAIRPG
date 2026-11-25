@@ -62,6 +62,7 @@ constexpr float ENERGY_REGEN_DELAY = 1.0f;  // seconds after a dash before refil
  *  attack can start (one pressed during the burst swings as the dash ends). */
 // Fallen enemies lie for CORPSE_TIME seconds and are then removed; the client sinks them into the ground (and lets
 // steam off them) over the last CORPSE_SINK seconds, so they never pop out of sight.
+constexpr float ACTOR_RADIUS = 0.38f;
 constexpr float CORPSE_TIME = 14.0f;
 constexpr float CORPSE_SINK = 3.0f;
 constexpr float DODGE_TIME = 0.28f;      // whole action; the animation's actionDuration(Action::Dodge) should match
@@ -297,6 +298,7 @@ public:
     const Ground& ground() const { return ground_; }
     /** Starts a keystone run: party of companions, packs, boss. */
     void enterInstance();
+    void skipToFinalBoss();
     void leaveInstance();
     bool nearPortal() const;
     bool nearChest() const;
@@ -371,6 +373,7 @@ private:
     /** Hostile gives up: threat cleared, healed, walks home for a while without aggro. */
     void evade(Actor& a);
     bool canStand(const Actor& a, float x, float z) const;
+    mm::Vec2 standableNear(const Actor& a, mm::Vec2 want, mm::Vec2 anchor) const;
     bool tooDeep(const Actor& a, float groundHeight) const;
     /** canStand() and not inside a city building or wall. */
     bool walkable(const Actor& a, float x, float z) const;

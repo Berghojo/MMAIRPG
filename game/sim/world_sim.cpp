@@ -10,7 +10,6 @@ using namespace mm;
 
 namespace {
 constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
-constexpr float ACTOR_RADIUS = 0.38f;
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
 // jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
@@ -874,7 +873,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             }
         }
     // remove long-dead or far-away enemies, keep the open-world population up
-    const Vec3 pp = p.anim.pos;
+    const Vec3 pp = actors_[0].anim.pos;
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),
                                  [&](const Actor& a) {
                                      if (a.external) return false;  // NPC: NpcSim removes it

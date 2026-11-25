@@ -491,13 +491,12 @@ void Game::startDungeon(bool atBoss) {
     p.anim.pos = {dungeon_.portal.x, hf_.height(dungeon_.portal.x, dungeon_.portal.y), dungeon_.portal.y};
     sim_->enterInstance();
     if (atBoss) {
-        sim_->run().sealed = false;
-        sim_->run().trash = sim_->run().trashRequired;
+        sim_->skipToFinalBoss();
         const Vec2 at = dungeon_.bossPos + Vec2{0, -8.0f};
         float k = 0;
         for (Actor& a : sim_->actors())
             if (a.faction == Faction::Player) {
-                a.anim.pos = {at.x + (k - 1.5f) * 1.5f, dungeon_.floorY, at.y - std::abs(k - 1.5f)};
+                a.anim.pos = {at.x + (std::fmod(k, 5.0f) - 2.0f) * 1.5f, dungeon_.floorY, at.y - std::floor(k / 5.0f) * 1.5f};
                 a.anim.yaw = 0;
                 k += 1;
             }
