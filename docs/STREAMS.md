@@ -1,4 +1,4 @@
-# Running streams: handoff (2026-11-25, 17:15 UTC)
+# Running streams: handoff (2026-11-25, updated 19:20 UTC)
 
 Coordinator notes so a fresh session can continue. Base branch `playtest` (push only there). Every stream lives in its
 own local worktree `/home/user/MMAIRPG-<stream>` on `feat/<stream>`, branched from playtest. Feature branches are NOT
@@ -19,7 +19,10 @@ Design docs: `docs/ANIMATION.md` (animation fixes + automatic motion authoring),
 lifts, Atoxic, terraced city), `docs/TODO.md` (open work), concept sheets `docs/concept/city_aetherhaven.png`,
 `city_atoxic_underground.png`, `raid_atoxic_reaktor.png`.
 
-## State per stream
+Merged into playtest (reviewed, gate green): steam-walker, piece-editor, interiors, npc-pieces, raid-hud. Their
+worktrees are removed. Raid-Simulation after all merges: 679 s, 1 death, 0 wipes.
+
+## State per stream (rows of merged streams are history)
 
 | Stream | Request | Commits on branch | State / what is left |
 |--------|---------|-------------------|----------------------|
@@ -41,6 +44,9 @@ push playtest, remove the worktree. Earlier lesson: combined streams can break e
 broke raid ring crews), so run the bot raid test (`Raid-Simulation`) and look at its numbers after each merge.
 
 ## Queued after these
+- Characters to concept quality (user request, architecture may change): streams `char-geometry` (triangle
+  budgets, sculpt resolution, crisp creases), `char-materials` (hard-surface plates with UVs, ornament trim sheet,
+  metal/edge-wear shading), `char-outfits` (class outfits against classes_turnaround_all.png), later `char-faces`.
 - Raid step 2b (after raid-bosses merges, both touch the dungeon view): reactor shaft verticality (stacked circular
   galleries, glowing green tubes, pipe bundles), wet reflective iron floors, abyss under the control platforms, debris
   and lightning in the collapse, denser machinery dressing.
