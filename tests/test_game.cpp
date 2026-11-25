@@ -4,6 +4,7 @@
 #include <memory>
 #include <set>
 #include "engine/core/jobs.hpp"
+#include "engine/core/rng.hpp"
 #include "engine/anim/skeleton.hpp"
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
@@ -4370,5 +4371,123 @@ TEST("Bart: gewachsener Bart laesst keine losen Stuecke auf Hals und Schultern")
         float lowest = chinY;
         for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::HAIR)].vertices) lowest = std::min(lowest, v.py);
         CHECK(lowest > chinY - LOWEST_BEARD_BELOW_CHIN);
+    }
+}
+
+constexpr int SKIN_TEXTURE_SIZE = 1024;
+constexpr int SKIN_TEXTURE_LAYERS = 3;
+constexpr int SKIN_TEXTURE_MIPS = 11;
+constexpr int SKIN_MASK_LAYER = SKIN_TEXTURE_LAYERS - 1;
+constexpr uint32_t SKIN_MASK_LAYER_HASH = 0x6278db3au;
+constexpr int SKIN_BROW_THRESHOLD = 128;
+constexpr std::array<int, 2> SKIN_BROW_TEXELS = {391, 351};
+constexpr int SKIN_BROW_TOLERANCE = 10;
+constexpr int SKIN_BLOTCH_MIP = 4;
+constexpr double SKIN_MAX_BLOTCHINESS = 0.026;
+constexpr int HUMAN_NATURAL_SKIN_TONES = 10;
+constexpr int HUMAN_SKIN_TONES = 12;
+constexpr double SKIN_MIN_HUE_DEGREES = 42.0;
+constexpr double SKIN_MAX_HUE_DEGREES = 50.0;
+constexpr double SKIN_MIN_ADJACENT_DELTA_E = 5.0;
+
+struct TexelRect {
+    int x, y, width, height;
+};
+constexpr std::array<TexelRect, 4> SKIN_BODY_RECTS = {{{11, 25, 27, 31}, {47, 12, 6, 37}, {54, 11, 4, 40}, {14, 56, 21, 4}}};
+
+std::vector<uint8_t> decodedSkinMip(const tex::DdsTexture& texture, int layer, int mip) {
+    const int width = texture.mipWidth(mip), height = texture.mipHeight(mip);
+    std::vector<uint8_t> rgba(size_t(width) * size_t(height) * 4);
+    const uint8_t* block = texture.data.data() + texture.offset(layer, mip);
+    uint8_t texels[64];
+    for (int blockY = 0; blockY < height; blockY += 4) {
+        for (int blockX = 0; blockX < width; blockX += 4, block += 16) {
+            if (!tex::decodeBC7(block, texels)) return {};
+            for (int row = 0; row < std::min(4, height - blockY); ++row) {
+                for (int column = 0; column < std::min(4, width - blockX); ++column) {
+                    const size_t target = (size_t(blockY + row) * size_t(width) + size_t(blockX + column)) * 4;
+                    std::copy_n(texels + size_t(row * 4 + column) * 4, 4, rgba.begin() + std::ptrdiff_t(target));
+                }
+            }
+        }
+    }
+    return rgba;
+}
+
+double skinBlotchiness(const std::vector<uint8_t>& rgba, int width) {
+    double sum = 0.0, squares = 0.0;
+    size_t count = 0;
+    for (const TexelRect& rect : SKIN_BODY_RECTS) {
+        for (int y = rect.y; y < rect.y + rect.height; ++y) {
+            for (int x = rect.x; x < rect.x + rect.width; ++x) {
+                const size_t texel = (size_t(y) * size_t(width) + size_t(x)) * 4;
+                const double redness = std::log((double(rgba[texel]) + 1.0) / (double(rgba[texel + 1]) + 1.0));
+                sum += redness;
+                squares += redness * redness;
+                ++count;
+            }
+        }
+    }
+    const double mean = sum / double(count);
+    return std::sqrt(std::max(0.0, squares / double(count) - mean * mean));
+}
+
+std::array<double, 3> skinToneLab(const Vec3& srgb) {
+    const auto linear = [](double c) { return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
+    const auto compand = [](double t) { return t > 0.008856 ? std::cbrt(t) : 7.787 * t + 16.0 / 116.0; };
+    const double r = linear(srgb.x), g = linear(srgb.y), b = linear(srgb.z);
+    const double fx = compand((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047);
+    const double fy = compand(0.2126729 * r + 0.7151522 * g + 0.072175 * b);
+    const double fz = compand((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);
+    return {116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)};
+}
+
+TEST("Hauttextur: Ebenen, Wimpern, Lippenmaske und Brauen bleiben erhalten") {
+    if (!game::humanBodyAvailable()) return;
+    tex::DdsTexture skin;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/skin.dds", skin, error));
+    CHECK_EQ(skin.format, uint32_t(tex::DXGI_BC7_UNORM_SRGB));
+    CHECK_EQ(skin.width, SKIN_TEXTURE_SIZE);
+    CHECK_EQ(skin.height, SKIN_TEXTURE_SIZE);
+    CHECK_EQ(skin.layers, SKIN_TEXTURE_LAYERS);
+    CHECK_EQ(skin.mips, SKIN_TEXTURE_MIPS);
+    const size_t maskOffset = skin.offset(SKIN_MASK_LAYER, 0);
+    const std::string_view maskBytes(reinterpret_cast<const char*>(skin.data.data()) + maskOffset, skin.data.size() - maskOffset);
+    CHECK_EQ(hashString(maskBytes), SKIN_MASK_LAYER_HASH);
+    for (int layer = 0; layer < SKIN_MASK_LAYER; ++layer) {
+        const std::vector<uint8_t> rgba = decodedSkinMip(skin, layer, 0);
+        CHECK(!rgba.empty());
+        int browTexels = 0;
+        for (size_t alpha = 3; alpha < rgba.size(); alpha += 4) browTexels += rgba[alpha] > SKIN_BROW_THRESHOLD;
+        CHECK(std::abs(browTexels - SKIN_BROW_TEXELS[size_t(layer)]) <= SKIN_BROW_TOLERANCE);
+    }
+}
+
+TEST("Hauttextur: Koerper hat keine grossflaechigen Farbflecken") {
+    if (!game::humanBodyAvailable()) return;
+    tex::DdsTexture skin;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/skin.dds", skin, error));
+    for (int layer = 0; layer < SKIN_MASK_LAYER; ++layer) {
+        const std::vector<uint8_t> rgba = decodedSkinMip(skin, layer, SKIN_BLOTCH_MIP);
+        CHECK(!rgba.empty());
+        if (!rgba.empty()) CHECK(skinBlotchiness(rgba, skin.mipWidth(SKIN_BLOTCH_MIP)) < SKIN_MAX_BLOTCHINESS);
+    }
+}
+
+TEST("Hautfarben: Menschen bleiben warm, unterscheidbar und nach Helligkeit sortiert") {
+    CHECK_EQ(game::paletteSize(game::C_SKIN, game::Species::Human), HUMAN_SKIN_TONES);
+    std::array<double, 3> previous{};
+    for (int tone = 0; tone < HUMAN_NATURAL_SKIN_TONES; ++tone) {
+        const std::array<double, 3> lab = skinToneLab(game::paletteColour(game::C_SKIN, game::Species::Human, tone));
+        const double hue = std::atan2(lab[2], lab[1]) * 180.0 / 3.14159265358979;
+        CHECK(hue > SKIN_MIN_HUE_DEGREES && hue < SKIN_MAX_HUE_DEGREES);
+        if (tone > 0) {
+            CHECK(lab[0] < previous[0]);
+            const double deltaE = std::sqrt(std::pow(lab[0] - previous[0], 2) + std::pow(lab[1] - previous[1], 2) + std::pow(lab[2] - previous[2], 2));
+            CHECK(deltaE > SKIN_MIN_ADJACENT_DELTA_E);
+        }
+        previous = lab;
     }
 }

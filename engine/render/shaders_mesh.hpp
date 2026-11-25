@@ -492,7 +492,9 @@ void main() {
       float muscle = floor(v_surface.w * 0.5) / 255.0;
       if (muscle > 0.0) {
         vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle);
+        vec3 smoothNormal = N;
         N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
+        s.albedo *= skinReliefShade(N, smoothNormal);
       }
       if (v_surface.x >= 0.0) {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
