@@ -18,6 +18,22 @@ constexpr float NOMINAL_BAY = 3.4f;               // the door bay's design width
 constexpr float DOOR_CENTRE = 1.7f, DOOR_W = 1.3f;  // door opening centre / width in a nominal bay
 constexpr float KEEP_CLEAR = 1.1f;                // free radius in front of every doorway
 constexpr float MIN_ROOM = 3.0f;
+constexpr float REACH_CELL = 0.1f, REACH_CLEARANCE = 0.4f;
+constexpr float CHAIR_CLEARANCE = -0.02f;
+constexpr float DOOR_APPROACH = 1.5f, DOOR_APPROACH_MARGIN = 0.5f;
+
+bool doorFacesFreeGround(const CityPlan& plan, int index, const InteriorDoor& door) {
+    const Vec2 across{-door.normal.y, door.normal.x};
+    for (float out = 0.3f; out <= DOOR_APPROACH; out += 0.3f)
+        for (float side : {-0.5f, 0.0f, 0.5f}) {
+            const Vec2 at = door.pos + door.normal * out + across * (side * door.width);
+            for (size_t other = 0; other < plan.buildings.size(); ++other)
+                if (int(other) != index && plan.buildings[other].r.contains(at.x, at.y, -DOOR_APPROACH_MARGIN)) return false;
+        }
+    return true;
+}
+
+float yawFacing(Vec2 direction) { return std::atan2(direction.x, direction.y); }
 
 bool boxOverlapsCircle(Vec2 c, Vec2 half, Vec2 p, float r) {
     const float dx = std::max(std::abs(p.x - c.x) - half.x, 0.0f), dz = std::max(std::abs(p.y - c.y) - half.y, 0.0f);
@@ -111,12 +127,12 @@ struct Builder {
         split(e, depth + 1, leaves);
     }
 
-    bool fits(const Rect& room, Vec2 c, Vec2 half) const {
+    bool fits(const Rect& room, Vec2 c, Vec2 half, float clearance = 0.3f) const {
         if (c.x - half.x < room.x0 + 0.02f || c.x + half.x > room.x1 - 0.02f || c.y - half.y < room.z0 + 0.02f || c.y + half.y > room.z1 - 0.02f) return false;
         for (const InteriorDoor& d : in.doors)
             if (boxOverlapsCircle(c, half, d.pos, KEEP_CLEAR + (d.exterior ? 0.5f : 0.0f))) return false;
         for (const Furniture& f : in.furniture)
-            if (f.half.x > 0 && std::abs(c.x - f.pos.x) < half.x + f.half.x + 0.3f && std::abs(c.y - f.pos.z) < half.y + f.half.y + 0.3f) return false;
+            if (f.half.x > 0 && std::abs(c.x - f.pos.x) < half.x + f.half.x + clearance && std::abs(c.y - f.pos.z) < half.y + f.half.y + clearance) return false;
         return true;
     }
     void put(FurnitureKind k, Vec2 c, float yaw, Vec2 half) { in.furniture.push_back({k, {c.x, in.floorY, c.y}, yaw, half}); }
@@ -127,7 +143,8 @@ struct Builder {
             const int s = (start + t) % 4;  // wall: 0 -z, 1 +x, 2 +z, 3 -x
             const bool alongX = s == 0 || s == 2;
             const Vec2 half = alongX ? Vec2{w / 2, d / 2} : Vec2{d / 2, w / 2};
-            const float yaw = float(s) * mm::PI / 2;  // item faces into the room
+            const Vec2 inward = s == 0 ? Vec2{0, 1} : s == 1 ? Vec2{-1, 0} : s == 2 ? Vec2{0, -1} : Vec2{1, 0};
+            const float yaw = yawFacing(inward);
             const float len = alongX ? room.width() : room.depth();
             for (int k2 = 0; k2 < 5; ++k2) {
                 const float a = (alongX ? room.x0 : room.z0) + w / 2 + 0.05f + float(rng.next()) * std::max(0.0f, len - w - 0.1f);
@@ -157,7 +174,7 @@ struct Builder {
         for (int s = 0; s < 4; ++s) {
             const Vec2 dir = s == 0 ? Vec2{0, -1} : s == 1 ? Vec2{1, 0} : s == 2 ? Vec2{0, 1} : Vec2{-1, 0};
             const Vec2 at = c + Vec2{dir.x * (half.x + 0.32f), dir.y * (half.y + 0.32f)};
-            if (fits(room, at, {0.2f, 0.2f})) put(FurnitureKind::Chair, at, float(s) * mm::PI / 2 + mm::PI, {0.2f, 0.2f});
+            if (fits(room, at, {0.2f, 0.2f}, CHAIR_CLEARANCE)) put(FurnitureKind::Chair, at, yawFacing({-dir.x, -dir.y}), {0.2f, 0.2f});
         }
     }
 
@@ -196,26 +213,20 @@ struct Builder {
     }
 };
 
-/** Flood fill (0.25 m cells, 0.3 m actor clearance) from just inside each exterior door: does it reach every room? */
-bool allRoomsReachable(const BuildingInterior& in) {
-    if (in.rooms.empty()) return true;
-    const float cell = 0.25f;
+bool reachesEveryRoom(const BuildingInterior& in, const InteriorDoor& entrance) {
+    const float cell = REACH_CELL;
     const Rect& r = in.inner;
     const int W = int(r.width() / cell) + 1, H = int(r.depth() / cell) + 1;
     std::vector<uint8_t> seen(size_t(W * H), 0);
     auto pos = [&](int x, int z) { return Vec2{r.x0 + (float(x) + 0.5f) * cell, r.z0 + (float(z) + 0.5f) * cell}; };
-    std::vector<std::pair<int, int>> stack;
-    for (const InteriorDoor& d : in.doors)
-        if (d.exterior) {
-            const Vec2 p = d.pos - d.normal * 0.9f;
-            stack.push_back({int((p.x - r.x0) / cell), int((p.y - r.z0) / cell)});
-        }
+    const Vec2 start = entrance.pos - entrance.normal * 0.9f;
+    std::vector<std::pair<int, int>> stack{{int((start.x - r.x0) / cell), int((start.y - r.z0) / cell)}};
     while (!stack.empty()) {
         const auto [x, z] = stack.back();
         stack.pop_back();
         if (x < 0 || z < 0 || x >= W || z >= H || seen[size_t(z * W + x)]) continue;
         const Vec2 q = pos(x, z);
-        if (in.blocked(q.x, q.y, 0.3f)) continue;
+        if (in.blocked(q.x, q.y, REACH_CLEARANCE)) continue;
         seen[size_t(z * W + x)] = 1;
         stack.insert(stack.end(), {{x + 1, z}, {x - 1, z}, {x, z + 1}, {x, z - 1}});
     }
@@ -229,15 +240,28 @@ bool allRoomsReachable(const BuildingInterior& in) {
     return true;
 }
 
+bool allRoomsReachable(const BuildingInterior& in) {
+    for (const InteriorDoor& d : in.doors)
+        if (d.exterior && !reachesEveryRoom(in, d)) return false;
+    return true;
+}
+
 }  // namespace
 
-bool BuildingInterior::blocked(float x, float z, float margin) const {
+bool BuildingInterior::wallBlocked(float x, float z, float margin) const {
     for (const InteriorWall& w : walls)
         if (w.r.contains(x, z, -margin)) return true;
+    return false;
+}
+
+bool BuildingInterior::blocked(float x, float z, float margin) const {
+    if (wallBlocked(x, z, margin)) return true;
     for (const Furniture& f : furniture)
         if (f.half.x > 0 && std::abs(x - f.pos.x) < f.half.x + margin && std::abs(z - f.pos.z) < f.half.y + margin) return true;
     return false;
 }
+
+bool BuildingInterior::walkable() const { return !rooms.empty(); }
 
 int BuildingInterior::roomAt(float x, float z) const {
     for (size_t i = 0; i < rooms.size(); ++i)
@@ -271,6 +295,11 @@ BuildingInterior planInterior(const CityPlan& plan, int index) {
             d.bay = j;
             in.doors.push_back(d);
         }
+    std::vector<InteriorDoor> usable;
+    for (const InteriorDoor& d : in.doors)
+        if (doorFacesFreeGround(plan, index, d)) usable.push_back(d);
+    if (usable.empty()) return in;
+    in.doors = std::move(usable);
     for (int s = 0; s < 4; ++s) B.shellSide(s);
     if (in.inner.width() < 1.5f || in.inner.depth() < 1.5f) return in;
 

@@ -4,6 +4,8 @@
 #include <cmath>
 
 #include "engine/core/rng.hpp"
+#include "game/content/buildings_interior.hpp"
+#include "game/content/kit_mesh.hpp"
 #include "game/content/materials.hpp"
 
 namespace game {
@@ -17,128 +19,11 @@ constexpr float FACTORY_BAY_W = 6.0f;    // nominal factory bay
 constexpr float FACTORY_H = 11.0f;       // nominal factory wall height (scaled to the hall)
 constexpr float BODY_INSET = 0.3f;       // building body behind the facade panels
 constexpr float MANSARD_IN = 1.6f, MANSARD_UP = 4.2f;
+constexpr float MIN_PLINTH_SEGMENT = 0.05f;
+
+using detail::M;
 
 float rnd01(uint32_t h) { return float(h >> 8) * (1.0f / 16777216.0f); }
-
-/** Mesh under construction with a current material state. */
-struct M {
-    MeshData d;
-    uint8_t layer = C_BRICK, flags = 0;
-    float ao = 1;
-    Vec3 tint{1, 1, 1};
-
-    M& mat(int l, uint8_t f = 0, Vec3 t = {1, 1, 1}, float a = 1) {
-        layer = uint8_t(l), flags = f, tint = t, ao = a;
-        return *this;
-    }
-    uint32_t v(Vec3 p, Vec3 n, float u, float w) {
-        const uint32_t i = d.vertex(p, n, u, w, layer, flags, 0, ao);
-        MeshVertex& mv = d.vertices[i];
-        auto b = [](float x) { return uint8_t(std::lround(std::clamp(x, 0.0f, 1.0f) * 255)); };
-        mv.r = b(tint.x), mv.g = b(tint.y), mv.b = b(tint.z), mv.a = 255;
-        return i;
-    }
-    /** Planar quad with face normal n (winding fixed automatically); uv = metres in the quad plane. */
-    void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 e, Vec3 n) {
-        if (dot(cross(b - a, c - a), n) < 0) std::swap(b, e);
-        const Vec3 t = normalize(b - a), bt = cross(n, t);
-        auto uv = [&](Vec3 p, float& u, float& w) { u = dot(p - a, t), w = dot(p - a, bt); };
-        float u0, w0, u1, w1, u2, w2, u3, w3;
-        uv(a, u0, w0), uv(b, u1, w1), uv(c, u2, w2), uv(e, u3, w3);
-        d.quad(v(a, n, u0, w0), v(b, n, u1, w1), v(c, n, u2, w2), v(e, n, u3, w3));
-    }
-    void quadAuto(Vec3 a, Vec3 b, Vec3 c, Vec3 e, Vec3 outward) {
-        Vec3 n = cross(b - a, e - a);
-        if (length(n) < 1e-9f) n = cross(c - b, e - b);
-        n = normalize(n);
-        if (dot(n, outward) < 0) n = -n;
-        quad(a, b, c, e, n);
-    }
-    void tri(Vec3 a, Vec3 b, Vec3 c, Vec3 outward) {
-        Vec3 n = normalize(cross(b - a, c - a));
-        if (dot(n, outward) < 0) {
-            std::swap(b, c);
-            n = -n;
-        }
-        const Vec3 t = normalize(b - a), bt = cross(n, t);
-        d.tri(v(a, n, 0, 0), v(b, n, dot(b - a, t), dot(b - a, bt)), v(c, n, dot(c - a, t), dot(c - a, bt)));
-    }
-    /** Axis-aligned box; `skip` bits: 1 -x, 2 +x, 4 -y, 8 +y, 16 -z, 32 +z. */
-    void box(Vec3 lo, Vec3 hi, int skip = 0) {
-        const float x0 = lo.x, y0 = lo.y, z0 = lo.z, x1 = hi.x, y1 = hi.y, z1 = hi.z;
-        if (!(skip & 1)) quad({x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {-1, 0, 0});
-        if (!(skip & 2)) quad({x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {1, 0, 0});
-        if (!(skip & 4)) quad({x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}, {0, -1, 0});
-        if (!(skip & 8)) quad({x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}, {0, 1, 0});
-        if (!(skip & 16)) quad({x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}, {0, 0, -1});
-        if (!(skip & 32)) quad({x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}, {0, 0, 1});
-    }
-    /** Oriented box: centre, unit axes, half extents. */
-    void obox(Vec3 c, Vec3 X, Vec3 Y, Vec3 Z, float hx, float hy, float hz) {
-        for (int s = -1; s <= 1; s += 2) {
-            const float f = float(s);
-            const Vec3 cx = c + X * (hx * f), cy = c + Y * (hy * f), cz = c + Z * (hz * f);
-            quad(cx - Y * hy - Z * hz, cx + Y * hy - Z * hz, cx + Y * hy + Z * hz, cx - Y * hy + Z * hz, X * f);
-            quad(cy - X * hx - Z * hz, cy + X * hx - Z * hz, cy + X * hx + Z * hz, cy - X * hx + Z * hz, Y * f);
-            quad(cz - X * hx - Y * hy, cz + X * hx - Y * hy, cz + X * hx + Y * hy, cz - X * hx + Y * hy, Z * f);
-        }
-    }
-    /** Smooth (tapered) tube from a to b; uv = (arc metres, metres along). */
-    void tube(Vec3 a, Vec3 b, float r0, float r1, int segs, bool caps = true) {
-        const Vec3 w = normalize(b - a);
-        const Vec3 helper = std::abs(w.y) < 0.9f ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
-        const Vec3 u = normalize(cross(w, helper)), vv = cross(w, u);
-        const float len = length(b - a);
-        const float slope = (r0 - r1) / std::max(len, 1e-4f);
-        const uint32_t base = uint32_t(d.vertices.size());
-        for (int i = 0; i <= segs; ++i) {
-            const float t = float(i) / float(segs) * 2 * PI;
-            const Vec3 dir = u * std::cos(t) + vv * std::sin(t);
-            const Vec3 n = normalize(dir + w * slope);
-            v(a + dir * r0, n, t * r0, 0);
-            v(b + dir * r1, n, t * r1, len);
-        }
-        for (int i = 0; i < segs; ++i) {
-            const uint32_t i0 = base + uint32_t(i) * 2;
-            d.quad(i0, i0 + 2, i0 + 3, i0 + 1);
-        }
-        if (!caps) return;
-        for (int e = 0; e < 2; ++e) {
-            const Vec3 c = e ? b : a, n = e ? w : -w;
-            const float r = e ? r1 : r0;
-            if (r <= 0.001f) continue;
-            const uint32_t ci = v(c, n, 0, 0);
-            const uint32_t rb = uint32_t(d.vertices.size());
-            for (int i = 0; i <= segs; ++i) {
-                const float t = float(i) / float(segs) * 2 * PI;
-                const Vec3 dir = u * std::cos(t) + vv * std::sin(t);
-                v(c + dir * r, n, std::cos(t) * r, std::sin(t) * r);
-            }
-            for (int i = 0; i < segs; ++i) {
-                if (e) d.tri(ci, rb + uint32_t(i), rb + uint32_t(i) + 1);
-                else d.tri(ci, rb + uint32_t(i) + 1, rb + uint32_t(i));
-            }
-        }
-    }
-    /** Upper hemisphere (y up) of radius r at c; uv = metres over the surface. */
-    void dome(Vec3 c, float r, int segs, int rings, float squash = 1) {
-        const uint32_t base = uint32_t(d.vertices.size());
-        for (int j = 0; j <= rings; ++j) {
-            const float ph = float(j) / float(rings) * PI / 2;
-            for (int i = 0; i <= segs; ++i) {
-                const float t = float(i) / float(segs) * 2 * PI;
-                const Vec3 dir{std::cos(ph) * std::cos(t), std::sin(ph), -std::cos(ph) * std::sin(t)};
-                v(c + Vec3{dir.x * r, dir.y * r * squash, dir.z * r}, normalize(Vec3{dir.x, dir.y / squash, dir.z}), t * r, ph * r);
-            }
-        }
-        const uint32_t row = uint32_t(segs + 1);
-        for (int j = 0; j < rings; ++j)
-            for (int i = 0; i < segs; ++i) {
-                const uint32_t a = base + uint32_t(j) * row + uint32_t(i);
-                d.quad(a, a + 1, a + row + 1, a + row);
-            }
-    }
-};
 
 // ------------------------------------------------------------------ facade panels
 
@@ -376,6 +261,22 @@ KitPiece doorBay() {
     return k;
 }
 
+KitPiece doorBayOpen() {
+    M m;
+    const float H = CityPlan::GROUND_STOREY, D = 0.35f;
+    const Opening o{1.05f, 2.35f};
+    const float y1 = 2.7f, arch = 0.5f;
+    panel(m, C_BRICK, BAY_W, H, {o}, 0.0f, y1, arch, D, false);
+    lintel(m, o, y1 + arch, true);
+    m.mat(C_STONE, 0, {0.8f, 0.78f, 0.74f});
+    m.box({o.x0, 0.0f, -D}, {o.x1, 0.095f, 0.2f});
+    M far;
+    far.d = procQuad(C_BRICK, BAY_W, H, o.x0, 0.0f, o.x1, y1 + arch);
+    KitPiece k = bayPiece(std::move(m.d), {});
+    k.lod[1] = std::move(far.d);
+    return k;
+}
+
 KitPiece archBay() {
     M m;
     const float H = CityPlan::GROUND_STOREY, D = 0.3f;
@@ -405,7 +306,7 @@ KitPiece archBay() {
     return k;
 }
 
-KitPiece factoryBay(bool gate) {
+KitPiece factoryBay(bool gate, bool open = false) {
     M m;
     const float W = FACTORY_BAY_W, H = FACTORY_H, D = 0.3f;
     // pilasters at the bay edges
@@ -413,22 +314,26 @@ KitPiece factoryBay(bool gate) {
     m.box({0.0f, 0.0f, 0.0f}, {0.45f, H, 0.28f}, 4 | 16);
     m.box({W - 0.45f, 0.0f, 0.0f}, {W, H, 0.28f}, 4 | 16);
     if (gate) {
-        const Opening o{0.9f, 5.1f};
+        const Opening o = open ? Opening{1.3f, 4.7f} : Opening{0.9f, 5.1f};
         const float y1 = 5.4f, arch = 1.6f;
-        panel(m, C_BRICK, W, H, {o}, 0.0f, y1, arch, D, true);
-        m.mat(C_IRON, 0, {0.9f, 0.85f, 0.8f}, 0.9f);
-        m.box({o.x0, 0.0f, -D}, {o.x1, y1, -D + 0.08f}, 16);
-        for (float y = 0.4f; y < y1; y += 1.0f) m.box({o.x0, y, -D + 0.08f}, {o.x1, y + 0.12f, -D + 0.12f}, 16);
-        m.box({2.97f, 0.0f, -D + 0.08f}, {3.03f, y1, -D + 0.13f}, 16);
-        joinery(m, o, y1, y1 + arch, D, 3, 0);
+        panel(m, C_BRICK, W, H, {o}, 0.0f, y1, arch, D, !open);
+        if (!open) {
+            m.mat(C_IRON, 0, {0.9f, 0.85f, 0.8f}, 0.9f);
+            m.box({o.x0, 0.0f, -D}, {o.x1, y1, -D + 0.08f}, 16);
+            for (float y = 0.4f; y < y1; y += 1.0f) m.box({o.x0, y, -D + 0.08f}, {o.x1, y + 0.12f, -D + 0.12f}, 16);
+            m.box({2.97f, 0.0f, -D + 0.08f}, {3.03f, y1, -D + 0.13f}, 16);
+            joinery(m, o, y1, y1 + arch, D, 3, 0);
+        }
         lintel(m, o, y1 + arch, true);
         M far;
         far.mat(C_BRICK);
         far.box({0.0f, 0.0f, 0.0f}, {0.45f, H, 0.28f}, 4 | 16);
         far.box({W - 0.45f, 0.0f, 0.0f}, {W, H, 0.28f}, 4 | 16);
         panel(far, C_BRICK, W, H, {o}, 0.0f, y1, arch, 0.1f, false);
-        far.mat(C_IRON, 0, {0.9f, 0.85f, 0.8f}, 0.9f);
-        far.quad({o.x0, 0, -0.1f}, {o.x1, 0, -0.1f}, {o.x1, y1 + arch, -0.1f}, {o.x0, y1 + arch, -0.1f}, {0, 0, 1});
+        if (!open) {
+            far.mat(C_IRON, 0, {0.9f, 0.85f, 0.8f}, 0.9f);
+            far.quad({o.x0, 0, -0.1f}, {o.x1, 0, -0.1f}, {o.x1, y1 + arch, -0.1f}, {o.x0, y1 + arch, -0.1f}, {0, 0, 1});
+        }
         KitPiece k = bayPiece(std::move(m.d), {});
         k.lod[1] = std::move(far.d);
         k.lodDistance[0] = 70;
@@ -1064,13 +969,38 @@ Piece bayPieceOf(Bay b) {
     return Piece::BayBlank;
 }
 
+bool isOpenDoorway(const BuildingInterior& in, int side, int bay) {
+    for (const InteriorDoor& d : in.doors)
+        if (d.exterior && d.side == side && d.bay == bay) return true;
+    return false;
+}
+
+std::vector<std::pair<float, float>> doorGaps(const CityPlan& plan, int index, const FacadeSide& f) {
+    std::vector<std::pair<float, float>> gaps;
+    if (!buildingIsHollow(plan, index)) return gaps;
+    for (const InteriorDoor& d : plan.interiors[size_t(index)].doors) {
+        if (!d.exterior || d.side != f.side) continue;
+        const float centre = dot(d.pos - f.origin, f.along);
+        gaps.push_back({centre - d.width / 2, centre + d.width / 2});
+    }
+    std::sort(gaps.begin(), gaps.end());
+    return gaps;
+}
+
+Piece openDoorwayPiece(Bay b) { return b == Bay::FactoryGate ? Piece::BayFactoryGateOpen : Piece::BayDoorOpen; }
+
 void placeBuilding(Out& out, const CityPlan& plan, int index) {
     const CityBuilding& b = plan.buildings[size_t(index)];
     const float Y = plan.groundY;
     const float seed = rnd01(b.seed);
     const bool factory = b.kind == BuildingKind::Factory;
     const Rect body{b.r.x0 + BODY_INSET, b.r.z0 + BODY_INSET, b.r.x1 - BODY_INSET, b.r.z1 - BODY_INSET};
-    out.box(body, Y, b.height, C_BRICK, seed);
+    const bool hollow = buildingIsHollow(plan, index);
+    if (hollow) {
+        for (const InteriorPlacement& p : interiorPlacements(plan, index)) out.add(p.piece, yawFrame(p.pos, p.yaw), p.scale, p.seed, 0, p.layer);
+    } else {
+        out.box(body, Y, b.height, C_BRICK, seed);
+    }
 
     for (const FacadeSide& f : facadeSides(plan, index)) {
         const Frame side = yawFrame({f.origin.x, Y, f.origin.y}, f.yaw);
@@ -1085,7 +1015,7 @@ void placeBuilding(Out& out, const CityPlan& plan, int index) {
             const float h = factory ? b.height : (s == 0 ? CityPlan::GROUND_STOREY : CityPlan::STOREY);
             for (int j = 0; j < f.bays; ++j) {
                 const Bay bay = bayKind(b, f, s, j);
-                const Piece p = bayPieceOf(bay);
+                const Piece p = hollow && s == 0 && isOpenDoorway(plan.interiors[size_t(index)], f.side, j) ? openDoorwayPiece(bay) : bayPieceOf(bay);
                 const float nominalW = factory ? FACTORY_BAY_W : BAY_W;
                 const float nominalH = factory ? FACTORY_H : (s == 0 && p == Piece::BayBlank ? CityPlan::STOREY : h);
                 const uint32_t lit = windowLit(b, f.side, s, j) ? 1u : 0u;
@@ -1097,7 +1027,14 @@ void placeBuilding(Out& out, const CityPlan& plan, int index) {
         }
         const bool open = f.covered <= 0.01f;
         if (!factory) {
-            if (open) out.add(Piece::Plinth, at(-0.1f, 0, 0), {f.length + 0.2f, 1, 1}, seed);
+            if (open) {
+                float from = -0.1f;
+                for (const auto& [gapStart, gapEnd] : doorGaps(plan, index, f)) {
+                    if (gapStart - from > MIN_PLINTH_SEGMENT) out.add(Piece::Plinth, at(from, 0, 0), {gapStart - from, 1, 1}, seed);
+                    from = gapEnd;
+                }
+                out.add(Piece::Plinth, at(from, 0, 0), {f.length + 0.1f - from, 1, 1}, seed);
+            }
             out.add(Piece::Belt, at(-0.1f, CityPlan::GROUND_STOREY, 0), {f.length + 0.2f, 1, 1}, seed);
             out.add(Piece::Cornice, at(-0.5f, b.height - 0.62f, 0), {f.length + 1.0f, 1, 1}, seed);
             // a downpipe at a bay joint on street fronts
@@ -1262,6 +1199,8 @@ std::vector<KitPiece> buildCityKit() {
     set(Piece::BayArch, archBay());
     set(Piece::BayFactoryWindow, factoryBay(false));
     set(Piece::BayFactoryGate, factoryBay(true));
+    set(Piece::BayDoorOpen, doorBayOpen());
+    set(Piece::BayFactoryGateOpen, factoryBay(true, true));
     set(Piece::Cobbles, single(cobbles(), false));
     set(Piece::Rails, single(rails(), false, 250));
     set(Piece::GateTower, twoLod(gateTower(true), gateTower(false), 120, 2000));
@@ -1281,6 +1220,7 @@ std::vector<KitPiece> buildCityKit() {
     set(Piece::WaterTank, twoLod(waterTank(true), waterTank(false), 80, 900));
     set(Piece::FactoryChimney, twoLod(factoryChimney(true), factoryChimney(false), 150, 2500));
     addModelledPieces(k);
+    addInteriorPieces(k);
     return k;
 }
 

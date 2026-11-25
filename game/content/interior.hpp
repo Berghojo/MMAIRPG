@@ -41,7 +41,7 @@ enum class FurnitureKind : uint8_t { Table, Chair, Bed, Shelf, Stove, Counter, C
 struct Furniture {
     FurnitureKind kind;
     mm::Vec3 pos;           // base centre (y = floor)
-    float yaw = 0;          // multiples of 90 degrees
+    float yaw = 0;          // direction the front faces: (sin yaw, cos yaw) in world x / z, multiples of 90 degrees
     mm::Vec2 half{0, 0};    // collision half extents in world x / z (0 = walk through, e.g. lamps)
 };
 
@@ -56,13 +56,13 @@ struct BuildingInterior {
 
     /** Walls or furniture within `margin` of (x, z) (only meaningful inside the building's rect grown by margin). */
     bool blocked(float x, float z, float margin) const;
+    bool wallBlocked(float x, float z, float margin) const;
+    bool walkable() const;
     /** Index of the room containing (x, z), or -1. */
     int roomAt(float x, float z) const;
 };
 
-/** Work in progress: collision only lets actors into houses once buildings.cpp draws the interiors (shell with door
- *  openings, rooms, furniture). Until then houses stay solid; the interiors are planned and tested regardless. */
-constexpr bool HOUSES_WALKABLE = false;
+constexpr bool HOUSES_WALKABLE = true;
 
 constexpr float SHELL = 0.45f;      // exterior wall thickness (facade panels included)
 constexpr float PARTITION = 0.15f;  // interior walls

@@ -99,6 +99,11 @@ int cellOf(const CityPlan& p, float x, float z) {
     if (cx < 0 || cz < 0 || cx >= p.gridW || cz >= p.gridH) return -1;
     return cz * p.gridW + cx;
 }
+
+bool buildingBlocks(const CityPlan& p, size_t id, float x, float z, float margin) {
+    if (!HOUSES_WALKABLE || id >= p.interiors.size() || !p.interiors[id].walkable()) return true;
+    return p.interiors[id].blocked(x, z, margin);
+}
 }  // namespace
 
 bool CityPlan::blocked(float x, float z, float margin) const {
@@ -106,7 +111,7 @@ bool CityPlan::blocked(float x, float z, float margin) const {
     if (c < 0) return false;
     if (margin > 3.0f) {  // the grid is padded by 3 m; wider queries scan everything
         for (size_t i = 0; i < buildings.size(); ++i)
-            if (buildings[i].r.contains(x, z, -margin) && (i >= interiors.size() || !HOUSES_WALKABLE || interiors[i].blocked(x, z, margin))) return true;
+            if (buildings[i].r.contains(x, z, -margin) && buildingBlocks(*this, i, x, z, margin)) return true;
         for (const Rect& w : walls)
             if (w.contains(x, z, -margin)) return true;
         return false;
@@ -114,8 +119,7 @@ bool CityPlan::blocked(float x, float z, float margin) const {
     for (int id : gridBuildings[size_t(c)]) {
         const Rect& r = id >= 0 ? buildings[size_t(id)].r : walls[size_t(-1 - id)];
         if (!r.contains(x, z, -margin)) continue;
-        if (id < 0 || size_t(id) >= interiors.size() || !HOUSES_WALKABLE) return true;
-        if (interiors[size_t(id)].blocked(x, z, margin)) return true;  // walls, furniture; the rooms are walkable
+        if (id < 0 || buildingBlocks(*this, size_t(id), x, z, margin)) return true;
     }
     return false;
 }
