@@ -364,3 +364,180 @@ TEST("Modell-Cache: Holster und Reichweite ueberleben Speichern und Laden") {
     CHECK(loaded.rigid[0].reach == StowReach::LowBack);
     CHECK_NEAR(loaded.rigid[0].stowLocal.m[12], 0.1f, 1e-6f);
 }
+
+namespace {
+
+HeroMenu menuOnColours(const Appearance& look, const PieceColourSet& colours = NO_PIECE_COLOURS) {
+    HeroMenu menu;
+    menu.setVisibleRows(4);
+    menu.open(armourOf(look), look.species);
+    menu.press(HeroKey::Right, armourOf(look), colours);
+    menu.press(HeroKey::Right, armourOf(look), colours);
+    return menu;
+}
+
+}  // namespace
+
+TEST("Farbspalte: Rechts aus den Items betritt sie, Links vom ersten Muster kehrt zurueck") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu = menuOnColours(look);
+    CHECK(menu.column() == HeroColumn::Colours);
+    CHECK_EQ(menu.channel(), 0);
+    CHECK_EQ(menu.swatch(), 0);
+    menu.press(HeroKey::Right, worn);
+    CHECK_EQ(menu.swatch(), 1);
+    menu.press(HeroKey::Left, worn);
+    CHECK(menu.column() == HeroColumn::Colours);
+    menu.press(HeroKey::Left, worn);
+    CHECK(menu.column() == HeroColumn::Items);
+}
+
+TEST("Farbspalte: leerer Platz zeigt die Spalte, liefert aber keine Aenderung") {
+    Appearance look = armouredLook();
+    look.equipment[EQ_HEAD] = ITEM_NONE;
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu = menuOnColours(look);
+    CHECK(menu.column() == HeroColumn::Colours);
+    CHECK(!menu.press(HeroKey::Confirm, worn).setColour);
+    CHECK(!menu.press(HeroKey::Clear, worn).setColour);
+    menu.press(HeroKey::Right, worn);
+    CHECK_EQ(menu.swatch(), 0);
+    menu.press(HeroKey::Left, worn);
+    CHECK(menu.column() == HeroColumn::Items);
+}
+
+TEST("Farbspalte: Kanaele und Muster laufen im Kreis") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu = menuOnColours(look);
+    menu.press(HeroKey::Up, worn);
+    CHECK_EQ(menu.channel(), PIECE_COLOURS - 1);
+    menu.press(HeroKey::Down, worn);
+    CHECK_EQ(menu.channel(), 0);
+    const int count = pieceSwatchCount(worn[EQ_HEAD], 0, look.species);
+    for (int i = 0; i < count; ++i) menu.press(HeroKey::Right, worn);
+    CHECK_EQ(menu.swatch(), 0);
+    CHECK(menu.column() == HeroColumn::Colours);
+}
+
+TEST("Farbspalte: Bestaetigen waehlt ein Muster innerhalb der Palette, Leeren setzt auf Standard") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu = menuOnColours(look);
+    menu.press(HeroKey::Right, worn);
+    menu.press(HeroKey::Right, worn);
+    const HeroEquip chosen = menu.press(HeroKey::Confirm, worn);
+    CHECK(chosen.setColour);
+    CHECK(!chosen.apply);
+    CHECK_EQ(chosen.value, 2);
+    CHECK_EQ(int(chosen.slot), int(EQ_HEAD));
+    CHECK(chosen.value < pieceSwatchCount(worn[EQ_HEAD], chosen.channel, look.species));
+    const HeroEquip cleared = menu.press(HeroKey::Clear, worn);
+    CHECK(cleared.setColour);
+    CHECK_EQ(cleared.value, 0);
+    CHECK_EQ(menu.swatch(), 0);
+    CHECK(menu.column() == HeroColumn::Colours);
+}
+
+TEST("Farbspalte: der Cursor startet auf dem aktuellen Wert des Kanals") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    PieceColourSet colours{};
+    colours[EQ_HEAD][1] = 3;
+    HeroMenu menu = menuOnColours(look, colours);
+    menu.press(HeroKey::Down, worn, colours);
+    CHECK_EQ(menu.channel(), 1);
+    CHECK_EQ(menu.swatch(), 3);
+}
+
+TEST("Farbspalte: Mausklick auf ein Muster waehlt es, Treffer liegen im Layout") {
+    const Appearance look = armouredLook();
+    const ArmourSet worn = armourOf(look);
+    HeroMenu menu = menuOnColours(look);
+    const HeroEquip chosen = menu.clickSwatch(2, 1, worn);
+    CHECK(chosen.setColour);
+    CHECK_EQ(chosen.channel, 2);
+    CHECK_EQ(chosen.value, 1);
+    CHECK(!menu.clickSwatch(0, 999, worn).setColour);
+    for (const auto& [width, height, unit] : {std::tuple{1920, 1080, 1.0f}, std::tuple{1280, 720, 0.85f}}) {
+        const HeroLayout L = heroMenuLayout(width, height, unit);
+        const HeroColourLayout C = heroColourLayout(L, unit, worn[EQ_HEAD], look.species);
+        const int last = pieceSwatchCount(worn[EQ_HEAD], PIECE_COLOURS - 1, look.species) - 1;
+        const HeroBox box = C.swatch(PIECE_COLOURS - 1, last);
+        CHECK(box.x + box.w <= L.list.x + L.list.w + 0.01f);
+        CHECK(box.y + box.h <= L.list.y + L.list.h);
+        int channel = -1, index = -1;
+        CHECK(findSwatch(C, worn[EQ_HEAD], look.species, box.x + box.w / 2, box.y + box.h / 2, channel, index));
+        CHECK_EQ(channel, PIECE_COLOURS - 1);
+        CHECK_EQ(index, last);
+    }
+}
+
+TEST("Farbspeicher: Farben gelten je Look und Platz und gehen in die Erscheinung ein") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    CHECK(!loadouts.recoloured(TEST_LOOK));
+    CHECK(loadouts.putColour(TEST_LOOK, EQ_HEAD, 0, 2));
+    CHECK(loadouts.recoloured(TEST_LOOK));
+    CHECK(!loadouts.recoloured(OTHER_LOOK));
+    CHECK_EQ(int(loadouts.pieceColours(TEST_LOOK)[EQ_HEAD][0]), 2);
+    CHECK_EQ(int(loadouts.pieceColours(OTHER_LOOK)[EQ_HEAD][0]), 0);
+    CHECK_EQ(int(loadouts.appearance(TEST_LOOK).pieceColours[EQ_HEAD][0]), 2);
+    CHECK(loadouts.wearsBaseArmour(TEST_LOOK));
+}
+
+TEST("Farbspeicher: ungueltige Werte werden abgelehnt") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    const int count = pieceSwatchCount(loadouts.armour(TEST_LOOK)[EQ_HEAD], 0, look.species);
+    CHECK(loadouts.putColour(TEST_LOOK, EQ_HEAD, 0, count - 1));
+    CHECK(!loadouts.putColour(TEST_LOOK, EQ_HEAD, 0, count));
+    CHECK(!loadouts.putColour(TEST_LOOK, EQ_HEAD, 0, -1));
+    CHECK(!loadouts.putColour(TEST_LOOK, EQ_HEAD, PIECE_COLOURS, 1));
+    CHECK(!loadouts.putColour(TEST_LOOK, EQ_COUNT, 0, 1));
+    CHECK(loadouts.put(TEST_LOOK, EQ_HEAD, ITEM_NONE));
+    CHECK(!loadouts.putColour(TEST_LOOK, EQ_HEAD, 0, 1));
+}
+
+TEST("Farbspeicher: ein anderes Item setzt die Farben des Platzes zurueck") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    CHECK(loadouts.putColour(TEST_LOOK, EQ_HEAD, 1, 1));
+    CHECK(loadouts.putColour(TEST_LOOK, EQ_TOP, 1, 1));
+    CHECK(loadouts.put(TEST_LOOK, EQ_HEAD, otherItem(look, EQ_HEAD)));
+    CHECK_EQ(int(loadouts.pieceColours(TEST_LOOK)[EQ_HEAD][1]), 0);
+    CHECK_EQ(int(loadouts.pieceColours(TEST_LOOK)[EQ_TOP][1]), 1);
+    CHECK(loadouts.putColour(TEST_LOOK, EQ_HEAD, 1, 2));
+    CHECK(loadouts.put(TEST_LOOK, EQ_HEAD, look.equipment[EQ_HEAD]));
+    CHECK_EQ(int(loadouts.pieceColours(TEST_LOOK)[EQ_HEAD][1]), 0);
+}
+
+TEST("Farbspeicher: wearArmour uebernimmt die Farben nur fuer getragene Teile") {
+    const Appearance look = armouredLook();
+    PieceColourSet colours{};
+    colours[EQ_HEAD][0] = 2;
+    colours[EQ_TOP][2] = 1;
+    ArmourSet armour = armourOf(look);
+    const Appearance worn = wearArmour(look, armour, colours);
+    CHECK_EQ(int(worn.pieceColours[EQ_HEAD][0]), 2);
+    CHECK_EQ(int(worn.pieceColours[EQ_TOP][2]), 1);
+    armour[EQ_HEAD] = ITEM_NONE;
+    const Appearance bare = wearArmour(look, armour, colours);
+    CHECK_EQ(int(bare.pieceColours[EQ_HEAD][0]), 0);
+    CHECK_EQ(int(bare.pieceColours[EQ_TOP][2]), 1);
+}
+
+TEST("Anlegen: Farbkanal und Farbwert werden aus dem Argument gelesen") {
+    ArmourChoice choice;
+    CHECK(parseArmourChoice("0:5", choice));
+    CHECK_EQ(choice.channel, -1);
+    CHECK(parseArmourChoice("kopf:5:2:3", choice));
+    CHECK_EQ(choice.item, 5);
+    CHECK_EQ(choice.channel, 2);
+    CHECK_EQ(choice.value, 3);
+    CHECK(!parseArmourChoice("0:5:2", choice));
+    CHECK(!parseArmourChoice("0:5:4:1", choice));
+    CHECK(!parseArmourChoice("0:5:1:-1", choice));
+    CHECK(!parseArmourChoice("0:5:x:1", choice));
+}

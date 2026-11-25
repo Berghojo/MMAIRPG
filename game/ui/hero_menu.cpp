@@ -12,6 +12,7 @@ constexpr float PANEL_MARGIN = 20, PANEL_PADDING = 22, PANEL_WIDTH = 760, PANEL_
 constexpr float TITLE_HEIGHT = 66, FOOTER_HEIGHT = 46, COLUMN_GAP = 16, SLOT_COLUMN_SHARE = 0.44f;
 constexpr float SLOT_GAP = 6, SLOT_MIN_HEIGHT = 36, SLOT_MAX_HEIGHT = 62, STATS_HEIGHT = 124;
 constexpr float ITEM_ROW_HEIGHT = 32, SCROLLBAR_WIDTH = 8;
+constexpr float COLOUR_HEADER_HEIGHT = 24, COLOUR_SWATCH_SIZE = 28, COLOUR_SWATCH_GAP = 6, COLOUR_BLOCK_GAP = 10;
 
 bool isArmourSlot(int slot) { return slot >= 0 && slot < EQ_ARMOUR_SLOTS; }
 
@@ -49,7 +50,11 @@ ArmourSet armourOf(const Appearance& appearance) {
     return armour;
 }
 
-Appearance wearArmour(const Appearance& base, const ArmourSet& armour) {
+ColourSlot pieceChannelColourSlot(int item, int channel) { return colourOf(pieceChannels(item)[size_t(std::clamp(channel, 0, PIECE_COLOURS - 1))]); }
+
+int pieceSwatchCount(int item, int channel, Species species) { return 1 + paletteSize(pieceChannelColourSlot(item, channel), species); }
+
+Appearance wearArmour(const Appearance& base, const ArmourSet& armour, const PieceColourSet& colours) {
     Appearance worn = base;
     for (size_t slot = 0; slot < armour.size(); ++slot) {
         if (armour[slot] == base.equipment[slot]) continue;
@@ -57,18 +62,32 @@ Appearance wearArmour(const Appearance& base, const ArmourSet& armour) {
         worn.pieceColours[slot].fill(0);
         if (armour[slot] != ITEM_NONE) equip(worn, armour[slot]);
     }
+    for (size_t slot = 0; slot < armour.size(); ++slot)
+        if (armour[slot] != ITEM_NONE) worn.pieceColours[slot] = colours[slot];
     return worn;
 }
 
 void HeroLoadouts::setBase(int look, const Appearance& base) {
     base_[size_t(look)] = base;
     armour_[size_t(look)] = armourOf(base);
+    colours_[size_t(look)] = base.pieceColours;
 }
 
 bool HeroLoadouts::put(int look, int slot, int item) {
     if (look < 0 || look >= CLASS_LOOKS || !isArmourSlot(slot)) return false;
     if (!canEquip(base_[size_t(look)].species, item, EquipSlot(slot))) return false;
+    if (armour_[size_t(look)][size_t(slot)] == item) return true;
     armour_[size_t(look)][size_t(slot)] = uint8_t(item);
+    if (item == base_[size_t(look)].equipment[size_t(slot)]) colours_[size_t(look)][size_t(slot)] = base_[size_t(look)].pieceColours[size_t(slot)];
+    else colours_[size_t(look)][size_t(slot)].fill(0);
+    return true;
+}
+
+bool HeroLoadouts::putColour(int look, int slot, int channel, int value) {
+    if (look < 0 || look >= CLASS_LOOKS || !isArmourSlot(slot) || channel < 0 || channel >= PIECE_COLOURS) return false;
+    const int item = armour_[size_t(look)][size_t(slot)];
+    if (item == ITEM_NONE || value < 0 || value >= pieceSwatchCount(item, channel, base_[size_t(look)].species)) return false;
+    colours_[size_t(look)][size_t(slot)][size_t(channel)] = uint8_t(value);
     return true;
 }
 
@@ -76,6 +95,7 @@ void HeroMenu::open(const ArmourSet& worn, Species species) {
     open_ = true;
     species_ = species;
     column_ = HeroColumn::Slots;
+    channel_ = swatch_ = 0;
     selectSlot(slot_, worn);
 }
 
@@ -109,8 +129,48 @@ HeroEquip HeroMenu::applyItem(int index, const ArmourSet& worn) const {
     return {true, EquipSlot(slot_), unequips ? int(ITEM_NONE) : item};
 }
 
-HeroEquip HeroMenu::press(HeroKey key, const ArmourSet& worn) {
+void HeroMenu::selectChannel(int channel, const PieceColourSet& colours) {
+    channel_ = (channel + PIECE_COLOURS) % PIECE_COLOURS;
+    swatch_ = colours[size_t(slot_)][size_t(channel_)];
+}
+
+void HeroMenu::enterColours(const PieceColourSet& colours) {
+    column_ = HeroColumn::Colours;
+    selectChannel(0, colours);
+}
+
+HeroEquip HeroMenu::colourChange(int value) const {
+    HeroEquip change;
+    change.setColour = true;
+    change.slot = EquipSlot(slot_);
+    change.channel = channel_;
+    change.value = value;
+    return change;
+}
+
+HeroEquip HeroMenu::pressInColours(HeroKey key, const ArmourSet& worn, const PieceColourSet& colours) {
+    const bool bare = worn[size_t(slot_)] == ITEM_NONE;
+    if (bare && key != HeroKey::Left) return {};
+    const int count = pieceSwatchCount(worn[size_t(slot_)], channel_, species_);
+    switch (key) {
+        case HeroKey::Up: selectChannel(channel_ - 1, colours); return {};
+        case HeroKey::Down: selectChannel(channel_ + 1, colours); return {};
+        case HeroKey::Left:
+            if (swatch_ == 0) column_ = HeroColumn::Items;
+            else --swatch_;
+            return {};
+        case HeroKey::Right: swatch_ = (swatch_ + 1) % count; return {};
+        case HeroKey::Confirm: return colourChange(swatch_);
+        case HeroKey::Clear:
+            swatch_ = 0;
+            return colourChange(0);
+    }
+    return {};
+}
+
+HeroEquip HeroMenu::press(HeroKey key, const ArmourSet& worn, const PieceColourSet& colours) {
     if (!open_) return {};
+    if (column_ == HeroColumn::Colours) return pressInColours(key, worn, colours);
     switch (key) {
         case HeroKey::Up:
         case HeroKey::Down: {
@@ -125,7 +185,10 @@ HeroEquip HeroMenu::press(HeroKey key, const ArmourSet& worn) {
             return {};
         }
         case HeroKey::Left: column_ = HeroColumn::Slots; return {};
-        case HeroKey::Right: column_ = HeroColumn::Items; return {};
+        case HeroKey::Right:
+            if (column_ == HeroColumn::Items) enterColours(colours);
+            else column_ = HeroColumn::Items;
+            return {};
         case HeroKey::Confirm:
             if (column_ == HeroColumn::Slots) {
                 column_ = HeroColumn::Items;
@@ -159,6 +222,20 @@ void HeroMenu::hoverItem(int index) {
     if (!open_ || index < 0 || index >= int(items_.size())) return;
     column_ = HeroColumn::Items;
     itemCursor_ = index;
+}
+
+HeroEquip HeroMenu::clickSwatch(int channel, int index, const ArmourSet& worn) {
+    if (!open_ || worn[size_t(slot_)] == ITEM_NONE) return {};
+    if (channel < 0 || channel >= PIECE_COLOURS || index < 0 || index >= pieceSwatchCount(worn[size_t(slot_)], channel, species_)) return {};
+    column_ = HeroColumn::Colours;
+    channel_ = channel;
+    swatch_ = index;
+    return colourChange(index);
+}
+
+void HeroMenu::hoverSwatch(int channel, int index) {
+    hoveredChannel_ = channel;
+    hoveredSwatch_ = index;
 }
 
 void HeroMenu::wheel(int steps) {
@@ -199,13 +276,53 @@ HeroLayout heroMenuLayout(int width, int height, float unit) {
     return layout;
 }
 
+HeroBox HeroColourLayout::swatch(int channel, int index) const {
+    const HeroBox row = block(channel);
+    const float step = swatchSize + swatchGap;
+    return {row.x + float(index % columns) * step, row.y + headerH + float(index / columns) * step, swatchSize, swatchSize};
+}
+
+HeroColourLayout heroColourLayout(const HeroLayout& layout, float unit, int item, Species species) {
+    int swatches = 1;
+    for (int channel = 0; channel < PIECE_COLOURS; ++channel) swatches = std::max(swatches, pieceSwatchCount(item, channel, species));
+    HeroColourLayout colours;
+    colours.area = layout.list;
+    colours.headerH = COLOUR_HEADER_HEIGHT * unit;
+    colours.swatchSize = COLOUR_SWATCH_SIZE * unit;
+    colours.swatchGap = COLOUR_SWATCH_GAP * unit;
+    const float step = colours.swatchSize + colours.swatchGap;
+    colours.columns = std::max(1, int((layout.list.w + colours.swatchGap) / step));
+    const int rows = (swatches + colours.columns - 1) / colours.columns;
+    colours.blockH = colours.headerH + float(rows) * step + COLOUR_BLOCK_GAP * unit;
+    return colours;
+}
+
+bool findSwatch(const HeroColourLayout& layout, int item, Species species, float x, float y, int& channel, int& index) {
+    for (int c = 0; c < PIECE_COLOURS; ++c)
+        for (int i = 0; i < pieceSwatchCount(item, c, species); ++i)
+            if (layout.swatch(c, i).contains(x, y)) {
+                channel = c;
+                index = i;
+                return true;
+            }
+    return false;
+}
+
 bool parseArmourChoice(const std::string& text, ArmourChoice& choice) {
     const size_t colon = text.find(':');
     if (colon == std::string::npos) return false;
+    const size_t itemEnd = text.find(':', colon + 1);
     int parsedSlot = 0, parsedItem = 0;
-    if (!parseArmourSlot(text.substr(0, colon), parsedSlot) || !parseNumber(text.substr(colon + 1), parsedItem)) return false;
+    if (!parseArmourSlot(text.substr(0, colon), parsedSlot) || !parseNumber(text.substr(colon + 1, itemEnd == std::string::npos ? itemEnd : itemEnd - colon - 1), parsedItem)) return false;
     if (parsedItem < 0 || parsedItem >= itemCount()) return false;
-    choice = {EquipSlot(parsedSlot), parsedItem};
+    ArmourChoice parsed{EquipSlot(parsedSlot), parsedItem};
+    if (itemEnd != std::string::npos) {
+        const size_t valueStart = text.find(':', itemEnd + 1);
+        if (valueStart == std::string::npos) return false;
+        if (!parseNumber(text.substr(itemEnd + 1, valueStart - itemEnd - 1), parsed.channel) || !parseNumber(text.substr(valueStart + 1), parsed.value)) return false;
+        if (parsed.channel < 0 || parsed.channel >= PIECE_COLOURS || parsed.value < 0) return false;
+    }
+    choice = parsed;
     return true;
 }
 

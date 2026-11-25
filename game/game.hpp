@@ -187,8 +187,10 @@ private:
     void readHeroKeys(mm::Input& in);
     void readHeroMouse(mm::Input& in);
     void openHeroMenu();
+    void openHeroColours();
     void applyHeroEquip(const HeroEquip& change);
     void refreshHeroModel(int look);
+    void refreshHeroColours(int look);
     void installFinishedHeroModel();
     void installHeroBuild(const HeroBuild& build);
     void drawHeroMenu(int w, int h);
@@ -202,6 +204,8 @@ private:
     size_t heroBank_ = 0;
     Model heroModel_;
     Look heroMaterials_{};
+    Look heroRecoloured_{};
+    int heroRecolourLook_ = -1;
     int heroModelLook_ = -1;
     bool heroModelLive_ = false;
     bool heroModelFailed_ = false;
@@ -222,7 +226,11 @@ private:
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
-    const Look& lookOf(const Actor& a) const { return wearsHeroModel(a) ? heroMaterials_ : looks_[size_t(archetypeOf(a))]; }
+    bool wearsHeroColours(const Actor& a) const { return a.id == sim_->player().id && int(archetypeOf(a)) == heroRecolourLook_; }
+    const Look& lookOf(const Actor& a) const {
+        if (wearsHeroModel(a)) return heroMaterials_;
+        return wearsHeroColours(a) ? heroRecoloured_ : looks_[size_t(archetypeOf(a))];
+    }
     /** Appearance of an archetype; the showcase's Default figure takes GameOptions::showcaseLook. */
     Appearance appearanceOf(Archetype a) const;
     static Archetype archetypeOf(const Actor& a);
