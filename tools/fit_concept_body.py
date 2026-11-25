@@ -20,10 +20,10 @@ gets a constraint to move along the outline normal onto the concept outline, eve
 to move inside. The views are weighted (VIEW_WEIGHTS: the front matters most, then the sides, then the back). A
 least-squares solve for the profile parameters (constraints mapped through each vertex's linear skinning into bind
 space, second differences along each profile as smoothness) gives the step; the parameters with the best weighted IoU
-are kept. The torso side walls then move until the rendered front widths meet the proportion targets (tools/torso_widths.py,
-percent of stature by height below the crown: a smooth waist-to-hip line instead of the sheet's pinched waist), the female
-rear contour moves onto its target and the waist gains depth until its girth ratio to the hip is in the researched range
-(tools/rear_contour.py), and the offsets are relaxed round the armpits. Writes "MMCF", u32 version 3, u32 vertex count, then per body (female, male) the float3 head translation
+are kept. The male torso side walls then move until the rendered front widths meet the proportion targets
+(tools/torso_widths.py, percent of stature by height below the crown); the female keeps its fitted waist and hip, its
+rear contour is held on the high round glute (tools/rear_contour.py) and its bust is refined (tools/bust_form.py). The
+offsets are relaxed round the armpits. Writes "MMCF", u32 version 3, u32 vertex count, then per body (female, male) the float3 head translation
 (zero), float shoulder inset (metres), float arm length scale and a float3 offset per HumanBody::body vertex (metres,
 bind space).
 """
@@ -45,7 +45,6 @@ import concept_compare as cc
 import body_masses
 import body_segments
 import consistent_concept_masks as ccm
-import bust_form
 import rear_contour
 import torso_widths
 import trunk_contour
@@ -55,7 +54,7 @@ SIZE = 768
 VIEWS = ["front", "seite_l", "ruecken", "seite_r"]
 GENDERS = [
     {"name": "w", "target": "schuetze_koerper_w", "archetype": 4,
-     "skeleton": [0.0, 1.0], "torso_widths": torso_widths.FEMININE_WIDTHS,
+     "skeleton": [0.0, 1.0], "torso_widths": None,
      "bust_ranges": body_segments.BUST_RANGES, "mass_ranges": body_masses.FEMININE_RANGES, "feminine": True},
     {"name": "m", "target": "schuetze_koerper_m", "archetype": 0,
      "skeleton": [0.054, 0.975], "torso_widths": torso_widths.MASCULINE_WIDTHS,
@@ -317,29 +316,30 @@ class TorsoShaper:
         vertices, path = bind_body(build, self.gender["archetype"], workdir)
         faces = load_obj(path)[1]
         parts = np.loadtxt(path + ".parts")
-        joints = {name: position for name, (_, position) in body_segments.load_rig(path + ".bones").items()}
         feminine = self.gender["feminine"]
-        breast_tissue = tissue if feminine else np.zeros(len(vertices))
         geometry = front_render(build, self.gender, workdir)[1]
         self.crown, self.stature = geometry[:, 1].max(), np.ptp(geometry[:, 1])
-        self.flanks = torso_widths.FlankField(vertices, faces, parts, np.zeros(len(vertices)))
-        self.armpits = body_masses.ArmpitRelaxer(vertices, faces, parts, breast_tissue)
-        self.form = None
-        if feminine:
-            flat = bind_body(build, self.gender["archetype"], workdir, "--slider", FLAT_CHEST)[0]
-            self.form = rear_contour.FeminineForm(vertices, flat, faces, parts, breast_tissue, joints, self.crown, self.stature)
+        self.armpits = body_masses.ArmpitRelaxer(vertices, faces, parts, tissue if feminine else np.zeros(len(vertices)))
         self.unfitted = vertices - offsets[g]
         self.relaxed_fit = self.armpits.relaxed(offsets[g])
         self.widths = self.gender["torso_widths"]
-        self.wall_limit = torso_widths.wall_limits(feminine, len(self.widths))
-        self.width_change = np.zeros(len(self.widths))
-        if self.form:
-            self.measure_chest_wall()
+        self.form = None
+        if self.widths:
+            self.flanks = torso_widths.FlankField(vertices, faces, parts, np.zeros(len(vertices)))
+            self.wall_limit = torso_widths.wall_limits(len(self.widths))
+            self.width_change = np.zeros(len(self.widths))
+        if feminine:
+            flat = bind_body(build, self.gender["archetype"], workdir, "--slider", FLAT_CHEST)[0]
+            self.form = rear_contour.FeminineForm(vertices, flat, faces, parts, self.crown, self.stature)
+            self.start_bust()
 
-    def measure_chest_wall(self):
-        self.offsets[self.g] = self.armpits.unfolded(self.unfitted, self.relaxed_fit + self.form.offsets())
+    def start_bust(self):
+        self.apply(self.form.offsets())
+        self.form.bust.start(self.side_contours()[0])
+
+    def apply(self, shaped):
+        self.offsets[self.g] = self.armpits.unfolded(self.unfitted, self.relaxed_fit + shaped)
         write_table(self.offsets)
-        self.form.bust.start_from_wall(self.side_contours()[0])
 
     def side_contours(self):
         rows = []
@@ -349,30 +349,32 @@ class TorsoShaper:
         front, rear = np.mean(rows, 0)
         return self.form.split_contours(front, rear)
 
-    def step(self):
+    def flank_offsets(self):
         masks, _ = front_render(self.build, self.gender, self.workdir)
         error = torso_widths.correction_step(torso_widths.width_error(masks[0], self.widths), self.width_change, self.wall_limit)
         step = WIDTH_RELAX * error / 100 * self.stature / 2
         self.width_change = np.clip(self.width_change - step, -self.wall_limit, self.wall_limit)
-        shaped = self.flanks.offsets(self.width_change, self.widths, self.crown, self.stature)
+        return self.flanks.offsets(self.width_change, self.widths, self.crown, self.stature)
+
+    def step(self):
+        shaped = self.flank_offsets() if self.widths else 0.0
         if self.form:
-            self.form.update(masks[0], side_masks(self.build, self.gender, self.workdir), *self.side_contours())
+            self.form.update(*self.side_contours())
             shaped = shaped + self.form.offsets()
-        self.offsets[self.g] = self.armpits.unfolded(self.unfitted, self.relaxed_fit + shaped)
-        write_table(self.offsets)
+        self.apply(shaped)
 
     def report(self):
         front = front_render(self.build, self.gender, self.workdir)[0][0]
-        error = torso_widths.width_error(front, self.widths)
-        print(f"{self.gender['name']} Rumpfbreite Abweichung " + " ".join(f"{value:+.1f}" for value in error), flush=True)
+        if self.widths:
+            error = torso_widths.width_error(front, self.widths)
+            print(f"{self.gender['name']} Rumpfbreite Abweichung " + " ".join(f"{value:+.1f}" for value in error), flush=True)
         if self.form:
             chest, rear = self.side_contours()
-            wanted = np.array([bust_form.FEMININE_BUST_CONTOUR[level] for level in self.form.bust_levels])
-            print(f"{self.gender['name']} Brustkontur Abweichung " + " ".join(f"{value:+.1f}" for value in chest - wanted), flush=True)
+            print(f"{self.gender['name']} Brustkontur Abweichung " + " ".join(f"{value:+.1f}" for value in chest - self.form.bust.target), flush=True)
             print(f"{self.gender['name']} Gesaesskontur Abweichung " + " ".join(f"{value:+.1f}" for value in rear_contour.rear_error(rear)), flush=True)
             sides = side_masks(self.build, self.gender, self.workdir)
             print(f"{self.gender['name']} Taille/Huefte {torso_widths.waist_to_hip(front, sides):.3f}, "
-                  f"Tiefe Taille {100 * self.form.depth_scale:+.1f} %, Brustkuppel {100 * self.form.bust.dome_height:.1f} cm", flush=True)
+                  f"Fuellung oberer Pol {100 * self.form.bust.fill.max():.1f} cm", flush=True)
 
 
 def shape_torso_widths(g, offsets, tissue, build, workdir):

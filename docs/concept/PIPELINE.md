@@ -94,14 +94,18 @@ Aenderungen sichtbar und in die erwartete Richtung.
   (Front und Ruecken des Schuetzen-Blatts widersprechen sich in 3D: Arme und Huefte hinten schmaler, kein Koerper
   trifft beide), die Seiten an die konsistente Seite. Gewichte `VIEW_WEIGHTS`: Front 1.0, Seiten 0.7, Ruecken 0.4
   (die Front zaehlt am meisten); behalten wird die Tabelle mit der besten gewichteten IoU.
-  Danach formt `TorsoShaper` den Rumpf auf recherchierte Masse statt auf die IoU (12 Durchgaenge, glatte Felder):
-  Rumpfbreiten je 2 % Hoehe (`tools/torso_widths.py`: nur die Rippenflanke bewegt sich, Taille-Huefte-Umfang Frau
-  0.66-0.70, Bideltoid mit haengenden Armen Mann 31.0 %, Frau 27.2 %), bei der Frau dazu die Gesaesskontur hinter der
-  Oberschenkelachse (`tools/rear_contour.py`: zwei runde, hohe Backen, Falte darunter, weiche Mittelfurche) und die
-  Brust (`tools/bust_form.py`: Flachbrust als Karte, Brustwarze seitlich der Medioklavikularlinie nach oben verlegt,
-  Rippenwand per Duennplatten-Flaeche neu, darauf je Seite eine Kuppel (1 - r^2)^p auf elliptischen Ringen vom
-  Sternalrand bis zur mittleren Axillarlinie, nur ihre Hoehe folgt dem gemessenen Scheitel; Konturen aus dem Rumpfnetz,
-  `tools/trunk_contour.py`). Die Achselnaht wird danach entfaltet (`ArmpitRelaxer`).
+  Danach formt `TorsoShaper` den Rumpf auf recherchierte Masse statt auf die IoU (12 Durchgaenge, glatte Felder).
+  Mann: Rumpfbreiten je 2 % Hoehe (`tools/torso_widths.py`: nur die Rippenflanke bewegt sich, Bideltoid mit haengenden
+  Armen 31.0 %). Frau: Taille und Huefte bleiben wie aus dem Silhouetten-Fit (Ziel-Breiten mit begrenzter Stufe je 2 %
+  nahmen die Kurven, im GL-Vergleich klar schlechter), die Gesaesskontur hinter der Oberschenkelachse wird auf die
+  runde, hohe Form vor den Muskelmassen gehalten (`tools/rear_contour.py`, Scheitel etwa 4.9 % bei 46 %), und die
+  gefittete Brust wird nur verfeinert (`tools/bust_form.py`): die Schale (Koerper minus Flachbrust) wird geglaettet und
+  mit einer Hermite-Kurve auf die alte Spitzenhoehe gebracht (runder Scheitel, weiche Unterbrustfalte), die Brust um
+  1 % Koerperhoehe gehoben (starres Band, Uebergang ueber Schluesselbein und Rippen) und der obere Pol je Brustsaeule
+  nach vorn gefuellt, bis die Seitenkontur von der Drosselgrube bis zum Scheitel jede Zeile steigt und flach in den
+  Scheitel laeuft (Konturen aus dem Rumpfnetz, `tools/trunk_contour.py`). Ein Neuaufbau aus der Flachbrust (Kuppel auf
+  neuer Rippenwand) ergab kleinere, haengende Brueste mit Seitenfalte und Mulde darueber und wurde verworfen. Die
+  Achselnaht wird danach entfaltet (`ArmpitRelaxer`).
 - Kennzahlen lesen: IoU/Profil = Silhouette und Proportionen (Spiel = blau, Konzept = rot), `lightness`,
   `contrast` (L*-Mittel und -Streuung in der Figur), `chroma`, `detail` (mittlerer L*-Gradient im Inneren:
   Ornament-/Reliefdichte). Die Figuren im Blatt sind nur rund 195 px hoch: ihr Detailwert ist eine Untergrenze.

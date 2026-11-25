@@ -1,7 +1,7 @@
-"""Front torso width targets of the concept body fit (used by tools/fit_concept_body.py).
+"""Front torso width targets of the male concept body fit (used by tools/fit_concept_body.py).
 
-Widths are percent of stature by height below the crown, read from the central run of the front silhouette: a smooth
-line from ribcage through one waist minimum to the hip. After the silhouette fit `FlankField` moves the side walls of
+The female keeps the waist and hip of the silhouette fit. Widths are percent of stature by height below the crown, read
+from the central run of the front silhouette: a smooth line from ribcage through one waist minimum to the hip. After the silhouette fit `FlankField` moves the side walls of
 the ribcage, waist and hip in x until the rendered widths match. The field is a monotone curve along the height times a
 broad ramp from the midline to the flank, with masks smoothed over the skin: the breast tissue and the arms stay, the
 skin of the armpit follows the torso, so a cross-section keeps its convex shape.
@@ -13,8 +13,6 @@ from scipy.ndimage import gaussian_filter1d
 from body_masses import SkinGraph, distance_to_armpit, smoothstep
 from muscle_anatomy import ARM_L, ARM_R, HAND_L, HAND_R, LEG_L, LEG_R, TORSO
 
-FEMININE_WIDTHS = {28: 13.8, 30: 12.6, 32: 12.2, 34: 12.7, 36: 13.7, 38: 15.0, 40: 16.4, 42: 17.9, 44: 19.2, 46: 20.1,
-                   48: 20.6, 50: 20.7}
 MASCULINE_WIDTHS = {26: 19.5, 28: 17.6, 30: 16.0, 32: 15.0, 34: 14.8, 36: 15.1, 38: 15.6, 40: 16.2, 42: 17.0, 44: 17.7,
                     46: 18.3, 48: 18.9, 50: 19.6}
 FADE_BEYOND = 3.5
@@ -23,15 +21,11 @@ TISSUE_EDGES = (0.004, 0.02)
 ARM_FOLLOW_REACH = (0.04, 0.14)
 TRUNK_SHARE = 0.9
 MAX_ERROR_PER_PASS = 3.0
-FEMININE_WAIST_TO_HIP = 0.67
 ROW_SMOOTHING = 2.0
 LEVEL_SMOOTHING = 0.6
-MAX_WAIST_DEPTH_SCALE = 0.25
-WAIST_DEPTH_REACH = 9.0
 WAIST_SEARCH = (30.0, 44.0)
 HIP_SEARCH = (44.0, 56.0)
-FEMININE_WALL_LIMIT = 0.015
-MASCULINE_WALL_LIMIT = 0.03
+WALL_LIMIT = 0.03
 TOP_LEVEL_WALL_LIMIT = 0.012
 HALF_WIDTH_BINS = 80
 HALF_WIDTH_SMOOTHING = 1.5
@@ -97,8 +91,8 @@ def waist_to_hip(front_mask, side_masks):
     return girth[0] / girth[1]
 
 
-def wall_limits(feminine, level_count):
-    limits = np.full(level_count, FEMININE_WALL_LIMIT if feminine else MASCULINE_WALL_LIMIT)
+def wall_limits(level_count):
+    limits = np.full(level_count, WALL_LIMIT)
     limits[0] = min(limits[0], TOP_LEVEL_WALL_LIMIT)
     return limits
 
@@ -147,18 +141,3 @@ def depth_extent(vertices, trunk):
     middle = gaussian_filter1d(np.interp(centres, centres[filled], 0.5 * (front[filled] + back[filled])), HALF_WIDTH_SMOOTHING)
     rear = gaussian_filter1d(np.interp(centres, centres[filled], back[filled]), HALF_WIDTH_SMOOTHING)
     return np.interp(vertices[:, 1], centres, middle), np.interp(vertices[:, 1], centres, rear)
-
-
-class WaistDepthField:
-    def __init__(self, vertices, faces, parts, tissue):
-        self.vertices = vertices
-        free = parts[:, TORSO] * (1 - smoothstep(*TISSUE_EDGES, tissue))
-        self.movable = SkinGraph(vertices, faces).smoothed(free)
-        self.midline = depth_extent(vertices, parts[:, TORSO] > TRUNK_SHARE)[0]
-
-    def offsets(self, scale, waist_percent, crown, stature):
-        waist_height = crown - waist_percent / 100 * stature
-        band = 1 - smoothstep(0.0, 1.0, np.abs(self.vertices[:, 1] - waist_height) / (WAIST_DEPTH_REACH / 100 * stature))
-        moved = np.zeros_like(self.vertices)
-        moved[:, 2] = np.maximum(self.vertices[:, 2] - self.midline, 0.0) * scale * band * self.movable
-        return moved
