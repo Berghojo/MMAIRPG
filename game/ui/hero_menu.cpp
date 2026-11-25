@@ -99,7 +99,6 @@ void HeroMenu::open(const ArmourSet& worn, Species species) {
     selectSlot(slot_, worn);
 }
 
-
 void HeroMenu::selectSlot(int slot, const ArmourSet& worn) {
     slot_ = slot;
     items_ = itemsForSlot(EquipSlot(slot), species_);
