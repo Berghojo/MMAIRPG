@@ -13,6 +13,7 @@ namespace {
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
+bool withinSkillReach(const Actor& a, const Actor& t, const SkillDef& sk) { return dist2d(a, t) <= sk.range + 0.5f + 0.3f * t.anim.scale; }
 Vec2 facing(const Actor& a) { return {std::sin(a.anim.yaw), std::cos(a.anim.yaw)}; }
 }  // namespace
 
@@ -212,6 +213,17 @@ void refundSkill(Actor& a, int slot) {
     a.cooldown[k] = 0;
     if (classDef(a.cls).skills[k].charges <= 1 || a.spent[k] == 0) return;
     if (--a.spent[k] == 0) a.recharge[k] = 0;
+}
+
+void abandonSkill(Actor& a) {
+    a.castSkill = -1;
+    a.castLeft = 0;
+    a.castTarget = 0;
+    a.skillFace = 0;
+    a.dashTime = 0;
+    a.dashSpeed = 0;
+    a.dashSkill = -1;
+    a.dashTarget = 0;
 }
 
 Actor* WorldSim::skillTarget(Actor& a, const SkillDef& sk, int targetId) {
@@ -508,16 +520,19 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
                     if (sk.damage > 0) damage(a, o, sk.damage * mul, sk.threat);
                     if (o.alive()) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback, flat(o.anim.pos) - flat(a.anim.pos));
                 }
-            } else if (t && t->faction != a.faction && dist2d(a, *t) <= sk.range + 0.5f + 0.3f * t->anim.scale) {
+            } else if (t && t->faction != a.faction && withinSkillReach(a, *t, sk)) {
                 damage(a, *t, sk.damage * mul, sk.threat);
                 if (t->alive()) applyControl(a.id, *t, sk.stun, sk.slow, sk.slowTime, sk.knockback, flat(t->anim.pos) - flat(a.anim.pos));
             }
             break;
         case SkillEffect::Intercept: {  // run to the ally; the shield and the taunt land on arrival (skillImpact)
             if (!t || t->faction != a.faction) break;
+            if (t == &a) {
+                skillImpact(a, slot, a.id);
+                break;
+            }
             const Vec2 d = flat(t->anim.pos) - flat(a.anim.pos);
-            const float dist = t == &a ? 0.0f : std::clamp(length(d) - 1.2f, 0.0f, sk.dash);
-            startDash(a, t == &a ? facing(a) : d, dist, sk.dashTime, slot, t->id);
+            startDash(a, d, std::clamp(length(d) - 1.2f, 0.0f, sk.dash), sk.dashTime, slot, t->id);
             break;
         }
         case SkillEffect::Regen:
@@ -544,8 +559,8 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
                     if (e.faction == Faction::Hostile && e.alive() && !e.threat.empty() && e.instance == a.instance) e.threat.add(a.id, th);
             }
             break;
-        case SkillEffect::Consume:  // Aderlass: the rest of the bleed at once, the caster drinks part of it
-            if (t && t->faction != a.faction) {
+        case SkillEffect::Consume:
+            if (t && t->faction != a.faction && withinSkillReach(a, *t, sk)) {
                 float dmg = sk.damage * mul;
                 if (t->fx.bleedTime > 0) dmg += t->fx.bleed * t->fx.bleedTime * sk.power;
                 t->fx.bleedTime = 0;
@@ -555,7 +570,7 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             }
             break;
         case SkillEffect::Execute:
-            if (t && t->faction != a.faction) {
+            if (t && t->faction != a.faction && withinSkillReach(a, *t, sk)) {
                 const bool low = t->maxHp > 0 && t->hp / t->maxHp < sk.threshold;
                 damage(a, *t, sk.damage * mul * (low ? 1.0f + sk.power : 1.0f), sk.threat);
             }

@@ -314,6 +314,12 @@ void layerSkillUpper(Upper& u, const SkillPose& sp) {
     addRifleRecoil(u, sp.weight * sp.recoil);
 }
 
+bool travellingInSkill(const CharacterState& s) {
+    if (s.action != Action::Skill) return false;
+    const SkillAnimTiming& timing = skillAnimTiming(s.skillAnim);
+    return timing.dash > 0 && s.actionTime >= timing.release && s.actionTime <= timing.impact();
+}
+
 SkillPose currentSkillPose(const CharacterState& s) {
     return s.action == Action::Skill ? skillPose(s.skillAnim, s.actionTime) : SkillPose{};
 }
@@ -618,7 +624,7 @@ void stepAnimation(CharacterState& s, float dt) {
     else if (s.species == Species::Ratfolk) omega = 38.0f, zeta = 0.62f;
     const bool swing = isSwing(s.action) || s.action == Action::Skill;
     const SkillPose skill = currentSkillPose(s);
-    const bool skillTravels = s.action == Action::Skill && skillAnimTiming(s.skillAnim).roots;
+    const bool skillTravels = travellingInSkill(s);
     for (size_t i = 0; i < target.size(); ++i) {
         const bool arm = i == R_FWD || i == R_OUT || i == R_ELBOW || i == R_TWIST || i == CHEST_YAW;
         spring(d.pose[i], d.poseVel[i], target[i], swing && arm ? omega * 1.45f : omega, zeta, dt);  // strikes stay crisp

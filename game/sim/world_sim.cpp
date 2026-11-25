@@ -299,6 +299,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         target.hp = 0;
         startAction(target, Action::Death);
         target.deadTime = 0;
+        abandonSkill(target);
         {  // the killing blow throws the body away from the attacker (HumanoidAnimator's death fall)
             const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
             target.anim.hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
@@ -820,8 +821,10 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         // out of combat regeneration (bosses and dungeon enemies don't regenerate while engaged)
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
-    for (size_t i = 0; i < actors_.size(); ++i)  // cooldowns, buffs, bleeds, dashes (bleeds may kill)
+    for (size_t i = 0; i < actors_.size(); ++i) {
         if (actors_[i].alive()) tickSkills(actors_[i], dt);
+        else abandonSkill(actors_[i]);
+    }
 
     if (in.interact) {
         if (!run_.active && nearPortal()) enterInstance();

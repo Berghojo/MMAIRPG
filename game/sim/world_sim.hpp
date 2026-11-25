@@ -159,6 +159,7 @@ bool skillReady(const Actor& a, int slot);
 /** Clears every skill timer and refills all charges (instance start, class swap). */
 void resetSkills(Actor& a);
 void refundSkill(Actor& a, int slot);
+void abandonSkill(Actor& a);
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1

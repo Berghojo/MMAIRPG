@@ -4063,6 +4063,43 @@ TEST("Faehigkeiten: Rueckstoss meldet die Landung am Ende des Sprungs") {
     CHECK(length(Vec2{end.x - start.x, end.z - start.z}) > jump.dash * 0.8f);
 }
 
+TEST("Faehigkeiten: Aderlass und Schlachterhieb verfehlen ein Ziel, das beim Ausholen ausser Reichweite geraten ist") {
+    constexpr int CONSUME = 6, EXECUTE = 7;
+    AttackFixture a(game::ClassId::Klinge, 2.0f);
+    for (int slot : {CONSUME, EXECUTE}) {
+        game::Actor& p = a.p();
+        p.cooldown = {};
+        p.anim.action = game::Action::None;
+        a.place(2.0f);
+        const float hp0 = a.e()->hp;
+        CHECK(a.f.sim->useSkill(p, slot, a.enemy));
+        a.place(9.0f);
+        a.f.sim->releaseCastSkill(p, 10.0f);
+        CHECK_EQ(a.e()->hp, hp0);
+    }
+}
+
+TEST("Faehigkeiten: wer beim Ausholen stirbt, loest die Faehigkeit nach dem Wiederaufstehen nicht aus") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
+    const int id = f.sim->player().id;
+    constexpr int STEAM_SHIELD = 1;
+    CHECK(f.sim->useSkill(f.sim->player(), STEAM_SHIELD, 0));
+    CHECK(f.sim->player().castSkill >= 0);
+    game::Actor& p = f.sim->player();
+    p.hp = 0, p.anim.action = game::Action::Death, p.anim.actionTime = 0;
+    f.sim->update(1.0f / 60, {});
+    CHECK_EQ(f.sim->player().castSkill, -1);
+    CHECK_EQ(f.sim->player().dashSkill, -1);
+    f.sim->player().hp = f.sim->player().maxHp;
+    f.sim->player().anim.action = game::Action::None;
+    for (int i = 0; i < 60; ++i) {
+        f.sim->update(1.0f / 60, {});
+        CHECK(!sawEvent(*f.sim, game::CombatEvent::SkillRelease, id));
+    }
+    CHECK_EQ(f.sim->player().fx.shieldTime, 0.0f);
+}
+
 TEST("Faehigkeiten: Ausweichen vor dem Ausloesen bricht ab und gibt die Ladung zurueck") {
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Feldscher);
