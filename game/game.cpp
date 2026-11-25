@@ -1017,6 +1017,9 @@ void Game::updateNpcs(float dt) {
         townFight_ = 2;
     }
     const auto t0 = std::chrono::steady_clock::now();
+    walkerFeet_.clear();  // WALKER
+    if (const StreetWalker* walker = sim_->walker()) walker->footColliders(walkerFeet_);  // WALKER
+    npcs_->setMovingObstacles(walkerFeet_);  // WALKER
     npcs_->update(dt, hours_, sim_.get(), &jobs_);
     crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     crowd_->update(*npcs_, dt);

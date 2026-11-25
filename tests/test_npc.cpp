@@ -452,3 +452,22 @@ TEST("Modell-Cache: beschaedigte, gekuerzte oder fremde Dateien werden verworfen
     CHECK(!game::loadModel(path, 7, 9, out));
     std::filesystem::remove(path);
 }
+
+TEST("NPC: bewegte Hindernisse (Laeuferfuesse) schieben Passanten heraus") {
+    Town t;
+    t.npcs->populate(160, 9.5f);
+    t.step(9.5f, 120);
+    const Vec2 victim = t.npcs->npcs()[3].pos;
+    const Collider foot{victim.x, victim.y, 1.05f};
+    t.npcs->setMovingObstacles({foot});
+    t.step(9.5f, 1);
+    for (const auto& n : t.npcs->npcs()) {
+        if (n.hidden) continue;
+        CHECK(length(n.pos - Vec2{foot.x, foot.z}) >= foot.radius + 0.3f);
+    }
+    for (int i = 0; i < 180; ++i) t.step(9.5f, 1);
+    for (const auto& n : t.npcs->npcs()) {
+        if (n.hidden) continue;
+        CHECK(length(n.pos - Vec2{foot.x, foot.z}) >= foot.radius + 0.3f);
+    }
+}

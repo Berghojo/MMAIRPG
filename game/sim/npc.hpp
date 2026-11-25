@@ -193,6 +193,7 @@ public:
     /** Advances everything by dt (seconds) at the game clock `hour`; `world` supplies players, hostiles,
      * combat noise and the combat sim for guards (may be null). `jobs` parallelises think/move. */
     void update(float dt, float hour, WorldSim* world, mm::JobSystem* jobs = nullptr);
+    void setMovingObstacles(const std::vector<mm::Collider>& obstacles) { movingObstacles_ = obstacles; }
 
     const std::vector<Npc>& npcs() const { return npcs_; }
     std::vector<Npc>& npcs() { return npcs_; }
@@ -265,6 +266,8 @@ private:
     std::vector<mm::Vec2> velocities_;
     std::vector<int> scratchDue_, scratchNodes_;
     SpatialHash hash_;
+    std::vector<mm::Collider> movingObstacles_;
+    void pushOutOfMovingObstacles(Npc& n) const;
     std::vector<std::vector<mm::Collider>> statics_;  // per NPC, near tier only (refreshed serially)
     std::vector<mm::Vec2> staticsAt_;
     RuleMind rules_;

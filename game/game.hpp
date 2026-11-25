@@ -211,6 +211,7 @@ private:
     std::vector<mm::MeshHandle> walkerMeshes_;
     std::vector<WalkerPlacement> walkerDraws_;
     float walkerFunnelPuffs_ = 0;
+    std::vector<mm::Collider> walkerFeet_;
     void buildWalkerMeshes();
     void addWalker();
     void updateWalkerEffects(float dt);
