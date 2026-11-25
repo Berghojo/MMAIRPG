@@ -22,12 +22,9 @@ deren Inhalt `playtest` offenbar in anderer Form (Squash) enthaelt: vor dem Loes
 
 ## Figuren nach Concept Art (docs/concept/PIPELINE.md, HANDOFF.md)
 
-- **Muskelrelief (Phase 2)**: der Prototyp `tools/muscle_relief/` als Normal-Map backen (Hoehenfeld je Texel in den
-  Koerper-UVs, Normale im Tangentenrahmen von `perturb()` des DYNAMIC_FS), eigenes Array `muscle_normal.dds` (1024^2,
-  BC5, weiblich + maennlich), pro Figur nach Muskel- und Gewichtsregler eingeblendet (`DynamicInstance`, `surface.w`).
-  Formen weicher und weniger schematisch als im Prototyp; Ziel ist das Koerperblatt `schuetze_body_slots.png`
-  (Bauchmuskeln, Brust, Oberschenkel), Kennzahl `detail` in `tools/concept_compare.sh`.
-- Unterwaesche der nackten Figuren (`--nackt`) zeigt fleckiges Rot/Schwarz statt schlichter dunkler Shorts / Bikini.
+- Koerper Schuetze (`--nackt`, 2026-11-25 auf llvmpipe geprueft): Muskelrelief und gemalte Unterwaesche sind fertig;
+  Silhouette 76-83 % IoU zu den Konzeptmasken. Offen: Kontrast im Studio niedriger als im Konzept (~17 statt ~24),
+  Lippenfarbe der Frau sehr gesaettigtes Rot, Haar wirkt von vorn wie eine enge Kappe.
 - Koerper-/Ruestungsblaetter wie beim Schuetzen fuer Bollwerk, Feldscher und Klinge (bisher nur Schuetze).
 - Feldscherin weicht vom Entwurf ab (Blatt: dunkle Ruestung mit Elfenbeinbahnen, Spiel: heller Feldmantel).
 - Die Reihe "Aetheria" im Klassenblatt hat noch keine Spielfigur.
