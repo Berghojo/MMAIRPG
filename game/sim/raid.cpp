@@ -78,6 +78,12 @@ bool segmentDown(uint64_t down, int segment) { return (down & segmentBit(segment
 Vec2 clampInto(const Rect& r, Vec2 p, float inset) {
     return {std::clamp(p.x, r.x0 + inset, std::max(r.x0 + inset, r.x1 - inset)), std::clamp(p.y, r.z0 + inset, std::max(r.z0 + inset, r.z1 - inset))};
 }
+
+void keepCrewAtPost(const Actor& a, Intent& in) {
+    if (in.skill < 0 || in.skill >= SKILL_SLOTS) return;
+    const SkillDef& sk = classDef(a.cls).skills[size_t(in.skill)];
+    if (sk.roots || sk.dashTime > 0) in.skill = -1;
+}
 }  // namespace
 
 void WorldSim::spawnRaidBosses() {
@@ -832,6 +838,7 @@ bool WorldSim::raidPositioning(Actor& a, Intent& in) {
                 job = true;
             }
     }
+    if (job) keepCrewAtPost(a, in);
     if (!job) job = cleanseGoal(a, goal, slack);
     if (!job && run_.overload > 0 && run_.overload < OVERLOAD_SHELTER_CALL && run_.valveHold < VALVE_HOLD_NEEDED * 0.5f) {
         float best = 1e9f;

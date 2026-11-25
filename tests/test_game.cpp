@@ -3561,6 +3561,9 @@ TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
         for (game::EnemyKind m : f.layout.packs[k].members)
             if (m == game::EnemyKind::Brute) toughPack = int(k);
     const Vec2 pack = f.layout.packs[size_t(toughPack)].pos;
+    constexpr float OUTLASTS_SKILL_OPENERS = 8.0f;
+    for (game::Actor& a : f.sim->actors())
+        if (a.faction == game::Faction::Hostile && a.pack == toughPack) a.hp = a.maxHp = a.maxHp * OUTLASTS_SKILL_OPENERS;
     bool engaged = false;
     int shots = 0, sabre = 0, cleaver = 0, staff = 0;
     for (int i = 0; i < 60 * 60; ++i) {
@@ -3584,7 +3587,6 @@ TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
     }
     std::printf("    (Bots: %d Schuesse, %d Saebel, %d Hackmesser, %d Laternenstab)\n", shots, sabre, cleaver, staff);
     CHECK(engaged);
-    // the first pack dies within seconds: a few swings each is the whole fight
     CHECK(shots >= 3);
     CHECK(sabre >= 3);
     CHECK(cleaver >= 3);
