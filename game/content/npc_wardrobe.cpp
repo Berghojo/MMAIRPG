@@ -36,7 +36,7 @@ std::vector<WardrobeChoice> commonBeards() {
 
 RoleWardrobe workerWardrobe() {
     RoleWardrobe w;
-    w.variants = 9;
+    w.variants = 8;
     w.species = {{Species::Human, 0.86f}, {Species::Ratfolk, 0.14f}};
     w.feminineShare = 0.3f;
     w.sliders = {{SL_MUSCLE, 0.4f, 0.8f}, {SL_AGE, 0.2f, 0.8f}, {SL_HEIGHT, 0.3f, 0.7f}, {SL_WEIGHT, 0.3f, 0.7f}, {SL_SHOULDERS, 0.4f, 0.7f}};
@@ -129,7 +129,7 @@ RoleWardrobe beggarWardrobe() {
 
 RoleWardrobe loitererWardrobe() {
     RoleWardrobe w;
-    w.variants = 7;
+    w.variants = 6;
     w.species = {{Species::Human, 0.88f}, {Species::Ratfolk, 0.12f}};
     w.feminineShare = 0.5f;
     w.sliders = {{SL_MUSCLE, 0.2f, 0.55f}, {SL_AGE, 0.3f, 0.85f}, {SL_HEIGHT, 0.35f, 0.75f}, {SL_WEIGHT, 0.3f, 0.7f}};

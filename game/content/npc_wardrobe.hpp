@@ -45,7 +45,7 @@ struct RoleWardrobe {
     std::vector<ProstheticChance> prosthetics;
 };
 
-constexpr int NPC_MESH_BUDGET = 36;
+constexpr int NPC_MESH_BUDGET = 34;
 
 constexpr float FEMININE_BUILD_LO = 0.86f, FEMININE_BUILD_HI = 0.96f;
 constexpr float MASCULINE_BUILD_LO = 0.04f, MASCULINE_BUILD_HI = 0.16f;
