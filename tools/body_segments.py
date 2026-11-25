@@ -17,10 +17,13 @@ slider also moves the ribcage), so the wall stays smooth and the tissue on top o
 seam round the breast. Four own parameters shape it: `bust.groesse`
 scales the tissue (never smaller: the cup size is the look's chest slider), `bust.hoch` lifts it, `bust.straffung` lifts
 it the more the further it projects (a firmer, higher apex instead of a low lower pole) and `bust.innen` moves it towards
-the centre line. Pecs get tighter limits (`PEC_RANGES`): they stay where the ribcage puts them.
+the centre line. Pecs get tighter limits (`PEC_RANGES`): they stay where the ribcage puts them. Muscle masses and the
+neck and shoulder landmarks sit on top of the profiles (tools/body_masses.py).
 """
 import numpy as np
 from scipy import sparse
+
+import body_masses
 
 SEGMENTS = [
     ("torso", "pelvis", "neck", ["pelvis", "spine", "chest", "shoulder"], 12, True),
@@ -31,7 +34,7 @@ SEGMENTS = [
     ("shin", "shin", "foot", ["shin"], 8, False),
 ]
 PARAMETER_RANGE = (-0.4, 0.8)
-SEGMENT_RANGES = {"neck": (-0.3, 0.15), "upperarm": (-0.6, 0.8), "forearm": (-0.6, 0.8)}
+SEGMENT_RANGES = {"neck": (-0.3, 0.0), "upperarm": (-0.6, 0.8), "forearm": (-0.6, 0.8)}
 SYMMETRIC_CHANNELS = ["breite", "vorn", "hinten"]
 LIMB_CHANNELS = ["aussen", "innen", "vorn", "hinten"]
 CORE_SHARE = 0.5
@@ -162,7 +165,7 @@ class Segment:
 
 
 class BodyShape:
-    def __init__(self, vertices, rig_path, weights_path, bust=None):
+    def __init__(self, vertices, rig_path, weights_path, bust=None, muscles=None):
         joints = load_rig(rig_path)
         bones, weights = load_weights(weights_path)
         self.count = len(vertices)
@@ -192,6 +195,18 @@ class BodyShape:
                 self.names.append(f"bust.{channel}")
                 self.ranges.append(bust_ranges[channel])
             columns += len(BUST_CHANNELS)
+        self.masses = None
+        self.sculpt = np.zeros((self.count, 3))
+        if muscles is not None:
+            faces, parts, ranges, feminine = muscles
+            positions = {name: position for name, (_, position) in joints.items()}
+            head_share = bone_share(bones, weights, [joints["head"][0]])
+            self.masses = body_masses.MassField(vertices, faces, parts, positions, head_share, ranges, feminine)
+            self.mass_first = columns
+            self.names += self.masses.names
+            self.ranges += self.masses.ranges
+            columns += len(self.masses.names)
+            self.sculpt = self.masses.sculpt()
         self.parameters = columns
         self.lower, self.upper = np.array(self.ranges).T
         self.jacobian = self.build_jacobian(vertices)
@@ -221,6 +236,9 @@ class BodyShape:
         if self.bust is not None:
             for c, displacement in enumerate(self.bust.columns()):
                 add(self.bust_first + c, displacement)
+        if self.masses is not None:
+            for c, displacement in enumerate(self.masses.columns()):
+                add(self.mass_first + c, displacement)
         return sparse.coo_matrix((np.concatenate(values), (np.concatenate(rows), np.concatenate(cols))),
                                  shape=(self.count * 3, self.parameters)).tocsr()
 
@@ -237,4 +255,4 @@ class BodyShape:
         return np.clip(parameters, self.lower, self.upper)
 
     def offsets(self, parameters):
-        return (self.jacobian @ parameters).reshape(self.count, 3)
+        return (self.jacobian @ parameters).reshape(self.count, 3) + self.sculpt

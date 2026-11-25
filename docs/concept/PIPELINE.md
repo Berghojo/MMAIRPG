@@ -87,11 +87,25 @@ Aenderungen sichtbar und in die erwartete Richtung.
   freien Verschiebungen je Scheitelpunkt traf die Umrisse besser, zerknuellte aber die Oberflaeche: Ergebnisse
   immer auch schattiert ansehen, nicht nur die IoU. Pro Durchgang Masken und gehaeutete Haut aus `mm_charview`
   (`--body-obj`: Lage, lineare Haeutung, Koerperteile, Knochengewichte, Gelenke), Umriss-Scheitel ziehen auf den
-  Konzeptumriss, Scheitel ausserhalb nach innen; kleinste Quadrate fuer die Profile, Posensuche je Ansicht alle drei
-  Durchgaenge, zum Schluss die beste Neigung je Seite. Front und Ruecken passt es an das rohe Blatt an
+  Konzeptumriss, Scheitel ausserhalb nach innen; kleinste Quadrate fuer Profile und Muskelmassen
+  (`tools/body_masses.py`: Trapezius, drei Deltoidkoepfe, Brust, Latissimus, Bizeps, Trizeps, Unterarm, Gesaess,
+  Hueftbogen, Quadrizeps, Beinbeuger, Wade, Halsneigung; je Geschlecht begrenzt), die Posen stehen fest aus
+  `targets.json`. Front und Ruecken passt es an das rohe Blatt an
   (Front und Ruecken des Schuetzen-Blatts widersprechen sich in 3D: Arme und Huefte hinten schmaler, kein Koerper
-  trifft beide), die Seiten an die konsistente Seite. Gewichte `VIEW_WEIGHTS`: Front 1.0, Seiten 0.5, Ruecken 0.35
+  trifft beide), die Seiten an die konsistente Seite. Gewichte `VIEW_WEIGHTS`: Front 1.0, Seiten 0.7, Ruecken 0.4
   (die Front zaehlt am meisten); behalten wird die Tabelle mit der besten gewichteten IoU.
+  Danach formt `TorsoShaper` den Rumpf auf recherchierte Masse statt auf die IoU (12 Durchgaenge, glatte Felder).
+  Mann: Rumpfbreiten je 2 % Hoehe (`tools/torso_widths.py`: nur die Rippenflanke bewegt sich, Bideltoid mit haengenden
+  Armen 31.0 %). Frau: Taille und Huefte bleiben wie aus dem Silhouetten-Fit (Ziel-Breiten mit begrenzter Stufe je 2 %
+  nahmen die Kurven, im GL-Vergleich klar schlechter), die Gesaesskontur hinter der Oberschenkelachse wird auf die
+  runde, hohe Form vor den Muskelmassen gehalten (`tools/rear_contour.py`, Scheitel etwa 4.9 % bei 46 %), und die
+  gefittete Brust wird nur verfeinert (`tools/bust_form.py`): die Schale (Koerper minus Flachbrust) wird geglaettet und
+  mit einer Hermite-Kurve auf die alte Spitzenhoehe gebracht (runder Scheitel, weiche Unterbrustfalte), die Brust um
+  1 % Koerperhoehe gehoben (starres Band, Uebergang ueber Schluesselbein und Rippen) und der obere Pol je Brustsaeule
+  nach vorn gefuellt, bis die Seitenkontur von der Drosselgrube bis zum Scheitel jede Zeile steigt und flach in den
+  Scheitel laeuft (Konturen aus dem Rumpfnetz, `tools/trunk_contour.py`). Ein Neuaufbau aus der Flachbrust (Kuppel auf
+  neuer Rippenwand) ergab kleinere, haengende Brueste mit Seitenfalte und Mulde darueber und wurde verworfen. Die
+  Achselnaht wird danach entfaltet (`ArmpitRelaxer`).
 - Kennzahlen lesen: IoU/Profil = Silhouette und Proportionen (Spiel = blau, Konzept = rot), `lightness`,
   `contrast` (L*-Mittel und -Streuung in der Figur), `chroma`, `detail` (mittlerer L*-Gradient im Inneren:
   Ornament-/Reliefdichte). Die Figuren im Blatt sind nur rund 195 px hoch: ihr Detailwert ist eine Untergrenze.
@@ -163,6 +177,11 @@ bis Kinn):
 | Taille/Huefte-Umfang Frau | ~0.7 im Mittel bevorzugt | Singh 1993, Meta-Analyse Uni Wien (d = 0.70) |
 | Beinlaenge | Durchschnitt bis +0.5 SD, nie extrem | Sorokowski et al. 2011 (27 Laender), Versluys et al. 2018 |
 | Brustwarzen / Nabel / Schritt | je ein Kopf tiefer ab dem Kinn | Richer/Loomis |
+| Halsform | nach vorn geneigter Zylinder, hinten laenger als vorn; Kopfwender als V vom Ohr zur Drosselgrube; der Hals steckt in der Schultermasse | [Proko](https://www.proko.com/course-lesson/how-to-draw-neck-muscles-anatomy-and-motion/notes), [Dessindigo](https://dessindigo.com/en/blog/drawing-tutorial/how-draw-neck) |
+| Halsumfang / Halslaenge Mann, Frau | Median 38.7 / 32.9 cm und 11.2 / 10.8 cm (ANSUR II, Normalbevoelkerung); das heroische Blatt geht vor | [PMC6994911, Tabelle 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC6994911/table/T2) |
+| Trapezius | von der Schaedelbasis zum aeusseren Schluesselbein, Akromion und zur Schulterblattgraete, dazu die Raute am oberen Ruecken; Hals-Schulter-Linie von vorn glatt konkav | [NCBI NBK536933](https://www.ncbi.nlm.nih.gov/books/NBK536933/) |
+| Schulterguertel | Schluesselbein von der Drosselgrube zum Akromion, Akromion setzt sich davon ab, Schulterblattgraete zwischen Trapezius und Deltoid | [Anatomy for Sculptors](https://anatomy4sculptors.com/blog/shoulder-bony-landmarks/) |
+| Deltoid | runde Kappe aus drei Koepfen (Schluesselbein, Akromion, Graete), die etwa auf halber Oberarmhoehe zusammenlaufen | [Anatomy for Sculptors](https://anatomy4sculptors.com/blog/shoulder-bony-landmarks/), [NCBI NBK536933](https://www.ncbi.nlm.nih.gov/books/NBK536933/) |
 
 Umgesetzt (Mann vorher -> nachher): Schultergelenke 0.295 -> 0.211 der Hoehe (Regler Schultern 1.0 -> 0.5, dazu
 5.4 cm Gelenkversatz je Seite in der Fit-Tabelle), Armlaenge x0.975, Spannweite 1.14 -> 1.03, Kopf 7.7 -> 7.9

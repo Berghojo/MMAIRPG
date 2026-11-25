@@ -7,22 +7,27 @@ Per body the skeleton is set from the proportion targets, not fitted (GENDERS "s
 metres, arm length scale; docs/concept/PIPELINE.md, "Proportionen": the sheet foreshortens the arms in front and back, and the IoU of
 thin arms is too weak a signal). The shape only changes through smooth
 cross-section profiles per segment (tools/body_segments.py: width outwards and
-inwards, depth forwards and backwards along the torso, neck and limbs), so the surface stays fold-free. The bust is kept
+inwards, depth forwards and backwards along the torso, neck and limbs) and bounded muscle masses on top of them
+(tools/body_masses.py), so the surface stays fold-free. The bust is kept
 out of the torso cross-sections: they are evaluated on the chest wall (the body with the chest slider at 0), the tissue on
 top rides along and has its own size, lift, firmness and inward parameters (body_segments.BustRegion; the region is where
 MakeHuman's cup targets add tissue, the female archetype rendered with the chest slider at 0 and 255). Front and back
 are fitted to the raw sheet masks ("konzept", default) or the consistent ones, the side to the consistent side
 (docs/concept/masks/*_konsistent.png, tools/consistent_concept_masks.py). Per iteration and body: render the
-turnaround masks with mm_charview (front, back and side pose of the sheet, a private copy of the binary) and export
+turnaround masks with mm_charview (each view in its pose from docs/concept/targets.json, a private copy of the binary) and export
 the posed skin with its skinning per vertex; every segment vertex on the rendered outline (normal across the view)
 gets a constraint to move along the outline normal onto the concept outline, every one projecting outside the concept
 to move inside. The views are weighted (VIEW_WEIGHTS: the front matters most, then the sides, then the back). A
 least-squares solve for the profile parameters (constraints mapped through each vertex's linear skinning into bind
 space, second differences along each profile as smoothness) gives the step; the parameters with the best weighted IoU
-are kept. Writes "MMCF", u32 version 3, u32 vertex count, then per body (female, male) the float3 head translation
+are kept. The male torso side walls then move until the rendered front widths meet the proportion targets
+(tools/torso_widths.py, percent of stature by height below the crown); the female keeps its fitted waist and hip, its
+rear contour is held on the high round glute (tools/rear_contour.py) and its bust is refined (tools/bust_form.py). The
+offsets are relaxed round the armpits. Writes "MMCF", u32 version 3, u32 vertex count, then per body (female, male) the float3 head translation
 (zero), float shoulder inset (metres), float arm length scale and a float3 offset per HumanBody::body vertex (metres,
 bind space).
 """
+import json
 import os
 import shutil
 import struct
@@ -37,24 +42,27 @@ from scipy import ndimage, sparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import concept_compare as cc
+import body_masses
 import body_segments
 import consistent_concept_masks as ccm
+import rear_contour
+import torso_widths
+import trunk_contour
 
 TABLE = os.path.join(ROOT, "assets", "human", "concept_fit.mhc")
 SIZE = 768
 VIEWS = ["front", "seite_l", "ruecken", "seite_r"]
 GENDERS = [
     {"name": "w", "target": "schuetze_koerper_w", "archetype": 4,
-     "poses": {"front": [84, 6, 0], "ruecken": [84, -2, 0], "seite": [6, 0, 0]}, "skeleton": [0.0, 1.0],
-     "bust_ranges": body_segments.BUST_RANGES},
+     "skeleton": [0.0, 1.0], "torso_widths": None,
+     "bust_ranges": body_segments.BUST_RANGES, "mass_ranges": body_masses.FEMININE_RANGES, "feminine": True},
     {"name": "m", "target": "schuetze_koerper_m", "archetype": 0,
-     "poses": {"front": [78, 6, 0], "ruecken": [72, 2, 0], "seite": [6, 0, 0]}, "skeleton": [0.054, 0.975],
-     "bust_ranges": body_segments.PEC_RANGES},
+     "skeleton": [0.054, 0.975], "torso_widths": torso_widths.MASCULINE_WIDTHS,
+     "bust_ranges": body_segments.PEC_RANGES, "mass_ranges": body_masses.MASCULINE_RANGES, "feminine": False},
 ]
-FITTED_VIEWS = [("front", "front", 0, 2, 0), ("ruecken", "ruecken", 2, 2, 0), ("seite", "seite_r", 1, 0, 2)]
-POSE_STEPS = {"front": [(-2, 0, 0), (2, 0, 0), (0, -1, 0), (0, 1, 0)], "ruecken": [(-2, 0, 0), (2, 0, 0), (0, -1, 0), (0, 1, 0)],
-              "seite": [(-3, 0, 0), (3, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -8), (0, 0, 8)]}
-POSE_SEARCH_EVERY = 3
+TARGETS_FILE = os.path.join(ROOT, "docs", "concept", "targets.json")
+POSE_ARGUMENTS = (("--armwinkel", 43.0), ("--beinwinkel", 2.9), ("--armvor", 0.0), ("--neigung", 0.0))
+FITTED_VIEWS = [("front", 0, 2, 0), ("ruecken", 2, 2, 0), ("seite_r", 1, 0, 2)]
 OUTLINE_PX = 1.5
 OUTLINE_NORMAL = 0.35
 OUTSIDE_PX = 0.5
@@ -62,9 +70,10 @@ MAX_STEP_PX = 12.0
 SMOOTHNESS = 0.5
 STILLNESS = 0.01
 RELAX = 0.7
-LEAN_SEARCH = np.arange(-2, 2.01, 0.25)
 FRONT_BACK_REFERENCE = "konzept"
-VIEW_WEIGHTS = {"front": 1.0, "seite": 0.5, "ruecken": 0.35}
+VIEW_WEIGHTS = {"front": 1.0, "seite_r": 0.7, "ruecken": 0.4}
+WIDTH_PASSES = 12
+WIDTH_RELAX = 0.8
 FLAT_CHEST = "5,0"
 FULL_CHEST = "5,255"
 
@@ -112,38 +121,26 @@ def posed_skin(build, archetype, pose, workdir):
     return vertices, faces, linear, np.loadtxt(path + ".parts")
 
 
-def pose_text(pose, lean=0.0):
-    arm, leg, forward = pose
+def view_poses(target_name):
+    targets = {target["name"]: target for target in json.load(open(TARGETS_FILE))["targets"]}
+    poses = {}
+    for view in targets[target_name]["views"]:
+        tokens = view.get("args", "").split()
+        given = dict(zip(tokens[::2], tokens[1::2]))
+        poses[view["view"]] = [float(given.get(key, default)) for key, default in POSE_ARGUMENTS]
+    return poses
+
+
+def pose_text(pose):
+    arm, leg, forward, lean = pose
     return f"{arm:g},{leg:g},{forward:g},0,{lean:g}"
 
 
-def pose_score(gender, pose_name, pose, build, workdir):
-    masks, _ = render(build, gender["archetype"], pose_text(pose), workdir)
-    if pose_name == "seite":
-        return ccm.iou(ccm.consistent(gender["target"], "seite_r"), masks[3][:, ::-1])
-    panel = 0 if pose_name == "front" else 2
-    return ccm.iou(front_back_reference(gender, pose_name), masks[panel])
-
-
-def search_poses(gender, build, workdir):
-    for pose_name, pose in gender["poses"].items():
-        best = (pose_score(gender, pose_name, pose, build, workdir), pose)
-        improved = True
-        while improved:
-            improved = False
-            for step in POSE_STEPS[pose_name]:
-                candidate = [a + b for a, b in zip(best[1], step)]
-                score = pose_score(gender, pose_name, candidate, build, workdir)
-                if score > best[0] + 1e-3:
-                    best, improved = (score, candidate), True
-        gender["poses"][pose_name] = best[1]
-
-
 def scores(gender, build, workdir):
-    poses = {name: pose_text(pose) for name, pose in gender["poses"].items()}
-    side, _ = render(build, gender["archetype"], poses["seite"], workdir)
-    game = {"front": render(build, gender["archetype"], poses["front"], workdir)[0][0], "seite_l": side[1],
-            "ruecken": render(build, gender["archetype"], poses["ruecken"], workdir)[0][2], "seite_r": side[3][:, ::-1]}
+    game = {}
+    for view in VIEWS:
+        panels, _ = render(build, gender["archetype"], pose_text(gender["poses"][view]), workdir)
+        game[view] = panels[3][:, ::-1] if view == "seite_r" else panels[VIEWS.index(view)]
     raw = {v: ccm.iou(ccm.concept(gender["target"], v), game[v]) for v in VIEWS}
     clean = {v: ccm.iou(ccm.consistent(gender["target"], v), game[v]) for v in VIEWS}
     return raw, clean
@@ -238,8 +235,11 @@ def bind_shape(build, g, offsets, tissue, workdir):
     archetype = GENDERS[g]["archetype"]
     wall, _ = bind_body(build, archetype, workdir, "--slider", FLAT_CHEST)
     vertices, path = bind_body(build, archetype, workdir)
+    faces = load_obj(path)[1]
+    parts = np.loadtxt(path + ".parts")
     write_table(offsets)
-    return body_segments.BodyShape(vertices, path + ".bones", path + ".weights", (wall, tissue, GENDERS[g]["bust_ranges"]))
+    return body_segments.BodyShape(vertices, path + ".bones", path + ".weights", (wall, tissue, GENDERS[g]["bust_ranges"]),
+                                   (faces, parts, GENDERS[g]["mass_ranges"], GENDERS[g]["feminine"]))
 
 
 def solve_step(shape, constraints, parameters):
@@ -257,31 +257,20 @@ def solve_step(shape, constraints, parameters):
 
 def fit_step(gender, shape, parameters, build, workdir):
     constraints = []
-    for pose_name, view, panel, view_axis, screen_index in FITTED_VIEWS:
-        pose = pose_text(gender["poses"][pose_name])
+    for view, panel, view_axis, screen_index in FITTED_VIEWS:
+        pose = pose_text(gender["poses"][view])
         masks, geometry = render(build, gender["archetype"], pose, workdir)
         vertices, faces, linear, _ = posed_skin(build, gender["archetype"], pose, workdir)
         weld, _ = welded(vertices)
         free = ~shape.core[weld]
         skin = (vertices[weld], vertex_normals(vertices, faces)[weld], linear[weld], np.zeros(len(weld), bool), free)
-        target = ccm.consistent(gender["target"], view) if pose_name == "seite" else front_back_reference(gender, view)
-        if ccm.facing_right(target) != ccm.facing_right(masks[panel]) and pose_name == "seite":
+        is_side = view == "seite_r"
+        target = ccm.consistent(gender["target"], view) if is_side else front_back_reference(gender, view)
+        if is_side and ccm.facing_right(target) != ccm.facing_right(masks[panel]):
             target = target[:, ::-1]
         index, direction, amount = outline_constraints(masks[panel], target, geometry, skin, view_axis, screen_index)
-        constraints.append((weld[index], direction, amount, VIEW_WEIGHTS[pose_name]))
+        constraints.append((weld[index], direction, amount, VIEW_WEIGHTS[view]))
     return solve_step(shape, constraints, parameters)
-
-
-def best_side_leans(gender, build, workdir):
-    best = {}
-    for lean in LEAN_SEARCH:
-        masks, _ = render(build, gender["archetype"], pose_text(gender["poses"]["seite"], lean), workdir)
-        for view, mask in (("seite_l", masks[1]), ("seite_r", masks[3][:, ::-1])):
-            for name, reference in (("Konzept", ccm.concept), ("konsistent", ccm.consistent)):
-                score = ccm.iou(reference(gender["target"], view), mask)
-                if score > best.get((view, name), (0, 0))[0]:
-                    best[(view, name)] = (score, lean)
-    return best
 
 
 def report(iteration, gender, raw, clean):
@@ -290,9 +279,8 @@ def report(iteration, gender, raw, clean):
 
 
 def fitted_score(raw, clean):
-    reference = raw if FRONT_BACK_REFERENCE == "konzept" else clean
-    return (VIEW_WEIGHTS["front"] * reference["front"] + VIEW_WEIGHTS["ruecken"] * reference["ruecken"]
-            + VIEW_WEIGHTS["seite"] * 0.5 * (clean["seite_l"] + clean["seite_r"]))
+    return (VIEW_WEIGHTS["front"] * raw["front"] + VIEW_WEIGHTS["ruecken"] * raw["ruecken"]
+            + VIEW_WEIGHTS["seite_r"] * 0.5 * (clean["seite_l"] + clean["seite_r"]))
 
 
 def private_build(build, workdir):
@@ -305,12 +293,103 @@ def report_parameters(gender, shape, parameters):
     print(f"{gender['name']} staerkste Profile " + " ".join(f"{shape.names[i]} {parameters[i]:+.2f}" for i in strongest), flush=True)
     bust = [i for i, name in enumerate(shape.names) if name.startswith("bust.")]
     print(f"{gender['name']} Brust " + " ".join(f"{shape.names[i]} {parameters[i]:+.2f}" for i in bust), flush=True)
+    if shape.masses is not None:
+        masses = range(shape.mass_first, shape.parameters)
+        print(f"{gender['name']} Massen (cm) " + " ".join(f"{shape.names[i]} {parameters[i] * 10:+.1f}" for i in masses), flush=True)
+
+
+def front_render(build, gender, workdir):
+    return render(build, gender["archetype"], pose_text(gender["poses"]["front"]), workdir)
+
+
+def side_masks(build, gender, workdir):
+    left = render(build, gender["archetype"], pose_text(gender["poses"]["seite_l"]), workdir)[0][1]
+    right = render(build, gender["archetype"], pose_text(gender["poses"]["seite_r"]), workdir)[0][3]
+    return left, right
+
+
+class TorsoShaper:
+    def __init__(self, g, offsets, tissue, build, workdir):
+        self.g, self.offsets, self.build, self.workdir = g, offsets, build, workdir
+        self.gender = GENDERS[g]
+        write_table(offsets)
+        vertices, path = bind_body(build, self.gender["archetype"], workdir)
+        faces = load_obj(path)[1]
+        parts = np.loadtxt(path + ".parts")
+        feminine = self.gender["feminine"]
+        geometry = front_render(build, self.gender, workdir)[1]
+        self.crown, self.stature = geometry[:, 1].max(), np.ptp(geometry[:, 1])
+        self.armpits = body_masses.ArmpitRelaxer(vertices, faces, parts, tissue if feminine else np.zeros(len(vertices)))
+        self.unfitted = vertices - offsets[g]
+        self.relaxed_fit = self.armpits.relaxed(offsets[g])
+        self.widths = self.gender["torso_widths"]
+        self.form = None
+        if self.widths:
+            self.flanks = torso_widths.FlankField(vertices, faces, parts, np.zeros(len(vertices)))
+            self.wall_limit = torso_widths.wall_limits(len(self.widths))
+            self.width_change = np.zeros(len(self.widths))
+        if feminine:
+            flat = bind_body(build, self.gender["archetype"], workdir, "--slider", FLAT_CHEST)[0]
+            self.form = rear_contour.FeminineForm(vertices, flat, faces, parts, self.crown, self.stature)
+            self.start_bust()
+
+    def start_bust(self):
+        self.apply(self.form.offsets())
+        self.form.bust.start(self.side_contours()[0])
+
+    def apply(self, shaped):
+        self.offsets[self.g] = self.armpits.unfolded(self.unfitted, self.relaxed_fit + shaped)
+        write_table(self.offsets)
+
+    def side_contours(self):
+        rows = []
+        for view in ("seite_l", "seite_r"):
+            points, faces, _, parts = posed_skin(self.build, self.gender["archetype"], pose_text(self.gender["poses"][view]), self.workdir)
+            rows.append(trunk_contour.contours(points, faces, parts, self.crown, self.stature, self.form.contour_levels()))
+        front, rear = np.mean(rows, 0)
+        return self.form.split_contours(front, rear)
+
+    def flank_offsets(self):
+        masks, _ = front_render(self.build, self.gender, self.workdir)
+        error = torso_widths.correction_step(torso_widths.width_error(masks[0], self.widths), self.width_change, self.wall_limit)
+        step = WIDTH_RELAX * error / 100 * self.stature / 2
+        self.width_change = np.clip(self.width_change - step, -self.wall_limit, self.wall_limit)
+        return self.flanks.offsets(self.width_change, self.widths, self.crown, self.stature)
+
+    def step(self):
+        shaped = self.flank_offsets() if self.widths else 0.0
+        if self.form:
+            self.form.update(*self.side_contours())
+            shaped = shaped + self.form.offsets()
+        self.apply(shaped)
+
+    def report(self):
+        front = front_render(self.build, self.gender, self.workdir)[0][0]
+        if self.widths:
+            error = torso_widths.width_error(front, self.widths)
+            print(f"{self.gender['name']} Rumpfbreite Abweichung " + " ".join(f"{value:+.1f}" for value in error), flush=True)
+        if self.form:
+            chest, rear = self.side_contours()
+            print(f"{self.gender['name']} Brustkontur Abweichung " + " ".join(f"{value:+.1f}" for value in chest - self.form.bust.target), flush=True)
+            print(f"{self.gender['name']} Gesaesskontur Abweichung " + " ".join(f"{value:+.1f}" for value in rear_contour.rear_error(rear)), flush=True)
+            sides = side_masks(self.build, self.gender, self.workdir)
+            print(f"{self.gender['name']} Taille/Huefte {torso_widths.waist_to_hip(front, sides):.3f}, "
+                  f"Fuellung oberer Pol {100 * self.form.bust.fill.max():.1f} cm", flush=True)
+
+
+def shape_torso_widths(g, offsets, tissue, build, workdir):
+    shaper = TorsoShaper(g, offsets, tissue, build, workdir)
+    for _ in range(WIDTH_PASSES):
+        shaper.step()
+    shaper.report()
 
 
 def main():
     global FRONT_BACK_REFERENCE
     iterations = int(sys.argv[2]) if len(sys.argv) > 2 else 6
     FRONT_BACK_REFERENCE = sys.argv[3] if len(sys.argv) > 3 else FRONT_BACK_REFERENCE
+    for gender in GENDERS:
+        gender["poses"] = view_poses(gender["target"])
     with tempfile.TemporaryDirectory() as workdir:
         build = private_build(sys.argv[1] if len(sys.argv) > 1 else "build", workdir)
         if os.path.exists(TABLE):
@@ -319,31 +398,29 @@ def main():
         write_table(offsets)
         tissue = bust_tissue(build, workdir)
         shapes = [bind_shape(build, g, offsets, tissue, workdir) for g in range(len(GENDERS))]
-        parameters = [np.zeros(shape.parameters) for shape in shapes]
-        best = [(-np.inf, p.copy(), dict(gender["poses"])) for p, gender in zip(parameters, GENDERS)]
+        parameters = [shape.clamped(np.zeros(shape.parameters)) for shape in shapes]
+        for g, shape in enumerate(shapes):
+            offsets[g] = shape.offsets(parameters[g])
+        write_table(offsets)
+        best = [(-np.inf, p.copy()) for p in parameters]
         for iteration in range(iterations + 1):
             for g, gender in enumerate(GENDERS):
-                if iteration % POSE_SEARCH_EVERY == 0:
-                    search_poses(gender, build, workdir)
-                    print(f"{iteration} {gender['name']} Posen " + " ".join(f"{k} {pose_text(v)}" for k, v in gender["poses"].items()), flush=True)
                 raw, clean = scores(gender, build, workdir)
                 report(iteration, gender, raw, clean)
                 if fitted_score(raw, clean) > best[g][0]:
-                    best[g] = (fitted_score(raw, clean), parameters[g].copy(), dict(gender["poses"]))
+                    best[g] = (fitted_score(raw, clean), parameters[g].copy())
                 if iteration < iterations:
                     step = fit_step(gender, shapes[g], parameters[g], build, workdir)
                     parameters[g] = shapes[g].clamped(parameters[g] + RELAX * step)
                     offsets[g] = shapes[g].offsets(parameters[g])
             write_table(offsets)
         for g, gender in enumerate(GENDERS):
-            parameters[g], gender["poses"] = best[g][1], best[g][2]
+            parameters[g] = best[g][1]
             offsets[g] = shapes[g].offsets(parameters[g])
-            print(f"beste {gender['name']} Posen " + " ".join(f"{k} {pose_text(v)}" for k, v in gender["poses"].items()), flush=True)
             report_parameters(gender, shapes[g], parameters[g])
+        for g in range(len(GENDERS)):
+            shape_torso_widths(g, offsets, tissue, build, workdir)
         write_table(offsets)
-        for gender in GENDERS:
-            for (view, name), (score, lean) in sorted(best_side_leans(gender, build, workdir).items()):
-                print(f"{gender['name']} {view} {name} {score:.3f} mit Neigung {lean:g}")
 
 
 if __name__ == "__main__":
