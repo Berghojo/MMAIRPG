@@ -1,15 +1,18 @@
-# Offene Arbeit (Stand 2026-11-24)
+# Offene Arbeit (Stand 2026-11-25)
 
 Sammelliste ueber alle Zweige. Details stehen in den verlinkten Dokumenten; erledigte Punkte fliegen raus.
 
 ## Arbeitsstraenge (frueher pausierte WIP-Zweige)
 
-| Strang | Zweig | Stand | Offen |
-|--------|-------|-------|-------|
-| Kunststil | `feat/art-direction` | baut, Tests gruen; Gate laeuft | Vergleich der Presets B-D in der Stadt auf echter GPU, Kosten von Outline/Painterly messen (`tools/bench.sh potato`), Entscheidung fuer einen Stil |
-| Foto-Scans | `feat/scan-materials` | baut, Tests gruen; Gate laeuft | Scans laden und backen (`tools/fetch_textures.py all --sets character,undercity`), in der Unterstadt und an Figuren pruefen, `CHARACTER_SCAN` abstimmen |
-| Faehigkeitsanimationen | `feat/skill-anims` | baut, 3 Tests rot (Wirkung landet jetzt im Ausloesemoment); wird fertiggestellt | jede Faehigkeit im Spiel ansehen (Timing, Fuesse, Gewehrhaltung), Klingen-Sprung und Kreiselhieb in Bewegung pruefen |
-| Reaktor-Raid | `feat/reactor-raid` | Sim (`raid.cpp`) geschrieben, Blockout-Darstellung, 11 Tests rot; wird fertiggestellt | HUD fuer zehn Plaetze in zwei Gruppen, Strahlungsanzeige, Raid-Banner, Minimap; Blockout-Optik der Reaktorteile durch echte Modelle ersetzen (Konzeptbild `raid_atoxic_reaktor.png` fehlt noch im Repo); Balancing der drei Bosse |
+Alle vier Straenge sind in `playtest` zusammengefuehrt (Gate gruen inkl. Shader auf llvmpipe, 287 Tests). Offen ist,
+was nur auf echter GPU oder im Spiel zu beurteilen ist:
+
+| Strang | Offen |
+|--------|-------|
+| Kunststil (`feat/art-direction`) | Vergleich der Presets B-D in der Stadt auf echter GPU, Kosten von Outline/Painterly messen (`tools/bench.sh potato`), Entscheidung fuer einen Stil |
+| Foto-Scans (`feat/scan-materials`) | Scans laden und backen (`tools/fetch_textures.py all --sets character,undercity`), in der Unterstadt und an Figuren pruefen (Gewoelbe-Uebergang Ziegel/Beton, Korrosion an Eisen, Stoffe aus der Ferne), `CHARACTER_SCAN` abstimmen; VRAM-Budget Potato mit dem Unterstadt-Satz pruefen. DYNAMIC_FS nutzt jetzt 16 Sampler (GL-Minimum): ein weiterer braucht Zusammenlegen |
+| Faehigkeitsanimationen (`feat/skill-anims`) | jede Faehigkeit im Spiel ansehen (Timing, Fuesse, Gewehrhaltung), Klingen-Sprung und Kreiselhieb in Bewegung pruefen |
+| Reaktor-Raid (`feat/reactor-raid`) | HUD fuer zehn Plaetze in zwei Gruppen, Strahlungsanzeige, Raid-Banner (`run.banner`), Hinweis "E" an Entlueftungen (`purgeVentNear`); Minimap und Zielanzeige je Begegnung (`run.encounter`) statt ein Boss; fliehende Bots meiden angekuendigte Plattformen noch nicht (`escapeSegment`); Folgepositionen der Bots fuer zehn Plaetze (`bots.cpp`, Slots teilen sich Plaetze); Blockout-Optik der Reaktorteile durch echte Modelle ersetzen (Konzeptbild `raid_atoxic_reaktor.png` fehlt noch im Repo); Balancing der drei Bosse |
 
 Aufgegeben: `feat/class-models` (Klingenprofil-Helfer, ersetzt durch `game/content/weapons.cpp`), `feat/district-maps`
 (laut eigenem Commit ueberholt), `wip/fullscreen-draft` (ersetzt durch 4993f4c). `feat/makehuman-bodies`,
