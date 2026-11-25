@@ -2,6 +2,8 @@
 #include <cmath>
 
 #include "game/sim/radiation.hpp"
+#include "game/sim/raid_escape.hpp"
+#include "game/sim/raid_view.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -12,7 +14,7 @@ constexpr float ENGAGE_MARGIN = 1.5f;
 constexpr float INSIDE_MARGIN = 1.0f;
 constexpr float STRAGGLER_PULL = 0.15f;
 constexpr float STRAGGLER_SPACING = 1.2f;
-constexpr float BANNER_SECONDS = 4.5f;
+constexpr float BANNER_SECONDS = RAID_BANNER_SECONDS;
 constexpr float RADIATION_TICK = 1.0f;
 constexpr float PURGE_REACH = 0.7f;
 constexpr float PURGE_RADIUS = 4.0f;
@@ -35,7 +37,7 @@ constexpr float OVERLOAD_EVERY = 40.0f;
 constexpr float OVERLOAD_EVERY_PHASE_TWO = 30.0f;
 constexpr float OVERLOAD_TIME = 14.0f;
 constexpr float OVERLOAD_SHELTER_CALL = 5.0f;
-constexpr float VALVE_HOLD_NEEDED = 3.0f;
+constexpr float VALVE_HOLD_NEEDED = RAID_VALVE_HOLD_NEEDED;
 constexpr float OVERLOAD_STUN = 8.0f;
 constexpr float STUNNED_DAMAGE = 1.5f;
 constexpr float DETONATION_HEALTH = 0.45f;
@@ -47,7 +49,7 @@ constexpr float VENT_TIME = 10.0f;
 constexpr float RING_FIRST = 15.0f;
 constexpr float RING_EVERY = 32.0f;
 constexpr float RING_LIVE = 14.0f;
-constexpr float RING_HOLD_NEEDED = 4.0f;
+constexpr float RING_HOLD_NEEDED = RAID_RING_HOLD_NEEDED;
 constexpr float RING_CREW_SPREAD = 1.4f;
 constexpr float VOLLEY_FIRST = 12.0f;
 constexpr float VOLLEY_EVERY = 14.0f;
@@ -798,18 +800,15 @@ Vec2 WorldSim::botMove(const Actor& a, Vec2 goal, float slack) {
 }
 
 bool WorldSim::escapeSegment(const Actor& a, Vec2& move) {
-    if (!dungeon_ || !run_.active || !a.instance || run_.encounter >= int(dungeon_->bossSites.size())) return false;
+    if (!dungeon_ || !run_.active || !a.instance) return false;
     const Vec2 me = flat(a.anim.pos);
-    for (const Telegraph& t : telegraphs_) {
-        if (t.segment < 0) continue;
-        for (const Room& r : dungeon_->rooms) {
-            if (r.segment != t.segment || !r.r.contains(me.x, me.y, -0.4f)) continue;
-            move = botMove(a, dungeon_->bossSites[size_t(run_.encounter)].pos, 0.0f);
-            if (length(move) > 0) move = move * (1.0f / length(move));
-            return true;
-        }
-    }
-    return false;
+    const uint64_t pending = pendingSegments(telegraphs_);
+    if (!standsOnSegments(*dungeon_, me, pending)) return false;
+    Vec2 goal;
+    if (!safeFloorGoal(*dungeon_, run_.encounter, pending | run_.platformsDown, me, goal)) return false;
+    move = botMove(a, goal, 0.0f);
+    if (length(move) > 0) move = move * (1.0f / length(move));
+    return true;
 }
 
 bool WorldSim::cleanseGoal(Actor& a, Vec2& goal, float& slack) {

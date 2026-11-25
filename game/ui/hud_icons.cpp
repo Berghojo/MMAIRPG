@@ -74,6 +74,12 @@ float iconSdf(HudIcon icon, P p) {
             return S(S(S(smoothU(circle(p, {0, -0.15f}, 0.58f), box(p, {0, 0.45f}, 0.32f, 0.25f, 0.08f), 0.1f), circle(p, {-0.23f, -0.08f}, 0.15f)),
                        circle(p, {0.23f, -0.08f}, 0.15f)),
                      triangle(p, {0, 0.08f}, {-0.08f, 0.24f}, {0.08f, 0.24f}));
+        case HudIcon::Radiation: {
+            const float angle = std::atan2(p.y, p.x), radius = len(p);
+            const float fold = std::abs(std::remainder(angle + mm::PI / 2, 2 * mm::PI / 3));
+            const float blades = std::max(std::max(radius - 0.9f, 0.3f - radius), (fold - mm::PI / 6) * radius);
+            return U(blades, circle(p, {0, 0}, 0.17f));
+        }
         case HudIcon::Count: break;
     }
     return 1;

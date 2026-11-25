@@ -10,6 +10,7 @@
 #include "game/crowd.hpp"    // NPC
 #include "game/game.hpp"
 #include "game/minimap.hpp"  // MINIMAP
+#include "game/raid_hud.hpp"
 #include "game/ui/controls.hpp"
 
 namespace game {
@@ -201,6 +202,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     K.text(p.name, x0, hpY - 10 * u, K.title(19, hud::TEXT).at(Align::Left, VAlign::Baseline));
     K.text(fmt("%s \xC2\xB7 %s", pc.name, pc.roleName), x0 + total, hpY - 10 * u,
            K.label(12, hud::roleColor(int(pc.role))).at(Align::Right, VAlign::Baseline));
+    if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 48 * u, total * 0.4f);
     // health with damage trail, shield and numbers
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 18 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
@@ -389,7 +391,8 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
     {
         const float tw = 262 * u, tx = float(w) - tw - 24 * u;
         const float ty = minimapLayout(hudScale(), w).bottom + 50 * u;
-        const float pad = 14 * u, th = 172 * u;
+        const bool raid = raidRunning(*sim_);
+        const float pad = 14 * u, th = (raid ? 196 : 172) * u;
         K.panel(tx, ty, tw, th, hud::GOLD);
         float y = ty + pad;
         const std::string badge = fmt("+%d", run.keyLevel - run.keyChange);
@@ -419,7 +422,9 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
         ob.radius = 1.5f, ob.frame = false;
         K.bar(tx + pad + 20 * u, y + 22 * u, tw - 2 * pad - 20 * u, 3 * u, trash, ob);
         y += 36 * u;
-        objective(run.bossDead, run.bossDead ? "Druckmeisterin besiegt" : run.sealed ? "Dampfschott verschlossen" : "Dampfschott offen \xC2\xB7 Kesselhalle", y);
+        if (raid) drawEncounterObjective(K, *sim_, tx + pad, y, tw - 2 * pad);
+        else objective(run.bossDead, run.bossDead ? "Druckmeisterin besiegt" : run.sealed ? "Dampfschott verschlossen" : "Dampfschott offen \xC2\xB7 Kesselhalle", y);
+        if (raid) minimap_->drawArena(K, *sim_, tx, ty + th + 12 * u, tw, 200 * u);
     }
 
     // ---- boss bar (top centre): name, epithet, phase notch at 50 %
@@ -427,6 +432,7 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
         for (const Actor& a : sim_->actors()) {
             if (a.id != run.bossId) continue;
             const float bw = std::min(620 * u, float(w) * 0.5f), y = 72 * u;
+            if (raidRunning(*sim_)) drawEncounterLabel(K, *sim_, cx, y - 52 * u);
             const size_t comma = a.name.find(", ");
             const std::string name = a.name.substr(0, comma), epithet = comma == std::string::npos ? std::string() : a.name.substr(comma + 2);
             K.text(name, cx, y - 26 * u, K.title(28, packColor(255, 204, 140)).at(Align::Center, VAlign::Baseline));
@@ -447,6 +453,8 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
         }
 
     // ---- banners and prompts
+    drawRaidBanner(K, *sim_, w, h);
+    drawRaidPrompts(K, *sim_, w, h);
     if (run.wipeTimer >= 0) {
         K.band(float(h) * 0.4f - 46 * u, 92 * u, float(w), 1);
         K.text("Gruppe besiegt", cx, float(h) * 0.4f, K.title(52, hud::HOSTILE).at(Align::Center, VAlign::Middle));
@@ -474,7 +482,9 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
 
     const float cw = 228 * u, ch = 46 * u, x = 24 * u;
     float y = float(h) * 0.30f;
-    for (int i = 0; i < PARTY_SIZE; ++i) {
+    const bool raid = raidRunning(*sim_);
+    if (raid) drawRaidFrames(K, *sim_, x, float(h) * 0.22f);
+    for (int i = 0; i < PARTY_SIZE && !raid; ++i) {
         const PartySlot& ps = party.slots[size_t(i)];
         if (ps.kind == PartySlot::Kind::Empty) continue;
         const Actor* a = sim_->find(ps.actorId);
