@@ -10,7 +10,7 @@ Usage (Pillow + NumPy only for the convert step; run Python isolated, downloads 
 
     uv run -q --with pillow --with numpy python -I tools/fetch_textures.py all \\
         --dl <download dir outside the repo> --texbake build-check/mm_texbake \\
-        --out build-check/assets/textures [--res 2k|4k] [--sets terrain,vegetation,city,character]
+        --out build-check/assets/textures [--res 2k|4k] [--sets terrain,vegetation,city,character,undercity]
 
     python3 -I tools/fetch_textures.py fetch|unpack|convert|bake ...   single steps (same options)
     python3 -I tools/fetch_textures.py --selftest                       manifest/sha validation checks
@@ -38,9 +38,10 @@ SETS = {
     "terrain": ["grass", "forest", "rock", "sand", "snow"],
     "vegetation": ["bark", "needles", "leaves", "birch"],
     "city": ["brick", "cobble", "plaster", "slate", "iron", "brass", "wood", "concrete"],
-    # game::CharacterLayer; scanned layers become modulations (mm_texbake --scans), the rest keep their recipe
-    "character": ["pores", "canvas", "twill", "leather", "brushed", "hammered", "plate", "rubber"],
+    "character": ["canvas", "twill", "leather", "brushed", "hammered", "plate", "rubber"],
+    "undercity": ["brick", "floor", "iron", "rust", "brass", "grate", "concrete"],
 }
+DEFAULT_SETS = "terrain,vegetation,city,character,undercity"
 MAPS = {  # role -> file name suffixes inside the zip, first match wins
     "color": ["_Color.jpg", "_Color.png"],
     "normal_gl": ["_NormalGL.jpg", "_NormalGL.png"],
@@ -48,6 +49,7 @@ MAPS = {  # role -> file name suffixes inside the zip, first match wins
     "rough": ["_Roughness.jpg", "_Roughness.png"],
     "ao": ["_AmbientOcclusion.jpg", "_AmbientOcclusion.png"],
     "height": ["_Displacement.jpg", "_Displacement.png"],
+    "opacity": ["_Opacity.jpg", "_Opacity.png"],
 }
 SIZES = {"2k": 2048, "4k": 4096}
 
@@ -72,6 +74,8 @@ def validate_manifest(m):
         if (a["set"], a["layer"]) in seen:
             raise ManifestError(f"manifest: Ebene {a['set']}/{a['layer']} doppelt")
         seen.add((a["set"], a["layer"]))
+        if a.get("holes", "dark") != "dark":
+            raise ManifestError(f"manifest: {a['id']}: 'holes' kennt nur \"dark\"")
         for res, f in a["files"].items():
             if res not in SIZES or not str(f.get("url", "")).startswith("https://"):
                 raise ManifestError(f"manifest: {a['id']} {res}: nur https-URLs fuer 2k/4k")
@@ -169,6 +173,20 @@ def find_map(folder, role):
     return None
 
 
+def holes_as_dark_drain(planes, solid):
+    import numpy as np
+
+    albedo, rough, normal, ao, height = planes
+    flat_normal = np.array([128, 128, 255], np.float32)
+    return [
+        (albedo * (0.04 + 0.96 * solid[..., None])).astype(np.uint8),
+        np.maximum(rough, ((1.0 - solid) * 255.0).astype(np.uint8)),
+        (normal * solid[..., None] + flat_normal * (1.0 - solid[..., None])).astype(np.uint8),
+        (ao * (0.15 + 0.85 * solid)).astype(np.uint8),
+        (height * solid).astype(np.uint8),
+    ]
+
+
 def cmd_convert(assets, dl, res):
     from PIL import Image  # only this step needs Pillow / NumPy
     import numpy as np
@@ -209,6 +227,9 @@ def cmd_convert(assets, dl, res):
             load(find_map(folder, "ao"), "L", 255),
             load(height, "L", 128),
         ]
+        opacity = find_map(folder, "opacity")
+        if a.get("holes") == "dark" and opacity:
+            planes = holes_as_dark_drain(planes, load(opacity, "L").astype(np.float32) / 255.0)
         out = os.path.join(dl, "mmsc", f"{a['set']}_{a['layer']}.mmsc")
         with open(out + ".part", "wb") as f:
             f.write(b"MMSC" + struct.pack("<IIIf", 1, size, 1 if dx else 0, float(a["tile_m"])))
@@ -259,6 +280,12 @@ def selftest():
     bad = json.loads(json.dumps(good))
     bad["assets"].append(dict(bad["assets"][0]))
     expect_fail("Manifest: doppelte Ebene wird abgelehnt", bad)
+    bad = json.loads(json.dumps(good))
+    bad["assets"][0]["holes"] = "transparent"
+    expect_fail("Manifest: unbekannte Lochbehandlung wird abgelehnt", bad)
+    bad = json.loads(json.dumps(good))
+    bad["assets"][0]["set"], bad["assets"][0]["layer"] = "character", "pores"
+    expect_fail("Manifest: Porenebene bleibt prozedural (kein Scan)", bad)
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "a.zip")
         with open(p, "wb") as f:
@@ -305,7 +332,7 @@ def main(argv):
         opts[k.lstrip("-")] = argv[i + 1]
         i += 2
     res = opts.get("res", "2k")
-    sets = set(opts.get("sets", "terrain,vegetation,city").split(","))
+    sets = set(opts.get("sets", DEFAULT_SETS).split(","))
     dl = opts.get("dl")
     if res not in SIZES or not dl or not sets <= set(SETS):
         print(__doc__)

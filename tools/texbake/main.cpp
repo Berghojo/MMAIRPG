@@ -17,11 +17,12 @@
 // compresses raw tangent-space normal layers (same container, rgb = normal * 0.5 + 0.5) into a BC5 (xy)
 // array; every mip averages and renormalises the normals of the level above.
 //
-//   mm_texbake --scans <dir> --out <dir> [--size 2048] [--set terrain|vegetation|character|city]
+//   mm_texbake --scans <dir> --out <dir> [--size 2048] [--set terrain|vegetation|character|city|undercity]
 //
 // bakes photo-scanned layers (<dir>/<set>_<layer>.mmsc from tools/fetch_textures.py) into
 // <out>/scan_<set>_{albedo,normal,aux}.dds: scanned layers replace the recipe of the same name, layers without a
-// scan keep their recipe (the city set has no recipes and needs every layer). Larger scans are box-filtered down
+// scan keep their recipe (the undercity set has no recipes and needs every layer; character scans become
+// modulation layers, see game::CHARACTER_SCAN). Larger scans are box-filtered down
 // to --size. <out>/scan_<set>_tiles.txt lists the real-world tile size per layer in metres (0 = recipe default).
 #include <chrono>
 #include <cstdio>
@@ -43,7 +44,7 @@ void usage() {
     std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview] [--set <name>]\n"
               "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>\n"
               "mm_texbake --rgba-normal <rohdatei> --dds <ausgabe.dds>   (Normalen -> BC5)\n"
-              "mm_texbake --scans <verzeichnis> --out <verzeichnis> [--size <px>] [--set terrain|vegetation|character|city]   (Fotoscans)");
+              "mm_texbake --scans <verzeichnis> --out <verzeichnis> [--size <px>] [--set terrain|vegetation|character|city|undercity]   (Fotoscans)");
 }
 
 int convertRgba(const std::string& in, const std::string& out, bool normals) {
@@ -94,8 +95,6 @@ void writePreview(const std::string& dir, const char* name, const mm::MaterialFi
 
 /** How far scans are pulled to the recipes' mean colour (0 = raw photo colours, 1 = recipe palette). */
 constexpr float SCAN_PALETTE_MATCH = 0.85f;
-/** Modulation scans (character relief): how much of the scan's roughness variation becomes the offset. */
-constexpr float SCAN_ROUGHNESS_GAIN = 0.6f;
 
 /** Layer source of a bake: a recipe, or a scan file that replaces it. */
 struct LayerSource {
@@ -105,6 +104,13 @@ struct LayerSource {
 
 bool bakeFields(mm::JobSystem& jobs, const std::string& out, const std::string& prefix, const std::vector<mm::MaterialField>& fields, int size,
                 size_t layerCount);
+
+template <size_t N>
+std::vector<LayerSource> scanOnlyLayers(const char* const (&names)[N]) {
+    std::vector<LayerSource> layers;
+    for (const char* name : names) layers.push_back({nullptr, name, name});
+    return layers;
+}
 
 bool bakeSet(mm::JobSystem& jobs, const std::string& out, const char* prefix, const std::vector<mm::MaterialSpec>& specs, int size,
              bool preview) {
@@ -137,8 +143,8 @@ int bakeScans(mm::JobSystem& jobs, const std::string& scans, const std::string& 
             }
             mm::MaterialField f = mm::scan::toField(layer);
             while (f.size > size) f = mm::downsampleField(jobs, f);
-            if (l.spec && l.spec->modulation) {  // character relief: multiplier/offset like the recipe it replaces
-                mm::scan::toModulation(f, mm::synthesizeField(jobs, 128, *l.spec), SCAN_ROUGHNESS_GAIN);
+            if (l.spec && l.spec->modulation) {
+                mm::scan::toModulation(f, mm::synthesizeField(jobs, 128, *l.spec), game::CHARACTER_SCAN.bake);
                 std::printf("  %s/%s: als Modulation (Multiplikator + Rauheitsversatz)\n", set.c_str(), l.name.c_str());
             } else if (l.spec) {  // keep the world's palette: pull the scan's mean colour towards the recipe it replaces
                 const std::array<float, 3> g = mm::scan::matchAlbedoMean(f, mm::synthesizeField(jobs, 128, *l.spec), SCAN_PALETTE_MATCH);
@@ -240,6 +246,7 @@ int main(int argc, char** argv) {
                 l.push_back({&specs[i], specs[i].name, city ? game::CITY_SCAN_NAMES[i] : specs[i].name});
             scanSets.emplace_back(name, std::move(l));
         }
+        scanSets.emplace_back("undercity", scanOnlyLayers(game::UNDERCITY_SCAN_NAMES));
         int baked = 0;
         for (const auto& [name, layers] : scanSets) {
             if (!only.empty() && only != name) continue;

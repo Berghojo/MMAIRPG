@@ -3,6 +3,7 @@
 #include <map>
 #include <cstdio>
 #include <fstream>
+#include <sstream>
 
 #include "engine/anim/skeleton.hpp"
 #include "engine/core/jobs.hpp"
@@ -680,35 +681,111 @@ TEST("Fotoscan: DirectX-Normalen -> OpenGL kippt nur Gruen, Feld zeigt +Y nach o
     CHECK_NEAR(hmax, 1.0, 1e-5);
 }
 
-TEST("Fotoscan: Farbabgleich zieht den Mittelwert zum Rezept, Kontrast bleibt") {
-    mm::MaterialField scan, ref;
-    scan.size = ref.size = 2;
-    scan.albedo = {0.2f, 0.4f, 0.1f, 0.6f, 0.8f, 0.3f, 0.2f, 0.4f, 0.1f, 0.6f, 0.8f, 0.3f};  // mean 0.4 0.6 0.2
-    ref.albedo = {0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f};   // mean 0.1 0.3 0.1
-    mm::MaterialField full = scan;
-    const std::array<float, 3> g = mm::scan::matchAlbedoMean(full, ref, 1.0f);
-    CHECK_NEAR(g[0], 0.25f, 1e-4f);
-    CHECK_NEAR(g[1], 0.5f, 1e-4f);
-    CHECK_NEAR(full.albedo[0] + full.albedo[3], 0.2f, 1e-4f);    // mean red 0.1
-    CHECK_NEAR(full.albedo[3] / full.albedo[0], 3.0f, 1e-3f);    // relative contrast unchanged
-    mm::MaterialField none = scan;
-    mm::scan::matchAlbedoMean(none, ref, 0.0f);
-    CHECK(none.albedo == scan.albedo);
+namespace {
+mm::MaterialField brownLeatherScan() {
+    mm::MaterialField scan;
+    scan.size = 2;
+    scan.albedo = {0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f, 0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f};
+    scan.alpha = {0.3f, 0.7f, 0.3f, 0.7f};
+    return scan;
 }
 
-TEST("Fotoscan: als Modulation behaelt nur die relative Struktur") {
-    mm::MaterialField scan, ref;
-    scan.size = ref.size = 2;
-    scan.albedo = {0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f, 0.2f, 0.1f, 0.05f, 0.6f, 0.3f, 0.15f};  // brown leather
-    scan.alpha = {0.3f, 0.7f, 0.3f, 0.7f};                                                       // mean 0.5
-    ref.albedo = std::vector<float>(12, 0.5f);  // recipe: neutral multiplier x0.5
-    mm::scan::toModulation(scan, ref, 0.5f);
+mm::MaterialField flatRecipe(float multiplierHalf) {
+    mm::MaterialField recipe;
+    recipe.size = 2;
+    recipe.albedo = std::vector<float>(12, multiplierHalf);
+    recipe.alpha = std::vector<float>(4, 0.5f);
+    return recipe;
+}
+}  // namespace
+
+TEST("Fotoscan: Modulation behaelt nur die relative Struktur, Mittel wie das Rezept") {
+    mm::MaterialField scan = brownLeatherScan();
+    mm::scan::toModulation(scan, flatRecipe(0.5f), {1.0f, 0.0f, 0.5f});
     CHECK(scan.modulation);
-    CHECK_NEAR(scan.albedo[0] + scan.albedo[3], 1.0f, 1e-4f);  // mean multiplier 0.5 in every channel
-    CHECK_NEAR(scan.albedo[2] + scan.albedo[5], 1.0f, 1e-4f);  // the brown is gone, the slot colours it
-    CHECK_NEAR(scan.albedo[3] / scan.albedo[0], 3.0f, 1e-3f);  // contrast kept
-    CHECK_NEAR(scan.alpha[0], 0.4f, 1e-5f);                    // roughness offset around 0.5, scaled
+    CHECK_NEAR(scan.albedo[0] + scan.albedo[3], 1.0f, 1e-4f);
+    CHECK_NEAR(scan.albedo[2] + scan.albedo[5], 1.0f, 1e-4f);
+    CHECK_NEAR(scan.albedo[0], scan.albedo[2], 1e-5f);
+    CHECK_NEAR(scan.albedo[3] / scan.albedo[0], 3.0f, 1e-3f);
+    CHECK_NEAR(scan.alpha[0], 0.4f, 1e-5f);
     CHECK_NEAR(scan.alpha[1], 0.6f, 1e-5f);
+}
+
+TEST("Fotoscan: Modulation folgt dem Rezeptmittel und skaliert den Kontrast") {
+    mm::MaterialField full = brownLeatherScan();
+    mm::scan::toModulation(full, flatRecipe(0.4f), {1.0f, 0.0f, 1.0f});
+    CHECK_NEAR((full.albedo[1] + full.albedo[4]) * 0.5f, 0.4f, 1e-4f);
+    CHECK_NEAR(full.alpha[0], 0.3f, 1e-5f);
+    mm::MaterialField soft = brownLeatherScan();
+    mm::scan::toModulation(soft, flatRecipe(0.4f), {0.3f, 0.0f, 0.6f});
+    CHECK_NEAR(soft.albedo[4] - soft.albedo[1], 0.3f * (full.albedo[4] - full.albedo[1]), 1e-4f);
+    CHECK_NEAR((soft.albedo[1] + soft.albedo[4]) * 0.5f, 0.4f, 1e-4f);
+    CHECK_NEAR(soft.alpha[1], 0.62f, 1e-5f);
+}
+
+TEST("Fotoscan: Modulation mit Farbanteil behaelt den Farbton der Abweichung") {
+    mm::MaterialField scan;
+    scan.size = 2;
+    scan.albedo = {0.4f, 0.2f, 0.2f, 0.2f, 0.4f, 0.2f, 0.4f, 0.2f, 0.2f, 0.2f, 0.4f, 0.2f};
+    scan.alpha = std::vector<float>(4, 0.5f);
+    mm::MaterialField grey = scan;
+    mm::scan::toModulation(grey, flatRecipe(0.5f), {1.0f, 0.0f, 1.0f});
+    mm::scan::toModulation(scan, flatRecipe(0.5f), {1.0f, 1.0f, 1.0f});
+    CHECK(scan.albedo[0] > scan.albedo[1]);
+    CHECK(scan.albedo[4] > scan.albedo[3]);
+    CHECK(grey.albedo[0] < grey.albedo[3]);
+    CHECK_NEAR(grey.albedo[0], grey.albedo[1], 1e-5f);
+    CHECK_NEAR(grey.alpha[2], 0.5f, 1e-6f);
+}
+
+TEST("Fotoscan: Kachelgroessen aus scan_<satz>_tiles.txt, Unsinn wird 0 oder begrenzt") {
+    std::istringstream tiles("2.5\n0\n-3\n250\n0.35\n");
+    const std::array<float, mm::scan::MAX_TILE_LAYERS> t = mm::scan::readTileSizes(tiles);
+    CHECK_NEAR(t[0], 2.5f, 1e-6f);
+    CHECK_EQ(t[1], 0.0f);
+    CHECK_EQ(t[2], 0.0f);
+    CHECK_NEAR(t[3], 100.0f, 1e-6f);
+    CHECK_NEAR(t[4], 0.35f, 1e-6f);
+    CHECK_EQ(t[5], 0.0f);
+    std::istringstream broken("1.5\nkaputt\n3\n");
+    const std::array<float, mm::scan::MAX_TILE_LAYERS> b = mm::scan::readTileSizes(broken);
+    CHECK_NEAR(b[0], 1.5f, 1e-6f);
+    CHECK_EQ(b[1], 0.0f);
+    CHECK_EQ(b[2], 0.0f);
+    std::istringstream empty("");
+    CHECK_EQ(mm::scan::readTileSizes(empty)[0], 0.0f);
+}
+
+TEST("Fotoscan: synthetische MMSC-Datei wird zur Modulationsebene mit echter Kachel") {
+    scan::ScanLayer l;
+    l.size = 4;
+    l.tileMetres = 0.35f;
+    for (int i = 0; i < 16; ++i) {
+        const uint8_t v = (i % 2) ? 200 : 100;
+        l.albedo.insert(l.albedo.end(), {v, uint8_t(v / 2), uint8_t(v / 4)});
+        l.rough.push_back((i % 2) ? 180 : 80);
+    }
+    l.normal.assign(16 * 3, 128);
+    for (size_t i = 2; i < l.normal.size(); i += 3) l.normal[i] = 255;
+    l.ao.assign(16, 255);
+    l.height.assign(16, 128);
+    const std::string path = "mm_test_scan_modulation.mmsc";
+    CHECK(scan::writeScanLayer(path, l));
+    scan::ScanLayer r;
+    std::string err;
+    CHECK(scan::readScanLayer(path, r, err));
+    std::remove(path.c_str());
+    CHECK_NEAR(r.tileMetres, 0.35f, 1e-6f);
+    mm::MaterialField f = scan::toField(r);
+    scan::toModulation(f, flatRecipe(0.5f), {0.3f, 0.0f, 0.6f});
+    float mean = 0;
+    for (float v : f.albedo) mean += v;
+    CHECK_NEAR(mean / float(f.albedo.size()), 0.5f, 1e-3f);
+    CHECK(f.albedo[3] > f.albedo[0]);
+    CHECK(f.albedo[3] < 0.5f * 1.6f);
+    CHECK_NEAR(f.albedo[0], f.albedo[2], 1e-4f);
+    CHECK(f.alpha[1] > 0.5f && f.alpha[0] < 0.5f);
+    CHECK_NEAR(f.normal[2], 1.0f, 1e-2f);
 }
 
 TEST("Fotoscan: MMSC schreiben/lesen, kaputte Dateien abgelehnt") {

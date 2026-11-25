@@ -187,7 +187,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     {
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
         if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
+        rememberScannedCharacterTiles(tex.characters);
         renderer_->setCharacterMaterials(std::move(tex.characters));
+        renderer_->setUndercityMaterials(std::move(tex.undercity));
     }
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     applyRenderSettings(preset);
@@ -314,17 +316,19 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
                probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, CITY, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, CITY, UNDERCITY, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
-    const int priority[SETS] = {3, 2, 3, 4, 4, 2};
+    const int priority[SETS] = {3, 2, 3, 4, 4, 2, 2};
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
     found[SKIN_DETAIL] = probeTextureArray(humanAssetDir() + "/skin.dds", false, sets[SKIN_DETAIL], errors[SKIN_DETAIL]);
     found[SKIN_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_normal.dds", true, sets[SKIN_NORMAL], errors[SKIN_NORMAL]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
+    found[UNDERCITY] = !opts_.assetDir.empty() &&
+                       probeMaterialArrays(opts_.assetDir, "scan_undercity", UNDERCITY_LAYERS, sets[UNDERCITY], errors[UNDERCITY]);
     if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
 
     std::vector<texbudget::SetInfo> infos;
@@ -360,8 +364,12 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         std::printf("Hinweis: kein Hautrelief (%s)\n", errors[SKIN_NORMAL].c_str()), out.skinNormalLayers = 0;
     if (!openSet(CITY, out.city))
         std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
+    if (!openSet(UNDERCITY, out.undercity)) {
+        std::printf("Hinweis: keine Unterstadt-Fotoscans - prozedurale Oberflaechen\n");
+        out.undercity = {};
+    }
 
-    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt"};
+    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Stadt", "Unterstadt"};
     for (int i = 0; i < SETS; ++i)
         if (found[size_t(i)])
             std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[i], sets[size_t(i)].name.c_str(),
@@ -1216,6 +1224,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         static_assert(DynamicInstance::PIECES == EQ_ARMOUR_SLOTS);
         d.pieceColours = s.piece;
         d.pieceMask = s.pieceMask;
+        applyScanRelief(d);
         return d;
     };
     for (int s = 0; s < SLOT_COUNT; ++s) {
@@ -1312,7 +1321,20 @@ void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo,
     d.seed = seed;
     d.surfaceLayer = relief;  // tileable character layer (CM_*), sampled triplanar in metres
     d.surfaceScale = 1.0f / reliefTile;
+    applyScanRelief(d);
     dynamic_.push_back(d);
+}
+
+void Game::rememberScannedCharacterTiles(const MaterialArrays& characters) {
+    for (size_t i = 0; i < scannedCharacterTile_.size(); ++i) scannedCharacterTile_[i] = characters.tileMetres[i];
+}
+
+void Game::applyScanRelief(DynamicInstance& d) const {
+    if (d.surfaceLayer < 0 || d.surfaceLayer >= CHARACTER_LAYERS) return;
+    const float tileMetres = scannedCharacterTile_[size_t(d.surfaceLayer)];
+    if (tileMetres <= 0.0f) return;
+    d.surfaceScale = 1.0f / tileMetres;
+    d.surfaceDepth *= CHARACTER_SCAN.reliefStrength;
 }
 
 // Game::addDungeon and Game::buildDungeonView live in game/dungeon_view.cpp (undercity stream).

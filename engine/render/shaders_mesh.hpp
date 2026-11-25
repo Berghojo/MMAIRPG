@@ -234,6 +234,12 @@ layout(binding = 11) uniform sampler2DArray u_skinNormal; // body relief per ski
 layout(binding = 12) uniform sampler2DArray u_cAlbedo;    // character relief (game::CharacterLayer): albedo multiplier x0.5, roughness offset + 0.5
 layout(binding = 13) uniform sampler2DArray u_cNormal;    // tangent xy
 layout(binding = 14) uniform sampler2DArray u_cAux;       // ao, height
+layout(binding = 19) uniform sampler2DArray u_uAlbedo;
+layout(binding = 20) uniform sampler2DArray u_uNormal;
+layout(binding = 21) uniform sampler2DArray u_uAux;
+uniform int u_uLayers;
+uniform float u_uTile[8];
+uniform int u_cScanMask;
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_local;
@@ -258,6 +264,8 @@ vec3 unpackTangent(vec2 t, float strength) {
   return vec3(t, sqrt(max(1.0 - dot(t, t), 0.0)));
 }
 
+bool isPhotoScan(float characterLayer) { return ((u_cScanMask >> int(characterLayer)) & 1) != 0; }
+
 /**
  * Character relief, triplanar in bind space (the pattern sticks to the animated surface): albedo
  * multiplier, roughness offset, ao and the perturbed world normal. Normals use whiteout blending per
@@ -274,7 +282,7 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   float ao = texture(u_cAux, vec3(uvX, layer)).x * w.x + texture(u_cAux, vec3(uvY, layer)).x * w.y + texture(u_cAux, vec3(uvZ, layer)).x * w.z;
   // Woven cloth (CM_CANVAS = 1, CM_TWILL = 2): once a thread covers only a few px the weave reads as stipple,
   // not texture, so relief and thread colour fade to a soft residue. LOD is measured at the 1024 px bake the thread sizes refer to.
-  if (layer == 1.0 || layer == 2.0) {
+  if ((layer == 1.0 || layer == 2.0) && !isPhotoScan(layer)) {
     vec2 uvMain = w.x > w.y ? (w.x > w.z ? uvX : uvZ) : (w.y > w.z ? uvY : uvZ);
     float lod = textureQueryLod(u_cNormal, uvMain).y + log2(1024.0 / float(textureSize(u_cNormal, 0).x));
     float thread = layer == 1.0 ? 5.0 : 4.4;  // log2 of texels per thread: 1024/32, 1024/48
@@ -312,6 +320,90 @@ float surfaceCurvature(vec3 Ng) {
   vec3 dpx = dFdx(v_world), dpy = dFdy(v_world);
   vec3 dnx = dFdx(Ng), dny = dFdy(Ng);
   return 0.5 * (dot(dnx, dpx) / max(dot(dpx, dpx), 1e-12) + dot(dny, dpy) / max(dot(dpy, dpy), 1e-12));
+}
+
+struct UndercityScan {
+  vec4 albedoRough;
+  vec3 normal;
+  float ao;
+  vec3 detail;
+  float roughOffset;
+};
+
+UndercityScan undercityScan(float layer, vec3 wp, vec3 nW) {
+  float tile = u_uTile[int(layer)] > 0.0 ? u_uTile[int(layer)] : 2.0;
+  vec3 p = wp / tile;
+  vec3 w = pow(abs(nW), vec3(4.0));
+  w /= w.x + w.y + w.z;
+  vec3 sg = vec3(nW.x < 0.0 ? -1.0 : 1.0, nW.y < 0.0 ? -1.0 : 1.0, nW.z < 0.0 ? -1.0 : 1.0);
+  vec3 cX = vec3(p.z * sg.x, p.y, layer), cY = vec3(p.x * sg.y, p.z, layer), cZ = vec3(-p.x * sg.z, p.y, layer);
+  UndercityScan u;
+  u.albedoRough = texture(u_uAlbedo, cX) * w.x + texture(u_uAlbedo, cY) * w.y + texture(u_uAlbedo, cZ) * w.z;
+  u.ao = texture(u_uAux, cX).x * w.x + texture(u_uAux, cY).x * w.y + texture(u_uAux, cZ).x * w.z;
+  vec3 tX = unpackTangent(texture(u_uNormal, cX).xy, 1.0);
+  vec3 tY = unpackTangent(texture(u_uNormal, cY).xy, 1.0);
+  vec3 tZ = unpackTangent(texture(u_uNormal, cZ).xy, 1.0);
+  tX.x *= sg.x;
+  tY.x *= sg.y;
+  tZ.x *= -sg.z;
+  tX = vec3(tX.xy + nW.zy, abs(tX.z) * nW.x);
+  tY = vec3(tY.xy + nW.xz, abs(tY.z) * nW.y);
+  tZ = vec3(tZ.xy + nW.xy, abs(tZ.z) * nW.z);
+  u.normal = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
+  vec4 layerMean = textureLod(u_uAlbedo, vec3(0.5, 0.5, layer), 16.0);
+  u.detail = u.albedoRough.rgb / max(layerMean.rgb, vec3(0.01));
+  u.roughOffset = u.albedoRough.a - layerMean.a;
+  return u;
+}
+
+vec3 paletteWithScanDetail(vec3 palette, UndercityScan u, float scanHueShare) {
+  float brightness = dot(u.detail, vec3(0.2126, 0.7152, 0.0722));
+  return palette * clamp(mix(vec3(brightness), u.detail, scanHueShare), 0.0, 2.5);
+}
+
+const float SCAN_BRICK = 0.0, SCAN_FLOOR = 1.0, SCAN_IRON = 2.0, SCAN_RUST = 3.0, SCAN_BRASS = 4.0, SCAN_GRATE = 5.0, SCAN_CONCRETE = 6.0;
+
+void shadeScannedMasonry(inout Surface s, inout vec3 N, vec3 wp, float grime) {
+  if (N.y > 0.7) {
+    UndercityScan u = undercityScan(SCAN_FLOOR, wp, N);
+    float puddle = smoothstep(0.55, 0.75, 0.5 + 0.5 * th_noised(wp.xz * 0.21).x);
+    s.albedo = u.albedoRough.rgb * vec3(0.62, 0.6, 0.56) * (0.7 + 0.3 * grime) * mix(1.0, 0.55, puddle);
+    s.rough = mix(u.albedoRough.a, 0.12, puddle);
+    s.ao *= u.ao;
+    N = normalize(mix(u.normal, N, puddle));
+  } else if (N.y < -0.6) {
+    UndercityScan u = undercityScan(SCAN_CONCRETE, wp, N);
+    s.albedo = u.albedoRough.rgb * 0.6;
+    s.rough = u.albedoRough.a;
+    s.ao *= u.ao;
+    N = u.normal;
+  } else {
+    UndercityScan u = undercityScan(SCAN_BRICK, wp, N);
+    s.albedo = paletteWithScanDetail(v_albedoRough.rgb, u, 0.35);
+    s.rough = clamp(0.88 + u.roughOffset, 0.3, 1.0);
+    s.ao *= u.ao;
+    N = u.normal;
+  }
+}
+
+float metalScanLayer(float batchSeed) {
+  if (batchSeed > 199.0) return SCAN_GRATE;
+  if (batchSeed < 2.5) return SCAN_IRON;
+  if (batchSeed > 3.5 && batchSeed < 5.5) return SCAN_BRASS;
+  return SCAN_RUST;
+}
+
+void shadeScannedMetal(inout Surface s, inout vec3 N, vec3 wp, float batchSeed) {
+  float layer = metalScanLayer(batchSeed);
+  UndercityScan u = undercityScan(layer, wp, N);
+  float scanHueShare = layer == SCAN_RUST ? 0.6 : layer == SCAN_BRASS ? 0.5 : 0.3;
+  s.albedo = paletteWithScanDetail(v_albedoRough.rgb, u, scanHueShare);
+  s.rough = clamp(v_albedoRough.a + u.roughOffset, 0.05, 1.0);
+  bool corrodes = layer == SCAN_IRON || layer == SCAN_RUST;
+  float corrosion = corrodes ? smoothstep(0.55, 0.85, u.albedoRough.a) : 0.0;
+  s.metal = mix(v_material.x, 0.1, corrosion);
+  s.ao *= u.ao;
+  N = u.normal;
 }
 // Worn edges and grimy cavities as in the concept art: metal rubbed bright on convex edges, oxidised and black in
 // the recesses; leather and cloth scuffed lighter on edges, dirt in the folds. Wear is broken up by noise.
@@ -476,7 +568,11 @@ void main() {
     float soot = smoothstep(2.0, 9.0, hgt) * (0.55 + 0.45 * grime);
     float wet = streak * (1.0 - smoothstep(0.5, 4.5, hgt)) * step(abs(N.y), 0.7);
     s.emissive = vec3(0.0);
-    if (type == 5) {        // brick walls and vaults, stone flags on the floor
+    if (u_uLayers > 0 && type == 5) {
+      shadeScannedMasonry(s, N, wp, grime);
+    } else if (u_uLayers > 0 && type == 6) {
+      shadeScannedMetal(s, N, wp, sv);
+    } else if (type == 5) {
       if (N.y > 0.7) {
         vec3 p = wp / 2.6;
         vec4 rock = texture(u_tAlbedo, vec3(p.xz, 2.0));
