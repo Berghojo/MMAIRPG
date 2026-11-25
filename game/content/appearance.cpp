@@ -31,6 +31,7 @@ constexpr SliderInfo SLIDERS[SL_COUNT] = {
     {"SCHNAUZE", G_SPECIES, R},       {"SCHWANZ", G_SPECIES, R},        {"SCHNURRHAARE", G_SPECIES, R}, {"PANZERUNG", G_SPECIES, A},
     {"SCHORNSTEINE", G_SPECIES, A},
     {"AUGENBRAUEN", G_EYES, H | R},   {"WIMPERN", G_EYES, H | R},       {"PORZELLANMASKE", G_SPECIES, A},
+    {"KIEFERLINIE", G_HEAD, H},       {"BRAUENVERLAUF", G_EYES, H},     {"OBERLIPPENHOEHE", G_FEATURES, H}, {"WANGENPARTIE", G_HEAD, H}, {"BRAUENWEICHE", G_EYES, H}, {"LIDSCHATTEN", G_EYES, H},
 };
 
 struct Swatch {
@@ -47,6 +48,7 @@ constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.35f, 0.22f, 0.12f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
 constexpr float HAIR_ROUGHNESS = 0.45f;
+constexpr float BROW_SOFTNESS_TOWARDS_HAIR = 1.4f;
 constexpr float HAIR_RELIEF_DEPTH = 0.8f;
 constexpr float HAIR_RELIEF_TILE = 2.0f;
 constexpr Swatch SW_HAIR[] = {{0.06f, 0.05f, 0.05f}, {0.16f, 0.1f, 0.07f}, {0.28f, 0.18f, 0.11f}, {0.38f, 0.22f, 0.12f}, {0.45f, 0.17f, 0.08f},
@@ -96,7 +98,7 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
 
 constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART"};
 constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT", "PFERDESCHWANZ", "UNDERCUT", "SEITENSCHEITEL", "LOCKEN"};
-constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART", "STOPPELN", "KURZBART"};
+constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART", "STOPPELN", "KURZBART", "GEPFLEGTER BART"};
 constexpr int STYLE_COUNT[] = {int(Hair::Count), int(FacialHair::Count)};
 const char* const* STYLE_NAMES[] = {HAIR_N, BEARD_N};
 static_assert(sizeof(STYLE_COUNT) / sizeof(int) == size_t(StyleCategory::Count));
@@ -362,6 +364,18 @@ bool Appearance::fromHex(const std::string& hex, Appearance& out) {
     return decode(bytes, out);
 }
 
+namespace {
+void dropAverageFaceCorrectives(const Appearance& shape, std::vector<uint8_t>& bytes) {
+    constexpr size_t SLIDER_LENGTH_BYTE = 2;
+    constexpr uint8_t AVERAGE = 128;
+    const auto correctives = shape.sliders.begin() + SL_FIRST_FACE_CORRECTIVE;
+    if (!std::all_of(correctives, shape.sliders.end(), [](uint8_t v) { return v == AVERAGE; })) return;
+    const auto firstDropped = bytes.begin() + SLIDER_LENGTH_BYTE + 1 + SL_FIRST_FACE_CORRECTIVE;
+    bytes.erase(firstDropped, firstDropped + (SL_COUNT - SL_FIRST_FACE_CORRECTIVE));
+    bytes[SLIDER_LENGTH_BYTE] = uint8_t(SL_FIRST_FACE_CORRECTIVE);
+}
+}  // namespace
+
 uint64_t Appearance::hash() const {
     // the shape only: piece colours are per instance (the mesh is shared), so they are left out and the hash stays the
     // one of the version 2 bytes (sculpt seeds and model cache keys do not move)
@@ -369,7 +383,8 @@ uint64_t Appearance::hash() const {
     for (auto& pc : shape.pieceColours) pc.fill(0);
     std::vector<uint8_t> bytes = shape.encode();
     bytes[0] = 2;
-    bytes.pop_back();  // the empty piece colour section
+    bytes.pop_back();
+    dropAverageFaceCorrectives(shape, bytes);
     uint64_t h = 1469598103934665603ull;
     for (uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
     return h;
@@ -379,7 +394,7 @@ Appearance randomAppearance(Species s, uint32_t seed) {
     Rng rng(seed * 2654435761u + uint32_t(s) * 97u + 13u);
     Appearance a;
     a.species = s;
-    for (int k = 0; k < SL_COUNT; ++k) {  // bell-shaped around the average, a few strong features
+    for (int k = 0; k < SL_FIRST_FACE_CORRECTIVE; ++k) {
         const float spread = rng.chance(0.15) ? 0.5f : 0.22f;
         a.set(Slider(k), 0.5f + float(rng.range(-spread, spread) + rng.range(-spread, spread)) * 0.5f);
     }
@@ -568,7 +583,8 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].muscleRelief = muscleDefinition(a);
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
-        m[SKIN].browColour = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;  // fair hair still has visible brows
+        const Vec3 visibleOnFairHair = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;
+        m[SKIN].browColour = visibleOnFairHair + (colour(C_HAIR) - visibleOnFairHair) * std::max(a.c(SL_BROW_SOFTNESS), 0.0f) * BROW_SOFTNESS_TOWARDS_HAIR;
     }
     m[CLOTH] = {colour(C_CLOTH), 0.86f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.8f, 0, 0, 1};

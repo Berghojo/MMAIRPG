@@ -13,6 +13,7 @@
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/content/humanface.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/content/sculpt.hpp"
@@ -4025,4 +4026,191 @@ TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkant
     CHECK(masculineEdge > 50);
     CHECK_EQ(feminineMissing, size_t(0));
     CHECK_EQ(masculineMissing, size_t(0));
+}
+
+namespace {
+struct FaceMeasures {
+    float eyeDistanceOverFace, eyeToMouthOverFaceLength, headHeight, headWidth, chinY;
+};
+
+FaceMeasures measureFace(const game::HumanBody& body) {
+    constexpr size_t CHIN_VERTEX = 1170, MOUTH_VERTEX = 521, NOSE_BASE_VERTEX = 373;
+    constexpr float MIDLINE = 0.0015f, HAIRLINE_TILT_DEGREES = 35.0f, FOREHEAD_FROM_EYES = 0.01f, FACE_DEPTH = 0.055f, FOREHEAD_DEPTH = 0.05f;
+    constexpr float CHEEK_ABOVE_EYES = 0.02f, BELOW_EYES_FOR_HEAD = 0.02f, HEAD_WIDTH_DEPTH = 0.06f;
+    std::vector<mm::Vec3> points;
+    for (const mm::MeshVertex& v : body.body.vertices) points.push_back({v.px, v.py, v.pz});
+    const mm::Vec3 eyes = (body.eyeCentre[0] + body.eyeCentre[1]) * 0.5f;
+    std::vector<mm::Vec3> foreheadLine;
+    for (const mm::Vec3& p : points)
+        if (std::abs(p.x) < MIDLINE && p.y > eyes.y + FOREHEAD_FROM_EYES && p.z > eyes.z - FOREHEAD_DEPTH) foreheadLine.push_back(p);
+    std::sort(foreheadLine.begin(), foreheadLine.end(), [](const mm::Vec3& a, const mm::Vec3& b) { return a.y < b.y; });
+    float hairlineY = foreheadLine.back().y;
+    for (size_t i = 0; i + 1 < foreheadLine.size(); ++i) {
+        const float rise = foreheadLine[i + 1].y - foreheadLine[i].y, setBack = foreheadLine[i].z - foreheadLine[i + 1].z;
+        if (rise > 1e-4f && std::atan2(setBack, rise) * 180.0f / mm::PI > HAIRLINE_TILT_DEGREES) {
+            hairlineY = foreheadLine[i].y;
+            break;
+        }
+    }
+    const float chinY = points[CHIN_VERTEX].y;
+    float faceHalfWidth = 0, headHalfWidth = 0, crownY = chinY;
+    for (const mm::Vec3& p : points) {
+        if (p.y > points[NOSE_BASE_VERTEX].y && p.y < eyes.y + CHEEK_ABOVE_EYES && p.z > eyes.z - FACE_DEPTH) faceHalfWidth = std::max(faceHalfWidth, std::abs(p.x));
+        if (p.y > eyes.y - BELOW_EYES_FOR_HEAD && p.z > eyes.z - HEAD_WIDTH_DEPTH) headHalfWidth = std::max(headHalfWidth, std::abs(p.x));
+        crownY = std::max(crownY, p.y);
+    }
+    return {mm::length(body.eyeCentre[0] - body.eyeCentre[1]) / (2 * faceHalfWidth), (eyes.y - points[MOUTH_VERTEX].y) / (hairlineY - chinY), crownY - chinY,
+            2 * headHalfWidth, chinY};
+}
+
+uint64_t legacyShapeHash(const game::Appearance& look) {
+    constexpr size_t SLIDER_LENGTH_BYTE = 2;
+    constexpr uint8_t SHAPE_RECORD_VERSION = 2;
+    std::vector<uint8_t> bytes = look.encode();
+    bytes[0] = SHAPE_RECORD_VERSION;
+    bytes.pop_back();
+    const auto firstCorrective = bytes.begin() + SLIDER_LENGTH_BYTE + 1 + game::SL_FIRST_FACE_CORRECTIVE;
+    bytes.erase(firstCorrective, firstCorrective + (game::SL_COUNT - game::SL_FIRST_FACE_CORRECTIVE));
+    bytes[SLIDER_LENGTH_BYTE] = uint8_t(game::SL_FIRST_FACE_CORRECTIVE);
+    uint64_t hash = 1469598103934665603ull;
+    for (uint8_t b : bytes) hash = (hash ^ b) * 1099511628211ull;
+    return hash;
+}
+}  // namespace
+
+TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroesse") {
+    if (!game::humanBodyAvailable()) return;
+    struct Band {
+        game::Archetype archetype;
+        float eyeLow, eyeHigh, mouthLow, mouthHigh, referenceHeight, referenceWidth;
+    };
+    constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
+    const Band bands[] = {{game::Archetype::Hero, 0.425f, 0.46f, 0.36f, 0.395f, 0.22094f, 0.13608f},
+                          {game::Archetype::Gunslinger, 0.445f, 0.475f, 0.345f, 0.375f, 0.22703f, 0.15061f}};
+    for (const Band& band : bands) {
+        game::Appearance look = game::archetypeAppearance(band.archetype);
+        look.equipment = {};
+        const FaceMeasures face = measureFace(game::buildHumanBody(look));
+        CHECK(face.eyeDistanceOverFace > band.eyeLow && face.eyeDistanceOverFace < band.eyeHigh);
+        CHECK(face.eyeToMouthOverFaceLength > band.mouthLow && face.eyeToMouthOverFaceLength < band.mouthHigh);
+        CHECK(std::abs(face.headHeight / band.referenceHeight - 1.0f) < HEAD_SIZE_TOLERANCE);
+        CHECK(std::abs(face.headWidth / band.referenceWidth - 1.0f) < HEAD_SIZE_TOLERANCE);
+    }
+}
+
+TEST("Gesicht: neutrale Korrekturen lassen Hash, Zufallsfiguren und Vertices unveraendert") {
+    constexpr uint8_t AVERAGE = 128;
+    const game::Appearance neutral = game::archetypeAppearance(game::Archetype::Surgeon);
+    CHECK_EQ(neutral.hash(), legacyShapeHash(neutral));
+    game::Appearance corrected = neutral;
+    corrected.set(game::SL_JAW_TAPER, 0.7f);
+    CHECK(corrected.hash() != neutral.hash());
+    for (uint32_t seed = 1; seed < 8; ++seed) {
+        const game::Appearance crowd = game::randomAppearance(game::Species::Human, seed);
+        for (int k = game::SL_FIRST_FACE_CORRECTIVE; k < game::SL_COUNT; ++k) CHECK_EQ(int(crowd.sliders[size_t(k)]), int(AVERAGE));
+        CHECK_EQ(crowd.hash(), legacyShapeHash(crowd));
+    }
+    std::vector<mm::Vec3> positions{{0.01f, 1.6f, 0.1f}, {-0.03f, 1.65f, 0.08f}};
+    const std::vector<mm::Vec3> before = positions;
+    mm::SkinInfluence onHead;
+    onHead.bone[0] = 1;
+    onHead.weight[0] = 255;
+    const game::FaceAnchors anchors{{0, 1.68f, 0.08f}, 0.03f, 1.61f};
+    game::refineFace(positions, {onHead, onHead}, 1, anchors, game::faceCorrectiveOf(neutral));
+    for (size_t i = 0; i < positions.size(); ++i) CHECK(mm::length(positions[i] - before[i]) == 0.0f);
+}
+
+TEST("Gesicht: Brauen- und Lidblende bleibt auf Schuetze und Schuetzin beschraenkt") {
+    if (!game::humanBodyAvailable()) return;
+    struct BlendCount {
+        size_t soft = 0, shadow = 0;
+    };
+    const auto blendOf = [](game::Archetype archetype) {
+        game::Appearance look = game::archetypeAppearance(archetype);
+        look.equipment = {};
+        const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+        BlendCount count;
+        for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::SKIN)].vertices) {
+            count.soft += v.b > 0;
+            count.shadow += v.a > 0;
+        }
+        return count;
+    };
+    const BlendCount neutral = blendOf(game::Archetype::Surgeon), hero = blendOf(game::Archetype::Hero), gunslinger = blendOf(game::Archetype::Gunslinger);
+    CHECK_EQ(neutral.soft, size_t(0));
+    CHECK_EQ(neutral.shadow, size_t(0));
+    CHECK(hero.soft > 0);
+    CHECK_EQ(hero.shadow, size_t(0));
+    CHECK(gunslinger.soft > 0);
+    CHECK(gunslinger.shadow > 0);
+}
+
+TEST("Gesicht: Wangenpartie verschlankt den Kiefer und laesst die Kopfgroesse") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr size_t CHIN_VERTEX = 1170, MOUTH_VERTEX = 521;
+    constexpr float JOWL_HEIGHT_ABOVE_CHIN = 0.45f, BAND = 0.004f, FACE_DEPTH = 0.045f, MIN_SLIMMING = 0.06f, SIZE_TOLERANCE = 0.002f;
+    const auto jowlWidth = [](const game::HumanBody& body) {
+        const mm::MeshVertex& chin = body.body.vertices[CHIN_VERTEX];
+        const float jowlY = chin.py + (body.body.vertices[MOUTH_VERTEX].py - chin.py) * JOWL_HEIGHT_ABOVE_CHIN;
+        float halfWidth = 0;
+        for (const mm::MeshVertex& v : body.body.vertices)
+            if (std::abs(v.py - jowlY) < BAND && v.pz > body.eyeCentre[0].z - FACE_DEPTH) halfWidth = std::max(halfWidth, std::abs(v.px));
+        return 2 * halfWidth;
+    };
+    game::Appearance slim = game::archetypeAppearance(game::Archetype::Gunslinger);
+    slim.equipment = {};
+    game::Appearance full = slim;
+    full.set(game::SL_JOWL_SLIM, 128.0f / 255.0f);
+    const game::HumanBody slimBody = game::buildHumanBody(slim), fullBody = game::buildHumanBody(full);
+    CHECK(jowlWidth(slimBody) < jowlWidth(fullBody) * (1.0f - MIN_SLIMMING));
+    const FaceMeasures slimFace = measureFace(slimBody), fullFace = measureFace(fullBody);
+    CHECK(std::abs(slimFace.headHeight / fullFace.headHeight - 1.0f) < SIZE_TOLERANCE);
+    CHECK(std::abs(slimFace.headWidth / fullFace.headWidth - 1.0f) < SIZE_TOLERANCE);
+}
+
+TEST("Bart: Schuetzenbart schliesst Oberlippe und Kinn mit kleiner Luecke unter der Lippe") {
+    if (!game::humanBodyAvailable()) return;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::HumanBody body = game::buildHumanBody(look);
+    const int head = game::humanoidRig().head;
+    const game::FacialHairGrowth growth(body, game::FacialHair::GroomedBeard, head);
+    const auto thicknessAt = [&](float x, float y, float z) {
+        return growth.thickness(body.bind[size_t(head)].transformPoint(body.headPoint({x, y, z})));
+    };
+    constexpr float FACE_FRONT_Z = 0.095f;
+    CHECK(thicknessAt(0.0f, 0.044f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.012f, 0.044f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.0f, 0.03f, FACE_FRONT_Z) < 0.0f);
+    CHECK(thicknessAt(0.012f, 0.006f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.0f, 0.0145f, FACE_FRONT_Z) < 0.0f);
+    CHECK(thicknessAt(0.0f, 0.0f, FACE_FRONT_Z) > 0.0f);
+}
+
+TEST("Bart: Schuetzenbart endet unter dem Kinn rund statt spitz") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float NEAR_MIDLINE = 0.006f, BESIDE_CHIN = 0.022f, COLUMN = 0.004f, MAX_TIP_DROP = 0.006f;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    float midline = 10.0f, beside = 10.0f;
+    for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::HAIR)].vertices) {
+        if (std::abs(v.px) < NEAR_MIDLINE) midline = std::min(midline, v.py);
+        if (std::abs(std::abs(v.px) - BESIDE_CHIN) < COLUMN) beside = std::min(beside, v.py);
+    }
+    CHECK(beside - midline < MAX_TIP_DROP);
+}
+
+TEST("Bart: gewachsener Bart laesst keine losen Stuecke auf Hals und Schultern") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float LOWEST_BEARD_BELOW_CHIN = 0.06f;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Surgeon, game::Archetype::Reaver}) {
+        game::Appearance look = game::archetypeAppearance(archetype);
+        look.equipment = {};
+        const float chinY = measureFace(game::buildHumanBody(look)).chinY;
+        const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+        float lowest = chinY;
+        for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::HAIR)].vertices) lowest = std::min(lowest, v.py);
+        CHECK(lowest > chinY - LOWEST_BEARD_BELOW_CHIN);
+    }
 }

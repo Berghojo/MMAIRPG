@@ -82,6 +82,7 @@ add_library(mm_game_logic STATIC
   game/content/hero_model.cpp
   game/content/humanbody.cpp
   game/content/humanbeard.cpp
+  game/content/humanface.cpp
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
   game/content/weapons.cpp
