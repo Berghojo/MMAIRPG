@@ -951,7 +951,6 @@ bool WorldSim::externalAttack(int id) {
 }
 // ---- /NPC
 
-
 WorldSim::~WorldSim() = default;
 
 void WorldSim::setCity(const CityPlan* c) {

@@ -202,7 +202,6 @@ void StreetWalker::buildRoute(const CityPlan& plan) {
         if (!corridor.free(points)) continue;
         route_ = std::move(points);
         length_ = polygonLength(route_);
-        spacing_ = length_ / float(route_.size());
         return;
     }
 }

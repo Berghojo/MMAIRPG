@@ -77,12 +77,11 @@ public:
 
 private:
     void buildRoute(const CityPlan& plan);
-    void setRoute(const std::vector<mm::Vec2>& polygon, float fillet);
     mm::Vec3 footPosition(int leg, double time, bool& planted, float& lift) const;
 
     const mm::Heightfield& ground_;
     std::vector<mm::Vec2> route_;
-    float length_ = 0, spacing_ = 1;
+    float length_ = 0;
     double time_ = 0;
     WalkerPose pose_;
     std::vector<WalkerFootstep> footsteps_;
