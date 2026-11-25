@@ -505,7 +505,7 @@ DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jo
             t.data.insert(t.data.end(), blocks.begin(), blocks.end());
             if (s == 1) break;
             const int h = s / 2;
-            std::vector<uint8_t> next(size_t(h) * size_t(h) * 4);
+            std::vector<uint8_t> halved(size_t(h) * size_t(h) * 4);
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < h; ++x)
                     for (int c = 0; c < 4; ++c) {
@@ -515,9 +515,9 @@ DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jo
                             sum += c < 3 ? toLinear[v] : float(v) / 255.0f;
                         }
                         sum *= 0.25f;
-                        next[(size_t(y) * size_t(h) + size_t(x)) * 4 + size_t(c)] = c < 3 ? toSrgb(sum) : uint8_t(std::lround(sum * 255.0f));
+                        halved[(size_t(y) * size_t(h) + size_t(x)) * 4 + size_t(c)] = c < 3 ? toSrgb(sum) : uint8_t(std::lround(sum * 255.0f));
                     }
-            level = std::move(next);
+            level = std::move(halved);
         }
     }
     return t;
@@ -553,7 +553,7 @@ DdsTexture bakeBC5NormalArray(const uint8_t* rgba, int size, int layers, JobSyst
             t.data.insert(t.data.end(), blocks.begin(), blocks.end());
             if (s == 1) break;
             const int h = s / 2;
-            std::vector<float> next(size_t(h) * size_t(h) * 3);
+            std::vector<float> halved(size_t(h) * size_t(h) * 3);
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < h; ++x) {
                     float v[3] = {0, 0, 0};
@@ -561,9 +561,43 @@ DdsTexture bakeBC5NormalArray(const uint8_t* rgba, int size, int layers, JobSyst
                         for (int c = 0; c < 3; ++c) v[c] += level[(size_t(2 * y + k / 2) * size_t(s) + size_t(2 * x + k % 2)) * 3 + size_t(c)];
                     float len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
                     if (len < 1e-6f) v[0] = v[1] = 0, v[2] = len = 1;
-                    for (int c = 0; c < 3; ++c) next[(size_t(y) * size_t(h) + size_t(x)) * 3 + size_t(c)] = v[c] / len;
+                    for (int c = 0; c < 3; ++c) halved[(size_t(y) * size_t(h) + size_t(x)) * 3 + size_t(c)] = v[c] / len;
                 }
-            level = std::move(next);
+            level = std::move(halved);
+        }
+    }
+    return t;
+}
+
+DdsTexture bakeBC5MaskArray(const uint8_t* rgba, int size, int layers, JobSystem* jobs) {
+    DdsTexture t;
+    t.format = DXGI_BC5_UNORM;
+    t.width = t.height = size;
+    t.layers = layers;
+    t.mips = 1;
+    for (int s = size; s > 1; s >>= 1) ++t.mips;
+    const size_t texels = size_t(size) * size_t(size);
+    for (int l = 0; l < layers; ++l) {
+        std::vector<float> level(texels * 2);
+        for (size_t i = 0; i < texels; ++i)
+            for (size_t c = 0; c < 2; ++c) level[i * 2 + c] = float(rgba[(size_t(l) * texels + i) * 4 + c]);
+        for (int m = 0, s = size; m < t.mips; ++m, s = std::max(1, s / 2)) {
+            const size_t count = size_t(s) * size_t(s);
+            std::vector<uint8_t> rg(count * 2);
+            for (size_t i = 0; i < count * 2; ++i) rg[i] = uint8_t(std::lround(std::clamp(level[i], 0.0f, 255.0f)));
+            const std::vector<uint8_t> blocks = compressBC5(rg.data(), s, s, jobs);
+            t.data.insert(t.data.end(), blocks.begin(), blocks.end());
+            if (s == 1) break;
+            const int half = s / 2;
+            std::vector<float> halved(size_t(half) * size_t(half) * 2);
+            for (int y = 0; y < half; ++y)
+                for (int x = 0; x < half; ++x)
+                    for (size_t c = 0; c < 2; ++c) {
+                        float sum = 0;
+                        for (int k = 0; k < 4; ++k) sum += level[(size_t(2 * y + k / 2) * size_t(s) + size_t(2 * x + k % 2)) * 2 + c];
+                        halved[(size_t(y) * size_t(half) + size_t(x)) * 2 + c] = sum * 0.25f;
+                    }
+            level = std::move(halved);
         }
     }
     return t;

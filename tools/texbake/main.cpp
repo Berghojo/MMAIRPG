@@ -43,10 +43,19 @@ void usage() {
     std::puts("mm_texbake --out <verzeichnis> [--size <2er-Potenz, Standard 1024>] [--seed <zahl>] [--preview] [--set <name>]\n"
               "mm_texbake --rgba <rohdatei> --dds <ausgabe.dds>\n"
               "mm_texbake --rgba-normal <rohdatei> --dds <ausgabe.dds>   (Normalen -> BC5)\n"
+              "mm_texbake --rgba-masks <rohdatei> --dds <ausgabe.dds>   (zwei Masken r, g -> BC5)\n"
               "mm_texbake --scans <verzeichnis> --out <verzeichnis> [--size <px>] [--set terrain|vegetation|character|city]   (Fotoscans)");
 }
 
-int convertRgba(const std::string& in, const std::string& out, bool normals) {
+enum class RawLayers { Colour, Normals, Masks };
+
+mm::tex::DdsTexture bakeRawLayers(RawLayers kind, const uint8_t* px, int size, int layers, mm::JobSystem& jobs) {
+    if (kind == RawLayers::Normals) return mm::tex::bakeBC5NormalArray(px, size, layers, &jobs);
+    if (kind == RawLayers::Masks) return mm::tex::bakeBC5MaskArray(px, size, layers, &jobs);
+    return mm::tex::bakeBC7Array(px, size, layers, &jobs);
+}
+
+int convertRgba(const std::string& in, const std::string& out, RawLayers kind) {
     std::ifstream f(in, std::ios::binary);
     char magic[4] = {};
     uint32_t hdr[3] = {};
@@ -65,8 +74,7 @@ int convertRgba(const std::string& in, const std::string& out, bool normals) {
         return 1;
     }
     mm::JobSystem jobs;
-    const mm::tex::DdsTexture t = normals ? mm::tex::bakeBC5NormalArray(px.data(), int(size), int(hdr[2]), &jobs)
-                                           : mm::tex::bakeBC7Array(px.data(), int(size), int(hdr[2]), &jobs);
+    const mm::tex::DdsTexture t = bakeRawLayers(kind, px.data(), int(size), int(hdr[2]), jobs);
     if (!mm::tex::writeDds(out + ".tmp", t)) {
         std::fprintf(stderr, "Fehler: konnte %s nicht schreiben\n", out.c_str());
         return 1;
@@ -183,7 +191,8 @@ int main(int argc, char** argv) {
     std::string out, rgbaIn, ddsOut, only, scans;
     int size = 1024;
     uint32_t seed = 1337;
-    bool preview = false, normals = false;
+    bool preview = false;
+    RawLayers rawKind = RawLayers::Colour;
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -199,7 +208,8 @@ int main(int argc, char** argv) {
         else if (k == "--preview") preview = true;
         else if (k == "--set") only = val();
         else if (k == "--rgba") rgbaIn = val();
-        else if (k == "--rgba-normal") rgbaIn = val(), normals = true;
+        else if (k == "--rgba-normal") rgbaIn = val(), rawKind = RawLayers::Normals;
+        else if (k == "--rgba-masks") rgbaIn = val(), rawKind = RawLayers::Masks;
         else if (k == "--dds") ddsOut = val();
         else if (k == "--scans") scans = val();
         else {
@@ -212,7 +222,7 @@ int main(int argc, char** argv) {
             usage();
             return 2;
         }
-        return convertRgba(rgbaIn, ddsOut, normals);
+        return convertRgba(rgbaIn, ddsOut, rawKind);
     }
     if (out.empty() || size < 16 || size > 8192 || (size & (size - 1)) != 0) {
         usage();

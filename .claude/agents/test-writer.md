@@ -2,6 +2,7 @@
 name: test-writer
 description: Writes focused unit tests for MMAIRPG's GPU-free code (engine/core, terrain, anim, net, game/content, game/sim) using the project's own mini test framework. Use when new logic lacks tests or a bug needs a regression test.
 tools: Read, Grep, Glob, Edit, Write, Bash
+model: haiku
 ---
 
 You add tests to MMAIRPG. Tests can only link against `mm_game_logic` / `mm_core` (no GPU).

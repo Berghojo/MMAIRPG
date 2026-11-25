@@ -69,6 +69,7 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
         w.put(int32_t(p.bone));
         w.put(int32_t(p.slot));
         w.put(p.local);
+        w.put(int32_t(p.stowBone)), w.put(p.stowLocal), w.put(uint8_t(p.reach));
         w.put(p.motion), w.put(p.hand), w.put(p.pivot), w.put(p.axis), w.put(p.amount);
         for (const mm::MeshData& l : p.lods) putMesh(w, l);
     }
@@ -114,6 +115,11 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
         p.bone = r.get<int32_t>();
         p.slot = r.get<int32_t>();
         p.local = r.get<mm::Mat4>();
+        p.stowBone = r.get<int32_t>();
+        p.stowLocal = r.get<mm::Mat4>();
+        const uint8_t reach = r.get<uint8_t>();
+        if (!r.good() || !finite(p.stowLocal) || reach > uint8_t(StowReach::LowBack)) return false;
+        p.reach = StowReach(reach);
         p.motion = r.get<uint8_t>(), p.hand = r.get<uint8_t>();
         p.pivot = r.get<mm::Vec3>(), p.axis = r.get<mm::Vec3>(), p.amount = r.get<float>();
         if (!r.good() || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || p.motion > 3 || p.hand > 2 || !std::isfinite(p.amount) ||
@@ -145,7 +151,7 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
     for (const mm::Mat4& x : m.inverseBind)
         if (!finite(x)) return false;
     for (const RigidPart& p : m.rigid)
-        if (p.bone < 0 || p.bone >= int(bones)) return false;
+        if (p.bone < 0 || p.bone >= int(bones) || p.stowBone < -1 || p.stowBone >= int(bones)) return false;
     for (int l = 0; l < m.lodCount; ++l)
         for (const mm::MeshData& s : m.lods[size_t(l)].slots)
             for (const mm::SkinInfluence& k : s.skin)
@@ -176,7 +182,9 @@ uint64_t characterBuildStamp(const std::string& executable) {
     if (!ec) h = (h ^ size) * 1099511628211ull;
     const auto t = fs::last_write_time(executable, ec);
     if (!ec) h = (h ^ uint64_t(t.time_since_epoch().count())) * 1099511628211ull;
-    return (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
+    h = (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
+    h = (h ^ fileHash(humanAssetDir() + "/underwear.mhu")) * 1099511628211ull;
+    return (h ^ fileHash(humanAssetDir() + "/concept_fit.mhc")) * 1099511628211ull;
 }
 
 std::string defaultModelCacheDir() {

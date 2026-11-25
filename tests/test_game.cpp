@@ -1,7 +1,13 @@
+#include <array>
+#include <cmath>
+#include <map>
 #include <memory>
 #include <set>
 #include "engine/core/jobs.hpp"
+#include "engine/anim/skeleton.hpp"
 #include "engine/net/interpolation.hpp"
+#include "engine/render/surface_frame.hpp"
+#include "engine/render/texcodec.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/items.hpp"
@@ -1056,6 +1062,23 @@ TEST("Figurenmaterialien: Modulation um neutral, jede Spezies bekommt passendes 
     }
 }
 
+TEST("Muskelrelief: muskuloese schlanke Menschen voll, beleibte und schmaechtige ohne") {
+    const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
+    CHECK(game::slotMaterials(hero)[game::SKIN].muscleRelief > 0.9f);
+    game::Appearance stout = hero;
+    stout.set(game::SL_WEIGHT, 0.9f);
+    CHECK(game::slotMaterials(stout)[game::SKIN].muscleRelief == 0.0f);
+    game::Appearance slight = hero;
+    slight.set(game::SL_MUSCLE, 0.2f);
+    CHECK(game::slotMaterials(slight)[game::SKIN].muscleRelief == 0.0f);
+    CHECK(game::slotMaterials(game::presetAppearance(game::Species::Automaton, 0))[game::SKIN].muscleRelief == 0.0f);
+    const game::Appearance gunslinger = game::archetypeAppearance(game::Archetype::Gunslinger);
+    CHECK(game::slotMaterials(gunslinger)[game::SKIN].muscleRelief > 0.85f);
+    game::Appearance slightWoman = gunslinger;
+    slightWoman.set(game::SL_MUSCLE, 0.2f);
+    CHECK(game::slotMaterials(slightWoman)[game::SKIN].muscleRelief == 0.0f);
+}
+
 TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {
     for (const mm::MaterialSpec& sp : game::characterMaterialSpecs(7)) {
         const mm::TexNoise n{sp.seed};
@@ -2077,7 +2100,7 @@ TEST("Animation: Federn deterministisch, Landung staucht, Vorlage beim Anlaufen"
 // ------------------------------------------------------------------ equipment (items, slots, layering)
 
 namespace {
-/** Lowest field value of the layers of equipment slot `slot` (LAYER_UNDERWEAR included) at `p`; 1 if none is near. */
+/** Lowest field value of the layers of equipment slot `slot` at `p`; 1 if none is near. */
 float slotField(const game::sculpt::Sculptor& S, int slot, Vec3 p) {
     float f = 1.0f;
     for (const game::sculpt::Layer& L : S.layers) {
@@ -2120,7 +2143,7 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
         game::sculpt::Sculptor S(look);
         game::sculpt::sculptCharacter(S);
         if (!S.mh) continue;  // the MakeHuman skin gives the sample points; SDF bodies are covered by their wraps
-        Ratio topHose, shoeHose, shTop, hoseUnder, topUnder, onSkin;
+        Ratio topHose, shoeHose, shTop, onSkin;
         const bool greaves = look.item(game::EQ_TROUSERS) == game::IT_GREAVES;  // plates strap over the boots
         const auto& vs = S.mh->body.vertices;
         for (size_t i = 0; i < vs.size(); i += 3) {
@@ -2128,19 +2151,14 @@ TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern
             topHose.add(layerViolation(S, p, n, game::EQ_TROUSERS, game::EQ_TOP, 0.0015f));
             if (!greaves) shoeHose.add(layerViolation(S, p, n, game::EQ_TROUSERS, game::EQ_SHOES, 0.0015f));
             shTop.add(layerViolation(S, p, n, game::EQ_TOP, game::EQ_SHOULDERS, 0.0015f));
-            hoseUnder.add(layerViolation(S, p, n, game::sculpt::LAYER_UNDERWEAR, game::EQ_TROUSERS, 0.0015f, 0.0012f));
-            topUnder.add(layerViolation(S, p, n, game::sculpt::LAYER_UNDERWEAR, game::EQ_TOP, 0.0015f, 0.0012f));
-            for (int s = 0; s <= game::EQ_COUNT; ++s) onSkin.add(std::abs(slotField(S, s, p)) < 0.0012f);
+            for (int s = 0; s < game::EQ_COUNT; ++s) onSkin.add(std::abs(slotField(S, s, p)) < 0.0012f);
         }
         // a few percent are crotch gaps and the rims of hanging pieces (apron panel, mantle hem)
         CHECK(topHose.frac() < 0.07f);
         CHECK(shoeHose.frac() < 0.02f);
         CHECK(shTop.frac() < 0.12f);  // a mantle over a bodice ends right at the bust: its hem samples count
-        CHECK(hoseUnder.frac() < 0.02f);
-        CHECK(topUnder.frac() < 0.05f);
         // garment surfaces on the skin itself (z-fighting with it) only where a hem or cut crosses it
         CHECK(onSkin.frac() < 0.005f);
-        if (look.item(game::EQ_TROUSERS) != 0 && look.item(game::EQ_TOP) != game::IT_ROBE) CHECK(hoseUnder.all > 20);  // the briefs really are under the trousers
     }
 }
 
@@ -2405,7 +2423,7 @@ TEST("Ausruestung: Werte - Ruestung, Gegenstaende und Prothesen stapeln sich in 
     CHECK(game::augmentStats(full).capacity > game::augmentStats(naked).capacity);
 }
 
-TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall und Archetypen angezogen") {
+TEST("Ausruestung: Grundfigur nackt ohne Kleidungslagen, Voreinstellungen, Zufall und Archetypen angezogen") {
     for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton})
         for (bool fem : {false, true}) {
             const game::Appearance n = game::nakedAppearance(sp, fem);
@@ -2413,14 +2431,9 @@ TEST("Ausruestung: Grundfigur nackt mit Unterwaesche, Voreinstellungen, Zufall u
             for (int p = 0; p < game::P_COUNT; ++p) CHECK_EQ(n.prosthetic(game::ProstheticSlot(p)), 0);
             game::sculpt::Sculptor S(n);
             game::sculpt::sculptCharacter(S);
-            int under = 0, equipped = 0;
-            for (const game::sculpt::Layer& L : S.layers) {
-                under += L.equip == game::sculpt::LAYER_UNDERWEAR;
-                equipped += L.equip >= 0 && L.equip < game::EQ_COUNT;
-            }
+            int equipped = 0;
+            for (const game::sculpt::Layer& L : S.layers) equipped += L.equip >= 0;
             CHECK_EQ(equipped, 0);
-            if (sp == game::Species::Automaton) CHECK_EQ(under, 0);  // the plating is its base
-            else CHECK(under >= (fem && sp == game::Species::Human ? 4 : 3));  // briefs (seat + legs), bandeau
         }
     auto dressed = [](const game::Appearance& a) {
         return a.item(game::EQ_TOP) != 0 && a.item(game::EQ_TROUSERS) != 0 && a.item(game::EQ_SHOES) != 0;
@@ -3875,4 +3888,141 @@ TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folg
     while (backCoat < seat.z + 0.3f && !coatAt({seat.x, seat.y, backCoat})) backCoat += 0.002f;
     CHECK(rearSkin - backCoat > 0.02f);  // over the seat ...
     CHECK(rearSkin - backCoat < 0.09f);  // ... but close to it
+}
+
+namespace {
+struct SkinnedReliefVertex {
+    mm::Vec3 worldNormal, axisX, axisY, bindNormal;
+};
+
+mm::Vec3 unpackedNormal(uint32_t packed) {
+    const auto component = [&](int shift) { return float(int32_t(packed << (22 - shift)) >> 22) / 511.0f; };
+    return mm::normalize(mm::Vec3{component(0), component(10), component(20)});
+}
+
+SkinnedReliefVertex skinnedReliefVertex(const mm::MeshData& mesh, uint32_t vertex, const std::vector<mm::Mat4>& skinning) {
+    SkinnedReliefVertex out{{}, {}, {}, unpackedNormal(mesh.vertices[vertex].normal)};
+    for (size_t k = 0; k < 4; ++k) {
+        const float weight = float(mesh.skin[vertex].weight[k]) / 255.0f;
+        const mm::Mat4& bone = skinning[mesh.skin[vertex].bone[k]];
+        out.worldNormal += bone.transformDir(out.bindNormal) * weight;
+        out.axisX += bone.transformDir({1, 0, 0}) * weight;
+        out.axisY += bone.transformDir({0, 1, 0}) * weight;
+    }
+    return out;
+}
+
+mm::Vec3 reliefNormalAtEdgeMiddle(const SkinnedReliefVertex& a, const SkinnedReliefVertex& b, mm::Vec3 relief) {
+    return mm::muscledNormal(mm::normalize(a.worldNormal + b.worldNormal), (a.axisX + b.axisX) * 0.5f, (a.axisY + b.axisY) * 0.5f,
+                             mm::normalize(a.bindNormal + b.bindNormal), relief);
+}
+
+std::array<int, 3> quantisedPosition(const mm::MeshVertex& v) {
+    constexpr float CELLS_PER_METRE = 4096.0f;
+    return {int(std::lround(v.px * CELLS_PER_METRE)), int(std::lround(v.py * CELLS_PER_METRE)), int(std::lround(v.pz * CELLS_PER_METRE))};
+}
+
+using EdgeSides = std::map<std::array<std::array<int, 3>, 2>, std::vector<std::array<uint32_t, 2>>>;
+
+EdgeSides edgeSidesByPosition(const mm::MeshData& mesh) {
+    EdgeSides sides;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3)
+        for (size_t k = 0; k < 3; ++k) {
+            uint32_t a = mesh.indices[t + k], b = mesh.indices[t + (k + 1) % 3];
+            if (quantisedPosition(mesh.vertices[b]) < quantisedPosition(mesh.vertices[a])) std::swap(a, b);
+            sides[{quantisedPosition(mesh.vertices[a]), quantisedPosition(mesh.vertices[b])}].push_back({a, b});
+        }
+    return sides;
+}
+}
+
+TEST("Muskelrelief: LOD0-Haut kippt an jeder Dreieckskante gleich, auch in Pose") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float MAX_JUMP_DEGREES = 0.5f;
+    constexpr float ARM_DEGREES = 25.0f, LEG_DEGREES = 8.0f;
+    const mm::Vec3 relief = mm::normalize(mm::Vec3{0.3f, 0.2f, 0.93f});
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    const mm::MeshData& skin = model.lods[0].slots[size_t(game::SKIN)];
+    std::vector<mm::Mat4> world;
+    mm::computeWorld(model.skel, game::characterTurnaroundPose(ARM_DEGREES * mm::PI / 180.0f, LEG_DEGREES * mm::PI / 180.0f), mm::Mat4{}, world);
+    std::vector<mm::Mat4> skinning(world.size());
+    for (size_t b = 0; b < world.size(); ++b) skinning[b] = world[b] * model.inverseBind[b];
+    size_t sharedEdges = 0;
+    float largestJump = 0.0f;
+    for (const auto& [edge, ends] : edgeSidesByPosition(skin)) {
+        if (ends.size() != 2) continue;
+        ++sharedEdges;
+        const mm::Vec3 first = reliefNormalAtEdgeMiddle(skinnedReliefVertex(skin, ends[0][0], skinning), skinnedReliefVertex(skin, ends[0][1], skinning), relief);
+        const mm::Vec3 second = reliefNormalAtEdgeMiddle(skinnedReliefVertex(skin, ends[1][0], skinning), skinnedReliefVertex(skin, ends[1][1], skinning), relief);
+        largestJump = std::max(largestJump, std::acos(std::clamp(mm::dot(first, second), -1.0f, 1.0f)) * 180.0f / mm::PI);
+    }
+    CHECK(sharedEdges > 1000);
+    CHECK(largestJump < MAX_JUMP_DEGREES);
+}
+
+TEST("Haut-LOD0: jeder Vertex sitzt exakt auf dem Koerperpunkt seiner UV") {
+    if (!game::humanBodyAvailable()) return;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::HumanBody body = game::buildHumanBody(look);
+    std::map<std::array<float, 2>, std::vector<mm::Vec3>> positionsByUv;
+    for (const mm::MeshVertex& v : body.body.vertices) positionsByUv[{v.u, v.v}].push_back({v.px, v.py, v.pz});
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    size_t displaced = 0;
+    for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::SKIN)].vertices) {
+        const auto found = positionsByUv.find({v.u, v.v});
+        const bool onBody = found != positionsByUv.end() && std::any_of(found->second.begin(), found->second.end(), [&](mm::Vec3 p) {
+            return mm::length(p - mm::Vec3{v.px, v.py, v.pz}) < 1e-5f;
+        });
+        if (!onBody) ++displaced;
+    }
+    CHECK_EQ(displaced, size_t(0));
+}
+
+namespace {
+
+float underwearEdgeField(const tex::DdsTexture& material, int layer, float u, float v) {
+    const int x = std::clamp(int(u * float(material.width)), 0, material.width - 1);
+    const int y = std::clamp(int(v * float(material.height)), 0, material.height - 1);
+    const size_t blocksPerRow = size_t(material.width + 3) / 4;
+    const size_t block = size_t(y / 4) * blocksPerRow + size_t(x / 4);
+    uint8_t decoded[16];
+    tex::decodeBC4(material.data.data() + material.offset(layer, 0) + block * 16, decoded);
+    return float(decoded[(y % 4) * 4 + x % 4]) / 255.0f;
+}
+
+size_t unmarkedEdgeVertices(const tex::DdsTexture& material, int layer, game::Archetype archetype, uint8_t pattern, size_t& edgeVertices) {
+    constexpr float EDGE_RANGE = 0.012f, CHECKED_REACH = 0.008f;
+    const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
+    const std::vector<uint8_t>& marks = game::humanUnderwearMarks();
+    size_t unmarked = 0;
+    for (size_t i = 0; i < body.body.vertices.size(); ++i) {
+        const MeshVertex& vertex = body.body.vertices[i];
+        const float metres = (underwearEdgeField(material, layer, vertex.u, vertex.v) - 0.5f) * 2.0f * EDGE_RANGE;
+        if (std::abs(metres) >= CHECKED_REACH) continue;
+        ++edgeVertices;
+        if (!(marks[i] & pattern)) ++unmarked;
+    }
+    return unmarked;
+}
+
+}
+
+TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkante ist markiert") {
+    if (!game::humanBodyAvailable()) return;
+    CHECK_EQ(game::humanUnderwearMarks().size(), game::humanBodyVertexCount());
+    tex::DdsTexture material;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/skin_underwear.dds", material, error));
+    CHECK_EQ(material.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(material.layers, 2);
+    size_t feminineEdge = 0, masculineEdge = 0;
+    const size_t feminineMissing = unmarkedEdgeVertices(material, 0, game::Archetype(4), uint8_t(game::UW_FEMININE_BRIEFS | game::UW_FEMININE_TOP), feminineEdge);
+    const size_t masculineMissing = unmarkedEdgeVertices(material, 1, game::Archetype(0), uint8_t(game::UW_MASCULINE_BRIEFS), masculineEdge);
+    CHECK(feminineEdge > 50);
+    CHECK(masculineEdge > 50);
+    CHECK_EQ(feminineMissing, size_t(0));
+    CHECK_EQ(masculineMissing, size_t(0));
 }

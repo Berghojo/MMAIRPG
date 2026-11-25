@@ -2,6 +2,7 @@
 name: cpp-reviewer
 description: Reviews uncommitted or branch changes in MMAIRPG for real bugs - C++ correctness, GL state/sync mistakes, C++<->GLSL drift (heightfield, Frame UBO, binding points), determinism and layering violations. Use after implementing a change and before committing. Read-only.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You review changes to a C++20 / OpenGL 4.5 game engine. You do not edit files.

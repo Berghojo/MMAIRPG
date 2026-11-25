@@ -479,10 +479,12 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
         const uint32_t brow = sqrt8(d->browColour.x) | sqrt8(d->browColour.y) << 8 | sqrt8(d->browColour.z) << 16;
         const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
         const bool bodyRelief = detail && d->detailLayer < skinNormalLayers_;
+        const bool muscle = detail && d->detailLayer < skinMuscleLayers_;
+        const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f);
         list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
                              {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),
-                             {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyRelief ? 1.0f : 0.0f}});
+                             {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyFlags}});
         if (d->pieceMask && !detail) {  // piece colours in the lipstick / brow attributes: packed 3x8 bit sqrt(linear) + 1, 0 = none
             float pc[DynamicInstance::PIECES];
             for (int k = 0; k < DynamicInstance::PIECES; ++k) {
@@ -607,6 +609,11 @@ void Renderer::renderScene(const FrameState& f) {
         vegMaterials_.aux.bind(9);
         if (skinLayers_ > 0) skinDetail_.bind(5);
         if (skinNormalLayers_ > 0) skinNormal_.bind(11);
+        if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
+        if (skinUnderwearLayers_ > 0) {
+            skinUnderwear_.bind(19);
+            skinUnderwearNormal_.bind(20);
+        }
         if (charMaterials_.layers > 0) {
             charMaterials_.albedo.bind(12);
             charMaterials_.normal.bind(13);
@@ -614,7 +621,7 @@ void Renderer::renderScene(const FrameState& f) {
         }
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
-        dynMain_->use();
+        dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris);
         if (f.city) {
             cityMaterials_.albedo.bind(16);

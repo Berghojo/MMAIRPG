@@ -17,6 +17,8 @@
 #include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/render/scan_material.hpp"
+#include "engine/render/simplify.hpp"
+#include "engine/render/surface_frame.hpp"
 #include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "tests/test.hpp"
@@ -339,6 +341,32 @@ TEST("BC5-Normalen-Array: Mips mitteln und renormieren, flach bleibt flach") {
     // 0.4 / |(0.4,0.4,0.6)| = 0.485 per axis; an un-renormalised mean would stay at 0.4
     CHECK(std::abs(texel(2, 1, 0) - 0.485f) < 0.02f);
     CHECK(std::abs(texel(2, 1, 1) - 0.485f) < 0.02f);
+}
+
+TEST("BC5-Masken-Array: Mips mitteln r und g getrennt, ohne Normalisierung") {
+    const int SIZE = 8, LAYERS = 2;
+    std::vector<uint8_t> rgba(size_t(SIZE) * SIZE * 4 * LAYERS);
+    for (int layer = 0; layer < LAYERS; ++layer)
+        for (int y = 0; y < SIZE; ++y)
+            for (int x = 0; x < SIZE; ++x) {
+                uint8_t* texel = &rgba[(size_t(layer) * SIZE * SIZE + size_t(y) * SIZE + size_t(x)) * 4];
+                texel[0] = x % 2 ? 200 : 100;
+                texel[1] = layer == 0 ? 40 : 220;
+                texel[2] = 255, texel[3] = 0;
+            }
+    const tex::DdsTexture masks = tex::bakeBC5MaskArray(rgba.data(), SIZE, LAYERS);
+    CHECK_EQ(masks.mips, 4);
+    CHECK_EQ(masks.format, uint32_t(tex::DXGI_BC5_UNORM));
+    CHECK_EQ(masks.data.size(), masks.layerSize() * size_t(LAYERS));
+    auto firstTexel = [&](int layer, int mip, int channel) {
+        uint8_t decoded[16];
+        tex::decodeBC4(masks.data.data() + masks.offset(layer, mip) + size_t(channel) * 8, decoded);
+        return int(decoded[0]);
+    };
+    CHECK(std::abs(firstTexel(0, 0, 0) - 100) <= 2);
+    CHECK(std::abs(firstTexel(0, 1, 0) - 150) <= 2);
+    CHECK(std::abs(firstTexel(0, 3, 1) - 40) <= 2);
+    CHECK(std::abs(firstTexel(1, 3, 1) - 220) <= 2);
 }
 
 TEST("BC4/BC5: Fehler hoechstens 1/14 des Blockumfangs") {
@@ -937,4 +965,48 @@ TEST("Kunststil: Uniform-Block in std140-Lage, Tonkurve nur wenn noetig") {
     CHECK(a.edgeCurvatureStart < a.edgeCurvatureFull);
     CHECK_EQ(styleUniforms(artStyle(2)).toneCurve, 1);
     CHECK_EQ(styleUniforms(artStyle(1)).tonemapper, int(Tonemapper::Filmic));
+}
+
+TEST("Oberflaechenrahmen: orthonormal und stetig ausserhalb des Pols") {
+    constexpr int SAMPLES = 2000;
+    constexpr float GOLDEN_ANGLE = 2.39996323f;
+    constexpr float POLE_CAP_Y = 0.98f;
+    constexpr float STEP = 1e-3f;
+    constexpr float MAX_FRAME_CHANGE_PER_STEP = 40.0f * STEP;
+    for (int i = 0; i < SAMPLES; ++i) {
+        const float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(SAMPLES);
+        if (y > POLE_CAP_Y) continue;
+        const float radius = std::sqrt(1.0f - y * y), angle = GOLDEN_ANGLE * float(i);
+        const Vec3 n{radius * std::cos(angle), y, radius * std::sin(angle)};
+        const SurfaceFrame frame = surfaceFrameFromNormal(n);
+        CHECK_NEAR(dot(frame.tangent, frame.tangent), 1.0, 1e-4);
+        CHECK_NEAR(dot(frame.bitangent, frame.bitangent), 1.0, 1e-4);
+        CHECK_NEAR(dot(frame.tangent, frame.bitangent), 0.0, 1e-4);
+        CHECK_NEAR(dot(frame.tangent, n), 0.0, 1e-4);
+        CHECK_NEAR(dot(frame.bitangent, n), 0.0, 1e-4);
+        const SurfaceFrame nearby = surfaceFrameFromNormal(normalize(n + frame.tangent * STEP));
+        CHECK(length(nearby.tangent - frame.tangent) < MAX_FRAME_CHANGE_PER_STEP);
+        CHECK(length(nearby.bitangent - frame.bitangent) < MAX_FRAME_CHANGE_PER_STEP);
+    }
+}
+
+TEST("Vereinfachung mit Herkunft: Vertices bleiben auf ihren Eingabepunkten") {
+    constexpr int GRID = 12;
+    constexpr float CELL = 0.1f;
+    std::vector<Vec3> input;
+    std::vector<uint32_t> indices;
+    for (int z = 0; z <= GRID; ++z)
+        for (int x = 0; x <= GRID; ++x) input.push_back({float(x) * CELL, 0.002f * std::sin(float(x * z)), float(z) * CELL});
+    for (uint32_t z = 0; z < GRID; ++z)
+        for (uint32_t x = 0; x < GRID; ++x) {
+            const uint32_t corner = z * (GRID + 1) + x, row = GRID + 1;
+            indices.insert(indices.end(), {corner, corner + row, corner + 1, corner + 1, corner + row, corner + row + 1});
+        }
+    std::vector<Vec3> simplified = input;
+    std::vector<uint32_t> origin;
+    const size_t trianglesBefore = indices.size() / 3;
+    simplifyMesh(simplified, indices, 0.01f, 0, &origin);
+    CHECK(indices.size() / 3 < trianglesBefore);
+    CHECK_EQ(origin.size(), simplified.size());
+    for (size_t i = 0; i < simplified.size(); ++i) CHECK(length(simplified[i] - input[origin[i]]) == 0.0f);
 }

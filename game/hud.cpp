@@ -74,6 +74,10 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which == "held") {
+        openHeroMenu();
+        return;
+    }
     menu_.press(MenuKey::Escape, c, sex);
     if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c, sex);
     if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c, sex);
@@ -114,8 +118,8 @@ void Game::drawHud(int w, int h) {
         drawInstanceHud(K, w, h);
         drawPartyHud(K, w, h);
         drawPlayerHud(K, w, h);
-        minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());  // MINIMAP
-        {  // zone and time of day under the map
+        if (!heroMenu_.isOpen()) {
+            minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
             const MinimapLayout L = minimapLayout(hudScale(), w);
             const std::string zone = sim_->run().active ? dungeon_.name : std::string("Dampfstadt");
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::GOLD).at(Align::Center));
@@ -139,7 +143,7 @@ void Game::drawHud(int w, int h) {
             K.text("Ihr seid gefallen", float(w) / 2, float(h) * 0.42f, K.title(58, hud::HOSTILE).at(Align::Center, VAlign::Middle));
             K.ornament(float(w) / 2, float(h) * 0.42f + 44 * u, 420 * u, hud::withAlpha(hud::HOSTILE, 0.8f));
         }
-        if (!window_.mouseCaptured() && !menu_.open()) {  // MENU: key hints from the controls table, as key caps
+        if (!window_.mouseCaptured() && !menu_.open() && !heroMenu_.isOpen()) {
             const auto& pairs = hintPairs();
             float kh = 17 * u, gap = 14 * u;
             TextStyle st = K.label(11, hud::withAlpha(hud::DIM, 0.95f));
@@ -163,7 +167,8 @@ void Game::drawHud(int w, int h) {
         }
     }
     if (profiler_) drawProfiler(K);
-    if (menu_.open()) drawPauseMenu(w, h);  // MENU: over everything, also with the HUD hidden (F1)
+    if (heroMenu_.isOpen()) drawHeroMenu(w, h);
+    if (menu_.open()) drawPauseMenu(w, h);
     batch_->end();
 }
 
