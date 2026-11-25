@@ -952,7 +952,6 @@ bool WorldSim::externalAttack(int id) {
 // ---- /NPC
 
 
-// ---- WALKER
 WorldSim::~WorldSim() = default;
 
 void WorldSim::setCity(const CityPlan* c) {
@@ -975,24 +974,29 @@ void WorldSim::updateWalker(float dt) {
 }
 
 void WorldSim::pushActorsOutOfWalker() {
+    constexpr int PASSES = 2;
+    constexpr float FOOT_CLEARANCE_ABOVE_GROUND = 1.8f;
     if (!walker_ || run_.active) return;
     scratch_.clear();
     walker_->footColliders(scratch_);
     for (Actor& a : actors_) {
         if (!a.alive()) continue;
         CharacterState& s = a.anim;
+        const float ground = ground_.height(s.pos.x, s.pos.z);
+        if (s.airborne && s.pos.y > ground + FOOT_CLEARANCE_ABOVE_GROUND) continue;
         const Vec3 before = s.pos;
-        for (const Collider& c : scratch_) {
-            const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
-            const float dist = length(d), minDist = c.radius + ACTOR_RADIUS;
-            if (dist >= minDist) continue;
-            const Vec2 away = dist > 1e-4f ? d * (1.0f / dist) : Vec2{1, 0};
-            s.pos.x = c.x + away.x * minDist;
-            s.pos.z = c.z + away.y * minDist;
-        }
+        for (int pass = 0; pass < PASSES; ++pass)
+            for (const Collider& c : scratch_) {
+                const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
+                const float dist = length(d), minDist = c.radius + ACTOR_RADIUS;
+                if (dist >= minDist) continue;
+                const Vec2 away = dist > 1e-4f ? d * (1.0f / dist) : Vec2{1, 0};
+                s.pos.x = c.x + away.x * minDist;
+                s.pos.z = c.z + away.y * minDist;
+            }
         if (!walkable(a, s.pos.x, s.pos.z)) s.pos = before;
+        if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z);
     }
 }
-// ---- /WALKER
 
 }  // namespace game

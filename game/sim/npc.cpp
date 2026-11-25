@@ -884,12 +884,22 @@ bool NpcSim::talk(int npcId, int playerActorId) {
 // ------------------------------------------------------------------ movement
 
 void NpcSim::pushOutOfMovingObstacles(Npc& n) const {
+    constexpr int SLIDE_STEPS = 6;
+    constexpr float SLIDE_ANGLE = 0.26f;
     for (const Collider& c : movingObstacles_) {
-        const Vec2 d = n.pos - Vec2{c.x, c.z};
+        const Vec2 centre{c.x, c.z};
+        const Vec2 d = n.pos - centre;
         const float dist = length(d), minDist = c.radius + RADIUS;
         if (dist >= minDist) continue;
-        const Vec2 away = dist > 1e-4f ? d * (1.0f / dist) : Vec2{1, 0};
-        n.pos = Vec2{c.x, c.z} + away * minDist;
+        const float baseAngle = dist > 1e-4f ? std::atan2(d.y, d.x) : 0.0f;
+        for (int k = 0; k <= 2 * SLIDE_STEPS; ++k) {
+            const int signedStep = (k + 1) / 2 * (k % 2 == 1 ? 1 : -1);
+            const float angle = baseAngle + float(signedStep) * SLIDE_ANGLE;
+            const Vec2 candidate = centre + Vec2{std::cos(angle), std::sin(angle)} * minDist;
+            if (world_.blocked && world_.blocked(candidate.x, candidate.y)) continue;
+            n.pos = candidate;
+            break;
+        }
     }
 }
 

@@ -471,3 +471,27 @@ TEST("NPC: bewegte Hindernisse (Laeuferfuesse) schieben Passanten heraus") {
         CHECK(length(n.pos - Vec2{foot.x, foot.z}) >= foot.radius + 0.3f);
     }
 }
+
+TEST("NPC: ein Fuss neben der Wand schiebt Passanten nie in die Wand") {
+    Heightfield hf;
+    hf.seed = 1;
+    const game::CityNav nav = game::makeTestTown({0, 0}, 3, 3);
+    auto wallX = std::make_shared<float>(1e9f);
+    game::NpcWorld w;
+    w.height = [&hf](float x, float z) { return hf.height(x, z); };
+    w.blocked = [wallX](float x, float) { return x > *wallX; };
+    game::NpcSim npcs(nav, 7, w);
+    npcs.populate(160, 9.5f);
+    for (int i = 0; i < 120; ++i) npcs.update(1.0f / 60, 9.5f, nullptr);
+    const Vec2 victim = npcs.npcs()[3].pos;
+    *wallX = victim.x + 1.0f;
+    std::vector<size_t> free;
+    for (size_t i = 0; i < npcs.npcs().size(); ++i)
+        if (!npcs.npcs()[i].hidden && npcs.npcs()[i].pos.x <= *wallX) free.push_back(i);
+    CHECK(!free.empty());
+    npcs.setMovingObstacles({Collider{victim.x, victim.y, 1.05f}});
+    for (int i = 0; i < 120; ++i) {
+        npcs.update(1.0f / 60, 9.5f, nullptr);
+        for (size_t k : free) CHECK(npcs.npcs()[k].pos.x <= *wallX);
+    }
+}

@@ -157,7 +157,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
         else if (k == "--sequence") a.sequence = std::atoi(val().c_str());
         else if (k == "--orbit") a.orbit = float(std::atof(val().c_str()));
-        else if (k == "--walker") a.game.walkerTime = std::atof(val().c_str());
+        else if (k == "--walker") a.game.walkerStartSeconds = std::atof(val().c_str());
         else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%f,%f", &a.tx, &a.tz) == 2;
         else if (k == "--time") a.hours = float(std::atof(val().c_str()));
         else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f,%f", &a.yaw, &a.pitch, &a.dist) == 3;

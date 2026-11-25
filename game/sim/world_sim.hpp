@@ -18,7 +18,7 @@ namespace game {
  * the parallel streams are merged (then remove it). */
 enum class Faction { Player, Hostile, Draugr = Hostile };
 struct CityPlan;  // game/content/city.hpp
-class StreetWalker;  // game/sim/walker.hpp
+class StreetWalker;
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
 struct ThreatTable {
@@ -301,10 +301,8 @@ public:
     /** CITY: the steam city district (buildings and the wall block movement, props collide); may be null. */
     void setCity(const CityPlan* c);
     const DungeonLayout* dungeon() const { return dungeon_; }
-    // ---- WALKER: the street walker patrolling the city (game/sim/walker.hpp), null without a usable route
     const StreetWalker* walker() const { return walker_.get(); }
     void setWalkerTime(double seconds);
-    // ---- /WALKER
     const Ground& ground() const { return ground_; }
     /** Starts a keystone run: party of companions, packs, boss. */
     void enterInstance();

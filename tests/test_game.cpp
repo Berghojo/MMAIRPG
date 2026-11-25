@@ -4709,7 +4709,6 @@ TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkant
     CHECK_EQ(masculineMissing, size_t(0));
 }
 
-// ---- WALKER: the street walker
 #include "game/sim/walker.hpp"
 
 namespace {

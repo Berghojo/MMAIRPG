@@ -47,7 +47,7 @@ struct GameOptions {
     int artStyle = 0;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
-    double walkerTime = -1;  // WALKER: >= 0 jumps the street walker to this time (seconds) at the start
+    double walkerStartSeconds = -1;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
     /** Class of the local player. */
     ClassId playerClass = ClassId::Klinge;
@@ -207,7 +207,6 @@ private:
     bool heroModelFailed_ = false;
     float menuMouseX_ = -1, menuMouseY_ = -1;  // cursor last frame (hover follows the mouse only when it moves)
     // ---- /MENU
-    // ---- WALKER: the street walker's view and effects (game/walker_view.cpp)
     std::vector<mm::MeshHandle> walkerMeshes_;
     std::vector<WalkerPlacement> walkerDraws_;
     float walkerFunnelPuffs_ = 0;
@@ -216,7 +215,6 @@ private:
     void addWalker();
     void updateWalkerEffects(float dt);
     void walkerStepEffects(const StreetWalker& walker, const WalkerFootstep& step);
-    // ---- /WALKER
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
