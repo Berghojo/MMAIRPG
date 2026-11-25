@@ -4901,3 +4901,41 @@ TEST("Laeufer: Route fuer mehrere Staedte vorhanden") {
         CHECK(w.valid());
     }
 }
+
+#include "game/content/walker_model.hpp"
+
+TEST("Laeufer: Modell hat alle Teile und bleibt im Dreieckbudget") {
+    const std::vector<mm::MeshData> parts = game::buildWalkerModel();
+    CHECK_EQ(int(parts.size()), game::WALKER_PARTS);
+    size_t triangles = 0;
+    for (const mm::MeshData& part : parts) {
+        CHECK(!part.indices.empty());
+        triangles += part.indices.size() / 3;
+    }
+    CHECK(triangles < 30000);
+    std::vector<game::WalkerPlacement> placements;
+    game::walkerPlacements(testWalker().poseAt(0.0), placements);
+    size_t drawn = 0;
+    for (const game::WalkerPlacement& p : placements) drawn += parts[size_t(p.part)].indices.size() / 3;
+    CHECK(drawn < 60000);
+}
+
+TEST("Laeufer: Platzierungen liegen am Koerper, am Fuss und am Gelenk") {
+    const game::StreetWalker& w = testWalker();
+    const game::WalkerPose pose = w.poseAt(12.0);
+    std::vector<game::WalkerPlacement> placements;
+    game::walkerPlacements(pose, placements);
+    CHECK_EQ(int(placements.size()), 4 + game::walker::LEGS * 8);
+    int feet = 0;
+    for (const game::WalkerPlacement& p : placements) {
+        const mm::Vec3 origin = p.model.transformPoint({0, 0, 0});
+        if (p.part == game::WalkerPart::Foot) {
+            ++feet;
+            bool atSomeFoot = false;
+            for (const game::WalkerLegPose& leg : pose.legs) atSomeFoot = atSomeFoot || length(origin - leg.foot) < 0.01f;
+            CHECK(atSomeFoot);
+        }
+        if (p.part == game::WalkerPart::BodyIron) CHECK(length(origin - pose.body) < 0.01f);
+    }
+    CHECK_EQ(feet, game::walker::LEGS);
+}

@@ -187,6 +187,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_->setDungeon(&dungeon_);
     sim_->setCity(&city_);
     if (opts_.walkerTime >= 0) sim_->setWalkerTime(opts_.walkerTime);  // WALKER
+    if (const StreetWalker* w = sim_->walker())  // WALKER
+        std::printf("Laeufer: Runde %.0f m, bei %.1f, %.1f, Blick %.2f\n", double(w->routeLength()), double(w->pose().body.x), double(w->pose().body.z), double(w->pose().yaw));
     const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
