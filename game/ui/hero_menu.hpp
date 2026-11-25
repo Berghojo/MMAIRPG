@@ -43,6 +43,8 @@ enum class HeroColumn : uint8_t { Slots, Items, Colours };
 struct ArmourChoice {
     EquipSlot slot = EQ_HEAD;
     int item = ITEM_NONE;
+    int channel = -1;
+    int value = 0;
 };
 
 struct HeroEquip {

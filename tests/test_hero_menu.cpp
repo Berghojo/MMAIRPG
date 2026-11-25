@@ -524,3 +524,17 @@ TEST("Farbspeicher: wearArmour uebernimmt die Farben nur fuer getragene Teile") 
     CHECK_EQ(int(bare.pieceColours[EQ_HEAD][0]), 0);
     CHECK_EQ(int(bare.pieceColours[EQ_TOP][2]), 1);
 }
+
+TEST("Anlegen: Farbkanal und Farbwert werden aus dem Argument gelesen") {
+    ArmourChoice choice;
+    CHECK(parseArmourChoice("0:5", choice));
+    CHECK_EQ(choice.channel, -1);
+    CHECK(parseArmourChoice("kopf:5:2:3", choice));
+    CHECK_EQ(choice.item, 5);
+    CHECK_EQ(choice.channel, 2);
+    CHECK_EQ(choice.value, 3);
+    CHECK(!parseArmourChoice("0:5:2", choice));
+    CHECK(!parseArmourChoice("0:5:4:1", choice));
+    CHECK(!parseArmourChoice("0:5:1:-1", choice));
+    CHECK(!parseArmourChoice("0:5:x:1", choice));
+}

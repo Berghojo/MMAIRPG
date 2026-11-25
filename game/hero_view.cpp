@@ -344,8 +344,12 @@ void Game::installHeroBuild(const HeroBuild& build) {
 bool Game::wearArmourNow(const std::vector<ArmourChoice>& choices) {
     const int look = playerLook();
     for (const ArmourChoice& choice : choices) {
-        if (heroLoadouts_.put(look, choice.slot, choice.item)) continue;
-        std::fprintf(stderr, "Item %d passt nicht in Platz %s\n", choice.item, equipSlotName(choice.slot));
+        if (!heroLoadouts_.put(look, choice.slot, choice.item)) {
+            std::fprintf(stderr, "Item %d passt nicht in Platz %s\n", choice.item, equipSlotName(choice.slot));
+            return false;
+        }
+        if (choice.channel < 0 || heroLoadouts_.putColour(look, choice.slot, choice.channel, choice.value)) continue;
+        std::fprintf(stderr, "Farbe %d passt nicht in Kanal %d von %s\n", choice.value, choice.channel, equipSlotName(choice.slot));
         return false;
     }
     refreshHeroModel(look);

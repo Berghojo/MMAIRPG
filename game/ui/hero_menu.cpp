@@ -311,10 +311,18 @@ bool findSwatch(const HeroColourLayout& layout, int item, Species species, float
 bool parseArmourChoice(const std::string& text, ArmourChoice& choice) {
     const size_t colon = text.find(':');
     if (colon == std::string::npos) return false;
+    const size_t itemEnd = text.find(':', colon + 1);
     int parsedSlot = 0, parsedItem = 0;
-    if (!parseArmourSlot(text.substr(0, colon), parsedSlot) || !parseNumber(text.substr(colon + 1), parsedItem)) return false;
+    if (!parseArmourSlot(text.substr(0, colon), parsedSlot) || !parseNumber(text.substr(colon + 1, itemEnd == std::string::npos ? itemEnd : itemEnd - colon - 1), parsedItem)) return false;
     if (parsedItem < 0 || parsedItem >= itemCount()) return false;
-    choice = {EquipSlot(parsedSlot), parsedItem};
+    ArmourChoice parsed{EquipSlot(parsedSlot), parsedItem};
+    if (itemEnd != std::string::npos) {
+        const size_t valueStart = text.find(':', itemEnd + 1);
+        if (valueStart == std::string::npos) return false;
+        if (!parseNumber(text.substr(itemEnd + 1, valueStart - itemEnd - 1), parsed.channel) || !parseNumber(text.substr(valueStart + 1), parsed.value)) return false;
+        if (parsed.channel < 0 || parsed.channel >= PIECE_COLOURS || parsed.value < 0) return false;
+    }
+    choice = parsed;
     return true;
 }
 

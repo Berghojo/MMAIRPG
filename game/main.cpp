@@ -81,7 +81,7 @@ void usage() {
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
-        "  --anlegen <platz>:<item>  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer; mehrfach)\n"
+        "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
@@ -170,7 +170,7 @@ Args parse(int argc, char** argv) {
             const std::string v = val();
             game::ArmourChoice choice;
             if (!game::parseArmourChoice(v, choice)) {
-                std::fprintf(stderr, "Ungueltig: --anlegen '%s' (<platz>:<item>)\n", v.c_str());
+                std::fprintf(stderr, "Ungueltig: --anlegen '%s' (<platz>:<item>[:<kanal>:<farbe>])\n", v.c_str());
                 std::exit(2);
             }
             a.armour.push_back(choice);
