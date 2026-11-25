@@ -130,14 +130,33 @@ bool bakeSet(mm::JobSystem& jobs, const std::string& out, const char* prefix, co
     return bakeFields(jobs, out, prefix, std::move(fields), size, specs.size());
 }
 
+std::string scanPath(const std::string& scans, const std::string& set, const LayerSource& l) {
+    return scans + "/" + set + "_" + (l.scan.empty() ? l.name : l.scan) + ".mmsc";
+}
+
+int reportMissingScans(const std::string& scans, const std::string& set, const std::vector<LayerSource>& layers) {
+    std::vector<std::string> missing;
+    size_t scanOnly = 0;
+    for (const LayerSource& l : layers) {
+        if (l.spec) continue;
+        ++scanOnly;
+        if (const std::string path = scanPath(scans, set, l); !std::filesystem::exists(path)) missing.push_back(path);
+    }
+    if (scanOnly > 0 && missing.size() == scanOnly) return -1;
+    for (const std::string& path : missing) std::fprintf(stderr, "Fehler: %s fehlt (der Satz %s hat keine Rezepte)\n", path.c_str(), set.c_str());
+    return int(missing.size());
+}
+
 /** Scanned layers (+ recipes for the rest) -> scan_<set>_*.dds and scan_<set>_tiles.txt. Returns 0 ok, 1 error, 2 nothing to do. */
 int bakeScans(mm::JobSystem& jobs, const std::string& scans, const std::string& out, const std::string& set, const std::vector<LayerSource>& layers,
               int size, bool preview) {
+    if (const int missing = reportMissingScans(scans, set, layers); missing < 0) return 2;
+    else if (missing > 0) return 1;
     std::vector<mm::MaterialField> fields;
     std::vector<float> tiles;
     int found = 0;
     for (const LayerSource& l : layers) {
-        const std::string path = scans + "/" + set + "_" + (l.scan.empty() ? l.name : l.scan) + ".mmsc";
+        const std::string path = scanPath(scans, set, l);
         mm::scan::ScanLayer layer;
         std::string err;
         if (std::filesystem::exists(path)) {
@@ -165,8 +184,7 @@ int bakeScans(mm::JobSystem& jobs, const std::string& scans, const std::string& 
             fields.push_back(mm::synthesizeField(jobs, size, *l.spec));
             tiles.push_back(0);
         } else {
-            if (found > 0) std::fprintf(stderr, "Fehler: %s fehlt (der Satz %s hat keine Rezepte)\n", path.c_str(), set.c_str());
-            return found > 0 ? 1 : 2;
+            return 1;
         }
         if (preview) writePreview(out + "/preview", ("scan_" + set + "_" + l.name).c_str(), fields.back());
     }

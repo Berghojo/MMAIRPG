@@ -730,6 +730,22 @@ mm::MaterialField flatRecipe(float multiplierHalf) {
 }
 }  // namespace
 
+TEST("Fotoscan: Farbabgleich zieht den Mittelwert zum Rezept, Kontrast bleibt") {
+    mm::MaterialField scan, ref;
+    scan.size = ref.size = 2;
+    scan.albedo = {0.2f, 0.4f, 0.1f, 0.6f, 0.8f, 0.3f, 0.2f, 0.4f, 0.1f, 0.6f, 0.8f, 0.3f};
+    ref.albedo = {0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f, 0.1f, 0.3f, 0.1f};
+    mm::MaterialField full = scan;
+    const std::array<float, 3> g = mm::scan::matchAlbedoMean(full, ref, 1.0f);
+    CHECK_NEAR(g[0], 0.25f, 1e-4f);
+    CHECK_NEAR(g[1], 0.5f, 1e-4f);
+    CHECK_NEAR(full.albedo[0] + full.albedo[3], 0.2f, 1e-4f);
+    CHECK_NEAR(full.albedo[3] / full.albedo[0], 3.0f, 1e-3f);
+    mm::MaterialField none = scan;
+    mm::scan::matchAlbedoMean(none, ref, 0.0f);
+    CHECK(none.albedo == scan.albedo);
+}
+
 TEST("Fotoscan: Modulation behaelt nur die relative Struktur, Mittel wie das Rezept") {
     mm::MaterialField scan = brownLeatherScan();
     mm::scan::toModulation(scan, flatRecipe(0.5f), {1.0f, 0.0f, 0.5f});
