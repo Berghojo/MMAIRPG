@@ -114,7 +114,7 @@ struct NpcBark {
 
 // ------------------------------------------------------------------ looks
 
-/** Number of mesh variants per role (the crowd shares ~32 built models, see model_cache.hpp). */
+/** Number of mesh variants per role (game/content/npc_wardrobe.hpp: NPC_MESH_BUDGET models in all). */
 int npcLookVariants(NpcRole r);
 /** Mesh-defining appearance of variant `v` of a role: sliders, species, outfit; colours zero. */
 Appearance npcVariantLook(NpcRole r, int v);

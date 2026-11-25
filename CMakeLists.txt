@@ -78,6 +78,7 @@ add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
   game/content/items.cpp
+  game/content/npc_wardrobe.cpp
   game/content/characters.cpp
   game/content/model_cache.cpp
   game/content/hero_model.cpp

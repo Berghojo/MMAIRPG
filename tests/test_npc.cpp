@@ -7,7 +7,9 @@
 #include <memory>
 
 #include "engine/core/jobs.hpp"
+#include "game/content/items.hpp"
 #include "game/content/model_cache.hpp"
+#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/nav.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/stuck_probe.hpp"
@@ -451,4 +453,123 @@ TEST("Modell-Cache: beschaedigte, gekuerzte oder fremde Dateien werden verworfen
     write(b);
     CHECK(!game::loadModel(path, 7, 9, out));
     std::filesystem::remove(path);
+}
+
+namespace {
+constexpr int ROLE_COUNT = int(NpcRole::Count);
+constexpr int CIVILIAN_ARMOUR_LIMIT = 14;
+
+bool oneOf(int id, std::initializer_list<int> options) {
+    for (int o : options)
+        if (o == id) return true;
+    return false;
+}
+
+int popcount(uint32_t bits) {
+    int n = 0;
+    for (; bits; bits &= bits - 1) ++n;
+    return n;
+}
+
+bool wearsConflictingBits(const game::Appearance& a) {
+    const uint32_t top = game::equippedItem(a, game::EQ_TOP).variant;
+    if ((top & game::TV_GLOVES) && (top & game::TV_GAUNTLETS)) return true;
+    if ((top & game::TV_BARE_MIDRIFF) && !(top & game::TV_SHORT) && game::equippedItem(a, game::EQ_TOP).piece == uint8_t(game::Torso::Plated)) return true;
+    if (popcount(game::equippedItem(a, game::EQ_SHOULDERS).variant) > 1) return true;
+    const uint32_t feet = game::equippedItem(a, game::EQ_SHOES).variant;
+    return (feet & game::FV_KNEE) && !(feet & game::FV_SHIN);
+}
+
+int armourOf(const game::Appearance& a) { return game::equipmentStats(a).armor; }
+}  // namespace
+
+TEST("Garderobe: Zusammenstellung deterministisch und jede Rolle hat Varianten") {
+    for (int r = 0; r < ROLE_COUNT; ++r) {
+        const NpcRole role = NpcRole(r);
+        CHECK(game::npcLookVariants(role) >= 1);
+        for (int v = 0; v < game::npcLookVariants(role); ++v) {
+            CHECK(game::composeNpcLook(role, v) == game::composeNpcLook(role, v));
+            CHECK(game::composeNpcLook(role, v) == game::npcVariantLook(role, v));
+        }
+    }
+}
+
+TEST("Garderobe: jeder Look ist gueltig, Teile im richtigen Platz, Regler im Bereich, keine Variantenkonflikte") {
+    for (int r = 0; r < ROLE_COUNT; ++r)
+        for (int v = 0; v < game::npcLookVariants(NpcRole(r)); ++v) {
+            const game::Appearance a = game::composeNpcLook(NpcRole(r), v);
+            for (int e = 0; e < game::EQ_COUNT; ++e) CHECK(game::canEquip(a.species, a.equipment[size_t(e)], game::EquipSlot(e)));
+            for (uint8_t c : a.colours) CHECK_EQ(int(c), 0);
+            for (const auto& pc : a.pieceColours)
+                for (uint8_t c : pc) CHECK_EQ(int(c), 0);
+            CHECK(!game::augmentStats(a).overloaded());
+            CHECK(!wearsConflictingBits(a));
+            game::Appearance clamped = a;
+            clamped.sanitize();
+            CHECK(clamped == a);
+            const bool feminine = game::isFeminineBuild(a);
+            for (int e = 0; e < game::EQ_COUNT; ++e)
+                for (const game::WardrobeChoice& c : game::npcWardrobe(NpcRole(r)).items[size_t(e)])
+                    if (c.id == a.equipment[size_t(e)] && c.id != game::ITEM_NONE && c.build != game::BuildFilter::Any)
+                        CHECK_EQ(c.build == game::BuildFilter::Feminine, feminine);
+        }
+}
+
+TEST("Garderobe: Varianten einer Rolle unterscheiden sich paarweise im Netz") {
+    for (int r = 0; r < ROLE_COUNT; ++r) {
+        const int n = game::npcLookVariants(NpcRole(r));
+        for (int i = 0; i < n; ++i)
+            for (int j = i + 1; j < n; ++j) CHECK(game::meshKey(game::composeNpcLook(NpcRole(r), i)) != game::meshKey(game::composeNpcLook(NpcRole(r), j)));
+    }
+}
+
+TEST("Garderobe: Rollenidentitaet bleibt in allen Varianten erhalten") {
+    for (int r = 0; r < ROLE_COUNT; ++r)
+        for (int v = 0; v < game::npcLookVariants(NpcRole(r)); ++v) {
+            const NpcRole role = NpcRole(r);
+            const game::Appearance a = game::composeNpcLook(role, v);
+            const bool armed = a.item(game::EQ_WEAPON) != game::ITEM_NONE;
+            switch (role) {
+                case NpcRole::Guard:
+                    CHECK(a.species == game::Species::Human);
+                    CHECK(oneOf(a.item(game::EQ_TOP), {game::IT_PLATED, game::IT_PLATED_HORN}));
+                    CHECK(oneOf(a.item(game::EQ_HEAD), {game::IT_IRON_HELM, game::IT_DOME_HELM}));
+                    CHECK(a.item(game::EQ_SHOULDERS) != game::ITEM_NONE);
+                    CHECK_EQ(a.item(game::EQ_WEAPON), int(game::IT_SABRE));
+                    CHECK(armourOf(a) >= 25);
+                    break;
+                case NpcRole::Lamplighter:
+                    CHECK_EQ(a.item(game::EQ_WEAPON), int(game::IT_LANTERN_STAFF));
+                    CHECK_EQ(a.item(game::EQ_HEAD), int(game::IT_TOP_HAT));
+                    CHECK_EQ(a.item(game::EQ_TOP), int(game::IT_GREATCOAT));
+                    break;
+                case NpcRole::Porter:
+                    CHECK(a.species == game::Species::Automaton);
+                    for (game::EquipSlot s : {game::EQ_TOP, game::EQ_TROUSERS, game::EQ_SHOES, game::EQ_SHOULDERS}) CHECK_EQ(a.item(s), int(game::ITEM_NONE));
+                    CHECK(!armed);
+                    break;
+                default:
+                    CHECK(!armed);
+                    CHECK_EQ(a.item(game::EQ_OFFHAND), int(game::ITEM_NONE));
+                    CHECK(armourOf(a) <= CIVILIAN_ARMOUR_LIMIT);
+                    CHECK(a.item(game::EQ_TOP) != game::ITEM_NONE || a.species == game::Species::Automaton);
+                    break;
+            }
+            if (role == NpcRole::Urchin) CHECK_EQ(int(a.facialHair()), int(game::FacialHair::None));
+            if (role == NpcRole::Beggar) CHECK(oneOf(a.item(game::EQ_HEAD), {game::ITEM_NONE, game::IT_HOOD, game::IT_FLAT_CAP}));
+            if (role == NpcRole::Worker || role == NpcRole::Vendor || role == NpcRole::Loiterer) CHECK(a.item(game::EQ_TROUSERS) != game::ITEM_NONE);
+        }
+}
+
+TEST("Garderobe: Netzbudget der Stadtbewohner eingehalten, Looks pro Seed stabil") {
+    int total = 0;
+    for (int r = 0; r < ROLE_COUNT; ++r) total += game::npcLookVariants(NpcRole(r));
+    CHECK(total <= game::NPC_MESH_BUDGET);
+    CHECK(total >= 24);
+    for (uint32_t seed = 1; seed <= 100; ++seed)
+        for (int r = 0; r < ROLE_COUNT; ++r) {
+            const int v = game::npcVariantOf(NpcRole(r), seed);
+            CHECK(v >= 0 && v < game::npcLookVariants(NpcRole(r)));
+            CHECK(game::meshKey(game::npcLook(NpcRole(r), seed)) == game::meshKey(game::composeNpcLook(NpcRole(r), v)));
+        }
 }
