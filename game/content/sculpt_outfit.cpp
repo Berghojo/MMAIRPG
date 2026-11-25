@@ -23,11 +23,41 @@ namespace {
 
 Vec3 V(float v) { return {v, v, v}; }
 /** Cloth thickness of an open long coat (tunic `hollow`): openings show the clothes and legs under it. */
-constexpr Vec3 PONYTAIL_TIE{0, 0.175f, -0.105f};
-constexpr float PONYTAIL_FULL_RADIUS = 0.022f;
-constexpr float PONYTAIL_TIP_RADIUS = 0.006f;
-constexpr float PONYTAIL_NAPE_BELOW_NECK = 0.02f;
-constexpr float PONYTAIL_TIP_BELOW_NECK = 0.16f;
+constexpr Vec3 PONYTAIL_HIGH_TIE{0, 0.19f, -0.112f};
+constexpr Vec3 PONYTAIL_LOW_TIE{0, 0.108f, -0.112f};
+constexpr float PONYTAIL_TIE_RADIUS = 0.017f;
+constexpr float PONYTAIL_FULL_RADIUS = 0.031f;
+constexpr float PONYTAIL_TIP_RADIUS = 0.004f;
+constexpr float PONYTAIL_FULLEST_AT = 0.38f;
+constexpr float PONYTAIL_TAPER_POWER = 1.5f;
+constexpr float PONYTAIL_MID_BELOW_NECK = 0.03f;
+constexpr float PONYTAIL_TIP_BELOW_NECK = 0.19f;
+constexpr float PONYTAIL_TIP_STANDOFF = 0.022f;
+constexpr Vec3 PONYTAIL_RISE{0, 0.036f, -0.055f};
+constexpr Vec3 PONYTAIL_RISE_UNDER_HEADWEAR{0, 0.004f, -0.028f};
+constexpr float PONYTAIL_WAVE_AMPLITUDE = 0.019f;
+constexpr float PONYTAIL_WAVE_DEPTH = 0.7f;
+constexpr float PONYTAIL_BUNDLE_PHASE = 0.25f;
+constexpr float PONYTAIL_TIP_FAN = 0.6f;
+constexpr float PONYTAIL_WAVES = 1.35f;
+constexpr int PONYTAIL_SEGMENTS = 30;
+constexpr float PONYTAIL_CELL = 0.0035f;
+constexpr float PONYTAIL_BLEND = 0.007f;
+constexpr float PONYTAIL_CHEST_WEIGHT_FROM = 0.12f;
+constexpr float PONYTAIL_CHEST_WEIGHT_TO = 0.7f;
+constexpr float PONYTAIL_MAX_CHEST_WEIGHT = 0.85f;
+struct PonytailBundle {
+    Vec3 offset;
+    float length;
+    float thickness;
+    float wavePhase;
+};
+constexpr PonytailBundle PONYTAIL_BUNDLES[] = {
+    {{0, 0, 0}, 1.0f, 1.0f, 0.0f},
+    {{0.0145f, 0.002f, 0.003f}, 0.93f, 0.68f, 1.4f},
+    {{-0.0155f, -0.001f, 0.004f}, 0.88f, 0.66f, 2.7f},
+    {{0.003f, 0.002f, -0.015f}, 0.82f, 0.64f, 4.2f},
+};
 constexpr float COAT_SHELL = 0.016f;
 constexpr float DUSTER_BELT_HALF_WIDTH = 0.032f;
 constexpr float DUSTER_BELT_HEIGHT = 0.06f;
@@ -48,12 +78,21 @@ constexpr float SCULPTED_HAIRLINE_Z = 0.066f;
 constexpr float MAKEHUMAN_HAIRLINE_Z = 0.09f;
 constexpr float HAIR_CELL = 0.0045f;
 constexpr float SHAVED_SCALP_VOLUME = -0.004f;
-constexpr float HAIRLINE_RAGGEDNESS = 0.0025f;
+constexpr float HAIRLINE_RAGGEDNESS = 0.0012f;
+constexpr float HAIRLINE_RAGGEDNESS_FREQUENCY = 48.0f;
+constexpr float HAIRLINE_SOFTNESS = 0.02f;
+constexpr float NAPE_SOFTNESS = 0.012f;
+constexpr Vec3 EAR_LOBE_CLEARING{0.085f, 0.035f, 0.015f};
+constexpr Vec3 EAR_LOBE_RADII{0.035f, 0.025f, 0.04f};
+constexpr float EAR_LOBE_SOFTNESS = 0.006f;
+constexpr Vec3 FACE_OVAL_RADII{0.106f, 0.104f, 0.122f};
+constexpr float FACE_OVAL_FORWARD = 0.016f;
 constexpr float UNDERCUT_EDGE_ROUNDING = 0.018f;
 constexpr float GROWN_FACIAL_HAIR_CELL = 0.0035f, GROOMED_BEARD_CELL = 0.0025f;
 constexpr float FACIAL_HAIR_CLUMPS = 0.0012f, FACIAL_HAIR_CLUMP_FREQUENCY = 55.0f;
-constexpr float LOCK_BLEND = 0.006f;
+constexpr float LOCK_BLEND = 0.013f;
 constexpr float LOCK_SINK = 0.5f;
+constexpr float LOCK_EDGE_MARGIN = 0.012f;
 constexpr float LOCK_LENGTH_SPREAD = 0.4f;
 constexpr float LOCK_AZIMUTH_JITTER = 0.35f;
 constexpr float HIGHEST_LOCK_ELEVATION = 1.42f;
@@ -62,19 +101,51 @@ constexpr float SCALP_PROBE_START = 0.03f;
 constexpr float SCALP_PROBE_STEP = 0.0015f;
 constexpr float SCALP_PROBE_REACH = 0.2f;
 
-Vec3 hairFlowOrigin(Hair h) {
+Vec3 hairFlowOrigin(Hair h, Vec3 ponytailTie) {
     switch (h) {
         case Hair::SweptBack:
         case Hair::Mohawk:
         case Hair::Undercut: return FOREHEAD_PARTING;
         case Hair::SidePart: return SIDE_PARTING;
+        case Hair::Ponytail: return ponytailTie;
         default: return CROWN;
     }
+}
+
+Vec3 cubicBezier(const std::array<Vec3, 4>& control, float t) {
+    const float s = 1 - t;
+    return control[0] * (s * s * s) + control[1] * (3 * s * s * t) + control[2] * (3 * s * t * t) + control[3] * (t * t * t);
+}
+
+float softStep(float from, float to, float x) {
+    const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+}
+
+float ponytailRadius(float t) {
+    if (t < PONYTAIL_FULLEST_AT) return PONYTAIL_TIE_RADIUS + (PONYTAIL_FULL_RADIUS - PONYTAIL_TIE_RADIUS) * softStep(0, PONYTAIL_FULLEST_AT, t);
+    const float taper = std::pow((t - PONYTAIL_FULLEST_AT) / (1 - PONYTAIL_FULLEST_AT), PONYTAIL_TAPER_POWER);
+    return PONYTAIL_FULL_RADIUS + (PONYTAIL_TIP_RADIUS - PONYTAIL_FULL_RADIUS) * taper;
 }
 
 constexpr float HAIR_UNCOVERED = 1.0f;
 constexpr float HAIR_HIDDEN = -1.0f;
 constexpr float IRON_HELM_RIM = 0.1f;
+constexpr float BRIMMED_HAT_HAIR_TOP = 0.16f;
+constexpr float BRIMMED_HAT_CUT_SOFTNESS = 0.006f;
+constexpr float BRIMMED_HAT_CUT_TILT = -0.14f;
+
+bool wearsBrimmedHat(const ItemInfo& head) {
+    if (!head.id) return false;
+    switch (Headwear(head.piece)) {
+        case Headwear::GunnerHat:
+        case Headwear::WideHat:
+        case Headwear::TopHat:
+        case Headwear::Bowler:
+        case Headwear::FlatCap: return true;
+        default: return false;
+    }
+}
 
 bool wearsFaceMask(const ItemInfo& head) { return head.id && Headwear(head.piece) == Headwear::GunnerHat && (head.variant & HV_FACE_MASK); }
 
@@ -97,7 +168,39 @@ struct LockPattern {
     float tipRadius = 0.008f;
     float lift = 0.002f;
 };
-constexpr LockPattern CROPPED_LOCKS{};
+constexpr LockPattern CROPPED_LOCKS{5, 15, -0.3f, 0.055f, 0.015f, 0.008f, 0.004f};
+constexpr LockPattern PULLED_BACK_LOCKS{4, 13, -0.2f, 0.075f, 0.013f, 0.009f, 0.0015f};
+constexpr Vec3 CROPPED_TOP_CENTRE{0, 0.176f, 0.006f};
+constexpr Vec3 CROPPED_TOP_RADII{0.07f, 0.036f, 0.098f};
+constexpr float CROPPED_TOP_TOUSLE = 0.0035f;
+constexpr float CROPPED_TOP_TOUSLE_FREQUENCY = 38.0f;
+constexpr int CROPPED_TUFTS = 7;
+constexpr Vec3 CROPPED_TUFT_RADII{0.016f, 0.009f, 0.022f};
+constexpr float CROPPED_TUFT_SPREAD = 0.045f;
+constexpr float CROPPED_TUFT_BLEND = 0.008f;
+constexpr float CROPPED_TOP_BLEND = 0.03f;
+constexpr Vec3 FRINGE_PARTING{0.034f, 0.203f, 0.05f};
+constexpr Vec3 FRINGE_LONG_SIDE_TEMPLE{-0.087f, 0.122f, 0.052f};
+constexpr Vec3 FRINGE_SHORT_SIDE_TEMPLE{0.09f, 0.128f, 0.046f};
+constexpr int FRINGE_SWEEP_STRANDS = 5;
+constexpr float FRINGE_SWEEP_ROOT_RADIUS = 0.0075f;
+constexpr float FRINGE_SWEEP_TIP_RADIUS = 0.002f;
+constexpr float FRINGE_ROOT_SPAN = 0.08f;
+constexpr float FRINGE_BLEND = 0.01f;
+constexpr Vec3 PULLED_BACK_EAR_CLEARING{0.096f, 0.082f, -0.014f};
+constexpr Vec3 PULLED_BACK_EAR_RADII{0.03f, 0.042f, 0.042f};
+constexpr float PULLED_BACK_EAR_SOFTNESS = 0.014f;
+constexpr float FRINGE_CELL = 0.0035f;
+constexpr float FRINGE_DIP_INWARD = 0.035f;
+constexpr float FRINGE_LONG_SIDE_DIP = -0.012f;
+constexpr float FRINGE_SHORT_SIDE_DIP = 0.012f;
+constexpr float FRINGE_SCALP_INFLATE = -0.004f;
+constexpr float PULLED_BACK_HAIRLINE_SOFTNESS = 0.045f;
+constexpr float STRAND_LEAVES_FACE_FROM = 0.4f;
+constexpr float STRAND_LEAVES_FACE_TO = 0.72f;
+constexpr int FRINGE_SEGMENTS = 18;
+constexpr float SIDE_STRAND_ROOT_RADIUS = 0.006f;
+constexpr float SIDE_STRAND_TIP_RADIUS = 0.002f;
 constexpr LockPattern SWEPT_LOCKS{4, 13, -0.1f, 0.065f, 0.012f, 0.008f, 0.004f};
 constexpr LockPattern SLICKED_LOCKS{4, 12, -0.2f, 0.06f, 0.009f, 0.007f, 0.001f};
 constexpr LockPattern UNDERCUT_LOCKS{3, 12, 0.55f, 0.07f, 0.013f, 0.009f, 0.006f};
@@ -1105,15 +1208,24 @@ struct Outfit {
         flow.axis = S.P(r.head, toward) - flow.origin;
         flow.seam = S.P(r.head, seam) - S.P(r.head, {0, 0, 0});
         for (size_t i = firstLayer; i < S.layers.size(); ++i)
-            if (S.layers[i].slot == HAIR) S.layers[i].flow = flow;
+            if (S.layers[i].slot == HAIR && !S.layers[i].flow.on) S.layers[i].flow = flow;
     }
-    void combedLocks(int l, Vec3 origin, const LockPattern& pattern, uint32_t seedOff) {
+    Shape faceOval(float height, float softness = HAIRLINE_SOFTNESS) const {
+        const float z = S.mh ? MAKEHUMAN_HAIRLINE_Z : SCULPTED_HAIRLINE_Z;
+        return S.ell(r.head, {0, height - FACE_OVAL_RADII.y, z + FACE_OVAL_FORWARD}, FACE_OVAL_RADII, softness);
+    }
+    bool nearHairEdge(Vec3 p, const Shape& oval, float sides) const {
+        const float aboveNape = dot(p - S.P(r.head, {0, sides, 0}), S.D(r.head, {0, 1, 0}));
+        return aboveNape < LOCK_EDGE_MARGIN || oval.dist(p) < LOCK_EDGE_MARGIN;
+    }
+    void combedLocks(int l, Vec3 origin, const LockPattern& pattern, uint32_t seedOff, float height, float sides) {
         const int hd = r.head;
         Layer scalp = S.layers[I(l)];
         scalp.finish();
         const Vec3 centre = S.P(hd, HEAD_CENTRE), from = S.P(hd, origin);
         const Vec3 up = S.D(hd, {0, 1, 0}), forward = S.D(hd, {0, 0, 1}), side = cross(up, forward);
         mm::Rng rng(seed + seedOff);
+        const Shape oval = faceOval(height);
         for (int ring = 0; ring < pattern.rings; ++ring) {
             const float elevation = pattern.lowestElevation + (HIGHEST_LOCK_ELEVATION - pattern.lowestElevation) * (float(ring) + 0.5f) / float(pattern.rings);
             const int count = std::max(3, int(std::lround(float(pattern.perRing) * std::cos(elevation))));
@@ -1131,6 +1243,7 @@ struct Outfit {
                 const Vec3 tipDir = normalize(root + flow * len - centre);
                 Vec3 tipOnScalp;
                 if (!scalpAlong(scalp, centre, tipDir, tipOnScalp)) continue;
+                if (nearHairEdge(root, oval, sides) || nearHairEdge(tipOnScalp, oval, sides)) continue;
                 Shape lock = S.cone(hd, {}, hd, {}, pattern.rootRadius, pattern.tipRadius, LOCK_BLEND);
                 lock.c = root - dir * (pattern.rootRadius * LOCK_SINK);
                 lock.b = tipOnScalp + tipDir * (pattern.lift - pattern.tipRadius * LOCK_SINK);
@@ -1150,10 +1263,12 @@ struct Outfit {
     }
     void hairline(int l, float height, float sides) {
         const int hd = r.head;
-        const float z = S.mh ? MAKEHUMAN_HAIRLINE_Z : SCULPTED_HAIRLINE_Z;
-        S.add(l, S.cut(hd, {0, height, z}, {0, -0.8f, 1}, 0.006f)).noisy(HAIRLINE_RAGGEDNESS, 120, seed + 3);
-        S.add(l, S.cut(hd, {0, sides, 0}, {0, -1, 0}, 0.006f));
-        for (float sx : {1.0f, -1.0f}) S.add(l, S.ell(hd, {sx * 0.08f, 0.075f, 0.0f}, {0.03f, 0.04f, 0.035f}, 0.008f)).sub();
+        S.add(l, faceOval(height)).noisy(HAIRLINE_RAGGEDNESS, HAIRLINE_RAGGEDNESS_FREQUENCY, seed + 3).sub();
+        S.add(l, S.cut(hd, {0, sides, 0}, {0, -1, -0.12f}, NAPE_SOFTNESS)).noisy(HAIRLINE_RAGGEDNESS, HAIRLINE_RAGGEDNESS_FREQUENCY, seed + 4);
+        for (float sx : {1.0f, -1.0f}) {
+            S.add(l, S.ell(hd, {sx * 0.08f, 0.075f, 0.0f}, {0.03f, 0.04f, 0.035f}, 0.008f)).sub();
+            S.add(l, S.ell(hd, {sx * EAR_LOBE_CLEARING.x, EAR_LOBE_CLEARING.y, EAR_LOBE_CLEARING.z}, EAR_LOBE_RADII, EAR_LOBE_SOFTNESS)).sub();
+        }
     }
     int hairCap(int slot, float volume, float height = 0.158f, float sides = 0.045f, float noise = 0.0035f) {
         const int l = scalpLayer(slot, volume, noise);
@@ -1166,7 +1281,7 @@ struct Outfit {
     }
     int lockedCap(int slot, Vec3 origin, const LockPattern& locks, float volume, float height, float sides) {
         const int l = scalpLayer(slot, volume, 0.0015f);
-        combedLocks(l, origin, locks, 31);
+        combedLocks(l, origin, locks, 31, height, sides);
         hairline(l, height, sides);
         return l;
     }
@@ -1189,41 +1304,142 @@ struct Outfit {
     Vec3 overUpperBack(float heightBelowNeck, float standOff) {
         const Vec3 neck = S.P(r.neck, {0, 0, 0});
         const Vec3 world{0, neck.y - heightBelowNeck, 0};
-        const Vec3 onBack{0, world.y, S.outerZ(world, -1) - standOff};
-        return onBack - S.P(r.chest, {0, 0, 0});
+        return {0, world.y, S.outerZ(world, -1) - standOff};
     }
-    void ponytail(int slot) {
-        lockedCap(slot, CROWN, SLICKED_LOCKS, 0.002f, 0.165f, 0.05f);
-        const int l = S.layer(slot, 0.006f);
-        S.add(l, S.ell(r.head, PONYTAIL_TIE, {0.026f, 0.024f, 0.024f}, 0.008f)).rigid(r.head);
-        const Vec3 crest = PONYTAIL_TIE + Vec3{0, -0.07f, -0.035f};
-        const Vec3 nape = overUpperBack(PONYTAIL_NAPE_BELOW_NECK, PONYTAIL_FULL_RADIUS);
-        const Vec3 tip = overUpperBack(PONYTAIL_TIP_BELOW_NECK, PONYTAIL_TIP_RADIUS * 2.0f);
-        for (float sx : {-1.0f, 0.0f, 1.0f}) {
-            const Vec3 spread{sx * 0.009f, 0, 0};
-            const uint32_t lockSeed = seed + 40 + uint32_t(sx + 1);
-            S.add(l, S.cone(r.head, PONYTAIL_TIE + Vec3{0, -0.006f, -0.014f}, r.head, crest + spread, 0.017f, 0.022f, 0.012f)).noisy(0.002f, 50, lockSeed).rigid(r.head);
-            S.add(l, S.cone(r.head, crest + spread, r.chest, nape + spread, 0.022f, 0.018f, 0.012f)).noisy(0.002f, 50, lockSeed);
-            S.add(l, S.cone(r.chest, nape + spread, r.chest, tip + spread * 0.5f, 0.018f, PONYTAIL_TIP_RADIUS, 0.01f)).noisy(0.002f, 50, lockSeed);
+    void tousledTop(int l) {
+        S.add(l, S.ell(r.head, CROPPED_TOP_CENTRE, CROPPED_TOP_RADII, CROPPED_TOP_BLEND)).noisy(CROPPED_TOP_TOUSLE, CROPPED_TOP_TOUSLE_FREQUENCY, seed + 6).rigid(r.head);
+        mm::Rng rng(seed + 7);
+        for (int i = 0; i < CROPPED_TUFTS; ++i) {
+            const float across = float(rng.range(-1.0, 1.0)) * CROPPED_TUFT_SPREAD;
+            const float along = float(rng.range(-1.0, 1.0)) * CROPPED_TUFT_SPREAD * 1.4f;
+            const Vec3 centre = CROPPED_TOP_CENTRE + Vec3{across, CROPPED_TOP_RADII.y * 0.75f, along};
+            const float tilt = float(rng.range(-0.5, 0.5));
+            S.add(l, S.ell(r.head, centre, CROPPED_TUFT_RADII, CROPPED_TUFT_BLEND, {tilt, 0, 0})).rigid(r.head);
         }
+    }
+    void cropped(int slot, bool underHat) {
+        const int l = scalpLayer(slot, 0.0f, 0.0015f);
+        if (!underHat) tousledTop(l);
+        combedLocks(l, CROWN, CROPPED_LOCKS, 31, 0.158f, 0.045f);
+        hairline(l, 0.158f, 0.045f);
+    }
+    std::array<Vec3, 4> ponytailCurve(Vec3 tieLocal, Vec3 riseLocal) {
+        const Vec3 tie = S.P(r.head, tieLocal);
+        const Vec3 rise = S.P(r.head, tieLocal + riseLocal);
+        return {tie, rise, overUpperBack(PONYTAIL_MID_BELOW_NECK, PONYTAIL_FULL_RADIUS * 1.5f), overUpperBack(PONYTAIL_TIP_BELOW_NECK, PONYTAIL_TIP_STANDOFF)};
+    }
+    void ponytailBundle(int l, const std::array<Vec3, 4>& curve, const PonytailBundle& bundle) {
+        const Vec3 start = curve[0] + bundle.offset * 0.35f;
+        Vec3 previous = start;
+        float previousRadius = PONYTAIL_TIE_RADIUS * bundle.thickness;
+        for (int i = 1; i <= PONYTAIL_SEGMENTS; ++i) {
+            const float along = float(i) / float(PONYTAIL_SEGMENTS);
+            const float t = along * bundle.length;
+            const float spread = softStep(0, PONYTAIL_FULLEST_AT, along);
+            const float wave = PONYTAIL_WAVE_AMPLITUDE * along * std::sin(2 * PI * PONYTAIL_WAVES * along + bundle.wavePhase * PONYTAIL_BUNDLE_PHASE);
+            const Vec3 point = cubicBezier(curve, t) + bundle.offset * spread * (1 - PONYTAIL_TIP_FAN * along) + Vec3{wave, 0, wave * PONYTAIL_WAVE_DEPTH};
+            const float radius = std::max(ponytailRadius(along) * bundle.thickness, PONYTAIL_TIP_RADIUS);
+            Shape segment = S.cone(r.head, {}, r.head, {}, previousRadius, radius, PONYTAIL_BLEND);
+            segment.c = previous;
+            segment.b = point;
+            const float chestWeight = PONYTAIL_MAX_CHEST_WEIGHT * softStep(PONYTAIL_CHEST_WEIGHT_FROM, PONYTAIL_CHEST_WEIGHT_TO, along);
+            S.add(l, segment.rigid(r.head, r.chest, chestWeight));
+            previous = point;
+            previousRadius = radius;
+        }
+    }
+    void combLayer(int l, Vec3 originWorld, Vec3 axisWorld, Vec3 seamWorld) {
+        HairFlow& flow = S.layers[I(l)].flow;
+        flow.on = true;
+        flow.origin = originWorld;
+        flow.axis = axisWorld;
+        flow.seam = seamWorld;
+    }
+    void ponytail(int slot, bool underHat) {
+        const Vec3 tieLocal = underHat ? PONYTAIL_LOW_TIE : PONYTAIL_HIGH_TIE;
+        const int cap = lockedCap(slot, tieLocal, PULLED_BACK_LOCKS, 0.003f, 0.165f, 0.05f);
+        S.add(cap, faceOval(0.165f, PULLED_BACK_HAIRLINE_SOFTNESS)).sub();
+        S.add(cap, S.ell(r.head, SIDE_PARTING + Vec3{0, 0.008f, -0.03f}, {0.0022f, 0.009f, 0.055f}, 0.004f)).sub();
+        for (float side : {1.0f, -1.0f}) S.add(cap, S.ell(r.head, {side * PULLED_BACK_EAR_CLEARING.x, PULLED_BACK_EAR_CLEARING.y, PULLED_BACK_EAR_CLEARING.z}, PULLED_BACK_EAR_RADII, PULLED_BACK_EAR_SOFTNESS)).sub();
+        const int tail = S.layer(slot, PONYTAIL_CELL);
+        const std::array<Vec3, 4> curve = ponytailCurve(tieLocal, underHat ? PONYTAIL_RISE_UNDER_HEADWEAR : PONYTAIL_RISE);
+        for (const PonytailBundle& bundle : PONYTAIL_BUNDLES) ponytailBundle(tail, curve, bundle);
+        combLayer(tail, curve[0], curve[3] - curve[0], S.D(r.head, {0, 0, 1}));
         const int band = S.layer(LEATHER, 0.003f);
-        S.add(band, S.ell(r.head, PONYTAIL_TIE + Vec3{0, -0.005f, -0.016f}, {0.019f, 0.011f, 0.013f}, 0.002f)).rigid(r.head);
-        faceFramingStrands(l);
+        S.add(band, S.ell(r.head, tieLocal + Vec3{0, -0.002f, -0.012f}, {0.02f, 0.015f, 0.012f}, 0.002f)).rigid(r.head);
+        sweptFringe(slot);
     }
-    void faceFramingStrands(int l) {
-        for (float sx : {-1.0f, 1.0f}) {
-            const uint32_t strandSeed = seed + 47 + uint32_t(sx + 1);
-            for (float forward : {0.0f, 0.016f}) {
-                const Vec3 root{sx * (0.06f - forward), 0.17f, 0.05f + forward}, cheek{sx * 0.078f, 0.095f, 0.04f + forward}, end{sx * 0.074f, 0.035f, 0.03f + forward};
-                S.add(l, S.cone(r.head, root, r.head, cheek, 0.012f, 0.01f, 0.008f)).noisy(0.0015f, 60, strandSeed).rigid(r.head);
-                S.add(l, S.cone(r.head, cheek, r.head, end, 0.01f, 0.004f, 0.008f)).noisy(0.0015f, 60, strandSeed).rigid(r.head);
-            }
+    Layer scalpProbe(float inflate) {
+        const int l = scalpLayer(HAIR, inflate, 0);
+        Layer probe = S.layers[I(l)];
+        S.layers.pop_back();
+        probe.finish();
+        return probe;
+    }
+    Vec3 layOnScalp(const Layer& scalp, Vec3 world) {
+        const Vec3 centre = S.P(r.head, HEAD_CENTRE);
+        const Vec3 dir = normalize(world - centre);
+        Vec3 hit;
+        return scalpAlong(scalp, centre, dir, hit) ? hit : world;
+    }
+    void addStrandSegment(int l, Vec3 from, Vec3 to, float fromRadius, float toRadius) {
+        Shape segment = S.cone(r.head, {}, r.head, {}, fromRadius, toRadius, FRINGE_BLEND);
+        segment.c = from;
+        segment.b = to;
+        S.add(l, segment.rigid(r.head));
+    }
+    void strandOverScalp(int l, const Layer& scalp, const std::array<Vec3, 4>& control, float rootRadius, float tipRadius) {
+        Vec3 previous = layOnScalp(scalp, S.P(r.head, control[0]));
+        float previousRadius = rootRadius;
+        for (int i = 1; i <= FRINGE_SEGMENTS; ++i) {
+            const float t = float(i) / float(FRINGE_SEGMENTS);
+            const Vec3 point = layOnScalp(scalp, S.P(r.head, cubicBezier(control, t)));
+            const float radius = rootRadius + (tipRadius - rootRadius) * t * t;
+            addStrandSegment(l, previous, point, previousRadius, radius);
+            previous = point;
+            previousRadius = radius;
         }
+    }
+    void sweepToTemple(int l, const Layer& scalp, Vec3 temple, float side, float dipHeight) {
+        for (int k = 0; k < FRINGE_SWEEP_STRANDS; ++k) {
+            const float across = float(k) / float(FRINGE_SWEEP_STRANDS - 1);
+            const Vec3 root = FRINGE_PARTING + Vec3{0, -0.004f * across, 0.042f - FRINGE_ROOT_SPAN * across};
+            const Vec3 end = temple + Vec3{0, -0.004f - 0.012f * across, -0.002f - 0.034f * across};
+            const Vec3 dip = temple + Vec3{-side * FRINGE_DIP_INWARD, dipHeight + 0.04f * across, 0.02f - 0.02f * across};
+            strandOverScalp(l, scalp, {root, root + Vec3{side * 0.05f, 0.012f, 0.012f}, dip, end}, FRINGE_SWEEP_ROOT_RADIUS, FRINGE_SWEEP_TIP_RADIUS);
+        }
+    }
+    void faceFramingStrand(int l, const Layer& scalp, float side, float forward, float reach) {
+        const std::array<Vec3, 4> control{Vec3{side * 0.08f, 0.13f, 0.055f + forward}, Vec3{side * 0.083f, 0.07f, 0.066f + forward},
+                                          Vec3{side * 0.086f, 0.0f, 0.052f + forward * 0.6f}, Vec3{side * 0.06f, reach, 0.04f + forward * 0.2f}};
+        Vec3 previous = layOnScalp(scalp, S.P(r.head, control[0]));
+        float previousRadius = SIDE_STRAND_ROOT_RADIUS;
+        for (int i = 1; i <= FRINGE_SEGMENTS; ++i) {
+            const float t = float(i) / float(FRINGE_SEGMENTS);
+            const Vec3 hanging = S.P(r.head, cubicBezier(control, t));
+            const Vec3 point = lerp3(layOnScalp(scalp, hanging), hanging, softStep(STRAND_LEAVES_FACE_FROM, STRAND_LEAVES_FACE_TO, t));
+            const float radius = SIDE_STRAND_ROOT_RADIUS + (SIDE_STRAND_TIP_RADIUS - SIDE_STRAND_ROOT_RADIUS) * t * t;
+            addStrandSegment(l, previous, point, previousRadius, radius);
+            previous = point;
+            previousRadius = radius;
+        }
+    }
+    void sweptFringe(int slot) {
+        const int l = S.layer(slot, FRINGE_CELL);
+        const Layer scalp = scalpProbe(FRINGE_SCALP_INFLATE);
+        sweepToTemple(l, scalp, FRINGE_LONG_SIDE_TEMPLE, -1, FRINGE_LONG_SIDE_DIP);
+        sweepToTemple(l, scalp, FRINGE_SHORT_SIDE_TEMPLE, 1, FRINGE_SHORT_SIDE_DIP);
+        for (float side : {-1.0f, 1.0f}) {
+            faceFramingStrand(l, scalp, side, 0.0f, -0.07f);
+            faceFramingStrand(l, scalp, side, -0.008f, -0.05f);
+        }
+        const Vec3 parting = S.P(r.head, FRINGE_PARTING);
+        combLayer(l, parting, S.P(r.head, HEAD_CENTRE) - parting, S.D(r.head, {0, 0, -1}));
     }
     void undercut(int slot) {
         shavedScalp(slot, 0.17f, 0.06f);
         const int l = scalpLayer(slot, 0.006f, 0.0015f);
-        combedLocks(l, FOREHEAD_PARTING, UNDERCUT_LOCKS, 33);
+        combedLocks(l, FOREHEAD_PARTING, UNDERCUT_LOCKS, 33, 0.17f, 0.06f);
         S.add(l, S.cut(r.head, {0, 0.168f, 0}, {0, -1, 0.15f}, UNDERCUT_EDGE_ROUNDING));
         hairline(l, 0.17f, 0.06f);
     }
@@ -1231,7 +1447,7 @@ struct Outfit {
         const int l = lockedCap(slot, SIDE_PARTING, PARTED_LOCKS, 0.004f, 0.16f, 0.045f);
         S.add(l, S.ell(r.head, SIDE_PARTING + Vec3{0, 0.006f, -0.03f}, {0.0025f, 0.012f, 0.06f}, 0.003f)).sub();
     }
-    void curls(int slot) { lockedCap(slot, CROWN, CURLS, 0.012f, 0.155f, 0.04f); }
+    void curls(int slot) { lockedCap(slot, CROWN, CURLS, 0.012f, 0.16f, 0.04f); }
     void braid(int slot) {
         const int l = S.layer(slot, 0.006f);
         const Vec3 a = S.P(r.head, {0, 0.07f, -0.1f}), b = S.P(r.chest, {0, 0.02f, -0.2f});
@@ -1704,9 +1920,11 @@ void dressOutfit(Sculptor& S) {
     Outfit o{S, r, S.seed * 7919u + 17u, S.clothOffset};
 
     const float rim = hairRim(equippedItem(a, EQ_HEAD));
+    const bool tailUnderHeadwear = wearsBrimmedHat(equippedItem(a, EQ_HEAD)) || rim != HAIR_UNCOVERED;
+    const bool underBrimmedHat = wearsBrimmedHat(equippedItem(a, EQ_HEAD));
     const size_t hairFrom = S.layers.size();
     switch (rim == HAIR_HIDDEN ? Hair::Bald : a.hair()) {
-        case Hair::Cropped: o.lockedCap(HAIR, CROWN, CROPPED_LOCKS, 0.0f, 0.158f, 0.045f); break;
+        case Hair::Cropped: o.cropped(HAIR, underBrimmedHat); break;
         case Hair::SweptBack: o.lockedCap(HAIR, FOREHEAD_PARTING, SWEPT_LOCKS, 0.004f, 0.172f, 0.05f); break;
         case Hair::Mohawk: o.mohawk(HAIR); break;
         case Hair::Long: o.hairLong(HAIR, 0.32f); break;
@@ -1716,7 +1934,7 @@ void dressOutfit(Sculptor& S) {
             break;
         case Hair::Topknot: o.topknot(HAIR, false); break;
         case Hair::Bun: o.topknot(HAIR, true); break;
-        case Hair::Ponytail: o.ponytail(HAIR); break;
+        case Hair::Ponytail: o.ponytail(HAIR, tailUnderHeadwear); break;
         case Hair::Undercut: o.undercut(HAIR); break;
         case Hair::SidePart: o.sidePart(HAIR); break;
         case Hair::Curls: o.curls(HAIR); break;
@@ -1724,7 +1942,9 @@ void dressOutfit(Sculptor& S) {
     }
     if (rim != HAIR_UNCOVERED)
         for (size_t i = hairFrom; i < S.layers.size(); ++i) S.add(int(i), S.cut(r.head, {0, rim, 0}, {0, 1, -0.25f}, 0.004f));
-    o.combFrom(hairFrom, hairFlowOrigin(a.hair()), HEAD_CENTRE, {0, 0, 1});
+    if (underBrimmedHat)
+        for (size_t i = hairFrom; i < S.layers.size(); ++i) S.add(int(i), S.cut(r.head, {0, BRIMMED_HAT_HAIR_TOP, 0}, {0, 1, BRIMMED_HAT_CUT_TILT}, BRIMMED_HAT_CUT_SOFTNESS));
+    o.combFrom(hairFrom, hairFlowOrigin(a.hair(), tailUnderHeadwear ? PONYTAIL_LOW_TIE : PONYTAIL_HIGH_TIE), HEAD_CENTRE, {0, 0, 1});
     const size_t beardFrom = S.layers.size();
     if (S.human() && !wearsFaceMask(equippedItem(a, EQ_HEAD))) o.facialHair(HAIR, a.facialHair());
     o.combFrom(beardFrom, BEARD_FLOW_ORIGIN, BEARD_FLOW_TOWARD, BEARD_FLOW_SEAM);
