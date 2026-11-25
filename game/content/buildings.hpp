@@ -33,6 +33,8 @@ enum class Piece : int {
     WaterTank, FactoryChimney,
     // hand-modelled (buildings_modelled.cpp)
     TurretStorey, TurretCorbel, TurretRoof, Spire, TowerStorey, ClockFace, BridgeSegment, Airship,
+    BayDoorOpen, BayFactoryGateOpen, InteriorBox,
+    FurTable, FurChair, FurBed, FurShelf, FurStove, FurCounter, FurCrates, FurBarrel, FurWorkbench, FurStairs, FurLamp,
     COUNT
 };
 constexpr int PIECE_COUNT = int(Piece::COUNT);

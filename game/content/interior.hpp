@@ -6,6 +6,7 @@
 // one, so all rooms are reachable from every entrance), a stairwell, furniture with collision boxes that keep the
 // doorways clear, and a lamp per room. CityPlan::blocked() uses it for collision (rooms are walkable, walls and
 // furniture block); buildings.cpp turns it into kit pieces. No GPU code.
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -41,8 +42,9 @@ enum class FurnitureKind : uint8_t { Table, Chair, Bed, Shelf, Stove, Counter, C
 struct Furniture {
     FurnitureKind kind;
     mm::Vec3 pos;           // base centre (y = floor)
-    float yaw = 0;          // multiples of 90 degrees
-    mm::Vec2 half{0, 0};    // collision half extents in world x / z (0 = walk through, e.g. lamps)
+    float yaw = 0;
+    mm::Vec2 half{0, 0};
+    mm::Vec2 facing() const { return {std::sin(yaw), std::cos(yaw)}; }
 };
 
 struct BuildingInterior {
@@ -56,13 +58,14 @@ struct BuildingInterior {
 
     /** Walls or furniture within `margin` of (x, z) (only meaningful inside the building's rect grown by margin). */
     bool blocked(float x, float z, float margin) const;
+    bool wallBlocked(float x, float z, float margin) const;
+    bool walkable() const;
+    mm::Vec2 clampInside(mm::Vec2 p, float gap) const;
     /** Index of the room containing (x, z), or -1. */
     int roomAt(float x, float z) const;
 };
 
-/** Work in progress: collision only lets actors into houses once buildings.cpp draws the interiors (shell with door
- *  openings, rooms, furniture). Until then houses stay solid; the interiors are planned and tested regardless. */
-constexpr bool HOUSES_WALKABLE = false;
+constexpr bool HOUSES_WALKABLE = true;
 
 constexpr float SHELL = 0.45f;      // exterior wall thickness (facade panels included)
 constexpr float PARTITION = 0.15f;  // interior walls

@@ -94,6 +94,7 @@ add_library(mm_game_logic STATIC
   game/content/city.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
+  game/content/buildings_interior.cpp
   game/content/interior.cpp
   game/sim/anim_layers.cpp
   game/content/minimap_map.cpp
