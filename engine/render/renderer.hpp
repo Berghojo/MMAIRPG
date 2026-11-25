@@ -139,6 +139,7 @@ struct RenderStats {
 class Renderer {
 public:
     static constexpr int CASCADES = 4;
+    static constexpr int UNDERCITY_TILE_UNIFORMS = 8;
 
     Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, MaterialArrays terrainMaterials, MaterialArrays vegetationMaterials,
              std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
@@ -190,8 +191,8 @@ public:
         skinUnderwearNormal_ = std::move(normal);
         skinUnderwearLayers_ = layers;
     }
-    /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
-    void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
+    void setCharacterMaterials(MaterialArrays m);
+    void setUndercityMaterials(MaterialArrays m);
 
 private:
     struct FrameUbo {
@@ -257,6 +258,7 @@ private:
     GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_;
     int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0;
     MaterialArrays charMaterials_;
+    MaterialArrays underMaterials_;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;
     std::array<Mat4, CASCADES> cascadeMat_;

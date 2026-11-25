@@ -22,6 +22,7 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -232,10 +233,14 @@ private:
     // streamed material textures
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
+        mm::MaterialArrays undercity;
         mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal;
         int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
+    std::array<float, CHARACTER_LAYERS> scannedCharacterTile_{};
+    void rememberScannedCharacterTiles(const mm::MaterialArrays& characters);
+    void applyScanRelief(mm::DynamicInstance& d) const;
     std::unique_ptr<mm::TextureStreamer> streamer_;
     std::chrono::steady_clock::time_point startTime_;
     bool firstFrameLogged_ = false, residencyLogged_ = false;

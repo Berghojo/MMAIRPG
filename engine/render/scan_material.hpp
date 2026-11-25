@@ -7,6 +7,7 @@
 // matters for shading (normal convention, height range) happens here so the tests cover it.
 #include <array>
 #include <cstdint>
+#include <istream>
 #include <string>
 #include <vector>
 
@@ -46,12 +47,15 @@ MaterialField toField(const ScanLayer& l);
  */
 std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& reference, float strength);
 
-/**
- * Turns a scan into a modulation layer (MaterialSpec::modulation, e.g. character relief) like the recipe
- * `reference` it replaces: the albedo is scaled per channel to the recipe's mean multiplier (only the scan's
- * relative variation survives, desaturated to a fifth of its chroma; the slot palette keeps the colour), roughness becomes an offset around 0.5
- * (deviation from the scan's mean x `roughGain`). Height, normals and AO are kept.
- */
-void toModulation(MaterialField& scan, const MaterialField& reference, float roughGain);
+struct ModulationTuning {
+    float albedoContrast = 1.0f;
+    float chroma = 0.2f;
+    float roughnessContrast = 0.6f;
+};
+
+void toModulation(MaterialField& scan, const MaterialField& recipe, const ModulationTuning& tuning);
+
+inline constexpr int MAX_TILE_LAYERS = 16;
+std::array<float, MAX_TILE_LAYERS> readTileSizes(std::istream& tilesTxt);
 
 }  // namespace mm::scan

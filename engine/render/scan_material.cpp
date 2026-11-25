@@ -8,6 +8,17 @@
 namespace mm::scan {
 namespace {
 constexpr uint32_t VERSION = 1;
+
+std::array<double, 3> meanAlbedo(const MaterialField& f) {
+    std::array<double, 3> m{};
+    const size_t n = f.albedo.size() / 3;
+    for (size_t i = 0; i < n; ++i)
+        for (size_t c = 0; c < 3; ++c) m[c] += f.albedo[i * 3 + c];
+    for (double& v : m) v /= double(std::max<size_t>(n, 1));
+    return m;
+}
+
+double luminance(const std::array<double, 3>& rgb) { return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]; }
 }
 
 bool readScanLayer(const std::string& path, ScanLayer& out, std::string& error) {
@@ -99,15 +110,7 @@ MaterialField toField(const ScanLayer& l) {
 }
 
 std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& reference, float strength) {
-    auto mean = [](const MaterialField& f) {
-        std::array<double, 3> m{};
-        const size_t n = f.albedo.size() / 3;
-        for (size_t i = 0; i < n; ++i)
-            for (int c = 0; c < 3; ++c) m[size_t(c)] += f.albedo[i * 3 + size_t(c)];
-        for (double& v : m) v /= double(std::max<size_t>(n, 1));
-        return m;
-    };
-    const std::array<double, 3> a = mean(scan), b = mean(reference);
+    const std::array<double, 3> a = meanAlbedo(scan), b = meanAlbedo(reference);
     std::array<float, 3> gain{};
     for (int c = 0; c < 3; ++c) {
         const float g = a[size_t(c)] > 1e-6 ? float(b[size_t(c)] / a[size_t(c)]) : 1.0f;
@@ -117,20 +120,35 @@ std::array<float, 3> matchAlbedoMean(MaterialField& scan, const MaterialField& r
     return gain;
 }
 
-constexpr float MODULATION_CHROMA = 0.2f;
-
-void toModulation(MaterialField& scan, const MaterialField& reference, float roughGain) {
-    // photo stains are mostly hue (patina, dye): keep a fifth of the chroma, the slot palette colours the rest
-    for (size_t i = 0; i + 2 < scan.albedo.size(); i += 3) {
-        const float l = 0.2126f * scan.albedo[i] + 0.7152f * scan.albedo[i + 1] + 0.0722f * scan.albedo[i + 2];
-        for (size_t c = 0; c < 3; ++c) scan.albedo[i + c] = l + (scan.albedo[i + c] - l) * MODULATION_CHROMA;
+void toModulation(MaterialField& scan, const MaterialField& recipe, const ModulationTuning& tuning) {
+    const size_t n = scan.alpha.size();
+    if (n == 0 || scan.albedo.size() != n * 3) return;
+    const std::array<double, 3> scanMean = meanAlbedo(scan);
+    const std::array<double, 3> recipeMean = meanAlbedo(recipe);
+    const double scanMeanLuminance = std::max(luminance(scanMean), 1e-4);
+    const float chroma = std::clamp(tuning.chroma, 0.0f, 1.0f);
+    for (size_t i = 0; i < n; ++i) {
+        float* texel = &scan.albedo[i * 3];
+        const float brightness = float(luminance({texel[0], texel[1], texel[2]}) / scanMeanLuminance);
+        for (size_t c = 0; c < 3; ++c) {
+            const float hue = texel[c] / float(std::max(scanMean[c], 1e-4));
+            const float variation = brightness + (hue - brightness) * chroma;
+            const float multiplier = std::max(1.0f + (variation - 1.0f) * tuning.albedoContrast, 0.0f);
+            texel[c] = std::min(multiplier * float(recipeMean[c]), 1.0f);
+        }
     }
-    matchAlbedoMean(scan, reference, 1.0f);
-    double mean = 0;
-    for (float r : scan.alpha) mean += r;
-    mean /= double(std::max<size_t>(scan.alpha.size(), 1));
-    for (float& r : scan.alpha) r = std::clamp(0.5f + (r - float(mean)) * roughGain, 0.0f, 1.0f);
+    double roughnessSum = 0;
+    for (float r : scan.alpha) roughnessSum += r;
+    const float meanRoughness = float(roughnessSum / double(n));
+    for (float& r : scan.alpha) r = std::clamp(0.5f + (r - meanRoughness) * tuning.roughnessContrast, 0.0f, 1.0f);
     scan.modulation = true;
+}
+
+std::array<float, MAX_TILE_LAYERS> readTileSizes(std::istream& tilesTxt) {
+    std::array<float, MAX_TILE_LAYERS> tiles{};
+    float metres = 0;
+    for (size_t i = 0; i < tiles.size() && (tilesTxt >> metres); ++i) tiles[i] = std::isfinite(metres) ? std::clamp(metres, 0.0f, 100.0f) : 0.0f;
+    return tiles;
 }
 
 }  // namespace mm::scan

@@ -172,6 +172,21 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     exposure_.upload(0, 0, gl::RED, gl::FLOAT, &unset);
 }
 
+void Renderer::setCharacterMaterials(MaterialArrays m) {
+    charMaterials_ = std::move(m);
+    int scannedLayers = 0;
+    for (int i = 0; i < std::min(charMaterials_.layers, int(charMaterials_.tileMetres.size())); ++i)
+        if (charMaterials_.tileMetres[size_t(i)] > 0.0f) scannedLayers |= 1 << i;
+    dynMain_->use().setInt("u_cScanMask", scannedLayers);
+}
+
+void Renderer::setUndercityMaterials(MaterialArrays m) {
+    underMaterials_ = std::move(m);
+    dynMain_->use().setInt("u_uLayers", underMaterials_.layers);
+    for (int i = 0; i < UNDERCITY_TILE_UNIFORMS; ++i)
+        dynMain_->setFloat(("u_uTile[" + std::to_string(i) + "]").c_str(), underMaterials_.tileMetres[size_t(i)]);
+}
+
 void Renderer::setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials) {
     city_ = std::make_unique<StaticProps>(meshes_, std::move(types), instances);
     cityMaterials_ = std::move(materials);
@@ -618,6 +633,11 @@ void Renderer::renderScene(const FrameState& f) {
             charMaterials_.albedo.bind(12);
             charMaterials_.normal.bind(13);
             charMaterials_.aux.bind(14);
+        }
+        if (underMaterials_.layers > 0) {
+            underMaterials_.albedo.bind(21);
+            underMaterials_.normal.bind(22);
+            underMaterials_.aux.bind(23);
         }
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover

@@ -105,6 +105,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   props into one mesh per material batch at load (`buildDungeonView`); only braziers, seal and floor seal
   are per-frame instances. DYNAMIC_FS types 5-8 shade it (negative seed = interior: no sun, emissive only).
   `DungeonLayout::lights` / `vents` list the light-emitting props and steam vents for lights/particles.
+  Optional photo scans (`scan_undercity_*`, `game::UndercityLayer`) bind to texture units **21-23** and replace
+  the procedural masonry/metal of types 5/6 (`u_uLayers` = 0 without them).
 - Townsfolk: `game/sim/nav.*` (NavGraph over `CityNav`, A*, funnel, ORCA, SpatialHash; `makeTestTown`
   for tests only), `game/sim/npc.*` (NpcSim: roles, schedule utility AI, perception, barks, `NpcMind`
   hook), `game/sim/npc_anim.*` (pose; `npcStepLength` is shared by sim and animator so feet do not

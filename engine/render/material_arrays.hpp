@@ -1,8 +1,10 @@
 #pragma once
+#include <array>
 #include <string>
 #include <vector>
 
 #include "engine/gfx/gpu.hpp"
+#include "engine/render/scan_material.hpp"
 #include "engine/render/texcodec.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/render/texture_budget.hpp"
@@ -21,8 +23,7 @@ struct MaterialArrays {
     int size = 0, layers = 0;
     bool compressed = false;
     size_t bytes = 0;  // GPU memory of all three arrays incl. mips
-    /** Real-world tile size per layer in metres from `<prefix>_tiles.txt` (scans); 0 = the shader's default. */
-    float tileMetres[16] = {};
+    std::array<float, scan::MAX_TILE_LAYERS> tileMetres{};
 };
 
 /** Headers of the DDS files of one texture set (no texel data yet): what the VRAM budget is computed from. */
