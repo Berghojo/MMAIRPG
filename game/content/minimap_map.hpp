@@ -83,6 +83,18 @@ struct MinimapLayout {
 };
 MinimapLayout minimapLayout(float s, int screenW);
 
+// ------------------------------------------------------------------ boss arena panel
+
+/** Fixed top-down view of one boss arena inside a panel: x to the right, deeper into the arena (+z) up. */
+struct ArenaView {
+    float left = 0, bottom = 0, x0 = 0, z0 = 0, pxPerMetre = 1;
+    mm::Vec2 toPanel(mm::Vec2 world) const { return {left + (world.x - x0) * pxPerMetre, bottom - (world.y - z0) * pxPerMetre}; }
+};
+/** Fits `arena` into the panel (x, y, w, h) with `margin` px around it, centred, keeping the aspect ratio. */
+ArenaView makeArenaView(const Rect& arena, float x, float y, float w, float h, float margin);
+/** Panel rectangle of a world rectangle clipped to `clip` (x, y = top left); false when nothing is left. */
+bool arenaPanelRect(const ArenaView& v, const Rect& clip, const Rect& r, float& x, float& y, float& w, float& h);
+
 // ------------------------------------------------------------------ markers
 
 enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom };

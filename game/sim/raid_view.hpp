@@ -1,6 +1,8 @@
 #pragma once
 #include <algorithm>
 
+#include "game/sim/dungeon.hpp"
+
 namespace game {
 
 constexpr float RAID_BANNER_SECONDS = 4.5f;
@@ -15,5 +17,9 @@ inline float raidBannerAlpha(float secondsLeft) {
     const float fadeOut = std::clamp(secondsLeft / RAID_BANNER_FADE_OUT, 0.0f, 1.0f);
     return std::min(fadeIn, fadeOut);
 }
+
+struct InstanceRun;
+
+const char* raidObjective(const InstanceRun& run, RaidBoss boss);
 
 }  // namespace game

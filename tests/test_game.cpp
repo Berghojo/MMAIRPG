@@ -25,6 +25,8 @@
 #include "game/sim/formation.hpp"
 #include "game/sim/raid_escape.hpp"
 #include "game/sim/raid_view.hpp"
+#include "game/ui/raid_layout.hpp"
+#include "game/content/minimap_map.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -997,6 +999,60 @@ TEST("Raid-Banner: blendet ein, steht, blendet aus") {
     CHECK_NEAR(game::raidBannerAlpha(game::RAID_BANNER_SECONDS * 0.5f), 1.0, 1e-6);
     CHECK_NEAR(game::raidBannerAlpha(0.0f), 0.0, 1e-6);
     CHECK(game::raidBannerAlpha(0.6f) > 0.4f && game::raidBannerAlpha(0.6f) < 0.6f);
+}
+
+TEST("Raid-Rahmen: zehn Felder in zwei Gruppen, ohne Ueberlappung, Gruppe nach Platz") {
+    for (const float u : {0.67f, 1.0f, 2.0f}) {
+        const game::raidhud::FrameLayout L = game::raidhud::frameLayout(u, 24 * u, 200 * u);
+        for (int i = 0; i < game::PARTY_SIZE; ++i) {
+            for (int j = i + 1; j < game::PARTY_SIZE; ++j) CHECK(!L.frame[size_t(i)].overlaps(L.frame[size_t(j)]));
+            for (const game::raidhud::Box& header : L.header) CHECK(!L.frame[size_t(i)].overlaps(header));
+            CHECK(L.frame[size_t(i)].y + L.frame[size_t(i)].h <= L.bottom + 0.01f);
+            const int group = game::groupOf(i);
+            CHECK(L.frame[size_t(i)].y > L.header[size_t(group)].y);
+            if (group + 1 < game::raidhud::GROUPS) CHECK(L.frame[size_t(i)].y < L.header[size_t(group + 1)].y);
+        }
+        CHECK(L.header[0].overlaps(L.header[1]) == false);
+    }
+    CHECK(game::raidhud::frameLayout(1, 0, 0).bottom < 400);
+}
+
+TEST("Raid-Strahlungsfarbe: gruen ueber gelb nach rot, Anteil begrenzt") {
+    const uint32_t low = game::raidhud::radiationColour(0), high = game::raidhud::radiationColour(1);
+    CHECK((low & 255u) < (high & 255u));
+    CHECK(((low >> 8) & 255u) > ((high >> 8) & 255u));
+    CHECK_EQ(game::raidhud::radiationColour(-3), low);
+    CHECK_EQ(game::raidhud::radiationColour(7), high);
+    CHECK_NEAR(game::raidhud::radiationFraction(5.0f, 10.0f), 0.5, 1e-6);
+    CHECK_NEAR(game::raidhud::radiationFraction(50.0f, 10.0f), 1.0, 1e-6);
+}
+
+TEST("Arena-Karte: passt in das Feld, tiefer in der Arena liegt weiter oben, Teilstuecke werden beschnitten") {
+    const game::Rect arena{10, 20, 50, 40};
+    const game::ArenaView v = game::makeArenaView(arena, 100, 200, 260, 190, 8);
+    const Vec2 nearLeft = v.toPanel({arena.x0, arena.z0}), farRight = v.toPanel({arena.x1, arena.z1});
+    CHECK(nearLeft.x >= 108 - 0.01f && farRight.x <= 352 + 0.01f);
+    CHECK(farRight.y >= 208 - 0.01f && nearLeft.y <= 382 + 0.01f);
+    CHECK(farRight.y < nearLeft.y);
+    CHECK(farRight.x > nearLeft.x);
+    CHECK_NEAR((farRight.x - nearLeft.x) / (nearLeft.y - farRight.y), arena.width() / arena.depth(), 1e-3);
+    float x, y, w, h;
+    CHECK(game::arenaPanelRect(v, arena, {0, 0, 30, 30}, x, y, w, h));
+    CHECK_NEAR(w, 20 * v.pxPerMetre, 1e-3);
+    CHECK_NEAR(h, 10 * v.pxPerMetre, 1e-3);
+    CHECK(!game::arenaPanelRect(v, arena, {60, 20, 70, 40}, x, y, w, h));
+}
+
+TEST("Raid-Ziel: je Boss und Zustand ein deutscher Hinweis") {
+    game::InstanceRun run;
+    CHECK(std::string(game::raidObjective(run, game::RaidBoss::Kernwaechter)).find("Meuten") != std::string::npos);
+    run.bossEngaged = true;
+    run.overload = 5;
+    CHECK(std::string(game::raidObjective(run, game::RaidBoss::Kernwaechter)).find("Kuehlventile") != std::string::npos);
+    run.ringTime = 5;
+    CHECK(std::string(game::raidObjective(run, game::RaidBoss::Dampfladung)).find("Steuerring") != std::string::npos);
+    run.collapsing = true;
+    CHECK(std::string(game::raidObjective(run, game::RaidBoss::Geistermaschine)).find("Boden") != std::string::npos);
 }
 
 namespace {

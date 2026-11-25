@@ -11,6 +11,7 @@
 #include "engine/core/math.hpp"
 #include "game/content/city.hpp"
 #include "game/sim/npc.hpp"
+#include "game/sim/raid_escape.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"
 
@@ -285,6 +286,89 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
     batch.shape(L.cx + north.x - stud / 2, L.cy + north.y - stud / 2, stud, stud,
                 ShapeStyle{packColor(34, 24, 14, 245), packColor(214, 170, 96, 230), stud / 2, std::max(1.0f, s * 0.5f), 1, 0.7f});
     K.text("N", L.cx + north.x, L.cy + north.y, K.label(10, packColor(250, 224, 160)).at(Align::Center, VAlign::Middle));
+}
+
+namespace {
+constexpr float ARENA_MARGIN = 8.0f;
+constexpr float ARENA_TITLE_HEIGHT = 22.0f;
+constexpr float ARENA_PULSE_HZ = 2.5f;
+
+const uint32_t FLOOR_FIXED = packColor(52, 58, 62, 255);
+const uint32_t FLOOR_PIECE = packColor(74, 84, 88, 255);
+const uint32_t FLOOR_PENDING = packColor(226, 70, 44, 255);
+const uint32_t FLOOR_HOLE = packColor(8, 8, 10, 255);
+const uint32_t FLOOR_EDGE = packColor(18, 20, 22, 255);
+
+uint32_t siteColour(RaidSite::Kind kind) {
+    switch (kind) {
+        case RaidSite::CoolantValve: return packColor(90, 200, 240);
+        case RaidSite::ShieldZone: return packColor(120, 230, 150);
+        case RaidSite::PurgeVent: return packColor(236, 194, 112);
+        case RaidSite::ControlRing: return packColor(220, 140, 255);
+    }
+    return packColor(255, 255, 255);
+}
+
+bool siteLive(const InstanceRun& run, const RaidSite& s, size_t index) {
+    switch (s.kind) {
+        case RaidSite::CoolantValve: return run.overload > 0;
+        case RaidSite::ControlRing: return run.ringTime > 0;
+        case RaidSite::PurgeVent: return index >= size_t(RAID_MAX_SITES) || run.purgeCooldown[index] <= 0;
+        case RaidSite::ShieldZone: return true;
+    }
+    return true;
+}
+
+uint32_t roleTint(PartyRole role) {
+    return role == PartyRole::Tank ? packColor(120, 175, 240) : role == PartyRole::Healer ? packColor(110, 230, 140) : packColor(240, 190, 90);
+}
+}  // namespace
+
+void Minimap::drawArena(const hud::Kit& K, const WorldSim& sim, float x, float y, float w, float h) {
+    const InstanceRun& run = sim.run();
+    if (!run.active || run.bossDead || run.encounter < 0 || run.encounter >= int(dungeon_.bossSites.size())) return;
+    SpriteBatch& batch = K.b;
+    const float u = K.u;
+    const BossSite& site = dungeon_.bossSites[size_t(run.encounter)];
+    K.panel(x, y, w, h, hud::GOLD);
+    K.text(raidBossName(site.boss), x + 12 * u, y + 8 * u, K.label(12, hud::GOLD));
+    const float titleH = ARENA_TITLE_HEIGHT * u;
+    const ArenaView v = makeArenaView(site.arena, x, y + titleH, w, h - titleH, ARENA_MARGIN * u);
+    const uint64_t pending = pendingSegments(sim.telegraphs());
+    const float pulse = 0.55f + 0.45f * std::sin(run.elapsed * ARENA_PULSE_HZ * 2 * PI);
+    float rx, ry, rw, rh;
+    for (const Room& room : dungeon_.rooms) {
+        if (room.kind == RoomKind::Pool || !arenaPanelRect(v, site.arena, room.r, rx, ry, rw, rh)) continue;
+        const bool fallen = (run.platformsDown & segmentMask(room.segment)) != 0;
+        const bool doomed = (pending & segmentMask(room.segment)) != 0;
+        const uint32_t base = room.segment < 0 ? FLOOR_FIXED : FLOOR_PIECE;
+        const uint32_t fill = fallen ? FLOOR_HOLE : doomed ? hud::mix(base, FLOOR_PENDING, pulse) : base;
+        batch.shape(rx, ry, rw, rh, ShapeStyle{fill, FLOOR_EDGE, 0, std::max(1.0f, u)});
+    }
+    batch.shape(v.toPanel({site.arena.x0, site.arena.z1}).x, v.toPanel({site.arena.x0, site.arena.z1}).y, site.arena.width() * v.pxPerMetre,
+                site.arena.depth() * v.pxPerMetre, ShapeStyle{0, hud::withAlpha(hud::GOLD_DEEP, 0.8f), 0, std::max(1.0f, 1.5f * u)});
+    for (size_t i = 0; i < dungeon_.sites.size(); ++i) {
+        const RaidSite& s = dungeon_.sites[i];
+        if ((s.boss != run.encounter && s.boss >= 0) || !site.arena.contains(s.pos.x, s.pos.y)) continue;
+        const Vec2 at = v.toPanel(s.pos);
+        const bool live = siteLive(run, s, i);
+        const float r = std::max(3.0f * u, s.radius * v.pxPerMetre);
+        const uint32_t c = hud::withAlpha(siteColour(s.kind), live ? 1.0f : 0.35f);
+        batch.shape(at.x - r, at.y - r, 2 * r, 2 * r, ShapeStyle{hud::withAlpha(c, 0.18f), c, r, std::max(1.0f, 1.5f * u)});
+    }
+    auto drawDot = [&](Vec2 world, float size, uint32_t colour) {
+        const Vec2 at = v.toPanel(world);
+        batch.draw(*icons_, double(at.x), double(at.y), size, size, iconUv(DOT), colour);
+    };
+    for (const Actor& a : sim.actors()) {
+        const Vec2 at{a.anim.pos.x, a.anim.pos.z};
+        if (!a.instance || !a.alive() || !site.arena.contains(at.x, at.y, -0.2f)) continue;
+        if (a.faction == Faction::Player && a.slot >= 0) drawDot(at, (a.id == sim.actors()[0].id ? 9.0f : 6.0f) * u, roleTint(classDef(a.cls).role));
+        else if (a.id == run.bossId) {
+            const Vec2 p = v.toPanel(at);
+            batch.draw(*icons_, double(p.x), double(p.y), 13 * u, 13 * u, iconUv(DIAMOND), packColor(245, 80, 55));
+        } else if (a.faction == Faction::Hostile) drawDot(at, 4 * u, packColor(190, 60, 48));
+    }
 }
 
 }  // namespace game

@@ -263,6 +263,27 @@ MinimapLayout minimapLayout(float s, int screenW) {
     return l;
 }
 
+ArenaView makeArenaView(const Rect& arena, float x, float y, float w, float h, float margin) {
+    ArenaView v;
+    const float scale = std::min((w - 2 * margin) / std::max(arena.width(), 0.01f), (h - 2 * margin) / std::max(arena.depth(), 0.01f));
+    v.pxPerMetre = scale;
+    v.x0 = arena.x0;
+    v.z0 = arena.z0;
+    v.left = x + (w - arena.width() * scale) / 2;
+    v.bottom = y + (h + arena.depth() * scale) / 2;
+    return v;
+}
+
+bool arenaPanelRect(const ArenaView& v, const Rect& clip, const Rect& r, float& x, float& y, float& w, float& h) {
+    const float x0 = std::max(r.x0, clip.x0), x1 = std::min(r.x1, clip.x1);
+    const float z0 = std::max(r.z0, clip.z0), z1 = std::min(r.z1, clip.z1);
+    if (x1 <= x0 || z1 <= z0) return false;
+    const Vec2 topLeft = v.toPanel({x0, z1});
+    x = topLeft.x, y = topLeft.y;
+    w = (x1 - x0) * v.pxPerMetre, h = (z1 - z0) * v.pxPerMetre;
+    return true;
+}
+
 // ------------------------------------------------------------------ markers
 
 void selectActorMarkers(const MapView& v, const std::vector<Actor>& actors, int playerId, bool inInstance, MapMarkers& out) {

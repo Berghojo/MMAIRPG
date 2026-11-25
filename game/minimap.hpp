@@ -42,6 +42,10 @@ public:
      *  for its own quad, then queues the markers on it. `npcs` may be null. */
     void draw(const hud::Kit& K, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs);
 
+    /** Boss arena of the current encounter as a panel (x, y, w, h in device px): floor pieces (announced and
+     *  fallen ones marked), live sites, boss and party. Inside an open SpriteBatch; no-op outside a raid. */
+    void drawArena(const hud::Kit& K, const WorldSim& sim, float x, float y, float w, float h);
+
 private:
     struct Layer {
         std::unique_ptr<mm::Texture> tex;
