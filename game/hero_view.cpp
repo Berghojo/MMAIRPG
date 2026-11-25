@@ -123,10 +123,62 @@ void drawItems(const hud::Kit& K, const HeroLayout& L, const HeroMenu& menu, con
     drawScrollbar(K, L, int(items.size()), menu.scroll());
 }
 
-void drawFooter(const hud::Kit& K, const HeroBox& box, bool building, bool failed) {
+const char* footerHint(HeroColumn column) {
+    switch (column) {
+        case HeroColumn::Slots: return "";
+        case HeroColumn::Items: return "Pfeil rechts: Farben";
+        case HeroColumn::Colours: return "Eingabe: waehlen";
+    }
+    return "";
+}
+
+uint32_t paletteColour32(ColourSlot slot, Species species, int index) {
+    const mm::Vec3 c = paletteColour(slot, species, index);
+    return packColor(uint8_t(std::lround(std::clamp(c.x, 0.0f, 1.0f) * 255)), uint8_t(std::lround(std::clamp(c.y, 0.0f, 1.0f) * 255)),
+                     uint8_t(std::lround(std::clamp(c.z, 0.0f, 1.0f) * 255)), 255);
+}
+
+std::string swatchName(int value) { return value == 0 ? std::string("Standard") : "Farbe " + std::to_string(value); }
+
+void drawSwatch(const hud::Kit& K, const HeroBox& box, uint32_t colour, bool standard, bool current, bool cursor, bool hovered) {
+    const float u = K.u;
+    if (cursor) K.glow(box.x, box.y, box.w, box.h, hud::withAlpha(hud::GOLD, 0.35f), 10 * u, 5);
+    const uint32_t edge = cursor ? hud::GOLD : hovered ? hud::TEXT : packColor(255, 255, 255, 45);
+    K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{colour, edge, 6 * u, (cursor ? 2.5f : 1.0f) * u, 1, 0.9f});
+    if (standard) K.b.shape(box.x + box.w * 0.3f, box.y + box.h * 0.3f, box.w * 0.4f, box.h * 0.4f, ShapeStyle{0, packColor(255, 255, 255, 190), box.w * 0.2f, 1.5f * u});
+    if (current) K.b.shape(box.x + box.w * 0.36f, box.y + box.h * 0.36f, box.w * 0.28f, box.h * 0.28f, ShapeStyle{hud::GOOD, packColor(0, 0, 0, 160), box.w * 0.14f, 1 * u});
+}
+
+void drawColours(const hud::Kit& K, const HeroLayout& L, const HeroMenu& menu, const Appearance& look) {
+    const float u = K.u;
+    const int item = look.equipment[size_t(menu.slot())];
+    if (item == ITEM_NONE) {
+        K.text("Nichts angelegt - keine Farben", L.list.x + 8 * u, L.list.y + 20 * u, K.body(13, hud::FAINT).at(Align::Left, VAlign::Middle));
+        return;
+    }
+    const HeroColourLayout C = heroColourLayout(L, u, item, look.species);
+    for (int channel = 0; channel < PIECE_COLOURS; ++channel) {
+        const ColourSlot slot = pieceChannelColourSlot(item, channel);
+        const int value = look.pieceColours[size_t(menu.slot())][size_t(channel)];
+        const bool selected = channel == menu.channel();
+        const HeroBox block = C.block(channel);
+        const float headerY = block.y + C.headerH / 2;
+        K.text(colourSlotName(slot, look.species), block.x + 2 * u, headerY, K.label(12, selected ? hud::GOLD : hud::DIM).at(Align::Left, VAlign::Middle));
+        K.text(swatchName(value), block.x + block.w - 2 * u, headerY, K.body(12, selected ? hud::TEXT : hud::FAINT).at(Align::Right, VAlign::Middle));
+        for (int index = 0; index < pieceSwatchCount(item, channel, look.species); ++index) {
+            const uint32_t colour = paletteColour32(slot, look.species, index == 0 ? look.colours[slot] : index - 1);
+            const bool cursor = selected && index == menu.swatch();
+            const bool hovered = channel == menu.hoveredChannel() && index == menu.hoveredSwatch();
+            drawSwatch(K, C.swatch(channel, index), colour, index == 0, index == value, cursor, hovered);
+        }
+    }
+}
+
+void drawFooter(const hud::Kit& K, const HeroBox& box, bool building, bool failed, HeroColumn column) {
     const float u = K.u, keyH = 18 * u, centerY = box.y + box.h / 2 + 4 * u;
     if (building) K.text("wird angelegt...", box.x, centerY, K.body(14, hud::GOLD).at(Align::Left, VAlign::Middle));
     else if (failed) K.text("Anlegen fehlgeschlagen", box.x, centerY, K.body(14, hud::HOSTILE).at(Align::Left, VAlign::Middle));
+    else K.text(footerHint(column), box.x, centerY, K.body(12, hud::DIM).at(Align::Left, VAlign::Middle));
     const TextStyle action = K.label(10, hud::DIM);
     const std::array<std::pair<const char*, const char*>, 3> hints{{{"RMB", "DREHEN"}, {"X", "LEEREN"}, {"C", "ZU"}}};
     float right = box.x + box.w;
@@ -152,6 +204,11 @@ void Game::openHeroMenu() {
     heroMenu_.open(heroLoadouts_.armour(look), heroLoadouts_.species(look));
 }
 
+void Game::openHeroColours() {
+    const int look = playerLook();
+    for (const HeroKey key : {HeroKey::Right, HeroKey::Right}) heroMenu_.press(key, heroLoadouts_.armour(look), heroLoadouts_.pieceColours(look));
+}
+
 bool Game::updateHeroMenu(Input& in) {
     if (menu_.open()) return false;
     const bool toggled = pressed(in, Control::HeroMenu);
@@ -170,9 +227,9 @@ bool Game::updateHeroMenu(Input& in) {
 }
 
 void Game::readHeroKeys(Input& in) {
-    const ArmourSet& worn = heroLoadouts_.armour(playerLook());
+    const int look = playerLook();
     for (const auto& [control, heroKey] : HERO_KEYS)
-        if (pressed(in, control)) applyHeroEquip(heroMenu_.press(heroKey, worn));
+        if (pressed(in, control)) applyHeroEquip(heroMenu_.press(heroKey, heroLoadouts_.armour(look), heroLoadouts_.pieceColours(look)));
 }
 
 void Game::readHeroMouse(Input& in) {
@@ -180,14 +237,20 @@ void Game::readHeroMouse(Input& in) {
     const float ratio = float(window_.pixelRatio());
     const float mx = float(in.mouseX) * ratio, my = float(in.mouseY) * ratio;
     const HeroLayout L = heroMenuLayout(window_.framebufferWidth(), window_.framebufferHeight(), hudScale() / 2);
-    int overSlot = -1, overItem = -1;
+    const bool inColours = heroMenu_.column() == HeroColumn::Colours;
+    int overSlot = -1, overItem = -1, overChannel = -1, overSwatch = -1;
     for (int s = 0; s < EQ_ARMOUR_SLOTS; ++s)
         if (L.slots[size_t(s)].contains(mx, my)) overSlot = s;
-    const int shownItems = std::min(L.visibleRows, int(heroMenu_.items().size()) - heroMenu_.scroll());
+    const int shownItems = inColours ? 0 : std::min(L.visibleRows, int(heroMenu_.items().size()) - heroMenu_.scroll());
     for (int row = 0; row < shownItems; ++row)
         if (L.itemRow(row).contains(mx, my)) overItem = heroMenu_.scroll() + row;
+    if (inColours) {
+        const int item = heroLoadouts_.armour(playerLook())[size_t(heroMenu_.slot())];
+        findSwatch(heroColourLayout(L, hudScale() / 2, item, heroMenu_.species()), item, heroMenu_.species(), mx, my, overChannel, overSwatch);
+    }
     if (mx != menuMouseX_ || my != menuMouseY_) {
         heroMenu_.hoverSlot(overSlot);
+        heroMenu_.hoverSwatch(overChannel, overSwatch);
         if (overItem >= 0) heroMenu_.hoverItem(overItem);
     }
     menuMouseX_ = mx, menuMouseY_ = my;
@@ -195,6 +258,7 @@ void Game::readHeroMouse(Input& in) {
     const ArmourSet& worn = heroLoadouts_.armour(playerLook());
     if (overSlot >= 0) heroMenu_.clickSlot(overSlot, worn);
     if (overItem >= 0) applyHeroEquip(heroMenu_.clickItem(overItem, worn));
+    if (overSwatch >= 0) applyHeroEquip(heroMenu_.clickSwatch(overChannel, overSwatch, worn));
 }
 
 void Game::updateHeroCamera(Input& in, double mouseDx, double mouseDy) {
@@ -211,9 +275,19 @@ void Game::updateHeroCamera(Input& in, double mouseDx, double mouseDy) {
 }
 
 void Game::applyHeroEquip(const HeroEquip& change) {
-    if (!change.apply) return;
     const int look = playerLook();
-    if (heroLoadouts_.put(look, change.slot, change.item)) refreshHeroModel(look);
+    if (change.setColour && heroLoadouts_.putColour(look, change.slot, change.channel, change.value)) refreshHeroColours(look);
+    if (change.apply && heroLoadouts_.put(look, change.slot, change.item)) refreshHeroModel(look);
+}
+
+void Game::refreshHeroColours(int look) {
+    if (heroLoadouts_.wearsBaseArmour(look)) {
+        heroRecolourLook_ = heroLoadouts_.recoloured(look) ? look : -1;
+        heroRecoloured_ = slotMaterials(heroLoadouts_.appearance(look));
+        return;
+    }
+    if (!heroModelLive_) return;
+    heroMaterials_ = slotMaterials(heroLoadouts_.appearance(look));
 }
 
 void Game::refreshHeroModel(int look) {
@@ -221,8 +295,10 @@ void Game::refreshHeroModel(int look) {
     if (heroLoadouts_.wearsBaseArmour(look)) {
         heroBuilder_->cancel();
         heroModelLive_ = false;
+        refreshHeroColours(look);
         return;
     }
+    heroRecolourLook_ = -1;
     heroBuilder_->request(look, heroLoadouts_.appearance(look));
 }
 
@@ -256,7 +332,9 @@ void Game::installHeroBuild(const HeroBuild& build) {
     model.skel = source.skel;
     model.inverseBind = source.inverseBind;
     heroModel_ = std::move(model);
-    heroMaterials_ = slotMaterials(build.appearance);
+    Appearance built = build.appearance;
+    built.pieceColours = heroLoadouts_.pieceColours(build.look);
+    heroMaterials_ = slotMaterials(built);
     heroBank_ = target;
     heroModelLook_ = build.look;
     heroModelLive_ = true;
@@ -286,8 +364,9 @@ void Game::drawHeroMenu(int w, int h) {
     K.ornament(centerX, L.ornamentY, L.panel.w - 44 * K.u, hud::withAlpha(hud::GOLD_DEEP, 0.9f));
     drawSlots(K, L, heroMenu_, worn);
     drawStats(K, L.stats, equipmentStats(heroLoadouts_.appearance(look)));
-    drawItems(K, L, heroMenu_, worn);
-    drawFooter(K, L.footer, heroBuilder_->buildsLatest(), heroModelFailed_);
+    if (heroMenu_.column() == HeroColumn::Colours) drawColours(K, L, heroMenu_, heroLoadouts_.appearance(look));
+    else drawItems(K, L, heroMenu_, worn);
+    drawFooter(K, L.footer, heroBuilder_->buildsLatest(), heroModelFailed_, heroMenu_.column());
 }
 
 }  // namespace game

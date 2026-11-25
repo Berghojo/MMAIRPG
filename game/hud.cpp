@@ -74,8 +74,9 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
-    if (which == "held") {
+    if (which == "held" || which == "farben") {
         openHeroMenu();
+        if (which == "farben") openHeroColours();
         return;
     }
     menu_.press(MenuKey::Escape, c, sex);
