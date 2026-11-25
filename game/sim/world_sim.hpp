@@ -20,7 +20,7 @@ struct CityPlan;  // game/content/city.hpp
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
 struct ThreatTable {
-    static constexpr int N = 8;
+    static constexpr int N = 12;
     std::array<int, N> id{};
     std::array<float, N> value{};
     void add(int actor, float amount);
@@ -148,6 +148,10 @@ struct Actor {
     int heat = 0;                 // Rifle: shots since the last vent
     bool shotFired = false;       // Rifle: this step's shot is out
     int aimTarget = 0;            // Rifle: who the current shot aims at (0 = straight ahead)
+    float rad = 0;
+    int encounter = -1;
+    float stunned = 0;
+    bool cleansing = false;
 
     bool alive() const { return hp > 0; }
 };
@@ -216,6 +220,9 @@ struct Telegraph {
     float tick = 0;           // > 0: applies every `tick` seconds while it lasts (heal mist, barrage) instead of once
     float tickTimer = 0;
     bool animStarted = false;  // owner's heavy swing is timed to land when the telegraph resolves
+    int segment = -1;
+    float radiation = 0;
+    bool soak = false;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -236,6 +243,35 @@ struct InstanceRun {
     int keyChange = 0;  // keystone upgrade after completion
     int partySize = 5;  // members when the run started
     float scale = 1;    // enemy health and damage factor from the party size
+    int encounter = 0;
+    std::array<int, RAID_BOSSES> bossIds{};
+    std::array<bool, RAID_BOSSES> downed{};
+    uint64_t platformsDown = 0;
+    float radiation = 0;
+    float radiationTick = 0;
+    float fightTime = 0;
+    float overload = -1;
+    float overloadTimer = 0;
+    float valveHold = 0;
+    int overloads = 0, overloadsInterrupted = 0, overloadsDetonated = 0;
+    std::array<int, RAID_VALVES> valveBy{};
+    std::array<int, RAID_VALVES> valveJob{};
+    float ringTime = -1;
+    float ringTimer = 0;
+    float ringHold = 0;
+    int ringsHeld = 0;
+    std::array<int, RAID_RING_CREW> ringJob{};
+    float vented = 0;
+    int volleys = 0;
+    float volleyTimer = 0;
+    float collapseTimer = 0;
+    int collapsed = 0;
+    bool collapsing = false;
+    int echoWaves = 0;
+    std::array<float, RAID_MAX_SITES> purgeCooldown{};
+    int purges = 0;
+    const char* banner = nullptr;
+    float bannerTime = 0;
 };
 
 /**
@@ -270,6 +306,13 @@ public:
     const InstanceRun& run() const { return run_; }
     InstanceRun& run() { return run_; }
     const std::vector<Telegraph>& telegraphs() const { return telegraphs_; }
+    mm::Vec2 nextObjective() const;
+    bool sealClosed(int site, bool exit) const;
+    bool shielded(const Actor& a) const;
+    int purgeVentNear(const Actor& a) const;
+    bool tryPurge(Actor& a);
+    bool segmentRemovable(int segment, uint64_t down);
+    mm::Vec2 respawnPoint() const;
     /** Hero damage multiplier from loot (persists across runs). */
     float gearScore() const { return gear_; }
 
@@ -332,6 +375,7 @@ private:
     /** Hostile gives up: threat cleared, healed, walks home for a while without aggro. */
     void evade(Actor& a);
     bool canStand(const Actor& a, float x, float z) const;
+    bool tooDeep(const Actor& a, float groundHeight) const;
     /** canStand() and not inside a city building or wall. */
     bool walkable(const Actor& a, float x, float z) const;
     void startAction(Actor& a, Action act);
@@ -372,12 +416,53 @@ private:
     // instance
     void updateInstance(float dt, const PlayerInput& in);
     void thinkEnemy(Actor& a, float dt);
-    void thinkBoss(Actor& a, float dt);
     void fight(Actor& a, Actor& target, float dt, float reach);
     void updateTelegraphs(float dt);
-    void spawnInstanceActor(EnemyKind kind, mm::Vec2 at, int pack);
+    void spawnInstanceActor(EnemyKind kind, mm::Vec2 at, int pack, int look = -1);
+    void placePartyAtEntrance();
+    float enemyHealthScale() const;
+    bool updateWipe(float dt);
+    void reviveFallen();
+    void thinkInstanceActors(float dt);
+    void completeRun();
+    void resetEnemy(Actor& a);
     void openChest();
     void wipe();
+    void spawnRaidBosses();
+    void updateRaid(float dt);
+    void openTrashGate();
+    void engageEncounter();
+    void finishEncounter(int site);
+    void updateEncounter(float dt);
+    void updateKernwaechter(Actor& boss, float dt);
+    void updateDampfladung(Actor& boss, float dt);
+    void updateGeistermaschine(int bossId, float dt);
+    void updateRadiation(float dt);
+    void thinkRaidBoss(Actor& a, float dt);
+    void castBossAbility(Actor& a, const Actor& target);
+    float raidDamageTaken(const Actor& target) const;
+    void castTelegraph(Actor& owner, Telegraph t);
+    void startOverload(Actor& boss);
+    void endOverload(bool interrupted);
+    void fireVolley(Actor& boss);
+    void crumbleNextPiece(Actor& boss);
+    void destroySegment(int segment);
+    void dropFrom(int segment);
+    mm::Vec2 nearestFloor(mm::Vec2 from) const;
+    void spawnEchoWave(int bossId);
+    void resetEncounter(int site);
+    void raiseBanner(const char* text);
+    void assignRaidJobs();
+    void assignCrew(mm::Vec2 spot, int& job);
+    bool assignedToJob(int id) const;
+    bool raidPositioning(Actor& a, Intent& in);
+    bool cleanseGoal(Actor& a, mm::Vec2& goal, float& slack);
+    bool escapeSegment(const Actor& a, mm::Vec2& move);
+    bool leaderWaits() const;
+    bool nextObjectiveIsBoss() const;
+    mm::Vec2 leaderObjectiveMove(Actor& a);
+    mm::Vec2 botMove(const Actor& a, mm::Vec2 goal, float slack);
+    int siteRoom(mm::Vec2 p) const;
 
     const mm::Heightfield& hf_;
     Ground ground_;
@@ -395,6 +480,7 @@ private:
     };
     std::vector<std::vector<RoomLink>> roomLinks_;
     std::vector<int> roomPrev_, roomQueue_;
+    std::vector<int> segmentSeen_, segmentQueue_;
     std::vector<Telegraph> telegraphs_;
     std::vector<Projectile> projectiles_;
     Party party_;

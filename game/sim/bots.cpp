@@ -17,13 +17,6 @@ Vec2 norm(Vec2 v) {
     const float l = length(v);
     return l > 1e-4f ? v * (1.0f / l) : Vec2{0, 0};
 }
-/** Move intent towards `goal`: full speed far away, easing in, zero inside `slack`. */
-Vec2 toward(const Actor& a, Vec2 goal, float slack) {
-    const Vec2 d = goal - flat(a.anim.pos);
-    const float l = length(d);
-    if (l < slack) return {0, 0};
-    return d * (std::min(1.0f, 0.35f + (l - slack) * 0.5f) / l);
-}
 }  // namespace
 
 Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
@@ -71,9 +64,10 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
 
     // ---- danger first: walk (or dash) out of hostile telegraphs; skills below may still fire on the move. The dash
     // keeps the facing (towards the fight), so escaping a cone or a circle on top of the bot is a side dash
-    bool fleeing = false;
+    bool fleeing = escapeSegment(a, in.move);
     for (const Telegraph& t : telegraphs_) {
-        if (t.heal || t.from == a.faction || !t.contains(me)) continue;
+        if (fleeing) break;
+        if (t.heal || t.soak || t.segment >= 0 || t.from == a.faction || !t.contains(me)) continue;
         Vec2 dir;
         if (t.shape == Telegraph::Ring) dir = t.center - me;  // the safe spot is inside the ring
         else if (t.shape == Telegraph::Cone) {
@@ -196,6 +190,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         }
     }
     if (fleeing) return in;
+    if (raidPositioning(a, in)) return in;
 
     // ---- positioning
     const Vec2 leaderPos = flat(leader.anim.pos);
@@ -222,7 +217,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             const Vec2 side = norm(me - fp);
             goal = fp + (length(side) > 0 ? side : Vec2{1, 0}) * reach;
         }
-        in.move = toward(a, goal, 0.5f);
+        in.move = botMove(a, goal, 0.5f);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;  // creep in: keeps the bot turned towards its target
         in.sprint = fd > 12.0f;
@@ -241,7 +236,12 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         return in;
     }
     // ---- no fight: follow the leader in formation (healer and gunner a little further back)
-    if (a.id == leader.id || !leader.alive()) return in;
+    if (a.id == leader.id) {
+        in.move = leaderObjectiveMove(a);
+        in.sprint = length(in.move) > 0.9f;
+        return in;
+    }
+    if (!leader.alive()) return in;
     const Vec2 fwd{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)}, right{fwd.y, -fwd.x};
     const float side = (a.slot % 2 ? 1.0f : -1.0f) * (a.slot >= 3 ? 2.2f : 1.4f);
     const float back = cd.role == PartyRole::Damage && a.cls == ClassId::Klinge ? 1.4f : cd.role == PartyRole::Tank ? 1.0f : 2.6f;
@@ -252,7 +252,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         a.anim.pos = {goal.x, ground_.height(goal.x, goal.y), goal.y};
         return in;
     }
-    in.move = toward(a, goal, 0.6f);
+    in.move = botMove(a, goal, 0.6f);
     in.sprint = dist > 9.0f;
     return in;
 }

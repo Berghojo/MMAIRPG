@@ -43,6 +43,7 @@ struct MapImage {
  *  building footprints of `city`. `jobs` may be null (single-threaded). Pure function of its inputs. */
 MapImage bakeWorldMap(const mm::Heightfield& hf, const CityPlan& city, mm::JobSystem* jobs, int size = 1024, float metresPerPx = 1.25f);
 /** The Undercity works: floors, phosphor outlines, columns and boilers; alpha = room index + 1. */
+int mapRoomAt(const DungeonLayout& d, float x, float z);
 MapImage bakeDungeonMap(const DungeonLayout& d, int maxSize = 512);
 
 /** Rooms tracked by the fog of war (the shader gets one flag per room; rooms beyond it are always shown). */

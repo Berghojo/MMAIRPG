@@ -102,6 +102,7 @@ add_library(mm_game_logic STATIC
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
+  game/sim/raid.cpp
   game/sim/nav.cpp
   game/sim/npc.cpp
   game/sim/stuck_probe.cpp
