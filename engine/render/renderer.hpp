@@ -8,6 +8,7 @@
 #include "engine/core/profiler.hpp"
 #include "engine/gfx/gpu.hpp"
 #include "engine/gfx/shader.hpp"
+#include "engine/render/art_style.hpp"
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/gaslight.hpp"
@@ -49,6 +50,7 @@ struct DynamicInstance {
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
     int detailLayer = -1;
+    float muscleRelief = 0;
     float brows = 0;        // eyebrow opacity (detail alpha)
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear
     float lips = 0;      // lipstick opacity on the detail texture's lip mask
@@ -101,9 +103,7 @@ struct RenderSettings {
     float fixedExposure = 0.0f;
     bool studio = false;
     Vec3 studioBackground{0.074f, 0.077f, 0.082f};
-    /** CONCEPT: stylised look after the concept art (painterly filter, ink/rim silhouettes, brass grade).
-     *  A prototype, toggled with --style / F4; the game also warms and thickens the air while it is on. */
-    bool conceptLook = false;
+    ArtStyle style;
     /** Internal resolution relative to the window; the final FXAA pass upscales bilinearly. */
     float renderScale = 1.0f;
     int shadowCascades = 4;            // 1..4, spread over shadowDistance
@@ -181,6 +181,15 @@ public:
         skinNormal_ = std::move(t);
         skinNormalLayers_ = layers;
     }
+    void setSkinMuscle(GpuTexture t, int layers) {
+        skinMuscle_ = std::move(t);
+        skinMuscleLayers_ = layers;
+    }
+    void setSkinUnderwear(GpuTexture material, GpuTexture normal, int layers) {
+        skinUnderwear_ = std::move(material);
+        skinUnderwearNormal_ = std::move(normal);
+        skinUnderwearLayers_ = layers;
+    }
     /** Tileable character surface detail (game::CharacterLayer), bindings 12 albedo, 13 normal, 14 aux. */
     void setCharacterMaterials(MaterialArrays m) { charMaterials_ = std::move(m); }
 
@@ -190,7 +199,7 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
-        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; fogTint.w = concept look on, weather.w = studio
+        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; weather.w = studio
     };
     struct DynGpu {  // per-instance attributes 5-11, 14, 15 of the dynamic meshes
         Mat4 m;
@@ -204,6 +213,8 @@ private:
     };
     void applySettings();
     void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
+    const ArtStyle& activeStyle() const;
+    void uploadStyleUniforms();
     struct DynamicList {
         std::vector<const DynamicInstance*> sorted;
         std::vector<DynGpu> data;
@@ -243,8 +254,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0;
     MaterialArrays charMaterials_;
     GpuTexture shadowMap_;
     std::array<std::unique_ptr<FrameTarget>, CASCADES> shadowFbo_;

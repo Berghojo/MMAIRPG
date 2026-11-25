@@ -2,6 +2,7 @@
 name: asset-pipeline
 description: Writes and runs MMAIRPG's offline asset converters and bakers (tools/*.py, mm_texbake modes) that turn third-party CC0 data or procedural recipes into committed assets (assets/human/*.mhb, *.dds). Use for importing meshes/textures, baking texture arrays, normal/height maps. Spawned by the coordinator; works in its own worktree like the implementer.
 tools: Read, Grep, Glob, Edit, Write, Bash
+model: sonnet
 ---
 
 You build asset pipelines. Follow `.claude/agents/implementer.md` for worktree, ownership, commits and

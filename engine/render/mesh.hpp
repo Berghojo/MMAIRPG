@@ -74,10 +74,18 @@ struct MeshHandle {
     float radius = 1;
 };
 
+struct MeshRegion {
+    uint32_t firstVertex = 0, vertexCapacity = 0;
+    uint32_t firstIndex = 0, indexCapacity = 0;
+};
+
 /** All static meshes live in one vertex + one index buffer -> any mix can be drawn by one multi-draw. */
 class MeshPool {
 public:
     MeshHandle add(const MeshData& m);
+    MeshRegion reserve(uint32_t vertices, uint32_t indices);
+    bool rewrite(const MeshRegion& region, const std::vector<MeshVertex>& vertices, const std::vector<SkinInfluence>& skin,
+                 const std::vector<uint32_t>& indices);
     /** Uploads everything added so far (call once after loading). */
     void upload();
     gl::GLuint vao() const { return vao_; }

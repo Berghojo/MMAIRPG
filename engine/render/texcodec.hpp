@@ -81,5 +81,7 @@ DdsTexture bakeBC7Array(const uint8_t* rgba, int size, int layers, JobSystem* jo
  */
 DdsTexture bakeBC5NormalArray(const uint8_t* rgba, int size, int layers, JobSystem* jobs = nullptr);
 
+DdsTexture bakeBC5MaskArray(const uint8_t* rgba, int size, int layers, JobSystem* jobs = nullptr);
+
 }  // namespace tex
 }  // namespace mm

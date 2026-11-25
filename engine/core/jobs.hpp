@@ -27,6 +27,7 @@ public:
     JobSystem& operator=(const JobSystem&) = delete;
 
     void run(Counter& counter, Job job);
+    void runBackground(Counter& counter, Job job);
     /** Blocks until the counter reaches zero; the caller executes queued jobs meanwhile. */
     void wait(Counter& counter);
     /** Splits [0, count) into chunks of `grain` and runs fn(begin, end) in parallel; blocks. */
@@ -43,6 +44,7 @@ private:
     };
     std::vector<std::thread> threads_;
     std::deque<Item> queue_;
+    std::deque<Item> background_;
     std::mutex mutex_;
     std::condition_variable cv_;
     bool stop_ = false;
