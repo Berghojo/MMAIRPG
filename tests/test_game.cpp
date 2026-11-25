@@ -1755,6 +1755,7 @@ TEST("Stadt: Wegenetz zusammenhaengend, jeder POI erreichbar") {
 #include <cstring>
 
 #include "game/content/buildings.hpp"
+#include "game/content/buildings_interior.hpp"
 #include "game/content/materials.hpp"
 
 TEST("Stadt: Baukasten hat gueltige Meshes in jeder LOD-Stufe") {
@@ -1783,7 +1784,12 @@ TEST("Stadt: Instanzen nach Typ sortiert, jedes Gebaeude hat einen Koerper") {
         for (float f : inst[i].m) CHECK(std::isfinite(f));
         if (int(inst[i].params[0]) == int(game::Piece::Box) && inst[i].params[3] == float(game::C_BRICK)) ++bodies;
     }
-    CHECK_EQ(bodies, int(p.buildings.size()));
+    int expectedBodies = 0;
+    for (size_t i = 0; i < p.buildings.size(); ++i) {
+        const bool openHall = game::buildingIsHollow(p, int(i)) && p.interiors[i].ceilingY >= p.buildings[i].height;
+        expectedBodies += openHall ? 0 : 1;
+    }
+    CHECK_EQ(bodies, expectedBodies);
     // deterministic
     const std::vector<mm::StaticInstance> again = game::cityInstances(p);
     CHECK_EQ(again.size(), inst.size());
@@ -4191,8 +4197,7 @@ TEST("Haeuser: jedes Haus hat einen Eingang, alle Raeume erreichbar, Tueren frei
         CHECK(exits >= 1);
         if (in.rooms.empty()) continue;
         ++withRooms;
-        // flood fill on a 0.25 m grid from inside the first exterior door: every room is reached (actor clearance 0.3)
-        const float cell = 0.25f;
+        const float cell = 0.1f;
         const int W = int(b.r.width() / cell) + 1, H = int(b.r.depth() / cell) + 1;
         std::vector<uint8_t> seen(size_t(W * H), 0);
         auto idx = [&](int x, int z) { return size_t(z * W + x); };
@@ -4707,4 +4712,116 @@ TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkant
     CHECK(masculineEdge > 50);
     CHECK_EQ(feminineMissing, size_t(0));
     CHECK_EQ(masculineMissing, size_t(0));
+}
+
+TEST("Innenraeume: von jeder Aussentuer fuehrt eine freie Linie einen Meter hinein") {
+    const game::CityPlan& p = testCity();
+    constexpr float ACTOR = 0.38f;
+    int doors = 0;
+    for (size_t i = 0; i < p.interiors.size(); ++i) {
+        if (!p.interiors[i].walkable()) continue;
+        for (const game::InteriorDoor& d : p.interiors[i].doors) {
+            if (!d.exterior) continue;
+            ++doors;
+            bool free = true;
+            for (float t = -1.0f; t <= 1.0f; t += 0.1f) {
+                const Vec2 at = d.pos + d.normal * t;
+                if (p.blocked(at.x, at.y, ACTOR)) free = false;
+            }
+            if (!free) std::printf("        Haus %zu: Tuer %.1f,%.1f versperrt\n", i, double(d.pos.x), double(d.pos.y));
+            CHECK(free);
+        }
+    }
+    CHECK(doors > 100);
+}
+
+TEST("Innenraeume: Moebel und Waende blockieren, der Raum selbst ist begehbar") {
+    const game::CityPlan& p = testCity();
+    int furnitureChecked = 0, roomsFree = 0;
+    for (const game::BuildingInterior& in : p.interiors) {
+        if (!in.walkable()) continue;
+        for (const game::Furniture& f : in.furniture) {
+            if (f.half.x <= 0) continue;
+            CHECK(p.blocked(f.pos.x, f.pos.z, 0.0f));
+            ++furnitureChecked;
+        }
+        for (const game::InteriorRoom& rm : in.rooms) {
+            const int room = in.roomAt(rm.r.center().x, rm.r.center().y);
+            CHECK(room >= 0);
+            roomsFree += !in.blocked(rm.r.x0 + 0.5f, rm.r.z0 + 0.5f, 0.1f) ? 1 : 0;
+        }
+    }
+    CHECK(furnitureChecked > 500);
+    CHECK(roomsFree > 200);
+}
+
+TEST("Innenraeume: Instanzen enthalten Moebel und Tueroeffnungen, sortiert nach Teil, deterministisch") {
+    const game::CityPlan& p = testCity();
+    const std::vector<mm::StaticInstance> a = game::cityInstances(p), b = game::cityInstances(p);
+    CHECK_EQ(a.size(), b.size());
+    CHECK(std::memcmp(a.data(), b.data(), a.size() * sizeof(mm::StaticInstance)) == 0);
+    std::vector<int> count(size_t(game::PIECE_COUNT), 0);
+    float last = 0;
+    bool sorted = true;
+    for (const mm::StaticInstance& s : a) {
+        sorted = sorted && s.params[0] >= last;
+        last = s.params[0];
+        ++count[size_t(int(s.params[0]))];
+    }
+    CHECK(sorted);
+    int lamps = 0, doors = 0, hollow = 0;
+    for (size_t i = 0; i < p.interiors.size(); ++i) {
+        if (!game::buildingIsHollow(p, int(i))) continue;
+        ++hollow;
+        for (const game::Furniture& f : p.interiors[i].furniture) lamps += f.kind == game::FurnitureKind::Lamp;
+        for (const game::InteriorDoor& d : p.interiors[i].doors) doors += d.exterior;
+    }
+    CHECK(hollow > 100);
+    CHECK_EQ(count[size_t(int(game::Piece::FurLamp))], lamps);
+    CHECK_EQ(count[size_t(int(game::Piece::BayDoorOpen))] + count[size_t(int(game::Piece::BayFactoryGateOpen))], doors);
+    CHECK(count[size_t(int(game::Piece::FurTable))] > 20);
+    CHECK(count[size_t(int(game::Piece::FurBed))] > 10);
+    CHECK(count[size_t(int(game::Piece::InteriorBox))] > hollow);
+}
+
+TEST("Innenraeume: Moebel schauen in den Raum, Stuehle zum Tisch") {
+    const game::CityPlan& p = testCity();
+    int facingWall = 0, chairs = 0, chairsToTable = 0;
+    for (const game::BuildingInterior& in : p.interiors) {
+        for (const game::Furniture& f : in.furniture) {
+            const Vec2 front{std::sin(f.yaw), std::cos(f.yaw)};
+            if (f.kind == game::FurnitureKind::Shelf || f.kind == game::FurnitureKind::Bed || f.kind == game::FurnitureKind::Stove) {
+                const Vec2 ahead = Vec2{f.pos.x, f.pos.z} + front * 1.0f;
+                facingWall += in.wallBlocked(ahead.x, ahead.y, 0.0f) ? 1 : 0;
+            }
+            if (f.kind != game::FurnitureKind::Chair) continue;
+            ++chairs;
+            const Vec2 ahead = Vec2{f.pos.x, f.pos.z} + front * 0.5f;
+            for (const game::Furniture& t : in.furniture)
+                if (t.kind == game::FurnitureKind::Table && std::abs(ahead.x - t.pos.x) < t.half.x && std::abs(ahead.y - t.pos.z) < t.half.y) {
+                    ++chairsToTable;
+                    break;
+                }
+        }
+    }
+    CHECK(chairs > 20);
+    CHECK_EQ(chairsToTable, chairs);
+    CHECK_EQ(facingWall, 0);
+}
+
+TEST("Innenraeume: eine Lampe pro Raum, alle Stadtlichter passen in die statischen Lichtquellen") {
+    constexpr size_t STATIC_LIGHT_CAPACITY = 65536 - 4096;
+    const game::CityPlan& p = testCity();
+    int lamps = 0, rooms = 0;
+    for (const game::BuildingInterior& in : p.interiors) {
+        if (!in.walkable()) continue;
+        int lampsHere = 0;
+        for (const game::Furniture& f : in.furniture) lampsHere += f.kind == game::FurnitureKind::Lamp;
+        CHECK_EQ(lampsHere, int(in.rooms.size()));
+        lamps += lampsHere;
+        rooms += int(in.rooms.size());
+    }
+    std::printf("        %d Lampen, %zu Stadtlichter\n", lamps, p.lights.size());
+    CHECK(lamps > 0 && lamps == rooms);
+    CHECK(p.lights.size() < STATIC_LIGHT_CAPACITY);
 }

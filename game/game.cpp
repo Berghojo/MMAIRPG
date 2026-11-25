@@ -1441,6 +1441,21 @@ void Game::addLightsDemo(const Vec3& cam) {
     }
 }
 
+namespace {
+constexpr float CAMERA_WALL_GAP = 0.25f, CAMERA_CEILING_GAP = 0.3f;
+
+bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec3& eye) {
+    const BuildingInterior* room = city.interiorAt(player.x, player.z);
+    if (!room) {
+        const float top = city.blockedTop(eye.x, eye.z, 0.3f);
+        return top > 0 && eye.y < city.groundY + top;
+    }
+    const bool belowCeiling = eye.y < city.groundY + room->ceilingY - CAMERA_CEILING_GAP;
+    const bool inRoom = room->inner.contains(eye.x, eye.z, CAMERA_WALL_GAP) && !room->wallBlocked(eye.x, eye.z, CAMERA_WALL_GAP);
+    return !belowCeiling || !inRoom;
+}
+}  // namespace
+
 void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
@@ -1460,9 +1475,7 @@ void Game::updateCamera(float dt) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
         // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
         const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
-        // stay out of buildings and the city wall; the margin keeps the near plane off facades
-        const float top = inside ? 0.0f : city_.blockedTop(q.x, q.z, 0.3f);
-        const bool inHouse = top > 0 && q.y < city_.groundY + top;
+        const bool inHouse = !inside && cameraBlockedByBuilding(city_, p.anim.pos, q);
         if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
             dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
             break;
