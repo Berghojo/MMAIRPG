@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "game/content/city.hpp"
+#include "game/sim/walker.hpp"
 
 namespace game {
 using namespace mm;
@@ -185,6 +186,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // buried props
     else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // surface only, the works run beneath it
+    if (walker_ && !run_.active) walker_->footColliders(scratch_);
     const Vec3 beforePush = s.pos;
     for (const Collider& c : scratch_) {
         const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
@@ -809,6 +811,7 @@ void WorldSim::updateStances(float dt) {
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
+    updateWalker(dt);
     Actor& p = actors_[0];
     p.damageMul = gear_;
     for (Actor& a : actors_) {
@@ -947,5 +950,49 @@ bool WorldSim::externalAttack(int id) {
     return false;
 }
 // ---- /NPC
+
+
+// ---- WALKER
+WorldSim::~WorldSim() = default;
+
+void WorldSim::setCity(const CityPlan* c) {
+    city_ = c;
+    walker_.reset();
+    if (!c) return;
+    auto candidate = std::make_unique<StreetWalker>(*c, hf_);
+    if (candidate->valid()) walker_ = std::move(candidate);
+}
+
+void WorldSim::setWalkerTime(double seconds) {
+    if (walker_) walker_->setTime(seconds);
+    pushActorsOutOfWalker();
+}
+
+void WorldSim::updateWalker(float dt) {
+    if (!walker_) return;
+    walker_->update(dt);
+    pushActorsOutOfWalker();
+}
+
+void WorldSim::pushActorsOutOfWalker() {
+    if (!walker_ || run_.active) return;
+    scratch_.clear();
+    walker_->footColliders(scratch_);
+    for (Actor& a : actors_) {
+        if (!a.alive()) continue;
+        CharacterState& s = a.anim;
+        const Vec3 before = s.pos;
+        for (const Collider& c : scratch_) {
+            const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
+            const float dist = length(d), minDist = c.radius + ACTOR_RADIUS;
+            if (dist >= minDist) continue;
+            const Vec2 away = dist > 1e-4f ? d * (1.0f / dist) : Vec2{1, 0};
+            s.pos.x = c.x + away.x * minDist;
+            s.pos.z = c.z + away.y * minDist;
+        }
+        if (!walkable(a, s.pos.x, s.pos.z)) s.pos = before;
+    }
+}
+// ---- /WALKER
 
 }  // namespace game

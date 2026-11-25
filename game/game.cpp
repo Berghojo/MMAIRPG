@@ -158,6 +158,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     buildDungeonView();
     // ---- end undercity
     if (crowd_) crowd_->upload(*meshes_);  // NPC
+    buildWalkerMeshes();  // WALKER
     reserveHeroBanks();
     meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
@@ -185,6 +186,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     });
     sim_->setDungeon(&dungeon_);
     sim_->setCity(&city_);
+    if (opts_.walkerTime >= 0) sim_->setWalkerTime(opts_.walkerTime);  // WALKER
     const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // on the plaza
     // stream vegetation around the spawn before placing actors (needed for collisions)
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
@@ -977,6 +979,7 @@ void Game::update(float dt) {
     }
     // ---- end undercity
     updateNpcs(dt);  // NPC
+    updateWalkerEffects(dt);  // WALKER
     spawnEffects();
     updateAudio(dt);  // AUDIO
     in.endFrame();
@@ -1542,6 +1545,7 @@ void Game::render(float dt) {
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
         crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
+    addWalker();  // WALKER
     addLightsDemo(cam);
     if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette
     // particles

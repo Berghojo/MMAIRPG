@@ -4708,3 +4708,196 @@ TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkant
     CHECK_EQ(feminineMissing, size_t(0));
     CHECK_EQ(masculineMissing, size_t(0));
 }
+
+// ---- WALKER: the street walker
+#include "game/sim/walker.hpp"
+
+namespace {
+const Heightfield& walkerGround() {
+    static Heightfield hf = [] {
+        Heightfield h;
+        h.seed = 1337;
+        h.plateau = testCity().plateau;
+        return h;
+    }();
+    return hf;
+}
+
+const game::StreetWalker& testWalker() {
+    static const game::StreetWalker w(testCity(), walkerGround());
+    return w;
+}
+
+constexpr double WALKER_TEST_STEP = 0.05;
+}  // namespace
+
+TEST("Laeufer: Route schliesst sich und ist deterministisch") {
+    const game::StreetWalker& a = testWalker();
+    const game::StreetWalker b(testCity(), walkerGround());
+    CHECK(a.valid());
+    CHECK(a.routeLength() > 200.0f && a.routeLength() < 720.0f);
+    CHECK_EQ(a.route().size(), b.route().size());
+    for (size_t i = 0; i < a.route().size(); i += 7) {
+        CHECK_EQ(a.route()[i].x, b.route()[i].x);
+        CHECK_EQ(a.route()[i].y, b.route()[i].y);
+    }
+    const Vec2 first = a.routePoint(0.0), again = a.routePoint(double(a.routeLength()));
+    CHECK(length(first - again) < 0.05f);
+    const Vec2 jump = a.route().front() - a.route().back();
+    CHECK(length(jump) < 1.0f);
+}
+
+TEST("Laeufer: Fusswege und Koerper laufen nie durch Gebaeude") {
+    const game::StreetWalker& w = testWalker();
+    const game::CityPlan& city = testCity();
+    const double lap = double(w.routeLength() / game::walker::SPEED);
+    for (double t = 0; t < lap; t += 0.4) {
+        const game::WalkerPose pose = w.poseAt(t);
+        CHECK(!city.blocked(pose.body.x, pose.body.z, game::walker::BODY_CLEARANCE));
+        for (const game::WalkerLegPose& leg : pose.legs) CHECK(!city.blocked(leg.foot.x, leg.foot.z, game::walker::FOOT_RADIUS * 0.9f));
+    }
+}
+
+TEST("Laeufer: Route fuehrt ueber den Marktplatz") {
+    const game::StreetWalker& w = testWalker();
+    const game::CityPlan& city = testCity();
+    bool crossesPlaza = false;
+    for (const Vec2& p : w.route()) crossesPlaza = crossesPlaza || city.plaza.contains(p.x, p.y);
+    CHECK(crossesPlaza);
+}
+
+TEST("Laeufer: aufgesetzte Fuesse stehen auf der Bodenhoehe") {
+    const game::StreetWalker& w = testWalker();
+    int planted = 0;
+    for (double t = 0; t < 3.0 * double(game::walker::CYCLE_TIME); t += WALKER_TEST_STEP) {
+        for (const game::WalkerLegPose& leg : w.poseAt(t).legs) {
+            if (!leg.planted) continue;
+            ++planted;
+            CHECK_NEAR(leg.foot.y, walkerGround().height(leg.foot.x, leg.foot.z), 0.03f);
+        }
+    }
+    CHECK(planted > 100);
+}
+
+TEST("Laeufer: aufgesetzte Fuesse rutschen nicht") {
+    const game::StreetWalker& w = testWalker();
+    const game::WalkerPose start = w.poseAt(10.0);
+    for (int leg = 0; leg < game::walker::LEGS; ++leg) {
+        if (!start.legs[size_t(leg)].planted) continue;
+        for (double t = 10.0; t < 10.3; t += 0.02) {
+            const game::WalkerLegPose now = w.poseAt(t).legs[size_t(leg)];
+            if (!now.planted) break;
+            CHECK(length(now.foot - start.legs[size_t(leg)].foot) < 0.01f);
+        }
+    }
+}
+
+TEST("Laeufer: immer nur ein Fuss ist angehoben") {
+    const game::StreetWalker& w = testWalker();
+    std::array<int, game::walker::LEGS> lifted{};
+    for (double t = 0; t < 4.0 * double(game::walker::CYCLE_TIME); t += 0.01) {
+        int up = 0;
+        const game::WalkerPose pose = w.poseAt(t);
+        for (int i = 0; i < game::walker::LEGS; ++i)
+            if (!pose.legs[size_t(i)].planted) ++up, ++lifted[size_t(i)];
+        CHECK(up <= 1);
+    }
+    for (int count : lifted) CHECK(count > 20);
+}
+
+TEST("Laeufer: Geschwindigkeit liegt im Bereich") {
+    const game::StreetWalker& w = testWalker();
+    for (double t = 0; t < 120.0; t += 3.0) {
+        const game::WalkerPose a = w.poseAt(t), b = w.poseAt(t + 1.0);
+        const float moved = length(Vec2{b.body.x - a.body.x, b.body.z - a.body.z});
+        CHECK(moved > 1.2f && moved < 1.8f);
+    }
+}
+
+TEST("Laeufer: Knie liegen auf den Knochenlaengen und die Beine erreichen den Fuss") {
+    const game::StreetWalker& w = testWalker();
+    for (double t = 0; t < 2.0 * double(w.routeLength() / game::walker::SPEED); t += 0.7) {
+        for (const game::WalkerLegPose& leg : w.poseAt(t).legs) {
+            CHECK_NEAR(length(leg.knee - leg.hip), game::walker::THIGH, 0.01f);
+            CHECK_NEAR(length(leg.ankle - leg.knee), game::walker::SHIN, 0.01f);
+        }
+    }
+}
+
+TEST("Laeufer: Kniegelenk knickt vorn nach vorn und hinten nach hinten") {
+    const game::StreetWalker& w = testWalker();
+    const game::WalkerPose pose = w.poseAt(5.0);
+    const Vec3 forward{std::sin(pose.yaw), 0, std::cos(pose.yaw)};
+    for (int i = 0; i < game::walker::LEGS; ++i) {
+        const game::WalkerLegPose& leg = pose.legs[size_t(i)];
+        const float bend = dot(leg.knee - (leg.hip + leg.ankle) * 0.5f, forward);
+        CHECK(bend * game::walkerLegSpec(i).along > 0.5f);
+    }
+}
+
+TEST("Laeufer: Schritte kommen einmal pro Fuss und Zyklus") {
+    Heightfield hf = walkerGround();
+    game::StreetWalker w(testCity(), hf);
+    int steps = 0;
+    std::array<int, game::walker::LEGS> perLeg{};
+    const int cycles = 3;
+    for (float t = 0; t < float(cycles) * game::walker::CYCLE_TIME; t += 1.0f / 60.0f) {
+        w.update(1.0f / 60.0f);
+        for (const game::WalkerFootstep& s : w.footsteps()) ++steps, ++perLeg[size_t(s.leg)];
+    }
+    CHECK(steps >= cycles * game::walker::LEGS - 1 && steps <= cycles * game::walker::LEGS + 1);
+    for (int n : perLeg) CHECK(n >= cycles - 1);
+}
+
+TEST("Laeufer: Figuren neben einem aufgesetzten Fuss werden herausgeschoben") {
+    const game::CityPlan& city = testCity();
+    Heightfield hf = walkerGround();
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setCity(&city);
+    CHECK(sim.walker() != nullptr);
+    sim.enemyGroupsTarget = 0;
+    sim.setWalkerTime(10.0);
+    const game::WalkerLegPose& leg = sim.walker()->pose().legs[0];
+    sim.spawnPlayer("Test", {leg.foot.x + 0.3f, leg.foot.z});
+    sim.update(1.0f / 60.0f, game::PlayerInput{});
+    std::vector<Collider> feet;
+    sim.walker()->footColliders(feet);
+    for (const Collider& c : feet) {
+        const mm::Vec3 p = sim.player().anim.pos;
+        CHECK(length(Vec2{p.x - c.x, p.z - c.z}) >= c.radius + game::ACTOR_RADIUS - 0.01f);
+    }
+}
+
+TEST("Laeufer: Spieler laeuft nicht in einen Fuss hinein") {
+    const game::CityPlan& city = testCity();
+    Heightfield hf = walkerGround();
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setCity(&city);
+    sim.enemyGroupsTarget = 0;
+    sim.setWalkerTime(10.0);
+    const game::WalkerLegPose leg = sim.walker()->pose().legs[1];
+    sim.spawnPlayer("Test", {leg.foot.x - 4.0f, leg.foot.z});
+    game::PlayerInput in;
+    in.move = {1, 0};
+    float closest = 1e9f;
+    for (int i = 0; i < 90; ++i) {
+        sim.update(1.0f / 60.0f, in);
+        const mm::Vec3 p = sim.player().anim.pos;
+        for (int k = 0; k < game::walker::LEGS; ++k) {
+            const mm::Vec3 f = sim.walker()->pose().legs[size_t(k)].foot;
+            closest = std::min(closest, length(Vec2{p.x - f.x, p.z - f.z}));
+        }
+    }
+    CHECK(closest >= game::walker::COLLIDER_RADIUS + game::ACTOR_RADIUS - 0.05f);
+}
+
+TEST("Laeufer: Route fuer mehrere Staedte vorhanden") {
+    for (uint32_t seed : {7u, 99u, 2024u, 1337u ^ 0xc17du}) {
+        Heightfield hf;
+        hf.seed = seed;
+        const game::CityPlan plan = game::planCity(hf, seed ^ 0xc17du);
+        hf.plateau = plan.plateau;
+        const game::StreetWalker w(plan, hf);
+        CHECK(w.valid());
+    }
+}
