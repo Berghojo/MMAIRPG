@@ -22,6 +22,7 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/walker_model.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
@@ -46,6 +47,7 @@ struct GameOptions {
     int artStyle = 0;
     /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
     int lightsDemo = 0;
+    double walkerStartSeconds = -1;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
     /** Class of the local player. */
     ClassId playerClass = ClassId::Klinge;
@@ -205,6 +207,14 @@ private:
     bool heroModelFailed_ = false;
     float menuMouseX_ = -1, menuMouseY_ = -1;  // cursor last frame (hover follows the mouse only when it moves)
     // ---- /MENU
+    std::vector<mm::MeshHandle> walkerMeshes_;
+    std::vector<WalkerPlacement> walkerDraws_;
+    float walkerFunnelPuffs_ = 0;
+    std::vector<mm::Collider> walkerFeet_;
+    void buildWalkerMeshes();
+    void addWalker();
+    void updateWalkerEffects(float dt);
+    void walkerStepEffects(const StreetWalker& walker, const WalkerFootstep& step);
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();

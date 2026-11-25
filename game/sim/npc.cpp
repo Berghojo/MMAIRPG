@@ -29,6 +29,7 @@ double msSince(std::chrono::steady_clock::time_point t0) {  // profiling only, n
 }
 
 constexpr float RADIUS = 0.32f;
+constexpr float MOVING_OBSTACLE_REACH = 3.0f;
 constexpr const char* FIRST[] = {"Ada", "Bertram", "Clara", "Detlef", "Edda", "Friedrich", "Greta", "Hugo", "Ilse", "Jakob", "Klara",
                                  "Ludwig", "Magda", "Nikolaus", "Ottilie", "Paul", "Rosa", "Siegfried", "Theda", "Ulrich", "Vera", "Wilhelm"};
 constexpr const char* LAST[] = {"Kesselring", "Ventilmann", "Russ", "Kolbe", "Zahnrad", "Messing", "Dampfer", "Schmied", "Nietner",
@@ -882,6 +883,26 @@ bool NpcSim::talk(int npcId, int playerActorId) {
 
 // ------------------------------------------------------------------ movement
 
+void NpcSim::pushOutOfMovingObstacles(Npc& n) const {
+    constexpr int SLIDE_STEPS = 6;
+    constexpr float SLIDE_ANGLE = 0.26f;
+    for (const Collider& c : movingObstacles_) {
+        const Vec2 centre{c.x, c.z};
+        const Vec2 d = n.pos - centre;
+        const float dist = length(d), minDist = c.radius + RADIUS;
+        if (dist >= minDist) continue;
+        const float baseAngle = dist > 1e-4f ? std::atan2(d.y, d.x) : 0.0f;
+        for (int k = 0; k <= 2 * SLIDE_STEPS; ++k) {
+            const int signedStep = (k + 1) / 2 * (k % 2 == 1 ? 1 : -1);
+            const float angle = baseAngle + float(signedStep) * SLIDE_ANGLE;
+            const Vec2 candidate = centre + Vec2{std::cos(angle), std::sin(angle)} * minDist;
+            if (world_.blocked && world_.blocked(candidate.x, candidate.y)) continue;
+            n.pos = candidate;
+            break;
+        }
+    }
+}
+
 void NpcSim::move(size_t i, float dt) {
     using A = NpcActivity;
     Npc& n = npcs_[i];
@@ -983,6 +1004,8 @@ void NpcSim::move(size_t i, float dt) {
         const bool nearGoal = length(n.goal - n.pos) < 3.0f && (n.activity == A::Vend || n.activity == A::Sit || n.activity == A::Beg);
         if (!nearGoal)
             for (const Collider& c : statics_[i]) others.push_back({{c.x, c.z}, {0, 0}, c.radius, 1.0f, 0.6f});
+        for (const Collider& c : movingObstacles_)
+            if (length(Vec2{c.x, c.z} - n.pos) < c.radius + MOVING_OBSTACLE_REACH) others.push_back({{c.x, c.z}, {0, 0}, c.radius, 1.0f, 0.6f});
         v = orcaVelocity(n.pos, n.vel, RADIUS, pref, std::max(maxSpeed, 1.4f), others.data(), int(others.size()), step);
         if (playerClose && length(v - pref) > 0.6f && n.stepAsideCooldown <= 0 && n.pending == NpcTrigger::Count) {
             n.pending = NpcTrigger::StepAside;
@@ -1001,6 +1024,7 @@ void NpcSim::move(size_t i, float dt) {
         else delta = {0, 0}, n.vel = {0, 0};
     }
     n.pos = n.pos + delta;
+    pushOutOfMovingObstacles(n);
     n.speed = length(n.vel);
     if (n.lod == 0 || length(delta) > 0.01f)
         if (world_.height) n.y = world_.height(n.pos.x, n.pos.y);

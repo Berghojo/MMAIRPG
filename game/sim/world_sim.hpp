@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ namespace game {
  * the parallel streams are merged (then remove it). */
 enum class Faction { Player, Hostile, Draugr = Hostile };
 struct CityPlan;  // game/content/city.hpp
+class StreetWalker;
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
 struct ThreatTable {
@@ -286,6 +288,7 @@ public:
     using ColliderQuery = std::function<void(float x, float z, float r, std::vector<mm::Collider>&)>;
 
     WorldSim(const mm::Heightfield& hf, uint32_t seed, ColliderQuery colliders);
+    ~WorldSim();
 
     void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls = ClassId::Klinge);
     void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls, Sex sex);
@@ -296,8 +299,10 @@ public:
     /** The dungeon of this world (owned by the caller, must outlive the sim). */
     void setDungeon(const DungeonLayout* d);
     /** CITY: the steam city district (buildings and the wall block movement, props collide); may be null. */
-    void setCity(const CityPlan* c) { city_ = c; }
+    void setCity(const CityPlan* c);
     const DungeonLayout* dungeon() const { return dungeon_; }
+    const StreetWalker* walker() const { return walker_.get(); }
+    void setWalkerTime(double seconds);
     const Ground& ground() const { return ground_; }
     /** Starts a keystone run: party of companions, packs, boss. */
     void enterInstance();
@@ -471,6 +476,9 @@ private:
     Ground ground_;
     const DungeonLayout* dungeon_ = nullptr;
     const CityPlan* city_ = nullptr;
+    std::unique_ptr<StreetWalker> walker_;
+    void updateWalker(float dt);
+    void pushActorsOutOfWalker();
     ColliderQuery colliders_;
     mm::Rng rng_;
     std::vector<Actor> actors_;
