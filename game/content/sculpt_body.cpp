@@ -378,7 +378,7 @@ int Sculptor::layer(int slot, float cell) {
     return int(layers.size()) - 1;
 }
 
-Shape& Sculptor::add(int l, Shape s) {
+Shape& Sculptor::add(int l, const Shape& s) {
     layers[I(l)].shapes.push_back(s);
     return layers[I(l)].shapes.back();
 }

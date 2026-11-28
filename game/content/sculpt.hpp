@@ -239,7 +239,7 @@ public:
     // ---- anatomy and layers
     void anat(Shape s, Region reg, int side = -1);
     int layer(int slot, float cell);
-    Shape& add(int l, Shape s);
+    Shape& add(int l, const Shape& s);
     /** Bones whose skin belongs to `regions` (side >= 0: limbs of that side; -1: all; -2: centre only). */
     uint32_t boneMask(uint32_t regions, int side) const;
     /** Copies the anatomy of `regions` (one side, or all with side -1) into a layer, offset outwards

@@ -42,10 +42,11 @@ void drawFrame(const hud::Kit& K, const raidhud::Box& box, const PartySlot& slot
     const float textX = box.x + 28 * u, textW = box.w - 36 * u;
     const std::string name = a ? a->name : std::string("?");
     K.text(name, textX, box.y + 4 * u, K.font.fit(name, K.label(11, alive ? hud::TEXT : hud::FAINT), textW, 8 * u));
-    const float k = alive ? a->hp / a->maxHp : 0;
+    const float k = (a && alive) ? a->hp / a->maxHp : 0.0f;
+    const float shield = (a && alive) ? a->fx.shield / a->maxHp : 0.0f;
     hud::BarStyle hp{alive ? hud::HP_FRIEND : packColor(70, 70, 70)};
     hp.radius = 2, hp.frame = false;
-    K.bar(textX, box.y + 17 * u, textW, 5 * u, k, hp, -1, alive ? a->fx.shield / a->maxHp : 0.0f);
+    K.bar(textX, box.y + 17 * u, textW, 5 * u, k, hp, -1, shield);
     if (!alive) return;
     const float rad = radiationK(a->rad);
     hud::BarStyle rb{raidhud::radiationColour(rad), packColor(10, 14, 10, 200)};

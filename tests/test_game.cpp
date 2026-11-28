@@ -5048,7 +5048,8 @@ TEST("Laeufer: aufgesetzte Fuesse stehen auf der Bodenhoehe") {
     const game::StreetWalker& w = testWalker();
     int planted = 0;
     for (double t = 0; t < 3.0 * double(game::walker::CYCLE_TIME); t += WALKER_TEST_STEP) {
-        for (const game::WalkerLegPose& leg : w.poseAt(t).legs) {
+        const game::WalkerPose pose = w.poseAt(t);
+        for (const game::WalkerLegPose& leg : pose.legs) {
             if (!leg.planted) continue;
             ++planted;
             CHECK_NEAR(leg.foot.y, walkerGround().height(leg.foot.x, leg.foot.z), 0.03f);
@@ -5095,7 +5096,8 @@ TEST("Laeufer: Geschwindigkeit liegt im Bereich") {
 TEST("Laeufer: Knie liegen auf den Knochenlaengen und die Beine erreichen den Fuss") {
     const game::StreetWalker& w = testWalker();
     for (double t = 0; t < 2.0 * double(w.routeLength() / game::walker::SPEED); t += 0.7) {
-        for (const game::WalkerLegPose& leg : w.poseAt(t).legs) {
+        const game::WalkerPose pose = w.poseAt(t);
+        for (const game::WalkerLegPose& leg : pose.legs) {
             CHECK_NEAR(length(leg.knee - leg.hip), game::walker::THIGH, 0.01f);
             CHECK_NEAR(length(leg.ankle - leg.knee), game::walker::SHIN, 0.01f);
         }
