@@ -1,9 +1,11 @@
 #include "game/content/characters.hpp"
 #include "game/content/humanbeard.hpp"
+#include "game/content/humanface.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <numeric>
 #include <string>
 #include <tuple>
 
@@ -65,11 +67,34 @@ float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool 
 
 constexpr float HAIRLINE_FADE = 0.012f;
 constexpr float HAIR_NORMAL_STEP = 0.003f;
+constexpr float STRAY_HAIR_SHARE = 0.1f;
 constexpr float FACIAL_HAIR_LEAST_AO = 0.6f;
 constexpr float SHAVED_SCALP_DENSITY = 0.75f;
 
 bool isGrownFacialHair(const Layer& L) {
     return std::any_of(L.shapes.begin(), L.shapes.end(), [](const Shape& s) { return s.growth != nullptr; });
+}
+
+std::vector<uint8_t> facialHairCrumbs(const std::vector<uint32_t>& indices, const std::vector<uint8_t>& buried) {
+    constexpr size_t SMALLEST_ISLAND_TRIANGLES = 24;
+    std::vector<uint32_t> parent(buried.size());
+    std::iota(parent.begin(), parent.end(), 0u);
+    auto root = [&](uint32_t v) {
+        while (parent[v] != v) v = parent[v] = parent[parent[v]];
+        return v;
+    };
+    auto isBuried = [&](size_t t) { return buried[indices[t]] && buried[indices[t + 1]] && buried[indices[t + 2]]; };
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) {
+        if (isBuried(t)) continue;
+        parent[root(indices[t + 1])] = root(indices[t]);
+        parent[root(indices[t + 2])] = root(indices[t]);
+    }
+    std::vector<size_t> islandTriangles(buried.size());
+    for (size_t t = 0; t + 2 < indices.size(); t += 3)
+        if (!isBuried(t)) ++islandTriangles[root(indices[t])];
+    std::vector<uint8_t> crumb(indices.size() / 3);
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) crumb[t / 3] = !isBuried(t) && islandTriangles[root(indices[t])] < SMALLEST_ISLAND_TRIANGLES;
+    return crumb;
 }
 
 float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
@@ -225,10 +250,7 @@ std::vector<uint32_t> coincidentVertices(const MeshData& md) {
  * open edges and thin plates stay intact, so a slot that cannot get there keeps more triangles rather than holes. */
 MeshData simplifyToTriangles(const MeshData& md, size_t target, float maxError) { return simplifyMakeHuman(md, maxError, target); }
 
-/** Removes the connected pieces of `md` (coincident vertices joined) whose bounding box diagonal is under `minSize`
- * metres: buttons, rivets, buckles and piping that the simplifier cannot merge into their neighbours. The vertices
- * that stay keep their attributes (hard edges, seams). */
-void dropSmallPieces(MeshData& md, float minSize) {
+std::vector<uint32_t> connectedPieces(const MeshData& md) {
     const std::vector<uint32_t> same = coincidentVertices(md);
     std::vector<uint32_t> parent(md.vertices.size());
     for (uint32_t i = 0; i < parent.size(); ++i) parent[i] = i;
@@ -239,18 +261,39 @@ void dropSmallPieces(MeshData& md, float minSize) {
     for (uint32_t i = 0; i < parent.size(); ++i) parent[root(i)] = root(same[i]);
     for (size_t t = 0; t + 2 < md.indices.size(); t += 3)
         for (int k = 1; k < 3; ++k) parent[root(md.indices[t + size_t(k)])] = root(md.indices[t]);
-    std::vector<Vec3> lo(parent.size(), Vec3{1e9f, 1e9f, 1e9f}), hi(parent.size(), Vec3{-1e9f, -1e9f, -1e9f});
-    for (uint32_t i = 0; i < parent.size(); ++i) {
+    std::vector<uint32_t> piece(parent.size());
+    for (uint32_t i = 0; i < parent.size(); ++i) piece[i] = root(i);
+    return piece;
+}
+
+void dropSmallPieces(MeshData& md, float minSize) {
+    const std::vector<uint32_t> piece = connectedPieces(md);
+    std::vector<Vec3> lo(piece.size(), Vec3{1e9f, 1e9f, 1e9f}), hi(piece.size(), Vec3{-1e9f, -1e9f, -1e9f});
+    for (uint32_t i = 0; i < piece.size(); ++i) {
         const MeshVertex& v = md.vertices[i];
-        const uint32_t c = root(i);
+        const uint32_t c = piece[i];
         lo[c] = {std::min(lo[c].x, v.px), std::min(lo[c].y, v.py), std::min(lo[c].z, v.pz)};
         hi[c] = {std::max(hi[c].x, v.px), std::max(hi[c].y, v.py), std::max(hi[c].z, v.pz)};
     }
     std::vector<uint32_t> kept;
     kept.reserve(md.indices.size());
     for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
-        const uint32_t c = root(md.indices[t]);
+        const uint32_t c = piece[md.indices[t]];
         if (length(hi[c] - lo[c]) < minSize) continue;
+        kept.insert(kept.end(), {md.indices[t], md.indices[t + 1], md.indices[t + 2]});
+    }
+    md.indices = std::move(kept);
+}
+
+void dropMinorPieces(MeshData& md, float minShare) {
+    const std::vector<uint32_t> piece = connectedPieces(md);
+    std::vector<uint32_t> triangles(piece.size());
+    for (size_t t = 0; t + 2 < md.indices.size(); t += 3) ++triangles[piece[md.indices[t]]];
+    const uint32_t largest = triangles.empty() ? 0 : *std::max_element(triangles.begin(), triangles.end());
+    std::vector<uint32_t> kept;
+    kept.reserve(md.indices.size());
+    for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+        if (float(triangles[piece[md.indices[t]]]) < minShare * float(largest)) continue;
         kept.insert(kept.end(), {md.indices[t], md.indices[t + 1], md.indices[t + 2]});
     }
     md.indices = std::move(kept);
@@ -420,12 +463,22 @@ void unwrapHairSeam(MeshData& md) {
 float simplifyError(const Layer& L, int lod) {
     static constexpr float MAX_ERR[CharacterModel::LODS] = {0.003f, 0.008f, 0.008f}, CELL_ERR[CharacterModel::LODS] = {0.5f, 1.0f, 1.0f};
     static constexpr float HAIR_MAX_ERR[CharacterModel::LODS] = {0.001f, 0.006f, 0.016f};
-    if (L.slot == HAIR) return HAIR_MAX_ERR[lod];
+    static constexpr float SCALP_HAIR_MAX_ERR[CharacterModel::LODS] = {0.0008f, 0.005f, 0.014f};
+    if (L.slot == HAIR) return isGrownFacialHair(L) ? HAIR_MAX_ERR[lod] : SCALP_HAIR_MAX_ERR[lod];
     const float hardSurfaceTolerance = L.hard ? (lod == 0 ? 2.5f : 2.0f) : 1.0f;
     const bool glowFaceOverBezel = L.slot == GLOW;
     const int detail = glowFaceOverBezel ? 0 : lod;
     const float error = std::min(MAX_ERR[detail], L.cell * CELL_ERR[detail]) * hardSurfaceTolerance;
     return error;
+}
+
+bool isScalpHair(const Layer& L) { return L.slot == HAIR && !L.proxy && !L.shapes.empty() && !isGrownFacialHair(L); }
+
+size_t simplifyTarget(const std::vector<Layer>& layers, const Layer& L, int lod) {
+    static constexpr size_t SCALP_HAIR_TRIANGLES[CharacterModel::LODS] = {3600, 520, 120};
+    if (!isScalpHair(L)) return 0;
+    const auto scalpLayers = size_t(std::count_if(layers.begin(), layers.end(), isScalpHair));
+    return SCALP_HAIR_TRIANGLES[lod] / scalpLayers;
 }
 
 void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
@@ -443,7 +496,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
     std::vector<Vec3> pos = iso.positions;
     std::vector<uint32_t> idx = iso.indices;
     for (int lod = 0; lod < lods; ++lod) {
-        simplifyMesh(pos, idx, simplifyError(L, lod));
+        simplifyMesh(pos, idx, simplifyError(L, lod), simplifyTarget(layers, L, lod));
         const float h = L.cell * 0.25f;
         auto gradient = [&](Vec3 p, float step) {
             return Vec3{sdf(p + Vec3{step, 0, 0}) - sdf(p - Vec3{step, 0, 0}), sdf(p + Vec3{0, step, 0}) - sdf(p - Vec3{0, step, 0}),
@@ -465,8 +518,9 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
         }
         MeshData& md = out[size_t(lod)];
         std::vector<uint32_t> remap(pos.size(), UINT32_MAX);
+        const std::vector<uint8_t> crumbs = grownFacialHair ? facialHairCrumbs(idx, hidden) : std::vector<uint8_t>(idx.size() / 3);
         for (size_t t = 0; t + 2 < idx.size(); t += 3) {
-            if (hidden[idx[t]] && hidden[idx[t + 1]] && hidden[idx[t + 2]]) continue;
+            if (crumbs[t / 3] || (hidden[idx[t]] && hidden[idx[t + 1]] && hidden[idx[t + 2]])) continue;
             for (int k = 0; k < 3; ++k) {
                 const uint32_t v = idx[t + size_t(k)];
                 if (remap[v] == UINT32_MAX) {
@@ -515,6 +569,7 @@ void meshLayer(const Sculptor& S, size_t li, int lods, LayerMeshes& out) {
                 md.indices.push_back(remap[v]);
             }
         }
+        if (isScalpHair(L)) dropMinorPieces(md, STRAY_HAIR_SHARE);
         if (L.flow.on) unwrapHairSeam(md);
     }
 }
@@ -554,6 +609,35 @@ constexpr int BLACKENED_BRONZE = 6;
 constexpr int DARK_STEEL = 1;      // blue-grey steel that still catches light (palette 0 is near black once metallic)
 constexpr int SADDLE_LEATHER = 2;
 constexpr int OXBLOOD_COAT = 16;
+constexpr int NATURAL_ROSE_LIPS = 1;
+
+struct FaceSliderValue {
+    Slider slider;
+    float value;
+};
+
+constexpr FaceSliderValue SCHUETZE_FACE[] = {
+    {SL_FOREHEAD, 0.55f},    {SL_JAW, 0.58f},         {SL_JAW_TAPER, 0.62f},    {SL_CHEEKS, 0.36f},
+    {SL_BROWS, 0.74f},       {SL_BROW_HEIGHT, 0.46f}, {SL_BROW_DEPTH, 0.62f},   {SL_EYE_SIZE, 0.8f},
+    {SL_EYE_SPACING, 0.66f}, {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},    {SL_EYE_OPEN, 0.44f},
+    {SL_NOSE_WIDTH, 0.38f},  {SL_MOUTH_WIDTH, 0.42f}, {SL_MOUTH_HEIGHT, 0.66f}, {SL_LIP_UPPER, 0.3f},
+    {SL_LIP_LOWER, 0.42f},   {SL_UPPER_LIP_HEIGHT, 0.33f}, {SL_BROW_SOFTNESS, 0.66f},
+};
+
+constexpr FaceSliderValue SCHUETZIN_FACE[] = {
+    {SL_FACE_WIDTH, 0.45f},  {SL_FOREHEAD, 0.498f},    {SL_JAW, 0.3f},           {SL_JAW_TAPER, 0.95f},
+    {SL_CHIN_LENGTH, 0.62f}, {SL_CHEEKBONES, 0.66f},  {SL_CHEEKS, 0.26f},       {SL_BROWS, 0.6f},
+    {SL_BROW_LEVEL, 0.85f},  {SL_LASHES, 0.75f},      {SL_EYE_SIZE, 0.76f},     {SL_EYE_SPACING, 0.78f},
+    {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},   {SL_EYE_OPEN, 0.4f},      {SL_NOSE_LENGTH, 0.46f},
+    {SL_NOSE_WIDTH, 0.4f},   {SL_NOSE_TIP, 0.56f},    {SL_MOUTH_WIDTH, 0.4f},   {SL_MOUTH_HEIGHT, 0.44f},
+    {SL_LIP_UPPER, 0.31f},   {SL_LIP_LOWER, 0.52f},    {SL_UPPER_LIP_HEIGHT, 0.12f}, {SL_JOWL_SLIM, 0.9f},
+    {SL_CHIN_JUT, 0.6f},     {SL_BROW_SOFTNESS, 0.8f}, {SL_EYE_SHADOW, 0.9f},
+};
+
+template <size_t N>
+void applyFace(Appearance& look, const FaceSliderValue (&face)[N]) {
+    for (const FaceSliderValue& entry : face) look.set(entry.slider, entry.value);
+}
 }  // namespace
 
 Appearance archetypeAppearance(Archetype a) {
@@ -569,20 +653,22 @@ Appearance archetypeAppearance(Archetype a) {
         // The four class looks follow the concept art in docs/concept/classes_all.png (party.cpp: look 0..3).
         case Archetype::Hero:  // Schuetze: wide hat with goggles, red bandana, long duster with bandolier, boiler tank, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.62f), sl(SL_FACE_LENGTH, 0.58f);
+            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_FACE_LENGTH, 0.58f);
             sl(SL_SHOULDERS, 0.5f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.16f);
+            applyFace(p, SCHUETZE_FACE);
             st(SC::Hair, int(Hair::Cropped));
-            st(SC::FacialHair, int(FacialHair::FullBeard));
+            st(SC::FacialHair, int(FacialHair::GroomedBeard));
             wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 2),
                 col(C_GLOW, GLOW_STEAM_BLUE);
             break;
         case Archetype::Gunslinger:  // Schuetzin: wide hat, short open duster over a bustier, bare midriff, thigh boots, steam rifle
             p.species = Species::Human;
-            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f);
-            sl(SL_LASHES, 0.75f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.85f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.12f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f);
+            sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.85f);
             sl(SL_CHEST, 0.7f), sl(SL_LEGS, 0.85f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f), sl(SL_SHOULDERS, 0.35f);
-            col(C_LIPS, 3);
+            applyFace(p, SCHUETZIN_FACE);
+            col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 0), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 2),
@@ -840,6 +926,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (parts3[k]->indices.empty()) continue;
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
+            if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (slots[k] == SKIN) hairShadow(S.layers, fitted);
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};

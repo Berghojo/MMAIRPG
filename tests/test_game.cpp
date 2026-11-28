@@ -4,6 +4,7 @@
 #include <memory>
 #include <set>
 #include "engine/core/jobs.hpp"
+#include "engine/core/rng.hpp"
 #include "engine/anim/skeleton.hpp"
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
@@ -13,6 +14,7 @@
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/content/humanface.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/content/sculpt.hpp"
@@ -1729,6 +1731,164 @@ TEST("Haare: MakeHuman-Kopf - Oberkopf bedeckt, Stirn frei") {
         CHECK(top > 0 && topCovered == top);
         CHECK(brow > 0 && browCovered == 0);
     }
+}
+
+namespace {
+game::Appearance bareHeadedLook(game::Archetype archetype) {
+    game::Appearance a = game::archetypeAppearance(archetype);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(game::FacialHair::None);
+    return a;
+}
+
+std::array<int, 3> weldedPosition(const MeshVertex& v) {
+    constexpr float WELD_PER_METRE = 1e4f;
+    return {int(std::lround(v.px * WELD_PER_METRE)), int(std::lround(v.py * WELD_PER_METRE)), int(std::lround(v.pz * WELD_PER_METRE))};
+}
+
+float medianCreaseDegrees(const MeshData& mesh) {
+    std::map<std::pair<std::array<int, 3>, std::array<int, 3>>, std::vector<Vec3>> faceNormalsAtEdge;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+        const MeshVertex* corner[3] = {&mesh.vertices[mesh.indices[t]], &mesh.vertices[mesh.indices[t + 1]], &mesh.vertices[mesh.indices[t + 2]]};
+        const Vec3 a{corner[0]->px, corner[0]->py, corner[0]->pz}, b{corner[1]->px, corner[1]->py, corner[1]->pz}, c{corner[2]->px, corner[2]->py, corner[2]->pz};
+        const Vec3 faceNormal = cross(b - a, c - a);
+        if (dot(faceNormal, faceNormal) < 1e-14f) continue;
+        for (int k = 0; k < 3; ++k) {
+            auto from = weldedPosition(*corner[k]), to = weldedPosition(*corner[(k + 1) % 3]);
+            if (to < from) std::swap(from, to);
+            faceNormalsAtEdge[{from, to}].push_back(normalize(faceNormal));
+        }
+    }
+    std::vector<float> creases;
+    for (const auto& [edge, normals] : faceNormalsAtEdge)
+        if (normals.size() == 2) creases.push_back(std::acos(std::clamp(dot(normals[0], normals[1]), -1.0f, 1.0f)) * 180.0f / PI);
+    if (creases.empty()) return 0;
+    std::nth_element(creases.begin(), creases.begin() + std::ptrdiff_t(creases.size() / 2), creases.end());
+    return creases[creases.size() / 2];
+}
+
+std::vector<size_t> trianglesPerPiece(const MeshData& mesh) {
+    std::vector<uint32_t> parent(mesh.vertices.size());
+    for (uint32_t i = 0; i < parent.size(); ++i) parent[i] = i;
+    auto root = [&](uint32_t i) {
+        while (parent[i] != i) i = parent[i] = parent[parent[i]];
+        return i;
+    };
+    std::map<std::array<int, 3>, uint32_t> firstAtPosition;
+    for (uint32_t i = 0; i < parent.size(); ++i) {
+        const auto [known, inserted] = firstAtPosition.try_emplace(weldedPosition(mesh.vertices[i]), i);
+        if (!inserted) parent[root(i)] = root(known->second);
+    }
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+        parent[root(mesh.indices[t + 1])] = root(mesh.indices[t]);
+        parent[root(mesh.indices[t + 2])] = root(mesh.indices[t]);
+    }
+    std::map<uint32_t, size_t> triangles;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) ++triangles[root(mesh.indices[t])];
+    std::vector<size_t> counts;
+    for (const auto& [piece, count] : triangles) counts.push_back(count);
+    return counts;
+}
+
+bool hasNoLooseHairShreds(const MeshData& hair) {
+    constexpr size_t SMALLEST_REAL_PIECE_PERCENT = 5;
+    const size_t total = hair.indices.size() / 3;
+    for (size_t count : trianglesPerPiece(hair))
+        if (count * 100 < total * SMALLEST_REAL_PIECE_PERCENT) return false;
+    return true;
+}
+}  // namespace
+
+TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lose Reste") {
+    constexpr size_t MAX_HAIR_TRIANGLES[game::CharacterModel::LODS] = {3600, 540, 150};
+    constexpr float SOFTEST_FACETED_CREASE_DEGREES = 14.0f;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
+        const game::CharacterModel m = game::buildCharacter(bareHeadedLook(archetype), {game::CharacterModel::LODS, &testJobs()});
+        for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
+            const MeshData& hair = m.lods[size_t(lod)].slots[game::HAIR];
+            CHECK(hair.indices.size() / 3 <= MAX_HAIR_TRIANGLES[lod]);
+            CHECK(hasNoLooseHairShreds(hair));
+        }
+        CHECK(medianCreaseDegrees(m.lods[0].slots[game::HAIR]) < SOFTEST_FACETED_CREASE_DEGREES);
+    }
+}
+
+TEST("Haare: keine Frisur hinterlaesst lose Splitter am Kopf") {
+    game::Appearance a = game::presetAppearance(game::Species::Human, 0);
+    a.equipment[game::EQ_HEAD] = 0;
+    a.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(game::FacialHair::None);
+    for (int h = 0; h < int(game::Hair::Count); ++h) {
+        a.styles[size_t(game::StyleCategory::Hair)] = uint8_t(h);
+        const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+        CHECK(hasNoLooseHairShreds(m.lods[0].slots[game::HAIR]));
+    }
+}
+
+TEST("Haare: unter Hueten ragt das Haar der Schuetzen nirgends heraus") {
+    constexpr float HAT_BAND_HEIGHT = 0.165f, COVER_SEARCH = 0.2f, COVER_STEP = 0.003f;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger})
+        for (int hat : {game::IT_GUNNER_HAT, game::IT_MASKED_GUNNER_HAT, game::IT_WIDE_HAT, game::IT_TOP_HAT, game::IT_BOWLER, game::IT_FLAT_CAP}) {
+            game::Appearance a = bareHeadedLook(archetype);
+            a.equipment[game::EQ_HEAD] = decltype(a.equipment)::value_type(hat);
+            game::sculpt::Sculptor S(a);
+            game::sculpt::sculptCharacter(S);
+            std::vector<const game::sculpt::Layer*> hatLayers;
+            for (const game::sculpt::Layer& L : S.layers)
+                if (L.equip == game::EQ_HEAD && !L.proxy) hatLayers.push_back(&L);
+            auto insideHat = [&](Vec3 p) {
+                for (const game::sculpt::Layer* L : hatLayers)
+                    if (L->eval(p, 0) < 0) return true;
+                return false;
+            };
+            const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+            const Vec3 up = S.D(S.r.head, {0, 1, 0});
+            const float bandHeight = S.P(S.r.head, {0, HAT_BAND_HEIGHT, 0}).y;
+            int uncovered = 0;
+            for (const MeshVertex& v : m.lods[0].slots[game::HAIR].vertices) {
+                const Vec3 p{v.px, v.py, v.pz};
+                if (p.y < bandHeight) continue;
+                bool covered = false;
+                for (float t = 0; t < COVER_SEARCH && !covered; t += COVER_STEP) covered = insideHat(p + up * t);
+                uncovered += !covered;
+            }
+            CHECK_EQ(uncovered, 0);
+        }
+}
+
+TEST("Haare: Zopf ist am Band gerafft, in der Mitte voll, laeuft spitz aus und haengt von Kopf zu Brust") {
+    const game::Appearance a = bareHeadedLook(game::Archetype::Gunslinger);
+    game::sculpt::Sculptor S(a);
+    game::sculpt::sculptCharacter(S);
+    game::sculpt::Layer* tail = nullptr;
+    for (game::sculpt::Layer& L : S.layers) {
+        if (L.slot != game::HAIR || L.shapes.empty()) continue;
+        L.finish();
+        if (!tail || L.lo.y < tail->lo.y) tail = &L;
+    }
+    CHECK(tail != nullptr);
+    if (!tail) return;
+    constexpr size_t MAIN_BUNDLE_SEGMENTS = 30;
+    CHECK(tail->shapes.size() >= MAIN_BUNDLE_SEGMENTS);
+    size_t fullest = 0;
+    for (size_t i = 0; i < MAIN_BUNDLE_SEGMENTS; ++i)
+        if (tail->shapes[i].r.y > tail->shapes[fullest].r.y) fullest = i;
+    const float fullRadius = tail->shapes[fullest].r.y;
+    CHECK(tail->shapes[0].r.x < fullRadius * 0.7f);
+    CHECK(tail->shapes[MAIN_BUNDLE_SEGMENTS - 1].r.y < fullRadius * 0.25f);
+    CHECK(fullest > MAIN_BUNDLE_SEGMENTS / 5 && fullest < MAIN_BUNDLE_SEGMENTS * 3 / 5);
+    float widestSway = 0;
+    for (size_t i = 0; i < MAIN_BUNDLE_SEGMENTS; ++i) widestSway = std::max(widestSway, std::abs(tail->shapes[i].b.x - tail->shapes[0].c.x));
+    CHECK(widestSway > 0.008f);
+
+    const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+    const MeshData& hair = m.lods[0].slots[game::HAIR];
+    size_t lowest = 0;
+    for (size_t i = 0; i < hair.vertices.size(); ++i)
+        if (hair.vertices[i].py < hair.vertices[lowest].py) lowest = i;
+    int chestWeight = 0;
+    for (int k = 0; k < 4; ++k)
+        if (hair.skin[lowest].bone[k] == uint8_t(S.r.chest)) chestWeight += hair.skin[lowest].weight[k];
+    CHECK(chestWeight > 128);
 }
 
 // ------------------------------------------------------------------ steam city
@@ -5202,5 +5362,310 @@ TEST("Innenraeume: die Kamera wird in den Raum zurueckgeholt") {
         CHECK_NEAR(out.y, in.inner.z1 - 0.25f, 1e-4f);
         const Vec2 mid = in.inner.center();
         CHECK_NEAR(in.clampInside(mid, 0.25f).x, mid.x, 1e-4f);
+    }
+}
+
+namespace {
+struct FaceMeasures {
+    float eyeDistanceOverFace, eyeToMouthOverFaceLength, headHeight, headWidth, chinY;
+};
+
+FaceMeasures measureFace(const game::HumanBody& body) {
+    constexpr size_t CHIN_VERTEX = 1170, MOUTH_VERTEX = 521, NOSE_BASE_VERTEX = 373;
+    constexpr float MIDLINE = 0.0015f, HAIRLINE_TILT_DEGREES = 35.0f, FOREHEAD_FROM_EYES = 0.01f, FACE_DEPTH = 0.055f, FOREHEAD_DEPTH = 0.05f;
+    constexpr float CHEEK_ABOVE_EYES = 0.02f, BELOW_EYES_FOR_HEAD = 0.02f, HEAD_WIDTH_DEPTH = 0.06f;
+    std::vector<mm::Vec3> points;
+    for (const mm::MeshVertex& v : body.body.vertices) points.push_back({v.px, v.py, v.pz});
+    const mm::Vec3 eyes = (body.eyeCentre[0] + body.eyeCentre[1]) * 0.5f;
+    std::vector<mm::Vec3> foreheadLine;
+    for (const mm::Vec3& p : points)
+        if (std::abs(p.x) < MIDLINE && p.y > eyes.y + FOREHEAD_FROM_EYES && p.z > eyes.z - FOREHEAD_DEPTH) foreheadLine.push_back(p);
+    std::sort(foreheadLine.begin(), foreheadLine.end(), [](const mm::Vec3& a, const mm::Vec3& b) { return a.y < b.y; });
+    float hairlineY = foreheadLine.back().y;
+    for (size_t i = 0; i + 1 < foreheadLine.size(); ++i) {
+        const float rise = foreheadLine[i + 1].y - foreheadLine[i].y, setBack = foreheadLine[i].z - foreheadLine[i + 1].z;
+        if (rise > 1e-4f && std::atan2(setBack, rise) * 180.0f / mm::PI > HAIRLINE_TILT_DEGREES) {
+            hairlineY = foreheadLine[i].y;
+            break;
+        }
+    }
+    const float chinY = points[CHIN_VERTEX].y;
+    float faceHalfWidth = 0, headHalfWidth = 0, crownY = chinY;
+    for (const mm::Vec3& p : points) {
+        if (p.y > points[NOSE_BASE_VERTEX].y && p.y < eyes.y + CHEEK_ABOVE_EYES && p.z > eyes.z - FACE_DEPTH) faceHalfWidth = std::max(faceHalfWidth, std::abs(p.x));
+        if (p.y > eyes.y - BELOW_EYES_FOR_HEAD && p.z > eyes.z - HEAD_WIDTH_DEPTH) headHalfWidth = std::max(headHalfWidth, std::abs(p.x));
+        crownY = std::max(crownY, p.y);
+    }
+    return {mm::length(body.eyeCentre[0] - body.eyeCentre[1]) / (2 * faceHalfWidth), (eyes.y - points[MOUTH_VERTEX].y) / (hairlineY - chinY), crownY - chinY,
+            2 * headHalfWidth, chinY};
+}
+
+uint64_t legacyShapeHash(const game::Appearance& look) {
+    constexpr size_t SLIDER_LENGTH_BYTE = 2;
+    constexpr uint8_t SHAPE_RECORD_VERSION = 2;
+    std::vector<uint8_t> bytes = look.encode();
+    bytes[0] = SHAPE_RECORD_VERSION;
+    bytes.pop_back();
+    const auto firstCorrective = bytes.begin() + SLIDER_LENGTH_BYTE + 1 + game::SL_FIRST_FACE_CORRECTIVE;
+    bytes.erase(firstCorrective, firstCorrective + (game::SL_COUNT - game::SL_FIRST_FACE_CORRECTIVE));
+    bytes[SLIDER_LENGTH_BYTE] = uint8_t(game::SL_FIRST_FACE_CORRECTIVE);
+    uint64_t hash = 1469598103934665603ull;
+    for (uint8_t b : bytes) hash = (hash ^ b) * 1099511628211ull;
+    return hash;
+}
+}  // namespace
+
+TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroesse") {
+    if (!game::humanBodyAvailable()) return;
+    struct Band {
+        game::Archetype archetype;
+        float eyeLow, eyeHigh, mouthLow, mouthHigh, referenceHeight, referenceWidth;
+    };
+    constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
+    const Band bands[] = {{game::Archetype::Hero, 0.425f, 0.46f, 0.36f, 0.395f, 0.22094f, 0.13608f},
+                          {game::Archetype::Gunslinger, 0.445f, 0.475f, 0.345f, 0.375f, 0.22703f, 0.15061f}};
+    for (const Band& band : bands) {
+        game::Appearance look = game::archetypeAppearance(band.archetype);
+        look.equipment = {};
+        const FaceMeasures face = measureFace(game::buildHumanBody(look));
+        CHECK(face.eyeDistanceOverFace > band.eyeLow && face.eyeDistanceOverFace < band.eyeHigh);
+        CHECK(face.eyeToMouthOverFaceLength > band.mouthLow && face.eyeToMouthOverFaceLength < band.mouthHigh);
+        CHECK(std::abs(face.headHeight / band.referenceHeight - 1.0f) < HEAD_SIZE_TOLERANCE);
+        CHECK(std::abs(face.headWidth / band.referenceWidth - 1.0f) < HEAD_SIZE_TOLERANCE);
+    }
+}
+
+TEST("Gesicht: neutrale Korrekturen lassen Hash, Zufallsfiguren und Vertices unveraendert") {
+    constexpr uint8_t AVERAGE = 128;
+    const game::Appearance neutral = game::archetypeAppearance(game::Archetype::Surgeon);
+    CHECK_EQ(neutral.hash(), legacyShapeHash(neutral));
+    game::Appearance corrected = neutral;
+    corrected.set(game::SL_JAW_TAPER, 0.7f);
+    CHECK(corrected.hash() != neutral.hash());
+    for (uint32_t seed = 1; seed < 8; ++seed) {
+        const game::Appearance crowd = game::randomAppearance(game::Species::Human, seed);
+        for (int k = game::SL_FIRST_FACE_CORRECTIVE; k < game::SL_COUNT; ++k) CHECK_EQ(int(crowd.sliders[size_t(k)]), int(AVERAGE));
+        CHECK_EQ(crowd.hash(), legacyShapeHash(crowd));
+    }
+    std::vector<mm::Vec3> positions{{0.01f, 1.6f, 0.1f}, {-0.03f, 1.65f, 0.08f}};
+    const std::vector<mm::Vec3> before = positions;
+    mm::SkinInfluence onHead;
+    onHead.bone[0] = 1;
+    onHead.weight[0] = 255;
+    const game::FaceAnchors anchors{{0, 1.68f, 0.08f}, 0.03f, 1.61f};
+    game::refineFace(positions, {onHead, onHead}, 1, anchors, game::faceCorrectiveOf(neutral));
+    for (size_t i = 0; i < positions.size(); ++i) CHECK(mm::length(positions[i] - before[i]) == 0.0f);
+}
+
+TEST("Gesicht: Brauen- und Lidblende bleibt auf Schuetze und Schuetzin beschraenkt") {
+    if (!game::humanBodyAvailable()) return;
+    struct BlendCount {
+        size_t soft = 0, shadow = 0;
+    };
+    const auto blendOf = [](game::Archetype archetype) {
+        game::Appearance look = game::archetypeAppearance(archetype);
+        look.equipment = {};
+        const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+        BlendCount count;
+        for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::SKIN)].vertices) {
+            count.soft += v.b > 0;
+            count.shadow += v.a > 0;
+        }
+        return count;
+    };
+    const BlendCount neutral = blendOf(game::Archetype::Surgeon), hero = blendOf(game::Archetype::Hero), gunslinger = blendOf(game::Archetype::Gunslinger);
+    CHECK_EQ(neutral.soft, size_t(0));
+    CHECK_EQ(neutral.shadow, size_t(0));
+    CHECK(hero.soft > 0);
+    CHECK_EQ(hero.shadow, size_t(0));
+    CHECK(gunslinger.soft > 0);
+    CHECK(gunslinger.shadow > 0);
+}
+
+TEST("Gesicht: Wangenpartie verschlankt den Kiefer und laesst die Kopfgroesse") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr size_t CHIN_VERTEX = 1170, MOUTH_VERTEX = 521;
+    constexpr float JOWL_HEIGHT_ABOVE_CHIN = 0.45f, BAND = 0.004f, FACE_DEPTH = 0.045f, MIN_SLIMMING = 0.06f, SIZE_TOLERANCE = 0.002f;
+    const auto jowlWidth = [](const game::HumanBody& body) {
+        const mm::MeshVertex& chin = body.body.vertices[CHIN_VERTEX];
+        const float jowlY = chin.py + (body.body.vertices[MOUTH_VERTEX].py - chin.py) * JOWL_HEIGHT_ABOVE_CHIN;
+        float halfWidth = 0;
+        for (const mm::MeshVertex& v : body.body.vertices)
+            if (std::abs(v.py - jowlY) < BAND && v.pz > body.eyeCentre[0].z - FACE_DEPTH) halfWidth = std::max(halfWidth, std::abs(v.px));
+        return 2 * halfWidth;
+    };
+    game::Appearance slim = game::archetypeAppearance(game::Archetype::Gunslinger);
+    slim.equipment = {};
+    game::Appearance full = slim;
+    full.set(game::SL_JOWL_SLIM, 128.0f / 255.0f);
+    const game::HumanBody slimBody = game::buildHumanBody(slim), fullBody = game::buildHumanBody(full);
+    CHECK(jowlWidth(slimBody) < jowlWidth(fullBody) * (1.0f - MIN_SLIMMING));
+    const FaceMeasures slimFace = measureFace(slimBody), fullFace = measureFace(fullBody);
+    CHECK(std::abs(slimFace.headHeight / fullFace.headHeight - 1.0f) < SIZE_TOLERANCE);
+    CHECK(std::abs(slimFace.headWidth / fullFace.headWidth - 1.0f) < SIZE_TOLERANCE);
+}
+
+TEST("Bart: Schuetzenbart schliesst Oberlippe und Kinn mit kleiner Luecke unter der Lippe") {
+    if (!game::humanBodyAvailable()) return;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::HumanBody body = game::buildHumanBody(look);
+    const int head = game::humanoidRig().head;
+    const game::FacialHairGrowth growth(body, game::FacialHair::GroomedBeard, head);
+    const auto thicknessAt = [&](float x, float y, float z) {
+        return growth.thickness(body.bind[size_t(head)].transformPoint(body.headPoint({x, y, z})));
+    };
+    constexpr float FACE_FRONT_Z = 0.095f;
+    CHECK(thicknessAt(0.0f, 0.044f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.012f, 0.044f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.0f, 0.03f, FACE_FRONT_Z) < 0.0f);
+    CHECK(thicknessAt(0.012f, 0.006f, FACE_FRONT_Z) > 0.0f);
+    CHECK(thicknessAt(0.0f, 0.0145f, FACE_FRONT_Z) < 0.0f);
+    CHECK(thicknessAt(0.0f, 0.0f, FACE_FRONT_Z) > 0.0f);
+}
+
+TEST("Bart: Schuetzenbart endet unter dem Kinn rund statt spitz") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float NEAR_MIDLINE = 0.006f, BESIDE_CHIN = 0.022f, COLUMN = 0.004f, MAX_TIP_DROP = 0.006f;
+    game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+    look.equipment = {};
+    const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+    float midline = 10.0f, beside = 10.0f;
+    for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::HAIR)].vertices) {
+        if (std::abs(v.px) < NEAR_MIDLINE) midline = std::min(midline, v.py);
+        if (std::abs(std::abs(v.px) - BESIDE_CHIN) < COLUMN) beside = std::min(beside, v.py);
+    }
+    CHECK(beside - midline < MAX_TIP_DROP);
+}
+
+TEST("Bart: gewachsener Bart laesst keine losen Stuecke auf Hals und Schultern") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float LOWEST_BEARD_BELOW_CHIN = 0.06f;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Surgeon, game::Archetype::Reaver}) {
+        game::Appearance look = game::archetypeAppearance(archetype);
+        look.equipment = {};
+        const float chinY = measureFace(game::buildHumanBody(look)).chinY;
+        const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
+        float lowest = chinY;
+        for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::HAIR)].vertices) lowest = std::min(lowest, v.py);
+        CHECK(lowest > chinY - LOWEST_BEARD_BELOW_CHIN);
+    }
+}
+
+constexpr int SKIN_TEXTURE_SIZE = 1024;
+constexpr int SKIN_TEXTURE_LAYERS = 3;
+constexpr int SKIN_TEXTURE_MIPS = 11;
+constexpr int SKIN_MASK_LAYER = SKIN_TEXTURE_LAYERS - 1;
+constexpr uint32_t SKIN_MASK_LAYER_HASH = 0x6278db3au;
+constexpr int SKIN_BROW_THRESHOLD = 128;
+constexpr std::array<int, 2> SKIN_BROW_TEXELS = {391, 351};
+constexpr int SKIN_BROW_TOLERANCE = 10;
+constexpr int SKIN_BLOTCH_MIP = 4;
+constexpr double SKIN_MAX_BLOTCHINESS = 0.026;
+constexpr int HUMAN_NATURAL_SKIN_TONES = 10;
+constexpr int HUMAN_SKIN_TONES = 12;
+constexpr double SKIN_MIN_HUE_DEGREES = 42.0;
+constexpr double SKIN_MAX_HUE_DEGREES = 50.0;
+constexpr double SKIN_MIN_ADJACENT_DELTA_E = 5.0;
+
+struct TexelRect {
+    int x, y, width, height;
+};
+constexpr std::array<TexelRect, 4> SKIN_BODY_RECTS = {{{11, 25, 27, 31}, {47, 12, 6, 37}, {54, 11, 4, 40}, {14, 56, 21, 4}}};
+
+std::vector<uint8_t> decodedSkinMip(const tex::DdsTexture& texture, int layer, int mip) {
+    const int width = texture.mipWidth(mip), height = texture.mipHeight(mip);
+    std::vector<uint8_t> rgba(size_t(width) * size_t(height) * 4);
+    const uint8_t* block = texture.data.data() + texture.offset(layer, mip);
+    uint8_t texels[64];
+    for (int blockY = 0; blockY < height; blockY += 4) {
+        for (int blockX = 0; blockX < width; blockX += 4, block += 16) {
+            if (!tex::decodeBC7(block, texels)) return {};
+            for (int row = 0; row < std::min(4, height - blockY); ++row) {
+                for (int column = 0; column < std::min(4, width - blockX); ++column) {
+                    const size_t target = (size_t(blockY + row) * size_t(width) + size_t(blockX + column)) * 4;
+                    std::copy_n(texels + size_t(row * 4 + column) * 4, 4, rgba.begin() + std::ptrdiff_t(target));
+                }
+            }
+        }
+    }
+    return rgba;
+}
+
+double skinBlotchiness(const std::vector<uint8_t>& rgba, int width) {
+    double sum = 0.0, squares = 0.0;
+    size_t count = 0;
+    for (const TexelRect& rect : SKIN_BODY_RECTS) {
+        for (int y = rect.y; y < rect.y + rect.height; ++y) {
+            for (int x = rect.x; x < rect.x + rect.width; ++x) {
+                const size_t texel = (size_t(y) * size_t(width) + size_t(x)) * 4;
+                const double redness = std::log((double(rgba[texel]) + 1.0) / (double(rgba[texel + 1]) + 1.0));
+                sum += redness;
+                squares += redness * redness;
+                ++count;
+            }
+        }
+    }
+    const double mean = sum / double(count);
+    return std::sqrt(std::max(0.0, squares / double(count) - mean * mean));
+}
+
+std::array<double, 3> skinToneLab(const Vec3& srgb) {
+    const auto linear = [](double c) { return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
+    const auto compand = [](double t) { return t > 0.008856 ? std::cbrt(t) : 7.787 * t + 16.0 / 116.0; };
+    const double r = linear(srgb.x), g = linear(srgb.y), b = linear(srgb.z);
+    const double fx = compand((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047);
+    const double fy = compand(0.2126729 * r + 0.7151522 * g + 0.072175 * b);
+    const double fz = compand((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);
+    return {116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)};
+}
+
+TEST("Hauttextur: Ebenen, Wimpern, Lippenmaske und Brauen bleiben erhalten") {
+    if (!game::humanBodyAvailable()) return;
+    tex::DdsTexture skin;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/skin.dds", skin, error));
+    CHECK_EQ(skin.format, uint32_t(tex::DXGI_BC7_UNORM_SRGB));
+    CHECK_EQ(skin.width, SKIN_TEXTURE_SIZE);
+    CHECK_EQ(skin.height, SKIN_TEXTURE_SIZE);
+    CHECK_EQ(skin.layers, SKIN_TEXTURE_LAYERS);
+    CHECK_EQ(skin.mips, SKIN_TEXTURE_MIPS);
+    const size_t maskOffset = skin.offset(SKIN_MASK_LAYER, 0);
+    const std::string_view maskBytes(reinterpret_cast<const char*>(skin.data.data()) + maskOffset, skin.data.size() - maskOffset);
+    CHECK_EQ(hashString(maskBytes), SKIN_MASK_LAYER_HASH);
+    for (int layer = 0; layer < SKIN_MASK_LAYER; ++layer) {
+        const std::vector<uint8_t> rgba = decodedSkinMip(skin, layer, 0);
+        CHECK(!rgba.empty());
+        int browTexels = 0;
+        for (size_t alpha = 3; alpha < rgba.size(); alpha += 4) browTexels += rgba[alpha] > SKIN_BROW_THRESHOLD;
+        CHECK(std::abs(browTexels - SKIN_BROW_TEXELS[size_t(layer)]) <= SKIN_BROW_TOLERANCE);
+    }
+}
+
+TEST("Hauttextur: Koerper hat keine grossflaechigen Farbflecken") {
+    if (!game::humanBodyAvailable()) return;
+    tex::DdsTexture skin;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/skin.dds", skin, error));
+    for (int layer = 0; layer < SKIN_MASK_LAYER; ++layer) {
+        const std::vector<uint8_t> rgba = decodedSkinMip(skin, layer, SKIN_BLOTCH_MIP);
+        CHECK(!rgba.empty());
+        if (!rgba.empty()) CHECK(skinBlotchiness(rgba, skin.mipWidth(SKIN_BLOTCH_MIP)) < SKIN_MAX_BLOTCHINESS);
+    }
+}
+
+TEST("Hautfarben: Menschen bleiben warm, unterscheidbar und nach Helligkeit sortiert") {
+    CHECK_EQ(game::paletteSize(game::C_SKIN, game::Species::Human), HUMAN_SKIN_TONES);
+    std::array<double, 3> previous{};
+    for (int tone = 0; tone < HUMAN_NATURAL_SKIN_TONES; ++tone) {
+        const std::array<double, 3> lab = skinToneLab(game::paletteColour(game::C_SKIN, game::Species::Human, tone));
+        const double hue = std::atan2(lab[2], lab[1]) * 180.0 / 3.14159265358979;
+        CHECK(hue > SKIN_MIN_HUE_DEGREES && hue < SKIN_MAX_HUE_DEGREES);
+        if (tone > 0) {
+            CHECK(lab[0] < previous[0]);
+            const double deltaE = std::sqrt(std::pow(lab[0] - previous[0], 2) + std::pow(lab[1] - previous[1], 2) + std::pow(lab[2] - previous[2], 2));
+            CHECK(deltaE > SKIN_MIN_ADJACENT_DELTA_E);
+        }
+        previous = lab;
     }
 }

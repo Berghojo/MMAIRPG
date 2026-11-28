@@ -160,11 +160,19 @@ float specularAA(vec3 N, float rough) {
   return sqrt(sqrt(a2));
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Skin. Direct diffuse uses the detail normal (pores, creases read in the light), the scattered part uses the
-// blurred normal Nb with a per-channel wrap (red light travels furthest: soft, warm terminator, no grey falloff).
-// Specular is two GGX lobes (30 % sharp, 70 % broad, F0 0.028): a tight sheen on the oily highlights without the
-// wet/plastic look of a single smooth lobe.
+const float SKIN_SCATTER_SHARE = 0.3;
+const float SKIN_BACK_SCATTER = 0.12;
+const float SKIN_SHARP_LOBE_SHARE = 0.2;
+const float SKIN_SHARP_ROUGHNESS = 0.75;
+const float SKIN_BROAD_ROUGHNESS = 1.4;
+const float SKIN_RELIEF_SHADE_POWER = 6.0;
+const vec3 SKIN_RELIEF_SHADE_TINT = vec3(0.7, 0.6, 0.56);
+
+vec3 skinReliefShade(vec3 reliefNormal, vec3 smoothNormal) {
+  float facing = clamp(dot(reliefNormal, smoothNormal), 0.0, 1.0);
+  return mix(SKIN_RELIEF_SHADE_TINT, vec3(1.0), pow(facing, SKIN_RELIEF_SHADE_POWER));
+}
+
 void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 L = u_sunDir.xyz;
@@ -176,21 +184,23 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   vec3 diffColor = s.albedo;
   const vec3 wrap = vec3(0.14, 0.05, 0.03);  // per channel; ~pre-integrated skin at a few cm curvature
   vec3 scatter = clamp((vec3(NoLb) + wrap) / (1.0 + wrap), 0.0, 1.0);
-  vec3 diffuse = diffColor / PI * mix(vec3(max(NoL, 0.0)), scatter, 0.4);
+  vec3 diffuse = diffColor / PI * mix(vec3(max(NoL, 0.0)), scatter, SKIN_SCATTER_SHARE);
   // shadow edges scatter too: a faint warm fringe inside the penumbra only
   vec3 shC = sh + vec3(0.10, 0.02, 0.0) * (sh * (1.0 - sh) * 4.0);
   direct = diffuse * u_sunColor.rgb * shC;
   if (NoL > 0.0) {
     vec3 H = normalize(V + L);
     float NoH = max(dot(N, H), 0.0), VoH = max(dot(V, H), 0.0);
-    float r0 = clamp(s.rough * 0.6, 0.12, 1.0), r1 = clamp(s.rough * 1.35, 0.3, 1.0);
+    float r0 = clamp(s.rough * SKIN_SHARP_ROUGHNESS, 0.12, 1.0), r1 = clamp(s.rough * SKIN_BROAD_ROUGHNESS, 0.3, 1.0);
     float a0 = r0 * r0, a1 = r1 * r1;
-    float lobes = 0.3 * D_GGX(NoH, a0) * V_SmithGGX(NoV, NoL, a0) + 0.7 * D_GGX(NoH, a1) * V_SmithGGX(NoV, NoL, a1);
+    float sharpLobe = D_GGX(NoH, a0) * V_SmithGGX(NoV, NoL, a0);
+    float broadLobe = D_GGX(NoH, a1) * V_SmithGGX(NoV, NoL, a1);
+    float lobes = mix(broadLobe, sharpLobe, SKIN_SHARP_LOBE_SHARE);
     vec3 F = F_Schlick(vec3(0.028), VoH);
     direct += lobes * F * u_sunColor.rgb * NoL * sh;
   }
   if (s.translucency > 0.0) {
-    float back = pow(clamp(dot(V, -L), 0.0, 1.0), 4.0) * 0.6 + 0.25 * clamp(-NoLb, 0.0, 1.0);
+    float back = pow(clamp(dot(V, -L), 0.0, 1.0), 4.0) * 0.6 + SKIN_BACK_SCATTER * clamp(-NoLb, 0.0, 1.0);
     direct += diffColor * vec3(1.0, 0.6, 0.45) * u_sunColor.rgb * back * s.translucency * sh / PI;
   }
   direct += s.emissive;
@@ -204,20 +214,27 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y)) * s.ao;
 }
 
-const float HAIR_WRAP = 0.35;
-const float HAIR_PRIMARY_SHIFT = -0.12;
-const float HAIR_SECONDARY_SHIFT = 0.18;
-const float HAIR_PRIMARY_STRENGTH = 0.1;
-const float HAIR_PRIMARY_TINT = 0.6;
-const float HAIR_SECONDARY_STRENGTH = 0.9;
-const float HAIR_LEAST_EXPONENT = 16.0;
-const float HAIR_GLOSSIEST_EXPONENT = 60.0;
-const float HAIR_AMBIENT_SHEEN = 0.06;
+const float HAIR_WRAP = 0.5;
+const float HAIR_PRIMARY_SHIFT = -0.08;
+const float HAIR_SECONDARY_SHIFT = 0.12;
+const float HAIR_PRIMARY_STRENGTH = 0.035;
+const float HAIR_PRIMARY_TINT = 0.3;
+const float HAIR_SECONDARY_STRENGTH = 0.28;
+const float HAIR_SECONDARY_SPREAD = 0.5;
+const float HAIR_LEAST_EXPONENT = 7.0;
+const float HAIR_GLOSSIEST_EXPONENT = 22.0;
+const float HAIR_AMBIENT_SHEEN = 0.03;
+const float HAIR_SMOOTH_LOBE_SHARE = 0.65;
 
 float strandHighlight(vec3 T, vec3 H, float exponent) {
   float TdotH = dot(T, H);
   float sinTH = sqrt(max(1.0 - TdotH * TdotH, 0.0));
   return smoothstep(-1.0, 0.0, TdotH) * pow(sinTH, exponent);
+}
+
+float softStrandHighlight(vec3 T, vec3 N, vec3 H, float exponent) {
+  float smoothLobe = pow(clamp(dot(N, H), 0.0, 1.0), exponent);
+  return mix(strandHighlight(T, H, exponent), smoothLobe, HAIR_SMOOTH_LOBE_SHARE);
 }
 
 vec3 strandTangent(vec3 N, vec3 p, vec2 uv) {
@@ -244,8 +261,8 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
   float facing = smoothstep(-0.1, 0.3, NoL);
   vec3 hue = s.albedo / max(max(s.albedo.r, max(s.albedo.g, s.albedo.b)), 1e-3);
   vec3 primaryColour = mix(vec3(1.0), hue, HAIR_PRIMARY_TINT);
-  vec3 highlight = primaryColour * HAIR_PRIMARY_STRENGTH * strandHighlight(primaryT, H, exponent)
-                 + s.albedo * HAIR_SECONDARY_STRENGTH * strandHighlight(secondaryT, H, exponent * 0.35);
+  vec3 highlight = primaryColour * HAIR_PRIMARY_STRENGTH * softStrandHighlight(primaryT, N, H, exponent)
+                 + s.albedo * HAIR_SECONDARY_STRENGTH * softStrandHighlight(secondaryT, N, H, exponent * HAIR_SECONDARY_SPREAD);
   direct = (s.albedo / PI * wrapped + highlight * facing) * u_sunColor.rgb * sh;
   if (s.translucency > 0.0) {
     float back = pow(clamp(dot(V, -L), 0.0, 1.0), 4.0) * 0.6 + 0.25 * clamp(-NoL, 0.0, 1.0);
@@ -255,7 +272,7 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
 
   vec3 irradiance = skyRadiance(N, 5.0) * u_fog.w;
   vec3 skyAlongStrand = skyRadiance(normalize(N + vec3(0.0, 0.6, 0.0)), 4.0) * u_fog.w;
-  float sheen = strandHighlight(primaryT, normalize(V + vec3(0.0, 1.0, 0.0)), exponent * 0.5);
+  float sheen = softStrandHighlight(primaryT, N, normalize(V + vec3(0.0, 1.0, 0.0)), exponent * 0.5);
   ambient = (s.albedo * irradiance + skyAlongStrand * HAIR_AMBIENT_SHEEN * sheen) * s.ao;
 }
 )";

@@ -15,6 +15,7 @@
 #include "engine/core/bytes.hpp"
 #include "engine/core/math.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/humanface.hpp"
 #include "game/sim/character.hpp"
 
 #ifndef MM_SOURCE_ASSETS
@@ -479,6 +480,31 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
         if (!moved[v]) posed[v] += head;
 }
 
+constexpr float LAYOUT_EYE_DISTANCE = 0.064f, EYE_SPACING_WIDENS_EYES = 0.0063f;
+
+float layoutEyeDistance(const Appearance& look, float eyeDistance) {
+    if (!faceCorrectiveOf(look).active()) return eyeDistance;
+    return eyeDistance - EYE_SPACING_WIDENS_EYES * look.c(SL_EYE_SPACING);
+}
+
+FaceAnchors faceAnchors(const Asset& A, const std::vector<Vec3>& posed) {
+    auto jointAt = [&](const char* name) {
+        Vec3 sum{};
+        const auto& vertices = A.joints.at(name);
+        for (uint16_t v : vertices) sum += posed[v];
+        return sum * (1.0f / float(vertices.size()));
+    };
+    Vec3 sides[2]{};
+    float counts[2] = {0, 0};
+    for (uint32_t v : A.mesh("eyes")->vert) {
+        const size_t side = posed[v].x > 0 ? 0 : 1;
+        sides[side] += posed[v];
+        counts[side] += 1;
+    }
+    const Vec3 left = sides[0] * (1.0f / std::max(counts[0], 1.0f)), right = sides[1] * (1.0f / std::max(counts[1], 1.0f));
+    return {(left + right) * 0.5f, length(left - right) * 0.5f, (jointAt("oris05____head").y + jointAt("oris01____head").y) * 0.5f};
+}
+
 }  // namespace
 
 HumanBody buildHumanBody(const Appearance& look) {
@@ -688,6 +714,8 @@ HumanBody buildHumanBody(const Appearance& look) {
     }
 
     applyConceptFit(posed, bodyMesh.vert, gw);
+    if (const FaceCorrective corrective = faceCorrectiveOf(look); corrective.active() && A.mesh("eyes"))
+        refineFace(posed, skin, rig.head, faceAnchors(A, posed), corrective);
 
     // ---- meshes: normals per source vertex (smooth across UV seams)
     auto build = [&](const Asset::Mesh* m, MeshData& out, int slot) {
@@ -758,7 +786,7 @@ HumanBody buildHumanBody(const Appearance& look) {
             if (l.y > hb.eyeMid.y) back = std::min(back, l.z);
             if (std::abs(l.x) < 0.006f && std::abs(l.y - mouth.y) < 0.006f) lipFront = std::max(lipFront, l.z);
         }
-        hb.sx = length(hb.eyeCentre[0] - hb.eyeCentre[1]) / 0.064f;
+        hb.sx = layoutEyeDistance(look, length(hb.eyeCentre[0] - hb.eyeCentre[1])) / LAYOUT_EYE_DISTANCE;
         hb.syUp = (crown - hb.eyeMid.y) / (0.208f - 0.1f);
         hb.syLow = (hb.eyeMid.y - mouth.y) / (0.1f - 0.028f);
         hb.szFront = std::clamp((lipFront - hb.eyeMid.z) / (0.0985f - 0.078f), 0.8f, 2.5f);

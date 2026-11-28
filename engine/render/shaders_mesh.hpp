@@ -180,6 +180,7 @@ flat out vec3 v_browCol;  // linear
 flat out vec4 v_lips;
 out float v_ao;
 out float v_beard;  // beard density on skin (vertex byte r, game::beardShadow)
+out vec2 v_faceBlend;
 out vec3 v_tri;    // bind-space position in metres (triplanar relief sticks to the animated surface)
 out vec3 v_triN;   // bind-space normal (unnormalised)
 out vec3 v_axisX;  // world directions of the bind-space x and y axes
@@ -224,6 +225,7 @@ void main() {
   v_material = i_material;
   v_ao = a_color.y;
   v_beard = a_color.z;
+  v_faceBlend = a_misc.zw / 255.0;
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
@@ -256,6 +258,7 @@ flat in vec3 v_browCol;
 flat in vec4 v_lips;
 in float v_ao;
 in float v_beard;
+in vec2 v_faceBlend;
 in vec3 v_tri;
 in vec3 v_triN;
 in vec3 v_axisX;
@@ -572,6 +575,7 @@ void main() {
     if (v_detail.x >= 0.0) {  // photo-sourced detail in the body's UVs, tinted by the skin tone; eyebrows on top
       vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
       s.albedo *= d.rgb * 2.0;
+      s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.84, 0.62, 0.46), v_faceBlend.y);
       // relief: creases and wrinkles from the photo (binding 11) + tiled pores (binding 13), in the UVs' tangent frame
       vec3 tn = vec3(0.0, 0.0, 1.0);
       if (mod(v_surface.w, 2.0) >= 0.5) {
@@ -582,7 +586,9 @@ void main() {
       float muscle = floor(v_surface.w * 0.5) / 255.0;
       if (muscle > 0.0) {
         vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle);
+        vec3 smoothNormal = N;
         N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
+        s.albedo *= skinReliefShade(N, smoothNormal);
       }
       if (v_surface.x >= 0.0) {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
@@ -594,7 +600,8 @@ void main() {
       }
       skinNb = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
       N = perturb(N, v_world, v_uv, normalize(tn));
-      float brow = smoothstep(0.02, 0.4, d.a) * v_detail.y;  // strokes are 3-5 texels wide: filtering thins them
+      float browInnerFade = 1.0 - 0.75 * smoothstep(0.7, 1.0, v_faceBlend.x);
+      float brow = smoothstep(mix(0.02, 0.3, v_faceBlend.x), mix(0.4, 0.95, v_faceBlend.x), d.a) * v_detail.y * browInnerFade;
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
       s.rough = mix(s.rough, 0.7, brow);
       if (v_lips.a > 0.0) {   // lipstick on the lip mask of the shared layer

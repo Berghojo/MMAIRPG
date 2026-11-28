@@ -13,9 +13,10 @@ UV seam agree and the cut stays symmetric. Output:
     assets/human/skin_underwear_normal.dds  BC5 1024, tangent-space fabric relief with metric slopes
     assets/human/underwear.mhu              "MMUW", u32 count, one byte per body vertex: UnderwearMark bits of the
                                             garment edges running within MARK_REACH (the skin simplifier keeps them)
-    assets/human/skin.dds                   last layer, only after a skin rebake left g and b empty: g briefs (1 feminine,
-                                            0.5 masculine), b feminine top, the coarse fallback without skin_underwear.dds;
-                                            otherwise untouched, so lips (r) and lashes (a) lose nothing to re-encoding
+
+The bake never touches assets/human/skin.dds on its own. --write-skin-fallback refills the coarse
+fallback masks in its last layer (g briefs, 1 feminine, 0.5 masculine; b feminine top), and only if a skin rebake left
+them empty.
 """
 import io
 import os
@@ -27,8 +28,9 @@ from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
-from scipy.interpolate import PchipInterpolator
-from scipy.ndimage import median_filter
+from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.spatial import cKDTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -39,6 +41,7 @@ SKIN_DDS = os.path.join(HUMAN_ASSETS, "skin.dds")
 MATERIAL_DDS = os.path.join(HUMAN_ASSETS, "skin_underwear.dds")
 NORMAL_DDS = os.path.join(HUMAN_ASSETS, "skin_underwear_normal.dds")
 MARKS = os.path.join(HUMAN_ASSETS, "underwear.mhu")
+WRITE_SKIN_FALLBACK = "--write-skin-fallback"
 
 MATERIAL_SIZE = 2048
 RELIEF_SIZE = 1024
@@ -65,6 +68,10 @@ PROFILE_ABOVE_CROTCH = 0.9
 HIP_SEARCH = (0.02, 0.2)
 WAIST_SEARCH = (0.2, 0.42)
 NECK_SEARCH = (0.62, 0.84)
+NAVEL_SEARCH_ABOVE_CROTCH = 0.12
+NAVEL_SEARCH_ABOVE_WAIST = 0.02
+NAVEL_MIDLINE_REACH = 0.003
+NAVEL_FALLBACK_SHARE = 0.67
 BUST_SEARCH = (0.35, 0.6)
 ARC_SAMPLES = 256
 SIDE_BLEND = 0.55
@@ -104,11 +111,16 @@ BUCKLE_RING = 0.0027
 BELT_STUD_RADIUS = 0.0029
 BELT_STUD_ARCS = (0.3, 0.52)
 
-BRIEFS_TOP_FRONT = ((0.0, 0.292), (0.33, 0.31), (0.6, 0.385), (1.0, 0.454), (1.6, 0.454))
-BRIEFS_LEG_FRONT = ((0.0, -0.027), (0.08, -0.013), (0.18, 0.108), (0.33, 0.265), (0.42, 0.305), (0.7, 0.38), (1.0, 0.424), (1.6, 0.424))
-BRIEFS_TOP_BACK = ((0.0, 0.427), (0.5, 0.45), (1.0, 0.454), (1.6, 0.454))
-BRIEFS_LEG_BACK = ((0.0, -0.03), (0.04, 0.03), (0.14, 0.176), (0.3, 0.335), (0.52, 0.405), (0.8, 0.42), (1.0, 0.424), (1.6, 0.424))
-BRIEFS_STUD_RISE = 0.262
+BRIEFS_HIP_RISE = 0.77
+BRIEFS_DIP_FRONT = 0.51
+BRIEFS_DIP_BACK = 0.74
+BRIEFS_DIP_ROUNDING = 0.09
+BRIEFS_LEG_FRONT = ((0.0, -0.04), (0.1, 0.03), (0.3, 0.27), (0.5, 0.51), (0.65, 0.606), (0.8, 0.686), (1.0, 0.742))
+BRIEFS_LEG_BACK = ((0.0, -0.045), (0.04, 0.0), (0.2, 0.2), (0.4, 0.44), (0.6, 0.65), (0.72, 0.712), (0.85, 0.731), (1.0, 0.742))
+BRIEFS_LINE_SAMPLES = 33
+BRIEFS_BEYOND_HIP_ARC = 1.6
+BRIEFS_STUD_DROP = 0.011
+BRIEFS_SIDE_STUD_DROP = 0.006
 BRIEFS_STUD_RADIUS = 0.0042
 BRIEFS_SIDE_STUD_ARCS = (0.13, 0.25)
 BRIEFS_SIDE_STUD_RADIUS = 0.0021
@@ -123,11 +135,23 @@ CUP_INNER_BULGE = -0.004
 CUP_EDGE_SAMPLES = 14
 CUP_DEPTH_SHARE = 0.6
 TOP_REFERENCE_TIP_X = 0.088
-HALTER_HALF = 0.0031
-COLLAR_DROP = 0.02
-COLLAR_NAPE_LIFT = 0.012
-COLLAR_REACH = 1.3
-COLLAR_START_ANGLE = 0.4
+NECK_CENTRE_DROP = 0.02
+HALTER_HALF_AT_CUP = 0.0034
+HALTER_HALF_AT_NAPE = 0.0024
+HALTER_CUP_INSET = 0.012
+HALTER_FRONT_STOPS = (0.0, 0.2, 0.4, 0.6, 0.8)
+HALTER_MIN_FRONT_FACING = 0.25
+HALTER_NECK_ENTRY = (0.58, -0.012)
+HALTER_WRAP_STOPS = (0.0, 0.25, 0.5, 0.75, 1.0)
+HALTER_SURFACE_ABOVE_NECK = 0.015
+HALTER_SURFACE_NEIGHBOURS = 24
+HALTER_SURFACE_SIGMA = 0.014
+HALTER_SNAP_PASSES = 3
+HALTER_DRAFT_SAMPLES = 480
+HALTER_SMOOTHING_SAMPLES = 22
+HALTER_SAMPLE_STEP = 0.0004
+HALTER_QUERY_REACH = 0.03
+HALTER_SHEET_TOLERANCE = 0.015
 UNDERBAND_DROP_FRONT = 0.052
 UNDERBAND_DROP_BACK = 0.066
 UNDERBAND_HALF_FRONT = 0.0048
@@ -138,6 +162,14 @@ RING_RADIUS = 0.0098
 RING_WIDTH = 0.0029
 CLASP_RADIUS = 0.0062
 CLASP_STUD_RADIUS = 0.0026
+
+
+@dataclass(frozen=True)
+class HalterLine:
+    points: np.ndarray
+    normals: np.ndarray
+    half_widths: np.ndarray
+    tree: cKDTree
 
 
 @dataclass(frozen=True)
@@ -158,6 +190,8 @@ class Landmarks:
     neck_z: float
     profile_y: np.ndarray
     profile_half_width: np.ndarray
+    navel_y: float
+    halter: HalterLine
 
     def __iter__(self):
         return iter((self.crotch, self.centre_z, self.tip))
@@ -165,6 +199,10 @@ class Landmarks:
     @property
     def pelvis_height(self):
         return self.waist_y - self.crotch
+
+    @property
+    def navel_to_crotch(self):
+        return self.navel_y - self.crotch
 
     def torso_limit(self, y):
         return np.interp(y, self.profile_y, self.profile_half_width) + TORSO_MARGIN
@@ -221,6 +259,96 @@ def depth_at(p, y, half_width):
     return 0.5 * (near[:, 2].max() - near[:, 2].min()), 0.5 * (near[:, 2].max() + near[:, 2].min())
 
 
+def navel_height(p, crotch, waist_y, hip_z):
+    on_midline = np.abs(p[:, 0]) < NAVEL_MIDLINE_REACH
+    in_belly = (p[:, 1] > crotch + NAVEL_SEARCH_ABOVE_CROTCH) & (p[:, 1] < waist_y + NAVEL_SEARCH_ABOVE_WAIST)
+    belly = p[on_midline & in_belly & (p[:, 2] > hip_z)]
+    belly = belly[np.argsort(belly[:, 1])]
+    depth = belly[:, 2]
+    dips = np.nonzero((depth[1:-1] < depth[:-2]) & (depth[1:-1] < depth[2:]))[0] + 1
+    if len(dips) == 0:
+        return crotch + NAVEL_FALLBACK_SHARE * (waist_y - crotch)
+    return belly[dips[np.argmin(depth[dips])], 1]
+
+
+def cup_apex(tip):
+    return np.array(CUP_TOP) * abs(tip[0]) / TOP_REFERENCE_TIP_X + np.array([abs(tip[0]), tip[1]])
+
+
+def snapped_to_surface(points, surface, tree, neck_z):
+    for _ in range(HALTER_SNAP_PASSES):
+        reach, nearest = tree.query(points, k=HALTER_SURFACE_NEIGHBOURS)
+        weights = np.exp(-0.5 * (reach / HALTER_SURFACE_SIGMA) ** 2) + 1e-9
+        weights /= weights.sum(1, keepdims=True)
+        centroid = (surface[nearest] * weights[..., None]).sum(1)
+        spread = surface[nearest] - centroid[:, None]
+        scatter = np.einsum("ni,nij,nik->njk", weights, spread, spread)
+        normals = np.linalg.eigh(scatter)[1][..., 0]
+        outward = points - np.array([0.0, 0.0, neck_z])
+        outward[:, 1] = 0.0
+        normals *= np.where((normals * outward).sum(1, keepdims=True) < 0, -1.0, 1.0)
+        points = points - normals * ((points - centroid) * normals).sum(1, keepdims=True)
+    return points, normals
+
+
+def halter_wrap_stops():
+    entry_azimuth, entry_height = HALTER_NECK_ENTRY
+    progress = np.array(HALTER_WRAP_STOPS)
+    return (entry_azimuth + (1 - entry_azimuth) * progress) * np.pi, entry_height * (1 - progress) ** 2
+
+
+def front_stops_on_surface(front, surface, tree, neck_z):
+    chest = surface[surface[:, 2] > neck_z]
+    _, nearest = cKDTree(chest[:, :2]).query(front, k=4)
+    stops = np.column_stack([front, chest[nearest, 2].max(1)])
+    for _ in range(HALTER_SNAP_PASSES):
+        snapped, normals = snapped_to_surface(stops, surface, tree, neck_z)
+        stops[:, 2] += ((snapped - stops) * normals).sum(1) / np.maximum(normals[:, 2], HALTER_MIN_FRONT_FACING)
+    return stops
+
+
+def halter_control_points(surface, tree, tip, neck_y, neck_z):
+    azimuth, height = halter_wrap_stops()
+    radius = np.array([slice_half_width(surface, neck_y + rise) for rise in height])
+    wrap = np.stack([radius * np.sin(azimuth), neck_y + height, neck_z + radius * np.cos(azimuth)], 1)
+    apex = cup_apex(tip)
+    toward_neck = wrap[0, :2] - apex
+    inset_start = apex - toward_neck / np.linalg.norm(toward_neck) * HALTER_CUP_INSET
+    stops = np.array(HALTER_FRONT_STOPS)[:, None]
+    front = np.vstack([inset_start, apex + stops[1:] * toward_neck])
+    return np.vstack([front_stops_on_surface(front, surface, tree, neck_z), wrap])
+
+
+def spline_through_nape(control):
+    mirrored = control[-2::-1] * np.array([-1.0, 1.0, 1.0])
+    through = np.vstack([control, mirrored])
+    chord = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(through, axis=0), axis=1))])
+    return CubicSpline(chord, through)(np.linspace(0.0, chord[len(control) - 1], HALTER_DRAFT_SAMPLES))
+
+
+def smoothed_through_nape(path):
+    mirrored = path[-2::-1] * np.array([-1.0, 1.0, 1.0])
+    return gaussian_filter1d(np.vstack([path, mirrored]), HALTER_SMOOTHING_SAMPLES, axis=0, mode="nearest")[:len(path)]
+
+
+def resampled_by_length(path):
+    lengths = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    even = np.arange(0.0, lengths[-1], HALTER_SAMPLE_STEP)
+    return np.column_stack([np.interp(even, lengths, path[:, axis]) for axis in range(3)])
+
+
+def halter_line(vertices, tip, neck_y, neck_z):
+    upper_body = (vertices[:, 1] > tip[1]) & (vertices[:, 1] < neck_y + HALTER_SURFACE_ABOVE_NECK)
+    surface = vertices[upper_body]
+    tree = cKDTree(surface)
+    draft = spline_through_nape(halter_control_points(surface, tree, tip, neck_y, neck_z))
+    snapped, _ = snapped_to_surface(draft, surface, tree, neck_z)
+    smooth, _ = snapped_to_surface(smoothed_through_nape(snapped), surface, tree, neck_z)
+    points, normals = snapped_to_surface(resampled_by_length(smoothed_through_nape(smooth)), surface, tree, neck_z)
+    half_widths = np.linspace(HALTER_HALF_AT_CUP, HALTER_HALF_AT_NAPE, len(points))
+    return HalterLine(points, normals, half_widths, cKDTree(points))
+
+
 def landmarks(p):
     midline = p[np.abs(p[:, 0]) < 1e-3]
     crotch = midline[:, 1].min()
@@ -235,9 +363,10 @@ def landmarks(p):
     hip_half_depth, hip_z = depth_at(p, hip_y, hip_half_width)
     chest_half_width = float(np.interp(tip[1] - UNDERBAND_DROP_BACK, heights, widths))
     chest_half_depth, chest_z = depth_at(p, tip[1] - UNDERBAND_DROP_BACK, chest_half_width)
-    _, neck_z = depth_at(p, neck_y - COLLAR_DROP, neck_half_width)
+    _, neck_z = depth_at(p, neck_y - NECK_CENTRE_DROP, neck_half_width)
     return Landmarks(crotch, centre_z, tip, hip_y, hip_half_width, hip_half_depth, hip_z, waist_y, chest_half_width,
-                     chest_half_depth, chest_z, neck_y, neck_half_width, neck_z, heights, widths)
+                     chest_half_depth, chest_z, neck_y, neck_half_width, neck_z, heights, widths,
+                     navel_height(p, crotch, waist_y, hip_z), halter_line(p, tip, neck_y, neck_z))
 
 
 def ellipse_arc(across, half_width, half_depth):
@@ -306,16 +435,35 @@ def masculine_briefs(p, marks):
     return trunks_cut(p, marks)[0]
 
 
-BRIEFS_TOP = (CutLine(BRIEFS_TOP_FRONT), CutLine(BRIEFS_TOP_BACK))
-BRIEFS_LEG = (CutLine(BRIEFS_LEG_FRONT), CutLine(BRIEFS_LEG_BACK))
+def softened_v(across, dip):
+    rounded = np.sqrt(across * across + BRIEFS_DIP_ROUNDING ** 2) - BRIEFS_DIP_ROUNDING
+    return dip + (BRIEFS_HIP_RISE - dip) * rounded / (np.sqrt(1 + BRIEFS_DIP_ROUNDING ** 2) - BRIEFS_DIP_ROUNDING)
+
+
+def line_seen_from_front(height_at, marks):
+    across = np.linspace(0.0, 1.0, BRIEFS_LINE_SAMPLES)
+    arc, quarter = ellipse_arc(across * marks.hip_half_width, marks.hip_half_width, marks.hip_half_depth)
+    heights = height_at(across)
+    return CutLine(tuple(zip(np.append(arc / quarter, BRIEFS_BEYOND_HIP_ARC), np.append(heights, heights[-1]))))
+
+
+def leg_height(knots):
+    return PchipInterpolator(*np.array(knots).T)
+
+
+def briefs_lines(marks):
+    top = tuple(line_seen_from_front(lambda across: softened_v(across, dip), marks) for dip in (BRIEFS_DIP_FRONT, BRIEFS_DIP_BACK))
+    leg = tuple(line_seen_from_front(leg_height(knots), marks) for knots in (BRIEFS_LEG_FRONT, BRIEFS_LEG_BACK))
+    return top, leg
 
 
 def briefs_cut(p, marks):
     unrolled = unroll_pelvis(p, marks)
-    top, top_stretch = blended_cut(*BRIEFS_TOP, unrolled, marks.pelvis_height)
-    leg, leg_stretch = blended_cut(*BRIEFS_LEG, unrolled, marks.pelvis_height)
+    top_lines, leg_lines = briefs_lines(marks)
+    top, top_stretch = blended_cut(*top_lines, unrolled, marks.navel_to_crotch)
+    leg, leg_stretch = blended_cut(*leg_lines, unrolled, marks.navel_to_crotch)
     distance = between_cuts(unrolled.rise, leg, leg_stretch, top, top_stretch)
-    return only_on_torso(distance, p, marks), unrolled, top
+    return only_on_torso(distance, p, marks), unrolled, top_lines[0]
 
 
 def feminine_briefs(p, marks):
@@ -375,27 +523,24 @@ def underband_cut(p, marks):
     return only_on_torso(np.abs(p[:, 1] - centre) - half, p, marks), centre
 
 
-def halter_path(marks):
-    outline_top = np.array(CUP_TOP) * abs(marks.tip[0]) / TOP_REFERENCE_TIP_X + np.array([abs(marks.tip[0]), marks.tip[1]])
-    return tuple(outline_top), (marks.neck_half_width, marks.neck_y - COLLAR_DROP)
-
-
-def collar_distance(p, marks):
-    angle = np.arctan2(np.abs(p[:, 0]), p[:, 2] - marks.neck_z) / np.pi
-    toward_nape = smoothstep(COLLAR_START_ANGLE, 1.0, angle)
-    height = marks.neck_y - COLLAR_DROP + COLLAR_NAPE_LIFT * toward_nape
-    before_side = (COLLAR_START_ANGLE - angle) * np.pi * marks.neck_half_width
-    beside_neck = np.abs(p[:, 0]) - marks.neck_half_width * COLLAR_REACH
-    return np.maximum(np.maximum(np.abs(p[:, 1] - height) - HALTER_HALF, before_side), np.maximum(beside_neck, marks.tip[1] - p[:, 1]))
+def halter_distance(p, line):
+    mirrored = np.column_stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]])
+    reach, nearest = line.tree.query(mirrored, distance_upper_bound=HALTER_QUERY_REACH, workers=-1)
+    distance = np.full(len(p), OUTSIDE)
+    found = np.isfinite(reach)
+    closest = nearest[found]
+    offset = mirrored[found] - line.points[closest]
+    above_skin = (offset * line.normals[closest]).sum(1)
+    across = np.linalg.norm(offset - line.normals[closest] * above_skin[:, None], axis=1)
+    distance[found] = np.where(np.abs(above_skin) < HALTER_SHEET_TOLERANCE, across - line.half_widths[closest], OUTSIDE)
+    return distance
 
 
 def feminine_top(p, marks):
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     cup_plane = marks.tip[2] - CUP_DEPTH_SHARE * (marks.tip[2] - marks.chest_z)
     cups = np.maximum(polygon_distance(x, y, cup_outline(marks)), cup_plane - z)
-    start, neck_side = halter_path(marks)
-    halter = np.maximum(segment_distance(x, y, start, neck_side) - HALTER_HALF, marks.neck_z - z)
-    return np.minimum(np.minimum(cups, underband_cut(p, marks)[0]), np.minimum(halter, collar_distance(p, marks)))
+    return np.minimum(np.minimum(cups, underband_cut(p, marks)[0]), halter_distance(p, marks.halter))
 
 
 def plain_garment(distance):
@@ -496,14 +641,14 @@ def add_trunks_hardware(garment, p, unrolled, top):
 
 
 def briefs(p, marks):
-    distance, unrolled, top = briefs_cut(p, marks)
+    distance, unrolled, front_top = briefs_cut(p, marks)
     garment = plain_garment(distance)
     arc_metres = unrolled.arc * unrolled.quarter
     front = unrolled.is_front.astype(float)
-    stud_rise = BRIEFS_STUD_RISE * marks.pelvis_height
+    stud_rise = front_top(0.0) * marks.navel_to_crotch - BRIEFS_STUD_DROP
     add_disc(garment, p[:, 0], unrolled.rise, (0.0, stud_rise), BRIEFS_STUD_RADIUS, front)
     for stud_arc in BRIEFS_SIDE_STUD_ARCS:
-        stud_top = BRIEFS_TOP[0](stud_arc) * marks.pelvis_height - 0.006
+        stud_top = front_top(stud_arc) * marks.navel_to_crotch - BRIEFS_SIDE_STUD_DROP
         add_disc(garment, arc_metres, unrolled.rise, (stud_arc * unrolled.quarter, stud_top), BRIEFS_SIDE_STUD_RADIUS, front)
     return garment
 
@@ -712,7 +857,8 @@ def main():
         write_raw_layers(normal_raw, [bake_relief(*feminine, feminine_set), bake_relief(*masculine, trunks)])
         subprocess.run([texbake, "--rgba-masks", material_raw, "--dds", MATERIAL_DDS], check=True)
         subprocess.run([texbake, "--rgba-normal", normal_raw, "--dds", NORMAL_DDS], check=True)
-        write_missing_fallback_masks(feminine, masculine, texbake, workdir)
+        if WRITE_SKIN_FALLBACK in sys.argv[2:]:
+            write_missing_fallback_masks(feminine, masculine, texbake, workdir)
         marks = write_marks(feminine[0], masculine[0])
     print(f"Unterwaesche: {(marks > 0).sum()} von {len(marks)} Vertices an Schnittkanten markiert")
 

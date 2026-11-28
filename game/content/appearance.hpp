@@ -34,8 +34,10 @@ enum Slider : uint8_t {
     SL_MUZZLE, SL_TAIL, SL_WHISKERS, SL_PLATING, SL_STACKS,
     // appended later (older saves keep the average): brows, lashes/eyeliner, automaton face mask
     SL_BROWS, SL_LASHES, SL_FACEPLATE,
+    SL_JAW_TAPER, SL_BROW_LEVEL, SL_UPPER_LIP_HEIGHT, SL_JOWL_SLIM, SL_BROW_SOFTNESS, SL_EYE_SHADOW,
     SL_COUNT
 };
+constexpr Slider SL_FIRST_FACE_CORRECTIVE = SL_JAW_TAPER;
 enum SliderGroup : uint8_t { G_BODY, G_HEAD, G_EYES, G_FEATURES, G_SPECIES, G_COUNT };
 
 struct SliderInfo {
@@ -55,7 +57,7 @@ int paletteSize(ColourSlot c, Species s);
 mm::Vec3 paletteColour(ColourSlot c, Species s, int index);
 
 enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Ponytail, Undercut, SidePart, Curls, Count };
-enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, Count };
+enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, Count };
 
 // Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).
 enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Count };

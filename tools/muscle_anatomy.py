@@ -24,6 +24,8 @@ CORE_SHARE = 0.6
 MIN_SAMPLES = 8
 EXTENT_PERCENTILE = 2.0
 GROOVE_END_TAPER = 0.2
+THIGH_VALLEY_WIDTH = 0.045
+THIGH_VALLEY_TAPER = 0.45
 PART_SHARE_EDGES = (0.15, 0.7)
 MIDLINE_SOFTENING = 0.004
 
@@ -232,6 +234,10 @@ def relief(points, parts, regions, anatomy, gender):
     return height
 
 
+def thigh_valley(points, depth):
+    return Groove("thigh", points, THIGH_VALLEY_WIDTH, depth, taper=THIGH_VALLEY_TAPER)
+
+
 def tendinous_line(along, half_width, rise, depth, width=0.012):
     return Groove("torso", [(-3.0, along), (half_width * 0.5, along - 0.004), (half_width, along + rise)], width, depth)
 
@@ -253,13 +259,14 @@ CHEST = [
 ]
 
 ABDOMEN = [
-    abdominal_block(0.50, (4.5, 0.3)),
-    abdominal_block(0.40, (4.5, 0.8)),
-    abdominal_block(0.305, (4.5, 1.0)),
+    abdominal_block(0.50, (4.5, 0.0)),
+    abdominal_block(0.40, (4.5, 0.0)),
+    abdominal_block(0.305, (4.5, 0.0)),
+    Belly("torso", 17.0, 0.375, (0.05, 0.07, 0.17, 0.19), (0.0, 0.9), sharpness=2.5),
     Belly("torso", 12.0, 0.12, (0.04, 0.06, 0.12, 0.08), (2.5, 1.2)),
     Groove("torso", [(0.0, 0.05), (0.0, 0.56)], 0.010, (2.5, 2.0)),
-    tendinous_line(0.455, 30.0, 0.012, (3.0, 0.2)),
-    tendinous_line(0.355, 30.0, 0.010, (3.0, 0.3)),
+    tendinous_line(0.455, 30.0, 0.012, (3.0, 0.0)),
+    tendinous_line(0.355, 30.0, 0.010, (3.0, 0.0)),
     tendinous_line(0.255, 28.0, 0.008, (2.0, 0.0)),
     Groove("torso", [(34.0, 0.55), (35.0, 0.40), (31.0, 0.25), (22.0, 0.08)], 0.014, (3.0, 1.6)),
     Groove("torso", [(40.0, 0.18), (26.0, 0.06), (12.0, -0.04)], 0.016, (4.0, 2.0)),
@@ -285,6 +292,11 @@ BACK = [
     Groove("torso", [(162.0, 0.82), (158.0, 0.66), (142.0, 0.57)], 0.016, (3.5, 1.4)),
     Belly("torso", 150.0, -0.07, (0.12, 0.10, 0.10, 0.12), (4.0, 2.0), parts="legs"),
     Belly("torso", 110.0, 0.05, (0.06, 0.06, 0.06, 0.06), (2.5, 1.2)),
+]
+
+GLUTE_FORMS = [
+    Groove("torso", [(180.0, 0.09), (180.0, -0.17)], 0.014, (0.0, 1.6), parts="legs"),
+    Groove("torso", [(170.0, -0.135), (150.0, -0.125), (128.0, -0.08), (108.0, 0.0)], 0.024, (0.0, 1.3), parts="legs"),
 ]
 
 ARMS = [
@@ -316,16 +328,16 @@ LEGS = [
     Belly("thigh", 0.0, 0.42, (0.09, 0.09, 0.35, 0.30), (5.0, 2.0)),
     Belly("thigh", 60.0, 0.50, (0.08, 0.12, 0.40, 0.38), (7.0, 2.8)),
     Belly("thigh", -40.0, 0.78, (0.09, 0.07, 0.13, 0.20), (9.0, 3.5)),
-    Groove("thigh", [(30.0, 0.12), (32.0, 0.5), (25.0, 0.85)], 0.018, (3.0, 1.2)),
-    Groove("thigh", [(-20.0, 0.55), (-15.0, 0.88)], 0.018, (2.5, 1.0)),
-    Groove("thigh", [(50.0, 0.02), (20.0, 0.3), (-40.0, 0.65), (-70.0, 0.92)], 0.018, (3.5, 0.8)),
+    thigh_valley([(30.0, 0.12), (32.0, 0.5), (25.0, 0.85)], (2.0, 0.5)),
+    thigh_valley([(-20.0, 0.55), (-15.0, 0.88)], (1.6, 0.4)),
+    thigh_valley([(50.0, 0.02), (20.0, 0.3), (-40.0, 0.65), (-70.0, 0.92)], (1.8, 0.3)),
     Belly("thigh", 5.0, 1.0, (0.055, 0.055, 0.05, 0.05), (5.0, 2.0)),
-    Groove("thigh", [(-35.0, 0.90), (0.0, 0.93), (45.0, 0.90)], 0.018, (3.0, 1.2)),
+    thigh_valley([(-35.0, 0.90), (0.0, 0.93), (45.0, 0.90)], (1.5, 0.5)),
     Belly("thigh", -90.0, 0.25, (0.08, 0.08, 0.20, 0.15), (2.5, 1.0)),
     Belly("thigh", 150.0, 0.52, (0.09, 0.09, 0.34, 0.32), (7.0, 2.8)),
     Belly("thigh", -150.0, 0.52, (0.09, 0.09, 0.34, 0.32), (7.0, 2.8)),
-    Groove("thigh", [(180.0, 0.25), (180.0, 0.9)], 0.018, (3.0, 1.2)),
-    Groove("thigh", [(105.0, 0.2), (105.0, 0.9)], 0.018, (2.0, 0.8)),
+    thigh_valley([(180.0, 0.25), (180.0, 0.9)], (2.0, 0.5)),
+    thigh_valley([(105.0, 0.2), (105.0, 0.9)], (1.2, 0.3)),
     Groove("shin", [(-35.0, 0.03), (0.0, 0.06), (35.0, 0.03)], 0.02, (2.5, 1.0)),
     Belly("shin", -145.0, 0.28, (0.08, 0.07, 0.22, 0.13), (10.0, 4.0)),
     Belly("shin", 145.0, 0.25, (0.07, 0.08, 0.18, 0.12), (8.0, 3.2)),
@@ -338,4 +350,4 @@ LEGS = [
     Groove("shin", [(75.0, 0.1), (80.0, 0.7)], 0.018, (2.0, 0.8)),
 ]
 
-ANATOMY = CHEST + ABDOMEN + BACK + ARMS + LEGS
+ANATOMY = CHEST + ABDOMEN + BACK + GLUTE_FORMS + ARMS + LEGS
