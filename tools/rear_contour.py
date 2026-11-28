@@ -14,8 +14,8 @@ import torso_widths
 from body_masses import SkinGraph, smoothstep
 from muscle_anatomy import LEG_L, LEG_R, TORSO
 
-FEMININE_REAR = {34: 1.1, 36: 1.3, 38: 1.45, 40: 1.5, 42: 2.9, 44: 4.35, 46: 4.9, 48: 4.8, 50: 4.35, 52: 3.45,
-                 54: 2.75, 56: 2.85, 58: 2.7}
+FEMININE_REAR = {34: 1.1, 36: 1.3, 38: 1.45, 40: 1.8, 41: 2.7, 42: 3.8, 44: 5.8, 46: 6.0, 48: 5.6, 49: 4.9, 50: 4.0,
+                 51: 3.2, 52: 2.6, 54: 2.8, 56: 2.85, 58: 2.7}
 THIGH_AXIS_PERCENT = 72.0
 CHEST_PERCENT = 27.0
 ROWS_AROUND = 2
@@ -25,6 +25,8 @@ REAR_RELAX = 0.7
 TRUNK_SHARE = 0.9
 FADE_BEYOND = 3.0
 OUTER_HIP_FADE = (0.72, 1.12)
+CHEEK_RISE = (0.0, 0.4)
+MEDIAL_SHARE = 0.6
 FOLD_RISE = 0.02
 CLEFT_DEPTH = 0.006
 CLEFT_HALF_WIDTH = 0.028
@@ -65,7 +67,8 @@ class RearField:
         middle, back = torso_widths.depth_extent(vertices, trunk)
         self.rear = smoothstep(0.0, 1.0, (middle - vertices[:, 2]) / np.maximum(middle - back, 1e-3))
         self.lateral = np.abs(vertices[:, 0]) / torso_widths.FlankField.half_width(vertices, trunk)
-        self.lobe = 1 - smoothstep(*OUTER_HIP_FADE, self.lateral)
+        cheek = MEDIAL_SHARE + (1 - MEDIAL_SHARE) * smoothstep(*CHEEK_RISE, self.lateral)
+        self.lobe = cheek * (1 - smoothstep(*OUTER_HIP_FADE, self.lateral))
 
     def contour_shift(self, change, crown, stature):
         levels = np.array(sorted(FEMININE_REAR), float)
