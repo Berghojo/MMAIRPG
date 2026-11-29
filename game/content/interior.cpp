@@ -178,38 +178,125 @@ struct Builder {
         }
     }
 
+    void placeRug(const Rect& room) {
+        if (room.width() < 2.8f || room.depth() < 2.1f) return;
+        const bool alongX = room.width() >= room.depth();
+        const Vec2 c = room.center();
+        const Vec2 h = alongX ? Vec2{1.2f, 0.8f} : Vec2{0.8f, 1.2f};
+        if (in.stairwell.overlaps({c.x - h.x, c.y - h.y, c.x + h.x, c.y + h.y}, 0.1f)) return;
+        in.furniture.push_back({FurnitureKind::Rug, {c.x, in.floorY + 0.008f, c.y}, alongX ? 0.0f : mm::PI * 0.5f, {0, 0}});
+    }
+    void placeCornerPlant(const Rect& room) {
+        const Vec2 corners[4] = {
+            {room.x0 + 0.36f, room.z0 + 0.36f},
+            {room.x1 - 0.36f, room.z0 + 0.36f},
+            {room.x1 - 0.36f, room.z1 - 0.36f},
+            {room.x0 + 0.36f, room.z1 - 0.36f},
+        };
+        const int start = int(rng.nextU32() % 4u);
+        for (int t = 0; t < 4; ++t) {
+            const Vec2 c = corners[(start + t) % 4];
+            if (fits(room, c, {0.26f, 0.26f}, 0.22f)) {
+                put(FurnitureKind::Plant, c, float(t) * 1.1f, {0.26f, 0.26f});
+                return;
+            }
+        }
+    }
+    void placeWallArt(const Rect& room, int count) {
+        int placed = 0;
+        const int start = int(rng.nextU32() % 4u);
+        for (int t = 0; t < 4 && placed < count; ++t) {
+            const int s = (start + t) % 4;
+            const bool alongX = s == 0 || s == 2;
+            const float len = alongX ? room.width() : room.depth();
+            if (len < 2.0f) continue;
+            const Vec2 inward = s == 0 ? Vec2{0, 1} : s == 1 ? Vec2{-1, 0} : s == 2 ? Vec2{0, -1} : Vec2{1, 0};
+            const float a = alongX ? room.center().x : room.center().y;
+            const Vec2 c = s == 0 ? Vec2{a, room.z0 + 0.02f} : s == 2 ? Vec2{a, room.z1 - 0.02f} : s == 1 ? Vec2{room.x1 - 0.02f, a} : Vec2{room.x0 + 0.02f, a};
+            bool blocked = false;
+            for (const InteriorDoor& d : in.doors)
+                if (length(d.pos - c) < 1.25f) blocked = true;
+            for (const Furniture& f : in.furniture)
+                if ((f.kind == FurnitureKind::Stairs || f.kind == FurnitureKind::WallArt || f.kind == FurnitureKind::Hearth ||
+                     f.kind == FurnitureKind::Shelf) &&
+                    length(Vec2{f.pos.x, f.pos.z} - c) < 1.35f)
+                    blocked = true;
+            if (!blocked) {
+                put(FurnitureKind::WallArt, c, yawFacing(inward), {0, 0});
+                ++placed;
+            }
+        }
+    }
+
     void furnish(const InteriorRoom& room) {
         const Rect& r = room.r;
         switch (room.kind) {
-            case HouseRoom::Hall: againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f); break;
-            case HouseRoom::Parlour:
-                tableSet(r, true);
+            case HouseRoom::Hall:
+                placeRug(r);
+                againstWall(r, FurnitureKind::Hearth, 1.24f, 0.58f);
                 againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                if (r.width() >= 4.2f && r.depth() >= 4.2f) tableSet(r, true);
+                else againstWall(r, FurnitureKind::Counter, 2.4f, 0.6f);
+                placeCornerPlant(r);
+                placeWallArt(r, 2);
+                break;
+            case HouseRoom::Parlour:
+                placeRug(r);
+                tableSet(r, true);
+                againstWall(r, FurnitureKind::Hearth, 1.24f, 0.58f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                placeCornerPlant(r);
+                placeWallArt(r, 2);
                 break;
             case HouseRoom::Kitchen:
                 againstWall(r, FurnitureKind::Stove, 0.8f, 0.7f);
                 tableSet(r, true);
+                againstWall(r, FurnitureKind::Counter, 2.4f, 0.6f);
                 againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Crates, 0.9f, 0.9f);
+                placeWallArt(r, 1);
                 break;
             case HouseRoom::Bedroom:
+                placeRug(r);
                 againstWall(r, FurnitureKind::Bed, 1.0f, 2.0f);
                 againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                tableSet(r, true);
+                placeCornerPlant(r);
+                placeWallArt(r, 2);
                 break;
             case HouseRoom::Store:
-                for (int k = 0; k < 3; ++k) againstWall(r, k == 1 ? FurnitureKind::Barrel : FurnitureKind::Crates, 0.9f, 0.9f);
+                for (int k = 0; k < 2; ++k) againstWall(r, FurnitureKind::Crates, 0.9f, 0.9f);
+                for (int k = 0; k < 2; ++k) againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                tableSet(r, false);
                 break;
             case HouseRoom::Shop:
+                placeRug(r);
                 againstWall(r, FurnitureKind::Counter, 2.4f, 0.6f);
                 againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                againstWall(r, FurnitureKind::Crates, 0.9f, 0.9f);
+                againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                placeCornerPlant(r);
+                placeWallArt(r, 2);
                 break;
             case HouseRoom::Workshop:
                 for (int k = 0; k < 4; ++k) againstWall(r, FurnitureKind::Workbench, 1.8f, 0.8f);
+                againstWall(r, FurnitureKind::Stove, 0.8f, 0.7f);
                 for (int k = 0; k < 3; ++k) againstWall(r, FurnitureKind::Crates, 0.9f, 0.9f);
+                againstWall(r, FurnitureKind::Barrel, 0.6f, 0.6f);
+                againstWall(r, FurnitureKind::Shelf, 1.0f, 0.36f);
+                placeWallArt(r, 1);
                 break;
         }
-        // a hanging gas lamp in the middle of every room (no collision)
         put(FurnitureKind::Lamp, r.center(), 0, {0, 0});
-        in.furniture.back().pos.y = in.ceilingY;
+        in.furniture.back().pos.y = in.hasUpperFloor ? (in.upperFloorY - 0.10f) : in.ceilingY;
     }
 };
 
@@ -303,7 +390,7 @@ bool BuildingInterior::blockedAt(float x, float z, float localY, float margin) c
         for (const InteriorWall& w : upperWalls)
             if (w.r.contains(x, z, -margin)) return true;
         for (const Furniture& f : upperFurniture) {
-            if (f.half.x <= 0) continue;
+            if (f.kind == FurnitureKind::Stairs || f.half.x <= 0) continue;
             if (std::abs(x - f.pos.x) < f.half.x + margin && std::abs(z - f.pos.z) < f.half.y + margin) return true;
         }
         if (stairwell.contains(x, z, -margin * 0.5f) && !onStairs(x, z)) return true;
@@ -491,14 +578,43 @@ BuildingInterior planInterior(const CityPlan& plan, int index) {
             };
             const Vec2 uc = in.inner.center();
             const bool upperBed = in.upperRooms[0].kind == HouseRoom::Bedroom;
+            if (in.inner.width() >= 3.0f && in.inner.depth() >= 2.2f && !in.stairwell.overlaps({uc.x - 1.25f, uc.y - 0.85f, uc.x + 1.25f, uc.y + 0.85f}, 0.1f))
+                in.upperFurniture.push_back({FurnitureKind::Rug, {uc.x, in.upperFloorY + 0.008f, uc.y}, in.inner.width() >= in.inner.depth() ? 0.0f : mm::PI * 0.5f, {0, 0}});
             const Vec2 uhalf = upperBed ? Vec2{0.52f, 0.95f} : Vec2{0.68f, 0.42f};
+            Vec2 tableAt{};
+            bool hasUpperTable = false;
             for (const Vec2& cand : {uc, Vec2{in.inner.x0 + 1.2f, in.inner.z0 + 1.2f}, Vec2{in.inner.x1 - 1.2f, in.inner.z1 - 1.2f},
                                      Vec2{in.inner.x0 + 1.2f, in.inner.z1 - 1.2f}, Vec2{in.inner.x1 - 1.2f, in.inner.z0 + 1.2f}}) {
                 if (upperOk(cand, uhalf)) {
                     in.upperFurniture.push_back({upperBed ? FurnitureKind::Bed : FurnitureKind::Table, {cand.x, in.upperFloorY, cand.y}, 0.0f, uhalf});
+                    if (!upperBed) {
+                        tableAt = cand;
+                        hasUpperTable = true;
+                    }
                     break;
                 }
             }
+            if (upperBed) {
+                const Vec2 th{0.68f, 0.42f};
+                for (const Vec2& cand : {Vec2{in.inner.x1 - 1.3f, in.inner.z1 - 1.3f}, Vec2{in.inner.x0 + 1.3f, in.inner.z1 - 1.3f},
+                                         Vec2{in.inner.x1 - 1.3f, in.inner.z0 + 1.3f}}) {
+                    if (upperOk(cand, th)) {
+                        in.upperFurniture.push_back({FurnitureKind::Table, {cand.x, in.upperFloorY, cand.y}, 0.0f, th});
+                        tableAt = cand;
+                        hasUpperTable = true;
+                        break;
+                    }
+                }
+            }
+            if (hasUpperTable) {
+                for (int s = 0; s < 4; ++s) {
+                    const Vec2 cdir = s == 0 ? Vec2{0, -1} : s == 1 ? Vec2{1, 0} : s == 2 ? Vec2{0, 1} : Vec2{-1, 0};
+                    const Vec2 at = tableAt + Vec2{cdir.x * 0.96f, cdir.y * 0.74f};
+                    if (upperOk(at, {0.2f, 0.2f}))
+                        in.upperFurniture.push_back({FurnitureKind::Chair, {at.x, in.upperFloorY, at.y}, yawFacing({-cdir.x, -cdir.y}), {0.2f, 0.2f}});
+                }
+            }
+            int shelvesPlaced = 0;
             for (const Vec2& cand : {Vec2{in.inner.x0 + 0.35f, uc.y}, Vec2{in.inner.x1 - 0.35f, uc.y}, Vec2{uc.x, in.inner.z0 + 0.35f},
                                      Vec2{uc.x, in.inner.z1 - 0.35f}}) {
                 const bool sx = std::abs(cand.x - uc.x) > 0.1f;
@@ -506,9 +622,28 @@ BuildingInterior planInterior(const CityPlan& plan, int index) {
                 if (upperOk(cand, sh)) {
                     const float yaw = sx ? (cand.x < uc.x ? mm::PI / 2 : -mm::PI / 2) : (cand.y < uc.y ? 0.0f : mm::PI);
                     in.upperFurniture.push_back({FurnitureKind::Shelf, {cand.x, in.upperFloorY, cand.y}, yaw, sh});
+                    if (++shelvesPlaced >= 2) break;
+                }
+            }
+            for (const Vec2& cand : {Vec2{uc.x, in.inner.z0 + 0.32f}, Vec2{uc.x, in.inner.z1 - 0.32f},
+                                     Vec2{in.inner.x0 + 0.32f, uc.y}, Vec2{in.inner.x1 - 0.32f, uc.y}}) {
+                const bool sx = std::abs(cand.x - uc.x) > 0.1f;
+                const Vec2 hh = sx ? Vec2{0.3f, 0.64f} : Vec2{0.64f, 0.3f};
+                if (upperOk(cand, hh)) {
+                    const float yaw = sx ? (cand.x < uc.x ? mm::PI / 2 : -mm::PI / 2) : (cand.y < uc.y ? 0.0f : mm::PI);
+                    in.upperFurniture.push_back({FurnitureKind::Hearth, {cand.x, in.upperFloorY, cand.y}, yaw, hh});
                     break;
                 }
             }
+            for (const Vec2& cand : {Vec2{in.inner.x0 + 0.36f, in.inner.z0 + 0.36f}, Vec2{in.inner.x1 - 0.36f, in.inner.z0 + 0.36f},
+                                     Vec2{in.inner.x1 - 0.36f, in.inner.z1 - 0.36f}, Vec2{in.inner.x0 + 0.36f, in.inner.z1 - 0.36f}}) {
+                if (upperOk(cand, {0.26f, 0.26f})) {
+                    in.upperFurniture.push_back({FurnitureKind::Plant, {cand.x, in.upperFloorY, cand.y}, 0.5f, {0.26f, 0.26f}});
+                    break;
+                }
+            }
+            in.upperFurniture.push_back({FurnitureKind::WallArt, {uc.x, in.upperFloorY, in.inner.z0 + 0.02f}, 0.0f, {0, 0}});
+            in.upperFurniture.push_back({FurnitureKind::WallArt, {uc.x, in.upperFloorY, in.inner.z1 - 0.02f}, mm::PI, {0, 0}});
             in.upperFurniture.push_back({FurnitureKind::Lamp, {uc.x, in.ceilingY, uc.y}, 0.0f, {0, 0}});
         }
     }
@@ -519,6 +654,54 @@ BuildingInterior planInterior(const CityPlan& plan, int index) {
         if (last == 0) break;
         in.furniture.erase(in.furniture.begin() + std::ptrdiff_t(last - 1));
     }
+    auto addSpotsForFloor = [&](const std::vector<Furniture>& items, float fy, uint8_t fl, const std::vector<InteriorRoom>& rms) {
+        auto standClear = [&](Vec2 p) {
+            return in.inner.contains(p.x, p.y, -0.25f) && !in.blockedAt(p.x, p.y, fy + 0.1f, 0.25f) &&
+                   (!fl || !in.stairwell.contains(p.x, p.y, 0.15f));
+        };
+        for (const Furniture& f : items) {
+            const Vec2 xz{f.pos.x, f.pos.z};
+            const Vec2 fwd = f.facing();
+            switch (f.kind) {
+                case FurnitureKind::Chair:
+                    in.spots.push_back({{xz.x, fy, xz.y}, f.yaw, fl, SpotKind::Seat});
+                    break;
+                case FurnitureKind::Counter: {
+                    const Vec2 a = xz + fwd * 0.72f, c2 = xz - fwd * 0.72f;
+                    if (standClear(a)) in.spots.push_back({{a.x, fy, a.y}, f.yaw, fl, SpotKind::Counter});
+                    else if (standClear(c2)) in.spots.push_back({{c2.x, fy, c2.y}, f.yaw + mm::PI, fl, SpotKind::Counter});
+                    break;
+                }
+                case FurnitureKind::Workbench:
+                case FurnitureKind::Stove:
+                case FurnitureKind::Hearth: {
+                    const Vec2 a = xz + fwd * 0.82f;
+                    if (standClear(a)) in.spots.push_back({{a.x, fy, a.y}, yawFacing({-fwd.x, -fwd.y}), fl, SpotKind::Craft});
+                    break;
+                }
+                case FurnitureKind::Shelf: {
+                    const Vec2 a = xz + fwd * 0.62f;
+                    if (standClear(a)) in.spots.push_back({{a.x, fy, a.y}, yawFacing({-fwd.x, -fwd.y}), fl, SpotKind::Browse});
+                    break;
+                }
+                default: break;
+            }
+        }
+        for (const InteriorRoom& rm : rms) {
+            const Vec2 c = rm.r.center();
+            const Vec2 deltas[2] = {{0.62f, 0.0f}, {0.0f, 0.62f}};
+            for (const Vec2& d : deltas) {
+                const Vec2 p0 = c - d, p1 = c + d;
+                if (rm.r.contains(p0.x, p0.y, -0.35f) && rm.r.contains(p1.x, p1.y, -0.35f) && standClear(p0) && standClear(p1)) {
+                    in.spots.push_back({{p0.x, fy, p0.y}, yawFacing(d), fl, SpotKind::Chat});
+                    in.spots.push_back({{p1.x, fy, p1.y}, yawFacing({-d.x, -d.y}), fl, SpotKind::Chat});
+                    break;
+                }
+            }
+        }
+    };
+    addSpotsForFloor(in.furniture, in.floorY, 0, in.rooms);
+    if (in.hasUpperFloor) addSpotsForFloor(in.upperFurniture, in.upperFloorY, 1, in.upperRooms);
     return in;
 }
 

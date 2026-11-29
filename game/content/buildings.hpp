@@ -36,6 +36,7 @@ enum class Piece : int {
     TurretStorey, TurretCorbel, TurretRoof, Spire, TowerStorey, ClockFace, BridgeSegment, Airship, AetherCrown, StreetArch,
     BayDoorOpen, BayFactoryGateOpen, InteriorBox,
     FurTable, FurChair, FurBed, FurShelf, FurStove, FurCounter, FurCrates, FurBarrel, FurWorkbench, FurStairs, FurLamp,
+    FurRug, FurWallArt, FurPlant, FurHearth,
     HeroStatue, AetherOrrery, HarborShip, HarborCrane, PierDeck, Banner, Windmill, ElevatorPavilion,
     SidewalkSlab, TerraceRail, EntryStoop,
     COUNT

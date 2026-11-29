@@ -84,6 +84,10 @@ Piece furniturePiece(FurnitureKind kind) {
         case FurnitureKind::Barrel: return Piece::FurBarrel;
         case FurnitureKind::Workbench: return Piece::FurWorkbench;
         case FurnitureKind::Stairs: return Piece::FurStairs;
+        case FurnitureKind::Rug: return Piece::FurRug;
+        case FurnitureKind::WallArt: return Piece::FurWallArt;
+        case FurnitureKind::Plant: return Piece::FurPlant;
+        case FurnitureKind::Hearth: return Piece::FurHearth;
         default: return Piece::FurLamp;
     }
 }
@@ -119,10 +123,6 @@ void addShell(std::vector<InteriorPlacement>& out, const CityPlan& plan, const C
 void addFloorsAndCeiling(std::vector<InteriorPlacement>& out, const CityPlan& plan, const CityBuilding& b, const BuildingInterior& in, float groundY) {
     for (const InteriorRoom& room : in.rooms) {
         out.push_back(boxPlacement(Piece::InteriorBox, room.r, groundY + in.floorY, FLOOR_THICKNESS, floorLayer(room.kind, plan.theme), seedOf(b, 1)));
-        if (plan.theme == 0 && (room.kind == HouseRoom::Parlour || room.kind == HouseRoom::Hall) && room.r.width() > 3.2f && room.r.depth() > 3.2f) {
-            const Rect rug{room.r.x0 + 0.8f, room.r.z0 + 0.8f, room.r.x1 - 0.8f, room.r.z1 - 0.8f};
-            out.push_back(boxPlacement(Piece::InteriorBox, rug, groundY + in.floorY + FLOOR_THICKNESS, 0.008f, C_BRICK, seedOf(b, 3)));
-        }
     }
     if (in.hasUpperFloor) {
         const Rect& fl = in.inner;
@@ -138,6 +138,17 @@ void addFloorsAndCeiling(std::vector<InteriorPlacement>& out, const CityPlan& pl
             if (validRect(s)) out.push_back(boxPlacement(Piece::InteriorBox, s, groundY + in.upperFloorY - CEILING_THICKNESS, CEILING_THICKNESS, upperMat, seedOf(b, 4)));
     }
     out.push_back(boxPlacement(Piece::InteriorBox, in.inner, groundY + in.ceilingY - CEILING_THICKNESS, CEILING_THICKNESS, C_PLANKS, seedOf(b, 2)));
+    const bool acrossZ = in.inner.width() >= in.inner.depth();
+    const float span = acrossZ ? in.inner.width() : in.inner.depth();
+    const int rafters = span > 7.5f ? 3 : 2;
+    const float ry = groundY + in.ceilingY - CEILING_THICKNESS - 0.16f;
+    for (int i = 1; i <= rafters; ++i) {
+        const float u = float(i) / float(rafters + 1);
+        const Rect beam = acrossZ
+            ? Rect{in.inner.x0 + u * span - 0.10f, in.inner.z0, in.inner.x0 + u * span + 0.10f, in.inner.z1}
+            : Rect{in.inner.x0, in.inner.z0 + u * span - 0.10f, in.inner.x1, in.inner.z0 + u * span + 0.10f};
+        out.push_back(boxPlacement(Piece::InteriorBox, beam, ry, 0.16f, C_PLANKS, seedOf(b, 5)));
+    }
 }
 
 void addFurniture(std::vector<InteriorPlacement>& out, const CityBuilding& b, const BuildingInterior& in, float groundY) {
@@ -184,9 +195,19 @@ MeshData table(bool detailed) {
     if (detailed) {
         m.mat(C_PLANKS, 0, DARK_WOOD, FURNITURE_AMBIENT);
         m.box({-0.6f, 0.6f, -0.03f}, {0.6f, 0.66f, 0.03f}, 4);
+        m.mat(C_PLANKS, CF_TINT, {0.72f, 0.24f, 0.22f}, FURNITURE_AMBIENT);
+        m.box({-0.64f, 0.77f, -0.17f}, {0.64f, 0.785f, 0.17f}, 4);
+        m.mat(C_STONE, 0, {0.92f, 0.9f, 0.86f}, FURNITURE_AMBIENT);
+        for (float px : {-0.38f, 0.38f}) m.tube({px, 0.785f, 0.22f}, {px, 0.805f, 0.22f}, 0.11f, 0.12f, 10, true);
+        m.mat(C_IRON, CF_MESHUV, {0.75f, 0.75f, 0.78f}, FURNITURE_AMBIENT);
+        m.tube({0.46f, 0.785f, -0.18f}, {0.46f, 0.92f, -0.18f}, 0.055f, 0.05f, 8, true);
+        m.mat(C_PLANKS, 0, {0.42f, 0.22f, 0.14f}, FURNITURE_AMBIENT);
+        m.box({-0.46f, 0.785f, -0.26f}, {-0.22f, 0.82f, -0.04f}, 4);
         m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
-        m.tube({0.1f, 0.77f, 0.05f}, {0.1f, 0.9f, 0.05f}, 0.05f, 0.04f, 8, true);
-        m.tube({0.1f, 0.9f, 0.05f}, {0.1f, 0.93f, 0.05f}, 0.07f, 0.03f, 8, true);
+        m.tube({0.06f, 0.785f, 0.02f}, {0.06f, 0.89f, 0.02f}, 0.06f, 0.035f, 8, true);
+        m.tube({0.06f, 0.89f, 0.02f}, {0.06f, 0.96f, 0.02f}, 0.018f, 0.018f, 6, true);
+        m.mat(C_GLASS, CF_LAMP, {1, 1, 1}, 1.0f);
+        m.tube({0.06f, 0.96f, 0.02f}, {0.06f, 1.02f, 0.02f}, 0.016f, 0.004f, 6, true);
     }
     return std::move(m.d);
 }
@@ -213,10 +234,16 @@ MeshData bed(bool detailed) {
     m.mat(C_PLANKS, CF_TINT, CLOTH, FURNITURE_AMBIENT);
     m.box({-0.46f, 0.4f, -0.94f}, {0.46f, 0.55f, 0.94f}, 4);
     if (detailed) {
+        m.mat(C_PLANKS, 0, DARK_WOOD, FURNITURE_AMBIENT);
+        for (float px : {-0.48f, 0.42f}) {
+            m.box({px, 0.4f, -1.0f}, {px + 0.06f, 1.24f, -0.94f});
+            m.box({px, 0.4f, 0.94f}, {px + 0.06f, 0.78f, 1.0f});
+        }
         m.mat(C_PLANKS, 0, {1.1f, 1.05f, 0.95f}, FURNITURE_AMBIENT);
-        m.box({-0.38f, 0.55f, -0.9f}, {0.38f, 0.64f, -0.4f}, 4);
-        m.mat(C_PLANKS, CF_TINT, {0.8f, 0.8f, 0.8f}, FURNITURE_AMBIENT);
-        m.box({-0.47f, 0.55f, -0.3f}, {0.47f, 0.59f, 0.94f}, 4);
+        m.box({-0.40f, 0.55f, -0.9f}, {-0.03f, 0.66f, -0.45f}, 4);
+        m.box({0.03f, 0.55f, -0.9f}, {0.40f, 0.66f, -0.45f}, 4);
+        m.mat(C_PLANKS, CF_TINT, {0.65f, 0.30f, 0.28f}, FURNITURE_AMBIENT);
+        m.box({-0.47f, 0.55f, -0.35f}, {0.47f, 0.60f, 0.94f}, 4);
     }
     return std::move(m.d);
 }
@@ -233,13 +260,17 @@ MeshData shelf(bool detailed) {
         int i = 0;
         for (float y : {0.53f, 0.98f, 1.43f}) {
             float x = -0.44f;
-            for (int k = 0; k < 7; ++k, ++i) {
-                const float w = 0.05f + 0.02f * float((i * 5) % 3), h = 0.2f + 0.04f * float((i * 7) % 4);
-                m.mat(C_PLANKS, 0, spines[size_t(i) % 4] * 0.8f, FURNITURE_AMBIENT);
+            for (int k = 0; k < 10 && x < 0.36f; ++k, ++i) {
+                const float w = 0.05f + 0.02f * float((i * 5) % 3), h = 0.22f + 0.04f * float((i * 7) % 4);
+                m.mat(C_PLANKS, 0, spines[size_t(i) % 4] * 0.85f, FURNITURE_AMBIENT);
                 m.box({x, y, -0.14f}, {x + w, y + h, 0.12f}, 4);
                 x += w + 0.01f;
             }
         }
+        m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
+        m.tube({-0.25f, 0.08f, 0.0f}, {-0.25f, 0.32f, 0.0f}, 0.07f, 0.04f, 8, true);
+        m.mat(C_GLASS, CF_MESHUV, {0.6f, 0.85f, 0.95f}, FURNITURE_AMBIENT);
+        m.tube({0.20f, 0.08f, 0.0f}, {0.20f, 0.28f, 0.0f}, 0.06f, 0.03f, 8, true);
     }
     return std::move(m.d);
 }
@@ -253,10 +284,16 @@ MeshData stove(bool detailed) {
     if (detailed) {
         m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
         for (float x : {-0.18f, 0.18f}) m.tube({x, 0.95f, 0.1f}, {x, 0.97f, 0.1f}, 0.1f, 0.1f, 10, true);
+        m.tube({0.18f, 0.97f, 0.1f}, {0.18f, 1.15f, 0.1f}, 0.12f, 0.08f, 10, true);
+        m.mat(C_IRON, CF_MESHUV, {0.4f, 0.4f, 0.4f}, FURNITURE_AMBIENT);
+        m.tube({-0.18f, 0.97f, 0.1f}, {-0.18f, 1.12f, 0.1f}, 0.11f, 0.12f, 10, true);
         m.box({-0.3f, 0.45f, 0.35f}, {0.3f, 0.5f, 0.38f}, 4);
+        m.mat(C_PLANKS, 0, {0.48f, 0.34f, 0.2f}, FURNITURE_AMBIENT);
+        for (int k = 0; k < 3; ++k)
+            m.tube({-0.44f, 0.06f + float(k) * 0.05f, -0.18f}, {-0.44f, 0.06f + float(k) * 0.05f, 0.18f}, 0.035f, 0.035f, 6, true);
     }
-    m.mat(C_IRON, CF_LAMP, {1, 1, 1}, 1.0f);
-    m.box({-0.2f, 0.5f, 0.35f}, {0.2f, 0.75f, 0.36f}, 4 | 8 | 16);
+    m.mat(C_GLASS, CF_LAMP, {1.0f, 0.52f, 0.18f}, 1.0f);
+    m.box({-0.2f, 0.5f, 0.35f}, {0.2f, 0.75f, 0.365f}, 4 | 8 | 16);
     return std::move(m.d);
 }
 
@@ -273,8 +310,15 @@ MeshData counter(bool detailed) {
             m.box({x, 0.15f, 0.3f}, {x + 0.5f, 0.85f, 0.33f}, 16);
         }
         m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
-        m.tube({0.6f, 1.05f, 0.0f}, {0.6f, 1.2f, 0.0f}, 0.1f, 0.06f, 10, true);
-        m.box({-0.9f, 1.05f, -0.1f}, {-0.5f, 1.2f, 0.1f}, 0);
+        m.tube({0.55f, 1.05f, 0.0f}, {0.55f, 1.24f, 0.0f}, 0.1f, 0.05f, 10, true);
+        m.box({-0.95f, 1.05f, -0.12f}, {-0.52f, 1.22f, 0.12f}, 0);
+        m.mat(C_GLASS, CF_MESHUV, {0.65f, 0.88f, 0.92f}, FURNITURE_AMBIENT);
+        for (float bx : {-0.26f, -0.10f, 0.06f, 0.22f})
+            m.tube({bx, 1.05f, -0.08f}, {bx, 1.22f, -0.08f}, 0.038f, 0.018f, 8, true);
+        m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
+        m.tube({0.95f, 1.05f, 0.05f}, {0.95f, 1.11f, 0.05f}, 0.07f, 0.05f, 8, true);
+        m.mat(C_GLASS, CF_LAMP, {1, 1, 1}, 1.0f);
+        m.tube({0.95f, 1.11f, 0.05f}, {0.95f, 1.26f, 0.05f}, 0.06f, 0.04f, 8, true);
     }
     return std::move(m.d);
 }
@@ -318,8 +362,12 @@ MeshData workbench(bool detailed) {
         m.box({0.55f, 0.92f, 0.0f}, {0.8f, 1.02f, 0.2f});
         m.box({0.6f, 0.92f, 0.18f}, {0.75f, 1.0f, 0.3f});
         for (float x : {-0.6f, -0.35f, -0.1f}) m.box({x, 1.05f, -0.37f}, {x + 0.04f, 1.2f, -0.33f});
+        m.mat(C_PLANKS, 0, {0.86f, 0.84f, 0.76f}, FURNITURE_AMBIENT);
+        m.box({-0.15f, 0.92f, -0.16f}, {0.36f, 0.935f, 0.22f}, 4);
         m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
-        m.tube({-0.5f, 0.92f, 0.1f}, {-0.2f, 0.92f, 0.1f}, 0.025f, 0.025f, 6, true);
+        m.tube({-0.55f, 0.92f, 0.05f}, {-0.55f, 0.97f, 0.05f}, 0.08f, 0.08f, 8, true);
+        m.mat(C_GLASS, CF_LAMP, {1, 1, 1}, 1.0f);
+        m.tube({-0.55f, 0.97f, 0.05f}, {-0.55f, 1.18f, 0.05f}, 0.055f, 0.045f, 8, true);
         m.mat(C_IRON, 0, {0.6f, 0.6f, 0.6f}, FURNITURE_AMBIENT);
         m.box({-0.2f, 0.3f, -0.2f}, {0.3f, 0.5f, 0.2f}, 4);
     }
@@ -356,15 +404,98 @@ MeshData stairs(bool detailed) {
 
 MeshData hangingLamp(bool detailed) {
     M m;
-    const int segs = detailed ? 12 : 6;
+    const int segs = detailed ? 10 : 6;
     m.mat(C_IRON, CF_MESHUV, {0.6f, 0.6f, 0.6f}, 1.0f);
-    m.tube({0, 0, 0}, {0, -0.5f, 0}, 0.012f, 0.012f, 4, false);
+    m.tube({0, 0, 0}, {0, -0.5f, 0}, 0.016f, 0.016f, 4, false);
     m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, 1.0f);
-    m.tube({0, -0.5f, 0}, {0, -0.58f, 0}, 0.04f, 0.09f, segs, true);
-    m.mat(C_BRASS, CF_LAMP, {1, 1, 1}, 1.0f);
-    m.tube({0, -0.58f, 0}, {0, -0.85f, 0}, 0.1f, 0.1f, segs, false);
-    m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, 1.0f);
-    m.tube({0, -0.85f, 0}, {0, -0.9f, 0}, 0.1f, 0.03f, segs, true);
+    m.tube({0, -0.46f, 0}, {0, -0.58f, 0}, 0.05f, 0.11f, segs, true);
+    if (!detailed) {
+        m.mat(C_GLASS, CF_LAMP, {1, 1, 1}, 1.0f);
+        m.tube({0, -0.58f, 0}, {0, -0.86f, 0}, 0.11f, 0.09f, segs, true);
+        return std::move(m.d);
+    }
+    for (int i = 0; i < 3; ++i) {
+        const float a = float(i) * (2.0f * mm::PI / 3.0f);
+        const Vec3 tip{std::cos(a) * 0.34f, -0.54f, std::sin(a) * 0.34f};
+        m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, 1.0f);
+        m.tube({0, -0.50f, 0}, tip, 0.018f, 0.018f, 6, false);
+        m.tube(tip + Vec3{0, 0.06f, 0}, tip, 0.08f, 0.03f, segs, true);
+        m.mat(C_GLASS, CF_LAMP, {1, 1, 1}, 1.0f);
+        m.tube(tip, tip + Vec3{0, -0.18f, 0}, 0.085f, 0.065f, segs, true);
+    }
+    return std::move(m.d);
+}
+
+MeshData furRug(bool detailed) {
+    M m;
+    m.mat(C_BRASS, 0, {0.72f, 0.60f, 0.34f}, FURNITURE_AMBIENT);
+    m.box({-1.2f, 0.0f, -0.8f}, {1.2f, 0.012f, 0.8f}, 4);
+    if (detailed) {
+        m.mat(C_PLANKS, 0, {0.28f, 0.16f, 0.12f}, FURNITURE_AMBIENT);
+        m.box({-1.10f, 0.012f, -0.70f}, {1.10f, 0.018f, 0.70f}, 4);
+    }
+    m.mat(C_PLANKS, CF_TINT, {0.82f, 0.76f, 0.72f}, FURNITURE_AMBIENT);
+    m.box({-0.96f, 0.018f, -0.56f}, {0.96f, 0.025f, 0.56f}, 4);
+    return std::move(m.d);
+}
+
+MeshData furWallArt(bool detailed) {
+    M m;
+    m.mat(C_BRASS, 0, {0.82f, 0.68f, 0.36f}, FURNITURE_AMBIENT);
+    m.box({-0.58f, 1.45f, 0.0f}, {0.58f, 2.35f, 0.04f});
+    if (detailed) {
+        m.mat(C_STONE, 0, {0.92f, 0.88f, 0.82f}, FURNITURE_AMBIENT);
+        m.box({-0.50f, 1.53f, 0.03f}, {0.50f, 2.27f, 0.052f});
+    }
+    m.mat(C_PLANKS, CF_TINT, {0.72f, 0.64f, 0.54f}, FURNITURE_AMBIENT);
+    m.box({-0.42f, 1.61f, 0.045f}, {0.42f, 2.19f, 0.062f});
+    return std::move(m.d);
+}
+
+MeshData furPlant(bool detailed) {
+    M m;
+    const int segs = detailed ? 10 : 6;
+    m.mat(C_BRASS, CF_MESHUV, {0.76f, 0.44f, 0.28f}, FURNITURE_AMBIENT);
+    m.tube({0, 0.0f, 0}, {0, 0.42f, 0}, 0.16f, 0.22f, segs, true);
+    m.mat(C_IRON, CF_MESHUV, {0.5f, 0.5f, 0.5f}, FURNITURE_AMBIENT);
+    m.tube({0, 0.38f, 0}, {0, 0.43f, 0}, 0.23f, 0.23f, segs, false);
+    m.mat(C_PLANKS, 0, {0.22f, 0.16f, 0.12f}, FURNITURE_AMBIENT);
+    m.tube({0, 0.41f, 0}, {0, 0.43f, 0}, 0.19f, 0.19f, segs, true);
+    const int fronds = detailed ? 8 : 4;
+    for (int i = 0; i < fronds; ++i) {
+        const float a = float(i) * (2.0f * mm::PI / float(fronds));
+        const float tilt = (i % 2 == 0) ? 0.52f : 0.28f;
+        const Vec3 dir{std::cos(a), 0, std::sin(a)};
+        const Vec3 Y = normalize(Vec3{dir.x * tilt, 1.0f, dir.z * tilt});
+        const Vec3 X{-dir.z, 0, dir.x};
+        const Vec3 Z = cross(X, Y);
+        const float h = (i % 2 == 0) ? 0.32f : 0.40f;
+        m.mat(C_PLANKS, 0, (i % 2 == 0) ? Vec3{0.20f, 0.48f, 0.20f} : Vec3{0.14f, 0.36f, 0.16f}, FURNITURE_AMBIENT);
+        m.obox(Vec3{0, 0.43f, 0} + Y * (h * 0.9f), X, Y, Z, 0.075f, h, 0.018f);
+    }
+    return std::move(m.d);
+}
+
+MeshData furHearth(bool detailed) {
+    M m;
+    m.mat(C_STONE, 0, {0.72f, 0.70f, 0.68f}, FURNITURE_AMBIENT);
+    m.box({-0.62f, 0.0f, -0.28f}, {0.62f, 0.10f, 0.30f}, 4);
+    m.box({-0.62f, 0.10f, -0.28f}, {-0.34f, 1.12f, 0.26f}, 4);
+    m.box({0.34f, 0.10f, -0.28f}, {0.62f, 1.12f, 0.26f}, 4);
+    m.box({-0.34f, 0.10f, -0.28f}, {0.34f, 1.12f, -0.14f}, 4);
+    m.box({-0.34f, 0.78f, -0.14f}, {0.34f, 1.12f, 0.26f});
+    m.box({-0.52f, 1.20f, -0.26f}, {0.52f, 3.25f, 0.12f});
+    m.mat(C_PLANKS, 0, DARK_WOOD, FURNITURE_AMBIENT);
+    m.box({-0.68f, 1.12f, -0.30f}, {0.68f, 1.21f, 0.30f});
+    m.mat(C_GLASS, CF_LAMP, {1.0f, 0.45f, 0.14f}, 1.0f);
+    m.box({-0.28f, 0.12f, -0.12f}, {0.28f, 0.34f, 0.12f}, 4);
+    if (detailed) {
+        m.mat(C_IRON, 0, {0.32f, 0.32f, 0.32f}, FURNITURE_AMBIENT);
+        for (float x : {-0.22f, -0.07f, 0.07f, 0.22f}) m.box({x - 0.015f, 0.10f, 0.14f}, {x + 0.015f, 0.38f, 0.17f}, 4);
+        m.mat(C_BRASS, CF_MESHUV, {1, 1, 1}, FURNITURE_AMBIENT);
+        m.box({-0.12f, 1.21f, -0.04f}, {0.12f, 1.46f, 0.14f}, 4);
+        for (float cx : {-0.45f, 0.45f}) m.tube({cx, 1.21f, 0.06f}, {cx, 1.42f, 0.06f}, 0.04f, 0.018f, 8, true);
+    }
     return std::move(m.d);
 }
 
@@ -415,6 +546,10 @@ void addInteriorPieces(std::vector<KitPiece>& kit) {
     set(Piece::FurWorkbench, furnitureKit(workbench(true), workbench(false)));
     set(Piece::FurStairs, furnitureKit(stairs(true), stairs(false)));
     set(Piece::FurLamp, furnitureKit(hangingLamp(true), hangingLamp(false)));
+    set(Piece::FurRug, furnitureKit(furRug(true), furRug(false)));
+    set(Piece::FurWallArt, furnitureKit(furWallArt(true), furWallArt(false)));
+    set(Piece::FurPlant, furnitureKit(furPlant(true), furPlant(false)));
+    set(Piece::FurHearth, furnitureKit(furHearth(true), furHearth(false)));
 }
 
 }

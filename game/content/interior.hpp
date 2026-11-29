@@ -38,13 +38,21 @@ struct InteriorRoom {
     HouseRoom kind = HouseRoom::Parlour;
 };
 
-enum class FurnitureKind : uint8_t { Table, Chair, Bed, Shelf, Stove, Counter, Crates, Barrel, Workbench, Stairs, Lamp, Count };
+enum class FurnitureKind : uint8_t { Table, Chair, Bed, Shelf, Stove, Counter, Crates, Barrel, Workbench, Stairs, Lamp, Rug, WallArt, Plant, Hearth, Count };
 struct Furniture {
     FurnitureKind kind;
     mm::Vec3 pos;
     float yaw = 0;
     mm::Vec2 half{0, 0};
     mm::Vec2 facing() const { return {std::sin(yaw), std::cos(yaw)}; }
+};
+
+enum class SpotKind : uint8_t { Seat, Counter, Craft, Browse, Chat };
+struct IndoorSpot {
+    mm::Vec3 pos;
+    float yaw = 0.0f;
+    uint8_t floor = 0;
+    SpotKind kind = SpotKind::Chat;
 };
 
 struct StairFlight {
@@ -70,6 +78,7 @@ struct BuildingInterior {
     std::vector<InteriorWall> upperWalls;
     std::vector<InteriorRoom> upperRooms;
     std::vector<Furniture> upperFurniture;
+    std::vector<IndoorSpot> spots;
 
     bool blocked(float x, float z, float margin) const;
     bool blockedAt(float x, float z, float localY, float margin) const;
