@@ -110,6 +110,7 @@ struct Actor {
     float energy = MAX_ENERGY, maxEnergy = MAX_ENERGY;  // Energie: spent by dodging only
     float energyDelay = 0;        // seconds after a dodge before Energie refills
     float speed = 0;
+    float momentum = 0;
     int combo = 0;
     int swingId = 0;              // increases with every swing (one hit per target per swing)
     std::vector<int> hitThisSwing;

@@ -221,7 +221,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         in.move = botMove(a, goal, 0.5f);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;  // creep in: keeps the bot turned towards its target
-        in.sprint = fd > 12.0f;
+        in.sprint = (cd.role == PartyRole::Tank || a.cls == ClassId::Klinge) ? fd > 5.5f : fd > 12.0f;
         // class basic attack: keep pressing while a step runs so the combo chains (the sim queues it in the window);
         // the Schuetze shoots from range (the rifle aims at the focus itself), everyone else fights back up close
         const Action act = a.anim.action;

@@ -582,13 +582,54 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     return u;
 }
 
-/** Semi-implicit damped spring (zeta 1 = critically damped, below = slight overshoot). */
 void spring(float& x, float& v, float target, float omega, float zeta, float dt) {
     v += (omega * omega * (target - x) - 2.0f * zeta * omega * v) * dt;
     x += v * dt;
 }
+void clampSpring(float& x, float& v, float lim) {
+    if (x > lim) x = lim, v = std::min(v, 0.0f);
+    else if (x < -lim) x = -lim, v = std::max(v, 0.0f);
+}
+void evalQuintic(float x0, float v0, float t, float dur, float& outX, float& outV) {
+    if (dur <= 1e-4f || t >= dur) {
+        outX = 0.0f;
+        outV = 0.0f;
+        return;
+    }
+    const float u = std::clamp(t / dur, 0.0f, 1.0f);
+    const float invD = 1.0f / dur;
+    const float a3 = -(10.0f * x0 + 6.0f * v0 * dur);
+    const float a4 = 15.0f * x0 + 8.0f * v0 * dur;
+    const float a5 = -(6.0f * x0 + 3.0f * v0 * dur);
+    const float u2 = u * u, u3 = u2 * u, u4 = u3 * u, u5 = u4 * u;
+    outX = x0 + v0 * dur * u + a3 * u3 + a4 * u4 + a5 * u5;
+    outV = (v0 * dur + 3.0f * a3 * u2 + 4.0f * a4 * u3 + 5.0f * a5 * u4) * invD;
+}
 bool standingStill(const CharacterState& s) { return !s.airborne && s.action == Action::None && length(s.velocity) < 0.3f; }
 }  // namespace
+
+void applyHitImpulse(CharacterState& s, float hitDir, float force) {
+    AnimDynamics& d = s.dyn;
+    const float f = std::clamp(force, 0.15f, 1.5f);
+    const float c = std::cos(hitDir), sn = std::sin(hitDir);
+    d.hitPitchVel -= c * 5.2f * f;
+    d.hitRollVel -= sn * 3.6f * f;
+    d.hitYawVel += sn * 5.8f * f;
+    d.hitHeadPitchVel -= c * 7.2f * f;
+    d.hitHeadYawVel += sn * 7.5f * f;
+    constexpr float GRAVITY_REF = 9.81f;
+    constexpr float COM_HEIGHT = 0.95f;
+    constexpr float STUMBLE_THRESHOLD = 0.30f;
+    const float omega = std::sqrt(GRAVITY_REF / COM_HEIGHT);
+    const float pushSpeed = f * 1.4f;
+    const float captureOffset = pushSpeed / omega;
+    if (captureOffset > STUMBLE_THRESHOLD && !s.airborne && s.action != Action::Dodge && s.action != Action::Death) {
+        d.stumbleTime = 0.0f;
+        d.stumbleSide = sn >= 0.0f ? 1 : 0;
+        const float stepLen = std::clamp(captureOffset * 0.65f, 0.18f, 0.32f);
+        d.stumbleOffset = {sn * stepLen, -c * stepLen};
+    }
+}
 
 void stepAnimation(CharacterState& s, float dt) {
     AnimDynamics& d = s.dyn;
@@ -616,9 +657,30 @@ void stepAnimation(CharacterState& s, float dt) {
         d.dashFoot = {df.foot[0], df.foot[1]};
         d.dashSupport = {df.support[0], df.support[1]};
         d.dashLean = df.lean;
+        d.lastAction = s.action;
+        d.lastAttackStep = s.attackStep;
+        d.lastSkillAnim = s.skillAnim;
+        return;
     }
     if (dt <= 0) return;
-    // limbs overshoot a little; automatons move like servos (no overshoot), ratfolk snap quicker
+    const bool actionChanged = s.action != d.lastAction || s.attackStep != d.lastAttackStep || s.skillAnim != d.lastSkillAnim;
+    if (actionChanged && s.action != Action::Death) {
+        const float dur = isSwing(s.action) ? std::min(0.10f, animActionLength(s) * 0.3f) : 0.18f;
+        for (size_t i = 0; i < target.size(); ++i) {
+            float qx = 0.0f, qv = 0.0f;
+            evalQuintic(d.inertOff[i], d.inertVel[i], d.inertTime, d.inertDur, qx, qv);
+            const float prevPos = d.pose[i] + qx;
+            const float prevVel = d.poseVel[i] + qv;
+            const float nextBase = lerpf(d.pose[i], target[i], 0.5f);
+            d.pose[i] = nextBase;
+            d.poseVel[i] = 0.0f;
+            d.inertOff[i] = std::clamp(prevPos - nextBase, -1.2f, 1.2f);
+            d.inertVel[i] = std::clamp(prevVel, -18.0f, 18.0f);
+        }
+        d.inertTime = 0.0f;
+        d.inertDur = std::max(dur, 0.04f);
+    }
+    d.inertTime = std::min(d.inertTime + dt, d.inertDur);
     float omega = 30.0f, zeta = 0.72f;
     if (s.species == Species::Automaton) omega = 34.0f, zeta = 1.0f;
     else if (s.species == Species::Ratfolk) omega = 38.0f, zeta = 0.62f;
@@ -627,8 +689,43 @@ void stepAnimation(CharacterState& s, float dt) {
     const bool skillTravels = travellingInSkill(s);
     for (size_t i = 0; i < target.size(); ++i) {
         const bool arm = i == R_FWD || i == R_OUT || i == R_ELBOW || i == R_TWIST || i == CHEST_YAW;
-        spring(d.pose[i], d.poseVel[i], target[i], swing && arm ? omega * 1.45f : omega, zeta, dt);  // strikes stay crisp
+        spring(d.pose[i], d.poseVel[i], target[i], swing && arm ? omega * 1.45f : omega, zeta, dt);
     }
+    const float speedNow = length(s.velocity);
+    d.peakSpeed = std::max(speedNow, d.peakSpeed * std::exp(-dt * 2.5f));
+    if (!s.airborne && s.action == Action::None && d.peakSpeed > 2.6f && speedNow < 0.9f && d.stopTime >= d.stopDur) {
+        d.stopTime = 0.0f;
+        d.stopLead = s.walkPhase < 0.5f ? 0 : 1;
+        d.stopDir = d.gaitDir;
+        d.landVel -= 0.9f;
+        d.peakSpeed = 0.0f;
+    }
+    d.stopTime = std::min(d.stopTime + dt, d.stopDur);
+    const float lastSpeed = length(d.lastVel);
+    if (!s.airborne && s.action == Action::None && speedNow > 1.8f && lastSpeed > 1.8f && d.pivotTime >= d.pivotDur) {
+        const float turnCos = dot(s.velocity * (1.0f / speedNow), d.lastVel * (1.0f / lastSpeed));
+        if (turnCos < -0.17f) {
+            d.pivotTime = 0.0f;
+            const float cross2 = d.lastVel.x * s.velocity.y - d.lastVel.y * s.velocity.x;
+            d.pivotSign = cross2 >= 0.0f ? 1.0f : -1.0f;
+            d.landVel -= 0.7f;
+        }
+    }
+    d.pivotTime = std::min(d.pivotTime + dt, d.pivotDur);
+    spring(d.hitPitch, d.hitPitchVel, 0.0f, 18.0f, 0.58f, dt);
+    spring(d.hitRoll, d.hitRollVel, 0.0f, 18.0f, 0.58f, dt);
+    spring(d.hitYaw, d.hitYawVel, 0.0f, 18.0f, 0.58f, dt);
+    spring(d.hitHeadPitch, d.hitHeadPitchVel, 0.0f, 22.0f, 0.55f, dt);
+    spring(d.hitHeadYaw, d.hitHeadYawVel, 0.0f, 22.0f, 0.55f, dt);
+    clampSpring(d.hitPitch, d.hitPitchVel, 0.45f);
+    clampSpring(d.hitRoll, d.hitRollVel, 0.40f);
+    clampSpring(d.hitYaw, d.hitYawVel, 0.45f);
+    clampSpring(d.hitHeadPitch, d.hitHeadPitchVel, 0.45f);
+    clampSpring(d.hitHeadYaw, d.hitHeadYawVel, 0.45f);
+    d.stumbleTime = std::min(d.stumbleTime + dt, d.stumbleDur);
+    d.lastAction = s.action;
+    d.lastAttackStep = s.attackStep;
+    d.lastSkillAnim = s.skillAnim;
     // momentum lean: into turns (+x = turning left), into acceleration (+y forward); braking leans back and the
     // under-damped spring rocks forward past upright when the body stops
     const Vec2 acc = (s.velocity - d.lastVel) * (1.0f / dt);
@@ -756,6 +853,13 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const AnimDynamics& d = s.dyn;
     const Gait g = gaitOf(s);
     Upper u = d.init ? d.pose : upperTarget(s, g);
+    if (d.init && d.inertTime < d.inertDur) {
+        for (size_t i = 0; i < u.size(); ++i) {
+            float qx = 0.0f, qv = 0.0f;
+            evalQuintic(d.inertOff[i], d.inertVel[i], d.inertTime, d.inertDur, qx, qv);
+            u[i] += qx;
+        }
+    }
     const WeaponAnimProfile& wp = weaponAnimProfile(s.weapon);
     const SpeciesStyle& st = speciesStyle(s.species);
     const float H = loadoutHeaviness(s.weapon, s.offhand);  // a tower shield makes a light sabre heavy
@@ -854,21 +958,24 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // (the strike sets how far: a shield bash steps in hard, the rifle stands its ground)
     const float stepK = body.step > 0 ? track(t, {{0, 0}, {keys.hit, 1}, {0.82f, 1}, {1, 0}}) * sw * stand * body.step : 0.0f;
     const float stepLift = body.step > 0 ? 0.06f * (bump(0.04f, 0.12f, std::max(keys.hit - 0.1f, 0.13f), std::max(keys.hit, 0.14f), t) + bump(0.82f, 0.88f, 0.94f, 1.0f, t)) * sw * stand * std::min(body.step, 1.2f) : 0.0f;
+    const float stopW = d.init && d.stopTime < d.stopDur ? bump(0.0f, 0.25f, 0.65f, 1.0f, d.stopTime / d.stopDur) : 0.0f;
+    const float pivotW = d.init && d.pivotTime < d.pivotDur ? bump(0.0f, 0.25f, 0.6f, 1.0f, d.pivotTime / d.pivotDur) : 0.0f;
+    const float stumbleW = d.init && d.stumbleTime < d.stumbleDur ? bump(0.0f, 0.22f, 0.68f, 1.0f, d.stumbleTime / d.stumbleDur) : 0.0f;
     Vec3 ankle[2];
-    float footPitch[2], support[2];  // support: 1 planted .. 0 mid-swing (only planted feet hold the pelvis down)
+    float footPitch[2], support[2];
     for (int side = 0; side < 2; ++side) {
         const float phase = std::fmod(s.walkPhase + (side ? 0.5f : 0.0f), 1.0f);
         float f, up = 0, pitch;
         support[side] = 1.0f;
-        if (phase < sf) {  // stance: the foot moves backwards on the ground at body speed; the heel lifts at toe-off
+        if (phase < sf) {
             f = lerpf(0.5f, -0.5f, phase / sf) * stride;
             pitch = 0.45f * smooth(0.65f, 1.0f, phase / sf);
-            support[side] = 1.0f - 0.6f * smooth(0.75f, 1.0f, phase / sf) * strideK;  // weight rolls onto the other foot
-        } else {           // swing: forward through the air (running: knee high, heel kicked back early)
+            support[side] = 1.0f - 0.6f * smooth(0.75f, 1.0f, phase / sf) * strideK;
+        } else {
             const float k = (phase - sf) / (1.0f - sf);
             support[side] = 1.0f - strideK * lerpf(0.6f, 1.0f, smooth(0.0f, 0.3f, k)) * (1.0f - smooth(0.6f, 0.95f, k));
             f = lerpf(-0.5f, 0.5f, ease(Ease::Smooth, k)) * stride;
-            const float kk = k + 0.5f * runK * k * (1.0f - k);  // running: the foot peaks early (finite slope: no pop)
+            const float kk = k + 0.5f * runK * k * (1.0f - k);
             up = std::sin(kk * PI) * lift;
             pitch = 0.45f * (1.0f - smooth(0.0f, 0.35f, k)) - 0.25f * bump(0.5f, 0.85f, 0.95f, 1.0f, k);
         }
@@ -876,6 +983,16 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         float lx = sideSign * (0.11f + 0.04f * heavyHeld) + dir.x * f + id.footSide[side];
         float lz = dir.y * f + id.footFwd[side] + (side == 0 ? stepK * (0.2f + 0.12f * H) : -stepK * 0.04f);
         up += id.footLift[side] + (side == 0 ? stepLift : 0.0f);
+        if (stopW > 0.0f && side == d.stopLead) {
+            lx += d.stopDir.x * 0.18f * stopW;
+            lz += d.stopDir.y * 0.18f * stopW;
+            up += 0.05f * bump(0.0f, 0.35f, 0.55f, 1.0f, d.stopTime / d.stopDur);
+        }
+        if (stumbleW > 0.0f && side == d.stumbleSide) {
+            lx += d.stumbleOffset.x * stumbleW;
+            lz += d.stumbleOffset.y * stumbleW;
+            up += 0.08f * bump(0.0f, 0.3f, 0.6f, 1.0f, d.stumbleTime / d.stumbleDur);
+        }
         if (dashLegW > 0) {  // the dash feet (springed in stepAnimation)
             const Vec4& df = dfeet.foot[size_t(side)];
             lx = lerpf(lx, df.x, dashLegW), lz = lerpf(lz, df.y, dashLegW), up = lerpf(up, df.z, dashLegW);
@@ -933,9 +1050,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
 
     // ---- torso and pelvis rotation (needed by the reach constraint below)
     const float leanX = d.init ? d.lean.x : 0.0f, leanY = d.init ? d.lean.y : 0.0f;
-    float spinePitch = u[SPINE_PITCH] + leanY + st.hunch + id.spinePitch - (d.init ? d.land : 0.0f) * 1.6f + 0.18f * heave;
-    const float spineRoll = u[SPINE_ROLL] - leanX * 0.5f + id.spineRoll;
-    const float chestYaw = u[CHEST_YAW] + id.chestYaw;
+    const float hitP = d.init ? d.hitPitch : 0.0f, hitR = d.init ? d.hitRoll : 0.0f, hitY = d.init ? d.hitYaw : 0.0f;
+    const float hitHP = d.init ? d.hitHeadPitch : 0.0f, hitHY = d.init ? d.hitHeadYaw : 0.0f;
+    float spinePitch = u[SPINE_PITCH] + leanY + st.hunch + id.spinePitch - (d.init ? d.land : 0.0f) * 1.6f + 0.18f * heave + hitP;
+    const float spineRoll = u[SPINE_ROLL] - leanX * 0.5f + id.spineRoll + hitR + pivotW * d.pivotSign * 0.16f;
+    const float chestYaw = u[CHEST_YAW] + id.chestYaw + hitY + pivotW * d.pivotSign * 0.22f;
     // counter-rotation: hips turn with the forward leg (left hip forward at phase 0), shoulders against them
     const float hipYawA = (0.13f + 0.09f * runK) * moveK * st.sway;
     const float shoulderA = (0.1f + 0.1f * runK) * moveK * st.sway;
@@ -999,10 +1118,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     p.rotation[size_t(r.pelvis)] = pelvisQ;
     p.rotation[size_t(r.spine)] = rx(spinePitch * 0.5f) * ry(std::cos(ph) * hipYawA * 0.5f + chestYaw * 0.35f) * rz(spineRoll * 0.5f);
     p.rotation[size_t(r.chest)] = rx(spinePitch * 0.5f) * ry(chestYaw * 0.35f + std::cos(ph) * (hipYawA * 0.5f + shoulderA)) * rz(spineRoll * 0.5f);
-    p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f + lookPitch * 0.4f + id.headPitch * 0.4f * idleHead + skillHead * 0.4f) *
-                                 ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.4f * idleHead) * rz(leanX * 0.4f + id.headRoll * 0.4f * idleHead);
-    p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f + lookPitch * 0.6f + id.headPitch * 0.6f * idleHead + skillHead * 0.6f) *
-                                 ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.6f * idleHead) * rz(id.headRoll * 0.6f * idleHead);
+    p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f + lookPitch * 0.4f + id.headPitch * 0.4f * idleHead + skillHead * 0.4f + hitHP * 0.4f) *
+                                 ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.4f * idleHead + hitHY * 0.4f) * rz(leanX * 0.4f + id.headRoll * 0.4f * idleHead);
+    p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f + lookPitch * 0.6f + id.headPitch * 0.6f * idleHead + skillHead * 0.6f + hitHP * 0.6f) *
+                                 ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.6f * idleHead + hitHY * 0.6f) * rz(id.headRoll * 0.6f * idleHead);
 
     // ---- arms ([0] left, [1] right); heavy weapons weigh the shoulders down, landing squashes them
     const float drop = 0.1f * heavyHeld + id.shoulderDrop - (d.init ? d.land : 0.0f) * 0.4f;

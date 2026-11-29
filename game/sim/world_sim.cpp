@@ -307,9 +307,10 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
-        {  // the killing blow throws the body away from the attacker (HumanoidAnimator's death fall)
+        {
             const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
             target.anim.hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
+            applyHitImpulse(target.anim, target.anim.hitDir, 1.1f);
         }
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
         if (run_.active && target.instance) {
@@ -317,17 +318,20 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
                 if (target.pack >= 0) run_.trash += DungeonLayout::trashValue(target.kind);
             } else if (!run_.completed) {
                 run_.deaths++;
-                run_.elapsed += 5.0f;  // keystone death penalty
+                run_.elapsed += 5.0f;
             }
         }
     } else {
-        // hit reaction; party members keep their skill swings (fluid combat), bosses never flinch
+        const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
+        const float hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
+        const float bossScale = target.kind == EnemyKind::Boss ? 0.35f : 1.0f;
+        const float force = std::clamp(amount / std::max(target.maxHp, 1.0f) * 3.5f + (stagger ? 0.35f : 0.15f), 0.2f, 1.4f) * bossScale;
+        applyHitImpulse(target.anim, hitDir, force);
         const bool flinch = stagger && target.kind != EnemyKind::Boss && target.castSkill < 0 &&
                             !(target.slot >= 0 && target.anim.action != Action::None && target.anim.action != Action::Hit);
         if (flinch) {
-            const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
             startAction(target, Action::Hit);
-            target.anim.hitDir = angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y));
+            target.anim.hitDir = hitDir;
         }
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         target.attackCooldown = std::max(target.attackCooldown, 0.6f);
@@ -411,7 +415,8 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         return;
     }
     if (s.actionTime >= st.windup + st.active) return;
-    const float reach = st.range * s.scale, dmg = st.damage * outgoing(a);
+    const float kineticMul = 1.0f + 0.15f * a.momentum;
+    const float reach = st.range * s.scale, dmg = st.damage * outgoing(a) * kineticMul;
     for (size_t i = 0; i < actors_.size(); ++i) {
         Actor& o = actors_[i];
         if (o.id == a.id || o.faction == a.faction || !o.alive()) continue;
@@ -421,7 +426,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
         if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > st.arc) continue;
         a.hitThisSwing.push_back(o.id);
-        a.hitStop = o.hitStop = 0.045f;
+        a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             startDash(o, d, st.knockback, 0.2f, -1, 0);  // shield bash: shoved back
@@ -448,10 +453,11 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     if (attacking && ba) {
         classAttackHits(a, *ba);
     } else if (attacking && inHitWindow(s.action, t)) {
-        const float dmg = (s.action == Action::Attack3 ? 26.0f : 14.0f) * (a.faction == Faction::Player ? 1.0f : 0.8f) * outgoing(a);
+        const float kineticMul = 1.0f + 0.15f * a.momentum;
+        const float dmg = (s.action == Action::Attack3 ? 26.0f : 14.0f) * (a.faction == Faction::Player ? 1.0f : 0.8f) * outgoing(a) * kineticMul;
         const float reach = 2.3f * s.scale;
         for (Actor& o : actors_) {
-            if (a.heavySwing) break;  // telegraphed attack: the telegraph deals the damage
+            if (a.heavySwing) break;
             if (o.id == a.id || o.faction == a.faction || !o.alive()) continue;
             if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
             const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
@@ -459,7 +465,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
             if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
             if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > 1.25f) continue;
             a.hitThisSwing.push_back(o.id);
-            a.hitStop = o.hitStop = 0.045f;  // ~3 frames, attacker and target only (deterministic)
+            a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
             damage(a, o, dmg);
         }
     }
@@ -655,19 +661,21 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.holstered = drawn;
         if (!drawn) p.combatTime = 0;
     }
+    const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
+    if (s.action == Action::Dodge || p.dashTime > 0) p.momentum = 1.0f;
+    else if (moving) p.momentum = std::min(1.0f, p.momentum + (speedGoal - p.momentum) * (1.0f - std::exp(-dt * 4.0f)));
+    else if (!isAttack(s.action)) p.momentum = std::max(0.0f, p.momentum - 1.4f * dt);
     Vec2 desired = in.move;
-    float maxSpeed = in.sprint ? PLAYER_SPRINT : PLAYER_RUN;  // sprinting is free (Energie is for dodging only)
+    float maxSpeed = in.sprint ? PLAYER_SPRINT : PLAYER_RUN;
     bool turn = true;
     if (p.castSkill >= 0 && classDef(p.cls).skills[size_t(p.castSkill)].roots) desired = {0, 0};
     if (isAttack(s.action) && p.dashTime <= 0) {
-        // swing on the move: full run / sprint speed and steering carry on (momentum is never killed by a
-        // swing or a combo); only standing still gives the small forward lunge
         const float t = s.actionTime / actionLength(p);
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
         const bool rifle = ba && ba->projectile;
         if (!moving) {
-            desired = facing * (!rifle && t > 0.2f && t < 0.5f ? 0.6f : 0.0f);  // the rifle stands its ground
-            maxSpeed = 2.0f;
+            desired = facing * (!rifle && t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
+            maxSpeed = 2.0f + 1.4f * p.momentum;
         }
         // aim: turn quickly towards a soft target (nearest hostile within 3.5 m and +-60 degrees of the
         // move or camera direction), else the move direction, else camera forward; strafing is allowed

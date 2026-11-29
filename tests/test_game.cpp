@@ -5671,3 +5671,93 @@ TEST("Hautfarben: Menschen bleiben warm, unterscheidbar und nach Helligkeit sort
         previous = lab;
     }
 }
+
+TEST("Animation: R1-R4 Inertialisierung, Stopp/Pivot, Trefferfeder und Stolpern deterministisch") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground g{&hf};
+    auto eval = [&](const game::CharacterState& s) {
+        mm::Pose p;
+        mm::Mat4 root;
+        game::HumanoidAnimator{}.evaluate(s, g, p, root);
+        return p;
+    };
+    game::CharacterState s;
+    s.species = game::Species::Human;
+    s.weapon = uint8_t(game::Weapon::Sabre);
+    s.weaponDrawn = 1.0f;
+    game::stepAnimation(s, 0.0f);
+    s.action = game::Action::Attack1;
+    s.actionTime = 0.2f;
+    game::stepAnimation(s, 1.0f / 60.0f);
+    CHECK(s.dyn.inertTime < s.dyn.inertDur);
+    const mm::Pose pTrans = eval(s);
+    CHECK(std::isfinite(pTrans.rootOffset.y));
+
+    game::CharacterState runStop;
+    runStop.velocity = {0, 6.0f};
+    game::stepAnimation(runStop, 0.0f);
+    for (int i = 0; i < 6; ++i) game::stepAnimation(runStop, 1.0f / 60.0f);
+    runStop.velocity = {0, 0.2f};
+    game::stepAnimation(runStop, 1.0f / 60.0f);
+    CHECK(runStop.dyn.stopTime < runStop.dyn.stopDur);
+    runStop.velocity = {0, 3.0f};
+    runStop.dyn.lastVel = {0, -3.0f};
+    runStop.dyn.pivotTime = runStop.dyn.pivotDur;
+    game::stepAnimation(runStop, 1.0f / 60.0f);
+    CHECK(runStop.dyn.pivotTime < runStop.dyn.pivotDur);
+
+    game::CharacterState hit;
+    game::stepAnimation(hit, 0.0f);
+    game::applyHitImpulse(hit, 0.4f, 1.2f);
+    CHECK(hit.dyn.stumbleTime < hit.dyn.stumbleDur);
+    game::stepAnimation(hit, 1.0f / 60.0f);
+    CHECK(std::abs(hit.dyn.hitPitch) > 0.01f);
+    CHECK(std::abs(hit.dyn.hitHeadPitch) > 0.01f);
+    const mm::Pose pHit = eval(hit);
+    CHECK(std::isfinite(pHit.rootOffset.y));
+}
+
+TEST("Kampf: Schwung skaliert Nahkampfschaden und Trefferreaktion") {
+    auto hitDamage = [](bool sprintFirst) {
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge, game::Sex::Female);
+        f.sim->enemyGroupsTarget = 1;
+        game::PlayerInput in;
+        f.sim->update(1.0f / 60.0f, in);
+        f.sim->enemyGroupsTarget = 0;
+        CHECK(f.sim->actors().size() > 1);
+        const int eid = f.sim->actors()[1].id;
+        auto enemy = [&]() -> game::Actor& { return *f.sim->find(eid); };
+        enemy().hp = enemy().maxHp = 200.0f;
+        enemy().attackCooldown = 100.0f;
+        if (sprintFirst) {
+            in.move = {0, 1};
+            in.sprint = true;
+            for (int i = 0; i < 24; ++i) {
+                enemy().anim.pos = f.sim->player().anim.pos + mm::Vec3{0, 0, 8.0f};
+                f.sim->update(1.0f / 60.0f, in);
+            }
+        }
+        game::Actor& p = f.sim->player();
+        p.anim.yaw = 0.0f;
+        enemy().anim.pos = p.anim.pos + mm::Vec3{0, 0, 1.3f};
+        in.move = {0, 0};
+        in.sprint = false;
+        in.attack = true;
+        f.sim->update(1.0f / 60.0f, in);
+        in.attack = false;
+        float dmg = 0.0f;
+        for (int i = 0; i < 20; ++i) {
+            enemy().anim.pos = f.sim->player().anim.pos + mm::Vec3{0, 0, 1.3f};
+            f.sim->update(1.0f / 60.0f, in);
+            for (const game::CombatEvent& ev : f.sim->events())
+                if (ev.type == game::CombatEvent::Hit && ev.attacker == f.sim->player().id) dmg += ev.damage;
+        }
+        return std::pair<float, float>{f.sim->player().momentum, dmg};
+    };
+    const auto idleHit = hitDamage(false);
+    const auto sprintHit = hitDamage(true);
+    CHECK(sprintHit.first > 0.5f);
+    CHECK(sprintHit.second > idleHit.second);
+}

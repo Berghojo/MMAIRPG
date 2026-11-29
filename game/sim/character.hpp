@@ -50,9 +50,28 @@ struct AnimDynamics {
     mm::Vec2 dashLean, dashLeanVel;                     // x: roll (+ = towards +X), y: pitch (+ = forward)
     float gaitSpeed = 0;              // ground speed driving the gait shape: eased, held through a dash burst
     float stride = 0, strideVel = 0;  // stance travel (m) eased in on start-up: feet never pop to full stride
-    float aim = 0, aimVel = 0;        // Schuetze: rifle shouldered (held between shots, lowered after a pause)
-    float aimClock = 0;               // seconds the rifle stays shouldered after the last shot / vent
-    float grip = 0, gripVel = 0;      // Schuetze: off hand on the fore-end (closes once the rifle is up, lets go to vent)
+    float aim = 0, aimVel = 0;
+    float aimClock = 0;
+    float grip = 0, gripVel = 0;
+    Action lastAction = Action::None;
+    uint8_t lastAttackStep = 0;
+    SkillAnim lastSkillAnim = SkillAnim::None;
+    std::array<float, POSE> inertOff{}, inertVel{};
+    float inertTime = 1.0f, inertDur = 0.18f;
+    float peakSpeed = 0.0f;
+    float stopTime = 1.0f, stopDur = 0.28f;
+    int stopLead = 0;
+    mm::Vec2 stopDir{0, 1};
+    float pivotTime = 1.0f, pivotDur = 0.26f;
+    float pivotSign = 0.0f;
+    float hitPitch = 0, hitPitchVel = 0;
+    float hitRoll = 0, hitRollVel = 0;
+    float hitYaw = 0, hitYawVel = 0;
+    float hitHeadPitch = 0, hitHeadPitchVel = 0;
+    float hitHeadYaw = 0, hitHeadYawVel = 0;
+    float stumbleTime = 1.0f, stumbleDur = 0.34f;
+    int stumbleSide = 0;
+    mm::Vec2 stumbleOffset{0, 0};
 };
 
 /** Everything the animator needs to know about a character this frame. */
@@ -111,7 +130,7 @@ bool inHitWindow(Action a, float t);
 inline bool weaponInHand(const CharacterState& s) { return s.weaponDrawn >= 0.5f; }
 /** Heaviness of the loadout in the hands (weapon + off hand, 0 when stowed): drives cadence (actorStepLength) in sim and animator alike. */
 float heavyInHand(const CharacterState& s);
-/** Advances the animation springs (momentum lean, pose transitions, landing, look-at) by one sim step. */
+void applyHitImpulse(CharacterState& s, float hitDir, float force);
 void stepAnimation(CharacterState& s, float dt);
 
 /** Local rotations of one leg. */
