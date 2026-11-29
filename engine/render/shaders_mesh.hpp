@@ -411,25 +411,27 @@ void shadeScannedMetal(inout Surface s, inout vec3 N, vec3 wp, float batchSeed) 
 }
 // Worn edges and grimy cavities as in the concept art: metal rubbed bright on convex edges, oxidised and black in
 // the recesses; leather and cloth scuffed lighter on edges, dirt in the folds. Wear is broken up by noise.
-void conceptWear(inout Surface s, int type, float curv) {
+void conceptWear(inout Surface s, int type, float curv, vec3 N) {
   float n = 0.5 + 0.5 * th_noised(v_tri.xy * 9.0 + v_tri.z * 7.0 + abs(v_material.w) * 3.1).x;
   float edge = smoothstep(5.0, 25.0, curv) * smoothstep(0.25, 0.65, n);
   float cavity = clamp(smoothstep(-4.0, -20.0, curv) + (1.0 - v_ao) * 1.5, 0.0, 1.0);
   if (type == 2) {
-    // blackened iron is not black to a mirror: an oxide film keeps f0 at ~0.1 (brownish), so dark armour catches
-    // highlights; luminance floor only, brass and copper keep their hue
     const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
     float lm = dot(s.albedo, LW);
-    if (s.metal > 0.5 && lm < 0.1) s.albedo = mix(vec3(0.11, 0.095, 0.08), s.albedo * (0.1 / max(lm, 1e-3)), lm / 0.1);
+    if (s.metal > 0.5 && lm < 0.17) s.albedo = mix(vec3(0.19, 0.165, 0.145), s.albedo * (0.17 / max(lm, 1e-3)), lm / 0.17);
     lm = max(dot(s.albedo, LW), 1e-3);
-    s.albedo = mix(s.albedo, min(s.albedo * max(1.7, 0.45 / lm), vec3(1.0)), edge);  // rubbed bright, same hue
-    s.rough = mix(s.rough, max(s.rough * 0.45, 0.1), edge);
-    s.albedo *= mix(1.0, 0.4, cavity);
-    s.rough = mix(s.rough, 0.85, cavity * 0.6);
+    s.albedo = mix(s.albedo, min(s.albedo * max(2.0, 0.58 / lm) + vec3(0.035, 0.028, 0.015), vec3(1.0)), edge);
+    s.rough = mix(s.rough, max(s.rough * 0.4, 0.1), edge);
+    s.albedo *= mix(1.0, 0.36, cavity);
+    s.rough = mix(s.rough, 0.85, cavity * 0.65);
   } else {
-    s.albedo = mix(s.albedo, s.albedo * 1.4 + 0.015, edge * 0.7);
+    s.albedo = mix(s.albedo, s.albedo * 1.45 + 0.018, edge * 0.72);
     s.rough = min(s.rough + 0.1 * edge, 1.0);
-    s.albedo *= mix(1.0, 0.6, cavity);
+    s.albedo *= mix(1.0, 0.55, cavity);
+    vec3 viewDir = normalize(u_camPos.xyz - v_world);
+    float sheen = pow(1.0 - clamp(dot(N, viewDir), 0.0, 1.0), 3.0) * (1.0 - s.metal);
+    vec3 sheenCol = type == 3 ? vec3(0.06, 0.045, 0.032) : s.albedo * 0.18 + vec3(0.018, 0.015, 0.013);
+    s.albedo += sheenCol * sheen * s.ao;
   }
 }
 // Light from the hazy air around a figure (the concept art's warm rim and golden metal): a Fresnel rim from the
@@ -446,8 +448,46 @@ vec3 conceptLight(Surface s, vec3 wp) {
   return warm * (tint * rim + metalFill) * s.ao;
 }
 
-vec3 characterFillLight(Surface s, vec3 wp) {
-  if (u_weather.w >= 0.5) return vec3(0.0);
+vec3 studioFillLight(Surface s, vec3 wp, int type) {
+  vec3 V = normalize(u_camPos.xyz - wp);
+  vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  vec3 keyDir = normalize(V * 0.62 + camUp * 0.60 + camRight * 0.50);
+  vec3 fillDir = normalize(V * 0.55 + camUp * 0.20 - camRight * 0.81);
+  vec3 rimDir = normalize(-V * 0.42 + camUp * 0.58 - camRight * 0.70);
+  float NoV = max(dot(s.N, V), 1e-4);
+  vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
+  vec3 diffColor = s.albedo * (1.0 - s.metal);
+  float a = max(s.rough * s.rough, 0.035);
+  float wrapK = clamp((dot(s.N, keyDir) + 0.30) / 1.30, 0.0, 1.0);
+  vec3 keyDiff = diffColor * vec3(1.18, 1.06, 0.90) * (wrapK * 0.36);
+  vec3 Hk = normalize(V + keyDir);
+  float NoLk = max(dot(s.N, keyDir), 0.0);
+  vec3 keySpec = D_GGX(max(dot(s.N, Hk), 0.0), a) * V_SmithGGX(NoV, NoLk, a) * F_Schlick(f0, max(dot(V, Hk), 0.0)) * NoLk * vec3(1.22, 1.08, 0.88) * mix(0.28, 0.95, s.metal);
+  float wrapF = clamp((dot(s.N, fillDir) + 0.45) / 1.45, 0.0, 1.0);
+  vec3 fillDiff = diffColor * vec3(0.46, 0.54, 0.68) * (wrapF * 0.24);
+  vec3 Hf = normalize(V + fillDir);
+  float NoLf = max(dot(s.N, fillDir), 0.0);
+  float af = max(a, 0.09);
+  vec3 fillSpec = D_GGX(max(dot(s.N, Hf), 0.0), af) * V_SmithGGX(NoV, NoLf, af) * F_Schlick(f0, max(dot(V, Hf), 0.0)) * NoLf * vec3(0.55, 0.66, 0.82) * mix(0.10, 0.55, s.metal);
+  vec3 R = reflect(-V, s.N);
+  vec3 studioEnv = mix(vec3(0.12, 0.11, 0.12), vec3(0.56, 0.52, 0.46), smoothstep(0.15, 0.88, clamp(R.y * 0.5 + 0.5, 0.0, 1.0)));
+  vec3 metalEnv = studioEnv * f0 * s.metal * (1.0 - s.rough * 0.55) * 0.72;
+  float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), 2.6);
+  float rimMask = clamp(dot(s.N, rimDir) * 0.55 + 0.50, 0.0, 1.0);
+  vec3 rimTint = mix(vec3(1.05, 0.84, 0.58), max(s.albedo, vec3(0.24, 0.19, 0.14)) * 1.55, s.metal);
+  vec3 rimLight = rimTint * (fres * rimMask * mix(0.32, 0.58, s.metal));
+  vec3 skinSss = vec3(0.0);
+  if (type == 4) {
+    float ndlK = dot(s.N, keyDir);
+    float band = exp(-ndlK * ndlK * 6.0) * smoothstep(-0.45, 0.25, ndlK);
+    skinSss = s.albedo * vec3(1.15, 0.46, 0.28) * (band * 0.26 * (1.0 - s.metal));
+  }
+  return (keyDiff + keySpec + fillDiff + fillSpec + metalEnv + rimLight + skinSss) * (0.45 + 0.55 * s.ao);
+}
+
+vec3 characterFillLight(Surface s, vec3 wp, int type) {
+  if (u_weather.w >= 0.5) return studioFillLight(s, wp, type);
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
   vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
@@ -455,10 +495,10 @@ vec3 characterFillLight(Surface s, vec3 wp) {
   vec3 rimDir = normalize(-V * 0.35 + camUp * 0.65 + camRight * 0.67);
   float skyLum = dot(skyRadiance(vec3(0.0, 1.0, 0.0), 4.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w;
   float sunLum = dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.14;
-  float strength = v_material.w < 0.0 ? 0.28 : clamp(skyLum * 0.55 + sunLum, 0.14, 1.35);
+  float strength = v_material.w < 0.0 ? 0.30 : clamp(skyLum * 0.35 + sunLum * 0.65, 0.14, 0.78);
   float wrapNdl = clamp((dot(s.N, fillDir) + 0.35) / 1.35, 0.0, 1.0);
   vec3 diffColor = s.albedo * (1.0 - s.metal);
-  vec3 fillDiff = diffColor * vec3(1.0, 0.94, 0.86) * (wrapNdl * 0.24);
+  vec3 fillDiff = diffColor * vec3(1.0, 0.94, 0.86) * (wrapNdl * 0.26);
   vec3 H = normalize(V + fillDir);
   float NoV = max(dot(s.N, V), 1e-4);
   float NoL = max(dot(s.N, fillDir), 0.0);
@@ -467,13 +507,22 @@ vec3 characterFillLight(Surface s, vec3 wp) {
   float a = max(s.rough * s.rough, 0.04);
   vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
   vec3 F = F_Schlick(f0, VoH);
-  float metalBoost = mix(0.22, 0.52, s.metal);
-  vec3 fillSpec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * NoL * vec3(1.05, 0.86, 0.62) * metalBoost;
-  float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), 2.8);
+  float metalBoost = mix(0.24, 0.68, s.metal);
+  vec3 fillSpec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * NoL * vec3(1.08, 0.90, 0.66) * metalBoost;
+  vec3 R = reflect(-V, s.N);
+  vec3 warmEnv = mix(vec3(0.10, 0.09, 0.08), vec3(0.38, 0.32, 0.24), clamp(R.y * 0.5 + 0.5, 0.0, 1.0));
+  vec3 metalEnv = warmEnv * f0 * s.metal * (1.0 - s.rough * 0.55) * 0.24;
+  float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), 2.7);
   float rimSide = clamp(dot(s.N, rimDir) * 0.6 + 0.4, 0.0, 1.0);
-  vec3 rimTint = mix(vec3(0.95, 0.78, 0.56), max(s.albedo, vec3(0.18, 0.14, 0.10)) * 1.4, s.metal);
-  vec3 rimLight = rimTint * (fres * rimSide * 0.32);
-  return (fillDiff + fillSpec + rimLight) * strength * (0.45 + 0.55 * s.ao);
+  vec3 rimTint = mix(vec3(0.98, 0.80, 0.56), max(s.albedo, vec3(0.20, 0.16, 0.12)) * 1.48, s.metal);
+  vec3 rimLight = rimTint * (fres * rimSide * mix(0.14, 0.28, s.metal));
+  vec3 skinSss = vec3(0.0);
+  if (type == 4) {
+    float ndlS = dot(s.N, u_sunDir.xyz);
+    float band = exp(-ndlS * ndlS * 6.0) * smoothstep(-0.45, 0.25, ndlS);
+    skinSss = s.albedo * vec3(1.12, 0.45, 0.26) * (band * 0.20 * (1.0 - s.metal));
+  }
+  return (fillDiff + fillSpec + metalEnv + rimLight + skinSss) * strength * (0.45 + 0.55 * s.ao);
 }
 )" + R"(
 const float UNDERWEAR_EDGE_RANGE = 0.012;
@@ -817,7 +866,7 @@ void main() {
     }
     s.N = N;
   }
-  if (type >= 1 && type <= 3) conceptWear(s, type, curv);  // worn edges, dark cavities, an oxide floor on black iron
+  if (type >= 1 && type <= 3) conceptWear(s, type, curv, N);
   s.N = styleNormal(N);
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
@@ -837,7 +886,7 @@ void main() {
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   if (type != 7 && type != 10) direct += conceptLight(s, v_world);
-  if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01) direct += characterFillLight(s, v_world);
+  if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01) direct += characterFillLight(s, v_world, type);
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

@@ -61,7 +61,7 @@ layout(location = 1) out vec4 o_ambient;
 const float CITY_TILE_METRES[8] = float[](2.0, 1.5, 2.0, 1.0, 2.0, 1.0, 2.0, 2.0);
 uniform float u_cityTile[8];  // scans: real tile size per layer (scan_city_tiles.txt), 0 = the default above
 const vec3 GAS = vec3(4.0, 2.6, 1.15);      // gas mantle through soot glass
-const vec3 INTERIOR = vec3(0.75, 0.42, 0.16);  // lamp-lit room behind a window
+const vec3 INTERIOR = vec3(1.05, 0.56, 0.20);
 
 float h11(float n) { return fract(sin(n * 91.345 + 7.13) * 43758.5453); }
 vec3 paint(float seed) {
@@ -118,16 +118,16 @@ void main() {
   // macro variation breaks up the texture tiling (cobbled squares, long walls)
   float macro = th_noised(v_world.xz * 0.045 + vec2(v_world.y * 0.03, 0.0)).x;
   s.albedo *= 0.88 + 0.22 * macro;
-  if (layer == 3) {  // brass: tarnished and less saturated, verdigris blooms and soot (decades of coal smoke)
+  if (layer == 3) {
     float l = dot(s.albedo, vec3(0.3, 0.59, 0.11));
-    s.albedo = mix(vec3(l), s.albedo, 0.4) * 0.8;
-    float patina = smoothstep(0.15, 0.65, th_noised(v_world.xz * 1.3 + vec2(v_world.y * 0.8, 0.0)).x);
-    s.albedo = mix(s.albedo, vec3(0.13, 0.21, 0.17), patina * 0.5);
-    s.rough = mix(s.rough, 0.75, patina * 0.7);
-    float grime = smoothstep(-0.3, 0.6, th_noised(v_world.xz * 0.5 + vec2(0.0, v_world.y * 0.35)).x);
-    s.albedo *= 1.0 - 0.45 * grime;
-    s.rough = mix(s.rough, 0.65, grime * 0.4);
-    s.metal = 1.0 - smoothstep(0.4, 0.6, s.rough);  // bare brass vs verdigris and grime
+    s.albedo = mix(vec3(l), s.albedo, 0.72) * 0.96;
+    float patina = smoothstep(0.22, 0.72, th_noised(v_world.xz * 1.3 + vec2(v_world.y * 0.8, 0.0)).x);
+    s.albedo = mix(s.albedo, vec3(0.14, 0.24, 0.19), patina * 0.32);
+    s.rough = mix(s.rough, 0.68, patina * 0.55);
+    float grime = smoothstep(-0.2, 0.65, th_noised(v_world.xz * 0.5 + vec2(0.0, v_world.y * 0.35)).x);
+    s.albedo *= 1.0 - 0.26 * grime;
+    s.rough = mix(s.rough, 0.56, grime * 0.3);
+    s.metal = 1.0 - smoothstep(0.45, 0.72, s.rough);
   }
   if (layer == 2) s.metal = 0.6 * (1.0 - smoothstep(0.6, 0.85, s.rough)); // iron vs rust
 
@@ -156,22 +156,21 @@ void main() {
     s.metal = 0.0;
     Np = normalize(mix(N, Np, 0.3));
     if (lit) {
-      // a warm room behind the pane, varying per window, from dusk on
       float var = 0.55 + 0.45 * h11(v_params.y * 7.0 + floor(v_world.y / 3.5));
-      s.emissive += INTERIOR * var * dusk * (0.75 + 0.25 * aux.x);
+      float glow = max(dusk, 0.28);
+      s.emissive += INTERIOR * var * glow * (0.75 + 0.25 * aux.x);
     }
   }
   if ((v_flags & 32) != 0) {
     float flick = 0.9 + 0.1 * sin(u_time * 11.0 + v_params.y * 60.0) * sin(u_time * 4.3 + v_params.y * 13.0);
-    s.emissive += GAS * flick * (0.08 + 0.92 * dusk);
+    s.emissive += GAS * flick * (0.24 + 0.76 * dusk);
     s.albedo = vec3(0.5, 0.42, 0.3);
   }
 
-  // soot: vertical streaks on masonry, heavier high up and under ledges; rising damp near the ground
   if (layer == 0 || layer == 7) {
     float streak = th_noised(vec2((v_world.x + v_world.z) * 0.9, v_world.y * 0.06)).x;
     float soot = smoothstep(-0.3, 0.5, streak) * (0.45 + 0.35 * smoothstep(4.0, 20.0, v_world.y - ground));
-    s.albedo *= 1.0 - 0.4 * soot * float(an.y < 0.7);
+    s.albedo *= 1.0 - (layer == 7 ? 0.24 : 0.36) * soot * float(an.y < 0.7);
     float damp = (1.0 - smoothstep(0.0, 0.9, v_world.y - ground)) * float(an.y < 0.7);
     s.albedo *= 1.0 - 0.3 * damp;
     s.rough = mix(s.rough, 0.45, damp * 0.5);
@@ -193,9 +192,8 @@ void main() {
     s.rough = mix(s.rough, 0.03, pud);
     Np = normalize(mix(Np, N, pud));
   }
-  // light bounced off the sunlit street: shaded facades in narrow streets are not black
   float wall = 1.0 - max(Np.y, 0.0);
-  s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.035 * wall * s.ao;
+  s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.055 * wall * s.ao;
   s.N = styleNormal(Np);
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
