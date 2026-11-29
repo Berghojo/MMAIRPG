@@ -303,15 +303,18 @@ public:
 
 /** Heavy plate of the Bollwerk (armour_heavy.cpp), modelled into Sculptor::modelled. */
 /** Left and right pauldron sizes (0 = none on that side). */
-void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> sizes);
+void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> sizes, bool winged = false);
 void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate);
-void greatHelm(Sculptor& S, int slot, int trimSlot);
+void greatHelm(Sculptor& S, int slot, int trimSlot, bool crested = false);
+void valkyrieCirclet(Sculptor& S, int slot, int trimSlot);
+void plagueMask(Sculptor& S, int slot, int trimSlot, int strapSlot);
+void aetherCoils(Sculptor& S, int slot, int trimSlot, float outer);
+void aetherPack(Sculptor& S, int slot, int trimSlot);
+void steamThruster(Sculptor& S, int slot, int trimSlot);
 void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int beltSlot, int trimSlot);
-/** Big brass gauge on the breastplate (`lf`, chest height `yc`, outer face `out`) and riveted bands over the plackart. */
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
 
-/** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
-enum class PauldronStyle { Spiked, Rounded, Crested };
+enum class PauldronStyle { Spiked, Rounded, Crested, Winged };
 void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames, PauldronStyle style = PauldronStyle::Spiked);
 void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float inflate, int lames);
 /** Over sleeves that end at forearm-local y `end`, with Outfit::sleeves' `bell`. */

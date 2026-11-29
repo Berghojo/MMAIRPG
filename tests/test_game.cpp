@@ -5847,3 +5847,35 @@ TEST("Stadt-Wahrzeichen: AetherCrown und StreetArch gueltig, sortiert und platzi
     CHECK(arches >= 2);
     CHECK(plan.reachable(plan.spawn.x, plan.spawn.y));
 }
+
+TEST("Ausruestung: neue Klassenruestungen baubar, gueltig und im Dreiecksbudget") {
+    const game::Appearance baseMale = game::archetypeAppearance(game::Archetype::Vanguard);
+    const game::Appearance baseFemale = game::archetypeAppearance(game::Archetype::Mender);
+    const int kits[4][6] = {
+        {game::IT_JUGGERNAUT_HELM, game::IT_WINGED_PAULDRONS, game::IT_DREADNOUGHT_PLATE, game::IT_DREADNOUGHT_GREAVES, game::IT_PISTON_SABATONS, game::IT_STEAM_THRUSTER},
+        {game::IT_PLAGUE_MASK, game::IT_AETHER_COILS, game::IT_OUTLAW_TRENCH, game::IT_PLATED_TROUSERS, game::IT_GUNNER_BOOTS, game::IT_AETHER_PACK},
+        {game::IT_VALKYRIE_CIRCLET, game::IT_VALKYRIE_PAULDRONS, game::IT_APOTHECARY_CORSET, game::IT_VALKYRIE_CUISSES, game::IT_CORSAIR_BOOTS, game::IT_AETHER_PACK},
+        {game::IT_ASSASSIN_HOOD, game::IT_BLADE_PAULDRONS, game::IT_SHADOW_HARNESS, game::IT_GARTER_GREAVES, game::IT_PLATED_THIGH_BOOTS, game::IT_STEAM_THRUSTER},
+    };
+    const bool fem[] = {false, false, true, true};
+    const game::BuildOptions opts;
+    for (int k = 0; k < 4; ++k) {
+        game::Appearance a = fem[k] ? baseFemale : baseMale;
+        for (int id : kits[k]) CHECK(game::equip(a, id));
+        const game::CharacterModel m = game::buildCharacter(a, opts);
+        size_t face0 = 0;
+        for (int s : {game::SKIN, game::EYES, game::LASH, game::HAIR, game::GLOW, game::LIPS})
+            face0 += m.lods[0].slots[size_t(s)].indices.size() / 3;
+        const size_t t0 = m.lods[0].triangles();
+        const size_t t1 = m.lods[1].triangles();
+        const size_t t2 = m.lods[2].triangles();
+        CHECK(t0 - face0 > 500 && t0 - face0 < size_t(opts.policy.triangles[0]) * 9 / 4);
+        CHECK(t1 < t0);
+        CHECK(t2 >= 500 && t2 <= 1000);
+        for (int s = 0; s < game::SLOT_COUNT; ++s) {
+            const MeshData& md = m.lods[0].slots[size_t(s)];
+            for (const MeshVertex& v : md.vertices) CHECK(std::isfinite(v.px) && std::isfinite(v.py) && std::isfinite(v.pz));
+            for (uint32_t idx : md.indices) CHECK(idx < md.vertices.size());
+        }
+    }
+}

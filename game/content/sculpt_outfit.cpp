@@ -147,13 +147,18 @@ bool wearsBrimmedHat(const ItemInfo& head) {
     }
 }
 
-bool wearsFaceMask(const ItemInfo& head) { return head.id && Headwear(head.piece) == Headwear::GunnerHat && (head.variant & HV_FACE_MASK); }
+bool wearsFaceMask(const ItemInfo& head) {
+    if (!head.id) return false;
+    const Headwear piece = Headwear(head.piece);
+    return (piece == Headwear::GunnerHat || piece == Headwear::Hood) && (head.variant & HV_FACE_MASK);
+}
 
 float hairRim(const ItemInfo& head) {
     if (!head.id) return HAIR_UNCOVERED;
     switch (Headwear(head.piece)) {
         case Headwear::DomeHelm:
-        case Headwear::Hood: return HAIR_HIDDEN;
+        case Headwear::Hood:
+        case Headwear::PlagueMask: return HAIR_HIDDEN;
         case Headwear::IronHelm: return IRON_HELM_RIM;
         default: return HAIR_UNCOVERED;
     }
@@ -223,6 +228,7 @@ constexpr float ROUNDED_PAULDRON = 0.92f;
 constexpr int ROUNDED_PAULDRON_LAMES = 3;
 constexpr int CRESTED_PAULDRON_LAMES = 4;
 PauldronStyle pauldronStyle(uint32_t variant) {
+    if (variant & SV_WINGED) return PauldronStyle::Winged;
     if (variant & SV_ROUNDED) return PauldronStyle::Rounded;
     if (variant & SV_CRESTED) return PauldronStyle::Crested;
     return PauldronStyle::Spiked;
@@ -2013,7 +2019,7 @@ void dressOutfit(Sculptor& S) {
     // ---- Schuhe: over the trouser legs (tucked in)
     const float shoe = hoseShin + LAYER_GAP;
     const int sm = shoes.material;
-    const uint16_t fv = shoes.variant;
+    const uint32_t fv = shoes.variant;
     BootDetail bd;
     switch (shoes.id ? Footwear(shoes.piece) : Footwear::None) {
         case Footwear::Boots:
@@ -2037,7 +2043,7 @@ void dressOutfit(Sculptor& S) {
         const bool covered[2] = {o.legCovered(0), o.legCovered(1)};
         bootDetail(S, covered, sm, LEATHER, TRIM, METAL, bd);
     }
-    if (thighBoots && (fv & FV_KNEE)) kneeCops(S, METAL, TRIM, std::max(0.006f, shoe) + LAYER_GAP, true);
+    if ((thighBoots || (fv & FV_SHIN)) && (fv & FV_KNEE)) kneeCops(S, METAL, TRIM, std::max(0.006f, shoe) + LAYER_GAP, thighBoots);
     tag(EQ_SHOES);
 
     // ---- Oberteil: over the waistband; the whole garment moves out by `lift` when the trousers are thicker
@@ -2132,8 +2138,10 @@ void dressOutfit(Sculptor& S) {
                     o.openCoat(tail, -0.74f, 0.0f, 0.30f, false);
                     S.add(tail, S.cut(r.pelvis, {0, 0.02f, 0}, {0, 1, 0}, 0.004f));
                 }
+                if (top.variant & TV_TABARD) o.tabard(CLOTH2, 0.0f);
                 break;
             }
+            if (top.variant & TV_TABARD) o.tabard(CLOTH2, 0.0f);
             if (o.heavy) heavyGorget(S, tm, TRIM);
             else o.gorget(tm, TRIM, 0.016f);
             break;
@@ -2157,10 +2165,16 @@ void dressOutfit(Sculptor& S) {
             outer = 0.014f;
             break;
         }
-        case Torso::FieldCoat: {  // Feldscher: long canvas coat, flared from the belt (split front and back), stand-up collar
-            // a woman's coat opens over a laced bodice from the belt up (concept art); the skirts open over the legs
+        case Torso::FieldCoat: {
             const bool bodice = S.ph.fem > 0.5f || midriff;
-            if (bodice) o.corset(LEATHER, CLOTH2, TRIM, midriff);
+            if (bodice) {
+                if (midriff && (top.variant & TV_PLUNGE)) {
+                    const float apex = o.bustApex();
+                    o.corset(LEATHER, CLOTH2, TRIM, true, apex + Outfit::CUP_ABOVE_APEX, apex);
+                } else {
+                    o.corset(LEATHER, CLOTH2, TRIM, midriff);
+                }
+            }
             const float hem = -0.8f;
             const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.2f, false, 0, 0.1f, COAT_SHELL);
             if (shortCoat) o.cutFrontHigh(c);
@@ -2308,50 +2322,57 @@ void dressOutfit(Sculptor& S) {
         case Shoulders::Pauldron: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 1); break;
         case Shoulders::Pauldrons: {
             const bool asym = shoulders.variant & SV_ASYMMETRIC;
+            const bool winged = shoulders.variant & SV_WINGED;
             if (o.heavy) {
                 const float size = (HEAVY_PAULDRON + outer * 2) * S.ph.shoulders;
-                heavyPauldrons(S, shoulders.material, TRIM, {asym ? size * FITTED_SHOULDER : size, asym ? 0.0f : size});
+                heavyPauldrons(S, shoulders.material, TRIM, {asym ? size * FITTED_SHOULDER : size, asym ? 0.0f : size}, winged);
                 if (asym) lightPauldron(S, 1, shoulders.material, TRIM, (1.12f + outer) * S.ph.shoulders, 3);
                 break;
             }
             const PauldronStyle style = pauldronStyle(shoulders.variant);
             const bool rounded = style == PauldronStyle::Rounded;
             const float size = ((rounded ? ROUNDED_PAULDRON : 1.08f) + outer) * S.ph.shoulders;
-            const int lames = rounded ? ROUNDED_PAULDRON_LAMES : style == PauldronStyle::Crested ? CRESTED_PAULDRON_LAMES : 3;
+            const int lames = rounded ? ROUNDED_PAULDRON_LAMES : (style == PauldronStyle::Crested || style == PauldronStyle::Winged) ? CRESTED_PAULDRON_LAMES : 3;
             lightPauldron(S, 0, shoulders.material, TRIM, size, asym ? 4 : lames, style);
             if (!asym) lightPauldron(S, 1, shoulders.material, TRIM, size, lames, style);
             break;
         }
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
+        case Shoulders::Coils: aetherCoils(S, shoulders.material, TRIM, outer); break;
         default: break;
     }
     tag(EQ_SHOULDERS);
 
-    // ---- Rucksack: outermost, placed on the back surface of everything so far
     switch (pack.id ? Back(pack.piece) : Back::None) {
         case Back::Boiler: o.boilerPack(pack.material, TRIM, a.weapon() == Weapon::Rifle); break;
         case Back::Satchel: o.satchel(pack.material, TRIM); break;
         case Back::Quiver: o.quiver(pack.material, TRIM); break;
+        case Back::AetherPack: aetherPack(S, pack.material, TRIM); break;
+        case Back::Thruster: steamThruster(S, pack.material, TRIM); break;
         default: break;
     }
     tag(EQ_BACKPACK);
 
-    // ---- Kopf (rigid on the head)
     const int km = head.material;
     switch (head.id ? Headwear(head.piece) : Headwear::None) {
         case Headwear::Goggles: o.goggles(GLOW, TRIM, km); break;
         case Headwear::TopHat: o.topHat(km, CLOTH2); break;
         case Headwear::Bowler: o.bowler(km, CLOTH2); break;
         case Headwear::FlatCap: o.flatCap(km); break;
-        case Headwear::Hood: o.hood(km); break;
+        case Headwear::Hood:
+            o.hood(km);
+            if (head.variant & HV_FACE_MASK) o.faceMask(CLOTH2);
+            break;
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
-        case Headwear::DomeHelm: greatHelm(S, km, TRIM); break;  // Bollwerk: the great helm of the concept art
+        case Headwear::DomeHelm: greatHelm(S, km, TRIM, (head.variant & HV_CRESTED) != 0); break;
         case Headwear::WideHat: o.wideHat(km); break;
         case Headwear::GunnerHat:
             o.gunnerHat(km);
             if (head.variant & HV_FACE_MASK) o.faceMask(CLOTH2);
             break;
+        case Headwear::Circlet: valkyrieCirclet(S, km, TRIM); break;
+        case Headwear::PlagueMask: plagueMask(S, km, TRIM, LEATHER); break;
         default: break;
     }
     tag(EQ_HEAD);

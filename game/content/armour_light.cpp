@@ -128,7 +128,7 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
-    const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : 0.0f;
+    const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : style == PauldronStyle::Winged ? CRESTED_LAME_POINT * 1.15f : 0.0f;
     hs::Soup plate, trim;
     for (int i = 0; i < lames; ++i) {
         Dome d{{sx * 0.02f, (0.03f - 0.046f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
@@ -146,7 +146,7 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
             f(float(k) / 7.0f, 1.0f, p, n);
             rim.push_back(p + n * 0.004f);
         }
-        trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH, EDGE_BAR_HEIGHT, 0.0015f), rim, false, {0, 1, 0}));  // brass bar along the edge
+        trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH, EDGE_BAR_HEIGHT, 0.0015f), rim, false, {0, 1, 0}));
         for (int k = 1; k < 7; k += (i == 0 ? 1 : 2)) {
             Vec3 p, n;
             f(float(k) / 7.0f, 0.78f, p, n);
@@ -167,6 +167,14 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
         plate.append(spike(p + n * 0.004f, normalize(n + Vec3{0, 0.7f, -0.45f}), SPIKE_RADIUS * size, SPIKE_LENGTH * size));
     }
     if (style == PauldronStyle::Crested) crest(d, size, plate, trim);
+    if (style == PauldronStyle::Winged) {
+        const std::vector<Vec2> wing{{-0.04f, 0.0f}, {0.055f, 0.01f}, {0.092f, 0.125f}, {0.015f, 0.09f}, {-0.028f, 0.135f}, {-0.055f, 0.055f}};
+        const Mat4 wm = Mat4::translate({sx * 0.05f, 0.115f * size, -0.02f}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, sx * 0.42f)) *
+                        Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * 0.25f)) * Mat4::scale({size, size, 1.0f});
+        plate.append(hs::extrude(wing, 0.0045f, 0.0015f), wm);
+        const std::vector<Vec2> wtrim{{-0.042f, 0.0f}, {0.058f, 0.01f}, {0.096f, 0.13f}, {0.072f, 0.115f}, {0.04f, 0.02f}, {-0.042f, 0.015f}};
+        trim.append(hs::extrude(wtrim, 0.006f, 0.0015f), wm);
+    }
     hs::Soup bp, bt;
     bp.append(plate, S.B[size_t(ua)]);
     bt.append(trim, S.B[size_t(ua)]);

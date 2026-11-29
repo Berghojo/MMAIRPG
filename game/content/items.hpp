@@ -45,6 +45,12 @@ enum ItemId : uint8_t {
     IT_ROUNDED_PAULDRONS,
     IT_GUNNER_HAT, IT_MASKED_GUNNER_HAT, IT_CRESTED_PAULDRONS, IT_GUNNER_JACKET, IT_GUNNER_BODICE,
     IT_PLATED_TROUSERS, IT_GARTER_GREAVES, IT_GUNNER_BOOTS, IT_QUIVER,
+    IT_ASSASSIN_HOOD, IT_VALKYRIE_CIRCLET, IT_PLAGUE_MASK, IT_JUGGERNAUT_HELM,
+    IT_BLADE_PAULDRONS, IT_WINGED_PAULDRONS, IT_VALKYRIE_PAULDRONS, IT_AETHER_COILS,
+    IT_OUTLAW_TRENCH, IT_DREADNOUGHT_PLATE, IT_APOTHECARY_CORSET, IT_SHADOW_HARNESS,
+    IT_VALKYRIE_CUISSES, IT_DREADNOUGHT_GREAVES,
+    IT_PISTON_SABATONS, IT_CORSAIR_BOOTS,
+    IT_AETHER_PACK, IT_STEAM_THRUSTER,
     ITEM_COUNT
 };
 
@@ -69,8 +75,8 @@ enum TopVariant : uint32_t {
  * shoulders and upper arms bare (gloves, bracers and gauntlets stay). */
 constexpr uint32_t TV_REVEALING = TV_BARE_MIDRIFF | TV_SLEEVELESS;
 /** Schultern variant: one big plate on the left (shield / off-hand side), a small one on the right. */
-enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1, SV_ROUNDED = 2, SV_CRESTED = 4 };
-enum HeadVariant : uint32_t { HV_FACE_MASK = 1 };
+enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1, SV_ROUNDED = 2, SV_CRESTED = 4, SV_WINGED = 8 };
+enum HeadVariant : uint32_t { HV_FACE_MASK = 1, HV_CRESTED = 2 };
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
  * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
  * pouches (armour_hips.cpp). */

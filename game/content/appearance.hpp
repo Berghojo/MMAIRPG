@@ -60,13 +60,13 @@ enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topkn
 enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, Count };
 
 // Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).
-enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Count };
+enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Circlet, PlagueMask, Count };
 enum class Torso : uint8_t { None, Shirt, Waistcoat, Greatcoat, Jacket, Apron, Plated, Robe, Rags, Corset, FieldCoat, LeatherArmour, Duster, Count };
 enum class Legwear : uint8_t { None, Trousers, Breeches, Skirt, Leggings, Greaves, Count };
 enum class Footwear : uint8_t { None, Boots, WorkBoots, HighBoots, Count };
-enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };  // part of an Oberteil item (TopVariant)
-enum class Shoulders : uint8_t { None, Pauldron, Pauldrons, Mantle, Count };
-enum class Back : uint8_t { None, Boiler, Satchel, Quiver, Count };
+enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };
+enum class Shoulders : uint8_t { None, Pauldron, Pauldrons, Mantle, Coils, Count };
+enum class Back : uint8_t { None, Boiler, Satchel, Quiver, AetherPack, Thruster, Count };
 enum class Weapon : uint8_t { None, Sabre, Cleaver, Hammer, LanternStaff, Rifle, Count };
 enum class Offhand : uint8_t { None, RiotShield, Cleaver, TowerShield, Count };
 
