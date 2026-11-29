@@ -681,7 +681,7 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Gunslinger:
             p.species = Species::Human;
             sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.78f), sl(SL_WEIGHT, 0.10f), sl(SL_HEIGHT, 0.55f), sl(SL_AGE, 0.35f);
-            sl(SL_WAIST, 0.08f), sl(SL_HIPS, 0.90f);
+            sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.70f);
             sl(SL_CHEST, 0.82f), sl(SL_LEGS, 0.85f), sl(SL_HEAD, 0.37f), sl(SL_ARMS, 0.43f), sl(SL_SHOULDERS, 0.35f);
             applyFace(p, SCHUETZIN_FACE);
             col(C_LIPS, NATURAL_ROSE_LIPS);
@@ -695,13 +695,13 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.52f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.34f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Shieldmaiden:
             p.species = Species::Human;
             sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.52f), sl(SL_ARMS, 0.46f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f), sl(SL_AGE, 0.4f);
-            sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.8f), sl(SL_WAIST, 0.10f), sl(SL_HIPS, 0.86f), sl(SL_CHEST, 0.82f);
+            sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.8f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Topknot));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
@@ -712,7 +712,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.64f), sl(SL_LASHES, 0.78f), sl(SL_LIP_UPPER, 0.55f);
             sl(SL_FACE_WIDTH, 0.45f), sl(SL_JAW, 0.32f), sl(SL_CHEEKS, 0.28f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
-            sl(SL_WAIST, 0.08f), sl(SL_HIPS, 0.86f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f);
+            sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Bun));
             wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
@@ -732,7 +732,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
             sl(SL_FACE_WIDTH, 0.44f), sl(SL_JAW, 0.30f), sl(SL_CHEEKS, 0.26f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
-            sl(SL_LASHES, 0.74f), sl(SL_WAIST, 0.08f), sl(SL_HIPS, 0.88f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.35f);
+            sl(SL_LASHES, 0.74f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.35f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Topknot));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});

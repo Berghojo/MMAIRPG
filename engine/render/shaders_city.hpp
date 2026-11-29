@@ -116,6 +116,7 @@ void main() {
   s.rough = a.a;
   s.metal = 0.0;
   s.ao = aux.x * v_ao;
+  s.ao = pow(clamp(s.ao, 0.0, 1.0), 1.22);
   s.translucency = 0.0;
   s.emissive = vec3(0.0);
   bool procwin = (v_flags & 64) != 0;
@@ -126,9 +127,9 @@ void main() {
   float macro = th_noised(v_world.xz * 0.045 + vec2(v_world.y * 0.03, 0.0)).x;
   s.albedo *= 0.88 + 0.22 * macro;
   if (u_districtTheme == 0) {
-    if (layer == 0) s.albedo = mix(s.albedo, vec3(0.74, 0.69, 0.59), 0.58);
-    if (layer == 7) s.albedo *= vec3(1.12, 1.10, 1.05);
-    if (layer == 3) s.albedo *= vec3(1.22, 1.12, 0.85);
+    if (layer == 0) s.albedo = mix(s.albedo, vec3(0.76, 0.68, 0.54), 0.42);
+    if (layer == 7) s.albedo *= vec3(1.10, 1.05, 0.96);
+    if (layer == 3) s.albedo *= vec3(1.28, 1.12, 0.78);
   } else if (u_districtTheme == 1) {
     if (layer == 0) s.albedo *= vec3(0.76, 0.62, 0.56);
     if (layer == 2) s.albedo *= vec3(0.84, 0.82, 0.80);
@@ -174,6 +175,9 @@ void main() {
       vec2 w = fwidth(q) * 1.5;
       float frame = 1.0 - (smoothstep(0.0, w.x + 0.02, q.x - r.x) * smoothstep(0.0, w.x + 0.02, r.z - q.x) *
                            smoothstep(0.0, w.y + 0.015, q.y - r.y) * smoothstep(0.0, w.y + 0.015, r.w - q.y));
+      vec2 wp01 = (q - r.xy) / max(r.zw - r.xy, vec2(1e-3));
+      float mullion = 1.0 - step(0.055, abs(wp01.x - 0.5)) * step(0.06, abs(wp01.y - 0.62));
+      frame = max(frame, mullion);
       s.albedo = mix(vec3(0.03, 0.035, 0.035), vec3(0.04, 0.035, 0.03), frame);
       s.rough = mix(0.15, 0.8, frame);
       s.ao = 1.0;
@@ -181,30 +185,31 @@ void main() {
       glass = frame < 0.5;
     }
   }
-  vec3 themeInterior = INTERIOR;
+  vec3 themeInterior = vec3(2.10, 1.10, 0.38);
   vec3 themeGas = GAS * 0.72;
   if (u_districtTheme == 1) {
-    themeInterior = vec3(1.05, 0.42, 0.12);
-    themeGas = vec3(2.8, 1.25, 0.38);
+    themeInterior = vec3(2.45, 0.88, 0.22);
+    themeGas = vec3(3.2, 1.38, 0.42);
   } else if (u_districtTheme == 3) {
-    themeInterior = vec3(0.72, 0.28, 0.10);
-    themeGas = vec3(1.90, 0.78, 0.28);
+    themeInterior = vec3(1.85, 0.76, 0.24);
+    themeGas = vec3(2.4, 1.02, 0.34);
   } else if (u_districtTheme == 4) {
-    themeInterior = vec3(0.20, 0.58, 0.96);
-    themeGas = vec3(0.62, 1.65, 2.75);
+    themeInterior = vec3(0.42, 1.35, 2.38);
+    themeGas = vec3(0.75, 1.90, 3.10);
   }
   if (glass) {
     s.metal = 0.0;
     Np = normalize(mix(N, Np, 0.3));
     if (lit) {
       float var = 0.55 + 0.45 * h11(v_params.y * 7.0 + floor(v_world.y / 3.5));
-      float glow = max(dusk, u_districtTheme == 4 ? 0.48 : 0.28);
-      s.emissive += themeInterior * var * glow * (0.72 + 0.20 * aux.x);
+      float glow = max(dusk, u_districtTheme == 4 ? 0.82 : 0.68);
+      float paneGrad = 0.62 + 0.58 * (1.0 - fract(v_world.y / 3.5));
+      s.emissive += themeInterior * var * glow * paneGrad * (0.76 + 0.24 * aux.x);
     }
   }
   if ((v_flags & 32) != 0) {
     float flick = 0.9 + 0.1 * sin(u_time * 11.0 + v_params.y * 60.0) * sin(u_time * 4.3 + v_params.y * 13.0);
-    s.emissive += themeGas * flick * (0.28 + 0.72 * dusk);
+    s.emissive += themeGas * flick * (0.55 + 0.45 * dusk) * 1.35;
     s.albedo = u_districtTheme == 4 ? vec3(0.28, 0.54, 0.82) : vec3(0.5, 0.42, 0.3);
   }
 
@@ -242,8 +247,9 @@ void main() {
   s.N = styleNormal(Np);
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
-  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);
+  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal) * 1.45;
   direct += styleRim(s.N, v_world) * s.ao * 0.45;
+  if (style.tonemapper > 0) ambient *= vec3(0.84, 0.90, 1.08);
   if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);
   if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
   o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);

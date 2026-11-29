@@ -50,6 +50,7 @@ struct DynamicInstance {
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
     int detailLayer = -1;
+    bool hideUnderwear = false;
     float muscleRelief = 0;
     float brows = 0;        // eyebrow opacity (detail alpha)
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear

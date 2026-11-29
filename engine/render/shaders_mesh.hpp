@@ -661,7 +661,7 @@ void main() {
         float lod = textureQueryLod(u_skinNormal, v_uv).x;
         tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.0 - 0.5 * smoothstep(3.0, 7.0, lod));
       }
-      float muscle = floor(v_surface.w * 0.5) / 255.0;
+      float muscle = mod(floor(v_surface.w * 0.5), 256.0) / 255.0;
       if (muscle > 0.0) {
         vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle);
         vec3 smoothNormal = N;
@@ -687,7 +687,7 @@ void main() {
         s.albedo = mix(s.albedo, v_lips.rgb * (0.6 + 0.8 * d.rgb), lip);
         s.rough = mix(s.rough, 0.3, lip);
       }
-      underwear = paintUnderwear(s, N, skinNb);
+      if (v_surface.w < 512.0) underwear = paintUnderwear(s, N, skinNb);
     } else {
       s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
     }

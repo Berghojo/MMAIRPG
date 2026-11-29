@@ -241,8 +241,8 @@ void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int be
     trim.append(hs::extrude(hs::roundRect(0.11f, 0.09f, 0.012f), {hs::roundRect(0.07f, 0.05f, 0.006f)}, {0.006f}, 0.002f), frame(0.0f, 0.012f));
     trim.append(hs::box({0, 0, 0.0f}, {0.008f, 0.03f, 0.008f}, 0.002f), frame(0.0f, 0.014f));
     for (float a : {0.95f, -0.95f, 1.6f, -1.6f}) {
-        belt.append(hs::box({0, -0.055f, 0.03f}, {0.05f, 0.06f, 0.03f}, 0.008f), frame(a, 0.0f));
-        trim.append(hs::rivet({0, -0.02f, 0.061f}, {0, 0, 1}, 0.008f), frame(a, 0.0f));
+        belt.append(hs::box({0, -0.048f, 0.018f}, {0.034f, 0.044f, 0.018f}, 0.006f), frame(a, 0.0f));
+        trim.append(hs::rivet({0, -0.02f, 0.037f}, {0, 0, 1}, 0.006f), frame(a, 0.0f));
     }
     emit(S, bone, beltSlot, std::move(belt));
     emit(S, bone, trimSlot, std::move(trim));

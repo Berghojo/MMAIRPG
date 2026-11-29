@@ -513,7 +513,8 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
         const bool relief = d->surfaceLayer >= 0 && d->surfaceLayer < charMaterials_.layers;
         const bool bodyRelief = detail && d->detailLayer < skinNormalLayers_;
         const bool muscle = detail && d->detailLayer < skinMuscleLayers_;
-        const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f);
+        const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f) +
+                                (d->hideUnderwear ? 512.0f : 0.0f);
         list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
                              {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),

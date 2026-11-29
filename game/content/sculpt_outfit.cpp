@@ -597,9 +597,9 @@ struct Outfit {
         // piping along the top edge
         const int p = S.layer(buskSlot, 0.0045f);
         {
-            Layer src = S.layers[I(l)];  // piping: the bodice itself, a little further out
+            Layer src = S.layers[I(l)];
             for (Shape& sh : src.shapes)
-                if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.002f, S.add(p, sh);
+                if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.0045f, S.add(p, sh);
         }
         S.add(p, S.cut(r.chest, {0, topEdge, 0}, {0, 1, -0.3f}, 0.002f));
         S.add(p, S.cut(r.chest, {0, topEdge - 0.012f, 0}, {0, -1, 0.3f}, 0.002f));
@@ -672,7 +672,7 @@ struct Outfit {
     void bottomPiping(int l, int p) {
         const int band = S.layer(S.layers[I(p)].slot, 0.0045f);
         for (Shape sh : S.layers[I(l)].shapes)
-            if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.002f, S.add(band, sh);
+            if (sh.op == Shape::Add && (sh.kind == Shape::LoftK || sh.kind == Shape::Field)) sh.r.x += 0.0045f, S.add(band, sh);
         S.add(band, S.cut(r.chest, {0, UNDERBUST - 0.002f, 0}, {0, -1, 0}, 0.002f));
         S.add(band, S.cut(r.chest, {0, UNDERBUST + 0.01f, 0}, {0, 1, 0}, 0.002f));
     }
@@ -997,19 +997,20 @@ struct Outfit {
             plateBelt(S, pl, pBot + 0.04f, pOut + 2 * PLATE_T + 0.004f, sp, LEATHER, trimSlot);
             heavyChest(S, lf, Y(ch), gap + 2 * PLATE_T, pl, pBot, pOut + 2 * PLATE_T, ch, sp, slot, trimSlot);
         }
-        // brass gauge on the left breast, pipe up over the left shoulder to the back
-        const float gt = Y(ch) + 0.07f, ga = 0.62f;
-        const Vec3 n = lf.dir(ga), g = lf.point(gt, ga, gap + 2 * PLATE_T);
-        const int br = S.layer(trimSlot, 0.003f);
-        S.add(br, wCyl(ch, g - n * 0.006f, g + n * 0.016f, 0.028f, 0.003f));
-        S.add(br, wCyl(ch, g + n * 0.012f, g + n * 0.02f, 0.031f, 0.002f));  // bezel
-        const Vec3 p0 = g + Vec3{0.012f, 0.024f, 0}, p1 = lf.point(top - 0.035f, 0.8f, gap + 2 * PLATE_T + 0.008f);
-        const Vec3 p2 = S.P(ch, {0.11f, top - Y(ch) + 0.012f, -0.04f});
-        S.add(br, wRod(ch, p0, p1, 0.0065f));
-        S.add(br, wRod(ch, p1, p2, 0.0065f));
-        S.add(br, wCyl(ch, p1 - Vec3{0, 0, 0.003f}, p1 + Vec3{0, 0, 0.012f}, 0.013f, 0.002f));  // valve wheel
-        const int face = S.layer(GLOW, 0.0025f);
-        S.add(face, wCyl(ch, g + n * 0.015f, g + n * 0.019f, 0.023f, 0.001f));
+        if (!heavy) {
+            const float gt = Y(ch) + 0.07f, ga = 0.62f;
+            const Vec3 n = lf.dir(ga), g = lf.point(gt, ga, gap + 2 * PLATE_T);
+            const int br = S.layer(trimSlot, 0.003f);
+            S.add(br, wCyl(ch, g - n * 0.006f, g + n * 0.016f, 0.028f, 0.003f));
+            S.add(br, wCyl(ch, g + n * 0.012f, g + n * 0.02f, 0.031f, 0.002f));
+            const Vec3 p0 = g + Vec3{0.012f, 0.024f, 0}, p1 = lf.point(top - 0.035f, 0.8f, gap + 2 * PLATE_T + 0.008f);
+            const Vec3 p2 = S.P(ch, {0.11f, top - Y(ch) + 0.012f, -0.04f});
+            S.add(br, wRod(ch, p0, p1, 0.0065f));
+            S.add(br, wRod(ch, p1, p2, 0.0065f));
+            S.add(br, wCyl(ch, p1 - Vec3{0, 0, 0.003f}, p1 + Vec3{0, 0, 0.012f}, 0.013f, 0.002f));
+            const int face = S.layer(GLOW, 0.0025f);
+            S.add(face, wCyl(ch, g + n * 0.015f, g + n * 0.019f, 0.023f, 0.001f));
+        }
         return pOut + 2 * PLATE_T + over + 0.003f;
     }
     /** A small brass-ringed steam core between the cups of a plate bustier (`lf` its form, `out` its outer face). */
@@ -1175,7 +1176,7 @@ struct Outfit {
         backStraps(zb);
     }
 
-    void quiver(int slot, int trimSlot) {
+    void quiver(int slot, int trimSlot, bool midriff = false) {
         const int ch = r.chest;
         const float chestY = S.B[I(ch)].transformPoint({0, 0, 0}).y;
         const float zTop = S.outerZ({QUIVER_TOP.x, chestY + QUIVER_TOP.y, Z(ch)}, -1) - Z(ch);
@@ -1207,11 +1208,17 @@ struct Outfit {
                 S.add(fletching, S.cone(ch, tip - vane * 0.075f - side * 0.006f, ch, tip - vane * 0.01f - side * 0.006f, 0.003f, 0.007f, 0.0f)).rigid(ch);
             }
         }
-        quiverStrap(along(0.9f), along(0.15f));
+        quiverStrap(along(0.9f), along(0.15f), midriff);
     }
-    void quiverStrap(Vec3 high, Vec3 low) {
+    void quiverStrap(Vec3 high, Vec3 low, bool midriff = false) {
         const int straps = S.layer(LEATHER, 0.006f);
         const Vec3 shoulder{QUIVER_STRAP_SHOULDER_X, 0.21f, -0.02f};
+        if (midriff) {
+            const Vec3 path[] = {low, high, shoulder};
+            for (size_t i = 1; i < std::size(path); ++i)
+                S.add(straps, S.cone(r.chest, path[i - 1], r.chest, path[i], 0.012f, 0.012f, 0.004f)).rigid(r.chest).nearOnly();
+            return;
+        }
         const Vec3 chestFront{-0.02f, 0.0f, S.outerZ(S.P(r.chest, {-0.02f, 0.0f, 0}), 1) - Z(r.chest) + 0.004f};
         const Vec3 hip{-0.14f, -0.25f, S.outerZ(S.P(r.chest, {-0.14f, -0.25f, 0}), 1) - Z(r.chest) + 0.004f};
         const Vec3 path[] = {low, high, shoulder, chestFront, hip};
@@ -1624,10 +1631,10 @@ struct Outfit {
         const int rim = S.layer(rimSlot, 0.0028f);
         const int lens = S.layer(lensSlot, 0.0025f);
         for (float sx : {1.0f, -1.0f}) {
-            const Vec3 a{sx * 0.033f, 0.155f, 0.066f}, b{sx * 0.035f, 0.163f, 0.094f};
-            S.add(rim, S.cyl(hd, a, b, 0.0185f, 0.002f));
-            S.add(rim, S.cyl(hd, b - Vec3{0, 0.001f, 0.004f}, b + Vec3{0, 0.0005f, 0.002f}, 0.021f, 0.0012f));
-            S.add(lens, S.ell(hd, b + Vec3{0, 0.0005f, 0.002f}, {0.0155f, 0.0155f, 0.0035f}, 0, {-0.28f, 0, 0})).rigid(hd);
+            const Vec3 a{sx * 0.036f, 0.155f, 0.066f}, b{sx * 0.038f, 0.163f, 0.095f};
+            S.add(rim, S.cyl(hd, a, b, 0.0215f, 0.002f));
+            S.add(rim, S.cyl(hd, b - Vec3{0, 0.001f, 0.004f}, b + Vec3{0, 0.0005f, 0.002f}, 0.0245f, 0.0012f));
+            S.add(lens, S.ell(hd, b + Vec3{0, 0.0005f, 0.002f}, {0.0185f, 0.0185f, 0.004f}, 0, {-0.28f, 0, 0})).rigid(hd);
         }
         S.add(rim, S.cone(hd, {-0.02f, 0.162f, 0.09f}, hd, {0.02f, 0.162f, 0.09f}, 0.004f, 0.004f)).rigid(hd);
     }
@@ -1832,16 +1839,16 @@ struct Outfit {
         if (!armCovered(0)) return;
         const int l = S.layer(slot, 0.006f);
         S.wrap(l, bit(R_UPPERARM), over + off + 0.006f, 0);
-        S.add(l, S.cut(ua, {0, -0.07f, 0}, {0, 1, 0}, 0.002f));
-        S.add(l, S.cut(ua, {0, -0.13f, 0}, {0, -1, 0}, 0.002f));
+        S.add(l, S.cut(ua, {0, -0.14f, 0}, {0, 1, 0}, 0.002f));
+        S.add(l, S.cut(ua, {0, -0.20f, 0}, {0, -1, 0}, 0.002f));
         Layer& L = S.layers[I(l)];
         L.finish();
-        float d = 0.15f;  // band surface on the outside of the arm
+        float d = 0.15f;
         for (; d > 0; d -= 0.002f)
-            if (L.eval(S.P(ua, {d, -0.1f, 0}), 0) < 0) break;
+            if (L.eval(S.P(ua, {d, -0.17f, 0}), 0) < 0) break;
         const int c = S.layer(crossSlot, 0.003f);
-        S.add(c, S.box(ua, {d, -0.1f, 0}, {0.003f, 0.018f, 0.006f}, 0.001f)).rigid(ua);
-        S.add(c, S.box(ua, {d, -0.1f, 0}, {0.003f, 0.006f, 0.018f}, 0.001f)).rigid(ua);
+        S.add(c, S.box(ua, {d, -0.17f, 0}, {0.003f, 0.018f, 0.006f}, 0.001f)).rigid(ua);
+        S.add(c, S.box(ua, {d, -0.17f, 0}, {0.003f, 0.006f, 0.018f}, 0.001f)).rigid(ua);
     }
     /** Cloth sash over the belt line of garment `on`, knotted at the left hip with two trailing ends. */
     void sash(int slot, int on) {
@@ -2226,6 +2233,7 @@ void dressOutfit(Sculptor& S) {
             }
             if (top.variant & TV_SASH) o.sash(CLOTH2, c);
             else o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
+            if (waistTailOnly) o.belt(LEATHER, 0.02f, 0.024f, 0.022f, TRIM);
             outer = 0.029f;
             break;
         }
@@ -2326,7 +2334,7 @@ void dressOutfit(Sculptor& S) {
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
-    if ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (top.variant & TV_CROSS_HARNESS)) drapedCoattails(S, torso == Torso::FieldCoat ? tm : CLOTH2, TRIM);
+    if (top.variant & TV_CROSS_HARNESS) drapedCoattails(S, CLOTH2, TRIM);
     if ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
     if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
         beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat);
@@ -2391,7 +2399,7 @@ void dressOutfit(Sculptor& S) {
     switch (pack.id ? Back(pack.piece) : Back::None) {
         case Back::Boiler: o.boilerPack(pack.material, TRIM, a.weapon() == Weapon::Rifle); break;
         case Back::Satchel: o.satchel(pack.material, TRIM); break;
-        case Back::Quiver: o.quiver(pack.material, TRIM); break;
+        case Back::Quiver: o.quiver(pack.material, TRIM, midriff); break;
         case Back::AetherPack: aetherPack(S, pack.material, TRIM); break;
         case Back::Thruster: steamThruster(S, pack.material, TRIM); break;
         default: break;

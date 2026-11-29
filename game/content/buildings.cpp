@@ -93,15 +93,36 @@ void joinery(M& m, const Opening& o, float y0, float y1, float depth, int mullio
 
 void sill(M& m, const Opening& o, float y) {
     m.mat(C_STONE, 0, {0.9f, 0.86f, 0.78f});
-    m.box({o.x0 - 0.12f, y - 0.12f, -0.02f}, {o.x1 + 0.12f, y, 0.1f});
+    m.box({o.x0 - 0.12f, y - 0.12f, -0.02f}, {o.x1 + 0.12f, y, 0.15f});
+    m.box({o.x0 - 0.08f, y - 0.26f, 0.0f}, {o.x0 + 0.08f, y - 0.12f, 0.11f});
+    m.box({o.x1 - 0.08f, y - 0.26f, 0.0f}, {o.x1 + 0.08f, y - 0.12f, 0.11f});
 }
 void lintel(M& m, const Opening& o, float y, bool keystone) {
     m.mat(C_STONE, 0, {0.9f, 0.86f, 0.78f});
     if (keystone) {
         const float c = (o.x0 + o.x1) / 2;
-        m.box({c - 0.16f, y - 0.25f, -0.01f}, {c + 0.16f, y + 0.12f, 0.06f});
+        m.box({c - 0.16f, y - 0.25f, -0.01f}, {c + 0.16f, y + 0.12f, 0.10f});
+        m.mat(C_BRASS);
+        m.box({c - 0.18f, y + 0.12f, 0.0f}, {c + 0.18f, y + 0.18f, 0.12f});
     } else {
-        m.box({o.x0 - 0.14f, y, -0.01f}, {o.x1 + 0.14f, y + 0.3f, 0.05f});
+        m.box({o.x0 - 0.14f, y, -0.01f}, {o.x1 + 0.14f, y + 0.3f, 0.10f});
+        m.mat(C_BRASS);
+        m.box({o.x0 - 0.16f, y + 0.3f, 0.0f}, {o.x1 + 0.16f, y + 0.36f, 0.12f});
+    }
+}
+void bayTrim(M& m, float H, bool ground = false) {
+    m.mat(C_STONE, 0, {0.92f, 0.88f, 0.80f});
+    m.box({0.0f, 0.0f, 0.0f}, {0.14f, H - 0.16f, 0.10f});
+    m.box({BAY_W - 0.14f, 0.0f, 0.0f}, {BAY_W, H - 0.16f, 0.10f});
+    m.box({0.0f, 0.0f, 0.0f}, {0.18f, 0.26f, 0.14f});
+    m.box({BAY_W - 0.18f, 0.0f, 0.0f}, {BAY_W, 0.26f, 0.14f});
+    m.box({0.0f, H - 0.34f, 0.0f}, {0.18f, H - 0.16f, 0.15f});
+    m.box({BAY_W - 0.18f, H - 0.34f, 0.0f}, {BAY_W, H - 0.16f, 0.15f});
+    m.box({0.0f, H - 0.16f, 0.0f}, {BAY_W, H, 0.11f});
+    if (!ground) {
+        m.mat(C_BRASS);
+        m.box({0.28f, H - 0.24f, 0.0f}, {0.40f, H - 0.16f, 0.13f});
+        m.box({BAY_W - 0.40f, H - 0.24f, 0.0f}, {BAY_W - 0.28f, H - 0.16f, 0.13f});
     }
 }
 
@@ -142,6 +163,7 @@ KitPiece windowBay(int kind) {
         sill(m, o, y0);
         lintel(m, o, y1 + arch, kind == 1);
     }
+    bayTrim(m, H, false);
     return bayPiece(std::move(m.d), procQuad(C_BRICK, BAY_W, H, ops.front().x0, y0, ops.back().x1, y1 + arch));
 }
 
@@ -165,6 +187,7 @@ KitPiece balconyBay() {
     for (float x = 0.55f; x < 2.88f; x += 0.13f) m.box({x, 0.02f, 0.96f}, {x + 0.022f, rh - 0.05f, 0.99f}, 4 | 8);
     for (float z = 0.1f; z < 0.95f; z += 0.13f)
         for (float x : {0.51f, 2.86f}) m.box({x, 0.02f, z}, {x + 0.03f, rh - 0.05f, z + 0.022f}, 4 | 8);
+    bayTrim(m, H, false);
     KitPiece k = bayPiece(std::move(m.d), {});
     // LOD1/2 keep the slab (it reads from far away)
     M far;
@@ -203,6 +226,7 @@ KitPiece groundWindowBay() {
         m.tube({x, y0, 0.05f}, {x, y1, 0.05f}, 0.018f, 0.018f, 4, false);
     }
     m.box({o.x0, y0 + 0.45f, 0.02f}, {o.x1, y0 + 0.5f, 0.08f});
+    bayTrim(m, H, true);
     return bayPiece(std::move(m.d), procQuad(C_BRICK, BAY_W, H, o.x0, y0, o.x1, y1));
 }
 
@@ -223,8 +247,22 @@ KitPiece shopBay() {
     m.mat(C_BRASS);
     m.box({0.18f, 3.0f, 0.0f}, {3.22f, 3.06f, 0.2f});
     m.box({0.18f, 3.84f, 0.0f}, {3.22f, 3.9f, 0.2f});
-    // brass lettering hint: raised plates on the fascia
     for (int i = 0; i < 6; ++i) m.box({0.55f + float(i) * 0.4f, 3.3f, 0.16f}, {0.8f + float(i) * 0.4f, 3.62f, 0.19f}, 16);
+    m.mat(C_PLANKS, CF_TINT, {0.92f, 0.88f, 0.84f});
+    m.quadAuto({0.20f, 3.02f, 0.04f}, {BAY_W - 0.20f, 3.02f, 0.04f}, {BAY_W - 0.20f, 2.62f, 0.72f}, {0.20f, 2.62f, 0.72f}, {0, 1, 1});
+    m.quadAuto({BAY_W - 0.20f, 2.98f, 0.04f}, {0.20f, 2.98f, 0.04f}, {0.20f, 2.58f, 0.72f}, {BAY_W - 0.20f, 2.58f, 0.72f}, {0, -1, -1});
+    m.box({0.20f, 2.48f, 0.70f}, {BAY_W - 0.20f, 2.64f, 0.74f});
+    m.mat(C_BRASS);
+    m.box({0.20f, 2.46f, 0.72f}, {BAY_W - 0.20f, 2.50f, 0.76f});
+    m.mat(C_IRON);
+    for (float x : {0.28f, BAY_W - 0.28f}) m.tube({x, 2.45f, 0.04f}, {x, 2.64f, 0.70f}, 0.025f, 0.025f, 6, true);
+    m.mat(C_BRASS);
+    m.tube({BAY_W - 0.10f, 2.86f, 0.06f}, {BAY_W - 0.10f, 2.90f, 0.30f}, 0.022f, 0.018f, 6, true);
+    m.tube({BAY_W - 0.10f, 2.62f, 0.28f}, {BAY_W - 0.10f, 2.67f, 0.28f}, 0.055f, 0.075f, 6, true);
+    m.tube({BAY_W - 0.10f, 2.92f, 0.28f}, {BAY_W - 0.10f, 3.06f, 0.28f}, 0.11f, 0.02f, 6, true);
+    m.mat(C_GLASS, CF_LAMP | CF_GLASS);
+    m.tube({BAY_W - 0.10f, 2.67f, 0.28f}, {BAY_W - 0.10f, 2.92f, 0.28f}, 0.068f, 0.088f, 6, false);
+    bayTrim(m, H, true);
     M far;
     far.d = procQuad(C_BRICK, BAY_W, H, o.x0, y0, o.x1, y1);
     far.mat(C_PLANKS, CF_TINT);
@@ -252,6 +290,7 @@ KitPiece doorBay() {
     lintel(m, o, y1 + arch, true);
     m.mat(C_STONE, 0, {0.8f, 0.78f, 0.74f});
     m.box({0.85f, 0.0f, -0.05f}, {2.55f, 0.17f, 0.45f});
+    bayTrim(m, H, true);
     M far;
     far.d = procQuad(C_BRICK, BAY_W, H, o.x0, 0.0f, o.x1, y1 + arch);
     far.mat(C_STONE, 0, {0.8f, 0.78f, 0.74f});
@@ -1100,6 +1139,10 @@ void placeBuilding(Out& out, const CityPlan& plan, int index) {
                 out.add(p, at(float(j) * f.bayWidth, y0, 0), {f.bayWidth / nominalW, h / nominalH, 1}, bseed, lit);
                 if (bay == Bay::Shop && (hash3(b.seed, f.side, j, 5) % 3u) == 0)
                     out.add(Piece::HangingSign, at(float(j) * f.bayWidth + 0.1f, 3.6f, 0.0f), {1, 1, 1}, bseed);
+                if (!factory && s == 0 && f.street && b.storeys >= 3 && f.bays >= 3 && j > 0 && j < f.bays &&
+                    (hash3(b.seed, f.side, j, 19) % 3u) == 0)
+                    out.add(Piece::Banner, at(float(j) * f.bayWidth, 0.0f, 0.35f), {0.85f, 1.0f, 0.85f},
+                            rnd01(hash3(b.seed, f.side, j, 23)));
             }
         }
         const bool open = f.covered <= 0.01f;

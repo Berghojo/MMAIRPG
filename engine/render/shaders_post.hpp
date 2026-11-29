@@ -73,7 +73,10 @@ vec4 clouds(vec3 dir) {
   for (int i = 0; i < 3; i++) { n2 += a * th_noised(q).x; q = q * 2.03 + 7.1; a *= 0.5; }
   float shade = exp(-max(n2 * 0.5 + 0.5 - (0.35 - cov), 0.0) * 3.0);
   vec3 sky = skyRadiance(vec3(0.0, 1.0, 0.0), 3.0) * u_misc.x;
-  vec3 col = sky * 0.9 + u_sunColor.rgb * (0.06 + 0.22 * shade) * max(u_sunDir.y + 0.15, 0.0);
+  float sunForward = pow(max(dot(dir, u_sunDir.xyz), 0.0), 4.0);
+  vec3 cloudShadow = sky * mix(vec3(0.9), vec3(0.66, 0.72, 0.94), step(0.5, float(style.tonemapper)));
+  vec3 cloudSun = u_sunColor.rgb * (0.08 + 0.30 * shade + sunForward * (0.45 + 1.15 * shade)) * max(u_sunDir.y + 0.20, 0.0);
+  vec3 col = cloudShadow + cloudSun;
   float horizon = smoothstep(0.01, 0.15, dir.y);
   return vec4(col, dens * horizon);
 }

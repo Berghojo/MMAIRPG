@@ -581,6 +581,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[FLESH] = m[SKIN];
         // the MakeHuman body samples the photo detail; brows in the hair colour, darker
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
+        m[SKIN].hideUnderwear = a.equipment[EQ_TOP] != 0 && a.equipment[EQ_TROUSERS] != 0;
         m[SKIN].muscleRelief = muscleDefinition(a);
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
         const Vec3 visibleOnFairHair = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;
@@ -623,7 +624,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     relief(CLOTH, CM_BROCADE, 0.09f, 0.85f);
     relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);
     relief(LEATHER, CM_QUILTED, 0.075f, 0.95f);
-    relief(METAL, (metalK <= 2 || metalK >= 5) ? CM_FILIGREE : CM_HAMMERED, (metalK <= 2 || metalK >= 5) ? 0.14f : 0.1f, 1.15f);
+    relief(METAL, (metalK <= 2 || metalK >= 5) ? CM_FILIGREE : CM_HAMMERED, (metalK <= 2 || metalK >= 5) ? 0.18f : 0.12f, 0.82f);
     relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_FILIGREE, 0.11f, 1.0f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})

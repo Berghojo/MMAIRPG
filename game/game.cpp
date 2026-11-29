@@ -1440,6 +1440,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.material = s.type;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
+        d.hideUnderwear = s.hideUnderwear;
         d.muscleRelief = s.muscleRelief;
         d.brows = s.brows;
         d.browColour = s.browColour;

@@ -164,6 +164,7 @@ struct SlotMaterial {
     int type = 0;
     /** MakeHuman skin: layer of the skin detail texture (0 female, 1 male), eyebrows painted into it. */
     int detailLayer = -1;
+    bool hideUnderwear = false;
     float muscleRelief = 0;
     float brows = 0;
     mm::Vec3 browColour;

@@ -121,6 +121,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             d.material = s.type;
             d.seed = float(npcs[i].seed % 17);
             d.detailLayer = s.detailLayer;
+            d.hideUnderwear = s.hideUnderwear;
             d.muscleRelief = s.muscleRelief;
             d.brows = s.brows;
             d.browColour = s.browColour;
