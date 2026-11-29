@@ -14,7 +14,8 @@ option(MM_BUILD_TESTS "Build unit tests" ON)
 option(MM_NATIVE "Optimise for the build machine's CPU (-march=native)" OFF)
 
 if(MSVC)
-  set(MM_WARNINGS /W4 /permissive-)
+  set(MM_WARNINGS /W4 /permissive- /utf-8)
+  add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN)
 else()
   set(MM_WARNINGS -Wall -Wextra -Wpedantic -Wshadow -Wno-missing-field-initializers)
   if(MM_NATIVE)
@@ -26,7 +27,7 @@ find_package(Threads REQUIRED)
 # stb_truetype (third party, font files -> glyph outlines): implementation in one file, warnings off for it only
 add_library(mm_stb STATIC third_party/stb/stb_truetype_impl.cpp)
 target_include_directories(mm_stb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_options(mm_stb PRIVATE -w)
+target_compile_options(mm_stb PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
 
 # ---------------------------------------------------------------------------
 # Engine core: no GPU (servers, tools, tests)
@@ -185,8 +186,12 @@ if(MM_BUILD_CLIENT)
   # miniaudio (third party): its implementation in one file with warnings off for that file only
   add_library(mm_miniaudio STATIC third_party/miniaudio/miniaudio_impl.cpp)
   target_include_directories(mm_miniaudio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-  target_compile_options(mm_miniaudio PRIVATE -w)
-  target_link_libraries(mm_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
+  target_compile_options(mm_miniaudio PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+  if(UNIX)
+    target_link_libraries(mm_miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
+  else()
+    target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
+  endif()
 
   add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)

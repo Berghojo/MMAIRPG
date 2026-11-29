@@ -189,12 +189,18 @@ uint64_t characterBuildStamp(const std::string& executable) {
 
 std::string defaultModelCacheDir() {
     namespace fs = std::filesystem;
+    fs::path dir;
+#ifdef _WIN32
+    const char* local = std::getenv("LOCALAPPDATA");
+    if (local && *local) dir = fs::path(local) / "mmairpg";
+    else return {};
+#else
     const char* xdg = std::getenv("XDG_CACHE_HOME");
     const char* home = std::getenv("HOME");
-    fs::path dir;
     if (xdg && *xdg) dir = fs::path(xdg) / "mmairpg";
     else if (home && *home) dir = fs::path(home) / ".cache" / "mmairpg";
     else return {};
+#endif
     std::error_code ec;
     fs::create_directories(dir, ec);
     return ec ? std::string() : dir.string();

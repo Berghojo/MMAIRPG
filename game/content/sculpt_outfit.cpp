@@ -2123,9 +2123,18 @@ void dressOutfit(Sculptor& S) {
             if (!midriff) o.tunic(CLOTH, 0.016f, -0.22f, 0.03f, true);
             sleeve = sleevesUnless(CLOTH, 0.014f, -0.2f);
             outer = o.breastplate(tm, TRIM, 0.016f, midriff);
-            o.faulds(tm, TRIM, 0.016f, !o.heavy);  // Bollwerk: modelled tassets below
-            if (midriff) break;
-            if (o.heavy) heavyGorget(S, tm, TRIM);  // modelled lames fitted over the collar
+            o.faulds(tm, TRIM, 0.016f, !o.heavy);
+            if (midriff) {
+                if (shortCoat) {
+                    const int tail = o.tunic(CLOTH2, 0.016f, -0.74f, 0.20f, false, 0, 0.12f, COAT_SHELL);
+                    o.cutFrontHigh(tail);
+                    if (top.variant & TV_BACK_VENT) o.backVent(tail, -0.74f, 0.0f, BACK_VENT_WIDTH);
+                    o.openCoat(tail, -0.74f, 0.0f, 0.30f, false);
+                    S.add(tail, S.cut(r.pelvis, {0, 0.02f, 0}, {0, 1, 0}, 0.004f));
+                }
+                break;
+            }
+            if (o.heavy) heavyGorget(S, tm, TRIM);
             else o.gorget(tm, TRIM, 0.016f);
             break;
         }
@@ -2166,9 +2175,20 @@ void dressOutfit(Sculptor& S) {
             outer = 0.029f;
             break;
         }
-        case Torso::LeatherArmour: {  // Klinge: fitted leather jerkin, high collar, buckled belt with pouches
+        case Torso::LeatherArmour: {
             if (midriff) {
-                o.corset(tm, CLOTH2, TRIM, true);
+                if (top.variant & TV_PLUNGE) {
+                    const float apex = o.bustApex();
+                    o.corset(tm, CLOTH2, TRIM, true, apex + Outfit::CUP_ABOVE_APEX, apex);
+                } else {
+                    o.corset(tm, CLOTH2, TRIM, true);
+                }
+                if (shortCoat) {
+                    const int tail = o.tunic(CLOTH, 0.016f, -0.74f, 0.18f, false, 0, 0.12f, COAT_SHELL);
+                    o.cutFrontHigh(tail);
+                    o.openCoat(tail, -0.74f, 0.0f, 0.28f, false);
+                    S.add(tail, S.cut(r.pelvis, {0, 0.02f, 0}, {0, 1, 0}, 0.004f));
+                }
                 o.belt(LEATHER, 0.0f, 0.02f, 0.012f, TRIM);
                 sleeve = sleevesUnless(tm, 0.012f, -0.22f);
                 if (top.variant & TV_SASH) o.belt(CLOTH2, 0.05f, 0.03f, 0.02f, -1);
@@ -2252,7 +2272,7 @@ void dressOutfit(Sculptor& S) {
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
-    if (top.variant & TV_STRAPS) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
+    if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
     if (o.heavy) {  // Bollwerk: four big riveted lames under the faulds, brass-edged
         TassetSpec ts;
