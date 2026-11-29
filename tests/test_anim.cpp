@@ -1016,3 +1016,64 @@ TEST("Turnaround-Pose hebt beide Arme symmetrisch, der Rest bleibt in der Bindep
     CHECK_NEAR(left.y, right.y, 1e-4f);
     for (int f = 0; f < 2; ++f) CHECK_NEAR(length(translation(raised[size_t(rig.foot[size_t(f)])]) - translation(bind[size_t(rig.foot[size_t(f)])])), 0.0f, 1e-5f);
 }
+
+TEST("Ragdoll: Tod startet aus der Pose, bleibt ueber dem Boden, deterministisch und kommt zur Ruhe") {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto runDeath = [&](float hitDir, std::vector<Vec3>& endJoints, float& minClearance, float& settleSpeed) {
+        game::CharacterState s;
+        s.pos = w.start();
+        s.velocity = {0, 3.2f};
+        s.weaponDrawn = 1.0f;
+        const float dt = 1.0f / 60.0f;
+        for (int i = 0; i < 15; ++i) {
+            s.time += dt;
+            game::stepAnimation(s, dt, &w.ground);
+        }
+        game::applyHitImpulse(s, hitDir, 1.2f);
+        s.action = game::Action::Death;
+        s.actionTime = 0.0f;
+        s.hitDir = hitDir;
+        minClearance = 1e9f;
+        const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
+        for (int i = 0; i < 95; ++i) {
+            s.time += dt;
+            s.actionTime = std::min(s.actionTime + dt, game::actionDuration(game::Action::Death));
+            game::stepAnimation(s, dt, &w.ground);
+            CHECK(s.dyn.ragdollActive);
+            for (int n = 0; n < game::AnimDynamics::RAGDOLL_NODES; ++n) {
+                const Vec3 p = s.dyn.ragdollPos[size_t(n)];
+                const float wx = s.pos.x + (p.x * cy + p.z * sy) * s.scale;
+                const float wz = s.pos.z + (-p.x * sy + p.z * cy) * s.scale;
+                const float worldY = s.pos.y + p.y * s.scale;
+                minClearance = std::min(minClearance, worldY - w.ground.height(wx, wz));
+            }
+        }
+        settleSpeed = 0.0f;
+        for (int n = 0; n < game::AnimDynamics::RAGDOLL_NODES; ++n)
+            settleSpeed = std::max(settleSpeed, length(s.dyn.ragdollPos[size_t(n)] - s.dyn.ragdollPrev[size_t(n)]) * 120.0f);
+        mm::Pose pose;
+        Mat4 root;
+        anim.evaluate(s, w.ground, pose, root);
+        std::vector<Mat4> world;
+        computeWorld(game::humanoidRig().skel, pose, Mat4{}, world);
+        endJoints.clear();
+        for (const Mat4& m : world) endJoints.push_back(translation(m));
+        s.action = game::Action::None;
+        game::stepAnimation(s, dt, &w.ground);
+        CHECK(!s.dyn.ragdollActive);
+        return s.dyn.ragdollPos[0];
+    };
+    std::vector<Vec3> jointsA, jointsB, jointsRear;
+    float clearA = 0, clearB = 0, clearRear = 0, speedA = 0, speedB = 0, speedRear = 0;
+    const Vec3 pelvisFront = runDeath(0.0f, jointsA, clearA, speedA);
+    runDeath(0.0f, jointsB, clearB, speedB);
+    const Vec3 pelvisRear = runDeath(PI, jointsRear, clearRear, speedRear);
+    CHECK(clearA >= 0.0f);
+    CHECK(clearRear >= 0.0f);
+    CHECK(speedA < 0.25f);
+    CHECK(pelvisFront.y < 0.45f);
+    CHECK(pelvisFront.z < pelvisRear.z - 0.3f);
+    CHECK_EQ(jointsA.size(), jointsB.size());
+    for (size_t i = 0; i < jointsA.size(); ++i) CHECK_NEAR(length(jointsA[i] - jointsB[i]), 0.0f, 1e-5f);
+}

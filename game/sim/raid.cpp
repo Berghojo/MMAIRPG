@@ -864,7 +864,7 @@ bool WorldSim::raidPositioning(Actor& a, Intent& in) {
     }
     if (!job) return false;
     in.move = botMove(a, goal, slack);
-    in.sprint = length(goal - flat(a.anim.pos)) > 6.0f;
+    in.sprint = length(goal - flat(a.anim.pos)) > 2.5f;
     in.attack = false;
     return true;
 }

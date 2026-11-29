@@ -72,6 +72,11 @@ struct AnimDynamics {
     float stumbleTime = 1.0f, stumbleDur = 0.34f;
     int stumbleSide = 0;
     mm::Vec2 stumbleOffset{0, 0};
+    static constexpr int RAGDOLL_NODES = 15;
+    bool ragdollActive = false;
+    float ragdollTime = 0.0f;
+    std::array<mm::Vec3, RAGDOLL_NODES> ragdollPos{};
+    std::array<mm::Vec3, RAGDOLL_NODES> ragdollPrev{};
 };
 
 /** Everything the animator needs to know about a character this frame. */
@@ -131,7 +136,7 @@ inline bool weaponInHand(const CharacterState& s) { return s.weaponDrawn >= 0.5f
 /** Heaviness of the loadout in the hands (weapon + off hand, 0 when stowed): drives cadence (actorStepLength) in sim and animator alike. */
 float heavyInHand(const CharacterState& s);
 void applyHitImpulse(CharacterState& s, float hitDir, float force);
-void stepAnimation(CharacterState& s, float dt);
+void stepAnimation(CharacterState& s, float dt, const Ground* ground = nullptr);
 
 /** Local rotations of one leg. */
 struct LegPose {

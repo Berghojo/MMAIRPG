@@ -190,7 +190,10 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             default: break;
         }
     }
-    if (fleeing) return in;
+    if (fleeing) {
+        in.sprint = true;
+        return in;
+    }
     if (raidPositioning(a, in)) return in;
 
     // ---- positioning

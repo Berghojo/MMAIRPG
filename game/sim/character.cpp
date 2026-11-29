@@ -606,6 +606,296 @@ void evalQuintic(float x0, float v0, float t, float dur, float& outX, float& out
     outV = (v0 * dur + 3.0f * a3 * u2 + 4.0f * a4 * u3 + 5.0f * a5 * u4) * invD;
 }
 bool standingStill(const CharacterState& s) { return !s.airborne && s.action == Action::None && length(s.velocity) < 0.3f; }
+
+enum RagdollNode {
+    RN_PELVIS, RN_CHEST, RN_HEAD,
+    RN_SH_L, RN_ELB_L, RN_HAND_L,
+    RN_SH_R, RN_ELB_R, RN_HAND_R,
+    RN_HIP_L, RN_KNEE_L, RN_FOOT_L,
+    RN_HIP_R, RN_KNEE_R, RN_FOOT_R
+};
+static_assert(RN_FOOT_R + 1 == AnimDynamics::RAGDOLL_NODES);
+
+struct RagdollLink {
+    int a, b;
+    float rest;
+    bool minOnly;
+};
+
+struct RagdollSpec {
+    std::array<int, AnimDynamics::RAGDOLL_NODES> bones{};
+    std::array<float, AnimDynamics::RAGDOLL_NODES> radius{};
+    std::array<float, AnimDynamics::RAGDOLL_NODES> invMass{};
+    std::vector<RagdollLink> links;
+};
+
+const RagdollSpec& ragdollSpec() {
+    static const RagdollSpec spec = [] {
+        const HumanoidRig& r = humanoidRig();
+        RagdollSpec s;
+        s.bones = {r.pelvis, r.chest, r.head,
+                   r.upperArm[0], r.foreArm[0], r.hand[0],
+                   r.upperArm[1], r.foreArm[1], r.hand[1],
+                   r.thigh[0], r.shin[0], r.foot[0],
+                   r.thigh[1], r.shin[1], r.foot[1]};
+        s.radius = {0.13f, 0.14f, 0.12f,
+                    0.09f, 0.07f, 0.06f,
+                    0.09f, 0.07f, 0.06f,
+                    0.10f, 0.08f, 0.07f,
+                    0.10f, 0.08f, 0.07f};
+        s.invMass = {0.45f, 0.40f, 0.85f,
+                     0.75f, 1.00f, 1.25f,
+                     0.75f, 1.00f, 1.25f,
+                     0.60f, 0.90f, 1.15f,
+                     0.60f, 0.90f, 1.15f};
+        Pose bind;
+        bind.rotation.assign(r.skel.size(), Quat{});
+        std::vector<Mat4> world;
+        computeWorld(r.skel, bind, Mat4{}, world);
+        auto joint = [&](int node) {
+            const Mat4& m = world[size_t(s.bones[size_t(node)])];
+            return Vec3{m.m[12], m.m[13], m.m[14]};
+        };
+        auto addEq = [&](int a, int b) { s.links.push_back({a, b, length(joint(a) - joint(b)), false}); };
+        auto addMin = [&](int a, int b, float scale) { s.links.push_back({a, b, length(joint(a) - joint(b)) * scale, true}); };
+        addEq(RN_PELVIS, RN_CHEST);
+        addEq(RN_CHEST, RN_HEAD);
+        addEq(RN_PELVIS, RN_HIP_L);
+        addEq(RN_PELVIS, RN_HIP_R);
+        addEq(RN_HIP_L, RN_HIP_R);
+        addEq(RN_CHEST, RN_SH_L);
+        addEq(RN_CHEST, RN_SH_R);
+        addEq(RN_SH_L, RN_SH_R);
+        addEq(RN_PELVIS, RN_SH_L);
+        addEq(RN_PELVIS, RN_SH_R);
+        addEq(RN_CHEST, RN_HIP_L);
+        addEq(RN_CHEST, RN_HIP_R);
+        addEq(RN_SH_L, RN_ELB_L);
+        addEq(RN_ELB_L, RN_HAND_L);
+        addEq(RN_SH_R, RN_ELB_R);
+        addEq(RN_ELB_R, RN_HAND_R);
+        addEq(RN_HIP_L, RN_KNEE_L);
+        addEq(RN_KNEE_L, RN_FOOT_L);
+        addEq(RN_HIP_R, RN_KNEE_R);
+        addEq(RN_KNEE_R, RN_FOOT_R);
+        addMin(RN_PELVIS, RN_HEAD, 0.84f);
+        addMin(RN_HIP_L, RN_SH_R, 0.86f);
+        addMin(RN_HIP_R, RN_SH_L, 0.86f);
+        addMin(RN_HEAD, RN_SH_L, 0.72f);
+        addMin(RN_HEAD, RN_SH_R, 0.72f);
+        addMin(RN_HIP_L, RN_FOOT_L, 0.40f);
+        addMin(RN_HIP_R, RN_FOOT_R, 0.40f);
+        addMin(RN_SH_L, RN_HAND_L, 0.34f);
+        addMin(RN_SH_R, RN_HAND_R, 0.34f);
+        s.links.push_back({RN_KNEE_L, RN_KNEE_R, 0.14f, true});
+        s.links.push_back({RN_FOOT_L, RN_FOOT_R, 0.12f, true});
+        return s;
+    }();
+    return spec;
+}
+
+Quat quatFromBasis(Vec3 x, Vec3 y, Vec3 z) {
+    const float tr = x.x + y.y + z.z;
+    Quat q;
+    if (tr > 0.0f) {
+        const float s = std::sqrt(tr + 1.0f) * 2.0f;
+        q = {(y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, 0.25f * s};
+    } else if (x.x > y.y && x.x > z.z) {
+        const float s = std::sqrt(std::max(1.0f + x.x - y.y - z.z, 1e-6f)) * 2.0f;
+        q = {0.25f * s, (y.x + x.y) / s, (z.x + x.z) / s, (y.z - z.y) / s};
+    } else if (y.y > z.z) {
+        const float s = std::sqrt(std::max(1.0f + y.y - x.x - z.z, 1e-6f)) * 2.0f;
+        q = {(y.x + x.y) / s, 0.25f * s, (z.y + y.z) / s, (z.x - x.z) / s};
+    } else {
+        const float s = std::sqrt(std::max(1.0f + z.z - x.x - y.y, 1e-6f)) * 2.0f;
+        q = {(z.x + x.z) / s, (z.y + y.z) / s, 0.25f * s, (x.y - y.x) / s};
+    }
+    const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return len > 1e-6f ? Quat{q.x / len, q.y / len, q.z / len, q.w / len} : Quat{};
+}
+
+Quat frameFromUpAndLeft(Vec3 upDir, Vec3 leftDir) {
+    Vec3 y = normalize(upDir);
+    if (length(y) < 1e-4f) y = {0, 1, 0};
+    Vec3 x = leftDir - y * dot(leftDir, y);
+    if (length(x) < 1e-4f) x = std::abs(y.x) < 0.9f ? Vec3{1, 0, 0} : Vec3{0, 0, 1};
+    x = normalize(x);
+    Vec3 z = normalize(cross(x, y));
+    x = normalize(cross(y, z));
+    return quatFromBasis(x, y, z);
+}
+
+float ragdollFloorLocalY(const CharacterState& s, const Ground* ground, Vec3 localPos, float scale, float invScale, float cy, float sy) {
+    if (!ground) return 0.0f;
+    const float wx = s.pos.x + (localPos.x * cy + localPos.z * sy) * scale;
+    const float wz = s.pos.z + (-localPos.x * sy + localPos.z * cy) * scale;
+    return (ground->height(wx, wz) - s.pos.y) * invScale;
+}
+
+void initRagdoll(CharacterState& s, const Ground* ground) {
+    AnimDynamics& d = s.dyn;
+    const HumanoidRig& r = humanoidRig();
+    const RagdollSpec& spec = ragdollSpec();
+    CharacterState snap = s;
+    snap.action = Action::None;
+    snap.actionTime = 0.0f;
+    snap.dyn.ragdollActive = false;
+    Ground flatGround;
+    const Ground& g = ground ? *ground : flatGround;
+    thread_local Pose initPose;
+    thread_local std::vector<Mat4> world;
+    Mat4 root;
+    HumanoidAnimator().evaluate(snap, g, initPose, root);
+    computeWorld(r.skel, initPose, Mat4{}, world);
+    const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
+    const float scale = std::max(0.3f, s.scale), invScale = 1.0f / scale;
+    const Vec3 localVel{(s.velocity.x * cy - s.velocity.y * sy) * invScale, s.vertVel * invScale, (s.velocity.x * sy + s.velocity.y * cy) * invScale};
+    const Vec3 blowDir{-std::sin(s.hitDir), 0.0f, -std::cos(s.hitDir)};
+    const float hitStrength = std::clamp(1.0f + std::abs(d.hitPitchVel) * 0.08f + std::abs(d.hitYawVel) * 0.06f, 0.85f, 1.8f);
+    const float sideTorque = std::sin(s.hitDir) * 1.1f * hitStrength;
+    constexpr float REF_DT = 1.0f / 120.0f;
+    for (int i = 0; i < AnimDynamics::RAGDOLL_NODES; ++i) {
+        const Mat4& m = world[size_t(spec.bones[size_t(i)])];
+        Vec3 p{m.m[12], m.m[13], m.m[14]};
+        const float floorY = ragdollFloorLocalY(s, ground, p, scale, invScale, cy, sy);
+        p.y = std::max(p.y, floorY + spec.radius[size_t(i)]);
+        float impulse = 2.0f;
+        float upPop = 0.45f;
+        if (i == RN_CHEST || i == RN_HEAD || i == RN_SH_L || i == RN_SH_R) impulse = 3.2f, upPop = 0.95f;
+        else if (i == RN_ELB_L || i == RN_ELB_R || i == RN_HAND_L || i == RN_HAND_R) impulse = 2.8f, upPop = 1.15f;
+        else if (i == RN_KNEE_L || i == RN_KNEE_R) impulse = 1.1f, upPop = 0.2f;
+        else if (i == RN_FOOT_L || i == RN_FOOT_R) impulse = 0.35f, upPop = 0.05f;
+        Vec3 twist{0, 0, 0};
+        if (i == RN_SH_L || i == RN_ELB_L || i == RN_HAND_L) twist.z -= sideTorque;
+        else if (i == RN_SH_R || i == RN_ELB_R || i == RN_HAND_R) twist.z += sideTorque;
+        const Vec3 vel = localVel + blowDir * (impulse * hitStrength) + Vec3{0, upPop * hitStrength, 0} + twist;
+        d.ragdollPos[size_t(i)] = p;
+        d.ragdollPrev[size_t(i)] = p - vel * REF_DT;
+    }
+    d.ragdollActive = true;
+    d.ragdollTime = 0.0f;
+}
+
+void stepRagdoll(CharacterState& s, float dt, const Ground* ground) {
+    AnimDynamics& d = s.dyn;
+    if (!d.ragdollActive) initRagdoll(s, ground);
+    const RagdollSpec& spec = ragdollSpec();
+    const float scale = std::max(0.3f, s.scale), invScale = 1.0f / scale;
+    const float cy = std::cos(s.yaw), sy = std::sin(s.yaw);
+    constexpr float MAX_SUB_DT = 1.0f / 120.0f;
+    const float clampedDt = std::min(dt, 0.05f);
+    const int substeps = std::max(1, int(std::ceil(clampedDt / MAX_SUB_DT)));
+    const float h = clampedDt / float(substeps);
+    const float gravityY = -14.5f * invScale;
+    constexpr int SOLVER_ITERS = 6;
+    for (int step = 0; step < substeps; ++step) {
+        d.ragdollTime += h;
+        const float settle = smooth(0.75f, 1.5f, d.ragdollTime);
+        const float airDrag = lerpf(0.993f, 0.94f, settle);
+        for (int i = 0; i < AnimDynamics::RAGDOLL_NODES; ++i) {
+            const Vec3 cur = d.ragdollPos[size_t(i)];
+            Vec3 vel = (cur - d.ragdollPrev[size_t(i)]) * airDrag;
+            const float floorY = ragdollFloorLocalY(s, ground, cur, scale, invScale, cy, sy) + spec.radius[size_t(i)];
+            if (cur.y <= floorY + 0.015f) {
+                const float friction = lerpf(0.76f, 0.45f, settle);
+                vel.x *= friction;
+                vel.z *= friction;
+                if (std::abs(vel.y) < 0.008f) vel.y = 0.0f;
+            }
+            d.ragdollPrev[size_t(i)] = cur;
+            d.ragdollPos[size_t(i)] = cur + vel + Vec3{0, gravityY * h * h, 0};
+        }
+        for (int it = 0; it < SOLVER_ITERS; ++it) {
+            for (const RagdollLink& lnk : spec.links) {
+                Vec3& pa = d.ragdollPos[size_t(lnk.a)];
+                Vec3& pb = d.ragdollPos[size_t(lnk.b)];
+                const Vec3 delta = pb - pa;
+                const float dist = length(delta);
+                if (dist < 1e-5f) continue;
+                if (lnk.minOnly && dist >= lnk.rest) continue;
+                const float wa = spec.invMass[size_t(lnk.a)], wb = spec.invMass[size_t(lnk.b)];
+                const float diff = (dist - lnk.rest) / (dist * (wa + wb));
+                pa += delta * (diff * wa);
+                pb -= delta * (diff * wb);
+            }
+            const Vec3 pelvisLeft = normalize(d.ragdollPos[RN_HIP_L] - d.ragdollPos[RN_HIP_R]);
+            const Vec3 pelvisUp = normalize(d.ragdollPos[RN_CHEST] - d.ragdollPos[RN_PELVIS]);
+            const Vec3 pelvisFwd = normalize(cross(pelvisLeft, pelvisUp));
+            if (length(pelvisFwd) > 0.5f) {
+                constexpr int HIP[2] = {RN_HIP_L, RN_HIP_R};
+                constexpr int KNEE[2] = {RN_KNEE_L, RN_KNEE_R};
+                constexpr int FOOT[2] = {RN_FOOT_L, RN_FOOT_R};
+                for (int side = 0; side < 2; ++side) {
+                    const Vec3 mid = (d.ragdollPos[size_t(HIP[side])] + d.ragdollPos[size_t(FOOT[side])]) * 0.5f;
+                    const float bend = dot(d.ragdollPos[size_t(KNEE[side])] - mid, pelvisFwd);
+                    if (bend < -0.02f) d.ragdollPos[size_t(KNEE[side])] += pelvisFwd * (-0.02f - bend) * 0.5f;
+                }
+            }
+            for (int i = 0; i < AnimDynamics::RAGDOLL_NODES; ++i) {
+                Vec3& p = d.ragdollPos[size_t(i)];
+                const float floorY = ragdollFloorLocalY(s, ground, p, scale, invScale, cy, sy) + spec.radius[size_t(i)];
+                if (p.y < floorY) {
+                    const float vy = p.y - d.ragdollPrev[size_t(i)].y;
+                    p.y = floorY;
+                    if (vy < -0.015f) d.ragdollPrev[size_t(i)].y = floorY + vy * 0.12f;
+                    else d.ragdollPrev[size_t(i)].y = floorY;
+                }
+                const float horiz = std::sqrt(p.x * p.x + p.z * p.z);
+                if (horiz > 6.0f) {
+                    const float k = 6.0f / horiz;
+                    p.x *= k;
+                    p.z *= k;
+                }
+            }
+        }
+    }
+}
+
+void evaluateRagdoll(const CharacterState& s, const HumanoidRig& r, Pose& p, Mat4& root) {
+    const auto& pos = s.dyn.ragdollPos;
+    const Vec3 pelvisBase = r.skel.bones()[size_t(r.pelvis)].offset;
+    const Vec3 torsoUp = pos[RN_CHEST] - pos[RN_PELVIS];
+    const Quat pelvisQ = frameFromUpAndLeft(torsoUp, pos[RN_HIP_L] - pos[RN_HIP_R]);
+    const Quat chestWorldQ = frameFromUpAndLeft(torsoUp, pos[RN_SH_L] - pos[RN_SH_R]);
+    const Quat torsoRel = pelvisQ.conjugate() * chestWorldQ;
+    const Quat spineQ = Quat::slerp(Quat{}, torsoRel, 0.5f);
+    const Quat chestQ = spineQ.conjugate() * torsoRel;
+    p.rootOffset = pos[RN_PELVIS] - pelvisBase;
+    p.rotation[size_t(r.pelvis)] = pelvisQ;
+    p.rotation[size_t(r.spine)] = spineQ;
+    p.rotation[size_t(r.chest)] = chestQ;
+    const Vec3 neckDir = chestWorldQ.conjugate().rotate(normalize(pos[RN_HEAD] - pos[RN_CHEST]));
+    const Quat headRel = fromTo({0, 1, 0}, neckDir);
+    const Quat neckQ = Quat::slerp(Quat{}, headRel, 0.45f);
+    p.rotation[size_t(r.neck)] = neckQ;
+    p.rotation[size_t(r.head)] = neckQ.conjugate() * headRel;
+    constexpr int SH[2] = {RN_SH_L, RN_SH_R};
+    constexpr int ELB[2] = {RN_ELB_L, RN_ELB_R};
+    constexpr int HAND[2] = {RN_HAND_L, RN_HAND_R};
+    constexpr int HIP[2] = {RN_HIP_L, RN_HIP_R};
+    constexpr int KNEE[2] = {RN_KNEE_L, RN_KNEE_R};
+    constexpr int FOOT[2] = {RN_FOOT_L, RN_FOOT_R};
+    for (int side = 0; side < 2; ++side) {
+        p.rotation[size_t(r.shoulder[size_t(side)])] = Quat{};
+        const Vec3 uaDir = chestWorldQ.conjugate().rotate(normalize(pos[size_t(ELB[side])] - pos[size_t(SH[side])]));
+        const Quat uaQ = fromTo({0, -1, 0}, uaDir);
+        const Quat uaWorld = chestWorldQ * uaQ;
+        const Vec3 faDir = uaWorld.conjugate().rotate(normalize(pos[size_t(HAND[side])] - pos[size_t(ELB[side])]));
+        const Quat faQ = fromTo({0, -1, 0}, faDir);
+        p.rotation[size_t(r.upperArm[size_t(side)])] = uaQ;
+        p.rotation[size_t(r.foreArm[size_t(side)])] = faQ;
+        p.rotation[size_t(r.hand[size_t(side)])] = Quat{};
+        const Vec3 thDir = pelvisQ.conjugate().rotate(normalize(pos[size_t(KNEE[side])] - pos[size_t(HIP[side])]));
+        const Quat thQ = fromTo({0, -1, 0}, thDir);
+        const Quat thWorld = pelvisQ * thQ;
+        const Vec3 shDir = thWorld.conjugate().rotate(normalize(pos[size_t(FOOT[side])] - pos[size_t(KNEE[side])]));
+        const Quat shQ = fromTo({0, -1, 0}, shDir);
+        p.rotation[size_t(r.thigh[size_t(side)])] = thQ;
+        p.rotation[size_t(r.shin[size_t(side)])] = shQ;
+        p.rotation[size_t(r.foot[size_t(side)])] = rx(0.32f);
+    }
+    root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw)) * Mat4::scale({s.scale, s.scale, s.scale});
+}
 }  // namespace
 
 void applyHitImpulse(CharacterState& s, float hitDir, float force) {
@@ -631,7 +921,7 @@ void applyHitImpulse(CharacterState& s, float hitDir, float force) {
     }
 }
 
-void stepAnimation(CharacterState& s, float dt) {
+void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     AnimDynamics& d = s.dyn;
     const Gait g = gaitOf(s);
     const Upper target = upperTarget(s, g);
@@ -660,9 +950,18 @@ void stepAnimation(CharacterState& s, float dt) {
         d.lastAction = s.action;
         d.lastAttackStep = s.attackStep;
         d.lastSkillAnim = s.skillAnim;
+        if (s.action == Action::Death) initRagdoll(s, ground);
         return;
     }
     if (dt <= 0) return;
+    if (s.action == Action::Death) {
+        stepRagdoll(s, dt, ground);
+        d.lastAction = s.action;
+        d.lastVel = s.velocity;
+        d.lastYaw = s.yaw;
+        return;
+    }
+    d.ragdollActive = false;
     const bool actionChanged = s.action != d.lastAction || s.attackStep != d.lastAttackStep || s.skillAnim != d.lastSkillAnim;
     if (actionChanged && s.action != Action::Death) {
         const float dur = isSwing(s.action) ? std::min(0.10f, animActionLength(s) * 0.3f) : 0.18f;
@@ -848,8 +1147,12 @@ void leftArmIK(const HumanoidRig& r, const Quat& sh, Vec3 target, const Quat& ha
 
 void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, Pose& p, Mat4& root) const {
     const HumanoidRig& r = humanoidRig();
-    p.rotation.assign(r.skel.size(), Quat{});  // reuses the caller's storage
+    p.rotation.assign(r.skel.size(), Quat{});
     p.rootOffset = {};
+    if (s.action == Action::Death && s.dyn.ragdollActive) {
+        evaluateRagdoll(s, r, p, root);
+        return;
+    }
     const AnimDynamics& d = s.dyn;
     const Gait g = gaitOf(s);
     Upper u = d.init ? d.pose : upperTarget(s, g);

@@ -778,7 +778,7 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
 }
 
 void WorldSim::updateStances(float dt) {
-    // an enemy is aggroed when it chases / circles the player or its dungeon pack is engaged
+    const Ground g = ground();
     auto aggro = [](const Actor& e) {
         return e.faction == Faction::Draugr && e.alive() && (e.ai == Actor::Ai::Chase || e.ai == Actor::Ai::Strafe || e.engaged || e.casting > 0);
     };
@@ -811,8 +811,8 @@ void WorldSim::updateStances(float dt) {
             s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
         }
         a.hitStop = std::max(0.0f, a.hitStop - dt);
-        s.seed = hashU32(uint32_t(a.id) * 0x9e3779b9u + 17u);  // per-actor animation variety (idle schedule)
-        stepAnimation(s, dt);
+        s.seed = hashU32(uint32_t(a.id) * 0x9e3779b9u + 17u);
+        stepAnimation(s, dt, &g);
     }
 }
 
