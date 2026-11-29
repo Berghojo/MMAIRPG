@@ -962,6 +962,16 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camDistMax_ = std::max(10.0f, distance);  // overview shots from far away
 }
 
+void Game::setFlyCamera(float dx, float altitude, float dz, float yawDeg, float pitchDeg, float fovDeg) {
+    flyCam_ = true;
+    flyDx_ = dx;
+    flyAlt_ = altitude;
+    flyDz_ = dz;
+    flyYaw_ = yawDeg * PI / 180.0f;
+    flyPitch_ = std::clamp(pitchDeg, -85.0f, 85.0f) * PI / 180.0f;
+    flyFov_ = std::clamp(fovDeg, 25.0f, 110.0f) * PI / 180.0f;
+}
+
 void Game::updateMouseLook(Input& in, double mouseDx, double mouseDy) {
     if (window_.mouseCaptured()) {
         camYaw_ -= float(mouseDx) * MOUSE_YAW_SPEED;
@@ -1638,6 +1648,19 @@ bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec
 }  // namespace
 
 void Game::updateCamera(float dt) {
+    if (flyCam_) {
+        const Vec2 c = city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center();
+        const float ex = c.x + flyDx_, ez = c.y + flyDz_;
+        const float groundY = sim_->ground().height(ex, ez);
+        const float baseY = city_.buildings.empty() ? groundY : std::max(groundY, city_.groundY);
+        const Vec3 eye{ex, baseY + flyAlt_, ez};
+        const Vec3 fwd{std::sin(flyYaw_) * std::cos(flyPitch_), std::sin(flyPitch_), std::cos(flyYaw_) * std::cos(flyPitch_)};
+        camera_.eye = eye;
+        camera_.target = eye + fwd * 100.0f;
+        camera_.fovY = flyFov_;
+        camera_.zNear = 0.4f;
+        return;
+    }
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;  // species and height slider
@@ -1771,7 +1794,13 @@ void Game::render(float dt) {
                               s.additive ? 1.0f : 0.6f * (1 - t), s.additive});
     }
 
-    renderer_->focus = sim_->player().anim.pos;
+    if (flyCam_) {
+        const Vec3 fwd = normalize(camera_.target - camera_.eye);
+        const float fx = camera_.eye.x + fwd.x * 75.0f, fz = camera_.eye.z + fwd.z * 75.0f;
+        renderer_->focus = {fx, sim_->ground().height(fx, fz), fz};
+    } else {
+        renderer_->focus = sim_->player().anim.pos;
+    }
     // ---- undercity: below ground nothing of the open-world grass and foliage can be seen, and every
     // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;

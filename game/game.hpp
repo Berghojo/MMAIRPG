@@ -96,6 +96,7 @@ public:
     void teleport(float x, float z);
     void setTimeOfDay(float hours);
     void setCamera(float yawDeg, float pitchDeg, float distance);
+    void setFlyCamera(float dx, float altitude, float dz, float yawDeg, float pitchDeg, float fovDeg = 65.0f);
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
@@ -303,6 +304,8 @@ private:
     bool hasDungeon_ = false;
     std::vector<mm::VegetationType> vegTypes_;
     float camDistMax_ = 10.0f;  // raised by --camera for overview shots
+    bool flyCam_ = false;
+    float flyDx_ = 0.0f, flyAlt_ = 50.0f, flyDz_ = 0.0f, flyYaw_ = 0.0f, flyPitch_ = -10.0f, flyFov_ = 65.0f;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;

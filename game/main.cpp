@@ -26,6 +26,8 @@ struct Args {
     float hours = -1;
     bool hasCamera = false;
     float yaw = 0, pitch = 15, dist = 4.6f;
+    bool hasFlyCam = false;
+    float flyDx = 0, flyAlt = 50, flyDz = 0, flyYaw = 0, flyPitch = -10, flyFov = 65;
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;
     int raidBoss = -1;
@@ -85,6 +87,7 @@ void usage() {
         "  --walker <sekunden>       Dampflaeufer auf diese Zeit setzen (Screenshots)\n"
         "  --time <stunden>          Tageszeit 0..24\n"
         "  --camera <yaw>,<pitch>,<abstand>\n"
+        "  --flycam <dx>,<h>,<dz>,<yaw>,<pitch>[,<fov>]  Freie Flugkamera relativ zur Bezirksmitte\n"
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
@@ -170,6 +173,11 @@ Args parse(int argc, char** argv) {
         else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%f,%f", &a.tx, &a.tz) == 2;
         else if (k == "--time") a.hours = float(std::atof(val().c_str()));
         else if (k == "--camera") a.hasCamera = std::sscanf(val().c_str(), "%f,%f,%f", &a.yaw, &a.pitch, &a.dist) == 3;
+        else if (k == "--flycam") {
+            const int n = std::sscanf(val().c_str(), "%f,%f,%f,%f,%f,%f", &a.flyDx, &a.flyAlt, &a.flyDz, &a.flyYaw, &a.flyPitch, &a.flyFov);
+            a.hasFlyCam = n >= 5;
+            if (n == 5) a.flyFov = 65.0f;
+        }
         else if (k == "--no-hud") a.noHud = true;
         else if (k == "--no-vsync") a.vsync = false;
         else if (k == "--fullscreen") a.fullscreen = true;
@@ -292,6 +300,7 @@ int main(int argc, char** argv) {
         if (args.travelLift >= 0) game.triggerElevator(args.travelLift);
         if (args.hours >= 0) game.setTimeOfDay(args.hours);
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
+        if (args.hasFlyCam) game.setFlyCamera(args.flyDx, args.flyAlt, args.flyDz, args.flyYaw, args.flyPitch, args.flyFov);
         if (args.noHud) game.setHud(false);
         game.showProfiler(args.profiler);
         if (!args.armour.empty() && !game.wearArmourNow(args.armour)) return 2;
@@ -315,6 +324,7 @@ int main(int argc, char** argv) {
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
                 if (args.hasCamera && args.orbit != 0) game.setCamera(args.yaw + args.orbit * float(f), args.pitch, args.dist);
+                if (args.hasFlyCam && args.orbit != 0) game.setFlyCamera(args.flyDx, args.flyAlt, args.flyDz, args.flyYaw + args.orbit * float(f), args.flyPitch, args.flyFov);
                 if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
