@@ -5822,3 +5822,28 @@ TEST("Raid-Bosse: drei Maschinenmodelle im Dreiecksbudget, Posen deterministisch
         CHECK(boss != nullptr && boss->alive());
     }
 }
+
+TEST("Stadt-Wahrzeichen: AetherCrown und StreetArch gueltig, sortiert und platziert") {
+    const std::vector<game::KitPiece> kit = game::buildCityKit();
+    CHECK_EQ(int(kit.size()), game::PIECE_COUNT);
+    for (game::Piece p : {game::Piece::AetherCrown, game::Piece::StreetArch}) {
+        const game::KitPiece& kp = kit[size_t(int(p))];
+        CHECK(!kp.lod[0].vertices.empty() && !kp.lod[0].indices.empty());
+        CHECK(!kp.lod[1].vertices.empty() && !kp.lod[1].indices.empty());
+        for (uint32_t idx : kp.lod[0].indices) CHECK(idx < kp.lod[0].vertices.size());
+    }
+    Heightfield hf(1337);
+    const game::CityPlan plan = game::planCity(hf, 1337, {0, 0});
+    const std::vector<StaticInstance> inst = game::cityInstances(plan);
+    int crowns = 0, arches = 0, lastPiece = -1;
+    for (const StaticInstance& s : inst) {
+        const int p = int(s.params[0]);
+        CHECK(p >= lastPiece);
+        lastPiece = p;
+        if (p == int(game::Piece::AetherCrown)) ++crowns;
+        if (p == int(game::Piece::StreetArch)) ++arches;
+    }
+    CHECK(crowns >= 2);
+    CHECK(arches >= 2);
+    CHECK(plan.reachable(plan.spawn.x, plan.spawn.y));
+}

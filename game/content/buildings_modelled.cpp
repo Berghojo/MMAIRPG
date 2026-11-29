@@ -281,7 +281,76 @@ Parts airship() {
     return m;
 }
 
-}  // namespace
+Parts aetherCrown() {
+    Parts m;
+    m.at(C_STONE).append(hs::lathe({{0, 0}, {0.58f, 0}, {0.62f, 0.12f}, {0.52f, 0.24f}, {0.46f, 0.34f}, {0, 0.34f}}, 8, PI / 8, PI / 8 + 2 * PI));
+    m.at(C_BRASS).append(hs::lathe({{0.50f, 0.32f}, {0.56f, 0.36f}, {0.56f, 0.44f}, {0.48f, 0.48f}}, 12));
+    for (int k = 0; k < 4; ++k) {
+        const Mat4 r = rotY(float(k) * PI * 0.5f + PI * 0.25f);
+        m.at(C_STONE).append(hs::box({0, 0.52f, 0.46f}, {0.07f, 0.36f, 0.09f}, 0.01f), r);
+        m.at(C_BRASS).append(hs::lathe({{0, 0.86f}, {0.09f, 0.88f}, {0.06f, 1.18f}, {0.02f, 1.48f}, {0, 1.58f}}, 6), r * T(0, 0, 0.46f));
+        m.at(C_IRON).append(hs::sweep(hs::circle(0.028f, 5), {{0, 0.36f, 0.44f}, {0, 0.82f, 0.28f}, {0, 1.05f, 0.14f}}), r);
+    }
+    const Mat4 center = T(0, 1.15f, 0);
+    m.at(C_BRASS).append(hs::extrude(hs::gearOutline(24, 0.82f, 0.94f), {hs::circle(0.68f, 24)}, {0.08f}, 0.015f), center * rotX(0.32f) * rotY(0.28f));
+    m.at(C_BRASS).append(hs::extrude(hs::gearOutline(18, 0.58f, 0.68f), {hs::circle(0.47f, 20)}, {0.07f}, 0.015f), center * rotY(PI * 0.5f + 0.22f) * rotX(-0.42f));
+    std::vector<Vec3> eqRing;
+    for (int i = 0; i < 24; ++i) {
+        const float a = float(i) * 2.0f * PI / 24.0f;
+        eqRing.push_back({std::cos(a) * 0.72f, 0.0f, std::sin(a) * 0.72f});
+    }
+    m.at(C_IRON).append(hs::sweep(hs::circle(0.032f, 5), eqRing, true, {0, 1, 0}), center * rotZ(0.18f));
+    m.at(C_GLASS, CF_LAMP).append(hs::lathe({{0, -0.26f}, {0.16f, -0.14f}, {0.22f, 0.0f}, {0.16f, 0.14f}, {0, 0.26f}}, 10), center);
+    m.at(C_BRASS).append(hs::lathe({{0, 1.42f}, {0.08f, 1.48f}, {0.04f, 1.88f}, {0.09f, 1.96f}, {0.03f, 2.04f}, {0, 2.55f}}, 8));
+    return m;
+}
+
+Parts streetArch() {
+    Parts m;
+    const float halfSpan = 0.50f;
+    const float deckY = 10.6f;
+    const float crownY = 12.6f;
+    for (float sx : {-1.0f, 1.0f}) {
+        const float px = sx * (halfSpan - 0.025f);
+        m.at(C_STONE).append(hs::box({px, 5.2f, 0}, {0.035f, 5.2f, 0.62f}, 0.01f));
+        m.at(C_STONE).append(hs::box({px, 0.55f, 0}, {0.048f, 0.55f, 0.78f}, 0.012f));
+        m.at(C_STONE).append(hs::box({px, deckY + 0.35f, 0}, {0.052f, 0.45f, 0.82f}, 0.012f));
+        m.at(C_BRASS).append(hs::box({px, deckY + 1.05f, 0}, {0.038f, 0.32f, 0.58f}, 0.01f));
+        m.at(C_IRON).append(hs::lathe({{0, deckY + 1.35f}, {0.028f, deckY + 1.42f}, {0.018f, deckY + 2.35f}, {0, deckY + 2.85f}}, 6), T(px, 0, 0));
+    }
+    const int segs = 16;
+    std::vector<Vec3> lowerChord, upperChord;
+    lowerChord.reserve(size_t(segs + 1));
+    upperChord.reserve(size_t(segs + 1));
+    for (int i = 0; i <= segs; ++i) {
+        const float u = -1.0f + 2.0f * float(i) / float(segs);
+        const float x = u * (halfSpan - 0.025f);
+        const float arch = std::sqrt(std::max(0.0f, 1.0f - u * u));
+        lowerChord.push_back({x, deckY + (crownY - deckY) * arch, 0});
+        upperChord.push_back({x, deckY + 1.05f + 1.45f * arch, 0});
+    }
+    for (float sz : {-0.38f, 0.38f}) {
+        m.at(C_IRON).append(hs::sweep(hs::circle(0.11f, 6), lowerChord), T(0, 0, sz));
+        m.at(C_IRON).append(hs::sweep(hs::circle(0.09f, 6), upperChord), T(0, 0, sz));
+        for (int i = 1; i < segs; ++i) {
+            const float midY = 0.5f * (lowerChord[size_t(i)].y + upperChord[size_t(i)].y);
+            const float halfH = 0.5f * (upperChord[size_t(i)].y - lowerChord[size_t(i)].y);
+            m.at(C_IRON).append(hs::box({lowerChord[size_t(i)].x, midY, sz}, {0.005f, halfH, 0.06f}, 0.002f));
+        }
+    }
+    for (int i = 2; i < segs; i += 2) {
+        m.at(C_IRON).append(hs::box({upperChord[size_t(i)].x, upperChord[size_t(i)].y, 0}, {0.005f, 0.055f, 0.38f}, 0.002f));
+    }
+    m.at(C_BRASS).append(hs::extrude(hs::gearOutline(16, 0.052f, 0.064f), {hs::circle(0.032f, 16)}, {0.42f}, 0.004f),
+                         T(0, crownY + 0.55f, 0) * Mat4::scale({1.0f, 18.0f, 1.0f}));
+    m.at(C_IRON).append(hs::box({0, crownY - 0.58f, 0}, {0.003f, 0.58f, 0.04f}, 0.001f));
+    m.at(C_GLASS, CF_LAMP).append(hs::lathe({{0, 0}, {0.022f, 0.15f}, {0.026f, 0.45f}, {0.016f, 0.68f}, {0, 0.72f}}, 8),
+                                  T(0, crownY - 1.75f, 0));
+    m.at(C_BRASS).append(hs::lathe({{0, 0.65f}, {0.032f, 0.68f}, {0.012f, 0.92f}, {0, 0.98f}}, 8), T(0, crownY - 1.75f, 0));
+    return m;
+}
+
+}
 
 void addModelledPieces(std::vector<KitPiece>& k) {
     auto set = [&](Piece p, KitPiece v) { k[size_t(int(p))] = std::move(v); };
@@ -293,6 +362,8 @@ void addModelledPieces(std::vector<KitPiece>& k) {
     set(Piece::ClockFace, kit(clockFace(), 0.01f, 150, 2500));
     set(Piece::BridgeSegment, kit(bridgeSegment(), 0.03f, 80, 900));
     set(Piece::Airship, kit(airship(), 0.15f, 300, 4000));
+    set(Piece::AetherCrown, kit(aetherCrown(), 0.012f, 160, 3200));
+    set(Piece::StreetArch, kit(streetArch(), 0.02f, 100, 1400));
 }
 
 }  // namespace game

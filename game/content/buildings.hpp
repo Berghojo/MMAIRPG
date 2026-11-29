@@ -32,7 +32,7 @@ enum class Piece : int {
     GasLamp, SteamVent, Bench, MarketStall, Bollard, Crates, Monument, TramStop, GuardPost, DeadTree, SlagHeap, PipeBridge,
     WaterTank, FactoryChimney,
     // hand-modelled (buildings_modelled.cpp)
-    TurretStorey, TurretCorbel, TurretRoof, Spire, TowerStorey, ClockFace, BridgeSegment, Airship,
+    TurretStorey, TurretCorbel, TurretRoof, Spire, TowerStorey, ClockFace, BridgeSegment, Airship, AetherCrown, StreetArch,
     BayDoorOpen, BayFactoryGateOpen, InteriorBox,
     FurTable, FurChair, FurBed, FurShelf, FurStove, FurCounter, FurCrates, FurBarrel, FurWorkbench, FurStairs, FurLamp,
     COUNT

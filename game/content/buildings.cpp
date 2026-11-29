@@ -1093,6 +1093,8 @@ void placeBuilding(Out& out, const CityPlan& plan, int index) {
                 const float R = std::min(b.r.width(), b.r.depth()) * 0.33f;
                 out.add(Piece::DomeDrum, {{c.x, top, c.y}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {R, 3.4f, R}, seed);
                 out.add(Piece::Dome, {{c.x, top + 3.4f, c.y}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {R * 1.04f, R * 1.04f, R * 1.04f}, seed, 1);
+                out.add(Piece::AetherCrown, yawFrame({c.x, top + 3.4f + R * 1.15f, c.y}, rnd01(hash2(b.seed, 9, 13)) * PI),
+                        {R, R, R}, seed, 1);
             }
             break;
         }
@@ -1293,6 +1295,26 @@ std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
         }
     }
     for (const CityAirship& a : plan.airships) out.add(Piece::Airship, yawFrame(a.pos, a.yaw), {1, 1, 1}, rnd01(a.seed), 1);
+
+    for (size_t si = 0; si < plan.streets.size(); ++si) {
+        const CityStreet& s = plan.streets[si];
+        if (s.kind != StreetKind::Avenue) continue;
+        const Vec2 sc = s.r.center();
+        const float seed = rnd01(hash2(plan.seed, int(si), 91));
+        if (s.alongX) {
+            const float span = s.r.depth();
+            for (float ax : {plan.plaza.x0, plan.plaza.x1}) {
+                if (ax > plan.inner.x0 + 8.0f && ax < plan.inner.x1 - 8.0f)
+                    out.add(Piece::StreetArch, yawFrame({ax, Y, sc.y}, PI * 0.5f), {span, 1.0f, 1.0f}, seed, 1);
+            }
+        } else {
+            const float span = s.r.width();
+            for (float az : {plan.plaza.z0, plan.plaza.z1}) {
+                if (az > plan.inner.z0 + 8.0f && az < plan.inner.z1 - 8.0f)
+                    out.add(Piece::StreetArch, yawFrame({sc.x, Y, az}, 0.0f), {span, 1.0f, 1.0f}, seed, 1);
+            }
+        }
+    }
 
     for (const CityProp& p : plan.props) {
         const Frame f = yawFrame(p.pos, p.yaw);
