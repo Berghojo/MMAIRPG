@@ -411,6 +411,8 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         pr.damage = st.damage * outgoing(a);
         pr.threat = st.threat;
         projectiles_.push_back(pr);
+        a.momentum = std::min(1.0f, a.momentum + 0.25f);
+        a.momentumHold = std::max(a.momentumHold, 1.35f);
         events_.push_back({CombatEvent::Shot, a.id, a.aimTarget, pr.damage, pr.pos, -1, ba.style, 0});
         return;
     }
@@ -427,6 +429,8 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > st.arc) continue;
         a.hitThisSwing.push_back(o.id);
         a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
+        a.momentum = std::min(1.0f, a.momentum + 0.25f);
+        a.momentumHold = std::max(a.momentumHold, 1.35f);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             startDash(o, d, st.knockback, 0.2f, -1, 0);  // shield bash: shoved back
@@ -466,6 +470,8 @@ void WorldSim::updateCombat(Actor& a, float dt) {
             if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > 1.25f) continue;
             a.hitThisSwing.push_back(o.id);
             a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
+            a.momentum = std::min(1.0f, a.momentum + 0.25f);
+            a.momentumHold = std::max(a.momentumHold, 1.35f);
             damage(a, o, dmg);
         }
     }
@@ -598,10 +604,21 @@ void WorldSim::think(Actor& a, float dt) {
 void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (!p.alive()) return;
     CharacterState& s = p.anim;
-    // ---- classes: skills (players and bots alike), casts on the move
-    if (in.target) p.target = in.target;  // the focus (bots follow the leader's)
+    const bool moving = length(in.move) > 0.1f;
+    const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
+    if (s.action == Action::Dodge || p.dashTime > 0) {
+        p.momentum = 1.0f;
+        p.momentumHold = std::max(p.momentumHold, 1.6f);
+    } else if (moving) {
+        p.momentum = std::min(1.0f, p.momentum + (speedGoal - p.momentum) * (1.0f - std::exp(-dt * 4.5f)));
+        p.momentumHold = std::max(0.0f, p.momentumHold - dt);
+    } else if (p.momentumHold > 0) {
+        p.momentumHold = std::max(0.0f, p.momentumHold - dt);
+    } else if (!isAttack(s.action) && s.action != Action::Skill) {
+        p.momentum = std::max(0.0f, p.momentum - 1.25f * dt);
+    }
+    if (in.target) p.target = in.target;
     if (in.skill >= 0 && in.skill < SKILL_SLOTS && !s.airborne) {
-        // no explicit focus: the soft target in the aim direction, within the skill's reach
         int target = in.target;
         const SkillDef& sk = classDef(p.cls).skills[size_t(in.skill)];
         if (!target && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy)) {
@@ -612,9 +629,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         useSkill(p, in.skill, target);
     }
     releaseCastSkill(p, dt);
-    // ---- /classes
-    const bool moving = length(in.move) > 0.1f;
-    const BasicAttack* ba = classAttack(p);  // nullptr: the classic sword combo
+    const BasicAttack* ba = classAttack(p);
     if (in.attack && ba && ba->projectile) {  // rifle aim: the focus target in range, else a soft target along the camera
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
@@ -661,10 +676,6 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.holstered = drawn;
         if (!drawn) p.combatTime = 0;
     }
-    const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
-    if (s.action == Action::Dodge || p.dashTime > 0) p.momentum = 1.0f;
-    else if (moving) p.momentum = std::min(1.0f, p.momentum + (speedGoal - p.momentum) * (1.0f - std::exp(-dt * 4.0f)));
-    else if (!isAttack(s.action)) p.momentum = std::max(0.0f, p.momentum - 1.4f * dt);
     Vec2 desired = in.move;
     float maxSpeed = in.sprint ? PLAYER_SPRINT : PLAYER_RUN;
     bool turn = true;
@@ -711,7 +722,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
     const float groundY = s.pos.y;
     if (s.airborne) fall(s, y0, groundY, dt);
-    if (s.airborne && run_.active && dungeon_) {  // INTEGRATION: the head stops at the Undercity's vaults
+    if (s.airborne && run_.active && dungeon_) {
         const float top = dungeon_->ceilingAt(s.pos.x, s.pos.z) - 1.9f * s.scale;
         if (s.pos.y > top && top > groundY) {
             s.pos.y = top;
@@ -719,6 +730,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         }
     }
     updateCombat(p, dt);
+    s.momentum = p.momentum;
 }
 
 const Actor* WorldSim::softTarget(const Actor& p, Vec2 ref, float range) const {

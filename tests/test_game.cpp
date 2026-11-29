@@ -5879,3 +5879,72 @@ TEST("Ausruestung: neue Klassenruestungen baubar, gueltig und im Dreiecksbudget"
         }
     }
 }
+
+TEST("Faehigkeiten: Schwung verstaerkt Klassenfaehigkeiten, Rueckstoss feuert im Sprung, Hakensprung verkuerzt Abklingzeit") {
+    {
+        SimFixture f;
+        const size_t ei = combatFixture(f);
+        game::Actor& p = f.sim->player();
+        game::Actor* e = f.sim->find(f.sim->actors()[ei].id);
+        CHECK(e != nullptr);
+        if (!e) return;
+        p.anim.yaw = 0.0f;
+        e->anim.pos = {p.anim.pos.x, f.hf.height(p.anim.pos.x, p.anim.pos.z + 5.0f), p.anim.pos.z + 5.0f};
+        e->maxHp = e->hp = 500.0f;
+        p.momentum = 1.0f;
+        p.momentumHold = 1.0f;
+        game::PlayerInput in;
+        in.skill = 0;
+        in.target = e->id;
+        f.sim->update(1.0f / 60, in);
+        CHECK(p.cooldown[0] > 0.0f);
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, {});
+        CHECK_NEAR(p.cooldown[0], 0.0f, 1e-4f);
+        CHECK(e->hp < e->maxHp - 28.0f);
+    }
+    {
+        SimFixture f;
+        combatFixture(f);
+        game::Actor& p = f.sim->player();
+        game::PlayerInput dodge;
+        dodge.dodge = true;
+        dodge.move = {0, 1};
+        f.sim->update(1.0f / 60, dodge);
+        const int waitSteps = int(std::ceil((game::DODGE_BURST + 0.02f) * 60.0f));
+        for (int i = 0; i < waitSteps; ++i) f.sim->update(1.0f / 60, {});
+        game::PlayerInput spin;
+        spin.skill = 1;
+        f.sim->update(1.0f / 60, spin);
+        CHECK(p.anim.action == game::Action::Skill);
+        CHECK(p.skillMomentum > 0.9f);
+    }
+    {
+        SimFixture f;
+        const size_t ei = combatFixture(f);
+        f.sim->swapPlayerClass(game::ClassId::Schuetze);
+        game::Actor& p = f.sim->player();
+        game::Actor* e = f.sim->find(f.sim->actors()[ei].id);
+        CHECK(e != nullptr);
+        if (!e) return;
+        p.anim.yaw = 0.0f;
+        e->anim.pos = {p.anim.pos.x, f.hf.height(p.anim.pos.x, p.anim.pos.z + 3.0f), p.anim.pos.z + 3.0f};
+        e->maxHp = e->hp = 500.0f;
+        p.momentum = 0.8f;
+        p.momentumHold = 1.0f;
+        game::PlayerInput in;
+        in.skill = 3;
+        f.sim->update(1.0f / 60, in);
+        for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, {});
+        CHECK(e->hp < e->maxHp);
+        CHECK(e->fx.slowTime > 0.0f);
+    }
+    {
+        SimFixture f;
+        f.sim->spawnPlayer("Heiler", f.sim->findSpawn(0, 0), game::ClassId::Feldscher);
+        game::Actor& p = f.sim->player();
+        p.hp = 50.0f;
+        p.momentum = 0.0f;
+        CHECK(useSkillAndRelease(*f.sim, p, 4, p.id));
+        CHECK_NEAR(p.fx.regen, 9.0f, 1e-4f);
+    }
+}

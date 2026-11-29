@@ -147,6 +147,7 @@ void retrain(Actor& a, ClassId cls, int look) {
     resetSkills(a);
     a.castSkill = -1, a.castLeft = 0, a.castTarget = 0, a.skillFace = 0;
     a.dashTime = 0, a.dashSpeed = 0, a.dashSkill = -1, a.dashTarget = 0;
+    a.momentum = 0, a.momentumHold = 0, a.skillMomentum = 0;
     a.combo = 0, a.queuedAttack = false, a.heavySwing = false;
     a.hitThisSwing.clear();
     a.heat = 0, a.shotFired = false, a.aimTarget = 0;
@@ -324,9 +325,11 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     const Action act = a.anim.action;
     if (!skillReady(a, slot) || a.castSkill >= 0 || a.dashTime > 0) return false;
-    if (act == Action::Dodge || act == Action::Death) return false;
+    if ((act == Action::Dodge && a.anim.actionTime < DODGE_BURST) || act == Action::Death) return false;
     Actor* t = skillTarget(a, sk, targetId);
-    if (!t && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::DeadAlly)) return false;  // nothing to hit / raise: keep the cooldown
+    if (!t && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::DeadAlly)) return false;
+    a.skillMomentum = a.momentum;
+    a.momentumHold = std::max(a.momentumHold, sk.castTime + 1.1f);
     a.cooldown[size_t(slot)] = sk.cooldown;
     if (sk.charges > 1 && a.spent[size_t(slot)]++ == 0) a.recharge[size_t(slot)] = sk.recharge;  // the first spent charge starts the clock
     a.holstered = false;  // a stowed weapon comes out on the way (fast draw while the skill swings)
@@ -360,10 +363,11 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
 void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     const float mul = outgoing(a);
+    const float m = std::clamp(a.skillMomentum, 0.0f, 1.0f);
     Actor* t = targetId ? find(targetId) : nullptr;
     if (t && !t->alive() && sk.effect != SkillEffect::Revive) t = nullptr;
     events_.push_back({CombatEvent::SkillRelease, a.id, t ? t->id : 0, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
-    auto allies = [&](float radius, auto&& fn) {  // party members within `radius` of the caster (caster included)
+    auto allies = [&](float radius, auto&& fn) {
         for (size_t i = 0; i < actors_.size(); ++i) {
             Actor& o = actors_[i];
             if (o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.alive() && o.instance == a.instance && dist2d(a, o) <= radius) fn(o);
@@ -387,35 +391,44 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             if (t && t->faction != a.faction) {
                 t->fx.tauntTime = sk.duration;
                 t->fx.tauntBy = a.id;
-                t->threat.set(a.id, std::max(t->threat.top() * 1.1f, t->threat.of(a.id)) + 20.0f);  // and keeps it afterwards
+                t->threat.set(a.id, std::max(t->threat.top() * 1.1f, t->threat.of(a.id)) + 20.0f);
                 t->target = a.id;
                 if (t->instance && !t->engaged) engagePack(*t);
             }
             break;
         case SkillEffect::Guard: {
-            auto guard = [&](Actor& o) {  // the stronger guard wins while both run (Dampfschild inside the Dampfwand)
+            const float shieldVal = sk.shield * (1.0f + 0.30f * m);
+            auto guard = [&](Actor& o) {
                 if (o.fx.guardTime <= 0 || sk.power >= o.fx.guard) o.fx.guard = sk.power;
                 o.fx.guardTime = std::max(o.fx.guardTime, sk.duration);
-                if (sk.shield > 0) {
-                    o.fx.shield = std::max(o.fx.shield, sk.shield);
+                if (shieldVal > 0) {
+                    o.fx.shield = std::max(o.fx.shield, shieldVal);
                     o.fx.shieldTime = std::max(o.fx.shieldTime, sk.duration);
                 }
             };
-            if (sk.radius > 0) allies(sk.radius, guard);  // Dampfwand: the whole group around the tank
+            if (sk.radius > 0) allies(sk.radius, guard);
             else guard(a);
             break;
         }
         case SkillEffect::Charge: {
             const Vec2 d = t ? flat(t->anim.pos) - flat(a.anim.pos) : facing(a);
-            const float dist = t ? std::clamp(length(d) - 1.4f, 0.0f, sk.dash) : sk.dash;
+            const float maxDash = sk.dash * (1.0f + 0.25f * m);
+            const float dist = t ? std::clamp(length(d) - 1.4f, 0.0f, maxDash) : maxDash;
+            a.momentum = 1.0f;
+            a.momentumHold = 1.8f;
             startDash(a, d, dist, sk.dashTime, slot, targetId);
             break;
         }
-        case SkillEffect::Vent: hitAround(sk.radius, PI, sk.damage * mul, sk.threat); break;
-        case SkillEffect::Heal:
-            if (sk.radius > 0) allies(sk.radius, [&](Actor& o) { heal(a, o, sk.heal, sk.shield, sk.duration); });  // Lazarettglocke
-            else if (t && t->faction == a.faction) heal(a, *t, sk.heal, sk.shield, sk.duration);
+        case SkillEffect::Vent:
+            hitAround(sk.radius * (1.0f + 0.15f * m), PI, sk.damage * mul * (1.0f + 0.30f * m), sk.threat);
             break;
+        case SkillEffect::Heal: {
+            const float healAmt = sk.heal * (1.0f + 0.25f * m);
+            const float shieldAmt = sk.shield * (1.0f + 0.25f * m);
+            if (sk.radius > 0) allies(sk.radius, [&](Actor& o) { heal(a, o, healAmt, shieldAmt, sk.duration); });
+            else if (t && t->faction == a.faction) heal(a, *t, healAmt, shieldAmt, sk.duration);
+            break;
+        }
         case SkillEffect::HealArea: {
             Telegraph h;
             h.shape = Telegraph::Circle;
@@ -426,7 +439,7 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             h.radius = sk.radius;
             h.windup = sk.duration;
             h.tick = 0.5f;
-            h.amount = sk.heal;
+            h.amount = sk.heal * (1.0f + 0.20f * m);
             h.animStarted = true;
             telegraphs_.push_back(h);
             break;
@@ -446,9 +459,9 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
                 pr.dir = {std::sin(ang), std::cos(ang)};
                 pr.pos = a.anim.pos + Vec3{pr.dir.x * 0.5f, 1.35f * a.anim.scale, pr.dir.y * 0.5f};
                 pr.left = sk.range;
-                pr.damage = sk.damage * mul;
+                pr.damage = sk.damage * mul * (1.0f + 0.25f * m);
                 pr.threat = sk.threat;
-                pr.speed = sk.speed;
+                pr.speed = sk.speed * (1.0f + 0.15f * m);
                 pr.stun = sk.stun, pr.slow = sk.slow, pr.slowTime = sk.slowTime, pr.knockback = sk.knockback;
                 projectiles_.push_back(pr);
             }
@@ -456,27 +469,37 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
         }
         case SkillEffect::Leap: {
             const Vec2 d = t ? flat(t->anim.pos) - flat(a.anim.pos) : facing(a);
-            const float dist = t ? std::clamp(length(d) - 1.3f, 0.0f, sk.dash) : std::min(sk.dash, 4.0f);
+            const float maxDash = sk.dash * (1.0f + 0.20f * m);
+            const float dist = t ? std::clamp(length(d) - 1.3f, 0.0f, maxDash) : std::min(sk.dash, 4.0f) * (1.0f + 0.20f * m);
+            a.momentum = 1.0f;
+            a.momentumHold = 1.8f;
             startDash(a, d, dist, sk.dashTime, slot, targetId);
             break;
         }
-        case SkillEffect::Spin: hitAround(sk.radius, PI, sk.damage * mul, sk.threat); break;
+        case SkillEffect::Spin:
+            hitAround(sk.radius, PI, sk.damage * mul * (1.0f + 0.35f * m), sk.threat);
+            if (m > 0.05f) startDash(a, facing(a), 1.8f + 2.2f * m, 0.22f, -1, 0);
+            a.momentum = 1.0f;
+            a.momentumHold = 1.8f;
+            break;
         case SkillEffect::Bleed:
             for (size_t i = 0; i < actors_.size(); ++i) {
                 Actor& o = actors_[i];
                 if (o.faction == a.faction || !o.alive() || o.instance != a.instance) continue;
                 const Vec2 d = flat(o.anim.pos) - flat(a.anim.pos);
                 if (length(d) > sk.radius + 0.3f * o.anim.scale || std::abs(angleDiff(a.anim.yaw, std::atan2(d.x, d.y))) > sk.halfAngle) continue;
-                damage(a, o, sk.damage * mul, sk.threat);
+                damage(a, o, sk.damage * mul * (1.0f + 0.25f * m), sk.threat);
                 o.fx.bleedTime = sk.duration;
-                o.fx.bleed = sk.dot * mul;
+                o.fx.bleed = sk.dot * mul * (1.0f + 0.25f * m);
                 o.fx.bleedBy = a.id;
                 o.fx.bleedTick = 1.0f;
             }
             break;
         case SkillEffect::Empower:
             a.fx.powerTime = sk.duration;
-            a.fx.power = sk.power;
+            a.fx.power = sk.power + 0.12f * m;
+            a.momentum = 1.0f;
+            a.momentumHold = std::max(a.momentumHold, sk.duration * 0.5f);
             break;
         case SkillEffect::Grenade: {
             Telegraph g;
@@ -484,21 +507,40 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             g.from = a.faction;
             g.owner = a.id;
             g.center = at;
-            g.radius = sk.radius;
+            g.radius = sk.radius * (1.0f + 0.12f * m);
             g.windup = sk.windup;
-            g.amount = sk.damage * mul;
-            g.animStarted = true;  // nobody swings: it is thrown
+            g.amount = sk.damage * mul * (1.0f + 0.25f * m);
+            g.animStarted = true;
             telegraphs_.push_back(g);
             break;
         }
-        case SkillEffect::BackJump: {  // away from the nearest enemy within 8 m, else backwards
+        case SkillEffect::BackJump: {
             Vec2 dir = facing(a) * -1.0f;
             float best = 8.0f;
             for (const Actor& o : actors_)
                 if (o.faction != a.faction && o.alive() && o.instance == a.instance && dist2d(a, o) < best && dist2d(a, o) > 0.05f)
                     best = dist2d(a, o), dir = flat(a.anim.pos) - flat(o.anim.pos);
             if (length(dir) > 1e-4f) a.anim.yaw = std::atan2(-dir.x, -dir.y);
-            startDash(a, dir, sk.dash, sk.dashTime, slot, 0);
+            a.momentum = 1.0f;
+            a.momentumHold = 1.8f;
+            startDash(a, dir, sk.dash * (1.0f + 0.20f * m), sk.dashTime, slot, 0);
+            const Vec2 shotDir = length(dir) > 1e-4f ? dir * (-1.0f / length(dir)) : facing(a);
+            const float base = std::atan2(shotDir.x, shotDir.y);
+            for (int k = 0; k < 3; ++k) {
+                const float ang = base + 0.28f * (float(k) / 2.0f - 0.5f);
+                Projectile pr;
+                pr.owner = a.id;
+                pr.from = a.faction;
+                pr.dir = {std::sin(ang), std::cos(ang)};
+                pr.pos = a.anim.pos + Vec3{pr.dir.x * 0.5f, 1.35f * a.anim.scale, pr.dir.y * 0.5f};
+                pr.left = 12.0f;
+                pr.damage = (9.0f + 5.0f * m) * mul;
+                pr.threat = 0.6f;
+                pr.speed = 30.0f;
+                pr.slow = 0.35f;
+                pr.slowTime = 2.0f;
+                projectiles_.push_back(pr);
+            }
             break;
         }
         // ---- slots 5-8
@@ -513,20 +555,22 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             }
             break;
         case SkillEffect::Stun:
-            if (sk.radius > 0) {  // Blendlaterne: everything around the caster
+            if (sk.radius > 0) {
                 for (size_t i = 0; i < actors_.size(); ++i) {
                     Actor& o = actors_[i];
                     if (o.faction == a.faction || !o.alive() || o.instance != a.instance || dist2d(a, o) > sk.radius + 0.3f * o.anim.scale) continue;
-                    if (sk.damage > 0) damage(a, o, sk.damage * mul, sk.threat);
-                    if (o.alive()) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback, flat(o.anim.pos) - flat(a.anim.pos));
+                    if (sk.damage > 0) damage(a, o, sk.damage * mul * (1.0f + 0.25f * m), sk.threat);
+                    if (o.alive()) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback * (1.0f + 0.35f * m), flat(o.anim.pos) - flat(a.anim.pos));
                 }
             } else if (t && t->faction != a.faction && withinSkillReach(a, *t, sk)) {
-                damage(a, *t, sk.damage * mul, sk.threat);
-                if (t->alive()) applyControl(a.id, *t, sk.stun, sk.slow, sk.slowTime, sk.knockback, flat(t->anim.pos) - flat(a.anim.pos));
+                damage(a, *t, sk.damage * mul * (1.0f + 0.25f * m), sk.threat);
+                if (t->alive()) applyControl(a.id, *t, sk.stun, sk.slow, sk.slowTime, sk.knockback * (1.0f + 0.35f * m), flat(t->anim.pos) - flat(a.anim.pos));
             }
             break;
-        case SkillEffect::Intercept: {  // run to the ally; the shield and the taunt land on arrival (skillImpact)
+        case SkillEffect::Intercept: {
             if (!t || t->faction != a.faction) break;
+            a.momentum = 1.0f;
+            a.momentumHold = 1.8f;
             if (t == &a) {
                 skillImpact(a, slot, a.id);
                 break;
@@ -537,8 +581,8 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
         }
         case SkillEffect::Regen:
             if (t && t->faction == a.faction) {
-                t->fx.regen = sk.heal;
-                t->fx.regenTicks = std::max(1, int(std::lround(sk.duration)));  // `heal` per second for `duration`
+                t->fx.regen = sk.heal * (1.0f + 0.25f * m);
+                t->fx.regenTicks = std::max(1, int(std::lround(sk.duration)));
                 t->fx.regenTick = 1.0f;
                 t->fx.regenBy = a.id;
             }
@@ -553,7 +597,6 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
                 t->anim.actionTime = 0;
                 t->castSkill = -1, t->dashTime = 0, t->dashSkill = -1;
                 events_.push_back({CombatEvent::Heal, a.id, t->id, t->hp, t->anim.pos + Vec3{0, 1.8f, 0}});
-                // standing someone up draws the room's eye like a heal of the same size
                 const float th = t->hp * 0.5f * classDef(a.cls).threat;
                 for (Actor& e : actors_)
                     if (e.faction == Faction::Hostile && e.alive() && !e.threat.empty() && e.instance == a.instance) e.threat.add(a.id, th);
@@ -561,8 +604,8 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             break;
         case SkillEffect::Consume:
             if (t && t->faction != a.faction && withinSkillReach(a, *t, sk)) {
-                float dmg = sk.damage * mul;
-                if (t->fx.bleedTime > 0) dmg += t->fx.bleed * t->fx.bleedTime * sk.power;
+                float dmg = sk.damage * mul * (1.0f + 0.30f * m);
+                if (t->fx.bleedTime > 0) dmg += t->fx.bleed * t->fx.bleedTime * sk.power * (1.0f + 0.20f * m);
                 t->fx.bleedTime = 0;
                 const float hp0 = t->hp;
                 damage(a, *t, dmg, sk.threat);
@@ -572,10 +615,10 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
         case SkillEffect::Execute:
             if (t && t->faction != a.faction && withinSkillReach(a, *t, sk)) {
                 const bool low = t->maxHp > 0 && t->hp / t->maxHp < sk.threshold;
-                damage(a, *t, sk.damage * mul * (low ? 1.0f + sk.power : 1.0f), sk.threat);
+                damage(a, *t, sk.damage * mul * (1.0f + 0.30f * m) * (low ? 1.0f + sk.power : 1.0f), sk.threat);
             }
             break;
-        case SkillEffect::Barrage: {  // a lasting damage circle; updateTelegraphs ticks it
+        case SkillEffect::Barrage: {
             Telegraph b;
             b.shape = Telegraph::Circle;
             b.from = a.faction;
@@ -584,7 +627,7 @@ void WorldSim::resolveSkill(Actor& a, int slot, int targetId, Vec2 at) {
             b.radius = sk.radius;
             b.windup = sk.duration;
             b.tick = 0.5f;
-            b.amount = sk.dot * mul;
+            b.amount = sk.dot * mul * (1.0f + 0.25f * m);
             b.animStarted = true;
             telegraphs_.push_back(b);
             break;
@@ -627,15 +670,19 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     const float mul = outgoing(a);
+    const float m = std::clamp(a.skillMomentum, 0.0f, 1.0f);
     events_.push_back({CombatEvent::SkillImpact, a.id, targetId, 0, a.anim.pos, slot});
     if (sk.effect == SkillEffect::Leap) {
         Actor* t = targetId ? find(targetId) : nullptr;
-        if (t && t->alive() && dist2d(a, *t) < 2.8f * t->anim.scale) damage(a, *t, sk.damage * mul, sk.threat);
+        if (t && t->alive() && dist2d(a, *t) < 2.8f * t->anim.scale) {
+            damage(a, *t, sk.damage * mul * (1.0f + 0.35f * m), sk.threat);
+            a.cooldown[size_t(slot)] = std::max(0.0f, a.cooldown[size_t(slot)] - 3.0f * m);
+        }
         return;
     }
-    if (sk.effect == SkillEffect::Intercept) {  // arrived at the ally: armour it, and everything near turns around
+    if (sk.effect == SkillEffect::Intercept) {
         if (Actor* ally = targetId ? find(targetId) : nullptr; ally && ally->alive()) {
-            ally->fx.shield = std::max(ally->fx.shield, sk.shield);
+            ally->fx.shield = std::max(ally->fx.shield, sk.shield * (1.0f + 0.30f * m));
             ally->fx.shieldTime = std::max(ally->fx.shieldTime, sk.duration);
             events_.push_back({CombatEvent::Absorb, a.id, ally->id, 0, ally->anim.pos + Vec3{0, 1.6f, 0}});
         }
@@ -650,14 +697,14 @@ void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
         return;
     }
     if (sk.effect != SkillEffect::Charge) return;
-    // the ram: frontal cone, small enemies are thrown back (brutes and the boss stand)
     for (size_t i = 0; i < actors_.size(); ++i) {
         Actor& o = actors_[i];
         if (o.faction == a.faction || !o.alive() || o.instance != a.instance) continue;
         const Vec2 d = flat(o.anim.pos) - flat(a.anim.pos);
         if (length(d) > sk.radius + 0.3f * o.anim.scale || std::abs(angleDiff(a.anim.yaw, std::atan2(d.x, d.y))) > sk.halfAngle) continue;
-        damage(a, o, sk.damage * mul, sk.threat);
-        if (o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0) startDash(o, d, 2.5f, 0.25f, -1, 0);
+        damage(a, o, sk.damage * mul * (1.0f + 0.35f * m), sk.threat);
+        if (o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
+            startDash(o, d, 2.5f + 1.5f * m, 0.25f, -1, 0);
     }
 }
 

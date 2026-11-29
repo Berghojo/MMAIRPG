@@ -103,6 +103,7 @@ struct CharacterState {
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
     AnimDynamics dyn;
+    float momentum = 0;
     float time = 0;
     float scale = 1;
 };

@@ -42,13 +42,13 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         taunt.range = 16;
         taunt.duration = 4;
         animate(taunt, SkillAnim::HornBlast, 0.25f, 0.9f);
-        SkillDef& guard = d.skills[1] = skill("Dampfschild", "50 % weniger Schaden und 40 Schild fuer 5 s", E::Guard, T::Self, 20);
+        SkillDef& guard = d.skills[1] = skill("Dampfschild", "50 % weniger Schaden + Schild, waechst mit Schwung", E::Guard, T::Self, 20);
         guard.power = 0.5f;
         guard.shield = 40;
         guard.duration = 5;
         animate(guard, SkillAnim::ShieldPlant, 0.22f, 0.95f);
-        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "2 Ladungen: Ansturm 6 m, stoesst Gegner zurueck", E::Charge, T::Enemy, 1.5f);
-        charge.charges = 2, charge.recharge = 12;  // in, out, in again
+        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "2 Ladungen: Ansturm 6 m, staerker mit Schwung", E::Charge, T::Enemy, 1.5f);
+        charge.charges = 2, charge.recharge = 12;
         charge.range = 9;
         charge.dash = 6;
         charge.radius = 2.8f;
@@ -56,7 +56,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         charge.damage = 16;
         charge.threat = 2;
         animate(charge, SkillAnim::ShieldRam, 0.18f, 0.85f, 0.28f, true);
-        SkillDef& vent = d.skills[3] = skill("Ueberdruckventil", "Dampfstoss um dich: Schaden und viel Bedrohung", E::Vent, T::Self, 6);
+        SkillDef& vent = d.skills[3] = skill("Ueberdruckventil", "Dampfstoss im Kreis, staerker mit Schwung", E::Vent, T::Self, 6);
         vent.radius = 4.5f;
         vent.damage = 14;
         vent.threat = 4;
@@ -95,8 +95,8 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         ClassDef& d = c[size_t(ClassId::Feldscher)];
         d = {"Feldscher", "Heiler", PartyRole::Healer, 150, 0.6f, 1.0f, 8.0f, {}};
         d.attackStyle = AttackStyle::LanternStaff;
-        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "3 Phiolen: heilt den Schwaechsten um 40", E::Heal, T::LowestAlly, 0.8f);
-        heal.charges = 3, heal.recharge = 3;  // a belt of three vials: burst on a spike, one back every 3 s
+        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "3 Phiolen: heilt Schwaechsten, Bonus mit Schwung", E::Heal, T::LowestAlly, 0.8f);
+        heal.charges = 3, heal.recharge = 3;
         heal.range = 16;
         heal.heal = 40;
         animate(heal, SkillAnim::TinctureFlick, 0.3f, 0.6f);
@@ -116,8 +116,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         acid.range = 18;
         acid.damage = 15;
         animate(acid, SkillAnim::VialThrow, 0.22f, 0.55f);
-        // slots 5-8: heal over time, group heal, a lantern flash for herself, and nobody stays down
-        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "2 Tiegel: der Schwaechste heilt 9/s fuer 8 s", E::Regen, T::LowestAlly, 1);
+        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "2 Tiegel: heilt 9/s fuer 8 s, Bonus mit Schwung", E::Regen, T::LowestAlly, 1);
         salve.charges = 2, salve.recharge = 8;
         salve.range = 16;
         salve.heal = 9;
@@ -141,13 +140,13 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         ClassDef& d = c[size_t(ClassId::Klinge)];
         d = {"Klinge", "Nahkampf", PartyRole::Damage, 160, 1.15f, 1.0f, 1.6f, {}};
         d.attackStyle = AttackStyle::DualCleaver;
-        SkillDef& leap = d.skills[0] = skill("Hakensprung", "2 Ladungen: Sprung zum Gegner (10 m), Treffer", E::Leap, T::Enemy, 1);
-        leap.charges = 2, leap.recharge = 10;  // in and back out to the next target
+        SkillDef& leap = d.skills[0] = skill("Hakensprung", "2 Ladungen: Sprung zum Ziel, Treffer kuerzt Abkl.", E::Leap, T::Enemy, 1);
+        leap.charges = 2, leap.recharge = 10;
         leap.range = 10;
         leap.dash = 10;
         leap.damage = 22;
         animate(leap, SkillAnim::HookLeap, 0.16f, 0.85f, 0.34f, true);
-        SkillDef& spin = d.skills[1] = skill("Kreiselhieb", "Wirbel: trifft alles im Umkreis von 3 m", E::Spin, T::Self, 6);
+        SkillDef& spin = d.skills[1] = skill("Kreiselhieb", "Wirbelgleiten 3 m, staerker mit Schwung", E::Spin, T::Self, 6);
         spin.radius = 3.0f;
         spin.damage = 24;
         animate(spin, SkillAnim::SpinCleave, 0.22f, 0.6f);
@@ -183,14 +182,13 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         letting.power = 1.5f;
         letting.leech = 0.5f;
         animate(letting, SkillAnim::BloodLetting, 0.28f, 0.8f);
-        SkillDef& chop = d.skills[7] = skill("Schlachterhieb", "Doppelhieb 26, x2,5 unter 35 % Leben", E::Execute, T::Enemy, 9);
+        SkillDef& chop = d.skills[7] = skill("Schlachterhieb", "Doppelhieb 26, x2,5 tief, Bonus mit Schwung", E::Execute, T::Enemy, 9);
         chop.range = 2.8f;
         chop.damage = 26;
         chop.power = 1.5f;
         chop.threshold = 0.35f;
         animate(chop, SkillAnim::ButcherChop, 0.34f, 0.85f);
     }
-    // ---- Schuetze: ranged damage with the steam rifle.
     {
         ClassDef& d = c[size_t(ClassId::Schuetze)];
         d = {"Schuetze", "Fernkampf", PartyRole::Damage, 135, 1.1f, 1.0f, 11.0f, {}};
@@ -199,7 +197,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         shot.range = 24;
         shot.damage = 20;
         animate(shot, SkillAnim::AimedShot, 0.22f, 0.65f);
-        SkillDef& fan = d.skills[1] = skill("Schrotfaecher", "Fuenf Kugeln im Faecher (12 m)", E::Shot, T::Enemy, 8);
+        SkillDef& fan = d.skills[1] = skill("Schrotfaecher", "Fuenf Kugeln im Faecher (12 m), +Schwung", E::Shot, T::Enemy, 8);
         fan.range = 12;
         fan.damage = 10;
         fan.count = 5;
@@ -212,7 +210,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
         nade.damage = 42;
         nade.windup = 0.9f;
         animate(nade, SkillAnim::GrenadeLob, 0.35f, 0.75f);
-        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "2 Ladungen: Sprung 5 m zurueck", E::BackJump, T::Self, 1);
+        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "2 Ladungen: Sprung 5 m zurueck, 3er-Hueftschuss", E::BackJump, T::Self, 1);
         jump.charges = 2, jump.recharge = 9;
         jump.dash = 5;
         animate(jump, SkillAnim::RecoilJump, 0.1f, 0.8f, 0.35f, true);

@@ -215,16 +215,18 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             goal = anchor + (length(back) > 0 ? back : Vec2{0, -1}) * cd.preferredRange;
         } else if (a.cls == ClassId::Schuetze) {
             const Vec2 from = norm(me - fp);
-            goal = fp + (length(from) > 0 ? from : Vec2{0, -1}) * std::clamp(fd, 8.0f, cd.preferredRange);
+            const Vec2 dir = length(from) > 0 ? from : Vec2{0, -1};
+            const Vec2 orbit{-dir.y, dir.x};
+            const float side = std::sin(a.anim.time * 0.8f + float(a.id)) >= 0.0f ? 1.0f : -1.0f;
+            goal = fp + dir * std::clamp(fd, 8.0f, cd.preferredRange) + orbit * (side * 2.2f);
         } else {
-            // melee: flank the target from the side the tank isn't on
             const Vec2 side = norm(me - fp);
             goal = fp + (length(side) > 0 ? side : Vec2{1, 0}) * reach;
         }
         in.move = botMove(a, goal, 0.5f);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
-            in.move = norm(fp - me) * 0.05f;  // creep in: keeps the bot turned towards its target
-        in.sprint = (cd.role == PartyRole::Tank || a.cls == ClassId::Klinge) ? fd > 5.5f : fd > 12.0f;
+            in.move = norm(fp - me) * 0.05f;
+        in.sprint = (cd.role == PartyRole::Tank || a.cls == ClassId::Klinge) ? fd > 3.2f : fd > 12.0f;
         // class basic attack: keep pressing while a step runs so the combo chains (the sim queues it in the window);
         // the Schuetze shoots from range (the rifle aims at the focus itself), everyone else fights back up close
         const Action act = a.anim.action;
