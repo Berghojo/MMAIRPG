@@ -446,6 +446,36 @@ vec3 conceptLight(Surface s, vec3 wp) {
   return warm * (tint * rim + metalFill) * s.ao;
 }
 
+vec3 characterFillLight(Surface s, vec3 wp) {
+  if (u_weather.w >= 0.5) return vec3(0.0);
+  vec3 V = normalize(u_camPos.xyz - wp);
+  vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  vec3 fillDir = normalize(V * 0.72 + camUp * 0.48 - camRight * 0.50);
+  vec3 rimDir = normalize(-V * 0.35 + camUp * 0.65 + camRight * 0.67);
+  float skyLum = dot(skyRadiance(vec3(0.0, 1.0, 0.0), 4.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w;
+  float sunLum = dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.14;
+  float strength = v_material.w < 0.0 ? 0.28 : clamp(skyLum * 0.55 + sunLum, 0.14, 1.35);
+  float wrapNdl = clamp((dot(s.N, fillDir) + 0.35) / 1.35, 0.0, 1.0);
+  vec3 diffColor = s.albedo * (1.0 - s.metal);
+  vec3 fillDiff = diffColor * vec3(1.0, 0.94, 0.86) * (wrapNdl * 0.24);
+  vec3 H = normalize(V + fillDir);
+  float NoV = max(dot(s.N, V), 1e-4);
+  float NoL = max(dot(s.N, fillDir), 0.0);
+  float NoH = max(dot(s.N, H), 0.0);
+  float VoH = max(dot(V, H), 0.0);
+  float a = max(s.rough * s.rough, 0.04);
+  vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
+  vec3 F = F_Schlick(f0, VoH);
+  float metalBoost = mix(0.22, 0.52, s.metal);
+  vec3 fillSpec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * NoL * vec3(1.05, 0.86, 0.62) * metalBoost;
+  float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), 2.8);
+  float rimSide = clamp(dot(s.N, rimDir) * 0.6 + 0.4, 0.0, 1.0);
+  vec3 rimTint = mix(vec3(0.95, 0.78, 0.56), max(s.albedo, vec3(0.18, 0.14, 0.10)) * 1.4, s.metal);
+  vec3 rimLight = rimTint * (fres * rimSide * 0.32);
+  return (fillDiff + fillSpec + rimLight) * strength * (0.45 + 0.55 * s.ao);
+}
+)" + R"(
 const float UNDERWEAR_EDGE_RANGE = 0.012;
 const float UNDERWEAR_PIPING_WIDTH = 0.0016;
 const float UNDERWEAR_PIPING_ALBEDO = 0.13;
@@ -644,7 +674,8 @@ void main() {
     vec3 irisCol = v_albedoRough.rgb * (0.55 + 0.6 * smoothstep(0.12, 0.48, r));
     s.albedo = mix(vec3(0.42, 0.39, 0.36), irisCol, iris) * (1.0 - 0.95 * pupil);
     s.rough = 0.06;
-  } else if (type >= 5 && type <= 8) {  // ---- undercity (types 5-8): pump works below the steam city
+)" + R"(
+  } else if (type >= 5 && type <= 8) {
     // seed: |w| = variant / sub-mode, w < 0 = buried interior. Merged static meshes carry the height
     // above the floor in v_uv.x (soot rises, wet streaks run down).
     float sv = abs(v_material.w);
@@ -805,7 +836,8 @@ void main() {
   direct += styleRim(s.N, v_world) * s.ao;
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
-  if (type != 7 && type != 10) direct += conceptLight(s, v_world);  // warm rim from the hazy air (not glow props, eyes)
+  if (type != 7 && type != 10) direct += conceptLight(s, v_world);
+  if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01) direct += characterFillLight(s, v_world);
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }
