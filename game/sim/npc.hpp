@@ -55,8 +55,12 @@ struct Npc {
     float headYaw = 0;  // relative to the body, for the animator
     NpcPosture posture = NpcPosture::Stand;
     float postureTime = 0;
-    bool hidden = false;    // inside a building (not simulated in the street, not drawn)
-    bool anchored = false;  // sitting / at a stall: no collision push, others walk around
+    bool hidden = false;
+    bool anchored = false;
+    bool indoors = false;
+    int building = -1;
+    int indoorSpot = -1;
+    uint8_t indoorFloor = 0;
     // behaviour
     NpcActivity activity = NpcActivity::Stroll;
     float activityTime = 0, commit = 0;
@@ -139,7 +143,8 @@ struct NpcSituation {
     NpcNeeds needs;
     float fear = 0;          // 1 = threat right now, fades over ~20 s
     bool lampsLit = false;
-    int other = 0;           // actor id of the player spoken to (0 = nobody)
+    bool indoors = false;
+    int other = 0;
     float otherDistance = 0;
     uint32_t seed = 0;       // stable per NPC and occasion (vary lines deterministically)
 };
@@ -172,7 +177,8 @@ struct NpcWorld {
     std::function<void(float x, float z, float r, std::vector<mm::Collider>& out)> colliders;  // round obstacles
     std::function<bool(float x, float z)> blocked;  // buildings and walls
     std::function<float(float x, float z)> height;  // ground
-    std::function<bool(float x, float z)> reachable;  // on foot from the street network (spawns and free points)
+    std::function<bool(float x, float z)> reachable;
+    const CityPlan* city = nullptr;
 };
 
 struct NpcProfile {
@@ -249,6 +255,11 @@ private:
     /** No building or wall within the walking margin on the first `maxLen` metres from a towards b. */
     bool clearLine(mm::Vec2 a, mm::Vec2 b, float maxLen) const;
     void releaseSeat(Npc& n);
+    void releaseIndoorSpot(Npc& n);
+    int claimIndoorSpot(int building, int npcId, uint32_t h, int preferFloor = -1);
+    void enterBuilding(Npc& n, int building, int spotIdx, bool teleport);
+    void leaveBuilding(Npc& n);
+    void buildIndoorPath(Npc& n, int spotIdx);
 
     NavGraph nav_;
     uint32_t seed_;
@@ -258,7 +269,8 @@ private:
     std::vector<Observer> players_, hostiles_;
     std::vector<Noise> noise_;
     std::vector<uint8_t> lampLit_;
-    std::vector<std::array<int, 2>> seats_;  // occupant ids per POI (benches: 2 seats, stalls: 1 vendor)
+    std::vector<std::array<int, 2>> seats_;
+    std::vector<std::vector<int>> indoorOccupants_;
     std::vector<int> lampTour_;              // LampPost POIs in walking order
     std::vector<int> plazaNodes_;
     mm::Vec2 plazaLo_{1e9f, 1e9f}, plazaHi_{-1e9f, -1e9f};

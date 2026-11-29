@@ -188,7 +188,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
         }
         // extrapolate the AI-LOD movement step to this frame
         const float since = std::min(n.sinceMove, 0.12f);
-        const Vec2 p2 = n.pos + n.vel * since;
+        const Vec2 p2 = n.anchored ? n.pos : n.pos + n.vel * since;
         const Vec3 pos{p2.x, n.y, p2.y};
         const float dist = length(pos - cam.eye);
         if (dist > maxDistance) {

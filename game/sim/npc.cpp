@@ -70,7 +70,39 @@ const Lines LINES[] = {
     {NpcTrigger::StepAside, -1, {"Verzeihung.", "Pass doch auf!", "Oh, Entschuldigung.", "Na hoppla."}},
     {NpcTrigger::StepAside, int(NpcRole::Porter), {"KOLLISION VERMIEDEN.", "BITTE PLATZ MACHEN."}},
 };
-}  // namespace
+
+NpcPosture spotPosture(SpotKind k) {
+    switch (k) {
+        case SpotKind::Seat: return NpcPosture::Sit;
+        case SpotKind::Counter:
+        case SpotKind::Craft: return NpcPosture::Vend;
+        case SpotKind::Browse: return NpcPosture::Look;
+        default: return NpcPosture::Stand;
+    }
+}
+
+bool interiorWallClear(const BuildingInterior& in, Vec2 a, Vec2 b) {
+    const Vec2 d = b - a;
+    const float len = length(d);
+    const int steps = std::max(1, int(std::ceil(len / 0.35f)));
+    for (int i = 0; i <= steps; ++i) {
+        const Vec2 q = a + d * (float(i) / float(steps));
+        if (in.wallBlocked(q.x, q.y, 0.20f)) return false;
+    }
+    return true;
+}
+
+constexpr const char* INDOOR_LINES[] = {
+    "Willkommen herein! Nehmt doch Platz.",
+    "Warm am Kamin, nicht wahr? Draussen ziehts.",
+    "Frischer Russtee und warmes Brot warten schon.",
+    "Schaut Euch ruhig in den Regalen um.",
+    "Oben im zweiten Stock ist es herrlich ruhig.",
+    "Die Werkbank laeuft heut wie geschmiert.",
+    "Ein gutes Buch bei Lampenlicht, was will man mehr?",
+    "Kommt rein, macht es Euch gemuetlich!",
+};
+}
 
 // ------------------------------------------------------------------ looks
 
@@ -112,6 +144,12 @@ const char* npcActivityName(NpcActivity a) {
 }
 
 bool RuleMind::respond(const NpcSituation& s, NpcReply& out) {
+    if (s.indoors && (s.trigger == NpcTrigger::Greet || s.trigger == NpcTrigger::Talk || s.trigger == NpcTrigger::Vend)) {
+        out.text = INDOOR_LINES[hashU32(s.seed) % std::size(INDOOR_LINES)];
+        out.duration = std::clamp(1.6f + float(out.text.size()) * 0.06f, 2.0f, 5.0f);
+        out.intent = NpcActivity::Count;
+        return true;
+    }
     const Lines* best = nullptr;
     for (const Lines& l : LINES)
         if (l.trigger == s.trigger && (l.role == int(s.role) || (l.role < 0 && !best))) best = &l;
@@ -198,6 +236,11 @@ NpcSim::NpcSim(const CityNav& nav, uint32_t seed, NpcWorld world) : nav_(nav), s
     const auto& pois = nav_.data().pois;
     lampLit_.assign(pois.size(), 0);
     seats_.assign(pois.size(), {0, 0});
+    if (world_.city) {
+        indoorOccupants_.resize(world_.city->interiors.size());
+        for (size_t b = 0; b < world_.city->interiors.size(); ++b)
+            indoorOccupants_[b].assign(world_.city->interiors[b].spots.size(), 0);
+    }
     // lamp tour: greedy nearest neighbour from the first lamp (deterministic)
     std::vector<int> lamps;
     for (size_t i = 0; i < pois.size(); ++i)
@@ -269,11 +312,150 @@ bool NpcSim::clearLine(Vec2 a, Vec2 b, float maxLen) const {
 }
 
 void NpcSim::releaseSeat(Npc& n) {
-    if (n.poi >= 0 && n.seat >= 0 && n.activity != NpcActivity::Vend) {  // leave the bench
+    if (n.poi >= 0 && n.seat >= 0 && n.activity != NpcActivity::Vend) {
         auto& s = seats_[size_t(n.poi)][size_t(n.seat)];
         if (s == n.id) s = 0;
     }
     if (n.activity != NpcActivity::Vend) n.seat = -1;
+}
+
+void NpcSim::releaseIndoorSpot(Npc& n) {
+    if (n.building >= 0 && size_t(n.building) < indoorOccupants_.size() && n.indoorSpot >= 0 &&
+        size_t(n.indoorSpot) < indoorOccupants_[size_t(n.building)].size()) {
+        int& occ = indoorOccupants_[size_t(n.building)][size_t(n.indoorSpot)];
+        if (occ == n.id) occ = 0;
+    }
+    n.indoorSpot = -1;
+}
+
+int NpcSim::claimIndoorSpot(int building, int npcId, uint32_t h, int preferFloor) {
+    if (!world_.city || building < 0 || size_t(building) >= world_.city->interiors.size()) return -1;
+    const auto& spots = world_.city->interiors[size_t(building)].spots;
+    if (size_t(building) >= indoorOccupants_.size() || spots.empty()) return -1;
+    auto& occ = indoorOccupants_[size_t(building)];
+    if (occ.size() != spots.size()) return -1;
+    const size_t n = spots.size();
+    for (int pass = 0; pass < 2; ++pass) {
+        if (pass == 0 && preferFloor < 0) continue;
+        for (size_t k = 0; k < n; ++k) {
+            const size_t idx = (k + size_t(h)) % n;
+            if (occ[idx] != 0) continue;
+            if (pass == 0 && int(spots[idx].floor) != preferFloor) continue;
+            occ[idx] = npcId;
+            return int(idx);
+        }
+    }
+    return -1;
+}
+
+void NpcSim::buildIndoorPath(Npc& n, int spotIdx) {
+    n.path.clear();
+    if (!world_.city || n.building < 0 || size_t(n.building) >= world_.city->interiors.size()) return;
+    const BuildingInterior& in = world_.city->interiors[size_t(n.building)];
+    if (spotIdx < 0 || size_t(spotIdx) >= in.spots.size()) return;
+    const IndoorSpot& sp = in.spots[size_t(spotIdx)];
+    Vec2 cur = n.pos;
+    if (!in.inner.contains(cur.x, cur.y) && !in.doors.empty()) {
+        const InteriorDoor* bestD = nullptr;
+        float bd = 1e9f;
+        for (const InteriorDoor& d : in.doors)
+            if (d.exterior && length(d.pos - cur) < bd) bd = length(d.pos - cur), bestD = &d;
+        if (bestD) {
+            cur = bestD->pos - bestD->normal * 0.7f;
+            n.path.push_back(cur);
+        }
+    }
+    if (sp.floor != n.indoorFloor && !in.stairs.empty()) {
+        const StairFlight& sf = in.stairs[0];
+        const Vec2 dir = normalize(sf.top - sf.bottom);
+        const Vec2 entry0 = sf.bottom - dir * 0.45f;
+        const Vec2 entry1 = sf.top + dir * 0.55f;
+        if (n.indoorFloor == 0 && sp.floor == 1) {
+            if (!interiorWallClear(in, cur, entry0))
+                for (const InteriorDoor& d : in.doors)
+                    if (!d.exterior && interiorWallClear(in, cur, d.pos) && interiorWallClear(in, d.pos, entry0)) {
+                        n.path.push_back(d.pos);
+                        break;
+                    }
+            n.path.push_back(entry0);
+            n.path.push_back(sf.bottom);
+            n.path.push_back(sf.top);
+            n.path.push_back(entry1);
+            cur = entry1;
+        } else if (n.indoorFloor == 1 && sp.floor == 0) {
+            n.path.push_back(entry1);
+            n.path.push_back(sf.top);
+            n.path.push_back(sf.bottom);
+            n.path.push_back(entry0);
+            cur = entry0;
+        }
+    }
+    const Vec2 dst{sp.pos.x, sp.pos.z};
+    if (sp.floor == 0 && !interiorWallClear(in, cur, dst)) {
+        for (const InteriorDoor& d : in.doors)
+            if (!d.exterior && interiorWallClear(in, cur, d.pos) && interiorWallClear(in, d.pos, dst)) {
+                n.path.push_back(d.pos);
+                break;
+            }
+    }
+    n.path.push_back(dst);
+    n.pathIndex = 0;
+}
+
+void NpcSim::enterBuilding(Npc& n, int building, int spotIdx, bool teleport) {
+    releaseIndoorSpot(n);
+    if (!world_.city || building < 0 || size_t(building) >= world_.city->interiors.size()) return;
+    const auto& spots = world_.city->interiors[size_t(building)].spots;
+    if (spotIdx < 0 || size_t(spotIdx) >= spots.size()) return;
+    indoorOccupants_[size_t(building)][size_t(spotIdx)] = n.id;
+    const IndoorSpot& sp = spots[size_t(spotIdx)];
+    n.indoors = true;
+    n.hidden = false;
+    n.building = building;
+    n.indoorSpot = spotIdx;
+    n.goal = {sp.pos.x, sp.pos.z};
+    n.goalYaw = sp.yaw;
+    n.idle = 14.0f + float(roll(n, 201) % 18);
+    n.stuck = 0, n.stuckIndex = -1, n.unstick = 0, n.ghost = 0, n.giveUp = false;
+    if (teleport) {
+        n.indoorFloor = sp.floor;
+        n.pos = n.goal;
+        n.y = world_.city->buildings[size_t(building)].baseY + sp.pos.y;
+        n.yaw = sp.yaw;
+        n.vel = {0, 0};
+        n.speed = 0;
+        n.arrived = true;
+        n.reached = false;
+        n.wantPath = false;
+        n.path.clear();
+        n.posture = spotPosture(sp.kind);
+        n.anchored = sp.kind == SpotKind::Seat || sp.kind == SpotKind::Counter;
+    } else {
+        if (!world_.city->interiors[size_t(building)].inner.contains(n.pos.x, n.pos.y)) n.indoorFloor = 0;
+        n.arrived = false;
+        n.reached = false;
+        n.anchored = false;
+        n.wantPath = false;
+        n.posture = NpcPosture::Stand;
+        buildIndoorPath(n, spotIdx);
+    }
+}
+
+void NpcSim::leaveBuilding(Npc& n) {
+    releaseIndoorSpot(n);
+    if (world_.city && n.building >= 0 && size_t(n.building) < world_.city->interiors.size()) {
+        const BuildingInterior& in = world_.city->interiors[size_t(n.building)];
+        for (const InteriorDoor& d : in.doors)
+            if (d.exterior) {
+                n.pos = d.pos + d.normal * 0.9f;
+                n.y = world_.city->groundAt(n.pos.x, n.pos.y);
+                break;
+            }
+    }
+    n.indoors = false;
+    n.building = -1;
+    n.indoorFloor = 0;
+    n.anchored = false;
 }
 
 uint32_t NpcSim::roll(const Npc& n, uint32_t salt) const { return hash3(seed_ ^ n.seed, int32_t(n.decisions), int32_t(salt), n.id); }
@@ -412,23 +594,72 @@ void NpcSim::populate(int count, float hour) {
     }
     if (starts.empty())
         for (int i = 0; i < nav_.nodeCount(); ++i) starts.push_back(i);
-    for (size_t i = 0; i < roles.size(); ++i) {
-        const uint32_t h = hash2(seed_, int(i), 991);
+    const int indoorTarget = (world_.city && !world_.city->interiors.empty()) ? (count * 38 / 100) : 0;
+    const int outdoorCount = count - indoorTarget;
+    for (int i = 0; i < outdoorCount && i < int(roles.size()); ++i) {
+        const uint32_t h = hash2(seed_, i, 991);
         const int node = starts[h % starts.size()];
         Vec2 at = nav_.nodePos(node) + Vec2{hash01(h >> 3) - 0.5f, hash01(h >> 11) - 0.5f} * 3.0f;
         if ((world_.blocked && world_.blocked(at.x, at.y)) || (world_.reachable && !world_.reachable(at.x, at.y))) at = nav_.nodePos(node);
-        // the market square is the heart of the district: idlers, children and some workers start there
-        const uint32_t share = roles[i] == NpcRole::Loiterer || roles[i] == NpcRole::Urchin ? 60u : roles[i] == NpcRole::Worker ? 25u : 0u;
-        if (hash2(seed_, int(i), 992) % 100 < share) at = plazaPoint(hash2(seed_, int(i), 993));
-        spawn(roles[i], at, hour);
+        const uint32_t share = roles[size_t(i)] == NpcRole::Loiterer || roles[size_t(i)] == NpcRole::Urchin ? 60u : roles[size_t(i)] == NpcRole::Worker ? 25u : 0u;
+        if (hash2(seed_, i, 992) % 100 < share) at = plazaPoint(hash2(seed_, i, 993));
+        spawn(roles[size_t(i)], at, hour);
+    }
+    if (indoorTarget > 0) {
+        const auto& ins = world_.city->interiors;
+        std::vector<int> order;
+        order.reserve(ins.size());
+        const size_t head = std::min<size_t>(24, ins.size());
+        for (size_t b = 0; b < head; ++b)
+            if (ins[b].walkable() && !ins[b].spots.empty()) order.push_back(int(b));
+        std::vector<int> rest;
+        const Vec2 pc = world_.city->plaza.center();
+        for (size_t b = head; b < ins.size(); ++b)
+            if (ins[b].walkable() && !ins[b].spots.empty()) rest.push_back(int(b));
+        std::sort(rest.begin(), rest.end(), [&](int a, int b) {
+            return length(world_.city->buildings[size_t(a)].r.center() - pc) < length(world_.city->buildings[size_t(b)].r.center() - pc);
+        });
+        order.insert(order.end(), rest.begin(), rest.end());
+        int placed = 0;
+        for (int pass = 0; pass < 4 && placed < indoorTarget && !order.empty(); ++pass) {
+            const int perBldg = pass == 0 ? 3 : 2;
+            for (int b : order) {
+                for (int k = 0; k < perBldg && placed < indoorTarget; ++k) {
+                    const uint32_t h = hash2(seed_, b * 17 + k, 701 + pass);
+                    const int prefer = (ins[size_t(b)].hasUpperFloor && (k % 2 == 1)) ? 1 : 0;
+                    const int sp = claimIndoorSpot(b, nextId_, h, prefer);
+                    if (sp < 0) break;
+                    const NpcRole r = (placed % 5 == 0) ? NpcRole::Vendor : (placed % 3 == 0) ? NpcRole::Loiterer : NpcRole::Worker;
+                    const IndoorSpot& isp = ins[size_t(b)].spots[size_t(sp)];
+                    const int id = spawn(r, {isp.pos.x, isp.pos.z}, hour);
+                    if (Npc* npc = find(id)) {
+                        npc->activity = NpcActivity::Home;
+                        npc->commit = 55.0f + float(roll(*npc, 205) % 60);
+                        enterBuilding(*npc, b, sp, true);
+                    }
+                    ++placed;
+                }
+            }
+        }
     }
 }
 
-// ------------------------------------------------------------------ behaviour
-
 void NpcSim::setActivity(Npc& n, NpcActivity a, float hour) {
     releaseSeat(n);
-    if (n.hidden && !inside(a, n.role)) n.hidden = false;  // step out of the door
+    if (n.hidden && !inside(a, n.role)) n.hidden = false;
+    if (n.indoors) {
+        if (!inside(a, n.role)) {
+            leaveBuilding(n);
+        } else {
+            n.activity = a;
+            n.activityTime = 0;
+            n.commit = 35.0f + float(roll(n, 2) % 35);
+            const int prefer = (world_.city && n.building >= 0 && world_.city->interiors[size_t(n.building)].hasUpperFloor) ? (1 - int(n.indoorFloor)) : 0;
+            const int sp = claimIndoorSpot(n.building, n.id, roll(n, 206), prefer);
+            if (sp >= 0) enterBuilding(n, n.building, sp, false);
+            return;
+        }
+    }
     const bool wasWork = n.activity == NpcActivity::Work;
     n.activity = a;
     n.activityTime = 0;
@@ -636,7 +867,36 @@ void NpcSim::arrive(Npc& n, float hour) {
     n.arrived = true;
     n.path.clear();
     n.activityTime = std::min(n.activityTime, 1e6f);
+    if (n.indoors) {
+        n.pos = n.goal;
+        n.vel = {0, 0};
+        n.speed = 0;
+        n.yaw = n.goalYaw;
+        if (world_.city && n.building >= 0 && size_t(n.building) < world_.city->interiors.size() &&
+            n.indoorSpot >= 0 && size_t(n.indoorSpot) < world_.city->interiors[size_t(n.building)].spots.size()) {
+            const IndoorSpot& sp = world_.city->interiors[size_t(n.building)].spots[size_t(n.indoorSpot)];
+            n.indoorFloor = sp.floor;
+            n.y = world_.city->buildings[size_t(n.building)].baseY + sp.pos.y;
+            n.posture = spotPosture(sp.kind);
+            n.anchored = sp.kind == SpotKind::Seat || sp.kind == SpotKind::Counter;
+        } else {
+            n.posture = NpcPosture::Stand;
+        }
+        n.idle = 14.0f + float(roll(n, 209) % 20);
+        n.postureTime = 0;
+        return;
+    }
     if (inside(n.activity, n.role) && n.poi >= 0) {
+        if (world_.city) {
+            const int b = nav_.data().pois[size_t(n.poi)].building;
+            if (b >= 0 && size_t(b) < world_.city->interiors.size()) {
+                const int sp = claimIndoorSpot(b, n.id, roll(n, 203));
+                if (sp >= 0) {
+                    enterBuilding(n, b, sp, false);
+                    return;
+                }
+            }
+        }
         n.hidden = true;
         n.pos = nav_.data().pois[size_t(n.poi)].pos;
         n.vel = {0, 0};
@@ -741,7 +1001,14 @@ void NpcSim::think(Npc& n, float hour) {
     }
     // ---- at the destination: linger, then the next leg of a multi-stop activity
     if (n.arrived && !n.hidden) {
-        if (n.idle <= 0) {
+        if (n.indoors && n.idle <= 0) {
+            const int prefer = (world_.city && n.building >= 0 && world_.city->interiors[size_t(n.building)].hasUpperFloor)
+                                   ? (1 - int(n.indoorFloor))
+                                   : 0;
+            const int sp = claimIndoorSpot(n.building, n.id, roll(n, 207), prefer);
+            if (sp >= 0) enterBuilding(n, n.building, sp, false);
+            else n.idle = 12.0f;
+        } else if (n.idle <= 0) {
             switch (n.activity) {
                 case A::LightLamps:
                     lampLit_[size_t(n.poi)] = inHours(hour, 5.6f, 7.0f) ? 0 : 1;
@@ -756,7 +1023,7 @@ void NpcSim::think(Npc& n, float hour) {
                 case A::Investigate: n.commit = 0; break;
                 case A::Stroll:
                 case A::Patrol:
-                case A::Play:  // a new roll: the same `decisions` picked the very spot it stands on again
+                case A::Play:
                     n.decisions++;
                     chooseDestination(n, hour);
                     break;
@@ -794,6 +1061,7 @@ void NpcSim::emitBark(Npc& n, NpcTrigger t, int other, float hour) {
     s.hour = hour;
     s.needs = n.needs;
     s.fear = std::clamp(1.0f - n.threatAge / 20.0f, 0.0f, 1.0f);
+    s.indoors = n.indoors;
     s.other = other;
     s.seed = hash3(n.seed, int(t), int(n.decisions), int(tick_ / 60));
     NpcReply r;
@@ -893,7 +1161,7 @@ void NpcSim::move(size_t i, float dt) {
             const Vec2 c = n.path[size_t(n.pathIndex)], nx = n.path[size_t(n.pathIndex) + 1];
             const float dc = length(c - n.pos);
             const bool past = dc < 2.0f && dot(n.pos - c, nx - c) > 0;
-            if ((dc < 0.8f || past) && (dc < 0.3f || clearLine(n.pos, nx, 3.0f))) n.pathIndex++;
+            if (n.indoors ? (dc < 0.45f) : ((dc < 0.8f || past) && (dc < 0.3f || clearLine(n.pos, nx, 3.0f)))) n.pathIndex++;
             else break;
         }
         Vec2 tgt = n.path[size_t(n.pathIndex)];
@@ -930,7 +1198,7 @@ void NpcSim::move(size_t i, float dt) {
         hash_.query(n.pos, 3.5f, [&](int j) {
             if (size_t(j) == i || others.size() >= 10) return;
             const Npc& o = npcs_[size_t(j)];
-            if (o.hidden) return;
+            if (o.hidden || o.indoors != n.indoors || std::abs(o.y - n.y) > 1.8f) return;
             others.push_back({positions_[size_t(j)], velocities_[size_t(j)], RADIUS, o.anchored ? 1.0f : 0.5f, 2.0f});
         });
         bool playerClose = false;
@@ -954,18 +1222,28 @@ void NpcSim::move(size_t i, float dt) {
     // ---- integrate
     const float k = n.lod == 0 ? 1.0f - std::exp(-step * 9.0f) : 1.0f;
     n.vel = n.vel + (v - n.vel) * k;
+    auto blockedMove = [&](Vec2 p) {
+        if (n.indoors && world_.city && n.building >= 0 && size_t(n.building) < world_.city->interiors.size()) {
+            if (length(p - n.goal) < 0.45f) return false;
+            const BuildingInterior& in = world_.city->interiors[size_t(n.building)];
+            const float localY = n.y - world_.city->buildings[size_t(n.building)].baseY;
+            return in.blockedAt(p.x, p.y, localY, 0.22f);
+        }
+        return world_.blocked && world_.blocked(p.x, p.y);
+    };
     Vec2 delta = n.vel * step;
-    // (an NPC already inside a margin - pushed there by a crowd, spawned at a corner - may always walk out)
-    if (world_.blocked && length(delta) > 1e-5f && world_.blocked(n.pos.x + delta.x, n.pos.y + delta.y) && !world_.blocked(n.pos.x, n.pos.y)) {
-        if (!world_.blocked(n.pos.x + delta.x, n.pos.y)) delta.y = 0, n.vel.y = 0;
-        else if (!world_.blocked(n.pos.x, n.pos.y + delta.y)) delta.x = 0, n.vel.x = 0;
+    if (length(delta) > 1e-5f && blockedMove(n.pos + delta) && !blockedMove(n.pos)) {
+        if (!blockedMove({n.pos.x + delta.x, n.pos.y})) delta.y = 0, n.vel.y = 0;
+        else if (!blockedMove({n.pos.x, n.pos.y + delta.y})) delta.x = 0, n.vel.x = 0;
         else delta = {0, 0}, n.vel = {0, 0};
     }
     n.pos = n.pos + delta;
-    pushOutOfMovingObstacles(n);
+    if (!n.indoors) pushOutOfMovingObstacles(n);
     n.speed = length(n.vel);
-    if (n.lod == 0 || length(delta) > 0.01f)
-        if (world_.height) n.y = world_.height(n.pos.x, n.pos.y);
+    if (n.lod == 0 || length(delta) > 0.01f) {
+        if (world_.city) n.y = world_.city->floorHeight(n.pos.x, n.pos.y, n.y);
+        else if (world_.height) n.y = world_.height(n.pos.x, n.pos.y);
+    }
     n.walkPhase = std::fmod(n.walkPhase + n.speed * step / (2.0f * npcStepLength(n.speed)), 1.0f);
     // facing: along the walk, or towards the goal / opponent when standing
     if (!face && n.speed > 0.25f) faceYaw = std::atan2(n.vel.x, n.vel.y), face = true;
@@ -1150,7 +1428,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     int budget = maxPathsPerTick;
     for (size_t i = 0; i < count && budget > 0; ++i) {
         Npc& n = npcs_[i];
-        if (!n.wantPath || n.hidden) continue;
+        if (!n.wantPath || n.hidden || n.indoors) continue;
         n.wantPath = false;
         --budget;
         profile_.paths++;
@@ -1197,6 +1475,11 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     const auto t4 = std::chrono::steady_clock::now();
     for (Npc& n : npcs_) {
         if (!n.giveUp) continue;
+        if (n.indoors) {
+            n.giveUp = false;
+            arrive(n, hour);
+            continue;
+        }
         const float stuck = n.stuck;
         const uint8_t stage = n.unstick;
         n.decisions++;  // a different roll than the destination that failed
@@ -1238,6 +1521,10 @@ uint64_t NpcSim::stateHash() const {
         mix(&n.walkPhase, sizeof n.walkPhase);
         mix(&n.activity, sizeof n.activity);
         mix(&n.hidden, sizeof n.hidden);
+        mix(&n.indoors, sizeof n.indoors);
+        mix(&n.building, sizeof n.building);
+        mix(&n.indoorSpot, sizeof n.indoorSpot);
+        mix(&n.y, sizeof n.y);
         mix(&n.poi, sizeof n.poi);
         const size_t ps = n.path.size();
         mix(&ps, sizeof ps);

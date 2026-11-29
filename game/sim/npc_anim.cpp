@@ -75,7 +75,7 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
         if (s.ground) {
             const float wf = f * s.scale, wl = lx * s.scale;
             const float wx = s.pos.x + wl * cy + wf * sy, wz = s.pos.z - wl * sy + wf * cy;
-            footGround[side] = (s.ground->height(wx, wz) - s.pos.y) * invScale;
+            footGround[side] = (s.ground->height(wx, wz, s.pos.y) - s.pos.y) * invScale;
         }
         footFwd[side] = f;
         footSide[side] = lx;

@@ -503,7 +503,8 @@ void Game::rebuildNpcsForMap() {
         nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
         nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
         nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
-        nw.height = [this](float x, float z) { return hf_.height(x, z); };
+        nw.height = [this](float x, float z) { return city_.floorHeight(x, z, hf_.height(x, z)); };
+        nw.city = &city_;
         npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u ^ map_.info().salt, std::move(nw));
     } else {
         npcs_.reset();
@@ -603,7 +604,9 @@ bool Game::teleportInsideBuilding(int index) {
     if (chosen < 0) return false;
     const BuildingInterior& in = city_.interiors[size_t(chosen)];
     const InteriorDoor& d = in.doors[0];
-    const Vec2 at = d.pos - d.normal * 1.4f;
+    const Vec2 farAt = d.pos - d.normal * 2.4f;
+    const Vec2 nearAt = d.pos - d.normal * 1.4f;
+    const Vec2 at = (in.inner.contains(farAt.x, farAt.y, -0.35f) && !in.blocked(farAt.x, farAt.y, 0.35f)) ? farAt : nearAt;
     Actor& p = sim_->player();
     p.anim.pos = {at.x, city_.buildings[size_t(chosen)].baseY + in.floorY, at.y};
     p.anim.yaw = std::atan2(-d.normal.x, -d.normal.y);

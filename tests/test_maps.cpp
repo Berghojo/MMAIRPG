@@ -4,8 +4,10 @@
 #include <cstring>
 #include <vector>
 
+#include "engine/core/jobs.hpp"
 #include "game/content/buildings.hpp"
 #include "game/content/maps.hpp"
+#include "game/sim/npc.hpp"
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -252,4 +254,46 @@ TEST("Karten: gestufte Strassenhoehen in allen Stadtbezirken und stetige Tuerstu
         }
         CHECK(stoops > 10);
     }
+}
+
+TEST("Innenraeume: Gebaeude sind voller Leben mit sichtbaren NPCs auf beiden Stockwerken") {
+    const game::MapPlan& stadt = cachedMap(game::MapId::Innenstadt);
+    const game::CityNav nav = game::cityNav(stadt.city);
+    auto makeSim = [&]() {
+        game::NpcWorld nw;
+        nw.city = &stadt.city;
+        nw.blocked = [&](float x, float z) { return stadt.city.blocked(x, z, 0.3f); };
+        nw.reachable = [&](float x, float z) { return stadt.city.reachable(x, z); };
+        nw.height = [&](float x, float z) { return stadt.city.floorHeight(x, z, stadt.city.groundAt(x, z)); };
+        auto s = std::make_unique<game::NpcSim>(nav, 1337u, std::move(nw));
+        s->populate(400, 16.5f);
+        return s;
+    };
+    auto a = makeSim();
+    auto b = makeSim();
+    int visibleIndoor = 0, floor0 = 0, floor1 = 0, b0 = 0, b5 = 0, talkId = -1;
+    for (const game::Npc& n : a->npcs()) {
+        if (!n.indoors || n.hidden) continue;
+        ++visibleIndoor;
+        if (talkId < 0) talkId = n.id;
+        if (n.building == 0) ++b0;
+        if (n.building == 5) ++b5;
+        if (n.indoorFloor == 0) ++floor0;
+        if (n.indoorFloor == 1 && n.y >= stadt.city.buildings[size_t(n.building)].baseY + game::CityPlan::GROUND_STOREY - 0.1f) ++floor1;
+    }
+    CHECK(visibleIndoor >= 80);
+    CHECK(floor0 >= 20);
+    CHECK(floor1 >= 10);
+    CHECK(b0 >= 1);
+    CHECK(b5 >= 1);
+    CHECK(talkId >= 0);
+    CHECK(a->talk(talkId, 1));
+    CHECK(!a->barks().empty());
+
+    mm::JobSystem jobs(4);
+    for (int t = 0; t < 300; ++t) {
+        a->update(1.0f / 60.0f, 16.5f, nullptr, nullptr);
+        b->update(1.0f / 60.0f, 16.5f, nullptr, &jobs);
+    }
+    CHECK_EQ(a->stateHash(), b->stateHash());
 }
