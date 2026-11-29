@@ -159,6 +159,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     // ---- end undercity
     if (crowd_) crowd_->upload(*meshes_);  // NPC
     buildWalkerMeshes();
+    buildRaidBossMeshes();
     reserveHeroBanks();
     meshes_->upload();
     const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
@@ -515,13 +516,14 @@ void Game::addShowcase() {
     }
 }
 
-void Game::startDungeon(bool atBoss) {
+void Game::startDungeon(bool atBoss, int raidBoss) {
     Actor& p = sim_->player();
     p.anim.pos = {dungeon_.portal.x, hf_.height(dungeon_.portal.x, dungeon_.portal.y), dungeon_.portal.y};
     sim_->enterInstance();
-    if (atBoss) {
-        sim_->skipToFinalBoss();
-        const Vec2 at = dungeon_.bossPos + Vec2{0, -8.0f};
+    if (atBoss && !dungeon_.bossSites.empty()) {
+        const int site = raidBoss >= 0 && raidBoss < int(dungeon_.bossSites.size()) ? raidBoss : int(dungeon_.bossSites.size()) - 1;
+        sim_->skipToRaidBoss(site);
+        const Vec2 at = dungeon_.bossSites[size_t(site)].pos + Vec2{0, -8.0f};
         float k = 0;
         for (Actor& a : sim_->actors())
             if (a.faction == Faction::Player) {
@@ -1560,9 +1562,10 @@ void Game::render(float dt) {
     charStats_ = {};
     const Vec3 cam = camera_.eye;
     for (const Actor& a : sim_->actors()) {
-        if (a.external) continue;  // NPC: guards are drawn by the crowd
+        if (a.external) continue;
         if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
-        addCharacter(a, lookOf(a));
+        if (isRaidBossActor(a)) addRaidBoss(a);
+        else addCharacter(a, lookOf(a));
     }
     addShowcase();
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only

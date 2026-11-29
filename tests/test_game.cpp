@@ -29,6 +29,7 @@
 #include "game/sim/raid_view.hpp"
 #include "game/ui/raid_layout.hpp"
 #include "game/content/minimap_map.hpp"
+#include "game/content/raid_boss_models.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -5760,4 +5761,64 @@ TEST("Kampf: Schwung skaliert Nahkampfschaden und Trefferreaktion") {
     const auto sprintHit = hitDamage(true);
     CHECK(sprintHit.first > 0.5f);
     CHECK(sprintHit.second > idleHit.second);
+}
+
+TEST("Raid-Bosse: drei Maschinenmodelle im Dreiecksbudget, Posen deterministisch und Sprung moeglich") {
+    const std::vector<MeshData> meshes = game::buildRaidBossModels();
+    CHECK_EQ(meshes.size(), size_t(game::RaidBossPart::Count));
+    for (const MeshData& m : meshes) {
+        CHECK(!m.vertices.empty());
+        CHECK(!m.indices.empty());
+        for (uint32_t idx : m.indices) CHECK(idx < m.vertices.size());
+    }
+    const game::RaidBoss bosses[] = {game::RaidBoss::Kernwaechter, game::RaidBoss::Dampfladung, game::RaidBoss::Geistermaschine};
+    for (game::RaidBoss b : bosses) {
+        const size_t tris = game::raidBossTriangles(meshes, b);
+        CHECK(tris > 500 && tris < 30000);
+        game::RaidBossPose pose;
+        pose.boss = b;
+        pose.pos = {10.0f, -12.0f, 120.0f};
+        pose.yaw = 3.14159f;
+        pose.time = 4.2f;
+        pose.walkPhase = 1.7f;
+        pose.speed = 2.1f;
+        pose.casting = 1.2f;
+        pose.overload = 5.0f;
+        pose.vented = 3.0f;
+        pose.phase = 1;
+        pose.attacking = true;
+        pose.attackProgress = 0.45f;
+        std::vector<game::RaidBossPlacement> p1, p2;
+        game::raidBossPlacements(pose, p1);
+        game::raidBossPlacements(pose, p2);
+        CHECK(!p1.empty());
+        CHECK_EQ(p1.size(), p2.size());
+        for (size_t i = 0; i < p1.size(); ++i) {
+            CHECK(p1[i].part == p2[i].part);
+            CHECK_NEAR(p1[i].emissiveScale, p2[i].emissiveScale, 1e-6f);
+            for (int c = 0; c < 16; ++c) {
+                CHECK(std::isfinite(p1[i].model.m[c]));
+                CHECK_NEAR(p1[i].model.m[c], p2[i].model.m[c], 1e-6f);
+            }
+        }
+        const game::RaidBossLight lt = game::raidBossLight(pose);
+        CHECK(std::isfinite(lt.pos.x) && std::isfinite(lt.pos.y) && std::isfinite(lt.pos.z));
+        CHECK(lt.radius > 4.0f);
+        pose.alive = false;
+        pose.deadTime = 2.5f;
+        game::raidBossPlacements(pose, p1);
+        CHECK(!p1.empty());
+    }
+    SimFixture f;
+    f.sim->spawnPlayer("Raid", f.sim->findSpawn(0, 0), game::ClassId::Klinge, game::Sex::Female);
+    f.sim->fillParty(5);
+    game::DungeonLayout d = game::generateDungeon(f.hf, {0, 0}, 1337, 0, 200);
+    f.sim->setDungeon(&d);
+    for (int idx = 0; idx < game::RAID_BOSSES; ++idx) {
+        f.sim->enterInstance();
+        f.sim->skipToRaidBoss(idx);
+        CHECK_EQ(f.sim->run().encounter, idx);
+        const game::Actor* boss = f.sim->find(f.sim->run().bossIds[size_t(idx)]);
+        CHECK(boss != nullptr && boss->alive());
+    }
 }

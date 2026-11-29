@@ -22,6 +22,7 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/raid_boss_models.hpp"
 #include "game/content/walker_model.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
@@ -102,8 +103,7 @@ public:
     void showcase(int which) { showcase_ = which; }
     static constexpr int SHOWCASE_ALL = int(Archetype::Count);
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
-    /** Headless demo: start a dungeon run; `atBoss` skips the trash and places the party in the arena. */
-    void startDungeon(bool atBoss);
+    void startDungeon(bool atBoss, int raidBoss = -1);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
@@ -219,6 +219,11 @@ private:
     void addWalker();
     void updateWalkerEffects(float dt);
     void walkerStepEffects(const StreetWalker& walker, const WalkerFootstep& step);
+    std::vector<mm::MeshHandle> raidBossMeshes_;
+    std::vector<RaidBossPlacement> raidBossDraws_;
+    void buildRaidBossMeshes();
+    bool isRaidBossActor(const Actor& a) const;
+    void addRaidBoss(const Actor& a);
     void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();

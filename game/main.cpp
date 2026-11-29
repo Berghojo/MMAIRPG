@@ -27,8 +27,9 @@ struct Args {
     bool hasCamera = false;
     float yaw = 0, pitch = 15, dist = 4.6f;
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
-    std::string simulate;  // e.g. "attack" for screenshots in action
-    std::string ui;        // --ui: open a menu / panel (screenshots of the interface)
+    std::string simulate;
+    int raidBoss = -1;
+    std::string ui;
     std::vector<game::ArmourChoice> armour;
     int showcase = -1;
     std::string assets;
@@ -81,6 +82,7 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
@@ -167,6 +169,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--raid-boss") a.raidBoss = std::atoi(val().c_str());
         else if (k == "--ui") a.ui = val();
         else if (k == "--anlegen") {
             const std::string v = val();
@@ -270,8 +273,8 @@ int main(int argc, char** argv) {
         if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);
         if (args.simulate == "dungeon" || args.simulate == "boss") {
-            game.startDungeon(args.simulate == "boss");
-            game.autoplay(true);  // the player's seat fights like a bot: skills and effects in the shot
+            game.startDungeon(args.simulate == "boss", args.raidBoss);
+            game.autoplay(true);
         }
         if (!args.dumpShaders.empty()) {  // all programs are built while loading; no frame needed
             std::printf("Shader nach %s geschrieben\n", args.dumpShaders.c_str());

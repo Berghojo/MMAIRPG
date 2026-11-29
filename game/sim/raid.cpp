@@ -280,11 +280,16 @@ void WorldSim::engageEncounter() {
 }
 
 void WorldSim::skipToFinalBoss() {
+    if (!dungeon_ || dungeon_->bossSites.empty()) return;
+    skipToRaidBoss(int(dungeon_->bossSites.size()) - 1);
+}
+
+void WorldSim::skipToRaidBoss(int index) {
     if (!dungeon_ || !run_.active || dungeon_->bossSites.empty()) return;
     run_.sealed = false;
     run_.trash = run_.trashRequired;
-    const int finalSite = int(dungeon_->bossSites.size()) - 1;
-    for (int site = run_.encounter; site < finalSite; ++site) {
+    const int target = std::clamp(index, 0, int(dungeon_->bossSites.size()) - 1);
+    for (int site = run_.encounter; site < target; ++site) {
         if (Actor* boss = find(run_.bossIds[size_t(site)]); boss && boss->alive()) {
             boss->hp = 0;
             startAction(*boss, Action::Death);

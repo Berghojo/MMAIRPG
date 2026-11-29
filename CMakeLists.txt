@@ -112,6 +112,7 @@ add_library(mm_game_logic STATIC
   game/sim/nav.cpp
   game/sim/walker.cpp
   game/content/walker_model.cpp
+  game/content/raid_boss_models.cpp
   game/sim/npc.cpp
   game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
@@ -193,7 +194,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

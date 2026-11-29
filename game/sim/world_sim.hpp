@@ -308,6 +308,7 @@ public:
     /** Starts a keystone run: party of companions, packs, boss. */
     void enterInstance();
     void skipToFinalBoss();
+    void skipToRaidBoss(int index);
     void leaveInstance();
     bool nearPortal() const;
     bool nearChest() const;
