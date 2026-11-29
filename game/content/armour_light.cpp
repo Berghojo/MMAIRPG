@@ -379,6 +379,10 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lif
         strap.append(hs::sweep(hs::roundRect(0.005f, 0.032f, 0.001f), path, false, {1, 0, 0}));
         // a buckle on the chest and one on the belly, rivets where it crosses the shoulder
         for (int i : {3, 7}) {
+            const float u = float(i) / 10.0f;
+            const float x = c0.x + sx * (0.12f - 0.245f * u), y = top - 0.06f - (top - 0.06f - hip) * u;
+            const Vec3 from{x, y, c0.z + 0.5f};
+            if (length(front[size_t(i)] - (from + Vec3{0, 0, 0.003f + lift})) < 1e-4f) continue;
             const Vec3 along = normalize(front[size_t(i + 1)] - front[size_t(i - 1)]);
             trim.append(buckle(front[size_t(i)], {0, 0, 1}, along, 0.04f, 0.036f));
         }

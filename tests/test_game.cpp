@@ -1616,7 +1616,7 @@ TEST("Figurenmaterialien: Modulation um neutral, jede Spezies bekommt passendes 
     for (game::Species sp : {game::Species::Human, game::Species::Automaton, game::Species::Ratfolk}) {
         const game::Appearance a = game::presetAppearance(sp, 0);
         const auto m = game::slotMaterials(a);
-        CHECK(m[game::CLOTH].relief == game::CM_TWILL && m[game::LEATHER].relief == game::CM_LEATHER);
+        CHECK(m[game::CLOTH].relief == game::CM_BROCADE && m[game::LEATHER].relief == game::CM_QUILTED);
         CHECK(m[game::METAL].relief >= 0 && m[game::TRIM].relief >= 0 && m[game::HAIR].relief == game::CM_HAIR);
         if (sp == game::Species::Automaton) CHECK(m[game::SKIN].relief == game::CM_PLATE);
         if (sp == game::Species::Human) CHECK(m[game::SKIN].relief == game::CM_PORES && m[game::SKIN].reliefScale > 30.0f);

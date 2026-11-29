@@ -745,6 +745,50 @@ MaterialSample hairStrands(float u, float v, const TexNoise& n) {
     return outMod(Col{m, m * 0.98f, m * 0.95f}, rough, h, 1.0f - 0.3f * (1.0f - crown) * (1.0f - crown));
 }
 
+MaterialSample filigreePlate(float u, float v, const TexNoise& n) {
+    const float uw = u - std::floor(u), vw = v - std::floor(v);
+    const float fine = n.gfbm2(u, v, 4, 220, 2);
+    const float p0 = std::abs(std::sin(3.14159265f * (u * 2.0f + 0.22f * std::sin(TAU * v * 2.0f))));
+    const float p1 = std::abs(std::sin(3.14159265f * (v * 2.0f - 0.22f * std::sin(TAU * u * 2.0f))));
+    const float vine = sstep(0.16f, 0.04f, std::min(p0, p1));
+    const float u2 = u * 2.0f - std::floor(u * 2.0f);
+    const float v2 = v * 2.0f - std::floor(v * 2.0f);
+    const float ring = sstep(0.08f, 0.02f, std::abs(std::hypot(u2 - 0.5f, v2 - 0.5f) - 0.26f));
+    const float scroll = std::max(vine, ring * 0.85f);
+    const float patina = sstep(-0.15f, 0.55f, n.gfbm(u + 0.15f, v + 0.35f, 5, 3));
+    const float border = sstep(0.035f, 0.008f, std::min(std::min(uw, 1.0f - uw), std::min(vw, 1.0f - vw)));
+    const float ridge = std::max(scroll, border);
+    const float h = 0.42f + 0.42f * ridge + 0.03f * fine;
+    const float groove = (1.0f - ridge) * (0.45f + 0.55f * patina);
+    const float m = (0.86f + 0.28f * ridge) * (1.0f - 0.28f * groove) + 0.04f * fine;
+    return outMod(Col{m, m * (0.99f + 0.02f * ridge), m * (0.96f + 0.01f * ridge)}, 0.16f * groove - 0.12f * ridge + 0.04f * fine, h, 1.0f - 0.45f * groove);
+}
+
+MaterialSample brocadeCloth(float u, float v, const TexNoise& n) {
+    const float twill = n.gfbm2(u, v, 56, 56, 2);
+    const float dx = std::abs((u * 6.0f - std::floor(u * 6.0f)) - 0.5f);
+    const float dy = std::abs((v * 6.0f - std::floor(v * 6.0f)) - 0.5f);
+    const float diamond = sstep(0.36f, 0.18f, dx + dy);
+    const float fleur = sstep(0.14f, 0.04f, std::hypot(dx, dy));
+    const float motif = std::max(diamond * 0.65f, fleur);
+    const float fold = n.gfbm(u, v, 4, 3);
+    const float h = 0.45f + 0.22f * motif + 0.07f * twill + 0.08f * fold;
+    const float m = (0.92f + 0.20f * motif + 0.05f * twill) * (0.96f + 0.08f * fold);
+    return outMod(Col{m, m * 0.99f, m * 0.98f}, 0.06f * twill - 0.10f * motif, h, 1.0f - 0.18f * (1.0f - motif));
+}
+
+MaterialSample quiltedLeather(float u, float v, const TexNoise& n) {
+    const float grain = n.gfbm(u, v, 28, 3);
+    const float a = (u + v) * 5.0f, b = (u - v) * 5.0f;
+    const float s1 = std::abs((a - std::floor(a)) - 0.5f);
+    const float s2 = std::abs((b - std::floor(b)) - 0.5f);
+    const float seam = sstep(0.06f, 0.015f, std::min(s1, s2));
+    const float pillow = sstep(0.0f, 0.26f, std::min(s1, s2));
+    const float h = 0.46f + 0.30f * pillow + 0.08f * grain - 0.34f * seam;
+    const float m = (0.94f + 0.12f * pillow + 0.05f * grain) * (1.0f - 0.38f * seam);
+    return outMod(Col{m, m * 0.98f, m * 0.95f}, 0.18f * seam - 0.06f * pillow + 0.05f * grain, h, 1.0f - 0.48f * seam);
+}
+
 MaterialSpec spec(const char* name, MaterialRecipe r, uint32_t seed, float normalStrength, float ao, bool cutout = false,
                   bool supersample = false) {
     MaterialSpec s;
@@ -798,7 +842,10 @@ std::vector<MaterialSpec> characterMaterialSpecs(uint32_t seed) {
     s[CM_PLATE] = spec("plate", rivetPlate, seed + 27, 3.0f, 0.5f, false, true);
     s[CM_RUBBER] = spec("rubber", rubber, seed + 28, 1.5f, 0.0f);
     s[CM_HAIR] = spec("hair", hairStrands, seed + 29, 2.0f, 0.5f, false, true);
-    for (MaterialSpec& m : s) m.modulation = true;  // multiplier/offset layers, see outMod
+    s[CM_FILIGREE] = spec("filigree", filigreePlate, seed + 30, 3.4f, 0.55f, false, true);
+    s[CM_BROCADE] = spec("brocade", brocadeCloth, seed + 31, 2.8f, 0.45f, false, true);
+    s[CM_QUILTED] = spec("quilted", quiltedLeather, seed + 32, 3.2f, 0.5f, false, true);
+    for (MaterialSpec& m : s) m.modulation = true;
     return s;
 }
 

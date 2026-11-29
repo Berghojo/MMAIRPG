@@ -42,6 +42,7 @@ add_library(mm_core STATIC
   engine/render/texture_budget.cpp
   engine/render/scan_material.cpp
   engine/render/mesh.cpp
+  engine/render/glb_loader.cpp
   engine/render/hardsurface.cpp
   engine/render/isosurface.cpp
   engine/render/simplify.cpp

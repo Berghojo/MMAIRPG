@@ -267,6 +267,16 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
             trim.append(hs::rivet(p, normalize(q - p), 0.0045f));
         }
     }
+    for (float sx : {-1.0f, 1.0f}) {
+        std::vector<Vec3> rib;
+        for (int k = 0; k <= 6; ++k) {
+            const float u = float(k) / 6.0f;
+            const float a = sx * 0.62f * u;
+            const float ty = yc + 0.01f + 0.14f * u;
+            rib.push_back(lf.point(ty, a, out + 0.006f));
+        }
+        trim.append(hs::sweep(hs::roundRect(0.007f, 0.011f, 0.0015f), rib, false, {0, 1, 0}));
+    }
     emit(S, chest, trimSlot, std::move(trim));
     emit(S, chest, GLOW, std::move(glow));
     emit(S, spine, slot, std::move(plate));

@@ -2286,6 +2286,10 @@ void dressOutfit(Sculptor& S) {
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
+    if (torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS)) drapedCoattails(S, torso == Torso::FieldCoat ? tm : CLOTH2, TRIM);
+    if (torso == Torso::FieldCoat || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
+    if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
+        beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
     if (o.heavy) {  // Bollwerk: four big riveted lames under the faulds, brass-edged

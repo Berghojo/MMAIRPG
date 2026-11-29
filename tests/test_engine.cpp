@@ -14,6 +14,7 @@
 #include "engine/gfx/font_atlas.hpp"
 #include "engine/render/art_style.hpp"
 #include "engine/render/gaslight_math.hpp"
+#include "engine/render/glb_loader.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
@@ -1102,4 +1103,81 @@ TEST("Vereinfachung mit Herkunft: Vertices bleiben auf ihren Eingabepunkten") {
     CHECK(indices.size() / 3 < trianglesBefore);
     CHECK_EQ(origin.size(), simplified.size());
     for (size_t i = 0; i < simplified.size(); ++i) CHECK(length(simplified[i] - input[origin[i]]) == 0.0f);
+}
+
+TEST("GLB-Loader: laedt binaeres glTF 2.0 inklusive Skinning-Gewichte") {
+    std::vector<uint8_t> bin;
+    auto pushBytes = [&](const void* ptr, size_t n) {
+        const auto* b = static_cast<const uint8_t*>(ptr);
+        bin.insert(bin.end(), b, b + n);
+    };
+    const float pos[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const float norm[9] = {0, 0, 1, 0, 0, 1, 0, 0, 1};
+    const float uv[6] = {0, 0, 1, 0, 0, 1};
+    const uint8_t jnt[12] = {2, 5, 0, 0, 2, 0, 0, 0, 5, 0, 0, 0};
+    const float wgt[12] = {0.75f, 0.25f, 0, 0, 1.0f, 0, 0, 0, 1.0f, 0, 0, 0};
+    const uint16_t idx[4] = {0, 1, 2, 0};
+    const size_t posOff = bin.size();
+    pushBytes(pos, sizeof(pos));
+    const size_t normOff = bin.size();
+    pushBytes(norm, sizeof(norm));
+    const size_t uvOff = bin.size();
+    pushBytes(uv, sizeof(uv));
+    const size_t jntOff = bin.size();
+    pushBytes(jnt, sizeof(jnt));
+    const size_t wgtOff = bin.size();
+    pushBytes(wgt, sizeof(wgt));
+    const size_t idxOff = bin.size();
+    pushBytes(idx, sizeof(idx));
+
+    std::ostringstream js;
+    js << "{\"asset\":{\"version\":\"2.0\"},\"bufferViews\":["
+       << "{\"buffer\":0,\"byteOffset\":" << posOff << ",\"byteLength\":36},"
+       << "{\"buffer\":0,\"byteOffset\":" << normOff << ",\"byteLength\":36},"
+       << "{\"buffer\":0,\"byteOffset\":" << uvOff << ",\"byteLength\":24},"
+       << "{\"buffer\":0,\"byteOffset\":" << jntOff << ",\"byteLength\":12},"
+       << "{\"buffer\":0,\"byteOffset\":" << wgtOff << ",\"byteLength\":48},"
+       << "{\"buffer\":0,\"byteOffset\":" << idxOff << ",\"byteLength\":6}"
+       << "],\"accessors\":["
+       << "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+       << "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},"
+       << "{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"},"
+       << "{\"bufferView\":3,\"componentType\":5121,\"count\":3,\"type\":\"VEC4\"},"
+       << "{\"bufferView\":4,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},"
+       << "{\"bufferView\":5,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}"
+       << "],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2,\"JOINTS_0\":3,\"WEIGHTS_0\":4},\"indices\":5}]}]}";
+    std::string jsonStr = js.str();
+    while (jsonStr.size() % 4 != 0) jsonStr.push_back(' ');
+
+    std::vector<uint8_t> glb;
+    auto pushU32 = [&](uint32_t v) {
+        const uint8_t* b = reinterpret_cast<const uint8_t*>(&v);
+        glb.insert(glb.end(), b, b + 4);
+    };
+    const uint32_t total = uint32_t(12 + 8 + jsonStr.size() + 8 + bin.size());
+    pushU32(0x46546C67u);
+    pushU32(2u);
+    pushU32(total);
+    pushU32(uint32_t(jsonStr.size()));
+    pushU32(0x4E4F534Au);
+    glb.insert(glb.end(), jsonStr.begin(), jsonStr.end());
+    pushU32(uint32_t(bin.size()));
+    pushU32(0x004E4942u);
+    glb.insert(glb.end(), bin.begin(), bin.end());
+
+    MeshData out;
+    std::string err;
+    CHECK(parseGlb(glb.data(), glb.size(), out, &err));
+    CHECK_EQ(out.vertices.size(), size_t(3));
+    CHECK_EQ(out.indices.size(), size_t(3));
+    CHECK_EQ(out.skin.size(), size_t(3));
+    CHECK_NEAR(out.vertices[1].px, 1.0f, 1e-5);
+    CHECK_NEAR(out.vertices[2].v, 1.0f, 1e-5);
+    CHECK_EQ(int(out.skin[0].bone[0]), 2);
+    CHECK_EQ(int(out.skin[0].bone[1]), 5);
+    CHECK(std::abs(int(out.skin[0].weight[0]) - 191) <= 1);
+    CHECK(std::abs(int(out.skin[0].weight[1]) - 64) <= 1);
+
+    glb[0] = 0;
+    CHECK(!parseGlb(glb.data(), glb.size(), out, &err));
 }

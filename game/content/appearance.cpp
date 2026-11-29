@@ -620,11 +620,11 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
     relief(HAIR, CM_HAIR, HAIR_RELIEF_TILE, HAIR_RELIEF_DEPTH);
-    relief(CLOTH, CM_TWILL, 0.045f, 0.7f);     // 48 threads: ~0.9 mm (coat wool, drill)
-    relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);    // 32 threads: ~1.25 mm (canvas, linen)
-    relief(LEATHER, CM_LEATHER, 0.06f, 1.0f);  // pebbled grain ~1.4 mm
-    relief(METAL, metalK >= 3 ? CM_HAMMERED : CM_BRUSHED, metalK >= 3 ? 0.1f : 0.12f, 1.0f);  // bronze, copper are beaten
-    relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_HAMMERED, 0.1f, 1.0f);              // brass fittings: ~8 mm dents
+    relief(CLOTH, CM_BROCADE, 0.09f, 0.85f);
+    relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);
+    relief(LEATHER, CM_QUILTED, 0.075f, 0.95f);
+    relief(METAL, (metalK <= 2 || metalK >= 5) ? CM_FILIGREE : CM_HAMMERED, (metalK <= 2 || metalK >= 5) ? 0.14f : 0.1f, 1.15f);
+    relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_FILIGREE, 0.11f, 1.0f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)

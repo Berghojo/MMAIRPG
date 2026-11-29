@@ -12,7 +12,21 @@ enum VegetationLayer { V_BARK = 0, V_NEEDLES, V_LEAVES, V_BIRCH, VEGETATION_LAYE
  * Tileable character surface detail (bindings 12-14): albedo = multiplier x0.5 + roughness offset around
  * 0.5, normal, aux (ao, height). Pores tile in the body UVs, the rest triplanar in bind space.
  */
-enum CharacterLayer { CM_PORES = 0, CM_CANVAS, CM_TWILL, CM_LEATHER, CM_BRUSHED, CM_HAMMERED, CM_PLATE, CM_RUBBER, CM_HAIR, CHARACTER_LAYERS };
+enum CharacterLayer {
+    CM_PORES = 0,
+    CM_CANVAS,
+    CM_TWILL,
+    CM_LEATHER,
+    CM_BRUSHED,
+    CM_HAMMERED,
+    CM_PLATE,
+    CM_RUBBER,
+    CM_HAIR,
+    CM_FILIGREE,
+    CM_BROCADE,
+    CM_QUILTED,
+    CHARACTER_LAYERS
+};
 struct CharacterScanTuning {
     mm::scan::ModulationTuning bake;
     float reliefStrength;

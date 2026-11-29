@@ -4,7 +4,9 @@
 // quadric edge collapses. Textures are projected from world space by CITY_FS (no CF_MESHUV), so pieces can be
 // scaled without stretching bricks.
 #include <cmath>
+#include <filesystem>
 
+#include "engine/render/glb_loader.hpp"
 #include "engine/render/hardsurface.hpp"
 #include "game/content/buildings.hpp"
 #include "game/content/materials.hpp"
@@ -551,28 +553,42 @@ Parts elevatorPavilion() {
     return m;
 }
 
+void applyCustomGlbOverride(const char* name, KitPiece& k) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path p = fs::path("assets") / "models" / "city" / (std::string(name) + ".glb");
+    if (!fs::is_regular_file(p, ec)) return;
+    MeshData custom;
+    if (!mm::loadGlbFile(p.string(), custom) || custom.indices.empty()) return;
+    for (mm::MeshVertex& v : custom.vertices) v.layer = C_STONE;
+    k.lod[0] = std::move(custom);
+}
+
 }
 
 void addModelledPieces(std::vector<KitPiece>& k) {
-    auto set = [&](Piece p, KitPiece v) { k[size_t(int(p))] = std::move(v); };
-    set(Piece::TurretStorey, kit(turretStorey(), 0.02f, 90, 1500));
-    set(Piece::TurretCorbel, kit(turretCorbel(), 0.02f, 90, 1200));
-    set(Piece::TurretRoof, kit(turretRoof(), 0.02f, 120, 2500));
-    set(Piece::Spire, kit(spire(), 0.004f, 150, 3000));
-    set(Piece::TowerStorey, kit(towerStorey(), 0.004f, 120, 2500));
-    set(Piece::ClockFace, kit(clockFace(), 0.01f, 150, 2500));
-    set(Piece::BridgeSegment, kit(bridgeSegment(), 0.03f, 80, 900));
-    set(Piece::Airship, kit(airship(), 0.15f, 300, 4000));
-    set(Piece::AetherCrown, kit(aetherCrown(), 0.012f, 160, 3200));
-    set(Piece::StreetArch, kit(streetArch(), 0.02f, 100, 1400));
-    set(Piece::HeroStatue, kit(heroStatue(), 0.04f, 120, 2200));
-    set(Piece::AetherOrrery, kit(aetherOrrery(), 0.05f, 140, 2500));
-    set(Piece::HarborShip, kit(harborShip(), 0.12f, 220, 3500));
-    set(Piece::HarborCrane, kit(harborCrane(), 0.06f, 140, 2400));
-    set(Piece::PierDeck, kit(pierDeck(), 0.06f, 160, 2400));
-    set(Piece::Banner, kit(banner(), 0.02f, 80, 900));
-    set(Piece::Windmill, kit(windmill(), 0.08f, 200, 3500));
-    set(Piece::ElevatorPavilion, kit(elevatorPavilion(), 0.04f, 140, 2200));
+    auto set = [&](Piece p, const char* name, KitPiece v) {
+        applyCustomGlbOverride(name, v);
+        k[size_t(int(p))] = std::move(v);
+    };
+    set(Piece::TurretStorey, "turret_storey", kit(turretStorey(), 0.02f, 90, 1500));
+    set(Piece::TurretCorbel, "turret_corbel", kit(turretCorbel(), 0.02f, 90, 1200));
+    set(Piece::TurretRoof, "turret_roof", kit(turretRoof(), 0.02f, 120, 2500));
+    set(Piece::Spire, "spire", kit(spire(), 0.004f, 150, 3000));
+    set(Piece::TowerStorey, "tower_storey", kit(towerStorey(), 0.004f, 120, 2500));
+    set(Piece::ClockFace, "clock_face", kit(clockFace(), 0.01f, 150, 2500));
+    set(Piece::BridgeSegment, "bridge_segment", kit(bridgeSegment(), 0.03f, 80, 900));
+    set(Piece::Airship, "airship", kit(airship(), 0.15f, 300, 4000));
+    set(Piece::AetherCrown, "aether_crown", kit(aetherCrown(), 0.012f, 160, 3200));
+    set(Piece::StreetArch, "street_arch", kit(streetArch(), 0.02f, 100, 1400));
+    set(Piece::HeroStatue, "hero_statue", kit(heroStatue(), 0.04f, 120, 2200));
+    set(Piece::AetherOrrery, "aether_orrery", kit(aetherOrrery(), 0.05f, 140, 2500));
+    set(Piece::HarborShip, "harbor_ship", kit(harborShip(), 0.12f, 220, 3500));
+    set(Piece::HarborCrane, "harbor_crane", kit(harborCrane(), 0.06f, 140, 2400));
+    set(Piece::PierDeck, "pier_deck", kit(pierDeck(), 0.06f, 160, 2400));
+    set(Piece::Banner, "banner", kit(banner(), 0.02f, 80, 900));
+    set(Piece::Windmill, "windmill", kit(windmill(), 0.08f, 200, 3500));
+    set(Piece::ElevatorPavilion, "elevator_pavilion", kit(elevatorPavilion(), 0.04f, 140, 2200));
 }
 
 }  // namespace game

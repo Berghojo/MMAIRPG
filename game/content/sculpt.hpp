@@ -350,6 +350,9 @@ void heavyGorget(Sculptor& S, int slot, int trimSlot);
 void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]);
 /** Patch pockets with a flap (flapSlot) and a brass button on the hips of a long coat. */
 void coatPockets(Sculptor& S, int slot, int flapSlot, int trimSlot);
+void drapedCoattails(Sculptor& S, int slot, int trimSlot);
+void coatCollar(Sculptor& S, int slot, int trimSlot);
+void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials);
 
 /** Modelled boot detail (armour_gear.cpp) over the sculpted boots, shaft top at shin-local y `top`. */
 struct BootDetail {

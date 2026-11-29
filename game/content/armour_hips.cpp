@@ -562,4 +562,111 @@ void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]) {
     }
 }
 
+void drapedCoattails(Sculptor& S, int slot, int trimSlot) {
+    const HumanoidRig& r = S.r;
+    const Probe pr(S);
+    const float yTop = S.P(r.pelvis, {0, 0.01f, 0}).y;
+    for (int s = 0; s < 2; ++s) {
+        const int th = r.thigh[size_t(s)];
+        const LimbFrame L(S, th);
+        const float dTop = (L.o.y - yTop) / std::max(0.3f, -L.axis.y);
+        const float d0 = dTop - 0.02f, d1 = dTop + 0.44f;
+        auto ang = [](float u) { return 1.15f + 1.65f * u; };
+        ProbeGrid g(pr, 10, 10, [&](float u, float w) { return L.o + L.axis * (d0 + (d1 - d0) * w) + L.dir(ang(u)) * 0.28f; },
+                    [&](float u, float) { return L.dir(ang(u)) * -1.0f; }, 0.28f);
+        g.smooth(5);
+        g.clearOf(pr, 0.002f);
+        hs::Soup cloth, trim;
+        auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+            const float flare = 0.006f + 0.032f * v * v + 0.006f * std::sin(PI * u);
+            g.at(u, v, flare, p, n);
+        };
+        cloth.append(hs::plate(f, 10, 7, 0.0045f, 0.0f, 5u));
+        std::vector<Vec3> hem;
+        for (int k = 0; k <= 10; ++k) {
+            Vec3 p, n;
+            f(float(k) / 10.0f, 1.0f, p, n);
+            hem.push_back(p + n * 0.005f);
+        }
+        Vec3 mp, mn;
+        f(0.5f, 1.0f, mp, mn);
+        trim.append(hs::sweep(hs::roundRect(0.0035f, 0.0085f, 0.001f), hem, false, cross(normalize(hem.back() - hem.front()), mn)));
+        const Vec3 ga = L.o + L.axis * d0, gb = L.o + L.axis * d1;
+        emitBlend(S, th, slot, std::move(cloth), r.pelvis, 0.85f, 0.15f, ga, gb);
+        emitBlend(S, th, trimSlot, std::move(trim), r.pelvis, 0.85f, 0.15f, ga, gb);
+    }
+}
+
+void coatCollar(Sculptor& S, int slot, int trimSlot) {
+    const HumanoidRig& r = S.r;
+    const Probe pr(S);
+    const Vec3 chPos = S.P(r.chest, {0, 0.17f, 0});
+    const Vec3 nkPos = S.P(r.neck, {0, 0.055f, 0});
+    const float yb = chPos.y - 0.015f, yt = std::max(yb + 0.06f, nkPos.y);
+    auto center = [&](float y) {
+        const float t = std::clamp((y - yb) / std::max(0.01f, yt - yb), 0.0f, 1.0f);
+        return Vec3{chPos.x + (nkPos.x - chPos.x) * t, y, chPos.z + (nkPos.z - chPos.z) * t};
+    };
+    auto radial = [](float a) { return Vec3{std::sin(a), 0, std::cos(a)}; };
+    ProbeGrid g(pr, 16, 4,
+                [&](float u, float v) {
+                    const float a = 0.52f + (2.0f * PI - 1.04f) * u;
+                    return center(yb + (yt - yb) * v) + radial(a) * 0.24f;
+                },
+                [&](float u, float) { return radial(0.52f + (2.0f * PI - 1.04f) * u) * -1.0f; }, 0.24f);
+    g.smooth(3);
+    g.clearOf(pr, 0.002f);
+    hs::Soup collar, trim;
+    auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+        const float a = 0.52f + (2.0f * PI - 1.04f) * u;
+        const float rise = 0.004f + 0.014f * v * (0.4f + 0.6f * std::max(0.0f, -std::cos(a)));
+        g.at(u, v, rise, p, n);
+    };
+    collar.append(hs::plate(f, 16, 4, 0.0045f, 0.0f, 5u));
+    std::vector<Vec3> topEdge;
+    for (int k = 0; k <= 16; ++k) {
+        Vec3 p, n;
+        f(float(k) / 16.0f, 1.0f, p, n);
+        topEdge.push_back(p + n * 0.005f);
+    }
+    trim.append(hs::sweep(hs::roundRect(0.003f, 0.007f, 0.001f), topEdge, false, {0, 1, 0}));
+    for (float u : {0.04f, 0.96f}) {
+        Vec3 p, n;
+        f(u, 0.55f, p, n);
+        trim.append(hs::rivet(p + n * 0.005f, n, 0.0045f));
+    }
+    emitBlend(S, r.neck, slot, std::move(collar), r.chest, 0.78f, 0.22f, center(yb), center(yt));
+    emitBlend(S, r.neck, trimSlot, std::move(trim), r.chest, 0.78f, 0.22f, center(yb), center(yt));
+}
+
+void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials) {
+    const HumanoidRig& r = S.r;
+    const Probe pr(S);
+    const Vec3 p0 = S.P(r.pelvis, {0, 0.042f, 0});
+    hs::Soup pouch, trim, glow;
+    for (float a : {-1.42f, 1.42f, 0.78f}) {
+        const Vec3 dir{std::sin(a), 0, std::cos(a)};
+        Hit h;
+        if (!pr.hit(p0 + dir * 0.35f, dir * -1.0f, 0.35f, h)) continue;
+        const Mat4 at = frameZ(h.p + h.n * 0.015f, h.n, {0, 1, 0});
+        pouch.append(hs::box({0, -0.005f, 0}, {0.032f, 0.038f, 0.016f}, 0.005f), at);
+        pouch.append(hs::box({0, 0.012f, 0.016f}, {0.035f, 0.026f, 0.003f}, 0.002f), at);
+        trim.append(hs::rivet(at.transformPoint({0, -0.01f, 0.020f}), h.n, 0.0048f, 8));
+    }
+    if (vials) {
+        for (float a : {-0.72f, -0.88f}) {
+            const Vec3 dir{std::sin(a), 0, std::cos(a)};
+            Hit h;
+            if (!pr.hit(p0 + dir * 0.35f, dir * -1.0f, 0.35f, h)) continue;
+            const Mat4 at = Mat4::translate(h.p + h.n * 0.014f);
+            trim.append(hs::cylinder(0.012f, 0.035f, 0.048f, 8, 0.001f), at);
+            trim.append(hs::cylinder(0.012f, -0.038f, -0.024f, 8, 0.001f), at);
+            glow.append(hs::cylinder(0.0105f, -0.025f, 0.036f, 8), at);
+        }
+    }
+    emit(S, r.pelvis, slot, std::move(pouch));
+    emit(S, r.pelvis, trimSlot, std::move(trim));
+    emit(S, r.pelvis, glowSlot, std::move(glow));
+}
+
 }  // namespace game::sculpt
