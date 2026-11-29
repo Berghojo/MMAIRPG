@@ -28,12 +28,12 @@ using namespace mm;
 namespace {
 
 constexpr float DELTA_UNIT = 1.0f / 50000.0f;
-constexpr float MASCULINE_TAPER = 1.0f;
+constexpr float MASCULINE_TAPER = 1.25f;
 constexpr float BREAST_FIRMNESS = 1.0f;
-constexpr float BUST_LIFT = 0.02f;
+constexpr float BUST_LIFT = 0.028f;
 constexpr Vec3 BUST_LIFT_REACH{0.08f, 0.11f, 0.1f};
 constexpr float BUST_TISSUE_DEPTH = 0.07f;
-constexpr float BUST_RADIUS = 0.08f, BUST_ROUNDING = 0.4f, BUST_ROUND_REACH = 1.8f;
+constexpr float BUST_RADIUS = 0.082f, BUST_ROUNDING = 0.52f, BUST_ROUND_REACH = 1.85f;
 constexpr float BUST_SHAPED_FROM_CHEST = 0.2f, BUST_FULLY_SHAPED_CHEST = 0.4f;
 constexpr float SHOULDER_NARROWING_FROM = 0.35f;
 
@@ -557,7 +557,7 @@ HumanBody buildHumanBody(const Appearance& look) {
         float k;
     };
     static constexpr Map MAP[] = {
-        {SL_SHOULDERS, "shoulders", 0.8f}, {SL_WAIST, "waist", 0.8f}, {SL_HIPS, "hips", 0.7f}, {SL_HIPS, "buttocks", 0.5f},
+        {SL_SHOULDERS, "shoulders", 0.85f}, {SL_WAIST, "waist", 1.05f}, {SL_HIPS, "hips", 0.85f}, {SL_HIPS, "buttocks", 0.65f},
         {SL_ARMS, "arms", 0.7f}, {SL_LEGS, "legs", 0.7f}, {SL_NECK, "neck", 0.7f}, {SL_HEAD, "head-horiz", 0.4f}, {SL_HEAD, "head-vert", 0.4f},
         {SL_HEAD, "head-depth", 0.4f}, {SL_FACE_WIDTH, "head-horiz", 0.5f}, {SL_FACE_LENGTH, "head-vert", 0.5f}, {SL_FOREHEAD, "forehead", 0.7f},
         {SL_JAW, "jaw", 0.7f}, {SL_JAW, "chin-width", 0.4f}, {SL_CHIN_LENGTH, "chin-length", 0.7f}, {SL_CHIN_JUT, "chin-jut", 0.7f},
@@ -569,9 +569,9 @@ HumanBody buildHumanBody(const Appearance& look) {
         {SL_LIP_LOWER, "lip-lower", 0.8f}, {SL_EAR_SIZE, "ear-size", 0.7f}, {SL_EAR_POINT, "ear-point", 0.8f},
     };
     for (const Map& m : MAP) detail(m.target, look.c(m.s) * m.k);
-    detail("chest", look.c(SL_CHEST) * 0.6f * gw[1]);  // men: broader chest
+    detail("chest", look.c(SL_CHEST) * 0.75f * gw[1]);
     detail("torso-v", look.c(SL_CHEST) * MASCULINE_TAPER * gw[1]);
-    detail("stomach", -0.35f);                         // flat stomachs
+    detail("stomach", -0.45f);
     detail("nose-volume", -0.2f * fem);
 
     // ---- joints (bone heads of the MakeHuman rig) and the fit: hips at the rig's height, soles on the ground

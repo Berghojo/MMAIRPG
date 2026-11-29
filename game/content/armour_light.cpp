@@ -97,7 +97,7 @@ hs::Soup spike(Vec3 base, Vec3 dir, float radius, float length) {
 }
 }  // namespace
 
-constexpr int PAULDRON_SEGMENTS = 14;
+constexpr int PAULDRON_SEGMENTS = 16;
 
 namespace {
 constexpr float CRESTED_LAME_POINT = 0.22f;
@@ -131,9 +131,9 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
     const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : style == PauldronStyle::Winged ? CRESTED_LAME_POINT * 1.15f : 0.0f;
     hs::Soup plate, trim;
     for (int i = 0; i < lames; ++i) {
-        Dome d{{sx * 0.02f, (0.03f - 0.046f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
-               Vec3{0.108f + 0.009f * float(i), i == 0 ? 0.094f : 0.075f, 0.108f + 0.009f * float(i)} * size};
-        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.62f : 1.82f;
+        Dome d{{sx * 0.018f, (0.028f - 0.044f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
+               Vec3{0.098f + 0.008f * float(i), i == 0 ? 0.088f : 0.070f, 0.098f + 0.008f * float(i)} * size};
+        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.60f : 1.80f;
         const float span = i == 0 ? 1.85f : 1.7f;
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
             const float chevron = point * (1.0f - std::abs(2.0f * u - 1.0f));
@@ -141,9 +141,9 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
         };
         plate.append(hs::plate(f, PAULDRON_SEGMENTS, i == 0 ? 5 : 3, 0.006f));
         std::vector<Vec3> rim;
-        for (int k = 0; k <= 7; ++k) {
+        for (int k = 0; k <= 14; ++k) {
             Vec3 p, n;
-            f(float(k) / 7.0f, 1.0f, p, n);
+            f(float(k) / 14.0f, 1.0f, p, n);
             rim.push_back(p + n * 0.004f);
         }
         trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH, EDGE_BAR_HEIGHT, 0.0015f), rim, false, {0, 1, 0}));
@@ -153,7 +153,7 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
             trim.append(hs::rivet(p + n * 0.006f, n, BIG_RIVET));
         }
     }
-    Dome d{{sx * 0.02f, 0.03f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.108f, 0.094f, 0.108f} * size};
+    Dome d{{sx * 0.018f, 0.028f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.098f, 0.088f, 0.098f} * size};
     std::vector<Vec3> ridge;
     for (int k = 0; k <= 6; ++k) {
         Vec3 p, n;
@@ -283,15 +283,15 @@ void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
             const float bulge = std::sin(PI * v) * std::cos(0.75f * a);
             loftAt(kl, t, a, 0.004f + 0.024f * bulge * bulge, p, n);  // a dome, highest over the kneecap
         };
-        cop.append(hs::plate(f, 8, 5, 0.005f));
+        cop.append(hs::plate(f, 12, 6, 0.005f));
         for (float v : {0.0f, 1.0f}) {
             std::vector<Vec3> edge;
-            for (int k = 0; k <= 8; ++k) {
+            for (int k = 0; k <= 12; ++k) {
                 Vec3 p, n;
-                f(float(k) / 8.0f, v, p, n);
+                f(float(k) / 12.0f, v, p, n);
                 edge.push_back(p + n * 0.0035f);
             }
-            trim.append(hs::sweep(hs::roundRect(0.008f, 0.006f, 0.0f), edge, false, {0, 1, 0}));
+            trim.append(hs::sweep(hs::roundRect(0.008f, 0.006f, 0.001f), edge, false, {0, 1, 0}));
         }
         // a fan (wing) on the outside of the knee
         auto w = [&](float u, float v, Vec3& p, Vec3& n) {
@@ -328,11 +328,11 @@ void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over) {
             const float t0 = 0.085f + 0.072f * float(i), t1 = t0 + 0.088f, out = 0.008f + 0.004f * float(i);
             const float half = 1.2f - 0.08f * float(i);
             auto f = [&](float u, float v, Vec3& p, Vec3& n) { loftAt(gl, t0 + (t1 - t0) * v, (u - 0.5f) * 2 * half, out, p, n); };
-            plate.append(hs::plate(f, 6, 2, 0.005f));
+            plate.append(hs::plate(f, 10, 3, 0.005f));
             std::vector<Vec3> edge;
-            for (int k = 0; k <= 6; ++k) {
+            for (int k = 0; k <= 10; ++k) {
                 Vec3 p, n;
-                f(float(k) / 6.0f, 1.0f, p, n);
+                f(float(k) / 10.0f, 1.0f, p, n);
                 edge.push_back(p + n * 0.0035f);
             }
             trim.append(hs::sweep(hs::roundRect(0.008f, 0.005f, 0.0f), edge, false, {0, 1, 0}));

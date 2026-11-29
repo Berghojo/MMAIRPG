@@ -83,20 +83,20 @@ void tassets(Sculptor& S, const TassetSpec& t) {
                 g.at(u, w0 + (w1 - w0) * v, out + flare * v + t.bow * std::sin(PI * u), p, n);
             };
             const bool leather = i == 0 && t.firstSlot != t.slot;
-            (leather ? first : plate).append(hs::plate(f, 10, 3, leather ? 0.0045f : 0.0032f, leather ? 0.0f : 0.0021f, i + 1 == t.lames ? 5u : 1u));
+            (leather ? first : plate).append(hs::plate(f, 14, 4, leather ? 0.0045f : 0.0032f, leather ? 0.0f : 0.0021f, i + 1 == t.lames ? 5u : 1u));
             const float thick = leather ? 0.0045f : 0.0032f;
             for (float u : {0.1f, 0.5f, 0.9f}) {
                 Vec3 p, n;
                 f(u, leather ? 0.75f : 0.3f, p, n);
                 trim.append(hs::rivet(p + n * thick, n, 0.0036f));
             }
-            if (t.edgeTrim) {  // forged brass bar along the visible (upper) edge, and under the last lame
+            if (t.edgeTrim) {
                 for (int e = 0; e < (i + 1 == t.lames ? 2 : 1); ++e) {
                     const float v = float(e);
                     std::vector<Vec3> edge;
-                    for (int k = 0; k <= 10; ++k) {
+                    for (int k = 0; k <= 14; ++k) {
                         Vec3 p, n;
-                        f(float(k) / 10.0f, v, p, n);
+                        f(float(k) / 14.0f, v, p, n);
                         edge.push_back(p + n * (thick + 0.0015f));
                     }
                     Vec3 p, n;

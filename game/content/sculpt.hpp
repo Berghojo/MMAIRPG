@@ -187,16 +187,13 @@ public:
     struct Modelled {
         int bone, slot;
         mm::hs::Soup soup;
-        float crease = ARMOUR_CREASE;  // faces meeting at more than this keep their own normal (hard, faceted plate)
-        int8_t equip = -1;             // EquipSlot it belongs to (as Layer::equip), -1 for none
-        /** Optional second bone: its weight runs linearly from `w2a` at bind-space point `ga` to `w2b` at `gb`
-         * (clamped; constant `w2a` if ga == gb). Tassets hang from the belt this way and still follow the thigh. */
+        float crease = ARMOUR_CREASE;
+        int8_t equip = -1;
         int bone2 = -1;
         float w2a = 0, w2b = 0;
         mm::Vec3 ga{}, gb{};
     };
-    /** Hard-surface armour reads as forged, faceted plate: facets meeting at more than this many degrees stay hard. */
-    static constexpr float ARMOUR_CREASE = 14.0f;
+    static constexpr float ARMOUR_CREASE = 54.0f;
     std::vector<Modelled> modelled;
     std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
     std::optional<FacialHairGrowth> facialHairGrowth;

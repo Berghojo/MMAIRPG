@@ -54,35 +54,38 @@ void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> si
         hs::Soup plate, trim;
         const int LAMES = 4;
         for (int i = 0; i < LAMES; ++i) {
-            Dome d{{sx * 0.022f, (0.04f - 0.058f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
-                   Vec3{0.148f + 0.012f * float(i), i == 0 ? 0.125f : 0.1f, 0.148f + 0.012f * float(i)} * size};
-            const float th0 = i == 0 ? 0.0f : 1.22f, th1 = i == 0 ? 1.5f : 1.86f;
-            const float span = i == 0 ? 1.95f : 1.85f;
-            auto f = [&](float u, float v, Vec3& p, Vec3& n) { d.at(th0 + (th1 - th0) * v, (u - 0.5f) * 2 * span, p, n); };
-            plate.append(hs::plate(f, 8, i == 0 ? 4 : 2, 0.009f));
+            Dome d{{sx * 0.018f, (0.036f - 0.052f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
+                   Vec3{0.122f + 0.008f * float(i), i == 0 ? 0.106f : 0.084f, 0.122f + 0.008f * float(i)} * size};
+            const float th0 = i == 0 ? 0.0f : 1.18f, th1 = i == 0 ? 1.48f : 1.80f;
+            const float span = i == 0 ? 1.92f : 1.82f;
+            auto f = [&](float u, float v, Vec3& p, Vec3& n) {
+                const float gothic = 0.14f * (1.0f - std::abs(2.0f * u - 1.0f));
+                d.at(th0 + (th1 + gothic - th0) * v, (u - 0.5f) * 2 * span, p, n);
+            };
+            plate.append(hs::plate(f, 14, i == 0 ? 5 : 3, 0.0075f));
             std::vector<Vec3> rim;
-            for (int k = 0; k <= 8; ++k) {
+            for (int k = 0; k <= 14; ++k) {
                 Vec3 p, n;
-                f(float(k) / 8.0f, 1.0f, p, n);
-                rim.push_back(p + n * 0.005f);
+                f(float(k) / 14.0f, 1.0f, p, n);
+                rim.push_back(p + n * 0.0045f);
             }
-            trim.append(hs::sweep(hs::roundRect(0.014f, 0.009f, 0.0f), rim, false, {0, 1, 0}));
+            trim.append(hs::sweep(hs::roundRect(0.013f, 0.008f, 0.001f), rim, false, {0, 1, 0}));
             for (int k = 1; k < 8; ++k) {
                 Vec3 p, n;
-                f(float(k) / 8.0f, 0.82f, p, n);
-                trim.append(hs::rivet(p + n * 0.008f, n, 0.0062f));
+                f(float(k) / 8.0f, 0.80f, p, n);
+                trim.append(hs::rivet(p + n * 0.007f, n, 0.0056f));
             }
         }
         {
-            Dome d{{sx * 0.022f, 0.04f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.148f, 0.125f, 0.148f} * size};
+            Dome d{{sx * 0.018f, 0.036f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.122f, 0.106f, 0.122f} * size};
             std::vector<Vec3> ridge;
-            for (int k = 0; k <= 6; ++k) {
+            for (int k = 0; k <= 12; ++k) {
                 Vec3 p, n;
-                const float ph = -1.6f + 3.2f * float(k) / 6.0f;
+                const float ph = -1.6f + 3.2f * float(k) / 12.0f;
                 d.at(0.55f, ph, p, n);
-                ridge.push_back(p + n * 0.011f);
+                ridge.push_back(p + n * 0.0095f);
             }
-            trim.append(hs::sweep(hs::roundRect(0.014f, 0.012f, 0.0f), ridge, false, {0, 1, 0}));
+            trim.append(hs::sweep(hs::roundRect(0.012f, 0.010f, 0.001f), ridge, false, {0, 1, 0}));
             Vec3 p, n;
             d.at(0.0f, 0.0f, p, n);
             trim.append(hs::rivet(p + n * 0.009f, n, 0.016f, 8));
@@ -118,44 +121,41 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
                 p = ul.point(t, a, out);
                 n = normalize(ul.point(t, a, out + 0.01f) - p);
             };
-            plate.append(hs::trimmedPlate(f, [](float, float) { return 1.0f; }, 10, 2, 0.007f, true).soup);
+            plate.append(hs::trimmedPlate(f, [](float, float) { return 1.0f; }, 14, 3, 0.0065f, true).soup);
             std::vector<Vec3> ring;
-            for (int k = 0; k < 10; ++k) {
+            for (int k = 0; k < 14; ++k) {
                 Vec3 p, n;
-                f(float(k) / 10.0f, 1.0f, p, n);
+                f(float(k) / 14.0f, 1.0f, p, n);
                 ring.push_back(p + n * 0.004f);
             }
-            trim.append(hs::sweep(hs::roundRect(0.008f, 0.012f, 0.0f), ring, true, {0, 1, 0}));
+            trim.append(hs::sweep(hs::roundRect(0.008f, 0.011f, 0.001f), ring, true, {0, 1, 0}));
         }
         emit(S, ua, slot, std::move(plate));
         emit(S, ua, trimSlot, std::move(trim));
-        // couter: a cup over the elbow (forearm frame, the elbow points back: -Z)
         {
             hs::Soup cup;
-            Dome d{{0, 0.0f, -0.015f}, {0, 0, -1}, {0, 1, 0}, {sx, 0, 0}, {0.07f + inflate, 0.075f, 0.075f}};
-            // here "o" is the back of the elbow: theta from the top, phi around it
+            Dome d{{0, 0.0f, -0.015f}, {0, 0, -1}, {0, 1, 0}, {sx, 0, 0}, {0.066f + inflate, 0.072f, 0.072f}};
             auto f = [&](float u, float v, Vec3& p, Vec3& n) { d.at(0.35f + 1.9f * v, (u - 0.5f) * 2.4f, p, n); };
-            cup.append(hs::plate(f, 6, 4, 0.008f));
+            cup.append(hs::plate(f, 10, 5, 0.007f));
             emit(S, fa, slot, toBind(S, fa, cup));
         }
-        // gauntlet cuff: a flared bell over the wrist end of the vambrace
         {
             const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.15f, -0.25f, inflate, st);
             hs::Soup cuff, rim;
             auto f = [&](float u, float v, Vec3& p, Vec3& n) {
                 const float a = u * 2 * PI, t = 0.19f + 0.075f * v;
-                const float out = 0.014f + 0.035f * v * v;
+                const float out = 0.012f + 0.032f * v * v;
                 p = fl.point(t, a, out);
                 n = normalize(fl.point(t, a, out + 0.01f) - p);
             };
-            cuff.append(hs::trimmedPlate(f, [](float, float) { return 1.0f; }, 10, 3, 0.006f, true).soup);
+            cuff.append(hs::trimmedPlate(f, [](float, float) { return 1.0f; }, 14, 3, 0.006f, true).soup);
             std::vector<Vec3> ring;
-            for (int k = 0; k < 10; ++k) {
+            for (int k = 0; k < 14; ++k) {
                 Vec3 p, n;
-                f(float(k) / 10.0f, 1.0f, p, n);
+                f(float(k) / 14.0f, 1.0f, p, n);
                 ring.push_back(p + n * 0.003f);
             }
-            rim.append(hs::sweep(hs::roundRect(0.008f, 0.012f, 0.0f), ring, true, {0, 1, 0}));
+            rim.append(hs::sweep(hs::roundRect(0.008f, 0.011f, 0.001f), ring, true, {0, 1, 0}));
             emit(S, fa, slot, std::move(cuff));
             emit(S, fa, trimSlot, std::move(rim));
         }
@@ -164,8 +164,8 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
 
 void greatHelm(Sculptor& S, int slot, int trimSlot, bool crested) {
     hs::Soup shell, trim, glow;
-    const std::vector<Vec2> prof{{0, -0.045f}, {0.115f, -0.045f}, {0.137f, 0.03f}, {0.14f, 0.165f}, {0.112f, 0.248f}, {0.045f, 0.285f}, {0, 0.29f}};
-    shell.append(hs::lathe(prof, 10, PI / 10, PI / 10 + 2 * PI), Mat4::scale({0.93f, 1.0f, 1.06f}));
+    const std::vector<Vec2> prof{{0, -0.045f}, {0.112f, -0.045f}, {0.132f, 0.03f}, {0.134f, 0.165f}, {0.108f, 0.246f}, {0.045f, 0.282f}, {0, 0.288f}};
+    shell.append(hs::lathe(prof, 18, PI / 18, PI / 18 + 2 * PI), Mat4::scale({0.93f, 1.0f, 1.06f}));
     const std::vector<Vec2> face{{-0.1f, 0.0f}, {-0.105f, 0.12f}, {-0.09f, 0.2f}, {0, 0.215f}, {0.09f, 0.2f}, {0.105f, 0.12f}, {0.1f, 0.0f}, {0.06f, -0.05f}, {0, -0.065f}, {-0.06f, -0.05f}};
     std::vector<std::vector<Vec2>> slits;
     for (int k = 0; k < 4; ++k) {
@@ -275,12 +275,12 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
 void valkyrieCirclet(Sculptor& S, int slot, int trimSlot) {
     hs::Soup metal, trim, glow;
     std::vector<Vec3> band;
-    for (int k = 0; k <= 20; ++k) {
-        const float a = float(k) / 20.0f * 2.0f * PI;
+    for (int k = 0; k <= 28; ++k) {
+        const float a = float(k) / 28.0f * 2.0f * PI;
         const float dip = -0.018f * std::max(0.0f, std::cos(a));
         band.push_back({0.094f * std::sin(a), 0.158f + dip, -0.012f + 0.114f * std::cos(a)});
     }
-    metal.append(hs::sweep(hs::roundRect(0.006f, 0.018f, 0.0015f), band, true, {0, 1, 0}));
+    metal.append(hs::sweep(hs::roundRect(0.006f, 0.018f, 0.002f), band, true, {0, 1, 0}));
     const std::vector<Vec2> peak{{-0.034f, 0.0f}, {0.0f, 0.044f}, {0.034f, 0.0f}, {0.0f, -0.018f}};
     trim.append(hs::extrude(peak, 0.005f, 0.0015f), Mat4::translate({0, 0.155f, 0.105f}));
     glow.append(hs::box({0, 0.158f, 0.111f}, {0.008f, 0.012f, 0.004f}, 0.002f));
