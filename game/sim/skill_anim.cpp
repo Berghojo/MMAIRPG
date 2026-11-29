@@ -82,14 +82,14 @@ void shieldRam(SkillPose& p, float t, const SkillAnimTiming& tm) {
     p.rightWeight = envelope(t, end, 0.1f, 0.25f) * 0.8f;
     const float after = t - hit;
     const float jolt = after > 0 ? std::exp(-after * 14.0f) * (1.0f - std::exp(-after * 90.0f)) : 0.0f;
-    armL(p, track(t, {{0, 1.0f}, {r, 0.85f}, {r + 0.08f, 1.35f, E::Out}, {hit, 1.4f}, {end, 1.1f}}) - 0.25f * jolt, 0.0f,
-         track(t, {{0, 1.5f}, {r, 1.95f}, {r + 0.08f, 1.1f, E::Out}, {hit, 1.0f}, {end, 1.4f}}) + 0.4f * jolt);
-    armR(p, 0.15f, -0.45f, 1.2f, 0.3f);
-    p.spinePitch = track(t, {{0, 0}, {r, 0.38f}, {r + 0.08f, 0.55f}, {hit, 0.5f}, {hit + 0.12f, 0.12f, E::Out}, {end, 0}}) - 0.25f * jolt;
-    p.chestYaw = track(t, {{0, 0}, {r, -0.3f}, {hit, -0.4f}, {end, 0}});
-    p.drop = track(t, {{0, 0}, {r, 0.16f}, {r + 0.06f, 0.1f}, {hit, 0.12f}, {hit + 0.1f, 0.16f}, {end, 0}});
-    p.lunge = -0.12f * jolt + track(t, {{0, 0}, {r, -0.06f}, {r + 0.06f, 0.08f}, {hit, 0.1f}, {end, 0}});
-    p.pelvisPitch = track(t, {{0, 0}, {r, 0.1f}, {hit, 0.18f}, {hit + 0.12f, 0.02f}, {end, 0}});
+    armL(p, track(t, {{0, 1.0f}, {r, 0.82f}, {r + 0.08f, 1.42f, E::Out}, {hit, 1.48f}, {end, 1.1f}}) - 0.25f * jolt, -0.05f,
+         track(t, {{0, 1.5f}, {r, 2.02f}, {r + 0.08f, 1.05f, E::Out}, {hit, 0.96f}, {end, 1.4f}}) + 0.4f * jolt);
+    armR(p, 0.12f, -0.48f, 1.25f, 0.3f);
+    p.spinePitch = track(t, {{0, 0}, {r, 0.44f}, {r + 0.08f, 0.62f}, {hit, 0.56f}, {hit + 0.12f, 0.14f, E::Out}, {end, 0}}) - 0.25f * jolt;
+    p.chestYaw = track(t, {{0, 0}, {r, -0.34f}, {hit, -0.46f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r, 0.20f}, {r + 0.06f, 0.14f}, {hit, 0.16f}, {hit + 0.1f, 0.20f}, {end, 0}});
+    p.lunge = -0.12f * jolt + track(t, {{0, 0}, {r, -0.08f}, {r + 0.06f, 0.10f}, {hit, 0.12f}, {end, 0}});
+    p.pelvisPitch = track(t, {{0, 0}, {r, 0.12f}, {hit, 0.22f}, {hit + 0.12f, 0.04f}, {end, 0}});
     const float travel = bump(r - 0.04f, r + 0.03f, hit - 0.03f, hit + 0.06f, t);
     const float bound = arc(t, r, hit);
     p.legOverride = travel;
@@ -312,21 +312,21 @@ void hookLeap(SkillPose& p, float t, const SkillAnimTiming& tm) {
     const float tau = std::clamp((t - r) / std::max(land - r, 1e-3f), 0.0f, 1.0f);
     const float air = t > r && t < land ? 1.0f : 0.0f;
     p.hop = 4.0f * tau * (1.0f - tau) * air;
-    const float arms = track(t, {{0, 0.3f}, {r, -0.55f}, {r + 0.1f, 2.6f, E::Out}, {land - 0.06f, 2.75f}, {land, 0.6f, E::In}, {land + 0.12f, 0.45f}, {end, 0.4f}});
-    const float elbow = track(t, {{0, 0.5f}, {r, 0.35f}, {r + 0.1f, 1.0f}, {land - 0.06f, 1.2f}, {land, 0.1f, E::In}, {end, 0.4f}});
-    const float spread = track(t, {{0, 0.3f}, {r, 0.25f}, {land - 0.06f, 0.35f}, {land, 0.5f}, {end, 0.45f}});
+    const float arms = track(t, {{0, 0.3f}, {r, -0.65f}, {r + 0.1f, 2.75f, E::Out}, {land - 0.06f, 2.85f}, {land, 0.55f, E::In}, {land + 0.12f, 0.45f}, {end, 0.4f}});
+    const float elbow = track(t, {{0, 0.5f}, {r, 0.35f}, {r + 0.1f, 0.95f}, {land - 0.06f, 1.15f}, {land, 0.1f, E::In}, {end, 0.4f}});
+    const float spread = track(t, {{0, 0.3f}, {r, 0.25f}, {land - 0.06f, 0.32f}, {land, 0.52f}, {end, 0.45f}});
     armR(p, arms, -spread, elbow);
     armL(p, arms, spread, elbow);
-    p.spinePitch = track(t, {{0, 0}, {r, 0.42f}, {r + 0.08f, -0.15f}, {land - 0.06f, -0.12f}, {land, 0.6f, E::In}, {land + 0.12f, 0.5f}, {end, 0}});
-    p.drop = track(t, {{0, 0}, {r, 0.24f}, {r + 0.06f, 0.0f}, {land, 0.0f}, {land + 0.05f, 0.3f, E::Out}, {land + 0.15f, 0.26f}, {end, 0}});
-    p.pelvisPitch = track(t, {{0, 0}, {r, 0.12f}, {r + 0.1f, -0.05f}, {land, 0.12f}, {end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {r, 0.48f}, {r + 0.08f, -0.18f}, {land - 0.06f, -0.12f}, {land, 0.65f, E::In}, {land + 0.12f, 0.52f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r, 0.26f}, {r + 0.06f, 0.0f}, {land, 0.0f}, {land + 0.05f, 0.32f, E::Out}, {land + 0.15f, 0.26f}, {end, 0}});
+    p.pelvisPitch = track(t, {{0, 0}, {r, 0.14f}, {r + 0.1f, -0.08f}, {land, 0.14f}, {end, 0}});
     const float tuck = air * std::sin(tau * mm::PI);
     p.legOverride = bump(r - 0.03f, r + 0.02f, land + 0.08f, land + 0.2f, t);
     feet(p, track(t, {{0, 0}, {r, 0.04f}, {land, 0.22f}, {end, 0.15f}}), track(t, {{0, 0}, {r, -0.12f}, {land, -0.2f}, {end, -0.12f}}), 0.03f, -0.03f);
-    p.footLift[0] = 0.32f * tuck;
-    p.footLift[1] = 0.22f * tuck;
-    p.footPitch[0] = -0.2f * tuck;
-    p.footPitch[1] = 0.5f * tuck + 0.4f * bump(r - 0.1f, r - 0.02f, r, r + 0.06f, t);
+    p.footLift[0] = 0.36f * tuck;
+    p.footLift[1] = 0.24f * tuck;
+    p.footPitch[0] = -0.22f * tuck;
+    p.footPitch[1] = 0.54f * tuck + 0.4f * bump(r - 0.1f, r - 0.02f, r, r + 0.06f, t);
 }
 
 void spinCleave(SkillPose& p, float t, const SkillAnimTiming& tm) {
@@ -334,13 +334,13 @@ void spinCleave(SkillPose& p, float t, const SkillAnimTiming& tm) {
     const float turnStart = r - 0.12f, turnEnd = r + 0.2f;
     p.rightWeight = p.leftWeight = envelope(t, end, 0.08f, 0.2f);
     const float out = bump(0.0f, turnStart, turnEnd, end - 0.05f, t);
-    armR(p, 1.35f, -1.25f * out - 0.2f, 0.3f, -0.4f);
-    armL(p, 1.35f, 1.25f * out + 0.2f, 0.3f);
-    p.chestYaw = track(t, {{0, 0}, {turnStart, 0.55f}, {r, 0.0f}, {turnEnd, -0.25f}, {end, 0}});
-    p.spin = track(t, {{0, 0}, {turnStart, 0.15f}, {turnEnd, -TAU, E::Smooth}});
-    p.spinePitch = track(t, {{0, 0}, {turnStart, 0.12f}, {r, 0.2f}, {turnEnd, 0.15f}, {end, 0}});
-    p.spineRoll = 0.12f * bump(turnStart, r, r, turnEnd, t);
-    p.drop = track(t, {{0, 0}, {turnStart, 0.12f}, {turnEnd, 0.1f}, {end, 0}});
+    armR(p, 1.38f, -1.32f * out - 0.2f, 0.28f, -0.45f);
+    armL(p, 1.38f, 1.32f * out + 0.2f, 0.28f);
+    p.chestYaw = track(t, {{0, 0}, {turnStart, 0.65f}, {r, 0.0f}, {turnEnd, -0.32f}, {end, 0}});
+    p.spin = track(t, {{0, 0}, {turnStart, 0.18f}, {turnEnd, -TAU, E::Smooth}});
+    p.spinePitch = track(t, {{0, 0}, {turnStart, 0.16f}, {r, 0.24f}, {turnEnd, 0.18f}, {end, 0}});
+    p.spineRoll = 0.16f * bump(turnStart, r, r, turnEnd, t);
+    p.drop = track(t, {{0, 0}, {turnStart, 0.16f}, {turnEnd, 0.12f}, {end, 0}});
     p.legOverride = bump(turnStart - 0.06f, turnStart, turnEnd, turnEnd + 0.1f, t);
     feet(p, 0.0f, 0.0f, -0.02f, 0.02f);
     const float pivot = bump(turnStart, r - 0.04f, r + 0.04f, turnEnd, t);
@@ -506,9 +506,10 @@ void recoilJump(SkillPose& p, float t, const SkillAnimTiming& tm) {
     p.hop = 2.2f * tau * (1.0f - tau) * air;
     p.rightWeight = bump(land, land + 0.08f, end - 0.2f, end, t) * 0.8f;
     armR(p, 0.6f, -0.35f, 1.1f, 0.2f);
-    p.spinePitch = track(t, {{0, 0}, {r - 0.05f, 0.18f}, {r + 0.06f, -0.35f, E::Out}, {land - 0.05f, -0.15f}, {land + 0.06f, 0.45f, E::Out}, {end, 0}});
-    p.headPitch = -0.12f * bump(r, r + 0.05f, land - 0.05f, land + 0.05f, t);
-    p.drop = track(t, {{0, 0}, {r - 0.02f, 0.12f}, {r + 0.06f, 0.0f}, {land, 0.0f}, {land + 0.06f, 0.32f, E::Out}, {land + 0.2f, 0.25f}, {end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {r - 0.05f, 0.20f}, {r + 0.06f, -0.32f, E::Out}, {land - 0.05f, -0.14f}, {land + 0.06f, 0.45f, E::Out}, {end, 0}});
+    p.chestYaw = 0.22f * air * std::sin(tau * mm::PI);
+    p.headPitch = -0.14f * bump(r, r + 0.05f, land - 0.05f, land + 0.05f, t);
+    p.drop = track(t, {{0, 0}, {r - 0.02f, 0.14f}, {r + 0.06f, 0.0f}, {land, 0.0f}, {land + 0.06f, 0.34f, E::Out}, {land + 0.2f, 0.25f}, {end, 0}});
     p.pelvisPitch = track(t, {{0, 0}, {r + 0.06f, -0.15f}, {land, -0.05f}, {land + 0.08f, 0.1f}, {end, 0}});
     const float fling = air * std::sin(tau * mm::PI);
     p.legOverride = bump(r - 0.03f, r + 0.02f, land + 0.1f, land + 0.25f, t);

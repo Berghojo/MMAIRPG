@@ -1025,8 +1025,6 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     d.lastAction = s.action;
     d.lastAttackStep = s.attackStep;
     d.lastSkillAnim = s.skillAnim;
-    // momentum lean: into turns (+x = turning left), into acceleration (+y forward); braking leans back and the
-    // under-damped spring rocks forward past upright when the body stops
     const Vec2 acc = (s.velocity - d.lastVel) * (1.0f / dt);
     const float accFwd = acc.x * std::sin(s.yaw) + acc.y * std::cos(s.yaw);
     const float yawRate = std::remainder(s.yaw - d.lastYaw, 2 * PI) / dt;
@@ -1034,6 +1032,13 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     if (s.airborne || s.action == Action::Dodge || s.action == Action::Death || skillTravels) lean = {0, 0};
     spring(d.lean.x, d.leanVel.x, lean.x, 10.0f, 0.8f, dt);
     spring(d.lean.y, d.leanVel.y, lean.y, 10.0f, 0.5f, dt);
+    d.breathPhase = std::fmod(d.breathPhase + dt * (1.55f + 0.85f * std::clamp(s.momentum, 0.0f, 1.0f)), 2.0f * PI);
+    d.momentumSmooth += (std::clamp(s.momentum, 0.0f, 1.0f) - d.momentumSmooth) * (1.0f - std::exp(-dt * 7.5f));
+    const float moveTwistW = (s.airborne || s.action == Action::Dodge || s.action == Action::Death || skillTravels)
+                                 ? 0.0f
+                                 : smoothRange(0.4f, 2.5f, speedNow);
+    const float pelvisTwistGoal = std::clamp(0.42f * d.gaitDir.x * (0.4f + 0.6f * d.gaitDir.y) * moveTwistW, -0.36f, 0.36f);
+    spring(d.pelvisTwist, d.pelvisTwistVel, pelvisTwistGoal, 12.0f, 1.0f, dt);
     // landing compression scaled by the fall speed, short springy recovery
     if (d.wasAirborne && !s.airborne) d.landVel -= std::min(std::max(-d.lastVertVel, 0.0f), 14.0f) * 0.5f;
     spring(d.land, d.landVel, 0.0f, 15.0f, 0.55f, dt);
@@ -1321,14 +1326,17 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         ankle[side] = {lx, groundY + up + 0.08f + 0.13f * std::sin(std::abs(footPitch[side])), lz};
     }
 
-    // ---- pelvis: gait bob (walk: high over the stance leg, low at heel strike; run: low at mid-stance, high in
-    // flight), crouch layers, landing squash, then sink until both feet reach the ground
     const float mid = 4 * PI * (s.walkPhase - sf * 0.5f);
     const float walkBob = (std::cos(mid) - 1.0f) * 0.5f * 0.035f;
     const float runBob = -(1.0f + std::cos(mid)) * 0.5f * (0.06f + 0.02f * g.sprintK);
     const float bob = lerpf(walkBob, runBob, runK) * moveK * st.bounce;
-    float pelvisDrop = bob - 0.02f * moveK - 0.05f * runK - 0.04f * g.sprintK - 0.035f * heavyHeld * moveK + u[CROUCH] - id.crouch -
-                       0.07f * heave + (d.init ? d.land : 0.0f);
+    const float mom = d.init ? d.momentumSmooth : std::clamp(s.momentum, 0.0f, 1.0f);
+    const float runDrive = mom * runK * (1.0f - dashLegW) * (1.0f - deathW);
+    const float pelvisTwist = d.init ? d.pelvisTwist : 0.0f;
+    const float breath = d.init ? std::sin(d.breathPhase) : 0.0f;
+    const float breathW = (1.0f - deathW) * (1.0f - 0.5f * runK);
+    float pelvisDrop = bob - 0.02f * moveK - 0.05f * runK - 0.04f * g.sprintK - 0.025f * runDrive - 0.035f * heavyHeld * moveK +
+                       u[CROUCH] - id.crouch - 0.07f * heave + (d.init ? d.land : 0.0f);
     pelvisDrop += skill.weight * (skill.hop - skill.drop * (1.0f - 0.6f * moveK));
     const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
     Vec3 rootShift{id.hipShift, 0, 0};
@@ -1355,15 +1363,14 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float leanX = d.init ? d.lean.x : 0.0f, leanY = d.init ? d.lean.y : 0.0f;
     const float hitP = d.init ? d.hitPitch : 0.0f, hitR = d.init ? d.hitRoll : 0.0f, hitY = d.init ? d.hitYaw : 0.0f;
     const float hitHP = d.init ? d.hitHeadPitch : 0.0f, hitHY = d.init ? d.hitHeadYaw : 0.0f;
-    float spinePitch = u[SPINE_PITCH] + leanY + st.hunch + id.spinePitch - (d.init ? d.land : 0.0f) * 1.6f + 0.18f * heave + hitP;
+    float spinePitch = u[SPINE_PITCH] + leanY + 0.07f * runDrive - 0.014f * breath * breathW + st.hunch + id.spinePitch -
+                       (d.init ? d.land : 0.0f) * 1.6f + 0.18f * heave + hitP;
     const float spineRoll = u[SPINE_ROLL] - leanX * 0.5f + id.spineRoll + hitR + pivotW * d.pivotSign * 0.16f;
     const float chestYaw = u[CHEST_YAW] + id.chestYaw + hitY + pivotW * d.pivotSign * 0.22f;
-    // counter-rotation: hips turn with the forward leg (left hip forward at phase 0), shoulders against them
     const float hipYawA = (0.13f + 0.09f * runK) * moveK * st.sway;
     const float shoulderA = (0.1f + 0.1f * runK) * moveK * st.sway;
-    const float follow = lerpf(0.5f + 0.15f * H, 0.2f, moveK);  // standing swings turn the hips too
-    // the draw's torso twist stays above the pelvis (the hip holster turns with the pelvis)
-    float pelvisYaw = -std::cos(ph) * hipYawA + (chestYaw - drawYaw) * follow;
+    const float follow = lerpf(0.5f + 0.15f * H, 0.2f, moveK);
+    float pelvisYaw = -std::cos(ph) * hipYawA + (chestYaw - drawYaw) * follow + pelvisTwist;
     float rootPitch = leanY * 0.25f + skill.weight * skill.pelvisPitch;
     float rootRoll = 0.05f * (1.0f - 0.5f * runK) * stanceSway - leanX * 0.5f + id.hipRoll;
     if (dodging) {  // the whole body leans into the dash (heavy weapons: further, the weapon drags)
@@ -1419,15 +1426,16 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
 
     p.rootOffset = rootShift + Vec3{0, pelvisDrop, 0};
     p.rotation[size_t(r.pelvis)] = pelvisQ;
-    p.rotation[size_t(r.spine)] = rx(spinePitch * 0.5f) * ry(std::cos(ph) * hipYawA * 0.5f + chestYaw * 0.35f) * rz(spineRoll * 0.5f);
-    p.rotation[size_t(r.chest)] = rx(spinePitch * 0.5f) * ry(chestYaw * 0.35f + std::cos(ph) * (hipYawA * 0.5f + shoulderA)) * rz(spineRoll * 0.5f);
+    p.rotation[size_t(r.spine)] = rx(spinePitch * 0.5f) * ry(std::cos(ph) * hipYawA * 0.5f + chestYaw * 0.35f - 0.55f * pelvisTwist) * rz(spineRoll * 0.5f);
+    p.rotation[size_t(r.chest)] = rx(spinePitch * 0.5f) * ry(chestYaw * 0.35f + std::cos(ph) * (hipYawA * 0.5f + shoulderA) - 0.45f * pelvisTwist) * rz(spineRoll * 0.5f);
     p.rotation[size_t(r.neck)] = rx(-spinePitch * 0.6f + lookPitch * 0.4f + id.headPitch * 0.4f * idleHead + skillHead * 0.4f + hitHP * 0.4f) *
-                                 ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.4f * idleHead + hitHY * 0.4f) * rz(leanX * 0.4f + id.headRoll * 0.4f * idleHead);
+                                 ry((lookYaw - torsoYaw) * 0.5f + leanX * 0.20f + id.headYaw * 0.4f * idleHead + hitHY * 0.4f) *
+                                 rz(leanX * 0.55f + id.headRoll * 0.4f * idleHead);
     p.rotation[size_t(r.head)] = rx(-spinePitch * 0.3f + lookPitch * 0.6f + id.headPitch * 0.6f * idleHead + skillHead * 0.6f + hitHP * 0.6f) *
-                                 ry((lookYaw - torsoYaw) * 0.5f + id.headYaw * 0.6f * idleHead + hitHY * 0.6f) * rz(id.headRoll * 0.6f * idleHead);
+                                 ry((lookYaw - torsoYaw) * 0.5f + leanX * 0.15f + id.headYaw * 0.6f * idleHead + hitHY * 0.6f) *
+                                 rz(leanX * 0.45f + id.headRoll * 0.6f * idleHead);
 
-    // ---- arms ([0] left, [1] right); heavy weapons weigh the shoulders down, landing squashes them
-    const float drop = 0.1f * heavyHeld + id.shoulderDrop - (d.init ? d.land : 0.0f) * 0.4f;
+    const float drop = 0.1f * heavyHeld + id.shoulderDrop - (d.init ? d.land : 0.0f) * 0.4f - 0.045f * runDrive - 0.018f * breath * breathW;
     const Quat shL = rz(-drop), shR = rz(drop);
     p.rotation[size_t(r.shoulder[0])] = shL;
     p.rotation[size_t(r.shoulder[1])] = shR;

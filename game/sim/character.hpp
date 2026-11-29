@@ -72,6 +72,9 @@ struct AnimDynamics {
     float stumbleTime = 1.0f, stumbleDur = 0.34f;
     int stumbleSide = 0;
     mm::Vec2 stumbleOffset{0, 0};
+    float pelvisTwist = 0.0f, pelvisTwistVel = 0.0f;
+    float breathPhase = 0.0f;
+    float momentumSmooth = 0.0f;
     static constexpr int RAGDOLL_NODES = 15;
     bool ragdollActive = false;
     float ragdollTime = 0.0f;

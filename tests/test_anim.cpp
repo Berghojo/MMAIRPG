@@ -1077,3 +1077,63 @@ TEST("Ragdoll: Tod startet aus der Pose, bleibt ueber dem Boden, deterministisch
     CHECK_EQ(jointsA.size(), jointsB.size());
     for (size_t i = 0; i < jointsA.size(); ++i) CHECK_NEAR(length(jointsA[i] - jointsB[i]), 0.0f, 1e-5f);
 }
+
+TEST("Animation: fluessiges Kurvenlegen, Becken-Oberkoerper-Entkopplung und Schwung-Haltung stetig") {
+    AnimWorld w;
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    game::CharacterState s;
+    s.weapon = uint8_t(game::Weapon::Sabre);
+    s.weaponDrawn = 1.0f;
+    s.pos = w.start();
+    const float dt = 1.0f / 960;
+    mm::Pose prev, pose;
+    Mat4 root;
+    float worstR = 0.0f, worstO = 0.0f;
+    float turnBankRoll = 0.0f, turnHeadRoll = 0.0f, diagPelvisYaw = 0.0f, diagChestYaw = 0.0f;
+    for (int i = 0; i < 960 * 3; ++i) {
+        const float T = float(i) * dt;
+        s.momentum = std::clamp(T / 0.8f, 0.0f, 1.0f);
+        if (T < 1.0f) {
+            s.yaw += 2.2f * dt;
+            s.velocity = {std::sin(s.yaw) * 5.8f, std::cos(s.yaw) * 5.8f};
+        } else {
+            const float blend = std::clamp((T - 1.0f) / 0.25f, 0.0f, 1.0f);
+            const float travelAngle = s.yaw + blend * (mm::PI * 0.25f);
+            s.velocity = {std::sin(travelAngle) * 5.6f, std::cos(travelAngle) * 5.6f};
+        }
+        s.pos.x += s.velocity.x * dt;
+        s.pos.z += s.velocity.y * dt;
+        s.pos.y = w.ground.height(s.pos.x, s.pos.z);
+        const float spd = length(s.velocity);
+        s.walkPhase = std::fmod(s.walkPhase + spd * dt / (2.0f * game::actorStepLength(spd, 0.0f)), 1.0f);
+        s.time = T;
+        game::stepAnimation(s, dt, &w.ground);
+        anim.evaluate(s, w.ground, pose, root);
+        if (i > 0) {
+            float r, o;
+            poseDelta(prev, pose, r, o);
+            worstR = std::max(worstR, r);
+            worstO = std::max(worstO, o);
+        }
+        if (std::abs(T - 0.7f) < dt * 0.6f) {
+            const Vec3 up = pose.rotation[size_t(rig.pelvis)].rotate({0, 1, 0});
+            std::vector<Mat4> world;
+            computeWorld(rig.skel, pose, Mat4{}, world);
+            turnBankRoll = up.x;
+            turnHeadRoll = world[size_t(rig.head)].transformDir({0, 1, 0}).x;
+        }
+        if (std::abs(T - 2.4f) < dt * 0.6f) {
+            diagPelvisYaw = s.dyn.pelvisTwist;
+            const Vec3 chFwd = pose.rotation[size_t(rig.chest)].rotate({0, 0, 1});
+            diagChestYaw = std::atan2(chFwd.x, chFwd.z);
+        }
+        std::swap(prev, pose);
+    }
+    CHECK(worstR < 0.06f);
+    CHECK(worstO < 0.008f);
+    CHECK(std::abs(turnBankRoll) > 0.03f);
+    CHECK(std::abs(turnHeadRoll) < std::abs(turnBankRoll) * 0.85f);
+    CHECK(diagPelvisYaw > 0.08f);
+    CHECK(std::abs(diagChestYaw) < std::abs(diagPelvisYaw));
+}
