@@ -138,7 +138,8 @@ TEST("Heightfield: GLSL-Hoehe mischt das Plateau wie die C++-Version") {
     const std::string& g = Heightfield::glsl();
     CHECK(g.find("layout(std140, binding = " + std::to_string(Heightfield::PLATEAU_UBO) + ") uniform Plateau") != std::string::npos);
     CHECK(g.find("return 1.0 - smoothstep(0.0, u_plateauParam.y, sqrt(dx * dx + dz * dz));") != std::string::npos);
-    CHECK(g.find("return h * (1.0 - m) + u_plateauParam.x * m;") != std::string::npos);
+    CHECK(g.find("h = h * (1.0 - m) + u_plateauParam.x * m;") != std::string::npos);
+    CHECK(g.find("return h * (1.0 - b) + u_basinParam.x * b;") != std::string::npos);
     CHECK(g.find("float keep = 1.0 - m * m * (3.0 - 2.0 * m);") != std::string::npos);
     // and the mask itself: 1 inside, smoothstep over `blend` outside, 0 beyond
     Heightfield b;
