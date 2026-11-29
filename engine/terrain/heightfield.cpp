@@ -58,10 +58,19 @@ float Heightfield::plateauMask(float x, float z) const {
     return 1.0f - smooth01(0.0f, plateau.blend, std::sqrt(dx * dx + dz * dz));
 }
 
+float Heightfield::basinMask(float x, float z) const {
+    if (basin.blend <= 0.0f) return 0.0f;
+    const float dx = std::max(std::max(basin.x0 - x, x - basin.x1), 0.0f);
+    const float dz = std::max(std::max(basin.z0 - z, z - basin.z1), 0.0f);
+    return 1.0f - smooth01(0.0f, basin.blend, std::sqrt(dx * dx + dz * dz));
+}
+
 float Heightfield::height(float x, float z, int octaves) const {
-    const float h = naturalHeight(x, z, octaves);
+    float h = naturalHeight(x, z, octaves);
     const float m = plateauMask(x, z);
-    return h * (1.0f - m) + plateau.height * m;  // exact plateau height where m == 1
+    h = h * (1.0f - m) + plateau.height * m;
+    const float b = basinMask(x, z);
+    return h * (1.0f - b) + basin.depth * b;
 }
 
 float Heightfield::naturalHeight(float x, float z, int octaves) const {
@@ -106,14 +115,22 @@ const std::string& Heightfield::glsl() {
     static const std::string src = R"(
 // ---- terrain height function (mirrors engine/terrain/heightfield.cpp) ----
 layout(std140, binding = 5) uniform Plateau {
-  vec4 u_plateauRect;   // x0, z0, x1, z1
-  vec4 u_plateauParam;  // height, blend (<= 0: off), -, -
+  vec4 u_plateauRect;
+  vec4 u_plateauParam;
+  vec4 u_basinRect;
+  vec4 u_basinParam;
 };
 float plateauMask(vec2 xz) {
   if (u_plateauParam.y <= 0.0) return 0.0;
   float dx = max(max(u_plateauRect.x - xz.x, xz.x - u_plateauRect.z), 0.0);
   float dz = max(max(u_plateauRect.y - xz.y, xz.y - u_plateauRect.w), 0.0);
   return 1.0 - smoothstep(0.0, u_plateauParam.y, sqrt(dx * dx + dz * dz));
+}
+float basinMask(vec2 xz) {
+  if (u_basinParam.y <= 0.0) return 0.0;
+  float dx = max(max(u_basinRect.x - xz.x, xz.x - u_basinRect.z), 0.0);
+  float dz = max(max(u_basinRect.y - xz.y, xz.y - u_basinRect.w), 0.0);
+  return 1.0 - smoothstep(0.0, u_basinParam.y, sqrt(dx * dx + dz * dz));
 }
 uint th_hash2u(int x, int y) {
   uint h = (uint(x) * 1597334677u) ^ (uint(y) * 3812015801u);
@@ -150,7 +167,9 @@ float naturalHeight(vec2 xz, int octaves) {
 float terrainHeight(vec2 xz, int octaves) {
   float h = naturalHeight(xz, octaves);
   float m = plateauMask(xz);
-  return h * (1.0 - m) + u_plateauParam.x * m;
+  h = h * (1.0 - m) + u_plateauParam.x * m;
+  float b = basinMask(xz);
+  return h * (1.0 - b) + u_basinParam.x * b;
 }
 float terrainHeight(vec2 xz) { return terrainHeight(xz, 9); }
 float forestDensity(vec2 xz) {

@@ -195,6 +195,7 @@ public:
     }
     void setCharacterMaterials(MaterialArrays m);
     void setUndercityMaterials(MaterialArrays m);
+    void setDistrictTheme(int theme) { districtTheme_ = theme; }
 
 private:
     struct FrameUbo {
@@ -249,6 +250,7 @@ private:
     std::unique_ptr<StaticProps> city_;
     MaterialArrays cityMaterials_;
     std::unique_ptr<Shader> cityMain_, cityShadow_;
+    int districtTheme_ = 0;
     std::unique_ptr<GrassSystem> grass_;
     std::unique_ptr<Atmosphere> atmosphere_;
     std::unique_ptr<Gaslight> gaslight_;

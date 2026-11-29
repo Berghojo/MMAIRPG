@@ -95,7 +95,8 @@ constexpr float SPIRE_RISE = 4.75f;  // spire height in units of its width (gall
 
 enum class CityPropKind {
     GasLamp, SteamVent, Bench, MarketStall, Bollard, Crates, Monument, TramStop, GuardPost, DeadTree, SlagHeap, PipeBridge, WaterTank,
-    Chimney  // free-standing factory chimney, `scale` = height
+    Chimney,
+    HeroStatue, AetherOrrery, HarborShip, HarborCrane, PierDeck, Banner, Windmill, ElevatorPavilion
 };
 struct CityProp {
     CityPropKind kind;
@@ -129,6 +130,7 @@ struct FacadeSide {
 
 struct CityPlan {
     uint32_t seed = 0;
+    int theme = 0;
     Rect bounds;          // outer face of the city wall
     Rect inner;           // inside the wall
     float groundY = 0;    // plateau height (roadway level)
@@ -199,6 +201,9 @@ struct CityStyle {
     bool fringe = true;
     bool openGates = true;
     int airships = 3;
+    int theme = 0;
+    bool coastal = false;
+    float bridgeDensity = 0.35f;
 };
 
 CityPlan planCity(const mm::Heightfield& hf, uint32_t seed, mm::Vec2 near = {0, 0}, const CityStyle& style = {});

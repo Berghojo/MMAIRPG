@@ -887,8 +887,10 @@ void main() {
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   if (type != 7 && type != 10) direct += conceptLight(s, v_world);
   if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01) direct += characterFillLight(s, v_world, type);
-  o_direct = vec4(direct, 1.0);
-  o_ambient = vec4(ambient, 1.0);
+  if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);
+  if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
+  o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);
+  o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
 }
 )";
 

@@ -464,7 +464,9 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
 
     // flat city district, read by Heightfield::glsl() (terrain, grass, water, resolve)
     const Heightfield::Plateau& pl = hf_.plateau;
-    const float plateau[8] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0};
+    const Heightfield::Basin& bs = hf_.basin;
+    const float plateau[16] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0,
+                               bs.x0, bs.z0, bs.x1, bs.z1, bs.depth,  bs.blend, 0, 0};
     gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
                         sizeof(plateau));
 }
@@ -658,7 +660,7 @@ void Renderer::renderScene(const FrameState& f) {
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
             cityMaterials_.aux.bind(18);
-            cityMain_->use();
+            cityMain_->use().setInt("u_districtTheme", districtTheme_);
             city_->draw(0);
         }
         if (!settings.studio) terrain_->drawMain(*ring_, f.camAlt);

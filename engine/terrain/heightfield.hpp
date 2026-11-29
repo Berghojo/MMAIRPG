@@ -28,6 +28,10 @@ struct Heightfield {
         float x0 = 0, z0 = 0, x1 = 0, z1 = 0;
         float height = 0, blend = 0;
     } plateau;
+    struct Basin {
+        float x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+        float depth = -5.5f, blend = 0.0f;
+    } basin;
     static constexpr int PLATEAU_UBO = 5;
 
     float height(float x, float z, int octaves = OCTAVES) const;
@@ -35,6 +39,7 @@ struct Heightfield {
     float naturalHeight(float x, float z, int octaves = OCTAVES) const;
     /** 1 inside the plateau, fading to 0 at `blend` metres outside it; 0 without a plateau. */
     float plateauMask(float x, float z) const;
+    float basinMask(float x, float z) const;
     /** Central-difference normal. */
     Vec3 normal(float x, float z, float eps = 0.5f, int octaves = OCTAVES) const;
     Vec2 seedOffset() const;

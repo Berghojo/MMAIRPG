@@ -1334,6 +1334,14 @@ std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
             case CityPropKind::PipeBridge: out.add(Piece::PipeBridge, f, {p.scale, 1, 1}, seed); break;
             case CityPropKind::WaterTank: out.add(Piece::WaterTank, f, {1, 1, 1}, seed); break;
             case CityPropKind::Chimney: out.add(Piece::FactoryChimney, f, {1, p.scale, 1}, seed); break;
+            case CityPropKind::HeroStatue: out.add(Piece::HeroStatue, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::AetherOrrery: out.add(Piece::AetherOrrery, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::HarborShip: out.add(Piece::HarborShip, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::HarborCrane: out.add(Piece::HarborCrane, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::PierDeck: out.add(Piece::PierDeck, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::Banner: out.add(Piece::Banner, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::Windmill: out.add(Piece::Windmill, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::ElevatorPavilion: out.add(Piece::ElevatorPavilion, f, {p.scale, p.scale, p.scale}, seed, 1); break;
         }
     }
 

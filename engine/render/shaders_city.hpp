@@ -59,8 +59,9 @@ layout(location = 1) out vec4 o_ambient;
 
 // world metres per texture tile: brick, cobble, iron, brass, slate, glass, planks, stone
 const float CITY_TILE_METRES[8] = float[](2.0, 1.5, 2.0, 1.0, 2.0, 1.0, 2.0, 2.0);
-uniform float u_cityTile[8];  // scans: real tile size per layer (scan_city_tiles.txt), 0 = the default above
-const vec3 GAS = vec3(4.0, 2.6, 1.15);      // gas mantle through soot glass
+uniform float u_cityTile[8];
+uniform int u_districtTheme;
+const vec3 GAS = vec3(4.0, 2.6, 1.15);
 const vec3 INTERIOR = vec3(1.05, 0.56, 0.20);
 
 float h11(float n) { return fract(sin(n * 91.345 + 7.13) * 43758.5453); }
@@ -118,18 +119,40 @@ void main() {
   // macro variation breaks up the texture tiling (cobbled squares, long walls)
   float macro = th_noised(v_world.xz * 0.045 + vec2(v_world.y * 0.03, 0.0)).x;
   s.albedo *= 0.88 + 0.22 * macro;
+  if (u_districtTheme == 0) {
+    if (layer == 0) s.albedo = mix(s.albedo, vec3(0.74, 0.69, 0.59), 0.58);
+    if (layer == 7) s.albedo *= vec3(1.12, 1.10, 1.05);
+    if (layer == 3) s.albedo *= vec3(1.22, 1.12, 0.85);
+  } else if (u_districtTheme == 1) {
+    if (layer == 0) s.albedo *= vec3(0.76, 0.62, 0.56);
+    if (layer == 2) s.albedo *= vec3(0.84, 0.82, 0.80);
+  } else if (u_districtTheme == 2) {
+    if (layer == 0) s.albedo *= vec3(0.86, 0.88, 0.90);
+    if (layer == 6) s.albedo = mix(s.albedo, vec3(0.32, 0.31, 0.29), 0.25);
+  } else if (u_districtTheme == 3) {
+    s.albedo *= vec3(0.62, 0.64, 0.70);
+    if (an.y < 0.7) s.rough = max(0.28, s.rough - 0.14);
+  } else if (u_districtTheme == 4) {
+    if (layer == 0) s.albedo = mix(s.albedo, vec3(0.84, 0.86, 0.90), 0.68);
+    if (layer == 7) s.albedo = mix(s.albedo, vec3(0.90, 0.91, 0.94), 0.52);
+    if (layer == 3) s.albedo *= vec3(1.26, 1.14, 0.84);
+  } else if (u_districtTheme == 5) {
+    if (layer == 0) s.albedo = mix(s.albedo, vec3(0.76, 0.68, 0.54), 0.45);
+  }
   if (layer == 3) {
     float l = dot(s.albedo, vec3(0.3, 0.59, 0.11));
     s.albedo = mix(vec3(l), s.albedo, 0.72) * 0.96;
     float patina = smoothstep(0.22, 0.72, th_noised(v_world.xz * 1.3 + vec2(v_world.y * 0.8, 0.0)).x);
-    s.albedo = mix(s.albedo, vec3(0.14, 0.24, 0.19), patina * 0.32);
+    float patMix = u_districtTheme == 2 ? 0.25 : (u_districtTheme == 0 || u_districtTheme == 4 ? 0.08 : 0.18);
+    s.albedo = mix(s.albedo, vec3(0.14, 0.24, 0.19), patina * patMix);
     s.rough = mix(s.rough, 0.68, patina * 0.55);
     float grime = smoothstep(-0.2, 0.65, th_noised(v_world.xz * 0.5 + vec2(0.0, v_world.y * 0.35)).x);
-    s.albedo *= 1.0 - 0.26 * grime;
+    float grMul = (u_districtTheme == 0 || u_districtTheme == 4) ? 0.10 : 0.26;
+    s.albedo *= 1.0 - grMul * grime;
     s.rough = mix(s.rough, 0.56, grime * 0.3);
     s.metal = 1.0 - smoothstep(0.45, 0.72, s.rough);
   }
-  if (layer == 2) s.metal = 0.6 * (1.0 - smoothstep(0.6, 0.85, s.rough)); // iron vs rust
+  if (layer == 2) s.metal = 0.6 * (1.0 - smoothstep(0.6, 0.85, s.rough));
 
   float ground = u_plateauParam.x;
   float dusk = smoothstep(0.05, 0.5, u_misc.y);
@@ -152,25 +175,41 @@ void main() {
       glass = frame < 0.5;
     }
   }
+  vec3 themeInterior = INTERIOR;
+  vec3 themeGas = GAS * 0.72;
+  if (u_districtTheme == 1) {
+    themeInterior = vec3(1.05, 0.42, 0.12);
+    themeGas = vec3(2.8, 1.25, 0.38);
+  } else if (u_districtTheme == 3) {
+    themeInterior = vec3(0.72, 0.28, 0.10);
+    themeGas = vec3(1.90, 0.78, 0.28);
+  } else if (u_districtTheme == 4) {
+    themeInterior = vec3(0.20, 0.58, 0.96);
+    themeGas = vec3(0.62, 1.65, 2.75);
+  }
   if (glass) {
     s.metal = 0.0;
     Np = normalize(mix(N, Np, 0.3));
     if (lit) {
       float var = 0.55 + 0.45 * h11(v_params.y * 7.0 + floor(v_world.y / 3.5));
-      float glow = max(dusk, 0.28);
-      s.emissive += INTERIOR * var * glow * (0.75 + 0.25 * aux.x);
+      float glow = max(dusk, u_districtTheme == 4 ? 0.48 : 0.28);
+      s.emissive += themeInterior * var * glow * (0.72 + 0.20 * aux.x);
     }
   }
   if ((v_flags & 32) != 0) {
     float flick = 0.9 + 0.1 * sin(u_time * 11.0 + v_params.y * 60.0) * sin(u_time * 4.3 + v_params.y * 13.0);
-    s.emissive += GAS * flick * (0.24 + 0.76 * dusk);
-    s.albedo = vec3(0.5, 0.42, 0.3);
+    s.emissive += themeGas * flick * (0.28 + 0.72 * dusk);
+    s.albedo = u_districtTheme == 4 ? vec3(0.28, 0.54, 0.82) : vec3(0.5, 0.42, 0.3);
   }
 
   if (layer == 0 || layer == 7) {
     float streak = th_noised(vec2((v_world.x + v_world.z) * 0.9, v_world.y * 0.06)).x;
     float soot = smoothstep(-0.3, 0.5, streak) * (0.45 + 0.35 * smoothstep(4.0, 20.0, v_world.y - ground));
-    s.albedo *= 1.0 - (layer == 7 ? 0.24 : 0.36) * soot * float(an.y < 0.7);
+    float baseSoot = layer == 7 ? 0.24 : 0.36;
+    if (u_districtTheme == 0 || u_districtTheme == 5) baseSoot *= 0.35;
+    else if (u_districtTheme == 4) baseSoot *= 0.20;
+    else if (u_districtTheme == 1 || u_districtTheme == 3) baseSoot *= 1.30;
+    s.albedo *= 1.0 - baseSoot * soot * float(an.y < 0.7);
     float damp = (1.0 - smoothstep(0.0, 0.9, v_world.y - ground)) * float(an.y < 0.7);
     s.albedo *= 1.0 - 0.3 * damp;
     s.rough = mix(s.rough, 0.45, damp * 0.5);
@@ -197,9 +236,10 @@ void main() {
   s.N = styleNormal(Np);
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
-  // GASLIGHT: point lights
-  o_direct = vec4(direct, 1.0);
-  o_ambient = vec4(ambient, 1.0);
+  if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);
+  if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
+  o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);
+  o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
 }
 )";
 

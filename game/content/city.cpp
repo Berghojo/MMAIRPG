@@ -342,6 +342,7 @@ std::vector<Vec3> buildingChimneys(const CityPlan& plan, const CityBuilding& b) 
 CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityStyle& style) {
     CityPlan p;
     p.seed = seed;
+    p.theme = style.theme;
     Rng rng(seed ^ 0xc17du);
     Heightfield hf = hfIn;
     hf.plateau = {};
@@ -392,7 +393,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
         }
     }
     if (bestScore >= 1e9f) best = fallback, bestY = fallbackY;
-    p.groundY = std::max(bestY, 4.5f);
+    p.groundY = style.coastal ? std::clamp(bestY, 3.2f, 4.8f) : std::max(bestY, 4.5f);
     p.bounds = {best.x - half, best.y - half, best.x + half, best.y + half};
     p.inner = {p.bounds.x0 + CityPlan::WALL, p.bounds.z0 + CityPlan::WALL, p.bounds.x1 - CityPlan::WALL, p.bounds.z1 - CityPlan::WALL};
     p.plateau = {p.bounds.x0 - 8, p.bounds.z0 - 8, p.bounds.x1 + 8, p.bounds.z1 + 8, p.groundY, 70.0f};
@@ -625,10 +626,17 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
     const float gw = 14.0f;
     p.gates = {{{aX, p.bounds.z0 + CityPlan::WALL / 2}, 0, gw}, {{aX, p.bounds.z1 - CityPlan::WALL / 2}, 0, gw},
                {{p.bounds.x0 + CityPlan::WALL / 2, aZ}, PI / 2, gw}, {{p.bounds.x1 - CityPlan::WALL / 2, aZ}, PI / 2, gw}};
-    p.walls = {{p.bounds.x0, p.bounds.z0, aX - gw / 2, p.inner.z0}, {aX + gw / 2, p.bounds.z0, p.bounds.x1, p.inner.z0},
-               {p.bounds.x0, p.inner.z1, aX - gw / 2, p.bounds.z1}, {aX + gw / 2, p.inner.z1, p.bounds.x1, p.bounds.z1},
-               {p.bounds.x0, p.inner.z0, p.inner.x0, aZ - gw / 2}, {p.bounds.x0, aZ + gw / 2, p.inner.x0, p.inner.z1},
-               {p.inner.x1, p.inner.z0, p.bounds.x1, aZ - gw / 2}, {p.inner.x1, aZ + gw / 2, p.bounds.x1, p.inner.z1}};
+    if (style.coastal) {
+        p.walls = {{p.bounds.x0, p.bounds.z0, aX - gw / 2, p.inner.z0}, {aX + gw / 2, p.bounds.z0, p.bounds.x1, p.inner.z0},
+                   {p.bounds.x0, p.inner.z1, p.bounds.x0 + 48.0f, p.bounds.z1}, {p.bounds.x1 - 48.0f, p.inner.z1, p.bounds.x1, p.bounds.z1},
+                   {p.bounds.x0, p.inner.z0, p.inner.x0, aZ - gw / 2}, {p.bounds.x0, aZ + gw / 2, p.inner.x0, p.inner.z1},
+                   {p.inner.x1, p.inner.z0, p.bounds.x1, aZ - gw / 2}, {p.inner.x1, aZ + gw / 2, p.bounds.x1, p.inner.z1}};
+    } else {
+        p.walls = {{p.bounds.x0, p.bounds.z0, aX - gw / 2, p.inner.z0}, {aX + gw / 2, p.bounds.z0, p.bounds.x1, p.inner.z0},
+                   {p.bounds.x0, p.inner.z1, aX - gw / 2, p.bounds.z1}, {aX + gw / 2, p.inner.z1, p.bounds.x1, p.bounds.z1},
+                   {p.bounds.x0, p.inner.z0, p.inner.x0, aZ - gw / 2}, {p.bounds.x0, aZ + gw / 2, p.inner.x0, p.inner.z1},
+                   {p.inner.x1, p.inner.z0, p.bounds.x1, aZ - gw / 2}, {p.inner.x1, aZ + gw / 2, p.bounds.x1, p.inner.z1}};
+    }
     if (!style.openGates)
         for (const CityGate& g : p.gates)
             p.walls.push_back(g.yaw == 0 ? Rect{g.pos.x - gw / 2, g.pos.y - CityPlan::WALL / 2, g.pos.x + gw / 2, g.pos.y + CityPlan::WALL / 2}
@@ -657,7 +665,22 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
         const Rect& z = p.plaza;
         auto at = [&](float u, float v) { return Vec2{z.x0 + z.width() * u, z.z0 + z.depth() * v}; };
         const Vec2 c = z.center();
-        p.props.push_back({CityPropKind::Monument, {c.x, Y, c.y}, 0, 1, seed, 3.4f});
+        if (style.theme == 0) {
+            p.props.push_back({CityPropKind::HeroStatue, {c.x, Y, c.y}, PI * 0.25f, 1.0f, seed, 3.2f});
+            for (float u : {0.14f, 0.86f})
+                for (float v : {0.14f, 0.86f}) {
+                    const Vec2 q = at(u, v);
+                    p.props.push_back({CityPropKind::Banner, {q.x, Y, q.y}, u < 0.5f ? 0.0f : PI, 1.0f, hash2(seed, int(u * 13), int(v * 13)), 0.3f});
+                }
+        } else if (style.theme == 4) {
+            p.props.push_back({CityPropKind::AetherOrrery, {c.x, Y, c.y}, 0.0f, 1.0f, seed, 3.8f});
+        } else if (style.theme == 2) {
+            p.props.push_back({CityPropKind::HarborCrane, {c.x, Y, c.y}, 0.4f, 0.85f, seed, 2.4f});
+        } else if (style.theme == 3) {
+            p.props.push_back({CityPropKind::Crates, {c.x, Y, c.y}, 0.3f, 1.8f, seed, 1.4f});
+        } else {
+            p.props.push_back({CityPropKind::Monument, {c.x, Y, c.y}, 0, 1, seed, 3.4f});
+        }
         for (float u : {0.3f, 0.42f, 0.58f, 0.7f})
             for (float v : {0.66f, 0.75f}) {
                 const Vec2 q = at(u, v);
@@ -735,6 +758,24 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
             }
         }
         // tram stops on the avenue next to the plaza
+        if (s.kind == StreetKind::Avenue && (style.theme == 0 || style.theme == 4)) {
+            for (float t = 18.0f; t < len - 18.0f; t += 28.0f) {
+                for (int side : {-1, 1}) {
+                    const Vec2 q = world(t, float(side) * (hw - s.sidewalk + 0.65f));
+                    if (!ok(q, 1.2f) || inRoadway(q.x, q.y, 1.2f)) continue;
+                    const float yaw = s.alongX ? (side < 0 ? 0.0f : PI) : (side < 0 ? PI / 2 : -PI / 2);
+                    p.props.push_back({CityPropKind::Banner, {q.x, Y + CityPlan::SIDEWALK_Y, q.y}, yaw, 1.0f, sr.nextU32(), 0.25f});
+                }
+            }
+        } else if (style.theme == 3 && s.kind == StreetKind::Street) {
+            for (float t = 22.0f; t < len - 20.0f; t += 34.0f) {
+                const int side = (int(t) % 2 == 0) ? -1 : 1;
+                const Vec2 q = world(t, float(side) * (hw - s.sidewalk + 0.5f));
+                if (!ok(q, 1.0f)) continue;
+                const float yaw = s.alongX ? (side < 0 ? 0.0f : PI) : (side < 0 ? PI / 2 : -PI / 2);
+                p.props.push_back({CityPropKind::Banner, {q.x, Y + CityPlan::SIDEWALK_Y, q.y}, yaw, 0.9f, sr.nextU32(), 0.25f});
+            }
+        }
         if (s.tram) {
             const float along = (s.alongX ? pc.x : pc.y) - a0;
             for (int side : {-1, 1}) {
@@ -788,6 +829,17 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
 
     // ---------------------------------------------------------------- lights and steam
     const Vec3 gas{1.0f * 3.2f, 0.62f * 3.2f, 0.3f * 3.2f};
+    if (style.coastal) {
+        const float zEdge = p.inner.z1;
+        for (int k = 0; k < 4; ++k) {
+            const float px = p.inner.x0 + 68.0f + float(k) * 96.0f;
+            p.props.push_back({CityPropKind::PierDeck, {px, Y, zEdge}, 0.0f, 1.0f, hash2(seed, k, 501), 0.0f});
+            p.props.push_back({CityPropKind::HarborCrane, {px + 18.0f, Y, zEdge - 3.5f}, PI * 0.5f, 1.0f, hash2(seed, k, 502), 2.2f});
+            const float shipYaw = (k % 2 == 0 ? 0.0f : PI) + (k == 1 ? 0.22f : -0.14f);
+            const float shipZ = (k % 2 == 0) ? zEdge + 28.0f : zEdge + 54.0f;
+            p.props.push_back({CityPropKind::HarborShip, {px + (k % 2 == 0 ? 14.0f : -18.0f), 0.0f, shipZ}, shipYaw, 1.0f, hash2(seed, k, 503), 0.0f});
+        }
+    }
     for (const CityProp& pr : p.props) {
         switch (pr.kind) {
             case CityPropKind::GasLamp: {
@@ -806,6 +858,12 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
                 break;
             }
             case CityPropKind::Monument: p.lights.push_back({pr.pos + Vec3{0, 5.4f, 0}, 14.0f, Vec3{4.0f, 1.8f, 0.6f}, 0.45f, CityLight::Furnace}); break;
+            case CityPropKind::AetherOrrery:
+                p.lights.push_back({pr.pos + Vec3{0, 6.6f, 0}, 14.0f, Vec3{0.42f, 1.15f, 1.95f}, 0.18f, CityLight::GasLamp});
+                break;
+            case CityPropKind::PierDeck:
+                p.lights.push_back({pr.pos + Vec3{0, 3.25f, 17.0f}, 12.0f, gas, 0.15f, CityLight::GasLamp});
+                break;
             case CityPropKind::GuardPost: p.lights.push_back({pr.pos + Vec3{0, 2.6f, 0}, 7.0f, gas * 0.6f, 0.15f, CityLight::GasLamp}); break;
             default: break;
         }
@@ -840,7 +898,7 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
         const float across = st.alongX ? st.r.depth() : st.r.width();
         if (across > 16 || len < 24) continue;
         const uint32_t h = hash2(seed ^ 0xb21du, int(st.r.x0), int(st.r.z0));
-        if (rnd01(h) > 0.35f) continue;
+        if (rnd01(h) > style.bridgeDensity) continue;
         const float t = 0.3f + 0.4f * rnd01(hashU32(h));
         const float along = (st.alongX ? st.r.x0 : st.r.z0) + len * t;
         auto at = [&](float off) { return st.alongX ? Vec2{along, off} : Vec2{off, along}; };
@@ -850,9 +908,13 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
         const CityBuilding &A = p.buildings[size_t(ba)], &B = p.buildings[size_t(bb)];
         if (A.kind != BuildingKind::Tenement || B.kind != BuildingKind::Tenement || std::min(A.storeys, B.storeys) < 5) continue;
         const float y = Y + storeyBase(3) + 0.05f;
-        const float fa = st.alongX ? A.r.z1 : A.r.x1, fb = st.alongX ? B.r.z0 : B.r.x0;  // facades facing the street
+        const float fa = st.alongX ? A.r.z1 : A.r.x1, fb = st.alongX ? B.r.z0 : B.r.x0;
         const Vec2 pa = st.alongX ? Vec2{along, fa} : Vec2{fa, along}, pb = st.alongX ? Vec2{along, fb} : Vec2{fb, along};
         p.bridges.push_back({{pa.x, y, pa.y}, {pb.x, y, pb.y}});
+        if (style.bridgeDensity > 0.6f && std::min(A.storeys, B.storeys) >= 7) {
+            const float y2 = Y + storeyBase(5) + 0.05f;
+            p.bridges.push_back({{pa.x, y2, pa.y}, {pb.x, y2, pb.y}});
+        }
     }
     {
         Rng ar(hash2(seed, 0xa1, 0x5));

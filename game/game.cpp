@@ -166,7 +166,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     meshes_->upload();
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
                                            mapPlacementRules(map_, hf_));
-    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // + scans when fetched
+    renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));
+    renderer_->setDistrictTheme(int(map_.id));
     {
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
         if (tex.skinNormalLayers > 0) renderer_->setSkinNormal(std::move(tex.skinNormal), tex.skinNormalLayers);
@@ -551,6 +552,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     hasDungeon_ = map_.undercityLift() >= 0;
     const std::vector<StaticInstance> cityInst = cityInstances(city_);
     renderer_->updateCityInstances(cityInst);
+    renderer_->setDistrictTheme(int(map_.id));
     renderer_->reloadWorld(jobs_, hf_, vegTypes_, mapPlacementRules(map_, hf_));
     Vec2 arrival = map_.spawn;
     float yaw = map_.spawnYaw;
@@ -1286,28 +1288,19 @@ void Game::addMapElevators(const Vec3& cam) {
         if (length(base - cam) > 180.0f) continue;
         const Vec3 fwd{std::sin(e.yaw), 0.0f, std::cos(e.yaw)};
         const Vec3 side{fwd.z, 0.0f, -fwd.x};
-        addProp(boxMesh_, base, {4.4f, 0.25f, 4.4f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.55f, 0.8f);
-        for (float sx : {-1.85f, 1.85f})
-            for (float sz : {-1.85f, 1.85f})
-                addProp(boxMesh_, base + side * sx + fwd * sz, {0.24f, 7.6f, 0.24f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
-        addProp(boxMesh_, base + Vec3{0.0f, 7.6f, 0.0f}, {4.6f, 0.35f, 4.6f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
-        addProp(cylMesh_, base + Vec3{0.0f, 8.2f, 0.0f}, {1.6f, 0.35f, 1.6f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.3f, 1.0f);
-        const Vec2 st = liftStackOffset(e.yaw);
-        addProp(cylMesh_, {e.pos.x + st.x, y, e.pos.y + st.y}, {0.32f, 9.2f, 0.32f}, 0.0f, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
-        addProp(boxMesh_, base + fwd * 2.15f + Vec3{0.0f, 3.85f, 0.0f}, {0.36f, 0.36f, 0.36f}, e.yaw, lantern, 7, 3.2f, 4.5f, 0.25f, 0.0f);
         const bool ridingThis = travel_.active() && travel_.elevator() == int(i);
-        const float cageY = y + 0.14f + (ridingThis ? travel_.cageOffset() : 0.0f);
+        const float cageY = y + 0.24f + (ridingThis ? travel_.cageOffset() : 0.0f);
         const Vec3 cagePos{e.pos.x, cageY, e.pos.y};
-        addProp(boxMesh_, cagePos, {3.2f, 0.14f, 3.2f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
-        addProp(boxMesh_, cagePos + Vec3{0.0f, 3.2f, 0.0f}, {3.2f, 0.14f, 3.2f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
-        for (float sx : {-1.5f, 1.5f})
-            for (float sz : {-1.5f, 1.5f})
+        addProp(boxMesh_, cagePos, {3.0f, 0.14f, 3.0f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
+        addProp(boxMesh_, cagePos + Vec3{0.0f, 3.2f, 0.0f}, {3.0f, 0.14f, 3.0f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
+        for (float sx : {-1.4f, 1.4f})
+            for (float sz : {-1.4f, 1.4f})
                 addProp(boxMesh_, cagePos + side * sx + fwd * sz, {0.12f, 3.2f, 0.12f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
         addProp(boxMesh_, cagePos + Vec3{0.0f, 2.85f, 0.0f}, {0.3f, 0.3f, 0.3f}, e.yaw, lantern, 7, 2.8f, 4.5f, 0.25f, 0.0f);
         const float gateClosed = ridingThis ? travel_.gate() : 0.0f;
         const float gateY = cageY + 2.6f * (1.0f - gateClosed) + 0.1f;
         const float gateH = 0.2f + 2.1f * gateClosed;
-        addProp(boxMesh_, Vec3{e.pos.x, gateY, e.pos.y} + fwd * 1.52f, {2.9f, gateH, 0.08f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.35f, 1.0f);
+        addProp(boxMesh_, Vec3{e.pos.x, gateY, e.pos.y} + fwd * 1.42f, {2.7f, gateH, 0.08f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.35f, 1.0f);
     }
 }
 

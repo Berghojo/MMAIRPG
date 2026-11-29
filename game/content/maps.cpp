@@ -83,9 +83,10 @@ void liftDressing(MapPlan& m) {
         if (e.kind != ElevatorSite::Kind::MapLift) continue;
         const float y = m.hf.height(e.pos.x, e.pos.y);
         const Vec2 f{std::sin(e.yaw), std::cos(e.yaw)};
-        m.lights.push_back({{e.pos.x + f.x * 2.6f, y + 3.9f, e.pos.y + f.y * 2.6f}, 10.0f, gas, 0.1f, CityLight::GasLamp});
+        m.city.props.push_back({CityPropKind::ElevatorPavilion, {e.pos.x, y, e.pos.y}, e.yaw, 1.0f, hash2(m.seed, int(e.pos.x), int(e.pos.y)), 0.0f});
+        m.lights.push_back({{e.pos.x + f.x * 2.2f, y + 5.75f, e.pos.y + f.y * 2.2f}, 11.0f, gas, 0.1f, CityLight::GasLamp});
         const Vec2 st = liftStackOffset(e.yaw);
-        m.steam.push_back({{e.pos.x + st.x, y + 9.2f, e.pos.y + st.y}, {0, 1, 0}, 0.35f});
+        m.steam.push_back({{e.pos.x + st.x, y + 9.6f, e.pos.y + st.y}, {0, 1, 0}, 0.35f});
     }
 }
 
@@ -93,6 +94,7 @@ CityStyle districtStyle(MapId id) {
     CityStyle style;
     style.size = 440.0f;
     style.openGates = false;
+    style.theme = int(id);
     switch (id) {
         case MapId::Innenstadt:
             style.factories = 0;
@@ -114,6 +116,7 @@ CityStyle districtStyle(MapId id) {
             style.domeChance = 0.10f;
             style.fringe = false;
             style.airships = 6;
+            style.coastal = true;
             break;
         case MapId::DieTiefe:
             style.factories = 2;
@@ -121,6 +124,7 @@ CityStyle districtStyle(MapId id) {
             style.domeChance = 0.02f;
             style.fringe = false;
             style.airships = 2;
+            style.bridgeDensity = 0.80f;
             break;
         case MapId::Wissenschaftsbezirk:
             style.factories = 0;
@@ -142,6 +146,9 @@ MapPlan planDistrict(MapId id, uint32_t worldSeed) {
     const CityStyle style = districtStyle(id);
     m.city = planCity(m.hf, worldSeed ^ 0xc17du, {0, 0}, style);
     m.hf.plateau = m.city.plateau;
+    if (id == MapId::Hafenviertel) {
+        m.hf.basin = {m.city.bounds.x0 - 30.0f, m.city.bounds.z1 + 4.0f, m.city.bounds.x1 + 30.0f, m.city.bounds.z1 + 170.0f, -6.0f, 6.0f};
+    }
     m.bounds = m.city.inner;
     m.spawn = m.city.spawn;
     m.spawnYaw = m.city.spawnYaw;
@@ -220,6 +227,7 @@ MapPlan planNature(MapId id, uint32_t worldSeed) {
         }
     CityPlan& f = m.city;
     f.seed = worldSeed ^ 0xfa3du;
+    f.theme = int(MapId::Aussenbezirk);
     f.groundY = std::max(farmY, 4.5f);
     f.bounds = {farm.x - 32, farm.y - 32, farm.x + 32, farm.y + 32};
     f.inner = {farm.x - 22, farm.y - 8, farm.x + 20, farm.y + 3};
@@ -258,6 +266,15 @@ MapPlan planNature(MapId id, uint32_t worldSeed) {
     prop(CityPropKind::Bench, {farm.x - 14, farm.y - 10}, 0, 0.6f, 3);
     for (int k = 0; k < 4; ++k) prop(CityPropKind::Crates, {farm.x + 4 + float(k) * 4.5f, farm.y - 9.5f}, float(k) * 1.3f, 0.9f, 10u + uint32_t(k));
     for (float x : {-12.0f, 8.0f}) prop(CityPropKind::GasLamp, {farm.x + x, farm.y - 9.0f}, 0, 0.2f, 20u + uint32_t(x + 20));
+    const Vec2 millOffs[3] = {{-46.0f, -34.0f}, {52.0f, -26.0f}, {-42.0f, 44.0f}};
+    for (int k = 0; k < 3; ++k) {
+        const Vec2 mp = farm + millOffs[k];
+        const float my = m.hf.height(mp.x, mp.y);
+        if (my > 2.5f) {
+            f.props.push_back({CityPropKind::Windmill, {mp.x, my - 0.6f, mp.y}, 0.4f + float(k) * 0.7f, 1.0f, hash2(f.seed, k, 901), 3.6f});
+            m.vegetationClear.push_back({mp.x - 8.0f, mp.y - 8.0f, mp.x + 8.0f, mp.y + 8.0f});
+        }
+    }
     f.spawn = f.inner.center();
     f.buildGrid();
     f.buildReach();

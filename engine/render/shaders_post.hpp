@@ -225,16 +225,22 @@ layout(binding = 0) uniform sampler2D u_src;
 layout(binding = 1) uniform sampler2D u_exposure;
 in vec2 v_uv;
 out vec4 o_color;
+vec3 saneBloomTap(vec3 x) {
+  bvec3 bad = bvec3(isnan(x.r) || isinf(x.r), isnan(x.g) || isinf(x.g), isnan(x.b) || isinf(x.b));
+  return mix(clamp(x, vec3(0.0), vec3(64.0)), vec3(0.0), bad);
+}
 void main() {
   vec2 ts = 1.0 / vec2(textureSize(u_src, 0));
-  vec3 c = (texture(u_src, v_uv + ts * vec2(-1, -1)).rgb + texture(u_src, v_uv + ts * vec2(1, -1)).rgb +
-            texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb) * 0.25;
+  vec3 c = (saneBloomTap(texture(u_src, v_uv + ts * vec2(-1, -1)).rgb) +
+            saneBloomTap(texture(u_src, v_uv + ts * vec2(1, -1)).rgb) +
+            saneBloomTap(texture(u_src, v_uv + ts * vec2(-1, 1)).rgb) +
+            saneBloomTap(texture(u_src, v_uv + ts * vec2(1, 1)).rgb)) * 0.25;
   c *= texelFetch(u_exposure, ivec2(0), 0).r;
   float br = max(c.r, max(c.g, c.b));
   float soft = clamp(br - style.bloomKnee, 0.0, 1.0);
   soft = soft * soft * 0.5;
   float w = max(soft, br - style.bloomThreshold) / max(br, 1e-4);
-  o_color = vec4(min(c * w, vec3(60.0)), 1.0);
+  o_color = vec4(min(max(c * w, vec3(0.0)), vec3(12.0)), 1.0);
 }
 )";
 
