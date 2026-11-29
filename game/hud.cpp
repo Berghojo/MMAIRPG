@@ -123,7 +123,7 @@ void Game::drawHud(int w, int h) {
         if (!heroMenu_.isOpen()) {
             minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
             const MinimapLayout L = minimapLayout(hudScale(), w);
-            const std::string zone = sim_->run().active ? dungeon_.name : std::string("Dampfstadt");
+            const std::string zone = sim_->run().active ? dungeon_.name : std::string(map_.info().name);
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::GOLD).at(Align::Center));
             const int mins = int(hours_ * 60) % (24 * 60);
             K.text(fmt("%02d:%02d", mins / 60, mins % 60), L.cx, L.bottom + 31 * u, K.body(13, hud::DIM).at(Align::Center));
@@ -171,7 +171,37 @@ void Game::drawHud(int w, int h) {
     if (profiler_) drawProfiler(K);
     if (heroMenu_.isOpen()) drawHeroMenu(w, h);
     if (menu_.open()) drawPauseMenu(w, h);
+    if (travel_.fade() > 0.01f) drawElevatorScreen(K, w, h);
     batch_->end();
+}
+
+void Game::drawElevatorScreen(const hud::Kit& K, int w, int h) {
+    const float u = K.u;
+    const float fade = std::clamp(travel_.fade(), 0.0f, 1.0f);
+    K.b.shape(0, 0, float(w), float(h), ShapeStyle{packColor(14, 12, 11, uint8_t(fade * 255.0f))});
+    const float a = std::clamp((fade - 0.12f) / 0.88f, 0.0f, 1.0f);
+    if (a <= 0.01f) return;
+    const float pw = std::min(680 * u, float(w) * 0.86f), ph = 236 * u;
+    const float px = float(w) * 0.5f - pw * 0.5f, py = float(h) * 0.5f - ph * 0.5f;
+    const float cx = float(w) * 0.5f;
+    K.panel(px, py, pw, ph, hud::withAlpha(hud::GOLD, a), a * 0.96f);
+    for (const float bx : {px + 12 * u, px + pw - 12 * u})
+        for (const float by : {py + 12 * u, py + ph - 12 * u})
+            K.diamond(bx, by, 10 * u, hud::withAlpha(hud::GOLD, a), hud::withAlpha(hud::INK, a));
+    K.text("AETHERHAVEN  \xC2\xB7  AUFZUGFAHRT", cx, py + 34 * u, K.label(14, hud::withAlpha(hud::GOLD, a)).at(Align::Center, VAlign::Middle));
+    K.ornament(cx, py + 54 * u, pw - 96 * u, hud::withAlpha(hud::GOLD_DEEP, a * 0.9f));
+    const MapInfo& dst = mapInfo(travel_.to());
+    const MapInfo& src = mapInfo(travel_.from());
+    K.text(dst.name, cx, py + 96 * u, K.title(42, hud::withAlpha(hud::TEXT, a)).at(Align::Center, VAlign::Middle));
+    K.text(dst.motto, cx, py + 134 * u, K.body(17, hud::withAlpha(hud::GOLD, a * 0.92f)).at(Align::Center, VAlign::Middle));
+    K.ornament(cx, py + 158 * u, pw - 140 * u, hud::withAlpha(hud::GOLD_DEEP, a * 0.7f));
+    K.text(fmt("%s  ->  %s", src.name, dst.name), cx, py + 178 * u, K.label(13, hud::withAlpha(hud::DIM, a)).at(Align::Center, VAlign::Middle));
+    float progress = 0.55f;
+    if (travel_.phase() == Travel::Phase::Descending) progress = 0.05f + 0.45f * fade;
+    else if (travel_.phase() == Travel::Phase::Arriving) progress = 0.60f + 0.40f * (1.0f - fade);
+    hud::BarStyle bs{hud::withAlpha(hud::GOLD, a), hud::withAlpha(packColor(22, 18, 14, 230), a)};
+    bs.radius = 2;
+    K.bar(px + 64 * u, py + ph - 34 * u, pw - 128 * u, 9 * u, progress, bs);
 }
 
 // ---- bottom centre: name, health, Energie pips, skill bar (basic attack, keys 1-4 and 5-8 as two groups, dodge)
@@ -371,19 +401,25 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
     };
 
     if (!run.active) {
-        // waypoint to the lift headframe
-        const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
-        const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
-        float sx, sy;
-        if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
-            K.glow(sx - 6 * u, sy - 6 * u, 12 * u, 12 * u, hud::withAlpha(hud::GOLD, 0.5f), 16 * u, 6);
-            K.diamond(sx, sy, 14 * u, hud::GOLD, packColor(40, 26, 10, 230));
-            K.text(dungeon_.name, sx, sy - 16 * u, K.label(13, hud::TEXT).at(Align::Center, VAlign::Baseline));
-            K.text(fmt("%.0f m", double(dist)), sx, sy + 20 * u, K.body(12, hud::DIM).at(Align::Center, VAlign::Middle));
-        } else if (dist > 6) {
-            K.text(fmt("%s \xC2\xB7 %.0f m hinter dir", dungeon_.name.c_str(), double(dist)), cx, 100 * u, K.body(14, hud::DIM).at(Align::Center));
+        if (!travel_.active())
+            if (const int lift = sim_->nearElevator(); lift >= 0) {
+                prompt("E", fmt("Aufzug nach %s", map_.elevators[size_t(lift)].label.c_str()));
+                return;
+            }
+        if (hasDungeon_) {
+            const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
+            const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
+            float sx, sy;
+            if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
+                K.glow(sx - 6 * u, sy - 6 * u, 12 * u, 12 * u, hud::withAlpha(hud::GOLD, 0.5f), 16 * u, 6);
+                K.diamond(sx, sy, 14 * u, hud::GOLD, packColor(40, 26, 10, 230));
+                K.text(dungeon_.name, sx, sy - 16 * u, K.label(13, hud::TEXT).at(Align::Center, VAlign::Baseline));
+                K.text(fmt("%.0f m", double(dist)), sx, sy + 20 * u, K.body(12, hud::DIM).at(Align::Center, VAlign::Middle));
+            } else if (dist > 6) {
+                K.text(fmt("%s \xC2\xB7 %.0f m hinter dir", dungeon_.name.c_str(), double(dist)), cx, 100 * u, K.body(14, hud::DIM).at(Align::Center));
+            }
+            if (sim_->nearPortal()) prompt("E", fmt("Lift in die Tiefe \xC2\xB7 %s \xC2\xB7 Schluesselstufe +%d", dungeon_.name.c_str(), run.keyLevel));
         }
-        if (sim_->nearPortal()) prompt("E", fmt("Lift in die Tiefe \xC2\xB7 %s \xC2\xB7 Schluesselstufe +%d", dungeon_.name.c_str(), run.keyLevel));
         return;
     }
 

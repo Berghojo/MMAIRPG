@@ -987,7 +987,7 @@ std::vector<std::pair<float, float>> doorGaps(const CityPlan& plan, int index, c
     return gaps;
 }
 
-Piece openDoorwayPiece(Bay b) { return b == Bay::FactoryGate ? Piece::BayFactoryGateOpen : Piece::BayDoorOpen; }
+Piece openDoorwayPiece(bool factory) { return factory ? Piece::BayFactoryGateOpen : Piece::BayDoorOpen; }
 
 void placeBuilding(Out& out, const CityPlan& plan, int index) {
     const CityBuilding& b = plan.buildings[size_t(index)];
@@ -1015,7 +1015,7 @@ void placeBuilding(Out& out, const CityPlan& plan, int index) {
             const float h = factory ? b.height : (s == 0 ? CityPlan::GROUND_STOREY : CityPlan::STOREY);
             for (int j = 0; j < f.bays; ++j) {
                 const Bay bay = bayKind(b, f, s, j);
-                const Piece p = hollow && s == 0 && isOpenDoorway(plan.interiors[size_t(index)], f.side, j) ? openDoorwayPiece(bay) : bayPieceOf(bay);
+                const Piece p = hollow && s == 0 && isOpenDoorway(plan.interiors[size_t(index)], f.side, j) ? openDoorwayPiece(factory) : bayPieceOf(bay);
                 const float nominalW = factory ? FACTORY_BAY_W : BAY_W;
                 const float nominalH = factory ? FACTORY_H : (s == 0 && p == Piece::BayBlank ? CityPlan::STOREY : h);
                 const uint32_t lit = windowLit(b, f.side, s, j) ? 1u : 0u;

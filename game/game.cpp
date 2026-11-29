@@ -95,10 +95,10 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
     startTime_ = t0;
-    hf_.seed = opts_.seed;
-    // plan the district first, its plateau flattens the terrain everything else stands on
-    city_ = planCity(hf_, opts_.seed ^ 0xc17du, {0, 0});
-    hf_.plateau = city_.plateau;
+    map_ = planMap(opts_.startMap, opts_.seed);
+    city_ = map_.city;
+    hf_ = map_.hf;
+    hasDungeon_ = map_.undercityLift() >= 0;
     // ---- /CITY
 
     // ---- NPC: the townsfolk's ~24 models take the longest: start them first, on their own threads
@@ -151,21 +151,21 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
-    // ---- undercity: the pump works buried below the district, baked into merged meshes. CITY: the lift
-    // headframe stands in the city's pumping-station yard (exact site, no search: minDist = maxDist = 0), gate to the street
-    const CitySite liftSite = cityDungeonSite(city_);
-    dungeon_ = generateDungeon(hf_, liftSite.pos, opts_.seed ^ 0x5eedu, 0.0f, 0.0f, liftSite.yaw);
-    buildDungeonView();
-    // ---- end undercity
-    if (crowd_) crowd_->upload(*meshes_);  // NPC
+    if (crowd_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
     buildRaidBossMeshes();
     reserveHeroBanks();
+    {
+        const MapPlan indPlan = map_.id == MapId::Industriebezirk ? map_ : planMap(MapId::Industriebezirk, opts_.seed);
+        hf_ = indPlan.hf;
+        dungeon_ = planUndercity(indPlan, opts_.seed);
+        buildDungeonView();
+        hf_ = map_.hf;
+    }
+    vegTypes_ = types;
     meshes_->upload();
-    const Rect clear{dungeon_.bounds.x0 - 4, dungeon_.bounds.z0 - 4, dungeon_.bounds.x1 + 4, dungeon_.bounds.z1 + 4};
-    const Rect cityClear{city_.bounds.x0 - 6, city_.bounds.z0 - 6, city_.bounds.x1 + 6, city_.bounds.z1 + 6};
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
-                                           placementRules(hf_, std::vector<Rect>{clear, cityClear}));
+                                           mapPlacementRules(map_, hf_));
     renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));  // + scans when fetched
     {
         if (tex.skinLayers > 0) renderer_->setSkinDetail(std::move(tex.skin), tex.skinLayers);
@@ -185,61 +185,19 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [this](float x, float z, float r, std::vector<Collider>& out) {
         renderer_->vegetation().colliders(x, z, r, out);
     });
-    sim_->setDungeon(&dungeon_);
-    sim_->setCity(&city_);
+    sim_->setMap(&map_);
+    sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     if (opts_.walkerStartSeconds >= 0) sim_->setWalkerTime(opts_.walkerStartSeconds);
     if (const StreetWalker* w = sim_->walker())
         std::printf("Laeufer: Runde %.0f m, bei %.1f, %.1f, Blick %.2f\n", double(w->routeLength()), double(w->pose().body.x), double(w->pose().body.z), double(w->pose().yaw));
-    const Vec2 spawn = sim_->findSpawn(city_.spawn.x, city_.spawn.y);  // on the plaza
-    // stream vegetation around the spawn before placing actors (needed for collisions)
+    const Vec2 spawn = sim_->findSpawn(map_.spawn.x, map_.spawn.y);
     renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
-    sim_->fillParty(opts_.partySize);  // empty seats get bots (tank, healer, then damage)
-    {  // the district's lamps, windows and furnaces plus the lift lamp light up at dusk (static, scaled by
-       // lampLevel); its vents and chimneys and the undercity's steam jets feed the steam particle pool
-        std::vector<PointLight> lamps;
-        std::vector<SteamEmitter> vents;
-        for (const CityLight& l : cityLights(city_)) lamps.push_back({l.pos, l.radius, l.colour, l.flicker});
-        for (const CitySteam& s : citySteam(city_))
-            vents.push_back({s.pos, s.dir, 12.0f * s.strength, 0.3f + 0.15f * s.strength});
-        for (const DungeonLight& l : dungeon_.lights)
-            if (!l.inside) lamps.push_back({l.pos, l.radius, l.colour, 0.15f});  // inside lights: per frame during a run
-        for (const SteamVent& v : dungeon_.vents) vents.push_back({v.pos, v.dir, 14.0f * v.radius, 0.45f * v.radius});
-        if (opts_.lightsDemo > 0) buildLightsDemo(spawn, lamps, vents);
-        renderer_->setPointLights(lamps);
-        renderer_->setSteamEmitters(vents);
-        std::printf("Gaslicht: %zu Lichter, %zu Dampfquellen\n", lamps.size(), vents.size());
-        gasLights_ = std::move(lamps);
-        gasLightPoi_.assign(gasLights_.size(), -1);
-        gasLightLit_.assign(gasLights_.size(), 1);
-    }
+    sim_->fillParty(opts_.partySize);
     camFocus_ = sim_->player().anim.pos;
-    // ---- NPC: townsfolk on the city's walkways (populated on the first update, after --time / --teleport)
-    if (opts_.npcs > 0) {
-        NpcWorld nw;
-        nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
-        nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
-        nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
-        nw.height = [this](float x, float z) { return hf_.height(x, z); };
-        npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u, std::move(nw));
-        // both lists come from the plan's GasLamp props - the light hangs 0.55 m out on the arm
-        // above the post, the LampPost POI sits at the post. Guard-post lanterns have no POI and stay lit.
-        const auto& pois = npcs_->nav().data().pois;
-        const std::vector<CityLight>& cl = cityLights(city_);
-        int mapped = 0;
-        for (size_t i = 0; i < cl.size() && i < gasLightPoi_.size(); ++i) {
-            if (cl[i].kind != CityLight::GasLamp) continue;
-            float bd = 0.8f;
-            for (size_t k = 0; k < pois.size(); ++k) {
-                if (pois[k].kind != CityNav::PoiKind::LampPost) continue;
-                const float d = length(pois[k].pos - Vec2{cl[i].pos.x, cl[i].pos.z});
-                if (d < bd) bd = d, gasLightPoi_[i] = int(k);
-            }
-            mapped += gasLightPoi_[i] >= 0;
-        }
-        std::printf("Laternenanzuender: %d Gaslaternen zugeordnet\n", mapped);
-    }
-    // ---- /NPC
+    rebuildNpcsForMap();
+    installMapLighting();
+    std::printf("Bezirk: %s (%zu Gebaeude, %zu Aufzuege)\n", map_.info().name, city_.buildings.size(), map_.elevators.size());
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     {  // HUD: fonts (distance-field atlas) and icons
@@ -517,6 +475,7 @@ void Game::addShowcase() {
 }
 
 void Game::startDungeon(bool atBoss, int raidBoss) {
+    if (!hasDungeon_) switchMap(MapId::Industriebezirk, 0);
     Actor& p = sim_->player();
     p.anim.pos = {dungeon_.portal.x, hf_.height(dungeon_.portal.x, dungeon_.portal.y), dungeon_.portal.y};
     sim_->enterInstance();
@@ -534,6 +493,123 @@ void Game::startDungeon(bool atBoss, int raidBoss) {
     }
     camFocus_ = sim_->player().anim.pos;
     renderer_->invalidateShadows();
+}
+
+void Game::rebuildNpcsForMap() {
+    npcsPopulated_ = false;
+    if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && !city_.buildings.empty()) {
+        NpcWorld nw;
+        nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
+        nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
+        nw.reachable = [this](float x, float z) { return city_.reachable(x, z); };
+        nw.height = [this](float x, float z) { return hf_.height(x, z); };
+        npcs_ = std::make_unique<NpcSim>(cityNav(city_), opts_.seed ^ 0x6e7063u ^ map_.info().salt, std::move(nw));
+    } else {
+        npcs_.reset();
+    }
+}
+
+void Game::installMapLighting() {
+    std::vector<PointLight> lamps;
+    std::vector<SteamEmitter> vents;
+    for (const CityLight& l : map_.lights) lamps.push_back({l.pos, l.radius, l.colour, l.flicker});
+    for (const CitySteam& s : map_.steam) vents.push_back({s.pos, s.dir, 12.0f * s.strength, 0.3f + 0.15f * s.strength});
+    if (hasDungeon_) {
+        for (const DungeonLight& l : dungeon_.lights)
+            if (!l.inside) lamps.push_back({l.pos, l.radius, l.colour, 0.15f});
+        for (const SteamVent& v : dungeon_.vents) vents.push_back({v.pos, v.dir, 14.0f * v.radius, 0.45f * v.radius});
+    }
+    if (opts_.lightsDemo > 0 && sim_) buildLightsDemo(map_.spawn, lamps, vents);
+    renderer_->setPointLights(lamps);
+    renderer_->setSteamEmitters(vents);
+    gasLights_ = std::move(lamps);
+    gasLightPoi_.assign(gasLights_.size(), -1);
+    gasLightLit_.assign(gasLights_.size(), 1);
+    if (npcs_) {
+        const auto& pois = npcs_->nav().data().pois;
+        for (size_t i = 0; i < map_.lights.size() && i < gasLightPoi_.size(); ++i) {
+            if (map_.lights[i].kind != CityLight::GasLamp) continue;
+            float bd = 0.8f;
+            for (size_t k = 0; k < pois.size(); ++k) {
+                if (pois[k].kind != CityNav::PoiKind::LampPost) continue;
+                const float d = length(pois[k].pos - Vec2{map_.lights[i].pos.x, map_.lights[i].pos.z});
+                if (d < bd) bd = d, gasLightPoi_[i] = int(k);
+            }
+        }
+    }
+    ventsBuilt_ = false;
+    ventPos_[0].clear();
+    ventGain_[0].clear();
+    ventPos_[1].clear();
+    ventGain_[1].clear();
+}
+
+void Game::switchMap(MapId target, int arrivalElevator) {
+    map_ = planMap(target, opts_.seed);
+    city_ = map_.city;
+    hf_ = map_.hf;
+    hasDungeon_ = map_.undercityLift() >= 0;
+    const std::vector<StaticInstance> cityInst = cityInstances(city_);
+    renderer_->updateCityInstances(cityInst);
+    renderer_->reloadWorld(jobs_, hf_, vegTypes_, mapPlacementRules(map_, hf_));
+    Vec2 arrival = map_.spawn;
+    float yaw = map_.spawnYaw;
+    if (arrivalElevator >= 0 && arrivalElevator < int(map_.elevators.size())) {
+        arrival = map_.elevators[size_t(arrivalElevator)].arrival;
+        yaw = map_.elevators[size_t(arrivalElevator)].yaw;
+    }
+    renderer_->vegetation().update({arrival.x, 0, arrival.y}, 0);
+    sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw);
+    rebuildNpcsForMap();
+    installMapLighting();
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad());
+    camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
+    camYaw_ = yaw + PI;
+    sparks_.clear();
+    texts_.clear();
+    renderer_->invalidateShadows();
+    std::printf("Bezirk gewechselt: %s (%zu Gebaeude, %zu Module)\n", map_.info().name, city_.buildings.size(), cityInst.size());
+}
+
+bool Game::triggerElevator(int index) {
+    int count = 0;
+    for (size_t i = 0; i < map_.elevators.size(); ++i) {
+        const ElevatorSite& e = map_.elevators[i];
+        if (e.kind != ElevatorSite::Kind::MapLift) continue;
+        if (count++ != index) continue;
+        sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, e.arrival, e.yaw);
+        camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
+        camYaw_ = e.yaw;
+        return travel_.start(map_.id, int(i), e.to, e.toElevator);
+    }
+    return false;
+}
+
+bool Game::teleportInsideBuilding(int index) {
+    if (city_.interiors.empty()) return false;
+    int chosen = -1;
+    if (index >= 0 && index < int(city_.interiors.size()) && city_.interiors[size_t(index)].walkable() &&
+        !city_.interiors[size_t(index)].doors.empty()) {
+        chosen = index;
+    } else {
+        for (size_t i = 0; i < city_.interiors.size(); ++i)
+            if (city_.interiors[i].walkable() && !city_.interiors[i].doors.empty()) {
+                chosen = int(i);
+                break;
+            }
+    }
+    if (chosen < 0) return false;
+    const BuildingInterior& in = city_.interiors[size_t(chosen)];
+    const InteriorDoor& d = in.doors[0];
+    const Vec2 at = d.pos - d.normal * 1.4f;
+    Actor& p = sim_->player();
+    p.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
+    p.anim.yaw = std::atan2(-d.normal.x, -d.normal.y);
+    p.anim.velocity = {0, 0};
+    camFocus_ = p.anim.pos + Vec3{0, 1.55f, 0};
+    camYaw_ = std::atan2(d.normal.x, d.normal.y);
+    renderer_->invalidateShadows();
+    return true;
 }
 
 Game::~Game() = default;
@@ -727,7 +803,8 @@ void Game::updateAmbience(float dt) {
     const bool under = sim_->run().active;
     // beds: one non-spatial loop each, always running; their gains crossfade by place
     constexpr Sfx bedSfx[BEDS] = {Sfx::LoopWorld, Sfx::LoopCity, Sfx::LoopUndercity};
-    const BedWeights target = bedTargets(under, under ? 0.0f : hf_.plateauMask(pl.anim.pos.x, pl.anim.pos.z));
+    const float surfaceMask = map_.info().ambience == MapAmbience::Streets ? 1.0f : hf_.plateauMask(pl.anim.pos.x, pl.anim.pos.z);
+    const BedWeights target = bedTargets(under, under ? 0.0f : surfaceMask);
     if (!bedsSnapped_) beds_.snap(target), bedsSnapped_ = true;
     beds_.update(target, dt);
     for (size_t b = 0; b < BEDS; ++b) {
@@ -755,10 +832,11 @@ void Game::updateAmbience(float dt) {
         ventsBuilt_ = true;
         for (const CitySteam& c : city_.steam)
             if (c.strength <= 1.2f) ventPos_[0].push_back(c.pos), ventGain_[0].push_back(std::clamp(c.strength, 0.35f, 1.0f));
-        for (const SteamVent& v : dungeon_.vents) {
-            ventPos_[v.inside ? 1 : 0].push_back(v.pos);
-            ventGain_[v.inside ? 1 : 0].push_back(std::clamp(v.radius, 0.5f, 1.2f));
-        }
+        if (hasDungeon_)
+            for (const SteamVent& v : dungeon_.vents) {
+                ventPos_[v.inside ? 1 : 0].push_back(v.pos);
+                ventGain_[v.inside ? 1 : 0].push_back(std::clamp(v.radius, 0.5f, 1.2f));
+            }
     }
     const int list = under ? 1 : 0;
     ventPool_.update(
@@ -974,6 +1052,20 @@ void Game::update(float dt) {
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
     }
+    travel_.update(dt);
+    if (travel_.swapNow()) {
+        switchMap(travel_.to(), travel_.elevator());
+        travel_.loaded();
+    }
+    if (travel_.active()) {
+        pin = PlayerInput{};
+    } else if (!menuOpen && pin.interact) {
+        if (const int lift = sim_->nearElevator(); lift >= 0) {
+            const ElevatorSite& e = map_.elevators[size_t(lift)];
+            travel_.start(map_.id, lift, e.to, e.toElevator);
+            pin.interact = false;
+        }
+    }
     sim_->update(dt, pin);
     // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
     if (sim_->run().active != wasInside_) {
@@ -993,7 +1085,8 @@ void Game::update(float dt) {
 void Game::updateNpcs(float dt) {
     if (!npcs_) return;
     if (!npcsPopulated_) {
-        npcs_->populate(opts_.npcs, hours_);
+        const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
+        npcs_->populate(count, hours_);
         crowd_->prepare(*npcs_);
         npcsPopulated_ = true;
     }
@@ -1180,6 +1273,44 @@ void Game::spawnEffects() {
         sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * 2.0f, 0.12f, 0, 0.05f, {1.0f, 0.75f, 0.35f}, true, 0.0f});
 }
 
+void Game::addMapElevators(const Vec3& cam) {
+    if (sim_->run().active) return;
+    const Vec3 iron = srgb(0.16f, 0.15f, 0.14f);
+    const Vec3 brass = srgb(0.76f, 0.56f, 0.24f);
+    const Vec3 lantern = srgb(1.0f, 0.78f, 0.42f);
+    for (size_t i = 0; i < map_.elevators.size(); ++i) {
+        const ElevatorSite& e = map_.elevators[i];
+        if (e.kind != ElevatorSite::Kind::MapLift) continue;
+        const float y = hf_.height(e.pos.x, e.pos.y);
+        const Vec3 base{e.pos.x, y, e.pos.y};
+        if (length(base - cam) > 180.0f) continue;
+        const Vec3 fwd{std::sin(e.yaw), 0.0f, std::cos(e.yaw)};
+        const Vec3 side{fwd.z, 0.0f, -fwd.x};
+        addProp(boxMesh_, base, {4.4f, 0.25f, 4.4f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.55f, 0.8f);
+        for (float sx : {-1.85f, 1.85f})
+            for (float sz : {-1.85f, 1.85f})
+                addProp(boxMesh_, base + side * sx + fwd * sz, {0.24f, 7.6f, 0.24f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
+        addProp(boxMesh_, base + Vec3{0.0f, 7.6f, 0.0f}, {4.6f, 0.35f, 4.6f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
+        addProp(cylMesh_, base + Vec3{0.0f, 8.2f, 0.0f}, {1.6f, 0.35f, 1.6f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.3f, 1.0f);
+        const Vec2 st = liftStackOffset(e.yaw);
+        addProp(cylMesh_, {e.pos.x + st.x, y, e.pos.y + st.y}, {0.32f, 9.2f, 0.32f}, 0.0f, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
+        addProp(boxMesh_, base + fwd * 2.15f + Vec3{0.0f, 3.85f, 0.0f}, {0.36f, 0.36f, 0.36f}, e.yaw, lantern, 7, 3.2f, 4.5f, 0.25f, 0.0f);
+        const bool ridingThis = travel_.active() && travel_.elevator() == int(i);
+        const float cageY = y + 0.14f + (ridingThis ? travel_.cageOffset() : 0.0f);
+        const Vec3 cagePos{e.pos.x, cageY, e.pos.y};
+        addProp(boxMesh_, cagePos, {3.2f, 0.14f, 3.2f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
+        addProp(boxMesh_, cagePos + Vec3{0.0f, 3.2f, 0.0f}, {3.2f, 0.14f, 3.2f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
+        for (float sx : {-1.5f, 1.5f})
+            for (float sz : {-1.5f, 1.5f})
+                addProp(boxMesh_, cagePos + side * sx + fwd * sz, {0.12f, 3.2f, 0.12f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
+        addProp(boxMesh_, cagePos + Vec3{0.0f, 2.85f, 0.0f}, {0.3f, 0.3f, 0.3f}, e.yaw, lantern, 7, 2.8f, 4.5f, 0.25f, 0.0f);
+        const float gateClosed = ridingThis ? travel_.gate() : 0.0f;
+        const float gateY = cageY + 2.6f * (1.0f - gateClosed) + 0.1f;
+        const float gateH = 0.2f + 2.1f * gateClosed;
+        addProp(boxMesh_, Vec3{e.pos.x, gateY, e.pos.y} + fwd * 1.52f, {2.9f, gateH, 0.08f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.35f, 1.0f);
+    }
+}
+
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
     for (const Telegraph& t : sim_->telegraphs()) {
@@ -1240,7 +1371,17 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
     anim.stowReach = int(modelOf(a).reach);
+    float cageLift = 0.0f;
+    if (travel_.active() && travel_.inCage() > 0.0f && a.faction == Faction::Player && travel_.elevator() >= 0 &&
+        travel_.elevator() < int(map_.elevators.size())) {
+        const ElevatorSite& e = map_.elevators[size_t(travel_.elevator())];
+        const float blend = travel_.inCage();
+        anim.pos.x += (e.pos.x - anim.pos.x) * blend;
+        anim.pos.z += (e.pos.y - anim.pos.z) * blend;
+        cageLift = travel_.cageOffset();
+    }
     animator.evaluate(anim, sim_->ground(), pose, root);
+    if (cageLift != 0.0f) root = Mat4::translate({0, cageLift, 0}) * root;
     if (inTurnaroundPose(a)) {
         static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f,
                                                               {opts_.turnaroundArmForwardDegrees * PI / 180.0f, opts_.turnaroundElbowDegrees * PI / 180.0f,
@@ -1548,6 +1689,12 @@ void Game::render(float dt) {
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
         env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
     }
+    {
+        const MapMood& mood = map_.info().mood;
+        env_.fogTint = env_.fogTint * mood.fogTint;
+        env_.fogDensity *= mood.fogDensity;
+        env_.lampLevel *= mood.lampLevel;
+    }
     renderer_->dynamicLights.clear();
 
     updateCamera(dt);
@@ -1571,6 +1718,7 @@ void Game::render(float dt) {
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
         crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_, boxMesh_);
     addDungeon(cam);
+    addMapElevators(cam);
     addWalker();
     addLightsDemo(cam);
     if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette

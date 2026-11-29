@@ -164,6 +164,8 @@ public:
     void invalidateShadows() { forceCascades_ = true; }
     /** Instanced city modules (static_props) with their material arrays (texture units 16-18). */
     void setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials);
+    void updateCityInstances(const std::vector<StaticInstance>& instances);
+    void reloadWorld(JobSystem& jobs, const Heightfield& hf, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
     StaticProps* city() { return city_.get(); }
     /** Static point lights (gas lamps, braziers): uploaded once, culled and clustered on the GPU per frame. */
     void setPointLights(const std::vector<PointLight>& lights) { gaslight_->setLights(lights); }
@@ -243,6 +245,7 @@ private:
     MeshPool& meshes_;
     std::unique_ptr<TerrainRenderer> terrain_;
     std::unique_ptr<VegetationSystem> vegetation_;
+    std::vector<StaticPropType> cityTypes_;
     std::unique_ptr<StaticProps> city_;
     MaterialArrays cityMaterials_;
     std::unique_ptr<Shader> cityMain_, cityShadow_;

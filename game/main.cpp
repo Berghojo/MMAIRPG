@@ -33,7 +33,9 @@ struct Args {
     std::vector<game::ArmourChoice> armour;
     int showcase = -1;
     std::string assets;
-    std::string dumpShaders;  // --dump-shaders: build every program, write the sources there, exit
+    std::string dumpShaders;
+    int travelLift = -1;
+    int insideBuilding = -1;
 };
 
 /** Baked textures: --assets, else next to the executable, else the build tree that produced it. */
@@ -76,6 +78,9 @@ void usage() {
         "  --sequence <n>            zusaetzlich die letzten n Frames als <name>_NN.png speichern\n"
         "  --orbit <grad>            Kamera dreht sich pro Frame um <grad> (mit --camera)\n"
         "  --teleport <x>,<z>        Spielerposition\n"
+        "  --map <bezirk>            Startbezirk (innenstadt|industriebezirk|hafenviertel|dietiefe|wissenschaftsbezirk|aussenbezirk)\n"
+        "  --travel [index]          Aufzugfahrt am Bezirksaufzug ausloesen\n"
+        "  --inside [index]          Spieler in begehbares Gebaeude setzen\n"
         "  --walker <sekunden>       Dampflaeufer auf diese Zeit setzen (Screenshots)\n"
         "  --time <stunden>          Tageszeit 0..24\n"
         "  --camera <yaw>,<pitch>,<abstand>\n"
@@ -112,6 +117,7 @@ void usage() {
 Args parse(int argc, char** argv) {
     Args a;
     bool sexGiven = false;
+    bool mapGiven = false;
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -226,11 +232,25 @@ Args parse(int argc, char** argv) {
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
-        else {
+        else if (k == "--map") {
+            const std::string v = val();
+            if (!game::parseMapId(v, a.game.startMap)) {
+                std::fprintf(stderr, "Unbekannter Bezirk '%s'\n", v.c_str());
+                std::exit(2);
+            }
+            mapGiven = true;
+        } else if (k == "--travel") {
+            a.travelLift = 0;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.travelLift = std::atoi(argv[++i]);
+        } else if (k == "--inside") {
+            a.insideBuilding = 0;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.insideBuilding = std::atoi(argv[++i]);
+        } else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
         }
     }
+    if ((a.simulate == "dungeon" || a.simulate == "boss") && !mapGiven) a.game.startMap = game::MapId::Industriebezirk;
     if (!sexGiven) a.game.playerSex = game::lookSex(game::classLook(a.game.playerClass));
     return a;
 }
@@ -263,6 +283,8 @@ int main(int argc, char** argv) {
         std::printf("OpenGL: %s\n", window.glInfo().c_str());
         game::Game game(window, args.game);
         if (args.hasTeleport) game.teleport(args.tx, args.tz);
+        if (args.insideBuilding >= 0) game.teleportInsideBuilding(args.insideBuilding);
+        if (args.travelLift >= 0) game.triggerElevator(args.travelLift);
         if (args.hours >= 0) game.setTimeOfDay(args.hours);
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.noHud) game.setHud(false);

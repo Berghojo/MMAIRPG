@@ -18,6 +18,7 @@ namespace game {
  * the parallel streams are merged (then remove it). */
 enum class Faction { Player, Hostile, Draugr = Hostile };
 struct CityPlan;  // game/content/city.hpp
+struct MapPlan;
 class StreetWalker;
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
@@ -303,6 +304,10 @@ public:
     void setDungeon(const DungeonLayout* d);
     /** CITY: the steam city district (buildings and the wall block movement, props collide); may be null. */
     void setCity(const CityPlan* c);
+    void setMap(const MapPlan* m);
+    const MapPlan* map() const { return map_; }
+    void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw);
+    int nearElevator() const;
     const DungeonLayout* dungeon() const { return dungeon_; }
     const StreetWalker* walker() const { return walker_.get(); }
     void setWalkerTime(double seconds);
@@ -480,6 +485,8 @@ private:
     Ground ground_;
     const DungeonLayout* dungeon_ = nullptr;
     const CityPlan* city_ = nullptr;
+    const MapPlan* map_ = nullptr;
+    float calmMargin_ = CITY_CALM_MARGIN;
     std::unique_ptr<StreetWalker> walker_;
     void updateWalker(float dt);
     void pushActorsOutOfWalker();

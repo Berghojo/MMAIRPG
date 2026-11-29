@@ -191,7 +191,17 @@ struct CityPlan {
  * `hf.plateau` is ignored). Set `hf.plateau = plan.plateau` afterwards so terrain, physics and
  * rendering use the flattened ground.
  */
-CityPlan planCity(const mm::Heightfield& hf, uint32_t seed, mm::Vec2 near = {0, 0});
+struct CityStyle {
+    float size = 300.0f;
+    int factories = 3;
+    float storeyBonus = 0.0f;
+    float domeChance = 0.08f;
+    bool fringe = true;
+    bool openGates = true;
+    int airships = 3;
+};
+
+CityPlan planCity(const mm::Heightfield& hf, uint32_t seed, mm::Vec2 near = {0, 0}, const CityStyle& style = {});
 
 /** Where the undercity entrance should go (a sunken pumping station yard at the district edge). */
 inline CitySite cityDungeonSite(const CityPlan& p) { return p.dungeonSite; }

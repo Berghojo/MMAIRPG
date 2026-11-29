@@ -282,30 +282,77 @@ BuildingInterior planInterior(const CityPlan& plan, int index) {
     const bool factory = b.kind == BuildingKind::Factory;
     in.ceilingY = factory ? b.height : CityPlan::GROUND_STOREY;
     Builder B{plan, b, in, Rng(b.seed ^ 0x1a7e0u)};
+    if (in.inner.width() < 1.5f || in.inner.depth() < 1.5f) return in;
 
-    // entrances: the facade's ground-storey door bays (factories: their gates)
-    for (const FacadeSide& f : facadeSides(plan, index))
+    auto makeDoor = [&](const FacadeSide& f, int j) {
+        const float scale = f.bayWidth / (factory ? 6.0f : NOMINAL_BAY);
+        const float centre = factory ? f.bayWidth / 2 : DOOR_CENTRE * scale;
+        InteriorDoor d;
+        d.pos = f.origin + f.along * (float(j) * f.bayWidth + centre) - f.normal * (SHELL / 2);
+        d.normal = f.normal;
+        d.width = factory ? 3.4f * scale : DOOR_W * scale;
+        d.exterior = true;
+        d.side = f.side;
+        d.bay = j;
+        return d;
+    };
+    const std::vector<FacadeSide> sides = facadeSides(plan, index);
+    for (const FacadeSide& f : sides)
         for (int j = 0; j < f.bays; ++j) {
             const Bay bay = bayKind(b, f, 0, j);
             if (bay != Bay::Door && bay != Bay::FactoryGate) continue;
-            const float scale = f.bayWidth / (factory ? 6.0f : NOMINAL_BAY);
-            const float centre = factory ? f.bayWidth / 2 : DOOR_CENTRE * scale;
-            InteriorDoor d;
-            d.pos = f.origin + f.along * (float(j) * f.bayWidth + centre) - f.normal * (SHELL / 2);
-            d.normal = f.normal;
-            d.width = factory ? 3.4f * scale : DOOR_W * scale;
-            d.exterior = true;
-            d.side = f.side;
-            d.bay = j;
-            in.doors.push_back(d);
+            const InteriorDoor d = makeDoor(f, j);
+            if (doorFacesFreeGround(plan, index, d)) in.doors.push_back(d);
         }
-    std::vector<InteriorDoor> usable;
-    for (const InteriorDoor& d : in.doors)
-        if (doorFacesFreeGround(plan, index, d)) usable.push_back(d);
-    if (usable.empty()) return in;
-    in.doors = std::move(usable);
+    if (in.doors.empty()) {
+        for (bool wantStreet : {true, false}) {
+            for (const FacadeSide& f : sides) {
+                if (f.street != wantStreet || !in.doors.empty()) continue;
+                const int mid = f.bays / 2;
+                for (int off = 0; off < f.bays && in.doors.empty(); ++off) {
+                    const int j = (off % 2 == 0) ? (mid + (off + 1) / 2) : (mid - (off + 1) / 2);
+                    if (j < 0 || j >= f.bays) continue;
+                    const InteriorDoor d = makeDoor(f, j);
+                    if (doorFacesFreeGround(plan, index, d)) in.doors.push_back(d);
+                }
+            }
+        }
+    }
+    if (in.doors.empty()) {
+        float bestClear = -1e9f;
+        InteriorDoor fallback;
+        bool hasFallback = false;
+        for (const FacadeSide& f : sides) {
+            for (int j = 0; j < f.bays; ++j) {
+                const InteriorDoor d = makeDoor(f, j);
+                const Vec2 probe = d.pos + d.normal * 0.8f;
+                float minD = 1e9f;
+                for (size_t other = 0; other < plan.buildings.size(); ++other) {
+                    if (int(other) == index) continue;
+                    const Rect& r = plan.buildings[other].r;
+                    const float dx = std::max({r.x0 - probe.x, 0.0f, probe.x - r.x1});
+                    const float dz = std::max({r.z0 - probe.y, 0.0f, probe.y - r.z1});
+                    const float dist = (dx == 0.0f && dz == 0.0f) ? -std::min({probe.x - r.x0, r.x1 - probe.x, probe.y - r.z0, r.z1 - probe.y}) : std::hypot(dx, dz);
+                    minD = std::min(minD, dist);
+                }
+                if (!hasFallback || minD > bestClear) {
+                    bestClear = minD;
+                    fallback = d;
+                    hasFallback = true;
+                }
+            }
+        }
+        if (!hasFallback) {
+            fallback.pos = {(b.r.x0 + b.r.x1) * 0.5f, b.r.z0 + SHELL * 0.5f};
+            fallback.normal = {0.0f, -1.0f};
+            fallback.width = std::min(DOOR_W, std::max(0.9f, b.r.width() - 2.0f * SHELL));
+            fallback.exterior = true;
+            fallback.side = 0;
+            fallback.bay = 0;
+        }
+        in.doors.push_back(fallback);
+    }
     for (int s = 0; s < 4; ++s) B.shellSide(s);
-    if (in.inner.width() < 1.5f || in.inner.depth() < 1.5f) return in;
 
     // rooms (factories: one hall)
     std::vector<Rect> leaves;

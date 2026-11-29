@@ -188,12 +188,23 @@ void Renderer::setUndercityMaterials(MaterialArrays m) {
 }
 
 void Renderer::setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials) {
-    city_ = std::make_unique<StaticProps>(meshes_, std::move(types), instances);
+    cityTypes_ = std::move(types);
+    city_ = std::make_unique<StaticProps>(meshes_, cityTypes_, instances);
     cityMaterials_ = std::move(materials);
     cityMain_ = std::make_unique<Shader>(shaders::cityVS(false), shaders::CITY_FS, "city");
     cityMain_->use();
     for (int i = 0; i < 8; ++i) cityMain_->setFloat(("u_cityTile[" + std::to_string(i) + "]").c_str(), cityMaterials_.tileMetres[i]);
     cityShadow_ = std::make_unique<Shader>(shaders::cityVS(true), shaders::EMPTY_FS, "city-shadow");
+}
+
+void Renderer::updateCityInstances(const std::vector<StaticInstance>& instances) {
+    city_ = std::make_unique<StaticProps>(meshes_, cityTypes_, instances);
+    forceCascades_ = true;
+}
+
+void Renderer::reloadWorld(JobSystem& jobs, const Heightfield& hf, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules) {
+    vegetation_ = std::make_unique<VegetationSystem>(jobs, hf, meshes_, std::move(vegTypes), std::move(rules));
+    forceCascades_ = true;
 }
 
 Renderer::~Renderer() {

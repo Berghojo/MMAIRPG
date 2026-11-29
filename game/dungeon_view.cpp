@@ -266,7 +266,8 @@ void Game::buildDungeonView() {
 void Game::addDungeon(const Vec3& cam) {
     const InstanceRun& run = sim_->run();
     auto near = [&](Vec3 p, float r) { return length(Vec2{p.x - cam.x, p.z - cam.z}) < r; };
-    if (!run.active) {  // only the lift headframe is above ground
+    if (!run.active) {
+        if (!hasDungeon_) return;
         const Vec3 lift{dungeon_.portal.x, 0, dungeon_.portal.y};
         if (near(lift, 400.0f)) dynamic_.insert(dynamic_.end(), dungeonSurface_.begin(), dungeonSurface_.end());
         if (near(lift, 50.0f) && fx_.chance(0.4)) {  // steam from the exhaust stack

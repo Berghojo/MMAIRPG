@@ -22,12 +22,14 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
 #include "game/content/walker_model.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
+#include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"     // HUD look
 #include "game/ui/hero_menu.hpp"
@@ -46,7 +48,7 @@ struct GameOptions {
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
     int artStyle = 3;
-    /** GASLIGHT debug: scatter this many gas lamps (+ steam vents) around the spawn, 0 = off. */
+    MapId startMap = MapId::Innenstadt;
     int lightsDemo = 0;
     double walkerStartSeconds = -1;
     int npcs = 260;  // NPC: townsfolk in the steam city (0 = none)
@@ -104,6 +106,8 @@ public:
     static constexpr int SHOWCASE_ALL = int(Archetype::Count);
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
     void startDungeon(bool atBoss, int raidBoss = -1);
+    bool triggerElevator(int index = 0);
+    bool teleportInsideBuilding(int index = 0);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
@@ -156,6 +160,7 @@ private:
     void drawTargetHud(const hud::Kit& K, int w, int h);    // nameplates, focus target frame, combat text
     void drawArtStyleLabel(const hud::Kit& K, int w);
     void drawInstanceHud(const hud::Kit& K, int w, int h);  // waypoint, prompts, dungeon tracker, boss bar, banners
+    void drawElevatorScreen(const hud::Kit& K, int w, int h);
     void drawPartyHud(const hud::Kit& K, int w, int h);     // party frames, group panel (P)
     void drawProfiler(const hud::Kit& K);
     hud::Kit hudKit() const;
@@ -224,7 +229,11 @@ private:
     void buildRaidBossMeshes();
     bool isRaidBossActor(const Actor& a) const;
     void addRaidBoss(const Actor& a);
-    void addTelegraphMarkers();                // open-world ground markers (in the works: addDungeon)
+    void addTelegraphMarkers();
+    void switchMap(MapId target, int arrivalElevator);
+    void rebuildNpcsForMap();
+    void installMapLighting();
+    void addMapElevators(const mm::Vec3& cam);
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
     void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
@@ -287,7 +296,11 @@ private:
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
     std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;
-    CityPlan city_;  // the steam city district around the spawn
+    CityPlan city_;
+    MapPlan map_;
+    Travel travel_;
+    bool hasDungeon_ = false;
+    std::vector<mm::VegetationType> vegTypes_;
     float camDistMax_ = 10.0f;  // raised by --camera for overview shots
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame

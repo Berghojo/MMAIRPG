@@ -95,6 +95,7 @@ add_library(mm_game_logic STATIC
   game/content/armour_hips.cpp
   game/content/world_rules.cpp
   game/content/city.cpp
+  game/content/maps.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
   game/content/buildings_interior.cpp
@@ -103,6 +104,7 @@ add_library(mm_game_logic STATIC
   game/content/minimap_map.cpp
   game/content/skill_icons.cpp
   game/sim/character.cpp
+  game/sim/travel.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
@@ -271,7 +273,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})

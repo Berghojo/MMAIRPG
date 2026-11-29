@@ -1,0 +1,182 @@
+#include "tests/test.hpp"
+
+#include <array>
+#include <cstring>
+#include <vector>
+
+#include "game/content/buildings.hpp"
+#include "game/content/maps.hpp"
+#include "game/sim/travel.hpp"
+#include "game/sim/world_sim.hpp"
+
+using namespace mm;
+
+namespace {
+
+const game::MapPlan& cachedMap(game::MapId id) {
+    static std::array<game::MapPlan, game::MAP_COUNT> cache;
+    static std::array<bool, game::MAP_COUNT> built{};
+    const size_t k = size_t(int(id));
+    if (!built[k]) {
+        cache[k] = game::planMap(id, 1337);
+        built[k] = true;
+    }
+    return cache[k];
+}
+
+}
+
+TEST("Karten: sechs Aetherhaven-Bezirke deterministisch, gueltige Namen und Schluessel") {
+    static_assert(game::MAP_COUNT == 6);
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const game::MapId id = game::MapId(i);
+        const game::MapInfo& info = game::mapInfo(id);
+        CHECK(info.key && *info.key);
+        CHECK(info.name && *info.name);
+        CHECK(info.motto && *info.motto);
+        CHECK(std::strcmp(info.city, "AETHERHAVEN") == 0);
+        game::MapId parsed = game::MapId::Count;
+        CHECK(game::parseMapId(info.key, parsed));
+        CHECK_EQ(int(parsed), i);
+        const game::MapPlan& a = cachedMap(id);
+        const game::MapPlan b = game::planMap(id, 1337);
+        CHECK_EQ(a.city.buildings.size(), b.city.buildings.size());
+        CHECK_EQ(a.elevators.size(), b.elevators.size());
+        CHECK(a.inBounds(a.spawn.x, a.spawn.y));
+    }
+    game::MapId dummy = game::MapId::Count;
+    CHECK(!game::parseMapId("", dummy));
+    CHECK(!game::parseMapId("unbekannt", dummy));
+}
+
+TEST("Karten: Aufzugsnetz symmetrisch und alle sechs Bezirke gegenseitig erreichbar") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const game::MapPlan& m = cachedMap(game::MapId(i));
+        for (size_t ei = 0; ei < m.elevators.size(); ++ei) {
+            const game::ElevatorSite& e = m.elevators[ei];
+            if (e.kind == game::ElevatorSite::Kind::Undercity) {
+                CHECK_EQ(i, int(game::MapId::Industriebezirk));
+                continue;
+            }
+            CHECK(e.to != m.id && int(e.to) < game::MAP_COUNT);
+            const game::MapPlan& target = cachedMap(e.to);
+            CHECK(e.toElevator >= 0 && e.toElevator < int(target.elevators.size()));
+            const game::ElevatorSite& back = target.elevators[size_t(e.toElevator)];
+            CHECK(back.kind == game::ElevatorSite::Kind::MapLift);
+            CHECK_EQ(int(back.to), i);
+            CHECK_EQ(back.toElevator, int(ei));
+            CHECK(m.inBounds(e.pos.x, e.pos.y, 1.0f));
+            CHECK(m.inBounds(e.arrival.x, e.arrival.y, 1.0f));
+        }
+    }
+    CHECK(cachedMap(game::MapId::Industriebezirk).undercityLift() >= 0);
+
+    std::array<bool, game::MAP_COUNT> seen{};
+    std::vector<game::MapId> queue{game::MapId::Innenstadt};
+    seen[size_t(int(game::MapId::Innenstadt))] = true;
+    for (size_t q = 0; q < queue.size(); ++q) {
+        const game::MapPlan& m = cachedMap(queue[q]);
+        for (const game::ElevatorSite& e : m.elevators) {
+            if (e.kind != game::ElevatorSite::Kind::MapLift) continue;
+            const size_t k = size_t(int(e.to));
+            if (!seen[k]) {
+                seen[k] = true;
+                queue.push_back(e.to);
+            }
+        }
+    }
+    for (int i = 0; i < game::MAP_COUNT; ++i) CHECK(seen[size_t(i)]);
+}
+
+TEST("Karten: riesige Bezirke und 100 Prozent begehbare Gebaeude in jedem Bezirk") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const game::MapId id = game::MapId(i);
+        const game::MapPlan& m = cachedMap(id);
+        if (m.info().kind == game::MapKind::District) {
+            CHECK(m.city.bounds.width() >= 420.0f);
+            CHECK(m.city.bounds.depth() >= 420.0f);
+        } else {
+            CHECK(m.bounds.width() >= 900.0f);
+        }
+        CHECK(!m.city.buildings.empty());
+        CHECK_EQ(m.city.interiors.size(), m.city.buildings.size());
+        for (size_t b = 0; b < m.city.buildings.size(); ++b) {
+            const game::BuildingInterior& in = m.city.interiors[b];
+            CHECK(in.walkable());
+            bool hasExterior = false;
+            for (const game::InteriorDoor& d : in.doors)
+                if (d.exterior) hasExterior = true;
+            CHECK(hasExterior);
+        }
+        const std::vector<mm::StaticInstance> inst = game::cityInstances(m.city);
+        CHECK(inst.size() < 120000);
+        CHECK(m.lights.size() < 60000);
+    }
+}
+
+TEST("Aufzug: Zustandsmaschine, Blende, Gitter und Tausch-Schritt") {
+    game::Travel tr;
+    CHECK(!tr.active());
+    CHECK_EQ(tr.fade(), 0.0f);
+    CHECK_EQ(tr.gate(), 0.0f);
+    CHECK(tr.start(game::MapId::Innenstadt, 0, game::MapId::Industriebezirk, 0));
+    CHECK(!tr.start(game::MapId::Innenstadt, 1, game::MapId::DieTiefe, 0));
+    CHECK(tr.phase() == game::Travel::Phase::Closing);
+    tr.update(game::Travel::CLOSE_TIME + 0.01f);
+    CHECK(tr.phase() == game::Travel::Phase::Descending);
+    tr.update(game::Travel::DESCEND_TIME + 0.01f);
+    CHECK(tr.phase() == game::Travel::Phase::Loading);
+    CHECK(tr.swapNow());
+    CHECK_EQ(tr.fade(), 1.0f);
+    CHECK_EQ(tr.gate(), 1.0f);
+    CHECK_EQ(tr.inCage(), 1.0f);
+    CHECK(tr.cageOffset() < -5.0f);
+    tr.update(1.0f);
+    CHECK(tr.swapNow());
+    tr.loaded();
+    CHECK(tr.phase() == game::Travel::Phase::Arriving);
+    CHECK_EQ(tr.elevator(), 0);
+    tr.update(game::Travel::ARRIVE_TIME + 0.01f);
+    CHECK(tr.phase() == game::Travel::Phase::Opening);
+    tr.update(game::Travel::OPEN_TIME + 0.01f);
+    CHECK(!tr.active());
+    CHECK_EQ(tr.fade(), 0.0f);
+    CHECK_EQ(tr.gate(), 0.0f);
+    CHECK_EQ(tr.inCage(), 0.0f);
+    CHECK_EQ(tr.cageOffset(), 0.0f);
+}
+
+TEST("Karten: WorldSim::changeMap wechselt Bezirk, Gruppe bleibt erhalten, Aufzug blockiert") {
+    const game::MapPlan& stadt = cachedMap(game::MapId::Innenstadt);
+    const game::MapPlan& wissen = cachedMap(game::MapId::Wissenschaftsbezirk);
+    const game::MapPlan& tiefe = cachedMap(game::MapId::DieTiefe);
+
+    game::WorldSim sim(stadt.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setMap(&stadt);
+    sim.spawnPlayer("P", stadt.spawn, game::ClassId::Klinge, game::Sex::Female);
+    sim.fillParty(3);
+    CHECK_EQ(sim.actors().size(), size_t(3));
+    CHECK_EQ(sim.nearElevator(), -1);
+
+    const game::ElevatorSite& lift = stadt.elevators[0];
+    sim.changeMap(&stadt, nullptr, lift.arrival, lift.yaw);
+    CHECK_EQ(sim.nearElevator(), 0);
+    const Vec2 toLift = normalize(lift.pos - Vec2{sim.player().anim.pos.x, sim.player().anim.pos.z});
+    for (int step = 0; step < 90; ++step) {
+        game::PlayerInput in;
+        in.move = toLift;
+        sim.update(1.0f / 60, in);
+    }
+    CHECK(length(Vec2{sim.player().anim.pos.x, sim.player().anim.pos.z} - lift.pos) >= game::ELEVATOR_RADIUS - 0.05f);
+    CHECK(stadt.inBounds(sim.player().anim.pos.x, sim.player().anim.pos.z));
+
+    const game::ElevatorSite& dst = wissen.elevators[0];
+    sim.changeMap(&wissen, nullptr, dst.arrival, dst.yaw);
+    CHECK(sim.map() == &wissen);
+    CHECK_EQ(sim.actors().size(), size_t(3));
+    CHECK(wissen.inBounds(sim.player().anim.pos.x, sim.player().anim.pos.z));
+
+    const game::ElevatorSite& deep = tiefe.elevators[0];
+    sim.changeMap(&tiefe, nullptr, deep.arrival, deep.yaw);
+    CHECK(sim.actors().size() > 3);
+}
