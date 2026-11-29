@@ -70,7 +70,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             const float a = float(k) / 16.0f * 2 * PI;
             const float px = x + std::cos(a) * float(r), pz = z + std::sin(a) * float(r);
             const float h = hf_.height(px, pz);
-            if (h < 4 || h > (city_ ? std::max(60.0f, city_->groundY + 4.0f) : 60.0f)) continue;  // plateau may lie higher
+            if (h < 2.8f || h > (city_ ? std::max(70.0f, city_->groundY + 24.0f) : 60.0f)) continue;
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
             if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
@@ -1039,9 +1039,11 @@ void WorldSim::setCity(const CityPlan* c) {
     ground_.cityCtx = c;
     ground_.cityFloor = [](const void* ctx, float x, float z, float refY, float& outY) -> bool {
         const auto* plan = static_cast<const CityPlan*>(ctx);
-        if (!plan->interiorAt(x, z)) return false;
-        outY = plan->floorHeight(x, z, refY);
-        return true;
+        if (const BuildingInterior* in = plan->interiorAt(x, z); in && in->walkable()) {
+            outY = plan->floorHeight(x, z, refY);
+            return true;
+        }
+        return plan->stoopHeight(x, z, outY);
     };
     walker_.reset();
     if (!c) {

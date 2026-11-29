@@ -11,7 +11,7 @@
 namespace mm::shaders {
 
 inline std::string cityVS(bool shadow) {
-    return glsl::HEADER + MESH_INPUTS + R"(
+    return glsl::HEADER + Heightfield::glsl() + MESH_INPUTS + R"(
 layout(location = 5) in uint i_index;
 struct CityInst { vec4 r0; vec4 r1; vec4 r2; vec4 params; };
 layout(std430, binding = 10) readonly buffer CityInstances { CityInst cityInst[]; };
@@ -29,10 +29,15 @@ void main() {
   vec4 p = vec4(a_pos, 1.0);
   vec3 wp = vec3(dot(it.r0, p), dot(it.r1, p), dot(it.r2, p));
   mat3 M = mat3(it.r0.x, it.r1.x, it.r2.x, it.r0.y, it.r1.y, it.r2.y, it.r0.z, it.r1.z, it.r2.z);
-  mat3 cof = mat3(cross(M[1], M[2]), cross(M[2], M[0]), cross(M[0], M[1]));  // normal matrix up to scale
-  v_world = wp;
+  mat3 cof = mat3(cross(M[1], M[2]), cross(M[2], M[0]), cross(M[0], M[1]));
   v_normal = normalize(cof * a_normal.xyz);
   int flags = int(a_misc.y + 0.5);
+  if ((flags & 1) != 0) {
+    float localY = wp.y - it.r1.w;
+    wp.y = terrainHeight(wp.xz) + localY;
+    if (a_normal.y > 0.5) v_normal = terrainNormal(wp.xz, 0.6, 9);
+  }
+  v_world = wp;
   v_uv = (flags & 8) != 0 ? a_uv * length(M[0]) : a_uv;
   v_extra = vec4(a_color.zw, a_misc.zw / 255.0);
   v_ao = a_color.y;

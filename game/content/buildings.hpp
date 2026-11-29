@@ -15,6 +15,7 @@ namespace game {
 
 /** City vertex flags (MeshVertex::flags) read by shaders_city.hpp; layers are CityLayer (materials.hpp). */
 enum CityFlags : uint8_t {
+    CF_TERRAIN = 1,
     CF_MESHUV = 8,     // mesh uv in metres (round pieces); scaled by the instance's x scale
     CF_GLASS = 16,     // window glass: reflective, emissive at night when the instance's lit bit is set
     CF_LAMP = 32,      // lamp glass / furnace: emissive from dusk on regardless of the lit bit
@@ -36,6 +37,7 @@ enum class Piece : int {
     BayDoorOpen, BayFactoryGateOpen, InteriorBox,
     FurTable, FurChair, FurBed, FurShelf, FurStove, FurCounter, FurCrates, FurBarrel, FurWorkbench, FurStairs, FurLamp,
     HeroStatue, AetherOrrery, HarborShip, HarborCrane, PierDeck, Banner, Windmill, ElevatorPavilion,
+    SidewalkSlab, TerraceRail, EntryStoop,
     COUNT
 };
 constexpr int PIECE_COUNT = int(Piece::COUNT);

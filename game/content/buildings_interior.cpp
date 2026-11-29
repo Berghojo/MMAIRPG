@@ -389,10 +389,10 @@ std::vector<InteriorPlacement> interiorPlacements(const CityPlan& plan, int inde
     const BuildingInterior& in = plan.interiors[size_t(index)];
     const Rect body{b.r.x0 + BODY_INSET, b.r.z0 + BODY_INSET, b.r.x1 - BODY_INSET, b.r.z1 - BODY_INSET};
     if (in.ceilingY < b.height)
-        out.push_back(boxPlacement(Piece::Box, body, plan.groundY + in.ceilingY, b.height - in.ceilingY, C_BRICK, seedOf(b, 0)));
-    addShell(out, plan, b, in, plan.groundY, body);
-    addFloorsAndCeiling(out, plan, b, in, plan.groundY);
-    addFurniture(out, b, in, plan.groundY);
+        out.push_back(boxPlacement(Piece::Box, body, b.baseY + in.ceilingY, b.height - in.ceilingY, C_BRICK, seedOf(b, 0)));
+    addShell(out, plan, b, in, b.baseY, body);
+    addFloorsAndCeiling(out, plan, b, in, b.baseY);
+    addFurniture(out, b, in, b.baseY);
     return out;
 }
 

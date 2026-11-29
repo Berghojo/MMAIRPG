@@ -184,9 +184,12 @@ TEST("Karten: WorldSim::changeMap wechselt Bezirk, Gruppe bleibt erhalten, Aufzu
 TEST("Innenraeume: Treppen begehbar und zweites Stockwerk in mehrstoeckigen Gebaeuden") {
     const game::MapPlan& stadt = cachedMap(game::MapId::Innenstadt);
     const game::BuildingInterior* target = nullptr;
-    for (const game::BuildingInterior& in : stadt.city.interiors) {
+    float baseY = stadt.city.groundY;
+    for (size_t i = 0; i < stadt.city.interiors.size(); ++i) {
+        const game::BuildingInterior& in = stadt.city.interiors[i];
         if (in.hasUpperFloor && !in.stairs.empty()) {
             target = &in;
+            baseY = stadt.city.buildings[i].baseY;
             break;
         }
     }
@@ -198,21 +201,55 @@ TEST("Innenraeume: Treppen begehbar und zweites Stockwerk in mehrstoeckigen Geba
     game::WorldSim sim(stadt.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
     sim.setMap(&stadt);
     sim.spawnPlayer("P", start, game::ClassId::Klinge, game::Sex::Female);
-    sim.player().anim.pos = {start.x, stadt.city.groundY + target->floorY, start.y};
-    CHECK_NEAR(sim.player().anim.pos.y, stadt.city.groundY + target->floorY, 0.25f);
+    sim.player().anim.pos = {start.x, baseY + target->floorY, start.y};
+    CHECK_NEAR(sim.player().anim.pos.y, baseY + target->floorY, 0.25f);
 
     for (int step = 0; step < 120; ++step) {
         game::PlayerInput in;
         in.move = dir;
         sim.update(1.0f / 60.0f, in);
-        if (sim.player().anim.pos.y >= stadt.city.groundY + game::CityPlan::GROUND_STOREY - 0.15f) break;
+        if (sim.player().anim.pos.y >= baseY + game::CityPlan::GROUND_STOREY - 0.15f) break;
     }
-    CHECK(sim.player().anim.pos.y >= stadt.city.groundY + game::CityPlan::GROUND_STOREY - 0.15f);
+    CHECK(sim.player().anim.pos.y >= baseY + game::CityPlan::GROUND_STOREY - 0.15f);
     CHECK(target->inner.contains(sim.player().anim.pos.x, sim.player().anim.pos.z));
     for (int step = 0; step < 15; ++step) {
         game::PlayerInput in;
         in.move = dir;
         sim.update(1.0f / 60.0f, in);
     }
-    CHECK_NEAR(sim.player().anim.pos.y, stadt.city.groundY + target->upperFloorY, 0.2f);
+    CHECK_NEAR(sim.player().anim.pos.y, baseY + target->upperFloorY, 0.2f);
+}
+
+TEST("Karten: gestufte Strassenhoehen in allen Stadtbezirken und stetige Tuerstufen") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const game::MapPlan& m = cachedMap(game::MapId(i));
+        if (m.info().kind != game::MapKind::District) continue;
+        float lo = 1e9f, hi = -1e9f;
+        for (float z = m.city.inner.z0; z <= m.city.inner.z1; z += 16.0f)
+            for (float x = m.city.inner.x0; x <= m.city.inner.x1; x += 16.0f) {
+                const float h = m.city.groundAt(x, z);
+                lo = std::min(lo, h);
+                hi = std::max(hi, h);
+            }
+        CHECK(hi - lo >= 6.0f);
+        for (size_t b = 0; b < m.city.buildings.size(); ++b) {
+            const game::CityBuilding& cb = m.city.buildings[b];
+            CHECK(cb.baseY >= m.city.groundAt(cb.r.x0, cb.r.z0));
+            CHECK(cb.baseY >= m.city.groundAt(cb.r.x1, cb.r.z1));
+        }
+        int stoops = 0;
+        for (size_t b = 0; b < m.city.interiors.size(); ++b) {
+            const game::BuildingInterior& in = m.city.interiors[b];
+            const float bf = m.city.buildings[b].baseY + in.floorY;
+            for (const game::InteriorDoor& d : in.doors) {
+                if (!d.exterior) continue;
+                const Vec2 outP = d.pos + d.normal * 0.8f;
+                const float hOut = m.city.floorHeight(outP.x, outP.y, bf);
+                CHECK(hOut <= bf + 0.05f);
+                CHECK(hOut >= m.city.groundAt(outP.x, outP.y) - 0.05f);
+                if (bf - m.city.groundAt(d.pos.x, d.pos.y) > 0.1f) ++stoops;
+            }
+        }
+        CHECK(stoops > 10);
+    }
 }

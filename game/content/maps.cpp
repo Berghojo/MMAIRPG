@@ -240,6 +240,7 @@ MapPlan planNature(MapId id, uint32_t worldSeed) {
         b.kind = kind;
         b.roof = roof;
         b.storeys = storeys;
+        b.baseY = f.groundY;
         b.height = height;
         b.seed = hash2(f.seed, int(r.x0), int(r.z0)) ^ s;
         b.street = 0;

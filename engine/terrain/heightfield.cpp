@@ -45,10 +45,29 @@ inline float smooth01(float e0, float e1, float x) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-}  // namespace
+inline float plateauTerrace(float u) {
+    return std::floor(u) + smooth01(0.32f, 0.68f, u - std::floor(u));
+}
+
+}
 
 Vec2 Heightfield::seedOffset() const {
     return {float(hash2u(int32_t(seed), 17) % 20000u) - 10000.0f, float(hash2u(int32_t(seed), 91) % 20000u) - 10000.0f};
+}
+
+float Heightfield::evalPlateau(const Plateau& pl, float x, float z) {
+    if (pl.tierStep == 0.0f && pl.crossAmp == 0.0f) return pl.height;
+    const float span = std::max(pl.tierSpan, 10.0f);
+    const float dx = x - pl.focusX, dz = z - pl.focusZ;
+    const float cross = std::clamp(plateauTerrace((dx * (-pl.dirZ) + dz * pl.dirX) / (span * 1.35f)), -1.0f, 1.0f) * pl.crossAmp;
+    if (pl.mode > 1.5f) return pl.height + std::clamp(plateauTerrace(std::sqrt(dx * dx + dz * dz) / span), 0.0f, 2.5f) * pl.tierStep + cross;
+    if (pl.mode > 0.5f) return pl.height + (2.0f - std::clamp(plateauTerrace(std::sqrt(dx * dx + dz * dz) / span), 0.0f, 2.0f)) * pl.tierStep + cross;
+    const float u = (dx * pl.dirX + dz * pl.dirZ) / span;
+    return pl.height + std::clamp(plateauTerrace(u), -0.5f, 3.0f) * pl.tierStep + cross;
+}
+
+float Heightfield::plateauElevation(float x, float z) const {
+    return evalPlateau(plateau, x, z);
 }
 
 float Heightfield::plateauMask(float x, float z) const {
@@ -68,7 +87,7 @@ float Heightfield::basinMask(float x, float z) const {
 float Heightfield::height(float x, float z, int octaves) const {
     float h = naturalHeight(x, z, octaves);
     const float m = plateauMask(x, z);
-    h = h * (1.0f - m) + plateau.height * m;
+    h = h * (1.0f - m) + plateauElevation(x, z) * m;
     const float b = basinMask(x, z);
     return h * (1.0f - b) + basin.depth * b;
 }
@@ -119,7 +138,25 @@ layout(std140, binding = 5) uniform Plateau {
   vec4 u_plateauParam;
   vec4 u_basinRect;
   vec4 u_basinParam;
+  vec4 u_plateauAxis;
 };
+float plateauTerrace(float u) {
+  float f = fract(u);
+  return floor(u) + smoothstep(0.32, 0.68, f);
+}
+float plateauElevation(vec2 xz) {
+  float stepH = u_plateauParam.z;
+  float crossAmp = u_basinParam.z;
+  if (stepH == 0.0 && crossAmp == 0.0) return u_plateauParam.x;
+  float span = max(u_plateauParam.w, 10.0);
+  vec2 d = xz - u_plateauAxis.zw;
+  float cross = clamp(plateauTerrace((d.x * (-u_plateauAxis.y) + d.y * u_plateauAxis.x) / (span * 1.35)), -1.0, 1.0) * crossAmp;
+  float mode = u_basinParam.w;
+  if (mode > 1.5) return u_plateauParam.x + clamp(plateauTerrace(length(d) / span), 0.0, 2.5) * stepH + cross;
+  if (mode > 0.5) return u_plateauParam.x + (2.0 - clamp(plateauTerrace(length(d) / span), 0.0, 2.0)) * stepH + cross;
+  float u = dot(d, u_plateauAxis.xy) / span;
+  return u_plateauParam.x + clamp(plateauTerrace(u), -0.5, 3.0) * stepH + cross;
+}
 float plateauMask(vec2 xz) {
   if (u_plateauParam.y <= 0.0) return 0.0;
   float dx = max(max(u_plateauRect.x - xz.x, xz.x - u_plateauRect.z), 0.0);
@@ -167,7 +204,7 @@ float naturalHeight(vec2 xz, int octaves) {
 float terrainHeight(vec2 xz, int octaves) {
   float h = naturalHeight(xz, octaves);
   float m = plateauMask(xz);
-  h = h * (1.0 - m) + u_plateauParam.x * m;
+  h = h * (1.0 - m) + plateauElevation(xz) * m;
   float b = basinMask(xz);
   return h * (1.0 - b) + u_basinParam.x * b;
 }

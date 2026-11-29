@@ -65,6 +65,7 @@ struct CityBuilding {
     BuildingKind kind = BuildingKind::Tenement;
     RoofKind roof = RoofKind::Flat;
     int storeys = 4;
+    float baseY = 0.0f;
     float height = 15;   // eaves / parapet base above the ground
     uint32_t seed = 0;
     int block = -1;
@@ -159,6 +160,8 @@ struct CityPlan {
     static constexpr float SIDEWALK_Y = 0.08f;   // sidewalk top above groundY (roadway is flush)
 
     /** A wall, furniture or the city wall within `margin` (inside buildings their interior decides: rooms are walkable). */
+    float groundAt(float x, float z) const;
+    bool stoopHeight(float x, float z, float& outY) const;
     bool blocked(float x, float z, float margin = 0) const;
     bool blockedAt(float x, float z, float worldY, float margin = 0) const;
     float floorHeight(float x, float z, float currentWorldY) const;

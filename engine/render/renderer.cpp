@@ -465,8 +465,13 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     // flat city district, read by Heightfield::glsl() (terrain, grass, water, resolve)
     const Heightfield::Plateau& pl = hf_.plateau;
     const Heightfield::Basin& bs = hf_.basin;
-    const float plateau[16] = {pl.x0, pl.z0, pl.x1, pl.z1, pl.height, pl.blend, 0, 0,
-                               bs.x0, bs.z0, bs.x1, bs.z1, bs.depth,  bs.blend, 0, 0};
+    const float plateau[20] = {
+        pl.x0, pl.z0, pl.x1, pl.z1,
+        pl.height, pl.blend, pl.tierStep, pl.tierSpan,
+        bs.x0, bs.z0, bs.x1, bs.z1,
+        bs.depth, bs.blend, pl.crossAmp, pl.mode,
+        pl.dirX, pl.dirZ, pl.focusX, pl.focusZ
+    };
     gl::BindBufferRange(gl::UNIFORM_BUFFER, Heightfield::PLATEAU_UBO, ring_->id(), gl::GLintptr(ring_->push(plateau, sizeof(plateau))),
                         sizeof(plateau));
 }

@@ -138,15 +138,21 @@ TEST("Heightfield: GLSL-Hoehe mischt das Plateau wie die C++-Version") {
     const std::string& g = Heightfield::glsl();
     CHECK(g.find("layout(std140, binding = " + std::to_string(Heightfield::PLATEAU_UBO) + ") uniform Plateau") != std::string::npos);
     CHECK(g.find("return 1.0 - smoothstep(0.0, u_plateauParam.y, sqrt(dx * dx + dz * dz));") != std::string::npos);
-    CHECK(g.find("h = h * (1.0 - m) + u_plateauParam.x * m;") != std::string::npos);
+    CHECK(g.find("h = h * (1.0 - m) + plateauElevation(xz) * m;") != std::string::npos);
     CHECK(g.find("return h * (1.0 - b) + u_basinParam.x * b;") != std::string::npos);
     CHECK(g.find("float keep = 1.0 - m * m * (3.0 - 2.0 * m);") != std::string::npos);
-    // and the mask itself: 1 inside, smoothstep over `blend` outside, 0 beyond
     Heightfield b;
     b.plateau = {-50, -40, 60, 30, 12.5f, 40};
     CHECK_EQ(b.plateauMask(0, 0), 1.0f);
-    CHECK_NEAR(b.plateauMask(80, 0), 0.5, 1e-6);  // halfway through the blend
+    CHECK_NEAR(b.plateauMask(80, 0), 0.5, 1e-6);
     CHECK_EQ(b.plateauMask(100.5f, 0), 0.0f);
+    CHECK_EQ(b.height(0, 0), 12.5f);
+    b.plateau.tierStep = 4.0f;
+    b.plateau.tierSpan = 40.0f;
+    b.plateau.mode = 1.0f;
+    const float hMid = b.height(0, 0);
+    const float hEdge = b.height(45, 0);
+    CHECK(hMid - hEdge >= 4.0f);
 }
 
 TEST("Two-Bone-IK erreicht erreichbare Ziele exakt") {

@@ -27,6 +27,12 @@ struct Heightfield {
     struct Plateau {
         float x0 = 0, z0 = 0, x1 = 0, z1 = 0;
         float height = 0, blend = 0;
+        float tierStep = 0.0f;
+        float tierSpan = 90.0f;
+        float crossAmp = 0.0f;
+        float mode = 0.0f;
+        float dirX = 0.0f, dirZ = 1.0f;
+        float focusX = 0.0f, focusZ = 0.0f;
     } plateau;
     struct Basin {
         float x0 = 0, z0 = 0, x1 = 0, z1 = 0;
@@ -34,6 +40,8 @@ struct Heightfield {
     } basin;
     static constexpr int PLATEAU_UBO = 5;
 
+    static float evalPlateau(const Plateau& pl, float x, float z);
+    float plateauElevation(float x, float z) const;
     float height(float x, float z, int octaves = OCTAVES) const;
     /** Height without the plateau (site selection). */
     float naturalHeight(float x, float z, int octaves = OCTAVES) const;

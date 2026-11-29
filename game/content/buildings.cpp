@@ -625,21 +625,89 @@ MeshData catwalk() {
 
 MeshData cobbles() {
     M m;
-    m.mat(C_COBBLE);
-    m.quad({-0.5f, 0, -0.5f}, {0.5f, 0, -0.5f}, {0.5f, 0, 0.5f}, {-0.5f, 0, 0.5f}, {0, 1, 0});
+    m.mat(C_COBBLE, CF_TERRAIN);
+    const int N = 16;
+    for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+            const float x0 = -0.5f + float(i) / float(N), x1 = -0.5f + float(i + 1) / float(N);
+            const float z0 = -0.5f + float(j) / float(N), z1 = -0.5f + float(j + 1) / float(N);
+            m.quad({x0, 0.065f, z1}, {x1, 0.065f, z1}, {x1, 0.065f, z0}, {x0, 0.065f, z0}, {0, 1, 0});
+        }
+    return std::move(m.d);
+}
+
+MeshData sidewalkSlab() {
+    M m;
+    m.mat(C_STONE, CF_TERRAIN);
+    const int N = 20;
+    const float y0 = -2.5f, y1 = 1.45f;
+    for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+            const float x0 = -0.5f + float(i) / float(N), x1 = -0.5f + float(i + 1) / float(N);
+            const float z0 = -0.5f + float(j) / float(N), z1 = -0.5f + float(j + 1) / float(N);
+            m.quad({x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}, {0, 1, 0});
+        }
+    for (int i = 0; i < N; ++i) {
+        const float a = -0.5f + float(i) / float(N), b = -0.5f + float(i + 1) / float(N);
+        m.quad({b, y0, -0.5f}, {a, y0, -0.5f}, {a, y1, -0.5f}, {b, y1, -0.5f}, {0, 0, -1});
+        m.quad({a, y0, 0.5f}, {b, y0, 0.5f}, {b, y1, 0.5f}, {a, y1, 0.5f}, {0, 0, 1});
+        m.quad({-0.5f, y0, a}, {-0.5f, y0, b}, {-0.5f, y1, b}, {-0.5f, y1, a}, {-1, 0, 0});
+        m.quad({0.5f, y0, b}, {0.5f, y0, a}, {0.5f, y1, a}, {0.5f, y1, b}, {1, 0, 0});
+    }
     return std::move(m.d);
 }
 
 MeshData rails() {
     M m;
-    m.mat(C_IRON, 0, {1.2f, 1.15f, 1.1f});
-    for (float z : {-0.72f, 0.72f}) {
-        m.box({0, 0, z - 0.035f}, {1, 0.03f, z + 0.035f}, 1 | 2 | 4);
-        m.mat(C_STONE, 0, {0.45f, 0.43f, 0.4f});
-        m.box({0, 0, z - 0.12f}, {1, 0.012f, z - 0.035f}, 1 | 2 | 4);
-        m.box({0, 0, z + 0.035f}, {1, 0.012f, z + 0.12f}, 1 | 2 | 4);
-        m.mat(C_IRON, 0, {1.2f, 1.15f, 1.1f});
+    const int N = 24;
+    for (int i = 0; i < N; ++i) {
+        const float x0 = float(i) / float(N), x1 = float(i + 1) / float(N);
+        for (float z : {-0.72f, 0.72f}) {
+            m.mat(C_IRON, CF_TERRAIN, {1.2f, 1.15f, 1.1f});
+            m.box({x0, 0.070f, z - 0.035f}, {x1, 0.100f, z + 0.035f}, 1 | 2 | 4);
+            m.mat(C_STONE, CF_TERRAIN, {0.45f, 0.43f, 0.4f});
+            m.box({x0, 0.065f, z - 0.12f}, {x1, 0.080f, z - 0.035f}, 1 | 2 | 4);
+            m.box({x0, 0.065f, z + 0.035f}, {x1, 0.080f, z + 0.12f}, 1 | 2 | 4);
+        }
     }
+    return std::move(m.d);
+}
+
+MeshData terraceRail() {
+    M m;
+    m.mat(C_STONE, CF_TERRAIN, {0.72f, 0.7f, 0.68f});
+    for (int i = 0; i < 4; ++i) {
+        const float x0 = -2.0f + float(i), x1 = x0 + 1.0f;
+        m.box({x0, -0.6f, -0.18f}, {x1, 0.42f, 0.18f}, 4);
+        m.box({x0, 0.42f, -0.22f}, {x1, 0.50f, 0.22f});
+    }
+    for (float x : {-1.92f, 1.92f}) {
+        m.mat(C_STONE, CF_TERRAIN, {0.76f, 0.74f, 0.72f});
+        m.box({x - 0.20f, -0.6f, -0.24f}, {x + 0.20f, 1.05f, 0.24f}, 4);
+        m.mat(C_BRASS, CF_TERRAIN);
+        m.box({x - 0.14f, 1.05f, -0.14f}, {x + 0.14f, 1.16f, 0.14f});
+    }
+    m.mat(C_IRON, CF_TERRAIN, {0.7f, 0.7f, 0.72f});
+    for (int i = 0; i < 4; ++i) {
+        const float x0 = -1.72f + float(i) * 0.86f, x1 = x0 + 0.86f;
+        m.box({x0, 0.94f, -0.05f}, {x1, 1.00f, 0.05f});
+    }
+    for (int i = 0; i <= 10; ++i) {
+        const float x = -1.6f + float(i) * 0.32f;
+        m.box({x - 0.025f, 0.50f, -0.025f}, {x + 0.025f, 0.94f, 0.025f}, 4 | 8);
+    }
+    return std::move(m.d);
+}
+
+MeshData entryStoop() {
+    M m;
+    m.mat(C_STONE, 0, {0.74f, 0.72f, 0.7f});
+    m.box({-0.5f, -1.0f, 0.0f}, {0.5f, 0.0f, 0.34f}, 4);
+    m.box({-0.5f, -1.0f, 0.34f}, {0.5f, -0.33f, 0.67f}, 4);
+    m.box({-0.5f, -1.0f, 0.67f}, {0.5f, -0.66f, 1.0f}, 4);
+    m.mat(C_STONE, 0, {0.62f, 0.6f, 0.58f});
+    m.box({-0.5f, -1.0f, 0.0f}, {-0.43f, 0.15f, 1.0f}, 4);
+    m.box({0.43f, -1.0f, 0.0f}, {0.5f, 0.15f, 1.0f}, 4);
     return std::move(m.d);
 }
 
@@ -991,13 +1059,22 @@ Piece openDoorwayPiece(bool factory) { return factory ? Piece::BayFactoryGateOpe
 
 void placeBuilding(Out& out, const CityPlan& plan, int index) {
     const CityBuilding& b = plan.buildings[size_t(index)];
-    const float Y = plan.groundY;
+    const float Y = b.baseY;
     const float seed = rnd01(b.seed);
     const bool factory = b.kind == BuildingKind::Factory;
     const Rect body{b.r.x0 + BODY_INSET, b.r.z0 + BODY_INSET, b.r.x1 - BODY_INSET, b.r.z1 - BODY_INSET};
+    const Rect found{b.r.x0 + 0.12f, b.r.z0 + 0.12f, b.r.x1 - 0.12f, b.r.z1 - 0.12f};
+    out.box(found, Y - 4.5f, 4.5f, C_STONE, seed);
     const bool hollow = buildingIsHollow(plan, index);
     if (hollow) {
         for (const InteriorPlacement& p : interiorPlacements(plan, index)) out.add(p.piece, yawFrame(p.pos, p.yaw), p.scale, p.seed, 0, p.layer);
+        for (const InteriorDoor& d : plan.interiors[size_t(index)].doors) {
+            if (!d.exterior) continue;
+            const float drop = Y - plan.groundAt(d.pos.x, d.pos.y);
+            if (drop > 0.08f)
+                out.add(Piece::EntryStoop, yawFrame({d.pos.x, Y + 0.01f, d.pos.y}, std::atan2(d.normal.x, d.normal.y)),
+                        {d.width + 0.4f, drop + 0.35f, 1.45f}, seed);
+        }
     } else {
         out.box(body, Y, b.height, C_BRICK, seed);
     }
@@ -1223,18 +1300,25 @@ std::vector<KitPiece> buildCityKit() {
     set(Piece::FactoryChimney, twoLod(factoryChimney(true), factoryChimney(false), 150, 2500));
     addModelledPieces(k);
     addInteriorPieces(k);
+    set(Piece::SidewalkSlab, single(sidewalkSlab(), false));
+    set(Piece::TerraceRail, prop(terraceRail(), terraceRail(), 1e9f, 200));
+    set(Piece::EntryStoop, single(entryStoop()));
     return k;
 }
 
 std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
     Out out;
-    const float Y = plan.groundY;
 
-    // ground: cobbled streets, raised sidewalk/courtyard slabs per block, tram rails
     {
         const Rect& r = plan.inner;
-        const Vec2 c = r.center();
-        out.add(Piece::Cobbles, {{c.x, Y + 0.015f, c.y}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {r.width(), 1, r.depth()}, 0);
+        const int nx = std::max(1, int(std::ceil(r.width() / 40.0f)));
+        const int nz = std::max(1, int(std::ceil(r.depth() / 40.0f)));
+        const float pw = r.width() / float(nx), pd = r.depth() / float(nz);
+        for (int j = 0; j < nz; ++j)
+            for (int i = 0; i < nx; ++i) {
+                const float cx = r.x0 + (float(i) + 0.5f) * pw, cz = r.z0 + (float(j) + 0.5f) * pd;
+                out.add(Piece::Cobbles, {{cx, plan.groundAt(cx, cz), cz}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {pw, 1, pd}, 0);
+            }
     }
     auto sidewalkAt = [&](float x, float z) {
         for (const CityStreet& s : plan.streets)
@@ -1249,37 +1333,82 @@ std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
         s.z0 -= sidewalkAt(c.x, bl.r.z0 - 0.5f);
         s.z1 += sidewalkAt(c.x, bl.r.z1 + 0.5f);
         const int layer = bl.kind == BlockKind::Plaza ? C_COBBLE : C_STONE;
-        out.box(s, Y - 0.2f, 0.2f + CityPlan::SIDEWALK_Y, layer, bl.kind == BlockKind::Plaza ? 0.5f : 0.0f);
+        out.add(Piece::SidewalkSlab, {{c.x, plan.groundAt(c.x, c.y), c.y}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}},
+                {s.width(), CityPlan::SIDEWALK_Y, s.depth()}, bl.kind == BlockKind::Plaza ? 0.5f : 0.0f, 0, layer);
     }
     for (const CityStreet& s : plan.streets) {
         if (!s.tram) continue;
         const Vec2 c = s.r.center();
-        for (float off : {-2.2f, 2.2f}) {
-            if (s.alongX) out.add(Piece::Rails, {{s.r.x0, Y + 0.015f, c.y + off}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {s.r.width(), 1, 1}, 0);
-            else out.add(Piece::Rails, {{c.x + off, Y + 0.015f, s.r.z1}, {0, 0, -1}, {0, 1, 0}, {1, 0, 0}}, {s.r.depth(), 1, 1}, 0);
+        const float len = s.alongX ? s.r.width() : s.r.depth();
+        const int segs = std::max(1, int(std::ceil(len / 40.0f)));
+        const float sl = len / float(segs);
+        for (int k = 0; k < segs; ++k) {
+            const float t0 = float(k) * sl;
+            const float mx = s.alongX ? s.r.x0 + t0 + sl * 0.5f : c.x;
+            const float mz = s.alongX ? c.y : s.r.z0 + t0 + sl * 0.5f;
+            const float ry = plan.groundAt(mx, mz);
+            for (float off : {-2.2f, 2.2f}) {
+                if (s.alongX) out.add(Piece::Rails, {{s.r.x0 + t0, ry, c.y + off}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {sl, 1, 1}, 0);
+                else out.add(Piece::Rails, {{c.x + off, ry, s.r.z1 - t0}, {0, 0, -1}, {0, 1, 0}, {1, 0, 0}}, {sl, 1, 1}, 0);
+            }
+        }
+    }
+    for (size_t si = 0; si < plan.streets.size(); ++si) {
+        const CityStreet& s = plan.streets[si];
+        if (s.sidewalk <= 0.0f) continue;
+        const float len = s.alongX ? s.r.width() : s.r.depth();
+        const float a0 = s.alongX ? s.r.x0 : s.r.z0;
+        const float c = s.alongX ? s.r.center().y : s.r.center().x;
+        const float hw = (s.alongX ? s.r.depth() : s.r.width()) * 0.5f;
+        auto world = [&](float along, float across) { return s.alongX ? Vec2{a0 + along, c + across} : Vec2{c + across, a0 + along}; };
+        for (int side : {-1, 1}) {
+            const float across = float(side) * (hw - s.sidewalk + 0.25f);
+            for (float t = 12.0f; t < len - 12.0f; t += 6.0f) {
+                const Vec2 q = world(t, across);
+                const Vec2 b = world(t - 2.0f, across), f = world(t + 2.0f, across);
+                if (std::abs(plan.groundAt(f.x, f.y) - plan.groundAt(b.x, b.y)) * 0.25f < 0.048f) continue;
+                if (plan.blocked(q.x, q.y, 1.5f) || plan.plaza.contains(q.x, q.y, -1.5f)) continue;
+                bool cross = false;
+                for (const CityStreet& o : plan.streets)
+                    if (&o != &s && o.alongX != s.alongX && o.r.contains(q.x, q.y, -1.0f)) cross = true;
+                if (cross) continue;
+                const float yaw = s.alongX ? (side < 0 ? 0.0f : PI) : (side < 0 ? PI * 0.5f : -PI * 0.5f);
+                out.add(Piece::TerraceRail, yawFrame({q.x, plan.groundAt(q.x, q.y), q.y}, yaw), {1, 1, 1}, 0.0f);
+            }
         }
     }
 
     for (int i = 0; i < int(plan.buildings.size()); ++i) placeBuilding(out, plan, i);
 
-    // city wall with coping, gate towers and the bridge over each gate
     for (const Rect& w : plan.walls) {
-        out.box(w, Y - 0.5f, CityPlan::WALL_HEIGHT + 0.5f, C_STONE, 0.3f);
-        Rect cap{w.x0 - 0.2f, w.z0 - 0.2f, w.x1 + 0.2f, w.z1 + 0.2f};
-        out.box(cap, Y + CityPlan::WALL_HEIGHT, 0.45f, C_STONE, 0.7f);
+        const bool alongX = w.width() >= w.depth();
+        const float len = alongX ? w.width() : w.depth();
+        const int segs = std::max(1, int(std::ceil(len / 16.0f)));
+        for (int k = 0; k < segs; ++k) {
+            const float u0 = float(k) / float(segs), u1 = float(k + 1) / float(segs);
+            const Rect seg = alongX ? Rect{w.x0 + u0 * len, w.z0, w.x0 + u1 * len, w.z1}
+                                    : Rect{w.x0, w.z0 + u0 * len, w.x1, w.z0 + u1 * len};
+            const Vec2 sc = seg.center();
+            const float sy = plan.groundAt(sc.x, sc.y);
+            out.box(seg, sy - 4.5f, CityPlan::WALL_HEIGHT + 4.5f, C_STONE, 0.3f);
+            const Rect cap{seg.x0 - (k == 0 || alongX ? 0.2f : 0.0f), seg.z0 - (k == 0 || !alongX ? 0.2f : 0.0f),
+                           seg.x1 + (k + 1 == segs || alongX ? 0.2f : 0.0f), seg.z1 + (k + 1 == segs || !alongX ? 0.2f : 0.0f)};
+            out.box(cap, sy + CityPlan::WALL_HEIGHT, 0.45f, C_STONE, 0.7f);
+        }
     }
     for (const CityGate& g : plan.gates) {
         const Vec2 fwd{std::sin(g.yaw), std::cos(g.yaw)}, right{std::cos(g.yaw), -std::sin(g.yaw)};
         for (float s : {-1.0f, 1.0f}) {
             const Vec2 p = g.pos + right * (s * (g.width / 2 + 2.4f));
-            out.add(Piece::GateTower, yawFrame({p.x, Y, p.y}, g.yaw), {1, 1, 1}, 0.5f);
+            out.add(Piece::GateTower, yawFrame({p.x, plan.groundAt(p.x, p.y), p.y}, g.yaw), {1, 1, 1}, 0.5f);
         }
         (void)fwd;
+        const float gy = plan.groundAt(g.pos.x, g.pos.y);
         const float hw = g.width / 2 + 0.5f;
         const Vec2 a = g.pos - right * hw, b2 = g.pos + right * hw;
         const Rect bridge{std::min(a.x, b2.x) - std::abs(fwd.x) * 1.6f, std::min(a.y, b2.y) - std::abs(fwd.y) * 1.6f,
                           std::max(a.x, b2.x) + std::abs(fwd.x) * 1.6f, std::max(a.y, b2.y) + std::abs(fwd.y) * 1.6f};
-        out.box(bridge, Y + 7.6f, 2.2f, C_STONE, 0.4f);
+        out.box(bridge, gy + 7.6f, 2.2f, C_STONE, 0.4f);
     }
 
     for (const CityBridge& br : plan.bridges) {  // CONCEPT: covered skybridges, 3 m segments
@@ -1305,13 +1434,13 @@ std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
             const float span = s.r.depth();
             for (float ax : {plan.plaza.x0, plan.plaza.x1}) {
                 if (ax > plan.inner.x0 + 8.0f && ax < plan.inner.x1 - 8.0f)
-                    out.add(Piece::StreetArch, yawFrame({ax, Y, sc.y}, PI * 0.5f), {span, 1.0f, 1.0f}, seed, 1);
+                    out.add(Piece::StreetArch, yawFrame({ax, plan.groundAt(ax, sc.y), sc.y}, PI * 0.5f), {span, 1.0f, 1.0f}, seed, 1);
             }
         } else {
             const float span = s.r.width();
             for (float az : {plan.plaza.z0, plan.plaza.z1}) {
                 if (az > plan.inner.z0 + 8.0f && az < plan.inner.z1 - 8.0f)
-                    out.add(Piece::StreetArch, yawFrame({sc.x, Y, az}, 0.0f), {span, 1.0f, 1.0f}, seed, 1);
+                    out.add(Piece::StreetArch, yawFrame({sc.x, plan.groundAt(sc.x, az), az}, 0.0f), {span, 1.0f, 1.0f}, seed, 1);
             }
         }
     }

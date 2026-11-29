@@ -1987,8 +1987,15 @@ TEST("Stadt: Gelaende im Bezirk flach auf Strassenniveau") {
     Heightfield hf;
     hf.seed = 1337;
     hf.plateau = p.plateau;
+    float minH = 1e9f, maxH = -1e9f;
     for (float z = p.bounds.z0; z <= p.bounds.z1; z += 7.3f)
-        for (float x = p.bounds.x0; x <= p.bounds.x1; x += 7.3f) CHECK_EQ(hf.height(x, z), p.groundY);
+        for (float x = p.bounds.x0; x <= p.bounds.x1; x += 7.3f) {
+            const float h = hf.height(x, z);
+            CHECK_NEAR(h, p.groundAt(x, z), 1e-4);
+            minH = std::min(minH, h);
+            maxH = std::max(maxH, h);
+        }
+    CHECK(maxH - minH >= 4.0f);
     CHECK(p.groundY > Heightfield::SEA_LEVEL + 3.0f);
 }
 
@@ -2125,7 +2132,7 @@ TEST("Stadt: Seeds 1-20 - trockener Bauplatz, Spawns erreichbar, keine Gegner im
             liftReachable = liftReachable || p.reachable(dg.portal.x + std::cos(a) * 3.5f, dg.portal.y + std::sin(a) * 3.5f);
         }
         CHECK(liftReachable);
-        CHECK(dg.roofY < p.groundY - 2.9f);
+        CHECK(dg.roofY < p.groundAt(site.pos.x, site.pos.y) - 2.9f);
         game::WorldSim sim(hf, seed, [](float, float, float, std::vector<Collider>&) {});
         sim.setDungeon(&dg);
         sim.setCity(&p);

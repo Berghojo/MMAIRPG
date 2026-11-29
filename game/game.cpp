@@ -605,7 +605,7 @@ bool Game::teleportInsideBuilding(int index) {
     const InteriorDoor& d = in.doors[0];
     const Vec2 at = d.pos - d.normal * 1.4f;
     Actor& p = sim_->player();
-    p.anim.pos = {at.x, city_.groundY + in.floorY, at.y};
+    p.anim.pos = {at.x, city_.buildings[size_t(chosen)].baseY + in.floorY, at.y};
     p.anim.yaw = std::atan2(-d.normal.x, -d.normal.y);
     p.anim.velocity = {0, 0};
     camFocus_ = p.anim.pos + Vec3{0, 1.55f, 0};
@@ -635,7 +635,7 @@ bool Game::teleportUpstairs(int index) {
     const Vec2 uc = in.inner.center();
     const Vec2 at = !in.blockedAt(land.x, land.y, in.upperFloorY + 0.1f, 0.38f) ? land : uc;
     Actor& p = sim_->player();
-    p.anim.pos = {at.x, city_.groundY + in.upperFloorY, at.y};
+    p.anim.pos = {at.x, city_.buildings[size_t(chosen)].baseY + in.upperFloorY, at.y};
     const Vec2 look = uc - at;
     p.anim.yaw = length(look) > 0.05f ? std::atan2(look.x, look.y) : 0.0f;
     p.anim.velocity = {0, 0};
@@ -1625,7 +1625,9 @@ bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec
         const float top = city.blockedTop(eye.x, eye.z, 0.3f);
         return top > 0 && eye.y < city.groundY + top;
     }
-    const bool belowCeiling = eye.y < city.groundY + room->ceilingY - CAMERA_CEILING_GAP;
+    const int bid = city.buildingAt(player.x, player.z);
+    const float base = bid >= 0 ? city.buildings[size_t(bid)].baseY : city.groundAt(player.x, player.z);
+    const bool belowCeiling = eye.y < base + room->ceilingY - CAMERA_CEILING_GAP;
     const bool inRoom = room->inner.contains(eye.x, eye.z, CAMERA_WALL_GAP) && !room->wallBlocked(eye.x, eye.z, CAMERA_WALL_GAP);
     return !belowCeiling || !inRoom;
 }
