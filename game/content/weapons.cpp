@@ -203,9 +203,8 @@ ModelParts cleaver() {
     for (const auto& hole : holes)
         for (const Vec2& p : hole) half.push_back(h(p));
     m[METAL].append(hs::extrude(o, holes, half, 0.0006f), bladePlane());
-    for (size_t k = 0; k + 1 < holes.size(); ++k) {
-        const std::vector<Vec2> cell = holes[k];
-        m[GLOW].append(hs::extrude(cell, h(cell.front()) * 0.7f, 0.0005f), bladePlane());
+    for (const Vec2& rv : {Vec2{0.25f, -0.050f}, Vec2{0.34f, -0.050f}, Vec2{0.42f, -0.055f}}) {
+        for (float sx : {1.0f, -1.0f}) m[TRIM].append(hs::rivet({sx * (h(rv) + 0.001f), rv.y, rv.x}, {sx, 0, 0}, 0.0048f));
     }
     // brass heel plates riveted through the blade, both faces
     const std::vector<Vec2> heel{{0.07f, -0.17f}, {0.13f, -0.17f}, {0.15f, -0.12f}, {0.13f, -0.05f}, {0.07f, -0.05f}};
@@ -345,12 +344,12 @@ ModelParts lanternStaff() {
     crook.front() = {0, GRIP_Y, 1.1f};
     m[TRIM].append(hs::sweep(hs::roundRect(0.014f, 0.01f, 0.003f), crook, false, {1, 0, 0}));
     // the lantern hangs below the crook's apex (towards -Z, i.e. down while the staff is held upright)
-    const Vec3 apex{0, GRIP_Y - 0.11f, 1.19f};
-    m[METAL].append(hs::sweep(hs::circle(0.0025f, 5), {apex, apex - Vec3{0, 0, 0.035f}}));
-    const Mat4 L = T(apex.x, apex.y, apex.z - 0.035f - 0.1f) * yToZ();  // lantern axis (+Y) up along the staff
-    m[TRIM].append(hs::lathe({{0, 0.06f}, {0.038f, 0.06f}, {0.042f, 0.05f}, {0.03f, 0.075f}, {0.012f, 0.09f}, {0.008f, 0.1f}, {0, 0.1f}}, 12), L);  // roof
-    m[TRIM].append(hs::lathe({{0, -0.07f}, {0.03f, -0.07f}, {0.042f, -0.058f}, {0.04f, -0.05f}, {0, -0.05f}}, 12), L);                            // base
-    m[GLOW].append(hs::lathe({{0, -0.05f}, {0.026f, -0.045f}, {0.03f, 0.0f}, {0.026f, 0.045f}, {0, 0.05f}}, 12), L);                              // glass
+    const Vec3 apex{0, GRIP_Y - 0.125f, 1.21f};
+    m[METAL].append(hs::sweep(hs::circle(0.003f, 5), {apex, apex - Vec3{0, 0, 0.036f}}));
+    const Mat4 L = T(apex.x, apex.y, apex.z - 0.036f - 0.12f) * yToZ() * Mat4::scale({1.24f, 1.24f, 1.24f});
+    m[TRIM].append(hs::lathe({{0, 0.06f}, {0.038f, 0.06f}, {0.044f, 0.05f}, {0.032f, 0.078f}, {0.014f, 0.095f}, {0.009f, 0.105f}, {0, 0.105f}}, 12), L);
+    m[TRIM].append(hs::lathe({{0, -0.072f}, {0.032f, -0.072f}, {0.044f, -0.058f}, {0.04f, -0.05f}, {0, -0.05f}}, 12), L);
+    m[GLOW].append(hs::lathe({{0, -0.05f}, {0.028f, -0.045f}, {0.032f, 0.0f}, {0.028f, 0.045f}, {0, 0.05f}}, 12), L);
     for (int k = 0; k < 6; ++k) {  // cage bars
         const float a = float(k) * PI / 3;
         const Vec3 d{std::sin(a), 0, std::cos(a)};
@@ -499,13 +498,24 @@ ModelParts towerShield(float sx) {
     // gear emblem
     Vec3 gp, gn;
     board(0.5f, 0.42f, gp, gn);
-    const Mat4 gear = T(gp.x + 0.014f, gp.y, gp.z) * rotY(PI / 2);
+    const Mat4 gear = T(gp.x + 0.015f, gp.y, gp.z) * rotY(PI / 2);
     hs::Soup wheel;
-    wheel.append(hs::extrude(hs::gearOutline(10, 0.085f, 0.105f), {hs::circle(0.045f, 16)}, {0.006f}, 0.0015f), gear);
-    addMoving(m, TRIM, std::move(wheel), SteamMotion::Spin, {gp.x + 0.014f, gp.y, gp.z}, {1, 0, 0}, 0.5f);
-    m[METAL].append(hs::cylinder(0.04f, -0.004f, 0.012f, 16, 0.003f), gear * rotX(PI / 2));
-    m[GLOW].append(hs::cylinder(0.03f, 0.012f, 0.016f, 16, 0.001f), gear * rotX(PI / 2));
-    m[TRIM].append(hs::cylinder(0.016f, 0.008f, 0.022f, 10, 0.003f), gear * rotX(PI / 2));
+    wheel.append(hs::extrude(hs::gearOutline(10, 0.112f, 0.136f), {hs::circle(0.058f, 10)}, {0.007f}, 0.0018f), gear);
+    addMoving(m, TRIM, std::move(wheel), SteamMotion::Spin, {gp.x + 0.015f, gp.y, gp.z}, {1, 0, 0}, 0.5f);
+    m[METAL].append(hs::cylinder(0.052f, -0.004f, 0.013f, 12, 0.003f), gear * rotX(PI / 2));
+    m[GLOW].append(hs::cylinder(0.038f, 0.013f, 0.018f, 12, 0.001f), gear * rotX(PI / 2));
+    m[TRIM].append(hs::cylinder(0.020f, 0.008f, 0.025f, 8, 0.003f), gear * rotX(PI / 2));
+    for (float sxStrap : {-1.0f, 1.0f}) {
+        std::vector<Vec3> diag;
+        for (int k = 0; k <= 3; ++k) {
+            const float u = 0.08f + 0.84f * float(k) / 3.0f;
+            const float v = sxStrap > 0 ? (0.12f + 0.72f * float(k) / 3.0f) : (0.84f - 0.72f * float(k) / 3.0f);
+            Vec3 dp, dn;
+            board(u, v, dp, dn);
+            diag.push_back(dp + dn * 0.0135f);
+        }
+        m[TRIM].append(hs::sweep(hs::roundRect(0.003f, 0.022f, 0.0f), diag, false, {1, 0, 0}));
+    }
     Vec3 cp, cn;
     board(0.5f, 0.2f, cp, cn);
     steamCylinder(m, cp.x + 0.03f, cp.y, -0.13f, 0.09f, 0.017f, 0.05f);

@@ -160,13 +160,13 @@ float specularAA(vec3 N, float rough) {
   return sqrt(sqrt(a2));
 }
 
-const float SKIN_SCATTER_SHARE = 0.3;
-const float SKIN_BACK_SCATTER = 0.12;
-const float SKIN_SHARP_LOBE_SHARE = 0.2;
-const float SKIN_SHARP_ROUGHNESS = 0.75;
-const float SKIN_BROAD_ROUGHNESS = 1.4;
-const float SKIN_RELIEF_SHADE_POWER = 6.0;
-const vec3 SKIN_RELIEF_SHADE_TINT = vec3(0.7, 0.6, 0.56);
+const float SKIN_SCATTER_SHARE = 0.58;
+const float SKIN_BACK_SCATTER = 0.18;
+const float SKIN_SHARP_LOBE_SHARE = 0.24;
+const float SKIN_SHARP_ROUGHNESS = 0.70;
+const float SKIN_BROAD_ROUGHNESS = 1.35;
+const float SKIN_RELIEF_SHADE_POWER = 4.2;
+const vec3 SKIN_RELIEF_SHADE_TINT = vec3(0.58, 0.44, 0.39);
 
 vec3 skinReliefShade(vec3 reliefNormal, vec3 smoothNormal) {
   float facing = clamp(dot(reliefNormal, smoothNormal), 0.0, 1.0);
@@ -182,12 +182,13 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   float viewDepth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float sh = shadowFactor(wp, Nb, viewDepth);
   vec3 diffColor = s.albedo;
-  const vec3 wrap = vec3(0.14, 0.05, 0.03);  // per channel; ~pre-integrated skin at a few cm curvature
+  const vec3 wrap = vec3(0.28, 0.11, 0.06);
   vec3 scatter = clamp((vec3(NoLb) + wrap) / (1.0 + wrap), 0.0, 1.0);
   vec3 diffuse = diffColor / PI * mix(vec3(max(NoL, 0.0)), scatter, SKIN_SCATTER_SHARE);
-  // shadow edges scatter too: a faint warm fringe inside the penumbra only
-  vec3 shC = sh + vec3(0.10, 0.02, 0.0) * (sh * (1.0 - sh) * 4.0);
-  direct = diffuse * u_sunColor.rgb * shC;
+  vec3 shC = sh + vec3(0.14, 0.035, 0.008) * (sh * (1.0 - sh) * 4.0);
+  float sssBand = exp(-NoLb * NoLb * 5.0) * smoothstep(-0.5, 0.3, NoLb);
+  vec3 sssTint = diffColor * vec3(1.15, 0.42, 0.22) * (sssBand * 0.14);
+  direct = (diffuse * shC + sssTint * (0.35 + 0.65 * sh)) * u_sunColor.rgb;
   if (NoL > 0.0) {
     vec3 H = normalize(V + L);
     float NoH = max(dot(N, H), 0.0), VoH = max(dot(V, H), 0.0);
@@ -205,13 +206,13 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   }
   direct += s.emissive;
 
-  vec3 irradiance = skyRadiance(Nb, 5.0) * u_fog.w;
+  vec3 irradiance = mix(vec3(0.08, 0.06, 0.06), skyRadiance(Nb, 5.0) * u_fog.w * mix(vec3(0.92, 0.94, 1.04), vec3(1.06, 0.96, 0.88), clamp(Nb.y * 0.5 + 0.5, 0.0, 1.0)), 0.85);
   vec3 R = reflect(-V, N);
   float rAmb = clamp(s.rough * 1.1, 0.0, 1.0);
   vec3 prefiltered = skyRadiance(R, rAmb * 6.0) * u_fog.w;
   prefiltered *= clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
   vec2 brdf = envBRDF(NoV, rAmb);
-  ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y)) * s.ao;
+  ambient = (diffColor * irradiance + prefiltered * (0.034 * brdf.x + brdf.y)) * s.ao;
 }
 
 const float HAIR_WRAP = 0.5;

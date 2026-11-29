@@ -90,19 +90,19 @@ ArtStyle stylizedAtmosphericStyle() {
     s.alias = "atmosphaerisch";
     s.summary = "Stilisierte Materialien von B mit Licht und Luft von C, ohne Filter";
     s.tonemapper = Tonemapper::Painted;
-    s.exposure = 1.12f;
+    s.exposure = 1.16f;
     s.painterly = s.outline = s.silhouetteGlow = 0.0f;
     s.grain = 0.0f;
-    s.shafts = 0.5f;
+    s.shafts = 0.62f;
     s.umberPull = 0.5f;
-    s.saturation = 1.24f;
-    s.shadowTint = {0.84f, 0.96f, 1.10f};
-    s.highlightTint = {1.14f, 1.00f, 0.82f};
+    s.saturation = 1.26f;
+    s.shadowTint = {0.82f, 0.94f, 1.12f};
+    s.highlightTint = {1.16f, 1.01f, 0.80f};
     s.splitLow = 0.05f;
     s.splitHigh = 0.65f;
-    s.contrast = 1.1f;
+    s.contrast = 1.12f;
     s.vignette = 0.7f;
-    s.bloomStrength = 0.19f;
+    s.bloomStrength = 0.21f;
     s.bloomThreshold = 1.20f;
     s.bloomKnee = 0.5f;
     s.albedoDetail = materials.albedoDetail;
@@ -110,13 +110,13 @@ ArtStyle stylizedAtmosphericStyle() {
     s.normalStrength = 0.6f;
     s.roughnessBias = materials.roughnessBias;
     s.ambient = 1.1f;
-    s.rim = 0.55f;
-    s.rimColour = {1.0f, 0.76f, 0.44f};
+    s.rim = 0.72f;
+    s.rimColour = {1.0f, 0.80f, 0.48f};
     s.rimFloor = 0.05f;
-    s.edgeWear = 0.9f;
+    s.edgeWear = 1.05f;
     s.skySaturation = 1.2f;
-    s.skyHorizon = {1.0f, 0.58f, 0.26f};
-    s.skyHorizonGlow = 0.30f;
+    s.skyHorizon = {1.0f, 0.62f, 0.28f};
+    s.skyHorizonGlow = 0.36f;
     return s;
 }
 

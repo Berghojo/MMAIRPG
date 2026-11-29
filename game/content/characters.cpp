@@ -619,9 +619,10 @@ const char* archetypeName(Archetype a) {
 }
 
 namespace {
-constexpr int GLOW_STEAM_BLUE = 3;
+constexpr int GLOW_AMBER = 0;
+constexpr int GLOW_LANTERN = 1;
 constexpr int BLACKENED_BRONZE = 6;
-constexpr int DARK_STEEL = 1;      // blue-grey steel that still catches light (palette 0 is near black once metallic)
+constexpr int DARK_STEEL = 1;
 constexpr int SADDLE_LEATHER = 2;
 constexpr int OXBLOOD_COAT = 16;
 constexpr int NATURAL_ROSE_LIPS = 1;
@@ -675,7 +676,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::FacialHair, int(FacialHair::GroomedBeard));
             wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Gunslinger:
             p.species = Species::Human;
@@ -687,63 +688,65 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Vanguard:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.65f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.52f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.34f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Shieldmaiden:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.16f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.72f), sl(SL_AGE, 0.4f);
-            sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.8f), sl(SL_WAIST, 0.12f), sl(SL_HIPS, 0.86f), sl(SL_CHEST, 0.82f);
+            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.52f), sl(SL_ARMS, 0.46f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f), sl(SL_AGE, 0.4f);
+            sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.8f), sl(SL_WAIST, 0.10f), sl(SL_HIPS, 0.86f), sl(SL_CHEST, 0.82f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Topknot));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
             col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Mender:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.4f), sl(SL_CHEEKBONES, 0.62f), sl(SL_LASHES, 0.75f), sl(SL_LIP_UPPER, 0.55f);
-            sl(SL_WAIST, 0.10f), sl(SL_HIPS, 0.86f), sl(SL_CHEST, 0.80f);
+            sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.64f), sl(SL_LASHES, 0.78f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_FACE_WIDTH, 0.45f), sl(SL_JAW, 0.32f), sl(SL_CHEEKS, 0.28f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
+            sl(SL_WAIST, 0.08f), sl(SL_HIPS, 0.86f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Bun));
-            wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_AETHER_COILS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
+            wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
             col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_LANTERN);
             break;
         case Archetype::Surgeon:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.90f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.7f), sl(SL_SHOULDERS, 0.90f), sl(SL_CHEST, 0.92f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.66f);
+            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.90f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.84f), sl(SL_CHEST, 0.92f), sl(SL_WAIST, 0.24f), sl(SL_ARMS, 0.78f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.24f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.66f);
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::FullBeard));
-            wear({IT_FIELD_COAT, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_CRESTED_PAULDRONS, IT_AETHER_PACK, IT_LANTERN_STAFF});
+            wear({IT_FIELD_COAT, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_ROUNDED_PAULDRONS, IT_AETHER_PACK, IT_LANTERN_STAFF});
             col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_LANTERN);
             break;
         case Archetype::Striker:
             p.species = Species::Human;
             sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
-            sl(SL_LASHES, 0.7f), sl(SL_WAIST, 0.08f), sl(SL_HIPS, 0.88f), sl(SL_CHEST, 0.78f);
+            sl(SL_FACE_WIDTH, 0.44f), sl(SL_JAW, 0.30f), sl(SL_CHEEKS, 0.26f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
+            sl(SL_LASHES, 0.74f), sl(SL_WAIST, 0.08f), sl(SL_HIPS, 0.88f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.35f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Topknot));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Reaver:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.06f), sl(SL_MUSCLE, 0.96f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.7f), sl(SL_SHOULDERS, 0.94f), sl(SL_CHEST, 0.96f), sl(SL_AGE, 0.35f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.06f), sl(SL_MUSCLE, 0.96f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.90f), sl(SL_CHEST, 0.96f), sl(SL_WAIST, 0.20f), sl(SL_ARMS, 0.82f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_AGE, 0.35f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::Goatee));
             wear({IT_ASSASSIN_HOOD, IT_LEATHER_ARMOUR, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_STEAM_BLUE);
+                col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
             p.species = Species::Human;

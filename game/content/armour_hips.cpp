@@ -105,7 +105,6 @@ void tassets(Sculptor& S, const TassetSpec& t) {
                 }
             }
         }
-        // two hanger straps from the belt down over the first lame, buckled just under the belt
         for (float u : {0.28f, 0.72f}) {
             if (!t.hangers) break;
             auto f = [&](float uu, float w, Vec3& p, Vec3& n) { g.at(uu, w, 0, p, n); };
@@ -113,9 +112,11 @@ void tassets(Sculptor& S, const TassetSpec& t) {
             const std::vector<Vec3> path = column(f, u, 0.0f, lm.top(0) + lm.span() * 0.8f, 8, lift);
             Vec3 p, n;
             f(u, lm.top(0) * 0.5f, p, n);
-            const Vec3 across = normalize(cross(L.axis, n));
-            strap.append(hs::sweep(hs::roundRect(0.0035f, 0.015f, 0.001f), path, false, across));
-            trim.append(buckle(p + n * (lift + 0.001f), n, L.axis, 0.022f, 0.02f));
+            if (std::abs(p.x - L.o.x) < 0.25f) {
+                const Vec3 across = normalize(cross(L.axis, n));
+                strap.append(hs::sweep(hs::roundRect(0.0035f, 0.015f, 0.001f), path, false, across));
+                trim.append(buckle(p + n * (lift + 0.001f), n, L.axis, 0.022f, 0.02f));
+            }
         }
         // hung from the belt: the top follows the pelvis, the lower lames more and more the thigh, so a lunge
         // tilts the skirt of lames instead of opening a gap under the belt (and lifting it into the belly)
@@ -331,18 +332,17 @@ void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strap
                 trim.append(hs::rivet(p + n * 0.0035f, n, 0.0034f));
             }
         }
-        // the flank straps: from the front lames' edge round to the back lames' edge (rays from close in: the
-        // A-pose arm hangs out at the side)
         for (int s = 0; s < 2; ++s) {
             const float sx = s == 0 ? 1.0f : -1.0f;
             for (float y : {c0.y - 0.075f, hip + 0.085f}) {
                 std::vector<Vec3> path;
-                Vec3 mid, midN;
+                Vec3 mid{}, midN{};
                 for (int k = 0; k <= 10; ++k) {
                     const float a = sx * (0.85f + (PI - 1.7f) * float(k) / 10.0f);
                     Hit h;
                     const Vec3 d = radial(a);
                     if (!pr.hit(Vec3{c0.x, y, c0.z} + d * 0.24f, d * -1.0f, 0.24f, h)) continue;
+                    if (std::abs(h.p.x - c0.x) > 0.22f) continue;
                     path.push_back(h.p + h.n * 0.0075f);
                     if (k == 5) mid = h.p + h.n * 0.0075f, midN = h.n;
                 }
@@ -570,27 +570,34 @@ void drapedCoattails(Sculptor& S, int slot, int trimSlot) {
         const int th = r.thigh[size_t(s)];
         const LimbFrame L(S, th);
         const float dTop = (L.o.y - yTop) / std::max(0.3f, -L.axis.y);
-        const float d0 = dTop - 0.02f, d1 = dTop + 0.44f;
-        auto ang = [](float u) { return 1.15f + 1.65f * u; };
+        const float d0 = dTop - 0.02f, d1 = dTop + 0.56f;
+        auto ang = [](float u) { return 0.95f + 1.90f * u; };
         ProbeGrid g(pr, 10, 10, [&](float u, float w) { return L.o + L.axis * (d0 + (d1 - d0) * w) + L.dir(ang(u)) * 0.28f; },
                     [&](float u, float) { return L.dir(ang(u)) * -1.0f; }, 0.28f);
         g.smooth(5);
         g.clearOf(pr, 0.002f);
         hs::Soup cloth, trim;
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
-            const float flare = 0.006f + 0.032f * v * v + 0.006f * std::sin(PI * u);
+            const float flare = 0.008f + 0.052f * v * v + 0.007f * std::sin(PI * u);
             g.at(u, v, flare, p, n);
         };
-        cloth.append(hs::plate(f, 10, 7, 0.0045f, 0.0f, 5u));
-        std::vector<Vec3> hem;
+        cloth.append(hs::plate(f, 10, 8, 0.0045f, 0.0f, 5u));
+        std::vector<Vec3> hem, frontEdge;
         for (int k = 0; k <= 10; ++k) {
             Vec3 p, n;
             f(float(k) / 10.0f, 1.0f, p, n);
             hem.push_back(p + n * 0.005f);
         }
-        Vec3 mp, mn;
+        for (int k = 0; k <= 8; ++k) {
+            Vec3 p, n;
+            f(0.0f, float(k) / 8.0f, p, n);
+            frontEdge.push_back(p + n * 0.005f);
+        }
+        Vec3 mp, mn, fp, fn;
         f(0.5f, 1.0f, mp, mn);
-        trim.append(hs::sweep(hs::roundRect(0.0035f, 0.0085f, 0.001f), hem, false, cross(normalize(hem.back() - hem.front()), mn)));
+        f(0.0f, 0.5f, fp, fn);
+        trim.append(hs::sweep(hs::roundRect(0.0038f, 0.0095f, 0.001f), hem, false, cross(normalize(hem.back() - hem.front()), mn)));
+        trim.append(hs::sweep(hs::roundRect(0.0038f, 0.0085f, 0.001f), frontEdge, false, cross(normalize(frontEdge.back() - frontEdge.front()), fn)));
         const Vec3 ga = L.o + L.axis * d0, gb = L.o + L.axis * d1;
         emitBlend(S, th, slot, std::move(cloth), r.pelvis, 0.85f, 0.15f, ga, gb);
         emitBlend(S, th, trimSlot, std::move(trim), r.pelvis, 0.85f, 0.15f, ga, gb);
@@ -647,7 +654,7 @@ void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials) 
     for (float a : {-1.42f, 1.42f, 0.78f}) {
         const Vec3 dir{std::sin(a), 0, std::cos(a)};
         Hit h;
-        if (!pr.hit(p0 + dir * 0.35f, dir * -1.0f, 0.35f, h)) continue;
+        if (!pr.hit(p0 + dir * 0.35f, dir * -1.0f, 0.35f, h) || std::abs(h.p.x - p0.x) > 0.26f) continue;
         const Mat4 at = frameZ(h.p + h.n * 0.015f, h.n, {0, 1, 0});
         pouch.append(hs::box({0, -0.005f, 0}, {0.032f, 0.038f, 0.016f}, 0.005f), at);
         pouch.append(hs::box({0, 0.012f, 0.016f}, {0.035f, 0.026f, 0.003f}, 0.002f), at);
@@ -657,7 +664,7 @@ void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials) 
         for (float a : {-0.72f, -0.88f}) {
             const Vec3 dir{std::sin(a), 0, std::cos(a)};
             Hit h;
-            if (!pr.hit(p0 + dir * 0.35f, dir * -1.0f, 0.35f, h)) continue;
+            if (!pr.hit(p0 + dir * 0.35f, dir * -1.0f, 0.35f, h) || std::abs(h.p.x - p0.x) > 0.26f) continue;
             const Mat4 at = Mat4::translate(h.p + h.n * 0.014f);
             trim.append(hs::cylinder(0.012f, 0.035f, 0.048f, 8, 0.001f), at);
             trim.append(hs::cylinder(0.012f, -0.038f, -0.024f, 8, 0.001f), at);

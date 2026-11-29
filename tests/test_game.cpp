@@ -1108,7 +1108,7 @@ TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
         // the naked default is mostly MakeHuman skin, whose far LOD is bounded by its 9 mm error, not a sculpted layer
         const bool naked = game::Archetype(a) == game::Archetype::Default;
         CHECK(m.lods[2].triangles() < m.lods[1].triangles() * (naked ? 6 : 5) / 10);
-        CHECK(m.lods[2].triangles() > 500);  // still a figure, not a few blobs
+        CHECK(m.lods[2].triangles() > 500);
         CHECK(naked || !m.rigid.empty());    // and carries a weapon (the naked default carries nothing)
         for (const game::CharacterLod& lod : m.lods) checkSkinned(lod);
     }
@@ -5954,5 +5954,36 @@ TEST("Faehigkeiten: Schwung verstaerkt Klassenfaehigkeiten, Rueckstoss feuert im
         p.momentum = 0.0f;
         CHECK(useSkillAndRelease(*f.sim, p, 4, p.id));
         CHECK_NEAR(p.fx.regen, 9.0f, 1e-4f);
+    }
+}
+
+TEST("Klassen: keine schwebenden Schnallen und Zehenkappen am Fussknochen") {
+    const auto& r = game::humanoidRig();
+    for (int a = 0; a < game::CLASS_LOOKS; ++a) {
+        const game::CharacterModel& m = allCharacters()[size_t(a)];
+        for (int s : {game::METAL, game::TRIM, game::LEATHER}) {
+            const MeshData& md = m.lods[0].slots[size_t(s)];
+            for (size_t vi = 0; vi < md.vertices.size(); ++vi) {
+                const MeshVertex& v = md.vertices[vi];
+                CHECK(v.py >= -0.15f && v.py <= 2.05f);
+                CHECK(std::abs(v.px) <= 0.85f && std::abs(v.pz) <= 0.65f);
+                CHECK(!(v.py > 1.85f && std::abs(v.px) > 0.28f));
+            }
+        }
+    }
+    for (game::Archetype a : {game::Archetype::Hero, game::Archetype::Vanguard}) {
+        const game::CharacterModel& m = allCharacters()[size_t(a)];
+        int footBound = 0;
+        for (int s : {game::METAL, game::TRIM}) {
+            const MeshData& md = m.lods[0].slots[size_t(s)];
+            for (size_t i = 0; i < md.vertices.size(); ++i) {
+                const MeshVertex& v = md.vertices[i];
+                if (v.py >= 0.08f || v.pz <= 0.09f) continue;
+                const uint8_t b = md.skin[i].bone[0];
+                CHECK(b == r.foot[0] || b == r.foot[1]);
+                ++footBound;
+            }
+        }
+        CHECK(footBound > 10);
     }
 }

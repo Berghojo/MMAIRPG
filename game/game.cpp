@@ -1737,20 +1737,24 @@ void Game::render(float dt) {
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;
-    for (const Actor& a : sim_->actors()) {
-        if (a.external) continue;
-        if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
-        if (isRaidBossActor(a)) addRaidBoss(a);
-        else addCharacter(a, lookOf(a));
+    if (!(opts_.studio && showcase_ >= 0)) {
+        for (const Actor& a : sim_->actors()) {
+            if (a.external) continue;
+            if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
+            if (isRaidBossActor(a)) addRaidBoss(a);
+            else addCharacter(a, lookOf(a));
+        }
     }
     addShowcase();
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
         crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_, boxMesh_);
-    addDungeon(cam);
-    addMapElevators(cam);
-    addWalker();
-    addLightsDemo(cam);
-    if (!sim_->run().active) addTelegraphMarkers();  // in the works addDungeon draws them with the works' palette
+    if (!opts_.studio) {
+        addDungeon(cam);
+        addMapElevators(cam);
+        addWalker();
+        addLightsDemo(cam);
+        if (!sim_->run().active) addTelegraphMarkers();
+    }
     // particles
     for (Spark& s : sparks_) {
         s.age += dt;

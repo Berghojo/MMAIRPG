@@ -580,7 +580,7 @@ struct Outfit {
     static constexpr float UNDERBUST = -0.035f;
     /** Fitted, strapless bodice: sweetheart neckline, pointed front, busk and crossed front lacing; `cropped` ends it
      * under the bust (a bustier over a bare midriff). */
-    int corset(int slot, int lacingSlot, int buskSlot, bool cropped = false, float topEdge = NECKLINE, float apex = 0.035f) {
+    int corset(int slot, int lacingSlot, int buskSlot, bool cropped = false, float topEdge = NECKLINE, float apex = 0.035f, bool splitCups = true) {
         const int l = S.layer(slot, 0.007f);
         S.wrapCentre(l, bit(R_TORSO) | bit(R_HIPS), 0.0065f + off);
         LoftStyle st;  // boned: pulls the waist in, but bridges the cleavage
@@ -590,7 +590,10 @@ struct Outfit {
         S.add(l, S.cut(r.pelvis, {0, -0.015f, 0}, {0, -1, -0.45f}, 0.004f));   // pointed at the front
         S.add(l, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();  // sweetheart dip
         const Shape underBust = S.cut(r.chest, {0, UNDERBUST, 0}, {0, -1, 0}, 0.004f);
-        if (cropped) S.add(l, underBust), S.add(l, cleavage(apex));
+        if (cropped) {
+            S.add(l, underBust);
+            if (splitCups) S.add(l, cleavage(apex));
+        }
         // piping along the top edge
         const int p = S.layer(buskSlot, 0.0045f);
         {
@@ -601,7 +604,10 @@ struct Outfit {
         S.add(p, S.cut(r.chest, {0, topEdge, 0}, {0, 1, -0.3f}, 0.002f));
         S.add(p, S.cut(r.chest, {0, topEdge - 0.012f, 0}, {0, -1, 0.3f}, 0.002f));
         S.add(p, S.ell(r.chest, {0, 0.1f, 0.12f}, {0.016f, 0.032f, 0.06f}, 0.01f)).sub();
-        if (cropped) bottomPiping(l, p), S.add(p, cleavage(apex));
+        if (cropped) {
+            bottomPiping(l, p);
+            if (splitCups) S.add(p, cleavage(apex));
+        }
         // lacing: eyelets either side of the centre front, criss-crossed cord
         const int lace = S.layer(lacingSlot, 0.0022f);
         const float y0 = cropped ? Y(r.chest) + UNDERBUST + 0.012f : S.B[I(r.pelvis)].transformPoint({0, 0, 0}).y - 0.01f;
@@ -1011,9 +1017,14 @@ struct Outfit {
         const float y = Y(r.chest) + 0.02f;
         const Vec3 n = lf.dir(0), c = lf.point(y, 0, out);
         const int ring = S.layer(trimSlot, 0.003f);
-        S.add(ring, wCyl(r.chest, c - n * 0.004f, c + n * 0.012f, 0.022f, 0.002f));
+        S.add(ring, wCyl(r.chest, c - n * 0.004f, c + n * 0.014f, 0.028f, 0.002f));
+        for (float sx : {1.0f, -1.0f}) {
+            const Vec3 p0 = lf.point(y + 0.01f, sx * 0.15f, out + 0.004f);
+            const Vec3 p1 = lf.point(y + 0.09f, sx * 0.52f, out + 0.004f);
+            S.add(ring, wRod(r.chest, p0, p1, 0.007f));
+        }
         const int core = S.layer(GLOW, 0.0025f);
-        S.add(core, wCyl(r.chest, c + n * 0.009f, c + n * 0.014f, 0.016f, 0.001f));
+        S.add(core, wCyl(r.chest, c + n * 0.011f, c + n * 0.016f, 0.018f, 0.001f));
     }
     /** Steel collar over the top of the breastplate: two overlapping lames around the base of the neck. */
     void gorget(int slot, int trimSlot, float over) {
@@ -2126,24 +2137,41 @@ void dressOutfit(Sculptor& S) {
             break;
         }
         case Torso::Plated: {
-            if (!midriff) o.tunic(CLOTH, 0.016f, -0.22f, 0.03f, true);
-            sleeve = sleevesUnless(CLOTH, 0.014f, -0.2f);
-            outer = o.breastplate(tm, TRIM, 0.016f, midriff);
-            o.faulds(tm, TRIM, 0.016f, !o.heavy);
-            if (midriff) {
-                if (shortCoat) {
-                    const int tail = o.tunic(CLOTH2, 0.016f, -0.74f, 0.20f, false, 0, 0.12f, COAT_SHELL);
-                    o.cutFrontHigh(tail);
-                    if (top.variant & TV_BACK_VENT) o.backVent(tail, -0.74f, 0.0f, BACK_VENT_WIDTH);
-                    o.openCoat(tail, -0.74f, 0.0f, 0.30f, false);
-                    S.add(tail, S.cut(r.pelvis, {0, 0.02f, 0}, {0, 1, 0}, 0.004f));
-                }
+            if (!midriff) {
+                o.tunic(CLOTH, 0.016f, -0.22f, 0.03f, true);
+                sleeve = sleevesUnless(CLOTH, 0.014f, -0.2f);
+                outer = o.breastplate(tm, TRIM, 0.016f, false);
+                o.faulds(tm, TRIM, 0.016f, !o.heavy);
                 if (top.variant & TV_TABARD) o.tabard(CLOTH2, 0.0f);
+                if (o.heavy) heavyGorget(S, tm, TRIM);
+                else o.gorget(tm, TRIM, 0.016f);
                 break;
             }
+            sleeve = sleevesUnless(CLOTH, 0.014f, -0.2f);
+            const float apex = o.bustApex();
+            const int cup = o.corset(tm, CLOTH2, TRIM, true, apex + Outfit::CUP_ABOVE_APEX + 0.012f, apex, false);
+            const float cy = 0.005f;
+            const float cz = S.frontZ(cup, S.P(r.chest, {0, cy, 0})) - o.Z(r.chest);
+            const int coreRing = S.layer(TRIM, 0.003f);
+            S.add(coreRing, S.cyl(r.chest, {0, cy, cz - 0.004f}, {0, cy, cz + 0.012f}, 0.024f, 0.002f)).rigid(r.chest);
+            for (float sx : {1.0f, -1.0f}) {
+                const float z0 = S.frontZ(cup, S.P(r.chest, {sx * 0.02f, cy + 0.01f, 0})) - o.Z(r.chest);
+                const float z1 = S.frontZ(cup, S.P(r.chest, {sx * 0.09f, cy + 0.075f, 0})) - o.Z(r.chest);
+                S.add(coreRing, S.cone(r.chest, {sx * 0.02f, cy + 0.01f, z0 + 0.003f}, r.chest, {sx * 0.09f, cy + 0.075f, z1 + 0.003f}, 0.006f, 0.006f, 0.002f)).rigid(r.chest);
+            }
+            const int coreGlow = S.layer(GLOW, 0.0025f);
+            S.add(coreGlow, S.cyl(r.chest, {0, cy, cz + 0.009f}, {0, cy, cz + 0.014f}, 0.015f, 0.001f)).rigid(r.chest);
+            o.belt(LEATHER, 0.02f, 0.022f, 0.018f, TRIM);
+            outer = 0.020f;
+            o.faulds(tm, TRIM, 0.014f, !o.heavy);
+            if (shortCoat) {
+                const int tail = o.tunic(CLOTH2, 0.016f, -0.74f, 0.20f, false, 0, 0.12f, COAT_SHELL);
+                o.cutFrontHigh(tail);
+                if (top.variant & TV_BACK_VENT) o.backVent(tail, -0.74f, 0.0f, BACK_VENT_WIDTH);
+                o.openCoat(tail, -0.74f, 0.0f, 0.30f, false);
+                S.add(tail, S.cut(r.pelvis, {0, 0.02f, 0}, {0, 1, 0}, 0.004f));
+            }
             if (top.variant & TV_TABARD) o.tabard(CLOTH2, 0.0f);
-            if (o.heavy) heavyGorget(S, tm, TRIM);
-            else o.gorget(tm, TRIM, 0.016f);
             break;
         }
         case Torso::Robe: {
@@ -2167,23 +2195,35 @@ void dressOutfit(Sculptor& S) {
         }
         case Torso::FieldCoat: {
             const bool bodice = S.ph.fem > 0.5f || midriff;
+            const bool waistTailOnly = midriff && shortCoat;
             if (bodice) {
-                if (midriff && (top.variant & TV_PLUNGE)) {
+                const int bodiceMat = waistTailOnly ? tm : LEATHER;
+                if (waistTailOnly || (midriff && (top.variant & TV_PLUNGE))) {
                     const float apex = o.bustApex();
-                    o.corset(LEATHER, CLOTH2, TRIM, true, apex + Outfit::CUP_ABOVE_APEX, apex);
+                    o.corset(bodiceMat, CLOTH2, TRIM, true, apex + Outfit::CUP_ABOVE_APEX + 0.014f, apex, !waistTailOnly);
                 } else {
-                    o.corset(LEATHER, CLOTH2, TRIM, midriff);
+                    o.corset(bodiceMat, CLOTH2, TRIM, midriff);
                 }
             }
             const float hem = -0.8f;
             const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.2f, false, 0, 0.1f, COAT_SHELL);
-            if (shortCoat) o.cutFrontHigh(c);
-            o.openCoat(c, hem, 0.06f, 0.26f, bodice, midriff);
-            const int cl = o.collar(tm, 0.0f, 0.02f);  // stand-up collar: neck-local 0 is a few cm under the jaw
-            if (bodice) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();  // open at the front
+            if (waistTailOnly) S.add(c, S.cut(r.pelvis, {0, TAILS_TOP, 0}, {0, 1, 0}, 0.004f));
+            else if (shortCoat) o.cutFrontHigh(c);
+            o.openCoat(c, hem, 0.06f, 0.26f, bodice && !waistTailOnly, midriff);
+            if (!waistTailOnly) {
+                const int cl = o.collar(bodice ? tm : CLOTH2, 0.0f, 0.02f);
+                if (bodice) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();
+            } else {
+                const int choker = S.layer(CLOTH2, 0.004f);
+                S.add(choker, S.cone(r.neck, {0, -0.01f, -0.004f}, r.neck, {0, 0.025f, 0.0f}, 0.062f + o.off, 0.058f + o.off, 0.004f)).shell(0.003f).rigid(r.neck);
+                const int chokerTrim = S.layer(TRIM, 0.003f);
+                S.add(chokerTrim, S.ell(r.neck, {0, 0.008f, 0.058f}, {0.014f, 0.014f, 0.006f})).rigid(r.neck);
+            }
             sleeve = sleevesUnless(tm, 0.017f, sleeveEnd = -0.23f, sleeveBell = 0.01f);
-            if (!bodice)
+            if (!bodice) {
+                o.tabard(CLOTH2, 0.04f);
                 for (float x : {0.05f, -0.05f}) o.buttons(TRIM, c, 4, 0.1f, -0.16f, x);
+            }
             if (top.variant & TV_SASH) o.sash(CLOTH2, c);
             else o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
             outer = 0.029f;
@@ -2286,8 +2326,8 @@ void dressOutfit(Sculptor& S) {
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
-    if (torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS)) drapedCoattails(S, torso == Torso::FieldCoat ? tm : CLOTH2, TRIM);
-    if (torso == Torso::FieldCoat || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
+    if ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (top.variant & TV_CROSS_HARNESS)) drapedCoattails(S, torso == Torso::FieldCoat ? tm : CLOTH2, TRIM);
+    if ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
     if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
         beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
@@ -2311,8 +2351,8 @@ void dressOutfit(Sculptor& S) {
         else o.vambraces(METAL, TRIM, -0.06f, -0.21f, armOut);
         if (o.heavy) heavyArms(S, METAL, TRIM, armOut);
     }
-    if (top.variant & TV_SCARF) o.scarf(CLOTH2, !midriff);
-    if (top.variant & TV_CUFFS) brassCuffs(S, TRIM, sleeve + lift, sleeveEnd, sleeveBell + lift);
+    if (top.variant & TV_SCARF) o.scarf(CLOTH2, !midriff && !(top.variant & TV_CUIRASS));
+    if ((top.variant & TV_CUFFS) && !sleeveless) brassCuffs(S, TRIM, sleeve + lift, sleeveEnd, sleeveBell + lift);
     // one shoulder plate on the right (the weapon side): brass on the Feldscherin's coat, leather on the duster
     if ((top.variant & TV_SHOULDER) && !shoulders.id)
         lightPauldron(S, 1, torso == Torso::FieldCoat ? TRIM : LEATHER, TRIM, (1.05f + outer + lift) * S.ph.shoulders, 2);
@@ -2321,7 +2361,6 @@ void dressOutfit(Sculptor& S) {
     outer += lift;
     o.off = S.clothOffset;
 
-    // ---- Schultern: over the top
     switch (shoulders.id ? Shoulders(shoulders.piece) : Shoulders::None) {
         case Shoulders::Pauldron: o.pauldrons(shoulders.material, 3, 1.05f + outer, TRIM, 1); break;
         case Shoulders::Pauldrons: {
@@ -2335,10 +2374,12 @@ void dressOutfit(Sculptor& S) {
             }
             const PauldronStyle style = pauldronStyle(shoulders.variant);
             const bool rounded = style == PauldronStyle::Rounded;
-            const float size = ((rounded ? ROUNDED_PAULDRON : 1.08f) + outer) * S.ph.shoulders;
+            const float baseOff = torso == Torso::FieldCoat && (top.variant & TV_SLEEVELESS) ? 0.0f : outer;
+            const float size = ((rounded ? ROUNDED_PAULDRON : 1.08f) + baseOff) * S.ph.shoulders;
             const int lames = rounded ? ROUNDED_PAULDRON_LAMES : (style == PauldronStyle::Crested || style == PauldronStyle::Winged) ? CRESTED_PAULDRON_LAMES : 3;
-            lightPauldron(S, 0, shoulders.material, TRIM, size, asym ? 4 : lames, style);
-            if (!asym) lightPauldron(S, 1, shoulders.material, TRIM, size, lames, style);
+            const int pMat = (rounded && torso == Torso::FieldCoat) ? tm : shoulders.material;
+            lightPauldron(S, 0, pMat, TRIM, size, asym ? 4 : lames, style);
+            if (!asym) lightPauldron(S, 1, pMat, TRIM, size, lames, style);
             break;
         }
         case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
@@ -2365,7 +2406,7 @@ void dressOutfit(Sculptor& S) {
         case Headwear::FlatCap: o.flatCap(km); break;
         case Headwear::Hood:
             o.hood(km);
-            if (head.variant & HV_FACE_MASK) o.faceMask(CLOTH2);
+            if (head.variant & HV_FACE_MASK) o.faceMask(LEATHER);
             break;
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
@@ -2373,7 +2414,7 @@ void dressOutfit(Sculptor& S) {
         case Headwear::WideHat: o.wideHat(km); break;
         case Headwear::GunnerHat:
             o.gunnerHat(km);
-            if (head.variant & HV_FACE_MASK) o.faceMask(CLOTH2);
+            if (head.variant & HV_FACE_MASK) o.faceMask(LEATHER);
             break;
         case Headwear::Circlet: valkyrieCirclet(S, km, TRIM); break;
         case Headwear::PlagueMask: plagueMask(S, km, TRIM, LEATHER); break;

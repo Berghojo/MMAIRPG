@@ -61,16 +61,17 @@ std::vector<Vec3> loftRing(const Loft& lf, float t, float out, int n, float a0 =
     return ring;
 }
 
-/** First point inside any layer marching from `from` along `dir` (2 mm steps, at most `len`); `from` if none. */
-Vec3 surfaceHit(Sculptor& S, Vec3 from, Vec3 dir, float len = 0.6f) {
-    S.outerZ(from, 1);  // finishes the layers
+bool surfaceHit(Sculptor& S, Vec3 from, Vec3 dir, Vec3& hit, float len = 0.6f) {
+    S.outerZ(from, 1);
     for (float d = 0; d < len; d += 0.002f) {
         const Vec3 q = from + dir * d;
         for (const Layer& L : S.layers)
-            if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0)
-                return q - dir * 0.002f;
+            if (q.x >= L.lo.x && q.x <= L.hi.x && q.y >= L.lo.y && q.y <= L.hi.y && q.z >= L.lo.z && q.z <= L.hi.z && L.eval(q, 0) < 0) {
+                hit = q - dir * 0.002f;
+                return true;
+            }
     }
-    return from;
+    return false;
 }
 
 /** Flat brass buckle (frame, tongue bar) lying on a surface at `p` (normal n), the strap running along `along`. */
@@ -100,7 +101,7 @@ hs::Soup spike(Vec3 base, Vec3 dir, float radius, float length) {
 constexpr int PAULDRON_SEGMENTS = 16;
 
 namespace {
-constexpr float CRESTED_LAME_POINT = 0.22f;
+constexpr float CRESTED_LAME_POINT = 0.30f;
 constexpr float CREST_THETA = 0.42f, CREST_SPAN = 1.25f, CREST_HEIGHT = 0.05f, CREST_THICKNESS = 0.006f;
 constexpr int CREST_SEGMENTS = 10;
 
@@ -128,32 +129,34 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
+    const bool rounded = style == PauldronStyle::Rounded;
+    const float sScale = rounded ? size * 0.90f : size;
     const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : style == PauldronStyle::Winged ? CRESTED_LAME_POINT * 1.15f : 0.0f;
     hs::Soup plate, trim;
     for (int i = 0; i < lames; ++i) {
-        Dome d{{sx * 0.018f, (0.028f - 0.044f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
-               Vec3{0.098f + 0.008f * float(i), i == 0 ? 0.088f : 0.070f, 0.098f + 0.008f * float(i)} * size};
-        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? 1.60f : 1.80f;
-        const float span = i == 0 ? 1.85f : 1.7f;
+        Dome d{{sx * 0.012f, (0.024f - 0.040f * float(i)) * sScale, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
+               Vec3{0.084f + 0.006f * float(i), i == 0 ? 0.080f : 0.062f, 0.090f + 0.006f * float(i)} * sScale};
+        const float th0 = i == 0 ? 0.0f : 0.95f, th1 = i == 0 ? (rounded ? 1.38f : 1.56f) : 1.74f;
+        const float span = i == 0 ? 1.80f : 1.65f;
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
             const float chevron = point * (1.0f - std::abs(2.0f * u - 1.0f));
             d.at(th0 + (th1 + chevron - th0) * v, (u - 0.5f) * 2 * span, p, n);
         };
-        plate.append(hs::plate(f, PAULDRON_SEGMENTS, i == 0 ? 5 : 3, 0.006f));
+        plate.append(hs::plate(f, PAULDRON_SEGMENTS, i == 0 ? 5 : 3, 0.0055f));
         std::vector<Vec3> rim;
         for (int k = 0; k <= 14; ++k) {
             Vec3 p, n;
             f(float(k) / 14.0f, 1.0f, p, n);
             rim.push_back(p + n * 0.004f);
         }
-        trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH, EDGE_BAR_HEIGHT, 0.0015f), rim, false, {0, 1, 0}));
+        trim.append(hs::sweep(hs::roundRect(EDGE_BAR_WIDTH * (rounded ? 0.72f : 0.95f), EDGE_BAR_HEIGHT * (rounded ? 0.75f : 0.95f), 0.0015f), rim, false, {0, 1, 0}));
         for (int k = 1; k < 7; k += (i == 0 ? 1 : 2)) {
             Vec3 p, n;
             f(float(k) / 7.0f, 0.78f, p, n);
-            trim.append(hs::rivet(p + n * 0.006f, n, BIG_RIVET));
+            trim.append(hs::rivet(p + n * 0.006f, n, BIG_RIVET * (rounded ? 0.75f : 1.0f)));
         }
     }
-    Dome d{{sx * 0.018f, 0.028f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.098f, 0.088f, 0.098f} * size};
+    Dome d{{sx * 0.012f, 0.024f * sScale, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.084f, 0.080f, 0.090f} * sScale};
     std::vector<Vec3> ridge;
     for (int k = 0; k <= 6; ++k) {
         Vec3 p, n;
@@ -161,18 +164,27 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
         ridge.push_back(p + n * 0.007f);
     }
     trim.append(hs::sweep(hs::roundRect(0.009f, 0.008f, 0.0f), ridge, false, {0, 1, 0}));
+    if (style == PauldronStyle::Crested || style == PauldronStyle::Winged) {
+        std::vector<Vec3> keel;
+        for (int k = 0; k <= 8; ++k) {
+            Vec3 p, n;
+            d.at(0.22f + 1.45f * float(k) / 8.0f, 0.0f, p, n);
+            keel.push_back(p + n * 0.0085f);
+        }
+        trim.append(hs::sweep(hs::roundRect(0.0085f, 0.010f, 0.0012f), keel, false, {0, 0, 1}));
+    }
     if (style == PauldronStyle::Spiked) {
         Vec3 p, n;
         d.at(0.45f, -0.3f, p, n);
-        plate.append(spike(p + n * 0.004f, normalize(n + Vec3{0, 0.7f, -0.45f}), SPIKE_RADIUS * size, SPIKE_LENGTH * size));
+        plate.append(spike(p + n * 0.004f, normalize(n + Vec3{0, 0.7f, -0.45f}), SPIKE_RADIUS * sScale, SPIKE_LENGTH * sScale));
     }
-    if (style == PauldronStyle::Crested) crest(d, size, plate, trim);
+    if (style == PauldronStyle::Crested) crest(d, sScale, plate, trim);
     if (style == PauldronStyle::Winged) {
-        const std::vector<Vec2> wing{{-0.04f, 0.0f}, {0.055f, 0.01f}, {0.092f, 0.125f}, {0.015f, 0.09f}, {-0.028f, 0.135f}, {-0.055f, 0.055f}};
-        const Mat4 wm = Mat4::translate({sx * 0.05f, 0.115f * size, -0.02f}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, sx * 0.42f)) *
-                        Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * 0.25f)) * Mat4::scale({size, size, 1.0f});
+        const std::vector<Vec2> wing{{-0.04f, 0.0f}, {0.055f, 0.01f}, {0.092f, 0.132f}, {0.015f, 0.095f}, {-0.028f, 0.142f}, {-0.055f, 0.055f}};
+        const Mat4 wm = Mat4::translate({sx * 0.04f, 0.105f * sScale, -0.022f}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, sx * 0.45f)) *
+                        Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * 0.25f)) * Mat4::scale({sScale, sScale, 1.0f});
         plate.append(hs::extrude(wing, 0.0045f, 0.0015f), wm);
-        const std::vector<Vec2> wtrim{{-0.042f, 0.0f}, {0.058f, 0.01f}, {0.096f, 0.13f}, {0.072f, 0.115f}, {0.04f, 0.02f}, {-0.042f, 0.015f}};
+        const std::vector<Vec2> wtrim{{-0.042f, 0.0f}, {0.058f, 0.01f}, {0.096f, 0.138f}, {0.072f, 0.12f}, {0.04f, 0.02f}, {-0.042f, 0.015f}};
         trim.append(hs::extrude(wtrim, 0.006f, 0.0015f), wm);
     }
     hs::Soup bp, bt;
@@ -355,41 +367,41 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lif
     const Vec3 c0 = S.P(ch, {0, 0, 0});
     const float top = c0.y + 0.2f, hip = S.P(r.pelvis, {0, 0, 0}).y + 0.04f;
     hs::Soup strap, trim;
-    // a strap from the top of one shoulder down across the chest to the other hip, and down the back the same way
+    const float off = 0.008f + lift;
     for (int k = 0; k < (cross ? 2 : 1); ++k) {
         const float sx = k == 0 ? 1.0f : -1.0f;
-        std::vector<Vec3> front, back;
-        for (int i = 0; i <= 10; ++i) {
-            const float u = float(i) / 10.0f;
-            const float x = c0.x + sx * (0.12f - 0.245f * u), y = top - 0.06f - (top - 0.06f - hip) * u;
-            front.push_back(surfaceHit(S, {x, y, c0.z + 0.5f}, {0, 0, -1}) + Vec3{0, 0, 0.003f + lift});
-            back.push_back(surfaceHit(S, {x, y, c0.z - 0.5f}, {0, 0, 1}) - Vec3{0, 0, 0.003f + lift});
+        std::vector<Vec3> front, back, over;
+        constexpr int STEPS = 18;
+        for (int i = 0; i <= STEPS; ++i) {
+            const float u = float(i) / float(STEPS);
+            const float x = c0.x + sx * (0.115f - 0.235f * u), y = top - 0.06f - (top - 0.06f - hip) * u;
+            Vec3 hf, hb;
+            if (surfaceHit(S, {x, y, c0.z + 0.5f}, {0, 0, -1}, hf)) front.push_back(hf + Vec3{0, 0, off});
+            if (surfaceHit(S, {x, y, c0.z - 0.5f}, {0, 0, 1}, hb)) back.push_back(hb - Vec3{0, 0, off});
         }
-        // over the shoulder: a fan of rays from the back over the top to the front, so the strap follows the curve
-        std::vector<Vec3> path(back.rbegin(), back.rend());
-        const Vec3 q{c0.x + sx * 0.12f, top - 0.06f, c0.z};  // mid-shoulder, clear of the collar
-        for (int i = 1; i < 12; ++i) {  // the ends (ph = pi, 0) are the first points of the back and front columns
-            const float ph = PI * (1.0f - float(i) / 12.0f);  // pi = back, pi/2 = top, 0 = front
+        const Vec3 q{c0.x + sx * 0.115f, top - 0.06f, c0.z};
+        for (int i = 1; i < 12; ++i) {
+            const float ph = PI * (1.0f - float(i) / 12.0f);
             const Vec3 o{0, std::sin(ph), std::cos(ph)};
-            path.push_back(surfaceHit(S, q + o * 0.4f, o * -1.0f) + o * (0.003f + lift));
+            Vec3 h;
+            if (surfaceHit(S, q + o * 0.4f, o * -1.0f, h)) over.push_back(h + o * off);
         }
+        std::vector<Vec3> path(back.rbegin(), back.rend());
+        path.insert(path.end(), over.begin(), over.end());
         path.insert(path.end(), front.begin(), front.end());
-        // sweep frame: N = up x T, profile x along N. With up = +X, N is the surface normal everywhere along the path
-        // (front, over the shoulder, back: T never runs along X), so thickness goes along x and the width along y
-        strap.append(hs::sweep(hs::roundRect(0.005f, 0.032f, 0.001f), path, false, {1, 0, 0}));
-        // a buckle on the chest and one on the belly, rivets where it crosses the shoulder
-        for (int i : {3, 7}) {
-            const float u = float(i) / 10.0f;
-            const float x = c0.x + sx * (0.12f - 0.245f * u), y = top - 0.06f - (top - 0.06f - hip) * u;
-            const Vec3 from{x, y, c0.z + 0.5f};
-            if (length(front[size_t(i)] - (from + Vec3{0, 0, 0.003f + lift})) < 1e-4f) continue;
+        if (path.size() >= 2) strap.append(hs::sweep(hs::roundRect(0.005f, 0.032f, 0.001f), path, false, {1, 0, 0}));
+        for (int i : {5, 13}) {
+            if (size_t(i + 1) >= front.size() || i == 0) continue;
             const Vec3 along = normalize(front[size_t(i + 1)] - front[size_t(i - 1)]);
-            trim.append(buckle(front[size_t(i)], {0, 0, 1}, along, 0.04f, 0.036f));
+            trim.append(buckle(front[size_t(i)], {0, 0, 1}, along, 0.038f, 0.034f));
         }
     }
-    if (cross) {  // a brass ring where the straps cross
-        const Vec3 p = surfaceHit(S, {c0.x, c0.y + 0.05f, c0.z + 0.5f}, {0, 0, -1}) + Vec3{0, 0, 0.006f};
-        trim.append(hs::extrude(hs::circle(0.024f, 16), {hs::circle(0.014f, 16)}, {0.004f}, 0.0015f), frameZ(p, {0, 0, 1}, {0, 1, 0}));
+    if (cross) {
+        Vec3 p;
+        if (surfaceHit(S, {c0.x, c0.y + 0.05f, c0.z + 0.5f}, {0, 0, -1}, p)) {
+            p = p + Vec3{0, 0, off + 0.004f};
+            trim.append(hs::extrude(hs::circle(0.024f, 16), {hs::circle(0.014f, 16)}, {0.004f}, 0.0015f), frameZ(p, {0, 0, 1}, {0, 1, 0}));
+        }
     }
     emit(S, ch, strapSlot, std::move(strap));
     emit(S, ch, trimSlot, std::move(trim));

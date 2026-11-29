@@ -22,11 +22,13 @@ void ringStrap(const std::vector<Hit>& ring, float width, float out, Vec3 axis, 
     std::vector<Vec3> path;
     for (size_t i = 0; i < ring.size(); ++i) path.push_back(ring[i].p + ring[i].n * (out + (push.empty() ? 0.0f : push[i])));
     strap.append(hs::sweep(hs::roundRect(0.0035f, width, 0.001f), path, true, axis));
-    size_t b = 0;  // buckle on the outside of the leg
+    size_t b = 0;
     for (size_t i = 0; i < ring.size(); ++i)
         if (dot(ring[i].n, outward) > dot(ring[b].n, outward)) b = i;
-    const Vec3 along = normalize(path[(b + 1) % path.size()] - path[(b + path.size() - 1) % path.size()]);
-    trim.append(buckle(path[b], ring[b].n, along, width + 0.008f, width + 0.004f));
+    if (length(ring[b].n) > 0.5f) {
+        const Vec3 along = normalize(path[(b + 1) % path.size()] - path[(b + path.size() - 1) % path.size()]);
+        trim.append(buckle(path[b], ring[b].n, along, width + 0.008f, width + 0.004f));
+    }
 }
 
 /** Flat slab (foot-local) between heights y0 > y1 under a star-shaped outline in (x, z) around `mid`: caps fanned
@@ -59,9 +61,8 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
         if (!covered[s]) continue;
         const int sh = r.shin[size_t(s)], ft = r.foot[size_t(s)];
         const Vec3 outward{S.P(sh, {0, 0, 0}).x >= 0 ? 1.0f : -1.0f, 0, 0};
-        hs::Soup sole, leather, strap, trim, plate;
+        hs::Soup sole, leather, strap, trim, plate, footTrim, footPlate;
 
-        // ---- sole and welt: the boot's outline at the sole, offset outwards, as two slabs under the foot
         {
             const Mat4 inv = S.B[size_t(ft)].inverse();
             const Vec3 c = W(S, ft, {0, -0.064f, 0.045f});
@@ -69,10 +70,10 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             constexpr int N = 36;
             for (int k = 0; k < N; ++k) {
                 const float a = 2 * PI * float(k) / float(N);
-                const Vec3 dl{std::sin(a), 0, std::cos(a)};  // foot-local, 0 = toe
+                const Vec3 dl{std::sin(a), 0, std::cos(a)};
                 const Vec3 dw = Wd(S, ft, dl);
-                const float rr = std::hypot(0.17f * dl.z, 0.1f * dl.x);  // start outside the boot, short of the other foot
-                float best = -1;  // widest of three heights: the sole must hide the sculpted one's rounded edge
+                const float rr = std::hypot(0.17f * dl.z, 0.1f * dl.x);
+                float best = -1;
                 for (float dy : {0.006f, 0.0f, -0.008f, -0.016f}) {
                     Hit h;
                     const Vec3 from = c + dw * rr + Wd(S, ft, {0, 1, 0}) * dy;
@@ -81,10 +82,10 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
                     best = std::max(best, dl.x * l.x + dl.z * (l.z - 0.045f));
                 }
                 if (best < 0) {
-                    outline.push_back({1e9f, 0});  // filled from the neighbours below
+                    outline.push_back({1e9f, 0});
                     continue;
                 }
-                const float m = 0.004f + 0.004f * std::abs(dl.x);  // the flanks a bit more: the ball of the body foot
+                const float m = 0.004f + 0.004f * std::abs(dl.x);
                 outline.push_back({dl.x * (best + m), 0.045f + dl.z * (best + m)});
             }
             const std::vector<Vec2> raw = outline;
@@ -94,14 +95,14 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
                 int a = k - 1, b = k + 1;
                 while (!valid(a) && a > k - N) --a;
                 while (!valid(b) && b < k + N) ++b;
-                if (!valid(a)) continue;  // no hit at all: left as is, caught below
+                if (!valid(a)) continue;
                 const float t = float(k - a) / float(b - a);
                 outline[size_t(k)] = raw[size_t((a % N + N) % N)] * (1 - t) + raw[size_t(b % N)] * t;
             }
-            if (outline[0].x > 1e8f) continue;  // no boot under this foot
+            if (outline[0].x > 1e8f) continue;
             hs::Soup local = slab(outline, {0, 0.045f}, -0.064f, -0.086f);
             std::vector<Vec2> welt = outline;
-            for (Vec2& q : welt) {  // outwards from the middle of the sole
+            for (Vec2& q : welt) {
                 const Vec2 e = q - Vec2{0, 0.045f};
                 q = q + e * (0.0025f / std::max(1e-4f, std::sqrt(e.x * e.x + e.y * e.y)));
             }
@@ -109,7 +110,6 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             sole.append(local, S.B[size_t(ft)]);
         }
 
-        // ---- toe cap: a riveted plate over the toe box
         if (d.toeCap) {
             const Vec3 c = W(S, ft, {0, -0.046f, 0.095f}), fw = Wd(S, ft, {0, 0, 1}), up = Wd(S, ft, {0, 1, 0}), side = Wd(S, ft, {1, 0, 0});
             auto dir = [&](float u, float v) {
@@ -120,15 +120,14 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             g.smooth(6);
             g.clearOf(pr, 0.0015f);
             auto f = [&](float u, float v, Vec3& p, Vec3& n) { g.at(u, v, 0.0015f, p, n); };
-            plate.append(hs::plate(f, 16, 8, 0.0035f, 0.0028f, 4));  // rolled rim along the back edge
+            footPlate.append(hs::plate(f, 16, 8, 0.0035f, 0.0028f, 4));
             for (int k = 1; k < 6; ++k) {
                 Vec3 p, n;
                 f(float(k) / 6.0f, 0.82f, p, n);
-                trim.append(hs::rivet(p + n * 0.0035f, n, 0.0032f));
+                footTrim.append(hs::rivet(p + n * 0.0035f, n, 0.0032f));
             }
         }
 
-        // ---- plated instep (sabatons): overlapping lames from the ankle down to the toe cap
         if (d.sabaton) {
             const Vec3 up = Wd(S, ft, {0, 1, 0});
             for (int i = 0; i < 3; ++i) {
@@ -145,11 +144,11 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
                 g.smooth(3);
                 g.clearOf(pr, 0.001f);
                 auto f = [&](float u, float v, Vec3& p, Vec3& n) { g.at(u, v, out + 0.003f * std::sin(PI * v), p, n); };
-                plate.append(hs::plate(f, 8, 2, 0.0035f, 0.0022f, 4));
+                footPlate.append(hs::plate(f, 8, 2, 0.0035f, 0.0022f, 4));
                 for (float u : {0.12f, 0.88f}) {
                     Vec3 p, n;
                     f(u, 0.5f, p, n);
-                    trim.append(hs::rivet(p + n * 0.0035f, n, 0.0035f));
+                    footTrim.append(hs::rivet(p + n * 0.0035f, n, 0.0035f));
                 }
             }
         }
@@ -217,6 +216,8 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             ringStrap(ring, 0.014f, 0.0028f, axis, outward, push, strap, trim);
         }
         emit(S, ft, slot, std::move(sole));
+        emit(S, ft, trimSlot, std::move(footTrim));
+        emit(S, ft, plateSlot, std::move(footPlate));
         emit(S, sh, slot, std::move(leather));
         emit(S, sh, strapSlot, std::move(strap));
         emit(S, sh, trimSlot, std::move(trim));

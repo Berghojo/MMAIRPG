@@ -105,6 +105,7 @@ void main() {
 
   vec4 a = styleTex(u_cAlbedo, vec3(uv, layer));
   g_styleEdgeMask = layer == 3 ? 1.0 : layer == 2 ? 0.8 : 0.25;
+  g_styleRimMask = (layer == 2 || layer == 3 || layer == 7) ? 0.85 : 0.35;
   vec4 nm = texture(u_cNormal, vec3(uv, layer));
   vec4 aux = texture(u_cAux, vec3(uv, layer));
   vec2 t = nm.xy * 2.0 - 1.0;
@@ -241,6 +242,8 @@ void main() {
   s.N = styleNormal(Np);
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
+  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);
+  direct += styleRim(s.N, v_world) * s.ao * 0.45;
   if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);
   if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
   o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);

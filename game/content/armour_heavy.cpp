@@ -54,22 +54,25 @@ void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> si
         hs::Soup plate, trim;
         const int LAMES = 4;
         for (int i = 0; i < LAMES; ++i) {
-            Dome d{{sx * 0.018f, (0.036f - 0.052f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
-                   Vec3{0.122f + 0.008f * float(i), i == 0 ? 0.106f : 0.084f, 0.122f + 0.008f * float(i)} * size};
-            const float th0 = i == 0 ? 0.0f : 1.18f, th1 = i == 0 ? 1.48f : 1.80f;
-            const float span = i == 0 ? 1.92f : 1.82f;
+            Dome d{{sx * 0.012f, (0.032f - 0.048f * float(i)) * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1},
+                   Vec3{0.106f + 0.007f * float(i), i == 0 ? 0.096f : 0.076f, 0.112f + 0.007f * float(i)} * size};
+            const float th0 = i == 0 ? 0.0f : 1.12f, th1 = i == 0 ? 1.44f : 1.76f;
+            const float span = i == 0 ? 1.88f : 1.78f;
             auto f = [&](float u, float v, Vec3& p, Vec3& n) {
-                const float gothic = 0.14f * (1.0f - std::abs(2.0f * u - 1.0f));
+                const float gothic = 0.26f * (1.0f - std::abs(2.0f * u - 1.0f));
                 d.at(th0 + (th1 + gothic - th0) * v, (u - 0.5f) * 2 * span, p, n);
             };
-            plate.append(hs::plate(f, 14, i == 0 ? 5 : 3, 0.0075f));
-            std::vector<Vec3> rim;
-            for (int k = 0; k <= 14; ++k) {
-                Vec3 p, n;
-                f(float(k) / 14.0f, 1.0f, p, n);
-                rim.push_back(p + n * 0.0045f);
+            plate.append(hs::plate(f, 14, i == 0 ? 5 : 3, 0.0072f));
+            for (float vEdge : {1.0f, 0.12f}) {
+                if (i == 0 && vEdge < 0.5f) continue;
+                std::vector<Vec3> rim;
+                for (int k = 0; k <= 14; ++k) {
+                    Vec3 p, n;
+                    f(float(k) / 14.0f, vEdge, p, n);
+                    rim.push_back(p + n * 0.0045f);
+                }
+                trim.append(hs::sweep(hs::roundRect(0.012f, 0.008f, 0.001f), rim, false, {0, 1, 0}));
             }
-            trim.append(hs::sweep(hs::roundRect(0.013f, 0.008f, 0.001f), rim, false, {0, 1, 0}));
             for (int k = 1; k < 8; ++k) {
                 Vec3 p, n;
                 f(float(k) / 8.0f, 0.80f, p, n);
@@ -77,7 +80,7 @@ void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> si
             }
         }
         {
-            Dome d{{sx * 0.018f, 0.036f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.122f, 0.106f, 0.122f} * size};
+            Dome d{{sx * 0.012f, 0.032f * size, 0.0f}, {sx, 0, 0}, {0, 1, 0}, {0, 0, 1}, Vec3{0.106f, 0.096f, 0.112f} * size};
             std::vector<Vec3> ridge;
             for (int k = 0; k <= 12; ++k) {
                 Vec3 p, n;
@@ -86,15 +89,22 @@ void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> si
                 ridge.push_back(p + n * 0.0095f);
             }
             trim.append(hs::sweep(hs::roundRect(0.012f, 0.010f, 0.001f), ridge, false, {0, 1, 0}));
+            std::vector<Vec3> keel;
+            for (int k = 0; k <= 10; ++k) {
+                Vec3 p, n;
+                d.at(0.25f + 1.43f * float(k) / 10.0f, 0.0f, p, n);
+                keel.push_back(p + n * 0.010f);
+            }
+            trim.append(hs::sweep(hs::roundRect(0.010f, 0.012f, 0.0015f), keel, false, {0, 0, 1}));
             Vec3 p, n;
             d.at(0.0f, 0.0f, p, n);
             trim.append(hs::rivet(p + n * 0.009f, n, 0.016f, 8));
             if (winged) {
-                const std::vector<Vec2> wing{{-0.055f, 0.0f}, {0.065f, 0.01f}, {0.11f, 0.145f}, {0.025f, 0.11f}, {-0.03f, 0.155f}, {-0.07f, 0.07f}};
-                const Mat4 wm = Mat4::translate({sx * 0.065f, 0.14f * size, -0.025f}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, sx * 0.45f)) *
-                                Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * 0.28f)) * Mat4::scale({size, size, 1.0f});
+                const std::vector<Vec2> wing{{-0.055f, 0.0f}, {0.065f, 0.01f}, {0.11f, 0.155f}, {0.025f, 0.115f}, {-0.03f, 0.165f}, {-0.07f, 0.07f}};
+                const Mat4 wm = Mat4::translate({sx * 0.045f, 0.125f * size, -0.028f}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, sx * 0.50f)) *
+                                Mat4::rotate(Quat::axisAngle({0, 0, 1}, -sx * 0.30f)) * Mat4::scale({size, size, 1.0f});
                 plate.append(hs::extrude(wing, 0.0065f, 0.002f), wm);
-                const std::vector<Vec2> wtrim{{-0.058f, 0.0f}, {0.068f, 0.01f}, {0.116f, 0.152f}, {0.088f, 0.135f}, {0.05f, 0.025f}, {-0.058f, 0.02f}};
+                const std::vector<Vec2> wtrim{{-0.058f, 0.0f}, {0.068f, 0.01f}, {0.116f, 0.162f}, {0.088f, 0.142f}, {0.05f, 0.025f}, {-0.058f, 0.02f}};
                 trim.append(hs::extrude(wtrim, 0.0085f, 0.002f), wm);
             }
         }
@@ -269,13 +279,19 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
     }
     for (float sx : {-1.0f, 1.0f}) {
         std::vector<Vec3> rib;
-        for (int k = 0; k <= 6; ++k) {
-            const float u = float(k) / 6.0f;
-            const float a = sx * 0.62f * u;
-            const float ty = yc + 0.01f + 0.14f * u;
-            rib.push_back(lf.point(ty, a, out + 0.006f));
+        for (int k = 0; k <= 8; ++k) {
+            const float u = float(k) / 8.0f;
+            const float a = sx * 0.68f * u;
+            const float ty = yc - 0.02f + 0.17f * u;
+            rib.push_back(lf.point(ty, a, out + 0.007f));
         }
-        trim.append(hs::sweep(hs::roundRect(0.007f, 0.011f, 0.0015f), rib, false, {0, 1, 0}));
+        trim.append(hs::sweep(hs::roundRect(0.009f, 0.013f, 0.002f), rib, false, {0, 1, 0}));
+    }
+    {
+        const Vec3 p = lf.point(yc - 0.01f, 0.0f, out + 0.006f), q = lf.point(yc - 0.01f, 0.0f, out + 0.016f);
+        const Mat4 at = hs::frameY(p, normalize(q - p));
+        trim.append(hs::extrude(hs::gearOutline(8, 0.032f, 0.042f), {hs::circle(0.014f, 8)}, {0.006f}, 0.0015f), at);
+        glow.append(hs::cylinder(0.014f, 0.003f, 0.008f, 12), at);
     }
     emit(S, chest, trimSlot, std::move(trim));
     emit(S, chest, GLOW, std::move(glow));
