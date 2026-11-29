@@ -1319,7 +1319,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float wx = s.pos.x + (lx * cy + lz * sy) * scale, wz = s.pos.z + (-lx * sy + lz * cy) * scale;
         // terrain relative to the root, soft-limited: on a cliff edge the foot stays near the body's level instead of
         // dragging the pelvis down to a ledge a metre below (that showed as a pop when the support foot changed)
-        const float groundY = 0.3f * std::tanh((ground.height(wx, wz) - s.pos.y) * inv / 0.3f);
+        const float groundY = 0.3f * std::tanh((ground.height(wx, wz, s.pos.y) - s.pos.y) * inv / 0.3f);
         // the ankle rises as the foot rolls over its toes (heel off at toe-off) or tips onto the heel
         footPitch[side] = lerpf(pitch * strideK, pitch, dashLegW) + skill.footPitch[side] * skillAdd;
         footPitch[side] = lerpf(footPitch[side], skill.footPitch[side], skillLegW);

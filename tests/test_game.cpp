@@ -5248,7 +5248,7 @@ TEST("Innenraeume: Moebel und Waende blockieren, der Raum selbst ist begehbar") 
     for (const game::BuildingInterior& in : p.interiors) {
         if (!in.walkable()) continue;
         for (const game::Furniture& f : in.furniture) {
-            if (f.half.x <= 0) continue;
+            if (f.half.x <= 0 || f.kind == game::FurnitureKind::Stairs) continue;
             CHECK(p.blocked(f.pos.x, f.pos.z, 0.0f));
             ++furnitureChecked;
         }
@@ -5281,6 +5281,7 @@ TEST("Innenraeume: Instanzen enthalten Moebel und Tueroeffnungen, sortiert nach 
         if (!game::buildingIsHollow(p, int(i))) continue;
         ++hollow;
         for (const game::Furniture& f : p.interiors[i].furniture) lamps += f.kind == game::FurnitureKind::Lamp;
+        for (const game::Furniture& f : p.interiors[i].upperFurniture) lamps += f.kind == game::FurnitureKind::Lamp;
         for (const game::InteriorDoor& d : p.interiors[i].doors) doors += d.exterior;
     }
     CHECK(hollow > 100);

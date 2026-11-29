@@ -197,8 +197,12 @@ DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t
 struct Ground {
     const mm::Heightfield* hf = nullptr;
     const DungeonLayout* dungeon = nullptr;
-    float height(float x, float z) const {
+    const void* cityCtx = nullptr;
+    bool (*cityFloor)(const void*, float, float, float, float&) = nullptr;
+    float height(float x, float z, float refY = -1e9f) const {
         if (dungeon && dungeon->onPlatform(x, z)) return dungeon->floorY;
+        float fh = 0.0f;
+        if (cityFloor && cityCtx && cityFloor(cityCtx, x, z, refY, fh)) return fh;
         return hf->height(x, z);
     }
 };

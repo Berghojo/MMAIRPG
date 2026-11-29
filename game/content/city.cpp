@@ -102,9 +102,9 @@ int cellOf(const CityPlan& p, float x, float z) {
 
 constexpr float LAMP_RADIUS_MAX = 5.5f, LAMP_RADIUS_SPILL = 1.0f;
 
-bool buildingBlocks(const CityPlan& p, size_t id, float x, float z, float margin) {
+bool buildingBlocksAt(const CityPlan& p, size_t id, float x, float z, float localY, float margin) {
     if (!HOUSES_WALKABLE || id >= p.interiors.size() || !p.interiors[id].walkable()) return true;
-    return p.interiors[id].blocked(x, z, margin);
+    return p.interiors[id].blockedAt(x, z, localY, margin);
 }
 
 float roomLampRadius(const BuildingInterior& in, const Furniture& lamp) {
@@ -116,11 +116,16 @@ float roomLampRadius(const BuildingInterior& in, const Furniture& lamp) {
 }  // namespace
 
 bool CityPlan::blocked(float x, float z, float margin) const {
+    return blockedAt(x, z, groundY, margin);
+}
+
+bool CityPlan::blockedAt(float x, float z, float worldY, float margin) const {
     const int c = cellOf(*this, x, z);
     if (c < 0) return false;
-    if (margin > 3.0f) {  // the grid is padded by 3 m; wider queries scan everything
+    const float localY = worldY - groundY;
+    if (margin > 3.0f) {
         for (size_t i = 0; i < buildings.size(); ++i)
-            if (buildings[i].r.contains(x, z, -margin) && buildingBlocks(*this, i, x, z, margin)) return true;
+            if (buildings[i].r.contains(x, z, -margin) && buildingBlocksAt(*this, i, x, z, localY, margin)) return true;
         for (const Rect& w : walls)
             if (w.contains(x, z, -margin)) return true;
         return false;
@@ -128,8 +133,18 @@ bool CityPlan::blocked(float x, float z, float margin) const {
     for (int id : gridBuildings[size_t(c)]) {
         const Rect& r = id >= 0 ? buildings[size_t(id)].r : walls[size_t(-1 - id)];
         if (!r.contains(x, z, -margin)) continue;
-        if (id < 0 || buildingBlocks(*this, size_t(id), x, z, margin)) return true;
+        if (id < 0 || buildingBlocksAt(*this, size_t(id), x, z, localY, margin)) return true;
     }
+    return false;
+}
+
+float CityPlan::floorHeight(float x, float z, float currentWorldY) const {
+    if (const BuildingInterior* in = interiorAt(x, z)) return groundY + in->floorHeight(x, z, currentWorldY - groundY);
+    return groundY;
+}
+
+bool CityPlan::onStairs(float x, float z) const {
+    if (const BuildingInterior* in = interiorAt(x, z)) return in->onStairs(x, z);
     return false;
 }
 
@@ -655,9 +670,13 @@ CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityS
     for (int i = 0; i < int(p.buildings.size()); ++i) {
         p.interiors.push_back(planInterior(p, i));
         const BuildingInterior& in = p.interiors.back();
+        const Vec3 lampCol = style.theme == 4 ? Vec3{0.55f, 1.35f, 2.25f} : Vec3{1.0f, 0.62f, 0.3f} * 2.2f;
         for (const Furniture& f : in.furniture)
             if (f.kind == FurnitureKind::Lamp)
-                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, roomLampRadius(in, f), Vec3{1.0f, 0.62f, 0.3f} * 2.2f, 0.06f, CityLight::Window});
+                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, roomLampRadius(in, f), lampCol, 0.06f, CityLight::Window});
+        for (const Furniture& f : in.upperFurniture)
+            if (f.kind == FurnitureKind::Lamp)
+                p.lights.push_back({{f.pos.x, Y + f.pos.y - 0.75f, f.pos.z}, 5.5f, lampCol, 0.06f, CityLight::Window});
     }
 
     // ---------------------------------------------------------------- plaza

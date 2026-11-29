@@ -256,9 +256,60 @@ bool BuildingInterior::wallBlocked(float x, float z, float margin) const {
 
 bool BuildingInterior::blocked(float x, float z, float margin) const {
     if (wallBlocked(x, z, margin)) return true;
-    for (const Furniture& f : furniture)
-        if (f.half.x > 0 && std::abs(x - f.pos.x) < f.half.x + margin && std::abs(z - f.pos.z) < f.half.y + margin) return true;
+    for (const Furniture& f : furniture) {
+        if (f.kind == FurnitureKind::Stairs || f.half.x <= 0) continue;
+        if (std::abs(x - f.pos.x) < f.half.x + margin && std::abs(z - f.pos.z) < f.half.y + margin) return true;
+    }
     return false;
+}
+
+bool BuildingInterior::onStairs(float x, float z) const {
+    for (const StairFlight& s : stairs) {
+        const Vec2 span = s.top - s.bottom;
+        const float len = mm::length(span);
+        if (len < 1e-3f) continue;
+        const Vec2 dir = span * (1.0f / len);
+        const Vec2 side{-dir.y, dir.x};
+        const Vec2 d = Vec2{x, z} - s.bottom;
+        const float along = d.x * dir.x + d.y * dir.y;
+        const float across = std::abs(d.x * side.x + d.y * side.y);
+        if (along >= -0.45f && along <= len + 0.45f && across <= s.width * 0.58f) return true;
+    }
+    return false;
+}
+
+float BuildingInterior::floorHeight(float x, float z, float currentLocalY) const {
+    for (const StairFlight& s : stairs) {
+        const Vec2 span = s.top - s.bottom;
+        const float len = mm::length(span);
+        if (len < 1e-3f) continue;
+        const Vec2 dir = span * (1.0f / len);
+        const Vec2 side{-dir.y, dir.x};
+        const Vec2 d = Vec2{x, z} - s.bottom;
+        const float along = d.x * dir.x + d.y * dir.y;
+        const float across = std::abs(d.x * side.x + d.y * side.y);
+        if (along >= -0.45f && along <= len + 0.45f && across <= s.width * 0.58f) {
+            const float t = std::clamp(along / len, 0.0f, 1.0f);
+            return s.y0 + t * (s.y1 - s.y0);
+        }
+    }
+    if (hasUpperFloor && currentLocalY >= floorY + 2.0f && !stairwell.contains(x, z)) return upperFloorY;
+    return floorY;
+}
+
+bool BuildingInterior::blockedAt(float x, float z, float localY, float margin) const {
+    if (hasUpperFloor && localY >= floorY + 2.2f) {
+        if (!inner.contains(x, z, -margin)) return true;
+        for (const InteriorWall& w : upperWalls)
+            if (w.r.contains(x, z, -margin)) return true;
+        for (const Furniture& f : upperFurniture) {
+            if (f.half.x <= 0) continue;
+            if (std::abs(x - f.pos.x) < f.half.x + margin && std::abs(z - f.pos.z) < f.half.y + margin) return true;
+        }
+        if (stairwell.contains(x, z, -margin * 0.5f) && !onStairs(x, z)) return true;
+        return false;
+    }
+    return blocked(x, z, margin);
 }
 
 bool BuildingInterior::walkable() const { return !rooms.empty(); }
@@ -375,17 +426,96 @@ BuildingInterior planInterior(const CityPlan& plan, int index) {
         else room.kind = CYCLE[size_t(next++ % 5)];
         in.rooms.push_back(room);
     }
-    // the stairs up (the upper storeys are not walkable yet): against a wall of the hall, else any room
     if (!factory && !in.rooms.empty()) {
-        if (!B.againstWall(in.rooms[hall].r, FurnitureKind::Stairs, 1.1f, 2.6f))
+        auto tryStairRoom = [&](const Rect& room) {
+            for (int t = 0; t < 4; ++t) {
+                const int s = (t + int(b.seed % 4u)) % 4;
+                const bool alongX = s == 0 || s == 2;
+                const float wallLen = alongX ? room.width() : room.depth();
+                if (wallLen < 4.2f) continue;
+                const float halfW = 0.55f, halfL = 1.3f;
+                const Vec2 half = alongX ? Vec2{halfL, halfW} : Vec2{halfW, halfL};
+                const Vec2 dir = alongX ? Vec2{1, 0} : Vec2{0, 1};
+                const Vec2 cWall = room.center();
+                const float cCoord = alongX ? cWall.x : cWall.y;
+                Vec2 center;
+                switch (s) {
+                    case 0: center = {cCoord, room.z0 + halfW + 0.04f}; break;
+                    case 2: center = {cCoord, room.z1 - halfW - 0.04f}; break;
+                    case 1: center = {room.x1 - halfW - 0.04f, cCoord}; break;
+                    default: center = {room.x0 + halfW + 0.04f, cCoord}; break;
+                }
+                const Vec2 bot = center + dir * halfL;
+                const Vec2 top = center - dir * halfL;
+                const Vec2 topLand = top - dir * 0.6f;
+                const Vec2 botEntry = bot + dir * 0.6f;
+                if (!in.inner.contains(topLand.x, topLand.y, -0.45f) || !in.inner.contains(botEntry.x, botEntry.y, -0.45f)) continue;
+                if (!B.fits(room, center, half) || !B.fits(room, topLand, {0.42f, 0.42f}) || !B.fits(room, botEntry, {0.42f, 0.42f}))
+                    continue;
+                const float yaw = yawFacing(dir);
+                B.put(FurnitureKind::Stairs, center, yaw, half);
+                in.stairs.push_back({bot, top, 1.1f, in.floorY, CityPlan::GROUND_STOREY});
+                in.stairwell = {center.x - half.x - 0.08f, center.y - half.y - 0.08f, center.x + half.x + 0.08f, center.y + half.y + 0.08f};
+                return true;
+            }
+            return false;
+        };
+        if (!tryStairRoom(in.rooms[hall].r)) {
             for (const InteriorRoom& rm : in.rooms)
-                if (B.againstWall(rm.r, FurnitureKind::Stairs, 1.1f, 2.6f)) break;
+                if (tryStairRoom(rm.r)) break;
+        }
+        if (!in.stairs.empty() && b.storeys >= 2) {
+            in.hasUpperFloor = true;
+            in.upperFloorY = CityPlan::GROUND_STOREY;
+            in.ceilingY = CityPlan::GROUND_STOREY + CityPlan::STOREY;
+            const Rect& br = b.r;
+            in.upperWalls.push_back({{br.x0, br.z0, br.x1, br.z0 + SHELL}, in.upperFloorY, in.ceilingY, true});
+            in.upperWalls.push_back({{br.x0, br.z1 - SHELL, br.x1, br.z1}, in.upperFloorY, in.ceilingY, true});
+            in.upperWalls.push_back({{br.x0, br.z0 + SHELL, br.x0 + SHELL, br.z1 - SHELL}, in.upperFloorY, in.ceilingY, true});
+            in.upperWalls.push_back({{br.x1 - SHELL, br.z0 + SHELL, br.x1, br.z1 - SHELL}, in.upperFloorY, in.ceilingY, true});
+            in.upperRooms.push_back({in.inner, (b.seed >> 5) % 2u == 0 ? HouseRoom::Bedroom : HouseRoom::Parlour});
+            const StairFlight& sf = in.stairs.front();
+            const Vec2 dir = normalize(sf.top - sf.bottom);
+            const Vec2 landing = sf.top - dir * 0.7f;
+            auto upperOk = [&](Vec2 uc, Vec2 uhalf) {
+                if (uc.x - uhalf.x < in.inner.x0 + 0.1f || uc.x + uhalf.x > in.inner.x1 - 0.1f ||
+                    uc.y - uhalf.y < in.inner.z0 + 0.1f || uc.y + uhalf.y > in.inner.z1 - 0.1f)
+                    return false;
+                if (in.stairwell.overlaps({uc.x - uhalf.x, uc.y - uhalf.y, uc.x + uhalf.x, uc.y + uhalf.y}, 0.25f)) return false;
+                if (boxOverlapsCircle(uc, uhalf, landing, 0.9f)) return false;
+                for (const Furniture& uf : in.upperFurniture)
+                    if (uf.half.x > 0 && std::abs(uc.x - uf.pos.x) < uhalf.x + uf.half.x + 0.35f &&
+                        std::abs(uc.y - uf.pos.z) < uhalf.y + uf.half.y + 0.35f)
+                        return false;
+                return true;
+            };
+            const Vec2 uc = in.inner.center();
+            const bool upperBed = in.upperRooms[0].kind == HouseRoom::Bedroom;
+            const Vec2 uhalf = upperBed ? Vec2{0.52f, 0.95f} : Vec2{0.68f, 0.42f};
+            for (const Vec2& cand : {uc, Vec2{in.inner.x0 + 1.2f, in.inner.z0 + 1.2f}, Vec2{in.inner.x1 - 1.2f, in.inner.z1 - 1.2f},
+                                     Vec2{in.inner.x0 + 1.2f, in.inner.z1 - 1.2f}, Vec2{in.inner.x1 - 1.2f, in.inner.z0 + 1.2f}}) {
+                if (upperOk(cand, uhalf)) {
+                    in.upperFurniture.push_back({upperBed ? FurnitureKind::Bed : FurnitureKind::Table, {cand.x, in.upperFloorY, cand.y}, 0.0f, uhalf});
+                    break;
+                }
+            }
+            for (const Vec2& cand : {Vec2{in.inner.x0 + 0.35f, uc.y}, Vec2{in.inner.x1 - 0.35f, uc.y}, Vec2{uc.x, in.inner.z0 + 0.35f},
+                                     Vec2{uc.x, in.inner.z1 - 0.35f}}) {
+                const bool sx = std::abs(cand.x - uc.x) > 0.1f;
+                const Vec2 sh = sx ? Vec2{0.2f, 0.5f} : Vec2{0.5f, 0.2f};
+                if (upperOk(cand, sh)) {
+                    const float yaw = sx ? (cand.x < uc.x ? mm::PI / 2 : -mm::PI / 2) : (cand.y < uc.y ? 0.0f : mm::PI);
+                    in.upperFurniture.push_back({FurnitureKind::Shelf, {cand.x, in.upperFloorY, cand.y}, yaw, sh});
+                    break;
+                }
+            }
+            in.upperFurniture.push_back({FurnitureKind::Lamp, {uc.x, in.ceilingY, uc.y}, 0.0f, {0, 0}});
+        }
     }
     for (const InteriorRoom& rm : in.rooms) B.furnish(rm);
-    // every room must stay reachable from the entrances: drop furniture (last placed first) until it is
     while (!allRoomsReachable(in)) {
         size_t last = in.furniture.size();
-        while (last > 0 && in.furniture[last - 1].half.x <= 0) --last;  // lamps never block
+        while (last > 0 && (in.furniture[last - 1].half.x <= 0 || in.furniture[last - 1].kind == FurnitureKind::Stairs)) --last;
         if (last == 0) break;
         in.furniture.erase(in.furniture.begin() + std::ptrdiff_t(last - 1));
     }

@@ -160,6 +160,9 @@ struct CityPlan {
 
     /** A wall, furniture or the city wall within `margin` (inside buildings their interior decides: rooms are walkable). */
     bool blocked(float x, float z, float margin = 0) const;
+    bool blockedAt(float x, float z, float worldY, float margin = 0) const;
+    float floorHeight(float x, float z, float currentWorldY) const;
+    bool onStairs(float x, float z) const;
     /** Height above groundY of the building or wall blocking (x, z) with `margin` (roof and stacks
      *  included), or 0 when nothing blocks it. */
     float blockedTop(float x, float z, float margin = 0) const;

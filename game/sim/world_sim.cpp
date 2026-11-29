@@ -90,7 +90,7 @@ bool WorldSim::walkable(const Actor& a, float x, float z) const {
         for (const ElevatorSite& e : map_->elevators)
             if (e.kind == ElevatorSite::Kind::MapLift && length(e.pos - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS) return false;
     }
-    return !(city_ && city_->blocked(x, z, ACTOR_RADIUS));
+    return !(city_ && city_->blockedAt(x, z, a.anim.pos.y, ACTOR_RADIUS));
 }
 
 void WorldSim::setMap(const MapPlan* m) {
@@ -227,9 +227,10 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     Vec2 step = s.velocity * dt;
     // slope limit: refuse to walk up steep terrain, water deeper than knee height
     const float nx = s.pos.x + step.x, nz = s.pos.z + step.y;
-    const float h0 = s.pos.y, h1 = ground_.height(nx, nz);
+    const float h0 = s.pos.y, h1 = ground_.height(nx, nz, h0);
     const float run = length(step);
-    if (run > 1e-5f && ((h1 - h0) / run > 1.1f || tooDeep(a, h1))) {
+    const float maxSlope = (city_ && city_->onStairs(nx, nz)) ? 2.4f : 1.1f;
+    if (run > 1e-5f && ((h1 - h0) / run > maxSlope || tooDeep(a, h1))) {
         step = {0, 0};
         s.velocity = {0, 0};
     }
@@ -256,8 +257,8 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
             s.pos.z += d.y / dist * (minD - dist);
         }
     }
-    if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;  // never get pushed through a wall
-    s.pos.y = ground_.height(s.pos.x, s.pos.z);
+    if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;
+    s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled (shared with the animator's foot planting: no sliding)
     // the stride cycle pauses during a dodge dash (the animator plays dedicated dash legs; no footfalls mid-burst)
@@ -899,7 +900,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         if (!a.alive()) {
             a.deadTime += dt;
             if (a.anim.action == Action::Death) a.anim.actionTime = std::min(a.anim.actionTime + dt, actionDuration(Action::Death));
-            if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z), dt);  // died mid-jump
+            if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z, a.anim.pos.y), dt);
             continue;
         }
         if (a.energyDelay > 0) a.energyDelay -= dt;
@@ -1035,8 +1036,19 @@ WorldSim::~WorldSim() = default;
 
 void WorldSim::setCity(const CityPlan* c) {
     city_ = c;
+    ground_.cityCtx = c;
+    ground_.cityFloor = [](const void* ctx, float x, float z, float refY, float& outY) -> bool {
+        const auto* plan = static_cast<const CityPlan*>(ctx);
+        if (!plan->interiorAt(x, z)) return false;
+        outY = plan->floorHeight(x, z, refY);
+        return true;
+    };
     walker_.reset();
-    if (!c) return;
+    if (!c) {
+        ground_.cityCtx = nullptr;
+        ground_.cityFloor = nullptr;
+        return;
+    }
     auto candidate = std::make_unique<StreetWalker>(*c, hf_);
     if (candidate->valid()) walker_ = std::move(candidate);
 }
@@ -1061,7 +1073,7 @@ void WorldSim::pushActorsOutOfWalker() {
     for (Actor& a : actors_) {
         if (!a.alive()) continue;
         CharacterState& s = a.anim;
-        const float ground = ground_.height(s.pos.x, s.pos.z);
+        const float ground = ground_.height(s.pos.x, s.pos.z, s.pos.y);
         if (s.airborne && s.pos.y > ground + FOOT_CLEARANCE_ABOVE_GROUND) continue;
         const Vec3 before = s.pos;
         for (int pass = 0; pass < PASSES; ++pass)
@@ -1074,7 +1086,7 @@ void WorldSim::pushActorsOutOfWalker() {
                 s.pos.z = c.z + away.y * minDist;
             }
         if (!walkable(a, s.pos.x, s.pos.z)) s.pos = before;
-        if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z);
+        if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     }
 }
 

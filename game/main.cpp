@@ -36,6 +36,7 @@ struct Args {
     std::string dumpShaders;
     int travelLift = -1;
     int insideBuilding = -1;
+    int upstairsBuilding = -1;
 };
 
 /** Baked textures: --assets, else next to the executable, else the build tree that produced it. */
@@ -245,6 +246,9 @@ Args parse(int argc, char** argv) {
         } else if (k == "--inside") {
             a.insideBuilding = 0;
             if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.insideBuilding = std::atoi(argv[++i]);
+        } else if (k == "--upstairs") {
+            a.upstairsBuilding = 0;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') a.upstairsBuilding = std::atoi(argv[++i]);
         } else {
             usage();
             std::exit(k == "--help" || k == "-h" ? 0 : 2);
@@ -284,6 +288,7 @@ int main(int argc, char** argv) {
         game::Game game(window, args.game);
         if (args.hasTeleport) game.teleport(args.tx, args.tz);
         if (args.insideBuilding >= 0) game.teleportInsideBuilding(args.insideBuilding);
+        if (args.upstairsBuilding >= 0) game.teleportUpstairs(args.upstairsBuilding);
         if (args.travelLift >= 0) game.triggerElevator(args.travelLift);
         if (args.hours >= 0) game.setTimeOfDay(args.hours);
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);

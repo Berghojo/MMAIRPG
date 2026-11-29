@@ -605,11 +605,42 @@ bool Game::teleportInsideBuilding(int index) {
     const InteriorDoor& d = in.doors[0];
     const Vec2 at = d.pos - d.normal * 1.4f;
     Actor& p = sim_->player();
-    p.anim.pos = {at.x, hf_.height(at.x, at.y), at.y};
+    p.anim.pos = {at.x, city_.groundY + in.floorY, at.y};
     p.anim.yaw = std::atan2(-d.normal.x, -d.normal.y);
     p.anim.velocity = {0, 0};
     camFocus_ = p.anim.pos + Vec3{0, 1.55f, 0};
     camYaw_ = std::atan2(d.normal.x, d.normal.y);
+    renderer_->invalidateShadows();
+    return true;
+}
+
+bool Game::teleportUpstairs(int index) {
+    if (city_.interiors.empty()) return false;
+    int chosen = -1;
+    if (index >= 0 && index < int(city_.interiors.size()) && city_.interiors[size_t(index)].hasUpperFloor &&
+        !city_.interiors[size_t(index)].stairs.empty()) {
+        chosen = index;
+    } else {
+        for (size_t i = 0; i < city_.interiors.size(); ++i)
+            if (city_.interiors[i].hasUpperFloor && !city_.interiors[i].stairs.empty()) {
+                chosen = int(i);
+                break;
+            }
+    }
+    if (chosen < 0) return false;
+    const BuildingInterior& in = city_.interiors[size_t(chosen)];
+    const StairFlight& sf = in.stairs[0];
+    const Vec2 dir = normalize(sf.top - sf.bottom);
+    const Vec2 land = sf.top + dir * 0.65f;
+    const Vec2 uc = in.inner.center();
+    const Vec2 at = !in.blockedAt(land.x, land.y, in.upperFloorY + 0.1f, 0.38f) ? land : uc;
+    Actor& p = sim_->player();
+    p.anim.pos = {at.x, city_.groundY + in.upperFloorY, at.y};
+    const Vec2 look = uc - at;
+    p.anim.yaw = length(look) > 0.05f ? std::atan2(look.x, look.y) : 0.0f;
+    p.anim.velocity = {0, 0};
+    camFocus_ = p.anim.pos + Vec3{0, 1.55f, 0};
+    camYaw_ = p.anim.yaw + PI;
     renderer_->invalidateShadows();
     return true;
 }

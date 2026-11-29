@@ -109,7 +109,7 @@ TEST("Karten: riesige Bezirke und 100 Prozent begehbare Gebaeude in jedem Bezirk
             CHECK(hasExterior);
         }
         const std::vector<mm::StaticInstance> inst = game::cityInstances(m.city);
-        CHECK(inst.size() < 120000);
+        CHECK(inst.size() < 200000);
         CHECK(m.lights.size() < 60000);
     }
 }
@@ -179,4 +179,40 @@ TEST("Karten: WorldSim::changeMap wechselt Bezirk, Gruppe bleibt erhalten, Aufzu
     const game::ElevatorSite& deep = tiefe.elevators[0];
     sim.changeMap(&tiefe, nullptr, deep.arrival, deep.yaw);
     CHECK(sim.actors().size() > 3);
+}
+
+TEST("Innenraeume: Treppen begehbar und zweites Stockwerk in mehrstoeckigen Gebaeuden") {
+    const game::MapPlan& stadt = cachedMap(game::MapId::Innenstadt);
+    const game::BuildingInterior* target = nullptr;
+    for (const game::BuildingInterior& in : stadt.city.interiors) {
+        if (in.hasUpperFloor && !in.stairs.empty()) {
+            target = &in;
+            break;
+        }
+    }
+    CHECK(target != nullptr);
+    const game::StairFlight& sf = target->stairs[0];
+    const Vec2 dir = normalize(sf.top - sf.bottom);
+    const Vec2 start = sf.bottom + dir * 0.1f;
+
+    game::WorldSim sim(stadt.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setMap(&stadt);
+    sim.spawnPlayer("P", start, game::ClassId::Klinge, game::Sex::Female);
+    sim.player().anim.pos = {start.x, stadt.city.groundY + target->floorY, start.y};
+    CHECK_NEAR(sim.player().anim.pos.y, stadt.city.groundY + target->floorY, 0.25f);
+
+    for (int step = 0; step < 120; ++step) {
+        game::PlayerInput in;
+        in.move = dir;
+        sim.update(1.0f / 60.0f, in);
+        if (sim.player().anim.pos.y >= stadt.city.groundY + game::CityPlan::GROUND_STOREY - 0.15f) break;
+    }
+    CHECK(sim.player().anim.pos.y >= stadt.city.groundY + game::CityPlan::GROUND_STOREY - 0.15f);
+    CHECK(target->inner.contains(sim.player().anim.pos.x, sim.player().anim.pos.z));
+    for (int step = 0; step < 15; ++step) {
+        game::PlayerInput in;
+        in.move = dir;
+        sim.update(1.0f / 60.0f, in);
+    }
+    CHECK_NEAR(sim.player().anim.pos.y, stadt.city.groundY + target->upperFloorY, 0.2f);
 }

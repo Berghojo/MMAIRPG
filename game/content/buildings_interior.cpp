@@ -59,7 +59,11 @@ float doorTop(const CityBuilding& b) {
     return b.kind == BuildingKind::Factory ? FACTORY_GATE_TOP * b.height / FACTORY_NOMINAL_HEIGHT : HOUSE_DOOR_TOP;
 }
 
-int floorLayer(HouseRoom kind) {
+int floorLayer(HouseRoom kind, int theme) {
+    if (theme == 0 || theme == 4) {
+        if (kind == HouseRoom::Hall || kind == HouseRoom::Parlour || kind == HouseRoom::Shop) return C_STONE;
+    }
+    if (theme == 1 && kind == HouseRoom::Workshop) return C_IRON;
     switch (kind) {
         case HouseRoom::Kitchen:
         case HouseRoom::Store:
@@ -84,34 +88,69 @@ Piece furniturePiece(FurnitureKind kind) {
     }
 }
 
-void addShell(std::vector<InteriorPlacement>& out, const CityBuilding& b, const BuildingInterior& in, float groundY, const Rect& body) {
+void addShell(std::vector<InteriorPlacement>& out, const CityPlan& plan, const CityBuilding& b, const BuildingInterior& in, float groundY, const Rect& body) {
     const float seed = seedOf(b, 0);
-    for (const InteriorWall& w : in.walls) {
-        const Rect r = w.exterior ? clipped(w.r, body) : w.r;
-        if (!validRect(r)) continue;
-        const bool partition = !w.exterior;
-        const Piece piece = partition ? Piece::InteriorBox : Piece::Box;
-        const int layer = partition ? (hash2(b.seed, int(w.r.x0 * 4), int(w.r.z0 * 4)) & 1u ? C_PLANKS : C_STONE) : -1;
-        out.push_back(boxPlacement(piece, r, groundY + w.y0, w.y1 - w.y0, layer, seed));
-    }
+    auto emitWalls = [&](const std::vector<InteriorWall>& ws) {
+        for (const InteriorWall& w : ws) {
+            const Rect r = w.exterior ? clipped(w.r, body) : w.r;
+            if (!validRect(r)) continue;
+            const bool partition = !w.exterior;
+            const Piece piece = partition ? Piece::InteriorBox : Piece::Box;
+            int layer = -1;
+            if (partition) {
+                if (plan.theme == 0 || plan.theme == 4) layer = C_STONE;
+                else layer = (hash2(b.seed, int(w.r.x0 * 4), int(w.r.z0 * 4)) & 1u) ? C_PLANKS : C_STONE;
+            }
+            out.push_back(boxPlacement(piece, r, groundY + w.y0, w.y1 - w.y0, layer, seed));
+        }
+    };
+    emitWalls(in.walls);
+    emitWalls(in.upperWalls);
     for (const InteriorDoor& d : in.doors) {
         if (!d.exterior) continue;
         const Rect r = clipped(doorLintelRect(d), body);
         if (!validRect(r)) continue;
         const float top = doorTop(b);
-        out.push_back(boxPlacement(Piece::Box, r, groundY + top, in.ceilingY - top, -1, seed));
+        const float wallTop = in.hasUpperFloor ? CityPlan::GROUND_STOREY : in.ceilingY;
+        if (wallTop > top + 0.01f) out.push_back(boxPlacement(Piece::Box, r, groundY + top, wallTop - top, -1, seed));
     }
 }
 
-void addFloorsAndCeiling(std::vector<InteriorPlacement>& out, const CityBuilding& b, const BuildingInterior& in, float groundY) {
-    for (const InteriorRoom& room : in.rooms)
-        out.push_back(boxPlacement(Piece::InteriorBox, room.r, groundY + in.floorY, FLOOR_THICKNESS, floorLayer(room.kind), seedOf(b, 1)));
+void addFloorsAndCeiling(std::vector<InteriorPlacement>& out, const CityPlan& plan, const CityBuilding& b, const BuildingInterior& in, float groundY) {
+    for (const InteriorRoom& room : in.rooms) {
+        out.push_back(boxPlacement(Piece::InteriorBox, room.r, groundY + in.floorY, FLOOR_THICKNESS, floorLayer(room.kind, plan.theme), seedOf(b, 1)));
+        if (plan.theme == 0 && (room.kind == HouseRoom::Parlour || room.kind == HouseRoom::Hall) && room.r.width() > 3.2f && room.r.depth() > 3.2f) {
+            const Rect rug{room.r.x0 + 0.8f, room.r.z0 + 0.8f, room.r.x1 - 0.8f, room.r.z1 - 0.8f};
+            out.push_back(boxPlacement(Piece::InteriorBox, rug, groundY + in.floorY + FLOOR_THICKNESS, 0.008f, C_BRICK, seedOf(b, 3)));
+        }
+    }
+    if (in.hasUpperFloor) {
+        const Rect& fl = in.inner;
+        const Rect& hole = in.stairwell;
+        const Rect strips[4] = {
+            {fl.x0, fl.z0, hole.x0, fl.z1},
+            {hole.x1, fl.z0, fl.x1, fl.z1},
+            {std::max(fl.x0, hole.x0), fl.z0, std::min(fl.x1, hole.x1), hole.z0},
+            {std::max(fl.x0, hole.x0), hole.z1, std::min(fl.x1, hole.x1), fl.z1},
+        };
+        const int upperMat = (plan.theme == 0 || plan.theme == 4) ? C_STONE : C_PLANKS;
+        for (const Rect& s : strips)
+            if (validRect(s)) out.push_back(boxPlacement(Piece::InteriorBox, s, groundY + in.upperFloorY - CEILING_THICKNESS, CEILING_THICKNESS, upperMat, seedOf(b, 4)));
+    }
     out.push_back(boxPlacement(Piece::InteriorBox, in.inner, groundY + in.ceilingY - CEILING_THICKNESS, CEILING_THICKNESS, C_PLANKS, seedOf(b, 2)));
 }
 
 void addFurniture(std::vector<InteriorPlacement>& out, const CityBuilding& b, const BuildingInterior& in, float groundY) {
     int index = 0;
     for (const Furniture& f : in.furniture) {
+        InteriorPlacement p;
+        p.piece = furniturePiece(f.kind);
+        p.pos = {f.pos.x, groundY + f.pos.y, f.pos.z};
+        p.yaw = f.yaw;
+        p.seed = seedOf(b, 10 + index++);
+        out.push_back(p);
+    }
+    for (const Furniture& f : in.upperFurniture) {
         InteriorPlacement p;
         p.piece = furniturePiece(f.kind);
         p.pos = {f.pos.x, groundY + f.pos.y, f.pos.z};
@@ -351,8 +390,8 @@ std::vector<InteriorPlacement> interiorPlacements(const CityPlan& plan, int inde
     const Rect body{b.r.x0 + BODY_INSET, b.r.z0 + BODY_INSET, b.r.x1 - BODY_INSET, b.r.z1 - BODY_INSET};
     if (in.ceilingY < b.height)
         out.push_back(boxPlacement(Piece::Box, body, plan.groundY + in.ceilingY, b.height - in.ceilingY, C_BRICK, seedOf(b, 0)));
-    addShell(out, b, in, plan.groundY, body);
-    addFloorsAndCeiling(out, b, in, plan.groundY);
+    addShell(out, plan, b, in, plan.groundY, body);
+    addFloorsAndCeiling(out, plan, b, in, plan.groundY);
     addFurniture(out, b, in, plan.groundY);
     return out;
 }

@@ -41,27 +41,43 @@ struct InteriorRoom {
 enum class FurnitureKind : uint8_t { Table, Chair, Bed, Shelf, Stove, Counter, Crates, Barrel, Workbench, Stairs, Lamp, Count };
 struct Furniture {
     FurnitureKind kind;
-    mm::Vec3 pos;           // base centre (y = floor)
+    mm::Vec3 pos;
     float yaw = 0;
     mm::Vec2 half{0, 0};
     mm::Vec2 facing() const { return {std::sin(yaw), std::cos(yaw)}; }
 };
 
+struct StairFlight {
+    mm::Vec2 bottom;
+    mm::Vec2 top;
+    float width = 1.1f;
+    float y0 = 0.0f;
+    float y1 = 4.4f;
+};
+
 struct BuildingInterior {
     int building = -1;
-    Rect inner;  // floor inside the shell
-    float floorY = 0, ceilingY = 0;  // above groundY
+    Rect inner;
+    float floorY = 0, ceilingY = 0;
     std::vector<InteriorRoom> rooms;
     std::vector<InteriorWall> walls;
     std::vector<InteriorDoor> doors;
     std::vector<Furniture> furniture;
+    std::vector<StairFlight> stairs;
+    bool hasUpperFloor = false;
+    float upperFloorY = 0.0f;
+    Rect stairwell{};
+    std::vector<InteriorWall> upperWalls;
+    std::vector<InteriorRoom> upperRooms;
+    std::vector<Furniture> upperFurniture;
 
-    /** Walls or furniture within `margin` of (x, z) (only meaningful inside the building's rect grown by margin). */
     bool blocked(float x, float z, float margin) const;
+    bool blockedAt(float x, float z, float localY, float margin) const;
+    float floorHeight(float x, float z, float currentLocalY) const;
+    bool onStairs(float x, float z) const;
     bool wallBlocked(float x, float z, float margin) const;
     bool walkable() const;
     mm::Vec2 clampInside(mm::Vec2 p, float gap) const;
-    /** Index of the room containing (x, z), or -1. */
     int roomAt(float x, float z) const;
 };
 

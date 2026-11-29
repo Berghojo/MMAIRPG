@@ -108,6 +108,7 @@ public:
     void startDungeon(bool atBoss, int raidBoss = -1);
     bool triggerElevator(int index = 0);
     bool teleportInsideBuilding(int index = 0);
+    bool teleportUpstairs(int index = 0);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
