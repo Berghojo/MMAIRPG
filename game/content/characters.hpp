@@ -99,8 +99,9 @@ struct BuildOptions {
     /** Layers are meshed in parallel when given (the result is identical either way). */
     mm::JobSystem* jobs = nullptr;
     CharacterLodPolicy policy;
-    /** Class heroes wear their hand-authored glTF outfit when one exists; false sculpts them like everyone else. */
-    bool authoredOutfits = true;
+    /** Class heroes wear the glTF outfit from assets/models/characters instead of their sculpted armour. Off by default: the
+     * sculpted armour matches the concept sheets more closely (docs/concept/PIPELINE.md). */
+    bool authoredOutfits = false;
 };
 
 /**

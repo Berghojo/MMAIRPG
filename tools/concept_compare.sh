@@ -5,6 +5,7 @@
 # Writes <outdir>/renders/*.png, <outdir>/sheet.png, metrics.json and summary.txt (docs/concept/PIPELINE.md, phase 0).
 # MM_CONCEPT_BUILD=<dir> uses an existing client build instead of building build/.
 # MM_CONCEPT_ONLY=<regex> renders and compares only the targets whose name matches (e.g. schuetze).
+# MM_CONCEPT_ARGS="<args>" adds client arguments to every render (e.g. "--outfits skulptur").
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -44,7 +45,8 @@ PY
 
 render() {
   local name="$1"; shift
-  "${RUN[@]}" "$@" --frames 6 --no-hud --no-audio --quality high --bots 0 --figuren-lod 2,1 \
+  read -r -a extra <<<"${MM_CONCEPT_ARGS:-}"
+  "${RUN[@]}" "$@" "${extra[@]}" --frames 6 --no-hud --no-audio --quality high --bots 0 --figuren-lod 2,1 \
     --screenshot "$OUT/renders/$name.png" >"$OUT/renders/$name.log" 2>&1 \
     || { echo "render failed: $name (see $OUT/renders/$name.log)"; exit 1; }
 }

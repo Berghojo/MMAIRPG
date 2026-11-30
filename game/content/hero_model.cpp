@@ -55,7 +55,7 @@ struct HeroDiskCache {
     void resolve() {
         if (!modelCacheEnabled()) return;
         directory = defaultModelCacheDir();
-        stamp = characterBuildStamp("/proc/self/exe") ^ policyFingerprint(policy);
+        stamp = characterBuildStamp(currentExecutablePath()) ^ policyFingerprint(policy);
     }
     std::string pathOf(uint64_t key) const {
         char name[64];

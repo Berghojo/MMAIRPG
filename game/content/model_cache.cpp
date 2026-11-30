@@ -10,6 +10,10 @@
 #include <filesystem>
 #include <fstream>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "engine/core/bytes.hpp"
 #include "engine/core/jobs.hpp"
 #include "game/content/humanbody.hpp"
@@ -200,6 +204,23 @@ uint64_t characterBuildStamp(const std::string& executable) {
     h = (h ^ fileHash(humanAssetDir() + "/underwear.mhu")) * 1099511628211ull;
     h = (h ^ fileHash(humanBodyShapePath())) * 1099511628211ull;
     return (h ^ modelAssetsHash()) * 1099511628211ull;
+}
+
+std::string currentExecutablePath() {
+#ifdef _WIN32
+    std::wstring path(MAX_PATH, wchar_t(0));
+    for (;;) {
+        const DWORD written = GetModuleFileNameW(nullptr, path.data(), DWORD(path.size()));
+        if (written == 0) return {};
+        if (written < path.size()) {
+            path.resize(written);
+            return std::filesystem::path(path).string();
+        }
+        path.resize(path.size() * 2);
+    }
+#else
+    return "/proc/self/exe";
+#endif
 }
 
 std::string defaultModelCacheDir() {

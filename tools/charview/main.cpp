@@ -195,7 +195,7 @@ int main(int argc, char** argv) {
     std::string out, obj, bodyObj;
     int lod = 0, size = 900, facial = -1;
     float zy0 = 0, zy1 = 0;
-    bool wire = false, slots = false, posed = false, maskOnly = false;
+    bool wire = false, slots = false, posed = false, maskOnly = false, authored = false;
     float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int i = 1; i < argc; ++i) {
@@ -234,6 +234,7 @@ int main(int argc, char** argv) {
                 for (int v = 0; v < 4; ++v) yaws[v] = d[v] * PI / 180.0f;
         } else if (k == "--mask") maskOnly = true;
         else if (k == "--wire") wire = true;
+        else if (k == "--glb") authored = true;
         else if (k == "--slots") slots = true;
         else if (k == "--obj") obj = val();
         else if (k == "--body-obj") bodyObj = val();
@@ -251,7 +252,9 @@ int main(int argc, char** argv) {
     const auto t0 = std::chrono::steady_clock::now();
     if (facial >= 0) look.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(facial);
     std::printf("Look: %s\n", look.toHex().c_str());  // for mmairpg --showcase 9 --look <hex>
-    const game::CharacterModel m = game::buildCharacter(look, {game::CharacterModel::LODS, &jobs});
+    game::BuildOptions options{game::CharacterModel::LODS, &jobs};
+    options.authoredOutfits = authored;
+    const game::CharacterModel m = game::buildCharacter(look, options);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::printf("Bauzeit %.0f ms\n", ms);
     static const char* SLOT[] = {"SKIN", "CLOTH", "CLOTH2", "LEATHER", "METAL", "TRIM", "EYES", "GLOW", "HAIR", "FLESH", "LIPS", "LASH"};

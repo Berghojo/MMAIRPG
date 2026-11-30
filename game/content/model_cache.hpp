@@ -30,6 +30,8 @@ uint64_t modelAssetsHash();
 /** Fingerprint of everything that shapes the meshes: the executable (size + mtime, i.e. the sculpting
  * code it was built from) and the MakeHuman asset's bytes. */
 uint64_t characterBuildStamp(const std::string& executable);
+/** Path of the running executable (for characterBuildStamp): /proc/self/exe on Linux, the module file on Windows. */
+std::string currentExecutablePath();
 /** $XDG_CACHE_HOME/mmairpg or ~/.cache/mmairpg (created); empty when unavailable. */
 std::string defaultModelCacheDir();
 

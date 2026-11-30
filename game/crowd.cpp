@@ -30,7 +30,7 @@ void Crowd::startBuild() {
         // built models persist in ~/.cache/mmairpg, keyed by mesh + format + executable + body asset:
         // a warm start loads them in milliseconds (MMAIRPG_NO_MODEL_CACHE=1 forces a fresh sculpt)
         const char* off = std::getenv("MMAIRPG_NO_MODEL_CACHE");
-        if (!off || !*off || *off == '0') cache_.setDiskCache(defaultModelCacheDir(), characterBuildStamp("/proc/self/exe"));
+        if (!off || !*off || *off == '0') cache_.setDiskCache(defaultModelCacheDir(), characterBuildStamp(currentExecutablePath()));
         JobSystem pool(std::max(2u, std::thread::hardware_concurrency() / 2));
         cache_.build(&pool);
     });

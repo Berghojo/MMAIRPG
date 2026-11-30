@@ -1172,13 +1172,15 @@ TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
     for (float t = lf.t0 + dt; t < yc; t += dt) CHECK(lf.radius(t - dt, 0) >= lf.radius(t, 0) - st.drop * dt - 0.004f);
 }
 
-TEST("Handmodellierte Helden: acht Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
+TEST("GLB-Helden (optional): acht Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
     const game::CharacterLodPolicy policy;
     CHECK_EQ(policy.triangles[0], uint32_t(28000));
     CHECK_EQ(policy.triangles[1], uint32_t(12000));
     CHECK_EQ(policy.triangles[2], uint32_t(2400));
+    game::BuildOptions authored;
+    authored.authoredOutfits = true;
     for (int a = 0; a < game::CLASS_LOOKS; ++a) {
-        const game::CharacterModel& m = allCharacters()[size_t(a)];
+        const game::CharacterModel m = game::buildCharacter(game::Archetype(a), authored);
         size_t outfitTris = 0;
         int activeOutfitSlots = 0;
         for (int s : {game::CLOTH, game::CLOTH2, game::LEATHER, game::METAL, game::TRIM, game::GLOW, game::HAIR}) {
@@ -1330,9 +1332,7 @@ TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen a
     CHECK(gorget > 300u);
     CHECK(mostlyOutsideSkin(inside, gorget));
     // the built mesh carries the blend: tasset vertices on the thigh with a share of the pelvis
-    game::BuildOptions sculpted;
-    sculpted.authoredOutfits = false;
-    const game::CharacterModel m = game::buildCharacter(game::archetypeAppearance(Archetype::Vanguard), sculpted);
+    const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
     size_t shared = 0;
     for (size_t i = 0; i < m.lods[0].slots[game::METAL].skin.size(); ++i) {
         const auto& sk = m.lods[0].slots[game::METAL].skin[i];
