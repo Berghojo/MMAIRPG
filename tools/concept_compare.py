@@ -5,7 +5,11 @@
     python3 -I tools/concept_compare.py compare docs/concept/targets.json <render dir> <out dir>
 
 `masks` cuts the concept figures out once (turnaround sheet: background model; busy backgrounds: the target's
-traced polygon; `close`: n px closing plus hole fill for dark clothing on a dark background) and writes docs/concept/masks/<target>_<view>.png plus masks_review.png for a visual check.
+traced polygon; `close`: n px closing plus hole fill for dark clothing on a dark background; `cut`: a traced
+polygon (or a list of them) of background the cut-out kept, such as a rim-light glow, removed afterwards; `keep`: a traced polygon of
+figure the cut-out lost (dark clothing, toes beyond the floor-shadow cut) against the background, added before the cut; `gaps`: seed points in background
+seen through the figure (between the thighs, between coat and legs, under the arms) that the hole fill closed, each
+flooded through the background colour of the box border and removed) and writes docs/concept/masks/<target>_<view>.png plus masks_review.png for a visual check.
 `compare` reads the studio renders written by tools/concept_compare.sh (<target>_<view>.png and one empty studio
 frame leer.png), cuts the figure out by their difference, and writes per view:
 silhouette IoU after normalising both figures to the same height, the width profile over the height
@@ -35,6 +39,7 @@ HIP_BAND = (0.46, 0.62)
 LUMINANCE_STEP = 0.07
 SATURATION_STEP = 0.05
 ANKLE_HEIGHT = 0.07
+GAP_COLOUR_TOLERANCE = 0.06
 FOOT_REACH = 14
 STUDIO_DIFFERENCE = 0.02
 PALETTE_SCALE = 50.0
@@ -139,10 +144,29 @@ def without_floor_shadow(mask):
     return out
 
 
+def polygons(traced):
+    if traced and isinstance(traced[0][0], list):
+        return traced
+    return [traced] if traced else []
+
+
 def polygon_mask(shape, polygon):
     im = Image.new("L", (shape[1], shape[0]), 0)
     ImageDraw.Draw(im).polygon([tuple(p) for p in polygon], fill=255)
     return np.asarray(im) > 127
+
+
+def background_colour(rgb):
+    return np.median(np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]), 0)
+
+
+def without_gaps(rgb, mask, seeds):
+    background_like = np.linalg.norm(rgb - background_colour(rgb), axis=-1) < GAP_COLOUR_TOLERANCE
+    seed_mask = np.zeros_like(mask)
+    for x, y in seeds:
+        seed_mask[y, x] = True
+    gaps = flood(seed_mask, mask & background_like)
+    return mask & ~gaps
 
 
 def difference_mask(with_figure, plate):
@@ -363,6 +387,12 @@ def make_masks(targets_path):
                 mask = plain_background_mask(crop)
             if "close" in view:
                 mask = closed_without_holes(mask, view["close"])
+            for polygon in polygons(view.get("keep", [])):
+                mask |= polygon_mask(crop.shape, [(x - x0, y - y0) for x, y in polygon])
+            for polygon in polygons(view.get("cut", [])):
+                mask &= ~polygon_mask(crop.shape, [(x - x0, y - y0) for x, y in polygon])
+            if "gaps" in view:
+                mask = without_gaps(crop, mask, [(x - x0, y - y0) for x, y in view["gaps"]])
             Image.fromarray(np.uint8(mask) * 255).save(concept_mask_path(root, target, view))
             shown = crop * (0.35 + 0.65 * mask[..., None])
             shown[mask & ~erode(mask, 1)] = (1.0, 0.3, 0.2)

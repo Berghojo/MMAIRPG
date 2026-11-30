@@ -63,7 +63,10 @@ Aenderungen sichtbar und in die erwartete Richtung.
   nur auf sich selbst Schatten. Ein Lauf ist rund 2.4x schneller als in der Stadt.
 - `python3 -I tools/concept_compare.py masks docs/concept/targets.json` schneidet die Konzeptfiguren neu aus
   (Hintergrundmodell + Bodenschatten-Schnitt; ein `polygon` im Ziel ersetzt das bei belebtem Hintergrund) und schreibt
-  `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern.
+  `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern. Pro Ansicht
+  korrigieren `cut` (ein Polygon oder eine Liste: Schatten, Haarglanz), `keep` (zu Unrecht verlorene Teile wie Shorts
+  oder Zehen) und `gaps` (Saatpunkte: hintergrundfarbige Luecken zwischen Arm und Rumpf oder den Beinen werden
+  geflutet und entfernt) die Maske.
 - Konsistente Masken: KI-Blaetter widersprechen sich zwischen den Ansichten (Schuetze: Ruecken rund 15 % schmaler als
   die Front, eine Seite um gut einen Grad gekippt), 99 % IoU gegen das rohe Blatt sind fuer einen einzigen Koerper
   unmoeglich. `tools/consistent_concept_masks.py` leitet pro Koerperziel Silhouetten ab, die ein Koerper treffen kann:
@@ -229,13 +232,16 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
 - Muskelrelief als Normal-Map in den UVs des MakeHuman-Koerpers: `assets/human/skin_muscle.dds` (weiblich,
   maennlich, Bindung 10), pro Figur nach Muskel- und Gewichtsregler eingeblendet (`SlotMaterial::muscleRelief`,
   `DynamicInstance`, `surface.w`), damit ein beleibter Stadtbewohner kein Sixpack bekommt.
-- `tools/bake_muscle_relief.py` baut das Relief prozedural: `tools/muscle_anatomy.py` beschreibt jeden Muskel als
-  weichen Bauch und die Trennlinien als Furchen, je Geschlecht mit eigener Hoehe in Millimetern (maennlich: Brust,
-  Sixpack mit Linea alba, Schraege, Saegemuskel, Deltoid, Bizeps, Trizeps, Unterarm, Trapez, Latissimus,
-  Rueckenstrecker, Gesaess, Quadrizeps, Beinbeuger, Waden; weiblich dieselben Gruppen deutlich flacher, nichts auf der
-  Brust). Die Lage ist relativ zu den Rig-Gelenken und den gemessenen Querschnitten angegeben und auf die Koerperteile
-  begrenzt, das Relief folgt also einer geaenderten Koerperform nach einem neuen Bake. Ausgewertet wird pro Texel auf
-  dem Bind-Mesh, die Normalen entstehen mit metrischen Steigungen und passen so zum Tangentenrahmen im Shader.
+- Das Relief ist von Hand gelegt: `tools/blender/bodies/muscles.py` setzt jeden Muskelbauch, jede Furche und jeden
+  Grat einzeln auf die Bind-Haut des handmodellierten Koerpers (Punkte per Strahl vom Knochen bzw. der Rumpfachse auf
+  die Haut, links gelegt und gespiegelt; Hoehen in Millimetern je Geschlecht; maennlich: Brust mit Unterkante, Sixpack
+  mit Linea alba und Zwischensehnen, Schraege, Saegemuskel, Deltoid, Bizeps, Trizeps, Unterarm, Trapez, Latissimus,
+  Schulterblatt, Rueckenstrecker, Gesaess, Quadrizeps mit Vastus medialis, Sartorius, Beinbeuger, Waden, Schienbein;
+  weiblich weich: Schluesselbeine, Mittellinie, Nabel, Wirbelsaeule, Schulterblaetter, Rueckengruebchen, nichts auf der
+  Brust). Ergebnis ist die Strich-Datei `assets/models/bodies/human_muscles.json` (`tools/blender/mm_relief.py`);
+  `tools/bake_muscle_relief.py` wertet sie pro Texel auf dem Bind-Mesh aus, die Steigungen entstehen als zentrale
+  Differenzen in 3D im Rahmen der glatten Bind-Normale (keine UV-Ableitungen, also keine Kanten an Dreiecken und
+  UV-Naehten). Das prozedurale `tools/muscle_anatomy.py` backt das Relief nicht mehr.
 - `tools/preview_muscle_relief.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten (CPU-Rasterizer,
   Front, Ruecken, Seiten, Nahaufnahmen). Die grossen Massen (Deltoid, Brustmuskel, Waden) gehoeren weiter in die
   Silhouette (Fit).
@@ -246,8 +252,8 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   einem Fit: erst Unterwaesche, dann Muskelrelief. `skin_underwear.dds` (Bindung 19) traegt Kantenabstand und Stoff/Metall,
   `skin_underwear_normal.dds` (Bindung 20) das Stoffrelief; DYNAMIC_FS bildet daraus Kante, Paspel, Satinglanz und Metall.
   `tools/preview_underwear.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten.
-- Aelterer Prototyp: `tools/muscle_relief/` (Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`), vom
-  prozeduralen Bake abgeloest.
+- Aeltere Prototypen: `tools/muscle_relief/` (Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`) und der
+  prozedurale Bake, beide vom handgelegten Relief abgeloest.
 - Die Pilotregler (Hero: Muskel 1.0 / Gewicht 0.3, Gunslinger: 0.78 / 0.12) sind bereits gesetzt.
 
 ### Phase 3 (optional): KI-Bild-zu-3D fuer Waffen und Requisiten
