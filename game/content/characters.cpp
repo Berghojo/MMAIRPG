@@ -946,7 +946,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (slots[k] == SKIN) hairShadow(S.layers, fitted);
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
-            static constexpr float BODY_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
+            static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0f, 0.004f, 0.007f};
             const std::vector<MeshData> skinParts = splitSkin(S, fitted, slots[k] == SKIN);
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 const bool lashesInvisibleInCrowd = slots[k] == LASH && lod == 2;

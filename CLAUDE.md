@@ -34,6 +34,15 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
+- Human bodies are sculpted by hand on the MakeHuman mesh (same topology, so UVs, weights, sliders and face stay valid):
+  `tools/blender/bodies/human.py` applies brush strokes from `tools/blender/mm_sculpt.py` (inflate, grab, limb/torso
+  cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
+  skeleton proportions (`--proportions`), and writes `assets/models/bodies/human.mhc` (offsets per render vertex plus
+  shoulder inset and arm length per gender; preferred over `assets/human/concept_fit.mhc`, `MM_HUMAN_BODY_SHAPE`
+  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). Judge against
+  the concept sheet and the masks, then rebake underwear and muscle relief (assets/human/README.md). Body tests only
+  guard validity: placeholder plates and modelled pieces may sink a few millimetres into a reshaped body
+  (`BODY_SINK_TOLERANCE`, `PLACEHOLDER_PLATE_SINK`, at most 1 % of a piece's vertices); refit the armour, not the body.
 
 ## Quality gate
 

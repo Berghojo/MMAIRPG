@@ -198,7 +198,7 @@ uint64_t characterBuildStamp(const std::string& executable) {
     if (!ec) h = (h ^ uint64_t(t.time_since_epoch().count())) * 1099511628211ull;
     h = (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
     h = (h ^ fileHash(humanAssetDir() + "/underwear.mhu")) * 1099511628211ull;
-    h = (h ^ fileHash(humanAssetDir() + "/concept_fit.mhc")) * 1099511628211ull;
+    h = (h ^ fileHash(humanBodyShapePath())) * 1099511628211ull;
     return (h ^ modelAssetsHash()) * 1099511628211ull;
 }
 

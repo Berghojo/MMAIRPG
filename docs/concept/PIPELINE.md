@@ -75,6 +75,9 @@ Aenderungen sichtbar und in die erwartete Richtung.
 - Pose je Ansicht ist erlaubt, Koerperverformung je Ansicht nicht (ein Koerper im Spiel): `--armwinkel`,
   `--beinwinkel`, `--armvor`, `--ellbogen`, `--neigung` (ganze Figur um die Huefte), `--schulter` (Schultern
   hochgezogen, Armwinkel bleibt). Die Seiten des Schuetzen-Blatts zeigen haengende Arme.
+- Die Menschenkoerper sind jetzt von Hand modelliert: `tools/blender/bodies/human.py` (Pinselstriche auf dem
+  MakeHuman-Netz, `tools/blender/mm_sculpt.py`) schreibt `assets/models/bodies/human.mhc`, das Spiel nimmt es vor
+  `concept_fit.mhc`. Der Abgleich unten bleibt das Mass, die Form entsteht von Hand.
 - `tools/fit_concept_body.py` passt die Menschenkoerper an (`assets/human/concept_fit.mhc`, Korrektur in Bindungslage
   je Geschlecht, gilt fuer alle Menschenkoerper). Zuerst das Skelett: Schultergelenke nach innen und Armlaenge
   je Geschlecht aus den Proportionszielen unten (nicht angepasst: das Blatt verkuerzt die Arme vorn und hinten, und die
