@@ -4,6 +4,17 @@ Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependen
 `third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are procedural synthesis in `engine/audio/` plus optional CC0 recordings in `assets/audio/` (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
+## Art direction: hand-modelled, not procedural
+
+- Visible content (characters, outfits, armour, weapons, buildings, props, map layouts) is modelled by hand in a DCC
+  tool (Blender) to match the concept art in `docs/concept/`; the engine only imports it. Do not write new procedural
+  generators, and do not extend the SDF sculptor (`sculpt_*.cpp`, `armour_*.cpp`), the code-built buildings or the
+  recipe meshes to get closer to the concept: they are placeholders until a hand-made asset replaces them.
+- Hand-made assets bring their own LOD chain (any number of levels) and may be open meshes (coats open at the front or
+  back, single-sided cloth). Tests check validity and budgets (indices, skin weights, every LOD cheaper than the nearer
+  one, triangle budgets), never a fixed LOD count or a garment shape a generator happened to produce.
+- Seeded determinism (invariant 4) still holds for the sim and whatever world generation remains.
+
 ## Quality gate
 
 `tools/check.sh` is the single definition of "green": warning-free build with `-Werror`, unit tests,

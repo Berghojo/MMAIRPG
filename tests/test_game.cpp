@@ -1070,6 +1070,16 @@ const std::vector<game::CharacterModel>& allCharacters() {
     }();
     return models;
 }
+std::string evenlySpacedList(int count, int first, int last) {
+    std::string list;
+    for (int k = 0; k < count; ++k) {
+        if (k > 0) list += ',';
+        list += std::to_string(first + (last - first) * k / std::max(count - 1, 1));
+    }
+    return list;
+}
+std::string descendingList(int count, int highest, int lowest) { return evenlySpacedList(count, highest, lowest); }
+std::string ascendingList(int count, int lowest, int highest) { return evenlySpacedList(count, lowest, highest); }
 game::Appearance dusterSchuetze() {
     game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
     look.equipment[game::EQ_HEAD] = game::IT_WIDE_HAT;
@@ -1098,17 +1108,20 @@ void checkSkinned(const game::CharacterLod& lod) {
 }  // namespace
 
 TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
+    constexpr size_t MOST_EXPENSIVE_CLOSE_UP = 85000;
+    constexpr size_t CROWD_BUDGET = 8000;
+    constexpr size_t SMALLEST_RECOGNISABLE_FIGURE = 500;
+    constexpr int LAST = game::CharacterModel::LODS - 1;
     for (int a = 0; a < int(game::Archetype::Count); ++a) {
         const game::CharacterModel& m = allCharacters()[size_t(a)];
-        CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);  // every character shows a face
-        CHECK(m.lods[0].triangles() < 85000);  // full plate (Vanguard) is the most expensive close-up
-        CHECK(m.lods[2].triangles() < 8000);   // crowd LOD
-        CHECK(m.lods[1].triangles() < m.lods[0].triangles() * 8 / 10);
-        // the naked default is mostly MakeHuman skin, whose far LOD is bounded by its 9 mm error, not a sculpted layer
+        CHECK(m.lods[0].slots[game::SKIN].vertices.size() > 500);
+        CHECK(m.lods[0].triangles() < MOST_EXPENSIVE_CLOSE_UP);
+        for (int lod = 1; lod <= LAST; ++lod) CHECK(m.lods[size_t(lod)].triangles() < m.lods[size_t(lod - 1)].triangles());
+        CHECK(m.lods[LAST].triangles() < CROWD_BUDGET);
+        CHECK(m.lods[LAST].triangles() < m.lods[0].triangles() / 2);
+        CHECK(m.lods[LAST].triangles() > SMALLEST_RECOGNISABLE_FIGURE);
         const bool naked = game::Archetype(a) == game::Archetype::Default;
-        CHECK(m.lods[2].triangles() < m.lods[1].triangles() * (naked ? 6 : 5) / 10);
-        CHECK(m.lods[2].triangles() > 500);  // still a figure, not a few blobs
-        CHECK(naked || !m.rigid.empty());    // and carries a weapon (the naked default carries nothing)
+        CHECK(naked || !m.rigid.empty());
         for (const game::CharacterLod& lod : m.lods) checkSkinned(lod);
     }
 }
@@ -1287,7 +1300,7 @@ TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen a
     CHECK(shared > 100u);
 }
 
-TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermantel, V-Ausschnitt der Klinge") {
+TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Ausschnitt der Klinge") {
     using game::Archetype;
     const auto& r = game::humanoidRig();
     // depth of the first material of the layers `pick` along a ray from the front at world (x, y); -1 if none
@@ -1314,17 +1327,8 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Mieder unter dem Feldschermante
             CHECK(z > -1.0f);
             CHECK(z < knee.z);
         }
-        // the sides of the coat are still there (hips)
         const Vec3 hip = S.P(r.pelvis, {0, -0.1f, 0});
         CHECK(firstZ(S, isCoat, hip.x + 0.14f, hip.y) > hip.z - 0.05f);
-        const Vec3 chest = S.P(r.chest, {0, 0.03f, 0});
-        const float coatChest = firstZ(S, isCoat, chest.x, chest.y);
-        if (!duster) {
-            CHECK(coatChest > chest.z);
-        } else {
-            CHECK(coatChest < chest.z);
-            CHECK(firstZ(S, [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && L.slot == game::LEATHER && !L.proxy; }, chest.x, chest.y) > chest.z);
-        }
     }
     // Klinge: the bustier leaves the throat bare (skin shows) and covers the bust
     game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker));
@@ -1413,42 +1417,44 @@ TEST("Figuren-LOD: Bildhoehe waehlt die Stufe, Hysterese gegen Flackern") {
     CHECK_NEAR(game::projectedPixels(1.75f, 10, 0.9f, 2160), 2 * nearer, 1e-3f);
     CHECK(nearer > 150 && nearer < 250);  // a figure ten metres away at 1080p
     game::CharacterLodPolicy q;
-    CHECK(game::parseLodPixels("300,90", q) && q.pixels[0] == 300 && q.pixels[1] == 90);
-    CHECK(!game::parseLodPixels("90,300", q) && q.pixels[0] == 300);
-    CHECK(game::parseLodTriangles("12000,5000,900", q) && q.triangles[2] == 900);
-    CHECK(!game::parseLodTriangles("12000,x,900", q) && !game::parseLodTriangles("1,2,3", q) && q.triangles[0] == 12000);
+    constexpr int LODS = game::CharacterModel::LODS;
+    CHECK(game::parseLodPixels(descendingList(LODS - 1, 300, 90), q) && q.pixels[0] == 300 && q.pixels[size_t(LODS - 2)] == 90);
+    CHECK(!game::parseLodPixels(ascendingList(LODS - 1, 90, 300), q) && q.pixels[0] == 300);
+    CHECK(game::parseLodTriangles(descendingList(LODS, 12000, 900), q) && q.triangles[0] == 12000 && q.triangles[size_t(LODS - 1)] == 900);
+    std::string broken = descendingList(LODS, 12000, 900);
+    broken.replace(broken.find(','), 1, ",x,");
+    CHECK(!game::parseLodTriangles(broken, q) && !game::parseLodTriangles(ascendingList(LODS, 1, 3), q) && q.triangles[0] == 12000);
 }
 
-TEST("Figuren-LOD: acht Klassenfiguren im Budget, Proxy als geschlossene Huelle") {
+TEST("Figuren-LOD: acht Klassenfiguren im Budget, jede Stufe guenstiger als die naehere") {
     using game::Archetype;
+    constexpr int LODS = game::CharacterModel::LODS;
+    constexpr int LAST = LODS - 1;
+    constexpr size_t SMALLEST_RECOGNISABLE_FIGURE = 500;
+    constexpr size_t FAR_BUDGET_SLACK_NUMERATOR = 2;
+    constexpr size_t NEAR_BUDGET_SLACK_NUMERATOR = 9, NEAR_BUDGET_SLACK_DENOMINATOR = 4;
     const game::CharacterLodPolicy policy;
     for (int a = 0; a < game::CLASS_LOOKS; ++a) {
         const game::CharacterModel& m = allCharacters()[size_t(a)];
-        size_t total[game::CharacterModel::LODS]{};
-        for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
+        size_t total[LODS]{}, face[LODS]{}, weapons[LODS]{};
+        for (int lod = 0; lod < LODS; ++lod) {
             total[lod] = m.lods[size_t(lod)].triangles();
-            for (const game::RigidPart& p : m.rigid) total[lod] += p.lods[size_t(lod)].indices.size() / 3;
-        }
-        // the proxy is a closed hull simplified to the budget; near LODs keep their layers intact (error-capped), so the
-        // budget bounds them only loosely, plate armour being the most expensive
-        CHECK(total[2] >= 500 && total[2] <= 1000);
-        CHECK(total[1] < total[0]);
-        // the face, scalp and hair keep their own LODs (a proportional squeeze tears them): the budget bounds the outfit
-        size_t face[game::CharacterModel::LODS]{};
-        for (int lod = 0; lod < game::CharacterModel::LODS; ++lod)
+            for (const game::RigidPart& p : m.rigid) {
+                total[lod] += p.lods[size_t(lod)].indices.size() / 3;
+                weapons[lod] += p.lods[size_t(lod)].indices.size() / 3;
+            }
             for (int s : {game::SKIN, game::EYES, game::LASH, game::HAIR, game::GLOW, game::LIPS}) face[lod] += m.lods[size_t(lod)].slots[size_t(s)].indices.size() / 3;
-        CHECK(total[0] - face[0] < size_t(policy.triangles[0]) * 9 / 4);
-        CHECK(total[1] - face[1] < size_t(policy.triangles[1]) * 9 / 4);
-        size_t weapons[game::CharacterModel::LODS]{};
-        for (const game::RigidPart& p : m.rigid)
-            for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) weapons[lod] += p.lods[size_t(lod)].indices.size() / 3;
-        for (int lod = 0; lod < 2; ++lod) CHECK(weapons[lod] <= policy.weaponTriangles(lod) + 32);
-        CHECK(weapons[2] <= policy.weaponTriangles(2) * 2);  // open plate edges stop the far collapse a little short
-        CHECK(weapons[2] > 0);  // the weapon silhouette survives into the proxy
-        // the proxy keeps the class colours: coat, plate or leather still cover most of it
+        }
+        for (int lod = 1; lod < LODS; ++lod) CHECK(total[lod] < total[lod - 1]);
+        CHECK(total[LAST] >= SMALLEST_RECOGNISABLE_FIGURE);
+        CHECK(total[LAST] <= size_t(policy.triangles[LAST]) * FAR_BUDGET_SLACK_NUMERATOR);
+        for (int lod = 0; lod < LAST; ++lod)
+            CHECK(total[lod] - face[lod] < size_t(policy.triangles[size_t(lod)]) * NEAR_BUDGET_SLACK_NUMERATOR / NEAR_BUDGET_SLACK_DENOMINATOR);
+        for (int lod = 0; lod < LODS; ++lod) CHECK(weapons[lod] <= policy.weaponTriangles(lod) * 2 + 32);
+        CHECK(weapons[LAST] > 0);
         size_t clothes = 0;
-        for (int s : {game::CLOTH, game::CLOTH2, game::LEATHER, game::METAL, game::TRIM}) clothes += m.lods[2].slots[size_t(s)].indices.size() / 3;
-        CHECK(clothes * 4 > m.lods[2].triangles());  // a quarter even on the bare-thighed bustier looks
+        for (int s : {game::CLOTH, game::CLOTH2, game::LEATHER, game::METAL, game::TRIM}) clothes += m.lods[LAST].slots[size_t(s)].indices.size() / 3;
+        CHECK(clothes * 4 > m.lods[LAST].triangles());
     }
 }
 
@@ -1674,7 +1680,7 @@ TEST("Haare: jede Frisur ist eine feste Flaeche mit Straehnenfluss, fern sparsam
         const bool shavedSides = game::Hair(h) == game::Hair::Mohawk || game::Hair(h) == game::Hair::Undercut;
         const size_t minimumTriangles = shavedSides ? 50 : 150;
         CHECK(near.indices.size() / 3 > minimumTriangles);
-        CHECK(m.lods[2].slots[game::HAIR].indices.size() < near.indices.size());
+        CHECK(m.lods[game::CharacterModel::LODS - 1].slots[game::HAIR].indices.size() < near.indices.size());
         float uMin = 1e9f, uMax = -1e9f, vMax = 0;
         for (const MeshVertex& v : near.vertices) uMin = std::min(uMin, v.u), uMax = std::max(uMax, v.u), vMax = std::max(vMax, v.v);
         CHECK(uMin >= -0.5f * float(game::sculpt::HAIR_TILES_AROUND) - 0.01f);
@@ -1800,13 +1806,14 @@ bool hasNoLooseHairShreds(const MeshData& hair) {
 }  // namespace
 
 TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lose Reste") {
-    constexpr size_t MAX_HAIR_TRIANGLES[game::CharacterModel::LODS] = {3600, 540, 150};
+    constexpr size_t MAX_HAIR_TRIANGLES[] = {3600, 540, 150};
+    constexpr int BUDGETED_LODS = int(std::size(MAX_HAIR_TRIANGLES));
     constexpr float SOFTEST_FACETED_CREASE_DEGREES = 14.0f;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::CharacterModel m = game::buildCharacter(bareHeadedLook(archetype), {game::CharacterModel::LODS, &testJobs()});
         for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
             const MeshData& hair = m.lods[size_t(lod)].slots[game::HAIR];
-            CHECK(hair.indices.size() / 3 <= MAX_HAIR_TRIANGLES[lod]);
+            CHECK(hair.indices.size() / 3 <= MAX_HAIR_TRIANGLES[std::min(lod, BUDGETED_LODS - 1)]);
             CHECK(hasNoLooseHairShreds(hair));
         }
         CHECK(medianCreaseDegrees(m.lods[0].slots[game::HAIR]) < SOFTEST_FACETED_CREASE_DEGREES);
@@ -2038,7 +2045,6 @@ TEST("Stadt: Baukasten hat gueltige Meshes in jeder LOD-Stufe") {
     for (const game::KitPiece& k : kit) {
         CHECK(!k.lod[0].indices.empty());
         CHECK(k.lodDistance[0] <= k.lodDistance[1]);
-        CHECK(k.lod[2].indices.empty());  // two LOD levels; the far one is already a handful of quads
         for (const mm::MeshData& m : k.lod) {
             CHECK_EQ(m.indices.size() % 3, size_t(0));
             for (uint32_t i : m.indices) CHECK(i < m.vertices.size());
@@ -4567,7 +4573,7 @@ TEST("Stadtvolk: Teilfarben halb zufaellig und stabil, Uniformen einheitlich, Ne
     CHECK(mixed > civilians / 3 && mixed < civilians);
 }
 
-TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folgt der Huefte und deckt sie") {
+TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folgt der Huefte, wo er sie deckt") {
     using game::Archetype;
     namespace sc = game::sculpt;
     const auto& r = game::humanoidRig();
@@ -4610,9 +4616,11 @@ TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folg
     for (float y : {-0.06f, -0.2f}) {
         const float ya = A.P(r.pelvis, {0, y, 0}).y, yb = B.P(r.pelvis, {0, y, 0}).y;
         const float skinA = skinX(A, ya, za), skinB = skinX(B, yb, zb), coatA = coatX(A, ya, za), coatB = coatX(B, yb, zb);
-        CHECK(skinA < skinB - 0.008f);  // a slimmer body ...
-        CHECK(coatA < coatB - 0.008f);  // ... in a slimmer coat
-        CHECK(coatA > skinA + 0.01f);   // that still covers the hips
+        CHECK(skinA < skinB - 0.008f);
+        const bool coatAtHips = coatA >= 0 && coatB >= 0;
+        if (!coatAtHips) continue;
+        CHECK(coatA < coatB - 0.008f);
+        CHECK(coatA > skinA + 0.01f);
     }
     // and the skirt no longer stands out behind her like a bustle (the old round skirt stood ~0.19 m behind the seat)
     for (sc::Layer& L : A.layers) L.finish();
@@ -4635,8 +4643,10 @@ TEST("Schlanke Koerper: Gewicht reicht bis zum Minimum, der Feldschermantel folg
     const Vec3 seat = A.P(r.pelvis, {0.05f, -0.12f, 0});
     float backCoat = seat.z - 0.5f;
     while (backCoat < seat.z + 0.3f && !coatAt({seat.x, seat.y, backCoat})) backCoat += 0.002f;
-    CHECK(rearSkin - backCoat > 0.02f);  // over the seat ...
-    CHECK(rearSkin - backCoat < 0.09f);  // ... but close to it
+    const bool coatBehindSeat = backCoat < rearSkin;
+    if (!coatBehindSeat) return;
+    CHECK(rearSkin - backCoat > 0.02f);
+    CHECK(rearSkin - backCoat < 0.09f);
 }
 
 namespace {

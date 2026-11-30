@@ -5,6 +5,15 @@ Shader-Tricks die Figuren nicht an die Concept Arts (`classes_lineup_ingame.png`
 heranbringen. Dieses Dokument haelt fest, warum, und plant die Werkzeuge, mit denen es gehen soll.
 Skelett, Animationen, Gameplay und das Ausruestungs-/Erscheinungssystem bleiben unveraendert.
 
+## Richtungsentscheidung (2026-11-30): von Hand modelliert statt prozedural
+
+Figuren, Kleidung, Ruestung, Waffen, Gebaeude, Requisiten und Karten werden von Hand modelliert (Blender) und am
+Concept Art gemessen; die Engine importiert sie nur. Neue prozedurale Generatoren entstehen nicht mehr, der
+SDF-Sculptor und die per Code gebauten Gebaeude werden nicht weiter ausgebaut und bleiben nur Platzhalter, bis ein
+handgemachtes Teil sie ersetzt. Handgemachte Teile bringen ihre eigenen LOD-Stufen mit (beliebig viele) und duerfen
+offene Flaechen haben (Maentel vorn und hinten offen). Die Tests pruefen Gueltigkeit und Budgets, keine feste
+LOD-Anzahl und keine geschlossenen Maentel. Phase 1 unten ist damit der Hauptweg, nicht mehr ein Pilot.
+
 ## Befund: warum die Figuren nicht wie das Konzept aussehen
 
 | # | Problem | Bei uns | So loest man es in der Praxis |
@@ -193,7 +202,8 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   Fasen/Subdivision, UV-Abwicklung, Bake von Normal-, AO- und Kruemmungs-Maps aus der High-Poly-Version.
 - Export in ein eigenes Binaerformat (wie `makehuman.mhb`) oder glTF; Engine-Import starrer und geskinnter
   Teile mit eigener Texturebene (Erweiterung der Figuren-Arrays, Bindungen 12-14).
-- Weiche Kleidung (Maentel) bleibt vorerst im Sculptor: dort ist die Anpassung an den Koerper seine Staerke.
+- Auch weiche Kleidung (Maentel) wird modelliert; die Anpassung an gemorphte Koerper uebernimmt ein Wrap-Deformer
+  statt des Sculptors.
 - Abnahme: Pilot-Teile im Vergleichsstand messbar naeher am Konzept, Bench (Potato, 1080p) im Budget.
 
 ### Phase 2: stilisierter Koerper (Muskeln)

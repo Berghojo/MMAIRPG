@@ -22,6 +22,10 @@ deren Inhalt `playtest` offenbar in anderer Form (Squash) enthaelt: vor dem Loes
 
 ## Figuren nach Concept Art (docs/concept/PIPELINE.md, HANDOFF.md)
 
+- Richtung seit 2026-11-30: alles von Hand modellieren (Blender), keine neuen prozeduralen Generatoren. Als Erstes
+  fehlt der Import: Format (glTF oder eigenes Binaerformat wie `makehuman.mhb`) fuer starre und geskinnte Teile mit
+  eigener LOD-Kette, dann Wrap-Deformer fuer Kleidung auf gemorphten Koerpern.
+
 - Koerper Schuetze (`--nackt`, 2026-11-25 auf llvmpipe geprueft): Muskelrelief und gemalte Unterwaesche sind fertig;
   Silhouette 76-83 % IoU zu den Konzeptmasken. Offen: Kontrast im Studio niedriger als im Konzept (~17 statt ~24),
   Lippenfarbe der Frau sehr gesaettigtes Rot, Haar wirkt von vorn wie eine enge Kappe.

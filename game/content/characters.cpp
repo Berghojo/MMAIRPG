@@ -828,18 +828,28 @@ bool parseList(const std::string& s, std::array<T, N>& out) {
     out = v;
     return true;
 }
+
+template <size_t N, typename T>
+bool strictlyDescending(const std::array<T, N>& v) {
+    return std::adjacent_find(v.begin(), v.end(), [](T nearer, T farther) { return nearer <= farther; }) == v.end();
+}
+
+template <size_t N, typename T>
+bool nonIncreasing(const std::array<T, N>& v) {
+    return std::adjacent_find(v.begin(), v.end(), [](T nearer, T farther) { return nearer < farther; }) == v.end();
+}
 }  // namespace
 
 bool parseLodPixels(const std::string& s, CharacterLodPolicy& policy) {
     std::array<float, CHARACTER_LODS - 1> v{};
-    if (!parseList(s, v) || v[0] <= v[1]) return false;
+    if (!parseList(s, v) || !strictlyDescending(v)) return false;
     policy.pixels = v;
     return true;
 }
 
 bool parseLodTriangles(const std::string& s, CharacterLodPolicy& policy) {
     std::array<uint32_t, CHARACTER_LODS> v{};
-    if (!parseList(s, v) || v[0] < v[1] || v[1] < v[2]) return false;
+    if (!parseList(s, v) || !nonIncreasing(v)) return false;
     policy.triangles = v;
     return true;
 }
