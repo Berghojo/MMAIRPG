@@ -29,15 +29,16 @@ const game::MapPlan& cachedMap(game::MapId id) {
 
 }
 
-TEST("Karten: sechs Aetherhaven-Bezirke deterministisch, gueltige Namen und Schluessel") {
-    static_assert(game::MAP_COUNT == 6);
+TEST("Karten: sechs Aetherhaven-Bezirke und Atoxic deterministisch, gueltige Namen und Schluessel") {
+    static_assert(game::MAP_COUNT == 7);
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         const game::MapId id = game::MapId(i);
         const game::MapInfo& info = game::mapInfo(id);
         CHECK(info.key && *info.key);
         CHECK(info.name && *info.name);
         CHECK(info.motto && *info.motto);
-        CHECK(std::strcmp(info.city, "AETHERHAVEN") == 0);
+        const char* expectedCity = id == game::MapId::Atoxic ? "ATOXIC" : "AETHERHAVEN";
+        CHECK(std::strcmp(info.city, expectedCity) == 0);
         game::MapId parsed = game::MapId::Count;
         CHECK(game::parseMapId(info.key, parsed));
         CHECK_EQ(int(parsed), i);
@@ -52,7 +53,7 @@ TEST("Karten: sechs Aetherhaven-Bezirke deterministisch, gueltige Namen und Schl
     CHECK(!game::parseMapId("unbekannt", dummy));
 }
 
-TEST("Karten: Aufzugsnetz symmetrisch und alle sechs Bezirke gegenseitig erreichbar") {
+TEST("Karten: Aufzugsnetz symmetrisch und alle sieben Karten gegenseitig erreichbar") {
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         const game::MapPlan& m = cachedMap(game::MapId(i));
         for (size_t ei = 0; ei < m.elevators.size(); ++ei) {

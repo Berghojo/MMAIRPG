@@ -40,6 +40,7 @@ const std::vector<MapLink> LINKS = {
     {MapId::Hafenviertel, 1, MapId::Wissenschaftsbezirk, 0},
     {MapId::DieTiefe, 3, MapId::Hafenviertel, 0},
     {MapId::DieTiefe, 2, MapId::Aussenbezirk, 1},
+    {MapId::Industriebezirk, 2, MapId::Atoxic, 0},
 };
 
 float smooth01(float a, float b, float x) {

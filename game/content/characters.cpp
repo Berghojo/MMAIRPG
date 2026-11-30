@@ -1216,6 +1216,11 @@ float projectedPixels(float height, float distance, float fovY, float viewportHe
 }
 
 namespace {
+const mm::hs::Soup& authoredModelledLod(const Sculptor::Modelled& part, int lod) {
+    if (lod == 0 || !part.handMade()) return part.soup;
+    return part.fartherLods[std::min(size_t(lod - 1), part.fartherLods.size() - 1)];
+}
+
 template <size_t N, typename T>
 bool parseList(const std::string& s, std::array<T, N>& out) {
     std::array<T, N> v{};
@@ -1240,18 +1245,28 @@ bool parseList(const std::string& s, std::array<T, N>& out) {
     out = v;
     return true;
 }
+
+template <size_t N, typename T>
+bool strictlyDescending(const std::array<T, N>& v) {
+    return std::adjacent_find(v.begin(), v.end(), [](T nearer, T farther) { return nearer <= farther; }) == v.end();
+}
+
+template <size_t N, typename T>
+bool nonIncreasing(const std::array<T, N>& v) {
+    return std::adjacent_find(v.begin(), v.end(), [](T nearer, T farther) { return nearer < farther; }) == v.end();
+}
 }  // namespace
 
 bool parseLodPixels(const std::string& s, CharacterLodPolicy& policy) {
     std::array<float, CHARACTER_LODS - 1> v{};
-    if (!parseList(s, v) || v[0] <= v[1]) return false;
+    if (!parseList(s, v) || !strictlyDescending(v)) return false;
     policy.pixels = v;
     return true;
 }
 
 bool parseLodTriangles(const std::string& s, CharacterLodPolicy& policy) {
     std::array<uint32_t, CHARACTER_LODS> v{};
-    if (!parseList(s, v) || v[0] < v[1] || v[1] < v[2]) return false;
+    if (!parseList(s, v) || !nonIncreasing(v)) return false;
     policy.triangles = v;
     return true;
 }
@@ -1320,7 +1335,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     m.lodCount = std::clamp(opts.lods, 1, CharacterModel::LODS);
     Sculptor S(a);
     for (int lod = 0; lod < CHARACTER_LODS; ++lod) S.weaponTriangles[size_t(lod)] = opts.policy.weaponTriangles(lod);
-    const char* glbPath = heroGlbPath(a);
+    const char* glbPath = opts.authoredOutfits ? heroGlbPath(a) : nullptr;
     bool glbLoaded = false;
     if (glbPath && !resolveAssetPath(glbPath).empty()) {
         S.buildBody();
@@ -1385,9 +1400,12 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         for (int lod = 0; lod < m.lodCount; ++lod) {
             if (lod == CHARACTER_LODS - 1 && proxyCovers(part.slot)) continue;
             static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.004f, 0.015f, 0.045f};
-            mm::hs::Soup soup = part.soup;
-            if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
-            mm::hs::simplify(soup, MODELLED_ERR[lod]);
+            mm::hs::Soup soup = authoredModelledLod(part, lod);
+            if (!part.handMade()) {
+                if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
+                mm::hs::simplify(soup, MODELLED_ERR[lod]);
+            }
+            if (soup.idx.empty()) continue;
             MeshData md = mm::hs::toMesh(soup, part.crease);
             SkinInfluence inf;
             inf.bone[0] = uint8_t(part.bone);

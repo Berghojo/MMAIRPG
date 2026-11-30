@@ -93,9 +93,11 @@ add_library(mm_game_logic STATIC
   game/content/humanface.cpp
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
+  game/content/model_asset.cpp
   game/content/weapons.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
+  game/content/armour_assets.cpp
   game/content/armour_gear.cpp
   game/content/armour_hips.cpp
   game/content/world_rules.cpp

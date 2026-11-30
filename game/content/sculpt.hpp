@@ -6,12 +6,14 @@
 #include <cmath>
 #include <deque>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "engine/core/math.hpp"
 #include "engine/render/hardsurface.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/model_asset.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/sim/character.hpp"
@@ -192,6 +194,9 @@ public:
         int bone2 = -1;
         float w2a = 0, w2b = 0;
         mm::Vec3 ga{}, gb{};
+        /** Authored farther LODs of a hand-made piece (LOD 1, 2, ...): used as they are, like its unsimplified LOD 0. */
+        std::vector<mm::hs::Soup> fartherLods;
+        bool handMade() const { return !fartherLods.empty(); }
     };
     static constexpr float ARMOUR_CREASE = 54.0f;
     std::vector<Modelled> modelled;
@@ -277,7 +282,7 @@ public:
         attach(bone, std::move(lods), local, slot);
     }
     /** Triangles the hand-held weapons may use at each LOD (CharacterLodPolicy::weaponTriangles). */
-    std::array<uint32_t, CHARACTER_LODS> weaponTriangles{1520, 760, 152};
+    std::array<uint32_t, CHARACTER_LODS> weaponTriangles{3040, 1520, 304};
 
     // ---- species bodies (sculpt_body.cpp)
     void buildBody();      // anatomy for every species (automatons use it as proxy for clothes and weights)
@@ -311,6 +316,27 @@ void steamThruster(Sculptor& S, int slot, int trimSlot);
 void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int beltSlot, int trimSlot);
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
 
+/**
+ * A hand-modelled armour piece (assets/models/armour/<name>.mmm, authored in the bone's local frame for the left side)
+ * bound to `bone`, mirrored for side 1 and scaled about the joint; material roles resolve to `roles`. False when the
+ * asset is missing, so the caller builds its code placeholder instead.
+ */
+bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, float scale);
+
+constexpr float NOMINAL_LIMB_RADIUS = 0.05f;
+
+/** Moves a point authored around the nominal limb onto `limb`: same axis position and angle, same height above the
+ * surface (the nominal cylinder of NOMINAL_LIMB_RADIUS there, the limb's real radius here). */
+Vec3 wrapAroundLimb(const Loft& limb, Vec3 nominal);
+
+/**
+ * A hand-modelled piece that wraps a limb (knee cop, bracer), authored around a cylinder of NOMINAL_LIMB_RADIUS on the
+ * bone's Y axis and moved onto the limb's real surface (`limb`, from Sculptor::limbLoft) with wrapAroundLimb, so the
+ * piece hugs thin and heavy bodies alike.
+ */
+bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, const Loft& limb);
+
+/** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
 enum class PauldronStyle { Spiked, Rounded, Crested, Winged };
 void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames, PauldronStyle style = PauldronStyle::Spiked);
 void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float inflate, int lames);

@@ -1,4 +1,4 @@
-"""Procedural anatomy for the human muscle relief (used by tools/bake_muscle_relief.py).
+"""Procedural anatomy of the retired muscle relief bake, still used by the concept fit's muscle masses (tools/body_masses.py).
 
 Each body region (torso, upper arms, forearms, thighs, shins) gets a frame along its bone from the rig's joints:
 `along` runs from the proximal joint (0) to the distal one (1), `around` is the elliptic angle round the region's

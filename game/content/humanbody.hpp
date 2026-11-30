@@ -78,6 +78,9 @@ struct ConceptFit {
     float armLength = 1;
     std::vector<mm::Vec3> offsets;
 };
+/** The body shape per gender: the hand-modelled assets/models/bodies/human.mhc (tools/blender/bodies/human.py), else
+ * the fitted assets/human/concept_fit.mhc; MM_HUMAN_BODY_SHAPE names another file ("none": the raw MakeHuman body). */
+std::string humanBodyShapePath();
 const std::array<ConceptFit, 2>& humanConceptFit();
 /** Morphs and fits the MakeHuman body for a human Appearance. Requires humanBodyAvailable(). */
 HumanBody buildHumanBody(const Appearance& a);

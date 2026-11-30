@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <tuple>
@@ -16,6 +17,7 @@
 #include "engine/core/math.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/humanface.hpp"
+#include "game/content/model_asset.hpp"
 #include "game/sim/character.hpp"
 
 #ifndef MM_SOURCE_ASSETS
@@ -442,11 +444,19 @@ std::array<float, PART_COUNT> bodyPartShares(const SkinInfluence& skin) {
     return share;
 }
 
+std::string humanBodyShapePath() {
+    if (const char* chosen = std::getenv("MM_HUMAN_BODY_SHAPE"); chosen && *chosen) return chosen;
+    const std::string handMade = modelAssetDir() + "/bodies/human.mhc";
+    std::error_code ec;
+    if (std::filesystem::exists(handMade, ec)) return handMade;
+    return humanAssetDir() + "/concept_fit.mhc";
+}
+
 const std::array<ConceptFit, 2>& humanConceptFit() {
     static const std::array<ConceptFit, 2> fit = [] {
         constexpr uint32_t MAX_VERTICES = 1u << 20;
         std::array<ConceptFit, 2> f;
-        ByteReader r(readFileBytes(humanAssetDir() + "/concept_fit.mhc"));
+        ByteReader r(readFileBytes(humanBodyShapePath()));
         if (!r.magic("MMCF") || r.get<uint32_t>() != 3) return f;
         const uint32_t count = r.get<uint32_t>();
         if (!r.good() || count > MAX_VERTICES) return f;

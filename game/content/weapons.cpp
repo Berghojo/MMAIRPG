@@ -4,11 +4,13 @@
 #include <cctype>
 #include <cmath>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
 #include "engine/render/glb_loader.hpp"
 #include "game/content/asset_paths.hpp"
+#include "game/content/model_asset.hpp"
 
 namespace game {
 
@@ -18,6 +20,69 @@ using mm::Quat;
 using mm::Vec2;
 using mm::Vec3;
 namespace hs = mm::hs;
+
+namespace {
+
+ModelParts mirrorAcrossX(const ModelParts& m) {
+    const Mat4 mirror = Mat4::scale({-1, 1, 1});
+    auto mirrored = [&](const hs::Soup& soup) {
+        hs::Soup out;
+        out.append(soup, mirror);
+        return out;
+    };
+    ModelParts out;
+    for (int s = 0; s < SLOT_COUNT; ++s) {
+        out[s] = mirrored(m[s]);
+        for (const hs::Soup& far : m.fartherLods[size_t(s)]) out.fartherLods[size_t(s)].push_back(mirrored(far));
+    }
+    for (MovingPart mp : m.moving) {
+        mp.soup = mirrored(mp.soup);
+        for (hs::Soup& far : mp.fartherLods) far = mirrored(far);
+        mp.pivot.x = -mp.pivot.x, mp.axis.x = -mp.axis.x;
+        out.moving.push_back(std::move(mp));
+    }
+    for (VentSpec v : m.vents) {
+        v.pos.x = -v.pos.x, v.dir.x = -v.dir.x;
+        out.vents.push_back(v);
+    }
+    return out;
+}
+
+constexpr MaterialRoles WEAPON_ROLES{METAL, TRIM, LEATHER};
+
+std::vector<hs::Soup> fartherOf(const ModelAssetPart& part) { return {part.lods.begin() + 1, part.lods.end()}; }
+
+void addAssetPart(ModelParts& m, const ModelAssetPart& part) {
+    const int slot = resolveSlot(part.slot, WEAPON_ROLES);
+    if (part.motion == uint8_t(SteamMotion::None)) {
+        m[slot].append(part.lods.front());
+        std::vector<hs::Soup>& farther = m.fartherLods[size_t(slot)];
+        farther.resize(std::max(farther.size(), part.lods.size() - 1));
+        for (size_t k = 1; k < part.lods.size(); ++k) farther[k - 1].append(part.lods[k]);
+        return;
+    }
+    MovingPart mp;
+    mp.slot = slot, mp.soup = part.lods.front(), mp.motion = SteamMotion(part.motion);
+    mp.pivot = part.pivot, mp.axis = normalize(part.axis), mp.amount = part.amount;
+    mp.fartherLods = fartherOf(part);
+    m.moving.push_back(std::move(mp));
+}
+
+ModelParts partsFromAsset(const ModelAsset& asset) {
+    ModelParts m;
+    for (const ModelAssetPart& part : asset.parts) addAssetPart(m, part);
+    for (const ModelAssetVent& v : asset.vents) m.vents.push_back({v.pos, normalize(v.dir), v.size});
+    return m;
+}
+
+const std::optional<ModelAsset>* assetNamed(const char* name) {
+    if (!name) return nullptr;
+    const std::string path = "weapons/" + std::string(name) + ".mmm";
+    const std::optional<ModelAsset>& asset = cachedModelAsset(path);
+    return asset ? &asset : nullptr;
+}
+
+}  // namespace
 
 size_t ModelParts::triangles() const {
     size_t n = 0;
@@ -531,24 +596,7 @@ ModelParts towerShield(float sx) {
         board(u, 0.93f, tp, tn);
         exhaust(m, tp + tn * 0.02f, {0.3f, 1, 0}, 0.06f, 0.011f, 0.16f);
     }
-    if (sx < 0) {
-        const Mat4 mirror = Mat4::scale({-1, 1, 1});
-        ModelParts mm;
-        for (int s = 0; s < SLOT_COUNT; ++s) mm[s].append(m[s], mirror);
-        for (MovingPart mp : m.moving) {
-            hs::Soup soup;
-            soup.append(mp.soup, mirror);
-            mp.soup = std::move(soup);
-            mp.pivot.x = -mp.pivot.x, mp.axis.x = -mp.axis.x;
-            mm.moving.push_back(std::move(mp));
-        }
-        for (VentSpec v : m.vents) {
-            v.pos.x = -v.pos.x, v.dir.x = -v.dir.x;
-            mm.vents.push_back(v);
-        }
-        return mm;
-    }
-    return m;
+    return sx < 0 ? mirrorAcrossX(m) : m;
 }
 
 ModelParts riotShield(float sx) {
@@ -578,12 +626,7 @@ ModelParts riotShield(float sx) {
         board(uv.x, uv.y, p, n);
         m[TRIM].append(hs::rivet(p + n * 0.01f, n, 0.009f));
     }
-    if (sx < 0) {
-        ModelParts mm;
-        for (int s = 0; s < SLOT_COUNT; ++s) mm[s].append(m[s], Mat4::scale({-1, 1, 1}));
-        return mm;
-    }
-    return m;
+    return sx < 0 ? mirrorAcrossX(m) : m;
 }
 
 int weaponSlotForMaterial(const std::string& name) {
@@ -626,7 +669,32 @@ void applyWeaponGlbOverride(const char* relPath, ModelParts& m) {
 
 }  // namespace
 
+const char* weaponAssetName(Weapon w) {
+    switch (w) {
+        case Weapon::Sabre: return "sabre";
+        case Weapon::Cleaver: return "cleaver";
+        case Weapon::Hammer: return "steam_hammer";
+        case Weapon::LanternStaff: return "lantern_staff";
+        case Weapon::Rifle: return "rifle";
+        default: return nullptr;
+    }
+}
+
+const char* offhandAssetName(Offhand o) {
+    switch (o) {
+        case Offhand::RiotShield: return "riot_shield";
+        case Offhand::Cleaver: return "cleaver";
+        case Offhand::TowerShield: return "tower_shield";
+        default: return nullptr;
+    }
+}
+
+bool weaponFromAsset(Weapon w) { return assetNamed(weaponAssetName(w)) != nullptr; }
+
+bool offhandFromAsset(Offhand o) { return assetNamed(offhandAssetName(o)) != nullptr; }
+
 ModelParts modelWeapon(Weapon w) {
+    if (const auto* asset = assetNamed(weaponAssetName(w))) return partsFromAsset(**asset);
     ModelParts m;
     switch (w) {
         case Weapon::Sabre:
@@ -654,6 +722,10 @@ ModelParts modelWeapon(Weapon w) {
 }
 
 ModelParts modelOffhand(Offhand o, float sx) {
+    if (const auto* asset = assetNamed(offhandAssetName(o))) {
+        const ModelParts m = partsFromAsset(**asset);
+        return sx < 0 ? mirrorAcrossX(m) : m;
+    }
     ModelParts m;
     switch (o) {
         case Offhand::RiotShield: return riotShield(sx);

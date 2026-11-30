@@ -1,5 +1,6 @@
 #include "game/content/model_cache.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -12,6 +13,7 @@
 #include "engine/core/bytes.hpp"
 #include "engine/core/jobs.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/content/model_asset.hpp"
 
 namespace game {
 
@@ -174,6 +176,18 @@ uint64_t fileHash(const std::string& path) {
     return h;
 }
 
+uint64_t modelAssetsHash() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::vector<fs::path> files;
+    for (fs::recursive_directory_iterator it(modelAssetDir(), ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_regular_file(ec) && it->path().extension() == ".mmm") files.push_back(it->path());
+    std::sort(files.begin(), files.end());
+    uint64_t h = 0;
+    for (const fs::path& f : files) h = (h ^ fileHash(f.string())) * 1099511628211ull;
+    return h;
+}
+
 uint64_t characterBuildStamp(const std::string& executable) {
     namespace fs = std::filesystem;
     std::error_code ec;
@@ -184,7 +198,8 @@ uint64_t characterBuildStamp(const std::string& executable) {
     if (!ec) h = (h ^ uint64_t(t.time_since_epoch().count())) * 1099511628211ull;
     h = (h ^ fileHash(humanAssetDir() + "/makehuman.mhb")) * 1099511628211ull;
     h = (h ^ fileHash(humanAssetDir() + "/underwear.mhu")) * 1099511628211ull;
-    return (h ^ fileHash(humanAssetDir() + "/concept_fit.mhc")) * 1099511628211ull;
+    h = (h ^ fileHash(humanBodyShapePath())) * 1099511628211ull;
+    return (h ^ modelAssetsHash()) * 1099511628211ull;
 }
 
 std::string defaultModelCacheDir() {

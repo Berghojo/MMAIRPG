@@ -125,10 +125,23 @@ void crest(const Dome& d, float size, hs::Soup& plate, hs::Soup& trim) {
 }
 }  // namespace
 
+namespace {
+const char* pauldronAssetName(PauldronStyle style) {
+    switch (style) {
+        case PauldronStyle::Rounded: return "pauldron_rounded";
+        case PauldronStyle::Crested: return "pauldron_crested";
+        case PauldronStyle::Winged: return "pauldron_winged";
+        default: return "pauldron_spiked";
+    }
+}
+}  // namespace
+
 void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames, PauldronStyle style) {
+    constexpr float NOMINAL_PAULDRON_SIZE = 1.08f;
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
+    if (emitArmourAsset(S, pauldronAssetName(style), ua, s, {slot, trimSlot, LEATHER}, size / NOMINAL_PAULDRON_SIZE)) return;
     const bool rounded = style == PauldronStyle::Rounded;
     const float sScale = rounded ? size * 0.90f : size;
     const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : style == PauldronStyle::Winged ? CRESTED_LAME_POINT * 1.15f : 0.0f;
@@ -202,6 +215,7 @@ void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float infl
         LoftStyle st;
         st.drop = st.rise = 0.25f, st.smooth = 4;
         const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.02f, -0.24f, inflate, st);
+        if (emitWrappedArmourAsset(S, "bracer_lamed", fa, s, {slot, trimSlot, strapSlot}, fl)) continue;
         hs::Soup plate, trim, strap;
         const float len = 0.17f / float(lames);
         for (int i = 0; i < lames; ++i) {
@@ -288,6 +302,7 @@ void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 4;
         const Loft& kl = S.limbLoft(bit(R_SHIN) | bit(R_THIGH), s, sh, 0.09f, -0.12f, over, st);
+        if (emitWrappedArmourAsset(S, gear ? "knee_cop_gear" : "knee_cop", sh, s, {slot, trimSlot, trimSlot}, kl)) continue;
         hs::Soup cop, trim;
         // the cop: a faceted cap over the front of the knee, highest in the middle
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {

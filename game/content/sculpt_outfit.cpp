@@ -2501,42 +2501,64 @@ void stow(Sculptor& S, size_t first, const StowSocket& k) {
 
 namespace {
 /** A weapon's parts welded for simplification: the static slot meshes and the steam-driven moving parts. */
+struct WeldedChain {
+    mm::hs::Soup nearest;
+    std::vector<mm::hs::Soup> farther;
+};
 struct WeldedWeapon {
-    std::array<mm::hs::Soup, SLOT_COUNT> slot;
-    std::vector<mm::hs::Soup> moving;
+    std::array<WeldedChain, SLOT_COUNT> slot;
+    std::vector<WeldedChain> moving;
     size_t triangles = 0;
 };
-WeldedWeapon weld(const ModelParts& m) {
+WeldedChain weldChain(const mm::hs::Soup& nearest, const std::vector<mm::hs::Soup>& farther) {
     constexpr float WELD_ERROR = 0.0004f;
+    WeldedChain chain{nearest, farther};
+    mm::hs::simplify(chain.nearest, WELD_ERROR);
+    for (mm::hs::Soup& soup : chain.farther) mm::hs::simplify(soup, WELD_ERROR);
+    return chain;
+}
+WeldedWeapon weld(const ModelParts& m) {
     WeldedWeapon w;
     for (int s = 0; s < SLOT_COUNT; ++s) {
-        w.slot[size_t(s)] = m[s];
-        mm::hs::simplify(w.slot[size_t(s)], WELD_ERROR);
-        w.triangles += w.slot[size_t(s)].triangles();
+        w.slot[size_t(s)] = weldChain(m[s], m.fartherLods[size_t(s)]);
+        w.triangles += w.slot[size_t(s)].nearest.triangles();
     }
     for (const MovingPart& mp : m.moving) {
-        w.moving.push_back(mp.soup);
-        mm::hs::simplify(w.moving.back(), WELD_ERROR);
-        w.triangles += w.moving.back().triangles();
+        w.moving.push_back(weldChain(mp.soup, mp.fartherLods));
+        w.triangles += w.moving.back().nearest.triangles();
     }
     return w;
 }
-/** A weapon part at every LOD: `share` of each LOD's weapon budget. Up close every part stays; farther out a part
- * whose share is a few triangles is left out (needles, small gears) while the large shapes keep the silhouette. */
-std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const mm::hs::Soup& part, double share, const std::array<uint32_t, CHARACTER_LODS>& budget) {
+constexpr float WEAPON_CREASE_DEGREES = 40.0f;
+
+bool authoredAt(const WeldedChain& chain, int lod) { return lod > 0 && size_t(lod - 1) < chain.farther.size(); }
+
+const mm::hs::Soup& nearestAuthored(const WeldedChain& chain, int lod) {
+    return lod == 0 || chain.farther.empty() ? chain.nearest : chain.farther[std::min(size_t(lod - 1), chain.farther.size() - 1)];
+}
+
+/** A weapon part at every LOD. Authored LODs (hand-made assets) are taken as they are; the rest get `share` of each
+ * LOD's weapon budget, simplified from the nearest authored level: a part whose share is a few triangles is left out
+ * (needles, small gears) while the large shapes keep the silhouette. */
+std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const WeldedChain& part, double share, const std::array<uint32_t, CHARACTER_LODS>& budget) {
     constexpr size_t MIN_PART_TRIANGLES = 12;
     constexpr float UNCAPPED_ERROR = 1.0f;
-    constexpr float CREASE_DEGREES = 40.0f;
     std::array<mm::MeshData, CHARACTER_LODS> out;
     for (int lod = 0; lod < CHARACTER_LODS; ++lod) {
-        size_t target = size_t(share * double(budget[size_t(lod)]));
+        if (authoredAt(part, lod)) {
+            const mm::hs::Soup& soup = part.farther[size_t(lod - 1)];
+            if (!soup.idx.empty()) out[size_t(lod)] = mm::hs::toMesh(soup, WEAPON_CREASE_DEGREES);
+            continue;
+        }
+        const bool handMade = !part.farther.empty();
+        size_t target = handMade && lod == 0 ? part.nearest.triangles() : size_t(share * double(budget[size_t(lod)]));
         if (target < MIN_PART_TRIANGLES) {
             if (lod > 0) continue;
             target = MIN_PART_TRIANGLES;
         }
-        mm::hs::Soup soup = part;
+        mm::hs::Soup soup = nearestAuthored(part, lod);
         if (soup.triangles() > target) mm::simplifyMesh(soup.p, soup.idx, UNCAPPED_ERROR, target);
-        if (!soup.idx.empty()) out[size_t(lod)] = mm::hs::toMesh(soup, CREASE_DEGREES);
+        if (!soup.idx.empty()) out[size_t(lod)] = mm::hs::toMesh(soup, WEAPON_CREASE_DEGREES);
     }
     return out;
 }
@@ -2550,19 +2572,17 @@ void attachWeapons(Sculptor& S) {
     const ModelParts offHand = modelOffhand(off, 1.0f);
     const WeldedWeapon weldedMain = weld(mainHand), weldedOff = weld(offHand);
     const double total = double(std::max<size_t>(1, weldedMain.triangles + weldedOff.triangles));
-    auto share = [&](const mm::hs::Soup& soup) { return double(soup.triangles()) / total; };
-    // hand-modelled weapons (weapons.cpp): one mesh per material slot, in the hand / forearm frame
+    auto share = [&](const WeldedChain& chain) { return double(chain.nearest.triangles()) / total; };
     auto attachModel = [&](int bone, const ModelParts& m, const WeldedWeapon& w, uint8_t hand) {
         const size_t first = S.rigid.size();
         for (int s = 0; s < SLOT_COUNT; ++s) {
-            if (w.slot[size_t(s)].idx.empty()) continue;
+            if (w.slot[size_t(s)].nearest.idx.empty()) continue;
             S.attach(bone, weaponLods(w.slot[size_t(s)], share(w.slot[size_t(s)]), S.weaponTriangles), Mat4{}, s);
             S.rigid.back().hand = hand;
         }
-        // steam machinery: every moving part its own rigid part (same frame, so the holster transform fits too)
         for (size_t k = 0; k < m.moving.size(); ++k) {
             const MovingPart& mp = m.moving[k];
-            if (w.moving[k].idx.empty()) continue;
+            if (w.moving[k].nearest.idx.empty()) continue;
             S.attach(bone, weaponLods(w.moving[k], share(w.moving[k]), S.weaponTriangles), Mat4{}, mp.slot);
             RigidPart& p = S.rigid.back();
             p.hand = hand, p.motion = uint8_t(mp.motion), p.pivot = mp.pivot, p.axis = mp.axis, p.amount = mp.amount;

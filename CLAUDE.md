@@ -4,6 +4,51 @@ Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependen
 `third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are procedural synthesis in `engine/audio/` plus optional CC0 recordings in `assets/audio/` (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
+## Art direction: hand-modelled, not procedural
+
+- Visible content (characters, outfits, armour, weapons, buildings, props, map layouts) is modelled by hand in a DCC
+  tool (Blender) to match the concept art in `docs/concept/`; the engine only imports it. Do not write new procedural
+  generators, and do not extend the SDF sculptor (`sculpt_*.cpp`, `armour_*.cpp`), the code-built buildings or the
+  recipe meshes to get closer to the concept: they are placeholders until a hand-made asset replaces them.
+- Hand-made assets bring their own LOD chain (any number of levels) and may be open meshes (coats open at the front or
+  back, single-sided cloth). Tests check validity and budgets (indices, skin weights, every LOD cheaper than the nearer
+  one, triangle budgets), never a fixed LOD count or a garment shape a generator happened to produce.
+- Seeded determinism (invariant 4) still holds for the sim and whatever world generation remains.
+- Blender workflow: one authored script per asset under `tools/blender/<kind>/` (a fixed model, no seeds or random
+  variation) builds the scene with `tools/blender/mm_kit.py` and writes the committed `.blend` plus the engine file
+  `.mmm` under `assets/models/<kind>/` (`tools/blender/mm_export.py`: collections `LOD0..LODn`, material name = engine
+  slot, moving parts = objects with `mm_motion`/`mm_amount` (pivot = origin, axis = local +Z), vents = empties with
+  `mm_vent`). Run with Blender's Python module (`pip install bpy==5.3.0`, Python 3.13): `python -I tools/blender/weapons/rifle.py`;
+  `MM_PREVIEW=<dir>` adds Cycles CPU renders per LOD. Coordinates are engine metres, no axis conversion. Weapons load
+  through `game/content/model_asset.*` (`weaponAssetName`); a missing `.mmm` falls back to the code model, and the
+  asset hash is part of the model cache stamp. Every weapon and shield is hand-made now; shared steam parts (grip,
+  pommel, cylinder, gear, gauge, stack) live in `tools/blender/mm_steam.py`, grip axis at y = -0.06 along +Z, edge
+  towards -Y, shields in the left forearm frame facing +X. A character's weapons together stay within
+  2 x `weaponTriangles` + 32 per LOD (hammer + tower shield is the tightest pair).
+- Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
+  (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
+  right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials
+  may be roles (`PRIMARY`, `ACCENT`, `STRAP`) that the item resolves (iron or leather plate). Model against the real
+  body: `mm_charview --archetype N --naked --body-obj <dir>/body.obj` writes it with `.frames` (bone bind matrices),
+  and `MM_REFERENCE_BODY=<dir>/body.obj` shows it in the preview renders. First piece: `pauldron_crested`
+  (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
+  authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
+  `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
+- Human bodies are sculpted by hand on the MakeHuman mesh (same topology, so UVs, weights, sliders and face stay valid):
+  `tools/blender/bodies/human.py` applies brush strokes from `tools/blender/mm_sculpt.py` (inflate, grab, limb/torso
+  cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
+  skeleton proportions (`--proportions`), and writes `assets/models/bodies/human.mhc` (offsets per render vertex plus
+  shoulder inset and arm length per gender; preferred over `assets/human/concept_fit.mhc`, `MM_HUMAN_BODY_SHAPE`
+  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The female bust
+  is modelled on a flat-chested reference (`f_flat`, slider 5 = 0): the mound is pressed onto a fitted ribcage and
+  each breast rises from it as a height field along the smoothed normal (`breast_height`: base from the 2nd to the 6th
+  rib, nipple about 17 cm below the sternal notch, flatter upper pole, fuller lower pole, little hang). The trapezius
+  and deltoid strokes in `shoulders()` set the shoulder line for both genders. The muscle relief is hand-laid too: `tools/blender/bodies/muscles.py` places strokes on
+  the bind skin and writes `assets/models/bodies/human_muscles.json` (`tools/blender/mm_relief.py`). Judge against
+  the concept sheet and the masks, then rebake underwear and muscle relief (assets/human/README.md). Body tests only
+  guard validity: placeholder plates and modelled pieces may sink a few millimetres into a reshaped body
+  (`BODY_SINK_TOLERANCE`, `PLACEHOLDER_PLATE_SINK`, at most 1 % of a piece's vertices); refit the armour, not the body.
+
 ## Quality gate
 
 `tools/check.sh` is the single definition of "green": warning-free build with `-Werror`, unit tests,

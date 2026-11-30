@@ -1,0 +1,190 @@
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, rotate, save_and_export, slab, sweep, \
+    translate, tube
+
+LODS = [
+    {"round": 20, "fine": 12, "bevel": 2, "rivets": True, "small": True},
+    {"round": 12, "fine": 8, "bevel": 1, "rivets": True, "small": True},
+    {"round": 8, "fine": 5, "bevel": 0, "rivets": False, "small": False},
+]
+
+SCOPE_Y = 0.074
+RECEIVER_CENTER = (0.0, -0.008, 0.08)
+RECEIVER_HALF = (0.026, 0.034, 0.095)
+STOCK_OUTLINE = [
+    (0.012, -0.024), (-0.06, -0.028), (-0.14, -0.016), (-0.3, -0.004), (-0.356, -0.006), (-0.362, -0.145),
+    (-0.33, -0.152), (-0.2, -0.114), (-0.105, -0.092), (-0.08, -0.116), (-0.052, -0.126), (-0.03, -0.116),
+    (-0.022, -0.072), (0.012, -0.05),
+]
+FORE_END_OUTLINE = [(0.275, -0.026), (0.53, -0.024), (0.548, -0.036), (0.525, -0.054), (0.3, -0.06), (0.275, -0.054)]
+SCOPE_PROFILE = [(0, -0.11), (0.019, -0.11), (0.023, -0.104), (0.023, -0.066), (0.014, -0.05), (0.014, 0.15),
+                 (0.023, 0.178), (0.029, 0.184), (0.029, 0.25), (0, 0.25)]
+SCOPE_PROFILE_FAR = [(0, -0.11), (0.022, -0.11), (0.022, -0.06), (0.014, -0.05), (0.014, 0.16), (0.029, 0.184),
+                     (0.029, 0.25), (0, 0.25)]
+MUZZLE_PROFILE = [(0, 0.74), (0.019, 0.74), (0.019, 1.06), (0.024, 1.072), (0.024, 1.1), (0.03, 1.13),
+                  (0.038, 1.163), (0.038, 1.185), (0.016, 1.185), (0.014, 1.16), (0, 1.16)]
+MUZZLE_PROFILE_FAR = [(0, 0.74), (0.019, 0.74), (0.019, 1.07), (0.038, 1.165), (0.038, 1.185), (0, 1.185)]
+BAND_STATIONS = (0.31, 0.47, 0.63)
+
+
+def along_z(x, y):
+    return translate(x, y, 0)
+
+
+def collar(radius, z, length, segments, x=0.0, y=0.0):
+    return tube(radius, z - length / 2, z + length / 2, segments, 0.0, along_z(x, y))
+
+
+def rivet(position, normal):
+    return lathe([(0, 0), (0.0032, 0), (0.0022, 0.0022), (0, 0.0028)], 5, frame(position, normal))
+
+
+def stock(model, d):
+    bevel = 0.006 if d["bevel"] else 0.0
+    model.add("stock", "LEATHER", [slab(STOCK_OUTLINE, 0.022, bevel, d["bevel"]),
+                                   slab(FORE_END_OUTLINE, 0.021, bevel, d["bevel"])])
+    if d["small"]:
+        model.add("butt_plate", "TRIM", box((0, -0.075, -0.366), (0.023, 0.073, 0.006), 0.002 if d["bevel"] else 0.0, 1))
+
+
+def receiver(model, d):
+    bevel = 0.004 if d["bevel"] else 0.0
+    iron = [box(RECEIVER_CENTER, RECEIVER_HALF, bevel, d["bevel"]),
+            box((0, 0.032, 0.075), (0.009, 0.008, 0.085), bevel * 0.5, min(d["bevel"], 1)),
+            box((0, -0.05, 0.17), (0.012, 0.01, 0.03), 0.0, 1)]
+    if d["small"]:
+        guard = [(0, -0.042 - 0.034 * math.sin(math.pi * k / 8), 0.0 + 0.08 * k / 8) for k in range(9)]
+        iron.append(sweep(0.0035, guard, d["fine"]))
+        iron.append(slab([(0.028, -0.042), (0.038, -0.042), (0.034, -0.064), (0.026, -0.07)], 0.003))
+    model.add("receiver", "METAL", iron)
+    brass = [tube(0.024, 0.11, 0.24, d["fine"] if d["small"] else 4, 0.006 if d["bevel"] else 0.0, along_z(0, -0.074))]
+    for side in (1, -1):
+        brass.append(box((side * 0.0272, -0.008, 0.08), (0.0015, 0.024, 0.075), 0.0008 if d["bevel"] else 0.0, 1))
+        if d["rivets"]:
+            for z in (0.015, 0.145):
+                for y in (-0.025, 0.009):
+                    brass.append(rivet((side * 0.0285, y, z), (side, 0, 0)))
+    model.add("receiver_brass", "TRIM", brass)
+    if d["small"]:
+        model.add("canister_straps", "METAL", [collar(0.027, z, 0.01, d["fine"], y=-0.074) for z in (0.14, 0.21)])
+
+
+def scope(model, d):
+    profile = SCOPE_PROFILE if d["small"] else SCOPE_PROFILE_FAR
+    model.add("scope", "TRIM", lathe(profile, d["round"], along_z(0, SCOPE_Y)))
+    iron = [box((0, 0.05, z), (0.006, 0.014, 0.007), 0.0012 if d["bevel"] else 0.0, 1) for z in (-0.01, 0.13)]
+    if d["rivets"]:
+        iron += [collar(0.018, z, 0.014, d["fine"] + 2, y=SCOPE_Y) for z in (-0.01, 0.13)]
+        iron.append(collar(0.031, 0.245, 0.012, d["round"], y=SCOPE_Y))
+        iron.append(collar(0.02, -0.11, 0.008, d["round"], y=SCOPE_Y))
+    model.add("scope_iron", "METAL", iron)
+    if d["rivets"]:
+        model.add("scope_turrets", "TRIM", [
+            tube(0.008, 0.0, 0.017, d["fine"], 0.0015 if d["bevel"] else 0.0, frame((0, SCOPE_Y + 0.012, 0.05), (0, 1, 0))),
+            tube(0.007, 0.0, 0.015, d["fine"], 0.0015 if d["bevel"] else 0.0, frame((0.012, SCOPE_Y, 0.05), (1, 0, 0))),
+        ])
+
+
+def chamber(model, d):
+    model.add("chamber_core", "GLOW", tube(0.026, 0.175, 0.275, d["round"], 0.0, along_z(0, 0)))
+    if d["small"]:
+        model.add("chamber_collars", "TRIM", [collar(0.034, z, 0.016, d["round"]) for z in (0.178, 0.272)])
+    if d["rivets"]:
+        count = 6
+        bars = []
+        for k in range(count):
+            a = 2 * math.pi * (k + 0.5) / count
+            bars.append(box((0.029 * math.cos(a), 0.029 * math.sin(a), 0.225), (0.0035, 0.0035, 0.045), 0.0, 1))
+        model.add("chamber_cage", "METAL", bars)
+
+
+def barrel(model, d):
+    model.add("shroud", "METAL", [tube(0.025, 0.275, 0.745, d["round"], 0.003 if d["bevel"] else 0.0, along_z(0, 0))])
+    brass = [lathe(MUZZLE_PROFILE if d["small"] else MUZZLE_PROFILE_FAR, d["round"], along_z(0, 0))]
+    if d["small"]:
+        brass.append(collar(0.031, 0.74, 0.03, d["round"]))
+        brass += [collar(0.029, z, 0.018, d["round"]) for z in BAND_STATIONS]
+    if d["rivets"]:
+        brass.append(collar(0.023, 0.92, 0.014, d["round"]))
+    model.add("barrel", "TRIM", brass)
+    if d["small"]:
+        model.add("muzzle_iron", "METAL", [
+            collar(0.042, 1.168, 0.016, d["round"]),
+            slab([(1.12, 0.02), (1.142, 0.02), (1.14, 0.046), (1.128, 0.046)], 0.0028),
+            slab([(0.85, 0.016), (0.895, 0.016), (0.89, 0.03), (0.858, 0.03)], 0.0045),
+        ])
+
+
+def steam_drive(model, d):
+    for side, name in ((1, "piston_right"), (-1, "piston_left")):
+        x = side * 0.038
+        if d["small"]:
+            model.add(f"cylinder_{name}", "TRIM", [
+                tube(0.011, 0.29, 0.4, d["fine"], 0.002 if d["bevel"] else 0.0, along_z(x, -0.008)),
+                collar(0.0135, 0.305, 0.01, d["fine"], x=x, y=-0.008),
+            ])
+            rod = [tube(0.0048, 0.395, 0.465, d["fine"], 0.0, along_z(x, -0.008)),
+                   collar(0.008, 0.465, 0.01, d["fine"], x=x, y=-0.008)]
+            model.add(name, "METAL", rod, motion="piston", pivot=(x, -0.008, 0.4), axis=(0, 0, 1), amount=0.035)
+    if not d["rivets"]:
+        return
+    knob = lathe([(0, -0.008), (0.006, -0.007), (0.0075, 0), (0.006, 0.007), (0, 0.008)], d["fine"],
+                 frame((0.06, 0.008, 0.1), (1, 0, 0)))
+    handle = tube(0.0042, 0.0, 0.034, d["fine"], 0.0, frame((0.026, 0.008, 0.1), (1, 0, 0)))
+    model.add("bolt", "METAL", [handle, knob], motion="piston", pivot=(0.026, 0.008, 0.1), axis=(0, 0, -1),
+              amount=0.045)
+    model.add("gear", "TRIM", gear(d), motion="spin", pivot=(-0.0275, -0.016, 0.055), axis=(-1, 0, 0), amount=1.0)
+
+
+def gear(d):
+    place = frame((-0.0275, -0.016, 0.055), (-1, 0, 0))
+    pieces = [tube(0.015, 0.0, 0.006, d["fine"], 0.001 if d["bevel"] else 0.0, place)]
+    teeth = 10 if d["rivets"] else 0
+    for k in range(teeth):
+        tooth = box((0.0175, 0, 0.003), (0.003, 0.0022, 0.0028), 0.0, 1)
+        tooth.transform(place @ rotate(360.0 * k / teeth, "Z"))
+        pieces.append(tooth)
+    if d["rivets"]:
+        pieces.append(tube(0.004, 0.006, 0.01, 8, 0.0, place))
+    return pieces
+
+
+def vents(model):
+    for side in (1, -1):
+        model.vent(f"muzzle_vent_{side}", (side * 0.036, 0.0, 1.15), (side, 0.2, 0.15), 0.11)
+        model.vent(f"chamber_vent_{side}", (side * 0.034, 0.01, 0.2), (side, 0.6, -0.3), 0.06)
+
+
+def build(lod):
+    d = LODS[lod]
+    model = Model(lod)
+    stock(model, d)
+    receiver(model, d)
+    scope(model, d)
+    chamber(model, d)
+    barrel(model, d)
+    steam_drive(model, d)
+    vents(model)
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    out_dir = arguments()[0] if arguments() else os.path.join(here, "..", "..", "..", "assets", "models", "weapons")
+    new_scene(len(LODS))
+    for lod in range(len(LODS)):
+        build(lod)
+    save_and_export(os.path.join(out_dir, "rifle.blend"), os.path.join(out_dir, "rifle.mmm"))
+    preview_dir = os.environ.get("MM_PREVIEW")
+    if preview_dir:
+        for lod in range(len(LODS)):
+            preview(os.path.join(preview_dir, "rifle.png"), lod, views=((1.9, 0.12, 0.4), (1.0, 0.55, -0.5)),
+                    target=(0, 0, 0.4), lens=40)
+
+
+if __name__ == "__main__":
+    main()

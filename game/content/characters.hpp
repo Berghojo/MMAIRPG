@@ -99,6 +99,8 @@ struct BuildOptions {
     /** Layers are meshed in parallel when given (the result is identical either way). */
     mm::JobSystem* jobs = nullptr;
     CharacterLodPolicy policy;
+    /** Class heroes wear their hand-authored glTF outfit when one exists; false sculpts them like everyone else. */
+    bool authoredOutfits = true;
 };
 
 /**

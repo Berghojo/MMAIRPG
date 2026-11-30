@@ -5,6 +5,15 @@ Shader-Tricks die Figuren nicht an die Concept Arts (`classes_lineup_ingame.png`
 heranbringen. Dieses Dokument haelt fest, warum, und plant die Werkzeuge, mit denen es gehen soll.
 Skelett, Animationen, Gameplay und das Ausruestungs-/Erscheinungssystem bleiben unveraendert.
 
+## Richtungsentscheidung (2026-11-30): von Hand modelliert statt prozedural
+
+Figuren, Kleidung, Ruestung, Waffen, Gebaeude, Requisiten und Karten werden von Hand modelliert (Blender) und am
+Concept Art gemessen; die Engine importiert sie nur. Neue prozedurale Generatoren entstehen nicht mehr, der
+SDF-Sculptor und die per Code gebauten Gebaeude werden nicht weiter ausgebaut und bleiben nur Platzhalter, bis ein
+handgemachtes Teil sie ersetzt. Handgemachte Teile bringen ihre eigenen LOD-Stufen mit (beliebig viele) und duerfen
+offene Flaechen haben (Maentel vorn und hinten offen). Die Tests pruefen Gueltigkeit und Budgets, keine feste
+LOD-Anzahl und keine geschlossenen Maentel. Phase 1 unten ist damit der Hauptweg, nicht mehr ein Pilot.
+
 ## Befund: warum die Figuren nicht wie das Konzept aussehen
 
 | # | Problem | Bei uns | So loest man es in der Praxis |
@@ -54,7 +63,10 @@ Aenderungen sichtbar und in die erwartete Richtung.
   nur auf sich selbst Schatten. Ein Lauf ist rund 2.4x schneller als in der Stadt.
 - `python3 -I tools/concept_compare.py masks docs/concept/targets.json` schneidet die Konzeptfiguren neu aus
   (Hintergrundmodell + Bodenschatten-Schnitt; ein `polygon` im Ziel ersetzt das bei belebtem Hintergrund) und schreibt
-  `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern.
+  `docs/concept/masks/masks_review.png` zur Sichtkontrolle. Nur noetig, wenn sich Ziele aendern. Pro Ansicht
+  korrigieren `cut` (ein Polygon oder eine Liste: Schatten, Haarglanz), `keep` (zu Unrecht verlorene Teile wie Shorts
+  oder Zehen) und `gaps` (Saatpunkte: hintergrundfarbige Luecken zwischen Arm und Rumpf oder den Beinen werden
+  geflutet und entfernt) die Maske.
 - Konsistente Masken: KI-Blaetter widersprechen sich zwischen den Ansichten (Schuetze: Ruecken rund 15 % schmaler als
   die Front, eine Seite um gut einen Grad gekippt), 99 % IoU gegen das rohe Blatt sind fuer einen einzigen Koerper
   unmoeglich. `tools/consistent_concept_masks.py` leitet pro Koerperziel Silhouetten ab, die ein Koerper treffen kann:
@@ -66,6 +78,9 @@ Aenderungen sichtbar und in die erwartete Richtung.
 - Pose je Ansicht ist erlaubt, Koerperverformung je Ansicht nicht (ein Koerper im Spiel): `--armwinkel`,
   `--beinwinkel`, `--armvor`, `--ellbogen`, `--neigung` (ganze Figur um die Huefte), `--schulter` (Schultern
   hochgezogen, Armwinkel bleibt). Die Seiten des Schuetzen-Blatts zeigen haengende Arme.
+- Die Menschenkoerper sind jetzt von Hand modelliert: `tools/blender/bodies/human.py` (Pinselstriche auf dem
+  MakeHuman-Netz, `tools/blender/mm_sculpt.py`) schreibt `assets/models/bodies/human.mhc`, das Spiel nimmt es vor
+  `concept_fit.mhc`. Der Abgleich unten bleibt das Mass, die Form entsteht von Hand.
 - `tools/fit_concept_body.py` passt die Menschenkoerper an (`assets/human/concept_fit.mhc`, Korrektur in Bindungslage
   je Geschlecht, gilt fuer alle Menschenkoerper). Zuerst das Skelett: Schultergelenke nach innen und Armlaenge
   je Geschlecht aus den Proportionszielen unten (nicht angepasst: das Blatt verkuerzt die Arme vorn und hinten, und die
@@ -193,21 +208,40 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   Fasen/Subdivision, UV-Abwicklung, Bake von Normal-, AO- und Kruemmungs-Maps aus der High-Poly-Version.
 - Export in ein eigenes Binaerformat (wie `makehuman.mhb`) oder glTF; Engine-Import starrer und geskinnter
   Teile mit eigener Texturebene (Erweiterung der Figuren-Arrays, Bindungen 12-14).
-- Weiche Kleidung (Maentel) bleibt vorerst im Sculptor: dort ist die Anpassung an den Koerper seine Staerke.
+- Auch weiche Kleidung (Maentel) wird modelliert; die Anpassung an gemorphte Koerper uebernimmt ein Wrap-Deformer
+  statt des Sculptors.
 - Abnahme: Pilot-Teile im Vergleichsstand messbar naeher am Konzept, Bench (Potato, 1080p) im Budget.
+- Stand: Importpfad fertig (`tools/blender/mm_export.py` -> `.mmm`, `game/content/model_asset.*`, Waffen ueber
+  `weaponAssetName`/`offhandAssetName`, Code-Modell als Rueckfall). Erstes Teil: Dampfgewehr
+  (`tools/blender/weapons/rifle.py`, 4160/2864/396 Dreiecke in drei eigenen LOD-Stufen). Das Figurenbudget ist dafuer
+  auf 16000/8000/1600 verdoppelt (Waffen weiter 19 %).
+- Alle Waffen und Schilde sind jetzt handmodelliert (gemeinsame Dampfteile in `tools/blender/mm_steam.py`: Griff,
+  Knauf, Dampfzylinder, Zahnrad, Manometer, Abzug; `mm_kit.blade` fuer Klingen mit Loechern und Keilschliff):
+  Hackmesser 1644/592/124 (zwei je Klinge), Falchion/Saebel 1904/904/170, Dampfhammer 3172/1452/328, Laternenstab
+  2956/1524/468, Turmschild 2788/1234/214 (mit dem Hammer 5960/2686/542 im Waffenbudget 6112/3072/640),
+  Schutzschild 1808/688/204. Die Code-Modelle in `weapons.cpp` bleiben nur als Rueckfall ohne `.mmm`.
+- Ruestung: Teile im Knochenraum (`tools/blender/armour/`, `emitArmourAsset`), modelliert am echten Koerper aus
+  `mm_charview --body-obj` (`.frames`). Erstes Teil: Kammschulterplatte des Schuetzen (`pauldron_crested`, 3032/1092/240
+  Dreiecke, Kappe mit Kamm und gebogener Kante, Lamelle darunter, Messingrand und Nieten). Kniebuckel (`knee_cop`
+  1372/624/100, `knee_cop_gear` mit Zahnrad 1540/792/100) und geschuppte Armschienen (`bracer_lamed` 2030/1020/176, vier
+  Lamellen, Messingkanten, Nieten, Riemen mit Schnallen) sind um einen Nennzylinder modelliert und werden auf das echte
+  Glied gelegt (`emitWrappedArmourAsset`): Hoehe ueber der Haut bleibt, duenne und kraeftige Koerper passen gleich.
 
 ### Phase 2: stilisierter Koerper (Muskeln)
 
 - Muskelrelief als Normal-Map in den UVs des MakeHuman-Koerpers: `assets/human/skin_muscle.dds` (weiblich,
   maennlich, Bindung 10), pro Figur nach Muskel- und Gewichtsregler eingeblendet (`SlotMaterial::muscleRelief`,
   `DynamicInstance`, `surface.w`), damit ein beleibter Stadtbewohner kein Sixpack bekommt.
-- `tools/bake_muscle_relief.py` baut das Relief prozedural: `tools/muscle_anatomy.py` beschreibt jeden Muskel als
-  weichen Bauch und die Trennlinien als Furchen, je Geschlecht mit eigener Hoehe in Millimetern (maennlich: Brust,
-  Sixpack mit Linea alba, Schraege, Saegemuskel, Deltoid, Bizeps, Trizeps, Unterarm, Trapez, Latissimus,
-  Rueckenstrecker, Gesaess, Quadrizeps, Beinbeuger, Waden; weiblich dieselben Gruppen deutlich flacher, nichts auf der
-  Brust). Die Lage ist relativ zu den Rig-Gelenken und den gemessenen Querschnitten angegeben und auf die Koerperteile
-  begrenzt, das Relief folgt also einer geaenderten Koerperform nach einem neuen Bake. Ausgewertet wird pro Texel auf
-  dem Bind-Mesh, die Normalen entstehen mit metrischen Steigungen und passen so zum Tangentenrahmen im Shader.
+- Das Relief ist von Hand gelegt: `tools/blender/bodies/muscles.py` setzt jeden Muskelbauch, jede Furche und jeden
+  Grat einzeln auf die Bind-Haut des handmodellierten Koerpers (Punkte per Strahl vom Knochen bzw. der Rumpfachse auf
+  die Haut, links gelegt und gespiegelt; Hoehen in Millimetern je Geschlecht; maennlich: Brust mit Unterkante, Sixpack
+  mit Linea alba und Zwischensehnen, Schraege, Saegemuskel, Deltoid, Bizeps, Trizeps, Unterarm, Trapez, Latissimus,
+  Schulterblatt, Rueckenstrecker, Gesaess, Quadrizeps mit Vastus medialis, Sartorius, Beinbeuger, Waden, Schienbein;
+  weiblich weich: Schluesselbeine, Mittellinie, Nabel, Wirbelsaeule, Schulterblaetter, Rueckengruebchen, nichts auf der
+  Brust). Ergebnis ist die Strich-Datei `assets/models/bodies/human_muscles.json` (`tools/blender/mm_relief.py`);
+  `tools/bake_muscle_relief.py` wertet sie pro Texel auf dem Bind-Mesh aus, die Steigungen entstehen als zentrale
+  Differenzen in 3D im Rahmen der glatten Bind-Normale (keine UV-Ableitungen, also keine Kanten an Dreiecken und
+  UV-Naehten). Das prozedurale `tools/muscle_anatomy.py` backt das Relief nicht mehr.
 - `tools/preview_muscle_relief.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten (CPU-Rasterizer,
   Front, Ruecken, Seiten, Nahaufnahmen). Die grossen Massen (Deltoid, Brustmuskel, Waden) gehoeren weiter in die
   Silhouette (Fit).
@@ -218,8 +252,8 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   einem Fit: erst Unterwaesche, dann Muskelrelief. `skin_underwear.dds` (Bindung 19) traegt Kantenabstand und Stoff/Metall,
   `skin_underwear_normal.dds` (Bindung 20) das Stoffrelief; DYNAMIC_FS bildet daraus Kante, Paspel, Satinglanz und Metall.
   `tools/preview_underwear.py` zeigt das Ergebnis ohne Spielclient neben den Konzeptausschnitten.
-- Aelterer Prototyp: `tools/muscle_relief/` (Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`), vom
-  prozeduralen Bake abgeloest.
+- Aeltere Prototypen: `tools/muscle_relief/` (Vorschau `docs/concept/pilot/muskelrelief_prototyp.jpg`) und der
+  prozedurale Bake, beide vom handgelegten Relief abgeloest.
 - Die Pilotregler (Hero: Muskel 1.0 / Gewicht 0.3, Gunslinger: 0.78 / 0.12) sind bereits gesetzt.
 
 ### Phase 3 (optional): KI-Bild-zu-3D fuer Waffen und Requisiten
