@@ -4494,10 +4494,35 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
         CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
     }
+    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed"}) {
+        constexpr float HIGHEST_OVER_LIMB = 0.05f, STRAP_ON_SKIN = 0.002f;
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + wrapped + ".mmm");
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        for (const game::ModelAssetPart& part : asset->parts)
+            for (const Vec3& p : part.lods[0].p) {
+                const float overLimb = std::hypot(p.x, p.z) - game::sculpt::NOMINAL_LIMB_RADIUS;
+                CHECK(overLimb > -STRAP_ON_SKIN && overLimb < HIGHEST_OVER_LIMB);
+            }
+    }
     const game::MaterialRoles roles{game::LEATHER, game::TRIM, game::CLOTH2};
     CHECK_EQ(game::resolveSlot(game::ROLE_PRIMARY, roles), int(game::LEATHER));
     CHECK_EQ(game::resolveSlot(game::ROLE_STRAP, roles), int(game::CLOTH2));
     CHECK_EQ(game::resolveSlot(game::METAL, roles), int(game::METAL));
+}
+
+TEST("Ruestung um Gliedmassen: Hoehe ueber dem Nennzylinder bleibt Hoehe ueber dem echten Glied") {
+    constexpr float LIMB_RADIUS = 0.08f, HEIGHT = 0.01f, ANGLE = 0.7f, ALONG = 0.3f;
+    game::sculpt::Loft limb;
+    limb.ay = {0, -1, 0};
+    limb.nt = 2, limb.na = 16;
+    limb.r.assign(size_t(limb.nt * limb.na), LIMB_RADIUS);
+    const float nominal = game::sculpt::NOMINAL_LIMB_RADIUS + HEIGHT;
+    const Vec3 authored{nominal * std::sin(ANGLE), -ALONG, nominal * std::cos(ANGLE)};
+    const Vec3 wrapped = game::sculpt::wrapAroundLimb(limb, authored);
+    CHECK_NEAR(wrapped.y, -ALONG, 1e-5f);
+    CHECK_NEAR(std::hypot(wrapped.x, wrapped.z), LIMB_RADIUS + HEIGHT, 1e-4f);
+    CHECK_NEAR(std::atan2(wrapped.x, wrapped.z), ANGLE, 1e-4f);
 }
 
 TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige Groesse") {

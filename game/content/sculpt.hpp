@@ -322,6 +322,19 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
  */
 bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, float scale);
 
+constexpr float NOMINAL_LIMB_RADIUS = 0.05f;
+
+/** Moves a point authored around the nominal limb onto `limb`: same axis position and angle, same height above the
+ * surface (the nominal cylinder of NOMINAL_LIMB_RADIUS there, the limb's real radius here). */
+Vec3 wrapAroundLimb(const Loft& limb, Vec3 nominal);
+
+/**
+ * A hand-modelled piece that wraps a limb (knee cop, bracer), authored around a cylinder of NOMINAL_LIMB_RADIUS on the
+ * bone's Y axis and moved onto the limb's real surface (`limb`, from Sculptor::limbLoft) with wrapAroundLimb, so the
+ * piece hugs thin and heavy bodies alike.
+ */
+bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, const Loft& limb);
+
 /** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
 enum class PauldronStyle { Spiked, Rounded, Crested };
 void lightPauldron(Sculptor& S, int side, int slot, int trimSlot, float size, int lames, PauldronStyle style = PauldronStyle::Spiked);

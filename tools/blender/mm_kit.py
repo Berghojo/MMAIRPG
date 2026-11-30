@@ -29,6 +29,7 @@ PREVIEW_COLOURS = {
 GLOW_STRENGTH = 6.0
 WELD_DISTANCE = 1e-6
 ENGINE_CREASE_DEGREES = 40.0
+NOMINAL_LIMB_RADIUS = 0.05
 
 
 def new_scene(lod_count):
@@ -63,6 +64,10 @@ def vec(v):
 
 def translate(x, y, z):
     return mathutils.Matrix.Translation((x, y, z))
+
+
+def scale(x, y, z):
+    return mathutils.Matrix.Diagonal((x, y, z, 1.0))
 
 
 def rotate(degrees, axis):
@@ -171,24 +176,84 @@ def signed_area(outline):
     return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
 
 
-def sweep(radius, path, segments, matrix=None):
-    """A round tube along a polyline (pipes, hoses), capped at both ends."""
+def sweep(radius, path, segments, matrix=None, closed=False):
+    """A round tube along a polyline (pipes, hoses, rims): capped at both ends, or a ring when `closed`."""
     bm = bmesh.new()
     loops = []
     points = [vec(p) for p in path]
+    count = len(points)
     for i, p in enumerate(points):
-        ahead = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
+        if closed:
+            ahead = points[(i + 1) % count] - points[(i - 1) % count]
+        else:
+            ahead = points[min(i + 1, count - 1)] - points[max(i - 1, 0)]
         m = frame(p, ahead)
         loops.append([bm.verts.new(m @ vec((radius * math.cos(2 * math.pi * k / segments),
                                              radius * math.sin(2 * math.pi * k / segments), 0)))
                       for k in range(segments)])
-    for a, b in zip(loops, loops[1:]):
+    pairs = list(zip(loops, loops[1:] + loops[:1])) if closed else list(zip(loops, loops[1:]))
+    for a, b in pairs:
+        offset = nearest_rotation(a, b) if closed else 0
         for k in range(segments):
             n = (k + 1) % segments
-            bm.faces.new((a[k], a[n], b[n], b[k]))
-    bm.faces.new(list(reversed(loops[0])))
-    bm.faces.new(loops[-1])
+            bm.faces.new((a[k], a[n], b[(n + offset) % segments], b[(k + offset) % segments]))
+    if not closed:
+        bm.faces.new(list(reversed(loops[0])))
+        bm.faces.new(loops[-1])
+    if signed_volume(bm) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
     return place(bm, matrix)
+
+
+def nearest_rotation(a, b):
+    """Index shift of loop b whose vertices lie closest to loop a's (frames twist where a closed path meets itself)."""
+    segments = len(a)
+    return min(range(segments), key=lambda shift: sum((a[k].co - b[(k + shift) % segments].co).length
+                                                      for k in range(segments)))
+
+
+def blade(outline, holes=(), half_thickness=0.004, matrix=None):
+    """A flat plate from a side outline of (z, y) pairs with punched holes, extruded across X by a thickness that may
+    vary over the outline (a wedge from spine to edge): half_thickness is a number or a function of (z, y)."""
+    thickness = half_thickness if callable(half_thickness) else (lambda z, y: half_thickness)
+    loops = [list(outline)] + [list(hole) for hole in holes]
+    bm = bmesh.new()
+    front, back = [], []
+    for loop in loops:
+        front.append([bm.verts.new((thickness(z, y), y, z)) for z, y in loop])
+        back.append([bm.verts.new((-thickness(z, y), y, z)) for z, y in loop])
+    flat_front = [v for loop in front for v in loop]
+    flat_back = [v for loop in back for v in loop]
+    for a, b, c in mathutils.geometry.tessellate_polygon([[(z, y, 0.0) for z, y in loop] for loop in loops]):
+        bm.faces.new((flat_front[a], flat_front[b], flat_front[c]))
+        bm.faces.new((flat_back[c], flat_back[b], flat_back[a]))
+    for f, b in zip(front, back):
+        count = len(f)
+        for k in range(count):
+            n = (k + 1) % count
+            bm.faces.new((f[k], b[k], b[n], f[n]))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if signed_volume(bm) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return place(bm, matrix)
+
+
+def limb_point(angle, y, height):
+    """Bone-local point `height` above the nominal limb (a cylinder of NOMINAL_LIMB_RADIUS on the bone's Y axis) at
+    `angle` radians from the front (+Z) towards the outside (+X); the engine moves it onto the body's real limb."""
+    radius = NOMINAL_LIMB_RADIUS + height
+    return (radius * math.sin(angle), y, radius * math.cos(angle))
+
+
+def limb_normal(angle):
+    return (math.sin(angle), 0.0, math.cos(angle))
+
+
+def deform(piece, warp):
+    """Moves every vertex of a piece through warp(Vector) -> Vector (bending a flat plate onto a curved board)."""
+    for v in piece.verts:
+        v.co = vec(warp(v.co.copy()))
+    return piece
 
 
 def shell(surface, nu, nv, thickness, matrix=None):

@@ -209,9 +209,17 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   `weaponAssetName`/`offhandAssetName`, Code-Modell als Rueckfall). Erstes Teil: Dampfgewehr
   (`tools/blender/weapons/rifle.py`, 4160/2864/396 Dreiecke in drei eigenen LOD-Stufen). Das Figurenbudget ist dafuer
   auf 16000/8000/1600 verdoppelt (Waffen weiter 19 %).
+- Alle Waffen und Schilde sind jetzt handmodelliert (gemeinsame Dampfteile in `tools/blender/mm_steam.py`: Griff,
+  Knauf, Dampfzylinder, Zahnrad, Manometer, Abzug; `mm_kit.blade` fuer Klingen mit Loechern und Keilschliff):
+  Hackmesser 1644/592/124 (zwei je Klinge), Falchion/Saebel 1904/904/170, Dampfhammer 3172/1452/328, Laternenstab
+  2956/1524/468, Turmschild 2788/1234/214 (mit dem Hammer 5960/2686/542 im Waffenbudget 6112/3072/640),
+  Schutzschild 1808/688/204. Die Code-Modelle in `weapons.cpp` bleiben nur als Rueckfall ohne `.mmm`.
 - Ruestung: Teile im Knochenraum (`tools/blender/armour/`, `emitArmourAsset`), modelliert am echten Koerper aus
   `mm_charview --body-obj` (`.frames`). Erstes Teil: Kammschulterplatte des Schuetzen (`pauldron_crested`, 3032/1092/240
-  Dreiecke, Kappe mit Kamm und gebogener Kante, Lamelle darunter, Messingrand und Nieten).
+  Dreiecke, Kappe mit Kamm und gebogener Kante, Lamelle darunter, Messingrand und Nieten). Kniebuckel (`knee_cop`
+  1372/624/100, `knee_cop_gear` mit Zahnrad 1540/792/100) und geschuppte Armschienen (`bracer_lamed` 2030/1020/176, vier
+  Lamellen, Messingkanten, Nieten, Riemen mit Schnallen) sind um einen Nennzylinder modelliert und werden auf das echte
+  Glied gelegt (`emitWrappedArmourAsset`): Hoehe ueber der Haut bleibt, duenne und kraeftige Koerper passen gleich.
 
 ### Phase 2: stilisierter Koerper (Muskeln)
 

@@ -21,14 +21,19 @@ README.md (German) describes features and architecture; this file covers how to 
   `mm_vent`). Run with Blender's Python module (`pip install bpy==5.3.0`, Python 3.13): `python -I tools/blender/weapons/rifle.py`;
   `MM_PREVIEW=<dir>` adds Cycles CPU renders per LOD. Coordinates are engine metres, no axis conversion. Weapons load
   through `game/content/model_asset.*` (`weaponAssetName`); a missing `.mmm` falls back to the code model, and the
-  asset hash is part of the model cache stamp.
+  asset hash is part of the model cache stamp. Every weapon and shield is hand-made now; shared steam parts (grip,
+  pommel, cylinder, gear, gauge, stack) live in `tools/blender/mm_steam.py`, grip axis at y = -0.06 along +Z, edge
+  towards -Y, shields in the left forearm frame facing +X. A character's weapons together stay within
+  2 x `weaponTriangles` + 32 per LOD (hammer + tower shield is the tightest pair).
 - Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
   (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
   right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials
   may be roles (`PRIMARY`, `ACCENT`, `STRAP`) that the item resolves (iron or leather plate). Model against the real
   body: `mm_charview --archetype N --naked --body-obj <dir>/body.obj` writes it with `.frames` (bone bind matrices),
   and `MM_REFERENCE_BODY=<dir>/body.obj` shows it in the preview renders. First piece: `pauldron_crested`
-  (replaces `lightPauldron` for that style).
+  (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
+  authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
+  `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
 
 ## Quality gate
 

@@ -194,6 +194,7 @@ void lamedBracers(Sculptor& S, int slot, int trimSlot, int strapSlot, float infl
         LoftStyle st;
         st.drop = st.rise = 0.25f, st.smooth = 4;
         const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.02f, -0.24f, inflate, st);
+        if (emitWrappedArmourAsset(S, "bracer_lamed", fa, s, {slot, trimSlot, strapSlot}, fl)) continue;
         hs::Soup plate, trim, strap;
         const float len = 0.17f / float(lames);
         for (int i = 0; i < lames; ++i) {
@@ -280,6 +281,7 @@ void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 4;
         const Loft& kl = S.limbLoft(bit(R_SHIN) | bit(R_THIGH), s, sh, 0.09f, -0.12f, over, st);
+        if (emitWrappedArmourAsset(S, gear ? "knee_cop_gear" : "knee_cop", sh, s, {slot, trimSlot, trimSlot}, kl)) continue;
         hs::Soup cop, trim;
         // the cop: a faceted cap over the front of the knee, highest in the middle
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
