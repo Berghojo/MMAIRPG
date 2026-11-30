@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from mm_sculpt import Body, grab, inflate, landmark_front, limb, relax, smooth_falloff, smoothstep, torso, torso_centre, write_shape_table
+from mm_sculpt import Body, grab, inflate, landmark_front, limb, relax, smoothstep, torso, torso_centre, write_shape_table
 
 HUMAN_RENDER_VERTICES = 14517
 TORSO = ("pelvis", "spine", "chest")
@@ -23,31 +23,21 @@ TORSO_AND_GIRDLE = TORSO + ("shoulder_l", "shoulder_r", "neck")
 SHOULDER_INSET = {"female": 0.0, "male": 0.054}
 ARM_LENGTH = {"female": 0.97, "male": 0.975}
 ARMS = ("upperarm_l", "upperarm_r", "forearm_l", "forearm_r")
-BUST_NIPPLE_FROM_CHEST = np.array([0.088, 0.195])
-BUST_PROJECTION = 0.082
-BUST_LOWER_POLE_RADIUS = 0.073
-BUST_NIPPLE_ELEVATION = -20.0
-BUST_ROOT_ABOVE_NIPPLE = 0.1
-BUST_ROOT_RADIUS = 0.03
-BUST_ROOT_EMBEDDING = 0.006
-BUST_WIDTH = 0.95
-BUST_FOLD_BLEND_LOWER, BUST_FOLD_BLEND_UPPER = 0.025, 0.07
-BUST_WRAP_REACH = (0.025, 0.06)
-BUST_WRAP_ITERATIONS, BUST_PROJECTION_STEPS = 15, 2
-BUST_EXIT_SEARCH, BUST_EXIT_STEPS = 0.2, 20
-GRADIENT_STEP = 1e-4
-TISSUE_REACH_ACROSS, TISSUE_REACH_DOWN, TISSUE_REACH_UP = 0.08, 0.1, 0.24
+NIPPLE_LIFT = 0.02
+NIPPLE_LIFT_REACH = (0.1, 0.1, 0.2)
+BUST_PROJECTION = 0.068
+BUST_UPPER, BUST_LOWER, BUST_MEDIAL, BUST_LATERAL = 0.11, 0.065, 0.08, 0.07
+BUST_PROFILE_EXPONENTS = np.array([[1.4, 1.8], [2.2, 0.7], [2.0, 1.8], [1.8, 1.6]])
+BUST_HANG = 0.05
+BUST_HANG_FROM_TO = (0.4, -0.6)
+NORMAL_SMOOTHING_PASSES = 6
 TISSUE_FRONT = (0.1, 0.5)
 FRONT_SMOOTHING_PASSES = 4
 CHEST_TOP_ABOVE_NECK = (-0.01, 0.03)
-TISSUE_SMOOTHING_SHIFT = 0.01
 MOUND_REACH_ACROSS, MOUND_REACH_DOWN, MOUND_REACH_UP = 0.1, 0.1, 0.12
 MOUND_CORE = 0.6
 RIBCAGE_FIT_HALF_WIDTH = 0.17
 RIBCAGE_FIT_HEIGHTS = (-0.03, 0.3)
-TISSUE_SMOOTHING_PASSES = 12
-TAUBIN_FACTORS = (0.5, -0.53)
-SURFACE_SAMPLES = 4
 
 
 def not_head(body):
@@ -70,8 +60,8 @@ def throat(body, depth):
 def shoulders(body, trapezius_lift, deltoid, neck_slimming):
     """The trapezius rises from the shoulder towards the neck but stays below the jaw, so a neck column shows."""
     neck, arm = body.joint("neck"), body.joint("upperarm_l")
-    slope = neck + (arm - neck) * 0.58
-    grab(body, slope + (0, 0.005, -0.02), (0.07, 0.055, 0.08), (0, trapezius_lift, 0), not_head(body))
+    slope = neck + (arm - neck) * 0.75
+    grab(body, slope + (0, 0.03, -0.02), (0.1, 0.07, 0.1), (0, trapezius_lift, 0), not_head(body))
     inflate(body, neck + (0.055, -0.005, -0.01), (0.03, 0.04, 0.05), -neck_slimming, not_head(body))
     inflate(body, arm + (0.025, -0.01, 0.0), (0.07, 0.085, 0.07), deltoid, body.weight(ARMS + ("shoulder_l", "shoulder_r", "chest")))
 
@@ -101,7 +91,7 @@ def pectorals(body, amount):
 
 def sculpt_male(body):
     throat(body, 0.007)
-    shoulders(body, trapezius_lift=0.016, deltoid=0.016, neck_slimming=0.006)
+    shoulders(body, trapezius_lift=0.032, deltoid=0.018, neck_slimming=0.006)
     arms(body, biceps=1.16, triceps=1.12, forearm=1.1)
     pectorals(body, 0.016)
     centre = torso_centre(body, TORSO)
@@ -120,11 +110,10 @@ def sculpt_male(body):
 
 def sculpt_female(body, flat_chest):
     throat(body, 0.005)
-    shoulders(body, trapezius_lift=0.008, deltoid=0.007, neck_slimming=0.004)
+    shoulders(body, trapezius_lift=0.024, deltoid=0.012, neck_slimming=0.004)
     centre = torso_centre(body, TORSO)
     torso(body, [(0.9, 1.0, 1.0, 1.0), (0.98, 0.93, 1.0, 1.0), (1.04, 0.94, 1.0, 1.0), (1.1, 0.98, 1.05, 1.0), (1.16, 1.0, 1.06, 1.0),
                  (1.24, 1.0, 1.0, 1.0)], TORSO, centre)
-    hip = body.joint("thigh_l")
     glutes(body)
     limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.0, 1.0, 0.94), (0.2, 0.95, 0.93, 0.93, 0.88), (0.42, 0.88, 0.84, 0.86, 0.84),
                                      (0.66, 0.86, 0.82, 0.86, 0.82), (0.88, 0.9, 0.86, 0.92, 0.86), (1.0, 0.95, 0.92, 0.97, 0.92)],
@@ -144,30 +133,59 @@ def glutes(body):
 
 
 def bust(body, flat_chest):
-    """The bust is modelled on the flat-chested base body (`flat_chest`: its render vertex positions): the base mesh's
-    breasts are swapped for that flat wall, the chest skin with the nipple slides along the wall to the new nipple
-    height, and the skin is wrapped onto one teardrop per side. As on a real breast the base runs from high on the upper
-    chest down to the fold: a long, nearly straight upper pole falls from the root to the nipple, and the fuller, round
-    lower pole carries most of the volume below the nipple line, hangs a little and curves back into the fold."""
+    """The bust is modelled on the flat-chested base body (`flat_chest`: its render vertex positions), whose nipple sits
+    where anatomy puts it (about 19 cm below the sternal notch, the nipples about as far apart). Its small mound is
+    pressed onto the ribcage, and each breast is raised from there as a height over the chest wall."""
     nipple = int(np.argmax(np.where(breast_region(body), body.rest[:, 2], -np.inf)))
     to_flat_chest(body, flat_chest)
     ribcage = Ribcage(body, body.p[nipple].copy())
     level_mounds(body, ribcage, body.p[nipple].copy())
-    target = np.array([BUST_NIPPLE_FROM_CHEST[0], body.joint("chest")[1] + BUST_NIPPLE_FROM_CHEST[1]])
-    slide_tissue(body, ribcage, body.p[nipple, :2].copy(), target)
-    shapes = [teardrop(body, body.p[nipple] * (side, 1.0, 1.0) + (0.0, 0.0, BUST_PROJECTION)) for side in (1.0, -1.0)]
-    shrink_wrap(body, shapes)
+    lift_nipples(body, ribcage, body.p[nipple].copy())
+    raise_breasts(body, body.p[nipple].copy())
 
 
-def teardrop(body, nipple):
-    """The lower pole is a sphere whose front carries the nipple, raised by BUST_NIPPLE_ELEVATION as seen from the side;
-    the root is a small sphere sunk into the wall above it. The breast is their round cone."""
-    elevation = np.radians(BUST_NIPPLE_ELEVATION)
-    lower = nipple - BUST_LOWER_POLE_RADIUS * np.array([0.0, np.sin(elevation), np.cos(elevation)])
-    root_height = nipple[1] + BUST_ROOT_ABOVE_NIPPLE
-    wall = wall_depth(body.p[front_of_chest(body) > 0.5], np.array([[nipple[0], root_height]]))[0]
-    root = np.array([nipple[0], root_height, wall + BUST_ROOT_EMBEDDING - BUST_ROOT_RADIUS])
-    return lower, root
+def lift_nipples(body, ribcage, nipple):
+    """Moves the skin around each nipple up the ribcage to the height of a young, firm breast; the skin above gathers
+    over a long reach so it does not fold."""
+    front = front_of_chest(body)
+    before = body.p[:, :2].copy()
+    for side in (1.0, -1.0):
+        across, rise = body.p[:, 0] - nipple[0] * side, body.p[:, 1] - nipple[1]
+        reach = np.where(rise > 0.0, NIPPLE_LIFT_REACH[2], NIPPLE_LIFT_REACH[1])
+        distance = np.hypot(across / NIPPLE_LIFT_REACH[0], rise / reach)
+        body.p[:, 1] += NIPPLE_LIFT * smoothstep(1.0, 0.0, distance) ** 2 * front
+    body.p[:, 2] += ribcage.depth(body.p[:, :2]) - ribcage.depth(before)
+
+
+def raise_breasts(body, nipple):
+    """Lifts the skin off the chest wall along its smoothed normal and lets the lower pole hang a little."""
+    front = front_of_chest(body)
+    normal = evened_out(body, body.normals(), NORMAL_SMOOTHING_PASSES)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
+    for side in (1.0, -1.0):
+        height, up = breast_height(body.p, nipple * (side, 1.0, 1.0), side)
+        height *= front
+        hang = BUST_HANG * height * smoothstep(*BUST_HANG_FROM_TO, up)
+        body.p += normal * height[:, None] - np.array([0.0, 1.0, 0.0]) * hang[:, None]
+
+
+def breast_height(points, nipple, side):
+    """The breast seen as a height over its base on the chest wall, measured from the nipple. The base reaches from the
+    2nd rib down to the fold at the 6th, and from the edge of the sternum out to the front of the armpit. Along each
+    direction the profile is (1 - r^a)^b: towards the 2nd rib a long, almost straight upper pole that sets in softly;
+    towards the fold the full, round lower pole that turns back into the fold; medially and laterally in between.
+    Returns the height and the relative height above the nipple (negative below it)."""
+    outward = (points[:, 0] - nipple[0]) * side
+    rise = points[:, 1] - nipple[1]
+    across = outward / np.where(outward > 0.0, BUST_LATERAL, BUST_MEDIAL)
+    up = rise / np.where(rise > 0.0, BUST_UPPER, BUST_LOWER)
+    radius2 = np.maximum(across * across + up * up, 1e-12)
+    shares = np.stack([np.maximum(up, 0.0) ** 2, np.minimum(up, 0.0) ** 2, np.minimum(across, 0.0) ** 2,
+                       np.maximum(across, 0.0) ** 2], 1) / radius2[:, None]
+    exponents = shares @ BUST_PROFILE_EXPONENTS
+    radius = np.minimum(np.sqrt(radius2), 1.0)
+    height = BUST_PROJECTION * (1.0 - radius ** exponents[:, 0]) ** exponents[:, 1]
+    return height, up
 
 
 class Ribcage:
@@ -220,39 +238,6 @@ def to_flat_chest(body, flat_chest):
     body.p += flat - body.rest
 
 
-def slide_tissue(body, ribcage, nipple, apex):
-    """Moves the skin around each nipple to the apex within the chest wall: x and y shift with a soft falloff (longer
-    above, so the upper chest gathers instead of folding), z follows the wall, and the moved skin is evened out without
-    shrinking (a plain relax would sink the convex chest into a dent under the breasts)."""
-    front = front_of_chest(body)
-    before = body.p[:, :2].copy()
-    for side in (1.0, -1.0):
-        source, target = nipple * (side, 1.0), apex * (side, 1.0)
-        across, up = body.p[:, 0] - source[0], body.p[:, 1] - source[1]
-        reach = np.where(up > 0.0, TISSUE_REACH_UP, TISSUE_REACH_DOWN)
-        share = smooth_falloff(np.hypot(across / TISSUE_REACH_ACROSS, up / reach)) * front
-        body.p[:, :2] += share[:, None] * (target - source)
-    shift = np.linalg.norm(body.p[:, :2] - before, axis=1)
-    moved = shift > 1e-6
-    body.p[moved, 2] += ribcage.depth(body.p[moved, :2]) - ribcage.depth(before[moved])
-    smooth_without_shrinking(body, np.clip(shift / TISSUE_SMOOTHING_SHIFT, 0.0, 1.0) * front, TISSUE_SMOOTHING_PASSES)
-
-
-def smooth_without_shrinking(body, weight, passes):
-    """Taubin smoothing: a shrinking and an inflating Laplacian step per pass, so creases even out but the surface keeps
-    its volume."""
-    for _ in range(passes):
-        for factor in TAUBIN_FACTORS:
-            body.p += laplacian(body) * (factor * weight)[:, None]
-
-
-def wall_depth(wall, points):
-    distance = np.linalg.norm(points[:, None, :] - wall[None, :, :2], axis=2)
-    nearest = np.argsort(distance, axis=1)[:, :SURFACE_SAMPLES]
-    weight = 1.0 / np.maximum(np.take_along_axis(distance, nearest, axis=1), 1e-5)
-    return (wall[nearest, 2] * weight).sum(axis=1) / weight.sum(axis=1)
-
-
 def front_of_chest(body):
     """Skin of the chest that faces forward, below the throat and off the arms: where the wall is a height field. Evened
     out over the neighbours, so a small bump such as the nipple moves along with the skin around it."""
@@ -265,116 +250,13 @@ def front_of_chest(body):
 def evened_out(body, values, passes):
     i, j = body.edges[:, 0], body.edges[:, 1]
     count = np.bincount(np.concatenate([i, j]), minlength=len(values)) + 1.0
+    count = count.reshape((-1,) + (1,) * (values.ndim - 1))
     for _ in range(passes):
-        values = (values + np.bincount(i, values[j], len(values)) + np.bincount(j, values[i], len(values))) / count
+        total = values.copy()
+        np.add.at(total, i, values[j])
+        np.add.at(total, j, values[i])
+        values = total / count
     return values
-
-
-class ChestSurface:
-    """Signed distance to the chest with its bust for the skin vertices in `moving`: the smooth union of each vertex's
-    own wall (the tangent plane at its starting point) and the teardrops."""
-
-    def __init__(self, body, shapes, moving):
-        self.shapes = shapes
-        self.wall_point = body.p[moving].copy()
-        self.wall_normal = body.normals()[moving]
-
-    def distance(self, points):
-        wall = np.sum((points - self.wall_point) * self.wall_normal, axis=1)
-        return smooth_minimum(wall, breast_distance(points, self.shapes), self.fold_blend(points))
-
-    def fold_blend(self, points):
-        """Tight at the fold under the lower pole, soft where the upper pole runs into the upper chest."""
-        lower, root = self.shapes[0]
-        height = smoothstep(lower[1] - BUST_LOWER_POLE_RADIUS, root[1], points[:, 1])
-        return BUST_FOLD_BLEND_LOWER + (BUST_FOLD_BLEND_UPPER - BUST_FOLD_BLEND_LOWER) * height
-
-    def gradient(self, points):
-        steps = np.eye(3) * GRADIENT_STEP
-        return np.stack([(self.distance(points + step) - self.distance(points - step)) / (2 * GRADIENT_STEP)
-                         for step in steps], 1)
-
-
-def breast_distance(points, shapes):
-    return np.min([round_cone_distance(narrowed(points, lower), lower, root, BUST_LOWER_POLE_RADIUS, BUST_ROOT_RADIUS)
-                   for lower, root in shapes], axis=0)
-
-
-def narrowed(points, centre):
-    return centre + (points - centre) * np.array([1.0 / BUST_WIDTH, 1.0, 1.0])
-
-
-def round_cone_distance(points, a, b, radius_a, radius_b):
-    """Signed distance to the hull of two spheres (centre a with radius_a, centre b with radius_b)."""
-    axis = b - a
-    length2 = axis @ axis
-    radius_step = radius_a - radius_b
-    slant2 = length2 - radius_step * radius_step
-    offset = points - a
-    along = offset @ axis
-    beyond = along - length2
-    across2 = np.sum((offset * length2 - along[:, None] * axis) ** 2, axis=1)
-    along2, beyond2 = along * along * length2, beyond * beyond * length2
-    k = np.sign(radius_step) * radius_step * radius_step * across2
-    near_b = np.sign(beyond) * slant2 * beyond2 > k
-    near_a = np.sign(along) * slant2 * along2 < k
-    on_b = np.sqrt(across2 + beyond2) / length2 - radius_b
-    on_a = np.sqrt(across2 + along2) / length2 - radius_a
-    on_side = (np.sqrt(across2 * slant2 / length2) + along * radius_step) / length2 - radius_a
-    return np.where(near_b, on_b, np.where(near_a, on_a, on_side))
-
-
-def smooth_minimum(a, b, blend):
-    overlap = np.maximum(blend - np.abs(a - b), 0.0) / blend
-    return np.minimum(a, b) - overlap * overlap * blend * 0.25
-
-
-def shrink_wrap(body, shapes):
-    """Lifts the skin out of the breasts along the wall normal (so each point keeps its place as seen from the front),
-    then alternates projecting it onto the chest surface with relaxing it along that surface, so the vertices spread
-    over the round lower pole instead of stretching or folding at the fold."""
-    share = smoothstep(BUST_WRAP_REACH[1], BUST_WRAP_REACH[0], breast_distance(body.p, shapes)) * front_of_chest(body)
-    moving = np.where(share > 0.0)[0]
-    share = share[moving]
-    chest = ChestSurface(body, shapes, moving)
-    lift_out_along_wall(body, chest, moving, share)
-    for _ in range(BUST_WRAP_ITERATIONS):
-        project_onto(body, chest, moving, share)
-        shift = laplacian(body)[moving]
-        normal = chest.gradient(body.p[moving])
-        normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
-        shift -= normal * np.sum(shift * normal, axis=1)[:, None]
-        body.p[moving] += shift * (0.5 * share)[:, None]
-    project_onto(body, chest, moving, share)
-
-
-def lift_out_along_wall(body, chest, moving, share):
-    points, normal = body.p[moving], chest.wall_normal
-    inside = breast_distance(points, chest.shapes) < 0.0
-    near, far = np.zeros(len(points)), np.full(len(points), BUST_EXIT_SEARCH)
-    for _ in range(BUST_EXIT_STEPS):
-        middle = (near + far) * 0.5
-        still_inside = breast_distance(points + normal * middle[:, None], chest.shapes) < 0.0
-        near, far = np.where(still_inside, middle, near), np.where(still_inside, far, middle)
-    body.p[moving] += normal * (np.where(inside, far, 0.0) * share)[:, None]
-
-
-def laplacian(body):
-    """Each vertex's offset to the average of its neighbours (its share of the surface's detail)."""
-    i, j = body.edges[:, 0], body.edges[:, 1]
-    count = np.maximum(np.bincount(np.concatenate([i, j]), minlength=len(body.p)), 1).astype(float)
-    total = np.zeros_like(body.p)
-    np.add.at(total, i, body.p[j])
-    np.add.at(total, j, body.p[i])
-    return total / count[:, None] - body.p
-
-
-def project_onto(body, chest, moving, share):
-    for _ in range(BUST_PROJECTION_STEPS):
-        points = body.p[moving]
-        gradient = chest.gradient(points)
-        step = chest.distance(points) / np.maximum(np.sum(gradient * gradient, axis=1), 1e-9)
-        body.p[moving] -= gradient * (step * share)[:, None]
 
 
 def read_positions(obj_path):
