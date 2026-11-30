@@ -6,12 +6,14 @@
 #include <cmath>
 #include <deque>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "engine/core/math.hpp"
 #include "engine/render/hardsurface.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/model_asset.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/sim/character.hpp"
@@ -194,6 +196,9 @@ public:
         int bone2 = -1;
         float w2a = 0, w2b = 0;
         mm::Vec3 ga{}, gb{};
+        /** Authored farther LODs of a hand-made piece (LOD 1, 2, ...): used as they are, like its unsimplified LOD 0. */
+        std::vector<mm::hs::Soup> fartherLods;
+        bool handMade() const { return !fartherLods.empty(); }
     };
     /** Hard-surface armour reads as forged, faceted plate: facets meeting at more than this many degrees stay hard. */
     static constexpr float ARMOUR_CREASE = 14.0f;
@@ -309,6 +314,13 @@ void greatHelm(Sculptor& S, int slot, int trimSlot);
 void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int beltSlot, int trimSlot);
 /** Big brass gauge on the breastplate (`lf`, chest height `yc`, outer face `out`) and riveted bands over the plackart. */
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot, int trimSlot);
+
+/**
+ * A hand-modelled armour piece (assets/models/armour/<name>.mmm, authored in the bone's local frame for the left side)
+ * bound to `bone`, mirrored for side 1 and scaled about the joint; material roles resolve to `roles`. False when the
+ * asset is missing, so the caller builds its code placeholder instead.
+ */
+bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, float scale);
 
 /** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */
 enum class PauldronStyle { Spiked, Rounded, Crested };

@@ -209,6 +209,9 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   `weaponAssetName`/`offhandAssetName`, Code-Modell als Rueckfall). Erstes Teil: Dampfgewehr
   (`tools/blender/weapons/rifle.py`, 4160/2864/396 Dreiecke in drei eigenen LOD-Stufen). Das Figurenbudget ist dafuer
   auf 16000/8000/1600 verdoppelt (Waffen weiter 19 %).
+- Ruestung: Teile im Knochenraum (`tools/blender/armour/`, `emitArmourAsset`), modelliert am echten Koerper aus
+  `mm_charview --body-obj` (`.frames`). Erstes Teil: Kammschulterplatte des Schuetzen (`pauldron_crested`, 3032/1092/240
+  Dreiecke, Kappe mit Kamm und gebogener Kante, Lamelle darunter, Messingrand und Nieten).
 
 ### Phase 2: stilisierter Koerper (Muskeln)
 

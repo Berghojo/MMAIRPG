@@ -6,7 +6,7 @@ import bpy
 import bmesh
 import mathutils
 
-from mm_export import SLOTS, export
+from mm_export import ROLES, SLOTS, export
 
 PREVIEW_COLOURS = {
     "SKIN": ((0.62, 0.42, 0.33), 0.5, 0.0),
@@ -21,6 +21,10 @@ PREVIEW_COLOURS = {
     "FLESH": ((0.5, 0.2, 0.2), 0.5, 0.0),
     "LIPS": ((0.5, 0.25, 0.25), 0.5, 0.0),
     "LASH": ((0.02, 0.02, 0.02), 0.8, 0.0),
+    "PRIMARY": ((0.12, 0.1, 0.09), 0.35, 1.0),
+    "ACCENT": ((0.78, 0.52, 0.22), 0.3, 1.0),
+    "STRAP": ((0.26, 0.12, 0.06), 0.6, 0.0),
+    "REFERENCE": ((0.6, 0.5, 0.45), 0.7, 0.0),
 }
 GLOW_STRENGTH = 6.0
 WELD_DISTANCE = 1e-6
@@ -34,8 +38,8 @@ def new_scene(lod_count):
 
 
 def material(slot):
-    if slot not in SLOTS:
-        raise SystemExit(f"{slot} is not an engine slot {SLOTS}")
+    if slot not in SLOTS and slot not in ROLES and slot != "REFERENCE":
+        raise SystemExit(f"{slot} is not an engine slot {SLOTS} or role {list(ROLES)}")
     found = bpy.data.materials.get(slot)
     if found:
         return found
@@ -187,6 +191,41 @@ def sweep(radius, path, segments, matrix=None):
     return place(bm, matrix)
 
 
+def shell(surface, nu, nv, thickness, matrix=None):
+    """A plate of `thickness` on surface(u, v) -> (point, outward normal) over [0, 1]^2: outer and inner skin plus rim."""
+    bm = bmesh.new()
+    inner, outer = [], []
+    for j in range(nv + 1):
+        inner_row, outer_row = [], []
+        for i in range(nu + 1):
+            point, normal = surface(i / nu, j / nv)
+            point, normal = vec(point), vec(normal).normalized()
+            inner_row.append(bm.verts.new(point))
+            outer_row.append(bm.verts.new(point + normal * thickness))
+        inner.append(inner_row)
+        outer.append(outer_row)
+    for j in range(nv):
+        for i in range(nu):
+            bm.faces.new((outer[j][i], outer[j][i + 1], outer[j + 1][i + 1], outer[j + 1][i]))
+            bm.faces.new((inner[j][i], inner[j + 1][i], inner[j + 1][i + 1], inner[j][i + 1]))
+    border = [(0, i) for i in range(nu)] + [(j, nu) for j in range(nv)] + \
+             [(nv, i) for i in range(nu, 0, -1)] + [(j, 0) for j in range(nv, 0, -1)]
+    for k, (j, i) in enumerate(border):
+        nj, ni = border[(k + 1) % len(border)]
+        bm.faces.new((inner[j][i], inner[nj][ni], outer[nj][ni], outer[j][i]))
+    if signed_volume(bm) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return place(bm, matrix)
+
+
+def signed_volume(bm):
+    total = 0.0
+    for face in bm.calc_loop_triangles():
+        a, b, c = (loop.vert.co for loop in face)
+        total += a.dot(b.cross(c)) / 6.0
+    return total
+
+
 def place(bm, matrix):
     if matrix is not None:
         bm.transform(matrix)
@@ -242,11 +281,38 @@ class Model:
         self.collection.objects.link(empty)
 
 
+def reference_body(obj_path, bone):
+    """The body exported by `mm_charview --body-obj` in the local frame of `bone` (from its .frames file), as a
+    render-only guide in a REFERENCE collection that the exporter ignores."""
+    frames = {}
+    for line in open(obj_path + ".frames"):
+        fields = line.split()
+        values = [float(x) for x in fields[2:]]
+        frames[fields[0]] = mathutils.Matrix((values[0:4], values[4:8], values[8:12], (0, 0, 0, 1)))
+    into_bone = frames[bone].inverted()
+    positions, faces = [], []
+    for line in open(obj_path):
+        if line.startswith("v "):
+            positions.append(into_bone @ vec([float(x) for x in line.split()[1:4]]))
+        elif line.startswith("f "):
+            faces.append([int(corner.split("/")[0]) - 1 for corner in line.split()[1:]])
+    mesh = bpy.data.meshes.new("reference_body")
+    mesh.from_pydata(positions, [], faces)
+    mesh.shade_smooth()
+    obj = bpy.data.objects.new("reference_body", mesh)
+    obj.data.materials.append(material("REFERENCE"))
+    collection = bpy.data.collections.new("REFERENCE")
+    bpy.context.scene.collection.children.link(collection)
+    collection.objects.link(obj)
+    return obj
+
+
 def preview(path, lod=0, views=((1.6, -0.2, 0.55), (0.0, 0.3, 1.6)), target=(0, 0, 0.4), lens=50, size=(960, 540)):
     """Cycles CPU renders of one LOD from each view position, written next to path (name_lodN_viewK.png)."""
     scene = bpy.context.scene
-    for level, collection in enumerate(c for c in scene.collection.children if c.name.startswith("LOD")):
-        collection.hide_render = level != lod
+    for collection in scene.collection.children:
+        if collection.name.startswith("LOD"):
+            collection.hide_render = collection.name != f"LOD{lod}"
     world = bpy.data.worlds.new("studio")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.36, 0.38, 1)

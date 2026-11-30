@@ -1,6 +1,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <set>
@@ -2036,6 +2037,7 @@ TEST("Stadt: Wegenetz zusammenhaengend, jeder POI erreichbar") {
 }
 
 #include <cstring>
+#include <filesystem>
 
 #include "game/content/buildings.hpp"
 #include "game/content/buildings_interior.hpp"
@@ -4472,6 +4474,30 @@ TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waff
     for (int w = 1; w < int(game::Weapon::Count); ++w) checkHandMadeWeapon(game::weaponAssetName(game::Weapon(w)));
     for (int o = 1; o < int(game::Offhand::Count); ++o) checkHandMadeWeapon(game::offhandAssetName(game::Offhand(o)));
     CHECK(game::weaponFromAsset(game::Weapon::Rifle));
+}
+
+TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
+    constexpr float NEAR_JOINT = 0.35f;
+    constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;
+    const std::filesystem::path dir = game::modelAssetDir() + "/armour";
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != ".mmm") continue;
+        const auto asset = game::loadModelAsset(it->path().string());
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        std::vector<size_t> triangles(size_t(asset->lodCount), 0);
+        for (const game::ModelAssetPart& part : asset->parts) {
+            for (size_t lod = 0; lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].triangles();
+            for (const Vec3& p : part.lods[0].p) CHECK(length(p) < NEAR_JOINT);
+        }
+        CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
+        for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
+    }
+    const game::MaterialRoles roles{game::LEATHER, game::TRIM, game::CLOTH2};
+    CHECK_EQ(game::resolveSlot(game::ROLE_PRIMARY, roles), int(game::LEATHER));
+    CHECK_EQ(game::resolveSlot(game::ROLE_STRAP, roles), int(game::CLOTH2));
+    CHECK_EQ(game::resolveSlot(game::METAL, roles), int(game::METAL));
 }
 
 TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige Groesse") {

@@ -7,7 +7,7 @@
 //
 //   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
-//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space)] --out <file.png>
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -111,13 +111,12 @@ bool writeBodyWeights(const MeshData& body, const std::string& path) {
     return bool(f);
 }
 
-bool writeBodyRig(const game::HumanBody& hb, const std::string& path) {
+using JointWriter = void (*)(std::ofstream&, const char*, int, const Mat4&);
+
+bool writeJoints(const game::HumanBody& hb, const std::string& path, JointWriter write) {
     const game::HumanoidRig& r = game::humanoidRig();
     std::ofstream f(path);
-    auto joint = [&](const char* name, int bone) {
-        const Vec3 p = hb.bind[size_t(bone)].transformPoint({0, 0, 0});
-        f << name << ' ' << bone << ' ' << p.x << ' ' << p.y << ' ' << p.z << '\n';
-    };
+    auto joint = [&](const char* name, int bone) { write(f, name, bone, hb.bind[size_t(bone)]); };
     joint("pelvis", r.pelvis), joint("spine", r.spine), joint("chest", r.chest), joint("neck", r.neck), joint("head", r.head);
     static const char* SIDE[] = {"_l", "_r"};
     for (size_t s = 0; s < 2; ++s) {
@@ -128,6 +127,21 @@ bool writeBodyRig(const game::HumanBody& hb, const std::string& path) {
     }
     return bool(f);
 }
+
+void writeJointPosition(std::ofstream& f, const char* name, int bone, const Mat4& bind) {
+    const Vec3 p = bind.transformPoint({0, 0, 0});
+    f << name << ' ' << bone << ' ' << p.x << ' ' << p.y << ' ' << p.z << '\n';
+}
+
+void writeJointFrame(std::ofstream& f, const char* name, int bone, const Mat4& bind) {
+    f << name << ' ' << bone;
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 4; ++column) f << ' ' << bind(row, column);
+    f << '\n';
+}
+
+bool writeBodyRig(const game::HumanBody& hb, const std::string& path) { return writeJoints(hb, path, writeJointPosition); }
+bool writeBodyFrames(const game::HumanBody& hb, const std::string& path) { return writeJoints(hb, path, writeJointFrame); }
 
 std::vector<Mat4> bodySkinning(const game::HumanBody& hb, const Pose* pose) {
     std::vector<Mat4> skinning(hb.bind.size());
@@ -164,7 +178,7 @@ bool writeBodyObj(const game::Appearance& look, const std::string& path, const P
         f << '\n';
     }
     return bool(f) && bool(linear) && writeBodyParts(body, path + ".parts") && writeBodyWeights(body, path + ".weights") &&
-           writeBodyRig(hb, path + ".bones");
+           writeBodyRig(hb, path + ".bones") && writeBodyFrames(hb, path + ".frames");
 }
 
 int roleOf(const std::string& s) {

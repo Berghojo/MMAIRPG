@@ -804,6 +804,11 @@ float projectedPixels(float height, float distance, float fovY, float viewportHe
 }
 
 namespace {
+const mm::hs::Soup& authoredModelledLod(const Sculptor::Modelled& part, int lod) {
+    if (lod == 0 || !part.handMade()) return part.soup;
+    return part.fartherLods[std::min(size_t(lod - 1), part.fartherLods.size() - 1)];
+}
+
 template <size_t N, typename T>
 bool parseList(const std::string& s, std::array<T, N>& out) {
     std::array<T, N> v{};
@@ -953,14 +958,16 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             }
         }
     }
-    // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.003f, 0.009f, 0.012f};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
             static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.012f, 0.025f, 0.06f};  // rivets, then bosses
-            mm::hs::Soup soup = part.soup;
-            if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
-            mm::hs::simplify(soup, MODELLED_ERR[lod]);
+            mm::hs::Soup soup = authoredModelledLod(part, lod);
+            if (!part.handMade()) {
+                if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
+                mm::hs::simplify(soup, MODELLED_ERR[lod]);
+            }
+            if (soup.idx.empty()) continue;
             MeshData md = mm::hs::toMesh(soup, part.crease);
             SkinInfluence inf;
             inf.bone[0] = uint8_t(part.bone);

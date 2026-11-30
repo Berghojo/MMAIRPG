@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <map>
+#include <mutex>
 
 #include "engine/core/bytes.hpp"
 #include "game/content/appearance.hpp"
@@ -21,6 +23,8 @@ mm::Vec3 readVec3(mm::ByteReader& r) {
     const float x = r.get<float>(), y = r.get<float>(), z = r.get<float>();
     return {x, y, z};
 }
+
+bool validSlot(int slot) { return slot < SLOT_COUNT || (slot >= ROLE_PRIMARY && slot <= ROLE_STRAP); }
 
 bool finite(mm::Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
 
@@ -44,7 +48,7 @@ bool readPart(mm::ByteReader& r, uint32_t lods, ModelAssetPart& part) {
     part.pivot = readVec3(r);
     part.axis = readVec3(r);
     part.amount = r.get<float>();
-    if (!r.good() || part.slot >= SLOT_COUNT || part.motion > LAST_MOTION || !finite(part.pivot) || !finite(part.axis)) return false;
+    if (!r.good() || !validSlot(part.slot) || part.motion > LAST_MOTION || !finite(part.pivot) || !finite(part.axis)) return false;
     part.lods.resize(lods);
     for (mm::hs::Soup& soup : part.lods)
         if (!readSoup(r, soup)) return false;
@@ -88,6 +92,24 @@ std::optional<ModelAsset> loadModelAsset(const std::string& path) {
 std::string modelAssetDir() {
     const char* env = std::getenv("MM_ASSETS");
     return std::string(env && *env ? env : MM_SOURCE_ASSETS) + "/models";
+}
+
+const std::optional<ModelAsset>& cachedModelAsset(const std::string& relativePath) {
+    static std::mutex lock;
+    static std::map<std::string, std::optional<ModelAsset>> cache;
+    const std::lock_guard<std::mutex> guard(lock);
+    auto [it, inserted] = cache.try_emplace(relativePath);
+    if (inserted) it->second = loadModelAsset(modelAssetDir() + "/" + relativePath);
+    return it->second;
+}
+
+int resolveSlot(int slot, const MaterialRoles& roles) {
+    switch (slot) {
+        case ROLE_PRIMARY: return roles.primary;
+        case ROLE_ACCENT: return roles.accent;
+        case ROLE_STRAP: return roles.strap;
+        default: return slot;
+    }
 }
 
 }  // namespace game

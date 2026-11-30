@@ -124,10 +124,22 @@ void crest(const Dome& d, float size, hs::Soup& plate, hs::Soup& trim) {
 }
 }  // namespace
 
+namespace {
+const char* pauldronAssetName(PauldronStyle style) {
+    switch (style) {
+        case PauldronStyle::Rounded: return "pauldron_rounded";
+        case PauldronStyle::Crested: return "pauldron_crested";
+        default: return "pauldron_spiked";
+    }
+}
+}  // namespace
+
 void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int lames, PauldronStyle style) {
+    constexpr float NOMINAL_PAULDRON_SIZE = 1.08f;
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
+    if (emitArmourAsset(S, pauldronAssetName(style), ua, s, {slot, trimSlot, LEATHER}, size / NOMINAL_PAULDRON_SIZE)) return;
     const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : 0.0f;
     hs::Soup plate, trim;
     for (int i = 0; i < lames; ++i) {

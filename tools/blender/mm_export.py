@@ -8,6 +8,7 @@ import mathutils
 MAGIC = b"MMMA"
 VERSION = 1
 SLOTS = ["SKIN", "CLOTH", "CLOTH2", "LEATHER", "METAL", "TRIM", "EYES", "GLOW", "HAIR", "FLESH", "LIPS", "LASH"]
+ROLES = {"PRIMARY": 0xF0, "ACCENT": 0xF1, "STRAP": 0xF2}
 MOTIONS = {"none": 0, "piston": 1, "spin": 2, "needle": 3}
 LOD_COLLECTION = re.compile(r"^LOD(\d+)$")
 
@@ -44,12 +45,18 @@ def triangles_by_slot(obj, depsgraph, into_frame):
         material = obj.material_slots[tri.material_index].material if obj.material_slots else None
         if material is None:
             raise SystemExit(f"{obj.name}: face without material (material name = engine slot)")
-        slot_name = material.name.split(".")[0]
-        if slot_name not in SLOTS:
-            raise SystemExit(f"{obj.name}: material {material.name} is not an engine slot {SLOTS}")
-        by_slot.setdefault(SLOTS.index(slot_name), []).append(tuple(positions[i] for i in tri.vertices))
+        by_slot.setdefault(slot_code(obj, material), []).append(tuple(positions[i] for i in tri.vertices))
     evaluated.to_mesh_clear()
     return by_slot
+
+
+def slot_code(obj, material):
+    name = material.name.split(".")[0]
+    if name in ROLES:
+        return ROLES[name]
+    if name not in SLOTS:
+        raise SystemExit(f"{obj.name}: material {material.name} is neither an engine slot {SLOTS} nor a role {list(ROLES)}")
+    return SLOTS.index(name)
 
 
 class Soup:

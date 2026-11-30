@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
-#include <mutex>
 #include <optional>
 #include <string>
 
@@ -45,27 +43,21 @@ ModelParts mirrorAcrossX(const ModelParts& m) {
     return out;
 }
 
-const std::optional<ModelAsset>& cachedWeaponAsset(const char* name) {
-    static std::mutex lock;
-    static std::map<std::string, std::optional<ModelAsset>> cache;
-    const std::lock_guard<std::mutex> guard(lock);
-    auto [it, inserted] = cache.try_emplace(name);
-    if (inserted) it->second = loadModelAsset(modelAssetDir() + "/weapons/" + std::string(name) + ".mmm");
-    return it->second;
-}
+constexpr MaterialRoles WEAPON_ROLES{METAL, TRIM, LEATHER};
 
 std::vector<hs::Soup> fartherOf(const ModelAssetPart& part) { return {part.lods.begin() + 1, part.lods.end()}; }
 
 void addAssetPart(ModelParts& m, const ModelAssetPart& part) {
+    const int slot = resolveSlot(part.slot, WEAPON_ROLES);
     if (part.motion == uint8_t(SteamMotion::None)) {
-        m[part.slot].append(part.lods.front());
-        std::vector<hs::Soup>& farther = m.fartherLods[size_t(part.slot)];
+        m[slot].append(part.lods.front());
+        std::vector<hs::Soup>& farther = m.fartherLods[size_t(slot)];
         farther.resize(std::max(farther.size(), part.lods.size() - 1));
         for (size_t k = 1; k < part.lods.size(); ++k) farther[k - 1].append(part.lods[k]);
         return;
     }
     MovingPart mp;
-    mp.slot = part.slot, mp.soup = part.lods.front(), mp.motion = SteamMotion(part.motion);
+    mp.slot = slot, mp.soup = part.lods.front(), mp.motion = SteamMotion(part.motion);
     mp.pivot = part.pivot, mp.axis = normalize(part.axis), mp.amount = part.amount;
     mp.fartherLods = fartherOf(part);
     m.moving.push_back(std::move(mp));
@@ -80,7 +72,8 @@ ModelParts partsFromAsset(const ModelAsset& asset) {
 
 const std::optional<ModelAsset>* assetNamed(const char* name) {
     if (!name) return nullptr;
-    const std::optional<ModelAsset>& asset = cachedWeaponAsset(name);
+    const std::string path = "weapons/" + std::string(name) + ".mmm";
+    const std::optional<ModelAsset>& asset = cachedModelAsset(path);
     return asset ? &asset : nullptr;
 }
 

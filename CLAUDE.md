@@ -22,6 +22,13 @@ README.md (German) describes features and architecture; this file covers how to 
   `MM_PREVIEW=<dir>` adds Cycles CPU renders per LOD. Coordinates are engine metres, no axis conversion. Weapons load
   through `game/content/model_asset.*` (`weaponAssetName`); a missing `.mmm` falls back to the code model, and the
   asset hash is part of the model cache stamp.
+- Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
+  (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
+  right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials
+  may be roles (`PRIMARY`, `ACCENT`, `STRAP`) that the item resolves (iron or leather plate). Model against the real
+  body: `mm_charview --archetype N --naked --body-obj <dir>/body.obj` writes it with `.frames` (bone bind matrices),
+  and `MM_REFERENCE_BODY=<dir>/body.obj` shows it in the preview renders. First piece: `pauldron_crested`
+  (replaces `lightPauldron` for that style).
 
 ## Quality gate
 

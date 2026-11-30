@@ -18,6 +18,13 @@ struct ModelAssetPart {
     std::vector<mm::hs::Soup> lods;
 };
 
+/** Material roles an asset can use instead of a fixed slot; the piece's item decides the slot (leather or iron plate). */
+enum MaterialRole : int { ROLE_PRIMARY = 0xF0, ROLE_ACCENT, ROLE_STRAP };
+struct MaterialRoles {
+    int primary, accent, strap;
+};
+int resolveSlot(int slot, const MaterialRoles& roles);
+
 struct ModelAssetVent {
     mm::Vec3 pos, dir{0, 1, 0};
     float size = 0.1f;
@@ -34,5 +41,7 @@ std::optional<ModelAsset> parseModelAsset(std::vector<uint8_t> bytes);
 std::optional<ModelAsset> loadModelAsset(const std::string& path);
 /** Folder of the hand-modelled assets: $MM_ASSETS/models or the source tree's. */
 std::string modelAssetDir();
+/** The asset at modelAssetDir()/`relativePath`, loaded once per process (thread-safe); nullopt when missing or broken. */
+const std::optional<ModelAsset>& cachedModelAsset(const std::string& relativePath);
 
 }  // namespace game
