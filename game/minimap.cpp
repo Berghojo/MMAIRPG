@@ -9,6 +9,7 @@
 
 #include "engine/core/jobs.hpp"
 #include "engine/core/math.hpp"
+#include "engine/world/mesh_collision.hpp"
 #include "game/content/city.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/raid_escape.hpp"
@@ -178,10 +179,13 @@ Minimap::Layer Minimap::upload(MapImage& img, TexFilter filter) {
     return l;
 }
 
-Minimap::Minimap(JobSystem& jobs, const Heightfield& hf, const CityPlan& city, const DungeonLayout& dungeon, gl::GLuint quad)
+Minimap::Minimap(JobSystem& jobs, const Heightfield& hf, const CityPlan& city, const DungeonLayout& dungeon, gl::GLuint quad,
+                 const MeshCollisionBvh* authoredCol, Vec2 authoredCentre)
     : dungeon_(dungeon), shader_(MAP_VS, MAP_FS, "minimap") {
     const auto t0 = std::chrono::steady_clock::now();
-    MapImage world = bakeWorldMap(hf, city, &jobs);
+    MapImage world = (authoredCol && !authoredCol->empty())
+                         ? bakeAuthoredWorldMap(*authoredCol, city.bounds, authoredCentre)
+                         : bakeWorldMap(hf, city, &jobs);
     MapImage works = bakeDungeonMap(dungeon);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     world_ = upload(world, TexFilter::Linear);

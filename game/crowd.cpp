@@ -64,14 +64,16 @@ void Crowd::upload(MeshPool& meshes) {
 }
 
 void Crowd::prepare(const NpcSim& sim) {
-    if (models_.empty()) return;
     const auto& npcs = sim.npcs();
     for (size_t i = views_.size(); i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
         const Appearance look = npcLook(n.role, n.seed);
         View v;
-        v.model = cache_.find(look);
+        v.model = models_.empty() ? -1 : cache_.find(look);
         v.look = slotMaterials(look);
+        v.appearance = look;
+        v.cls = n.role == NpcRole::Guard ? ClassId::Bollwerk : n.role == NpcRole::Lamplighter ? ClassId::Feldscher : ClassId::Schuetze;
+        v.sex = look.s(SL_BUILD) >= 0.5f ? Sex::Female : Sex::Male;
         v.scale = look.heightScale() * npcBodyScale(n.role);
         v.weapon = uint8_t(look.weapon());
         v.species = look.species;
@@ -271,6 +273,137 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             c.seed = float(n.seed % 13);
             out.push_back(c);
         }
+    }
+    stats_.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    drawMs_ = drawMs_ * 0.9 + stats_.ms * 0.1;
+}
+
+void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float pixelScale, std::vector<Mat4>& bones,
+                    std::vector<PbrDrawItem>& out, const PbrAssetBank& bank) {
+    const auto t0 = std::chrono::steady_clock::now();
+    ++frame_;
+    stats_ = {};
+    if (views_.size() < sim.npcs().size()) prepare(sim);
+    if (views_.size() < sim.npcs().size()) return;
+    const auto& npcs = sim.npcs();
+    const Ground& ground = world.ground();
+    const Skeleton& skel = bank.skeleton();
+    const std::vector<Mat4>& invBind = bank.inverseBind();
+    static const HumanoidAnimator animator;
+    draws_.clear();
+    constexpr float CHARACTER_HEIGHT = 1.75f;
+    auto lodOf = [&](View& v, float distance) {
+        const float pixels = projectedPixels(CHARACTER_HEIGHT * v.scale, distance, cam.fovY, float(cam.height)) * pixelScale;
+        v.lod = characterLod(pixels, v.lod, policy_);
+        return v.lod;
+    };
+
+    std::vector<Mat4> scratch;
+    for (size_t i = 0; i < npcs.size(); ++i) {
+        const Npc& n = npcs[i];
+        View& v = views_[i];
+        if (n.hidden) continue;
+        if (Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
+            a->anim.weapon = v.weapon;
+            a->anim.species = v.species;
+            a->anim.offhand = v.offhand;
+            const float dist = length(a->anim.pos - cam.eye);
+            if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
+                ++stats_.culled;
+                continue;
+            }
+            thread_local Pose pose;
+            Mat4 root;
+            CharacterState anim = a->anim;
+            anim.scale *= v.scale;
+            animator.evaluate(anim, ground, pose, root);
+            pose.rotation.resize(skel.size());
+            computeWorld(skel, pose, root, scratch);
+            const int base = int(bones.size());
+            for (size_t b = 0; b < scratch.size(); ++b) bones.push_back(scratch[b] * invBind[b]);
+            const int64_t before = stats_.triangles;
+            bank.appendCharacterPbr(v.appearance, v.cls, v.sex, base, scratch, anim.weaponDrawn, false, out, &stats_.triangles);
+            if (stats_.triangles > before) ++stats_.instances;
+            ++stats_.perLod[size_t(lodOf(v, dist))];
+            v.evaluatedFrame = -1000;
+            ++stats_.drawn, ++stats_.evaluated;
+            continue;
+        }
+        const float since = std::min(n.sinceMove, 0.12f);
+        const Vec2 p2 = n.anchored ? n.pos : n.pos + n.vel * since;
+        const Vec3 pos{p2.x, n.y, p2.y};
+        const float dist = length(pos - cam.eye);
+        if (dist > maxDistance) {
+            ++stats_.culled;
+            continue;
+        }
+        const bool visible = cam.frustum.sphereVisible(pos + Vec3{0, 0.9f * v.scale, 0}, 1.3f * v.scale + 0.5f);
+        if (!visible && dist > 14) {
+            ++stats_.culled;
+            continue;
+        }
+        const int every = dist < fullRate ? 1 : dist < halfRate ? 2 : 4;
+        const bool evaluate = visible && (v.evaluatedFrame < frame_ - every || (frame_ + int(i)) % every == 0);
+        if (!evaluate && v.local.empty()) continue;
+        Draw d;
+        d.npc = int(i);
+        d.pos = pos;
+        d.root = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, n.yaw)) * Mat4::scale({v.scale, v.scale, v.scale});
+        d.boneBase = int(bones.size());
+        d.evaluate = evaluate;
+        d.lod = lodOf(v, dist);
+        bones.resize(bones.size() + skel.size());
+        draws_.push_back(d);
+        ++stats_.drawn;
+        if (evaluate) ++stats_.evaluated;
+        else ++stats_.frozen;
+    }
+
+    auto work = [&](int b, int e) {
+        thread_local Pose pose;
+        thread_local std::vector<Mat4> mats;
+        for (int k = b; k < e; ++k) {
+            const Draw& d = draws_[size_t(k)];
+            const Npc& n = npcs[size_t(d.npc)];
+            View& v = views_[size_t(d.npc)];
+            if (d.evaluate) {
+                NpcPoseInput in;
+                const float since = std::min(n.sinceMove, 0.12f);
+                in.pos = d.pos;
+                in.yaw = n.yaw;
+                in.speed = n.speed;
+                in.walkPhase = std::fmod(n.walkPhase + n.speed * since / (2.0f * npcStepLength(n.speed)), 1.0f);
+                in.headYaw = n.headYaw;
+                in.time = time_;
+                in.scale = v.scale;
+                in.posture = n.posture;
+                in.postureTime = n.postureTime;
+                in.seed = n.seed;
+                in.species = v.species;
+                in.ground = d.lod == 0 ? &ground : nullptr;
+                Mat4 root;
+                evaluateNpcPose(in, pose, root);
+                pose.rotation.resize(skel.size());
+                computeWorld(skel, pose, Mat4{}, mats);
+                v.bonesLocal = mats;
+                v.local.resize(mats.size());
+                for (size_t j = 0; j < mats.size(); ++j) v.local[j] = mats[j] * invBind[j];
+                v.evaluatedFrame = frame_;
+            }
+            for (size_t j = 0; j < v.local.size(); ++j) bones[size_t(d.boneBase) + j] = d.root * v.local[j];
+        }
+    };
+    if (draws_.size() > 48) jobs_.parallelFor(int(draws_.size()), 16, work);
+    else work(0, int(draws_.size()));
+
+    std::vector<Mat4> worldScratch(skel.size());
+    for (const Draw& d : draws_) {
+        const View& v = views_[size_t(d.npc)];
+        for (size_t j = 0; j < skel.size() && j < v.bonesLocal.size(); ++j) worldScratch[j] = d.root * v.bonesLocal[j];
+        const int64_t before = stats_.triangles;
+        bank.appendCharacterPbr(v.appearance, v.cls, v.sex, d.boneBase, worldScratch, 0.0f, true, out, &stats_.triangles);
+        if (stats_.triangles > before) ++stats_.instances;
+        ++stats_.perLod[size_t(d.lod)];
     }
     stats_.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     drawMs_ = drawMs_ * 0.9 + stats_.ms * 0.1;

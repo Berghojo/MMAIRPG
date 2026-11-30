@@ -65,3 +65,17 @@ vorgesehen; der Raid ist eine Instanz innerhalb derselben Welt (`Ground.dungeon`
 Risiken: statischer MeshPool und StaticProps-Groessen beim Laden, der Renderer am einen Heightfield, Gaslicht-Puffer
 mit fester Groesse, Speicher fuer zwei Karten waehrend der Fahrt (Potato-Budget), Bauzeit einer Karte auf schwachen
 Rechnern.
+
+## Handplatzierte Bezirke & Landmarken (Stand 2026-11)
+- Alle sechs Karten (`innenstadt`, `industriebezirk`, `hafenviertel`, `dietiefe`, `wissenschaftsbezirk`,
+  `aussenbezirk`) laden ihre kuratierten Layouts aus `assets/layouts/*.json` ueber `game::loadHandPlacedCity()` /
+  `game::loadHandPlacedNature()` (`game/content/city_layouts.hpp/.cpp`), erzeugt von
+  `tools/author_city_layouts.py`.
+- 14 handmodellierte Multi-Material-Wahrzeichen und -Requisiten in `assets/models/city/*.glb`
+  (`GrandCathedral`, `StoneViaduct`, `TriumphalArch`, `FoundryReactor`, `ObservatoryDome`, `ClockCitadel`,
+  `DrydockGantry`, `Airship`, `HarborShip`, `HeroStatue`, `AetherOrrery`, `ElevatorPavilion`, `Windmill`,
+  `HarborCrane`) werden ueber `buildings_modelled.cpp` geladen und mit automatischen LOD1-Vereinfachungen versehen.
+- Sichtweiten: Baukasten-Fassaden (`bayPiece`) schalten erst ab 95 m auf LOD1 (`maxDistance` 1800 m), Wahrzeichen
+  tragen `lodDistance[0]` von 160–360 m und `maxDistance` bis 4500 m.
+- Terrassierte Strassen (`Heightfield::plateau` + `Ground.plateau`), begehbare mehrstoeckige Gebaeude mit Innenleben,
+  Tram-Haltestellen (`TramStop`) und Aufzugspavillons sind pro Bezirk exakt verankert.

@@ -1,0 +1,297 @@
+#pragma once
+#include <string>
+
+#include "engine/render/glsl.hpp"
+
+namespace mm::shaders {
+
+inline std::string pbrVS(bool shadow) {
+    return glsl::HEADER + R"(
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec4 a_normal;
+layout(location = 2) in vec4 a_tangent;
+layout(location = 3) in vec2 a_uv;
+layout(location = 4) in vec4 a_color;
+layout(location = 5) in vec4 a_misc;
+layout(location = 6) in uvec4 a_bones;
+layout(location = 7) in vec4 a_weights;
+
+struct PbrInstance {
+  mat4 model;
+  mat4 normalMat;
+  vec4 dye0;
+  vec4 dye1;
+  vec4 dye2;
+  vec4 dye3;
+  ivec4 meta;
+};
+layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
+layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
+uniform int u_instanceIndex;
+uniform mat4 u_lightViewProj;
+
+out vec3 v_world;
+out vec3 v_normal;
+out vec3 v_tangent;
+out float v_bitangentSign;
+out vec2 v_uv;
+out vec4 v_color;
+flat out int v_inst;
+
+void main() {
+  int idx = u_instanceIndex + gl_InstanceID;
+  PbrInstance inst = u_pbrInst[idx];
+  mat4 m = inst.model;
+  mat3 nm = mat3(inst.normalMat);
+  if (inst.meta.x >= 0) {
+    int b = inst.meta.x;
+    m = u_bones[b + int(a_bones.x)] * a_weights.x +
+        u_bones[b + int(a_bones.y)] * a_weights.y +
+        u_bones[b + int(a_bones.z)] * a_weights.z +
+        u_bones[b + int(a_bones.w)] * a_weights.w;
+    nm = mat3(m);
+  }
+  vec4 wp = m * vec4(a_pos, 1.0);
+  v_world = wp.xyz;
+  v_normal = normalize(nm * a_normal.xyz);
+  vec3 tanDir = a_tangent.xyz;
+  if (dot(tanDir, tanDir) < 1e-4) {
+    vec3 up = abs(a_normal.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    tanDir = normalize(cross(up, a_normal.xyz));
+  }
+  v_tangent = normalize(nm * tanDir);
+  v_bitangentSign = a_tangent.w < 0.0 ? -1.0 : 1.0;
+  v_uv = a_uv;
+  v_color = a_color;
+  v_inst = idx;
+)" + (shadow ? "  gl_Position = u_lightViewProj * wp;\n}\n" : "  gl_Position = u_viewProj * wp;\n}\n");
+}
+
+inline const std::string PBR_SHADOW_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_pbrBaseColor;
+struct PbrInstance {
+  mat4 model;
+  mat4 normalMat;
+  vec4 dye0;
+  vec4 dye1;
+  vec4 dye2;
+  vec4 dye3;
+  ivec4 meta;
+};
+struct PbrMaterial {
+  vec4 baseColor;
+  vec4 params;
+  vec4 emissiveCutoff;
+  uint alphaMode;
+  uint doubleSided;
+  uint shadingModel;
+  uint flags;
+};
+layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
+layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
+in vec2 v_uv;
+in vec4 v_color;
+flat in int v_inst;
+void main() {
+  PbrInstance inst = u_pbrInst[v_inst];
+  PbrMaterial mat = u_pbrMat[inst.meta.y];
+  if (mat.alphaMode == 1u) {
+    float a = texture(u_pbrBaseColor, v_uv).a * mat.baseColor.a * v_color.a;
+    if (a < mat.emissiveCutoff.w) discard;
+  }
+}
+)";
+
+inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + R"(
+layout(binding = 0) uniform sampler2D u_pbrBaseColor;
+layout(binding = 1) uniform sampler2D u_pbrNormal;
+layout(binding = 2) uniform sampler2D u_pbrOrm;
+layout(binding = 3) uniform sampler2D u_pbrEmissive;
+layout(binding = 4) uniform sampler2D u_pbrDyeMask;
+layout(binding = 5) uniform samplerCube u_iblIrradiance;
+layout(binding = 8) uniform samplerCube u_iblPrefilter;
+layout(binding = 9) uniform sampler2D u_brdfLut;
+
+struct PbrInstance {
+  mat4 model;
+  mat4 normalMat;
+  vec4 dye0;
+  vec4 dye1;
+  vec4 dye2;
+  vec4 dye3;
+  ivec4 meta;
+};
+struct PbrMaterial {
+  vec4 baseColor;
+  vec4 params;
+  vec4 emissiveCutoff;
+  uint alphaMode;
+  uint doubleSided;
+  uint shadingModel;
+  uint flags;
+};
+struct ReflProbe {
+  vec4 centerRad;
+  vec4 boxMin;
+  vec4 boxMax;
+  vec4 tintIntensity;
+};
+layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
+layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
+layout(std430, binding = 14) readonly buffer ReflProbes { uvec4 u_probeCount; ReflProbe u_probes[]; };
+
+uniform int u_isCharacterPass;
+
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_tangent;
+in float v_bitangentSign;
+in vec2 v_uv;
+in vec4 v_color;
+flat in int v_inst;
+
+layout(location = 0) out vec4 o_direct;
+layout(location = 1) out vec4 o_ambient;
+
+vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
+  localBoost = 1.0;
+  vec3 tint = vec3(1.0);
+  uint n = min(u_probeCount.x, 16u);
+  float totalW = 0.0;
+  vec3 accum = vec3(0.0);
+  float boostAccum = 0.0;
+  for (uint i = 0u; i < n; ++i) {
+    vec3 bmin = u_probes[i].boxMin.xyz;
+    vec3 bmax = u_probes[i].boxMax.xyz;
+    vec3 d = max(max(bmin - wp, wp - bmax), vec3(0.0));
+    float dist = length(d);
+    float fade = 1.0 - smoothstep(0.0, max(u_probes[i].centerRad.w, 1.0), dist);
+    if (fade > 0.001) {
+      accum += u_probes[i].tintIntensity.rgb * fade;
+      boostAccum += u_probes[i].tintIntensity.w * fade;
+      totalW += fade;
+    }
+  }
+  if (totalW > 0.001) {
+    tint = mix(vec3(1.0), accum / totalW, clamp(totalW, 0.0, 1.0));
+    localBoost = mix(1.0, boostAccum / totalW, clamp(totalW, 0.0, 1.0));
+  }
+  return tint;
+}
+
+void main() {
+  PbrInstance inst = u_pbrInst[v_inst];
+  PbrMaterial mat = u_pbrMat[inst.meta.y];
+
+  vec4 bc = texture(u_pbrBaseColor, v_uv);
+  float alpha = bc.a * mat.baseColor.a * v_color.a;
+  if (mat.alphaMode == 1u) {
+    float sharpened = (alpha - mat.emissiveCutoff.w) / max(fwidth(alpha), 1e-4) + mat.emissiveCutoff.w;
+    if (sharpened < mat.emissiveCutoff.w) discard;
+  }
+
+  vec3 N = normalize(v_normal);
+  if (mat.doubleSided != 0u && !gl_FrontFacing) N = -N;
+  vec3 T = normalize(v_tangent - N * dot(N, v_tangent));
+  vec3 B = cross(N, T) * v_bitangentSign;
+  vec3 nmSample = texture(u_pbrNormal, v_uv).xyz * 2.0 - 1.0;
+  nmSample.xy *= mat.params.z;
+  nmSample.z = sqrt(max(1.0 - dot(nmSample.xy, nmSample.xy), 0.0));
+  vec3 Nw = normalize(T * nmSample.x + B * nmSample.y + N * nmSample.z);
+
+  vec3 albedo = bc.rgb * mat.baseColor.rgb;
+  if ((mat.flags & 1u) != 0u && inst.meta.w != 0) {
+    vec4 mask = texture(u_pbrDyeMask, v_uv);
+    float lum = clamp(dot(albedo, vec3(0.299, 0.587, 0.114)) * 1.45, 0.25, 1.25);
+    vec3 dyed = albedo;
+    if ((inst.meta.w & 1) != 0) dyed = mix(dyed, inst.dye0.rgb * lum, mask.r);
+    if ((inst.meta.w & 2) != 0) dyed = mix(dyed, inst.dye1.rgb * lum, mask.g);
+    if ((inst.meta.w & 4) != 0) dyed = mix(dyed, inst.dye2.rgb * lum, mask.b);
+    if ((inst.meta.w & 8) != 0) dyed = mix(dyed, inst.dye3.rgb * lum, mask.a);
+    albedo = dyed;
+  }
+
+  vec3 orm = texture(u_pbrOrm, v_uv).rgb;
+  float ao = mix(1.0, orm.r, mat.params.w) * v_color.y;
+  float rough = clamp(orm.g * mat.params.y, 0.04, 1.0);
+  float metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
+
+  vec3 emissive = mat.emissiveCutoff.rgb;
+  if ((mat.flags & 2u) != 0u) emissive *= texture(u_pbrEmissive, v_uv).rgb;
+
+  Surface s;
+  s.albedo = albedo;
+  s.rough = rough;
+  s.metal = metal;
+  s.ao = ao;
+  s.N = Nw;
+  s.emissive = emissive;
+  s.translucency = 0.0;
+
+  if (u_isCharacterPass == 0 && (inst.meta.z & 1) == 0) {
+    applyWetness(s, v_world, 0.85 * (1.0 - s.metal), s.N.y > 0.9);  // GASLIGHT
+  }
+
+  vec3 V = normalize(u_camPos.xyz - v_world);
+  vec3 L = u_sunDir.xyz;
+  float NoV = max(dot(s.N, V), 1e-4);
+  float NoL = dot(s.N, L);
+  float a = max(s.rough * s.rough, 0.002);
+  vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
+  vec3 diffColor = s.albedo * (1.0 - s.metal);
+
+  float viewDepth = dot(v_world - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
+  float sh = (NoL > 0.0 || mat.shadingModel == 1u || mat.shadingModel == 2u) ? shadowFactor(v_world, s.N, viewDepth) : 0.0;
+
+  vec3 direct = vec3(0.0);
+  if (NoL > 0.0) {
+    vec3 H = normalize(V + L);
+    float NoH = max(dot(s.N, H), 0.0);
+    float VoH = max(dot(V, H), 0.0);
+    vec3 F = F_Schlick(f0, VoH);
+    vec3 spec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F;
+    direct = (diffColor * (1.0 - F) / PI + spec) * u_sunColor.rgb * NoL * sh;
+  }
+
+  if (mat.shadingModel == 1u) {
+    float wrap = clamp((NoL + 0.45) / 1.45, 0.0, 1.0);
+    float scatter = pow(1.0 - clamp(abs(NoL), 0.0, 1.0), 2.0) * wrap;
+    direct += diffColor * vec3(0.85, 0.28, 0.16) * (scatter * 0.28) * u_sunColor.rgb * mix(0.35, 1.0, sh);
+  } else if (mat.shadingModel == 2u) {
+    vec3 H = normalize(V + L);
+    vec3 Bshift = normalize(B + s.N * 0.15);
+    float BtH = dot(Bshift, H);
+    float aniso = pow(max(sqrt(max(1.0 - BtH * BtH, 0.0)), 0.0), 28.0);
+    direct += mix(s.albedo, vec3(1.0, 0.92, 0.82), 0.55) * (aniso * 0.35 * max(NoL + 0.3, 0.0)) * u_sunColor.rgb * sh;
+  }
+
+  direct += pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
+  direct += s.emissive;
+
+  vec3 R = reflect(-V, s.N);
+  float localBoost = 1.0;
+  vec3 probeTint = probeEnvironmentTint(v_world, R, localBoost);
+  vec3 irradiance = texture(u_iblIrradiance, s.N).rgb * u_fog.w * probeTint * localBoost;
+  if (u_weather.w > 0.5) irradiance = vec3(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)));
+  float maxMip = 5.0;
+  vec3 prefiltered = textureLod(u_iblPrefilter, R, s.rough * maxMip).rgb * u_fog.w * probeTint * localBoost;
+  if (u_weather.w > 0.5) prefiltered = vec3(dot(prefiltered, vec3(0.2126, 0.7152, 0.0722)));
+  vec2 brdf = texture(u_brdfLut, vec2(NoV, s.rough)).rg;
+  vec3 F_env = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - NoV, 5.0);
+  vec3 kD_env = (1.0 - F_env) * (1.0 - s.metal);
+  vec3 specEnv = prefiltered * (F_env * brdf.x + brdf.y);
+  vec3 ambient = (kD_env * s.albedo * irradiance + specEnv) * s.ao;
+
+  if (u_isCharacterPass != 0) {
+    float rim = pow(1.0 - NoV, 2.8) * (0.55 + 0.45 * s.ao);
+    vec3 keyRimCol = u_weather.w > 0.5 ? vec3(0.85, 0.88, 0.92) : vec3(1.05, 0.80, 0.52);
+    float envMag = clamp(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)), 0.12, 1.4);
+    ambient += mix(vec3(0.42), s.albedo * 1.4, s.metal) * keyRimCol * (rim * envMag * 0.55);
+  }
+
+  o_direct = vec4(direct, 1.0);
+  o_ambient = vec4(ambient, 1.0);
+}
+)";
+
+}  // namespace mm::shaders

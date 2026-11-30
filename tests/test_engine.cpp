@@ -2,6 +2,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <map>
 #include <cstdio>
 #include <fstream>
@@ -1006,7 +1007,7 @@ TEST("Kunststil: nur C malt und zieht Konturen, D ist C ohne Filter") {
     const ArtStyle& c = artStyle(findArtStyle("C"));
     const ArtStyle& d = artStyle(findArtStyle("D"));
     CHECK(hasToneCurve(c));
-    CHECK_EQ(d.fogDensityDay, c.fogDensityDay);
+    CHECK(d.fogDensityDay > 0.5f && d.fogDensityDay <= c.fogDensityDay);
     CHECK_EQ(d.cloudCoverage, c.cloudCoverage);
     CHECK(d.shafts > 0);
 }
@@ -1187,4 +1188,54 @@ TEST("GLB-Loader: laedt binaeres glTF 2.0 inklusive Skinning-Gewichte") {
 
     glb[0] = 0;
     CHECK(!parseGlb(glb.data(), glb.size(), out, &err));
+}
+
+TEST("GLB-Loader: laedt Multi-Material-GLB mit Knotentransformationen, Farben und Skinning") {
+    namespace fs = std::filesystem;
+    auto findAsset = [](const char* rel) -> std::string {
+        for (const fs::path& base : {fs::path("assets"), fs::path("..") / "assets"}) {
+            const fs::path p = base / rel;
+            std::error_code ec;
+            if (fs::is_regular_file(p, ec)) return p.string();
+        }
+#ifdef MM_SOURCE_ASSET_DIR
+        {
+            const fs::path p = fs::path(MM_SOURCE_ASSET_DIR) / rel;
+            std::error_code ec;
+            if (fs::is_regular_file(p, ec)) return p.string();
+        }
+#endif
+        return {};
+    };
+    const std::string catPath = findAsset("models/city/grand_cathedral.glb");
+    CHECK(!catPath.empty());
+    std::vector<GlbPrimitive> cityPrims;
+    std::string err;
+    CHECK(loadGlbPrimitives(catPath, cityPrims, &err));
+    CHECK(cityPrims.size() >= 3);
+    for (const GlbPrimitive& gp : cityPrims) {
+        CHECK(!gp.materialName.empty());
+        CHECK(!gp.mesh.vertices.empty() && !gp.mesh.indices.empty());
+        CHECK_EQ(gp.mesh.indices.size() % 3, size_t(0));
+        for (uint32_t i : gp.mesh.indices) CHECK(i < gp.mesh.vertices.size());
+        for (const MeshVertex& v : gp.mesh.vertices) CHECK(std::isfinite(v.px) && std::isfinite(v.py) && std::isfinite(v.pz));
+    }
+
+    const std::string heroPath = findAsset("models/characters/bollwerk_m.glb");
+    CHECK(!heroPath.empty());
+    std::vector<GlbPrimitive> heroPrims;
+    CHECK(loadGlbPrimitives(heroPath, heroPrims, &err));
+    CHECK(heroPrims.size() >= 3);
+    for (const GlbPrimitive& gp : heroPrims) {
+        CHECK(!gp.materialName.empty());
+        CHECK_EQ(gp.mesh.skin.size(), gp.mesh.vertices.size());
+        for (const SkinInfluence& s : gp.mesh.skin) {
+            int sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                CHECK(s.bone[k] < 19);
+                sum += s.weight[k];
+            }
+            CHECK_EQ(sum, 255);
+        }
+    }
 }

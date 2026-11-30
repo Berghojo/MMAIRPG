@@ -17,14 +17,34 @@ void main() {
 
 /** Aerial perspective: analytic exponential height fog lit by the sky and the sun (Mie lobe). */
 inline const std::string ATMOS = R"(
+uniform float u_authoredSky;
 vec3 styleSky(vec3 radiance, vec3 dir) {
+  if (u_authoredSky > 0.0) return radiance;
   if (style.skySaturation == 1.0 && style.skyHorizonGlow <= 0.0) return radiance;
   float luminance = dot(radiance, vec3(0.2126, 0.7152, 0.0722));
   vec3 graded = max(mix(vec3(luminance), radiance, style.skySaturation), 0.0);
-  float towardsHorizon = pow(1.0 - clamp(dir.y, 0.0, 1.0), 4.0);
-  return graded + style.skyHorizon * (style.skyHorizonGlow * towardsHorizon * luminance);
+  if (style.skyHorizonGlow > 0.0) {
+    float y = clamp(dir.y, 0.0, 1.0);
+    vec3 zenithCol = mix(graded, vec3(0.14, 0.19, 0.38) * max(luminance * 1.15, 0.12), 0.58);
+    vec3 midCol = vec3(0.46, 0.30, 0.44) * max(luminance * 1.05, 0.14);
+    vec3 horCol = style.skyHorizon * max(luminance * 1.10, 0.18);
+    float midBand = smoothstep(0.04, 0.18, y) * (1.0 - smoothstep(0.18, 0.42, y));
+    float horBand = pow(1.0 - y, 4.2);
+    graded = mix(graded, zenithCol, smoothstep(0.22, 0.55, y));
+    graded = mix(graded, midCol, midBand * 0.65);
+    graded += horCol * (style.skyHorizonGlow * horBand * 0.75);
+    return graded;
+  }
+  return graded;
 }
 vec3 fogInscatter(vec3 dir) {
+  if (u_authoredSky > 0.0) {
+    vec3 horizon = skyRadiance(normalize(vec3(dir.x, 0.04, dir.z)), 3.5) * u_authoredSky;
+    float mu = dot(dir, u_sunDir.xyz);
+    float g = 0.7;
+    float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
+    return (horizon + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb;
+  }
   vec3 sky = skyRadiance(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)), 2.5) * u_misc.x;
   float mu = dot(dir, u_sunDir.xyz);
   float g = 0.7;
@@ -81,6 +101,33 @@ vec4 clouds(vec3 dir) {
   return vec4(col, dens * horizon);
 }
 
+float contactShadow(vec3 world, float depth) {
+  if (u_sunDir.w < 0.5) return 1.0;
+  float viewZ = u_misc.w / depth;
+  if (viewZ > 45.0) return 1.0;
+  float jitter = hash3(vec3(gl_FragCoord.xy, u_misc.z));
+  float stepLen = 0.035 + viewZ * 0.0016;
+  vec3 p = world + u_sunDir.xyz * stepLen * jitter;
+  float occ = 0.0;
+  for (int i = 0; i < 8; i++) {
+    p += u_sunDir.xyz * stepLen;
+    vec4 clip = u_viewProj * vec4(p, 1.0);
+    if (clip.w <= 0.0) break;
+    vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
+    float d = textureLod(u_depth, uv, 0.0).r;
+    if (d <= 0.0) continue;
+    float sceneZ = u_misc.w / d;
+    float diff = clip.w - sceneZ;
+    if (diff > 0.02 && diff < 0.35 + stepLen * 2.0) {
+      occ = 1.0 - float(i) / 8.0;
+      break;
+    }
+  }
+  float fade = 1.0 - smoothstep(25.0, 45.0, viewZ);
+  return 1.0 - occ * 0.65 * fade;
+}
+
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   float depth = texelFetch(u_depth, px, 0).r;
@@ -92,11 +139,16 @@ void main() {
     o_color = vec4(u_studio.rgb, 1.0);
     return;
   }
+  if (depth <= 0.0 && u_authoredSky > 0.0) {
+    vec3 col = skyRadiance(dir, 0.0) * u_authoredSky;
+    o_color = vec4(col + gaslightHaze(v_uv, 1e30), 1.0);  // GASLIGHT
+    return;
+  }
   if (depth <= 0.0) {
     // sky
     vec3 col = skyRadiance(dir, 0.0) * u_misc.x;
     float mu = dot(dir, u_sunDir.xyz);
-    if (u_sunDir.w > 0.5) col += u_sunColor.rgb * smoothstep(0.99996, 0.99999, mu) * 60.0;
+    if (u_sunDir.w > 0.5) col += u_sunColor.rgb * smoothstep(0.99992, 0.99999, mu) * 18.0;
     else col += vec3(0.9, 0.95, 1.0) * smoothstep(0.99985, 0.99992, mu) * 0.6;
     if (dir.y > 0.0) {
       vec3 g = floor(dir * 300.0);
@@ -111,11 +163,12 @@ void main() {
   vec4 wp = u_invViewProj * vec4(ndc, depth, 1.0);
   vec3 world = wp.xyz / wp.w;
   float ao = texture(u_ao, v_uv).r;
-  vec3 color = texelFetch(u_direct, px, 0).rgb + texelFetch(u_ambient, px, 0).rgb * ao;
+  vec3 direct = texelFetch(u_direct, px, 0).rgb;
   if (studio) {
-    o_color = vec4(color, 1.0);
+    o_color = vec4(direct + texelFetch(u_ambient, px, 0).rgb * ao, 1.0);
     return;
   }
+  vec3 color = direct * contactShadow(world, depth) + texelFetch(u_ambient, px, 0).rgb * ao;
   o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, u_misc.w / depth), 1.0);  // GASLIGHT
 }
 )";

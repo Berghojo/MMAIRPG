@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "game/content/appearance.hpp"
+#include "game/sim/classes.hpp"
 
 namespace game {
 
@@ -112,10 +113,10 @@ int itemCount();
 const ItemInfo& itemInfo(int id);
 /** The item in a character's slot (the empty item when nothing is equipped). */
 inline const ItemInfo& equippedItem(const Appearance& a, EquipSlot s) { return itemInfo(a.item(s)); }
-/** Whether `id` belongs to slot `s` and fits the species (ITEM_NONE always fits). */
 bool canEquip(Species sp, int id, EquipSlot s);
-/** Editor options of a slot for a species, ITEM_NONE ("NICHTS") first. */
+bool canEquipForClass(Species sp, ClassId cls, int id, EquipSlot s);
 std::vector<int> itemsForSlot(EquipSlot s, Species sp);
+std::vector<int> itemsForSlot(EquipSlot s, Species sp, ClassId cls);
 /** Puts an item into its slot and applies its tint; returns false (and changes nothing) if it does not fit. */
 bool equip(Appearance& a, int id);
 /** Short effect text for the editor, e.g. "RUESTUNG 8, TEMPO -2 %". */

@@ -236,3 +236,21 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
   ein Mensch.
 - Concept Art ist KI-generiert und nicht in sich konsistent; ein abgenommenes Turnaround-Blatt pro Figur ist
   die eigentliche Vorgabe.
+
+## Handmodellierte Figuren-, Waffen- und Textur-Pipeline (Stand 2026-11)
+
+- **Abkehr von prozeduraler Ruestungserzeugung fuer Heldenklassen**: Die acht spielbaren Klassenfiguren
+  (`Schuetze`, `Schuetzin`, `Bollwerk`, `Bollwerk-Kriegerin`, `Feldscherin`, `Feldscher`, `Klinge`,
+  `Klinge-Kaempfer`) laden handmodellierte, geskinnte Multi-Material-`.glb`-Outfits und Frisuren aus
+  `assets/models/characters/*.glb` (erzeugt durch `tools/author_character_models.py`, Knochen 0–18 nach
+  `HumanoidRig`) auf die MakeHuman-Gesichter und -Koerper (`characters.cpp::appendHeroGlbOutfit()` mit
+  LBS-Retargeting ueber `S.B[b] * characterInverseBind()[b]` und Normalen-Abstandspruefung gegen `BodyField`).
+- **Handmodellierte Waffen-`.glb`s**: Alle sechs Haupt-/Nebenhandwaffen (`rifle.glb`, `hammer.glb`,
+  `tower_shield.glb`, `lantern_staff.glb`, `cleaver.glb`, `sabre.glb` unter `assets/models/weapons/`) ersetzen die
+  prozeduralen Grundkoerper in `weapons.cpp`, unter Beibehaltung der Dampfantriebs-Teile und Dampfduesen.
+- **2K-PBR-Texturen (`scan_*`)**: `tools/author_textures.py` + `mm_texbake --scans` erzeugen 2K-BC7/BC5-Atlanten
+  (`scan_{city,character,terrain,vegetation,undercity}_{albedo,normal,aux}.dds`) aus CC0-Scans und handgezeichneten
+  Stoff-, Brokat-, Stepp-, Filigran- und gotischen Kalkstein-Schichten.
+- **Erhoehtes LOD-Budget**: `CharacterLodPolicy` in `game/content/characters.hpp` traegt `{28000, 12000, 2400}`
+  Dreiecke (Pixelschwellen `{180, 55}` px), `MODEL_FILE_VERSION = 42` in `model_cache.hpp`, und abgesenkte
+  Vereinfachungsfehler fuer LOD0–LOD2.

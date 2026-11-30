@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -13,8 +14,10 @@
 #include "engine/render/camera.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
+#include "engine/render/ibl.hpp"
 #include "engine/render/material_arrays.hpp"
 #include "engine/render/mesh.hpp"
+#include "engine/render/pbr_material.hpp"
 #include "engine/render/vegetation.hpp"
 #include "engine/render/static_props.hpp"
 #include "engine/terrain/terrain_renderer.hpp"
@@ -74,7 +77,28 @@ struct DynamicInstance {
     uint8_t pieceMask = 0;
 };
 
-/** A telegraph on the ground: shape outline + a fill that grows with `progress` (0..1). */
+struct PbrDrawItem {
+    MeshHandle mesh;
+    MeshHandle shadowMesh;
+    uint32_t materialId = 0;
+    Mat4 model;
+    int boneBase = -1;
+    bool castsShadow = true;
+    bool isCharacter = false;
+    std::array<Vec3, 4> dyeColors{};
+    uint8_t dyeMask = 0;
+    uint32_t flags = 0;
+};
+
+struct ReflectionProbe {
+    Vec3 center;
+    float fadeRadius = 8.0f;
+    Vec3 boxMin;
+    Vec3 boxMax;
+    Vec3 tint{1.0f, 1.0f, 1.0f};
+    float intensity = 1.0f;
+};
+
 struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2 };
     Vec3 center;
@@ -98,7 +122,8 @@ bool parseQuality(const std::string& s, Quality& q);
 
 struct RenderSettings {
     bool shadows = true, ssao = true, bloom = true, fxaa = true, grass = true, vegetation = true;
-    bool city = true;  // steam city props (culling, shadows, main pass); off while the camera is in the buried works
+    bool city = true;
+    bool authoredScene = false;
     float shadowDistance = 220.0f;
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
@@ -197,6 +222,16 @@ public:
     void setCharacterMaterials(MaterialArrays m);
     void setUndercityMaterials(MaterialArrays m);
     void setDistrictTheme(int theme) { districtTheme_ = theme; }
+    PbrMaterialLibrary& pbrMaterials() { return *pbrMaterials_; }
+    IblEnvironment& ibl() { return *ibl_; }
+    std::vector<PbrDrawItem> pbrItems;
+    std::vector<PbrDrawItem> staticPbrScene;
+    std::function<float(float, float, float)> groundHeightFn;
+    void setReflectionProbes(const std::vector<ReflectionProbe>& probes);
+    void setIblConfig(Vec3 groundBounce, float intensity);
+    void setCustomSkyTexture(const std::string& pngPath);
+    void setCustomSkyGain(float gain) { customSkyGain_ = gain; }
+    void clearCustomSkyTexture();
 
 private:
     struct FrameUbo {
@@ -242,6 +277,38 @@ private:
     void drawFullscreen();
     void drawWater();
     bool steamActive() const;
+
+    struct PbrInstanceGpu {
+        Mat4 model;
+        Mat4 normalMat;
+        Vec4 dye0, dye1, dye2, dye3;
+        int32_t boneBase, materialIdx, flags, dyeMaskBits;
+    };
+    struct PbrBatch {
+        MeshHandle mesh;
+        uint32_t materialId = 0;
+        uint32_t firstInstance = 0;
+        uint32_t instanceCount = 0;
+        bool doubleSided = false;
+        bool isCharacter = false;
+        uint8_t alphaMode = 0;
+    };
+    void preparePbr();
+    void drawPbrBatches(const std::vector<PbrBatch>& batches, size_t instanceBufferOffset, bool shadow);
+    std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_;
+    std::vector<PbrBatch> pbrMainBatches_, pbrShadowBatches_;
+    size_t pbrMainOffset_ = 0, pbrShadowOffset_ = 0;
+
+    std::unique_ptr<IblEnvironment> ibl_;
+    std::unique_ptr<PbrMaterialLibrary> pbrMaterials_;
+    std::unique_ptr<Shader> pbrMain_, pbrShadow_;
+    gl::GLuint pbrVao_ = 0;
+    Buffer probeSsbo_;
+    Vec3 iblBounce_{0.18f, 0.14f, 0.10f};
+    float iblIntensity_ = 1.0f;
+    GpuTexture customSky_;
+    bool hasCustomSky_ = false;
+    float customSkyGain_ = 2.4f;
 
     const Heightfield& hf_;
     MeshPool& meshes_;

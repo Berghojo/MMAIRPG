@@ -77,9 +77,9 @@ struct CharacterModel {
  * pixels: below pixels[k] LOD k gives way to LOD k + 1, with a hysteresis band against flicker at the boundary.
  */
 struct CharacterLodPolicy {
-    std::array<uint32_t, CHARACTER_LODS> triangles{8000, 4000, 800};
+    std::array<uint32_t, CHARACTER_LODS> triangles{28000, 12000, 2400};
     float weaponShare = 0.19f;
-    std::array<float, CHARACTER_LODS - 1> pixels{220, 70};
+    std::array<float, CHARACTER_LODS - 1> pixels{180, 55};
     float hysteresis = 0.15f;
     uint32_t bodyTriangles(int lod) const { return uint32_t(float(triangles[size_t(lod)]) * (1.0f - weaponShare)); }
     uint32_t weaponTriangles(int lod) const { return triangles[size_t(lod)] - bodyTriangles(lod); }

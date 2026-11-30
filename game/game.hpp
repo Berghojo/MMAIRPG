@@ -22,11 +22,13 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/authored_map.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
 #include "game/content/walker_model.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
+#include "game/pbr_assets.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -233,6 +235,7 @@ private:
     void addRaidBoss(const Actor& a);
     void addTelegraphMarkers();
     void switchMap(MapId target, int arrivalElevator);
+    void applyAuthoredMap();
     void rebuildNpcsForMap();
     void installMapLighting();
     void addMapElevators(const mm::Vec3& cam);
@@ -253,6 +256,9 @@ private:
     static bool isShowcaseFigure(const Actor& a);
     bool inTurnaroundPose(const Actor& a) const { return opts_.turnaroundPose && isShowcaseFigure(a); }
     void addShowcase();
+    Appearance actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) const;
+    PbrAssetBank pbrBank_;
+    bool useCustomPbrCharacters_ = false;
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();
     void cycleArtStyle();
@@ -300,6 +306,7 @@ private:
     DungeonLayout dungeon_;
     CityPlan city_;
     MapPlan map_;
+    AuthoredMapData authoredMap_;
     Travel travel_;
     bool hasDungeon_ = false;
     std::vector<mm::VegetationType> vegTypes_;

@@ -80,13 +80,14 @@ private:
 };
 
 struct TextureDesc {
-    int width = 1, height = 1, layers = 0;  // layers > 0 -> 2D array
-    int levels = 1;                         // 0 = full mip chain
+    int width = 1, height = 1, layers = 0;
+    int levels = 1;
     gl::GLenum format = gl::RGBA8;
     gl::GLenum minFilter = gl::LINEAR, magFilter = gl::LINEAR;
     gl::GLenum wrap = gl::CLAMP_TO_EDGE;
     float anisotropy = 1;
     bool shadowCompare = false;
+    bool cubemap = false;
 };
 
 /** Immutable 2D texture or 2D texture array. */

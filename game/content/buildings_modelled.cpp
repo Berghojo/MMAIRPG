@@ -3,11 +3,15 @@
 // airships. Each piece is assembled from closed parts per city material layer; LOD 1 is the same model reduced by
 // quadric edge collapses. Textures are projected from world space by CITY_FS (no CF_MESHUV), so pieces can be
 // scaled without stretching bricks.
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 
 #include "engine/render/glb_loader.hpp"
 #include "engine/render/hardsurface.hpp"
+#include "engine/render/simplify.hpp"
+#include "game/content/asset_paths.hpp"
 #include "game/content/buildings.hpp"
 #include "game/content/materials.hpp"
 
@@ -553,15 +557,90 @@ Parts elevatorPavilion() {
     return m;
 }
 
+std::string lowerAscii(std::string s) {
+    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::pair<int, uint8_t> cityMaterialOfName(const std::string& rawName) {
+    const std::string n = lowerAscii(rawName);
+    if (n.find("lamp") != std::string::npos || n.find("glow") != std::string::npos || n.find("ember") != std::string::npos)
+        return {C_GLASS, CF_LAMP | CF_MESHUV};
+    if (n.find("glass") != std::string::npos || n.find("window") != std::string::npos)
+        return {C_GLASS, CF_GLASS | CF_MESHUV};
+    if (n.find("brass") != std::string::npos || n.find("gold") != std::string::npos || n.find("copper") != std::string::npos)
+        return {C_BRASS, CF_MESHUV};
+    if (n.find("iron") != std::string::npos || n.find("steel") != std::string::npos)
+        return {C_IRON, CF_MESHUV};
+    if (n.find("slate") != std::string::npos || n.find("roof") != std::string::npos)
+        return {C_SLATE, CF_MESHUV};
+    if (n.find("brick") != std::string::npos)
+        return {C_BRICK, CF_MESHUV};
+    if (n.find("cobble") != std::string::npos || n.find("pave") != std::string::npos)
+        return {C_COBBLE, CF_MESHUV};
+    if (n.find("banner") != std::string::npos || n.find("cloth") != std::string::npos)
+        return {C_PLANKS, CF_TINT | CF_MESHUV};
+    if (n.find("wood") != std::string::npos || n.find("plank") != std::string::npos)
+        return {C_PLANKS, CF_MESHUV};
+    return {C_STONE, CF_MESHUV};
+}
+
+MeshData simplifyGlbPrimitive(const MeshData& src, float maxError, size_t minTris) {
+    if (src.indices.size() / 3 <= minTris) return src;
+    std::vector<Vec3> pos;
+    pos.reserve(src.vertices.size());
+    for (const mm::MeshVertex& v : src.vertices) pos.push_back({v.px, v.py, v.pz});
+    std::vector<uint32_t> idx = src.indices;
+    std::vector<uint32_t> remap;
+    const size_t target = std::max(minTris, (src.indices.size() / 3) * 35 / 100);
+    mm::simplifyMesh(pos, idx, maxError, target, &remap);
+    if (idx.empty() || pos.empty()) return src;
+    MeshData out;
+    out.vertices.reserve(pos.size());
+    for (size_t i = 0; i < pos.size(); ++i) {
+        const uint32_t origIdx = i < remap.size() && remap[i] < src.vertices.size() ? remap[i] : 0u;
+        mm::MeshVertex mv = src.vertices[origIdx];
+        mv.px = pos[i].x;
+        mv.py = pos[i].y;
+        mv.pz = pos[i].z;
+        out.vertices.push_back(mv);
+    }
+    out.indices = std::move(idx);
+    out.computeNormals();
+    return out;
+}
+
+KitPiece landmarkPlaceholder(Vec3 halfExtents, int bodyLayer = C_STONE, int roofLayer = C_SLATE) {
+    Parts m;
+    m.at(bodyLayer).append(hs::box({0, halfExtents.y * 0.5f, 0}, {halfExtents.x, halfExtents.y * 0.5f, halfExtents.z}, 0.08f));
+    m.at(roofLayer).append(hs::box({0, halfExtents.y + 0.5f, 0}, {halfExtents.x * 0.9f, 0.5f, halfExtents.z * 0.9f}, 0.05f));
+    return kit(m, 0.08f, 240.0f, 3600.0f);
+}
+
 void applyCustomGlbOverride(const char* name, KitPiece& k) {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    const fs::path p = fs::path("assets") / "models" / "city" / (std::string(name) + ".glb");
-    if (!fs::is_regular_file(p, ec)) return;
-    MeshData custom;
-    if (!mm::loadGlbFile(p.string(), custom) || custom.indices.empty()) return;
-    for (mm::MeshVertex& v : custom.vertices) v.layer = C_STONE;
-    k.lod[0] = std::move(custom);
+    const std::string resolved = resolveAssetPath(std::string("models/city/") + name + ".glb");
+    if (resolved.empty()) return;
+    std::vector<mm::GlbPrimitive> prims;
+    if (!mm::loadGlbPrimitives(resolved, prims) || prims.empty()) return;
+    MeshData lod0;
+    MeshData lod1;
+    for (mm::GlbPrimitive& gp : prims) {
+        if (gp.mesh.indices.empty()) continue;
+        const auto [layer, flags] = cityMaterialOfName(gp.materialName);
+        for (mm::MeshVertex& v : gp.mesh.vertices) {
+            v.layer = uint8_t(layer);
+            v.flags = flags;
+            v.ao = v.a > 0 ? v.a : 255;
+            v.a = 255;
+        }
+        MeshData simp = simplifyGlbPrimitive(gp.mesh, 0.14f, 24);
+        lod0.append(gp.mesh, Mat4{});
+        lod1.append(simp, Mat4{});
+    }
+    if (lod0.indices.empty()) return;
+    k.lod[0] = std::move(lod0);
+    k.lod[1] = lod1.indices.empty() ? k.lod[0] : std::move(lod1);
+    k.lod[2] = {};
 }
 
 }
@@ -571,24 +650,31 @@ void addModelledPieces(std::vector<KitPiece>& k) {
         applyCustomGlbOverride(name, v);
         k[size_t(int(p))] = std::move(v);
     };
-    set(Piece::TurretStorey, "turret_storey", kit(turretStorey(), 0.02f, 90, 1500));
-    set(Piece::TurretCorbel, "turret_corbel", kit(turretCorbel(), 0.02f, 90, 1200));
-    set(Piece::TurretRoof, "turret_roof", kit(turretRoof(), 0.02f, 120, 2500));
-    set(Piece::Spire, "spire", kit(spire(), 0.004f, 150, 3000));
-    set(Piece::TowerStorey, "tower_storey", kit(towerStorey(), 0.004f, 120, 2500));
-    set(Piece::ClockFace, "clock_face", kit(clockFace(), 0.01f, 150, 2500));
-    set(Piece::BridgeSegment, "bridge_segment", kit(bridgeSegment(), 0.03f, 80, 900));
-    set(Piece::Airship, "airship", kit(airship(), 0.15f, 300, 4000));
-    set(Piece::AetherCrown, "aether_crown", kit(aetherCrown(), 0.012f, 160, 3200));
-    set(Piece::StreetArch, "street_arch", kit(streetArch(), 0.02f, 100, 1400));
-    set(Piece::HeroStatue, "hero_statue", kit(heroStatue(), 0.04f, 120, 2200));
-    set(Piece::AetherOrrery, "aether_orrery", kit(aetherOrrery(), 0.05f, 140, 2500));
-    set(Piece::HarborShip, "harbor_ship", kit(harborShip(), 0.12f, 220, 3500));
-    set(Piece::HarborCrane, "harbor_crane", kit(harborCrane(), 0.06f, 140, 2400));
-    set(Piece::PierDeck, "pier_deck", kit(pierDeck(), 0.06f, 160, 2400));
-    set(Piece::Banner, "banner", kit(banner(), 0.02f, 80, 900));
-    set(Piece::Windmill, "windmill", kit(windmill(), 0.08f, 200, 3500));
-    set(Piece::ElevatorPavilion, "elevator_pavilion", kit(elevatorPavilion(), 0.04f, 140, 2200));
+    set(Piece::TurretStorey, "turret_storey", kit(turretStorey(), 0.02f, 160, 2200));
+    set(Piece::TurretCorbel, "turret_corbel", kit(turretCorbel(), 0.02f, 160, 1800));
+    set(Piece::TurretRoof, "turret_roof", kit(turretRoof(), 0.02f, 200, 3200));
+    set(Piece::Spire, "spire", kit(spire(), 0.004f, 260, 3600));
+    set(Piece::TowerStorey, "tower_storey", kit(towerStorey(), 0.004f, 220, 3200));
+    set(Piece::ClockFace, "clock_face", kit(clockFace(), 0.01f, 240, 3200));
+    set(Piece::BridgeSegment, "bridge_segment", kit(bridgeSegment(), 0.03f, 160, 1600));
+    set(Piece::Airship, "airship", kit(airship(), 0.15f, 360, 4500));
+    set(Piece::AetherCrown, "aether_crown", kit(aetherCrown(), 0.012f, 260, 3600));
+    set(Piece::StreetArch, "street_arch", kit(streetArch(), 0.02f, 180, 2200));
+    set(Piece::HeroStatue, "hero_statue", kit(heroStatue(), 0.04f, 200, 2800));
+    set(Piece::AetherOrrery, "aether_orrery", kit(aetherOrrery(), 0.05f, 240, 3000));
+    set(Piece::HarborShip, "harbor_ship", kit(harborShip(), 0.12f, 320, 4000));
+    set(Piece::HarborCrane, "harbor_crane", kit(harborCrane(), 0.06f, 220, 3000));
+    set(Piece::PierDeck, "pier_deck", kit(pierDeck(), 0.06f, 240, 3000));
+    set(Piece::Banner, "banner", kit(banner(), 0.02f, 150, 1600));
+    set(Piece::Windmill, "windmill", kit(windmill(), 0.08f, 300, 4000));
+    set(Piece::ElevatorPavilion, "elevator_pavilion", kit(elevatorPavilion(), 0.04f, 220, 2800));
+    set(Piece::GrandCathedral, "grand_cathedral", landmarkPlaceholder({16.0f, 52.0f, 24.0f}, C_STONE, C_SLATE));
+    set(Piece::StoneViaduct, "stone_viaduct", landmarkPlaceholder({18.0f, 14.0f, 4.5f}, C_STONE, C_COBBLE));
+    set(Piece::TriumphalArch, "triumphal_arch", landmarkPlaceholder({9.0f, 16.0f, 3.5f}, C_STONE, C_BRASS));
+    set(Piece::FoundryReactor, "foundry_reactor", landmarkPlaceholder({14.0f, 42.0f, 14.0f}, C_IRON, C_BRASS));
+    set(Piece::ObservatoryDome, "observatory_dome", landmarkPlaceholder({12.0f, 34.0f, 12.0f}, C_STONE, C_BRASS));
+    set(Piece::ClockCitadel, "clock_citadel", landmarkPlaceholder({6.0f, 52.0f, 6.0f}, C_STONE, C_SLATE));
+    set(Piece::DrydockGantry, "drydock_gantry", landmarkPlaceholder({12.0f, 24.0f, 17.0f}, C_IRON, C_PLANKS));
 }
 
 }  // namespace game

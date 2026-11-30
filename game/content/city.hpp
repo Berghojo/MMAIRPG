@@ -97,7 +97,8 @@ constexpr float SPIRE_RISE = 4.75f;  // spire height in units of its width (gall
 enum class CityPropKind {
     GasLamp, SteamVent, Bench, MarketStall, Bollard, Crates, Monument, TramStop, GuardPost, DeadTree, SlagHeap, PipeBridge, WaterTank,
     Chimney,
-    HeroStatue, AetherOrrery, HarborShip, HarborCrane, PierDeck, Banner, Windmill, ElevatorPavilion
+    HeroStatue, AetherOrrery, HarborShip, HarborCrane, PierDeck, Banner, Windmill, ElevatorPavilion,
+    GrandCathedral, StoneViaduct, TriumphalArch, FoundryReactor, ObservatoryDome, ClockCitadel, DrydockGantry
 };
 struct CityProp {
     CityPropKind kind;

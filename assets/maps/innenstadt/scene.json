@@ -1,0 +1,4038 @@
+{
+  "id": "innenstadt",
+  "name": "INNENSTADT",
+  "motto": "Macht, Pracht und Politik",
+  "skybox": "maps/sky_aetherhaven.png",
+  "navmesh": "maps/innenstadt/navmesh.bin",
+  "sunDir": [
+    0.46,
+    0.42,
+    0.78
+  ],
+  "sunColor": [
+    2.85,
+    2.15,
+    1.42
+  ],
+  "fogColor": [
+    0.78,
+    0.7,
+    0.58
+  ],
+  "fogDensity": 0.0036,
+  "ambientBounce": [
+    0.22,
+    0.17,
+    0.13
+  ],
+  "iblIntensity": 1.25,
+  "timeOfDay": 0.68,
+  "groundY": 0.0,
+  "bounds": [
+    -84.0,
+    -84.0,
+    84.0,
+    84.0
+  ],
+  "playerSpawn": [
+    0.0,
+    0.2,
+    -2.0
+  ],
+  "spawnYaw": 0.0,
+  "props": [
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        -80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        80.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        16.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        32.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        48.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        64.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        80.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        0.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        16.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        32.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        48.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        64.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        80.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -80.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        0.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/road_boulevard.glb",
+      "pos": [
+        16.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        32.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        48.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        64.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/plaza_cobble.glb",
+      "pos": [
+        80.0,
+        0.0,
+        80.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/cathedral_spire.glb",
+      "pos": [
+        0.0,
+        0.0,
+        42.0
+      ],
+      "rot": [
+        0.0,
+        3.141592653589793,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/fountain_plaza.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -14.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        -38.0,
+        0.0,
+        -56.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        -38.0,
+        0.0,
+        -38.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        -38.0,
+        0.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        -38.0,
+        0.0,
+        24.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        -38.0,
+        0.0,
+        38.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        -38.0,
+        0.0,
+        56.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        -56.0,
+        0.0,
+        -56.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        -56.0,
+        0.0,
+        -38.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        -56.0,
+        0.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        -56.0,
+        0.0,
+        24.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        -56.0,
+        0.0,
+        38.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        -56.0,
+        0.0,
+        56.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        38.0,
+        0.0,
+        -56.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        38.0,
+        0.0,
+        -38.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        38.0,
+        0.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        38.0,
+        0.0,
+        24.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        38.0,
+        0.0,
+        38.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        38.0,
+        0.0,
+        56.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        56.0,
+        0.0,
+        -56.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        56.0,
+        0.0,
+        -38.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        56.0,
+        0.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_b.glb",
+      "pos": [
+        56.0,
+        0.0,
+        24.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_c.glb",
+      "pos": [
+        56.0,
+        0.0,
+        38.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/baroque_facade_a.glb",
+      "pos": [
+        56.0,
+        0.0,
+        56.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/viaduct_arch.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -44.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/viaduct_arch.glb",
+      "pos": [
+        0.0,
+        0.0,
+        22.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        -11.0,
+        0.0,
+        -11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        11.0,
+        0.0,
+        -11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        -11.0,
+        0.0,
+        11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        11.0,
+        0.0,
+        11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        -11.0,
+        0.0,
+        -28.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        11.0,
+        0.0,
+        -28.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        -11.0,
+        0.0,
+        28.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        11.0,
+        0.0,
+        28.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        -28.0,
+        0.0,
+        -11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        28.0,
+        0.0,
+        -11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        -28.0,
+        0.0,
+        11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/brass_lamp.glb",
+      "pos": [
+        28.0,
+        0.0,
+        11.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/airship_moored.glb",
+      "pos": [
+        -28.0,
+        34.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        0.42,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/airship_moored.glb",
+      "pos": [
+        34.0,
+        42.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        -0.55,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/lift_tower.glb",
+      "pos": [
+        -22.0,
+        0.0,
+        -22.0
+      ],
+      "rot": [
+        0.0,
+        0.7853981633974483,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/lift_tower.glb",
+      "pos": [
+        22.0,
+        0.0,
+        -22.0
+      ],
+      "rot": [
+        0.0,
+        -0.7853981633974483,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/lift_tower.glb",
+      "pos": [
+        -22.0,
+        0.0,
+        22.0
+      ],
+      "rot": [
+        0.0,
+        2.356194490192345,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/lift_tower.glb",
+      "pos": [
+        22.0,
+        0.0,
+        22.0
+      ],
+      "rot": [
+        0.0,
+        -2.356194490192345,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    }
+  ],
+  "lights": [
+    {
+      "pos": [
+        -11.0,
+        4.9,
+        -11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        11.0,
+        4.9,
+        -11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        -11.0,
+        4.9,
+        11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        11.0,
+        4.9,
+        11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        -11.0,
+        4.9,
+        -28.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        11.0,
+        4.9,
+        -28.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        -11.0,
+        4.9,
+        28.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        11.0,
+        4.9,
+        28.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        -28.0,
+        4.9,
+        -11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        28.0,
+        4.9,
+        -11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        -28.0,
+        4.9,
+        11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        28.0,
+        4.9,
+        11.0
+      ],
+      "color": [
+        1.0,
+        0.68,
+        0.34
+      ],
+      "radius": 14.0,
+      "intensity": 2.2
+    },
+    {
+      "pos": [
+        -20.23223304703363,
+        5.2,
+        -20.23223304703363
+      ],
+      "color": [
+        1.0,
+        0.72,
+        0.36
+      ],
+      "radius": 13.0,
+      "intensity": 2.1
+    },
+    {
+      "pos": [
+        20.23223304703363,
+        5.2,
+        -20.23223304703363
+      ],
+      "color": [
+        1.0,
+        0.72,
+        0.36
+      ],
+      "radius": 13.0,
+      "intensity": 2.1
+    },
+    {
+      "pos": [
+        -20.23223304703363,
+        5.2,
+        20.23223304703363
+      ],
+      "color": [
+        1.0,
+        0.72,
+        0.36
+      ],
+      "radius": 13.0,
+      "intensity": 2.1
+    },
+    {
+      "pos": [
+        20.23223304703363,
+        5.2,
+        20.23223304703363
+      ],
+      "color": [
+        1.0,
+        0.72,
+        0.36
+      ],
+      "radius": 13.0,
+      "intensity": 2.1
+    }
+  ],
+  "probes": [
+    {
+      "pos": [
+        0.0,
+        4.5,
+        0.0
+      ],
+      "radius": 45.0,
+      "tint": [
+        1.0,
+        0.94,
+        0.86
+      ]
+    },
+    {
+      "pos": [
+        0.0,
+        5.0,
+        32.0
+      ],
+      "radius": 40.0,
+      "tint": [
+        1.0,
+        0.92,
+        0.82
+      ]
+    },
+    {
+      "pos": [
+        0.0,
+        5.0,
+        -32.0
+      ],
+      "radius": 40.0,
+      "tint": [
+        1.0,
+        0.92,
+        0.82
+      ]
+    }
+  ],
+  "steamVents": [],
+  "pois": [
+    {
+      "id": "lamp_-11_-11",
+      "kind": "lamp",
+      "pos": [
+        -10.2,
+        0.0,
+        -11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_11_-11",
+      "kind": "lamp",
+      "pos": [
+        11.8,
+        0.0,
+        -11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_-11_11",
+      "kind": "lamp",
+      "pos": [
+        -10.2,
+        0.0,
+        11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_11_11",
+      "kind": "lamp",
+      "pos": [
+        11.8,
+        0.0,
+        11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_-11_-28",
+      "kind": "lamp",
+      "pos": [
+        -10.2,
+        0.0,
+        -28.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_11_-28",
+      "kind": "lamp",
+      "pos": [
+        11.8,
+        0.0,
+        -28.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_-11_28",
+      "kind": "lamp",
+      "pos": [
+        -10.2,
+        0.0,
+        28.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_11_28",
+      "kind": "lamp",
+      "pos": [
+        11.8,
+        0.0,
+        28.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_-28_-11",
+      "kind": "lamp",
+      "pos": [
+        -27.2,
+        0.0,
+        -11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_28_-11",
+      "kind": "lamp",
+      "pos": [
+        28.8,
+        0.0,
+        -11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_-28_11",
+      "kind": "lamp",
+      "pos": [
+        -27.2,
+        0.0,
+        11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lamp_28_11",
+      "kind": "lamp",
+      "pos": [
+        28.8,
+        0.0,
+        11.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "lift_0",
+      "kind": "lift",
+      "pos": [
+        -22.0,
+        0.0,
+        -22.0
+      ],
+      "yaw": 0.7853981633974483,
+      "targetMap": "industriebezirk",
+      "targetSite": 0
+    },
+    {
+      "id": "lift_1",
+      "kind": "lift",
+      "pos": [
+        22.0,
+        0.0,
+        -22.0
+      ],
+      "yaw": -0.7853981633974483,
+      "targetMap": "dietiefe",
+      "targetSite": 0
+    },
+    {
+      "id": "lift_2",
+      "kind": "lift",
+      "pos": [
+        -22.0,
+        0.0,
+        22.0
+      ],
+      "yaw": 2.356194490192345,
+      "targetMap": "aussenbezirk",
+      "targetSite": 0
+    },
+    {
+      "id": "lift_3",
+      "kind": "lift",
+      "pos": [
+        22.0,
+        0.0,
+        22.0
+      ],
+      "yaw": -2.356194490192345,
+      "targetMap": "wissenschaftsbezirk",
+      "targetSite": 0
+    },
+    {
+      "id": "market_0",
+      "kind": "market",
+      "pos": [
+        -8.0,
+        0.0,
+        -8.0
+      ],
+      "yaw": 0.8,
+      "targetMap": "",
+      "targetSite": -1
+    },
+    {
+      "id": "bench_0",
+      "kind": "bench",
+      "pos": [
+        8.0,
+        0.0,
+        -8.0
+      ],
+      "yaw": -0.8,
+      "targetMap": "",
+      "targetSite": -1
+    }
+  ]
+}

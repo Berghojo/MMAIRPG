@@ -6,6 +6,8 @@
 #include <queue>
 
 #include "engine/core/rng.hpp"
+#include "game/content/city_layouts.hpp"
+#include "game/content/maps.hpp"
 
 namespace game {
 using namespace mm;
@@ -395,6 +397,8 @@ std::vector<Vec3> buildingChimneys(const CityPlan& plan, const CityBuilding& b) 
 
 CityPlan planCity(const Heightfield& hfIn, uint32_t seed, Vec2 near, const CityStyle& style) {
     CityPlan p;
+    const MapId id = style.theme >= 0 && style.theme < int(MapId::Count) - 1 ? MapId(style.theme) : MapId::Innenstadt;
+    if (loadHandPlacedCity(id, hfIn, seed, near, style.openGates, p)) return p;
     p.seed = seed;
     p.theme = style.theme;
     Rng rng(seed ^ 0xc17du);

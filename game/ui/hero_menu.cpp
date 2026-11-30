@@ -91,9 +91,10 @@ bool HeroLoadouts::putColour(int look, int slot, int channel, int value) {
     return true;
 }
 
-void HeroMenu::open(const ArmourSet& worn, Species species) {
+void HeroMenu::open(const ArmourSet& worn, Species species, ClassId cls) {
     open_ = true;
     species_ = species;
+    classId_ = cls;
     column_ = HeroColumn::Slots;
     channel_ = swatch_ = 0;
     selectSlot(slot_, worn);
@@ -101,7 +102,7 @@ void HeroMenu::open(const ArmourSet& worn, Species species) {
 
 void HeroMenu::selectSlot(int slot, const ArmourSet& worn) {
     slot_ = slot;
-    items_ = itemsForSlot(EquipSlot(slot), species_);
+    items_ = classId_ < ClassId::Count ? itemsForSlot(EquipSlot(slot), species_, classId_) : itemsForSlot(EquipSlot(slot), species_);
     itemCursor_ = rowOfItem(items_, worn[size_t(slot)]);
     scroll_ = 0;
     keepCursorVisible();

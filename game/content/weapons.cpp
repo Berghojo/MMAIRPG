@@ -1,7 +1,14 @@
 #include "game/content/weapons.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
+#include "engine/render/glb_loader.hpp"
+#include "game/content/asset_paths.hpp"
 
 namespace game {
 
@@ -579,25 +586,103 @@ ModelParts riotShield(float sx) {
     return m;
 }
 
+int weaponSlotForMaterial(const std::string& name) {
+    std::string low = name;
+    for (char& ch : low) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    if (low.find("trim") != std::string::npos || low.find("brass") != std::string::npos || low.find("gold") != std::string::npos) return TRIM;
+    if (low.find("leather") != std::string::npos || low.find("wood") != std::string::npos) return LEATHER;
+    if (low.find("glow") != std::string::npos || low.find("aether") != std::string::npos || low.find("ember") != std::string::npos) return GLOW;
+    if (low.find("cloth2") != std::string::npos) return CLOTH2;
+    if (low.find("cloth") != std::string::npos) return CLOTH;
+    return METAL;
+}
+
+const std::vector<mm::GlbPrimitive>& cachedWeaponGlb(const char* relPath) {
+    static std::mutex mu;
+    static std::unordered_map<std::string, std::vector<mm::GlbPrimitive>> cache;
+    std::lock_guard<std::mutex> lock(mu);
+    auto it = cache.find(relPath);
+    if (it != cache.end()) return it->second;
+    std::vector<mm::GlbPrimitive> prims;
+    const std::string full = resolveAssetPath(relPath);
+    if (!full.empty()) mm::loadGlbPrimitives(full, prims);
+    return cache.emplace(relPath, std::move(prims)).first->second;
+}
+
+void applyWeaponGlbOverride(const char* relPath, ModelParts& m) {
+    const std::vector<mm::GlbPrimitive>& prims = cachedWeaponGlb(relPath);
+    if (prims.empty()) return;
+    for (hs::Soup& s : m.slot) s = hs::Soup{};
+    for (const mm::GlbPrimitive& prim : prims) {
+        if (prim.mesh.indices.empty()) continue;
+        hs::Soup& dst = m[weaponSlotForMaterial(prim.materialName)];
+        const uint32_t base = uint32_t(dst.p.size());
+        dst.p.reserve(dst.p.size() + prim.mesh.vertices.size());
+        for (const mm::MeshVertex& v : prim.mesh.vertices) dst.p.push_back({v.px, v.py, v.pz});
+        dst.idx.reserve(dst.idx.size() + prim.mesh.indices.size());
+        for (uint32_t i : prim.mesh.indices) dst.idx.push_back(base + i);
+    }
+}
+
 }  // namespace
 
 ModelParts modelWeapon(Weapon w) {
+    ModelParts m;
     switch (w) {
-        case Weapon::Sabre: return sabre();
-        case Weapon::Cleaver: return cleaver();
-        case Weapon::Hammer: return steamHammer();
-        case Weapon::LanternStaff: return lanternStaff();
-        case Weapon::Rifle: return steamRifle();
-        default: return {};
+        case Weapon::Sabre:
+            m = sabre();
+            applyWeaponGlbOverride("models/weapons/sabre.glb", m);
+            return m;
+        case Weapon::Cleaver:
+            m = cleaver();
+            applyWeaponGlbOverride("models/weapons/cleaver.glb", m);
+            return m;
+        case Weapon::Hammer:
+            m = steamHammer();
+            applyWeaponGlbOverride("models/weapons/hammer.glb", m);
+            return m;
+        case Weapon::LanternStaff:
+            m = lanternStaff();
+            applyWeaponGlbOverride("models/weapons/lantern_staff.glb", m);
+            return m;
+        case Weapon::Rifle:
+            m = steamRifle();
+            applyWeaponGlbOverride("models/weapons/rifle.glb", m);
+            return m;
+        default: return m;
     }
 }
 
 ModelParts modelOffhand(Offhand o, float sx) {
+    ModelParts m;
     switch (o) {
         case Offhand::RiotShield: return riotShield(sx);
-        case Offhand::Cleaver: return cleaver();
-        case Offhand::TowerShield: return towerShield(sx);
-        default: return {};
+        case Offhand::Cleaver:
+            m = cleaver();
+            applyWeaponGlbOverride("models/weapons/cleaver.glb", m);
+            return m;
+        case Offhand::TowerShield:
+            m = towerShield(1.0f);
+            applyWeaponGlbOverride("models/weapons/tower_shield.glb", m);
+            if (sx < 0) {
+                const Mat4 mirror = Mat4::scale({-1, 1, 1});
+                ModelParts mm;
+                for (int s = 0; s < SLOT_COUNT; ++s) mm[s].append(m[s], mirror);
+                for (MovingPart mp : m.moving) {
+                    hs::Soup soup;
+                    soup.append(mp.soup, mirror);
+                    mp.soup = std::move(soup);
+                    mp.pivot.x = -mp.pivot.x, mp.axis.x = -mp.axis.x;
+                    mm.moving.push_back(std::move(mp));
+                }
+                for (VentSpec v : m.vents) {
+                    v.pos.x = -v.pos.x, v.dir.x = -v.dir.x;
+                    mm.vents.push_back(v);
+                }
+                return mm;
+            }
+            return m;
+        default: return m;
     }
 }
 

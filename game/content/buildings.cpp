@@ -145,9 +145,9 @@ KitPiece bayPiece(MeshData lod0, MeshData lod1) {
     KitPiece k;
     k.lod[0] = std::move(lod0);
     k.lod[1] = std::move(lod1);
-    k.lodDistance[0] = 45, k.lodDistance[1] = 1e9f;
-    k.maxDistance = 1200;
-    k.castsShadow = false;  // the building body behind casts the shadow
+    k.lodDistance[0] = 95, k.lodDistance[1] = 1e9f;
+    k.maxDistance = 1800;
+    k.castsShadow = false;
     return k;
 }
 
@@ -1514,6 +1514,13 @@ std::vector<StaticInstance> cityInstances(const CityPlan& plan) {
             case CityPropKind::Banner: out.add(Piece::Banner, f, {p.scale, p.scale, p.scale}, seed, 1); break;
             case CityPropKind::Windmill: out.add(Piece::Windmill, f, {p.scale, p.scale, p.scale}, seed, 1); break;
             case CityPropKind::ElevatorPavilion: out.add(Piece::ElevatorPavilion, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::GrandCathedral: out.add(Piece::GrandCathedral, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::StoneViaduct: out.add(Piece::StoneViaduct, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::TriumphalArch: out.add(Piece::TriumphalArch, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::FoundryReactor: out.add(Piece::FoundryReactor, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::ObservatoryDome: out.add(Piece::ObservatoryDome, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::ClockCitadel: out.add(Piece::ClockCitadel, f, {p.scale, p.scale, p.scale}, seed, 1); break;
+            case CityPropKind::DrydockGantry: out.add(Piece::DrydockGantry, f, {p.scale, p.scale, p.scale}, seed, 1); break;
         }
     }
 

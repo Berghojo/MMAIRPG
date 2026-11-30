@@ -65,6 +65,21 @@ WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders
 }
 
 Vec2 WorldSim::findSpawn(float x, float z) const {
+    if (authoredCol_ && !authoredCol_->empty()) {
+        for (int r = 0; r < 160; r += 3)
+            for (int k = 0; k < 16; ++k) {
+                const float a = float(k) / 16.0f * 2 * PI;
+                const float px = x + std::cos(a) * float(r), pz = z + std::sin(a) * float(r);
+                if (map_ && !map_->inBounds(px, pz, 2.0f)) continue;
+                float hy = 0.0f;
+                Vec3 n{0, 1, 0};
+                if (!authoredCol_->groundHeight(px, pz, 25.0f, 30.0f, hy, &n) || n.y < 0.72f) continue;
+                const Vec3 resolved = authoredCol_->resolveCapsule({px, hy, pz}, ACTOR_RADIUS + 0.25f, 1.8f);
+                if (length(Vec2{resolved.x - px, resolved.z - pz}) > 0.1f) continue;
+                return {px, pz};
+            }
+        return {x, z};
+    }
     for (int r = 0; r < 400; r += 4)
         for (int k = 0; k < 16; ++k) {
             const float a = float(k) / 16.0f * 2 * PI;
@@ -73,7 +88,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
             if (h < 2.8f || h > (city_ ? std::max(70.0f, city_->groundY + 24.0f) : 60.0f)) continue;
             if (hf_.normal(px, pz, 1.0f, 6).y < 0.93f) continue;
             if (hf_.forest(px, pz) > 0.45f) continue;
-            if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;  // the lift headframe (the works are buried)
+            if (dungeon_ && length(Vec2{px, pz} - dungeon_->portal) < 8.0f) continue;
             if (city_ && (city_->blocked(px, pz, 1.5f) || !city_->reachable(px, pz))) continue;
             if (city_ && city_->buildingAt(px, pz) >= 0) continue;
             if (map_ && (!map_->inBounds(px, pz, 3.0f) || map_->elevatorAt(px, pz) >= 0)) continue;
@@ -90,7 +105,16 @@ bool WorldSim::walkable(const Actor& a, float x, float z) const {
         for (const ElevatorSite& e : map_->elevators)
             if (e.kind == ElevatorSite::Kind::MapLift && length(e.pos - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS) return false;
     }
+    if (authoredCol_ && !authoredCol_->empty()) {
+        float h = 0.0f;
+        return authoredCol_->groundHeight(x, z, a.anim.pos.y, 1.35f, h);
+    }
     return !(city_ && city_->blockedAt(x, z, a.anim.pos.y, ACTOR_RADIUS));
+}
+
+void WorldSim::setAuthoredCollision(const mm::MeshCollisionBvh* c) {
+    authoredCol_ = c;
+    ground_.collision = c;
 }
 
 void WorldSim::setMap(const MapPlan* m) {
@@ -245,19 +269,23 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     // collisions with trees, rocks and (inside a run) the pump works' columns and boilers
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
-    if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // buried props
-    else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);  // surface only, the works run beneath it
-    if (walker_ && !run_.active) walker_->footColliders(scratch_);
-    const Vec3 beforePush = s.pos;
-    for (const Collider& c : scratch_) {
-        const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
-        const float dist = length(d), minD = c.radius + ACTOR_RADIUS;
-        if (dist < minD && dist > 1e-4f) {
-            s.pos.x += d.x / dist * (minD - dist);
-            s.pos.z += d.y / dist * (minD - dist);
+    if (authoredCol_ && !authoredCol_->empty() && !(dungeon_ && run_.active && a.instance)) {
+        s.pos = authoredCol_->resolveCapsule(s.pos, ACTOR_RADIUS, 1.8f);
+    } else {
+        if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
+        else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
+        if (walker_ && !run_.active) walker_->footColliders(scratch_);
+        const Vec3 beforePush = s.pos;
+        for (const Collider& c : scratch_) {
+            const Vec2 d{s.pos.x - c.x, s.pos.z - c.z};
+            const float dist = length(d), minD = c.radius + ACTOR_RADIUS;
+            if (dist < minD && dist > 1e-4f) {
+                s.pos.x += d.x / dist * (minD - dist);
+                s.pos.z += d.y / dist * (minD - dist);
+            }
         }
+        if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;
     }
-    if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;
     s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled (shared with the animator's foot planting: no sliding)

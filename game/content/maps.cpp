@@ -6,6 +6,7 @@
 
 #include "engine/core/math.hpp"
 #include "engine/core/rng.hpp"
+#include "game/content/city_layouts.hpp"
 #include "game/content/interior.hpp"
 #include "game/content/world_rules.hpp"
 
@@ -26,6 +27,8 @@ const std::array<MapInfo, MAP_COUNT> MAPS{{
      MapAmbience::Streets, 0x5c1e4u, 0.80f, 0, {{0.92f, 0.99f, 1.10f}, 0.82f, 1.10f}},
     {MapId::Aussenbezirk, "aussenbezirk", "AUSSENBEZIRK", "Felder, Anlagen und Weite", "AETHERHAVEN", MapKind::Nature, MapAmbience::Wind, 0u, 0.0f, 3,
      {{1.0f, 1.0f, 1.0f}, 0.92f, 1.0f}},
+    {MapId::Atoxic, "atoxic", "ATOXIC", "Das dunkle Herz unter der Stadt", "ATOXIC", MapKind::District, MapAmbience::Streets, 0xa70c1u, 0.35f, 4,
+     {{0.25f, 0.65f, 0.62f}, 1.65f, 1.45f}},
 }};
 
 const std::vector<MapLink> LINKS = {
@@ -144,7 +147,8 @@ MapPlan planDistrict(MapId id, uint32_t worldSeed) {
     m.seed = worldSeed;
     m.hf.seed = worldSeed ^ mapInfo(id).salt;
     const CityStyle style = districtStyle(id);
-    m.city = planCity(m.hf, worldSeed ^ 0xc17du, {0, 0}, style);
+    if (!loadHandPlacedCity(id, m.hf, worldSeed ^ 0xc17du, {0, 0}, style.openGates, m.city))
+        m.city = planCity(m.hf, worldSeed ^ 0xc17du, {0, 0}, style);
     m.hf.plateau = m.city.plateau;
     if (id == MapId::Hafenviertel) {
         m.hf.basin = {m.city.bounds.x0 - 30.0f, m.city.bounds.z1 + 4.0f, m.city.bounds.x1 + 30.0f, m.city.bounds.z1 + 170.0f, -6.0f, 6.0f};
@@ -201,6 +205,17 @@ Vec2 natureSite(const Heightfield& hf, Vec2 near, float half) {
 
 MapPlan planNature(MapId id, uint32_t worldSeed) {
     MapPlan m;
+    if (loadHandPlacedNature(id, Heightfield{}, worldSeed, m)) {
+        const Vec2 farm = m.city.bounds.center();
+        for (const LiftSlot& s : liftSlots(id)) {
+            const Vec2 pos{farm.x + 25.0f, farm.y + 12.0f - float(s.site) * 16.0f};
+            m.elevators.push_back(mapLift(pos, Vec2{-1, 0}, s));
+        }
+        m.spawn = m.elevators.empty() ? m.city.spawn : m.elevators[0].arrival;
+        m.spawnYaw = -PI / 2;
+        liftDressing(m);
+        return m;
+    }
     m.id = id;
     m.seed = worldSeed;
     m.hf.seed = worldSeed ^ mapInfo(id).salt;

@@ -102,7 +102,7 @@ void writePreview(const std::string& dir, const char* name, const mm::MaterialFi
 }
 
 /** How far scans are pulled to the recipes' mean colour (0 = raw photo colours, 1 = recipe palette). */
-constexpr float SCAN_PALETTE_MATCH = 0.85f;
+constexpr float SCAN_PALETTE_MATCH = 0.30f;
 
 /** Layer source of a bake: a recipe, or a scan file that replaces it. */
 struct LayerSource {

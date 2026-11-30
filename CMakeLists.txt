@@ -37,6 +37,9 @@ add_library(mm_core STATIC
   engine/gfx/image.cpp
   engine/gfx/font_atlas.cpp
   engine/terrain/heightfield.cpp
+  engine/world/mesh_collision.cpp
+  engine/world/navmesh.cpp
+  engine/world/authored_scene.cpp
   engine/render/texgen.cpp
   engine/render/texcodec.cpp
   engine/render/texture_budget.cpp
@@ -80,6 +83,7 @@ add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
   game/content/items.cpp
+  game/content/custom_character.cpp
   game/content/npc_wardrobe.cpp
   game/content/characters.cpp
   game/content/model_cache.cpp
@@ -96,7 +100,9 @@ add_library(mm_game_logic STATIC
   game/content/armour_hips.cpp
   game/content/world_rules.cpp
   game/content/city.cpp
+  game/content/city_layouts.cpp
   game/content/maps.cpp
+  game/content/authored_map.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
   game/content/buildings_interior.cpp
@@ -130,7 +136,8 @@ add_library(mm_game_logic STATIC
   game/ui/hud_icons.cpp
 )
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
-target_compile_definitions(mm_game_logic PRIVATE MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+target_compile_definitions(mm_game_logic PUBLIC MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+                                             MM_SOURCE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 
 # GPU-free character inspection: build costs and CPU-rasterised orthographic views (PNG)
@@ -171,6 +178,8 @@ if(MM_BUILD_CLIENT)
     engine/gfx/font.cpp
     engine/render/mesh_pool.cpp
     engine/render/material_arrays.cpp
+    engine/render/ibl.cpp
+    engine/render/pbr_material.cpp
     engine/render/texture_stream.cpp
     engine/render/atmosphere.cpp
     engine/render/gaslight.cpp
@@ -197,7 +206,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/pbr_assets.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

@@ -39,6 +39,7 @@ enum class Piece : int {
     FurRug, FurWallArt, FurPlant, FurHearth,
     HeroStatue, AetherOrrery, HarborShip, HarborCrane, PierDeck, Banner, Windmill, ElevatorPavilion,
     SidewalkSlab, TerraceRail, EntryStoop,
+    GrandCathedral, StoneViaduct, TriumphalArch, FoundryReactor, ObservatoryDome, ClockCitadel, DrydockGantry,
     COUNT
 };
 constexpr int PIECE_COUNT = int(Piece::COUNT);

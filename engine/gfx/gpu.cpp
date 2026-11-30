@@ -84,8 +84,9 @@ GpuTexture::GpuTexture(const TextureDesc& d) : d_(d) {
         levels_ = 1;
         for (int s = std::max(d.width, d.height); s > 1; s >>= 1) ++levels_;
     }
-    gl::CreateTextures(d.layers > 0 ? gl::TEXTURE_2D_ARRAY : gl::TEXTURE_2D, 1, &id_);
-    if (d.layers > 0) gl::TextureStorage3D(id_, levels_, d.format, d.width, d.height, d.layers);
+    const gl::GLenum target = d.cubemap ? gl::TEXTURE_CUBE_MAP : (d.layers > 0 ? gl::TEXTURE_2D_ARRAY : gl::TEXTURE_2D);
+    gl::CreateTextures(target, 1, &id_);
+    if (d.layers > 0 && !d.cubemap) gl::TextureStorage3D(id_, levels_, d.format, d.width, d.height, d.layers);
     else gl::TextureStorage2D(id_, levels_, d.format, d.width, d.height);
     gl::TextureParameteri(id_, gl::TEXTURE_MIN_FILTER, gl::GLint(d.minFilter));
     gl::TextureParameteri(id_, gl::TEXTURE_MAG_FILTER, gl::GLint(d.magFilter));
@@ -115,7 +116,7 @@ GpuTexture& GpuTexture::operator=(GpuTexture&& o) noexcept {
 void GpuTexture::upload(int level, int layer, gl::GLenum format, gl::GLenum type, const void* data, int w, int h) const {
     if (!w) w = std::max(1, d_.width >> level);
     if (!h) h = std::max(1, d_.height >> level);
-    if (d_.layers > 0) gl::TextureSubImage3D(id_, level, 0, 0, layer, w, h, 1, format, type, data);
+    if (d_.cubemap || d_.layers > 0) gl::TextureSubImage3D(id_, level, 0, 0, layer, w, h, 1, format, type, data);
     else gl::TextureSubImage2D(id_, level, 0, 0, w, h, format, type, data);
 }
 

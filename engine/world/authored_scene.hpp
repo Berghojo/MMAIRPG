@@ -1,0 +1,76 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "engine/core/vecmath.hpp"
+
+namespace mm {
+
+struct AuthoredProp {
+    std::string glb;
+    Vec3 pos{0, 0, 0};
+    Vec3 rotEuler{0, 0, 0};
+    Vec3 scale{1, 1, 1};
+    bool collides = true;
+    bool walkable = false;
+    bool castsShadow = true;
+    uint8_t variant = 0;
+};
+
+struct AuthoredLight {
+    Vec3 pos{0, 2, 0};
+    Vec3 color{1.0f, 0.7f, 0.4f};
+    float radius = 14.0f;
+    float intensity = 2.0f;
+};
+
+struct AuthoredProbe {
+    Vec3 pos{0, 3, 0};
+    float radius = 35.0f;
+    Vec3 tint{1.0f, 1.0f, 1.0f};
+};
+
+struct AuthoredSteamVent {
+    Vec3 pos{0, 0, 0};
+    Vec3 dir{0, 1, 0};
+    float radius = 1.0f;
+    Vec3 color{0.92f, 0.90f, 0.86f};
+};
+
+struct AuthoredPoi {
+    std::string id;
+    std::string kind;
+    Vec3 pos{0, 0, 0};
+    float yaw = 0.0f;
+    std::string targetMap;
+    int targetSite = -1;
+};
+
+struct AuthoredScene {
+    std::string id;
+    std::string name;
+    std::string motto;
+    std::string skybox;
+    std::string navmesh;
+    Vec3 sunDir{0.55f, 0.55f, 0.62f};
+    Vec3 sunColor{2.8f, 2.1f, 1.4f};
+    Vec3 fogColor{0.34f, 0.40f, 0.48f};
+    float fogDensity = 0.0045f;
+    Vec3 ambientBounce{0.18f, 0.14f, 0.11f};
+    float iblIntensity = 1.0f;
+    float timeOfDay = 0.65f;
+    float groundY = 0.0f;
+    float bounds[4]{-120.0f, -120.0f, 120.0f, 120.0f};
+    Vec3 playerSpawn{0, 0, 0};
+    float spawnYaw = 0.0f;
+    std::vector<AuthoredProp> props;
+    std::vector<AuthoredLight> lights;
+    std::vector<AuthoredProbe> probes;
+    std::vector<AuthoredSteamVent> steamVents;
+    std::vector<AuthoredPoi> pois;
+};
+
+bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err = nullptr);
+
+}

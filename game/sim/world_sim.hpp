@@ -302,8 +302,8 @@ public:
 
     /** The dungeon of this world (owned by the caller, must outlive the sim). */
     void setDungeon(const DungeonLayout* d);
-    /** CITY: the steam city district (buildings and the wall block movement, props collide); may be null. */
     void setCity(const CityPlan* c);
+    void setAuthoredCollision(const mm::MeshCollisionBvh* c);
     void setMap(const MapPlan* m);
     const MapPlan* map() const { return map_; }
     void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw);
@@ -485,6 +485,7 @@ private:
     Ground ground_;
     const DungeonLayout* dungeon_ = nullptr;
     const CityPlan* city_ = nullptr;
+    const mm::MeshCollisionBvh* authoredCol_ = nullptr;
     const MapPlan* map_ = nullptr;
     float calmMargin_ = CITY_CALM_MARGIN;
     std::unique_ptr<StreetWalker> walker_;

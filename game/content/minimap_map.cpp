@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "engine/core/jobs.hpp"
+#include "engine/world/mesh_collision.hpp"
 #include "game/content/city.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/npc.hpp"
@@ -128,6 +129,38 @@ MapImage bakeWorldMap(const Heightfield& hf, const CityPlan& city, JobSystem* jo
             footprint(m, b.r, fill, ink, 0.7f);
         }
         for (const Rect& w : city.walls) fillRect(m, w, ink);
+    }
+    return m;
+}
+
+MapImage bakeAuthoredWorldMap(const mm::MeshCollisionBvh& col, const Rect& bounds, Vec2 centre, int size, float metresPerPx) {
+    MapImage m;
+    m.w = m.h = size;
+    m.metresPerPx = metresPerPx;
+    const float span = float(size) * metresPerPx;
+    m.x0 = centre.x - span * 0.5f;
+    m.z0 = centre.y - span * 0.5f;
+    m.rgba.resize(size_t(size) * size_t(size) * 4);
+    const Rgb emptyCol{64, 58, 48}, walkCol{226, 212, 180}, wallCol{96, 78, 58};
+    for (int j = 0; j < size; ++j) {
+        const float z = m.z0 + (float(j) + 0.5f) * metresPerPx;
+        for (int i = 0; i < size; ++i) {
+            const float x = m.x0 + (float(i) + 0.5f) * metresPerPx;
+            uint8_t* p = &m.rgba[(size_t(j) * size_t(size) + size_t(i)) * 4];
+            if (!bounds.contains(x, z)) {
+                put(p, emptyCol, 255);
+                continue;
+            }
+            float hy = 0.0f;
+            Vec3 n{0, 1, 0};
+            if (col.groundHeight(x, z, 30.0f, 30.0f, hy, &n)) {
+                const float shade = std::clamp(0.78f + hy * 0.025f, 0.72f, 1.08f);
+                const Rgb base = hy > 0.35f ? wallCol : walkCol;
+                put(p, base * shade, 255);
+            } else {
+                put(p, wallCol * 0.78f, 255);
+            }
+        }
     }
     return m;
 }

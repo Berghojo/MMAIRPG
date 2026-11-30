@@ -201,7 +201,7 @@ void Game::openHeroMenu() {
     const int look = playerLook();
     partyPanel_ = false;
     heroMenu_.setVisibleRows(heroMenuLayout(window_.framebufferWidth(), window_.framebufferHeight(), hudScale() / 2).visibleRows);
-    heroMenu_.open(heroLoadouts_.armour(look), heroLoadouts_.species(look));
+    heroMenu_.open(heroLoadouts_.armour(look), heroLoadouts_.species(look), sim_->player().cls);
 }
 
 void Game::openHeroColours() {
@@ -292,17 +292,24 @@ void Game::refreshHeroColours(int look) {
 
 void Game::refreshHeroModel(int look) {
     heroModelFailed_ = false;
+    if (useCustomPbrCharacters_) {
+        heroModelLive_ = !heroLoadouts_.wearsBaseArmour(look);
+        refreshHeroColours(look);
+        renderer_->invalidateShadows();
+        return;
+    }
     if (heroLoadouts_.wearsBaseArmour(look)) {
-        heroBuilder_->cancel();
+        if (heroBuilder_) heroBuilder_->cancel();
         heroModelLive_ = false;
         refreshHeroColours(look);
         return;
     }
     heroRecolourLook_ = -1;
-    heroBuilder_->request(look, heroLoadouts_.appearance(look));
+    if (heroBuilder_) heroBuilder_->request(look, heroLoadouts_.appearance(look));
 }
 
 void Game::installFinishedHeroModel() {
+    if (!heroBuilder_) return;
     if (const std::unique_ptr<HeroBuild> build = heroBuilder_->poll()) installHeroBuild(*build);
 }
 
@@ -353,7 +360,9 @@ bool Game::wearArmourNow(const std::vector<ArmourChoice>& choices) {
         return false;
     }
     refreshHeroModel(look);
-    if (const std::unique_ptr<HeroBuild> build = heroBuilder_->finish()) installHeroBuild(*build);
+    if (useCustomPbrCharacters_) return true;
+    if (heroBuilder_)
+        if (const std::unique_ptr<HeroBuild> build = heroBuilder_->finish()) installHeroBuild(*build);
     return !heroModelFailed_;
 }
 
@@ -370,7 +379,7 @@ void Game::drawHeroMenu(int w, int h) {
     drawStats(K, L.stats, equipmentStats(heroLoadouts_.appearance(look)));
     if (heroMenu_.column() == HeroColumn::Colours) drawColours(K, L, heroMenu_, heroLoadouts_.appearance(look));
     else drawItems(K, L, heroMenu_, worn);
-    drawFooter(K, L.footer, heroBuilder_->buildsLatest(), heroModelFailed_, heroMenu_.column());
+    drawFooter(K, L.footer, heroBuilder_ && heroBuilder_->buildsLatest(), heroModelFailed_, heroMenu_.column());
 }
 
 }  // namespace game

@@ -15,7 +15,8 @@
 namespace mm {
 class JobSystem;
 struct Heightfield;
-}  // namespace mm
+class MeshCollisionBvh;
+}
 
 namespace game {
 
@@ -29,7 +30,8 @@ class NpcSim;
 class Minimap {
 public:
     /** Bakes both layers and uploads them (`quad` = the renderer's unit quad buffer). */
-    Minimap(mm::JobSystem& jobs, const mm::Heightfield& hf, const CityPlan& city, const DungeonLayout& dungeon, mm::gl::GLuint quad);
+    Minimap(mm::JobSystem& jobs, const mm::Heightfield& hf, const CityPlan& city, const DungeonLayout& dungeon, mm::gl::GLuint quad,
+            const mm::MeshCollisionBvh* authoredCol = nullptr, mm::Vec2 authoredCentre = {});
     ~Minimap();
     Minimap(const Minimap&) = delete;
     Minimap& operator=(const Minimap&) = delete;

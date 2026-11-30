@@ -17,6 +17,23 @@ bool Game::isRaidBossActor(const Actor& a) const {
 
 void Game::addRaidBoss(const Actor& a) {
     const RaidBoss bossKind = dungeon_.bossSites[size_t(a.encounter)].boss;
+    const std::string glbName = "models/characters/raid_boss_" + std::to_string(int(bossKind)) + ".glb";
+    if (pbrBank_.find(glbName) != nullptr) {
+        const Mat4 root = Mat4::translate(a.anim.pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, a.anim.yaw));
+        pbrBank_.appendPropPbr(glbName, root, true, renderer_->pbrItems);
+        if (a.alive()) {
+            const InstanceRun& run = sim_->run();
+            RaidBossPose pose;
+            pose.boss = bossKind;
+            pose.pos = a.anim.pos;
+            pose.yaw = a.anim.yaw;
+            pose.time = a.anim.time;
+            pose.overload = run.encounter == a.encounter ? run.overload : -1.0f;
+            const RaidBossLight light = raidBossLight(pose);
+            renderer_->dynamicLights.push_back({light.pos, light.radius, light.colour, 0.14f});
+        }
+        return;
+    }
     const InstanceRun& run = sim_->run();
     RaidBossPose pose;
     pose.boss = bossKind;

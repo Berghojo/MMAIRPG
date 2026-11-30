@@ -106,6 +106,8 @@ ArtStyle stylizedAtmosphericStyle() {
     s.bloomStrength = 0.25f;
     s.bloomThreshold = 0.85f;
     s.bloomKnee = 0.45f;
+    s.fogDensityDay = 1.65f;
+    s.fogDensityNight = 1.15f;
     s.albedoDetail = materials.albedoDetail;
     s.simplifyBias = materials.simplifyBias;
     s.normalStrength = 0.6f;

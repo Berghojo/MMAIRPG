@@ -1,6 +1,7 @@
 #include "game/sim/character.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 #include "game/sim/skill_anim.hpp"
@@ -49,6 +50,70 @@ const HumanoidRig& humanoidRig() {
         return r;
     }();
     return rig;
+}
+
+const Skeleton& extendedHumanoidSkeleton() {
+    static const Skeleton skel = [] {
+        const HumanoidRig& r = humanoidRig();
+        Skeleton s = r.skel;
+        s.add("jaw", r.head, {0.0f, -0.04f, 0.04f});
+        s.add("eye_l", r.head, {0.032f, 0.08f, 0.07f});
+        s.add("eye_r", r.head, {-0.032f, 0.08f, 0.07f});
+        s.add("forearm_twist_l", r.foreArm[0], {0.0f, -0.13f, 0.0f});
+        s.add("forearm_twist_r", r.foreArm[1], {0.0f, -0.13f, 0.0f});
+        s.add("thumb_l", r.hand[0], {0.025f, -0.03f, 0.02f});
+        s.add("index_l", r.hand[0], {0.015f, -0.07f, 0.01f});
+        s.add("mid_l", r.hand[0], {0.0f, -0.075f, 0.0f});
+        s.add("thumb_r", r.hand[1], {-0.025f, -0.03f, 0.02f});
+        s.add("index_r", r.hand[1], {-0.015f, -0.07f, 0.01f});
+        s.add("mid_r", r.hand[1], {0.0f, -0.075f, 0.0f});
+        s.add("coat_front", r.pelvis, {0.0f, -0.06f, 0.12f});
+        s.add("coat_back", r.pelvis, {0.0f, -0.06f, -0.13f});
+        s.add("coat_l", r.pelvis, {0.14f, -0.06f, 0.0f});
+        s.add("coat_r", r.pelvis, {-0.14f, -0.06f, 0.0f});
+        s.add("hair_back", r.head, {0.0f, 0.04f, -0.11f});
+        return s;
+    }();
+    return skel;
+}
+
+int humanoidBoneIndexByName(const std::string& rawName) {
+    std::string n;
+    n.reserve(rawName.size());
+    for (char c : rawName) n.push_back(char(std::tolower(static_cast<unsigned char>(c))));
+    const size_t colon = n.find_last_of(':');
+    if (colon != std::string::npos) n = n.substr(colon + 1);
+    const Skeleton& s = extendedHumanoidSkeleton();
+    for (size_t i = 0; i < s.size(); ++i)
+        if (s.bones()[i].name == n) return int(i);
+    auto has = [&](const char* k) { return n.find(k) != std::string::npos; };
+    const bool left = has("_l") || has(".l") || has("left");
+    const bool right = has("_r") || has(".r") || has("right");
+    if (has("pelvis") || has("hips") || n == "root") return 0;
+    if (has("spine2") || has("chest") || has("upper_chest") || has("spine_02")) return 2;
+    if (has("spine")) return 1;
+    if (has("neck")) return 3;
+    if (has("jaw")) return s.find("jaw");
+    if (has("eye") && left) return s.find("eye_l");
+    if (has("eye") && right) return s.find("eye_r");
+    if (has("head")) return 4;
+    if (has("clavicle") || has("shoulder")) return right ? 12 : 5;
+    if (has("upperarm") || has("upper_arm") || (has("arm") && !has("fore"))) return right ? 13 : 6;
+    if (has("twist") && has("fore")) return right ? s.find("forearm_twist_r") : s.find("forearm_twist_l");
+    if (has("forearm") || has("lower_arm") || has("fore_arm")) return right ? 14 : 7;
+    if (has("thumb")) return right ? s.find("thumb_r") : s.find("thumb_l");
+    if (has("index")) return right ? s.find("index_r") : s.find("index_l");
+    if (has("mid") && (left || right)) return right ? s.find("mid_r") : s.find("mid_l");
+    if (has("hand") || has("wrist")) return right ? 15 : 8;
+    if (has("thigh") || has("upperleg") || has("upper_leg")) return right ? 16 : 9;
+    if (has("shin") || has("calf") || has("lowerleg") || has("lower_leg")) return right ? 17 : 10;
+    if (has("foot") || has("ankle") || has("toe")) return right ? 18 : 11;
+    if (has("coat") && has("front")) return s.find("coat_front");
+    if (has("coat") && has("back")) return s.find("coat_back");
+    if (has("coat") && left) return s.find("coat_l");
+    if (has("coat") && right) return s.find("coat_r");
+    if (has("hair")) return s.find("hair_back");
+    return 0;
 }
 
 float actionDuration(Action a) {

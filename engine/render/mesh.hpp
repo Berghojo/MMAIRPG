@@ -8,25 +8,45 @@
 
 namespace mm {
 
-/** 32-byte static mesh vertex. */
 struct MeshVertex {
     float px, py, pz;
-    uint32_t normal;    // INT_2_10_10_10_REV
+    uint32_t normal;
+    uint32_t tangent;
     float u, v;
-    uint8_t wind, ao, r, g;   // wind weight, baked occlusion, free (characters: r beard density, g piece tag)
+    uint8_t wind, ao, r, g;
     uint8_t layer, flags, b, a;
 };
-static_assert(sizeof(MeshVertex) == 32);
+static_assert(sizeof(MeshVertex) == 36);
 
 enum MeshFlags : uint8_t {
-    MF_CUTOUT = 1,       // alpha tested
-    MF_TRANSLUCENT = 2,  // thin foliage, lit from behind
-    MF_TRIPLANAR = 4,    // world-space triplanar rock material
+    MF_CUTOUT = 1,
+    MF_TRANSLUCENT = 2,
+    MF_TRIPLANAR = 4,
 };
 
 inline uint32_t packNormal(Vec3 n) {
     auto c = [](float v) { return uint32_t(int32_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 511.0f)) & 0x3ff); };
     return c(n.x) | (c(n.y) << 10) | (c(n.z) << 20);
+}
+
+inline uint32_t packTangent(Vec3 t, float sign = 1.0f) {
+    auto c = [](float v) { return uint32_t(int32_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 511.0f)) & 0x3ff); };
+    const uint32_t w = sign < 0.0f ? 3u : 1u;
+    return c(t.x) | (c(t.y) << 10) | (c(t.z) << 20) | (w << 30);
+}
+
+inline Vec3 unpackPackedVec3(uint32_t packed) {
+    auto u = [](uint32_t v, int s) {
+        int32_t c = int32_t((v >> s) & 0x3ff);
+        if (c & 0x200) c -= 0x400;
+        return float(c) / 511.0f;
+    };
+    return {u(packed, 0), u(packed, 10), u(packed, 20)};
+}
+
+inline float unpackTangentSign(uint32_t packed) {
+    const uint32_t w = (packed >> 30) & 3u;
+    return (w & 2u) ? -1.0f : 1.0f;
 }
 
 /** Up to four bone influences of a skinned vertex (weights in 1/255, summing to 255). */
@@ -61,9 +81,9 @@ struct MeshData {
     void tri(uint32_t a, uint32_t b, uint32_t c) { indices.insert(indices.end(), {a, b, c}); }
     void quad(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { indices.insert(indices.end(), {a, b, c, a, c, d}); }
     void append(const MeshData& o, const Mat4& xf);
-    /** Bounding sphere (centre, radius). */
     void bounds(Vec3& center, float& radius) const;
     void computeNormals();
+    void computeTangents();
 };
 
 /** Location of a mesh inside the shared pool. */
@@ -105,7 +125,7 @@ private:
     gl::GLuint vao_ = 0;
 };
 
-/** Configures attributes 0..4 of a VAO for MeshVertex on binding 0. */
 void setupMeshVertexFormat(gl::GLuint vao);
+void setupPbrVertexFormat(gl::GLuint vao);
 
 }  // namespace mm

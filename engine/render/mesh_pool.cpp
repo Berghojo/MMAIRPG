@@ -44,9 +44,23 @@ void setupMeshVertexFormat(gl::GLuint vao) {
     };
     attr(0, 3, gl::FLOAT, false, 0);
     attr(1, 4, gl::INT_2_10_10_10_REV, true, 12);
-    attr(2, 2, gl::FLOAT, false, 16);
-    attr(3, 4, gl::UNSIGNED_BYTE, true, 24);
-    attr(4, 4, gl::UNSIGNED_BYTE, false, 28);
+    attr(2, 2, gl::FLOAT, false, 20);
+    attr(3, 4, gl::UNSIGNED_BYTE, true, 28);
+    attr(4, 4, gl::UNSIGNED_BYTE, false, 32);
+}
+
+void setupPbrVertexFormat(gl::GLuint vao) {
+    auto attr = [&](gl::GLuint i, int n, gl::GLenum type, bool norm, gl::GLuint off) {
+        gl::EnableVertexArrayAttrib(vao, i);
+        gl::VertexArrayAttribFormat(vao, i, n, type, norm ? gl::TRUE_ : gl::FALSE_, off);
+        gl::VertexArrayAttribBinding(vao, i, 0);
+    };
+    attr(0, 3, gl::FLOAT, false, 0);
+    attr(1, 4, gl::INT_2_10_10_10_REV, true, 12);
+    attr(2, 4, gl::INT_2_10_10_10_REV, true, 16);
+    attr(3, 2, gl::FLOAT, false, 20);
+    attr(4, 4, gl::UNSIGNED_BYTE, true, 28);
+    attr(5, 4, gl::UNSIGNED_BYTE, false, 32);
 }
 
 void MeshPool::upload() {

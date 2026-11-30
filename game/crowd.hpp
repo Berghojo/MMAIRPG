@@ -14,6 +14,7 @@
 #include "engine/render/camera.hpp"
 #include "engine/render/renderer.hpp"
 #include "game/content/model_cache.hpp"
+#include "game/pbr_assets.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"
@@ -41,9 +42,10 @@ public:
         int64_t triangles = 0;
         double ms = 0;
     };
-    /** Appends the visible NPCs to `out` (skinning palettes into `bones`). `crate` = unit box mesh. */
     void draw(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float pixelScale, std::vector<mm::Mat4>& bones,
               std::vector<mm::DynamicInstance>& out, mm::MeshHandle crate);
+    void drawPbr(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float pixelScale, std::vector<mm::Mat4>& bones,
+                 std::vector<mm::PbrDrawItem>& out, const PbrAssetBank& bank);
     /** Speech lines over the speakers' heads (call inside the HUD's sprite batch). */
     void drawBarks(const NpcSim& sim, const mm::Camera& cam, const hud::Kit& K) const;  // speech bubbles over the speakers
     const Stats& stats() const { return stats_; }
@@ -73,17 +75,20 @@ private:
         float height = 1;
     };
     CharacterLodPolicy policy_;
-    struct View {  // per NPC (index into NpcSim::npcs())
+    struct View {
         int model = -1;
         Look look{};
+        Appearance appearance{};
+        ClassId cls = ClassId::Schuetze;
+        Sex sex = Sex::Male;
         float scale = 1;
-        uint8_t weapon = 0;                  // main-hand Weapon (guards: animation profile)
-        Species species = Species::Human;    // movement style
-        uint8_t offhand = 0;                 // off-hand item (guards: shield)
-        std::vector<mm::Mat4> local;  // model-space skinning palette (world without the root) of the last evaluation
-        std::vector<mm::Mat4> bonesLocal;  // model-space bone world matrices (rigid parts)
+        uint8_t weapon = 0;
+        Species species = Species::Human;
+        uint8_t offhand = 0;
+        std::vector<mm::Mat4> local;
+        std::vector<mm::Mat4> bonesLocal;
         int evaluatedFrame = -1000;
-        int lod = -1;  // LOD drawn last frame (characterLod hysteresis)
+        int lod = -1;
     };
     struct Draw {
         int npc;

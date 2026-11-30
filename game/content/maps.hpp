@@ -11,7 +11,7 @@
 
 namespace game {
 
-enum class MapId : uint8_t { Innenstadt, Industriebezirk, Hafenviertel, DieTiefe, Wissenschaftsbezirk, Aussenbezirk, Count };
+enum class MapId : uint8_t { Innenstadt, Industriebezirk, Hafenviertel, DieTiefe, Wissenschaftsbezirk, Aussenbezirk, Atoxic, Count };
 constexpr int MAP_COUNT = int(MapId::Count);
 
 enum class MapKind : uint8_t { District, Nature };

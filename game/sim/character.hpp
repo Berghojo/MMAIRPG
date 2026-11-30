@@ -10,14 +10,15 @@
 
 namespace game {
 
-/** Humanoid bone indices + segment lengths. */
 struct HumanoidRig {
     mm::Skeleton skel;
     int pelvis, spine, chest, neck, head;
-    std::array<int, 2> shoulder, upperArm, foreArm, hand, thigh, shin, foot;  // [0] = left (+X), [1] = right (-X)
+    std::array<int, 2> shoulder, upperArm, foreArm, hand, thigh, shin, foot;
     float thighLen = 0.44f, shinLen = 0.43f, hipHeight = 0.95f;
 };
 const HumanoidRig& humanoidRig();
+const mm::Skeleton& extendedHumanoidSkeleton();
+int humanoidBoneIndexByName(const std::string& name);
 
 enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast, Skill };
 

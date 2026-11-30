@@ -22,7 +22,8 @@ void computeWorld(const Skeleton& s, const Pose& p, const Mat4& root, std::vecto
     for (size_t i = 0; i < bones.size(); ++i) {
         const Bone& b = bones[i];
         const Vec3 t = b.parent < 0 ? b.offset + p.rootOffset : b.offset;
-        const Mat4 local = Mat4::translate(t) * Mat4::rotate(p.rotation[i]);
+        const Quat rot = i < p.rotation.size() ? p.rotation[i] : Quat{};
+        const Mat4 local = Mat4::translate(t) * Mat4::rotate(rot);
         out[i] = b.parent < 0 ? root * local : out[size_t(b.parent)] * local;
     }
 }

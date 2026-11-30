@@ -32,6 +32,12 @@ void Game::addWalker() {
     const StreetWalker* walker = sim_->walker();
     if (!walker || sim_->run().active || !renderer_->settings.city || walkerMeshes_.empty()) return;
     if (length(walker->pose().body - camera_.eye) > DRAW_DISTANCE) return;
+    if (pbrBank_.find("models/characters/street_walker.glb") != nullptr) {
+        const Mat4 root = Mat4::translate(walker->pose().body) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, walker->pose().yaw));
+        pbrBank_.appendPropPbr("models/characters/street_walker.glb", root, true, renderer_->pbrItems);
+        renderer_->dynamicLights.push_back({walker->lampPosition(), LAMP_RADIUS, Vec3{9.0f, 6.2f, 2.8f}, 0.08f});
+        return;
+    }
     walkerPlacements(walker->pose(), walkerDraws_);
     for (const WalkerPlacement& placement : walkerDraws_) {
         const WalkerSurface surface = walkerSurface(placement.part);

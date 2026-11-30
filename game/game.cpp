@@ -10,6 +10,7 @@
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
+#include "game/content/asset_paths.hpp"
 #include "game/content/buildings.hpp"
 #include "game/crowd.hpp"               // NPC
 #include "game/minimap.hpp"             // MINIMAP
@@ -95,19 +96,15 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
     startTime_ = t0;
-    map_ = planMap(opts_.startMap, opts_.seed);
+    if (!loadAuthoredMap(opts_.startMap, opts_.seed, map_, authoredMap_)) map_ = planMap(opts_.startMap, opts_.seed);
     city_ = map_.city;
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
     // ---- /CITY
 
-    // ---- NPC: the townsfolk's ~24 models take the longest: start them first, on their own threads
     if (opts_.npcs > 0) {
         crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
-        crowd_->startBuild();
     }
-    // ---- /NPC
-    // ---- content generation (parallel on the job system)
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
     LoadedTextures tex = loadTextures(preset);
     const auto vegMeshes = buildVegetationMeshes(opts_.seed);
@@ -122,7 +119,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         t.collisionRadius = v.collisionRadius;
         types.push_back(t);
     }
-    buildCharacterModels();
+    pbrBank_.preloadAllCharacterAssets(*meshes_);
+    pbrBank_.preloadAllEnvAssets(*meshes_);
+    useCustomPbrCharacters_ = pbrBank_.find("models/bodies/human_m.glb") != nullptr;
+    if (!useCustomPbrCharacters_) {
+        if (crowd_) crowd_->startBuild();
+        buildCharacterModels();
+    }
     // building kit into the shared mesh pool, textures, instances
     std::vector<StaticPropType> cityTypes;
     std::vector<StaticInstance> cityInst;
@@ -151,10 +154,10 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
-    if (crowd_) crowd_->upload(*meshes_);
+    if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
     buildRaidBossMeshes();
-    reserveHeroBanks();
+    if (!useCustomPbrCharacters_) reserveHeroBanks();
     {
         const MapPlan indPlan = map_.id == MapId::Industriebezirk ? map_ : planMap(MapId::Industriebezirk, opts_.seed);
         hf_ = indPlan.hf;
@@ -166,6 +169,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     meshes_->upload();
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
                                            mapPlacementRules(map_, hf_));
+    pbrBank_.registerMaterials(renderer_->pbrMaterials());
     renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));
     renderer_->setDistrictTheme(int(map_.id));
     {
@@ -184,21 +188,24 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
 
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [this](float x, float z, float r, std::vector<Collider>& out) {
-        renderer_->vegetation().colliders(x, z, r, out);
+        if (!authoredMap_.loaded) renderer_->vegetation().colliders(x, z, r, out);
     });
     sim_->setMap(&map_);
+    sim_->setAuthoredCollision(authoredMap_.loaded ? &authoredMap_.collision : nullptr);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
+    applyAuthoredMap();
     if (opts_.walkerStartSeconds >= 0) sim_->setWalkerTime(opts_.walkerStartSeconds);
     if (const StreetWalker* w = sim_->walker())
         std::printf("Laeufer: Runde %.0f m, bei %.1f, %.1f, Blick %.2f\n", double(w->routeLength()), double(w->pose().body.x), double(w->pose().body.z), double(w->pose().yaw));
     const Vec2 spawn = sim_->findSpawn(map_.spawn.x, map_.spawn.y);
-    renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
+    if (!authoredMap_.loaded) renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
     sim_->fillParty(opts_.partySize);
     camFocus_ = sim_->player().anim.pos;
     rebuildNpcsForMap();
     installMapLighting();
-    std::printf("Bezirk: %s (%zu Gebaeude, %zu Aufzuege)\n", map_.info().name, city_.buildings.size(), map_.elevators.size());
+    std::printf("Bezirk: %s (%zu Gebaeude, %zu Aufzuege)\n", map_.info().name,
+                authoredMap_.loaded ? authoredMap_.scene.props.size() : city_.buildings.size(), map_.elevators.size());
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     {  // HUD: fonts (distance-field atlas) and icons
@@ -213,7 +220,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::printf("HUD: Schriftatlas %dx%d, %d Symbole, %.0f ms\n", font_->atlas().width(), font_->atlas().height(), HUD_ICONS,
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - hudStart).count());
     }
-    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad());  // MINIMAP: bakes its layers once
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(),
+                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, map_.spawn);
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
     for (int i = 0; i < int(Archetype::Count); ++i) {
@@ -429,6 +437,30 @@ void Game::applyStudioEnvironment() {
     env_.fogTint = {1, 1, 1};
 }
 
+Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) const {
+    const Archetype arch = archetypeOf(a);
+    outCls = a.faction == Faction::Player ? (a.slot >= 0 ? a.cls : classOfLook(a.look)) : ClassId::Klinge;
+    outSex = Sex::Male;
+    switch (arch) {
+        case Archetype::Hero: outCls = ClassId::Schuetze; outSex = Sex::Male; break;
+        case Archetype::Gunslinger: outCls = ClassId::Schuetze; outSex = Sex::Female; break;
+        case Archetype::Vanguard: outCls = ClassId::Bollwerk; outSex = Sex::Male; break;
+        case Archetype::Shieldmaiden: outCls = ClassId::Bollwerk; outSex = Sex::Female; break;
+        case Archetype::Surgeon: outCls = ClassId::Feldscher; outSex = Sex::Male; break;
+        case Archetype::Mender: outCls = ClassId::Feldscher; outSex = Sex::Female; break;
+        case Archetype::Reaver: outCls = ClassId::Klinge; outSex = Sex::Male; break;
+        case Archetype::Striker: outCls = ClassId::Klinge; outSex = Sex::Female; break;
+        case Archetype::Boss: outCls = ClassId::Klinge; outSex = Sex::Female; break;
+        default: outSex = lookSex(a.look); break;
+    }
+    if (a.id == sim_->player().id) {
+        outCls = opts_.playerClass;
+        outSex = opts_.playerSex;
+        return heroLoadouts_.appearance(playerLook());
+    }
+    return appearanceOf(arch);
+}
+
 void Game::addShowcase() {
     if (showcase_ < 0 || opts_.showcaseHidden) return;
     const bool classes = showcase_ == SHOWCASE_CLASSES;
@@ -498,7 +530,22 @@ void Game::startDungeon(bool atBoss, int raidBoss) {
 
 void Game::rebuildNpcsForMap() {
     npcsPopulated_ = false;
-    if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && !city_.buildings.empty()) {
+    if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && authoredMap_.loaded && !authoredMap_.cityNav.nodes.empty()) {
+        NpcWorld nw;
+        nw.colliders = [this](float, float, float, std::vector<Collider>&) {};
+        nw.blocked = [this](float x, float z) {
+            float hy = 0.0f;
+            return !authoredMap_.collision.groundHeight(x, z, 20.0f, 25.0f, hy);
+        };
+        nw.reachable = [](float, float) { return true; };
+        nw.height = [this](float x, float z) {
+            float hy = authoredMap_.scene.groundY;
+            authoredMap_.collision.groundHeight(x, z, hy + 2.0f, 2.5f, hy);
+            return hy;
+        };
+        nw.city = nullptr;
+        npcs_ = std::make_unique<NpcSim>(authoredMap_.cityNav, opts_.seed ^ 0x6e7063u ^ map_.info().salt, std::move(nw));
+    } else if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && !city_.buildings.empty()) {
         NpcWorld nw;
         nw.colliders = [this](float x, float z, float r, std::vector<Collider>& out) { city_.colliders(x, z, r, out); };
         nw.blocked = [this](float x, float z) { return city_.blocked(x, z, 0.3f); };
@@ -509,6 +556,47 @@ void Game::rebuildNpcsForMap() {
     } else {
         npcs_.reset();
     }
+}
+
+void Game::applyAuthoredMap() {
+    if (!renderer_) return;
+    renderer_->staticPbrScene.clear();
+    renderer_->settings.authoredScene = authoredMap_.loaded;
+    if (!authoredMap_.loaded) {
+        renderer_->clearCustomSkyTexture();
+        renderer_->setReflectionProbes({});
+        renderer_->groundHeightFn = nullptr;
+        return;
+    }
+    const AuthoredScene& sc = authoredMap_.scene;
+    for (const AuthoredProp& prop : sc.props) {
+        const Mat4 xf = Mat4::translate(prop.pos) * Mat4::rotate(Quat::euler(prop.rotEuler.x, prop.rotEuler.y, prop.rotEuler.z)) *
+                        Mat4::scale(prop.scale);
+        pbrBank_.appendPropPbr(prop.glb, xf, prop.castsShadow, renderer_->staticPbrScene);
+    }
+    std::vector<ReflectionProbe> probes;
+    probes.reserve(sc.probes.size());
+    for (const AuthoredProbe& ap : sc.probes) {
+        ReflectionProbe rp;
+        rp.center = ap.pos;
+        rp.fadeRadius = ap.radius;
+        rp.boxMin = ap.pos - Vec3{ap.radius, ap.radius, ap.radius};
+        rp.boxMax = ap.pos + Vec3{ap.radius, ap.radius, ap.radius};
+        rp.tint = ap.tint;
+        rp.intensity = sc.iblIntensity;
+        probes.push_back(rp);
+    }
+    renderer_->setReflectionProbes(probes);
+    renderer_->setIblConfig(sc.ambientBounce, sc.iblIntensity);
+    renderer_->setCustomSkyGain(map_.id == MapId::Atoxic ? 1.8f : 2.6f);
+    const std::string skyFull = sc.skybox.empty() ? std::string{} : resolveAssetPath(sc.skybox);
+    if (!skyFull.empty()) renderer_->setCustomSkyTexture(skyFull);
+    else renderer_->clearCustomSkyTexture();
+    renderer_->groundHeightFn = [this](float x, float z, float refY) {
+        float h = authoredMap_.scene.groundY;
+        authoredMap_.collision.groundHeight(x, z, refY, 2.0f, h);
+        return h;
+    };
 }
 
 void Game::installMapLighting() {
@@ -547,31 +635,37 @@ void Game::installMapLighting() {
 }
 
 void Game::switchMap(MapId target, int arrivalElevator) {
-    map_ = planMap(target, opts_.seed);
+    if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_)) map_ = planMap(target, opts_.seed);
     city_ = map_.city;
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
-    const std::vector<StaticInstance> cityInst = cityInstances(city_);
-    renderer_->updateCityInstances(cityInst);
     renderer_->setDistrictTheme(int(map_.id));
-    renderer_->reloadWorld(jobs_, hf_, vegTypes_, mapPlacementRules(map_, hf_));
+    if (!authoredMap_.loaded) {
+        const std::vector<StaticInstance> cityInst = cityInstances(city_);
+        renderer_->updateCityInstances(cityInst);
+        renderer_->reloadWorld(jobs_, hf_, vegTypes_, mapPlacementRules(map_, hf_));
+    }
+    sim_->setAuthoredCollision(authoredMap_.loaded ? &authoredMap_.collision : nullptr);
+    applyAuthoredMap();
     Vec2 arrival = map_.spawn;
     float yaw = map_.spawnYaw;
     if (arrivalElevator >= 0 && arrivalElevator < int(map_.elevators.size())) {
         arrival = map_.elevators[size_t(arrivalElevator)].arrival;
         yaw = map_.elevators[size_t(arrivalElevator)].yaw;
     }
-    renderer_->vegetation().update({arrival.x, 0, arrival.y}, 0);
+    if (!authoredMap_.loaded) renderer_->vegetation().update({arrival.x, 0, arrival.y}, 0);
     sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw);
     rebuildNpcsForMap();
     installMapLighting();
-    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad());
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(),
+                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, arrival);
     camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
     camYaw_ = yaw + PI;
     sparks_.clear();
     texts_.clear();
     renderer_->invalidateShadows();
-    std::printf("Bezirk gewechselt: %s (%zu Gebaeude, %zu Module)\n", map_.info().name, city_.buildings.size(), cityInst.size());
+    std::printf("Bezirk gewechselt: %s (%zu Objekte)\n", map_.info().name,
+                authoredMap_.loaded ? authoredMap_.scene.props.size() : city_.buildings.size());
 }
 
 bool Game::triggerElevator(int index) {
@@ -1076,12 +1170,12 @@ void Game::update(float dt) {
     }
     // animation looks (visual only): weapon profile, species style and holster of every actor the client draws
     for (Actor& a : sim_->actors()) {
-        if (a.external) continue;  // townsfolk guards: Crowd sets theirs
+        if (a.external) continue;
         const size_t arch = size_t(archetypeOf(a));
         a.anim.weapon = weapons_[arch];
         a.anim.species = species_[arch];
         a.anim.offhand = offhands_[arch];
-        a.anim.stowReach = int(modelOf(a).reach);
+        a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
         const Actor& p = sim_->player();
@@ -1425,6 +1519,26 @@ void Game::addCharacter(const Actor& a, const Look& look) {
                                                                opts_.turnaroundLeanDegrees * PI / 180.0f, opts_.turnaroundShrugDegrees * PI / 180.0f});
         pose = turnaround;
     }
+    if (useCustomPbrCharacters_) {
+        ClassId cls = ClassId::Schuetze;
+        Sex sex = Sex::Male;
+        const Appearance ap = actorAppearance(a, cls, sex);
+        const Skeleton& skel = pbrBank_.skeleton();
+        pose.rotation.resize(skel.size());
+        std::vector<Mat4>& world = boneScratch_;
+        computeWorld(skel, pose, root, world);
+        const auto& inv = pbrBank_.inverseBind();
+        const int boneBase = int(renderer_->bones.size());
+        for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
+        const float camDist = length(a.anim.pos - camera_.eye);
+        const float pixels = characterPixels(anim.scale, camDist);
+        fx.lod = 0;
+        ++charStats_.perLod[0];
+        charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
+        pbrBank_.appendCharacterPbr(ap, cls, sex, boneBase, world, a.anim.weaponDrawn, inTurnaroundPose(a), renderer_->pbrItems,
+                                    &charStats_.triangles);
+        return;
+    }
     std::vector<Mat4>& world = boneScratch_;
     const Model& model = modelOf(a);
     computeWorld(model.skel, pose, root, world);
@@ -1649,10 +1763,11 @@ bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec
 
 void Game::updateCamera(float dt) {
     if (flyCam_) {
-        const Vec2 c = city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center();
+        const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
+                                           : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
         const float ex = c.x + flyDx_, ez = c.y + flyDz_;
         const float groundY = sim_->ground().height(ex, ez);
-        const float baseY = city_.buildings.empty() ? groundY : std::max(groundY, city_.groundY);
+        const float baseY = authoredMap_.loaded ? authoredMap_.scene.groundY : (city_.buildings.empty() ? groundY : std::max(groundY, city_.groundY));
         const Vec3 eye{ex, baseY + flyAlt_, ez};
         const Vec3 fwd{std::sin(flyYaw_) * std::cos(flyPitch_), std::sin(flyPitch_), std::cos(flyYaw_) * std::cos(flyPitch_)};
         camera_.eye = eye;
@@ -1747,6 +1862,17 @@ void Game::render(float dt) {
         env_.fogTint = env_.fogTint * mood.fogTint;
         env_.fogDensity *= mood.fogDensity;
         env_.lampLevel *= mood.lampLevel;
+        if (authoredMap_.loaded) {
+            if (map_.id == MapId::Atoxic) {
+                env_.sunDir = authoredMap_.scene.sunDir;
+                env_.lampLevel = 1.65f;
+                env_.haze = 0.045f;
+            } else {
+                env_.sunDir = authoredMap_.scene.sunDir;
+            }
+            env_.fogTint = authoredMap_.scene.fogColor;
+            env_.fogDensity = authoredMap_.scene.fogDensity * 220.0f;
+        }
     }
     renderer_->dynamicLights.clear();
 
@@ -1758,6 +1884,7 @@ void Game::render(float dt) {
     if (actorFx_.size() > sim_->actors().size() + 64)  // forget actors the sim removed
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
+    renderer_->pbrItems.clear();
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;
@@ -1770,8 +1897,15 @@ void Game::render(float dt) {
         }
     }
     addShowcase();
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && crowd_->ready() && !sim_->run().active && renderer_->settings.city)  // NPC: open world only
-        crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_, boxMesh_);
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !sim_->run().active &&
+        (renderer_->settings.city || renderer_->settings.authoredScene)) {
+        if (useCustomPbrCharacters_)
+            crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,
+                            renderer_->pbrItems, pbrBank_);
+        else if (crowd_->ready())
+            crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_,
+                         boxMesh_);
+    }
     if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);

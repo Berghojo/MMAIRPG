@@ -6,6 +6,7 @@
 #include "engine/core/vecmath.hpp"
 #include "engine/render/vegetation.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "engine/world/mesh_collision.hpp"
 
 namespace game {
 
@@ -197,13 +198,15 @@ DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t
 struct Ground {
     const mm::Heightfield* hf = nullptr;
     const DungeonLayout* dungeon = nullptr;
+    const mm::MeshCollisionBvh* collision = nullptr;
     const void* cityCtx = nullptr;
     bool (*cityFloor)(const void*, float, float, float, float&) = nullptr;
     float height(float x, float z, float refY = -1e9f) const {
         if (dungeon && dungeon->onPlatform(x, z)) return dungeon->floorY;
         float fh = 0.0f;
+        if (collision && !collision->empty() && collision->groundHeight(x, z, refY, 1.35f, fh)) return fh;
         if (cityFloor && cityCtx && cityFloor(cityCtx, x, z, refY, fh)) return fh;
-        return hf->height(x, z);
+        return hf ? hf->height(x, z) : 0.0f;
     }
 };
 

@@ -6,8 +6,13 @@
 namespace game {
 
 namespace {
+constexpr uint8_t u8(int x) { return uint8_t(x); }
 constexpr uint8_t H = 1 << int(Species::Human), A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
 constexpr uint8_t ALL = H | A | R, ANY_CLASS = 0xff;
+constexpr uint8_t CB = 1 << int(ClassId::Bollwerk);
+constexpr uint8_t CF = 1 << int(ClassId::Feldscher);
+constexpr uint8_t CK = 1 << int(ClassId::Klinge);
+constexpr uint8_t CS = 1 << int(ClassId::Schuetze);
 
 constexpr uint8_t P(Headwear p) { return uint8_t(p); }
 constexpr uint8_t P(Shoulders p) { return uint8_t(p); }
@@ -71,53 +76,53 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_OFF_CLEAVER,   EQ_OFFHAND, "HACKMESSER",   P(Offhand::Cleaver),     0, METAL,   -1, {.damage = 1.03f}, ALL, ANY_CLASS},
     {IT_RIFLE,         EQ_WEAPON,  "DAMPFGEWEHR",  P(Weapon::Rifle),        0, METAL,   -1, {.damage = 1.06f, .attackSpeed = 0.95f}, ALL, ANY_CLASS},
     // ---- class looks (appended)
-    {IT_DOME_HELM, EQ_HEAD, "KESSELHELM", P(Headwear::DomeHelm), 0, METAL,   -1, {.armor = 10, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
-    {IT_WIDE_HAT,  EQ_HEAD, "SCHLAPPHUT", P(Headwear::WideHat),  0, LEATHER, -1, {.armor = 1, .crit = 0.03f}, H | R, ANY_CLASS},
-    {IT_PLATED_HORN,    EQ_TOP, "PANZERROCK MIT SIGNALHORN", P(Torso::Plated), TV_GAUNTLETS | TV_HORN | TV_CAPE | TV_TASSETS, METAL, -1, {.armor = 16, .maxHp = 10, .moveSpeed = 0.95f}, ALL, ANY_CLASS},
-    {IT_FIELD_COAT,     EQ_TOP, "FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_SASH | TV_MEDKIT | TV_STRAPS | TV_SHOULDER | TV_CUFFS, CLOTH, -1, {.armor = 5, .staminaRegen = 1.05f}, H | R, ANY_CLASS},
-    {IT_LEATHER_ARMOUR, EQ_TOP, "LEDERHARNISCH",   P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_SASH | TV_STRAPS | TV_TASSETS | TV_CUIRASS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, H | R, ANY_CLASS},
-    {IT_DUSTER,         EQ_TOP, "STAUBMANTEL",     P(Torso::Duster), TV_GLOVES | TV_HARNESS | TV_SHOULDER | TV_POCKETS | TV_CAPE, CLOTH, -1, {.armor = 5, .crit = 0.02f}, ALL, ANY_CLASS},
-    {IT_LEATHER_TROUSERS, EQ_TROUSERS, "LEDERHOSE",      P(Legwear::Trousers), LV_LEATHER | LV_KNEES, LEATHER, -1, {.armor = 2}, ALL, ANY_CLASS},
-    {IT_LEATHER_LEGGINGS, EQ_TROUSERS, "LEDERLEGGINGS",  P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_THIGHS, LEATHER, -1, {.armor = 1, .moveSpeed = 1.02f}, H | R, ANY_CLASS},
-    {IT_TOWER_SHIELD, EQ_OFFHAND, "TURMSCHILD", P(Offhand::TowerShield), 0, METAL, -1, {.armor = 10, .moveSpeed = 0.96f}, ALL, ANY_CLASS},
-    {IT_BUCKLE_BOOTS, EQ_SHOES, "SCHNALLENSTIEFEL", P(Footwear::Boots),     FV_BUCKLES | FV_TOECAP, LEATHER, -1, {.armor = 3}, ALL, ANY_CLASS},
-    {IT_SPLINT_BOOTS, EQ_SHOES, "SCHIENENSTIEFEL",  P(Footwear::Boots),     FV_BUCKLES | FV_SHIN | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, H | R, ANY_CLASS},
-    {IT_PLATE_BOOTS,  EQ_SHOES, "PANZERSCHUHE",     P(Footwear::WorkBoots), FV_SABATON | FV_TOECAP, METAL, -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
-    {IT_SHORT_DUSTER,     EQ_TOP, "KURZER STAUBMANTEL", P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_STUDS | TV_SHORT | TV_REVEALING, CLOTH, -1, {.armor = 5, .crit = 0.03f}, H | R, ANY_CLASS},
-    {IT_PLATE_BUSTIER,    EQ_TOP, "PANZERMIEDER",       P(Torso::Plated), TV_GAUNTLETS | TV_HORN | TV_REVEALING | TV_TASSETS | TV_SHORT | TV_BACK_VENT, METAL, -1, {.armor = 13, .maxHp = 10, .moveSpeed = 0.97f}, H | R, ANY_CLASS},
-    {IT_SHORT_FIELD_COAT, EQ_TOP, "KURZER FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_MEDKIT | TV_SHOULDER | TV_CUFFS | TV_SHORT | TV_BARE_MIDRIFF | TV_SLEEVELESS | TV_SASH, CLOTH, -1, {.armor = 4, .staminaRegen = 1.06f}, H | R, ANY_CLASS},
-    {IT_LEATHER_BUSTIER,  EQ_TOP, "LEDERMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_SASH | TV_TASSETS | TV_REVEALING | TV_PLUNGE, LEATHER, -1, {.armor = 6, .crit = 0.03f, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
-    {IT_ASYM_PAULDRONS,   EQ_SHOULDERS, "EINSEITIGE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ASYMMETRIC, METAL, -1, {.armor = 6}, ALL, ANY_CLASS},
-    {IT_PLATED_THIGH_BOOTS, EQ_SHOES, "PANZER-OVERKNEES", P(Footwear::HighBoots), FV_BUCKLES | FV_SHIN | FV_TOECAP | FV_KNEE, LEATHER, -1, {.armor = 5, .moveSpeed = 1.0f}, H | R, ANY_CLASS},
-    {IT_ARMOURED_DUSTER,  EQ_TOP, "BESCHLAGENER STAUBMANTEL", P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_CROSS_HARNESS | TV_POCKETS | TV_STUDS | TV_BACK_VENT | TV_TABARD, CLOTH, -1, {.armor = 8, .crit = 0.02f}, ALL, ANY_CLASS},
-    {IT_ROUNDED_PAULDRONS, EQ_SHOULDERS, "GERUNDETE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ROUNDED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
-    {IT_GUNNER_HAT,        EQ_HEAD,      "SCHUETZENHUT",           P(Headwear::GunnerHat), 0, LEATHER, -1, {.armor = 2, .crit = 0.03f}, H | R, ANY_CLASS},
-    {IT_MASKED_GUNNER_HAT, EQ_HEAD,      "SCHUETZENHUT MIT MASKE", P(Headwear::GunnerHat), HV_FACE_MASK, LEATHER, -1, {.armor = 2, .crit = 0.04f}, H | R, ANY_CLASS},
-    {IT_CRESTED_PAULDRONS, EQ_SHOULDERS, "KAMMSCHULTERPLATTEN",    P(Shoulders::Pauldrons), SV_CRESTED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
-    {IT_GUNNER_JACKET,     EQ_TOP,       "SCHUETZENWAMS",          P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, ALL, ANY_CLASS},
-    {IT_GUNNER_BODICE,     EQ_TOP,       "SCHUETZENMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS | TV_PLUNGE | TV_REVEALING | TV_SHORT, LEATHER, -1, {.armor = 7, .crit = 0.03f}, H | R, ANY_CLASS},
-    {IT_PLATED_TROUSERS,   EQ_TROUSERS,  "BESCHLAGENE LEDERHOSE",  P(Legwear::Trousers), LV_LEATHER | LV_KNEES | LV_SHINS | LV_THIGHS, LEATHER, -1, {.armor = 4, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
-    {IT_GARTER_GREAVES,    EQ_TROUSERS,  "STRUMPFBANDPANZER",      P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_SHINS | LV_GARTERS, LEATHER, -1, {.armor = 3, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
-    {IT_GUNNER_BOOTS,      EQ_SHOES,     "SCHUETZENSTIEFEL",       P(Footwear::Boots), FV_BUCKLES | FV_SHIN | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, ALL, ANY_CLASS},
-    {IT_QUIVER,            EQ_BACKPACK,  "KOECHER",                P(Back::Quiver), 0, LEATHER, -1, {.maxStamina = 5, .crit = 0.02f}, ALL, ANY_CLASS},
-    {IT_ASSASSIN_HOOD,     EQ_HEAD,      "KLINGENKAPUZE",          P(Headwear::Hood), HV_FACE_MASK, CLOTH, -1, {.armor = 2, .crit = 0.04f, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
-    {IT_VALKYRIE_CIRCLET,  EQ_HEAD,      "SCHILDMAID-DIADEM",      P(Headwear::Circlet), 0, METAL, -1, {.armor = 5, .maxHp = 8, .crit = 0.02f}, H | R, ANY_CLASS},
-    {IT_PLAGUE_MASK,       EQ_HEAD,      "FELDSCHER-SCHNABELMASKE", P(Headwear::PlagueMask), 0, LEATHER, -1, {.armor = 4, .staminaRegen = 1.08f}, H | R, ANY_CLASS},
-    {IT_JUGGERNAUT_HELM,   EQ_HEAD,      "MOLOCH-HELM",            P(Headwear::DomeHelm), HV_CRESTED, METAL, -1, {.armor = 12, .maxHp = 10, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
-    {IT_BLADE_PAULDRONS,   EQ_SHOULDERS, "KLINGENSCHULTERN",       P(Shoulders::Pauldrons), SV_ASYMMETRIC | SV_CRESTED, METAL, -1, {.armor = 6, .crit = 0.03f, .attackSpeed = 1.03f}, ALL, ANY_CLASS},
-    {IT_WINGED_PAULDRONS,  EQ_SHOULDERS, "FLUEGELSCHULTERN",       P(Shoulders::Pauldrons), SV_WINGED, METAL, -1, {.armor = 9, .maxHp = 10, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
-    {IT_VALKYRIE_PAULDRONS, EQ_SHOULDERS, "SCHILDMAID-SCHULTERN",  P(Shoulders::Pauldrons), SV_ASYMMETRIC | SV_WINGED, METAL, -1, {.armor = 8, .maxHp = 8}, ALL, ANY_CLASS},
-    {IT_AETHER_COILS,      EQ_SHOULDERS, "AETHER-SCHULTERSPULEN",  P(Shoulders::Coils), 0, METAL, -1, {.armor = 4, .maxStamina = 10, .staminaRegen = 1.08f}, ALL, ANY_CLASS},
-    {IT_OUTLAW_TRENCH,     EQ_TOP,       "BANDITENMANTEL",         P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_HARNESS | TV_CAPE | TV_STUDS | TV_BACK_VENT | TV_POCKETS, CLOTH, -1, {.armor = 7, .crit = 0.03f}, ALL, ANY_CLASS},
-    {IT_DREADNOUGHT_PLATE, EQ_TOP,       "DAMPFBRUSTPANZER",       P(Torso::Plated), TV_GAUNTLETS | TV_TASSETS | TV_CUIRASS | TV_HORN | TV_TABARD, METAL, -1, {.armor = 18, .maxHp = 15, .moveSpeed = 0.95f}, ALL, ANY_CLASS},
-    {IT_APOTHECARY_CORSET, EQ_TOP,       "APOTHEKER-MIEDER",       P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_MEDKIT | TV_CUFFS | TV_SASH | TV_SHORT | TV_BARE_MIDRIFF | TV_PLUNGE, CLOTH, -1, {.armor = 5, .staminaRegen = 1.08f}, H | R, ANY_CLASS},
-    {IT_SHADOW_HARNESS,    EQ_TOP,       "SCHATTENHARNISCH",       P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_CROSS_HARNESS | TV_TASSETS | TV_REVEALING | TV_PLUNGE | TV_SHORT, LEATHER, -1, {.armor = 7, .crit = 0.04f, .moveSpeed = 1.02f}, H | R, ANY_CLASS},
-    {IT_VALKYRIE_CUISSES,  EQ_TROUSERS,  "SCHILDMAID-BEINSCHIENEN", P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_SHINS | LV_GARTERS | LV_THIGHS, LEATHER, -1, {.armor = 5, .moveSpeed = 1.01f}, H | R, ANY_CLASS},
-    {IT_DREADNOUGHT_GREAVES, EQ_TROUSERS, "KAMPFBEINSCHIENEN",     P(Legwear::Greaves), LV_KNEES | LV_SHINS | LV_THIGHS, METAL, -1, {.armor = 11, .maxHp = 8, .moveSpeed = 0.96f}, ALL, ANY_CLASS},
-    {IT_PISTON_SABATONS,   EQ_SHOES,     "KOLBENSTIEFEL",          P(Footwear::WorkBoots), FV_BUCKLES | FV_SHIN | FV_SABATON | FV_TOECAP | FV_KNEE, METAL, -1, {.armor = 7, .moveSpeed = 0.98f}, ALL, ANY_CLASS},
-    {IT_CORSAIR_BOOTS,     EQ_SHOES,     "KORSAREN-OVERKNEES",     P(Footwear::HighBoots), FV_BUCKLES | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, H | R, ANY_CLASS},
-    {IT_AETHER_PACK,       EQ_BACKPACK,  "AETHER-TANK",            P(Back::AetherPack), 0, METAL, -1, {.armor = 2, .maxStamina = 12, .staminaRegen = 1.08f, .capacity = 4}, ALL, ANY_CLASS},
-    {IT_STEAM_THRUSTER,    EQ_BACKPACK,  "DAMPFDUESENPACK",        P(Back::Thruster), 0, METAL, -1, {.armor = 3, .moveSpeed = 1.04f, .capacity = 5}, ALL, ANY_CLASS},
+    {IT_DOME_HELM, EQ_HEAD, "KESSELHELM", P(Headwear::DomeHelm), 0, METAL,   -1, {.armor = 10, .moveSpeed = 0.99f}, ALL, CB},
+    {IT_WIDE_HAT,  EQ_HEAD, "SCHLAPPHUT", P(Headwear::WideHat),  0, LEATHER, -1, {.armor = 1, .crit = 0.03f}, H | R, CS},
+    {IT_PLATED_HORN,    EQ_TOP, "PANZERROCK MIT SIGNALHORN", P(Torso::Plated), TV_GAUNTLETS | TV_HORN | TV_CAPE | TV_TASSETS, METAL, -1, {.armor = 16, .maxHp = 10, .moveSpeed = 0.95f}, ALL, CB},
+    {IT_FIELD_COAT,     EQ_TOP, "FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_SASH | TV_MEDKIT | TV_STRAPS | TV_SHOULDER | TV_CUFFS, CLOTH, -1, {.armor = 5, .staminaRegen = 1.05f}, H | R, CF},
+    {IT_LEATHER_ARMOUR, EQ_TOP, "LEDERHARNISCH",   P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_SASH | TV_STRAPS | TV_TASSETS | TV_CUIRASS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, H | R, CK},
+    {IT_DUSTER,         EQ_TOP, "STAUBMANTEL",     P(Torso::Duster), TV_GLOVES | TV_HARNESS | TV_SHOULDER | TV_POCKETS | TV_CAPE, CLOTH, -1, {.armor = 5, .crit = 0.02f}, ALL, CS},
+    {IT_LEATHER_TROUSERS, EQ_TROUSERS, "LEDERHOSE",      P(Legwear::Trousers), LV_LEATHER | LV_KNEES, LEATHER, -1, {.armor = 2}, ALL, u8(CS | CK)},
+    {IT_LEATHER_LEGGINGS, EQ_TROUSERS, "LEDERLEGGINGS",  P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_THIGHS, LEATHER, -1, {.armor = 1, .moveSpeed = 1.02f}, H | R, CK},
+    {IT_TOWER_SHIELD, EQ_OFFHAND, "TURMSCHILD", P(Offhand::TowerShield), 0, METAL, -1, {.armor = 10, .moveSpeed = 0.96f}, ALL, CB},
+    {IT_BUCKLE_BOOTS, EQ_SHOES, "SCHNALLENSTIEFEL", P(Footwear::Boots),     FV_BUCKLES | FV_TOECAP, LEATHER, -1, {.armor = 3}, ALL, u8(CS | CF)},
+    {IT_SPLINT_BOOTS, EQ_SHOES, "SCHIENENSTIEFEL",  P(Footwear::Boots),     FV_BUCKLES | FV_SHIN | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, H | R, u8(CF | CK)},
+    {IT_PLATE_BOOTS,  EQ_SHOES, "PANZERSCHUHE",     P(Footwear::WorkBoots), FV_SABATON | FV_TOECAP, METAL, -1, {.armor = 6, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_SHORT_DUSTER,     EQ_TOP, "KURZER STAUBMANTEL", P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_STUDS | TV_SHORT | TV_REVEALING, CLOTH, -1, {.armor = 5, .crit = 0.03f}, H | R, CS},
+    {IT_PLATE_BUSTIER,    EQ_TOP, "PANZERMIEDER",       P(Torso::Plated), TV_GAUNTLETS | TV_HORN | TV_REVEALING | TV_TASSETS | TV_SHORT | TV_BACK_VENT, METAL, -1, {.armor = 13, .maxHp = 10, .moveSpeed = 0.97f}, H | R, CB},
+    {IT_SHORT_FIELD_COAT, EQ_TOP, "KURZER FELDSCHERMANTEL", P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_MEDKIT | TV_SHOULDER | TV_CUFFS | TV_SHORT | TV_BARE_MIDRIFF | TV_SLEEVELESS | TV_SASH, CLOTH, -1, {.armor = 4, .staminaRegen = 1.06f}, H | R, CF},
+    {IT_LEATHER_BUSTIER,  EQ_TOP, "LEDERMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_SASH | TV_TASSETS | TV_REVEALING | TV_PLUNGE, LEATHER, -1, {.armor = 6, .crit = 0.03f, .moveSpeed = 1.01f}, H | R, CK},
+    {IT_ASYM_PAULDRONS,   EQ_SHOULDERS, "EINSEITIGE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ASYMMETRIC, METAL, -1, {.armor = 6}, ALL, u8(CK | CB)},
+    {IT_PLATED_THIGH_BOOTS, EQ_SHOES, "PANZER-OVERKNEES", P(Footwear::HighBoots), FV_BUCKLES | FV_SHIN | FV_TOECAP | FV_KNEE, LEATHER, -1, {.armor = 5, .moveSpeed = 1.0f}, H | R, u8(CB | CF | CK | CS)},
+    {IT_ARMOURED_DUSTER,  EQ_TOP, "BESCHLAGENER STAUBMANTEL", P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_CROSS_HARNESS | TV_POCKETS | TV_STUDS | TV_BACK_VENT | TV_TABARD, CLOTH, -1, {.armor = 8, .crit = 0.02f}, ALL, CS},
+    {IT_ROUNDED_PAULDRONS, EQ_SHOULDERS, "GERUNDETE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ROUNDED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, CF},
+    {IT_GUNNER_HAT,        EQ_HEAD,      "SCHUETZENHUT",           P(Headwear::GunnerHat), 0, LEATHER, -1, {.armor = 2, .crit = 0.03f}, H | R, CS},
+    {IT_MASKED_GUNNER_HAT, EQ_HEAD,      "SCHUETZENHUT MIT MASKE", P(Headwear::GunnerHat), HV_FACE_MASK, LEATHER, -1, {.armor = 2, .crit = 0.04f}, H | R, CS},
+    {IT_CRESTED_PAULDRONS, EQ_SHOULDERS, "KAMMSCHULTERPLATTEN",    P(Shoulders::Pauldrons), SV_CRESTED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, u8(CS | CK)},
+    {IT_GUNNER_JACKET,     EQ_TOP,       "SCHUETZENWAMS",          P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, ALL, CS},
+    {IT_GUNNER_BODICE,     EQ_TOP,       "SCHUETZENMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS | TV_PLUNGE | TV_REVEALING | TV_SHORT, LEATHER, -1, {.armor = 7, .crit = 0.03f}, H | R, CS},
+    {IT_PLATED_TROUSERS,   EQ_TROUSERS,  "BESCHLAGENE LEDERHOSE",  P(Legwear::Trousers), LV_LEATHER | LV_KNEES | LV_SHINS | LV_THIGHS, LEATHER, -1, {.armor = 4, .moveSpeed = 0.99f}, ALL, u8(CS | CF | CK)},
+    {IT_GARTER_GREAVES,    EQ_TROUSERS,  "STRUMPFBANDPANZER",      P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_SHINS | LV_GARTERS, LEATHER, -1, {.armor = 3, .moveSpeed = 1.01f}, H | R, u8(CS | CF | CK)},
+    {IT_GUNNER_BOOTS,      EQ_SHOES,     "SCHUETZENSTIEFEL",       P(Footwear::Boots), FV_BUCKLES | FV_SHIN | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, ALL, CS},
+    {IT_QUIVER,            EQ_BACKPACK,  "KOECHER",                P(Back::Quiver), 0, LEATHER, -1, {.maxStamina = 5, .crit = 0.02f}, ALL, CS},
+    {IT_ASSASSIN_HOOD,     EQ_HEAD,      "KLINGENKAPUZE",          P(Headwear::Hood), HV_FACE_MASK, CLOTH, -1, {.armor = 2, .crit = 0.04f, .moveSpeed = 1.01f}, H | R, CK},
+    {IT_VALKYRIE_CIRCLET,  EQ_HEAD,      "SCHILDMAID-DIADEM",      P(Headwear::Circlet), 0, METAL, -1, {.armor = 5, .maxHp = 8, .crit = 0.02f}, H | R, CB},
+    {IT_PLAGUE_MASK,       EQ_HEAD,      "FELDSCHER-SCHNABELMASKE", P(Headwear::PlagueMask), 0, LEATHER, -1, {.armor = 4, .staminaRegen = 1.08f}, H | R, CF},
+    {IT_JUGGERNAUT_HELM,   EQ_HEAD,      "MOLOCH-HELM",            P(Headwear::DomeHelm), HV_CRESTED, METAL, -1, {.armor = 12, .maxHp = 10, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_BLADE_PAULDRONS,   EQ_SHOULDERS, "KLINGENSCHULTERN",       P(Shoulders::Pauldrons), SV_ASYMMETRIC | SV_CRESTED, METAL, -1, {.armor = 6, .crit = 0.03f, .attackSpeed = 1.03f}, ALL, CK},
+    {IT_WINGED_PAULDRONS,  EQ_SHOULDERS, "FLUEGELSCHULTERN",       P(Shoulders::Pauldrons), SV_WINGED, METAL, -1, {.armor = 9, .maxHp = 10, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_VALKYRIE_PAULDRONS, EQ_SHOULDERS, "SCHILDMAID-SCHULTERN",  P(Shoulders::Pauldrons), SV_ASYMMETRIC | SV_WINGED, METAL, -1, {.armor = 8, .maxHp = 8}, ALL, CB},
+    {IT_AETHER_COILS,      EQ_SHOULDERS, "AETHER-SCHULTERSPULEN",  P(Shoulders::Coils), 0, METAL, -1, {.armor = 4, .maxStamina = 10, .staminaRegen = 1.08f}, ALL, CF},
+    {IT_OUTLAW_TRENCH,     EQ_TOP,       "BANDITENMANTEL",         P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_HARNESS | TV_CAPE | TV_STUDS | TV_BACK_VENT | TV_POCKETS, CLOTH, -1, {.armor = 7, .crit = 0.03f}, ALL, CS},
+    {IT_DREADNOUGHT_PLATE, EQ_TOP,       "DAMPFBRUSTPANZER",       P(Torso::Plated), TV_GAUNTLETS | TV_TASSETS | TV_CUIRASS | TV_HORN | TV_TABARD, METAL, -1, {.armor = 18, .maxHp = 15, .moveSpeed = 0.95f}, ALL, CB},
+    {IT_APOTHECARY_CORSET, EQ_TOP,       "APOTHEKER-MIEDER",       P(Torso::FieldCoat), TV_GLOVES | TV_ARMBAND | TV_MEDKIT | TV_CUFFS | TV_SASH | TV_SHORT | TV_BARE_MIDRIFF | TV_PLUNGE, CLOTH, -1, {.armor = 5, .staminaRegen = 1.08f}, H | R, CF},
+    {IT_SHADOW_HARNESS,    EQ_TOP,       "SCHATTENHARNISCH",       P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_SCARF | TV_CROSS_HARNESS | TV_TASSETS | TV_REVEALING | TV_PLUNGE | TV_SHORT, LEATHER, -1, {.armor = 7, .crit = 0.04f, .moveSpeed = 1.02f}, H | R, CK},
+    {IT_VALKYRIE_CUISSES,  EQ_TROUSERS,  "SCHILDMAID-BEINSCHIENEN", P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_SHINS | LV_GARTERS | LV_THIGHS, LEATHER, -1, {.armor = 5, .moveSpeed = 1.01f}, H | R, CB},
+    {IT_DREADNOUGHT_GREAVES, EQ_TROUSERS, "KAMPFBEINSCHIENEN",     P(Legwear::Greaves), LV_KNEES | LV_SHINS | LV_THIGHS, METAL, -1, {.armor = 11, .maxHp = 8, .moveSpeed = 0.96f}, ALL, CB},
+    {IT_PISTON_SABATONS,   EQ_SHOES,     "KOLBENSTIEFEL",          P(Footwear::WorkBoots), FV_BUCKLES | FV_SHIN | FV_SABATON | FV_TOECAP | FV_KNEE, METAL, -1, {.armor = 7, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_CORSAIR_BOOTS,     EQ_SHOES,     "KORSAREN-OVERKNEES",     P(Footwear::HighBoots), FV_BUCKLES | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, H | R, CK},
+    {IT_AETHER_PACK,       EQ_BACKPACK,  "AETHER-TANK",            P(Back::AetherPack), 0, METAL, -1, {.armor = 2, .maxStamina = 12, .staminaRegen = 1.08f, .capacity = 4}, ALL, CF},
+    {IT_STEAM_THRUSTER,    EQ_BACKPACK,  "DAMPFDUESENPACK",        P(Back::Thruster), 0, METAL, -1, {.armor = 3, .moveSpeed = 1.04f, .capacity = 5}, ALL, CK},
 };
 // clang-format on
 
@@ -151,10 +156,23 @@ bool canEquip(Species sp, int id, EquipSlot s) {
     return it.slot == s && (it.species & (1 << int(sp)));
 }
 
+bool canEquipForClass(Species sp, ClassId cls, int id, EquipSlot s) {
+    if (!canEquip(sp, id, s)) return false;
+    if (id == ITEM_NONE) return true;
+    return (ITEMS[id].classes & (1 << int(cls))) != 0;
+}
+
 std::vector<int> itemsForSlot(EquipSlot s, Species sp) {
     std::vector<int> out{ITEM_NONE};
     for (int id = 1; id < ITEM_COUNT; ++id)
         if (canEquip(sp, id, s)) out.push_back(id);
+    return out;
+}
+
+std::vector<int> itemsForSlot(EquipSlot s, Species sp, ClassId cls) {
+    std::vector<int> out{ITEM_NONE};
+    for (int id = 1; id < ITEM_COUNT; ++id)
+        if (canEquipForClass(sp, cls, id, s)) out.push_back(id);
     return out;
 }
 

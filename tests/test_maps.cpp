@@ -1,5 +1,6 @@
 #include "tests/test.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <vector>
@@ -113,6 +114,15 @@ TEST("Karten: riesige Bezirke und 100 Prozent begehbare Gebaeude in jedem Bezirk
         const std::vector<mm::StaticInstance> inst = game::cityInstances(m.city);
         CHECK(inst.size() < 200000);
         CHECK(m.lights.size() < 60000);
+        auto hasPiece = [&](game::Piece piece) {
+            return std::any_of(inst.begin(), inst.end(), [&](const mm::StaticInstance& s) { return int(s.params[0]) == int(piece); });
+        };
+        if (id == game::MapId::Innenstadt) CHECK(hasPiece(game::Piece::GrandCathedral) && hasPiece(game::Piece::ClockCitadel));
+        if (id == game::MapId::Industriebezirk) CHECK(hasPiece(game::Piece::FoundryReactor) && hasPiece(game::Piece::StoneViaduct));
+        if (id == game::MapId::Hafenviertel) CHECK(hasPiece(game::Piece::DrydockGantry) && hasPiece(game::Piece::HarborShip));
+        if (id == game::MapId::Wissenschaftsbezirk) CHECK(hasPiece(game::Piece::ObservatoryDome) && hasPiece(game::Piece::AetherOrrery));
+        if (id == game::MapId::DieTiefe) CHECK(hasPiece(game::Piece::StoneViaduct));
+        if (id == game::MapId::Aussenbezirk) CHECK(hasPiece(game::Piece::Windmill));
     }
 }
 

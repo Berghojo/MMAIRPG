@@ -45,7 +45,7 @@ constexpr GLenum COLOR = 0x1800, DEPTH = 0x1801;
 constexpr GLenum UNPACK_ALIGNMENT = 0x0CF5, PACK_ALIGNMENT = 0x0D05;
 constexpr GLenum VENDOR = 0x1F00, RENDERER = 0x1F01, VERSION = 0x1F02;
 // textures
-constexpr GLenum TEXTURE_2D = 0x0DE1, TEXTURE_2D_ARRAY = 0x8C1A, TEXTURE0 = 0x84C0;
+constexpr GLenum TEXTURE_2D = 0x0DE1, TEXTURE_2D_ARRAY = 0x8C1A, TEXTURE_CUBE_MAP = 0x8513, TEXTURE_CUBE_MAP_SEAMLESS = 0x884F, TEXTURE0 = 0x84C0;
 constexpr GLenum TEXTURE_MAG_FILTER = 0x2800, TEXTURE_MIN_FILTER = 0x2801, TEXTURE_WRAP_S = 0x2802, TEXTURE_WRAP_T = 0x2803,
                  TEXTURE_MAX_LEVEL = 0x813D, TEXTURE_MAX_ANISOTROPY = 0x84FE, TEXTURE_BORDER_COLOR = 0x1004;
 constexpr GLenum NEAREST = 0x2600, LINEAR = 0x2601, LINEAR_MIPMAP_LINEAR = 0x2703, NEAREST_MIPMAP_LINEAR = 0x2702,
@@ -190,6 +190,7 @@ constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG
                                 const void* data))                                                                           \
     X(void, TextureSubImage3D, (GLuint t, GLint lvl, GLint x, GLint y, GLint z, GLsizei w, GLsizei h, GLsizei d, GLenum fmt, \
                                 GLenum type, const void* data))                                                              \
+    X(void, CompressedTextureSubImage2D, (GLuint t, GLint lvl, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt, GLsizei size, const void* data)) \
     X(void, CompressedTextureSubImage3D, (GLuint t, GLint lvl, GLint x, GLint y, GLint z, GLsizei w, GLsizei h, GLsizei d,   \
                                           GLenum fmt, GLsizei size, const void* data))                                     \
     X(void, TextureParameteri, (GLuint t, GLenum p, GLint v))                                                                \

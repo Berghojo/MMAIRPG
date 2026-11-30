@@ -1,0 +1,2759 @@
+{
+  "id": "atoxic",
+  "name": "ATOXIC",
+  "motto": "Das dunkle Herz unter der Stadt",
+  "skybox": "maps/sky_atoxic.png",
+  "navmesh": "maps/atoxic/navmesh.bin",
+  "sunDir": [
+    -0.25,
+    -0.45,
+    0.55
+  ],
+  "sunColor": [
+    0.22,
+    0.48,
+    0.5
+  ],
+  "fogColor": [
+    0.05,
+    0.16,
+    0.17
+  ],
+  "fogDensity": 0.0085,
+  "ambientBounce": [
+    0.05,
+    0.18,
+    0.16
+  ],
+  "iblIntensity": 0.95,
+  "timeOfDay": 0.08,
+  "groundY": 0.0,
+  "bounds": [
+    -72.0,
+    -72.0,
+    72.0,
+    72.0
+  ],
+  "playerSpawn": [
+    0.0,
+    0.2,
+    -4.0
+  ],
+  "spawnYaw": 0.0,
+  "props": [
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        -16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        0.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        16.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -64.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -48.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -32.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        -16.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        0.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        16.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        32.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        48.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_floor_slab.glb",
+      "pos": [
+        64.0,
+        0.0,
+        64.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": true,
+      "castsShadow": false
+    },
+    {
+      "glb": "models/env/atoxic_reactor_core.glb",
+      "pos": [
+        0.0,
+        0.0,
+        32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_catwalk.glb",
+      "pos": [
+        -12.0,
+        4.2,
+        8.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_catwalk.glb",
+      "pos": [
+        12.0,
+        4.2,
+        8.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_pipe_cluster.glb",
+      "pos": [
+        -18.0,
+        0.0,
+        24.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_pipe_cluster.glb",
+      "pos": [
+        18.0,
+        0.0,
+        24.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_pipe_cluster.glb",
+      "pos": [
+        -26.0,
+        0.0,
+        8.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_pipe_cluster.glb",
+      "pos": [
+        26.0,
+        0.0,
+        8.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_pipe_cluster.glb",
+      "pos": [
+        -24.0,
+        0.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_pipe_cluster.glb",
+      "pos": [
+        24.0,
+        0.0,
+        -24.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -36.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -36.0,
+        0.0,
+        -26.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -36.0,
+        0.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -36.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -52.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -52.0,
+        0.0,
+        -26.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -52.0,
+        0.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        -52.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        36.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        36.0,
+        0.0,
+        -26.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        36.0,
+        0.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        36.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        52.0,
+        0.0,
+        -48.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        52.0,
+        0.0,
+        -26.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        52.0,
+        0.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_slum_block.glb",
+      "pos": [
+        52.0,
+        0.0,
+        48.0
+      ],
+      "rot": [
+        0.0,
+        -1.5707963267948966,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_archway.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -32.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_archway.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -14.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_archway.glb",
+      "pos": [
+        0.0,
+        0.0,
+        14.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_teal_lantern.glb",
+      "pos": [
+        -10.0,
+        0.0,
+        -10.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_teal_lantern.glb",
+      "pos": [
+        10.0,
+        0.0,
+        -10.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_teal_lantern.glb",
+      "pos": [
+        -10.0,
+        0.0,
+        12.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_teal_lantern.glb",
+      "pos": [
+        10.0,
+        0.0,
+        12.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_teal_lantern.glb",
+      "pos": [
+        -14.0,
+        0.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/atoxic_teal_lantern.glb",
+      "pos": [
+        14.0,
+        0.0,
+        26.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": false,
+      "walkable": false,
+      "castsShadow": true
+    },
+    {
+      "glb": "models/env/lift_tower.glb",
+      "pos": [
+        0.0,
+        0.0,
+        -26.0
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collides": true,
+      "walkable": false,
+      "castsShadow": true
+    }
+  ],
+  "lights": [
+    {
+      "pos": [
+        0.0,
+        8.5,
+        32.0
+      ],
+      "color": [
+        0.22,
+        0.98,
+        0.88
+      ],
+      "radius": 48.0,
+      "intensity": 5.5
+    },
+    {
+      "pos": [
+        0.0,
+        14.0,
+        22.0
+      ],
+      "color": [
+        0.26,
+        0.94,
+        0.85
+      ],
+      "radius": 34.0,
+      "intensity": 3.5
+    },
+    {
+      "pos": [
+        -10.0,
+        4.7,
+        -10.0
+      ],
+      "color": [
+        0.24,
+        0.96,
+        0.86
+      ],
+      "radius": 18.0,
+      "intensity": 3.0
+    },
+    {
+      "pos": [
+        10.0,
+        4.7,
+        -10.0
+      ],
+      "color": [
+        0.24,
+        0.96,
+        0.86
+      ],
+      "radius": 18.0,
+      "intensity": 3.0
+    },
+    {
+      "pos": [
+        -10.0,
+        4.7,
+        12.0
+      ],
+      "color": [
+        0.24,
+        0.96,
+        0.86
+      ],
+      "radius": 18.0,
+      "intensity": 3.0
+    },
+    {
+      "pos": [
+        10.0,
+        4.7,
+        12.0
+      ],
+      "color": [
+        0.24,
+        0.96,
+        0.86
+      ],
+      "radius": 18.0,
+      "intensity": 3.0
+    },
+    {
+      "pos": [
+        -14.0,
+        4.7,
+        26.0
+      ],
+      "color": [
+        0.24,
+        0.96,
+        0.86
+      ],
+      "radius": 18.0,
+      "intensity": 3.0
+    },
+    {
+      "pos": [
+        14.0,
+        4.7,
+        26.0
+      ],
+      "color": [
+        0.24,
+        0.96,
+        0.86
+      ],
+      "radius": 18.0,
+      "intensity": 3.0
+    }
+  ],
+  "probes": [
+    {
+      "pos": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "radius": 45.0,
+      "tint": [
+        0.45,
+        0.98,
+        0.9
+      ]
+    },
+    {
+      "pos": [
+        0.0,
+        6.0,
+        34.0
+      ],
+      "radius": 40.0,
+      "tint": [
+        0.35,
+        1.0,
+        0.92
+      ]
+    }
+  ],
+  "steamVents": [
+    {
+      "pos": [
+        -18.0,
+        11.0,
+        24.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.6,
+      "color": [
+        0.45,
+        0.85,
+        0.8
+      ]
+    },
+    {
+      "pos": [
+        18.0,
+        11.0,
+        24.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.6,
+      "color": [
+        0.45,
+        0.85,
+        0.8
+      ]
+    },
+    {
+      "pos": [
+        -26.0,
+        11.0,
+        8.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.6,
+      "color": [
+        0.45,
+        0.85,
+        0.8
+      ]
+    },
+    {
+      "pos": [
+        26.0,
+        11.0,
+        8.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.6,
+      "color": [
+        0.45,
+        0.85,
+        0.8
+      ]
+    },
+    {
+      "pos": [
+        -24.0,
+        11.0,
+        -24.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.6,
+      "color": [
+        0.45,
+        0.85,
+        0.8
+      ]
+    },
+    {
+      "pos": [
+        24.0,
+        11.0,
+        -24.0
+      ],
+      "dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "radius": 1.6,
+      "color": [
+        0.45,
+        0.85,
+        0.8
+      ]
+    }
+  ],
+  "pois": [
+    {
+      "id": "lift_up",
+      "kind": "lift",
+      "pos": [
+        0.0,
+        0.0,
+        -26.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "industriebezirk",
+      "targetSite": 0
+    },
+    {
+      "id": "undercity_boss",
+      "kind": "undercity",
+      "pos": [
+        0.0,
+        0.0,
+        20.0
+      ],
+      "yaw": 0.0,
+      "targetMap": "",
+      "targetSite": -1
+    }
+  ]
+}

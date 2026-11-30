@@ -1,0 +1,258 @@
+#include "engine/world/authored_scene.hpp"
+
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <unordered_map>
+
+namespace mm {
+
+namespace {
+
+struct JsonValue {
+    enum Type { Null, Bool, Number, String, Array, Object };
+    Type type = Null;
+    bool b = false;
+    double n = 0.0;
+    std::string s;
+    std::vector<JsonValue> arr;
+    std::unordered_map<std::string, JsonValue> obj;
+
+    const JsonValue* get(const char* key) const {
+        if (type != Object) return nullptr;
+        auto it = obj.find(key);
+        return it == obj.end() ? nullptr : &it->second;
+    }
+};
+
+struct Parser {
+    const std::string& src;
+    size_t pos = 0;
+
+    void skipWs() {
+        while (pos < src.size() && std::isspace(static_cast<unsigned char>(src[pos]))) ++pos;
+    }
+
+    bool consume(char c) {
+        skipWs();
+        if (pos < src.size() && src[pos] == c) {
+            ++pos;
+            return true;
+        }
+        return false;
+    }
+
+    bool parseString(std::string& out) {
+        if (!consume('"')) return false;
+        out.clear();
+        while (pos < src.size()) {
+            const char c = src[pos++];
+            if (c == '"') return true;
+            if (c == '\\' && pos < src.size()) {
+                const char e = src[pos++];
+                if (e == 'n') out.push_back('\n');
+                else if (e == 't') out.push_back('\t');
+                else if (e == 'r') out.push_back('\r');
+                else out.push_back(e);
+            } else {
+                out.push_back(c);
+            }
+        }
+        return false;
+    }
+
+    bool parseValue(JsonValue& out) {
+        skipWs();
+        if (pos >= src.size()) return false;
+        const char c = src[pos];
+        if (c == '"') {
+            out.type = JsonValue::String;
+            return parseString(out.s);
+        }
+        if (c == '{') {
+            ++pos;
+            out.type = JsonValue::Object;
+            if (consume('}')) return true;
+            while (pos < src.size()) {
+                std::string k;
+                if (!parseString(k)) return false;
+                if (!consume(':')) return false;
+                JsonValue v;
+                if (!parseValue(v)) return false;
+                out.obj.emplace(std::move(k), std::move(v));
+                if (consume('}')) return true;
+                if (!consume(',')) return false;
+            }
+            return false;
+        }
+        if (c == '[') {
+            ++pos;
+            out.type = JsonValue::Array;
+            if (consume(']')) return true;
+            while (pos < src.size()) {
+                JsonValue v;
+                if (!parseValue(v)) return false;
+                out.arr.push_back(std::move(v));
+                if (consume(']')) return true;
+                if (!consume(',')) return false;
+            }
+            return false;
+        }
+        if (src.compare(pos, 4, "true") == 0) {
+            pos += 4;
+            out.type = JsonValue::Bool;
+            out.b = true;
+            return true;
+        }
+        if (src.compare(pos, 5, "false") == 0) {
+            pos += 5;
+            out.type = JsonValue::Bool;
+            out.b = false;
+            return true;
+        }
+        if (src.compare(pos, 4, "null") == 0) {
+            pos += 4;
+            out.type = JsonValue::Null;
+            return true;
+        }
+        const char* start = src.c_str() + pos;
+        char* endPtr = nullptr;
+        const double v = std::strtod(start, &endPtr);
+        if (endPtr == start) return false;
+        pos = size_t(endPtr - src.c_str());
+        out.type = JsonValue::Number;
+        out.n = v;
+        return true;
+    }
+};
+
+std::string strOr(const JsonValue& o, const char* k, const std::string& def = {}) {
+    const JsonValue* v = o.get(k);
+    return (v && v->type == JsonValue::String) ? v->s : def;
+}
+
+float floatOr(const JsonValue& o, const char* k, float def = 0.0f) {
+    const JsonValue* v = o.get(k);
+    return (v && v->type == JsonValue::Number) ? float(v->n) : def;
+}
+
+bool boolOr(const JsonValue& o, const char* k, bool def = false) {
+    const JsonValue* v = o.get(k);
+    return (v && v->type == JsonValue::Bool) ? v->b : def;
+}
+
+Vec3 vec3Or(const JsonValue& o, const char* k, Vec3 def = {}) {
+    const JsonValue* v = o.get(k);
+    if (!v || v->type != JsonValue::Array || v->arr.size() < 3) return def;
+    return {float(v->arr[0].n), float(v->arr[1].n), float(v->arr[2].n)};
+}
+
+}  // namespace
+
+bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err) {
+    std::ifstream f(jsonPath, std::ios::binary);
+    if (!f) {
+        if (err) *err = "Szene konnte nicht geoeffnet werden: " + jsonPath;
+        return false;
+    }
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    const std::string text = ss.str();
+    Parser p{text};
+    JsonValue root;
+    if (!p.parseValue(root) || root.type != JsonValue::Object) {
+        if (err) *err = "Ungueltiges JSON in Szene: " + jsonPath;
+        return false;
+    }
+
+    out = AuthoredScene{};
+    out.id = strOr(root, "id");
+    out.name = strOr(root, "name");
+    out.motto = strOr(root, "motto");
+    out.skybox = strOr(root, "skybox");
+    out.navmesh = strOr(root, "navmesh");
+    out.sunDir = normalize(vec3Or(root, "sunDir", out.sunDir));
+    out.sunColor = vec3Or(root, "sunColor", out.sunColor);
+    out.fogColor = vec3Or(root, "fogColor", out.fogColor);
+    out.fogDensity = floatOr(root, "fogDensity", out.fogDensity);
+    out.ambientBounce = vec3Or(root, "ambientBounce", out.ambientBounce);
+    out.iblIntensity = floatOr(root, "iblIntensity", out.iblIntensity);
+    out.timeOfDay = floatOr(root, "timeOfDay", out.timeOfDay);
+    out.groundY = floatOr(root, "groundY", out.groundY);
+    out.playerSpawn = vec3Or(root, "playerSpawn", out.playerSpawn);
+    out.spawnYaw = floatOr(root, "spawnYaw", out.spawnYaw);
+
+    if (const JsonValue* b = root.get("bounds"); b && b->type == JsonValue::Array && b->arr.size() >= 4) {
+        for (int i = 0; i < 4; ++i) out.bounds[i] = float(b->arr[size_t(i)].n);
+    }
+
+    if (const JsonValue* props = root.get("props"); props && props->type == JsonValue::Array) {
+        out.props.reserve(props->arr.size());
+        for (const JsonValue& pv : props->arr) {
+            AuthoredProp pr;
+            pr.glb = strOr(pv, "glb");
+            pr.pos = vec3Or(pv, "pos", pr.pos);
+            pr.rotEuler = vec3Or(pv, "rot", pr.rotEuler);
+            pr.scale = vec3Or(pv, "scale", pr.scale);
+            pr.collides = boolOr(pv, "collides", true);
+            pr.walkable = boolOr(pv, "walkable", false);
+            pr.castsShadow = boolOr(pv, "castsShadow", true);
+            pr.variant = uint8_t(floatOr(pv, "variant", 0.0f));
+            if (!pr.glb.empty()) out.props.push_back(std::move(pr));
+        }
+    }
+
+    if (const JsonValue* lights = root.get("lights"); lights && lights->type == JsonValue::Array) {
+        out.lights.reserve(lights->arr.size());
+        for (const JsonValue& lv : lights->arr) {
+            AuthoredLight al;
+            al.pos = vec3Or(lv, "pos", al.pos);
+            al.color = vec3Or(lv, "color", al.color);
+            al.radius = floatOr(lv, "radius", al.radius);
+            al.intensity = floatOr(lv, "intensity", al.intensity);
+            out.lights.push_back(al);
+        }
+    }
+
+    if (const JsonValue* probes = root.get("probes"); probes && probes->type == JsonValue::Array) {
+        out.probes.reserve(probes->arr.size());
+        for (const JsonValue& rv : probes->arr) {
+            AuthoredProbe ap;
+            ap.pos = vec3Or(rv, "pos", ap.pos);
+            ap.radius = floatOr(rv, "radius", ap.radius);
+            ap.tint = vec3Or(rv, "tint", ap.tint);
+            out.probes.push_back(ap);
+        }
+    }
+
+    if (const JsonValue* vents = root.get("steamVents"); vents && vents->type == JsonValue::Array) {
+        out.steamVents.reserve(vents->arr.size());
+        for (const JsonValue& sv : vents->arr) {
+            AuthoredSteamVent av;
+            av.pos = vec3Or(sv, "pos", av.pos);
+            av.dir = normalize(vec3Or(sv, "dir", av.dir));
+            av.radius = floatOr(sv, "radius", av.radius);
+            av.color = vec3Or(sv, "color", av.color);
+            out.steamVents.push_back(av);
+        }
+    }
+
+    if (const JsonValue* pois = root.get("pois"); pois && pois->type == JsonValue::Array) {
+        out.pois.reserve(pois->arr.size());
+        for (const JsonValue& iv : pois->arr) {
+            AuthoredPoi ai;
+            ai.id = strOr(iv, "id");
+            ai.kind = strOr(iv, "kind");
+            ai.pos = vec3Or(iv, "pos", ai.pos);
+            ai.yaw = floatOr(iv, "yaw", 0.0f);
+            ai.targetMap = strOr(iv, "targetMap");
+            ai.targetSite = int(floatOr(iv, "targetSite", -1.0f));
+            out.pois.push_back(std::move(ai));
+        }
+    }
+
+    return true;
+}
+
+}

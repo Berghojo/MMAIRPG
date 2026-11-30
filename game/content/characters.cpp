@@ -3,15 +3,21 @@
 #include "game/content/humanface.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <map>
+#include <mutex>
 #include <numeric>
+#include <set>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 
 #include "engine/core/jobs.hpp"
+#include "engine/render/glb_loader.hpp"
 #include "engine/render/isosurface.hpp"
 #include "engine/render/simplify.hpp"
+#include "game/content/asset_paths.hpp"
 #include "game/content/items.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/sim/character.hpp"
@@ -596,6 +602,394 @@ void appendMesh(MeshData& dst, MeshData&& src) {
     for (uint32_t i : src.indices) dst.indices.push_back(base + i);
 }
 
+int charSlotForMaterial(const std::string& name) {
+    std::string low = name;
+    for (char& ch : low) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    if (low.find("hair") != std::string::npos) return HAIR;
+    if (low.find("cloth2") != std::string::npos) return CLOTH2;
+    if (low.find("cloth") != std::string::npos) return CLOTH;
+    if (low.find("leather") != std::string::npos) return LEATHER;
+    if (low.find("trim") != std::string::npos || low.find("brass") != std::string::npos || low.find("gold") != std::string::npos) return TRIM;
+    if (low.find("glow") != std::string::npos || low.find("aether") != std::string::npos || low.find("ember") != std::string::npos) return GLOW;
+    return METAL;
+}
+
+const char* heroGlbPath(const Appearance& a) {
+    if (a.species != Species::Human) return nullptr;
+    for (int i = 0; i < P_COUNT; ++i)
+        if (a.prosthetics[i] != 0) return nullptr;
+    struct HeroSig {
+        const char* path;
+        std::array<uint8_t, EQ_ARMOUR_SLOTS> items;
+        bool fem;
+    };
+    static const std::array<HeroSig, 8> sigs = [] {
+        constexpr std::pair<Archetype, const char*> defs[8] = {
+            {Archetype::Hero, "models/characters/schuetze_m.glb"},
+            {Archetype::Vanguard, "models/characters/bollwerk_m.glb"},
+            {Archetype::Mender, "models/characters/feldscher_f.glb"},
+            {Archetype::Striker, "models/characters/klinge_f.glb"},
+            {Archetype::Gunslinger, "models/characters/schuetze_f.glb"},
+            {Archetype::Shieldmaiden, "models/characters/bollwerk_f.glb"},
+            {Archetype::Surgeon, "models/characters/feldscher_m.glb"},
+            {Archetype::Reaver, "models/characters/klinge_m.glb"},
+        };
+        std::array<HeroSig, 8> out{};
+        for (size_t k = 0; k < 8; ++k) {
+            const Appearance ap = archetypeAppearance(defs[k].first);
+            out[k].path = defs[k].second;
+            for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e) out[k].items[size_t(e)] = ap.equipment[size_t(e)];
+            out[k].fem = ap.s(SL_BUILD) >= 0.5f;
+        }
+        return out;
+    }();
+    const bool fem = a.s(SL_BUILD) >= 0.5f;
+    for (const HeroSig& s : sigs) {
+        if (s.fem != fem) continue;
+        bool match = true;
+        for (int e = 0; e < EQ_ARMOUR_SLOTS && match; ++e)
+            if (a.equipment[size_t(e)] != s.items[size_t(e)]) match = false;
+        if (match) return s.path;
+    }
+    return nullptr;
+}
+
+const std::vector<mm::GlbPrimitive>& cachedHeroGlb(const char* relPath) {
+    static std::mutex mu;
+    static std::unordered_map<std::string, std::vector<mm::GlbPrimitive>> cache;
+    std::lock_guard<std::mutex> lock(mu);
+    auto it = cache.find(relPath);
+    if (it != cache.end()) return it->second;
+    std::vector<mm::GlbPrimitive> prims;
+    const std::string full = resolveAssetPath(relPath);
+    if (!full.empty()) mm::loadGlbPrimitives(full, prims);
+    return cache.emplace(relPath, std::move(prims)).first->second;
+}
+
+Vec3 unpackNormal10(uint32_t pk) {
+    auto s10 = [](uint32_t u) {
+        int32_t v = int32_t(u & 0x3ffu);
+        if (v & 0x200) v -= 1024;
+        return float(v) / 511.0f;
+    };
+    const Vec3 n{s10(pk), s10(pk >> 10), s10(pk >> 20)};
+    const float ln = length(n);
+    return ln > 1e-5f ? n / ln : Vec3{0.0f, 1.0f, 0.0f};
+}
+
+uint8_t heroPieceTag(int slot, uint8_t bone, Vec3 p0) {
+    if (slot == HAIR) return 0;
+    const HumanoidRig& r = humanoidRig();
+    if (int(bone) == r.head || int(bone) == r.neck) return pieceTag(EQ_HEAD);
+    if (int(bone) == r.upperArm[0] || int(bone) == r.upperArm[1] || int(bone) == r.shoulder[0] || int(bone) == r.shoulder[1])
+        return pieceTag(EQ_SHOULDERS);
+    if (int(bone) == r.shin[0] || int(bone) == r.shin[1] || int(bone) == r.foot[0] || int(bone) == r.foot[1])
+        return pieceTag(EQ_SHOES);
+    if (int(bone) == r.thigh[0] || int(bone) == r.thigh[1] || (int(bone) == r.pelvis && p0.y < 1.03f && p0.z > -0.15f && p0.z < 0.15f))
+        return pieceTag(EQ_TROUSERS);
+    if ((int(bone) == r.chest || int(bone) == r.spine) && p0.z < -0.118f) return pieceTag(EQ_BACKPACK);
+    return pieceTag(EQ_TOP);
+}
+
+MeshData simplifyWeldedLod(const MeshData& src, float maxError, size_t target) {
+    if (src.indices.empty() || src.indices.size() / 3 <= target) return src;
+    auto clusterAt = [&](float cell) -> MeshData {
+        std::map<std::tuple<int, int, int>, uint32_t> cells;
+        std::vector<uint32_t> toDense(src.vertices.size(), UINT32_MAX);
+        std::vector<uint32_t> denseToOrig;
+        std::vector<Vec3> wpos;
+        for (size_t i = 0; i < src.vertices.size(); ++i) {
+            const MeshVertex& v = src.vertices[i];
+            const std::tuple<int, int, int> key{
+                int(std::floor(v.px / cell)),
+                int(std::floor(v.py / cell)),
+                int(std::floor(v.pz / cell)),
+            };
+            auto [it, ins] = cells.emplace(key, uint32_t(wpos.size()));
+            if (ins) {
+                denseToOrig.push_back(uint32_t(i));
+                wpos.push_back({v.px, v.py, v.pz});
+            }
+            toDense[i] = it->second;
+        }
+        std::vector<uint32_t> widx;
+        widx.reserve(src.indices.size());
+        std::set<std::tuple<uint32_t, uint32_t, uint32_t>> seenTris;
+        for (size_t t = 0; t + 2 < src.indices.size(); t += 3) {
+            const uint32_t a = toDense[src.indices[t]];
+            const uint32_t b = toDense[src.indices[t + 1]];
+            const uint32_t c = toDense[src.indices[t + 2]];
+            if (a == b || b == c || c == a) continue;
+            uint32_t u[3] = {a, b, c};
+            std::sort(u, u + 3);
+            if (seenTris.emplace(u[0], u[1], u[2]).second) widx.insert(widx.end(), {a, b, c});
+        }
+        if (widx.empty()) return {};
+        std::vector<uint32_t> origin(wpos.size());
+        std::iota(origin.begin(), origin.end(), 0u);
+        if (widx.size() / 3 > target) mm::simplifyMesh(wpos, widx, maxError, target, &origin);
+        MeshData out;
+        std::vector<uint32_t> used(wpos.size(), UINT32_MAX);
+        out.indices.reserve(widx.size());
+        for (uint32_t wi : widx) {
+            uint32_t& dstIdx = used[wi];
+            if (dstIdx == UINT32_MAX) {
+                dstIdx = uint32_t(out.vertices.size());
+                const uint32_t origIdx = denseToOrig[origin[wi]];
+                MeshVertex mv = src.vertices[origIdx];
+                mv.px = wpos[wi].x;
+                mv.py = wpos[wi].y;
+                mv.pz = wpos[wi].z;
+                out.vertices.push_back(mv);
+                if (!src.skin.empty()) out.skin.push_back(src.skin[origIdx]);
+            }
+            out.indices.push_back(dstIdx);
+        }
+        return out;
+    };
+    MeshData out = clusterAt(0.0005f);
+    if (out.indices.size() / 3 > target) {
+        for (float cell : {0.015f, 0.025f, 0.038f, 0.055f, 0.080f, 0.115f, 0.160f}) {
+            if (out.indices.size() / 3 <= target) break;
+            MeshData next = clusterAt(cell);
+            if (!next.indices.empty()) out = std::move(next);
+        }
+    }
+    return out;
+}
+
+void cullGlbOccludedSkin(const CharacterModel& glbOwner, MeshData& skinMesh) {
+    if (skinMesh.indices.empty()) return;
+    struct OcclTri {
+        Vec3 a, e1, e2, n;
+    };
+    std::vector<OcclTri> tris;
+    Vec3 bLo{1e9f, 1e9f, 1e9f}, bHi{-1e9f, -1e9f, -1e9f};
+    for (int s : {CLOTH, CLOTH2, LEATHER, METAL}) {
+        const MeshData& md = glbOwner.lods[0].slots[size_t(s)];
+        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+            const MeshVertex& va = md.vertices[md.indices[t]];
+            const MeshVertex& vb = md.vertices[md.indices[t + 1]];
+            const MeshVertex& vc = md.vertices[md.indices[t + 2]];
+            const Vec3 a{va.px, va.py, va.pz}, b{vb.px, vb.py, vb.pz}, c{vc.px, vc.py, vc.pz};
+            const Vec3 cr = cross(b - a, c - a);
+            const float cl = length(cr);
+            if (cl < 1e-9f) continue;
+            tris.push_back({a, b - a, c - a, cr / cl});
+            for (const Vec3& q : {a, b, c}) {
+                bLo = {std::min(bLo.x, q.x), std::min(bLo.y, q.y), std::min(bLo.z, q.z)};
+                bHi = {std::max(bHi.x, q.x), std::max(bHi.y, q.y), std::max(bHi.z, q.z)};
+            }
+        }
+    }
+    if (tris.empty()) return;
+    constexpr float CELL = 0.06f;
+    bLo -= Vec3{CELL, CELL, CELL};
+    bHi += Vec3{CELL, CELL, CELL};
+    const int nx = std::clamp(int(std::ceil((bHi.x - bLo.x) / CELL)), 1, 48);
+    const int ny = std::clamp(int(std::ceil((bHi.y - bLo.y) / CELL)), 1, 64);
+    const int nz = std::clamp(int(std::ceil((bHi.z - bLo.z) / CELL)), 1, 48);
+    std::vector<std::vector<uint32_t>> grid(size_t(nx) * size_t(ny) * size_t(nz));
+    auto cellX = [&](float x) { return std::clamp(int(std::floor((x - bLo.x) / CELL)), 0, nx - 1); };
+    auto cellY = [&](float y) { return std::clamp(int(std::floor((y - bLo.y) / CELL)), 0, ny - 1); };
+    auto cellZ = [&](float z) { return std::clamp(int(std::floor((z - bLo.z) / CELL)), 0, nz - 1); };
+    for (uint32_t ti = 0; ti < uint32_t(tris.size()); ++ti) {
+        const OcclTri& tr = tris[ti];
+        const Vec3 b = tr.a + tr.e1, c = tr.a + tr.e2;
+        const int x0 = cellX(std::min({tr.a.x, b.x, c.x})), x1 = cellX(std::max({tr.a.x, b.x, c.x}));
+        const int y0 = cellY(std::min({tr.a.y, b.y, c.y})), y1 = cellY(std::max({tr.a.y, b.y, c.y}));
+        const int z0 = cellZ(std::min({tr.a.z, b.z, c.z})), z1 = cellZ(std::max({tr.a.z, b.z, c.z}));
+        for (int z = z0; z <= z1; ++z)
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x)
+                    grid[(size_t(z) * size_t(ny) + size_t(y)) * size_t(nx) + size_t(x)].push_back(ti);
+    }
+    auto hitTri = [](const OcclTri& tr, const Vec3& orig, const Vec3& dir) {
+        if (dot(tr.n, dir) < 0.10f) return false;
+        const Vec3 pvec = cross(dir, tr.e2);
+        const float det = dot(tr.e1, pvec);
+        if (std::abs(det) < 1e-8f) return false;
+        const float inv = 1.0f / det;
+        const Vec3 tvec = orig - tr.a;
+        const float u = dot(tvec, pvec) * inv;
+        if (u < -0.02f || u > 1.02f) return false;
+        const Vec3 qvec = cross(tvec, tr.e1);
+        const float v = dot(dir, qvec) * inv;
+        if (v < -0.02f || u + v > 1.02f) return false;
+        const float t = dot(tr.e2, qvec) * inv;
+        return t >= 0.0f && t <= 0.048f;
+    };
+    std::vector<uint8_t> hidden(skinMesh.vertices.size(), 0);
+    std::vector<uint32_t> seenStamp(tris.size(), 0);
+    uint32_t stamp = 0;
+    for (size_t i = 0; i < skinMesh.vertices.size(); ++i) {
+        const MeshVertex& sv = skinMesh.vertices[i];
+        const Vec3 p{sv.px, sv.py, sv.pz};
+        const Vec3 n = unpackNormal10(sv.normal);
+        const Vec3 orig = p - n * 0.006f;
+        const Vec3 endp = p + n * 0.042f;
+        const int x0 = cellX(std::min(orig.x, endp.x)), x1 = cellX(std::max(orig.x, endp.x));
+        const int y0 = cellY(std::min(orig.y, endp.y)), y1 = cellY(std::max(orig.y, endp.y));
+        const int z0 = cellZ(std::min(orig.z, endp.z)), z1 = cellZ(std::max(orig.z, endp.z));
+        ++stamp;
+        bool cov = false;
+        for (int z = z0; z <= z1 && !cov; ++z)
+            for (int y = y0; y <= y1 && !cov; ++y)
+                for (int x = x0; x <= x1 && !cov; ++x)
+                    for (uint32_t ti : grid[(size_t(z) * size_t(ny) + size_t(y)) * size_t(nx) + size_t(x)]) {
+                        if (seenStamp[ti] == stamp) continue;
+                        seenStamp[ti] = stamp;
+                        if (hitTri(tris[ti], orig, n)) {
+                            cov = true;
+                            break;
+                        }
+                    }
+        if (cov) hidden[i] = 1;
+    }
+    std::vector<uint32_t> kept;
+    kept.reserve(skinMesh.indices.size());
+    for (size_t t = 0; t + 2 < skinMesh.indices.size(); t += 3) {
+        const uint32_t a = skinMesh.indices[t], b = skinMesh.indices[t + 1], c = skinMesh.indices[t + 2];
+        if (hidden[a] && hidden[b] && hidden[c]) continue;
+        kept.push_back(a);
+        kept.push_back(b);
+        kept.push_back(c);
+    }
+    skinMesh.indices = std::move(kept);
+}
+
+bool appendHeroGlbOutfit(const Sculptor& S, const char* relPath, CharacterModel& m) {
+    const std::vector<mm::GlbPrimitive>& prims = cachedHeroGlb(relPath);
+    if (prims.empty()) return false;
+    const std::vector<Mat4>& invBind = characterInverseBind();
+    const size_t nBones = std::min(S.B.size(), invBind.size());
+    std::vector<Mat4> delta(nBones);
+    for (size_t b = 0; b < nBones; ++b) delta[b] = S.B[b] * invBind[b];
+
+    for (const mm::GlbPrimitive& prim : prims) {
+        if (prim.mesh.indices.empty()) continue;
+        const int slot = charSlotForMaterial(prim.materialName);
+        MeshData md;
+        md.vertices.resize(prim.mesh.vertices.size());
+        md.skin.resize(prim.mesh.vertices.size());
+        md.indices = prim.mesh.indices;
+        const bool hasSkin = prim.mesh.skin.size() == prim.mesh.vertices.size();
+        for (size_t i = 0; i < prim.mesh.vertices.size(); ++i) {
+            const MeshVertex& sv = prim.mesh.vertices[i];
+            SkinInfluence sk = hasSkin ? prim.mesh.skin[i] : SkinInfluence{ {0, 0, 0, 0}, {255, 0, 0, 0} };
+            Vec3 wp{}, wn{};
+            const Vec3 p0{sv.px, sv.py, sv.pz};
+            const Vec3 n0 = unpackNormal10(sv.normal);
+            int wsum = 0;
+            for (int k = 0; k < 4; ++k) {
+                if (sk.bone[k] >= nBones) {
+                    sk.bone[k] = 0;
+                    sk.weight[k] = 0;
+                }
+                wsum += sk.weight[k];
+                if (sk.weight[k] == 0) continue;
+                const float w = float(sk.weight[k]) / 255.0f;
+                wp += delta[sk.bone[k]].transformPoint(p0) * w;
+                wn += delta[sk.bone[k]].transformDir(n0) * w;
+            }
+            if (wsum == 0) {
+                sk.bone[0] = 0;
+                sk.weight[0] = 255;
+                wp = delta[0].transformPoint(p0);
+                wn = delta[0].transformDir(n0);
+            } else if (wsum != 255) {
+                sk.weight[0] = uint8_t(std::clamp(int(sk.weight[0]) + (255 - wsum), 0, 255));
+            }
+            if (S.mh && int(sk.bone[0]) == S.r.head && sk.weight[0] >= 180) {
+                const Vec3 hl = invBind[size_t(S.r.head)].transformPoint(p0);
+                const Vec3 hp = S.P(S.r.head, hl);
+                const float wh = float(sk.weight[0]) / 255.0f;
+                Vec3 blendOther{};
+                for (int k = 1; k < 4; ++k) {
+                    if (sk.weight[k] == 0) continue;
+                    blendOther += delta[sk.bone[k]].transformPoint(p0) * (float(sk.weight[k]) / 255.0f);
+                }
+                wp = hp * wh + (wh < 0.999f ? blendOther : Vec3{});
+            }
+            const float nlen = length(wn);
+            wn = nlen > 1e-5f ? wn / nlen : Vec3{0.0f, 1.0f, 0.0f};
+            if (S.mh && int(sk.bone[0]) != S.r.head) {
+                auto sampleField = [&](const Vec3& q) { return S.mh->field.sample(q, 0xffffffffu, 1.0f); };
+                auto fieldGrad = [&](const Vec3& q) {
+                    constexpr float E = 0.004f;
+                    const Vec3 g{
+                        sampleField(q + Vec3{E, 0.0f, 0.0f}) - sampleField(q - Vec3{E, 0.0f, 0.0f}),
+                        sampleField(q + Vec3{0.0f, E, 0.0f}) - sampleField(q - Vec3{0.0f, E, 0.0f}),
+                        sampleField(q + Vec3{0.0f, 0.0f, E}) - sampleField(q - Vec3{0.0f, 0.0f, E}),
+                    };
+                    const float gl = length(g);
+                    return gl > 1e-4f ? g / gl : Vec3{};
+                };
+                const int b0 = int(sk.bone[0]);
+                const bool torsoBone = (b0 == S.r.pelvis || b0 == S.r.spine || b0 == S.r.chest || b0 == S.r.neck);
+                if (torsoBone && slot != HAIR) {
+                    const Vec3 rad{wp.x, 0.0f, wp.z - 0.01f};
+                    const float rl = length(rad);
+                    const Vec3 radDir = rl > 1e-4f ? rad / rl : Vec3{0.0f, 0.0f, 1.0f};
+                    const float orient = dot(wn, radDir);
+                    const float target = orient < -0.15f ? 0.004f : 0.015f;
+                    for (int it = 0; it < 5; ++it) {
+                        const float d = sampleField(wp);
+                        if (d >= target) break;
+                        wp += radDir * std::min(0.035f, target - d);
+                    }
+                } else {
+                    const Vec3 g0 = fieldGrad(wp);
+                    const float orient = length(g0) > 0.5f ? dot(wn, g0) : 1.0f;
+                    const float target = slot == HAIR ? 0.003f : (orient < -0.15f ? 0.004f : 0.015f);
+                    if (slot != HAIR || orient > 0.0f) {
+                        for (int it = 0; it < 4; ++it) {
+                            const float d = sampleField(wp);
+                            if (d >= target) break;
+                            const Vec3 g = fieldGrad(wp);
+                            const Vec3 pushDir = length(g) > 0.5f ? g : (orient < -0.15f ? -wn : wn);
+                            wp += pushDir * std::min(0.05f, target - d);
+                        }
+                    }
+                }
+            }
+            MeshVertex& dv = md.vertices[i];
+            dv.px = wp.x;
+            dv.py = wp.y;
+            dv.pz = wp.z;
+            dv.normal = packNormal(wn);
+            dv.u = sv.u;
+            dv.v = sv.v;
+            dv.ao = sv.a;
+            dv.r = 0;
+            dv.g = heroPieceTag(slot, sk.bone[0], p0);
+            dv.b = 0;
+            dv.a = 255;
+            md.skin[i] = sk;
+        }
+        appendMesh(m.lods[0].slots[size_t(slot)], MeshData(md));
+        if (m.lodCount > 1)
+            appendMesh(m.lods[1].slots[size_t(slot)], simplifyMakeHuman(md, slot == HAIR ? 0.0022f : 0.0038f));
+        if (m.lodCount > 2) {
+            if (slot == GLOW) appendMesh(m.lods[2].slots[size_t(slot)], simplifyWeldedLod(md, 0.10f, 24));
+            else if (slot == HAIR) appendMesh(m.lods[2].slots[size_t(slot)], simplifyWeldedLod(md, 0.08f, 120));
+            else {
+                MeshData low = md;
+                dropSmallPieces(low, 0.14f);
+                if (low.indices.empty()) low = md;
+                appendMesh(m.lods[2].slots[size_t(slot)], simplifyWeldedLod(low, 0.25f, 180));
+            }
+        }
+    }
+    if (m.lodCount > 2) {
+        if (!m.lods[2].slots[size_t(HAIR)].indices.empty())
+            m.lods[2].slots[size_t(HAIR)] = simplifyWeldedLod(m.lods[2].slots[size_t(HAIR)], 0.06f, 120);
+        if (!m.lods[2].slots[size_t(GLOW)].indices.empty())
+            m.lods[2].slots[size_t(GLOW)] = simplifyWeldedLod(m.lods[2].slots[size_t(GLOW)], 0.08f, 32);
+    }
+    return true;
+}
+
 }  // namespace
 
 const char* archetypeName(Archetype a) {
@@ -926,9 +1320,24 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     m.lodCount = std::clamp(opts.lods, 1, CharacterModel::LODS);
     Sculptor S(a);
     for (int lod = 0; lod < CHARACTER_LODS; ++lod) S.weaponTriangles[size_t(lod)] = opts.policy.weaponTriangles(lod);
-    sculpt::sculptCharacter(S);
+    const char* glbPath = heroGlbPath(a);
+    bool glbLoaded = false;
+    if (glbPath && !resolveAssetPath(glbPath).empty()) {
+        S.buildBody();
+        S.skin();
+        sculpt::attachWeapons(S);
+        for (Layer& L : S.layers) L.finish();
+        glbLoaded = appendHeroGlbOutfit(S, glbPath, m);
+    }
+    if (!glbLoaded) {
+        S.layers.clear();
+        S.rigid.clear();
+        S.vents.clear();
+        S.modelled.clear();
+        S.body.clear();
+        sculpt::sculptCharacter(S);
+    }
 
-    // layers are independent: mesh them in parallel, merge in layer order (deterministic)
     std::vector<LayerMeshes> parts(S.layers.size());
     auto work = [&](int begin, int end) {
         for (int i = begin; i < end; ++i) meshLayer(S, size_t(i), m.lodCount, parts[size_t(i)]);
@@ -947,26 +1356,35 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
             MeshData fitted = fitMakeHumanMesh(S, src);
-            if (slots[k] == SKIN) hairShadow(S.layers, fitted);
-            static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0025f, 0.006f};
-            static constexpr float BODY_ERR[CharacterModel::LODS] = {0.002f, 0.006f, 0.009f};
-            const std::vector<MeshData> skinParts = splitSkin(S, fitted, slots[k] == SKIN);
+            if (glbLoaded && slots[k] == SKIN) cullGlbOccludedSkin(m, fitted);
+            if (slots[k] == SKIN && !glbLoaded) hairShadow(S.layers, fitted);
+            static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
+            static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0005f, 0.003f, 0.007f};
+            const std::vector<MeshData> skinParts = splitSkin(S, fitted, slots[k] == SKIN && !glbLoaded);
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 const bool lashesInvisibleInCrowd = slots[k] == LASH && lod == 2;
                 if (lashesInvisibleInCrowd) continue;
                 MeshData& dst = m.lods[size_t(lod)].slots[size_t(slots[k])];
-                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_HEAD], DETAIL_ERR[lod]));
-                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));
-                appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_BODY], BODY_ERR[lod]));
+                if (glbLoaded && lod == 2) {
+                    if (slots[k] == SKIN) {
+                        appendMesh(dst, simplifyWeldedLod(skinParts[SKIN_HEAD], 0.06f, 160));
+                        appendMesh(dst, simplifyWeldedLod(skinParts[SKIN_BODY], 0.08f, 100));
+                    } else if (slots[k] == EYES) {
+                        appendMesh(dst, simplifyWeldedLod(fitted, 0.05f, 24));
+                    }
+                } else {
+                    appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_HEAD], DETAIL_ERR[lod]));
+                    appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));
+                    appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_BODY], BODY_ERR[lod]));
+                }
             }
         }
     }
-    // hand-modelled armour: simplified per LOD (like the sculpted layers), skinned 100 % to its bone
-    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.003f, 0.009f, 0.012f};
+    static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
             if (lod == CHARACTER_LODS - 1 && proxyCovers(part.slot)) continue;
-            static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.012f, 0.025f, 0.06f};
+            static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.004f, 0.015f, 0.045f};
             mm::hs::Soup soup = part.soup;
             if (lod > 0) mm::hs::dropSmall(soup, MODELLED_MIN_PART[lod]);
             mm::hs::simplify(soup, MODELLED_ERR[lod]);
@@ -992,7 +1410,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         }
     m.rigid = std::move(S.rigid);
     constexpr int PROXY_LOD = CHARACTER_LODS - 1;
-    if (m.lodCount == CHARACTER_LODS) {
+    if (m.lodCount == CHARACTER_LODS && !glbLoaded) {
         size_t kept = 0, weapons2 = 0;
         for (int s = 0; s < SLOT_COUNT; ++s)
             if (!proxyCovers(s)) kept += m.lods[PROXY_LOD].slots[size_t(s)].indices.size() / 3;
@@ -1001,13 +1419,32 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         const size_t body = totalBudget > weapons2 + kept + 64 ? totalBudget - weapons2 : opts.policy.bodyTriangles(PROXY_LOD);
         buildProxy(S, m.lods[PROXY_LOD - 1], m.lods[PROXY_LOD], body > kept + 64 ? body - kept : 64);
     }
-    static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.006f, 0.014f, 0.02f};
+    static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.016f};
+    static constexpr float GLB_BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.06f};
     for (int lod = 0; lod < m.lodCount; ++lod) {
         size_t weapons = 0;
         for (const RigidPart& p : m.rigid) weapons += p.lods[size_t(lod)].indices.size() / 3;
         const size_t budget = opts.policy.triangles[size_t(lod)];
-        fitTriangleBudget(m.lods[size_t(lod)], budget > weapons ? std::max<size_t>(budget - weapons, opts.policy.bodyTriangles(lod) / 2) : opts.policy.bodyTriangles(lod) / 2,
-                          BUDGET_ERROR[lod]);
+        const size_t targetBody = budget > weapons ? std::max<size_t>(budget - weapons, opts.policy.bodyTriangles(lod) / 2) : opts.policy.bodyTriangles(lod) / 2;
+        if (glbLoaded && lod == 2) {
+            size_t curOutfit = 0, exempt = 0;
+            for (int s = 0; s < SLOT_COUNT; ++s) {
+                const size_t tr = m.lods[2].slots[size_t(s)].indices.size() / 3;
+                if (budgetExempt(s)) exempt += tr;
+                else curOutfit += tr;
+            }
+            const size_t outfitTarget = targetBody > exempt ? targetBody - exempt : targetBody / 4;
+            if (curOutfit > outfitTarget && curOutfit > 0) {
+                for (int s = 0; s < SLOT_COUNT; ++s) {
+                    MeshData& slot = m.lods[2].slots[size_t(s)];
+                    const size_t tr = slot.indices.size() / 3;
+                    if (tr == 0 || budgetExempt(s)) continue;
+                    const size_t share = std::max<size_t>(16, size_t(double(outfitTarget) * double(tr) / double(curOutfit)));
+                    if (share < tr) slot = simplifyWeldedLod(slot, 0.25f, share);
+                }
+            }
+        }
+        fitTriangleBudget(m.lods[size_t(lod)], targetBody, glbLoaded ? GLB_BUDGET_ERROR[lod] : BUDGET_ERROR[lod]);
     }
     m.vents = std::move(S.vents);
     m.skel = S.mh ? S.mh->skel : S.r.skel;

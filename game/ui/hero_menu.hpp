@@ -59,7 +59,7 @@ struct HeroEquip {
 class HeroMenu {
 public:
     bool isOpen() const { return open_; }
-    void open(const ArmourSet& worn, Species species);
+    void open(const ArmourSet& worn, Species species, ClassId cls = ClassId::Count);
     void close() { open_ = false; }
 
     HeroColumn column() const { return column_; }
@@ -106,6 +106,7 @@ private:
     int hoveredChannel_ = -1;
     int hoveredSwatch_ = -1;
     Species species_ = Species::Human;
+    ClassId classId_ = ClassId::Count;
     std::vector<int> items_;
 };
 
