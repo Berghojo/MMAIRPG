@@ -25,6 +25,8 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
 bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterModel& out);
 /** 64-bit FNV-1a of a file's bytes (0 if unreadable). */
 uint64_t fileHash(const std::string& path);
+/** Hash over every hand-modelled asset (.mmm under modelAssetDir()): a re-exported weapon invalidates the cache. */
+uint64_t modelAssetsHash();
 /** Fingerprint of everything that shapes the meshes: the executable (size + mtime, i.e. the sculpting
  * code it was built from) and the MakeHuman asset's bytes. */
 uint64_t characterBuildStamp(const std::string& executable);

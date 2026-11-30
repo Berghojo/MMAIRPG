@@ -1,5 +1,6 @@
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <set>
@@ -29,6 +30,7 @@
 #include "game/sim/raid_view.hpp"
 #include "game/ui/raid_layout.hpp"
 #include "game/content/minimap_map.hpp"
+#include "game/content/model_asset.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -4384,6 +4386,92 @@ TEST("Symbole: Atlas fuer alle Klassenfaehigkeiten, deterministisch, Rahmen deck
     CHECK_EQ(int(seen.size()), game::SKILL_ICON_COUNT);  // no two skills share an icon
     const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Schuetze, 7));
     CHECK(uv[0] > 7.0f / 8 && uv[2] < 1 && uv[1] > 0.75f && uv[3] < 1);
+}
+
+namespace {
+struct AssetBytes {
+    std::vector<uint8_t> bytes;
+    template <class T>
+    void put(T v) {
+        const size_t at = bytes.size();
+        bytes.resize(at + sizeof(T));
+        std::memcpy(bytes.data() + at, &v, sizeof(T));
+    }
+    void triangle(float z) {
+        put<uint32_t>(3);
+        for (float x : {0.0f, 1.0f, 0.0f}) put(x), put(x * 0.5f), put(z);
+        put<uint32_t>(3);
+        for (uint32_t i : {0u, 1u, 2u}) put(i);
+    }
+};
+AssetBytes twoLodAsset(uint8_t slot, uint32_t lastIndex) {
+    AssetBytes a;
+    for (char c : {'M', 'M', 'M', 'A'}) a.put(c);
+    a.put<uint32_t>(1), a.put<uint32_t>(2), a.put<uint32_t>(2);
+    a.put<uint8_t>(game::METAL), a.put<uint8_t>(0);
+    for (int k = 0; k < 7; ++k) a.put(0.0f);
+    a.triangle(0.1f), a.put<uint32_t>(0), a.put<uint32_t>(0);
+    a.put<uint8_t>(slot), a.put<uint8_t>(2);
+    for (float v : {0.0f, 0.1f, 0.2f, 0.0f, 0.0f, 1.0f, 2.0f}) a.put(v);
+    a.triangle(0.3f);
+    a.put<uint32_t>(3);
+    for (float x : {0.0f, 1.0f, 0.0f}) a.put(x), a.put(x), a.put(0.3f);
+    a.put<uint32_t>(3), a.put<uint32_t>(0), a.put<uint32_t>(1), a.put<uint32_t>(lastIndex);
+    a.put<uint32_t>(1);
+    for (float v : {0.0f, 0.2f, 1.0f, 0.0f, 1.0f, 0.0f, 0.1f}) a.put(v);
+    return a;
+}
+}  // namespace
+
+TEST("Modell-Assets: .mmm mit LOD-Kette, beweglichen Teilen und Ventilen wird gelesen, kaputte Dateien abgelehnt") {
+    const auto asset = game::parseModelAsset(twoLodAsset(game::TRIM, 2).bytes);
+    CHECK(asset.has_value());
+    if (!asset) return;
+    CHECK_EQ(asset->lodCount, 2);
+    CHECK_EQ(asset->parts.size(), size_t(2));
+    CHECK_EQ(asset->parts[0].lods[0].triangles(), size_t(1));
+    CHECK(asset->parts[0].lods[1].idx.empty());
+    CHECK_EQ(int(asset->parts[1].motion), 2);
+    CHECK_NEAR(asset->parts[1].pivot.z, 0.2f, 1e-6f);
+    CHECK_NEAR(asset->parts[1].amount, 2.0f, 1e-6f);
+    CHECK_EQ(asset->vents.size(), size_t(1));
+    CHECK_NEAR(asset->vents[0].size, 0.1f, 1e-6f);
+    CHECK(!game::parseModelAsset(twoLodAsset(game::TRIM, 3).bytes));
+    CHECK(!game::parseModelAsset(twoLodAsset(uint8_t(game::SLOT_COUNT), 2).bytes));
+    AssetBytes truncated = twoLodAsset(game::TRIM, 2);
+    truncated.bytes.pop_back();
+    CHECK(!game::parseModelAsset(truncated.bytes));
+    AssetBytes trailing = twoLodAsset(game::TRIM, 2);
+    trailing.put<uint8_t>(0);
+    CHECK(!game::parseModelAsset(trailing.bytes));
+    CHECK(!game::loadModelAsset(game::modelAssetDir() + "/gibt_es_nicht.mmm"));
+}
+
+namespace {
+void checkHandMadeWeapon(const std::string& name) {
+    const auto asset = game::loadModelAsset(game::modelAssetDir() + "/weapons/" + name + ".mmm");
+    if (!asset) return;
+    const game::CharacterLodPolicy policy;
+    std::vector<size_t> triangles(size_t(asset->lodCount), 0);
+    for (const game::ModelAssetPart& part : asset->parts) {
+        for (size_t lod = 0; lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].triangles();
+        if (part.motion == 0) continue;
+        CHECK(!part.lods[0].idx.empty());
+        CHECK_NEAR(length(part.axis), 1.0f, 1e-3f);
+        CHECK(part.amount > 0);
+    }
+    CHECK(triangles[0] > 0);
+    for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
+    for (size_t lod = 0; lod < triangles.size() && lod < size_t(game::CHARACTER_LODS); ++lod)
+        CHECK(triangles[lod] <= policy.weaponTriangles(int(lod)) * 2 + 32);
+    for (const game::ModelAssetVent& vent : asset->vents) CHECK(vent.size > 0 && std::abs(length(vent.dir) - 1.0f) < 1e-3f);
+}
+}  // namespace
+
+TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waffenbudget, Dampfteile in LOD0") {
+    for (int w = 1; w < int(game::Weapon::Count); ++w) checkHandMadeWeapon(game::weaponAssetName(game::Weapon(w)));
+    for (int o = 1; o < int(game::Offhand::Count); ++o) checkHandMadeWeapon(game::offhandAssetName(game::Offhand(o)));
+    CHECK(game::weaponFromAsset(game::Weapon::Rifle));
 }
 
 TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige Groesse") {

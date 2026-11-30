@@ -14,6 +14,14 @@ README.md (German) describes features and architecture; this file covers how to 
   back, single-sided cloth). Tests check validity and budgets (indices, skin weights, every LOD cheaper than the nearer
   one, triangle budgets), never a fixed LOD count or a garment shape a generator happened to produce.
 - Seeded determinism (invariant 4) still holds for the sim and whatever world generation remains.
+- Blender workflow: one authored script per asset under `tools/blender/<kind>/` (a fixed model, no seeds or random
+  variation) builds the scene with `tools/blender/mm_kit.py` and writes the committed `.blend` plus the engine file
+  `.mmm` under `assets/models/<kind>/` (`tools/blender/mm_export.py`: collections `LOD0..LODn`, material name = engine
+  slot, moving parts = objects with `mm_motion`/`mm_amount` (pivot = origin, axis = local +Z), vents = empties with
+  `mm_vent`). Run with Blender's Python module (`pip install bpy==5.3.0`, Python 3.13): `python -I tools/blender/weapons/rifle.py`;
+  `MM_PREVIEW=<dir>` adds Cycles CPU renders per LOD. Coordinates are engine metres, no axis conversion. Weapons load
+  through `game/content/model_asset.*` (`weaponAssetName`); a missing `.mmm` falls back to the code model, and the
+  asset hash is part of the model cache stamp.
 
 ## Quality gate
 

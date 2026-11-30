@@ -205,6 +205,10 @@ Koepfe (Regler Kopf 0.33 -> 0.16). Frau: 8.0 Koepfe, Gelenke 0.19, Spannweite 0.
 - Auch weiche Kleidung (Maentel) wird modelliert; die Anpassung an gemorphte Koerper uebernimmt ein Wrap-Deformer
   statt des Sculptors.
 - Abnahme: Pilot-Teile im Vergleichsstand messbar naeher am Konzept, Bench (Potato, 1080p) im Budget.
+- Stand: Importpfad fertig (`tools/blender/mm_export.py` -> `.mmm`, `game/content/model_asset.*`, Waffen ueber
+  `weaponAssetName`/`offhandAssetName`, Code-Modell als Rueckfall). Erstes Teil: Dampfgewehr
+  (`tools/blender/weapons/rifle.py`, 4160/2864/396 Dreiecke in drei eigenen LOD-Stufen). Das Figurenbudget ist dafuer
+  auf 16000/8000/1600 verdoppelt (Waffen weiter 19 %).
 
 ### Phase 2: stilisierter Koerper (Muskeln)
 

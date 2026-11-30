@@ -1,0 +1,322 @@
+import math
+import os
+import sys
+
+import bpy
+import bmesh
+import mathutils
+
+from mm_export import SLOTS, export
+
+PREVIEW_COLOURS = {
+    "SKIN": ((0.62, 0.42, 0.33), 0.5, 0.0),
+    "CLOTH": ((0.18, 0.14, 0.11), 0.85, 0.0),
+    "CLOTH2": ((0.28, 0.2, 0.13), 0.8, 0.0),
+    "LEATHER": ((0.26, 0.09, 0.04), 0.45, 0.0),
+    "METAL": ((0.07, 0.07, 0.075), 0.4, 1.0),
+    "TRIM": ((0.78, 0.52, 0.22), 0.3, 1.0),
+    "EYES": ((0.9, 0.9, 0.9), 0.2, 0.0),
+    "GLOW": ((1.0, 0.42, 0.08), 0.4, 0.0),
+    "HAIR": ((0.1, 0.07, 0.05), 0.6, 0.0),
+    "FLESH": ((0.5, 0.2, 0.2), 0.5, 0.0),
+    "LIPS": ((0.5, 0.25, 0.25), 0.5, 0.0),
+    "LASH": ((0.02, 0.02, 0.02), 0.8, 0.0),
+}
+GLOW_STRENGTH = 6.0
+WELD_DISTANCE = 1e-6
+ENGINE_CREASE_DEGREES = 40.0
+
+
+def new_scene(lod_count):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for level in range(lod_count):
+        bpy.context.scene.collection.children.link(bpy.data.collections.new(f"LOD{level}"))
+
+
+def material(slot):
+    if slot not in SLOTS:
+        raise SystemExit(f"{slot} is not an engine slot {SLOTS}")
+    found = bpy.data.materials.get(slot)
+    if found:
+        return found
+    colour, roughness, metallic = PREVIEW_COLOURS[slot]
+    made = bpy.data.materials.new(slot)
+    made.diffuse_color = (*colour, 1.0)
+    made.use_nodes = True
+    shader = made.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Base Color"].default_value = (*colour, 1.0)
+    shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Metallic"].default_value = metallic
+    if slot == "GLOW":
+        shader.inputs["Emission Color"].default_value = (*colour, 1.0)
+        shader.inputs["Emission Strength"].default_value = GLOW_STRENGTH
+    return made
+
+
+def vec(v):
+    return mathutils.Vector(v)
+
+
+def translate(x, y, z):
+    return mathutils.Matrix.Translation((x, y, z))
+
+
+def rotate(degrees, axis):
+    return mathutils.Matrix.Rotation(math.radians(degrees), 4, axis)
+
+
+def frame(origin, direction):
+    z = vec(direction).normalized()
+    helper = vec((0, 1, 0)) if abs(z.y) < 0.9 else vec((1, 0, 0))
+    x = helper.cross(z).normalized()
+    y = z.cross(x)
+    m = mathutils.Matrix.Identity(4)
+    for row in range(3):
+        m[row][0], m[row][1], m[row][2], m[row][3] = x[row], y[row], z[row], origin[row]
+    return m
+
+
+def lathe(profile, segments, matrix=None):
+    """Revolves (radius, z) pairs around local +Z; a radius of 0 closes the end in one pole."""
+    bm = bmesh.new()
+    rings = []
+    for radius, z in profile:
+        if radius <= 0:
+            rings.append([bm.verts.new((0, 0, z))])
+            continue
+        ring = []
+        for k in range(segments):
+            a = 2 * math.pi * k / segments
+            ring.append(bm.verts.new((radius * math.cos(a), radius * math.sin(a), z)))
+        rings.append(ring)
+    for below, above in zip(rings, rings[1:]):
+        if len(below) == 1 and len(above) == 1:
+            continue
+        for k in range(segments):
+            n = (k + 1) % segments
+            if len(below) == 1:
+                bm.faces.new((below[0], above[n], above[k]))
+            elif len(above) == 1:
+                bm.faces.new((below[k], below[n], above[0]))
+            else:
+                bm.faces.new((below[k], below[n], above[n], above[k]))
+    if len(rings[0]) > 1:
+        bm.faces.new(list(reversed(rings[0])))
+    if len(rings[-1]) > 1:
+        bm.faces.new(rings[-1])
+    return place(bm, matrix)
+
+
+def tube(radius, z0, z1, segments, bevel=0.0, matrix=None):
+    b = min(bevel, radius * 0.5, abs(z1 - z0) * 0.4)
+    if b > 0:
+        profile = [(0, z0), (radius - b, z0), (radius, z0 + b), (radius, z1 - b), (radius - b, z1), (0, z1)]
+    else:
+        profile = [(0, z0), (radius, z0), (radius, z1), (0, z1)]
+    return lathe(profile, segments, matrix)
+
+
+def ring(outer, inner, z0, z1, segments, matrix=None):
+    """A band with a hole (collar, scope ring): outer wall, inner wall, flat ends."""
+    bm = bmesh.new()
+    loops = []
+    for radius, z in ((outer, z0), (outer, z1), (inner, z1), (inner, z0)):
+        loops.append([bm.verts.new((radius * math.cos(2 * math.pi * k / segments),
+                                    radius * math.sin(2 * math.pi * k / segments), z)) for k in range(segments)])
+    for i in range(4):
+        a, b = loops[i], loops[(i + 1) % 4]
+        for k in range(segments):
+            n = (k + 1) % segments
+            bm.faces.new((a[k], a[n], b[n], b[k]))
+    return place(bm, matrix)
+
+
+def box(center, half, bevel=0.0, segments=1, matrix=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=2.0)
+    bmesh.ops.scale(bm, vec=vec(half), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=vec(center), verts=bm.verts)
+    if bevel > 0 and segments > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=segments, profile=0.5,
+                        affect="EDGES", clamp_overlap=True)
+    return place(bm, matrix)
+
+
+def slab(outline, half_thickness, bevel=0.0, segments=1, matrix=None):
+    """Extrudes a side outline given as (z, y) pairs across X (a stock, a guard plate, a blade)."""
+    bm = bmesh.new()
+    front = [bm.verts.new((half_thickness, y, z)) for z, y in outline]
+    back = [bm.verts.new((-half_thickness, y, z)) for z, y in outline]
+    if signed_area(outline) > 0:
+        front.reverse()
+        back.reverse()
+    count = len(front)
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for k in range(count):
+        n = (k + 1) % count
+        bm.faces.new((back[k], back[n], front[n], front[k]))
+    if bevel > 0 and segments > 0:
+        rims = [e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) < 1e-9]
+        bmesh.ops.bevel(bm, geom=rims, offset=bevel, segments=segments, profile=0.5, affect="EDGES",
+                        clamp_overlap=True)
+    return place(bm, matrix)
+
+
+def signed_area(outline):
+    return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
+
+
+def sweep(radius, path, segments, matrix=None):
+    """A round tube along a polyline (pipes, hoses), capped at both ends."""
+    bm = bmesh.new()
+    loops = []
+    points = [vec(p) for p in path]
+    for i, p in enumerate(points):
+        ahead = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
+        m = frame(p, ahead)
+        loops.append([bm.verts.new(m @ vec((radius * math.cos(2 * math.pi * k / segments),
+                                             radius * math.sin(2 * math.pi * k / segments), 0)))
+                      for k in range(segments)])
+    for a, b in zip(loops, loops[1:]):
+        for k in range(segments):
+            n = (k + 1) % segments
+            bm.faces.new((a[k], a[n], b[n], b[k]))
+    bm.faces.new(list(reversed(loops[0])))
+    bm.faces.new(loops[-1])
+    return place(bm, matrix)
+
+
+def place(bm, matrix):
+    if matrix is not None:
+        bm.transform(matrix)
+    return bm
+
+
+def merge(pieces):
+    joined = bmesh.new()
+    mesh = bpy.data.meshes.new("merge")
+    for piece in pieces:
+        piece.to_mesh(mesh)
+        joined.from_mesh(mesh)
+        piece.free()
+    bpy.data.meshes.remove(mesh)
+    return joined
+
+
+class Model:
+    """One LOD of a hand-modelled asset: named objects in the LODn collection, one material slot each."""
+
+    def __init__(self, lod):
+        self.lod = lod
+        self.collection = bpy.data.collections[f"LOD{lod}"]
+
+    def add(self, name, slot, pieces, motion=None, pivot=(0, 0, 0), axis=(0, 0, 1), amount=0.0):
+        pieces = pieces if isinstance(pieces, list) else [pieces]
+        bm = merge(pieces)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD_DISTANCE)
+        mesh = bpy.data.meshes.new(f"{name}@{self.lod}")
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.shade_smooth()
+        mesh.set_sharp_from_angle(angle=math.radians(ENGINE_CREASE_DEGREES))
+        obj = bpy.data.objects.new(f"{name}@{self.lod}", mesh)
+        obj.data.materials.append(material(slot))
+        self.collection.objects.link(obj)
+        if motion:
+            placement = frame(pivot, axis)
+            mesh.transform(placement.inverted())
+            obj.matrix_world = placement
+            obj["mm_part"] = name
+            obj["mm_motion"] = motion
+            obj["mm_amount"] = amount
+        return obj
+
+    def vent(self, name, position, direction, size):
+        if self.lod != 0:
+            return
+        empty = bpy.data.objects.new(name, None)
+        empty.matrix_world = frame(position, direction)
+        empty["mm_vent"] = size
+        empty.empty_display_size = size
+        self.collection.objects.link(empty)
+
+
+def preview(path, lod=0, views=((1.6, -0.2, 0.55), (0.0, 0.3, 1.6)), target=(0, 0, 0.4), lens=50, size=(960, 540)):
+    """Cycles CPU renders of one LOD from each view position, written next to path (name_lodN_viewK.png)."""
+    scene = bpy.context.scene
+    for level, collection in enumerate(c for c in scene.collection.children if c.name.startswith("LOD")):
+        collection.hide_render = level != lod
+    world = bpy.data.worlds.new("studio")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.35, 0.36, 0.38, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    scene.world = world
+    sun = bpy.data.objects.new("key", bpy.data.lights.new("key", "SUN"))
+    sun.data.energy = 4.0
+    sun.rotation_euler = (math.radians(40), math.radians(25), math.radians(-30))
+    scene.collection.objects.link(sun)
+    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    camera.data.lens = lens
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.render.resolution_x, scene.render.resolution_y = size
+    stem, _ = os.path.splitext(path)
+    written = []
+    for k, eye in enumerate(views):
+        camera.matrix_world = look_at(vec(eye), vec(target))
+        scene.render.filepath = f"{stem}_lod{lod}_view{k}.png"
+        bpy.ops.render.render(write_still=True)
+        written.append(scene.render.filepath)
+    bpy.data.objects.remove(camera)
+    bpy.data.objects.remove(sun)
+    for collection in scene.collection.children:
+        collection.hide_render = False
+    return written
+
+
+def look_at(eye, target):
+    forward = (target - eye).normalized()
+    m = frame(eye, -forward)
+    up = vec((0, 1, 0))
+    x = up.cross(-forward)
+    if x.length < 1e-6:
+        return m
+    x.normalize()
+    y = (-forward).cross(x)
+    for row in range(3):
+        m[row][0], m[row][1], m[row][2] = x[row], y[row], -forward[row]
+    return m
+
+
+def closed_volume_report():
+    """Signed volume per mesh object: negative means inward-facing triangles."""
+    report = []
+    for obj in bpy.data.objects:
+        if obj.type != "MESH":
+            continue
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        volume = 0.0
+        for tri in mesh.loop_triangles:
+            a, b, c = (mesh.vertices[i].co for i in tri.vertices)
+            volume += a.dot(b.cross(c)) / 6.0
+        report.append((obj.name, volume))
+    return report
+
+
+def save_and_export(blend_path, asset_path):
+    inward = [(name, v) for name, v in closed_volume_report() if v < 0]
+    if inward:
+        raise SystemExit(f"inward-facing meshes: {inward}")
+    os.makedirs(os.path.dirname(blend_path), exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
+    return export(asset_path)
+
+
+def arguments():
+    return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]

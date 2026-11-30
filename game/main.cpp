@@ -56,7 +56,7 @@ void usage() {
         "  --class <klasse>          bollwerk|feldscher|klinge|schuetze (Standard klinge)\n"
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 220,70)\n"
-        "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 8000,4000,800)\n"
+        "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 16000,8000,1600)\n"
         "  --bots <0..4>             Bots in der Gruppe (Standard: auf 5 auffuellen)\n"
         "  --party-size <1..5>       Gruppengroesse inklusive Spieler, Rest Bots (Standard 5)\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
@@ -140,7 +140,7 @@ Args parse(int argc, char** argv) {
         } else if (k == "--figuren-budget") {
             const std::string v = val();
             if (!game::parseLodTriangles(v, a.game.characterLod)) {
-                std::fprintf(stderr, "Ungueltiges Dreiecksbudget '%s' (z. B. 8000,4000,800, absteigend)\n", v.c_str());
+                std::fprintf(stderr, "Ungueltiges Dreiecksbudget '%s' (z. B. 16000,8000,1600, absteigend)\n", v.c_str());
                 std::exit(2);
             }
         } else if (k == "--geschlecht" || k == "--sex") {
