@@ -34,6 +34,7 @@
 #include "game/content/minimap_map.hpp"
 #include "game/content/raid_boss_models.hpp"
 #include "game/content/model_asset.hpp"
+#include "game/content/projectile_props.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -4601,6 +4602,74 @@ TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt 
     for (int o = 1; o < int(game::Offhand::Count); ++o) measure(game::offhandAssetName(game::Offhand(o)), mostOff);
     for (size_t lod = 0; lod < mostMain.size(); ++lod) CHECK(mostMain[lod] + mostOff[lod] <= policy.weaponTriangles(int(lod)) * 2 + 32);
     CHECK(mostMain[0] > 4000);
+}
+
+TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Waffenslots, Masse in Metern") {
+    constexpr size_t MOST_TRIANGLES = 3000;
+    constexpr float LONGEST_METRES = 1.6f;
+    for (int p = 1; p < int(game::ProjectileProp::Count); ++p) {
+        const char* path = game::propAssetPath(game::ProjectileProp(p));
+        CHECK(path != nullptr);
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/" + path);
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        CHECK(asset->lodCount == 3);
+        std::vector<size_t> triangles(size_t(asset->lodCount), 0);
+        float longest = 0;
+        for (const game::ModelAssetPart& part : asset->parts) {
+            CHECK(part.slot == game::METAL || part.slot == game::TRIM || part.slot == game::LEATHER || part.slot == game::GLOW);
+            for (size_t lod = 0; lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].triangles();
+            for (const mm::Vec3& v : part.lods[0].p) longest = std::max(longest, length(v));
+        }
+        CHECK(triangles[0] > 100 && triangles[0] <= MOST_TRIANGLES);
+        for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
+        CHECK(longest > 0.05f && longest <= LONGEST_METRES);
+    }
+}
+
+TEST("Wurfmodelle: jede Klassenfertigkeit feuert ihr Geschoss, Wuerfe und Schuesse drehen sich passend") {
+    using game::ClassId;
+    using game::ProjectileProp;
+    CHECK(game::shotProp(ClassId::Bollwerk, 1).prop == ProjectileProp::Anchor);
+    CHECK(game::shotProp(ClassId::Bollwerk, 2).prop == ProjectileProp::SteamBolt);
+    CHECK(game::shotProp(ClassId::Feldscher, 0).prop == ProjectileProp::HealVial);
+    CHECK(game::shotProp(ClassId::Feldscher, 2).prop == ProjectileProp::AcidVial);
+    CHECK(game::shotProp(ClassId::Klinge, 2).prop == ProjectileProp::ThrownCleaver);
+    for (int skill : {-1, 0, 1, 4}) CHECK(game::shotProp(ClassId::Schuetze, skill).prop == ProjectileProp::Slug);
+    CHECK(game::shotProp(ClassId::Schuetze, 1).scale < game::shotProp(ClassId::Schuetze, -1).scale);
+    CHECK(game::lobProp(ClassId::Feldscher, 1, false).prop == ProjectileProp::MistCanister);
+    CHECK(game::lobProp(ClassId::Feldscher, -1, true).prop == ProjectileProp::MistCanister);
+    CHECK(game::lobProp(ClassId::Feldscher, 4, false).prop == ProjectileProp::ValveCanister);
+    CHECK(game::lobProp(ClassId::Schuetze, 2, false).prop == ProjectileProp::Grenade);
+    CHECK(game::lobProp(ClassId::Klinge, 0, false).prop == ProjectileProp::None);
+    CHECK(game::shotProp(ClassId::Klinge, 2).spin > 0);
+    CHECK(game::shotProp(ClassId::Schuetze, -1).spin == 0);
+    for (int p = 1; p < int(ProjectileProp::Count); ++p) {
+        const auto palette = game::propPalette(ProjectileProp(p));
+        CHECK(palette[game::GLOW].emissive > 0);
+        CHECK(palette[game::METAL].metal > 0);
+    }
+}
+
+TEST("Wurfmodelle: Platzierung richtet +Z entlang der Flugbahn aus, der Bogen beginnt und endet auf den Punkten") {
+    const game::PropSpec spec{game::ProjectileProp::Slug, 2.0f, 0.0f, {0, 0, 1}};
+    const mm::Mat4 east = game::propTransform(spec, {1, 2, 3}, mm::PI * 0.5f, 0.0f, 0.0f);
+    const mm::Vec3 forward = east.transformDir({0, 0, 1});
+    CHECK_NEAR(forward.x / length(forward), 1.0f, 1e-4f);
+    CHECK_NEAR(length(forward), 2.0f, 1e-4f);
+    CHECK_NEAR(east.transformPoint({0, 0, 0}).y, 2.0f, 1e-5f);
+    const mm::Mat4 climbing = game::propTransform({game::ProjectileProp::Slug, 1.0f, 0.0f, {0, 0, 1}}, {0, 0, 0}, 0.0f, 0.5f, 0.0f);
+    CHECK(climbing.transformDir({0, 0, 1}).y > 0.4f);
+    mm::Vec3 at;
+    float pitch = 0;
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 0.0f, at, pitch);
+    CHECK_NEAR(at.y, 1.0f, 1e-4f);
+    CHECK(pitch > 0);
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 1.0f, at, pitch);
+    CHECK_NEAR(at.x, 10.0f, 1e-4f);
+    CHECK(pitch < 0);
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 0.5f, at, pitch);
+    CHECK(at.y > 2.0f);
 }
 
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
