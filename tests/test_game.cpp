@@ -13,6 +13,7 @@
 #include "engine/render/texcodec.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/garment_asset.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/maps.hpp"
@@ -1341,6 +1342,31 @@ TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen a
     CHECK(shared > 100u);
 }
 
+namespace {
+
+float garmentFrontZ(const game::sculpt::Sculptor& S, float x, float y) {
+    const game::GarmentAsset* g = S.garments[game::EQ_TOP];
+    const game::ItemInfo& item = game::equippedItem(S.look, game::EQ_TOP);
+    float best = -1.0f;
+    for (const auto& part : game::fitGarment(*g, 0, *S.mh, {item.material, game::TRIM, game::LEATHER}, 0)) {
+        const mm::MeshData& md = part.second;
+        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+            const mm::MeshVertex& a = md.vertices[md.indices[t]];
+            const mm::MeshVertex& b = md.vertices[md.indices[t + 1]];
+            const mm::MeshVertex& c = md.vertices[md.indices[t + 2]];
+            const float d = (b.py - c.py) * (a.px - c.px) + (c.px - b.px) * (a.py - c.py);
+            if (std::fabs(d) < 1e-12f) continue;
+            const float u = ((b.py - c.py) * (x - c.px) + (c.px - b.px) * (y - c.py)) / d;
+            const float v = ((c.py - a.py) * (x - c.px) + (a.px - c.px) * (y - c.py)) / d;
+            if (u < 0 || v < 0 || u + v > 1) continue;
+            best = std::max(best, u * a.pz + v * b.pz + (1 - u - v) * c.pz);
+        }
+    }
+    return best;
+}
+
+}  // namespace
+
 TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Ausschnitt der Klinge") {
     using game::Archetype;
     const auto& r = game::humanoidRig();
@@ -1388,7 +1414,7 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         game::sculpt::sculptCharacter(S);
         const float y = (S.P(r.pelvis, {0, 0.12f, 0}).y + S.P(r.chest, {0, -0.05f, 0}).y) * 0.5f;
         const float skinZ = firstZ(S, [](const game::sculpt::Layer& L) { return L.equip < 0; }, 0.0f, y);
-        const float topZ = firstZ(S, top, 0.0f, y);
+        const float topZ = S.garments[game::EQ_TOP] ? garmentFrontZ(S, 0.0f, y) : firstZ(S, top, 0.0f, y);
         const bool bareMidriff = game::equippedItem(S.look, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF;
         CHECK_EQ(topZ < skinZ + 0.004f, bareMidriff);
     }
