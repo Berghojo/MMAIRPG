@@ -758,15 +758,15 @@ MeshData simplifyWeldedLod(const MeshData& src, float maxError, size_t target) {
     return out;
 }
 
-void cullGlbOccludedSkin(const CharacterModel& glbOwner, MeshData& skinMesh) {
+void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& skinMesh) {
     if (skinMesh.indices.empty()) return;
     struct OcclTri {
         Vec3 a, e1, e2, n;
     };
     std::vector<OcclTri> tris;
     Vec3 bLo{1e9f, 1e9f, 1e9f}, bHi{-1e9f, -1e9f, -1e9f};
-    for (int s : {CLOTH, CLOTH2, LEATHER, METAL}) {
-        const MeshData& md = glbOwner.lods[0].slots[size_t(s)];
+    for (const MeshData* occluder : occluders) {
+        const MeshData& md = *occluder;
         for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
             const MeshVertex& va = md.vertices[md.indices[t]];
             const MeshVertex& vb = md.vertices[md.indices[t + 1]];
@@ -1330,7 +1330,47 @@ const std::vector<Mat4>& characterInverseBind() {
     return inv;
 }
 
+namespace {
+
+using GarmentLods = std::array<std::vector<std::pair<int, MeshData>>, CHARACTER_LODS>;
+
+GarmentLods fitGarments(const Sculptor& S, int lodCount) {
+    GarmentLods out;
+    if (!S.mh) return out;
+    for (size_t slot = 0; slot < S.garments.size(); ++slot) {
+        const GarmentAsset* g = S.garments[slot];
+        if (!g) continue;
+        const ItemInfo& item = equippedItem(S.look, EquipSlot(slot));
+        const MaterialRoles roles{item.material, TRIM, LEATHER};
+        for (int lod = 0; lod < lodCount; ++lod)
+            for (auto& part : fitGarment(*g, lod, *S.mh, roles, pieceTag(int(slot)))) out[size_t(lod)].push_back(std::move(part));
+    }
+    return out;
+}
+
+std::vector<const MeshData*> meshesOf(const std::vector<std::pair<int, MeshData>>& parts) {
+    std::vector<const MeshData*> out;
+    for (const auto& part : parts) out.push_back(&part.second);
+    return out;
+}
+
+std::vector<const MeshData*> nearOutfit(const CharacterModel& m) {
+    std::vector<const MeshData*> out;
+    for (int s : {CLOTH, CLOTH2, LEATHER, METAL}) out.push_back(&m.lods[0].slots[size_t(s)]);
+    return out;
+}
+
+void appendGarments(const std::vector<std::pair<int, MeshData>>& parts, CharacterLod& lod) {
+    for (const auto& [slot, mesh] : parts) {
+        MeshData copy = mesh;
+        appendMesh(lod.slots[size_t(slot)], std::move(copy));
+    }
+}
+
+}  // namespace
+
 CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
+    constexpr int PROXY_LOD = CHARACTER_LODS - 1;
     CharacterModel m;
     m.lodCount = std::clamp(opts.lods, 1, CharacterModel::LODS);
     Sculptor S(a);
@@ -1362,6 +1402,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     else work(0, n);
     for (size_t i = 0; i < parts.size(); ++i)
         for (int lod = 0; lod < m.lodCount; ++lod) appendMesh(m.lods[size_t(lod)].slots[size_t(S.layers[i].slot)], std::move(parts[i][size_t(lod)]));
+    const GarmentLods garments = fitGarments(S, m.lodCount);
     if (S.mh) {
         const MeshData* parts3[3] = {&S.mh->body, &S.mh->eyes, &S.mh->lashes};
         const int slots[3] = {SKIN, EYES, LASH};
@@ -1371,7 +1412,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
             MeshData fitted = fitMakeHumanMesh(S, src);
-            if (glbLoaded && slots[k] == SKIN) cullGlbOccludedSkin(m, fitted);
+            if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
+            if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted);
             if (slots[k] == SKIN && !glbLoaded) hairShadow(S.layers, fitted);
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0005f, 0.003f, 0.007f};
@@ -1395,6 +1437,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             }
         }
     }
+    for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) appendGarments(garments[size_t(lod)], m.lods[size_t(lod)]);
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
@@ -1427,7 +1470,6 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
-    constexpr int PROXY_LOD = CHARACTER_LODS - 1;
     if (m.lodCount == CHARACTER_LODS && !glbLoaded) {
         size_t kept = 0, weapons2 = 0;
         for (int s = 0; s < SLOT_COUNT; ++s)
@@ -1437,6 +1479,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         const size_t body = totalBudget > weapons2 + kept + 64 ? totalBudget - weapons2 : opts.policy.bodyTriangles(PROXY_LOD);
         buildProxy(S, m.lods[PROXY_LOD - 1], m.lods[PROXY_LOD], body > kept + 64 ? body - kept : 64);
     }
+    if (m.lodCount > PROXY_LOD) appendGarments(garments[PROXY_LOD], m.lods[PROXY_LOD]);
     static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.016f};
     static constexpr float GLB_BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.06f};
     for (int lod = 0; lod < m.lodCount; ++lod) {

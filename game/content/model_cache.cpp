@@ -185,7 +185,7 @@ uint64_t modelAssetsHash() {
     std::error_code ec;
     std::vector<fs::path> files;
     for (fs::recursive_directory_iterator it(modelAssetDir(), ec), end; !ec && it != end; it.increment(ec))
-        if (it->is_regular_file(ec) && it->path().extension() == ".mmm") files.push_back(it->path());
+        if (it->is_regular_file(ec) && (it->path().extension() == ".mmm" || it->path().extension() == ".mmb")) files.push_back(it->path());
     std::sort(files.begin(), files.end());
     uint64_t h = 0;
     for (const fs::path& f : files) h = (h ^ fileHash(f.string())) * 1099511628211ull;
