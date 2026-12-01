@@ -126,6 +126,7 @@ void crest(const Dome& d, float size, hs::Soup& plate, hs::Soup& trim) {
 }  // namespace
 
 namespace {
+constexpr float CHEST_STRAP_OVER = 0.014f;
 const char* pauldronAssetName(PauldronStyle style) {
     switch (style) {
         case PauldronStyle::Rounded: return "pauldron_rounded";
@@ -381,6 +382,12 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lif
     const HumanoidRig& r = S.r;
     const int ch = r.chest;
     const Vec3 c0 = S.P(ch, {0, 0, 0});
+    {
+        LoftStyle st;
+        st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8;
+        const Loft& body = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), CHEST_STRAP_OVER + lift, c0.y - 0.3f, c0.y + 0.2f, st);
+        if (emitLoftArmourAsset(S, cross ? "harness_cross" : "bandolier", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f)) return;
+    }
     const float top = c0.y + 0.2f, hip = S.P(r.pelvis, {0, 0, 0}).y + 0.04f;
     hs::Soup strap, trim;
     const float off = 0.008f + lift;
