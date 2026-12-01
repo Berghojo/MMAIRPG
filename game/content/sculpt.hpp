@@ -322,6 +322,9 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
  * asset is missing, so the caller builds its code placeholder instead.
  */
 bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, float scale);
+bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRoles& roles, float scale = 1.0f);
+bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin, float nominalRadius,
+                         float lift);
 
 constexpr float NOMINAL_LIMB_RADIUS = 0.05f;
 
