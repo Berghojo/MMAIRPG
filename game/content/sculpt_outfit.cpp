@@ -2377,7 +2377,7 @@ void dressOutfit(Sculptor& S) {
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
     const bool modelledTop = S.garments[EQ_TOP] != nullptr;
     if ((top.variant & TV_CROSS_HARNESS) && !modelledTop) drapedCoattails(S, CLOTH2, TRIM);
-    if (!modelledTop && (torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
+    if (!modelledTop && ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster)) coatCollar(S, tm, TRIM);
     if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
         beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);

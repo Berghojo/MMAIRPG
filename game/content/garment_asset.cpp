@@ -35,6 +35,11 @@ struct GarmentEntry {
 
 constexpr GarmentEntry GARMENTS[] = {
     {IT_GUNNER_JACKET, Fit::Masculine, "outfits/schuetze_duster_m"},
+    {IT_DUSTER, Fit::Any, "outfits/schuetze_duster_m"},
+    {IT_ARMOURED_DUSTER, Fit::Any, "outfits/schuetze_duster_m"},
+    {IT_FIELD_COAT, Fit::Masculine, "outfits/feldscher_coat_m"},
+    {IT_LEATHER_ARMOUR, Fit::Masculine, "outfits/klinge_leathers_m"},
+    {IT_PLATED_HORN, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
 };
 
 bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }

@@ -612,3 +612,135 @@ class Garment:
 def around(centre_z):
     """Outward direction from the vertical axis through (0, centre_z)."""
     return lambda p: np.stack([p[:, 0], np.zeros(len(p)), p[:, 2] - centre_z], axis=1)
+
+
+SKIRT_BONES = ("pelvis", "spine", "thigh", "shin")
+HANGING_BONES = ("pelvis", "spine", "thigh")
+FINE = np.linspace(0.0, math.pi, 91)
+
+
+def hip_centre(ref, y=1.0):
+    """Centre (x, z) of the hips' cross-section at height y."""
+    points = ref.slice(y, ("pelvis", "spine"))
+    return np.array([0.0, (points[:, 1].min() + points[:, 1].max()) / 2])
+
+
+def hanging_radii(ref, centre, heights, ease, flare):
+    """Hull radius of the hips and legs per height on FINE angles, never narrowing downwards, flaring to the last
+    height (most at the sides and back)."""
+    table = []
+    previous = None
+    for y in heights:
+        r = body_radius(ref, y, SKIRT_BONES, centre, FINE) + ease
+        if previous is not None:
+            r = np.maximum(r, previous)
+        previous = r
+        table.append(r)
+    table = np.array(table)
+    depth = smoothstep(heights[0], heights[-1], heights) if len(heights) > 1 else np.zeros(1)
+    side = np.sin(FINE) ** 2 + 0.6 * np.maximum(-np.cos(FINE), 0) ** 2
+    table += flare * depth[:, None] ** 1.6 * (0.45 + 0.55 * side)[None, :]
+    for k in range(len(table)):
+        table[k] = smooth_open(table[k], 6)
+    return table
+
+
+def hanging(ref, top, hem, rows, cols, span, ease=0.022, flare=0.07, thickness=0.006, piping=(), piping_width=0.012,
+            centre_y=1.0):
+    """Cloth hanging round the hips and legs on the left (x >= 0) from `top` down to `hem`: span(y) gives the angles
+    round the hips it covers at height y (0 the front, pi the back); a span reaching 0 or pi meets its mirror image
+    there. piping: borders ("top", "bottom", "first", "last") edged with a band. Returns (cloth, piping or None)."""
+    centre = hip_centre(ref, centre_y)
+    heights = np.linspace(top, hem, rows + 1)
+    radii = hanging_radii(ref, centre, heights, ease, flare)
+    grid, spans = [], []
+    for y, radius in zip(heights, radii):
+        a0, a1 = span(y)
+        angles = np.linspace(a0, a1, cols + 1)
+        r = np.interp(angles, FINE, radius)
+        x = r * np.sin(angles)
+        if a0 <= 0.0:
+            x[0] = 0.0
+        if a1 >= math.pi:
+            x[-1] = 0.0
+        grid.append(np.stack([x, np.full(cols + 1, y), centre[1] + r * np.cos(angles)], axis=1))
+        spans.append((a0, a1))
+    first = [max(spans[j][0], spans[j + 1][0]) > 0.0 for j in range(rows)]
+    last = [min(spans[j][1], spans[j + 1][1]) < math.pi for j in range(rows)]
+    outward = around(centre[1])
+    cloth = panel(grid, thickness, outward, open_cols=(first, last))
+    bands = [panel(edge_band(grid, edge, piping_width, thickness * 0.5, outward), 0.002, outward) for edge in piping]
+    return cloth, (merge(*bands) if bands else None)
+
+
+def hanging_binding(top, hem):
+    """Binding of cloth hanging from the hips: the thighs above the knees, a growing share of the pelvis downwards."""
+    middle = min(0.8, (top + hem) / 2)
+    return dict(region=HANGING_BONES, region_y=(0.62, top + 0.2), anchor="pelvis",
+                anchor_curve=[(top, 0.0), (middle, 0.35), (hem, 0.6)])
+
+
+def belt(ref, low, high, segments, ease, thickness=0.008, centre_y=1.0):
+    """A closed band round the hips between low and high, ease off the hull of both heights."""
+    centre = hip_centre(ref, centre_y)
+    angles = np.linspace(0.0, 2 * math.pi, segments + 1)
+    half = np.abs(np.angle(np.exp(1j * angles[:-1])))
+    r = np.maximum(*[np.interp(half, FINE, body_radius(ref, y, SKIRT_BONES, centre, FINE)) for y in (low, high)])
+    r = np.append(smooth_closed(r, 2), 0.0) + ease
+    r[-1] = r[0]
+    rows = [np.stack([r * np.sin(angles), np.full(segments + 1, y), centre[1] + r * np.cos(angles)], axis=1) for y in (high, low)]
+    return panel(rows, thickness, around(centre[1]))
+
+
+def stand_collar(hole, rows, cols, height, flare, gap, ease, thickness=0.005, back_rise=0.25):
+    """Left half of a collar standing on the neck hole, open `gap` radians either side of the front."""
+    angles = np.linspace(gap, math.pi, cols + 1)
+    grid = []
+    for j in range(rows + 1):
+        t = j / rows
+        grow = ease + flare * t * t
+        x = (hole.radii[0] + grow) * np.sin(angles)
+        z = hole.centre[1] + (hole.radii[1] + grow) * np.cos(angles)
+        y = hole.top - hole.tilt * (z - hole.centre[1]) - 0.015 + height * t * (1 - back_rise + back_rise * -np.cos(angles))
+        x[-1] = 0.0
+        grid.append(np.stack([x, y, z], axis=1))
+    return panel(grid, thickness, around(hole.centre[1]), open_cols=(None, [False] * rows))
+
+
+def clamp_sole(shell, floor=0.0):
+    """Flattens everything below the floor onto it: the sole of a boot."""
+    shell.v[:, 1] = np.maximum(shell.v[:, 1], floor)
+    return shell
+
+
+LODS = [
+    {"ratio": 0.42, "rows": 26, "cols": 20, "ring": 40, "collar": (5, 16)},
+    {"ratio": 0.17, "rows": 12, "cols": 10, "ring": 20, "collar": (2, 8)},
+    {"ratio": 0.05, "rows": 4, "cols": 5, "ring": 10, "collar": (0, 0)},
+]
+TORSO_REGION = ("pelvis", "spine", "chest", "neck", "shoulder", "upperarm", "forearm")
+
+
+def jacket(ref, neck, waist, wrist_at=0.93, ease=0.014, sleeve_ease=0.009, sleeve_cap=None, sleeveless=False, tilt=0.0):
+    """A fitted body from `waist` (rising tilt per metre to the front) up to the neck hole, with sleeves to wrist_at
+    along the forearm, caps to sleeve_cap along the upper arm, or none."""
+    hem = keep_above(waist, tilt)
+    rules = {"pelvis": [hem], "spine": [hem, neck], "chest": [hem, neck], "neck": [neck], "shoulder": [neck]}
+    if sleeve_cap is not None:
+        rules["upperarm"] = [across(ref, "upperarm_l", "forearm_l", sleeve_cap)]
+    elif not sleeveless:
+        wrist = across(ref, "forearm_l", "hand_l", wrist_at)
+        rules.update({"upperarm": [], "forearm": [wrist], "hand": [wrist]})
+    return fitted(ref, rules, lambda p, base: np.where(np.isin(base, ARM), sleeve_ease, ease))
+
+
+def bodice(ref, top, bottom, ease=0.008, top_tilt=0.0, bottom_tilt=0.0):
+    """A strapless bodice round chest and waist between two (tilted) planes."""
+    cuts = [keep_below(top, top_tilt), keep_above(bottom, bottom_tilt)]
+    return fitted(ref, {"pelvis": cuts, "spine": cuts, "chest": cuts}, lambda p, base: ease, smooth=30)
+
+
+def finished(shell, lod, settings, thickness):
+    """The LOD's decimation of a fitted shell, hemmed where it opens except on the far LOD."""
+    shape = decimated(shell, settings["ratio"])
+    return hemmed(shape, thickness) if lod < 2 else shape
