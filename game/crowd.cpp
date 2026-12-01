@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "engine/core/math.hpp"
+#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc_anim.hpp"
 
@@ -25,6 +26,7 @@ void Crowd::startBuild() {
     started_ = true;
     for (int r = 0; r < int(NpcRole::Count); ++r)
         for (int v = 0; v < npcLookVariants(NpcRole(r)); ++v) cache_.add(npcVariantLook(NpcRole(r), v));
+    for (const Appearance& look : allDistrictLooks()) cache_.add(look);
     // sculpting costs ~1.5 s of CPU per model: build on a separate pool while the rest of the content generates
     builder_ = std::thread([this] {
         // built models persist in ~/.cache/mmairpg, keyed by mesh + format + executable + body asset:
@@ -67,9 +69,11 @@ void Crowd::prepare(const NpcSim& sim) {
     const auto& npcs = sim.npcs();
     for (size_t i = views_.size(); i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
-        const Appearance look = npcLook(n.role, n.seed);
+        const bool sculpted = !models_.empty();
+        const Appearance look = sculpted ? districtCrowdLook(district_, n.role, n.seed)
+                                         : dressForDistrict(npcLook(n.role, districtSeed(district_, n.role, n.seed)), district_, n.role, n.seed);
         View v;
-        v.model = models_.empty() ? -1 : cache_.find(look);
+        v.model = sculpted ? cache_.find(look) : -1;
         v.look = slotMaterials(look);
         v.appearance = look;
         v.cls = n.role == NpcRole::Guard ? ClassId::Bollwerk : n.role == NpcRole::Lamplighter ? ClassId::Feldscher : ClassId::Schuetze;
@@ -80,6 +84,12 @@ void Crowd::prepare(const NpcSim& sim) {
         v.offhand = uint8_t(look.offhand());
         views_.push_back(std::move(v));
     }
+}
+
+void Crowd::restart(MapId district) {
+    district_ = district;
+    views_.clear();
+    shown_.clear();
 }
 
 void Crowd::update(const NpcSim& sim, float dt) {

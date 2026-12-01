@@ -58,8 +58,31 @@ struct CustomArmorSpec {
     uint32_t hideBodyMask = 0;
 };
 
+/** A hand-modelled garment (assets/models/outfits/<slug>_<m|f>.glb, tools/blender/outfits): cloth fitted to the
+ * body glbs, worn for `item` by the classes in `classMask` (bit 1 << ClassId, 0 = every class). It replaces the
+ * item's armour glb, or with `underArmour` is worn under it. Its glb carries its own hideBodyMask. */
+struct CustomGarmentSpec {
+    ItemId item = ITEM_NONE;
+    uint32_t classMask = 0;
+    const char* slug = "";
+    bool underArmour = false;
+};
+
+/** One glb drawn for an equipped item and the body regions it hides beside the ones its materials name. */
+struct EquipmentGlb {
+    std::string relPath;
+    uint32_t hideBodyMask = 0;
+};
+
 const std::vector<CustomArmorSpec>& customArmorCatalog();
+const std::vector<CustomGarmentSpec>& customGarmentCatalog();
 bool resolveArmorGlb(ItemId item, ClassId cls, Sex sex, std::string& outRelPath, uint32_t& outHideMask);
+bool resolveGarmentGlb(ItemId item, ClassId cls, Sex sex, std::string& outRelPath, bool& outUnderArmour);
+/** The glbs an equipped item draws: its garment (if one exists for the class), then its armour glb unless the
+ * garment replaces it. */
+std::vector<EquipmentGlb> resolveEquipmentGlbs(ItemId item, ClassId cls, Sex sex);
+/** Every garment glb path of the catalog, both sexes (preloading). */
+std::vector<std::string> customGarmentGlbPaths();
 std::string resolveBodyGlb(const Appearance& a, Sex sex);
 std::string resolveHairGlb(Hair hair, Sex sex);
 std::string resolveWeaponGlb(int itemId);

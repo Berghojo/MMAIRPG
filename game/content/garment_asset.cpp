@@ -1,0 +1,250 @@
+#include "game/content/garment_asset.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <mutex>
+#include <string>
+#include <tuple>
+
+#include "engine/core/bytes.hpp"
+#include "game/content/humanbody.hpp"
+#include "game/content/items.hpp"
+
+namespace game {
+
+namespace {
+
+using mm::MeshData;
+using mm::MeshVertex;
+using mm::SkinInfluence;
+using mm::Vec3;
+
+constexpr uint32_t GARMENT_BINDING_VERSION = 1;
+constexpr uint32_t MAX_BODY_VERTICES = 1u << 20;
+constexpr float GARMENT_CREASE_DEGREES = 40.0f;
+constexpr float LINING_AO = 0.55f;
+
+enum class Fit : uint8_t { Any, Masculine, Feminine };
+
+struct GarmentEntry {
+    ItemId item;
+    Fit fit;
+    const char* name;
+};
+
+constexpr GarmentEntry GARMENTS[] = {
+    {IT_GUNNER_JACKET, Fit::Masculine, "outfits/schuetze_duster_m"},
+    {IT_DUSTER, Fit::Any, "outfits/schuetze_duster_m"},
+    {IT_ARMOURED_DUSTER, Fit::Any, "outfits/schuetze_duster_m"},
+    {IT_FIELD_COAT, Fit::Masculine, "outfits/feldscher_coat_m"},
+    {IT_LEATHER_ARMOUR, Fit::Masculine, "outfits/klinge_leathers_m"},
+    {IT_PLATED_HORN, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
+};
+
+bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }
+
+bool readBind(mm::ByteReader& r, uint32_t bodyVertices, GarmentBind& b) {
+    b.lift = r.get<float>();
+    const float sx = r.get<float>(), sy = r.get<float>(), sz = r.get<float>();
+    b.slide = {sx, sy, sz};
+    b.anchorBone = r.get<uint8_t>();
+    b.anchorShare = r.get<uint8_t>();
+    r.get<uint16_t>();
+    float total = 0;
+    for (int k = 0; k < GARMENT_SKIN_VERTICES; ++k) {
+        b.vertex[size_t(k)] = r.get<uint32_t>();
+        b.weight[size_t(k)] = r.get<float>();
+        if (b.vertex[size_t(k)] >= bodyVertices || !(b.weight[size_t(k)] >= 0.0f)) return false;
+        total += b.weight[size_t(k)];
+    }
+    if (!r.good() || !(total > 1e-6f) || !std::isfinite(b.lift) || !std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(sz)) return false;
+    for (float& w : b.weight) w /= total;
+    return true;
+}
+
+std::optional<GarmentAsset> loadGarment(const std::string& name) {
+    const std::optional<ModelAsset>& model = cachedModelAsset(name + ".mmm");
+    if (!model) return std::nullopt;
+    std::vector<uint8_t> binding = mm::readFileBytes(modelAssetDir() + "/" + name + ".mmb");
+    if (binding.empty()) return std::nullopt;
+    return parseGarmentAsset(*model, std::move(binding));
+}
+
+struct BodySample {
+    std::vector<Vec3> position, normal;
+};
+
+BodySample sampleBody(const MeshData& skin) {
+    BodySample s;
+    s.position.reserve(skin.vertices.size());
+    s.normal.reserve(skin.vertices.size());
+    for (const MeshVertex& v : skin.vertices) {
+        s.position.push_back({v.px, v.py, v.pz});
+        s.normal.push_back(mm::unpackPackedVec3(v.normal));
+    }
+    return s;
+}
+
+struct FittedVertex {
+    Vec3 position, surface;
+    SkinInfluence skin;
+};
+
+SkinInfluence blendSkin(const GarmentBind& b, const MeshData& skin) {
+    std::array<float, 256> share{};
+    std::array<uint8_t, 4 * GARMENT_SKIN_VERTICES + 1> used{};
+    size_t usedCount = 0;
+    auto give = [&](uint8_t bone, float amount) {
+        if (amount <= 0.0f) return;
+        if (share[bone] == 0.0f) used[usedCount++] = bone;
+        share[bone] += amount;
+    };
+    const float anchor = float(b.anchorShare) / 255.0f;
+    for (int k = 0; k < GARMENT_SKIN_VERTICES; ++k) {
+        const SkinInfluence& s = skin.skin[b.vertex[size_t(k)]];
+        for (int j = 0; j < 4; ++j) give(s.bone[j], (1.0f - anchor) * b.weight[size_t(k)] * float(s.weight[j]) / 255.0f);
+    }
+    give(b.anchorBone, anchor);
+    std::sort(used.begin(), used.begin() + std::ptrdiff_t(usedCount), [&](uint8_t x, uint8_t y) { return share[x] > share[y] || (share[x] == share[y] && x < y); });
+    SkinInfluence out;
+    float kept = 0;
+    const size_t n = std::min<size_t>(usedCount, 4);
+    for (size_t j = 0; j < n; ++j) kept += share[used[j]];
+    int given = 0;
+    for (size_t j = 0; j < n; ++j) {
+        out.bone[j] = used[j];
+        out.weight[j] = uint8_t(std::lround(255.0f * share[used[j]] / std::max(kept, 1e-6f)));
+        given += out.weight[j];
+    }
+    out.weight[0] = uint8_t(std::clamp(int(out.weight[0]) + 255 - given, 0, 255));
+    return out;
+}
+
+FittedVertex fitVertex(const GarmentBind& b, const BodySample& body, const MeshData& skin) {
+    Vec3 surface{0, 0, 0}, normal{0, 0, 0};
+    for (int k = 0; k < GARMENT_SKIN_VERTICES; ++k) {
+        surface += body.position[b.vertex[size_t(k)]] * b.weight[size_t(k)];
+        normal += body.normal[b.vertex[size_t(k)]] * b.weight[size_t(k)];
+    }
+    const Vec3 n = length(normal) > 1e-6f ? normalize(normal) : Vec3{0, 0, 1};
+    return {surface + n * b.lift + b.slide, surface, blendSkin(b, skin)};
+}
+
+MeshData creasedMesh(const mm::hs::Soup& soup, const std::vector<FittedVertex>& fitted, uint8_t pieceTag) {
+    MeshData m;
+    const size_t triangles = soup.idx.size() / 3;
+    std::vector<Vec3> faceNormal(triangles);
+    std::vector<std::vector<uint32_t>> around(fitted.size());
+    for (size_t t = 0; t < triangles; ++t) {
+        const Vec3 a = fitted[soup.idx[t * 3]].position, b = fitted[soup.idx[t * 3 + 1]].position, c = fitted[soup.idx[t * 3 + 2]].position;
+        faceNormal[t] = cross(b - a, c - a);
+        for (int k = 0; k < 3; ++k) around[soup.idx[t * 3 + size_t(k)]].push_back(uint32_t(t));
+    }
+    const float cosCrease = std::cos(GARMENT_CREASE_DEGREES * mm::PI / 180.0f);
+    std::map<std::tuple<uint32_t, int, int, int>, uint32_t> made;
+    m.indices.reserve(soup.idx.size());
+    for (size_t t = 0; t < triangles; ++t) {
+        if (length(faceNormal[t]) < 1e-14f) continue;
+        const Vec3 nf = normalize(faceNormal[t]);
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t corner = soup.idx[t * 3 + size_t(k)];
+            Vec3 n{0, 0, 0};
+            for (uint32_t g : around[corner])
+                if (length(faceNormal[g]) > 1e-14f && dot(normalize(faceNormal[g]), nf) >= cosCrease) n += faceNormal[g];
+            n = length(n) > 1e-14f ? normalize(n) : nf;
+            const auto q = [](float v) { return int(std::lround(v * 511.0f)); };
+            const auto key = std::make_tuple(corner, q(n.x), q(n.y), q(n.z));
+            const auto it = made.find(key);
+            if (it != made.end()) {
+                m.indices.push_back(it->second);
+                continue;
+            }
+            const FittedVertex& f = fitted[corner];
+            const bool lining = dot(n, f.position - f.surface) < 0.0f;
+            const uint32_t v = m.vertex(f.position, n, 0, 0, 0, 0, 0, lining ? LINING_AO : 1.0f);
+            m.vertices[v].g = pieceTag;
+            m.skin.push_back(f.skin);
+            made.emplace(key, v);
+            m.indices.push_back(v);
+        }
+    }
+    return m;
+}
+
+}  // namespace
+
+std::optional<GarmentAsset> parseGarmentAsset(ModelAsset model, std::vector<uint8_t> binding) {
+    mm::ByteReader r(std::move(binding));
+    if (!r.magic("MMGB") || r.get<uint32_t>() != GARMENT_BINDING_VERSION) return std::nullopt;
+    GarmentAsset g;
+    g.bodyVertices = r.get<uint32_t>();
+    const uint32_t parts = r.get<uint32_t>(), lods = r.get<uint32_t>();
+    if (!r.good() || g.bodyVertices == 0 || g.bodyVertices > MAX_BODY_VERTICES || parts != model.parts.size() || lods != uint32_t(model.lodCount))
+        return std::nullopt;
+    g.bindsPerPartAndLod.resize(parts);
+    for (size_t p = 0; p < parts; ++p) {
+        g.bindsPerPartAndLod[p].resize(lods);
+        for (size_t lod = 0; lod < lods; ++lod) {
+            const uint32_t count = r.get<uint32_t>();
+            if (!r.good() || count != model.parts[p].lods[lod].p.size()) return std::nullopt;
+            std::vector<GarmentBind>& binds = g.bindsPerPartAndLod[p][lod];
+            binds.resize(count);
+            for (GarmentBind& b : binds)
+                if (!readBind(r, g.bodyVertices, b)) return std::nullopt;
+        }
+    }
+    if (r.left() != 0) return std::nullopt;
+    g.model = std::move(model);
+    return g;
+}
+
+const char* garmentAssetName(int item, bool feminine) {
+    const char* any = nullptr;
+    for (const GarmentEntry& e : GARMENTS) {
+        if (e.item != item || !fits(e.fit, feminine)) continue;
+        if (e.fit != Fit::Any) return e.name;
+        any = e.name;
+    }
+    return any;
+}
+
+const GarmentAsset* cachedGarment(int item, bool feminine) {
+    const char* name = garmentAssetName(item, feminine);
+    if (!name) return nullptr;
+    static std::mutex lock;
+    static std::map<std::string, std::optional<GarmentAsset>> cache;
+    const std::lock_guard<std::mutex> guard(lock);
+    auto [it, inserted] = cache.try_emplace(name);
+    if (inserted) it->second = loadGarment(name);
+    return it->second ? &*it->second : nullptr;
+}
+
+const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body) {
+    const GarmentAsset* g = cachedGarment(item, feminine);
+    if (!g || body.body.vertices.size() != g->bodyVertices || body.body.skin.size() != g->bodyVertices) return nullptr;
+    return g;
+}
+
+std::vector<std::pair<int, MeshData>> fitGarment(const GarmentAsset& garment, int lod, const HumanBody& body, const MaterialRoles& roles,
+                                                 uint8_t pieceTag) {
+    std::vector<std::pair<int, MeshData>> out;
+    if (lod < 0 || lod >= garment.model.lodCount) return out;
+    const BodySample sample = sampleBody(body.body);
+    const size_t bones = body.skel.size();
+    for (size_t p = 0; p < garment.model.parts.size(); ++p) {
+        const mm::hs::Soup& soup = garment.model.parts[p].lods[size_t(lod)];
+        if (soup.idx.empty()) continue;
+        const std::vector<GarmentBind>& binds = garment.bindsPerPartAndLod[p][size_t(lod)];
+        std::vector<FittedVertex> fitted;
+        fitted.reserve(binds.size());
+        for (GarmentBind b : binds) {
+            if (b.anchorBone >= bones) b.anchorShare = 0;
+            fitted.push_back(fitVertex(b, sample, body.body));
+        }
+        out.emplace_back(resolveSlot(garment.model.parts[p].slot, roles), creasedMesh(soup, fitted, pieceTag));
+    }
+    return out;
+}
+
+}  // namespace game

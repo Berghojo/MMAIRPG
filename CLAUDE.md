@@ -34,6 +34,21 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
+- Skinned garments (class clothing) are hand-modelled on the bind-pose MakeHuman body in `tools/blender/outfits/<name>.py`
+  (`mm_garment.py`) and written as `assets/models/outfits/<name>.mmm` (mesh with LODs, material roles) plus `<name>.mmb`
+  (per vertex and LOD: up to 4 body vertices with weights, lift along the body normal, slide, optional anchor bone).
+  `garment_asset.cpp` (`GARMENTS`: item, fit, asset) loads them; `garmentFor` refuses an asset whose body vertex count
+  differs from the loaded body. On the sculpt path (the default) `dressOutfit` still sculpts the item but marks its cloth
+  layers `proxy` (`StandIns`), `buildCharacter` fits the garment to the fitted body per LOD (`fitGarment`), culls the
+  skin under it and appends it to the slot meshes, so tests that probe the top must read the fitted mesh when
+  `Sculptor::garments[slot]` is set. The `.glb` garments under the same folder (`town_garments.py`, the class scripts' `--glb` mode, `mm_garment_glb.py`)
+  are only used by the old figures behind `--glb-figuren` (`resolveGarmentGlb`, `customGarmentGlbPaths`).
+- Townsfolk wear their district: `npc_wardrobe.*` holds a `DistrictWardrobe` per map (at least 2 tops and 2 trousers)
+  and `districtLooks(map)` composes 4 looks (Worker and Loiterer, both builds) from it. The sculpted crowd prebuilds the
+  34 role variants plus `allDistrictLooks()` (22 unique meshes) in the model cache before `Crowd::upload` (static mesh
+  pool), and `districtCrowdLook` gives half of the dressing roles one of those prebuilt looks; anything else must
+  stay a prebuilt mesh (a cache miss is not drawn). The cache stamp is the executable, so every rebuild pays the cold
+  build (about 46 s of waiting with 56 models).
 - Human bodies are sculpted by hand on the MakeHuman mesh (same topology, so UVs, weights, sliders and face stay valid):
   `tools/blender/bodies/human.py` applies brush strokes from `tools/blender/mm_sculpt.py` (inflate, grab, limb/torso
   cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
@@ -201,7 +216,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`HairFlow`) gives the mesher flow UVs (strands radiate from the crown, a parting or under the nose; the seam is
   unwrapped in `unwrapHairSeam`), and DYNAMIC_FS tiles the `CM_HAIR` character layer (strand albedo, normal, ao)
   in them and lights them with `shadeHair` (glsl_material.hpp: shifted strand highlights along the flow tangent).
-  Closed helms and hoods hide the hair, the iron helm clips it at its rim (`hairRim`). Stubble is the skin's beard
+  Closed helms and hoods hide the hair, the iron helm clips it at its rim (`hairRim`). Brimmed hats clip it with
+  their sculpted volume (hair inside another layer is dropped); when `emitHeadwearAsset` places a modelled hat,
+  that volume stays as an invisible proxy layer (`clipsHairUnderHat`), so the hair, its shading and the far proxy
+  hull keep working, and the face mask is added on top either way. The test 'ein modellierter Hut behaelt sein
+  Hutvolumen' checks each `armour/hat_*.mmm` covers the clipped hair. Stubble is the skin's beard
   shadow only (`humanbeard.*`, vertex byte r); `hairShadow` (characters.cpp) adds a soft hairline on the skin near
   every HAIR layer, and shaved areas (undercut, mohawk) are proxy HAIR layers that only darken the skin.
   Hair and facial hair enums are stored in looks: only append.

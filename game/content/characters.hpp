@@ -73,15 +73,15 @@ struct CharacterModel {
 
 /**
  * How characters trade detail for screen size. Each LOD has a triangle budget (body, clothes, armour and the weapons it
- * holds together; weaponShare of it goes to the weapons). The LOD is chosen by the character's projected height in
+ * holds together; weaponShare[lod] of it goes to the weapons). The LOD is chosen by the character's projected height in
  * pixels: below pixels[k] LOD k gives way to LOD k + 1, with a hysteresis band against flicker at the boundary.
  */
 struct CharacterLodPolicy {
-    std::array<uint32_t, CHARACTER_LODS> triangles{28000, 12000, 2400};
-    float weaponShare = 0.19f;
+    std::array<uint32_t, CHARACTER_LODS> triangles{56000, 24000, 2700};
+    std::array<float, CHARACTER_LODS> weaponShare{0.25f, 0.25f, 0.45f};
     std::array<float, CHARACTER_LODS - 1> pixels{180, 55};
     float hysteresis = 0.15f;
-    uint32_t bodyTriangles(int lod) const { return uint32_t(float(triangles[size_t(lod)]) * (1.0f - weaponShare)); }
+    uint32_t bodyTriangles(int lod) const { return uint32_t(float(triangles[size_t(lod)]) * (1.0f - weaponShare[size_t(lod)])); }
     uint32_t weaponTriangles(int lod) const { return triangles[size_t(lod)] - bodyTriangles(lod); }
 };
 /** LOD of a character `projectedPixels` tall on screen that showed `previous` last frame (-1: none yet). Leaving a LOD

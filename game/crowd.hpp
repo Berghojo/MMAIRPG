@@ -13,6 +13,7 @@
 #include "engine/gfx/sprite_batch.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/renderer.hpp"
+#include "game/content/maps.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/pbr_assets.hpp"
 #include "game/sim/npc.hpp"
@@ -33,6 +34,9 @@ public:
     bool ready() const { return !models_.empty(); }
     /** Looks of NPCs spawned since the last call (no-op until ready()). */
     void prepare(const NpcSim& sim);
+    /** Forgets the looks of the last population and dresses the next one from `district`'s wardrobe (call before
+     * preparing a fresh NpcSim). */
+    void restart(MapId district);
     /** Collects the barks of the last sim update and ages the shown ones. */
     void update(const NpcSim& sim, float dt);
 
@@ -113,6 +117,7 @@ private:
     std::vector<Draw> draws_;
     std::vector<Shown> shown_;
     Stats stats_;
+    MapId district_ = MapId::Innenstadt;
     int frame_ = 0;
     float time_ = 0;
     double simMs_ = 0, drawMs_ = 0;

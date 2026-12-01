@@ -1296,6 +1296,7 @@ void Game::updateNpcs(float dt) {
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
         npcs_->populate(count, hours_);
+        crowd_->restart(map_.id);
         crowd_->prepare(*npcs_);
         npcsPopulated_ = true;
     }

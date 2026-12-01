@@ -147,6 +147,10 @@ bool wearsBrimmedHat(const ItemInfo& head) {
     }
 }
 
+/** Headwear whose sculpted volume decides where the hair under it ends. A modelled piece of this kind keeps
+ * that volume as an invisible proxy: hair inside it is dropped and it shades the hair, as the sculpted hat did. */
+bool clipsHairUnderHat(const ItemInfo& head) { return wearsBrimmedHat(head); }
+
 bool wearsFaceMask(const ItemInfo& head) {
     if (!head.id) return false;
     const Headwear piece = Headwear(head.piece);
@@ -1936,6 +1940,38 @@ struct Outfit {
     }
 };
 
+struct StandIns {
+    enum Kind { CLOTH_ONLY, ALL_BUT_PLATE };
+    std::vector<size_t> layers;
+    std::pair<size_t, size_t> rivets{0, 0};
+
+    void replace(const Sculptor& S, EquipSlot slot, size_t from, Kind kind) {
+        if (!S.garments[size_t(slot)]) return;
+        for (size_t i = from; i < S.layers.size(); ++i) {
+            const int s = S.layers[i].slot;
+            const bool cloth = s == CLOTH || s == CLOTH2 || s == LEATHER;
+            if (cloth || (kind == ALL_BUT_PLATE && s == TRIM)) layers.push_back(i);
+        }
+    }
+    bool contains(size_t layer) const { return std::find(layers.begin(), layers.end(), layer) != layers.end(); }
+    template <class ShellRecord, class RivetRecord>
+    void retire(Sculptor& S, std::vector<ShellRecord>& shells, std::vector<RivetRecord>& rivetRecords) const {
+        for (size_t i : layers) S.layers[i].proxy = true;
+        shells.erase(std::remove_if(shells.begin(), shells.end(), [&](const ShellRecord& rec) { return contains(size_t(rec.layer)); }), shells.end());
+        rivetRecords.erase(rivetRecords.begin() + std::ptrdiff_t(rivets.first), rivetRecords.begin() + std::ptrdiff_t(rivets.second));
+    }
+};
+
+StandIns garmentsReplacingCloth(Sculptor& S, const ItemInfo& top, const ItemInfo& hose, const ItemInfo& shoes) {
+    S.garments.fill(nullptr);
+    if (S.mh) {
+        const bool feminine = S.ph.fem > 0.5f;
+        for (const ItemInfo* item : {&top, &hose, &shoes})
+            if (item->id) S.garments[size_t(item->slot)] = garmentFor(item->id, feminine, *S.mh);
+    }
+    return {};
+}
+
 }  // namespace
 
 void dressOutfit(Sculptor& S) {
@@ -1991,11 +2027,13 @@ void dressOutfit(Sculptor& S) {
     };
     const float base = S.automaton() ? 0.0f : SKIN_CLEARANCE;
     const float minHose = base + LAYER_GAP;
+    StandIns standIns = garmentsReplacingCloth(S, top, hose, shoes);
 
     const Torso torso = top.id ? Torso(top.piece) : Torso::None;
     const bool longGarment = torso == Torso::Robe;
     float hoseHips = base, hoseShin = base;
     const int hm = hose.material;
+    const size_t hoseFrom = S.layers.size();
     switch (hose.id ? Legwear(hose.piece) : Legwear::None) {
         case Legwear::Trousers:
             if (!longGarment) o.trousers(hm, hoseHips = hoseShin = std::max(0.008f, minHose));
@@ -2017,6 +2055,7 @@ void dressOutfit(Sculptor& S) {
             break;
         default: break;
     }
+    standIns.replace(S, EQ_TROUSERS, hoseFrom, StandIns::CLOTH_ONLY);
     if (hose.id && (hose.variant & LV_KNEES)) kneeCops(S, METAL, TRIM, hoseShin, !(hose.variant & LV_SHINS));  // gear boss: trousers
     if (hose.id && (hose.variant & LV_SHINS)) shinLames(S, METAL, TRIM, LEATHER, hoseShin);
     if (hose.id && (hose.variant & LV_THIGHS)) thighRig(S, LEATHER, TRIM, LEATHER, hoseShin, 3);
@@ -2039,6 +2078,7 @@ void dressOutfit(Sculptor& S) {
     const int sm = shoes.material;
     const uint32_t fv = shoes.variant;
     BootDetail bd;
+    const size_t shoesFrom = S.layers.size();
     switch (shoes.id ? Footwear(shoes.piece) : Footwear::None) {
         case Footwear::Boots:
             bd.top = fv & FV_BUCKLES ? -0.075f : Legwear(hose.piece) == Legwear::Breeches ? -0.1f : -0.16f;
@@ -2054,6 +2094,7 @@ void dressOutfit(Sculptor& S) {
         case Footwear::HighBoots: o.highBoots(sm, sm, -0.2f, std::max(0.006f, shoe)); break;  // armoured: FV_* parts below
         default: break;
     }
+    standIns.replace(S, EQ_SHOES, shoesFrom, StandIns::ALL_BUT_PLATE);
     const bool thighBoots = shoes.id && Footwear(shoes.piece) == Footwear::HighBoots;
     if (thighBoots) bd.straps = fv & FV_BUCKLES ? 3 : 0, bd.top = -0.02f;
     if (shoes.id && (!thighBoots || (fv & (FV_SHIN | FV_TOECAP)))) {
@@ -2077,6 +2118,7 @@ void dressOutfit(Sculptor& S) {
     };
     float outer = 0, sleeve = 0;  // how far the outermost torso / sleeve layer sits over the anatomy
     float sleeveEnd = -0.22f, sleeveBell = 0;  // the cut and the bell of the sleeves (brass cuffs sit over them)
+    const size_t torsoFrom = S.layers.size(), torsoRivetsFrom = o.rivetRecs.size();
     switch (torso) {
         case Torso::Shirt:
             o.tunic(tm, 0.0075f, -0.13f, 0.02f, false);
@@ -2314,6 +2356,9 @@ void dressOutfit(Sculptor& S) {
         }
         default: break;
     }
+    const bool clothUnderPlate = torso == Torso::Plated;
+    standIns.replace(S, EQ_TOP, torsoFrom, clothUnderPlate ? StandIns::CLOTH_ONLY : StandIns::ALL_BUT_PLATE);
+    if (S.garments[EQ_TOP] && !clothUnderPlate) standIns.rivets = {torsoRivetsFrom, o.rivetRecs.size()};
     // the short cape over a long coat: the coat's drape a little further out, down to the chest
     if (top.variant & TV_CAPE) {
         const size_t n = S.layers.size();
@@ -2334,8 +2379,9 @@ void dressOutfit(Sculptor& S) {
     // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
-    if (top.variant & TV_CROSS_HARNESS) drapedCoattails(S, CLOTH2, TRIM);
-    if ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
+    const bool modelledTop = S.garments[EQ_TOP] != nullptr;
+    if ((top.variant & TV_CROSS_HARNESS) && !modelledTop) drapedCoattails(S, CLOTH2, TRIM);
+    if (!modelledTop && ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster)) coatCollar(S, tm, TRIM);
     if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
         beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat, a.weapon() == Weapon::Cleaver);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
@@ -2409,28 +2455,28 @@ void dressOutfit(Sculptor& S) {
 
     const int km = head.material;
     const bool headModelled = head.id && emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER);
-    switch (head.id && !headModelled ? Headwear(head.piece) : Headwear::None) {
+    const bool hatStandIn = headModelled && clipsHairUnderHat(head);
+    const size_t hatFrom = S.layers.size();
+    switch (head.id && (!headModelled || hatStandIn) ? Headwear(head.piece) : Headwear::None) {
         case Headwear::Goggles: o.goggles(GLOW, TRIM, km); break;
         case Headwear::TopHat: o.topHat(km, CLOTH2); break;
         case Headwear::Bowler: o.bowler(km, CLOTH2); break;
         case Headwear::FlatCap: o.flatCap(km); break;
-        case Headwear::Hood:
-            o.hood(km);
-            if (head.variant & HV_FACE_MASK) o.faceMask(LEATHER);
-            break;
+        case Headwear::Hood: o.hood(km); break;
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
         case Headwear::DomeHelm: greatHelm(S, km, TRIM, (head.variant & HV_CRESTED) != 0); break;
         case Headwear::WideHat: o.wideHat(km); break;
-        case Headwear::GunnerHat:
-            o.gunnerHat(km);
-            if (head.variant & HV_FACE_MASK) o.faceMask(LEATHER);
-            break;
+        case Headwear::GunnerHat: o.gunnerHat(km); break;
         case Headwear::Circlet: valkyrieCirclet(S, km, TRIM); break;
         case Headwear::PlagueMask: plagueMask(S, km, TRIM, LEATHER); break;
         default: break;
     }
+    if (hatStandIn)
+        for (size_t i = hatFrom; i < S.layers.size(); ++i) S.layers[i].proxy = true;
+    if (wearsFaceMask(head)) o.faceMask(LEATHER);
     tag(EQ_HEAD);
+    standIns.retire(S, o.shellRecs, o.rivetRecs);
     o.finishModelledArmour();  // after every cut: the plates are trimmed by their final layers
 }
 

@@ -94,6 +94,7 @@ add_library(mm_game_logic STATIC
   game/content/sculpt_body.cpp
   game/content/sculpt_outfit.cpp
   game/content/model_asset.cpp
+  game/content/garment_asset.cpp
   game/content/weapons.cpp
   game/content/projectile_props.cpp
   game/content/armour_heavy.cpp

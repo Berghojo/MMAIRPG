@@ -159,6 +159,7 @@ void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool, bool heroes) {
             preloadGlb(p, pool);
         }
     }
+    for (const std::string& p : customGarmentGlbPaths()) preloadGlb(p, pool);
 }
 
 void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool) {
@@ -248,11 +249,9 @@ void PbrAssetBank::appendCharacterPbr(const Appearance& a, ClassId cls, Sex sex,
     for (int s = 0; s < EQ_ARMOUR_SLOTS; ++s) {
         const ItemId id = ItemId(a.equipment[size_t(s)]);
         if (id == ITEM_NONE) continue;
-        std::string rel;
-        uint32_t hm = 0;
-        if (resolveArmorGlb(id, cls, sex, rel, hm)) {
-            if (const UploadedGlb* g = find(rel)) {
-                hideMask |= hm;
+        for (const EquipmentGlb& eg : resolveEquipmentGlbs(id, cls, sex)) {
+            if (const UploadedGlb* g = find(eg.relPath)) {
+                hideMask |= eg.hideBodyMask;
                 for (const UploadedSubmesh& sub : g->parts) hideMask |= sub.material.hideBodyMask;
                 pieces.push_back({s, g});
             }

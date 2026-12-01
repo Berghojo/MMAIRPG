@@ -13,6 +13,7 @@
 #include "engine/render/texcodec.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/garment_asset.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/maps.hpp"
@@ -1175,9 +1176,9 @@ TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
 
 TEST("GLB-Helden (optional): acht Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
     const game::CharacterLodPolicy policy;
-    CHECK_EQ(policy.triangles[0], uint32_t(28000));
-    CHECK_EQ(policy.triangles[1], uint32_t(12000));
-    CHECK_EQ(policy.triangles[2], uint32_t(2400));
+    CHECK_EQ(policy.triangles[0], uint32_t(56000));
+    CHECK_EQ(policy.triangles[1], uint32_t(24000));
+    CHECK_EQ(policy.triangles[2], uint32_t(2700));
     game::BuildOptions authored;
     authored.authoredOutfits = true;
     for (int a = 0; a < game::CLASS_LOOKS; ++a) {
@@ -1367,6 +1368,31 @@ TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen a
     CHECK(shared > 100u);
 }
 
+namespace {
+
+float garmentFrontZ(const game::sculpt::Sculptor& S, float x, float y) {
+    const game::GarmentAsset* g = S.garments[game::EQ_TOP];
+    const game::ItemInfo& item = game::equippedItem(S.look, game::EQ_TOP);
+    float best = -1.0f;
+    for (const auto& part : game::fitGarment(*g, 0, *S.mh, {item.material, game::TRIM, game::LEATHER}, 0)) {
+        const mm::MeshData& md = part.second;
+        for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
+            const mm::MeshVertex& a = md.vertices[md.indices[t]];
+            const mm::MeshVertex& b = md.vertices[md.indices[t + 1]];
+            const mm::MeshVertex& c = md.vertices[md.indices[t + 2]];
+            const float d = (b.py - c.py) * (a.px - c.px) + (c.px - b.px) * (a.py - c.py);
+            if (std::fabs(d) < 1e-12f) continue;
+            const float u = ((b.py - c.py) * (x - c.px) + (c.px - b.px) * (y - c.py)) / d;
+            const float v = ((c.py - a.py) * (x - c.px) + (a.px - c.px) * (y - c.py)) / d;
+            if (u < 0 || v < 0 || u + v > 1) continue;
+            best = std::max(best, u * a.pz + v * b.pz + (1 - u - v) * c.pz);
+        }
+    }
+    return best;
+}
+
+}  // namespace
+
 TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Ausschnitt der Klinge") {
     using game::Archetype;
     const auto& r = game::humanoidRig();
@@ -1414,7 +1440,7 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         game::sculpt::sculptCharacter(S);
         const float y = (S.P(r.pelvis, {0, 0.12f, 0}).y + S.P(r.chest, {0, -0.05f, 0}).y) * 0.5f;
         const float skinZ = firstZ(S, [](const game::sculpt::Layer& L) { return L.equip < 0; }, 0.0f, y);
-        const float topZ = firstZ(S, top, 0.0f, y);
+        const float topZ = S.garments[game::EQ_TOP] ? garmentFrontZ(S, 0.0f, y) : firstZ(S, top, 0.0f, y);
         const bool bareMidriff = game::equippedItem(S.look, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF;
         CHECK_EQ(topZ < skinZ + 0.004f, bareMidriff);
     }
@@ -1898,8 +1924,67 @@ TEST("Haare: keine Frisur hinterlaesst lose Splitter am Kopf") {
     }
 }
 
+namespace {
+
+constexpr float HAT_BAND_HEIGHT = 0.165f, HAT_COVER_SEARCH = 0.2f, HAT_COVER_STEP = 0.003f;
+
+/** Whether a ray from `from` along `dir` meets one of the triangles within `reach`. */
+bool rayMeetsSoup(const mm::hs::Soup& soup, Vec3 from, Vec3 dir, float reach) {
+    for (size_t t = 0; t + 2 < soup.idx.size(); t += 3) {
+        const Vec3 a = soup.p[soup.idx[t]], b = soup.p[soup.idx[t + 1]], c = soup.p[soup.idx[t + 2]];
+        const Vec3 e1 = b - a, e2 = c - a, h = cross(dir, e2);
+        const float det = dot(e1, h);
+        if (std::abs(det) < 1e-12f) continue;
+        const Vec3 s = from - a;
+        const float u = dot(s, h) / det;
+        if (u < 0 || u > 1) continue;
+        const Vec3 q = cross(s, e1);
+        const float v = dot(dir, q) / det;
+        if (v < 0 || u + v > 1) continue;
+        const float along = dot(e2, q) / det;
+        if (along >= 0 && along <= reach) return true;
+    }
+    return false;
+}
+
+/** Scalp hair above the hat band that is neither inside the hat's volume (sculpted, or the invisible stand-in
+ * of a modelled hat) nor, when `modelledHat` is given, under that modelled mesh: hair that would show through.
+ * Second: how much hair there is above the band at all. */
+std::pair<int, int> hairOutsideHat(const game::sculpt::Sculptor& S, const game::CharacterModel& m, const std::vector<mm::hs::Soup>& modelledHat) {
+    std::vector<const game::sculpt::Layer*> hatLayers;
+    for (const game::sculpt::Layer& L : S.layers)
+        if (L.equip == game::EQ_HEAD) hatLayers.push_back(&L);
+    auto insideHat = [&](Vec3 p) {
+        for (const game::sculpt::Layer* L : hatLayers)
+            if (L->eval(p, 0) < 0) return true;
+        return false;
+    };
+    const Vec3 up = S.D(S.r.head, {0, 1, 0});
+    const float bandHeight = S.P(S.r.head, {0, HAT_BAND_HEIGHT, 0}).y;
+    int uncovered = 0, aboveBand = 0;
+    for (const MeshVertex& v : m.lods[0].slots[game::HAIR].vertices) {
+        const Vec3 p{v.px, v.py, v.pz};
+        if (p.y < bandHeight) continue;
+        ++aboveBand;
+        bool covered = false;
+        for (float t = 0; t < HAT_COVER_SEARCH && !covered; t += HAT_COVER_STEP) covered = insideHat(p + up * t);
+        if (covered && !modelledHat.empty())
+            covered = std::any_of(modelledHat.begin(), modelledHat.end(), [&](const mm::hs::Soup& soup) { return rayMeetsSoup(soup, p, up, HAT_COVER_SEARCH); });
+        uncovered += !covered;
+    }
+    return {uncovered, aboveBand};
+}
+
+std::vector<mm::hs::Soup> modelledHeadwear(const game::sculpt::Sculptor& S) {
+    std::vector<mm::hs::Soup> out;
+    for (const game::sculpt::Sculptor::Modelled& piece : S.modelled)
+        if (piece.equip == game::EQ_HEAD) out.push_back(piece.soup);
+    return out;
+}
+
+}  // namespace
+
 TEST("Haare: unter Hueten ragt das Haar der Schuetzen nirgends heraus") {
-    constexpr float HAT_BAND_HEIGHT = 0.165f, COVER_SEARCH = 0.2f, COVER_STEP = 0.003f;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger})
         for (int hat : {game::IT_GUNNER_HAT, game::IT_MASKED_GUNNER_HAT, game::IT_WIDE_HAT, game::IT_TOP_HAT, game::IT_BOWLER, game::IT_FLAT_CAP}) {
             game::Appearance a = bareHeadedLook(archetype);
@@ -1907,26 +1992,36 @@ TEST("Haare: unter Hueten ragt das Haar der Schuetzen nirgends heraus") {
             a.equipment[game::EQ_BACKPACK] = 0;
             game::sculpt::Sculptor S(a);
             game::sculpt::sculptCharacter(S);
-            std::vector<const game::sculpt::Layer*> hatLayers;
-            for (const game::sculpt::Layer& L : S.layers)
-                if (L.equip == game::EQ_HEAD && !L.proxy) hatLayers.push_back(&L);
-            auto insideHat = [&](Vec3 p) {
-                for (const game::sculpt::Layer* L : hatLayers)
-                    if (L->eval(p, 0) < 0) return true;
-                return false;
-            };
             const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
-            const Vec3 up = S.D(S.r.head, {0, 1, 0});
-            const float bandHeight = S.P(S.r.head, {0, HAT_BAND_HEIGHT, 0}).y;
-            int uncovered = 0;
-            for (const MeshVertex& v : m.lods[0].slots[game::HAIR].vertices) {
-                const Vec3 p{v.px, v.py, v.pz};
-                if (p.y < bandHeight) continue;
-                bool covered = false;
-                for (float t = 0; t < COVER_SEARCH && !covered; t += COVER_STEP) covered = insideHat(p + up * t);
-                uncovered += !covered;
+            CHECK_EQ(hairOutsideHat(S, m, modelledHeadwear(S)).first, 0);
+        }
+}
+
+TEST("Haare: ein modellierter Hut behaelt sein Hutvolumen unsichtbar, und das Haar bleibt unter dem Modell") {
+    const std::pair<int, const char*> modelledHats[] = {
+        {game::IT_GUNNER_HAT, "armour/hat_gunner.mmm"}, {game::IT_MASKED_GUNNER_HAT, "armour/hat_gunner.mmm"},
+        {game::IT_WIDE_HAT, "armour/hat_wide.mmm"}, {game::IT_TOP_HAT, "armour/hat_top.mmm"}};
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger})
+        for (const auto& [hat, path] : modelledHats) {
+            const std::optional<game::ModelAsset>& asset = game::cachedModelAsset(path);
+            CHECK(asset.has_value());
+            if (!asset) continue;
+            game::Appearance a = bareHeadedLook(archetype);
+            a.equipment[game::EQ_HEAD] = decltype(a.equipment)::value_type(hat);
+            a.equipment[game::EQ_BACKPACK] = 0;
+            game::sculpt::Sculptor S(a);
+            game::sculpt::sculptCharacter(S);
+            std::vector<mm::hs::Soup> placed;
+            for (const game::ModelAssetPart& part : asset->parts) {
+                mm::hs::Soup soup = part.lods.front();
+                for (Vec3& p : soup.p) p = S.P(S.r.head, p);
+                placed.push_back(std::move(soup));
             }
-            CHECK_EQ(uncovered, 0);
+            const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
+            const auto [outside, aboveBand] = hairOutsideHat(S, m, placed);
+            if (outside) std::printf("  %s auf Archetyp %d: %d Haarpunkte ausserhalb\n", path, int(archetype), outside);
+            CHECK_EQ(outside, 0);
+            CHECK(aboveBand > 20);
         }
 }
 

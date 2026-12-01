@@ -5,7 +5,7 @@
 // Used to judge silhouettes, armour stand-off and anatomy without a GPU (agents share one GPU; this runs
 // anywhere, also in CI).
 //
-//   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant>]
+//   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant> | --district <map>,<look>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
 //               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
@@ -23,6 +23,8 @@
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/content/maps.hpp"
+#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc.hpp"
 
@@ -211,6 +213,11 @@ int main(int argc, char** argv) {
             const std::string v = val();
             const size_t c = v.find(',');
             look = game::npcVariantLook(game::NpcRole(roleOf(v.substr(0, c))), c == std::string::npos ? 0 : std::atoi(v.c_str() + c + 1));
+        } else if (k == "--district") {
+            unsigned map = 0, index = 0;
+            std::sscanf(val().c_str(), "%u,%u", &map, &index);
+            const auto& looks = game::districtLooks(game::MapId(std::min(map, unsigned(game::MAP_COUNT - 1))));
+            look = looks[index % looks.size()].look;
         } else if (k == "--facial") {  // override the facial hair (0 none, 1 mutton chops, 2 full beard, 3 goatee, 4 moustache)
             facial = std::atoi(val().c_str());
         } else if (k == "--piece") {  // piece colour: armour slot, channel, value (0 the wearer's, k palette entry k - 1)

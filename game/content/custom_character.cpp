@@ -190,6 +190,75 @@ const std::vector<CustomArmorSpec>& customArmorCatalog() {
     return catalog;
 }
 
+const std::vector<CustomGarmentSpec>& customGarmentCatalog() {
+    constexpr uint32_t BOLLWERK = 1u << int(ClassId::Bollwerk), FELDSCHER = 1u << int(ClassId::Feldscher);
+    constexpr uint32_t KLINGE = 1u << int(ClassId::Klinge), SCHUETZE = 1u << int(ClassId::Schuetze);
+    static const std::vector<CustomGarmentSpec> catalog = {
+        {IT_GUNNER_JACKET, SCHUETZE, "duster", false},
+        {IT_DUSTER, SCHUETZE, "duster", false},
+        {IT_FIELD_COAT, FELDSCHER, "field_coat", false},
+        {IT_LEATHER_ARMOUR, KLINGE, "leathers", false},
+        {IT_PLATED_HORN, BOLLWERK, "undersuit", true},
+        {IT_PLATED, BOLLWERK, "undersuit", true},
+        {IT_DREADNOUGHT_PLATE, BOLLWERK, "undersuit", true},
+
+        {IT_SHIRT, 0, "shirt", false},
+        {IT_RAGS, 0, "rags", false},
+        {IT_WAISTCOAT, 0, "waistcoat", false},
+        {IT_WAISTCOAT_SCARF, 0, "waistcoat", false},
+        {IT_STREET_JACKET, 0, "street_jacket", false},
+        {IT_JACKET, 0, "street_jacket", false},
+        {IT_GREATCOAT, 0, "greatcoat", false},
+        {IT_ROBE, 0, "greatcoat", false},
+        {IT_APRON, 0, "work_apron", false},
+        {IT_WORK_APRON, 0, "work_apron", false},
+        {IT_CORSET, 0, "corset", false},
+        {IT_TROUSERS, 0, "trousers", false},
+        {IT_LEGGINGS, 0, "trousers", false},
+        {IT_BREECHES, 0, "breeches", false},
+        {IT_SKIRT, 0, "skirt", false},
+    };
+    return catalog;
+}
+
+bool resolveGarmentGlb(ItemId item, ClassId cls, Sex sex, std::string& outRelPath, bool& outUnderArmour) {
+    outRelPath.clear();
+    outUnderArmour = false;
+    if (item == ITEM_NONE) return false;
+    for (const CustomGarmentSpec& spec : customGarmentCatalog()) {
+        if (spec.item != item || (spec.classMask != 0 && (spec.classMask & (1u << int(cls))) == 0)) continue;
+        std::string candidate = std::string("models/outfits/") + spec.slug + (sex == Sex::Female ? "_f.glb" : "_m.glb");
+        if (resolveAssetPath(candidate).empty()) continue;
+        outRelPath = std::move(candidate);
+        outUnderArmour = spec.underArmour;
+        return true;
+    }
+    return false;
+}
+
+std::vector<EquipmentGlb> resolveEquipmentGlbs(ItemId item, ClassId cls, Sex sex) {
+    std::vector<EquipmentGlb> out;
+    std::string rel;
+    bool under = false;
+    if (resolveGarmentGlb(item, cls, sex, rel, under)) {
+        out.push_back({rel, 0});
+        if (!under) return out;
+    }
+    uint32_t hide = 0;
+    if (resolveArmorGlb(item, cls, sex, rel, hide)) out.push_back({rel, hide});
+    return out;
+}
+
+std::vector<std::string> customGarmentGlbPaths() {
+    std::vector<std::string> out;
+    for (const CustomGarmentSpec& spec : customGarmentCatalog())
+        for (const char* sx : {"_m.glb", "_f.glb"}) {
+            std::string p = std::string("models/outfits/") + spec.slug + sx;
+            if (std::find(out.begin(), out.end(), p) == out.end()) out.push_back(std::move(p));
+        }
+    return out;
+}
+
 bool resolveArmorGlb(ItemId item, ClassId cls, Sex sex, std::string& outRelPath, uint32_t& outHideMask) {
     outRelPath.clear();
     outHideMask = 0;
@@ -295,13 +364,11 @@ CustomCharacterModel buildCustomCharacter(const Appearance& a, ClassId cls, Sex 
     for (int s = 0; s < EQ_ARMOUR_SLOTS; ++s) {
         const ItemId id = ItemId(a.equipment[size_t(s)]);
         if (id == ITEM_NONE) continue;
-        std::string rel;
-        uint32_t hm = 0;
-        if (resolveArmorGlb(id, cls, sex, rel, hm)) {
-            if (const GlbAsset* asset = cachedGlb(rel)) {
-                hideMask |= hm;
+        for (const EquipmentGlb& eg : resolveEquipmentGlbs(id, cls, sex)) {
+            if (const GlbAsset* asset = cachedGlb(eg.relPath)) {
+                hideMask |= eg.hideBodyMask;
                 for (const GlbMaterial& m : asset->materials) hideMask |= m.hideBodyMask;
-                pieces.push_back({s, rel, asset});
+                pieces.push_back({s, eg.relPath, asset});
             }
         }
     }

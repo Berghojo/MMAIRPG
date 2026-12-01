@@ -36,9 +36,12 @@ mm::MeshHandle appendPacked(PackedHeroModel& out, mm::MeshData& mesh) {
 uint64_t policyFingerprint(const CharacterLodPolicy& policy) {
     uint64_t hash = 0x9e3779b97f4a7c15ull;
     for (uint32_t triangles : policy.triangles) hash = (hash ^ triangles) * 0x100000001b3ull;
-    uint32_t weaponShareBits = 0;
-    std::memcpy(&weaponShareBits, &policy.weaponShare, sizeof weaponShareBits);
-    return (hash ^ weaponShareBits) * 0x100000001b3ull;
+    for (float share : policy.weaponShare) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &share, sizeof bits);
+        hash = (hash ^ bits) * 0x100000001b3ull;
+    }
+    return hash;
 }
 
 bool modelCacheEnabled() {

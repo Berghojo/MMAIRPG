@@ -13,6 +13,7 @@
 #include "engine/render/hardsurface.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/garment_asset.hpp"
 #include "game/content/model_asset.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanbody.hpp"
@@ -200,6 +201,7 @@ public:
     };
     static constexpr float ARMOUR_CREASE = 54.0f;
     std::vector<Modelled> modelled;
+    std::array<const GarmentAsset*, EQ_COUNT> garments{};
     std::deque<Loft> lofts;        // owned here: shapes point at them (stable addresses)
     std::optional<FacialHairGrowth> facialHairGrowth;
     uint32_t seed = 1;
