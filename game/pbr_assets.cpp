@@ -140,7 +140,11 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
     return &ins->second;
 }
 
-void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool) {
+void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool, bool heroes) {
+    for (const char* extra : {"models/characters/street_walker.glb", "models/characters/raid_boss_0.glb",
+                              "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb"})
+        preloadGlb(extra, pool);
+    if (!heroes) return;
     for (const char* b : {"models/bodies/human_m.glb", "models/bodies/human_f.glb", "models/bodies/automaton.glb", "models/bodies/ratfolk.glb"})
         preloadGlb(b, pool);
     for (int h = 1; h < int(Hair::Count); ++h) {
@@ -155,9 +159,6 @@ void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool) {
             preloadGlb(p, pool);
         }
     }
-    for (const char* extra : {"models/characters/street_walker.glb", "models/characters/raid_boss_0.glb",
-                              "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb"})
-        preloadGlb(extra, pool);
 }
 
 void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool) {
