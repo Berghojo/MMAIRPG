@@ -33,6 +33,22 @@ const GlbAsset* cachedEnvGlb(const std::string& relPath) {
     return &ins->second;
 }
 
+std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPath) {
+    static std::unordered_map<std::string, std::weak_ptr<const MeshCollisionBvh>> cache;
+    if (auto it = cache.find(relPath); it != cache.end())
+        if (auto live = it->second.lock()) return live;
+    const std::string full = resolveAssetPath(relPath);
+    if (full.empty()) return nullptr;
+    GlbAsset asset;
+    if (!loadGlbAsset(full, asset)) return nullptr;
+    auto shape = std::make_shared<MeshCollisionBvh>();
+    for (const GlbPrimitive& gp : asset.primitives) shape->addMesh(gp.mesh, Mat4{}, COL_WALKABLE | COL_SOLID);
+    shape->build();
+    if (shape->triangles().empty()) return nullptr;
+    cache[relPath] = shape;
+    return shape;
+}
+
 CityNav::PoiKind parsePoiKind(const std::string& k);
 
 constexpr float NAV_LEVEL_WEIGHT = 4.0f;
@@ -167,16 +183,35 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     if (!loadAuthoredScene(sceneFull, outData.scene)) return false;
 
     const AuthoredScene& sc = outData.scene;
-    for (const AuthoredProp& prop : sc.props) {
-        if (!prop.collides && !prop.walkable) continue;
-        const GlbAsset* asset = cachedEnvGlb(prop.glb);
-        if (!asset) continue;
-        const Mat4 xf = propTransform(prop);
-        const uint8_t flags = uint8_t((prop.walkable ? COL_WALKABLE : 0) | (prop.collides ? COL_SOLID : 0));
-        for (const GlbPrimitive& gp : asset->primitives) {
-            outData.collision.addMesh(gp.mesh, xf, flags);
+    if (!sc.terrain.layers.empty()) {
+        auto grid = std::make_shared<TerrainGrid>();
+        for (const AuthoredTerrainLayer& al : sc.terrain.layers) {
+            TerrainLayer layer;
+            if (loadTerrainLayer(al.png, al.x0, al.z0, al.cell, al.minY, al.step, layer)) grid->layers.push_back(std::move(layer));
+        }
+        grid->updateRange();
+        if (!grid->empty()) {
+            outData.terrain = grid;
+            outData.collision.setTerrain(grid);
         }
     }
+    std::unordered_map<std::string, std::shared_ptr<const MeshCollisionBvh>> used;
+    for (const AuthoredProp& prop : sc.props) {
+        if (!prop.collides && !prop.walkable) continue;
+        if (prop.lod == LOD_SHELL) continue;
+        const Mat4 xf = propTransform(prop);
+        const uint8_t flags = uint8_t((prop.walkable ? COL_WALKABLE : 0) | (prop.collides ? COL_SOLID : 0));
+        auto it = used.find(prop.glb);
+        if (it == used.end()) it = used.emplace(prop.glb, collisionShape(prop.glb)).first;
+        if (!it->second) continue;
+        if (!outData.collision.addInstance(it->second.get(), xf, flags)) {
+            const GlbAsset* asset = cachedEnvGlb(prop.glb);
+            if (!asset) continue;
+            for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags);
+        }
+    }
+    for (auto& [path, shape] : used)
+        if (shape) outData.shapes.push_back(shape);
     outData.collision.build();
 
     bool navOk = !sc.navNodes.empty();

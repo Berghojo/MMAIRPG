@@ -17,6 +17,21 @@ struct AuthoredProp {
     bool castsShadow = true;
     bool visible = true;
     uint8_t variant = 0;
+    uint8_t lod = 0;
+};
+
+/** Draw tier of a prop: always (district chunks), exterior (near), deco (small, nearer), interior (only inside reach), shell (far stand-in). */
+enum AuthoredLod : uint8_t { LOD_ALWAYS = 0, LOD_EXTERIOR = 1, LOD_DECO = 2, LOD_INTERIOR = 3, LOD_SHELL = 4 };
+
+struct AuthoredTerrainLayer {
+    std::string png;
+    float x0 = 0.0f, z0 = 0.0f, cell = 1.0f, minY = 0.0f, step = 0.01f;
+};
+struct AuthoredTerrain {
+    std::vector<std::string> materials;
+    std::vector<float> tiles;
+    std::string palette;
+    std::vector<AuthoredTerrainLayer> layers;
 };
 
 struct AuthoredLight {
@@ -99,6 +114,7 @@ struct AuthoredScene {
     float bounds[4]{-120.0f, -120.0f, 120.0f, 120.0f};
     Vec3 playerSpawn{0, 0, 0};
     float spawnYaw = 0.0f;
+    AuthoredTerrain terrain;
     std::vector<AuthoredProp> props;
     std::vector<AuthoredLight> lights;
     std::vector<AuthoredProbe> probes;

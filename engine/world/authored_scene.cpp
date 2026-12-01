@@ -2,6 +2,9 @@
 
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <iterator>
 #include <fstream>
 #include <sstream>
 #include <unordered_map>
@@ -197,6 +200,44 @@ void parseBuildings(const JsonValue& root, AuthoredScene& out) {
     }
 }
 
+uint8_t lodFromName(const std::string& s) {
+    if (s == "exterior") return LOD_EXTERIOR;
+    if (s == "deco") return LOD_DECO;
+    if (s == "interior") return LOD_INTERIOR;
+    if (s == "shell") return LOD_SHELL;
+    return LOD_ALWAYS;
+}
+
+/** props.bin: little-endian records of u16 glb index, u8 flags (1 collides, 2 walkable, 4 shadow, 8 visible), u8 lod, f32 pos[3], yaw, scale[3]. */
+void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<AuthoredProp>& out) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return;
+    std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    constexpr size_t REC = 32;
+    const size_t n = data.size() / REC;
+    out.reserve(out.size() + n);
+    for (size_t k = 0; k < n; ++k) {
+        const char* r = data.data() + k * REC;
+        uint16_t glb = 0;
+        float v[7];
+        std::memcpy(&glb, r, 2);
+        std::memcpy(v, r + 4, sizeof(v));
+        if (glb >= table.arr.size()) continue;
+        AuthoredProp pr;
+        pr.glb = table.arr[glb].s;
+        const uint8_t flags = uint8_t(r[2]);
+        pr.lod = uint8_t(r[3]);
+        pr.collides = (flags & 1) != 0;
+        pr.walkable = (flags & 2) != 0;
+        pr.castsShadow = (flags & 4) != 0;
+        pr.visible = (flags & 8) != 0;
+        pr.pos = {v[0], v[1], v[2]};
+        pr.rotEuler = {0.0f, v[3], 0.0f};
+        pr.scale = {v[4], v[5], v[6]};
+        out.push_back(std::move(pr));
+    }
+}
+
 }  // namespace
 
 bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err) {
@@ -249,8 +290,32 @@ bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::str
             pr.castsShadow = boolOr(pv, "castsShadow", true);
             pr.visible = boolOr(pv, "visible", true);
             pr.variant = uint8_t(floatOr(pv, "variant", 0.0f));
+            pr.lod = lodFromName(strOr(pv, "lod"));
             if (!pr.glb.empty()) out.props.push_back(std::move(pr));
         }
+    }
+    const std::string sceneDir = std::filesystem::path(jsonPath).parent_path().string();
+    if (const JsonValue* table = root.get("propTable"); table && table->type == JsonValue::Array) {
+        const std::string bin = strOr(root, "propsBin");
+        if (!bin.empty()) loadPropsBin((std::filesystem::path(sceneDir) / bin).string(), *table, out.props);
+    }
+    if (const JsonValue* t = root.get("terrain"); t && t->type == JsonValue::Object) {
+        out.terrain.palette = strOr(*t, "palette");
+        if (const JsonValue* m = t->get("materials"); m && m->type == JsonValue::Array)
+            for (const JsonValue& v : m->arr) out.terrain.materials.push_back(v.s);
+        if (const JsonValue* m = t->get("tiles"); m && m->type == JsonValue::Array)
+            for (const JsonValue& v : m->arr) out.terrain.tiles.push_back(float(v.n));
+        if (const JsonValue* ls = t->get("layers"); ls && ls->type == JsonValue::Array)
+            for (const JsonValue& lv : ls->arr) {
+                AuthoredTerrainLayer l;
+                l.png = (std::filesystem::path(sceneDir) / strOr(lv, "png")).string();
+                l.x0 = floatOr(lv, "x0", 0.0f);
+                l.z0 = floatOr(lv, "z0", 0.0f);
+                l.cell = floatOr(lv, "cell", 1.0f);
+                l.minY = floatOr(lv, "minY", 0.0f);
+                l.step = floatOr(lv, "step", 0.01f);
+                out.terrain.layers.push_back(std::move(l));
+            }
     }
 
     if (const JsonValue* lights = root.get("lights"); lights && lights->type == JsonValue::Array) {

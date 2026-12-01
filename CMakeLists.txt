@@ -38,6 +38,7 @@ add_library(mm_core STATIC
   engine/gfx/font_atlas.cpp
   engine/terrain/heightfield.cpp
   engine/world/mesh_collision.cpp
+  engine/world/terrain_grid.cpp
   engine/world/navmesh.cpp
   engine/world/authored_scene.cpp
   engine/render/texgen.cpp

@@ -1,9 +1,11 @@
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "engine/core/vecmath.hpp"
 #include "engine/render/mesh.hpp"
+#include "engine/world/terrain_grid.hpp"
 
 namespace mm {
 
@@ -27,16 +29,32 @@ struct CollisionNode {
     int count = 0;
 };
 
+class MeshCollisionBvh;
+
+/** A shared local-space BVH placed in the world (yaw, translation and a scale that is equal on x and z). */
+struct CollisionInstance {
+    const MeshCollisionBvh* shape = nullptr;
+    Mat4 xform, inverse;
+    Vec3 bmin, bmax;
+    float scaleXZ = 1.0f, scaleY = 1.0f;
+    uint8_t flags = COL_WALKABLE | COL_SOLID;
+};
+
 class MeshCollisionBvh {
 public:
     void clear();
     void addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID);
+    /** Adds `shape` (built, kept alive by the caller) without copying its triangles; false if the transform is not supported. */
+    bool addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID);
+    void setTerrain(std::shared_ptr<const TerrainGrid> terrain) { terrain_ = std::move(terrain); }
+    const TerrainGrid* terrain() const { return terrain_.get(); }
     void build();
 
-    bool empty() const { return tris_.empty(); }
-    Vec3 boundsMin() const { return nodes_.empty() ? Vec3{} : nodes_[0].bmin; }
-    Vec3 boundsMax() const { return nodes_.empty() ? Vec3{} : nodes_[0].bmax; }
+    bool empty() const { return tris_.empty() && instances_.empty() && !terrain_; }
+    Vec3 boundsMin() const { return bmin_; }
+    Vec3 boundsMax() const { return bmax_; }
     const std::vector<CollisionTri>& triangles() const { return tris_; }
+    size_t instanceCount() const { return instances_.size(); }
 
     bool groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal = nullptr) const;
     Vec3 resolveCapsule(Vec3 feetPos, float radius, float height) const;
@@ -44,10 +62,19 @@ public:
 
 private:
     int buildRange(int begin, int end);
+    int buildInstanceRange(int begin, int end);
+    bool groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const;
+    bool pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const;
+    bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const;
 
     std::vector<CollisionTri> tris_;
     std::vector<int> indices_;
     std::vector<CollisionNode> nodes_;
+    std::vector<CollisionInstance> instances_;
+    std::vector<int> instanceIndices_;
+    std::vector<CollisionNode> instanceNodes_;
+    std::shared_ptr<const TerrainGrid> terrain_;
+    Vec3 bmin_{}, bmax_{};
 };
 
 }

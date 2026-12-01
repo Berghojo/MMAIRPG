@@ -1,5 +1,7 @@
 #pragma once
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "engine/world/authored_scene.hpp"
 #include "engine/world/mesh_collision.hpp"
@@ -12,6 +14,8 @@ namespace game {
 struct AuthoredMapData {
     mm::AuthoredScene scene;
     mm::MeshCollisionBvh collision;
+    std::shared_ptr<const mm::TerrainGrid> terrain;
+    std::vector<std::shared_ptr<const mm::MeshCollisionBvh>> shapes;
     mm::NavMesh navmesh;
     CityNav cityNav;
     bool loaded = false;
