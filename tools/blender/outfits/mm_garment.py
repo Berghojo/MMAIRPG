@@ -46,6 +46,10 @@ def bones_of(bases):
     return found
 
 
+def glb_reference_path(gender):
+    return os.path.join(ROOT, "build", "outfit_reference_glb", f"body_{gender}.obj")
+
+
 def reference_path(gender):
     folder = os.environ.get("MM_GARMENT_BODIES", os.path.join(ROOT, "build", "outfit_reference"))
     return os.path.join(folder, f"body_{gender}.obj")
@@ -64,6 +68,8 @@ class Reference:
         self.render_of = np.zeros(len(self.p), int)
         self.render_of[body.welded[::-1]] = np.arange(self.render_count)[::-1]
         self.bones = body.bones
+        self.skin_index = body.bone_index
+        self.skin_weight = body.bone_weight
         names = {index: name for name, (index, _) in body.bones.items()}
         self.bone_names = [names[i] for i in range(len(names))]
         dominant = body.bone_index[np.arange(len(self.p)), np.argmax(body.bone_weight, axis=1)]
@@ -509,9 +515,10 @@ def decimated(shell, ratio):
 class Garment:
     """One garment being modelled: LOD collections of objects, each with the bones it binds to."""
 
-    def __init__(self, name, gender, lod_count):
+    def __init__(self, name, gender, lod_count, reference=None):
         self.name = name
-        self.ref = Reference(reference_path(gender))
+        self.gender = gender
+        self.ref = Reference(reference or reference_path(gender))
         self.lod_count = lod_count
         new_scene(lod_count)
         self.add_reference()
@@ -536,6 +543,7 @@ class Garment:
         mesh.set_sharp_from_angle(angle=math.radians(40.0))
         obj = bpy.data.objects.new(f"{name}@{lod}", mesh)
         obj.data.materials.append(material(slot))
+        obj["mm_slot"] = slot
         obj["mm_region"] = ",".join(region)
         if region_y:
             obj["mm_region_y"] = list(region_y)

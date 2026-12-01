@@ -1,60 +1,81 @@
 """The Feldscher's surgeon coat (docs/concept/classes_turnaround_all.png, fourth row): a white coat to the shins with
 red-edged skirts open in front over a red apron, split at the back, a stand collar and a broad belt. Pauldrons,
-bracers and knee guards are worn over it."""
+bracers and knee guards are worn over it.
+
+Run:  python -I feldscher_coat_m.py [out_dir]   sculpt body (.mmm/.mmb, three LODs)
+      python -I feldscher_coat_m.py --glb       client bodies (assets/models/outfits/field_coat_{m,f}.glb)"""
 import math
 import os
 import sys
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from mm_garment import LODS, TORSO_REGION, Garment, Hole, belt, finished, hanging, hanging_binding, jacket, \
     stand_collar, symmetric
+from mm_kit import arguments
 from mm_sculpt import smoothstep
 
 NAME = "feldscher_coat_m"
-WAIST = 1.0
-NECK = Hole((0.0, 0.055), (0.086, 0.09), 1.49, 0.45)
+SLUG, CLASS = "field_coat", "feldscher"
+HIDE = ("upper_arms", "forearms")
 CLOTH = 0.006
-SKIRT_TOP, HEM = WAIST + 0.04, 0.3
-APRON_HEM = 0.4
-SPLIT_TOP = 0.8
+FITS = {
+    "sculpt": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.055), (0.086, 0.09), 1.49, 0.45), hem=0.3, apron_hem=0.4,
+                              split_top=0.8),
+    "glb_m": SimpleNamespace(waist=1.04, neck=Hole((0.0, 0.0), (0.084, 0.084), 1.55, 0.3), hem=0.31, apron_hem=0.42,
+                             split_top=0.82),
+    "glb_f": SimpleNamespace(waist=1.04, neck=Hole((0.0, 0.0), (0.078, 0.08), 1.55, 0.3), hem=0.31, apron_hem=0.42,
+                             split_top=0.82),
+}
 
 
-def skirt_span(y):
-    depth = smoothstep(SKIRT_TOP, HEM, y)
-    back = 0.14 * smoothstep(SPLIT_TOP, HEM, y) if y < SPLIT_TOP else 0.0
-    return 0.3 + 0.35 * depth, math.pi - back
+def build(g, lod, settings, body, fit):
+    skirt_top = fit.waist + 0.04
 
+    def skirt_span(y):
+        depth = smoothstep(skirt_top, fit.hem, y)
+        back = 0.14 * smoothstep(fit.split_top, fit.hem, y) if y < fit.split_top else 0.0
+        return 0.3 + 0.35 * depth, math.pi - back
 
-def apron_span(y):
-    return 0.0, 0.3 + 0.06 * smoothstep(SKIRT_TOP, APRON_HEM, y)
+    def apron_span(y):
+        return 0.0, 0.3 + 0.06 * smoothstep(skirt_top, fit.apron_hem, y)
 
-
-def build(g, lod, settings, body):
     rows, cols = settings["rows"], settings["cols"]
     g.add(lod, "coat", "CLOTH", finished(body, lod, settings, CLOTH), TORSO_REGION)
-    skirt, edge = hanging(g.ref, SKIRT_TOP, HEM, rows, cols, skirt_span, ease=0.03, flare=0.08, thickness=CLOTH,
+    skirt, edge = hanging(g.ref, skirt_top, fit.hem, rows, cols, skirt_span, ease=0.03, flare=0.08, thickness=CLOTH,
                           piping=("bottom", "first") if lod < 2 else (), piping_width=0.03)
-    g.add(lod, "skirt", "CLOTH", symmetric(skirt), **hanging_binding(SKIRT_TOP, HEM))
+    g.add(lod, "skirt", "CLOTH", symmetric(skirt), **hanging_binding(skirt_top, fit.hem))
     if edge:
-        g.add(lod, "skirt_edge", "CLOTH2", symmetric(edge), **hanging_binding(SKIRT_TOP, HEM))
-    apron, trim = hanging(g.ref, SKIRT_TOP, APRON_HEM, max(rows * 2 // 3, 3), max(cols // 3, 2), apron_span,
+        g.add(lod, "skirt_edge", "CLOTH2", symmetric(edge), **hanging_binding(skirt_top, fit.hem))
+    apron, trim = hanging(g.ref, skirt_top, fit.apron_hem, max(rows * 2 // 3, 3), max(cols // 3, 2), apron_span,
                           ease=0.024, flare=0.02, thickness=0.004, piping=("bottom", "last") if lod < 2 else ())
-    g.add(lod, "apron", "CLOTH2", symmetric(apron), **hanging_binding(SKIRT_TOP, APRON_HEM))
+    g.add(lod, "apron", "CLOTH2", symmetric(apron), **hanging_binding(skirt_top, fit.apron_hem))
     if trim:
-        g.add(lod, "apron_trim", "TRIM", symmetric(trim), **hanging_binding(SKIRT_TOP, APRON_HEM))
-    g.add(lod, "belt", "LEATHER", belt(g.ref, WAIST - 0.01, WAIST + 0.05, settings["ring"], 0.04), ("pelvis", "spine"))
+        g.add(lod, "apron_trim", "TRIM", symmetric(trim), **hanging_binding(skirt_top, fit.apron_hem))
+    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.01, fit.waist + 0.05, settings["ring"], 0.04),
+          ("pelvis", "spine"))
     collar_rows, collar_cols = settings["collar"]
     if collar_rows:
-        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(NECK, collar_rows, collar_cols, 0.06, 0.012, 0.3, 0.014)),
+        g.add(lod, "collar", "CLOTH",
+              symmetric(stand_collar(fit.neck, collar_rows, collar_cols, 0.06, 0.012, 0.3, 0.014)),
               ("neck", "chest", "shoulder"))
 
 
+def make(g, key, lods):
+    fit = FITS[key]
+    body = jacket(g.ref, fit.neck, fit.waist, ease=0.015)
+    for lod, settings in enumerate(lods):
+        build(g, lod, settings, body, fit)
+
+
 def main():
+    if "--glb" in arguments():
+        from mm_garment_glb import export_both
+        export_both(SLUG, CLASS, HIDE, make)
+        return
     g = Garment(NAME, "m", len(LODS))
-    body = jacket(g.ref, NECK, WAIST, ease=0.015)
-    for lod, settings in enumerate(LODS):
-        build(g, lod, settings, body)
+    make(g, "sculpt", LODS)
     g.export()
 
 
