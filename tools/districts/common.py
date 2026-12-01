@@ -69,3 +69,65 @@ def _in_building(d, x, z):
         if min(xs) - 2 < x < max(xs) + 2 and min(zs) - 2 < z < max(zs) + 2:
             return True
     return False
+
+
+def landmark(d, name, x, z, yaw, bays_w, bays_d, floors, style, use, y=None, **kw):
+    """A hand-placed building by its front-left corner; skipped (with a note) when it would cut a street or another house."""
+    from mmworld.buildings import Building
+    from mmworld.kit import BAY
+    from mmworld.lots import _clear_of_streets, _inflate
+    probe = Building(name, x, z, yaw, bays_w, bays_d, max(1, floors), 0.0, style, use)
+    outline = [tuple(p) for p in probe.footprint()]
+    if y is None:
+        fx, fz = math.cos(yaw), -math.sin(yaw)
+        y = round(float(d.terrain.height(x + fx * bays_w * BAY / 2, z + fz * bays_w * BAY / 2)), 2)
+    if not _clear_of_streets(d, outline, None, margin=0.2) or d.overlaps(_inflate(outline, 0.2)):
+        print(f"  {d.id}: {name} uebersprungen (Strasse oder Nachbarhaus)")
+        return None
+    return d.building(name, x, z, yaw, bays_w, bays_d, floors, y, style, use, **kw)
+
+
+def water(d, poly, y):
+    d.structure.poly("water", [(px, y, pz) for px, pz in poly], facing=(0, 1, 0))
+
+
+def quay(d, a, b, top, bottom, toward, material="ashlar_dark"):
+    """Vertical quay wall from a to b (x, z), its face toward the water side."""
+    d.wall_segment(a, b, bottom, bottom, top, top, (-toward[0], -toward[1]), material, thick=0.8)
+
+
+def cavern_ceiling(d, height_fn, material="rock_dark", half=330.0, cell=6.0):
+    import numpy as np
+    from mmworld.mesh import Mesh
+    xs = np.arange(-half, half + cell * 0.5, cell)
+    X, Z = np.meshgrid(xs, xs)
+    Y = height_fn(X, Z)
+    rows, cols = Y.shape
+    pos = np.stack([X, Y, Z], axis=-1).reshape(-1, 3)
+    dx = np.gradient(Y, xs, axis=1)
+    dz = np.gradient(Y, xs, axis=0)
+    n = np.stack([dx, -np.ones_like(Y), dz], axis=-1)
+    n = (n / np.linalg.norm(n, axis=-1, keepdims=True)).reshape(-1, 3)
+    r, c = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
+    a = (r * cols + c).reshape(-1)
+    tris = np.stack([a, a + 1, a + cols + 1, a, a + cols + 1, a + cols], axis=-1).reshape(-1)
+    from mmworld.textures import MATERIALS
+    tile = MATERIALS[material]["tile"]
+    uv = np.stack([pos[:, 0] / tile, pos[:, 2] / tile], axis=-1)
+    m = Mesh()
+    m.raw(material, pos.tolist(), n.tolist(), uv.tolist(), tris.tolist())
+    d.extra_meshes.append(m)
+
+
+def undercity_gate(d, x, z, yaw, y=None):
+    """Iron stair head down into the undercity; the POI must follow the transit sites (plan.emit first)."""
+    y = d.terrain.height(x, z) if y is None else y
+    pad = [(x - 5, z - 5), (x + 5, z - 5), (x + 5, z + 5), (x - 5, z + 5)]
+    d.terrain.grade_polygon(pad, y, margin=0.4, shoulder=5.0)
+    d.structure.poly("iron", [(px, y + 0.03, pz) for px, pz in pad], facing=(0, 1, 0))
+    d.instance("models/env/transit/lift_shaft.glb", (x, y, z), yaw, "solid")
+    d.keep_clear.append((x - 7, z - 7, x + 7, z + 7))
+    fx, fz = math.sin(yaw), math.cos(yaw)
+    d.lamp(x + fx * 5 + math.cos(yaw) * 3, z + fz * 5 - math.sin(yaw) * 3, yaw, y)
+    node = d.nav_node((x + fx * 5, y, z + fz * 5), "plaza")
+    return node, (x + fx * 8, y, z + fz * 8)

@@ -287,7 +287,7 @@ def paint_water(name):
     rng = _rng(name)
     t = TexSet()
     ripple = fbm(rng, t.size, 8, 4)
-    t.albedo = _rgb((28, 52, 58)) * (0.85 + 0.3 * ripple)[..., None]
+    t.albedo = _rgb((46, 82, 88)) * (0.8 + 0.4 * ripple)[..., None]
     t.height = ripple
     t.rough = np.full((t.size, t.size), 0.06, np.float32)
     t.normal_strength = 2.5

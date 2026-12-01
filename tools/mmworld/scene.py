@@ -64,10 +64,19 @@ def prop_mesh(name):
     elif name == "stall":
         for x in (-1.3, 1.3):
             for z in (-0.8, 0.8):
-                m.box("timber", (x - 0.06, 0, z - 0.06), (x + 0.06, 2.4, z + 0.06), faces="xXzZ")
+                m.box("timber", (x - 0.06, 0, z - 0.06), (x + 0.06, 2.62, z + 0.06), faces="xXzZ")
         m.box("planks", (-1.4, 0.85, -0.9), (1.4, 0.95, 0.9))
-        m.quad("fabric_red", (-1.6, 2.3, 1.1), (1.6, 2.3, 1.1), (1.6, 2.7, -1.0), (-1.6, 2.7, -1.0), facing=(0, 1, 1))
-        m.quad("fabric_red", (1.6, 2.28, 1.1), (-1.6, 2.28, 1.1), (-1.6, 2.68, -1.0), (1.6, 2.68, -1.0), facing=(0, -1, -1))
+        for sz in (1, -1):
+            eave, ridge = (1.7, 2.3, 1.25 * sz), (1.7, 3.1, 0.0)
+            m.quad("fabric_red", (-eave[0], eave[1], eave[2]), (eave[0], eave[1], eave[2]), (ridge[0], ridge[1], 0.0),
+                   (-ridge[0], ridge[1], 0.0), facing=(0, 1, 0.6 * sz))
+            m.quad("fabric_red", (eave[0], eave[1] - 0.03, eave[2]), (-eave[0], eave[1] - 0.03, eave[2]), (-ridge[0], ridge[1] - 0.03, 0.0),
+                   (ridge[0], ridge[1] - 0.03, 0.0), facing=(0, -1, -0.6 * sz))
+            m.quad("fabric_red", (-eave[0], eave[1], eave[2]), (eave[0], eave[1], eave[2]), (eave[0], eave[1] - 0.35, eave[2]),
+                   (-eave[0], eave[1] - 0.35, eave[2]), facing=(0, 0, sz))
+        m.segment_box("timber", (-1.5, 3.05, 0.0), (1.5, 3.05, 0.0), 0.08, 0.08)
+        for x in (-1.3, 1.3):
+            m.segment_box("timber", (x, 2.4, 0.0), (x, 3.05, 0.0), 0.06, 0.06)
         for k, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
             m.box(("field", "fabric_green", "brass", "planks")[k], (x - 0.25, 0.95, -0.4), (x + 0.25, 1.2, 0.4))
     elif name == "fountain":
@@ -213,6 +222,10 @@ class District:
         self.footprints = []
         self.keep_clear = []
         self.door_nodes = {}
+        self.sun_dir, self.sun_color = [0.45, 0.62, 0.64], [2.8, 2.1, 1.4]
+        self.ambient, self.ibl, self.time_of_day = [0.18, 0.14, 0.11], 1.0, 0.65
+        self.ground_rule = None
+        self.probes = []
 
     def module(self, style, kind, h):
         if h >= kit.HALL:
@@ -436,11 +449,12 @@ class District:
         x0, z0, x1, z1 = self.bounds
         scene = {
             "id": self.id, "name": self.name, "motto": self.motto, "skybox": self.sky, "navmesh": "",
-            "sunDir": [0.45, 0.62, 0.64], "sunColor": [2.8, 2.1, 1.4], "fogColor": list(self.fog), "fogDensity": self.fog_density,
-            "ambientBounce": [0.18, 0.14, 0.11], "iblIntensity": 1.0, "timeOfDay": 0.65, "groundY": round(float(self.spawn[1]), 3),
+            "sunDir": list(self.sun_dir), "sunColor": list(self.sun_color), "fogColor": list(self.fog), "fogDensity": self.fog_density,
+            "ambientBounce": list(self.ambient), "iblIntensity": self.ibl, "timeOfDay": self.time_of_day,
+            "groundY": round(float(self.spawn[1]), 3),
             "bounds": [x0, z0, x1, z1], "playerSpawn": [round(float(v), 3) for v in self.spawn], "spawnYaw": round(self.spawn_yaw, 4),
             "underground": self.underground,
-            "props": props, "lights": self.lights, "probes": [], "steamVents": self.vents, "pois": self.pois,
+            "props": props, "lights": self.lights, "probes": self.probes, "steamVents": self.vents, "pois": self.pois,
             "nav": {"nodes": [[round(n[0], 2), round(n[1], 2), round(n[2], 2), k] for n, k in zip(self.nodes, self.node_kind)],
                     "edges": [list(e) for e in self.edges]},
             "buildings": list(self.records.values()),
@@ -468,6 +482,8 @@ class District:
         return self.terrain.mesh(self.ground_material)
 
     def ground_material(self, x, z, y, slope):
+        if self.ground_rule is not None:
+            return self.ground_rule(x, z, y, slope)
         mats = np.where(slope < 0.72, "rock", np.where(slope < 0.9, "dirt", "grass"))
         return mats
 
