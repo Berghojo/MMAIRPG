@@ -107,6 +107,7 @@ void usage() {
         "                            Reflexionen, Gaslicht, Dunst und Bloom; voll = komplette Beleuchtung (im Spiel F12)\n"
         "  --studio                  neutrales Fotostudio: einfarbiger Hintergrund, festes Licht von der Kamera aus, ohne Gelaende,\n"
         "                            Stadt, Wasser, Nebel und Effekte (Figurenvergleich, tools/concept_compare.sh)\n"
+        "  --glb-figuren             alte generierte glb-Figuren statt des modellierten Koerpers mit Blender-Ruestung\n"
         "  --turnaround              Showcase-Figuren in der Pose der Konzeptblaetter: Arme ausgestreckt, ohne Waffen\n"
         "  --armwinkel <grad>        Turnaround-Pose: Arme so weit vom Koerper abgespreizt (Standard 43, T-Pose 90)\n"
         "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
@@ -115,7 +116,7 @@ void usage() {
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
-        "  --faehigkeit <1..8>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..8), <s> Sekunden nach dem\n"
+        "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --no-hud");
 }
@@ -207,6 +208,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
         else if (k == "--studio") a.game.studio = true;
         else if (k == "--licht" && i + 1 < argc) a.game.playtestLighting = std::string(argv[++i]) != "voll";
+        else if (k == "--glb-figuren") a.game.glbCharacters = true;
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;
         else if (k == "--faehigkeit") {

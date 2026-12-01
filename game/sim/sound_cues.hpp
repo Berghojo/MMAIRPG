@@ -11,52 +11,52 @@
 
 namespace game {
 
-/** The cast sound of a class skill (Grenade: the throw; its fuse and blast follow the telegraph). */
-inline mm::Sfx skillSound(SkillEffect e) {
-    switch (e) {
-        case SkillEffect::Taunt: return mm::Sfx::SkTaunt;
-        case SkillEffect::Guard: return mm::Sfx::SkGuard;
-        case SkillEffect::Charge: return mm::Sfx::SkCharge;
-        case SkillEffect::Vent: return mm::Sfx::SkVent;
-        case SkillEffect::Heal: return mm::Sfx::SkHeal;
-        case SkillEffect::HealArea: return mm::Sfx::SkHealArea;
-        case SkillEffect::Shot: return mm::Sfx::SkShot;
-        case SkillEffect::Leap: return mm::Sfx::SkLeap;
-        case SkillEffect::Spin: return mm::Sfx::SkSpin;
-        case SkillEffect::Bleed: return mm::Sfx::SkBleed;
-        case SkillEffect::Empower: return mm::Sfx::SkEmpower;
-        case SkillEffect::Grenade: return mm::Sfx::SkGrenadeThrow;
-        case SkillEffect::BackJump: return mm::Sfx::SkBackJump;
-        // slots 5-8 reuse the closest existing voice (a heavier or brighter variant comes from the effect's own hits)
-        case SkillEffect::Pull: return mm::Sfx::SkShot;             // the harpoon leaves the shield
-        case SkillEffect::Stun: return mm::Sfx::SkCharge;           // a slam / the lantern's clap
-        case SkillEffect::Intercept: return mm::Sfx::SkLeap;
-        case SkillEffect::Regen: return mm::Sfx::SkHeal;
-        case SkillEffect::Revive: return mm::Sfx::SkHealArea;
-        case SkillEffect::Consume: return mm::Sfx::SkBleed;
-        case SkillEffect::Execute: return mm::Sfx::SkSpin;
-        case SkillEffect::Barrage: return mm::Sfx::SkGrenadeThrow;  // the mortar's thump; the shells are Blast events
-        case SkillEffect::ThreatDrop: return mm::Sfx::SkVent;       // the smoke pot hisses
+/** The cast sound of a class skill, by its motion (a throw's fuse and blast follow its telegraph). */
+inline mm::Sfx skillSound(SkillAnim a) {
+    switch (a) {
+        case SkillAnim::ShieldRam: return mm::Sfx::SkCharge;
+        case SkillAnim::AnchorHaul: return mm::Sfx::SkShot;
+        case SkillAnim::VentSlam: return mm::Sfx::SkVent;
+        case SkillAnim::ShieldEdgeChop: return mm::Sfx::SkLeap;
+        case SkillAnim::IronRescue: return mm::Sfx::SkGuard;
+        case SkillAnim::TinctureFlick: return mm::Sfx::SkHeal;
+        case SkillAnim::MistPlant: return mm::Sfx::SkHealArea;
+        case SkillAnim::VialThrow: return mm::Sfx::SkGrenadeThrow;
+        case SkillAnim::LanternFlash: return mm::Sfx::SkTaunt;
+        case SkillAnim::ValveBurst: return mm::Sfx::SkHealArea;
+        case SkillAnim::HookLeap: return mm::Sfx::SkLeap;
+        case SkillAnim::SpinCleave: return mm::Sfx::SkSpin;
+        case SkillAnim::AxeThrow: return mm::Sfx::SkShot;
+        case SkillAnim::BloodLetting: return mm::Sfx::SkBleed;
+        case SkillAnim::ButcherChop: return mm::Sfx::SkEmpower;
+        case SkillAnim::ScopeShot: return mm::Sfx::SkShot;
+        case SkillAnim::HipFan: return mm::Sfx::SkShot;
+        case SkillAnim::GrenadeLob: return mm::Sfx::SkGrenadeThrow;
+        case SkillAnim::RecoilJump: return mm::Sfx::SkBackJump;
+        case SkillAnim::SlugBlast: return mm::Sfx::SkCharge;
+        default: return mm::Sfx::SkSpin;
     }
-    return mm::Sfx::SkSpin;
 }
 
-/** Sound of a CombatEvent::Skill: the effect of slot `slot` of the caster's class; false for a bad slot. */
+/** Sound of a CombatEvent::Skill: the skill in slot `slot` of the caster's class; false for a bad slot. */
 inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     if (slot < 0 || slot >= SKILL_SLOTS || cls >= ClassId::Count) return false;
-    out = skillSound(classDef(cls).skills[size_t(slot)].effect);
+    out = skillSound(classDef(cls).skills[size_t(slot)].anim);
     return true;
 }
 
+/** Sound when a movement skill arrives (the shield slams, the blades land). */
 inline bool skillImpactSound(ClassId cls, int slot, mm::Sfx& out, float& gain) {
     if (slot < 0 || slot >= SKILL_SLOTS || cls >= ClassId::Count) return false;
-    switch (classDef(cls).skills[size_t(slot)].effect) {
-        case SkillEffect::Charge: out = mm::Sfx::ShieldBash, gain = 1.0f; return true;
-        case SkillEffect::Leap: out = mm::Sfx::Land, gain = 1.0f; return true;
-        case SkillEffect::BackJump: out = mm::Sfx::Land, gain = 0.8f; return true;
-        case SkillEffect::Intercept: out = mm::Sfx::ShieldBash, gain = 0.7f; return true;
-        default: return false;
+    const SkillDef& sk = classDef(cls).skills[size_t(slot)];
+    if (sk.effect == SkillEffect::BackJump) {
+        out = mm::Sfx::Land, gain = 0.8f;
+        return true;
     }
+    if (sk.effect != SkillEffect::Dash) return false;
+    out = cls == ClassId::Bollwerk ? mm::Sfx::ShieldBash : mm::Sfx::Land;
+    gain = sk.radius > 0 ? 1.0f : 0.7f;
+    return true;
 }
 
 /** What a basic-attack swing sounds like (CombatEvent::Swing style + step). */

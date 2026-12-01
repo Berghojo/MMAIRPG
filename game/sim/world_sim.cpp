@@ -711,24 +711,21 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     if (in.target) p.target = in.target;
     if (in.skill >= 0 && in.skill < SKILL_SLOTS && !s.airborne) {
-        int target = in.target;
         const SkillDef& sk = classDef(p.cls).skills[size_t(in.skill)];
-        if (!target && (sk.target == SkillTarget::Enemy || sk.target == SkillTarget::GroundEnemy)) {
-            const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
-            const Vec2 ref = length(in.move) > 0.1f ? in.move : length(in.aim) > 0.1f ? in.aim : facing;
-            if (const Actor* t = softTarget(p, ref, sk.range + 0.5f)) target = t->id;
-        }
-        useSkill(p, in.skill, target);
+        const int target = skillAimTarget(p, in, sk);
+        if (length(in.aim) > 0.1f && skillReady(p, in.skill)) s.yaw = std::atan2(in.aim.x, in.aim.y);  // skills leave where the player aims
+        useSkill(p, in.skill, target, in.hasAimPoint ? &in.aimPoint : nullptr);
     }
     releaseCastSkill(p, dt);
     const BasicAttack* ba = classAttack(p);
-    if (in.attack && ba && ba->projectile) {  // rifle aim: the focus target in range, else a soft target along the camera
+    if (in.attack && ba && ba->projectile) {  // rifle: the lock-on target in range, else what the aim assist finds
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
         const float range = ba->step[0].range;
         const Actor* f = in.target ? find(in.target) : nullptr;
-        if (!(f && f->alive() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = softTarget(p, ref, range);
+        if (!(f && f->alive() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
         p.aimTarget = f ? f->id : 0;
+        if (!f) s.yaw = std::atan2(ref.x, ref.y);  // nothing near the crosshair: the shot goes straight where aimed
     }
     if (in.attack && !s.airborne && p.dashTime <= 0) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionLength(p);
@@ -747,7 +744,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         // dash along the move input (world space, camera relative), backwards without input; the facing is
         // kept so strafe and back dashes read as such, only a sprint with no target turns into a forward dash
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
-        if (moving && in.sprint && in.target == 0 && !softTarget(p, dir, 8.0f)) s.yaw = std::atan2(dir.x, dir.y);  // travel dash
+        if (moving && in.sprint && in.target == 0 && !aimAssist(p, dir, 8.0f, false)) s.yaw = std::atan2(dir.x, dir.y);  // travel dash
         const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};  // facing +Z, right is -X (as the D key)
         p.dodgeWorld = dir;
         s.dodgeDir = {dot(dir, right), dot(dir, fwd)};
@@ -780,16 +777,15 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             desired = facing * (!rifle && t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
             maxSpeed = 2.0f + 1.4f * p.momentum;
         }
-        // aim: turn quickly towards a soft target (nearest hostile within 3.5 m and +-60 degrees of the
-        // move or camera direction), else the move direction, else camera forward; strafing is allowed
-        const Vec2 ref = moving ? in.move : length(in.aim) > 0.1f ? in.aim : facing;
+        // aim: attacks face the crosshair (strafing allowed), turning onto an enemy the aim assist finds within reach
+        const Vec2 ref = length(in.aim) > 0.1f ? in.aim : moving ? in.move : facing;
         float want = std::atan2(ref.x, ref.y);
         if (const Actor* r = rifle && p.aimTarget ? find(p.aimTarget) : nullptr; r && r->alive())
             want = std::atan2(r->anim.pos.x - s.pos.x, r->anim.pos.z - s.pos.z);  // the rifle turns to its mark
         else if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->alive() && f->faction != p.faction &&
                                                                          length(Vec2{f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z}) < 3.5f)
             want = std::atan2(f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z);  // the bot's / focus target
-        else if (const Actor* soft = softTarget(p, ref, 3.5f))
+        else if (const Actor* soft = aimAssist(p, ref, MELEE_ASSIST_RANGE, false))
             want = std::atan2(soft->anim.pos.x - s.pos.x, soft->anim.pos.z - s.pos.z);
         s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 16.0f));
         turn = false;
@@ -825,18 +821,15 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     s.momentum = p.momentum;
 }
 
-const Actor* WorldSim::softTarget(const Actor& p, Vec2 ref, float range) const {
-    const float refYaw = std::atan2(ref.x, ref.y);
-    const Actor* best = nullptr;
-    for (const Actor& o : actors_) {
-        if (o.faction == p.faction || !o.alive() || o.instance != p.instance) continue;
-        const Vec2 d{o.anim.pos.x - p.anim.pos.x, o.anim.pos.z - p.anim.pos.z};
-        const float dist = length(d);
-        if (dist > range || dist < 1e-3f || std::abs(angleDiff(refYaw, std::atan2(d.x, d.y))) > PI / 3) continue;
-        range = dist;
-        best = &o;
-    }
-    return best;
+int WorldSim::skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) {
+    if (const Actor* chosen = in.target ? find(in.target) : nullptr; chosen && chosen->instance == p.instance &&
+                                                                       (sk.aimAtAllies ? chosen->faction == p.faction : chosen->faction != p.faction && chosen->alive()) &&
+                                                                       length(flatPos(chosen->anim.pos) - flatPos(p.anim.pos)) <= sk.range + 0.5f)
+        return chosen->id;
+    const Vec2 facing{std::sin(p.anim.yaw), std::cos(p.anim.yaw)};
+    const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
+    const Actor* assisted = aimAssist(p, ref, std::max(sk.range, sk.dash), sk.aimAtAllies);
+    return assisted ? assisted->id : 0;
 }
 
 bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) const {

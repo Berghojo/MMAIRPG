@@ -30,6 +30,7 @@
 #include "game/content/skill_icons.hpp"
 #include "game/pbr_assets.hpp"
 #include "game/world_stream.hpp"
+#include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -70,6 +71,8 @@ struct GameOptions {
     bool studio = false;
     /** Flat ambient lighting for playtests (--licht spieltest, default); false = the full lighting path. F12 toggles. */
     bool playtestLighting = true;
+    /** --glb-figuren: draw heroes from the old generated glb figures instead of the sculpted body + .mmm pieces. */
+    bool glbCharacters = false;
     bool turnaroundPose = false;
     float turnaroundArmDegrees = 43.0f;
     float turnaroundLegDegrees = 2.9f;
@@ -193,6 +196,12 @@ private:
     void swapPlayerClass(ClassId c, Sex sex);
     PauseMenu menu_;
     void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
+    /** Holding RMB locks onto the enemy nearest the crosshair and the camera keeps it in view; releasing frees it. */
+    void updateLockOn(const mm::Input& in, float dt);
+    int pickLockTarget();
+    /** Where the crosshair ray meets the ground (true), else a point CROSSHAIR_FAR_AIM along it (false). */
+    bool crosshairPoint(mm::Vec3& out) const;
+    void drawCrosshair(const hud::Kit& K, int w, int h);
     void reserveHeroBanks();
     bool updateHeroMenu(mm::Input& in);
     void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy);
@@ -326,6 +335,7 @@ private:
     bool flyCam_ = false;
     float flyDx_ = 0.0f, flyAlt_ = 50.0f, flyDz_ = 0.0f, flyYaw_ = 0.0f, flyPitch_ = -10.0f, flyFov_ = 65.0f;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
+    ProjectileModels projectileModels_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
     std::vector<size_t> dungeonLive_;
@@ -354,6 +364,9 @@ private:
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
+    // action camera: mouse look while captured; holding RMB locks onto the enemy nearest the crosshair
+    bool captureClick_ = false;
+    int lockTarget_ = 0;
     mm::Vec3 camFocus_;
     bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float shake_ = 0;  // camera shake on big hits (decays)

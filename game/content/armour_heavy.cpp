@@ -51,6 +51,10 @@ void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> si
         if (size <= 0) continue;
         const float sx = s == 0 ? 1.0f : -1.0f;
         const int ua = r.upperArm[size_t(s)];
+        if (emitArmourAsset(S, "pauldron_heavy", ua, s, {slot, trimSlot, trimSlot}, size)) {
+            if (winged) emitArmourAsset(S, "pauldron_wing", ua, s, {slot, trimSlot, trimSlot}, size);
+            continue;
+        }
         hs::Soup plate, trim;
         const int LAMES = 4;
         for (int i = 0; i < LAMES; ++i) {
@@ -123,8 +127,15 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 4;
         const Loft& ul = S.limbLoft(bit(R_UPPERARM), s, ua, -0.08f, -0.27f, inflate, st);
+        const MaterialRoles roles{slot, trimSlot, trimSlot};
+        const bool armModelled = emitWrappedArmourAsset(S, "rerebrace_heavy", ua, s, roles, ul);
+        const float copScale = (0.066f + inflate) / 0.066f;
+        const bool copModelled = emitArmourAsset(S, "elbow_cop_heavy", fa, s, roles, copScale);
+        const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.15f, -0.25f, inflate, st);
+        const bool cuffModelled = emitWrappedArmourAsset(S, "cuff_heavy", fa, s, roles, fl);
+        if (armModelled && copModelled && cuffModelled) continue;
         hs::Soup plate, trim;
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 3 && !armModelled; ++i) {
             const float t0 = 0.12f + 0.047f * float(i), t1 = t0 + 0.055f, out = 0.012f + 0.004f * float(i);
             auto f = [&](float u, float v, Vec3& p, Vec3& n) {
                 const float a = u * 2 * PI, t = t0 + (t1 - t0) * v;
@@ -142,15 +153,14 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
         }
         emit(S, ua, slot, std::move(plate));
         emit(S, ua, trimSlot, std::move(trim));
-        {
+        if (!copModelled) {
             hs::Soup cup;
             Dome d{{0, 0.0f, -0.015f}, {0, 0, -1}, {0, 1, 0}, {sx, 0, 0}, {0.066f + inflate, 0.072f, 0.072f}};
             auto f = [&](float u, float v, Vec3& p, Vec3& n) { d.at(0.35f + 1.9f * v, (u - 0.5f) * 2.4f, p, n); };
             cup.append(hs::plate(f, 10, 5, 0.007f));
             emit(S, fa, slot, toBind(S, fa, cup));
         }
-        {
-            const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.15f, -0.25f, inflate, st);
+        if (!cuffModelled) {
             hs::Soup cuff, rim;
             auto f = [&](float u, float v, Vec3& p, Vec3& n) {
                 const float a = u * 2 * PI, t = 0.19f + 0.075f * v;
@@ -173,6 +183,10 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
 }
 
 void greatHelm(Sculptor& S, int slot, int trimSlot, bool crested) {
+    if (emitHeadArmourAsset(S, "helm_great", {slot, trimSlot, trimSlot})) {
+        if (crested) emitHeadArmourAsset(S, "helm_crest", {slot, trimSlot, trimSlot});
+        return;
+    }
     hs::Soup shell, trim, glow;
     const std::vector<Vec2> prof{{0, -0.045f}, {0.112f, -0.045f}, {0.132f, 0.03f}, {0.134f, 0.165f}, {0.108f, 0.246f}, {0.045f, 0.282f}, {0, 0.288f}};
     shell.append(hs::lathe(prof, 18, PI / 18, PI / 18 + 2 * PI), Mat4::scale({0.93f, 1.0f, 1.06f}));
@@ -250,6 +264,10 @@ void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int be
 
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot,
                 int trimSlot) {
+    const MaterialRoles roles{slot, trimSlot, trimSlot};
+    const bool chestModelled = emitLoftArmourAsset(S, "cuirass_boiler", chest, roles, lf, yc, 0.16f, out);
+    const bool bandsModelled = emitLoftArmourAsset(S, "plackart_heavy", spine, roles, pl, pBot, 0.16f, pOut);
+    if (chestModelled && bandsModelled) return;
     hs::Soup trim, glow, plate;
     // gauge (porthole) on the upper right chest: bezel, dial, needle, rivet ring
     {

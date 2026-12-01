@@ -243,11 +243,22 @@ void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over)
     }
 }
 
+namespace {
+constexpr float BELT_RIG_OVER = 0.02f;
+constexpr float LEATHER_CUIRASS_OVER = 0.014f;
+}  // namespace
+
 void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot, bool neckline) {
     const HumanoidRig& r = S.r;
     const Probe pr(S);
     const Vec3 c0 = S.P(r.chest, {0, 0, 0});
     const float hip = S.P(r.pelvis, {0, 0, 0}).y;
+    {
+        LoftStyle st;
+        st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8;
+        const Loft& body = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), LEATHER_CUIRASS_OVER, c0.y - 0.3f, c0.y + 0.2f, st);
+        if (emitLoftArmourAsset(S, "cuirass_leather", r.chest, {slot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f)) return;
+    }
     // rays towards a vertical axis through the chest: angle 0 = front, > 0 = +x
     auto radial = [&](float a) { return Vec3{std::sin(a), 0, std::cos(a)}; };
     auto grid = [&](float a0, float a1, float y0, float y1, int nu, int nv) {
@@ -495,6 +506,19 @@ void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]) {
     const Probe pr(S);
     for (int s = 0; s < 2; ++s) {
         const int th = r.thigh[size_t(s)], sh = r.shin[size_t(s)];
+        if (!S.mechLeg[s]) {
+            LoftStyle st;
+            st.drop = st.rise = 0.3f, st.smooth = 4;
+            const MaterialRoles roles{slot, trimSlot, trimSlot};
+            const Loft& tl = S.limbLoft(bit(R_THIGH), s, th, -0.12f, -0.44f, 0.008f, st);
+            const bool cuisse = emitWrappedArmourAsset(S, "cuisse_heavy", th, s, roles, tl);
+            bool greave = true;
+            if (covered[s]) {
+                const Loft& gl = S.limbLoft(bit(R_SHIN), s, sh, -0.05f, -0.32f, 0.008f, st);
+                greave = emitWrappedArmourAsset(S, "greave_heavy", sh, s, roles, gl);
+            }
+            if (cuisse && greave) continue;
+        }
         const LimbFrame T(S, th), K(S, sh);
         hs::Soup plate, trim, kTrim;
         auto onLimb = [&](const LimbFrame& L, float d, float a, Hit& h) {
@@ -650,6 +674,15 @@ void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials) 
     const HumanoidRig& r = S.r;
     const Probe pr(S);
     const Vec3 p0 = S.P(r.pelvis, {0, 0.042f, 0});
+    {
+        LoftStyle st;
+        st.drop = st.rise = 0.3f, st.smooth = 6;
+        const Loft& hips = S.torsoLoft(bit(R_HIPS) | bit(R_TORSO), BELT_RIG_OVER, p0.y - 0.15f, p0.y + 0.12f, st);
+        const MaterialRoles roles{slot, trimSlot, slot};
+        const bool rig = emitLoftArmourAsset(S, "belt_rig", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
+        const bool flasks = !vials || emitLoftArmourAsset(S, "belt_vials", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
+        if (rig && flasks) return;
+    }
     hs::Soup pouch, trim, glow;
     for (float a : {-1.42f, 1.42f, 0.78f}) {
         const Vec3 dir{std::sin(a), 0, std::cos(a)};

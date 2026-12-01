@@ -157,7 +157,7 @@ TEST("Steuerung: Tabelle vollstaendig, Esc ist das Menue, keine doppelten Spielt
     for (int k = 0; k < game::SKILL_SLOTS; ++k) CHECK(game::controlBinding(game::Control::Skills).keys[size_t(k)] == game::key::NUM_1 + k);
     const std::string hint = game::controlHintLine();
     CHECK(hint.rfind("ESC MENUE", 0) == 0);
-    CHECK(hint.find("1-8") != std::string::npos);
+    CHECK(hint.find("1-5") != std::string::npos);
 }
 
 TEST("Gruppe: Klassentausch gibt dem Bot der neuen Klasse die alte") {
@@ -220,7 +220,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
         p.energy = 0;
         CHECK(useSkillAndRelease(*f.sim, p, 3, 0));
         CHECK(p.cooldown[3] > 0);
-        CHECK(p.fx.powerTime > 0);
+        CHECK(p.dashTime > 0);
     }
     const Vec3 at = f.sim->player().anim.pos;
     const int id = f.sim->player().id;
@@ -233,7 +233,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     CHECK_NEAR(p.maxHp, game::classDef(ClassId::Bollwerk).maxHp, 1e-4);
     CHECK_NEAR(p.hp / p.maxHp, 0.5f, 1e-4);
     CHECK_NEAR(p.energy, p.maxEnergy, 1e-4);
-    CHECK_NEAR(p.fx.powerTime, 0, 1e-6);
+    CHECK_NEAR(p.dashTime, 0, 1e-6);
     for (float cd : p.cooldown) CHECK_NEAR(cd, 0, 1e-6);
     CHECK_NEAR(length(p.anim.pos - at), 0, 1e-5);
     CHECK(p.anim.attackStyle == game::AttackStyle::SabreShield);
@@ -250,9 +250,9 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
         CHECK(a.hp <= a.maxHp);
         CHECK(names.insert(a.name).second);
     }
-    // the new kit works: Bollwerk skill 2 (self guard), then a basic attack swings sabre-and-shield
+    // the new kit works: Bollwerk skill 1 (the ram guards him), then a basic attack swings sabre-and-shield
     game::Actor& pm = f.sim->player();
-    CHECK(useSkillAndRelease(*f.sim, pm, 1, 0));
+    CHECK(useSkillAndRelease(*f.sim, pm, 0, 0));
     CHECK(pm.fx.guardTime > 0);
     game::PlayerInput atk;
     atk.attack = true;

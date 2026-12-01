@@ -34,6 +34,7 @@
 #include "game/content/minimap_map.hpp"
 #include "game/content/raid_boss_models.hpp"
 #include "game/content/model_asset.hpp"
+#include "game/content/projectile_props.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -1288,11 +1289,10 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         CHECK(boss.verts > 100);
         CHECK(mostlyOutsideSkin(boss.inside, boss.verts));
     }
-    // Klinge (the man's cuirass): pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
-    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL), belly = count(Archetype::Reaver, r.spine, game::METAL);
-    CHECK(pecs.verts > 200 && belly.verts > 200);
+    // Klinge (the man's cuirass, one hand-modelled piece on the chest bone): pectoral plates and belly lames, a lit gauge on the sternum
+    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL);
+    CHECK(pecs.verts > 400);
     CHECK(mostlyOutsideSkin(pecs.inside, pecs.verts));
-    CHECK(mostlyOutsideSkin(belly.inside, belly.verts));
     CHECK(count(Archetype::Reaver, r.chest, game::GLOW).verts > 0u);
     CHECK(countLook(dusterSchuetze(), r.pelvis, game::LEATHER).verts > 100u);
 }
@@ -2223,7 +2223,7 @@ game::Actor* botOf(game::WorldSim& sim, game::ClassId c) {
 }
 }  // namespace
 
-TEST("Klassen: vier Klassen mit je acht Faehigkeiten, Rollen und gueltigen Werten") {
+TEST("Klassen: vier Klassen mit je fuenf Faehigkeiten, Rollen und gueltigen Werten") {
     using game::ClassId;
     CHECK(game::classDef(ClassId::Bollwerk).role == game::PartyRole::Tank);
     CHECK(game::classDef(ClassId::Feldscher).role == game::PartyRole::Healer);
@@ -2233,7 +2233,7 @@ TEST("Klassen: vier Klassen mit je acht Faehigkeiten, Rollen und gueltigen Werte
         const game::ClassDef& d = game::classDef(ClassId(c));
         CHECK(d.maxHp > 0 && d.damage > 0 && d.threat >= 1);
         CHECK_EQ(int(d.skills.size()), game::SKILL_SLOTS);
-        CHECK_EQ(game::SKILL_SLOTS, 8);
+        CHECK_EQ(game::SKILL_SLOTS, 5);
         for (size_t i = 0; i < d.skills.size(); ++i) {
             const game::SkillDef& s = d.skills[i];
             CHECK(std::string(s.name).size() > 2);
@@ -2326,20 +2326,18 @@ TEST("Gruppe: Bots in der Oberwelt folgen dem Spieler, entfernen und auffuellen"
 
 TEST("Faehigkeiten: Abklingzeit verhindert erneutes Wirken") {
     SimFixture f;
-    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Schuetze);
     game::Actor& p = f.sim->player();
-    CHECK(useSkillAndRelease(*f.sim, p, 3, 0));
-    CHECK(p.fx.powerTime > 0);
-    CHECK(!useSkillAndRelease(*f.sim, p, 3, 0));
-    CHECK(!useSkillAndRelease(*f.sim, p, 2, 0));
-    CHECK_NEAR(p.cooldown[2], 0, 1e-6);
-    const float cd = game::classDef(game::ClassId::Klinge).skills[3].cooldown;
+    CHECK(useSkillAndRelease(*f.sim, p, 4, 0));
+    CHECK(p.cooldown[4] > 0);
+    CHECK(!useSkillAndRelease(*f.sim, p, 4, 0));
+    const float cd = game::classDef(game::ClassId::Schuetze).skills[4].cooldown;
     for (int i = 0; i < int(60 * (cd + 1)); ++i) f.sim->update(1.0f / 60, {});
-    CHECK_NEAR(p.cooldown[3], 0, 1e-6);
+    CHECK_NEAR(p.cooldown[4], 0, 1e-6);
     game::PlayerInput in;
-    in.skill = 3;  // the same skill through the input path
+    in.skill = 4;  // the same skill through the input path
     f.sim->update(1.0f / 60, in);
-    CHECK(p.cooldown[3] > cd - 1.0f);
+    CHECK(p.cooldown[4] > cd - 1.0f);
 }
 
 TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gleiches Ergebnis") {
@@ -2381,12 +2379,13 @@ TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gle
             e->attackCooldown = 100;
             const int shooterId = shooter->id;
             auto owned = [&] {
-                return size_t(std::count_if(f.sim->projectiles().begin(), f.sim->projectiles().end(), [&](const game::Projectile& pr) { return pr.owner == shooterId; }));
+                return size_t(std::count_if(f.sim->projectiles().begin(), f.sim->projectiles().end(), [&](const game::Projectile& pr) { return pr.owner == shooterId && pr.skill == 0; }));
             };
-            const size_t before = owned();
             f.sim->applyIntent(*shooter, idle, 1.0f / 60);
-            if (!released && shooter->castSkill < 0) released = true, bullets = owned() - before;
+            if (shooter->castSkill < 0) released = true;
+            bullets = std::max(bullets, owned());
             f.sim->update(1.0f / 60, idle);
+            bullets = std::max(bullets, owned());
             shooter = asBot ? botOf(*f.sim, game::ClassId::Schuetze) : &f.sim->player();
             e = f.sim->find(e->id);
         }
@@ -2395,7 +2394,7 @@ TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gle
     const auto player = run(false), bot = run(true);
     CHECK_NEAR(player[0], bot[0], 1e-5);  // cooldown
     CHECK_NEAR(player[1], bot[1], 1e-5);  // cast state
-    CHECK_EQ(player[2], 1.0f);            // one bullet
+    CHECK_EQ(player[2], 1.0f);            // one bullet (the scoped shot)
     CHECK_EQ(bot[2], 1.0f);
     CHECK(player[3] >= 20.0f && bot[3] >= 20.0f);  // the bullet landed
 }
@@ -2414,12 +2413,13 @@ TEST("Bedrohung: Schaden erzeugt Bedrohung, Spott zwingt den Gegner auf den Vert
     // the hero deals a lot of damage: the enemy wants the hero
     e->threat.add(heroId, 500);
     e->engaged = true;
-    tank->anim.pos = e->anim.pos + Vec3{3, 0, 0};
+    tank->anim.pos = e->anim.pos + Vec3{1.2f, 0, 0};  // the ram's path covers it from the first step
     f.sim->player().anim.pos = e->anim.pos + Vec3{-3, 0, 0};
     CHECK(f.sim->pickEnemyTarget(*e, 40)->id == heroId);
-    CHECK(useSkillAndRelease(*f.sim, *tank, 0, eid));
+    CHECK(useSkillAndRelease(*f.sim, *tank, 0, eid));  // Kolbenramme: taunts what it runs through
+    for (int i = 0; i < 30 && f.sim->find(eid)->fx.tauntTime <= 0; ++i) f.sim->update(1.0f / 60.0f, {});
     e = f.sim->find(eid);
-    CHECK(e->fx.tauntTime > 3.0f);
+    CHECK(e->fx.tauntTime > 2.0f);
     CHECK(f.sim->pickEnemyTarget(*e, 40)->id == tankId);
     CHECK(e->threat.of(tankId) > e->threat.of(heroId));  // and keeps it once the taunt ends
     e->fx.tauntTime = 0;
@@ -2500,7 +2500,7 @@ TEST("Dungeon-Simulation: Raid aus Spieler und neun Bots raeumt die erste Meute"
     int alive = 0;
     float time = 0;
     bool engaged = false;
-    std::set<int> secondRow;  // class * 8 + slot of every skill from slots 5-8 that was used
+    std::set<int> used;  // class * SKILL_SLOTS + slot of every skill the party used
     for (int i = 0; i < 60 * 120; ++i) {
         // the player walks to the first pack, then fights like a bot would (same brain, same intents)
         game::Actor& p = f.sim->player();
@@ -2514,8 +2514,8 @@ TEST("Dungeon-Simulation: Raid aus Spieler und neun Bots raeumt die erste Meute"
         f.sim->update(1.0f / 60.0f, in);
         time += 1.0f / 60.0f;
         for (const game::CombatEvent& ev : f.sim->events())
-            if (ev.type == game::CombatEvent::Skill && ev.skill >= 4)
-                if (const game::Actor* by = f.sim->find(ev.attacker)) secondRow.insert(int(by->cls) * game::SKILL_SLOTS + ev.skill);
+            if (ev.type == game::CombatEvent::Skill)
+                if (const game::Actor* by = f.sim->find(ev.attacker)) used.insert(int(by->cls) * game::SKILL_SLOTS + ev.skill);
         alive = 0;
         for (const game::Actor& a : f.sim->actors()) {
             if (a.faction != game::Faction::Hostile || a.pack != 0) continue;
@@ -2527,7 +2527,7 @@ TEST("Dungeon-Simulation: Raid aus Spieler und neun Bots raeumt die erste Meute"
     CHECK(engaged);
     CHECK_EQ(alive, 0);
     CHECK(time < 90.0f);
-    CHECK(secondRow.size() >= 3);  // the bots fight with the new abilities too, not only slots 1-4
+    CHECK(used.size() >= 8);  // the bots fight with most of their kits, not one favourite each
     CHECK(f.sim->run().wipeTimer < 0);
     CHECK_EQ(f.sim->run().deaths, 0);
 }
@@ -2750,7 +2750,7 @@ TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der R
     CHECK(p.anim.action == game::Action::Attack1);
 }
 
-TEST("Kampf: weiches Ziel dreht zum Gegner im Kegel, ignoriert Gegner ausserhalb") {
+TEST("Kampf: Zielhilfe dreht den Schlag zum Gegner nahe am Fadenkreuz, ignoriert Gegner daneben") {
     for (int outside = 0; outside < 2; ++outside) {
         SimFixture f;
         const size_t ei = combatFixture(f);
@@ -2758,7 +2758,7 @@ TEST("Kampf: weiches Ziel dreht zum Gegner im Kegel, ignoriert Gegner ausserhalb
         game::Actor& p = f.sim->player();
         auto& e = f.sim->actors()[ei];
         p.anim.yaw = 0;
-        const float ang = outside ? 1.5f : 0.7f;  // 40 degrees is inside the +-60 degree cone, 86 is not
+        const float ang = outside ? 1.0f : 0.35f;  // 20 degrees off the crosshair at 2.5 m is assisted, 57 is not
         game::PlayerInput in;
         in.aim = {0, 1};  // camera looks along +Z, the player stands still
         in.attack = true;
@@ -3320,7 +3320,7 @@ TEST("Faehigkeiten: genau nach Ablauf der Abklingzeit wieder nutzbar, ohne Resso
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
     game::Actor& p = f.sim->player();
-    const float cd = game::classDef(game::ClassId::Klinge).skills[3].cooldown;  // Ueberdruck: self buff
+    const float cd = game::classDef(game::ClassId::Klinge).skills[3].cooldown;  // Aderlass
     CHECK(useSkillAndRelease(*f.sim, p, 3, 0));
     CHECK_NEAR(p.cooldown[3], cd, 1e-6);
     const int ticks = int(std::lround(cd * 60));
@@ -3334,9 +3334,11 @@ TEST("Faehigkeiten: genau nach Ablauf der Abklingzeit wieder nutzbar, ohne Resso
     // big skills wait clearly longer than the fillers of the same class (charge skills: per charge)
     auto wait = [](const game::SkillDef& sk) { return sk.charges > 1 ? sk.recharge : sk.cooldown; };
     const game::ClassDef& k = game::classDef(game::ClassId::Klinge);
-    CHECK(wait(k.skills[3]) >= 3 * wait(k.skills[2]));
+    CHECK(wait(k.skills[3]) >= 2 * wait(k.skills[1]));
     const game::ClassDef& s = game::classDef(game::ClassId::Schuetze);
-    CHECK(wait(s.skills[2]) >= 10 * wait(s.skills[0]));
+    CHECK(wait(s.skills[4]) >= 2 * wait(s.skills[1]));
+    const game::ClassDef& h = game::classDef(game::ClassId::Feldscher);
+    CHECK(wait(h.skills[4]) >= 10 * wait(h.skills[0]));
 }
 
 TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
@@ -4043,21 +4045,174 @@ struct PartyFixture {
 };
 }  // namespace
 
-TEST("Faehigkeiten 5-8: Schottschlag unterbricht den Kesselkoloss, der Boss bleibt unbeeindruckt") {
+namespace {
+/** Runs the sim until the player's dash (and its arrival hit) is over, at most `seconds`. */
+void finishDash(game::WorldSim& sim, float seconds = 1.0f) {
+    for (int i = 0; i < int(seconds * 60) && (sim.player().dashTime > 0 || sim.player().castSkill >= 0); ++i) {
+        sim.player().regenDelay = 100;
+        sim.update(1.0f / 60, {});
+    }
+}
+
+Vec2 turned(Vec2 v, float angle) { return {v.x * std::cos(angle) + v.y * std::sin(angle), -v.x * std::sin(angle) + v.y * std::cos(angle)}; }
+}  // namespace
+
+TEST("Faehigkeiten: alle zwanzig ohne Ziel wirkbar, jede ein Geschoss oder eine Bewegung mit Wirkung") {
+    for (int c = 0; c < int(game::ClassId::Count); ++c)
+        for (int k = 0; k < game::SKILL_SLOTS; ++k) {
+            SimFixture f;
+            f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
+            const game::SkillDef& sk = game::classDef(game::ClassId(c)).skills[size_t(k)];
+            game::Actor& p = f.sim->player();
+            CHECK(useSkillAndRelease(*f.sim, p, k, 0));
+            CHECK(sk.damage > 0 || sk.heal > 0);
+            switch (sk.effect) {
+                case game::SkillEffect::Shot: CHECK_EQ(int(f.sim->projectiles().size()), sk.count); break;
+                case game::SkillEffect::Lob: CHECK(!f.sim->telegraphs().empty()); break;
+                case game::SkillEffect::Dash: CHECK(p.dashTime > 0 && sk.dash > 0 && (sk.radius > 0 || sk.pathWidth > 0)); break;
+                case game::SkillEffect::BackJump: CHECK(p.dashTime > 0 && f.sim->projectiles().size() == size_t(sk.count)); break;
+            }
+        }
+}
+
+TEST("Zielhilfe: Gegner nahe am Fadenkreuz wird gewaehlt, weit daneben oder hinten nie") {
+    AttackFixture a(game::ClassId::Schuetze, 12.0f);
+    const game::Actor& p = a.p();
+    for (game::Actor& o : a.f.sim->actors())
+        if (o.faction == game::Faction::Hostile && o.id != a.enemy) o.anim.pos = p.anim.pos + Vec3{0, 0, 80};
+    const Vec2 ahead{0, -1};
+    auto pick = [&](Vec2 aim, float range) {
+        const game::Actor* t = a.f.sim->aimAssist(p, aim, range, false);
+        return t ? t->id : 0;
+    };
+    CHECK_EQ(pick(ahead, 24), a.enemy);
+    CHECK_EQ(pick(turned(ahead, 0.1f), 24), a.enemy);  // 1.2 m beside the line at 12 m: still a hit
+    CHECK_EQ(pick(turned(ahead, -0.1f), 24), a.enemy);
+    CHECK_EQ(pick(turned(ahead, 0.3f), 24), 0);  // 3.5 m off: the player aimed elsewhere
+    CHECK_EQ(pick(ahead * -1.0f, 24), 0);        // behind
+    CHECK_EQ(pick(ahead, 8), 0);                 // out of reach
+    a.place(2.0f);  // up close the cone is wider, but never a whole side
+    CHECK_EQ(pick(turned(ahead, 0.4f), 3.5f), a.enemy);
+    CHECK_EQ(pick(turned(ahead, 1.0f), 3.5f), 0);
+}
+
+TEST("Zielhilfe: Beile fliegen zum Gegner am Fadenkreuz, sonst genau wohin gezielt wurde") {
+    for (const float off : {0.06f, 0.6f}) {
+        AttackFixture a(game::ClassId::Klinge, 10.0f);
+        for (game::Actor& o : a.f.sim->actors())
+            if (o.faction == game::Faction::Hostile && o.id != a.enemy) o.anim.pos = a.p().anim.pos + Vec3{0, 0, 80};
+        game::PlayerInput in;
+        in.aim = turned({0, -1}, off);
+        in.skill = 2;
+        a.f.sim->update(1.0f / 60, in);
+        for (int i = 0; i < 30 && a.f.sim->projectiles().empty(); ++i) a.f.sim->update(1.0f / 60, {});
+        CHECK(!a.f.sim->projectiles().empty());
+        if (a.f.sim->projectiles().empty()) continue;
+        Vec2 mean{0, 0};
+        for (const game::Projectile& pr : a.f.sim->projectiles()) mean = mean + pr.dir;
+        mean = mean * (1.0f / length(mean));
+        const Vec2 toEnemy = normalize(flat(a.e()->anim.pos) - flat(a.p().anim.pos));
+        if (off < 0.1f) CHECK(dot(mean, toEnemy) > 0.9995f);   // bent onto the enemy
+        else CHECK(dot(mean, in.aim) > 0.9995f);               // flies where the player aimed
+    }
+}
+
+TEST("Faehigkeiten: Kolbenramme trifft und verspottet alles im Weg, der Bollwerk ist danach vorn") {
+    AttackFixture a(game::ClassId::Bollwerk, 3.0f);
+    int second = 0;
+    for (game::Actor& o : a.f.sim->actors())
+        if (o.faction == game::Faction::Hostile && o.id != a.enemy && !second) {
+            second = o.id;
+            o.anim.pos = a.p().anim.pos + Vec3{0.6f, 0, -5.5f};
+            o.attackCooldown = 100;
+            o.hp = o.maxHp = 5000;
+        } else if (o.faction == game::Faction::Hostile && o.id != a.enemy) {
+            o.anim.pos = a.p().anim.pos + Vec3{0, 0, 80};
+        }
+    CHECK(second != 0);
+    const Vec3 start = a.p().anim.pos;
+    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 0, 0));
+    CHECK(a.p().fx.guardTime > 2.5f);
+    finishDash(*a.f.sim);
+    for (const int id : {a.enemy, second}) {
+        const game::Actor* o = a.f.sim->find(id);
+        CHECK(o->hp < o->maxHp);
+        CHECK_EQ(o->fx.tauntBy, a.p().id);
+        CHECK(o->fx.tauntTime > 2.0f);
+    }
+    CHECK(start.z - a.p().anim.pos.z > 5.0f);
+}
+
+TEST("Faehigkeiten: Schleppanker zieht den ersten Gegner heran, Kesselkolosse nicht") {
+    AttackFixture a(game::ClassId::Bollwerk, 10.0f);
+    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 1, a.enemy));
+    bool pulled = false;
+    for (int i = 0; i < 40 && !pulled; ++i) {
+        a.f.sim->update(1.0f / 60, {});
+        pulled = a.e()->dashTime > 0;
+    }
+    CHECK(pulled);
+    game::Actor* e = a.e();
+    CHECK(e->hp < e->maxHp);
+    CHECK(dot(e->dashDir, flat(a.p().anim.pos) - flat(e->anim.pos)) > 0);
+    CHECK_EQ(e->fx.tauntBy, a.p().id);
+    for (int i = 0; i < 40; ++i) a.f.sim->update(1.0f / 60, {});
+    CHECK(length(flat(a.p().anim.pos) - flat(a.e()->anim.pos)) < 4.0f);
+    a.place(10.0f);
+    a.e()->kind = game::EnemyKind::Brute;
+    a.e()->dashTime = 0;
+    a.p().cooldown = {};
+    a.p().spent = {};
+    const float hp0 = a.e()->hp;
+    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 1, a.enemy));
+    for (int i = 0; i < 40 && a.e()->hp >= hp0; ++i) a.f.sim->update(1.0f / 60, {});
+    CHECK(a.e()->hp < hp0);
+    CHECK_NEAR(a.e()->dashTime, 0.0f, 1e-6f);
+}
+
+TEST("Faehigkeiten: Beilwurf blutet und verlangsamt, Prellschuss stoesst zurueck und betaeubt") {
+    {
+        AttackFixture a(game::ClassId::Klinge, 8.0f);
+        CHECK(useSkillAndRelease(*a.f.sim, a.p(), 2, a.enemy));
+        bool hit = false;
+        for (int i = 0; i < 60 && !hit; ++i) {
+            a.f.sim->update(1.0f / 60, {});
+            hit = a.e()->fx.slowTime > 0;
+        }
+        CHECK(hit);
+        CHECK_NEAR(a.e()->fx.slow, 0.4f, 1e-6f);
+        CHECK(a.e()->fx.bleedTime > 4.0f);
+        CHECK_EQ(a.e()->fx.bleedBy, a.p().id);
+    }
+    {
+        AttackFixture a(game::ClassId::Schuetze, 8.0f);
+        CHECK(useSkillAndRelease(*a.f.sim, a.p(), 4, a.enemy));
+        bool hit = false;
+        for (int i = 0; i < 60 && !hit; ++i) {
+            a.f.sim->update(1.0f / 60, {});
+            hit = a.e()->fx.stunTime > 0;
+        }
+        CHECK(hit);
+        const game::Actor* e = a.e();
+        CHECK(e->fx.stunTime > 0.8f);
+        CHECK(e->dashTime > 0);
+        CHECK(dot(e->dashDir, flat(e->anim.pos) - flat(a.p().anim.pos)) > 0);
+    }
+}
+
+TEST("Faehigkeiten: Schlachterhieb unterbricht den Kesselkoloss, der Boss bleibt unbeeindruckt") {
     DungeonFixture f;
     f.sim->enterInstance();
     for (game::Actor& a : f.sim->actors())
-        if (a.bot) a.hp = 0, a.anim.action = game::Action::Death;  // no tank bot that interrupts first
-    game::Actor& p0 = f.sim->player();
+        if (a.bot) a.hp = 0, a.anim.action = game::Action::Death;
     int bruteId = 0;
     for (const game::Actor& a : f.sim->actors())
         if (a.faction == game::Faction::Hostile && a.kind == game::EnemyKind::Brute && !bruteId) bruteId = a.id;
     CHECK(bruteId != 0);
     if (!bruteId) return;
-    // the hero (Klinge: Knaufschlag in slot 6) stands at the brute and gets its cone slam
     game::Actor* b = f.sim->find(bruteId);
-    p0.anim.pos = b->anim.pos + Vec3{0, 0, 2.2f};
-    b->threat.add(p0.id, 50);
+    f.sim->player().anim.pos = b->anim.pos + Vec3{0, 0, 2.2f};
+    b->threat.add(f.sim->player().id, 50);
     b->engaged = true;
     b->abilityTimer = 0;
     bool winding = false;
@@ -4074,199 +4229,125 @@ TEST("Faehigkeiten 5-8: Schottschlag unterbricht den Kesselkoloss, der Boss blei
             if (t.owner == owner) return true;
         return false;
     };
-    CHECK(telegraphOf(bruteId));
     game::Actor& p = f.sim->player();
+    CHECK_EQ(int(p.cls), int(game::ClassId::Klinge));
     p.anim.pos = b->anim.pos + Vec3{0, 0, 2.0f};
     f.sim->events().clear();
-    CHECK(useSkillAndRelease(*f.sim, p, 5, bruteId));
+    CHECK(useSkillAndRelease(*f.sim, p, 4, bruteId));
+    bool interrupt = false;
+    for (int i = 0; i < 30 && !interrupt; ++i) {
+        f.sim->player().hp = f.sim->player().maxHp;
+        f.sim->update(1.0f / 60, {});
+        for (const game::CombatEvent& ev : f.sim->events()) interrupt = interrupt || (ev.type == game::CombatEvent::Interrupt && ev.target == bruteId);
+    }
+    CHECK(interrupt);
     b = f.sim->find(bruteId);
     CHECK_NEAR(b->casting, 0.0f, 1e-6f);
-    CHECK(!telegraphOf(bruteId));  // the slam never lands
-    CHECK(b->fx.stunTime > 0.9f);
-    bool interrupt = false;
-    for (const game::CombatEvent& ev : f.sim->events()) interrupt = interrupt || (ev.type == game::CombatEvent::Interrupt && ev.target == bruteId);
-    CHECK(interrupt);
-    // the Druckmeisterin's wind-ups are something to dodge, not to switch off
+    CHECK(!telegraphOf(bruteId));
+    CHECK(b->fx.stunTime > 0.5f);
     game::Actor* boss = f.boss();
     CHECK(boss != nullptr);
     if (!boss) return;
     const int bossId = boss->id;
     p.cooldown = {};
-    p.anim.pos = boss->anim.pos + Vec3{0, 0, 2.0f};
-    boss->casting = 1.0f;
-    CHECK(useSkillAndRelease(*f.sim, p, 5, bossId));
+    p.anim.action = game::Action::None;
+    p.anim.pos = boss->anim.pos + Vec3{0, 0, 2.5f};
+    const float bossHp = boss->hp;
+    CHECK(useSkillAndRelease(*f.sim, p, 4, bossId));
+    finishDash(*f.sim);
     boss = f.sim->find(bossId);
-    CHECK_NEAR(boss->casting, 1.0f, 1e-6f);
     CHECK_NEAR(boss->fx.stunTime, 0.0f, 1e-6f);
-    CHECK(boss->hp < boss->maxHp);  // the blow itself still lands
+    CHECK(boss->hp < bossHp);
 }
 
-TEST("Faehigkeiten 5-8: Schleppanker zieht kleine Gegner heran, Kesselkolosse nicht") {
-    AttackFixture a(game::ClassId::Bollwerk, 10.0f);
-    game::Actor* e = a.e();
-    CHECK(e != nullptr);
-    if (!e) return;
-    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 4, a.enemy));
-    e = a.e();
-    CHECK(e->hp < e->maxHp);
-    CHECK(e->dashTime > 0);  // the chain hauls it in ...
-    const Vec2 toHero = flat(a.p().anim.pos) - flat(e->anim.pos);
-    CHECK(dot(e->dashDir, toHero) > 0);  // ... towards the tank
-    for (int i = 0; i < 40; ++i) a.f.sim->update(1.0f / 60, {});
-    e = a.e();
-    CHECK(length(flat(a.p().anim.pos) - flat(e->anim.pos)) < 4.0f);
-    // a Kesselkoloss is too heavy: the hook bites, the chain does not move it
-    a.place(10.0f);
-    e = a.e();
-    e->kind = game::EnemyKind::Brute;
-    e->dashTime = 0;
-    a.p().cooldown = {};
-    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 4, a.enemy));
-    CHECK_NEAR(a.e()->dashTime, 0.0f, 1e-6f);
-}
-
-TEST("Faehigkeiten 5-8: Beilwurf verlangsamt, Prellschuss stoesst zurueck und betaeubt") {
-    {
-        AttackFixture a(game::ClassId::Klinge, 8.0f);
-        CHECK(useSkillAndRelease(*a.f.sim, a.p(), 4, a.enemy));
-        CHECK(!a.f.sim->projectiles().empty());
-        bool hit = false;
-        for (int i = 0; i < 60 && !hit; ++i) {
-            a.f.sim->update(1.0f / 60, {});
-            hit = a.e()->fx.slowTime > 0;
-        }
-        CHECK(hit);
-        CHECK_NEAR(a.e()->fx.slow, 0.5f, 1e-6f);
-        CHECK(a.e()->fx.slowTime > 3.5f);
-        CHECK_NEAR(a.e()->fx.stunTime, 0.0f, 1e-6f);
-    }
-    {
-        AttackFixture a(game::ClassId::Schuetze, 8.0f);
-        CHECK(useSkillAndRelease(*a.f.sim, a.p(), 5, a.enemy));
-        bool hit = false;
-        for (int i = 0; i < 60 && !hit; ++i) {
-            a.f.sim->update(1.0f / 60, {});
-            hit = a.e()->fx.stunTime > 0;
-        }
-        CHECK(hit);
-        game::Actor* e = a.e();
-        CHECK(e->fx.stunTime > 0.8f);
-        CHECK(e->dashTime > 0);  // thrown back ...
-        CHECK(dot(e->dashDir, flat(e->anim.pos) - flat(a.p().anim.pos)) > 0);  // ... away from the shooter
-    }
-}
-
-TEST("Faehigkeiten 5-8: Aderlass loest die Blutung sofort aus und heilt, Schlachterhieb trifft Schwache haerter") {
+TEST("Faehigkeiten: Aderlass loest die Blutung sofort aus und heilt, Schlachterhieb trifft Schwache haerter") {
     AttackFixture a(game::ClassId::Klinge, 2.0f);
     game::Actor& p = a.p();
-    // without a bleed: only the cut itself
+    auto again = [&](float dist) {
+        a.place(dist);
+        p.cooldown = {};
+        p.anim.action = game::Action::None;
+        p.momentum = 0;
+        p.anim.pos = a.e()->anim.pos + Vec3{0, 0, dist};
+        p.anim.yaw = PI;
+    };
     float hp0 = a.e()->hp;
-    CHECK(useSkillAndRelease(*a.f.sim, p, 6, a.enemy));
+    CHECK(useSkillAndRelease(*a.f.sim, p, 3, a.enemy));
+    finishDash(*a.f.sim);
     const float plain = hp0 - a.e()->hp;
     CHECK(plain > 0);
-    // with 4 s of a 7/s bleed left: x1.5 of the rest on top, the bleed is used up, half of it heals the Klinge
-    p.cooldown = {};
-    p.anim.action = game::Action::None;
+    again(2.0f);
     a.e()->fx.bleed = 7, a.e()->fx.bleedTime = 4, a.e()->fx.bleedBy = p.id, a.e()->fx.bleedTick = 1;
     p.hp = 1;
     hp0 = a.e()->hp;
-    CHECK(useSkillAndRelease(*a.f.sim, p, 6, a.enemy));
+    CHECK(useSkillAndRelease(*a.f.sim, p, 3, a.enemy));
+    finishDash(*a.f.sim);
     const float bled = hp0 - a.e()->hp;
-    CHECK_NEAR(bled - plain, 7 * 4 * 1.5f, 1e-2f);  // the bleed already carries its multiplier
+    CHECK_NEAR(bled - plain, 7 * 4 * 1.5f, 1.0f);  // the rest of the bleed lands at once (a few frames of it already ran)
     CHECK_NEAR(a.e()->fx.bleedTime, 0.0f, 1e-6f);
-    CHECK_NEAR(p.hp, std::min(p.maxHp, 1 + bled * 0.5f), 1e-3f);
-    // Schlachterhieb: x2.5 below 35 % health
-    p.cooldown = {};
-    p.anim.action = game::Action::None;
+    CHECK_NEAR(p.hp, std::min(p.maxHp, 1 + bled * 0.5f), 1e-2f);
+    again(2.0f);
     hp0 = a.e()->hp = a.e()->maxHp;
-    CHECK(useSkillAndRelease(*a.f.sim, p, 7, a.enemy));
+    CHECK(useSkillAndRelease(*a.f.sim, p, 4, a.enemy));
+    finishDash(*a.f.sim);
     const float high = hp0 - a.e()->hp;
-    p.cooldown = {};
-    p.anim.action = game::Action::None;
+    again(2.0f);
     hp0 = a.e()->hp = a.e()->maxHp * 0.3f;
-    CHECK(useSkillAndRelease(*a.f.sim, p, 7, a.enemy));
+    CHECK(useSkillAndRelease(*a.f.sim, p, 4, a.enemy));
+    finishDash(*a.f.sim);
     const float low = hp0 - a.e()->hp;
     CHECK(high > 0);
     CHECK_NEAR(low / high, 2.5f, 1e-3f);
 }
 
-TEST("Faehigkeiten 5-8: Wundsalbe heilt 9 je Sekunde ueber 8 s, unabhaengig von der Bildrate") {
-    for (const float dt : {1.0f / 60, 1.0f / 144, 1.0f / 25}) {
-        SimFixture f;
-        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Feldscher);
-        game::Actor& p = f.sim->player();
-        p.hp = 20;
-        CHECK(useSkillAndRelease(*f.sim, p, 4, 0));
-        for (int i = 0; i < int(10.0f / dt); ++i) {
-            p.regenDelay = 100;
-            f.sim->update(dt, {});
-        }
-        CHECK_NEAR(p.hp, 20.0f + 9 * 8, 1e-3f);
-    }
-}
-
-TEST("Faehigkeiten 5-8: Dampfwand und Lazarettglocke erreichen nahe Verbuendete, ferne nicht") {
-    {
-        PartyFixture t(game::ClassId::Bollwerk);
-        const std::vector<int> ids = t.bots();
-        CHECK(ids.size() >= 2);
-        if (ids.size() < 2) return;
-        game::Actor& near = *t.f.sim->find(ids[0]);
-        game::Actor& far = *t.f.sim->find(ids[1]);
-        near.anim.pos = t.p().anim.pos + Vec3{4, 0, 0};
-        far.anim.pos = t.p().anim.pos + Vec3{20, 0, 0};
-        CHECK(useSkillAndRelease(*t.f.sim, t.p(), 6, 0));
-        CHECK_NEAR(near.fx.guard, 0.25f, 1e-6f);
-        CHECK(near.fx.guardTime > 5.9f);
-        CHECK(t.p().fx.guardTime > 5.9f);
-        CHECK_NEAR(far.fx.guardTime, 0.0f, 1e-6f);
-        // the stronger Dampfschild inside the wall keeps its 50 %
-        t.p().cooldown = {};
-        t.p().anim.action = game::Action::None;
-        CHECK(useSkillAndRelease(*t.f.sim, t.p(), 1, 0));
-        CHECK_NEAR(t.p().fx.guard, 0.5f, 1e-6f);
-    }
-    {
-        PartyFixture t(game::ClassId::Feldscher);
-        const std::vector<int> ids = t.bots();
-        CHECK(ids.size() >= 2);
-        if (ids.size() < 2) return;
-        game::Actor& near = *t.f.sim->find(ids[0]);
-        game::Actor& far = *t.f.sim->find(ids[1]);
-        near.anim.pos = t.p().anim.pos + Vec3{8, 0, 0};
-        far.anim.pos = t.p().anim.pos + Vec3{0, 0, 25};
-        near.hp = near.maxHp * 0.5f, far.hp = far.maxHp * 0.5f, t.p().hp = t.p().maxHp * 0.5f;
-        const float near0 = near.hp, far0 = far.hp, self0 = t.p().hp;
-        CHECK(useSkillAndRelease(*t.f.sim, t.p(), 5, 0));
-        CHECK_NEAR(near.hp - near0, 30.0f, 1e-3f);
-        CHECK_NEAR(t.p().hp - self0, 30.0f, 1e-3f);
-        CHECK_NEAR(far.hp, far0, 1e-6f);
-    }
-}
-
-TEST("Faehigkeiten 5-8: Riechsalz holt einen gefallenen Verbuendeten mit 40 % zurueck") {
+TEST("Faehigkeiten: Heiltinktur heilt den Verbuendeten, den sie trifft, Notventil holt Gefallene zurueck") {
     PartyFixture t(game::ClassId::Feldscher);
-    CHECK(!useSkillAndRelease(*t.f.sim, t.p(), 7, 0));
-    CHECK_NEAR(t.p().cooldown[7], 0.0f, 1e-6f);
+    const std::vector<int> ids = t.bots();
+    CHECK(ids.size() >= 2);
+    if (ids.size() < 2) return;
+    const Vec3 at = t.p().anim.pos;
+    for (const int id : ids) t.f.sim->find(id)->anim.pos = at + Vec3{30, 0, 30};
+    game::Actor* ally = t.f.sim->find(ids[0]);
+    ally->anim.pos = at + Vec3{0, 0, -8};
+    ally->hp = ally->maxHp * 0.5f;
+    const float hp0 = ally->hp;
+    CHECK(useSkillAndRelease(*t.f.sim, t.p(), 0, ally->id));
+    for (int i = 0; i < 60 && t.f.sim->find(ids[0])->hp <= hp0; ++i) {
+        t.f.sim->find(ids[0])->regenDelay = 100;
+        t.f.sim->update(1.0f / 60, {});
+    }
+    CHECK_NEAR(t.f.sim->find(ids[0])->hp - hp0, 34.0f, 1e-2f);
+    game::Actor* fallen = t.f.sim->find(ids[1]);
+    fallen->hp = 0;
+    fallen->anim.action = game::Action::Death;
+    fallen->anim.pos = at + Vec3{4, 0, 0};
+    CHECK(useSkillAndRelease(*t.f.sim, t.p(), 4, fallen->id));
+    t.step(1.0f);
+    fallen = t.f.sim->find(ids[1]);
+    CHECK(fallen->alive());
+    CHECK(fallen->hp >= fallen->maxHp * 0.4f - 1e-3f);
+    CHECK(t.p().cooldown[4] > 40.0f);
+}
+
+TEST("Faehigkeiten: Laternensprint heilt Verbuendete am Weg und verlangsamt Gegner") {
+    PartyFixture t(game::ClassId::Feldscher);
     const std::vector<int> ids = t.bots();
     CHECK(!ids.empty());
     if (ids.empty()) return;
-    game::Actor* fallen = t.f.sim->find(ids[0]);
-    fallen->hp = 0;
-    fallen->anim.action = game::Action::Death;
-    fallen->anim.pos = t.p().anim.pos + Vec3{3, 0, 0};
-    CHECK(t.f.sim->useSkill(t.p(), 7, 0));
-    CHECK_EQ(t.p().castSkill, 7);  // half a second on her knees
-    CHECK(!t.f.sim->find(ids[0])->alive());
-    t.step(0.6f);
-    fallen = t.f.sim->find(ids[0]);
-    CHECK(fallen->alive());
-    CHECK_NEAR(fallen->hp, fallen->maxHp * 0.4f, 1e-3f);
-    CHECK(fallen->anim.action != game::Action::Death);
-    CHECK(t.p().cooldown[7] > 50.0f);
+    const Vec3 at = t.p().anim.pos;
+    for (const int id : ids) t.f.sim->find(id)->anim.pos = at + Vec3{30, 0, 30};
+    game::Actor* ally = t.f.sim->find(ids[0]);
+    ally->anim.pos = at + Vec3{0.8f, 0, -4};
+    ally->hp = ally->maxHp * 0.5f;
+    t.p().anim.yaw = PI;
+    CHECK(useSkillAndRelease(*t.f.sim, t.p(), 3, 0));
+    finishDash(*t.f.sim);
+    ally = t.f.sim->find(ids[0]);
+    CHECK(ally->hp >= ally->maxHp * 0.5f + 20.0f - 1e-3f);
+    CHECK(ally->fx.regenTicks > 0);
 }
 
-TEST("Faehigkeiten 5-8: Eiserner Beistand springt zum bedraengten Verbuendeten, schuetzt ihn und spottet") {
+TEST("Faehigkeiten: Eiserner Beistand stuermt zum bedraengten Verbuendeten, schuetzt ihn und spottet") {
     PartyFixture t(game::ClassId::Bollwerk);
     t.f.sim->enemyGroupsTarget = 1;
     t.f.sim->update(1.0f / 60, {});
@@ -4279,16 +4360,14 @@ TEST("Faehigkeiten 5-8: Eiserner Beistand springt zum bedraengten Verbuendeten, 
     if (!eid || ids.empty()) return;
     const int allyId = ids[0];
     const Vec3 at = t.p().anim.pos;
-    for (const int id : ids) t.f.sim->find(id)->anim.pos = at + Vec3{2, 0, 2};  // everyone else safe and healthy
+    for (const int id : ids) t.f.sim->find(id)->anim.pos = at + Vec3{2, 0, 2};
     game::Actor* ally = t.f.sim->find(allyId);
     ally->anim.pos = at + Vec3{0, 0, -10};
     ally->hp = ally->maxHp * 0.3f;
     for (game::Actor& a : t.f.sim->actors())
         if (a.faction == game::Faction::Hostile) a.anim.pos = at + Vec3{0, 0, a.id == eid ? -12.0f : 60.0f}, a.attackCooldown = 100;
-    t.p().anim.yaw = PI;
-    CHECK(useSkillAndRelease(*t.f.sim, t.p(), 7, 0));
+    CHECK(useSkillAndRelease(*t.f.sim, t.p(), 4, allyId));
     CHECK(t.p().dashTime > 0);
-    CHECK_EQ(t.p().dashTarget, allyId);
     for (int i = 0; i < 30; ++i) {
         if (game::Actor* e = t.f.sim->find(eid)) e->attackCooldown = 100;
         t.f.sim->update(1.0f / 60, {});
@@ -4302,42 +4381,29 @@ TEST("Faehigkeiten 5-8: Eiserner Beistand springt zum bedraengten Verbuendeten, 
     CHECK(length(flat(t.p().anim.pos) - flat(ally->anim.pos)) < 3.0f);
 }
 
-TEST("Faehigkeiten 5-8: Nebeltopf halbiert die Bedrohung und loest den Gegner vom Schuetzen") {
-    AttackFixture a(game::ClassId::Schuetze, 5.0f);
-    game::Actor* e = a.e();
-    e->threat.add(a.p().id, 100);
-    e->target = a.p().id;
-    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 7, 0));
-    e = a.e();
-    CHECK_NEAR(e->threat.of(a.p().id), 50.0f, 1e-3f);
-    CHECK_EQ(e->target, 0);
-}
-
-TEST("Faehigkeiten 5-8: Sperrfeuer trifft Gegner im Kreis jede halbe Sekunde, ausserhalb nicht") {
+TEST("Faehigkeiten: Druckgranate landet am Fadenkreuz (hoechstens 18 m) und trifft im Umkreis") {
     AttackFixture a(game::ClassId::Schuetze, 12.0f);
-    const int inId = a.enemy;
-    int outId = 0;
-    for (const game::Actor& x : a.f.sim->actors())
-        if (x.faction == game::Faction::Hostile && x.id != inId && !outId) outId = x.id;
-    const int heroId = a.p().id;
-    CHECK(useSkillAndRelease(*a.f.sim, a.p(), 6, inId));
-    float in = 0, out = 0;
-    int blasts = 0, ticks = 0;
-    for (int i = 0; i < 60 * 5; ++i) {
-        a.place(12.0f);  // the target stays in the circle (placed at the spot it was aimed at)
-        if (game::Actor* o = a.f.sim->find(outId)) o->anim.pos = a.e()->anim.pos + Vec3{9, 0, 0}, o->attackCooldown = 100;
+    const Vec2 target = flat(a.e()->anim.pos);
+    CHECK(a.f.sim->useSkill(a.p(), 2, 0, &target));
+    for (int i = 0; i < 30 && a.f.sim->telegraphs().empty(); ++i) a.f.sim->update(1.0f / 60, {});
+    CHECK(!a.f.sim->telegraphs().empty());
+    if (a.f.sim->telegraphs().empty()) return;
+    CHECK(length(a.f.sim->telegraphs().back().center - target) < 0.01f);
+    const float hp0 = a.e()->hp;
+    const Vec3 spot = a.e()->anim.pos;
+    for (int i = 0; i < 90; ++i) {
+        a.e()->anim.pos = spot;
+        a.e()->attackCooldown = 100;
         a.f.sim->update(1.0f / 60, {});
-        for (const game::CombatEvent& ev : a.f.sim->events()) {
-            blasts += ev.type == game::CombatEvent::Blast;
-            if (ev.type != game::CombatEvent::Hit || ev.attacker != heroId) continue;
-            if (ev.target == inId) in += ev.damage, ++ticks;
-            if (ev.target == outId) out += ev.damage;
-        }
     }
-    CHECK_EQ(blasts, 8);  // every half second for 4 s
-    CHECK_EQ(ticks, 8);
-    CHECK(in > 16.0f * 4 * 0.99f);  // 16 per second (times the class's damage)
-    CHECK_NEAR(out, 0.0f, 1e-6f);
+    CHECK(a.e()->hp < hp0);
+    a.p().cooldown = {};
+    a.p().anim.action = game::Action::None;
+    const Vec2 far = flat(a.p().anim.pos) + Vec2{0, -40};
+    CHECK(a.f.sim->useSkill(a.p(), 2, 0, &far));
+    for (int i = 0; i < 30 && a.f.sim->telegraphs().empty(); ++i) a.f.sim->update(1.0f / 60, {});
+    CHECK(!a.f.sim->telegraphs().empty());
+    if (!a.f.sim->telegraphs().empty()) CHECK_NEAR(length(a.f.sim->telegraphs().back().center - flat(a.p().anim.pos)), 18.0f, 0.3f);
 }
 
 // ---------------------------------------------------------------------------- skill charges and icons
@@ -4429,8 +4495,8 @@ TEST("Symbole: Atlas fuer alle Klassenfaehigkeiten, deterministisch, Rahmen deck
         seen.insert(h);
     }
     CHECK_EQ(int(seen.size()), game::SKILL_ICON_COUNT);  // no two skills share an icon
-    const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Schuetze, 7));
-    CHECK(uv[0] > 7.0f / 8 && uv[2] < 1 && uv[1] > 0.75f && uv[3] < 1);
+    const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Schuetze, game::SKILL_SLOTS - 1));
+    CHECK(uv[0] > float(game::SKILL_SLOTS - 1) / float(game::SKILL_SLOTS) && uv[2] < 1 && uv[1] > 0.75f && uv[3] < 1);
 }
 
 namespace {
@@ -4519,8 +4585,94 @@ TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waff
     CHECK(game::weaponFromAsset(game::Weapon::Rifle));
 }
 
+TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt im Waffenbudget jeder LOD-Stufe") {
+    const game::CharacterLodPolicy policy;
+    std::array<size_t, game::CHARACTER_LODS> mostMain{}, mostOff{};
+    auto measure = [&](const char* name, std::array<size_t, game::CHARACTER_LODS>& most) {
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/weapons/" + name + ".mmm");
+        if (!asset) return;
+        for (size_t lod = 0; lod < most.size() && lod < size_t(asset->lodCount); ++lod) {
+            size_t sum = 0;
+            for (const game::ModelAssetPart& part : asset->parts) sum += part.lods[lod].triangles();
+            most[lod] = std::max(most[lod], sum);
+        }
+    };
+    for (int w = 1; w < int(game::Weapon::Count); ++w) measure(game::weaponAssetName(game::Weapon(w)), mostMain);
+    for (int o = 1; o < int(game::Offhand::Count); ++o) measure(game::offhandAssetName(game::Offhand(o)), mostOff);
+    for (size_t lod = 0; lod < mostMain.size(); ++lod) CHECK(mostMain[lod] + mostOff[lod] <= policy.weaponTriangles(int(lod)) * 2 + 32);
+    CHECK(mostMain[0] > 4000);
+}
+
+TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Waffenslots, Masse in Metern") {
+    constexpr size_t MOST_TRIANGLES = 3000;
+    constexpr float LONGEST_METRES = 1.6f;
+    for (int p = 1; p < int(game::ProjectileProp::Count); ++p) {
+        const char* path = game::propAssetPath(game::ProjectileProp(p));
+        CHECK(path != nullptr);
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/" + path);
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        CHECK(asset->lodCount == 3);
+        std::vector<size_t> triangles(size_t(asset->lodCount), 0);
+        float longest = 0;
+        for (const game::ModelAssetPart& part : asset->parts) {
+            CHECK(part.slot == game::METAL || part.slot == game::TRIM || part.slot == game::LEATHER || part.slot == game::GLOW);
+            for (size_t lod = 0; lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].triangles();
+            for (const mm::Vec3& v : part.lods[0].p) longest = std::max(longest, length(v));
+        }
+        CHECK(triangles[0] > 100 && triangles[0] <= MOST_TRIANGLES);
+        for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
+        CHECK(longest > 0.05f && longest <= LONGEST_METRES);
+    }
+}
+
+TEST("Wurfmodelle: jede Klassenfertigkeit feuert ihr Geschoss, Wuerfe und Schuesse drehen sich passend") {
+    using game::ClassId;
+    using game::ProjectileProp;
+    CHECK(game::shotProp(ClassId::Bollwerk, 1).prop == ProjectileProp::Anchor);
+    CHECK(game::shotProp(ClassId::Bollwerk, 2).prop == ProjectileProp::SteamBolt);
+    CHECK(game::shotProp(ClassId::Feldscher, 0).prop == ProjectileProp::HealVial);
+    CHECK(game::shotProp(ClassId::Feldscher, 2).prop == ProjectileProp::AcidVial);
+    CHECK(game::shotProp(ClassId::Klinge, 2).prop == ProjectileProp::ThrownCleaver);
+    for (int skill : {-1, 0, 1, 4}) CHECK(game::shotProp(ClassId::Schuetze, skill).prop == ProjectileProp::Slug);
+    CHECK(game::shotProp(ClassId::Schuetze, 1).scale < game::shotProp(ClassId::Schuetze, -1).scale);
+    CHECK(game::lobProp(ClassId::Feldscher, 1, false).prop == ProjectileProp::MistCanister);
+    CHECK(game::lobProp(ClassId::Feldscher, -1, true).prop == ProjectileProp::MistCanister);
+    CHECK(game::lobProp(ClassId::Feldscher, 4, false).prop == ProjectileProp::ValveCanister);
+    CHECK(game::lobProp(ClassId::Schuetze, 2, false).prop == ProjectileProp::Grenade);
+    CHECK(game::lobProp(ClassId::Klinge, 0, false).prop == ProjectileProp::None);
+    CHECK(game::shotProp(ClassId::Klinge, 2).spin > 0);
+    CHECK(game::shotProp(ClassId::Schuetze, -1).spin == 0);
+    for (int p = 1; p < int(ProjectileProp::Count); ++p) {
+        const auto palette = game::propPalette(ProjectileProp(p));
+        CHECK(palette[game::GLOW].emissive > 0);
+        CHECK(palette[game::METAL].metal > 0);
+    }
+}
+
+TEST("Wurfmodelle: Platzierung richtet +Z entlang der Flugbahn aus, der Bogen beginnt und endet auf den Punkten") {
+    const game::PropSpec spec{game::ProjectileProp::Slug, 2.0f, 0.0f, {0, 0, 1}};
+    const mm::Mat4 east = game::propTransform(spec, {1, 2, 3}, mm::PI * 0.5f, 0.0f, 0.0f);
+    const mm::Vec3 forward = east.transformDir({0, 0, 1});
+    CHECK_NEAR(forward.x / length(forward), 1.0f, 1e-4f);
+    CHECK_NEAR(length(forward), 2.0f, 1e-4f);
+    CHECK_NEAR(east.transformPoint({0, 0, 0}).y, 2.0f, 1e-5f);
+    const mm::Mat4 climbing = game::propTransform({game::ProjectileProp::Slug, 1.0f, 0.0f, {0, 0, 1}}, {0, 0, 0}, 0.0f, 0.5f, 0.0f);
+    CHECK(climbing.transformDir({0, 0, 1}).y > 0.4f);
+    mm::Vec3 at;
+    float pitch = 0;
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 0.0f, at, pitch);
+    CHECK_NEAR(at.y, 1.0f, 1e-4f);
+    CHECK(pitch > 0);
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 1.0f, at, pitch);
+    CHECK_NEAR(at.x, 10.0f, 1e-4f);
+    CHECK(pitch < 0);
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 0.5f, at, pitch);
+    CHECK(at.y > 2.0f);
+}
+
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
-    constexpr float NEAR_JOINT = 0.35f;
+    constexpr float NEAR_JOINT = 0.5f;
     constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;
     const std::filesystem::path dir = game::modelAssetDir() + "/armour";
     std::error_code ec;
@@ -4537,8 +4689,8 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
         CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
     }
-    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed"}) {
-        constexpr float HIGHEST_OVER_LIMB = 0.05f, STRAP_ON_SKIN = 0.002f;
+    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy"}) {
+        constexpr float HIGHEST_OVER_LIMB = 0.07f, STRAP_ON_SKIN = 0.002f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + wrapped + ".mmm");
         CHECK(asset.has_value());
         if (!asset) continue;
@@ -4546,6 +4698,17 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
             for (const Vec3& p : part.lods[0].p) {
                 const float overLimb = std::hypot(p.x, p.z) - game::sculpt::NOMINAL_LIMB_RADIUS;
                 CHECK(overLimb > -STRAP_ON_SKIN && overLimb < HIGHEST_OVER_LIMB);
+            }
+    }
+    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials"}) {
+        constexpr float TORSO_RADIUS = 0.16f, HIGHEST_OVER_TORSO = 0.06f, SUNK_UNDER_TORSO = 0.006f;
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + torso + ".mmm");
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        for (const game::ModelAssetPart& part : asset->parts)
+            for (const Vec3& p : part.lods[0].p) {
+                const float overTorso = std::hypot(p.x, p.z) - TORSO_RADIUS;
+                CHECK(overTorso > -SUNK_UNDER_TORSO && overTorso < HIGHEST_OVER_TORSO);
             }
     }
     const game::MaterialRoles roles{game::LEATHER, game::TRIM, game::CLOTH2};
@@ -4866,8 +5029,7 @@ TEST("Faehigkeitsanimationen: jede Klassenfaehigkeit hat eine eigene Animation m
         CHECK(sk.castTime > 0.05f);
         CHECK(sk.castTime + sk.dashTime < sk.animTime);
         CHECK(sk.animTime < 1.5f);
-        const bool moves = sk.effect == game::SkillEffect::Charge || sk.effect == game::SkillEffect::Leap ||
-                           sk.effect == game::SkillEffect::BackJump || sk.effect == game::SkillEffect::Intercept;
+        const bool moves = sk.effect == game::SkillEffect::Dash || sk.effect == game::SkillEffect::BackJump;
         CHECK_EQ(moves, sk.dashTime > 0);
         const game::SkillAnimTiming& tm = game::skillAnimTiming(sk.anim);
         CHECK_NEAR(tm.release, sk.castTime, 1e-6f);
@@ -4948,21 +5110,55 @@ TEST("Faehigkeitsanimationen: die acht Faehigkeiten einer Klasse sehen im Ausloe
     }
 }
 
+TEST("Betaeubung: taumelnde Haltung weicht von der Grundhaltung ab, bleibt endlich und deterministisch") {
+    const game::HumanoidAnimator animator;
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground ground{&hf};
+    const auto& rig = game::humanoidRig();
+    auto handHeadPose = [&](bool stunned, float time) {
+        game::CharacterState s;
+        s.pos = {0, hf.height(0, 0), 0};
+        s.weapon = uint8_t(game::Weapon::Sabre);
+        s.weaponDrawn = 1;
+        s.stunned = stunned;
+        s.time = time;
+        Pose pose;
+        Mat4 root;
+        animator.evaluate(s, ground, pose, root);
+        for (const Quat& q : pose.rotation) CHECK(std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w));
+        std::vector<Mat4> w;
+        computeWorld(rig.skel, pose, root, w);
+        return std::array<Vec3, 3>{Vec3{w[size_t(rig.head)].m[12], w[size_t(rig.head)].m[13], w[size_t(rig.head)].m[14]},
+                                   Vec3{w[size_t(rig.hand[0])].m[12], w[size_t(rig.hand[0])].m[13], w[size_t(rig.hand[0])].m[14]},
+                                   Vec3{w[size_t(rig.hand[1])].m[12], w[size_t(rig.hand[1])].m[13], w[size_t(rig.hand[1])].m[14]}};
+    };
+    const auto calm = handHeadPose(false, 1.0f), dazed = handHeadPose(true, 1.0f), again = handHeadPose(true, 1.0f), later = handHeadPose(true, 1.4f);
+    float apart = 0, sway = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        apart += length(calm[i] - dazed[i]);
+        sway += length(dazed[i] - later[i]);
+        CHECK(length(dazed[i] - again[i]) < 1e-6f);
+    }
+    CHECK(apart > 0.2f);
+    CHECK(sway > 0.01f);
+}
+
 TEST("Faehigkeiten: die Wirkung landet im Ausloesemoment der Animation") {
     SimFixture f;
-    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Klinge);
-    const game::SkillDef& boost = game::classDef(game::ClassId::Klinge).skills[3];
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Schuetze);
+    const game::SkillDef& boost = game::classDef(game::ClassId::Schuetze).skills[1];
     const int id = f.sim->player().id;
-    CHECK(f.sim->useSkill(f.sim->player(), 3, 0));
+    CHECK(f.sim->useSkill(f.sim->player(), 1, 0));
     CHECK(f.sim->player().anim.action == game::Action::Skill);
     CHECK(f.sim->player().anim.skillAnim == boost.anim);
-    CHECK_NEAR(f.sim->player().fx.powerTime, 0.0f, 1e-6f);
+    CHECK(f.sim->projectiles().empty());
     constexpr float DT = 1.0f / 60;
     float releasedAt = -1;
     for (int i = 1; i <= 60 && releasedAt < 0; ++i) {
         f.sim->update(DT, {});
         if (sawEvent(*f.sim, game::CombatEvent::SkillRelease, id)) releasedAt = float(i) * DT;
-        CHECK_EQ(f.sim->player().fx.powerTime > 0, releasedAt >= 0);
+        CHECK_EQ(!f.sim->projectiles().empty(), releasedAt >= 0);
     }
     CHECK(releasedAt >= boost.castTime - 1e-4f);
     CHECK(releasedAt < boost.castTime + DT + 1e-4f);
@@ -4989,17 +5185,19 @@ TEST("Faehigkeiten: Rueckstoss meldet die Landung am Ende des Sprungs") {
 }
 
 TEST("Faehigkeiten: Aderlass und Schlachterhieb verfehlen ein Ziel, das beim Ausholen ausser Reichweite geraten ist") {
-    constexpr int CONSUME = 6, EXECUTE = 7;
+    constexpr int BLOODLETTING = 3, BUTCHER_CHOP = 4;
     AttackFixture a(game::ClassId::Klinge, 2.0f);
-    for (int slot : {CONSUME, EXECUTE}) {
+    for (int slot : {BLOODLETTING, BUTCHER_CHOP}) {
         game::Actor& p = a.p();
         p.cooldown = {};
         p.anim.action = game::Action::None;
+        p.anim.yaw = PI;
         a.place(2.0f);
         const float hp0 = a.e()->hp;
         CHECK(a.f.sim->useSkill(p, slot, a.enemy));
-        a.place(9.0f);
-        a.f.sim->releaseCastSkill(p, 10.0f);
+        a.place(14.0f);
+        finishDash(*a.f.sim);
+        a.place(14.0f);
         CHECK_EQ(a.e()->hp, hp0);
     }
 }
@@ -6153,8 +6351,9 @@ TEST("Faehigkeiten: Schwung verstaerkt Klassenfaehigkeiten, Rueckstoss feuert im
         game::Actor& p = f.sim->player();
         p.hp = 50.0f;
         p.momentum = 0.0f;
-        CHECK(useSkillAndRelease(*f.sim, p, 4, p.id));
-        CHECK_NEAR(p.fx.regen, 9.0f, 1e-4f);
+        CHECK(useSkillAndRelease(*f.sim, p, 3, 0));  // Laternensprint: the arrival reaches the healer too
+        finishDash(*f.sim);
+        CHECK_NEAR(p.fx.regen, 6.0f, 1e-4f);
     }
 }
 

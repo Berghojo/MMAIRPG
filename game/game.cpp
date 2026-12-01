@@ -129,9 +129,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         t.collisionRadius = v.collisionRadius;
         types.push_back(t);
     }
-    pbrBank_.preloadAllCharacterAssets(*meshes_);
+    pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
     pbrBank_.preloadAllEnvAssets(*meshes_);
-    useCustomPbrCharacters_ = pbrBank_.find("models/bodies/human_m.glb") != nullptr;
+    useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
     if (!useCustomPbrCharacters_) {
         if (crowd_) crowd_->startBuild();
         buildCharacterModels();
@@ -164,6 +164,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
+    projectileModels_.load(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
     buildRaidBossMeshes();
@@ -390,6 +391,9 @@ Archetype Game::archetypeOf(const Actor& a) {
 
 namespace {
 constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_PITCH_MIN = -0.5f, CAMERA_PITCH_MAX = 1.25f;
+constexpr float CAMERA_FOV = 1.0f, SHOULDER_OFFSET = 0.55f;
+constexpr float LOCK_RANGE = 40.0f, LOCK_RELEASE_MARGIN = 8.0f, LOCK_MAX_ANGLE = 0.6f, LOCK_TURN_RATE = 10.0f;
+constexpr float CROSSHAIR_REACH = 90.0f, CROSSHAIR_STEP = 0.4f, CROSSHAIR_FAR_AIM = 40.0f, CROSSHAIR_MIN_AIM = 1.5f;
 constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger, Archetype::Vanguard, Archetype::Shieldmaiden,
                                       Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker};
 constexpr float LINEUP_SPACING = 0.85f;
@@ -1090,12 +1094,68 @@ void Game::setFlyCamera(float dx, float altitude, float dz, float yawDeg, float 
 }
 
 void Game::updateMouseLook(Input& in, double mouseDx, double mouseDy) {
-    if (window_.mouseCaptured()) {
-        camYaw_ -= float(mouseDx) * MOUSE_YAW_SPEED;
-        camPitch_ = std::clamp(camPitch_ + float(mouseDy) * MOUSE_PITCH_SPEED, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX);
+    captureClick_ = false;
+    if (!window_.mouseCaptured()) {  // action camera: a click into the game catches the mouse (Esc frees it)
+        if (pressed(in, Control::Attack) || pressed(in, Control::LockOn)) {
+            window_.captureMouse(true);
+            captureClick_ = true;
+        }
+        return;
     }
-    const bool look = held(in, Control::Look);
-    if (look != window_.mouseCaptured()) window_.captureMouse(look);
+    if (!lockTarget_) camYaw_ -= float(mouseDx) * MOUSE_YAW_SPEED;
+    camPitch_ = std::clamp(camPitch_ + float(mouseDy) * MOUSE_PITCH_SPEED, CAMERA_PITCH_MIN, CAMERA_PITCH_MAX);
+}
+
+int Game::pickLockTarget() {
+    const Actor& p = sim_->player();
+    const Vec2 fwd{-std::sin(camYaw_), -std::cos(camYaw_)};
+    int best = 0;
+    float bestScore = 1e9f;
+    for (const Actor& o : sim_->actors()) {
+        if (o.faction == p.faction || !o.alive() || o.instance != p.instance) continue;
+        const Vec2 d{o.anim.pos.x - p.anim.pos.x, o.anim.pos.z - p.anim.pos.z};
+        const float dist = length(d);
+        if (dist > LOCK_RANGE || dist < 0.3f) continue;
+        const float off = std::abs(std::remainder(std::atan2(d.x, d.y) - std::atan2(fwd.x, fwd.y), 2 * PI));
+        if (off > LOCK_MAX_ANGLE) continue;
+        const float score = off + dist / LOCK_RANGE;
+        if (score < bestScore) bestScore = score, best = o.id;
+    }
+    return best;
+}
+
+void Game::updateLockOn(const Input& in, float dt) {
+    if (!held(in, Control::LockOn) || !window_.mouseCaptured()) {  // released: back to the free camera
+        lockTarget_ = 0;
+        return;
+    }
+    if (pressed(in, Control::LockOn) || !lockTarget_) lockTarget_ = pickLockTarget();  // holding on empty air keeps looking
+    if (!lockTarget_) return;
+    const Actor& p = sim_->player();
+    const Actor* t = sim_->find(lockTarget_);
+    const Vec2 d = t ? Vec2{t->anim.pos.x - p.anim.pos.x, t->anim.pos.z - p.anim.pos.z} : Vec2{0, 0};
+    if (!t || !t->alive() || t->instance != p.instance || length(d) > LOCK_RANGE + LOCK_RELEASE_MARGIN || !p.alive()) {
+        lockTarget_ = 0;
+        return;
+    }
+    if (length(d) < 0.5f) return;
+    const float want = std::atan2(-d.x, -d.y);  // the camera looks along -back: from behind the player onto the target
+    camYaw_ += std::remainder(want - camYaw_, 2 * PI) * (1.0f - std::exp(-dt * LOCK_TURN_RATE));
+}
+
+bool Game::crosshairPoint(Vec3& out) const {
+    const Vec3 dir = normalize(camera_.target - camera_.eye);
+    const Ground& ground = sim_->ground();
+    const float start = length(camera_.target - camera_.eye);
+    for (float t = start; t <= CROSSHAIR_REACH; t += CROSSHAIR_STEP) {
+        const Vec3 q = camera_.eye + dir * t;
+        if (q.y <= ground.height(q.x, q.z)) {
+            out = q;
+            return true;
+        }
+    }
+    out = camera_.eye + dir * CROSSHAIR_FAR_AIM;
+    return false;
 }
 
 void Game::update(float dt) {
@@ -1139,6 +1199,7 @@ void Game::update(float dt) {
         if (pressed(in, Control::TimeLapse)) timeScale_ = timeScale_ == 1 ? 120 : 1;
 
         updateMouseLook(in, mdx, mdy);
+        updateLockOn(in, dt);
         if (held(in, Control::TurnLeft)) camYaw_ += dt * 2;
         if (held(in, Control::TurnRight)) camYaw_ -= dt * 2;
         camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
@@ -1158,8 +1219,15 @@ void Game::update(float dt) {
     PlayerInput pin;
     pin.move = mv;
     pin.aim = fwd;
+    if (Vec3 aimAt; showcase_ < 0) {  // aim along the crosshair ray: from the player to where it meets the world
+        pin.hasAimPoint = crosshairPoint(aimAt);
+        pin.aimPoint = {aimAt.x, aimAt.z};
+        const Vec2 toCrosshair = pin.aimPoint - Vec2{sim_->player().anim.pos.x, sim_->player().anim.pos.z};
+        if (length(toCrosshair) > CROSSHAIR_MIN_AIM) pin.aim = toCrosshair * (1.0f / length(toCrosshair));
+    }
+    pin.target = lockTarget_;
     pin.sprint = held(in, Control::Sprint);
-    pin.attack = pressed(in, Control::Attack);
+    pin.attack = pressed(in, Control::Attack) && !captureClick_;
     pin.dodge = pressed(in, Control::Dodge);
     pin.jump = pressed(in, Control::Jump);
     pin.toggleWeapon = pressed(in, Control::ToggleWeapon);  // US key names Z and Y: also the Z key of QWERTZ layouts
@@ -1199,6 +1267,7 @@ void Game::update(float dt) {
         a.anim.weapon = weapons_[arch];
         a.anim.species = species_[arch];
         a.anim.offhand = offhands_[arch];
+        a.anim.stunned = a.fx.stunTime > 0;
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
@@ -1363,53 +1432,26 @@ void Game::spawnEffects() {
                 if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
                 const SkillDef& sk = classDef(a->cls).skills[size_t(e.skill)];
                 const Vec3 at = a->anim.pos + Vec3{0, 1.1f, 0};
+                const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
                 switch (sk.effect) {
-                    case SkillEffect::Vent:
-                    case SkillEffect::Spin:  // a ring of steam around the caster
-                        for (int i = 0; i < 28; ++i) {
-                            const float ang = float(i) / 28.0f * 2 * PI;
-                            const Vec3 dir{std::cos(ang), 0.15f, std::sin(ang)};
-                            sparks_.push_back({a->anim.pos + Vec3{0, 0.6f, 0}, dir * sk.radius * 1.4f, 0.7f, 0, 0.3f, {0.8f, 0.8f, 0.78f}, false, -0.3f});
+                    case SkillEffect::Shot:
+                        if (sk.heal > 0) burst(at + f * 0.5f, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f);  // the vial's glow
+                        else {  // muzzle flash and a puff in the aim direction
+                            burst(at + Vec3{0, 0.25f, 0} + f * 0.6f, 8, {1.0f, 0.7f, 0.3f}, true, 2.5f, 0.04f, 0.0f);
+                            burst(at + Vec3{0, 0.25f, 0} + f * 0.6f, 4, {0.7f, 0.7f, 0.68f}, false, 0.6f, 0.2f, -0.3f);
                         }
                         break;
-                    case SkillEffect::Guard: burst(at, 18, {0.5f, 0.7f, 1.0f}, true, 1.6f, 0.05f, 0.0f); break;
-                    case SkillEffect::Taunt: burst(at + Vec3{0, 0.8f, 0}, 12, {1.0f, 0.5f, 0.1f}, true, 1.2f, 0.05f, -1.0f, 2.0f); break;
-                    case SkillEffect::Empower: burst(at, 16, {1.0f, 0.3f, 0.1f}, true, 1.4f, 0.05f, -2.0f, 2.0f); break;
-                    case SkillEffect::Shot: {  // muzzle flash and a puff in the facing direction
-                        const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
-                        burst(at + Vec3{0, 0.25f, 0} + f * 0.6f, 8, {1.0f, 0.7f, 0.3f}, true, 2.5f, 0.04f, 0.0f);
-                        burst(at + Vec3{0, 0.25f, 0} + f * 0.6f, 4, {0.7f, 0.7f, 0.68f}, false, 0.6f, 0.2f, -0.3f);
+                    case SkillEffect::Lob:
+                        burst(at + Vec3{0, 0.3f, 0} + f * 0.4f, 8, sk.heal > 0 ? Vec3{0.3f, 1.0f, 0.45f} : Vec3{0.7f, 0.7f, 0.68f}, sk.heal > 0, 1.0f, 0.1f, -0.5f);
                         break;
-                    }
-                    case SkillEffect::Heal:
-                    case SkillEffect::HealArea:
-                    case SkillEffect::Regen:
-                        if (sk.radius > 0)  // Lazarettglocke: a golden ring rolls out over the group
-                            for (int i = 0; i < 36; ++i) {
-                                const float ang = float(i) / 36.0f * 2 * PI;
-                                sparks_.push_back({a->anim.pos + Vec3{0, 0.3f, 0}, Vec3{std::cos(ang), 0.05f, std::sin(ang)} * sk.radius * 0.9f, 1.0f, 0,
-                                                   0.05f, {1.0f, 0.85f, 0.4f}, true, -0.4f});
-                            }
-                        burst(at, 10, {0.3f, 1.0f, 0.45f}, true, 1.0f, 0.04f, -1.0f, 2.0f);
-                        break;
-                    case SkillEffect::Revive: burst(at, 26, {1.0f, 0.9f, 0.55f}, true, 1.2f, 0.05f, -1.4f, 2.5f); break;  // the lantern's light
-                    case SkillEffect::Stun:
-                        if (sk.radius > 0) burst(at + Vec3{0, 0.5f, 0}, 40, {1.0f, 0.92f, 0.6f}, true, sk.radius * 1.2f, 0.06f, 0.0f);  // Blendlaterne flash
-                        else burst(at, 10, {1.0f, 0.75f, 0.35f}, true, 2.5f, 0.04f, 6.0f);  // sparks off the slam
-                        break;
-                    case SkillEffect::Pull:
-                    case SkillEffect::Intercept: burst(at, 12, {0.6f, 0.58f, 0.55f}, false, 1.6f, 0.16f, -0.2f); break;  // steam off the chain / the run
-                    case SkillEffect::Consume:
-                    case SkillEffect::Execute: burst(at, 14, {0.75f, 0.06f, 0.04f}, false, 2.4f, 0.05f, 6.0f); break;  // blood
-                    case SkillEffect::Barrage: burst(at + Vec3{0, 0.4f, 0}, 8, {0.7f, 0.7f, 0.68f}, false, 1.2f, 0.25f, -0.6f); break;  // mortar puff
-                    case SkillEffect::ThreatDrop:  // the smoke pot: a thick grey cloud around the shooter
-                        for (int i = 0; i < 40; ++i) {
-                            const float ang = float(i) * 2.4f;
-                            sparks_.push_back({a->anim.pos + Vec3{0, 0.4f, 0}, Vec3{std::cos(ang), float(fx_.range(0.1, 0.5)), std::sin(ang)} * sk.radius,
-                                               float(fx_.range(1.2, 2.2)), 0, 0.45f, {0.42f, 0.42f, 0.44f}, false, -0.2f});
+                    case SkillEffect::Dash:  // steam blown back along the run
+                        for (int i = 0; i < 16; ++i) {
+                            const float side = float(i % 2 ? 1 : -1) * float(fx_.range(0.2, 0.9));
+                            const Vec3 back = f * -float(fx_.range(1.5, 3.5)) + Vec3{f.z * side, float(fx_.range(0.1, 0.6)), -f.x * side};
+                            sparks_.push_back({a->anim.pos + Vec3{0, 0.5f, 0}, back, 0.6f, 0, 0.3f, {0.8f, 0.8f, 0.78f}, false, -0.3f});
                         }
                         break;
-                    default: burst(a->anim.pos + Vec3{0, 0.3f, 0}, 10, {0.6f, 0.58f, 0.55f}, false, 1.2f, 0.18f, -0.2f); break;  // dust
+                    case SkillEffect::BackJump: burst(a->anim.pos + Vec3{0, 0.3f, 0}, 10, {0.6f, 0.58f, 0.55f}, false, 1.2f, 0.18f, -0.2f); break;
                 }
                 if (a->id == playerId || a->bot)  // the skill's name over the caster, small
                     texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f,
@@ -1847,7 +1889,7 @@ void Game::updateCamera(float dt) {
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const Vec3 pivot = camFocus_ + right * (portrait ? 0.0f : 0.45f);  // over-the-shoulder
+    const Vec3 pivot = camFocus_ + right * (portrait ? 0.0f : SHOULDER_OFFSET);  // over-the-shoulder
     // pull in when terrain (or a dungeon wall) blocks the view
     float dist = camDistSmooth_;
     const Ground& ground = sim_->ground();
@@ -1875,7 +1917,7 @@ void Game::updateCamera(float dt) {
     const Vec3 jolt = Vec3{std::sin(tt * 71.0f), std::sin(tt * 53.0f + 1.3f), 0} * (shake_ * 0.06f);
     camera_.eye = eye + jolt;
     camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.5f;
-    camera_.fovY = 1.0f;
+    camera_.fovY = CAMERA_FOV;
     camera_.zNear = 0.08f;
 }
 
@@ -1972,6 +2014,7 @@ void Game::render(float dt) {
     if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
+        projectileModels_.append(*sim_, cam, dynamic_);
         addWalker();
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();

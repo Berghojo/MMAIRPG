@@ -633,6 +633,19 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     if (s.dyn.init && s.dyn.grip > 0 && !(isSwing(s.action) && strike == Strike::RifleShot))
         for (const auto& [i, v] : aimPose) u[size_t(i)] = v;
     if (s.action == Action::Skill) layerSkillUpper(u, currentSkillPose(s));
+    if (s.stunned && s.action == Action::None) {
+        const float sway = std::sin(s.time * 4.3f), nod = std::sin(s.time * 3.1f + 1.0f);
+        u[SPINE_PITCH] += 0.3f + 0.05f * nod;
+        u[SPINE_ROLL] += 0.12f * sway;
+        u[CHEST_YAW] += 0.14f * sway;
+        u[R_FWD] = lerpf(u[R_FWD], 0.15f + 0.1f * sway, 0.8f);
+        u[R_OUT] = lerpf(u[R_OUT], -0.35f, 0.8f);
+        u[R_ELBOW] = lerpf(u[R_ELBOW], 0.35f, 0.8f);
+        u[L_FWD] = lerpf(u[L_FWD], 0.2f - 0.1f * sway, 0.8f);
+        u[L_OUT] = lerpf(u[L_OUT], 0.4f, 0.8f);
+        u[L_ELBOW] = lerpf(u[L_ELBOW], 0.4f, 0.8f);
+        u[CROUCH] += 0.05f;
+    }
     // jump: arms thrown up at take-off, free arm out for balance in the air
     if (g.jump) {
         const float up = smooth(0.3f, 1.0f, s.vertVel / 7.0f);

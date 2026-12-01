@@ -99,6 +99,7 @@ struct CharacterState {
     uint8_t offhand = 0;    // game::Offhand (OffhandAnimProfile: shield, second blade); visual only, set by the client
     Species species = Species::Human;  // movement style; visual only, set by the client
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
+    bool stunned = false;   // SIM -> ANIM: stunned (dazed stagger pose while no action runs)
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)
     mm::Vec2 dodgeDir;      // SIM -> ANIM: dodge dash direction in the local frame (x = right, y = forward, unit), set at its start
     AttackStyle attackStyle = AttackStyle::Sword;  // SIM -> ANIM: basic attack style of Attack1..3 (classes.hpp)

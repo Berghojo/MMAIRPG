@@ -16,10 +16,10 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::Jump,         G::Movement, {key::SPACE},                               NO_MOUSE,        "LEERTASTE",        "Springen",                  "LEERTASTE SPRINGEN"},
     {C::Dodge,        G::Movement, {key::V},                                   NO_MOUSE,        "V",                "Ausweichsprint (Energie)",  "V AUSWEICHEN"},
     {C::Attack,       G::Combat,   {key::J},                                   key::MOUSE_LEFT, "LMB / J",          "Grundangriff (Combo)",      "LMB ANGRIFF"},
-    {C::Skills,       G::Combat,   {key::NUM_1, key::NUM_2, key::NUM_3, key::NUM_4, key::NUM_5, key::NUM_6, key::NUM_7, key::NUM_8}, NO_MOUSE, "1 - 8", "Klassenfaehigkeiten", "1-8 FAEHIGKEITEN"},
+    {C::Skills,       G::Combat,   {key::NUM_1, key::NUM_2, key::NUM_3, key::NUM_4, key::NUM_5}, NO_MOUSE, "1 - 5", "Klassenfaehigkeiten (wohin du zielst)", "1-5 FAEHIGKEITEN"},
     {C::ToggleWeapon, G::Combat,   {key::Z, key::Y},                           NO_MOUSE,        "Z / Y",            "Waffe ziehen / wegstecken", "Z WAFFE"},
     {C::Interact,     G::Combat,   {key::E},                                   NO_MOUSE,        "E",                "Lift / Lohnkiste",          nullptr},
-    {C::Look,         G::Camera,   {},                                         key::MOUSE_RIGHT,"RMB HALTEN",       "Kamera drehen",             "RMB HALTEN KAMERA"},
+    {C::LockOn,       G::Camera,   {},                                         key::MOUSE_RIGHT,"RMB HALTEN",       "Ziel aufschalten (loslassen: freie Kamera)", "RMB ZIEL"},
     {C::TurnLeft,     G::Camera,   {key::LEFT},                                NO_MOUSE,        "PFEIL LINKS/RECHTS","Kamera drehen",            nullptr},
     {C::TurnRight,    G::Camera,   {key::RIGHT},                               NO_MOUSE,        nullptr,            "",                          nullptr},
     {C::Zoom,         G::Camera,   {},                                         NO_MOUSE,        "MAUSRAD",          "Zoom",                      nullptr},  // read via consumeWheel

@@ -36,7 +36,8 @@ struct UploadedGlb {
 class PbrAssetBank {
 public:
     const UploadedGlb* preloadGlb(const std::string& relPath, mm::MeshPool& pool);
-    void preloadAllCharacterAssets(mm::MeshPool& pool);
+    /** heroes = false: only the walker and raid boss glbs; bodies, hair, armour and weapons stay on the sculpt path. */
+    void preloadAllCharacterAssets(mm::MeshPool& pool, bool heroes);
     void preloadAllEnvAssets(mm::MeshPool& pool);
     /** Registers the materials of every glb loaded since the last call. */
     void registerMaterials(mm::PbrMaterialLibrary& lib);
