@@ -154,7 +154,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
             t.castsShadow = k.castsShadow;
             cityTypes.push_back(t);
         }
-        cityInst = cityInstances(city_);
+        if (!authoredMap_.loaded) cityInst = cityInstances(city_);
         cityTex = std::move(tex.city);  // scans > 4K bake > bake (budgeted, streamed), else generated now
         if (cityTex.layers == 0) cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
         std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
@@ -563,10 +563,10 @@ void Game::rebuildNpcsForMap() {
         nw.reachable = [](float, float) { return true; };
         nw.height = [this](float x, float z) {
             float hy = authoredMap_.scene.groundY;
-            authoredMap_.collision.groundHeight(x, z, hy + 2.0f, 2.5f, hy);
+            authoredMap_.collision.groundHeight(x, z, NO_HEIGHT, 0.0f, hy);
             return hy;
         };
-        nw.city = nullptr;
+        nw.city = city_.interiors.empty() ? nullptr : &city_;
         npcs_ = std::make_unique<NpcSim>(authoredMap_.cityNav, opts_.seed ^ 0x6e7063u ^ map_.info().salt, std::move(nw));
     } else if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && !city_.buildings.empty()) {
         NpcWorld nw;

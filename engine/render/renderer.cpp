@@ -89,7 +89,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ibl_ = std::make_unique<IblEnvironment>();
     pbrMaterials_ = std::make_unique<PbrMaterialLibrary>();
     gaslight_ = std::make_unique<Gaslight>();
-    ring_ = std::make_unique<RingBuffer>(8u << 20, 3);
+    ring_ = std::make_unique<RingBuffer>(32u << 20, 3);
     setReflectionProbes({});
 
     createShadowMap(settings.shadowSize);
@@ -689,7 +689,13 @@ void Renderer::preparePbr() {
         offsetOut = instOut.empty() ? 0 : ring_->push(instOut);
     };
     buildList(false, pbrMainInst_, pbrMainBatches_, pbrMainOffset_);
-    buildList(true, pbrShadowInst_, pbrShadowBatches_, pbrShadowOffset_);
+    if (settings.shadowsOn()) {
+        buildList(true, pbrShadowInst_, pbrShadowBatches_, pbrShadowOffset_);
+    } else {
+        pbrShadowInst_.clear();
+        pbrShadowBatches_.clear();
+        pbrShadowOffset_ = 0;
+    }
 }
 
 void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, size_t instanceBufferOffset, bool shadow) {

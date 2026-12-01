@@ -46,6 +46,40 @@ struct AuthoredPoi {
     float yaw = 0.0f;
     std::string targetMap;
     int targetSite = -1;
+    int building = -1;
+};
+
+/** Walking graph of the townsfolk, laid out with the district (streets, stairs, bridges, doors, rooms). */
+struct AuthoredNavNode {
+    Vec3 pos{0, 0, 0};
+    int kind = 0;
+};
+struct AuthoredNavEdge {
+    int a = 0, b = 0;
+    float width = 2.0f;
+    int kind = 0;
+};
+
+/** Where townsfolk sit, serve or work inside a building (world position, facing, storey). */
+struct AuthoredSpot {
+    Vec3 pos{0, 0, 0};
+    float yaw = 0.0f;
+    int floor = 0;
+    std::string kind;
+};
+struct AuthoredDoor {
+    Vec3 outside{0, 0, 0};
+    Vec3 inside{0, 0, 0};
+    int floor = 0;
+};
+struct AuthoredBuilding {
+    std::string name;
+    std::string use;
+    float baseY = 0.0f;
+    int floors = 1;
+    std::vector<Vec2> outline;
+    std::vector<AuthoredSpot> spots;
+    std::vector<AuthoredDoor> doors;
 };
 
 struct AuthoredScene {
@@ -70,6 +104,9 @@ struct AuthoredScene {
     std::vector<AuthoredProbe> probes;
     std::vector<AuthoredSteamVent> steamVents;
     std::vector<AuthoredPoi> pois;
+    std::vector<AuthoredNavNode> navNodes;
+    std::vector<AuthoredNavEdge> navEdges;
+    std::vector<AuthoredBuilding> buildings;
 };
 
 bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err = nullptr);

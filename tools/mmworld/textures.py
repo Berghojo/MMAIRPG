@@ -225,7 +225,7 @@ def paint_ground(name, colour_a, colour_b, pebbles=0.0, rough=0.95):
 
 def paint_grass(name):
     rng = _rng(name)
-    t = paint_ground(name, (62, 82, 34), (92, 98, 44))
+    t = paint_ground(name, (88, 112, 50), (124, 128, 62))
     blades = fbm(rng, t.size, 64, 2)
     t.albedo *= (0.8 + 0.4 * blades)[..., None]
     return t
@@ -238,9 +238,9 @@ def paint_rock(name, colour, strata=True):
     big = fbm(rng, t.size, 3, 6)
     fine = fbm(rng, t.size, 24, 3)
     bands = np.sin((v + big * 0.35) * math.pi * 9) * 0.5 + 0.5 if strata else big
-    crack = np.abs(fbm(rng, t.size, 6, 3) - 0.5) < 0.02
+    crack = np.abs(fbm(rng, t.size, 6, 3) - 0.5) < 0.006
     t.albedo = _rgb(colour) * ((0.72 + 0.32 * bands) * (0.85 + 0.25 * fine))[..., None]
-    t.albedo = np.where(crack[..., None], t.albedo * 0.45, t.albedo)
+    t.albedo = np.where(crack[..., None], t.albedo * 0.7, t.albedo)
     t.height = big * 1.2 + bands * 0.3 - crack * 0.8
     t.ao = 0.7 + 0.3 * big
     t.rough = 0.88 + 0.08 * fine

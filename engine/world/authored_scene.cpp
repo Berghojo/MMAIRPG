@@ -148,6 +148,55 @@ Vec3 vec3Or(const JsonValue& o, const char* k, Vec3 def = {}) {
     return {float(v->arr[0].n), float(v->arr[1].n), float(v->arr[2].n)};
 }
 
+float numberAt(const JsonValue& arr, size_t i, float def = 0.0f) {
+    return i < arr.arr.size() && arr.arr[i].type == JsonValue::Number ? float(arr.arr[i].n) : def;
+}
+
+void parseNavGraph(const JsonValue& root, AuthoredScene& out) {
+    const JsonValue* nav = root.get("nav");
+    if (!nav) return;
+    if (const JsonValue* nodes = nav->get("nodes"); nodes && nodes->type == JsonValue::Array) {
+        out.navNodes.reserve(nodes->arr.size());
+        for (const JsonValue& n : nodes->arr)
+            out.navNodes.push_back({{numberAt(n, 0), numberAt(n, 1), numberAt(n, 2)}, int(numberAt(n, 3))});
+    }
+    if (const JsonValue* edges = nav->get("edges"); edges && edges->type == JsonValue::Array) {
+        out.navEdges.reserve(edges->arr.size());
+        for (const JsonValue& e : edges->arr) {
+            const AuthoredNavEdge edge{int(numberAt(e, 0)), int(numberAt(e, 1)), numberAt(e, 2, 2.0f), int(numberAt(e, 3))};
+            const int count = int(out.navNodes.size());
+            if (edge.a >= 0 && edge.b >= 0 && edge.a < count && edge.b < count && edge.a != edge.b) out.navEdges.push_back(edge);
+        }
+    }
+}
+
+void parseBuildings(const JsonValue& root, AuthoredScene& out) {
+    const JsonValue* list = root.get("buildings");
+    if (!list || list->type != JsonValue::Array) return;
+    for (const JsonValue& bv : list->arr) {
+        AuthoredBuilding b;
+        b.name = strOr(bv, "name");
+        b.use = strOr(bv, "use");
+        b.baseY = floatOr(bv, "baseY", 0.0f);
+        b.floors = int(floatOr(bv, "floors", 1.0f));
+        if (const JsonValue* o = bv.get("outline"); o && o->type == JsonValue::Array)
+            for (const JsonValue& p : o->arr) b.outline.push_back({numberAt(p, 0), numberAt(p, 1)});
+        if (const JsonValue* s = bv.get("spots"); s && s->type == JsonValue::Array)
+            for (const JsonValue& p : s->arr) {
+                AuthoredSpot spot;
+                spot.pos = {numberAt(p, 0), numberAt(p, 1), numberAt(p, 2)};
+                spot.yaw = numberAt(p, 3);
+                spot.floor = int(numberAt(p, 4));
+                if (p.arr.size() > 5 && p.arr[5].type == JsonValue::String) spot.kind = p.arr[5].s;
+                b.spots.push_back(std::move(spot));
+            }
+        if (const JsonValue* ds = bv.get("doors"); ds && ds->type == JsonValue::Array)
+            for (const JsonValue& p : ds->arr)
+                b.doors.push_back({{numberAt(p, 0), numberAt(p, 1), numberAt(p, 2)}, {numberAt(p, 3), numberAt(p, 4), numberAt(p, 5)}, int(numberAt(p, 6))});
+        if (b.outline.size() >= 3) out.buildings.push_back(std::move(b));
+    }
+}
+
 }  // namespace
 
 bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err) {
@@ -249,9 +298,12 @@ bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::str
             ai.yaw = floatOr(iv, "yaw", 0.0f);
             ai.targetMap = strOr(iv, "targetMap");
             ai.targetSite = int(floatOr(iv, "targetSite", -1.0f));
+            ai.building = int(floatOr(iv, "building", -1.0f));
             out.pois.push_back(std::move(ai));
         }
     }
+    parseNavGraph(root, out);
+    parseBuildings(root, out);
 
     return true;
 }

@@ -33,6 +33,80 @@ const GlbAsset* cachedEnvGlb(const std::string& relPath) {
     return &ins->second;
 }
 
+CityNav::PoiKind parsePoiKind(const std::string& k);
+
+constexpr float NAV_LEVEL_WEIGHT = 4.0f;
+constexpr float INTERIOR_SHELL = 0.4f;
+
+int nearestNavNode(const AuthoredScene& sc, Vec3 p) {
+    int best = -1;
+    float bestCost = 1e30f;
+    for (size_t i = 0; i < sc.navNodes.size(); ++i) {
+        const Vec3 d = sc.navNodes[i].pos - p;
+        const float cost = d.x * d.x + d.z * d.z + d.y * d.y * NAV_LEVEL_WEIGHT;
+        if (cost < bestCost) bestCost = cost, best = int(i);
+    }
+    return best;
+}
+
+SpotKind parseSpotKind(const std::string& k) {
+    if (k == "Seat") return SpotKind::Seat;
+    if (k == "Counter") return SpotKind::Counter;
+    if (k == "Craft") return SpotKind::Craft;
+    if (k == "Browse") return SpotKind::Browse;
+    return SpotKind::Chat;
+}
+
+Rect outlineBounds(const std::vector<Vec2>& outline) {
+    Rect r{1e9f, 1e9f, -1e9f, -1e9f};
+    for (const Vec2& p : outline) r = {std::min(r.x0, p.x), std::min(r.z0, p.y), std::max(r.x1, p.x), std::max(r.z1, p.y)};
+    return r;
+}
+
+void addAuthoredBuilding(const AuthoredBuilding& ab, CityPlan& city) {
+    CityBuilding cb;
+    cb.r = outlineBounds(ab.outline);
+    cb.baseY = ab.baseY;
+    cb.storeys = ab.floors;
+    BuildingInterior in;
+    in.building = int(city.buildings.size());
+    in.inner = {cb.r.x0 + INTERIOR_SHELL, cb.r.z0 + INTERIOR_SHELL, cb.r.x1 - INTERIOR_SHELL, cb.r.z1 - INTERIOR_SHELL};
+    in.rooms.push_back({in.inner, HouseRoom::Hall});
+    for (const AuthoredDoor& d : ab.doors) {
+        InteriorDoor door;
+        const Vec2 out{d.outside.x, d.outside.z}, inside{d.inside.x, d.inside.z};
+        door.normal = normalize(out - inside);
+        door.pos = (out + inside) * 0.5f;
+        door.exterior = true;
+        in.doors.push_back(door);
+    }
+    for (const AuthoredSpot& s : ab.spots) {
+        IndoorSpot spot;
+        spot.pos = {s.pos.x, s.pos.y - ab.baseY, s.pos.z};
+        spot.yaw = s.yaw;
+        spot.floor = uint8_t(std::clamp(s.floor, 0, 255));
+        spot.kind = parseSpotKind(s.kind);
+        in.spots.push_back(spot);
+    }
+    city.buildings.push_back(cb);
+    city.interiors.push_back(std::move(in));
+}
+
+CityNav authoredCityNav(const AuthoredScene& sc) {
+    CityNav cn;
+    cn.nodes.reserve(sc.navNodes.size());
+    for (const AuthoredNavNode& n : sc.navNodes)
+        cn.nodes.push_back({{n.pos.x, n.pos.z}, CityNav::NodeKind(std::clamp(n.kind, 0, int(CityNav::NodeKind::TramStop)))});
+    for (const AuthoredNavEdge& e : sc.navEdges)
+        cn.edges.push_back({e.a, e.b, std::max(1.2f, e.width), CityNav::EdgeKind(std::clamp(e.kind, 0, int(CityNav::EdgeKind::Stairs)))});
+    for (const AuthoredPoi& ap : sc.pois) {
+        const int node = nearestNavNode(sc, ap.pos);
+        if (node < 0) continue;
+        cn.pois.push_back({{ap.pos.x, ap.pos.z}, ap.yaw, parsePoiKind(ap.kind), ap.building, node});
+    }
+    return cn;
+}
+
 CityNav::PoiKind parsePoiKind(const std::string& k) {
     if (k == "market" || k == "stall") return CityNav::PoiKind::MarketStall;
     if (k == "bench") return CityNav::PoiKind::Bench;
@@ -105,8 +179,8 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     }
     outData.collision.build();
 
-    bool navOk = false;
-    if (!sc.navmesh.empty()) {
+    bool navOk = !sc.navNodes.empty();
+    if (!navOk && !sc.navmesh.empty()) {
         const std::string navFull = resolveAssetPath(sc.navmesh);
         if (!navFull.empty()) navOk = outData.navmesh.loadBinary(navFull);
     }
@@ -117,7 +191,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
             outData.navmesh.saveBinary(p.string());
         }
     }
-    outData.cityNav = navMeshToCityNav(outData.navmesh, sc);
+    outData.cityNav = sc.navNodes.empty() ? navMeshToCityNav(outData.navmesh, sc) : authoredCityNav(sc);
 
     outPlan = MapPlan{};
     outPlan.id = id;
@@ -134,6 +208,8 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     outPlan.city.inner = {outPlan.spawn.x - 18.0f, outPlan.spawn.y - 18.0f, outPlan.spawn.x + 18.0f, outPlan.spawn.y + 18.0f};
     outPlan.city.plaza = outPlan.city.inner;
     outPlan.city.spawn = outPlan.spawn;
+    outPlan.city.authoredGround = &outData.collision;
+    for (const AuthoredBuilding& ab : sc.buildings) addAuthoredBuilding(ab, outPlan.city);
 
     for (const AuthoredLight& l : sc.lights) {
         outPlan.lights.push_back({l.pos, l.radius, l.color * l.intensity, 0.08f, CityLight::GasLamp});

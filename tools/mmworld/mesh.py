@@ -63,32 +63,48 @@ class Mesh:
         return sum(len(p.idx) // 3 for p in self.parts.values())
 
     def poly(self, mat, pts, uv_origin=None, flip=False, facing=None):
-        pts = [v3(p) for p in pts]
+        pts = [(float(q[0]), float(q[1]), float(q[2])) for q in pts]
         if flip:
             pts = pts[::-1]
-        if len(pts) < 3:
+        count = len(pts)
+        if count < 3:
             return
-        n = np.zeros(3)
-        for i in range(len(pts)):
-            a, b = pts[i], pts[(i + 1) % len(pts)]
-            n += np.cross(a, b)
-        if np.linalg.norm(n) < 1e-9:
+        nx = ny = nz = 0.0
+        for i in range(count):
+            ax, ay, az = pts[i]
+            bx, by, bz = pts[(i + 1) % count]
+            nx += ay * bz - az * by
+            ny += az * bx - ax * bz
+            nz += ax * by - ay * bx
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if ln < 1e-9:
             return
-        n = normalize(n)
-        if facing is not None and float(np.dot(n, v3(facing))) < 0:
-            pts, n = pts[::-1], -n
-        t, b = face_frame(n)
-        tile = MATERIALS[mat]["tile"]
-        o = v3(uv_origin) if uv_origin is not None else np.zeros(3)
+        nx, ny, nz = nx / ln, ny / ln, nz / ln
+        if facing is not None and nx * facing[0] + ny * facing[1] + nz * facing[2] < 0:
+            pts = pts[::-1]
+            nx, ny, nz = -nx, -ny, -nz
+        if abs(ny) > 0.999:
+            tx, ty, tz = 1.0, 0.0, 0.0
+            bx, by, bz = (0.0, 0.0, -1.0) if ny > 0 else (0.0, 0.0, 1.0)
+        else:
+            tl = math.sqrt(nz * nz + nx * nx)
+            tx, ty, tz = nz / tl, 0.0, -nx / tl
+            bx, by, bz = ny * tz - nz * ty, nz * tx - nx * tz, nx * ty - ny * tx
+            if by < 0:
+                tx, ty, tz, bx, by, bz = -tx, -ty, -tz, -bx, -by, -bz
+        inv = 1.0 / MATERIALS[mat]["tile"]
+        ox, oy, oz = (0.0, 0.0, 0.0) if uv_origin is None else (float(uv_origin[0]), float(uv_origin[1]), float(uv_origin[2]))
         p = self.part(mat)
-        base = p.count()
-        for q in pts:
-            p.pos.append(q)
+        base = len(p.pos)
+        n = (nx, ny, nz)
+        for qx, qy, qz in pts:
+            dx, dy, dz = qx - ox, qy - oy, qz - oz
+            p.pos.append((qx, qy, qz))
             p.nrm.append(n)
-            d = q - o
-            p.uv.append((float(np.dot(d, t)) / tile, -float(np.dot(d, b)) / tile))
-        for i in range(1, len(pts) - 1):
-            p.idx.extend((base, base + i, base + i + 1))
+            p.uv.append(((dx * tx + dy * ty + dz * tz) * inv, -(dx * bx + dy * by + dz * bz) * inv))
+        idx = p.idx
+        for i in range(1, count - 1):
+            idx.extend((base, base + i, base + i + 1))
 
     def quad(self, mat, a, b, c, d, uv_origin=None, facing=None):
         self.poly(mat, [a, b, c, d], uv_origin, facing=facing)
@@ -190,7 +206,7 @@ class Mesh:
     def cone(self, mat, base, radius, height, segs=12):
         self.cylinder(mat, base, radius, height, segs, top_radius=0.0)
 
-    def dome(self, mat, centre, radius, height=None, segs=16, rings=6):
+    def dome(self, mat, centre, radius, height=None, segs=16, rings=6, flip=False):
         c = v3(centre)
         h = radius if height is None else height
         p = self.part(mat)
@@ -209,7 +225,26 @@ class Mesh:
             for s in range(segs):
                 i0 = start + r * (segs + 1) + s
                 i1, i2, i3 = i0 + 1, i0 + segs + 2, i0 + segs + 1
-                p.idx.extend((i0, i1, i2, i0, i2, i3))
+                p.idx.extend((i0, i2, i1, i0, i3, i2) if flip else (i0, i1, i2, i0, i2, i3))
+
+    def ellipsoid(self, mat, centre, rx, ry, rz, segs=18, rings=10):
+        c = v3(centre)
+        p = self.part(mat)
+        tile = MATERIALS[mat]["tile"]
+        start = p.count()
+        for r in range(rings + 1):
+            th = math.pi * r / rings
+            for s in range(segs + 1):
+                ph = 2 * math.pi * s / segs
+                d = np.array([math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th)])
+                p.pos.append(c + d * np.array([rx, ry, rz]))
+                p.nrm.append(normalize(d / np.array([rx, ry, rz])))
+                p.uv.append((s / segs * 2 * math.pi * max(rx, ry) / tile, r / rings * math.pi * rz / tile))
+        for r in range(rings):
+            for s in range(segs):
+                i0 = start + r * (segs + 1) + s
+                i1, i2, i3 = i0 + 1, i0 + segs + 2, i0 + segs + 1
+                p.idx.extend((i0, i2, i1, i0, i3, i2))
 
     def prism(self, mat, outline, y0, y1, top=True, bottom=False, sides=True):
         pts = upward_outline([v3(q[0], 0, q[1]) for q in outline])
@@ -231,9 +266,10 @@ class Mesh:
                 dst.pos.extend(src.pos)
                 dst.nrm.extend(src.nrm)
             else:
-                rot = matrix[:3, :3]
-                dst.pos.extend(rot @ q + matrix[:3, 3] for q in src.pos)
-                dst.nrm.extend(normalize(rot @ q) for q in src.nrm)
+                rot, off = matrix[:3, :3], matrix[:3, 3]
+                if src.pos:
+                    dst.pos.extend(map(tuple, (np.asarray(src.pos) @ rot.T + off).tolist()))
+                    dst.nrm.extend(map(tuple, (np.asarray(src.nrm) @ rot.T).tolist()))
             dst.uv.extend(src.uv)
             dst.idx.extend(base + i for i in src.idx)
 
