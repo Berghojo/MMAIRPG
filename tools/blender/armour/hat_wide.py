@@ -1,0 +1,33 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from plate_kit import Model, finish, lathe, rotate, translate
+
+LODS = [{"round": 28, "band": 20}, {"round": 16, "band": 12}, {"round": 8, "band": 0}]
+
+BRIM = 0.26
+CROWN = 0.098
+CROWN_HEIGHT = 0.09
+BASE_Y = 0.17
+
+
+def build(lod):
+    d = LODS[lod]
+    model = Model(lod)
+    lift = rotate(-90, "X")
+    crown = lathe(list(reversed([(0, BASE_Y + CROWN_HEIGHT), (0.05, BASE_Y + CROWN_HEIGHT - 0.003), (CROWN * 0.92, BASE_Y + CROWN_HEIGHT - 0.012),
+                   (CROWN, BASE_Y + 0.05), (CROWN * 1.04, BASE_Y), (CROWN * 1.04 - 0.008, BASE_Y), (CROWN * 0.9, BASE_Y + 0.05),
+                   (CROWN * 0.86, BASE_Y + CROWN_HEIGHT - 0.02), (0, BASE_Y + CROWN_HEIGHT - 0.02)])), d["round"], lift)
+    brim_profile = [(CROWN * 1.04, BASE_Y - 0.004), (BRIM * 0.6, BASE_Y - 0.01), (BRIM, BASE_Y + 0.008), (BRIM + 0.004, BASE_Y + 0.012),
+                    (BRIM + 0.004, BASE_Y + 0.016), (BRIM * 0.6, BASE_Y - 0.002), (CROWN * 1.04, BASE_Y + 0.002)]
+    brim = lathe(brim_profile, d["round"], lift)
+    model.add("hat", "PRIMARY", [crown, brim])
+    if d["band"]:
+        trim = [lathe([(CROWN * 1.045, BASE_Y + 0.004), (CROWN * 1.075, BASE_Y + 0.005), (CROWN * 1.075, BASE_Y + 0.03), (CROWN * 1.045, BASE_Y + 0.031)], d["band"], lift)]
+        model.add("band", "ACCENT", trim)
+
+
+if __name__ == "__main__":
+    finish("hat_wide", LODS, build)
