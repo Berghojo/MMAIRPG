@@ -1242,6 +1242,7 @@ void Game::update(float dt) {
         a.anim.weapon = weapons_[arch];
         a.anim.species = species_[arch];
         a.anim.offhand = offhands_[arch];
+        a.anim.stunned = a.fx.stunTime > 0;
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once

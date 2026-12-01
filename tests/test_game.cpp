@@ -5013,6 +5013,40 @@ TEST("Faehigkeitsanimationen: die acht Faehigkeiten einer Klasse sehen im Ausloe
     }
 }
 
+TEST("Betaeubung: taumelnde Haltung weicht von der Grundhaltung ab, bleibt endlich und deterministisch") {
+    const game::HumanoidAnimator animator;
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground ground{&hf};
+    const auto& rig = game::humanoidRig();
+    auto handHeadPose = [&](bool stunned, float time) {
+        game::CharacterState s;
+        s.pos = {0, hf.height(0, 0), 0};
+        s.weapon = uint8_t(game::Weapon::Sabre);
+        s.weaponDrawn = 1;
+        s.stunned = stunned;
+        s.time = time;
+        Pose pose;
+        Mat4 root;
+        animator.evaluate(s, ground, pose, root);
+        for (const Quat& q : pose.rotation) CHECK(std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w));
+        std::vector<Mat4> w;
+        computeWorld(rig.skel, pose, root, w);
+        return std::array<Vec3, 3>{Vec3{w[size_t(rig.head)].m[12], w[size_t(rig.head)].m[13], w[size_t(rig.head)].m[14]},
+                                   Vec3{w[size_t(rig.hand[0])].m[12], w[size_t(rig.hand[0])].m[13], w[size_t(rig.hand[0])].m[14]},
+                                   Vec3{w[size_t(rig.hand[1])].m[12], w[size_t(rig.hand[1])].m[13], w[size_t(rig.hand[1])].m[14]}};
+    };
+    const auto calm = handHeadPose(false, 1.0f), dazed = handHeadPose(true, 1.0f), again = handHeadPose(true, 1.0f), later = handHeadPose(true, 1.4f);
+    float apart = 0, sway = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        apart += length(calm[i] - dazed[i]);
+        sway += length(dazed[i] - later[i]);
+        CHECK(length(dazed[i] - again[i]) < 1e-6f);
+    }
+    CHECK(apart > 0.2f);
+    CHECK(sway > 0.01f);
+}
+
 TEST("Faehigkeiten: die Wirkung landet im Ausloesemoment der Animation") {
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Schuetze);
