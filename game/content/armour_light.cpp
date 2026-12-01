@@ -264,6 +264,7 @@ void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell) {
         // Outfit::sleeves blends a cone (radius 0.05 + inflate at the elbow to 0.05 + bell at the hand) into the
         // sleeve, which the anatomy loft does not see: the cuff stays outside both
         const float len = length(S.P(r.hand[size_t(s)], {0, 0, 0}) - S.P(fa, {0, 0, 0}));
+        if (emitWrappedArmourAsset(S, "cuff_brass", fa, s, {slot, slot, slot}, fl)) continue;
         const float t0 = -end - 0.055f;
         hs::Soup cuff;
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
