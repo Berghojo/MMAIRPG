@@ -181,14 +181,23 @@ void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool) {
         const auto rel = std::filesystem::relative(entry.path(), std::filesystem::path(dir), ec);
         if (ec) continue;
         std::string r = "models/env/" + rel.generic_string();
+        if (r.rfind("models/env/districts/", 0) == 0) continue;
         rels.push_back(std::move(r));
     }
     std::sort(rels.begin(), rels.end());
     for (const std::string& r : rels) preloadGlb(r, pool);
 }
 
+void PbrAssetBank::forgetSince(size_t count) {
+    if (count >= order_.size()) return;
+    for (size_t i = count; i < order_.size(); ++i) glbs_.erase(order_[i]);
+    order_.resize(count);
+    registered_ = std::min(registered_, count);
+}
+
 void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
-    for (const std::string& path : order_) {
+    for (size_t oi = registered_; oi < order_.size(); ++oi) {
+        const std::string& path = order_[oi];
         UploadedGlb& g = glbs_.at(path);
         const UploadedGlb* src = &g;
         if (src->parts.empty()) continue;
@@ -213,6 +222,7 @@ void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
             s.images.shrink_to_fit();
         }
     }
+    registered_ = order_.size();
     lib.uploadMaterialBuffer();
 }
 

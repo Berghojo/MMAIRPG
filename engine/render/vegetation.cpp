@@ -202,4 +202,9 @@ void VegetationSystem::colliders(float x, float z, float radius, std::vector<Col
         }
 }
 
+void VegetationSystem::rebindPool() {
+    gl::VertexArrayVertexBuffer(vao_, 0, pool_.vbo(), 0, sizeof(MeshVertex));
+    gl::VertexArrayElementBuffer(vao_, pool_.ibo());
+}
+
 }  // namespace mm

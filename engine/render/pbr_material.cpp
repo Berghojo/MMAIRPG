@@ -98,9 +98,14 @@ uint32_t PbrMaterialLibrary::registerMaterial(const GlbMaterial& mat, const std:
     b.gpu.shadingModel = uint32_t(mat.shadingModel);
     b.gpu.flags = (mat.dyeMaskTex >= 0 ? 1u : 0u) | (mat.emissiveTex >= 0 ? 2u : 0u);
 
+    static_assert(sizeof(PbrMaterialBinding) == 84);
+    std::string key(reinterpret_cast<const char*>(&b), sizeof(b));
+    if (auto it = bindingCache_.find(key); it != bindingCache_.end()) return it->second;
     materials_.push_back(b);
     dirty_ = true;
-    return uint32_t(materials_.size() - 1);
+    const uint32_t id = uint32_t(materials_.size() - 1);
+    bindingCache_.emplace(std::move(key), id);
+    return id;
 }
 
 uint32_t PbrMaterialLibrary::registerGlbAssetMaterials(const std::string& assetKey, const GlbAsset& asset, std::vector<uint32_t>& outMaterialIds) {

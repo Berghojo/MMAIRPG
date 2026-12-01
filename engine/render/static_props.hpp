@@ -29,6 +29,7 @@ public:
     /** GPU culling for view 0 (camera) and views 1.. (cascades), like VegetationSystem::cull. */
     void cull(const CullViews& views, Vec3 cam);
     void draw(int view);
+    void rebindPool(const MeshPool& pool);
     size_t instanceCount() const { return count_; }
 
 private:

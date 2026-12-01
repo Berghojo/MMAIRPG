@@ -18,6 +18,8 @@ struct AuthoredProp {
     bool visible = true;
     uint8_t variant = 0;
     uint8_t lod = 0;
+    /** Where the draw tier is measured from (shared by every piece of a building, or of a shell chunk). */
+    Vec3 anchor{0, 0, 0};
 };
 
 /** Draw tier of a prop: always (district chunks), exterior (near), deco (small, nearer), interior (only inside reach), shell (far stand-in). */

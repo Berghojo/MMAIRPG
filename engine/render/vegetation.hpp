@@ -66,6 +66,7 @@ public:
     /** GPU culling for view 0 (camera) and views 1.. (cascades). */
     void cull(const CullViews& views, Vec3 cam);
     void draw(int view);
+    void rebindPool();
     void colliders(float x, float z, float radius, std::vector<Collider>& out) const;
     size_t instanceCount() const { return liveInstances_; }
     size_t cellCount() const { return cells_.size(); }

@@ -51,6 +51,7 @@ private:
     std::unordered_map<std::string, uint32_t> textureCache_;
     std::vector<PbrMaterialBinding> materials_;
     std::unordered_map<std::string, uint32_t> materialCache_;
+    std::unordered_map<std::string, uint32_t> bindingCache_;
     Buffer materialSsbo_;
     bool dirty_ = true;
 

@@ -624,6 +624,16 @@ void Renderer::setCustomSkyTexture(const std::string& pngPath) {
 
 void Renderer::clearCustomSkyTexture() { hasCustomSky_ = false; }
 
+void Renderer::rebindMeshPool() {
+    for (gl::GLuint vao : {dynVao_, pbrVao_}) {
+        gl::VertexArrayVertexBuffer(vao, 0, meshes_.vbo(), 0, sizeof(MeshVertex));
+        gl::VertexArrayElementBuffer(vao, meshes_.ibo());
+        gl::VertexArrayVertexBuffer(vao, 2, meshes_.skinVbo(), 0, sizeof(SkinInfluence));
+    }
+    if (city_) city_->rebindPool(meshes_);
+    if (vegetation_) vegetation_->rebindPool();
+}
+
 void Renderer::preparePbr() {
     pbrMaterials_->uploadMaterialBuffer();
     auto buildList = [&](bool shadow, std::vector<PbrInstanceGpu>& instOut, std::vector<PbrBatch>& batchesOut, size_t& offsetOut) {

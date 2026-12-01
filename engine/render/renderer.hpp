@@ -199,6 +199,8 @@ public:
     /** Instanced city modules (static_props) with their material arrays (texture units 16-18). */
     void setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials);
     void updateCityInstances(const std::vector<StaticInstance>& instances);
+    /** Points every VAO that reads the shared mesh pool at its buffers again (after MeshPool::upload). */
+    void rebindMeshPool();
     void reloadWorld(JobSystem& jobs, const Heightfield& hf, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
     StaticProps* city() { return city_.get(); }
     /** Static point lights (gas lamps, braziers): uploaded once, culled and clustered on the GPU per frame. */

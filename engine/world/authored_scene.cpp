@@ -208,18 +208,18 @@ uint8_t lodFromName(const std::string& s) {
     return LOD_ALWAYS;
 }
 
-/** props.bin: little-endian records of u16 glb index, u8 flags (1 collides, 2 walkable, 4 shadow, 8 visible), u8 lod, f32 pos[3], yaw, scale[3]. */
+/** props.bin: little-endian records of u16 glb index, u8 flags (1 collides, 2 walkable, 4 shadow, 8 visible), u8 lod, f32 pos[3], yaw, scale[3], anchor[3]. */
 void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<AuthoredProp>& out) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return;
     std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    constexpr size_t REC = 32;
+    constexpr size_t REC = 44;
     const size_t n = data.size() / REC;
     out.reserve(out.size() + n);
     for (size_t k = 0; k < n; ++k) {
         const char* r = data.data() + k * REC;
         uint16_t glb = 0;
-        float v[7];
+        float v[10];
         std::memcpy(&glb, r, 2);
         std::memcpy(v, r + 4, sizeof(v));
         if (glb >= table.arr.size()) continue;
@@ -234,6 +234,7 @@ void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<A
         pr.pos = {v[0], v[1], v[2]};
         pr.rotEuler = {0.0f, v[3], 0.0f};
         pr.scale = {v[4], v[5], v[6]};
+        pr.anchor = {v[7], v[8], v[9]};
         out.push_back(std::move(pr));
     }
 }
@@ -291,6 +292,7 @@ bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::str
             pr.visible = boolOr(pv, "visible", true);
             pr.variant = uint8_t(floatOr(pv, "variant", 0.0f));
             pr.lod = lodFromName(strOr(pv, "lod"));
+            pr.anchor = vec3Or(pv, "anchor", pr.pos);
             if (!pr.glb.empty()) out.props.push_back(std::move(pr));
         }
     }

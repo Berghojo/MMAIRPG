@@ -586,18 +586,14 @@ void Game::applyAuthoredMap() {
     renderer_->staticPbrScene.clear();
     renderer_->settings.authoredScene = authoredMap_.loaded;
     if (!authoredMap_.loaded) {
+        worldStream_.clear();
         renderer_->clearCustomSkyTexture();
         renderer_->setReflectionProbes({});
         renderer_->groundHeightFn = nullptr;
         return;
     }
     const AuthoredScene& sc = authoredMap_.scene;
-    for (const AuthoredProp& prop : sc.props) {
-        if (!prop.visible) continue;
-        const Mat4 xf = Mat4::translate(prop.pos) * Mat4::rotate(Quat::euler(prop.rotEuler.x, prop.rotEuler.y, prop.rotEuler.z)) *
-                        Mat4::scale(prop.scale);
-        pbrBank_.appendPropPbr(prop.glb, xf, prop.castsShadow, renderer_->staticPbrScene);
-    }
+    worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
     std::vector<ReflectionProbe> probes;
     probes.reserve(sc.probes.size());
     for (const AuthoredProbe& ap : sc.probes) {
@@ -1951,6 +1947,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
+    if (authoredMap_.loaded) worldStream_.update(camera_, renderer_->staticPbrScene);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;

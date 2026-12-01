@@ -29,6 +29,7 @@
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/pbr_assets.hpp"
+#include "game/world_stream.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -266,6 +267,7 @@ private:
     void addShowcase();
     Appearance actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) const;
     PbrAssetBank pbrBank_;
+    WorldStream worldStream_;
     bool useCustomPbrCharacters_ = false;
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();

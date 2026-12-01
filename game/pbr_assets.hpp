@@ -38,7 +38,12 @@ public:
     const UploadedGlb* preloadGlb(const std::string& relPath, mm::MeshPool& pool);
     void preloadAllCharacterAssets(mm::MeshPool& pool);
     void preloadAllEnvAssets(mm::MeshPool& pool);
+    /** Registers the materials of every glb loaded since the last call. */
     void registerMaterials(mm::PbrMaterialLibrary& lib);
+    /** Number of glbs loaded so far; forgetSince(n) drops every glb loaded after the first n (their pool data goes with MeshPool::truncate). */
+    size_t glbCount() const { return order_.size(); }
+    void forgetSince(size_t count);
+    /** Every glb below models/env except the per-map district folders (loaded with their map). */
 
     const UploadedGlb* find(const std::string& relPath) const;
     const mm::Skeleton& skeleton() const;
@@ -52,6 +57,7 @@ public:
 private:
     std::unordered_map<std::string, UploadedGlb> glbs_;
     std::vector<std::string> order_;
+    size_t registered_ = 0;
     std::unordered_set<std::string> sharedImagesLoaded_;
 };
 
