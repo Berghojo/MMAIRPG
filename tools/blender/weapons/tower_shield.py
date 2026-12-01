@@ -5,10 +5,10 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from mm_kit import Model, arguments, box, frame, new_scene, preview, save_and_export, shell, sweep, tube
-from mm_steam import gear, rivet, stack, steam_cylinder
+from mm_steam import bolt_circle, gear, hex_bolt, rivet, stack, steam_cylinder, stud_row
 
 LODS = [
-    {"across": 20, "rim": 8, "rivets": 7, "frame": True, "detail": True},
+    {"across": 26, "rim": 10, "rivets": 9, "frame": True, "detail": True},
     {"across": 12, "rim": 5, "rivets": 0, "frame": True, "detail": True},
     {"across": 6, "rim": 3, "rivets": 0, "frame": False, "detail": False},
 ]
@@ -123,6 +123,29 @@ def steam_drive(model, d):
     model.add("arm_straps", "LEATHER", [box((BOARD_X - 0.004, y, 0.0), (0.006, 0.022, 0.09), 0.002, 1) for y in (-0.12, 0.12)])
 
 
+def ornament(model, d):
+    if not d["rivets"]:
+        return
+    seams, bolts = [], []
+    for u in (0.3, 0.7):
+        path = [board_point(u, k / 8, 0.004)[0] for k in range(9)]
+        seams.append(sweep(0.0045, path, 5))
+    for v in (0.22, 0.64):
+        path = [board_point(k / 10, v, 0.004)[0] for k in range(11)]
+        seams.append(sweep(0.0045, path, 5))
+    model.add("plate_seams", "METAL", seams)
+    point, normal = board_point(0.5, 0.42, 0.02)
+    bolts += bolt_circle(point, normal, 0.075, 12, 0.0085, hexagonal=True)
+    bolts += bolt_circle(point, normal, 0.03, 6, 0.006, hexagonal=True)
+    for v in (0.22, 0.64):
+        for u in (0.3, 0.7):
+            p, n = board_point(u, v, 0.004)
+            bolts += hex_bolt(p, n, 0.0075, 0.006)
+    model.add("seam_bolts", "TRIM", bolts)
+    straps = [box((BOARD_X + 0.002, y, z), (0.004, 0.012, 0.05), 0.0015, 1) for y in (-0.22, 0.0, 0.2) for z in (-0.12, 0.12)]
+    model.add("brace_plates", "METAL", straps)
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -131,6 +154,7 @@ def build(lod):
     viewing_slot(model, d)
     emblem(model, d)
     steam_drive(model, d)
+    ornament(model, d)
 
 
 def main():
