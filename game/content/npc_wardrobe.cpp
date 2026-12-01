@@ -4,6 +4,7 @@
 
 #include "engine/core/rng.hpp"
 #include "game/content/items.hpp"
+#include "game/content/maps.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/sim/npc.hpp"
 
@@ -273,7 +274,132 @@ const std::vector<Appearance>& composedLooks(NpcRole role) {
     return all[size_t(role)];
 }
 
+DistrictWardrobe innenstadtWardrobe() {
+    DistrictWardrobe d;
+    d.name = "Innenstadt";
+    d.tops = {{IT_WAISTCOAT, 3}, {IT_STREET_JACKET, 3}, {IT_GREATCOAT, 2}, {IT_CORSET, 2, FEM}, {IT_SHIRT, 1}};
+    d.trousers = {{IT_TROUSERS, 4}, {IT_SKIRT, 3, FEM}, {IT_BREECHES, 1}};
+    d.heads = {{IT_TOP_HAT, 3}, {IT_BOWLER, 3}, {ITEM_NONE, 2}};
+    d.roles = {10, 10, 8, 5, 2, 32};
+    return d;
+}
+
+DistrictWardrobe industriebezirkWardrobe() {
+    DistrictWardrobe d;
+    d.name = "Industriebezirk";
+    d.tops = {{IT_WORK_APRON, 4}, {IT_SHIRT, 3}, {IT_STREET_JACKET, 1}, {IT_WAISTCOAT, 1}};
+    d.trousers = {{IT_TROUSERS, 3}, {IT_BREECHES, 2}};
+    d.heads = {{IT_FLAT_CAP, 4}, {IT_GOGGLES, 2}, {IT_GAS_MASK, 1}, {ITEM_NONE, 3}};
+    d.share = 0.8f;
+    d.roles = {4, 6, 14, 8, 5, 14};
+    return d;
+}
+
+DistrictWardrobe hafenviertelWardrobe() {
+    DistrictWardrobe d;
+    d.name = "Hafenviertel";
+    d.tops = {{IT_SHIRT, 3}, {IT_GREATCOAT, 3}, {IT_WAISTCOAT, 2}, {IT_RAGS, 1}};
+    d.trousers = {{IT_BREECHES, 3}, {IT_TROUSERS, 3}, {IT_SKIRT, 1, FEM}};
+    d.heads = {{IT_FLAT_CAP, 2}, {IT_HOOD, 2}, {IT_WIDE_HAT, 1}, {ITEM_NONE, 3}};
+    d.roles = {10, 6, 12, 8, 6, 22};
+    return d;
+}
+
+DistrictWardrobe tiefeWardrobe(const char* name) {
+    DistrictWardrobe d;
+    d.name = name;
+    d.tops = {{IT_RAGS, 4}, {IT_WORK_APRON, 2}, {IT_GREATCOAT, 2}, {IT_SHIRT, 1}};
+    d.trousers = {{IT_TROUSERS, 2}, {IT_BREECHES, 2}, {IT_SKIRT, 1, FEM}};
+    d.heads = {{IT_GAS_MASK, 4}, {IT_HOOD, 3}, {IT_GOGGLES, 2}};
+    d.share = 0.8f;
+    d.hatShare = 0.8f;
+    d.roles = {5, 4, 6, 10, 10, 24};
+    return d;
+}
+
+DistrictWardrobe wissenschaftWardrobe() {
+    DistrictWardrobe d;
+    d.name = "Wissenschaftsbezirk";
+    d.tops = {{IT_GREATCOAT, 3}, {IT_WAISTCOAT, 3}, {IT_SHIRT, 2}, {IT_CORSET, 1, FEM}};
+    d.trousers = {{IT_TROUSERS, 4}, {IT_SKIRT, 2, FEM}};
+    d.heads = {{IT_GOGGLES, 3}, {IT_BOWLER, 2}, {ITEM_NONE, 3}};
+    d.roles = {5, 10, 10, 3, 2, 30};
+    return d;
+}
+
+DistrictWardrobe aussenbezirkWardrobe() {
+    DistrictWardrobe d;
+    d.name = "Aussenbezirk";
+    d.tops = {{IT_SHIRT, 3}, {IT_RAGS, 2}, {IT_WORK_APRON, 2}, {IT_WAISTCOAT, 1}};
+    d.trousers = {{IT_BREECHES, 3}, {IT_TROUSERS, 3}, {IT_SKIRT, 2, FEM}};
+    d.heads = {{IT_FLAT_CAP, 3}, {IT_HOOD, 1}, {IT_WIDE_HAT, 1}, {ITEM_NONE, 4}};
+    d.roles = {6, 5, 6, 8, 6, 22};
+    return d;
+}
+
+const std::array<DistrictWardrobe, MAP_COUNT>& districtWardrobes() {
+    static const std::array<DistrictWardrobe, MAP_COUNT> all = {
+        innenstadtWardrobe(),   industriebezirkWardrobe(), hafenviertelWardrobe(), tiefeWardrobe("Die Tiefe"),
+        wissenschaftWardrobe(), aussenbezirkWardrobe(),    tiefeWardrobe("Atoxic")};
+    return all;
+}
+
+float choiceWeight(const std::vector<WardrobeChoice>& choices, int id) {
+    float w = 0;
+    for (const WardrobeChoice& c : choices)
+        if (c.id == id) w += c.weight;
+    return w;
+}
+
+uint32_t districtSalt(MapId map, NpcRole role) { return (uint32_t(map) + 1u) * 0x9e3779b9u ^ (uint32_t(role) + 1u) * 0x85ebca6bu; }
+
 }  // namespace
+
+const DistrictWardrobe& districtWardrobe(MapId map) {
+    return districtWardrobes()[size_t(map) < size_t(MAP_COUNT) ? size_t(map) : 0];
+}
+
+bool dressesForDistrict(NpcRole role) { return role == NpcRole::Worker || role == NpcRole::Loiterer || role == NpcRole::Urchin; }
+
+Appearance dressForDistrict(const Appearance& look, MapId map, NpcRole role, uint32_t seed) {
+    if (!dressesForDistrict(role)) return look;
+    const DistrictWardrobe& d = districtWardrobe(map);
+    mm::Rng rng(seed * 2654435761u ^ districtSalt(map, role));
+    if (!rng.chance(d.share)) return look;
+    Appearance a = look;
+    const bool feminine = isFeminineBuild(a);
+    auto dress = [&](EquipSlot slot, const std::vector<WardrobeChoice>& choices) {
+        const int current = a.equipment[size_t(slot)];
+        const int id = pickWeighted(rng, choices, feminine, current, [&](int item) { return canEquip(a.species, item, slot); });
+        if (id == current) return;
+        a.equipment[size_t(slot)] = uint8_t(id);
+        a.pieceColours[size_t(slot)] = {};
+    };
+    dress(EQ_TOP, d.tops);
+    dress(EQ_TROUSERS, d.trousers);
+    if (rng.chance(d.hatShare)) dress(EQ_HEAD, d.heads);
+    return a;
+}
+
+uint32_t districtSeed(MapId map, NpcRole role, uint32_t seed) {
+    if (!dressesForDistrict(role)) return seed;
+    const DistrictWardrobe& d = districtWardrobe(map);
+    const std::vector<Appearance>& looks = composedLooks(role);
+    const uint32_t n = uint32_t(looks.size());
+    std::vector<WardrobeChoice> fits;
+    for (uint32_t v = 0; v < n; ++v) {
+        const Appearance& a = looks[v];
+        const float suits = choiceWeight(d.tops, a.equipment[EQ_TOP]) + choiceWeight(d.trousers, a.equipment[EQ_TROUSERS]) +
+                            0.5f * choiceWeight(d.heads, a.equipment[EQ_HEAD]);
+        fits.push_back({uint8_t(v), 0.5f + suits});
+    }
+    mm::Rng rng(seed * 2246822519u ^ districtSalt(map, role));
+    const uint32_t chosen = uint32_t(pickWeighted(rng, fits, false, int(npcVariantOf(role, seed)), [](int) { return true; }));
+    const uint32_t high = seed >> 8;
+    uint32_t aimed = high - high % n + chosen;
+    if (aimed > 0xffffffu) aimed -= n;
+    return (aimed << 8) | (seed & 0xffu);
+}
 
 const RoleWardrobe& npcWardrobe(NpcRole role) { return wardrobes()[size_t(role) < wardrobes().size() ? size_t(role) : 0]; }
 

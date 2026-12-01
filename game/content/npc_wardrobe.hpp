@@ -8,6 +8,7 @@
 namespace game {
 
 enum class NpcRole : uint8_t;
+enum class MapId : uint8_t;
 
 enum class BuildFilter : uint8_t { Any, Feminine, Masculine };
 
@@ -55,5 +56,36 @@ const RoleWardrobe& npcWardrobe(NpcRole role);
 bool isFeminineBuild(const Appearance& a);
 
 Appearance composeNpcLook(NpcRole role, int variant);
+
+/** Shares of the townsfolk roles in percent of a district's population (workers fill the rest), the quotas
+ * NpcSim::populate counts. */
+struct NpcRoleMix {
+    int vendor = 7, guard = 8, porter = 8, urchin = 7, beggar = 4, loiterer = 28;
+};
+
+/** What a district's civilians wear: the tops, legwear and hats they pick (weights and build filters as in
+ * RoleWardrobe; every top and legwear has a garment glb), how many of them follow the district rather than their
+ * role's own clothes, and the district's role mix. */
+struct DistrictWardrobe {
+    const char* name = "";
+    std::vector<WardrobeChoice> tops, trousers, heads;
+    float share = 0.7f;
+    float hatShare = 0.6f;
+    NpcRoleMix roles;
+};
+
+const DistrictWardrobe& districtWardrobe(MapId map);
+
+/** Roles whose clothes follow the district (workers, loiterers, urchins); guards, lamplighters, vendors, beggars and
+ * the porter automatons keep theirs. */
+bool dressesForDistrict(NpcRole role);
+
+/** A civilian's look re-dressed from the district's wardrobe (deterministic in seed): for the glb crowd, which draws
+ * any garment combination. Re-dressed pieces drop their own piece colours and take the wearer's. */
+Appearance dressForDistrict(const Appearance& look, MapId map, NpcRole role, uint32_t seed);
+
+/** The NPC seed re-aimed (npcVariantOf) at a role variant chosen by how well its clothes suit the district: for the
+ * sculpted crowd, which can only draw the prebuilt variants. */
+uint32_t districtSeed(MapId map, NpcRole role, uint32_t seed);
 
 }  // namespace game

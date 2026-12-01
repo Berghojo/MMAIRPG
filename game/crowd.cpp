@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "engine/core/math.hpp"
+#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc_anim.hpp"
 
@@ -67,9 +68,11 @@ void Crowd::prepare(const NpcSim& sim) {
     const auto& npcs = sim.npcs();
     for (size_t i = views_.size(); i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
-        const Appearance look = npcLook(n.role, n.seed);
+        const bool sculpted = !models_.empty();
+        const Appearance base = npcLook(n.role, districtSeed(district_, n.role, n.seed));
+        const Appearance look = sculpted ? base : dressForDistrict(base, district_, n.role, n.seed);
         View v;
-        v.model = models_.empty() ? -1 : cache_.find(look);
+        v.model = sculpted ? cache_.find(look) : -1;
         v.look = slotMaterials(look);
         v.appearance = look;
         v.cls = n.role == NpcRole::Guard ? ClassId::Bollwerk : n.role == NpcRole::Lamplighter ? ClassId::Feldscher : ClassId::Schuetze;
@@ -80,6 +83,12 @@ void Crowd::prepare(const NpcSim& sim) {
         v.offhand = uint8_t(look.offhand());
         views_.push_back(std::move(v));
     }
+}
+
+void Crowd::restart(MapId district) {
+    district_ = district;
+    views_.clear();
+    shown_.clear();
 }
 
 void Crowd::update(const NpcSim& sim, float dt) {
