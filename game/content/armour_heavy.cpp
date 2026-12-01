@@ -129,7 +129,7 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
         const Loft& ul = S.limbLoft(bit(R_UPPERARM), s, ua, -0.08f, -0.27f, inflate, st);
         const MaterialRoles roles{slot, trimSlot, trimSlot};
         const bool armModelled = emitWrappedArmourAsset(S, "rerebrace_heavy", ua, s, roles, ul);
-        const float copScale = (0.066f + inflate) / 0.066f;
+        const float copScale = (0.074f + inflate) / 0.074f;
         const bool copModelled = emitArmourAsset(S, "elbow_cop_heavy", fa, s, roles, copScale);
         const Loft& fl = S.limbLoft(bit(R_FOREARM), s, fa, -0.15f, -0.25f, inflate, st);
         const bool cuffModelled = emitWrappedArmourAsset(S, "cuff_heavy", fa, s, roles, fl);
@@ -317,6 +317,7 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
 }
 
 void valkyrieCirclet(Sculptor& S, int slot, int trimSlot) {
+    if (emitHeadArmourAsset(S, "circlet_valkyrie", {slot, trimSlot, trimSlot})) return;
     hs::Soup metal, trim, glow;
     std::vector<Vec3> band;
     for (int k = 0; k <= 28; ++k) {

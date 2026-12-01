@@ -193,6 +193,7 @@ void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over)
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 4;
         const Loft& kl = S.limbLoft(bit(R_THIGH), s, th, 0.0f, -0.42f, over, st);
+        if (emitWrappedArmourAsset(S, "thigh_guard", th, s, {slot, trimSlot, strapSlot}, kl)) continue;
         const float aOut = dot(kl.ax, L.out) >= 0 ? 1.0f : -1.0f;
         hs::Soup plate, trim, strap;
         const float len = (THIGH_GUARD_BOTTOM - THIGH_GUARD_TOP) / float(THIGH_GUARD_LAMES);
@@ -244,6 +245,7 @@ void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over)
 }
 
 namespace {
+constexpr float APRON_OVER = 0.05f;
 constexpr float BELT_RIG_OVER = 0.02f;
 constexpr float LEATHER_CUIRASS_OVER = 0.014f;
 }  // namespace
@@ -670,17 +672,23 @@ void coatCollar(Sculptor& S, int slot, int trimSlot) {
     emitBlend(S, r.neck, trimSlot, std::move(trim), r.chest, 0.78f, 0.22f, center(yb), center(yt));
 }
 
-void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials) {
+void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials, bool holsters) {
     const HumanoidRig& r = S.r;
     const Probe pr(S);
     const Vec3 p0 = S.P(r.pelvis, {0, 0.042f, 0});
     {
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 6;
-        const Loft& hips = S.torsoLoft(bit(R_HIPS) | bit(R_TORSO), BELT_RIG_OVER, p0.y - 0.15f, p0.y + 0.12f, st);
+        const Loft& hips = S.torsoLoft(bit(R_HIPS) | bit(R_TORSO), BELT_RIG_OVER, p0.y - 0.32f, p0.y + 0.12f, st);
         const MaterialRoles roles{slot, trimSlot, slot};
         const bool rig = emitLoftArmourAsset(S, "belt_rig", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
         const bool flasks = !vials || emitLoftArmourAsset(S, "belt_vials", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
+        if (holsters)
+            for (int s = 0; s < 2; ++s) emitArmourAsset(S, "cleaver_holster", r.pelvis, s, roles, 1.0f);
+        if (vials) {
+            const Loft& apron = S.torsoLoft(bit(R_HIPS) | bit(R_TORSO), APRON_OVER, p0.y - 0.32f, p0.y + 0.12f, st);
+            emitLoftArmourAsset(S, "apron_plates", r.pelvis, {METAL, TRIM, LEATHER}, apron, p0.y, 0.16f, 0.0f);
+        }
         if (rig && flasks) return;
     }
     hs::Soup pouch, trim, glow;

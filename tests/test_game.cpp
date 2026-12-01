@@ -1297,6 +1297,32 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
     CHECK(countLook(dusterSchuetze(), r.pelvis, game::LEATHER).verts > 100u);
 }
 
+TEST("Ruestung: Einsinktiefe - jedes modellierte Stueck sinkt kaum in den Koerper") {
+    constexpr float WORST_SINK = 0.03f, SINK_SHARE_PERCENT = 7.0f;
+    const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
+    bool allFit = true;
+    for (int arch = 0; arch < 8; ++arch) {
+        game::sculpt::Sculptor S(game::archetypeAppearance(game::Archetype(arch)));
+        game::sculpt::sculptCharacter(S);
+        if (!S.mh) continue;
+        for (const auto& m : S.modelled) {
+            if (m.bone == S.r.neck) continue;
+            float worst = 0.0f;
+            size_t sunk = 0;
+            for (const Vec3& p : m.soup.p) {
+                const float depth = -S.mh->field.sample(p, 0xffffffffu, 1.0f);
+                worst = std::max(worst, depth);
+                sunk += depth > BODY_SINK_TOLERANCE;
+            }
+            const float share = m.soup.p.empty() ? 0.0f : 100.0f * float(sunk) / float(m.soup.p.size());
+            if (report && (worst > BODY_SINK_TOLERANCE || share > 0.0f))
+                std::printf("fit arch %d bone %d slot %d verts %zu worst %.1f mm sunk %.1f %%\n", arch, m.bone, m.slot, m.soup.p.size(), double(worst) * 1000.0, double(share));
+            allFit = allFit && worst <= WORST_SINK && share <= SINK_SHARE_PERCENT;
+        }
+    }
+    CHECK(allFit);
+}
+
 TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen am Becken mitgefuehrt") {
     using game::Archetype;
     const auto& r = game::humanoidRig();
@@ -4689,7 +4715,7 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
         CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
     }
-    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy"}) {
+    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy", "thigh_guard"}) {
         constexpr float HIGHEST_OVER_LIMB = 0.07f, STRAP_ON_SKIN = 0.002f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + wrapped + ".mmm");
         CHECK(asset.has_value());
@@ -4700,7 +4726,7 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
                 CHECK(overLimb > -STRAP_ON_SKIN && overLimb < HIGHEST_OVER_LIMB);
             }
     }
-    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials"}) {
+    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials", "apron_plates", "harness_cross", "bandolier"}) {
         constexpr float TORSO_RADIUS = 0.16f, HIGHEST_OVER_TORSO = 0.06f, SUNK_UNDER_TORSO = 0.006f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + torso + ".mmm");
         CHECK(asset.has_value());

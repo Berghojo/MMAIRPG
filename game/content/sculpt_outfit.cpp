@@ -2337,7 +2337,7 @@ void dressOutfit(Sculptor& S) {
     if (top.variant & TV_CROSS_HARNESS) drapedCoattails(S, CLOTH2, TRIM);
     if ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster) coatCollar(S, tm, TRIM);
     if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
-        beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat);
+        beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat, a.weapon() == Weapon::Cleaver);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
     if (o.heavy) {  // Bollwerk: four big riveted lames under the faulds, brass-edged
@@ -2396,7 +2396,8 @@ void dressOutfit(Sculptor& S) {
     }
     tag(EQ_SHOULDERS);
 
-    switch (pack.id ? Back(pack.piece) : Back::None) {
+    const bool packModelled = pack.id && emitBackAsset(S, Back(pack.piece), pack.material, TRIM, LEATHER);
+    switch (pack.id && !packModelled ? Back(pack.piece) : Back::None) {
         case Back::Boiler: o.boilerPack(pack.material, TRIM, a.weapon() == Weapon::Rifle); break;
         case Back::Satchel: o.satchel(pack.material, TRIM); break;
         case Back::Quiver: o.quiver(pack.material, TRIM, midriff); break;
@@ -2407,7 +2408,8 @@ void dressOutfit(Sculptor& S) {
     tag(EQ_BACKPACK);
 
     const int km = head.material;
-    switch (head.id ? Headwear(head.piece) : Headwear::None) {
+    const bool headModelled = head.id && emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER);
+    switch (head.id && !headModelled ? Headwear(head.piece) : Headwear::None) {
         case Headwear::Goggles: o.goggles(GLOW, TRIM, km); break;
         case Headwear::TopHat: o.topHat(km, CLOTH2); break;
         case Headwear::Bowler: o.bowler(km, CLOTH2); break;
