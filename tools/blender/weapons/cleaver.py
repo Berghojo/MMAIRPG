@@ -4,11 +4,11 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from mm_kit import Model, arguments, blade, box, new_scene, preview, save_and_export, translate, tube
-from mm_steam import GRIP_Y, gear, grip_wrap, pommel, rivet, stack, steam_cylinder
+from mm_kit import Model, arguments, blade, box, new_scene, preview, save_and_export, sweep, translate, tube
+from mm_steam import GRIP_Y, bolt_circle, gear, grip_wrap, hex_bolt, pommel, ribs, rivet, stack, steam_cylinder, stud_row
 
 LODS = [
-    {"round": 12, "hole": 12, "ridges": True, "rivets": True, "detail": True, "belly": 10},
+    {"round": 20, "hole": 20, "ridges": True, "rivets": True, "detail": True, "belly": 18},
     {"round": 8, "hole": 7, "ridges": False, "rivets": False, "detail": True, "belly": 5},
     {"round": 5, "hole": 0, "ridges": False, "rivets": False, "detail": False, "belly": 2},
 ]
@@ -100,6 +100,32 @@ def steam_drive(model, d):
     model.vent("cylinder_vent", (0, cylinder_y, 0.094), (0, 0.45, -0.9), 0.05)
 
 
+def ornament(model, d):
+    if not d["rivets"]:
+        return
+    rims, bolts, ticks = [], [], []
+    for z, y, r in HOLES:
+        x = half_thickness(z, y) + 0.0016
+        for side in (1, -1):
+            ring = [(side * x, y - (r + 0.004) * math.sin(2 * math.pi * k / 16), z + (r + 0.004) * math.cos(2 * math.pi * k / 16))
+                    for k in range(16)]
+            rims.append(sweep(0.0028, ring, 4, closed=True))
+    model.add("hole_rims", "TRIM", rims)
+    for side in (1, -1):
+        for k in range(9):
+            z = 0.2 + 0.055 * k
+            x = half_thickness(z, -0.2) + 0.0004
+            ticks.append(box((side * x, -0.2, z), (0.0007, 0.0024, 0.015), 0.0, 1))
+            ticks.append(box((side * x, -0.235, z + 0.02), (0.0007, 0.0016, 0.01), 0.0, 1))
+        bolts += stud_row((side * (half_thickness(0, -0.118) + 0.0036), -0.2, 0.095),
+                          (side * (half_thickness(0, -0.118) + 0.0036), -0.2, 0.15), (side, 0, 0), 3, 0.005, True)
+    model.add("blade_ticks", "METAL", ticks)
+    model.add("heel_bolts", "TRIM", bolts)
+    model.add("guard_ribs", "METAL", ribs(0.0, GRIP_Y, -0.06, 0.04, 0.0168, 4, 0.004, d["round"]))
+    model.add("spine_ribs", "METAL", [box((0, SPINE_Y + 0.004, 0.3 + 0.07 * k), (SPINE_HALF + 0.002, 0.004, 0.012), 0.001, 1)
+                                     for k in range(5)])
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -107,6 +133,7 @@ def build(lod):
     heel_brass(model, d)
     hilt(model, d)
     steam_drive(model, d)
+    ornament(model, d)
 
 
 def main():
