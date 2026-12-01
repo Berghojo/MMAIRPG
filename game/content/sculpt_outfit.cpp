@@ -147,6 +147,10 @@ bool wearsBrimmedHat(const ItemInfo& head) {
     }
 }
 
+/** Headwear whose sculpted volume decides where the hair under it ends. A modelled piece of this kind keeps
+ * that volume as an invisible proxy: hair inside it is dropped and it shades the hair, as the sculpted hat did. */
+bool clipsHairUnderHat(const ItemInfo& head) { return wearsBrimmedHat(head); }
+
 bool wearsFaceMask(const ItemInfo& head) {
     if (!head.id) return false;
     const Headwear piece = Headwear(head.piece);
@@ -2451,27 +2455,26 @@ void dressOutfit(Sculptor& S) {
 
     const int km = head.material;
     const bool headModelled = head.id && emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER);
-    switch (head.id && !headModelled ? Headwear(head.piece) : Headwear::None) {
+    const bool hatStandIn = headModelled && clipsHairUnderHat(head);
+    const size_t hatFrom = S.layers.size();
+    switch (head.id && (!headModelled || hatStandIn) ? Headwear(head.piece) : Headwear::None) {
         case Headwear::Goggles: o.goggles(GLOW, TRIM, km); break;
         case Headwear::TopHat: o.topHat(km, CLOTH2); break;
         case Headwear::Bowler: o.bowler(km, CLOTH2); break;
         case Headwear::FlatCap: o.flatCap(km); break;
-        case Headwear::Hood:
-            o.hood(km);
-            if (head.variant & HV_FACE_MASK) o.faceMask(LEATHER);
-            break;
+        case Headwear::Hood: o.hood(km); break;
         case Headwear::Respirator: o.respirator(km, TRIM, LEATHER); break;
         case Headwear::IronHelm: o.ironHelm(km, TRIM); break;
         case Headwear::DomeHelm: greatHelm(S, km, TRIM, (head.variant & HV_CRESTED) != 0); break;
         case Headwear::WideHat: o.wideHat(km); break;
-        case Headwear::GunnerHat:
-            o.gunnerHat(km);
-            if (head.variant & HV_FACE_MASK) o.faceMask(LEATHER);
-            break;
+        case Headwear::GunnerHat: o.gunnerHat(km); break;
         case Headwear::Circlet: valkyrieCirclet(S, km, TRIM); break;
         case Headwear::PlagueMask: plagueMask(S, km, TRIM, LEATHER); break;
         default: break;
     }
+    if (hatStandIn)
+        for (size_t i = hatFrom; i < S.layers.size(); ++i) S.layers[i].proxy = true;
+    if (wearsFaceMask(head)) o.faceMask(LEATHER);
     tag(EQ_HEAD);
     standIns.retire(S, o.shellRecs, o.rivetRecs);
     o.finishModelledArmour();  // after every cut: the plates are trimmed by their final layers

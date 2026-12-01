@@ -216,7 +216,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`HairFlow`) gives the mesher flow UVs (strands radiate from the crown, a parting or under the nose; the seam is
   unwrapped in `unwrapHairSeam`), and DYNAMIC_FS tiles the `CM_HAIR` character layer (strand albedo, normal, ao)
   in them and lights them with `shadeHair` (glsl_material.hpp: shifted strand highlights along the flow tangent).
-  Closed helms and hoods hide the hair, the iron helm clips it at its rim (`hairRim`). Stubble is the skin's beard
+  Closed helms and hoods hide the hair, the iron helm clips it at its rim (`hairRim`). Brimmed hats clip it with
+  their sculpted volume (hair inside another layer is dropped); when `emitHeadwearAsset` places a modelled hat,
+  that volume stays as an invisible proxy layer (`clipsHairUnderHat`), so the hair, its shading and the far proxy
+  hull keep working, and the face mask is added on top either way. The test 'ein modellierter Hut behaelt sein
+  Hutvolumen' checks each `armour/hat_*.mmm` covers the clipped hair. Stubble is the skin's beard
   shadow only (`humanbeard.*`, vertex byte r); `hairShadow` (characters.cpp) adds a soft hairline on the skin near
   every HAIR layer, and shaved areas (undercut, mohawk) are proxy HAIR layers that only darken the skin.
   Hair and facial hair enums are stored in looks: only append.
