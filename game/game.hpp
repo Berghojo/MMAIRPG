@@ -29,6 +29,7 @@
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/pbr_assets.hpp"
+#include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -320,6 +321,7 @@ private:
     bool flyCam_ = false;
     float flyDx_ = 0.0f, flyAlt_ = 50.0f, flyDz_ = 0.0f, flyYaw_ = 0.0f, flyPitch_ = -10.0f, flyFov_ = 65.0f;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
+    ProjectileModels projectileModels_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
     std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
     std::vector<size_t> dungeonLive_;

@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, rotate, save_and_export, slab, sweep, \
     translate, tube
+from mm_steam import ribs, stud_row, valve_wheel
 
 LODS = [
     {"round": 20, "fine": 12, "bevel": 2, "rivets": True, "small": True},
@@ -160,6 +161,25 @@ def vents(model):
         model.vent(f"chamber_vent_{side}", (side * 0.034, 0.01, 0.2), (side, 0.6, -0.3), 0.06)
 
 
+def ornament(model, d):
+    if not (d["rivets"] and d["bevel"] > 1):
+        return
+    bolts = []
+    for side in (1, -1):
+        bolts += stud_row((side * 0.0275, -0.03, 0.0), (side * 0.0275, -0.03, 0.15), (side, 0, 0), 4, 0.0042, True)
+        bolts += stud_row((side * 0.011, -0.0245, -0.34), (side * 0.011, -0.0245, -0.1), (side, 0, 0), 4, 0.0038)
+    model.add("receiver_bolts", "METAL", bolts)
+    fins = ribs(0.0, 0.0, 0.3, 0.72, 0.0275, 10, 0.006, d["fine"])
+    model.add("barrel_fins", "TRIM", fins)
+    model.add("scope_hoods", "METAL", [tube(0.0265, 0.178, 0.186, d["round"], 0.0, along_z(0, SCOPE_Y))]
+              + [collar(0.0305, 0.215 + 0.012 * k, 0.004, d["round"], y=SCOPE_Y) for k in range(3)])
+    path = [(0.0335, 0.012, 0.11), (0.05, 0.02, 0.2), (0.05, 0.02, 0.4), (0.036, 0.0, 0.48)]
+    model.add("steam_pipe", "TRIM", sweep(0.0042, path, d["fine"]))
+    hub = (-0.0285, -0.016, 0.1)
+    model.add("chamber_wheel", "TRIM", valve_wheel(hub, (-1, 0, 0), 0.02, 5, 12), motion="spin", pivot=hub,
+              axis=(-1, 0, 0), amount=0.5)
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -169,6 +189,7 @@ def build(lod):
     chamber(model, d)
     barrel(model, d)
     steam_drive(model, d)
+    ornament(model, d)
     vents(model)
 
 

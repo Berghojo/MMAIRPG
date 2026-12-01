@@ -154,6 +154,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
+    projectileModels_.load(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
     buildRaidBossMeshes();
@@ -1950,6 +1951,7 @@ void Game::render(float dt) {
     if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
+        projectileModels_.append(*sim_, cam, dynamic_);
         addWalker();
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
