@@ -9,6 +9,8 @@
 #include <sstream>
 #include <unordered_map>
 
+#include "engine/gfx/image.hpp"
+
 namespace mm {
 
 namespace {
@@ -208,11 +210,18 @@ uint8_t lodFromName(const std::string& s) {
     return LOD_ALWAYS;
 }
 
-/** props.bin: little-endian records of u16 glb index, u8 flags (1 collides, 2 walkable, 4 shadow, 8 visible), u8 lod, f32 pos[3], yaw, scale[3], anchor[3]. */
+/** props.bin: optionally "MMPZ" + u32 raw size + zlib stream; little-endian records of u16 glb index, u8 flags (1 collides, 2 walkable, 4 shadow, 8 visible), u8 lod, f32 pos[3], yaw, scale[3], anchor[3]. */
 void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<AuthoredProp>& out) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return;
     std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    if (data.size() >= 8 && std::memcmp(data.data(), "MMPZ", 4) == 0) {
+        uint32_t raw = 0;
+        std::memcpy(&raw, data.data() + 4, 4);
+        std::vector<uint8_t> unpacked;
+        if (!inflateZlibData(reinterpret_cast<const uint8_t*>(data.data()) + 8, data.size() - 8, unpacked, raw)) return;
+        data.assign(unpacked.begin(), unpacked.end());
+    }
     constexpr size_t REC = 44;
     const size_t n = data.size() / REC;
     out.reserve(out.size() + n);
