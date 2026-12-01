@@ -1175,9 +1175,9 @@ TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
 
 TEST("GLB-Helden (optional): acht Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
     const game::CharacterLodPolicy policy;
-    CHECK_EQ(policy.triangles[0], uint32_t(28000));
-    CHECK_EQ(policy.triangles[1], uint32_t(12000));
-    CHECK_EQ(policy.triangles[2], uint32_t(2400));
+    CHECK_EQ(policy.triangles[0], uint32_t(56000));
+    CHECK_EQ(policy.triangles[1], uint32_t(24000));
+    CHECK_EQ(policy.triangles[2], uint32_t(2700));
     game::BuildOptions authored;
     authored.authoredOutfits = true;
     for (int a = 0; a < game::CLASS_LOOKS; ++a) {
