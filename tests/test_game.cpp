@@ -4715,7 +4715,7 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
         CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
     }
-    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy"}) {
+    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy", "thigh_guard"}) {
         constexpr float HIGHEST_OVER_LIMB = 0.07f, STRAP_ON_SKIN = 0.002f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + wrapped + ".mmm");
         CHECK(asset.has_value());
@@ -4726,7 +4726,7 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
                 CHECK(overLimb > -STRAP_ON_SKIN && overLimb < HIGHEST_OVER_LIMB);
             }
     }
-    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials"}) {
+    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials", "apron_plates", "harness_cross", "bandolier"}) {
         constexpr float TORSO_RADIUS = 0.16f, HIGHEST_OVER_TORSO = 0.06f, SUNK_UNDER_TORSO = 0.006f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + torso + ".mmm");
         CHECK(asset.has_value());

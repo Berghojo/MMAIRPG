@@ -325,6 +325,8 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
  */
 bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, float scale);
 bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRoles& roles, float scale = 1.0f);
+bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, int strapSlot);
+bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strapSlot);
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin, float nominalRadius,
                          float lift);
 
@@ -383,7 +385,7 @@ void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]);
 void coatPockets(Sculptor& S, int slot, int flapSlot, int trimSlot);
 void drapedCoattails(Sculptor& S, int slot, int trimSlot);
 void coatCollar(Sculptor& S, int slot, int trimSlot);
-void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials);
+void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials, bool holsters = false);
 
 /** Modelled boot detail (armour_gear.cpp) over the sculpted boots, shaft top at shin-local y `top`. */
 struct BootDetail {

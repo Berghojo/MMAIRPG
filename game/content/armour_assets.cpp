@@ -64,6 +64,28 @@ bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRol
     return emitPlaced(S, name, S.r.head, 0, roles, [&](mm::Vec3 p) { return S.P(S.r.head, p * scale); });
 }
 
+bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, int strapSlot) {
+    const char* name = nullptr;
+    switch (head) {
+        case Headwear::Goggles: name = "goggles"; break;
+        case Headwear::PlagueMask: name = "plague_mask"; break;
+        default: return false;
+    }
+    return emitHeadArmourAsset(S, name, {material, trimSlot, strapSlot});
+}
+
+bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strapSlot) {
+    const char* name = nullptr;
+    switch (back) {
+        case Back::Boiler: name = "boiler_pack"; break;
+        case Back::Satchel: name = "satchel"; break;
+        case Back::Quiver: name = "quiver"; break;
+        case Back::Thruster: name = "thruster"; break;
+        default: return false;
+    }
+    return emitArmourAsset(S, name, S.r.chest, 0, {material, trimSlot, strapSlot}, 1.0f);
+}
+
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin,
                          float nominalRadius, float lift) {
     return emitPlaced(S, name, bone, 0, roles, [&](mm::Vec3 p) {
