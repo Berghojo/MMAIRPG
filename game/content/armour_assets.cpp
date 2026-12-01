@@ -60,4 +60,16 @@ bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int 
     return emitPlaced(S, name, bone, side, roles, [&](mm::Vec3 p) { return wrapAroundLimb(limb, bind.transformPoint(p)); });
 }
 
+bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRoles& roles, float scale) {
+    return emitPlaced(S, name, S.r.head, 0, roles, [&](mm::Vec3 p) { return S.P(S.r.head, p * scale); });
+}
+
+bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin,
+                         float nominalRadius, float lift) {
+    return emitPlaced(S, name, bone, 0, roles, [&](mm::Vec3 p) {
+        const float height = std::sqrt(p.x * p.x + p.z * p.z) - nominalRadius;
+        return loft.point(axisOrigin + p.y, std::atan2(p.x, p.z), height + lift);
+    });
+}
+
 }  // namespace game::sculpt

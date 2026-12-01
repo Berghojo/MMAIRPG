@@ -128,7 +128,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             }
         }
 
-        if (d.sabaton) {
+        if (d.sabaton && !emitArmourAsset(S, "sabaton_heavy", ft, s, {plateSlot, trimSlot, trimSlot}, 1.0f)) {
             const Vec3 up = Wd(S, ft, {0, 1, 0});
             for (int i = 0; i < 3; ++i) {
                 const float z0 = -0.005f + 0.036f * float(i), z1 = z0 + 0.046f, out = 0.002f + 0.0035f * float(i);
