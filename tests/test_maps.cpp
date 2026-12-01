@@ -6,6 +6,9 @@
 #include <vector>
 
 #include "engine/core/jobs.hpp"
+#include "engine/world/authored_scene.hpp"
+#include "game/content/asset_paths.hpp"
+#include "game/content/authored_map.hpp"
 #include "game/content/buildings.hpp"
 #include "game/content/maps.hpp"
 #include "game/sim/npc.hpp"
@@ -124,6 +127,43 @@ TEST("Karten: riesige Bezirke und 100 Prozent begehbare Gebaeude in jedem Bezirk
         if (id == game::MapId::Wissenschaftsbezirk) CHECK(hasPiece(game::Piece::ObservatoryDome) && hasPiece(game::Piece::AetherOrrery));
         if (id == game::MapId::DieTiefe) CHECK(hasPiece(game::Piece::StoneViaduct));
         if (id == game::MapId::Aussenbezirk) CHECK(hasPiece(game::Piece::Windmill));
+    }
+}
+
+TEST("Karten: gebaute Bezirke ueberspannen 3,5 x 2,5 km mit Wegenetz, Haustueren und Rueckweg im Transit") {
+    std::array<AuthoredScene, game::MAP_COUNT> scenes;
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(game::MapId(i)) + "/scene.json");
+        CHECK(!path.empty());
+        if (path.empty()) return;
+        CHECK(loadAuthoredScene(path, scenes[size_t(i)]));
+    }
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const AuthoredScene& sc = scenes[size_t(i)];
+        CHECK(sc.bounds[2] - sc.bounds[0] >= 3400.0f);
+        CHECK(sc.bounds[3] - sc.bounds[1] >= 2400.0f);
+        CHECK(sc.playerSpawn.x > sc.bounds[0] && sc.playerSpawn.x < sc.bounds[2]);
+        CHECK(sc.playerSpawn.z > sc.bounds[1] && sc.playerSpawn.z < sc.bounds[3]);
+        CHECK(sc.navNodes.size() > 2000);
+        CHECK(sc.navEdges.size() * 10 >= sc.navNodes.size() * 9);
+        CHECK(sc.buildings.size() > 800);
+        size_t walkable = 0;
+        for (const AuthoredBuilding& b : sc.buildings)
+            if (!b.doors.empty() && b.outline.size() >= 3) ++walkable;
+        CHECK_EQ(walkable, sc.buildings.size());
+        int transit = 0;
+        for (const AuthoredPoi& p : sc.pois) {
+            if (p.kind != "lift" && p.kind != "station") continue;
+            ++transit;
+            game::MapId to = game::MapId::Count;
+            CHECK(game::parseMapId(p.targetMap.c_str(), to));
+            if (to == game::MapId::Count) continue;
+            CHECK(p.pos.x > sc.bounds[0] && p.pos.x < sc.bounds[2] && p.pos.z > sc.bounds[1] && p.pos.z < sc.bounds[3]);
+            const AuthoredScene& back = scenes[size_t(int(to))];
+            const std::string self = game::authoredMapKey(game::MapId(i));
+            CHECK(std::any_of(back.pois.begin(), back.pois.end(), [&](const AuthoredPoi& q) { return q.targetMap == self && q.kind == p.kind; }));
+        }
+        CHECK(transit > 0);
     }
 }
 

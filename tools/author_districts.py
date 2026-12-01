@@ -23,7 +23,7 @@ def main():
         district = mod.build()
         stats = district.write()
         print(f"{name}: {len(district.buildings)} Gebaeude, {len(district.instances)} Module, {len(district.nodes)} Wegpunkte, "
-              f"Dreiecke {stats}, {time.time() - t0:.1f} s")
+              f"Dreiecke {stats}, Wachstum {getattr(district, 'sprawl', None)}, {time.time() - t0:.1f} s")
     print(f"Baukasten: {write_kit()} Module")
 
 

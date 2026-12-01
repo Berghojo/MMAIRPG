@@ -50,7 +50,7 @@ def scatter_trees(d, region, count, tag, min_slope_y=None, avoid=()):
 
 def _near_street(d, x, z, margin):
     import numpy as np
-    for st in d.streets:
+    for st in d.streets_near(x - margin, z - margin, x + margin, z + margin):
         dist = np.hypot(st.pts[:, 0] - x, st.pts[:, 1] - z).min()
         if dist < st.width / 2 + margin:
             return True
@@ -97,27 +97,33 @@ def quay(d, a, b, top, bottom, toward, material="ashlar_dark"):
     d.wall_segment(a, b, bottom, bottom, top, top, (-toward[0], -toward[1]), material, thick=0.8)
 
 
-def cavern_ceiling(d, height_fn, material="rock_dark", half=330.0, cell=6.0):
+def cavern_ceiling(d, height_fn, material="rock_dark", bounds=(-330.0, -330.0, 330.0, 330.0), cell=6.0, tile_cells=48):
+    """Cavern roof over bounds as a heightfield seen from below, split into tiles of tile_cells for culling."""
     import numpy as np
     from mmworld.mesh import Mesh
-    xs = np.arange(-half, half + cell * 0.5, cell)
-    X, Z = np.meshgrid(xs, xs)
-    Y = height_fn(X, Z)
-    rows, cols = Y.shape
-    pos = np.stack([X, Y, Z], axis=-1).reshape(-1, 3)
-    dx = np.gradient(Y, xs, axis=1)
-    dz = np.gradient(Y, xs, axis=0)
-    n = np.stack([dx, -np.ones_like(Y), dz], axis=-1)
-    n = (n / np.linalg.norm(n, axis=-1, keepdims=True)).reshape(-1, 3)
-    r, c = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
-    a = (r * cols + c).reshape(-1)
-    tris = np.stack([a, a + 1, a + cols + 1, a, a + cols + 1, a + cols], axis=-1).reshape(-1)
     from mmworld.textures import MATERIALS
+    xs = np.arange(bounds[0], bounds[2] + cell * 0.5, cell)
+    zs = np.arange(bounds[1], bounds[3] + cell * 0.5, cell)
+    X, Z = np.meshgrid(xs, zs)
+    Y = height_fn(X, Z)
+    dx = np.gradient(Y, xs, axis=1)
+    dz = np.gradient(Y, zs, axis=0)
+    N = np.stack([dx, -np.ones_like(Y), dz], axis=-1)
+    N = N / np.linalg.norm(N, axis=-1, keepdims=True)
     tile = MATERIALS[material]["tile"]
-    uv = np.stack([pos[:, 0] / tile, pos[:, 2] / tile], axis=-1)
-    m = Mesh()
-    m.raw(material, pos.tolist(), n.tolist(), uv.tolist(), tris.tolist())
-    d.extra_meshes.append(m)
+    for r0 in range(0, len(zs) - 1, tile_cells):
+        for c0 in range(0, len(xs) - 1, tile_cells):
+            r1, c1 = min(r0 + tile_cells, len(zs) - 1), min(c0 + tile_cells, len(xs) - 1)
+            rows, cols = r1 - r0 + 1, c1 - c0 + 1
+            pos = np.stack([X[r0:r1 + 1, c0:c1 + 1], Y[r0:r1 + 1, c0:c1 + 1], Z[r0:r1 + 1, c0:c1 + 1]], axis=-1).reshape(-1, 3)
+            n = N[r0:r1 + 1, c0:c1 + 1].reshape(-1, 3)
+            r, c = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
+            a = (r * cols + c).reshape(-1)
+            tris = np.stack([a, a + 1, a + cols + 1, a, a + cols + 1, a + cols], axis=-1).reshape(-1)
+            uv = np.stack([pos[:, 0] / tile, pos[:, 2] / tile], axis=-1)
+            m = Mesh()
+            m.raw(material, pos.tolist(), n.tolist(), uv.tolist(), tris.tolist())
+            d.extra_meshes.append(m)
 
 
 def undercity_gate(d, x, z, yaw, y=None):

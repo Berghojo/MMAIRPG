@@ -11,16 +11,19 @@ import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, branch, bridge, plaza, stairs
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
 from .common import banners_along, lamps_along, landmark, quay, scatter_trees, undercity_gate, water
 
 CANAL_X0, CANAL_X1 = 14.0, 30.0
 CANAL_FLOOR, CANAL_WATER = -2.6, -0.8
+CANAL_NORTH = -820.0
+CANAL_BANK = 5.0
 
 
 def relief(X, Z):
@@ -28,8 +31,17 @@ def relief(X, Z):
     canal = -6.0 * np.exp(-((X - 22.0) / 11.0) ** 2)
     east = 7.0 * smoothstep(50.0, 130.0, X)
     rough = 2.2 * fbm_2d(X, Z, 60.0, 4, 31) + 0.8 * fbm_2d(X, Z, 15.0, 3, 37)
-    far = 22.0 * smoothstep(230.0, 470.0, np.hypot(X, Z)) * (0.6 + fbm_2d(X, Z, 150.0, 3, 41))
-    return 5.0 + plateau + canal + east + rough + far
+    return 5.0 + plateau + canal + east + rough
+
+
+def carve(base):
+    def land(X, Z):
+        y = base(X, Z)
+        dz = np.maximum(Z - 104.0, 0.0) + np.maximum(CANAL_NORTH - Z, 0.0)
+        dist = np.hypot(np.abs(X - 22.0), dz)
+        return CANAL_BANK + (y - CANAL_BANK) * smoothstep(14.0, 70.0, dist)
+
+    return land
 
 
 def _ground(x, z, y, slope):
@@ -41,7 +53,8 @@ def _ground(x, z, y, slope):
 
 
 def build():
-    d = District("industriebezirk", "INDUSTRIEBEZIRK", "Dampf, Stahl und Fortschritt", Terrain(relief), (-150.0, -150.0, 150.0, 150.0),
+    land = carve(sprawl.landscape(31, sprawl.ring_mean(relief, 310.0), hills=15.0, mountains=160.0, ravines=((0.4, -360.0, 14.0, 20.0),)))
+    d = District("industriebezirk", "INDUSTRIEBEZIRK", "Dampf, Stahl und Fortschritt", sprawl.terrain(relief, land), sprawl.BOUNDS,
                  fog=(0.55, 0.50, 0.44), fog_density=0.0045)
     d.ground_rule = _ground
     d.sun_color = [2.6, 2.0, 1.45]
@@ -85,6 +98,16 @@ def build():
             if -150 < z0 < 102 and -150 < z1 < 102:
                 quay(d, (x_face, z0), (x_face, z1), float(st.y[k]) - 0.1, CANAL_FLOOR - 0.5, toward)
     water(d, [(CANAL_X0, -160), (CANAL_X1, -160), (CANAL_X1, 102), (CANAL_X0, 102)], CANAL_WATER)
+    north = [(CANAL_X0, CANAL_NORTH), (CANAL_X1, CANAL_NORTH), (CANAL_X1, -160), (CANAL_X0, -160)]
+    d.terrain.grade_polygon(north, CANAL_FLOOR, margin=0.2, shoulder=0.0, dig_only=True)
+    water(d, north, CANAL_WATER)
+    for x_face, toward in ((CANAL_X0, (1, 0)), (CANAL_X1, (-1, 0))):
+        for z0 in np.arange(CANAL_NORTH, -160.0, 24.0):
+            z1 = min(z0 + 24.0, -160.0)
+            top = float(min(d.terrain.natural_height(x_face, z0), d.terrain.natural_height(x_face, z1)))
+            quay(d, (x_face, z0), (x_face, z1), top - 0.1, CANAL_FLOOR - 0.5, toward)
+    d.wet.append(lambda x, z: (np.asarray(x) > CANAL_X0 - 3.0) & (np.asarray(x) < CANAL_X1 + 3.0) & (np.asarray(z) > CANAL_NORTH - 3.0)
+                 & (np.asarray(z) < 104.0))
 
     low_y = _escarpment_stairs(d, hoch, -60)
     Street(d, [(-38, -60), (-20, -61), (1, -60)], 7.0, name="Treppengasse", material="cobble_dark",
@@ -169,6 +192,10 @@ def build():
         d.prop("airship", ax, az, k * 2.3, ay, "deco")
     d.spawn = (-89.0, works_y, 10.0)
     d.spawn_yaw = math.pi / 2
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("soot", "brick"), ("workshop", "warehouse", "home", "tavern", "shop", "home"),
+                                         home_styles=("brick", "soot", "slum"), works_uses=("factory", "foundry", "warehouse", "workshop"),
+                                         works_angle=0.0, works_spread=0.9, material="cobble_dark", lane_material="cobble_dark",
+                                         bridge_kind="iron", awning="fabric_red", sign="fabric_red", angle0=0.15, conifers=0.4))
     d.weld()
     plan.emit()
     d.poi("undercity", (78.0, d.terrain.height(78, -112), -112.0), 0.0, targetMap="atoxic", targetSite=0)

@@ -3,7 +3,8 @@
 * assets/maps/<id>/terrain<k>.png  - nested height grids (terrain.py), drawn and walked on by the engine
 * models/env/districts/<id>/terrain_palette.glb - one primitive per ground material, in material-index order
 * models/env/districts/<id>/<kind>_<cx>_<cz>.glb - the district meshes cut into 128 m chunks
-* models/env/districts/<id>/shell_<cx>_<cz>.glb - every building of a chunk merged into a plain box with roof and windows
+* models/env/districts/<id>/shell_<cx>_<cz>.glb - every building of a chunk merged into a plain box with roof and lit windows
+* models/env/districts/<id>/trees_<cx>_<cz>.glb - every tree of a chunk as a welded crown (positions only), the chunk's far stand-in
 * assets/maps/<id>/props.bin + scene.json - all placed glbs with their draw tier and the point the tier is measured from
 
 Draw tiers: a building's walls, roofs and facade pieces are measured from the centre of its shell chunk, so a whole
@@ -15,6 +16,7 @@ import json
 import math
 import os
 import struct
+import zlib
 
 import numpy as np
 
@@ -107,11 +109,31 @@ def shell_of(b, m, lit_hash):
                 off = 0.04
                 pts = [(lx - ax * half + nx * off, wy0, lz - az * half + nz * off), (lx + ax * half + nx * off, wy0, lz + az * half + nz * off),
                        (lx + ax * half + nx * off, wy1, lz + az * half + nz * off), (lx - ax * half + nx * off, wy1, lz - az * half + nz * off)]
-                lit = lit_hash(b.name, k, side, i) % 10 < 3
+                if lit_hash(b.name, k, side, i) % 10 >= 3:
+                    continue
                 wp = [b.world(*p) for p in pts]
                 nw = b.world(lx + nx, 0, lz + nz)
                 c0 = b.world(lx, 0, lz)
-                m.quad("glass_lit" if lit else "glass_dark", *wp, facing=(nw[0] - c0[0], 0, nw[2] - c0[2]))
+                m.quad("glass_lit", *wp, facing=(nw[0] - c0[0], 0, nw[2] - c0[2]))
+
+
+def is_tree(glb):
+    name = os.path.splitext(os.path.basename(glb))[0]
+    return name.startswith("prop_tree") or name == "prop_conifer"
+
+
+def tree_shell(glb, pos, scale, m):
+    s = scale[1]
+    conifer = glb.endswith("prop_conifer.glb")
+    r = (1.9 if conifer else 2.4) * s
+    lo, mid, hi = pos[1] + (1.2 if conifer else 2.0) * s, pos[1] + (3.0 if conifer else 4.6) * s, pos[1] + (9.5 if conifer else 7.0) * s
+    ring = [(pos[0] + math.cos(a) * r, mid, pos[2] + math.sin(a) * r) for a in np.linspace(0.0, 2 * math.pi, 6)[:-1]]
+    top, bottom = (pos[0], hi, pos[2]), (pos[0], lo, pos[2])
+    for i in range(5):
+        a, c = ring[i], ring[(i + 1) % 5]
+        out = ((a[0] + c[0]) / 2 - pos[0], 0.0, (a[2] + c[2]) / 2 - pos[2])
+        m.poly("fabric_green", [a, top, c], facing=(out[0], r, out[2]))
+        m.poly("fabric_green", [c, bottom, a], facing=(out[0], -r, out[2]))
 
 
 def _lift(c, y):
@@ -146,8 +168,8 @@ def classify(glb, layer, owner):
         return EXTERIOR, "chunk"
     if "/transit/" in glb or name in LANDMARK_PROPS:
         return ALWAYS, "own"
-    if name.startswith("prop_tree") or name == "prop_conifer":
-        return EXTERIOR, "own"
+    if is_tree(glb):
+        return EXTERIOR, "chunk"
     if layer == "collision":
         return ALWAYS, "own"
     if layer == "deco" or name.startswith("prop_"):
@@ -190,7 +212,7 @@ def write_district(d):
     for kind, mesh, layer, lod in meshes:
         for key, sub in sorted(split_mesh(mesh).items()):
             rel = f"{rel_dir}/{kind}_{key[0]}_{key[1]}.glb"
-            stats["triangles"] += write_glb(os.path.join(ASSETS, rel), sub, TEX_DIR, tex)
+            stats["triangles"] += write_glb(os.path.join(ASSETS, rel), sub, TEX_DIR, tex, positions_only=layer == "collision")
             stats["chunks"] += 1
             cx, cz = chunk_centre(key)
             add(rel, LAYER_FLAGS[layer], lod, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), (cx, ground(cx, cz), cz))
@@ -203,20 +225,25 @@ def write_district(d):
         centres.append(c)
         key = chunk_key(c[0], c[2])
         shell_of(b, shells.setdefault(key, Mesh()), fixed_hash)
+    groves = {}
+    for glb, pos, yaw, layer, scale, owner in d.instances:
+        if owner is None and is_tree(glb):
+            tree_shell(glb, pos, scale, groves.setdefault(chunk_key(pos[0], pos[2]), Mesh()))
     chunk_anchor = {}
-    for key, mesh in sorted(shells.items()):
-        rel = f"{rel_dir}/shell_{key[0]}_{key[1]}.glb"
-        write_glb(os.path.join(ASSETS, rel), mesh, TEX_DIR, tex)
-        cx, cz = chunk_centre(key)
-        chunk_anchor[key] = (cx, ground(cx, cz), cz)
-        add(rel, LAYER_FLAGS["shell"], SHELL, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), chunk_anchor[key])
+    for prefix, group, compact in (("shell", shells, False), ("trees", groves, True)):
+        for key, mesh in sorted(group.items()):
+            rel = f"{rel_dir}/{prefix}_{key[0]}_{key[1]}.glb"
+            write_glb(os.path.join(ASSETS, rel), mesh, TEX_DIR, tex, positions_only=compact)
+            cx, cz = chunk_centre(key)
+            chunk_anchor[key] = (cx, ground(cx, cz), cz)
+            add(rel, LAYER_FLAGS["shell"], SHELL, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), chunk_anchor[key])
 
     for glb, pos, yaw, layer, scale, owner in d.instances:
         lod, mode = classify(glb, layer, owner)
         if mode == "building":
             anchor = centres[owner]
         elif mode == "chunk":
-            c = centres[owner]
+            c = centres[owner] if owner is not None else pos
             anchor = chunk_anchor[chunk_key(c[0], c[2])]
         else:
             anchor = pos
@@ -225,9 +252,9 @@ def write_district(d):
     table = sorted({r[0] for r in records})
     index = {g: i for i, g in enumerate(table)}
     assert len(table) < 65536
+    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor) for glb, flags, lod, pos, yaw, scale, anchor in records)
     with open(os.path.join(map_dir, "props.bin"), "wb") as f:
-        for glb, flags, lod, pos, yaw, scale, anchor in records:
-            f.write(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor))
+        f.write(b"MMPZ" + struct.pack("<I", len(raw)) + zlib.compress(raw, 9))
 
     x0, z0, x1, z1 = d.bounds
     scene = {

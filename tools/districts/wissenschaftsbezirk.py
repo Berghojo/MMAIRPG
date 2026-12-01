@@ -10,10 +10,11 @@ import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, branch, bridge, edge_point, plaza
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, station
 
 from .common import banners_along, lamps_along, landmark, scatter_trees
@@ -27,8 +28,7 @@ def relief(X, Z):
     for cx, cz, hh, r in (HILL_A, HILL_B):
         y = y + hh * np.exp(-(((X - cx) ** 2 + (Z - cz) ** 2) / r ** 2) ** 1.4)
     rough = 1.6 * fbm_2d(X, Z, 50.0, 4, 71) + 0.5 * fbm_2d(X, Z, 13.0, 3, 73)
-    far = 28.0 * smoothstep(240.0, 470.0, np.hypot(X, Z)) * (0.6 + fbm_2d(X, Z, 140.0, 3, 79))
-    return y + rough + far
+    return y + rough
 
 
 def _ground(x, z, y, slope):
@@ -41,8 +41,9 @@ def _ring(cx, cz, r, n=10, phase=0.0):
 
 
 def build():
-    d = District("wissenschaftsbezirk", "WISSENSCHAFTSBEZIRK", "Forschung, Erfindung und Erkenntnis", Terrain(relief),
-                 (-150.0, -150.0, 150.0, 150.0), fog=(0.6, 0.64, 0.68), fog_density=0.0034)
+    land = sprawl.landscape(71, sprawl.ring_mean(relief, 310.0), hills=30.0, mountains=180.0, ravines=((1.9, 300.0, 16.0, 20.0),))
+    d = District("wissenschaftsbezirk", "WISSENSCHAFTSBEZIRK", "Forschung, Erfindung und Erkenntnis", sprawl.terrain(relief, land),
+                 sprawl.BOUNDS, fog=(0.6, 0.64, 0.68), fog_density=0.0034)
     d.ground_rule = _ground
     d.sun_dir = [0.42, 0.66, 0.62]
     d.sun_color = [2.7, 2.3, 1.8]
@@ -138,6 +139,10 @@ def build():
         d.prop("airship", px, pz, k * 1.7, py, "deco")
     d.spawn = (ax + 4.0, top_a, az + 12.0)
     d.spawn_yaw = math.pi * 0.8
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("science", "civic"), ("lab", "office", "home", "shop", "tavern", "home"),
+                                         home_styles=("civic", "science", "brick"), works_styles=("science", "soot"),
+                                         works_uses=("factory", "workshop", "lab", "warehouse"), works_angle=1.2, awning="fabric_blue",
+                                         sign="fabric_blue", angle0=0.5))
     d.weld()
     plan.emit()
     return d

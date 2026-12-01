@@ -11,10 +11,11 @@ import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, branch, bridge, plaza, stairs
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
 from .common import banners_along, lamps_along, scatter_trees
@@ -31,7 +32,8 @@ def relief(X, Z):
 
 
 def build():
-    d = District("innenstadt", "INNENSTADT", "Macht, Pracht und Politik", Terrain(relief), (-150.0, -150.0, 150.0, 150.0))
+    land = sprawl.landscape(13, sprawl.ring_mean(relief, 310.0), hills=16.0, ravines=((0.9, 320.0, 18.0, 22.0), (2.6, -420.0, 14.0, 18.0)))
+    d = District("innenstadt", "INNENSTADT", "Macht, Pracht und Politik", sprawl.terrain(relief, land), sprawl.BOUNDS)
     plan = TransitPlan(d)
     h = d.terrain.natural_height
 
@@ -138,6 +140,8 @@ def build():
         d.prop("airship", ax, az, k * 1.9, ay, "deco")
     d.spawn = (-34.0, market_y, 60.0)
     d.spawn_yaw = math.pi
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("baroque", "civic", "brick"), ("home", "shop", "home", "tavern", "office", "workshop"),
+                                         home_styles=("brick", "civic", "baroque"), works_angle=2.4, awning="fabric_red", sign="fabric_green"))
     d.weld()
     plan.emit()
     return d

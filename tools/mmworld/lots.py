@@ -13,7 +13,8 @@ from .terrain import point_in_polygon
 def _clear_of_streets(d, outline, own, margin=0.4):
     pts = np.array(outline + [((outline[i][0] + outline[(i + 1) % 4][0]) / 2, (outline[i][1] + outline[(i + 1) % 4][1]) / 2) for i in range(4)]
                    + [tuple(np.mean(np.array(outline), axis=0))])
-    for st in d.streets:
+    reach = margin + 1.0
+    for st in d.streets_near(pts[:, 0].min() - reach, pts[:, 1].min() - reach, pts[:, 0].max() + reach, pts[:, 1].max() + reach):
         hw = st.width / 2 + margin
         seg_a, seg_b = st.pts[:-1], st.pts[1:]
         for p in pts:
@@ -30,11 +31,14 @@ def _clear_of_streets(d, outline, own, margin=0.4):
     for x0, z0, x1, z1 in d.keep_clear:
         if ((pts[:, 0] > x0) & (pts[:, 0] < x1) & (pts[:, 1] > z0) & (pts[:, 1] < z1)).any():
             return False
+    for wet in d.wet:
+        if np.any(wet(pts[:, 0], pts[:, 1])):
+            return False
     return True
 
 
 def frontage(d, street, side, s0, s1, style, uses, prefix, widths=(2, 3, 3, 4), depths=(3, 4), floors=(2, 3, 4), gap=0.6, shop_uses=("shop",),
-             max_below=2, roof="gable", balconies=False, dormers=True, awning=None, sign=None, setback=0.0):
+             max_below=2, roof="gable", balconies=False, dormers=True, awning=None, sign=None, setback=0.0, hall=False):
     placed = []
     s = s0
     k = 0
@@ -71,7 +75,7 @@ def frontage(d, street, side, s0, s1, style, uses, prefix, widths=(2, 3, 3, 4), 
             d.building(f"{prefix}{k}", cx, cz, yaw, bw, bd, nf + below, base, style, use,
                        doors=[("front", door_bay, below)], shopfront=(use in shop_uses and below == 0), roof=roof, balconies=balconies,
                        dormers=dormers and nf + below >= 3, awning=awning if use in shop_uses else None,
-                       sign=sign if use in ("shop", "tavern", "workshop") else None, chimneys=1 + (h >> 16) % 2)
+                       sign=sign if use in ("shop", "tavern", "workshop") else None, chimneys=0 if hall else 1 + (h >> 16) % 2, hall=hall)
             placed.append((s, s + W))
             s += W + gap
         else:

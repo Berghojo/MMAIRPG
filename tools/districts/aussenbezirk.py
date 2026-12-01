@@ -11,13 +11,14 @@ import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, branch, bridge, edge_point, plaza
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
-from .common import landmark, lamps_along, quay, scatter_trees, water
+from .common import landmark, lamps_along, quay, scatter_trees
 
 BANK_Y = 5.0
 STREAM_FLOOR, STREAM_Y = 1.6, 3.4
@@ -25,7 +26,34 @@ STREAM_HALF = 5.0
 
 
 def stream_z(x):
-    return 70.0 + 12.0 * np.sin(np.asarray(x, dtype=np.float64) / 40.0)
+    x = np.asarray(x, dtype=np.float64)
+    return 70.0 + 12.0 * np.sin(x / 40.0) + 50.0 * np.sin(x / 310.0) * smoothstep(220.0, 420.0, np.abs(x))
+
+
+def stream_bank(x):
+    x = np.asarray(x, dtype=np.float64)
+    return BANK_Y - 0.004 * np.sign(x) * np.maximum(np.abs(x) - 200.0, 0.0)
+
+
+def stream_open(x):
+    return smoothstep(200.0, 420.0, np.hypot(x, stream_z(x)))
+
+
+def stream_level(x):
+    return stream_bank(x) - (BANK_Y - STREAM_Y) - 4.8 * stream_open(x)
+
+
+def carve(base):
+    def land(X, Z):
+        y = base(X, Z)
+        dz = np.abs(Z - stream_z(X))
+        w = stream_open(X)
+        bank = stream_bank(X)
+        y = bank + (y - bank) * smoothstep(9.0 + 6.0 * w, 40.0 + 30.0 * w, dz)
+        depth = (BANK_Y - STREAM_FLOOR) + 4.6 * w
+        return y - depth * (1.0 - smoothstep(STREAM_HALF - 1.0 + 2.0 * w, STREAM_HALF + 2.5 + 3.0 * w, dz))
+
+    return land
 
 
 def relief(X, Z):
@@ -35,8 +63,7 @@ def relief(X, Z):
     near = smoothstep(9.0, 40.0, dz)
     land = BANK_Y + (rolling + ridge - BANK_Y) * near
     channel = (BANK_Y - STREAM_FLOOR) * (1.0 - smoothstep(STREAM_HALF - 1.0, STREAM_HALF + 2.5, dz))
-    far = 26.0 * smoothstep(240.0, 470.0, np.hypot(X, Z)) * (0.6 + fbm_2d(X, Z, 140.0, 3, 49))
-    return land - channel + far
+    return land - channel
 
 
 def _ground(x, z, y, slope):
@@ -50,7 +77,8 @@ def _ground(x, z, y, slope):
 
 
 def build():
-    d = District("aussenbezirk", "AUSSENBEZIRK", "Felder, Anlagen und Weite", Terrain(relief), (-150.0, -150.0, 150.0, 150.0),
+    land = carve(sprawl.landscape(29, sprawl.ring_mean(relief, 310.0), hills=18.0, mountains=150.0, ravines=((2.2, 380.0, 12.0, 20.0),)))
+    d = District("aussenbezirk", "AUSSENBEZIRK", "Felder, Anlagen und Weite", sprawl.terrain(relief, land), sprawl.BOUNDS,
                  fog=(0.78, 0.7, 0.58), fog_density=0.0026)
     d.ground_rule = _ground
     d.sun_dir = [0.46, 0.52, 0.72]
@@ -98,10 +126,12 @@ def build():
     sued_ost = branch(d, sued, (10, 106), [(40, 116), (80, 112), (120, 120)], 6.0, name="Ackerweg", material="dirt", curb=None,
                       max_grade=0.09)
     d.terrain.grade_corridor(np.array(stream), [STREAM_FLOOR] * len(stream), STREAM_HALF, 0.0, None, under=0.0)
+    course = [(float(x), float(stream_z(x)), float(stream_level(x)), STREAM_HALF + 0.3 + 2.5 * float(stream_open(x)))
+              for x in np.arange(-sprawl.HALF_X, sprawl.HALF_X + 1.0, 6.0)]
+    for (x0, z0, y0, w0), (x1, z1, y1, w1) in zip(course, course[1:]):
+        d.structure.quad("water", (x0, y0, z0 - w0), (x0, y0, z0 + w0), (x1, y1, z1 + w1), (x1, y1, z1 - w1), facing=(0, 1, 0))
     for k in range(len(stream) - 1):
         (x0, z0), (x1, z1) = stream[k], stream[k + 1]
-        water(d, [(x0, z0 - STREAM_HALF - 0.3), (x0, z0 + STREAM_HALF + 0.3), (x1, z1 + STREAM_HALF + 0.3), (x1, z1 - STREAM_HALF - 0.3)],
-              STREAM_Y)
         if -40 < x0 < 50:
             for sgn in (-1, 1):
                 quay(d, (x0, z0 + sgn * STREAM_HALF), (x1, z1 + sgn * STREAM_HALF), BANK_Y - 0.2, STREAM_FLOOR - 0.5, (0, -sgn))
@@ -164,6 +194,11 @@ def build():
     d.prop("airship", -40, 60, 0.6, 85, "deco")
     d.spawn = (0.0, green_y, 20.0)
     d.spawn_yaw = math.pi
+    d.wet.append(lambda x, z: np.abs(np.asarray(z) - stream_z(x)) < STREAM_HALF + 4.0 + 3.0 * stream_open(x))
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("rural",), ("home", "shop", "home", "tavern", "workshop"), home_styles=("rural", "rural", "brick"),
+                                         works_styles=("rural", "brick"), works_uses=("warehouse", "mill", "workshop"), arterials=5,
+                                         works_angle=-0.6, lane_material="dirt", awning="fabric_green", sign="fabric_red",
+                                         rings=(250.0, 520.0, 900.0), dense_r=330.0, homes_r=600.0, angle0=0.9, conifers=0.2))
     d.weld()
     plan.emit()
     return d

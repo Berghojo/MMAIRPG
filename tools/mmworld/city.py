@@ -76,10 +76,11 @@ def edge_offsets(pts):
 
 class Street:
     def __init__(self, d, pts, width, heights=None, material="cobble", max_grade=0.11, curb="flagstone", walls=True, nav=True,
-                 smooth=True, ends=None, name="", shoulder=6.0, blend_limit=1.6):
+                 smooth=True, ends=None, name="", shoulder=6.0, blend_limit=1.6, spacing=2.0):
         self.d, self.width, self.name = d, width, name
         raw = chaikin(pts, 2) if smooth and len(pts) > 2 else pts
-        p2 = resample([q[:2] for q in raw], 2.0)
+        self.spacing = spacing
+        p2 = resample([q[:2] for q in raw], spacing)
         if heights is None:
             y = profile(d.terrain, p2, max_grade, ends)
         else:
@@ -95,7 +96,7 @@ class Street:
         if walls:
             self._walls()
         self.nodes = self._nav() if nav else []
-        d.streets.append(self)
+        d.add_street(self)
 
     def point(self, s):
         seg = np.hypot(np.diff(self.pts[:, 0]), np.diff(self.pts[:, 1]))
@@ -146,7 +147,7 @@ class Street:
 
     def _nav(self):
         nodes = []
-        step = max(1, int(8.0 / 2.0))
+        step = max(1, int(round(8.0 / self.spacing)))
         idx = list(range(0, len(self.pts), step))
         if idx[-1] != len(self.pts) - 1:
             idx.append(len(self.pts) - 1)

@@ -11,10 +11,11 @@ import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, branch, bridge, plaza, stairs
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
 from .common import banners_along, lamps_along, landmark, quay, scatter_trees, water
@@ -28,9 +29,7 @@ def relief(X, Z):
     slope = 20.0 * smoothstep(60.0, -140.0, Z)
     basin = -7.5 * smoothstep(52.0, 82.0, Z)
     rough = 1.6 * fbm_2d(X, Z, 55.0, 4, 51) * smoothstep(70.0, 30.0, Z) + 0.6 * fbm_2d(X, Z, 14.0, 3, 53)
-    far = 26.0 * smoothstep(-180.0, -420.0, Z) * (0.6 + fbm_2d(X, Z, 140.0, 3, 57))
-    sides = 12.0 * smoothstep(190.0, 400.0, np.abs(X)) * smoothstep(90.0, 0.0, Z)
-    return 2.0 + slope + basin + rough + far + sides
+    return 2.0 + slope + basin + rough
 
 
 def _ground(x, z, y, slope):
@@ -41,7 +40,9 @@ def _ground(x, z, y, slope):
 
 
 def build():
-    d = District("hafenviertel", "HAFENVIERTEL", "Handel, Waren und Abenteuer", Terrain(relief), (-150.0, -150.0, 150.0, 150.0),
+    land = sprawl.landscape(51, sprawl.ring_mean(relief, 310.0) + 6.0, hills=18.0, mountains=170.0, ravines=((1.3, -250.0, 14.0, 18.0),),
+                            sea=(150.0, 46.0))
+    d = District("hafenviertel", "HAFENVIERTEL", "Handel, Waren und Abenteuer", sprawl.terrain(relief, land), sprawl.BOUNDS,
                  fog=(0.62, 0.62, 0.6), fog_density=0.0038)
     d.ground_rule = _ground
     d.sun_dir = [0.5, 0.55, 0.67]
@@ -59,7 +60,8 @@ def build():
     basin = [(-175, QUAY_Z), (175, QUAY_Z), (175, 200), (-175, 200)]
     d.terrain.grade_polygon(basin, -5.0, margin=0.2, shoulder=0.0, dig_only=True)
     quay(d, (-150, QUAY_Z), (150, QUAY_Z), KAI_Y - 0.05, -5.5, (0, 1), "ashlar")
-    water(d, [(-520, QUAY_Z + 0.4), (520, QUAY_Z + 0.4), (520, 520), (-520, 520)], SEA_Y)
+    reach_x, reach_z = sprawl.HALF_X + 380.0, sprawl.HALF_Z + 380.0
+    water(d, [(-reach_x, QUAY_Z + 0.4), (reach_x, QUAY_Z + 0.4), (reach_x, reach_z), (-reach_x, reach_z)], SEA_Y)
     d.keep_clear.append((-152, QUAY_Z - 0.5, 152, 200))
 
     market_y = round(KAI_Y + 0.4, 2)
@@ -152,6 +154,11 @@ def build():
         d.prop("airship", ax, az, k * 2.1 + 0.4, ay, "deco")
     d.spawn = (2.0, market_y, 44.0)
     d.spawn_yaw = math.pi
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("harbor", "brick"), ("warehouse", "tavern", "shop", "home", "office", "home"),
+                                         home_styles=("harbor", "harbor", "brick", "slum"), works_styles=("harbor", "soot"),
+                                         works_uses=("warehouse", "workshop", "factory"), works_angle=-0.3, bridge_kind="timber",
+                                         blocked=lambda x, z: float(d.terrain.natural_height(x, z)) < 2.5 or z > 100.0, arterials=8,
+                                         awning="fabric_blue", sign="fabric_red", angle0=0.0))
     d.weld()
     plan.emit()
     return d

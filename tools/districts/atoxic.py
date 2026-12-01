@@ -4,22 +4,28 @@ A vast cavern two levels under Aetherhaven. In its middle the great reactor stan
 that glows with spilled aether far below. Four iron bridges cross the chasm to the Schlackenring, where iron houses,
 workshops and labs crowd the cavern floor; stairs and a ramp climb to the Felsensims, a ledge at the foot of the
 cavern wall. The lift leads up to the Industriebezirk, the iron stair beside the reactor down into the undercity.
+
+Beyond the cavern wall three passes open onto the outer cavern, a 3.5 x 2.5 km underground plain under a rock roof
+that sinks to the floor at the map edge. Rock pillars carry the roof; iron settlements, labs and factories grow along
+roads that cross a deep rift on iron bridges.
 """
 
 import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, bridge, plaza, stairs
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift
 
 from .common import cavern_ceiling, lamps_along, landmark, undercity_gate
 
 ISLAND_Y = 4.2
 RING_R, LEDGE_R = 88.0, 136.0
+PASSES = (0.0, 1.75, -1.75)
 
 
 def relief(X, Z):
@@ -27,15 +33,33 @@ def relief(X, Z):
     island = 2.2 * (1.0 - smoothstep(38.0, 46.0, r))
     chasm = -40.0 * smoothstep(42.0, 50.0, r) * (1.0 - smoothstep(66.0, 76.0, r))
     ledge = 9.0 * smoothstep(104.0, 124.0, r)
-    wall = 62.0 * smoothstep(150.0, 205.0, r) * (0.8 + 0.4 * fbm_2d(X, Z, 45.0, 3, 91))
+    a = np.arctan2(X, Z)
+    gap = np.zeros_like(r)
+    for p in PASSES:
+        across = r * np.abs((a - p + math.pi) % (2.0 * math.pi) - math.pi)
+        gap = np.maximum(gap, 1.0 - smoothstep(16.0, 42.0, across))
+    rim = 46.0 * smoothstep(150.0, 182.0, r) * (1.0 - smoothstep(214.0, 262.0, r)) * (0.8 + 0.4 * fbm_2d(X, Z, 45.0, 3, 91)) * (1.0 - gap)
+    outside = 7.0 * smoothstep(150.0, 240.0, r)
     rough = 0.6 * fbm_2d(X, Z, 9.0, 3, 93) + 1.4 * fbm_2d(X, Z, 30.0, 3, 95) * smoothstep(140.0, 160.0, r)
-    return 2.0 + island + chasm + ledge + wall + rough
+    return 2.0 + island + chasm + ledge + rim + outside + rough
+
+
+LAND = sprawl.landscape(91, sprawl.ring_mean(relief, 310.0), hills=16.0, mountains=150.0, ravines=((0.9, 520.0, 48.0, 22.0),))
+
+
+def floor_height(X, Z):
+    w = smoothstep(200.0, 420.0, np.hypot(X, Z))
+    return relief(X, Z) * (1.0 - w) + LAND(X, Z) * w
 
 
 def ceiling(X, Z):
     r = np.hypot(X, Z)
     dome = 64.0 + 9.0 * fbm_2d(X, Z, 55.0, 3, 97) + 20.0 * (1.0 - smoothstep(0.0, 100.0, r))
-    return np.maximum(relief(X, Z) + 3.0, dome)
+    floor = floor_height(X, Z)
+    e = sprawl.edge(X, Z)
+    clear = 3.0 + (44.0 + 18.0 * fbm_2d(X, Z, 210.0, 3, 98) + 7.0 * fbm_2d(X, Z, 48.0, 3, 99)) * (1.0 - smoothstep(0.74, 0.95, e))
+    roof = dome + (np.maximum(floor, 18.0) + clear - dome) * smoothstep(170.0, 380.0, r)
+    return np.maximum(floor + 3.0, roof)
 
 
 def _ground(x, z, y, slope):
@@ -54,7 +78,7 @@ def _polar(r, a):
 
 
 def build():
-    d = District("atoxic", "ATOXIC", "Das dunkle Herz unter der Stadt", Terrain(relief), (-150.0, -150.0, 150.0, 150.0),
+    d = District("atoxic", "ATOXIC", "Das dunkle Herz unter der Stadt", sprawl.terrain(relief, LAND), sprawl.BOUNDS,
                  sky="maps/sky_atoxic.png", underground=True, fog=(0.05, 0.16, 0.17), fog_density=0.0085)
     d.ground_rule = _ground
     d.sun_dir = [-0.25, -0.45, 0.55]
@@ -137,9 +161,15 @@ def build():
         px, pz = _polar(146.0, 2 * math.pi * k / 14)
         d.prop("pipe_run", px, pz, 2 * math.pi * k / 14, h(px, pz), "deco")
         d.vent((px, h(px, pz) + 6.0, pz), 1.2)
-    cavern_ceiling(d, ceiling)
     d.spawn = (lift_court[0], lift_court[1], lift_court[2] + 1.0)
     d.spawn_yaw = 0.0
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("atoxic",), ("home", "workshop", "lab", "shop", "tavern", "home", "factory"),
+                                         home_styles=("atoxic", "soot", "slum"), home_uses=("home", "home", "workshop", "shop", "tavern"),
+                                         works_styles=("atoxic", "soot"), works_uses=("factory", "lab", "warehouse", "workshop"),
+                                         fringe_style="slum", fringe_uses=("home", "workshop", "warehouse"), works_angle=-1.0,
+                                         material="cobble_dark", lane_material="ballast", track_material="ballast", bridge_kind="iron",
+                                         awning="fabric_green", sign="neon_red", angle0=0.6, underground=True, ceiling=ceiling))
+    cavern_ceiling(d, ceiling, bounds=sprawl.BOUNDS, cell=12.0)
     d.weld()
     plan.emit()
     d.poi("undercity", (0.0, ISLAND_Y, 24.0), 0.0, targetMap="", targetSite=-1)

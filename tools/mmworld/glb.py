@@ -9,10 +9,10 @@ import numpy as np
 from .textures import MATERIALS
 
 ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER = 34962, 34963
-FLOAT, UINT32 = 5126, 5125
+FLOAT, UINT16, UINT32 = 5126, 5123, 5125
 
 
-def write_glb(path, mesh, tex_dir, tex_files):
+def write_glb(path, mesh, tex_dir, tex_files, positions_only=False):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     rel_tex = os.path.relpath(tex_dir, os.path.dirname(os.path.abspath(path))).replace("\\", "/")
     binbuf = bytearray()
@@ -62,17 +62,22 @@ def write_glb(path, mesh, tex_dir, tex_files):
             m["emissiveTexture"] = {"index": texture(files["em"])}
             m["emissiveFactor"] = [float(spec["emissive"])] * 3
         materials.append(m)
-        pos = np.asarray(part.pos, np.float32)
-        nrm = np.asarray(part.nrm, np.float32)
-        uv = np.asarray(part.uv, np.float32)
-        idx = np.asarray(part.idx, np.uint32)
-        prims.append({
-            "attributes": {
+        pos = np.asarray(part.pos, np.float32).reshape(-1, 3)
+        idx = np.asarray(part.idx, np.int64)
+        if positions_only:
+            pos, remap = np.unique(np.round(pos, 3), axis=0, return_inverse=True)
+            idx = remap.reshape(-1)[idx]
+            attributes = {"POSITION": accessor(np.ascontiguousarray(pos, np.float32), FLOAT, "VEC3", ARRAY_BUFFER, True)}
+        else:
+            attributes = {
                 "POSITION": accessor(pos, FLOAT, "VEC3", ARRAY_BUFFER, True),
-                "NORMAL": accessor(nrm, FLOAT, "VEC3", ARRAY_BUFFER),
-                "TEXCOORD_0": accessor(uv, FLOAT, "VEC2", ARRAY_BUFFER),
-            },
-            "indices": accessor(idx, UINT32, "SCALAR", ELEMENT_ARRAY_BUFFER),
+                "NORMAL": accessor(np.asarray(part.nrm, np.float32).reshape(-1, 3), FLOAT, "VEC3", ARRAY_BUFFER),
+                "TEXCOORD_0": accessor(np.asarray(part.uv, np.float32).reshape(-1, 2), FLOAT, "VEC2", ARRAY_BUFFER),
+            }
+        small = len(pos) < 65536
+        prims.append({
+            "attributes": attributes,
+            "indices": accessor(idx.astype(np.uint16 if small else np.uint32), UINT16 if small else UINT32, "SCALAR", ELEMENT_ARRAY_BUFFER),
             "material": len(materials) - 1,
         })
     while len(binbuf) % 4:

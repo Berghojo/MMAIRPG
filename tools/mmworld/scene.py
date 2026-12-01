@@ -19,6 +19,7 @@ KIT_MODULES = {}
 NODE_KINDS = {"street": 0, "sidewalk": 1, "plaza": 2, "door": 3, "tram": 4, "indoor": 1, "stairs": 1}
 NODE_CELL = 16.0
 FP_CELL = 32.0
+STREET_CELL = 32.0
 EDGE_KINDS = {"sidewalk": 0, "street": 1, "crossing": 2, "stairs": 3, "plaza": 0, "walk": 0}
 
 
@@ -236,6 +237,7 @@ class District:
         self.extra_meshes = []
         self.footprints = []
         self.keep_clear = []
+        self.wet = []
         self.door_nodes = {}
         self.sun_dir, self.sun_color = [0.45, 0.62, 0.64], [2.8, 2.1, 1.4]
         self.ambient, self.ibl, self.time_of_day = [0.18, 0.14, 0.11], 1.0, 0.65
@@ -244,6 +246,7 @@ class District:
         self.probes = []
         self.owner = None
         self.node_fine, self.node_coarse, self.fp_grid = {}, {}, {}
+        self.street_grid = {}
 
     def module(self, style, kind, h):
         if h >= kit.HALL:
@@ -448,6 +451,28 @@ class District:
         finally:
             self.owner = None
         return b
+
+    def add_street(self, st):
+        k = len(self.streets)
+        self.streets.append(st)
+        a, b = st.pts[:-1], st.pts[1:]
+        reach = st.width / 2
+        lo = np.floor((np.minimum(a, b) - reach) / STREET_CELL).astype(int)
+        hi = np.floor((np.maximum(a, b) + reach) / STREET_CELL).astype(int)
+        cells = set()
+        for i in range(len(a)):
+            for cx in range(lo[i, 0], hi[i, 0] + 1):
+                for cz in range(lo[i, 1], hi[i, 1] + 1):
+                    cells.add((cx, cz))
+        for key in cells:
+            self.street_grid.setdefault(key, []).append(k)
+
+    def streets_near(self, x0, z0, x1, z1):
+        found = set()
+        for cx in range(int(math.floor(x0 / STREET_CELL)), int(math.floor(x1 / STREET_CELL)) + 1):
+            for cz in range(int(math.floor(z0 / STREET_CELL)), int(math.floor(z1 / STREET_CELL)) + 1):
+                found.update(self.street_grid.get((cx, cz), ()))
+        return [self.streets[k] for k in sorted(found)]
 
     def add_footprint(self, fp):
         self.footprints.append(fp)

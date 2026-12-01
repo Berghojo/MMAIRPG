@@ -4,16 +4,21 @@ A deep, winding gorge under the upper districts. The Russbach runs between quay 
 stacked on three terraces cut into both flanks, their lower storeys hanging below the terrace roads. Steep stairs
 climb from terrace to terrace, timber footbridges cross the stream and two long bridges span the whole gorge at the
 middle and upper terraces. Lifts lead up to the Innenstadt, the Hafenviertel and the Aussenbezirk.
+
+Around this hand-placed core the gorge runs on through a 3.5 x 2.5 km landscape of ridges and mountain flanks. The
+sprawl grows slum and brick neighbourhoods, soot-stained works and outskirts along roads that cross the gorge on
+iron bridges, with conifer woods on the steep ground.
 """
 
 import math
 
 import numpy as np
 
+from mmworld import sprawl
 from mmworld.city import Street, bridge, plaza, stairs
 from mmworld.lots import frontage
 from mmworld.scene import District
-from mmworld.terrain import Terrain, fbm_2d, smoothstep
+from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift
 
 from .common import banners_along, lamps_along, quay, scatter_trees, water
@@ -36,6 +41,15 @@ def relief(X, Z):
     return 0.6 + gorge + rim + rough
 
 
+def carve(base):
+    def land(X, Z):
+        y = base(X, Z)
+        w = np.abs(X - meander(Z)) + 5.0 * fbm_2d(X, Z, 40.0, 3, 61)
+        return 0.6 + (y - 0.6) * smoothstep(16.0, 100.0, w) + 1.0 * fbm_2d(X, Z, 12.0, 3, 67)
+
+    return land
+
+
 def _ground(x, z, y, slope):
     patch = fbm_2d(x, z, 17.0, 2, 3)
     return np.where(slope < 0.8, "rock_dark", np.where(slope < 0.92, np.where(patch > 0.0, "rock", "dirt"),
@@ -48,8 +62,9 @@ def _line(offset, z0, z1, step=14.0):
 
 
 def build():
-    d = District("dietiefe", "DIE TIEFE", "Schmutz, Armut und Geheimnisse", Terrain(relief), (-150.0, -150.0, 150.0, 150.0),
-                 fog=(0.24, 0.27, 0.25), fog_density=0.0085)
+    land = carve(sprawl.landscape(61, sprawl.ring_mean(relief, 310.0), hills=20.0, mountains=160.0))
+    d = District("dietiefe", "DIE TIEFE", "Schmutz, Armut und Geheimnisse", sprawl.terrain(relief, land), sprawl.BOUNDS,
+                 fog=(0.24, 0.27, 0.25), fog_density=0.006)
     d.ground_rule = _ground
     d.sun_dir = [0.2, 0.9, 0.38]
     d.sun_color = [1.3, 1.15, 0.95]
@@ -60,7 +75,7 @@ def build():
     plan = TransitPlan(d)
     h = d.terrain.natural_height
 
-    river = _line(0.0, -170, 170, 6.0)
+    river = _line(0.0, -sprawl.HALF_Z, sprawl.HALF_Z, 6.0)
     d.terrain.grade_corridor(np.array(river), [RIVER_FLOOR] * len(river), RIVER_HALF, 0.0, None, under=0.0)
     for k in range(len(river) - 1):
         (x0, z0), (x1, z1) = river[k], river[k + 1]
@@ -172,6 +187,12 @@ def build():
     scatter_trees(d, (-150, -150, 150, 150), 25, "tiefe-trees")
     d.spawn = (mx - 23.0, markt_y, 0.0)
     d.spawn_yaw = math.pi / 2
+    d.wet.append(lambda x, z: np.abs(np.asarray(x) - meander(z)) < RIVER_HALF + 4.0)
+    d.sprawl = sprawl.grow(d, sprawl.Plan(("slum", "brick"), ("home", "workshop", "home", "tavern", "shop", "warehouse"),
+                                         home_styles=("slum", "slum", "brick"), works_styles=("soot", "slum"),
+                                         works_uses=("warehouse", "workshop"), works_angle=2.4, fringe_uses=("home", "home", "workshop"),
+                                         material="cobble_dark", lane_material="dirt", bridge_kind="iron", awning="fabric_green",
+                                         sign="fabric_red", angle0=0.0, conifers=0.5))
     d.weld()
     plan.emit()
     return d
