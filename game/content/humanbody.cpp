@@ -230,6 +230,44 @@ float signedTriDist(const BodyField& f, Vec3 p, uint32_t t) {
     return dot(p - q, n) < 0 ? -d : d;
 }
 
+/** Cells reachable from the grid boundary without passing within one cell of the skin are outside: a few skin
+ * triangles whose vertex normals disagree with their face can sign the open air as inside, and that sign floods out
+ * to the grid boundary (garments wrapped from the field then fill their whole bounds). */
+void outsideFromBoundary(BodyField& f) {
+    const size_t n = f.dist.size();
+    std::vector<uint8_t> outside(n, 0);
+    std::vector<uint32_t> queue;
+    auto at = [&](int i, int j, int k) { return (size_t(k) * size_t(f.ny) + size_t(j)) * size_t(f.nx) + size_t(i); };
+    auto open = [&](size_t v) { return std::fabs(f.dist[v]) > f.cell; };
+    for (int k = 0; k < f.nz; ++k)
+        for (int j = 0; j < f.ny; ++j)
+            for (int i = 0; i < f.nx; ++i) {
+                if (i != 0 && j != 0 && k != 0 && i != f.nx - 1 && j != f.ny - 1 && k != f.nz - 1) continue;
+                const size_t v = at(i, j, k);
+                if (!open(v) || outside[v]) continue;
+                outside[v] = 1;
+                queue.push_back(uint32_t(v));
+            }
+    static constexpr int N[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (size_t qi = 0; qi < queue.size(); ++qi) {
+        const uint32_t v = queue[qi];
+        const int i = int(v % uint32_t(f.nx)), j = int((v / uint32_t(f.nx)) % uint32_t(f.ny)), k = int(v / uint32_t(f.nx * f.ny));
+        for (const auto& o : N) {
+            const int a = i + o[0], b = j + o[1], c = k + o[2];
+            if (a < 0 || b < 0 || c < 0 || a >= f.nx || b >= f.ny || c >= f.nz) continue;
+            const size_t u = at(a, b, c);
+            if (outside[u] || !open(u)) continue;
+            outside[u] = 1;
+            queue.push_back(uint32_t(u));
+        }
+    }
+    for (size_t v = 0; v < n; ++v) {
+        if (!outside[v] || f.dist[v] >= 0) continue;
+        if (-f.dist[v] >= f.band) f.dist[v] = f.band, f.tri[v] = BodyField::NONE;
+        else f.dist[v] = -f.dist[v];
+    }
+}
+
 void buildField(BodyField& f, const MeshData& m) {
     f.pos.resize(m.vertices.size());
     f.nrm.assign(m.vertices.size(), Vec3{});
@@ -338,6 +376,7 @@ void buildField(BodyField& f, const MeshData& m) {
             const int i = int(v % uint32_t(f.nx)), j = int((v / uint32_t(f.nx)) % uint32_t(f.ny)), k = int(v / uint32_t(f.nx * f.ny));
             f.dist[v] = std::min(signedTriDist(f, centre(i, j, k), f.tri[v]), f.band);
         }
+    outsideFromBoundary(f);
 }
 
 }  // namespace

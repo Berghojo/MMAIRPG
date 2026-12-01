@@ -11,10 +11,12 @@
 #include "engine/render/glb_loader.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/custom_character.hpp"
+#include "game/content/humanbody.hpp"
 #include "game/content/items.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/content/npc_wardrobe.hpp"
+#include "game/content/sculpt.hpp"
 #include "game/sim/nav.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/stuck_probe.hpp"
@@ -806,4 +808,22 @@ TEST("Kleidungsmodelle: jedes Modell laedt, gehaeutet auf das Koerperskelett, te
         CHECK(triangles > 1000 && triangles <= 12000);
         for (const mm::GlbMaterial& mat : g.materials) CHECK(mat.baseColorTex >= 0 && mat.normalTex >= 0 && mat.ormTex >= 0);
     }
+}
+
+TEST("Koerperfeld: jede Stadtrolle ist nur am Koerper innen, der Gitterrand bleibt aussen") {
+    for (int role = 0; role < int(game::NpcRole::Count); ++role)
+        for (int v = 0; v < game::npcLookVariants(game::NpcRole(role)); ++v) {
+            const game::sculpt::Sculptor S(game::npcVariantLook(game::NpcRole(role), v));
+            if (!S.mh) continue;
+            const game::BodyField& f = S.mh->field;
+            size_t inside = 0;
+            for (int k = 0; k < f.nz; ++k)
+                for (int j = 0; j < f.ny; ++j)
+                    for (int i = 0; i < f.nx; ++i) {
+                        if (i != 0 && j != 0 && k != 0 && i != f.nx - 1 && j != f.ny - 1 && k != f.nz - 1) continue;
+                        inside += f.dist[(size_t(k) * size_t(f.ny) + size_t(j)) * size_t(f.nx) + size_t(i)] < 0;
+                    }
+            CHECK_EQ(inside, size_t(0));
+            CHECK(f.sample({0, 1.25f, f.lo.z + float(f.nz - 3) * f.cell}, 0xffffffffu, 0.1f) > 0);
+        }
 }
