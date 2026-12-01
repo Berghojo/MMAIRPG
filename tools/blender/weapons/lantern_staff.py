@@ -4,11 +4,11 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, rotate, save_and_export, sweep, tube
-from mm_steam import GRIP_Y, collar, gauge, grip_wrap, stack, steam_cylinder
+from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, ring, rotate, save_and_export, sweep, tube
+from mm_steam import GRIP_Y, bolt_circle, gauge, grip_wrap, ribs, stack, steam_cylinder, valve_wheel
 
 LODS = [
-    {"round": 12, "fine": 8, "scroll": 28, "detail": True, "ridges": True},
+    {"round": 16, "fine": 12, "scroll": 32, "detail": True, "ridges": True},
     {"round": 8, "fine": 6, "scroll": 14, "detail": True, "ridges": False},
     {"round": 6, "fine": 4, "scroll": 9, "detail": False, "ridges": False},
 ]
@@ -24,7 +24,7 @@ LANTERN_ROOF = [(0, 0.177), (0.05, 0.177), (0.053, 0.189), (0.036, 0.217), (0.01
 LANTERN_MIDDLE = 0.11
 LANTERN_CENTRE = (0.0, GRIP_Y, LANTERN_FLOOR + LANTERN_MIDDLE * LANTERN_SCALE)
 LANTERN_TOP = LANTERN_FLOOR + 0.247 * LANTERN_SCALE
-CAGE_BARS = 6
+CAGE_BARS = 8
 FERRULE = [(0, -0.53), (0.006, -0.53), (0.019, -0.49), (0.02, -0.47), (0, -0.47)]
 
 
@@ -112,6 +112,30 @@ def steam_drive(model, d):
     model.vent("piston_vent", (0.027, GRIP_Y, 0.554), (0.5, 0.5, -1), 0.04)
 
 
+def ornament(model, d):
+    if not d["ridges"]:
+        return
+    fins = ribs(0.0, GRIP_Y, 0.2, 0.46, 0.0185, 6, 0.006, d["fine"])
+    fins += ribs(0.0, GRIP_Y, -0.38, -0.2, 0.0185, 4, 0.006, d["fine"])
+    model.add("shaft_fins", "METAL", fins)
+    bolts = []
+    for z in (0.85, 0.99):
+        bolts += bolt_circle((0, GRIP_Y, z), (0, 0, 1), 0.024, 6, 0.0045)
+    model.add("band_studs", "TRIM", bolts)
+    ribs_top = []
+    for k in range(CAGE_BARS):
+        a = 2 * math.pi * (k + 0.5) / CAGE_BARS
+        ribs_top.append(sweep(0.0035, [lantern_point(0.05, 0.19, a), lantern_point(0.038, 0.225, a),
+                                       lantern_point(0.014, 0.25, a)], 4))
+    model.add("roof_ribs", "TRIM", ribs_top)
+    model.add("lantern_hoops", "METAL",
+              [ring(0.066, 0.058, LANTERN_FLOOR + z * LANTERN_SCALE - 0.004, LANTERN_FLOOR + z * LANTERN_SCALE + 0.004,
+                    d["round"], along_staff()) for z in (0.045, 0.175)])
+    hub = (-0.024, GRIP_Y, 0.4)
+    model.add("shaft_wheel", "TRIM", valve_wheel(hub, (-1, 0, 0), 0.03, 6, 14), motion="spin", pivot=hub, axis=(-1, 0, 0),
+              amount=0.5)
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -119,6 +143,7 @@ def build(lod):
     scrollwork(model, d)
     lantern(model, d)
     steam_drive(model, d)
+    ornament(model, d)
 
 
 def main():
