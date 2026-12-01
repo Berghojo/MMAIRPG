@@ -81,6 +81,7 @@ bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strap
         case Back::Satchel: name = "satchel"; break;
         case Back::Quiver: name = "quiver"; break;
         case Back::Thruster: name = "thruster"; break;
+        case Back::AetherPack: name = "aether_pack"; break;
         default: return false;
     }
     return emitArmourAsset(S, name, S.r.chest, 0, {material, trimSlot, strapSlot}, 1.0f);
