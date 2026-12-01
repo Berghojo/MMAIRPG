@@ -72,11 +72,19 @@ ctest --test-dir build --output-on-failure
 Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1). Getestet mit GCC 13 und
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
-**Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (auch Pfeiltasten links/rechts) · Mausrad Zoom ·
-LMB (oder J) Grundangriff der Klasse · 1–8 Klassenfähigkeiten · Leertaste springen · V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken ·
-kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) · P Gruppenfenster (F Bots auffüllen, X Bot entfernen) ·
-E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD ·
-F2 Qualitätsstufe · F4 Bildstil (A-D) · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+**Steuerung (Action-Kamera):** Klick ins Spiel fängt die Maus, die Maus dreht die Kamera (Esc gibt sie frei) ·
+Fadenkreuz in der Bildmitte · WASD laufen · Shift sprinten · **rechte Maustaste halten: Ziel aufschalten** (der Gegner
+am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rechts drehen · Mausrad Zoom ·
+**LMB (oder J) Grundangriff** · **1–5 Klassenfähigkeiten** (gehen immer dorthin, wohin du zielst) · Leertaste springen ·
+V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) ·
+P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus ·
++/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-D) ·
+F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+
+**Zielhilfe:** großzügig, aber nur am Fadenkreuz: ein Gegner zählt als anvisiert, wenn er höchstens 1 m + 10 % der
+Entfernung neben der Ziellinie steht (nie mehr als 26° daneben, nie hinter dir). Dann biegen Schüsse, Würfe und Sprünge
+auf ihn ein; sonst fliegen sie genau dorthin, wohin gezielt wurde. Heilwürfe suchen ebenso den angeschlagenen
+Verbündeten am Fadenkreuz. Das Fadenkreuz wird rot, wenn die Zielhilfe greift.
 
 **Menü (Esc):** Weiterspielen · Steuerung (alle Tasten) · Klasse wechseln (zum Testen: sofort, mit Aussehen, Waffe,
 Fähigkeiten und Lebenspunkten; ein Bot dieser Klasse übernimmt deine alte) · Spiel beenden. Bedienung mit Maus
@@ -309,25 +317,21 @@ Angriffe behalten im Laufen das volle Tempo. Gegner, Wachen und Figuren ohne Kla
 | Bollwerk | Saebel + Turmschild | Hieb 0,22/0,12/0,30 · Hieb 0,20/0,12/0,32 · Schildstoss 0,26/0,10/0,42 | 13 · 13 · 10 | Stoss: 1,6 m Rueckstoss, Taumeln, 2,5× Bedrohung (Hiebe 1,5×) | ~14 |
 | Feldscher | Laternenstab | Fegen 0,22/0,14/0,30 · Stoss 0,20/0,10/0,36 | 12 · 14 | Reichweite 2,9/3,2 m; **Funkenglut**: jeder Treffer heilt den schwaechsten Verbuendeten (14 m) um 4/6 | ~12 + ~7,6 Heilung/s |
 | Klinge | zwei Hackmesser | links/rechts/links je 0,10/0,08/0,14 · Kreuzhieb 0,16/0,12/0,28 | 8 · 8 · 8 · 20 | schnellste Kette, Finale breiter (2,2 m) | ~33 |
-| Schuetze | Dampfbuechse | Schuss 0,08/0,04/0,30 (alle 0,42 s) | 11 | Kugel 24 m, weiches Ziel in Blickrichtung, auch im Laufen; nach 6 Schuessen 0,9 s Dampf ablassen | ~21 |
+| Schuetze | Dampfbuechse | Schuss 0,08/0,04/0,30 (alle 0,42 s) | 11 | Kugel 24 m zum Fadenkreuz (Zielhilfe), auch im Laufen; nach 6 Schuessen 0,9 s Dampf ablassen | ~21 |
 
 \* mit Klassenfaktoren, Treffer jedes Schritts angenommen. Kein Halten-Schild beim Bollwerk (die Eingabe kennt nur
 "gedrueckt"). Fuer die Animation: `CharacterState::attackStyle`/`attackStep` (Klinge Schritt 3 = Attack3, Schuetze
 Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
-| Klasse | Rolle | 1 | 2 | 3 | 4 |
-|---|---|---|---|---|---|
-| Bollwerk | Verteidiger (×3 Bedrohung) | Kesselpfeife (Spott 4 s) | Dampfschild (−50 % Schaden, 40 Schild) | Kolbenramme (Ansturm, Rückstoß; 2 Ladungen) | Überdruckventil (Dampfstoß, viel Bedrohung) |
-| Feldscher | Heiler | Heiltinktur (schwächster Verbündeter; 3 Ladungen) | Heilnebel (Heilung über Zeit am Boden) | Notventil (Notheilung + Schild) | Säurephiole (Wurf) |
-| Klinge | Nahkampf | Hakensprung (zum Gegner; 2 Ladungen) | Kreiselhieb (Rundumschlag) | Sägezahn (Blutung) | Überdruck (+40 % Schaden) |
-| Schütze | Fernkampf | Dampfbüchse (Schuss) | Schrotfächer (5 Kugeln) | Druckgranate (Telegraph, Explosion; 2 Ladungen) | Rückstoß (Sprung zurück; 2 Ladungen) |
+Jede Klasse hat **fünf Fähigkeiten**. Keine braucht ein Ziel: jede ist ein **Geschoss** (Schuss, Wurf) oder eine
+**Bewegung mit Schaden** (Ansturm, Sprung, Durchbruch) und geht dorthin, wohin du zielst (Details: `docs/class_concepts.md`).
 
-| Klasse | 5 | 6 | 7 | 8 |
-|---|---|---|---|---|
-| Bollwerk | Schleppanker (zieht einen Gegner bis 14 m heran; 2 Ladungen) | Schottschlag (unterbricht, 1,5 s betäubt) | Dampfwand (Gruppe bis 10 m −25 % Schaden, 6 s) | Eiserner Beistand (Sprung zum bedrängten Verbündeten, 45 Schild, Spott ringsum) |
-| Feldscher | Wundsalbe (9 Heilung je s, 8 s; 2 Ladungen) | Lazarettglocke (Gruppe bis 14 m +30) | Blendlaterne (Gegner bis 6 m 2 s betäubt, unterbrochen) | Riechsalz (gefallenen Verbündeten mit 40 % aufrichten) |
-| Klinge | Beilwurf (15 m, verlangsamt 4 s um 50 %; 2 Ladungen) | Knaufschlag (unterbricht, 1 s betäubt) | Aderlass (Rest der Blutung sofort ×1,5, heilt die Hälfte) | Schlachterhieb (×2,5 unter 35 % Leben) |
-| Schütze | Fernrohrschuss (0,5 s zielen, 62 Schaden, 32 m) | Prellschuss (4 m zurück, unterbricht, 1 s betäubt) | Sperrfeuer (Mörserkreis 4 m, 16/s für 4 s) | Nebeltopf (halbiert die eigene Bedrohung) |
+| Klasse | Rolle | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Bollwerk | Verteidiger (×3 Bedrohung) | Kolbenramme (Ansturm 7 m, trifft und verspottet alles im Weg; 2 Ladungen) | Schleppanker (Harpune 16 m, zieht heran, Spott; 2 Ladungen) | Druckwelle (Dampffächer 9 m, Rückstoß, Spott) | Schottsprung (Sprung 6 m, Landung betäubt 1,5 s, unterbricht) | Eiserner Beistand (Sturm zum Verbündeten bis 14 m: 45 Schild, −25 % Schaden, Spott ringsum) |
+| Feldscher | Heiler | Heiltinktur (Phiole platzt am ersten Körper: +34 im Umkreis; 3 Ladungen) | Heilnebel (Wurfkanister, 8/s für 6 s) | Säurephiole (Säure 2,5 m, ätzt 4 s, verlangsamt; 2 Ladungen) | Laternensprint (8 m: heilt Verbündete am Weg, blendet Gegner) | Notventil (Kanister: +60, 30 Schild, belebt Gefallene) |
+| Klinge | Nahkampf | Hakensprung (Sprung bis 10 m zum ersten Gegner; 2 Ladungen) | Kreiselhieb (Wirbel 5 m, Blutung) | Beilwurf (zwei Beile 15 m, Blutung, langsamer; 2 Ladungen) | Aderlass (Durchbruch 6 m, Blutung sofort ×1,5, heilt) | Schlachterhieb (Ausfall 5 m, ×2,5 unter 35 %, unterbricht) |
+| Schütze | Fernkampf | Fernrohrschuss (0,45 s anlegen, 55, durchschlägt alles, 32 m) | Schrotfächer (6 Kugeln, 12 m) | Druckgranate (zum Fadenkreuz, bis 18 m; 2 Ladungen) | Rückstoß (Sprung 6 m zurück + 3 Schüsse; 2 Ladungen) | Prellschuss (4 m zurück, unterbricht, 1 s betäubt) |
 
 - **Kontrolle:** Betäubung unterbricht eine Ausholbewegung (der Telegraph verschwindet, „UNTERBROCHEN“).
   Die Druckmeisterin ist gegen jede Kontrolle immun; Kesselkolosse lassen sich unterbrechen und betäuben,

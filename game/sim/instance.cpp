@@ -375,6 +375,10 @@ void WorldSim::updateTelegraphs(float dt) {
         } else if (t.time < t.windup) {
             continue;
         }
+        if (t.skill >= 0) {
+            if (Actor* thrower = find(t.owner)) landSkill(*thrower, t.skill, t.center, t.radius);
+            continue;
+        }
         if (t.segment >= 0) {
             destroySegment(t.segment);
             continue;

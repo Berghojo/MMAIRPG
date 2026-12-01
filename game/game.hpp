@@ -190,6 +190,12 @@ private:
     void swapPlayerClass(ClassId c, Sex sex);
     PauseMenu menu_;
     void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
+    /** Holding RMB locks onto the enemy nearest the crosshair and the camera keeps it in view; releasing frees it. */
+    void updateLockOn(const mm::Input& in, float dt);
+    int pickLockTarget();
+    /** Where the crosshair ray meets the ground (true), else a point CROSSHAIR_FAR_AIM along it (false). */
+    bool crosshairPoint(mm::Vec3& out) const;
+    void drawCrosshair(const hud::Kit& K, int w, int h);
     void reserveHeroBanks();
     bool updateHeroMenu(mm::Input& in);
     void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy);
@@ -342,6 +348,9 @@ private:
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
+    // action camera: mouse look while captured; holding RMB locks onto the enemy nearest the crosshair
+    bool captureClick_ = false;
+    int lockTarget_ = 0;
     mm::Vec3 camFocus_;
     bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float shake_ = 0;  // camera shake on big hits (decays)

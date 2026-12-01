@@ -22,7 +22,7 @@ constexpr int MOUSE_LEFT = 0, MOUSE_RIGHT = 1;
 enum class Control : uint8_t {
     MoveForward, MoveBack, MoveLeft, MoveRight, Sprint, Jump, Dodge,
     Attack, Skills, ToggleWeapon, Interact,
-    Look, TurnLeft, TurnRight, Zoom,
+    LockOn, TurnLeft, TurnRight, Zoom,
     PartyPanel, PartyFill, PartyRemove, MinimapNorth,
     Mute, VolumeUp, VolumeDown,
     Menu, HeroMenu, HeroClear, MenuUp, MenuDown, MenuLeft, MenuRight, MenuConfirm,

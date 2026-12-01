@@ -117,6 +117,7 @@ void Game::drawHud(int w, int h) {
     if (hudVisible_) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
         drawTargetHud(K, w, h);
+        drawCrosshair(K, w, h);
         drawInstanceHud(K, w, h);
         drawPartyHud(K, w, h);
         drawPlayerHud(K, w, h);
@@ -204,7 +205,7 @@ void Game::drawElevatorScreen(const hud::Kit& K, int w, int h) {
     K.bar(px + 64 * u, py + ph - 34 * u, pw - 128 * u, 9 * u, progress, bs);
 }
 
-// ---- bottom centre: name, health, Energie pips, skill bar (basic attack, keys 1-4 and 5-8 as two groups, dodge)
+// ---- bottom centre: name, health, Energie pips, skill bar (basic attack, keys 1-5, dodge)
 void Game::drawArtStyleLabel(const hud::Kit& K, int w) {
     const float u = K.u;
     const mm::ArtStyle& style = renderer_->settings.style;
@@ -222,8 +223,8 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const Actor& p = sim_->player();
     const ClassDef& pc = classDef(p.cls);
-    const float slot = 54 * u, small = 44 * u, gap = 6 * u, side = 18 * u, groupGap = 18 * u;
-    const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + groupGap + side + small;
+    const float slot = 54 * u, small = 44 * u, gap = 6 * u, side = 18 * u;
+    const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + side + small;
     const float cx = float(w) / 2, x0 = cx - total / 2;
     const float slotY = float(h) - slot - 40 * u;
     const float energyY = slotY - 16 * u, hpY = energyY - 7 * u - 18 * u;
@@ -310,7 +311,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
         char key[2] = {char('1' + s), 0};
         drawSlot(x, slot, key, sl);
-        x += slot + gap + (s == SKILL_SLOTS / 2 - 1 ? groupGap : 0.0f);
+        x += slot + gap;
     }
     x += side - gap;
     Slot dodge;
@@ -328,16 +329,39 @@ void Game::ensureSkillIcons(float s) {
 }
 
 // ---- world-space overlays: enemy nameplates, the focus target frame (top), floating combat text
+namespace {
+constexpr float FOCUS_ASSIST_RANGE = 24.0f;  // the target frame shows what the aim assist would hit this far out
+}  // namespace
+
+void Game::drawCrosshair(const hud::Kit& K, int w, int h) {
+    if (showcase_ >= 0 || heroMenu_.isOpen() || !sim_->player().alive()) return;
+    const float u = K.u, cx = float(w) / 2, cy = float(h) / 2;
+    const Actor& p = sim_->player();
+    const Vec2 aim{-std::sin(camYaw_), -std::cos(camYaw_)};
+    const bool onTarget = lockTarget_ != 0 || sim_->aimAssist(p, aim, FOCUS_ASSIST_RANGE, false) != nullptr;
+    const uint32_t colour = onTarget ? hud::HOSTILE : packColor(236, 230, 214, 220);
+    const uint32_t shadow = packColor(0, 0, 0, 150);
+    const float gap = (lockTarget_ ? 5.0f : 8.0f) * u, len = 7 * u, thick = std::max(1.5f, 2 * u);
+    for (const auto& [dx, dy] : {std::pair{1.0f, 0.0f}, std::pair{-1.0f, 0.0f}, std::pair{0.0f, 1.0f}, std::pair{0.0f, -1.0f}}) {
+        const float bw = dx != 0 ? len : thick, bh = dx != 0 ? thick : len;
+        const float x = cx + dx * (gap + len / 2) - bw / 2, y = cy + dy * (gap + len / 2) - bh / 2;
+        K.b.shape(x - 1, y - 1, bw + 2, bh + 2, mm::ShapeStyle{shadow, 0, thick});
+        K.b.shape(x, y, bw, bh, mm::ShapeStyle{colour, 0, thick / 2});
+    }
+    K.b.shape(cx - thick, cy - thick, 2 * thick, 2 * thick, mm::ShapeStyle{colour, shadow, thick, 1});
+    const Actor* locked = lockTarget_ ? sim_->find(lockTarget_) : nullptr;
+    float sx, sy;
+    if (!locked || !camera_.worldToScreen(locked->anim.pos + Vec3{0, 1.1f * locked->anim.scale, 0}, sx, sy)) return;
+    const float r = 26 * u;  // four gold corners around the locked enemy
+    for (const auto& [dx, dy] : {std::pair{1.0f, 1.0f}, std::pair{-1.0f, 1.0f}, std::pair{1.0f, -1.0f}, std::pair{-1.0f, -1.0f}})
+        K.diamond(sx + dx * r, sy + dy * r, 10 * u, hud::GOLD, shadow);
+}
+
 void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     const float u = K.u;
     const Actor& p = sim_->player();
-    const Actor* focus = nullptr;
-    float best = 1e9f;
-    for (const Actor& a : sim_->actors()) {
-        if (a.faction == Faction::Player || !a.alive()) continue;
-        const float dist = length(a.anim.pos - p.anim.pos);
-        if (dist < 14 && dist < best) best = dist, focus = &a;
-    }
+    const Actor* focus = lockTarget_ ? sim_->find(lockTarget_) : nullptr;
+    if (!focus) focus = sim_->aimAssist(p, {-std::sin(camYaw_), -std::cos(camYaw_)}, FOCUS_ASSIST_RANGE, false);
     const InstanceRun& run = sim_->run();
     for (const Actor& a : sim_->actors()) {
         if (a.faction == Faction::Player || !a.alive()) continue;

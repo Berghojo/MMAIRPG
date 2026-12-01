@@ -5,89 +5,59 @@
 
 namespace game {
 
-/** Playable classes. Each one fills a party role through its eight class skills (docs/class_concepts.md). */
+/** Class skills on the keys 1-5. */
+constexpr int SKILL_SLOTS = 5;
+/** A Dash arrival cone this wide hits all round. */
+constexpr float FULL_CIRCLE_CONE = 3.14159265f;
+
+/** Playable classes. Each one fills a party role through its five class skills (docs/class_concepts.md). */
 enum class ClassId : uint8_t { Bollwerk, Feldscher, Klinge, Schuetze, Count };
 enum class PartyRole : uint8_t { Tank, Healer, Damage };
 
-/** Who a skill picks when it is used ("smart target": the player never has to click a frame). */
-enum class SkillTarget : uint8_t {
-    Self,         // the caster
-    Enemy,        // the intent's target if hostile and in range, else the nearest enemy in front, else the nearest
-    LowestAlly,   // the party member (caster included) in range with the lowest health fraction
-    GroundEnemy,  // a spot on the ground: at the enemy target, or `range` ahead when there is none
-    DeadAlly,     // the nearest fallen party member in range (no cast without one)
-};
-
-/** What a skill does when it resolves. The numbers live in SkillDef; skills.cpp interprets them. */
+/**
+ * How a skill acts. Every skill goes where its caster aims (no target is ever required): it either leaves the hand as
+ * a projectile or moves the caster with damage attached (docs/class_concepts.md).
+ */
 enum class SkillEffect : uint8_t {
-    Taunt,        // forces the target onto the caster for `duration`, puts the caster on top of its threat
-    Guard,        // damage reduction `power` (0..1) for `duration`, plus a `shield` absorb
-    Charge,       // dash `dash` metres forward, then a frontal cone hit with knock-back
-    Vent,         // instant circle around the caster: damage + `threat` multiplier on every enemy hit
-    Heal,         // instant heal (`heal`) on the target, plus an optional `shield`
-    HealArea,     // a lasting ground circle that heals allies inside every tick (heal per second)
-    Shot,         // one projectile per `count` in a fan of `spread` radians, `damage` each
-    Leap,         // dash `dash` metres to the target (stops in melee), hits it on arrival
-    Spin,         // instant circle around the caster
-    Bleed,        // frontal melee hit + damage over time (`dot` per second for `duration`)
-    Empower,      // outgoing damage x(1 + power) for `duration`
-    Grenade,      // a telegraphed ground circle that explodes after `windup`
-    BackJump,     // dash `dash` metres backwards (away from where the caster faces)
-    // ---- slots 5-8 (docs/class_concepts.md). Shot, Guard and Heal above also take the control / aura fields.
-    Pull,         // drags the target `dash` metres towards the caster (stops in melee), `damage` + `threat`
-    Stun,         // `radius` 0: the target in `range`; else every enemy within `radius`: interrupt + `stun` s
-    Intercept,    // dash to an ally (LowestAlly, others first): `shield` for `duration` on it, enemies within
-                  // `radius` of the arrival are taunted for `taunt` s
-    Regen,        // heal over time on the target: `heal` per second for `duration`
-    Revive,       // a fallen ally stands up with `power` of its health
-    Consume,      // the target's remaining bleed lands at once x`power`, plus `damage`; `leech` of it heals
-    Execute,      // single hit `damage`, x(1 + `power`) below `threshold` health
-    Barrage,      // a ground circle hurting enemies `dot` per second for `duration` (ticks every 0.5 s)
-    ThreatDrop,   // the caster's threat on every enemy x(1 - `power`)
+    Shot,      // `count` projectiles in a fan of `spread` radians along the aim; `radius` > 0 bursts on the first body or
+               // at the end of `range` (allies healed, enemies hurt), else only the body hit is affected
+    Lob,       // thrown to the aim point (at most `range` away), lands after `windup`: a burst in `radius`, or with
+               // `duration` > 0 a zone that heals allies / hurts enemies every half second
+    Dash,      // moves the caster `dash` metres along the aim: enemies within `pathWidth` of the path are hit once on
+               // the way, then the arrival hit (`radius`, cone of `halfAngle`) and the ally effects within `allyRadius`
+    BackJump,  // jumps `dash` metres back (away from the nearest enemy) while firing `count` shots the other way
 };
 
 enum class SkillAnim : uint8_t {
     None,
-    HornBlast,
-    ShieldPlant,
     ShieldRam,
     VentSlam,
     AnchorHaul,
     ShieldEdgeChop,
-    SteamWall,
     IronRescue,
     TinctureFlick,
     MistPlant,
     ValveBurst,
     VialThrow,
-    SalveToss,
-    BellRing,
     LanternFlash,
-    KneelRevive,
     HookLeap,
     SpinCleave,
-    SawSlash,
-    PowerUp,
     AxeThrow,
-    PommelStrike,
     BloodLetting,
     ButcherChop,
-    AimedShot,
     HipFan,
     GrenadeLob,
     RecoilJump,
     ScopeShot,
     SlugBlast,
-    MortarPlant,
-    SmokePot,
     Count
 };
 
 struct SkillDef {
     const char* name = "";  // German UI name
     const char* hint = "";  // one-line German description (group panel / README)
-    SkillEffect effect = SkillEffect::Spin;
-    SkillTarget target = SkillTarget::Self;
+    SkillEffect effect = SkillEffect::Shot;
+    bool aimAtAllies = false;  // aim assist looks for hurt allies instead of enemies (healing throws)
     float cooldown = 5;     // seconds: the only gate (skills cost no resource); with charges: the lockout between two uses
     int charges = 1;        // > 1: up to this many uses are stored; each comes back on its own after `recharge`
     float recharge = 0;     // charges > 1: seconds to regain one charge (one at a time), independent of `cooldown`
@@ -96,26 +66,35 @@ struct SkillDef {
     float dashTime = 0;
     bool roots = false;
     SkillAnim anim = SkillAnim::None;
-    float range = 3;        // metres (target pick, dash length cap, projectile range)
-    float radius = 0;       // circle / cone radius of the effect; Guard / Heal: > 0 = every party member within it
-    float halfAngle = 0.9f; // cone half angle (Charge, Bleed hit)
-    float damage = 0, heal = 0, shield = 0, dot = 0;
-    float power = 0;        // Guard: damage reduction 0..1; Empower: extra damage fraction; Revive: health fraction;
-                            // Consume: bleed multiplier; Execute: bonus fraction; ThreatDrop: share shed
-    float duration = 0;     // buff / taunt / dot / heal area / regen / barrage seconds
+    float range = 3;        // metres: projectile flight, lob distance, aim assist reach
+    float radius = 0;       // Shot: burst radius; Lob: landing circle; Dash: arrival hit radius
+    float halfAngle = FULL_CIRCLE_CONE;  // Dash: arrival hit cone half angle
+    float pathWidth = 0;    // Dash: enemies this close to the path are hit on the way
+    bool stopAtEnemy = false;  // Dash: ends in melee in front of the first enemy along the path
+    float damage = 0, heal = 0, shield = 0;
+    float dot = 0, dotTime = 0;        // bleed / acid on enemies hit: damage per second for dotTime seconds
+    float regen = 0, regenTime = 0;    // heal over time on allies reached: per second for regenTime seconds
+    float guard = 0, guardTime = 0;    // damage reduction 0..1: the caster (Dash) and the allies reached
+    float allyRadius = 0;   // Dash: allies within this of the arrival get heal / shield / guard / regen
+    float duration = 0;     // Lob: seconds the landed zone lasts (0 = one burst)
     float threat = 1;       // threat multiplier of the skill's damage on top of the class's
-    float dash = 0;         // Charge / Leap / BackJump distance
-    int count = 1;          // Shot: projectiles
-    float spread = 0;       // Shot: fan angle
-    float windup = 0;       // Grenade: telegraph seconds on the ground
-    float speed = 34;       // Shot: projectile speed m/s
-    // control (Shot, Stun): never on bosses; brutes can be stunned and interrupted but not moved
+    float dash = 0;         // Dash / BackJump distance
+    int count = 1;          // Shot / BackJump: projectiles
+    float spread = 0;       // fan angle of several projectiles
+    float speed = 34;       // projectile speed m/s
+    bool pierce = false;    // Shot: flies on through every enemy it hits
+    float windup = 0;       // Lob: flight seconds until it lands
+    // control: never on bosses; brutes can be stunned and interrupted but not moved
     float stun = 0;         // seconds; > 0 also interrupts a wind-up (the telegraph is cancelled)
     float slow = 0, slowTime = 0;  // movement x(1 - slow) for slowTime seconds
     float knockback = 0;    // metres the hit pushes the enemy away from the caster
-    float taunt = 0;        // Intercept: taunt seconds on arrival
-    float leech = 0;        // Consume: fraction of the damage healed on the caster
-    float threshold = 0;    // Execute: health fraction below which the bonus applies
+    float pull = 0;         // Shot: metres the first enemy hit is dragged towards the caster
+    float taunt = 0;        // seconds every enemy hit attacks only the caster
+    float consume = 0;      // multiplier of the target's remaining bleed that lands at once (and ends it)
+    float leech = 0;        // fraction of the damage dealt healed on the caster
+    float execute = 0, threshold = 0;  // damage x(1 + execute) on enemies below `threshold` health
+    float revive = 0;       // Lob: fallen allies in the circle stand up with this health fraction
+    float refund = 0;       // Dash: seconds taken off the cooldown when the arrival hits something
 };
 
 /** How a class's basic attack (left mouse) looks and works. Sword = the classic 3-hit combo of enemies, guards and
@@ -155,11 +134,10 @@ struct ClassDef {
     float damage;         // basic-attack and skill damage multiplier
     float threat;         // threat multiplier of everything the class does (the tank's passive)
     float preferredRange; // where bots of this class like to stand from their target
-    std::array<SkillDef, 8> skills;  // keys 1-8: 0-3 the core kit, 4-7 control, group play and payoffs
+    std::array<SkillDef, SKILL_SLOTS> skills;
     AttackStyle attackStyle = AttackStyle::Sword;  // the basic attack (basicAttack(attackStyle))
 };
 
-constexpr int SKILL_SLOTS = 8;
 
 const ClassDef& classDef(ClassId c);
 /** The basic attack definition of a style (Sword: the classic combo, for reference and animation timing). */

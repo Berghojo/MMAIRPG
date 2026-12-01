@@ -349,7 +349,7 @@ TEST("Audio: jede Klassenfaehigkeit hat ihren Klang, Telegraphen-Start/-Ende") {
     Sfx s;
     CHECK(!game::skillEventSound(game::ClassId::Klinge, -1, s));
     CHECK(!game::skillEventSound(game::ClassId::Klinge, game::SKILL_SLOTS, s));
-    CHECK(game::skillSound(game::SkillEffect::Shot) != game::skillSound(game::SkillEffect::Vent));
+    CHECK(game::skillSound(game::SkillAnim::ScopeShot) != game::skillSound(game::SkillAnim::VentSlam));
 
     game::TelegraphWatch w;
     std::vector<game::Telegraph> tg(2);

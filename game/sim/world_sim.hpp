@@ -39,7 +39,6 @@ struct ThreatTable {
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
-    float powerTime = 0, power = 0;     // outgoing damage +power (Ueberdruck)
     float bleedTime = 0, bleed = 0;     // damage per second, dealt once a second
     float bleedTick = 0;
     int bleedBy = 0;
@@ -77,6 +76,7 @@ constexpr float DODGE_END_SPEED = 5.0f;  // m/s at the end of the burst: about a
  *  never slow these down while moving: only dash skills, rolls, stagger, death and jump arcs take over. */
 constexpr float PLAYER_RUN = 5.3f;      // m/s (was 4.2)
 constexpr float PLAYER_SPRINT = 8.2f;   // m/s (was 6.6), free
+constexpr float MELEE_ASSIST_RANGE = 3.5f;  // metres within which a melee swing turns onto the enemy near the crosshair
 constexpr float PLAYER_ACCEL = 14.0f;   // 1/s: 95 % of the target speed in ~0.21 s (enemies: 10, ~0.3 s)
 constexpr float PLAYER_DECEL = 18.0f;   // 1/s: stop / reverse to 5 % in ~0.17 s, quick but not instant
 constexpr float MAX_MOVE_STEP = 0.25f;  // m: faster party moves (dodge, skill dashes) are sub-stepped against colliders
@@ -174,7 +174,9 @@ void abandonSkill(Actor& a);
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1
-    mm::Vec2 aim;         // camera forward on the ground (unit, or zero): soft-target cone when not moving
+    mm::Vec2 aim;         // camera forward on the ground (unit, or zero): skills and attacks go this way
+    mm::Vec2 aimPoint;    // where the crosshair meets the ground (throws land there), valid when hasAimPoint
+    bool hasAimPoint = false;
     bool sprint = false;
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame
@@ -182,7 +184,7 @@ struct PlayerInput {
     bool toggleWeapon = false;  // pressed this frame: draw / stow the weapon
     bool interact = false;  // pressed this frame (portal, loot chest)
     int skill = -1;       // class skill slot 0..SKILL_SLOTS-1 pressed this frame
-    int target = 0;       // focus actor id (soft target / bot focus); 0 = pick automatically
+    int target = 0;       // focus actor id (camera lock-on / bot focus); 0 = aim assist along `aim`
 };
 /** The intent of a party member: produced by a player's input or by a bot brain, executed identically. */
 using Intent = PlayerInput;
@@ -207,7 +209,12 @@ struct Projectile {
     mm::Vec2 dir;
     float speed = 34, left = 20, damage = 10, threat = 1;
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
+    int skill = -1;           // class skill slot of the owner that threw it (-1: a basic-attack shot)
+    bool hitsAllies = false;  // healing throws burst on party members too
+    std::vector<int> hits;    // piercing shots: bodies already passed
 };
+/** Metres added to a body's radius when a party member's projectile tests for a hit (generous aim). */
+constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
 
 /**
  * A telegraphed area attack (or heal): shown on the ground while it winds up, resolved when it ends.
@@ -230,6 +237,7 @@ struct Telegraph {
     int segment = -1;
     float radiation = 0;
     bool soak = false;
+    int skill = -1;           // a thrown class skill of the owner: lands (WorldSim::landSkill) when the wind-up ends
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -352,13 +360,17 @@ public:
     /** What a bot in that seat wants to do this frame. */
     Intent botIntent(Actor& a, float dt);
     /** Starts class skill `slot` (cooldown only, smart target). The only way any skill is used. */
-    bool useSkill(Actor& a, int slot, int targetId);
+    bool useSkill(Actor& a, int slot, int targetId, const mm::Vec2* aimPoint = nullptr);
     void releaseCastSkill(Actor& a, float dt);
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     /** Hostile `e`'s current pick among the party (taunt, then threat). */
     Actor* pickEnemyTarget(const Actor& e, float range);
     /** Soft target: the nearest hostile within `range` and +-60 degrees of `ref` (move or camera direction). */
-    const Actor* softTarget(const Actor& p, mm::Vec2 ref, float range) const;
+    /** The body the aim assist settles on along `aim` within `range`: enemies (or hurt party members) close to the
+     * crosshair line, a cone that widens with distance and never exceeds AIM_ASSIST_MAX_ANGLE; nullptr when none. */
+    const Actor* aimAssist(const Actor& p, mm::Vec2 aim, float range, bool allies) const;
+    /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
+    int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk);
 
     Actor& player() { return actors_[0]; }
     Actor* find(int id);
@@ -413,10 +425,19 @@ private:
     // skills.cpp
     void resolveSkill(Actor& a, int slot, int targetId, mm::Vec2 at);
     void skillImpact(Actor& a, int slot, int targetId);
+    void landSkill(Actor& a, int slot, mm::Vec2 at, float radius);
     void tickSkills(Actor& a, float dt);
     void updateProjectiles(float dt);
     float outgoing(const Actor& a) const;
-    Actor* skillTarget(Actor& a, const SkillDef& sk, int targetId);
+    mm::Vec2 lobPoint(const Actor& a, const SkillDef& sk, const Actor* target, const mm::Vec2* aimPoint) const;
+    void launchProjectiles(Actor& a, int slot, mm::Vec2 dir, int count, float spread);
+    void guardActor(Actor& o, float guard, float seconds);
+    void tauntOnto(Actor& a, Actor& o, float seconds);
+    void skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, mm::Vec2 push);
+    void skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float momentum);
+    void skillBurst(Actor& a, const SkillDef& sk, mm::Vec2 at, float radius, float amount);
+    void sweepDash(Actor& a);
+    void projectileHit(Projectile& pr, Actor& hit);
     void playSkillAnim(Actor& a, const SkillDef& sk);
     bool faceSkillTarget(Actor& a, float dt);
     void startDash(Actor& a, mm::Vec2 dir, float dist, float time, int impactSkill, int target);

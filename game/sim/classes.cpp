@@ -7,14 +7,12 @@ namespace game {
 
 namespace {
 using E = SkillEffect;
-using T = SkillTarget;
 
-SkillDef skill(const char* name, const char* hint, E effect, T target, float cooldown) {
+SkillDef skill(const char* name, const char* hint, E effect, float cooldown) {
     SkillDef s;
     s.name = name;
     s.hint = hint;
     s.effect = effect;
-    s.target = target;
     s.cooldown = cooldown;
     return s;
 }
@@ -27,216 +25,219 @@ void animate(SkillDef& s, SkillAnim anim, float release, float length, float das
     s.roots = roots;
 }
 
-// Cooldowns are the only gate on skills (no resource): fillers stay short, burst / control / big heals
-// are long enough that they are decisions, not rotation spam (see README "Faehigkeiten"). Slots 0-3 are the
-// core kit, 4-7 the second row; the class fantasies and roles behind them: docs/class_concepts.md.
+void charges(SkillDef& s, int count, float recharge) {
+    s.charges = count;
+    s.recharge = recharge;
+}
+
+// Five skills per class, all cast where the player aims: projectiles or movement with damage (docs/class_concepts.md).
+// Cooldowns are the only gate (no resource): fillers are short, control and burst long enough to be decisions.
 std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     std::array<ClassDef, size_t(ClassId::Count)> c{};
 
-    // ---- Bollwerk: tank. Every hit counts triple threat; mitigation comes from the steam shield, not a block.
+    // ---- Bollwerk: the boiler knight. Every hit counts triple threat; he rams, hooks and blasts enemies onto himself.
     {
         ClassDef& d = c[size_t(ClassId::Bollwerk)];
         d = {"Bollwerk", "Verteidiger", PartyRole::Tank, 230, 0.8f, 3.0f, 1.8f, {}};
         d.attackStyle = AttackStyle::SabreShield;
-        SkillDef& taunt = d.skills[0] = skill("Kesselpfeife", "Spott: der Gegner greift 4 s nur dich an", E::Taunt, T::Enemy, 12);
-        taunt.range = 16;
-        taunt.duration = 4;
-        animate(taunt, SkillAnim::HornBlast, 0.25f, 0.9f);
-        SkillDef& guard = d.skills[1] = skill("Dampfschild", "50 % weniger Schaden + Schild, waechst mit Schwung", E::Guard, T::Self, 20);
-        guard.power = 0.5f;
-        guard.shield = 40;
-        guard.duration = 5;
-        animate(guard, SkillAnim::ShieldPlant, 0.22f, 0.95f);
-        SkillDef& charge = d.skills[2] = skill("Kolbenramme", "2 Ladungen: Ansturm 6 m, staerker mit Schwung", E::Charge, T::Enemy, 1.5f);
-        charge.charges = 2, charge.recharge = 12;
-        charge.range = 9;
-        charge.dash = 6;
-        charge.radius = 2.8f;
-        charge.halfAngle = 1.0f;
-        charge.damage = 16;
-        charge.threat = 2;
-        animate(charge, SkillAnim::ShieldRam, 0.18f, 0.85f, 0.28f, true);
-        SkillDef& vent = d.skills[3] = skill("Ueberdruckventil", "Dampfstoss im Kreis, staerker mit Schwung", E::Vent, T::Self, 6);
-        vent.radius = 4.5f;
-        vent.damage = 14;
-        vent.threat = 4;
-        animate(vent, SkillAnim::VentSlam, 0.3f, 0.85f);
-        // slots 5-8: position enemies, switch off wind-ups, spend the armour on others
-        SkillDef& anchor = d.skills[4] = skill("Schleppanker", "2 Ladungen: zieht einen Gegner bis 14 m heran", E::Pull, T::Enemy, 2);
-        anchor.charges = 2, anchor.recharge = 16;  // two harpoons in the shield
-        anchor.range = 14;
-        anchor.dash = 14;
+        SkillDef& ram = d.skills[0] = skill("Kolbenramme", "2 Ladungen: Ansturm 7 m, verspottet alles im Weg", E::Dash, 1.0f);
+        charges(ram, 2, 10);
+        ram.range = 7;
+        ram.dash = 7;
+        ram.pathWidth = 1.3f;
+        ram.damage = 16;
+        ram.knockback = 2.5f;
+        ram.taunt = 3;
+        ram.threat = 2;
+        ram.guard = 0.3f, ram.guardTime = 3;
+        animate(ram, SkillAnim::ShieldRam, 0.18f, 0.85f, 0.28f, true);
+        SkillDef& anchor = d.skills[1] = skill("Schleppanker", "2 Ladungen: Harpune 16 m zieht den Gegner heran", E::Shot, 1.5f);
+        charges(anchor, 2, 14);
+        anchor.range = 16;
+        anchor.speed = 40;
         anchor.damage = 10;
+        anchor.pull = 14;
+        anchor.taunt = 4;
         anchor.threat = 3;
         animate(anchor, SkillAnim::AnchorHaul, 0.22f, 0.9f);
-        SkillDef& slam = d.skills[5] = skill("Schottschlag", "Schildkante: unterbricht und betaeubt 1,5 s", E::Stun, T::Enemy, 16);
-        slam.range = 3.0f;
-        slam.damage = 12;
+        SkillDef& wave = d.skills[2] = skill("Druckwelle", "Dampffaecher 9 m: stoesst zurueck, verspottet", E::Shot, 7);
+        wave.range = 9;
+        wave.count = 5;
+        wave.spread = 0.9f;
+        wave.speed = 26;
+        wave.damage = 9;
+        wave.knockback = 1.5f;
+        wave.taunt = 3;
+        wave.threat = 3;
+        animate(wave, SkillAnim::VentSlam, 0.3f, 0.85f);
+        SkillDef& slam = d.skills[3] = skill("Schottsprung", "Sprung 6 m, Landung betaeubt 1,5 s im Umkreis 3,5 m", E::Dash, 14);
+        slam.range = 6;
+        slam.dash = 6;
+        slam.radius = 3.5f;
+        slam.damage = 14;
         slam.stun = 1.5f;
         slam.threat = 2;
-        animate(slam, SkillAnim::ShieldEdgeChop, 0.2f, 0.6f);
-        SkillDef& wall = d.skills[6] = skill("Dampfwand", "Gruppe bis 10 m: 25 % weniger Schaden fuer 6 s", E::Guard, T::Self, 40);
-        wall.radius = 10;
-        wall.power = 0.25f;
-        wall.duration = 6;
-        animate(wall, SkillAnim::SteamWall, 0.35f, 1.0f);
-        SkillDef& succour = d.skills[7] = skill("Eiserner Beistand", "Zum bedraengten Verbuendeten: 45 Schild, Spott",
-                                                E::Intercept, T::LowestAlly, 25);
-        succour.range = 15;
-        succour.dash = 15;
-        succour.shield = 45;
-        succour.duration = 6;
+        animate(slam, SkillAnim::ShieldEdgeChop, 0.2f, 0.9f, 0.32f, true);
+        SkillDef& succour = d.skills[4] = skill("Eiserner Beistand", "Sturm zum Verbuendeten (14 m): 45 Schild, Spott",
+                                                E::Dash, 25);
+        succour.aimAtAllies = true;
+        succour.range = 14;
+        succour.dash = 14;
         succour.radius = 5;
+        succour.damage = 10;
         succour.taunt = 3;
+        succour.threat = 2;
+        succour.allyRadius = 5;
+        succour.shield = 45;
+        succour.guard = 0.25f, succour.guardTime = 6;
         animate(succour, SkillAnim::IronRescue, 0.15f, 0.95f, 0.4f, true);
     }
-    // ---- Feldscher: healer. Smart heals pick the lowest ally; the area heal ticks on the ground.
+    // ---- Feldscher: the field surgeon. Thrown vials and canisters heal the allies they reach, the lantern sprints in.
     {
         ClassDef& d = c[size_t(ClassId::Feldscher)];
         d = {"Feldscher", "Heiler", PartyRole::Healer, 150, 0.6f, 1.0f, 8.0f, {}};
         d.attackStyle = AttackStyle::LanternStaff;
-        SkillDef& heal = d.skills[0] = skill("Heiltinktur", "3 Phiolen: heilt Schwaechsten, Bonus mit Schwung", E::Heal, T::LowestAlly, 0.8f);
-        heal.charges = 3, heal.recharge = 3;
-        heal.range = 16;
-        heal.heal = 40;
-        animate(heal, SkillAnim::TinctureFlick, 0.3f, 0.6f);
-        SkillDef& area = d.skills[1] = skill("Heilnebel", "Heilender Dampf am Boden: 8 je Sekunde, 6 s", E::HealArea, T::LowestAlly, 18);
-        area.range = 16;
-        area.radius = 4.5f;
-        area.heal = 8;
-        area.duration = 6;
-        animate(area, SkillAnim::MistPlant, 0.45f, 0.9f);
-        SkillDef& emergency = d.skills[2] = skill("Notventil", "Sofort 70 Heilung und 40 Schild, lange Abklingzeit", E::Heal, T::LowestAlly, 45);
-        emergency.range = 16;
-        emergency.heal = 70;
-        emergency.shield = 40;
-        emergency.duration = 6;
-        animate(emergency, SkillAnim::ValveBurst, 0.3f, 0.8f);
-        SkillDef& acid = d.skills[3] = skill("Saeurephiole", "Wurfphiole auf den Gegner", E::Shot, T::Enemy, 1.2f);
+        SkillDef& tincture = d.skills[0] = skill("Heiltinktur", "3 Phiolen: platzt am Ziel, heilt 34 im Umkreis", E::Shot, 0.8f);
+        charges(tincture, 3, 3);
+        tincture.aimAtAllies = true;
+        tincture.range = 18;
+        tincture.speed = 26;
+        tincture.radius = 2.5f;
+        tincture.heal = 34;
+        tincture.damage = 10;
+        animate(tincture, SkillAnim::TinctureFlick, 0.3f, 0.6f);
+        SkillDef& mist = d.skills[1] = skill("Heilnebel", "Wurfkanister: heilender Dampf, 8 je Sekunde fuer 6 s", E::Lob, 18);
+        mist.aimAtAllies = true;
+        mist.range = 16;
+        mist.radius = 4.5f;
+        mist.windup = 0.6f;
+        mist.heal = 8;
+        mist.duration = 6;
+        animate(mist, SkillAnim::MistPlant, 0.45f, 0.9f);
+        SkillDef& acid = d.skills[2] = skill("Saeurephiole", "2 Phiolen: Saeure 2,5 m, aetzt 4 s, verlangsamt", E::Shot, 1.2f);
+        charges(acid, 2, 6);
         acid.range = 18;
-        acid.damage = 15;
+        acid.speed = 26;
+        acid.radius = 2.5f;
+        acid.damage = 12;
+        acid.dot = 5, acid.dotTime = 4;
+        acid.slow = 0.3f, acid.slowTime = 3;
         animate(acid, SkillAnim::VialThrow, 0.22f, 0.55f);
-        SkillDef& salve = d.skills[4] = skill("Wundsalbe", "2 Tiegel: heilt 9/s fuer 8 s, Bonus mit Schwung", E::Regen, T::LowestAlly, 1);
-        salve.charges = 2, salve.recharge = 8;
-        salve.range = 16;
-        salve.heal = 9;
-        salve.duration = 8;
-        animate(salve, SkillAnim::SalveToss, 0.25f, 0.6f);
-        SkillDef& bell = d.skills[5] = skill("Lazarettglocke", "Heilt die ganze Gruppe bis 14 m um 30", E::Heal, T::Self, 24);
-        bell.radius = 14;
-        bell.heal = 30;
-        animate(bell, SkillAnim::BellRing, 0.35f, 1.0f);
-        SkillDef& flash = d.skills[6] = skill("Blendlaterne", "Blitz: Gegner bis 6 m 2 s betaeubt, unterbrochen", E::Stun, T::Self, 30);
-        flash.radius = 6;
-        flash.stun = 2;
-        animate(flash, SkillAnim::LanternFlash, 0.3f, 0.85f);
-        SkillDef& salts = d.skills[7] = skill("Riechsalz", "Belebt einen Gefallenen (10 m) mit 40 % Leben", E::Revive, T::DeadAlly, 60);
-        salts.range = 10;
-        salts.power = 0.4f;
-        animate(salts, SkillAnim::KneelRevive, 0.5f, 1.2f, 0, true);
+        SkillDef& sprint = d.skills[3] = skill("Laternensprint", "Sprint 8 m: heilt Verbuendete am Weg, blendet Gegner", E::Dash, 12);
+        sprint.range = 8;
+        sprint.dash = 8;
+        sprint.pathWidth = 1.6f;
+        sprint.damage = 8;
+        sprint.slow = 0.4f, sprint.slowTime = 3;
+        sprint.allyRadius = 3;
+        sprint.heal = 20;
+        sprint.regen = 6, sprint.regenTime = 5;
+        animate(sprint, SkillAnim::LanternFlash, 0.15f, 0.8f, 0.3f, true);
+        SkillDef& valve = d.skills[4] = skill("Notventil", "Kanister: 60 Heilung, 30 Schild, belebt Gefallene", E::Lob, 45);
+        valve.aimAtAllies = true;
+        valve.range = 14;
+        valve.radius = 5;
+        valve.windup = 0.5f;
+        valve.heal = 60;
+        valve.shield = 30;
+        valve.revive = 0.4f;
+        animate(valve, SkillAnim::ValveBurst, 0.3f, 0.8f);
     }
-    // ---- Klinge: melee damage.
+    // ---- Klinge: the cleaver duellist. Always moving: leaps, glides and dashes through, bleeds and cashes them in.
     {
         ClassDef& d = c[size_t(ClassId::Klinge)];
         d = {"Klinge", "Nahkampf", PartyRole::Damage, 160, 1.15f, 1.0f, 1.6f, {}};
         d.attackStyle = AttackStyle::DualCleaver;
-        SkillDef& leap = d.skills[0] = skill("Hakensprung", "2 Ladungen: Sprung zum Ziel, Treffer kuerzt Abkl.", E::Leap, T::Enemy, 1);
-        leap.charges = 2, leap.recharge = 10;
+        SkillDef& leap = d.skills[0] = skill("Hakensprung", "2 Ladungen: Sprung bis 10 m, Treffer kuerzt Abkl.", E::Dash, 1);
+        charges(leap, 2, 10);
         leap.range = 10;
         leap.dash = 10;
+        leap.stopAtEnemy = true;
+        leap.radius = 2.2f;
+        leap.halfAngle = 0.8f;
         leap.damage = 22;
+        leap.refund = 3;
         animate(leap, SkillAnim::HookLeap, 0.16f, 0.85f, 0.34f, true);
-        SkillDef& spin = d.skills[1] = skill("Kreiselhieb", "Wirbelgleiten 3 m, staerker mit Schwung", E::Spin, T::Self, 6);
-        spin.radius = 3.0f;
-        spin.damage = 24;
-        animate(spin, SkillAnim::SpinCleave, 0.22f, 0.6f);
-        SkillDef& bleed = d.skills[2] = skill("Saegezahn", "Hieb, der 6 s blutet (7 je Sekunde)", E::Bleed, T::Enemy, 6);
-        bleed.range = 2.6f;
-        bleed.radius = 2.6f;
-        bleed.damage = 12;
-        bleed.dot = 7;
-        bleed.duration = 6;
-        animate(bleed, SkillAnim::SawSlash, 0.26f, 0.75f);
-        SkillDef& boost = d.skills[3] = skill("Ueberdruck", "+40 % Schaden fuer 6 s", E::Empower, T::Self, 30);
-        boost.power = 0.4f;
-        boost.duration = 6;
-        animate(boost, SkillAnim::PowerUp, 0.35f, 0.95f);
-        // slots 5-8: a snare and an interrupt for the group, then the payoffs: bleed and low health
-        SkillDef& throwC = d.skills[4] = skill("Beilwurf", "2 Beile, 15 m: 4 s um 50 % langsamer", E::Shot, T::Enemy, 0.8f);
-        throwC.charges = 2, throwC.recharge = 9;
-        throwC.range = 15;
-        throwC.damage = 14;
-        throwC.slow = 0.5f;
-        throwC.slowTime = 4;
-        throwC.speed = 30;
-        animate(throwC, SkillAnim::AxeThrow, 0.2f, 0.55f);
-        SkillDef& pommel = d.skills[5] = skill("Knaufschlag", "Unterbricht und betaeubt 1 s", E::Stun, T::Enemy, 14);
-        pommel.range = 2.6f;
-        pommel.damage = 8;
-        pommel.stun = 1;
-        animate(pommel, SkillAnim::PommelStrike, 0.16f, 0.5f);
-        SkillDef& letting = d.skills[6] = skill("Aderlass", "Blutung sofort x1,5, heilt dich um die Haelfte",
-                                                E::Consume, T::Enemy, 12);
-        letting.range = 2.8f;
+        SkillDef& spin = d.skills[1] = skill("Kreiselhieb", "Wirbel 5 m nach vorn: trifft alles am Weg, Blutung", E::Dash, 6);
+        spin.range = 5;
+        spin.dash = 5;
+        spin.pathWidth = 1.8f;
+        spin.radius = 3;
+        spin.damage = 16;
+        spin.dot = 5, spin.dotTime = 4;
+        animate(spin, SkillAnim::SpinCleave, 0.12f, 0.7f, 0.3f, true);
+        SkillDef& axes = d.skills[2] = skill("Beilwurf", "2 Ladungen: zwei Beile 15 m, Blutung, 3 s langsamer", E::Shot, 0.8f);
+        charges(axes, 2, 8);
+        axes.range = 15;
+        axes.count = 2;
+        axes.spread = 0.16f;
+        axes.speed = 30;
+        axes.damage = 12;
+        axes.dot = 6, axes.dotTime = 5;
+        axes.slow = 0.4f, axes.slowTime = 3;
+        animate(axes, SkillAnim::AxeThrow, 0.2f, 0.55f);
+        SkillDef& letting = d.skills[3] = skill("Aderlass", "Durchbruch 6 m: Blutung sofort x1,5, heilt dich", E::Dash, 12);
+        letting.range = 6;
+        letting.dash = 6;
+        letting.pathWidth = 1.5f;
         letting.damage = 10;
-        letting.power = 1.5f;
+        letting.consume = 1.5f;
         letting.leech = 0.5f;
-        animate(letting, SkillAnim::BloodLetting, 0.28f, 0.8f);
-        SkillDef& chop = d.skills[7] = skill("Schlachterhieb", "Doppelhieb 26, x2,5 tief, Bonus mit Schwung", E::Execute, T::Enemy, 9);
-        chop.range = 2.8f;
+        animate(letting, SkillAnim::BloodLetting, 0.18f, 0.8f, 0.25f, true);
+        SkillDef& chop = d.skills[4] = skill("Schlachterhieb", "Ausfall 5 m: 26, x2,5 unter 35 %, unterbricht", E::Dash, 9);
+        chop.range = 5;
+        chop.dash = 5;
+        chop.stopAtEnemy = true;
+        chop.radius = 2.8f;
+        chop.halfAngle = 0.9f;
         chop.damage = 26;
-        chop.power = 1.5f;
-        chop.threshold = 0.35f;
-        animate(chop, SkillAnim::ButcherChop, 0.34f, 0.85f);
+        chop.execute = 1.5f, chop.threshold = 0.35f;
+        chop.stun = 1;
+        animate(chop, SkillAnim::ButcherChop, 0.2f, 0.85f, 0.22f, true);
     }
+    // ---- Schuetze: the steam rifleman. Shots, a scatter fan, grenades to the crosshair, and a recoil jump out.
     {
         ClassDef& d = c[size_t(ClassId::Schuetze)];
         d = {"Schuetze", "Fernkampf", PartyRole::Damage, 135, 1.1f, 1.0f, 11.0f, {}};
         d.attackStyle = AttackStyle::Rifle;
-        SkillDef& shot = d.skills[0] = skill("Dampfbuechse", "Gezielter Schuss (24 m)", E::Shot, T::Enemy, 0.8f);
-        shot.range = 24;
-        shot.damage = 20;
-        animate(shot, SkillAnim::AimedShot, 0.22f, 0.65f);
-        SkillDef& fan = d.skills[1] = skill("Schrotfaecher", "Fuenf Kugeln im Faecher (12 m), +Schwung", E::Shot, T::Enemy, 8);
+        SkillDef& scope = d.skills[0] = skill("Fernrohrschuss", "Anlegen (0,45 s): 55, durchschlaegt alles, 32 m", E::Shot, 8);
+        scope.range = 32;
+        scope.speed = 80;
+        scope.damage = 55;
+        scope.pierce = true;
+        animate(scope, SkillAnim::ScopeShot, 0.45f, 0.95f, 0, true);
+        SkillDef& fan = d.skills[1] = skill("Schrotfaecher", "Sechs Kugeln im Faecher (12 m), stoesst zurueck", E::Shot, 6);
         fan.range = 12;
-        fan.damage = 10;
-        fan.count = 5;
-        fan.spread = 0.7f;
+        fan.count = 6;
+        fan.spread = 0.6f;
+        fan.damage = 9;
+        fan.knockback = 1;
         animate(fan, SkillAnim::HipFan, 0.22f, 0.65f);
-        SkillDef& nade = d.skills[2] = skill("Druckgranate", "2 Granaten: nach 0,9 s, Umkreis 3,5 m", E::Grenade, T::GroundEnemy, 1.5f);
-        nade.charges = 2, nade.recharge = 16;
+        SkillDef& nade = d.skills[2] = skill("Druckgranate", "2 Granaten zum Fadenkreuz (18 m), Umkreis 3,5 m", E::Lob, 1.5f);
+        charges(nade, 2, 14);
         nade.range = 18;
         nade.radius = 3.5f;
-        nade.damage = 42;
-        nade.windup = 0.9f;
+        nade.damage = 40;
+        nade.windup = 0.8f;
         animate(nade, SkillAnim::GrenadeLob, 0.35f, 0.75f);
-        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "2 Ladungen: Sprung 5 m zurueck, 3er-Hueftschuss", E::BackJump, T::Self, 1);
-        jump.charges = 2, jump.recharge = 9;
-        jump.dash = 5;
+        SkillDef& jump = d.skills[3] = skill("Rueckstoss", "2 Ladungen: Sprung 6 m zurueck, 3er-Hueftschuss", E::BackJump, 1);
+        charges(jump, 2, 9);
+        jump.dash = 6;
+        jump.range = 12;
+        jump.count = 3;
+        jump.spread = 0.28f;
+        jump.speed = 30;
+        jump.damage = 9;
+        jump.slow = 0.35f, jump.slowTime = 2;
+        jump.threat = 0.6f;
         animate(jump, SkillAnim::RecoilJump, 0.1f, 0.8f, 0.35f, true);
-        // slots 5-8: the scope, pressure as control, an area for packs, and smoke to leave the threat to the tank
-        SkillDef& scope = d.skills[4] = skill("Fernrohrschuss", "Anlegen (0,5 s, steht): 62 Schaden bis 32 m", E::Shot, T::Enemy, 10);
-        scope.range = 32;
-        scope.damage = 62;
-        scope.speed = 70;
-        animate(scope, SkillAnim::ScopeShot, 0.5f, 1.0f, 0, true);
-        SkillDef& slug = d.skills[5] = skill("Prellschuss", "Stoesst 4 m zurueck, unterbricht und betaeubt 1 s", E::Shot, T::Enemy, 16);
+        SkillDef& slug = d.skills[4] = skill("Prellschuss", "Stoesst 4 m zurueck, unterbricht und betaeubt 1 s", E::Shot, 14);
         slug.range = 18;
+        slug.speed = 46;
         slug.damage = 14;
         slug.knockback = 4;
         slug.stun = 1;
-        slug.speed = 46;
         animate(slug, SkillAnim::SlugBlast, 0.22f, 0.7f);
-        SkillDef& barrage = d.skills[6] = skill("Sperrfeuer", "Moerser am Boden: 4 m, 16 je Sekunde, 4 s", E::Barrage, T::GroundEnemy, 20);
-        barrage.range = 20;
-        barrage.radius = 4;
-        barrage.dot = 16;
-        barrage.duration = 4;
-        animate(barrage, SkillAnim::MortarPlant, 0.3f, 0.8f);
-        SkillDef& smoke = d.skills[7] = skill("Nebeltopf", "Rauch: halbiert deine Bedrohung bei allen Gegnern", E::ThreatDrop, T::Self, 25);
-        smoke.power = 0.5f;
-        smoke.radius = 3;
-        animate(smoke, SkillAnim::SmokePot, 0.25f, 0.8f);
     }
     return c;
 }

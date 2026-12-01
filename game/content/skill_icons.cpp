@@ -204,31 +204,23 @@ void stunStars(Painter& P, Vec2 a, Vec2 b) {
 
 void paintBollwerk(Painter& P, int slot, const Palette& c) {
     switch (slot) {
-        case 0:  // Kesselpfeife: the signal whistle, its blast spreading
-            for (int i = 0; i < 3; ++i) P.fill([&](Vec2 p) { return arc(p, {0.05f, -0.05f}, 0.32f + 0.17f * float(i), 0.04f, -0.6f, 1.2f); }, c.light, 0.035f);
-            P.fill([&](Vec2 p) { return std::min(seg(p, {-0.62f, -0.05f}, {-0.05f, -0.05f}, 0.17f), box(p, {-0.72f, -0.05f}, 0.08f, 0.1f)); }, c.accent);
-            P.fill([&](Vec2 p) { return box(p, {-0.22f, 0.08f}, 0.09f, 0.04f); }, DARK, 0);
-            P.fill([&](Vec2 p) { return std::min(circle(p, {-0.3f, 0.38f}, 0.11f), circle(p, {-0.18f, 0.52f}, 0.08f)); }, c.light, 0.03f);
-            break;
-        case 1:  // Dampfschild: the tower shield with the gear, steam on both sides
-            P.fill([&](Vec2 p) { return std::min({circle(p, {-0.66f, -0.3f}, 0.13f), circle(p, {-0.72f, -0.05f}, 0.09f), circle(p, {0.68f, -0.22f}, 0.12f)}); },
-                   c.light, 0.03f);
-            P.fill([&](Vec2 p) { return poly(p, {{-0.5f, 0.62f}, {0.5f, 0.62f}, {0.5f, 0.0f}, {0.0f, -0.72f}, {-0.5f, 0.0f}}); }, c.main);
-            P.fill([&](Vec2 p) {
-                const Vec2 q = p - Vec2{0, 0.1f};
-                float d = ring(p, {0, 0.1f}, 0.17f, 0.05f);
-                for (int i = 0; i < 8; ++i) d = std::min(d, box(q, dir(float(i) * PI / 4) * 0.25f, 0.05f, 0.04f, float(i) * PI / 4));
-                return d;
-            }, c.accent, 0.03f);
-            break;
-        case 2:  // Kolbenramme: a piston slamming out
+        case 0:  // Kolbenramme: a piston slamming out
             for (int i = -1; i <= 1; ++i) P.fill([&](Vec2 p) { return seg(p, {-0.88f, 0.22f * float(i)}, {-0.68f, 0.22f * float(i)}, 0.035f); }, c.light, 0.03f);
             P.fill([&](Vec2 p) { return box(p, {0.1f, 0}, 0.3f, 0.07f); }, c.accent);
             P.fill([&](Vec2 p) { return box(p, {-0.38f, 0}, 0.24f, 0.3f, 0, 0.04f); }, c.main);
             P.fill([&](Vec2 p) { return box(p, {0.48f, 0}, 0.1f, 0.36f, 0, 0.03f); }, c.main);
             P.glow([&](Vec2 p) { return star(p, {0.7f, 0}, 0.2f, 0.08f, 6); }, STUN, 0.08f, 0.55f);
             break;
-        case 3:  // Ueberdruckventil: the hand wheel, steam blowing out all round
+        case 1:  // Schleppanker: the anchor on its chain
+            P.fill([&](Vec2 p) { return std::min({ring(p, {0.3f, 0.66f}, 0.06f, 0.025f), ring(p, {0.46f, 0.72f}, 0.06f, 0.025f), ring(p, {0.62f, 0.66f}, 0.06f, 0.025f)}); },
+                   c.accent, 0.025f);
+            P.fill([&](Vec2 p) {
+                return std::min({seg(p, {0, 0.44f}, {0, -0.5f}, 0.065f), ring(p, {0, 0.58f}, 0.12f, 0.045f), seg(p, {-0.24f, 0.3f}, {0.24f, 0.3f}, 0.05f),
+                                 arc(p, {0, -0.1f}, 0.44f, 0.06f, PI + 0.35f, PI - 0.7f), head(p, {-0.5f, 0.06f}, PI / 2 + 0.5f, 0.24f),
+                                 head(p, {0.5f, 0.06f}, PI / 2 - 0.5f, 0.24f)});
+            }, c.main);
+            break;
+        case 2:  // Druckwelle: the hand wheel, steam blowing out all round
             P.glow([&](Vec2 p) { return circle(p, {0, 0}, 0.35f); }, c.light, 0.15f, 0.35f);
             P.fill([&](Vec2 p) {
                 float d = 1e9f;
@@ -239,34 +231,14 @@ void paintBollwerk(Painter& P, int slot, const Palette& c) {
                    c.main);
             P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.09f); }, c.accent, 0.03f);
             break;
-        case 4:  // Schleppanker: the anchor on its chain
-            P.fill([&](Vec2 p) { return std::min({ring(p, {0.3f, 0.66f}, 0.06f, 0.025f), ring(p, {0.46f, 0.72f}, 0.06f, 0.025f), ring(p, {0.62f, 0.66f}, 0.06f, 0.025f)}); },
-                   c.accent, 0.025f);
-            P.fill([&](Vec2 p) {
-                return std::min({seg(p, {0, 0.44f}, {0, -0.5f}, 0.065f), ring(p, {0, 0.58f}, 0.12f, 0.045f), seg(p, {-0.24f, 0.3f}, {0.24f, 0.3f}, 0.05f),
-                                 arc(p, {0, -0.1f}, 0.44f, 0.06f, PI + 0.35f, PI - 0.7f), head(p, {-0.5f, 0.06f}, PI / 2 + 0.5f, 0.24f),
-                                 head(p, {0.5f, 0.06f}, PI / 2 - 0.5f, 0.24f)});
-            }, c.main);
-            break;
-        case 5:  // Schottschlag: the shield edge to the face
+        case 3:  // Schottsprung: the shield edge slammed down
             P.glow([&](Vec2 p) { return star(p, {0.3f, 0.05f}, 0.34f, 0.14f, 8); }, STUN, 0.1f, 0.45f);
             P.fill([&](Vec2 p) { return star(p, {0.3f, 0.05f}, 0.36f, 0.15f, 8, 0.2f); }, STUN, 0.04f);
             P.fill([&](Vec2 p) { return box(p, {-0.32f, -0.08f}, 0.13f, 0.56f, 0.35f, 0.04f); }, c.main);
             P.fill([&](Vec2 p) { return box(p, {-0.32f, -0.08f}, 0.03f, 0.48f, 0.35f); }, c.accent, 0);
             stunStars(P, {0.12f, 0.62f}, {0.58f, 0.55f});
             break;
-        case 6:  // Dampfwand: a dome of steam over the party
-            P.glow([&](Vec2 p) { return arc(p, {0, -0.5f}, 0.78f, 0.05f, 0.12f, PI - 0.24f); }, c.light, 0.06f, 0.5f);
-            P.fill([&](Vec2 p) {
-                float d = arc(p, {0, -0.5f}, 0.78f, 0.06f, 0.12f, PI - 0.24f);
-                for (int i = 0; i < 5; ++i) d = std::min(d, circle(p, Vec2{0, -0.5f} + dir(0.35f + float(i) * 0.6f) * 0.78f, 0.1f));
-                return d;
-            }, c.light, 0.03f);
-            figure(P, {-0.36f, -0.62f}, 0.75f, c.main);
-            figure(P, {0.36f, -0.62f}, 0.75f, c.main);
-            figure(P, {0, -0.58f}, 0.85f, c.accent);
-            break;
-        case 7:  // Eiserner Beistand: charging in front of an ally
+        case 4:  // Eiserner Beistand: charging in front of an ally
         default:
             figure(P, {0.48f, -0.56f}, 1.05f, c.light);
             P.fill([&](Vec2 p) { return std::min(seg(p, {-0.88f, -0.05f}, {-0.42f, -0.05f}, 0.055f), head(p, {-0.24f, -0.05f}, 0, 0.22f)); }, c.accent, 0.035f);
@@ -292,17 +264,7 @@ void paintFeldscher(Painter& P, int slot, const Palette& c) {
             P.fill([&](Vec2 p) { return std::min({plus(p, {-0.38f, -0.42f}, 0.12f, 0.045f), plus(p, {0, -0.6f}, 0.12f, 0.045f), plus(p, {0.38f, -0.4f}, 0.12f, 0.045f)}); },
                    HEAL, 0.03f);
             break;
-        case 2:  // Notventil: the emergency cross inside a valve wheel
-            P.glow([&](Vec2 p) { return plus(p, {0, 0}, 0.28f, 0.1f); }, rgb(255, 240, 220), 0.1f, 0.5f);
-            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.52f, 0.065f); }, BRASS);
-            P.fill([&](Vec2 p) {
-                float d = 1e9f;
-                for (int i = 0; i < 4; ++i) d = std::min(d, box(p, dir(float(i) * PI / 2 + PI / 4) * 0.62f, 0.06f, 0.05f, float(i) * PI / 2 + PI / 4));
-                return d;
-            }, BRASS, 0.03f);
-            P.fill([&](Vec2 p) { return plus(p, {0, 0}, 0.32f, 0.11f); }, c.accent);
-            break;
-        case 3:  // Saeurephiole: a tilted flask of acid, dripping
+        case 2:  // Saeurephiole: a tilted flask of acid, dripping
         {
             const float a = -0.55f;
             auto local = [=](Vec2 p) { return rot(p - Vec2{-0.05f, 0.05f}, -a); };
@@ -312,23 +274,7 @@ void paintFeldscher(Painter& P, int slot, const Palette& c) {
             P.fill([&](Vec2 p) { return std::min({drop(p, {0.52f, -0.62f}, 0.07f), circle(p, {0.3f, -0.72f}, 0.05f), circle(p, {0.66f, -0.36f}, 0.04f)}); }, ACID, 0.03f);
             break;
         }
-        case 4:  // Wundsalbe: a jar of salve, healing round the clock
-            P.fill([&](Vec2 p) { return std::min(arc(p, {0, -0.02f}, 0.7f, 0.045f, 0.5f, 2.2f * PI * 0.8f), head(p, Vec2{0, -0.02f} + dir(0.5f) * 0.7f, 0.5f - PI / 2, 0.2f)); },
-                   HEAL, 0.03f);
-            P.fill([&](Vec2 p) { return box(p, {0, -0.18f}, 0.4f, 0.3f, 0, 0.1f); }, c.main);
-            P.fill([&](Vec2 p) { return box(p, {0, 0.2f}, 0.45f, 0.1f, 0, 0.05f); }, BRASS);
-            P.fill([&](Vec2 p) { return plus(p, {0, -0.2f}, 0.15f, 0.05f); }, c.accent, 0.025f);
-            break;
-        case 5:  // Lazarettglocke: the bell, ringing to both sides
-            P.fill([&](Vec2 p) { return std::min(arc(p, {0, 0}, 0.7f, 0.04f, -0.5f, 1.0f), arc(p, {0, 0}, 0.7f, 0.04f, PI - 0.5f, 1.0f)); }, HEAL, 0.03f);
-            P.fill([&](Vec2 p) { return ring(p, {0, 0.6f}, 0.09f, 0.035f); }, BRASS, 0.025f);
-            P.fill([&](Vec2 p) { return circle(p, {0, -0.46f}, 0.1f); }, BRASS, 0.035f);
-            P.fill([&](Vec2 p) {
-                return poly(p, {{-0.13f, 0.52f}, {0.13f, 0.52f}, {0.3f, 0.32f}, {0.34f, -0.08f}, {0.56f, -0.36f}, {-0.56f, -0.36f}, {-0.34f, -0.08f}, {-0.3f, 0.32f}});
-            }, BRASS);
-            P.fill([&](Vec2 p) { return plus(p, {0, 0.08f}, 0.13f, 0.045f); }, c.accent, 0.025f);
-            break;
-        case 6:  // Blendlaterne: the lantern's shutter thrown open
+        case 3:  // Laternensprint: the lantern's shutter thrown open
             P.glow([&](Vec2 p) { return box(p, {0, 0}, 0.2f, 0.3f); }, c.light, 0.2f, 0.65f);
             P.fill([&](Vec2 p) {
                 float d = 1e9f;
@@ -341,15 +287,15 @@ void paintFeldscher(Painter& P, int slot, const Palette& c) {
                                  seg(p, {0.21f, 0.32f}, {0.21f, -0.32f}, 0.035f), ring(p, {0, 0.58f}, 0.1f, 0.035f)});
             }, BRASS);
             break;
-        case 7:  // Riechsalz: someone stands back up in a ring of light
-        default:
-            P.glow([&](Vec2 p) { return std::abs(mm::length(Vec2{p.x, (p.y + 0.52f) * 3.2f}) - 0.55f) * 0.3f - 0.02f; }, GOLD, 0.06f, 0.6f);
-            P.fill([&](Vec2 p) { return std::abs(mm::length(Vec2{p.x, (p.y + 0.52f) * 3.2f}) - 0.55f) * 0.3f - 0.025f; }, GOLD, 0.02f);
-            figure(P, {0, -0.52f}, 0.95f, c.main);
+        case 4:  // Notventil: the emergency cross inside a valve wheel
+            P.glow([&](Vec2 p) { return plus(p, {0, 0}, 0.28f, 0.1f); }, rgb(255, 240, 220), 0.1f, 0.5f);
+            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.52f, 0.065f); }, BRASS);
             P.fill([&](Vec2 p) {
-                return std::min({seg(p, {-0.2f, 0.42f}, {0, 0.58f}, 0.05f), seg(p, {0, 0.58f}, {0.2f, 0.42f}, 0.05f), seg(p, {-0.2f, 0.62f}, {0, 0.78f}, 0.05f),
-                                 seg(p, {0, 0.78f}, {0.2f, 0.62f}, 0.05f)});
-            }, GOLD, 0.03f);
+                float d = 1e9f;
+                for (int i = 0; i < 4; ++i) d = std::min(d, box(p, dir(float(i) * PI / 2 + PI / 4) * 0.62f, 0.06f, 0.05f, float(i) * PI / 2 + PI / 4));
+                return d;
+            }, BRASS, 0.03f);
+            P.fill([&](Vec2 p) { return plus(p, {0, 0}, 0.32f, 0.11f); }, c.accent);
             break;
     }
 }
@@ -370,48 +316,17 @@ void paintKlinge(Painter& P, int slot, const Palette& c) {
             cleaver(P, {0.05f, 0.15f}, 0.4f, 0.62f, false, c.main);
             cleaver(P, {-0.05f, -0.15f}, PI + 0.4f, 0.62f, false, c.main);
             break;
-        case 2:  // Saegezahn: a serrated edge that draws blood
-            P.fill([&](Vec2 p) {
-                Vec2 v[24];
-                int n = 0;
-                v[n++] = {-0.62f, 0.12f};
-                v[n++] = {0.5f, 0.42f};
-                for (int i = 0; i <= 8; ++i) v[n++] = Vec2{0.56f - float(i) * 0.14f, 0.18f - float(i) * 0.04f} + (i % 2 ? Vec2{0.03f, -0.12f} : Vec2{0, 0});
-                return poly(p, v, n);
-            }, c.main);
-            P.fill([&](Vec2 p) { return std::min({drop(p, {-0.25f, -0.5f}, 0.13f), drop(p, {0.18f, -0.62f}, 0.1f), drop(p, {0.48f, -0.4f}, 0.07f)}); }, c.accent, 0.035f);
-            break;
-        case 3:  // Ueberdruck: the gauge needle in the red
-            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.55f); }, rgb(236, 226, 204));
-            P.fill([&](Vec2 p) { return arc(p, {0, 0}, 0.4f, 0.075f, -0.4f, 1.1f); }, c.accent, 0);
-            P.fill([&](Vec2 p) {
-                float d = 1e9f;
-                for (int i = 0; i < 7; ++i) d = std::min(d, seg(p, dir(PI + 0.4f - float(i) * 0.6f) * 0.44f, dir(PI + 0.4f - float(i) * 0.6f) * 0.52f, 0.018f));
-                return d;
-            }, DARK, 0);
-            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.56f, 0.065f); }, BRASS);
-            P.fill([&](Vec2 p) { return seg(p, {0, 0}, dir(0.25f) * 0.42f, 0.04f); }, DARK, 0.0f);
-            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.08f); }, BRASS, 0.03f);
-            break;
-        case 4:  // Beilwurf: a cleaver spinning through the air
+        case 2:  // Beilwurf: a cleaver spinning through the air
             P.fill([&](Vec2 p) { return std::min(arc(p, {0.15f, 0.05f}, 0.58f, 0.035f, 2.3f, 1.3f), arc(p, {0.15f, 0.05f}, 0.74f, 0.03f, 2.5f, 0.9f)); }, c.light, 0.025f);
             cleaver(P, {0.2f, 0.08f}, 0.7f, 0.82f, false, c.main);
             break;
-        case 5:  // Knaufschlag: the pommel strike
-            P.glow([&](Vec2 p) { return star(p, {0.3f, 0.3f}, 0.32f, 0.13f, 8); }, STUN, 0.1f, 0.45f);
-            P.fill([&](Vec2 p) { return star(p, {0.3f, 0.3f}, 0.34f, 0.14f, 8, 0.3f); }, STUN, 0.04f);
-            P.fill([&](Vec2 p) { return seg(p, {-0.66f, -0.66f}, {-0.08f, -0.08f}, 0.085f); }, WOOD);
-            P.fill([&](Vec2 p) { return seg(p, {-0.28f, -0.48f}, {-0.48f, -0.28f}, 0.05f); }, BRASS, 0.035f);
-            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.17f); }, BRASS);
-            stunStars(P, {-0.35f, 0.5f}, {0.62f, -0.2f});
-            break;
-        case 6:  // Aderlass: the wound opened, the blood drunk back
+        case 3:  // Aderlass: the wound opened, the blood drunk back
             P.fill([&](Vec2 p) { return std::min(arc(p, {0.18f, 0.12f}, 0.46f, 0.045f, 0.35f, 1.9f), head(p, Vec2{0.18f, 0.12f} + dir(0.35f) * 0.46f, 0.35f - PI / 2, 0.2f)); },
                    c.light, 0.03f);
             P.fill([&](Vec2 p) { return drop(p, {-0.18f, -0.3f}, 0.34f); }, c.accent);
             P.fill([&](Vec2 p) { return plus(p, {0.5f, -0.38f}, 0.17f, 0.06f); }, HEAL, 0.035f);
             break;
-        case 7:  // Schlachterhieb: two cleavers crossed over a red slash
+        case 4:  // Schlachterhieb: two cleavers crossed over a red slash
         default:
             P.glow([&](Vec2 p) { return seg(p, {-0.62f, -0.5f}, {0.62f, 0.62f}, 0.02f); }, c.accent, 0.08f, 0.6f);
             // the handles cross in the middle, the blades fan out into the top corners
@@ -423,10 +338,14 @@ void paintKlinge(Painter& P, int slot, const Palette& c) {
 
 void paintSchuetze(Painter& P, int slot, const Palette& c) {
     switch (slot) {
-        case 0:  // Dampfbuechse: a bullet with its trail
-            for (int i = -1; i <= 1; ++i)
-                P.fill([&](Vec2 p) { return seg(p, {-0.85f + 0.12f * float(i * i), 0.2f * float(i)}, {-0.35f, 0.2f * float(i) * 0.6f}, 0.03f); }, c.light, 0.025f);
-            bullet(P, {0.1f, 0}, 0, 1.7f, c.main, rgb(196, 200, 210));
+        case 0:  // Fernrohrschuss: the scope's crosshair
+            P.glow([&](Vec2 p) { return circle(p, {0, 0}, 0.06f); }, c.accent, 0.1f, 0.7f);
+            P.fill([&](Vec2 p) {
+                return std::min({seg(p, {0.25f, 0}, {0.72f, 0}, 0.035f), seg(p, {-0.25f, 0}, {-0.72f, 0}, 0.035f), seg(p, {0, 0.25f}, {0, 0.72f}, 0.035f),
+                                 seg(p, {0, -0.25f}, {0, -0.72f}, 0.035f), ring(p, {0, 0}, 0.2f, 0.025f)});
+            }, c.light, 0.03f);
+            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.52f, 0.055f); }, c.main);
+            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.06f); }, RED, 0.02f);
             break;
         case 1:  // Schrotfaecher: five pellets in a fan
             P.glow([&](Vec2 p) { return star(p, {-0.6f, -0.55f}, 0.2f, 0.08f, 7); }, c.accent, 0.08f, 0.6f);
@@ -449,37 +368,12 @@ void paintSchuetze(Painter& P, int slot, const Palette& c) {
             P.fill([&](Vec2 p) { return std::min(arc(p, {0.05f, -0.5f}, 0.6f, 0.06f, 0.25f, PI - 0.55f), head(p, Vec2{0.05f, -0.5f} + dir(PI - 0.3f) * 0.6f, PI - 0.3f + PI / 2, 0.28f)); },
                    c.main);
             break;
-        case 4:  // Fernrohrschuss: the scope's crosshair
-            P.glow([&](Vec2 p) { return circle(p, {0, 0}, 0.06f); }, c.accent, 0.1f, 0.7f);
-            P.fill([&](Vec2 p) {
-                return std::min({seg(p, {0.25f, 0}, {0.72f, 0}, 0.035f), seg(p, {-0.25f, 0}, {-0.72f, 0}, 0.035f), seg(p, {0, 0.25f}, {0, 0.72f}, 0.035f),
-                                 seg(p, {0, -0.25f}, {0, -0.72f}, 0.035f), ring(p, {0, 0}, 0.2f, 0.025f)});
-            }, c.light, 0.03f);
-            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.52f, 0.055f); }, c.main);
-            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.06f); }, RED, 0.02f);
-            break;
-        case 5:  // Prellschuss: the slug's shock pushing the target away
+        case 4:  // Prellschuss: the slug's shock pushing the target away
             P.fill([&](Vec2 p) { return std::min({arc(p, {-0.1f, 0.12f}, 0.2f, 0.04f, -0.9f, 1.8f), arc(p, {-0.1f, 0.12f}, 0.38f, 0.04f, -0.9f, 1.8f), arc(p, {-0.1f, 0.12f}, 0.56f, 0.04f, -0.9f, 1.8f)}); },
                    c.accent, 0.03f);
             bullet(P, {-0.52f, 0.12f}, 0, 1.2f, c.main, rgb(196, 200, 210));
             P.fill([&](Vec2 p) { return std::min(seg(p, {-0.3f, -0.55f}, {0.38f, -0.55f}, 0.06f), head(p, {0.66f, -0.55f}, 0, 0.3f)); }, c.light);
             stunStars(P, {0.42f, 0.66f}, {0.66f, 0.42f});
-            break;
-        case 6:  // Sperrfeuer: shells falling on a marked circle
-            P.glow([&](Vec2 p) { return circle(p, {0.08f, -0.42f}, 0.12f); }, c.accent, 0.12f, 0.6f);
-            P.fill([&](Vec2 p) { return std::abs(mm::length(Vec2{p.x, (p.y + 0.5f) * 3.0f}) - 0.62f) * 0.33f - 0.025f; }, c.accent, 0.02f);
-            P.fill([&](Vec2 p) { return star(p, {0.08f, -0.38f}, 0.24f, 0.1f, 7); }, rgb(255, 210, 110), 0.03f);
-            for (const Vec2 s : {Vec2{-0.4f, 0.36f}, Vec2{0.05f, 0.56f}, Vec2{0.46f, 0.3f}}) {
-                P.fill([&](Vec2 p) { return seg(p, s + Vec2{0, 0.12f}, s + Vec2{0, 0.36f}, 0.025f); }, c.light, 0.02f);
-                bullet(P, s, -PI / 2, 0.9f, c.main, IRON);
-            }
-            break;
-        case 7:  // Nebeltopf: a smoke pot, the threat sinks
-        default:
-            P.fill([&](Vec2 p) { return std::min({cloud(p, {-0.05f, 0.08f}, 1.35f), circle(p, {-0.3f, 0.4f}, 0.16f), circle(p, {0.1f, 0.5f}, 0.12f)}); }, c.light, 0.04f, 0.5f);
-            P.fill([&](Vec2 p) { return box(p, {0, -0.5f}, 0.3f, 0.18f, 0, 0.08f); }, IRON);
-            P.fill([&](Vec2 p) { return box(p, {0, -0.32f}, 0.34f, 0.05f, 0, 0.02f); }, c.main);
-            P.fill([&](Vec2 p) { return std::min(seg(p, {0.6f, 0.62f}, {0.6f, 0.3f}, 0.05f), head(p, {0.6f, 0.12f}, -PI / 2, 0.22f)); }, RED, 0.035f);
             break;
     }
 }
@@ -509,8 +403,7 @@ IconAtlas buildSkillIcons(int cell) {
                 case ClassId::Klinge: paintKlinge(P, slot, pal); break;
                 default: paintSchuetze(P, slot, pal); break;
             }
-            // slots 5-8 get a copper frame, the core kit brass: the two groups read apart at a glance
-            P.frame(slot < SKILL_SLOTS / 2 ? BRASS : rgb(196, 112, 70));
+            P.frame(BRASS);
             P.write(a.rgba, a.width(), slot * a.cell, cls * a.cell);
         }
     }
