@@ -108,6 +108,11 @@ StowReach weaponStow(int itemId, Mat4& outHand, Mat4& outStow, int& outStowBone)
     return StowReach::Hip;
 }
 
+std::string sharedImageKey(const GlbImageData& image) {
+    if (image.uri.empty() || image.uri.rfind("data:", 0) == 0) return {};
+    return "file:" + image.uri;
+}
+
 }  // namespace
 
 const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool& pool) {
@@ -118,6 +123,11 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
     if (full.empty()) return nullptr;
     GlbAsset asset;
     if (!loadGlbAsset(full, asset)) return nullptr;
+    for (GlbImageData& image : asset.images) {
+        const std::string key = sharedImageKey(image);
+        if (key.empty()) continue;
+        if (!sharedImagesLoaded_.insert(key).second) image.bytes.clear();
+    }
 
     UploadedGlb up;
     const Skeleton& canonical = skeleton();
@@ -130,7 +140,7 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
             sub.material = asset.materials[size_t(gp.materialIndex)];
         else
             sub.material.baseColor = gp.baseColor;
-        sub.images = asset.images;
+        if (i == 0) sub.images = std::move(asset.images);
         sub.assetKey = relPath;
         sub.bodyRegionBit = gp.bodyRegionBit;
         up.parts.push_back(std::move(sub));
@@ -193,7 +203,7 @@ void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
             }
             imgTexIds.resize(imgs.size(), 0);
             for (size_t ii = 0; ii < imgs.size(); ++ii) {
-                const std::string key = path + "#img" + std::to_string(ii);
+                const std::string key = sharedImageKey(imgs[ii]).empty() ? path + "#img" + std::to_string(ii) : sharedImageKey(imgs[ii]);
                 imgTexIds[ii] = lib.uploadTextureFromMemory(key, imgs[ii].bytes, isSrgb[ii] != 0, true);
             }
         }

@@ -241,6 +241,12 @@ private:
     void rebuildNpcsForMap();
     void installMapLighting();
     void addMapElevators(const mm::Vec3& cam);
+    std::string transitJourneyTitle() const;
+    std::string transitRouteLine(const MapInfo& src, const MapInfo& dst) const;
+    float transitFloorY(const ElevatorSite& e) const;
+    void addElevatorCage(const ElevatorSite& e, float y, bool ridingThis);
+    void addTrain(const ElevatorSite& e, float platformY, float runOffset, float doorsClosed);
+    mm::Vec3 transitRideOffset(const ElevatorSite& e) const;
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
     void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);

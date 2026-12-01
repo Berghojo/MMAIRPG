@@ -15,6 +15,7 @@ struct AuthoredProp {
     bool collides = true;
     bool walkable = false;
     bool castsShadow = true;
+    bool visible = true;
     uint8_t variant = 0;
 };
 

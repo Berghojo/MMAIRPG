@@ -66,6 +66,8 @@ WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders
 
 Vec2 WorldSim::findSpawn(float x, float z) const {
     if (authoredCol_ && !authoredCol_->empty()) {
+        const bool levelKnown = map_ && map_->spawnY > NO_HEIGHT;
+        const float refY = levelKnown ? map_->spawnY : 25.0f, stepUp = levelKnown ? 1.35f : 30.0f;
         for (int r = 0; r < 160; r += 3)
             for (int k = 0; k < 16; ++k) {
                 const float a = float(k) / 16.0f * 2 * PI;
@@ -73,7 +75,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
                 if (map_ && !map_->inBounds(px, pz, 2.0f)) continue;
                 float hy = 0.0f;
                 Vec3 n{0, 1, 0};
-                if (!authoredCol_->groundHeight(px, pz, 25.0f, 30.0f, hy, &n) || n.y < 0.72f) continue;
+                if (!authoredCol_->groundHeight(px, pz, refY, stepUp, hy, &n) || n.y < 0.72f) continue;
                 const Vec3 resolved = authoredCol_->resolveCapsule({px, hy, pz}, ACTOR_RADIUS + 0.25f, 1.8f);
                 if (length(Vec2{resolved.x - px, resolved.z - pz}) > 0.1f) continue;
                 return {px, pz};
@@ -103,7 +105,7 @@ bool WorldSim::walkable(const Actor& a, float x, float z) const {
     if (map_) {
         if (!map_->inBounds(x, z, ACTOR_RADIUS)) return false;
         for (const ElevatorSite& e : map_->elevators)
-            if (e.kind == ElevatorSite::Kind::MapLift && length(e.pos - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS) return false;
+            if (e.kind == ElevatorSite::Kind::MapLift && length(e.vehicleCentre() - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS) return false;
     }
     if (authoredCol_ && !authoredCol_->empty()) {
         float h = 0.0f;
@@ -124,7 +126,7 @@ void WorldSim::setMap(const MapPlan* m) {
     if (m) enemyGroupsTarget = m->info().hostileGroups;
 }
 
-void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw) {
+void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw, float arrivalY) {
     if (run_.active) {
         const int key = run_.keyLevel;
         run_ = InstanceRun{};
@@ -142,9 +144,10 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
     int k = 0;
     for (Actor& a : actors_) {
         Vec2 at = arrival + gate * (float(k / 3) * 1.4f) + side * (k % 3 == 0 ? 0.0f : k % 3 == 1 ? -1.4f : 1.4f);
+        if (arrivalY > NO_HEIGHT) a.anim.pos.y = arrivalY;
         if (!walkable(a, at.x, at.y)) at = arrival;
         a.instance = false;
-        a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+        a.anim.pos = {at.x, ground_.height(at.x, at.y, arrivalY), at.y};
         a.anim.yaw = yaw;
         a.anim.velocity = {0, 0};
         a.anim.airborne = false;
@@ -177,7 +180,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls, Sex se
     a.id = nextId_++;
     a.faction = Faction::Player;
     a.name = name;
-    a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+    a.anim.pos = {at.x, ground_.height(at.x, at.y, map_ ? map_->spawnY : NO_HEIGHT), at.y};
     a.cls = cls;
     a.look = classLook(cls, sex);
     a.hp = a.maxHp = classDef(cls).maxHp;  // class stats; prosthetic/equipment stats stack on top elsewhere
@@ -1033,7 +1036,7 @@ int WorldSim::addExternal(const std::string& name, Vec2 at, float hp, float dama
     a.faction = Faction::Player;
     a.external = true;
     a.name = name;
-    a.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+    a.anim.pos = {at.x, ground_.height(at.x, at.y, map_ ? map_->spawnY : NO_HEIGHT), at.y};
     a.hp = a.maxHp = hp;
     a.damageMul = damageMul;
     actors_.push_back(a);

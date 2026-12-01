@@ -198,6 +198,7 @@ bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::str
             pr.collides = boolOr(pv, "collides", true);
             pr.walkable = boolOr(pv, "walkable", false);
             pr.castsShadow = boolOr(pv, "castsShadow", true);
+            pr.visible = boolOr(pv, "visible", true);
             pr.variant = uint8_t(floatOr(pv, "variant", 0.0f));
             if (!pr.glb.empty()) out.props.push_back(std::move(pr));
         }

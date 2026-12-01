@@ -14,6 +14,8 @@ using namespace mm;
 
 namespace {
 
+constexpr float TRANSIT_ARRIVAL_DISTANCE = 4.0f;
+
 Mat4 propTransform(const AuthoredProp& p) {
     return Mat4::translate(p.pos) * Mat4::rotate(Quat::euler(p.rotEuler.x, p.rotEuler.y, p.rotEuler.z)) * Mat4::scale(p.scale);
 }
@@ -26,6 +28,7 @@ const GlbAsset* cachedEnvGlb(const std::string& relPath) {
     if (full.empty()) return nullptr;
     GlbAsset asset;
     if (!loadGlbAsset(full, asset)) return nullptr;
+    asset.images.clear();
     auto [ins, ok] = cache.emplace(relPath, std::move(asset));
     return &ins->second;
 }
@@ -122,6 +125,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     outPlan.bounds = {sc.bounds[0], sc.bounds[1], sc.bounds[2], sc.bounds[3]};
     outPlan.spawn = {sc.playerSpawn.x, sc.playerSpawn.z};
     outPlan.spawnYaw = sc.spawnYaw;
+    outPlan.spawnY = sc.playerSpawn.y;
     outPlan.calmMargin = id == MapId::Atoxic ? 0.0f : 12.0f;
     outPlan.city.seed = worldSeed ^ mapInfo(id).salt;
     outPlan.city.theme = int(id);
@@ -138,12 +142,13 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         outPlan.steam.push_back({v.pos, v.dir, v.radius});
     }
     for (const AuthoredPoi& p : sc.pois) {
-        if (p.kind == "lift") {
+        if (p.kind == "lift" || p.kind == "station") {
             ElevatorSite e;
             e.kind = ElevatorSite::Kind::MapLift;
             e.pos = {p.pos.x, p.pos.z};
             e.yaw = p.yaw;
-            e.arrival = e.pos + Vec2{std::sin(p.yaw), std::cos(p.yaw)} * 4.0f;
+            e.arrival = e.pos + e.facing() * TRANSIT_ARRIVAL_DISTANCE;
+            e.floorY = p.pos.y;
             MapId dest = MapId::Innenstadt;
             if (parseMapId(p.targetMap, dest)) {
                 e.to = dest;
@@ -154,6 +159,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
                 e.toElevator = 0;
                 e.label = "AETHERHAVEN";
             }
+            e.mode = transitBetween(id, e.to);
             outPlan.elevators.push_back(std::move(e));
         } else if (p.kind == "undercity") {
             ElevatorSite e;

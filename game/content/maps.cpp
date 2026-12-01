@@ -69,9 +69,10 @@ std::vector<LiftSlot> liftSlots(MapId m) {
     return out;
 }
 
-ElevatorSite mapLift(Vec2 pos, Vec2 facing, const LiftSlot& s) {
+ElevatorSite mapLift(MapId from, Vec2 pos, Vec2 facing, const LiftSlot& s) {
     ElevatorSite e;
     e.kind = ElevatorSite::Kind::MapLift;
+    e.mode = transitBetween(from, s.to);
     e.pos = pos;
     e.yaw = std::atan2(facing.x, facing.y);
     e.arrival = pos + facing * 4.5f;
@@ -163,7 +164,7 @@ MapPlan planDistrict(MapId id, uint32_t worldSeed) {
     for (const LiftSlot& s : liftSlots(id)) {
         const CityGate& g = m.city.gates[size_t(std::clamp(s.site, 0, int(m.city.gates.size()) - 1))];
         const Vec2 in = g.yaw == 0 ? Vec2{0, c.y > g.pos.y ? 1.0f : -1.0f} : Vec2{c.x > g.pos.x ? 1.0f : -1.0f, 0};
-        m.elevators.push_back(mapLift(g.pos + in * (CityPlan::WALL / 2 + 4.6f), in, s));
+        m.elevators.push_back(mapLift(id, g.pos + in * (CityPlan::WALL / 2 + 4.6f), in, s));
     }
     if (id == MapId::Industriebezirk) {
         ElevatorSite u;
@@ -210,7 +211,7 @@ MapPlan planNature(MapId id, uint32_t worldSeed) {
         const Vec2 farm = m.city.bounds.center();
         for (const LiftSlot& s : liftSlots(id)) {
             const Vec2 pos{farm.x + 25.0f, farm.y + 12.0f - float(s.site) * 16.0f};
-            m.elevators.push_back(mapLift(pos, Vec2{-1, 0}, s));
+            m.elevators.push_back(mapLift(id, pos, Vec2{-1, 0}, s));
         }
         m.spawn = m.elevators.empty() ? m.city.spawn : m.elevators[0].arrival;
         m.spawnYaw = -PI / 2;
@@ -304,7 +305,7 @@ MapPlan planNature(MapId id, uint32_t worldSeed) {
 
     for (const LiftSlot& s : liftSlots(id)) {
         const Vec2 pos{farm.x + 25.0f, farm.y + 12.0f - float(s.site) * 16.0f};
-        m.elevators.push_back(mapLift(pos, Vec2{-1, 0}, s));
+        m.elevators.push_back(mapLift(id, pos, Vec2{-1, 0}, s));
     }
     m.spawn = m.elevators.empty() ? f.spawn : m.elevators[0].arrival;
     m.spawnYaw = -PI / 2;
@@ -329,6 +330,18 @@ bool parseMapId(const std::string& s, MapId& out) {
 }
 
 const std::vector<MapLink>& mapLinks() { return LINKS; }
+
+int mapLevel(MapId id) {
+    switch (id) {
+        case MapId::DieTiefe: return -1;
+        case MapId::Atoxic: return -2;
+        default: return 0;
+    }
+}
+
+TransitMode transitBetween(MapId a, MapId b) { return mapLevel(a) == mapLevel(b) ? TransitMode::Train : TransitMode::Elevator; }
+
+const char* transitVehicleName(TransitMode mode) { return mode == TransitMode::Train ? "Zug" : "Aufzug"; }
 
 int MapPlan::undercityLift() const {
     for (size_t i = 0; i < elevators.size(); ++i)

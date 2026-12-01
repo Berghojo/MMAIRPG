@@ -159,6 +159,63 @@ TEST("Aufzug: Zustandsmaschine, Blende, Gitter und Tausch-Schritt") {
     CHECK_EQ(tr.cageOffset(), 0.0f);
 }
 
+TEST("Karten: Bahnhoefe verbinden Bezirke einer Ebene, Aufzuege fuehren in die Tiefe") {
+    int trains = 0, lifts = 0;
+    for (const game::MapLink& link : game::mapLinks()) {
+        const bool sameLevel = game::mapLevel(link.a) == game::mapLevel(link.b);
+        CHECK((link.mode() == game::TransitMode::Train) == sameLevel);
+        const bool underground = link.a == game::MapId::DieTiefe || link.b == game::MapId::DieTiefe || link.a == game::MapId::Atoxic ||
+                                 link.b == game::MapId::Atoxic;
+        CHECK((link.mode() == game::TransitMode::Elevator) == underground);
+        (link.mode() == game::TransitMode::Train ? trains : lifts)++;
+    }
+    CHECK(trains >= 5);
+    CHECK(lifts >= 3);
+    CHECK(game::mapLevel(game::MapId::Atoxic) < game::mapLevel(game::MapId::DieTiefe));
+    CHECK(game::mapLevel(game::MapId::DieTiefe) < game::mapLevel(game::MapId::Innenstadt));
+
+    std::array<bool, game::MAP_COUNT> byTrain{};
+    std::vector<game::MapId> queue{game::MapId::Innenstadt};
+    byTrain[size_t(int(game::MapId::Innenstadt))] = true;
+    for (size_t q = 0; q < queue.size(); ++q) {
+        const game::MapPlan& m = cachedMap(queue[q]);
+        for (const game::ElevatorSite& e : m.elevators) {
+            if (e.kind != game::ElevatorSite::Kind::MapLift) continue;
+            CHECK(e.mode == game::transitBetween(m.id, e.to));
+            if (e.mode != game::TransitMode::Train || byTrain[size_t(int(e.to))]) continue;
+            byTrain[size_t(int(e.to))] = true;
+            queue.push_back(e.to);
+        }
+    }
+    for (int i = 0; i < game::MAP_COUNT; ++i) CHECK(byTrain[size_t(i)] == (game::mapLevel(game::MapId(i)) == 0));
+}
+
+TEST("Bahnfahrt: Zug faehrt aus, Ladeschirm, Zug faehrt ein; der Aufzug bleibt senkrecht") {
+    game::Travel train;
+    CHECK(train.start(game::MapId::Innenstadt, 0, game::MapId::Hafenviertel, 1, game::TransitMode::Train));
+    CHECK(train.mode() == game::TransitMode::Train);
+    train.update(game::Travel::CLOSE_TIME + 0.01f);
+    CHECK_EQ(train.trainOffset(), 0.0f);
+    train.update(game::Travel::DESCEND_TIME * 0.5f);
+    const float leaving = train.trainOffset();
+    CHECK(leaving > 0.0f);
+    train.update(game::Travel::DESCEND_TIME * 0.5f + 0.01f);
+    CHECK(train.swapNow());
+    CHECK(train.trainOffset() >= leaving);
+    CHECK_EQ(train.cageOffset(), 0.0f);
+    train.loaded();
+    CHECK(train.trainOffset() < 0.0f);
+    train.update(game::Travel::ARRIVE_TIME + 0.01f);
+    CHECK_EQ(train.trainOffset(), 0.0f);
+
+    game::Travel lift;
+    CHECK(lift.start(game::MapId::Innenstadt, 1, game::MapId::DieTiefe, 0, game::TransitMode::Elevator));
+    lift.update(game::Travel::CLOSE_TIME + 0.01f);
+    lift.update(game::Travel::DESCEND_TIME + 0.01f);
+    CHECK(lift.cageOffset() < -5.0f);
+    CHECK_EQ(lift.trainOffset(), 0.0f);
+}
+
 TEST("Karten: WorldSim::changeMap wechselt Bezirk, Gruppe bleibt erhalten, Aufzug blockiert") {
     const game::MapPlan& stadt = cachedMap(game::MapId::Innenstadt);
     const game::MapPlan& wissen = cachedMap(game::MapId::Wissenschaftsbezirk);
@@ -180,7 +237,7 @@ TEST("Karten: WorldSim::changeMap wechselt Bezirk, Gruppe bleibt erhalten, Aufzu
         in.move = toLift;
         sim.update(1.0f / 60, in);
     }
-    CHECK(length(Vec2{sim.player().anim.pos.x, sim.player().anim.pos.z} - lift.pos) >= game::ELEVATOR_RADIUS - 0.05f);
+    CHECK(length(Vec2{sim.player().anim.pos.x, sim.player().anim.pos.z} - lift.vehicleCentre()) >= game::ELEVATOR_RADIUS - 0.05f);
     CHECK(stadt.inBounds(sim.player().anim.pos.x, sim.player().anim.pos.z));
 
     const game::ElevatorSite& dst = wissen.elevators[0];

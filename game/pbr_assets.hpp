@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "engine/anim/skeleton.hpp"
@@ -51,6 +52,7 @@ public:
 private:
     std::unordered_map<std::string, UploadedGlb> glbs_;
     std::vector<std::string> order_;
+    std::unordered_set<std::string> sharedImagesLoaded_;
 };
 
 }  // namespace game
