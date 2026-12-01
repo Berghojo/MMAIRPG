@@ -5,10 +5,10 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, rotate, save_and_export, tube
-from mm_steam import GRIP_Y, collar, gauge, gear, grip_wrap, pommel, rivet, stack, steam_cylinder
+from mm_steam import GRIP_Y, bolt_circle, collar, gauge, gear, grip_wrap, pommel, ribs, rivet, stack, steam_cylinder, valve_wheel
 
 LODS = [
-    {"round": 16, "fine": 10, "ridges": True, "detail": True, "rivets": True},
+    {"round": 18, "fine": 12, "ridges": True, "detail": True, "rivets": True},
     {"round": 12, "fine": 6, "ridges": False, "detail": True, "rivets": False},
     {"round": 7, "fine": 4, "ridges": False, "detail": False, "rivets": False},
 ]
@@ -23,7 +23,7 @@ RAM_STROKE = 0.05
 BAND_STATIONS = (0.07, 0.33, 0.68)
 CHAMBERS = ((0.11, 0.3), (0.36, 0.6))
 CHAMBER_RADIUS = 0.03
-RIVETS_PER_ROW = 6
+RIVETS_PER_ROW = 8
 
 
 def head_frame(direction=(0, 1, 0)):
@@ -114,6 +114,22 @@ def steam_drive(model, d):
         model.vent(f"stack_vent_{side}", mouth, direction, 0.14)
 
 
+def ornament(model, d):
+    if not d["rivets"]:
+        return
+    bolts = []
+    for sign in (1, -1):
+        centre = (HEAD[0], HEAD[1] + sign * (DRUM_HALF - 0.004), HEAD[2])
+        bolts += bolt_circle(centre, (0, sign, 0), DRUM_RADIUS * 0.8, 8, 0.009, hexagonal=True)
+    model.add("drum_bolts", "METAL", bolts)
+    fins = ribs(0.0, GRIP_Y, 0.12, 0.29, 0.037, 5, 0.006, d["fine"]) + ribs(0.0, GRIP_Y, 0.37, 0.59, 0.037, 5, 0.006, d["fine"])
+    model.add("chamber_fins", "TRIM", fins)
+    hub = (HEAD[0] - DRUM_RADIUS - 0.004, HEAD[1] - 0.075, HEAD[2] - 0.05)
+    model.add("drum_wheel", "TRIM", valve_wheel(hub, (-1, 0, 0), 0.04, 5, 14), motion="spin", pivot=hub, axis=(-1, 0, 0),
+              amount=0.5)
+    model.add("haft_ties", "METAL", [collar(0.0215, z, 0.006, d["fine"]) for z in (-0.12, -0.04, 0.2, 0.48, 0.77, 0.82)])
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -122,6 +138,7 @@ def build(lod):
     drum(model, d)
     ram(model, d)
     steam_drive(model, d)
+    ornament(model, d)
 
 
 def main():
