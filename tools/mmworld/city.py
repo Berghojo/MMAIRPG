@@ -322,13 +322,12 @@ def bridge(d, a, b, width, kind="stone", piers=True, nav=True, roof=False, pier_
     return None
 
 
-def tree(d, x, z, size=1.0, y=None):
+def tree(d, x, z, size=1.0, y=None, kind=None):
+    from .buildings import fixed_hash
     y = d.terrain.height(x, z) if y is None else y
-    d.deco.cylinder("timber", (x, y - 0.3, z), 0.22 * size, 3.2 * size, 8, top_radius=0.14 * size)
-    for k, (dx, dy, dz, r) in enumerate(((0, 4.4, 0, 2.1), (0.9, 3.6, 0.4, 1.5), (-0.8, 3.8, -0.5, 1.5), (0.2, 5.4, -0.3, 1.4))):
-        cx, cy, cz = x + dx * size, y + dy * size, z + dz * size
-        d.deco.dome("grass", (cx, cy, cz), r * size, r * size * 0.9, 10, 4)
-        d.deco.dome("grass", (cx, cy + 0.02, cz), r * size, -r * size * 0.55, 10, 3, flip=True)
+    h = fixed_hash("tree", round(x, 1), round(z, 1))
+    kind = kind if kind is not None else ("tree_a", "tree_b", "tree_c")[h % 3]
+    d.instance(d.kit_glb("any", "prop_" + kind), (x, y - 0.3, z), (h >> 4) % 628 / 100.0, "deco", (size, size, size))
     d.collider_cylinder(x, y, z, 0.3 * size, 3.0 * size)
 
 

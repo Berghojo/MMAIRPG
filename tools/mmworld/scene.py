@@ -17,6 +17,8 @@ from .textures import write_material_textures
 
 KIT_MODULES = {}
 NODE_KINDS = {"street": 0, "sidewalk": 1, "plaza": 2, "door": 3, "tram": 4, "indoor": 1, "stairs": 1}
+NODE_CELL = 16.0
+FP_CELL = 32.0
 EDGE_KINDS = {"sidewalk": 0, "street": 1, "crossing": 2, "stairs": 3, "plaza": 0, "walk": 0}
 
 
@@ -59,6 +61,19 @@ def prop_mesh(name):
         m.segment_box("iron", (0, 3.6, 0), (0, 3.6, 0.55), 0.06, 0.06)
         m.box("lamp_glow", (-0.16, 3.25, 0.39), (0.16, 3.62, 0.71))
         m.cone("iron", (0, 3.62, 0.55), 0.26, 0.3, 8)
+    elif name in ("tree_a", "tree_b", "tree_c"):
+        crowns = {"tree_a": ((0, 4.4, 0, 2.1), (0.9, 3.6, 0.4, 1.5), (-0.8, 3.8, -0.5, 1.5), (0.2, 5.4, -0.3, 1.4)),
+                  "tree_b": ((0, 5.0, 0, 1.8), (0.6, 4.0, 0.6, 1.4), (-0.7, 4.3, 0.2, 1.3), (0.1, 6.2, 0.1, 1.1), (0.4, 5.6, -0.8, 1.2)),
+                  "tree_c": ((0, 3.8, 0, 2.4), (1.2, 3.4, -0.2, 1.6), (-1.1, 3.5, 0.3, 1.7))}[name]
+        trunk = {"tree_a": 3.2, "tree_b": 4.0, "tree_c": 2.8}[name]
+        m.cylinder("timber", (0, 0, 0), 0.22, trunk, 8, top_radius=0.14)
+        for dx, dy, dz, r in crowns:
+            m.dome("grass", (dx, dy, dz), r, r * 0.9, 10, 4)
+            m.dome("grass", (dx, dy + 0.02, dz), r, -r * 0.55, 10, 3, flip=True)
+    elif name == "conifer":
+        m.cylinder("timber", (0, 0, 0), 0.25, 2.0, 8, top_radius=0.18)
+        for k, (y, r, hgt) in enumerate(((1.6, 2.4, 3.6), (3.6, 1.9, 3.2), (5.4, 1.4, 2.8), (7.0, 0.9, 2.2))):
+            m.cone("grass", (0, y, 0), r, hgt, 10)
     elif name == "bench":
         return kit.furniture("bench")
     elif name == "stall":
@@ -225,7 +240,10 @@ class District:
         self.sun_dir, self.sun_color = [0.45, 0.62, 0.64], [2.8, 2.1, 1.4]
         self.ambient, self.ibl, self.time_of_day = [0.18, 0.14, 0.11], 1.0, 0.65
         self.ground_rule = None
+        self.terrain_holes = None
         self.probes = []
+        self.owner = None
+        self.node_fine, self.node_coarse, self.fp_grid = {}, {}, {}
 
     def module(self, style, kind, h):
         if h >= kit.HALL:
@@ -253,7 +271,7 @@ class District:
         if glb.endswith("stairwell_guard.glb"):
             glb = "models/kitcol/stairwell_guard.glb"
             KIT_MODULES[glb] = ("collision", "stairwell_guard")
-        self.instances.append((glb, tuple(float(v) for v in pos), float(yaw), layer, tuple(scale)))
+        self.instances.append((glb, tuple(float(v) for v in pos), float(yaw), layer, tuple(float(v) for v in scale), self.owner))
 
     def prop(self, name, x, z, yaw=0.0, y=None, layer="solid", scale=(1, 1, 1)):
         y = self.terrain.height(x, z) if y is None else y
@@ -281,22 +299,41 @@ class District:
 
     def nav_node(self, pos, kind="street"):
         x, y, z = (float(v) for v in pos)
-        for i, (nx, ny, nz) in enumerate(self.nodes[-400:], start=max(0, len(self.nodes) - 400)):
-            if abs(nx - x) < 0.6 and abs(nz - z) < 0.6 and abs(ny - y) < 0.8:
-                return i
+        fx, fz = int(math.floor(x / 1.2)), int(math.floor(z / 1.2))
+        for ix in (fx - 1, fx, fx + 1):
+            for iz in (fz - 1, fz, fz + 1):
+                for i in self.node_fine.get((ix, iz), ()):
+                    nx, ny, nz = self.nodes[i]
+                    if abs(nx - x) < 0.6 and abs(nz - z) < 0.6 and abs(ny - y) < 0.8:
+                        return i
         self.nodes.append((x, y, z))
         self.node_kind.append(NODE_KINDS[kind])
-        return len(self.nodes) - 1
+        i = len(self.nodes) - 1
+        self.node_fine.setdefault((fx, fz), []).append(i)
+        self.node_coarse.setdefault((int(math.floor(x / NODE_CELL)), int(math.floor(z / NODE_CELL))), []).append(i)
+        return i
 
-    def nearest_node(self, pos, max_dy=1.5):
+    def nodes_near(self, x, z, radius):
+        cx, cz = int(math.floor(x / NODE_CELL)), int(math.floor(z / NODE_CELL))
+        r = int(math.ceil(radius / NODE_CELL))
+        for ix in range(cx - r, cx + r + 1):
+            for iz in range(cz - r, cz + r + 1):
+                yield from self.node_coarse.get((ix, iz), ())
+
+    def nearest_node(self, pos, max_dy=1.5, max_dist=None):
         best, bd = -1, 1e9
-        for i, (x, y, z) in enumerate(self.nodes):
-            if abs(y - pos[1]) > max_dy:
-                continue
-            dd = math.hypot(x - pos[0], z - pos[2])
-            if dd < bd:
-                best, bd = i, dd
-        return best, bd
+        radius = NODE_CELL
+        while True:
+            for i in self.nodes_near(pos[0], pos[2], radius):
+                x, y, z = self.nodes[i]
+                if abs(y - pos[1]) > max_dy:
+                    continue
+                dd = math.hypot(x - pos[0], z - pos[2])
+                if dd < bd:
+                    best, bd = i, dd
+            if bd <= radius or radius > 4000 or (max_dist is not None and radius >= max_dist):
+                return best, bd
+            radius *= 2
 
     def nav_edge(self, a, b, width, kind="walk"):
         if a == b or a < 0 or b < 0:
@@ -306,7 +343,8 @@ class District:
     def link(self, pos, kind="street", max_dist=14.0):
         n = self.nav_node(pos, kind)
         best, bd = -1, 1e9
-        for i, (x, y, z) in enumerate(self.nodes):
+        for i in self.nodes_near(pos[0], pos[2], max_dist):
+            x, y, z = self.nodes[i]
             if i == n or abs(y - pos[1]) > 1.2:
                 continue
             dd = math.hypot(x - pos[0], z - pos[2])
@@ -323,25 +361,28 @@ class District:
             degree[a] += 1
             degree[b] += 1
             linked.add((min(a, b), max(a, b)))
-        pts = np.array(self.nodes)
         for i in range(len(self.nodes)):
             if degree[i] > 1 or self.node_kind[i] in (NODE_KINDS["door"],):
                 continue
-            dx = pts[:, 0] - pts[i, 0]
-            dz = pts[:, 2] - pts[i, 2]
-            dist = np.hypot(dx, dz)
-            dist[np.abs(pts[:, 1] - pts[i, 1]) > rise] = np.inf
-            dist[i] = np.inf
-            for j in np.argsort(dist)[:3]:
-                if dist[j] > reach:
-                    break
-                key = (min(i, int(j)), max(i, int(j)))
+            px, py, pz = self.nodes[i]
+            cands = []
+            for j in self.nodes_near(px, pz, reach):
+                if j == i:
+                    continue
+                x, y, z = self.nodes[j]
+                if abs(y - py) > rise:
+                    continue
+                dd = math.hypot(x - px, z - pz)
+                if dd <= reach:
+                    cands.append((dd, j))
+            for dd, j in sorted(cands)[:3]:
+                key = (min(i, j), max(i, j))
                 if key in linked:
                     continue
-                self.nav_edge(i, int(j), 2.5)
+                self.nav_edge(i, j, 2.5)
                 linked.add(key)
                 degree[i] += 1
-                degree[int(j)] += 1
+                degree[j] += 1
                 break
 
     def spot(self, b, pos, yaw, floor, kind):
@@ -400,72 +441,38 @@ class District:
                               "outline": [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in b.footprint()], "baseY": round(float(base_y), 3),
                               "storeys": [round(float(base_y + b.storey_base(k)), 3) for k in range(floors)]}
         self.buildings.append(b)
-        self.footprints.append(b.footprint(0.3))
-        build(self, b)
+        self.add_footprint(b.footprint(0.3))
+        self.owner = len(self.buildings) - 1
+        try:
+            build(self, b)
+        finally:
+            self.owner = None
         return b
 
+    def add_footprint(self, fp):
+        self.footprints.append(fp)
+        k = len(self.footprints) - 1
+        for key in _grid_keys(fp, FP_CELL):
+            self.fp_grid.setdefault(key, []).append(k)
+
+    def footprints_near(self, outline):
+        seen = set()
+        for key in _grid_keys(outline, FP_CELL):
+            for k in self.fp_grid.get(key, ()):
+                if k not in seen:
+                    seen.add(k)
+                    yield self.footprints[k]
+
     def overlaps(self, outline):
-        from .terrain import point_in_polygon
-        for fp in self.footprints:
+        for fp in self.footprints_near(outline):
             if _polygons_overlap(outline, fp):
                 return True
         return False
 
     def write(self):
-        tex = write_material_textures(TEX_DIR)
-        out = os.path.join(ENV_DIR, "districts", self.id)
-        os.makedirs(out, exist_ok=True)
-        for f in os.listdir(out):
-            if f.endswith(".glb"):
-                os.remove(os.path.join(out, f))
-        terrain_mesh = self.terrain_mesh()
-        files = {"terrain": terrain_mesh, "structure": self.structure, "deco": self.deco}
-        for k, m in enumerate(self.extra_meshes):
-            files[f"extra{k}"] = m
-        props = []
-        stats = {}
-        for key, mesh in files.items():
-            if not mesh.parts:
-                continue
-            rel = f"models/env/districts/{self.id}/{key}.glb"
-            stats[key] = write_glb(os.path.join(ASSETS, rel), mesh, TEX_DIR, tex)
-            props.append({"glb": rel, "pos": [0, 0, 0], "collides": key != "deco", "walkable": key != "deco", "castsShadow": key != "terrain"})
-        col_rel = f"maps/{self.id}/collision.glb"
-        if self.collide.parts:
-            write_glb(os.path.join(ASSETS, col_rel), self.collide, TEX_DIR, tex)
-            props.append({"glb": col_rel, "pos": [0, 0, 0], "collides": True, "walkable": True, "visible": False, "castsShadow": False})
-        for glb, pos, yaw, layer, scale in self.instances:
-            entry = {"glb": glb, "pos": [round(v, 3) for v in pos], "rot": [0, round(yaw, 5), 0]}
-            if scale != (1, 1, 1):
-                entry["scale"] = list(scale)
-            if layer == "deco":
-                entry["collides"] = False
-            elif layer == "collision":
-                entry.update({"visible": False, "walkable": True, "castsShadow": False})
-            else:
-                entry["walkable"] = True
-            props.append(entry)
+        from .export import write_district
         self._building_pois()
-        x0, z0, x1, z1 = self.bounds
-        scene = {
-            "id": self.id, "name": self.name, "motto": self.motto, "skybox": self.sky, "navmesh": "",
-            "sunDir": list(self.sun_dir), "sunColor": list(self.sun_color), "fogColor": list(self.fog), "fogDensity": self.fog_density,
-            "ambientBounce": list(self.ambient), "iblIntensity": self.ibl, "timeOfDay": self.time_of_day,
-            "groundY": round(float(self.spawn[1]), 3),
-            "bounds": [x0, z0, x1, z1], "playerSpawn": [round(float(v), 3) for v in self.spawn], "spawnYaw": round(self.spawn_yaw, 4),
-            "underground": self.underground,
-            "props": props, "lights": self.lights, "probes": self.probes, "steamVents": self.vents, "pois": self.pois,
-            "nav": {"nodes": [[round(n[0], 2), round(n[1], 2), round(n[2], 2), k] for n, k in zip(self.nodes, self.node_kind)],
-                    "edges": [list(e) for e in self.edges]},
-            "buildings": list(self.records.values()),
-        }
-        os.makedirs(os.path.join(ASSETS, "maps", self.id), exist_ok=True)
-        with open(os.path.join(ASSETS, "maps", self.id, "scene.json"), "w", encoding="utf-8", newline="\n") as f:
-            json.dump(scene, f, separators=(",", ":"))
-        nav_bin = os.path.join(ASSETS, "maps", self.id, "navmesh.bin")
-        if os.path.exists(nav_bin):
-            os.remove(nav_bin)
-        return stats
+        return write_district(self)
 
     def _building_pois(self):
         kinds = {"tavern": "tavern", "workshop": "workshop", "shop": "workshop", "office": "workshop", "lab": "workshop", "mill": "workshop",
@@ -478,14 +485,19 @@ class District:
             yaw = math.atan2(door[3] - door[0], door[5] - door[2])
             self.poi(kind, door[:3], yaw, building=index)
 
-    def terrain_mesh(self):
-        return self.terrain.mesh(self.ground_material)
-
     def ground_material(self, x, z, y, slope):
         if self.ground_rule is not None:
             return self.ground_rule(x, z, y, slope)
         mats = np.where(slope < 0.72, "rock", np.where(slope < 0.9, "dirt", "grass"))
         return mats
+
+
+def _grid_keys(poly, cell):
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    for ix in range(int(math.floor(min(xs) / cell)), int(math.floor(max(xs) / cell)) + 1):
+        for iz in range(int(math.floor(min(zs) / cell)), int(math.floor(max(zs) / cell)) + 1):
+            yield ix, iz
 
 
 def _polygons_overlap(a, b):

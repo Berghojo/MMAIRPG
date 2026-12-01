@@ -1,5 +1,10 @@
-"""District ground: a natural relief sampled on a grid (fine in the playable core, coarse towards the horizon),
-graded by the streets, squares and terraces that the city cut into it.
+"""District ground: a natural relief sampled on nested uniform grids (4 m over the whole map and its horizon, 2 m over
+the town, 1 m over the old core), graded by the streets, squares and terraces that the city cut into it.
+
+Every cell is split along its (i,j)-(i+1,j+1) diagonal exactly like engine/world/terrain_grid.cpp, so the heights the
+layouts place things on are the heights the engine draws and walks on. Grading writes into every layer it touches;
+before export the border ring of each finer layer is made to follow the coarser one so the nested grids meet without
+cracks.
 
 Grading never moves the natural relief outside a shape's reach: a street sets the ground to its own profile under
 the carriageway and blends back over its shoulders; where the hill is too steep to blend, the caller builds a
@@ -7,10 +12,11 @@ retaining wall (city.py) and the ground keeps its natural height behind it.
 """
 
 import math
+import os
 
 import numpy as np
 
-from .mesh import Mesh
+ALIGN = 16.0
 
 
 def smoothstep(e0, e1, x):
@@ -43,16 +49,15 @@ def fbm_2d(x, z, scale, octaves, seed):
     return out / total
 
 
-def axis_coords(half_core, half_outer, cell):
-    core = np.arange(-half_core, half_core + 1e-6, cell)
-    outer = []
-    x, step = half_core, cell
-    while x < half_outer:
-        step *= 1.35
-        x = min(half_outer, x + step)
-        outer.append(x)
-    outer = np.array(outer)
-    return np.concatenate([-outer[::-1], core, outer])
+def ridged_2d(x, z, scale, octaves, seed):
+    out = np.zeros_like(x, dtype=np.float64)
+    amp, total = 1.0, 0.0
+    for o in range(octaves):
+        n = 1.0 - np.abs(value_noise_2d(x, z, scale / (2 ** o), seed + 31 * o) * 2.0 - 1.0)
+        out += n * n * amp
+        total += amp
+        amp *= 0.5
+    return out / total
 
 
 def segment_distance(px, pz, ax, az, bx, bz):
@@ -87,142 +92,251 @@ def polygon_distance(px, pz, poly):
     return np.where(point_in_polygon(px, pz, poly), -d, d)
 
 
-class Terrain:
-    def __init__(self, relief, half_core=170.0, half_outer=520.0, cell=1.0):
-        self.xs = axis_coords(half_core, half_outer, cell)
-        self.zs = self.xs.copy()
-        self.X, self.Z = np.meshgrid(self.xs, self.zs)
-        self.natural = relief(self.X, self.Z)
-        self.h = self.natural.copy()
-        self.half_core = half_core
+def _aligned(rect, pad=0.0):
+    x0, z0, x1, z1 = rect
+    return (math.floor((x0 - pad) / ALIGN) * ALIGN, math.floor((z0 - pad) / ALIGN) * ALIGN,
+            math.ceil((x1 + pad) / ALIGN) * ALIGN, math.ceil((z1 + pad) / ALIGN) * ALIGN)
 
-    def _interp(self, grid, x, z):
-        x = np.clip(x, self.xs[0], self.xs[-1])
-        z = np.clip(z, self.zs[0], self.zs[-1])
-        i = np.clip(np.searchsorted(self.xs, x) - 1, 0, len(self.xs) - 2)
-        j = np.clip(np.searchsorted(self.zs, z) - 1, 0, len(self.zs) - 2)
-        fx = (x - self.xs[i]) / (self.xs[i + 1] - self.xs[i])
-        fz = (z - self.zs[j]) / (self.zs[j + 1] - self.zs[j])
-        a = grid[j, i] * (1 - fx) + grid[j, i + 1] * fx
-        b = grid[j + 1, i] * (1 - fx) + grid[j + 1, i + 1] * fx
-        return a * (1 - fz) + b * fz
+
+class Layer:
+    def __init__(self, rect, cell, relief):
+        self.x0, self.z0, x1, z1 = rect
+        self.cell = cell
+        self.cols = int(round((x1 - self.x0) / cell)) + 1
+        self.rows = int(round((z1 - self.z0) / cell)) + 1
+        self.xs = self.x0 + np.arange(self.cols) * cell
+        self.zs = self.z0 + np.arange(self.rows) * cell
+        self.natural = np.empty((self.rows, self.cols))
+        for j0 in range(0, self.rows, 256):
+            X, Z = np.meshgrid(self.xs, self.zs[j0:j0 + 256])
+            self.natural[j0:j0 + 256] = relief(X, Z)
+        self.h = self.natural.copy()
+        self.pad = max(0.6, cell * 0.7)
+
+    @property
+    def x1(self):
+        return self.xs[-1]
+
+    @property
+    def z1(self):
+        return self.zs[-1]
+
+    def inside(self, x, z, margin=0.0):
+        return (x >= self.x0 + margin) & (x <= self.x1 - margin) & (z >= self.z0 + margin) & (z <= self.z1 - margin)
+
+    def sample(self, grid, x, z):
+        gx = np.clip((x - self.x0) / self.cell, 0.0, self.cols - 1 - 1e-6)
+        gz = np.clip((z - self.z0) / self.cell, 0.0, self.rows - 1 - 1e-6)
+        i = np.minimum(gx.astype(np.int64), self.cols - 2)
+        j = np.minimum(gz.astype(np.int64), self.rows - 2)
+        fx, fz = gx - i, gz - j
+        ha, hb = grid[j, i], grid[j, i + 1]
+        hc, hd = grid[j + 1, i + 1], grid[j + 1, i]
+        upper = ha + fz * (hd - ha) + fx * (hc - hd)
+        lower = ha + fx * (hb - ha) + fz * (hc - hb)
+        return np.where(fz >= fx, upper, lower)
+
+    def window(self, x0, z0, x1, z1):
+        i0 = max(0, int(math.floor((x0 - self.x0) / self.cell)))
+        i1 = min(self.cols, int(math.ceil((x1 - self.x0) / self.cell)) + 1)
+        j0 = max(0, int(math.floor((z0 - self.z0) / self.cell)))
+        j1 = min(self.rows, int(math.ceil((z1 - self.z0) / self.cell)) + 1)
+        if i1 <= i0 or j1 <= j0:
+            return None
+        return slice(j0, j1), slice(i0, i1)
+
+    def grid_xz(self, sj, si):
+        return np.meshgrid(self.xs[si], self.zs[sj])
+
+    def normals_y(self):
+        dx = np.gradient(self.h, self.cell, axis=1)
+        dz = np.gradient(self.h, self.cell, axis=0)
+        return 1.0 / np.sqrt(dx * dx + dz * dz + 1.0)
+
+
+class Terrain:
+    """Nested height grids. `bounds` is the playable map; the coarse layer reaches `margin` beyond it for the horizon,
+    `urban` (2 m) and `core` (1 m) are optional finer rectangles inside."""
+
+    def __init__(self, relief, bounds=(-150.0, -150.0, 150.0, 150.0), urban=None, core=None, margin=None, coarse=4.0):
+        margin = 380.0 if margin is None else margin
+        rects = [(_aligned(bounds, margin), coarse)]
+        if urban is not None:
+            rects.append((_aligned(urban), 2.0))
+        rects.append((_aligned(core if core is not None else bounds, 24.0 if core is None else 0.0), 1.0))
+        self.relief = relief
+        self.layers = [Layer(r, c, relief) for r, c in rects]
+
+    def _finest(self, x, z):
+        out = np.zeros(np.shape(x), np.int64)
+        for k, l in enumerate(self.layers[1:], start=1):
+            out = np.where(l.inside(x, z), k, out)
+        return out
+
+    def _query(self, attr, x, z):
+        x = np.asarray(x, np.float64)
+        z = np.asarray(z, np.float64)
+        which = self._finest(x, z)
+        out = np.zeros(np.shape(x))
+        for k, l in enumerate(self.layers):
+            sel = which == k
+            if np.any(sel):
+                out = np.where(sel, l.sample(getattr(l, attr), x, z), out)
+        return out
 
     def height(self, x, z):
-        return float(self._interp(self.h, np.float64(x), np.float64(z)))
+        return float(self._query("h", np.float64(x), np.float64(z)))
 
     def natural_height(self, x, z):
-        return float(self._interp(self.natural, np.float64(x), np.float64(z)))
+        return float(self._query("natural", np.float64(x), np.float64(z)))
 
     def heights(self, x, z):
-        return self._interp(self.h, np.asarray(x, np.float64), np.asarray(z, np.float64))
+        return self._query("h", x, z)
 
-    def _window(self, x0, z0, x1, z1):
-        i0 = max(0, np.searchsorted(self.xs, x0) - 1)
-        i1 = min(len(self.xs), np.searchsorted(self.xs, x1) + 1)
-        j0 = max(0, np.searchsorted(self.zs, z0) - 1)
-        j1 = min(len(self.zs), np.searchsorted(self.zs, z1) + 1)
-        return slice(j0, j1), slice(i0, i1)
+    def natural_heights(self, x, z):
+        return self._query("natural", x, z)
 
     def grade_corridor(self, pts, heights, half_width, shoulder, blend_limit=None, under=0.08):
         pts = np.asarray(pts, np.float64)
-        reach = half_width + shoulder
-        x0, z0 = pts[:, 0].min() - reach, pts[:, 1].min() - reach
-        x1, z1 = pts[:, 0].max() + reach, pts[:, 1].max() + reach
-        sj, si = self._window(x0, z0, x1, z1)
-        X, Z, H, N = self.X[sj, si], self.Z[sj, si], self.h[sj, si], self.natural[sj, si]
-        best = np.full(X.shape, np.inf)
-        level = np.zeros(X.shape)
-        for k in range(len(pts) - 1):
-            d, t = segment_distance(X, Z, pts[k, 0], pts[k, 1], pts[k + 1, 0], pts[k + 1, 1])
-            y = heights[k] + (heights[k + 1] - heights[k]) * t
-            closer = d < best
-            best = np.where(closer, d, best)
-            level = np.where(closer, y, level)
-        core = best <= half_width + 0.6
-        H[core] = level[core] - under
-        band = (~core) & (best < reach)
-        w = smoothstep(half_width + 0.6, reach, best)
-        blended = level + (N - level) * w
-        if blend_limit is not None:
-            steep = np.abs(N - level) > blend_limit
-            band &= ~steep
-            wall_band = (~core) & (best < half_width + 1.6) & steep
-            H[wall_band] = np.where(N[wall_band] > level[wall_band], N[wall_band], np.minimum(H[wall_band], level[wall_band] - under))
-        H[band] = blended[band]
-        self.h[sj, si] = H
+        heights = np.asarray(heights, np.float64)
+        for l in self.layers:
+            pad = l.pad
+            reach = half_width + max(shoulder, pad + 0.5)
+            win = l.window(pts[:, 0].min() - reach, pts[:, 1].min() - reach, pts[:, 0].max() + reach, pts[:, 1].max() + reach)
+            if win is None:
+                continue
+            sj, si = win
+            rows, cols = sj.stop - sj.start, si.stop - si.start
+            best = np.full((rows, cols), np.inf)
+            level = np.zeros((rows, cols))
+            for k0 in range(0, len(pts) - 1, 12):
+                chunk = pts[k0:k0 + 13]
+                sub = l.window(chunk[:, 0].min() - reach, chunk[:, 1].min() - reach, chunk[:, 0].max() + reach, chunk[:, 1].max() + reach)
+                if sub is None:
+                    continue
+                bj = slice(sub[0].start - sj.start, sub[0].stop - sj.start)
+                bi = slice(sub[1].start - si.start, sub[1].stop - si.start)
+                X, Z = l.grid_xz(*sub)
+                B, L = best[bj, bi], level[bj, bi]
+                for k in range(k0, min(k0 + 12, len(pts) - 1)):
+                    d, t = segment_distance(X, Z, pts[k, 0], pts[k, 1], pts[k + 1, 0], pts[k + 1, 1])
+                    closer = d < B
+                    B = np.where(closer, d, B)
+                    L = np.where(closer, heights[k] + (heights[k + 1] - heights[k]) * t, L)
+                best[bj, bi], level[bj, bi] = B, L
+            H, N = l.h[sj, si], l.natural[sj, si]
+            core_r = half_width + pad
+            core = best <= core_r
+            H[core] = level[core] - under
+            band = (~core) & (best < half_width + shoulder)
+            w = smoothstep(core_r, half_width + shoulder, best)
+            blended = level + (N - level) * w
+            if blend_limit is not None:
+                steep = np.abs(N - level) > blend_limit
+                band &= ~steep
+                wall_band = (~core) & (best < core_r + 1.0) & steep
+                H[wall_band] = np.where(N[wall_band] > level[wall_band], N[wall_band], np.minimum(H[wall_band], level[wall_band] - under))
+            H[band] = blended[band]
+            l.h[sj, si] = H
 
     def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.08):
         poly = np.asarray(poly, np.float64)
-        reach = margin + shoulder
-        sj, si = self._window(poly[:, 0].min() - reach, poly[:, 1].min() - reach, poly[:, 0].max() + reach, poly[:, 1].max() + reach)
-        X, Z, H, N = self.X[sj, si], self.Z[sj, si], self.h[sj, si], self.natural[sj, si]
-        d = polygon_distance(X, Z, [tuple(p) for p in poly])
-        core = d <= margin
-        H[core] = np.minimum(H[core], y - under) if dig_only else y - under
-        if shoulder > 0:
-            band = (~core) & (d < reach)
-            w = smoothstep(margin, reach, d)
-            H[band] = (y + (N - y) * w)[band]
-        self.h[sj, si] = H
+        ring = [tuple(p) for p in poly]
+        for l in self.layers:
+            m = max(margin, l.pad if not dig_only else margin + l.cell * 0.5)
+            reach = m + shoulder
+            win = l.window(poly[:, 0].min() - reach, poly[:, 1].min() - reach, poly[:, 0].max() + reach, poly[:, 1].max() + reach)
+            if win is None:
+                continue
+            X, Z = l.grid_xz(*win)
+            H, N = l.h[win], l.natural[win]
+            d = polygon_distance(X, Z, ring)
+            core = d <= m
+            H[core] = np.minimum(H[core], y - under) if dig_only else y - under
+            if shoulder > 0:
+                band = (~core) & (d < reach)
+                w = smoothstep(m, reach, d)
+                H[band] = (y + (N - y) * w)[band]
+            l.h[win] = H
 
     def raise_to(self, poly, y):
         poly = np.asarray(poly, np.float64)
-        sj, si = self._window(poly[:, 0].min(), poly[:, 1].min(), poly[:, 0].max(), poly[:, 1].max())
-        X, Z, H = self.X[sj, si], self.Z[sj, si], self.h[sj, si]
-        inside = point_in_polygon(X, Z, [tuple(p) for p in poly])
-        H[inside] = np.maximum(H[inside], y)
-        self.h[sj, si] = H
-
-    def normals(self):
-        h = self.h
-        dx = np.gradient(h, self.xs, axis=1)
-        dz = np.gradient(h, self.zs, axis=0)
-        n = np.stack([-dx, np.ones_like(h), -dz], axis=-1)
-        return n / np.linalg.norm(n, axis=-1, keepdims=True)
-
-    def mesh(self, material_of, skip=None):
-        """material_of(x, z, y, slope_cos) -> material name per quad (vectorised); skip(x, z) -> bool mask of holes."""
-        rows, cols = self.h.shape
-        pos = np.stack([self.X, self.h, self.Z], axis=-1).reshape(-1, 3)
-        nrm = self.normals().reshape(-1, 3)
-        cx = (self.X[:-1, :-1] + self.X[1:, 1:]) / 2
-        cz = (self.Z[:-1, :-1] + self.Z[1:, 1:]) / 2
-        cy = (self.h[:-1, :-1] + self.h[1:, 1:] + self.h[:-1, 1:] + self.h[1:, :-1]) / 4
-        qn = self.normals()
-        slope = (qn[:-1, :-1, 1] + qn[1:, 1:, 1] + qn[:-1, 1:, 1] + qn[1:, :-1, 1]) / 4
-        mats = material_of(cx, cz, cy, slope)
-        holes = skip(cx, cz) if skip is not None else np.zeros(cx.shape, bool)
-        m = Mesh()
-        r, c = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
-        i0 = (r * cols + c)
-        for name in np.unique(mats):
-            sel = (mats == name) & ~holes
-            if not sel.any():
+        ring = [tuple(p) for p in poly]
+        for l in self.layers:
+            win = l.window(poly[:, 0].min(), poly[:, 1].min(), poly[:, 0].max(), poly[:, 1].max())
+            if win is None:
                 continue
-            a = i0[sel]
-            b, cc, d = a + 1, a + cols + 1, a + cols
-            tris = np.stack([a, d, cc, a, cc, b], axis=-1).reshape(-1)
-            used, remap = np.unique(tris, return_inverse=True)
-            from .textures import MATERIALS
-            tile = MATERIALS[str(name)]["tile"]
-            uv = np.stack([pos[used, 0] / tile, pos[used, 2] / tile], axis=-1)
-            m.raw(str(name), pos[used].tolist(), nrm[used].tolist(), uv.tolist(), remap.tolist())
-        return m
+            X, Z = l.grid_xz(*win)
+            H = l.h[win]
+            inside = point_in_polygon(X, Z, ring)
+            H[inside] = np.maximum(H[inside], y)
+            l.h[win] = H
 
-    def skirt_ceiling(self, height_fn, material):
-        rows, cols = self.h.shape
-        ceil = height_fn(self.X, self.Z)
-        pos = np.stack([self.X, ceil, self.Z], axis=-1).reshape(-1, 3)
-        dx = np.gradient(ceil, self.xs, axis=1)
-        dz = np.gradient(ceil, self.zs, axis=0)
-        n = np.stack([dx, -np.ones_like(ceil), dz], axis=-1)
-        n = (n / np.linalg.norm(n, axis=-1, keepdims=True)).reshape(-1, 3)
-        r, c = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
-        a = (r * cols + c).reshape(-1)
-        tris = np.stack([a, a + 1, a + cols + 1, a, a + cols + 1, a + cols], axis=-1).reshape(-1)
-        from .textures import MATERIALS
-        tile = MATERIALS[material]["tile"]
-        uv = np.stack([pos[:, 0] / tile, pos[:, 2] / tile], axis=-1)
-        m = Mesh()
-        m.raw(material, pos.tolist(), n.tolist(), uv.tolist(), tris.tolist())
-        return m
+    def stitch(self):
+        """Coarse vertices on a finer layer's border take the fine heights; the fine border in between follows the coarse edges."""
+        for k in range(len(self.layers) - 1, 0, -1):
+            fine, coarse = self.layers[k], self.layers[k - 1]
+            r = int(round(coarse.cell / fine.cell))
+            ci0 = int(round((fine.x0 - coarse.x0) / coarse.cell))
+            cj0 = int(round((fine.z0 - coarse.z0) / coarse.cell))
+            nci = (fine.cols - 1) // r
+            ncj = (fine.rows - 1) // r
+            for edge in (0, fine.rows - 1):
+                coarse.h[cj0 + edge // r, ci0:ci0 + nci + 1] = fine.h[edge, ::r]
+            for edge in (0, fine.cols - 1):
+                coarse.h[cj0:cj0 + ncj + 1, ci0 + edge // r] = fine.h[::r, edge]
+            for edge in (0, fine.rows - 1):
+                row = fine.h[edge]
+                idx = np.arange(fine.cols)
+                fine.h[edge] = np.interp(idx, idx[::r], row[::r])
+            for edge in (0, fine.cols - 1):
+                col = fine.h[:, edge]
+                idx = np.arange(fine.rows)
+                fine.h[:, edge] = np.interp(idx, idx[::r], col[::r])
+
+    def export(self, out_dir, prefix, material_of, skip=None):
+        """Writes one RGBA8 PNG per layer and returns (materials, [layer json]) for scene.json; material_of(x, z, y, slope_y)
+        names a material per cell (vectorised), skip(x, z) marks holes."""
+        from PIL import Image
+        self.stitch()
+        mats_per_layer = []
+        names = set()
+        for l in self.layers:
+            cx = (l.xs[:-1] + l.cell / 2)[None, :].repeat(l.rows - 1, 0)
+            cz = (l.zs[:-1] + l.cell / 2)[:, None].repeat(l.cols - 1, 1)
+            cy = (l.h[:-1, :-1] + l.h[1:, 1:] + l.h[:-1, 1:] + l.h[1:, :-1]) / 4
+            ny = l.normals_y()
+            slope = (ny[:-1, :-1] + ny[1:, 1:] + ny[:-1, 1:] + ny[1:, :-1]) / 4
+            mats = np.asarray(material_of(cx, cz, cy, slope)).astype(str)
+            holes = skip(cx, cz) if skip is not None else np.zeros(cx.shape, bool)
+            mats_per_layer.append((mats, holes))
+            names.update(np.unique(mats).tolist())
+        materials = sorted(names)
+        index = {n: i for i, n in enumerate(materials)}
+        layers = []
+        os.makedirs(out_dir, exist_ok=True)
+        for k, (l, (mats, holes)) in enumerate(zip(self.layers, mats_per_layer)):
+            lo, hi = float(l.h.min()), float(l.h.max())
+            step = max((hi - lo) / 65000.0, 0.002)
+            q = np.clip(np.round((l.h - lo) / step), 0, 65535).astype(np.uint32)
+            img = np.zeros((l.rows, l.cols, 4), np.uint8)
+            img[..., 0] = (q >> 8).astype(np.uint8)
+            img[..., 1] = (q & 255).astype(np.uint8)
+            m = np.zeros((l.rows, l.cols), np.uint8)
+            lut = np.vectorize(index.get, otypes=[np.uint8])
+            m[:-1, :-1] = lut(mats)
+            m[-1, :] = m[-2 if l.rows > 1 else -1, :]
+            m[:, -1] = m[:, -2 if l.cols > 1 else -1]
+            img[..., 2] = m
+            img[..., 3] = 255
+            img[:-1, :-1, 3] = np.where(holes, 0, 255)
+            name = f"{prefix}{k}.png"
+            Image.fromarray(img, "RGBA").save(os.path.join(out_dir, name), optimize=True)
+            l.h = lo + q.astype(np.float64) * step
+            layers.append({"png": name, "x0": float(l.x0), "z0": float(l.z0), "cell": float(l.cell), "minY": lo, "step": step,
+                           "cols": l.cols, "rows": l.rows})
+        return materials, layers
+
+    def extent(self):
+        l = self.layers[0]
+        return float(l.x0), float(l.z0), float(l.x1), float(l.z1)

@@ -1,0 +1,251 @@
+"""Writes a district for the engine's world stream (game/world_stream.cpp):
+
+* assets/maps/<id>/terrain<k>.png  - nested height grids (terrain.py), drawn and walked on by the engine
+* models/env/districts/<id>/terrain_palette.glb - one primitive per ground material, in material-index order
+* models/env/districts/<id>/<kind>_<cx>_<cz>.glb - the district meshes cut into 128 m chunks
+* models/env/districts/<id>/shell_<cx>_<cz>.glb - every building of a chunk merged into a plain box with roof and windows
+* assets/maps/<id>/props.bin + scene.json - all placed glbs with their draw tier and the point the tier is measured from
+
+Draw tiers: a building's walls, roofs and facade pieces are measured from the centre of its shell chunk, so a whole
+chunk swaps between full facades and its shell at once; floors, stairs and furniture are measured from the building
+itself and only drawn near it.
+"""
+
+import json
+import math
+import os
+import struct
+
+import numpy as np
+
+from . import ASSETS, ENV_DIR, TEX_DIR, kit
+from .glb import write_glb
+from .mesh import Mesh, Part
+from .textures import MATERIALS, write_material_textures
+
+ALWAYS, EXTERIOR, DECO, INTERIOR, SHELL = 0, 1, 2, 3, 4
+CHUNK = 128.0
+F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
+LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
+               "shell": F_SHADOW | F_VISIBLE}
+LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
+                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel")
+INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
+REC = struct.Struct("<HBB10f")
+
+
+def split_mesh(mesh, size=CHUNK):
+    out = {}
+    for mat, part in mesh.parts.items():
+        if not part.idx:
+            continue
+        pos = np.asarray(part.pos, np.float64).reshape(-1, 3)
+        nrm = np.asarray(part.nrm, np.float64).reshape(-1, 3)
+        uv = np.asarray(part.uv, np.float64).reshape(-1, 2)
+        tri = np.asarray(part.idx, np.int64).reshape(-1, 3)
+        cent = pos[tri].mean(axis=1)
+        keys = np.stack([np.floor(cent[:, 0] / size), np.floor(cent[:, 2] / size)], axis=1).astype(np.int64)
+        uniq, inverse = np.unique(keys, axis=0, return_inverse=True)
+        inverse = inverse.reshape(-1)
+        for k, (kx, kz) in enumerate(uniq):
+            sel = tri[inverse == k]
+            used, remap = np.unique(sel.reshape(-1), return_inverse=True)
+            p = Part()
+            p.pos, p.nrm, p.uv = pos[used], nrm[used], uv[used]
+            p.idx = remap.reshape(-1).tolist()
+            out.setdefault((int(kx), int(kz)), Mesh()).parts[mat] = p
+    return out
+
+
+def chunk_key(x, z):
+    return int(math.floor(x / CHUNK)), int(math.floor(z / CHUNK))
+
+
+def chunk_centre(key):
+    return (key[0] + 0.5) * CHUNK, (key[1] + 0.5) * CHUNK
+
+
+def shell_of(b, m, lit_hash):
+    style = kit.STYLES.get(b.style, kit.STYLES["brick"])
+    wall, roof = style["wall"], style["roof"]
+    top = b.top()
+    corners = [(0.0, 0.0), (b.W, 0.0), (b.W, -b.D), (0.0, -b.D)]
+    world = [b.world(x, 0, z) for x, z in corners]
+    for i in range(4):
+        a, c = world[i], world[(i + 1) % 4]
+        m.quad(wall, (a[0], b.base_y - 0.4, a[2]), (c[0], b.base_y - 0.4, c[2]), (c[0], b.base_y + top, c[2]), (a[0], b.base_y + top, a[2]),
+               facing=_outward(world, i))
+    if b.roof == "gable":
+        rise = b.D / 2 * kit.ROOF_PITCH
+        e0, e1 = b.world(-0.3, top, 0.3), b.world(b.W + 0.3, top, 0.3)
+        r0, r1 = b.world(-0.3, top + rise, -b.D / 2), b.world(b.W + 0.3, top + rise, -b.D / 2)
+        k0, k1 = b.world(-0.3, top, -b.D - 0.3), b.world(b.W + 0.3, top, -b.D - 0.3)
+        m.quad(roof, e0, e1, r1, r0, facing=_up_out(b, 1))
+        m.quad(roof, k1, k0, r0, r1, facing=_up_out(b, -1))
+        g = [b.world(0, top, 0), b.world(0, top + rise, -b.D / 2), b.world(0, top, -b.D)]
+        m.poly(wall, g, facing=_side(b, -1))
+        g = [b.world(b.W, top, 0), b.world(b.W, top + rise, -b.D / 2), b.world(b.W, top, -b.D)]
+        m.poly(wall, g, facing=_side(b, 1))
+    else:
+        m.poly(roof, [b.world(x, top + 0.9, z) for x, z in corners], facing=(0, 1, 0))
+        for i in range(4):
+            a, c = b.world(*_lift(corners[i], top + 0.9)), b.world(*_lift(corners[(i + 1) % 4], top + 0.9))
+            lo_a, lo_c = b.world(*_lift(corners[i], top)), b.world(*_lift(corners[(i + 1) % 4], top))
+            m.quad(wall, lo_a, lo_c, c, a, facing=_outward(world, i))
+    for k in range(b.floors):
+        y0 = b.storey_base(k)
+        h = b.storey_height(k)
+        for side in range(4):
+            n = b.bw if side in (0, 2) else b.bd
+            for i in range(n):
+                t = i + 0.5
+                lx, lz, nx, nz = b._side_point(("front", "right", "back", "left")[side], t)
+                ax, az = (nz, -nx) if side in (0, 2) else (nz, -nx)
+                half = 0.55 if not (b.hall and k == 0) else 1.1
+                wy0 = y0 + (1.0 if k == 0 else 0.8)
+                wy1 = wy0 + min(h - 1.5, 2.6 if b.hall and k == 0 else 1.7)
+                off = 0.04
+                pts = [(lx - ax * half + nx * off, wy0, lz - az * half + nz * off), (lx + ax * half + nx * off, wy0, lz + az * half + nz * off),
+                       (lx + ax * half + nx * off, wy1, lz + az * half + nz * off), (lx - ax * half + nx * off, wy1, lz - az * half + nz * off)]
+                lit = lit_hash(b.name, k, side, i) % 10 < 3
+                wp = [b.world(*p) for p in pts]
+                nw = b.world(lx + nx, 0, lz + nz)
+                c0 = b.world(lx, 0, lz)
+                m.quad("glass_lit" if lit else "glass_dark", *wp, facing=(nw[0] - c0[0], 0, nw[2] - c0[2]))
+
+
+def _lift(c, y):
+    return c[0], y, c[1]
+
+
+def _outward(world, i):
+    a, c = np.asarray(world[i])[[0, 2]], np.asarray(world[(i + 1) % 4])[[0, 2]]
+    centre = np.mean(np.asarray(world)[:, [0, 2]], axis=0)
+    e = c - a
+    nrm = np.array([e[1], -e[0]])
+    if np.dot((a + c) / 2 - centre, nrm) < 0:
+        nrm = -nrm
+    return (nrm[0], 0, nrm[1])
+
+
+def _up_out(b, sgn):
+    o, f = b.world(0, 0, 0), b.world(0, 0, 1)
+    return ((f[0] - o[0]) * sgn, 1.0, (f[2] - o[2]) * sgn)
+
+
+def _side(b, sgn):
+    o, f = b.world(0, 0, 0), b.world(1, 0, 0)
+    return ((f[0] - o[0]) * sgn, 0.0, (f[2] - o[2]) * sgn)
+
+
+def classify(glb, layer, owner):
+    name = os.path.splitext(os.path.basename(glb))[0]
+    if owner is not None:
+        if "/furniture/" in glb or name.startswith(INTERIOR_PREFIXES):
+            return INTERIOR, "building"
+        return EXTERIOR, "chunk"
+    if "/transit/" in glb or name in LANDMARK_PROPS:
+        return ALWAYS, "own"
+    if name.startswith("prop_tree") or name == "prop_conifer":
+        return EXTERIOR, "own"
+    if layer == "collision":
+        return ALWAYS, "own"
+    if layer == "deco" or name.startswith("prop_"):
+        return DECO, "own"
+    return EXTERIOR, "own"
+
+
+def write_district(d):
+    tex = write_material_textures(TEX_DIR)
+    rel_dir = f"models/env/districts/{d.id}"
+    out = os.path.join(ASSETS, rel_dir)
+    map_dir = os.path.join(ASSETS, "maps", d.id)
+    os.makedirs(out, exist_ok=True)
+    os.makedirs(map_dir, exist_ok=True)
+    for f in os.listdir(out):
+        if f.endswith(".glb"):
+            os.remove(os.path.join(out, f))
+    for f in os.listdir(map_dir):
+        if f.startswith("terrain") and f.endswith(".png") or f in ("collision.glb", "navmesh.bin", "props.bin"):
+            os.remove(os.path.join(map_dir, f))
+
+    materials, layers = d.terrain.export(map_dir, "terrain", d.ground_material, d.terrain_holes)
+    palette = Mesh()
+    for k, name in enumerate(materials):
+        palette.quad(name, (k, 0, 0), (k + 1, 0, 0), (k + 1, 0, 1), (k, 0, 1), facing=(0, 1, 0))
+    palette_rel = f"{rel_dir}/terrain_palette.glb"
+    write_glb(os.path.join(ASSETS, palette_rel), palette, TEX_DIR, tex)
+
+    records = []
+    stats = {"chunks": 0, "triangles": 0}
+
+    def ground(x, z):
+        return float(d.terrain.height(x, z))
+
+    def add(glb, flags, lod, pos, yaw, scale, anchor):
+        records.append((glb, flags, lod, pos, yaw, scale, anchor))
+
+    meshes = [("s", d.structure, "solid", ALWAYS), ("d", d.deco, "deco", EXTERIOR), ("c", d.collide, "collision", ALWAYS)]
+    meshes += [(f"x{k}", m, "solid", ALWAYS) for k, m in enumerate(d.extra_meshes)]
+    for kind, mesh, layer, lod in meshes:
+        for key, sub in sorted(split_mesh(mesh).items()):
+            rel = f"{rel_dir}/{kind}_{key[0]}_{key[1]}.glb"
+            stats["triangles"] += write_glb(os.path.join(ASSETS, rel), sub, TEX_DIR, tex)
+            stats["chunks"] += 1
+            cx, cz = chunk_centre(key)
+            add(rel, LAYER_FLAGS[layer], lod, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), (cx, ground(cx, cz), cz))
+
+    from .buildings import fixed_hash
+    shells = {}
+    centres = []
+    for b in d.buildings:
+        c = b.world(b.W / 2, b.top() / 2, -b.D / 2)
+        centres.append(c)
+        key = chunk_key(c[0], c[2])
+        shell_of(b, shells.setdefault(key, Mesh()), fixed_hash)
+    chunk_anchor = {}
+    for key, mesh in sorted(shells.items()):
+        rel = f"{rel_dir}/shell_{key[0]}_{key[1]}.glb"
+        write_glb(os.path.join(ASSETS, rel), mesh, TEX_DIR, tex)
+        cx, cz = chunk_centre(key)
+        chunk_anchor[key] = (cx, ground(cx, cz), cz)
+        add(rel, LAYER_FLAGS["shell"], SHELL, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), chunk_anchor[key])
+
+    for glb, pos, yaw, layer, scale, owner in d.instances:
+        lod, mode = classify(glb, layer, owner)
+        if mode == "building":
+            anchor = centres[owner]
+        elif mode == "chunk":
+            c = centres[owner]
+            anchor = chunk_anchor[chunk_key(c[0], c[2])]
+        else:
+            anchor = pos
+        add(glb, LAYER_FLAGS[layer], lod, pos, yaw, scale, anchor)
+
+    table = sorted({r[0] for r in records})
+    index = {g: i for i, g in enumerate(table)}
+    assert len(table) < 65536
+    with open(os.path.join(map_dir, "props.bin"), "wb") as f:
+        for glb, flags, lod, pos, yaw, scale, anchor in records:
+            f.write(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor))
+
+    x0, z0, x1, z1 = d.bounds
+    scene = {
+        "id": d.id, "name": d.name, "motto": d.motto, "skybox": d.sky, "navmesh": "",
+        "sunDir": list(d.sun_dir), "sunColor": list(d.sun_color), "fogColor": list(d.fog), "fogDensity": d.fog_density,
+        "ambientBounce": list(d.ambient), "iblIntensity": d.ibl, "timeOfDay": d.time_of_day,
+        "groundY": round(float(d.spawn[1]), 3),
+        "bounds": [x0, z0, x1, z1], "playerSpawn": [round(float(v), 3) for v in d.spawn], "spawnYaw": round(d.spawn_yaw, 4),
+        "underground": d.underground,
+        "terrain": {"palette": palette_rel, "materials": materials, "tiles": [MATERIALS[m]["tile"] for m in materials], "layers": layers},
+        "propTable": table, "propsBin": "props.bin", "props": [],
+        "lights": d.lights, "probes": d.probes, "steamVents": d.vents, "pois": d.pois,
+        "nav": {"nodes": [[round(n[0], 2), round(n[1], 2), round(n[2], 2), k] for n, k in zip(d.nodes, d.node_kind)],
+                "edges": [list(e) for e in d.edges]},
+        "buildings": list(d.records.values()),
+    }
+    with open(os.path.join(map_dir, "scene.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(scene, f, separators=(",", ":"))
+    stats.update({"props": len(records), "glbs": len(table), "buildings": len(d.buildings), "shells": len(shells), "nodes": len(d.nodes),
+                  "lights": len(d.lights), "terrain": [(l["cols"], l["rows"], l["cell"]) for l in layers]})
+    return stats

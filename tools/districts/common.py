@@ -63,7 +63,8 @@ def _near_street(d, x, z, margin):
 
 
 def _in_building(d, x, z):
-    for fp in d.footprints:
+    probe = [(x - 2, z - 2), (x + 2, z - 2), (x + 2, z + 2), (x - 2, z + 2)]
+    for fp in d.footprints_near(probe):
         xs = [p[0] for p in fp]
         zs = [p[1] for p in fp]
         if min(xs) - 2 < x < max(xs) + 2 and min(zs) - 2 < z < max(zs) + 2:
