@@ -46,7 +46,7 @@ def frontage(d, street, side, s0, s1, style, uses, prefix, widths=(2, 3, 3, 4), 
         use = uses[(h >> 12) % len(uses)]
         W = bw * BAY
         if s + W > s1:
-            if bw > 2:
+            if bw > min(widths):
                 k += 1
                 continue
             break
