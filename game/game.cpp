@@ -119,9 +119,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         t.collisionRadius = v.collisionRadius;
         types.push_back(t);
     }
-    pbrBank_.preloadAllCharacterAssets(*meshes_);
+    pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
     pbrBank_.preloadAllEnvAssets(*meshes_);
-    useCustomPbrCharacters_ = pbrBank_.find("models/bodies/human_m.glb") != nullptr;
+    useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
     if (!useCustomPbrCharacters_) {
         if (crowd_) crowd_->startBuild();
         buildCharacterModels();
