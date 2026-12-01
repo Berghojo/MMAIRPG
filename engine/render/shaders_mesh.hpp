@@ -435,6 +435,7 @@ void conceptWear(inout Surface s, int type, float curv, vec3 N) {
   }
 }
 vec3 conceptLight(Surface s, vec3 wp) {
+  if (playtestLighting()) return vec3(0.0);
   vec3 V = normalize(u_camPos.xyz - wp);
   float nv = clamp(dot(s.N, V), 0.0, 1.0);
   float env = dot(skyRadiance(vec3(0.0, 1.0, 0.0), 3.0), vec3(0.2126, 0.7152, 0.0722)) * u_misc.x * u_fog.w;
@@ -486,6 +487,7 @@ vec3 studioFillLight(Surface s, vec3 wp, int type) {
 }
 
 vec3 characterFillLight(Surface s, vec3 wp, int type) {
+  if (playtestLighting()) return vec3(0.0);
   if (u_weather.w >= 0.5) return studioFillLight(s, wp, type);
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
@@ -584,6 +586,11 @@ float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
 }
 
 void shadeBody(Surface s, vec3 skinNormal, float underwear, vec3 wp, out vec3 direct, out vec3 ambient) {
+  if (playtestLighting()) {
+    direct = s.emissive;
+    ambient = playtestAmbient(s.albedo, s.N);
+    return;
+  }
   if (underwear >= 1.0) {
     shade(s, wp, direct, ambient);
     return;

@@ -67,6 +67,8 @@ struct GameOptions {
     bool showcaseHidden = false;
     float fixedExposure = 0.0f;
     bool studio = false;
+    /** Flat ambient lighting for playtests (--licht spieltest, default); false = the full lighting path. F12 toggles. */
+    bool playtestLighting = true;
     bool turnaroundPose = false;
     float turnaroundArmDegrees = 43.0f;
     float turnaroundLegDegrees = 2.9f;
@@ -262,6 +264,8 @@ private:
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();
     void cycleArtStyle();
+    void applyLightingMode(mm::RenderSettings& rs) const;
+    void toggleLightingMode();
     /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
     float characterPixels(float scale, float distance) const;
 

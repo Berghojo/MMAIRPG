@@ -148,6 +148,14 @@ struct RenderSettings {
     float terrainParallax = 16.0f;
     // clustered point lights, lamp haze volume, steam pool
     GaslightSettings gaslight;
+    /** Playtest lighting: albedo under a flat sky/ground ambient (playtestAmbient), no sun, shadows, SSAO, reflections,
+     *  gas lights, haze, contact shadows or bloom. The full lighting stays behind this switch. */
+    bool playtestLighting = false;
+    float playtestAmbient = 1.0f;
+
+    bool shadowsOn() const { return shadows && !playtestLighting; }
+    bool ssaoOn() const { return ssao && !playtestLighting; }
+    bool bloomOn() const { return bloom && !playtestLighting; }
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
     static RenderSettings preset(Quality q);

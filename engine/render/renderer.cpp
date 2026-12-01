@@ -453,7 +453,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     f.time = float(std::fmod(time_, 3600.0));
 
     gaslight_->configure(settings.gaslight, env.haze);
-    f.gasLights = !settings.studio && gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
+    f.gasLights = !settings.studio && !settings.playtestLighting && gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
     f.gasHaze = f.gasLights && gaslight_->hazeActive();
     f.city = city_ && settings.city && !settings.studio && !settings.authoredScene;
 
@@ -472,15 +472,15 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     const Vec2 so = hf_.seedOffset();
     ubo.seed = {so.x, so.y, Heightfield::SEA_LEVEL, env.cloudCoverage};
     for (int i = 0; i < CASCADES; ++i) ubo.shadowMat[i] = cascadeMat_[size_t(i)];
-    ubo.cascadeSplits = {cascadeEnd_[0], cascadeEnd_[1], cascadeEnd_[2], settings.shadows ? cascadeEnd_[3] : -1.0f};
+    ubo.cascadeSplits = {cascadeEnd_[0], cascadeEnd_[1], cascadeEnd_[2], settings.shadowsOn() ? cascadeEnd_[3] : -1.0f};
     ubo.cascadeTexel = {cascadeTexel_[0], cascadeTexel_[1], cascadeTexel_[2], cascadeTexel_[3]};
     ubo.misc = {skyScale, f.night, float(frame_ % 1024), cam.zNear};
-    ubo.focus = v4(focus, 0);
+    ubo.focus = v4(focus, settings.playtestLighting ? 1.0f : 0.0f);
     const ClusterGrid& cg = gaslight_->grid();
     ubo.lightGrid = {float(cg.nx), float(cg.ny), float(cg.nz), f.gasLights ? float(gaslight_->stride()) : 0.0f};
     ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), f.gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
     ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), settings.studio ? 1.0f : 0.0f};
-    ubo.fogTint = v4(env.fogTint, 0);
+    ubo.fogTint = v4(env.fogTint, settings.playtestAmbient);
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(FrameUbo));
 
     // flat city district, read by Heightfield::glsl() (terrain, grass, water, resolve)
@@ -501,7 +501,7 @@ const ArtStyle& Renderer::activeStyle() const { return settings.studio ? default
 
 void Renderer::uploadStyleUniforms() {
     StyleUbo ubo = styleUniforms(activeStyle());
-    if (!settings.bloom) ubo.bloomStrength = 0;
+    if (!settings.bloomOn()) ubo.bloomStrength = 0;
     gl::BindBufferRange(gl::UNIFORM_BUFFER, STYLE_UBO, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(StyleUbo));
 }
 
@@ -772,7 +772,7 @@ void Renderer::renderShadows(const FrameState& f) {
     gl::Enable(gl::DEPTH_TEST);
     gl::DepthMask(gl::TRUE_);
     setBlend(BlendMode::None);
-    if (!settings.shadows) return;
+    if (!settings.shadowsOn()) return;
     GpuScope g(timers_, "Schatten");
     gl::Enable(gl::DEPTH_CLAMP);  // casters behind the near plane are pancaked
     gl::Enable(gl::POLYGON_OFFSET_FILL);
@@ -881,7 +881,7 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
     {
         GpuScope g(timers_, "SSAO");
         const int hw = std::max(1, f.w / 2), hh = std::max(1, f.h / 2);
-        if (settings.ssao) {
+        if (settings.ssaoOn()) {
             aoFbo_->bind(hw, hh);
             ssao_->use();
             drawFullscreen();
@@ -973,7 +973,7 @@ void Renderer::renderPost(const FrameState& f) {
     exposureCs_->dispatch(1);
     gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
-    if (settings.bloom) {
+    if (settings.bloomOn()) {
         auto bindLevel = [&](int i) { bloomFbo_[size_t(i)]->bind(bloom_[size_t(i)].desc().width, bloom_[size_t(i)].desc().height); };
         bindLevel(0);
         resolved_.bind(0);

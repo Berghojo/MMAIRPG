@@ -289,6 +289,10 @@ void main() {
     ambient += mix(vec3(0.42), s.albedo * 1.4, s.metal) * keyRimCol * (rim * envMag * 0.55);
   }
 
+  if (playtestLighting()) {
+    direct = s.emissive;
+    ambient = playtestAmbient(s.albedo, s.N);
+  }
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
 }

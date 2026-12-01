@@ -168,7 +168,7 @@ void main() {
     o_color = vec4(direct + texelFetch(u_ambient, px, 0).rgb * ao, 1.0);
     return;
   }
-  vec3 color = direct * contactShadow(world, depth) + texelFetch(u_ambient, px, 0).rgb * ao;
+  vec3 color = playtestLighting() ? direct + texelFetch(u_ambient, px, 0).rgb : direct * contactShadow(world, depth) + texelFetch(u_ambient, px, 0).rgb * ao;
   o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, u_misc.w / depth), 1.0);  // GASLIGHT
 }
 )";

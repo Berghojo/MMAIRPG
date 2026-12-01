@@ -35,6 +35,9 @@ using namespace mm;
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
 constexpr float STUDIO_EXPOSURE = 0.25f;
+constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
+constexpr float PLAYTEST_AMBIENT_SURFACE = 1.0f;
+constexpr float PLAYTEST_AMBIENT_UNDERGROUND = 0.8f;
 constexpr float STUDIO_KEY_FRONT = 0.7f;
 constexpr float STUDIO_KEY_SIDE = 0.5f;
 constexpr float STUDIO_KEY_HEIGHT = 0.8f;
@@ -413,10 +416,23 @@ void Game::applyRenderSettings(const RenderSettings& preset) {
     rs = preset;
     rs.style = mm::artStyle(opts_.artStyle);
     rs.fixedExposure = opts_.fixedExposure;
+    applyLightingMode(rs);
     if (!opts_.studio) return;
     rs.studio = true;
     rs.city = rs.vegetation = rs.grass = rs.bloom = rs.ssao = false;
     if (rs.fixedExposure <= 0) rs.fixedExposure = STUDIO_EXPOSURE;
+}
+
+void Game::applyLightingMode(RenderSettings& rs) const {
+    rs.playtestLighting = opts_.playtestLighting && !opts_.studio;
+    rs.playtestAmbient = map_.id == MapId::Atoxic ? PLAYTEST_AMBIENT_UNDERGROUND : PLAYTEST_AMBIENT_SURFACE;
+}
+
+void Game::toggleLightingMode() {
+    opts_.playtestLighting = !opts_.playtestLighting;
+    applyLightingMode(renderer_->settings);
+    renderer_->invalidateShadows();
+    std::printf("Licht: %s\n", opts_.playtestLighting ? "Spieltest (Umgebungslicht)" : "voll");
 }
 
 void Game::cycleArtStyle() {
@@ -640,6 +656,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
     renderer_->setDistrictTheme(int(map_.id));
+    applyLightingMode(renderer_->settings);
     if (!authoredMap_.loaded) {
         const std::vector<StaticInstance> cityInst = cityInstances(city_);
         renderer_->updateCityInstances(cityInst);
@@ -1101,6 +1118,7 @@ void Game::update(float dt) {
         }
         RenderSettings& rs = renderer_->settings;
         if (pressed(in, Control::Style)) cycleArtStyle();
+        if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
