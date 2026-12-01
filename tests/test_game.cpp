@@ -4585,6 +4585,24 @@ TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waff
     CHECK(game::weaponFromAsset(game::Weapon::Rifle));
 }
 
+TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt im Waffenbudget jeder LOD-Stufe") {
+    const game::CharacterLodPolicy policy;
+    std::array<size_t, game::CHARACTER_LODS> mostMain{}, mostOff{};
+    auto measure = [&](const char* name, std::array<size_t, game::CHARACTER_LODS>& most) {
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/weapons/" + name + ".mmm");
+        if (!asset) return;
+        for (size_t lod = 0; lod < most.size() && lod < size_t(asset->lodCount); ++lod) {
+            size_t sum = 0;
+            for (const game::ModelAssetPart& part : asset->parts) sum += part.lods[lod].triangles();
+            most[lod] = std::max(most[lod], sum);
+        }
+    };
+    for (int w = 1; w < int(game::Weapon::Count); ++w) measure(game::weaponAssetName(game::Weapon(w)), mostMain);
+    for (int o = 1; o < int(game::Offhand::Count); ++o) measure(game::offhandAssetName(game::Offhand(o)), mostOff);
+    for (size_t lod = 0; lod < mostMain.size(); ++lod) CHECK(mostMain[lod] + mostOff[lod] <= policy.weaponTriangles(int(lod)) * 2 + 32);
+    CHECK(mostMain[0] > 4000);
+}
+
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
     constexpr float NEAR_JOINT = 0.35f;
     constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;

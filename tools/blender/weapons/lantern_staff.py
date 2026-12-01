@@ -8,7 +8,7 @@ from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, ring
 from mm_steam import GRIP_Y, bolt_circle, gauge, grip_wrap, ribs, stack, steam_cylinder, valve_wheel
 
 LODS = [
-    {"round": 16, "fine": 12, "scroll": 32, "detail": True, "ridges": True},
+    {"round": 16, "fine": 10, "scroll": 28, "detail": True, "ridges": True},
     {"round": 8, "fine": 6, "scroll": 14, "detail": True, "ridges": False},
     {"round": 6, "fine": 4, "scroll": 9, "detail": False, "ridges": False},
 ]
