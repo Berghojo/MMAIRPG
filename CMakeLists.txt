@@ -96,6 +96,7 @@ add_library(mm_game_logic STATIC
   game/content/model_asset.cpp
   game/content/garment_asset.cpp
   game/content/weapons.cpp
+  game/content/projectile_props.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
   game/content/armour_assets.cpp
@@ -209,7 +210,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/pbr_assets.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

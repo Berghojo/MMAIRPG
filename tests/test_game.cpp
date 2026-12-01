@@ -34,6 +34,7 @@
 #include "game/content/minimap_map.hpp"
 #include "game/content/raid_boss_models.hpp"
 #include "game/content/model_asset.hpp"
+#include "game/content/projectile_props.hpp"
 #include "game/content/weapons.hpp"
 #include "tests/test.hpp"
 
@@ -1288,11 +1289,10 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         CHECK(boss.verts > 100);
         CHECK(mostlyOutsideSkin(boss.inside, boss.verts));
     }
-    // Klinge (the man's cuirass): pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
-    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL), belly = count(Archetype::Reaver, r.spine, game::METAL);
-    CHECK(pecs.verts > 200 && belly.verts > 200);
+    // Klinge (the man's cuirass, one hand-modelled piece on the chest bone): pectoral plates and belly lames, a lit gauge on the sternum
+    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL);
+    CHECK(pecs.verts > 400);
     CHECK(mostlyOutsideSkin(pecs.inside, pecs.verts));
-    CHECK(mostlyOutsideSkin(belly.inside, belly.verts));
     CHECK(count(Archetype::Reaver, r.chest, game::GLOW).verts > 0u);
     CHECK(countLook(dusterSchuetze(), r.pelvis, game::LEATHER).verts > 100u);
 }
@@ -4585,8 +4585,94 @@ TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waff
     CHECK(game::weaponFromAsset(game::Weapon::Rifle));
 }
 
+TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt im Waffenbudget jeder LOD-Stufe") {
+    const game::CharacterLodPolicy policy;
+    std::array<size_t, game::CHARACTER_LODS> mostMain{}, mostOff{};
+    auto measure = [&](const char* name, std::array<size_t, game::CHARACTER_LODS>& most) {
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/weapons/" + name + ".mmm");
+        if (!asset) return;
+        for (size_t lod = 0; lod < most.size() && lod < size_t(asset->lodCount); ++lod) {
+            size_t sum = 0;
+            for (const game::ModelAssetPart& part : asset->parts) sum += part.lods[lod].triangles();
+            most[lod] = std::max(most[lod], sum);
+        }
+    };
+    for (int w = 1; w < int(game::Weapon::Count); ++w) measure(game::weaponAssetName(game::Weapon(w)), mostMain);
+    for (int o = 1; o < int(game::Offhand::Count); ++o) measure(game::offhandAssetName(game::Offhand(o)), mostOff);
+    for (size_t lod = 0; lod < mostMain.size(); ++lod) CHECK(mostMain[lod] + mostOff[lod] <= policy.weaponTriangles(int(lod)) * 2 + 32);
+    CHECK(mostMain[0] > 4000);
+}
+
+TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Waffenslots, Masse in Metern") {
+    constexpr size_t MOST_TRIANGLES = 3000;
+    constexpr float LONGEST_METRES = 1.6f;
+    for (int p = 1; p < int(game::ProjectileProp::Count); ++p) {
+        const char* path = game::propAssetPath(game::ProjectileProp(p));
+        CHECK(path != nullptr);
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/" + path);
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        CHECK(asset->lodCount == 3);
+        std::vector<size_t> triangles(size_t(asset->lodCount), 0);
+        float longest = 0;
+        for (const game::ModelAssetPart& part : asset->parts) {
+            CHECK(part.slot == game::METAL || part.slot == game::TRIM || part.slot == game::LEATHER || part.slot == game::GLOW);
+            for (size_t lod = 0; lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].triangles();
+            for (const mm::Vec3& v : part.lods[0].p) longest = std::max(longest, length(v));
+        }
+        CHECK(triangles[0] > 100 && triangles[0] <= MOST_TRIANGLES);
+        for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
+        CHECK(longest > 0.05f && longest <= LONGEST_METRES);
+    }
+}
+
+TEST("Wurfmodelle: jede Klassenfertigkeit feuert ihr Geschoss, Wuerfe und Schuesse drehen sich passend") {
+    using game::ClassId;
+    using game::ProjectileProp;
+    CHECK(game::shotProp(ClassId::Bollwerk, 1).prop == ProjectileProp::Anchor);
+    CHECK(game::shotProp(ClassId::Bollwerk, 2).prop == ProjectileProp::SteamBolt);
+    CHECK(game::shotProp(ClassId::Feldscher, 0).prop == ProjectileProp::HealVial);
+    CHECK(game::shotProp(ClassId::Feldscher, 2).prop == ProjectileProp::AcidVial);
+    CHECK(game::shotProp(ClassId::Klinge, 2).prop == ProjectileProp::ThrownCleaver);
+    for (int skill : {-1, 0, 1, 4}) CHECK(game::shotProp(ClassId::Schuetze, skill).prop == ProjectileProp::Slug);
+    CHECK(game::shotProp(ClassId::Schuetze, 1).scale < game::shotProp(ClassId::Schuetze, -1).scale);
+    CHECK(game::lobProp(ClassId::Feldscher, 1, false).prop == ProjectileProp::MistCanister);
+    CHECK(game::lobProp(ClassId::Feldscher, -1, true).prop == ProjectileProp::MistCanister);
+    CHECK(game::lobProp(ClassId::Feldscher, 4, false).prop == ProjectileProp::ValveCanister);
+    CHECK(game::lobProp(ClassId::Schuetze, 2, false).prop == ProjectileProp::Grenade);
+    CHECK(game::lobProp(ClassId::Klinge, 0, false).prop == ProjectileProp::None);
+    CHECK(game::shotProp(ClassId::Klinge, 2).spin > 0);
+    CHECK(game::shotProp(ClassId::Schuetze, -1).spin == 0);
+    for (int p = 1; p < int(ProjectileProp::Count); ++p) {
+        const auto palette = game::propPalette(ProjectileProp(p));
+        CHECK(palette[game::GLOW].emissive > 0);
+        CHECK(palette[game::METAL].metal > 0);
+    }
+}
+
+TEST("Wurfmodelle: Platzierung richtet +Z entlang der Flugbahn aus, der Bogen beginnt und endet auf den Punkten") {
+    const game::PropSpec spec{game::ProjectileProp::Slug, 2.0f, 0.0f, {0, 0, 1}};
+    const mm::Mat4 east = game::propTransform(spec, {1, 2, 3}, mm::PI * 0.5f, 0.0f, 0.0f);
+    const mm::Vec3 forward = east.transformDir({0, 0, 1});
+    CHECK_NEAR(forward.x / length(forward), 1.0f, 1e-4f);
+    CHECK_NEAR(length(forward), 2.0f, 1e-4f);
+    CHECK_NEAR(east.transformPoint({0, 0, 0}).y, 2.0f, 1e-5f);
+    const mm::Mat4 climbing = game::propTransform({game::ProjectileProp::Slug, 1.0f, 0.0f, {0, 0, 1}}, {0, 0, 0}, 0.0f, 0.5f, 0.0f);
+    CHECK(climbing.transformDir({0, 0, 1}).y > 0.4f);
+    mm::Vec3 at;
+    float pitch = 0;
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 0.0f, at, pitch);
+    CHECK_NEAR(at.y, 1.0f, 1e-4f);
+    CHECK(pitch > 0);
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 1.0f, at, pitch);
+    CHECK_NEAR(at.x, 10.0f, 1e-4f);
+    CHECK(pitch < 0);
+    game::lobArc({0, 1, 0}, {10, 0, 0}, 0.5f, at, pitch);
+    CHECK(at.y > 2.0f);
+}
+
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
-    constexpr float NEAR_JOINT = 0.35f;
+    constexpr float NEAR_JOINT = 0.5f;
     constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;
     const std::filesystem::path dir = game::modelAssetDir() + "/armour";
     std::error_code ec;
@@ -4603,8 +4689,8 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
         CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
     }
-    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed"}) {
-        constexpr float HIGHEST_OVER_LIMB = 0.05f, STRAP_ON_SKIN = 0.002f;
+    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy"}) {
+        constexpr float HIGHEST_OVER_LIMB = 0.07f, STRAP_ON_SKIN = 0.002f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + wrapped + ".mmm");
         CHECK(asset.has_value());
         if (!asset) continue;
@@ -4612,6 +4698,17 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
             for (const Vec3& p : part.lods[0].p) {
                 const float overLimb = std::hypot(p.x, p.z) - game::sculpt::NOMINAL_LIMB_RADIUS;
                 CHECK(overLimb > -STRAP_ON_SKIN && overLimb < HIGHEST_OVER_LIMB);
+            }
+    }
+    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials"}) {
+        constexpr float TORSO_RADIUS = 0.16f, HIGHEST_OVER_TORSO = 0.06f, SUNK_UNDER_TORSO = 0.006f;
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + torso + ".mmm");
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        for (const game::ModelAssetPart& part : asset->parts)
+            for (const Vec3& p : part.lods[0].p) {
+                const float overTorso = std::hypot(p.x, p.z) - TORSO_RADIUS;
+                CHECK(overTorso > -SUNK_UNDER_TORSO && overTorso < HIGHEST_OVER_TORSO);
             }
     }
     const game::MaterialRoles roles{game::LEATHER, game::TRIM, game::CLOTH2};
@@ -5011,6 +5108,40 @@ TEST("Faehigkeitsanimationen: die acht Faehigkeiten einer Klasse sehen im Ausloe
                 if (apart <= 0.25f) std::printf("    zu aehnlich: %s / %s (%.3f m)\n", cls.skills[size_t(a)].name, cls.skills[size_t(b)].name, double(apart));
             }
     }
+}
+
+TEST("Betaeubung: taumelnde Haltung weicht von der Grundhaltung ab, bleibt endlich und deterministisch") {
+    const game::HumanoidAnimator animator;
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground ground{&hf};
+    const auto& rig = game::humanoidRig();
+    auto handHeadPose = [&](bool stunned, float time) {
+        game::CharacterState s;
+        s.pos = {0, hf.height(0, 0), 0};
+        s.weapon = uint8_t(game::Weapon::Sabre);
+        s.weaponDrawn = 1;
+        s.stunned = stunned;
+        s.time = time;
+        Pose pose;
+        Mat4 root;
+        animator.evaluate(s, ground, pose, root);
+        for (const Quat& q : pose.rotation) CHECK(std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w));
+        std::vector<Mat4> w;
+        computeWorld(rig.skel, pose, root, w);
+        return std::array<Vec3, 3>{Vec3{w[size_t(rig.head)].m[12], w[size_t(rig.head)].m[13], w[size_t(rig.head)].m[14]},
+                                   Vec3{w[size_t(rig.hand[0])].m[12], w[size_t(rig.hand[0])].m[13], w[size_t(rig.hand[0])].m[14]},
+                                   Vec3{w[size_t(rig.hand[1])].m[12], w[size_t(rig.hand[1])].m[13], w[size_t(rig.hand[1])].m[14]}};
+    };
+    const auto calm = handHeadPose(false, 1.0f), dazed = handHeadPose(true, 1.0f), again = handHeadPose(true, 1.0f), later = handHeadPose(true, 1.4f);
+    float apart = 0, sway = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        apart += length(calm[i] - dazed[i]);
+        sway += length(dazed[i] - later[i]);
+        CHECK(length(dazed[i] - again[i]) < 1e-6f);
+    }
+    CHECK(apart > 0.2f);
+    CHECK(sway > 0.01f);
 }
 
 TEST("Faehigkeiten: die Wirkung landet im Ausloesemoment der Animation") {

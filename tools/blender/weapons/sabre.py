@@ -6,12 +6,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from mm_kit import Model, arguments, blade, box, frame, lathe, new_scene, preview, save_and_export, scale, \
     sweep, translate, tube
-from mm_steam import GRIP_Y, gauge, grip_wrap, pommel, stack, steam_cylinder
+from mm_steam import GRIP_Y, gauge, grip_wrap, pommel, ribs, stack, steam_cylinder, stud_row, valve_wheel
 
 LODS = [
-    {"along": 18, "round": 12, "fine": 6, "ridges": True, "detail": True},
-    {"along": 10, "round": 8, "fine": 4, "ridges": False, "detail": True},
-    {"along": 5, "round": 5, "fine": 0, "ridges": False, "detail": False},
+    {"along": 28, "round": 20, "fine": 10, "ridges": True, "detail": True, "rich": True},
+    {"along": 14, "round": 10, "fine": 5, "ridges": False, "detail": True, "rich": False},
+    {"along": 6, "round": 5, "fine": 0, "ridges": False, "detail": False, "rich": False},
 ]
 
 BLADE_START = 0.074
@@ -116,12 +116,53 @@ def steam_drive(model, d):
         model.vent(f"piston_vent_{side}", (side * 0.0128, GRIP_Y - 0.016, 0.094), (side * 0.5, 0.5, -0.7), 0.04)
 
 
+def inlay(model, d):
+    if not d["rich"]:
+        return
+    brass, marks = [], []
+    n = 14
+    for side in (1, -1):
+        for lane, share in ((0, 0.78), (1, 0.42)):
+            for k in range(n):
+                if lane == 1 and k % 2:
+                    continue
+                t0, t1 = 0.05 + 0.82 * k / n, 0.05 + 0.82 * (k + 0.62) / n
+                tm = (t0 + t1) / 2
+                zc, yc = station(tm), edge_y(tm) + share * width(tm)
+                x = half_thickness(zc, yc) + 0.0004
+                piece = box((side * x, yc, zc), (0.0007, 0.0035 if lane == 0 else 0.0022, BLADE_LENGTH * (t1 - t0) / 2), 0.0, 1)
+                (brass if lane == 0 else marks).append(piece)
+    model.add("blade_inlay", "TRIM", brass)
+    model.add("blade_ticks", "METAL", marks)
+    studs = [box((0, spine_y(0.1 + 0.09 * k) + 0.0025, station(0.1 + 0.09 * k)), (SPINE_HALF + 0.0012, 0.0028, 0.036), 0.0006, 1)
+             for k in range(9)]
+    model.add("spine_studs", "TRIM", studs)
+
+
+def guard_detail(model, d):
+    if not d["rich"]:
+        return
+    studs = []
+    for side in (1, -1):
+        studs += stud_row((side * 0.0125, GRIP_Y - 0.048, GUARD_Z + 0.009), (side * 0.0125, GRIP_Y + 0.044, GUARD_Z + 0.009),
+                          (side, 0, 0), 5, 0.0038)
+    model.add("guard_studs", "TRIM", studs)
+    rings = [tube(0.0158, z - 0.0015, z + 0.0015, d["round"], 0.0, translate(0, GRIP_Y, 0)) for z in (-0.074, -0.066, -0.058)]
+    rings += ribs(0.0, GRIP_Y, 0.046, 0.058, 0.0165, 3, 0.003, d["round"])
+    model.add("grip_rings", "METAL", rings)
+    hub = (-0.0175, GRIP_Y + 0.03, GUARD_Z - 0.004)
+    model.add("valve_wheel", "TRIM", valve_wheel(hub, (-1, 0, 0), 0.0125, 4, 10), motion="spin", pivot=hub,
+              axis=(-1, 0, 0), amount=0.75)
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
     blade_iron(model, d)
     guard(model, d)
     steam_drive(model, d)
+    inlay(model, d)
+    guard_detail(model, d)
 
 
 def main():

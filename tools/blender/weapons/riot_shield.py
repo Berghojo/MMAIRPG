@@ -5,10 +5,10 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from mm_kit import Model, arguments, box, new_scene, preview, save_and_export, shell, sweep
-from mm_steam import gear, rivet, stack
+from mm_steam import bolt_circle, gear, hex_bolt, rivet, stack, stud_row
 
 LODS = [
-    {"grid": 12, "rim": 7, "rivets": True, "detail": True},
+    {"grid": 18, "rim": 9, "rivets": True, "detail": True},
     {"grid": 7, "rim": 5, "rivets": False, "detail": True},
     {"grid": 4, "rim": 3, "rivets": False, "detail": False},
 ]
@@ -47,6 +47,27 @@ def border(samples, lift):
     return ring
 
 
+def ornament(model, d):
+    if not d["rivets"]:
+        return
+    seams, bolts = [], []
+    for v in (0.3, 0.62):
+        seams.append(sweep(0.004, [board_point(k / 10, v, THICKNESS * 0.6)[0] for k in range(11)], 5))
+    for u in (0.3, 0.7):
+        seams.append(sweep(0.004, [board_point(u, k / 8, THICKNESS * 0.6)[0] for k in range(9)], 5))
+    model.add("plate_seams", "METAL", seams)
+    centre, normal = board_point(0.5, 0.42, THICKNESS + 0.012)
+    bolts += bolt_circle(centre, normal, 0.045, 8, 0.0065, hexagonal=True)
+    for k in range(7):
+        p, n = board_point(0.08 + 0.84 * k / 6, 0.9, THICKNESS)
+        bolts += hex_bolt(p, n, 0.0065, 0.005)
+        p, n = board_point(0.08 + 0.84 * k / 6, 0.1, THICKNESS)
+        bolts += hex_bolt(p, n, 0.0065, 0.005)
+    model.add("seam_bolts", "TRIM", bolts)
+    model.add("grip_brace", "METAL", [box((BOARD_X - 0.012, CENTRE_Y + dy, 0.0), (0.007, 0.006, 0.09), 0.002, 1)
+                                      for dy in (-0.045, 0.045)])
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -69,6 +90,7 @@ def build(lod):
     model.add("stack", "METAL", iron)
     model.add("stack_lip", "TRIM", lip)
     model.vent("stack_vent", mouth, direction, 0.1)
+    ornament(model, d)
 
 
 def main():

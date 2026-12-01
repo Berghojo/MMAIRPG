@@ -154,6 +154,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     boxMesh_ = meshes_->add(makeBox());
     cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
     obeliskMesh_ = meshes_->add(makeObelisk());
+    projectileModels_.load(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
     buildRaidBossMeshes();
@@ -1242,6 +1243,7 @@ void Game::update(float dt) {
         a.anim.weapon = weapons_[arch];
         a.anim.species = species_[arch];
         a.anim.offhand = offhands_[arch];
+        a.anim.stunned = a.fx.stunTime > 0;
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
@@ -1949,6 +1951,7 @@ void Game::render(float dt) {
     if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
+        projectileModels_.append(*sim_, cam, dynamic_);
         addWalker();
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
