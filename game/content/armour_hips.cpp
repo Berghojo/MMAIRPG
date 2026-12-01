@@ -245,6 +245,7 @@ void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over)
 }
 
 namespace {
+constexpr float APRON_OVER = 0.05f;
 constexpr float BELT_RIG_OVER = 0.02f;
 constexpr float LEATHER_CUIRASS_OVER = 0.014f;
 }  // namespace
@@ -684,7 +685,10 @@ void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials, 
         const bool flasks = !vials || emitLoftArmourAsset(S, "belt_vials", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
         if (holsters)
             for (int s = 0; s < 2; ++s) emitArmourAsset(S, "cleaver_holster", r.pelvis, s, roles, 1.0f);
-        if (vials) emitLoftArmourAsset(S, "apron_plates", r.pelvis, {METAL, TRIM, LEATHER}, hips, p0.y, 0.16f, 0.0f);
+        if (vials) {
+            const Loft& apron = S.torsoLoft(bit(R_HIPS) | bit(R_TORSO), APRON_OVER, p0.y - 0.32f, p0.y + 0.12f, st);
+            emitLoftArmourAsset(S, "apron_plates", r.pelvis, {METAL, TRIM, LEATHER}, apron, p0.y, 0.16f, 0.0f);
+        }
         if (rig && flasks) return;
     }
     hs::Soup pouch, trim, glow;

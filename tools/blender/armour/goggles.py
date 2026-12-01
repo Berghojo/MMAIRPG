@@ -10,7 +10,7 @@ LODS = [{"round": 20, "strap": 24, "tube": 8}, {"round": 12, "strap": 14, "tube"
 
 HEAD_Y = 0.105
 EYE_X = 0.036
-RADIUS = 0.094
+RADIUS = 0.115
 LENS = 0.026
 
 

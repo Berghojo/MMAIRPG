@@ -386,7 +386,9 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lif
         LoftStyle st;
         st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8;
         const Loft& body = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), CHEST_STRAP_OVER + lift, c0.y - 0.3f, c0.y + 0.2f, st);
-        if (emitLoftArmourAsset(S, cross ? "harness_cross" : "bandolier", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f)) return;
+        const bool harness = emitLoftArmourAsset(S, cross ? "harness_cross" : "bandolier", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f);
+        if (cross) emitLoftArmourAsset(S, "lantern_hook", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f);
+        if (harness) return;
     }
     const float top = c0.y + 0.2f, hip = S.P(r.pelvis, {0, 0, 0}).y + 0.04f;
     hs::Soup strap, trim;

@@ -12,6 +12,8 @@ using namespace kit;
 
 namespace {
 
+constexpr float BOOT_SHAFT_OVER = 0.008f;
+
 /** Bone-local point / direction of the bind pose -> world (bind pose). */
 Vec3 W(const Sculptor& S, int bone, Vec3 l) { return S.B[size_t(bone)].transformPoint(l); }
 Vec3 Wd(const Sculptor& S, int bone, Vec3 d) { return normalize(S.B[size_t(bone)].transformDir(d)); }
@@ -110,7 +112,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             sole.append(local, S.B[size_t(ft)]);
         }
 
-        if (d.toeCap) {
+        if (d.toeCap && !emitArmourAsset(S, "boot_toecap", ft, s, {plateSlot, trimSlot, trimSlot}, 1.0f)) {
             const Vec3 c = W(S, ft, {0, -0.046f, 0.095f}), fw = Wd(S, ft, {0, 0, 1}), up = Wd(S, ft, {0, 1, 0}), side = Wd(S, ft, {1, 0, 0});
             auto dir = [&](float u, float v) {
                 const float th = 0.08f + 1.32f * v, ph = PI * u;
@@ -155,6 +157,12 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
 
         // ---- shin plate on the boot shaft: keeled, rolled rims, strapped on
         const Vec3 axis = Wd(S, sh, {0, -1, 0}), front = Wd(S, sh, {0, 0, 1});
+        LoftStyle shaftStyle;
+        shaftStyle.drop = shaftStyle.rise = 0.3f, shaftStyle.smooth = 4;
+        const Loft& shaft = S.limbLoft(bit(R_SHIN), s, sh, -0.02f, -0.33f, BOOT_SHAFT_OVER, shaftStyle);
+        const MaterialRoles shaftRoles{plateSlot, trimSlot, strapSlot};
+        const bool shinModelled = d.shinPlate && !S.mechLeg[s] && emitWrappedArmourAsset(S, "shin_plate", sh, s, shaftRoles, shaft);
+        const bool strapsModelled = d.straps > 0 && !S.mechLeg[s] && emitWrappedArmourAsset(S, "boot_straps", sh, s, shaftRoles, shaft);
         constexpr int RING = 22;
         constexpr float SHIN_HALF = 1.05f;  // angular half width of the shin plate (radians)
         std::vector<float> push(RING, 0.0f);
@@ -173,9 +181,10 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
                 const float keel = std::max(0.0f, 1.0f - std::abs(u - 0.5f) * 4.0f);
                 g.at(u, v, 0.002f + 0.006f * keel * keel, p, n);
             };
-            plate.append(hs::plate(f, 9, 6, 0.004f, 0.003f));
+            if (!shinModelled) plate.append(hs::plate(f, 9, 6, 0.004f, 0.003f));
             for (float u : {0.14f, 0.86f})
                 for (float v : {0.1f, 0.9f}) {
+                    if (shinModelled) break;
                     Vec3 p, n;
                     f(u, v, p, n);
                     trim.append(hs::rivet(p + n * 0.004f, n, 0.0038f));
@@ -212,6 +221,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
         if (d.ankleStrap) ys.push_back(-0.33f);
         for (float y : ys) {
             if (y < -0.36f) continue;
+            if (strapsModelled && !(d.ankleStrap && y == -0.33f)) continue;
             const std::vector<Hit> ring = pr.ring(W(S, sh, {0, y, 0}), axis, front, RING, 0.12f);
             ringStrap(ring, 0.014f, 0.0028f, axis, outward, push, strap, trim);
         }
