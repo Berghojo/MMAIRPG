@@ -1,4 +1,5 @@
 // NPC navigation, avoidance, schedule, reactions, determinism and cost (game/sim/nav.*, npc.*).
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -7,7 +8,11 @@
 #include <memory>
 
 #include "engine/core/jobs.hpp"
+#include "engine/render/glb_loader.hpp"
+#include "game/content/asset_paths.hpp"
+#include "game/content/custom_character.hpp"
 #include "game/content/items.hpp"
+#include "game/content/maps.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/content/npc_wardrobe.hpp"
 #include "game/sim/nav.hpp"
@@ -615,4 +620,190 @@ TEST("Garderobe: Netzbudget der Stadtbewohner eingehalten, Looks pro Seed stabil
             CHECK(v >= 0 && v < game::npcLookVariants(NpcRole(r)));
             CHECK(game::meshKey(game::npcLook(NpcRole(r), seed)) == game::meshKey(game::composeNpcLook(NpcRole(r), v)));
         }
+}
+
+namespace {
+constexpr NpcRole DRESSED_ROLES[] = {NpcRole::Worker, NpcRole::Loiterer, NpcRole::Urchin};
+
+bool changedOnlyClothes(const game::Appearance& a, const game::Appearance& b) {
+    for (int e = 0; e < game::EQ_COUNT; ++e)
+        if (e != game::EQ_TOP && e != game::EQ_TROUSERS && e != game::EQ_HEAD && a.equipment[size_t(e)] != b.equipment[size_t(e)]) return false;
+    return a.colours == b.colours && a.species == b.species && a.styles == b.styles && a.sliders == b.sliders;
+}
+
+double garmentShare(game::MapId map, int item, game::EquipSlot slot, bool sculpted) {
+    int hits = 0, total = 0;
+    for (uint32_t seed = 1; seed <= 600; ++seed)
+        for (NpcRole role : {NpcRole::Worker, NpcRole::Loiterer}) {
+            const uint32_t s = seed * 7919u;
+            const game::Appearance a = sculpted ? game::districtCrowdLook(map, role, s)
+                                                : game::dressForDistrict(game::npcLook(role, s), map, role, s);
+            hits += a.item(slot) == item;
+            ++total;
+        }
+    return double(hits) / total;
+}
+}  // namespace
+
+TEST("Bezirksgarderobe: jeder Bezirk hat mindestens zwei Oberteile und Beinkleider mit Kleidungsmodell") {
+    for (int m = 0; m < game::MAP_COUNT; ++m) {
+        const game::DistrictWardrobe& d = game::districtWardrobe(game::MapId(m));
+        CHECK(d.tops.size() >= 2);
+        CHECK(d.trousers.size() >= 2);
+        CHECK(!d.heads.empty());
+        const game::NpcRoleMix& r = d.roles;
+        CHECK(r.vendor + r.guard + r.porter + r.urchin + r.beggar + r.loiterer <= 90);
+        for (const auto* list : {&d.tops, &d.trousers})
+            for (const game::WardrobeChoice& c : *list) {
+                std::string path;
+                bool under = true;
+                CHECK(game::resolveGarmentGlb(game::ItemId(c.id), game::ClassId::Schuetze, game::Sex::Male, path, under));
+                CHECK(!under);
+            }
+    }
+}
+
+TEST("Bezirksgarderobe: Einkleiden deterministisch, nur Zivilisten, nur Kopf, Oberteil und Beine") {
+    int changed = 0;
+    for (int m = 0; m < game::MAP_COUNT; ++m)
+        for (uint32_t seed = 1; seed <= 120; ++seed)
+            for (int r = 0; r < ROLE_COUNT; ++r) {
+                const NpcRole role = NpcRole(r);
+                const game::Appearance base = game::npcLook(role, seed * 131u);
+                const game::Appearance a = game::dressForDistrict(base, game::MapId(m), role, seed * 131u);
+                CHECK(a == game::dressForDistrict(base, game::MapId(m), role, seed * 131u));
+                if (!game::dressesForDistrict(role)) {
+                    CHECK(a == base);
+                    continue;
+                }
+                CHECK(changedOnlyClothes(a, base));
+                for (game::EquipSlot slot : {game::EQ_TOP, game::EQ_TROUSERS, game::EQ_HEAD})
+                    CHECK(a.item(slot) == game::ITEM_NONE || game::canEquip(a.species, a.item(slot), slot));
+                changed += !(a == base);
+            }
+    CHECK(changed > 200);
+}
+
+TEST("Bezirksgarderobe: Bezirke kleiden ihre Leute sichtbar verschieden") {
+    using game::MapId;
+    for (bool sculpted : {false, true}) {
+        CHECK(garmentShare(MapId::Industriebezirk, game::IT_WORK_APRON, game::EQ_TOP, sculpted) >
+              garmentShare(MapId::Innenstadt, game::IT_WORK_APRON, game::EQ_TOP, sculpted) + 0.1);
+        CHECK(garmentShare(MapId::DieTiefe, game::IT_RAGS, game::EQ_TOP, sculpted) >
+              garmentShare(MapId::Wissenschaftsbezirk, game::IT_RAGS, game::EQ_TOP, sculpted) + 0.1);
+        CHECK(garmentShare(MapId::DieTiefe, game::IT_GAS_MASK, game::EQ_HEAD, sculpted) >
+              garmentShare(MapId::Innenstadt, game::IT_GAS_MASK, game::EQ_HEAD, sculpted) + 0.1);
+    }
+}
+
+TEST("Bezirksgarderobe: Skulptur-Menge traegt nur vorgebaute Netze, Bezirkslooks echt umgezogen") {
+    std::vector<uint64_t> built;
+    for (int r = 0; r < ROLE_COUNT; ++r)
+        for (int v = 0; v < game::npcLookVariants(NpcRole(r)); ++v) built.push_back(game::meshKey(game::composeNpcLook(NpcRole(r), v)));
+    const std::vector<game::Appearance> extra = game::allDistrictLooks();
+    CHECK(int(extra.size()) <= game::DISTRICT_LOOKS * (game::MAP_COUNT - 1));
+    CHECK(int(extra.size()) >= 3 * game::DISTRICT_LOOKS);
+    for (const game::Appearance& a : extra) {
+        CHECK(std::find(built.begin(), built.end(), game::meshKey(a)) == built.end());
+        built.push_back(game::meshKey(a));
+    }
+    for (int m = 0; m < game::MAP_COUNT; ++m) {
+        const auto& looks = game::districtLooks(game::MapId(m));
+        CHECK_EQ(int(looks.size()), game::DISTRICT_LOOKS);
+        for (const game::DistrictLook& d : looks) {
+            const game::Appearance base = game::composeNpcLook(d.role, d.variant);
+            CHECK(changedOnlyClothes(d.look, base));
+            CHECK(game::meshKey(d.look) != game::meshKey(base));
+        }
+    }
+    CHECK(game::meshKey(game::districtLooks(game::MapId::Atoxic)[0].look) == game::meshKey(game::districtLooks(game::MapId::DieTiefe)[0].look));
+    int dressed = 0, civilians = 0;
+    for (int m = 0; m < game::MAP_COUNT; ++m)
+        for (uint32_t seed = 1; seed <= 300; ++seed)
+            for (int r = 0; r < ROLE_COUNT; ++r) {
+                const NpcRole role = NpcRole(r);
+                const uint32_t s = seed * 2654435761u;
+                const game::Appearance a = game::districtCrowdLook(game::MapId(m), role, s);
+                CHECK(a == game::districtCrowdLook(game::MapId(m), role, s));
+                CHECK(std::find(built.begin(), built.end(), game::meshKey(a)) != built.end());
+                if (!game::dressesForDistrict(role)) {
+                    CHECK(a == game::npcLook(role, s));
+                    continue;
+                }
+                const uint64_t key = game::meshKey(a);
+                const auto& looks = game::districtLooks(game::MapId(m));
+                dressed += std::any_of(looks.begin(), looks.end(), [&](const game::DistrictLook& d) { return game::meshKey(d.look) == key; });
+                civilians += role != NpcRole::Urchin;
+            }
+    CHECK(dressed > civilians * 0.4);
+    CHECK(dressed < civilians * 0.6);
+}
+
+TEST("Bezirksgarderobe: Bezirkssaat zielt auf eine Variante und behaelt das untere Byte") {
+    for (int m = 0; m < game::MAP_COUNT; ++m)
+        for (uint32_t seed = 1; seed <= 400; ++seed)
+            for (NpcRole role : DRESSED_ROLES) {
+                const uint32_t s = seed * 40503u + 0xffffff00u * (seed & 1u);
+                const uint32_t aimed = game::districtSeed(game::MapId(m), role, s);
+                CHECK_EQ(aimed & 0xffu, s & 0xffu);
+                CHECK_EQ(aimed, game::districtSeed(game::MapId(m), role, s));
+                const int v = game::npcVariantOf(role, aimed);
+                CHECK(game::meshKey(game::npcLook(role, aimed)) == game::meshKey(game::composeNpcLook(role, v)));
+            }
+}
+
+TEST("Kleidungsmodelle: Klassenkleidung ersetzt die Ruestung, Untergewand liegt darunter, sonst Ruestung") {
+    using game::ClassId;
+    using game::Sex;
+    for (Sex sex : {Sex::Male, Sex::Female}) {
+        auto glbs = [&](int item, ClassId cls) { return game::resolveEquipmentGlbs(game::ItemId(item), cls, sex); };
+        const auto duster = glbs(game::IT_DUSTER, ClassId::Schuetze);
+        CHECK_EQ(int(duster.size()), 1);
+        CHECK(!duster.empty() && duster[0].relPath.find("models/outfits/duster_") == 0);
+        const auto coat = glbs(game::IT_FIELD_COAT, ClassId::Feldscher);
+        CHECK(!coat.empty() && coat[0].relPath.find("models/outfits/field_coat_") == 0);
+        const auto leathers = glbs(game::IT_LEATHER_ARMOUR, ClassId::Klinge);
+        CHECK(!leathers.empty() && leathers[0].relPath.find("models/outfits/leathers_") == 0);
+        const auto plate = glbs(game::IT_PLATED, ClassId::Bollwerk);
+        CHECK(!plate.empty() && plate[0].relPath.find("models/outfits/undersuit_") == 0);
+        const auto shirt = glbs(game::IT_SHIRT, ClassId::Klinge);
+        CHECK(!shirt.empty() && shirt[0].relPath.find("models/outfits/shirt_") == 0);
+        std::string path;
+        bool under = false;
+        CHECK(!game::resolveGarmentGlb(game::IT_FIELD_COAT, ClassId::Klinge, sex, path, under));
+        CHECK(!game::resolveGarmentGlb(game::IT_GREAVES, ClassId::Bollwerk, sex, path, under));
+    }
+}
+
+TEST("Kleidungsmodelle: jedes Modell laedt, gehaeutet auf das Koerperskelett, texturiert, im Dreiecksbudget") {
+    mm::GlbAsset body;
+    const std::string bodyPath = game::resolveAssetPath("models/bodies/human_m.glb");
+    CHECK(!bodyPath.empty() && mm::loadGlbAsset(bodyPath, body));
+    if (body.skins.empty()) return;
+    const std::vector<std::string>& joints = body.skins[0].jointNames;
+    const std::vector<std::string> paths = game::customGarmentGlbPaths();
+    CHECK(paths.size() >= 20);
+    for (const std::string& rel : paths) {
+        mm::GlbAsset g;
+        const std::string full = game::resolveAssetPath(rel);
+        CHECK(!full.empty());
+        if (full.empty() || !mm::loadGlbAsset(full, g)) {
+            CHECK(false);
+            continue;
+        }
+        CHECK(!g.skins.empty());
+        for (const mm::GlbSkin& skin : g.skins)
+            for (const std::string& j : skin.jointNames) CHECK(std::find(joints.begin(), joints.end(), j) != joints.end());
+        size_t triangles = 0;
+        for (const mm::GlbPrimitive& p : g.primitives) {
+            triangles += p.mesh.indices.size() / 3;
+            CHECK_EQ(p.mesh.skin.size(), p.mesh.vertices.size());
+            for (const mm::SkinInfluence& s : p.mesh.skin) {
+                const int sum = s.weight[0] + s.weight[1] + s.weight[2] + s.weight[3];
+                CHECK(sum >= 250 && sum <= 260);
+            }
+        }
+        CHECK(triangles > 1000 && triangles <= 12000);
+        for (const mm::GlbMaterial& mat : g.materials) CHECK(mat.baseColorTex >= 0 && mat.normalTex >= 0 && mat.ormTex >= 0);
+    }
 }

@@ -88,4 +88,24 @@ Appearance dressForDistrict(const Appearance& look, MapId map, NpcRole role, uin
  * sculpted crowd, which can only draw the prebuilt variants. */
 uint32_t districtSeed(MapId map, NpcRole role, uint32_t seed);
 
+/** A look the sculpted crowd builds per district: role variant `variant` re-dressed in the district's top, legwear and
+ * hat (DISTRICT_LOOKS per district: a masculine and a feminine worker and loiterer; Atoxic wears Die Tiefe's). */
+struct DistrictLook {
+    NpcRole role;
+    int variant;
+    Appearance look;
+};
+constexpr int DISTRICT_LOOKS = 4;
+/** Share of a district's workers and loiterers the sculpted crowd dresses in one of its district looks. */
+constexpr float DISTRICT_LOOK_SHARE = 0.5f;
+
+/** The district looks of `map`, deterministic. */
+const std::vector<DistrictLook>& districtLooks(MapId map);
+/** The distinct district looks of every map: what the sculpted crowd builds next to the role variants. */
+std::vector<Appearance> allDistrictLooks();
+/** A townsperson's look on the sculpt path (deterministic in seed): DISTRICT_LOOK_SHARE of the district's workers and
+ * loiterers wear one of its district looks in their own colours, everyone else their role variant chosen by
+ * districtSeed. Its meshKey is always one of the role variants' or allDistrictLooks()'. */
+Appearance districtCrowdLook(MapId map, NpcRole role, uint32_t seed);
+
 }  // namespace game

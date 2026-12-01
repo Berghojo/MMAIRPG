@@ -1,6 +1,7 @@
 #include "game/content/npc_wardrobe.hpp"
 
 #include <algorithm>
+#include <tuple>
 
 #include "engine/core/rng.hpp"
 #include "game/content/items.hpp"
@@ -353,6 +354,75 @@ float choiceWeight(const std::vector<WardrobeChoice>& choices, int id) {
 
 uint32_t districtSalt(MapId map, NpcRole role) { return (uint32_t(map) + 1u) * 0x9e3779b9u ^ (uint32_t(role) + 1u) * 0x85ebca6bu; }
 
+void dressFrom(Appearance& a, const DistrictWardrobe& d, mm::Rng& rng) {
+    const bool feminine = isFeminineBuild(a);
+    auto dress = [&](EquipSlot slot, const std::vector<WardrobeChoice>& choices) {
+        const int current = a.equipment[size_t(slot)];
+        const int id = pickWeighted(rng, choices, feminine, current, [&](int item) { return canEquip(a.species, item, slot); });
+        if (id == current) return;
+        a.equipment[size_t(slot)] = uint8_t(id);
+        a.pieceColours[size_t(slot)] = {};
+    };
+    dress(EQ_TOP, d.tops);
+    dress(EQ_TROUSERS, d.trousers);
+    if (rng.chance(d.hatShare)) dress(EQ_HEAD, d.heads);
+}
+
+uint32_t aimSeed(uint32_t seed, uint32_t chosen, uint32_t n) {
+    const uint32_t high = seed >> 8;
+    uint32_t aimed = high - high % n + chosen;
+    if (aimed > 0xffffffu) aimed -= n;
+    return (aimed << 8) | (seed & 0xffu);
+}
+
+MapId wardrobeHome(MapId map) { return map == MapId::Atoxic ? MapId::DieTiefe : map; }
+
+constexpr NpcRole DISTRICT_LOOK_ROLES[] = {NpcRole::Worker, NpcRole::Loiterer};
+
+int rankedChoice(const std::vector<WardrobeChoice>& choices, const Appearance& a, EquipSlot slot, int rank) {
+    std::vector<WardrobeChoice> fit;
+    for (const WardrobeChoice& c : choices)
+        if (buildAllows(c.build, isFeminineBuild(a)) && (c.id == ITEM_NONE || canEquip(a.species, c.id, slot))) fit.push_back(c);
+    if (fit.empty()) return a.equipment[size_t(slot)];
+    std::stable_sort(fit.begin(), fit.end(), [](const WardrobeChoice& x, const WardrobeChoice& y) { return x.weight > y.weight; });
+    return fit[size_t(rank) % fit.size()].id;
+}
+
+std::vector<DistrictLook> composeDistrictLooks(MapId map) {
+    const DistrictWardrobe& d = districtWardrobe(map);
+    std::vector<DistrictLook> out;
+    int index = 0;
+    for (NpcRole role : DISTRICT_LOOK_ROLES) {
+        const std::vector<Appearance>& looks = composedLooks(role);
+        for (bool feminine : {false, true}) {
+            mm::Rng rng(districtSalt(map, role) ^ (feminine ? 0x5bd1e995u : 0x27d4eb2du));
+            std::vector<int> fitting;
+            for (int v = 0; v < int(looks.size()); ++v)
+                if (isFeminineBuild(looks[size_t(v)]) == feminine) fitting.push_back(v);
+            if (fitting.empty())
+                for (int v = 0; v < int(looks.size()); ++v) fitting.push_back(v);
+            const int v = fitting[rng.nextU32() % uint32_t(fitting.size())];
+            Appearance dressed = looks[size_t(v)];
+            for (int attempt = 0; attempt < 8; ++attempt) {
+                dressed = looks[size_t(v)];
+                const int rank = index / 2 + attempt;
+                for (auto [slot, choices, r] : {std::tuple{EQ_TOP, &d.tops, rank}, std::tuple{EQ_TROUSERS, &d.trousers, rank},
+                                               std::tuple{EQ_HEAD, &d.heads, index + attempt}}) {
+                    const int id = rankedChoice(*choices, dressed, slot, r);
+                    if (id == dressed.equipment[size_t(slot)]) continue;
+                    dressed.equipment[size_t(slot)] = uint8_t(id);
+                    dressed.pieceColours[size_t(slot)] = {};
+                }
+                const bool taken = std::any_of(out.begin(), out.end(), [&](const DistrictLook& o) { return meshKey(o.look) == meshKey(dressed); });
+                if (dressed.item(EQ_TOP) != looks[size_t(v)].item(EQ_TOP) && !taken) break;
+            }
+            out.push_back({role, v, dressed});
+            ++index;
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 const DistrictWardrobe& districtWardrobe(MapId map) {
@@ -367,17 +437,7 @@ Appearance dressForDistrict(const Appearance& look, MapId map, NpcRole role, uin
     mm::Rng rng(seed * 2654435761u ^ districtSalt(map, role));
     if (!rng.chance(d.share)) return look;
     Appearance a = look;
-    const bool feminine = isFeminineBuild(a);
-    auto dress = [&](EquipSlot slot, const std::vector<WardrobeChoice>& choices) {
-        const int current = a.equipment[size_t(slot)];
-        const int id = pickWeighted(rng, choices, feminine, current, [&](int item) { return canEquip(a.species, item, slot); });
-        if (id == current) return;
-        a.equipment[size_t(slot)] = uint8_t(id);
-        a.pieceColours[size_t(slot)] = {};
-    };
-    dress(EQ_TOP, d.tops);
-    dress(EQ_TROUSERS, d.trousers);
-    if (rng.chance(d.hatShare)) dress(EQ_HEAD, d.heads);
+    dressFrom(a, d, rng);
     return a;
 }
 
@@ -395,10 +455,43 @@ uint32_t districtSeed(MapId map, NpcRole role, uint32_t seed) {
     }
     mm::Rng rng(seed * 2246822519u ^ districtSalt(map, role));
     const uint32_t chosen = uint32_t(pickWeighted(rng, fits, false, int(npcVariantOf(role, seed)), [](int) { return true; }));
-    const uint32_t high = seed >> 8;
-    uint32_t aimed = high - high % n + chosen;
-    if (aimed > 0xffffffu) aimed -= n;
-    return (aimed << 8) | (seed & 0xffu);
+    return aimSeed(seed, chosen, n);
+}
+
+const std::vector<DistrictLook>& districtLooks(MapId map) {
+    static const std::array<std::vector<DistrictLook>, MAP_COUNT> all = [] {
+        std::array<std::vector<DistrictLook>, MAP_COUNT> looks;
+        for (int m = 0; m < MAP_COUNT; ++m)
+            if (wardrobeHome(MapId(m)) == MapId(m)) looks[size_t(m)] = composeDistrictLooks(MapId(m));
+        for (int m = 0; m < MAP_COUNT; ++m) looks[size_t(m)] = looks[size_t(wardrobeHome(MapId(m)))];
+        return looks;
+    }();
+    return all[size_t(wardrobeHome(size_t(map) < size_t(MAP_COUNT) ? map : MapId::Innenstadt))];
+}
+
+std::vector<Appearance> allDistrictLooks() {
+    std::vector<Appearance> out;
+    for (int m = 0; m < MAP_COUNT; ++m)
+        for (const DistrictLook& d : districtLooks(MapId(m)))
+            if (std::none_of(out.begin(), out.end(), [&](const Appearance& o) { return meshKey(o) == meshKey(d.look); })) out.push_back(d.look);
+    return out;
+}
+
+Appearance districtCrowdLook(MapId map, NpcRole role, uint32_t seed) {
+    if (!dressesForDistrict(role)) return npcLook(role, seed);
+    std::vector<const DistrictLook*> mine;
+    for (const DistrictLook& d : districtLooks(map))
+        if (d.role == role) mine.push_back(&d);
+    mm::Rng rng(seed * 0x27d4eb2fu ^ districtSalt(wardrobeHome(map), role));
+    if (mine.empty() || !rng.chance(DISTRICT_LOOK_SHARE)) return npcLook(role, districtSeed(map, role, seed));
+    const DistrictLook& pick = *mine[rng.nextU32() % uint32_t(mine.size())];
+    Appearance a = npcLook(role, aimSeed(seed, uint32_t(pick.variant), uint32_t(composedLooks(role).size())));
+    for (EquipSlot slot : {EQ_TOP, EQ_TROUSERS, EQ_HEAD}) {
+        if (a.equipment[size_t(slot)] == pick.look.equipment[size_t(slot)]) continue;
+        a.equipment[size_t(slot)] = pick.look.equipment[size_t(slot)];
+        a.pieceColours[size_t(slot)] = {};
+    }
+    return a;
 }
 
 const RoleWardrobe& npcWardrobe(NpcRole role) { return wardrobes()[size_t(role) < wardrobes().size() ? size_t(role) : 0]; }

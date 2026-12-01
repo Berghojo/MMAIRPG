@@ -26,6 +26,7 @@ void Crowd::startBuild() {
     started_ = true;
     for (int r = 0; r < int(NpcRole::Count); ++r)
         for (int v = 0; v < npcLookVariants(NpcRole(r)); ++v) cache_.add(npcVariantLook(NpcRole(r), v));
+    for (const Appearance& look : allDistrictLooks()) cache_.add(look);
     // sculpting costs ~1.5 s of CPU per model: build on a separate pool while the rest of the content generates
     builder_ = std::thread([this] {
         // built models persist in ~/.cache/mmairpg, keyed by mesh + format + executable + body asset:
@@ -69,8 +70,8 @@ void Crowd::prepare(const NpcSim& sim) {
     for (size_t i = views_.size(); i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
         const bool sculpted = !models_.empty();
-        const Appearance base = npcLook(n.role, districtSeed(district_, n.role, n.seed));
-        const Appearance look = sculpted ? base : dressForDistrict(base, district_, n.role, n.seed);
+        const Appearance look = sculpted ? districtCrowdLook(district_, n.role, n.seed)
+                                         : dressForDistrict(npcLook(n.role, districtSeed(district_, n.role, n.seed)), district_, n.role, n.seed);
         View v;
         v.model = sculpted ? cache_.find(look) : -1;
         v.look = slotMaterials(look);

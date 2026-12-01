@@ -5,7 +5,7 @@
 // Used to judge silhouettes, armour stand-off and anatomy without a GPU (agents share one GPU; this runs
 // anywhere, also in CI).
 //
-//   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant> [--district <map>,<seed>]]
+//   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant> | --district <map>,<look>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
 //               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
@@ -195,7 +195,7 @@ int roleOf(const std::string& s) {
 int main(int argc, char** argv) {
     game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
     std::string out, obj, bodyObj;
-    int lod = 0, size = 900, facial = -1, npcRole = 0;
+    int lod = 0, size = 900, facial = -1;
     float zy0 = 0, zy1 = 0;
     bool wire = false, slots = false, posed = false, maskOnly = false, authored = false;
     float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
@@ -212,12 +212,12 @@ int main(int argc, char** argv) {
         } else if (k == "--npc") {
             const std::string v = val();
             const size_t c = v.find(',');
-            npcRole = roleOf(v.substr(0, c));
-            look = game::npcVariantLook(game::NpcRole(npcRole), c == std::string::npos ? 0 : std::atoi(v.c_str() + c + 1));
+            look = game::npcVariantLook(game::NpcRole(roleOf(v.substr(0, c))), c == std::string::npos ? 0 : std::atoi(v.c_str() + c + 1));
         } else if (k == "--district") {
-            unsigned map = 0, seed = 0;
-            std::sscanf(val().c_str(), "%u,%u", &map, &seed);
-            look = game::dressForDistrict(look, game::MapId(std::min(map, unsigned(game::MAP_COUNT - 1))), game::NpcRole(npcRole), seed);
+            unsigned map = 0, index = 0;
+            std::sscanf(val().c_str(), "%u,%u", &map, &index);
+            const auto& looks = game::districtLooks(game::MapId(std::min(map, unsigned(game::MAP_COUNT - 1))));
+            look = looks[index % looks.size()].look;
         } else if (k == "--facial") {  // override the facial hair (0 none, 1 mutton chops, 2 full beard, 3 goatee, 4 moustache)
             facial = std::atoi(val().c_str());
         } else if (k == "--piece") {  // piece colour: armour slot, channel, value (0 the wearer's, k palette entry k - 1)
