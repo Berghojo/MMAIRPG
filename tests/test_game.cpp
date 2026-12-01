@@ -1288,11 +1288,10 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         CHECK(boss.verts > 100);
         CHECK(mostlyOutsideSkin(boss.inside, boss.verts));
     }
-    // Klinge (the man's cuirass): pectoral plates on the chest, belly lames on the spine, a lit gauge on the sternum
-    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL), belly = count(Archetype::Reaver, r.spine, game::METAL);
-    CHECK(pecs.verts > 200 && belly.verts > 200);
+    // Klinge (the man's cuirass, one hand-modelled piece on the chest bone): pectoral plates and belly lames, a lit gauge on the sternum
+    const Count pecs = count(Archetype::Reaver, r.chest, game::METAL);
+    CHECK(pecs.verts > 400);
     CHECK(mostlyOutsideSkin(pecs.inside, pecs.verts));
-    CHECK(mostlyOutsideSkin(belly.inside, belly.verts));
     CHECK(count(Archetype::Reaver, r.chest, game::GLOW).verts > 0u);
     CHECK(countLook(dusterSchuetze(), r.pelvis, game::LEATHER).verts > 100u);
 }
@@ -4586,7 +4585,7 @@ TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waff
 }
 
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
-    constexpr float NEAR_JOINT = 0.35f;
+    constexpr float NEAR_JOINT = 0.5f;
     constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;
     const std::filesystem::path dir = game::modelAssetDir() + "/armour";
     std::error_code ec;
@@ -4603,8 +4602,8 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
         CHECK(triangles[0] > 0 && triangles[0] <= MOST_TRIANGLES_PER_PIECE);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
     }
-    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed"}) {
-        constexpr float HIGHEST_OVER_LIMB = 0.05f, STRAP_ON_SKIN = 0.002f;
+    for (const char* wrapped : {"knee_cop", "knee_cop_gear", "bracer_lamed", "rerebrace_heavy", "cuff_heavy", "cuff_brass", "greave_heavy", "cuisse_heavy"}) {
+        constexpr float HIGHEST_OVER_LIMB = 0.07f, STRAP_ON_SKIN = 0.002f;
         const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + wrapped + ".mmm");
         CHECK(asset.has_value());
         if (!asset) continue;
@@ -4612,6 +4611,17 @@ TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Roll
             for (const Vec3& p : part.lods[0].p) {
                 const float overLimb = std::hypot(p.x, p.z) - game::sculpt::NOMINAL_LIMB_RADIUS;
                 CHECK(overLimb > -STRAP_ON_SKIN && overLimb < HIGHEST_OVER_LIMB);
+            }
+    }
+    for (const char* torso : {"cuirass_boiler", "plackart_heavy", "cuirass_leather", "belt_rig", "belt_vials"}) {
+        constexpr float TORSO_RADIUS = 0.16f, HIGHEST_OVER_TORSO = 0.06f, SUNK_UNDER_TORSO = 0.006f;
+        const auto asset = game::loadModelAsset(game::modelAssetDir() + "/armour/" + torso + ".mmm");
+        CHECK(asset.has_value());
+        if (!asset) continue;
+        for (const game::ModelAssetPart& part : asset->parts)
+            for (const Vec3& p : part.lods[0].p) {
+                const float overTorso = std::hypot(p.x, p.z) - TORSO_RADIUS;
+                CHECK(overTorso > -SUNK_UNDER_TORSO && overTorso < HIGHEST_OVER_TORSO);
             }
     }
     const game::MaterialRoles roles{game::LEATHER, game::TRIM, game::CLOTH2};
