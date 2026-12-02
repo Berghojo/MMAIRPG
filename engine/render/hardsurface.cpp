@@ -6,6 +6,7 @@
 #include <cmath>
 #include <map>
 #include <tuple>
+#include <unordered_map>
 
 namespace mm::hs {
 
@@ -154,6 +155,7 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
     std::vector<Vec3> neighborSum(weld.size(), Vec3{0, 0, 0});
     std::vector<float> neighborEdgeLen(weld.size(), 0.0f);
     std::vector<uint32_t> neighborCount(weld.size(), 0);
+    std::vector<std::vector<uint32_t>> adj(weld.size());
     for (size_t t = 0; t < nt; ++t) {
         const uint32_t i0 = s.idx[t * 3], i1 = s.idx[t * 3 + 1], i2 = s.idx[t * 3 + 2];
         const Vec3 a = s.p[i0], b = s.p[i1], c = s.p[i2];
@@ -167,8 +169,24 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
             const float el = length(d);
             neighborSum[u] += d, neighborEdgeLen[u] += el, ++neighborCount[u];
             neighborSum[w] -= d, neighborEdgeLen[w] += el, ++neighborCount[w];
+            if (u != w) {
+                adj[u].push_back(w);
+                adj[w].push_back(u);
+            }
         }
     }
+    std::vector<Vec3> wpos(weld.size());
+    for (size_t i = 0; i < s.p.size(); ++i) wpos[wid[i]] = s.p[i];
+    constexpr float PROX_R = 0.022f;
+    constexpr float PROX_R2 = PROX_R * PROX_R;
+    constexpr float PROX_MIN2 = 0.0055f * 0.0055f;
+    auto cellKey = [](int x, int y, int z) -> uint64_t {
+        return (uint64_t(uint32_t(x + 1048576)) << 42) | (uint64_t(uint32_t(y + 1048576)) << 21) | uint64_t(uint32_t(z + 1048576));
+    };
+    auto cellOf = [](float v) { return int(std::floor(v / PROX_R)); };
+    std::unordered_map<uint64_t, std::vector<uint32_t>> grid;
+    grid.reserve(weld.size());
+    for (uint32_t wi = 0; wi < uint32_t(weld.size()); ++wi) grid[cellKey(cellOf(wpos[wi].x), cellOf(wpos[wi].y), cellOf(wpos[wi].z))].push_back(wi);
     const float cosCrease = std::cos(creaseDeg * PI / 180.0f);
     std::map<std::tuple<uint32_t, int, int, int>, uint32_t> out;
     m.indices.reserve(s.idx.size());
@@ -192,10 +210,34 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
                 if (neighborCount[w] > 0 && neighborEdgeLen[w] > 1e-6f) {
                     const float meanEdge = neighborEdgeLen[w] / float(neighborCount[w]);
                     const Vec3 meanDelta = neighborSum[w] / float(neighborCount[w]);
-                    cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.45f, 0.0f, 1.0f);
+                    cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.40f, 0.0f, 1.0f);
                 }
-                const float ao = std::clamp(1.0f - 0.52f * cavity, 0.38f, 1.0f);
-                v = out[key] = m.vertex(s.p[pi], n, 0, 0, 0, 0, 0, ao);
+                const Vec3 p = s.p[pi];
+                const int cx = cellOf(p.x), cy = cellOf(p.y), cz = cellOf(p.z);
+                float prox = 0.0f;
+                const auto& nbs = adj[w];
+                for (int dz = -1; dz <= 1; ++dz)
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const auto git = grid.find(cellKey(cx + dx, cy + dy, cz + dz));
+                            if (git == grid.end()) continue;
+                            for (uint32_t ow : git->second) {
+                                if (ow == w) continue;
+                                const Vec3 d = wpos[ow] - p;
+                                const float d2 = dot(d, d);
+                                if (d2 <= PROX_MIN2 || d2 >= PROX_R2) continue;
+                                const float dist = std::sqrt(d2);
+                                const float up = dot(d, n) / dist;
+                                if (up <= 0.34f) continue;
+                                if (std::find(nbs.begin(), nbs.end(), ow) != nbs.end()) continue;
+                                const float falloff = 1.0f - dist / PROX_R;
+                                const float wProx = falloff * falloff * (3.0f - 2.0f * falloff) * std::clamp((up - 0.34f) / 0.56f, 0.0f, 1.0f);
+                                prox = std::max(prox, wProx);
+                            }
+                        }
+                const float occ = std::clamp(0.45f * cavity + 0.36f * prox, 0.0f, 0.64f);
+                const float ao = std::clamp(1.0f - occ, 0.36f, 1.0f);
+                v = out[key] = m.vertex(p, n, 0, 0, 0, 0, 0, ao);
             }
             m.indices.push_back(v);
         }

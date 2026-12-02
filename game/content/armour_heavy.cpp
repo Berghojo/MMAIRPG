@@ -127,7 +127,7 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 4;
         const Loft& ul = S.limbLoft(bit(R_UPPERARM), s, ua, -0.08f, -0.27f, inflate, st);
-        const MaterialRoles roles{slot, trimSlot, trimSlot};
+        const MaterialRoles roles{slot, trimSlot, LEATHER};
         const bool armModelled = emitWrappedArmourAsset(S, "rerebrace_heavy", ua, s, roles, ul);
         const float copScale = (0.074f + inflate) / 0.074f;
         const bool copModelled = emitArmourAsset(S, "elbow_cop_heavy", fa, s, roles, copScale);

@@ -511,7 +511,7 @@ void heavyLegs(Sculptor& S, int slot, int trimSlot, bool covered[2]) {
         if (!S.mechLeg[s]) {
             LoftStyle st;
             st.drop = st.rise = 0.3f, st.smooth = 4;
-            const MaterialRoles roles{slot, trimSlot, trimSlot};
+            const MaterialRoles roles{slot, trimSlot, LEATHER};
             const Loft& tl = S.limbLoft(bit(R_THIGH), s, th, -0.12f, -0.44f, 0.008f, st);
             const bool cuisse = emitWrappedArmourAsset(S, "cuisse_heavy", th, s, roles, tl);
             bool greave = true;

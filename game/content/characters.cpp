@@ -124,6 +124,159 @@ void hairShadow(const std::vector<Layer>& layers, MeshData& skin) {
     }
 }
 
+Vec3 closestPointOnTri(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
+    const Vec3 ab = b - a, ac = c - a, ap = p - a;
+    const float d1 = dot(ab, ap), d2 = dot(ac, ap);
+    if (d1 <= 0.0f && d2 <= 0.0f) return a;
+    const Vec3 bp = p - b;
+    const float d3 = dot(ab, bp), d4 = dot(ac, bp);
+    if (d3 >= 0.0f && d4 <= d3) return b;
+    const float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) return a + ab * (d1 / (d1 - d3));
+    const Vec3 cp = p - c;
+    const float d5 = dot(ab, cp), d6 = dot(ac, cp);
+    if (d6 >= 0.0f && d5 <= d6) return c;
+    const float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) return a + ac * (d2 / (d2 - d6));
+    const float va = d3 * d6 - d5 * d4;
+    if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    const float denom = 1.0f / (va + vb + vc);
+    return a + ab * (vb * denom) + ac * (vc * denom);
+}
+
+void bakeSkinContactAO(const Sculptor& S, const std::vector<const MeshData*>& garments, MeshData& skin) {
+    const size_t nv = skin.vertices.size();
+    if (nv == 0 || skin.indices.empty()) return;
+    auto weldKey = [](Vec3 p) -> uint64_t {
+        const int x = int(std::lround(p.x * 2000.0f)) + 1048576;
+        const int y = int(std::lround(p.y * 2000.0f)) + 1048576;
+        const int z = int(std::lround(p.z * 2000.0f)) + 1048576;
+        return (uint64_t(uint32_t(x)) << 42) | (uint64_t(uint32_t(y)) << 21) | uint64_t(uint32_t(z));
+    };
+    std::unordered_map<uint64_t, uint32_t> weldMap;
+    weldMap.reserve(nv);
+    std::vector<uint32_t> wid(nv);
+    std::vector<Vec3> wpos;
+    std::vector<Vec3> wnrm;
+    wpos.reserve(nv);
+    wnrm.reserve(nv);
+    for (size_t i = 0; i < nv; ++i) {
+        const MeshVertex& v = skin.vertices[i];
+        const Vec3 p{v.px, v.py, v.pz};
+        const float nx = float(int32_t(v.normal << 22) >> 22) / 511.0f, ny = float(int32_t(v.normal << 12) >> 22) / 511.0f,
+                    nz = float(int32_t(v.normal << 2) >> 22) / 511.0f;
+        const Vec3 n{nx, ny, nz};
+        const uint64_t k = weldKey(p);
+        const auto [it, inserted] = weldMap.emplace(k, uint32_t(wpos.size()));
+        if (inserted) {
+            wpos.push_back(p);
+            wnrm.push_back(n);
+        } else {
+            wnrm[it->second] += n;
+        }
+        wid[i] = it->second;
+    }
+    const size_t nw = wpos.size();
+    for (Vec3& n : wnrm) n = length(n) > 1e-6f ? normalize(n) : Vec3{0, 1, 0};
+    std::vector<Vec3> nsum(nw, Vec3{0, 0, 0});
+    std::vector<float> elen(nw, 0.0f);
+    std::vector<uint32_t> cnt(nw, 0);
+    std::vector<std::vector<uint32_t>> adj(nw);
+    for (size_t t = 0; t + 2 < skin.indices.size(); t += 3) {
+        const uint32_t w[3] = {wid[skin.indices[t]], wid[skin.indices[t + 1]], wid[skin.indices[t + 2]]};
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t a = w[k], b = w[(k + 1) % 3];
+            if (a == b) continue;
+            const Vec3 d = wpos[b] - wpos[a];
+            const float l = length(d);
+            nsum[a] += d, elen[a] += l, ++cnt[a];
+            nsum[b] -= d, elen[b] += l, ++cnt[b];
+            adj[a].push_back(b);
+            adj[b].push_back(a);
+        }
+    }
+    constexpr float CONTACT_R = 0.032f;
+    constexpr float CONTACT_R2 = CONTACT_R * CONTACT_R;
+    auto cellKey = [](int x, int y, int z) -> uint64_t {
+        return (uint64_t(uint32_t(x + 1048576)) << 42) | (uint64_t(uint32_t(y + 1048576)) << 21) | uint64_t(uint32_t(z + 1048576));
+    };
+    auto cellOf = [](float v) { return int(std::floor(v / CONTACT_R)); };
+    struct OccTri {
+        Vec3 a, b, c;
+    };
+    std::vector<OccTri> tris;
+    for (const MeshData* g : garments) {
+        for (size_t t = 0; t + 2 < g->indices.size(); t += 3) {
+            const MeshVertex& va = g->vertices[g->indices[t]];
+            const MeshVertex& vb = g->vertices[g->indices[t + 1]];
+            const MeshVertex& vc = g->vertices[g->indices[t + 2]];
+            tris.push_back({{va.px, va.py, va.pz}, {vb.px, vb.py, vb.pz}, {vc.px, vc.py, vc.pz}});
+        }
+    }
+    for (const Sculptor::Modelled& part : S.modelled) {
+        for (size_t t = 0; t + 2 < part.soup.idx.size(); t += 3) {
+            tris.push_back({part.soup.p[part.soup.idx[t]], part.soup.p[part.soup.idx[t + 1]], part.soup.p[part.soup.idx[t + 2]]});
+        }
+    }
+    std::unordered_map<uint64_t, std::vector<uint32_t>> grid;
+    grid.reserve(tris.size() / 2 + 16);
+    for (uint32_t ti = 0; ti < uint32_t(tris.size()); ++ti) {
+        const OccTri& tr = tris[ti];
+        const int x0 = cellOf(std::min({tr.a.x, tr.b.x, tr.c.x}) - CONTACT_R), x1 = cellOf(std::max({tr.a.x, tr.b.x, tr.c.x}) + CONTACT_R);
+        const int y0 = cellOf(std::min({tr.a.y, tr.b.y, tr.c.y}) - CONTACT_R), y1 = cellOf(std::max({tr.a.y, tr.b.y, tr.c.y}) + CONTACT_R);
+        const int z0 = cellOf(std::min({tr.a.z, tr.b.z, tr.c.z}) - CONTACT_R), z1 = cellOf(std::max({tr.a.z, tr.b.z, tr.c.z}) + CONTACT_R);
+        if (x1 - x0 > 6 || y1 - y0 > 6 || z1 - z0 > 6) continue;
+        for (int z = z0; z <= z1; ++z)
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x) grid[cellKey(x, y, z)].push_back(ti);
+    }
+    std::vector<float> aoMul(nw, 1.0f);
+    for (size_t wi = 0; wi < nw; ++wi) {
+        const Vec3 p = wpos[wi], n = wnrm[wi];
+        float cavity = 0.0f;
+        if (cnt[wi] > 0 && elen[wi] > 1e-6f) {
+            const float meanEdge = elen[wi] / float(cnt[wi]);
+            const Vec3 meanDelta = nsum[wi] / float(cnt[wi]);
+            cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.05f, 0.0f, 1.0f);
+        }
+        float contact = 0.0f;
+        const auto it = grid.find(cellKey(cellOf(p.x), cellOf(p.y), cellOf(p.z)));
+        if (it != grid.end()) {
+            for (uint32_t ti : it->second) {
+                const OccTri& tr = tris[ti];
+                const Vec3 q = closestPointOnTri(p, tr.a, tr.b, tr.c);
+                const Vec3 d = q - p;
+                const float d2 = dot(d, d);
+                if (d2 >= CONTACT_R2) continue;
+                const float proj = dot(d, n);
+                if (proj < -0.005f) continue;
+                const float t = 1.0f - std::sqrt(std::max(d2, 1e-8f)) / CONTACT_R;
+                const float smooth = t * t * (3.0f - 2.0f * t);
+                const float side = std::clamp((proj + 0.005f) / 0.015f, 0.0f, 1.0f);
+                contact = std::max(contact, smooth * side);
+            }
+        }
+        aoMul[wi] = (1.0f - 0.28f * cavity) * (1.0f - 0.42f * contact);
+    }
+    std::vector<float> tmp(nw);
+    for (int pass = 0; pass < 2; ++pass) {
+        for (size_t wi = 0; wi < nw; ++wi) {
+            if (adj[wi].empty()) {
+                tmp[wi] = aoMul[wi];
+                continue;
+            }
+            float acc = 0.0f;
+            for (uint32_t nb : adj[wi]) acc += aoMul[nb];
+            tmp[wi] = 0.55f * aoMul[wi] + 0.45f * (acc / float(adj[wi].size()));
+        }
+        aoMul.swap(tmp);
+    }
+    for (size_t i = 0; i < nv; ++i) {
+        MeshVertex& v = skin.vertices[i];
+        v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * aoMul[wid[i]]), 62l, 255l));
+    }
+}
+
 /** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
  * them and limbs replaced by prosthetics are dropped. Equipment sits only a few millimetres over the
  * skin, so skin counts as covered by them from 1.5 mm on (no skin pokes through the thin base layer). */
@@ -1117,8 +1270,10 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Shieldmaiden:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.52f), sl(SL_ARMS, 0.46f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f), sl(SL_AGE, 0.4f);
-            sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.8f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
+            sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.50f), sl(SL_ARMS, 0.44f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f), sl(SL_AGE, 0.4f);
+            sl(SL_CHEEKBONES, 0.72f), sl(SL_JAW, 0.36f), sl(SL_JAW_TAPER, 0.82f), sl(SL_JOWL_SLIM, 0.80f), sl(SL_CHEEKS, 0.28f), sl(SL_NECK, 0.34f);
+            sl(SL_EYE_SIZE, 0.72f), sl(SL_EYE_OPEN, 0.42f), sl(SL_EYE_TILT, 0.58f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_LASHES, 0.82f);
+            sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
@@ -1127,9 +1282,10 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Mender:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.64f), sl(SL_LASHES, 0.78f), sl(SL_LIP_UPPER, 0.55f);
-            sl(SL_FACE_WIDTH, 0.45f), sl(SL_JAW, 0.32f), sl(SL_CHEEKS, 0.28f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
-            sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f);
+            sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f), sl(SL_LASHES, 0.80f), sl(SL_LIP_UPPER, 0.55f);
+            sl(SL_FACE_WIDTH, 0.45f), sl(SL_JAW, 0.30f), sl(SL_JAW_TAPER, 0.86f), sl(SL_JOWL_SLIM, 0.82f), sl(SL_CHEEKS, 0.26f), sl(SL_NECK, 0.34f);
+            sl(SL_EYE_SIZE, 0.74f), sl(SL_EYE_OPEN, 0.42f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
+            sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
@@ -1147,9 +1303,10 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Striker:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.7f), sl(SL_EYE_TILT, 0.6f);
-            sl(SL_FACE_WIDTH, 0.44f), sl(SL_JAW, 0.30f), sl(SL_CHEEKS, 0.26f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
-            sl(SL_LASHES, 0.74f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.35f);
+            sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.72f), sl(SL_EYE_TILT, 0.60f);
+            sl(SL_FACE_WIDTH, 0.44f), sl(SL_JAW, 0.30f), sl(SL_JAW_TAPER, 0.88f), sl(SL_JOWL_SLIM, 0.82f), sl(SL_CHEEKS, 0.24f), sl(SL_NECK, 0.34f);
+            sl(SL_EYE_SIZE, 0.74f), sl(SL_EYE_OPEN, 0.42f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
+            sl(SL_LASHES, 0.78f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.36f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
@@ -1437,8 +1594,11 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
             if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted);
-            if (slots[k] == SKIN && !glbLoaded) cullSkinUnderModelledHeadwear(S, fitted);
-            if (slots[k] == SKIN && !glbLoaded) hairShadow(S.layers, fitted);
+            if (slots[k] == SKIN && !glbLoaded) {
+                cullSkinUnderModelledHeadwear(S, fitted);
+                hairShadow(S.layers, fitted);
+                bakeSkinContactAO(S, meshesOf(garments[0]), fitted);
+            }
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0005f, 0.003f, 0.007f};
             const std::vector<MeshData> skinParts = splitSkin(S, fitted, slots[k] == SKIN && !glbLoaded);

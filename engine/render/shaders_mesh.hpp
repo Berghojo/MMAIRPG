@@ -301,6 +301,20 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   vec3 tX = unpackTangent(texture(u_cNormal, vec3(uvX, layer)).xy, strength);
   vec3 tY = unpackTangent(texture(u_cNormal, vec3(uvY, layer)).xy, strength);
   vec3 tZ = unpackTangent(texture(u_cNormal, vec3(uvZ, layer)).xy, strength);
+  float microLayer = layer == 10.0 ? 2.0 : layer == 11.0 ? 3.0 : (layer == 5.0 || layer == 6.0) ? 4.0 : -1.0;
+  if (microLayer >= 0.0 && isPhotoScan(microLayer)) {
+    float ms = layer == 10.0 ? 2.2 : layer == 11.0 ? 1.8 : 2.1;
+    float md = layer == 10.0 ? 0.55 : layer == 11.0 ? 0.65 : 0.42;
+    vec4 ma = texture(u_cAlbedo, vec3(uvX * ms, microLayer)) * w.x + texture(u_cAlbedo, vec3(uvY * ms, microLayer)) * w.y + texture(u_cAlbedo, vec3(uvZ * ms, microLayer)) * w.z;
+    vec3 mX = unpackTangent(texture(u_cNormal, vec3(uvX * ms, microLayer)).xy, md);
+    vec3 mY = unpackTangent(texture(u_cNormal, vec3(uvY * ms, microLayer)).xy, md);
+    vec3 mZ = unpackTangent(texture(u_cNormal, vec3(uvZ * ms, microLayer)).xy, md);
+    tX = normalize(vec3(tX.xy + mX.xy, tX.z));
+    tY = normalize(vec3(tY.xy + mY.xy, tY.z));
+    tZ = normalize(vec3(tZ.xy + mZ.xy, tZ.z));
+    a.rgb *= mix(vec3(1.0), ma.rgb * 2.0, 0.55);
+    a.a = clamp(a.a + (ma.a - 0.5) * 0.55, 0.0, 1.0);
+  }
   tX.x *= sg.x;
   tY.x *= sg.y;
   tZ.x *= -sg.z;
@@ -310,8 +324,6 @@ void surfaceRelief(inout Surface s, inout vec3 N, vec3 nL, float strength) {
   vec3 nP = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
   N = normalize(N + rotationFromAxes(v_axisX, v_axisY) * (nP - nL));
   s.albedo *= a.rgb * 2.0;
-  // The bake leaves roughness offsets without Toksvig (the base roughness is only known here): widen the
-  // lobe by the normal variance across the pixel footprint instead (Kaplanyan-style specular AA).
   vec3 dNx = dFdx(N), dNy = dFdy(N);
   float r = clamp(s.rough + (a.a - 0.5), 0.05, 1.0);
   float a2 = r * r * r * r + min(0.5 * (dot(dNx, dNx) + dot(dNy, dNy)), 0.18);
@@ -411,24 +423,28 @@ void shadeScannedMetal(inout Surface s, inout vec3 N, vec3 wp, float batchSeed) 
 }
 void conceptWear(inout Surface s, int type, float curv, vec3 N) {
   float n = 0.5 + 0.5 * th_noised(v_tri.xy * 9.0 + v_tri.z * 7.0 + abs(v_material.w) * 3.1).x;
-  float edge = smoothstep(3.0, 16.0, curv) * smoothstep(0.18, 0.60, n);
-  float cavity = clamp(smoothstep(-3.0, -16.0, curv) + (1.0 - v_ao) * 1.35, 0.0, 1.0);
+  float fine = 0.5 + 0.5 * th_noised(v_tri.xy * 34.0 + v_tri.z * 29.0).x;
+  float edge = smoothstep(2.8, 15.0, curv) * smoothstep(0.16, 0.58, n * 0.7 + fine * 0.3);
+  float cavity = clamp(smoothstep(-2.8, -15.0, curv) + (1.0 - v_ao) * 1.45, 0.0, 1.0);
   if (type == 2) {
     const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
     float lm = dot(s.albedo, LW);
     if (s.metal > 0.5 && lm < 0.26) s.albedo = mix(vec3(0.26, 0.22, 0.18), s.albedo * (0.26 / max(lm, 1e-3)), lm / 0.26);
     lm = max(dot(s.albedo, LW), 1e-3);
-    s.albedo = mix(s.albedo, min(s.albedo * max(2.2, 0.72 / lm) + vec3(0.09, 0.065, 0.034), vec3(1.0)), edge);
-    s.rough = mix(s.rough, max(s.rough * 0.42, 0.12), edge);
-    s.albedo *= mix(1.0, 0.34, cavity);
-    s.rough = mix(s.rough, 0.86, cavity * 0.65);
+    s.albedo = mix(s.albedo, min(s.albedo * max(2.1, 0.74 / lm) + vec3(0.085, 0.065, 0.036), vec3(1.0)), edge);
+    s.rough = mix(s.rough, max(s.rough * 0.38, 0.12), edge);
+    s.metal = mix(s.metal, 1.0, edge * 0.5);
+    s.albedo *= mix(vec3(1.0), vec3(0.30, 0.27, 0.23), cavity);
+    s.rough = mix(s.rough, 0.89, cavity * 0.76);
+    s.metal = mix(s.metal, 0.22, cavity * 0.78);
   } else {
-    s.albedo = mix(s.albedo, s.albedo * 1.50 + vec3(0.032, 0.025, 0.018), edge * 0.75);
-    s.rough = min(s.rough + 0.08 * edge, 1.0);
-    s.albedo *= mix(1.0, 0.50, cavity);
+    vec3 edgeTint = type == 3 ? (s.albedo * vec3(1.56, 1.32, 1.12) + vec3(0.026, 0.015, 0.008)) : (s.albedo * 1.46 + vec3(0.028, 0.022, 0.016));
+    s.albedo = mix(s.albedo, edgeTint, edge * 0.76);
+    s.rough = type == 3 ? clamp(s.rough - 0.06 * edge + 0.16 * cavity, 0.28, 0.94) : min(s.rough + 0.08 * edge, 1.0);
+    s.albedo *= mix(1.0, 0.48, cavity);
     vec3 viewDir = normalize(u_camPos.xyz - v_world);
-    float sheen = pow(1.0 - clamp(dot(N, viewDir), 0.0, 1.0), 2.7) * (1.0 - s.metal);
-    vec3 sheenCol = type == 3 ? vec3(0.09, 0.065, 0.042) : s.albedo * 0.26 + vec3(0.026, 0.021, 0.016);
+    float sheen = pow(1.0 - clamp(dot(N, viewDir), 0.0, 1.0), type == 3 ? 3.2 : 2.6) * (1.0 - s.metal);
+    vec3 sheenCol = type == 3 ? vec3(0.075, 0.055, 0.038) : s.albedo * 0.28 + vec3(0.026, 0.022, 0.018);
     s.albedo += sheenCol * sheen * s.ao;
   }
 }
@@ -457,29 +473,32 @@ vec3 studioFillLight(Surface s, vec3 wp, int type) {
   vec3 diffColor = s.albedo * (1.0 - s.metal);
   float a = max(s.rough * s.rough, 0.045);
   float wrapK = clamp((dot(s.N, keyDir) + 0.36) / 1.36, 0.0, 1.0);
-  vec3 keyDiff = diffColor * vec3(1.36, 1.18, 0.96) * (wrapK * 0.44);
+  vec3 keyTint = type == 4 ? vec3(1.12, 1.08, 1.03) : vec3(1.36, 1.18, 0.96);
+  vec3 keyDiff = diffColor * keyTint * (wrapK * 0.44);
   vec3 Hk = normalize(V + keyDir);
   float NoLk = max(dot(s.N, keyDir), 0.0);
-  vec3 keySpec = min(D_GGX(max(dot(s.N, Hk), 0.0), a) * V_SmithGGX(NoV, NoLk, a) * F_Schlick(f0, max(dot(V, Hk), 0.0)) * NoLk * vec3(1.36, 1.16, 0.90) * mix(0.28, 1.05, s.metal), vec3(1.05));
+  float keySpecScale = type == 4 ? 0.14 : mix(0.28, 1.05, s.metal);
+  vec3 keySpec = min(D_GGX(max(dot(s.N, Hk), 0.0), a) * V_SmithGGX(NoV, NoLk, a) * F_Schlick(f0, max(dot(V, Hk), 0.0)) * NoLk * keyTint * keySpecScale, vec3(1.05));
   float wrapF = clamp((dot(s.N, fillDir) + 0.50) / 1.50, 0.0, 1.0);
-  vec3 fillDiff = diffColor * vec3(0.50, 0.64, 0.84) * (wrapF * 0.30);
+  vec3 fillDiff = diffColor * vec3(0.56, 0.66, 0.80) * (wrapF * 0.30);
   vec3 Hf = normalize(V + fillDir);
   float NoLf = max(dot(s.N, fillDir), 0.0);
   float af = max(a, 0.09);
-  vec3 fillSpec = min(D_GGX(max(dot(s.N, Hf), 0.0), af) * V_SmithGGX(NoV, NoLf, af) * F_Schlick(f0, max(dot(V, Hf), 0.0)) * NoLf * vec3(0.58, 0.72, 0.90) * mix(0.12, 0.62, s.metal), vec3(0.65));
+  float fillSpecScale = type == 4 ? 0.06 : mix(0.12, 0.62, s.metal);
+  vec3 fillSpec = min(D_GGX(max(dot(s.N, Hf), 0.0), af) * V_SmithGGX(NoV, NoLf, af) * F_Schlick(f0, max(dot(V, Hf), 0.0)) * NoLf * vec3(0.58, 0.72, 0.90) * fillSpecScale, vec3(0.65));
   vec3 R = reflect(-V, s.N);
   float strip = smoothstep(0.16, 0.68, R.y) + 0.55 * smoothstep(0.58, 0.94, dot(R, normalize(keyDir + camUp * 0.4)));
   vec3 studioEnv = mix(vec3(0.12, 0.12, 0.14), vec3(0.82, 0.72, 0.58), clamp(strip * 0.65 + clamp(R.y * 0.5 + 0.5, 0.0, 1.0) * 0.35, 0.0, 1.0));
   vec3 metalEnv = studioEnv * f0 * s.metal * (1.0 - s.rough * 0.48) * 0.96;
   float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), 2.4);
   float rimMask = clamp(dot(s.N, rimDir) * 0.55 + 0.52, 0.0, 1.0);
-  vec3 rimTint = mix(vec3(1.16, 0.90, 0.58), max(s.albedo, vec3(0.30, 0.24, 0.17)) * 1.75, s.metal);
-  vec3 rimLight = rimTint * (fres * rimMask * mix(0.40, 0.74, s.metal));
+  vec3 rimTint = type == 4 ? vec3(0.95, 0.92, 0.88) : mix(vec3(1.16, 0.90, 0.58), max(s.albedo, vec3(0.30, 0.24, 0.17)) * 1.75, s.metal);
+  vec3 rimLight = rimTint * (fres * rimMask * (type == 4 ? 0.14 : mix(0.40, 0.74, s.metal)));
   vec3 skinSss = vec3(0.0);
   if (type == 4) {
     float ndlK = dot(s.N, keyDir);
     float band = exp(-ndlK * ndlK * 5.0) * smoothstep(-0.48, 0.28, ndlK);
-    skinSss = s.albedo * vec3(1.22, 0.48, 0.26) * (band * 0.34 * (1.0 - s.metal));
+    skinSss = s.albedo * vec3(0.90, 0.46, 0.28) * (band * 0.07 * (1.0 - s.metal));
   }
   return (keyDiff + keySpec + fillDiff + fillSpec + metalEnv + rimLight + skinSss) * (0.48 + 0.52 * s.ao);
 }
@@ -499,7 +518,8 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
   float wrapNdl = clamp((dot(s.N, fillDir) + 0.44) / 1.44, 0.0, 1.0);
   float wrapCool = clamp((dot(s.N, coolDir) + 0.48) / 1.48, 0.0, 1.0);
   vec3 diffColor = s.albedo * (1.0 - s.metal);
-  vec3 fillDiff = diffColor * (vec3(1.12, 0.96, 0.80) * (wrapNdl * 0.38) + vec3(0.56, 0.68, 0.86) * (wrapCool * 0.18));
+  vec3 warmFill = type == 4 ? vec3(0.98, 0.96, 0.94) : vec3(1.12, 0.96, 0.80);
+  vec3 fillDiff = diffColor * (warmFill * (wrapNdl * (type == 4 ? 0.32 : 0.38)) + vec3(0.62, 0.72, 0.86) * (wrapCool * 0.18));
   vec3 H = normalize(V + fillDir);
   float NoV = max(dot(s.N, V), 1e-4);
   float NoL = max(dot(s.N, fillDir), 0.0);
@@ -508,21 +528,22 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
   float a = max(s.rough * s.rough, 0.06);
   vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
   vec3 F = F_Schlick(f0, VoH);
-  float metalBoost = mix(0.24, 0.76, s.metal);
-  vec3 fillSpec = min(D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * NoL * vec3(1.22, 0.98, 0.68) * metalBoost, vec3(0.85));
+  float metalBoost = type == 4 ? 0.10 : mix(0.24, 0.76, s.metal);
+  vec3 specTint = type == 4 ? vec3(1.0, 0.98, 0.96) : vec3(1.22, 0.98, 0.68);
+  vec3 fillSpec = min(D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * NoL * specTint * metalBoost, vec3(0.85));
   vec3 R = reflect(-V, s.N);
   float envBand = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
   vec3 warmEnv = mix(vec3(0.16, 0.13, 0.11), vec3(0.74, 0.58, 0.40), envBand * envBand * 0.6 + envBand * 0.4);
   vec3 metalEnv = warmEnv * f0 * s.metal * (1.0 - s.rough * 0.45) * 0.62;
   float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), 2.4);
   float rimSide = clamp(dot(s.N, rimDir) * 0.58 + 0.46, 0.0, 1.0);
-  vec3 rimTint = mix(vec3(1.12, 0.88, 0.56), max(s.albedo, vec3(0.28, 0.22, 0.16)) * 1.72, s.metal);
-  vec3 rimLight = rimTint * (fres * rimSide * mix(0.24, 0.52, s.metal));
+  vec3 rimTint = type == 4 ? vec3(0.95, 0.92, 0.88) : mix(vec3(1.12, 0.88, 0.56), max(s.albedo, vec3(0.28, 0.22, 0.16)) * 1.72, s.metal);
+  vec3 rimLight = rimTint * (fres * rimSide * (type == 4 ? 0.12 : mix(0.24, 0.52, s.metal)));
   vec3 skinSss = vec3(0.0);
   if (type == 4) {
     float ndlS = dot(s.N, fillDir);
     float band = exp(-ndlS * ndlS * 5.0) * smoothstep(-0.48, 0.28, ndlS);
-    skinSss = s.albedo * vec3(1.20, 0.48, 0.26) * (band * 0.28 * (1.0 - s.metal));
+    skinSss = s.albedo * vec3(0.88, 0.44, 0.26) * (band * 0.06 * (1.0 - s.metal));
   }
   float hemiLift = 0.84 + 0.20 * clamp(s.N.y * 0.5 + 0.5, 0.0, 1.0);
   return (fillDiff + fillSpec + metalEnv + rimLight + skinSss) * strength * hemiLift * (0.48 + 0.52 * s.ao);
@@ -531,10 +552,10 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
 const float UNDERWEAR_EDGE_RANGE = 0.012;
 const float UNDERWEAR_PIPING_WIDTH = 0.0016;
 const float UNDERWEAR_PIPING_ALBEDO = 0.13;
-const float UNDERWEAR_PIPING_ROUGHNESS = 0.34;
+const float UNDERWEAR_PIPING_ROUGHNESS = 0.48;
 const float UNDERWEAR_CONTACT_SHADOW = 0.35;
 const float UNDERWEAR_CONTACT_REACH = 0.14;
-const float UNDERWEAR_SHEEN = 0.05;
+const float UNDERWEAR_SHEEN = 0.04;
 const float UNDERWEAR_FABRIC_SHADE_SCALE = 4.0;
 const float UNDERWEAR_METAL_SHADE = 0.6;
 const float UNDERWEAR_METAL_ROUGHNESS = 0.3;
@@ -557,6 +578,7 @@ float underwearPiping(float edgeField, float metal) {
 }
 
 float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
+  if (v_detail.x < 0.5 && abs(v_tri.x) > 0.162 && v_tri.y > 1.05) return 0.0;
   bool baked = float(u_underwearLayers) > v_detail.x;
   vec2 masks = underwearMasks(baked);
   float edgeWidth = max(fwidth(masks.x), 0.002);
@@ -567,7 +589,7 @@ float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
   float fabricAlbedo = masks.y / UNDERWEAR_FABRIC_SHADE_SCALE;
   float metalAlbedo = clamp((masks.y - UNDERWEAR_METAL_SHADE) / (1.0 - UNDERWEAR_METAL_SHADE), 0.0, 1.0);
   float albedo = mix(fabricAlbedo, metalAlbedo, metal);
-  float rough = mix(mix(0.5, 0.36, smoothstep(0.03, 0.1, fabricAlbedo)), UNDERWEAR_METAL_ROUGHNESS, metal);
+  float rough = mix(mix(0.72, 0.58, smoothstep(0.03, 0.1, fabricAlbedo)), UNDERWEAR_METAL_ROUGHNESS, metal);
   vec3 fabricNormal = skinNormal;
   if (baked) {
     float piping = underwearPiping(masks.x, metal);
@@ -666,13 +688,12 @@ void main() {
       // relief: creases and wrinkles from the photo (binding 11) + tiled pores (binding 13), in the UVs' tangent frame
       vec3 tn = vec3(0.0, 0.0, 1.0);
       if (mod(v_surface.w, 2.0) >= 0.5) {
-        // fade the macro relief once a texel is far below a pixel: it is folded into the shading normal anyway
         float lod = textureQueryLod(u_skinNormal, v_uv).x;
-        tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.0 - 0.5 * smoothstep(3.0, 7.0, lod));
+        tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.12 * (1.0 - 0.5 * smoothstep(3.0, 7.0, lod)));
       }
       float muscle = mod(floor(v_surface.w * 0.5), 256.0) / 255.0;
       if (muscle > 0.0) {
-        vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle);
+        vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle * 0.80);
         vec3 smoothNormal = N;
         N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
         s.albedo *= skinReliefShade(N, smoothNormal);
@@ -681,26 +702,30 @@ void main() {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
         vec3 tp = unpackTangent(texture(u_cNormal, pq).xy, v_surface.z);
         vec4 pa = texture(u_cAlbedo, pq);
-        tn = vec3(tn.xy + tp.xy, tn.z);  // UDN blend
+        tn = vec3(tn.xy + tp.xy, tn.z);
         s.albedo *= mix(vec3(1.0), pa.rgb * 2.0, 0.6);
-        s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.2, 1.0);
+        s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.25, 1.0);
       }
       skinNb = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
       N = perturb(N, v_world, v_uv, normalize(tn));
-      float browInnerFade = 1.0 - 0.75 * smoothstep(0.7, 1.0, v_faceBlend.x);
-      float brow = smoothstep(mix(0.02, 0.3, v_faceBlend.x), mix(0.4, 0.95, v_faceBlend.x), d.a) * v_detail.y * browInnerFade;
+      float browInnerFade = 1.0 - 0.38 * smoothstep(0.7, 1.0, v_faceBlend.x);
+      float brow = smoothstep(mix(0.02, 0.26, v_faceBlend.x), mix(0.38, 0.88, v_faceBlend.x), d.a) * v_detail.y * browInnerFade;
       s.albedo = mix(s.albedo, v_browCol, clamp(brow, 0.0, 1.0));
-      s.rough = mix(s.rough, 0.7, brow);
-      if (v_lips.a > 0.0) {   // lipstick on the lip mask of the shared layer
+      s.rough = mix(s.rough, 0.72, brow);
+      if (v_lips.a > 0.0) {
         float lip = texture(u_skinDetail, vec3(v_uv, float(textureSize(u_skinDetail, 0).z - 1))).r * v_lips.a;
-        s.albedo = mix(s.albedo, v_lips.rgb * (0.6 + 0.8 * d.rgb), lip);
-        s.rough = mix(s.rough, 0.3, lip);
+        s.albedo = mix(s.albedo, v_lips.rgb * (0.66 + 0.72 * d.rgb), lip);
+        s.rough = mix(s.rough, 0.24, lip);
       }
+      float derm = th_noised(v_tri.xy * 18.0 + v_tri.z * 14.0).x;
+      float flush = clamp(smoothstep(2.0, 14.0, curv) * 0.5 + 0.5 * (0.5 + 0.5 * derm), 0.0, 1.0);
+      s.albedo *= mix(vec3(0.992, 0.996, 1.002), vec3(1.014, 0.992, 0.986), flush);
+      s.translucency = clamp(0.18 + 0.12 * smoothstep(2.5, 16.0, curv), 0.14, 0.34);
       if (v_surface.w < 512.0) underwear = paintUnderwear(s, N, skinNb);
     } else {
       s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
     }
-  } else if (type == 9 && v_detail.x >= 0.0) {  // eyelash cards: strands cut out of the detail layer
+  } else if (type == 9 && v_detail.x >= 0.0) {
     if (texture(u_skinDetail, vec3(v_uv, v_detail.x)).a < 0.35) discard;
     s.translucency = 0.15;
   } else if (flowHair) {
@@ -711,15 +736,15 @@ void main() {
       vec2 aux = texture(u_cAux, hq).xy;
       N = perturb(N, v_world, v_uv, unpackTangent(texture(u_cNormal, hq).xy, v_surface.z));
       s.albedo *= strands.rgb * 2.0;
-      s.rough = clamp(s.rough + (strands.a - 0.5) * 0.6, 0.25, 0.9);
+      s.rough = clamp(s.rough + (strands.a - 0.5) * 0.6, 0.22, 0.88);
       s.ao *= aux.x;
       hairShiftJitter = (aux.y - 0.5) * 0.25;
     }
-    s.translucency = 0.15;
-  } else if (type == 11) {  // short fur: strands combed downwards, dark roots between tufts, soft sheen at grazing angles
+    s.translucency = 0.18;
+  } else if (type == 11) {
     float strand = th_noised(vec2((v_local.x + v_local.z) * 420.0, v_local.y * 30.0)).x;
     float tuft = th_noised(vec2((v_local.x - v_local.z) * 90.0, v_local.y * 22.0)).x;
-    float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(v_local.xy * 420.0)));  // fade before it aliases
+    float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(v_local.xy * 420.0)));
     s.albedo *= mix(1.0, 0.7 + 0.3 * strand, fine) * (0.82 + 0.25 * tuft);
     float rim = 1.0 - abs(dot(N, normalize(u_camPos.xyz - v_world)));
     s.albedo += v_albedoRough.rgb * 0.35 * rim * rim;
@@ -727,17 +752,23 @@ void main() {
     s.translucency = 0.2;
   } else if (type == 10) {
     float r = length(v_uv);
-    float iris = smoothstep(0.53, 0.45, r);
-    float pupil = smoothstep(0.21, 0.16, r);
-    float limbal = smoothstep(0.35, 0.49, r) * iris;
-    float radial = 0.55 + 0.55 * smoothstep(0.14, 0.36, r) * (1.0 - 0.50 * limbal);
-    vec3 irisCol = v_albedoRough.rgb * radial;
-    float lidShadow = mix(0.68, 1.0, smoothstep(0.45, -0.30, v_uv.y));
-    vec3 sclera = vec3(0.48, 0.45, 0.43) * mix(0.82, 1.0, smoothstep(0.85, 0.45, r));
+    float ang = atan(v_uv.y, v_uv.x);
+    float iris = smoothstep(0.52, 0.44, r);
+    float pupil = smoothstep(0.20, 0.15, r);
+    float limbal = smoothstep(0.34, 0.48, r) * iris;
+    float fibers = 0.5 + 0.28 * sin(ang * 24.0 + r * 8.0) + 0.22 * sin(ang * 41.0 - r * 14.0);
+    float collarette = exp(-pow((r - 0.25) / 0.055, 2.0));
+    float caustic = smoothstep(0.18, -0.34, v_uv.y) * smoothstep(0.16, 0.40, r) * (1.0 - limbal * 0.7);
+    vec3 irisBase = v_albedoRough.rgb * (0.58 + 0.56 * fibers) * (1.0 - 0.60 * limbal);
+    vec3 irisCol = mix(irisBase, irisBase * vec3(1.18, 0.96, 0.72) + vec3(0.06, 0.04, 0.015), collarette * 0.45);
+    irisCol *= 1.0 + 0.58 * caustic;
+    float lidShadow = mix(0.42, 1.0, smoothstep(0.50, -0.15, v_uv.y));
+    vec3 sclera = mix(vec3(0.56, 0.52, 0.49), vec3(0.56, 0.44, 0.42), smoothstep(0.52, 0.95, r));
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
-    float glint = smoothstep(0.085, 0.030, length(v_uv - vec2(-0.15, 0.16)));
-    s.emissive += vec3(0.32, 0.30, 0.27) * glint;
-    s.rough = 0.05;
+    float glint1 = smoothstep(0.072, 0.022, length(v_uv - vec2(-0.14, 0.15)));
+    float glint2 = smoothstep(0.036, 0.010, length(v_uv - vec2(0.16, -0.14)));
+    s.emissive += vec3(0.38, 0.36, 0.33) * glint1 + vec3(0.15, 0.17, 0.19) * glint2;
+    s.rough = 0.04;
 )" + R"(
   } else if (type >= 5 && type <= 8) {
     // seed: |w| = variant / sub-mode, w < 0 = buried interior. Merged static meshes carry the height
@@ -900,7 +931,7 @@ void main() {
   direct += styleRim(s.N, v_world) * s.ao;
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
-  if (type != 7 && type != 10) direct += conceptLight(s, v_world);
+  if (type != 4 && type != 7 && type != 10) direct += conceptLight(s, v_world);
   if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01) direct += characterFillLight(s, v_world, type);
   if (type <= 4 || type == 9 || type == 11) {
     vec3 nonEmissive = max(direct - s.emissive, vec3(0.0));

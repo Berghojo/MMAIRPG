@@ -38,14 +38,14 @@ struct Swatch {
     float r, g, b;
 };
 // sRGB palettes. Steam-age city: soot, oil and brass, with dyed accents and chemical glow.
-constexpr Swatch SKIN_HUMAN[] = {{0.932f, 0.766f, 0.707f}, {0.863f, 0.665f, 0.595f}, {0.805f, 0.594f, 0.519f}, {0.743f, 0.525f, 0.449f},
-                                 {0.678f, 0.488f, 0.413f}, {0.605f, 0.414f, 0.345f}, {0.506f, 0.334f, 0.272f}, {0.403f, 0.256f, 0.204f},
-                                 {0.299f, 0.189f, 0.152f}, {0.218f, 0.14f, 0.115f},  {0.7f, 0.68f, 0.63f},     {0.55f, 0.58f, 0.55f}};
+constexpr Swatch SKIN_HUMAN[] = {{0.915f, 0.805f, 0.748f}, {0.855f, 0.728f, 0.658f}, {0.790f, 0.650f, 0.575f}, {0.725f, 0.578f, 0.498f},
+                                 {0.655f, 0.508f, 0.428f}, {0.578f, 0.432f, 0.358f}, {0.492f, 0.348f, 0.282f}, {0.398f, 0.268f, 0.212f},
+                                 {0.299f, 0.196f, 0.156f}, {0.218f, 0.144f, 0.118f}, {0.7f, 0.68f, 0.63f},     {0.55f, 0.58f, 0.55f}};
 constexpr Swatch FUR[] = {{0.4f, 0.36f, 0.32f}, {0.13f, 0.12f, 0.11f}, {0.86f, 0.84f, 0.79f}, {0.66f, 0.55f, 0.4f}, {0.5f, 0.3f, 0.18f},
                           {0.36f, 0.38f, 0.4f}, {0.78f, 0.7f, 0.56f},  {0.25f, 0.18f, 0.13f}};
 constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
                               {0.62f, 0.63f, 0.65f}, {0.35f, 0.55f, 0.48f}, {0.5f, 0.12f, 0.1f}, {0.8f, 0.76f, 0.66f}};
-constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.35f, 0.22f, 0.12f},
+constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.50f, 0.34f, 0.20f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
 constexpr float HAIR_ROUGHNESS = 0.45f;
 constexpr float BROW_SOFTNESS_TOWARDS_HAIR = 1.4f;
@@ -577,9 +577,8 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};               // fur
         m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
-        m[SKIN] = {colour(C_SKIN), 0.5f, 0, 0, 4};
+        m[SKIN] = {colour(C_SKIN), 0.56f, 0, 0, 4};
         m[FLESH] = m[SKIN];
-        // the MakeHuman body samples the photo detail; brows in the hair colour, darker
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].hideUnderwear = a.equipment[EQ_TOP] != 0 && a.equipment[EQ_TROUSERS] != 0;
         m[SKIN].muscleRelief = muscleDefinition(a);
@@ -589,43 +588,40 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     }
     m[CLOTH] = {colour(C_CLOTH), 0.78f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.76f, 0, 0, 1};
-    m[LEATHER] = {colour(C_LEATHER), 0.46f, 0, 0, 3};
+    m[LEATHER] = {colour(C_LEATHER), 0.44f, 0, 0, 3};
     const int metalK = a.colours[C_METAL];
-    m[METAL] = {colour(C_METAL), metalK == 0 ? 0.42f : 0.30f, 1, 0, 2};
-    m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.20f : 0.24f, 1, 0, 2};
+    m[METAL] = {colour(C_METAL), metalK == 0 ? 0.38f : 0.32f, 1, 0, 2};
+    m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.22f : 0.26f, 1, 0, 2};
     m[GLOW] = {colour(C_GLOW), 0.3f, 0, 3.5f, 0};
     m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
-    if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};               // lenses
-    else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};      // glossy beads
-    else m[EYES] = {colour(C_EYES), 0.15f, 0, 0, 10};
-    if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};              // ocular implants glow
-    // lip tint (painted on an automaton's porcelain mask) and lashes / eyeliner
+    if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};
+    else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
+    else m[EYES] = {colour(C_EYES), 0.12f, 0, 0, 10};
+    if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};
     const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
-    m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.33f, 0, 0, sp == Species::Automaton ? 0 : 4};
+    m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.24f, 0, 0, sp == Species::Automaton ? 0 : 4};
     if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
     m[LASH] = {srgb({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
-    if (sp == Species::Human) m[LASH].detailLayer = 2;  // MakeHuman lash cards: strands cut out of the detail texture
+    if (sp == Species::Human) m[LASH].detailLayer = 2;
 
-    // surface relief: real-world tile sizes (the recipes in materials.cpp count their elements per tile)
     auto relief = [&](int slot, int layer, float tileMetres, float depth) {
         m[size_t(slot)].relief = layer;
         m[size_t(slot)].reliefScale = 1.0f / tileMetres;
         m[size_t(slot)].reliefDepth = depth;
     };
-    for (int slot : {SKIN, FLESH, LIPS})  // pores ~0.45 mm apart, furrow cells ~0.7 mm
+    for (int slot : {SKIN, FLESH, LIPS})
         if (m[size_t(slot)].type == 4) relief(slot, CM_PORES, 0.025f, 1.0f);
-    // the body UVs span ~1.5 m of skin per unit: 60 tiles per unit keep the pores at their real size
     if (m[SKIN].detailLayer >= 0) m[SKIN].reliefScale = 60.0f;
     if (sp == Species::Automaton) {
-        relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);  // riveted panels ~15 x 7.5 cm; enamel hides some
+        relief(SKIN, CM_PLATE, 0.3f, a.colours[C_SKIN] >= 6 ? 0.7f : 1.0f);
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
     relief(HAIR, CM_HAIR, HAIR_RELIEF_TILE, HAIR_RELIEF_DEPTH);
-    relief(CLOTH, CM_BROCADE, 0.09f, 0.85f);
-    relief(CLOTH2, CM_CANVAS, 0.04f, 0.8f);
-    relief(LEATHER, CM_QUILTED, 0.075f, 0.95f);
-    relief(METAL, (metalK <= 2 || metalK >= 5) ? CM_FILIGREE : CM_HAMMERED, (metalK <= 2 || metalK >= 5) ? 0.18f : 0.12f, 0.82f);
-    relief(TRIM, a.colours[C_TRIM] == 3 ? CM_BRUSHED : CM_FILIGREE, 0.11f, 1.0f);
+    relief(CLOTH, CM_BROCADE, 0.10f, 0.48f);
+    relief(CLOTH2, CM_CANVAS, 0.09f, 0.78f);
+    relief(LEATHER, CM_QUILTED, 0.085f, 0.52f);
+    relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.24f, 0.90f);
+    relief(TRIM, CM_BRUSHED, 0.18f, 0.82f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
