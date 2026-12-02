@@ -78,9 +78,9 @@ class Plan:
 
     def __init__(self, styles, uses, home_styles=None, home_uses=("home", "home", "home", "shop", "tavern", "workshop"),
                  works_styles=("soot", "brick"), works_uses=("warehouse", "workshop", "factory"), fringe_style="rural",
-                 fringe_uses=("home", "home", "workshop", "warehouse"), arterials=6, works_angle=None, works_spread=0.55,
+                 fringe_uses=("home", "home", "workshop", "warehouse"), arterials=8, works_angle=None, works_spread=0.55,
                  material="cobble", lane_material="cobble", track_material="dirt", bridge_kind="stone", blocked=None,
-                 awning=None, sign=None, lamps=True, conifers=0.3, rings=(250.0, 480.0, 860.0), dense_r=520.0, homes_r=900.0, angle0=0.3,
+                 awning=None, sign=None, lamps=True, conifers=0.3, rings=(188.0, 340.0, 620.0), dense_r=620.0, homes_r=980.0, angle0=0.3,
                  underground=False, ceiling=None):
         self.styles, self.uses = styles, uses
         self.home_styles = home_styles or styles
@@ -447,7 +447,7 @@ class Grower:
                 k += 1
                 x, y, z, t = st.point(s)
                 zone = self.zone(x, z)
-                gap = {"dense": 80.0, "homes": 140.0, "works": 160.0, "hamlet": 240.0, "farm": 420.0}.get(zone, 0.0)
+                gap = {"dense": 44.0, "homes": 72.0, "works": 92.0, "hamlet": 180.0, "farm": 360.0}.get(zone, 0.0)
                 if gap == 0.0:
                     s += 60.0
                     continue
@@ -456,7 +456,7 @@ class Grower:
                 nx, nz = -t[1] * side, t[0] * side
                 hw = st.width / 2 - 0.2
                 start = (x + nx * hw, z + nz * hw)
-                length = {"dense": 100.0, "homes": 120.0, "works": 120.0}.get(zone, 180.0) * (0.7 + ((h >> 9) % 60) / 100.0)
+                length = {"dense": 140.0, "homes": 145.0, "works": 140.0}.get(zone, 180.0) * (0.7 + ((h >> 9) % 60) / 100.0)
                 bend = ((h >> 15) % 61 - 30) / 100.0
                 heading = math.atan2(nz, nx)
                 pts = [start]
@@ -496,22 +496,62 @@ class Grower:
                     k += 1
                     if zone == "dense":
                         dense_floors = (4, 5, 5, 6) if (p.underground or p.fringe_style == "rural" and p.styles == ("rural",)) else (5, 6, 6, 7, 8)
-                        frontage(self.d, st, side, s, s1, p.styles[h % len(p.styles)], p.uses, prefix, widths=(2, 3, 3, 4), depths=(3, 4),
-                                 floors=dense_floors, gap=0.4, balconies=bool(h & 16), awning=p.awning, sign=p.sign)
+                        frontage(self.d, st, side, s, s1, p.styles[h % len(p.styles)], p.uses, prefix, widths=(2, 3, 3, 4), depths=(3, 4, 5),
+                                 floors=dense_floors, gap=0.15, balconies=bool(h & 16), awning=p.awning, sign=p.sign)
                     elif zone == "homes":
-                        home_floors = (2, 3, 4) if p.home_styles[h % len(p.home_styles)] == "rural" else (3, 4, 4, 5)
-                        frontage(self.d, st, side, s, s1, p.home_styles[h % len(p.home_styles)], p.home_uses, prefix, widths=(2, 3),
-                                 depths=(3,), floors=home_floors, gap=13.0 + (h >> 5) % 10, setback=2.5, awning=p.awning, sign=p.sign)
+                        home_floors = (2, 3, 4) if p.home_styles[h % len(p.home_styles)] == "rural" else (4, 4, 5, 6)
+                        frontage(self.d, st, side, s, s1, p.home_styles[h % len(p.home_styles)], p.home_uses, prefix, widths=(2, 3, 4),
+                                 depths=(3, 4), floors=home_floors, gap=3.5 + (h >> 5) % 4, setback=1.2, awning=p.awning, sign=p.sign)
                     elif zone == "works":
                         frontage(self.d, st, side, s, s1, p.works_styles[h % len(p.works_styles)], p.works_uses, prefix, widths=(4, 5, 6),
-                                 depths=(4, 5), floors=(2, 3, 4), gap=7.0, setback=3.0, hall=True, dormers=False, roof="gable")
+                                 depths=(4, 5), floors=(2, 3, 4), gap=4.0, setback=2.0, hall=True, dormers=False, roof="gable")
                     elif zone == "hamlet":
                         frontage(self.d, st, side, s, s1, p.fringe_style, p.fringe_uses, prefix, widths=(2, 3), depths=(2, 3),
-                                 floors=(2, 3, 3), gap=24.0 + (h >> 5) % 14, setback=4.0, dormers=False)
+                                 floors=(2, 3, 3), gap=16.0 + (h >> 5) % 10, setback=3.0, dormers=False)
                     elif zone == "farm" and h % 3 == 0:
                         frontage(self.d, st, side, s, s1, p.fringe_style, p.fringe_uses, prefix, widths=(3, 4), depths=(3,),
-                                 floors=(2, 2, 3), gap=60.0, setback=6.0, dormers=False)
+                                 floors=(2, 2, 3), gap=52.0, setback=5.0, dormers=False)
                     s = s1
+
+    def infill(self):
+        p = self.plan
+        if p.styles == ("rural",):
+            return 0
+        d = self.d
+        step = 19.0
+        added = 0
+        cap = 550 if not p.underground else 320
+        for gz in np.arange(-540.0, 540.0, step):
+            for gx in np.arange(-720.0, 720.0, step):
+                if added >= cap:
+                    return added
+                h = fixed_hash(d.id, "infill", int(gx), int(gz))
+                x = float(gx + ((h % 100) / 100.0 - 0.5) * 6.0)
+                z = float(gz + (((h >> 8) % 100) / 100.0 - 0.5) * 6.0)
+                if self.zone(x, z) != "dense":
+                    continue
+                if self.is_blocked(x, z) or any(bool(wet(np.array([x]), np.array([z]))[0]) for wet in d.wet):
+                    continue
+                bw = (3, 3, 4)[(h >> 16) % 3]
+                bd = (3, 4)[(h >> 19) % 2]
+                W, D = bw * 3.0, bd * 3.0
+                reach = max(W, D) * 0.58 + 1.2
+                if not self.clear(x, z, reach):
+                    continue
+                yaw = ((h >> 21) % 4) * (math.pi / 2)
+                c, s = math.cos(yaw), math.sin(yaw)
+                cx = x - (c * W * 0.5 - s * D * 0.5)
+                cz = z - (-s * W * 0.5 - c * D * 0.5)
+                y = float(d.terrain.height(x, z))
+                floors = (4, 5, 5, 6) if p.underground else (4, 5, 6, 6, 7)
+                nf = floors[(h >> 23) % len(floors)]
+                style = p.styles[(h >> 26) % len(p.styles)]
+                use = p.uses[(h >> 29) % len(p.uses)]
+                d.building(f"inf_{added}", cx, cz, yaw, bw, bd, nf, y, style, use,
+                           doors=[("front", bw // 2, 0)], roof="flat" if p.underground else "gable",
+                           balconies=bool(h & 32), dormers=not p.underground)
+                added += 1
+        return added
 
     def furnish_streets(self):
         if not self.plan.lamps:
@@ -585,7 +625,8 @@ def grow(d, plan):
     lanes = g.build_lanes()
     before = len(d.buildings)
     g.fill()
+    infilled = g.infill()
     g.furnish_streets()
     trees = g.pillars() if plan.underground else g.woods()
     return {"gates": getattr(g, "gates", 0), "arterials": len(g.arterials), "roads": len(g.roads), "lanes": lanes, "bridges": g.bridges,
-            "buildings": len(d.buildings) - before, "trees": trees}
+            "buildings": len(d.buildings) - before, "infill": infilled, "trees": trees}

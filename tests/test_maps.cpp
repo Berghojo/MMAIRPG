@@ -474,4 +474,37 @@ TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen
     }
 }
 
-
+TEST("Karten: dichte Stadtviertel sind ueber begehbare Himmelsbruecken in der Hoehe verbunden") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        const game::MapId id = game::MapId(i);
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(id) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        if (id == game::MapId::Innenstadt || id == game::MapId::Industriebezirk || id == game::MapId::DieTiefe)
+            CHECK(sc.buildings.size() >= 4500u);
+        else if (id != game::MapId::Aussenbezirk)
+            CHECK(sc.buildings.size() >= 2000u);
+        int skybridges = 0;
+        for (const mm::AuthoredNavEdge& e : sc.navEdges) {
+            if (e.kind != 0 || e.a < 0 || e.b < 0) continue;
+            if (size_t(e.a) >= sc.navNodes.size() || size_t(e.b) >= sc.navNodes.size()) continue;
+            const mm::AuthoredNavNode& na = sc.navNodes[size_t(e.a)];
+            const mm::AuthoredNavNode& nb = sc.navNodes[size_t(e.b)];
+            if (na.kind != 1 || nb.kind != 1) continue;
+            if (std::abs(na.pos.y - nb.pos.y) > 0.05f) continue;
+            const float dx = nb.pos.x - na.pos.x, dz = nb.pos.z - na.pos.z;
+            const float span = std::sqrt(dx * dx + dz * dz);
+            if (span < 5.0f || span > 26.0f) continue;
+            const float mx = 0.5f * (na.pos.x + nb.pos.x), mz = 0.5f * (na.pos.z + nb.pos.z);
+            float nearGround = 1e9f;
+            for (const mm::AuthoredBuilding& b : sc.buildings) {
+                if (b.doors.empty()) continue;
+                const float bdx = b.doors[0].outside.x - mx, bdz = b.doors[0].outside.z - mz;
+                if (bdx * bdx + bdz * bdz <= 900.0f) nearGround = std::min(nearGround, b.baseY);
+            }
+            if (nearGround < 1e8f && na.pos.y >= nearGround + 5.0f) ++skybridges;
+        }
+        if (id == game::MapId::Aussenbezirk) CHECK(skybridges >= 1);
+        else CHECK(skybridges >= 20);
+    }
+}

@@ -359,6 +359,8 @@ class District:
         return n
 
     def weld(self, reach=11.0, rise=1.6):
+        from .skybridges import connect_skybridges
+        self.skybridges = connect_skybridges(self)
         degree = [0] * len(self.nodes)
         linked = set()
         for a, b, _, _ in self.edges:

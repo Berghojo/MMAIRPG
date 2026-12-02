@@ -89,7 +89,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ibl_ = std::make_unique<IblEnvironment>();
     pbrMaterials_ = std::make_unique<PbrMaterialLibrary>();
     gaslight_ = std::make_unique<Gaslight>();
-    ring_ = std::make_unique<RingBuffer>(64u << 20, 3);
+    ring_ = std::make_unique<RingBuffer>(96u << 20, 3);
     setReflectionProbes({});
 
     createShadowMap(settings.shadowSize);
