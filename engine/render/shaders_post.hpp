@@ -641,14 +641,15 @@ vec3 interiorRoom(vec3 wp, vec3 N, vec3 dir, vec3 irradiance) {
   vec3 albedo = vec3(0.34, 0.28, 0.22);
   if (th == t.z) albedo = vec3(0.42, 0.34, 0.26);
   else if (th == t.y) albedo = d.y < 0.0 ? vec3(0.20, 0.13, 0.08) : vec3(0.52, 0.46, 0.38);
-  if (playtestLighting()) return playtestAmbient(albedo, -N);
   float seed = glassHash(cellId + vec3(floor(dot(wp, N) * 0.5), 0.0, N.x * 7.0 + N.z * 13.0));
-  float depthShade = 1.0 - 0.55 * clamp(hit.z / CELL.z, 0.0, 1.0);
-  vec3 light = irradiance * 0.22 * depthShade;
+  float depthShade = 1.0 - 0.62 * clamp(hit.z / CELL.z, 0.0, 1.0);
+  vec3 ambient = playtestLighting() ? vec3(0.36, 0.40, 0.46) : irradiance * 0.22;
+  vec3 light = ambient * depthShade;
   if (seed < 0.45) {
     vec3 lamp = vec3(CELL.x * 0.5, CELL.y - 0.6, CELL.z * 0.55);
     float fall = 1.0 / (1.0 + 0.18 * dot(hit - lamp, hit - lamp));
-    light += vec3(1.0, 0.64, 0.34) * (2.4 * (0.7 + 0.6 * fract(seed * 17.0))) * fall * mix(0.35, 1.0, u_misc.y);
+    float lampGain = playtestLighting() ? 1.55 : mix(0.35, 1.0, u_misc.y) * 2.4;
+    light += vec3(1.0, 0.66, 0.34) * (lampGain * (0.7 + 0.6 * fract(seed * 17.0))) * fall;
   }
   return albedo * light;
 }
@@ -669,7 +670,7 @@ void main() {
   vec3 irradiance = texture(u_iblIrradiance, N).rgb * u_fog.w;
   vec3 color;
   if (playtestLighting()) {
-    color = playtestAmbient(bc.rgb, N) * a;
+    color = playtestAmbient(bc.rgb, N) * a + vec3(0.54, 0.68, 0.82) * (0.45 * F);
   } else {
     vec3 L = u_sunDir.xyz;
     float NoL = dot(N, L);
@@ -688,6 +689,7 @@ void main() {
     color = diffuse * a + (reflection + sunSpec) * F;
   }
   vec3 transmit = bc.rgb * (1.0 - a) * (1.0 - F);
+  if (playtestLighting()) transmit *= mix(vec3(1.0), vec3(0.68, 0.72, 0.78), 1.0 - a);
   float far = smoothstep(u_glassInterior * 0.8, u_glassInterior, dist);
   if (far > 0.0) {
     color += transmit * far * interiorRoom(v_world, N, -V, irradiance);

@@ -40,7 +40,7 @@ def _emit_skybridge(d, p0, p1, y, style, covered):
     deck_mat = "planks_dark" if style in ("slum", "harbor", "atoxic") else "ashlar"
     trim_mat = "brass" if style in ("science", "baroque", "civic", "atoxic") else "iron"
     roof_mat = "copper" if style in ("civic", "science", "baroque", "atoxic") else "slate"
-    glow_mat = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    glow_mat = "reactor" if style in ("science", "atoxic") else "lamp_glow"
 
     m = d.structure
     col = d.collide

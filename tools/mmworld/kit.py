@@ -256,7 +256,7 @@ def crown_spire(style):
     s = STYLES[style]
     m = Mesh()
     wall, trim, roof = s["wall"], s["trim"], s["roof"]
-    glow = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
     m.box(wall, (-2.2, -0.8, -2.2), (2.2, 9.5, 2.2), faces="xXYzZ")
     m.box(trim, (-2.45, 9.2, -2.45), (2.45, 9.8, 2.45))
     for sx in (-1, 1):
@@ -278,7 +278,7 @@ def crown_dome(style):
     m = Mesh()
     wall, trim = s["wall"], s["trim"]
     dome_mat = "copper" if style in ("civic", "science", "baroque", "atoxic") else s["roof"]
-    glow = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
     m.cylinder(wall, (0, -0.6, 0), 3.15, 5.1, 12)
     m.cylinder(trim, (0, 4.2, 0), 3.4, 0.45, 12)
     m.cylinder(glow, (0, 1.4, 0), 3.19, 2.1, 12)
@@ -298,7 +298,7 @@ def crown_turret(style):
     s = STYLES[style]
     m = Mesh()
     wall, trim, roof = s["wall"], s["trim"], s["roof"]
-    glow = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
     m.box(wall, (-1.65, -0.6, -1.65), (1.65, 7.2, 1.65), faces="xXYzZ")
     m.box(trim, (-1.9, 6.9, -1.9), (1.9, 7.45, 1.9))
     for d in (-1.67, 1.67):
@@ -335,11 +335,21 @@ def crown_stack(style):
 def dormer(style):
     s = STYLES[style]
     m = Mesh()
-    m.box(s["wall"], (0.7, 0, -1.4), (2.3, 1.6, 0.1), faces="xXZ")
-    m.box(s.get("glass", "glass_lit"), (1.0, 0.25, 0.1), (2.0, 1.35, 0.12), faces="Z")
+    wall, inner = s["wall"], s["inner"]
+    m.box(wall, (0.7, 0, -1.4), (2.3, 1.6, 0.1), faces="xX")
+    m.quad(wall, (0.7, 0.0, 0.1), (1.0, 0.0, 0.1), (1.0, 1.6, 0.1), (0.7, 1.6, 0.1), facing=(0, 0, 1))
+    m.quad(wall, (2.0, 0.0, 0.1), (2.3, 0.0, 0.1), (2.3, 1.6, 0.1), (2.0, 1.6, 0.1), facing=(0, 0, 1))
+    m.quad(wall, (1.0, 0.0, 0.1), (2.0, 0.0, 0.1), (2.0, 0.25, 0.1), (1.0, 0.25, 0.1), facing=(0, 0, 1))
+    m.quad(wall, (1.0, 1.35, 0.1), (2.0, 1.35, 0.1), (2.0, 1.6, 0.1), (1.0, 1.6, 0.1), facing=(0, 0, 1))
+    m.quad(inner, (1.0, 0.25, -1.35), (2.0, 0.25, -1.35), (2.0, 1.35, -1.35), (1.0, 1.35, -1.35), facing=(0, 0, 1))
+    m.quad(inner, (1.0, 0.25, 0.1), (1.0, 1.35, 0.1), (1.0, 1.35, -1.35), (1.0, 0.25, -1.35), facing=(1, 0, 0))
+    m.quad(inner, (2.0, 0.25, -1.35), (2.0, 1.35, -1.35), (2.0, 1.35, 0.1), (2.0, 0.25, 0.1), facing=(-1, 0, 0))
+    m.quad(s["floor"], (1.0, 0.25, -1.35), (2.0, 0.25, -1.35), (2.0, 0.25, 0.1), (1.0, 0.25, 0.1), facing=(0, 1, 0))
+    m.quad(inner, (1.0, 1.35, 0.1), (2.0, 1.35, 0.1), (2.0, 1.35, -1.35), (1.0, 1.35, -1.35), facing=(0, -1, 0))
+    m.quad(s.get("glass", "glass_lit"), (1.0, 0.25, 0.05), (2.0, 0.25, 0.05), (2.0, 1.35, 0.05), (1.0, 1.35, 0.05), facing=(0, 0, 1))
     m.quad(s["roof"], (0.5, 1.5, 0.35), (1.5, 2.2, 0.35), (1.5, 2.2, -1.4), (0.5, 1.5, -1.4), facing=(-1, 1, 0))
     m.quad(s["roof"], (1.5, 2.2, 0.35), (2.5, 1.5, 0.35), (2.5, 1.5, -1.4), (1.5, 2.2, -1.4), facing=(1, 1, 0))
-    m.poly(s["wall"], [(0.7, 1.6, 0.1), (2.3, 1.6, 0.1), (1.5, 2.15, 0.1)], facing=(0, 0, 1))
+    m.poly(wall, [(0.7, 1.6, 0.1), (2.3, 1.6, 0.1), (1.5, 2.15, 0.1)], facing=(0, 0, 1))
     return m
 
 
