@@ -617,6 +617,18 @@ class Garment:
         return counts
 
 
+GENDERS = ("m", "f")
+
+
+def export_sculpt(stem, make):
+    """Models the garment on both sculpt bodies (make(garment, "sculpt_<gender>", LODS)) and writes <stem>_{m,f}."""
+    counts = {}
+    for gender in GENDERS:
+        g = Garment(f"{stem}_{gender}", gender, len(LODS))
+        make(g, f"sculpt_{gender}", LODS)
+        counts[gender] = g.export()
+    return counts
+
 def around(centre_z):
     """Outward direction from the vertical axis through (0, centre_z)."""
     return lambda p: np.stack([p[:, 0], np.zeros(len(p)), p[:, 2] - centre_z], axis=1)

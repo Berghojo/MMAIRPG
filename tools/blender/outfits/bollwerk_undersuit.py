@@ -2,8 +2,8 @@
 long sleeves under the plate, and a long tabard falling before and behind from the belt to below the knees, edged
 in brass. The cuirass, pauldrons, vambraces and cuisses are worn over it.
 
-Run:  python -I bollwerk_undersuit_m.py [out_dir]   sculpt body (.mmm/.mmb, three LODs)
-      python -I bollwerk_undersuit_m.py --glb       client bodies (assets/models/outfits/undersuit_{m,f}.glb)"""
+Run:  python -I bollwerk_undersuit.py [out_dir]   sculpt bodies (<name>_{m,f}.mmm/.mmb, three LODs)
+      python -I bollwerk_undersuit.py --glb       client bodies (assets/models/outfits/undersuit_{m,f}.glb)"""
 import math
 import os
 import sys
@@ -11,18 +11,21 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from mm_garment import LODS, TORSO_REGION, Garment, Hole, belt, finished, hanging, hanging_binding, jacket, symmetric
+from mm_garment import LODS, TORSO_REGION, Hole, belt, export_sculpt, finished, hanging, hanging_binding, jacket, \
+    symmetric
 from mm_kit import arguments
 from mm_sculpt import smoothstep
 
-NAME = "bollwerk_undersuit_m"
+NAME = "bollwerk_undersuit"
 SLUG, CLASS = "undersuit", "bollwerk"
 HIDE = ()
 PADDING = 0.008
 TABARD_WIDTH = 0.36
 FITS = {
-    "sculpt": SimpleNamespace(neck=Hole((0.0, 0.055), (0.09, 0.094), 1.48, 0.4), hem=0.9, tabard_top=1.02,
-                              tabard_hem=0.4, belt=(0.98, 1.05)),
+    "sculpt_m": SimpleNamespace(neck=Hole((0.0, 0.055), (0.09, 0.094), 1.48, 0.4), hem=0.9, tabard_top=1.02,
+                                tabard_hem=0.4, belt=(0.98, 1.05)),
+    "sculpt_f": SimpleNamespace(neck=Hole((0.0, 0.063), (0.088, 0.092), 1.501, 0.4), hem=0.91, tabard_top=1.03,
+                                tabard_hem=0.4, belt=(0.99, 1.06)),
     "glb_m": SimpleNamespace(neck=Hole((0.0, 0.0), (0.086, 0.086), 1.55, 0.3), hem=0.93, tabard_top=1.06,
                              tabard_hem=0.42, belt=(1.02, 1.09)),
     "glb_f": SimpleNamespace(neck=Hole((0.0, 0.0), (0.08, 0.082), 1.55, 0.3), hem=0.93, tabard_top=1.06,
@@ -62,9 +65,7 @@ def main():
         from mm_garment_glb import export_both
         export_both(SLUG, CLASS, HIDE, make)
         return
-    g = Garment(NAME, "m", len(LODS))
-    make(g, "sculpt", LODS)
-    g.export()
+    export_sculpt(NAME, make)
 
 
 if __name__ == "__main__":
