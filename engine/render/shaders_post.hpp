@@ -584,6 +584,128 @@ void main() {
 }
 )";
 
+/**
+ * Window glass of the PBR pass (glTF alphaMode BLEND), drawn after the opaque scene with dual-source blending:
+ * o_color is the light the pane itself sends to the eye (fresnel reflection, lit soot and frames), o_transmit the
+ * share of the scene behind it that passes (tint, soot). Up to u_glassInterior metres the real interior shows; beyond,
+ * where interiors are no longer streamed, a ray-traced box room (interior mapping) with a seeded lamp takes over.
+ */
+inline const std::string PBR_GLASS_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + R"(
+layout(binding = 0) uniform sampler2D u_pbrBaseColor;
+layout(binding = 2) uniform sampler2D u_pbrOrm;
+layout(binding = 5) uniform samplerCube u_iblIrradiance;
+layout(binding = 8) uniform samplerCube u_iblPrefilter;
+
+struct PbrInstance {
+  mat4 model;
+  mat4 normalMat;
+  vec4 dye0;
+  vec4 dye1;
+  vec4 dye2;
+  vec4 dye3;
+  ivec4 meta;
+};
+struct PbrMaterial {
+  vec4 baseColor;
+  vec4 params;
+  vec4 emissiveCutoff;
+  uint alphaMode;
+  uint doubleSided;
+  uint shadingModel;
+  uint flags;
+};
+layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
+layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
+
+uniform float u_glassInterior;
+
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_tangent;
+in float v_bitangentSign;
+in vec2 v_uv;
+in vec4 v_color;
+flat in int v_inst;
+
+layout(location = 0, index = 0) out vec4 o_color;
+layout(location = 0, index = 1) out vec4 o_transmit;
+
+float glassHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+
+vec3 interiorRoom(vec3 wp, vec3 N, vec3 dir, vec3 irradiance) {
+  const vec3 CELL = vec3(3.0, 3.4, 5.0);
+  vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+  vec3 p = vec3(dot(wp, T), wp.y, 0.0);
+  vec3 d = vec3(dot(dir, T), dir.y, max(dot(dir, -N), 0.05));
+  vec3 cellId = floor(p / CELL);
+  vec3 f = p - cellId * CELL;
+  vec3 t = vec3(d.x > 0.0 ? (CELL.x - f.x) / max(d.x, 1e-4) : f.x / max(-d.x, 1e-4),
+                d.y > 0.0 ? (CELL.y - f.y) / max(d.y, 1e-4) : f.y / max(-d.y, 1e-4), CELL.z / d.z);
+  float th = min(t.x, min(t.y, t.z));
+  vec3 hit = f + d * th;
+  vec3 albedo = vec3(0.34, 0.28, 0.22);
+  if (th == t.z) albedo = vec3(0.42, 0.34, 0.26);
+  else if (th == t.y) albedo = d.y < 0.0 ? vec3(0.20, 0.13, 0.08) : vec3(0.52, 0.46, 0.38);
+  if (playtestLighting()) return playtestAmbient(albedo, -N);
+  float seed = glassHash(cellId + vec3(floor(dot(wp, N) * 0.5), 0.0, N.x * 7.0 + N.z * 13.0));
+  float depthShade = 1.0 - 0.55 * clamp(hit.z / CELL.z, 0.0, 1.0);
+  vec3 light = irradiance * 0.22 * depthShade;
+  if (seed < 0.45) {
+    vec3 lamp = vec3(CELL.x * 0.5, CELL.y - 0.6, CELL.z * 0.55);
+    float fall = 1.0 / (1.0 + 0.18 * dot(hit - lamp, hit - lamp));
+    light += vec3(1.0, 0.64, 0.34) * (2.4 * (0.7 + 0.6 * fract(seed * 17.0))) * fall * mix(0.35, 1.0, u_misc.y);
+  }
+  return albedo * light;
+}
+
+void main() {
+  PbrInstance inst = u_pbrInst[v_inst];
+  PbrMaterial mat = u_pbrMat[inst.meta.y];
+  vec4 bc = texture(u_pbrBaseColor, v_uv) * mat.baseColor;
+  float a = clamp(bc.a * v_color.a, 0.0, 1.0);
+  vec3 toCam = u_camPos.xyz - v_world;
+  float dist = length(toCam);
+  vec3 V = toCam / max(dist, 1e-3);
+  vec3 N = normalize(v_normal);
+  if (dot(N, V) < 0.0) N = -N;
+  float rough = clamp(texture(u_pbrOrm, v_uv).g * mat.params.y, 0.04, 1.0);
+  float NoV = max(dot(N, V), 1e-4);
+  float F = (0.04 + 0.96 * pow(1.0 - NoV, 5.0)) * (1.0 - a);
+  vec3 irradiance = texture(u_iblIrradiance, N).rgb * u_fog.w;
+  vec3 color;
+  if (playtestLighting()) {
+    color = playtestAmbient(bc.rgb, N) * a;
+  } else {
+    vec3 L = u_sunDir.xyz;
+    float NoL = dot(N, L);
+    float viewDepth = dot(v_world - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
+    float sh = NoL > 0.0 ? shadowFactor(v_world, N, viewDepth) : 0.0;
+    vec3 R = reflect(-V, N);
+    vec3 reflection = textureLod(u_iblPrefilter, R, rough * 5.0).rgb * u_fog.w;
+    vec3 sunSpec = vec3(0.0);
+    if (NoL > 0.0) {
+      vec3 H = normalize(V + L);
+      float ar = max(rough * rough, 0.002);
+      sunSpec = D_GGX(max(dot(N, H), 0.0), ar) * V_SmithGGX(NoV, NoL, ar) * u_sunColor.rgb * NoL * sh;
+    }
+    vec3 diffuse = bc.rgb * (irradiance + u_sunColor.rgb * max(NoL, 0.0) * sh / PI);
+    diffuse += pointLights(v_world, N, V, bc.rgb, max(rough, 0.45), 0.0);  // GASLIGHT
+    color = diffuse * a + (reflection + sunSpec) * F;
+  }
+  vec3 transmit = bc.rgb * (1.0 - a) * (1.0 - F);
+  float far = smoothstep(u_glassInterior * 0.8, u_glassInterior, dist);
+  if (far > 0.0) {
+    color += transmit * far * interiorRoom(v_world, N, -V, irradiance);
+    transmit *= 1.0 - far;
+  }
+  float fog = fogAmount(u_camPos.xyz, -V, dist);
+  float passed = dot(transmit, vec3(1.0 / 3.0));
+  color = color * (1.0 - fog) + fogInscatter(-V) * fog * (1.0 - passed);
+  o_color = vec4(color, 1.0);
+  o_transmit = vec4(transmit, 1.0);
+}
+)";
+
 inline const std::string WATER_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + ATMOS + R"(
 layout(binding = 3) uniform sampler2D u_depth;
 layout(binding = 4) uniform sampler2D u_scene;

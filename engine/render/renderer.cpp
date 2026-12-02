@@ -114,6 +114,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     dynShadow_ = std::make_unique<Shader>(dynamicVS(true), EMPTY_FS, "dynamic-shadow");
     pbrMain_ = std::make_unique<Shader>(pbrVS(false), PBR_FS, "pbr");
     pbrShadow_ = std::make_unique<Shader>(pbrVS(true), PBR_SHADOW_FS, "pbr-shadow");
+    pbrGlass_ = std::make_unique<Shader>(pbrVS(false), PBR_GLASS_FS, "pbr-glass");
 
     gl::CreateVertexArrays(1, &emptyVao_);
     // dynamic meshes: pool vertices + per-instance attributes from the ring buffer (binding 1)
@@ -636,13 +637,16 @@ void Renderer::rebindMeshPool() {
 
 void Renderer::preparePbr() {
     pbrMaterials_->uploadMaterialBuffer();
-    auto buildList = [&](bool shadow, std::vector<PbrInstanceGpu>& instOut, std::vector<PbrBatch>& batchesOut, size_t& offsetOut) {
+    auto buildList = [&](PbrPass pass, std::vector<PbrInstanceGpu>& instOut, std::vector<PbrBatch>& batchesOut, size_t& offsetOut) {
+        const bool shadow = pass == PbrPass::Shadow;
         std::vector<const PbrDrawItem*> sorted;
         sorted.reserve(pbrItems.size() + staticPbrScene.size());
         auto pushList = [&](const std::vector<PbrDrawItem>& items) {
             for (const PbrDrawItem& d : items) {
                 if (d.mesh.indexCount == 0) continue;
                 if (shadow && !d.castsShadow) continue;
+                const bool blended = pbrMaterials_->material(d.materialId).gpu.alphaMode == 2u;
+                if (blended != (pass == PbrPass::Glass)) continue;
                 sorted.push_back(&d);
             }
         };
@@ -698,9 +702,10 @@ void Renderer::preparePbr() {
         }
         offsetOut = instOut.empty() ? 0 : ring_->push(instOut);
     };
-    buildList(false, pbrMainInst_, pbrMainBatches_, pbrMainOffset_);
+    buildList(PbrPass::Main, pbrMainInst_, pbrMainBatches_, pbrMainOffset_);
+    buildList(PbrPass::Glass, pbrGlassInst_, pbrGlassBatches_, pbrGlassOffset_);
     if (settings.shadowsOn()) {
-        buildList(true, pbrShadowInst_, pbrShadowBatches_, pbrShadowOffset_);
+        buildList(PbrPass::Shadow, pbrShadowInst_, pbrShadowBatches_, pbrShadowOffset_);
     } else {
         pbrShadowInst_.clear();
         pbrShadowBatches_.clear();
@@ -708,17 +713,17 @@ void Renderer::preparePbr() {
     }
 }
 
-void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, size_t instanceBufferOffset, bool shadow) {
-    if (batches.empty()) return;
-    const std::vector<PbrInstanceGpu>& instVec = shadow ? pbrShadowInst_ : pbrMainInst_;
-    if (instVec.empty()) return;
+void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instVec, size_t instanceBufferOffset,
+                              PbrPass pass) {
+    if (batches.empty() || instVec.empty()) return;
+    const bool shadow = pass == PbrPass::Shadow;
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 12, ring_->id(), gl::GLintptr(instanceBufferOffset),
                         gl::GLsizeiptr(instVec.size() * sizeof(PbrInstanceGpu)));
     pbrMaterials_->gpuBuffer().bindBase(gl::SHADER_STORAGE_BUFFER, 13);
     if (!shadow) probeSsbo_.bindBase(gl::SHADER_STORAGE_BUFFER, 14);
     gl::BindVertexArray(pbrVao_);
 
-    Shader& sh = shadow ? *pbrShadow_ : *pbrMain_;
+    Shader& sh = shadow ? *pbrShadow_ : pass == PbrPass::Glass ? *pbrGlass_ : *pbrMain_;
     uint32_t boundMat = UINT32_MAX;
     bool curDouble = false;
     int curChar = -1;
@@ -727,7 +732,7 @@ void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, size_t insta
             boundMat = b.materialId;
             pbrMaterials_->bindMaterialTextures(boundMat);
         }
-        if (!shadow && b.doubleSided != curDouble) {
+        if (pass == PbrPass::Main && b.doubleSided != curDouble) {
             curDouble = b.doubleSided;
             if (curDouble) gl::Disable(gl::CULL_FACE);
             else gl::Enable(gl::CULL_FACE);
@@ -743,7 +748,27 @@ void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, size_t insta
         gpuStats.drawCalls++;
         gpuStats.triangles += int64_t(b.mesh.indexCount / 3) * int64_t(b.instanceCount);
     }
-    if (!shadow && curDouble) gl::Enable(gl::CULL_FACE);
+    if (pass == PbrPass::Main && curDouble) gl::Enable(gl::CULL_FACE);
+}
+
+void Renderer::drawGlass() {
+    if (pbrGlassBatches_.empty()) return;
+    gl::DepthMask(gl::FALSE_);
+    gl::Disable(gl::CULL_FACE);
+    gl::Enable(gl::BLEND);
+    gl::BlendFunc(gl::ONE, gl::SRC1_COLOR);
+    ibl_->irradiance().bind(5);
+    ibl_->prefilter().bind(8);
+    ibl_->brdfLut().bind(9);
+    pbrGlass_->use()
+        .setFloat("u_glassInterior", settings.glassInteriorDistance)
+        .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
+    drawPbrBatches(pbrGlassBatches_, pbrGlassInst_, pbrGlassOffset_, PbrPass::Glass);
+    if (skinLayers_ > 0) skinDetail_.bind(5);
+    terrain_->materials().aux.bind(8);
+    vegMaterials_.aux.bind(9);
+    depthCopy_.bind(3);
+    sceneCopy_.bind(4);
 }
 
 void Renderer::runCompute(const Camera& cam, const Environment& env, const FrameState& f) {
@@ -815,7 +840,7 @@ void Renderer::renderShadows(const FrameState& f) {
         drawDynamic(sh, 0, sh.cmds.size(), sh.tris);
         if (!pbrShadowBatches_.empty()) {
             pbrShadow_->use().setMat4("u_lightViewProj", lm);
-            drawPbrBatches(pbrShadowBatches_, pbrShadowOffset_, true);
+            drawPbrBatches(pbrShadowBatches_, pbrShadowInst_, pbrShadowOffset_, PbrPass::Shadow);
         }
     }
     gl::Disable(gl::POLYGON_OFFSET_FILL);
@@ -866,7 +891,7 @@ void Renderer::renderScene(const FrameState& f) {
             ibl_->prefilter().bind(8);
             ibl_->brdfLut().bind(9);
             pbrMain_->use();
-            drawPbrBatches(pbrMainBatches_, pbrMainOffset_, false);
+            drawPbrBatches(pbrMainBatches_, pbrMainInst_, pbrMainOffset_, PbrPass::Main);
             if (skinLayers_ > 0) skinDetail_.bind(5);
             terrain_->materials().aux.bind(8);
             vegMaterials_.aux.bind(9);
@@ -936,6 +961,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         sceneCopy_.bind(4);
         setBlend(BlendMode::Alpha);
         if (!settings.studio && !settings.authoredScene) drawWater();
+        drawGlass();
         gl::Enable(gl::BLEND);
         gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
         if (!markers.empty()) {

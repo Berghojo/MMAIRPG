@@ -152,6 +152,9 @@ struct RenderSettings {
      *  gas lights, haze, contact shadows or bloom. The full lighting stays behind this switch. */
     bool playtestLighting = false;
     float playtestAmbient = 1.0f;
+    /** Window glass (glTF alphaMode BLEND) shows the real interior behind it up to this distance and an interior-mapped
+     *  room beyond, where the streamed interiors end. */
+    float glassInteriorDistance = 80.0f;
 
     bool shadowsOn() const { return shadows && !playtestLighting; }
     bool ssaoOn() const { return ssao && !playtestLighting; }
@@ -304,14 +307,16 @@ private:
         uint8_t alphaMode = 0;
     };
     void preparePbr();
-    void drawPbrBatches(const std::vector<PbrBatch>& batches, size_t instanceBufferOffset, bool shadow);
-    std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_;
-    std::vector<PbrBatch> pbrMainBatches_, pbrShadowBatches_;
-    size_t pbrMainOffset_ = 0, pbrShadowOffset_ = 0;
+    enum class PbrPass { Main, Shadow, Glass };
+    void drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instances, size_t instanceBufferOffset, PbrPass pass);
+    void drawGlass();
+    std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_, pbrGlassInst_;
+    std::vector<PbrBatch> pbrMainBatches_, pbrShadowBatches_, pbrGlassBatches_;
+    size_t pbrMainOffset_ = 0, pbrShadowOffset_ = 0, pbrGlassOffset_ = 0;
 
     std::unique_ptr<IblEnvironment> ibl_;
     std::unique_ptr<PbrMaterialLibrary> pbrMaterials_;
-    std::unique_ptr<Shader> pbrMain_, pbrShadow_;
+    std::unique_ptr<Shader> pbrMain_, pbrShadow_, pbrGlass_;
     gl::GLuint pbrVao_ = 0;
     Buffer probeSsbo_;
     Vec3 iblBounce_{0.18f, 0.14f, 0.10f};
