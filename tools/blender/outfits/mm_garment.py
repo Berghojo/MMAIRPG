@@ -645,8 +645,10 @@ FINE = np.linspace(0.0, math.pi, 91)
 
 
 def hip_centre(ref, y=1.0):
-    """Centre (x, z) of the hips' cross-section at height y."""
-    points = ref.slice(y, ("pelvis", "spine"))
+    """Centre (x, z) of the torso/hips cross-section at height y."""
+    points = ref.slice(y, ("pelvis", "spine", "chest"))
+    if len(points) == 0:
+        points = ref.slice(1.0, ("pelvis", "spine", "chest"))
     return np.array([0.0, (points[:, 1].min() + points[:, 1].max()) / 2])
 
 
@@ -671,7 +673,7 @@ def hanging_radii(ref, centre, heights, ease, flare):
 
 
 def hanging(ref, top, hem, rows, cols, span, ease=0.022, flare=0.07, thickness=0.006, piping=(), piping_width=0.012,
-            centre_y=1.0):
+            centre_y=1.0, pleats=0.0, pleat_freq=5.0, hem_curve=None):
     """Cloth hanging round the hips and legs on the left (x >= 0) from `top` down to `hem`: span(y) gives the angles
     round the hips it covers at height y (0 the front, pi the back); a span reaching 0 or pi meets its mirror image
     there. piping: borders ("top", "bottom", "first", "last") edged with a band. Returns (cloth, piping or None)."""
@@ -679,23 +681,107 @@ def hanging(ref, top, hem, rows, cols, span, ease=0.022, flare=0.07, thickness=0
     heights = np.linspace(top, hem, rows + 1)
     radii = hanging_radii(ref, centre, heights, ease, flare)
     grid, spans = [], []
-    for y, radius in zip(heights, radii):
-        a0, a1 = span(y)
+    for row_idx, (y_base, radius) in enumerate(zip(heights, radii)):
+        v = row_idx / max(rows, 1)
+        a0, a1 = span(y_base)
         angles = np.linspace(a0, a1, cols + 1)
         r = np.interp(angles, FINE, radius)
+        if pleats > 0.0 and rows > 4:
+            edge_taper = np.sin(np.linspace(0.0, math.pi, cols + 1)) ** 0.65
+            fold = pleats * (v ** 1.35) * edge_taper * np.sin(angles * pleat_freq + 0.4)
+            r = r + fold
+        if hem_curve is not None:
+            y_col = np.array([top + (hem_curve(float(a)) - top) * v for a in angles])
+        else:
+            y_col = np.full(cols + 1, y_base)
         x = r * np.sin(angles)
         if a0 <= 0.0:
             x[0] = 0.0
         if a1 >= math.pi:
             x[-1] = 0.0
-        grid.append(np.stack([x, np.full(cols + 1, y), centre[1] + r * np.cos(angles)], axis=1))
+        grid.append(np.stack([x, y_col, centre[1] + r * np.cos(angles)], axis=1))
         spans.append((a0, a1))
     first = [max(spans[j][0], spans[j + 1][0]) > 0.0 for j in range(rows)]
     last = [min(spans[j][1], spans[j + 1][1]) < math.pi for j in range(rows)]
     outward = around(centre[1])
     cloth = panel(grid, thickness, outward, open_cols=(first, last))
-    bands = [panel(edge_band(grid, edge, piping_width, thickness * 0.5, outward), 0.002, outward) for edge in piping]
+    bands = [panel(edge_band(grid, edge, piping_width, thickness * 0.5, outward), 0.0022, outward) for edge in piping]
     return cloth, (merge(*bands) if bands else None)
+
+
+def front_lapels(ref, top_y, waist_y, rows=8, cols=4, top_a0=0.14, top_a1=0.62, bot_a0=0.05, bot_a1=0.22,
+                 ease=0.022, thickness=0.005, piping_width=0.010, centre_y=1.22):
+    """Folded-back coat lapel panel on the left chest (x >= 0) with brass/accent trim along its outer edge."""
+    centre = hip_centre(ref, centre_y)
+    heights = np.linspace(top_y, waist_y, rows + 1)
+    grid = []
+    for row_idx, y in enumerate(heights):
+        v = row_idx / max(rows, 1)
+        base_r = body_radius(ref, y, ("pelvis", "spine", "chest"), centre, FINE)
+        a0 = top_a0 + (bot_a0 - top_a0) * v
+        a1 = top_a1 + (bot_a1 - top_a1) * (v ** 0.85)
+        angles = np.linspace(a0, a1, cols + 1)
+        u = np.linspace(0.0, 1.0, cols + 1)
+        lift = ease + 0.006 * np.sin(u * math.pi) * (1.0 - 0.5 * v) + 0.004 * (u ** 1.5) * (1.0 - v)
+        r = np.interp(angles, FINE, base_r) + lift
+        grid.append(np.stack([r * np.sin(angles), np.full(cols + 1, y), centre[1] + r * np.cos(angles)], axis=1))
+    outward = around(centre[1])
+    lapel = panel(grid, thickness, outward)
+    trim = panel(edge_band(grid, "last", piping_width, thickness * 0.55, outward), 0.002, outward)
+    return lapel, trim
+
+
+def belt_buckle(ref, y_mid, half_w=0.036, half_h=0.030, ease=0.032, centre_y=1.0):
+    """Sculpted rectangular/beveled brass buckle plate at the front centre of the belt."""
+    centre = hip_centre(ref, centre_y)
+    front_r = float(body_radius(ref, y_mid, SKIRT_BONES, centre, np.array([0.0]))[0]) + ease
+    angles = np.linspace(-half_w / max(front_r, 0.1), half_w / max(front_r, 0.1), 5)
+    ys = np.linspace(y_mid + half_h, y_mid - half_h, 5)
+    grid = []
+    for j, y in enumerate(ys):
+        v = abs(j - 2) / 2.0
+        row = []
+        for i, a in enumerate(angles):
+            u = abs(i - 2) / 2.0
+            dome = 0.006 * (1.0 - 0.5 * max(u, v))
+            r = front_r + dome
+            row.append([r * math.sin(a), y, centre[1] + r * math.cos(a)])
+        grid.append(row)
+    return panel(grid, 0.005, around(centre[1]))
+
+
+def corset_panel(ref, top_y, bot_y, rows=12, cols=22, ease=0.008, plunge=0.075, waist_dip=0.035,
+                 thickness=0.005, piping_width=0.011, centre_y=1.24):
+    """Contoured steampunk corset/bustier panel (left half x >= 0) hugging the bust with sweetheart/plunging neckline,
+    pointed lower waist hem, and gold trim piping along top and bottom."""
+    centre = hip_centre(ref, centre_y)
+    angles = np.linspace(0.0, math.pi, cols + 1)
+    grid = []
+    for row_idx in range(rows + 1):
+        v = row_idx / max(rows, 1)
+        row = []
+        for col_idx, a in enumerate(angles):
+            front = max(0.0, math.cos(a))
+            side = math.sin(a)
+            cup_arch = 0.028 * math.exp(-((a - 0.42) / 0.28) ** 2)
+            cleavage_dip = -plunge * math.exp(-(a / 0.22) ** 2)
+            back_drop = -0.045 * max(0.0, -math.cos(a)) ** 1.4
+            y_top = top_y + cup_arch + cleavage_dip + back_drop
+            y_bot = bot_y - waist_dip * (front ** 2.2) + 0.015 * (side ** 2)
+            y = y_top + (y_bot - y_top) * v
+            base_r = float(body_radius(ref, y, ("pelvis", "spine", "chest"), centre, np.array([a]))[0])
+            rib = 0.0022 * abs(math.sin(a * 6.0)) * math.sin(v * math.pi)
+            r = base_r + ease + rib
+            x = 0.0 if col_idx in (0, cols) else r * math.sin(a)
+            row.append([x, y, centre[1] + r * math.cos(a)])
+        grid.append(row)
+    outward = around(centre[1])
+    open_first = [False] * rows
+    open_last = [False] * rows
+    body_mesh = panel(grid, thickness, outward, open_cols=(open_first, open_last))
+    top_trim = panel(edge_band(grid, "top", piping_width, thickness * 0.55, outward), 0.0022, outward)
+    bot_trim = panel(edge_band(grid, "bottom", piping_width, thickness * 0.55, outward), 0.0022, outward)
+    return body_mesh, merge(top_trim, bot_trim)
 
 
 def hanging_binding(top, hem):

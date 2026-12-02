@@ -12,16 +12,16 @@ LODS = [
     {"across": 8, "rim": 0, "rivets": 0, "rows": 2},
 ]
 
-T0, T1 = 0.18, 0.255
-PLATE = 0.0045
-GAP = 0.04
+T0, T1 = 0.165, 0.250
+PLATE = 0.0042
+GAP = 0.12
 
 
 def cuff_surface(u, v):
     a = GAP + (2 * math.pi - 2 * GAP) * u
     t = T0 + (T1 - T0) * v
     peak = 0.005 * max(0.0, math.cos(a)) * v
-    return limb_point(a, -t, 0.005 + 0.015 * v * v + peak), (math.sin(a), 0.35 * v, math.cos(a))
+    return limb_point(a, -t, 0.004 + 0.009 * v * v + peak), (math.sin(a), 0.28 * v, math.cos(a))
 
 
 def build(lod):

@@ -109,6 +109,9 @@ def build(lod):
             position = cap_point(88.0, gamma, PLATE)
             brass.append(lathe([(0, 0), (RIVET_RADIUS, 0), (RIVET_RADIUS * 0.7, 0.0028), (0, 0.0035)], 6,
                                frame(position, cap_normal(88.0, gamma))))
+        for gamma in (-24.0, 0.0, 24.0):
+            rib = [cap_point(12.0 + 84.0 * k / 8, gamma, PLATE + (0.0045 if gamma == 0.0 else 0.0025)) for k in range(9)]
+            brass.append(sweep(0.0038 if gamma == 0.0 else 0.0026, rib, 5))
     model.add("trim", "ACCENT", brass)
 
 

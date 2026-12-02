@@ -149,18 +149,31 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
         if (it != weld.end()) wid[i] = it->second;
         else wid[i] = weld[key] = uint32_t(weld.size());
     }
-    std::vector<Vec3> fn(nt);  // area-weighted face normals
+    std::vector<Vec3> fn(nt);
     std::vector<std::vector<uint32_t>> around(weld.size());
+    std::vector<Vec3> neighborSum(weld.size(), Vec3{0, 0, 0});
+    std::vector<float> neighborEdgeLen(weld.size(), 0.0f);
+    std::vector<uint32_t> neighborCount(weld.size(), 0);
     for (size_t t = 0; t < nt; ++t) {
-        const Vec3 a = s.p[s.idx[t * 3]], b = s.p[s.idx[t * 3 + 1]], c = s.p[s.idx[t * 3 + 2]];
+        const uint32_t i0 = s.idx[t * 3], i1 = s.idx[t * 3 + 1], i2 = s.idx[t * 3 + 2];
+        const Vec3 a = s.p[i0], b = s.p[i1], c = s.p[i2];
         fn[t] = cross(b - a, c - a);
-        for (int k = 0; k < 3; ++k) around[wid[s.idx[t * 3 + size_t(k)]]].push_back(uint32_t(t));
+        const uint32_t wTri[3] = {wid[i0], wid[i1], wid[i2]};
+        const Vec3 pTri[3] = {a, b, c};
+        for (int k = 0; k < 3; ++k) {
+            around[wTri[k]].push_back(uint32_t(t));
+            const uint32_t u = wTri[k], w = wTri[(k + 1) % 3];
+            const Vec3 d = pTri[(k + 1) % 3] - pTri[k];
+            const float el = length(d);
+            neighborSum[u] += d, neighborEdgeLen[u] += el, ++neighborCount[u];
+            neighborSum[w] -= d, neighborEdgeLen[w] += el, ++neighborCount[w];
+        }
     }
     const float cosCrease = std::cos(creaseDeg * PI / 180.0f);
-    std::map<std::tuple<uint32_t, int, int, int>, uint32_t> out;  // (welded position, quantised normal) -> vertex
+    std::map<std::tuple<uint32_t, int, int, int>, uint32_t> out;
     m.indices.reserve(s.idx.size());
     for (size_t t = 0; t < nt; ++t) {
-        if (length(fn[t]) < 1e-14f) continue;  // degenerate
+        if (length(fn[t]) < 1e-14f) continue;
         const Vec3 nf = normalize(fn[t]);
         for (int k = 0; k < 3; ++k) {
             const uint32_t pi = s.idx[t * 3 + size_t(k)], w = wid[pi];
@@ -172,8 +185,18 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
             const auto key = std::make_tuple(w, q(n.x), q(n.y), q(n.z));
             const auto it = out.find(key);
             uint32_t v;
-            if (it != out.end()) v = it->second;
-            else v = out[key] = m.vertex(s.p[pi], n, 0, 0);
+            if (it != out.end()) {
+                v = it->second;
+            } else {
+                float cavity = 0.0f;
+                if (neighborCount[w] > 0 && neighborEdgeLen[w] > 1e-6f) {
+                    const float meanEdge = neighborEdgeLen[w] / float(neighborCount[w]);
+                    const Vec3 meanDelta = neighborSum[w] / float(neighborCount[w]);
+                    cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.45f, 0.0f, 1.0f);
+                }
+                const float ao = std::clamp(1.0f - 0.52f * cavity, 0.38f, 1.0f);
+                v = out[key] = m.vertex(s.p[pi], n, 0, 0, 0, 0, 0, ao);
+            }
             m.indices.push_back(v);
         }
     }

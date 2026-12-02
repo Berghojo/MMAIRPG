@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from mm_kit import Model, arguments, lathe, frame, new_scene, preview, reference_body, save_and_export, shell, sweep
+from mm_kit import Model, arguments, box, lathe, frame, new_scene, preview, reference_body, save_and_export, shell, sweep
 
 LODS = [
     {"across": 22, "along": 14, "rim": 8, "rivets": True, "crest": False},
@@ -109,7 +109,14 @@ def build(lod):
             position = cap_point(88.0, gamma, PLATE)
             brass.append(lathe([(0, 0), (RIVET_RADIUS, 0), (RIVET_RADIUS * 0.7, 0.0028), (0, 0.0035)], 6,
                                frame(position, cap_normal(88.0, gamma))))
+        keel = [cap_point(10.0 + 82.0 * k / 8, 0.0, PLATE + 0.002) for k in range(9)]
+        brass.append(sweep(0.0032, keel, 5))
     model.add("trim", "ACCENT", brass)
+    if lod < 2:
+        at = frame(cap_point(56.0, 12.0, PLATE + 0.0025), cap_normal(56.0, 12.0))
+        cross_v = box((0.0, 0.0, 0.0022), (0.0095, 0.029, 0.0028), 0.001, 1, at)
+        cross_h = box((0.0, 0.0, 0.0022), (0.029, 0.0095, 0.0028), 0.001, 1, at)
+        model.add("emblem", "CLOTH2", [cross_v, cross_h])
 
 
 def main():

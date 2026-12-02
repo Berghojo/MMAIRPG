@@ -1112,7 +1112,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.52f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.34f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_JAW, 0.7f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:
@@ -1120,9 +1120,9 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.52f), sl(SL_ARMS, 0.46f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f), sl(SL_AGE, 0.4f);
             sl(SL_CHEEKBONES, 0.7f), sl(SL_JAW, 0.55f), sl(SL_LASHES, 0.8f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
-            st(SC::Hair, int(Hair::Topknot));
+            st(SC::Hair, int(Hair::Ponytail));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Mender:
@@ -1131,9 +1131,9 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_FACE_WIDTH, 0.45f), sl(SL_JAW, 0.32f), sl(SL_CHEEKS, 0.28f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
             sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.35f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
-            st(SC::Hair, int(Hair::Bun));
+            st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
-            col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Surgeon:
@@ -1151,7 +1151,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_FACE_WIDTH, 0.44f), sl(SL_JAW, 0.30f), sl(SL_CHEEKS, 0.26f), sl(SL_EYE_SIZE, 0.74f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
             sl(SL_LASHES, 0.74f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.35f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
-            st(SC::Hair, int(Hair::Topknot));
+            st(SC::Hair, int(Hair::Ponytail));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
@@ -1490,7 +1490,11 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     s.weight[0] = uint8_t(255 - w2);
                 }
             }
-            for (MeshVertex& v : md.vertices) v.g = pieceTag(part.equip);
+            for (MeshVertex& v : md.vertices) {
+                v.g = pieceTag(part.equip);
+                const float ground = 0.82f + 0.18f * std::clamp((v.py - 0.12f) / 1.35f, 0.0f, 1.0f);
+                v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * ground), 48l, 255l));
+            }
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);

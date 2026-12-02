@@ -1945,7 +1945,7 @@ struct Outfit {
 };
 
 struct StandIns {
-    enum Kind { CLOTH_ONLY, ALL_BUT_PLATE };
+    enum Kind { CLOTH_ONLY, ALL_BUT_PLATE, ALL };
     std::vector<size_t> layers;
     std::pair<size_t, size_t> rivets{0, 0};
 
@@ -1954,7 +1954,7 @@ struct StandIns {
         for (size_t i = from; i < S.layers.size(); ++i) {
             const int s = S.layers[i].slot;
             const bool cloth = s == CLOTH || s == CLOTH2 || s == LEATHER;
-            if (cloth || (kind == ALL_BUT_PLATE && s == TRIM)) layers.push_back(i);
+            if (kind == ALL || cloth || (kind == ALL_BUT_PLATE && s == TRIM)) layers.push_back(i);
         }
     }
     bool contains(size_t layer) const { return std::find(layers.begin(), layers.end(), layer) != layers.end(); }
@@ -2373,11 +2373,10 @@ void dressOutfit(Sculptor& S) {
         }
         default: break;
     }
-    const bool clothUnderPlate = torso == Torso::Plated;
-    standIns.replace(S, EQ_TOP, torsoFrom, clothUnderPlate ? StandIns::CLOTH_ONLY : StandIns::ALL_BUT_PLATE);
+    const bool clothUnderPlate = torso == Torso::Plated && !midriff;
+    standIns.replace(S, EQ_TOP, torsoFrom, clothUnderPlate ? StandIns::CLOTH_ONLY : midriff ? StandIns::ALL : StandIns::ALL_BUT_PLATE);
     if (S.garments[EQ_TOP] && !clothUnderPlate) standIns.rivets = {torsoRivetsFrom, o.rivetRecs.size()};
-    // the short cape over a long coat: the coat's drape a little further out, down to the chest
-    if (top.variant & TV_CAPE) {
+    if ((top.variant & TV_CAPE) && !o.heavy) {
         const size_t n = S.layers.size();
         const int cp = S.layer(tm, 0.009f);
         S.wrap(cp, bit(R_TORSO) | bit(R_UPPERARM), outer + 0.012f + o.off, -1, 0.02f);
@@ -2393,7 +2392,6 @@ void dressOutfit(Sculptor& S) {
         S.add(cp, S.cone(r.neck, {0, -0.1f, -0.01f}, r.neck, {0, 0.1f, 0}, 0.066f + o.off, 0.066f + o.off, 0.01f)).sub();
         outer += 0.014f;
     }
-    // modelled plates on the garment, then the straps over them, under the armband, scarf and pauldrons
     if (top.variant & TV_CUIRASS) leatherCuirass(S, METAL, TRIM, GLOW, LEATHER, S.ph.fem > 0.5f);
     if (top.variant & TV_POCKETS) coatPockets(S, tm, LEATHER, TRIM);
     const bool modelledTop = S.garments[EQ_TOP] != nullptr;
@@ -2403,7 +2401,7 @@ void dressOutfit(Sculptor& S) {
         beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat, a.weapon() == Weapon::Cleaver);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
     if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
-    if (o.heavy) {  // Bollwerk: four big riveted lames under the faulds, brass-edged
+    if (o.heavy) {
         TassetSpec ts;
         ts.lames = 4, ts.top = -0.07f, ts.len = 0.23f, ts.a0 = -0.45f, ts.a1 = 1.6f;
         ts.stand = 0.006f, ts.step = 0.0055f, ts.flare = 0.014f, ts.bow = 0.004f;
@@ -2413,18 +2411,16 @@ void dressOutfit(Sculptor& S) {
     if (top.variant & TV_ARMBAND) o.armband(CLOTH, CLOTH2, sleeve + lift);
     if (top.variant & TV_MEDKIT) o.medkit(TRIM, CLOTH2);
     if (top.variant & TV_HORN) o.horn(TRIM);
-    // gloves and the scarf belong to the top item
     if (top.variant & TV_GLOVES) o.gloves(LEATHER, -0.2f, 0.008f);
     if (top.variant & TV_GAUNTLETS) {
         o.gloves(LEATHER, -0.18f, 0.012f);
-        const float armOut = std::max(0.02f, sleeve + lift + LAYER_GAP) + (o.heavy ? 0.012f : 0.0f);  // Bollwerk: thick arms
+        const float armOut = std::max(0.02f, sleeve + lift + LAYER_GAP) + (o.heavy ? 0.012f : 0.0f);
         if (top.variant & TV_BRACERS) lamedBracers(S, METAL, TRIM, LEATHER, armOut, 4);
         else o.vambraces(METAL, TRIM, -0.06f, -0.21f, armOut);
         if (o.heavy) heavyArms(S, METAL, TRIM, armOut);
     }
-    if (top.variant & TV_SCARF) o.scarf(CLOTH2, !midriff && !(top.variant & TV_CUIRASS));
+    if ((top.variant & TV_SCARF) && !modelledTop) o.scarf(CLOTH2, !midriff && !(top.variant & TV_CUIRASS));
     if ((top.variant & TV_CUFFS) && !sleeveless) brassCuffs(S, TRIM, sleeve + lift, sleeveEnd, sleeveBell + lift);
-    // one shoulder plate on the right (the weapon side): brass on the Feldscherin's coat, leather on the duster
     if ((top.variant & TV_SHOULDER) && !shoulders.id)
         lightPauldron(S, 1, torso == Torso::FieldCoat ? TRIM : LEATHER, TRIM, (1.05f + outer + lift) * S.ph.shoulders, 2);
     tag(EQ_TOP);

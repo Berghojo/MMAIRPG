@@ -12,28 +12,36 @@ LODS = [
     {"bevel": 0, "studs": False, "strap": False, "sides": 4},
 ]
 
-POUCHES = (-1.42, 1.42, 0.78)
+POUCHES = (-1.45, 1.45, 0.72, -0.72)
 
 
-def pouch_frame(angle, lift):
-    return frame(torso_point(angle, 0.0, lift), torso_normal(angle))
+def pouch_frame(angle, y, lift):
+    return frame(torso_point(angle, y, lift), torso_normal(angle))
 
 
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
     leather, trim, strap = [], [], []
-    for angle in POUCHES:
-        at = pouch_frame(angle, 0.015)
-        leather.append(box((0, -0.005, 0), (0.032, 0.038, 0.016), 0.005, d["bevel"], at))
-        flap = box((0, 0.012, 0.016), (0.035, 0.026, 0.003), 0.002, d["bevel"], at)
-        leather.append(flap)
+    for i, angle in enumerate(POUCHES):
+        front = abs(angle) < 1.0
+        w = 0.025 if front else 0.032
+        h = 0.032 if front else 0.038
+        depth = 0.013 if front else 0.016
+        at = pouch_frame(angle, -0.028, 0.012)
+        leather.append(box((0, -0.004, 0), (w, h, depth), 0.005, d["bevel"], at))
+        leather.append(box((0, h * 0.28, depth + 0.001), (w + 0.0025, h * 0.62, 0.003), 0.002, d["bevel"], at))
+        leather.append(box((0, h * 0.92, 0.0), (w + 0.0025, 0.004, depth + 0.002), 0.002, d["bevel"], at))
         if d["studs"]:
-            trim.append(rivet((0, 0, 0), (0, 0, 1), 0.0048, d["sides"]))
-            trim[-1].transform(at @ translate(0, -0.01, 0.0195))
+            trim.append(box((0, -h * 0.22, depth + 0.0035), (0.009, 0.011, 0.0025), 0.0015, 1, at))
+            trim.append(rivet((0, 0, 0), (0, 0, 1), 0.0042, d["sides"]))
+            trim[-1].transform(at @ translate(0, -h * 0.22, depth + 0.0055))
+            for sx in (-1.0, 1.0):
+                trim.append(rivet((0, 0, 0), (0, 0, 1), 0.0028, 6))
+                trim[-1].transform(at @ translate(sx * (w - 0.006), h * 0.72, depth + 0.004))
         if d["strap"]:
-            for x in (-0.02, 0.02):
-                strap.append(box((x, 0.045, 0.0), (0.004, 0.03, 0.019), 0.0, 1, at))
+            for sx in (-1.0, 1.0):
+                strap.append(box((sx * (w * 0.56), h * 0.70, -depth * 0.45), (0.0045, 0.007, 0.007), 0.001, 1, at))
     model.add("pouches", "LEATHER", leather)
     if trim:
         model.add("studs", "TRIM", trim)

@@ -13,8 +13,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from mm_garment import ARM, LODS, Hole, across, belt, decimated, export_sculpt, fitted, hanging, hanging_binding, \
-    hemmed, keep_above, stand_collar, symmetric
+from mm_garment import ARM, LODS, Hole, across, belt, belt_buckle, decimated, export_sculpt, fitted, front_lapels, \
+    hanging, hanging_binding, hemmed, keep_above, stand_collar, symmetric
 from mm_kit import arguments
 from mm_sculpt import smoothstep
 
@@ -22,17 +22,17 @@ NAME = "schuetze_duster"
 SLUG, CLASS = "duster", "schuetze"
 HIDE = ("upper_arms", "forearms")
 CLOTH = 0.006
-FRONT_GAP = (0.16, 0.52)
-BACK_GAP = 0.22
+FRONT_GAP = (0.16, 0.56)
+BACK_GAP = 0.24
 FITS = {
     "sculpt_m": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.055), (0.088, 0.092), 1.475, 0.45), wrist_at=0.93,
-                                body_ease=0.014, sleeve_ease=0.009, hem=0.27, split_top=0.78),
+                                body_ease=0.014, sleeve_ease=0.009, hem=0.26, split_top=0.80, lapel_top=1.41),
     "sculpt_f": SimpleNamespace(waist=1.01, neck=Hole((0.0, 0.063), (0.086, 0.09), 1.496, 0.45), wrist_at=0.93,
-                                body_ease=0.016, sleeve_ease=0.009, hem=0.27, split_top=0.78),
+                                body_ease=0.016, sleeve_ease=0.009, hem=0.26, split_top=0.80, lapel_top=1.43),
     "glb_m": SimpleNamespace(waist=1.04, neck=Hole((0.0, 0.0), (0.084, 0.084), 1.548, 0.3), wrist_at=0.9,
-                             body_ease=0.014, sleeve_ease=0.011, hem=0.29, split_top=0.8),
+                             body_ease=0.014, sleeve_ease=0.011, hem=0.29, split_top=0.8, lapel_top=1.46),
     "glb_f": SimpleNamespace(waist=1.04, neck=Hole((0.0, 0.0), (0.078, 0.08), 1.548, 0.3), wrist_at=0.9,
-                             body_ease=0.014, sleeve_ease=0.011, hem=0.29, split_top=0.8),
+                             body_ease=0.014, sleeve_ease=0.011, hem=0.29, split_top=0.8, lapel_top=1.46),
 }
 
 
@@ -54,19 +54,28 @@ def build(g, lod, settings, body, fit):
         back = BACK_GAP * smoothstep(fit.split_top, fit.hem, y) if y < fit.split_top else 0.0
         return FRONT_GAP[0] + (FRONT_GAP[1] - FRONT_GAP[0]) * depth, math.pi - back
 
+    def hem_curve(a):
+        return fit.hem + 0.035 * math.exp(-((a - 0.35) / 0.5) ** 2) - 0.020 * max(0.0, -math.cos(a))
+
     torso_region = ("pelvis", "spine", "chest", "neck", "shoulder", "upperarm", "forearm")
     coat = hemmed(decimated(body, settings["ratio"]), CLOTH) if lod < 2 else decimated(body, settings["ratio"])
     g.add(lod, "coat", "CLOTH", coat, torso_region)
-    skirt, piping = hanging(g.ref, skirt_top, fit.hem, settings["rows"], settings["cols"], skirt_span, ease=0.028, flare=0.042,
-                            thickness=CLOTH, piping=("bottom", "first", "last"))
+    skirt, piping = hanging(g.ref, skirt_top, fit.hem, settings["rows"], settings["cols"], skirt_span, ease=0.036, flare=0.060,
+                            thickness=CLOTH, piping=("bottom", "first", "last"), piping_width=0.018,
+                            pleats=0.014 if lod < 2 else 0.0, pleat_freq=7.0, hem_curve=hem_curve)
     g.add(lod, "skirt", "CLOTH", symmetric(skirt), **hanging_binding(skirt_top, fit.hem))
     if lod < 2:
         g.add(lod, "piping", "TRIM", symmetric(piping), **hanging_binding(skirt_top, fit.hem))
-    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.012, fit.waist + 0.052, settings["ring"], 0.022),
+        lapel, lapel_trim = front_lapels(g.ref, fit.lapel_top + 0.025, fit.waist + 0.05, rows=8 if lod == 0 else 4, cols=4 if lod == 0 else 2,
+                                         top_a0=0.10, top_a1=0.78, bot_a0=0.03, bot_a1=0.22, ease=fit.body_ease + 0.008, piping_width=0.011)
+        g.add(lod, "lapel", "LEATHER", symmetric(lapel), ("spine", "chest"))
+        g.add(lod, "lapel_trim", "TRIM", symmetric(lapel_trim), ("spine", "chest"))
+        g.add(lod, "buckle", "TRIM", belt_buckle(g.ref, fit.waist + 0.02, 0.040, 0.034, 0.036), ("pelvis", "spine"))
+    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.014, fit.waist + 0.054, settings["ring"], 0.024),
           ("pelvis", "spine"))
     rows, cols = settings["collar"]
     if rows:
-        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(fit.neck, rows, cols, 0.075, 0.018, 0.34, fit.body_ease)),
+        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(fit.neck, rows, cols, 0.082, 0.024, 0.34, fit.body_ease)),
               ("neck", "chest", "shoulder"))
 
 

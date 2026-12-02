@@ -36,16 +36,20 @@ struct GarmentEntry {
 constexpr GarmentEntry GARMENTS[] = {
     {IT_GUNNER_JACKET, Fit::Masculine, "outfits/schuetze_duster_m"},
     {IT_GUNNER_JACKET, Fit::Feminine, "outfits/schuetze_duster_f"},
+    {IT_GUNNER_BODICE, Fit::Feminine, "outfits/schuetze_bodice_f"},
     {IT_DUSTER, Fit::Masculine, "outfits/schuetze_duster_m"},
     {IT_DUSTER, Fit::Feminine, "outfits/schuetze_duster_f"},
     {IT_ARMOURED_DUSTER, Fit::Masculine, "outfits/schuetze_duster_m"},
     {IT_ARMOURED_DUSTER, Fit::Feminine, "outfits/schuetze_duster_f"},
     {IT_FIELD_COAT, Fit::Masculine, "outfits/feldscher_coat_m"},
     {IT_FIELD_COAT, Fit::Feminine, "outfits/feldscher_coat_f"},
+    {IT_SHORT_FIELD_COAT, Fit::Feminine, "outfits/feldscher_bodice_f"},
     {IT_LEATHER_ARMOUR, Fit::Masculine, "outfits/klinge_leathers_m"},
     {IT_LEATHER_ARMOUR, Fit::Feminine, "outfits/klinge_leathers_f"},
+    {IT_LEATHER_BUSTIER, Fit::Feminine, "outfits/klinge_bustier_f"},
     {IT_PLATED_HORN, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
     {IT_PLATED_HORN, Fit::Feminine, "outfits/bollwerk_undersuit_f"},
+    {IT_PLATE_BUSTIER, Fit::Feminine, "outfits/bollwerk_bustier_f"},
 };
 
 bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }
@@ -113,7 +117,10 @@ SkinInfluence blendSkin(const GarmentBind& b, const MeshData& skin) {
         for (int j = 0; j < 4; ++j) give(s.bone[j], (1.0f - anchor) * b.weight[size_t(k)] * float(s.weight[j]) / 255.0f);
     }
     give(b.anchorBone, anchor);
-    std::sort(used.begin(), used.begin() + std::ptrdiff_t(usedCount), [&](uint8_t x, uint8_t y) { return share[x] > share[y] || (share[x] == share[y] && x < y); });
+    std::sort(used.begin(), used.begin() + std::ptrdiff_t(usedCount), [&](uint8_t x, uint8_t y) {
+        const float sx = share[x], sy = share[y];
+        return sx != sy ? sx > sy : x < y;
+    });
     SkinInfluence out;
     float kept = 0;
     const size_t n = std::min<size_t>(usedCount, 4);
@@ -143,10 +150,22 @@ MeshData creasedMesh(const mm::hs::Soup& soup, const std::vector<FittedVertex>& 
     const size_t triangles = soup.idx.size() / 3;
     std::vector<Vec3> faceNormal(triangles);
     std::vector<std::vector<uint32_t>> around(fitted.size());
+    std::vector<Vec3> neighborSum(fitted.size(), Vec3{0, 0, 0});
+    std::vector<float> neighborEdgeLen(fitted.size(), 0.0f);
+    std::vector<uint32_t> neighborCount(fitted.size(), 0);
     for (size_t t = 0; t < triangles; ++t) {
-        const Vec3 a = fitted[soup.idx[t * 3]].position, b = fitted[soup.idx[t * 3 + 1]].position, c = fitted[soup.idx[t * 3 + 2]].position;
+        const uint32_t i0 = soup.idx[t * 3], i1 = soup.idx[t * 3 + 1], i2 = soup.idx[t * 3 + 2];
+        const Vec3 a = fitted[i0].position, b = fitted[i1].position, c = fitted[i2].position;
         faceNormal[t] = cross(b - a, c - a);
         for (int k = 0; k < 3; ++k) around[soup.idx[t * 3 + size_t(k)]].push_back(uint32_t(t));
+        const uint32_t tri[3] = {i0, i1, i2};
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t u = tri[k], w = tri[(k + 1) % 3];
+            const Vec3 d = fitted[w].position - fitted[u].position;
+            const float el = length(d);
+            neighborSum[u] += d, neighborEdgeLen[u] += el, ++neighborCount[u];
+            neighborSum[w] -= d, neighborEdgeLen[w] += el, ++neighborCount[w];
+        }
     }
     const float cosCrease = std::cos(GARMENT_CREASE_DEGREES * mm::PI / 180.0f);
     std::map<std::tuple<uint32_t, int, int, int>, uint32_t> made;
@@ -169,7 +188,15 @@ MeshData creasedMesh(const mm::hs::Soup& soup, const std::vector<FittedVertex>& 
             }
             const FittedVertex& f = fitted[corner];
             const bool lining = dot(n, f.position - f.surface) < 0.0f;
-            const uint32_t v = m.vertex(f.position, n, 0, 0, 0, 0, 0, lining ? LINING_AO : 1.0f);
+            float cavity = 0.0f;
+            if (neighborCount[corner] > 0 && neighborEdgeLen[corner] > 1e-6f) {
+                const float meanEdge = neighborEdgeLen[corner] / float(neighborCount[corner]);
+                const Vec3 meanDelta = neighborSum[corner] / float(neighborCount[corner]);
+                cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.4f, 0.0f, 1.0f);
+            }
+            const float verticalGround = 0.84f + 0.16f * std::clamp((f.position.y - 0.15f) / 1.25f, 0.0f, 1.0f);
+            const float ao = (lining ? 0.44f : (1.0f - 0.40f * cavity)) * verticalGround;
+            const uint32_t v = m.vertex(f.position, n, 0, 0, 0, 0, 0, std::clamp(ao, 0.25f, 1.0f));
             m.vertices[v].g = pieceTag;
             m.skin.push_back(f.skin);
             made.emplace(key, v);

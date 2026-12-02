@@ -13,11 +13,13 @@ LODS = [
 ]
 
 PLATE = 0.0035
-DOME = Dome((0.0, -0.052, 0.088), (0.0, 0.0, 1.0), (0.078, 0.04, 0.056), up=(0.0, 1.0, 0.0), forward=(1.0, 0.0, 0.0))
+DOME = Dome((0.0, -0.052, 0.098), (0.0, 0.0, 1.0), (0.060, 0.036, 0.064), up=(0.0, 1.0, 0.0), forward=(1.0, 0.0, 0.0))
 
 
 def cap(u, v):
-    return DOME.at(0.1 + 1.25 * v, (u - 0.5) * 3.2)
+    pt, nrm = DOME.at(0.12 + 1.18 * v, (u - 0.5) * 2.8)
+    keel = 0.004 * math.sin(math.pi * v) * max(0.0, 1.0 - abs(2.0 * u - 1.0) * 2.2)
+    return lifted(pt, nrm, keel), nrm
 
 
 def build(lod):

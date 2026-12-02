@@ -12,21 +12,22 @@ LODS = [
     {"across": 5, "along": 2, "rim": 0, "rivets": False, "strap": 0, "gauge": 0},
 ]
 
-PECTORAL_TOP, PECTORAL_BOTTOM = 0.15, -0.02
-BELLY_TOP, BELLY_BOTTOM = -0.035, -0.25
-BACK_TOP, BACK_BOTTOM = 0.13, -0.035
-PLATE = 0.004
+PECTORAL_TOP, PECTORAL_BOTTOM = 0.175, -0.025
+BELLY_TOP, BELLY_BOTTOM = -0.035, -0.24
+BACK_TOP, BACK_BOTTOM = 0.145, -0.035
+PLATE = 0.0045
+BASE_LIFT = 0.015
 LAME_STARTS = (0.0, 0.28, 0.56)
 LAME_LENGTH = 0.44
 
 
 def pectoral(side):
     def surface(u, v):
-        cut = 0.45 * u * u + 0.4 * (1 - u) ** 2
+        cut = 0.14 * u * u + 0.12 * (1 - u) ** 2
         vv = v * (1.0 - cut) + cut
-        a = side * (0.1 + 0.7 * u)
-        height = 0.0015 + 0.003 * math.sin(math.pi * u) * math.sin(math.pi * vv)
-        return torso_point(a, PECTORAL_TOP + (PECTORAL_BOTTOM - PECTORAL_TOP) * vv, height), torso_normal(a)
+        a = side * (0.08 + 0.76 * u)
+        keel = 0.005 * math.sin(math.pi * u) * math.sin(math.pi * vv)
+        return torso_point(a, PECTORAL_TOP + (PECTORAL_BOTTOM - PECTORAL_TOP) * vv, BASE_LIFT + keel), torso_normal(a)
     return surface
 
 
@@ -37,15 +38,15 @@ def lame(centre, half, index, top, bottom):
     def surface(u, v):
         a = centre + half * (2 * u - 1)
         w = w0 + (w1 - w0) * v
-        return torso_point(a, top + (bottom - top) * w, 0.0015 + 0.003 * index + 0.002 * math.sin(math.pi * u)), torso_normal(a)
+        return torso_point(a, top + (bottom - top) * w, BASE_LIFT - 0.002 + 0.0035 * index + 0.0025 * math.sin(math.pi * u)), torso_normal(a)
     return surface
 
 
 def back_plate(u, v):
     q = (2 * u - 1) ** 2
-    vv = v * (1 - 0.35 * q) + 0.35 * q
+    vv = v * (1 - 0.22 * q) + 0.22 * q
     a = math.pi + 0.8 * (2 * u - 1)
-    return torso_point(a, BACK_TOP + (BACK_BOTTOM - BACK_TOP) * vv, 0.0015 + 0.003 * math.sin(math.pi * u)), torso_normal(a)
+    return torso_point(a, BACK_TOP + (BACK_BOTTOM - BACK_TOP) * vv, BASE_LIFT + 0.004 * math.sin(math.pi * u)), torso_normal(a)
 
 
 def edge(surface, v, count, lift):
@@ -68,6 +69,8 @@ def build(lod):
         plates.append(shell(surface, d["across"], d["along"] if surface in surfaces[:3] else 2, PLATE))
         if d["rim"]:
             trim.append(sweep(0.003, edge(surface, 1.0, d["across"], PLATE + 0.001), d["rim"]))
+            if surface in surfaces[:2]:
+                trim.append(sweep(0.0032, edge(surface, 0.0, d["across"], PLATE + 0.001), d["rim"]))
         if d["rivets"]:
             for u in (0.08, 0.92):
                 point, normal = surface(u, 0.5)
@@ -78,19 +81,19 @@ def build(lod):
     spine = []
     for k in range(9):
         point, normal = back_plate(0.5, 0.04 + 0.92 * k / 8)
-        spine.append(lifted(point, normal, 0.0055))
-    trim.append(sweep(0.005, spine, 5))
+        spine.append(lifted(point, normal, 0.006))
+    trim.append(sweep(0.0055, spine, 5))
     for sx in (1.0, -1.0):
         for y in (-0.075, -0.17):
-            path = [torso_point(sx * (0.85 + (math.pi - 1.7) * k / 10), y, 0.0075) for k in range(11)]
-            straps.append(sweep(0.0075, path, 4))
-            mid = torso_point(sx * math.pi / 2, y, 0.012)
-            trim.append(box((0, 0, 0), (0.011, 0.011, 0.002), 0.0008, 1, frame(mid, torso_normal(sx * math.pi / 2))))
+            path = [torso_point(sx * (0.90 + (math.pi - 1.8) * k / 10), y, BASE_LIFT - 0.002) for k in range(11)]
+            straps.append(sweep(0.006, path, 4))
+            mid = torso_point(sx * math.pi / 2, y, BASE_LIFT + 0.003)
+            trim.append(box((0, 0, 0), (0.009, 0.009, 0.0025), 0.0008, 1, frame(mid, torso_normal(sx * math.pi / 2))))
     if d["gauge"]:
-        at = frame(torso_point(0.0, 0.05, 0.002), torso_normal(0.0))
-        trim.append(lathe([(0.0175, 0.0), (0.021, 0.004), (0.021, 0.008), (0.0165, 0.008), (0.0165, 0.004)], d["gauge"], at))
-        trim.append(lathe([(0.0, 0.0), (0.0175, 0.0), (0.0175, 0.0015), (0.0, 0.0015)], d["gauge"], at))
-        model.add("dial", "GLOW", [lathe([(0.0, 0.0034), (0.0165, 0.0034), (0.0165, 0.0042), (0.0, 0.0042)], d["gauge"], at)])
+        at = frame(torso_point(0.0, 0.055, BASE_LIFT + 0.004), torso_normal(0.0))
+        trim.append(lathe([(0.020, 0.0), (0.024, 0.004), (0.024, 0.009), (0.018, 0.009), (0.018, 0.004)], d["gauge"], at))
+        trim.append(lathe([(0.0, 0.0), (0.019, 0.0), (0.019, 0.002), (0.0, 0.002)], d["gauge"], at))
+        model.add("dial", "GLOW", [lathe([(0.0, 0.004), (0.0175, 0.004), (0.0175, 0.0065), (0.0, 0.008)], d["gauge"], at)])
     model.add("trim", "ACCENT", trim)
     model.add("straps", "STRAP", straps)
 

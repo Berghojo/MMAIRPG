@@ -17,9 +17,9 @@ HEEL_Z = 0.075
 SPINE_Y = -0.008
 SPINE_END_Z = 0.72
 TIP = (0.835, -0.055)
-EDGE_HEEL = (0.105, -0.225)
-EDGE_DEPTH = -0.255
-EDGE_BELLY = 0.068
+EDGE_HEEL = (0.105, -0.245)
+EDGE_DEPTH = -0.310
+EDGE_BELLY = 0.150
 HOLES = [(0.23, -0.105, 0.032), (0.34, -0.112, 0.029), (0.45, -0.106, 0.025), (0.555, -0.092, 0.019)]
 SPINE_HALF = 0.0062
 EDGE_HALF = 0.0011
@@ -42,7 +42,7 @@ def edge_line(samples):
     for k in range(1, samples + 1):
         t = k / samples
         z = EDGE_HEEL[0] + (TIP[0] - EDGE_HEEL[0]) * t
-        curve = -0.225 * (1.0 - t) - 0.055 * t - EDGE_BELLY * math.sin(math.pi * (t ** 0.82))
+        curve = EDGE_HEEL[1] * (1.0 - t) + TIP[1] * t - EDGE_BELLY * math.sin(math.pi * (t ** 0.82))
         points.append((z, curve))
     return points
 

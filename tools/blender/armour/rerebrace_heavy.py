@@ -13,21 +13,23 @@ LODS = [
 ]
 
 LAMES = 3
-PLATE = 0.0065
-FIRST_T = 0.12
-STEP = 0.047
-LENGTH = 0.055
-GAP = 0.04
+PLATE = 0.0048
+FIRST_T = 0.11
+STEP = 0.045
+LENGTH = 0.054
+GAP = 0.18
 
 
 def lame_surface(index):
     t0 = FIRST_T + STEP * index
-    out = 0.012 + 0.004 * index
+    out = 0.005 + 0.0028 * index
 
     def surface(u, v):
         a = GAP + (2 * math.pi - 2 * GAP) * u
-        t = t0 + LENGTH * v
-        return limb_point(a, -t, out + 0.003 * math.sin(math.pi * v)), limb_normal(a)
+        chevron = 0.012 * max(0.0, math.cos(a - math.pi * 0.5)) * v
+        t = t0 + LENGTH * v + chevron
+        keel = 0.0035 * max(0.0, math.cos(a - math.pi * 0.5))
+        return limb_point(a, -t, out + 0.0025 * math.sin(math.pi * v) + keel), limb_normal(a)
     return surface
 
 

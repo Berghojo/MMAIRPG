@@ -13,20 +13,24 @@ LODS = [
 ]
 
 LAMES = 4
-CENTRE_Y = -0.04
-RADIUS = 0.058
-PLATE = 0.0035
+CENTRE_Y = -0.044
+RADIUS_X = 0.062
+RADIUS_Y = 0.054
+PLATE = 0.0032
 
 
 def lame_surface(index):
-    z0 = -0.005 + 0.036 * index
+    z0 = 0.004 + 0.034 * index
 
     def surface(u, v):
-        a = (u - 0.5) * 2.7
-        ridge = 0.003 * math.sin(math.pi * v)
-        r = RADIUS + 0.0035 * index + ridge
-        point = (r * math.sin(a), CENTRE_Y + r * math.cos(a) * 0.9, z0 + 0.046 * v)
-        return point, (math.sin(a), math.cos(a), 0.15)
+        a = (u - 0.5) * 2.6
+        taper = 1.0 - 0.08 * (index / 3.0)
+        keel = 0.0045 * max(0.0, 1.0 - abs(2.0 * u - 1.0) * 2.2)
+        ridge = 0.0025 * math.sin(math.pi * v) + keel
+        rx = (RADIUS_X * taper + 0.0025 * index) + ridge * 0.4
+        ry = (RADIUS_Y * taper + 0.0025 * index) + ridge
+        point = (rx * math.sin(a), CENTRE_Y + ry * math.cos(a), z0 + 0.044 * v)
+        return point, (math.sin(a), math.cos(a), 0.18)
     return surface
 
 

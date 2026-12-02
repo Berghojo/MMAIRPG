@@ -1,36 +1,81 @@
+import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plate_kit import Model, finish, lathe, rotate, scale, translate
+from plate_kit import Model, finish, lathe, rivet, rotate, scale, shell, sweep, translate
 
-LODS = [{"round": 28, "band": 20}, {"round": 16, "band": 12}, {"round": 8, "band": 0}]
+LODS = [{"round": 32, "band": 24, "goggles": 16}, {"round": 18, "band": 14, "goggles": 10}, {"round": 10, "band": 0, "goggles": 0}]
 
-BRIM = 0.22
-CROWN = 0.104
-CROWN_HEIGHT = 0.12
-BASE_Y = 0.16
+BRIM = 0.225
+CROWN = 0.103
+CROWN_HEIGHT = 0.118
+BASE_Y = 0.158
+Z_SHIFT = -0.012
+
+
+def brim_surface(u, v):
+    a = 2 * math.pi * u
+    ca, sa = math.cos(a), math.sin(a)
+    r = CROWN * 1.01 + (BRIM - CROWN * 1.01) * v
+    x = r * sa
+    z = r * ca * 1.11 + Z_SHIFT
+    front_dip = -0.022 * (v ** 1.6) * (ca ** 2)
+    side_curl = 0.020 * (v ** 2.1) * (sa ** 2)
+    y = BASE_Y + front_dip + side_curl
+    return (x, y, z), (0.0, 1.0, 0.0)
+
+
+def crown_surface(u, v):
+    a = 2 * math.pi * u
+    ca, sa = math.cos(a), math.sin(a)
+    taper = 1.04 - 0.18 * v - 0.08 * (v ** 2)
+    pinch = 1.0 - 0.16 * max(0.0, ca) * (v ** 1.4) * (1.0 - abs(ca) ** 2)
+    r = CROWN * taper * pinch
+    x = r * sa
+    z = r * ca * 1.11 + Z_SHIFT
+    y = BASE_Y + CROWN_HEIGHT * v
+    if v > 0.85:
+        dip = 0.014 * ((v - 0.85) / 0.15) * (1.0 - 0.6 * abs(ca))
+        y -= dip
+    return (x, y, z), (sa, 0.15, ca)
 
 
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
-    lift = translate(0.0, 0.0, -0.012) @ scale(1.0, 1.0, 1.12) @ rotate(-90, "X")
-    crown = lathe(list(reversed([(0, BASE_Y + CROWN_HEIGHT), (0.05, BASE_Y + CROWN_HEIGHT - 0.003), (CROWN * 0.92, BASE_Y + CROWN_HEIGHT - 0.012),
-                   (CROWN, BASE_Y + 0.05), (CROWN * 1.04, BASE_Y), (CROWN * 1.04 - 0.006, BASE_Y), (CROWN * 0.94, BASE_Y + 0.05),
-                   (CROWN * 0.88, BASE_Y + CROWN_HEIGHT - 0.015), (0, BASE_Y + CROWN_HEIGHT - 0.015)])), d["round"], lift)
-    brim_profile = [(CROWN * 1.04, BASE_Y - 0.004), (BRIM * 0.6, BASE_Y - 0.01), (BRIM, BASE_Y + 0.008), (BRIM + 0.004, BASE_Y + 0.012),
-                    (BRIM + 0.004, BASE_Y + 0.016), (BRIM * 0.6, BASE_Y - 0.002), (CROWN * 1.04, BASE_Y + 0.002)]
-    brim = lathe(brim_profile, d["round"], lift)
-    model.add("hat", "PRIMARY", [crown, brim])
+    lift = translate(0.0, 0.0, Z_SHIFT) @ scale(1.0, 1.0, 1.11) @ rotate(-90, "X")
+    top_cap = lathe(list(reversed([
+        (0, BASE_Y + CROWN_HEIGHT - 0.014),
+        (CROWN * 0.45, BASE_Y + CROWN_HEIGHT - 0.012),
+        (CROWN * 0.76, BASE_Y + CROWN_HEIGHT - 0.004),
+        (CROWN * 0.78, BASE_Y + CROWN_HEIGHT - 0.009),
+        (0, BASE_Y + CROWN_HEIGHT - 0.019),
+    ])), d["round"], lift)
+    crown = shell(crown_surface, d["round"], 6 if lod < 2 else 3, 0.005)
+    brim = shell(brim_surface, d["round"], 5 if lod < 2 else 2, 0.005)
+    model.add("hat", "PRIMARY", [crown, top_cap, brim])
     if d["band"]:
-        trim = [lathe([(CROWN * 1.045, BASE_Y + 0.004), (CROWN * 1.075, BASE_Y + 0.005), (CROWN * 1.075, BASE_Y + 0.03), (CROWN * 1.045, BASE_Y + 0.031)], d["band"], lift)]
+        trim, lenses = [], []
+        band_ring = [(CROWN * 1.04 * math.sin(2 * math.pi * k / d["band"]), BASE_Y + 0.015, CROWN * 1.04 * 1.11 * math.cos(2 * math.pi * k / d["band"]) + Z_SHIFT)
+                     for k in range(d["band"])]
+        trim.append(sweep(0.012, band_ring, 6, closed=True))
+        brim_edge = [brim_surface(k / d["round"], 1.0)[0] for k in range(d["round"])]
+        trim.append(sweep(0.0032, brim_edge, 5, closed=True))
         for sx in (-1.0, 1.0):
-            cup = lathe([(0.0, 0.0), (0.019, 0.0), (0.022, 0.004), (0.022, 0.018), (0.016, 0.018), (0.016, 0.006), (0.0, 0.006)], 14,
-                        translate(sx * 0.034, BASE_Y + 0.024, CROWN * 1.10 - 0.008) @ rotate(sx * 16, "Y"))
+            at = translate(sx * 0.035, BASE_Y + 0.026, CROWN * 1.10 + Z_SHIFT + 0.006) @ rotate(-8, "X") @ rotate(sx * 18, "Y")
+            cup = lathe([
+                (0.016, 0.0), (0.022, 0.0), (0.024, 0.005), (0.024, 0.018),
+                (0.019, 0.021), (0.016, 0.018), (0.016, 0.005)
+            ], d["goggles"], at)
             trim.append(cup)
+            lenses.append(lathe([(0.0, 0.012), (0.0165, 0.012), (0.0165, 0.017), (0.0, 0.020)], d["goggles"], at))
+        trim.append(sweep(0.004, [(-0.014, BASE_Y + 0.026, CROWN * 1.11 + Z_SHIFT + 0.016),
+                                  (0.0, BASE_Y + 0.030, CROWN * 1.11 + Z_SHIFT + 0.020),
+                                  (0.014, BASE_Y + 0.026, CROWN * 1.11 + Z_SHIFT + 0.016)], 5))
         model.add("band", "ACCENT", trim)
+        model.add("lenses", "GLOW", lenses)
 
 
 if __name__ == "__main__":

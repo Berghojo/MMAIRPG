@@ -22,7 +22,10 @@ def band_surface(i):
 
     def surface(u, v):
         a = SPAN * (2 * u - 1)
-        return torso_point(a, t0 + 0.032 * v, 0.004 + 0.003 * math.sin(math.pi * v)), torso_normal(a)
+        center = 1.0 - abs(2 * u - 1)
+        chevron = -0.016 * (center ** 1.3)
+        keel = 0.007 * (center ** 1.8)
+        return torso_point(a, t0 + 0.034 * v + chevron, 0.007 + 0.003 * math.sin(math.pi * v) + keel), torso_normal(a)
     return surface
 
 

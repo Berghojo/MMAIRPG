@@ -1456,7 +1456,8 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         const float skinZ = firstZ(kl, [](const game::sculpt::Layer& L) { return L.equip < 0; }, sternum.x, sternum.y);
         CHECK(firstZ(kl, top, sternum.x, sternum.y) < skinZ + 0.004f);
     }
-    CHECK(firstZ(kl, top, low.x, low.y) > low.z);
+    const float lowZ = kl.garments[game::EQ_TOP] ? garmentFrontZ(kl, low.x, low.y) : firstZ(kl, top, low.x, low.y);
+    CHECK(lowZ > low.z);
     for (Archetype a : {Archetype::Gunslinger, Archetype::Shieldmaiden, Archetype::Mender, Archetype::Striker, Archetype::Hero, Archetype::Vanguard,
                         Archetype::Surgeon, Archetype::Reaver}) {
         game::sculpt::Sculptor S(game::archetypeAppearance(a));
