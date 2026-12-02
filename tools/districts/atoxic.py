@@ -21,7 +21,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift
 
-from .common import cavern_ceiling, lamps_along, landmark, undercity_gate
+from .common import cavern_ceiling, flora_along, lamps_along, landmark, plaza_planters, scatter_trees, undercity_gate
 
 ISLAND_Y = 4.2
 RING_R, LEDGE_R = 88.0, 136.0
@@ -158,10 +158,14 @@ def build():
 
     for st in (ring, ledge):
         lamps_along(d, st, 15.0)
+        flora_along(d, st, ("planter_atoxic", "fungus_cluster"), spacing=20.0, start=10.0)
+    plaza_planters(d, island, ISLAND_Y, ("planter_atoxic", "fungus_cluster"), inset=2.2, stride=2)
     for k in range(14):
         px, pz = _polar(146.0, 2 * math.pi * k / 14)
         d.prop("pipe_run", px, pz, 2 * math.pi * k / 14, h(px, pz), "deco")
         d.vent((px, h(px, pz) + 6.0, pz), 1.2)
+    scatter_trees(d, (-150, -150, 150, 150), 140, "atoxic-fungi",
+                  kinds=("mushroom_giant",), shrubs=("fungus_cluster", "bush_moss"), margin=2.2)
     d.spawn = (lift_court[0], lift_court[1], lift_court[2] + 1.0)
     d.spawn_yaw = 0.0
     d.sprawl = sprawl.grow(d, sprawl.Plan(("atoxic",), ("home", "workshop", "lab", "shop", "tavern", "home", "factory"),
@@ -169,7 +173,8 @@ def build():
                                          works_styles=("atoxic", "soot"), works_uses=("factory", "lab", "warehouse", "workshop"),
                                          fringe_style="slum", fringe_uses=("home", "workshop", "warehouse"), works_angle=-1.0,
                                          material="cobble_dark", lane_material="ballast", track_material="ballast", bridge_kind="iron",
-                                         awning="fabric_green", sign="neon_red", angle0=0.6, underground=True, ceiling=ceiling))
+                                         awning="fabric_green", sign="neon_red", angle0=0.6, underground=True, ceiling=ceiling,
+                                         street_flora=("planter_atoxic", "fungus_cluster")))
     cavern_ceiling(d, ceiling, bounds=sprawl.BOUNDS, cell=12.0)
     d.weld()
     plan.emit()

@@ -21,7 +21,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift
 
-from .common import banners_along, lamps_along, quay, scatter_trees, water
+from .common import banners_along, flora_along, lamps_along, quay, scatter_trees, water
 
 WALL = 50.0
 RIVER_HALF = 6.0
@@ -184,7 +184,10 @@ def build():
     for k in range(10):
         z = -130 + k * 28
         d.prop("pipe_run", float(meander(z)) + (8.5 if k % 2 else -8.5), z, 0.0, RIVER_FLOOR, "deco")
-    scatter_trees(d, (-150, -150, 150, 150), 25, "tiefe-trees")
+    for st in (west, east):
+        flora_along(d, st, ("bush_moss", "fungus_cluster"), spacing=26.0, start=12.0)
+    scatter_trees(d, (-150, -150, 150, 150), 70, "tiefe-trees",
+                  kinds=("tree_soot", "conifer"), shrubs=("bush_moss", "fungus_cluster"))
     d.spawn = (mx - 23.0, markt_y, 0.0)
     d.spawn_yaw = math.pi / 2
     d.wet.append(lambda x, z: np.abs(np.asarray(x) - meander(z)) < RIVER_HALF + 4.0)
@@ -192,7 +195,9 @@ def build():
                                          home_styles=("slum", "slum", "brick"), works_styles=("soot", "slum"),
                                          works_uses=("warehouse", "workshop"), works_angle=2.4, fringe_uses=("home", "home", "workshop"),
                                          material="cobble_dark", lane_material="dirt", bridge_kind="iron", awning="fabric_green",
-                                         sign="fabric_red", angle0=0.0, conifers=0.5))
+                                         sign="fabric_red", angle0=0.0, conifers=0.5,
+                                         tree_kinds=("tree_soot", "conifer"), shrub_kinds=("bush_moss", "fungus_cluster"),
+                                         street_flora=("bush_moss", "planter_iron"), tree_density=0.80))
     d.weld()
     plan.emit()
     return d

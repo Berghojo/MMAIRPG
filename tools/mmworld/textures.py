@@ -333,6 +333,65 @@ def paint_ballast(name):
     return t
 
 
+def paint_bark(name, base, crevice, horizontal=False):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    ridge = fbm(rng, t.size, 6, 4)
+    grain = fbm(rng, t.size, 18, 4)
+    if horizontal:
+        band = np.sin((v * 26.0 + ridge * 2.5) * np.pi) * 0.5 + 0.5
+        knot = np.clip((grain - 0.62) * 5.0, 0.0, 1.0)
+        mix = np.clip(band * 0.35 + knot * 0.75, 0.0, 1.0)
+        t.albedo = _rgb(base) * (1.0 - mix * 0.65)[..., None] + _rgb(crevice) * (mix * 0.65)[..., None]
+        t.height = 0.65 - 0.35 * knot + 0.20 * ridge
+        t.ao = 0.72 + 0.28 * (1.0 - knot)
+    else:
+        furrow = np.sin((u * 18.0 + ridge * 3.8) * np.pi) * 0.5 + 0.5
+        cracks = np.clip((0.46 - furrow) * 2.6, 0.0, 1.0)
+        t.albedo = _rgb(base) * (0.82 + 0.34 * grain)[..., None] * (1.0 - cracks * 0.55)[..., None] + _rgb(crevice) * (cracks * 0.55)[..., None]
+        t.height = (1.0 - cracks) * 0.7 + grain * 0.3
+        t.ao = 0.50 + 0.50 * (1.0 - cracks)
+    t.rough = np.full((t.size, t.size), 0.90, np.float32) - 0.08 * grain
+    t.normal_strength = 6.0
+    return t
+
+
+def paint_foliage(name, light_rgb, dark_rgb, blossom=None):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    clump = fbm(rng, t.size, 10, 4)
+    leaf = fbm(rng, t.size, 28, 3)
+    dapple = np.clip(clump * 0.65 + leaf * 0.55 - 0.12, 0.0, 1.0)
+    col = _rgb(dark_rgb) * (1.0 - dapple)[..., None] + _rgb(light_rgb) * dapple[..., None]
+    if blossom is not None:
+        dots = fbm(rng, t.size, 24, 3)
+        bloom = np.clip((dots - 0.67) * 8.0, 0.0, 1.0)
+        col = col * (1.0 - bloom)[..., None] + _rgb(blossom) * bloom[..., None]
+    t.albedo = col
+    t.height = clump * 0.55 + leaf * 0.45
+    t.ao = 0.48 + 0.52 * dapple
+    t.rough = np.full((t.size, t.size), 0.78, np.float32) - 0.14 * leaf
+    t.normal_strength = 5.2
+    return t
+
+
+def paint_fungus(name, cap_rgb, deep_rgb, glow_rgb, glow_strength=0.6):
+    rng = _rng(name)
+    t = TexSet()
+    vein = fbm(rng, t.size, 8, 4)
+    spots = fbm(rng, t.size, 20, 3)
+    rim = np.clip((vein * 0.6 + spots * 0.6 - 0.42) * 3.0, 0.0, 1.0)
+    t.albedo = _rgb(deep_rgb) * (1.0 - rim)[..., None] + _rgb(cap_rgb) * rim[..., None]
+    t.height = vein * 0.6 + spots * 0.4
+    t.ao = 0.55 + 0.45 * vein
+    t.rough = np.full((t.size, t.size), 0.42, np.float32) + 0.25 * (1.0 - rim)
+    t.normal_strength = 4.2
+    t.emissive = _rgb(glow_rgb) * (rim * glow_strength)[..., None]
+    return t
+
+
 MATERIALS = {}
 
 
@@ -371,6 +430,16 @@ _register("dirt", lambda: paint_ground("dirt", (96, 76, 54), (120, 98, 70), 0.3)
 _register("field", lambda: paint_ground("field", (120, 104, 54), (150, 132, 66)), 5.0)
 _register("ballast", lambda: paint_ballast("ballast"), 2.0)
 _register("water", lambda: paint_water("water"), 6.0)
+_register("bark", lambda: paint_bark("bark", (76, 54, 38), (36, 24, 16)), 1.5)
+_register("bark_birch", lambda: paint_bark("bark_birch", (196, 188, 174), (56, 50, 44), horizontal=True), 1.5)
+_register("bark_soot", lambda: paint_bark("bark_soot", (50, 46, 44), (24, 22, 22)), 1.5)
+_register("foliage_lush", lambda: paint_foliage("foliage_lush", (64, 106, 48), (32, 60, 26)), 1.8)
+_register("foliage_pine", lambda: paint_foliage("foliage_pine", (38, 74, 52), (18, 42, 30)), 1.8)
+_register("foliage_autumn", lambda: paint_foliage("foliage_autumn", (184, 118, 42), (124, 54, 24)), 1.8)
+_register("foliage_soot", lambda: paint_foliage("foliage_soot", (72, 78, 54), (40, 44, 34)), 1.8)
+_register("foliage_blossom", lambda: paint_foliage("foliage_blossom", (58, 94, 44), (32, 56, 26), blossom=(218, 168, 124)), 1.6)
+_register("fungus_cap", lambda: paint_fungus("fungus_cap", (36, 106, 98), (18, 52, 54), (48, 198, 170), 0.55), 1.6, 0.0, 1.5)
+_register("fungus_glow", lambda: paint_fungus("fungus_glow", (82, 232, 202), (34, 152, 138), (92, 255, 220), 0.95), 1.4, 0.0, 3.2)
 _register("fabric_red", lambda: paint_fabric("fabric_red", (130, 26, 24), (210, 170, 80)), 2.0, 0.0, 0.0, True)
 _register("fabric_green", lambda: paint_fabric("fabric_green", (40, 86, 56), (220, 200, 150), 8), 2.0, 0.0, 0.0, True)
 _register("fabric_blue", lambda: paint_fabric("fabric_blue", (40, 60, 110), (200, 180, 120)), 2.0, 0.0, 0.0, True)

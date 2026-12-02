@@ -18,7 +18,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
-from .common import banners_along, lamps_along, landmark, quay, scatter_trees, undercity_gate, water
+from .common import banners_along, flora_along, lamps_along, landmark, quay, scatter_trees, undercity_gate, water
 
 CANAL_X0, CANAL_X1 = 14.0, 30.0
 CANAL_FLOOR, CANAL_WATER = -2.6, -0.8
@@ -187,7 +187,10 @@ def build():
         d.prop("ship", 22.0, z, 0.0, CANAL_WATER, "deco", scale=(0.5, 0.5, 0.5))
     for k in range(10):
         d.prop("pipe_run", -112 + k * 4.0, -10.0, 0.0, works_y, "deco", scale=(1.0, 1.0, 1.0))
-    scatter_trees(d, (-150, -150, 150, 150), 45, "industrie-trees")
+    for st in (hoch, kanal, ostkai):
+        flora_along(d, st, ("planter_iron",), spacing=28.0, start=14.0)
+    scatter_trees(d, (-150, -150, 150, 150), 80, "industrie-trees",
+                  kinds=("tree_soot", "tree_soot", "conifer"), shrubs=("bush_moss", "planter_iron"))
     for k, (ax, az, ay) in enumerate(((-40, -60, 85), (90, 40, 95))):
         d.prop("airship", ax, az, k * 2.3, ay, "deco")
     d.spawn = (-89.0, works_y, 10.0)
@@ -195,7 +198,9 @@ def build():
     d.sprawl = sprawl.grow(d, sprawl.Plan(("soot", "brick"), ("workshop", "warehouse", "home", "tavern", "shop", "home"),
                                          home_styles=("brick", "soot", "slum"), works_uses=("factory", "foundry", "warehouse", "workshop"),
                                          works_angle=0.0, works_spread=0.9, material="cobble_dark", lane_material="cobble_dark",
-                                         bridge_kind="iron", awning="fabric_red", sign="fabric_red", angle0=0.15, conifers=0.4))
+                                         bridge_kind="iron", awning="fabric_red", sign="fabric_red", angle0=0.15, conifers=0.35,
+                                         tree_kinds=("tree_soot", "tree_soot", "conifer"), shrub_kinds=("bush_moss",),
+                                         street_flora=("planter_iron",), tree_density=0.75))
     d.weld()
     plan.emit()
     d.poi("undercity", (78.0, d.terrain.height(78, -112), -112.0), 0.0, targetMap="atoxic", targetSite=0)

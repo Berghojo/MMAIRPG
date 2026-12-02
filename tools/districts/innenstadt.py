@@ -18,7 +18,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
-from .common import banners_along, lamps_along, scatter_trees
+from .common import banners_along, flora_along, lamps_along, plaza_planters, scatter_trees
 
 
 def relief(X, Z):
@@ -135,13 +135,23 @@ def build():
                      depths=(3, 3, 4), floors=(4, 4, 5, 6), awning=("fabric_red", "fabric_green", "fabric_blue")[k % 3],
                      sign=("fabric_red", "fabric_green", "fabric_blue")[(k + 1) % 3])
 
-    scatter_trees(d, (-150, -150, 150, 150), 110, "innenstadt-trees")
+    for st in (koenigsweg, suedstr, bahnhof):
+        flora_along(d, st, ("planter_baroque", "hedge_trimmed"), spacing=20.0, start=10.0)
+    plaza_planters(d, market, market_y, ("planter_baroque", "cypress"), inset=2.2)
+    plaza_planters(d, crown, top_y, ("cypress", "planter_baroque"), inset=2.0)
+    plaza_planters(d, terrace, landing_y, ("planter_baroque",), inset=1.8, stride=2)
+    plaza_planters(d, belvedere, bridge_y, ("planter_baroque",), inset=1.8, stride=2)
+    scatter_trees(d, (-150, -150, 150, 150), 160, "innenstadt-trees",
+                  kinds=("cypress", "tree_a", "tree_b", "tree_autumn"), shrubs=("bush_wild", "hedge_trimmed"))
     for k, (ax, az, ay) in enumerate(((-60, -20, 70), (80, 60, 85), (-20, 120, 95))):
         d.prop("airship", ax, az, k * 1.9, ay, "deco")
     d.spawn = (-34.0, market_y, 60.0)
     d.spawn_yaw = math.pi
     d.sprawl = sprawl.grow(d, sprawl.Plan(("baroque", "civic", "brick"), ("home", "shop", "home", "tavern", "office", "workshop"),
-                                         home_styles=("brick", "civic", "baroque"), works_angle=2.4, awning="fabric_red", sign="fabric_green"))
+                                         home_styles=("brick", "civic", "baroque"), works_angle=2.4, awning="fabric_red", sign="fabric_green",
+                                         tree_kinds=("cypress", "tree_a", "tree_b", "tree_autumn"),
+                                         shrub_kinds=("bush_wild", "hedge_trimmed"),
+                                         street_flora=("planter_baroque", "hedge_trimmed"), tree_density=1.15))
     d.weld()
     plan.emit()
     return d
