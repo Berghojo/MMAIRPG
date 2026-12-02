@@ -143,11 +143,12 @@ def build():
         d.collider_cylinder(px, py, pz, 5.5 + (k % 3), top - py)
         d.keep_clear.append((px - 10, pz - 10, px + 10, pz + 10))
 
-    d.building("reaktorwarte", -6.0, -18.0, math.pi, 4, 3, 2, ISLAND_Y, "atoxic", "lab", doors=[("front", 2, 0)], roof="flat", chimneys=0)
-    landmark(d, "zur_gruenen_flamme", *_polar(RING_R + 4.7, math.radians(100)), math.radians(100) + math.pi, 4, 3, 2, "atoxic",
-             "tavern", doors=[("front", 2, 0)], sign="neon_red")
+    d.building("reaktorwarte", -6.0, -18.0, math.pi, 4, 3, 5, ISLAND_Y, "atoxic", "lab", doors=[("front", 2, 0)], roof="flat", chimneys=0,
+               crown="dome")
+    landmark(d, "zur_gruenen_flamme", *_polar(RING_R + 4.7, math.radians(100)), math.radians(100) + math.pi, 4, 3, 5, "atoxic",
+             "tavern", doors=[("front", 2, 0)], sign="neon_red", crown="turret")
 
-    common = dict(widths=(2, 3, 3, 4), depths=(3, 4), floors=(2, 3, 3), roof="flat", dormers=False, balconies=True, max_below=2)
+    common = dict(widths=(2, 3, 3, 4), depths=(3, 4), floors=(4, 5, 6), roof="flat", dormers=False, balconies=True, max_below=2)
     frontage(d, ring, -1, 4, ring.length - 4, "atoxic", ("home", "workshop", "lab", "shop", "tavern", "home", "factory"), "ring_a",
              awning="fabric_green", sign="neon_red", **common)
     frontage(d, ring, 1, 4, ring.length - 4, "atoxic", ("home", "workshop", "warehouse", "home"), "ring_b", depths=(3,),

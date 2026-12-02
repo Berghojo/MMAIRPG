@@ -81,6 +81,7 @@ class TexSet:
     def __init__(self, size=SIZE):
         self.size = size
         self.albedo = np.ones((size, size, 3), np.float32) * 0.5
+        self.alpha = None
         self.height = np.zeros((size, size), np.float32)
         self.ao = np.ones((size, size), np.float32)
         self.rough = np.full((size, size), 0.8, np.float32)
@@ -248,7 +249,7 @@ def paint_rock(name, colour, strata=True):
     return t
 
 
-def paint_window(name, frame_rgb, glass_rgb, glow_rgb, panes=(2, 3), glow=1.0):
+def paint_window(name, frame_rgb, glass_rgb, glow_rgb, panes=(2, 3), glow=1.0, pane_alpha=None):
     rng = _rng(name)
     t = TexSet()
     u, v = _grid_uv(t.size)
@@ -256,6 +257,14 @@ def paint_window(name, frame_rgb, glass_rgb, glow_rgb, panes=(2, 3), glow=1.0):
     bar = (np.minimum(fx, 1 - fx) < 0.05) | (np.minimum(fy, 1 - fy) < 0.05)
     grad = 0.65 + 0.35 * (1 - v)
     noise = fbm(rng, t.size, 6, 3)
+    if pane_alpha is not None:
+        t.albedo = np.where(bar[..., None], _rgb(frame_rgb), np.clip(_rgb(glass_rgb) * (0.94 + 0.12 * noise)[..., None], 0.0, 1.0))
+        t.alpha = np.where(bar, 1.0, np.clip(pane_alpha + 0.08 * (noise - 0.5), 0.04, 0.95)).astype(np.float32)
+        t.height = np.where(bar, 0.6, -0.2)
+        t.rough = np.where(bar, 0.6, 0.08 + 0.06 * noise)
+        t.metal = np.where(bar, 0.0, 0.0)
+        t.emissive = None
+        return t
     t.albedo = np.where(bar[..., None], _rgb(frame_rgb), _rgb(glass_rgb) * (0.8 + 0.3 * noise)[..., None])
     t.height = np.where(bar, 0.6, -0.2)
     t.rough = np.where(bar, 0.6, 0.08)
@@ -317,8 +326,9 @@ def paint_ballast(name):
 MATERIALS = {}
 
 
-def _register(name, painter, tile, metallic=0.0, emissive=0.0, double_sided=False):
-    MATERIALS[name] = {"painter": painter, "tile": tile, "metallic": metallic, "emissive": emissive, "double_sided": double_sided}
+def _register(name, painter, tile, metallic=0.0, emissive=0.0, double_sided=False, alpha_mode="OPAQUE"):
+    MATERIALS[name] = {"painter": painter, "tile": tile, "metallic": metallic, "emissive": emissive, "double_sided": double_sided,
+                       "alpha_mode": alpha_mode}
 
 
 _register("cobble", lambda: paint_cobble("cobble", (128, 120, 108), (58, 54, 50)), 2.0)
@@ -341,9 +351,9 @@ _register("brass", lambda: paint_metal("brass", (196, 150, 70), 0.35, 1.0, scrat
 _register("iron", lambda: paint_metal("iron", (52, 52, 54), 0.55, 0.9, rivets=4), 1.5, 0.9)
 _register("iron_rust", lambda: paint_metal("iron_rust", (70, 56, 48), 0.7, 0.6, rivets=3, patina=(120, 62, 34)), 1.5, 0.6)
 _register("rail", lambda: paint_metal("rail", (90, 86, 82), 0.4, 1.0), 1.0, 1.0)
-_register("glass_lit", lambda: paint_window("glass_lit", (52, 40, 30), (90, 74, 46), (255, 176, 92), (2, 3), 1.0), 1.0, 0.0, 2.0)
-_register("glass_dark", lambda: paint_window("glass_dark", (40, 34, 30), (40, 52, 60), (40, 60, 80), (2, 3), 0.1), 1.0, 0.0, 0.3)
-_register("glass_teal", lambda: paint_window("glass_teal", (30, 40, 40), (40, 90, 86), (80, 255, 220), (3, 4), 1.0), 1.0, 0.0, 2.5)
+_register("glass_lit", lambda: paint_window("glass_lit", (52, 40, 30), (232, 224, 206), (0, 0, 0), (2, 3), 0.0, 0.14), 1.0, 0.0, 0.0, True, "BLEND")
+_register("glass_dark", lambda: paint_window("glass_dark", (40, 34, 30), (185, 200, 212), (0, 0, 0), (2, 3), 0.0, 0.22), 1.0, 0.0, 0.0, True, "BLEND")
+_register("glass_teal", lambda: paint_window("glass_teal", (30, 40, 40), (190, 232, 224), (0, 0, 0), (3, 4), 0.0, 0.16), 1.0, 0.0, 0.0, True, "BLEND")
 _register("rock", lambda: paint_rock("rock", (118, 110, 98)), 6.0)
 _register("rock_dark", lambda: paint_rock("rock_dark", (60, 62, 64)), 6.0)
 _register("grass", lambda: paint_grass("grass"), 4.0)
@@ -366,6 +376,13 @@ def _save(arr, path):
     Image.fromarray(np.clip(arr * 255.0 + 0.5, 0, 255).astype(np.uint8)).save(path, optimize=True)
 
 
+def _bc_needs_write(path, wants_alpha):
+    if not os.path.exists(path):
+        return True
+    with Image.open(path) as img:
+        return (img.mode == "RGBA") != wants_alpha
+
+
 def write_material_textures(out_dir, names=None):
     os.makedirs(out_dir, exist_ok=True)
     written = {}
@@ -374,13 +391,21 @@ def write_material_textures(out_dir, names=None):
             continue
         files = {k: os.path.join(out_dir, f"{name}_{k}.png") for k in ("bc", "nm", "orm", "em")}
         t = spec["painter"]()
-        if not all(os.path.exists(files[k]) for k in ("bc", "nm", "orm")):
-            _save(np.broadcast_to(np.clip(t.albedo, 0, 1), (t.size, t.size, 3)), files["bc"])
+        wants_alpha = t.alpha is not None
+        if not all(os.path.exists(files[k]) for k in ("nm", "orm")) or _bc_needs_write(files["bc"], wants_alpha):
+            rgb = np.broadcast_to(np.clip(t.albedo, 0, 1), (t.size, t.size, 3))
+            if wants_alpha:
+                alpha = np.broadcast_to(np.clip(t.alpha, 0, 1), (t.size, t.size))[..., None]
+                _save(np.concatenate([rgb, alpha], axis=-1), files["bc"])
+            else:
+                _save(rgb, files["bc"])
             _save(_normal_from_height(np.broadcast_to(t.height, (t.size, t.size)).astype(np.float32), t.normal_strength), files["nm"])
             full = (t.size, t.size)
             orm = [np.broadcast_to(np.clip(c, lo, 1), full) for c, lo in ((t.ao, 0), (t.rough, 0.04), (t.metal, 0))]
             _save(np.stack(orm, axis=-1), files["orm"])
             if t.emissive is not None:
                 _save(np.broadcast_to(np.clip(t.emissive, 0, 1), (t.size, t.size, 3)), files["em"])
+            elif os.path.exists(files["em"]):
+                os.remove(files["em"])
         written[name] = {k: os.path.basename(v) for k, v in files.items() if k != "em" or t.emissive is not None}
     return written

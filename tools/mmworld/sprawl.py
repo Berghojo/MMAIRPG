@@ -495,20 +495,22 @@ class Grower:
                     prefix = f"sp{ri}{'a' if side > 0 else 'b'}{k}_"
                     k += 1
                     if zone == "dense":
+                        dense_floors = (4, 5, 5, 6) if (p.underground or p.fringe_style == "rural" and p.styles == ("rural",)) else (5, 6, 6, 7, 8)
                         frontage(self.d, st, side, s, s1, p.styles[h % len(p.styles)], p.uses, prefix, widths=(2, 3, 3, 4), depths=(3, 4),
-                                 floors=(3, 3, 4, 5), gap=0.4, balconies=bool(h & 16), awning=p.awning, sign=p.sign)
+                                 floors=dense_floors, gap=0.4, balconies=bool(h & 16), awning=p.awning, sign=p.sign)
                     elif zone == "homes":
+                        home_floors = (2, 3, 4) if p.home_styles[h % len(p.home_styles)] == "rural" else (3, 4, 4, 5)
                         frontage(self.d, st, side, s, s1, p.home_styles[h % len(p.home_styles)], p.home_uses, prefix, widths=(2, 3),
-                                 depths=(3,), floors=(2, 2, 3), gap=13.0 + (h >> 5) % 10, setback=2.5, awning=p.awning, sign=p.sign)
+                                 depths=(3,), floors=home_floors, gap=13.0 + (h >> 5) % 10, setback=2.5, awning=p.awning, sign=p.sign)
                     elif zone == "works":
                         frontage(self.d, st, side, s, s1, p.works_styles[h % len(p.works_styles)], p.works_uses, prefix, widths=(4, 5, 6),
-                                 depths=(4, 5), floors=(1, 2), gap=7.0, setback=3.0, hall=True, dormers=False, roof="gable")
+                                 depths=(4, 5), floors=(2, 3, 4), gap=7.0, setback=3.0, hall=True, dormers=False, roof="gable")
                     elif zone == "hamlet":
                         frontage(self.d, st, side, s, s1, p.fringe_style, p.fringe_uses, prefix, widths=(2, 3), depths=(2, 3),
-                                 floors=(1, 2, 2), gap=24.0 + (h >> 5) % 14, setback=4.0, dormers=False)
+                                 floors=(2, 3, 3), gap=24.0 + (h >> 5) % 14, setback=4.0, dormers=False)
                     elif zone == "farm" and h % 3 == 0:
                         frontage(self.d, st, side, s, s1, p.fringe_style, p.fringe_uses, prefix, widths=(3, 4), depths=(3,),
-                                 floors=(1, 2), gap=60.0, setback=6.0, dormers=False)
+                                 floors=(2, 2, 3), gap=60.0, setback=6.0, dormers=False)
                     s = s1
 
     def furnish_streets(self):

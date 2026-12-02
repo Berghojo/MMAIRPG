@@ -72,7 +72,6 @@ def _wall_with_openings(m, height, openings, outer, inner, trim, frame, glass, s
             m.quad(trim, (x0, y0, -WALL), (x1, y0, -WALL), (x1, y0, 0), (x0, y0, 0), facing=(0, 1, 0))
         if kind == "window":
             m.quad(glass, (x0, y0, -WALL * 0.55), (x1, y0, -WALL * 0.55), (x1, y1, -WALL * 0.55), (x0, y1, -WALL * 0.55), facing=(0, 0, 1))
-            m.quad(glass, (x1, y0, -WALL * 0.6), (x0, y0, -WALL * 0.6), (x0, y1, -WALL * 0.6), (x1, y1, -WALL * 0.6), facing=(0, 0, -1))
             if sill_band:
                 m.box(trim, (x0 - 0.12, y0 - 0.12, 0), (x1 + 0.12, y0, 0.12))
             m.box(trim, (x0 - 0.18, y1, 0), (x1 + 0.18, y1 + 0.2, 0.14))
@@ -253,6 +252,86 @@ def chimney(style):
     return m
 
 
+def crown_spire(style):
+    s = STYLES[style]
+    m = Mesh()
+    wall, trim, roof = s["wall"], s["trim"], s["roof"]
+    glow = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    m.box(wall, (-2.2, -0.8, -2.2), (2.2, 9.5, 2.2), faces="xXYzZ")
+    m.box(trim, (-2.45, 9.2, -2.45), (2.45, 9.8, 2.45))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box(trim, (sx * 2.1 - 0.35, -0.6, sz * 2.1 - 0.35), (sx * 2.1 + 0.35, 11.2, sz * 2.1 + 0.35))
+            m.cone(roof, (sx * 2.1, 11.2, sz * 2.1), 0.48, 2.2, 4)
+    for d in (-2.22, 2.22):
+        m.box(glow, (-0.55, 4.2, d - 0.04), (0.55, 7.6, d + 0.04))
+        m.box(glow, (d - 0.04, 4.2, -0.55), (d + 0.04, 7.6, 0.55))
+    m.cylinder(wall, (0, 9.8, 0), 1.8, 4.2, 8, top_radius=1.65)
+    m.cylinder("brass", (0, 13.8, 0), 1.9, 0.35, 8)
+    m.cone(roof, (0, 14.1, 0), 1.9, 13.0, 8)
+    m.cylinder("brass", (0, 26.8, 0), 0.12, 3.2, 6, top_radius=0.02)
+    return m
+
+
+def crown_dome(style):
+    s = STYLES[style]
+    m = Mesh()
+    wall, trim = s["wall"], s["trim"]
+    dome_mat = "copper" if style in ("civic", "science", "baroque", "atoxic") else s["roof"]
+    glow = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    m.cylinder(wall, (0, -0.6, 0), 3.15, 5.1, 12)
+    m.cylinder(trim, (0, 4.2, 0), 3.4, 0.45, 12)
+    m.cylinder(glow, (0, 1.4, 0), 3.19, 2.1, 12)
+    for k in range(8):
+        a = k * math.pi / 4
+        cx, cz = math.cos(a) * 3.18, math.sin(a) * 3.18
+        m.box(trim, (cx - 0.28, 0.6, cz - 0.28), (cx + 0.28, 4.2, cz + 0.28))
+    m.dome(dome_mat, (0, 4.5, 0), 3.3, 4.6, 14, 5)
+    m.cylinder("brass", (0, 8.9, 0), 0.88, 2.3, 8)
+    m.cylinder(glow, (0, 9.3, 0), 0.91, 1.3, 8)
+    m.dome("brass", (0, 11.1, 0), 0.96, 1.1, 8, 3)
+    m.cylinder("brass", (0, 12.1, 0), 0.09, 2.4, 6, top_radius=0.02)
+    return m
+
+
+def crown_turret(style):
+    s = STYLES[style]
+    m = Mesh()
+    wall, trim, roof = s["wall"], s["trim"], s["roof"]
+    glow = "glass_teal" if style in ("science", "atoxic") else "lamp_glow"
+    m.box(wall, (-1.65, -0.6, -1.65), (1.65, 7.2, 1.65), faces="xXYzZ")
+    m.box(trim, (-1.9, 6.9, -1.9), (1.9, 7.45, 1.9))
+    for d in (-1.67, 1.67):
+        m.box(glow, (-0.5, 3.6, d - 0.04), (0.5, 5.9, d + 0.04))
+        m.box(glow, (d - 0.04, 3.6, -0.5), (d + 0.04, 5.9, 0.5))
+    m.cone(roof, (0, 7.45, 0), 2.45, 6.2, 4)
+    m.cylinder("brass", (0, 13.5, 0), 0.09, 2.1, 6, top_radius=0.02)
+    return m
+
+
+def crown_cupola(style):
+    s = STYLES[style]
+    m = Mesh()
+    wall, trim = s["wall"], s["trim"]
+    dome_mat = "copper" if style in ("civic", "science", "baroque", "atoxic") else s["roof"]
+    m.cylinder(wall, (0, -0.5, 0), 1.25, 3.3, 8)
+    m.cylinder(trim, (0, 2.6, 0), 1.42, 0.3, 8)
+    m.dome(dome_mat, (0, 2.85, 0), 1.35, 2.4, 10, 4)
+    m.cylinder("brass", (0, 5.15, 0), 0.07, 1.85, 6, top_radius=0.02)
+    return m
+
+
+def crown_stack(style):
+    s = STYLES[style]
+    m = Mesh()
+    shaft = "brick_soot" if style in ("soot", "slum", "atoxic") else "brick_red"
+    m.box(shaft, (-1.1, -0.6, -1.1), (1.1, 3.5, 1.1), faces="xXYzZ")
+    m.box("iron", (-1.22, 3.3, -1.22), (1.22, 3.7, 1.22))
+    m.cylinder(shaft, (0, 3.6, 0), 0.94, 15.4, 10, top_radius=0.58)
+    m.cylinder("iron", (0, 18.4, 0), 0.72, 1.1, 10, top_radius=0.78)
+    return m
+
+
 def dormer(style):
     s = STYLES[style]
     m = Mesh()
@@ -370,7 +449,7 @@ def furniture(kind):
             ang = a * math.pi / 2
             m.cylinder("brass", (math.cos(ang) * 0.95, 1.0, math.sin(ang) * 0.95), 0.12, 1.2, 8)
         m.cylinder("iron", (0.4, 2.9, 0.2), 0.18, 2.5, 8)
-        m.box("glass_lit", (-0.35, 1.2, 0.88), (0.35, 1.7, 0.95), faces="Z")
+        m.box("lamp_glow", (-0.35, 1.2, 0.88), (0.35, 1.7, 0.95), faces="Z")
     elif kind == "pew":
         m.box("planks_dark", (-1.6, 0.42, -0.25), (1.6, 0.48, 0.25))
         m.box("planks_dark", (-1.6, 0.48, -0.3), (1.6, 1.0, -0.24))

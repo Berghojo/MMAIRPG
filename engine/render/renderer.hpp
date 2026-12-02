@@ -152,8 +152,6 @@ struct RenderSettings {
      *  gas lights, haze, contact shadows or bloom. The full lighting stays behind this switch. */
     bool playtestLighting = false;
     float playtestAmbient = 1.0f;
-    /** Window glass (glTF alphaMode BLEND) shows the real interior behind it up to this distance and an interior-mapped
-     *  room beyond, where the streamed interiors end. */
     float glassInteriorDistance = 80.0f;
 
     bool shadowsOn() const { return shadows && !playtestLighting; }

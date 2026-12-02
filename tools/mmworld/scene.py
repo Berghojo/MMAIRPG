@@ -50,7 +50,8 @@ def kit_mesh(style, name):
         return kit.gable_end(style, int(name.split("_")[1]))
     builders = {"cornice": kit.cornice, "floor": lambda s: kit.floor_tile(s, False), "floor_g": lambda s: kit.floor_tile(s, True),
                 "floor_strip": kit.floor_strip, "roof_flat": kit.roof_flat, "parapet": kit.parapet, "chimney": kit.chimney,
-                "dormer": kit.dormer, "balcony": kit.balcony}
+                "dormer": kit.dormer, "balcony": kit.balcony, "crown_spire": kit.crown_spire, "crown_dome": kit.crown_dome,
+                "crown_turret": kit.crown_turret, "crown_cupola": kit.crown_cupola, "crown_stack": kit.crown_stack}
     return builders[name](style)
 
 

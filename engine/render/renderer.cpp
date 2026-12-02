@@ -89,7 +89,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ibl_ = std::make_unique<IblEnvironment>();
     pbrMaterials_ = std::make_unique<PbrMaterialLibrary>();
     gaslight_ = std::make_unique<Gaslight>();
-    ring_ = std::make_unique<RingBuffer>(32u << 20, 3);
+    ring_ = std::make_unique<RingBuffer>(64u << 20, 3);
     setReflectionProbes({});
 
     createShadowMap(settings.shadowSize);
@@ -720,7 +720,7 @@ void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, const std::v
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 12, ring_->id(), gl::GLintptr(instanceBufferOffset),
                         gl::GLsizeiptr(instVec.size() * sizeof(PbrInstanceGpu)));
     pbrMaterials_->gpuBuffer().bindBase(gl::SHADER_STORAGE_BUFFER, 13);
-    if (!shadow) probeSsbo_.bindBase(gl::SHADER_STORAGE_BUFFER, 14);
+    if (pass == PbrPass::Main) probeSsbo_.bindBase(gl::SHADER_STORAGE_BUFFER, 14);
     gl::BindVertexArray(pbrVao_);
 
     Shader& sh = shadow ? *pbrShadow_ : pass == PbrPass::Glass ? *pbrGlass_ : *pbrMain_;
@@ -737,7 +737,7 @@ void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, const std::v
             if (curDouble) gl::Disable(gl::CULL_FACE);
             else gl::Enable(gl::CULL_FACE);
         }
-        if (!shadow && int(b.isCharacter) != curChar) {
+        if (pass == PbrPass::Main && int(b.isCharacter) != curChar) {
             curChar = int(b.isCharacter);
             sh.setInt("u_isCharacterPass", curChar);
         }
@@ -759,14 +759,12 @@ void Renderer::drawGlass() {
     gl::BlendFunc(gl::ONE, gl::SRC1_COLOR);
     ibl_->irradiance().bind(5);
     ibl_->prefilter().bind(8);
-    ibl_->brdfLut().bind(9);
     pbrGlass_->use()
         .setFloat("u_glassInterior", settings.glassInteriorDistance)
         .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
     drawPbrBatches(pbrGlassBatches_, pbrGlassInst_, pbrGlassOffset_, PbrPass::Glass);
     if (skinLayers_ > 0) skinDetail_.bind(5);
     terrain_->materials().aux.bind(8);
-    vegMaterials_.aux.bind(9);
     depthCopy_.bind(3);
     sceneCopy_.bind(4);
 }

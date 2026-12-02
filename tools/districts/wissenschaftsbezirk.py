@@ -107,15 +107,15 @@ def build():
     lanes = (west_lane, east_lane, south_lane, east_low)
 
 
-    landmark(d, "sternwarte", ax - 6, az - 19.6, 0.0, 4, 4, 3, "science", "lab", y=top_a, doors=[("front", 2, 0)], roof="flat",
-             chimneys=0)
-    landmark(d, "akademie", bx - 6, bz - 15.2, 0.0, 4, 4, 2, "civic", "hall", y=top_b, hall=True, doors=[("front", 2, 0)],
-             roof="flat", chimneys=0)
-    landmark(d, "versuchsanstalt", -70, 60, math.pi, 6, 4, 1, "science", "factory", hall=True, doors=[("front", 2, 0), ("front", 4, 0)],
-             roof="flat", chimneys=0)
-    landmark(d, "patentamt", 30, -36, 0.0, 4, 3, 3, "civic", "office", doors=[("front", 2, 0)], sign="fabric_blue")
+    landmark(d, "sternwarte", ax - 6, az - 19.6, 0.0, 4, 4, 6, "science", "lab", y=top_a, doors=[("front", 2, 0)], roof="flat",
+             chimneys=0, crown="dome")
+    landmark(d, "akademie", bx - 6, bz - 15.2, 0.0, 4, 4, 5, "civic", "hall", y=top_b, hall=True, doors=[("front", 2, 0)],
+             roof="flat", chimneys=0, crown="spire")
+    landmark(d, "versuchsanstalt", -70, 60, math.pi, 6, 4, 3, "science", "factory", hall=True, doors=[("front", 2, 0), ("front", 4, 0)],
+             roof="flat", chimneys=0, crown="dome")
+    landmark(d, "patentamt", 30, -36, 0.0, 4, 3, 6, "civic", "office", doors=[("front", 2, 0)], sign="fabric_blue", crown="dome")
 
-    common = dict(widths=(2, 3, 3, 4), depths=(3, 4), floors=(2, 3, 3, 4), roof="gable", dormers=True, balconies=True)
+    common = dict(widths=(2, 3, 3, 4), depths=(3, 4), floors=(4, 5, 6, 7), roof="gable", dormers=True, balconies=True)
     frontage(d, allee, 1, 6, allee.length - 6, "science", ("lab", "shop", "office", "home", "tavern"), "allee_s", awning="fabric_blue",
              sign="fabric_blue", **common)
     frontage(d, allee, -1, 6, allee.length - 6, "civic", ("home", "lab", "shop", "office"), "allee_n", awning="fabric_green",

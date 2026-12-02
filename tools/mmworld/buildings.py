@@ -55,7 +55,7 @@ def fixed_hash(*vals):
 
 class Building:
     def __init__(self, name, x, z, yaw, bays_w, bays_d, floors, base_y, style, use, roof="gable", hall=False, doors=None,
-                 shopfront=False, ground_at=None, chimneys=1, dormers=False, balconies=False, sign=None, awning=None):
+                 shopfront=False, ground_at=None, chimneys=1, dormers=False, balconies=False, sign=None, awning=None, crown=None):
         self.name, self.x, self.z, self.yaw = name, x, z, yaw
         self.bw, self.bd, self.floors = bays_w, max(2, bays_d), floors
         self.base_y, self.style, self.use = base_y, style, use
@@ -67,6 +67,35 @@ class Building:
         self.W, self.D = self.bw * BAY, self.bd * BAY
         if self.roof == "gable" and self.D not in kit.ROOF_DEPTHS:
             self.roof = "flat"
+        self.crown = crown if crown is not None else self._auto_crown()
+
+    def _auto_crown(self):
+        if self.style == "rural":
+            return None
+        h = fixed_hash(self.name, "crown") % 100
+        if self.use in ("factory", "foundry") and self.style in ("soot", "brick", "atoxic"):
+            return "stack" if h < 48 else None
+        if self.floors >= 7 and self.bw >= 3:
+            if h < 16 and self.style != "atoxic":
+                return "spire"
+            if h < 34:
+                return "dome"
+            if h < 58:
+                return "turret"
+            return "cupola"
+        if self.floors >= 6:
+            if h < 18:
+                return "dome" if self.style in ("civic", "baroque", "science", "atoxic") else "turret"
+            if h < 42:
+                return "turret"
+            if h < 66:
+                return "cupola"
+        if self.floors >= 5:
+            if h < 14:
+                return "turret"
+            if h < 38:
+                return "cupola"
+        return None
 
     def storey_base(self, k):
         if self.hall:
@@ -240,6 +269,9 @@ def _roof(district, p, b):
             i = fixed_hash(b.name, "stack", c) % b.bw
             j = fixed_hash(b.name, "stackz", c) % b.bd
             p.put(b, district.kit_glb(b.style, "chimney"), i * BAY + 1.5, y, -j * BAY - 1.5, 0.0, "deco")
+    if b.crown:
+        crown_y = y + (b.D / 2 * kit.ROOF_PITCH - 0.5 if b.roof == "gable" else 0.0)
+        p.put(b, district.kit_glb(b.style, "crown_" + b.crown), b.W / 2, crown_y, -b.D / 2, 0.0, "deco")
 
 
 def _free_slots(b, k):
@@ -284,54 +316,68 @@ def _free_slots(b, k):
     return [s for s in slots if free(s[1], s[2], 0.6)]
 
 
+def _room_light_color(style):
+    if style == "science":
+        return (0.42, 0.96, 0.88)
+    return (1.0, 0.68, 0.36)
+
+
 def _furnish(district, p, b):
     lower, upper = USE_FURNITURE.get(b.use, USE_FURNITURE["home"])
+    lit_chance = int(kit.STYLES.get(b.style, kit.STYLES["brick"])["lit"] * 100)
+    light_color = _room_light_color(b.style)
+    light_radius = max(7.0, min(14.0, math.hypot(b.W, b.D) * 0.65))
     for k in range(b.floors):
-        items = list(lower if k == 0 else upper)
-        if not items:
-            continue
-        slots = _free_slots(b, k)
-        used = []
         y = b.storey_base(k)
-        wall_first = [s for s in slots if s[0] == "wall"]
-        centre = [s for s in slots if s[0] == "centre"]
-        order = sorted(range(len(items)), key=lambda q: 0 if items[q] in ("counter", "shelf", "bookcase", "hearth", "stove", "bed", "workbench",
-                                                                         "lab_bench", "desk", "altar", "piano", "loom") else 1)
-        rot_wall = fixed_hash(b.name, k) % max(1, len(wall_first))
-        wall_first = wall_first[rot_wall:] + wall_first[:rot_wall]
-        for q in order:
-            item = items[q]
-            pool = wall_first if item in ("counter", "shelf", "bookcase", "hearth", "stove", "bed", "workbench", "lab_bench", "desk", "piano",
-                                          "loom", "altar") else (centre or wall_first)
-            hx, hz = FOOTPRINT[item]
-            r = max(hx, hz)
-            pick = None
-            for s in pool:
-                if all(math.hypot(s[1] - u[0], s[2] - u[1]) > r + u[2] + 0.35 for u in used):
-                    pick = s
-                    break
-            if pick is None:
-                continue
-            _, lx, lz, yaw = pick
-            used.append((lx, lz, r))
-            layer = "deco" if item in kit.DECO_FURNITURE else "solid"
-            p.put(b, district.kit_glb("furniture", item), lx, y, lz, yaw, layer)
-            if item == "table":
-                for dx in (-1.15, 1.15):
-                    cx, cz = lx + dx * math.cos(yaw), lz - dx * math.sin(yaw)
-                    p.put(b, district.kit_glb("furniture", "chair"), cx, y, cz, yaw + (math.pi / 2 if dx < 0 else -math.pi / 2))
-                    district.spot(b, b.world(cx, y, cz), yaw, k, "Seat")
-            spot = SPOT_OF.get(item)
-            if spot and item != "table":
-                fx, fz = math.sin(yaw), math.cos(yaw)
-                dist = FOOTPRINT[item][1] + 0.55
-                district.spot(b, b.world(lx + fx * dist, y, lz + fz * dist), yaw + math.pi, k, spot)
-        if b.use not in ("church", "factory", "foundry", "warehouse"):
+        h = b.storey_height(k)
+        items = list(lower if k == 0 else upper)
+        used = []
+        wall_first = []
+        if items:
+            slots = _free_slots(b, k)
+            wall_first = [s for s in slots if s[0] == "wall"]
+            centre = [s for s in slots if s[0] == "centre"]
+            order = sorted(range(len(items)), key=lambda q: 0 if items[q] in ("counter", "shelf", "bookcase", "hearth", "stove", "bed", "workbench",
+                                                                             "lab_bench", "desk", "altar", "piano", "loom") else 1)
+            rot_wall = fixed_hash(b.name, k) % max(1, len(wall_first))
+            wall_first = wall_first[rot_wall:] + wall_first[:rot_wall]
+            for q in order:
+                item = items[q]
+                pool = wall_first if item in ("counter", "shelf", "bookcase", "hearth", "stove", "bed", "workbench", "lab_bench", "desk", "piano",
+                                              "loom", "altar") else (centre or wall_first)
+                hx, hz = FOOTPRINT[item]
+                r = max(hx, hz)
+                pick = None
+                for s in pool:
+                    if all(math.hypot(s[1] - u[0], s[2] - u[1]) > r + u[2] + 0.35 for u in used):
+                        pick = s
+                        break
+                if pick is None:
+                    continue
+                _, lx, lz, yaw = pick
+                used.append((lx, lz, r))
+                layer = "deco" if item in kit.DECO_FURNITURE else "solid"
+                p.put(b, district.kit_glb("furniture", item), lx, y, lz, yaw, layer)
+                if item == "table":
+                    for dx in (-1.15, 1.15):
+                        cx, cz = lx + dx * math.cos(yaw), lz - dx * math.sin(yaw)
+                        p.put(b, district.kit_glb("furniture", "chair"), cx, y, cz, yaw + (math.pi / 2 if dx < 0 else -math.pi / 2))
+                        district.spot(b, b.world(cx, y, cz), yaw, k, "Seat")
+                spot = SPOT_OF.get(item)
+                if spot and item != "table":
+                    fx, fz = math.sin(yaw), math.cos(yaw)
+                    dist = FOOTPRINT[item][1] + 0.55
+                    district.spot(b, b.world(lx + fx * dist, y, lz + fz * dist), yaw + math.pi, k, spot)
+            district.spot(b, b.world(b.W / 2, y, -b.D / 2), 0.0, k, "Chat")
+        lamp = None
+        if wall_first and b.use not in ("church", "factory", "foundry", "warehouse"):
             lamp = next((s for s in wall_first if all(math.hypot(s[1] - u[0], s[2] - u[1]) > 1.2 for u in used)), None)
             if lamp:
                 p.put(b, district.kit_glb("furniture", "lamp"), lamp[1], y, lamp[2], lamp[3], "deco")
-                district.light(b.world(lamp[1], y + 2.4, lamp[2]), 6.0, (1.0, 0.68, 0.36), 1.6)
-        district.spot(b, b.world(b.W / 2, y, -b.D / 2), 0.0, k, "Chat")
+        if fixed_hash(b.name, "lit", k) % 100 < lit_chance:
+            lx, lz = (lamp[1], lamp[2]) if lamp else (b.W * 0.5, -b.D * 0.5)
+            ly = y + min(h - 0.5, 2.7)
+            district.light(b.world(lx, ly, lz), light_radius, light_color, 2.2)
 
 
 def _foundation(district, b):

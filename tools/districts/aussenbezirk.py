@@ -155,18 +155,19 @@ def build():
         d.collider_cylinder(wx, wy, wz, 3.2, 11.0)
         d.keep_clear.append((wx - 10, wz - 6, wx + 10, wz + 6))
 
-    landmark(d, "dorfkirche", 4, -9, 0.0, 3, 5, 2, "rural", "church", y=green_y, hall=True, doors=[("front", 1, 0)], roof="gable",
-             chimneys=0)
-    landmark(d, "zum_goldenen_halm", -2, 28, math.pi, 4, 3, 2, "rural", "tavern", y=green_y, doors=[("front", 1, 0)], sign="fabric_red")
-    landmark(d, "dorfladen", 23, 18, -math.pi / 2, 3, 3, 2, "rural", "shop", y=green_y, doors=[("front", 1, 0)], shopfront=True,
+    landmark(d, "dorfkirche", 4, -9, 0.0, 3, 5, 3, "rural", "church", y=green_y, hall=True, doors=[("front", 1, 0)], roof="gable",
+             chimneys=0, crown="spire")
+    landmark(d, "zum_goldenen_halm", -2, 28, math.pi, 4, 3, 4, "rural", "tavern", y=green_y, doors=[("front", 1, 0)], sign="fabric_red",
+             crown="cupola")
+    landmark(d, "dorfladen", 23, 18, -math.pi / 2, 3, 3, 3, "rural", "shop", y=green_y, doors=[("front", 1, 0)], shopfront=True,
              awning="fabric_green", sign="fabric_green")
-    landmark(d, "wassermuehle", 3.0, 60.0, math.pi / 2, 3, 4, 2, "rural", "mill", y=BANK_Y + 0.3, doors=[("front", 1, 0)],
-             roof="gable")
-    landmark(d, "kornspeicher", 48, 8, 0.0, 4, 4, 2, "rural", "warehouse", hall=True, doors=[("front", 2, 0)], roof="gable",
+    landmark(d, "wassermuehle", 3.0, 60.0, math.pi / 2, 3, 4, 4, "rural", "mill", y=BANK_Y + 0.3, doors=[("front", 1, 0)],
+             roof="gable", crown="turret")
+    landmark(d, "kornspeicher", 48, 8, 0.0, 4, 4, 3, "rural", "warehouse", hall=True, doors=[("front", 2, 0)], roof="gable",
              chimneys=0)
 
-    village = dict(widths=(2, 3, 3), depths=(3, 4), floors=(2, 2, 3), roof="gable", dormers=True, balconies=False)
-    farms = dict(widths=(3, 4), depths=(3, 4), floors=(1, 2, 2), roof="gable", dormers=False, balconies=False, gap=9.0)
+    village = dict(widths=(2, 3, 3), depths=(3, 4), floors=(3, 4, 4, 5), roof="gable", dormers=True, balconies=False)
+    farms = dict(widths=(3, 4), depths=(3, 4), floors=(2, 2, 3), roof="gable", dormers=False, balconies=False, gap=9.0)
     for side in (1, -1):
         frontage(d, land, side, 8, 70, "rural", ("home", "shop", "home", "workshop"), f"land{'ab'[side < 0]}", awning="fabric_green",
                  sign="fabric_green", **village)
@@ -180,7 +181,7 @@ def build():
         frontage(d, kamm, side, 6, kamm.length - 6, "rural", ("home", "warehouse"), f"kamm{'ab'[side < 0]}", **farms)
         frontage(d, westhang, side, 4, westhang.length - 4, "rural", ("home", "warehouse", "workshop"), f"west{'ab'[side < 0]}",
                  max_below=2, **farms)
-    terrace = dict(widths=(2, 3, 3), depths=(3,), floors=(2, 2, 3), roof="gable", dormers=True, balconies=True, max_below=3, gap=3.0)
+    terrace = dict(widths=(2, 3, 3), depths=(3,), floors=(3, 4, 4), roof="gable", dormers=True, balconies=True, max_below=3, gap=3.0)
     for st, tag in ((upper, "ober"), (lower, "unter")):
         for side in (1, -1):
             frontage(d, st, side, 4, st.length - 4, "rural", ("home", "home", "warehouse", "workshop", "tavern"), f"{tag}{'ab'[side < 0]}",

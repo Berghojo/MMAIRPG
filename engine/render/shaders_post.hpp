@@ -584,12 +584,6 @@ void main() {
 }
 )";
 
-/**
- * Window glass of the PBR pass (glTF alphaMode BLEND), drawn after the opaque scene with dual-source blending:
- * o_color is the light the pane itself sends to the eye (fresnel reflection, lit soot and frames), o_transmit the
- * share of the scene behind it that passes (tint, soot). Up to u_glassInterior metres the real interior shows; beyond,
- * where interiors are no longer streamed, a ray-traced box room (interior mapping) with a seeded lamp takes over.
- */
 inline const std::string PBR_GLASS_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 layout(binding = 2) uniform sampler2D u_pbrOrm;
@@ -634,7 +628,8 @@ float glassHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))
 
 vec3 interiorRoom(vec3 wp, vec3 N, vec3 dir, vec3 irradiance) {
   const vec3 CELL = vec3(3.0, 3.4, 5.0);
-  vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+  vec3 up = abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 T = normalize(cross(up, N));
   vec3 p = vec3(dot(wp, T), wp.y, 0.0);
   vec3 d = vec3(dot(dir, T), dir.y, max(dot(dir, -N), 0.05));
   vec3 cellId = floor(p / CELL);

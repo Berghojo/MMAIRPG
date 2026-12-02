@@ -154,7 +154,7 @@ def build():
     ]
 
     _works(d, works_y, ostkai, ost)
-    common = dict(widths=(2, 3, 3), depths=(3, 3, 4), floors=(2, 3, 3, 4), roof="gable", dormers=False)
+    common = dict(widths=(2, 3, 3), depths=(3, 3, 4), floors=(4, 5, 6, 7), roof="gable", dormers=False)
     frontage(d, kanal, -1, 4, kanal.length - 4, "brick", ("warehouse", "home", "workshop", "home", "tavern"), "kan_w",
              awning="fabric_green", sign="fabric_green", **common)
     frontage(d, ostkai, 1, 4, ostkai.length - 10, "soot", ("warehouse", "warehouse", "workshop", "home"), "kai_o", **common)
@@ -206,18 +206,19 @@ def _works(d, works_y, ostkai, ost):
     for name, x, z, yaw, bw, bd, use in (("hochofen", -66, -22, math.pi / 2, 8, 5, "foundry"),
                                          ("kesselhalle", -132, 74, -math.pi / 2, 7, 4, "factory"),
                                          ("walzwerk", 104, 66, -math.pi / 2, 6, 4, "factory")):
-        b = landmark(d, name, x, z, yaw, bw, bd, 1, "soot", use, y=works_y if name == "hochofen" else None, hall=True,
-                     doors=[("front", 1, 0), ("front", bw - 2, 0)], roof="flat", chimneys=0)
+        b = landmark(d, name, x, z, yaw, bw, bd, 3, "soot", use, y=works_y if name == "hochofen" else None, hall=True,
+                     doors=[("front", 1, 0), ("front", bw - 2, 0)], roof="flat", chimneys=0, crown="stack")
         if b is not None:
             cx, _, cz = b.world(b.W + 3.0, 0, -b.D * 0.5)
             d.prop("smokestack", cx, cz, 0.0, b.base_y - 0.2)
             d.collider_cylinder(cx, b.base_y, cz, 1.7, 29.0)
             d.vent((cx, b.base_y + 29.0, cz), 2.0)
-    landmark(d, "zum_rostigen_kessel", -70, 40, -math.pi / 2, 3, 3, 3, "brick", "tavern", doors=[("front", 1, 0)], sign="fabric_red",
-             awning="fabric_red", chimneys=2)
-    landmark(d, "maschinenhalle_ost", 60, -60, -math.pi / 2, 6, 4, 1, "soot", "factory", hall=True, doors=[("front", 1, 0), ("front", 4, 0)],
-             roof="flat", chimneys=0)
-    landmark(d, "gaswerk", 120, 10, -math.pi / 2, 5, 4, 1, "brick", "factory", hall=True, doors=[("front", 2, 0)], roof="flat", chimneys=0)
+    landmark(d, "zum_rostigen_kessel", -70, 40, -math.pi / 2, 3, 3, 5, "brick", "tavern", doors=[("front", 1, 0)], sign="fabric_red",
+             awning="fabric_red", chimneys=2, crown="turret")
+    landmark(d, "maschinenhalle_ost", 60, -60, -math.pi / 2, 6, 4, 3, "soot", "factory", hall=True, doors=[("front", 1, 0), ("front", 4, 0)],
+             roof="flat", chimneys=0, crown="stack")
+    landmark(d, "gaswerk", 120, 10, -math.pi / 2, 5, 4, 3, "brick", "factory", hall=True, doors=[("front", 2, 0)], roof="flat", chimneys=0,
+             crown="stack")
     d.prop("smokestack", 118, -8, 0.0)
     d.collider_cylinder(118, d.terrain.height(118, -8), -8, 1.7, 29.0)
     d.vent((118, d.terrain.height(118, -8) + 28.5, -8), 2.0)

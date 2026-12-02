@@ -58,6 +58,8 @@ def write_glb(path, mesh, tex_dir, tex_files, positions_only=False):
             "occlusionTexture": {"index": texture(files["orm"])},
             "doubleSided": bool(spec["double_sided"]),
         }
+        if spec.get("alpha_mode", "OPAQUE") != "OPAQUE":
+            m["alphaMode"] = spec["alpha_mode"]
         if "em" in files and spec["emissive"] > 0:
             m["emissiveTexture"] = {"index": texture(files["em"])}
             m["emissiveFactor"] = [float(spec["emissive"])] * 3

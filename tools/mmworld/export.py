@@ -115,6 +115,32 @@ def shell_of(b, m, lit_hash):
                 nw = b.world(lx + nx, 0, lz + nz)
                 c0 = b.world(lx, 0, lz)
                 m.quad("glass_lit", *wp, facing=(nw[0] - c0[0], 0, nw[2] - c0[2]))
+    if b.crown:
+        _shell_crown(b, m, style, top)
+
+
+def _shell_crown(b, m, style, top):
+    wall, roof = style["wall"], style["roof"]
+    dome_mat = "copper" if b.style in ("civic", "science", "baroque", "atoxic") else roof
+    base = top + (b.D / 2 * kit.ROOF_PITCH - 0.5 if b.roof == "gable" else 0.8)
+    cx, cy, cz = b.world(b.W / 2, base, -b.D / 2)
+    if b.crown == "spire":
+        m.cylinder(wall, (cx, cy - 0.5, cz), 2.3, 14.0, 6, top_radius=1.7)
+        m.cone(roof, (cx, cy + 13.5, cz), 1.9, 13.5, 6)
+        m.cylinder("brass", (cx, cy + 26.8, cz), 0.14, 3.0, 5, top_radius=0.03)
+    elif b.crown == "dome":
+        m.cylinder(wall, (cx, cy - 0.4, cz), 3.15, 4.9, 8)
+        m.dome(dome_mat, (cx, cy + 4.4, cz), 3.3, 4.6, 8, 3)
+        m.cylinder("brass", (cx, cy + 8.8, cz), 0.85, 3.2, 6, top_radius=0.15)
+    elif b.crown == "turret":
+        m.cylinder(wall, (cx, cy - 0.4, cz), 2.0, 7.6, 4)
+        m.cone(roof, (cx, cy + 7.2, cz), 2.4, 6.4, 4)
+    elif b.crown == "cupola":
+        m.cylinder(wall, (cx, cy - 0.3, cz), 1.25, 3.0, 6)
+        m.dome(dome_mat, (cx, cy + 2.7, cz), 1.35, 2.5, 6, 3)
+    elif b.crown == "stack":
+        shaft = "brick_soot" if b.style in ("soot", "slum", "atoxic") else "brick_red"
+        m.cylinder(shaft, (cx, cy - 0.5, cz), 1.0, 19.5, 6, top_radius=0.58)
 
 
 def is_tree(glb):

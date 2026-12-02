@@ -165,7 +165,7 @@ def build():
         bridge(d, (xa, ya, z), (xb, yb, z), 4.0, kind, roof=(kind == "iron"))
         d.keep_clear.append((xa - 4, z - 5, xb + 4, z + 5))
 
-    common = dict(widths=(2, 2, 3), depths=(3, 3), floors=(2, 3, 3), roof="gable", balconies=True, max_below=3, gap=0.4)
+    common = dict(widths=(2, 2, 3), depths=(3, 3), floors=(4, 5, 6, 7), roof="gable", balconies=True, max_below=3, gap=0.4)
     uses = [("home", "home", "workshop", "home", "tavern"), ("home", "shop", "home", "warehouse"), ("home", "home", "workshop")]
     for side_name, sgn in (("w", -1), ("e", 1)):
         for lvl in range(3):

@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "engine/core/jobs.hpp"
+#include "engine/gfx/image.hpp"
+#include "engine/render/glb_loader.hpp"
 #include "engine/world/authored_scene.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
@@ -405,3 +407,71 @@ TEST("Innenraeume: Gebaeude sind voller Leben mit sichtbaren NPCs auf beiden Sto
     }
     CHECK_EQ(a->stateHash(), b->stateHash());
 }
+
+TEST("Fenster: Gebaeudeglas ist BLEND mit RGBA-Textur und beleuchtete Raeume haben Innenlichter") {
+    for (const char* rel : {"models/env/kit/baroque/wall_win_34.glb", "models/env/kit/civic/wall_win_34.glb",
+                            "models/env/kit/science/wall_win_34.glb", "models/env/kit/brick/wall_shop_40.glb"}) {
+        const std::string full = game::resolveAssetPath(rel);
+        CHECK(!full.empty());
+        mm::GlbAsset asset;
+        CHECK(mm::loadGlbAsset(full, asset));
+        bool foundGlass = false;
+        for (size_t i = 0; i < asset.materials.size(); ++i) {
+            const mm::GlbMaterial& mat = asset.materials[i];
+            if (mat.name.rfind("glass_", 0) != 0) continue;
+            foundGlass = true;
+            CHECK(mat.alphaMode == mm::GlbAlphaMode::Blend);
+            CHECK(mat.doubleSided);
+            CHECK(mat.baseColorTex >= 0 && size_t(mat.baseColorTex) < asset.images.size());
+            const auto& imgBytes = asset.images[size_t(mat.baseColorTex)].bytes;
+            mm::DecodedImage img;
+            CHECK(mm::decodePng(imgBytes.data(), imgBytes.size(), img));
+            size_t transparent = 0, opaque = 0;
+            for (size_t k = 3; k < img.rgba.size(); k += 4) {
+                transparent += img.rgba[k] < 128;
+                opaque += img.rgba[k] == 255;
+            }
+            CHECK(transparent > 0u);
+            CHECK(opaque > 0u);
+            for (const mm::GlbPrimitive& p : asset.primitives)
+                if (p.materialIndex == int(i)) CHECK_EQ(p.mesh.indices.size() / 3, size_t(2));
+        }
+        CHECK(foundGlass);
+    }
+    mm::AuthoredScene sc;
+    const std::string scenePath = game::resolveAssetPath("maps/innenstadt/scene.json");
+    CHECK(mm::loadAuthoredScene(scenePath, sc));
+    CHECK(sc.lights.size() > 1000u);
+    int indoorLights = 0;
+    for (const mm::AuthoredLight& light : sc.lights)
+        if (light.pos.x > -14.0f && light.pos.x < 13.0f && light.pos.z > -96.0f && light.pos.z < -84.0f && light.pos.y >= 34.5f) ++indoorLights;
+    CHECK(indoorLights >= 1);
+}
+
+TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen fuer die Skyline") {
+    for (const char* rel : {"models/env/kit/civic/crown_spire.glb", "models/env/kit/science/crown_dome.glb",
+                            "models/env/kit/baroque/crown_turret.glb", "models/env/kit/harbor/crown_cupola.glb",
+                            "models/env/kit/soot/crown_stack.glb"}) {
+        const std::string full = game::resolveAssetPath(rel);
+        CHECK(!full.empty());
+        mm::GlbAsset asset;
+        CHECK(mm::loadGlbAsset(full, asset));
+        CHECK(!asset.primitives.empty());
+    }
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(game::MapId(i)) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        int maxFloors = 0;
+        size_t tall = 0;
+        for (const mm::AuthoredBuilding& b : sc.buildings) {
+            maxFloors = std::max(maxFloors, b.floors);
+            if (b.floors >= 5) ++tall;
+        }
+        CHECK(maxFloors >= 5);
+        CHECK(tall > 50u);
+        CHECK(sc.lights.size() < 60000u);
+    }
+}
+
+

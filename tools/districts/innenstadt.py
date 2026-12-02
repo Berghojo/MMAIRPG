@@ -132,7 +132,7 @@ def build():
     for k, lane in enumerate(lanes):
         for side in (1, -1):
             frontage(d, lane, side, 3, lane.length - 3, styles[k], uses[k], f"lane{k}{'ab'[side < 0]}", widths=(2, 2, 3, 3, 4),
-                     depths=(3, 3, 4), floors=(2, 2, 3, 4), awning=("fabric_red", "fabric_green", "fabric_blue")[k % 3],
+                     depths=(3, 3, 4), floors=(4, 4, 5, 6), awning=("fabric_red", "fabric_green", "fabric_blue")[k % 3],
                      sign=("fabric_red", "fabric_green", "fabric_blue")[(k + 1) % 3])
 
     scatter_trees(d, (-150, -150, 150, 150), 110, "innenstadt-trees")
@@ -166,19 +166,20 @@ def _connect(d, street, court):
 
 
 def _landmarks(d, top_y, market_y):
-    d.building("palast", -14, -84, 0.0, 9, 4, 3, top_y, "civic", "office", doors=[("front", 4, 0), ("back", 4, 0)], roof="gable",
-               dormers=True, balconies=True, chimneys=3)
-    d.building("dom", 28, -52, -math.pi / 2, 6, 4, 1, top_y, "baroque", "church", hall=True, doors=[("front", 1, 0), ("front", 2, 0)],
-               roof="flat", chimneys=0)
-    d.building("rathaus", -62, 70, math.pi / 2, 4, 4, 3, market_y, "civic", "office", doors=[("front", 1, 0), ("front", 2, 0)],
-               dormers=True, balconies=True)
-    d.building("zum_goldenen_zahnrad", -6, 70, -math.pi / 2, 3, 4, 3, market_y, "baroque", "tavern", doors=[("front", 1, 0)],
-               sign="fabric_red", awning="fabric_red", chimneys=2)
-    d.building("markthalle", -14, 75, math.pi, 5, 3, 1, market_y, "brick", "market", hall=True, doors=[("front", 2, 0)], roof="flat")
+    d.building("palast", -14, -84, 0.0, 9, 4, 6, top_y, "civic", "office", doors=[("front", 4, 0), ("back", 4, 0)], roof="gable",
+               dormers=True, balconies=True, chimneys=3, crown="spire")
+    d.building("dom", 28, -52, -math.pi / 2, 6, 4, 3, top_y, "baroque", "church", hall=True, doors=[("front", 1, 0), ("front", 2, 0)],
+               roof="flat", chimneys=0, crown="spire")
+    d.building("rathaus", -62, 70, math.pi / 2, 4, 4, 6, market_y, "civic", "office", doors=[("front", 1, 0), ("front", 2, 0)],
+               dormers=True, balconies=True, crown="turret")
+    d.building("zum_goldenen_zahnrad", -6, 70, -math.pi / 2, 3, 4, 4, market_y, "baroque", "tavern", doors=[("front", 1, 0)],
+               sign="fabric_red", awning="fabric_red", chimneys=2, crown="cupola")
+    d.building("markthalle", -14, 75, math.pi, 5, 3, 2, market_y, "brick", "market", hall=True, doors=[("front", 2, 0)], roof="flat",
+               crown="dome")
 
 
 def _frontages(d, bahnhof, suedstr, koenigsweg, hang_w, klippe):
-    common = dict(widths=(2, 3, 3, 4), depths=(3, 4, 4), floors=(2, 3, 3, 4))
+    common = dict(widths=(2, 3, 3, 4), depths=(3, 4, 4), floors=(4, 5, 5, 6, 7))
     frontage(d, bahnhof, 1, 4, bahnhof.length - 8, "baroque", ("home", "shop", "home", "workshop"), "bhf_n", awning="fabric_green",
              sign="fabric_green", **common)
     frontage(d, bahnhof, -1, 4, bahnhof.length - 8, "brick", ("home", "shop", "tavern", "home"), "bhf_s", awning="fabric_red",

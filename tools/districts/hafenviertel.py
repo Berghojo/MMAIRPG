@@ -117,16 +117,16 @@ def build():
         d.prop("crates", x + 4, QUAY_Z - 2.4, x * 0.07, KAI_Y)
         d.collider_cylinder(x + 4, KAI_Y, QUAY_Z - 2.4, 1.0, 1.5)
 
-    landmark(d, "zollhaus", -27, 49, math.pi / 2, 5, 4, 3, "civic", "office", y=market_y, doors=[("front", 2, 0)], sign="fabric_blue",
-             chimneys=2, dormers=True)
-    landmark(d, "fischhalle", 30, 26, -math.pi / 2, 7, 4, 1, "harbor", "market", y=market_y, hall=True,
-             doors=[("front", 1, 0), ("front", 5, 0)], roof="gable", chimneys=0)
-    landmark(d, "zum_ankerplatz", -36, 26, math.pi / 2, 4, 3, 3, "harbor", "tavern", y=market_y, doors=[("front", 2, 0)],
-             sign="fabric_red", awning="fabric_red", balconies=True)
-    landmark(d, "seemannskirche", -4, -64, 0.0, 4, 5, 2, "civic", "church", doors=[("front", 2, 0)], chimneys=0)
-    landmark(d, "kontor_ost", 86, 26, -math.pi / 2, 4, 4, 3, "harbor", "office", doors=[("front", 2, 0)], sign="fabric_green")
+    landmark(d, "zollhaus", -27, 49, math.pi / 2, 5, 4, 6, "civic", "office", y=market_y, doors=[("front", 2, 0)], sign="fabric_blue",
+             chimneys=2, dormers=True, crown="dome")
+    landmark(d, "fischhalle", 30, 26, -math.pi / 2, 7, 4, 2, "harbor", "market", y=market_y, hall=True,
+             doors=[("front", 1, 0), ("front", 5, 0)], roof="gable", chimneys=0, crown="cupola")
+    landmark(d, "zum_ankerplatz", -36, 26, math.pi / 2, 4, 3, 5, "harbor", "tavern", y=market_y, doors=[("front", 2, 0)],
+             sign="fabric_red", awning="fabric_red", balconies=True, crown="cupola")
+    landmark(d, "seemannskirche", -4, -64, 0.0, 4, 5, 4, "civic", "church", doors=[("front", 2, 0)], chimneys=0, crown="spire")
+    landmark(d, "kontor_ost", 86, 26, -math.pi / 2, 4, 4, 6, "harbor", "office", doors=[("front", 2, 0)], sign="fabric_green", crown="turret")
 
-    common = dict(widths=(2, 3, 3), depths=(3, 3, 4), floors=(2, 3, 3, 4), roof="gable", balconies=True)
+    common = dict(widths=(2, 3, 3), depths=(3, 3, 4), floors=(4, 5, 5, 6), roof="gable", balconies=True)
     frontage(d, kai, -1, 4, kai.length - 4, "harbor", ("warehouse", "tavern", "warehouse", "shop", "home"), "kai_n", awning="fabric_red",
              sign="fabric_red", **common)
     frontage(d, kauf, 1, 4, kauf.length - 4, "harbor", ("shop", "home", "tavern", "shop", "workshop"), "kauf_s", awning="fabric_green",
