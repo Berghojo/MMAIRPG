@@ -119,4 +119,9 @@ void StaticProps::draw(int view) {
     multiDrawIndirect(vao_, commands_.id(), size_t(view * n) * sizeof(DrawElementsCmd), n);
 }
 
+void StaticProps::rebindPool(const MeshPool& pool) {
+    gl::VertexArrayVertexBuffer(vao_, 0, pool.vbo(), 0, sizeof(MeshVertex));
+    gl::VertexArrayElementBuffer(vao_, pool.ibo());
+}
+
 }  // namespace mm

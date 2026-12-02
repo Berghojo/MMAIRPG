@@ -243,7 +243,7 @@ void main() {
     Np = normalize(mix(Np, N, pud));
   }
   float wall = 1.0 - max(Np.y, 0.0);
-  s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.055 * wall * s.ao;
+  if (!playtestLighting()) s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.055 * wall * s.ao;
   s.N = styleNormal(Np);
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);

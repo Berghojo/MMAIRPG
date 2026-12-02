@@ -314,7 +314,7 @@ public:
     void setAuthoredCollision(const mm::MeshCollisionBvh* c);
     void setMap(const MapPlan* m);
     const MapPlan* map() const { return map_; }
-    void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw);
+    void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw, float arrivalY = NO_HEIGHT);
     int nearElevator() const;
     const DungeonLayout* dungeon() const { return dungeon_; }
     const StreetWalker* walker() const { return walker_.get(); }

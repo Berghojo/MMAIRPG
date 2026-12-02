@@ -271,6 +271,10 @@ uint8_t paeth(int a, int b, int c) {
 
 }  // namespace
 
+bool inflateZlibData(const uint8_t* src, size_t len, std::vector<uint8_t>& out, size_t expectedSize) {
+    return inflateZlib(src, len, out, expectedSize);
+}
+
 bool writePng(const std::string& path, int w, int h, const std::vector<uint8_t>& rgba) {
     std::ofstream f(path, std::ios::binary);
     if (!f) return false;

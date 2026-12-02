@@ -174,6 +174,11 @@ vec3 skinReliefShade(vec3 reliefNormal, vec3 smoothNormal) {
 }
 
 void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
+  if (playtestLighting()) {
+    direct = s.emissive;
+    ambient = playtestAmbient(s.albedo, s.N);
+    return;
+  }
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 L = u_sunDir.xyz;
   vec3 N = s.N;
@@ -247,6 +252,11 @@ vec3 strandTangent(vec3 N, vec3 p, vec2 uv) {
 }
 
 void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, out vec3 ambient) {
+  if (playtestLighting()) {
+    direct = s.emissive;
+    ambient = playtestAmbient(s.albedo, s.N);
+    return;
+  }
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 L = u_sunDir.xyz;
   vec3 N = s.N;

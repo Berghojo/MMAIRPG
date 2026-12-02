@@ -29,6 +29,7 @@
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
 #include "game/pbr_assets.hpp"
+#include "game/world_stream.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -68,6 +69,8 @@ struct GameOptions {
     bool showcaseHidden = false;
     float fixedExposure = 0.0f;
     bool studio = false;
+    /** Flat ambient lighting for playtests (--licht spieltest, default); false = the full lighting path. F12 toggles. */
+    bool playtestLighting = true;
     /** --glb-figuren: draw heroes from the old generated glb figures instead of the sculpted body + .mmm pieces. */
     bool glbCharacters = false;
     bool turnaroundPose = false;
@@ -248,6 +251,12 @@ private:
     void rebuildNpcsForMap();
     void installMapLighting();
     void addMapElevators(const mm::Vec3& cam);
+    std::string transitJourneyTitle() const;
+    std::string transitRouteLine(const MapInfo& src, const MapInfo& dst) const;
+    float transitFloorY(const ElevatorSite& e) const;
+    void addElevatorCage(const ElevatorSite& e, float y, bool ridingThis);
+    void addTrain(const ElevatorSite& e, float platformY, float runOffset, float doorsClosed);
+    mm::Vec3 transitRideOffset(const ElevatorSite& e) const;
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
     void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
@@ -267,10 +276,13 @@ private:
     void addShowcase();
     Appearance actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) const;
     PbrAssetBank pbrBank_;
+    WorldStream worldStream_;
     bool useCustomPbrCharacters_ = false;
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();
     void cycleArtStyle();
+    void applyLightingMode(mm::RenderSettings& rs) const;
+    void toggleLightingMode();
     /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
     float characterPixels(float scale, float distance) const;
 

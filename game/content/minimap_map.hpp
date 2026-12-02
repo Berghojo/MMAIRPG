@@ -43,7 +43,9 @@ struct MapImage {
 /** Open world around the city centre: hillshade, 10 m contours, water, then streets, plaza, walls and
  *  building footprints of `city`. `jobs` may be null (single-threaded). Pure function of its inputs. */
 MapImage bakeWorldMap(const mm::Heightfield& hf, const CityPlan& city, mm::JobSystem* jobs, int size = 1024, float metresPerPx = 1.25f);
-MapImage bakeAuthoredWorldMap(const mm::MeshCollisionBvh& col, const Rect& bounds, mm::Vec2 centre, int size = 512, float metresPerPx = 0.85f);
+/** Authored map fitted to `bounds` (longest side `maxSize` px): hillshaded terrain with 10 m contours, raised walkways pale,
+ *  roofs dark with inked outlines. `jobs` may be null. */
+MapImage bakeAuthoredWorldMap(const mm::MeshCollisionBvh& col, const Rect& bounds, mm::JobSystem* jobs, int maxSize = 2048);
 /** The Undercity works: floors, phosphor outlines, columns and boilers; alpha = room index + 1. */
 int mapRoomAt(const DungeonLayout& d, float x, float z);
 MapImage bakeDungeonMap(const DungeonLayout& d, int maxSize = 512);

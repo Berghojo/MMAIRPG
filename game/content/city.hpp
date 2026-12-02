@@ -12,6 +12,10 @@
 #include "game/content/interior.hpp"
 #include "game/sim/dungeon.hpp"           // Rect
 
+namespace mm {
+class MeshCollisionBvh;
+}
+
 namespace game {
 
 // ------------------------------------------------------------------ exports for other streams
@@ -154,6 +158,9 @@ struct CityPlan {
     std::vector<CityAirship> airships;
     /** Walkable ground storey of every building (index = building); blocked() asks it inside the building. */
     std::vector<BuildingInterior> interiors;
+    /** Hand-built districts: ground, floors, stairs and bridges come from their collision meshes instead of the
+     *  plateau (groundAt and floorHeight ask it; the interiors then only carry the townsfolk's indoor spots). */
+    const mm::MeshCollisionBvh* authoredGround = nullptr;
 
     static constexpr float WALL = 2.2f;          // wall thickness
     static constexpr float WALL_HEIGHT = 7.5f;

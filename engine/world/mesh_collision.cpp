@@ -87,10 +87,87 @@ Vec3 closestPointOnTri(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
 
 }  // namespace
 
+namespace {
+
+constexpr float WALKABLE_NY = 0.55f;
+constexpr float FLT_BIG = std::numeric_limits<float>::max();
+
+bool groundTri(Vec3 a, Vec3 b, Vec3 c, Vec3 n, float x, float z, float ceilY, float& bestY, Vec3& bestN) {
+    if (n.y < WALKABLE_NY) return false;
+    const float dx0 = b.x - a.x, dz0 = b.z - a.z;
+    const float dx1 = c.x - a.x, dz1 = c.z - a.z;
+    const float det = dx0 * dz1 - dx1 * dz0;
+    if (std::abs(det) < 1e-7f) return false;
+    const float rx = x - a.x, rz = z - a.z;
+    const float u = (rx * dz1 - rz * dx1) / det;
+    const float v = (dx0 * rz - dz0 * rx) / det;
+    if (u < -1e-4f || v < -1e-4f || u + v > 1.0f + 1e-4f) return false;
+    const float y = a.y + u * (b.y - a.y) + v * (c.y - a.y);
+    if (y > ceilY || y <= bestY) return false;
+    bestY = y;
+    bestN = n;
+    return true;
+}
+
+bool pushTri(Vec3& p, Vec3 a, Vec3 b, Vec3 c, Vec3 n, Vec3 tmin, Vec3 tmax, float radius, float yMin, float yMax) {
+    if (n.y >= WALKABLE_NY) return false;
+    if (p.x + radius < tmin.x || p.x - radius > tmax.x) return false;
+    if (p.z + radius < tmin.z || p.z - radius > tmax.z) return false;
+    if (yMax < tmin.y || yMin > tmax.y) return false;
+    const float segY = std::clamp((tmin.y + tmax.y) * 0.5f, yMin, yMax);
+    const Vec3 q{p.x, segY, p.z};
+    const Vec3 cp = closestPointOnTri(q, a, b, c);
+    const float dx = q.x - cp.x, dz = q.z - cp.z, dy = q.y - cp.y;
+    if (std::abs(dy) > radius + 0.25f) return false;
+    const float d2 = dx * dx + dz * dz;
+    if (d2 >= radius * radius || d2 < 1e-9f) return false;
+    const float d = std::sqrt(d2);
+    const float push = radius - d;
+    p.x += (dx / d) * push;
+    p.z += (dz / d) * push;
+    return true;
+}
+
+Vec3 triNormal(Vec3 a, Vec3 b, Vec3 c) {
+    const Vec3 cr = cross(b - a, c - a);
+    const float l = std::sqrt(dot(cr, cr));
+    return l > 1e-12f ? cr / l : Vec3{0, 1, 0};
+}
+
+Vec3 instanceNormal(const CollisionInstance& in, Vec3 n) {
+    const float s2 = in.scaleXZ * in.scaleXZ, y2 = in.scaleY * in.scaleY;
+    return normalize(in.xform.transformDir({n.x / s2, n.y / y2, n.z / s2}));
+}
+
+template <class Box, class Visit>
+void walkBoxes(const std::vector<CollisionNode>& nodes, Box overlaps, Visit visit) {
+    if (nodes.empty()) return;
+    int stack[64];
+    int sp = 0;
+    stack[sp++] = 0;
+    while (sp > 0) {
+        const CollisionNode& nd = nodes[size_t(stack[--sp])];
+        if (!overlaps(nd.bmin, nd.bmax)) continue;
+        if (nd.count > 0) {
+            for (int k = 0; k < nd.count; ++k) visit(nd.first + k);
+        } else {
+            if (nd.left >= 0) stack[sp++] = nd.left;
+            if (nd.right >= 0) stack[sp++] = nd.right;
+        }
+    }
+}
+
+}  // namespace
+
 void MeshCollisionBvh::clear() {
     tris_.clear();
     indices_.clear();
     nodes_.clear();
+    instances_.clear();
+    instanceIndices_.clear();
+    instanceNodes_.clear();
+    terrain_.reset();
+    bmin_ = bmax_ = Vec3{};
 }
 
 void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags) {
@@ -118,6 +195,31 @@ void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t 
     }
 }
 
+bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags) {
+    if (!shape || shape->nodes_.empty()) return false;
+    const Vec3 c0{xform(0, 0), xform(1, 0), xform(2, 0)}, c1{xform(0, 1), xform(1, 1), xform(2, 1)}, c2{xform(0, 2), xform(1, 2), xform(2, 2)};
+    const float sx = std::sqrt(dot(c0, c0)), sz = std::sqrt(dot(c2, c2));
+    if (std::abs(c0.y) > 1e-4f || std::abs(c2.y) > 1e-4f || std::abs(c1.x) > 1e-4f || std::abs(c1.z) > 1e-4f || c1.y <= 1e-4f) return false;
+    if (sx < 1e-4f || std::abs(sx - sz) > 1e-3f * sx) return false;
+    CollisionInstance in;
+    in.shape = shape;
+    in.xform = xform;
+    in.inverse = xform.inverse();
+    in.scaleXZ = sx;
+    in.scaleY = c1.y;
+    in.flags = flags;
+    const Vec3 lo = shape->nodes_[0].bmin, hi = shape->nodes_[0].bmax;
+    in.bmin = Vec3{FLT_BIG, FLT_BIG, FLT_BIG};
+    in.bmax = Vec3{-FLT_BIG, -FLT_BIG, -FLT_BIG};
+    for (int k = 0; k < 8; ++k) {
+        const Vec3 p = xform.transformPoint({(k & 1) ? hi.x : lo.x, (k & 2) ? hi.y : lo.y, (k & 4) ? hi.z : lo.z});
+        in.bmin = vMin(in.bmin, p);
+        in.bmax = vMax(in.bmax, p);
+    }
+    instances_.push_back(in);
+    return true;
+}
+
 void MeshCollisionBvh::build() {
     nodes_.clear();
     indices_.resize(tris_.size());
@@ -126,13 +228,33 @@ void MeshCollisionBvh::build() {
         nodes_.reserve(tris_.size() * 2);
         buildRange(0, int(tris_.size()));
     }
+    instanceNodes_.clear();
+    instanceIndices_.resize(instances_.size());
+    std::iota(instanceIndices_.begin(), instanceIndices_.end(), 0);
+    if (!instances_.empty()) {
+        instanceNodes_.reserve(instances_.size() * 2);
+        buildInstanceRange(0, int(instances_.size()));
+    }
+    Vec3 mn{FLT_BIG, FLT_BIG, FLT_BIG}, mx{-FLT_BIG, -FLT_BIG, -FLT_BIG};
+    bool any = false;
+    if (!nodes_.empty()) mn = vMin(mn, nodes_[0].bmin), mx = vMax(mx, nodes_[0].bmax), any = true;
+    if (!instanceNodes_.empty()) mn = vMin(mn, instanceNodes_[0].bmin), mx = vMax(mx, instanceNodes_[0].bmax), any = true;
+    if (terrain_) {
+        for (const TerrainLayer& l : terrain_->layers) {
+            mn = vMin(mn, Vec3{l.x0, terrain_->minY, l.z0});
+            mx = vMax(mx, Vec3{l.x1(), terrain_->maxY, l.z1()});
+            any = true;
+        }
+    }
+    bmin_ = any ? mn : Vec3{};
+    bmax_ = any ? mx : Vec3{};
 }
 
 int MeshCollisionBvh::buildRange(int begin, int end) {
     const int nodeIdx = int(nodes_.size());
     nodes_.push_back({});
-    Vec3 mn{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-    Vec3 mx{-std::numeric_limits<float>::max(), -std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()};
+    Vec3 mn{FLT_BIG, FLT_BIG, FLT_BIG};
+    Vec3 mx{-FLT_BIG, -FLT_BIG, -FLT_BIG};
     for (int i = begin; i < end; ++i) {
         const CollisionTri& t = tris_[size_t(indices_[size_t(i)])];
         mn = vMin(mn, t.bmin);
@@ -170,43 +292,85 @@ int MeshCollisionBvh::buildRange(int begin, int end) {
     return nodeIdx;
 }
 
-bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal) const {
-    if (nodes_.empty()) return false;
-    const float ceilY = refY > -1e8f ? refY + maxStepUp : nodes_[0].bmax.y + 10.0f;
-    float bestY = -std::numeric_limits<float>::max();
-    Vec3 bestN{0, 1, 0};
-    bool hit = false;
+int MeshCollisionBvh::buildInstanceRange(int begin, int end) {
+    const int nodeIdx = int(instanceNodes_.size());
+    instanceNodes_.push_back({});
+    Vec3 mn{FLT_BIG, FLT_BIG, FLT_BIG}, mx{-FLT_BIG, -FLT_BIG, -FLT_BIG};
+    for (int i = begin; i < end; ++i) {
+        const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(i)])];
+        mn = vMin(mn, in.bmin);
+        mx = vMax(mx, in.bmax);
+    }
+    instanceNodes_[size_t(nodeIdx)].bmin = mn;
+    instanceNodes_[size_t(nodeIdx)].bmax = mx;
+    const int n = end - begin;
+    if (n <= 4) {
+        instanceNodes_[size_t(nodeIdx)].first = begin;
+        instanceNodes_[size_t(nodeIdx)].count = n;
+        return nodeIdx;
+    }
+    const Vec3 ext = mx - mn;
+    const int axis = ext.z > ext.x ? 2 : 0;
+    const int mid = begin + n / 2;
+    auto centre = [&](int idx) {
+        const CollisionInstance& in = instances_[size_t(idx)];
+        return axis == 0 ? in.bmin.x + in.bmax.x : in.bmin.z + in.bmax.z;
+    };
+    std::nth_element(instanceIndices_.begin() + begin, instanceIndices_.begin() + mid, instanceIndices_.begin() + end,
+                     [&](int a, int b) { return centre(a) < centre(b); });
+    const int left = buildInstanceRange(begin, mid);
+    const int right = buildInstanceRange(mid, end);
+    instanceNodes_[size_t(nodeIdx)].left = left;
+    instanceNodes_[size_t(nodeIdx)].right = right;
+    return nodeIdx;
+}
 
-    int stack[64];
-    int sp = 0;
-    stack[sp++] = 0;
-    while (sp > 0) {
-        const CollisionNode& nd = nodes_[size_t(stack[--sp])];
-        if (x < nd.bmin.x - 1e-4f || x > nd.bmax.x + 1e-4f || z < nd.bmin.z - 1e-4f || z > nd.bmax.z + 1e-4f) continue;
-        if (nd.bmin.y > ceilY || nd.bmax.y < bestY) continue;
-        if (nd.count > 0) {
-            for (int k = 0; k < nd.count; ++k) {
-                const CollisionTri& t = tris_[size_t(indices_[size_t(nd.first + k)])];
-                if ((t.flags & COL_WALKABLE) == 0 || t.normal.y < 0.55f) continue;
-                if (x < t.bmin.x - 1e-4f || x > t.bmax.x + 1e-4f || z < t.bmin.z - 1e-4f || z > t.bmax.z + 1e-4f) continue;
-                const float dx0 = t.b.x - t.a.x, dz0 = t.b.z - t.a.z;
-                const float dx1 = t.c.x - t.a.x, dz1 = t.c.z - t.a.z;
-                const float det = dx0 * dz1 - dx1 * dz0;
-                if (std::abs(det) < 1e-7f) continue;
-                const float rx = x - t.a.x, rz = z - t.a.z;
-                const float u = (rx * dz1 - rz * dx1) / det;
-                const float v = (dx0 * rz - dz0 * rx) / det;
-                if (u < -1e-4f || v < -1e-4f || u + v > 1.0f + 1e-4f) continue;
-                const float y = t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y);
-                if (y <= ceilY && y > bestY) {
-                    bestY = y;
-                    bestN = t.normal;
-                    hit = true;
-                }
-            }
-        } else {
-            if (nd.left >= 0) stack[sp++] = nd.left;
-            if (nd.right >= 0) stack[sp++] = nd.right;
+bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const {
+    bool hit = false;
+    walkBoxes(
+        nodes_,
+        [&](Vec3 mn, Vec3 mx) {
+            return !(x < mn.x - 1e-4f || x > mx.x + 1e-4f || z < mn.z - 1e-4f || z > mx.z + 1e-4f || mn.y > ceilY || mx.y < bestY);
+        },
+        [&](int k) {
+            const CollisionTri& t = tris_[size_t(indices_[size_t(k)])];
+            if ((t.flags & mask) == 0) return;
+            if (x < t.bmin.x - 1e-4f || x > t.bmax.x + 1e-4f || z < t.bmin.z - 1e-4f || z > t.bmax.z + 1e-4f) return;
+            hit |= groundTri(t.a, t.b, t.c, t.normal, x, z, ceilY, bestY, bestN);
+        });
+    return hit;
+}
+
+bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal) const {
+    if (empty()) return false;
+    const float ceilY = refY > -1e8f ? refY + maxStepUp : bmax_.y + 10.0f;
+    float bestY = -FLT_BIG;
+    Vec3 bestN{0, 1, 0};
+    bool hit = groundLocal(x, z, ceilY, COL_WALKABLE, bestY, bestN);
+    walkBoxes(
+        instanceNodes_,
+        [&](Vec3 mn, Vec3 mx) {
+            return !(x < mn.x - 1e-4f || x > mx.x + 1e-4f || z < mn.z - 1e-4f || z > mx.z + 1e-4f || mn.y > ceilY || mx.y < bestY);
+        },
+        [&](int k) {
+            const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
+            if ((in.flags & COL_WALKABLE) == 0) return;
+            if (x < in.bmin.x || x > in.bmax.x || z < in.bmin.z || z > in.bmax.z || in.bmin.y > ceilY || in.bmax.y < bestY) return;
+            const Vec3 lc = in.inverse.transformPoint({x, ceilY, z});
+            float ly = bestY > -1e30f ? in.inverse.transformPoint({x, bestY, z}).y : -FLT_BIG;
+            Vec3 ln{0, 1, 0};
+            if (!in.shape->groundLocal(lc.x, lc.z, lc.y, COL_WALKABLE, ly, ln)) return;
+            bestY = in.xform.transformPoint({lc.x, ly, lc.z}).y;
+            bestN = instanceNormal(in, ln);
+            hit = true;
+        });
+    if (terrain_) {
+        float ty = 0.0f;
+        Vec3 tn{0, 1, 0};
+        if (terrain_->height(x, z, ty, &tn) && tn.y >= WALKABLE_NY && ty <= ceilY && ty > bestY) {
+            bestY = ty;
+            bestN = tn;
+            hit = true;
         }
     }
     if (hit) {
@@ -216,46 +380,63 @@ bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepU
     return hit;
 }
 
+bool MeshCollisionBvh::pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const {
+    bool moved = false;
+    walkBoxes(
+        nodes_,
+        [&](Vec3 mn, Vec3 mx) {
+            return !(p.x + radius < mn.x || p.x - radius > mx.x || p.z + radius < mn.z || p.z - radius > mx.z || yMax < mn.y || yMin > mx.y);
+        },
+        [&](int k) {
+            const CollisionTri& t = tris_[size_t(indices_[size_t(k)])];
+            if ((t.flags & mask) == 0) return;
+            moved |= pushTri(p, t.a, t.b, t.c, t.normal, t.bmin, t.bmax, radius, yMin, yMax);
+        });
+    return moved;
+}
+
 Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) const {
-    if (nodes_.empty()) return feetPos;
+    if (empty()) return feetPos;
     Vec3 p = feetPos;
     const float yMin = p.y + 0.32f;
     const float yMax = p.y + std::max(0.5f, height - 0.1f);
     for (int iter = 0; iter < 4; ++iter) {
-        bool moved = false;
-        int stack[64];
-        int sp = 0;
-        stack[sp++] = 0;
-        while (sp > 0) {
-            const CollisionNode& nd = nodes_[size_t(stack[--sp])];
-            if (p.x + radius < nd.bmin.x || p.x - radius > nd.bmax.x) continue;
-            if (p.z + radius < nd.bmin.z || p.z - radius > nd.bmax.z) continue;
-            if (yMax < nd.bmin.y || yMin > nd.bmax.y) continue;
-            if (nd.count > 0) {
-                for (int k = 0; k < nd.count; ++k) {
-                    const CollisionTri& t = tris_[size_t(indices_[size_t(nd.first + k)])];
-                    if ((t.flags & COL_SOLID) == 0 || t.normal.y >= 0.55f) continue;
-                    if (p.x + radius < t.bmin.x || p.x - radius > t.bmax.x) continue;
-                    if (p.z + radius < t.bmin.z || p.z - radius > t.bmax.z) continue;
-                    if (yMax < t.bmin.y || yMin > t.bmax.y) continue;
-                    const float segY = std::clamp((t.bmin.y + t.bmax.y) * 0.5f, yMin, yMax);
-                    const Vec3 q{p.x, segY, p.z};
-                    const Vec3 cp = closestPointOnTri(q, t.a, t.b, t.c);
-                    const float dx = q.x - cp.x;
-                    const float dz = q.z - cp.z;
-                    const float dy = q.y - cp.y;
-                    if (std::abs(dy) > radius + 0.25f) continue;
-                    const float d2 = dx * dx + dz * dz;
-                    if (d2 >= radius * radius || d2 < 1e-9f) continue;
-                    const float d = std::sqrt(d2);
-                    const float push = radius - d;
-                    p.x += (dx / d) * push;
-                    p.z += (dz / d) * push;
-                    moved = true;
-                }
-            } else {
-                if (nd.left >= 0) stack[sp++] = nd.left;
-                if (nd.right >= 0) stack[sp++] = nd.right;
+        bool moved = pushLocal(p, radius, yMin, yMax, COL_SOLID);
+        walkBoxes(
+            instanceNodes_,
+            [&](Vec3 mn, Vec3 mx) {
+                return !(p.x + radius < mn.x || p.x - radius > mx.x || p.z + radius < mn.z || p.z - radius > mx.z || yMax < mn.y || yMin > mx.y);
+            },
+            [&](int k) {
+                const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
+                if ((in.flags & COL_SOLID) == 0) return;
+                if (p.x + radius < in.bmin.x || p.x - radius > in.bmax.x || p.z + radius < in.bmin.z || p.z - radius > in.bmax.z) return;
+                if (yMax < in.bmin.y || yMin > in.bmax.y) return;
+                Vec3 lp = in.inverse.transformPoint(p);
+                const float ly0 = in.inverse.transformPoint({p.x, yMin, p.z}).y, ly1 = in.inverse.transformPoint({p.x, yMax, p.z}).y;
+                if (!in.shape->pushLocal(lp, radius / in.scaleXZ, ly0, ly1, COL_SOLID)) return;
+                const Vec3 w = in.xform.transformPoint(lp);
+                p.x = w.x, p.z = w.z;
+                moved = true;
+            });
+        if (terrain_) {
+            const TerrainLayer* l = terrain_->layerAt(p.x, p.z);
+            if (l) {
+                const int i0 = std::max(0, int(std::floor((p.x - radius - l->x0) / l->cell)));
+                const int i1 = std::min(l->cols - 2, int(std::floor((p.x + radius - l->x0) / l->cell)));
+                const int j0 = std::max(0, int(std::floor((p.z - radius - l->z0) / l->cell)));
+                const int j1 = std::min(l->rows - 2, int(std::floor((p.z + radius - l->z0) / l->cell)));
+                Vec3 v[6];
+                for (int j = j0; j <= j1; ++j)
+                    for (int i = i0; i <= i1; ++i) {
+                        if (l->material(i, j) == 255) continue;
+                        l->cellTriangles(i, j, v);
+                        for (int t = 0; t < 6; t += 3) {
+                            const Vec3 n = triNormal(v[t], v[t + 1], v[t + 2]);
+                            moved |= pushTri(p, v[t], v[t + 1], v[t + 2], n, vMin(v[t], vMin(v[t + 1], v[t + 2])),
+                                             vMax(v[t], vMax(v[t + 1], v[t + 2])), radius, yMin, yMax);
+                        }
+                    }
             }
         }
         if (!moved) break;
@@ -263,37 +444,85 @@ Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) 
     return p;
 }
 
-bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal) const {
-    if (nodes_.empty()) return false;
+bool MeshCollisionBvh::rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const {
     const Vec3 invDir{
         std::abs(dir.x) > 1e-8f ? 1.0f / dir.x : 1e8f,
         std::abs(dir.y) > 1e-8f ? 1.0f / dir.y : 1e8f,
         std::abs(dir.z) > 1e-8f ? 1.0f / dir.z : 1e8f,
     };
+    bool hit = false;
+    walkBoxes(
+        nodes_, [&](Vec3 mn, Vec3 mx) { return rayBox(origin, invDir, mn, mx, bestT); },
+        [&](int k) {
+            const CollisionTri& t = tris_[size_t(indices_[size_t(k)])];
+            if ((t.flags & mask) == 0) return;
+            float tt = 0.0f;
+            if (rayTriangle(origin, dir, t.a, t.b, t.c, tt) && tt < bestT) {
+                bestT = tt;
+                bestN = t.normal;
+                hit = true;
+            }
+        });
+    return hit;
+}
+
+bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal) const {
+    if (empty()) return false;
     float bestT = maxDist;
     Vec3 bestN{0, 1, 0};
-    bool hit = false;
-
-    int stack[64];
-    int sp = 0;
-    stack[sp++] = 0;
-    while (sp > 0) {
-        const CollisionNode& nd = nodes_[size_t(stack[--sp])];
-        if (!rayBox(origin, invDir, nd.bmin, nd.bmax, bestT)) continue;
-        if (nd.count > 0) {
-            for (int k = 0; k < nd.count; ++k) {
-                const CollisionTri& t = tris_[size_t(indices_[size_t(nd.first + k)])];
-                if ((t.flags & COL_SOLID) == 0) continue;
-                float tt = 0.0f;
-                if (rayTriangle(origin, dir, t.a, t.b, t.c, tt) && tt < bestT) {
-                    bestT = tt;
-                    bestN = t.normal;
-                    hit = true;
+    bool hit = rayLocal(origin, dir, COL_SOLID, bestT, bestN);
+    const Vec3 invDir{
+        std::abs(dir.x) > 1e-8f ? 1.0f / dir.x : 1e8f,
+        std::abs(dir.y) > 1e-8f ? 1.0f / dir.y : 1e8f,
+        std::abs(dir.z) > 1e-8f ? 1.0f / dir.z : 1e8f,
+    };
+    walkBoxes(
+        instanceNodes_, [&](Vec3 mn, Vec3 mx) { return rayBox(origin, invDir, mn, mx, bestT); },
+        [&](int k) {
+            const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
+            if ((in.flags & COL_SOLID) == 0 || !rayBox(origin, invDir, in.bmin, in.bmax, bestT)) return;
+            Vec3 ln{0, 1, 0};
+            if (!in.shape->rayLocal(in.inverse.transformPoint(origin), in.inverse.transformDir(dir), COL_SOLID, bestT, ln)) return;
+            bestN = instanceNormal(in, ln);
+            hit = true;
+        });
+    if (terrain_) {
+        const float len = std::sqrt(dot(dir, dir));
+        if (len > 1e-8f) {
+            float prevS = 0.0f;
+            bool havePrev = false;
+            float t = 0.0f;
+            while (t <= bestT) {
+                const Vec3 q = origin + dir * t;
+                const TerrainLayer* l = terrain_->layerAt(q.x, q.z);
+                const float stepM = l ? std::max(0.5f, l->cell * 0.5f) : 4.0f;
+                if (l) {
+                    const float s = q.y - l->height(q.x, q.z);
+                    if (std::abs(s) < 1.5f + stepM || (havePrev && (s < 0.0f) != (prevS < 0.0f))) {
+                        const int ci = int(std::floor((q.x - l->x0) / l->cell)), cj = int(std::floor((q.z - l->z0) / l->cell));
+                        Vec3 v[6];
+                        for (int j = std::max(0, cj - 1); j <= std::min(l->rows - 2, cj + 1); ++j)
+                            for (int i = std::max(0, ci - 1); i <= std::min(l->cols - 2, ci + 1); ++i) {
+                                if (l->material(i, j) == 255) continue;
+                                l->cellTriangles(i, j, v);
+                                for (int tr = 0; tr < 6; tr += 3) {
+                                    float tt = 0.0f;
+                                    if (rayTriangle(origin, dir, v[tr], v[tr + 1], v[tr + 2], tt) && tt < bestT) {
+                                        bestT = tt;
+                                        bestN = triNormal(v[tr], v[tr + 1], v[tr + 2]);
+                                        hit = true;
+                                    }
+                                }
+                            }
+                    }
+                    prevS = s;
+                    havePrev = true;
+                } else {
+                    havePrev = false;
                 }
+                if (q.y > terrain_->maxY + 2.0f && dir.y >= 0.0f) break;
+                t += stepM / len;
             }
-        } else {
-            if (nd.left >= 0) stack[sp++] = nd.left;
-            if (nd.right >= 0) stack[sp++] = nd.right;
         }
     }
     if (hit) {

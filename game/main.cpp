@@ -103,6 +103,8 @@ void usage() {
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
+        "  --licht <spieltest|voll>  Spieltest-Licht (Standard): nur Umgebungslicht und Albedo, ohne Sonne, Schatten, SSAO,\n"
+        "                            Reflexionen, Gaslicht, Dunst und Bloom; voll = komplette Beleuchtung (im Spiel F12)\n"
         "  --studio                  neutrales Fotostudio: einfarbiger Hintergrund, festes Licht von der Kamera aus, ohne Gelaende,\n"
         "                            Stadt, Wasser, Nebel und Effekte (Figurenvergleich, tools/concept_compare.sh)\n"
         "  --glb-figuren             alte generierte glb-Figuren statt des modellierten Koerpers mit Blender-Ruestung\n"
@@ -205,6 +207,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--ohne-figur") a.game.showcaseHidden = true;
         else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
         else if (k == "--studio") a.game.studio = true;
+        else if (k == "--licht" && i + 1 < argc) a.game.playtestLighting = std::string(argv[++i]) != "voll";
         else if (k == "--glb-figuren") a.game.glbCharacters = true;
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;

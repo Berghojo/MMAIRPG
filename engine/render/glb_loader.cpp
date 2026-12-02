@@ -305,6 +305,7 @@ void parseImages(const JsonVal& root, const uint8_t* binPtr, size_t binLen, cons
                     f.seekg(0, std::ios::beg);
                     dst.bytes.resize(size_t(sz));
                     f.read(reinterpret_cast<char*>(dst.bytes.data()), sz);
+                    dst.uri = p.lexically_normal().generic_string();
                 }
             }
         }

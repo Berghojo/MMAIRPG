@@ -148,6 +148,17 @@ struct RenderSettings {
     float terrainParallax = 16.0f;
     // clustered point lights, lamp haze volume, steam pool
     GaslightSettings gaslight;
+    /** Playtest lighting: albedo under a flat sky/ground ambient (playtestAmbient), no sun, shadows, SSAO, reflections,
+     *  gas lights, haze, contact shadows or bloom. The full lighting stays behind this switch. */
+    bool playtestLighting = false;
+    float playtestAmbient = 1.0f;
+    /** Window glass (glTF alphaMode BLEND) shows the real interior behind it up to this distance and an interior-mapped
+     *  room beyond, where the streamed interiors end. */
+    float glassInteriorDistance = 80.0f;
+
+    bool shadowsOn() const { return shadows && !playtestLighting; }
+    bool ssaoOn() const { return ssao && !playtestLighting; }
+    bool bloomOn() const { return bloom && !playtestLighting; }
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
     static RenderSettings preset(Quality q);
@@ -191,6 +202,8 @@ public:
     /** Instanced city modules (static_props) with their material arrays (texture units 16-18). */
     void setCity(std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances, MaterialArrays materials);
     void updateCityInstances(const std::vector<StaticInstance>& instances);
+    /** Points every VAO that reads the shared mesh pool at its buffers again (after MeshPool::upload). */
+    void rebindMeshPool();
     void reloadWorld(JobSystem& jobs, const Heightfield& hf, std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
     StaticProps* city() { return city_.get(); }
     /** Static point lights (gas lamps, braziers): uploaded once, culled and clustered on the GPU per frame. */
@@ -294,14 +307,16 @@ private:
         uint8_t alphaMode = 0;
     };
     void preparePbr();
-    void drawPbrBatches(const std::vector<PbrBatch>& batches, size_t instanceBufferOffset, bool shadow);
-    std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_;
-    std::vector<PbrBatch> pbrMainBatches_, pbrShadowBatches_;
-    size_t pbrMainOffset_ = 0, pbrShadowOffset_ = 0;
+    enum class PbrPass { Main, Shadow, Glass };
+    void drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instances, size_t instanceBufferOffset, PbrPass pass);
+    void drawGlass();
+    std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_, pbrGlassInst_;
+    std::vector<PbrBatch> pbrMainBatches_, pbrShadowBatches_, pbrGlassBatches_;
+    size_t pbrMainOffset_ = 0, pbrShadowOffset_ = 0, pbrGlassOffset_ = 0;
 
     std::unique_ptr<IblEnvironment> ibl_;
     std::unique_ptr<PbrMaterialLibrary> pbrMaterials_;
-    std::unique_ptr<Shader> pbrMain_, pbrShadow_;
+    std::unique_ptr<Shader> pbrMain_, pbrShadow_, pbrGlass_;
     gl::GLuint pbrVao_ = 0;
     Buffer probeSsbo_;
     Vec3 iblBounce_{0.18f, 0.14f, 0.10f};

@@ -6,6 +6,7 @@
 #include <queue>
 
 #include "engine/core/rng.hpp"
+#include "engine/world/mesh_collision.hpp"
 #include "game/content/city_layouts.hpp"
 #include "game/content/maps.hpp"
 
@@ -14,6 +15,7 @@ using namespace mm;
 
 namespace {
 
+constexpr float AUTHORED_STEP_UP = 1.35f;
 constexpr float RING_W = 10.0f;    // ring street inside the wall
 constexpr float AVENUE_W = 17.0f;  // 11 m roadway with tram rails + 3 m sidewalks
 constexpr float STREET_W = 11.0f;  // 6 m roadway + 2.5 m sidewalks
@@ -118,6 +120,11 @@ float roomLampRadius(const BuildingInterior& in, const Furniture& lamp) {
 }  // namespace
 
 float CityPlan::groundAt(float x, float z) const {
+    if (authoredGround) {
+        float y = groundY;
+        authoredGround->groundHeight(x, z, NO_HEIGHT, 0.0f, y);
+        return y;
+    }
     return mm::Heightfield::evalPlateau(plateau, x, z);
 }
 
@@ -171,6 +178,11 @@ bool CityPlan::stoopHeight(float x, float z, float& outY) const {
 }
 
 float CityPlan::floorHeight(float x, float z, float currentWorldY) const {
+    if (authoredGround) {
+        float y = currentWorldY;
+        authoredGround->groundHeight(x, z, currentWorldY, AUTHORED_STEP_UP, y);
+        return y;
+    }
     if (const int id = buildingAt(x, z); id >= 0 && size_t(id) < interiors.size() && interiors[size_t(id)].walkable()) {
         const float base = buildings[size_t(id)].baseY;
         return base + interiors[size_t(id)].floorHeight(x, z, currentWorldY - base);

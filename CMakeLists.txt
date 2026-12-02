@@ -38,6 +38,7 @@ add_library(mm_core STATIC
   engine/gfx/font_atlas.cpp
   engine/terrain/heightfield.cpp
   engine/world/mesh_collision.cpp
+  engine/world/terrain_grid.cpp
   engine/world/navmesh.cpp
   engine/world/authored_scene.cpp
   engine/render/texgen.cpp
@@ -210,7 +211,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

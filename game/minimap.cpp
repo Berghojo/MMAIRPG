@@ -180,11 +180,11 @@ Minimap::Layer Minimap::upload(MapImage& img, TexFilter filter) {
 }
 
 Minimap::Minimap(JobSystem& jobs, const Heightfield& hf, const CityPlan& city, const DungeonLayout& dungeon, gl::GLuint quad,
-                 const MeshCollisionBvh* authoredCol, Vec2 authoredCentre)
+                 const MeshCollisionBvh* authoredCol, Vec2)
     : dungeon_(dungeon), shader_(MAP_VS, MAP_FS, "minimap") {
     const auto t0 = std::chrono::steady_clock::now();
     MapImage world = (authoredCol && !authoredCol->empty())
-                         ? bakeAuthoredWorldMap(*authoredCol, city.bounds, authoredCentre)
+                         ? bakeAuthoredWorldMap(*authoredCol, city.bounds, &jobs)
                          : bakeWorldMap(hf, city, &jobs);
     MapImage works = bakeDungeonMap(dungeon);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

@@ -22,12 +22,12 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_cascadeSplits; // view-depth end of each cascade
   vec4 u_cascadeTexel;  // world size of a shadow texel per cascade
   vec4 u_misc;          // sky scale, night factor, frame index, zNear
-  vec4 u_focus;         // player position (xyz) for occluder fading, w unused
+  vec4 u_focus;         // player position (xyz) for occluder fading, w = playtest lighting (flat ambient, no sun or lamps)
   // GASLIGHT: clustered point lights, haze, weather (Renderer::FrameUbo)
   vec4 u_lightGrid;     // clusters x, y, z, uints per cluster list (0 = no point lights this frame)
   vec4 u_lightDepth;    // cluster near, far, slices / log2(far / near), haze sub-slices per cluster (0 = no haze)
   vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, studio (1: grey sky light)
-  vec4 u_fogTint;
+  vec4 u_fogTint;       // rgb fog inscatter tint, w = playtest ambient level
 };
 layout(std140, binding = 4) uniform Style {
   vec3 rimColour; float rimPower;
@@ -197,7 +197,17 @@ void styleSurface(inout Surface s) {
   s.albedo = mix(s.albedo, min(s.albedo * 2.4 + vec3(0.05, 0.04, 0.02), vec3(0.95)), wear);
   s.rough = mix(s.rough, s.rough * 0.55, wear);
 }
+const vec2 PLAYTEST_SIDE_DIR = vec2(0.6, 0.8);
+const float PLAYTEST_GROUND_SHARE = 0.58;
+const float PLAYTEST_SIDE_CONTRAST = 0.10;
+bool playtestLighting() { return u_focus.w > 0.5; }
+vec3 playtestAmbient(vec3 albedo, vec3 N) {
+  float sky = mix(PLAYTEST_GROUND_SHARE, 1.0, N.y * 0.5 + 0.5);
+  float side = dot(N.xz, PLAYTEST_SIDE_DIR) * PLAYTEST_SIDE_CONTRAST;
+  return albedo * max(sky + side, 0.2) * u_fogTint.w;
+}
 vec3 styleRim(vec3 N, vec3 wp) {
+  if (playtestLighting()) return vec3(0.0);
   if (style.rim <= 0.0 || g_styleRimMask <= 0.0) return vec3(0.0);
   vec3 V = normalize(u_camPos.xyz - wp);
   float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), style.rimPower);
@@ -210,6 +220,11 @@ vec3 styleRim(vec3 N, vec3 wp) {
 // the ambient part later in the resolve pass.
 void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
   styleSurface(s);
+  if (playtestLighting()) {
+    direct = s.emissive;
+    ambient = playtestAmbient(s.albedo, s.N);
+    return;
+  }
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 L = u_sunDir.xyz;
   vec3 N = s.N;
@@ -245,6 +260,7 @@ void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
 
 // ---- GASLIGHT: clustered point lights (GGX, windowed inverse square, flicker baked in by the cull pass)
 vec3 pointLights(vec3 wp, vec3 N, vec3 V, vec3 albedo, float rough, float metallic) {
+  if (playtestLighting()) return vec3(0.0);
   float fade;
   int base = gasClusterBase(wp, fade);
   if (base < 0) return vec3(0.0);

@@ -11,9 +11,10 @@ float ease(float t) {
 }
 }
 
-bool Travel::start(MapId from, int fromElevator, MapId to, int toElevator) {
+bool Travel::start(MapId from, int fromElevator, MapId to, int toElevator, TransitMode mode) {
     if (active()) return false;
     from_ = from, to_ = to;
+    mode_ = mode;
     fromElevator_ = fromElevator, toElevator_ = toElevator;
     phase_ = Phase::Closing;
     t_ = 0;
@@ -74,7 +75,24 @@ float Travel::inCage() const {
     }
 }
 
+float Travel::trainOffset() const {
+    if (mode_ != TransitMode::Train) return 0;
+    switch (phase_) {
+        case Phase::Descending: {
+            const float t = std::clamp(t_ / DESCEND_TIME, 0.0f, 1.0f);
+            return TRAIN_RUN * t * t;
+        }
+        case Phase::Loading: return TRAIN_RUN;
+        case Phase::Arriving: {
+            const float t = 1 - std::clamp(t_ / ARRIVE_TIME, 0.0f, 1.0f);
+            return -TRAIN_RUN * t * t;
+        }
+        default: return 0;
+    }
+}
+
 float Travel::cageOffset() const {
+    if (mode_ != TransitMode::Elevator) return 0;
     switch (phase_) {
         case Phase::Descending: return -CAGE_DROP * ease(t_ / DESCEND_TIME);
         case Phase::Loading: return -CAGE_DROP;

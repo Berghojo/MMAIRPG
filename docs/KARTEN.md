@@ -79,3 +79,21 @@ Rechnern.
   tragen `lodDistance[0]` von 160–360 m und `maxDistance` bis 4500 m.
 - Terrassierte Strassen (`Heightfield::plateau` + `Ground.plateau`), begehbare mehrstoeckige Gebaeude mit Innenleben,
   Tram-Haltestellen (`TramStop`) und Aufzugspavillons sind pro Bezirk exakt verankert.
+
+## Gewachsene Bezirke 3,5 x 2,5 km (Stand 2026-12)
+- Jede der sieben Karten (`assets/maps/<id>/scene.json`, erzeugt von `tools/author_districts.py`) spannt jetzt
+  3500 x 2500 m auf: `bounds` -1750..1750 (x) und -1250..1250 (z). Der handplatzierte Kern (Wahrzeichen, Bahnhoefe,
+  Aufzuege, Plaetze) bleibt in der Mitte; `tools/mmworld/sprawl.py` laesst drumherum dichten Kern, Wohnviertel,
+  Werksgelaende, Stadtrand und Natur wachsen (Ausfallstrassen, Ringe, Gassen, automatische Bruecken ueber Wasser und
+  Schluchten in 36-m-Stuecken, Waelder bzw. in Atoxic Felspfeiler unter der Kavernendecke).
+- Gelaende: `sprawl.landscape` (Huegel, Berge, Schluchten, Meer) blendet ab ~200 m in das Kernrelief; drei Kacheln
+  (4 m ueber die ganze Karte, 2 m fuer den Stadtbereich, 1 m im Kern), `terrain0..2.png`.
+- Groesse je Karte (Gebaeude / Wegpunkte, alle begehbar mit Innenraeumen): innenstadt 3003 / 40774,
+  industriebezirk 3114 / 40903, hafenviertel 1555 / 21052, dietiefe 2884 / 39387, wissenschaftsbezirk 3234 / 43800,
+  aussenbezirk 1897 / 23600, atoxic 2529 / 34158.
+- Streaming: `WorldStream` laedt Aussenhuellen bis 240 m, Deko bis 170 m, Innenraeume bis 80 m; darueber zeichnen
+  zusammengefasste Huellen (`SHELL`) je 64-m-Feld, Baeume als Huellen-Stellvertreter. Kollision nur mit Positionen,
+  Requisiten in `props.bin` (zlib), Indizes 16 Bit wo moeglich.
+- Minimap: `bakeAuthoredWorldMap` backt die ganze Karte auf hoechstens 2048 px (1,71 m/px).
+- Test `Karten: gebaute Bezirke ueberspannen 3,5 x 2,5 km ...` prueft Ausdehnung, Wegenetz, Haustueren und dass jeder
+  Bahnhof/Aufzug in der Zielkarte einen Rueckweg hat.

@@ -5,6 +5,7 @@
 
 #include "engine/core/jobs.hpp"
 #include "engine/world/mesh_collision.hpp"
+#include "engine/world/terrain_grid.hpp"
 #include "game/content/city.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/npc.hpp"
@@ -133,35 +134,65 @@ MapImage bakeWorldMap(const Heightfield& hf, const CityPlan& city, JobSystem* jo
     return m;
 }
 
-MapImage bakeAuthoredWorldMap(const mm::MeshCollisionBvh& col, const Rect& bounds, Vec2 centre, int size, float metresPerPx) {
+MapImage bakeAuthoredWorldMap(const mm::MeshCollisionBvh& col, const Rect& bounds, JobSystem* jobs, int maxSize) {
     MapImage m;
-    m.w = m.h = size;
-    m.metresPerPx = metresPerPx;
-    const float span = float(size) * metresPerPx;
-    m.x0 = centre.x - span * 0.5f;
-    m.z0 = centre.y - span * 0.5f;
-    m.rgba.resize(size_t(size) * size_t(size) * 4);
-    const Rgb emptyCol{64, 58, 48}, walkCol{226, 212, 180}, wallCol{96, 78, 58};
-    for (int j = 0; j < size; ++j) {
-        const float z = m.z0 + (float(j) + 0.5f) * metresPerPx;
-        for (int i = 0; i < size; ++i) {
-            const float x = m.x0 + (float(i) + 0.5f) * metresPerPx;
-            uint8_t* p = &m.rgba[(size_t(j) * size_t(size) + size_t(i)) * 4];
-            if (!bounds.contains(x, z)) {
-                put(p, emptyCol, 255);
-                continue;
+    m.metresPerPx = std::max({bounds.width(), bounds.depth(), 1.0f}) / float(maxSize);
+    m.w = std::clamp(int(std::ceil(bounds.width() / m.metresPerPx)), 1, maxSize);
+    m.h = std::clamp(int(std::ceil(bounds.depth() / m.metresPerPx)), 1, maxSize);
+    m.x0 = bounds.x0, m.z0 = bounds.z0;
+    m.rgba.resize(size_t(m.w) * size_t(m.h) * 4);
+    const mm::TerrainGrid* terrain = col.terrain();
+    const int W = m.w + 2, Hn = m.h + 2;
+    std::vector<float> ground(size_t(W) * size_t(Hn), 0.0f), top(size_t(W) * size_t(Hn), -1e30f);
+    auto sample = [&](int b, int e) {
+        for (int j = b; j < e; ++j)
+            for (int i = 0; i < W; ++i) {
+                const float x = m.x0 + (float(i) - 0.5f) * m.metresPerPx, z = m.z0 + (float(j) - 0.5f) * m.metresPerPx;
+                float ty = 0.0f;
+                if (terrain) terrain->height(x, z, ty);
+                ground[size_t(j) * size_t(W) + size_t(i)] = ty;
+                float hy = 0.0f;
+                if (col.groundHeight(x, z, ty + 60.0f, 0.0f, hy)) top[size_t(j) * size_t(W) + size_t(i)] = hy;
             }
-            float hy = 0.0f;
-            Vec3 n{0, 1, 0};
-            if (col.groundHeight(x, z, 30.0f, 30.0f, hy, &n)) {
-                const float shade = std::clamp(0.78f + hy * 0.025f, 0.72f, 1.08f);
-                const Rgb base = hy > 0.35f ? wallCol : walkCol;
-                put(p, base * shade, 255);
-            } else {
-                put(p, wallCol * 0.78f, 255);
+    };
+    if (jobs) jobs->parallelFor(Hn, 8, sample);
+    else sample(0, Hn);
+    auto G = [&](int i, int j) { return ground[size_t(j + 1) * size_t(W) + size_t(i + 1)]; };
+    auto T = [&](int i, int j) { return top[size_t(j + 1) * size_t(W) + size_t(i + 1)]; };
+    float lo = 1e30f, hi = -1e30f;
+    for (float g : ground) lo = std::min(lo, g), hi = std::max(hi, g);
+    const float range = std::max(hi - lo, 1.0f);
+    const Rgb low{150, 150, 104}, high{214, 204, 172}, street{236, 224, 190}, roof{118, 90, 64}, ink{62, 46, 30};
+    const float lx = -0.55f, ly = 0.75f, lz = -0.55f;
+    const float ll = std::sqrt(lx * lx + ly * ly + lz * lz);
+    auto shade = [&](int b, int e) {
+        for (int j = b; j < e; ++j)
+            for (int i = 0; i < m.w; ++i) {
+                uint8_t* p = &m.rgba[(size_t(j) * size_t(m.w) + size_t(i)) * 4];
+                const float g = G(i, j), t = T(i, j);
+                if (t > g + 2.0f) {
+                    const bool edge = T(i - 1, j) <= G(i - 1, j) + 2.0f || T(i + 1, j) <= G(i + 1, j) + 2.0f ||
+                                      T(i, j - 1) <= G(i, j - 1) + 2.0f || T(i, j + 1) <= G(i, j + 1) + 2.0f;
+                    put(p, edge ? ink : roof, 255);
+                    continue;
+                }
+                if (t > g + 0.01f) {
+                    put(p, street, 255);
+                    continue;
+                }
+                const float gx = (G(i + 1, j) - G(i - 1, j)) / (2 * m.metresPerPx);
+                const float gz = (G(i, j + 1) - G(i, j - 1)) / (2 * m.metresPerPx);
+                const float nl = std::sqrt(gx * gx + 1 + gz * gz);
+                const float lit = (-gx * lx + ly - gz * lz) / (nl * ll) / (ly / ll);
+                Rgb c = mix(low, high, std::clamp((g - lo) / range, 0.0f, 1.0f)) * std::clamp(0.45f + 0.55f * lit, 0.4f, 1.15f);
+                const int band = int(std::floor(g / 10.0f));
+                if (int(std::floor(G(i + 1, j) / 10.0f)) != band || int(std::floor(G(i, j + 1) / 10.0f)) != band)
+                    c = c * (band % 5 == 0 ? 0.7f : 0.86f);
+                put(p, c, 255);
             }
-        }
-    }
+    };
+    if (jobs) jobs->parallelFor(m.h, 16, shade);
+    else shade(0, m.h);
     return m;
 }
 

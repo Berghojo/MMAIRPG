@@ -1,0 +1,554 @@
+"""District accumulator and writer: unique meshes (terrain, structures), kit instances, lights, POIs, the
+townsfolk graph and building records -> assets/models/env/districts/<id>/*.glb, assets/models/env/kit/**,
+assets/models/kitcol/** and assets/maps/<id>/scene.json.
+"""
+
+import json
+import math
+import os
+
+import numpy as np
+
+from . import ASSETS, ENV_DIR, TEX_DIR, kit
+from .buildings import Building, build
+from .glb import write_glb
+from .mesh import Mesh
+from .textures import write_material_textures
+
+KIT_MODULES = {}
+NODE_KINDS = {"street": 0, "sidewalk": 1, "plaza": 2, "door": 3, "tram": 4, "indoor": 1, "stairs": 1}
+NODE_CELL = 16.0
+FP_CELL = 32.0
+STREET_CELL = 32.0
+EDGE_KINDS = {"sidewalk": 0, "street": 1, "crossing": 2, "stairs": 3, "plaza": 0, "walk": 0}
+
+
+def kit_mesh(style, name):
+    if style == "furniture":
+        return kit.furniture(name)
+    if style == "any":
+        if name == "stairwell_rail":
+            return kit.stairwell_rail("brick")
+        if name == "stairwell_guard":
+            return kit.stairwell_guard()
+        if name.startswith("awning_"):
+            return kit.awning(name[len("awning_"):])
+        if name.startswith("sign_"):
+            return kit.sign_board(name[len("sign_"):])
+        if name.startswith("stair_"):
+            return kit.stair_flights(int(name.split("_")[1]) / 10.0)[0]
+        if name.startswith("prop_"):
+            return prop_mesh(name[len("prop_"):])
+    if name.startswith("wall_"):
+        kind, h = name[len("wall_"):].rsplit("_", 1)
+        return kit.wall_bay(style, kind, int(h) / 10.0)
+    if name.startswith("quoin_"):
+        return kit.quoin(style, int(name.split("_")[1]) / 10.0)
+    if name.startswith("roof_") and name != "roof_flat":
+        return kit.roof_gable(style, int(name.split("_")[1]))
+    if name.startswith("gable_"):
+        return kit.gable_end(style, int(name.split("_")[1]))
+    builders = {"cornice": kit.cornice, "floor": lambda s: kit.floor_tile(s, False), "floor_g": lambda s: kit.floor_tile(s, True),
+                "floor_strip": kit.floor_strip, "roof_flat": kit.roof_flat, "parapet": kit.parapet, "chimney": kit.chimney,
+                "dormer": kit.dormer, "balcony": kit.balcony}
+    return builders[name](style)
+
+
+def prop_mesh(name):
+    m = Mesh()
+    if name == "lamp_post":
+        m.cylinder("iron", (0, 0, 0), 0.14, 0.5, 8, top_radius=0.1)
+        m.cylinder("iron", (0, 0.5, 0), 0.07, 3.3, 8)
+        m.segment_box("iron", (0, 3.6, 0), (0, 3.6, 0.55), 0.06, 0.06)
+        m.box("lamp_glow", (-0.16, 3.25, 0.39), (0.16, 3.62, 0.71))
+        m.cone("iron", (0, 3.62, 0.55), 0.26, 0.3, 8)
+    elif name in ("tree_a", "tree_b", "tree_c"):
+        crowns = {"tree_a": ((0, 4.4, 0, 2.1), (0.9, 3.6, 0.4, 1.5), (-0.8, 3.8, -0.5, 1.5), (0.2, 5.4, -0.3, 1.4)),
+                  "tree_b": ((0, 5.0, 0, 1.8), (0.6, 4.0, 0.6, 1.4), (-0.7, 4.3, 0.2, 1.3), (0.1, 6.2, 0.1, 1.1), (0.4, 5.6, -0.8, 1.2)),
+                  "tree_c": ((0, 3.8, 0, 2.4), (1.2, 3.4, -0.2, 1.6), (-1.1, 3.5, 0.3, 1.7))}[name]
+        trunk = {"tree_a": 3.2, "tree_b": 4.0, "tree_c": 2.8}[name]
+        m.cylinder("timber", (0, 0, 0), 0.22, trunk, 8, top_radius=0.14)
+        for dx, dy, dz, r in crowns:
+            m.dome("grass", (dx, dy, dz), r, r * 0.9, 10, 4)
+            m.dome("grass", (dx, dy + 0.02, dz), r, -r * 0.55, 10, 3, flip=True)
+    elif name == "conifer":
+        m.cylinder("timber", (0, 0, 0), 0.25, 2.0, 8, top_radius=0.18)
+        for k, (y, r, hgt) in enumerate(((1.6, 2.4, 3.6), (3.6, 1.9, 3.2), (5.4, 1.4, 2.8), (7.0, 0.9, 2.2))):
+            m.cone("grass", (0, y, 0), r, hgt, 10)
+    elif name == "bench":
+        return kit.furniture("bench")
+    elif name == "stall":
+        for x in (-1.3, 1.3):
+            for z in (-0.8, 0.8):
+                m.box("timber", (x - 0.06, 0, z - 0.06), (x + 0.06, 2.62, z + 0.06), faces="xXzZ")
+        m.box("planks", (-1.4, 0.85, -0.9), (1.4, 0.95, 0.9))
+        for sz in (1, -1):
+            eave, ridge = (1.7, 2.3, 1.25 * sz), (1.7, 3.1, 0.0)
+            m.quad("fabric_red", (-eave[0], eave[1], eave[2]), (eave[0], eave[1], eave[2]), (ridge[0], ridge[1], 0.0),
+                   (-ridge[0], ridge[1], 0.0), facing=(0, 1, 0.6 * sz))
+            m.quad("fabric_red", (eave[0], eave[1] - 0.03, eave[2]), (-eave[0], eave[1] - 0.03, eave[2]), (-ridge[0], ridge[1] - 0.03, 0.0),
+                   (ridge[0], ridge[1] - 0.03, 0.0), facing=(0, -1, -0.6 * sz))
+            m.quad("fabric_red", (-eave[0], eave[1], eave[2]), (eave[0], eave[1], eave[2]), (eave[0], eave[1] - 0.35, eave[2]),
+                   (-eave[0], eave[1] - 0.35, eave[2]), facing=(0, 0, sz))
+        m.segment_box("timber", (-1.5, 3.05, 0.0), (1.5, 3.05, 0.0), 0.08, 0.08)
+        for x in (-1.3, 1.3):
+            m.segment_box("timber", (x, 2.4, 0.0), (x, 3.05, 0.0), 0.06, 0.06)
+        for k, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
+            m.box(("field", "fabric_green", "brass", "planks")[k], (x - 0.25, 0.95, -0.4), (x + 0.25, 1.2, 0.4))
+    elif name == "fountain":
+        m.cylinder("ashlar", (0, 0, 0), 4.2, 0.7, 24)
+        m.cylinder("water", (0, 0.55, 0), 3.8, 0.05, 24)
+        m.cylinder("ashlar", (0, 0, 0), 0.6, 2.4, 12)
+        m.cylinder("brass", (0, 2.4, 0), 1.5, 0.25, 16, top_radius=0.4)
+        m.cylinder("brass", (0, 2.65, 0), 0.25, 1.2, 10, top_radius=0.1)
+    elif name == "statue":
+        m.box("ashlar", (-1.6, 0, -1.6), (1.6, 1.2, 1.6))
+        m.box("ashlar_dark", (-1.2, 1.2, -1.2), (1.2, 3.6, 1.2))
+        m.box("ashlar", (-1.4, 3.6, -1.4), (1.4, 3.9, 1.4))
+        m.cylinder("brass", (-0.25, 3.9, 0), 0.2, 1.9, 10, top_radius=0.17)
+        m.cylinder("brass", (0.25, 3.9, 0), 0.2, 1.9, 10, top_radius=0.17)
+        m.cylinder("brass", (0, 5.8, 0), 0.55, 1.8, 12, top_radius=0.45)
+        m.dome("brass", (0, 7.6, 0), 0.32, 0.4, 10, 4)
+        m.segment_box("brass", (0.5, 7.2, 0), (1.1, 8.8, 0.3), 0.1, 0.1)
+        m.segment_box("brass", (1.1, 8.8, 0.3), (1.2, 9.8, 0.3), 0.06, 0.06)
+        m.segment_box("fabric_red", (-0.5, 7.3, -0.4), (-0.9, 4.8, -0.7), 0.6, 0.06)
+    elif name == "crates":
+        return kit.furniture("crate_stack")
+    elif name == "barrels":
+        for x, z in ((-0.5, 0), (0.4, 0.3), (0.1, -0.6)):
+            sub = kit.furniture("barrel")
+            from .mesh import yaw_matrix
+            m.merge(sub, yaw_matrix(0, (x, 0, z)))
+    elif name == "banner":
+        m.cylinder("iron", (0, 0, 0), 0.08, 7.0, 8)
+        m.segment_box("brass", (0, 6.9, 0), (1.4, 6.9, 0), 0.06, 0.06)
+        m.quad("fabric_red", (0.1, 6.8, 0.02), (1.3, 6.8, 0.02), (1.3, 3.6, 0.02), (0.1, 3.6, 0.02), facing=(0, 0, 1))
+        m.poly("fabric_red", [(0.1, 3.6, 0.02), (1.3, 3.6, 0.02), (0.7, 3.0, 0.02)], facing=(0, 0, 1))
+    elif name == "pipe_run":
+        m.cylinder("iron_rust", (0, 0, 0), 0.35, 6.0, 12)
+        m.cylinder("brass", (0, 2.0, 0), 0.42, 0.2, 12)
+        m.cylinder("brass", (0, 4.0, 0), 0.42, 0.2, 12)
+    elif name == "smokestack":
+        m.cylinder("brick_soot", (0, 0, 0), 1.6, 28.0, 16, top_radius=1.1)
+        m.cylinder("iron", (0, 28.0, 0), 1.3, 0.8, 16)
+    elif name == "crane":
+        m.box("iron", (-0.4, 0, -0.4), (0.4, 14, 0.4))
+        m.segment_box("iron", (0, 14, 0), (0, 14, 12), 0.5, 0.6)
+        m.segment_box("iron", (0, 14, 0), (0, 12.6, -4), 0.3, 0.3)
+        m.box("brick_soot", (-1.2, 11.5, -5), (1.2, 13, -3.5))
+        m.segment_box("iron", (0, 13.7, 11), (0, 6, 11), 0.06, 0.06)
+        m.box("crate_stack" and "planks", (-0.8, 4.8, 10.2), (0.8, 6.0, 11.8))
+    elif name == "ship":
+        m.box("planks_dark", (-3.2, -1.0, -16), (3.2, 2.6, 16), faces="xXYzZ")
+        m.poly("planks_dark", [(-3.2, 2.6, 16), (3.2, 2.6, 16), (0, 2.6, 22), (0, -1.0, 21)], facing=(0, 0.2, 1))
+        m.quad("planks", (-3.0, 2.62, -15.8), (3.0, 2.62, -15.8), (3.0, 2.62, 15.8), (-3.0, 2.62, 15.8), facing=(0, 1, 0))
+        for z, h in ((-7, 16), (4, 19)):
+            m.cylinder("timber", (0, 2.6, z), 0.3, h, 10, top_radius=0.18)
+            m.quad("fabric_blue" if z < 0 else "plaster_cream", (-4, 6, z + 0.3), (4, 6, z + 0.3), (3.4, h - 2, z + 0.3), (-3.4, h - 2, z + 0.3),
+                   facing=(0, 0, 1))
+        m.box("brass", (-1.5, 2.6, 8), (1.5, 5.0, 12))
+        m.cylinder("iron", (0, 5.0, 10), 0.6, 4.0, 10)
+    elif name == "airship":
+        m.ellipsoid("copper", (0, 0, 0), 5.2, 5.2, 17.0, 20, 12)
+        for z in (-9, -3, 3, 9):
+            m.cylinder("brass", (0, 0, z), 5.35 * math.sqrt(max(0.0, 1 - (z / 17.0) ** 2)), 0.3, 20, caps=False)
+        m.box("planks_dark", (-1.6, -7.5, -5), (1.6, -5.2, 5))
+        m.box("glass_lit", (-1.62, -6.8, -4), (1.62, -6.0, 4), faces="xX")
+        for z in (-3, 3):
+            m.segment_box("iron", (-1.4, -5.2, z), (-2.6, -4.1, z), 0.08, 0.08)
+            m.segment_box("iron", (1.4, -5.2, z), (2.6, -4.1, z), 0.08, 0.08)
+        m.poly("fabric_red", [(0, 1, -13), (0, 7, -18), (0, 1, -18.5)], facing=(1, 0, 0))
+        m.poly("fabric_red", [(0, 1, -13), (0, 1, -18.5), (0, 7, -18)], facing=(-1, 0, 0))
+        m.cylinder("iron", (0, -6.3, -6.5), 0.5, 1.4, 10)
+    elif name == "water_tank":
+        for x in (-1.4, 1.4):
+            for z in (-1.4, 1.4):
+                m.box("iron", (x - 0.12, 0, z - 0.12), (x + 0.12, 6, z + 0.12), faces="xXzZ")
+        m.cylinder("planks_dark", (0, 6, 0), 2.0, 3.0, 14)
+        m.cone("copper", (0, 9, 0), 2.2, 1.2, 14)
+    elif name == "windmill":
+        m.cylinder("plaster_cream", (0, 0, 0), 3.2, 11, 12, top_radius=2.3)
+        m.cone("roof_tile", (0, 11, 0), 2.8, 3.0, 12)
+        m.box("planks_dark", (-0.6, 0, 3.0), (0.6, 2.2, 3.3))
+        for a in range(4):
+            ang = a * math.pi / 2 + 0.3
+            m.segment_box("timber", (0, 10.5, 2.9), (math.cos(ang) * 9, 10.5 + math.sin(ang) * 9, 2.9), 0.25, 0.15)
+            tip = (math.cos(ang) * 9, 10.5 + math.sin(ang) * 9)
+            mid = (math.cos(ang) * 2, 10.5 + math.sin(ang) * 2)
+            side = (-math.sin(ang) * 1.4, math.cos(ang) * 1.4)
+            m.quad("plaster_cream", (mid[0], mid[1], 3.0), (tip[0], tip[1], 3.0), (tip[0] + side[0], tip[1] + side[1], 3.0),
+                   (mid[0] + side[0], mid[1] + side[1], 3.0), facing=(0, 0, 1))
+    elif name == "orrery":
+        m.cylinder("ashlar", (0, 0, 0), 2.5, 1.2, 16)
+        m.cylinder("brass", (0, 1.2, 0), 0.3, 6.0, 10)
+        for k, r in enumerate((3.4, 4.6, 5.8)):
+            for s in range(24):
+                a0, a1 = 2 * math.pi * s / 24, 2 * math.pi * (s + 1) / 24
+                tilt = 0.35 * (k - 1)
+                p0 = (math.cos(a0) * r, 7.0 + math.sin(a0) * r * math.sin(tilt), math.sin(a0) * r * math.cos(tilt))
+                p1 = (math.cos(a1) * r, 7.0 + math.sin(a1) * r * math.sin(tilt), math.sin(a1) * r * math.cos(tilt))
+                m.segment_box("brass", p0, p1, 0.12, 0.12)
+            m.dome("copper", (r * 0.7, 7.0, r * 0.7), 0.6, 0.6, 10, 4)
+        m.dome("lamp_glow", (0, 7.0, 0), 1.1, 1.1, 12, 5)
+        m.dome("lamp_glow", (0, 7.0, 0), 1.1, -1.1, 12, 5, flip=True)
+    elif name == "reactor":
+        m.cylinder("iron", (0, 0, 0), 9.0, 3.0, 24)
+        m.cylinder("reactor", (0, 3.0, 0), 4.0, 22.0, 20)
+        for a in range(8):
+            ang = a * math.pi / 4
+            m.cylinder("brass", (math.cos(ang) * 6.5, 0, math.sin(ang) * 6.5), 0.5, 24.0, 10)
+        for y in (8, 15, 22):
+            m.cylinder("brass", (0, y, 0), 7.0, 0.6, 24)
+        m.dome("copper", (0, 25, 0), 8.0, 6.0, 24, 6)
+    elif name == "tunnel":
+        m.box("ashlar_dark", (-7, 0, -0.8), (-3.6, 8.5, 0.8))
+        m.box("ashlar_dark", (3.6, 0, -0.8), (7, 8.5, 0.8))
+        m.box("ashlar_dark", (-7, 6.2, -0.8), (7, 9.5, 0.8))
+        for s in range(10):
+            a0, a1 = math.pi * s / 10, math.pi * (s + 1) / 10
+            m.quad("ashlar", (math.cos(a0) * 3.6, 3.6 + math.sin(a0) * 2.6, 0.82), (math.cos(a1) * 3.6, 3.6 + math.sin(a1) * 2.6, 0.82),
+                   (math.cos(a1) * 3.6, 3.6 + math.sin(a1) * 2.6, -0.8), (math.cos(a0) * 3.6, 3.6 + math.sin(a0) * 2.6, -0.8),
+                   facing=(-math.cos((a0 + a1) / 2), -math.sin((a0 + a1) / 2), 0))
+        m.box("rock_dark", (-3.6, -1, -40), (3.6, 0.02, -0.8), faces="Y")
+        m.box("rock_dark", (-3.6, 0, -40), (-3.5, 6.2, -0.8), faces="X")
+        m.box("rock_dark", (3.5, 0, -40), (3.6, 6.2, -0.8), faces="x")
+        m.box("rock_dark", (-3.6, 6.1, -40), (3.6, 6.2, -0.8), faces="y")
+        m.box("iron", (-3.6, 0, -40.2), (3.6, 6.2, -40), faces="Z")
+    else:
+        raise KeyError(name)
+    return m
+
+
+def kit_path(style, name):
+    return f"models/env/kit/{style}/{name}.glb"
+
+
+class District:
+    def __init__(self, map_id, name, motto, terrain, bounds, sky="maps/sky_aetherhaven.png", underground=False, fog=(0.34, 0.40, 0.48),
+                 fog_density=0.0035):
+        self.id, self.name, self.motto = map_id, name, motto
+        self.terrain, self.bounds = terrain, bounds
+        self.sky, self.underground, self.fog, self.fog_density = sky, underground, fog, fog_density
+        self.structure, self.deco, self.collide = Mesh(), Mesh(), Mesh()
+        self.instances, self.lights, self.pois, self.vents = [], [], [], []
+        self.nodes, self.edges, self.node_kind = [], [], []
+        self.streets, self.plazas, self.buildings, self.records = [], [], [], {}
+        self.spawn, self.spawn_yaw = (0.0, 0.0, 0.0), 0.0
+        self.extra_meshes = []
+        self.footprints = []
+        self.keep_clear = []
+        self.wet = []
+        self.door_nodes = {}
+        self.sun_dir, self.sun_color = [0.45, 0.62, 0.64], [2.8, 2.1, 1.4]
+        self.ambient, self.ibl, self.time_of_day = [0.18, 0.14, 0.11], 1.0, 0.65
+        self.ground_rule = None
+        self.terrain_holes = None
+        self.probes = []
+        self.owner = None
+        self.node_fine, self.node_coarse, self.fp_grid = {}, {}, {}
+        self.street_grid = {}
+
+    def module(self, style, kind, h):
+        if h >= kit.HALL:
+            name = {"hall_win": "hall_win", "hall_gate": "hall_gate"}.get(kind, "hall_blank")
+            kind_name = name
+        else:
+            kind_name = {"win": "win_g" if h >= kit.GROUND else "win", "blank": "blank_g" if h >= kit.GROUND else "blank"}.get(kind, kind)
+        return self.kit_glb(style, f"wall_{kind_name}_{int(round(h * 10))}")
+
+    def kit_glb(self, style, name):
+        path = kit_path(style, name)
+        if path not in KIT_MODULES:
+            KIT_MODULES[path] = (style, name)
+        return path
+
+    def stair_glb(self, rise):
+        return self.kit_glb("any", f"stair_{int(round(rise * 10))}")
+
+    def stair_col_glb(self, rise):
+        path = f"models/kitcol/stair_{int(round(rise * 10))}.glb"
+        KIT_MODULES[path] = ("collision", f"stair_{int(round(rise * 10))}")
+        return path
+
+    def instance(self, glb, pos, yaw, layer="solid", scale=(1, 1, 1)):
+        if glb.endswith("stairwell_guard.glb"):
+            glb = "models/kitcol/stairwell_guard.glb"
+            KIT_MODULES[glb] = ("collision", "stairwell_guard")
+        self.instances.append((glb, tuple(float(v) for v in pos), float(yaw), layer, tuple(float(v) for v in scale), self.owner))
+
+    def prop(self, name, x, z, yaw=0.0, y=None, layer="solid", scale=(1, 1, 1)):
+        y = self.terrain.height(x, z) if y is None else y
+        self.instance(self.kit_glb("any", f"prop_{name}"), (x, y, z), yaw, layer, scale)
+        return y
+
+    def lamp(self, x, z, yaw=0.0, y=None):
+        y = self.prop("lamp_post", x, z, yaw, y, "deco")
+        fx, fz = math.sin(yaw) * 0.55, math.cos(yaw) * 0.55
+        self.light((x + fx, y + 3.4, z + fz), 11.0, (1.0, 0.66, 0.34), 2.6)
+        self.collider_cylinder(x, y, z, 0.15, 3.0)
+        self.poi("lamp", (x, y, z), yaw)
+
+    def light(self, pos, radius, color, intensity):
+        self.lights.append({"pos": [round(float(v), 3) for v in pos], "radius": radius, "color": list(color), "intensity": intensity})
+
+    def poi(self, kind, pos, yaw=0.0, **extra):
+        p = {"id": f"{kind}_{len(self.pois)}", "kind": kind, "pos": [round(float(v), 3) for v in pos], "yaw": round(float(yaw), 4)}
+        p.update(extra)
+        self.pois.append(p)
+        return p
+
+    def vent(self, pos, radius=1.0):
+        self.vents.append({"pos": [round(float(v), 3) for v in pos], "dir": [0, 1, 0], "radius": radius, "color": [0.9, 0.88, 0.84]})
+
+    def nav_node(self, pos, kind="street"):
+        x, y, z = (float(v) for v in pos)
+        fx, fz = int(math.floor(x / 1.2)), int(math.floor(z / 1.2))
+        for ix in (fx - 1, fx, fx + 1):
+            for iz in (fz - 1, fz, fz + 1):
+                for i in self.node_fine.get((ix, iz), ()):
+                    nx, ny, nz = self.nodes[i]
+                    if abs(nx - x) < 0.6 and abs(nz - z) < 0.6 and abs(ny - y) < 0.8:
+                        return i
+        self.nodes.append((x, y, z))
+        self.node_kind.append(NODE_KINDS[kind])
+        i = len(self.nodes) - 1
+        self.node_fine.setdefault((fx, fz), []).append(i)
+        self.node_coarse.setdefault((int(math.floor(x / NODE_CELL)), int(math.floor(z / NODE_CELL))), []).append(i)
+        return i
+
+    def nodes_near(self, x, z, radius):
+        cx, cz = int(math.floor(x / NODE_CELL)), int(math.floor(z / NODE_CELL))
+        r = int(math.ceil(radius / NODE_CELL))
+        for ix in range(cx - r, cx + r + 1):
+            for iz in range(cz - r, cz + r + 1):
+                yield from self.node_coarse.get((ix, iz), ())
+
+    def nearest_node(self, pos, max_dy=1.5, max_dist=None):
+        best, bd = -1, 1e9
+        radius = NODE_CELL
+        while True:
+            for i in self.nodes_near(pos[0], pos[2], radius):
+                x, y, z = self.nodes[i]
+                if abs(y - pos[1]) > max_dy:
+                    continue
+                dd = math.hypot(x - pos[0], z - pos[2])
+                if dd < bd:
+                    best, bd = i, dd
+            if bd <= radius or radius > 4000 or (max_dist is not None and radius >= max_dist):
+                return best, bd
+            radius *= 2
+
+    def nav_edge(self, a, b, width, kind="walk"):
+        if a == b or a < 0 or b < 0:
+            return
+        self.edges.append((a, b, round(float(width), 2), EDGE_KINDS[kind]))
+
+    def link(self, pos, kind="street", max_dist=14.0):
+        n = self.nav_node(pos, kind)
+        best, bd = -1, 1e9
+        for i in self.nodes_near(pos[0], pos[2], max_dist):
+            x, y, z = self.nodes[i]
+            if i == n or abs(y - pos[1]) > 1.2:
+                continue
+            dd = math.hypot(x - pos[0], z - pos[2])
+            if dd < bd:
+                best, bd = i, dd
+        if best >= 0 and bd < max_dist:
+            self.nav_edge(n, best, 2.0)
+        return n
+
+    def weld(self, reach=11.0, rise=1.6):
+        degree = [0] * len(self.nodes)
+        linked = set()
+        for a, b, _, _ in self.edges:
+            degree[a] += 1
+            degree[b] += 1
+            linked.add((min(a, b), max(a, b)))
+        for i in range(len(self.nodes)):
+            if degree[i] > 1 or self.node_kind[i] in (NODE_KINDS["door"],):
+                continue
+            px, py, pz = self.nodes[i]
+            cands = []
+            for j in self.nodes_near(px, pz, reach):
+                if j == i:
+                    continue
+                x, y, z = self.nodes[j]
+                if abs(y - py) > rise:
+                    continue
+                dd = math.hypot(x - px, z - pz)
+                if dd <= reach:
+                    cands.append((dd, j))
+            for dd, j in sorted(cands)[:3]:
+                key = (min(i, j), max(i, j))
+                if key in linked:
+                    continue
+                self.nav_edge(i, j, 2.5)
+                linked.add(key)
+                degree[i] += 1
+                degree[j] += 1
+                break
+
+    def spot(self, b, pos, yaw, floor, kind):
+        self.records[b.name]["spots"].append([round(float(pos[0]), 3), round(float(pos[1]), 3), round(float(pos[2]), 3), round(float(yaw), 3),
+                                               int(floor), kind])
+
+    def door(self, b, outside, inside, node, floor):
+        self.records[b.name]["doors"].append([round(float(v), 3) for v in (*outside, *inside)] + [int(floor)])
+        self.door_nodes.setdefault(b.name, []).append(node)
+
+    def wall_segment(self, p0, p1, bottom0, bottom1, top0, top1, direction, material="ashlar", thick=None, **_):
+        thick = 0.6 if thick is None else thick
+        p0, p1 = np.asarray(p0, np.float64), np.asarray(p1, np.float64)
+        n = np.asarray(direction, np.float64)
+        n = n / max(np.linalg.norm(n), 1e-9)
+        q0, q1 = p0 + n * thick, p1 + n * thick
+        m = self.structure
+        m.quad(material, (q0[0], bottom0, q0[1]), (q1[0], bottom1, q1[1]), (q1[0], top1, q1[1]), (q0[0], top0, q0[1]), facing=(n[0], 0, n[1]))
+        m.quad(material, (p1[0], bottom1, p1[1]), (p0[0], bottom0, p0[1]), (p0[0], top0, p0[1]), (p1[0], top1, p1[1]), facing=(-n[0], 0, -n[1]))
+        m.quad(material, (p0[0], top0, p0[1]), (q0[0], top0, q0[1]), (q1[0], top1, q1[1]), (p1[0], top1, p1[1]), facing=(0, 1, 0))
+        m.quad(material, (p0[0], bottom0, p0[1]), (q0[0], bottom0, q0[1]), (q0[0], top0, q0[1]), (p0[0], top0, p0[1]),
+               facing=(p0[0] - p1[0], 0, p0[1] - p1[1]))
+        m.quad(material, (q1[0], bottom1, q1[1]), (p1[0], bottom1, p1[1]), (p1[0], top1, p1[1]), (q1[0], top1, q1[1]),
+               facing=(p1[0] - p0[0], 0, p1[1] - p0[1]))
+
+    def collider_cylinder(self, x, y, z, r, h):
+        pts = [(x + math.cos(a) * r, z + math.sin(a) * r) for a in np.linspace(0, 2 * math.pi, 7)[:-1]]
+        for i in range(6):
+            a, b = pts[i], pts[(i + 1) % 6]
+            self.collide.quad("iron", (a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + h, b[1]), (a[0], y + h, a[1]),
+                              facing=((a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z))
+
+    def footing(self, b, bottom):
+        corners = [b.world(x, 0, z) for x, z in ((0, 0), (b.W, 0), (b.W, -b.D), (0, -b.D))]
+        outline = [(c[0], c[2]) for c in corners]
+        material = kit.STYLES[b.style]["ground"]
+        n = len(outline)
+        for i in range(n):
+            a, c = outline[i], outline[(i + 1) % n]
+            self.structure.quad(material, (a[0], bottom, a[1]), (c[0], bottom, c[1]), (c[0], b.base_y + 0.02, c[1]), (a[0], b.base_y + 0.02, a[1]),
+                                facing=self._outward(outline, i))
+
+    @staticmethod
+    def _outward(outline, i):
+        a, c = np.asarray(outline[i]), np.asarray(outline[(i + 1) % len(outline)])
+        centre = np.mean(np.asarray(outline), axis=0)
+        e = c - a
+        nrm = np.array([e[1], -e[0]])
+        if np.dot((a + c) / 2 - centre, nrm) < 0:
+            nrm = -nrm
+        return (nrm[0], 0, nrm[1])
+
+    def building(self, name, x, z, yaw, bays_w, bays_d, floors, base_y, style, use, **kw):
+        b = Building(name, x, z, yaw, bays_w, bays_d, floors, base_y, style, use, ground_at=self.terrain.height, **kw)
+        self.records[name] = {"name": name, "use": use, "style": style, "spots": [], "doors": [], "floors": floors,
+                              "outline": [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in b.footprint()], "baseY": round(float(base_y), 3),
+                              "storeys": [round(float(base_y + b.storey_base(k)), 3) for k in range(floors)]}
+        self.buildings.append(b)
+        self.add_footprint(b.footprint(0.3))
+        self.owner = len(self.buildings) - 1
+        try:
+            build(self, b)
+        finally:
+            self.owner = None
+        return b
+
+    def add_street(self, st):
+        k = len(self.streets)
+        self.streets.append(st)
+        a, b = st.pts[:-1], st.pts[1:]
+        reach = st.width / 2
+        lo = np.floor((np.minimum(a, b) - reach) / STREET_CELL).astype(int)
+        hi = np.floor((np.maximum(a, b) + reach) / STREET_CELL).astype(int)
+        cells = set()
+        for i in range(len(a)):
+            for cx in range(lo[i, 0], hi[i, 0] + 1):
+                for cz in range(lo[i, 1], hi[i, 1] + 1):
+                    cells.add((cx, cz))
+        for key in cells:
+            self.street_grid.setdefault(key, []).append(k)
+
+    def streets_near(self, x0, z0, x1, z1):
+        found = set()
+        for cx in range(int(math.floor(x0 / STREET_CELL)), int(math.floor(x1 / STREET_CELL)) + 1):
+            for cz in range(int(math.floor(z0 / STREET_CELL)), int(math.floor(z1 / STREET_CELL)) + 1):
+                found.update(self.street_grid.get((cx, cz), ()))
+        return [self.streets[k] for k in sorted(found)]
+
+    def add_footprint(self, fp):
+        self.footprints.append(fp)
+        k = len(self.footprints) - 1
+        for key in _grid_keys(fp, FP_CELL):
+            self.fp_grid.setdefault(key, []).append(k)
+
+    def footprints_near(self, outline):
+        seen = set()
+        for key in _grid_keys(outline, FP_CELL):
+            for k in self.fp_grid.get(key, ()):
+                if k not in seen:
+                    seen.add(k)
+                    yield self.footprints[k]
+
+    def overlaps(self, outline):
+        for fp in self.footprints_near(outline):
+            if _polygons_overlap(outline, fp):
+                return True
+        return False
+
+    def write(self):
+        from .export import write_district
+        self._building_pois()
+        return write_district(self)
+
+    def _building_pois(self):
+        kinds = {"tavern": "tavern", "workshop": "workshop", "shop": "workshop", "office": "workshop", "lab": "workshop", "mill": "workshop",
+                 "market": "workshop", "factory": "factory", "foundry": "factory", "warehouse": "factory"}
+        for index, record in enumerate(self.records.values()):
+            kind = kinds.get(record["use"])
+            if kind is None or not record["doors"] or not record["spots"]:
+                continue
+            door = record["doors"][0]
+            yaw = math.atan2(door[3] - door[0], door[5] - door[2])
+            self.poi(kind, door[:3], yaw, building=index)
+
+    def ground_material(self, x, z, y, slope):
+        if self.ground_rule is not None:
+            return self.ground_rule(x, z, y, slope)
+        mats = np.where(slope < 0.72, "rock", np.where(slope < 0.9, "dirt", "grass"))
+        return mats
+
+
+def _grid_keys(poly, cell):
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    for ix in range(int(math.floor(min(xs) / cell)), int(math.floor(max(xs) / cell)) + 1):
+        for iz in range(int(math.floor(min(zs) / cell)), int(math.floor(max(zs) / cell)) + 1):
+            yield ix, iz
+
+
+def _polygons_overlap(a, b):
+    for poly in (a, b):
+        n = len(poly)
+        for i in range(n):
+            e = (poly[(i + 1) % n][0] - poly[i][0], poly[(i + 1) % n][1] - poly[i][1])
+            axis = (-e[1], e[0])
+            pa = [p[0] * axis[0] + p[1] * axis[1] for p in a]
+            pb = [p[0] * axis[0] + p[1] * axis[1] for p in b]
+            if max(pa) < min(pb) or max(pb) < min(pa):
+                return False
+    return True
+
+
+def write_kit():
+    tex = write_material_textures(TEX_DIR)
+    count = 0
+    for path, (style, name) in sorted(KIT_MODULES.items()):
+        if style == "collision":
+            if name.startswith("stair_"):
+                mesh = kit.stair_flights(int(name.split("_")[1]) / 10.0)[1]
+            else:
+                mesh = kit.stairwell_guard()
+        else:
+            mesh = kit_mesh(style, name)
+        write_glb(os.path.join(ASSETS, path), mesh, TEX_DIR, tex)
+        count += 1
+    return count

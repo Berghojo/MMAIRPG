@@ -1,5 +1,7 @@
 #include "engine/render/mesh.hpp"
 
+#include <algorithm>
+
 namespace mm {
 
 MeshHandle MeshPool::add(const MeshData& m) {
@@ -33,7 +35,16 @@ bool MeshPool::rewrite(const MeshRegion& region, const std::vector<MeshVertex>& 
     vbo_.copyFrom(vertexStaging, 0, region.firstVertex * sizeof(MeshVertex), vertexBytes);
     skinVbo_.copyFrom(skinStaging, 0, region.firstVertex * sizeof(SkinInfluence), skinBytes);
     ibo_.copyFrom(indexStaging, 0, region.firstIndex * sizeof(uint32_t), indexBytes);
+    std::copy(vertices.begin(), vertices.end(), vertices_.begin() + region.firstVertex);
+    std::copy(skin.begin(), skin.end(), skin_.begin() + region.firstVertex);
+    std::copy(indices.begin(), indices.end(), indices_.begin() + region.firstIndex);
     return true;
+}
+
+void MeshPool::truncate(Mark m) {
+    if (m.vertices < vertices_.size()) vertices_.resize(m.vertices);
+    if (m.vertices < skin_.size()) skin_.resize(m.vertices);
+    if (m.indices < indices_.size()) indices_.resize(m.indices);
 }
 
 void setupMeshVertexFormat(gl::GLuint vao) {
@@ -68,10 +79,12 @@ void MeshPool::upload() {
     ibo_ = Buffer(indices_.size() * 4, indices_.data(), 0);
     if (skin_.empty()) skin_.resize(1);
     skinVbo_ = Buffer(skin_.size() * sizeof(SkinInfluence), skin_.data(), 0);
-    gl::CreateVertexArrays(1, &vao_);
+    const bool fresh = vao_ == 0;
+    if (fresh) gl::CreateVertexArrays(1, &vao_);
     gl::VertexArrayVertexBuffer(vao_, 0, vbo_.id(), 0, sizeof(MeshVertex));
     gl::VertexArrayElementBuffer(vao_, ibo_.id());
-    setupMeshVertexFormat(vao_);
+    if (fresh) setupMeshVertexFormat(vao_);
+    ++generation_;
 }
 
 MeshPool::~MeshPool() {

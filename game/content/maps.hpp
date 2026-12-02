@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -39,15 +40,29 @@ struct MapInfo {
 const MapInfo& mapInfo(MapId id);
 bool parseMapId(const std::string& s, MapId& out);
 
+enum class TransitMode : uint8_t { Train, Elevator };
+
+int mapLevel(MapId id);
+TransitMode transitBetween(MapId a, MapId b);
+const char* transitVehicleName(TransitMode mode);
+
+constexpr float TRAIN_SETBACK = 2.6f;
+
 struct ElevatorSite {
     enum class Kind : uint8_t { MapLift, Undercity };
     Kind kind = Kind::MapLift;
+    TransitMode mode = TransitMode::Elevator;
     mm::Vec2 pos;
     float yaw = 0;
     mm::Vec2 arrival;
+    float floorY = NO_HEIGHT;
     MapId to = MapId::Count;
     int toElevator = -1;
     std::string label;
+
+    mm::Vec2 facing() const { return {std::sin(yaw), std::cos(yaw)}; }
+    mm::Vec2 trackAxis() const { return {std::cos(yaw), -std::sin(yaw)}; }
+    mm::Vec2 vehicleCentre() const { return mode == TransitMode::Train ? pos - facing() * TRAIN_SETBACK : pos; }
 };
 
 struct MapLink {
@@ -55,6 +70,7 @@ struct MapLink {
     int siteA;
     MapId b;
     int siteB;
+    TransitMode mode() const { return transitBetween(a, b); }
 };
 const std::vector<MapLink>& mapLinks();
 
@@ -70,6 +86,7 @@ struct MapPlan {
     std::vector<ElevatorSite> elevators;
     mm::Vec2 spawn;
     float spawnYaw = 0;
+    float spawnY = NO_HEIGHT;
     float calmMargin = 0;
     float forestBelt = 0;
     std::vector<Rect> vegetationClear;

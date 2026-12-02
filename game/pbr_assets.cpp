@@ -108,6 +108,11 @@ StowReach weaponStow(int itemId, Mat4& outHand, Mat4& outStow, int& outStowBone)
     return StowReach::Hip;
 }
 
+std::string sharedImageKey(const GlbImageData& image) {
+    if (image.uri.empty() || image.uri.rfind("data:", 0) == 0) return {};
+    return "file:" + image.uri;
+}
+
 }  // namespace
 
 const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool& pool) {
@@ -118,6 +123,11 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
     if (full.empty()) return nullptr;
     GlbAsset asset;
     if (!loadGlbAsset(full, asset)) return nullptr;
+    for (GlbImageData& image : asset.images) {
+        const std::string key = sharedImageKey(image);
+        if (key.empty()) continue;
+        if (!sharedImagesLoaded_.insert(key).second) image.bytes.clear();
+    }
 
     UploadedGlb up;
     const Skeleton& canonical = skeleton();
@@ -130,7 +140,7 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
             sub.material = asset.materials[size_t(gp.materialIndex)];
         else
             sub.material.baseColor = gp.baseColor;
-        sub.images = asset.images;
+        if (i == 0) sub.images = std::move(asset.images);
         sub.assetKey = relPath;
         sub.bodyRegionBit = gp.bodyRegionBit;
         up.parts.push_back(std::move(sub));
@@ -173,14 +183,23 @@ void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool) {
         const auto rel = std::filesystem::relative(entry.path(), std::filesystem::path(dir), ec);
         if (ec) continue;
         std::string r = "models/env/" + rel.generic_string();
+        if (r.rfind("models/env/districts/", 0) == 0) continue;
         rels.push_back(std::move(r));
     }
     std::sort(rels.begin(), rels.end());
     for (const std::string& r : rels) preloadGlb(r, pool);
 }
 
+void PbrAssetBank::forgetSince(size_t count) {
+    if (count >= order_.size()) return;
+    for (size_t i = count; i < order_.size(); ++i) glbs_.erase(order_[i]);
+    order_.resize(count);
+    registered_ = std::min(registered_, count);
+}
+
 void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
-    for (const std::string& path : order_) {
+    for (size_t oi = registered_; oi < order_.size(); ++oi) {
+        const std::string& path = order_[oi];
         UploadedGlb& g = glbs_.at(path);
         const UploadedGlb* src = &g;
         if (src->parts.empty()) continue;
@@ -195,7 +214,7 @@ void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
             }
             imgTexIds.resize(imgs.size(), 0);
             for (size_t ii = 0; ii < imgs.size(); ++ii) {
-                const std::string key = path + "#img" + std::to_string(ii);
+                const std::string key = sharedImageKey(imgs[ii]).empty() ? path + "#img" + std::to_string(ii) : sharedImageKey(imgs[ii]);
                 imgTexIds[ii] = lib.uploadTextureFromMemory(key, imgs[ii].bytes, isSrgb[ii] != 0, true);
             }
         }
@@ -205,6 +224,7 @@ void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
             s.images.shrink_to_fit();
         }
     }
+    registered_ = order_.size();
     lib.uploadMaterialBuffer();
 }
 

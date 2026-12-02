@@ -193,6 +193,8 @@ inline mm::Vec2 liftStackOffset(float liftYaw) { return {-1.6f * std::cos(liftYa
 DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t seed, float minDist = 120, float maxDist = 450,
                               float liftYaw = mm::PI);
 
+constexpr float NO_HEIGHT = -1e9f;
+
 /** Ground height for simulation and animation: the dungeon floor where it exists (`dungeon` is only set
  * while a run is active, the works are buried), terrain elsewhere. */
 struct Ground {
@@ -201,7 +203,7 @@ struct Ground {
     const mm::MeshCollisionBvh* collision = nullptr;
     const void* cityCtx = nullptr;
     bool (*cityFloor)(const void*, float, float, float, float&) = nullptr;
-    float height(float x, float z, float refY = -1e9f) const {
+    float height(float x, float z, float refY = NO_HEIGHT) const {
         if (dungeon && dungeon->onPlatform(x, z)) return dungeon->floorY;
         float fh = 0.0f;
         if (collision && !collision->empty() && collision->groundHeight(x, z, refY, 1.35f, fh)) return fh;

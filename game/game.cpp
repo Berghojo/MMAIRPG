@@ -35,6 +35,16 @@ using namespace mm;
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
 constexpr float STUDIO_EXPOSURE = 0.25f;
+constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
+constexpr float TRANSIT_DRAW_DISTANCE = 260.0f;
+constexpr float TRAIN_PLATFORM_HEIGHT = 0.95f;
+constexpr float TRAIN_DOOR_TRAVEL = 1.1f;
+constexpr float TRAIN_CAR_PITCH = 13.4f;
+constexpr float TRAIN_CAR_LENGTH = 12.8f;
+constexpr const char* TRAIN_MODEL = "models/env/transit/train.glb";
+constexpr const char* TRAIN_DOOR_MODEL = "models/env/transit/train_doors.glb";
+constexpr float PLAYTEST_AMBIENT_SURFACE = 1.0f;
+constexpr float PLAYTEST_AMBIENT_UNDERGROUND = 0.8f;
 constexpr float STUDIO_KEY_FRONT = 0.7f;
 constexpr float STUDIO_KEY_SIDE = 0.5f;
 constexpr float STUDIO_KEY_HEIGHT = 0.8f;
@@ -144,7 +154,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
             t.castsShadow = k.castsShadow;
             cityTypes.push_back(t);
         }
-        cityInst = cityInstances(city_);
+        if (!authoredMap_.loaded) cityInst = cityInstances(city_);
         cityTex = std::move(tex.city);  // scans > 4K bake > bake (budgeted, streamed), else generated now
         if (cityTex.layers == 0) cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
         std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
@@ -417,10 +427,23 @@ void Game::applyRenderSettings(const RenderSettings& preset) {
     rs = preset;
     rs.style = mm::artStyle(opts_.artStyle);
     rs.fixedExposure = opts_.fixedExposure;
+    applyLightingMode(rs);
     if (!opts_.studio) return;
     rs.studio = true;
     rs.city = rs.vegetation = rs.grass = rs.bloom = rs.ssao = false;
     if (rs.fixedExposure <= 0) rs.fixedExposure = STUDIO_EXPOSURE;
+}
+
+void Game::applyLightingMode(RenderSettings& rs) const {
+    rs.playtestLighting = opts_.playtestLighting && !opts_.studio;
+    rs.playtestAmbient = map_.id == MapId::Atoxic ? PLAYTEST_AMBIENT_UNDERGROUND : PLAYTEST_AMBIENT_SURFACE;
+}
+
+void Game::toggleLightingMode() {
+    opts_.playtestLighting = !opts_.playtestLighting;
+    applyLightingMode(renderer_->settings);
+    renderer_->invalidateShadows();
+    std::printf("Licht: %s\n", opts_.playtestLighting ? "Spieltest (Umgebungslicht)" : "voll");
 }
 
 void Game::cycleArtStyle() {
@@ -544,10 +567,10 @@ void Game::rebuildNpcsForMap() {
         nw.reachable = [](float, float) { return true; };
         nw.height = [this](float x, float z) {
             float hy = authoredMap_.scene.groundY;
-            authoredMap_.collision.groundHeight(x, z, hy + 2.0f, 2.5f, hy);
+            authoredMap_.collision.groundHeight(x, z, NO_HEIGHT, 0.0f, hy);
             return hy;
         };
-        nw.city = nullptr;
+        nw.city = city_.interiors.empty() ? nullptr : &city_;
         npcs_ = std::make_unique<NpcSim>(authoredMap_.cityNav, opts_.seed ^ 0x6e7063u ^ map_.info().salt, std::move(nw));
     } else if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && !city_.buildings.empty()) {
         NpcWorld nw;
@@ -567,17 +590,14 @@ void Game::applyAuthoredMap() {
     renderer_->staticPbrScene.clear();
     renderer_->settings.authoredScene = authoredMap_.loaded;
     if (!authoredMap_.loaded) {
+        worldStream_.clear();
         renderer_->clearCustomSkyTexture();
         renderer_->setReflectionProbes({});
         renderer_->groundHeightFn = nullptr;
         return;
     }
     const AuthoredScene& sc = authoredMap_.scene;
-    for (const AuthoredProp& prop : sc.props) {
-        const Mat4 xf = Mat4::translate(prop.pos) * Mat4::rotate(Quat::euler(prop.rotEuler.x, prop.rotEuler.y, prop.rotEuler.z)) *
-                        Mat4::scale(prop.scale);
-        pbrBank_.appendPropPbr(prop.glb, xf, prop.castsShadow, renderer_->staticPbrScene);
-    }
+    worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
     std::vector<ReflectionProbe> probes;
     probes.reserve(sc.probes.size());
     for (const AuthoredProbe& ap : sc.probes) {
@@ -644,6 +664,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
     renderer_->setDistrictTheme(int(map_.id));
+    applyLightingMode(renderer_->settings);
     if (!authoredMap_.loaded) {
         const std::vector<StaticInstance> cityInst = cityInstances(city_);
         renderer_->updateCityInstances(cityInst);
@@ -653,12 +674,14 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     applyAuthoredMap();
     Vec2 arrival = map_.spawn;
     float yaw = map_.spawnYaw;
+    float arrivalY = map_.spawnY;
     if (arrivalElevator >= 0 && arrivalElevator < int(map_.elevators.size())) {
         arrival = map_.elevators[size_t(arrivalElevator)].arrival;
         yaw = map_.elevators[size_t(arrivalElevator)].yaw;
+        arrivalY = map_.elevators[size_t(arrivalElevator)].floorY;
     }
     if (!authoredMap_.loaded) renderer_->vegetation().update({arrival.x, 0, arrival.y}, 0);
-    sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw);
+    sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw, arrivalY);
     rebuildNpcsForMap();
     installMapLighting();
     minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(),
@@ -678,10 +701,10 @@ bool Game::triggerElevator(int index) {
         const ElevatorSite& e = map_.elevators[i];
         if (e.kind != ElevatorSite::Kind::MapLift) continue;
         if (count++ != index) continue;
-        sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, e.arrival, e.yaw);
+        sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, e.arrival, e.yaw, e.floorY);
         camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
         camYaw_ = e.yaw;
-        return travel_.start(map_.id, int(i), e.to, e.toElevator);
+        return travel_.start(map_.id, int(i), e.to, e.toElevator, e.mode);
     }
     return false;
 }
@@ -1161,6 +1184,7 @@ void Game::update(float dt) {
         }
         RenderSettings& rs = renderer_->settings;
         if (pressed(in, Control::Style)) cycleArtStyle();
+        if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
@@ -1271,7 +1295,7 @@ void Game::update(float dt) {
     } else if (!menuOpen && pin.interact) {
         if (const int lift = sim_->nearElevator(); lift >= 0) {
             const ElevatorSite& e = map_.elevators[size_t(lift)];
-            travel_.start(map_.id, lift, e.to, e.toElevator);
+            travel_.start(map_.id, lift, e.to, e.toElevator, e.mode);
             pin.interact = false;
         }
     }
@@ -1456,33 +1480,70 @@ void Game::spawnEffects() {
         sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * 2.0f, 0.12f, 0, 0.05f, {1.0f, 0.75f, 0.35f}, true, 0.0f});
 }
 
+float Game::transitFloorY(const ElevatorSite& e) const {
+    if (e.floorY > NO_HEIGHT) return e.floorY;
+    return sim_->ground().height(e.pos.x, e.pos.y);
+}
+
 void Game::addMapElevators(const Vec3& cam) {
     if (sim_->run().active) return;
-    const Vec3 iron = srgb(0.16f, 0.15f, 0.14f);
-    const Vec3 brass = srgb(0.76f, 0.56f, 0.24f);
-    const Vec3 lantern = srgb(1.0f, 0.78f, 0.42f);
     for (size_t i = 0; i < map_.elevators.size(); ++i) {
         const ElevatorSite& e = map_.elevators[i];
         if (e.kind != ElevatorSite::Kind::MapLift) continue;
-        const float y = hf_.height(e.pos.x, e.pos.y);
-        const Vec3 base{e.pos.x, y, e.pos.y};
-        if (length(base - cam) > 180.0f) continue;
-        const Vec3 fwd{std::sin(e.yaw), 0.0f, std::cos(e.yaw)};
-        const Vec3 side{fwd.z, 0.0f, -fwd.x};
+        const Vec3 base{e.pos.x, transitFloorY(e), e.pos.y};
+        if (length(base - cam) > TRANSIT_DRAW_DISTANCE) continue;
         const bool ridingThis = travel_.active() && travel_.elevator() == int(i);
-        const float cageY = y + 0.24f + (ridingThis ? travel_.cageOffset() : 0.0f);
-        const Vec3 cagePos{e.pos.x, cageY, e.pos.y};
-        addProp(boxMesh_, cagePos, {3.0f, 0.14f, 3.0f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
-        addProp(boxMesh_, cagePos + Vec3{0.0f, 3.2f, 0.0f}, {3.0f, 0.14f, 3.0f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
-        for (float sx : {-1.4f, 1.4f})
-            for (float sz : {-1.4f, 1.4f})
-                addProp(boxMesh_, cagePos + side * sx + fwd * sz, {0.12f, 3.2f, 0.12f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
-        addProp(boxMesh_, cagePos + Vec3{0.0f, 2.85f, 0.0f}, {0.3f, 0.3f, 0.3f}, e.yaw, lantern, 7, 2.8f, 4.5f, 0.25f, 0.0f);
-        const float gateClosed = ridingThis ? travel_.gate() : 0.0f;
-        const float gateY = cageY + 2.6f * (1.0f - gateClosed) + 0.1f;
-        const float gateH = 0.2f + 2.1f * gateClosed;
-        addProp(boxMesh_, Vec3{e.pos.x, gateY, e.pos.y} + fwd * 1.42f, {2.7f, gateH, 0.08f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.35f, 1.0f);
+        if (e.mode == TransitMode::Train) addTrain(e, base.y, ridingThis ? travel_.trainOffset() : 0.0f, ridingThis ? travel_.gate() : 0.0f);
+        else addElevatorCage(e, base.y, ridingThis);
     }
+}
+
+void Game::addElevatorCage(const ElevatorSite& e, float y, bool ridingThis) {
+    const Vec3 iron = srgb(0.16f, 0.15f, 0.14f);
+    const Vec3 brass = srgb(0.76f, 0.56f, 0.24f);
+    const Vec3 lantern = srgb(1.0f, 0.78f, 0.42f);
+    const Vec3 fwd{std::sin(e.yaw), 0.0f, std::cos(e.yaw)};
+    const Vec3 side{fwd.z, 0.0f, -fwd.x};
+    const float cageY = y + 0.24f + (ridingThis ? travel_.cageOffset() : 0.0f);
+    const Vec3 cagePos{e.pos.x, cageY, e.pos.y};
+    addProp(boxMesh_, cagePos, {3.0f, 0.14f, 3.0f}, e.yaw, iron, 6, 0.0f, 2.0f, 0.5f, 0.85f);
+    addProp(boxMesh_, cagePos + Vec3{0.0f, 3.2f, 0.0f}, {3.0f, 0.14f, 3.0f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
+    for (float sx : {-1.4f, 1.4f})
+        for (float sz : {-1.4f, 1.4f})
+            addProp(boxMesh_, cagePos + side * sx + fwd * sz, {0.12f, 3.2f, 0.12f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.32f, 1.0f);
+    addProp(boxMesh_, cagePos + Vec3{0.0f, 2.85f, 0.0f}, {0.3f, 0.3f, 0.3f}, e.yaw, lantern, 7, 2.8f, 4.5f, 0.25f, 0.0f);
+    const float gateClosed = ridingThis ? travel_.gate() : 0.0f;
+    const float gateY = cageY + 2.6f * (1.0f - gateClosed) + 0.1f;
+    const float gateH = 0.2f + 2.1f * gateClosed;
+    addProp(boxMesh_, Vec3{e.pos.x, gateY, e.pos.y} + fwd * 1.42f, {2.7f, gateH, 0.08f}, e.yaw, brass, 6, 0.0f, 4.0f, 0.35f, 1.0f);
+}
+
+void Game::addTrain(const ElevatorSite& e, float platformY, float runOffset, float doorsClosed) {
+    const Vec2 axis = e.trackAxis();
+    const Vec2 centre = e.vehicleCentre() + axis * runOffset;
+    const Vec3 origin{centre.x, platformY - TRAIN_PLATFORM_HEIGHT, centre.y};
+    const Mat4 model = Mat4::translate(origin) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, e.yaw));
+    if (pbrBank_.find(TRAIN_MODEL)) {
+        pbrBank_.appendPropPbr(TRAIN_MODEL, model, true, renderer_->pbrItems);
+        const float doorSlide = (1.0f - doorsClosed) * TRAIN_DOOR_TRAVEL;
+        const Mat4 door = model * Mat4::translate({doorSlide, 0.0f, 0.0f});
+        pbrBank_.appendPropPbr(TRAIN_DOOR_MODEL, door, false, renderer_->pbrItems);
+        return;
+    }
+    const Vec3 body = srgb(0.20f, 0.12f, 0.08f), brass = srgb(0.76f, 0.56f, 0.24f);
+    for (int car = -1; car <= 1; ++car) {
+        const Vec3 at = origin + Vec3{axis.x, 0.0f, axis.y} * (float(car) * TRAIN_CAR_PITCH) + Vec3{0.0f, 2.1f, 0.0f};
+        addProp(boxMesh_, at, {TRAIN_CAR_LENGTH, 2.8f, 2.7f}, e.yaw + PI * 0.5f, body, 6, 0.0f, 3.0f, 0.5f, 0.2f);
+        addProp(boxMesh_, at + Vec3{0.0f, 1.55f, 0.0f}, {TRAIN_CAR_LENGTH, 0.3f, 2.9f}, e.yaw + PI * 0.5f, brass, 6, 0.0f, 4.0f, 0.35f, 1.0f);
+    }
+}
+
+Vec3 Game::transitRideOffset(const ElevatorSite& e) const {
+    if (e.mode == TransitMode::Train) {
+        const Vec2 run = e.trackAxis() * travel_.trainOffset();
+        return {run.x, 0.0f, run.y};
+    }
+    return {0.0f, travel_.cageOffset(), 0.0f};
 }
 
 void Game::addTelegraphMarkers() {
@@ -1545,17 +1606,18 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
     anim.stowReach = int(modelOf(a).reach);
-    float cageLift = 0.0f;
+    Vec3 ride{0.0f, 0.0f, 0.0f};
     if (travel_.active() && travel_.inCage() > 0.0f && a.faction == Faction::Player && travel_.elevator() >= 0 &&
         travel_.elevator() < int(map_.elevators.size())) {
         const ElevatorSite& e = map_.elevators[size_t(travel_.elevator())];
         const float blend = travel_.inCage();
-        anim.pos.x += (e.pos.x - anim.pos.x) * blend;
-        anim.pos.z += (e.pos.y - anim.pos.z) * blend;
-        cageLift = travel_.cageOffset();
+        const Vec2 board = e.vehicleCentre();
+        anim.pos.x += (board.x - anim.pos.x) * blend;
+        anim.pos.z += (board.y - anim.pos.z) * blend;
+        ride = transitRideOffset(e);
     }
     animator.evaluate(anim, sim_->ground(), pose, root);
-    if (cageLift != 0.0f) root = Mat4::translate({0, cageLift, 0}) * root;
+    if (ride.x != 0.0f || ride.y != 0.0f || ride.z != 0.0f) root = Mat4::translate(ride) * root;
     if (inTurnaroundPose(a)) {
         static const Pose turnaround = characterTurnaroundPose(opts_.turnaroundArmDegrees * PI / 180.0f, opts_.turnaroundLegDegrees * PI / 180.0f,
                                                               {opts_.turnaroundArmForwardDegrees * PI / 180.0f, opts_.turnaroundElbowDegrees * PI / 180.0f,
@@ -1928,6 +1990,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
+    if (authoredMap_.loaded) worldStream_.update(camera_, renderer_->staticPbrScene);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;

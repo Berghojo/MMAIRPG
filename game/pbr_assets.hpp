@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "engine/anim/skeleton.hpp"
@@ -38,7 +39,12 @@ public:
     /** heroes = false: only the walker and raid boss glbs; bodies, hair, armour and weapons stay on the sculpt path. */
     void preloadAllCharacterAssets(mm::MeshPool& pool, bool heroes);
     void preloadAllEnvAssets(mm::MeshPool& pool);
+    /** Registers the materials of every glb loaded since the last call. */
     void registerMaterials(mm::PbrMaterialLibrary& lib);
+    /** Number of glbs loaded so far; forgetSince(n) drops every glb loaded after the first n (their pool data goes with MeshPool::truncate). */
+    size_t glbCount() const { return order_.size(); }
+    void forgetSince(size_t count);
+    /** Every glb below models/env except the per-map district folders (loaded with their map). */
 
     const UploadedGlb* find(const std::string& relPath) const;
     const mm::Skeleton& skeleton() const;
@@ -52,6 +58,8 @@ public:
 private:
     std::unordered_map<std::string, UploadedGlb> glbs_;
     std::vector<std::string> order_;
+    size_t registered_ = 0;
+    std::unordered_set<std::string> sharedImagesLoaded_;
 };
 
 }  // namespace game

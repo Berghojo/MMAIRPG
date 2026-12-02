@@ -48,6 +48,7 @@ const char* menuTitle(MenuPage p) {
 }
 // controls page metrics (1080p px, times the page's text factor)
 constexpr float CTRL_LINE = 27, CTRL_HEAD = 34, CTRL_KEY = 21, CTRL_TEXT = 15;
+constexpr int ELEVATOR_METRES_PER_LEVEL = 340;
 
 /** The bottom hint line: key + action pairs from the controls table ("WASD LAUFEN" -> "WASD", "LAUFEN"). */
 const std::vector<std::pair<std::string, std::string>>& hintPairs() {
@@ -176,6 +177,19 @@ void Game::drawHud(int w, int h) {
     batch_->end();
 }
 
+std::string Game::transitJourneyTitle() const {
+    const MapInfo& dst = mapInfo(travel_.to());
+    if (travel_.mode() == TransitMode::Train) return fmt("%s  \xC2\xB7  BAHNFAHRT", dst.city);
+    const bool down = mapLevel(travel_.to()) < mapLevel(travel_.from());
+    return fmt("%s  \xC2\xB7  AUFZUG %s", dst.city, down ? "ABWAERTS" : "AUFWAERTS");
+}
+
+std::string Game::transitRouteLine(const MapInfo& src, const MapInfo& dst) const {
+    if (travel_.mode() == TransitMode::Train) return fmt("Bahnhof %s  ->  Bahnhof %s", src.name, dst.name);
+    const int depth = std::abs(mapLevel(travel_.to()) - mapLevel(travel_.from())) * ELEVATOR_METRES_PER_LEVEL;
+    return fmt("%s  ->  %s  \xC2\xB7  %d m Schacht", src.name, dst.name, depth);
+}
+
 void Game::drawElevatorScreen(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const float fade = std::clamp(travel_.fade(), 0.0f, 1.0f);
@@ -189,14 +203,14 @@ void Game::drawElevatorScreen(const hud::Kit& K, int w, int h) {
     for (const float bx : {px + 12 * u, px + pw - 12 * u})
         for (const float by : {py + 12 * u, py + ph - 12 * u})
             K.diamond(bx, by, 10 * u, hud::withAlpha(hud::GOLD, a), hud::withAlpha(hud::INK, a));
-    K.text("AETHERHAVEN  \xC2\xB7  AUFZUGFAHRT", cx, py + 34 * u, K.label(14, hud::withAlpha(hud::GOLD, a)).at(Align::Center, VAlign::Middle));
+    K.text(transitJourneyTitle(), cx, py + 34 * u, K.label(14, hud::withAlpha(hud::GOLD, a)).at(Align::Center, VAlign::Middle));
     K.ornament(cx, py + 54 * u, pw - 96 * u, hud::withAlpha(hud::GOLD_DEEP, a * 0.9f));
     const MapInfo& dst = mapInfo(travel_.to());
     const MapInfo& src = mapInfo(travel_.from());
     K.text(dst.name, cx, py + 96 * u, K.title(42, hud::withAlpha(hud::TEXT, a)).at(Align::Center, VAlign::Middle));
     K.text(dst.motto, cx, py + 134 * u, K.body(17, hud::withAlpha(hud::GOLD, a * 0.92f)).at(Align::Center, VAlign::Middle));
     K.ornament(cx, py + 158 * u, pw - 140 * u, hud::withAlpha(hud::GOLD_DEEP, a * 0.7f));
-    K.text(fmt("%s  ->  %s", src.name, dst.name), cx, py + 178 * u, K.label(13, hud::withAlpha(hud::DIM, a)).at(Align::Center, VAlign::Middle));
+    K.text(transitRouteLine(src, dst), cx, py + 178 * u, K.label(13, hud::withAlpha(hud::DIM, a)).at(Align::Center, VAlign::Middle));
     float progress = 0.55f;
     if (travel_.phase() == Travel::Phase::Descending) progress = 0.05f + 0.45f * fade;
     else if (travel_.phase() == Travel::Phase::Arriving) progress = 0.60f + 0.40f * (1.0f - fade);
@@ -427,7 +441,8 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
     if (!run.active) {
         if (!travel_.active())
             if (const int lift = sim_->nearElevator(); lift >= 0) {
-                prompt("E", fmt("Aufzug nach %s", map_.elevators[size_t(lift)].label.c_str()));
+                const ElevatorSite& site = map_.elevators[size_t(lift)];
+                prompt("E", fmt("%s nach %s", transitVehicleName(site.mode), site.label.c_str()));
                 return;
             }
         if (hasDungeon_) {

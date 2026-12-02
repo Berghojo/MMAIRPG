@@ -106,8 +106,15 @@ public:
     MeshRegion reserve(uint32_t vertices, uint32_t indices);
     bool rewrite(const MeshRegion& region, const std::vector<MeshVertex>& vertices, const std::vector<SkinInfluence>& skin,
                  const std::vector<uint32_t>& indices);
-    /** Uploads everything added so far (call once after loading). */
+    struct Mark {
+        size_t vertices = 0, indices = 0;
+    };
+    /** Everything added after mark() can be dropped with truncate() and replaced, e.g. per map. */
+    Mark mark() const { return {vertices_.size(), indices_.size()}; }
+    void truncate(Mark m);
+    /** Uploads everything added so far; may be called again after truncate()/add() (VAOs that bind the pool must rebind). */
     void upload();
+    uint32_t generation() const { return generation_; }
     gl::GLuint vao() const { return vao_; }
     gl::GLuint vbo() const { return vbo_.id(); }
     gl::GLuint ibo() const { return ibo_.id(); }
@@ -123,6 +130,7 @@ private:
     std::vector<SkinInfluence> skin_;  // parallel to vertices_ (zero for rigid meshes)
     Buffer vbo_, ibo_, skinVbo_;
     gl::GLuint vao_ = 0;
+    uint32_t generation_ = 0;
 };
 
 void setupMeshVertexFormat(gl::GLuint vao);

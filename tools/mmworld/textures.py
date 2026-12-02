@@ -1,0 +1,386 @@
+"""Tileable surface textures for the hand-authored districts (albedo, normal, ORM, optional emissive).
+
+Every material is painted once into assets/models/env/tex/<name>_{bc,nm,orm,em}.png and shared by all district
+meshes through external glTF image URIs, so the engine uploads each texture once (cache key = file path).
+UVs are metres / MATERIALS[name].tile, see mesh.py.
+"""
+
+import math
+import os
+
+import numpy as np
+from PIL import Image
+
+SIZE = 512
+
+
+def _rng(name):
+    seed = 2166136261
+    for ch in name.encode("utf-8"):
+        seed = ((seed ^ ch) * 16777619) & 0xFFFFFFFF
+    return np.random.default_rng(seed)
+
+
+def value_noise(rng, size, cells):
+    grid = rng.random((cells, cells)).astype(np.float32)
+    t = np.arange(size, dtype=np.float32) * cells / size
+    i0 = np.floor(t).astype(int) % cells
+    i1 = (i0 + 1) % cells
+    f = t - np.floor(t)
+    f = f * f * (3 - 2 * f)
+    rows = grid[i0][:, i0] * (1 - f)[None, :] + grid[i0][:, i1] * f[None, :]
+    rows1 = grid[i1][:, i0] * (1 - f)[None, :] + grid[i1][:, i1] * f[None, :]
+    return rows * (1 - f)[:, None] + rows1 * f[:, None]
+
+
+def fbm(rng, size, base=4, octaves=5):
+    out = np.zeros((size, size), np.float32)
+    amp, total = 1.0, 0.0
+    for o in range(octaves):
+        out += value_noise(rng, size, base << o) * amp
+        total += amp
+        amp *= 0.5
+    return out / total
+
+
+def _grid_uv(size):
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    return x, y
+
+
+def _cells(u, v, cols, rows, stagger=0.5):
+    ry = v * rows
+    row = np.floor(ry)
+    rx = u * cols + (row % 2) * stagger
+    col = np.floor(rx)
+    return rx - col, ry - row, col, row
+
+
+def _hash2(a, b):
+    h = np.sin(a * 12.9898 + b * 78.233) * 43758.5453
+    return h - np.floor(h)
+
+
+def _normal_from_height(h, strength):
+    gx = np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)
+    gy = np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)
+    n = np.stack([-gx * strength, gy * strength, np.ones_like(h)], axis=-1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return n * 0.5 + 0.5
+
+
+def _block_pattern(u, v, cols, rows, joint, stagger=0.5, bevel=0.012):
+    fx, fy, col, row = _cells(u, v, cols, rows, stagger)
+    d = np.minimum(np.minimum(fx, 1 - fx) / cols, np.minimum(fy, 1 - fy) / rows)
+    mortar = d < joint
+    body = np.clip((d - joint) / bevel, 0, 1)
+    return mortar, body, _hash2(col, row)
+
+
+class TexSet:
+    def __init__(self, size=SIZE):
+        self.size = size
+        self.albedo = np.ones((size, size, 3), np.float32) * 0.5
+        self.height = np.zeros((size, size), np.float32)
+        self.ao = np.ones((size, size), np.float32)
+        self.rough = np.full((size, size), 0.8, np.float32)
+        self.metal = np.zeros((size, size), np.float32)
+        self.emissive = None
+        self.normal_strength = 4.0
+
+
+def _rgb(c):
+    return np.array(c, np.float32)[None, None, :] / 255.0
+
+
+def paint_masonry(name, stone, mortar_rgb, cols, rows, joint=0.006, variation=0.16, rough=0.82, stagger=0.5):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    mortar, body, tone = _block_pattern(u, v, cols, rows, joint, stagger)
+    grain = fbm(rng, t.size, 8, 5)
+    blotch = fbm(rng, t.size, 3, 3)
+    shade = 1 - variation + 2 * variation * tone
+    col = _rgb(stone) * (shade * (0.86 + 0.24 * grain) * (0.9 + 0.2 * blotch))[..., None]
+    t.albedo = np.where(mortar[..., None], _rgb(mortar_rgb) * (0.85 + 0.3 * grain)[..., None], col)
+    t.height = np.where(mortar, -0.6, 0.25 * body + 0.18 * grain)
+    t.ao = np.where(mortar, 0.6, 0.85 + 0.15 * body)
+    t.rough = np.where(mortar, 0.92, rough - 0.08 * grain)
+    return t
+
+
+def paint_cobble(name, stone, joint_rgb, size_cells=14):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    fx, fy, col, row = _cells(u, v, size_cells, size_cells, 0.5)
+    cx, cy = fx - 0.5, fy - 0.5
+    r = np.sqrt((cx * 1.05) ** 2 + (cy * 1.2) ** 2)
+    dome = np.clip(1 - r / 0.5, 0, 1)
+    tone = _hash2(col, row)
+    grain = fbm(rng, t.size, 16, 4)
+    joint = dome < 0.12
+    t.albedo = np.where(joint[..., None], _rgb(joint_rgb) * (0.8 + 0.3 * grain)[..., None],
+                        _rgb(stone) * ((0.78 + 0.34 * tone) * (0.85 + 0.25 * grain))[..., None])
+    t.height = np.sqrt(dome) * 0.9 + grain * 0.1
+    t.ao = 0.55 + 0.45 * np.sqrt(dome)
+    t.rough = np.where(joint, 0.95, 0.62 + 0.2 * grain)
+    t.normal_strength = 6.0
+    return t
+
+
+def paint_planks(name, wood, cols=6, rows=1.5, gap_rgb=(30, 20, 14)):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    fx, fy, col, row = _cells(v, u, cols, rows, 0.37)
+    gap = (np.minimum(fx, 1 - fx) < 0.03) | (np.minimum(fy, 1 - fy) < 0.006)
+    tone = _hash2(col, row)
+    rings = np.sin((u * 3 + fbm(rng, t.size, 4, 3) * 2.2) * 40.0 + tone * 30) * 0.5 + 0.5
+    t.albedo = np.where(gap[..., None], _rgb(gap_rgb), _rgb(wood) * ((0.8 + 0.3 * tone) * (0.86 + 0.18 * rings))[..., None])
+    t.height = np.where(gap, -0.5, rings * 0.1)
+    t.ao = np.where(gap, 0.5, 0.95)
+    t.rough = np.where(gap, 0.95, 0.7 + 0.1 * rings)
+    return t
+
+
+def paint_plaster(name, colour, stain=0.18):
+    rng = _rng(name)
+    t = TexSet()
+    grain = fbm(rng, t.size, 16, 5)
+    blotch = fbm(rng, t.size, 2, 4)
+    t.albedo = _rgb(colour) * ((1 - stain) + stain * 1.6 * blotch)[..., None] * (0.94 + 0.12 * grain)[..., None]
+    t.height = grain * 0.5
+    t.ao = 0.9 + 0.1 * blotch
+    t.rough = 0.88 + 0.08 * grain
+    t.normal_strength = 2.0
+    return t
+
+
+def paint_roof_tiles(name, colour, cols=10, rows=14, slate=False):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    fx, fy, col, row = _cells(u, v, cols, rows, 0.5)
+    tone = _hash2(col, row)
+    overlap = fy
+    edge = np.minimum(fx, 1 - fx) < 0.04
+    grain = fbm(rng, t.size, 12, 4)
+    shade = (0.75 + 0.3 * tone) * (0.55 + 0.45 * overlap) * (0.9 + 0.15 * grain)
+    t.albedo = _rgb(colour) * shade[..., None]
+    t.albedo = np.where(edge[..., None], t.albedo * 0.55, t.albedo)
+    t.height = overlap * 0.8 - edge * 0.4
+    t.ao = 0.55 + 0.45 * overlap
+    t.rough = (0.55 if slate else 0.75) + 0.2 * grain
+    return t
+
+
+def paint_metal(name, colour, rough, metal, rivets=0, patina=None, scratch=0.15):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    grain = fbm(rng, t.size, 24, 4)
+    blotch = fbm(rng, t.size, 3, 4)
+    t.albedo = _rgb(colour) * (0.85 + 0.25 * blotch)[..., None] * (1 - scratch + scratch * 2 * grain)[..., None]
+    t.rough = np.full((t.size, t.size), rough, np.float32) + 0.15 * (blotch - 0.5)
+    t.metal = np.full((t.size, t.size), metal, np.float32)
+    t.height = grain * 0.15
+    if patina is not None:
+        mask = np.clip((blotch - 0.45) * 4, 0, 1)
+        t.albedo = t.albedo * (1 - mask[..., None]) + _rgb(patina) * mask[..., None]
+        t.metal *= 1 - mask
+        t.rough = t.rough * (1 - mask) + 0.85 * mask
+    if rivets:
+        fx, fy, _, _ = _cells(u, v, rivets, rivets, 0.0)
+        seam = (np.minimum(fy, 1 - fy) < 0.02)
+        rr = np.sqrt((fx - 0.5) ** 2 * 0 + (np.minimum(fx, 1 - fx) - 0.06) ** 2 + (fy - 0.5) ** 2)
+        dots = np.clip(1 - rr / 0.035, 0, 1)
+        t.height += dots * 1.2 - seam * 0.6
+        t.ao *= 1 - seam * 0.4
+    t.normal_strength = 3.0
+    return t
+
+
+def paint_ground(name, colour_a, colour_b, pebbles=0.0, rough=0.95):
+    rng = _rng(name)
+    t = TexSet()
+    big = fbm(rng, t.size, 4, 5)
+    fine = fbm(rng, t.size, 32, 3)
+    mix = np.clip((big - 0.35) * 2.5, 0, 1)
+    t.albedo = (_rgb(colour_a) * (1 - mix[..., None]) + _rgb(colour_b) * mix[..., None]) * (0.82 + 0.3 * fine)[..., None]
+    t.height = big * 0.6 + fine * 0.4
+    if pebbles > 0:
+        u, v = _grid_uv(t.size)
+        fx, fy, col, row = _cells(u, v, 40, 40, 0.5)
+        r = np.sqrt((fx - 0.5) ** 2 + (fy - 0.5) ** 2)
+        keep = _hash2(col, row) < pebbles
+        stone = np.clip(1 - r / 0.32, 0, 1) * keep
+        t.albedo = t.albedo * (1 - stone[..., None] * 0.4) + stone[..., None] * 0.4 * _rgb((150, 145, 135))
+        t.height += stone * 0.8
+    t.ao = 0.75 + 0.25 * fine
+    t.rough = np.full((t.size, t.size), rough, np.float32)
+    t.normal_strength = 3.0
+    return t
+
+
+def paint_grass(name):
+    rng = _rng(name)
+    t = paint_ground(name, (88, 112, 50), (124, 128, 62))
+    blades = fbm(rng, t.size, 64, 2)
+    t.albedo *= (0.8 + 0.4 * blades)[..., None]
+    return t
+
+
+def paint_rock(name, colour, strata=True):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    big = fbm(rng, t.size, 3, 6)
+    fine = fbm(rng, t.size, 24, 3)
+    bands = np.sin((v + big * 0.35) * math.pi * 9) * 0.5 + 0.5 if strata else big
+    crack = np.abs(fbm(rng, t.size, 6, 3) - 0.5) < 0.006
+    t.albedo = _rgb(colour) * ((0.72 + 0.32 * bands) * (0.85 + 0.25 * fine))[..., None]
+    t.albedo = np.where(crack[..., None], t.albedo * 0.7, t.albedo)
+    t.height = big * 1.2 + bands * 0.3 - crack * 0.8
+    t.ao = 0.7 + 0.3 * big
+    t.rough = 0.88 + 0.08 * fine
+    t.normal_strength = 5.0
+    return t
+
+
+def paint_window(name, frame_rgb, glass_rgb, glow_rgb, panes=(2, 3), glow=1.0):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    fx, fy, _, _ = _cells(u, v, panes[0], panes[1], 0.0)
+    bar = (np.minimum(fx, 1 - fx) < 0.05) | (np.minimum(fy, 1 - fy) < 0.05)
+    grad = 0.65 + 0.35 * (1 - v)
+    noise = fbm(rng, t.size, 6, 3)
+    t.albedo = np.where(bar[..., None], _rgb(frame_rgb), _rgb(glass_rgb) * (0.8 + 0.3 * noise)[..., None])
+    t.height = np.where(bar, 0.6, -0.2)
+    t.rough = np.where(bar, 0.6, 0.08)
+    t.metal = np.where(bar, 0.0, 0.0)
+    t.emissive = np.where(bar[..., None], 0.0, _rgb(glow_rgb) * (grad * (0.7 + 0.5 * noise) * glow)[..., None])
+    return t
+
+
+def paint_fabric(name, colour, trim=None, stripes=0):
+    rng = _rng(name)
+    t = TexSet()
+    u, v = _grid_uv(t.size)
+    weave = (np.sin(u * t.size * 1.1) * np.sin(v * t.size * 1.1)) * 0.5 + 0.5
+    fold = fbm(rng, t.size, 3, 3)
+    t.albedo = _rgb(colour) * ((0.8 + 0.2 * weave) * (0.75 + 0.45 * fold))[..., None]
+    if stripes:
+        s = (np.floor(u * stripes) % 2) == 0
+        t.albedo = np.where(s[..., None], t.albedo, t.albedo * 0.6 + _rgb(trim or (220, 200, 150)) * 0.4)
+    if trim is not None:
+        band = (v < 0.06) | (v > 0.94)
+        t.albedo = np.where(band[..., None], _rgb(trim), t.albedo)
+    t.height = weave * 0.2 + fold * 0.6
+    t.rough = 0.92
+    t.normal_strength = 2.0
+    return t
+
+
+def paint_water(name):
+    rng = _rng(name)
+    t = TexSet()
+    ripple = fbm(rng, t.size, 8, 4)
+    t.albedo = _rgb((46, 82, 88)) * (0.8 + 0.4 * ripple)[..., None]
+    t.height = ripple
+    t.rough = np.full((t.size, t.size), 0.06, np.float32)
+    t.normal_strength = 2.5
+    return t
+
+
+def paint_wallpaper(name, base, figure):
+    rng = _rng(name)
+    t = paint_plaster(name, base, 0.08)
+    u, v = _grid_uv(t.size)
+    fx, fy, _, _ = _cells(u, v, 6, 8, 0.5)
+    motif = np.clip(1 - np.sqrt((fx - 0.5) ** 2 * 4 + (fy - 0.5) ** 2) / 0.32, 0, 1) > 0.5
+    stripe = np.minimum(fx, 1 - fx) < 0.03
+    m = motif | stripe
+    t.albedo = np.where(m[..., None], t.albedo * 0.5 + _rgb(figure) * 0.5, t.albedo)
+    lower = v > 0.72
+    t.albedo = np.where(lower[..., None], t.albedo * 0.7, t.albedo)
+    return t
+
+
+def paint_ballast(name):
+    t = paint_ground(name, (92, 84, 74), (70, 66, 62), pebbles=0.85, rough=0.95)
+    t.normal_strength = 6.0
+    return t
+
+
+MATERIALS = {}
+
+
+def _register(name, painter, tile, metallic=0.0, emissive=0.0, double_sided=False):
+    MATERIALS[name] = {"painter": painter, "tile": tile, "metallic": metallic, "emissive": emissive, "double_sided": double_sided}
+
+
+_register("cobble", lambda: paint_cobble("cobble", (128, 120, 108), (58, 54, 50)), 2.0)
+_register("cobble_dark", lambda: paint_cobble("cobble_dark", (78, 76, 74), (34, 32, 30)), 2.0)
+_register("flagstone", lambda: paint_masonry("flagstone", (168, 158, 140), (92, 86, 78), 3, 3, 0.007, 0.1, 0.78), 3.0)
+_register("ashlar", lambda: paint_masonry("ashlar", (196, 184, 160), (150, 140, 124), 2, 5, 0.005, 0.08, 0.8), 3.0)
+_register("ashlar_dark", lambda: paint_masonry("ashlar_dark", (118, 110, 100), (70, 66, 60), 2, 5, 0.005, 0.1, 0.84), 3.0)
+_register("brick_red", lambda: paint_masonry("brick_red", (138, 66, 46), (150, 140, 124), 4, 12, 0.006, 0.22, 0.86), 1.6)
+_register("brick_soot", lambda: paint_masonry("brick_soot", (82, 52, 42), (64, 60, 56), 4, 12, 0.006, 0.25, 0.9), 1.6)
+_register("plaster_cream", lambda: paint_plaster("plaster_cream", (214, 200, 170)), 3.0)
+_register("plaster_ochre", lambda: paint_plaster("plaster_ochre", (196, 150, 92)), 3.0)
+_register("plaster_grey", lambda: paint_plaster("plaster_grey", (150, 148, 140), 0.3), 3.0)
+_register("timber", lambda: paint_planks("timber", (78, 52, 34), 3, 1.0), 2.0)
+_register("planks", lambda: paint_planks("planks", (124, 88, 56)), 2.0)
+_register("planks_dark", lambda: paint_planks("planks_dark", (70, 50, 36)), 2.0)
+_register("slate", lambda: paint_roof_tiles("slate", (64, 68, 76), 9, 16, True), 2.0)
+_register("roof_tile", lambda: paint_roof_tiles("roof_tile", (150, 74, 50)), 2.0)
+_register("copper", lambda: paint_metal("copper", (110, 160, 140), 0.6, 0.2, patina=(84, 140, 120)), 2.0, 0.2)
+_register("brass", lambda: paint_metal("brass", (196, 150, 70), 0.35, 1.0, scratch=0.1), 1.0, 1.0)
+_register("iron", lambda: paint_metal("iron", (52, 52, 54), 0.55, 0.9, rivets=4), 1.5, 0.9)
+_register("iron_rust", lambda: paint_metal("iron_rust", (70, 56, 48), 0.7, 0.6, rivets=3, patina=(120, 62, 34)), 1.5, 0.6)
+_register("rail", lambda: paint_metal("rail", (90, 86, 82), 0.4, 1.0), 1.0, 1.0)
+_register("glass_lit", lambda: paint_window("glass_lit", (52, 40, 30), (90, 74, 46), (255, 176, 92), (2, 3), 1.0), 1.0, 0.0, 2.0)
+_register("glass_dark", lambda: paint_window("glass_dark", (40, 34, 30), (40, 52, 60), (40, 60, 80), (2, 3), 0.1), 1.0, 0.0, 0.3)
+_register("glass_teal", lambda: paint_window("glass_teal", (30, 40, 40), (40, 90, 86), (80, 255, 220), (3, 4), 1.0), 1.0, 0.0, 2.5)
+_register("rock", lambda: paint_rock("rock", (118, 110, 98)), 6.0)
+_register("rock_dark", lambda: paint_rock("rock_dark", (60, 62, 64)), 6.0)
+_register("grass", lambda: paint_grass("grass"), 4.0)
+_register("dirt", lambda: paint_ground("dirt", (96, 76, 54), (120, 98, 70), 0.3), 4.0)
+_register("field", lambda: paint_ground("field", (120, 104, 54), (150, 132, 66)), 5.0)
+_register("ballast", lambda: paint_ballast("ballast"), 2.0)
+_register("water", lambda: paint_water("water"), 6.0)
+_register("fabric_red", lambda: paint_fabric("fabric_red", (130, 26, 24), (210, 170, 80)), 2.0, 0.0, 0.0, True)
+_register("fabric_green", lambda: paint_fabric("fabric_green", (40, 86, 56), (220, 200, 150), 8), 2.0, 0.0, 0.0, True)
+_register("fabric_blue", lambda: paint_fabric("fabric_blue", (40, 60, 110), (200, 180, 120)), 2.0, 0.0, 0.0, True)
+_register("wallpaper_green", lambda: paint_wallpaper("wallpaper_green", (70, 96, 72), (180, 160, 100)), 2.0)
+_register("wallpaper_red", lambda: paint_wallpaper("wallpaper_red", (120, 50, 44), (200, 160, 90)), 2.0)
+_register("lamp_glow", lambda: paint_window("lamp_glow", (60, 50, 30), (255, 210, 140), (255, 190, 110), (1, 1), 2.0), 1.0, 0.0, 4.0)
+_register("neon_red", lambda: paint_window("neon_red", (40, 10, 10), (220, 40, 50), (255, 40, 60), (1, 1), 2.0), 1.0, 0.0, 4.0)
+_register("molten", lambda: paint_window("molten", (60, 20, 8), (255, 120, 30), (255, 110, 20), (1, 1), 2.0), 2.0, 0.0, 5.0)
+_register("reactor", lambda: paint_window("reactor", (20, 40, 40), (90, 255, 220), (80, 255, 210), (1, 4), 2.0), 2.0, 0.0, 5.0)
+
+
+def _save(arr, path):
+    Image.fromarray(np.clip(arr * 255.0 + 0.5, 0, 255).astype(np.uint8)).save(path, optimize=True)
+
+
+def write_material_textures(out_dir, names=None):
+    os.makedirs(out_dir, exist_ok=True)
+    written = {}
+    for name, spec in MATERIALS.items():
+        if names is not None and name not in names:
+            continue
+        files = {k: os.path.join(out_dir, f"{name}_{k}.png") for k in ("bc", "nm", "orm", "em")}
+        t = spec["painter"]()
+        if not all(os.path.exists(files[k]) for k in ("bc", "nm", "orm")):
+            _save(np.broadcast_to(np.clip(t.albedo, 0, 1), (t.size, t.size, 3)), files["bc"])
+            _save(_normal_from_height(np.broadcast_to(t.height, (t.size, t.size)).astype(np.float32), t.normal_strength), files["nm"])
+            full = (t.size, t.size)
+            orm = [np.broadcast_to(np.clip(c, lo, 1), full) for c, lo in ((t.ao, 0), (t.rough, 0.04), (t.metal, 0))]
+            _save(np.stack(orm, axis=-1), files["orm"])
+            if t.emissive is not None:
+                _save(np.broadcast_to(np.clip(t.emissive, 0, 1), (t.size, t.size, 3)), files["em"])
+        written[name] = {k: os.path.basename(v) for k, v in files.items() if k != "em" or t.emissive is not None}
+    return written
