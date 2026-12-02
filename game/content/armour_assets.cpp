@@ -68,6 +68,12 @@ bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, i
     const char* name = nullptr;
     switch (head) {
         case Headwear::Goggles: name = "goggles"; break;
+        case Headwear::TopHat: name = "hat_top"; break;
+        case Headwear::WideHat: name = "hat_wide"; break;
+        case Headwear::GunnerHat: name = "hat_gunner"; break;
+        case Headwear::Bowler: name = "hat_bowler"; break;
+        case Headwear::FlatCap: name = "cap_flat"; break;
+        case Headwear::Hood: name = "hood"; break;
         case Headwear::PlagueMask: name = "plague_mask"; break;
         default: return false;
     }

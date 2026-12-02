@@ -2000,7 +2000,8 @@ TEST("Haare: unter Hueten ragt das Haar der Schuetzen nirgends heraus") {
 TEST("Haare: ein modellierter Hut behaelt sein Hutvolumen unsichtbar, und das Haar bleibt unter dem Modell") {
     const std::pair<int, const char*> modelledHats[] = {
         {game::IT_GUNNER_HAT, "armour/hat_gunner.mmm"}, {game::IT_MASKED_GUNNER_HAT, "armour/hat_gunner.mmm"},
-        {game::IT_WIDE_HAT, "armour/hat_wide.mmm"}, {game::IT_TOP_HAT, "armour/hat_top.mmm"}};
+        {game::IT_WIDE_HAT, "armour/hat_wide.mmm"}, {game::IT_TOP_HAT, "armour/hat_top.mmm"},
+        {game::IT_BOWLER, "armour/hat_bowler.mmm"}, {game::IT_FLAT_CAP, "armour/cap_flat.mmm"}};
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger})
         for (const auto& [hat, path] : modelledHats) {
             const std::optional<game::ModelAsset>& asset = game::cachedModelAsset(path);
