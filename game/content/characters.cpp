@@ -1037,6 +1037,7 @@ const char* archetypeName(Archetype a) {
 namespace {
 constexpr int GLOW_AMBER = 0;
 constexpr int GLOW_LANTERN = 1;
+constexpr int GLOW_AETHER = 3;
 constexpr int BLACKENED_BRONZE = 6;
 constexpr int DARK_STEEL = 1;
 constexpr int SADDLE_LEATHER = 2;
@@ -1090,9 +1091,9 @@ Appearance archetypeAppearance(Archetype a) {
             applyFace(p, SCHUETZE_FACE);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::GroomedBeard));
-            wear({IT_MASKED_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
+            wear({IT_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_AMBER);
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Gunslinger:
             p.species = Species::Human;
@@ -1104,7 +1105,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_QUIVER, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, 10), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_AMBER);
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Vanguard:
             p.species = Species::Human;
@@ -1112,7 +1113,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_AMBER);
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:
             p.species = Species::Human;
@@ -1122,7 +1123,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Topknot));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
             col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 11), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_AMBER);
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Mender:
             p.species = Species::Human;
@@ -1133,7 +1134,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Bun));
             wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
             col(C_SKIN, 1), col(C_HAIR, 3), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_LANTERN);
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Surgeon:
             p.species = Species::Human;
@@ -1142,7 +1143,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_FIELD_COAT, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_ROUNDED_PAULDRONS, IT_AETHER_PACK, IT_LANTERN_STAFF});
             col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
-                col(C_GLOW, GLOW_LANTERN);
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Striker:
             p.species = Species::Human;

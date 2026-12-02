@@ -11,7 +11,7 @@ Rules for every stream: read CLAUDE.md; no code comments; German user strings an
 
 Done:
 
-- Flat playtest lighting by default.
+- Optional flat playtest lighting toggle (`F12` / `--licht spieltest`).
 - Train and lift links between districts.
 - Innenstadt, Industriebezirk, Hafenviertel, Die Tiefe, Wissenschaftsbezirk, Aussenbezirk and Atoxic authored on
   terrain with walkable buildings.
@@ -27,6 +27,12 @@ Done:
   (`connect_skybridges` wired into `District.weld`) connecting facing multi-storey buildings with arched/covered
   walkable skybridges, collision decks/guardrails, lanterns, and elevated nav links across all 7 districts; verified
   with unit test and dense skyline panoramas.
+- **Concept-art visual overhaul**: switched default lighting to full sunset PBR (`playtestLighting = false`, `F12`
+  toggles), raised `Stylized Atmospheric` bloom threshold to `1.65` with balanced exposure (`0.94`), composited sunlit
+  volumetric clouds over outdoor authored skies (`shaders_post.hpp`), upgraded all 39 procedural architectural textures
+  (tarnished antique brass, riveted gunmetal iron, deep mortar relief, wet reflective plaza flagstones), added
+  Gothic-Baroque pilasters/pediments/keystones/corbels and curved brass dome ribs to `kit.py`, hollowed out dormer
+  windows, and rebuilt dirigibles as brass-ribbed steampunk airships with lit cabin portholes (`scene.py`).
 - **Steam boost traversal** (holding Space while airborne applies upward steam thrust, renders a vertical curved
   tachometer-style `Dampf` gauge next to the character only during flight, emits steam plumes, preserves airborne
   altitude over walls/water for rooftop landing, and refills after landing; unit-tested).
@@ -34,7 +40,6 @@ Done:
 Open:
 
 - **More detailed houses** with an LOD chain: not started.
-- **Texture upgrade**: not started.
 - `assets/maps/*/navmesh.bin` files are generated locally and stay untracked.
 
 ## Armour (`feat/model-armour`)
@@ -43,15 +48,16 @@ Done:
 
 - Holsters, apron, harness, bandolier, three pauldrons, thigh guard, goggles, plague mask and packs.
 - Boot toecap, shin plate, boot straps, lantern hook, aether pack and the valkyrie circlet.
-- **Hats and headwear**: `hat_gunner`, `hat_wide`, `hat_top`, `hat_bowler`, `cap_flat`, `hood`, and `plague_mask`
-  refit in sculptor head-local space (0-1% sink across all 8 archetypes and all 8 modelled headwear pieces). Extended
-  `"Ruestung: Einsinktiefe"` test and `"ein modellierter Hut behaelt sein Hutvolumen"` are green; visually checked in
-  `mm_charview` closeups.
+- **Hats and headwear**: `hat_gunner` (now with twin brass goggles on the band), `hat_wide`, `hat_top`, `hat_bowler`,
+  `cap_flat`, `hood`, and `plague_mask` refit in sculptor head-local space (0-1% sink across all 8 archetypes and all
+  8 modelled headwear pieces). Extended `"Ruestung: Einsinktiefe"` test and `"ein modellierter Hut behaelt sein
+  Hutvolumen"` are green; visually checked in `mm_charview` closeups.
 - **Boot sole slabs**: clamped to floor level and trimmed to sleeker silhouettes (`armour_gear.cpp`, `sculpt_outfit.cpp`)
   with unit test `"Ruestung: Stiefelsohlen sinken nicht in den Boden"`.
-- **Concept-art armour refresh**: sleek tapered chevron `bracer_lamed`, gothic bevel `cuff_heavy`, refined
-  `elbow_cop_heavy`, eye-fitted `goggles`, brow-fitted `circlet_valkyrie`, and surface-snapped `cleaver_holster`
-  (`armour_hips.cpp`) — all passing `"Ruestung: Einsinktiefe"` and visually verified in `mm_charview`.
+- **Concept-art armour & weapon refresh**: sleek tapered chevron `bracer_lamed`, gothic bevel `cuff_heavy`, refined
+  `elbow_cop_heavy`, eye-fitted `goggles`, brow-fitted `circlet_valkyrie`, surface-snapped `cleaver_holster`, sculpted
+  gothic `helm_great` and compact `pauldron_wing`, sweeping crescent `cleaver`, and tapered gothic kite `tower_shield`
+  with oversized brass cogwheel — all passing `"Ruestung: Einsinktiefe"` and triangle budgets.
 
 Open:
 
@@ -77,10 +83,12 @@ Done:
 - **`NpcRoleMix`**: wired into `NpcSim::populate` per district (`game/sim/npc.*`, `game/game.cpp`) with unit test.
 - **Skin culling under modelled hats and hoods**: `cullSkinUnderModelledHeadwear` in `game/content/characters.cpp`
   with unit test.
-- **Concept-art back & skirt silhouettes**: tailored A-line flare and back-vent piping on `schuetze_duster` and
-  `feldscher_coat`, expanded `bollwerk_undersuit` back panel into sweeping brass-trimmed split war-skirt coattails, and
-  tailored Feldscher female's `IT_SHORT_FIELD_COAT` into a swallowtail battle-skirt with crimson inner lining and back
-  vent (`sculpt_outfit.cpp`).
+- **Concept-art palettes, looks & silhouettes**: deepened blackened bronze, gunmetal steel, antique gold, and oxblood
+  leather swatches (`appearance.cpp`), assigned luminous cyan aether glow (`GLOW_AETHER`) to Schuetze/Bollwerk/Feldscher
+  weapons and cores, switched Schuetze male to open-face bearded look under `IT_GUNNER_HAT`, tailored A-line flare and
+  back-vent piping on `schuetze_duster` and `feldscher_coat`, expanded `bollwerk_undersuit` back panel into sweeping
+  brass-trimmed split war-skirt coattails, and tailored Feldscher female's `IT_SHORT_FIELD_COAT` into a swallowtail
+  battle-skirt with crimson inner lining and back vent (`sculpt_outfit.cpp`).
 
 Open:
 

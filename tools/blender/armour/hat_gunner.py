@@ -26,6 +26,10 @@ def build(lod):
     model.add("hat", "PRIMARY", [crown, brim])
     if d["band"]:
         trim = [lathe([(CROWN * 1.045, BASE_Y + 0.004), (CROWN * 1.075, BASE_Y + 0.005), (CROWN * 1.075, BASE_Y + 0.03), (CROWN * 1.045, BASE_Y + 0.031)], d["band"], lift)]
+        for sx in (-1.0, 1.0):
+            cup = lathe([(0.0, 0.0), (0.019, 0.0), (0.022, 0.004), (0.022, 0.018), (0.016, 0.018), (0.016, 0.006), (0.0, 0.006)], 14,
+                        translate(sx * 0.034, BASE_Y + 0.024, CROWN * 1.10 - 0.008) @ rotate(sx * 16, "Y"))
+            trim.append(cup)
         model.add("band", "ACCENT", trim)
 
 

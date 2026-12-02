@@ -1477,7 +1477,7 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     for (const game::Appearance* a : {&sch, &bw, &fs, &kl}) CHECK(a->species == game::Species::Human);
     CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
     CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
-    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::IT_QUIVER && sch.item(game::EQ_HEAD) == game::IT_MASKED_GUNNER_HAT);
+    CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::IT_QUIVER && sch.item(game::EQ_HEAD) == game::IT_GUNNER_HAT);
     CHECK(sch.item(game::EQ_SHOULDERS) == game::IT_CRESTED_PAULDRONS);
     CHECK((game::equippedItem(sch, game::EQ_TOP).variant & (game::TV_TASSETS | game::TV_CROSS_HARNESS)) == (game::TV_TASSETS | game::TV_CROSS_HARNESS));
     CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);

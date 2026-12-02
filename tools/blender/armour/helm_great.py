@@ -12,12 +12,12 @@ LODS = [
     {"round": 10, "pipe": 0, "rivets": 0, "slits": 1, "bevel": 0, "stacks": 0},
 ]
 
-PROFILE = [(0, -0.045), (0.112, -0.045), (0.123, -0.01), (0.132, 0.03), (0.134, 0.1), (0.134, 0.165), (0.122, 0.21),
-           (0.108, 0.246), (0.078, 0.268), (0.045, 0.282), (0, 0.288)]
-SQUASH_X, SQUASH_Z = 0.93, 1.06
-FACE = [(-0.1, 0.0), (-0.105, 0.12), (-0.09, 0.2), (0.0, 0.215), (0.09, 0.2), (0.105, 0.12), (0.1, 0.0), (0.06, -0.05),
-        (0.0, -0.065), (-0.06, -0.05)]
-FACE_Z = 0.138 * SQUASH_Z + 0.004
+PROFILE = [(0, -0.045), (0.106, -0.045), (0.120, -0.005), (0.128, 0.04), (0.130, 0.11), (0.126, 0.175), (0.110, 0.225),
+           (0.088, 0.262), (0.058, 0.286), (0.028, 0.298), (0, 0.304)]
+SQUASH_X, SQUASH_Z = 0.91, 1.07
+FACE = [(-0.072, 0.01), (-0.088, 0.11), (-0.078, 0.185), (0.0, 0.205), (0.078, 0.185), (0.088, 0.11), (0.072, 0.01),
+        (0.045, -0.042), (0.0, -0.058), (-0.045, -0.042)]
+FACE_Z = 0.132 * SQUASH_Z + 0.002
 
 
 def facing(points):
@@ -29,15 +29,18 @@ def build(lod):
     model = Model(lod)
     face_matrix = translate(0, 0, FACE_Z) @ rotate(-90, "Y")
     slits = []
-    for k in range(d["slits"]):
-        x = -0.045 + 0.03 * k if d["slits"] > 1 else 0.0
-        h = 0.0065 if d["slits"] > 1 else 0.07
-        slits.append(facing([(x - h, 0.085), (x + h, 0.085), (x + h, 0.165), (x, 0.172), (x - h, 0.165)])[::-1])
+    if d["slits"] > 1:
+        slits.append(facing([(-0.056, 0.136), (0.056, 0.136), (0.052, 0.156), (0.0, 0.148), (-0.052, 0.156)])[::-1])
+        for k in range(3):
+            x = -0.028 + 0.028 * k
+            slits.append(facing([(x - 0.005, 0.042), (x + 0.005, 0.042), (x + 0.005, 0.102), (x, 0.110), (x - 0.005, 0.102)])[::-1])
+    else:
+        slits.append(facing([(-0.055, 0.132), (0.055, 0.132), (0.055, 0.156), (-0.055, 0.156)])[::-1])
     dome = lathe([(r, z) for r, z in PROFILE], d["round"], rotate(-90, "X"))
     dome.transform(scale(SQUASH_X, 1.0, SQUASH_Z))
-    parts = [dome, blade(facing(FACE), slits, 0.0065, face_matrix)]
+    parts = [dome, blade(facing(FACE), slits, 0.006, face_matrix)]
     model.add("shell", "PRIMARY", parts)
-    glow = [box((0, 0.128, FACE_Z - 0.012), (0.075, 0.05, 0.003))]
+    glow = [box((0, 0.144, FACE_Z - 0.012), (0.062, 0.018, 0.003))]
     model.add("visor", "GLOW", glow)
     if lod > 1:
         return

@@ -13,20 +13,19 @@ LODS = [
     {"round": 5, "hole": 0, "ridges": False, "rivets": False, "detail": False, "belly": 2},
 ]
 
-HEEL_Z = 0.078
-SPINE_Y = -0.012
-SPINE_END_Z = 0.69
-TIP = (0.785, -0.305)
-EDGE_HEEL = (0.095, -0.275)
-EDGE_DEPTH = -0.29
-EDGE_BELLY = 0.032
-HOLES = [(0.22, -0.105, 0.028), (0.32, -0.107, 0.028), (0.42, -0.108, 0.027), (0.515, -0.107, 0.024),
-         (0.6, -0.104, 0.017)]
-SPINE_HALF = 0.0058
+HEEL_Z = 0.075
+SPINE_Y = -0.008
+SPINE_END_Z = 0.72
+TIP = (0.835, -0.055)
+EDGE_HEEL = (0.105, -0.225)
+EDGE_DEPTH = -0.255
+EDGE_BELLY = 0.068
+HOLES = [(0.23, -0.105, 0.032), (0.34, -0.112, 0.029), (0.45, -0.106, 0.025), (0.555, -0.092, 0.019)]
+SPINE_HALF = 0.0062
 EDGE_HALF = 0.0011
-HEEL_PLATE = [(0.082, -0.205), (0.15, -0.205), (0.172, -0.13), (0.152, -0.032), (0.082, -0.032)]
-HEEL_RIVETS = [(0.1, -0.18), (0.1, -0.06), (0.145, -0.12)]
-GEAR_CENTRE_ZY = (0.118, -0.118)
+HEEL_PLATE = [(0.082, -0.195), (0.16, -0.195), (0.19, -0.11), (0.165, -0.022), (0.082, -0.022)]
+HEEL_RIVETS = [(0.102, -0.17), (0.102, -0.05), (0.155, -0.11)]
+GEAR_CENTRE_ZY = (0.125, -0.108)
 
 
 def smoothstep(a, b, x):
@@ -35,21 +34,32 @@ def smoothstep(a, b, x):
 
 
 def half_thickness(z, y):
-    return EDGE_HALF + (SPINE_HALF - EDGE_HALF) * smoothstep(-0.29, -0.1, y)
+    return EDGE_HALF + (SPINE_HALF - EDGE_HALF) * smoothstep(-0.29, -0.06, y)
 
 
 def edge_line(samples):
     points = []
     for k in range(1, samples + 1):
         t = k / samples
-        z = EDGE_HEEL[0] + (TIP[0] - 0.02 - EDGE_HEEL[0]) * t
-        points.append((z, EDGE_DEPTH - EDGE_BELLY * math.sin(math.pi * t) * (1 - 0.4 * t)))
+        z = EDGE_HEEL[0] + (TIP[0] - EDGE_HEEL[0]) * t
+        curve = -0.225 * (1.0 - t) - 0.055 * t - EDGE_BELLY * math.sin(math.pi * (t ** 0.82))
+        points.append((z, curve))
+    return points
+
+
+def spine_line(samples):
+    points = []
+    for k in range(1, samples):
+        t = k / samples
+        z = SPINE_END_Z + (HEEL_Z + 0.03 - SPINE_END_Z) * t
+        arch = 0.026 * math.sin(math.pi * t) - 0.018 * (1.0 - t)
+        points.append((z, SPINE_Y + arch))
     return points
 
 
 def outline(d):
-    heel = [(HEEL_Z, SPINE_Y - 0.045), (HEEL_Z + 0.004, -0.2), EDGE_HEEL]
-    return heel + edge_line(d["belly"]) + [TIP, (SPINE_END_Z, SPINE_Y), (HEEL_Z + 0.03, SPINE_Y)]
+    heel = [(HEEL_Z, SPINE_Y - 0.035), (HEEL_Z + 0.015, -0.155), EDGE_HEEL]
+    return heel + edge_line(d["belly"]) + [TIP, (SPINE_END_Z, SPINE_Y - 0.018)] + spine_line(max(4, d["belly"] // 2)) + [(HEEL_Z + 0.03, SPINE_Y)]
 
 
 def circle(centre, radius, segments):
@@ -64,14 +74,15 @@ def blade_iron(model, d):
 
 
 def heel_brass(model, d):
-    plate_x = half_thickness(0, -0.118) + 0.0018
-    brass = [box((0, SPINE_Y + 0.003, (HEEL_Z + 0.03 + SPINE_END_Z) / 2),
-                 (SPINE_HALF + 0.0016, 0.0055, (SPINE_END_Z - HEEL_Z - 0.03) / 2), 0.0015 if d["detail"] else 0.0, 1)]
+    plate_x = half_thickness(0, -0.108) + 0.0018
+    spine_pts = [(0.0, SPINE_Y + 0.004 + 0.026 * math.sin(math.pi * (1.0 - t)) - 0.018 * t, HEEL_Z + 0.03 + (SPINE_END_Z - HEEL_Z - 0.03) * t)
+                 for t in [k / 10.0 for k in range(11)]]
+    brass = [sweep(0.0068, spine_pts, 6 if d["detail"] else 4)]
     for side in (1, -1):
-        brass.append(blade(HEEL_PLATE, (), 0.0018, translate(side * plate_x, 0, 0)))
+        brass.append(blade(HEEL_PLATE, (), 0.0020, translate(side * plate_x, 0, 0)))
         if d["rivets"]:
             for z, y in HEEL_RIVETS:
-                brass.append(rivet((side * (plate_x + 0.0018), y, z), (side, 0, 0), 0.0055, 6))
+                brass.append(rivet((side * (plate_x + 0.0020), y, z), (side, 0, 0), 0.0058, 6))
     model.add("heel_brass", "TRIM", brass)
 
 

@@ -13,17 +13,17 @@ LODS = [
     {"across": 6, "rim": 3, "rivets": 0, "frame": False, "detail": False},
 ]
 
-BOTTOM, TOP = -0.66, 0.37
-HALF_WIDTH = 0.27
+BOTTOM, TOP = -0.68, 0.40
+HALF_WIDTH = 0.29
 BOARD_X = 0.088
-BULGE = 0.05
-ARC = 0.55
+BULGE = 0.058
+ARC = 0.58
 BOARD_THICKNESS = 0.014
-TOP_ARCH = 0.035
-CORNER_CLIP = 0.06
-FOOT_POINT = 0.045
-RIM_RADIUS = 0.016
-INNER_FRAME = 0.8
+TOP_ARCH = 0.082
+CORNER_CLIP = 0.075
+FOOT_POINT = 0.165
+RIM_RADIUS = 0.018
+INNER_FRAME = 0.78
 
 
 def across(u):
@@ -31,18 +31,17 @@ def across(u):
 
 
 def top_edge(s):
-    return TOP + TOP_ARCH * (1 - s * s) - CORNER_CLIP * max(0.0, abs(s) - 0.82) / 0.18
+    return TOP + TOP_ARCH * (1 - s * s) - CORNER_CLIP * max(0.0, abs(s) - 0.78) / 0.22
 
 
 def bottom_edge(s):
-    return BOTTOM + FOOT_POINT * (1 - abs(s)) + CORNER_CLIP * 0.6 * max(0.0, abs(s) - 0.85) / 0.15
+    return BOTTOM - FOOT_POINT * (1 - abs(s) ** 1.15) + 0.15 * abs(s) ** 1.4
 
 
 def board_point(u, v, lift=0.0, inset=1.0):
-    """Point on the outer face over the outline: u across the width, v from foot to top; `inset` shrinks towards the
-    middle for the inner frame and rivet rows."""
     s = (2 * u - 1) * inset
-    a = s * ARC
+    taper = 0.66 + 0.34 * (v ** 0.72)
+    a = s * ARC * taper
     y_mid = (top_edge(0) + bottom_edge(0)) / 2
     y = bottom_edge(s) + (top_edge(s) - bottom_edge(s)) * v
     y = y_mid + (y - y_mid) * inset
@@ -69,7 +68,7 @@ def border(samples, inset=1.0, lift=0.0):
 
 
 def board(model, d):
-    model.add("board", "METAL", shell(board_surface, d["across"], 2, BOARD_THICKNESS))
+    model.add("board", "METAL", shell(board_surface, d["across"], 4, BOARD_THICKNESS))
 
 
 def brass_frame(model, d):
@@ -77,14 +76,14 @@ def brass_frame(model, d):
         return
     brass = [sweep(RIM_RADIUS, border(d["across"], 1.0, -0.002), d["rim"], closed=True)]
     if d["frame"]:
-        brass.append(sweep(0.0065, border(max(6, d["across"] // 2), INNER_FRAME, 0.003), max(4, d["rim"] - 2), closed=True))
+        brass.append(sweep(0.0075, border(max(6, d["across"] // 2), INNER_FRAME, 0.003), max(4, d["rim"] - 2), closed=True))
     for k in range(d["rivets"]):
         for v in (0.0, 1.0):
             point, normal = board_point((k + 0.5) / d["rivets"], v, 0.0, 0.9)
-            brass.append(rivet(point, normal, 0.0095, 5))
+            brass.append(rivet(point, normal, 0.010, 5))
         for u in (0.0, 1.0):
             point, normal = board_point(u, (k + 0.5) / d["rivets"], 0.0, 0.9)
-            brass.append(rivet(point, normal, 0.0095, 5))
+            brass.append(rivet(point, normal, 0.010, 5))
     model.add("rim", "TRIM", brass)
 
 
@@ -97,15 +96,15 @@ def viewing_slot(model, d):
 
 
 def emblem(model, d):
-    point, normal = board_point(0.5, 0.42)
+    point, normal = board_point(0.5, 0.50)
     hub = frame(point, normal)
-    model.add("emblem_disc", "METAL", tube(0.05, -0.002, 0.012, 16 if d["detail"] else 8, 0.003 if d["detail"] else 0.0, hub))
+    model.add("emblem_disc", "METAL", tube(0.068, -0.002, 0.014, 16 if d["detail"] else 8, 0.003 if d["detail"] else 0.0, hub))
     if not d["detail"]:
         return
-    model.add("emblem_core", "GLOW", tube(0.038, 0.012, 0.016, 16, 0.0, hub))
-    model.add("emblem_hub", "TRIM", tube(0.016, 0.008, 0.024, 10, 0.003, hub))
-    centre = tuple(p + n * 0.016 for p, n in zip(point, normal))
-    gear(model, "emblem_gear", centre, normal, 0.125, 10 if d["rivets"] else 0, 0.008, 18 if d["rivets"] else 12, 0.5)
+    model.add("emblem_core", "GLOW", tube(0.052, 0.014, 0.020, 16, 0.0, hub))
+    model.add("emblem_hub", "TRIM", tube(0.022, 0.010, 0.028, 10, 0.003, hub))
+    centre = tuple(p + n * 0.018 for p, n in zip(point, normal))
+    gear(model, "emblem_gear", centre, normal, 0.175, 12 if d["rivets"] else 0, 0.011, 20 if d["rivets"] else 12, 0.5)
 
 
 def steam_drive(model, d):
