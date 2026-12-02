@@ -73,8 +73,14 @@ def _wall_with_openings(m, height, openings, outer, inner, trim, frame, glass, s
         if kind == "window":
             m.quad(glass, (x0, y0, -WALL * 0.55), (x1, y0, -WALL * 0.55), (x1, y1, -WALL * 0.55), (x0, y1, -WALL * 0.55), facing=(0, 0, 1))
             if sill_band:
-                m.box(trim, (x0 - 0.12, y0 - 0.12, 0), (x1 + 0.12, y0, 0.12))
-            m.box(trim, (x0 - 0.18, y1, 0), (x1 + 0.18, y1 + 0.2, 0.14))
+                m.box(trim, (x0 - 0.14, y0 - 0.14, 0), (x1 + 0.14, y0, 0.14))
+                m.box(trim, (x0 - 0.08, y0 - 0.30, 0), (x0 + 0.06, y0 - 0.14, 0.11))
+                m.box(trim, (x1 - 0.06, y0 - 0.30, 0), (x1 + 0.08, y0 - 0.14, 0.11))
+            m.box(trim, (x0 - 0.18, y1, 0), (x1 + 0.18, y1 + 0.18, 0.15))
+            mid_x = (x0 + x1) * 0.5
+            m.box(trim, (mid_x - 0.14, y1 + 0.16, 0), (mid_x + 0.14, y1 + 0.34, 0.18))
+            m.box(frame, (x0 - 0.07, y0, 0), (x0, y1, 0.07))
+            m.box(frame, (x1, y0, 0), (x1 + 0.07, y1, 0.07))
         elif kind in ("door", "gate"):
             m.box(frame, (x0 - 0.12, 0, 0), (x0, y1 + 0.12, 0.1))
             m.box(frame, (x1, 0, 0), (x1 + 0.12, y1 + 0.12, 0.1))
@@ -108,7 +114,9 @@ def wall_bay(style, kind, height):
             for k in range(1, 4):
                 m.box(s["frame"], (x0, y0 + (y1 - y0) * k / 4 - 0.04, -WALL * 0.5), (x1, y0 + (y1 - y0) * k / 4 + 0.04, -WALL * 0.4))
             m.box(s["frame"], ((x0 + x1) / 2 - 0.04, y0, -WALL * 0.5), ((x0 + x1) / 2 + 0.04, y1, -WALL * 0.4))
-    m.box(s["trim"], (0, height - 0.22, 0), (BAY, height, 0.12))
+    m.box(s["trim"], (0, height - 0.24, 0), (BAY, height, 0.14))
+    m.box(s["trim"], (0, 0, 0), (0.14, height - 0.24, 0.07))
+    m.box(s["trim"], (BAY - 0.14, 0, 0), (BAY, height - 0.24, 0.07))
     return m
 
 
@@ -266,6 +274,10 @@ def crown_spire(style):
     for d in (-2.22, 2.22):
         m.box(glow, (-0.55, 4.2, d - 0.04), (0.55, 7.6, d + 0.04))
         m.box(glow, (d - 0.04, 4.2, -0.55), (d + 0.04, 7.6, 0.55))
+        m.box("brass", (-0.68, 4.05, d - 0.06), (0.68, 4.24, d + 0.06))
+        m.box("brass", (-0.68, 7.56, d - 0.06), (0.68, 7.75, d + 0.06))
+        m.box("brass", (d - 0.06, 4.05, -0.68), (d + 0.06, 4.24, 0.68))
+        m.box("brass", (d - 0.06, 7.56, -0.68), (d + 0.06, 7.75, 0.68))
     m.cylinder(wall, (0, 9.8, 0), 1.8, 4.2, 8, top_radius=1.65)
     m.cylinder("brass", (0, 13.8, 0), 1.9, 0.35, 8)
     m.cone(roof, (0, 14.1, 0), 1.9, 13.0, 8)
@@ -286,6 +298,14 @@ def crown_dome(style):
         a = k * math.pi / 4
         cx, cz = math.cos(a) * 3.18, math.sin(a) * 3.18
         m.box(trim, (cx - 0.28, 0.6, cz - 0.28), (cx + 0.28, 4.2, cz + 0.28))
+        rib_pts = []
+        for j in range(6):
+            th = j / 5.0 * (math.pi * 0.46)
+            rr = 3.36 * math.cos(th)
+            yy = 4.5 + 4.66 * math.sin(th)
+            rib_pts.append((math.cos(a) * rr, yy, math.sin(a) * rr))
+        for j in range(5):
+            m.segment_box("brass", rib_pts[j], rib_pts[j + 1], 0.14, 0.14)
     m.dome(dome_mat, (0, 4.5, 0), 3.3, 4.6, 14, 5)
     m.cylinder("brass", (0, 8.9, 0), 0.88, 2.3, 8)
     m.cylinder(glow, (0, 9.3, 0), 0.91, 1.3, 8)

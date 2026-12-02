@@ -94,19 +94,27 @@ def _rgb(c):
     return np.array(c, np.float32)[None, None, :] / 255.0
 
 
-def paint_masonry(name, stone, mortar_rgb, cols, rows, joint=0.006, variation=0.16, rough=0.82, stagger=0.5):
+def paint_masonry(name, stone, mortar_rgb, cols, rows, joint=0.006, variation=0.16, rough=0.82, stagger=0.5, wet=0.0):
     rng = _rng(name)
     t = TexSet()
     u, v = _grid_uv(t.size)
     mortar, body, tone = _block_pattern(u, v, cols, rows, joint, stagger)
     grain = fbm(rng, t.size, 8, 5)
     blotch = fbm(rng, t.size, 3, 3)
-    shade = 1 - variation + 2 * variation * tone
-    col = _rgb(stone) * (shade * (0.86 + 0.24 * grain) * (0.9 + 0.2 * blotch))[..., None]
-    t.albedo = np.where(mortar[..., None], _rgb(mortar_rgb) * (0.85 + 0.3 * grain)[..., None], col)
-    t.height = np.where(mortar, -0.6, 0.25 * body + 0.18 * grain)
-    t.ao = np.where(mortar, 0.6, 0.85 + 0.15 * body)
-    t.rough = np.where(mortar, 0.92, rough - 0.08 * grain)
+    streak = fbm(rng, t.size, 12, 3)
+    weather = 1.0 - 0.14 * np.clip(streak * 1.4 - 0.3, 0.0, 1.0)
+    shade = (1 - variation + 2 * variation * tone) * weather
+    col = _rgb(stone) * (shade * (0.84 + 0.28 * grain) * (0.88 + 0.24 * blotch))[..., None]
+    t.albedo = np.where(mortar[..., None], _rgb(mortar_rgb) * (0.72 + 0.3 * grain)[..., None], col)
+    t.height = np.where(mortar, -0.72, 0.30 * body + 0.20 * grain)
+    t.ao = np.where(mortar, 0.42, 0.80 + 0.20 * body)
+    base_rough = np.where(mortar, 0.94, rough - 0.10 * grain)
+    if wet > 0.0:
+        puddle = np.clip((blotch - 0.48) * 3.6, 0.0, 1.0) * wet
+        t.albedo *= (1.0 - 0.22 * puddle)[..., None]
+        base_rough = base_rough * (1.0 - 0.65 * puddle) + 0.14 * puddle
+    t.rough = base_rough
+    t.normal_strength = 5.4
     return t
 
 
@@ -120,13 +128,15 @@ def paint_cobble(name, stone, joint_rgb, size_cells=14):
     dome = np.clip(1 - r / 0.5, 0, 1)
     tone = _hash2(col, row)
     grain = fbm(rng, t.size, 16, 4)
+    puddle = np.clip((fbm(rng, t.size, 3, 3) - 0.50) * 3.8, 0.0, 1.0)
     joint = dome < 0.12
-    t.albedo = np.where(joint[..., None], _rgb(joint_rgb) * (0.8 + 0.3 * grain)[..., None],
-                        _rgb(stone) * ((0.78 + 0.34 * tone) * (0.85 + 0.25 * grain))[..., None])
-    t.height = np.sqrt(dome) * 0.9 + grain * 0.1
-    t.ao = 0.55 + 0.45 * np.sqrt(dome)
-    t.rough = np.where(joint, 0.95, 0.62 + 0.2 * grain)
-    t.normal_strength = 6.0
+    base = np.where(joint[..., None], _rgb(joint_rgb) * (0.75 + 0.3 * grain)[..., None],
+                    _rgb(stone) * ((0.74 + 0.38 * tone) * (0.84 + 0.26 * grain))[..., None])
+    t.albedo = base * (1.0 - 0.24 * puddle)[..., None]
+    t.height = np.sqrt(dome) * 0.92 + grain * 0.1
+    t.ao = 0.48 + 0.52 * np.sqrt(dome)
+    t.rough = np.where(joint, 0.92, (0.54 + 0.22 * grain) * (1.0 - 0.68 * puddle) + 0.12 * puddle)
+    t.normal_strength = 6.2
     return t
 
 
@@ -332,25 +342,25 @@ def _register(name, painter, tile, metallic=0.0, emissive=0.0, double_sided=Fals
 
 
 _register("cobble", lambda: paint_cobble("cobble", (128, 120, 108), (58, 54, 50)), 2.0)
-_register("cobble_dark", lambda: paint_cobble("cobble_dark", (78, 76, 74), (34, 32, 30)), 2.0)
-_register("flagstone", lambda: paint_masonry("flagstone", (168, 158, 140), (92, 86, 78), 3, 3, 0.007, 0.1, 0.78), 3.0)
-_register("ashlar", lambda: paint_masonry("ashlar", (196, 184, 160), (150, 140, 124), 2, 5, 0.005, 0.08, 0.8), 3.0)
-_register("ashlar_dark", lambda: paint_masonry("ashlar_dark", (118, 110, 100), (70, 66, 60), 2, 5, 0.005, 0.1, 0.84), 3.0)
-_register("brick_red", lambda: paint_masonry("brick_red", (138, 66, 46), (150, 140, 124), 4, 12, 0.006, 0.22, 0.86), 1.6)
-_register("brick_soot", lambda: paint_masonry("brick_soot", (82, 52, 42), (64, 60, 56), 4, 12, 0.006, 0.25, 0.9), 1.6)
-_register("plaster_cream", lambda: paint_plaster("plaster_cream", (214, 200, 170)), 3.0)
-_register("plaster_ochre", lambda: paint_plaster("plaster_ochre", (196, 150, 92)), 3.0)
-_register("plaster_grey", lambda: paint_plaster("plaster_grey", (150, 148, 140), 0.3), 3.0)
-_register("timber", lambda: paint_planks("timber", (78, 52, 34), 3, 1.0), 2.0)
-_register("planks", lambda: paint_planks("planks", (124, 88, 56)), 2.0)
-_register("planks_dark", lambda: paint_planks("planks_dark", (70, 50, 36)), 2.0)
-_register("slate", lambda: paint_roof_tiles("slate", (64, 68, 76), 9, 16, True), 2.0)
-_register("roof_tile", lambda: paint_roof_tiles("roof_tile", (150, 74, 50)), 2.0)
-_register("copper", lambda: paint_metal("copper", (110, 160, 140), 0.6, 0.2, patina=(84, 140, 120)), 2.0, 0.2)
-_register("brass", lambda: paint_metal("brass", (196, 150, 70), 0.35, 1.0, scratch=0.1), 1.0, 1.0)
-_register("iron", lambda: paint_metal("iron", (52, 52, 54), 0.55, 0.9, rivets=4), 1.5, 0.9)
-_register("iron_rust", lambda: paint_metal("iron_rust", (70, 56, 48), 0.7, 0.6, rivets=3, patina=(120, 62, 34)), 1.5, 0.6)
-_register("rail", lambda: paint_metal("rail", (90, 86, 82), 0.4, 1.0), 1.0, 1.0)
+_register("cobble_dark", lambda: paint_cobble("cobble_dark", (68, 66, 66), (26, 24, 24)), 2.0)
+_register("flagstone", lambda: paint_masonry("flagstone", (162, 150, 132), (76, 70, 62), 3, 3, 0.008, 0.12, 0.62, 0.5, 0.75), 3.0)
+_register("ashlar", lambda: paint_masonry("ashlar", (188, 173, 148), (112, 102, 88), 2, 5, 0.006, 0.11, 0.78), 3.0)
+_register("ashlar_dark", lambda: paint_masonry("ashlar_dark", (96, 90, 84), (48, 44, 40), 2, 5, 0.006, 0.12, 0.82), 3.0)
+_register("brick_red", lambda: paint_masonry("brick_red", (124, 52, 36), (126, 116, 102), 4, 12, 0.006, 0.24, 0.84), 1.6)
+_register("brick_soot", lambda: paint_masonry("brick_soot", (64, 44, 36), (38, 34, 32), 4, 12, 0.006, 0.26, 0.88), 1.6)
+_register("plaster_cream", lambda: paint_plaster("plaster_cream", (204, 188, 158), 0.22), 3.0)
+_register("plaster_ochre", lambda: paint_plaster("plaster_ochre", (182, 136, 82), 0.24), 3.0)
+_register("plaster_grey", lambda: paint_plaster("plaster_grey", (134, 130, 124), 0.32), 3.0)
+_register("timber", lambda: paint_planks("timber", (72, 46, 30), 3, 1.0), 2.0)
+_register("planks", lambda: paint_planks("planks", (116, 80, 50)), 2.0)
+_register("planks_dark", lambda: paint_planks("planks_dark", (60, 42, 30)), 2.0)
+_register("slate", lambda: paint_roof_tiles("slate", (52, 58, 68), 9, 16, True), 2.0)
+_register("roof_tile", lambda: paint_roof_tiles("roof_tile", (138, 62, 42)), 2.0)
+_register("copper", lambda: paint_metal("copper", (88, 138, 120), 0.48, 0.45, rivets=2, patina=(68, 112, 96)), 2.0, 0.45)
+_register("brass", lambda: paint_metal("brass", (172, 130, 58), 0.30, 0.94, rivets=2, patina=(92, 66, 30), scratch=0.14), 1.2, 0.94)
+_register("iron", lambda: paint_metal("iron", (56, 54, 58), 0.42, 0.88, rivets=4, patina=(76, 62, 48), scratch=0.18), 1.5, 0.88)
+_register("iron_rust", lambda: paint_metal("iron_rust", (64, 50, 42), 0.64, 0.65, rivets=3, patina=(112, 56, 30)), 1.5, 0.65)
+_register("rail", lambda: paint_metal("rail", (86, 82, 78), 0.36, 1.0), 1.0, 1.0)
 _register("glass_lit", lambda: paint_window("glass_lit", (52, 40, 30), (232, 224, 206), (0, 0, 0), (2, 3), 0.0, 0.14), 1.0, 0.0, 0.0, True, "BLEND")
 _register("glass_dark", lambda: paint_window("glass_dark", (40, 34, 30), (185, 200, 212), (0, 0, 0), (2, 3), 0.0, 0.22), 1.0, 0.0, 0.0, True, "BLEND")
 _register("glass_teal", lambda: paint_window("glass_teal", (30, 40, 40), (190, 232, 224), (0, 0, 0), (3, 4), 0.0, 0.16), 1.0, 0.0, 0.0, True, "BLEND")
@@ -383,7 +393,7 @@ def _bc_needs_write(path, wants_alpha):
         return (img.mode == "RGBA") != wants_alpha
 
 
-def write_material_textures(out_dir, names=None):
+def write_material_textures(out_dir, names=None, force=False):
     os.makedirs(out_dir, exist_ok=True)
     written = {}
     for name, spec in MATERIALS.items():
@@ -392,7 +402,7 @@ def write_material_textures(out_dir, names=None):
         files = {k: os.path.join(out_dir, f"{name}_{k}.png") for k in ("bc", "nm", "orm", "em")}
         t = spec["painter"]()
         wants_alpha = t.alpha is not None
-        if not all(os.path.exists(files[k]) for k in ("nm", "orm")) or _bc_needs_write(files["bc"], wants_alpha):
+        if force or not all(os.path.exists(files[k]) for k in ("nm", "orm")) or _bc_needs_write(files["bc"], wants_alpha):
             rgb = np.broadcast_to(np.clip(t.albedo, 0, 1), (t.size, t.size, 3))
             if wants_alpha:
                 alpha = np.broadcast_to(np.clip(t.alpha, 0, 1), (t.size, t.size))[..., None]

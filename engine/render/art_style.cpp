@@ -78,7 +78,7 @@ ArtStyle conceptStyle() {
     s.fogDensityDay = 2.6f;
     s.fogTint = {1.06f, 0.88f, 0.68f};
     s.hazeAdd = 0.008f;
-    s.cloudCoverage = 0.4f;
+    s.cloudCoverage = 0.52f;
     return s;
 }
 
@@ -90,36 +90,36 @@ ArtStyle stylizedAtmosphericStyle() {
     s.alias = "atmosphaerisch";
     s.summary = "Stilisierte Materialien von B mit Licht und Luft von C, ohne Filter";
     s.tonemapper = Tonemapper::Painted;
-    s.exposure = 1.14f;
+    s.exposure = 0.94f;
     s.lift = {0.004f, 0.006f, 0.014f};
     s.painterly = s.outline = s.silhouetteGlow = 0.0f;
     s.grain = 0.0f;
-    s.shafts = 0.70f;
-    s.umberPull = 0.5f;
-    s.saturation = 1.28f;
-    s.shadowTint = {0.76f, 0.88f, 1.16f};
-    s.highlightTint = {1.18f, 1.00f, 0.76f};
+    s.shafts = 0.65f;
+    s.umberPull = 0.35f;
+    s.saturation = 1.20f;
+    s.shadowTint = {0.74f, 0.85f, 1.15f};
+    s.highlightTint = {1.12f, 0.98f, 0.78f};
     s.splitLow = 0.05f;
     s.splitHigh = 0.65f;
-    s.contrast = 1.16f;
-    s.vignette = 0.7f;
-    s.bloomStrength = 0.25f;
-    s.bloomThreshold = 0.85f;
-    s.bloomKnee = 0.45f;
-    s.fogDensityDay = 1.65f;
-    s.fogDensityNight = 1.15f;
+    s.contrast = 1.13f;
+    s.vignette = 0.55f;
+    s.bloomStrength = 0.14f;
+    s.bloomThreshold = 1.65f;
+    s.bloomKnee = 0.42f;
+    s.fogDensityDay = 1.35f;
+    s.fogDensityNight = 1.05f;
     s.albedoDetail = materials.albedoDetail;
     s.simplifyBias = materials.simplifyBias;
-    s.normalStrength = 0.6f;
+    s.normalStrength = 0.65f;
     s.roughnessBias = materials.roughnessBias;
-    s.ambient = 1.1f;
-    s.rim = 0.76f;
-    s.rimColour = {1.0f, 0.80f, 0.48f};
-    s.rimFloor = 0.05f;
-    s.edgeWear = 1.12f;
-    s.skySaturation = 1.2f;
-    s.skyHorizon = {1.0f, 0.56f, 0.22f};
-    s.skyHorizonGlow = 0.44f;
+    s.ambient = 1.05f;
+    s.rim = 0.72f;
+    s.rimColour = {1.0f, 0.82f, 0.52f};
+    s.rimFloor = 0.04f;
+    s.edgeWear = 1.15f;
+    s.skySaturation = 1.22f;
+    s.skyHorizon = {1.0f, 0.60f, 0.28f};
+    s.skyHorizonGlow = 0.42f;
     return s;
 }
 

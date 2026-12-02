@@ -70,7 +70,7 @@ struct GameOptions {
     float fixedExposure = 0.0f;
     bool studio = false;
     /** Flat ambient lighting for playtests (--licht spieltest, default); false = the full lighting path. F12 toggles. */
-    bool playtestLighting = true;
+    bool playtestLighting = false;
     /** --glb-figuren: draw heroes from the old generated glb figures instead of the sculpted body + .mmm pieces. */
     bool glbCharacters = false;
     bool turnaroundPose = false;

@@ -141,6 +141,13 @@ void main() {
   }
   if (depth <= 0.0 && u_authoredSky > 0.0) {
     vec3 col = skyRadiance(dir, 0.0) * u_authoredSky;
+    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    if (lum > 0.12 && dir.y > -0.02) {
+      float mu = dot(dir, u_sunDir.xyz);
+      if (u_sunDir.w > 0.5) col += u_sunColor.rgb * (smoothstep(0.9997, 0.99998, mu) * 14.0 + pow(max(mu, 0.0), 14.0) * 0.35);
+      vec4 c = clouds(dir);
+      col = styleSky(mix(col, c.rgb, c.a * 0.85), dir);
+    }
     o_color = vec4(col + gaslightHaze(v_uv, 1e30), 1.0);  // GASLIGHT
     return;
   }

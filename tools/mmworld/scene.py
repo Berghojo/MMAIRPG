@@ -121,10 +121,13 @@ def prop_mesh(name):
             from .mesh import yaw_matrix
             m.merge(sub, yaw_matrix(0, (x, 0, z)))
     elif name == "banner":
-        m.cylinder("iron", (0, 0, 0), 0.08, 7.0, 8)
-        m.segment_box("brass", (0, 6.9, 0), (1.4, 6.9, 0), 0.06, 0.06)
-        m.quad("fabric_red", (0.1, 6.8, 0.02), (1.3, 6.8, 0.02), (1.3, 3.6, 0.02), (0.1, 3.6, 0.02), facing=(0, 0, 1))
-        m.poly("fabric_red", [(0.1, 3.6, 0.02), (1.3, 3.6, 0.02), (0.7, 3.0, 0.02)], facing=(0, 0, 1))
+        m.cylinder("iron", (0, 0, 0), 0.08, 7.2, 8)
+        m.cone("brass", (0, 7.2, 0), 0.14, 0.45, 6)
+        m.segment_box("brass", (0, 6.9, 0), (1.5, 6.9, 0), 0.07, 0.07)
+        m.quad("fabric_red", (0.1, 6.8, 0.02), (1.4, 6.8, 0.02), (1.4, 3.4, 0.02), (0.1, 3.4, 0.02), facing=(0, 0, 1))
+        m.quad("fabric_red", (1.4, 6.8, -0.02), (0.1, 6.8, -0.02), (0.1, 3.4, -0.02), (1.4, 3.4, -0.02), facing=(0, 0, -1))
+        m.poly("fabric_red", [(0.1, 3.4, 0.02), (1.4, 3.4, 0.02), (0.75, 2.7, 0.02)], facing=(0, 0, 1))
+        m.poly("fabric_red", [(1.4, 3.4, -0.02), (0.1, 3.4, -0.02), (0.75, 2.7, -0.02)], facing=(0, 0, -1))
     elif name == "pipe_run":
         m.cylinder("iron_rust", (0, 0, 0), 0.35, 6.0, 12)
         m.cylinder("brass", (0, 2.0, 0), 0.42, 0.2, 12)
@@ -150,17 +153,43 @@ def prop_mesh(name):
         m.box("brass", (-1.5, 2.6, 8), (1.5, 5.0, 12))
         m.cylinder("iron", (0, 5.0, 10), 0.6, 4.0, 10)
     elif name == "airship":
-        m.ellipsoid("copper", (0, 0, 0), 5.2, 5.2, 17.0, 20, 12)
-        for z in (-9, -3, 3, 9):
-            m.cylinder("brass", (0, 0, z), 5.35 * math.sqrt(max(0.0, 1 - (z / 17.0) ** 2)), 0.3, 20, caps=False)
-        m.box("planks_dark", (-1.6, -7.5, -5), (1.6, -5.2, 5))
-        m.box("glass_lit", (-1.62, -6.8, -4), (1.62, -6.0, 4), faces="xX")
-        for z in (-3, 3):
-            m.segment_box("iron", (-1.4, -5.2, z), (-2.6, -4.1, z), 0.08, 0.08)
-            m.segment_box("iron", (1.4, -5.2, z), (2.6, -4.1, z), 0.08, 0.08)
-        m.poly("fabric_red", [(0, 1, -13), (0, 7, -18), (0, 1, -18.5)], facing=(1, 0, 0))
-        m.poly("fabric_red", [(0, 1, -13), (0, 1, -18.5), (0, 7, -18)], facing=(-1, 0, 0))
-        m.cylinder("iron", (0, -6.3, -6.5), 0.5, 1.4, 10)
+        m.ellipsoid("brass", (0, 0, 0), 5.4, 5.3, 18.5, 24, 14)
+        for z in (-13.5, -9.0, -4.5, 0.0, 4.5, 9.0, 13.5):
+            r = 5.52 * math.sqrt(max(0.0, 1 - (z / 18.5) ** 2))
+            if r > 0.8:
+                for k in range(16):
+                    a0 = k * math.pi * 2 / 16
+                    a1 = (k + 1) * math.pi * 2 / 16
+                    m.segment_box("iron", (math.cos(a0) * r, math.sin(a0) * r, z), (math.cos(a1) * r, math.sin(a1) * r, z), 0.22, 0.26)
+        for k in range(8):
+            ang = k * math.pi / 4
+            cx, cy = math.cos(ang), math.sin(ang)
+            pts = []
+            for j in range(9):
+                zt = -16.5 + j * 4.125
+                rr = 5.48 * math.sqrt(max(0.0, 1 - (zt / 18.5) ** 2))
+                pts.append((cx * rr, cy * rr, zt))
+            for j in range(8):
+                m.segment_box("iron", pts[j], pts[j + 1], 0.16, 0.16)
+        m.segment_box("brass", (0, 0, 18.0), (0, 0, 20.6), 0.35, 0.35)
+        m.box("planks_dark", (-1.8, -8.2, -6.5), (1.8, -5.4, 6.5))
+        m.box("brass", (-1.92, -5.6, -6.7), (1.92, -5.25, 6.7))
+        m.box("brass", (-1.92, -8.35, -6.7), (1.92, -8.0, 6.7))
+        for wz in (-4.8, -2.4, 0.0, 2.4, 4.8):
+            m.box("lamp_glow", (-1.86, -7.3, wz - 0.65), (1.86, -6.1, wz + 0.65), faces="xX")
+        for sx in (-1, 1):
+            m.box("iron", (sx * 2.5 - 0.55, -7.4, -3.5), (sx * 2.5 + 0.55, -6.2, -0.5))
+            m.box("lamp_glow", (sx * 2.5 - 0.35, -7.1, -3.65), (sx * 2.5 + 0.35, -6.5, -3.45))
+            m.segment_box("brass", (sx * 1.8, -6.8, -2.0), (sx * 2.5, -6.8, -2.0), 0.18, 0.18)
+            for z in (-5.0, -1.5, 2.0, 5.0):
+                m.segment_box("iron", (sx * 1.6, -5.4, z), (sx * 3.4, -4.0, z), 0.09, 0.09)
+        m.poly("fabric_red", [(0, 1.5, -13), (0, 7.6, -19.5), (0, 1.0, -20.0)], facing=(1, 0, 0))
+        m.poly("fabric_red", [(0, 1.5, -13), (0, 1.0, -20.0), (0, 7.6, -19.5)], facing=(-1, 0, 0))
+        m.poly("fabric_red", [(0, -1.5, -13), (0, -6.2, -18.5), (0, -1.0, -19.5)], facing=(1, 0, 0))
+        m.poly("fabric_red", [(0, -1.5, -13), (0, -1.0, -19.5), (0, -6.2, -18.5)], facing=(-1, 0, 0))
+        for sx in (-1, 1):
+            m.poly("fabric_red", [(sx * 1.6, 0, -13), (sx * 6.8, 0, -18.8), (sx * 1.2, 0, -19.5)], facing=(0, 1, 0))
+            m.poly("fabric_red", [(sx * 1.6, 0, -13), (sx * 1.2, 0, -19.5), (sx * 6.8, 0, -18.8)], facing=(0, -1, 0))
     elif name == "water_tank":
         for x in (-1.4, 1.4):
             for z in (-1.4, 1.4):
