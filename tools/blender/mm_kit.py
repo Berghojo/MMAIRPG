@@ -323,7 +323,12 @@ class Model:
         bm.to_mesh(mesh)
         bm.free()
         mesh.shade_smooth()
-        mesh.set_sharp_from_angle(angle=math.radians(ENGINE_CREASE_DEGREES))
+        crease = math.radians(ENGINE_CREASE_DEGREES)
+        if hasattr(mesh, "set_sharp_from_angle"):
+            mesh.set_sharp_from_angle(angle=crease)
+        else:
+            mesh.use_auto_smooth = True
+            mesh.auto_smooth_angle = crease
         obj = bpy.data.objects.new(f"{name}@{self.lod}", mesh)
         obj.data.materials.append(material(slot))
         self.collection.objects.link(obj)
@@ -450,4 +455,8 @@ def save_and_export(blend_path, asset_path):
 
 
 def arguments():
-    return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    if "--" in sys.argv:
+        return sys.argv[sys.argv.index("--") + 1:]
+    if os.path.basename(sys.argv[0]).lower().startswith("blender"):
+        return []
+    return sys.argv[1:]

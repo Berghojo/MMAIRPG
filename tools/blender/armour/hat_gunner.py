@@ -3,23 +3,23 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plate_kit import Model, finish, lathe, rotate, translate
+from plate_kit import Model, finish, lathe, rotate, scale, translate
 
 LODS = [{"round": 28, "band": 20}, {"round": 16, "band": 12}, {"round": 8, "band": 0}]
 
-BRIM = 0.21
-CROWN = 0.098
-CROWN_HEIGHT = 0.11
-BASE_Y = 0.125
+BRIM = 0.22
+CROWN = 0.104
+CROWN_HEIGHT = 0.12
+BASE_Y = 0.16
 
 
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
-    lift = rotate(-90, "X")
+    lift = translate(0.0, 0.0, -0.012) @ scale(1.0, 1.0, 1.12) @ rotate(-90, "X")
     crown = lathe(list(reversed([(0, BASE_Y + CROWN_HEIGHT), (0.05, BASE_Y + CROWN_HEIGHT - 0.003), (CROWN * 0.92, BASE_Y + CROWN_HEIGHT - 0.012),
-                   (CROWN, BASE_Y + 0.05), (CROWN * 1.04, BASE_Y), (CROWN * 1.04 - 0.008, BASE_Y), (CROWN * 0.9, BASE_Y + 0.05),
-                   (CROWN * 0.86, BASE_Y + CROWN_HEIGHT - 0.02), (0, BASE_Y + CROWN_HEIGHT - 0.02)])), d["round"], lift)
+                   (CROWN, BASE_Y + 0.05), (CROWN * 1.04, BASE_Y), (CROWN * 1.04 - 0.006, BASE_Y), (CROWN * 0.94, BASE_Y + 0.05),
+                   (CROWN * 0.88, BASE_Y + CROWN_HEIGHT - 0.015), (0, BASE_Y + CROWN_HEIGHT - 0.015)])), d["round"], lift)
     brim_profile = [(CROWN * 1.04, BASE_Y - 0.004), (BRIM * 0.6, BASE_Y - 0.01), (BRIM, BASE_Y + 0.008), (BRIM + 0.004, BASE_Y + 0.012),
                     (BRIM + 0.004, BASE_Y + 0.016), (BRIM * 0.6, BASE_Y - 0.002), (CROWN * 1.04, BASE_Y + 0.002)]
     brim = lathe(brim_profile, d["round"], lift)

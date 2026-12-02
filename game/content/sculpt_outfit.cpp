@@ -550,27 +550,31 @@ struct Outfit {
             if (!legCovered(s)) continue;
             const int l = S.layer(slot, 0.009f);
             S.wrap(l, bit(R_SHIN) | bit(R_FOOT), inflate, s);
-            S.add(l, S.box(r.foot[I(s)], {0, -0.07f, 0.045f}, {0.05f + inflate, 0.016f, 0.122f + inflate}, 0.01f, 0.01f));  // sole (deep enough to hide the foot)
-            // a stiff toe box over the toes, so the last reads as a boot, not a wrapped foot
+            const float floorY = -S.B[I(r.foot[I(s)])](1, 3);
+            const float soleHalfY = 0.012f;
+            S.add(l, S.box(r.foot[I(s)], {0, std::max(-0.07f, floorY + soleHalfY), 0.045f}, {0.05f + inflate, soleHalfY, 0.122f + inflate}, 0.01f, 0.01f));
             S.add(l, S.ell(r.foot[I(s)], {0, -0.05f, 0.118f}, {0.047f + inflate, 0.026f + inflate * 0.5f, 0.056f + inflate * 0.5f}, 0.014f));
+            S.add(l, S.cut(r.foot[I(s)], {0, floorY, 0}, {0, -1, 0}, 0.002f));
             S.add(l, S.cut(r.shin[I(s)], {0, top, 0}, {0, 1, 0}, 0.003f));
             if (cuff) S.add(l, S.cone(r.shin[I(s)], {0, top + 0.012f, 0.004f}, r.shin[I(s)], {0, top - 0.05f, 0.004f}, 0.07f + inflate, 0.064f + inflate, 0.01f));
             if (capSlot >= 0) {
                 const int c = S.layer(capSlot, 0.006f);
                 S.add(c, S.ell(r.foot[I(s)], {0, -0.052f, 0.13f}, {0.052f + inflate, 0.036f + inflate * 0.5f, 0.06f}, 0)).rigid(r.foot[I(s)]);
                 S.add(c, S.cut(r.foot[I(s)], {0, 0, 0.11f}, {0, 0, -1}, 0.003f));
-                S.add(c, S.cut(r.foot[I(s)], {0, -0.074f, 0}, {0, -1, 0}, 0.002f));
+                S.add(c, S.cut(r.foot[I(s)], {0, std::max(-0.074f, floorY), 0}, {0, -1, 0}, 0.002f));
             }
         }
     }
-    /** Thigh-high boots: fitted shaft up to `top` (thigh-local y), slanted higher at the front, with a folded cuff. */
     void highBoots(int slot, int cuffSlot, float top, float shaft = 0.006f) {
         for (int s = 0; s < 2; ++s) {
             if (!legCovered(s)) continue;
             const int th = r.thigh[I(s)];
             const int l = S.layer(slot, 0.008f);
             S.wrap(l, bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT), shaft + off, s);
-            S.add(l, S.box(r.foot[I(s)], {0, -0.071f, 0.045f}, {0.048f + off, 0.011f, 0.12f + off}, 0.009f, 0.01f));  // sole
+            const float floorY = -S.B[I(r.foot[I(s)])](1, 3);
+            const float soleHalfY = 0.011f;
+            S.add(l, S.box(r.foot[I(s)], {0, std::max(-0.071f, floorY + soleHalfY), 0.045f}, {0.048f + off, soleHalfY, 0.12f + off}, 0.009f, 0.01f));
+            S.add(l, S.cut(r.foot[I(s)], {0, floorY, 0}, {0, -1, 0}, 0.002f));
             S.add(l, S.cut(th, {0, top, 0}, {0, 1, -0.35f}, 0.003f));
             const int c = S.layer(cuffSlot, 0.006f);
             S.wrap(c, bit(R_THIGH), shaft + 0.005f + off, s);

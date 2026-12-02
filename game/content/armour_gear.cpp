@@ -102,13 +102,16 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
                 outline[size_t(k)] = raw[size_t((a % N + N) % N)] * (1 - t) + raw[size_t(b % N)] * t;
             }
             if (outline[0].x > 1e8f) continue;
-            hs::Soup local = slab(outline, {0, 0.045f}, -0.064f, -0.086f);
+            const float floorLocalY = -S.B[size_t(ft)](1, 3);
+            const float soleBottom = std::max(-0.086f, floorLocalY);
+            const float soleTop = std::max(soleBottom + 0.016f, -0.064f);
+            hs::Soup local = slab(outline, {0, 0.045f}, soleTop, soleBottom);
             std::vector<Vec2> welt = outline;
             for (Vec2& q : welt) {
                 const Vec2 e = q - Vec2{0, 0.045f};
                 q = q + e * (0.0025f / std::max(1e-4f, std::sqrt(e.x * e.x + e.y * e.y)));
             }
-            local.append(slab(welt, {0, 0.045f}, -0.0595f, -0.0645f));
+            local.append(slab(welt, {0, 0.045f}, soleTop + 0.0045f, soleTop - 0.0005f));
             sole.append(local, S.B[size_t(ft)]);
         }
 

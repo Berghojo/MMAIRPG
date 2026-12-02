@@ -8,12 +8,14 @@ from plate_kit import Dome, Model, finish, shell, smoothstep, surface_rim
 
 LODS = [{"across": 24, "along": 14}, {"across": 14, "along": 8}, {"across": 8, "along": 4}]
 
-DOME = Dome((0.0, 0.1, -0.01), 1.0, (0.112, 0.128, 0.128))
+DOME = Dome((0.0, 0.112, -0.005), (1.0, 0.0, 0.0), (0.118, 0.142, 0.135), up=(0.0, 0.0, -1.0), forward=(0.0, 1.0, 0.0))
 
 
 def surface(u, v):
-    th = 0.0 + 2.15 * v
-    ph = math.pi / 2 + 0.8 + (2 * math.pi - 1.6) * u
+    ph = -0.5 * math.pi + 2.0 * math.pi * u
+    s = math.sin(ph)
+    th_rim = 2.08 + 0.36 * s - 0.80 * max(0.0, -s)
+    th = 0.0005 + (th_rim - 0.0005) * v
     return DOME.at(th, ph)
 
 
