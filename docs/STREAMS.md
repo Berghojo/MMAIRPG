@@ -51,9 +51,8 @@ Unfinished:
   - Already in the WIP: `emitHeadwearAsset` wiring in `game/content/armour_assets.cpp` (GunnerHat to `hat_gunner`,
     WideHat to `hat_wide`, TopHat to `hat_top`, Hood to `hood`), new `hat_bowler` and `cap_flat` models, and
     re-exported gunner, wide and top hats.
-  - **Failing test:** since the merge, "Ruestung: Einsinktiefe" fails (`tests/test_game.cpp:1324`, `CHECK(allFit)`).
-    Run it with `MM_FIT_REPORT=1` to see which piece sinks too deep; most likely it's one of the new or re-exported
-    hats.
+  - The gunner hat was lowered too far and cut into the head (sink test failed); the coordinator raised it back to
+    `BASE_Y = 0.145` (was 0.17 before the WIP, 0.125 in it). Check the other hats at 0.125 in renders.
   - Still to do:
     - Check that the hats sit right in renders.
     - Finish the extended test list in `tests/test_game.cpp`. "ein modellierter Hut behaelt sein Hutvolumen" must

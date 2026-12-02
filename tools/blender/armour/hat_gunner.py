@@ -10,7 +10,7 @@ LODS = [{"round": 28, "band": 20}, {"round": 16, "band": 12}, {"round": 8, "band
 BRIM = 0.21
 CROWN = 0.098
 CROWN_HEIGHT = 0.11
-BASE_Y = 0.125
+BASE_Y = 0.145
 
 
 def build(lod):
