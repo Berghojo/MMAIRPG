@@ -1,57 +1,97 @@
-# Running streams: handoff (2026-11-25, updated 19:20 UTC)
+# Running streams: handoff (2026-12-02)
 
-Coordinator notes so a fresh session can continue. Base branch `playtest` (push only there). Every stream lives in its
-own local worktree `/home/user/MMAIRPG-<stream>` on `feat/<stream>`, branched from playtest. Feature branches are NOT
-pushed (only playtest may be pushed without asking), so they exist only in this container: if the container is
-replaced they are lost. All streams were stopped at the same moment by the account usage limit; unfinished work was
-saved as a `WIP:` commit on each branch (unreviewed, may not build). Continue each stream from its branch tip, then
-squash/amend the WIP commit into proper commits.
+All three modelling streams stopped at the same moment because the account usage limit was reached. Their unfinished
+work was committed as `WIP:` commits and merged into `master` together with everything finished, so `master` holds
+the whole state. The WIP commits are unreviewed. Continue each stream from `master`, finish the open items below and
+replace the WIP state with proper commits.
 
-Common rules for every stream (put them in each brief): read CLAUDE.md; no comments in code (only
-`// cppcheck-suppress` and `// GASLIGHT`); German user strings/test names with ae/oe/ue; deterministic GL-free
-game/sim + game/content; gate `xvfb-run -a -s "-screen 0 1280x720x24" tools/check.sh --static` green before each
-commit; headless renders `MM_GPU=software xvfb-run -a -s "-screen 0 1280x720x24" ./build-check/mmairpg --seed 1337
---size 960x540 --frames 60 --no-audio [--no-hud] --screenshot <png> <args>`; commit trailer lines from the session's
-attribution reminder; never touch other worktrees; never push or merge. The machine has 4 cores: run at most ~4
-streams at once.
+Worktrees (local only, can be recreated from `master`): `../MMAIRPG-visuals` (`feat/visual-world`),
+`../MMAIRPG-armour` (`feat/model-armour`), `../MMAIRPG-characters` (`feat/model-characters`).
 
-Design docs: `docs/ANIMATION.md` (animation fixes + automatic motion authoring), `docs/KARTEN.md` (maps linked by
-lifts, Atoxic, terraced city), `docs/TODO.md` (open work), concept sheets `docs/concept/city_aetherhaven.png`,
-`city_atoxic_underground.png`, `raid_atoxic_reaktor.png`.
+Rules for every stream: read CLAUDE.md; no code comments; German user strings and test names; merge `master` before
+each commit; build plus `build/mm_tests.exe` green before each commit; agents never push, the coordinator merges with
+`--no-ff`, tests and pushes.
 
-Merged into playtest (reviewed, gate green): steam-walker, piece-editor, interiors, npc-pieces, raid-hud. Their
-worktrees are removed. Raid-Simulation after all merges: 679 s, 1 death, 0 wipes.
+## World (`feat/visual-world`)
 
-## State per stream (rows of merged streams are history)
+Done:
 
-| Stream | Request | Commits on branch | State / what is left |
-|--------|---------|-------------------|----------------------|
-| `steam-walker` | #8 steam robot walker | 47d6edd walker, d405e95 model tests, f01a4dd townsfolk avoid feet, WIP cda4340 | Feature done and reviewed. WIP = review fixes in progress: (1) `NpcSim::pushOutOfMovingObstacles` (npc.cpp) must not push NPCs into `world_.blocked` (slide along the circle, else keep the pre-push position; test with a foot ~1 m from a wall); (2) `pushActorsOutOfWalker` (world_sim.cpp) skip airborne actors well above the foot, re-snap grounded y; (3) optional two-pass resolution against all feet; (4) remove the comments/region tags it added (`// ---- WALKER ...`, `// WALKER`, the walkerTime field comment -> rename field). Then merge first. |
-| `piece-editor` | #13 piece colour editor | 134ca14 colour column, de0fc04 `--anlegen` sets a channel, a231c05 empty slots | Was finishing screenshots (1080p with a worn head item) and the report. Check tests in tests/test_hero_menu.cpp, `--ui farben`, render, review, merge. |
-| `npc-pieces` | #11 NPC piece library | c1a8783 seeded per-role piece library (game/content/npc_wardrobe.*), 253227d trim mesh budget to 34 models, WIP 929ed5f (npc_wardrobe.cpp tweak) | Was running the full check, market-square after-shot and a startup-time note. Note: steam-walker also edits game/sim/npc.cpp (moving obstacles), different region. |
-| `interiors` | #5 walkable house interiors | WIP 3a8a22c only (new buildings_interior.*, kit_mesh.hpp, edits in buildings/city/interior/game.cpp/tests) | Mid-implementation. Brief: hollow ground storeys, open exterior door bays, floor/ceiling/partitions, furniture kit pieces per FurnitureKind (2 LODs, ~60-80 m max distance), lamp per room exported as city lights (watch the static light SSBO capacity), `HOUSES_WALKABLE = true`, camera kept inside rooms (CityPlan::interiorAt), instances sorted by piece, tests (door-to-room line not blocked, sorted, deterministic), screenshots street + inside. Owns game/content/interior.*, buildings*.*, city.* (lights/collision), one camera function in game.cpp. |
-| `anim-runtime` | docs/ANIMATION.md Teil 1 (R0-R5) | WIP ff28027 (motion_metrics.*, motion_script.*, contact_sheet.*, filmstrip wiring) | Was at R0: `--filmstreifen <folge>` (lauf, wende, ausweichen, angriff, treffer, tod) + contact sheet + GPU-free metrics (foot slide, penetration, CoM outside support, jerk). Then R1 inertialised transitions, R2 stop/pivot/start steps, R3 hit reaction springs, R4 capture-point stumble steps, R5 verlet ragdoll death. One commit per item with before/after metrics and filmstrips. Owns character.*, anim_layers.*, motion_metrics.*, anim physics, filmstrip regions in game.cpp/main.cpp. Must not touch skill_anim.* internals. |
-| `motion-bake` | docs/ANIMATION.md Teil 2 stages 2-3 | WIP 3ff1bdc (engine/anim/bvh.*, motion_retarget.*, motion_fit.*, motion_clip.*, tools/motionbake/, skill_anim data path) | Was writing tests. Brief: BVH reader (robust), retarget to HumanoidRig (joint map, bind normalisation, hip-height scale, root motion, foot contacts), fitter through the real animator into SkillPose params (Gauss-Newton/L-BFGS, warm start, residual metric), key reduction to Key{t,v,ease}, time warp to the release frame, .mmo data + runtime path in skill_anim (code fallback), mm_motionbake CLI, tools/fetch_motions.py + manifest (CMU only; never AMASS/HumanML3D/Mixamo), pilot skill bake vs hand version. Must not edit character.* (only a minimal public hook) nor create motion_metrics.*. |
-| `raid-bosses` | step 1 of the map/raid plan | WIP 9605454 (raid_boss_models.hpp, raid_boss_parts.hpp, raid_boss_kernwaechter.cpp) | Just started. Brief: three hard-surface machine bosses instead of scaled humanoids (Kernwaechter ~7 m mech with green chest core, piston arms, back cable tentacles; Dampfladung steam artillery with tracking/recoiling barrel, opens while vented; Geistermaschine floating blue-violet spectral machine with wisps), procedural poses from actor state (idle, face target, telegraph-timed wind-up, flinch, break-down death), drawn in new game/raid_boss_view.cpp as DynamicInstances (full Mat4, like the walker's walker_view.cpp), lights/steam, `--raid-boss 0|1|2` skip helper next to skipToFinalBoss, tests, triangle budget < 30k per boss. Do not touch hud.cpp, minimap, bots, dungeon_view.cpp. |
-| `raid-hud` | step 2a | none yet | Not started (no changes). Brief: raid frames for 10 in two groups with radiation, player radiation meter, `run.banner` display, "E - Entlueften" at `purgeVentNear`, valve/ring hints with hold progress, boss bar + objective per encounter ("Begegnung n/3"), minimap per encounter (current arena, live sites, fallen tiles); bots: `escapeSegment` must avoid pending/fallen segments, follow formation for 10 from groupOf(slot); tests. Owns hud.cpp, minimap.*, minimap_map.*, hud_kit/icons, bots.cpp, raid.cpp escape helpers only. |
+- Flat playtest lighting by default.
+- Train and lift links between districts.
+- Innenstadt, Industriebezirk, Hafenviertel, Die Tiefe, Wissenschaftsbezirk, Aussenbezirk and Atoxic authored on
+  terrain with walkable buildings.
+- Every district grown to 3.5 x 2.5 km around its hand-placed core, with nested terrain grids, chunked meshes, tiered
+  props, streaming per map, minimaps and instanced collision.
 
-## Merge order and integration
-1. steam-walker (after the review fixes), 2. piece-editor, 3. npc-pieces (conflict area: game/sim/npc.cpp - walker's
-moving obstacles vs look section), 4. interiors, 5. raid-hud, 6. raid-bosses, 7. anim-runtime, 8. motion-bake
-(skill_anim data path on top of the runtime changes). For each: `cpp-reviewer` on `git diff playtest...feat/<s>`, send
-confirmed findings back, then merge into playtest with `--no-ff`, run the full gate with xvfb, look at screenshots,
-push playtest, remove the worktree. Earlier lesson: combined streams can break each other semantically (skill wind-ups
-broke raid ring crews), so run the bot raid test (`Raid-Simulation`) and look at its numbers after each merge.
+Unfinished:
 
-## Queued after these
-- Characters to concept quality (user request, architecture may change): streams `char-geometry` (triangle
-  budgets, sculpt resolution, crisp creases), `char-materials` (hard-surface plates with UVs, ornament trim sheet,
-  metal/edge-wear shading), `char-outfits` (class outfits against classes_turnaround_all.png), later `char-faces`.
-- Raid step 2b (after raid-bosses merges, both touch the dungeon view): reactor shaft verticality (stacked circular
-  galleries, glowing green tubes, pipe bundles), wet reflective iron floors, abyss under the control platforms, debris
-  and lightning in the collapse, denser machinery dressing.
-- City step 3 (after interiors merges): raised centre with a cathedral/palace landmark, a river with stone arch
-  bridges, a gothic/baroque stone facade set beside the brick set (Innenstadt), towards #7 terraces.
-- docs/KARTEN.md stage 1 (after all streams merge, it moves most of Game::Game): extract `World` per map, `MapId`/`MapDef`.
-- docs/TODO.md items not in any stream: art-style decision on a real GPU, scan bakes, lip colour/contrast of bodies,
-  Feldscherin look, Aetheria figure, body sheets for the other classes.
+- **See-through windows, WIP 5fcdb5c.** This is a glass pass in the renderer (`PbrPass::Glass`, `drawGlass`, `pbrGlass_`,
+  dual-source blending with `SRC1_COLOR`, `RenderSettings::glassInteriorDistance` = 80 m). Glass shows the streamed
+  interior behind it up to that distance and an interior-mapped room further out. It was mid-implementation: the
+  shader was being inserted into `shaders_post.hpp`. Still to do:
+  - Check `drawGlass` end to end.
+  - Mark window glass in the building assets as glTF `alphaMode BLEND`.
+  - Add an interior light source per lit room so windows glow from inside.
+  - Write tests and take screenshots from the street and from inside.
+- **More detailed houses** with an LOD chain: not started.
+- **Texture upgrade**: not started.
+- `assets/maps/*/navmesh.bin` files are generated locally and stay untracked.
+
+## Armour (`feat/model-armour`)
+
+Done:
+
+- Holsters, apron, harness, bandolier, three pauldrons, thigh guard, goggles, plague mask and packs.
+- Boot toecap, shin plate, boot straps, lantern hook, aether pack and the valkyrie circlet.
+- The sink test "Ruestung: Einsinktiefe" (`MM_FIT_REPORT=1`).
+
+Unfinished:
+
+- **Hats, WIP e838342.**
+  - Already in the WIP: `emitHeadwearAsset` wiring in `game/content/armour_assets.cpp` (GunnerHat to `hat_gunner`,
+    WideHat to `hat_wide`, TopHat to `hat_top`, Hood to `hood`), new `hat_bowler` and `cap_flat` models, and
+    re-exported gunner, wide and top hats.
+  - **Failing test:** since the merge, "Ruestung: Einsinktiefe" fails (`tests/test_game.cpp:1324`, `CHECK(allFit)`).
+    Run it with `MM_FIT_REPORT=1` to see which piece sinks too deep; most likely it's one of the new or re-exported
+    hats.
+  - Still to do:
+    - Check that the hats sit right in renders.
+    - Finish the extended test list in `tests/test_game.cpp`. "ein modellierter Hut behaelt sein Hutvolumen" must
+      stay green.
+- **Tassets and the coat collar:** not started. They span two bones, so they go through the skinned garment pipeline
+  (`tools/blender/outfits/mm_garment.py`, .mmb, one `GARMENTS` entry each in `garment_asset.cpp`), not
+  `emitArmourAsset`. The collar includes the neck bone again and must pass the sink test.
+- **Bracer refresh:** not started.
+- **Boot sole slabs** sink into the floor: not fixed.
+- Run `tools/concept_compare.sh` after the batch and record the numbers.
+
+## Characters (`feat/model-characters`)
+
+Done:
+
+- Skinned class garments (.mmm + .mmb, `fitGarment`), which raised concept IoU from 0.569 to 0.616.
+- District wardrobes: 22 looks in `npc_wardrobe.*`.
+- Hair clipping under modelled hats (`clipsHairUnderHat`).
+
+Unfinished:
+
+- **Female class garments, WIP 266c2fe.** The garment scripts were renamed from `*_m.py` to shared scripts
+  (`bollwerk_undersuit.py`, `feldscher_coat.py`, `klinge_leathers.py`, `schuetze_duster.py`) so one script builds the
+  male and the female version. `mm_garment.py` was being extended at the time: an `export_sculpt` helper that every
+  script should call, which is not written yet.
+  - **Warning:** the renamed scripts may not run in Blender until that helper exists.
+  - The shipped .mmm/.mmb assets are unchanged.
+  - Still to do: the helper, female exports of feldscher_coat, klinge_leathers and bollwerk_undersuit, and a proper
+    female fit of schuetze_duster. Then run concept_compare per female class; klinge_w is at 0.546.
+- **Model cache stamp:** not started. Key it on content (hashes of the sculpt, outfit and armour sources and assets plus
+  a format version) instead of the executable. Cold model builds take 27-46 s after every rebuild.
+- **`NpcRoleMix`:** not started. Wire it into `NpcSim::populate` per district.
+- **Skin culling** under modelled hats and hoods: not started.
+- **Back views:** not started. They match the concept worst (Schuetze back IoU 0.36/0.43); the target is the duster
+  and coat back silhouette.
+- `tools/blender/mm_gltf.py` is left untracked in that worktree on purpose: the glb export plan was dropped.
+
+## Merge order next time
+
+World, then armour, then characters. Armour's tassets and collar add entries to `GARMENTS`, which belongs to the
+characters stream.
