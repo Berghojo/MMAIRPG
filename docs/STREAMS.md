@@ -44,6 +44,18 @@ Done:
   in `Industriebezirk`, damp canyon moss/crevice fungi in `Die Tiefe`, and bioluminescent giant cavern
   mushrooms/hydroponic basins in `Atoxic`), matching far-chunk `trees_*.glb` silhouettes, and unit test
   `"Karten: jeder Bezirk traegt passende Vegetation"`.
+- **Specially designed district landmarks (~100 per map, 700 total)**: authored 36 unique bespoke architectural
+  monuments in `tools/mmworld/landmarks.py` — 7 colossal centerpieces (`clocktower_imperial`, `blast_furnace_titan`,
+  `lighthouse_harbor`, `aether_observatory`, `viaduct_arch_gate`, `grand_wind_mill`, `reactor_cathedral`) plus 29
+  themed regional monuments (`triumphal_arch`, `rotunda_pavilion`, `bell_campanile`, `obelisk_monument`,
+  `airship_mooring_mast`, `statue_colossus`, `tesla_spire`, `glass_conservatory`, `celestial_armillary`,
+  `alchemical_alembic`, `gasholder_frame`, `steam_hammer_gantry`, `cooling_tower_hyper`, `cogwheel_monument`,
+  `harbor_gantry_crane`, `sea_watch_bastion`, `maritime_signal_mast`, `drydock_arch`, `stone_watch_keep`,
+  `chapel_bell_gable`, `granary_silo_pair`, `wooden_wind_pump`, `canyon_lift_tower`, `sewer_siphon_dome`,
+  `hanging_lantern_pylon`, `aether_condenser_tower`, `cavern_drill_rig`, `spore_cultivation_vat`,
+  `subterranean_relay_arch`) — all registered as `LOD_ALWAYS` skyline landmarks, spatially distributed across every
+  `8.75 km²` district by `Grower.place_landmarks` before building fill, and verified by
+  `"Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen"`.
 
 Open:
 

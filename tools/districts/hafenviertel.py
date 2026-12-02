@@ -108,6 +108,11 @@ def build():
         d.collider_cylinder(x - 1.2, KAI_Y + 0.25, QUAY_Z + 46, 1.0, 1.4)
     d.prop("ship", -130, QUAY_Z + 60, 1.3, SEA_Y)
     d.prop("ship", 140, QUAY_Z + 80, -0.4, SEA_Y)
+    bridge(d, (-24.0, KAI_Y, QUAY_Z - 0.2), (-24.0, KAI_Y, QUAY_Z + 11.0), 5.0, "stone", pier_at=None)
+    d.prop("lighthouse_harbor", -24.0, QUAY_Z + 15.0, 0.0, KAI_Y)
+    d.collider_cylinder(-24.0, KAI_Y, QUAY_Z + 15.0, 6.8, 54.0)
+    d.keep_clear.append((-34.0, QUAY_Z + 4.0, -14.0, QUAY_Z + 26.0))
+    d.light((-24.0, KAI_Y + 44.5, QUAY_Z + 15.0), 55.0, (1.0, 0.85, 0.55), 4.0)
     for x in (-118, -40, 52, 124):
         d.prop("crane", x, QUAY_Z - 1.6, 0.0, KAI_Y, "solid")
         d.collider_cylinder(x, KAI_Y, QUAY_Z - 1.6, 0.7, 14.0)
@@ -164,7 +169,10 @@ def build():
                                          blocked=lambda x, z: float(d.terrain.natural_height(x, z)) < 2.5 or z > 100.0, arterials=8,
                                          awning="fabric_blue", sign="fabric_red", angle0=0.0,
                                          tree_kinds=("tree_coastal", "tree_coastal", "tree_c", "conifer"),
-                                         shrub_kinds=("bush_coastal",), street_flora=("planter_iron", "bush_coastal"), tree_density=1.05))
+                                         shrub_kinds=("bush_coastal",), street_flora=("planter_iron", "bush_coastal"), tree_density=1.05,
+                                         landmark_kinds=("harbor_gantry_crane", "sea_watch_bastion", "maritime_signal_mast",
+                                                         "drydock_arch", "airship_mooring_mast", "bell_campanile"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

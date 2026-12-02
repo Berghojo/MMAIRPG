@@ -539,3 +539,55 @@ TEST("Karten: jeder Bezirk traegt passende Vegetation") {
         CHECK(primaryCount + accentCount >= ex.minTotal);
     }
 }
+
+TEST("Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen") {
+    struct LandmarkExpect {
+        game::MapId id;
+        const char* centerpiece;
+    };
+    const LandmarkExpect expected[] = {
+        {game::MapId::Innenstadt, "prop_clocktower_imperial.glb"},
+        {game::MapId::Industriebezirk, "prop_blast_furnace_titan.glb"},
+        {game::MapId::Hafenviertel, "prop_lighthouse_harbor.glb"},
+        {game::MapId::DieTiefe, "prop_viaduct_arch_gate.glb"},
+        {game::MapId::Wissenschaftsbezirk, "prop_aether_observatory.glb"},
+        {game::MapId::Aussenbezirk, "prop_grand_wind_mill.glb"},
+        {game::MapId::Atoxic, "prop_reactor_cathedral.glb"},
+    };
+    const char* bespoke[] = {
+        "prop_clocktower_imperial.glb", "prop_blast_furnace_titan.glb", "prop_lighthouse_harbor.glb",
+        "prop_aether_observatory.glb", "prop_viaduct_arch_gate.glb", "prop_grand_wind_mill.glb",
+        "prop_reactor_cathedral.glb", "prop_triumphal_arch.glb", "prop_rotunda_pavilion.glb",
+        "prop_bell_campanile.glb", "prop_obelisk_monument.glb", "prop_airship_mooring_mast.glb",
+        "prop_statue_colossus.glb", "prop_tesla_spire.glb", "prop_glass_conservatory.glb",
+        "prop_celestial_armillary.glb", "prop_alchemical_alembic.glb", "prop_gasholder_frame.glb",
+        "prop_steam_hammer_gantry.glb", "prop_cooling_tower_hyper.glb", "prop_cogwheel_monument.glb",
+        "prop_harbor_gantry_crane.glb", "prop_sea_watch_bastion.glb", "prop_maritime_signal_mast.glb",
+        "prop_drydock_arch.glb", "prop_stone_watch_keep.glb", "prop_chapel_bell_gable.glb",
+        "prop_granary_silo_pair.glb", "prop_wooden_wind_pump.glb", "prop_canyon_lift_tower.glb",
+        "prop_sewer_siphon_dome.glb", "prop_hanging_lantern_pylon.glb", "prop_aether_condenser_tower.glb",
+        "prop_cavern_drill_rig.glb", "prop_spore_cultivation_vat.glb", "prop_subterranean_relay_arch.glb",
+    };
+    for (const LandmarkExpect& ex : expected) {
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(ex.id) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        bool foundCenter = false;
+        int totalLandmarks = 0;
+        for (const mm::AuthoredProp& p : sc.props) {
+            if (p.glb.ends_with(ex.centerpiece)) {
+                CHECK(p.lod == mm::LOD_ALWAYS);
+                foundCenter = true;
+            }
+            for (const char* name : bespoke) {
+                if (p.glb.ends_with(name)) {
+                    CHECK(p.lod == mm::LOD_ALWAYS);
+                    ++totalLandmarks;
+                    break;
+                }
+            }
+        }
+        CHECK(foundCenter);
+        CHECK(totalLandmarks >= 90);
+    }
+}

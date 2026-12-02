@@ -56,6 +56,9 @@ def kit_mesh(style, name):
 
 
 def prop_mesh(name):
+    from .landmarks import LANDMARKS
+    if name in LANDMARKS:
+        return LANDMARKS[name]()
     m = Mesh()
     if name == "lamp_post":
         m.cylinder("iron", (0, 0, 0), 0.14, 0.5, 8, top_radius=0.1)

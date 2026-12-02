@@ -64,6 +64,10 @@ def build():
     plaza(d, crown, top_y)
     d.prop("statue", 10, -66, 0.0, top_y)
     d.collider_cylinder(10, top_y, -66, 2.0, 4.0)
+    d.prop("clocktower_imperial", -8.0, -68.0, 0.0, top_y)
+    d.collider_cylinder(-8.0, top_y, -68.0, 6.4, 58.0)
+    d.keep_clear.append((-16.0, -76.0, 0.0, -60.0))
+    d.light((-8.0, top_y + 39.0, -62.0), 42.0, (1.0, 0.78, 0.42), 3.4)
     for gx in (2, 18):
         d.poi("guard", (gx, top_y, -60), 0.0)
     for bx in (-6, 26):
@@ -151,7 +155,10 @@ def build():
                                          home_styles=("brick", "civic", "baroque"), works_angle=2.4, awning="fabric_red", sign="fabric_green",
                                          tree_kinds=("cypress", "tree_a", "tree_b", "tree_autumn"),
                                          shrub_kinds=("bush_wild", "hedge_trimmed"),
-                                         street_flora=("planter_baroque", "hedge_trimmed"), tree_density=1.15))
+                                         street_flora=("planter_baroque", "hedge_trimmed"), tree_density=1.15,
+                                         landmark_kinds=("triumphal_arch", "rotunda_pavilion", "bell_campanile", "obelisk_monument",
+                                                         "airship_mooring_mast", "statue_colossus", "glass_conservatory"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

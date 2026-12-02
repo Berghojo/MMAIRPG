@@ -66,8 +66,10 @@ def build():
     for k, (px, pz) in enumerate(_ring(ax, az, 11.0, 6, 0.5)):
         d.prop("bench", px, pz, math.atan2(ax - px, az - pz), top_a)
         d.poi("bench", (px, top_a, pz), math.atan2(ax - px, az - pz))
-    d.prop("water_tank", bx - 7, bz - 6, 0.0, top_b)
-    d.collider_cylinder(bx - 7, top_b, bz - 6, 2.2, 9.0)
+    d.prop("aether_observatory", bx, bz, -0.55, top_b)
+    d.collider_cylinder(bx, top_b, bz, 10.2, 48.0)
+    d.keep_clear.append((bx - 12.0, bz - 12.0, bx + 12.0, bz + 12.0))
+    d.light((bx, top_b + 38.0, bz), 48.0, (0.4, 0.95, 1.0), 3.6)
 
     allee = Street(d, [west_court[::2], (-96, 44), (-60, 46), (-24, 38), (6, 18), (24, -8), (52, -22), (90, -30), (130, -26)], 11.0,
                    name="Forschungsallee", ends=(west_court[1], None), max_grade=0.07)
@@ -150,7 +152,10 @@ def build():
                                          sign="fabric_blue", angle0=0.5,
                                          tree_kinds=("tree_botanical", "cypress", "tree_b", "tree_autumn"),
                                          shrub_kinds=("bush_wild", "hedge_trimmed"),
-                                         street_flora=("planter_botanical", "hedge_trimmed"), tree_density=1.25))
+                                         street_flora=("planter_botanical", "hedge_trimmed"), tree_density=1.25,
+                                         landmark_kinds=("tesla_spire", "glass_conservatory", "celestial_armillary",
+                                                         "alchemical_alembic", "rotunda_pavilion", "airship_mooring_mast", "obelisk_monument"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

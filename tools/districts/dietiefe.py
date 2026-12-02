@@ -164,6 +164,12 @@ def build():
         xb = m + TERRACES[lvl] - b.width / 2 - 0.2
         bridge(d, (xa, ya, z), (xb, yb, z), 4.0, kind, roof=(kind == "iron"))
         d.keep_clear.append((xa - 4, z - 5, xb + 4, z + 5))
+    gx = float(meander(-62.0))
+    d.prop("viaduct_arch_gate", gx, -62.0, 0.0, RIVER_FLOOR)
+    for sx in (-1, 1):
+        d.collider_cylinder(gx + sx * 19.5, RIVER_FLOOR, -62.0, 4.2, 46.0)
+        d.keep_clear.append((gx + sx * 19.5 - 5.0, -68.0, gx + sx * 19.5 + 5.0, -56.0))
+    d.light((gx, RIVER_FLOOR + 29.0, -62.0), 42.0, (1.0, 0.65, 0.35), 3.2)
 
     common = dict(widths=(2, 2, 3), depths=(3, 3), floors=(4, 5, 6, 7), roof="gable", balconies=True, max_below=3, gap=0.4)
     uses = [("home", "home", "workshop", "home", "tavern"), ("home", "shop", "home", "warehouse"), ("home", "home", "workshop")]
@@ -197,7 +203,10 @@ def build():
                                          material="cobble_dark", lane_material="dirt", bridge_kind="iron", awning="fabric_green",
                                          sign="fabric_red", angle0=0.0, conifers=0.5,
                                          tree_kinds=("tree_soot", "conifer"), shrub_kinds=("bush_moss", "fungus_cluster"),
-                                         street_flora=("bush_moss", "planter_iron"), tree_density=0.80))
+                                         street_flora=("bush_moss", "planter_iron"), tree_density=0.80,
+                                         landmark_kinds=("canyon_lift_tower", "sewer_siphon_dome", "hanging_lantern_pylon",
+                                                         "cogwheel_monument", "steam_hammer_gantry", "drydock_arch"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

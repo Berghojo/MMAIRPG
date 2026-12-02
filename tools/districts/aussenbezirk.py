@@ -109,6 +109,10 @@ def build():
         d.prop("bench", bx, bz, math.atan2(-bx, 10 - bz), green_y)
         d.poi("bench", (bx, green_y, bz), math.atan2(-bx, 10 - bz))
     d.poi("market", (0.0, green_y, 4.0), 0.0)
+    wm_y = round(float(h(56.0, -42.0)), 2)
+    d.prop("grand_wind_mill", 56.0, -42.0, -0.35, wm_y)
+    d.collider_cylinder(56.0, wm_y, -42.0, 7.6, 42.0)
+    d.keep_clear.append((44.0, -54.0, 68.0, -30.0))
 
     land = Street(d, [west_court[::2], (-96, -4), (-64, 2), (-40, 6), (-22, 8)], 9.0, name="Landstrasse",
                   ends=(west_court[1], green_y), max_grade=0.07)
@@ -205,7 +209,10 @@ def build():
                                          works_angle=-0.6, lane_material="dirt", awning="fabric_green", sign="fabric_red",
                                          rings=(250.0, 520.0, 900.0), dense_r=330.0, homes_r=600.0, angle0=0.9, conifers=0.22,
                                          tree_kinds=("tree_autumn", "tree_a", "tree_b", "tree_c"),
-                                         shrub_kinds=("bush_wild",), street_flora=("bush_wild",), tree_density=1.45))
+                                         shrub_kinds=("bush_wild",), street_flora=("bush_wild",), tree_density=1.45,
+                                         landmark_kinds=("stone_watch_keep", "chapel_bell_gable", "granary_silo_pair",
+                                                         "wooden_wind_pump", "rotunda_pavilion", "obelisk_monument"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

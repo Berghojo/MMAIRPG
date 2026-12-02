@@ -82,7 +82,7 @@ class Plan:
                  material="cobble", lane_material="cobble", track_material="dirt", bridge_kind="stone", blocked=None,
                  awning=None, sign=None, lamps=True, conifers=0.3, rings=(188.0, 340.0, 620.0), dense_r=620.0, homes_r=980.0, angle0=0.3,
                  underground=False, ceiling=None, tree_kinds=("tree_a", "tree_b", "tree_c"), shrub_kinds=("bush_wild",),
-                 street_flora=None, tree_density=1.0):
+                 street_flora=None, tree_density=1.0, landmark_kinds=(), landmark_target=99):
         self.styles, self.uses = styles, uses
         self.home_styles = home_styles or styles
         self.home_uses, self.works_styles, self.works_uses = home_uses, works_styles, works_uses
@@ -95,6 +95,7 @@ class Plan:
         self.underground, self.ceiling = underground, ceiling
         self.tree_kinds, self.shrub_kinds = tree_kinds, shrub_kinds
         self.street_flora, self.tree_density = street_flora, tree_density
+        self.landmark_kinds, self.landmark_target = landmark_kinds, landmark_target
 
 
 class Grower:
@@ -670,14 +671,67 @@ class Grower:
         return planted
 
 
+    def place_landmarks(self):
+        kinds = self.plan.landmark_kinds
+        target = int(self.plan.landmark_target)
+        if not kinds or target <= 0:
+            return 0
+        from .landmarks import LANDMARK_RADIUS
+        d = self.d
+        placed = []
+        for min_dist, step, edge_max in ((185.0, 115.0, 0.86), (125.0, 75.0, 0.90), (88.0, 55.0, 0.92)):
+            if len(placed) >= target:
+                break
+            cands = []
+            for gz in np.arange(-HALF_Z * 0.92, HALF_Z * 0.92, step):
+                for gx in np.arange(-HALF_X * 0.92, HALF_X * 0.92, step):
+                    h = fixed_hash(d.id, "lm", int(step), int(gx), int(gz))
+                    x = float(gx + ((h % 1000) / 1000.0 - 0.5) * step * 0.72)
+                    z = float(gz + (((h >> 10) % 1000) / 1000.0 - 0.5) * step * 0.72)
+                    rn = float(ring_radius(x, z))
+                    ev = float(edge(x, z))
+                    if rn < 145.0 or ev > edge_max:
+                        continue
+                    cands.append((rn, h, x, z))
+            cands.sort(key=lambda item: (item[0] > self.plan.homes_r, item[1]))
+            for _, h, x, z in cands:
+                if len(placed) >= target:
+                    break
+                if self.is_blocked(x, z):
+                    continue
+                if any(bool(wet(x, z)) for wet in d.wet):
+                    continue
+                if any((x - px) ** 2 + (z - pz) ** 2 < min_dist ** 2 for px, pz in placed):
+                    continue
+                kind = kinds[(h >> 18) % len(kinds)]
+                rad = LANDMARK_RADIUS.get(kind, 6.5)
+                if not self.clear(x, z, rad + 3.5):
+                    continue
+                y = float(d.terrain.height(x, z))
+                sc = 0.88 + ((h >> 24) % 7) * 0.05
+                if self.plan.underground and self.plan.ceiling is not None:
+                    headroom = float(self.plan.ceiling(np.array([x]), np.array([z]))[0]) - y
+                    if headroom < 26.0:
+                        continue
+                    sc = min(sc, (headroom - 4.0) / 36.0)
+                yaw = ((h >> 20) % 628) / 100.0
+                d.prop(kind, x, z, yaw, round(y, 2), "solid", (sc, sc, sc))
+                d.collider_cylinder(x, y, z, rad * sc, 28.0 * sc)
+                pad = rad * sc + 3.0
+                d.keep_clear.append((x - pad, z - pad, x + pad, z + pad))
+                placed.append((x, z))
+        return len(placed)
+
+
 def grow(d, plan):
     g = Grower(d, plan)
     g.build_network()
     lanes = g.build_lanes()
+    landmarks = g.place_landmarks()
     before = len(d.buildings)
     g.fill()
     infilled = g.infill()
     g.furnish_streets()
     trees = (g.pillars() + g.cavern_flora()) if plan.underground else g.woods()
     return {"gates": getattr(g, "gates", 0), "arterials": len(g.arterials), "roads": len(g.roads), "lanes": lanes, "bridges": g.bridges,
-            "buildings": len(d.buildings) - before, "infill": infilled, "trees": trees}
+            "landmarks": landmarks, "buildings": len(d.buildings) - before, "infill": infilled, "trees": trees}

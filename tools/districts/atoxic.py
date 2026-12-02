@@ -97,8 +97,8 @@ def build():
 
     island = [_polar(38.0, 2 * math.pi * k / 16) for k in range(16)]
     plaza(d, island, ISLAND_Y, material="iron", rim="ashlar_dark")
-    d.prop("reactor", 0.0, 0.0, 0.0, ISLAND_Y)
-    d.collider_cylinder(0.0, ISLAND_Y, 0.0, 9.2, 26.0)
+    d.prop("reactor_cathedral", 0.0, 0.0, 0.0, ISLAND_Y)
+    d.collider_cylinder(0.0, ISLAND_Y, 0.0, 11.4, 54.0)
     for k in range(6):
         lx, lz = _polar(14.0, k * math.pi / 3)
         d.light((lx, ISLAND_Y + 5.0, lz), 22.0, (0.4, 1.0, 0.85), 3.2)
@@ -174,7 +174,10 @@ def build():
                                          fringe_style="slum", fringe_uses=("home", "workshop", "warehouse"), works_angle=-1.0,
                                          material="cobble_dark", lane_material="ballast", track_material="ballast", bridge_kind="iron",
                                          awning="fabric_green", sign="neon_red", angle0=0.6, underground=True, ceiling=ceiling,
-                                         street_flora=("planter_atoxic", "fungus_cluster")))
+                                         street_flora=("planter_atoxic", "fungus_cluster"),
+                                         landmark_kinds=("aether_condenser_tower", "cavern_drill_rig", "spore_cultivation_vat",
+                                                         "subterranean_relay_arch", "sewer_siphon_dome", "tesla_spire"),
+                                         landmark_target=99))
     cavern_ceiling(d, ceiling, bounds=sprawl.BOUNDS, cell=12.0)
     d.weld()
     plan.emit()
