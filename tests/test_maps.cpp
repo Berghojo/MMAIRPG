@@ -8,11 +8,13 @@
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/render/glb_loader.hpp"
+#include "engine/render/texcodec.hpp"
 #include "engine/world/authored_scene.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/buildings.hpp"
 #include "game/content/maps.hpp"
+#include "game/content/materials.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -506,5 +508,136 @@ TEST("Karten: dichte Stadtviertel sind ueber begehbare Himmelsbruecken in der Ho
         }
         if (id == game::MapId::Aussenbezirk) CHECK(skybridges >= 1);
         else CHECK(skybridges >= 20);
+    }
+}
+
+TEST("Karten: jeder Bezirk traegt passende Vegetation") {
+    struct FloraExpect {
+        game::MapId id;
+        const char* primary;
+        const char* accent;
+        int minTotal;
+    };
+    const FloraExpect expected[] = {
+        {game::MapId::Innenstadt, "prop_cypress.glb", "prop_planter_baroque.glb", 150},
+        {game::MapId::Industriebezirk, "prop_tree_soot.glb", "prop_planter_iron.glb", 80},
+        {game::MapId::Hafenviertel, "prop_tree_coastal.glb", "prop_bush_coastal.glb", 100},
+        {game::MapId::DieTiefe, "prop_tree_soot.glb", "prop_bush_moss.glb", 80},
+        {game::MapId::Wissenschaftsbezirk, "prop_tree_botanical.glb", "prop_planter_botanical.glb", 150},
+        {game::MapId::Aussenbezirk, "prop_tree_autumn.glb", "prop_bush_wild.glb", 200},
+        {game::MapId::Atoxic, "prop_mushroom_giant.glb", "prop_planter_atoxic.glb", 100},
+    };
+    for (const FloraExpect& ex : expected) {
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(ex.id) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        int primaryCount = 0, accentCount = 0;
+        for (const mm::AuthoredProp& p : sc.props) {
+            if (p.glb.ends_with(ex.primary)) ++primaryCount;
+            if (p.glb.ends_with(ex.accent)) ++accentCount;
+        }
+        CHECK(primaryCount >= 10);
+        CHECK(accentCount >= 10);
+        CHECK(primaryCount + accentCount >= ex.minTotal);
+    }
+}
+
+TEST("Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen") {
+    struct LandmarkExpect {
+        game::MapId id;
+        const char* centerpiece;
+    };
+    const LandmarkExpect expected[] = {
+        {game::MapId::Innenstadt, "prop_clocktower_imperial.glb"},
+        {game::MapId::Industriebezirk, "prop_blast_furnace_titan.glb"},
+        {game::MapId::Hafenviertel, "prop_lighthouse_harbor.glb"},
+        {game::MapId::DieTiefe, "prop_viaduct_arch_gate.glb"},
+        {game::MapId::Wissenschaftsbezirk, "prop_aether_observatory.glb"},
+        {game::MapId::Aussenbezirk, "prop_grand_wind_mill.glb"},
+        {game::MapId::Atoxic, "prop_reactor_cathedral.glb"},
+    };
+    const char* bespoke[] = {
+        "prop_clocktower_imperial.glb", "prop_blast_furnace_titan.glb", "prop_lighthouse_harbor.glb",
+        "prop_aether_observatory.glb", "prop_viaduct_arch_gate.glb", "prop_grand_wind_mill.glb",
+        "prop_reactor_cathedral.glb", "prop_triumphal_arch.glb", "prop_rotunda_pavilion.glb",
+        "prop_bell_campanile.glb", "prop_obelisk_monument.glb", "prop_airship_mooring_mast.glb",
+        "prop_statue_colossus.glb", "prop_tesla_spire.glb", "prop_glass_conservatory.glb",
+        "prop_celestial_armillary.glb", "prop_alchemical_alembic.glb", "prop_gasholder_frame.glb",
+        "prop_steam_hammer_gantry.glb", "prop_cooling_tower_hyper.glb", "prop_cogwheel_monument.glb",
+        "prop_harbor_gantry_crane.glb", "prop_sea_watch_bastion.glb", "prop_maritime_signal_mast.glb",
+        "prop_drydock_arch.glb", "prop_stone_watch_keep.glb", "prop_chapel_bell_gable.glb",
+        "prop_granary_silo_pair.glb", "prop_wooden_wind_pump.glb", "prop_canyon_lift_tower.glb",
+        "prop_sewer_siphon_dome.glb", "prop_hanging_lantern_pylon.glb", "prop_aether_condenser_tower.glb",
+        "prop_cavern_drill_rig.glb", "prop_spore_cultivation_vat.glb", "prop_subterranean_relay_arch.glb",
+    };
+    for (const LandmarkExpect& ex : expected) {
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(ex.id) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        bool foundCenter = false;
+        int totalLandmarks = 0;
+        for (const mm::AuthoredProp& p : sc.props) {
+            if (p.glb.ends_with(ex.centerpiece)) {
+                CHECK(p.lod == mm::LOD_ALWAYS);
+                foundCenter = true;
+            }
+            for (const char* name : bespoke) {
+                if (p.glb.ends_with(name)) {
+                    CHECK(p.lod == mm::LOD_ALWAYS);
+                    ++totalLandmarks;
+                    break;
+                }
+            }
+        }
+        CHECK(foundCenter);
+        CHECK(totalLandmarks >= 90);
+    }
+}
+
+TEST("Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar") {
+    struct ScanExpect {
+        const char* prefix;
+        int layers;
+    };
+    const ScanExpect scans[] = {
+        {"scan_terrain", game::TERRAIN_LAYERS},
+        {"scan_vegetation", game::VEGETATION_LAYERS},
+        {"scan_character", game::CHARACTER_LAYERS},
+        {"scan_city", game::CITY_LAYERS},
+        {"scan_undercity", game::UNDERCITY_LAYERS},
+    };
+    for (const ScanExpect& s : scans) {
+        for (const char* part : {"albedo", "normal", "aux"}) {
+            mm::tex::DdsTexture dds;
+            std::string err;
+            const std::string p = std::string(MM_SCAN_DIR) + "/" + s.prefix + "_" + part + ".dds";
+            CHECK(mm::tex::readDdsHeader(p, dds, err));
+            CHECK_EQ(dds.layers, s.layers);
+            CHECK(dds.width >= 512 && dds.height >= 512);
+        }
+    }
+    const char* kitAssets[] = {
+        "models/env/kit/any/prop_lamp_post.glb",    "models/env/kit/any/prop_bench.glb",
+        "models/env/kit/any/prop_barrels.glb",      "models/env/kit/any/prop_crates.glb",
+        "models/env/kit/any/prop_statue.glb",       "models/env/kit/any/prop_bush_wild.glb",
+        "models/env/kit/any/prop_bush_moss.glb",    "models/env/kit/any/prop_planter_iron.glb",
+        "models/env/kit/any/prop_planter_baroque.glb", "models/env/kit/furniture/bench.glb",
+        "models/env/kit/furniture/barrel.glb",      "models/env/kit/furniture/crate.glb",
+        "models/env/kit/furniture/crate_stack.glb", "models/env/kit/furniture/stove.glb",
+        "models/env/kit/furniture/lamp.glb",        "models/env/kit/furniture/bookcase.glb",
+        "models/env/kit/furniture/shelf.glb",       "models/env/kit/furniture/table.glb",
+        "models/env/kit/furniture/counter.glb",     "models/env/kit/furniture/lab_bench.glb",
+        "models/env/kit/furniture/workbench.glb",   "models/env/kit/furniture/bed.glb",
+        "models/env/kit/furniture/chair.glb",       "models/env/kit/furniture/desk.glb",
+        "models/env/kit/furniture/sacks.glb",
+    };
+    for (const char* rel : kitAssets) {
+        mm::GlbAsset asset;
+        std::string err;
+        const std::string full = game::resolveAssetPath(rel);
+        CHECK(!full.empty());
+        CHECK(mm::loadGlbAsset(full, asset, &err));
+        CHECK(!asset.primitives.empty());
+        CHECK(!asset.images.empty());
     }
 }

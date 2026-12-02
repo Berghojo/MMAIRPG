@@ -18,7 +18,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
-from .common import banners_along, lamps_along, landmark, quay, scatter_trees, water
+from .common import banners_along, flora_along, lamps_along, landmark, plaza_planters, quay, scatter_trees, water
 
 QUAY_Z = 64.0
 KAI_Y = 2.2
@@ -108,6 +108,11 @@ def build():
         d.collider_cylinder(x - 1.2, KAI_Y + 0.25, QUAY_Z + 46, 1.0, 1.4)
     d.prop("ship", -130, QUAY_Z + 60, 1.3, SEA_Y)
     d.prop("ship", 140, QUAY_Z + 80, -0.4, SEA_Y)
+    bridge(d, (-24.0, KAI_Y, QUAY_Z - 0.2), (-24.0, KAI_Y, QUAY_Z + 11.0), 5.0, "stone", pier_at=None)
+    d.prop("lighthouse_harbor", -24.0, QUAY_Z + 15.0, 0.0, KAI_Y)
+    d.collider_cylinder(-24.0, KAI_Y, QUAY_Z + 15.0, 6.8, 54.0)
+    d.keep_clear.append((-34.0, QUAY_Z + 4.0, -14.0, QUAY_Z + 26.0))
+    d.light((-24.0, KAI_Y + 44.5, QUAY_Z + 15.0), 55.0, (1.0, 0.85, 0.55), 4.0)
     for x in (-118, -40, 52, 124):
         d.prop("crane", x, QUAY_Z - 1.6, 0.0, KAI_Y, "solid")
         d.collider_cylinder(x, KAI_Y, QUAY_Z - 1.6, 0.7, 14.0)
@@ -149,7 +154,11 @@ def build():
     lamps_along(d, kai, 34.0, side=-1, start=20.0)
     banners_along(d, kauf, 30.0)
     banners_along(d, ober, 36.0)
-    scatter_trees(d, (-150, -150, 150, 40), 70, "hafen-trees")
+    for st in (kai, ober):
+        flora_along(d, st, ("planter_iron", "bush_coastal"), spacing=24.0, start=12.0)
+    plaza_planters(d, markt, market_y, ("planter_iron", "bush_coastal"), inset=2.0)
+    scatter_trees(d, (-150, -150, 150, 40), 125, "hafen-trees",
+                  kinds=("tree_coastal", "conifer", "tree_c"), shrubs=("bush_coastal", "bush_wild"))
     for k, (ax, az, ay) in enumerate(((-60, 120, 70), (80, -60, 95))):
         d.prop("airship", ax, az, k * 2.1 + 0.4, ay, "deco")
     d.spawn = (2.0, market_y, 44.0)
@@ -158,7 +167,12 @@ def build():
                                          home_styles=("harbor", "harbor", "brick", "slum"), works_styles=("harbor", "soot"),
                                          works_uses=("warehouse", "workshop", "factory"), works_angle=-0.3, bridge_kind="timber",
                                          blocked=lambda x, z: float(d.terrain.natural_height(x, z)) < 2.5 or z > 100.0, arterials=8,
-                                         awning="fabric_blue", sign="fabric_red", angle0=0.0))
+                                         awning="fabric_blue", sign="fabric_red", angle0=0.0,
+                                         tree_kinds=("tree_coastal", "tree_coastal", "tree_c", "conifer"),
+                                         shrub_kinds=("bush_coastal",), street_flora=("planter_iron", "bush_coastal"), tree_density=1.05,
+                                         landmark_kinds=("harbor_gantry_crane", "sea_watch_bastion", "maritime_signal_mast",
+                                                         "drydock_arch", "airship_mooring_mast", "bell_campanile"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

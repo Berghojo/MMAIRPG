@@ -17,7 +17,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, station
 
-from .common import banners_along, lamps_along, landmark, scatter_trees
+from .common import banners_along, flora_along, lamps_along, landmark, plaza_planters, scatter_trees
 
 HILL_A = (-40.0, -34.0, 30.0, 58.0)
 HILL_B = (62.0, 42.0, 21.0, 44.0)
@@ -66,8 +66,10 @@ def build():
     for k, (px, pz) in enumerate(_ring(ax, az, 11.0, 6, 0.5)):
         d.prop("bench", px, pz, math.atan2(ax - px, az - pz), top_a)
         d.poi("bench", (px, top_a, pz), math.atan2(ax - px, az - pz))
-    d.prop("water_tank", bx - 7, bz - 6, 0.0, top_b)
-    d.collider_cylinder(bx - 7, top_b, bz - 6, 2.2, 9.0)
+    d.prop("aether_observatory", bx, bz, -0.55, top_b)
+    d.collider_cylinder(bx, top_b, bz, 10.2, 48.0)
+    d.keep_clear.append((bx - 12.0, bz - 12.0, bx + 12.0, bz + 12.0))
+    d.light((bx, top_b + 38.0, bz), 48.0, (0.4, 0.95, 1.0), 3.6)
 
     allee = Street(d, [west_court[::2], (-96, 44), (-60, 46), (-24, 38), (6, 18), (24, -8), (52, -22), (90, -30), (130, -26)], 11.0,
                    name="Forschungsallee", ends=(west_court[1], None), max_grade=0.07)
@@ -134,7 +136,12 @@ def build():
     for st in (allee, hafen, spiral_st, labor, north, *lanes):
         lamps_along(d, st, 16.0)
     banners_along(d, allee, 30.0)
-    scatter_trees(d, (-150, -150, 150, 150), 120, "wissen-trees")
+    for st in (allee, spiral_st, hafen):
+        flora_along(d, st, ("planter_botanical", "hedge_trimmed"), spacing=18.0, start=9.0)
+    plaza_planters(d, _ring(ax, az, 19.0, 12), top_a, ("planter_botanical", "cypress"), inset=1.8, stride=2)
+    plaza_planters(d, _ring(bx, bz, 14.5, 10), top_b, ("planter_botanical", "cypress"), inset=1.6, stride=2)
+    scatter_trees(d, (-150, -150, 150, 150), 170, "wissen-trees",
+                  kinds=("tree_botanical", "cypress", "tree_b", "tree_autumn"), shrubs=("bush_wild", "planter_botanical"))
     for k, (px, pz, py) in enumerate(((-20, 60, 70), (90, -60, 90), (-110, -90, 100))):
         d.prop("airship", px, pz, k * 1.7, py, "deco")
     d.spawn = (ax + 4.0, top_a, az + 12.0)
@@ -142,7 +149,13 @@ def build():
     d.sprawl = sprawl.grow(d, sprawl.Plan(("science", "civic"), ("lab", "office", "home", "shop", "tavern", "home"),
                                          home_styles=("civic", "science", "brick"), works_styles=("science", "soot"),
                                          works_uses=("factory", "workshop", "lab", "warehouse"), works_angle=1.2, awning="fabric_blue",
-                                         sign="fabric_blue", angle0=0.5))
+                                         sign="fabric_blue", angle0=0.5,
+                                         tree_kinds=("tree_botanical", "cypress", "tree_b", "tree_autumn"),
+                                         shrub_kinds=("bush_wild", "hedge_trimmed"),
+                                         street_flora=("planter_botanical", "hedge_trimmed"), tree_density=1.25,
+                                         landmark_kinds=("tesla_spire", "glass_conservatory", "celestial_armillary",
+                                                         "alchemical_alembic", "rotunda_pavilion", "airship_mooring_mast", "obelisk_monument"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

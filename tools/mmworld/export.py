@@ -22,6 +22,7 @@ import numpy as np
 
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .glb import write_glb
+from .landmarks import LANDMARKS
 from .mesh import Mesh, Part
 from .textures import MATERIALS, write_material_textures
 
@@ -31,7 +32,7 @@ F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
 LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
                "shell": F_SHADOW | F_VISIBLE}
 LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
-                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel")
+                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in LANDMARKS)
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
 REC = struct.Struct("<HBB10f")
 
@@ -145,21 +146,33 @@ def _shell_crown(b, m, style, top):
 
 def is_tree(glb):
     name = os.path.splitext(os.path.basename(glb))[0]
-    return name.startswith("prop_tree") or name == "prop_conifer"
+    return name.startswith("prop_tree") or name in ("prop_conifer", "prop_cypress", "prop_mushroom_giant")
 
 
 def tree_shell(glb, pos, scale, m):
     s = scale[1]
-    conifer = glb.endswith("prop_conifer.glb")
-    r = (1.9 if conifer else 2.4) * s
-    lo, mid, hi = pos[1] + (1.2 if conifer else 2.0) * s, pos[1] + (3.0 if conifer else 4.6) * s, pos[1] + (9.5 if conifer else 7.0) * s
+    name = os.path.splitext(os.path.basename(glb))[0]
+    if name == "prop_cypress":
+        mat, r, lo, mid, hi = "foliage_pine", 1.15 * s, pos[1] + 1.0 * s, pos[1] + 3.8 * s, pos[1] + 8.8 * s
+    elif name == "prop_conifer":
+        mat, r, lo, mid, hi = "foliage_pine", 2.1 * s, pos[1] + 1.2 * s, pos[1] + 3.2 * s, pos[1] + 9.8 * s
+    elif name == "prop_tree_autumn":
+        mat, r, lo, mid, hi = "foliage_autumn", 2.5 * s, pos[1] + 2.2 * s, pos[1] + 4.7 * s, pos[1] + 7.2 * s
+    elif name == "prop_tree_coastal":
+        mat, r, lo, mid, hi = "foliage_pine", 2.6 * s, pos[1] + 3.4 * s, pos[1] + 4.7 * s, pos[1] + 6.1 * s
+    elif name == "prop_tree_soot":
+        mat, r, lo, mid, hi = "foliage_soot", 1.9 * s, pos[1] + 2.4 * s, pos[1] + 4.0 * s, pos[1] + 5.9 * s
+    elif name == "prop_mushroom_giant":
+        mat, r, lo, mid, hi = "fungus_cap", 2.2 * s, pos[1] + 3.4 * s, pos[1] + 4.1 * s, pos[1] + 5.5 * s
+    else:
+        mat, r, lo, mid, hi = "foliage_lush", 2.5 * s, pos[1] + 2.0 * s, pos[1] + 4.7 * s, pos[1] + 7.3 * s
     ring = [(pos[0] + math.cos(a) * r, mid, pos[2] + math.sin(a) * r) for a in np.linspace(0.0, 2 * math.pi, 6)[:-1]]
     top, bottom = (pos[0], hi, pos[2]), (pos[0], lo, pos[2])
     for i in range(5):
         a, c = ring[i], ring[(i + 1) % 5]
         out = ((a[0] + c[0]) / 2 - pos[0], 0.0, (a[2] + c[2]) / 2 - pos[2])
-        m.poly("fabric_green", [a, top, c], facing=(out[0], r, out[2]))
-        m.poly("fabric_green", [c, bottom, a], facing=(out[0], -r, out[2]))
+        m.poly(mat, [a, top, c], facing=(out[0], r, out[2]))
+        m.poly(mat, [c, bottom, a], facing=(out[0], -r, out[2]))
 
 
 def _lift(c, y):

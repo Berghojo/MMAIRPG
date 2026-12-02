@@ -1,9 +1,10 @@
-# Fotoscan-Materialien (optional)
+# Fotoscan-Materialien (CC0-1.0 Standard)
 
-Das Spiel laeuft ohne diese Dateien: `mm_texbake` backt beim Build prozedurale Materialien
-(`terrain_*`, `vegetation_*`, `character_*`.dds, 2048 px, mit `-DMM_TEX_ULTRA=ON` zusaetzlich 4096 px in `ultra/`).
-Wer echte Fotoscans moechte, laedt sie mit `tools/fetch_textures.py` herunter. Die grossen Texturen werden
-**nie** eingecheckt; im Repository liegt nur `manifest.json` (URL + sha256 pro Datei).
+Alle fuenf Engine-Materialsaetze (`scan_terrain`, `scan_vegetation`, `scan_character`, `scan_city`,
+`scan_undercity`) liegen fertig gebacken in `assets/textures/scans/` (512 px BC5/BC7 DDS-Arrays aus den
+gepinnten 2K-Fotoscans in `manifest.json`). Die fruehere prozedurale Texturerzeugung im Standard-Build ist
+deaktiviert; `tools/fetch_textures.py` + `mm_texbake --scans` dienen nur noch zum Neu-Packen oder
+Hochskalieren der Scans.
 
 ## Quellen und Lizenz
 

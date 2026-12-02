@@ -81,7 +81,8 @@ class Plan:
                  fringe_uses=("home", "home", "workshop", "warehouse"), arterials=8, works_angle=None, works_spread=0.55,
                  material="cobble", lane_material="cobble", track_material="dirt", bridge_kind="stone", blocked=None,
                  awning=None, sign=None, lamps=True, conifers=0.3, rings=(188.0, 340.0, 620.0), dense_r=620.0, homes_r=980.0, angle0=0.3,
-                 underground=False, ceiling=None):
+                 underground=False, ceiling=None, tree_kinds=("tree_a", "tree_b", "tree_c"), shrub_kinds=("bush_wild",),
+                 street_flora=None, tree_density=1.0, landmark_kinds=(), landmark_target=99):
         self.styles, self.uses = styles, uses
         self.home_styles = home_styles or styles
         self.home_uses, self.works_styles, self.works_uses = home_uses, works_styles, works_uses
@@ -92,6 +93,9 @@ class Plan:
         self.awning, self.sign, self.lamps, self.conifers = awning, sign, lamps, conifers
         self.rings, self.dense_r, self.homes_r, self.angle0 = rings, dense_r, homes_r, angle0
         self.underground, self.ceiling = underground, ceiling
+        self.tree_kinds, self.shrub_kinds = tree_kinds, shrub_kinds
+        self.street_flora, self.tree_density = street_flora, tree_density
+        self.landmark_kinds, self.landmark_target = landmark_kinds, landmark_target
 
 
 class Grower:
@@ -554,9 +558,10 @@ class Grower:
         return added
 
     def furnish_streets(self):
-        if not self.plan.lamps:
+        if not self.plan.lamps and not self.plan.street_flora:
             return
-        for st in self.roads:
+        flora = self.plan.street_flora
+        for idx, st in enumerate(self.roads):
             x, _, z, _ = st.point(st.length / 2)
             if st.width < 9.0 or self.zone(x, z) not in ("dense", "homes", "works"):
                 continue
@@ -566,14 +571,21 @@ class Grower:
                 sd = 1 if k % 2 == 0 else -1
                 nx, nz = -t[1] * sd, t[0] * sd
                 d_edge = st.width / 2 - 0.9
-                self.d.lamp(x + nx * d_edge, z + nz * d_edge, math.atan2(-nx, -nz), y)
+                if self.plan.lamps:
+                    self.d.lamp(x + nx * d_edge, z + nz * d_edge, math.atan2(-nx, -nz), y)
+                if flora and s + 23.0 < st.length - 6.0:
+                    fx, fy, fz, ft = st.point(s + 23.0)
+                    fnx, fnz = -ft[1] * (-sd), ft[0] * (-sd)
+                    fd = st.width / 2 - 0.85
+                    kind = flora[(idx + k) % len(flora)]
+                    self.d.prop(kind, fx + fnx * fd, fz + fnz * fd, math.atan2(ft[0], ft[1]), fy, "deco")
                 s += 46.0
                 k += 1
 
     def woods(self):
         d = self.d
         seed = fixed_hash(d.id, "woods") % 991
-        step = 17.0
+        step = 15.0
         gz, gx = np.meshgrid(np.arange(-HALF_Z * 0.97, HALF_Z * 0.97, step), np.arange(-HALF_X * 0.97, HALF_X * 0.97, step), indexing="ij")
         gx, gz = gx.ravel(), gz.ravel()
         hs = np.array([fixed_hash(d.id, "tree", int(a), int(b)) for a, b in zip(gx, gz)], dtype=np.int64)
@@ -581,20 +593,60 @@ class Grower:
         z = gz + ((hs >> 10) % 1000) / 1000.0 * step * 0.8
         e, rn = edge(x, z), ring_radius(x, z)
         forest = fbm_2d(x, z, 210.0, 3, seed)
-        want = ((e > 0.70) & (forest > -0.25)) | ((e > 0.55) & (forest > 0.15)) | ((rn > self.plan.homes_r) & (forest > 0.38))
-        want &= (rn >= 320.0) & (e <= 0.97) & ((hs >> 20) % 100 >= 25)
+        pocket = fbm_2d(x, z, 68.0, 2, seed + 37)
+        cut = max(12, int(28 / max(0.35, self.plan.tree_density)))
+        want = ((e > 0.70) & (forest > -0.25)) | ((e > 0.55) & (forest > 0.15)) | ((rn > self.plan.homes_r) & (forest > 0.32))
+        want |= (rn >= 115.0) & (rn <= self.plan.homes_r) & (pocket > 0.18)
+        want &= (rn >= 115.0) & (e <= 0.97) & ((hs >> 20) % 100 >= cut)
+        for wet in d.wet:
+            want &= ~np.asarray(wet(x, z), dtype=bool)
+        planted = 0
+        kinds = self.plan.tree_kinds or ("tree_a", "tree_b", "tree_c")
+        shrubs = self.plan.shrub_kinds or ()
+        for i in np.nonzero(want)[0]:
+            xi, zi, hi = float(x[i]), float(z[i]), int(hs[i])
+            if self.plan.blocked is not None and self.plan.blocked(xi, zi):
+                continue
+            if self.clear(xi, zi, 2.9):
+                if e[i] > 0.78 or (hi >> 24) % 100 < self.plan.conifers * 100:
+                    kind = "conifer"
+                else:
+                    kind = kinds[(hi >> 24) % len(kinds)]
+                tree(d, xi, zi, 0.9 + ((hi >> 27) % 6) * 0.12, kind=kind)
+                planted += 1
+            elif shrubs and self.clear(xi, zi, 1.7) and (hi >> 29) % 3 == 0:
+                sk = shrubs[(hi >> 24) % len(shrubs)]
+                sc = 0.85 + ((hi >> 27) % 5) * 0.12
+                d.prop(sk, xi, zi, (hi % 628) / 100.0, None, "deco", (sc, sc, sc))
+                planted += 1
+        return planted
+
+    def cavern_flora(self):
+        d = self.d
+        seed = fixed_hash(d.id, "cavern-flora") % 991
+        step = 18.0
+        gz, gx = np.meshgrid(np.arange(-HALF_Z * 0.88, HALF_Z * 0.88, step), np.arange(-HALF_X * 0.88, HALF_X * 0.88, step), indexing="ij")
+        gx, gz = gx.ravel(), gz.ravel()
+        hs = np.array([fixed_hash(d.id, "fungus", int(a), int(b)) for a, b in zip(gx, gz)], dtype=np.int64)
+        x = gx + (hs % 1000) / 1000.0 * step * 0.8
+        z = gz + ((hs >> 10) % 1000) / 1000.0 * step * 0.8
+        rn = ring_radius(x, z)
+        grove = fbm_2d(x, z, 95.0, 2, seed)
+        want = (rn >= 92.0) & (edge(x, z) <= 0.88) & (grove > 0.08) & ((hs >> 20) % 100 >= 42)
         for wet in d.wet:
             want &= ~np.asarray(wet(x, z), dtype=bool)
         planted = 0
         for i in np.nonzero(want)[0]:
             xi, zi, hi = float(x[i]), float(z[i]), int(hs[i])
-            if self.plan.blocked is not None and self.plan.blocked(xi, zi):
+            if self.is_blocked(xi, zi):
                 continue
-            if not self.clear(xi, zi, 3.0):
-                continue
-            kind = "conifer" if (e[i] > 0.78 or (hi >> 24) % 100 < self.plan.conifers * 100) else None
-            tree(d, xi, zi, 0.9 + ((hi >> 27) % 6) * 0.12, kind=kind)
-            planted += 1
+            if self.clear(xi, zi, 3.0) and (hi >> 24) % 3 != 0:
+                tree(d, xi, zi, 0.85 + ((hi >> 27) % 5) * 0.14, kind="mushroom_giant")
+                planted += 1
+            elif self.clear(xi, zi, 1.7):
+                sc = 0.9 + ((hi >> 27) % 5) * 0.14
+                d.prop("fungus_cluster", xi, zi, (hi % 628) / 100.0, None, "deco", (sc, sc, sc))
+                planted += 1
         return planted
 
     def pillars(self):
@@ -619,14 +671,67 @@ class Grower:
         return planted
 
 
+    def place_landmarks(self):
+        kinds = self.plan.landmark_kinds
+        target = int(self.plan.landmark_target)
+        if not kinds or target <= 0:
+            return 0
+        from .landmarks import LANDMARK_RADIUS
+        d = self.d
+        placed = []
+        for min_dist, step, edge_max in ((185.0, 115.0, 0.86), (125.0, 75.0, 0.90), (88.0, 55.0, 0.92)):
+            if len(placed) >= target:
+                break
+            cands = []
+            for gz in np.arange(-HALF_Z * 0.92, HALF_Z * 0.92, step):
+                for gx in np.arange(-HALF_X * 0.92, HALF_X * 0.92, step):
+                    h = fixed_hash(d.id, "lm", int(step), int(gx), int(gz))
+                    x = float(gx + ((h % 1000) / 1000.0 - 0.5) * step * 0.72)
+                    z = float(gz + (((h >> 10) % 1000) / 1000.0 - 0.5) * step * 0.72)
+                    rn = float(ring_radius(x, z))
+                    ev = float(edge(x, z))
+                    if rn < 145.0 or ev > edge_max:
+                        continue
+                    cands.append((rn, h, x, z))
+            cands.sort(key=lambda item: (item[0] > self.plan.homes_r, item[1]))
+            for _, h, x, z in cands:
+                if len(placed) >= target:
+                    break
+                if self.is_blocked(x, z):
+                    continue
+                if any(bool(wet(x, z)) for wet in d.wet):
+                    continue
+                if any((x - px) ** 2 + (z - pz) ** 2 < min_dist ** 2 for px, pz in placed):
+                    continue
+                kind = kinds[(h >> 18) % len(kinds)]
+                rad = LANDMARK_RADIUS.get(kind, 6.5)
+                if not self.clear(x, z, rad + 3.5):
+                    continue
+                y = float(d.terrain.height(x, z))
+                sc = 0.88 + ((h >> 24) % 7) * 0.05
+                if self.plan.underground and self.plan.ceiling is not None:
+                    headroom = float(self.plan.ceiling(np.array([x]), np.array([z]))[0]) - y
+                    if headroom < 26.0:
+                        continue
+                    sc = min(sc, (headroom - 4.0) / 36.0)
+                yaw = ((h >> 20) % 628) / 100.0
+                d.prop(kind, x, z, yaw, round(y, 2), "solid", (sc, sc, sc))
+                d.collider_cylinder(x, y, z, rad * sc, 28.0 * sc)
+                pad = rad * sc + 3.0
+                d.keep_clear.append((x - pad, z - pad, x + pad, z + pad))
+                placed.append((x, z))
+        return len(placed)
+
+
 def grow(d, plan):
     g = Grower(d, plan)
     g.build_network()
     lanes = g.build_lanes()
+    landmarks = g.place_landmarks()
     before = len(d.buildings)
     g.fill()
     infilled = g.infill()
     g.furnish_streets()
-    trees = g.pillars() if plan.underground else g.woods()
+    trees = (g.pillars() + g.cavern_flora()) if plan.underground else g.woods()
     return {"gates": getattr(g, "gates", 0), "arterials": len(g.arterials), "roads": len(g.roads), "lanes": lanes, "bridges": g.bridges,
-            "buildings": len(d.buildings) - before, "infill": infilled, "trees": trees}
+            "landmarks": landmarks, "buildings": len(d.buildings) - before, "infill": infilled, "trees": trees}

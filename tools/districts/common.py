@@ -30,22 +30,58 @@ def banners_along(d, street, spacing=24.0, start=10.0):
         k += 1
 
 
-def scatter_trees(d, region, count, tag, min_slope_y=None, avoid=()):
+def flora_along(d, street, kinds, spacing=22.0, offset=0.85, start=12.0, both=False):
+    s = start
+    k = 0
+    while s < street.length - 4.0:
+        x, y, z, t = street.point(s)
+        nx, nz = -t[1], t[0]
+        yaw = math.atan2(t[0], t[1])
+        sides = (1, -1) if both else (1 if k % 2 == 0 else -1,)
+        for sd in sides:
+            px = x + nx * (street.width / 2 - offset) * sd
+            pz = z + nz * (street.width / 2 - offset) * sd
+            kind = kinds[(k + (0 if sd > 0 else 1)) % len(kinds)]
+            d.prop(kind, px, pz, yaw, y, "deco")
+        s += spacing
+        k += 1
+
+
+def plaza_planters(d, poly, y, kinds, inset=1.8, stride=1):
+    cx = sum(p[0] for p in poly) / len(poly)
+    cz = sum(p[1] for p in poly) / len(poly)
+    for i in range(0, len(poly), max(1, stride)):
+        px, pz = poly[i]
+        dx, dz = cx - px, cz - pz
+        ln = math.hypot(dx, dz) or 1.0
+        qx, qz = px + dx / ln * inset, pz + dz / ln * inset
+        yaw = math.atan2(dx, dz)
+        d.prop(kinds[i % len(kinds)], qx, qz, yaw, y, "deco")
+
+
+def scatter_trees(d, region, count, tag, min_slope_y=None, avoid=(), kinds=None, shrubs=(), margin=2.8):
     x0, z0, x1, z1 = region
     placed = 0
     k = 0
-    while placed < count and k < count * 30:
+    while placed < count and k < count * 34:
         h = fixed_hash(tag, k)
         x = x0 + (h % 10007) / 10007 * (x1 - x0)
         z = z0 + ((h >> 14) % 10007) / 10007 * (z1 - z0)
         k += 1
         if any(a[0] < x < a[2] and a[1] < z < a[3] for a in d.keep_clear) or any(a[0] < x < a[2] and a[1] < z < a[3] for a in avoid):
             continue
-        if _near_street(d, x, z, 4.0) or _in_building(d, x, z):
+        if any(bool(wet(x, z)) for wet in d.wet):
             continue
         from mmworld.city import tree
-        tree(d, x, z, 0.8 + (h >> 20) % 5 * 0.12)
-        placed += 1
+        if not _near_street(d, x, z, margin) and not _in_building(d, x, z):
+            kind = kinds[(h >> 16) % len(kinds)] if kinds else None
+            tree(d, x, z, 0.85 + (h >> 20) % 5 * 0.12, kind=kind)
+            placed += 1
+        elif shrubs and not _near_street(d, x, z, 1.5) and not _in_building(d, x, z):
+            sk = shrubs[(h >> 16) % len(shrubs)]
+            sc = 0.85 + (h >> 20) % 5 * 0.12
+            d.prop(sk, x, z, (h % 628) / 100.0, None, "deco", (sc, sc, sc))
+            placed += 1
 
 
 def _near_street(d, x, z, margin):

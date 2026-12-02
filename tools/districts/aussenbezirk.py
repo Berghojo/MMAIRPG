@@ -18,7 +18,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
-from .common import landmark, lamps_along, quay, scatter_trees
+from .common import flora_along, landmark, lamps_along, plaza_planters, quay, scatter_trees
 
 BANK_Y = 5.0
 STREAM_FLOOR, STREAM_Y = 1.6, 3.4
@@ -109,6 +109,10 @@ def build():
         d.prop("bench", bx, bz, math.atan2(-bx, 10 - bz), green_y)
         d.poi("bench", (bx, green_y, bz), math.atan2(-bx, 10 - bz))
     d.poi("market", (0.0, green_y, 4.0), 0.0)
+    wm_y = round(float(h(56.0, -42.0)), 2)
+    d.prop("grand_wind_mill", 56.0, -42.0, -0.35, wm_y)
+    d.collider_cylinder(56.0, wm_y, -42.0, 7.6, 42.0)
+    d.keep_clear.append((44.0, -54.0, 68.0, -30.0))
 
     land = Street(d, [west_court[::2], (-96, -4), (-64, 2), (-40, 6), (-22, 8)], 9.0, name="Landstrasse",
                   ends=(west_court[1], green_y), max_grade=0.07)
@@ -191,7 +195,11 @@ def build():
         lamps_along(d, st, 22.0)
     for k, (cx, cz) in enumerate(((58, 12), (-60, 12), (30, 112), (-40, 120))):
         d.prop(("crates", "barrels")[k % 2], cx, cz, 0.4 * k, round(d.terrain.height(cx, cz), 2), "deco")
-    scatter_trees(d, (-150, -150, 150, 150), 140, "aussen-trees")
+    for st in (land, ost, muehle):
+        flora_along(d, st, ("bush_wild",), spacing=24.0, start=12.0)
+    plaza_planters(d, green, green_y, ("bush_wild", "planter_baroque"), inset=2.0)
+    scatter_trees(d, (-150, -150, 150, 150), 220, "aussen-trees",
+                  kinds=("tree_autumn", "tree_a", "tree_b", "tree_c", "conifer"), shrubs=("bush_wild",))
     d.prop("airship", -40, 60, 0.6, 85, "deco")
     d.spawn = (0.0, green_y, 20.0)
     d.spawn_yaw = math.pi
@@ -199,7 +207,12 @@ def build():
     d.sprawl = sprawl.grow(d, sprawl.Plan(("rural",), ("home", "shop", "home", "tavern", "workshop"), home_styles=("rural", "rural", "brick"),
                                          works_styles=("rural", "brick"), works_uses=("warehouse", "mill", "workshop"), arterials=5,
                                          works_angle=-0.6, lane_material="dirt", awning="fabric_green", sign="fabric_red",
-                                         rings=(250.0, 520.0, 900.0), dense_r=330.0, homes_r=600.0, angle0=0.9, conifers=0.2))
+                                         rings=(250.0, 520.0, 900.0), dense_r=330.0, homes_r=600.0, angle0=0.9, conifers=0.22,
+                                         tree_kinds=("tree_autumn", "tree_a", "tree_b", "tree_c"),
+                                         shrub_kinds=("bush_wild",), street_flora=("bush_wild",), tree_density=1.45,
+                                         landmark_kinds=("stone_watch_keep", "chapel_bell_gable", "granary_silo_pair",
+                                                         "wooden_wind_pump", "rotunda_pavilion", "obelisk_monument"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     return d

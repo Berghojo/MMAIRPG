@@ -56,6 +56,9 @@ def kit_mesh(style, name):
 
 
 def prop_mesh(name):
+    from .landmarks import LANDMARKS
+    if name in LANDMARKS:
+        return LANDMARKS[name]()
     m = Mesh()
     if name == "lamp_post":
         m.cylinder("iron", (0, 0, 0), 0.14, 0.5, 8, top_radius=0.1)
@@ -64,18 +67,120 @@ def prop_mesh(name):
         m.box("lamp_glow", (-0.16, 3.25, 0.39), (0.16, 3.62, 0.71))
         m.cone("iron", (0, 3.62, 0.55), 0.26, 0.3, 8)
     elif name in ("tree_a", "tree_b", "tree_c"):
-        crowns = {"tree_a": ((0, 4.4, 0, 2.1), (0.9, 3.6, 0.4, 1.5), (-0.8, 3.8, -0.5, 1.5), (0.2, 5.4, -0.3, 1.4)),
-                  "tree_b": ((0, 5.0, 0, 1.8), (0.6, 4.0, 0.6, 1.4), (-0.7, 4.3, 0.2, 1.3), (0.1, 6.2, 0.1, 1.1), (0.4, 5.6, -0.8, 1.2)),
-                  "tree_c": ((0, 3.8, 0, 2.4), (1.2, 3.4, -0.2, 1.6), (-1.1, 3.5, 0.3, 1.7))}[name]
-        trunk = {"tree_a": 3.2, "tree_b": 4.0, "tree_c": 2.8}[name]
-        m.cylinder("timber", (0, 0, 0), 0.22, trunk, 8, top_radius=0.14)
+        crowns = {"tree_a": ((0, 4.5, 0, 2.2), (1.1, 3.7, 0.5, 1.6), (-1.0, 3.9, -0.6, 1.6), (0.2, 5.6, -0.3, 1.5), (-0.4, 5.1, 0.9, 1.3)),
+                  "tree_b": ((0, 5.2, 0, 1.9), (0.8, 4.2, 0.7, 1.5), (-0.9, 4.4, 0.2, 1.4), (0.1, 6.4, 0.1, 1.3), (0.5, 5.7, -0.9, 1.3)),
+                  "tree_c": ((0, 3.9, 0, 2.5), (1.3, 3.4, -0.3, 1.7), (-1.2, 3.5, 0.4, 1.8), (0.0, 4.8, 0.8, 1.4))}[name]
+        trunk = {"tree_a": 3.4, "tree_b": 4.2, "tree_c": 3.0}[name]
+        m.cylinder("bark", (0, 0, 0), 0.34, 0.9, 8, top_radius=0.22)
+        m.cylinder("bark", (0, 0.8, 0), 0.22, trunk - 0.8, 8, top_radius=0.13)
+        for dx, dy, dz, _ in crowns[1:3]:
+            m.segment_box("bark", (0, trunk * 0.72, 0), (dx * 0.65, dy - 0.3, dz * 0.65), 0.12, 0.12)
         for dx, dy, dz, r in crowns:
-            m.dome("grass", (dx, dy, dz), r, r * 0.9, 10, 4)
-            m.dome("grass", (dx, dy + 0.02, dz), r, -r * 0.55, 10, 3, flip=True)
+            m.dome("foliage_lush", (dx, dy, dz), r, r * 0.88, 10, 4)
+            m.dome("foliage_lush", (dx, dy + 0.02, dz), r, -r * 0.52, 10, 3, flip=True)
     elif name == "conifer":
-        m.cylinder("timber", (0, 0, 0), 0.25, 2.0, 8, top_radius=0.18)
-        for k, (y, r, hgt) in enumerate(((1.6, 2.4, 3.6), (3.6, 1.9, 3.2), (5.4, 1.4, 2.8), (7.0, 0.9, 2.2))):
-            m.cone("grass", (0, y, 0), r, hgt, 10)
+        m.cylinder("bark", (0, 0, 0), 0.30, 2.4, 8, top_radius=0.17)
+        for y, r, hgt in ((1.4, 2.5, 3.2), (3.0, 2.1, 3.0), (4.6, 1.7, 2.8), (6.1, 1.3, 2.5), (7.5, 0.88, 2.2), (8.6, 0.48, 1.6)):
+            m.cone("foliage_pine", (0, y, 0), r, hgt, 10)
+    elif name == "cypress":
+        m.cylinder("bark", (0, 0, 0), 0.22, 1.4, 8, top_radius=0.16)
+        for y, r, hgt in ((1.0, 1.05, 2.6), (2.5, 0.96, 2.6), (4.0, 0.84, 2.5), (5.5, 0.66, 2.3), (6.9, 0.44, 2.1)):
+            m.cone("foliage_pine", (0, y, 0), r, hgt, 10)
+    elif name == "tree_autumn":
+        m.cylinder("bark_birch", (0, 0, 0), 0.26, 3.4, 8, top_radius=0.13)
+        crowns = ((0, 4.6, 0, 2.3), (1.2, 3.9, 0.5, 1.6), (-1.1, 4.1, -0.5, 1.6), (0.3, 5.7, -0.2, 1.4), (-0.5, 5.0, 0.9, 1.3))
+        for dx, dy, dz, _ in crowns[1:4]:
+            m.segment_box("bark_birch", (0, 2.5, 0), (dx * 0.65, dy - 0.3, dz * 0.65), 0.10, 0.10)
+        for dx, dy, dz, r in crowns:
+            m.dome("foliage_autumn", (dx, dy, dz), r, r * 0.85, 10, 4)
+            m.dome("foliage_autumn", (dx, dy + 0.02, dz), r, -r * 0.48, 10, 3, flip=True)
+    elif name == "tree_coastal":
+        m.segment_box("bark", (0, 0, 0), (0.45, 2.4, 0.15), 0.28, 0.28)
+        m.segment_box("bark", (0.45, 2.4, 0.15), (1.05, 4.4, 0.35), 0.20, 0.20)
+        m.segment_box("bark", (0.70, 3.2, 0.22), (-0.45, 4.3, -0.35), 0.14, 0.14)
+        for dx, dy, dz, r, h in ((1.1, 4.6, 0.35, 2.4, 1.35), (-0.4, 4.4, -0.3, 1.7, 1.05), (0.6, 5.2, -0.5, 1.5, 0.95)):
+            m.dome("foliage_pine", (dx, dy, dz), r, h, 10, 4)
+            m.dome("foliage_pine", (dx, dy + 0.02, dz), r, -h * 0.45, 10, 3, flip=True)
+    elif name == "tree_soot":
+        m.box("iron", (-0.85, 0.0, -0.85), (0.85, 0.08, 0.85))
+        m.cylinder("bark_soot", (0, 0.05, 0), 0.26, 3.1, 8, top_radius=0.14)
+        for dx, dy, dz, r in ((0.9, 3.9, 0.4, 1.3), (-0.9, 3.7, -0.3, 1.2), (0.1, 4.7, -0.5, 1.15), (-0.2, 4.4, 0.7, 1.05)):
+            m.segment_box("bark_soot", (0, 2.3, 0), (dx * 0.75, dy - 0.2, dz * 0.75), 0.11, 0.11)
+            m.dome("foliage_soot", (dx, dy, dz), r, r * 0.75, 8, 3)
+            m.dome("foliage_soot", (dx, dy + 0.02, dz), r, -r * 0.45, 8, 2, flip=True)
+    elif name == "tree_botanical":
+        m.cylinder("ashlar", (0, 0, 0), 0.72, 0.35, 10)
+        m.cylinder("brass", (0, 0.35, 0), 0.76, 0.08, 10)
+        m.cylinder("bark_birch", (0, 0.35, 0), 0.24, 3.6, 8, top_radius=0.13)
+        for dx, dy, dz, r in ((0, 4.8, 0, 2.1), (1.0, 4.1, 0.5, 1.45), (-1.0, 4.3, -0.4, 1.45), (0.2, 5.9, -0.2, 1.35)):
+            m.dome("foliage_lush", (dx, dy, dz), r, r * 0.85, 10, 4)
+            m.dome("foliage_lush", (dx, dy + 0.02, dz), r, -r * 0.5, 10, 3, flip=True)
+        for bx, by, bz in ((1.4, 4.5, 0.6), (-1.3, 4.7, -0.5), (0.4, 5.8, 0.9), (-0.6, 5.5, -0.9), (0.1, 6.9, 0.0)):
+            m.dome("fungus_glow", (bx, by, bz), 0.28, 0.26, 8, 3)
+    elif name == "planter_baroque":
+        m.box("ashlar", (-0.75, 0.0, -0.75), (0.75, 0.72, 0.75))
+        m.box("brass", (-0.82, 0.68, -0.82), (0.82, 0.80, 0.82))
+        m.box("dirt", (-0.64, 0.76, -0.64), (0.64, 0.82, 0.64))
+        m.dome("foliage_blossom", (0, 1.25, 0), 0.72, 0.75, 10, 4)
+        m.dome("foliage_blossom", (0, 1.27, 0), 0.72, -0.46, 10, 3, flip=True)
+        m.dome("foliage_blossom", (0, 2.15, 0), 0.44, 0.46, 8, 3)
+        m.dome("foliage_blossom", (0, 2.17, 0), 0.44, -0.32, 8, 2, flip=True)
+    elif name == "planter_botanical":
+        m.cylinder("copper", (0, 0, 0), 0.72, 0.78, 8, top_radius=0.82)
+        m.cylinder("brass", (0, 0.74, 0), 0.86, 0.10, 8)
+        m.dome("foliage_lush", (0, 1.15, 0), 0.85, 0.65, 10, 3)
+        m.dome("foliage_lush", (0, 1.17, 0), 0.85, -0.36, 10, 2, flip=True)
+        m.dome("fungus_glow", (0, 1.78, 0), 0.34, 0.42, 8, 3)
+        m.dome("fungus_glow", (0.45, 1.35, 0.32), 0.22, 0.24, 6, 2)
+        m.dome("fungus_glow", (-0.42, 1.32, -0.30), 0.22, 0.24, 6, 2)
+    elif name == "planter_iron":
+        m.box("iron", (-0.85, 0.0, -0.55), (0.85, 0.66, 0.55))
+        m.box("brass", (-0.90, 0.62, -0.60), (0.90, 0.72, 0.60))
+        for dx, r in ((-0.42, 0.50), (0.0, 0.58), (0.42, 0.48)):
+            m.dome("foliage_soot", (dx, 0.96, 0), r, r * 0.85, 8, 3)
+            m.dome("foliage_soot", (dx, 0.98, 0), r, -r * 0.42, 8, 2, flip=True)
+    elif name == "planter_atoxic":
+        m.cylinder("iron", (0, 0, 0), 0.82, 0.62, 8, top_radius=0.90)
+        m.cylinder("brass", (0, 0.58, 0), 0.94, 0.10, 8)
+        m.dome("fungus_cap", (0, 0.92, 0), 0.74, 0.48, 10, 3)
+        m.dome("fungus_glow", (0, 1.28, 0), 0.36, 0.32, 8, 3)
+        for ax, az in ((0.46, 0.24), (-0.44, 0.28), (0.08, -0.48)):
+            m.cylinder("bark_soot", (ax, 0.62, az), 0.07, 0.48, 6, top_radius=0.05)
+            m.dome("fungus_cap", (ax, 1.12, az), 0.28, 0.22, 8, 3)
+            m.dome("fungus_glow", (ax, 1.12, az), 0.26, -0.10, 8, 2, flip=True)
+    elif name == "hedge_trimmed":
+        m.box("ashlar", (-1.65, 0.0, -0.48), (1.65, 0.28, 0.48))
+        m.box("foliage_lush", (-1.55, 0.28, -0.40), (1.55, 1.05, 0.40))
+        for x in (-1.0, 0.0, 1.0):
+            m.dome("foliage_lush", (x, 1.02, 0.0), 0.56, 0.34, 8, 3)
+    elif name == "bush_wild":
+        for dx, dy, dz, r, mat in ((0, 0.65, 0, 0.95, "foliage_lush"), (0.7, 0.52, 0.35, 0.70, "foliage_blossom"),
+                                   (-0.65, 0.55, -0.3, 0.72, "foliage_lush"), (0.15, 0.95, -0.25, 0.62, "foliage_blossom")):
+            m.dome(mat, (dx, dy, dz), r, r * 0.78, 8, 3)
+            m.dome(mat, (dx, dy + 0.02, dz), r, -r * 0.42, 8, 2, flip=True)
+    elif name == "bush_coastal":
+        for dx, dy, dz, r, mat in ((0, 0.55, 0, 0.95, "foliage_pine"), (0.75, 0.42, 0.25, 0.68, "foliage_soot"),
+                                   (-0.65, 0.48, -0.28, 0.66, "foliage_pine")):
+            m.dome(mat, (dx, dy, dz), r, r * 0.62, 8, 3)
+            m.dome(mat, (dx, dy + 0.02, dz), r, -r * 0.35, 8, 2, flip=True)
+    elif name == "bush_moss":
+        for dx, dy, dz, r, mat in ((0, 0.42, 0, 0.85, "foliage_soot"), (0.55, 0.34, 0.32, 0.56, "foliage_soot"),
+                                   (-0.52, 0.36, -0.22, 0.54, "fungus_cap")):
+            m.dome(mat, (dx, dy, dz), r, r * 0.55, 8, 3)
+    elif name == "mushroom_giant":
+        m.segment_box("bark_soot", (0, 0, 0), (0.28, 2.2, 0.12), 0.46, 0.46)
+        m.segment_box("bark_soot", (0.28, 2.2, 0.12), (0.12, 4.1, 0.04), 0.34, 0.34)
+        m.dome("fungus_cap", (0.12, 4.05, 0.04), 2.15, 1.35, 12, 4)
+        m.dome("fungus_glow", (0.12, 4.08, 0.04), 2.02, -0.52, 12, 3, flip=True)
+        for sx, sy, sz, sr in ((-1.1, 2.1, 0.6, 0.95), (1.05, 1.7, -0.55, 0.82)):
+            m.segment_box("bark_soot", (sx * 0.35, 0.0, sz * 0.35), (sx, sy, sz), 0.22, 0.22)
+            m.dome("fungus_cap", (sx, sy, sz), sr, sr * 0.65, 10, 3)
+            m.dome("fungus_glow", (sx, sy + 0.02, sz), sr * 0.92, -sr * 0.28, 10, 2, flip=True)
+    elif name == "fungus_cluster":
+        for sx, sh, sz, sr in ((0.0, 1.25, 0.0, 0.62), (0.58, 0.92, 0.28, 0.46), (-0.52, 0.84, -0.26, 0.44), (0.12, 0.65, -0.52, 0.34)):
+            m.cylinder("bark_soot", (sx, 0.0, sz), sr * 0.24, sh, 7, top_radius=sr * 0.16)
+            m.dome("fungus_cap", (sx, sh, sz), sr, sr * 0.65, 8, 3)
+            m.dome("fungus_glow", (sx, sh + 0.02, sz), sr * 0.92, -sr * 0.26, 8, 2, flip=True)
     elif name == "bench":
         return kit.furniture("bench")
     elif name == "stall":

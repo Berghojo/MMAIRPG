@@ -18,7 +18,7 @@ from mmworld.scene import District
 from mmworld.terrain import fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
-from .common import banners_along, lamps_along, landmark, quay, scatter_trees, undercity_gate, water
+from .common import banners_along, flora_along, lamps_along, landmark, quay, scatter_trees, undercity_gate, water
 
 CANAL_X0, CANAL_X1 = 14.0, 30.0
 CANAL_FLOOR, CANAL_WATER = -2.6, -0.8
@@ -78,6 +78,12 @@ def build():
     d.collider_cylinder(-78, works_y, 24, 1.0, 1.2)
     d.prop("water_tank", -104, -6, 0.0, works_y)
     d.collider_cylinder(-104, works_y, -6, 2.2, 9.0)
+    bf_y = round(float(h(-26.0, -30.0)), 2)
+    d.prop("blast_furnace_titan", -26.0, -30.0, 0.35, bf_y)
+    d.collider_cylinder(-26.0, bf_y, -30.0, 8.4, 52.0)
+    d.keep_clear.append((-38.0, -42.0, -14.0, -18.0))
+    d.light((-26.0, bf_y + 12.0, -24.0), 34.0, (1.0, 0.48, 0.16), 3.6)
+    d.vent((-26.0, bf_y + 47.0, -30.0), 2.8)
 
     gleis = Street(d, [west_court[::2], (-112, -24), (-100, -14)], 9.0, name="Gleisweg", material="cobble_dark",
                    ends=(west_court[1], works_y))
@@ -187,7 +193,10 @@ def build():
         d.prop("ship", 22.0, z, 0.0, CANAL_WATER, "deco", scale=(0.5, 0.5, 0.5))
     for k in range(10):
         d.prop("pipe_run", -112 + k * 4.0, -10.0, 0.0, works_y, "deco", scale=(1.0, 1.0, 1.0))
-    scatter_trees(d, (-150, -150, 150, 150), 45, "industrie-trees")
+    for st in (hoch, kanal, ostkai):
+        flora_along(d, st, ("planter_iron",), spacing=28.0, start=14.0)
+    scatter_trees(d, (-150, -150, 150, 150), 80, "industrie-trees",
+                  kinds=("tree_soot", "tree_soot", "conifer"), shrubs=("bush_moss", "planter_iron"))
     for k, (ax, az, ay) in enumerate(((-40, -60, 85), (90, 40, 95))):
         d.prop("airship", ax, az, k * 2.3, ay, "deco")
     d.spawn = (-89.0, works_y, 10.0)
@@ -195,7 +204,12 @@ def build():
     d.sprawl = sprawl.grow(d, sprawl.Plan(("soot", "brick"), ("workshop", "warehouse", "home", "tavern", "shop", "home"),
                                          home_styles=("brick", "soot", "slum"), works_uses=("factory", "foundry", "warehouse", "workshop"),
                                          works_angle=0.0, works_spread=0.9, material="cobble_dark", lane_material="cobble_dark",
-                                         bridge_kind="iron", awning="fabric_red", sign="fabric_red", angle0=0.15, conifers=0.4))
+                                         bridge_kind="iron", awning="fabric_red", sign="fabric_red", angle0=0.15, conifers=0.35,
+                                         tree_kinds=("tree_soot", "tree_soot", "conifer"), shrub_kinds=("bush_moss",),
+                                         street_flora=("planter_iron",), tree_density=0.75,
+                                         landmark_kinds=("gasholder_frame", "steam_hammer_gantry", "cooling_tower_hyper",
+                                                         "cogwheel_monument", "airship_mooring_mast", "canyon_lift_tower"),
+                                         landmark_target=99))
     d.weld()
     plan.emit()
     d.poi("undercity", (78.0, d.terrain.height(78, -112), -112.0), 0.0, targetMap="atoxic", targetSite=0)

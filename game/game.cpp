@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <stdexcept>
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
@@ -106,29 +107,26 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
     startTime_ = t0;
-    if (!loadAuthoredMap(opts_.startMap, opts_.seed, map_, authoredMap_)) map_ = planMap(opts_.startMap, opts_.seed);
+    if (!loadAuthoredMap(opts_.startMap, opts_.seed, map_, authoredMap_))
+        throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(opts_.startMap).name));
     city_ = map_.city;
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
-    // ---- /CITY
 
     if (opts_.npcs > 0) {
         crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
     }
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
     LoadedTextures tex = loadTextures(preset);
-    const auto vegMeshes = buildVegetationMeshes(opts_.seed);
     meshes_ = std::make_unique<MeshPool>();
-    std::vector<VegetationType> types;
-    for (const VegetationMeshes& v : vegMeshes) {
-        VegetationType t;
-        t.lod0 = meshes_->add(v.lod0);
-        t.lod1 = meshes_->add(v.lod1);
-        t.lodDistance = v.lodDistance;
-        t.maxDistance = v.maxDistance;
-        t.collisionRadius = v.collisionRadius;
-        types.push_back(t);
-    }
+    boxMesh_ = meshes_->add(makeBox());
+    cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
+    obeliskMesh_ = meshes_->add(makeObelisk());
+    std::vector<VegetationType> types(1);
+    types[0].lod0 = boxMesh_;
+    types[0].lod1 = boxMesh_;
+    types[0].lodDistance = 1.0f;
+    types[0].maxDistance = 1.0f;
     pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
     pbrBank_.preloadAllEnvAssets(*meshes_);
     useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
@@ -136,34 +134,13 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         if (crowd_) crowd_->startBuild();
         buildCharacterModels();
     }
-    // building kit into the shared mesh pool, textures, instances
-    std::vector<StaticPropType> cityTypes;
+    std::vector<StaticPropType> cityTypes(1);
+    cityTypes[0].lod[0] = boxMesh_;
+    cityTypes[0].lodDistance[0] = 1.0f;
+    cityTypes[0].lodDistance[1] = 1.0f;
+    cityTypes[0].maxDistance = 1.0f;
     std::vector<StaticInstance> cityInst;
-    MaterialArrays cityTex;
-    {
-        const auto tc = clock::now();
-        const std::vector<KitPiece> kit = buildCityKit();
-        for (const KitPiece& k : kit) {
-            StaticPropType t;
-            for (int l = 0; l < 3; ++l) {
-                if (l > 0 && k.lodDistance[l - 1] >= 1e8f) break;  // never selected: keep it out of the pool
-                if (!k.lod[size_t(l)].indices.empty()) t.lod[l] = meshes_->add(k.lod[size_t(l)]);
-            }
-            t.lodDistance[0] = k.lodDistance[0], t.lodDistance[1] = k.lodDistance[1];
-            t.maxDistance = k.maxDistance;
-            t.castsShadow = k.castsShadow;
-            cityTypes.push_back(t);
-        }
-        if (!authoredMap_.loaded) cityInst = cityInstances(city_);
-        cityTex = std::move(tex.city);  // scans > 4K bake > bake (budgeted, streamed), else generated now
-        if (cityTex.layers == 0) cityTex = uploadMaterialArrays(buildCityMaterials(jobs_, 512, opts_.seed));
-        std::printf("Stadt: %zu Gebaeude, %zu Module, %zu Lichter, in %.0f ms\n", city_.buildings.size(), cityInst.size(),
-                    city_.lights.size(), std::chrono::duration<double, std::milli>(clock::now() - tc).count());
-    }
-    // ---- /CITY
-    boxMesh_ = meshes_->add(makeBox());
-    cylMesh_ = meshes_->add(makeCylinder(0.5f, 1.0f, 18));
-    obeliskMesh_ = meshes_->add(makeObelisk());
+    MaterialArrays cityTex = std::move(tex.city);
     projectileModels_.load(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
@@ -179,7 +156,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     vegTypes_ = types;
     meshes_->upload();
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
-                                           mapPlacementRules(map_, hf_));
+                                           std::vector<PlacementRule>{});
     pbrBank_.registerMaterials(renderer_->pbrMaterials());
     renderer_->setCity(std::move(cityTypes), cityInst, std::move(cityTex));
     renderer_->setDistrictTheme(int(map_.id));
@@ -195,28 +172,25 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     applyRenderSettings(preset);
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
-    std::printf("Inhalte generiert in %.0f ms (%u Worker-Threads)\n",
+    std::printf("Assets geladen in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
 
-    sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [this](float x, float z, float r, std::vector<Collider>& out) {
-        if (!authoredMap_.loaded) renderer_->vegetation().colliders(x, z, r, out);
-    });
+    sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [](float, float, float, std::vector<Collider>&) {});
     sim_->setMap(&map_);
-    sim_->setAuthoredCollision(authoredMap_.loaded ? &authoredMap_.collision : nullptr);
+    sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     applyAuthoredMap();
     if (opts_.walkerStartSeconds >= 0) sim_->setWalkerTime(opts_.walkerStartSeconds);
     if (const StreetWalker* w = sim_->walker())
         std::printf("Laeufer: Runde %.0f m, bei %.1f, %.1f, Blick %.2f\n", double(w->routeLength()), double(w->pose().body.x), double(w->pose().body.z), double(w->pose().yaw));
     const Vec2 spawn = sim_->findSpawn(map_.spawn.x, map_.spawn.y);
-    if (!authoredMap_.loaded) renderer_->vegetation().update({spawn.x, 0, spawn.y}, 0);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
     sim_->fillParty(opts_.partySize);
     camFocus_ = sim_->player().anim.pos;
     rebuildNpcsForMap();
     installMapLighting();
-    std::printf("Bezirk: %s (%zu Gebaeude, %zu Aufzuege)\n", map_.info().name,
-                authoredMap_.loaded ? authoredMap_.scene.props.size() : city_.buildings.size(), map_.elevators.size());
+    std::printf("Bezirk: %s (%zu Objekte, %zu Aufzuege)\n", map_.info().name,
+                authoredMap_.scene.props.size(), map_.elevators.size());
 
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     {  // HUD: fonts (distance-field atlas) and icons
@@ -275,13 +249,16 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     const int budgetMB = opts_.textureBudgetMB >= 0 ? opts_.textureBudgetMB : preset.textureBudgetMB;
     const size_t budget = texbudget::effectiveBudget(size_t(budgetMB) << 20, vram.totalKiB);
 
-    // scans (tools/fetch_textures.py) > 4K bake (MM_TEX_ULTRA) > default bake; first match per set wins
+    const std::string fallbackScanDir = resolveAssetDir("textures/scans");
     auto probeSet = [&](const char* prefix, int layers, TextureSet& set, std::string& err) {
-        if (opts_.assetDir.empty()) return err = "kein Asset-Verzeichnis", false;
         const std::string scan = std::string("scan_") + prefix;
         std::string e;
-        return probeMaterialArrays(opts_.assetDir, scan, layers, set, e) || probeMaterialArrays(opts_.assetDir + "/ultra", prefix, layers, set, e) ||
-               probeMaterialArrays(opts_.assetDir, prefix, layers, set, err);
+        if (!opts_.assetDir.empty() && probeMaterialArrays(opts_.assetDir, scan, layers, set, e)) return true;
+        if (!fallbackScanDir.empty() && fallbackScanDir != opts_.assetDir &&
+            probeMaterialArrays(fallbackScanDir, scan, layers, set, e))
+            return true;
+        err = e.empty() ? "keine CC0-Fotoscans gefunden" : e;
+        return false;
     };
     enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, SKIN_UNDERWEAR, SKIN_UNDERWEAR_NORMAL, CITY, UNDERCITY, SETS };
     std::array<TextureSet, SETS> sets;
@@ -296,10 +273,8 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     found[SKIN_MUSCLE] = probeTextureArray(humanAssetDir() + "/skin_muscle.dds", true, sets[SKIN_MUSCLE], errors[SKIN_MUSCLE]);
     found[SKIN_UNDERWEAR] = probeTextureArray(humanAssetDir() + "/skin_underwear.dds", true, sets[SKIN_UNDERWEAR], errors[SKIN_UNDERWEAR]);
     found[SKIN_UNDERWEAR_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_underwear_normal.dds", true, sets[SKIN_UNDERWEAR_NORMAL], errors[SKIN_UNDERWEAR_NORMAL]);
-    found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);  // INTEGRATION: scan_city > ultra > city bake
-    found[UNDERCITY] = !opts_.assetDir.empty() &&
-                       probeMaterialArrays(opts_.assetDir, "scan_undercity", UNDERCITY_LAYERS, sets[UNDERCITY], errors[UNDERCITY]);
-    if (!found[TERRAIN] || !found[VEGETATION]) found[TERRAIN] = found[VEGETATION] = false;  // both or neither (one quality level)
+    found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);
+    found[UNDERCITY] = probeSet("undercity", UNDERCITY_LAYERS, sets[UNDERCITY], errors[UNDERCITY]);
 
     std::vector<texbudget::SetInfo> infos;
     std::vector<int> index;
@@ -318,15 +293,10 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         found[size_t(i)] = false;
         return false;
     };
-    if (!openSet(TERRAIN, out.terrain) || !openSet(VEGETATION, out.vegetation)) {
-        std::printf("Hinweis: keine gebackenen Texturen (%s) - erzeuge Platzhalter zur Laufzeit\n", errors[TERRAIN].c_str());
-        out.terrain = uploadMaterialArrays(buildTerrainMaterials(jobs_, 512, opts_.seed));
-        out.vegetation = uploadMaterialArrays(buildVegetationMaterials(jobs_, 512, opts_.seed));
-    }
-    if (!openSet(CHARACTER, out.characters)) {
-        std::printf("Hinweis: keine gebackenen Figurenmaterialien (%s) - erzeuge sie zur Laufzeit\n", errors[CHARACTER].c_str());
-        out.characters = uploadMaterialArrays(buildCharacterMaterials(jobs_, 256, opts_.seed));
-    }
+    if (!openSet(TERRAIN, out.terrain) || !openSet(VEGETATION, out.vegetation))
+        throw std::runtime_error(fmt("CC0-Fotoscans fuer Gelaende/Vegetation fehlen (%s)", errors[TERRAIN].c_str()));
+    if (!openSet(CHARACTER, out.characters))
+        throw std::runtime_error(fmt("CC0-Fotoscans fuer Figuren fehlen (%s)", errors[CHARACTER].c_str()));
     if (!(found[SKIN_DETAIL] && openTextureArray(*streamer_, sets[SKIN_DETAIL], skip[SKIN_DETAIL], priority[SKIN_DETAIL], out.skin, out.skinLayers, errors[SKIN_DETAIL])))
         std::printf("Hinweis: keine Hautdetails (%s)\n", errors[SKIN_DETAIL].c_str()), out.skinLayers = 0;
     if (!(found[SKIN_NORMAL] && openTextureArray(*streamer_, sets[SKIN_NORMAL], skip[SKIN_NORMAL], priority[SKIN_NORMAL], out.skinNormal,
@@ -347,11 +317,9 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         out.skinUnderwearLayers = 0;
     }
     if (!openSet(CITY, out.city))
-        std::printf("Hinweis: keine gebackenen Stadttexturen (%s) - erzeuge sie zur Laufzeit\n", errors[CITY].c_str());
-    if (!openSet(UNDERCITY, out.undercity)) {
-        std::printf("Hinweis: keine Unterstadt-Fotoscans (%s) - prozedurale Oberflaechen\n", errors[UNDERCITY].c_str());
-        out.undercity = {};
-    }
+        throw std::runtime_error(fmt("CC0-Fotoscans fuer Stadttexturen fehlen (%s)", errors[CITY].c_str()));
+    if (!openSet(UNDERCITY, out.undercity))
+        throw std::runtime_error(fmt("CC0-Fotoscans fuer Unterstadt fehlen (%s)", errors[UNDERCITY].c_str()));
 
     const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief", "Stadt", "Unterstadt"};
     for (int i = 0; i < SETS; ++i)
@@ -660,18 +628,14 @@ void Game::installMapLighting() {
 }
 
 void Game::switchMap(MapId target, int arrivalElevator) {
-    if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_)) map_ = planMap(target, opts_.seed);
+    if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_))
+        throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(target).name));
     city_ = map_.city;
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
     renderer_->setDistrictTheme(int(map_.id));
     applyLightingMode(renderer_->settings);
-    if (!authoredMap_.loaded) {
-        const std::vector<StaticInstance> cityInst = cityInstances(city_);
-        renderer_->updateCityInstances(cityInst);
-        renderer_->reloadWorld(jobs_, hf_, vegTypes_, mapPlacementRules(map_, hf_));
-    }
-    sim_->setAuthoredCollision(authoredMap_.loaded ? &authoredMap_.collision : nullptr);
+    sim_->setAuthoredCollision(&authoredMap_.collision);
     applyAuthoredMap();
     Vec2 arrival = map_.spawn;
     float yaw = map_.spawnYaw;
@@ -681,19 +645,16 @@ void Game::switchMap(MapId target, int arrivalElevator) {
         yaw = map_.elevators[size_t(arrivalElevator)].yaw;
         arrivalY = map_.elevators[size_t(arrivalElevator)].floorY;
     }
-    if (!authoredMap_.loaded) renderer_->vegetation().update({arrival.x, 0, arrival.y}, 0);
     sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw, arrivalY);
     rebuildNpcsForMap();
     installMapLighting();
-    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(),
-                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, arrival);
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(), &authoredMap_.collision, arrival);
     camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
     camYaw_ = yaw + PI;
     sparks_.clear();
     texts_.clear();
     renderer_->invalidateShadows();
-    std::printf("Bezirk gewechselt: %s (%zu Objekte)\n", map_.info().name,
-                authoredMap_.loaded ? authoredMap_.scene.props.size() : city_.buildings.size());
+    std::printf("Bezirk gewechselt: %s (%zu Objekte)\n", map_.info().name, authoredMap_.scene.props.size());
 }
 
 bool Game::triggerElevator(int index) {
