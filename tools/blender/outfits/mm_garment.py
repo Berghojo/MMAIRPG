@@ -540,7 +540,12 @@ class Garment:
         mesh.from_pydata(shape.v.tolist(), [], shape.f.tolist())
         mesh.validate()
         mesh.shade_smooth()
-        mesh.set_sharp_from_angle(angle=math.radians(40.0))
+        crease = math.radians(40.0)
+        if hasattr(mesh, "set_sharp_from_angle"):
+            mesh.set_sharp_from_angle(angle=crease)
+        else:
+            mesh.use_auto_smooth = True
+            mesh.auto_smooth_angle = crease
         obj = bpy.data.objects.new(f"{name}@{lod}", mesh)
         obj.data.materials.append(material(slot))
         obj["mm_slot"] = slot

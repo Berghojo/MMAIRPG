@@ -27,9 +27,7 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
 uint64_t fileHash(const std::string& path);
 /** Hash over every hand-modelled asset (.mmm under modelAssetDir()): a re-exported weapon invalidates the cache. */
 uint64_t modelAssetsHash();
-/** Fingerprint of everything that shapes the meshes: the executable (size + mtime, i.e. the sculpting
- * code it was built from) and the MakeHuman asset's bytes. */
-uint64_t characterBuildStamp(const std::string& executable);
+uint64_t characterBuildStamp(const std::string& executable = {});
 /** Path of the running executable (for characterBuildStamp): /proc/self/exe on Linux, the module file on Windows. */
 std::string currentExecutablePath();
 /** $XDG_CACHE_HOME/mmairpg or ~/.cache/mmairpg (created); empty when unavailable. */

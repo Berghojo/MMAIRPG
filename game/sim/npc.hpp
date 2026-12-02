@@ -13,6 +13,7 @@
 #include "engine/render/vegetation.hpp"  // mm::Collider
 #include "game/content/appearance.hpp"
 #include "game/content/city.hpp"
+#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/nav.hpp"
 
 namespace mm {
@@ -192,7 +193,7 @@ public:
 
     /** Spawns `count` townsfolk with a role mix, homes, workplaces and shifts, placed where their
      * schedule puts them at `hour` (inside, at their post, or somewhere in the streets). */
-    void populate(int count, float hour);
+    void populate(int count, float hour, NpcRoleMix mix = {});
     /** One NPC of a given role at a position (tests, scripted scenes). Returns its id. */
     int spawn(NpcRole role, mm::Vec2 at, float hour);
 

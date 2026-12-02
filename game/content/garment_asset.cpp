@@ -35,11 +35,17 @@ struct GarmentEntry {
 
 constexpr GarmentEntry GARMENTS[] = {
     {IT_GUNNER_JACKET, Fit::Masculine, "outfits/schuetze_duster_m"},
-    {IT_DUSTER, Fit::Any, "outfits/schuetze_duster_m"},
-    {IT_ARMOURED_DUSTER, Fit::Any, "outfits/schuetze_duster_m"},
+    {IT_GUNNER_JACKET, Fit::Feminine, "outfits/schuetze_duster_f"},
+    {IT_DUSTER, Fit::Masculine, "outfits/schuetze_duster_m"},
+    {IT_DUSTER, Fit::Feminine, "outfits/schuetze_duster_f"},
+    {IT_ARMOURED_DUSTER, Fit::Masculine, "outfits/schuetze_duster_m"},
+    {IT_ARMOURED_DUSTER, Fit::Feminine, "outfits/schuetze_duster_f"},
     {IT_FIELD_COAT, Fit::Masculine, "outfits/feldscher_coat_m"},
+    {IT_FIELD_COAT, Fit::Feminine, "outfits/feldscher_coat_f"},
     {IT_LEATHER_ARMOUR, Fit::Masculine, "outfits/klinge_leathers_m"},
+    {IT_LEATHER_ARMOUR, Fit::Feminine, "outfits/klinge_leathers_f"},
     {IT_PLATED_HORN, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
+    {IT_PLATED_HORN, Fit::Feminine, "outfits/bollwerk_undersuit_f"},
 };
 
 bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }
@@ -64,7 +70,8 @@ bool readBind(mm::ByteReader& r, uint32_t bodyVertices, GarmentBind& b) {
 }
 
 std::optional<GarmentAsset> loadGarment(const std::string& name) {
-    const std::optional<ModelAsset>& model = cachedModelAsset(name + ".mmm");
+    const std::string modelPath = name + ".mmm";
+    const std::optional<ModelAsset>& model = cachedModelAsset(modelPath);
     if (!model) return std::nullopt;
     std::vector<uint8_t> binding = mm::readFileBytes(modelAssetDir() + "/" + name + ".mmb");
     if (binding.empty()) return std::nullopt;

@@ -827,3 +827,21 @@ TEST("Koerperfeld: jede Stadtrolle ist nur am Koerper innen, der Gitterrand blei
             CHECK(f.sample({0, 1.25f, f.lo.z + float(f.nz - 3) * f.cell}, 0xffffffffu, 0.1f) > 0);
         }
 }
+
+TEST("Bezirke: NpcSim::populate richtet Rollenanteile nach dem NpcRoleMix des Bezirks aus") {
+    const game::CityNav nav = game::makeTestTown({0, 0});
+    auto countRole = [&](const game::NpcRoleMix& mix, game::NpcRole role) {
+        game::NpcSim sim(nav, 42u);
+        sim.populate(200, 11.0f, mix);
+        int n = 0;
+        for (const game::Npc& npc : sim.npcs()) n += npc.role == role;
+        return n;
+    };
+    const game::NpcRoleMix& innen = game::districtWardrobe(game::MapId::Innenstadt).roles;
+    const game::NpcRoleMix& industrie = game::districtWardrobe(game::MapId::Industriebezirk).roles;
+    const game::NpcRoleMix& tiefe = game::districtWardrobe(game::MapId::DieTiefe).roles;
+    CHECK(countRole(innen, game::NpcRole::Loiterer) > countRole(industrie, game::NpcRole::Loiterer));
+    CHECK(countRole(industrie, game::NpcRole::Worker) > countRole(innen, game::NpcRole::Worker));
+    CHECK(countRole(tiefe, game::NpcRole::Beggar) > countRole(innen, game::NpcRole::Beggar));
+}
+

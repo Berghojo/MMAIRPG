@@ -140,6 +140,15 @@ add_library(mm_game_logic STATIC
   game/ui/hero_menu.cpp
   game/ui/hud_icons.cpp
 )
+set(MM_CHARACTER_STAMP_HEADER "${CMAKE_BINARY_DIR}/generated/character_code_stamp.hpp")
+execute_process(COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_FILE=${MM_CHARACTER_STAMP_HEADER}
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/character_stamp.cmake)
+add_custom_target(mm_character_stamp
+  COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUT_FILE=${MM_CHARACTER_STAMP_HEADER}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/character_stamp.cmake
+  BYPRODUCTS ${MM_CHARACTER_STAMP_HEADER})
+add_dependencies(mm_game_logic mm_character_stamp)
+target_include_directories(mm_game_logic PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
 target_compile_definitions(mm_game_logic PUBLIC MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets"
                                              MM_SOURCE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")

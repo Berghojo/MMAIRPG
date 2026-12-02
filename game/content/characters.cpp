@@ -758,7 +758,7 @@ MeshData simplifyWeldedLod(const MeshData& src, float maxError, size_t target) {
     return out;
 }
 
-void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& skinMesh) {
+void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& skinMesh, float maxDistance = 0.048f, float minY = -1e9f) {
     if (skinMesh.indices.empty()) return;
     struct OcclTri {
         Vec3 a, e1, e2, n;
@@ -804,7 +804,7 @@ void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& s
                 for (int x = x0; x <= x1; ++x)
                     grid[(size_t(z) * size_t(ny) + size_t(y)) * size_t(nx) + size_t(x)].push_back(ti);
     }
-    auto hitTri = [](const OcclTri& tr, const Vec3& orig, const Vec3& dir) {
+    auto hitTri = [maxDistance](const OcclTri& tr, const Vec3& orig, const Vec3& dir) {
         if (dot(tr.n, dir) < 0.10f) return false;
         const Vec3 pvec = cross(dir, tr.e2);
         const float det = dot(tr.e1, pvec);
@@ -817,17 +817,19 @@ void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& s
         const float v = dot(dir, qvec) * inv;
         if (v < -0.02f || u + v > 1.02f) return false;
         const float t = dot(tr.e2, qvec) * inv;
-        return t >= 0.0f && t <= 0.048f;
+        return t >= 0.0f && t <= maxDistance;
     };
     std::vector<uint8_t> hidden(skinMesh.vertices.size(), 0);
     std::vector<uint32_t> seenStamp(tris.size(), 0);
     uint32_t stamp = 0;
+    const float rayReach = std::max(0.0f, maxDistance - 0.006f);
     for (size_t i = 0; i < skinMesh.vertices.size(); ++i) {
         const MeshVertex& sv = skinMesh.vertices[i];
         const Vec3 p{sv.px, sv.py, sv.pz};
+        if (p.y < minY) continue;
         const Vec3 n = unpackNormal10(sv.normal);
         const Vec3 orig = p - n * 0.006f;
-        const Vec3 endp = p + n * 0.042f;
+        const Vec3 endp = p + n * rayReach;
         const int x0 = cellX(std::min(orig.x, endp.x)), x1 = cellX(std::max(orig.x, endp.x));
         const int y0 = cellY(std::min(orig.y, endp.y)), y1 = cellY(std::max(orig.y, endp.y));
         const int z0 = cellZ(std::min(orig.z, endp.z)), z1 = cellZ(std::max(orig.z, endp.z));
@@ -856,6 +858,26 @@ void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& s
         kept.push_back(c);
     }
     skinMesh.indices = std::move(kept);
+}
+
+void cullSkinUnderModelledHeadwear(const Sculptor& S, MeshData& skinMesh) {
+    const ItemInfo& head = itemInfo(S.look.equipment[EQ_HEAD]);
+    if (!head.id) return;
+    const Headwear piece = Headwear(head.piece);
+    const bool isHood = piece == Headwear::Hood;
+    const bool isHat = piece == Headwear::GunnerHat || piece == Headwear::WideHat || piece == Headwear::TopHat || piece == Headwear::Bowler ||
+                       piece == Headwear::FlatCap;
+    if (!isHood && !isHat) return;
+    std::vector<MeshData> built;
+    for (const Sculptor::Modelled& part : S.modelled)
+        if (part.equip == EQ_HEAD && !part.soup.idx.empty()) built.push_back(mm::hs::toMesh(part.soup, part.crease));
+    if (built.empty()) return;
+    std::vector<const MeshData*> occluders;
+    occluders.reserve(built.size());
+    for (const MeshData& md : built) occluders.push_back(&md);
+    const float maxDistance = isHood ? 0.07f : 0.22f;
+    const float minY = S.P(S.r.head, {0, isHood ? -0.02f : 0.155f, 0}).y;
+    cullOccludedSkin(occluders, skinMesh, maxDistance, minY);
 }
 
 bool appendHeroGlbOutfit(const Sculptor& S, const char* relPath, CharacterModel& m) {
@@ -1414,6 +1436,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
             if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted);
+            if (slots[k] == SKIN && !glbLoaded) cullSkinUnderModelledHeadwear(S, fitted);
             if (slots[k] == SKIN && !glbLoaded) hairShadow(S.layers, fitted);
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0005f, 0.003f, 0.007f};

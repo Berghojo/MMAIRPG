@@ -560,28 +560,25 @@ int NpcSim::spawn(NpcRole role, Vec2 at, float hour) {
     return m.id;
 }
 
-void NpcSim::populate(int count, float hour) {
+void NpcSim::populate(int count, float hour, NpcRoleMix mix) {
     if (nav_.empty() || count <= 0) return;
     const auto& pois = nav_.data().pois;
     int stalls = 0;
     for (const auto& p : pois) stalls += p.kind == PK::MarketStall;
-    // INTEGRATION: a world that starts at night finds its gas lamps already burning (else the district would stay
-    // dark until the lamplighters finished their whole tour); by day they wait for the dusk round
     if (inHours(hour, 18.0f, 5.6f))
         for (size_t i = 0; i < pois.size(); ++i)
             if (pois[i].kind == PK::LampPost) lampLit_[i] = 1;
-    // role quota
     std::vector<NpcRole> roles;
     auto add = [&](NpcRole r, int k) {
         for (int i = 0; i < k && int(roles.size()) < count; ++i) roles.push_back(r);
     };
-    add(NpcRole::Vendor, std::min(stalls, std::max(1, count * 7 / 100)));
-    add(NpcRole::Guard, std::max(1, count * 8 / 100));
+    add(NpcRole::Vendor, std::min(stalls, mix.vendor > 0 ? std::max(1, count * mix.vendor / 100) : 0));
+    add(NpcRole::Guard, mix.guard > 0 ? std::max(1, count * mix.guard / 100) : 0);
     add(NpcRole::Lamplighter, std::clamp(count / 80, 1, 4));
-    add(NpcRole::Porter, count * 8 / 100);
-    add(NpcRole::Urchin, count * 7 / 100);
-    add(NpcRole::Beggar, count * 4 / 100);
-    add(NpcRole::Loiterer, count * 28 / 100);
+    add(NpcRole::Porter, count * mix.porter / 100);
+    add(NpcRole::Urchin, count * mix.urchin / 100);
+    add(NpcRole::Beggar, count * mix.beggar / 100);
+    add(NpcRole::Loiterer, count * mix.loiterer / 100);
     add(NpcRole::Worker, count);
     // start positions: plaza and sidewalk nodes, spread along their edges
     std::vector<int> starts;
