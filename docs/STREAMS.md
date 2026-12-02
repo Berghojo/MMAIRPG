@@ -56,6 +56,25 @@ Done:
   `subterranean_relay_arch`) — all registered as `LOD_ALWAYS` skyline landmarks, spatially distributed across every
   `8.75 km²` district by `Grower.place_landmarks` before building fill, and verified by
   `"Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen"`.
+- **Retired procedural generation in favor of real CC0-1.0 assets**:
+  - **Photo-scanned PBR textures**: baked all 5 real CC0-1.0 ambientCG photo-scanned DDS arrays
+    (`assets/textures/scans/scan_{terrain,vegetation,character,city,undercity}_{albedo,normal,aux}.dds`), replaced all
+    41 procedural environment textures in `assets/models/env/tex/*.png` (`bc/nm/orm`) with real CC0 ambientCG & Poly
+    Haven photo-scans (`assets/models/env/tex/LICENSES.md`), retired procedural `mm_texbake` from the default build
+    (`CMakeLists.txt`), and removed runtime procedural texture synthesis fallbacks in `game/game.cpp`.
+  - **100% real CC0 audio (54/54 `Sfx`)**: produced 66 new mono 48 kHz CC0 WAV files from verified OpenGameArt packs
+    covering all 30 previously synthesized sounds including all 5 seamless equal-power crossfaded loops
+    (`grenade_fuse_loop`, `loop_world`, `loop_city`, `loop_undercity`, `loop_vent`), enabled loop WAV loading in
+    `engine/audio/sounds.cpp`, updated `assets/audio/LICENSES.md`, and verified 54/54 recorded coverage in
+    `"Audio: alle 54 Spielklaenge liegen als echte CC0-WAV-Aufnahmen vor"`.
+  - **Downloaded CC0 3D kit models (25 GLBs)**: imported, scale-normalized, decimated, and packed 25 artist-modelled
+    CC0-1.0 Poly Haven glTF models into `assets/models/env/kit/any/` and `assets/models/env/kit/furniture/` (street
+    lamps, benches, barrels, crates, Gothic statue, ferns, moss, planters, stove, brass lantern, Gothic cabinet,
+    shelves, tables, counters, chemistry lab bench, bench-vice workbench, Gothic bed, chairs, desks, sacks) with
+    `assets/models/env/kit/LICENSES.md`.
+  - **Retired runtime procedural world/city/vegetation fallbacks**: removed `buildVegetationMeshes`, `buildCityKit`,
+    `cityInstances`, and `planMap` fallbacks from `game/game.cpp`; all 7 districts load strictly from authored scenes
+    and CC0 assets, verified by `"Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar"`.
 
 Open:
 

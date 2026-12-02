@@ -227,51 +227,9 @@ if(MM_BUILD_CLIENT)
                                             MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
-  # Bake the textures into the build tree (re-runs only when mm_texbake changes, i.e. recipes or codec)
-  set(MM_TEX_SIZE 2048 CACHE STRING "Resolution of baked material textures (power of two)")
-  option(MM_TEX_ULTRA "Also bake a 4096 px set (assets/textures/ultra; the game streams it when the VRAM budget allows)" OFF)
-  set(MM_TEX_DIR ${CMAKE_BINARY_DIR}/assets/textures)
-  set(MM_TEX_FILES)
-  foreach(set terrain vegetation character city)
-    foreach(part albedo normal aux)
-      list(APPEND MM_TEX_FILES ${MM_TEX_DIR}/${set}_${part}.dds)
-    endforeach()
-  endforeach()
-  # re-bake only when the recipes, the synthesis or the codec change (not on every mm_core relink: a 2K bake
-  # takes minutes)
-  set(MM_TEX_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/tools/texbake/main.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/game/content/materials.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/game/content/materials.hpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texgen.hpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/texcodec.hpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/render/scan_material.cpp)
-  add_custom_command(OUTPUT ${MM_TEX_FILES}
-    COMMAND mm_texbake --out ${MM_TEX_DIR} --size ${MM_TEX_SIZE}
-    DEPENDS ${MM_TEX_SOURCES}
-    COMMENT "Backe Materialtexturen (${MM_TEX_SIZE} px)"
-    VERBATIM)
-  if(MM_TEX_ULTRA)
-    set(MM_TEX_ULTRA_FILES)
-    foreach(f ${MM_TEX_FILES})
-      get_filename_component(n ${f} NAME)
-      list(APPEND MM_TEX_ULTRA_FILES ${MM_TEX_DIR}/ultra/${n})
-    endforeach()
-    add_custom_command(OUTPUT ${MM_TEX_ULTRA_FILES}
-      COMMAND mm_texbake --out ${MM_TEX_DIR}/ultra --size 4096
-      DEPENDS ${MM_TEX_SOURCES}
-      COMMENT "Backe Ultra-Materialtexturen (4096 px)"
-      VERBATIM)
-    list(APPEND MM_TEX_FILES ${MM_TEX_ULTRA_FILES})
-  endif()
-  add_custom_target(mm_textures ALL DEPENDS ${MM_TEX_FILES})
-  add_dependencies(mm_textures mm_texbake)
-  add_dependencies(mmairpg mm_textures)
+  set(MM_TEX_DIR ${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/scans)
   target_compile_definitions(mmairpg PRIVATE MM_ASSET_DIR="${MM_TEX_DIR}")
 
-  # Opt-in CC0 photo scans (assets/textures/README.md): `cmake --build <dir> --target fetch_textures`. Never part of ALL/CI.
   option(MM_FETCH_TEXTURES "Add the fetch_textures target (downloads ~400 MB of CC0 scans, needs uv or Python with Pillow + NumPy)" OFF)
   if(MM_FETCH_TEXTURES)
     set(MM_TEX_DL_DIR "" CACHE PATH "Download directory for the scans (outside the source tree; untrusted data)")
@@ -294,12 +252,13 @@ if(MM_BUILD_CLIENT)
   endif()
 endif()
 
-# ---------------------------------------------------------------------------
 if(MM_BUILD_TESTS)
   enable_testing()
   add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
-  target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
+  target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
+                                              MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
+                                              MM_SCAN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/scans")
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)
 endif()

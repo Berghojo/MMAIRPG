@@ -8,11 +8,13 @@
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/render/glb_loader.hpp"
+#include "engine/render/texcodec.hpp"
 #include "engine/world/authored_scene.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/buildings.hpp"
 #include "game/content/maps.hpp"
+#include "game/content/materials.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -589,5 +591,53 @@ TEST("Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen") {
         }
         CHECK(foundCenter);
         CHECK(totalLandmarks >= 90);
+    }
+}
+
+TEST("Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar") {
+    struct ScanExpect {
+        const char* prefix;
+        int layers;
+    };
+    const ScanExpect scans[] = {
+        {"scan_terrain", game::TERRAIN_LAYERS},
+        {"scan_vegetation", game::VEGETATION_LAYERS},
+        {"scan_character", game::CHARACTER_LAYERS},
+        {"scan_city", game::CITY_LAYERS},
+        {"scan_undercity", game::UNDERCITY_LAYERS},
+    };
+    for (const ScanExpect& s : scans) {
+        for (const char* part : {"albedo", "normal", "aux"}) {
+            mm::tex::DdsTexture dds;
+            std::string err;
+            const std::string p = std::string(MM_SCAN_DIR) + "/" + s.prefix + "_" + part + ".dds";
+            CHECK(mm::tex::readDdsHeader(p, dds, err));
+            CHECK_EQ(dds.layers, s.layers);
+            CHECK(dds.width >= 512 && dds.height >= 512);
+        }
+    }
+    const char* kitAssets[] = {
+        "models/env/kit/any/prop_lamp_post.glb",    "models/env/kit/any/prop_bench.glb",
+        "models/env/kit/any/prop_barrels.glb",      "models/env/kit/any/prop_crates.glb",
+        "models/env/kit/any/prop_statue.glb",       "models/env/kit/any/prop_bush_wild.glb",
+        "models/env/kit/any/prop_bush_moss.glb",    "models/env/kit/any/prop_planter_iron.glb",
+        "models/env/kit/any/prop_planter_baroque.glb", "models/env/kit/furniture/bench.glb",
+        "models/env/kit/furniture/barrel.glb",      "models/env/kit/furniture/crate.glb",
+        "models/env/kit/furniture/crate_stack.glb", "models/env/kit/furniture/stove.glb",
+        "models/env/kit/furniture/lamp.glb",        "models/env/kit/furniture/bookcase.glb",
+        "models/env/kit/furniture/shelf.glb",       "models/env/kit/furniture/table.glb",
+        "models/env/kit/furniture/counter.glb",     "models/env/kit/furniture/lab_bench.glb",
+        "models/env/kit/furniture/workbench.glb",   "models/env/kit/furniture/bed.glb",
+        "models/env/kit/furniture/chair.glb",       "models/env/kit/furniture/desk.glb",
+        "models/env/kit/furniture/sacks.glb",
+    };
+    for (const char* rel : kitAssets) {
+        mm::GlbAsset asset;
+        std::string err;
+        const std::string full = game::resolveAssetPath(rel);
+        CHECK(!full.empty());
+        CHECK(mm::loadGlbAsset(full, asset, &err));
+        CHECK(!asset.primitives.empty());
+        CHECK(!asset.images.empty());
     }
 }
