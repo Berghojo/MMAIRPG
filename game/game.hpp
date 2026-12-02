@@ -109,6 +109,7 @@ public:
     void showProfiler(bool on) { profiler_ = on; }
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
+    void debugFlight(bool on) { debugFlight_ = on; }
     /** Character line-up at the player (camera via setCamera): -1 = off, SHOWCASE_ALL, SHOWCASE_CLASSES (the eight
      * class looks, weapons drawn), else one archetype. */
     void showcase(int which) { showcase_ = which; }
@@ -404,6 +405,7 @@ private:
     float dodgeDenied_ = 0;
     float fpsSmooth_ = 0;
     bool debugCombat_ = false;
+    bool debugFlight_ = false;
     bool autoplay_ = false;
     bool partyPanel_ = false;  // P: group panel
     int showcase_ = -1;

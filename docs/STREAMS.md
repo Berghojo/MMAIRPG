@@ -21,10 +21,15 @@ Done:
   with mullions, deterministic interior room lights per lit floor, unit test, street and interior screenshots).
 - **Vertical multi-storey skylines** across all seven districts (4-8 storey urban cores and sprawl, rooftop crown kit
   modules `crown_spire`, `crown_dome`, `crown_turret`, `crown_cupola`, `crown_stack` rendered both up close and in
-  distant chunk shells `shell_*.glb`, 64 MiB per-frame `RingBuffer`, skyline test and panorama screenshots).
-- **Steam boost traversal** (holding Space while airborne applies upward steam thrust, depletes the HUD `Dampf` bar
-  beside `Energie`, emits steam plumes, preserves airborne altitude over walls/water for rooftop landing, and refills
-  after landing; unit-tested).
+  distant chunk shells `shell_*.glb`, 96 MiB per-frame `RingBuffer`, skyline test and panorama screenshots).
+- **Dense urban fabric & upper-storey skybridges**: tightened urban block spacing (`sprawl.py` arterials/rings/lanes +
+  courtyard `infill()` raising dense districts to 5,000-6,370 buildings) and added `tools/mmworld/skybridges.py`
+  (`connect_skybridges` wired into `District.weld`) connecting facing multi-storey buildings with arched/covered
+  walkable skybridges, collision decks/guardrails, lanterns, and elevated nav links across all 7 districts; verified
+  with unit test and dense skyline panoramas.
+- **Steam boost traversal** (holding Space while airborne applies upward steam thrust, renders a vertical curved
+  tachometer-style `Dampf` gauge next to the character only during flight, emits steam plumes, preserves airborne
+  altitude over walls/water for rooftop landing, and refills after landing; unit-tested).
 
 Open:
 
@@ -42,16 +47,18 @@ Done:
   refit in sculptor head-local space (0-1% sink across all 8 archetypes and all 8 modelled headwear pieces). Extended
   `"Ruestung: Einsinktiefe"` test and `"ein modellierter Hut behaelt sein Hutvolumen"` are green; visually checked in
   `mm_charview` closeups.
-- **Boot sole slabs**: clamped to floor level (`armour_gear.cpp`, `sculpt_outfit.cpp`) with unit test
-  `"Ruestung: Stiefelsohlen sinken nicht in den Boden"`.
+- **Boot sole slabs**: clamped to floor level and trimmed to sleeker silhouettes (`armour_gear.cpp`, `sculpt_outfit.cpp`)
+  with unit test `"Ruestung: Stiefelsohlen sinken nicht in den Boden"`.
+- **Concept-art armour refresh**: sleek tapered chevron `bracer_lamed`, gothic bevel `cuff_heavy`, refined
+  `elbow_cop_heavy`, eye-fitted `goggles`, brow-fitted `circlet_valkyrie`, and surface-snapped `cleaver_holster`
+  (`armour_hips.cpp`) — all passing `"Ruestung: Einsinktiefe"` and visually verified in `mm_charview`.
 
 Open:
 
 - **Tassets and the coat collar**: not started. They span two bones, so they go through the skinned garment pipeline
   (`tools/blender/outfits/mm_garment.py`, `.mmb`, one `GARMENTS` entry each in `garment_asset.cpp`), not
   `emitArmourAsset`. The collar includes the neck bone again and must pass the sink test.
-- **Bracer refresh**: not started.
-- Run `tools/concept_compare.sh` after the next armour/back-view batch and record the IoU numbers.
+- Run `tools/concept_compare.sh` to record updated silhouette IoU numbers.
 
 ## Characters (`feat/model-characters`)
 
@@ -70,9 +77,11 @@ Done:
 - **`NpcRoleMix`**: wired into `NpcSim::populate` per district (`game/sim/npc.*`, `game/game.cpp`) with unit test.
 - **Skin culling under modelled hats and hoods**: `cullSkinUnderModelledHeadwear` in `game/content/characters.cpp`
   with unit test.
+- **Concept-art back & skirt silhouettes**: tailored A-line flare and back-vent piping on `schuetze_duster` and
+  `feldscher_coat`, expanded `bollwerk_undersuit` back panel into sweeping brass-trimmed split war-skirt coattails, and
+  tailored Feldscher female's `IT_SHORT_FIELD_COAT` into a swallowtail battle-skirt with crimson inner lining and back
+  vent (`sculpt_outfit.cpp`).
 
 Open:
 
-- **Back views**: not started. They match the concept worst (Schuetze back IoU 0.36/0.43); the target is the duster
-  and coat back silhouette.
-
+- Re-run `tools/concept_compare.sh` to measure updated back-view and overall class IoU scores.

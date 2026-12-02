@@ -311,6 +311,7 @@ int main(int argc, char** argv) {
         if (!args.armour.empty() && !game.wearArmourNow(args.armour)) return 2;
         if (!args.ui.empty()) game.showUi(args.ui);
         if (args.simulate == "combat") game.debugCombat(true);
+        if (args.simulate == "flight") game.debugFlight(true);
         if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);
         if (args.simulate == "dungeon" || args.simulate == "boss") {

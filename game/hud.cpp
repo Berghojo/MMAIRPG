@@ -252,23 +252,25 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 18 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
     K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 9 * u, K.number(13).at(Align::Center, VAlign::Middle));
-    const float barGap = 12 * u;
-    const float halfBar = (total - barGap) * 0.5f;
     const bool canDodge = p.energy >= DODGE_ENERGY;
     hud::BarStyle eb;
     eb.fill = dodgeDenied_ > 0 ? hud::HOSTILE : canDodge ? hud::ENERGY : hud::mix(hud::ENERGY, hud::FAINT, 0.6f);
     eb.back = dodgeDenied_ > 0 ? packColor(70, 14, 10, 220) : packColor(26, 20, 10, 210);
     eb.radius = 2, eb.segments = int(std::lround(p.maxEnergy / DODGE_ENERGY));
-    K.bar(x0, energyY, halfBar, 8 * u, p.energy / p.maxEnergy, eb);
-    const float steamX = x0 + halfBar + barGap;
-    const float steamFrac = std::clamp(p.steam / std::max(1.0f, p.maxSteam), 0.0f, 1.0f);
-    const bool canSteam = p.steamBoosting || p.steam >= STEAM_BOOST_MIN;
-    hud::BarStyle sb;
-    sb.fill = p.steamBoosting ? hud::mix(hud::STEAM, hud::TEXT, 0.35f) : canSteam ? hud::STEAM : hud::mix(hud::STEAM, hud::FAINT, 0.6f);
-    sb.back = packColor(12, 22, 28, 210);
-    sb.radius = 2;
-    if (p.steamBoosting) K.glow(steamX, energyY, halfBar, 8 * u, hud::withAlpha(hud::STEAM, 0.45f), 10 * u, 3);
-    K.bar(steamX, energyY, halfBar, 8 * u, steamFrac, sb);
+    K.bar(x0, energyY, total, 8 * u, p.energy / p.maxEnergy, eb);
+    if (p.alive() && (p.anim.airborne || p.steamBoosting)) {
+        float charX = float(w) * 0.5f, charY = float(h) * 0.5f;
+        if (!camera_.worldToScreen(p.anim.pos + Vec3{0, 1.25f, 0}, charX, charY)) {
+            charX = float(w) * 0.5f;
+            charY = float(h) * 0.5f;
+        }
+        const float arcRadius = 74 * u;
+        const float arcCx = std::clamp(charX + 18 * u, 90 * u, float(w) - arcRadius - 32 * u);
+        const float arcCy = std::clamp(charY, arcRadius + 30 * u, float(h) - arcRadius - 56 * u);
+        const float steamFrac = std::clamp(p.steam / std::max(1.0f, p.maxSteam), 0.0f, 1.0f);
+        const float minFrac = STEAM_BOOST_MIN / std::max(1.0f, p.maxSteam);
+        K.steamTachometer(arcCx, arcCy, arcRadius, steamFrac, minFrac, p.steamBoosting);
+    }
 
     // one action slot: icon, key cap, wait sweep + seconds, stored charges + recharge line, ready / refused glows
     struct Slot {

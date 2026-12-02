@@ -1262,6 +1262,11 @@ void Game::update(float dt) {
         }
         pin.attack = frame_ % 22 == 5;
     }
+    if (debugFlight_) {
+        ++frame_;
+        pin.jump = frame_ == 1;
+        pin.jumpHeld = true;
+    }
     // animation looks (visual only): weapon profile, species style and holster of every actor the client draws
     for (Actor& a : sim_->actors()) {
         if (a.external) continue;
