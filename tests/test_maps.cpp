@@ -508,3 +508,34 @@ TEST("Karten: dichte Stadtviertel sind ueber begehbare Himmelsbruecken in der Ho
         else CHECK(skybridges >= 20);
     }
 }
+
+TEST("Karten: jeder Bezirk traegt passende Vegetation") {
+    struct FloraExpect {
+        game::MapId id;
+        const char* primary;
+        const char* accent;
+        int minTotal;
+    };
+    const FloraExpect expected[] = {
+        {game::MapId::Innenstadt, "prop_cypress.glb", "prop_planter_baroque.glb", 150},
+        {game::MapId::Industriebezirk, "prop_tree_soot.glb", "prop_planter_iron.glb", 80},
+        {game::MapId::Hafenviertel, "prop_tree_coastal.glb", "prop_bush_coastal.glb", 100},
+        {game::MapId::DieTiefe, "prop_tree_soot.glb", "prop_bush_moss.glb", 80},
+        {game::MapId::Wissenschaftsbezirk, "prop_tree_botanical.glb", "prop_planter_botanical.glb", 150},
+        {game::MapId::Aussenbezirk, "prop_tree_autumn.glb", "prop_bush_wild.glb", 200},
+        {game::MapId::Atoxic, "prop_mushroom_giant.glb", "prop_planter_atoxic.glb", 100},
+    };
+    for (const FloraExpect& ex : expected) {
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(ex.id) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        int primaryCount = 0, accentCount = 0;
+        for (const mm::AuthoredProp& p : sc.props) {
+            if (p.glb.ends_with(ex.primary)) ++primaryCount;
+            if (p.glb.ends_with(ex.accent)) ++accentCount;
+        }
+        CHECK(primaryCount >= 10);
+        CHECK(accentCount >= 10);
+        CHECK(primaryCount + accentCount >= ex.minTotal);
+    }
+}

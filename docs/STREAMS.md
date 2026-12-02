@@ -36,6 +36,14 @@ Done:
 - **Steam boost traversal** (holding Space while airborne applies upward steam thrust, renders a vertical curved
   tachometer-style `Dampf` gauge next to the character only during flight, emits steam plumes, preserves airborne
   altitude over walls/water for rooftop landing, and refills after landing; unit-tested).
+- **District-fitting vegetation** across all 7 districts: 10 new botanical procedural materials (`bark`, `bark_birch`,
+  `bark_soot`, `foliage_lush`, `foliage_pine`, `foliage_autumn`, `foliage_soot`, `foliage_blossom`, `fungus_cap`,
+  `fungus_glow`), 19 botanical prop GLBs (baroque cypresses/topiary planters/hedges in `Innenstadt`, aether-blossom
+  conservatory trees/copper planters in `Wissenschaftsbezirk`, golden-autumn birches/oaks/wildflower shrubs in
+  `Aussenbezirk`, windswept coastal umbrella pines/scrub in `Hafenviertel`, iron-grate soot-barked trees/iron troughs
+  in `Industriebezirk`, damp canyon moss/crevice fungi in `Die Tiefe`, and bioluminescent giant cavern
+  mushrooms/hydroponic basins in `Atoxic`), matching far-chunk `trees_*.glb` silhouettes, and unit test
+  `"Karten: jeder Bezirk traegt passende Vegetation"`.
 
 Open:
 
