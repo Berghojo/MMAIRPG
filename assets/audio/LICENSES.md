@@ -1,8 +1,7 @@
 # Aufnahmen (assets/audio)
 
-Optionale Tonaufnahmen, die die prozedurale Synthese einzelner Klaenge ersetzen
-(`buildSoundBank`, engine/audio/sounds.cpp). Fehlt eine Datei, wird der Klang wie
-bisher synthetisiert - Tests und Headless-Laeufe brauchen diesen Ordner nicht.
+Vollstaendige CC0-1.0-Tonaufnahmen fuer alle 54 Spielklaenge (`Sfx::Count`,
+einschliesslich aller 5 nahtlosen Schleifen) in `buildSoundBank` (engine/audio/sounds.cpp).
 
 ## Regeln
 
@@ -13,8 +12,8 @@ bisher synthetisiert - Tests und Headless-Laeufe brauchen diesen Ordner nicht.
 - Name: `<sfxName>_<n>.wav`, n = 0, 1, 2 ... ohne Luecke, hoechstens 8
   (`MAX_RECORDED_VARIATIONS`); `sfxName` steht in engine/audio/sounds.cpp
   (z. B. `hit_metal_0.wav`). Mindestens 3 Varianten pro Klang.
-- Schleifen (`loop_*`) bleiben synthetisch, damit sie nahtlos sind; Dateien dafuer
-  werden ignoriert.
+- Schleifen (`loop_*`, `grenade_fuse_loop`) sind nahtlos per Equal-Power-Crossfade
+  geschnitten und werden ebenfalls aus WAV-Dateien geladen (`LOOP_RMS = 0.1`).
 - Downloads sind fremde Daten: in ein frisches Verzeichnis, Python nur mit `-I`,
   nichts daraus ausfuehren. Stille am Anfang abschneiden (der Klang muss sofort einsetzen).
 - Pegel: Spitze hoechstens -1 dBFS. Der Lader gleicht nichts an, darum bekommt jede
@@ -127,3 +126,69 @@ Varianten derselben Quelle unterscheiden sich durch Tonhoehe und die zweite Eben
 | ui_target_0.wav | Kenney "UI Audio": switch13.ogg (https://kenney.nl/assets/ui-audio) | Kenney (kenney.nl) | CC0 1.0 |
 | ui_target_1.wav | Kenney "UI Audio": switch14.ogg (https://kenney.nl/assets/ui-audio) | Kenney (kenney.nl) | CC0 1.0 |
 | ui_target_2.wav | Kenney "UI Audio": switch12.ogg (https://kenney.nl/assets/ui-audio) | Kenney (kenney.nl) | CC0 1.0 |
+| kill_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| kill_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| kill_2.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| skill_taunt_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | aijikl, HaelDB | CC0 1.0 |
+| skill_taunt_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | aijikl, HaelDB | CC0 1.0 |
+| skill_guard_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | aijikl, HaelDB | CC0 1.0 |
+| skill_guard_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | aijikl, HaelDB | CC0 1.0 |
+| skill_charge_0.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| skill_charge_1.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| skill_vent_0.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| skill_vent_1.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| skill_heal_0.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) | OpenGameArt CC0 contributor | CC0 1.0 |
+| skill_heal_1.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) | OpenGameArt CC0 contributor | CC0 1.0 |
+| skill_heal_area_0.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | OpenGameArt CC0 contributor, HaelDB | CC0 1.0 |
+| skill_heal_area_1.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | OpenGameArt CC0 contributor, HaelDB | CC0 1.0 |
+| skill_shot_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | aijikl, XilliX | CC0 1.0 |
+| skill_shot_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | aijikl, XilliX | CC0 1.0 |
+| skill_shot_2.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "50 CC0 Sci-Fi SFX" (https://opengameart.org/content/50-cc0-sci-fi-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | aijikl, VividLegends, XilliX | CC0 1.0 |
+| skill_leap_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | aijikl, HaelDB | CC0 1.0 |
+| skill_leap_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | aijikl, HaelDB | CC0 1.0 |
+| skill_spin_0.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | HaelDB | CC0 1.0 |
+| skill_spin_1.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | HaelDB | CC0 1.0 |
+| skill_bleed_0.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | HaelDB, aijikl | CC0 1.0 |
+| skill_bleed_1.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | HaelDB, aijikl | CC0 1.0 |
+| skill_empower_0.wav | "50 CC0 Sci-Fi SFX" (https://opengameart.org/content/50-cc0-sci-fi-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | VividLegends, XilliX | CC0 1.0 |
+| skill_empower_1.wav | "50 CC0 Sci-Fi SFX" (https://opengameart.org/content/50-cc0-sci-fi-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | VividLegends, XilliX | CC0 1.0 |
+| skill_grenade_throw_0.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | HaelDB, aijikl | CC0 1.0 |
+| skill_grenade_throw_1.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | HaelDB, aijikl | CC0 1.0 |
+| skill_backjump_0.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| skill_backjump_1.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| heal_tick_0.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) | OpenGameArt CC0 contributor | CC0 1.0 |
+| heal_tick_1.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) | OpenGameArt CC0 contributor | CC0 1.0 |
+| heal_tick_2.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) | OpenGameArt CC0 contributor | CC0 1.0 |
+| telegraph_warn_0.wav | "Steam Whistle" (https://opengameart.org/content/steam-whistle) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | ulf, aijikl | CC0 1.0 |
+| telegraph_warn_1.wav | "Steam Whistle" (https://opengameart.org/content/steam-whistle) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | ulf, aijikl | CC0 1.0 |
+| telegraph_boss_0.wav | "Steam Whistle" (https://opengameart.org/content/steam-whistle) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | ulf, aijikl | CC0 1.0 |
+| telegraph_boss_1.wav | "Steam Whistle" (https://opengameart.org/content/steam-whistle) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | ulf, aijikl | CC0 1.0 |
+| ricochet_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| ricochet_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| ricochet_2.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| amb_drip_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| amb_drip_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| amb_drip_2.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| amb_groan_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| amb_groan_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| dodge_automaton_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | aijikl, XilliX | CC0 1.0 |
+| dodge_automaton_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | aijikl, XilliX | CC0 1.0 |
+| dodge_automaton_2.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) + "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | aijikl, XilliX | CC0 1.0 |
+| spark_heal_0.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | OpenGameArt CC0 contributor, HaelDB | CC0 1.0 |
+| spark_heal_1.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | OpenGameArt CC0 contributor, HaelDB | CC0 1.0 |
+| spark_heal_2.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | OpenGameArt CC0 contributor, HaelDB | CC0 1.0 |
+| spark_heal_3.wav | "Cure Magic" (https://opengameart.org/content/cure-magic) + "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | OpenGameArt CC0 contributor, HaelDB | CC0 1.0 |
+| cleaver_finisher_0.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | HaelDB | CC0 1.0 |
+| cleaver_finisher_1.wav | "RPG Sound Pack" (https://opengameart.org/content/rpg-sound-pack) | HaelDB | CC0 1.0 |
+| cleaver_second_hit_0.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| cleaver_second_hit_1.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| cleaver_second_hit_2.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| cleaver_second_hit_3.wav | "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | aijikl | CC0 1.0 |
+| rifle_vent_0.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | XilliX | CC0 1.0 |
+| rifle_vent_1.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) | XilliX | CC0 1.0 |
+| grenade_fuse_loop_0.wav | "Steam Release Sounds" (https://opengameart.org/content/steam-release-sounds) + "100 CC0 SFX" (https://opengameart.org/content/100-cc0-sfx) | XilliX, aijikl | CC0 1.0 |
+| loop_world_0.wav | "Wind Whoosh Loop" (https://opengameart.org/content/wind-whoosh-loop) | OpenGameArt CC0 contributor | CC0 1.0 |
+| loop_city_0.wav | "Busy Cyberworld" (https://opengameart.org/content/busy-cyberworld) + "Generator Loop" (https://opengameart.org/content/generator-loop) | 2DPIXX, OpenGameArt CC0 contributor | CC0 1.0 |
+| loop_undercity_0.wav | "Dripping Water / Basement Atmo" (https://opengameart.org/content/dripping-water-basement-atmosphere) | supergamez2014 | CC0 1.0 |
+| loop_vent_0.wav | "Generator Loop" (https://opengameart.org/content/generator-loop) + "50 CC0 Sci-Fi SFX" (https://opengameart.org/content/50-cc0-sci-fi-sfx) | OpenGameArt CC0 contributor, VividLegends | CC0 1.0 |
+| loop_vent_1.wav | "Generator Loop" (https://opengameart.org/content/generator-loop) + "50 CC0 Sci-Fi SFX" (https://opengameart.org/content/50-cc0-sci-fi-sfx) | OpenGameArt CC0 contributor, VividLegends | CC0 1.0 |

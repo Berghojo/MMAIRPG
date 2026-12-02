@@ -895,10 +895,8 @@ SoundBank buildSoundBank(uint32_t seed, const std::string& recordingDir) {
     SoundBank bank;
     bank.sounds.resize(size_t(Sfx::Count));
     bank.recorded.assign(size_t(Sfx::Count), 0);
-    // recordings first: a sound with at least <name>_0.wav takes its files instead of the synthesis
     if (!recordingDir.empty())
         for (int s = 0; s < int(Sfx::Count); ++s) {
-            if (sfxLoops(Sfx(s))) continue;  // loops must be seamless: synthesised only
             for (int v = 0; v < MAX_RECORDED_VARIATIONS; ++v) {
                 std::vector<float> x;
                 std::string err;

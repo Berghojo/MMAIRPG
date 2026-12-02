@@ -431,7 +431,6 @@ TEST("Audio: Aufnahme ersetzt Synthese, fehlende Datei faellt auf Synthese zurue
     CHECK(writeWav((dir / (std::string(sfxName(Sfx::HitMetal)) + "_1.wav")).string(), b, 2, 24000));
     // a gap stops the numbering: _3 without _2 is ignored
     CHECK(writeWav((dir / (std::string(sfxName(Sfx::HitMetal)) + "_3.wav")).string(), a, 1, Mixer::RATE));
-    // a loop file is ignored (loops stay synthesised and seamless); a broken file falls back too
     CHECK(writeWav((dir / (std::string(sfxName(Sfx::LoopWorld)) + "_0.wav")).string(), a, 1, Mixer::RATE));
     if (std::FILE* f = std::fopen((dir / (std::string(sfxName(Sfx::HitFlesh)) + "_0.wav")).string().c_str(), "wb"))
         std::fputs("RIFF....WAVEjunk", f), std::fclose(f);
@@ -439,27 +438,61 @@ TEST("Audio: Aufnahme ersetzt Synthese, fehlende Datei faellt auf Synthese zurue
     const SoundBank rec = buildSoundBank(5, dir.string());
     const SoundBank syn = buildSoundBank(5);
     std::filesystem::remove_all(dir);
-    CHECK(rec.recordedCount() == 1);
+    CHECK(rec.recordedCount() == 2);
     CHECK(rec.recorded[size_t(Sfx::HitMetal)] == 1);
+    CHECK(rec.recorded[size_t(Sfx::LoopWorld)] == 1);
     CHECK(rec.sounds[size_t(Sfx::HitMetal)].size() == 2);
     const std::vector<float> got = rec.sounds[size_t(Sfx::HitMetal)][0].toFloat();
     CHECK(got.size() == a.size());
     float err = 0;
     for (size_t i = 0; i < a.size() && i < got.size(); ++i) err = std::max(err, std::abs(got[i] - a[i]));
-    CHECK(err < 1e-3f);  // 16-bit round trip
+    CHECK(err < 1e-3f);
     const std::vector<float> got1 = rec.sounds[size_t(Sfx::HitMetal)][1].toFloat();
-    CHECK(std::abs(int(got1.size()) - 4800) <= 2);           // 24 kHz -> 48 kHz
-    CHECK(std::abs(got1[got1.size() / 2] - 0.3f) < 1e-3f);  // stereo mean
-    // everything else is the procedural bank, sample for sample
-    for (Sfx s : {Sfx::HitFlesh, Sfx::LoopWorld, Sfx::Dodge}) {
+    CHECK(std::abs(int(got1.size()) - 4800) <= 2);
+    CHECK(std::abs(got1[got1.size() / 2] - 0.3f) < 1e-3f);
+    for (Sfx s : {Sfx::HitFlesh, Sfx::Dodge}) {
         CHECK(rec.recorded[size_t(s)] == 0);
         CHECK(rec.sounds[size_t(s)].size() == syn.sounds[size_t(s)].size());
         CHECK(rec.sounds[size_t(s)][0].toFloat() == syn.sounds[size_t(s)][0].toFloat());
     }
-    // a missing file reports why
     std::vector<float> x;
     std::string e;
     CHECK(!readWav((dir / "fehlt.wav").string(), x, e) && !e.empty());
+}
+
+TEST("Audio: alle 54 Spielklaenge liegen als echte CC0-WAV-Aufnahmen vor") {
+    const SoundBank bank = buildSoundBank(1, MM_AUDIO_DIR);
+    CHECK_EQ(bank.recordedCount(), int(Sfx::Count));
+    for (int s = 0; s < int(Sfx::Count); ++s) {
+        CHECK(bank.recorded[size_t(s)] == 1);
+        CHECK(!bank.sounds[size_t(s)].empty());
+        for (const SoundBuffer& buf : bank.sounds[size_t(s)]) {
+            CHECK(buf.size() > 1000);
+            const std::vector<float> x = buf.toFloat();
+            float peak = 0;
+            double sum = 0;
+            for (float v : x) {
+                CHECK(std::isfinite(v));
+                peak = std::max(peak, std::abs(v));
+                sum += v;
+            }
+            CHECK(peak <= 1.0f && peak > 0.05f);
+            CHECK(std::abs(sum / double(x.size())) < 0.02);
+        }
+        if (sfxLoops(Sfx(s))) {
+            for (const SoundBuffer& buf : bank.sounds[size_t(s)]) {
+                const std::vector<float> x = buf.toFloat();
+                const size_t n = x.size();
+                CHECK(n > size_t(Mixer::RATE / 2));
+                const float seam = std::abs(x[0] - x[n - 1]);
+                CHECK(seam < 0.05f);
+                if (Sfx(s) != Sfx::GrenadeFuse) {
+                    const double rms = std::sqrt(energy(x, 0, n) / double(n));
+                    CHECK_NEAR(rms, LOOP_RMS, 0.015);
+                }
+            }
+        }
+    }
 }
 
 TEST("Audio: jede Grundangriffs-Art hat ihren Klang (Saebel, Schild, Laterne, Hackmesser, Gewehr)") {
