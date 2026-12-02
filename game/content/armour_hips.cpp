@@ -684,7 +684,19 @@ void beltPouches(Sculptor& S, int slot, int trimSlot, int glowSlot, bool vials, 
         const bool rig = emitLoftArmourAsset(S, "belt_rig", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
         const bool flasks = !vials || emitLoftArmourAsset(S, "belt_vials", r.pelvis, roles, hips, p0.y, 0.16f, 0.0f);
         if (holsters)
-            for (int s = 0; s < 2; ++s) emitArmourAsset(S, "cleaver_holster", r.pelvis, s, roles, 1.0f);
+            for (int s = 0; s < 2; ++s) {
+                const size_t from = S.modelled.size();
+                emitArmourAsset(S, "cleaver_holster", r.pelvis, s, roles, 1.0f);
+                const float side = s == 0 ? 1.0f : -1.0f;
+                const Vec3 anchor = hips.point(p0.y, PI - side * 0.55f, 0.014f);
+                const Vec3 ref = S.B[size_t(r.pelvis)].transformPoint({side * 0.092f, 0.025f, -0.098f});
+                const Vec3 delta{0.0f, anchor.y - ref.y, anchor.z - ref.z};
+                for (size_t i = from; i < S.modelled.size(); ++i) {
+                    for (Vec3& p : S.modelled[i].soup.p) p += delta;
+                    for (auto& lod : S.modelled[i].fartherLods)
+                        for (Vec3& p : lod.p) p += delta;
+                }
+            }
         if (vials) {
             const Loft& apron = S.torsoLoft(bit(R_HIPS) | bit(R_TORSO), APRON_OVER, p0.y - 0.32f, p0.y + 0.12f, st);
             emitLoftArmourAsset(S, "apron_plates", r.pelvis, {METAL, TRIM, LEATHER}, apron, p0.y, 0.16f, 0.0f);

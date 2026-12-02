@@ -23,7 +23,7 @@ SLUG, CLASS = "duster", "schuetze"
 HIDE = ("upper_arms", "forearms")
 CLOTH = 0.006
 FRONT_GAP = (0.16, 0.52)
-BACK_GAP = 0.16
+BACK_GAP = 0.22
 FITS = {
     "sculpt_m": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.055), (0.088, 0.092), 1.475, 0.45), wrist_at=0.93,
                                 body_ease=0.014, sleeve_ease=0.009, hem=0.27, split_top=0.78),
@@ -57,12 +57,12 @@ def build(g, lod, settings, body, fit):
     torso_region = ("pelvis", "spine", "chest", "neck", "shoulder", "upperarm", "forearm")
     coat = hemmed(decimated(body, settings["ratio"]), CLOTH) if lod < 2 else decimated(body, settings["ratio"])
     g.add(lod, "coat", "CLOTH", coat, torso_region)
-    skirt, piping = hanging(g.ref, skirt_top, fit.hem, settings["rows"], settings["cols"], skirt_span, thickness=CLOTH,
-                            piping=("bottom", "first"))
+    skirt, piping = hanging(g.ref, skirt_top, fit.hem, settings["rows"], settings["cols"], skirt_span, ease=0.028, flare=0.042,
+                            thickness=CLOTH, piping=("bottom", "first", "last"))
     g.add(lod, "skirt", "CLOTH", symmetric(skirt), **hanging_binding(skirt_top, fit.hem))
     if lod < 2:
         g.add(lod, "piping", "TRIM", symmetric(piping), **hanging_binding(skirt_top, fit.hem))
-    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.012, fit.waist + 0.052, settings["ring"], 0.032),
+    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.012, fit.waist + 0.052, settings["ring"], 0.022),
           ("pelvis", "spine"))
     rows, cols = settings["collar"]
     if rows:

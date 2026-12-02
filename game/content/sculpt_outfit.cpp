@@ -551,15 +551,15 @@ struct Outfit {
             const int l = S.layer(slot, 0.009f);
             S.wrap(l, bit(R_SHIN) | bit(R_FOOT), inflate, s);
             const float floorY = -S.B[I(r.foot[I(s)])](1, 3);
-            const float soleHalfY = 0.012f;
-            S.add(l, S.box(r.foot[I(s)], {0, std::max(-0.07f, floorY + soleHalfY), 0.045f}, {0.05f + inflate, soleHalfY, 0.122f + inflate}, 0.01f, 0.01f));
-            S.add(l, S.ell(r.foot[I(s)], {0, -0.05f, 0.118f}, {0.047f + inflate, 0.026f + inflate * 0.5f, 0.056f + inflate * 0.5f}, 0.014f));
+            const float soleHalfY = 0.010f;
+            S.add(l, S.box(r.foot[I(s)], {0, std::max(-0.072f, floorY + soleHalfY), 0.046f}, {0.038f + inflate * 0.5f, soleHalfY, 0.106f + inflate * 0.5f}, 0.008f, 0.008f));
+            S.add(l, S.ell(r.foot[I(s)], {0, -0.05f, 0.114f}, {0.042f + inflate * 0.6f, 0.024f + inflate * 0.4f, 0.052f + inflate * 0.4f}, 0.012f));
             S.add(l, S.cut(r.foot[I(s)], {0, floorY, 0}, {0, -1, 0}, 0.002f));
             S.add(l, S.cut(r.shin[I(s)], {0, top, 0}, {0, 1, 0}, 0.003f));
             if (cuff) S.add(l, S.cone(r.shin[I(s)], {0, top + 0.012f, 0.004f}, r.shin[I(s)], {0, top - 0.05f, 0.004f}, 0.07f + inflate, 0.064f + inflate, 0.01f));
             if (capSlot >= 0) {
                 const int c = S.layer(capSlot, 0.006f);
-                S.add(c, S.ell(r.foot[I(s)], {0, -0.052f, 0.13f}, {0.052f + inflate, 0.036f + inflate * 0.5f, 0.06f}, 0)).rigid(r.foot[I(s)]);
+                S.add(c, S.ell(r.foot[I(s)], {0, -0.052f, 0.125f}, {0.046f + inflate * 0.6f, 0.032f + inflate * 0.4f, 0.055f}, 0)).rigid(r.foot[I(s)]);
                 S.add(c, S.cut(r.foot[I(s)], {0, 0, 0.11f}, {0, 0, -1}, 0.003f));
                 S.add(c, S.cut(r.foot[I(s)], {0, std::max(-0.074f, floorY), 0}, {0, -1, 0}, 0.002f));
             }
@@ -572,8 +572,8 @@ struct Outfit {
             const int l = S.layer(slot, 0.008f);
             S.wrap(l, bit(R_THIGH) | bit(R_SHIN) | bit(R_FOOT), shaft + off, s);
             const float floorY = -S.B[I(r.foot[I(s)])](1, 3);
-            const float soleHalfY = 0.011f;
-            S.add(l, S.box(r.foot[I(s)], {0, std::max(-0.071f, floorY + soleHalfY), 0.045f}, {0.048f + off, soleHalfY, 0.12f + off}, 0.009f, 0.01f));
+            const float soleHalfY = 0.009f;
+            S.add(l, S.box(r.foot[I(s)], {0, std::max(-0.072f, floorY + soleHalfY), 0.046f}, {0.036f + off * 0.5f, soleHalfY, 0.102f + off * 0.5f}, 0.007f, 0.008f));
             S.add(l, S.cut(r.foot[I(s)], {0, floorY, 0}, {0, -1, 0}, 0.002f));
             S.add(l, S.cut(th, {0, top, 0}, {0, 1, -0.35f}, 0.003f));
             const int c = S.layer(cuffSlot, 0.006f);
@@ -2258,11 +2258,24 @@ void dressOutfit(Sculptor& S) {
                     o.corset(bodiceMat, CLOTH2, TRIM, midriff);
                 }
             }
-            const float hem = -0.8f;
-            const int c = o.tunic(tm, 0.021f, hem, shortCoat ? SHORT_FLARE : 0.2f, false, 0, 0.1f, COAT_SHELL);
-            if (waistTailOnly) S.add(c, S.cut(r.pelvis, {0, TAILS_TOP, 0}, {0, 1, 0}, 0.004f));
-            else if (shortCoat) o.cutFrontHigh(c);
-            o.openCoat(c, hem, 0.06f, 0.26f, bodice && !waistTailOnly, midriff);
+            const float hem = waistTailOnly ? -0.76f : -0.8f;
+            const float skirtInflate = waistTailOnly ? 0.015f : 0.021f;
+            const float skirtFlare = waistTailOnly ? 0.17f : (shortCoat ? SHORT_FLARE : 0.2f);
+            const int c = o.tunic(tm, skirtInflate, hem, skirtFlare, false, 0, waistTailOnly ? 0.12f : 0.1f, COAT_SHELL);
+            if (waistTailOnly) {
+                o.cutFrontHigh(c);
+                o.backVent(c, hem, 0.0f, BACK_VENT_WIDTH);
+                o.openCoat(c, hem, 0.0f, 0.28f, false, true);
+                S.add(c, S.cut(r.pelvis, {0, 0.025f, 0}, {0, 1, 0}, 0.004f));
+                const int lining = o.tunic(CLOTH2, 0.006f, hem + 0.03f, 0.11f, false, 0, 0.11f, COAT_SHELL * 0.7f);
+                o.cutFrontHigh(lining);
+                o.backVent(lining, hem + 0.03f, 0.0f, BACK_VENT_WIDTH * 0.7f);
+                o.openCoat(lining, hem + 0.03f, 0.0f, 0.22f, false, true);
+                S.add(lining, S.cut(r.pelvis, {0, 0.01f, 0}, {0, 1, 0}, 0.004f));
+            } else {
+                if (shortCoat) o.cutFrontHigh(c);
+                o.openCoat(c, hem, 0.06f, 0.26f, bodice, midriff);
+            }
             if (!waistTailOnly) {
                 const int cl = o.collar(bodice ? tm : CLOTH2, 0.0f, 0.02f);
                 if (bodice) S.add(cl, S.cone(r.neck, {0, -0.12f, 0.06f}, r.neck, {0, 0.08f, 0.07f}, 0.03f, 0.07f, 0.008f)).sub();
@@ -2279,7 +2292,7 @@ void dressOutfit(Sculptor& S) {
             }
             if (top.variant & TV_SASH) o.sash(CLOTH2, c);
             else o.belt(LEATHER, 0.06f, 0.024f, 0.045f, TRIM, c, true);
-            if (waistTailOnly) o.belt(LEATHER, 0.02f, 0.024f, 0.022f, TRIM);
+            if (waistTailOnly) o.belt(LEATHER, 0.02f, 0.024f, 0.020f, TRIM);
             outer = 0.029f;
             break;
         }

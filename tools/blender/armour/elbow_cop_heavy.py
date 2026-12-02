@@ -12,12 +12,14 @@ LODS = [
     {"across": 6, "along": 3, "rim": 0, "fan": 0},
 ]
 
-PLATE = 0.007
-DOME = Dome((0.0, 0.0, -0.028), (0.0, 0.0, -1.0), (0.074, 0.078, 0.078), up=(0.0, 1.0, 0.0), forward=(1.0, 0.0, 0.0))
+PLATE = 0.0055
+DOME = Dome((0.0, 0.0, -0.024), (0.0, 0.0, -1.0), (0.056, 0.066, 0.064), up=(0.0, 1.0, 0.0), forward=(1.0, 0.0, 0.0))
 
 
 def cop_surface(u, v):
-    return DOME.at(0.35 + 1.9 * v, (u - 0.5) * 2.4)
+    pt, nrm = DOME.at(0.35 + 1.82 * v, (u - 0.5) * 2.15)
+    ridge = 0.007 * math.sin(math.pi * v) * max(0.0, 1.0 - abs(2.0 * u - 1.0) * 1.45)
+    return tuple(p + n * ridge for p, n in zip(pt, nrm)), nrm
 
 
 def build(lod):

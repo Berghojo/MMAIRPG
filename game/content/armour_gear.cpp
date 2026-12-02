@@ -87,7 +87,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
                     outline.push_back({1e9f, 0});
                     continue;
                 }
-                const float m = 0.004f + 0.004f * std::abs(dl.x);
+                const float m = 0.002f + 0.002f * std::abs(dl.x);
                 outline.push_back({dl.x * (best + m), 0.045f + dl.z * (best + m)});
             }
             const std::vector<Vec2> raw = outline;

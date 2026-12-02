@@ -11,19 +11,19 @@ LODS = [
     {"bevel": 0, "studs": False, "loops": False},
 ]
 
-THROAT = (0.11, 0.075, -0.16)
-TILT = 9.0
+THROAT = (0.092, 0.025, -0.098)
+TILT = 12.0
 
 
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
     place = translate(*THROAT) @ rotate(TILT, "Z")
-    leather = [box((0.0, -0.03, 0.0), (0.05, 0.075, 0.022), 0.008, d["bevel"], place),
-               box((0.0, 0.055, 0.0), (0.056, 0.02, 0.026), 0.006, d["bevel"], place)]
+    leather = [box((0.0, -0.03, 0.0), (0.046, 0.072, 0.018), 0.007, d["bevel"], place),
+               box((0.0, 0.052, 0.0), (0.052, 0.018, 0.022), 0.005, d["bevel"], place)]
     model.add("sheath", "LEATHER", leather)
-    straps = [box((0.0, 0.0, 0.0), (0.012, 0.075, 0.004), 0.0, 1, translate(THROAT[0] * 0.8, THROAT[1] + 0.1, THROAT[2] + 0.012)),
-              box((0.0, -0.1, 0.0), (0.05, 0.007, 0.026), 0.0, 1, place)]
+    straps = [box((0.0, 0.0, 0.0), (0.011, 0.055, 0.004), 0.0, 1, translate(THROAT[0] * 0.85, THROAT[1] + 0.078, THROAT[2] + 0.012)),
+              box((0.0, -0.098, 0.0), (0.046, 0.007, 0.022), 0.0, 1, place)]
     if d["loops"]:
         straps.append(box((0.0, 0.018, 0.0), (0.052, 0.006, 0.026), 0.0, 1, place))
     model.add("straps", "STRAP", straps)

@@ -45,17 +45,17 @@ def build(g, lod, settings, body, fit):
 
     rows, cols = settings["rows"], settings["cols"]
     g.add(lod, "coat", "CLOTH", finished(body, lod, settings, CLOTH), TORSO_REGION)
-    skirt, edge = hanging(g.ref, skirt_top, fit.hem, rows, cols, skirt_span, ease=0.03, flare=0.08, thickness=CLOTH,
-                          piping=("bottom", "first") if lod < 2 else (), piping_width=0.03)
+    skirt, edge = hanging(g.ref, skirt_top, fit.hem, rows, cols, skirt_span, ease=0.033, flare=0.042, thickness=CLOTH,
+                          piping=("bottom", "first", "last") if lod < 2 else (), piping_width=0.028)
     g.add(lod, "skirt", "CLOTH", symmetric(skirt), **hanging_binding(skirt_top, fit.hem))
     if edge:
         g.add(lod, "skirt_edge", "CLOTH2", symmetric(edge), **hanging_binding(skirt_top, fit.hem))
     apron, trim = hanging(g.ref, skirt_top, fit.apron_hem, max(rows * 2 // 3, 3), max(cols // 3, 2), apron_span,
-                          ease=0.024, flare=0.02, thickness=0.004, piping=("bottom", "last") if lod < 2 else ())
+                          ease=0.020, flare=0.018, thickness=0.004, piping=("bottom", "last") if lod < 2 else ())
     g.add(lod, "apron", "CLOTH2", symmetric(apron), **hanging_binding(skirt_top, fit.apron_hem))
     if trim:
         g.add(lod, "apron_trim", "TRIM", symmetric(trim), **hanging_binding(skirt_top, fit.apron_hem))
-    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.01, fit.waist + 0.05, settings["ring"], 0.04),
+    g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.01, fit.waist + 0.05, settings["ring"], 0.028),
           ("pelvis", "spine"))
     collar_rows, collar_cols = settings["collar"]
     if collar_rows:

@@ -14,28 +14,33 @@ LODS = [
 ]
 
 LAMES = 4
-ELBOW_END = 0.045
-COVERED_LENGTH = 0.17
-OVERLAP = 1.3
-SPAN = 2.3
-PLATE = 0.0045
-LAME_RIDGE = 0.004
-EDGE_RADIUS = 0.0025
-STRAP_STATIONS = (0.08, 0.17)
+ELBOW_END = 0.036
+COVERED_LENGTH = 0.185
+OVERLAP = 1.24
+SPAN_ELBOW = 2.35
+SPAN_WRIST = 1.95
+PLATE = 0.0032
+LAME_RIDGE = 0.0022
+EDGE_RADIUS = 0.002
+STRAP_STATIONS = (0.075, 0.175)
 STRAP_GAP_AT_FRONT = 0.03
-BUCKLE_ANGLE = 2.5
+BUCKLE_ANGLE = 2.45
 
 
 def lame_surface(index):
     length = COVERED_LENGTH / LAMES
     t0 = ELBOW_END + length * index
     t1 = t0 + length * OVERLAP
-    out = 0.004 + 0.0035 * index
+    out = 0.0022 + 0.0014 * index
+    span = SPAN_ELBOW + (SPAN_WRIST - SPAN_ELBOW) * (index / max(1, LAMES - 1))
 
     def surface(u, v):
-        a = (2 * u - 1) * SPAN
-        t = t0 + (t1 - t0) * v
-        return limb_point(a, -t, out + LAME_RIDGE * math.sin(math.pi * v)), limb_normal(a)
+        s = 2 * u - 1
+        a = s * span
+        chevron = 0.014 * (1.0 - abs(s))
+        t = t0 + (t1 - t0) * v - chevron
+        crest = 0.003 * (1.0 - abs(s)) * (1.0 - abs(s))
+        return limb_point(a, -t, out + crest + LAME_RIDGE * math.sin(math.pi * v)), limb_normal(a)
     return surface
 
 
