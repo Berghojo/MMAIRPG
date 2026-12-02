@@ -1321,6 +1321,30 @@ TEST("Ruestung: Einsinktiefe - jedes modellierte Stueck sinkt kaum in den Koerpe
             allFit = allFit && worst <= WORST_SINK && share <= SINK_SHARE_PERCENT;
         }
     }
+    for (game::Archetype arch : {game::Archetype::Hero, game::Archetype::Gunslinger})
+        for (int head : {game::IT_GUNNER_HAT, game::IT_WIDE_HAT, game::IT_TOP_HAT, game::IT_BOWLER, game::IT_FLAT_CAP, game::IT_HOOD,
+                         game::IT_GOGGLES, game::IT_PLAGUE_MASK}) {
+            game::Appearance look = game::archetypeAppearance(arch);
+            look.equipment[game::EQ_HEAD] = decltype(look.equipment)::value_type(head);
+            game::sculpt::Sculptor S(look);
+            game::sculpt::sculptCharacter(S);
+            if (!S.mh) continue;
+            for (const auto& m : S.modelled) {
+                if (m.equip != game::EQ_HEAD) continue;
+                float worst = 0.0f;
+                size_t sunk = 0;
+                for (const Vec3& p : m.soup.p) {
+                    const float depth = -S.mh->field.sample(p, 0xffffffffu, 1.0f);
+                    worst = std::max(worst, depth);
+                    sunk += depth > BODY_SINK_TOLERANCE;
+                }
+                const float share = m.soup.p.empty() ? 0.0f : 100.0f * float(sunk) / float(m.soup.p.size());
+                if (report && (worst > BODY_SINK_TOLERANCE || share > 0.0f))
+                    std::printf("fit head %d arch %d slot %d verts %zu worst %.1f mm sunk %.1f %%\n", head, int(arch), m.slot, m.soup.p.size(),
+                                double(worst) * 1000.0, double(share));
+                allFit = allFit && worst <= WORST_SINK && share <= SINK_SHARE_PERCENT;
+            }
+        }
     CHECK(allFit);
 }
 
@@ -2004,7 +2028,8 @@ TEST("Haare: ein modellierter Hut behaelt sein Hutvolumen unsichtbar, und das Ha
         {game::IT_BOWLER, "armour/hat_bowler.mmm"}, {game::IT_FLAT_CAP, "armour/cap_flat.mmm"}};
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger})
         for (const auto& [hat, path] : modelledHats) {
-            const std::optional<game::ModelAsset>& asset = game::cachedModelAsset(path);
+            const std::string assetPath(path);
+            const std::optional<game::ModelAsset>& asset = game::cachedModelAsset(assetPath);
             CHECK(asset.has_value());
             if (!asset) continue;
             game::Appearance a = bareHeadedLook(archetype);
@@ -2494,7 +2519,6 @@ TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gle
         f.sim->applyIntent(*shooter, in, 1.0f / 60);
         const float cd = shooter->cooldown[0], used = float(shooter->castSkill);
         size_t bullets = 0;
-        bool released = false;
         game::Intent idle;
         for (int i = 0; i < 45; ++i) {
             e->anim.pos = shooter->anim.pos + Vec3{0, 0, 8.0f};
@@ -2504,7 +2528,6 @@ TEST("Faehigkeiten: Bot und Spieler nutzen denselben Pfad - gleiche Eingabe, gle
                 return size_t(std::count_if(f.sim->projectiles().begin(), f.sim->projectiles().end(), [&](const game::Projectile& pr) { return pr.owner == shooterId && pr.skill == 0; }));
             };
             f.sim->applyIntent(*shooter, idle, 1.0f / 60);
-            if (shooter->castSkill < 0) released = true;
             bullets = std::max(bullets, owned());
             f.sim->update(1.0f / 60, idle);
             bullets = std::max(bullets, owned());
@@ -6509,3 +6532,94 @@ TEST("Klassen: keine schwebenden Schnallen und Zehenkappen am Fussknochen") {
         CHECK(footBound > 10);
     }
 }
+
+TEST("Ruestung: Stiefelsohlen sinken nicht in den Boden") {
+    const auto& r = game::humanoidRig();
+    for (int arch = 0; arch < game::CLASS_LOOKS; ++arch) {
+        game::sculpt::Sculptor S(game::archetypeAppearance(game::Archetype(arch)));
+        game::sculpt::sculptCharacter(S);
+        float minFootY = 1e9f;
+        for (const auto& m : S.modelled) {
+            if (m.bone != r.foot[0] && m.bone != r.foot[1]) continue;
+            for (const Vec3& p : m.soup.p) minFootY = std::min(minFootY, p.y);
+        }
+        CHECK(minFootY >= -0.002f);
+    }
+}
+
+TEST("Kleidung: weibliche Klassengewaender werden geladen und auf den Koerper angepasst") {
+    const game::Appearance femLook = game::archetypeAppearance(game::Archetype::Gunslinger);
+    const std::optional<game::HumanBody> femBody = game::buildHumanBody(femLook);
+    CHECK(femBody.has_value());
+    if (!femBody) return;
+    for (int item : {game::IT_GUNNER_JACKET, game::IT_DUSTER, game::IT_FIELD_COAT, game::IT_LEATHER_ARMOUR, game::IT_PLATED_HORN}) {
+        const char* fName = game::garmentAssetName(item, true);
+        const char* mName = game::garmentAssetName(item, false);
+        CHECK(fName != nullptr && mName != nullptr);
+        CHECK(std::string(fName) != std::string(mName));
+        const game::GarmentAsset* g = game::garmentFor(item, true, *femBody);
+        CHECK(g != nullptr);
+        if (!g) continue;
+        const auto fitted = game::fitGarment(*g, 0, *femBody, {game::CLOTH, game::TRIM, game::LEATHER}, 0);
+        CHECK(!fitted.empty());
+        size_t tris = 0;
+        for (const auto& [slot, md] : fitted) tris += md.indices.size() / 3;
+        CHECK(tris > 500u);
+    }
+}
+
+TEST("Haut: modellierte Huete und Kapuzen blenden verdeckte Kopfhaut aus") {
+    game::Appearance bare = bareHeadedLook(game::Archetype::Hero);
+    bare.styles[size_t(game::StyleCategory::Hair)] = uint8_t(game::Hair::Bald);
+    const game::CharacterModel bareModel = game::buildCharacter(bare, {1, &testJobs()});
+    const size_t bareSkinTris = bareModel.lods[0].slots[game::SKIN].indices.size() / 3;
+    for (int hat : {game::IT_GUNNER_HAT, game::IT_WIDE_HAT, game::IT_TOP_HAT, game::IT_BOWLER, game::IT_FLAT_CAP, game::IT_HOOD}) {
+        game::Appearance a = bare;
+        a.equipment[game::EQ_HEAD] = decltype(a.equipment)::value_type(hat);
+        const game::CharacterModel covered = game::buildCharacter(a, {1, &testJobs()});
+        const size_t coveredSkinTris = covered.lods[0].slots[game::SKIN].indices.size() / 3;
+        CHECK(coveredSkinTris < bareSkinTris);
+        CHECK(coveredSkinTris > bareSkinTris / 2);
+    }
+}
+
+TEST("Modell-Cache: Stempel haengt am Inhalt, nicht an der Ausfuehrungsdatei") {
+    const uint64_t a = game::characterBuildStamp("/nicht/vorhanden/eins");
+    const uint64_t b = game::characterBuildStamp("/nicht/vorhanden/zwei");
+    CHECK(a != 0ull);
+    CHECK_EQ(a, b);
+}
+
+TEST("Bewegung: Dampfschub verleiht Auftrieb beim Halten der Leertaste und verbraucht Dampf") {
+    Heightfield hf;
+    hf.seed = 1337;
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.spawnPlayer("Test", {0.0f, 0.0f});
+    const float baseY = sim.player().anim.pos.y;
+    CHECK_NEAR(sim.player().steam, game::STEAM_MAX, 1e-3f);
+    game::PlayerInput in;
+    in.jump = true;
+    in.jumpHeld = true;
+    sim.update(1.0f / 60.0f, in);
+    in.jump = false;
+    float maxY = sim.player().anim.pos.y;
+    bool boosted = false;
+    for (int f = 0; f < 180; ++f) {
+        sim.update(1.0f / 60.0f, in);
+        maxY = std::max(maxY, sim.player().anim.pos.y);
+        if (sim.player().steamBoosting) boosted = true;
+    }
+    CHECK(boosted);
+    CHECK(maxY - baseY > 12.0f);
+    CHECK(sim.player().steam < 1.0f);
+    CHECK(!sim.player().steamBoosting);
+    in.jumpHeld = false;
+    for (int f = 0; f < 300 && sim.player().anim.airborne; ++f) sim.update(1.0f / 60.0f, in);
+    CHECK(!sim.player().anim.airborne);
+    const float landedSteam = sim.player().steam;
+    for (int f = 0; f < 120; ++f) sim.update(1.0f / 60.0f, in);
+    CHECK(sim.player().steam > landedSteam + 20.0f);
+}
+
+

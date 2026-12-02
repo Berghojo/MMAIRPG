@@ -13,7 +13,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::MoveLeft,     G::Movement, {key::A},                                   NO_MOUSE,        nullptr,            "",                          nullptr},
     {C::MoveRight,    G::Movement, {key::D},                                   NO_MOUSE,        nullptr,            "",                          nullptr},
     {C::Sprint,       G::Movement, {key::LEFT_SHIFT, key::RIGHT_SHIFT},        NO_MOUSE,        "SHIFT",            "Sprinten",                  "SHIFT SPRINT"},
-    {C::Jump,         G::Movement, {key::SPACE},                               NO_MOUSE,        "LEERTASTE",        "Springen",                  "LEERTASTE SPRINGEN"},
+    {C::Jump,         G::Movement, {key::SPACE},                               NO_MOUSE,        "LEERTASTE",        "Springen / Dampfschub (halten)", "LEERTASTE SPRINGEN / SCHUB"},
     {C::Dodge,        G::Movement, {key::V},                                   NO_MOUSE,        "V",                "Ausweichsprint (Energie)",  "V AUSWEICHEN"},
     {C::Attack,       G::Combat,   {key::J},                                   key::MOUSE_LEFT, "LMB / J",          "Grundangriff (Combo)",      "LMB ANGRIFF"},
     {C::Skills,       G::Combat,   {key::NUM_1, key::NUM_2, key::NUM_3, key::NUM_4, key::NUM_5}, NO_MOUSE, "1 - 5", "Klassenfaehigkeiten (wohin du zielst)", "1-5 FAEHIGKEITEN"},

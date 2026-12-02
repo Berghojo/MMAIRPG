@@ -14,15 +14,14 @@ namespace {
 constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
-// jump: apex v^2 / 2g = 1.11 m, about 0.64 s from take-off to landing on flat ground
 constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f;
 constexpr float AIR_CONTROL = 0.2f;
-constexpr float WEAPON_STOW_AFTER = 6.0f;  // s without combat
-constexpr float AGGRO_RANGE = 15.0f;  // share of the ground steering left while airborne
+constexpr float AIR_BOOST_CONTROL = 0.45f;
+constexpr float WEAPON_STOW_AFTER = 6.0f;
+constexpr float AGGRO_RANGE = 15.0f;
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
-/** Past a swing's damage window (see inHitWindow): a dodge or jump may cancel the rest. */
 bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
-    if (ba && isAttack(s.action)) {  // class attack: after the step's active window
+    if (ba && isAttack(s.action)) {
         const AttackStep& st = ba->step[std::min<size_t>(s.attackStep, 3)];
         return s.actionTime >= st.windup + st.active;
     }
@@ -39,13 +38,14 @@ bool skillDodgeable(const Actor& a) {
     if (a.anim.action != Action::Skill) return false;
     return a.castSkill >= 0 || !skillAnimTiming(a.anim.skillAnim).roots || skillRecovery(a);
 }
-/** Ballistic step from height fromY; lands (and clears the airborne state) when it reaches the ground. */
-void fall(CharacterState& s, float fromY, float groundY, float dt) {
-    s.pos.y = fromY + s.vertVel * dt - 0.5f * GRAVITY * dt * dt;
-    s.vertVel -= GRAVITY * dt;
+void fall(CharacterState& s, float fromY, float groundY, float dt, float boostAccel = 0.0f) {
+    const float netAccel = boostAccel - GRAVITY;
+    const float nextVel = boostAccel > 0.0f ? std::min(STEAM_BOOST_MAX_VEL, s.vertVel + netAccel * dt) : (s.vertVel + netAccel * dt);
+    s.pos.y = fromY + 0.5f * (s.vertVel + nextVel) * dt;
+    s.vertVel = nextVel;
     if (s.pos.y > groundY) return;
     s.pos.y = groundY;
-    if (s.vertVel > 0) return;  // still rising along an uphill slope
+    if (s.vertVel > 0) return;
     s.airborne = false;
     s.vertVel = 0;
 }
@@ -252,16 +252,14 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
     s.velocity = s.velocity + (target - s.velocity) * accel;
     Vec2 step = s.velocity * dt;
-    // slope limit: refuse to walk up steep terrain, water deeper than knee height
     const float nx = s.pos.x + step.x, nz = s.pos.z + step.y;
     const float h0 = s.pos.y, h1 = ground_.height(nx, nz, h0);
     const float run = length(step);
     const float maxSlope = (city_ && city_->onStairs(nx, nz)) ? 2.4f : 1.1f;
-    if (run > 1e-5f && ((h1 - h0) / run > maxSlope || tooDeep(a, h1))) {
+    if (!s.airborne && run > 1e-5f && ((h1 - h0) / run > maxSlope || tooDeep(a, h1))) {
         step = {0, 0};
         s.velocity = {0, 0};
     }
-    // walls: slide along them (try each axis on its own)
     if (!walkable(a, s.pos.x + step.x, s.pos.z + step.y)) {
         if (walkable(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
         else if (walkable(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
@@ -269,7 +267,6 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     }
     s.pos.x += step.x;
     s.pos.z += step.y;
-    // collisions with trees, rocks and (inside a run) the pump works' columns and boilers
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
     if (authoredCol_ && !authoredCol_->empty() && !(dungeon_ && run_.active && a.instance)) {
@@ -289,7 +286,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
         }
         if (!walkable(a, s.pos.x, s.pos.z)) s.pos = beforePush;
     }
-    s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
+    if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     a.speed = length(s.velocity);
     // stride cycle advances with distance travelled (shared with the animator's foot planting: no sliding)
     // the stride cycle pauses during a dodge dash (the animator plays dedicated dash legs; no footfalls mid-burst)
@@ -793,23 +790,32 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         busyMove(p, desired, maxSpeed, turn);
         if (faceSkillTarget(p, dt)) turn = false;
     }
-    // ---- airborne: keep the horizontal momentum with a little steering, height follows the jump arc
-    // instead of moveActor's ground snap; running off a ledge (drop steeper than any walkable slope) falls
+    const bool canBoost = s.airborne && in.jumpHeld && p.dashTime <= 0 &&
+                          (p.steamBoosting ? p.steam > 0.0f : (p.steam >= STEAM_BOOST_MIN && (!in.jump || s.vertVel < JUMP_SPEED * 0.65f)));
+    p.steamBoosting = canBoost;
+    float boostAccel = 0.0f;
+    if (p.steamBoosting) {
+        p.steam = std::max(0.0f, p.steam - STEAM_DRAIN * dt);
+        p.steamDelay = STEAM_REGEN_DELAY;
+        boostAccel = STEAM_BOOST_ACCEL;
+        if (p.steam <= 0.0f) p.steamBoosting = false;
+    }
     if (s.airborne) {
-        const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * AIR_CONTROL;
+        const float airControl = p.steamBoosting ? AIR_BOOST_CONTROL : AIR_CONTROL;
+        const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * airControl;
         maxSpeed = length(target);
         desired = maxSpeed > 1e-4f ? target * (1.0f / maxSpeed) : Vec2{0, 0};
         turn = false;
     }
     const float y0 = s.pos.y;
-    const bool snappy = !s.airborne;  // in the air the old soft blend stays: air control is unchanged
-    // dashes cover up to ~0.6 m a tick: sub-step so walls and props are tested along the way (no tunnelling)
+    const bool snappy = !s.airborne;
     const int sub = std::clamp(int(std::ceil(std::max(length(s.velocity), maxSpeed) * dt / MAX_MOVE_STEP)), 1, 8);
     for (int k = 0; k < sub; ++k)
         moveActor(p, desired, maxSpeed, dt / float(sub), turn, snappy ? PLAYER_ACCEL : 10.0f, snappy ? PLAYER_DECEL : 10.0f);
     if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
-    const float groundY = s.pos.y;
-    if (s.airborne) fall(s, y0, groundY, dt);
+    const float groundY = s.airborne ? ground_.height(s.pos.x, s.pos.z, y0) : s.pos.y;
+    if (s.airborne) fall(s, y0, groundY, dt, boostAccel);
+    if (!s.airborne) p.steamBoosting = false;
     if (s.airborne && run_.active && dungeon_) {
         const float top = dungeon_->ceilingAt(s.pos.x, s.pos.z) - 1.9f * s.scale;
         if (s.pos.y > top && top > groundY) {
@@ -922,6 +928,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     for (Actor& a : actors_) {
         a.anim.time = time_;
         if (!a.alive()) {
+            a.steamBoosting = false;
             a.deadTime += dt;
             if (a.anim.action == Action::Death) a.anim.actionTime = std::min(a.anim.actionTime + dt, actionDuration(Action::Death));
             if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z, a.anim.pos.y), dt);
@@ -929,8 +936,11 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         }
         if (a.energyDelay > 0) a.energyDelay -= dt;
         else a.energy = std::min(a.maxEnergy, a.energy + ENERGY_REGEN * dt);
+        if (!a.steamBoosting && !a.anim.airborne) {
+            if (a.steamDelay > 0) a.steamDelay -= dt;
+            else a.steam = std::min(a.maxSteam, a.steam + STEAM_REGEN * dt);
+        }
         a.regenDelay -= dt;
-        // out of combat regeneration (bosses and dungeon enemies don't regenerate while engaged)
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
     for (size_t i = 0; i < actors_.size(); ++i) {
@@ -950,13 +960,15 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     if (run_.active) {
         updateInstance(dt, in);
     } else {
-        // ---- player
         if (p.alive()) {
             updatePlayer(p, in, dt);
-        } else if (p.deadTime > 4.0f) {  // respawn
+        } else if (p.deadTime > 4.0f) {
             const Vec2 at = findSpawn(p.anim.pos.x + 30, p.anim.pos.z + 30);
             p.hp = p.maxHp;
             p.energy = p.maxEnergy;
+            p.steam = p.maxSteam;
+            p.steamDelay = 0;
+            p.steamBoosting = false;
             p.anim.action = Action::None;
             p.anim.airborne = false;
             p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};

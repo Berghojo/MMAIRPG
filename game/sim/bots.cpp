@@ -143,12 +143,12 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
                         v && v->alive() && v->hp < v->maxHp * 0.4f && dist2d(a, *v) <= cd.skills[4].range && dist2d(a, *v) > 3.0f)
                         endangered = v;
                 }
-                const bool loose = focus->target != a.id && focus->target != 0;
-                if (interruptible(focus) && fd < cd.skills[3].dash + 1.5f && ready(3)) cast(3, focus);   // Schottsprung
-                else if (endangered && ready(4)) cast(4, endangered);                                      // Eiserner Beistand
-                else if (loose && fd > 6.0f && inReach(1) && ready(1)) cast(1, focus);                     // anchor it in
-                else if ((loose || near >= 2) && fd < cd.skills[2].range && ready(2)) cast(2, focus);      // steam blast: taunt
-                else if (fd > 3.0f && fd < cd.skills[0].dash + 1.0f && ready(0)) cast(0, focus);           // ram in
+                const bool unheld = focus->target != a.id && focus->target != 0;
+                if (interruptible(focus) && fd < cd.skills[3].dash + 1.5f && ready(3)) cast(3, focus);
+                else if (endangered && ready(4)) cast(4, endangered);
+                else if (unheld && fd > 6.0f && inReach(1) && ready(1)) cast(1, focus);
+                else if ((unheld || near >= 2) && fd < cd.skills[2].range && ready(2)) cast(2, focus);
+                else if (fd > 3.0f && fd < cd.skills[0].dash + 1.0f && ready(0)) cast(0, focus);
                 break;
             }
             case ClassId::Klinge:

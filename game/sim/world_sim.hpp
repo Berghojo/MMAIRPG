@@ -53,9 +53,16 @@ struct SkillEffects {
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
  *  sprinting are free, so low Energie never locks you out of fighting, only out of rolling. */
 constexpr float MAX_ENERGY = 100;
-constexpr float DODGE_ENERGY = 30;          // three dashes back to back from full; the fourth is refused
-constexpr float ENERGY_REGEN = 20;          // per second: 0 -> full in 5 s, one dash back in 1.5 s
-constexpr float ENERGY_REGEN_DELAY = 1.0f;  // seconds after a dash before refilling
+constexpr float DODGE_ENERGY = 30;
+constexpr float ENERGY_REGEN = 20;
+constexpr float ENERGY_REGEN_DELAY = 1.0f;
+constexpr float STEAM_MAX = 100.0f;
+constexpr float STEAM_DRAIN = 42.0f;
+constexpr float STEAM_REGEN = 28.0f;
+constexpr float STEAM_REGEN_DELAY = 0.35f;
+constexpr float STEAM_BOOST_ACCEL = 38.0f;
+constexpr float STEAM_BOOST_MAX_VEL = 13.5f;
+constexpr float STEAM_BOOST_MIN = 8.0f;
 
 /** The dodge is a quick dash (Action::Dodge) in the move-input direction, or backwards without input. The
  *  facing is kept (strafe and back dashes), except a sprinting forward dash with no target. A fast burst
@@ -108,8 +115,11 @@ struct Actor {
     std::string name;
     CharacterState anim;
     float hp = 100, maxHp = 100;
-    float energy = MAX_ENERGY, maxEnergy = MAX_ENERGY;  // Energie: spent by dodging only
-    float energyDelay = 0;        // seconds after a dodge before Energie refills
+    float energy = MAX_ENERGY, maxEnergy = MAX_ENERGY;
+    float energyDelay = 0;
+    float steam = STEAM_MAX, maxSteam = STEAM_MAX;
+    float steamDelay = 0;
+    bool steamBoosting = false;
     float speed = 0;
     float momentum = 0;
     float momentumHold = 0;
@@ -180,8 +190,9 @@ struct PlayerInput {
     bool sprint = false;
     bool attack = false;  // pressed this frame
     bool dodge = false;   // pressed this frame
-    bool jump = false;    // pressed this frame
-    bool toggleWeapon = false;  // pressed this frame: draw / stow the weapon
+    bool jump = false;
+    bool jumpHeld = false;
+    bool toggleWeapon = false;
     bool interact = false;  // pressed this frame (portal, loot chest)
     int skill = -1;       // class skill slot 0..SKILL_SLOTS-1 pressed this frame
     int target = 0;       // focus actor id (camera lock-on / bot focus); 0 = aim assist along `aim`

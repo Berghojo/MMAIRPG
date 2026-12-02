@@ -598,6 +598,7 @@ void Game::applyAuthoredMap() {
     }
     const AuthoredScene& sc = authoredMap_.scene;
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
+    renderer_->settings.glassInteriorDistance = worldStream_.ranges.interior;
     std::vector<ReflectionProbe> probes;
     probes.reserve(sc.probes.size());
     for (const AuthoredProbe& ap : sc.probes) {
@@ -1230,6 +1231,7 @@ void Game::update(float dt) {
     pin.attack = pressed(in, Control::Attack) && !captureClick_;
     pin.dodge = pressed(in, Control::Dodge);
     pin.jump = pressed(in, Control::Jump);
+    pin.jumpHeld = held(in, Control::Jump);
     pin.toggleWeapon = pressed(in, Control::ToggleWeapon);  // US key names Z and Y: also the Z key of QWERTZ layouts
     pin.interact = pressed(in, Control::Interact);
     if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
@@ -1319,7 +1321,7 @@ void Game::updateNpcs(float dt) {
     if (!npcs_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
-        npcs_->populate(count, hours_);
+        npcs_->populate(count, hours_, districtWardrobe(map_.id).roles);
         crowd_->restart(map_.id);
         crowd_->prepare(*npcs_);
         npcsPopulated_ = true;
@@ -1475,9 +1477,17 @@ void Game::spawnEffects() {
             default: break;  // swings, telegraph starts
         }
     }
-    // bullet and vial trails
     for (const Projectile& pr : sim_->projectiles())
         sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * 2.0f, 0.12f, 0, 0.05f, {1.0f, 0.75f, 0.35f}, true, 0.0f});
+    for (const Actor& a : sim_->actors()) {
+        if (!a.alive() || !a.steamBoosting) continue;
+        const Vec3 back{-std::sin(a.anim.yaw), 0.0f, -std::cos(a.anim.yaw)};
+        const Vec3 origin = a.anim.pos + Vec3{0.0f, 1.05f * a.anim.scale, 0.0f} + back * 0.22f;
+        for (int k = 0; k < 2; ++k) {
+            const Vec3 jitter{float(fx_.range(-0.6, 0.6)), float(fx_.range(-3.5, -1.6)), float(fx_.range(-0.6, 0.6))};
+            sparks_.push_back({origin, back * 0.8f + jitter, float(fx_.range(0.32, 0.58)), 0, float(fx_.range(0.18, 0.34)), {0.86f, 0.90f, 0.92f}, false, -0.4f});
+        }
+    }
 }
 
 float Game::transitFloorY(const ElevatorSite& e) const {

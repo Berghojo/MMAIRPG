@@ -25,7 +25,8 @@ void ProjectileModels::load(mm::MeshPool& pool) {
     for (int p = 1; p < int(ProjectileProp::Count); ++p) {
         const ProjectileProp prop = ProjectileProp(p);
         palettes_[size_t(p)] = propPalette(prop);
-        const auto& asset = cachedModelAsset(propAssetPath(prop));
+        const std::string assetPath = propAssetPath(prop);
+        const auto& asset = cachedModelAsset(assetPath);
         if (!asset) continue;
         for (int lod = 0; lod < LODS && lod < asset->lodCount; ++lod) {
             std::array<mm::hs::Soup, SLOT_COUNT> soups;

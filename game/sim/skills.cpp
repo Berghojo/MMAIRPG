@@ -13,7 +13,6 @@ namespace {
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
-bool withinSkillReach(const Actor& a, const Actor& t, const SkillDef& sk) { return dist2d(a, t) <= sk.range + 0.5f + 0.3f * t.anim.scale; }
 Vec2 facing(const Actor& a) { return {std::sin(a.anim.yaw), std::cos(a.anim.yaw)}; }
 }  // namespace
 

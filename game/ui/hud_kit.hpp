@@ -26,6 +26,7 @@ constexpr uint32_t BOSS = mm::packColor(196, 46, 56);
 constexpr uint32_t CHIP = mm::packColor(255, 226, 168, 230);
 constexpr uint32_t SHIELD = mm::packColor(214, 232, 255, 235);
 constexpr uint32_t ENERGY = mm::packColor(236, 186, 72);
+constexpr uint32_t STEAM = mm::packColor(148, 214, 232);
 constexpr uint32_t PANEL = mm::packColor(14, 16, 21, 214);
 constexpr uint32_t PANEL_EDGE = mm::packColor(214, 178, 116, 70);
 constexpr uint32_t SHADOW = mm::packColor(0, 0, 0, 150);
