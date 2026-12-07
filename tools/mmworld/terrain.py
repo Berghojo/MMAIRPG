@@ -159,13 +159,15 @@ class Terrain:
     `urban` (2 m) and `core` (1 m) are optional finer rectangles inside."""
 
     def __init__(self, relief, bounds=(-150.0, -150.0, 150.0, 150.0), urban=None, core=None, margin=None, coarse=4.0):
-        margin = 380.0 if margin is None else margin
+        margin = 180.0 if margin is None else margin
         rects = [(_aligned(bounds, margin), coarse)]
         if urban is not None:
             rects.append((_aligned(urban), 2.0))
         rects.append((_aligned(core if core is not None else bounds, 24.0 if core is None else 0.0), 1.0))
         self.relief = relief
         self.layers = [Layer(r, c, relief) for r, c in rects]
+        self.clearances = []
+        self.building_holes = []
 
     def _finest(self, x, z):
         out = np.zeros(np.shape(x), np.int64)
@@ -196,9 +198,11 @@ class Terrain:
     def natural_heights(self, x, z):
         return self._query("natural", x, z)
 
-    def grade_corridor(self, pts, heights, half_width, shoulder, blend_limit=None, under=0.08):
+    def grade_corridor(self, pts, heights, half_width, shoulder, blend_limit=None, under=0.18, record=True):
         pts = np.asarray(pts, np.float64)
         heights = np.asarray(heights, np.float64)
+        if record:
+            self.clearances.append(("corridor", pts.copy(), heights.copy(), float(half_width), float(max(under, 0.20))))
         for l in self.layers:
             pad = l.pad
             reach = half_width + max(shoulder, pad + 0.5)
@@ -239,11 +243,15 @@ class Terrain:
             H[band] = blended[band]
             l.h[sj, si] = H
 
-    def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.08):
+    def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.18, record=True, hole=False):
         poly = np.asarray(poly, np.float64)
         ring = [tuple(p) for p in poly]
+        if record:
+            self.clearances.append(("polygon", ring, float(y), float(margin), float(max(under, 0.22))))
+        if hole:
+            self.building_holes.append(ring)
         for l in self.layers:
-            m = max(margin, l.pad if not dig_only else margin + l.cell * 0.5)
+            m = max(margin, l.pad if not dig_only else margin + l.cell * 0.65)
             reach = m + shoulder
             win = l.window(poly[:, 0].min() - reach, poly[:, 1].min() - reach, poly[:, 0].max() + reach, poly[:, 1].max() + reach)
             if win is None:
@@ -272,8 +280,47 @@ class Terrain:
             H[inside] = np.maximum(H[inside], y)
             l.h[win] = H
 
+    def enforce_clearances(self):
+        for entry in self.clearances:
+            kind = entry[0]
+            if kind == "corridor":
+                _, pts, heights, half_width, under = entry
+                for l in self.layers:
+                    reach = half_width + l.cell * 1.45
+                    win = l.window(pts[:, 0].min() - reach, pts[:, 1].min() - reach, pts[:, 0].max() + reach, pts[:, 1].max() + reach)
+                    if win is None:
+                        continue
+                    sj, si = win
+                    X, Z = l.grid_xz(sj, si)
+                    best = np.full(X.shape, np.inf)
+                    level = np.zeros(X.shape)
+                    for k in range(len(pts) - 1):
+                        d, t = segment_distance(X, Z, pts[k, 0], pts[k, 1], pts[k + 1, 0], pts[k + 1, 1])
+                        closer = d < best
+                        best = np.where(closer, d, best)
+                        level = np.where(closer, heights[k] + (heights[k + 1] - heights[k]) * t, level)
+                    mask = best <= reach
+                    if np.any(mask):
+                        H = l.h[sj, si]
+                        H[mask] = np.minimum(H[mask], level[mask] - under)
+                        l.h[sj, si] = H
+            elif kind == "polygon":
+                _, ring, y, margin, under = entry
+                poly = np.asarray(ring, np.float64)
+                for l in self.layers:
+                    reach = max(margin, 0.3) + l.cell * 1.45
+                    win = l.window(poly[:, 0].min() - reach, poly[:, 1].min() - reach, poly[:, 0].max() + reach, poly[:, 1].max() + reach)
+                    if win is None:
+                        continue
+                    X, Z = l.grid_xz(*win)
+                    d = polygon_distance(X, Z, ring)
+                    mask = d <= reach
+                    if np.any(mask):
+                        H = l.h[win]
+                        H[mask] = np.minimum(H[mask], y - under)
+                        l.h[win] = H
+
     def stitch(self):
-        """Coarse vertices on a finer layer's border take the fine heights; the fine border in between follows the coarse edges."""
         for k in range(len(self.layers) - 1, 0, -1):
             fine, coarse = self.layers[k], self.layers[k - 1]
             r = int(round(coarse.cell / fine.cell))
@@ -282,22 +329,43 @@ class Terrain:
             nci = (fine.cols - 1) // r
             ncj = (fine.rows - 1) // r
             for edge in (0, fine.rows - 1):
-                coarse.h[cj0 + edge // r, ci0:ci0 + nci + 1] = fine.h[edge, ::r]
+                coarse.h[cj0 + edge // r, ci0:ci0 + nci + 1] = np.minimum(coarse.h[cj0 + edge // r, ci0:ci0 + nci + 1], fine.h[edge, ::r])
             for edge in (0, fine.cols - 1):
-                coarse.h[cj0:cj0 + ncj + 1, ci0 + edge // r] = fine.h[::r, edge]
+                coarse.h[cj0:cj0 + ncj + 1, ci0 + edge // r] = np.minimum(coarse.h[cj0:cj0 + ncj + 1, ci0 + edge // r], fine.h[::r, edge])
             for edge in (0, fine.rows - 1):
                 row = fine.h[edge]
                 idx = np.arange(fine.cols)
-                fine.h[edge] = np.interp(idx, idx[::r], row[::r])
+                interp = np.interp(idx, idx[::r], coarse.h[cj0 + edge // r, ci0:ci0 + nci + 1])
+                fine.h[edge] = np.minimum(row, interp)
             for edge in (0, fine.cols - 1):
                 col = fine.h[:, edge]
                 idx = np.arange(fine.rows)
-                fine.h[:, edge] = np.interp(idx, idx[::r], col[::r])
+                interp = np.interp(idx, idx[::r], coarse.h[cj0:cj0 + ncj + 1, ci0 + edge // r])
+                fine.h[:, edge] = np.minimum(col, interp)
+
+    def _building_hole_mask(self, l):
+        holes = np.zeros((l.rows - 1, l.cols - 1), dtype=bool)
+        if not self.building_holes:
+            return holes
+        cx = (l.xs[:-1] + l.cell * 0.5)[None, :].repeat(l.rows - 1, 0)
+        cz = (l.zs[:-1] + l.cell * 0.5)[:, None].repeat(l.cols - 1, 1)
+        inset = l.cell * 0.52
+        for ring in self.building_holes:
+            poly = np.asarray(ring, np.float64)
+            win = l.window(poly[:, 0].min(), poly[:, 1].min(), poly[:, 0].max(), poly[:, 1].max())
+            if win is None:
+                continue
+            sj = slice(win[0].start, min(win[0].stop, l.rows - 1))
+            si = slice(win[1].start, min(win[1].stop, l.cols - 1))
+            if sj.stop <= sj.start or si.stop <= si.start:
+                continue
+            d = polygon_distance(cx[sj, si], cz[sj, si], ring)
+            holes[sj, si] |= d <= -inset
+        return holes
 
     def export(self, out_dir, prefix, material_of, skip=None):
-        """Writes one RGBA8 PNG per layer and returns (materials, [layer json]) for scene.json; material_of(x, z, y, slope_y)
-        names a material per cell (vectorised), skip(x, z) marks holes."""
         from PIL import Image
+        self.enforce_clearances()
         self.stitch()
         mats_per_layer = []
         names = set()
@@ -309,6 +377,7 @@ class Terrain:
             slope = (ny[:-1, :-1] + ny[1:, 1:] + ny[:-1, 1:] + ny[1:, :-1]) / 4
             mats = np.asarray(material_of(cx, cz, cy, slope)).astype(str)
             holes = skip(cx, cz) if skip is not None else np.zeros(cx.shape, bool)
+            holes |= self._building_hole_mask(l)
             mats_per_layer.append((mats, holes))
             names.update(np.unique(mats).tolist())
         materials = sorted(names)

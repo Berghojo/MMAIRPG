@@ -87,6 +87,10 @@ void addAuthoredBuilding(const AuthoredBuilding& ab, CityPlan& city) {
     BuildingInterior in;
     in.building = int(city.buildings.size());
     in.inner = {cb.r.x0 + INTERIOR_SHELL, cb.r.z0 + INTERIOR_SHELL, cb.r.x1 - INTERIOR_SHELL, cb.r.z1 - INTERIOR_SHELL};
+    in.floorY = 0.0f;
+    in.ceilingY = ab.storeys.size() > 1 ? (ab.storeys[1] - ab.baseY) : std::max(4.0f, ab.roofY - ab.baseY);
+    in.hasUpperFloor = ab.floors > 1 && ab.storeys.size() > 1;
+    in.upperFloorY = in.hasUpperFloor ? (ab.storeys[1] - ab.baseY) : in.ceilingY;
     in.rooms.push_back({in.inner, HouseRoom::Hall});
     for (const AuthoredDoor& d : ab.doors) {
         InteriorDoor door;

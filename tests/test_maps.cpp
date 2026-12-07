@@ -134,7 +134,7 @@ TEST("Karten: riesige Bezirke und 100 Prozent begehbare Gebaeude in jedem Bezirk
     }
 }
 
-TEST("Karten: gebaute Bezirke ueberspannen 3,5 x 2,5 km mit Wegenetz, Haustueren und Rueckweg im Transit") {
+TEST("Karten: handmodellierte Bezirke mit Wegenetz, Haustueren und Rueckweg im Transit") {
     std::array<AuthoredScene, game::MAP_COUNT> scenes;
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(game::MapId(i)) + "/scene.json");
@@ -144,17 +144,24 @@ TEST("Karten: gebaute Bezirke ueberspannen 3,5 x 2,5 km mit Wegenetz, Haustueren
     }
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         const AuthoredScene& sc = scenes[size_t(i)];
-        CHECK(sc.bounds[2] - sc.bounds[0] >= 3400.0f);
-        CHECK(sc.bounds[3] - sc.bounds[1] >= 2400.0f);
+        const float w = sc.bounds[2] - sc.bounds[0];
+        const float d = sc.bounds[3] - sc.bounds[1];
+        CHECK(w >= 1750.0f);
+        CHECK(d >= 1750.0f);
+        CHECK(w * d >= 3000000.0f);
         CHECK(sc.playerSpawn.x > sc.bounds[0] && sc.playerSpawn.x < sc.bounds[2]);
         CHECK(sc.playerSpawn.z > sc.bounds[1] && sc.playerSpawn.z < sc.bounds[3]);
-        CHECK(sc.navNodes.size() > 2000);
+        CHECK(sc.navNodes.size() >= 12000u);
         CHECK(sc.navEdges.size() * 10 >= sc.navNodes.size() * 9);
-        CHECK(sc.buildings.size() > 800);
+        CHECK(sc.buildings.size() >= 1000u);
         size_t walkable = 0;
-        for (const AuthoredBuilding& b : sc.buildings)
-            if (!b.doors.empty() && b.outline.size() >= 3) ++walkable;
+        float maxHeight = 0.0f;
+        for (const AuthoredBuilding& b : sc.buildings) {
+            if (!b.doors.empty() && b.outline.size() >= 3 && !b.storeys.empty() && b.roofY > b.baseY) ++walkable;
+            maxHeight = std::max(maxHeight, b.roofY - b.baseY);
+        }
         CHECK_EQ(walkable, sc.buildings.size());
+        CHECK(maxHeight >= 22.0f);
         int transit = 0;
         for (const AuthoredPoi& p : sc.pois) {
             if (p.kind != "lift" && p.kind != "station") continue;
@@ -443,10 +450,10 @@ TEST("Fenster: Gebaeudeglas ist BLEND mit RGBA-Textur und beleuchtete Raeume hab
     mm::AuthoredScene sc;
     const std::string scenePath = game::resolveAssetPath("maps/innenstadt/scene.json");
     CHECK(mm::loadAuthoredScene(scenePath, sc));
-    CHECK(sc.lights.size() > 1000u);
+    CHECK(sc.lights.size() >= 200u);
     int indoorLights = 0;
     for (const mm::AuthoredLight& light : sc.lights)
-        if (light.pos.x > -14.0f && light.pos.x < 13.0f && light.pos.z > -96.0f && light.pos.z < -84.0f && light.pos.y >= 34.5f) ++indoorLights;
+        if (light.pos.x > -14.0f && light.pos.x < 13.0f && light.pos.z > -96.0f && light.pos.z < -84.0f && light.pos.y >= 30.0f) ++indoorLights;
     CHECK(indoorLights >= 1);
 }
 
@@ -470,22 +477,18 @@ TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen
             maxFloors = std::max(maxFloors, b.floors);
             if (b.floors >= 5) ++tall;
         }
-        CHECK(maxFloors >= 5);
-        CHECK(tall > 50u);
-        CHECK(sc.lights.size() < 60000u);
+        CHECK(maxFloors >= 8);
+        CHECK(tall >= 400u);
+        CHECK(sc.lights.size() < 20000u);
     }
 }
 
-TEST("Karten: dichte Stadtviertel sind ueber begehbare Himmelsbruecken in der Hoehe verbunden") {
+TEST("Karten: handmodellierte Bezirke sind ueber begehbare Himmelsbruecken in der Hoehe verbunden") {
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         const game::MapId id = game::MapId(i);
         mm::AuthoredScene sc;
         const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(id) + "/scene.json");
         CHECK(mm::loadAuthoredScene(path, sc));
-        if (id == game::MapId::Innenstadt || id == game::MapId::Industriebezirk || id == game::MapId::DieTiefe)
-            CHECK(sc.buildings.size() >= 4500u);
-        else if (id != game::MapId::Aussenbezirk)
-            CHECK(sc.buildings.size() >= 2000u);
         int skybridges = 0;
         for (const mm::AuthoredNavEdge& e : sc.navEdges) {
             if (e.kind != 0 || e.a < 0 || e.b < 0) continue;
@@ -496,18 +499,18 @@ TEST("Karten: dichte Stadtviertel sind ueber begehbare Himmelsbruecken in der Ho
             if (std::abs(na.pos.y - nb.pos.y) > 0.05f) continue;
             const float dx = nb.pos.x - na.pos.x, dz = nb.pos.z - na.pos.z;
             const float span = std::sqrt(dx * dx + dz * dz);
-            if (span < 5.0f || span > 26.0f) continue;
+            if (span < 5.0f || span > 45.0f) continue;
             const float mx = 0.5f * (na.pos.x + nb.pos.x), mz = 0.5f * (na.pos.z + nb.pos.z);
             float nearGround = 1e9f;
             for (const mm::AuthoredBuilding& b : sc.buildings) {
                 if (b.doors.empty()) continue;
                 const float bdx = b.doors[0].outside.x - mx, bdz = b.doors[0].outside.z - mz;
-                if (bdx * bdx + bdz * bdz <= 900.0f) nearGround = std::min(nearGround, b.baseY);
+                if (bdx * bdx + bdz * bdz <= 1600.0f) nearGround = std::min(nearGround, b.baseY);
             }
             if (nearGround < 1e8f && na.pos.y >= nearGround + 5.0f) ++skybridges;
         }
         if (id == game::MapId::Aussenbezirk) CHECK(skybridges >= 1);
-        else CHECK(skybridges >= 20);
+        else CHECK(skybridges >= 2);
     }
 }
 
@@ -519,12 +522,12 @@ TEST("Karten: jeder Bezirk traegt passende Vegetation") {
         int minTotal;
     };
     const FloraExpect expected[] = {
-        {game::MapId::Innenstadt, "prop_cypress.glb", "prop_planter_baroque.glb", 150},
+        {game::MapId::Innenstadt, "prop_cypress.glb", "prop_planter_baroque.glb", 45},
         {game::MapId::Industriebezirk, "prop_tree_soot.glb", "prop_planter_iron.glb", 80},
-        {game::MapId::Hafenviertel, "prop_tree_coastal.glb", "prop_bush_coastal.glb", 100},
+        {game::MapId::Hafenviertel, "prop_tree_coastal.glb", "prop_bush_coastal.glb", 70},
         {game::MapId::DieTiefe, "prop_tree_soot.glb", "prop_bush_moss.glb", 80},
-        {game::MapId::Wissenschaftsbezirk, "prop_tree_botanical.glb", "prop_planter_botanical.glb", 150},
-        {game::MapId::Aussenbezirk, "prop_tree_autumn.glb", "prop_bush_wild.glb", 200},
+        {game::MapId::Wissenschaftsbezirk, "prop_tree_botanical.glb", "prop_planter_botanical.glb", 80},
+        {game::MapId::Aussenbezirk, "prop_tree_autumn.glb", "prop_bush_wild.glb", 80},
         {game::MapId::Atoxic, "prop_mushroom_giant.glb", "prop_planter_atoxic.glb", 100},
     };
     for (const FloraExpect& ex : expected) {
@@ -542,7 +545,7 @@ TEST("Karten: jeder Bezirk traegt passende Vegetation") {
     }
 }
 
-TEST("Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen") {
+TEST("Karten: jeder Bezirk besitzt sein Hauptwahrzeichen und kuratierte Monumente") {
     struct LandmarkExpect {
         game::MapId id;
         const char* centerpiece;
@@ -590,7 +593,112 @@ TEST("Karten: jeder Bezirk besitzt etwa 100 eigene Wahrzeichen") {
             }
         }
         CHECK(foundCenter);
-        CHECK(totalLandmarks >= 90);
+        CHECK(totalLandmarks >= 5);
+    }
+}
+
+TEST("Karten: kein Gelaende-Clipping durch Strassen oder Gebaeudefussboeden") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        game::MapPlan plan;
+        game::AuthoredMapData data;
+        CHECK(game::loadAuthoredMap(game::MapId(i), 1337, plan, data));
+        CHECK(data.loaded && data.terrain != nullptr);
+        if (!data.loaded || !data.terrain) continue;
+        int floorClips = 0;
+        for (const mm::AuthoredBuilding& b : data.scene.buildings) {
+            if (b.outline.size() < 3) continue;
+            Vec2 c{0.0f, 0.0f};
+            for (const Vec2& p : b.outline) c = c + p;
+            c = c * (1.0f / float(b.outline.size()));
+            float ty = 0.0f;
+            if (data.terrain->height(c.x, c.y, ty) && ty > b.baseY - 0.05f) ++floorClips;
+            for (const mm::AuthoredDoor& dr : b.doors) {
+                if (dr.floor != 0) continue;
+                if (data.terrain->height(dr.inside.x, dr.inside.z, ty) && ty > dr.inside.y - 0.02f) ++floorClips;
+            }
+        }
+        CHECK_EQ(floorClips, 0);
+        int streetClips = 0;
+        for (const mm::AuthoredNavNode& n : data.scene.navNodes) {
+            if (n.kind != 0 && n.kind != 3) continue;
+            float ty = 0.0f;
+            if (data.terrain->height(n.pos.x, n.pos.z, ty) && ty > n.pos.y + 0.12f) ++streetClips;
+        }
+        CHECK_EQ(streetClips, 0);
+    }
+}
+
+TEST("Karten: Gebaeude durch Haustueren begehbar ohne Feststecken und ohne unsichtbare Waende") {
+    game::MapPlan plan;
+    game::AuthoredMapData data;
+    CHECK(game::loadAuthoredMap(game::MapId::Innenstadt, 1337, plan, data));
+    CHECK(data.loaded);
+    game::WorldSim sim(plan.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.setMap(&plan);
+    sim.setAuthoredCollision(&data.collision);
+    int entered = 0;
+    for (size_t bi = 0; bi < data.scene.buildings.size() && entered < 5; ++bi) {
+        const mm::AuthoredBuilding& b = data.scene.buildings[bi];
+        if (b.doors.empty()) continue;
+        const mm::AuthoredDoor& dr = b.doors[0];
+        const Vec2 dir = normalize(Vec2{dr.inside.x - dr.outside.x, dr.inside.z - dr.outside.z});
+        const Vec2 start = Vec2{dr.outside.x, dr.outside.z} - dir * 0.4f;
+        sim.spawnPlayer("P", start, game::ClassId::Klinge, game::Sex::Female);
+        sim.player().anim.pos = {start.x, dr.outside.y, start.y};
+        bool inside = false;
+        for (int step = 0; step < 120; ++step) {
+            game::PlayerInput in;
+            in.move = dir;
+            sim.update(1.0f / 60.0f, in);
+            if (b.containsXZ(sim.player().anim.pos.x, sim.player().anim.pos.z)) {
+                inside = true;
+                break;
+            }
+        }
+        if (inside) ++entered;
+    }
+    CHECK(entered >= 5);
+
+    game::MapPlan atPlan;
+    game::AuthoredMapData atData;
+    CHECK(game::loadAuthoredMap(game::MapId::Atoxic, 1337, atPlan, atData));
+    CHECK(atData.loaded);
+    game::WorldSim atSim(atPlan.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    atSim.setMap(&atPlan);
+    atSim.setAuthoredCollision(&atData.collision);
+    atSim.spawnPlayer("P", {atData.scene.playerSpawn.x, atData.scene.playerSpawn.z}, game::ClassId::Klinge, game::Sex::Female);
+    const Vec3 p0 = atSim.player().anim.pos;
+    for (int step = 0; step < 60; ++step) {
+        game::PlayerInput in;
+        in.move = {0.0f, 1.0f};
+        atSim.update(1.0f / 60.0f, in);
+    }
+    CHECK(length(Vec2{atSim.player().anim.pos.x - p0.x, atSim.player().anim.pos.z - p0.z}) > 2.0f);
+}
+
+TEST("Innenraeume: Kamera erkennt Gebaeude und MMP2-Stockwerk-Tags fuer Dach-Ausblendung") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        mm::AuthoredScene sc;
+        const std::string path = game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(game::MapId(i)) + "/scene.json");
+        CHECK(mm::loadAuthoredScene(path, sc));
+        int taggedBuildingProps = 0, taggedRoofProps = 0;
+        for (const mm::AuthoredProp& p : sc.props) {
+            if (p.building >= 0) ++taggedBuildingProps;
+            if (p.building >= 0 && p.storey == mm::STOREY_ROOF) ++taggedRoofProps;
+        }
+        CHECK(taggedBuildingProps > 100);
+        CHECK(taggedRoofProps >= int(sc.buildings.size()));
+        int detected = 0;
+        for (size_t bi = 0; bi < sc.buildings.size(); ++bi) {
+            const mm::AuthoredBuilding& b = sc.buildings[bi];
+            if (b.doors.empty()) continue;
+            const mm::AuthoredDoor& dr = b.doors[0];
+            int st = -1;
+            float fy = 0.0f, cy = 0.0f;
+            const int hit = sc.buildingContaining(dr.inside + Vec3{0.0f, 0.2f, 0.0f}, st, fy, cy);
+            if (hit == int(bi) && st == dr.floor && cy > fy + 2.5f) ++detected;
+        }
+        CHECK_EQ(detected, int(sc.buildings.size()));
     }
 }
 

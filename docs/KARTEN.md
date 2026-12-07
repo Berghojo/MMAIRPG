@@ -80,20 +80,38 @@ Rechnern.
 - Terrassierte Strassen (`Heightfield::plateau` + `Ground.plateau`), begehbare mehrstoeckige Gebaeude mit Innenleben,
   Tram-Haltestellen (`TramStop`) und Aufzugspavillons sind pro Bezirk exakt verankert.
 
-## Gewachsene Bezirke 3,5 x 2,5 km (Stand 2026-12)
-- Jede der sieben Karten (`assets/maps/<id>/scene.json`, erzeugt von `tools/author_districts.py`) spannt jetzt
-  3500 x 2500 m auf: `bounds` -1750..1750 (x) und -1250..1250 (z). Der handplatzierte Kern (Wahrzeichen, Bahnhoefe,
-  Aufzuege, Plaetze) bleibt in der Mitte; `tools/mmworld/sprawl.py` laesst drumherum dichten Kern, Wohnviertel,
-  Werksgelaende, Stadtrand und Natur wachsen (Ausfallstrassen, Ringe, Gassen, automatische Bruecken ueber Wasser und
-  Schluchten in 36-m-Stuecken, Waelder bzw. in Atoxic Felspfeiler unter der Kavernendecke).
-- Gelaende: `sprawl.landscape` (Huegel, Berge, Schluchten, Meer) blendet ab ~200 m in das Kernrelief; drei Kacheln
-  (4 m ueber die ganze Karte, 2 m fuer den Stadtbereich, 1 m im Kern), `terrain0..2.png`.
-- Groesse je Karte (Gebaeude / Wegpunkte, alle begehbar mit Innenraeumen): innenstadt 3003 / 40774,
-  industriebezirk 3114 / 40903, hafenviertel 1555 / 21052, dietiefe 2884 / 39387, wissenschaftsbezirk 3234 / 43800,
-  aussenbezirk 1897 / 23600, atoxic 2529 / 34158.
-- Streaming: `WorldStream` laedt Aussenhuellen bis 240 m, Deko bis 170 m, Innenraeume bis 80 m; darueber zeichnen
-  zusammengefasste Huellen (`SHELL`) je 64-m-Feld, Baeume als Huellen-Stellvertreter. Kollision nur mit Positionen,
-  Requisiten in `props.bin` (zlib), Indizes 16 Bit wo moeglich.
-- Minimap: `bakeAuthoredWorldMap` backt die ganze Karte auf hoechstens 2048 px (1,71 m/px).
-- Test `Karten: gebaute Bezirke ueberspannen 3,5 x 2,5 km ...` prueft Ausdehnung, Wegenetz, Haustueren und dass jeder
-  Bahnhof/Aufzug in der Zielkarte einen Rueckweg hat.
+## Handmodellierte Bezirke ohne prozedurales Wachstum (Stand 2026-12)
+- Alle sieben Bezirke (`assets/maps/<id>/scene.json`, erzeugt von `tools/author_districts.py` aus
+  `tools/districts/<id>.py`) sind zu 100 % kuratiert und handmodelliert nach dem Konzept
+  (`docs/concept/city_aetherhaven.png` und `docs/concept/city_atoxic_underground.png`). Die alten prozeduralen
+  Sprawl- und Himmelsbruecken-Generatoren (`sprawl.py`, `skybridges.py`) wurden vollstaendig entfernt.
+- Spielbare Ausdehnung je Bezirk: `1.800 x 1.800 m` (**`3,24 km²`**, `bounds` -900..900) mit dreistufigem Gelaende
+  (1 m im Stadtkern -260..260, 2 m in den Aussenquartieren -820..820, 4 m Horizontring mit 200 m Rand `terrain0..2.png`).
+- **Tief modellierte vertikale Architektur (`tools/mmworld/kit.py`, `buildings.py`, `city.py`, `landmarks.py`, `tools/blender_hero_assets.py`):**
+  Dichte Blockrandbebauung (`gap=0.14`, `setback=0.12`) mit **5–13 Stockwerken** (`20–47 m` Gebaeudehoehe),
+  Spitzbogen-/Barock-Arkaden (`arcade=True`), profilierten Gesimsen, kannelierten Pilastern, gerahmten Fenstern mit
+  transparentem BLEND-Glas, mehrstoeckigen Dachkronen (`spire`, `dome`, `turret`, `cupola`, `stack`), doppelt
+  abgetreppten leuchtenden Fern-`SHELL`-Tuermen ab 7 Stockwerken (`CHUNK=160 m`), Bogen-Viaduktbruecken, begehbaren
+  Himmelsbruecken (`skybridge`) sowie 10 in Headless-Blender 4.0.2 modellierten Monumental-Wahrzeichen (`86–115 m` hoch).
+- **Kein Boden-Clipping:** `Terrain::enforce_clearances()` senkt das Gelaende unter Strassen, Plaetzen und
+  Treppen streng monoton ab und stanzt unter jedem Gebaeudegrundriss Gelaende-Aussparungen (`material=255`).
+- **100 % begehbar, keine unsichtbaren Waende, kein Feststecken an Kanten:**
+  `WorldSim::moveActor` und `MeshCollision::resolveCapsule` nutzen stufenloses Stufensteigen (`STEP_UP_CLEARANCE`)
+  und 3D-Wandgleiten ohne Frame-Rate-abhaengige Steigungsblockaden, ohne unsichtbare Aufzugs-/Portal-Zylinder und
+  ohne `SEA_LEVEL`-Blockade auf Autorkarten; Gebaeudefundamente sparen Tuer- und Arkadenfelder aus und setzen
+  buendige Eingangsrampen.
+- **Sichtbare Innenraeume (`MMP2` + Kamera-Cutaway):** `props.bin` im Format `MMP2` speichert je Modul
+  `building`-Index und `storey` (`STOREY_ROOF=127` fuer Dach/Krone). Betritt der Spieler ein Gebaeude, blendet
+  `WorldStream` Dach und darueberliegende Stockwerke aus, `Game::updateCamera` fuehrt 3D-Kollisions-Raycasts
+  innerhalb des aktuellen Stockwerks aus und `PBR_FS` (`u_cameraCutaway`) dithered im Sichtkegel verdeckende
+  Wandstuecke weg.
+- **Groesse je Karte (alle Gebaeude 100 % begehbar mit Tueren, Treppen und Moebeln, insgesamt 26.390 Gebaeude auf 22,68 km²):**
+  innenstadt (3.788 Gebaeude, bis 13 Stockwerke / 46,8 m), industriebezirk (4.022, bis 12 / 43,2 m),
+  hafenviertel (3.455, bis 11 / 39,6 m), dietiefe (5.140, bis 13 / 46,8 m, 108 m tiefe Schlucht),
+  wissenschaftsbezirk (3.763, bis 13 / 46,8 m), aussenbezirk (2.596, bis 8 / 28,8 m),
+  atoxic (3.626, bis 11 / 39,6 m, 210 m hohe Megakaverne gegliedert in Das Reaktorium, Die Schmelze, Die Tiefe und Die Kaverne).
+- Tests in `tests/test_maps.cpp` pruefen Flaeche (`>= 3,0 km²`, `>= 1.750 x 1.750 m`), Gebaeudehoehe (`>= 22 m`),
+  Wegenetz (`>= 12.000` Knoten), symmetrischen Transit, bezirksspezifische Flora, Wahrzeichen, Null-Boden-Clipping in
+  Gebaeuden/Strassen, begehbare Tueren/Kanten ohne unsichtbare Waende sowie Innenraum-Kamera-Sichtbarkeit
+  (`buildingContaining` & `MMP2`-Stockwerk-Tags).
+

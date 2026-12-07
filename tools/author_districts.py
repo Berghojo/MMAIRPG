@@ -1,4 +1,4 @@
-"""Builds the hand-laid districts (tools/districts/<id>.py) into glTF meshes, kit modules and scene.json.
+"""Builds the hand-authored districts (tools/districts/<id>.py) into glTF meshes, kit modules and scene.json.
 
 Run: python -I tools/author_districts.py [district ...]   (default: all)
 """
@@ -14,17 +14,28 @@ from mmworld.scene import write_kit  # noqa: E402
 DISTRICTS = ("innenstadt", "industriebezirk", "hafenviertel", "dietiefe", "wissenschaftsbezirk", "aussenbezirk", "atoxic")
 
 
-def main():
-    wanted = sys.argv[1:] or DISTRICTS
+def _build_one(name):
     import importlib
-    for name in wanted:
-        t0 = time.time()
-        mod = importlib.import_module(f"districts.{name}")
-        district = mod.build()
-        stats = district.write()
-        print(f"{name}: {len(district.buildings)} Gebaeude, {len(district.instances)} Module, {len(district.nodes)} Wegpunkte, "
-              f"Dreiecke {stats}, Wachstum {getattr(district, 'sprawl', None)}, {time.time() - t0:.1f} s")
-    print(f"Baukasten: {write_kit()} Module")
+    t0 = time.time()
+    mod = importlib.import_module(f"districts.{name}")
+    district = mod.build()
+    stats = district.write()
+    return (f"{name}: {len(district.buildings)} Gebaeude, {len(district.instances)} Module, {len(district.nodes)} Wegpunkte, "
+            f"Dreiecke {stats}, {time.time() - t0:.1f} s")
+
+
+def main():
+    wanted = sys.argv[1:] or list(DISTRICTS)
+    if len(wanted) > 1:
+        from concurrent.futures import ProcessPoolExecutor
+        workers = min(len(wanted), max(1, os.cpu_count() or 2))
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            for line in ex.map(_build_one, wanted):
+                print(line, flush=True)
+    else:
+        for name in wanted:
+            print(_build_one(name), flush=True)
+    print(f"Baukasten: {write_kit()} Module", flush=True)
 
 
 if __name__ == "__main__":

@@ -18,12 +18,13 @@ struct AuthoredProp {
     bool visible = true;
     uint8_t variant = 0;
     uint8_t lod = 0;
-    /** Where the draw tier is measured from (shared by every piece of a building, or of a shell chunk). */
     Vec3 anchor{0, 0, 0};
+    int16_t building = -1;
+    int8_t storey = -1;
 };
 
-/** Draw tier of a prop: always (district chunks), exterior (near), deco (small, nearer), interior (only inside reach), shell (far stand-in). */
 enum AuthoredLod : uint8_t { LOD_ALWAYS = 0, LOD_EXTERIOR = 1, LOD_DECO = 2, LOD_INTERIOR = 3, LOD_SHELL = 4 };
+constexpr int8_t STOREY_ROOF = 127;
 
 struct AuthoredTerrainLayer {
     std::string png;
@@ -66,7 +67,6 @@ struct AuthoredPoi {
     int building = -1;
 };
 
-/** Walking graph of the townsfolk, laid out with the district (streets, stairs, bridges, doors, rooms). */
 struct AuthoredNavNode {
     Vec3 pos{0, 0, 0};
     int kind = 0;
@@ -77,7 +77,6 @@ struct AuthoredNavEdge {
     int kind = 0;
 };
 
-/** Where townsfolk sit, serve or work inside a building (world position, facing, storey). */
 struct AuthoredSpot {
     Vec3 pos{0, 0, 0};
     float yaw = 0.0f;
@@ -93,10 +92,14 @@ struct AuthoredBuilding {
     std::string name;
     std::string use;
     float baseY = 0.0f;
+    float roofY = 0.0f;
     int floors = 1;
+    std::vector<float> storeys;
     std::vector<Vec2> outline;
     std::vector<AuthoredSpot> spots;
     std::vector<AuthoredDoor> doors;
+
+    bool containsXZ(float x, float z) const;
 };
 
 struct AuthoredScene {
@@ -125,6 +128,8 @@ struct AuthoredScene {
     std::vector<AuthoredNavNode> navNodes;
     std::vector<AuthoredNavEdge> navEdges;
     std::vector<AuthoredBuilding> buildings;
+
+    int buildingContaining(Vec3 pos, int& outStorey, float& outFloorY, float& outCeilingY) const;
 };
 
 bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err = nullptr);

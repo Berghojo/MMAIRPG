@@ -184,6 +184,14 @@ void parseBuildings(const JsonValue& root, AuthoredScene& out) {
         b.use = strOr(bv, "use");
         b.baseY = floatOr(bv, "baseY", 0.0f);
         b.floors = int(floatOr(bv, "floors", 1.0f));
+        if (const JsonValue* st = bv.get("storeys"); st && st->type == JsonValue::Array)
+            for (const JsonValue& p : st->arr)
+                if (p.type == JsonValue::Number) b.storeys.push_back(float(p.n));
+        if (b.storeys.empty()) {
+            for (int f = 0; f < std::max(1, b.floors); ++f) b.storeys.push_back(b.baseY + (f == 0 ? 0.0f : 4.0f + float(f - 1) * 3.4f));
+        }
+        const float defaultRoof = b.storeys.back() + (b.floors == 1 ? 4.0f : 3.4f);
+        b.roofY = floatOr(bv, "roofY", defaultRoof);
         if (const JsonValue* o = bv.get("outline"); o && o->type == JsonValue::Array)
             for (const JsonValue& p : o->arr) b.outline.push_back({numberAt(p, 0), numberAt(p, 1)});
         if (const JsonValue* s = bv.get("spots"); s && s->type == JsonValue::Array)
@@ -210,23 +218,24 @@ uint8_t lodFromName(const std::string& s) {
     return LOD_ALWAYS;
 }
 
-/** props.bin: optionally "MMPZ" + u32 raw size + zlib stream; little-endian records of u16 glb index, u8 flags (1 collides, 2 walkable, 4 shadow, 8 visible), u8 lod, f32 pos[3], yaw, scale[3], anchor[3]. */
 void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<AuthoredProp>& out) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return;
     std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    if (data.size() >= 8 && std::memcmp(data.data(), "MMPZ", 4) == 0) {
+    bool v2 = false;
+    if (data.size() >= 8 && (std::memcmp(data.data(), "MMPZ", 4) == 0 || std::memcmp(data.data(), "MMP2", 4) == 0)) {
+        v2 = std::memcmp(data.data(), "MMP2", 4) == 0;
         uint32_t raw = 0;
         std::memcpy(&raw, data.data() + 4, 4);
         std::vector<uint8_t> unpacked;
         if (!inflateZlibData(reinterpret_cast<const uint8_t*>(data.data()) + 8, data.size() - 8, unpacked, raw)) return;
         data.assign(unpacked.begin(), unpacked.end());
     }
-    constexpr size_t REC = 44;
-    const size_t n = data.size() / REC;
+    const size_t recSize = v2 ? 48 : 44;
+    const size_t n = data.size() / recSize;
     out.reserve(out.size() + n);
     for (size_t k = 0; k < n; ++k) {
-        const char* r = data.data() + k * REC;
+        const char* r = data.data() + k * recSize;
         uint16_t glb = 0;
         float v[10];
         std::memcpy(&glb, r, 2);
@@ -244,11 +253,50 @@ void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<A
         pr.rotEuler = {0.0f, v[3], 0.0f};
         pr.scale = {v[4], v[5], v[6]};
         pr.anchor = {v[7], v[8], v[9]};
+        if (v2) {
+            int16_t bld = -1;
+            int8_t st = -1;
+            std::memcpy(&bld, r + 44, 2);
+            std::memcpy(&st, r + 46, 1);
+            pr.building = bld;
+            pr.storey = st;
+        }
         out.push_back(std::move(pr));
     }
 }
 
 }  // namespace
+
+bool AuthoredBuilding::containsXZ(float x, float z) const {
+    const size_t n = outline.size();
+    if (n < 3) return false;
+    bool inside = false;
+    for (size_t i = 0, j = n - 1; i < n; j = i++) {
+        const Vec2 a = outline[i], b = outline[j];
+        if (((a.y > z) != (b.y > z)) && (x < (b.x - a.x) * (z - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+    }
+    return inside;
+}
+
+int AuthoredScene::buildingContaining(Vec3 pos, int& outStorey, float& outFloorY, float& outCeilingY) const {
+    outStorey = -1;
+    outFloorY = pos.y;
+    outCeilingY = pos.y + 4.0f;
+    for (size_t i = 0; i < buildings.size(); ++i) {
+        const AuthoredBuilding& b = buildings[i];
+        if (pos.y < b.baseY - 0.6f || pos.y > b.roofY + 0.4f) continue;
+        if (!b.containsXZ(pos.x, pos.z)) continue;
+        int storey = 0;
+        for (size_t k = 0; k < b.storeys.size(); ++k) {
+            if (pos.y >= b.storeys[k] - 0.5f) storey = int(k);
+        }
+        outStorey = storey;
+        outFloorY = b.storeys[size_t(storey)];
+        outCeilingY = size_t(storey + 1) < b.storeys.size() ? b.storeys[size_t(storey + 1)] : b.roofY;
+        return int(i);
+    }
+    return -1;
+}
 
 bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err) {
     std::ifstream f(jsonPath, std::ios::binary);

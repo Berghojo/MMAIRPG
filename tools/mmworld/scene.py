@@ -358,6 +358,48 @@ def kit_path(style, name):
     return f"models/env/kit/{style}/{name}.glb"
 
 
+POLYHAVEN_PROTECTED = {
+    "models/env/kit/any/prop_lamp_post.glb",
+    "models/env/kit/any/prop_bench.glb",
+    "models/env/kit/any/prop_barrels.glb",
+    "models/env/kit/any/prop_crates.glb",
+    "models/env/kit/any/prop_statue.glb",
+    "models/env/kit/any/prop_bush_wild.glb",
+    "models/env/kit/any/prop_bush_moss.glb",
+    "models/env/kit/any/prop_planter_iron.glb",
+    "models/env/kit/any/prop_planter_baroque.glb",
+    "models/env/kit/furniture/bench.glb",
+    "models/env/kit/furniture/barrel.glb",
+    "models/env/kit/furniture/crate.glb",
+    "models/env/kit/furniture/crate_stack.glb",
+    "models/env/kit/furniture/stove.glb",
+    "models/env/kit/furniture/lamp.glb",
+    "models/env/kit/furniture/bookcase.glb",
+    "models/env/kit/furniture/shelf.glb",
+    "models/env/kit/furniture/table.glb",
+    "models/env/kit/furniture/counter.glb",
+    "models/env/kit/furniture/lab_bench.glb",
+    "models/env/kit/furniture/workbench.glb",
+    "models/env/kit/furniture/bed.glb",
+    "models/env/kit/furniture/chair.glb",
+    "models/env/kit/furniture/desk.glb",
+    "models/env/kit/furniture/sacks.glb",
+}
+
+BLENDER_HERO_PROTECTED = {
+    "models/env/kit/any/prop_clocktower_imperial.glb",
+    "models/env/kit/any/prop_reactor_cathedral.glb",
+    "models/env/kit/any/prop_aether_observatory.glb",
+    "models/env/kit/any/prop_blast_furnace_titan.glb",
+    "models/env/kit/any/prop_lighthouse_harbor.glb",
+    "models/env/kit/any/prop_viaduct_arch_gate.glb",
+    "models/env/kit/any/prop_grand_wind_mill.glb",
+    "models/env/kit/any/prop_airship.glb",
+    "models/env/kit/any/prop_ship.glb",
+    "models/env/kit/any/prop_statue_colossus.glb",
+}
+
+
 class District:
     def __init__(self, map_id, name, motto, terrain, bounds, sky="maps/sky_aetherhaven.png", underground=False, fog=(0.34, 0.40, 0.48),
                  fog_density=0.0035):
@@ -382,6 +424,8 @@ class District:
         self.owner = None
         self.node_fine, self.node_coarse, self.fp_grid = {}, {}, {}
         self.street_grid = {}
+        self.wall_openings = []
+        self.deferred_walls = []
 
     def module(self, style, kind, h):
         if h >= kit.HALL:
@@ -405,11 +449,11 @@ class District:
         KIT_MODULES[path] = ("collision", f"stair_{int(round(rise * 10))}")
         return path
 
-    def instance(self, glb, pos, yaw, layer="solid", scale=(1, 1, 1)):
+    def instance(self, glb, pos, yaw, layer="solid", scale=(1, 1, 1), storey=-1):
         if glb.endswith("stairwell_guard.glb"):
             glb = "models/kitcol/stairwell_guard.glb"
             KIT_MODULES[glb] = ("collision", "stairwell_guard")
-        self.instances.append((glb, tuple(float(v) for v in pos), float(yaw), layer, tuple(float(v) for v in scale), self.owner))
+        self.instances.append((glb, tuple(float(v) for v in pos), float(yaw), layer, tuple(float(v) for v in scale), self.owner, int(storey)))
 
     def prop(self, name, x, z, yaw=0.0, y=None, layer="solid", scale=(1, 1, 1)):
         y = self.terrain.height(x, z) if y is None else y
@@ -419,8 +463,7 @@ class District:
     def lamp(self, x, z, yaw=0.0, y=None):
         y = self.prop("lamp_post", x, z, yaw, y, "deco")
         fx, fz = math.sin(yaw) * 0.55, math.cos(yaw) * 0.55
-        self.light((x + fx, y + 3.4, z + fz), 11.0, (1.0, 0.66, 0.34), 2.6)
-        self.collider_cylinder(x, y, z, 0.15, 3.0)
+        self.light((x + fx, y + 3.4, z + fz), 12.0, (1.0, 0.66, 0.34), 2.8)
         self.poi("lamp", (x, y, z), yaw)
 
     def light(self, pos, radius, color, intensity):
@@ -492,9 +535,38 @@ class District:
             self.nav_edge(n, best, 2.0)
         return n
 
-    def weld(self, reach=11.0, rise=1.6):
-        from .skybridges import connect_skybridges
-        self.skybridges = connect_skybridges(self)
+    def add_wall_opening(self, p0, p1, half_width, extend=2.5):
+        dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+        L = math.hypot(dx, dz)
+        if L > 1e-6:
+            ux, uz = dx / L, dz / L
+            p0 = (p0[0] - ux * extend, p0[1] - uz * extend)
+            p1 = (p1[0] + ux * extend, p1[1] + uz * extend)
+        self.wall_openings.append((float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]), float(half_width)))
+
+    def point_in_opening(self, x, z, skip_street=None):
+        for ax, az, bx, bz, hw in self.wall_openings:
+            dx, dz = bx - ax, bz - az
+            ll = max(dx * dx + dz * dz, 1e-9)
+            t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ll))
+            if math.hypot(x - (ax + t * dx), z - (az + t * dz)) <= hw:
+                return True
+        for st in self.streets_near(x - 10.0, z - 10.0, x + 10.0, z + 10.0):
+            if st is skip_street:
+                continue
+            hw = st.width * 0.5 + 1.0
+            seg_a, seg_b = st.pts[:-1], st.pts[1:]
+            dx, dz = seg_b[:, 0] - seg_a[:, 0], seg_b[:, 1] - seg_a[:, 1]
+            ll = np.maximum(dx * dx + dz * dz, 1e-9)
+            t = np.clip(((x - seg_a[:, 0]) * dx + (z - seg_a[:, 1]) * dz) / ll, 0.0, 1.0)
+            if float(np.hypot(x - (seg_a[:, 0] + t * dx), z - (seg_a[:, 1] + t * dz)).min()) <= hw:
+                return True
+        return False
+
+    def weld(self, reach=12.0, rise=1.6):
+        for fn in self.deferred_walls:
+            fn()
+        self.deferred_walls.clear()
         degree = [0] * len(self.nodes)
         linked = set()
         for a, b, _, _ in self.edges:
@@ -549,6 +621,8 @@ class District:
                facing=(p1[0] - p0[0], 0, p1[1] - p0[1]))
 
     def collider_cylinder(self, x, y, z, r, h):
+        if r > 0.45:
+            return
         pts = [(x + math.cos(a) * r, z + math.sin(a) * r) for a in np.linspace(0, 2 * math.pi, 7)[:-1]]
         for i in range(6):
             a, b = pts[i], pts[(i + 1) % 6]
@@ -556,14 +630,22 @@ class District:
                               facing=((a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z))
 
     def footing(self, b, bottom):
-        corners = [b.world(x, 0, z) for x, z in ((0, 0), (b.W, 0), (b.W, -b.D), (0, -b.D))]
-        outline = [(c[0], c[2]) for c in corners]
         material = kit.STYLES[b.style]["ground"]
-        n = len(outline)
-        for i in range(n):
-            a, c = outline[i], outline[(i + 1) % n]
-            self.structure.quad(material, (a[0], bottom, a[1]), (c[0], bottom, c[1]), (c[0], b.base_y + 0.02, c[1]), (a[0], b.base_y + 0.02, a[1]),
-                                facing=self._outward(outline, i))
+        side_names = ("front", "right", "back", "left")
+        door_bays = {(side, bay) for (side, bay, floor) in b.doors if floor == 0}
+        for s_idx, s_name in enumerate(side_names):
+            n_bays = b.bw if s_idx in (0, 2) else b.bd
+            for i in range(n_bays):
+                if (s_name, i) in door_bays or (b.arcade and s_idx == 0):
+                    continue
+                x0, z0, nx, nz = b._side_point(s_name, float(i))
+                x1, z1, _, _ = b._side_point(s_name, float(i + 1))
+                w0 = b.world(x0, 0.0, z0)
+                w1 = b.world(x1, 0.0, z1)
+                wn = b.world(x0 + nx, 0.0, z0 + nz)
+                out_dir = (wn[0] - w0[0], 0.0, wn[2] - w0[2])
+                self.structure.quad(material, (w0[0], bottom, w0[2]), (w1[0], bottom, w1[2]), (w1[0], b.base_y + 0.01, w1[2]),
+                                    (w0[0], b.base_y + 0.01, w0[2]), facing=out_dir)
 
     @staticmethod
     def _outward(outline, i):
@@ -579,6 +661,7 @@ class District:
         b = Building(name, x, z, yaw, bays_w, bays_d, floors, base_y, style, use, ground_at=self.terrain.height, **kw)
         self.records[name] = {"name": name, "use": use, "style": style, "spots": [], "doors": [], "floors": floors,
                               "outline": [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in b.footprint()], "baseY": round(float(base_y), 3),
+                              "roofY": round(float(base_y + b.top()), 3),
                               "storeys": [round(float(base_y + b.storey_base(k)), 3) for k in range(floors)]}
         self.buildings.append(b)
         self.add_footprint(b.footprint(0.3))
@@ -650,8 +733,7 @@ class District:
     def ground_material(self, x, z, y, slope):
         if self.ground_rule is not None:
             return self.ground_rule(x, z, y, slope)
-        mats = np.where(slope < 0.72, "rock", np.where(slope < 0.9, "dirt", "grass"))
-        return mats
+        return np.where(slope < 0.72, "rock", np.where(slope < 0.9, "dirt", "grass"))
 
 
 def _grid_keys(poly, cell):
@@ -679,6 +761,9 @@ def write_kit():
     tex = write_material_textures(TEX_DIR)
     count = 0
     for path, (style, name) in sorted(KIT_MODULES.items()):
+        full = os.path.join(ASSETS, path)
+        if (path in POLYHAVEN_PROTECTED or path in BLENDER_HERO_PROTECTED) and os.path.exists(full):
+            continue
         if style == "collision":
             if name.startswith("stair_"):
                 mesh = kit.stair_flights(int(name.split("_")[1]) / 10.0)[1]
@@ -686,6 +771,6 @@ def write_kit():
                 mesh = kit.stairwell_guard()
         else:
             mesh = kit_mesh(style, name)
-        write_glb(os.path.join(ASSETS, path), mesh, TEX_DIR, tex)
+        write_glb(full, mesh, TEX_DIR, tex)
         count += 1
     return count

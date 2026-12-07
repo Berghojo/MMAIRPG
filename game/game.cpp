@@ -672,6 +672,33 @@ bool Game::triggerElevator(int index) {
 }
 
 bool Game::teleportInsideBuilding(int index) {
+    if (authoredMap_.loaded && !authoredMap_.scene.buildings.empty()) {
+        int chosen = -1;
+        if (index >= 0 && index < int(authoredMap_.scene.buildings.size()) && !authoredMap_.scene.buildings[size_t(index)].doors.empty()) {
+            chosen = index;
+        } else {
+            for (size_t i = 0; i < authoredMap_.scene.buildings.size(); ++i)
+                if (!authoredMap_.scene.buildings[i].doors.empty()) {
+                    chosen = int(i);
+                    break;
+                }
+        }
+        if (chosen < 0) return false;
+        const AuthoredBuilding& ab = authoredMap_.scene.buildings[size_t(chosen)];
+        const AuthoredDoor& d = ab.doors[0];
+        const Vec2 inward = normalize(Vec2{d.inside.x - d.outside.x, d.inside.z - d.outside.z});
+        Vec3 pos = {d.inside.x + inward.x * 0.8f, d.inside.y, d.inside.z + inward.y * 0.8f};
+        float fy = pos.y;
+        if (authoredMap_.collision.groundHeight(pos.x, pos.z, pos.y, 1.0f, fy)) pos.y = fy;
+        Actor& p = sim_->player();
+        p.anim.pos = pos;
+        p.anim.yaw = std::atan2(inward.x, inward.y);
+        p.anim.velocity = {0, 0};
+        camFocus_ = p.anim.pos + Vec3{0, 1.55f, 0};
+        camYaw_ = std::atan2(-inward.x, -inward.y);
+        renderer_->invalidateShadows();
+        return true;
+    }
     if (city_.interiors.empty()) return false;
     int chosen = -1;
     if (index >= 0 && index < int(city_.interiors.size()) && city_.interiors[size_t(index)].walkable() &&
@@ -1843,6 +1870,9 @@ bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec
 }  // namespace
 
 void Game::updateCamera(float dt) {
+    activeIndoorBuilding_ = -1;
+    activeIndoorStorey_ = -1;
+    if (renderer_) renderer_->cameraCutaway = {0.0f, 0.0f, 0.0f, 0.0f};
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
@@ -1858,22 +1888,57 @@ void Game::updateCamera(float dt) {
         return;
     }
     const Actor& p = sim_->player();
-    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
-    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;  // species and height slider
+    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
+    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
     const Vec3 target = p.anim.pos + Vec3{0, (portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f) * tall, 0};
     const float k = 1.0f - std::exp(-dt * 12.0f);
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const Vec3 pivot = camFocus_ + right * (portrait ? 0.0f : SHOULDER_OFFSET);  // over-the-shoulder
-    // pull in when terrain (or a dungeon wall) blocks the view
+    const Vec3 pivot = camFocus_ + right * (portrait ? 0.0f : SHOULDER_OFFSET);
     float dist = camDistSmooth_;
     const Ground& ground = sim_->ground();
     const bool inside = sim_->run().active;
+    if (authoredMap_.loaded && !inside && !portrait) {
+        int storey = -1;
+        float floorY = p.anim.pos.y, ceilY = p.anim.pos.y + 4.0f;
+        const int bld = authoredMap_.scene.buildingContaining(p.anim.pos + Vec3{0, 0.5f, 0}, storey, floorY, ceilY);
+        activeIndoorBuilding_ = bld;
+        activeIndoorStorey_ = storey;
+        if (bld >= 0) dist = std::min(dist, 3.6f);
+        const Vec3 rayOrigins[3] = {pivot, pivot + right * 0.16f, pivot - right * 0.16f};
+        for (const Vec3& ro : rayOrigins) {
+            float hitT = dist;
+            Vec3 hitN{0, 1, 0};
+            if (authoredMap_.collision.raycast(ro, back, dist, hitT, &hitN)) {
+                const Vec3 hitPos = ro + back * hitT;
+                const bool ignoreUpperCutaway = bld >= 0 && hitPos.y >= ceilY - 0.12f;
+                if (!ignoreUpperCutaway) dist = std::min(dist, std::max(0.85f, hitT - 0.28f));
+            }
+        }
+        Vec3 eye = pivot + back * dist;
+        const float floorAtEye = ground.height(eye.x, eye.z, p.anim.pos.y);
+        eye.y = std::max(eye.y, floorAtEye + 0.35f);
+        if (bld >= 0) {
+            eye.y = std::max(eye.y, floorY + 0.55f);
+            if (renderer_) renderer_->cameraCutaway = {p.anim.pos.x, p.anim.pos.y + 1.15f, p.anim.pos.z, 0.95f};
+        } else if (renderer_) {
+            float occT = dist;
+            if (authoredMap_.collision.raycast(pivot, back, dist - 0.15f, occT))
+                renderer_->cameraCutaway = {p.anim.pos.x, p.anim.pos.y + 1.15f, p.anim.pos.z, 0.70f};
+        }
+        shake_ *= std::exp(-dt * 9.0f);
+        const float tt = p.anim.time;
+        const Vec3 jolt = Vec3{std::sin(tt * 71.0f), std::sin(tt * 53.0f + 1.3f), 0} * (shake_ * 0.06f);
+        camera_.eye = eye + jolt;
+        camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.5f;
+        camera_.fovY = CAMERA_FOV;
+        camera_.zNear = 0.08f;
+        return;
+    }
     for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
         const Vec3 q = pivot + back * (camDistSmooth_ * s);
-        // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
         const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
         const bool inHouse = !inside && cameraBlockedByBuilding(city_, p.anim.pos, q);
         if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
@@ -1888,7 +1953,6 @@ void Game::updateCamera(float dt) {
             eye.x = clamped.x, eye.z = clamped.y;
         }
     eye.y = std::max(eye.y, ground.height(eye.x, eye.z) + 0.4f);
-    // shake on big hits: a few cm, deterministic wobble from the sim clock, decays quickly
     shake_ *= std::exp(-dt * 9.0f);
     const float tt = p.anim.time;
     const Vec3 jolt = Vec3{std::sin(tt * 71.0f), std::sin(tt * 53.0f + 1.3f), 0} * (shake_ * 0.06f);
@@ -1966,7 +2030,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
-    if (authoredMap_.loaded) worldStream_.update(camera_, renderer_->staticPbrScene);
+    if (authoredMap_.loaded) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;
