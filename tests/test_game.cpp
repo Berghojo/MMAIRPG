@@ -6606,21 +6606,85 @@ TEST("Bewegung: Dampfschub verleiht Auftrieb beim Halten der Leertaste und verbr
     in.jump = false;
     float maxY = sim.player().anim.pos.y;
     bool boosted = false;
-    for (int f = 0; f < 180; ++f) {
+    for (int f = 0; f < 660; ++f) {
         sim.update(1.0f / 60.0f, in);
         maxY = std::max(maxY, sim.player().anim.pos.y);
         if (sim.player().steamBoosting) boosted = true;
     }
     CHECK(boosted);
-    CHECK(maxY - baseY > 12.0f);
+    CHECK(maxY - baseY > 60.0f);
     CHECK(sim.player().steam < 1.0f);
     CHECK(!sim.player().steamBoosting);
     in.jumpHeld = false;
-    for (int f = 0; f < 300 && sim.player().anim.airborne; ++f) sim.update(1.0f / 60.0f, in);
+    for (int f = 0; f < 420 && sim.player().anim.airborne; ++f) sim.update(1.0f / 60.0f, in);
     CHECK(!sim.player().anim.airborne);
     const float landedSteam = sim.player().steam;
     for (int f = 0; f < 120; ++f) sim.update(1.0f / 60.0f, in);
-    CHECK(sim.player().steam > landedSteam + 20.0f);
+    CHECK(sim.player().steam > landedSteam + 80.0f);
+}
+
+TEST("Bewegung: Autorenszene erlaubt Stufen, Schwellen, tiefe Lagen, Wandgleiten und Sprung") {
+    auto addBox = [](MeshData& m, Vec3 mn, Vec3 mx) {
+        auto q = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+            const Vec3 n = normalize(cross(b - a, c - a));
+            const uint32_t i0 = m.vertex(a, n, 0, 0);
+            const uint32_t i1 = m.vertex(b, n, 1, 0);
+            const uint32_t i2 = m.vertex(c, n, 1, 1);
+            const uint32_t i3 = m.vertex(d, n, 0, 1);
+            m.indices.push_back(i0);
+            m.indices.push_back(i1);
+            m.indices.push_back(i2);
+            m.indices.push_back(i0);
+            m.indices.push_back(i2);
+            m.indices.push_back(i3);
+        };
+        q({mn.x, mx.y, mn.z}, {mn.x, mx.y, mx.z}, {mx.x, mx.y, mx.z}, {mx.x, mx.y, mn.z});
+        q({mn.x, mn.y, mn.z}, {mx.x, mn.y, mn.z}, {mx.x, mn.y, mx.z}, {mn.x, mn.y, mx.z});
+        q({mn.x, mn.y, mx.z}, {mx.x, mn.y, mx.z}, {mx.x, mx.y, mx.z}, {mn.x, mx.y, mx.z});
+        q({mx.x, mn.y, mn.z}, {mn.x, mn.y, mn.z}, {mn.x, mx.y, mn.z}, {mx.x, mx.y, mn.z});
+        q({mx.x, mn.y, mx.z}, {mx.x, mn.y, mn.z}, {mx.x, mx.y, mn.z}, {mx.x, mx.y, mx.z});
+        q({mn.x, mn.y, mn.z}, {mn.x, mn.y, mx.z}, {mn.x, mx.y, mx.z}, {mn.x, mx.y, mn.z});
+    };
+
+    MeshData world;
+    addBox(world, {-20.0f, -16.0f, -20.0f}, {20.0f, -15.0f, 20.0f});
+    addBox(world, {-4.0f, -15.0f, 2.0f}, {4.0f, -14.83f, 3.0f});
+    addBox(world, {-4.0f, -15.0f, 3.0f}, {4.0f, -14.45f, 20.0f});
+    addBox(world, {-6.0f, -15.0f, -6.0f}, {6.0f, -12.0f, -5.5f});
+    addBox(world, {6.0f, -15.0f, 1.5f}, {10.0f, -14.1f, 2.5f});
+    MeshCollisionBvh col;
+    col.addMesh(world, Mat4{});
+    col.build();
+
+    Heightfield hf;
+    hf.seed = 1337;
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.setAuthoredCollision(&col);
+    sim.spawnPlayer("Test", {0.0f, 0.0f});
+    CHECK_NEAR(sim.player().anim.pos.y, -15.0f, 1e-2);
+
+    game::PlayerInput in;
+    in.move = {0.0f, 1.0f};
+    for (int f = 0; f < 120; ++f) sim.update(1.0f / 60.0f, in);
+    CHECK(sim.player().anim.pos.z > 4.0f);
+    CHECK_NEAR(sim.player().anim.pos.y, -14.45f, 1e-2);
+
+    sim.player().anim.pos = {0.0f, -15.0f, -4.5f};
+    sim.player().anim.velocity = {0.0f, 0.0f};
+    in.move = {0.707f, -0.707f};
+    for (int f = 0; f < 60; ++f) sim.update(1.0f / 60.0f, in);
+    CHECK(sim.player().anim.pos.x > 1.5f);
+    CHECK(sim.player().anim.pos.z >= -5.5f);
+
+    sim.player().anim.pos = {8.0f, -15.0f, 0.0f};
+    sim.player().anim.velocity = {0.0f, game::PLAYER_RUN};
+    in.move = {0.0f, 1.0f};
+    in.jump = true;
+    sim.update(1.0f / 60.0f, in);
+    in.jump = false;
+    for (int f = 0; f < 90; ++f) sim.update(1.0f / 60.0f, in);
+    CHECK(sim.player().anim.pos.z > 2.6f);
 }
 
 

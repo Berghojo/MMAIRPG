@@ -19,6 +19,7 @@
 #include "engine/render/renderer.hpp"
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "engine/world/camera_collision.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
@@ -369,6 +370,7 @@ private:
     bool captureClick_ = false;
     int lockTarget_ = 0;
     mm::Vec3 camFocus_;
+    mm::CameraCollisionState camColState_;
     bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
     float shake_ = 0;  // camera shake on big hits (decays)
     // per-actor visual state (client only): hit-stop, steam bursts, the death impact

@@ -421,6 +421,7 @@ void shadeScannedMetal(inout Surface s, inout vec3 N, vec3 wp, float batchSeed) 
   s.ao *= u.ao;
   N = u.normal;
 }
+)" + R"(
 void conceptWear(inout Surface s, int type, float curv, vec3 N) {
   float n = 0.5 + 0.5 * th_noised(v_tri.xy * 9.0 + v_tri.z * 7.0 + abs(v_material.w) * 3.1).x;
   float fine = 0.5 + 0.5 * th_noised(v_tri.xy * 34.0 + v_tri.z * 29.0).x;

@@ -15,7 +15,9 @@ DISTRICTS = ("innenstadt", "industriebezirk", "hafenviertel", "dietiefe", "wisse
 
 
 def main():
-    wanted = sys.argv[1:] or DISTRICTS
+    args = sys.argv[1:]
+    no_kit = "--no-kit" in args
+    wanted = [a for a in args if a != "--no-kit"] or DISTRICTS
     import importlib
     for name in wanted:
         t0 = time.time()
@@ -24,7 +26,8 @@ def main():
         stats = district.write()
         print(f"{name}: {len(district.buildings)} Gebaeude, {len(district.instances)} Module, {len(district.nodes)} Wegpunkte, "
               f"Dreiecke {stats}, Wachstum {getattr(district, 'sprawl', None)}, {time.time() - t0:.1f} s")
-    print(f"Baukasten: {write_kit()} Module")
+    if not no_kit:
+        print(f"Baukasten: {write_kit()} Module")
 
 
 if __name__ == "__main__":

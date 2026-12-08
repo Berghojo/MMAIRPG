@@ -24,6 +24,8 @@
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "engine/world/camera_collision.hpp"
+#include "engine/world/mesh_collision.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -1237,5 +1239,170 @@ TEST("GLB-Loader: laedt Multi-Material-GLB mit Knotentransformationen, Farben un
             }
             CHECK_EQ(sum, 255);
         }
+    }
+}
+
+namespace {
+void appendQuad(MeshData& m, Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+    const Vec3 n = normalize(cross(b - a, c - a));
+    const uint32_t i0 = m.vertex(a, n, 0, 0);
+    const uint32_t i1 = m.vertex(b, n, 1, 0);
+    const uint32_t i2 = m.vertex(c, n, 1, 1);
+    const uint32_t i3 = m.vertex(d, n, 0, 1);
+    m.indices.push_back(i0);
+    m.indices.push_back(i1);
+    m.indices.push_back(i2);
+    m.indices.push_back(i0);
+    m.indices.push_back(i2);
+    m.indices.push_back(i3);
+}
+
+void appendBox(MeshData& m, Vec3 mn, Vec3 mx) {
+    appendQuad(m, {mn.x, mx.y, mn.z}, {mn.x, mx.y, mx.z}, {mx.x, mx.y, mx.z}, {mx.x, mx.y, mn.z});
+    appendQuad(m, {mn.x, mn.y, mn.z}, {mx.x, mn.y, mn.z}, {mx.x, mn.y, mx.z}, {mn.x, mn.y, mx.z});
+    appendQuad(m, {mn.x, mn.y, mx.z}, {mx.x, mn.y, mx.z}, {mx.x, mx.y, mx.z}, {mn.x, mx.y, mx.z});
+    appendQuad(m, {mx.x, mn.y, mn.z}, {mn.x, mn.y, mn.z}, {mn.x, mx.y, mn.z}, {mx.x, mx.y, mn.z});
+    appendQuad(m, {mx.x, mn.y, mx.z}, {mx.x, mn.y, mn.z}, {mx.x, mx.y, mn.z}, {mx.x, mx.y, mx.z});
+    appendQuad(m, {mn.x, mn.y, mn.z}, {mn.x, mn.y, mx.z}, {mn.x, mx.y, mx.z}, {mn.x, mx.y, mn.z});
+}
+}
+
+TEST("MeshCollision: Decken blockieren nicht seitlich, hohe Waende druecken sauber, Stufen und Hallentreppe begehbar") {
+    {
+        MeshData mesh;
+        appendQuad(mesh, {-2.0f, 1.5f, -2.0f}, {2.0f, 1.5f, -2.0f}, {2.0f, 1.5f, 2.0f}, {-2.0f, 1.5f, 2.0f});
+        MeshCollisionBvh bvh;
+        bvh.addMesh(mesh, Mat4{});
+        bvh.build();
+        const Vec3 res = bvh.resolveCapsule({0.0f, 0.0f, 0.0f}, 0.38f, 1.8f);
+        CHECK_NEAR(res.x, 0.0f, 1e-4);
+        CHECK_NEAR(res.z, 0.0f, 1e-4);
+    }
+    {
+        MeshData mesh;
+        appendQuad(mesh, {-3.0f, 0.0f, 0.0f}, {3.0f, 0.0f, 0.0f}, {3.0f, 4.0f, 0.0f}, {-3.0f, 4.0f, 0.0f});
+        MeshCollisionBvh bvh;
+        bvh.addMesh(mesh, Mat4{});
+        bvh.build();
+        for (float feetY : {0.0f, 1.2f, 2.5f}) {
+            const Vec3 res = bvh.resolveCapsule({0.0f, feetY, 0.15f}, 0.38f, 1.8f);
+            CHECK(res.z >= 0.37f);
+            CHECK_NEAR(res.x, 0.0f, 1e-3);
+        }
+    }
+    {
+        MeshData mesh;
+        appendBox(mesh, {-1.0f, 0.0f, -1.0f}, {1.0f, 0.45f, 1.0f});
+        MeshCollisionBvh lowBvh;
+        lowBvh.addMesh(mesh, Mat4{});
+        lowBvh.build();
+        const Vec3 lowRes = lowBvh.resolveCapsule({0.0f, 0.0f, 1.15f}, 0.38f, 1.8f);
+        CHECK_NEAR(lowRes.z, 1.15f, 1e-3);
+
+        MeshData tall;
+        appendBox(tall, {-1.0f, 0.0f, -1.0f}, {1.0f, 0.85f, 1.0f});
+        MeshCollisionBvh tallBvh;
+        tallBvh.addMesh(tall, Mat4{});
+        tallBvh.build();
+        const Vec3 tallRes = tallBvh.resolveCapsule({0.0f, 0.0f, 1.15f}, 0.38f, 1.8f);
+        CHECK(tallRes.z >= 1.37f);
+    }
+    {
+        MeshData mesh;
+        appendQuad(mesh, {-2.0f, 2.0f, -2.0f}, {-2.0f, 2.0f, -0.05f}, {2.0f, 2.0f, -0.05f}, {2.0f, 2.0f, -2.0f});
+        appendQuad(mesh, {-2.0f, 2.0f, 0.05f}, {-2.0f, 2.0f, 2.0f}, {2.0f, 2.0f, 2.0f}, {2.0f, 2.0f, 0.05f});
+        appendQuad(mesh, {-2.0f, 0.0f, -4.0f}, {-2.0f, 0.0f, 4.0f}, {2.0f, 0.0f, 4.0f}, {2.0f, 0.0f, -4.0f});
+        MeshCollisionBvh bvh;
+        bvh.addMesh(mesh, Mat4{});
+        bvh.build();
+        float hSeam = 0.0f;
+        CHECK(bvh.supportHeight(0.0f, 0.0f, 2.0f, 0.55f, 0.18f, hSeam));
+        CHECK_NEAR(hSeam, 2.0f, 1e-3);
+        float hDrop = 0.0f;
+        CHECK(bvh.supportHeight(0.0f, 2.30f, 2.0f, 0.55f, 0.18f, hDrop));
+        CHECK_NEAR(hDrop, 0.0f, 1e-3);
+    }
+    {
+        MeshData ramp;
+        appendQuad(ramp, {-1.0f, 0.0f, 0.0f}, {-1.0f, 4.0f, 2.6f}, {1.0f, 4.0f, 2.6f}, {1.0f, 0.0f, 0.0f});
+        MeshCollisionBvh bvh;
+        bvh.addMesh(ramp, Mat4{});
+        bvh.build();
+        float hy = 0.0f;
+        Vec3 n{};
+        CHECK(bvh.groundHeight(0.0f, 1.3f, 2.0f, 0.55f, hy, &n));
+        CHECK_NEAR(hy, 2.0f, 1e-2);
+        CHECK(n.y >= 0.50f);
+        const Vec3 res = bvh.resolveCapsule({0.0f, 2.0f, 1.3f}, 0.38f, 1.8f);
+        CHECK_NEAR(res.z, 1.3f, 1e-3);
+    }
+}
+
+TEST("Kamera: Hausdach schnappt nicht hoch, Tuerdurchgang, Innenwand, Decke und sanftes Ausfahren") {
+    MeshData house;
+    appendBox(house, {-6.0f, -0.4f, -8.0f}, {6.0f, 0.0f, 6.0f});
+    appendBox(house, {-4.0f, 3.4f, -6.0f}, {4.0f, 3.8f, 0.0f});
+    appendBox(house, {-4.0f, 0.0f, -6.4f}, {4.0f, 3.4f, -6.0f});
+    appendBox(house, {-4.4f, 0.0f, -6.4f}, {-4.0f, 3.4f, 0.0f});
+    appendBox(house, {4.0f, 0.0f, -6.4f}, {4.4f, 3.4f, 0.0f});
+    appendBox(house, {-4.0f, 0.0f, -0.4f}, {-0.7f, 3.4f, 0.0f});
+    appendBox(house, {0.7f, 0.0f, -0.4f}, {4.0f, 3.4f, 0.0f});
+    appendBox(house, {-0.7f, 2.7f, -0.4f}, {0.7f, 3.4f, 0.0f});
+    MeshCollisionBvh bvh;
+    bvh.addMesh(house, Mat4{});
+    bvh.build();
+
+    {
+        CameraCollisionState st;
+        const Vec3 anchor{0.0f, 1.55f, -3.0f};
+        const CameraCollisionResult res = resolveAuthoredCamera(bvh, anchor, anchor, {0.0f, 0.25f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.55f, 4.6f, 0.016f, st);
+        CHECK(res.eye.y < 3.4f);
+        CHECK(res.eye.y > 0.25f);
+    }
+    {
+        CameraCollisionState st;
+        const Vec3 anchor{0.55f, 1.55f, -0.2f};
+        const CameraCollisionResult doorRes = resolveAuthoredCamera(bvh, anchor, anchor, {0.0f, 0.1f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.55f, 4.6f, 0.016f, st);
+        CHECK(doorRes.pivot.x < 0.7f);
+
+        const Vec3 insideAnchor{2.0f, 1.55f, -1.8f};
+        const CameraCollisionResult roomRes = resolveAuthoredCamera(bvh, insideAnchor, insideAnchor, {0.0f, 0.1f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.55f, 4.6f, 0.016f, st);
+        CHECK(roomRes.eye.z < -0.4f);
+    }
+    {
+        CameraCollisionState st;
+        const Vec3 nearWall{0.0f, 1.55f, -5.60f};
+        const CameraCollisionResult res = resolveAuthoredCamera(bvh, nearWall, nearWall, {0.0f, 0.0f, -1.0f}, {-1.0f, 0.0f, 0.0f}, 0.55f, 4.6f, 0.016f, st);
+        CHECK(res.eye.z > -6.0f);
+        CHECK(res.reach < 0.40f);
+    }
+    {
+        CameraCollisionState st;
+        const Vec3 anchor{0.0f, 1.55f, -3.0f};
+        const CameraCollisionResult high = resolveAuthoredCamera(bvh, anchor, anchor, {0.0f, 0.85f, 0.52f}, {1.0f, 0.0f, 0.0f}, 0.55f, 4.6f, 0.016f, st);
+        CHECK(high.eye.y <= 3.4f - 0.10f);
+        const CameraCollisionResult low = resolveAuthoredCamera(bvh, anchor, anchor, {0.0f, -0.65f, 0.75f}, {1.0f, 0.0f, 0.0f}, 0.55f, 4.6f, 0.016f, st);
+        CHECK(low.eye.y >= 0.25f);
+        CHECK(low.eye.y < 3.4f);
+    }
+    {
+        CameraCollisionState st;
+        const Vec3 outside{0.0f, 1.55f, 3.0f};
+        const CameraCollisionResult r0 = resolveAuthoredCamera(bvh, outside, outside, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.0f, 4.6f, 0.016f, st);
+        CHECK_NEAR(r0.reach, 4.6f, 1e-3);
+        const Vec3 facingWall{2.0f, 1.55f, -1.6f};
+        const CameraCollisionResult r1 = resolveAuthoredCamera(bvh, facingWall, facingWall, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.0f, 4.6f, 0.016f, st);
+        CHECK(r1.reach < 1.1f);
+        const CameraCollisionResult r2 = resolveAuthoredCamera(bvh, facingWall, facingWall, {0.0f, 0.0f, -1.0f}, {-1.0f, 0.0f, 0.0f}, 0.0f, 4.6f, 0.05f, st);
+        CHECK(r2.reach > r1.reach);
+        CHECK(r2.reach < 4.3f);
+    }
+    {
+        CameraCollisionState st;
+        const Vec3 anchor{2.0f, 1.55f, -1.5f};
+        const Vec3 lagged{2.0f, 1.55f, 1.5f};
+        const CameraCollisionResult res = resolveAuthoredCamera(bvh, anchor, lagged, {0.0f, 0.0f, -1.0f}, {-1.0f, 0.0f, 0.0f}, 0.0f, 2.0f, 0.016f, st);
+        CHECK(res.focus.z < -0.4f);
+        CHECK(res.eye.z < -0.4f);
     }
 }

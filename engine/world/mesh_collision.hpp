@@ -57,6 +57,7 @@ public:
     size_t instanceCount() const { return instances_.size(); }
 
     bool groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal = nullptr) const;
+    bool supportHeight(float x, float z, float refY, float maxStepUp, float footRadius, float& outY, Vec3* outNormal = nullptr) const;
     Vec3 resolveCapsule(Vec3 feetPos, float radius, float height) const;
     bool raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal = nullptr) const;
 

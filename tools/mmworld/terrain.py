@@ -111,6 +111,7 @@ class Layer:
             X, Z = np.meshgrid(self.xs, self.zs[j0:j0 + 256])
             self.natural[j0:j0 + 256] = relief(X, Z)
         self.h = self.natural.copy()
+        self.ceil = np.full((self.rows, self.cols), np.inf)
         self.pad = max(0.6, cell * 0.7)
 
     @property
@@ -196,7 +197,7 @@ class Terrain:
     def natural_heights(self, x, z):
         return self._query("natural", x, z)
 
-    def grade_corridor(self, pts, heights, half_width, shoulder, blend_limit=None, under=0.08):
+    def grade_corridor(self, pts, heights, half_width, shoulder, blend_limit=None, under=0.14):
         pts = np.asarray(pts, np.float64)
         heights = np.asarray(heights, np.float64)
         for l in self.layers:
@@ -224,10 +225,12 @@ class Terrain:
                     B = np.where(closer, d, B)
                     L = np.where(closer, heights[k] + (heights[k + 1] - heights[k]) * t, L)
                 best[bj, bi], level[bj, bi] = B, L
-            H, N = l.h[sj, si], l.natural[sj, si]
+            H, N, C = l.h[sj, si], l.natural[sj, si], l.ceil[sj, si]
             core_r = half_width + pad
             core = best <= core_r
-            H[core] = level[core] - under
+            target = level - under
+            C[core] = np.minimum(C[core], target[core])
+            H[core] = np.minimum(target[core], C[core])
             band = (~core) & (best < half_width + shoulder)
             w = smoothstep(core_r, half_width + shoulder, best)
             blended = level + (N - level) * w
@@ -235,11 +238,13 @@ class Terrain:
                 steep = np.abs(N - level) > blend_limit
                 band &= ~steep
                 wall_band = (~core) & (best < core_r + 1.0) & steep
-                H[wall_band] = np.where(N[wall_band] > level[wall_band], N[wall_band], np.minimum(H[wall_band], level[wall_band] - under))
+                H[wall_band] = np.where(N[wall_band] > level[wall_band], N[wall_band], np.minimum(H[wall_band], target[wall_band]))
             H[band] = blended[band]
+            H = np.minimum(H, C)
             l.h[sj, si] = H
+            l.ceil[sj, si] = C
 
-    def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.08):
+    def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.14):
         poly = np.asarray(poly, np.float64)
         ring = [tuple(p) for p in poly]
         for l in self.layers:
@@ -249,15 +254,119 @@ class Terrain:
             if win is None:
                 continue
             X, Z = l.grid_xz(*win)
-            H, N = l.h[win], l.natural[win]
+            H, N, C = l.h[win], l.natural[win], l.ceil[win]
             d = polygon_distance(X, Z, ring)
             core = d <= m
-            H[core] = np.minimum(H[core], y - under) if dig_only else y - under
+            target = y - under
+            C[core] = np.minimum(C[core], target)
+            H[core] = np.minimum(H[core], target) if dig_only else np.minimum(target, C[core])
             if shoulder > 0:
                 band = (~core) & (d < reach)
                 w = smoothstep(m, reach, d)
                 H[band] = (y + (N - y) * w)[band]
+            H = np.minimum(H, C)
             l.h[win] = H
+            l.ceil[win] = C
+
+    def recess_triangles(self, v0, v1, v2, clearance=0.10):
+        """Lowers every terrain vertex belonging to a cell overlapped by an upward-facing triangle (v0, v1, v2)
+        so terrain triangles stay at least `clearance` metres below the paved surface."""
+        if len(v0) == 0:
+            return
+        v0 = np.asarray(v0, np.float64)
+        v1 = np.asarray(v1, np.float64)
+        v2 = np.asarray(v2, np.float64)
+        n = np.cross(v1 - v0, v2 - v0)
+        norm = np.linalg.norm(n, axis=1)
+        valid = (norm > 1e-5) & (n[:, 1] / np.maximum(norm, 1e-9) > 0.5)
+        if not np.any(valid):
+            return
+        v0, v1, v2, n = v0[valid], v1[valid], v2[valid], n[valid]
+        ax = -n[:, 0] / n[:, 1]
+        az = -n[:, 2] / n[:, 1]
+        p0 = v0[:, 1] - ax * v0[:, 0] - az * v0[:, 2]
+
+        def edge_inward(P, Q, R):
+            nx, nz = -(Q[:, 2] - P[:, 2]), Q[:, 0] - P[:, 0]
+            flip = (nx * (R[:, 0] - P[:, 0]) + nz * (R[:, 2] - P[:, 2])) < 0.0
+            return P[:, 0], P[:, 2], np.where(flip, -nx, nx), np.where(flip, -nz, nz)
+
+        edges = (edge_inward(v0, v1, v2), edge_inward(v1, v2, v0), edge_inward(v2, v0, v1))
+        min_x = np.minimum(np.minimum(v0[:, 0], v1[:, 0]), v2[:, 0]) - 1e-4
+        max_x = np.maximum(np.maximum(v0[:, 0], v1[:, 0]), v2[:, 0]) + 1e-4
+        min_z = np.minimum(np.minimum(v0[:, 2], v1[:, 2]), v2[:, 2]) - 1e-4
+        max_z = np.maximum(np.maximum(v0[:, 2], v1[:, 2]), v2[:, 2]) + 1e-4
+
+        for l in self.layers:
+            c = l.cell
+            i0 = np.floor((min_x - l.x0) / c).astype(np.int64)
+            i1 = np.floor((max_x - l.x0) / c).astype(np.int64)
+            j0 = np.floor((min_z - l.z0) / c).astype(np.int64)
+            j1 = np.floor((max_z - l.z0) / c).astype(np.int64)
+            in_l = (i1 >= 0) & (i0 <= l.cols - 2) & (j1 >= 0) & (j0 <= l.rows - 2)
+            if not np.any(in_l):
+                continue
+            tids = np.nonzero(in_l)[0]
+            i0 = np.clip(i0[tids], 0, l.cols - 2)
+            i1 = np.clip(i1[tids], 0, l.cols - 2)
+            j0 = np.clip(j0[tids], 0, l.rows - 2)
+            j1 = np.clip(j1[tids], 0, l.rows - 2)
+            wi = i1 - i0 + 1
+            counts = wi * (j1 - j0 + 1)
+            cum = np.cumsum(counts)
+            chunk_starts = [0]
+            while chunk_starts[-1] < len(tids):
+                base = cum[chunk_starts[-1] - 1] if chunk_starts[-1] > 0 else 0
+                nxt = int(np.searchsorted(cum, base + 500_000, side="right"))
+                chunk_starts.append(nxt if nxt > chunk_starts[-1] else chunk_starts[-1] + 1)
+
+            for s0, s1 in zip(chunk_starts[:-1], chunk_starts[1:]):
+                ctids = tids[s0:s1]
+                ci0, cj0 = i0[s0:s1], j0[s0:s1]
+                cwi, ccnt = wi[s0:s1], counts[s0:s1]
+                rep_tri = np.repeat(ctids, ccnt)
+                offsets = np.cumsum(ccnt) - ccnt
+                local = np.arange(len(rep_tri), dtype=np.int64) - np.repeat(offsets, ccnt)
+                rep_wi = np.repeat(cwi, ccnt)
+                ci = np.repeat(ci0, ccnt) + (local % rep_wi)
+                cj = np.repeat(cj0, ccnt) + (local // rep_wi)
+                cx0, cz0 = l.x0 + ci * c, l.z0 + cj * c
+                cx1, cz1 = cx0 + c, cz0 + c
+
+                hit = np.ones(len(rep_tri), dtype=bool)
+                for ex, ez, nx, nz in edges:
+                    tnx, tnz = nx[rep_tri], nz[rep_tri]
+                    bx = np.where(tnx >= 0.0, cx1, cx0)
+                    bz = np.where(tnz >= 0.0, cz1, cz0)
+                    hit &= (tnx * (bx - ex[rep_tri]) + tnz * (bz - ez[rep_tri])) >= -1e-6
+                if not np.any(hit):
+                    continue
+                htri = rep_tri[hit]
+                hi, hj = ci[hit], cj[hit]
+                hx0, hz0 = cx0[hit], cz0[hit]
+                tax, taz, tp0 = ax[htri], az[htri], p0[htri] - clearance
+                for di, dx in ((0, 0.0), (1, c)):
+                    for dj, dz in ((0, 0.0), (1, c)):
+                        np.minimum.at(l.ceil, (hj + dj, hi + di), tp0 + tax * (hx0 + dx) + taz * (hz0 + dz))
+            l.h = np.minimum(l.h, l.ceil)
+
+    def recess_mesh(self, mesh, materials=None, clearance=0.10, min_ny=0.7):
+        v0s, v1s, v2s = [], [], []
+        for mat, part in mesh.parts.items():
+            if (materials is not None and mat not in materials) or not part.idx:
+                continue
+            pos = np.asarray(part.pos, np.float64).reshape(-1, 3)
+            tri = np.asarray(part.idx, np.int64).reshape(-1, 3)
+            a, b, c = pos[tri[:, 0]], pos[tri[:, 1]], pos[tri[:, 2]]
+            n = np.cross(b - a, c - a)
+            norm = np.linalg.norm(n, axis=1)
+            up = (norm > 1e-5) & (n[:, 1] / np.maximum(norm, 1e-9) > min_ny)
+            if np.any(up):
+                v0s.append(a[up])
+                v1s.append(b[up])
+                v2s.append(c[up])
+        if v0s:
+            self.recess_triangles(np.concatenate(v0s), np.concatenate(v1s), np.concatenate(v2s), clearance=clearance)
 
     def raise_to(self, poly, y):
         poly = np.asarray(poly, np.float64)
@@ -282,17 +391,40 @@ class Terrain:
             nci = (fine.cols - 1) // r
             ncj = (fine.rows - 1) // r
             for edge in (0, fine.rows - 1):
-                coarse.h[cj0 + edge // r, ci0:ci0 + nci + 1] = fine.h[edge, ::r]
+                cj = cj0 + edge // r
+                sc = np.minimum(fine.ceil[edge, ::r], coarse.ceil[cj, ci0:ci0 + nci + 1])
+                for s in range(1, r):
+                    mid = fine.ceil[edge, s::r]
+                    sc[:-1] = np.minimum(sc[:-1], mid)
+                    sc[1:] = np.minimum(sc[1:], mid)
+                fine.ceil[edge, ::r] = sc
+                coarse.ceil[cj, ci0:ci0 + nci + 1] = sc
             for edge in (0, fine.cols - 1):
-                coarse.h[cj0:cj0 + ncj + 1, ci0 + edge // r] = fine.h[::r, edge]
+                ci = ci0 + edge // r
+                sc = np.minimum(fine.ceil[::r, edge], coarse.ceil[cj0:cj0 + ncj + 1, ci])
+                for s in range(1, r):
+                    mid = fine.ceil[s::r, edge]
+                    sc[:-1] = np.minimum(sc[:-1], mid)
+                    sc[1:] = np.minimum(sc[1:], mid)
+                fine.ceil[::r, edge] = sc
+                coarse.ceil[cj0:cj0 + ncj + 1, ci] = sc
+            for row_e in (0, fine.rows - 1):
+                for col_e in (0, fine.cols - 1):
+                    cval = min(fine.ceil[row_e, col_e], coarse.ceil[cj0 + row_e // r, ci0 + col_e // r])
+                    fine.ceil[row_e, col_e] = cval
+                    coarse.ceil[cj0 + row_e // r, ci0 + col_e // r] = cval
             for edge in (0, fine.rows - 1):
-                row = fine.h[edge]
+                cj = cj0 + edge // r
+                shared = np.minimum(fine.h[edge, ::r], fine.ceil[edge, ::r])
+                coarse.h[cj, ci0:ci0 + nci + 1] = shared
                 idx = np.arange(fine.cols)
-                fine.h[edge] = np.interp(idx, idx[::r], row[::r])
+                fine.h[edge] = np.interp(idx, idx[::r], shared)
             for edge in (0, fine.cols - 1):
-                col = fine.h[:, edge]
+                ci = ci0 + edge // r
+                shared = np.minimum(fine.h[::r, edge], fine.ceil[::r, edge])
+                coarse.h[cj0:cj0 + ncj + 1, ci] = shared
                 idx = np.arange(fine.rows)
-                fine.h[:, edge] = np.interp(idx, idx[::r], col[::r])
+                fine.h[:, edge] = np.interp(idx, idx[::r], shared)
 
     def export(self, out_dir, prefix, material_of, skip=None):
         """Writes one RGBA8 PNG per layer and returns (materials, [layer json]) for scene.json; material_of(x, z, y, slope_y)

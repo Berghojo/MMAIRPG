@@ -195,9 +195,10 @@ DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t
 
 constexpr float NO_HEIGHT = -1e9f;
 
-/** Ground height for simulation and animation: the dungeon floor where it exists (`dungeon` is only set
- * while a run is active, the works are buried), terrain elsewhere. */
 struct Ground {
+    static constexpr float STEP_UP = 0.55f;
+    static constexpr float FOOT_RADIUS = 0.18f;
+
     const mm::Heightfield* hf = nullptr;
     const DungeonLayout* dungeon = nullptr;
     const mm::MeshCollisionBvh* collision = nullptr;
@@ -206,7 +207,15 @@ struct Ground {
     float height(float x, float z, float refY = NO_HEIGHT) const {
         if (dungeon && dungeon->onPlatform(x, z)) return dungeon->floorY;
         float fh = 0.0f;
-        if (collision && !collision->empty() && collision->groundHeight(x, z, refY, 1.35f, fh)) return fh;
+        if (collision && !collision->empty()) {
+            if (collision->supportHeight(x, z, refY, STEP_UP, FOOT_RADIUS, fh)) return fh;
+            if (const mm::TerrainGrid* tg = collision->terrain()) {
+                float ty = 0.0f;
+                if (tg->height(x, z, ty) && (refY <= NO_HEIGHT || ty <= refY + STEP_UP)) return ty;
+            }
+            if (refY > NO_HEIGHT) return collision->boundsMin().y - 10.0f;
+            return 0.0f;
+        }
         if (cityFloor && cityCtx && cityFloor(cityCtx, x, z, refY, fh)) return fh;
         return hf ? hf->height(x, z) : 0.0f;
     }

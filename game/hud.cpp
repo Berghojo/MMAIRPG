@@ -258,7 +258,8 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     eb.back = dodgeDenied_ > 0 ? packColor(70, 14, 10, 220) : packColor(26, 20, 10, 210);
     eb.radius = 2, eb.segments = int(std::lround(p.maxEnergy / DODGE_ENERGY));
     K.bar(x0, energyY, total, 8 * u, p.energy / p.maxEnergy, eb);
-    if (p.alive() && (p.anim.airborne || p.steamBoosting)) {
+    const bool steamMissing = p.steam < p.maxSteam - 0.5f;
+    if (p.alive() && (p.anim.airborne || p.steamBoosting || steamMissing)) {
         float charX = float(w) * 0.5f, charY = float(h) * 0.5f;
         if (!camera_.worldToScreen(p.anim.pos + Vec3{0, 1.25f, 0}, charX, charY)) {
             charX = float(w) * 0.5f;
@@ -269,7 +270,8 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         const float arcCy = std::clamp(charY, arcRadius + 30 * u, float(h) - arcRadius - 56 * u);
         const float steamFrac = std::clamp(p.steam / std::max(1.0f, p.maxSteam), 0.0f, 1.0f);
         const float minFrac = STEAM_BOOST_MIN / std::max(1.0f, p.maxSteam);
-        K.steamTachometer(arcCx, arcCy, arcRadius, steamFrac, minFrac, p.steamBoosting);
+        const bool replenishing = !p.steamBoosting && !p.anim.airborne && steamMissing;
+        K.steamTachometer(arcCx, arcCy, arcRadius, steamFrac, minFrac, p.steamBoosting, replenishing);
     }
 
     // one action slot: icon, key cap, wait sweep + seconds, stored charges + recharge line, ready / refused glows

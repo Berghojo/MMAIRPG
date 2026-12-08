@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/items.hpp"
 #include "game/content/sculpt.hpp"
 
 namespace game::sculpt {
@@ -295,7 +296,26 @@ void brassCuffs(Sculptor& S, int slot, float inflate, float end, float bell) {
     }
 }
 
+namespace {
+bool footGearPresent(const Sculptor& S) {
+    const int fl = S.r.foot[0], fr = S.r.foot[1];
+    for (const Sculptor::Modelled& m : S.modelled)
+        if (m.bone == fl || m.bone == fr) return true;
+    for (const Layer& L : S.layers)
+        for (const Shape& sh : L.shapes)
+            if (sh.kind == Shape::Box && (sh.bone == fl || sh.bone == fr)) return true;
+    return false;
+}
+
+bool shoesProvideKneeCops(const Appearance& look) {
+    const ItemInfo& shoes = equippedItem(look, EQ_SHOES);
+    if (!shoes.id || !(shoes.variant & FV_KNEE)) return false;
+    return Footwear(shoes.piece) == Footwear::HighBoots || (shoes.variant & FV_SHIN) != 0;
+}
+}
+
 void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
+    if (!footGearPresent(S) && shoesProvideKneeCops(S.look)) return;
     const HumanoidRig& r = S.r;
     for (int s = 0; s < 2; ++s) {
         if (S.mechLeg[s]) continue;
@@ -304,7 +324,7 @@ void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
         LoftStyle st;
         st.drop = st.rise = 0.3f, st.smooth = 4;
         const Loft& kl = S.limbLoft(bit(R_SHIN) | bit(R_THIGH), s, sh, 0.09f, -0.12f, over, st);
-        if (emitWrappedArmourAsset(S, gear ? "knee_cop_gear" : "knee_cop", sh, s, {slot, trimSlot, trimSlot}, kl)) continue;
+        if (emitWrappedArmourAsset(S, gear ? "knee_cop_gear" : "knee_cop", sh, s, {slot, trimSlot, LEATHER}, kl)) continue;
         hs::Soup cop, trim;
         // the cop: a faceted cap over the front of the knee, highest in the middle
         auto f = [&](float u, float v, Vec3& p, Vec3& n) {
@@ -345,12 +365,16 @@ void kneeCops(Sculptor& S, int slot, int trimSlot, float over, bool gear) {
 }
 
 void shinLames(Sculptor& S, int slot, int trimSlot, int strapSlot, float over) {
+    if (equippedItem(S.look, EQ_SHOES).variant & FV_SHIN) return;
     const HumanoidRig& r = S.r;
     for (int s = 0; s < 2; ++s) {
         if (S.mechLeg[s]) continue;
         const int sh = r.shin[size_t(s)];
         LoftStyle st;
-        st.drop = st.rise = 0.3f, st.smooth = 4, st.ridge = 0.006f, st.ridgeW = 0.5f;  // a keel down the shin
+        st.drop = st.rise = 0.3f, st.smooth = 4;
+        const Loft& assetLoft = S.limbLoft(bit(R_SHIN), s, sh, -0.02f, -0.33f, std::max(over, 0.008f), st);
+        if (emitWrappedArmourAsset(S, "shin_plate", sh, s, {slot, trimSlot, strapSlot}, assetLoft)) continue;
+        st.ridge = 0.006f, st.ridgeW = 0.5f;
         const Loft& gl = S.limbLoft(bit(R_SHIN), s, sh, -0.06f, -0.36f, over, st);
         hs::Soup plate, trim, strap;
         for (int i = 0; i < 3; ++i) {
@@ -387,7 +411,9 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lif
         st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8;
         const Loft& body = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), CHEST_STRAP_OVER + lift, c0.y - 0.3f, c0.y + 0.2f, st);
         const bool harness = emitLoftArmourAsset(S, cross ? "harness_cross" : "bandolier", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f);
-        if (cross) emitLoftArmourAsset(S, "lantern_hook", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f);
+        const ItemInfo& top = equippedItem(S.look, EQ_TOP);
+        if (cross && top.id && Torso(top.piece) == Torso::FieldCoat)
+            emitLoftArmourAsset(S, "lantern_hook", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f);
         if (harness) return;
     }
     const float top = c0.y + 0.2f, hip = S.P(r.pelvis, {0, 0, 0}).y + 0.04f;

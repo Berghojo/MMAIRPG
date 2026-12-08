@@ -105,11 +105,15 @@ bool WorldSim::walkable(const Actor& a, float x, float z) const {
     if (map_) {
         if (!map_->inBounds(x, z, ACTOR_RADIUS)) return false;
         for (const ElevatorSite& e : map_->elevators)
-            if (e.kind == ElevatorSite::Kind::MapLift && length(e.vehicleCentre() - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS) return false;
+            if (e.kind == ElevatorSite::Kind::MapLift &&
+                (e.floorY <= NO_HEIGHT || std::abs(a.anim.pos.y - e.floorY) < 4.0f) &&
+                length(e.vehicleCentre() - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS)
+                return false;
     }
     if (authoredCol_ && !authoredCol_->empty()) {
+        if (a.anim.airborne) return true;
         float h = 0.0f;
-        return authoredCol_->groundHeight(x, z, a.anim.pos.y, 1.35f, h);
+        return authoredCol_->supportHeight(x, z, a.anim.pos.y, Ground::STEP_UP, Ground::FOOT_RADIUS, h);
     }
     return !(city_ && city_->blockedAt(x, z, a.anim.pos.y, ACTOR_RADIUS));
 }
@@ -241,36 +245,78 @@ void WorldSim::spawnGroup() {
 
 bool WorldSim::tooDeep(const Actor& a, float groundHeight) const {
     const bool inWorks = dungeon_ && run_.active && a.instance;
-    return !inWorks && groundHeight < Heightfield::SEA_LEVEL - 0.7f;
+    if (inWorks) return false;
+    if (authoredCol_ && !authoredCol_->empty()) return false;
+    return groundHeight < Heightfield::SEA_LEVEL - 0.7f;
 }
 
 void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate, float decelRate) {
     CharacterState& s = a.anim;
-    if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;  // Beilwurf (dashes and knock-backs keep their speed)
+    if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;
     const Vec2 target = desired * maxSpeed;
-    const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;  // stopping or reversing
+    const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;
     const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
     s.velocity = s.velocity + (target - s.velocity) * accel;
     Vec2 step = s.velocity * dt;
-    const float nx = s.pos.x + step.x, nz = s.pos.z + step.y;
-    const float h0 = s.pos.y, h1 = ground_.height(nx, nz, h0);
-    const float run = length(step);
-    const float maxSlope = (city_ && city_->onStairs(nx, nz)) ? 2.4f : 1.1f;
-    if (!s.airborne && run > 1e-5f && ((h1 - h0) / run > maxSlope || tooDeep(a, h1))) {
-        step = {0, 0};
-        s.velocity = {0, 0};
-    }
-    if (!walkable(a, s.pos.x + step.x, s.pos.z + step.y)) {
-        if (walkable(a, s.pos.x + step.x, s.pos.z)) step.y = 0, s.velocity.y = 0;
-        else if (walkable(a, s.pos.x, s.pos.z + step.y)) step.x = 0, s.velocity.x = 0;
-        else step = {0, 0}, s.velocity = {0, 0};
+    const bool authored = authoredCol_ && !authoredCol_->empty() && !(dungeon_ && run_.active && a.instance);
+    const float h0 = s.pos.y;
+    auto canMoveTo = [&](float tx, float tz) {
+        if (!walkable(a, tx, tz)) return false;
+        if (s.airborne || authored) return true;
+        const float h1 = ground_.height(tx, tz, h0);
+        const float run = length(Vec2{tx - s.pos.x, tz - s.pos.z});
+        const float maxSlope = (city_ && city_->onStairs(tx, tz)) ? 2.4f : 1.1f;
+        return run <= 1e-5f || ((h1 - h0) / run <= maxSlope && !tooDeep(a, h1));
+    };
+    if (!canMoveTo(s.pos.x + step.x, s.pos.z + step.y)) {
+        if (std::abs(step.x) > 1e-6f && canMoveTo(s.pos.x + step.x, s.pos.z)) {
+            step.y = 0.0f;
+            s.velocity.y = 0.0f;
+        } else if (std::abs(step.y) > 1e-6f && canMoveTo(s.pos.x, s.pos.z + step.y)) {
+            step.x = 0.0f;
+            s.velocity.x = 0.0f;
+        } else if (authored) {
+            constexpr float DIAG_COS = 0.70710678f;
+            constexpr float DIAG_RAD = 0.78539816f;
+            const Vec2 slideA = rotated(step, DIAG_RAD) * DIAG_COS;
+            const Vec2 slideB = rotated(step, -DIAG_RAD) * DIAG_COS;
+            const float lenA = length(slideA);
+            const float lenB = length(slideB);
+            if (lenA > 1e-6f && canMoveTo(s.pos.x + slideA.x, s.pos.z + slideA.y)) {
+                step = slideA;
+                const Vec2 dirA = slideA * (1.0f / lenA);
+                s.velocity = dirA * std::max(0.0f, dot(s.velocity, dirA));
+            } else if (lenB > 1e-6f && canMoveTo(s.pos.x + slideB.x, s.pos.z + slideB.y)) {
+                step = slideB;
+                const Vec2 dirB = slideB * (1.0f / lenB);
+                s.velocity = dirB * std::max(0.0f, dot(s.velocity, dirB));
+            } else {
+                step = {0.0f, 0.0f};
+                s.velocity = {0.0f, 0.0f};
+            }
+        } else {
+            step = {0.0f, 0.0f};
+            s.velocity = {0.0f, 0.0f};
+        }
     }
     s.pos.x += step.x;
     s.pos.z += step.y;
     scratch_.clear();
     colliders_(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
-    if (authoredCol_ && !authoredCol_->empty() && !(dungeon_ && run_.active && a.instance)) {
+    if (authored) {
+        const Vec3 beforeResolve = s.pos;
         s.pos = authoredCol_->resolveCapsule(s.pos, ACTOR_RADIUS, 1.8f);
+        const Vec2 push{s.pos.x - beforeResolve.x, s.pos.z - beforeResolve.z};
+        const float pushLen = length(push);
+        if (pushLen > 1e-4f) {
+            const Vec2 pushN = push * (1.0f / pushLen);
+            const float intoWall = dot(s.velocity, pushN);
+            if (intoWall < 0.0f) s.velocity = s.velocity - pushN * intoWall;
+        }
+        if (map_ && !map_->inBounds(s.pos.x, s.pos.z, ACTOR_RADIUS)) {
+            s.pos.x = std::clamp(s.pos.x, map_->bounds.x0 + ACTOR_RADIUS, map_->bounds.x1 - ACTOR_RADIUS);
+            s.pos.z = std::clamp(s.pos.z, map_->bounds.z0 + ACTOR_RADIUS, map_->bounds.z1 - ACTOR_RADIUS);
+        }
     } else {
         if (dungeon_ && run_.active && a.instance) dungeon_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
         else if (city_) city_->colliders(s.pos.x, s.pos.z, ACTOR_RADIUS + 2.0f, scratch_);
@@ -288,8 +334,6 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     }
     if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     a.speed = length(s.velocity);
-    // stride cycle advances with distance travelled (shared with the animator's foot planting: no sliding)
-    // the stride cycle pauses during a dodge dash (the animator plays dedicated dash legs; no footfalls mid-burst)
     if (s.action != Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f), 1.0f);
     if (turnToMove && length(desired) > 0.1f) {
         const float want = std::atan2(desired.x, desired.y);
@@ -306,17 +350,17 @@ Vec2 WorldSim::steer(const Actor& a, Vec2 goal) {
     const Vec2 dir = d * (1.0f / len);
     const float look = std::min(STEER_LOOK, len);
     const float h0 = a.anim.pos.y;
+    const bool authored = authoredCol_ && !authoredCol_->empty() && !(dungeon_ && run_.active && a.instance);
     auto clear = [&](Vec2 v) {
         for (float f : {0.5f, 1.0f}) {
             const Vec2 q = p + v * (look * f);
             if (!walkable(a, q.x, q.y)) return false;
-            const float h = ground_.height(q.x, q.y);
+            if (authored) continue;
+            const float h = ground_.height(q.x, q.y, h0);
             if ((h - h0) / (look * f) > 1.1f || tooDeep(a, h)) return false;
         }
         return true;
     };
-    // straight on if free, else the smallest turn; ties go to the actor's preferred side so it keeps
-    // following one wall instead of dithering in a corner
     const float side = a.strafeDir < 0 ? -1.0f : 1.0f;
     for (float ang : STEER_ANGLES) {
         const Vec2 v1 = rotated(dir, ang * side);
@@ -325,7 +369,7 @@ Vec2 WorldSim::steer(const Actor& a, Vec2 goal) {
         const Vec2 v2 = rotated(dir, -ang * side);
         if (clear(v2)) return v2;
     }
-    return dir;  // boxed in: push on (moveActor slides along what it can)
+    return dir;
 }
 
 void WorldSim::watchProgress(Actor& a, bool wants, float dt) {
@@ -980,11 +1024,11 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 if (e.alive()) {
                     const Intent bi = botIntent(e, dt);
                     applyIntent(e, bi, dt);
-                } else if (e.deadTime > 8.0f && p.alive()) {  // back on their feet next to the player
+                } else if (e.deadTime > 8.0f && p.alive()) {
                     e.hp = e.maxHp * 0.5f;
                     e.anim.action = Action::None;
                     e.anim.pos = p.anim.pos + Vec3{0.8f, 0, -0.8f};
-                    e.anim.pos.y = ground_.height(e.anim.pos.x, e.anim.pos.z);
+                    e.anim.pos.y = ground_.height(e.anim.pos.x, e.anim.pos.z, p.anim.pos.y);
                 }
                 continue;
             }

@@ -48,48 +48,52 @@ bool rayTriangle(Vec3 o, Vec3 d, Vec3 a, Vec3 b, Vec3 c, float& t) {
     return true;
 }
 
-Vec3 closestPointOnTri(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
-    const Vec3 ab = b - a, ac = c - a, ap = p - a;
-    const float d1 = dot(ab, ap), d2 = dot(ac, ap);
-    if (d1 <= 0.0f && d2 <= 0.0f) return a;
-
-    const Vec3 bp = p - b;
-    const float d3 = dot(ab, bp), d4 = dot(ac, bp);
-    if (d3 >= 0.0f && d4 <= d3) return b;
-
-    const float vc = d1 * d4 - d3 * d2;
-    if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
-        const float v = d1 / (d1 - d3);
-        return a + ab * v;
+int clipPolyY(const Vec3* in, int count, float planeY, bool keepAbove, Vec3* out) {
+    int outCount = 0;
+    for (int i = 0; i < count; ++i) {
+        const Vec3 curr = in[i];
+        const Vec3 next = in[(i + 1) % count];
+        const float dCurr = keepAbove ? (curr.y - planeY) : (planeY - curr.y);
+        const float dNext = keepAbove ? (next.y - planeY) : (planeY - next.y);
+        const bool inCurr = dCurr >= 0.0f;
+        const bool inNext = dNext >= 0.0f;
+        if (inCurr) out[outCount++] = curr;
+        if (inCurr != inNext) {
+            const float denom = dCurr - dNext;
+            const float t = std::abs(denom) > 1e-8f ? std::clamp(dCurr / denom, 0.0f, 1.0f) : 0.0f;
+            out[outCount++] = curr + (next - curr) * t;
+        }
     }
-
-    const Vec3 cp = p - c;
-    const float d5 = dot(ab, cp), d6 = dot(ac, cp);
-    if (d6 >= 0.0f && d5 <= d6) return c;
-
-    const float vb = d5 * d2 - d1 * d6;
-    if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
-        const float w = d2 / (d2 - d6);
-        return a + ac * w;
-    }
-
-    const float va = d3 * d6 - d5 * d4;
-    if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
-        const float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        return b + (c - b) * w;
-    }
-
-    const float denom = 1.0f / (va + vb + vc);
-    const float v = vb * denom;
-    const float w = vc * denom;
-    return a + ab * v + ac * w;
+    return outCount;
 }
 
-}  // namespace
+bool pointInConvexXZ(Vec2 q, const Vec3* poly, int count) {
+    if (count < 3) return false;
+    float area2 = 0.0f;
+    bool hasPos = false;
+    bool hasNeg = false;
+    for (int i = 0; i < count; ++i) {
+        const Vec3& a = poly[i];
+        const Vec3& b = poly[(i + 1) % count];
+        area2 += a.x * b.z - b.x * a.z;
+        const float cross2 = (b.x - a.x) * (q.y - a.z) - (b.z - a.z) * (q.x - a.x);
+        if (cross2 > 1e-6f) hasPos = true;
+        else if (cross2 < -1e-6f) hasNeg = true;
+    }
+    if (std::abs(area2) < 1e-5f) return false;
+    return !(hasPos && hasNeg);
+}
+
+}
 
 namespace {
 
-constexpr float WALKABLE_NY = 0.55f;
+constexpr float WALKABLE_NY = 0.50f;
+constexpr float CEILING_NY = -0.50f;
+constexpr float CAPSULE_STEP_CLEARANCE = 0.55f;
+constexpr float SUPPORT_DROP_THRESHOLD = 0.45f;
+constexpr float GROUND_BOX_PAD = 1e-3f;
+constexpr float GROUND_BARY_EPS = 5e-4f;
 constexpr float FLT_BIG = std::numeric_limits<float>::max();
 
 bool groundTri(Vec3 a, Vec3 b, Vec3 c, Vec3 n, float x, float z, float ceilY, float& bestY, Vec3& bestN) {
@@ -101,7 +105,7 @@ bool groundTri(Vec3 a, Vec3 b, Vec3 c, Vec3 n, float x, float z, float ceilY, fl
     const float rx = x - a.x, rz = z - a.z;
     const float u = (rx * dz1 - rz * dx1) / det;
     const float v = (dx0 * rz - dz0 * rx) / det;
-    if (u < -1e-4f || v < -1e-4f || u + v > 1.0f + 1e-4f) return false;
+    if (u < -GROUND_BARY_EPS || v < -GROUND_BARY_EPS || u + v > 1.0f + GROUND_BARY_EPS) return false;
     const float y = a.y + u * (b.y - a.y) + v * (c.y - a.y);
     if (y > ceilY || y <= bestY) return false;
     bestY = y;
@@ -110,21 +114,62 @@ bool groundTri(Vec3 a, Vec3 b, Vec3 c, Vec3 n, float x, float z, float ceilY, fl
 }
 
 bool pushTri(Vec3& p, Vec3 a, Vec3 b, Vec3 c, Vec3 n, Vec3 tmin, Vec3 tmax, float radius, float yMin, float yMax) {
-    if (n.y >= WALKABLE_NY) return false;
+    if (n.y >= WALKABLE_NY || n.y <= CEILING_NY) return false;
     if (p.x + radius < tmin.x || p.x - radius > tmax.x) return false;
     if (p.z + radius < tmin.z || p.z - radius > tmax.z) return false;
     if (yMax < tmin.y || yMin > tmax.y) return false;
-    const float segY = std::clamp((tmin.y + tmax.y) * 0.5f, yMin, yMax);
-    const Vec3 q{p.x, segY, p.z};
-    const Vec3 cp = closestPointOnTri(q, a, b, c);
-    const float dx = q.x - cp.x, dz = q.z - cp.z, dy = q.y - cp.y;
-    if (std::abs(dy) > radius + 0.25f) return false;
-    const float d2 = dx * dx + dz * dz;
-    if (d2 >= radius * radius || d2 < 1e-9f) return false;
-    const float d = std::sqrt(d2);
+    const Vec3 tri[3] = {a, b, c};
+    Vec3 tmp[5];
+    Vec3 poly[6];
+    const int n1 = clipPolyY(tri, 3, yMin, true, tmp);
+    if (n1 < 2) return false;
+    const int count = clipPolyY(tmp, n1, yMax, false, poly);
+    if (count < 2) return false;
+    const Vec2 q2{p.x, p.z};
+    if (pointInConvexXZ(q2, poly, count)) {
+        const Vec2 hn{n.x, n.z};
+        const float hLen = std::sqrt(hn.x * hn.x + hn.y * hn.y);
+        if (hLen < 1e-4f) return false;
+        const Vec2 dir = hn * (1.0f / hLen);
+        float maxProj = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            const float proj = (poly[i].x - p.x) * dir.x + (poly[i].z - p.z) * dir.y;
+            maxProj = std::max(maxProj, proj);
+        }
+        const float push = std::min(maxProj + radius, radius * 2.5f);
+        p.x += dir.x * push;
+        p.z += dir.y * push;
+        return true;
+    }
+    Vec2 bestCp{poly[0].x, poly[0].z};
+    float bestD2 = FLT_BIG;
+    for (int i = 0; i < count; ++i) {
+        const Vec2 a2{poly[i].x, poly[i].z};
+        const Vec2 b2{poly[(i + 1) % count].x, poly[(i + 1) % count].z};
+        const Vec2 e = b2 - a2;
+        const float e2 = dot(e, e);
+        const float t = e2 > 1e-10f ? std::clamp(dot(q2 - a2, e) / e2, 0.0f, 1.0f) : 0.0f;
+        const Vec2 cp = a2 + e * t;
+        const Vec2 diff = q2 - cp;
+        const float d2 = dot(diff, diff);
+        if (d2 < bestD2) {
+            bestD2 = d2;
+            bestCp = cp;
+        }
+    }
+    if (bestD2 >= radius * radius) return false;
+    if (bestD2 < 1e-9f) {
+        const Vec2 hn{n.x, n.z};
+        const float hLen = std::sqrt(hn.x * hn.x + hn.y * hn.y);
+        if (hLen < 1e-4f) return false;
+        p.x += (hn.x / hLen) * radius;
+        p.z += (hn.y / hLen) * radius;
+        return true;
+    }
+    const float d = std::sqrt(bestD2);
     const float push = radius - d;
-    p.x += (dx / d) * push;
-    p.z += (dz / d) * push;
+    p.x += ((p.x - bestCp.x) / d) * push;
+    p.z += ((p.z - bestCp.y) / d) * push;
     return true;
 }
 
@@ -330,12 +375,15 @@ bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, 
     walkBoxes(
         nodes_,
         [&](Vec3 mn, Vec3 mx) {
-            return !(x < mn.x - 1e-4f || x > mx.x + 1e-4f || z < mn.z - 1e-4f || z > mx.z + 1e-4f || mn.y > ceilY || mx.y < bestY);
+            return !(x < mn.x - GROUND_BOX_PAD || x > mx.x + GROUND_BOX_PAD || z < mn.z - GROUND_BOX_PAD || z > mx.z + GROUND_BOX_PAD ||
+                     mn.y > ceilY || mx.y < bestY);
         },
         [&](int k) {
             const CollisionTri& t = tris_[size_t(indices_[size_t(k)])];
             if ((t.flags & mask) == 0) return;
-            if (x < t.bmin.x - 1e-4f || x > t.bmax.x + 1e-4f || z < t.bmin.z - 1e-4f || z > t.bmax.z + 1e-4f) return;
+            if (x < t.bmin.x - GROUND_BOX_PAD || x > t.bmax.x + GROUND_BOX_PAD || z < t.bmin.z - GROUND_BOX_PAD ||
+                z > t.bmax.z + GROUND_BOX_PAD)
+                return;
             hit |= groundTri(t.a, t.b, t.c, t.normal, x, z, ceilY, bestY, bestN);
         });
     return hit;
@@ -350,12 +398,15 @@ bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepU
     walkBoxes(
         instanceNodes_,
         [&](Vec3 mn, Vec3 mx) {
-            return !(x < mn.x - 1e-4f || x > mx.x + 1e-4f || z < mn.z - 1e-4f || z > mx.z + 1e-4f || mn.y > ceilY || mx.y < bestY);
+            return !(x < mn.x - GROUND_BOX_PAD || x > mx.x + GROUND_BOX_PAD || z < mn.z - GROUND_BOX_PAD || z > mx.z + GROUND_BOX_PAD ||
+                     mn.y > ceilY || mx.y < bestY);
         },
         [&](int k) {
             const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
             if ((in.flags & COL_WALKABLE) == 0) return;
-            if (x < in.bmin.x || x > in.bmax.x || z < in.bmin.z || z > in.bmax.z || in.bmin.y > ceilY || in.bmax.y < bestY) return;
+            if (x < in.bmin.x - GROUND_BOX_PAD || x > in.bmax.x + GROUND_BOX_PAD || z < in.bmin.z - GROUND_BOX_PAD ||
+                z > in.bmax.z + GROUND_BOX_PAD || in.bmin.y > ceilY || in.bmax.y < bestY)
+                return;
             const Vec3 lc = in.inverse.transformPoint({x, ceilY, z});
             float ly = bestY > -1e30f ? in.inverse.transformPoint({x, bestY, z}).y : -FLT_BIG;
             Vec3 ln{0, 1, 0};
@@ -380,6 +431,48 @@ bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepU
     return hit;
 }
 
+bool MeshCollisionBvh::supportHeight(float x, float z, float refY, float maxStepUp, float footRadius, float& outY, Vec3* outNormal) const {
+    float centerY = 0.0f;
+    Vec3 centerN{0, 1, 0};
+    const bool centerHit = groundHeight(x, z, refY, maxStepUp, centerY, &centerN);
+    if (centerHit && (refY <= -1e8f || centerY >= refY - SUPPORT_DROP_THRESHOLD)) {
+        outY = centerY;
+        if (outNormal) *outNormal = centerN;
+        return true;
+    }
+    if (footRadius <= 1e-4f) {
+        if (!centerHit) return false;
+        outY = centerY;
+        if (outNormal) *outNormal = centerN;
+        return true;
+    }
+    const float offsets[4][2] = {{footRadius, 0.0f}, {-footRadius, 0.0f}, {0.0f, footRadius}, {0.0f, -footRadius}};
+    bool bestHit = centerHit;
+    float bestY = centerHit ? centerY : -FLT_BIG;
+    Vec3 bestN = centerN;
+    bool bridged = false;
+    for (const auto& off : offsets) {
+        float hy = 0.0f;
+        Vec3 hn{0, 1, 0};
+        if (!groundHeight(x + off[0], z + off[1], refY, maxStepUp, hy, &hn)) continue;
+        const bool keepsLevel = refY <= -1e8f || hy >= refY - SUPPORT_DROP_THRESHOLD;
+        if (keepsLevel && (!bridged || hy > bestY)) {
+            bestY = hy;
+            bestN = hn;
+            bestHit = true;
+            bridged = true;
+        } else if (!bridged && (!bestHit || hy > bestY)) {
+            bestY = hy;
+            bestN = hn;
+            bestHit = true;
+        }
+    }
+    if (!bestHit) return false;
+    outY = bestY;
+    if (outNormal) *outNormal = bestN;
+    return true;
+}
+
 bool MeshCollisionBvh::pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const {
     bool moved = false;
     walkBoxes(
@@ -398,8 +491,9 @@ bool MeshCollisionBvh::pushLocal(Vec3& p, float radius, float yMin, float yMax, 
 Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) const {
     if (empty()) return feetPos;
     Vec3 p = feetPos;
-    const float yMin = p.y + 0.32f;
-    const float yMax = p.y + std::max(0.5f, height - 0.1f);
+    const float stepClearance = std::min(CAPSULE_STEP_CLEARANCE, height * 0.4f);
+    const float yMin = p.y + stepClearance;
+    const float yMax = p.y + std::max(stepClearance + 0.1f, height - 0.1f);
     for (int iter = 0; iter < 4; ++iter) {
         bool moved = pushLocal(p, radius, yMin, yMax, COL_SOLID);
         walkBoxes(

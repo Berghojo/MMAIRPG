@@ -1042,7 +1042,8 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camYaw_ = yawDeg * PI / 180;
     camPitch_ = pitchDeg * PI / 180;
     camDist_ = camDistSmooth_ = distance;
-    camDistMax_ = std::max(10.0f, distance);  // overview shots from far away
+    camDistMax_ = std::max(10.0f, distance);
+    camColState_ = {};
 }
 
 void Game::setFlyCamera(float dx, float altitude, float dz, float yawDeg, float pitchDeg, float fovDeg) {
@@ -1858,37 +1859,48 @@ void Game::updateCamera(float dt) {
         return;
     }
     const Actor& p = sim_->player();
-    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
-    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;  // species and height slider
+    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
+    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
     const Vec3 target = p.anim.pos + Vec3{0, (portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f) * tall, 0};
     const float k = 1.0f - std::exp(-dt * 12.0f);
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const Vec3 pivot = camFocus_ + right * (portrait ? 0.0f : SHOULDER_OFFSET);  // over-the-shoulder
-    // pull in when terrain (or a dungeon wall) blocks the view
-    float dist = camDistSmooth_;
-    const Ground& ground = sim_->ground();
+    const float wantedShoulder = portrait ? 0.0f : SHOULDER_OFFSET;
     const bool inside = sim_->run().active;
-    for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
-        const Vec3 q = pivot + back * (camDistSmooth_ * s);
-        // undercity: walls and the vaults above (the works are buried; beyond them there is only earth)
-        const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
-        const bool inHouse = !inside && cameraBlockedByBuilding(city_, p.anim.pos, q);
-        if (wall || inHouse || ground.height(q.x, q.z) + 0.35f > q.y) {
-            dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
-            break;
+    Vec3 pivot = camFocus_ + right * wantedShoulder;
+    Vec3 eye = pivot + back * camDistSmooth_;
+    if (opts_.studio) {
+        camColState_ = {};
+    } else if (!inside && authoredMap_.loaded && !authoredMap_.collision.empty()) {
+        const CameraCollisionResult resolved =
+            resolveAuthoredCamera(authoredMap_.collision, target, camFocus_, back, right, wantedShoulder, camDistSmooth_, dt, camColState_);
+        camFocus_ = resolved.focus;
+        pivot = resolved.pivot;
+        eye = resolved.eye;
+    } else {
+        camColState_ = {};
+        float dist = camDistSmooth_;
+        const Ground& ground = sim_->ground();
+        const float floorRefY = p.anim.pos.y;
+        for (float s = 0.3f; s <= 1.0f; s += 0.05f) {
+            const Vec3 q = pivot + back * (camDistSmooth_ * s);
+            const bool wall = inside && (!dungeon_.walkable(q.x, q.z, -0.3f) || q.y > dungeon_.ceilingAt(q.x, q.z) - 0.4f);
+            const bool inHouse = !inside && cameraBlockedByBuilding(city_, p.anim.pos, q);
+            if (wall || inHouse || ground.height(q.x, q.z, floorRefY) + 0.35f > q.y) {
+                dist = std::max(0.8f, camDistSmooth_ * (s - 0.05f));
+                break;
+            }
         }
+        eye = pivot + back * dist;
+        if (!inside)
+            if (const BuildingInterior* room = city_.interiorAt(p.anim.pos.x, p.anim.pos.z)) {
+                const Vec2 clamped = room->clampInside({eye.x, eye.z}, CAMERA_WALL_GAP);
+                eye.x = clamped.x, eye.z = clamped.y;
+            }
+        eye.y = std::max(eye.y, ground.height(eye.x, eye.z, floorRefY) + 0.4f);
     }
-    Vec3 eye = pivot + back * dist;
-    if (!inside)
-        if (const BuildingInterior* room = city_.interiorAt(p.anim.pos.x, p.anim.pos.z)) {
-            const Vec2 clamped = room->clampInside({eye.x, eye.z}, CAMERA_WALL_GAP);
-            eye.x = clamped.x, eye.z = clamped.y;
-        }
-    eye.y = std::max(eye.y, ground.height(eye.x, eye.z) + 0.4f);
-    // shake on big hits: a few cm, deterministic wobble from the sim clock, decays quickly
     shake_ *= std::exp(-dt * 9.0f);
     const float tt = p.anim.time;
     const Vec3 jolt = Vec3{std::sin(tt * 71.0f), std::sin(tt * 53.0f + 1.3f), 0} * (shake_ * 0.06f);

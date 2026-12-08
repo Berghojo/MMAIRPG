@@ -23,7 +23,7 @@ using mm::Vec3;
 constexpr uint32_t GARMENT_BINDING_VERSION = 1;
 constexpr uint32_t MAX_BODY_VERTICES = 1u << 20;
 constexpr float GARMENT_CREASE_DEGREES = 40.0f;
-constexpr float LINING_AO = 0.55f;
+constexpr float LINING_AO = 0.44f;
 
 enum class Fit : uint8_t { Any, Masculine, Feminine };
 
@@ -39,16 +39,23 @@ constexpr GarmentEntry GARMENTS[] = {
     {IT_GUNNER_BODICE, Fit::Feminine, "outfits/schuetze_bodice_f"},
     {IT_DUSTER, Fit::Masculine, "outfits/schuetze_duster_m"},
     {IT_DUSTER, Fit::Feminine, "outfits/schuetze_duster_f"},
+    {IT_SHORT_DUSTER, Fit::Feminine, "outfits/schuetze_bodice_f"},
     {IT_ARMOURED_DUSTER, Fit::Masculine, "outfits/schuetze_duster_m"},
     {IT_ARMOURED_DUSTER, Fit::Feminine, "outfits/schuetze_duster_f"},
+    {IT_OUTLAW_TRENCH, Fit::Masculine, "outfits/schuetze_duster_m"},
+    {IT_OUTLAW_TRENCH, Fit::Feminine, "outfits/schuetze_duster_f"},
     {IT_FIELD_COAT, Fit::Masculine, "outfits/feldscher_coat_m"},
     {IT_FIELD_COAT, Fit::Feminine, "outfits/feldscher_coat_f"},
     {IT_SHORT_FIELD_COAT, Fit::Feminine, "outfits/feldscher_bodice_f"},
+    {IT_APOTHECARY_CORSET, Fit::Feminine, "outfits/feldscher_bodice_f"},
     {IT_LEATHER_ARMOUR, Fit::Masculine, "outfits/klinge_leathers_m"},
     {IT_LEATHER_ARMOUR, Fit::Feminine, "outfits/klinge_leathers_f"},
     {IT_LEATHER_BUSTIER, Fit::Feminine, "outfits/klinge_bustier_f"},
+    {IT_SHADOW_HARNESS, Fit::Feminine, "outfits/klinge_bustier_f"},
     {IT_PLATED_HORN, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
     {IT_PLATED_HORN, Fit::Feminine, "outfits/bollwerk_undersuit_f"},
+    {IT_DREADNOUGHT_PLATE, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
+    {IT_DREADNOUGHT_PLATE, Fit::Feminine, "outfits/bollwerk_undersuit_f"},
     {IT_PLATE_BUSTIER, Fit::Feminine, "outfits/bollwerk_bustier_f"},
 };
 
@@ -195,7 +202,7 @@ MeshData creasedMesh(const mm::hs::Soup& soup, const std::vector<FittedVertex>& 
                 cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.4f, 0.0f, 1.0f);
             }
             const float verticalGround = 0.84f + 0.16f * std::clamp((f.position.y - 0.15f) / 1.25f, 0.0f, 1.0f);
-            const float ao = (lining ? 0.44f : (1.0f - 0.40f * cavity)) * verticalGround;
+            const float ao = (lining ? LINING_AO : (1.0f - 0.40f * cavity)) * verticalGround;
             const uint32_t v = m.vertex(f.position, n, 0, 0, 0, 0, 0, std::clamp(ao, 0.25f, 1.0f));
             m.vertices[v].g = pieceTag;
             m.skin.push_back(f.skin);

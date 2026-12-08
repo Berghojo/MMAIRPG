@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "game/content/armour_kit.hpp"
+#include "game/content/items.hpp"
 
 namespace game::sculpt {
 
@@ -60,6 +61,8 @@ void emitBlend(Sculptor& S, int bone, int slot, hs::Soup s, int bone2, float w2a
 }  // namespace
 
 void tassets(Sculptor& S, const TassetSpec& t) {
+    const ItemInfo& top = equippedItem(S.look, EQ_TOP);
+    if (t.hangers && top.id && Torso(top.piece) == Torso::Plated && (top.variant & TV_HORN)) return;
     const HumanoidRig& r = S.r;
     const Probe pr(S);
     for (int s = 0; s < 2; ++s) {

@@ -230,6 +230,8 @@ def write_district(d):
         if f.startswith("terrain") and f.endswith(".png") or f in ("collision.glb", "navmesh.bin", "props.bin"):
             os.remove(os.path.join(map_dir, f))
 
+    d.terrain.recess_mesh(d.structure, ("cobble", "cobble_dark", "flagstone", "dirt", "planks", "iron"), clearance=0.10, min_ny=0.7)
+    d.terrain.recess_mesh(d.collide, ("planks",), clearance=0.10, min_ny=0.5)
     materials, layers = d.terrain.export(map_dir, "terrain", d.ground_material, d.terrain_holes)
     palette = Mesh()
     for k, name in enumerate(materials):

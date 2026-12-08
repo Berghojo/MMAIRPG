@@ -90,7 +90,8 @@ struct Kit {
     void band(float y, float h, float screenW, float alpha) const;
     /** Dark rounded pill behind floating labels. */
     void pill(float x, float y, float w, float h, float alpha = 1) const;
-    void steamTachometer(float cx, float cy, float radius, float fraction, float minFraction, bool boosting) const;
+    void steamTachometer(float cx, float cy, float radius, float fraction, float minFraction, bool boosting,
+                         bool replenishing = false) const;
 };
 
 }  // namespace game::hud

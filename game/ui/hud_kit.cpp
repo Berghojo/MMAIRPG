@@ -159,7 +159,8 @@ void Kit::pill(float x, float y, float w, float h, float alpha) const {
     b.shape(x, y, w, h, ShapeStyle{withAlpha(mm::packColor(10, 11, 14, 200), alpha), withAlpha(PANEL_EDGE, alpha), h / 2, std::max(1.0f, u), 1, 0.8f});
 }
 
-void Kit::steamTachometer(float cx, float cy, float radius, float fraction, float minFraction, bool boosting) const {
+void Kit::steamTachometer(float cx, float cy, float radius, float fraction, float minFraction, bool boosting,
+                          bool replenishing) const {
     const float k = std::clamp(fraction, 0.0f, 1.0f);
     const float a0 = 0.92f;
     const float a1 = -0.92f;
@@ -169,6 +170,11 @@ void Kit::steamTachometer(float cx, float cy, float radius, float fraction, floa
     const float segH = radius * std::abs(sweep) / float(steps) * 1.38f;
     const float rimW = std::max(1.4f, 1.8f * u);
     const float innerRimW = std::max(1.0f, 1.2f * u);
+    const uint32_t chargeCol = mix(STEAM, GOOD, 0.45f);
+    const uint32_t outerRimCol = boosting     ? withAlpha(mix(GOLD, STEAM, 0.35f), 0.95f)
+                                 : replenishing ? withAlpha(mix(GOLD_DEEP, chargeCol, 0.38f), 0.92f)
+                                                : withAlpha(GOLD_DEEP, 0.9f);
+    const uint32_t innerRimCol = replenishing ? withAlpha(chargeCol, 0.42f) : withAlpha(PANEL_EDGE, 0.65f);
     struct ArcPt {
         float x, y, a;
     };
@@ -191,14 +197,14 @@ void Kit::steamTachometer(float cx, float cy, float radius, float fraction, floa
         b.shape(p.x - trackW * 0.5f, p.y - segH * 0.5f, trackW, segH,
                 ShapeStyle{mm::packColor(10, 18, 24, 218), 0, trackW * 0.42f, 0, 1, 0.85f}, p.a);
         const ArcPt o = at(t, trackW * 0.56f);
-        b.shape(o.x - rimW * 0.5f, o.y - segH * 0.5f, rimW, segH, ShapeStyle{withAlpha(GOLD_DEEP, 0.9f), 0, rimW * 0.5f}, o.a);
+        b.shape(o.x - rimW * 0.5f, o.y - segH * 0.5f, rimW, segH, ShapeStyle{outerRimCol, 0, rimW * 0.5f}, o.a);
         const ArcPt in = at(t, -trackW * 0.56f);
-        b.shape(in.x - innerRimW * 0.5f, in.y - segH * 0.5f, innerRimW, segH, ShapeStyle{withAlpha(PANEL_EDGE, 0.65f), 0, innerRimW * 0.5f}, in.a);
+        b.shape(in.x - innerRimW * 0.5f, in.y - segH * 0.5f, innerRimW, segH, ShapeStyle{innerRimCol, 0, innerRimW * 0.5f}, in.a);
     }
 
     const float fillW = trackW - 2.6f * u;
     const uint32_t lowCol = mix(HOSTILE, ENERGY, std::clamp(k / std::max(0.05f, minFraction), 0.0f, 1.0f));
-    const uint32_t highCol = boosting ? mix(STEAM, TEXT, 0.34f) : STEAM;
+    const uint32_t highCol = boosting ? mix(STEAM, TEXT, 0.34f) : replenishing ? chargeCol : STEAM;
     for (int i = 0; i < steps; ++i) {
         const float t0 = float(i) / float(steps);
         const float t1 = float(i + 1) / float(steps);
@@ -207,10 +213,13 @@ void Kit::steamTachometer(float cx, float cy, float radius, float fraction, floa
         const float tm = t0 + (t1 - t0) * (0.5f * local);
         const ArcPt p = at(tm, 0.0f);
         const float hSeg = std::max(fillW * 0.6f, segH * local);
-        const uint32_t col = tm < minFraction ? mix(lowCol, STEAM, tm / std::max(0.05f, minFraction)) : highCol;
+        const uint32_t col = tm < minFraction ? mix(lowCol, highCol, tm / std::max(0.05f, minFraction)) : highCol;
         if (boosting) {
             b.shape(p.x - (fillW + 8 * u) * 0.5f, p.y - (hSeg + 6 * u) * 0.5f, fillW + 8 * u, hSeg + 6 * u,
                     ShapeStyle{withAlpha(col, 0.36f), 0, (fillW + 8 * u) * 0.5f, 0, 8 * u}, p.a);
+        } else if (replenishing) {
+            b.shape(p.x - (fillW + 5 * u) * 0.5f, p.y - (hSeg + 4 * u) * 0.5f, fillW + 5 * u, hSeg + 4 * u,
+                    ShapeStyle{withAlpha(chargeCol, 0.22f), 0, (fillW + 5 * u) * 0.5f, 0, 6 * u}, p.a);
         }
         b.shape(p.x - fillW * 0.5f, p.y - hSeg * 0.5f, fillW, hSeg, ShapeStyle{col, 0, fillW * 0.45f, 0, 1, 0.85f}, p.a);
         const ArcPt g = at(tm, fillW * 0.2f);
@@ -224,7 +233,13 @@ void Kit::steamTachometer(float cx, float cy, float radius, float fraction, floa
         const float tickLen = (major ? 7.0f : 4.2f) * u;
         const float tickThick = (major ? 2.0f : 1.3f) * u;
         const ArcPt tp = at(t, trackW * 0.56f + tickLen * 0.5f + 1.0f * u);
-        const uint32_t tc = major ? GOLD : withAlpha(DIM, 0.85f);
+        uint32_t tc = major ? GOLD : withAlpha(DIM, 0.85f);
+        if (boosting && t <= k) {
+            tc = major ? mix(GOLD, STEAM, 0.35f) : withAlpha(STEAM, 0.8f);
+        } else if (replenishing) {
+            tc = t <= k ? (major ? mix(GOLD, chargeCol, 0.45f) : withAlpha(chargeCol, 0.85f))
+                        : (major ? withAlpha(GOLD, 0.7f) : withAlpha(DIM, 0.6f));
+        }
         b.shape(tp.x - tickLen * 0.5f, tp.y - tickThick * 0.5f, tickLen, tickThick, ShapeStyle{tc, 0, tickThick * 0.4f}, tp.a);
     }
 
@@ -241,12 +256,17 @@ void Kit::steamTachometer(float cx, float cy, float radius, float fraction, floa
     if (boosting) {
         b.shape(np.x - (needleW + 6 * u) * 0.5f, np.y - (needleH + 6 * u) * 0.5f, needleW + 6 * u, needleH + 6 * u,
                 ShapeStyle{withAlpha(STEAM, 0.55f), 0, 4 * u, 0, 6 * u}, np.a);
+    } else if (replenishing) {
+        b.shape(np.x - (needleW + 5 * u) * 0.5f, np.y - (needleH + 5 * u) * 0.5f, needleW + 5 * u, needleH + 5 * u,
+                ShapeStyle{withAlpha(chargeCol, 0.48f), 0, 4 * u, 0, 6 * u}, np.a);
     }
+    const uint32_t needleCol = replenishing ? mix(TEXT, chargeCol, 0.28f) : TEXT;
     b.shape(np.x - needleW * 0.5f, np.y - needleH * 0.5f, needleW, needleH,
-            ShapeStyle{TEXT, mm::packColor(14, 18, 24, 220), needleH * 0.5f, std::max(0.8f, 0.8f * u)}, np.a);
+            ShapeStyle{needleCol, mm::packColor(14, 18, 24, 220), needleH * 0.5f, std::max(0.8f, 0.8f * u)}, np.a);
 
     const ArcPt lp = at(0.0f, 0.0f);
-    text("DAMPF", lp.x + 2 * u, lp.y + 13 * u, label(10, boosting ? STEAM : GOLD).at(mm::Align::Center, mm::VAlign::Middle));
+    const uint32_t labelCol = boosting ? STEAM : replenishing ? chargeCol : GOLD;
+    text("DAMPF", lp.x + 2 * u, lp.y + 13 * u, label(10, labelCol).at(mm::Align::Center, mm::VAlign::Middle));
 }
 
 }  // namespace game::hud
