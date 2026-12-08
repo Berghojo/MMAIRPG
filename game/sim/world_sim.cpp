@@ -16,7 +16,10 @@ float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
 constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f;
 constexpr float AIR_CONTROL = 0.2f;
-constexpr float AIR_BOOST_CONTROL = 0.45f;
+constexpr float AIR_BOOST_CONTROL = 0.6f;
+constexpr float AIR_TURN_RATE = 5.0f;
+constexpr float BOOST_TURN_RATE = 8.0f;
+constexpr float BOOST_FLIGHT_SPEED = 11.5f;
 constexpr float WEAPON_STOW_AFTER = 6.0f;
 constexpr float AGGRO_RANGE = 15.0f;
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
@@ -855,6 +858,11 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     if (s.airborne) {
         const float airControl = p.steamBoosting ? AIR_BOOST_CONTROL : AIR_CONTROL;
+        if (turn && length(desired) > 0.1f) {
+            const float want = std::atan2(desired.x, desired.y);
+            s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * (p.steamBoosting ? BOOST_TURN_RATE : AIR_TURN_RATE)));
+        }
+        if (p.steamBoosting) maxSpeed = std::max(maxSpeed, BOOST_FLIGHT_SPEED);
         const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * airControl;
         maxSpeed = length(target);
         desired = maxSpeed > 1e-4f ? target * (1.0f / maxSpeed) : Vec2{0, 0};
@@ -869,6 +877,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     const float groundY = s.airborne ? ground_.height(s.pos.x, s.pos.z, y0) : s.pos.y;
     if (s.airborne) fall(s, y0, groundY, dt, boostAccel);
     if (!s.airborne) p.steamBoosting = false;
+    s.boosting = p.steamBoosting;
     if (s.airborne && run_.active && dungeon_) {
         const float top = dungeon_->ceilingAt(s.pos.x, s.pos.z) - 1.9f * s.scale;
         if (s.pos.y > top && top > groundY) {
