@@ -863,6 +863,7 @@ struct DensityReport {
 DensityReport measureDensity(int bubble, float seconds, bool print = false) {
     Town t(DENSITY_BLOCKS, 7, DENSITY_SHIFT);
     t.npcs->bubbleTarget = bubble;
+    t.npcs->bubbleNearTarget = bubble > 0 ? game::NPC_BUBBLE_NEAR_TARGET : 0;
     t.npcs->populate(DENSITY_COUNT, DENSITY_HOUR, {});
     const Vec2 at = t.spawn;
     DensityReport rep;
@@ -898,6 +899,7 @@ DensityReport measureDensity(int bubble, float seconds, bool print = false) {
 TEST("NPC-Dichte: um den Spieler sind genug Stadtbewohner") {
     const DensityReport off = measureDensity(0, 900.0f, true);
     const DensityReport on = measureDensity(game::NPC_BUBBLE_TARGET, 900.0f, true);
+    CHECK(on.r30 >= 12.0f);
     CHECK(on.r60 > off.r60 * 1.5f);
     CHECK(on.r120 > off.r120);
     CHECK(on.r80min >= float(game::NPC_BUBBLE_TARGET) * 0.6f);
@@ -913,6 +915,7 @@ TEST("NPC-Dichte: Stadtbewohner bleiben deterministisch beim Nachruecken") {
 TEST("NPC-Dichte: nachgerueckte Stadtbewohner erscheinen ausserhalb der Nahzone und nie im Nichts") {
     Town t(DENSITY_BLOCKS, 7, DENSITY_SHIFT);
     t.npcs->bubbleTarget = game::NPC_BUBBLE_TARGET;
+    t.npcs->bubbleNearTarget = game::NPC_BUBBLE_NEAR_TARGET;
     t.npcs->populate(DENSITY_COUNT, DENSITY_HOUR, {});
     std::vector<Vec2> before;
     for (const game::Npc& n : t.npcs->npcs()) before.push_back(n.pos);
@@ -924,7 +927,7 @@ TEST("NPC-Dichte: nachgerueckte Stadtbewohner erscheinen ausserhalb der Nahzone 
         if (length(n.pos - before[i]) < 20.0f) continue;
         ++moved;
         const float d = length(n.pos - t.spawn);
-        CHECK(d >= game::NPC_BUBBLE_SPAWN_MIN - 1.0f);
+        CHECK(d >= game::NPC_BUBBLE_SPAWN_MIN_HIDDEN - 1.0f);
         CHECK(d <= game::NPC_BUBBLE_RADIUS + 1.0f);
         CHECK(!n.hidden && !n.indoors);
         CHECK(t.npcs->nav().nearestNode(n.pos) >= 0);

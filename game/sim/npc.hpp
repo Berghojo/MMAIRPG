@@ -26,12 +26,16 @@ class WorldSim;
 
 constexpr int NPC_BUBBLE_TARGET = 56;              // outdoor townsfolk wanted within NPC_BUBBLE_RADIUS of a player (townsfolk 1.0)
 constexpr float NPC_BUBBLE_RADIUS = 80.0f;         // metres around a player that the bubble keeps populated
-constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;      // relocated NPCs appear at least this far away (outside nearRadius)
+constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;      // relocated NPCs appear at least this far away when the spot is in view
+constexpr float NPC_BUBBLE_SPAWN_MIN_HIDDEN = 22.0f;  // ... and this far when it is behind the player or outside the view cone
+constexpr float NPC_BUBBLE_VIEW_COS = 0.64f;       // cosine of the half view cone (about 50 degrees, 100 degrees in all)
+constexpr float NPC_BUBBLE_NEAR_RING = 30.0f;      // metres of the inner ring the bubble seeds separately
+constexpr int NPC_BUBBLE_NEAR_TARGET = 14;         // outdoor townsfolk wanted within the inner ring (townsfolk 1.0)
 constexpr float NPC_BUBBLE_DESPAWN = 150.0f;       // only NPCs farther than this from every player are relocated
 constexpr float NPC_BUBBLE_INTERVAL = 0.5f;        // seconds between two bubble passes
 constexpr int NPC_BUBBLE_PER_PASS = 4;             // relocations per player and pass (bounds the cost of a sudden jump)
-constexpr int NPC_BUBBLE_SPOT_TRIES = 8;           // nav nodes tried per relocation
-constexpr int NPC_BUBBLE_BEHIND_TRIES = 4;         // the first tries only take spots outside the player's view cone
+constexpr int NPC_BUBBLE_SPOT_TRIES = 12;          // nav nodes tried per relocation
+constexpr int NPC_BUBBLE_BEHIND_TRIES = 6;         // the first tries only take spots outside the player's view cone
 constexpr float NPC_BUBBLE_SPOT_CLEARANCE = 1.5f;  // free radius around a spawn spot
 
 enum class NpcRole : uint8_t { Worker, Vendor, Lamplighter, Guard, Beggar, Loiterer, Urchin, Porter, Count };
@@ -237,6 +241,7 @@ public:
     /** Player bubble: keeps `bubbleTarget` outdoor NPCs within `bubbleRadius` of every player by relocating
      * far-away NPCs to nav nodes just outside the near tier (0 = off). */
     int bubbleTarget = 0;
+    int bubbleNearTarget = 0;  // inner ring (NPC_BUBBLE_NEAR_RING) share of the target; 0 = none
     float bubbleRadius = NPC_BUBBLE_RADIUS;
 
 private:
@@ -271,7 +276,7 @@ private:
     bool clearLine(mm::Vec2 a, mm::Vec2 b, float maxLen) const;
     void recycleAroundPlayers(float dt, float hour);
     bool recyclable(const Npc& n) const;
-    bool bubbleSpot(const Npc& n, const Observer& p, mm::Vec2& out) const;
+    bool bubbleSpot(const Npc& n, const Observer& p, bool preferInner, mm::Vec2& out) const;
     void releaseSeat(Npc& n);
     void releaseIndoorSpot(Npc& n);
     int claimIndoorSpot(int building, int npcId, uint32_t h, int preferFloor = -1);
@@ -305,6 +310,7 @@ private:
     NpcProfile profile_;
     uint64_t tick_ = 0;
     float bubbleClock_ = 0;
+    size_t bubbleInner_ = 0;  // nodes of scratchNodes_ within the inner ring plus its spawn slack
     float hour_ = 12;
     int nextId_ = 1;
 };

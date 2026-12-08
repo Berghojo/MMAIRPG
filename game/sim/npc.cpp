@@ -1369,17 +1369,19 @@ bool NpcSim::recyclable(const Npc& n) const {
     }
 }
 
-bool NpcSim::bubbleSpot(const Npc& n, const Observer& p, Vec2& out) const {
+bool NpcSim::bubbleSpot(const Npc& n, const Observer& p, bool preferInner, Vec2& out) const {
     if (scratchNodes_.empty()) return false;
     const Vec2 view = dirOf(p.yaw);
     for (int t = 0; t < NPC_BUBBLE_SPOT_TRIES; ++t) {
-        const int node = scratchNodes_[hash3(seed_, int32_t(tick_), n.id, t) % scratchNodes_.size()];
+        const size_t pool = preferInner && t < NPC_BUBBLE_BEHIND_TRIES && bubbleInner_ > 0 ? bubbleInner_ : scratchNodes_.size();
+        const int node = scratchNodes_[hash3(seed_, int32_t(tick_), n.id, t) % pool];
         if (nav_.data().nodes[size_t(node)].kind == CityNav::NodeKind::Street) continue;
         const Vec2 at = nav_.nodePos(node);
         const Vec2 to = at - p.pos;
         const float d = length(to);
-        if (d < NPC_BUBBLE_SPAWN_MIN) continue;
-        if (t < NPC_BUBBLE_BEHIND_TRIES && dot(to, view) > 0.5f * d) continue;
+        const bool inView = dot(to, view) > NPC_BUBBLE_VIEW_COS * d;
+        if (d < (inView ? NPC_BUBBLE_SPAWN_MIN : NPC_BUBBLE_SPAWN_MIN_HIDDEN)) continue;
+        if (t < NPC_BUBBLE_BEHIND_TRIES && inView) continue;
         if (world_.blocked && world_.blocked(at.x, at.y)) continue;
         bool clear = true;
         for (const Npc& o : npcs_) clear = clear && (o.id == n.id || length(o.pos - at) > NPC_BUBBLE_SPOT_CLEARANCE);
@@ -1397,12 +1399,20 @@ void NpcSim::recycleAroundPlayers(float dt, float hour) {
     const size_t count = npcs_.size();
     for (const Observer& p : players_) {
         if (!p.alive) continue;
-        int have = 0;
-        for (const Npc& n : npcs_) have += !n.hidden && !n.indoors && length(n.pos - p.pos) < bubbleRadius;
-        int need = std::min(bubbleTarget - have, NPC_BUBBLE_PER_PASS);
+        int have = 0, haveInner = 0;
+        for (const Npc& n : npcs_) {
+            if (n.hidden || n.indoors) continue;
+            const float d = length(n.pos - p.pos);
+            have += d < bubbleRadius;
+            haveInner += d < NPC_BUBBLE_NEAR_RING;
+        }
+        const int innerWant = bubbleNearTarget - haveInner;
+        int need = std::min(std::max(bubbleTarget - have, innerWant), NPC_BUBBLE_PER_PASS);
         if (need <= 0) continue;
         scratchNodes_.clear();
         nav_.nodesNear(p.pos, bubbleRadius, scratchNodes_);
+        bubbleInner_ = 0;
+        while (bubbleInner_ < scratchNodes_.size() && length(nav_.nodePos(scratchNodes_[bubbleInner_]) - p.pos) < NPC_BUBBLE_NEAR_RING) ++bubbleInner_;
         const size_t first = hash3(seed_, int32_t(tick_), p.id, 5) % count;
         for (size_t k = 0; k < count && need > 0; ++k) {
             Npc& n = npcs_[(first + k) % count];
@@ -1410,7 +1420,7 @@ void NpcSim::recycleAroundPlayers(float dt, float hour) {
             bool far = true;
             for (const Observer& o : players_) far = far && length(n.pos - o.pos) > NPC_BUBBLE_DESPAWN;
             Vec2 at;
-            if (!far || !bubbleSpot(n, p, at)) continue;
+            if (!far || !bubbleSpot(n, p, innerWant > 0, at)) continue;
             releaseSeat(n);
             n.pos = at;
             n.y = world_.height ? world_.height(at.x, at.y) : n.y;
