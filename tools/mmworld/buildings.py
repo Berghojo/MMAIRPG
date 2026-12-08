@@ -62,6 +62,7 @@ ROOF_EXIT_INSET = 0.7
 ROOF_EXIT_STEP = 1.2
 FLAT_ROOF_SURFACE = 0.05
 DOOR_WALL_GAP = 1.6
+APRON_FACADE_GAP = 0.3
 
 
 class Building:
@@ -537,6 +538,9 @@ def _entrance_aprons(district, b):
         district.add_wall_opening((p_out[0], p_out[2]), (c0[0] + c1[0] - p_out[0], c0[2] + c1[2] - p_out[2]), DOOR_WALL_GAP, extend=0.0)
         district.structure.quad("flagstone", c0, c1, c2, c3, facing=(0, 1, 0))
         district.collide.quad("flagstone", c0, c1, c2, c3, facing=(0, 1, 0))
+        k0 = b.world(lx - tx * hw + nx * APRON_FACADE_GAP, 0.0, lz - tz * hw + nz * APRON_FACADE_GAP)
+        k1 = b.world(lx + tx * hw + nx * APRON_FACADE_GAP, 0.0, lz + tz * hw + nz * APRON_FACADE_GAP)
+        district.add_obstacle([(k0[0], k0[2]), (k1[0], k1[2]), (c2[0], c2[2]), (c3[0], c3[2])])
         poly = [(c0[0], c0[2]), (c1[0], c1[2]), (c2[0], c2[2]), (c3[0], c3[2])]
         district.terrain.grade_polygon(poly, min(y_door, y_outer) - 0.15, margin=0.2, dig_only=True, under=0.35)
 

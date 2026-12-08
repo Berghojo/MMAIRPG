@@ -204,8 +204,6 @@ def build():
         _place_monument(d, "hanging_lantern_pylon", float(meander(z_py)) + sgn * 20.0, z_py, 0.0,
                         y=float(np.interp(z_py, st_ref.pts[:, 1], st_ref.y)), pad_r=0.0)
 
-    _curated_frontages(d, west, east, terr, rim_streets, cross_rim)
-
     # 20 elevated skybridges criss-crossing the mega-gorge and canyon terraces
     for z_sb, cov in ((-510.0, True), (-410.0, False), (-250.0, True), (-150.0, False), (-86.0, False), (-14.0, False),
                       (36.0, True), (122.0, True), (236.0, False), (350.0, True), (490.0, False)):
@@ -218,6 +216,8 @@ def build():
         x_sb = float(meander(z_sb)) + sgn * TERRACES[0]
         y_sb = float(np.interp(z_sb, st0.pts[:, 1], st0.y)) + 9.4
         skybridge(d, (x_sb - 5.2, z_sb), (x_sb + 5.2, z_sb), y_sb, style="slum", covered=True)
+
+    _curated_frontages(d, west, east, terr, rim_streets, cross_rim)
 
     for st in (west, east, *terr.values(), *rim_streets, *cross_rim):
         lamps_along(d, st, 40.0)

@@ -11,22 +11,34 @@ import numpy as np
 from .kit import BAY, GROUND, UPPER
 from .terrain import point_in_polygon
 
+CLEAR_SAMPLE = 1.0
+
+
+def _sample_points(outline):
+    c0, c1, c3 = (np.array(outline[i], np.float64) for i in (0, 1, 3))
+    nu = max(2, int(math.ceil(np.linalg.norm(c1 - c0) / CLEAR_SAMPLE)) + 1)
+    nv = max(2, int(math.ceil(np.linalg.norm(c3 - c0) / CLEAR_SAMPLE)) + 1)
+    u, v = np.meshgrid(np.linspace(0.0, 1.0, nu), np.linspace(0.0, 1.0, nv))
+    u, v = u.ravel()[:, None], v.ravel()[:, None]
+    return c0 + u * (c1 - c0) + v * (c3 - c0)
+
 
 def _clear_of_streets(d, outline, own, margin=0.45):
-    pts = np.array(outline + [((outline[i][0] + outline[(i + 1) % 4][0]) / 2, (outline[i][1] + outline[(i + 1) % 4][1]) / 2) for i in range(4)]
-                   + [tuple(np.mean(np.array(outline), axis=0))])
+    if d.obstructed(outline):
+        return False
+    pts = _sample_points(outline)
     reach = margin + 1.0
     for st in d.streets_near(pts[:, 0].min() - reach, pts[:, 1].min() - reach, pts[:, 0].max() + reach, pts[:, 1].max() + reach):
         hw = st.width / 2 + margin
         seg_a, seg_b = st.pts[:-1], st.pts[1:]
-        for p in pts:
-            dx, dz = seg_b[:, 0] - seg_a[:, 0], seg_b[:, 1] - seg_a[:, 1]
-            ll = np.maximum(dx * dx + dz * dz, 1e-9)
-            t = np.clip(((p[0] - seg_a[:, 0]) * dx + (p[1] - seg_a[:, 1]) * dz) / ll, 0, 1)
-            dist = np.hypot(p[0] - (seg_a[:, 0] + t * dx), p[1] - (seg_a[:, 1] + t * dz)).min()
-            limit = hw - (0.9 if st is own else 0.0)
-            if dist < limit:
-                return False
+        dx, dz = seg_b[:, 0] - seg_a[:, 0], seg_b[:, 1] - seg_a[:, 1]
+        ll = np.maximum(dx * dx + dz * dz, 1e-9)
+        px, pz = pts[:, 0:1], pts[:, 1:2]
+        t = np.clip(((px - seg_a[:, 0]) * dx + (pz - seg_a[:, 1]) * dz) / ll, 0, 1)
+        dist = np.hypot(px - (seg_a[:, 0] + t * dx), pz - (seg_a[:, 1] + t * dz)).min()
+        limit = hw - (0.9 if st is own else 0.0)
+        if dist < limit:
+            return False
     for poly, _, _ in d.plazas:
         if point_in_polygon(pts[:, 0], pts[:, 1], poly).any():
             return False

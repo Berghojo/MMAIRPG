@@ -23,6 +23,7 @@ STREET_CELL = 32.0
 INTERIOR_NODE_KINDS = ("indoor", "stairs")
 DOOR_LINK_REACH = 24.0
 DOOR_LINK_RISE = 1.6
+DOOR_LINK_FALLBACK = 64.0
 ROOF_LINK_GAP = 0.8
 ROOF_STEP_UP = 0.5
 ROOF_LINK_RISE = 1.8
@@ -458,6 +459,7 @@ class District:
         self.spawn, self.spawn_yaw = (0.0, 0.0, 0.0), 0.0
         self.extra_meshes = []
         self.footprints = []
+        self.obstacles, self.obstacle_grid = [], {}
         self.keep_clear = []
         self.wet = []
         self.door_nodes = {}
@@ -663,18 +665,22 @@ class District:
     def _link_doors(self):
         for node, street in self.door_links:
             px, py, pz = self.nodes[node]
-            pool = list(street.nodes) if street is not None else []
-            pool += list(self.nodes_near(px, pz, DOOR_LINK_REACH))
-            best, bd = -1, DOOR_LINK_REACH
-            for j in pool:
-                if j == node or not self._outdoor_node(j):
-                    continue
-                x, y, z = self.nodes[j]
-                if abs(y - py) > DOOR_LINK_RISE:
-                    continue
-                dd = math.hypot(x - px, z - pz)
-                if dd < bd:
-                    best, bd = j, dd
+            best = -1
+            for reach in (DOOR_LINK_REACH, DOOR_LINK_FALLBACK):
+                pool = list(street.nodes) if street is not None else []
+                pool += list(self.nodes_near(px, pz, reach))
+                best, bd = -1, reach
+                for j in pool:
+                    if j == node or not self._outdoor_node(j):
+                        continue
+                    x, y, z = self.nodes[j]
+                    if abs(y - py) > DOOR_LINK_RISE:
+                        continue
+                    dd = math.hypot(x - px, z - pz)
+                    if dd < bd:
+                        best, bd = j, dd
+                if best >= 0:
+                    break
             if best >= 0:
                 self.nav_edge(node, best, 1.6, "sidewalk")
         self.door_links.clear()
@@ -791,6 +797,34 @@ class District:
                 if k not in seen:
                     seen.add(k)
                     yield self.footprints[k]
+
+    def add_obstacle(self, poly):
+        poly = [(float(x), float(z)) for x, z in poly]
+        self.obstacles.append(poly)
+        k = len(self.obstacles) - 1
+        for key in _grid_keys(poly, FP_CELL):
+            self.obstacle_grid.setdefault(key, []).append(k)
+
+    def add_corridor(self, p0, p1, half_width, trim=0.0):
+        dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+        length = math.hypot(dx, dz)
+        if length <= 2 * trim + 1e-6:
+            return
+        ux, uz = dx / length, dz / length
+        a = (p0[0] + ux * trim, p0[1] + uz * trim)
+        b = (p1[0] - ux * trim, p1[1] - uz * trim)
+        nx, nz = -uz * half_width, ux * half_width
+        self.add_obstacle([(a[0] + nx, a[1] + nz), (b[0] + nx, b[1] + nz), (b[0] - nx, b[1] - nz), (a[0] - nx, a[1] - nz)])
+
+    def obstructed(self, outline):
+        seen = set()
+        for key in _grid_keys(outline, FP_CELL):
+            for k in self.obstacle_grid.get(key, ()):
+                if k not in seen:
+                    seen.add(k)
+                    if _polygons_overlap(outline, self.obstacles[k]):
+                        return True
+        return False
 
     def overlaps(self, outline):
         for fp in self.footprints_near(outline):

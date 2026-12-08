@@ -11,6 +11,9 @@ import numpy as np
 WALL_THICK = 0.6
 PARAPET = 1.0
 CURB = 0.45
+CORRIDOR_MARGIN = 0.4
+SKYBRIDGE_END_TRIM = 1.0
+STAIR_CHEEK_REACH = 0.64
 
 
 def resample(pts, spacing):
@@ -251,6 +254,7 @@ def stairs(d, a, b, width, material="ashlar", cheeks=True, nav=True, rail=False)
     d.collide.quad("planks", (lo2[0] - nrm[0] * hw, a[1] + 0.01, lo2[1] - nrm[1] * hw), (hi2[0] - nrm[0] * hw, b[1] + 0.01, hi2[1] - nrm[1] * hw),
                    (hi2[0] + nrm[0] * hw, b[1] + 0.01, hi2[1] + nrm[1] * hw), (lo2[0] + nrm[0] * hw, a[1] + 0.01, lo2[1] + nrm[1] * hw),
                    facing=(0, 1, 0))
+    d.add_corridor(lo2, hi2, hw + STAIR_CHEEK_REACH + CORRIDOR_MARGIN)
     path = np.array([lo2, hi2])
     d.terrain.grade_corridor(path, [a[1] - 0.20, b[1] - 0.20], hw + 0.4, 0.0, None, under=0.32)
     if cheeks:
@@ -309,6 +313,7 @@ def bridge(d, a, b, width, kind="stone", piers=True, nav=True, roof=False, pier_
     t = span / max(L, 1e-6)
     nrm = np.array([-t[1], t[0]])
     hw = width / 2
+    d.add_corridor((a[0], a[2]), (b[0], b[2]), hw + CORRIDOR_MARGIN)
     deck = {"stone": "flagstone", "iron": "iron", "timber": "planks"}[kind]
     side_mat = {"stone": "ashlar", "iron": "iron", "timber": "timber"}[kind]
     n = max(1, int(L / 2.0))
@@ -419,6 +424,7 @@ def skybridge(d, p0, p1, y, style="baroque", covered=True):
     ux, uz = dx / L, dz / L
     rx, rz = -uz, ux
     hw = 1.4
+    d.add_corridor((x0, z0), (x1, z1), hw + CORRIDOR_MARGIN, trim=SKYBRIDGE_END_TRIM)
     iron = "iron" if style not in ("civic", "baroque", "science") else "ashlar_dark"
     deck_mat = "planks_dark" if style in ("slum", "harbor", "atoxic") else "ashlar"
     trim_mat = "brass" if style in ("science", "baroque", "civic", "atoxic") else "iron"
