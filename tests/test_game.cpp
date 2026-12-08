@@ -6741,6 +6741,89 @@ TEST("Flug: Flugpose unterscheidet sich von der Fallpose und neigt sich in Kurve
     CHECK_NEAR(fall.dyn.lean.y, 0.0f, 1e-3f);
 }
 
+TEST("Flug: der Koerper neigt sich in Kurven zur Kurveninnenseite") {
+    Heightfield hf;
+    hf.seed = 1337;
+    game::Ground ground{&hf};
+    const game::HumanoidRig& rig = game::humanoidRig();
+    for (const float yawRate : {1.5f, -1.5f}) {
+        game::CharacterState s;
+        s.pos = {0, hf.height(0, 0) + 6.0f, 0};
+        s.airborne = true;
+        s.boosting = true;
+        s.vertVel = -1.0f;
+        for (int i = 0; i < 120; ++i) {
+            s.yaw += yawRate / 60.0f;
+            s.velocity = {std::sin(s.yaw) * 9.0f, std::cos(s.yaw) * 9.0f};
+            game::stepAnimation(s, 1.0f / 60.0f, &ground);
+        }
+        mm::Pose pose;
+        Mat4 root;
+        game::HumanoidAnimator().evaluate(s, ground, pose, root);
+        std::vector<Mat4> world;
+        computeWorld(rig.skel, pose, root, world);
+        auto at = [&](int bone) { return Vec3{world[size_t(bone)].m[12], world[size_t(bone)].m[13], world[size_t(bone)].m[14]}; };
+        const Vec3 offset = at(rig.head) - at(rig.pelvis);
+        const float side = yawRate > 0 ? 1.0f : -1.0f;
+        const Vec2 towardCentre{std::cos(s.yaw) * side, -std::sin(s.yaw) * side};
+        CHECK(offset.x * towardCentre.x + offset.z * towardCentre.y > 0.02f);
+    }
+}
+
+TEST("Flug: der Spieler stoesst sich am Dach den Kopf und fliegt nicht hindurch") {
+    auto addSlab = [](MeshData& m, float y0, float y1) {
+        constexpr float EXTENT = 20.0f;
+        auto quad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+            const Vec3 n = normalize(cross(b - a, c - a));
+            const uint32_t i0 = m.vertex(a, n, 0, 0), i1 = m.vertex(b, n, 1, 0), i2 = m.vertex(c, n, 1, 1), i3 = m.vertex(d, n, 0, 1);
+            for (const uint32_t i : {i0, i1, i2, i0, i2, i3}) m.indices.push_back(i);
+        };
+        quad({-EXTENT, y1, -EXTENT}, {-EXTENT, y1, EXTENT}, {EXTENT, y1, EXTENT}, {EXTENT, y1, -EXTENT});
+        quad({-EXTENT, y0, -EXTENT}, {EXTENT, y0, -EXTENT}, {EXTENT, y0, EXTENT}, {-EXTENT, y0, EXTENT});
+    };
+    constexpr float FLOOR_Y = -15.0f;
+    constexpr float ROOF_Y = -12.5f;
+    constexpr float ROOF_THICKNESS = 0.05f;
+    MeshData world;
+    addSlab(world, FLOOR_Y - 1.0f, FLOOR_Y);
+    addSlab(world, ROOF_Y, ROOF_Y + ROOF_THICKNESS);
+    MeshCollisionBvh col;
+    col.addMesh(world, Mat4{});
+    col.build();
+    Heightfield hf;
+    hf.seed = 1337;
+    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.setAuthoredCollision(&col);
+    sim.spawnPlayer("Test", {0.0f, 0.0f});
+    game::Actor& p = sim.player();
+    p.anim.pos = {0.0f, FLOOR_Y, 0.0f};
+    p.anim.airborne = false;
+    constexpr float HEAD_LIMIT = ROOF_Y - 1.8f + 0.01f;
+    game::PlayerInput in;
+    in.jump = true;
+    in.jumpHeld = true;
+    sim.update(1.0f / 60.0f, in);
+    in.jump = false;
+    float highest = p.anim.pos.y;
+    for (int f = 0; f < 240; ++f) {
+        sim.update(1.0f / 60.0f, in);
+        highest = std::max(highest, p.anim.pos.y);
+    }
+    CHECK(highest <= HEAD_LIMIT);
+    CHECK(highest > HEAD_LIMIT - 0.3f);
+    CHECK(p.anim.pos.y < ROOF_Y);
+
+    in.jumpHeld = false;
+    for (int f = 0; f < 240 && p.anim.airborne; ++f) sim.update(1.0f / 60.0f, in);
+    CHECK(!p.anim.airborne);
+    p.anim.airborne = true;
+    p.anim.vertVel = 60.0f;
+    sim.update(1.0f / 60.0f, in);
+    CHECK(p.anim.pos.y <= HEAD_LIMIT);
+    CHECK(p.anim.vertVel <= 0.0f);
+}
+
 TEST("Bewegung: Autorenszene erlaubt Stufen, Schwellen, tiefe Lagen, Wandgleiten und Sprung") {
     auto addBox = [](MeshData& m, Vec3 mn, Vec3 mx) {
         auto q = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
