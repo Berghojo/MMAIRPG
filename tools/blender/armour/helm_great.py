@@ -4,86 +4,120 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plate_kit import Model, box, finish, lathe, rivet, rotate, scale, shell, sweep, translate, tube
+from plate_kit import Model, finish, lathe, lifted, rivet, rotate, scale, shell, sweep, translate
 
 LODS = [
-    {"round": 28, "pipe": 8, "rivets": 3, "slits": 4, "bevel": 1, "stacks": 8},
-    {"round": 18, "pipe": 6, "rivets": 1, "slits": 4, "bevel": 0, "stacks": 6},
-    {"round": 10, "pipe": 0, "rivets": 0, "slits": 1, "bevel": 0, "stacks": 0},
+    {"u": 22, "v": 10, "pipe": 6, "rivets": 4, "cheek_u": 8, "cheek_v": 6},
+    {"u": 14, "v": 6, "pipe": 4, "rivets": 2, "cheek_u": 5, "cheek_v": 4},
+    {"u": 8, "v": 4, "pipe": 0, "rivets": 0, "cheek_u": 3, "cheek_v": 2},
 ]
 
-PROFILE = [(0, -0.045), (0.106, -0.045), (0.120, -0.005), (0.128, 0.04), (0.130, 0.11), (0.126, 0.175), (0.110, 0.225),
-           (0.088, 0.262), (0.058, 0.286), (0.028, 0.298), (0, 0.304)]
-SQUASH_X, SQUASH_Z = 0.91, 1.07
-FACE = [(-0.072, 0.01), (-0.088, 0.11), (-0.078, 0.185), (0.0, 0.205), (0.078, 0.185), (0.088, 0.11), (0.072, 0.01),
-        (0.045, -0.042), (0.0, -0.058), (-0.045, -0.042)]
-FACE_Z = 0.132 * SQUASH_Z + 0.002
+SQUASH_X, SQUASH_Z = 0.94, 1.09
 
 
-def visor_surface(y0, y1, stand, brow_beak=0.0):
+def skull_surface(u, v):
+    a = (2.0 * u - 1.0) * math.pi
+    front = max(0.0, math.cos(a))
+    back = max(0.0, -math.cos(a))
+    brow_peak = -0.036 * (front ** 3.2)
+    temple_lift = 0.022 * math.exp(-((abs(a) - 0.85) / 0.45) ** 2)
+    neck_flare_y = -0.145 * (back ** 1.35)
+    y_bot = 0.162 + brow_peak + temple_lift + neck_flare_y
+    y_top = 0.312
+    y = y_bot + (y_top - y_bot) * (v ** 0.86)
+    h_frac = max(0.0, min(1.0, (y - 0.02) / 0.295))
+    dome_r = 0.132 * math.sin(math.acos(max(-0.98, min(0.98, (h_frac - 0.22) / 0.80))))
+    dome_r = max(0.012, dome_r)
+    if v > 0.96:
+        dome_r *= max(0.0, (1.0 - v) / 0.04)
+    keel = 0.014 * (front ** 4.0) * (1.0 - 0.35 * v)
+    back_flare = 0.022 * (back ** 1.8) * ((1.0 - v) ** 1.8)
+    r = dome_r + 0.010 + keel + back_flare
+    x = r * SQUASH_X * math.sin(a)
+    z = r * SQUASH_Z * math.cos(a)
+    nx = math.sin(a) / SQUASH_X
+    nz = math.cos(a) / SQUASH_Z
+    ny = 0.35 + 0.65 * v
+    inv = 1.0 / max(math.sqrt(nx * nx + ny * ny + nz * nz), 1e-6)
+    return (x, y, z), (nx * inv, ny * inv, nz * inv)
+
+
+def cheek_surface(side):
     def surface(u, v):
-        a = (2 * u - 1) * 0.72
-        y = y0 + (y1 - y0) * v
-        keel = max(0.0, 1.0 - abs(2 * u - 1) * 1.35)
-        taper = 1.0 - 0.14 * max(0.0, 0.04 - y) / 0.10
-        r = (0.130 + stand + 0.024 * (keel ** 1.55) + brow_beak * (1.0 - v) ** 1.5 * keel) * taper
+        a0 = side * (0.48 + 0.30 * v)
+        a1 = side * (1.72 - 0.10 * v)
+        a = a0 + (a1 - a0) * u
+        y_top = 0.172 - 0.025 * u
+        y_bot = 0.018 + 0.028 * (1.0 - u) - 0.018 * (u ** 1.5)
+        y = y_top + (y_bot - y_top) * v
+        taper = 1.0 - 0.10 * v * (1.0 - u)
+        flare = 0.008 * (1.0 - u) * (1.0 - v)
+        r = (0.136 + flare) * taper
         x = r * SQUASH_X * math.sin(a)
         z = r * SQUASH_Z * math.cos(a)
         nx = math.sin(a) / SQUASH_X
         nz = math.cos(a) / SQUASH_Z
         inv = 1.0 / max(math.hypot(nx, nz), 1e-6)
-        return (x, y, z), (nx * inv, 0.0, nz * inv)
+        return (x, y, z), (nx * inv, -0.10, nz * inv)
     return surface
+
+
+def crest_surface(u, v):
+    ang = -0.30 + 2.45 * u
+    base_y = 0.135 + 0.180 * math.cos(ang * 0.58)
+    base_z = 0.145 * math.sin(ang * 0.72)
+    fin_h = 0.056 * math.sin(math.pi * (u ** 0.85)) + 0.014 * (1.0 - u)
+    ny = math.cos(ang * 0.58)
+    nz = math.sin(ang * 0.72)
+    inv = 1.0 / max(math.hypot(ny, nz), 1e-6)
+    ny *= inv
+    nz *= inv
+    y = base_y + ny * fin_h * v
+    z = base_z + nz * fin_h * v
+    x = 0.0045 * (1.0 - 0.65 * v)
+    return (x, y, z), (1.0, 0.0, 0.0)
 
 
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
-    dome = lathe([(r, z) for r, z in PROFILE], d["round"], rotate(-90, "X"))
-    dome.transform(scale(SQUASH_X, 1.0, SQUASH_Z))
-    u_seg = 16 if lod == 0 else 10 if lod == 1 else 6
-    v_lo = 6 if lod == 0 else 4 if lod == 1 else 2
-    v_hi = 4 if lod == 0 else 2 if lod == 1 else 1
-    lower_visor = visor_surface(-0.052, 0.134, 0.006, 0.0)
-    upper_brow = visor_surface(0.156, 0.214, 0.008, 0.012)
-    parts = [dome, shell(lower_visor, u_seg, v_lo, 0.0055), shell(upper_brow, u_seg, v_hi, 0.0055)]
-    model.add("shell", "PRIMARY", parts)
-    glow = [box((0, 0.145, FACE_Z - 0.004), (0.068, 0.015, 0.012))]
-    model.add("visor", "GLOW", glow)
+    plates = [shell(skull_surface, d["u"], d["v"], 0.0065)]
+    for side in (1.0, -1.0):
+        plates.append(shell(cheek_surface(side), d["cheek_u"], d["cheek_v"], 0.0055))
+    if lod < 2:
+        crest_l = shell(crest_surface, max(8, d["u"] // 2), 3, 0.005)
+        crest_l.transform(translate(-0.0025, 0.0, 0.0))
+        plates.append(crest_l)
+    model.add("shell", "PRIMARY", plates)
     if lod > 1:
         return
     trim = []
-    brow = [(0.141 * SQUASH_X * math.sin(a), 0.205, 0.141 * SQUASH_Z * math.cos(a))
-            for a in [-1.9 + 3.8 * k / d["round"] for k in range(d["round"] + 1)]]
-    trim.append(sweep(0.0085, brow, d["pipe"]))
-    crest = [(0, 0.03 + 0.29 * math.cos(a) * 0.88, 0.29 * math.sin(a) * 0.5)
-             for a in [-1.25 + 2.6 * k / 16 for k in range(17)]]
-    trim.append(sweep(0.0085, crest, d["pipe"]))
-    top = lathe([(0, 0.0), (0.022, 0.0), (0.022, 0.012), (0.012, 0.02), (0.012, 0.04), (0.028, 0.046), (0.028, 0.052), (0, 0.054)],
-                10, rotate(-90, "X"))
-    top.transform(translate(0, 0.28, -0.02))
-    trim.append(top)
-    visor_keel = [tuple(p + n * 0.0075 for p, n in zip(*lower_visor(0.5, k / 6))) for k in range(7)]
-    trim.append(sweep(0.0044, visor_keel, d["pipe"]))
-    lower_rim = [tuple(p + n * 0.0068 for p, n in zip(*lower_visor(k / u_seg, 1.0))) for k in range(u_seg + 1)]
-    trim.append(sweep(0.0038, lower_rim, d["pipe"]))
-    upper_rim = [tuple(p + n * 0.0068 for p, n in zip(*upper_brow(k / u_seg, 0.0))) for k in range(u_seg + 1)]
-    trim.append(sweep(0.0040, upper_rim, d["pipe"]))
-    for u_bar in (0.30, 0.40, 0.60, 0.70):
-        bar = [tuple(p + n * 0.0068 for p, n in zip(*lower_visor(u_bar, 0.22 + 0.50 * k / 4))) for k in range(5)]
-        trim.append(sweep(0.0028, bar, max(4, d["pipe"] - 2)))
-    for sx in (1.0, -1.0):
-        vent = tube(0.026, 0.0, 0.02, 12, 0.004, translate(sx * 0.125, 0.08, 0.0) @ rotate(sx * 90, "Y"))
-        trim.append(vent)
-        if d["pipe"]:
-            trim.append(sweep(0.0085, [(sx * 0.13, 0.06, 0.06), (sx * 0.14, 0.1, -0.03), (sx * 0.125, 0.2, -0.1), (sx * 0.06, 0.26, -0.11)], d["pipe"]))
+    brow_pts = [lifted(*skull_surface(k / d["u"], 0.03), 0.0065) for k in range(d["u"] + 1)]
+    trim.append(sweep(0.0062, brow_pts, d["pipe"]))
+    arch_pts = [lifted(*skull_surface(0.5 + (k / 12.0 - 0.5) * 0.52, 0.24), 0.007) for k in range(13)]
+    trim.append(sweep(0.0046, arch_pts, d["pipe"]))
+    crest_ridge = [crest_surface(k / 14.0, 1.0)[0] for k in range(15)]
+    crest_ridge = [(0.0, p[1] + 0.003, p[2] + 0.002) for p in crest_ridge]
+    trim.append(sweep(0.0068, crest_ridge, d["pipe"]))
+    nasal = [lifted(*skull_surface(0.5, 0.02 + 0.40 * k / 6.0), 0.0085) for k in range(7)]
+    trim.append(sweep(0.0052, nasal, d["pipe"]))
+    for side in (1.0, -1.0):
+        cs = cheek_surface(side)
+        front_edge = [lifted(*cs(0.04, k / 5.0), 0.006) for k in range(6)]
+        bot_edge = [lifted(*cs(k / 5.0, 0.96), 0.006) for k in range(6)]
+        trim.append(sweep(0.0048, front_edge, d["pipe"]))
+        trim.append(sweep(0.0046, bot_edge, d["pipe"]))
         for k in range(d["rivets"]):
-            u_r = 0.08 if sx < 0 else 0.92
-            pt, nm = lower_visor(u_r, 0.18 + 0.64 * k / max(1, d["rivets"] - 1))
-            trim.append(rivet(tuple(p + n * 0.006 for p, n in zip(pt, nm)), nm, 0.0052))
-    for k in range(d["stacks"]):
-        a = math.pi * (0.15 + 0.7 * k / max(1, d["stacks"] - 1))
-        trim.append(rivet((0.14 * SQUASH_X * math.cos(a), 0.19, 0.14 * SQUASH_Z * math.sin(a)), (math.cos(a), 0.0, math.sin(a)), 0.0045))
+            t = 0.2 + 0.65 * k / max(1, d["rivets"] - 1)
+            pt, nm = cs(0.28, t)
+            trim.append(rivet(lifted(pt, nm, 0.006), nm, 0.0044))
+        for k in range(d["rivets"]):
+            u_r = 0.5 + side * (0.09 + 0.28 * k / max(1, d["rivets"] - 1))
+            pt, nm = skull_surface(u_r, 0.14)
+            trim.append(rivet(lifted(pt, nm, 0.0068), nm, 0.0046))
+    finial = lathe([(0, 0), (0.015, 0), (0.019, 0.014), (0.008, 0.042), (0, 0.058)], 8,
+                   translate(0.0, 0.305, 0.055) @ rotate(-78, "X"))
+    trim.append(finial)
     model.add("trim", "ACCENT", trim)
 
 

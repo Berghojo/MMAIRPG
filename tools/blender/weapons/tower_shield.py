@@ -13,17 +13,17 @@ LODS = [
     {"across": 6, "rim": 3, "rivets": 0, "frame": False, "detail": False},
 ]
 
-BOTTOM, TOP = -0.68, 0.40
-HALF_WIDTH = 0.29
-BOARD_X = 0.088
-BULGE = 0.058
-ARC = 0.58
+BOTTOM, TOP = -0.72, 0.32
+HALF_WIDTH = 0.315
+BOARD_X = 0.115
+BULGE = 0.062
+ARC = 0.56
 BOARD_THICKNESS = 0.014
-TOP_ARCH = 0.082
-CORNER_CLIP = 0.075
-FOOT_POINT = 0.165
-RIM_RADIUS = 0.018
-INNER_FRAME = 0.78
+TOP_ARCH = 0.068
+CORNER_CLIP = 0.072
+FOOT_POINT = 0.185
+RIM_RADIUS = 0.020
+INNER_FRAME = 0.82
 
 
 def across(u):
@@ -35,12 +35,12 @@ def top_edge(s):
 
 
 def bottom_edge(s):
-    return BOTTOM - FOOT_POINT * (1 - abs(s) ** 1.15) + 0.15 * abs(s) ** 1.4
+    return BOTTOM - FOOT_POINT * (1 - abs(s) ** 1.15) + 0.16 * abs(s) ** 1.4
 
 
 def board_point(u, v, lift=0.0, inset=1.0):
     s = (2 * u - 1) * inset
-    taper = 0.66 + 0.34 * (v ** 0.72)
+    taper = 0.62 + 0.38 * (v ** 0.72)
     a = s * ARC * taper
     y_mid = (top_edge(0) + bottom_edge(0)) / 2
     y = bottom_edge(s) + (top_edge(s) - bottom_edge(s)) * v
@@ -76,73 +76,61 @@ def brass_frame(model, d):
         return
     brass = [sweep(RIM_RADIUS, border(d["across"], 1.0, -0.002), d["rim"], closed=True)]
     if d["frame"]:
-        brass.append(sweep(0.0075, border(max(6, d["across"] // 2), INNER_FRAME, 0.003), max(4, d["rim"] - 2), closed=True))
+        brass.append(sweep(0.0085, border(max(6, d["across"] // 2), INNER_FRAME, 0.004), max(4, d["rim"] - 2), closed=True))
     for k in range(d["rivets"]):
         for v in (0.0, 1.0):
-            point, normal = board_point((k + 0.5) / d["rivets"], v, 0.0, 0.9)
-            brass.append(rivet(point, normal, 0.010, 5))
+            point, normal = board_point((k + 0.5) / d["rivets"], v, 0.0, 0.91)
+            brass.append(rivet(point, normal, 0.011, 5))
         for u in (0.0, 1.0):
-            point, normal = board_point(u, (k + 0.5) / d["rivets"], 0.0, 0.9)
-            brass.append(rivet(point, normal, 0.010, 5))
+            point, normal = board_point(u, (k + 0.5) / d["rivets"], 0.0, 0.91)
+            brass.append(rivet(point, normal, 0.011, 5))
     model.add("rim", "TRIM", brass)
 
 
-def viewing_slot(model, d):
-    point, _ = board_point(0.5, 0.86)
-    model.add("slot", "GLOW", box((point[0] + 0.002, point[1], point[2]), (0.004, 0.012, 0.1), 0.0, 1))
-    if d["detail"]:
-        model.add("hood", "TRIM", [box((point[0] + 0.012, point[1] + 0.024, point[2]), (0.012, 0.006, 0.12), 0.003, 1),
-                                   box((point[0] + 0.008, point[1] - 0.022, point[2]), (0.008, 0.005, 0.12), 0.002, 1)])
-
-
 def emblem(model, d):
-    point, normal = board_point(0.5, 0.50)
+    point, normal = board_point(0.5, 0.52)
     hub = frame(point, normal)
-    model.add("emblem_disc", "METAL", tube(0.068, -0.002, 0.014, 16 if d["detail"] else 8, 0.003 if d["detail"] else 0.0, hub))
+    model.add("emblem_disc", "METAL", tube(0.082, -0.002, 0.016, 16 if d["detail"] else 8, 0.003 if d["detail"] else 0.0, hub))
     if not d["detail"]:
         return
-    model.add("emblem_core", "GLOW", tube(0.052, 0.014, 0.020, 16, 0.0, hub))
-    model.add("emblem_hub", "TRIM", tube(0.022, 0.010, 0.028, 10, 0.003, hub))
+    model.add("emblem_core", "GLOW", tube(0.044, 0.015, 0.022, 16, 0.0, hub))
+    spokes = [tube(0.026, 0.014, 0.032, 10, 0.004, hub)]
     centre = tuple(p + n * 0.018 for p, n in zip(point, normal))
-    gear(model, "emblem_gear", centre, normal, 0.175, 12 if d["rivets"] else 0, 0.011, 20 if d["rivets"] else 12, 0.5)
+    gear(model, "emblem_gear", centre, normal, 0.235, 16 if d["rivets"] else 0, 0.014, 24 if d["rivets"] else 12, 0.5)
+    for k in range(8):
+        ang = 2 * math.pi * k / 8
+        p1 = tuple(p + n * 0.020 for p, n in zip(point, normal))
+        dy = 0.225 * math.cos(ang)
+        dz = 0.225 * math.sin(ang)
+        p2 = (p1[0] - 0.010 * (math.sin(ang) ** 2), p1[1] + dy, p1[2] + dz)
+        spokes.append(sweep(0.0075, [p1, p2], 5))
+    model.add("emblem_spokes", "TRIM", spokes)
 
 
-def steam_drive(model, d):
+def straps_and_vents(model, d):
     if not d["detail"]:
         return
-    point, _ = board_point(0.5, 0.2)
-    steam_cylinder(model, "board_piston", point[0] + 0.03, point[1], -0.13, 0.09, 0.017, 0.05, 10, d["rivets"] > 0)
-    for u in (0.25, 0.75):
-        tip, normal = board_point(u, 0.93)
-        base = tuple(p + n * 0.02 for p, n in zip(tip, normal))
-        iron, lip, mouth, direction = stack(base, (0.3, 1.0, 0.0), 0.06, 0.011, 8)
-        model.add(f"stack_{u}", "METAL", iron)
-        model.add(f"stack_lip_{u}", "TRIM", lip)
-        model.vent(f"stack_vent_{u}", mouth, direction, 0.16)
-    model.add("arm_straps", "LEATHER", [box((BOARD_X - 0.004, y, 0.0), (0.006, 0.022, 0.09), 0.002, 1) for y in (-0.12, 0.12)])
+    for u in (0.30, 0.70):
+        tip, normal = board_point(u, 0.85, -0.012)
+        model.vent(f"vent_{u}", tip, (-0.3, 0.6, 0.0), 0.12)
+    model.add("arm_straps", "LEATHER", [box((BOARD_X - 0.004, y, 0.0), (0.006, 0.022, 0.09), 0.002, 1) for y in (-0.16, 0.08)])
 
 
 def ornament(model, d):
     if not d["rivets"]:
         return
     seams, bolts = [], []
-    for u in (0.3, 0.7):
+    for u in (0.28, 0.72):
         path = [board_point(u, k / 8, 0.004)[0] for k in range(9)]
-        seams.append(sweep(0.0045, path, 5))
-    for v in (0.22, 0.64):
+        seams.append(sweep(0.005, path, 5))
+    for v in (0.20, 0.80):
         path = [board_point(k / 10, v, 0.004)[0] for k in range(11)]
-        seams.append(sweep(0.0045, path, 5))
+        seams.append(sweep(0.005, path, 5))
     model.add("plate_seams", "METAL", seams)
-    point, normal = board_point(0.5, 0.42, 0.02)
-    bolts += bolt_circle(point, normal, 0.075, 12, 0.0085, hexagonal=True)
-    bolts += bolt_circle(point, normal, 0.03, 6, 0.006, hexagonal=True)
-    for v in (0.22, 0.64):
-        for u in (0.3, 0.7):
-            p, n = board_point(u, v, 0.004)
-            bolts += hex_bolt(p, n, 0.0075, 0.006)
+    point, normal = board_point(0.5, 0.52, 0.020)
+    bolts += bolt_circle(point, normal, 0.088, 12, 0.009, hexagonal=True)
+    bolts += bolt_circle(point, normal, 0.165, 8, 0.009, hexagonal=True)
     model.add("seam_bolts", "TRIM", bolts)
-    straps = [box((BOARD_X + 0.002, y, z), (0.004, 0.012, 0.05), 0.0015, 1) for y in (-0.22, 0.0, 0.2) for z in (-0.12, 0.12)]
-    model.add("brace_plates", "METAL", straps)
 
 
 def build(lod):
@@ -150,9 +138,8 @@ def build(lod):
     model = Model(lod)
     board(model, d)
     brass_frame(model, d)
-    viewing_slot(model, d)
     emblem(model, d)
-    steam_drive(model, d)
+    straps_and_vents(model, d)
     ornament(model, d)
 
 

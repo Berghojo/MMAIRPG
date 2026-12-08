@@ -650,7 +650,7 @@ void Renderer::preparePbr() {
                 sorted.push_back(&d);
             }
         };
-        pushList(staticPbrScene);
+        if (!settings.studio) pushList(staticPbrScene);
         pushList(pbrItems);
 
         auto meshOf = [shadow](const PbrDrawItem* d) -> const MeshHandle& {

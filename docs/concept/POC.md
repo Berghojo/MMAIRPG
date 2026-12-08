@@ -1,6 +1,6 @@
 # Konzept-Look: Proof of Concept
 
-Ziel: die Grafik naeher an die Concept Arts (`classes_all.png`, `classes_bollwerk_feldscher_klinge.png`) bringen.
+Ziel: die Grafik naeher an die Concept Arts (`classes_lineup_ingame.png`, `classes_turnaround_all.png`) bringen.
 Dieser Stand ist ein **Prototyp im Engine**, umschaltbar, damit vor der vollen Entwicklung entschieden werden kann,
 welche Richtung weiterverfolgt wird.
 

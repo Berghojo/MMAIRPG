@@ -154,6 +154,20 @@ void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool, bool heroes) {
     for (const char* extra : {"models/characters/street_walker.glb", "models/characters/raid_boss_0.glb",
                               "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb"})
         preloadGlb(extra, pool);
+    for (const char* hero : {"models/heroes_deep/schuetze_m.glb", "models/heroes_deep/schuetze_f.glb",
+                             "models/heroes_deep/bollwerk_m.glb", "models/heroes_deep/bollwerk_f.glb",
+                             "models/heroes_deep/feldscher_m.glb", "models/heroes_deep/feldscher_f.glb",
+                             "models/heroes_deep/klinge_m.glb", "models/heroes_deep/klinge_f.glb",
+                             "models/heroes_deep/body_female.glb", "models/heroes_deep/body_male.glb",
+                             "models/heroes_deep/hair_female_ponytail.glb", "models/heroes_deep/hair_female_waves.glb",
+                             "models/heroes_deep/hair_female_twin_braids.glb", "models/heroes_deep/hair_male_hero_swept.glb",
+                             "models/heroes_deep/hair_male_paladin_crop.glb", "models/heroes_deep/hair_male_long_mane.glb"})
+        preloadGlb(hero, pool);
+    for (const char* outfit : {"models/outfits_pbr/schuetze_m.glb", "models/outfits_pbr/schuetze_f.glb",
+                               "models/outfits_pbr/bollwerk_m.glb", "models/outfits_pbr/bollwerk_f.glb",
+                               "models/outfits_pbr/feldscher_m.glb", "models/outfits_pbr/feldscher_f.glb",
+                               "models/outfits_pbr/klinge_m.glb", "models/outfits_pbr/klinge_f.glb"})
+        preloadGlb(outfit, pool);
     if (!heroes) return;
     for (const char* b : {"models/bodies/human_m.glb", "models/bodies/human_f.glb", "models/bodies/automaton.glb", "models/bodies/ratfolk.glb"})
         preloadGlb(b, pool);

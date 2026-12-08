@@ -13,19 +13,19 @@ LODS = [
     {"round": 6, "fine": 4, "scroll": 9, "detail": False, "ridges": False},
 ]
 
-SHAFT_RADIUS = 0.016
-LANTERN_FLOOR = 1.035
-LANTERN_SCALE = 1.4
-SHAFT_BOTTOM, SHAFT_TOP = -0.49, LANTERN_FLOOR + 0.01
-IRON_BANDS = (-0.44, -0.13, 0.12, 0.5, 0.78, 0.99)
-LANTERN_BASE = [(0, 0.0), (0.03, 0.0), (0.048, 0.02), (0.046, 0.037), (0, 0.037)]
-LANTERN_GLASS = [(0, 0.035), (0.03, 0.043), (0.036, 0.11), (0.03, 0.18), (0, 0.185)]
-LANTERN_ROOF = [(0, 0.177), (0.05, 0.177), (0.053, 0.189), (0.036, 0.217), (0.016, 0.237), (0.012, 0.253), (0, 0.253)]
-LANTERN_MIDDLE = 0.11
+SHAFT_RADIUS = 0.017
+LANTERN_FLOOR = 0.94
+LANTERN_SCALE = 1.48
+SHAFT_BOTTOM, SHAFT_TOP = -0.47, LANTERN_FLOOR + 0.01
+IRON_BANDS = (-0.42, -0.13, 0.12, 0.46, 0.72, 0.92)
+LANTERN_BASE = [(0, 0.0), (0.036, 0.0), (0.056, 0.022), (0.052, 0.040), (0, 0.040)]
+LANTERN_GLASS = [(0, 0.038), (0.034, 0.046), (0.042, 0.115), (0.034, 0.182), (0, 0.192)]
+LANTERN_ROOF = [(0, 0.178), (0.058, 0.178), (0.062, 0.192), (0.040, 0.224), (0.018, 0.246), (0.010, 0.270), (0, 0.285)]
+LANTERN_MIDDLE = 0.115
 LANTERN_CENTRE = (0.0, GRIP_Y, LANTERN_FLOOR + LANTERN_MIDDLE * LANTERN_SCALE)
-LANTERN_TOP = LANTERN_FLOOR + 0.247 * LANTERN_SCALE
+LANTERN_TOP = LANTERN_FLOOR + 0.278 * LANTERN_SCALE
 CAGE_BARS = 8
-FERRULE = [(0, -0.53), (0.006, -0.53), (0.019, -0.49), (0.02, -0.47), (0, -0.47)]
+FERRULE = [(0, -0.50), (0.006, -0.50), (0.020, -0.47), (0.021, -0.45), (0, -0.45)]
 
 
 def along_staff(z=0.0):
@@ -42,7 +42,6 @@ def lantern_point(radius, height, angle):
 
 
 def scroll(centre_y, centre_z, start_radius, end_radius, turns, side, samples):
-    """A flat spiral in the Y-Z plane starting at the shaft and curling inwards (the concept's scrollwork)."""
     points = []
     for k in range(samples + 1):
         t = k / samples
@@ -53,39 +52,39 @@ def scroll(centre_y, centre_z, start_radius, end_radius, turns, side, samples):
 
 
 def shaft(model, d):
-    model.add("shaft", "TRIM", [tube(SHAFT_RADIUS, SHAFT_BOTTOM, SHAFT_TOP, d["fine"], 0.0, along_staff()),
-                                lathe(FERRULE, d["fine"], along_staff())])
-    model.add("grip", "CLOTH2", grip_wrap(-0.1, 0.09, 0.02, d["fine"] + 2, d["ridges"]))
+    model.add("shaft", "METAL", [tube(SHAFT_RADIUS, SHAFT_BOTTOM, SHAFT_TOP, d["fine"], 0.0, along_staff()),
+                                 lathe(FERRULE, d["fine"], along_staff())])
+    model.add("grip", "CLOTH2", grip_wrap(-0.1, 0.09, 0.021, d["fine"] + 2, d["ridges"]))
     bands = IRON_BANDS if d["detail"] else IRON_BANDS[::2]
-    iron = [lathe([(0, -0.012), (0.019, -0.012), (0.023, -0.004), (0.023, 0.004), (0.019, 0.012), (0, 0.012)],
+    trim = [lathe([(0, -0.014), (0.021, -0.014), (0.026, -0.004), (0.026, 0.004), (0.021, 0.014), (0, 0.014)],
                   d["fine"] + 2, along_staff(z)) for z in bands]
-    model.add("bands", "METAL", iron)
+    model.add("bands", "TRIM", trim)
 
 
 def scrollwork(model, d):
     n = d["scroll"]
     shaft_edge = SHAFT_RADIUS * 0.6
-    brass = [sweep(0.0085, scroll(GRIP_Y - shaft_edge - 0.1, 0.925, 0.1, 0.026, 1.4, 1, n), max(4, d["fine"] - 2)),
-             sweep(0.007, scroll(GRIP_Y + shaft_edge + 0.07, 0.8, 0.07, 0.018, 1.3, -1, max(5, n * 2 // 3)),
+    brass = [sweep(0.0095, scroll(GRIP_Y - shaft_edge - 0.11, 0.91, 0.11, 0.028, 1.4, 1, n), max(4, d["fine"] - 2)),
+             sweep(0.0080, scroll(GRIP_Y + shaft_edge + 0.08, 0.78, 0.08, 0.020, 1.3, -1, max(5, n * 2 // 3)),
                    max(4, d["fine"] - 2))]
     if d["detail"]:
-        brass.append(sweep(0.0055, scroll(GRIP_Y - shaft_edge - 0.05, 0.66, 0.05, 0.014, 1.2, 1, n // 2), d["fine"] - 2))
+        brass.append(sweep(0.0062, scroll(GRIP_Y - shaft_edge - 0.055, 0.64, 0.055, 0.015, 1.2, 1, n // 2), d["fine"] - 2))
     model.add("scrollwork", "TRIM", brass)
 
 
 def lantern(model, d):
-    model.add("lantern_glass", "GLOW", lathe(lantern_profile(LANTERN_GLASS), d["round"], along_staff()))
-    model.add("lantern_brass", "TRIM", [lathe(lantern_profile(LANTERN_BASE), d["round"], along_staff()),
-                                        lathe(lantern_profile(LANTERN_ROOF), d["round"], along_staff())])
+    model.add("lantern_glass", "GLOW", lathe(lantern_profile(LANTERN_GLASS), 8, along_staff()))
+    model.add("lantern_brass", "TRIM", [lathe(lantern_profile(LANTERN_BASE), 8, along_staff()),
+                                        lathe(lantern_profile(LANTERN_ROOF), 8, along_staff())])
     if not d["detail"]:
         return
     bars = []
     for k in range(CAGE_BARS):
         a = 2 * math.pi * (k + 0.5) / CAGE_BARS
-        bars.append(sweep(0.003, [lantern_point(0.044, 0.033, a), lantern_point(0.04, LANTERN_MIDDLE, a),
-                                  lantern_point(0.044, 0.185, a)], 4))
-    bars.append(tube(0.019, LANTERN_FLOOR - 0.04, LANTERN_FLOOR, d["fine"], 0.003, along_staff()))
-    model.add("lantern_cage", "METAL", bars)
+        bars.append(sweep(0.0042, [lantern_point(0.052, 0.036, a), lantern_point(0.056, LANTERN_MIDDLE, a),
+                                   lantern_point(0.054, 0.188, a)], 4))
+    bars.append(tube(0.022, LANTERN_FLOOR - 0.045, LANTERN_FLOOR, d["fine"], 0.003, along_staff()))
+    model.add("lantern_cage", "TRIM", bars)
 
 
 def ring_path(radius, segments):

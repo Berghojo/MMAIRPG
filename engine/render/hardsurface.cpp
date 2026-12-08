@@ -207,10 +207,13 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
                 v = it->second;
             } else {
                 float cavity = 0.0f;
+                float convex = 0.0f;
                 if (neighborCount[w] > 0 && neighborEdgeLen[w] > 1e-6f) {
                     const float meanEdge = neighborEdgeLen[w] / float(neighborCount[w]);
                     const Vec3 meanDelta = neighborSum[w] / float(neighborCount[w]);
-                    cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.40f, 0.0f, 1.0f);
+                    const float signedCurv = dot(meanDelta, n) / std::max(meanEdge, 1e-4f);
+                    cavity = std::clamp(signedCurv * 1.55f, 0.0f, 1.0f);
+                    convex = std::clamp(-signedCurv * 1.75f, 0.0f, 1.0f);
                 }
                 const Vec3 p = s.p[pi];
                 const int cx = cellOf(p.x), cy = cellOf(p.y), cz = cellOf(p.z);
@@ -235,9 +238,9 @@ MeshData toMesh(const Soup& s, float creaseDeg) {
                                 prox = std::max(prox, wProx);
                             }
                         }
-                const float occ = std::clamp(0.45f * cavity + 0.36f * prox, 0.0f, 0.64f);
-                const float ao = std::clamp(1.0f - occ, 0.36f, 1.0f);
-                v = out[key] = m.vertex(p, n, 0, 0, 0, 0, 0, ao);
+                const float occ = std::clamp(0.54f * cavity + 0.42f * prox, 0.0f, 0.76f);
+                const float ao = std::clamp(1.0f - occ, 0.24f, 1.0f);
+                v = out[key] = m.vertex(p, n, 0, 0, 0, 0, convex, ao);
             }
             m.indices.push_back(v);
         }

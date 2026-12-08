@@ -11,6 +11,7 @@ struct SkillPose {
     float rFwd = 0, rOut = 0, rElbow = 0, rTwist = 0, rightWeight = 0;
     float lFwd = 0, lOut = 0, lElbow = 0, leftWeight = 0;
     float recoil = 0;
+    float riflePitch = 0;
     bool rifleAim = false;
     bool rifleGrip = false;
     float drop = 0;

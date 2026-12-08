@@ -752,8 +752,6 @@ def belt_buckle(ref, y_mid, half_w=0.036, half_h=0.030, ease=0.032, centre_y=1.0
 
 def corset_panel(ref, top_y, bot_y, rows=12, cols=22, ease=0.008, plunge=0.075, waist_dip=0.035,
                  thickness=0.005, piping_width=0.011, centre_y=1.24):
-    """Contoured steampunk corset/bustier panel (left half x >= 0) hugging the bust with sweetheart/plunging neckline,
-    pointed lower waist hem, and gold trim piping along top and bottom."""
     centre = hip_centre(ref, centre_y)
     angles = np.linspace(0.0, math.pi, cols + 1)
     grid = []
@@ -763,14 +761,14 @@ def corset_panel(ref, top_y, bot_y, rows=12, cols=22, ease=0.008, plunge=0.075, 
         for col_idx, a in enumerate(angles):
             front = max(0.0, math.cos(a))
             side = math.sin(a)
-            cup_arch = 0.028 * math.exp(-((a - 0.42) / 0.28) ** 2)
+            cup_arch = 0.032 * math.exp(-((a - 0.42) / 0.28) ** 2)
             cleavage_dip = -plunge * math.exp(-(a / 0.22) ** 2)
             back_drop = -0.045 * max(0.0, -math.cos(a)) ** 1.4
             y_top = top_y + cup_arch + cleavage_dip + back_drop
-            y_bot = bot_y - waist_dip * (front ** 2.2) + 0.015 * (side ** 2)
+            y_bot = bot_y - waist_dip * (front ** 2.0) + 0.015 * (side ** 2)
             y = y_top + (y_bot - y_top) * v
             base_r = float(body_radius(ref, y, ("pelvis", "spine", "chest"), centre, np.array([a]))[0])
-            rib = 0.0022 * abs(math.sin(a * 6.0)) * math.sin(v * math.pi)
+            rib = 0.0032 * abs(math.sin(a * 6.0)) * math.sin(v * math.pi)
             r = base_r + ease + rib
             x = 0.0 if col_idx in (0, cols) else r * math.sin(a)
             row.append([x, y, centre[1] + r * math.cos(a)])
@@ -779,9 +777,42 @@ def corset_panel(ref, top_y, bot_y, rows=12, cols=22, ease=0.008, plunge=0.075, 
     open_first = [False] * rows
     open_last = [False] * rows
     body_mesh = panel(grid, thickness, outward, open_cols=(open_first, open_last))
-    top_trim = panel(edge_band(grid, "top", piping_width, thickness * 0.55, outward), 0.0022, outward)
-    bot_trim = panel(edge_band(grid, "bottom", piping_width, thickness * 0.55, outward), 0.0022, outward)
-    return body_mesh, merge(top_trim, bot_trim)
+    top_trim = panel(edge_band(grid, "top", piping_width, thickness * 0.55, outward), 0.0024, outward)
+    bot_trim = panel(edge_band(grid, "bottom", piping_width, thickness * 0.55, outward), 0.0024, outward)
+    trims = [top_trim, bot_trim]
+    if cols >= 8:
+        for bone_col in (0, max(1, cols // 5), max(2, cols * 2 // 5)):
+            if bone_col + 1 <= cols:
+                rib_grid = []
+                for row_idx in range(rows + 1):
+                    p0 = np.asarray(grid[row_idx][bone_col], float)
+                    p1 = np.asarray(grid[row_idx][min(bone_col + 1, cols)], float)
+                    d = p1 - p0
+                    dl = max(float(np.linalg.norm(d)), 1e-6)
+                    w = min(piping_width * 0.65, dl * 0.65)
+                    n0 = outward(p0[None])[0]
+                    q0 = p0 + n0 * (thickness * 0.52)
+                    q1 = p0 + d * (w / dl) + n0 * (thickness * 0.52)
+                    rib_grid.append([q0, q1])
+                trims.append(panel(rib_grid, 0.0022, outward))
+    return body_mesh, merge(*trims)
+
+
+def corset_straps(ref, top_y=1.36, neck_y=1.475, width=0.018, ease=0.012, thickness=0.0035, centre_y=1.35):
+    centre = hip_centre(ref, centre_y)
+    steps = 8
+    grid = []
+    for j in range(steps + 1):
+        t = j / steps
+        y = top_y + (neck_y - top_y) * t
+        a_mid = 0.42 + 0.14 * math.sin(t * math.pi) - 0.16 * t
+        half_a = width / 0.14
+        row = []
+        for a in (a_mid - half_a, a_mid + half_a):
+            r = float(body_radius(ref, y, ("spine", "chest", "neck", "shoulder"), centre, np.array([a]))[0]) + ease
+            row.append([r * math.sin(a), y, centre[1] + r * math.cos(a)])
+        grid.append(row)
+    return panel(grid, thickness, around(centre[1]))
 
 
 def hanging_binding(top, hem):

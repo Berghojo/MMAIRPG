@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from mm_garment import Garment, LODS, Hole, belt, belt_buckle, corset_panel, hanging, hanging_binding, stand_collar, symmetric
+from mm_garment import Garment, LODS, Hole, belt, belt_buckle, corset_panel, corset_straps, hanging, hanging_binding, stand_collar, symmetric
 from mm_sculpt import smoothstep
 
 NAME = "klinge_bustier_f"
@@ -17,24 +17,26 @@ def build(g, lod, settings):
     rows, cols = settings["rows"], settings["cols"]
     c_rows = max(rows // 2, 4)
     c_cols = max(cols, 10)
-    bodice, trim = corset_panel(g.ref, top_y=1.350, bot_y=1.185, rows=c_rows, cols=c_cols, ease=0.0105,
-                                plunge=0.088, waist_dip=0.025, thickness=0.0048, piping_width=0.011)
+    bodice, trim = corset_panel(g.ref, top_y=1.356, bot_y=1.158, rows=c_rows, cols=c_cols, ease=0.0105,
+                                plunge=0.092, waist_dip=0.036, thickness=0.0048, piping_width=0.011)
     g.add(lod, "bodice", "LEATHER", symmetric(bodice), ("spine", "chest"))
     if lod < 2:
         g.add(lod, "bodice_trim", "TRIM", symmetric(trim), ("spine", "chest"))
+        straps = corset_straps(g.ref, top_y=1.358, neck_y=1.476, width=0.016, ease=0.011)
+        g.add(lod, "straps", "LEATHER", symmetric(straps), ("chest", "shoulder", "neck"))
 
-    skirt_top, hem = 1.025, 0.40
+    skirt_top, hem = 1.025, 0.36
 
     def side_span(y):
         depth = smoothstep(skirt_top, hem, y)
-        return 0.96 + 0.14 * depth, 2.58 + 0.16 * depth
+        return 0.94 + 0.16 * depth, 2.66 + 0.14 * depth
 
     def pointed_hem(a):
-        return hem + 0.14 * abs(math.sin((a - 1.0) * 1.9))
+        return hem + 0.16 * abs(math.sin((a - 0.95) * 2.4))
 
-    panels, edge = hanging(g.ref, skirt_top, hem, rows, max(cols * 2 // 3, 4), side_span, ease=0.028, flare=0.060,
-                           thickness=CLOTH, piping=("bottom", "first", "last") if lod < 2 else (), piping_width=0.014,
-                           pleats=0.012 if lod < 2 else 0.0, pleat_freq=8.5, hem_curve=pointed_hem)
+    panels, edge = hanging(g.ref, skirt_top, hem, rows, max(cols * 2 // 3, 4), side_span, ease=0.022, flare=0.046,
+                           thickness=CLOTH, piping=("bottom", "first", "last") if lod < 2 else (), piping_width=0.013,
+                           pleats=0.014 if lod < 2 else 0.0, pleat_freq=8.5, hem_curve=pointed_hem)
     g.add(lod, "battle_panels", "CLOTH2", symmetric(panels), **hanging_binding(skirt_top, hem))
     if edge:
         g.add(lod, "panel_trim", "TRIM", symmetric(edge), **hanging_binding(skirt_top, hem))
@@ -46,7 +48,7 @@ def build(g, lod, settings):
 
     collar_rows, collar_cols = settings["collar"]
     neck = Hole((0.0, 0.068), (0.062, 0.065), 1.515, 0.32)
-    scarf = stand_collar(neck, max(collar_rows, 2), max(collar_cols, 8), 0.044, 0.009, 0.0, 0.008, thickness=0.008,
+    scarf = stand_collar(neck, max(collar_rows, 2), max(collar_cols, 8), 0.046, 0.010, 0.0, 0.008, thickness=0.009,
                          back_rise=0.0)
     g.add(lod, "scarf", "CLOTH2", symmetric(scarf), ("neck", "chest"))
 

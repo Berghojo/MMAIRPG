@@ -64,6 +64,35 @@ bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRol
     return emitPlaced(S, name, S.r.head, 0, roles, [&](mm::Vec3 p) { return S.P(S.r.head, p * scale); });
 }
 
+bool emitHairAsset(Sculptor& S, const std::string& name, float maxY, bool dualBoneTail) {
+    const std::string path = "hair/" + name + ".mmm";
+    const std::optional<ModelAsset>& asset = cachedModelAsset(path);
+    if (!asset) return false;
+    const MaterialRoles roles{HAIR, TRIM, LEATHER};
+    auto place = [&](mm::Vec3 p) {
+        if (maxY < 10.0f && p.y > maxY) p.y = maxY;
+        return S.P(S.r.head, p);
+    };
+    for (const ModelAssetPart& part : asset->parts) {
+        Sculptor::Modelled piece;
+        piece.bone = S.r.head;
+        piece.slot = resolveSlot(part.slot, roles);
+        piece.crease = 68.0f;
+        if (dualBoneTail && piece.slot == HAIR) {
+            piece.bone2 = S.r.chest;
+            piece.ga = S.P(S.r.head, {0.0f, 0.14f, -0.10f});
+            piece.gb = S.P(S.r.chest, {0.0f, 0.04f, -0.14f});
+            piece.w2a = 0.0f;
+            piece.w2b = 0.85f;
+        }
+        piece.soup = placed(part.lods.front(), false, place);
+        for (size_t lod = 1; lod < part.lods.size(); ++lod) piece.fartherLods.push_back(placed(part.lods[lod], false, place));
+        if (piece.fartherLods.empty()) piece.fartherLods.push_back(piece.soup);
+        S.modelled.push_back(std::move(piece));
+    }
+    return true;
+}
+
 bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, int strapSlot) {
     const char* name = nullptr;
     switch (head) {

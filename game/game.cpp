@@ -113,7 +113,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
 
-    if (opts_.npcs > 0) {
+    if (opts_.npcs > 0 && !opts_.studio) {
         crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
     }
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
@@ -128,7 +128,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     types[0].lodDistance = 1.0f;
     types[0].maxDistance = 1.0f;
     pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
-    pbrBank_.preloadAllEnvAssets(*meshes_);
+    if (!opts_.studio) pbrBank_.preloadAllEnvAssets(*meshes_);
     useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
     if (!useCustomPbrCharacters_) {
         if (crowd_) crowd_->startBuild();
@@ -484,7 +484,7 @@ void Game::addShowcase() {
         a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
         a.instance = i >= int(Archetype::Rustbot);
         a.anim.yaw = SHOWCASE_FACING;
-        a.anim.scale = 1;
+        a.anim.scale = i == int(Archetype::Vanguard) ? 1.10f : 1.0f;
         a.anim.velocity = {};
         a.anim.action = Action::None;
         a.anim.weaponDrawn = classes ? 1.0f : 0.0f;
@@ -497,7 +497,7 @@ void Game::addShowcase() {
         if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime);
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
-        a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
+        a.anim.pos.y = opts_.studio ? p.anim.pos.y : sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
         addCharacter(a, lookOf(a));
     }
 }
@@ -525,6 +525,10 @@ void Game::startDungeon(bool atBoss, int raidBoss) {
 
 void Game::rebuildNpcsForMap() {
     npcsPopulated_ = false;
+    if (opts_.studio) {
+        npcs_.reset();
+        return;
+    }
     if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && authoredMap_.loaded && !authoredMap_.cityNav.nodes.empty()) {
         NpcWorld nw;
         nw.colliders = [this](float, float, float, std::vector<Collider>&) {};
@@ -556,8 +560,8 @@ void Game::rebuildNpcsForMap() {
 void Game::applyAuthoredMap() {
     if (!renderer_) return;
     renderer_->staticPbrScene.clear();
-    renderer_->settings.authoredScene = authoredMap_.loaded;
-    if (!authoredMap_.loaded) {
+    renderer_->settings.authoredScene = authoredMap_.loaded && !opts_.studio;
+    if (!authoredMap_.loaded || opts_.studio) {
         worldStream_.clear();
         renderer_->clearCustomSkyTexture();
         renderer_->setReflectionProbes({});
@@ -1284,7 +1288,7 @@ void Game::update(float dt) {
 
 // ---- NPC: townsfolk
 void Game::updateNpcs(float dt) {
-    if (!npcs_) return;
+    if (!npcs_ || !crowd_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
         npcs_->populate(count, hours_, districtWardrobe(map_.id).roles);
@@ -1660,15 +1664,71 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         applyScanRelief(d);
         return d;
     };
-    for (int s = 0; s < SLOT_COUNT; ++s) {
-        const MeshHandle& m = model.slots[size_t(lod)][size_t(s)];
-        if (m.indexCount == 0) continue;
-        DynamicInstance d = instance(m, s);
-        d.boneBase = boneBase;
-        d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
-        d.castsShadow = d.shadowMesh.indexCount > 0;
-        charStats_.triangles += m.indexCount / 3;
-        dynamic_.push_back(d);
+    const UploadedGlb* deepHero = nullptr;
+    const UploadedGlb* deepHair = nullptr;
+    const UploadedGlb* pbrOutfit = nullptr;
+    {
+        ClassId cls = ClassId::Schuetze;
+        Sex sex = Sex::Male;
+        const Appearance ap = actorAppearance(a, cls, sex);
+        if (opts_.showcaseNaked) {
+            deepHero = pbrBank_.find(sex == Sex::Female ? "models/heroes_deep/body_female.glb" : "models/heroes_deep/body_male.glb");
+            if (deepHero) {
+                const char* hairName = nullptr;
+                if (sex == Sex::Female) {
+                    hairName = cls == ClassId::Schuetze  ? "models/heroes_deep/hair_female_ponytail.glb"
+                               : cls == ClassId::Bollwerk ? "models/heroes_deep/hair_female_waves.glb"
+                                                          : "models/heroes_deep/hair_female_twin_braids.glb";
+                } else {
+                    hairName = cls == ClassId::Schuetze  ? "models/heroes_deep/hair_male_hero_swept.glb"
+                               : cls == ClassId::Bollwerk ? "models/heroes_deep/hair_male_paladin_crop.glb"
+                                                          : "models/heroes_deep/hair_male_long_mane.glb";
+                }
+                deepHair = pbrBank_.find(hairName);
+            }
+        } else {
+            bool hasGear = false;
+            for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
+                if (ap.equipment[size_t(e)] != ITEM_NONE) hasGear = true;
+            if (hasGear) {
+                const char* cname = cls == ClassId::Bollwerk    ? "bollwerk"
+                                    : cls == ClassId::Feldscher ? "feldscher"
+                                    : cls == ClassId::Klinge    ? "klinge"
+                                                                : "schuetze";
+                const std::string suffix = std::string(cname) + (sex == Sex::Female ? "_f.glb" : "_m.glb");
+                deepHero = pbrBank_.find("models/heroes_deep/" + suffix);
+                if (!deepHero) pbrOutfit = pbrBank_.find("models/outfits_pbr/" + suffix);
+            }
+        }
+    }
+    if (!deepHero) {
+        for (int s = 0; s < SLOT_COUNT; ++s) {
+            if (pbrOutfit && s != SKIN && s != EYES && s != LASH && s != HAIR) continue;
+            const MeshHandle& m = model.slots[size_t(lod)][size_t(s)];
+            if (m.indexCount == 0) continue;
+            DynamicInstance d = instance(m, s);
+            if (pbrOutfit && s == SKIN) d.hideUnderwear = true;
+            d.boneBase = boneBase;
+            d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
+            d.castsShadow = d.shadowMesh.indexCount > 0;
+            charStats_.triangles += m.indexCount / 3;
+            dynamic_.push_back(d);
+        }
+    }
+    for (const UploadedGlb* pbrChar : {deepHero ? deepHero : pbrOutfit, deepHair}) {
+        if (!pbrChar) continue;
+        for (const UploadedSubmesh& sub : pbrChar->parts) {
+            if (sub.mesh.indexCount == 0) continue;
+            PbrDrawItem item;
+            item.mesh = sub.mesh;
+            item.shadowMesh = sub.mesh;
+            item.materialId = sub.materialId;
+            item.boneBase = boneBase;
+            item.castsShadow = true;
+            item.isCharacter = true;
+            renderer_->pbrItems.push_back(item);
+            charStats_.triangles += sub.mesh.indexCount / 3;
+        }
     }
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
@@ -1858,10 +1918,11 @@ void Game::updateCamera(float dt) {
         return;
     }
     const Actor& p = sim_->player();
-    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);  // single figure: centred, head height
-    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;  // species and height slider
-    const Vec3 target = p.anim.pos + Vec3{0, (portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f) * tall, 0};
-    const float k = 1.0f - std::exp(-dt * 12.0f);
+    const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
+    const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
+    const float focusH = portrait ? (camDist_ < 1.2f ? 1.66f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : 1.55f;
+    const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
+    const float k = portrait ? 1.0f : (1.0f - std::exp(-dt * 12.0f));
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
@@ -1966,7 +2027,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
-    if (authoredMap_.loaded) worldStream_.update(camera_, renderer_->staticPbrScene);
+    if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;

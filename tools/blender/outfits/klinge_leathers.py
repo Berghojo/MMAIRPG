@@ -46,18 +46,18 @@ def build(g, lod, settings, body, fit):
         return math.pi - PANEL_WIDTH - 0.12 * smoothstep(fit.panel_top, fit.panel_hem, y), math.pi
 
     def pointed_hem(a):
-        return fit.panel_hem + 0.10 * abs(math.sin(a * 1.5))
+        return fit.panel_hem + 0.14 * abs(math.sin((a - 0.9) * 2.3))
 
     rows, cols = max(settings["rows"] * 2 // 3, 3), max(settings["cols"] // 2, 3)
     g.add(lod, "jerkin", "LEATHER", finished(body, lod, settings, LEATHER), TORSO_REGION)
     for name, span, ease, flare in (
-        ("front", front_span, 0.034, 0.024),
-        ("side", side_span, 0.042, 0.052),
-        ("back", back_span, 0.040, 0.034),
+        ("front", front_span, 0.030, 0.020),
+        ("side", side_span, 0.034, 0.042),
+        ("back", back_span, 0.034, 0.028),
     ):
         cloth, edge = hanging(g.ref, fit.panel_top, fit.panel_hem, rows, cols, span, ease=ease, flare=flare,
                               thickness=0.0045, piping=("bottom", "first", "last") if lod < 2 and name == "side" else (("bottom",) if lod < 2 else ()),
-                              piping_width=0.014, pleats=0.010 if lod < 2 and name == "side" else 0.0, pleat_freq=8.0,
+                              piping_width=0.013, pleats=0.012 if lod < 2 and name == "side" else 0.0, pleat_freq=8.5,
                               hem_curve=pointed_hem if name == "side" else None)
         g.add(lod, f"{name}_panel", "CLOTH2", symmetric(cloth), **hanging_binding(fit.panel_top, fit.panel_hem))
         if edge:

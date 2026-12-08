@@ -92,32 +92,30 @@ def scope(model, d):
 
 
 def chamber(model, d):
-    model.add("chamber_core", "GLOW", tube(0.026, 0.175, 0.275, d["round"], 0.0, along_z(0, 0)))
+    model.add("chamber_core", "GLOW", tube(0.025, 0.175, 0.80, d["round"], 0.0, along_z(0, 0)))
     if d["small"]:
-        model.add("chamber_collars", "TRIM", [collar(0.034, z, 0.016, d["round"]) for z in (0.178, 0.272)])
+        model.add("chamber_collars", "TRIM", [collar(0.035, z, 0.018, d["round"]) for z in (0.18, 0.34, 0.50, 0.66, 0.81)])
     if d["rivets"]:
         count = 6
         bars = []
         for k in range(count):
             a = 2 * math.pi * (k + 0.5) / count
-            bars.append(box((0.029 * math.cos(a), 0.029 * math.sin(a), 0.225), (0.0035, 0.0035, 0.045), 0.0, 1))
+            bars.append(box((0.030 * math.cos(a), 0.030 * math.sin(a), 0.49), (0.0042, 0.0042, 0.31), 0.0, 1))
         model.add("chamber_cage", "METAL", bars)
 
 
 def barrel(model, d):
-    model.add("shroud", "METAL", [tube(0.025, 0.275, 0.745, d["round"], 0.003 if d["bevel"] else 0.0, along_z(0, 0))])
-    brass = [lathe(MUZZLE_PROFILE if d["small"] else MUZZLE_PROFILE_FAR, d["round"], along_z(0, 0))]
-    if d["small"]:
-        brass.append(collar(0.031, 0.74, 0.03, d["round"]))
-        brass += [collar(0.029, z, 0.018, d["round"]) for z in BAND_STATIONS]
-    if d["rivets"]:
-        brass.append(collar(0.023, 0.92, 0.014, d["round"]))
+    model.add("shroud", "METAL", [
+        tube(0.020, 0.80, 1.07, d["round"], 0.002 if d["bevel"] else 0.0, along_z(0, 0)),
+        lathe(MUZZLE_PROFILE if d["small"] else MUZZLE_PROFILE_FAR, d["round"], along_z(0, 0)),
+    ])
+    brass = [collar(0.032, 0.82, 0.026, d["round"]), collar(0.027, 0.94, 0.018, d["round"]), collar(0.040, 1.155, 0.020, d["round"])] if d["small"] else [collar(0.038, 1.15, 0.022, d["round"])]
     model.add("barrel", "TRIM", brass)
     if d["small"]:
         model.add("muzzle_iron", "METAL", [
-            collar(0.042, 1.168, 0.016, d["round"]),
-            slab([(1.12, 0.02), (1.142, 0.02), (1.14, 0.046), (1.128, 0.046)], 0.0028),
-            slab([(0.85, 0.016), (0.895, 0.016), (0.89, 0.03), (0.858, 0.03)], 0.0045),
+            collar(0.043, 1.172, 0.014, d["round"]),
+            slab([(1.12, 0.02), (1.142, 0.02), (1.14, 0.048), (1.128, 0.048)], 0.003),
+            slab([(0.85, 0.018), (0.895, 0.018), (0.89, 0.034), (0.858, 0.034)], 0.0045),
         ])
 
 

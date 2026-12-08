@@ -33,8 +33,7 @@ enum ItemId : uint8_t {
     // Waffe, Nebenhand
     IT_SABRE, IT_CLEAVER, IT_HAMMER, IT_LANTERN_STAFF, IT_RIOT_SHIELD, IT_OFF_CLEAVER,
     IT_RIFLE,  // Waffe (appended: ids are stable)
-    // class looks (concept art docs/concept/classes_all.png), appended
-    IT_DOME_HELM, IT_WIDE_HAT,                          // Kopf
+    IT_DOME_HELM, IT_WIDE_HAT,
     IT_PLATED_HORN, IT_FIELD_COAT, IT_LEATHER_ARMOUR, IT_DUSTER,  // Oberteil
     IT_LEATHER_TROUSERS, IT_LEATHER_LEGGINGS,           // Hose
     IT_TOWER_SHIELD,                                    // Nebenhand

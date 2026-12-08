@@ -261,8 +261,8 @@ void main() {
     vec3 H = normalize(V + L);
     vec3 Bshift = normalize(B + s.N * 0.15);
     float BtH = dot(Bshift, H);
-    float aniso = pow(max(sqrt(max(1.0 - BtH * BtH, 0.0)), 0.0), 28.0);
-    direct += mix(s.albedo, vec3(1.0, 0.92, 0.82), 0.55) * (aniso * 0.35 * max(NoL + 0.3, 0.0)) * u_sunColor.rgb * sh;
+    float aniso = pow(max(sqrt(max(1.0 - BtH * BtH, 0.0)), 0.0), 42.0);
+    direct += mix(s.albedo * 1.45, vec3(0.62, 0.44, 0.28), 0.35) * (aniso * 0.16 * max(NoL + 0.25, 0.0)) * u_sunColor.rgb * sh;
   }
 
   direct += pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
@@ -283,10 +283,39 @@ void main() {
   vec3 ambient = (kD_env * s.albedo * irradiance + specEnv) * s.ao;
 
   if (u_isCharacterPass != 0) {
-    float rim = pow(1.0 - NoV, 2.8) * (0.55 + 0.45 * s.ao);
-    vec3 keyRimCol = u_weather.w > 0.5 ? vec3(0.85, 0.88, 0.92) : vec3(1.05, 0.80, 0.52);
-    float envMag = clamp(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)), 0.12, 1.4);
-    ambient += mix(vec3(0.42), s.albedo * 1.4, s.metal) * keyRimCol * (rim * envMag * 0.55);
+    vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+    vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+    vec3 keyDir = normalize(V * 0.66 + camUp * 0.56 + camRight * 0.50);
+    vec3 fillDir = normalize(V * 0.60 + camUp * 0.24 - camRight * 0.76);
+    vec3 rimDir = normalize(-V * 0.38 + camUp * 0.60 - camRight * 0.70);
+    float wrapK = clamp((dot(s.N, keyDir) + (mat.shadingModel == 1u ? 0.52 : 0.36)) / (mat.shadingModel == 1u ? 1.52 : 1.36), 0.0, 1.0);
+    float wrapF = clamp((dot(s.N, fillDir) + 0.56) / 1.56, 0.0, 1.0);
+    vec3 keyCol = u_weather.w > 0.5 ? vec3(1.56, 1.34, 1.06) : vec3(1.28, 1.06, 0.82);
+    vec3 fillCol = u_weather.w > 0.5 ? vec3(0.68, 0.76, 0.90) : vec3(0.60, 0.72, 0.86);
+    float charGain = u_weather.w > 0.5 ? 1.0 : clamp(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)) * 0.72 + 0.36, 0.40, 1.05);
+    vec3 cDiff = diffColor * (keyCol * (wrapK * 0.56) + fillCol * (wrapF * 0.34));
+    if (mat.shadingModel == 1u) {
+      float term = pow(1.0 - clamp(abs(dot(s.N, keyDir)), 0.0, 1.0), 1.8) * wrapK;
+      cDiff += diffColor * vec3(0.95, 0.38, 0.22) * (term * 0.30);
+    }
+    vec3 Hk = normalize(V + keyDir);
+    float NoLk = max(dot(s.N, keyDir), 0.0);
+    float ak = max(a, 0.032);
+    vec3 cSpec = min(D_GGX(max(dot(s.N, Hk), 0.0), ak) * V_SmithGGX(NoV, NoLk, ak) * F_Schlick(f0, max(dot(V, Hk), 0.0)) * NoLk * keyCol * mix(0.14, 1.55, s.metal), vec3(1.8));
+    if (mat.shadingModel == 2u) {
+      vec3 Bshift = normalize(B + s.N * 0.18);
+      float BtHk = dot(Bshift, Hk);
+      float anisoK = pow(max(sqrt(max(1.0 - BtHk * BtHk, 0.0)), 0.0), 38.0);
+      cSpec += mix(s.albedo * 1.45, vec3(0.62, 0.44, 0.28), 0.35) * (anisoK * 0.18 * wrapK);
+    }
+    float strip = smoothstep(0.06, 0.62, R.y) + 0.80 * smoothstep(0.46, 0.90, dot(R, normalize(keyDir + camUp * 0.38)));
+    float counterStrip = 0.52 * smoothstep(0.38, 0.86, dot(R, normalize(fillDir + camUp * 0.25)));
+    vec3 warmBand = mix(vec3(0.18, 0.15, 0.14), vec3(1.32, 1.08, 0.78), clamp(strip * 0.66 + clamp(R.y * 0.5 + 0.5, 0.0, 1.0) * 0.34, 0.0, 1.0));
+    vec3 mEnv = (warmBand + vec3(0.52, 0.64, 0.80) * counterStrip) * f0 * s.metal * (1.0 - s.rough * 0.38) * 1.65;
+    float rim = pow(1.0 - NoV, 2.3) * clamp(dot(s.N, rimDir) * 0.55 + 0.56, 0.0, 1.0);
+    vec3 rimCol = mix(s.albedo * 1.18 + vec3(0.14, 0.11, 0.09), max(s.albedo, vec3(0.38, 0.29, 0.18)) * 2.15, s.metal);
+    vec3 cRim = rimCol * (rim * mix(0.18, 0.95, s.metal));
+    direct += (cDiff + cSpec + mEnv + cRim) * charGain * (0.50 + 0.50 * s.ao);
   }
 
   if (playtestLighting()) {

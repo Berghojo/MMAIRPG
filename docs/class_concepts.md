@@ -1,7 +1,7 @@
 # Class concepts: four roles, five abilities each
 
 Design document for the playable classes. Read with the concept art
-(`docs/concept/classes_all.png`, `classes_bollwerk_feldscher_klinge.png`); the numbers live in
+(`docs/concept/classes_lineup_ingame.png`, `docs/concept/classes_turnaround_all.png`); the numbers live in
 `game/sim/classes.cpp`, the rules in `game/sim/skills.cpp`. Skill names and hints are German UI strings
 (ASCII transliteration); the English glosses here are for design discussion only.
 

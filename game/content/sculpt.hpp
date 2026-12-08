@@ -325,6 +325,7 @@ void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl
  */
 bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, float scale);
 bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRoles& roles, float scale = 1.0f);
+bool emitHairAsset(Sculptor& S, const std::string& name, float maxY = 1e9f, bool dualBoneTail = false);
 bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, int strapSlot);
 bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strapSlot);
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin, float nominalRadius,

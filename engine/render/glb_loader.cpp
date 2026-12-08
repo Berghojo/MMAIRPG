@@ -327,10 +327,11 @@ void parseMaterials(const JsonVal& root, std::vector<GlbMaterial>& out) {
                 gm.baseColor.z = bcf->arr[2].asFloat(1.0f);
                 gm.baseColor.w = bcf->arr.size() >= 4 ? bcf->arr[3].asFloat(1.0f) : 1.0f;
             }
-            if (const JsonVal* mf = pbr->get("metallicFactor")) gm.metallic = mf->asFloat(1.0f);
-            if (const JsonVal* rf = pbr->get("roughnessFactor")) gm.roughness = rf->asFloat(1.0f);
             gm.baseColorTex = readTextureInfoIndex(root, pbr, "baseColorTexture");
             gm.ormTex = readTextureInfoIndex(root, pbr, "metallicRoughnessTexture");
+            if (const JsonVal* mf = pbr->get("metallicFactor")) gm.metallic = mf->asFloat(1.0f);
+            else if (gm.ormTex >= 0) gm.metallic = 1.0f;
+            if (const JsonVal* rf = pbr->get("roughnessFactor")) gm.roughness = rf->asFloat(1.0f);
         }
         if (const JsonVal* nt = m.get("normalTexture")) {
             gm.normalTex = readTextureInfoIndex(root, &m, "normalTexture");

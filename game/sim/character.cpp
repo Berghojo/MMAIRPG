@@ -421,33 +421,35 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     u[R_FWD] = lerpf(rFree, wp.guardFwd - swingA * (0.3f - 0.25f * H), drawn);
     u[R_OUT] = lerpf(-0.12f - 0.05f * g.runK, wp.guardOut, drawn);
     u[R_ELBOW] = lerpf(rElbowFree, wp.guardElbow + 0.15f * g.runK * (1 - H), drawn);
-    // off hand: near the haft for two-handed weapons (evaluate() closes the grip with IK)
+    if (wp.rest == WeaponRest::Shouldered) {
+        u[R_TWIST] = lerpf(u[R_TWIST], 0.72f, drawn);
+        u[L_FWD] = lerpf(u[L_FWD], 0.48f, drawn);
+        u[L_OUT] = lerpf(u[L_OUT], -0.25f, drawn);
+        u[L_ELBOW] = lerpf(u[L_ELBOW], 1.15f, drawn);
+    }
     u[L_FWD] = lerpf(u[L_FWD], wp.guardFwd + 0.15f, two);
     u[L_OUT] = lerpf(u[L_OUT], -0.3f, two);
     u[L_ELBOW] = lerpf(u[L_ELBOW], wp.guardElbow + 0.3f, two);
-    // off-hand item: shield braced forward / second blade low and out; behind a shield the main weapon hangs low
     const OffhandAnimProfile& op = offhandAnimProfile(s.offhand);
     if (s.offhand != 0) {
         u[L_FWD] = lerpf(u[L_FWD], op.guardFwd - swingA * 0.2f, drawn);
         u[L_OUT] = lerpf(u[L_OUT], op.guardOut, drawn);
         u[L_ELBOW] = lerpf(u[L_ELBOW], op.guardElbow, drawn);
         if (op.mainLow) {
-            u[R_FWD] = lerpf(u[R_FWD], 0.15f - swingA * 0.2f, drawn);
-            u[R_OUT] = lerpf(u[R_OUT], -0.45f, drawn);
-            u[R_ELBOW] = lerpf(u[R_ELBOW], 0.5f, drawn);
+            u[R_FWD] = lerpf(u[R_FWD], 0.28f - swingA * 0.2f, drawn);
+            u[R_OUT] = lerpf(u[R_OUT], -0.26f, drawn);
+            u[R_ELBOW] = lerpf(u[R_ELBOW], 0.32f, drawn);
+            u[R_TWIST] = lerpf(u[R_TWIST], -0.45f, drawn);
         }
     }
-    // Schuetze: the rifle shouldered, cheek on the stock, the off hand under the fore-end (evaluate() closes the
-    // grip with IK). Held through the whole volley and while running; the arms stop swinging, the legs keep going.
     const float aim = rifleAim(s);
-    const WeaponAnimProfile& rp = RIFLE_PROFILE;
-    const float bob = 0.03f * std::sin(g.ph * 2.0f) * g.moveK;  // the stride shows a little in the muzzle
-    const std::pair<UpperParam, float> aimPose[] = {{R_FWD, rp.guardFwd + 0.25f + bob}, {R_OUT, rp.guardOut + 0.05f}, {R_ELBOW, rp.guardElbow + 0.15f},
-                                                    {R_TWIST, 0.0f}, {L_FWD, 1.4f + bob}, {L_OUT, -0.3f}, {L_ELBOW, 0.5f}};
+    const float bob = 0.03f * std::sin(g.ph * 2.0f) * g.moveK;
+    const std::pair<UpperParam, float> aimPose[] = {{R_FWD, 0.42f + bob}, {R_OUT, -0.42f}, {R_ELBOW, 1.92f},
+                                                    {R_TWIST, 0.95f}, {L_FWD, 0.72f + bob}, {L_OUT, -0.35f}, {L_ELBOW, 1.10f}};
     if (aim > 0) {
         for (const auto& [i, v] : aimPose) u[size_t(i)] = lerpf(u[size_t(i)], v, aim);
-        u[CHEST_YAW] += 0.25f * aim;  // bladed stance: the rifle shoulder back
-        u[SPINE_PITCH] += 0.05f * aim - 0.5f * (u[SPINE_PITCH] - 0.06f) * aim * g.runK;  // a runner hunches less to aim
+        u[CHEST_YAW] -= 0.44f * aim;
+        u[SPINE_PITCH] += 0.05f * aim - 0.5f * (u[SPINE_PITCH] - 0.06f) * aim * g.runK;
     }
     const Upper base0 = u;
     // the strike of this step (dual blades: the off hand swings the mirrored forehand: left, right, left ...)
@@ -492,12 +494,11 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[SPINE_PITCH] += track(t, {{0, 0}, {k.wind, -0.32f - 0.1f * H, windE}, {k.hit, 0.55f + 0.3f * H, Ease::Out}, {k.follow, 0.35f + 0.3f * H}, {1, 0}}) + 0.08f * shudder;
             u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.03f}, {k.hit, -0.16f - 0.12f * H, Ease::Out}, {k.follow, -0.1f - 0.1f * H}, {1, 0}});
             break;
-        case Strike::ShieldBash: {  // Bollwerk finisher: shield pulled in, then driven forward with the shoulder
+        case Strike::ShieldBash: {
             u[CHEST_YAW] = track(t, {{0, 0}, {k.wind, 0.5f, windE}, {k.hit, -0.55f, Ease::Out}, {k.follow, -0.4f}, {1, 0}});
-            u[L_FWD] = track(t, {{0, base[L_FWD]}, {k.wind, 0.8f, windE}, {k.hit, 1.5f, Ease::Out}, {k.follow, 1.4f}, {1, base[L_FWD]}});
-            u[L_OUT] = track(t, {{0, base[L_OUT]}, {k.wind, 0.05f}, {k.hit, -0.3f, Ease::Out}, {k.follow, -0.25f}, {1, base[L_OUT]}});
-            u[L_ELBOW] = track(t, {{0, base[L_ELBOW]}, {k.wind, 1.95f, windE}, {k.hit, 0.85f, Ease::Out}, {k.follow, 1.0f}, {1, base[L_ELBOW]}});
-            // the sabre is drawn back out of the way, ready for the next cut
+            u[L_FWD] = track(t, {{0, base[L_FWD]}, {k.wind, 0.12f, windE}, {k.hit, 1.38f, Ease::Out}, {k.follow, 1.25f}, {1, base[L_FWD]}});
+            u[L_OUT] = track(t, {{0, base[L_OUT]}, {k.wind, 0.25f}, {k.hit, -0.22f, Ease::Out}, {k.follow, -0.18f}, {1, base[L_OUT]}});
+            u[L_ELBOW] = track(t, {{0, base[L_ELBOW]}, {k.wind, 1.15f, windE}, {k.hit, 0.65f, Ease::Out}, {k.follow, 0.78f}, {1, base[L_ELBOW]}});
             u[R_FWD] = track(t, {{0, base[R_FWD]}, {k.wind, -0.1f}, {k.follow, 0.0f}, {1, base[R_FWD]}});
             u[R_OUT] = track(t, {{0, base[R_OUT]}, {k.wind, -0.55f}, {k.follow, -0.5f}, {1, base[R_OUT]}});
             u[R_ELBOW] = track(t, {{0, base[R_ELBOW]}, {k.wind, 0.9f}, {k.follow, 0.8f}, {1, base[R_ELBOW]}});
@@ -545,16 +546,16 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             addRifleRecoil(u, recoilKick((t - k.hit) * dur));
             break;
         }
-        case Strike::RifleVent: {  // Schuetze: rifle lowered and tilted while the tank blows off; the free hand fans the steam
+        case Strike::RifleVent: {
             const float v = ventHold(t);
             const float fan = std::sin(2 * PI * 3.0f * t) * v;
-            u[R_FWD] = lerpf(base[R_FWD], 0.75f, v);
-            u[R_OUT] = lerpf(base[R_OUT], -0.35f, v);
-            u[R_ELBOW] = lerpf(base[R_ELBOW], 1.5f, v);
-            u[R_TWIST] = lerpf(base[R_TWIST], 0.9f, v);
-            u[L_FWD] = lerpf(base[L_FWD], 0.55f, v) + 0.1f * fan;
-            u[L_OUT] = lerpf(base[L_OUT], 0.35f, v) + 0.15f * fan;
-            u[L_ELBOW] = lerpf(base[L_ELBOW], 1.25f, v);
+            u[R_FWD] = lerpf(base[R_FWD], 0.14f, v);
+            u[R_OUT] = lerpf(base[R_OUT], -0.28f, v);
+            u[R_ELBOW] = lerpf(base[R_ELBOW], 1.40f, v);
+            u[R_TWIST] = lerpf(base[R_TWIST], 0.45f, v);
+            u[L_FWD] = lerpf(base[L_FWD], 0.65f, v) + 0.1f * fan;
+            u[L_OUT] = lerpf(base[L_OUT], 0.30f, v) + 0.15f * fan;
+            u[L_ELBOW] = lerpf(base[L_ELBOW], 1.30f, v);
             u[CHEST_YAW] += 0.2f * v;
             u[SPINE_PITCH] -= 0.06f * v;
             break;
@@ -628,9 +629,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             for (const UpperParam i : {L_FWD, L_OUT, L_ELBOW}) u[size_t(i)] = lerpf(u[size_t(i)], base0[size_t(i)], hold);
         }
     }
-    // rifle: while the off hand still holds the fore-end, both arms stay at the aim (a dash or the vent moves them
-    // only once the grip has let go: the grip blend would otherwise take the long way round)
-    if (s.dyn.init && s.dyn.grip > 0 && !(isSwing(s.action) && strike == Strike::RifleShot))
+    if (s.dyn.init && s.dyn.aimClock > 0 && s.dyn.grip > 0 && !(isSwing(s.action) && strike == Strike::RifleShot))
         for (const auto& [i, v] : aimPose) u[size_t(i)] = v;
     if (s.action == Action::Skill) layerSkillUpper(u, currentSkillPose(s));
     if (s.stunned && s.action == Action::None) {
@@ -1135,15 +1134,18 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     else d.aimClock = std::max(0.0f, d.aimClock - dt);
     spring(d.aim, d.aimVel, d.aimClock > 0 ? 1.0f : 0.0f, 28.0f, 1.0f, dt);  // snapped up in ~0.1 s
     d.aim = std::clamp(d.aim, 0.0f, 1.0f);
-    {  // the grip closes only once the rifle is (nearly) up: on the way the hand target sweeps past the elbow pole
+    {
+        const bool isRifle = weaponAnimProfile(s.weapon).rest == WeaponRest::Shouldered;
         const bool vent = classSwing(s) && s.attackStyle == AttackStyle::Rifle && s.attackStep == 1;
         const float tv = vent ? std::clamp(s.actionTime / animActionLength(s), 0.0f, 1.0f) : 0.0f;
         const bool skillLetsGo = s.action == Action::Skill && !skill.rifleGrip;
-        const float gripT = d.aimClock > 0 && (!vent || tv > 0.97f) && !skillLetsGo ? smooth(0.85f, 1.0f, d.aim) : 0.0f;
-        // lets go fast (before the arm swings far from the grip: the blend would take the long way round)
-        spring(d.grip, d.gripVel, gripT, gripT < d.grip ? 55.0f : 14.0f, 1.0f, dt);
+        const bool busyFree = s.action == Action::Dodge || s.action == Action::Cast || s.action == Action::Death || s.action == Action::Hit || s.stunned;
+        const float aimGrip = d.aimClock > 0 && (!vent || tv > 0.97f) && !skillLetsGo ? smooth(0.85f, 1.0f, d.aim) : 0.0f;
+        const float readyGrip = isRifle && s.weaponDrawn > 0.65f && (!vent || tv > 0.97f) && !skillLetsGo && !busyFree ? smooth(0.65f, 0.98f, s.weaponDrawn) : 0.0f;
+        const float gripT = std::max(aimGrip, readyGrip);
+        spring(d.grip, d.gripVel, gripT, gripT < d.grip ? 26.0f : 14.0f, 1.0f, dt);
         d.grip = std::clamp(d.grip, 0.0f, 1.0f);
-        if (gripT == 0 && d.grip < 0.02f) d.grip = d.gripVel = 0;  // let go: the arms are free again (upperTarget)
+        if (gripT == 0 && d.grip < 0.002f) d.grip = d.gripVel = 0;
     }
     spring(d.dashW, d.dashWVel, s.action == Action::Dodge ? dashLegEnvelope(d.dashT) : 0.0f, 45.0f, 1.0f, dt);
     d.dashW = std::clamp(d.dashW, 0.0f, 1.0f);
@@ -1518,16 +1520,39 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     p.rotation[size_t(r.shoulder[0])] = shL;
     p.rotation[size_t(r.shoulder[1])] = shR;
     const Quat uaR = rz(u[R_OUT] + id.rOut - drop) * fwd(u[R_FWD] + id.rFwd) * ry(u[R_TWIST]);
-    const Quat faR = fwd(u[R_ELBOW] + id.rElbow), hdR = fwd(-0.35f);
-    Quat uaL = rz(u[L_OUT] + id.lOut + drop) * fwd(u[L_FWD] + id.lFwd);
-    Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL{};
-    // two-handed weapons: the off hand closes on the haft below the main hand (not while it casts, rolls or dies)
-    const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
-    // Schuetze: the off hand holds the rifle's fore-end while aiming (the hose stays put), lets go to fan the vent
+    const Quat faR = fwd(u[R_ELBOW] + id.rElbow);
+    Quat hdR = fwd(-0.35f);
     const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
+    const float rifleOrient = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.95f, drawn) * (1.0f - deathW) * (1.0f - dashLegW) : 0.0f;
+    if (rifleOrient > 0.001f) {
+        const float shotKick = isSwing(s.action) && strike == Strike::RifleShot ? recoilKick((t - keys.hit) * dur) : 0.0f;
+        const float kick = std::min(2.2f, shotKick + skill.weight * skill.recoil);
+        const Vec3 lowReady{-0.58f, -0.34f, 0.74f};
+        const Vec3 levelAim{0.0f, 0.0f, 1.0f};
+        Vec3 aimDir = normalize(lowReady + (levelAim - lowReady) * aim);
+        const float sweepYaw = skill.weight * skill.chestYaw + 0.25f * vent;
+        aimDir = ry(sweepYaw).rotate(aimDir);
+        const float yaw = std::atan2(aimDir.x, aimDir.z);
+        const float pitch = std::clamp(std::asin(std::clamp(aimDir.y, -0.95f, 0.95f)) + 0.22f * kick + skill.weight * skill.riflePitch - 0.35f * vent, -1.2f, 1.2f);
+        const float roll = 0.65f * vent - 0.08f * (1.0f - aim);
+        const Quat chestQ = p.rotation[size_t(r.pelvis)] * p.rotation[size_t(r.spine)] * p.rotation[size_t(r.chest)];
+        const Quat faWorld = chestQ * shR * uaR * faR;
+        const Quat targetWorld = ry(yaw) * rx(-pitch) * rz(roll);
+        hdR = Quat::slerp(hdR, faWorld.conjugate() * targetWorld, rifleOrient);
+    }
+    const bool hasShield = s.offhand == uint8_t(Offhand::TowerShield) || s.offhand == uint8_t(Offhand::RiotShield);
+    float shieldTwist = 0.0f;
+    if (hasShield) {
+        const float bashW = isSwing(s.action) && strike == Strike::ShieldBash ? bump(0.0f, keys.hit, keys.follow, 1.0f, t) * sw : 0.0f;
+        shieldTwist = lerpf(-0.68f, -1.18f, bashW) * smooth(0.55f, 0.95f, drawn) * (1.0f - deathW);
+    }
+    Quat uaL = rz(u[L_OUT] + id.lOut + drop) * fwd(u[L_FWD] + id.lFwd) * ry(shieldTwist);
+    Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL{};
+    const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
     const float skillGrip = s.action == Action::Skill && !skill.rifleGrip ? 0.0f : 1.0f;
-    const float rifleGrip = (d.init ? d.grip : smooth(0.85f, 1.0f, aim) * (1.0f - vent) * skillGrip) * castFree * (1.0f - deathW);
-    const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;  // rifle: the springed aim grip only
+    const float readyRifleGrip = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.98f, drawn) * (1.0f - vent) * skillGrip * (1.0f - dashLegW) : 0.0f;
+    const float rifleGrip = (d.init ? d.grip : std::max(readyRifleGrip, smooth(0.85f, 1.0f, aim) * (1.0f - vent) * skillGrip)) * castFree * (1.0f - deathW);
+    const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;
     const float gripW = std::max(twoGrip ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;
@@ -1535,14 +1560,13 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         rightHand(r, shR, uaR, faR, hdR, hand, handRot);
         Quat ua, fa, hd;
         const float offGrip = lerpf(twoGrip ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
-        // the rifle's off hand supports the fore-end palm up (the right hand's grip turned half about its up axis)
         const float rifleHand = twoGrip ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
         if (rifleHand < 1.0f) leftArmIK(r, shL, hand + handRot.rotate({0, 0, offGrip}), handRot, ua, fa, hd);
         if (rifleHand > 0.0f) {
             Quat uaR2, faR2, hdR2;
-            leftArmIK(r, shL, hand + handRot.rotate({0, 0, offGrip}), handRot * ry(PI), uaR2, faR2, hdR2);
+            leftArmIK(r, shL, hand + handRot.rotate({0, lerpf(-0.04f, -0.015f, aim), offGrip}), handRot * ry(PI), uaR2, faR2, hdR2);
             if (rifleHand >= 1.0f) ua = uaR2, fa = faR2, hd = hdR2;
-            else hd = Quat::slerp(hd, hdR2, rifleHand);  // same arm, only the wrist turns
+            else hd = Quat::slerp(hd, hdR2, rifleHand);
         }
         uaL = Quat::slerp(uaL, ua, gripW);
         faL = Quat::slerp(faL, fa, gripW);
