@@ -6771,6 +6771,13 @@ TEST("Flug: der Koerper neigt sich in Kurven zur Kurveninnenseite") {
 }
 
 TEST("Flug: der Spieler stoesst sich am Dach den Kopf und fliegt nicht hindurch") {
+    auto addTopFaceSlab = [](MeshData& m, float y) {
+        constexpr float EXTENT = 20.0f;
+        const Vec3 n{0, 1, 0};
+        const uint32_t i0 = m.vertex({-EXTENT, y, -EXTENT}, n, 0, 0), i1 = m.vertex({-EXTENT, y, EXTENT}, n, 1, 0);
+        const uint32_t i2 = m.vertex({EXTENT, y, EXTENT}, n, 1, 1), i3 = m.vertex({EXTENT, y, -EXTENT}, n, 0, 1);
+        for (const uint32_t i : {i0, i1, i2, i0, i2, i3}) m.indices.push_back(i);
+    };
     auto addSlab = [](MeshData& m, float y0, float y1) {
         constexpr float EXTENT = 20.0f;
         auto quad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
@@ -6781,47 +6788,52 @@ TEST("Flug: der Spieler stoesst sich am Dach den Kopf und fliegt nicht hindurch"
         quad({-EXTENT, y1, -EXTENT}, {-EXTENT, y1, EXTENT}, {EXTENT, y1, EXTENT}, {EXTENT, y1, -EXTENT});
         quad({-EXTENT, y0, -EXTENT}, {EXTENT, y0, -EXTENT}, {EXTENT, y0, EXTENT}, {-EXTENT, y0, EXTENT});
     };
-    constexpr float FLOOR_Y = -15.0f;
-    constexpr float ROOF_Y = -12.5f;
-    constexpr float ROOF_THICKNESS = 0.05f;
-    MeshData world;
-    addSlab(world, FLOOR_Y - 1.0f, FLOOR_Y);
-    addSlab(world, ROOF_Y, ROOF_Y + ROOF_THICKNESS);
-    MeshCollisionBvh col;
-    col.addMesh(world, Mat4{});
-    col.build();
-    Heightfield hf;
-    hf.seed = 1337;
-    game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
-    sim.enemyGroupsTarget = 0;
-    sim.setAuthoredCollision(&col);
-    sim.spawnPlayer("Test", {0.0f, 0.0f});
-    game::Actor& p = sim.player();
-    p.anim.pos = {0.0f, FLOOR_Y, 0.0f};
-    p.anim.airborne = false;
-    constexpr float HEAD_LIMIT = ROOF_Y - 1.8f + 0.01f;
-    game::PlayerInput in;
-    in.jump = true;
-    in.jumpHeld = true;
-    sim.update(1.0f / 60.0f, in);
-    in.jump = false;
-    float highest = p.anim.pos.y;
-    for (int f = 0; f < 240; ++f) {
+    auto flyIntoRoof = [&](bool topFaceOnly) {
+        constexpr float FLOOR_Y = -15.0f;
+        constexpr float ROOF_Y = -12.5f;
+        constexpr float ROOF_THICKNESS = 0.05f;
+        MeshData world;
+        addSlab(world, FLOOR_Y - 1.0f, FLOOR_Y);
+        if (topFaceOnly) addTopFaceSlab(world, ROOF_Y);
+        else addSlab(world, ROOF_Y, ROOF_Y + ROOF_THICKNESS);
+        MeshCollisionBvh col;
+        col.addMesh(world, Mat4{});
+        col.build();
+        Heightfield hf;
+        hf.seed = 1337;
+        game::WorldSim sim(hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+        sim.enemyGroupsTarget = 0;
+        sim.setAuthoredCollision(&col);
+        sim.spawnPlayer("Test", {0.0f, 0.0f});
+        game::Actor& p = sim.player();
+        p.anim.pos = {0.0f, FLOOR_Y, 0.0f};
+        p.anim.airborne = false;
+        constexpr float HEAD_LIMIT = ROOF_Y - 1.8f + 0.01f;
+        game::PlayerInput in;
+        in.jump = true;
+        in.jumpHeld = true;
         sim.update(1.0f / 60.0f, in);
-        highest = std::max(highest, p.anim.pos.y);
-    }
-    CHECK(highest <= HEAD_LIMIT);
-    CHECK(highest > HEAD_LIMIT - 0.3f);
-    CHECK(p.anim.pos.y < ROOF_Y);
+        in.jump = false;
+        float highest = p.anim.pos.y;
+        for (int f = 0; f < 240; ++f) {
+            sim.update(1.0f / 60.0f, in);
+            highest = std::max(highest, p.anim.pos.y);
+        }
+        CHECK(highest <= HEAD_LIMIT);
+        CHECK(highest > HEAD_LIMIT - 0.3f);
+        CHECK(p.anim.pos.y < ROOF_Y);
 
-    in.jumpHeld = false;
-    for (int f = 0; f < 240 && p.anim.airborne; ++f) sim.update(1.0f / 60.0f, in);
-    CHECK(!p.anim.airborne);
-    p.anim.airborne = true;
-    p.anim.vertVel = 60.0f;
-    sim.update(1.0f / 60.0f, in);
-    CHECK(p.anim.pos.y <= HEAD_LIMIT);
-    CHECK(p.anim.vertVel <= 0.0f);
+        in.jumpHeld = false;
+        for (int f = 0; f < 240 && p.anim.airborne; ++f) sim.update(1.0f / 60.0f, in);
+        CHECK(!p.anim.airborne);
+        p.anim.airborne = true;
+        p.anim.vertVel = 60.0f;
+        sim.update(1.0f / 60.0f, in);
+        CHECK(p.anim.pos.y <= HEAD_LIMIT);
+        CHECK(p.anim.vertVel <= 0.0f);
+    };
+    flyIntoRoof(false);
+    flyIntoRoof(true);
 }
 
 TEST("Bewegung: Autorenszene erlaubt Stufen, Schwellen, tiefe Lagen, Wandgleiten und Sprung") {

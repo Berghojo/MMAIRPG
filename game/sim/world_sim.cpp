@@ -54,6 +54,7 @@ void fall(CharacterState& s, float fromY, float groundY, float dt, float boostAc
 }
 constexpr float HEAD_HEIGHT = 1.8f;
 constexpr float HEAD_GAP = 0.05f;
+constexpr float OVERHEAD_MIN_NORMAL_Y = 0.5f;
 void stopAtCeiling(CharacterState& s, float fromY, const MeshCollisionBvh* collision) {
     if (!collision || collision->empty() || s.pos.y <= fromY) return;
     const float headY = fromY + HEAD_HEIGHT * s.scale;
@@ -64,7 +65,7 @@ void stopAtCeiling(CharacterState& s, float fromY, const MeshCollisionBvh* colli
     for (const Vec3& o : offsets) {
         float t = 0.0f;
         Vec3 n{0, 1, 0};
-        if (collision->raycast({s.pos.x + o.x, headY, s.pos.z + o.z}, {0, 1, 0}, reach, t, &n) && n.y < 0.0f) lowest = std::min(lowest, t);
+        if (collision->raycast({s.pos.x + o.x, headY, s.pos.z + o.z}, {0, 1, 0}, reach, t, &n) && std::abs(n.y) > OVERHEAD_MIN_NORMAL_Y) lowest = std::min(lowest, t);
     }
     if (lowest >= reach) return;
     s.pos.y = std::max(fromY, fromY + lowest - HEAD_GAP);
