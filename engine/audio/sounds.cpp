@@ -465,6 +465,7 @@ const char* sfxName(Sfx s) {
                                   "amb_clank", "amb_drip", "amb_groan", "dodge_automaton",
                                   "swing_sabre", "shield_bash", "swing_staff", "spark_heal", "swing_cleaver",
                                   "cleaver_finisher", "cleaver_second_hit", "rifle_shot", "rifle_vent",
+                                  "leg_schuetze_hum", "leg_bollwerk_chime", "leg_feldscher_resonance", "leg_klinge_whisper",
                                   "loop_world", "loop_city", "loop_undercity", "loop_vent"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
     return names[size_t(s)];
@@ -802,6 +803,64 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             slosh(g, 0.6f, 0.4f, 0.12f);
             tick(g, g.rnd(1.05f, 1.15f), 2600, 0.25f, 3.0f);  // valve closes
             peak = 0.7f;
+            break;
+        }
+        case Sfx::LegSchuetzeHum: {
+            len(1.1f);
+            const float f0 = g.rnd(175.0f, 195.0f);
+            for (size_t i = 0; i < g.n(); ++i) {
+                const float t = Gen::t(i);
+                const float env = expEnv(t, 0.03f, 0.42f);
+                const float crackle = std::sin(TAU * (f0 * 4.5f + 160.0f * std::sin(TAU * 28.0f * t)) * t);
+                const float hum = std::sin(TAU * f0 * t) + 0.55f * std::sin(TAU * f0 * 2.0f * t) + 0.35f * crackle;
+                g.out[i] += hum * env * 0.45f;
+            }
+            for (int k = 0; k < 5; ++k) tick(g, 0.04f + 0.14f * float(k), g.rnd(3200, 5600), 0.35f, 4.0f);
+            hiss(g, 0.02f, 0.04f, 0.10f, 0.35f, 4800, 2200, 0.8f, 0.25f, 2.5f);
+            peak = 0.78f;
+            break;
+        }
+        case Sfx::LegBollwerkChime: {
+            len(1.4f);
+            const float f0 = g.rnd(118.0f, 128.0f);
+            for (float r : {1.0f, 1.5f, 2.0f, 2.98f, 4.18f}) {
+                const float dec = 0.75f / std::sqrt(r);
+                const float amp = 0.55f / r;
+                for (size_t i = 0; i < g.n(); ++i) {
+                    const float t = Gen::t(i);
+                    g.out[i] += std::sin(TAU * f0 * r * t) * expEnv(t, 0.008f, dec) * amp;
+                }
+            }
+            thump(g, 160, 58, 0.08f, 0.55f);
+            peak = 0.82f;
+            break;
+        }
+        case Sfx::LegFeldscherResonance: {
+            len(1.3f);
+            const float f0 = g.rnd(325.0f, 340.0f);
+            for (float r : {1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f}) {
+                const float amp = 0.38f / std::sqrt(r);
+                for (size_t i = 0; i < g.n(); ++i) {
+                    const float t = Gen::t(i);
+                    const float shim = 0.85f + 0.15f * std::sin(TAU * 6.5f * t + r);
+                    g.out[i] += std::sin(TAU * f0 * r * t) * expEnv(t, 0.04f, 0.55f) * amp * shim;
+                }
+            }
+            peak = 0.72f;
+            break;
+        }
+        case Sfx::LegKlingeWhisper: {
+            len(1.0f);
+            whoosh(g, 0.65f, 380, 2600, 1.6f, 0.75f, 0.02f);
+            const float f0 = g.rnd(82.0f, 92.0f);
+            for (size_t i = 0; i < g.n(); ++i) {
+                const float t = Gen::t(i);
+                const float sweep = f0 * (1.0f + 0.45f * std::exp(-t / 0.18f));
+                const float env = expEnv(t, 0.02f, 0.38f);
+                g.out[i] += (std::sin(TAU * sweep * t) + 0.4f * std::sin(TAU * sweep * 3.01f * t)) * env * 0.48f;
+            }
+            tick(g, 0.05f, 4400, 0.35f, 6.0f);
+            peak = 0.76f;
             break;
         }
         // ---- interface: small, dry mechanics

@@ -81,6 +81,8 @@ struct GameOptions {
     float turnaroundLeanDegrees = 0.0f;
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
+    int armorTier = 0;
+    bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
     float showcaseSkillTime = -1.0f;
     // ---- AUDIO
@@ -353,6 +355,7 @@ private:
         float gravity;
     };
     std::vector<Spark> sparks_;
+    float legFxTimer_ = 0.0f;
     struct FloatText {
         enum Kind : uint8_t { Damage, Big, Heal, Absorb, SkillName };
         mm::Vec3 pos;

@@ -152,22 +152,11 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
 
 void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool, bool heroes) {
     for (const char* extra : {"models/characters/street_walker.glb", "models/characters/raid_boss_0.glb",
-                              "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb"})
+                              "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb",
+                              "models/weapons_legendary/leg_aether_rifle.glb", "models/weapons_legendary/leg_abyssal_hammer.glb",
+                              "models/weapons_legendary/leg_aegis_shield.glb", "models/weapons_legendary/leg_seraph_staff.glb",
+                              "models/weapons_legendary/leg_eclipse_blade.glb"})
         preloadGlb(extra, pool);
-    for (const char* hero : {"models/heroes_deep/schuetze_m.glb", "models/heroes_deep/schuetze_f.glb",
-                             "models/heroes_deep/bollwerk_m.glb", "models/heroes_deep/bollwerk_f.glb",
-                             "models/heroes_deep/feldscher_m.glb", "models/heroes_deep/feldscher_f.glb",
-                             "models/heroes_deep/klinge_m.glb", "models/heroes_deep/klinge_f.glb",
-                             "models/heroes_deep/body_female.glb", "models/heroes_deep/body_male.glb",
-                             "models/heroes_deep/hair_female_ponytail.glb", "models/heroes_deep/hair_female_waves.glb",
-                             "models/heroes_deep/hair_female_twin_braids.glb", "models/heroes_deep/hair_male_hero_swept.glb",
-                             "models/heroes_deep/hair_male_paladin_crop.glb", "models/heroes_deep/hair_male_long_mane.glb"})
-        preloadGlb(hero, pool);
-    for (const char* outfit : {"models/outfits_pbr/schuetze_m.glb", "models/outfits_pbr/schuetze_f.glb",
-                               "models/outfits_pbr/bollwerk_m.glb", "models/outfits_pbr/bollwerk_f.glb",
-                               "models/outfits_pbr/feldscher_m.glb", "models/outfits_pbr/feldscher_f.glb",
-                               "models/outfits_pbr/klinge_m.glb", "models/outfits_pbr/klinge_f.glb"})
-        preloadGlb(outfit, pool);
     if (!heroes) return;
     for (const char* b : {"models/bodies/human_m.glb", "models/bodies/human_f.glb", "models/bodies/automaton.glb", "models/bodies/ratfolk.glb"})
         preloadGlb(b, pool);
@@ -245,6 +234,19 @@ void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
 const UploadedGlb* PbrAssetBank::find(const std::string& relPath) const {
     auto it = glbs_.find(relPath);
     return it == glbs_.end() ? nullptr : &it->second;
+}
+
+const UploadedGlb* PbrAssetBank::findOrLoad(const std::string& relPath, MeshPool& pool, PbrMaterialLibrary& lib) {
+    if (const UploadedGlb* g = find(relPath)) return g;
+    if (missing_.count(relPath) != 0) return nullptr;
+    const UploadedGlb* g = preloadGlb(relPath, pool);
+    if (!g) {
+        missing_.insert(relPath);
+        return nullptr;
+    }
+    pool.upload();
+    registerMaterials(lib);
+    return g;
 }
 
 const Skeleton& PbrAssetBank::skeleton() const { return extendedHumanoidSkeleton(); }

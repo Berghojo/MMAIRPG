@@ -47,6 +47,7 @@ public:
     /** Every glb below models/env except the per-map district folders (loaded with their map). */
 
     const UploadedGlb* find(const std::string& relPath) const;
+    const UploadedGlb* findOrLoad(const std::string& relPath, mm::MeshPool& pool, mm::PbrMaterialLibrary& lib);
     const mm::Skeleton& skeleton() const;
     const std::vector<mm::Mat4>& inverseBind() const;
 
@@ -60,6 +61,7 @@ private:
     std::vector<std::string> order_;
     size_t registered_ = 0;
     std::unordered_set<std::string> sharedImagesLoaded_;
+    std::unordered_set<std::string> missing_;
 };
 
 }  // namespace game

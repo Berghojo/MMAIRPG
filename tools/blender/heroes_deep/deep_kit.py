@@ -1131,7 +1131,8 @@ def build_uv_grid_bmesh(surf_fn, u_segs, v_segs, u_closed=False, uv_scale=(1.0, 
         row = []
         for iu in range(nu):
             u = iu / u_segs
-            p, _ = surf_fn(u, v)
+            res = surf_fn(u, v)
+            p = res[0] if (isinstance(res, tuple) and len(res) == 2) else res
             row.append(bm.verts.new(to_bl(p)))
         grid.append(row)
     bm.verts.ensure_lookup_table()

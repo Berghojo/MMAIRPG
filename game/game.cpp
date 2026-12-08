@@ -1178,6 +1178,20 @@ void Game::update(float dt) {
         RenderSettings& rs = renderer_->settings;
         if (pressed(in, Control::Style)) cycleArtStyle();
         if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
+        if (in.wasPressed(GLFW_KEY_F7)) {
+            opts_.armorTier = (opts_.armorTier + 1) % 3;
+            opts_.showcaseLegendaryWeapons = opts_.armorTier == 2;
+            if (opts_.armorTier == 2) {
+                const Actor& pl = sim_->player();
+                const Sfx sfx = pl.cls == ClassId::Bollwerk    ? Sfx::LegBollwerkChime
+                                : pl.cls == ClassId::Feldscher ? Sfx::LegFeldscherResonance
+                                : pl.cls == ClassId::Klinge    ? Sfx::LegKlingeWhisper
+                                                               : Sfx::LegSchuetzeHum;
+                PlayParams pp;
+                pp.gain = 0.85f;
+                mixer_.play(int(sfx), pl.anim.pos + Vec3{0, 1.3f, 0}, pp);
+            }
+        }
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
@@ -1694,37 +1708,52 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const UploadedGlb* deepHero = nullptr;
     const UploadedGlb* deepHair = nullptr;
     const UploadedGlb* pbrOutfit = nullptr;
+    ClassId heroCls = ClassId::Schuetze;
+    bool usingLegWeapons = false;
+    bool usingLegArmor = false;
     {
-        ClassId cls = ClassId::Schuetze;
         Sex sex = Sex::Male;
-        const Appearance ap = actorAppearance(a, cls, sex);
+        const Appearance ap = actorAppearance(a, heroCls, sex);
+        auto loadHero = [&](const std::string& path) {
+            const uint32_t gen = meshes_->generation();
+            const UploadedGlb* g = pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials());
+            if (meshes_->generation() != gen) renderer_->rebindMeshPool();
+            return g;
+        };
         if (opts_.showcaseNaked) {
-            deepHero = pbrBank_.find(sex == Sex::Female ? "models/heroes_deep/body_female.glb" : "models/heroes_deep/body_male.glb");
+            deepHero = loadHero(sex == Sex::Female ? "models/heroes_deep/body_female.glb" : "models/heroes_deep/body_male.glb");
             if (deepHero) {
                 const char* hairName = nullptr;
                 if (sex == Sex::Female) {
-                    hairName = cls == ClassId::Schuetze  ? "models/heroes_deep/hair_female_ponytail.glb"
-                               : cls == ClassId::Bollwerk ? "models/heroes_deep/hair_female_waves.glb"
-                                                          : "models/heroes_deep/hair_female_twin_braids.glb";
+                    hairName = heroCls == ClassId::Schuetze  ? "models/heroes_deep/hair_female_ponytail.glb"
+                               : heroCls == ClassId::Bollwerk ? "models/heroes_deep/hair_female_waves.glb"
+                                                              : "models/heroes_deep/hair_female_twin_braids.glb";
                 } else {
-                    hairName = cls == ClassId::Schuetze  ? "models/heroes_deep/hair_male_hero_swept.glb"
-                               : cls == ClassId::Bollwerk ? "models/heroes_deep/hair_male_paladin_crop.glb"
-                                                          : "models/heroes_deep/hair_male_long_mane.glb";
+                    hairName = heroCls == ClassId::Schuetze  ? "models/heroes_deep/hair_male_hero_swept.glb"
+                               : heroCls == ClassId::Bollwerk ? "models/heroes_deep/hair_male_paladin_crop.glb"
+                                                              : "models/heroes_deep/hair_male_long_mane.glb";
                 }
-                deepHair = pbrBank_.find(hairName);
+                deepHair = loadHero(hairName);
             }
         } else {
             bool hasGear = false;
             for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
                 if (ap.equipment[size_t(e)] != ITEM_NONE) hasGear = true;
             if (hasGear) {
-                const char* cname = cls == ClassId::Bollwerk    ? "bollwerk"
-                                    : cls == ClassId::Feldscher ? "feldscher"
-                                    : cls == ClassId::Klinge    ? "klinge"
-                                                                : "schuetze";
-                const std::string suffix = std::string(cname) + (sex == Sex::Female ? "_f.glb" : "_m.glb");
-                deepHero = pbrBank_.find("models/heroes_deep/" + suffix);
-                if (!deepHero) pbrOutfit = pbrBank_.find("models/outfits_pbr/" + suffix);
+                const char* cname = heroCls == ClassId::Bollwerk    ? "bollwerk"
+                                    : heroCls == ClassId::Feldscher ? "feldscher"
+                                    : heroCls == ClassId::Klinge    ? "klinge"
+                                                                    : "schuetze";
+                const std::string baseSlug = std::string(cname) + (sex == Sex::Female ? "_f" : "_m");
+                if (opts_.armorTier == 2) {
+                    deepHero = loadHero("models/heroes_deep/" + baseSlug + "_leg.glb");
+                    if (deepHero) usingLegArmor = true;
+                } else if (opts_.armorTier == 1) {
+                    deepHero = loadHero("models/heroes_deep/" + baseSlug + "_alt.glb");
+                }
+                if (!deepHero) deepHero = loadHero("models/heroes_deep/" + baseSlug + ".glb");
+                if (!deepHero) pbrOutfit = loadHero("models/outfits_pbr/" + baseSlug + ".glb");
+                if (opts_.armorTier == 2 || opts_.showcaseLegendaryWeapons) usingLegWeapons = true;
             }
         }
     }
@@ -1757,6 +1786,70 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             charStats_.triangles += sub.mesh.indexCount / 3;
         }
     }
+    if (usingLegWeapons && !world.empty()) {
+        const HumanoidRig& rig = humanoidRig();
+        const char* mainPath = heroCls == ClassId::Bollwerk    ? "models/weapons_legendary/leg_abyssal_hammer.glb"
+                               : heroCls == ClassId::Feldscher ? "models/weapons_legendary/leg_seraph_staff.glb"
+                               : heroCls == ClassId::Klinge    ? "models/weapons_legendary/leg_eclipse_blade.glb"
+                                                               : "models/weapons_legendary/leg_aether_rifle.glb";
+        const char* offPath = heroCls == ClassId::Bollwerk ? "models/weapons_legendary/leg_aegis_shield.glb"
+                              : heroCls == ClassId::Klinge ? "models/weapons_legendary/leg_eclipse_blade.glb"
+                                                           : nullptr;
+        auto attachLegWeapon = [&](const char* path, int boneIdx, const Mat4& local) {
+            if (!path || boneIdx < 0 || size_t(boneIdx) >= world.size()) return;
+            const UploadedGlb* wg = pbrBank_.find(path);
+            if (!wg) return;
+            const Mat4 xf = world[size_t(boneIdx)] * local;
+            for (const UploadedSubmesh& sub : wg->parts) {
+                if (sub.mesh.indexCount == 0) continue;
+                PbrDrawItem item;
+                item.mesh = sub.mesh;
+                item.shadowMesh = sub.mesh;
+                item.materialId = sub.materialId;
+                item.model = xf;
+                item.boneBase = -1;
+                item.castsShadow = true;
+                item.isCharacter = true;
+                renderer_->pbrItems.push_back(item);
+                charStats_.triangles += sub.mesh.indexCount / 3;
+            }
+        };
+        const Mat4 mainLocal = Mat4::rotate(Quat::axisAngle({0, 1, 0}, -0.32f)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, 0.22f));
+        const Mat4 offLocal = heroCls == ClassId::Bollwerk
+            ? Mat4::rotate(Quat::axisAngle({0, 1, 0}, -0.45f))
+            : Mat4::rotate(Quat::axisAngle({0, 1, 0}, 0.32f)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, 0.22f)) * Mat4::scale({-1.0f, 1.0f, 1.0f});
+        attachLegWeapon(mainPath, rig.hand[1], mainLocal);
+        attachLegWeapon(offPath, rig.hand[0], offLocal);
+    }
+    if ((usingLegArmor || usingLegWeapons) && a.alive() && camDist0 < 40.0f) {
+        const Vec3 auraCol = heroCls == ClassId::Bollwerk    ? Vec3{1.0f, 0.58f, 0.08f}
+                             : heroCls == ClassId::Feldscher ? Vec3{0.10f, 0.92f, 0.62f}
+                             : heroCls == ClassId::Klinge    ? Vec3{0.92f, 0.12f, 0.58f}
+                                                             : Vec3{0.10f, 0.72f, 1.0f};
+        const float tNow = float(window_.time());
+        const Vec3 basePos = a.anim.pos;
+        for (int k = 0; k < 14; ++k) {
+            const float ph = tNow * (1.25f + 0.18f * float(k % 5)) + float(k) * 0.87f;
+            const float ang = ph * 1.4f + float(k) * 1.15f;
+            const float rad = 0.28f + 0.24f * std::sin(ph * 0.7f + float(k));
+            const float h = 0.35f + std::fmod(ph * 0.42f + float(k) * 0.13f, 1.48f);
+            const Vec3 p = basePos + Vec3{std::cos(ang) * rad, h, std::sin(ang) * rad};
+            const float sz = 0.036f + 0.028f * (0.5f + 0.5f * std::sin(ph * 3.1f));
+            const float fade = 1.0f - std::abs(h - 1.15f) * 0.55f;
+            sparks_.push_back({p, {0.0f, 0.25f, 0.0f}, 0.08f, 0.01f, sz, auraCol * std::max(fade, 0.35f), true, -0.35f});
+        }
+        legFxTimer_ += frameDt_;
+        if (legFxTimer_ > 5.5f && !opts_.studio) {
+            legFxTimer_ = 0.0f;
+            const Sfx legSfx = heroCls == ClassId::Bollwerk    ? Sfx::LegBollwerkChime
+                               : heroCls == ClassId::Feldscher ? Sfx::LegFeldscherResonance
+                               : heroCls == ClassId::Klinge    ? Sfx::LegKlingeWhisper
+                                                               : Sfx::LegSchuetzeHum;
+            PlayParams pp;
+            pp.gain = 0.38f;
+            mixer_.play(int(legSfx), basePos + Vec3{0, 1.3f, 0}, pp);
+        }
+    }
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
     const float grip = smoothRange(0.42f, 0.58f, a.anim.weaponDrawn);
@@ -1783,7 +1876,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         }
         d.detailLayer = -1;  // no body UVs
         const bool weapon = p.stowBone >= 0 || p.hand != 0;
-        if (d.mesh.indexCount == 0 || (weapon && inTurnaroundPose(a))) continue;
+        if (d.mesh.indexCount == 0 || (weapon && (inTurnaroundPose(a) || usingLegWeapons))) continue;
         d.shadowMesh = p.mesh[size_t(shadowLod)];
         d.castsShadow = d.shadowMesh.indexCount > 0 && (p.motion == 0 || lod == 0);
         charStats_.triangles += d.mesh.indexCount / 3;

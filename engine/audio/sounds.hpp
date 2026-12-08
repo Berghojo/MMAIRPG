@@ -35,6 +35,10 @@ enum class Sfx : int {
     CleaverSecondHit,  // Klinge step 3 hit: the second chop ~70 ms after the first (leading silence)
     RifleShot,         // Schuetze basic shot: lighter report than the Dampfbuechse skill (SkShot)
     RifleVent,         // Schuetze vent pause after every 6th shot
+    LegSchuetzeHum,
+    LegBollwerkChime,
+    LegFeldscherResonance,
+    LegKlingeWhisper,
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent,
     Count

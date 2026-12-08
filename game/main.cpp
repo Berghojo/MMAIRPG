@@ -211,6 +211,17 @@ Args parse(int argc, char** argv) {
         else if (k == "--glb-figuren") a.game.glbCharacters = true;
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;
+        else if (k == "--ruestung") {
+            const std::string v = val();
+            if (v == "alt" || v == "alternativ") a.game.armorTier = 1;
+            else if (v == "legendaer" || v == "legendary" || v == "leg") {
+                a.game.armorTier = 2;
+                a.game.showcaseLegendaryWeapons = true;
+            } else {
+                a.game.armorTier = 0;
+            }
+        }
+        else if (k == "--waffe-legendaer") a.game.showcaseLegendaryWeapons = true;
         else if (k == "--faehigkeit") {
             int key = 0;
             std::sscanf(val().c_str(), "%d,%f", &key, &a.game.showcaseSkillTime);
