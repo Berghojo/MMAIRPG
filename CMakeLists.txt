@@ -53,6 +53,7 @@ add_library(mm_core STATIC
   engine/render/gaslight_math.cpp
   engine/render/art_style.cpp
   engine/anim/skeleton.cpp
+  engine/anim/clip.cpp
   engine/net/interpolation.cpp
   engine/audio/mixer.cpp
   engine/audio/sounds.cpp

@@ -8,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "engine/anim/clip.hpp"
 #include "engine/anim/skeleton.hpp"
 #include "engine/core/jobs.hpp"
 #include "engine/core/vecmath.hpp"
@@ -1405,4 +1406,97 @@ TEST("Kamera: Hausdach schnappt nicht hoch, Tuerdurchgang, Innenwand, Decke und 
         CHECK(res.focus.z < -0.4f);
         CHECK(res.eye.z < -0.4f);
     }
+}
+
+namespace {
+mm::Skeleton clipTestSkeleton() {
+    mm::Skeleton s;
+    const int root = s.add("root", -1, {0, 1, 0});
+    s.add("arm", root, {0, 0.5f, 0});
+    return s;
+}
+mm::AnimClip twoFrameClip(bool loop) {
+    mm::AnimClip c;
+    c.name = "schwenk";
+    c.fps = 10;
+    c.loop = loop;
+    c.frames = 2;
+    c.bones = 2;
+    c.root = {{0, 0, 0}, {0, 0.2f, 0}};
+    c.rotation = {Quat{}, Quat{}, Quat{}, Quat::axisAngle({1, 0, 0}, 1.0f)};
+    c.events = {{"hit", 0.05f}};
+    return c;
+}
+float angleOf(const Quat& q) { return 2.0f * std::acos(std::clamp(std::abs(q.w), 0.0f, 1.0f)); }
+}  // namespace
+
+TEST("Clips: Datei hin und zurueck, Spuren nach Knochennamen") {
+    const mm::Skeleton skel = clipTestSkeleton();
+    const std::vector<std::string> names = {"arm", "root"};
+    mm::AnimClip c = twoFrameClip(false);
+    c.rotation = {Quat::axisAngle({0, 1, 0}, 0.3f), Quat{}, Quat::axisAngle({0, 1, 0}, 0.6f), Quat{}};
+    const auto set = mm::parseClipSet(mm::serializeClipSet(names, std::span<const mm::AnimClip>(&c, 1)), skel);
+    CHECK(set.has_value());
+    if (!set) return;
+    const mm::AnimClip* got = set->find("schwenk");
+    CHECK(got != nullptr);
+    if (!got) return;
+    CHECK_EQ(got->frames, 2);
+    CHECK_NEAR(got->event("hit", -1), 0.05f, 1e-6f);
+    CHECK_NEAR(got->event("fehlt", -1), -1.0f, 1e-6f);
+    CHECK_NEAR(angleOf(got->rotation[1]), 0.3f, 1e-4f);
+    CHECK_NEAR(angleOf(got->rotation[0]), 0.0f, 1e-4f);
+    std::vector<uint8_t> broken = mm::serializeClipSet(names, std::span<const mm::AnimClip>(&c, 1));
+    broken.pop_back();
+    CHECK(!mm::parseClipSet(broken, skel).has_value());
+}
+
+TEST("Clips: Abtasten interpoliert und Schleifen laufen nahtlos um") {
+    mm::Pose p(2);
+    const mm::AnimClip once = twoFrameClip(false);
+    mm::sampleClip(once, 0.05f, p);
+    CHECK_NEAR(angleOf(p.rotation[1]), 0.5f, 1e-3f);
+    CHECK_NEAR(p.rootOffset.y, 0.1f, 1e-5f);
+    mm::sampleClip(once, 5.0f, p);
+    CHECK_NEAR(angleOf(p.rotation[1]), 1.0f, 1e-3f);
+    const mm::AnimClip loop = twoFrameClip(true);
+    CHECK_NEAR(loop.duration(), 0.2f, 1e-6f);
+    mm::sampleClip(loop, 0.15f, p);
+    CHECK_NEAR(angleOf(p.rotation[1]), 0.5f, 1e-3f);
+    mm::Pose a(2), b(2);
+    mm::sampleClip(loop, 0.1999f, a);
+    mm::sampleClip(loop, 0.2001f, b);
+    CHECK(angleOf(a.rotation[1].conjugate() * b.rotation[1]) < 0.01f);
+}
+
+TEST("Clips: Mischraum, Ueberblendung, Zeitverzerrung und additive Ebene") {
+    const float th[] = {0.0f, 2.0f, 6.0f};
+    const mm::BlendPair p = mm::blendSpace1D(th, 4.0f);
+    CHECK_EQ(p.lower, 1);
+    CHECK_EQ(p.upper, 2);
+    CHECK_NEAR(p.t, 0.5f, 1e-6f);
+    CHECK_EQ(mm::blendSpace1D(th, 9.0f).lower, 2);
+    CHECK_EQ(mm::blendSpace1D(th, -1.0f).upper, 0);
+    CHECK_NEAR(mm::crossFadeWeight(0.0f, 0.2f), 0.0f, 1e-6f);
+    CHECK_NEAR(mm::crossFadeWeight(0.1f, 0.2f), 0.5f, 1e-6f);
+    CHECK_NEAR(mm::crossFadeWeight(0.3f, 0.2f), 1.0f, 1e-6f);
+    const Vec2 keys[] = {{0, 0}, {0.25f, 0.2f}, {0.6f, 0.9f}};
+    CHECK_NEAR(mm::warpTime(keys, 0.25f), 0.2f, 1e-6f);
+    CHECK_NEAR(mm::warpTime(keys, 0.425f), 0.55f, 1e-5f);
+    CHECK_NEAR(mm::warpTime(keys, 1.0f), 0.9f, 1e-6f);
+    mm::Pose base(2), add(2), ref(2);
+    base.rotation[1] = Quat::axisAngle({0, 1, 0}, 0.4f);
+    ref.rotation[1] = Quat::axisAngle({1, 0, 0}, 0.2f);
+    add.rotation[1] = Quat::axisAngle({1, 0, 0}, 0.5f);
+    mm::addAdditive(base, ref, ref, 1.0f);
+    CHECK_NEAR(angleOf(base.rotation[1]), 0.4f, 1e-4f);
+    mm::Pose flat(2);
+    mm::addAdditive(flat, add, ref, 0.5f);
+    CHECK_NEAR(angleOf(flat.rotation[1]), 0.15f, 1e-4f);
+    const float mask[] = {0.0f, 1.0f};
+    mm::Pose a(2), b(2);
+    b.rotation[0] = b.rotation[1] = Quat::axisAngle({0, 0, 1}, 1.0f);
+    mm::blendInto(a, b, mask, 0.5f);
+    CHECK_NEAR(angleOf(a.rotation[0]), 0.0f, 1e-5f);
+    CHECK_NEAR(angleOf(a.rotation[1]), 0.5f, 1e-4f);
 }
