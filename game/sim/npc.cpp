@@ -1352,6 +1352,81 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
 
 // ------------------------------------------------------------------ tick
 
+bool NpcSim::recyclable(const Npc& n) const {
+    if (n.hidden || n.indoors || n.actorId != 0 || n.pending != NpcTrigger::Count) return false;
+    switch (n.role) {
+        case NpcRole::Guard:
+        case NpcRole::Vendor:
+        case NpcRole::Lamplighter: return false;
+        default: break;
+    }
+    switch (n.activity) {
+        case NpcActivity::Investigate:
+        case NpcActivity::Engage:
+        case NpcActivity::Flee:
+        case NpcActivity::Down: return false;
+        default: return true;
+    }
+}
+
+bool NpcSim::bubbleSpot(const Npc& n, const Observer& p, Vec2& out) const {
+    if (scratchNodes_.empty()) return false;
+    const Vec2 view = dirOf(p.yaw);
+    for (int t = 0; t < NPC_BUBBLE_SPOT_TRIES; ++t) {
+        const int node = scratchNodes_[hash3(seed_, int32_t(tick_), n.id, t) % scratchNodes_.size()];
+        if (nav_.data().nodes[size_t(node)].kind == CityNav::NodeKind::Street) continue;
+        const Vec2 at = nav_.nodePos(node);
+        const Vec2 to = at - p.pos;
+        const float d = length(to);
+        if (d < NPC_BUBBLE_SPAWN_MIN) continue;
+        if (t < NPC_BUBBLE_BEHIND_TRIES && dot(to, view) > 0.5f * d) continue;
+        if (world_.blocked && world_.blocked(at.x, at.y)) continue;
+        bool clear = true;
+        for (const Npc& o : npcs_) clear = clear && (o.id == n.id || length(o.pos - at) > NPC_BUBBLE_SPOT_CLEARANCE);
+        if (!clear) continue;
+        out = at;
+        return true;
+    }
+    return false;
+}
+
+void NpcSim::recycleAroundPlayers(float dt, float hour) {
+    bubbleClock_ += dt;
+    if (bubbleTarget <= 0 || bubbleClock_ < NPC_BUBBLE_INTERVAL || npcs_.empty() || nav_.empty()) return;
+    bubbleClock_ = 0;
+    const size_t count = npcs_.size();
+    for (const Observer& p : players_) {
+        if (!p.alive) continue;
+        int have = 0;
+        for (const Npc& n : npcs_) have += !n.hidden && !n.indoors && length(n.pos - p.pos) < bubbleRadius;
+        int need = std::min(bubbleTarget - have, NPC_BUBBLE_PER_PASS);
+        if (need <= 0) continue;
+        scratchNodes_.clear();
+        nav_.nodesNear(p.pos, bubbleRadius, scratchNodes_);
+        const size_t first = hash3(seed_, int32_t(tick_), p.id, 5) % count;
+        for (size_t k = 0; k < count && need > 0; ++k) {
+            Npc& n = npcs_[(first + k) % count];
+            if (!recyclable(n)) continue;
+            bool far = true;
+            for (const Observer& o : players_) far = far && length(n.pos - o.pos) > NPC_BUBBLE_DESPAWN;
+            Vec2 at;
+            if (!far || !bubbleSpot(n, p, at)) continue;
+            releaseSeat(n);
+            n.pos = at;
+            n.y = world_.height ? world_.height(at.x, at.y) : n.y;
+            n.vel = {0, 0};
+            n.speed = 0;
+            n.sinceMove = 0;
+            n.lookActor = 0;
+            n.loaded = false;
+            n.step = 0;
+            n.threatAge = 1e9f;
+            setActivity(n, scheduleActivity(n.role, n.shift, hour, n.needs, NpcActivity::Count, roll(n, 207)), hour);
+            --need;
+        }
+    }
+}
+
 void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     const auto t0 = std::chrono::steady_clock::now();
     ++tick_;
@@ -1372,6 +1447,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         for (const CombatEvent& e : world->events())
             if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Absorb) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
     }
+    recycleAroundPlayers(dt, hour);
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)
     const size_t count = npcs_.size();
     positions_.resize(count);
