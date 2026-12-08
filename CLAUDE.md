@@ -1,7 +1,7 @@
 # MMAIRPG – notes for Claude
 
 Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, stb_truetype (vendored in
-`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are procedural synthesis in `engine/audio/` plus optional CC0 recordings in `assets/audio/` (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
+`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Art direction: hand-modelled, not procedural
