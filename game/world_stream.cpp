@@ -57,7 +57,7 @@ void WorldStream::buildTerrain(const TerrainGrid& grid, const AuthoredTerrain& d
     for (size_t li = 0; li < grid.layers.size(); ++li) {
         const TerrainLayer& l = grid.layers[li];
         const int per = std::max(1, int(std::lround(TILE / l.cell)));
-        const int coarseStep = std::max(1, int(std::lround(8.0f / l.cell)));
+        const int coarseStep = std::max(1, int(std::lround(4.0f / l.cell)));
         for (int tj = 0; tj * per < l.rows - 1; ++tj)
             for (int ti = 0; ti * per < l.cols - 1; ++ti) {
                 const int i0 = ti * per, j0 = tj * per, i1 = std::min(i0 + per, l.cols - 1), j1 = std::min(j0 + per, l.rows - 1);
@@ -160,11 +160,12 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
     renderer.rebindMeshPool();
     bank.registerMaterials(renderer.pbrMaterials());
 
-    if (palette) palette = bank.find(scene.terrain.palette);
+    const UploadedGlb* terrainPalette = palette ? bank.find(scene.terrain.palette) : nullptr;
+    if (!terrainPalette) pending.clear();
     for (const PendingTerrain& pt : pending) {
         Item it;
         it.draw.mesh = pt.mesh;
-        it.draw.materialId = palette->parts[std::min<size_t>(pt.material, palette->parts.size() - 1)].materialId;
+        it.draw.materialId = terrainPalette->parts[std::min<size_t>(pt.material, terrainPalette->parts.size() - 1)].materialId;
         it.draw.boneBase = -1;
         it.draw.castsShadow = true;
         it.center = pt.mesh.center;
@@ -202,6 +203,8 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
             it.center = xf.transformPoint(sub.mesh.center);
             it.radius = sub.mesh.radius * maxScale(prop.scale);
             it.anchor = prop.anchor;
+            it.building = prop.building;
+            it.storey = prop.storey;
             const Vec3 r{it.radius, it.radius, it.radius};
             const Vec3 lo = it.center - r, hi = it.center + r;
             bucket.bmin = {std::min(bucket.bmin.x, lo.x), std::min(bucket.bmin.y, lo.y), std::min(bucket.bmin.z, lo.z)};
@@ -215,7 +218,7 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
 
-void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out) const {
+void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out, int focusBuilding, int focusStorey) const {
     out.clear();
     const Vec3 eye = cam.eye;
     const Frustum& fr = cam.frustum;
@@ -237,8 +240,10 @@ void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out) const
         for (size_t tier = 0; tier < 5; ++tier) {
             if (b.tiers[tier].empty() || d > reach[tier] + BUCKET * 2.0f) continue;
             for (const Item& it : b.tiers[tier]) {
+                if (focusBuilding >= 0 && it.building == focusBuilding && it.storey > focusStorey) continue;
+                const bool inFocus = focusBuilding >= 0 && it.building == focusBuilding;
                 const float a = length(it.anchor - eye);
-                if (tier == LOD_SHELL ? a < ranges.exterior : a > reach[tier]) continue;
+                if (!inFocus && (tier == LOD_SHELL ? a < ranges.exterior : a > reach[tier])) continue;
                 emit(it, std::max(0.0f, length(it.center - eye) - it.radius));
             }
         }

@@ -117,6 +117,7 @@ bool WorldSim::canStand(const Actor& a, float x, float z) const {
         }
         return true;
     }
+    if (authoredCol_ && !authoredCol_->empty()) return true;
     return length(Vec2{x, z} - dungeon_->portal) > 1.6f + ACTOR_RADIUS;
 }
 

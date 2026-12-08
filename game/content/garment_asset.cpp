@@ -4,6 +4,7 @@
 #include <cmath>
 #include <map>
 #include <mutex>
+#include <span>
 #include <string>
 #include <tuple>
 
@@ -23,7 +24,7 @@ using mm::Vec3;
 constexpr uint32_t GARMENT_BINDING_VERSION = 1;
 constexpr uint32_t MAX_BODY_VERTICES = 1u << 20;
 constexpr float GARMENT_CREASE_DEGREES = 40.0f;
-constexpr float LINING_AO = 0.44f;
+constexpr float LINING_AO = 0.38f;
 
 enum class Fit : uint8_t { Any, Masculine, Feminine };
 
@@ -124,7 +125,8 @@ SkinInfluence blendSkin(const GarmentBind& b, const MeshData& skin) {
         for (int j = 0; j < 4; ++j) give(s.bone[j], (1.0f - anchor) * b.weight[size_t(k)] * float(s.weight[j]) / 255.0f);
     }
     give(b.anchorBone, anchor);
-    std::sort(used.begin(), used.begin() + std::ptrdiff_t(usedCount), [&](uint8_t x, uint8_t y) {
+    const std::span<uint8_t> usedBones(used.data(), usedCount);
+    std::sort(usedBones.begin(), usedBones.end(), [&](uint8_t x, uint8_t y) {
         const float sx = share[x], sy = share[y];
         return sx != sy ? sx > sy : x < y;
     });
@@ -196,14 +198,17 @@ MeshData creasedMesh(const mm::hs::Soup& soup, const std::vector<FittedVertex>& 
             const FittedVertex& f = fitted[corner];
             const bool lining = dot(n, f.position - f.surface) < 0.0f;
             float cavity = 0.0f;
+            float convex = 0.0f;
             if (neighborCount[corner] > 0 && neighborEdgeLen[corner] > 1e-6f) {
                 const float meanEdge = neighborEdgeLen[corner] / float(neighborCount[corner]);
                 const Vec3 meanDelta = neighborSum[corner] / float(neighborCount[corner]);
-                cavity = std::clamp(dot(meanDelta, n) / std::max(meanEdge, 1e-4f) * 1.4f, 0.0f, 1.0f);
+                const float signedCurv = dot(meanDelta, n) / std::max(meanEdge, 1e-4f);
+                cavity = std::clamp(signedCurv * 1.55f, 0.0f, 1.0f);
+                convex = std::clamp(-signedCurv * 1.65f, 0.0f, 1.0f);
             }
             const float verticalGround = 0.84f + 0.16f * std::clamp((f.position.y - 0.15f) / 1.25f, 0.0f, 1.0f);
-            const float ao = (lining ? LINING_AO : (1.0f - 0.40f * cavity)) * verticalGround;
-            const uint32_t v = m.vertex(f.position, n, 0, 0, 0, 0, 0, std::clamp(ao, 0.25f, 1.0f));
+            const float ao = (lining ? LINING_AO : (1.0f - 0.46f * cavity)) * verticalGround;
+            const uint32_t v = m.vertex(f.position, n, 0, 0, 0, 0, convex, std::clamp(ao, 0.22f, 1.0f));
             m.vertices[v].g = pieceTag;
             m.skin.push_back(f.skin);
             made.emplace(key, v);

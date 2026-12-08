@@ -82,6 +82,8 @@ struct GameOptions {
     float turnaroundLeanDegrees = 0.0f;
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
+    int armorTier = 0;
+    bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
     float showcaseSkillTime = -1.0f;
     // ---- AUDIO
@@ -354,6 +356,7 @@ private:
         float gravity;
     };
     std::vector<Spark> sparks_;
+    float legFxTimer_ = 0.0f;
     struct FloatText {
         enum Kind : uint8_t { Damage, Big, Heal, Absorb, SkillName };
         mm::Vec3 pos;
@@ -371,8 +374,10 @@ private:
     int lockTarget_ = 0;
     mm::Vec3 camFocus_;
     mm::CameraCollisionState camColState_;
-    bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
-    float shake_ = 0;  // camera shake on big hits (decays)
+    int activeIndoorBuilding_ = -1;
+    int activeIndoorStorey_ = -1;
+    bool wasInside_ = false;
+    float shake_ = 0;
     // per-actor visual state (client only): hit-stop, steam bursts, the death impact
     struct ActorFx {
         float freeze = 0;  // hit-stop seconds still to hold the animation

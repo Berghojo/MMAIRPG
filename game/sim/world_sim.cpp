@@ -102,15 +102,18 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
 bool WorldSim::walkable(const Actor& a, float x, float z) const {
     if (!canStand(a, x, z)) return false;
     if (dungeon_ && run_.active && a.instance) return true;
+    const bool authored = authoredCol_ && !authoredCol_->empty();
     if (map_) {
         if (!map_->inBounds(x, z, ACTOR_RADIUS)) return false;
-        for (const ElevatorSite& e : map_->elevators)
-            if (e.kind == ElevatorSite::Kind::MapLift &&
-                (e.floorY <= NO_HEIGHT || std::abs(a.anim.pos.y - e.floorY) < 4.0f) &&
-                length(e.vehicleCentre() - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS)
-                return false;
+        if (!authored) {
+            for (const ElevatorSite& e : map_->elevators)
+                if (e.kind == ElevatorSite::Kind::MapLift &&
+                    (e.floorY <= NO_HEIGHT || std::abs(a.anim.pos.y - e.floorY) < 4.0f) &&
+                    length(e.vehicleCentre() - Vec2{x, z}) < ELEVATOR_RADIUS + ACTOR_RADIUS)
+                    return false;
+        }
     }
-    if (authoredCol_ && !authoredCol_->empty()) {
+    if (authored) {
         if (a.anim.airborne) return true;
         float h = 0.0f;
         return authoredCol_->supportHeight(x, z, a.anim.pos.y, Ground::STEP_UP, Ground::FOOT_RADIUS, h);
@@ -251,6 +254,9 @@ bool WorldSim::tooDeep(const Actor& a, float groundHeight) const {
 }
 
 void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool turnToMove, float accelRate, float decelRate) {
+    constexpr float MAX_STEP_UP = 0.65f;
+    constexpr float FREE_CLIMB = 0.28f;
+    constexpr float MIN_SLOPE_RUN = 0.45f;
     CharacterState& s = a.anim;
     if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;
     const Vec2 target = desired * maxSpeed;
@@ -265,8 +271,11 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
         if (s.airborne || authored) return true;
         const float h1 = ground_.height(tx, tz, h0);
         const float run = length(Vec2{tx - s.pos.x, tz - s.pos.z});
+        if (run <= 1e-5f) return true;
         const float maxSlope = (city_ && city_->onStairs(tx, tz)) ? 2.4f : 1.1f;
-        return run <= 1e-5f || ((h1 - h0) / run <= maxSlope && !tooDeep(a, h1));
+        const float climb = h1 - h0;
+        const bool tooSteep = climb > MAX_STEP_UP || (climb > FREE_CLIMB && climb / std::max(run, MIN_SLOPE_RUN) > maxSlope);
+        return !tooSteep && !tooDeep(a, h1);
     };
     if (!canMoveTo(s.pos.x + step.x, s.pos.z + step.y)) {
         if (std::abs(step.x) > 1e-6f && canMoveTo(s.pos.x + step.x, s.pos.z)) {

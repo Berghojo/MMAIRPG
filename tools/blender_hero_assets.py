@@ -1,0 +1,895 @@
+"""Headless Blender 4.0 sculpted hero asset generator for Aetherhaven & Atoxic.
+
+Run: blender --background --python tools/blender_hero_assets.py
+
+Authors 10 monumental, multi-material PBR .glb hero landmarks & vehicles directly from Blender bmesh
+with beveled gothic ribs, curved lathe domes, flying buttresses, lofted clipper hulls, ribbed brass
+airships, beveled clockwork gears, sculpted colossus figures, and embedded city PBR textures:
+  1. prop_clocktower_imperial.glb  (Innenstadt 84 m Cathedral & Clock Citadel)
+  2. prop_reactor_cathedral.glb    (Atoxic 78 m Turquoise Reactor Basilica)
+  3. prop_aether_observatory.glb   (Wissenschaftsbezirk 66 m Dome + Giant Armillary Halo)
+  4. prop_blast_furnace_titan.glb  (Industriebezirk / Die Schmelze 68 m Furnace + Molten Lava Pour)
+  5. prop_lighthouse_harbor.glb    (Hafenviertel 64 m Sea Bastion Lighthouse)
+  6. prop_viaduct_arch_gate.glb    (Die Tiefe 54 m Double-Tier Gorge Viaduct & Twin Gatehouses)
+  7. prop_grand_wind_mill.glb      (Aussenbezirk 48 m Stone & Timber Windmill)
+  8. prop_airship.glb              (Gleaming Ribbed Brass Zeppelin with Illuminated Gondola & Props)
+  9. prop_ship.glb                 (Lofted Curved-Hull 3-Mast Steam Clipper with Sails & Rigging)
+ 10. prop_statue_colossus.glb      (Monumental Pedestal & Sculpted Cloak/Staff Hero Statue)
+"""
+
+import math
+import os
+import sys
+
+import bpy
+import bmesh
+from mathutils import Euler, Matrix, Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEX_DIR = os.path.join(ROOT, "assets", "models", "env", "tex")
+OUT_DIR = os.path.join(ROOT, "assets", "models", "env", "kit", "any")
+
+# Material definitions: (bc_rgb, metallic, roughness, emission_rgb, emission_strength, tex_name, double_sided)
+MAT_SPECS = {
+    "ashlar": ((0.84, 0.78, 0.68), 0.0, 0.72, (0.0, 0.0, 0.0), 0.0, "ashlar", False),
+    "ashlar_dark": ((0.44, 0.42, 0.40), 0.0, 0.78, (0.0, 0.0, 0.0), 0.0, "ashlar_dark", False),
+    "brick_soot": ((0.30, 0.24, 0.22), 0.0, 0.82, (0.0, 0.0, 0.0), 0.0, "brick_soot", False),
+    "plaster_cream": ((0.90, 0.84, 0.72), 0.0, 0.68, (0.0, 0.0, 0.0), 0.0, "plaster_cream", False),
+    "planks_dark": ((0.32, 0.22, 0.14), 0.0, 0.72, (0.0, 0.0, 0.0), 0.0, "planks_dark", False),
+    "timber": ((0.40, 0.28, 0.18), 0.0, 0.70, (0.0, 0.0, 0.0), 0.0, "timber", False),
+    "brass": ((0.86, 0.68, 0.34), 0.84, 0.26, (0.0, 0.0, 0.0), 0.0, "brass", False),
+    "copper": ((0.34, 0.58, 0.50), 0.48, 0.40, (0.0, 0.0, 0.0), 0.0, "copper", False),
+    "iron": ((0.24, 0.24, 0.27), 0.84, 0.42, (0.0, 0.0, 0.0), 0.0, "iron", False),
+    "iron_rust": ((0.32, 0.22, 0.18), 0.62, 0.62, (0.0, 0.0, 0.0), 0.0, "iron_rust", False),
+    "slate": ((0.22, 0.25, 0.30), 0.0, 0.64, (0.0, 0.0, 0.0), 0.0, "slate", False),
+    "fabric_red": ((0.58, 0.09, 0.09), 0.0, 0.84, (0.0, 0.0, 0.0), 0.0, "fabric_red", True),
+    "fabric_cream": ((0.90, 0.85, 0.74), 0.0, 0.88, (0.0, 0.0, 0.0), 0.0, "plaster_cream", True),
+    "lamp_glow": ((1.00, 0.82, 0.48), 0.0, 0.20, (1.00, 0.76, 0.38), 3.0, None, False),
+    "amber_window": ((0.96, 0.72, 0.36), 0.0, 0.25, (1.00, 0.68, 0.28), 2.2, None, False),
+    "reactor": ((0.18, 0.78, 0.72), 0.0, 0.22, (0.24, 0.92, 0.84), 2.2, None, False),
+    "sapphire_glow": ((0.24, 0.56, 0.96), 0.0, 0.22, (0.30, 0.68, 1.00), 2.2, None, False),
+    "lava": ((1.00, 0.36, 0.05), 0.0, 0.25, (1.00, 0.42, 0.08), 2.8, None, True),
+    "waterfall": ((0.35, 0.88, 0.86), 0.0, 0.18, (0.32, 0.86, 0.84), 1.6, None, True),
+    "rock_dark": ((0.24, 0.25, 0.27), 0.0, 0.86, (0.0, 0.0, 0.0), 0.0, "rock_dark", False),
+}
+
+_MAT_CACHE = {}
+_IMG_CACHE = {}
+
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    _MAT_CACHE.clear()
+    _IMG_CACHE.clear()
+
+
+def _load_image(path):
+    if path in _IMG_CACHE:
+        return _IMG_CACHE[path]
+    if not os.path.exists(path):
+        return None
+    img = bpy.data.images.load(path, check_existing=True)
+    _IMG_CACHE[path] = img
+    return img
+
+
+def get_mat(name):
+    if name in _MAT_CACHE:
+        return _MAT_CACHE[name]
+    bc, met, rough, em_col, em_str, tex, dbl = MAT_SPECS[name]
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    mat.use_backface_culling = not dbl
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    bsdf.inputs["Base Color"].default_value = (*bc, 1.0)
+    bsdf.inputs["Metallic"].default_value = met
+    bsdf.inputs["Roughness"].default_value = rough
+    if em_str > 0.0:
+        bsdf.inputs["Emission Color"].default_value = (*em_col, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = em_str
+
+    if tex:
+        bc_img = _load_image(os.path.join(TEX_DIR, f"{tex}_bc.png"))
+        if bc_img is not None:
+            t = nt.nodes.new("ShaderNodeTexImage")
+            t.image = bc_img
+            nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+        nm_img = _load_image(os.path.join(TEX_DIR, f"{tex}_nm.png"))
+        if nm_img is not None:
+            nm_img.colorspace_settings.name = "Non-Color"
+            t_nm = nt.nodes.new("ShaderNodeTexImage")
+            t_nm.image = nm_img
+            nmap = nt.nodes.new("ShaderNodeNormalMap")
+            nmap.inputs["Strength"].default_value = 0.75
+            nt.links.new(t_nm.outputs["Color"], nmap.inputs["Color"])
+            nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+    _MAT_CACHE[name] = mat
+    return mat
+
+
+class Builder:
+    """Fast bmesh multi-material sculptural builder (Blender Z-up -> exported glTF Y-up)."""
+
+    def __init__(self, name):
+        self.name = name
+        self.parts = {}
+
+    def _bm(self, mat):
+        if mat not in self.parts:
+            self.parts[mat] = bmesh.new()
+        return self.parts[mat]
+
+    def box(self, mat, center, size, rot=(0.0, 0.0, 0.0), bevel=0.0):
+        bm = self._bm(mat)
+        m = Matrix.Translation(center) @ Euler(rot, "XYZ").to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1.0))
+        res = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+        if bevel > 0.0:
+            verts = res["verts"]
+            edges = list({e for v in verts for e in v.link_edges})
+            bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=2, affect="EDGES", clamp_overlap=True)
+
+    def cyl(self, mat, base, r_bot, r_top, h, segs=16, rot=(0.0, 0.0, 0.0), smooth=True):
+        bm = self._bm(mat)
+        m = Matrix.Translation((base[0], base[1], base[2])) @ Euler(rot, "XYZ").to_matrix().to_4x4() @ Matrix.Translation((0.0, 0.0, h * 0.5))
+        res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r_bot, radius2=r_top, depth=h, matrix=m)
+        if smooth:
+            for v in res["verts"]:
+                for f in v.link_faces:
+                    if abs(f.normal.z) < 0.85:
+                        f.smooth = True
+
+    def cone(self, mat, base, r_bot, h, segs=16, smooth=True):
+        self.cyl(mat, base, r_bot, 0.03, h, segs=segs, smooth=smooth)
+
+    def lathe(self, mat, center, profile_rz, segs=24, smooth=True):
+        """Revolves a list of (radius, z_offset) points around Z axis."""
+        bm = self._bm(mat)
+        cx, cy, cz = center
+        rings = []
+        for r, dz in profile_rz:
+            if r <= 1e-4:
+                rings.append([bm.verts.new((cx, cy, cz + dz))])
+            else:
+                ring = []
+                for k in range(segs):
+                    a = 2.0 * math.pi * k / segs
+                    ring.append(bm.verts.new((cx + math.cos(a) * r, cy + math.sin(a) * r, cz + dz)))
+                rings.append(ring)
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            if len(r0) == 1 and len(r1) > 1:
+                for k in range(segs):
+                    f = bm.faces.new((r0[0], r1[(k + 1) % segs], r1[k]))
+                    f.smooth = smooth
+            elif len(r1) == 1 and len(r0) > 1:
+                for k in range(segs):
+                    f = bm.faces.new((r0[k], r0[(k + 1) % segs], r1[0]))
+                    f.smooth = smooth
+            elif len(r0) > 1 and len(r1) > 1:
+                for k in range(segs):
+                    kn = (k + 1) % segs
+                    f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                    f.smooth = smooth
+
+    def dome(self, mat, base, radius, height, segs=24, rings=8, ribs=0, rib_mat="brass"):
+        prof = []
+        for i in range(rings + 1):
+            t = i / rings
+            a = t * (math.pi * 0.5)
+            # Slightly pointed ogival imperial dome profile
+            r = radius * (math.cos(a) ** 0.92)
+            z = height * math.sin(a)
+            prof.append((max(r, 0.0), z))
+        self.lathe(mat, base, prof, segs=segs, smooth=True)
+        if ribs > 0:
+            for k in range(ribs):
+                ang = 2.0 * math.pi * k / ribs
+                ca, sa = math.cos(ang), math.sin(ang)
+                pts = [(base[0] + ca * (r + 0.08), base[1] + sa * (r + 0.08), base[2] + z) for r, z in prof]
+                for p0, p1 in zip(pts[:-1], pts[1:]):
+                    self.beam(rib_mat, p0, p1, radius * 0.045, radius * 0.06)
+
+    def torus_ring(self, mat, center, major_r, minor_r, segs=36, tube_segs=10, rot=(0.0, 0.0, 0.0)):
+        bm = self._bm(mat)
+        m = Matrix.Translation(center) @ Euler(rot, "XYZ").to_matrix().to_4x4()
+        rings = []
+        for i in range(segs):
+            a = 2.0 * math.pi * i / segs
+            ca, sa = math.cos(a), math.sin(a)
+            ring = []
+            for j in range(tube_segs):
+                b = 2.0 * math.pi * j / tube_segs
+                cb, sb = math.cos(b), math.sin(b)
+                rr = major_r + minor_r * cb
+                p = m @ Vector((ca * rr, sa * rr, minor_r * sb))
+                ring.append(bm.verts.new(p))
+            rings.append(ring)
+        for i in range(segs):
+            r0, r1 = rings[i], rings[(i + 1) % segs]
+            for j in range(tube_segs):
+                jn = (j + 1) % tube_segs
+                f = bm.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+                f.smooth = True
+
+    def beam(self, mat, p0, p1, w, h=None):
+        h = w if h is None else h
+        v0, v1 = Vector(p0), Vector(p1)
+        d = v1 - v0
+        L = d.length
+        if L < 1e-4:
+            return
+        mid = (v0 + v1) * 0.5
+        quat = d.normalized().to_track_quat("Z", "Y")
+        bm = self._bm(mat)
+        m = Matrix.Translation(mid) @ quat.to_matrix().to_4x4() @ Matrix.Diagonal((w, h, L, 1.0))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+
+    def arch(self, mat, center, span, rise, depth, thick, segs=12, rot_z=0.0, pointed=False):
+        """Creates a curved Romanesque or pointed Gothic masonry arch."""
+        cx, cy, cz = center
+        ca, sa = math.cos(rot_z), math.sin(rot_z)
+        pts = []
+        for k in range(segs + 1):
+            u = k / segs
+            x = (u - 0.5) * span
+            if pointed:
+                s = 1.0 - abs(2.0 * u - 1.0)
+                z = rise * (s ** 0.72)
+            else:
+                z = rise * math.sin(math.pi * u)
+            pts.append((cx + x * ca, cy + x * sa, cz + z))
+        for p0, p1 in zip(pts[:-1], pts[1:]):
+            self.beam(mat, p0, p1, depth, thick)
+
+    def cogwheel(self, mat, center, radius, teeth=14, thick=0.65, axis="Y"):
+        rot = (math.pi * 0.5, 0.0, 0.0) if axis == "Y" else (0.0, math.pi * 0.5, 0.0) if axis == "X" else (0.0, 0.0, 0.0)
+        self.torus_ring(mat, center, radius, thick * 0.45, segs=max(24, teeth * 2), tube_segs=8, rot=rot)
+        m = Matrix.Translation(center) @ Euler(rot, "XYZ").to_matrix().to_4x4()
+        for k in range(teeth):
+            a = 2.0 * math.pi * k / teeth
+            p0 = m @ Vector((math.cos(a) * radius * 0.95, math.sin(a) * radius * 0.95, 0.0))
+            p1 = m @ Vector((math.cos(a) * radius * 1.18, math.sin(a) * radius * 1.18, 0.0))
+            self.beam(mat, p0, p1, thick * 0.7, thick * 0.85)
+        for k in range(6):
+            a = k * math.pi / 3.0
+            p1 = m @ Vector((math.cos(a) * radius, math.sin(a) * radius, 0.0))
+            self.beam("iron", center, p1, thick * 0.45, thick * 0.45)
+        self.cyl("brass", (center[0], center[1], center[2] - thick * 0.5), radius * 0.24, radius * 0.24, thick, segs=12, rot=rot)
+
+    def banner(self, center, width, height, rot_z=0.0):
+        cx, cy, cz = center
+        ca, sa = math.cos(rot_z), math.sin(rot_z)
+        self.beam("brass", (cx - ca * width * 0.62, cy - sa * width * 0.62, cz),
+                  (cx + ca * width * 0.62, cy + sa * width * 0.62, cz), 0.22, 0.22)
+        bm = self._bm("fabric_red")
+        hw = width * 0.5
+        v0 = bm.verts.new((cx - ca * hw, cy - sa * hw, cz))
+        v1 = bm.verts.new((cx + ca * hw, cy + sa * hw, cz))
+        v2 = bm.verts.new((cx + ca * hw, cy + sa * hw, cz - height * 0.78))
+        v3 = bm.verts.new((cx, cy, cz - height))
+        v4 = bm.verts.new((cx - ca * hw, cy - sa * hw, cz - height * 0.78))
+        bm.faces.new((v0, v1, v2, v3, v4))
+        # Gold imperial emblem strip down center
+        bm_g = self._bm("brass")
+        ew = width * 0.14
+        off = 0.06
+        nx, ny = -sa * off, ca * off
+        for sgn in (-1.0, 1.0):
+            g0 = bm_g.verts.new((cx - ca * ew + nx * sgn, cy - sa * ew + ny * sgn, cz - height * 0.14))
+            g1 = bm_g.verts.new((cx + ca * ew + nx * sgn, cy + sa * ew + ny * sgn, cz - height * 0.14))
+            g2 = bm_g.verts.new((cx + ca * ew + nx * sgn, cy + sa * ew + ny * sgn, cz - height * 0.68))
+            g3 = bm_g.verts.new((cx - ca * ew + nx * sgn, cy - sa * ew + ny * sgn, cz - height * 0.68))
+            bm_g.faces.new((g0, g1, g2, g3) if sgn > 0 else (g3, g2, g1, g0))
+
+    def quad_sheet(self, mat, p0, p1, p2, p3):
+        bm = self._bm(mat)
+        vs = [bm.verts.new(p) for p in (p0, p1, p2, p3)]
+        bm.faces.new(vs)
+
+    def _assign_cubic_uvs(self, bm, scale=0.25):
+        uv_layer = bm.loops.layers.uv.verify()
+        for f in bm.faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for l in f.loops:
+                co = l.vert.co
+                if az >= ax and az >= ay:
+                    u, v = co.x * scale, co.y * scale
+                elif ax >= ay:
+                    u, v = co.y * scale, co.z * scale
+                else:
+                    u, v = co.x * scale, co.z * scale
+                l[uv_layer].uv = (u, v)
+
+    def export(self, filename):
+        import json
+        import struct
+
+        reset_scene()
+        objs = []
+        for mat_name, bm in self.parts.items():
+            if not bm.faces:
+                bm.free()
+                continue
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bmesh.ops.triangulate(bm, faces=bm.faces[:])
+            uv_scale = 0.08 if mat_name in ("waterfall", "lava") else 0.22
+            self._assign_cubic_uvs(bm, scale=uv_scale)
+            mesh = bpy.data.meshes.new(f"{self.name}_{mat_name}")
+            bm.to_mesh(mesh)
+            bm.free()
+            obj = bpy.data.objects.new(f"{self.name}_{mat_name}", mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            obj.data.materials.append(get_mat(mat_name))
+            objs.append(obj)
+        os.makedirs(OUT_DIR, exist_ok=True)
+        out_path = os.path.join(OUT_DIR, filename)
+        bpy.ops.export_scene.gltf(
+            filepath=out_path,
+            export_format="GLB",
+            export_yup=True,
+            export_apply=True,
+            export_texcoords=True,
+            export_normals=True,
+            export_tangents=True,
+            export_materials="EXPORT",
+            export_image_format="AUTO",
+        )
+        _link_external_textures(out_path)
+        print(f"Blender GLB: {out_path} ({os.path.getsize(out_path) // 1024} KB, {len(objs)} materials)")
+
+
+def _link_external_textures(glb_path):
+    import json
+    import struct
+
+    with open(glb_path, "rb") as f:
+        data = f.read()
+    magic, ver, _ = struct.unpack_from("<III", data, 0)
+    if magic != 0x46546C67:
+        return
+    jlen, jtype = struct.unpack_from("<II", data, 12)
+    gltf = json.loads(data[20:20 + jlen].decode("utf-8"))
+    b_off = 20 + jlen
+    blen, btype = struct.unpack_from("<II", data, b_off)
+    bin_in = data[b_off + 8:b_off + 8 + blen]
+
+    rel_tex = os.path.relpath(TEX_DIR, os.path.dirname(os.path.abspath(glb_path))).replace("\\", "/")
+    dropped_bvs = set()
+    for img in gltf.get("images", []):
+        nm = img.get("name", "")
+        fname = nm if nm.endswith(".png") else f"{nm}.png"
+        if os.path.exists(os.path.join(TEX_DIR, fname)):
+            if "bufferView" in img:
+                dropped_bvs.add(img.pop("bufferView"))
+            img["uri"] = f"{rel_tex}/{fname}"
+            img["mimeType"] = "image/png"
+
+    if not dropped_bvs:
+        return
+
+    old_bvs = gltf.get("bufferViews", [])
+    new_bvs = []
+    remap = {}
+    new_bin = bytearray()
+    for idx, bv in enumerate(old_bvs):
+        if idx in dropped_bvs:
+            continue
+        while len(new_bin) % 4:
+            new_bin.append(0)
+        off = bv.get("byteOffset", 0)
+        ln = bv["byteLength"]
+        nbv = dict(bv)
+        nbv["byteOffset"] = len(new_bin)
+        new_bin.extend(bin_in[off:off + ln])
+        remap[idx] = len(new_bvs)
+        new_bvs.append(nbv)
+    while len(new_bin) % 4:
+        new_bin.append(0)
+
+    gltf["bufferViews"] = new_bvs
+    gltf["buffers"] = [{"byteLength": len(new_bin)}]
+    for acc in gltf.get("accessors", []):
+        if "bufferView" in acc:
+            acc["bufferView"] = remap[acc["bufferView"]]
+    for img in gltf.get("images", []):
+        if "bufferView" in img:
+            img["bufferView"] = remap[img["bufferView"]]
+
+    js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    with open(glb_path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(new_bin)))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A))
+        f.write(js)
+        f.write(struct.pack("<II", len(new_bin), 0x004E4942))
+        f.write(new_bin)
+
+
+# ==============================================================================
+# 1. IMPERIAL CATHEDRAL & CLOCK CITADEL (Innenstadt — 84 m tall, 28 m wide)
+# ==============================================================================
+def build_clocktower_imperial():
+    b = Builder("clocktower_imperial")
+    # Stepped grand limestone cathedral plinth
+    b.box("ashlar_dark", (0, 0, 1.5), (26.0, 22.0, 5.0), bevel=0.35)
+    b.box("ashlar", (0, 0, 10.0), (22.0, 18.0, 14.0), bevel=0.25)
+    b.box("brass", (0, 0, 17.2), (22.8, 18.8, 0.8), bevel=0.12)
+
+    # Grand Gothic arched facade openings & warm glowing stained glass on all 4 sides
+    for sx in (-6.0, 0.0, 6.0):
+        for sy in (-9.05, 9.05):
+            b.box("amber_window", (sx, sy, 9.8), (2.6, 0.3, 9.5))
+            b.arch("brass", (sx, sy, 14.4), 3.1, 2.2, 0.55, 0.42, pointed=True)
+    # Crimson imperial banners framing the cathedral front
+    for sx in (-8.2, -3.2, 3.2, 8.2):
+        b.banner((sx, 9.45, 16.4), 1.9, 8.5, rot_z=0.0)
+        b.banner((sx, -9.45, 16.4), 1.9, 8.5, rot_z=math.pi)
+
+    # Four monumental corner Gothic bell towers with lancet spires
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            tx, ty = sx * 9.8, sy * 7.8
+            b.box("ashlar_dark", (tx, ty, 19.0), (4.6, 4.6, 38.0), bevel=0.22)
+            b.box("brass", (tx, ty, 38.2), (5.2, 5.2, 0.7))
+            for k in range(4):
+                a = k * math.pi * 0.5
+                b.box("amber_window", (tx + math.cos(a) * 2.35, ty + math.sin(a) * 2.35, 32.0), (1.1, 0.3, 7.5), rot=(0, 0, a + math.pi * 0.5))
+            b.cyl("ashlar", (tx, ty, 38.5), 2.1, 1.9, 6.0, segs=8)
+            b.cone("copper", (tx, ty, 44.5), 2.4, 15.0, segs=8)
+            b.cyl("brass", (tx, ty, 59.5), 0.22, 0.04, 5.5, segs=6)
+            # Flying buttresses arcing into the central tower
+            b.beam("ashlar", (tx * 0.85, ty * 0.85, 22.0), (sx * 5.2, sy * 4.8, 36.0), 1.2, 1.5)
+            b.beam("ashlar", (tx * 0.85, ty * 0.85, 31.0), (sx * 5.0, sy * 4.6, 45.0), 1.0, 1.2)
+
+    # Central stepped cathedral drum & towering Gothic clock shaft
+    b.box("ashlar", (0, 0, 34.0), (12.8, 12.8, 34.0), bevel=0.30)
+    for z in (25.0, 34.0, 43.0, 51.0):
+        b.box("brass", (0, 0, z), (13.6, 13.6, 0.75), bevel=0.1)
+    for z0 in (21.0, 30.0, 39.0):
+        for off in (-2.4, 2.4):
+            b.box("amber_window", (off, 6.45, z0), (1.5, 0.28, 6.4))
+            b.box("amber_window", (off, -6.45, z0), (1.5, 0.28, 6.4))
+            b.box("amber_window", (6.45, off, z0), (0.28, 1.5, 6.4))
+            b.box("amber_window", (-6.45, off, z0), (0.28, 1.5, 6.4))
+
+    # Clock chamber (z = 51..63) with 4 giant glowing illuminated clock dials
+    b.box("ashlar_dark", (0, 0, 57.0), (13.6, 13.6, 12.0), bevel=0.30)
+    b.box("brass", (0, 0, 63.2), (14.4, 14.4, 0.9))
+    cz = 57.0
+    for face in range(4):
+        ang = face * math.pi * 0.5
+        nx, ny = math.sin(ang), math.cos(ang)
+        rot = (math.pi * 0.5, 0.0, -ang)
+        b.cyl("lamp_glow", (nx * 6.85, ny * 6.85, cz), 4.3, 4.3, 0.28, segs=28, rot=rot)
+        b.torus_ring("brass", (nx * 6.98, ny * 6.98, cz), 4.45, 0.36, segs=28, tube_segs=8, rot=rot)
+        b.beam("iron", (nx * 7.12, ny * 7.12, cz), (nx * 7.12 + ny * 0.8, ny * 7.12 - nx * 0.8, cz + 3.4), 0.28, 0.28)
+        b.beam("iron", (nx * 7.16, ny * 7.16, cz), (nx * 7.16 + ny * 2.5, ny * 7.16 - nx * 2.5, cz + 1.1), 0.30, 0.30)
+
+    # Grand ribbed copper imperial dome + Gothic crown lantern + needle spire reaching 86 m
+    b.cyl("ashlar", (0, 0, 63.5), 5.8, 5.5, 2.5, segs=16)
+    for k in range(12):
+        a = 2.0 * math.pi * k / 12
+        b.cyl("brass", (math.cos(a) * 4.8, math.sin(a) * 4.8, 65.5), 0.34, 0.30, 6.2, segs=8)
+    b.cyl("lamp_glow", (0, 0, 66.0), 3.4, 3.2, 5.2, segs=16)
+    b.dome("copper", (0, 0, 71.5), 5.6, 8.5, segs=24, rings=8, ribs=12, rib_mat="brass")
+    b.cone("brass", (0, 0, 79.8), 1.4, 7.5, segs=12)
+    b.export("prop_clocktower_imperial.glb")
+
+
+# ==============================================================================
+# 2. REACTOR CATHEDRAL (Atoxic — 78 m tall, 32 m wide)
+# ==============================================================================
+def build_reactor_cathedral():
+    b = Builder("reactor_cathedral")
+    # Broad stepped dark iron & stone basilica platform
+    b.cyl("ashlar_dark", (0, 0, -2.0), 16.5, 15.2, 5.5, segs=16)
+    b.cyl("iron", (0, 0, 3.5), 14.0, 12.8, 7.0, segs=16)
+    b.cyl("brass", (0, 0, 10.5), 14.4, 14.4, 0.8, segs=16)
+
+    # Eight towering iron-and-stone gothic buttress piers + crimson banners
+    for k in range(8):
+        a = k * math.pi * 0.25
+        ca, sa = math.cos(a), math.sin(a)
+        b.box("ashlar_dark", (ca * 12.6, sa * 12.6, 20.0), (3.4, 3.4, 34.0), rot=(0, 0, a), bevel=0.22)
+        b.cyl("iron", (ca * 11.4, sa * 11.4, 37.0), 1.5, 1.2, 8.0, segs=8)
+        b.dome("copper", (ca * 11.4, sa * 11.4, 45.0), 1.65, 3.2, segs=12, rings=5, ribs=6, rib_mat="brass")
+        b.beam("iron", (ca * 12.0, sa * 12.0, 34.0), (ca * 6.8, sa * 6.8, 48.0), 1.1, 1.4)
+        b.beam("brass", (ca * 12.2, sa * 12.2, 24.0), (ca * 7.2, sa * 7.2, 36.0), 0.7, 0.9)
+        if k % 2 == 0:
+            b.banner((ca * 14.5, sa * 14.5, 22.0), 2.4, 11.0, rot_z=a + math.pi * 0.5)
+
+    # Central glowing turquoise Aether Core column caged in armored brass containment rings
+    b.cyl("reactor", (0, 0, 10.0), 6.2, 5.6, 46.0, segs=24)
+    for k in range(12):
+        a = 2.0 * math.pi * k / 12
+        b.cyl("iron", (math.cos(a) * 6.5, math.sin(a) * 6.5, 10.0), 0.55, 0.45, 46.0, segs=8)
+    for z in (16.0, 24.0, 32.0, 40.0, 48.0, 55.0):
+        b.torus_ring("brass", (0, 0, z), 7.4, 0.55, segs=32, tube_segs=10)
+    # Tilted energy containment gyro rings
+    b.torus_ring("brass", (0, 0, 34.0), 10.2, 0.45, segs=36, tube_segs=8, rot=(0.45, 0.0, 0.2))
+    b.torus_ring("reactor", (0, 0, 34.0), 9.6, 0.26, segs=36, tube_segs=8, rot=(-0.45, 0.35, 0.0))
+
+    # Grand ribbed cathedral dome crowned by turquoise beacon lantern
+    b.cyl("iron", (0, 0, 55.5), 8.2, 7.6, 3.0, segs=16)
+    b.dome("copper", (0, 0, 58.2), 7.8, 12.0, segs=24, rings=8, ribs=12, rib_mat="brass")
+    b.cyl("reactor", (0, 0, 69.5), 2.4, 1.8, 4.5, segs=16)
+    b.cone("brass", (0, 0, 74.0), 2.2, 5.5, segs=12)
+    b.export("prop_reactor_cathedral.glb")
+
+
+# ==============================================================================
+# 3. AETHER OBSERVATORY (Wissenschaftsbezirk — 66 m tall, 28 m wide)
+# ==============================================================================
+def build_aether_observatory():
+    b = Builder("aether_observatory")
+    # Pale limestone stepped rotunda with fluted colonnade
+    b.cyl("ashlar", (0, 0, -2.0), 15.0, 14.2, 5.0, segs=24)
+    b.cyl("plaster_cream", (0, 0, 3.0), 13.0, 12.6, 14.0, segs=24)
+    b.cyl("brass", (0, 0, 17.0), 13.8, 13.8, 0.9, segs=24)
+    for k in range(16):
+        a = 2.0 * math.pi * k / 16
+        ca, sa = math.cos(a), math.sin(a)
+        b.cyl("ashlar", (ca * 13.4, sa * 13.4, 3.0), 0.65, 0.55, 14.0, segs=10)
+        if k % 2 == 0:
+            b.box("sapphire_glow", (ca * 12.85, sa * 12.85, 10.0), (2.0, 0.35, 7.2), rot=(0, 0, a + math.pi * 0.5))
+
+    # Second colonnaded drum + ribbed copper observatory dome
+    b.cyl("plaster_cream", (0, 0, 17.8), 11.4, 10.8, 11.0, segs=24)
+    for k in range(12):
+        a = 2.0 * math.pi * k / 12
+        b.box("amber_window", (math.cos(a) * 11.1, math.sin(a) * 11.1, 23.2), (1.8, 0.3, 5.2), rot=(0, 0, a + math.pi * 0.5))
+    b.cyl("brass", (0, 0, 28.8), 11.8, 11.8, 0.85, segs=24)
+    b.dome("copper", (0, 0, 29.4), 11.2, 13.5, segs=28, rings=10, ribs=16, rib_mat="brass")
+
+    # Gleaming brass refractor telescope protruding from the dome
+    b.beam("brass", (0, 0, 34.0), (14.5, 6.0, 44.5), 2.4, 2.4)
+    b.torus_ring("brass", (14.5, 6.0, 44.5), 1.5, 0.25, segs=20, tube_segs=8, rot=(0.45, 0.85, 0.0))
+    b.cyl("sapphire_glow", (13.8, 5.6, 44.0), 1.15, 1.15, 0.5, segs=18, rot=(0.45, 0.85, 0.0))
+
+    # Monumental glowing Aether Armillary Rings crowning the dome (matching panel 5!)
+    ac = (0.0, 0.0, 52.5)
+    b.cyl("brass", (0, 0, 42.5), 1.4, 0.9, 6.0, segs=12)
+    b.torus_ring("brass", ac, 11.2, 0.58, segs=40, tube_segs=10, rot=(math.pi * 0.5, 0.0, 0.3))
+    b.torus_ring("brass", ac, 9.6, 0.48, segs=40, tube_segs=10, rot=(math.pi * 0.5, 0.65, -0.4))
+    b.torus_ring("sapphire_glow", ac, 8.0, 0.36, segs=40, tube_segs=10, rot=(0.55, -0.55, 0.8))
+    b.torus_ring("brass", ac, 6.2, 0.34, segs=32, tube_segs=8, rot=(0.0, 0.0, 0.0))
+    b.dome("sapphire_glow", (0, 0, 50.5), 2.2, 2.2, segs=18, rings=6)
+    b.dome("sapphire_glow", (0, 0, 54.5), 2.2, -2.2, segs=18, rings=6)
+    b.export("prop_aether_observatory.glb")
+
+
+# ==============================================================================
+# 4. BLAST FURNACE TITAN (Industriebezirk & Die Schmelze — 68 m tall)
+# ==============================================================================
+def build_blast_furnace_titan():
+    b = Builder("blast_furnace_titan")
+    # Heavy soot-brick & iron furnace bastion
+    b.box("ashlar_dark", (0, 0, 2.0), (22.0, 20.0, 7.0), bevel=0.3)
+    b.cyl("iron", (0, 0, 5.0), 9.2, 7.6, 26.0, segs=20)
+    b.cyl("brick_soot", (0, 0, 31.0), 7.6, 5.4, 24.0, segs=20)
+    b.cyl("iron", (0, 0, 55.0), 5.8, 6.2, 12.0, segs=20)
+    for z in (12.0, 20.0, 30.0, 40.0, 50.0, 62.0):
+        r = 9.5 - (z - 10.0) * 0.072
+        b.torus_ring("brass" if z in (30.0, 62.0) else "iron", (0, 0, z), max(r, 5.8), 0.45, segs=24, tube_segs=8)
+
+    # Molten lava crucible & dramatic pouring lava cascades (uses animated Lava shader!)
+    b.cyl("lava", (0, 0, 65.5), 5.0, 5.0, 1.8, segs=18)
+    for ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        ca, sa = math.cos(ang), math.sin(ang)
+        b.box("lava", (ca * 9.0, sa * 9.0, 13.0), (2.6, 1.4, 15.0), rot=(0, 0, ang + math.pi * 0.5))
+        b.arch("iron", (ca * 9.3, sa * 9.3, 18.5), 4.0, 2.6, 1.4, 0.7, rot_z=ang + math.pi * 0.5)
+
+    # Giant meshed brass cogwheels & twin angled exhaust stacks
+    b.cogwheel("brass", (10.2, 0.0, 24.0), 5.8, teeth=14, thick=0.75, axis="X")
+    b.cogwheel("iron", (-10.2, 0.0, 31.0), 4.4, teeth=12, thick=0.65, axis="X")
+    for sx in (-1, 1):
+        b.beam("iron_rust", (sx * 6.5, 0.0, 36.0), (sx * 11.2, 0.0, 56.0), 2.4, 2.4)
+        b.cyl("iron", (sx * 11.2, 0.0, 55.0), 1.6, 1.3, 14.0, segs=12)
+        b.beam("iron", (sx * 10.5, -8.0, 5.0), (sx * 10.5, 8.0, 5.0), 0.9, 0.9)
+    b.export("prop_blast_furnace_titan.glb")
+
+
+# ==============================================================================
+# 5. HARBOR LIGHTHOUSE BASTION (Hafenviertel — 64 m tall)
+# ==============================================================================
+def build_lighthouse_harbor():
+    b = Builder("lighthouse_harbor")
+    # Octagonal fortified sea-bastion pier
+    b.cyl("ashlar_dark", (0, 0, -4.0), 10.5, 9.2, 11.0, segs=8)
+    b.cyl("ashlar", (0, 0, 7.0), 8.8, 8.4, 4.0, segs=8)
+    b.torus_ring("brass", (0, 0, 11.0), 8.6, 0.45, segs=16, tube_segs=8)
+
+    # Tapered banded masonry & brick lighthouse shaft
+    bands = [(11.0, 6.4, 5.8, 7.0, "ashlar"), (18.0, 5.8, 5.2, 7.0, "brick_soot"),
+             (25.0, 5.2, 4.6, 7.0, "ashlar"), (32.0, 4.6, 4.1, 7.0, "brick_soot"),
+             (39.0, 4.1, 3.7, 7.0, "ashlar")]
+    for z0, r0, r1, h, mat in bands:
+        b.cyl(mat, (0, 0, z0), r0, r1, h, segs=20)
+        b.torus_ring("brass", (0, 0, z0 + h), r1 + 0.15, 0.24, segs=20, tube_segs=8)
+    for z in (16.0, 24.0, 32.0, 40.0):
+        for k in range(4):
+            a = k * math.pi * 0.5
+            r = 6.2 - (z - 11.0) * 0.075
+            b.box("amber_window", (math.cos(a) * r, math.sin(a) * r, z), (1.1, 0.3, 2.2), rot=(0, 0, a + math.pi * 0.5))
+
+    # Cantilevered iron gallery + radiant Fresnel lantern + ribbed copper cupola
+    b.cyl("iron", (0, 0, 46.0), 3.8, 5.2, 2.2, segs=16)
+    b.torus_ring("brass", (0, 0, 49.4), 5.1, 0.22, segs=20, tube_segs=8)
+    for k in range(12):
+        a = 2.0 * math.pi * k / 12
+        b.cyl("iron", (math.cos(a) * 5.0, math.sin(a) * 5.0, 48.0), 0.14, 0.14, 1.5, segs=6)
+        b.cyl("brass", (math.cos(a) * 3.5, math.sin(a) * 3.5, 48.2), 0.22, 0.20, 7.2, segs=6)
+    b.cyl("lamp_glow", (0, 0, 48.5), 2.8, 2.8, 6.8, segs=20)
+    b.dome("copper", (0, 0, 55.4), 4.0, 5.6, segs=20, rings=7, ribs=12, rib_mat="brass")
+    b.cone("brass", (0, 0, 61.0), 0.65, 4.2, segs=10)
+    b.export("prop_lighthouse_harbor.glb")
+
+
+# ==============================================================================
+# 6. VIADUCT ARCH GATE (Die Tiefe — 54 m tall, 46 m wide)
+# ==============================================================================
+def build_viaduct_arch_gate():
+    b = Builder("viaduct_arch_gate")
+    # Twin monumental fortified gatehouse towers flanking the Russbach chasm
+    for sx in (-1, 1):
+        tx = sx * 19.5
+        b.box("ashlar_dark", (tx, 0, 14.0), (9.5, 11.0, 32.0), bevel=0.30)
+        b.box("brick_soot", (tx, 0, 36.0), (8.2, 9.6, 14.0), bevel=0.25)
+        b.box("brass", (tx, 0, 43.2), (8.8, 10.2, 0.7))
+        b.cone("slate", (tx, 0, 43.6), 5.6, 12.0, segs=8)
+        b.cyl("brass", (tx, 0, 55.6), 0.22, 0.04, 3.8, segs=6)
+        for z in (18.0, 28.0, 37.0):
+            for sy in (-5.0, 5.0):
+                b.box("amber_window", (tx, sy, z), (2.2, 0.35, 3.6))
+        b.banner((tx, 5.7, 34.0), 2.2, 9.5, rot_z=0.0)
+        b.banner((tx, -5.7, 34.0), 2.2, 9.5, rot_z=math.pi)
+
+    # Massive spanning stone arch + double-deck viaduct gallery
+    b.arch("ashlar_dark", (0, 0, 14.0), 34.0, 14.5, 6.2, 2.8, segs=18)
+    b.arch("brass", (0, 3.2, 14.0), 34.0, 14.5, 0.5, 0.65, segs=18)
+    b.arch("brass", (0, -3.2, 14.0), 34.0, 14.5, 0.5, 0.65, segs=18)
+    b.box("ashlar", (0, 0, 30.5), (36.0, 7.6, 3.4), bevel=0.2)
+    b.box("iron", (0, 0, 38.0), (35.0, 6.4, 2.2))
+    for x in (-12, -8, -4, 0, 4, 8, 12):
+        for sy in (-2.8, 2.8):
+            b.cyl("iron", (x, sy, 32.0), 0.35, 0.35, 5.5, segs=8)
+        b.box("amber_window", (x, 0, 34.8), (2.4, 5.2, 3.8))
+    b.box("copper", (0, 0, 40.4), (36.5, 7.2, 1.4), bevel=0.2)
+    b.export("prop_viaduct_arch_gate.glb")
+
+
+# ==============================================================================
+# 7. GRAND WINDMILL (Aussenbezirk — 48 m tall)
+# ==============================================================================
+def build_grand_wind_mill():
+    b = Builder("grand_wind_mill")
+    b.cyl("ashlar", (0, 0, -2.0), 9.6, 8.4, 9.0, segs=16)
+    b.cyl("plaster_cream", (0, 0, 7.0), 8.0, 5.2, 24.0, segs=16)
+    # Wooden cantilevered gallery deck
+    b.cyl("planks_dark", (0, 0, 14.0), 9.4, 9.4, 0.9, segs=16)
+    for k in range(16):
+        a = 2.0 * math.pi * k / 16
+        b.beam("timber", (math.cos(a) * 7.2, math.sin(a) * 7.2, 10.5), (math.cos(a) * 9.2, math.sin(a) * 9.2, 14.0), 0.35, 0.35)
+        b.cyl("timber", (math.cos(a) * 9.2, math.sin(a) * 9.2, 14.5), 0.14, 0.14, 1.4, segs=6)
+    for z in (11.0, 19.0, 26.0):
+        for k in range(4):
+            a = k * math.pi * 0.5 + 0.4
+            r = 8.1 - (z - 7.0) * 0.115
+            b.box("amber_window", (math.cos(a) * r, math.sin(a) * r, z), (1.3, 0.35, 2.2), rot=(0, 0, a + math.pi * 0.5))
+    # Ribbed copper cap + giant 32 m wooden & cream-canvas sails
+    b.dome("copper", (0, 0, 31.0), 5.6, 7.8, segs=16, rings=7, ribs=8, rib_mat="brass")
+    b.cone("brass", (0, 0, 38.8), 0.75, 3.8, segs=8)
+    hub = (0.0, 5.8, 30.5)
+    b.cyl("brass", (0.0, 4.4, 30.5), 1.2, 0.9, 2.6, segs=12, rot=(math.pi * 0.5, 0.0, 0.0))
+    for k in range(4):
+        ang = k * math.pi * 0.5 + 0.38
+        cx, cz = math.cos(ang), math.sin(ang)
+        sx, sz = -cz, cx
+        tip = (hub[0] + cx * 16.5, hub[1] + 0.5, hub[2] + cz * 16.5)
+        b.beam("timber", (hub[0], hub[1] + 0.5, hub[2]), tip, 0.55, 0.45)
+        # Lattice sail bars & canvas cloth
+        p0 = (hub[0] + cx * 3.0, hub[1] + 0.65, hub[2] + cz * 3.0)
+        p1 = (hub[0] + cx * 16.0, hub[1] + 0.65, hub[2] + cz * 16.0)
+        p2 = (p1[0] + sx * 2.8, p1[1], p1[2] + sz * 2.8)
+        p3 = (p0[0] + sx * 2.4, p0[1], p0[2] + sz * 2.4)
+        b.quad_sheet("fabric_cream", p0, p1, p2, p3)
+        for j in range(1, 7):
+            f = 3.0 + j * 2.0
+            b.beam("timber", (hub[0] + cx * f, hub[1] + 0.6, hub[2] + cz * f),
+                   (hub[0] + cx * f + sx * 2.7, hub[1] + 0.6, hub[2] + cz * f + sz * 2.7), 0.14, 0.14)
+    b.export("prop_grand_wind_mill.glb")
+
+
+# ==============================================================================
+# 8. GLEAMING BRASS AIRSHIP (All districts — sculpted ribbed hull & gondola)
+# ==============================================================================
+def build_airship():
+    b = Builder("airship")
+    # Smooth tapered zeppelin envelope (lathed along Y axis via rotation)
+    # Build lathe along Z then transform? Simpler: direct rings along Y!
+    bm = b._bm("brass")
+    L = 22.0
+    n_rings = 20
+    segs = 24
+    rings = []
+    for i in range(n_rings + 1):
+        t = (i / n_rings) * 2.0 - 1.0  # -1..1
+        y = t * L
+        # Teardrop zeppelin profile (blunter bow +Y, tapered stern -Y)
+        r = 6.2 * math.sqrt(max(0.0, 1.0 - t * t)) * (1.06 if t > 0 else 0.92 + 0.14 * (1.0 + t))
+        if r < 0.08:
+            rings.append([bm.verts.new((0.0, y, 0.0))])
+        else:
+            ring = []
+            for k in range(segs):
+                a = 2.0 * math.pi * k / segs
+                ring.append(bm.verts.new((math.cos(a) * r, y, math.sin(a) * r)))
+            rings.append(ring)
+    for r0, r1 in zip(rings[:-1], rings[1:]):
+        if len(r0) == 1 and len(r1) > 1:
+            for k in range(segs):
+                f = bm.faces.new((r0[0], r1[k], r1[(k + 1) % segs]))
+                f.smooth = True
+        elif len(r1) == 1 and len(r0) > 1:
+            for k in range(segs):
+                f = bm.faces.new((r0[k], r0[(k + 1) % segs], r1[0]))
+                f.smooth = True
+        else:
+            for k in range(segs):
+                kn = (k + 1) % segs
+                f = bm.faces.new((r0[k], r1[k], r1[kn], r0[kn]))
+                f.smooth = True
+
+    # Circumferential copper & iron ribs + glowing belly strip
+    for t in (-0.65, -0.35, 0.0, 0.35, 0.65):
+        y = t * L
+        r = 6.2 * math.sqrt(max(0.0, 1.0 - t * t)) * (1.06 if t > 0 else 0.92 + 0.14 * (1.0 + t)) + 0.12
+        b.torus_ring("copper" if t == 0.0 else "iron", (0.0, y, 0.0), r, 0.22, segs=24, tube_segs=6, rot=(math.pi * 0.5, 0.0, 0.0))
+    # Nose cone & bow spire
+    b.cyl("brass", (0.0, L - 0.5, 0.0), 0.6, 0.06, 3.6, segs=10, rot=(-math.pi * 0.5, 0.0, 0.0))
+
+    # Swept crimson & brass tail fins
+    b.quad_sheet("fabric_red", (0, -14.0, 2.2), (0, -22.5, 8.6), (0, -23.5, 1.5), (0, -15.5, 1.0))
+    b.quad_sheet("fabric_red", (0, -14.0, -2.2), (0, -22.5, -7.2), (0, -23.5, -1.5), (0, -15.5, -1.0))
+    for sx in (-1, 1):
+        b.quad_sheet("fabric_red", (sx * 2.2, -14.0, 0), (sx * 8.2, -22.0, 0), (sx * 1.4, -23.2, 0), (sx * 1.2, -15.2, 0))
+
+    # Ornate suspended passenger gondola with radiant warm cabin windows & engine nacelles
+    b.box("planks_dark", (0.0, 1.0, -8.2), (4.4, 15.5, 3.4), bevel=0.35)
+    b.box("brass", (0.0, 1.0, -6.4), (4.7, 16.0, 0.45))
+    b.box("brass", (0.0, 1.0, -10.0), (4.7, 16.0, 0.45))
+    for wy in (-4.8, -2.4, 0.0, 2.4, 4.8, 7.0):
+        b.box("lamp_glow", (2.26, wy, -8.1), (0.18, 1.5, 1.6))
+        b.box("lamp_glow", (-2.26, wy, -8.1), (0.18, 1.5, 1.6))
+    b.box("lamp_glow", (0.0, 8.85, -8.1), (2.8, 0.2, 1.6))
+    for sx in (-1, 1):
+        # Twin side propeller engine nacelles
+        b.cyl("iron", (sx * 4.4, -3.5, -7.8), 0.9, 0.65, 4.5, segs=12, rot=(math.pi * 0.5, 0.0, 0.0))
+        b.beam("brass", (sx * 2.1, -1.8, -7.8), (sx * 4.4, -1.8, -7.8), 0.35, 0.35)
+        for pa in (0.0, math.pi * 0.5):
+            b.beam("brass", (sx * 4.4 - math.cos(pa) * 2.1, -4.0, -7.8 - math.sin(pa) * 2.1),
+                   (sx * 4.4 + math.cos(pa) * 2.1, -4.0, -7.8 + math.sin(pa) * 2.1), 0.24, 0.14)
+        for ry in (-5.5, -1.5, 2.5, 6.5):
+            b.beam("iron", (sx * 2.0, ry, -6.4), (sx * 4.2, ry, -4.2), 0.12, 0.12)
+    b.export("prop_airship.glb")
+
+
+# ==============================================================================
+# 9. STEAM-CLIPPER HARBOR SHIP (Hafenviertel & Canal — curved lofted hull)
+# ==============================================================================
+def build_ship():
+    b = Builder("ship")
+    # Lofted curved ship hull along Y (-17..+21)
+    sections = [
+        (-17.0, 2.2, 0.4, 3.8),
+        (-13.0, 3.5, -1.2, 3.4),
+        (-6.0, 4.2, -1.5, 2.9),
+        (4.0, 4.2, -1.5, 2.9),
+        (13.0, 3.2, -1.2, 3.2),
+        (19.0, 1.1, -0.4, 3.8),
+        (22.5, 0.1, 1.0, 4.2),
+    ]
+    bm = b._bm("planks_dark")
+    rings = []
+    for y, hw, zbot, ztop in sections:
+        pts = [
+            (0.0, y, zbot),
+            (hw * 0.72, y, zbot + 0.55),
+            (hw, y, (zbot + ztop) * 0.55),
+            (hw * 0.96, y, ztop),
+            (-hw * 0.96, y, ztop),
+            (-hw, y, (zbot + ztop) * 0.55),
+            (-hw * 0.72, y, zbot + 0.55),
+        ]
+        rings.append([bm.verts.new(p) for p in pts])
+    n = len(rings[0])
+    for r0, r1 in zip(rings[:-1], rings[1:]):
+        for k in range(n):
+            kn = (k + 1) % n
+            f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+            f.smooth = (k != 3)
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+
+    # Brass rub-rails, stern castle with warm glowing cabin windows, and bowsprit
+    b.box("planks_dark", (0.0, -12.5, 4.8), (6.2, 7.6, 2.8), bevel=0.18)
+    b.box("brass", (0.0, -12.5, 6.25), (6.5, 7.9, 0.35))
+    for wx in (-2.0, 0.0, 2.0):
+        b.box("lamp_glow", (wx, -16.38, 4.8), (1.1, 0.2, 1.3))
+    b.beam("timber", (0.0, 19.5, 3.6), (0.0, 29.0, 6.8), 0.36, 0.36)
+
+    # Brass steam boiler house & tall iron funnel
+    b.box("brass", (0.0, 1.5, 4.3), (3.4, 4.8, 2.8), bevel=0.15)
+    b.cyl("iron", (0.0, 1.5, 5.5), 0.85, 0.78, 8.2, segs=14)
+    b.torus_ring("brass", (0.0, 1.5, 11.8), 0.88, 0.14, segs=14, tube_segs=6)
+
+    # Three tapered masts with curved billowing canvas sails, yards & rigging stays
+    for my, mh, sw in ((-7.0, 20.0, 6.4), (5.5, 24.0, 7.6), (14.0, 18.0, 5.4)):
+        b.cyl("timber", (0.0, my, 2.8), 0.36, 0.16, mh, segs=10)
+        for sz_ratio, w_fac in ((0.42, 1.0), (0.72, 0.78)):
+            zy = 2.8 + mh * sz_ratio
+            hw = sw * 0.5 * w_fac
+            b.beam("timber", (-hw - 0.5, my + 0.3, zy), (hw + 0.5, my + 0.3, zy), 0.20, 0.20)
+            sh = mh * 0.24
+            b.quad_sheet("fabric_cream", (-hw, my + 0.45, zy), (hw, my + 0.45, zy),
+                         (hw * 0.92, my + 1.25, zy - sh), (-hw * 0.92, my + 1.25, zy - sh))
+        # Shroud rigging stays
+        for sx in (-1, 1):
+            b.beam("iron", (sx * 3.6, my - 0.5, 3.0), (0.0, my, 2.8 + mh * 0.85), 0.08, 0.08)
+    b.export("prop_ship.glb")
+
+
+# ==============================================================================
+# 10. HERO STATUE COLOSSUS (Innenstadt & Atoxic — sculpted pedestal & figure)
+# ==============================================================================
+def build_statue_colossus():
+    b = Builder("statue_colossus")
+    # Grand stepped marble & brass imperial pedestal
+    b.box("ashlar_dark", (0, 0, 1.2), (9.2, 9.2, 2.6), bevel=0.25)
+    b.box("ashlar", (0, 0, 5.2), (7.0, 7.0, 5.8), bevel=0.22)
+    b.box("brass", (0, 0, 8.3), (7.6, 7.6, 0.6), bevel=0.1)
+    b.box("ashlar_dark", (0, 0, 10.2), (5.4, 5.4, 3.4), bevel=0.18)
+    for k in range(4):
+        a = k * math.pi * 0.5
+        b.box("brass", (math.cos(a) * 3.55, math.sin(a) * 3.55, 5.2), (2.6, 0.22, 3.2), rot=(0, 0, a + math.pi * 0.5))
+
+    # Sculpted bronze/brass heroic figure (z = 11.9..27.5)
+    b.cyl("brass", (-0.95, 0.2, 11.9), 0.68, 0.56, 5.4, segs=12)
+    b.cyl("brass", (0.95, -0.2, 11.9), 0.68, 0.56, 5.4, segs=12)
+    b.cyl("brass", (0.0, 0.0, 17.0), 1.65, 1.95, 5.4, segs=14)
+    # Armored pauldrons & head/crown
+    b.dome("brass", (-2.1, 0.0, 21.8), 1.05, 1.15, segs=12, rings=5)
+    b.dome("brass", (2.1, 0.0, 21.8), 1.05, 1.15, segs=12, rings=5)
+    b.dome("brass", (0.0, 0.0, 23.8), 1.05, 1.35, segs=14, rings=6)
+    b.dome("brass", (0.0, 0.0, 23.8), 1.05, -0.95, segs=14, rings=4)
+    # Raised staff/lantern arm + dramatic draped crimson cloak
+    b.beam("brass", (1.9, 0.0, 21.6), (3.4, 1.2, 24.4), 0.72, 0.72)
+    b.cyl("brass", (3.5, 1.4, 12.2), 0.22, 0.18, 17.5, segs=10)
+    b.dome("lamp_glow", (3.5, 1.4, 30.2), 0.75, 1.15, segs=12, rings=5)
+    b.beam("brass", (-1.9, 0.0, 21.6), (-2.6, 0.8, 18.2), 0.70, 0.70)
+    b.quad_sheet("fabric_red", (-1.8, -1.2, 22.2), (1.8, -1.2, 22.2), (2.9, -2.8, 12.4), (-2.9, -2.8, 12.4))
+    b.export("prop_statue_colossus.glb")
+
+
+def main():
+    build_clocktower_imperial()
+    build_reactor_cathedral()
+    build_aether_observatory()
+    build_blast_furnace_titan()
+    build_lighthouse_harbor()
+    build_viaduct_arch_gate()
+    build_grand_wind_mill()
+    build_airship()
+    build_ship()
+    build_statue_colossus()
+    print("All 10 Blender hero assets exported cleanly.")
+
+
+if __name__ == "__main__":
+    main()

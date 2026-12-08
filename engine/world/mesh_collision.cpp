@@ -392,37 +392,49 @@ bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, 
 bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal) const {
     if (empty()) return false;
     const float ceilY = refY > -1e8f ? refY + maxStepUp : bmax_.y + 10.0f;
+    auto sample = [&](float sx, float sz, float& bestY, Vec3& bestN) {
+        bestY = -FLT_BIG;
+        bestN = {0, 1, 0};
+        bool hit = groundLocal(sx, sz, ceilY, COL_WALKABLE, bestY, bestN);
+        walkBoxes(
+            instanceNodes_,
+            [&](Vec3 mn, Vec3 mx) {
+                return !(sx < mn.x - GROUND_BOX_PAD || sx > mx.x + GROUND_BOX_PAD || sz < mn.z - GROUND_BOX_PAD || sz > mx.z + GROUND_BOX_PAD ||
+                         mn.y > ceilY || mx.y < bestY);
+            },
+            [&](int k) {
+                const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
+                if ((in.flags & COL_WALKABLE) == 0) return;
+                if (sx < in.bmin.x - GROUND_BOX_PAD || sx > in.bmax.x + GROUND_BOX_PAD || sz < in.bmin.z - GROUND_BOX_PAD ||
+                    sz > in.bmax.z + GROUND_BOX_PAD || in.bmin.y > ceilY || in.bmax.y < bestY)
+                    return;
+                const Vec3 lc = in.inverse.transformPoint({sx, ceilY, sz});
+                float ly = bestY > -1e30f ? in.inverse.transformPoint({sx, bestY, sz}).y : -FLT_BIG;
+                Vec3 ln{0, 1, 0};
+                if (!in.shape->groundLocal(lc.x, lc.z, lc.y, COL_WALKABLE, ly, ln)) return;
+                bestY = in.xform.transformPoint({lc.x, ly, lc.z}).y;
+                bestN = instanceNormal(in, ln);
+                hit = true;
+            });
+        if (terrain_) {
+            float ty = 0.0f;
+            Vec3 tn{0, 1, 0};
+            if (terrain_->height(sx, sz, ty, &tn) && tn.y >= WALKABLE_NY && ty <= ceilY && ty > bestY) {
+                bestY = ty;
+                bestN = tn;
+                hit = true;
+            }
+        }
+        return hit;
+    };
     float bestY = -FLT_BIG;
     Vec3 bestN{0, 1, 0};
-    bool hit = groundLocal(x, z, ceilY, COL_WALKABLE, bestY, bestN);
-    walkBoxes(
-        instanceNodes_,
-        [&](Vec3 mn, Vec3 mx) {
-            return !(x < mn.x - GROUND_BOX_PAD || x > mx.x + GROUND_BOX_PAD || z < mn.z - GROUND_BOX_PAD || z > mx.z + GROUND_BOX_PAD ||
-                     mn.y > ceilY || mx.y < bestY);
-        },
-        [&](int k) {
-            const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
-            if ((in.flags & COL_WALKABLE) == 0) return;
-            if (x < in.bmin.x - GROUND_BOX_PAD || x > in.bmax.x + GROUND_BOX_PAD || z < in.bmin.z - GROUND_BOX_PAD ||
-                z > in.bmax.z + GROUND_BOX_PAD || in.bmin.y > ceilY || in.bmax.y < bestY)
-                return;
-            const Vec3 lc = in.inverse.transformPoint({x, ceilY, z});
-            float ly = bestY > -1e30f ? in.inverse.transformPoint({x, bestY, z}).y : -FLT_BIG;
-            Vec3 ln{0, 1, 0};
-            if (!in.shape->groundLocal(lc.x, lc.z, lc.y, COL_WALKABLE, ly, ln)) return;
-            bestY = in.xform.transformPoint({lc.x, ly, lc.z}).y;
-            bestN = instanceNormal(in, ln);
-            hit = true;
-        });
-    if (terrain_) {
-        float ty = 0.0f;
-        Vec3 tn{0, 1, 0};
-        if (terrain_->height(x, z, ty, &tn) && tn.y >= WALKABLE_NY && ty <= ceilY && ty > bestY) {
-            bestY = ty;
-            bestN = tn;
-            hit = true;
-        }
+    bool hit = sample(x, z, bestY, bestN);
+    if (!hit) {
+        constexpr float EPS = 0.03f;
+        const float ox[4] = {EPS, -EPS, 0.0f, 0.0f};
+        const float oz[4] = {0.0f, 0.0f, EPS, -EPS};
+        for (int k = 0; k < 4 && !hit; ++k) hit = sample(x + ox[k], z + oz[k], bestY, bestN);
     }
     if (hit) {
         outY = bestY;
@@ -494,7 +506,7 @@ Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) 
     const float stepClearance = std::min(CAPSULE_STEP_CLEARANCE, height * 0.4f);
     const float yMin = p.y + stepClearance;
     const float yMax = p.y + std::max(stepClearance + 0.1f, height - 0.1f);
-    for (int iter = 0; iter < 4; ++iter) {
+    for (int iter = 0; iter < 6; ++iter) {
         bool moved = pushLocal(p, radius, yMin, yMax, COL_SOLID);
         walkBoxes(
             instanceNodes_,

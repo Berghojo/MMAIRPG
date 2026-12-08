@@ -38,29 +38,29 @@ def build(g, lod, settings, body, fit):
         return 0.0, TABARD_WIDTH + 0.06 * smoothstep(fit.tabard_top, fit.tabard_hem, y)
 
     def front_hem(a):
-        return fit.tabard_hem + 0.055 * (a / max(TABARD_WIDTH + 0.06, 0.1)) ** 1.6
+        return fit.tabard_hem + 0.075 * (a / max(TABARD_WIDTH + 0.06, 0.1)) ** 1.4
 
     def back_span(y):
         depth = smoothstep(fit.tabard_top, fit.tail_hem, y)
-        vent = 0.16 * smoothstep(fit.split_top, fit.tail_hem, y) if y < fit.split_top else 0.0
-        return 1.38 - 0.22 * depth, math.pi - vent
+        vent = 0.20 * smoothstep(fit.split_top, fit.tail_hem, y) if y < fit.split_top else 0.0
+        return 1.32 - 0.22 * depth, math.pi - vent
 
     def back_hem(a):
-        return fit.tail_hem + 0.05 * math.exp(-((a - 1.3) / 0.45) ** 2)
+        return fit.tail_hem + 0.055 * math.exp(-((a - 1.3) / 0.42) ** 2) + 0.046 * abs(math.sin((a - 1.2) * 4.5))
 
     rows, cols = max(settings["rows"] * 2 // 3, 3), max(settings["cols"] // 3, 2)
     g.add(lod, "arming_coat", "CLOTH", finished(body, lod, settings, PADDING), TORSO_REGION)
     front_cloth, front_edge = hanging(g.ref, fit.tabard_top, fit.tabard_hem, rows, cols, front_span, ease=0.052,
                                       flare=0.028, thickness=0.006, piping=("bottom", "last") if lod < 2 else (),
-                                      piping_width=0.022, hem_curve=front_hem)
+                                      piping_width=0.020, hem_curve=front_hem)
     g.add(lod, "front_tabard", "CLOTH", symmetric(front_cloth), **hanging_binding(fit.tabard_top, fit.tabard_hem))
     if front_edge:
         g.add(lod, "front_edge", "TRIM", symmetric(front_edge), **hanging_binding(fit.tabard_top, fit.tabard_hem))
     back_cols = max(settings["cols"] * 2 // 3, 4)
     back_cloth, back_edge = hanging(g.ref, fit.tabard_top, fit.tail_hem, settings["rows"], back_cols, back_span,
-                                    ease=0.054, flare=0.072, thickness=0.006,
-                                    piping=("bottom", "first", "last") if lod < 2 else (), piping_width=0.024,
-                                    pleats=0.015 if lod < 2 else 0.0, pleat_freq=6.5, hem_curve=back_hem)
+                                    ease=0.054, flare=0.078, thickness=0.006,
+                                    piping=("bottom", "first", "last") if lod < 2 else (), piping_width=0.020,
+                                    pleats=0.018 if lod < 2 else 0.0, pleat_freq=6.5, hem_curve=back_hem)
     g.add(lod, "back_tabard", "CLOTH", symmetric(back_cloth), **hanging_binding(fit.tabard_top, fit.tail_hem))
     if back_edge:
         g.add(lod, "back_edge", "TRIM", symmetric(back_edge), **hanging_binding(fit.tabard_top, fit.tail_hem))

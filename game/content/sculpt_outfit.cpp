@@ -1092,7 +1092,7 @@ struct Outfit {
             const int l = plate(slot, lf, 0.004f, fa);
             plateCut(l, loftCut(lf, fa, -y0, false));
             plateCut(l, loftCut(lf, fa, -y1, true));
-            rivets(trimSlot, lf, -y0 + 0.02f, -0.5f, 0.5f, 3, 0.004f + 2 * PLATE_T, fa);
+            rivets(trimSlot, lf, -y0 + 0.02f, -0.5f, 0.5f, 3, 0.010f + 2 * PLATE_T, fa);
         }
     }
     /** A column of buttons down the front of layer `on` (chest-local heights), at offset x. */
@@ -1712,7 +1712,6 @@ struct Outfit {
         if (neckline.op == Shape::Sub) S.add(l, neckline);
     }
 
-    // ---- class looks (docs/concept/classes_all.png)
     /** Outermost surface x of the torso's layers at world height y and depth z, marching in from `side` (+1 = left)
      * from just inside where the hanging hands are (A-pose bind), so they are not found instead. */
     float outerSide(float y, float z, float side) {
@@ -1986,10 +1985,15 @@ void dressOutfit(Sculptor& S) {
     const float rim = hairRim(equippedItem(a, EQ_HEAD));
     const bool tailUnderHeadwear = wearsBrimmedHat(equippedItem(a, EQ_HEAD)) || rim != HAIR_UNCOVERED;
     const bool underBrimmedHat = wearsBrimmedHat(equippedItem(a, EQ_HEAD));
+    const float hairCapMaxY = rim != HAIR_UNCOVERED ? rim : (underBrimmedHat ? BRIMMED_HAT_HAIR_TOP : 1e9f);
     const size_t hairFrom = S.layers.size();
     switch (rim == HAIR_HIDDEN ? Hair::Bald : a.hair()) {
-        case Hair::Cropped: o.cropped(HAIR, underBrimmedHat); break;
-        case Hair::SweptBack: o.lockedCap(HAIR, FOREHEAD_PARTING, SWEPT_LOCKS, 0.004f, 0.172f, 0.05f); break;
+        case Hair::Cropped:
+            if (!emitHairAsset(S, underBrimmedHat ? "hair_cropped_hat" : "hair_cropped", hairCapMaxY, false)) o.cropped(HAIR, underBrimmedHat);
+            break;
+        case Hair::SweptBack:
+            if (!emitHairAsset(S, "hair_swept_back", hairCapMaxY, false)) o.lockedCap(HAIR, FOREHEAD_PARTING, SWEPT_LOCKS, 0.004f, 0.172f, 0.05f);
+            break;
         case Hair::Mohawk: o.mohawk(HAIR); break;
         case Hair::Long: o.hairLong(HAIR, 0.32f); break;
         case Hair::Braid:
@@ -1998,7 +2002,9 @@ void dressOutfit(Sculptor& S) {
             break;
         case Hair::Topknot: o.topknot(HAIR, false); break;
         case Hair::Bun: o.topknot(HAIR, true); break;
-        case Hair::Ponytail: o.ponytail(HAIR, tailUnderHeadwear); break;
+        case Hair::Ponytail:
+            if (!emitHairAsset(S, tailUnderHeadwear ? "hair_ponytail_hat" : "hair_ponytail", hairCapMaxY, true)) o.ponytail(HAIR, tailUnderHeadwear);
+            break;
         case Hair::Undercut: o.undercut(HAIR); break;
         case Hair::SidePart: o.sidePart(HAIR); break;
         case Hair::Curls: o.curls(HAIR); break;
@@ -2010,7 +2016,14 @@ void dressOutfit(Sculptor& S) {
         for (size_t i = hairFrom; i < S.layers.size(); ++i) S.add(int(i), S.cut(r.head, {0, BRIMMED_HAT_HAIR_TOP, 0}, {0, 1, BRIMMED_HAT_CUT_TILT}, BRIMMED_HAT_CUT_SOFTNESS));
     o.combFrom(hairFrom, hairFlowOrigin(a.hair(), tailUnderHeadwear ? PONYTAIL_LOW_TIE : PONYTAIL_HIGH_TIE), HEAD_CENTRE, {0, 0, 1});
     const size_t beardFrom = S.layers.size();
-    if (S.human() && !wearsFaceMask(equippedItem(a, EQ_HEAD))) o.facialHair(HAIR, a.facialHair());
+    if (S.human() && !wearsFaceMask(equippedItem(a, EQ_HEAD))) {
+        const FacialHair fh = a.facialHair();
+        const char* beardAsset = fh == FacialHair::GroomedBeard ? "beard_groomed"
+                                 : fh == FacialHair::FullBeard  ? "beard_full"
+                                 : fh == FacialHair::Goatee     ? "beard_goatee"
+                                                                : nullptr;
+        if (!beardAsset || !emitHairAsset(S, beardAsset)) o.facialHair(HAIR, fh);
+    }
     o.combFrom(beardFrom, BEARD_FLOW_ORIGIN, BEARD_FLOW_TOWARD, BEARD_FLOW_SEAM);
 
     // ---- equipment, inside -> out (see LAYER_GAP); each item's layers are tagged with its slot
@@ -2398,9 +2411,15 @@ void dressOutfit(Sculptor& S) {
     if ((top.variant & TV_CROSS_HARNESS) && !modelledTop) drapedCoattails(S, CLOTH2, TRIM);
     if (!modelledTop && ((torso == Torso::FieldCoat && !(midriff && shortCoat)) || (torso == Torso::LeatherArmour && !midriff) || torso == Torso::Duster)) coatCollar(S, tm, TRIM);
     if (torso == Torso::FieldCoat || torso == Torso::LeatherArmour || torso == Torso::Duster)
-        beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat, a.weapon() == Weapon::Cleaver);
+        beltPouches(S, LEATHER, TRIM, GLOW, torso == Torso::FieldCoat && !midriff, a.weapon() == Weapon::Cleaver);
     if ((top.variant & TV_STRAPS) && !midriff) chestStraps(S, LEATHER, TRIM, torso == Torso::FieldCoat || (top.variant & TV_CROSS_HARNESS), top.variant & TV_CUIRASS ? 0.008f : 0.0f);
-    if (top.variant & TV_TASSETS) tassets(S, TassetSpec{});
+    if (top.variant & TV_TASSETS) {
+        TassetSpec ts;
+        if (midriff) {
+            ts.a0 = 0.35f, ts.a1 = 1.45f, ts.flare = 0.007f, ts.lames = 2, ts.len = 0.14f;
+        }
+        tassets(S, ts);
+    }
     if (o.heavy) {
         TassetSpec ts;
         ts.lames = 4, ts.top = -0.07f, ts.len = 0.23f, ts.a0 = -0.45f, ts.a1 = 1.6f;

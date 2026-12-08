@@ -113,7 +113,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
 
-    if (opts_.npcs > 0) {
+    if (opts_.npcs > 0 && !opts_.studio) {
         crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
     }
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
@@ -128,7 +128,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     types[0].lodDistance = 1.0f;
     types[0].maxDistance = 1.0f;
     pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
-    pbrBank_.preloadAllEnvAssets(*meshes_);
+    if (!opts_.studio) pbrBank_.preloadAllEnvAssets(*meshes_);
     useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
     if (!useCustomPbrCharacters_) {
         if (crowd_) crowd_->startBuild();
@@ -484,7 +484,7 @@ void Game::addShowcase() {
         a.kind = i == int(Archetype::Brute) ? EnemyKind::Brute : i == int(Archetype::Boss) ? EnemyKind::Boss : EnemyKind::Warrior;
         a.instance = i >= int(Archetype::Rustbot);
         a.anim.yaw = SHOWCASE_FACING;
-        a.anim.scale = 1;
+        a.anim.scale = i == int(Archetype::Vanguard) ? 1.10f : 1.0f;
         a.anim.velocity = {};
         a.anim.action = Action::None;
         a.anim.weaponDrawn = classes ? 1.0f : 0.0f;
@@ -497,7 +497,7 @@ void Game::addShowcase() {
         if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime);
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
-        a.anim.pos.y = sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
+        a.anim.pos.y = opts_.studio ? p.anim.pos.y : sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
         addCharacter(a, lookOf(a));
     }
 }
@@ -525,6 +525,10 @@ void Game::startDungeon(bool atBoss, int raidBoss) {
 
 void Game::rebuildNpcsForMap() {
     npcsPopulated_ = false;
+    if (opts_.studio) {
+        npcs_.reset();
+        return;
+    }
     if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && authoredMap_.loaded && !authoredMap_.cityNav.nodes.empty()) {
         NpcWorld nw;
         nw.colliders = [this](float, float, float, std::vector<Collider>&) {};
@@ -556,8 +560,8 @@ void Game::rebuildNpcsForMap() {
 void Game::applyAuthoredMap() {
     if (!renderer_) return;
     renderer_->staticPbrScene.clear();
-    renderer_->settings.authoredScene = authoredMap_.loaded;
-    if (!authoredMap_.loaded) {
+    renderer_->settings.authoredScene = authoredMap_.loaded && !opts_.studio;
+    if (!authoredMap_.loaded || opts_.studio) {
         worldStream_.clear();
         renderer_->clearCustomSkyTexture();
         renderer_->setReflectionProbes({});
@@ -672,6 +676,33 @@ bool Game::triggerElevator(int index) {
 }
 
 bool Game::teleportInsideBuilding(int index) {
+    if (authoredMap_.loaded && !authoredMap_.scene.buildings.empty()) {
+        int chosen = -1;
+        if (index >= 0 && index < int(authoredMap_.scene.buildings.size()) && !authoredMap_.scene.buildings[size_t(index)].doors.empty()) {
+            chosen = index;
+        } else {
+            for (size_t i = 0; i < authoredMap_.scene.buildings.size(); ++i)
+                if (!authoredMap_.scene.buildings[i].doors.empty()) {
+                    chosen = int(i);
+                    break;
+                }
+        }
+        if (chosen < 0) return false;
+        const AuthoredBuilding& ab = authoredMap_.scene.buildings[size_t(chosen)];
+        const AuthoredDoor& d = ab.doors[0];
+        const Vec2 inward = normalize(Vec2{d.inside.x - d.outside.x, d.inside.z - d.outside.z});
+        Vec3 pos = {d.inside.x + inward.x * 0.8f, d.inside.y, d.inside.z + inward.y * 0.8f};
+        float fy = pos.y;
+        if (authoredMap_.collision.groundHeight(pos.x, pos.z, pos.y, 1.0f, fy)) pos.y = fy;
+        Actor& p = sim_->player();
+        p.anim.pos = pos;
+        p.anim.yaw = std::atan2(inward.x, inward.y);
+        p.anim.velocity = {0, 0};
+        camFocus_ = p.anim.pos + Vec3{0, 1.55f, 0};
+        camYaw_ = std::atan2(-inward.x, -inward.y);
+        renderer_->invalidateShadows();
+        return true;
+    }
     if (city_.interiors.empty()) return false;
     int chosen = -1;
     if (index >= 0 && index < int(city_.interiors.size()) && city_.interiors[size_t(index)].walkable() &&
@@ -1148,6 +1179,20 @@ void Game::update(float dt) {
         RenderSettings& rs = renderer_->settings;
         if (pressed(in, Control::Style)) cycleArtStyle();
         if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
+        if (in.wasPressed(GLFW_KEY_F7)) {
+            opts_.armorTier = (opts_.armorTier + 1) % 3;
+            opts_.showcaseLegendaryWeapons = opts_.armorTier == 2;
+            if (opts_.armorTier == 2) {
+                const Actor& pl = sim_->player();
+                const Sfx sfx = pl.cls == ClassId::Bollwerk    ? Sfx::LegBollwerkChime
+                                : pl.cls == ClassId::Feldscher ? Sfx::LegFeldscherResonance
+                                : pl.cls == ClassId::Klinge    ? Sfx::LegKlingeWhisper
+                                                               : Sfx::LegSchuetzeHum;
+                PlayParams pp;
+                pp.gain = 0.85f;
+                mixer_.play(int(sfx), pl.anim.pos + Vec3{0, 1.3f, 0}, pp);
+            }
+        }
         if (pressed(in, Control::Shadows)) rs.shadows = !rs.shadows;  // the number keys are the class skills
         if (pressed(in, Control::Ssao)) rs.ssao = !rs.ssao;
         if (pressed(in, Control::Bloom)) rs.bloom = !rs.bloom;
@@ -1285,7 +1330,7 @@ void Game::update(float dt) {
 
 // ---- NPC: townsfolk
 void Game::updateNpcs(float dt) {
-    if (!npcs_) return;
+    if (!npcs_ || !crowd_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
         npcs_->populate(count, hours_, districtWardrobe(map_.id).roles);
@@ -1661,15 +1706,150 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         applyScanRelief(d);
         return d;
     };
-    for (int s = 0; s < SLOT_COUNT; ++s) {
-        const MeshHandle& m = model.slots[size_t(lod)][size_t(s)];
-        if (m.indexCount == 0) continue;
-        DynamicInstance d = instance(m, s);
-        d.boneBase = boneBase;
-        d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
-        d.castsShadow = d.shadowMesh.indexCount > 0;
-        charStats_.triangles += m.indexCount / 3;
-        dynamic_.push_back(d);
+    const UploadedGlb* deepHero = nullptr;
+    const UploadedGlb* deepHair = nullptr;
+    const UploadedGlb* pbrOutfit = nullptr;
+    ClassId heroCls = ClassId::Schuetze;
+    bool usingLegWeapons = false;
+    bool usingLegArmor = false;
+    {
+        Sex sex = Sex::Male;
+        const Appearance ap = actorAppearance(a, heroCls, sex);
+        auto loadHero = [&](const std::string& path) {
+            const uint32_t gen = meshes_->generation();
+            const UploadedGlb* g = pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials());
+            if (meshes_->generation() != gen) renderer_->rebindMeshPool();
+            return g;
+        };
+        if (opts_.showcaseNaked) {
+            deepHero = loadHero(sex == Sex::Female ? "models/heroes_deep/body_female.glb" : "models/heroes_deep/body_male.glb");
+            if (deepHero) {
+                const char* hairName = nullptr;
+                if (sex == Sex::Female) {
+                    hairName = heroCls == ClassId::Schuetze  ? "models/heroes_deep/hair_female_ponytail.glb"
+                               : heroCls == ClassId::Bollwerk ? "models/heroes_deep/hair_female_waves.glb"
+                                                              : "models/heroes_deep/hair_female_twin_braids.glb";
+                } else {
+                    hairName = heroCls == ClassId::Schuetze  ? "models/heroes_deep/hair_male_hero_swept.glb"
+                               : heroCls == ClassId::Bollwerk ? "models/heroes_deep/hair_male_paladin_crop.glb"
+                                                              : "models/heroes_deep/hair_male_long_mane.glb";
+                }
+                deepHair = loadHero(hairName);
+            }
+        } else {
+            bool hasGear = false;
+            for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
+                if (ap.equipment[size_t(e)] != ITEM_NONE) hasGear = true;
+            if (hasGear) {
+                const char* cname = heroCls == ClassId::Bollwerk    ? "bollwerk"
+                                    : heroCls == ClassId::Feldscher ? "feldscher"
+                                    : heroCls == ClassId::Klinge    ? "klinge"
+                                                                    : "schuetze";
+                const std::string baseSlug = std::string(cname) + (sex == Sex::Female ? "_f" : "_m");
+                if (opts_.armorTier == 2) {
+                    deepHero = loadHero("models/heroes_deep/" + baseSlug + "_leg.glb");
+                    if (deepHero) usingLegArmor = true;
+                } else if (opts_.armorTier == 1) {
+                    deepHero = loadHero("models/heroes_deep/" + baseSlug + "_alt.glb");
+                }
+                if (!deepHero) deepHero = loadHero("models/heroes_deep/" + baseSlug + ".glb");
+                if (!deepHero) pbrOutfit = loadHero("models/outfits_pbr/" + baseSlug + ".glb");
+                if (opts_.armorTier == 2 || opts_.showcaseLegendaryWeapons) usingLegWeapons = true;
+            }
+        }
+    }
+    if (!deepHero) {
+        for (int s = 0; s < SLOT_COUNT; ++s) {
+            if (pbrOutfit && s != SKIN && s != EYES && s != LASH && s != HAIR) continue;
+            const MeshHandle& m = model.slots[size_t(lod)][size_t(s)];
+            if (m.indexCount == 0) continue;
+            DynamicInstance d = instance(m, s);
+            if (pbrOutfit && s == SKIN) d.hideUnderwear = true;
+            d.boneBase = boneBase;
+            d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
+            d.castsShadow = d.shadowMesh.indexCount > 0;
+            charStats_.triangles += m.indexCount / 3;
+            dynamic_.push_back(d);
+        }
+    }
+    for (const UploadedGlb* pbrChar : {deepHero ? deepHero : pbrOutfit, deepHair}) {
+        if (!pbrChar) continue;
+        for (const UploadedSubmesh& sub : pbrChar->parts) {
+            if (sub.mesh.indexCount == 0) continue;
+            PbrDrawItem item;
+            item.mesh = sub.mesh;
+            item.shadowMesh = sub.mesh;
+            item.materialId = sub.materialId;
+            item.boneBase = boneBase;
+            item.castsShadow = true;
+            item.isCharacter = true;
+            renderer_->pbrItems.push_back(item);
+            charStats_.triangles += sub.mesh.indexCount / 3;
+        }
+    }
+    if (usingLegWeapons && !world.empty()) {
+        const HumanoidRig& rig = humanoidRig();
+        const char* mainPath = heroCls == ClassId::Bollwerk    ? "models/weapons_legendary/leg_abyssal_hammer.glb"
+                               : heroCls == ClassId::Feldscher ? "models/weapons_legendary/leg_seraph_staff.glb"
+                               : heroCls == ClassId::Klinge    ? "models/weapons_legendary/leg_eclipse_blade.glb"
+                                                               : "models/weapons_legendary/leg_aether_rifle.glb";
+        const char* offPath = heroCls == ClassId::Bollwerk ? "models/weapons_legendary/leg_aegis_shield.glb"
+                              : heroCls == ClassId::Klinge ? "models/weapons_legendary/leg_eclipse_blade.glb"
+                                                           : nullptr;
+        auto attachLegWeapon = [&](const char* path, int boneIdx, const Mat4& local) {
+            if (!path || boneIdx < 0 || size_t(boneIdx) >= world.size()) return;
+            const UploadedGlb* wg = pbrBank_.find(path);
+            if (!wg) return;
+            const Mat4 xf = world[size_t(boneIdx)] * local;
+            for (const UploadedSubmesh& sub : wg->parts) {
+                if (sub.mesh.indexCount == 0) continue;
+                PbrDrawItem item;
+                item.mesh = sub.mesh;
+                item.shadowMesh = sub.mesh;
+                item.materialId = sub.materialId;
+                item.model = xf;
+                item.boneBase = -1;
+                item.castsShadow = true;
+                item.isCharacter = true;
+                renderer_->pbrItems.push_back(item);
+                charStats_.triangles += sub.mesh.indexCount / 3;
+            }
+        };
+        const Mat4 mainLocal = Mat4::rotate(Quat::axisAngle({0, 1, 0}, -0.32f)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, 0.22f));
+        const Mat4 offLocal = heroCls == ClassId::Bollwerk
+            ? Mat4::rotate(Quat::axisAngle({0, 1, 0}, -0.45f))
+            : Mat4::rotate(Quat::axisAngle({0, 1, 0}, 0.32f)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, 0.22f)) * Mat4::scale({-1.0f, 1.0f, 1.0f});
+        attachLegWeapon(mainPath, rig.hand[1], mainLocal);
+        attachLegWeapon(offPath, rig.hand[0], offLocal);
+    }
+    if ((usingLegArmor || usingLegWeapons) && a.alive() && camDist0 < 40.0f) {
+        const Vec3 auraCol = heroCls == ClassId::Bollwerk    ? Vec3{1.0f, 0.58f, 0.08f}
+                             : heroCls == ClassId::Feldscher ? Vec3{0.10f, 0.92f, 0.62f}
+                             : heroCls == ClassId::Klinge    ? Vec3{0.92f, 0.12f, 0.58f}
+                                                             : Vec3{0.10f, 0.72f, 1.0f};
+        const float tNow = float(window_.time());
+        const Vec3 basePos = a.anim.pos;
+        for (int k = 0; k < 14; ++k) {
+            const float ph = tNow * (1.25f + 0.18f * float(k % 5)) + float(k) * 0.87f;
+            const float ang = ph * 1.4f + float(k) * 1.15f;
+            const float rad = 0.28f + 0.24f * std::sin(ph * 0.7f + float(k));
+            const float h = 0.35f + std::fmod(ph * 0.42f + float(k) * 0.13f, 1.48f);
+            const Vec3 p = basePos + Vec3{std::cos(ang) * rad, h, std::sin(ang) * rad};
+            const float sz = 0.036f + 0.028f * (0.5f + 0.5f * std::sin(ph * 3.1f));
+            const float fade = 1.0f - std::abs(h - 1.15f) * 0.55f;
+            sparks_.push_back({p, {0.0f, 0.25f, 0.0f}, 0.08f, 0.01f, sz, auraCol * std::max(fade, 0.35f), true, -0.35f});
+        }
+        legFxTimer_ += frameDt_;
+        if (legFxTimer_ > 5.5f && !opts_.studio) {
+            legFxTimer_ = 0.0f;
+            const Sfx legSfx = heroCls == ClassId::Bollwerk    ? Sfx::LegBollwerkChime
+                               : heroCls == ClassId::Feldscher ? Sfx::LegFeldscherResonance
+                               : heroCls == ClassId::Klinge    ? Sfx::LegKlingeWhisper
+                                                               : Sfx::LegSchuetzeHum;
+            PlayParams pp;
+            pp.gain = 0.38f;
+            mixer_.play(int(legSfx), basePos + Vec3{0, 1.3f, 0}, pp);
+        }
     }
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
@@ -1697,7 +1877,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         }
         d.detailLayer = -1;  // no body UVs
         const bool weapon = p.stowBone >= 0 || p.hand != 0;
-        if (d.mesh.indexCount == 0 || (weapon && inTurnaroundPose(a))) continue;
+        if (d.mesh.indexCount == 0 || (weapon && (inTurnaroundPose(a) || usingLegWeapons))) continue;
         d.shadowMesh = p.mesh[size_t(shadowLod)];
         d.castsShadow = d.shadowMesh.indexCount > 0 && (p.motion == 0 || lod == 0);
         charStats_.triangles += d.mesh.indexCount / 3;
@@ -1828,6 +2008,8 @@ void Game::addLightsDemo(const Vec3& cam) {
 
 namespace {
 constexpr float CAMERA_WALL_GAP = 0.25f, CAMERA_CEILING_GAP = 0.3f;
+constexpr float INDOOR_CAMERA_DISTANCE = 3.6f, INDOOR_EYE_ABOVE_FLOOR = 0.55f;
+constexpr float CUTAWAY_HEIGHT = 1.15f, INDOOR_CUTAWAY_RADIUS = 0.95f, OCCLUDED_CUTAWAY_RADIUS = 0.70f, CUTAWAY_OCCLUSION_MARGIN = 0.15f;
 
 bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec3& eye) {
     const BuildingInterior* room = city.interiorAt(player.x, player.z);
@@ -1844,6 +2026,9 @@ bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec
 }  // namespace
 
 void Game::updateCamera(float dt) {
+    activeIndoorBuilding_ = -1;
+    activeIndoorStorey_ = -1;
+    if (renderer_) renderer_->cameraCutaway = {0.0f, 0.0f, 0.0f, 0.0f};
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
@@ -1861,8 +2046,9 @@ void Game::updateCamera(float dt) {
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
-    const Vec3 target = p.anim.pos + Vec3{0, (portrait ? (camDist_ < 1.2f ? 1.72f : 1.62f) : 1.55f) * tall, 0};
-    const float k = 1.0f - std::exp(-dt * 12.0f);
+    const float focusH = portrait ? (camDist_ < 1.2f ? 1.66f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : 1.55f;
+    const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
+    const float k = portrait ? 1.0f : (1.0f - std::exp(-dt * 12.0f));
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
@@ -1873,12 +2059,28 @@ void Game::updateCamera(float dt) {
     Vec3 eye = pivot + back * camDistSmooth_;
     if (opts_.studio) {
         camColState_ = {};
-    } else if (!inside && authoredMap_.loaded && !authoredMap_.collision.empty()) {
+    } else if (!inside && !portrait && authoredMap_.loaded && !authoredMap_.collision.empty()) {
+        int storey = -1;
+        float floorY = p.anim.pos.y, ceilY = p.anim.pos.y + 4.0f;
+        activeIndoorBuilding_ = authoredMap_.scene.buildingContaining(p.anim.pos + Vec3{0, 0.5f, 0}, storey, floorY, ceilY);
+        activeIndoorStorey_ = storey;
+        const bool indoors = activeIndoorBuilding_ >= 0;
+        const float wantedDist = indoors ? std::min(camDistSmooth_, INDOOR_CAMERA_DISTANCE) : camDistSmooth_;
         const CameraCollisionResult resolved =
-            resolveAuthoredCamera(authoredMap_.collision, target, camFocus_, back, right, wantedShoulder, camDistSmooth_, dt, camColState_);
+            resolveAuthoredCamera(authoredMap_.collision, target, camFocus_, back, right, wantedShoulder, wantedDist, dt, camColState_);
         camFocus_ = resolved.focus;
         pivot = resolved.pivot;
         eye = resolved.eye;
+        if (indoors) eye.y = std::max(eye.y, floorY + INDOOR_EYE_ABOVE_FLOOR);
+        if (renderer_) {
+            const Vec4 cutawayAtPlayer{p.anim.pos.x, p.anim.pos.y + CUTAWAY_HEIGHT, p.anim.pos.z, 0.0f};
+            float occT = resolved.reach;
+            if (indoors) {
+                renderer_->cameraCutaway = {cutawayAtPlayer.x, cutawayAtPlayer.y, cutawayAtPlayer.z, INDOOR_CUTAWAY_RADIUS};
+            } else if (authoredMap_.collision.raycast(pivot, back, resolved.reach - CUTAWAY_OCCLUSION_MARGIN, occT)) {
+                renderer_->cameraCutaway = {cutawayAtPlayer.x, cutawayAtPlayer.y, cutawayAtPlayer.z, OCCLUDED_CUTAWAY_RADIUS};
+            }
+        }
     } else {
         camColState_ = {};
         float dist = camDistSmooth_;
@@ -1978,7 +2180,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
-    if (authoredMap_.loaded) worldStream_.update(camera_, renderer_->staticPbrScene);
+    if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;

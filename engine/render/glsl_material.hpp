@@ -190,10 +190,10 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   const vec3 wrap = vec3(0.24, 0.14, 0.10);
   vec3 scatter = clamp((vec3(NoLb) + wrap) / (1.0 + wrap), 0.0, 1.0);
   vec3 diffuse = diffColor / PI * mix(vec3(max(NoL, 0.0)), scatter, SKIN_SCATTER_SHARE);
-  vec3 shC = sh + vec3(0.11, 0.038, 0.015) * (sh * (1.0 - sh) * 4.0);
+  vec3 shC = mix(vec3(0.32, 0.24, 0.21), vec3(1.0), sh) + vec3(0.12, 0.045, 0.018) * (sh * (1.0 - sh) * 4.0);
   float sssBand = exp(-NoLb * NoLb * 5.0) * smoothstep(-0.48, 0.28, NoLb);
-  vec3 sssTint = diffColor * vec3(0.88, 0.40, 0.24) * (sssBand * 0.09);
-  direct = (diffuse * shC + sssTint * (0.45 + 0.55 * sh)) * u_sunColor.rgb;
+  vec3 sssTint = diffColor * vec3(0.92, 0.44, 0.26) * (sssBand * 0.11);
+  direct = (diffuse * shC + sssTint * (0.50 + 0.50 * sh)) * u_sunColor.rgb;
   if (NoL > 0.0) {
     vec3 H = normalize(V + L);
     float NoH = max(dot(N, H), 0.0), VoH = max(dot(V, H), 0.0);
@@ -211,29 +211,29 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   }
   direct += s.emissive;
 
-  vec3 irradiance = mix(vec3(0.11, 0.095, 0.092), skyRadiance(Nb, 5.0) * u_fog.w * mix(vec3(0.94, 0.96, 1.02), vec3(1.04, 0.99, 0.95), clamp(Nb.y * 0.5 + 0.5, 0.0, 1.0)), 0.84);
+  vec3 irradiance = mix(vec3(0.16, 0.13, 0.12), skyRadiance(Nb, 5.0) * u_fog.w * mix(vec3(0.98, 0.96, 0.99), vec3(1.08, 1.00, 0.94), clamp(Nb.y * 0.5 + 0.5, 0.0, 1.0)), 0.84);
   vec3 R = reflect(-V, N);
   float rAmb = clamp(s.rough * 1.08, 0.0, 1.0);
   vec3 prefiltered = skyRadiance(R, rAmb * 6.0) * u_fog.w;
   prefiltered *= clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
   vec2 brdf = envBRDF(NoV, rAmb);
-  float peachFuzz = pow(1.0 - NoV, 3.8) * 0.032;
-  vec3 fuzzCol = (diffColor * 0.50 + vec3(0.24, 0.22, 0.20)) * irradiance * peachFuzz;
-  vec3 aoTint = mix(vec3(0.90, 0.81, 0.77), vec3(1.0), s.ao) * s.ao;
-  ambient = (diffColor * irradiance + prefiltered * (0.026 * brdf.x + brdf.y * 0.65) + fuzzCol) * aoTint;
+  float peachFuzz = pow(1.0 - NoV, 3.6) * 0.048;
+  vec3 fuzzCol = (diffColor * 0.62 + vec3(0.30, 0.24, 0.20)) * irradiance * peachFuzz;
+  vec3 aoTint = mix(vec3(0.92, 0.78, 0.72), vec3(1.0), s.ao) * s.ao;
+  ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y * 0.65) + fuzzCol) * aoTint;
 }
 
 const float HAIR_WRAP = 0.54;
 const float HAIR_PRIMARY_SHIFT = -0.095;
 const float HAIR_SECONDARY_SHIFT = 0.14;
-const float HAIR_PRIMARY_STRENGTH = 0.12;
-const float HAIR_PRIMARY_TINT = 0.28;
-const float HAIR_SECONDARY_STRENGTH = 0.48;
-const float HAIR_SECONDARY_SPREAD = 0.46;
-const float HAIR_LEAST_EXPONENT = 9.0;
-const float HAIR_GLOSSIEST_EXPONENT = 32.0;
-const float HAIR_AMBIENT_SHEEN = 0.12;
-const float HAIR_SMOOTH_LOBE_SHARE = 0.44;
+const float HAIR_PRIMARY_STRENGTH = 0.075;
+const float HAIR_PRIMARY_TINT = 0.72;
+const float HAIR_SECONDARY_STRENGTH = 0.36;
+const float HAIR_SECONDARY_SPREAD = 0.44;
+const float HAIR_LEAST_EXPONENT = 16.0;
+const float HAIR_GLOSSIEST_EXPONENT = 48.0;
+const float HAIR_AMBIENT_SHEEN = 0.11;
+const float HAIR_SMOOTH_LOBE_SHARE = 0.45;
 
 float strandHighlight(vec3 T, vec3 H, float exponent) {
   float TdotH = dot(T, H);
@@ -287,7 +287,7 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
   vec3 irradiance = skyRadiance(N, 5.0) * u_fog.w;
   vec3 skyAlongStrand = skyRadiance(normalize(N + vec3(0.0, 0.6, 0.0)), 4.0) * u_fog.w;
   float sheen = softStrandHighlight(primaryT, N, normalize(V + vec3(0.0, 1.0, 0.0)), exponent * 0.55);
-  float rimSheen = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.8) * 0.07;
+  float rimSheen = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6) * 0.14;
   ambient = (s.albedo * irradiance + skyAlongStrand * (HAIR_AMBIENT_SHEEN * sheen + rimSheen)) * s.ao;
 }
 )";

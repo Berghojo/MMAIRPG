@@ -37,9 +37,8 @@ constexpr SliderInfo SLIDERS[SL_COUNT] = {
 struct Swatch {
     float r, g, b;
 };
-// sRGB palettes. Steam-age city: soot, oil and brass, with dyed accents and chemical glow.
-constexpr Swatch SKIN_HUMAN[] = {{0.915f, 0.805f, 0.748f}, {0.855f, 0.728f, 0.658f}, {0.790f, 0.650f, 0.575f}, {0.725f, 0.578f, 0.498f},
-                                 {0.655f, 0.508f, 0.428f}, {0.578f, 0.432f, 0.358f}, {0.492f, 0.348f, 0.282f}, {0.398f, 0.268f, 0.212f},
+constexpr Swatch SKIN_HUMAN[] = {{0.925f, 0.812f, 0.745f}, {0.878f, 0.742f, 0.658f}, {0.815f, 0.668f, 0.580f}, {0.742f, 0.592f, 0.504f},
+                                 {0.665f, 0.515f, 0.432f}, {0.582f, 0.436f, 0.360f}, {0.492f, 0.348f, 0.282f}, {0.398f, 0.268f, 0.212f},
                                  {0.299f, 0.196f, 0.156f}, {0.218f, 0.144f, 0.118f}, {0.7f, 0.68f, 0.63f},     {0.55f, 0.58f, 0.55f}};
 constexpr Swatch FUR[] = {{0.4f, 0.36f, 0.32f}, {0.13f, 0.12f, 0.11f}, {0.86f, 0.84f, 0.79f}, {0.66f, 0.55f, 0.4f}, {0.5f, 0.3f, 0.18f},
                           {0.36f, 0.38f, 0.4f}, {0.78f, 0.7f, 0.56f},  {0.25f, 0.18f, 0.13f}};
@@ -47,7 +46,7 @@ constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f
                               {0.62f, 0.63f, 0.65f}, {0.35f, 0.55f, 0.48f}, {0.5f, 0.12f, 0.1f}, {0.8f, 0.76f, 0.66f}};
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.50f, 0.34f, 0.20f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
-constexpr float HAIR_ROUGHNESS = 0.45f;
+constexpr float HAIR_ROUGHNESS = 0.34f;
 constexpr float BROW_SOFTNESS_TOWARDS_HAIR = 1.4f;
 constexpr float HAIR_RELIEF_DEPTH = 0.8f;
 constexpr float HAIR_RELIEF_TILE = 2.0f;
@@ -56,21 +55,20 @@ constexpr Swatch SW_HAIR[] = {{0.06f, 0.05f, 0.05f}, {0.16f, 0.1f, 0.07f}, {0.28
                            {0.5f, 0.5f, 0.5f},    {0.86f, 0.87f, 0.9f},  {0.1f, 0.55f, 0.55f},  {0.45f, 0.2f, 0.65f},  {0.7f, 0.08f, 0.12f},
                            {0.62f, 0.3f, 0.14f},  {0.93f, 0.91f, 0.85f}, {0.66f, 0.6f, 0.5f},   {0.22f, 0.3f, 0.5f},   {0.25f, 0.4f, 0.18f},
                            {0.78f, 0.38f, 0.48f}};
-constexpr Swatch SW_CLOTH[] = {{0.08f, 0.08f, 0.09f}, {0.2f, 0.2f, 0.21f},   {0.3f, 0.34f, 0.38f}, {0.12f, 0.16f, 0.3f},
+constexpr Swatch SW_CLOTH[] = {{0.09f, 0.09f, 0.10f}, {0.2f, 0.2f, 0.21f},   {0.3f, 0.34f, 0.38f}, {0.12f, 0.16f, 0.3f},
                             {0.2f, 0.18f, 0.42f},  {0.1f, 0.35f, 0.38f},  {0.13f, 0.28f, 0.17f}, {0.33f, 0.34f, 0.18f},
-                            {0.62f, 0.5f, 0.18f},  {0.6f, 0.4f, 0.2f},    {0.5f, 0.24f, 0.12f}, {0.46f, 0.09f, 0.08f},
-                            {0.56f, 0.1f, 0.08f},  {0.32f, 0.14f, 0.28f}, {0.90f, 0.86f, 0.78f}, {0.66f, 0.6f, 0.47f},
-                            {0.30f, 0.14f, 0.09f}};
-constexpr Swatch SW_LEATHER[] = {{0.1f, 0.09f, 0.09f}, {0.18f, 0.11f, 0.08f}, {0.34f, 0.20f, 0.11f}, {0.48f, 0.32f, 0.19f},
-                              {0.3f, 0.1f, 0.08f},  {0.27f, 0.27f, 0.17f}, {0.3f, 0.3f, 0.3f},   {0.75f, 0.7f, 0.62f}};
+                            {0.62f, 0.5f, 0.18f},  {0.6f, 0.4f, 0.2f},    {0.5f, 0.24f, 0.12f}, {0.54f, 0.10f, 0.09f},
+                            {0.60f, 0.12f, 0.09f}, {0.32f, 0.14f, 0.28f}, {0.93f, 0.89f, 0.81f}, {0.66f, 0.6f, 0.47f},
+                            {0.42f, 0.21f, 0.12f}};
+constexpr Swatch SW_LEATHER[] = {{0.10f, 0.09f, 0.09f}, {0.20f, 0.13f, 0.09f}, {0.38f, 0.22f, 0.12f}, {0.50f, 0.33f, 0.19f},
+                              {0.34f, 0.12f, 0.09f}, {0.27f, 0.27f, 0.17f}, {0.3f, 0.3f, 0.3f},   {0.75f, 0.7f, 0.62f}};
 constexpr Swatch SW_METAL[] = {{0.22f, 0.22f, 0.25f}, {0.32f, 0.34f, 0.38f}, {0.62f, 0.64f, 0.68f}, {0.44f, 0.34f, 0.23f}, {0.72f, 0.43f, 0.28f},
-                            {0.39f, 0.29f, 0.19f}, {0.35f, 0.27f, 0.19f}};
-constexpr Swatch SW_TRIM[] = {{0.86f, 0.67f, 0.34f}, {0.95f, 0.78f, 0.42f}, {0.82f, 0.52f, 0.34f}, {0.86f, 0.87f, 0.90f}, {0.64f, 0.48f, 0.27f},
+                            {0.39f, 0.29f, 0.19f}, {0.29f, 0.25f, 0.21f}};
+constexpr Swatch SW_TRIM[] = {{0.80f, 0.60f, 0.28f}, {0.94f, 0.76f, 0.40f}, {0.82f, 0.52f, 0.34f}, {0.86f, 0.87f, 0.90f}, {0.64f, 0.48f, 0.27f},
                            {0.18f, 0.18f, 0.20f}};
-// lip tint; entry 0 = natural (derived from the skin)
 constexpr Swatch SW_LIPS[] = {{0, 0, 0},           {0.7f, 0.45f, 0.42f}, {0.85f, 0.42f, 0.36f}, {0.72f, 0.12f, 0.12f},
                               {0.52f, 0.06f, 0.1f}, {0.55f, 0.15f, 0.32f}, {0.36f, 0.1f, 0.22f}, {0.16f, 0.08f, 0.09f}};
-constexpr Swatch SW_GLOW[] = {{1.0f, 0.55f, 0.15f}, {1.0f, 0.85f, 0.6f}, {0.4f, 1.0f, 0.45f}, {0.35f, 0.75f, 1.0f}, {1.0f, 0.2f, 0.15f},
+constexpr Swatch SW_GLOW[] = {{1.0f, 0.55f, 0.15f}, {1.0f, 0.85f, 0.6f}, {0.4f, 1.0f, 0.45f}, {0.26f, 0.78f, 1.0f}, {1.0f, 0.2f, 0.15f},
                            {0.7f, 0.35f, 1.0f},  {0.2f, 1.0f, 0.9f},  {1.0f, 0.3f, 0.7f}};
 
 template <size_t N>
@@ -586,13 +584,13 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         const Vec3 visibleOnFairHair = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;
         m[SKIN].browColour = visibleOnFairHair + (colour(C_HAIR) - visibleOnFairHair) * std::max(a.c(SL_BROW_SOFTNESS), 0.0f) * BROW_SOFTNESS_TOWARDS_HAIR;
     }
-    m[CLOTH] = {colour(C_CLOTH), 0.78f, 0, 0, 1};
-    m[CLOTH2] = {colour(C_CLOTH2), 0.76f, 0, 0, 1};
-    m[LEATHER] = {colour(C_LEATHER), 0.44f, 0, 0, 3};
+    m[CLOTH] = {colour(C_CLOTH), 0.76f, 0, 0, 1};
+    m[CLOTH2] = {colour(C_CLOTH2), 0.72f, 0, 0, 1};
+    m[LEATHER] = {colour(C_LEATHER), 0.38f, 0, 0, 3};
     const int metalK = a.colours[C_METAL];
-    m[METAL] = {colour(C_METAL), metalK == 0 ? 0.38f : 0.32f, 1, 0, 2};
-    m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.22f : 0.26f, 1, 0, 2};
-    m[GLOW] = {colour(C_GLOW), 0.3f, 0, 3.5f, 0};
+    m[METAL] = {colour(C_METAL), metalK == 0 ? 0.32f : 0.25f, 1, 0, 2};
+    m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.18f : 0.21f, 1, 0, 2};
+    m[GLOW] = {colour(C_GLOW), 0.22f, 0, 4.2f, 0};
     m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
@@ -617,11 +615,11 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
     relief(HAIR, CM_HAIR, HAIR_RELIEF_TILE, HAIR_RELIEF_DEPTH);
-    relief(CLOTH, CM_BROCADE, 0.10f, 0.48f);
+    relief(CLOTH, CM_BROCADE, 0.11f, 0.55f);
     relief(CLOTH2, CM_CANVAS, 0.09f, 0.78f);
-    relief(LEATHER, CM_QUILTED, 0.085f, 0.52f);
-    relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.24f, 0.90f);
-    relief(TRIM, CM_BRUSHED, 0.18f, 0.82f);
+    relief(LEATHER, CM_QUILTED, 0.085f, 0.56f);
+    relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.22f, 0.94f);
+    relief(TRIM, CM_FILIGREE, 0.08f, 0.78f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)

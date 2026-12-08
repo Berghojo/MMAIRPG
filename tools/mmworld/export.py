@@ -27,14 +27,14 @@ from .mesh import Mesh, Part
 from .textures import MATERIALS, write_material_textures
 
 ALWAYS, EXTERIOR, DECO, INTERIOR, SHELL = 0, 1, 2, 3, 4
-CHUNK = 128.0
+CHUNK = 160.0
 F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
 LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
                "shell": F_SHADOW | F_VISIBLE}
 LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
                   "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in LANDMARKS)
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
-REC = struct.Struct("<HBB10f")
+REC = struct.Struct("<HBB10fhbB")
 
 
 def split_mesh(mesh, size=CHUNK):
@@ -74,10 +74,31 @@ def shell_of(b, m, lit_hash):
     top = b.top()
     corners = [(0.0, 0.0), (b.W, 0.0), (b.W, -b.D), (0.0, -b.D)]
     world = [b.world(x, 0, z) for x, z in corners]
+    win_mat = {"atoxic": "reactor", "science": "sapphire_glow", "soot": "molten"}.get(b.style, "amber_window")
     for i in range(4):
         a, c = world[i], world[(i + 1) % 4]
+        out_n = _outward(world, i)
         m.quad(wall, (a[0], b.base_y - 0.4, a[2]), (c[0], b.base_y - 0.4, c[2]), (c[0], b.base_y + top, c[2]), (a[0], b.base_y + top, a[2]),
-               facing=_outward(world, i))
+               facing=out_n)
+        if b.lit:
+            dx, dz = c[0] - a[0], c[2] - a[2]
+            slen = math.hypot(dx, dz)
+            if slen >= 3.2:
+                nx, nz = out_n[0], out_n[2]
+                nl = math.hypot(nx, nz) or 1.0
+                ox, oz = nx / nl * 0.08, nz / nl * 0.08
+                nbays = max(1, int(slen // 4.0))
+                for fk in range(b.floors):
+                    fy = b.base_y + b.storey_base(fk) + b.storey_height(fk) * 0.38
+                    fh = min(1.55, b.storey_height(fk) * 0.42)
+                    for bi in range(nbays):
+                        if (lit_hash(b.name, i, fk, bi) & 3) == 0:
+                            continue
+                        t0 = (bi + 0.24) / nbays
+                        t1 = (bi + 0.76) / nbays
+                        p0x, p0z = a[0] + dx * t0 + ox, a[2] + dz * t0 + oz
+                        p1x, p1z = a[0] + dx * t1 + ox, a[2] + dz * t1 + oz
+                        m.quad(win_mat, (p0x, fy, p0z), (p1x, fy, p1z), (p1x, fy + fh, p1z), (p0x, fy + fh, p0z), facing=out_n)
     if b.roof == "gable":
         rise = b.D / 2 * kit.ROOF_PITCH
         e0, e1 = b.world(-0.3, top, 0.3), b.world(b.W + 0.3, top, 0.3)
@@ -95,27 +116,26 @@ def shell_of(b, m, lit_hash):
             a, c = b.world(*_lift(corners[i], top + 0.9)), b.world(*_lift(corners[(i + 1) % 4], top + 0.9))
             lo_a, lo_c = b.world(*_lift(corners[i], top)), b.world(*_lift(corners[(i + 1) % 4], top))
             m.quad(wall, lo_a, lo_c, c, a, facing=_outward(world, i))
-    for k in range(b.floors):
-        y0 = b.storey_base(k)
-        h = b.storey_height(k)
-        for side in range(4):
-            n = b.bw if side in (0, 2) else b.bd
-            for i in range(n):
-                t = i + 0.5
-                lx, lz, nx, nz = b._side_point(("front", "right", "back", "left")[side], t)
-                ax, az = (nz, -nx) if side in (0, 2) else (nz, -nx)
-                half = 0.55 if not (b.hall and k == 0) else 1.1
-                wy0 = y0 + (1.0 if k == 0 else 0.8)
-                wy1 = wy0 + min(h - 1.5, 2.6 if b.hall and k == 0 else 1.7)
-                off = 0.04
-                pts = [(lx - ax * half + nx * off, wy0, lz - az * half + nz * off), (lx + ax * half + nx * off, wy0, lz + az * half + nz * off),
-                       (lx + ax * half + nx * off, wy1, lz + az * half + nz * off), (lx - ax * half + nx * off, wy1, lz - az * half + nz * off)]
-                if lit_hash(b.name, k, side, i) % 10 >= 3:
-                    continue
-                wp = [b.world(*p) for p in pts]
-                nw = b.world(lx + nx, 0, lz + nz)
-                c0 = b.world(lx, 0, lz)
-                m.quad("glass_lit", *wp, facing=(nw[0] - c0[0], 0, nw[2] - c0[2]))
+        if b.floors >= 5 and b.bw >= 3:
+            ins = 1.6
+            pt = top + 3.4
+            pc = [(ins, -ins), (b.W - ins, -ins), (b.W - ins, -b.D + ins), (ins, -b.D + ins)]
+            pw = [b.world(x, 0, z) for x, z in pc]
+            m.poly(roof, [b.world(x, pt, z) for x, z in pc], facing=(0, 1, 0))
+            for i in range(4):
+                pa, pb = pw[i], pw[(i + 1) % 4]
+                m.quad(wall, (pa[0], b.base_y + top + 0.8, pa[2]), (pb[0], b.base_y + top + 0.8, pb[2]),
+                       (pb[0], b.base_y + pt, pb[2]), (pa[0], b.base_y + pt, pa[2]), facing=_outward(pw, i))
+            if b.floors >= 7 and b.bw >= 3 and b.bd >= 3:
+                ins2 = min(3.0, b.W * 0.28, b.D * 0.28)
+                pt2 = pt + 3.2
+                pc2 = [(ins2, -ins2), (b.W - ins2, -ins2), (b.W - ins2, -b.D + ins2), (ins2, -b.D + ins2)]
+                pw2 = [b.world(x, 0, z) for x, z in pc2]
+                m.poly(roof, [b.world(x, pt2, z) for x, z in pc2], facing=(0, 1, 0))
+                for i in range(4):
+                    pa, pb = pw2[i], pw2[(i + 1) % 4]
+                    m.quad(wall, (pa[0], b.base_y + pt, pa[2]), (pb[0], b.base_y + pt, pb[2]),
+                           (pb[0], b.base_y + pt2, pb[2]), (pa[0], b.base_y + pt2, pa[2]), facing=_outward(pw2, i))
     if b.crown:
         _shell_crown(b, m, style, top)
 
@@ -245,8 +265,8 @@ def write_district(d):
     def ground(x, z):
         return float(d.terrain.height(x, z))
 
-    def add(glb, flags, lod, pos, yaw, scale, anchor):
-        records.append((glb, flags, lod, pos, yaw, scale, anchor))
+    def add(glb, flags, lod, pos, yaw, scale, anchor, building=-1, storey=-1):
+        records.append((glb, flags, lod, pos, yaw, scale, anchor, int(building), int(storey)))
 
     meshes = [("s", d.structure, "solid", ALWAYS), ("d", d.deco, "deco", EXTERIOR), ("c", d.collide, "collision", ALWAYS)]
     meshes += [(f"x{k}", m, "solid", ALWAYS) for k, m in enumerate(d.extra_meshes)]
@@ -267,7 +287,8 @@ def write_district(d):
         key = chunk_key(c[0], c[2])
         shell_of(b, shells.setdefault(key, Mesh()), fixed_hash)
     groves = {}
-    for glb, pos, yaw, layer, scale, owner in d.instances:
+    for inst in d.instances:
+        glb, pos, yaw, layer, scale, owner = inst[:6]
         if owner is None and is_tree(glb):
             tree_shell(glb, pos, scale, groves.setdefault(chunk_key(pos[0], pos[2]), Mesh()))
     chunk_anchor = {}
@@ -279,7 +300,9 @@ def write_district(d):
             chunk_anchor[key] = (cx, ground(cx, cz), cz)
             add(rel, LAYER_FLAGS["shell"], SHELL, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), chunk_anchor[key])
 
-    for glb, pos, yaw, layer, scale, owner in d.instances:
+    for inst in d.instances:
+        glb, pos, yaw, layer, scale, owner = inst[:6]
+        storey = inst[6] if len(inst) > 6 else -1
         lod, mode = classify(glb, layer, owner)
         if mode == "building":
             anchor = centres[owner]
@@ -288,14 +311,16 @@ def write_district(d):
             anchor = chunk_anchor[chunk_key(c[0], c[2])]
         else:
             anchor = pos
-        add(glb, LAYER_FLAGS[layer], lod, pos, yaw, scale, anchor)
+        bld_idx = -1 if owner is None else int(owner)
+        add(glb, LAYER_FLAGS[layer], lod, pos, yaw, scale, anchor, bld_idx, storey)
 
     table = sorted({r[0] for r in records})
     index = {g: i for i, g in enumerate(table)}
     assert len(table) < 65536
-    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor) for glb, flags, lod, pos, yaw, scale, anchor in records)
+    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor, building, storey, 0)
+                   for glb, flags, lod, pos, yaw, scale, anchor, building, storey in records)
     with open(os.path.join(map_dir, "props.bin"), "wb") as f:
-        f.write(b"MMPZ" + struct.pack("<I", len(raw)) + zlib.compress(raw, 9))
+        f.write(b"MMP2" + struct.pack("<I", len(raw)) + zlib.compress(raw, 9))
 
     x0, z0, x1, z1 = d.bounds
     scene = {

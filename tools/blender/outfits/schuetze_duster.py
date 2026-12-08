@@ -55,27 +55,27 @@ def build(g, lod, settings, body, fit):
         return FRONT_GAP[0] + (FRONT_GAP[1] - FRONT_GAP[0]) * depth, math.pi - back
 
     def hem_curve(a):
-        return fit.hem + 0.035 * math.exp(-((a - 0.35) / 0.5) ** 2) - 0.020 * max(0.0, -math.cos(a))
+        return fit.hem + 0.038 * math.exp(-((a - 0.35) / 0.45) ** 2) + 0.034 * abs(math.sin((a - 0.4) * 4.5)) - 0.020 * max(0.0, -math.cos(a))
 
     torso_region = ("pelvis", "spine", "chest", "neck", "shoulder", "upperarm", "forearm")
     coat = hemmed(decimated(body, settings["ratio"]), CLOTH) if lod < 2 else decimated(body, settings["ratio"])
     g.add(lod, "coat", "CLOTH", coat, torso_region)
-    skirt, piping = hanging(g.ref, skirt_top, fit.hem, settings["rows"], settings["cols"], skirt_span, ease=0.036, flare=0.060,
-                            thickness=CLOTH, piping=("bottom", "first", "last"), piping_width=0.018,
-                            pleats=0.014 if lod < 2 else 0.0, pleat_freq=7.0, hem_curve=hem_curve)
+    skirt, piping = hanging(g.ref, skirt_top, fit.hem, settings["rows"], settings["cols"], skirt_span, ease=0.046, flare=0.070,
+                            thickness=CLOTH, piping=("bottom", "first", "last"), piping_width=0.016,
+                            pleats=0.016 if lod < 2 else 0.0, pleat_freq=7.0, hem_curve=hem_curve)
     g.add(lod, "skirt", "CLOTH", symmetric(skirt), **hanging_binding(skirt_top, fit.hem))
     if lod < 2:
         g.add(lod, "piping", "TRIM", symmetric(piping), **hanging_binding(skirt_top, fit.hem))
-        lapel, lapel_trim = front_lapels(g.ref, fit.lapel_top + 0.025, fit.waist + 0.05, rows=8 if lod == 0 else 4, cols=4 if lod == 0 else 2,
-                                         top_a0=0.10, top_a1=0.78, bot_a0=0.03, bot_a1=0.22, ease=fit.body_ease + 0.008, piping_width=0.011)
+        lapel, lapel_trim = front_lapels(g.ref, fit.lapel_top + 0.025, fit.waist + 0.06, rows=8 if lod == 0 else 4, cols=4 if lod == 0 else 2,
+                                         top_a0=0.22, top_a1=0.68, bot_a0=0.08, bot_a1=0.22, ease=fit.body_ease + 0.008, piping_width=0.010)
         g.add(lod, "lapel", "LEATHER", symmetric(lapel), ("spine", "chest"))
         g.add(lod, "lapel_trim", "TRIM", symmetric(lapel_trim), ("spine", "chest"))
-        g.add(lod, "buckle", "TRIM", belt_buckle(g.ref, fit.waist + 0.02, 0.040, 0.034, 0.036), ("pelvis", "spine"))
+        g.add(lod, "buckle", "TRIM", belt_buckle(g.ref, fit.waist + 0.02, 0.042, 0.036, 0.036), ("pelvis", "spine"))
     g.add(lod, "belt", "LEATHER", belt(g.ref, fit.waist - 0.014, fit.waist + 0.054, settings["ring"], 0.024),
           ("pelvis", "spine"))
     rows, cols = settings["collar"]
     if rows:
-        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(fit.neck, rows, cols, 0.082, 0.024, 0.34, fit.body_ease)),
+        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(fit.neck, rows, cols, 0.062, 0.014, 0.38, fit.body_ease, back_rise=0.08)),
               ("neck", "chest", "shoulder"))
 
 

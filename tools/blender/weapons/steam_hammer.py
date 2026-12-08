@@ -21,8 +21,8 @@ DRUM_RADIUS = 0.125
 DRUM_HALF = 0.21
 RAM_STROKE = 0.05
 BAND_STATIONS = (0.07, 0.33, 0.68)
-CHAMBERS = ((0.11, 0.3), (0.36, 0.6))
-CHAMBER_RADIUS = 0.03
+CHAMBERS = ((0.14, 0.72),)
+CHAMBER_RADIUS = 0.033
 RIVETS_PER_ROW = 8
 
 
@@ -33,10 +33,10 @@ def head_frame(direction=(0, 1, 0)):
 def haft(model, d):
     model.add("haft", "METAL", tube(HAFT_RADIUS, HAFT_BOTTOM, HAFT_TOP, d["fine"], 0.003, frame((0, GRIP_Y, 0), (0, 0, 1))))
     model.add("grip", "CLOTH2", grip_wrap(-0.215, 0.035, 0.023, d["fine"], d["ridges"], 0.03))
-    brass = [collar(0.026, z, 0.02, d["fine"] + 2) for z in BAND_STATIONS] if d["detail"] else []
-    brass.append(lathe([(0, 0.0), (0.03, 0.0), (0.05, 0.05), (0.05, 0.075), (0, 0.075)], d["fine"] + 2,
+    brass = [collar(0.027, z, 0.022, d["fine"] + 2) for z in BAND_STATIONS] if d["detail"] else []
+    brass.append(lathe([(0, 0.0), (0.032, 0.0), (0.056, 0.05), (0.056, 0.082), (0, 0.082)], 8,
                        frame((0, GRIP_Y, HAFT_TOP - 0.06), (0, 0, 1))))
-    brass.append(pommel(-0.245, 0.024, d["fine"] + 2) if d["detail"] else
+    brass.append(pommel(-0.245, 0.026, d["fine"] + 2) if d["detail"] else
                  tube(0.025, -0.265, -0.225, d["fine"], 0.0, frame((0, GRIP_Y, 0), (0, 0, 1))))
     model.add("haft_brass", "TRIM", brass)
 
@@ -44,13 +44,13 @@ def haft(model, d):
 def chambers(model, d):
     glow, brass, iron = [], [], []
     for z0, z1 in CHAMBERS:
-        glow.append(tube(CHAMBER_RADIUS, z0, z1, d["fine"] + 2, 0.008 if d["detail"] else 0.0, frame((0, GRIP_Y, 0), (0, 0, 1))))
+        glow.append(tube(CHAMBER_RADIUS, z0, z1, d["fine"] + 2, 0.006 if d["detail"] else 0.0, frame((0, GRIP_Y, 0), (0, 0, 1))))
         if d["detail"]:
-            brass += [collar(CHAMBER_RADIUS * 1.3, z, 0.014, d["fine"] + 2) for z in (z0, z1)]
+            brass += [collar(CHAMBER_RADIUS * 1.32, z, 0.016, 8) for z in (z0, (z0 + z1) * 0.5, z1)]
             for k in range(4):
                 a = (k + 0.5) * math.pi / 2
-                x, y = CHAMBER_RADIUS * 1.12 * math.cos(a), GRIP_Y + CHAMBER_RADIUS * 1.12 * math.sin(a)
-                iron.append(box((x, y, (z0 + z1) / 2), (0.0035, 0.0035, (z1 - z0) / 2), 0.0, 1))
+                x, y = CHAMBER_RADIUS * 1.15 * math.cos(a), GRIP_Y + CHAMBER_RADIUS * 1.15 * math.sin(a)
+                iron.append(box((x, y, (z0 + z1) / 2), (0.0045, 0.0045, (z1 - z0) / 2), 0.0, 1))
     model.add("chambers", "GLOW", glow)
     if d["detail"]:
         model.add("chamber_collars", "TRIM", brass)
@@ -58,26 +58,34 @@ def chambers(model, d):
 
 
 def drum(model, d):
-    profile = [(0, -DRUM_HALF), (DRUM_RADIUS - 0.02, -DRUM_HALF), (DRUM_RADIUS, -DRUM_HALF + 0.02),
-               (DRUM_RADIUS, DRUM_HALF - 0.02), (DRUM_RADIUS - 0.02, DRUM_HALF), (0, DRUM_HALF)]
-    iron = [lathe(profile, d["round"], head_frame())]
+    facets = 8 if d["detail"] else 6
+    profile = [(0, -DRUM_HALF), (DRUM_RADIUS - 0.024, -DRUM_HALF), (DRUM_RADIUS + 0.006, -DRUM_HALF + 0.024),
+               (DRUM_RADIUS - 0.006, -0.09), (DRUM_RADIUS + 0.012, 0.0), (DRUM_RADIUS - 0.006, 0.09),
+               (DRUM_RADIUS + 0.006, DRUM_HALF - 0.024), (DRUM_RADIUS - 0.024, DRUM_HALF), (0, DRUM_HALF)]
+    iron = [lathe(profile, facets, head_frame())]
     if d["detail"]:
-        iron.append(tube(0.032, DRUM_HALF - 0.005, DRUM_HALF + 0.05, d["fine"], 0.004, head_frame()))
+        iron.append(tube(0.036, DRUM_HALF - 0.005, DRUM_HALF + 0.055, facets, 0.004, head_frame()))
     model.add("drum", "METAL", iron)
-    brass = [tube(DRUM_RADIUS + 0.007, y - 0.018, y + 0.018, d["round"], 0.0, head_frame())
-             for y in (-0.165, 0.165)]
+    brass = [tube(DRUM_RADIUS + 0.012, y - 0.022, y + 0.022, facets, 0.0, head_frame())
+             for y in (-0.165, 0.0, 0.165)]
     if d["detail"]:
-        brass.append(lathe([(0, 0), (0.042, 0), (0.046, 0.012), (0.03, 0.022), (0, 0.024)], d["fine"],
+        brass.append(lathe([(0, 0), (0.048, 0), (0.054, 0.014), (0.032, 0.028), (0, 0.034)], facets,
                            frame((HEAD[0], HEAD[1] + DRUM_HALF + 0.045, HEAD[2]), (0, 1, 0))))
     if d["rivets"]:
         for k in range(RIVETS_PER_ROW):
             a = 2 * math.pi * (k + 0.5) / RIVETS_PER_ROW
             normal = (math.sin(a), 0.0, math.cos(a))
-            for y in (-0.11, 0.11):
-                position = (HEAD[0] + normal[0] * DRUM_RADIUS, HEAD[1] + y, HEAD[2] + normal[2] * DRUM_RADIUS)
-                brass.append(rivet(position, normal, 0.0075, 6))
+            for y in (-0.165, 0.165):
+                position = (HEAD[0] + normal[0] * (DRUM_RADIUS + 0.012), HEAD[1] + y, HEAD[2] + normal[2] * (DRUM_RADIUS + 0.012))
+                brass.append(rivet(position, normal, 0.0085, 6))
     model.add("drum_brass", "TRIM", brass)
-    model.add("window", "GLOW", box((-DRUM_RADIUS + 0.004, GRIP_Y - 0.06, HEAD_Z), (0.006, 0.07, 0.028), 0.0, 1))
+    windows = [
+        box((-DRUM_RADIUS + 0.001, GRIP_Y - 0.075, HEAD_Z), (0.005, 0.036, 0.013), 0.0, 1),
+        box((DRUM_RADIUS - 0.001, GRIP_Y - 0.075, HEAD_Z), (0.005, 0.036, 0.013), 0.0, 1),
+        box((0.0, GRIP_Y - 0.075, HEAD_Z + DRUM_RADIUS - 0.001), (0.013, 0.036, 0.005), 0.0, 1),
+        box((0.0, GRIP_Y + 0.075, HEAD_Z + DRUM_RADIUS - 0.001), (0.013, 0.036, 0.005), 0.0, 1),
+    ]
+    model.add("window", "GLOW", windows)
 
 
 def ram(model, d):

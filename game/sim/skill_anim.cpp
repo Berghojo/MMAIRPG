@@ -333,11 +333,12 @@ void hipFan(SkillPose& p, float t, const SkillAnimTiming& tm) {
     const float r = tm.release, end = tm.length;
     p.rifleAim = true;
     p.rifleGrip = true;
-    p.recoil = 2.2f * recoilKick(t - r);
-    p.chestYaw = track(t, {{0, 0}, {r - 0.1f, -0.5f}, {r + 0.12f, 0.5f, E::Linear}, {r + 0.2f, 0.55f}, {end, 0}});
-    p.spinePitch = track(t, {{0, 0}, {r - 0.1f, 0.12f}, {end - 0.2f, 0.1f}, {end, 0}}) - 0.12f * recoilKick(t - r);
+    p.riflePitch = -0.08f;
+    p.recoil = 2.0f * recoilKick(t - r);
+    p.chestYaw = track(t, {{0, 0}, {r - 0.1f, -0.52f}, {r + 0.12f, 0.48f, E::Linear}, {r + 0.2f, 0.52f}, {end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {r - 0.1f, 0.14f}, {end - 0.2f, 0.1f}, {end, 0}}) - 0.12f * recoilKick(t - r);
     const float stance = bump(0.0f, r - 0.1f, end - 0.2f, end, t);
-    p.drop = 0.1f * stance;
+    p.drop = 0.12f * stance;
     p.lunge = -0.06f * recoilKick(t - r);
     braced(p, stance, 0.1f, -0.1f, 0.08f);
 }
@@ -345,8 +346,9 @@ void hipFan(SkillPose& p, float t, const SkillAnimTiming& tm) {
 void grenadeLob(SkillPose& p, float t, const SkillAnimTiming& tm) {
     const float r = tm.release, end = tm.length;
     p.leftWeight = envelope(t, end, 0.06f, 0.2f);
-    p.rightWeight = envelope(t, end, 0.1f, 0.2f) * 0.8f;
-    armR(p, 0.45f, -0.3f, 0.75f, 0.3f);
+    p.rightWeight = envelope(t, end, 0.1f, 0.2f) * 0.85f;
+    armR(p, 0.18f, -0.24f, 1.35f, 0.45f);
+    p.riflePitch = -0.45f;
     const float yank = bump(0.12f, 0.15f, 0.17f, 0.22f, t);
     armL(p, track(t, {{0, 0.2f}, {0.12f, 0.55f}, {0.2f, 0.7f}, {r - 0.06f, 2.7f}, {r, 2.0f, E::Out}, {r + 0.14f, 1.1f}, {end, 0.5f}}),
          track(t, {{0, 0.1f}, {0.12f, -0.25f}, {0.2f, 0.1f}, {r - 0.06f, 0.35f}, {r, 0.2f}, {end, 0.15f}}) + 0.2f * yank,
@@ -362,12 +364,13 @@ void recoilJump(SkillPose& p, float t, const SkillAnimTiming& tm) {
     const float r = tm.release, land = tm.impact(), end = tm.length;
     p.rifleAim = t < land + 0.1f;
     p.rifleGrip = p.rifleAim;
+    p.riflePitch = -0.58f * bump(0.0f, r * 0.6f, land - 0.05f, land + 0.12f, t);
     p.recoil = 2.5f * recoilKick(t - r);
     const float tau = std::clamp((t - r) / std::max(land - r, 1e-3f), 0.0f, 1.0f);
     const float air = t > r && t < land ? 1.0f : 0.0f;
     p.hop = 2.2f * tau * (1.0f - tau) * air;
     p.rightWeight = bump(land, land + 0.08f, end - 0.2f, end, t) * 0.8f;
-    armR(p, 0.6f, -0.35f, 1.1f, 0.2f);
+    armR(p, 0.22f, -0.25f, 1.45f, 0.65f);
     p.spinePitch = track(t, {{0, 0}, {r - 0.05f, 0.20f}, {r + 0.06f, -0.32f, E::Out}, {land - 0.05f, -0.14f}, {land + 0.06f, 0.45f, E::Out}, {end, 0}});
     p.chestYaw = 0.22f * air * std::sin(tau * mm::PI);
     p.headPitch = -0.14f * bump(r, r + 0.05f, land - 0.05f, land + 0.05f, t);
@@ -390,7 +393,7 @@ void scopeShot(SkillPose& p, float t, const SkillAnimTiming& tm) {
     p.rifleGrip = !cycling;
     const float bolt = bump(r + 0.12f, r + 0.18f, r + 0.3f, r + 0.38f, t);
     p.leftWeight = bolt;
-    armL(p, 1.15f - 0.25f * bump(r + 0.18f, r + 0.22f, r + 0.26f, r + 0.3f, t), -0.2f, 1.6f);
+    armL(p, 0.85f - 0.22f * bump(r + 0.18f, r + 0.22f, r + 0.26f, r + 0.3f, t), -0.35f, 1.85f);
     p.recoil = 2.3f * recoilKick(t - r);
     const float settle = bump(0.1f, r - 0.25f, r - 0.05f, r, t) * std::sin(t * 9.0f) * 0.025f;
     p.chestYaw = settle;

@@ -327,10 +327,11 @@ void parseMaterials(const JsonVal& root, std::vector<GlbMaterial>& out) {
                 gm.baseColor.z = bcf->arr[2].asFloat(1.0f);
                 gm.baseColor.w = bcf->arr.size() >= 4 ? bcf->arr[3].asFloat(1.0f) : 1.0f;
             }
-            if (const JsonVal* mf = pbr->get("metallicFactor")) gm.metallic = mf->asFloat(1.0f);
-            if (const JsonVal* rf = pbr->get("roughnessFactor")) gm.roughness = rf->asFloat(1.0f);
             gm.baseColorTex = readTextureInfoIndex(root, pbr, "baseColorTexture");
             gm.ormTex = readTextureInfoIndex(root, pbr, "metallicRoughnessTexture");
+            if (const JsonVal* mf = pbr->get("metallicFactor")) gm.metallic = mf->asFloat(1.0f);
+            else if (gm.ormTex >= 0) gm.metallic = 1.0f;
+            if (const JsonVal* rf = pbr->get("roughnessFactor")) gm.roughness = rf->asFloat(1.0f);
         }
         if (const JsonVal* nt = m.get("normalTexture")) {
             gm.normalTex = readTextureInfoIndex(root, &m, "normalTexture");
@@ -356,6 +357,9 @@ void parseMaterials(const JsonVal& root, std::vector<GlbMaterial>& out) {
                 const std::string s = lowerStr(sm->asStr());
                 if (s == "skin") gm.shadingModel = GlbShadingModel::Skin;
                 else if (s == "hair") gm.shadingModel = GlbShadingModel::Hair;
+                else if (s == "water") gm.shadingModel = GlbShadingModel::Water;
+                else if (s == "waterfall") gm.shadingModel = GlbShadingModel::Waterfall;
+                else if (s == "lava" || s == "molten") gm.shadingModel = GlbShadingModel::Lava;
             }
             if (const JsonVal* hb = ex->get("hideBodyMask")) {
                 if (hb->kind == JsonVal::Num) {
@@ -376,6 +380,12 @@ void parseMaterials(const JsonVal& root, std::vector<GlbMaterial>& out) {
                 gm.shadingModel = GlbShadingModel::Skin;
             else if (nmLower.find("hair") != std::string::npos || nmLower.find("beard") != std::string::npos)
                 gm.shadingModel = GlbShadingModel::Hair;
+            else if (nmLower.find("waterfall") != std::string::npos)
+                gm.shadingModel = GlbShadingModel::Waterfall;
+            else if (nmLower == "water" || nmLower.find("harbor_water") != std::string::npos)
+                gm.shadingModel = GlbShadingModel::Water;
+            else if (nmLower == "lava" || nmLower == "molten" || nmLower.find("lava_") != std::string::npos)
+                gm.shadingModel = GlbShadingModel::Lava;
         }
     }
 }

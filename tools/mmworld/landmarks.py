@@ -107,6 +107,17 @@ def clocktower_imperial():
     m.cylinder("brass", (0, 54.6, 0), 0.34, 4.2, 8, top_radius=0.06)
     m.dome("lamp_glow", (0, 56.6, 0), 0.55, 0.55, 10, 4)
     m.dome("lamp_glow", (0, 56.6, 0), 0.55, -0.55, 10, 3, flip=True)
+    for sx in (-1, 1):
+        bx = sx * 9.2
+        m.box("ashlar_dark", (bx - 2.6, -1.5, -2.8), (bx + 2.6, 2.2, 2.8))
+        m.box("ashlar", (bx - 2.2, 2.2, -2.4), (bx + 2.2, 22.0, 2.4))
+        m.box("brass", (bx - 2.5, 21.8, -2.6), (bx + 2.5, 22.5, 2.6))
+        m.cone("copper", (bx, 22.5, 0.0), 2.6, 13.5, 8)
+        m.cylinder("brass", (bx, 35.8, 0.0), 0.14, 3.0, 6, top_radius=0.03)
+        m.segment_box("ashlar", (bx - sx * 2.0, 14.0, 0.0), (sx * 4.4, 21.0, 0.0), 1.4, 1.8)
+        m.box("lamp_glow", (bx - 0.65, 11.0, -2.48), (bx + 0.65, 18.0, 2.48), faces="zZ")
+        m.quad("fabric_red", (bx - 0.9, 10.2, 2.55), (bx + 0.9, 10.2, 2.55), (bx + 0.9, 3.6, 2.55), (bx - 0.9, 3.6, 2.55), facing=(0, 0, 1))
+        m.quad("fabric_red", (bx + 0.9, 10.2, -2.55), (bx - 0.9, 10.2, -2.55), (bx - 0.9, 3.6, -2.55), (bx + 0.9, 3.6, -2.55), facing=(0, 0, -1))
     return m
 
 
@@ -343,6 +354,18 @@ def reactor_cathedral():
     m.cylinder("iron", (0, 51.4, 0), 1.2, 7.2, 10, top_radius=0.22)
     m.dome("reactor", (0, 58.2, 0), 1.4, 1.4, 12, 4)
     m.dome("reactor", (0, 58.2, 0), 1.4, -1.4, 12, 3, flip=True)
+    for k in range(4):
+        a = k * math.pi / 2.0
+        ca, sa = math.cos(a), math.sin(a)
+        tx, tz = -sa, ca
+        r = 10.1
+        cx, cz = ca * r, sa * r
+        p0 = (cx - tx * 1.1, 17.5, cz - tz * 1.1)
+        p1 = (cx + tx * 1.1, 17.5, cz + tz * 1.1)
+        p2 = (cx + tx * 1.1, 9.2, cz + tz * 1.1)
+        p3 = (cx - tx * 1.1, 9.2, cz - tz * 1.1)
+        m.quad("fabric_red", p0, p1, p2, p3, facing=(ca, 0.0, sa))
+        m.quad("fabric_red", p1, p0, p3, p2, facing=(-ca, 0.0, -sa))
     return m
 
 

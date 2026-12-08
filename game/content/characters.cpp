@@ -117,10 +117,39 @@ float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
     return density;
 }
 
-void hairShadow(const std::vector<Layer>& layers, MeshData& skin) {
+void hairShadow(const Sculptor& S, MeshData& skin) {
     for (MeshVertex& v : skin.vertices) {
-        const float density = hairShadowDensity(layers, {v.px, v.py, v.pz});
+        const float density = hairShadowDensity(S.layers, {v.px, v.py, v.pz});
         v.r = std::max(v.r, uint8_t(std::lround(255.0f * density)));
+    }
+    if (!S.mh) return;
+    const float minHairY = S.mh->eyeMid.y + 0.03f;
+    const float fade = HAIRLINE_FADE * 1.4f;
+    const float fade2 = fade * fade;
+    for (const Sculptor::Modelled& part : S.modelled) {
+        if (part.slot != HAIR || part.soup.p.empty()) continue;
+        Vec3 lo = part.soup.p[0], hi = part.soup.p[0];
+        for (const Vec3& p : part.soup.p) {
+            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+            hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+        }
+        if (hi.y < minHairY) continue;
+        for (MeshVertex& v : skin.vertices) {
+            if (v.py < S.mh->eyeMid.y - 0.02f) continue;
+            if (v.px < lo.x - fade || v.px > hi.x + fade || v.py < lo.y - fade || v.py > hi.y + fade || v.pz < lo.z - fade || v.pz > hi.z + fade) continue;
+            const Vec3 vp{v.px, v.py, v.pz};
+            float best2 = fade2;
+            for (const Vec3& hp : part.soup.p) {
+                const Vec3 d = vp - hp;
+                const float d2 = dot(d, d);
+                if (d2 < best2) best2 = d2;
+            }
+            if (best2 < fade2) {
+                const float t = std::clamp(1.0f - std::sqrt(best2) / fade, 0.0f, 1.0f);
+                const float nearHair = t * t * (3.0f - 2.0f * t);
+                v.r = std::max(v.r, uint8_t(std::lround(255.0f * nearHair)));
+            }
+        }
     }
 }
 
@@ -256,7 +285,7 @@ void bakeSkinContactAO(const Sculptor& S, const std::vector<const MeshData*>& ga
                 contact = std::max(contact, smooth * side);
             }
         }
-        aoMul[wi] = (1.0f - 0.28f * cavity) * (1.0f - 0.42f * contact);
+        aoMul[wi] = (1.0f - 0.20f * cavity) * (1.0f - 0.32f * contact);
     }
     std::vector<float> tmp(nw);
     for (int pass = 0; pass < 2; ++pass) {
@@ -273,14 +302,11 @@ void bakeSkinContactAO(const Sculptor& S, const std::vector<const MeshData*>& ga
     }
     for (size_t i = 0; i < nv; ++i) {
         MeshVertex& v = skin.vertices[i];
-        v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * aoMul[wid[i]]), 62l, 255l));
+        v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * aoMul[wid[i]]), 88l, 255l));
     }
 }
 
-/** The MakeHuman meshes of a human: occlusion from the sculpted layers (clothes, hair), skin hidden under
- * them and limbs replaced by prosthetics are dropped. Equipment sits only a few millimetres over the
- * skin, so skin counts as covered by them from 1.5 mm on (no skin pokes through the thin base layer). */
-MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
+MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src, bool skipLegacyOutfitCull = false) {
     const HumanoidRig& r = S.r;
     std::vector<uint8_t> hidden(src.vertices.size());
     MeshData md = src;
@@ -290,18 +316,21 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
         const float nx = float(int32_t(v.normal << 22) >> 22) / 511.0f, ny = float(int32_t(v.normal << 12) >> 22) / 511.0f,
                     nz = float(int32_t(v.normal << 2) >> 22) / 511.0f;
         const Vec3 n = normalize(Vec3{nx, ny, nz});
-        float occ = 0;
-        for (float hh : {0.012f, 0.025f, 0.05f, 0.1f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, true)) / hh, 0.0f, 1.0f);
-        v.ao = uint8_t(std::lround(255.0f * (1.0f - 0.85f * occ / 4.0f)));
-        hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.004f;
-        if (!hidden[i])
-            for (const Layer& L : S.layers)
-                if (L.equip >= 0 && !L.proxy && p.x >= L.lo.x && p.x <= L.hi.x && p.y >= L.lo.y && p.y <= L.hi.y && p.z >= L.lo.z &&
-                    p.z <= L.hi.z && L.eval(p, 0) < -0.0015f) {
-                    hidden[i] = 1;
-                    break;
-                }
-        // prosthetic limbs: the flesh below the socket goes
+        if (!skipLegacyOutfitCull) {
+            float occ = 0;
+            for (float hh : {0.012f, 0.025f, 0.05f, 0.1f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, false)) / hh, 0.0f, 1.0f);
+            v.ao = uint8_t(std::lround(255.0f * (1.0f - 0.72f * occ / 4.0f)));
+            hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.004f;
+            if (!hidden[i])
+                for (const Layer& L : S.layers)
+                    if (L.equip >= 0 && !L.proxy && p.x >= L.lo.x && p.x <= L.hi.x && p.y >= L.lo.y && p.y <= L.hi.y && p.z >= L.lo.z &&
+                        p.z <= L.hi.z && L.eval(p, 0) < -0.0015f) {
+                        hidden[i] = 1;
+                        break;
+                    }
+        } else {
+            v.ao = 255;
+        }
         const SkinInfluence& sk = src.skin[i];
         for (int s = 0; s < 2; ++s) {
             const int b = sk.bone[0];
@@ -1203,21 +1232,22 @@ struct FaceSliderValue {
 };
 
 constexpr FaceSliderValue SCHUETZE_FACE[] = {
-    {SL_FOREHEAD, 0.55f},    {SL_JAW, 0.58f},         {SL_JAW_TAPER, 0.62f},    {SL_CHEEKS, 0.36f},
-    {SL_BROWS, 0.74f},       {SL_BROW_HEIGHT, 0.46f}, {SL_BROW_DEPTH, 0.62f},   {SL_EYE_SIZE, 0.8f},
-    {SL_EYE_SPACING, 0.66f}, {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},    {SL_EYE_OPEN, 0.44f},
-    {SL_NOSE_WIDTH, 0.38f},  {SL_MOUTH_WIDTH, 0.42f}, {SL_MOUTH_HEIGHT, 0.66f}, {SL_LIP_UPPER, 0.3f},
-    {SL_LIP_LOWER, 0.42f},   {SL_UPPER_LIP_HEIGHT, 0.33f}, {SL_BROW_SOFTNESS, 0.66f},
+    {SL_FOREHEAD, 0.55f},    {SL_JAW, 0.64f},         {SL_JAW_TAPER, 0.58f},    {SL_CHEEKS, 0.30f},
+    {SL_CHEEKBONES, 0.72f},  {SL_BROWS, 0.76f},       {SL_BROW_HEIGHT, 0.48f},  {SL_BROW_DEPTH, 0.64f},
+    {SL_EYE_SIZE, 0.78f},    {SL_EYE_SPACING, 0.64f}, {SL_EYE_HEIGHT, 0.56f},   {SL_EYE_DEPTH, 0.40f},
+    {SL_EYE_OPEN, 0.54f},    {SL_NOSE_WIDTH, 0.38f},  {SL_MOUTH_WIDTH, 0.44f},  {SL_MOUTH_HEIGHT, 0.64f},
+    {SL_LIP_UPPER, 0.34f},   {SL_LIP_LOWER, 0.44f},   {SL_UPPER_LIP_HEIGHT, 0.34f}, {SL_BROW_SOFTNESS, 0.36f},
+    {SL_EYE_SHADOW, 0.28f},
 };
 
 constexpr FaceSliderValue SCHUETZIN_FACE[] = {
-    {SL_FACE_WIDTH, 0.45f},  {SL_FOREHEAD, 0.498f},    {SL_JAW, 0.3f},           {SL_JAW_TAPER, 0.95f},
-    {SL_CHIN_LENGTH, 0.62f}, {SL_CHEEKBONES, 0.66f},  {SL_CHEEKS, 0.26f},       {SL_BROWS, 0.6f},
-    {SL_BROW_LEVEL, 0.85f},  {SL_LASHES, 0.75f},      {SL_EYE_SIZE, 0.76f},     {SL_EYE_SPACING, 0.78f},
-    {SL_EYE_HEIGHT, 0.56f},  {SL_EYE_DEPTH, 0.38f},   {SL_EYE_OPEN, 0.4f},      {SL_NOSE_LENGTH, 0.46f},
-    {SL_NOSE_WIDTH, 0.4f},   {SL_NOSE_TIP, 0.56f},    {SL_MOUTH_WIDTH, 0.4f},   {SL_MOUTH_HEIGHT, 0.44f},
-    {SL_LIP_UPPER, 0.31f},   {SL_LIP_LOWER, 0.52f},    {SL_UPPER_LIP_HEIGHT, 0.12f}, {SL_JOWL_SLIM, 0.9f},
-    {SL_CHIN_JUT, 0.6f},     {SL_BROW_SOFTNESS, 0.8f}, {SL_EYE_SHADOW, 0.9f},
+    {SL_FACE_WIDTH, 0.43f},  {SL_FOREHEAD, 0.49f},    {SL_JAW, 0.28f},          {SL_JAW_TAPER, 0.94f},
+    {SL_CHIN_LENGTH, 0.58f}, {SL_CHEEKBONES, 0.72f},  {SL_CHEEKS, 0.24f},       {SL_BROWS, 0.58f},
+    {SL_BROW_LEVEL, 0.86f},  {SL_LASHES, 0.90f},      {SL_EYE_SIZE, 0.86f},     {SL_EYE_SPACING, 0.72f},
+    {SL_EYE_HEIGHT, 0.55f},  {SL_EYE_DEPTH, 0.38f},   {SL_EYE_OPEN, 0.50f},     {SL_EYE_TILT, 0.60f},
+    {SL_NOSE_LENGTH, 0.45f}, {SL_NOSE_WIDTH, 0.36f},  {SL_NOSE_TIP, 0.56f},     {SL_MOUTH_WIDTH, 0.42f},
+    {SL_MOUTH_HEIGHT, 0.46f},{SL_LIP_UPPER, 0.42f},   {SL_LIP_LOWER, 0.56f},    {SL_UPPER_LIP_HEIGHT, 0.16f},
+    {SL_JOWL_SLIM, 0.92f},   {SL_CHIN_JUT, 0.56f},    {SL_BROW_SOFTNESS, 0.52f},{SL_EYE_SHADOW, 0.86f},
 };
 
 template <size_t N>
@@ -1236,15 +1266,14 @@ Appearance archetypeAppearance(Archetype a) {
     auto col = [&](ColourSlot c, int v) { p.colours[c] = uint8_t(v); };
     auto sl = [&](Slider k, float v) { p.set(k, v); };
     switch (a) {
-        // The four class looks follow the concept art in docs/concept/classes_all.png (party.cpp: look 0..3).
         case Archetype::Hero:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.12f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.78f), sl(SL_AGE, 0.45f), sl(SL_FACE_LENGTH, 0.58f);
-            sl(SL_SHOULDERS, 0.68f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.2f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.16f);
+            sl(SL_BUILD, 0.10f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.34f), sl(SL_HEIGHT, 0.80f), sl(SL_AGE, 0.45f), sl(SL_FACE_LENGTH, 0.58f);
+            sl(SL_SHOULDERS, 0.82f), sl(SL_CHEST, 0.94f), sl(SL_WAIST, 0.46f), sl(SL_ARMS, 0.85f), sl(SL_LEGS, 1.0f), sl(SL_NECK, 0.9f), sl(SL_HEAD, 0.16f);
             applyFace(p, SCHUETZE_FACE);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::GroomedBeard));
-            wear({IT_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_QUIVER, IT_RIFLE});
+            wear({IT_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
@@ -1256,13 +1285,15 @@ Appearance archetypeAppearance(Archetype a) {
             applyFace(p, SCHUETZIN_FACE);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
-            wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_QUIVER, IT_RIFLE});
+            wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_RIFLE});
             col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Vanguard:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.52f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.34f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_JAW, 0.7f);
+            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.52f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.34f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f);
+            applyFace(p, SCHUETZE_FACE);
+            sl(SL_JAW, 0.72f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
             col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
@@ -1271,9 +1302,8 @@ Appearance archetypeAppearance(Archetype a) {
         case Archetype::Shieldmaiden:
             p.species = Species::Human;
             sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.50f), sl(SL_ARMS, 0.44f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f), sl(SL_AGE, 0.4f);
-            sl(SL_CHEEKBONES, 0.72f), sl(SL_JAW, 0.36f), sl(SL_JAW_TAPER, 0.82f), sl(SL_JOWL_SLIM, 0.80f), sl(SL_CHEEKS, 0.28f), sl(SL_NECK, 0.34f);
-            sl(SL_EYE_SIZE, 0.72f), sl(SL_EYE_OPEN, 0.42f), sl(SL_EYE_TILT, 0.58f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_LASHES, 0.82f);
-            sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
+            applyFace(p, SCHUETZIN_FACE);
+            sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
@@ -1282,10 +1312,9 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Mender:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.35f), sl(SL_CHEEKBONES, 0.68f), sl(SL_LASHES, 0.80f), sl(SL_LIP_UPPER, 0.55f);
-            sl(SL_FACE_WIDTH, 0.45f), sl(SL_JAW, 0.30f), sl(SL_JAW_TAPER, 0.86f), sl(SL_JOWL_SLIM, 0.82f), sl(SL_CHEEKS, 0.26f), sl(SL_NECK, 0.34f);
-            sl(SL_EYE_SIZE, 0.74f), sl(SL_EYE_OPEN, 0.42f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
-            sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f);
+            sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.35f);
+            applyFace(p, SCHUETZIN_FACE);
+            sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
@@ -1294,7 +1323,9 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Surgeon:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.90f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.84f), sl(SL_CHEST, 0.92f), sl(SL_WAIST, 0.24f), sl(SL_ARMS, 0.78f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.24f), sl(SL_AGE, 0.45f), sl(SL_JAW, 0.66f);
+            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.90f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.84f), sl(SL_CHEST, 0.92f), sl(SL_WAIST, 0.24f), sl(SL_ARMS, 0.78f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.24f), sl(SL_AGE, 0.45f);
+            applyFace(p, SCHUETZE_FACE);
+            sl(SL_JAW, 0.66f);
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_FIELD_COAT, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_ROUNDED_PAULDRONS, IT_AETHER_PACK, IT_LANTERN_STAFF});
@@ -1303,10 +1334,9 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Striker:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f), sl(SL_CHEEKBONES, 0.72f), sl(SL_EYE_TILT, 0.60f);
-            sl(SL_FACE_WIDTH, 0.44f), sl(SL_JAW, 0.30f), sl(SL_JAW_TAPER, 0.88f), sl(SL_JOWL_SLIM, 0.82f), sl(SL_CHEEKS, 0.24f), sl(SL_NECK, 0.34f);
-            sl(SL_EYE_SIZE, 0.74f), sl(SL_EYE_OPEN, 0.42f), sl(SL_NOSE_WIDTH, 0.40f), sl(SL_MOUTH_WIDTH, 0.42f);
-            sl(SL_LASHES, 0.78f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.36f);
+            sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f);
+            applyFace(p, SCHUETZIN_FACE);
+            sl(SL_EYE_TILT, 0.64f), sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.36f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
@@ -1315,10 +1345,12 @@ Appearance archetypeAppearance(Archetype a) {
             break;
         case Archetype::Reaver:
             p.species = Species::Human;
-            sl(SL_BUILD, 0.06f), sl(SL_MUSCLE, 0.96f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.90f), sl(SL_CHEST, 0.96f), sl(SL_WAIST, 0.20f), sl(SL_ARMS, 0.82f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_AGE, 0.35f), sl(SL_JAW, 0.7f);
-            st(SC::Hair, int(Hair::Cropped));
-            st(SC::FacialHair, int(FacialHair::Goatee));
-            wear({IT_ASSASSIN_HOOD, IT_LEATHER_ARMOUR, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
+            sl(SL_BUILD, 0.06f), sl(SL_MUSCLE, 0.96f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.90f), sl(SL_CHEST, 0.96f), sl(SL_WAIST, 0.20f), sl(SL_ARMS, 0.82f), sl(SL_LEGS, 0.92f), sl(SL_HEAD, 0.22f), sl(SL_AGE, 0.35f);
+            applyFace(p, SCHUETZE_FACE);
+            sl(SL_JAW, 0.70f);
+            st(SC::Hair, int(Hair::SweptBack));
+            st(SC::FacialHair, int(FacialHair::GroomedBeard));
+            wear({IT_LEATHER_ARMOUR, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
@@ -1591,13 +1623,15 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
-            MeshData fitted = fitMakeHumanMesh(S, src);
-            if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
-            if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted);
+            const char* pbrCheck = heroGlbPath(a);
+            const bool hasPbrOutfit = pbrCheck && !resolveAssetPath(std::string("models/outfits_pbr/") + std::string(pbrCheck).substr(18)).empty();
+            MeshData fitted = fitMakeHumanMesh(S, src, hasPbrOutfit && slots[k] == SKIN);
+            if (glbLoaded && slots[k] == SKIN && !hasPbrOutfit) cullOccludedSkin(nearOutfit(m), fitted);
+            if (slots[k] == SKIN && !garments[0].empty() && !hasPbrOutfit) cullOccludedSkin(meshesOf(garments[0]), fitted);
             if (slots[k] == SKIN && !glbLoaded) {
                 cullSkinUnderModelledHeadwear(S, fitted);
-                hairShadow(S.layers, fitted);
-                bakeSkinContactAO(S, meshesOf(garments[0]), fitted);
+                hairShadow(S, fitted);
+                if (!hasPbrOutfit) bakeSkinContactAO(S, meshesOf(garments[0]), fitted);
             }
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0005f, 0.003f, 0.007f};
@@ -1650,8 +1684,14 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     s.weight[0] = uint8_t(255 - w2);
                 }
             }
+            const Vec3 headC = S.P(S.r.head, {0.0f, 0.123f, -0.016f});
             for (MeshVertex& v : md.vertices) {
                 v.g = pieceTag(part.equip);
+                if (part.slot == HAIR) {
+                    const Vec3 d = Vec3{v.px, v.py, v.pz} - headC;
+                    v.u = std::atan2(d.x, d.z) * (1.8f / mm::PI);
+                    v.v = 1.2f - d.y * 6.0f + d.z * 1.2f;
+                }
                 const float ground = 0.82f + 0.18f * std::clamp((v.py - 0.12f) / 1.35f, 0.0f, 1.0f);
                 v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * ground), 48l, 255l));
             }

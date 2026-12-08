@@ -152,7 +152,10 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
 
 void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool, bool heroes) {
     for (const char* extra : {"models/characters/street_walker.glb", "models/characters/raid_boss_0.glb",
-                              "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb"})
+                              "models/characters/raid_boss_1.glb", "models/characters/raid_boss_2.glb",
+                              "models/weapons_legendary/leg_aether_rifle.glb", "models/weapons_legendary/leg_abyssal_hammer.glb",
+                              "models/weapons_legendary/leg_aegis_shield.glb", "models/weapons_legendary/leg_seraph_staff.glb",
+                              "models/weapons_legendary/leg_eclipse_blade.glb"})
         preloadGlb(extra, pool);
     if (!heroes) return;
     for (const char* b : {"models/bodies/human_m.glb", "models/bodies/human_f.glb", "models/bodies/automaton.glb", "models/bodies/ratfolk.glb"})
@@ -231,6 +234,19 @@ void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
 const UploadedGlb* PbrAssetBank::find(const std::string& relPath) const {
     auto it = glbs_.find(relPath);
     return it == glbs_.end() ? nullptr : &it->second;
+}
+
+const UploadedGlb* PbrAssetBank::findOrLoad(const std::string& relPath, MeshPool& pool, PbrMaterialLibrary& lib) {
+    if (const UploadedGlb* g = find(relPath)) return g;
+    if (missing_.count(relPath) != 0) return nullptr;
+    const UploadedGlb* g = preloadGlb(relPath, pool);
+    if (!g) {
+        missing_.insert(relPath);
+        return nullptr;
+    }
+    pool.upload();
+    registerMaterials(lib);
+    return g;
 }
 
 const Skeleton& PbrAssetBank::skeleton() const { return extendedHumanoidSkeleton(); }
