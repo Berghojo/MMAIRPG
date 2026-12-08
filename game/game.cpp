@@ -1329,11 +1329,17 @@ void Game::update(float dt) {
 }
 
 // ---- NPC: townsfolk
+namespace {
+constexpr int NPC_DEFAULT_COUNT = 400;  // GameOptions::npcs default: the bubble target scales with the chosen count
+}
+
 void Game::updateNpcs(float dt) {
     if (!npcs_ || !crowd_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
         npcs_->populate(count, hours_, districtWardrobe(map_.id).roles);
+        npcs_->bubbleTarget = std::max(1, int(std::lround(float(NPC_BUBBLE_TARGET) * map_.info().townsfolk * float(opts_.npcs) / float(NPC_DEFAULT_COUNT))));
+        npcs_->bubbleNearTarget = std::max(1, int(std::lround(float(NPC_BUBBLE_NEAR_TARGET) * map_.info().townsfolk * float(opts_.npcs) / float(NPC_DEFAULT_COUNT))));
         crowd_->restart(map_.id);
         crowd_->prepare(*npcs_);
         npcsPopulated_ = true;

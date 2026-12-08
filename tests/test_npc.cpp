@@ -46,14 +46,14 @@ struct Town {
     game::CityNav nav;
     std::unique_ptr<game::NpcSim> npcs;
     Vec2 spawn;
-    explicit Town(int blocks = 3, uint32_t seed = 7) {
+    explicit Town(int blocks = 3, uint32_t seed = 7, Vec2 shift = {0, 0}) {
         hf.seed = 1;
         world = std::make_unique<game::WorldSim>(hf, 1, [](float, float, float, std::vector<Collider>&) {});
         world->enemyGroupsTarget = 0;
         spawn = world->findSpawn(0, 0);
         world->spawnPlayer("P", spawn);
         const float size = float(blocks) * 33.0f;
-        nav = game::makeTestTown(spawn - Vec2{size * 0.5f, size * 0.5f}, blocks, blocks);
+        nav = game::makeTestTown(spawn - Vec2{size * 0.5f, size * 0.5f} + shift, blocks, blocks);
         const Heightfield* h = &hf;
         game::NpcWorld w;
         w.height = [h](float x, float z) { return h->height(x, z); };
@@ -845,3 +845,94 @@ TEST("Bezirke: NpcSim::populate richtet Rollenanteile nach dem NpcRoleMix des Be
     CHECK(countRole(tiefe, game::NpcRole::Beggar) > countRole(innen, game::NpcRole::Beggar));
 }
 
+
+namespace {
+constexpr int DENSITY_BLOCKS = 30;
+constexpr int DENSITY_COUNT = 260;
+constexpr float DENSITY_DT = 0.1f;
+constexpr float DENSITY_HOUR = 11.0f;
+constexpr float DENSITY_SAMPLE_EVERY = 60.0f;
+constexpr Vec2 DENSITY_SHIFT = {180.0f, 130.0f};
+
+struct DensityReport {
+    float r30 = 0, r60 = 0, r120 = 0, r80min = 1e9f;
+    double msPerTick = 0;
+    uint64_t hash = 0;
+};
+
+DensityReport measureDensity(int bubble, float seconds, bool print = false) {
+    Town t(DENSITY_BLOCKS, 7, DENSITY_SHIFT);
+    t.npcs->bubbleTarget = bubble;
+    t.npcs->bubbleNearTarget = bubble > 0 ? game::NPC_BUBBLE_NEAR_TARGET : 0;
+    t.npcs->populate(DENSITY_COUNT, DENSITY_HOUR, {});
+    const Vec2 at = t.spawn;
+    DensityReport rep;
+    int samples = 0;
+    double ms = 0;
+    const int ticks = int(seconds / DENSITY_DT);
+    const int every = int(DENSITY_SAMPLE_EVERY / DENSITY_DT);
+    for (int i = 1; i <= ticks; ++i) {
+        t.world->update(DENSITY_DT, {});
+        t.npcs->update(DENSITY_DT, DENSITY_HOUR, t.world.get(), &jobs());
+        ms += t.npcs->profile().totalMs;
+        if (i % every != 0) continue;
+        int c30 = 0, c60 = 0, c80 = 0, c120 = 0;
+        for (const game::Npc& n : t.npcs->npcs()) {
+            if (n.hidden || n.indoors) continue;
+            const float d = length(n.pos - at);
+            c30 += d < 30, c60 += d < 60, c80 += d < 80, c120 += d < 120;
+        }
+        rep.r30 += float(c30), rep.r60 += float(c60), rep.r120 += float(c120);
+        rep.r80min = std::min(rep.r80min, float(c80));
+        ++samples;
+    }
+    rep.r30 /= float(samples), rep.r60 /= float(samples), rep.r120 /= float(samples);
+    rep.msPerTick = ms / double(ticks);
+    rep.hash = t.npcs->stateHash();
+    if (print)
+        std::printf("[NPC-Dichte] bubble=%d: mean within 30 m %.1f, 60 m %.1f, 120 m %.1f, min within 80 m %.0f, %.3f ms/tick\n", bubble, rep.r30,
+                    rep.r60, rep.r120, rep.r80min, rep.msPerTick);
+    return rep;
+}
+}  // namespace
+
+TEST("NPC-Dichte: um den Spieler sind genug Stadtbewohner") {
+    const DensityReport off = measureDensity(0, 900.0f, true);
+    const DensityReport on = measureDensity(game::NPC_BUBBLE_TARGET, 900.0f, true);
+    CHECK(on.r30 >= 12.0f);
+    CHECK(on.r60 > off.r60 * 1.5f);
+    CHECK(on.r120 > off.r120);
+    CHECK(on.r80min >= float(game::NPC_BUBBLE_TARGET) * 0.6f);
+}
+
+TEST("NPC-Dichte: Stadtbewohner bleiben deterministisch beim Nachruecken") {
+    const DensityReport a = measureDensity(game::NPC_BUBBLE_TARGET, 240.0f);
+    const DensityReport b = measureDensity(game::NPC_BUBBLE_TARGET, 240.0f);
+    CHECK_EQ(a.hash, b.hash);
+    CHECK_EQ(a.r60, b.r60);
+}
+
+TEST("NPC-Dichte: nachgerueckte Stadtbewohner erscheinen ausserhalb der Nahzone und nie im Nichts") {
+    Town t(DENSITY_BLOCKS, 7, DENSITY_SHIFT);
+    t.npcs->bubbleTarget = game::NPC_BUBBLE_TARGET;
+    t.npcs->bubbleNearTarget = game::NPC_BUBBLE_NEAR_TARGET;
+    t.npcs->populate(DENSITY_COUNT, DENSITY_HOUR, {});
+    std::vector<Vec2> before;
+    for (const game::Npc& n : t.npcs->npcs()) before.push_back(n.pos);
+    t.world->update(0.5f, {});
+    t.npcs->update(0.5f, DENSITY_HOUR, t.world.get(), &jobs());
+    int moved = 0;
+    for (size_t i = 0; i < before.size(); ++i) {
+        const game::Npc& n = t.npcs->npcs()[i];
+        if (length(n.pos - before[i]) < 20.0f) continue;
+        ++moved;
+        const float d = length(n.pos - t.spawn);
+        CHECK(d >= game::NPC_BUBBLE_SPAWN_MIN_HIDDEN - 1.0f);
+        CHECK(d <= game::NPC_BUBBLE_RADIUS + 1.0f);
+        CHECK(!n.hidden && !n.indoors);
+        CHECK(t.npcs->nav().nearestNode(n.pos) >= 0);
+        CHECK(n.role != NpcRole::Guard && n.role != NpcRole::Vendor && n.role != NpcRole::Lamplighter);
+    }
+    CHECK(moved > 0);
+    CHECK(moved <= game::NPC_BUBBLE_PER_PASS);
+}
