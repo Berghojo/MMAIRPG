@@ -141,6 +141,7 @@ layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat
 layout(std430, binding = 14) readonly buffer ReflProbes { uvec4 u_probeCount; ReflProbe u_probes[]; };
 
 uniform int u_isCharacterPass;
+uniform vec4 u_cameraCutaway;
 
 in vec3 v_world;
 in vec3 v_normal;
@@ -152,6 +153,16 @@ flat in int v_inst;
 
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+
+float bayer4x4(ivec2 p) {
+  const float m[16] = float[16](
+    0.0 / 16.0, 8.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0,
+    12.0 / 16.0, 4.0 / 16.0, 14.0 / 16.0, 6.0 / 16.0,
+    3.0 / 16.0, 11.0 / 16.0, 1.0 / 16.0, 9.0 / 16.0,
+    15.0 / 16.0, 7.0 / 16.0, 13.0 / 16.0, 5.0 / 16.0
+  );
+  return m[(p.y & 3) * 4 + (p.x & 3)];
+}
 
 vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
   localBoost = 1.0;
@@ -180,6 +191,20 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
 }
 
 void main() {
+  if (u_isCharacterPass == 0 && u_cameraCutaway.w > 0.0 && v_world.y > u_cameraCutaway.y - 0.95) {
+    vec3 seg = u_cameraCutaway.xyz - u_camPos.xyz;
+    float segLen2 = dot(seg, seg);
+    if (segLen2 > 0.04) {
+      float t = dot(v_world - u_camPos.xyz, seg) / segLen2;
+      if (t > 0.02 && t < 0.92) {
+        vec3 closest = u_camPos.xyz + seg * t;
+        float dist = length(v_world - closest);
+        float cut = 1.0 - smoothstep(u_cameraCutaway.w * 0.45, u_cameraCutaway.w, dist);
+        if (cut > bayer4x4(ivec2(gl_FragCoord.xy))) discard;
+      }
+    }
+  }
+
   PbrInstance inst = u_pbrInst[v_inst];
   PbrMaterial mat = u_pbrMat[inst.meta.y];
 
@@ -219,6 +244,48 @@ void main() {
   vec3 emissive = mat.emissiveCutoff.rgb;
   if ((mat.flags & 2u) != 0u) emissive *= texture(u_pbrEmissive, v_uv).rgb;
 
+  if (mat.shadingModel == 3u) {
+    vec2 wp = v_world.xz;
+    float p1 = dot(wp, vec2(0.37, 0.21)) + u_time * 1.15;
+    float p2 = dot(wp, vec2(-0.29, 0.44)) - u_time * 0.95;
+    float p3 = dot(wp, vec2(0.81, -0.53)) + u_time * 1.85;
+    float p4 = dot(wp, vec2(-1.35, -0.97)) - u_time * 2.40;
+    vec2 grad = vec2(0.37, 0.21) * cos(p1) * 0.042
+              + vec2(-0.29, 0.44) * cos(p2) * 0.038
+              + vec2(0.81, -0.53) * cos(p3) * 0.020
+              + vec2(-1.35, -0.97) * cos(p4) * 0.011;
+    vec3 wN = normalize(vec3(-grad.x, 1.0, -grad.y));
+    Nw = normalize(mix(Nw, wN, 0.88));
+    albedo = mix(albedo * 0.55, vec3(0.03, 0.11, 0.16), 0.65);
+    rough = 0.055;
+    metal = 0.02;
+    ao = 1.0;
+  } else if (mat.shadingModel == 4u) {
+    float horiz = v_world.x * 0.55 + v_world.z * 0.55;
+    float fall = v_world.y * 0.42 + u_time * 3.8;
+    float f1 = sin(horiz * 3.6 + sin(fall * 1.4)) * 0.5 + 0.5;
+    float f2 = sin(horiz * 7.2 - fall * 2.3) * 0.5 + 0.5;
+    float streak = smoothstep(0.22, 0.88, f1 * 0.62 + f2 * 0.48);
+    albedo = mix(vec3(0.06, 0.36, 0.42), vec3(0.56, 0.94, 0.96), streak);
+    emissive = mix(vec3(0.05, 0.32, 0.38), vec3(0.38, 0.88, 0.86), streak) * 0.72;
+    rough = 0.18;
+    metal = 0.0;
+    ao = 1.0;
+  } else if (mat.shadingModel == 5u) {
+    float vFlow = v_uv.y * 5.0 - u_time * 1.1;
+    float n1 = sin(v_uv.x * 11.0 + sin(vFlow * 1.7)) * cos(vFlow * 2.3 + sin(v_uv.x * 7.0));
+    float n2 = sin(v_uv.x * 23.0 - vFlow * 3.8) * 0.5;
+    float heat = clamp(0.55 + 0.42 * n1 + 0.25 * n2, 0.0, 1.0);
+    float pulse = 0.88 + 0.12 * sin(u_time * 2.4 + v_world.y * 0.35);
+    vec3 crust = vec3(0.16, 0.05, 0.02);
+    vec3 hotCol = mix(vec3(1.0, 0.26, 0.02), vec3(1.0, 0.82, 0.24), smoothstep(0.45, 0.95, heat));
+    albedo = mix(crust, hotCol, smoothstep(0.2, 0.8, heat));
+    emissive = hotCol * (0.45 + 2.45 * pow(heat, 1.8)) * pulse;
+    rough = mix(0.75, 0.18, heat);
+    metal = 0.0;
+    ao = 1.0;
+  }
+
   Surface s;
   s.albedo = albedo;
   s.rough = rough;
@@ -228,7 +295,7 @@ void main() {
   s.emissive = emissive;
   s.translucency = 0.0;
 
-  if (u_isCharacterPass == 0 && (inst.meta.z & 1) == 0) {
+  if (u_isCharacterPass == 0 && (inst.meta.z & 1) == 0 && mat.shadingModel < 3u) {
     applyWetness(s, v_world, 0.85 * (1.0 - s.metal), s.N.y > 0.9);  // GASLIGHT
   }
 
@@ -263,6 +330,10 @@ void main() {
     float BtH = dot(Bshift, H);
     float aniso = pow(max(sqrt(max(1.0 - BtH * BtH, 0.0)), 0.0), 42.0);
     direct += mix(s.albedo * 1.45, vec3(0.62, 0.44, 0.28), 0.35) * (aniso * 0.16 * max(NoL + 0.25, 0.0)) * u_sunColor.rgb * sh;
+  } else if (mat.shadingModel == 3u && NoL > 0.0) {
+    vec3 H = normalize(V + L);
+    float sparkle = pow(max(dot(s.N, H), 0.0), 220.0);
+    direct += u_sunColor.rgb * sparkle * (1.6 * sh);
   }
 
   direct += pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
@@ -280,7 +351,14 @@ void main() {
   vec3 F_env = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - NoV, 5.0);
   vec3 kD_env = (1.0 - F_env) * (1.0 - s.metal);
   vec3 specEnv = prefiltered * (F_env * brdf.x + brdf.y);
+  if (mat.shadingModel == 3u) {
+    float fresW = mix(0.08, 0.96, pow(1.0 - NoV, 4.0));
+    specEnv = prefiltered * (fresW * 1.45);
+  }
   vec3 ambient = (kD_env * s.albedo * irradiance + specEnv) * s.ao;
+  if (u_isCharacterPass == 0 && s.metal > 0.55) {
+    ambient += s.albedo * max(irradiance, vec3(0.08, 0.06, 0.04)) * (0.22 * s.metal * s.ao);
+  }
 
   if (u_isCharacterPass != 0) {
     vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);

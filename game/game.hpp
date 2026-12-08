@@ -369,8 +369,10 @@ private:
     bool captureClick_ = false;
     int lockTarget_ = 0;
     mm::Vec3 camFocus_;
-    bool wasInside_ = false;  // undercity: run state last frame (camera cut, shadow refresh on the lift ride)
-    float shake_ = 0;  // camera shake on big hits (decays)
+    int activeIndoorBuilding_ = -1;
+    int activeIndoorStorey_ = -1;
+    bool wasInside_ = false;
+    float shake_ = 0;
     // per-actor visual state (client only): hit-stop, steam bursts, the death impact
     struct ActorFx {
         float freeze = 0;  // hit-stop seconds still to hold the animation

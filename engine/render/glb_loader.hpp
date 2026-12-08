@@ -9,7 +9,7 @@
 namespace mm {
 
 enum class GlbAlphaMode : uint8_t { Opaque, Mask, Blend };
-enum class GlbShadingModel : uint8_t { Standard, Skin, Hair };
+enum class GlbShadingModel : uint8_t { Standard, Skin, Hair, Water, Waterfall, Lava };
 
 struct GlbImageData {
     std::string uri;

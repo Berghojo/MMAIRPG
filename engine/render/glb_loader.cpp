@@ -357,6 +357,9 @@ void parseMaterials(const JsonVal& root, std::vector<GlbMaterial>& out) {
                 const std::string s = lowerStr(sm->asStr());
                 if (s == "skin") gm.shadingModel = GlbShadingModel::Skin;
                 else if (s == "hair") gm.shadingModel = GlbShadingModel::Hair;
+                else if (s == "water") gm.shadingModel = GlbShadingModel::Water;
+                else if (s == "waterfall") gm.shadingModel = GlbShadingModel::Waterfall;
+                else if (s == "lava" || s == "molten") gm.shadingModel = GlbShadingModel::Lava;
             }
             if (const JsonVal* hb = ex->get("hideBodyMask")) {
                 if (hb->kind == JsonVal::Num) {
@@ -377,6 +380,12 @@ void parseMaterials(const JsonVal& root, std::vector<GlbMaterial>& out) {
                 gm.shadingModel = GlbShadingModel::Skin;
             else if (nmLower.find("hair") != std::string::npos || nmLower.find("beard") != std::string::npos)
                 gm.shadingModel = GlbShadingModel::Hair;
+            else if (nmLower.find("waterfall") != std::string::npos)
+                gm.shadingModel = GlbShadingModel::Waterfall;
+            else if (nmLower == "water" || nmLower.find("harbor_water") != std::string::npos)
+                gm.shadingModel = GlbShadingModel::Water;
+            else if (nmLower == "lava" || nmLower == "molten" || nmLower.find("lava_") != std::string::npos)
+                gm.shadingModel = GlbShadingModel::Lava;
         }
     }
 }

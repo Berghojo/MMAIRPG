@@ -101,9 +101,14 @@ def lift(d, plan, target, x, z, yaw, y=None):
     fx, fz = math.sin(yaw), math.cos(yaw)
     pad = [(x - 4, z - 4), (x + 4, z - 4), (x + 4, z + 4), (x - 4, z + 4)]
     apron = [(x + fx * 4 + dx, z + fz * 4 + dz) for dx, dz in ((-4, -4), (4, -4), (4, 4), (-4, 4))]
-    d.terrain.grade_polygon(pad, y, margin=0.5, shoulder=5.0)
-    d.terrain.grade_polygon(apron, y, margin=0.5, shoulder=5.0)
+    d.terrain.grade_polygon(pad, y, margin=0.5, shoulder=6.0, under=0.18)
+    d.terrain.grade_polygon(apron, y, margin=0.5, shoulder=6.0, under=0.18)
     d.structure.poly("flagstone", [(px, y + 0.02, pz) for px, pz in apron], facing=(0, 1, 0))
+    for i in range(4):
+        p0, p1 = apron[i], apron[(i + 1) % 4]
+        dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+        d.structure.quad("ashlar_dark", (p0[0], y - 1.1, p0[1]), (p1[0], y - 1.1, p1[1]),
+                         (p1[0], y + 0.02, p1[1]), (p0[0], y + 0.02, p0[1]), facing=(dz, 0, -dx))
     d.instance("models/env/transit/lift_shaft.glb", (x, y, z), yaw, "solid")
     d.keep_clear.append(_aabb(pad + apron, 1.0))
     d.lamp(x + fx * 4 + math.cos(yaw) * 3.2, z + fz * 4 - math.sin(yaw) * 3.2, yaw, y)

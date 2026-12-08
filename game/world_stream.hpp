@@ -13,26 +13,20 @@
 
 namespace game {
 
-/** How far each draw tier of an authored map reaches (metres from the camera to a prop's anchor). */
 struct WorldStreamRanges {
-    float exterior = 240.0f;
-    float deco = 170.0f;
-    float interior = 80.0f;
-    float shadow = 150.0f;
-    float offscreenShadow = 70.0f;
-    float terrainDetail = 320.0f;
+    float exterior = 260.0f;
+    float deco = 180.0f;
+    float interior = 75.0f;
+    float shadow = 180.0f;
+    float offscreenShadow = 80.0f;
+    float terrainDetail = 440.0f;
 };
 
-/**
- * Streams an authored map into the renderer: loads the map's own glbs and terrain tiles into the mesh pool (dropping the
- * previous map's), and every frame picks the props and tiles that are in view and in reach of their tier, so far buildings
- * are drawn as merged shells and interiors only near the player.
- */
 class WorldStream {
 public:
     void load(const mm::AuthoredScene& scene, const mm::TerrainGrid* terrain, mm::MeshPool& pool, PbrAssetBank& bank, mm::Renderer& renderer);
     void clear();
-    void update(const mm::Camera& cam, std::vector<mm::PbrDrawItem>& out) const;
+    void update(const mm::Camera& cam, std::vector<mm::PbrDrawItem>& out, int focusBuilding = -1, int focusStorey = -1) const;
 
     WorldStreamRanges ranges;
     size_t propItems() const { return propItems_; }
@@ -45,6 +39,8 @@ private:
         mm::Vec3 center;
         float radius = 0.0f;
         mm::Vec3 anchor;
+        int16_t building = -1;
+        int8_t storey = -1;
     };
     struct Bucket {
         mm::Vec3 bmin, bmax;

@@ -237,6 +237,7 @@ public:
     IblEnvironment& ibl() { return *ibl_; }
     std::vector<PbrDrawItem> pbrItems;
     std::vector<PbrDrawItem> staticPbrScene;
+    Vec4 cameraCutaway{0.0f, 0.0f, 0.0f, 0.0f};
     std::function<float(float, float, float)> groundHeightFn;
     void setReflectionProbes(const std::vector<ReflectionProbe>& probes);
     void setIblConfig(Vec3 groundBounce, float intensity);

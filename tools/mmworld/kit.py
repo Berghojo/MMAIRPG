@@ -1,9 +1,8 @@
-"""Modular building kit: wall bays, floors, stairs, roofs and furniture, one fixed design per style.
+"""Deeply modelled Gothic, Baroque and Steampunk architectural kit for Aetherhaven and Atoxic.
 
 Frames (metres): a wall bay spans x 0..BAY, y 0..storey height, outer face on z = 0 facing +Z, inner face at
 z = -WALL. Floors span x 0..BAY, z -BAY..0 with the walking surface at y = 0. Roofs span one bay along x, eaves at
 z = 0 and z = -depth (y = 0), ridge at z = -depth/2. Furniture stands on y = 0 facing +Z.
-Districts place them through buildings.py; the engine instances every module (same mesh + material = one draw).
 """
 
 import math
@@ -11,40 +10,81 @@ import math
 from .mesh import Mesh
 
 BAY = 3.0
-WALL = 0.4
+WALL = 0.42
 GROUND = 4.0
 UPPER = 3.4
 HALL = 8.0
-SLAB = 0.25
+SLAB = 0.26
 ROOF_DEPTHS = (6, 9, 12, 15, 18)
-ROOF_PITCH = 0.75
+ROOF_PITCH = 0.78
 STAIR_STRIP = 1.2
 STAIR_RUN = 2.6
 
 STYLES = {
     "baroque": {"wall": "ashlar", "ground": "ashlar_dark", "trim": "ashlar", "roof": "slate", "inner": "wallpaper_green", "floor": "planks",
-                "frame": "timber", "lit": 0.5},
+                "frame": "brass", "lit": 0.7, "arch": "baroque"},
     "civic": {"wall": "plaster_cream", "ground": "ashlar", "trim": "ashlar", "roof": "copper", "inner": "wallpaper_red", "floor": "planks",
-              "frame": "brass", "lit": 0.6},
+              "frame": "brass", "lit": 0.75, "arch": "gothic"},
     "brick": {"wall": "brick_red", "ground": "ashlar_dark", "trim": "ashlar", "roof": "slate", "inner": "plaster_cream", "floor": "planks",
-              "frame": "timber", "lit": 0.4},
+              "frame": "timber", "lit": 0.6, "arch": "segmental"},
     "soot": {"wall": "brick_soot", "ground": "brick_soot", "trim": "iron", "roof": "slate", "inner": "plaster_grey", "floor": "planks_dark",
-             "frame": "iron", "lit": 0.45},
+             "frame": "iron", "lit": 0.65, "arch": "segmental"},
     "harbor": {"wall": "plaster_ochre", "ground": "ashlar_dark", "trim": "timber", "roof": "roof_tile", "inner": "plaster_cream",
-               "floor": "planks", "frame": "timber", "lit": 0.4},
+               "floor": "planks", "frame": "timber", "lit": 0.6, "arch": "segmental"},
     "slum": {"wall": "planks_dark", "ground": "brick_soot", "trim": "iron_rust", "roof": "iron_rust", "inner": "plaster_grey",
-             "floor": "planks_dark", "frame": "iron_rust", "lit": 0.55},
+             "floor": "planks_dark", "frame": "iron_rust", "lit": 0.7, "arch": "flat"},
     "science": {"wall": "ashlar", "ground": "ashlar_dark", "trim": "brass", "roof": "copper", "inner": "plaster_cream", "floor": "planks",
-                "frame": "brass", "lit": 0.6, "glass": "glass_teal"},
+                "frame": "brass", "lit": 0.8, "glass": "glass_teal", "arch": "gothic"},
     "rural": {"wall": "plaster_cream", "ground": "ashlar_dark", "trim": "timber", "roof": "roof_tile", "inner": "plaster_cream",
-              "floor": "planks", "frame": "timber", "lit": 0.3},
+              "floor": "planks", "frame": "timber", "lit": 0.5, "arch": "flat"},
     "atoxic": {"wall": "iron", "ground": "brick_soot", "trim": "brass", "roof": "copper", "inner": "plaster_grey", "floor": "planks_dark",
-               "frame": "brass", "lit": 0.7},
+               "frame": "brass", "lit": 0.85, "glass": "glass_teal", "arch": "gothic"},
 }
 
 
-def _wall_with_openings(m, height, openings, outer, inner, trim, frame, glass, sill_band=True):
-    """openings: list of (x0, x1, y0, y1, kind) with kind 'window' | 'door' | 'gate'."""
+def _arch_molding(m, mat, x0, x1, y_spring, rise, z_front, z_back, thick, pointed=False, segs=8):
+    cx = 0.5 * (x0 + x1)
+    rx = 0.5 * (x1 - x0)
+    pts = []
+    for k in range(segs + 1):
+        t = k / segs
+        a = math.pi * (1.0 - t)
+        px = cx + math.cos(a) * rx
+        if pointed:
+            u = abs(t - 0.5) * 2.0
+            py = y_spring + rise * (1.0 - u * u)
+        else:
+            py = y_spring + math.sin(a) * rise
+        pts.append((px, py))
+    for k in range(segs):
+        ax, ay = pts[k]
+        bx, by = pts[k + 1]
+        m.segment_box(mat, (ax, ay, z_front), (bx, by, z_front), thick, thick)
+        if z_back is not None:
+            m.quad(mat, (ax, ay, z_back), (bx, by, z_back), (bx, by, z_front), (ax, ay, z_front), facing=(0, -1, 0))
+
+
+def _molded_cornice(m, trim, accent, height, x0=0.0, x1=BAY):
+    m.box(trim, (x0, height - 0.30, 0.0), (x1, height - 0.18, 0.11), faces="xXyYzZ")
+    m.box(trim, (x0, height - 0.18, 0.0), (x1, height - 0.06, 0.22), faces="xXyYzZ")
+    m.box(accent, (x0, height - 0.06, 0.0), (x1, height, 0.28), faces="xXyYzZ")
+    x = x0 + 0.16
+    while x < x1 - 0.12:
+        m.box(trim, (x - 0.05, height - 0.25, 0.08), (x + 0.05, height - 0.17, 0.16), faces="xXyYzZ")
+        x += 0.32
+
+
+def _fluted_pilaster(m, trim, x0, x1, y0, y1):
+    cx = 0.5 * (x0 + x1)
+    w = 0.5 * (x1 - x0)
+    m.box(trim, (x0 - 0.02, y0, 0.0), (x1 + 0.02, y0 + 0.24, 0.15), faces="xXyYzZ")
+    m.box(trim, (x0, y0 + 0.24, 0.0), (x1, y1 - 0.28, 0.11), faces="xXyYzZ")
+    m.box(trim, (cx - w * 0.35, y0 + 0.28, 0.10), (cx + w * 0.35, y1 - 0.32, 0.14), faces="xXzZ")
+    m.box(trim, (x0 - 0.03, y1 - 0.28, 0.0), (x1 + 0.03, y1 - 0.14, 0.16), faces="xXyYzZ")
+    m.box(trim, (x0 - 0.05, y1 - 0.14, 0.0), (x1 + 0.05, y1, 0.21), faces="xXyYzZ")
+
+
+def _wall_with_openings(m, height, openings, outer, inner, trim, frame, glass, arch_style="baroque", ground_plinth=False):
     xs = sorted({0.0, BAY} | {o[0] for o in openings} | {o[1] for o in openings})
     for k in range(len(xs) - 1):
         xa, xb = xs[k], xs[k + 1]
@@ -64,74 +104,117 @@ def _wall_with_openings(m, height, openings, outer, inner, trim, frame, glass, s
         for ya, yb in spans:
             m.quad(outer, (xa, ya, 0), (xb, ya, 0), (xb, yb, 0), (xa, yb, 0), facing=(0, 0, 1))
             m.quad(inner, (xb, ya, -WALL), (xa, ya, -WALL), (xa, yb, -WALL), (xb, yb, -WALL), facing=(0, 0, -1))
+            if ground_plinth and ya < 0.02 and yb >= 0.45:
+                m.box(trim, (xa, 0.0, 0.0), (xb, 0.34, 0.09), faces="xXyYzZ")
+                m.box(trim, (xa, 0.34, 0.0), (xb, 0.44, 0.06), faces="xXyYzZ")
     for x0, x1, y0, y1, kind in openings:
         m.quad(trim, (x0, y0, 0), (x0, y1, 0), (x0, y1, -WALL), (x0, y0, -WALL), facing=(1, 0, 0))
         m.quad(trim, (x1, y0, -WALL), (x1, y1, -WALL), (x1, y1, 0), (x1, y0, 0), facing=(-1, 0, 0))
         m.quad(trim, (x0, y1, 0), (x1, y1, 0), (x1, y1, -WALL), (x0, y1, -WALL), facing=(0, -1, 0))
         if y0 > 0.01:
             m.quad(trim, (x0, y0, -WALL), (x1, y0, -WALL), (x1, y0, 0), (x0, y0, 0), facing=(0, 1, 0))
+        mid_x = 0.5 * (x0 + x1)
         if kind == "window":
             m.quad(glass, (x0, y0, -WALL * 0.55), (x1, y0, -WALL * 0.55), (x1, y1, -WALL * 0.55), (x0, y1, -WALL * 0.55), facing=(0, 0, 1))
-            if sill_band:
-                m.box(trim, (x0 - 0.14, y0 - 0.14, 0), (x1 + 0.14, y0, 0.14))
-                m.box(trim, (x0 - 0.08, y0 - 0.30, 0), (x0 + 0.06, y0 - 0.14, 0.11))
-                m.box(trim, (x1 - 0.06, y0 - 0.30, 0), (x1 + 0.08, y0 - 0.14, 0.11))
-            m.box(trim, (x0 - 0.18, y1, 0), (x1 + 0.18, y1 + 0.18, 0.15))
-            mid_x = (x0 + x1) * 0.5
-            m.box(trim, (mid_x - 0.14, y1 + 0.16, 0), (mid_x + 0.14, y1 + 0.34, 0.18))
-            m.box(frame, (x0 - 0.07, y0, 0), (x0, y1, 0.07))
-            m.box(frame, (x1, y0, 0), (x1 + 0.07, y1, 0.07))
-        elif kind in ("door", "gate"):
-            m.box(frame, (x0 - 0.12, 0, 0), (x0, y1 + 0.12, 0.1))
-            m.box(frame, (x1, 0, 0), (x1 + 0.12, y1 + 0.12, 0.1))
-            m.box(frame, (x0, y1, 0), (x1, y1 + 0.12, 0.1))
+            m.box(trim, (x0 - 0.16, y0 - 0.14, 0.0), (x1 + 0.16, y0, 0.18), faces="xXyYzZ")
+            m.box(trim, (x0 - 0.10, y0 - 0.32, 0.0), (x0 + 0.06, y0 - 0.14, 0.13), faces="xXyYzZ")
+            m.box(trim, (x1 - 0.06, y0 - 0.32, 0.0), (x1 + 0.10, y0 - 0.14, 0.13), faces="xXyYzZ")
+            m.box(trim, (x0 - 0.12, y0, 0.0), (x0, y1, 0.10), faces="xXyYzZ")
+            m.box(trim, (x1, y0, 0.0), (x1 + 0.12, y1, 0.10), faces="xXyYzZ")
+            m.box(frame, (x0, y0, -WALL * 0.45), (x0 + 0.05, y1, -WALL * 0.25), faces="xXzZ")
+            m.box(frame, (x1 - 0.05, y0, -WALL * 0.45), (x1, y1, -WALL * 0.25), faces="xXzZ")
+            m.box(frame, (mid_x - 0.03, y0, -WALL * 0.45), (mid_x + 0.03, y1, -WALL * 0.25), faces="xXzZ")
+            ym = y0 + (y1 - y0) * 0.56
+            m.box(frame, (x0, ym - 0.03, -WALL * 0.45), (x1, ym + 0.03, -WALL * 0.25), faces="yYzZ")
+            if arch_style == "gothic":
+                _arch_molding(m, trim, x0 - 0.10, x1 + 0.10, y1 - 0.18, 0.48, 0.14, None, 0.12, pointed=True, segs=6)
+                m.box(frame, (mid_x - 0.09, y1 + 0.24, 0.0), (mid_x + 0.09, y1 + 0.44, 0.19), faces="xXyYzZ")
+            elif arch_style == "baroque":
+                m.box(trim, (x0 - 0.20, y1, 0.0), (x1 + 0.20, y1 + 0.16, 0.19), faces="xXyYzZ")
+                _arch_molding(m, trim, x0 - 0.16, x1 + 0.16, y1 + 0.14, 0.34, 0.16, None, 0.11, pointed=False, segs=6)
+                m.box(frame, (mid_x - 0.12, y1 + 0.06, 0.0), (mid_x + 0.12, y1 + 0.36, 0.22), faces="xXyYzZ")
+            else:
+                m.box(trim, (x0 - 0.18, y1, 0.0), (x1 + 0.18, y1 + 0.20, 0.16), faces="xXyYzZ")
+                m.box(trim, (mid_x - 0.12, y1 + 0.14, 0.0), (mid_x + 0.12, y1 + 0.32, 0.20), faces="xXyYzZ")
+        elif kind in ("door", "gate", "arcade"):
+            m.box(trim, (x0 - 0.16, 0.0, 0.0), (x0, y1 + 0.14, 0.14), faces="xXyYzZ")
+            m.box(trim, (x1, 0.0, 0.0), (x1 + 0.16, y1 + 0.14, 0.14), faces="xXyYzZ")
+            m.box(trim, (x0 - 0.20, y1, 0.0), (x1 + 0.20, y1 + 0.22, 0.20), faces="xXyYzZ")
+            if arch_style in ("gothic", "baroque"):
+                _arch_molding(m, trim, x0 - 0.12, x1 + 0.12, y1 + 0.10, 0.40, 0.16, None, 0.12, pointed=(arch_style == "gothic"), segs=6)
+            m.box(frame, (mid_x - 0.14, y1 + 0.16, 0.0), (mid_x + 0.14, y1 + 0.42, 0.23), faces="xXyYzZ")
+            if kind == "door":
+                m.box(frame, (x0 - 0.22, y1 - 0.55, 0.06), (x0 - 0.12, y1 - 0.38, 0.22), faces="xXyYzZ")
+                m.box("lamp_glow", (x0 - 0.23, y1 - 0.72, 0.10), (x0 - 0.11, y1 - 0.54, 0.24), faces="xXyYzZ")
 
 
 def wall_bay(style, kind, height):
     s = STYLES[style]
     m = Mesh()
-    outer = s["ground"] if height >= GROUND and kind in ("door", "shop", "gate", "win_g", "blank_g") else s["wall"]
+    is_ground = height >= GROUND - 0.1 and kind in ("door", "shop", "gate", "win_g", "blank_g", "arcade")
+    outer = s["ground"] if is_ground else s["wall"]
     glass = s.get("glass", "glass_lit")
+    arch_style = s.get("arch", "baroque")
     if kind in ("win", "win_g"):
-        sill = 1.0 if height < GROUND else 1.2
-        openings = [(0.95, 2.05, sill, sill + 1.75, "window")]
+        sill = 0.98 if height < GROUND - 0.1 else 1.22
+        openings = [(0.88, 2.12, sill, sill + 1.78, "window")]
     elif kind == "door":
-        openings = [(0.8, 2.2, 0.0, 2.7, "door")]
+        openings = [(0.70, 2.30, 0.0, 2.85, "door")]
     elif kind == "shop":
-        openings = [(0.25, 1.45, 0.0, 2.7, "door"), (1.75, 2.8, 0.7, 3.0, "window")]
+        openings = [(0.22, 1.72, 0.0, 2.85, "door"), (1.92, 2.82, 0.78, 3.05, "window")]
     elif kind == "gate":
-        openings = [(0.3, 2.7, 0.0, 3.4, "gate")]
+        openings = [(0.35, 2.65, 0.0, 3.45, "gate")]
+    elif kind == "arcade":
+        openings = [(0.40, 2.60, 0.0, 3.45, "arcade")]
     elif kind == "hall_win":
-        openings = [(0.7, 2.3, 1.6, 6.6, "window")]
+        openings = [(0.65, 2.35, 1.55, 6.70, "window")]
     elif kind == "hall_gate":
-        openings = [(0.3, 2.7, 0.0, 4.2, "gate")]
+        openings = [(0.30, 2.70, 0.0, 4.40, "gate")]
     else:
         openings = []
-    _wall_with_openings(m, height, openings, outer, s["inner"] if height < HALL else s["wall"], s["trim"], s["frame"], glass)
+    _wall_with_openings(m, height, openings, outer, s["inner"] if height < HALL else s["wall"], s["trim"], s["frame"], glass,
+                        arch_style=arch_style, ground_plinth=is_ground)
     if kind.startswith("hall") and openings:
         x0, x1, y0, y1, _ = openings[0]
         if kind == "hall_win":
             for k in range(1, 4):
-                m.box(s["frame"], (x0, y0 + (y1 - y0) * k / 4 - 0.04, -WALL * 0.5), (x1, y0 + (y1 - y0) * k / 4 + 0.04, -WALL * 0.4))
-            m.box(s["frame"], ((x0 + x1) / 2 - 0.04, y0, -WALL * 0.5), ((x0 + x1) / 2 + 0.04, y1, -WALL * 0.4))
-    m.box(s["trim"], (0, height - 0.24, 0), (BAY, height, 0.14))
-    m.box(s["trim"], (0, 0, 0), (0.14, height - 0.24, 0.07))
-    m.box(s["trim"], (BAY - 0.14, 0, 0), (BAY, height - 0.24, 0.07))
+                yy = y0 + (y1 - y0) * k / 4
+                m.box(s["frame"], (x0, yy - 0.04, -WALL * 0.5), (x1, yy + 0.04, -WALL * 0.34))
+            m.box(s["frame"], ((x0 + x1) / 2 - 0.04, y0, -WALL * 0.5), ((x0 + x1) / 2 + 0.04, y1, -WALL * 0.34))
+    _molded_cornice(m, s["trim"], s["frame"] if style in ("civic", "science", "atoxic") else s["trim"], height)
+    if kind not in ("shop", "gate", "hall_gate", "arcade"):
+        _fluted_pilaster(m, s["trim"], 0.0, 0.22, 0.0, height - 0.30)
+        _fluted_pilaster(m, s["trim"], BAY - 0.22, BAY, 0.0, height - 0.30)
+    else:
+        m.box(s["trim"], (0.0, 0.0, 0.0), (0.14, height - 0.30, 0.09), faces="xXyYzZ")
+        m.box(s["trim"], (BAY - 0.14, 0.0, 0.0), (BAY, height - 0.30, 0.09), faces="xXyYzZ")
     return m
 
 
 def quoin(style, height):
     s = STYLES[style]
     m = Mesh()
-    m.box(s["trim"], (-0.05, 0, -0.05), (0.42, height, 0.42), faces="xXzZ")
+    step = 0.52
+    y = 0.0
+    alt = 0
+    while y < height - 0.05:
+        y1 = min(height, y + step - 0.04)
+        ext = 0.44 if alt % 2 == 0 else 0.34
+        m.box(s["trim"], (-0.06, y, -0.06), (ext, y1, ext), faces="xXyYzZ")
+        y += step
+        alt += 1
     return m
 
 
 def cornice(style):
     s = STYLES[style]
     m = Mesh()
-    m.box(s["trim"], (0, 0, 0), (BAY, 0.35, 0.45), faces="xXyYz" + "Z")
-    m.box(s["trim"], (0, -0.25, 0), (BAY, 0.0, 0.22), faces="yZ")
+    m.box(s["trim"], (0.0, -0.26, 0.0), (BAY, -0.06, 0.24), faces="xXyYzZ")
+    m.box(s["trim"], (0.0, -0.06, 0.0), (BAY, 0.18, 0.42), faces="xXyYzZ")
+    m.box(s["frame"] if style in ("civic", "science", "atoxic") else s["trim"], (0.0, 0.18, 0.0), (BAY, 0.36, 0.52), faces="xXyYzZ")
+    for k in range(8):
+        x = 0.18 + k * 0.36
+        m.box(s["trim"], (x - 0.07, -0.18, 0.20), (x + 0.07, -0.04, 0.34), faces="xXyYzZ")
     return m
 
 
@@ -141,23 +224,24 @@ def floor_tile(style, ground=False):
     top = "flagstone" if ground and style in ("baroque", "civic", "science") else s["floor"]
     m.quad(top, (0, 0, 0), (BAY, 0, 0), (BAY, 0, -BAY), (0, 0, -BAY), facing=(0, 1, 0))
     if not ground:
-        m.quad(s["inner"] if s["inner"].startswith("plaster") else "plaster_cream", (0, -SLAB, -BAY), (BAY, -SLAB, -BAY), (BAY, -SLAB, 0),
-               (0, -SLAB, 0), facing=(0, -1, 0))
+        ceil_mat = s["inner"] if s["inner"].startswith("plaster") else "plaster_cream"
+        m.quad(ceil_mat, (0, -SLAB, -BAY), (BAY, -SLAB, -BAY), (BAY, -SLAB, 0), (0, -SLAB, 0), facing=(0, -1, 0))
+        beam_mat = "iron" if style in ("soot", "atoxic") else "timber"
+        m.box(beam_mat, (0.0, -SLAB - 0.14, -1.62), (BAY, -SLAB, -1.38), faces="xXyZz")
     return m
 
 
 def stair_flights(rise):
-    """Dogleg stair inside one bay (x 0..BAY) over two bays of depth (z 0..-2*BAY): returns (visual, ramps)."""
     vis, col = Mesh(), Mesh()
-    half = rise / 2
-    steps = max(6, int(round(half / 0.18)))
+    half = rise / 2.0
+    steps = max(7, int(round(half / 0.17)))
     step_h = half / steps
     run = STAIR_RUN
     tread = run / steps
     landing_z0 = -STAIR_STRIP - run
-    lanes = ((0.25, 1.45, -STAIR_STRIP, +1), (1.55, 2.75, landing_z0, -1))
+    lanes = ((0.18, 1.44, -STAIR_STRIP, +1), (1.56, 2.82, landing_z0, -1))
     for lane, (x0, x1, z_start, direction) in enumerate(lanes):
-        y_base = 0 if lane == 0 else half
+        y_base = 0.0 if lane == 0 else half
         for k in range(steps):
             za = z_start - direction * k * tread if direction > 0 else z_start + k * tread
             zb = za - tread if direction > 0 else za + tread
@@ -165,13 +249,13 @@ def stair_flights(rise):
             lo, hi = min(za, zb), max(za, zb)
             vis.box("planks", (x0, y1 - step_h, lo), (x1, y1, hi), faces="YxXzZ")
         z_end = z_start - run if direction > 0 else z_start + run
-        ramp_lo = (z_start, y_base)
-        ramp_hi = (z_end, y_base + half)
-        _ramp(col, x0, x1, ramp_lo, ramp_hi)
-        vis.box("timber", (x0 - 0.08 if lane == 0 else x1, y_base, min(z_start, z_end)), (x0 if lane == 0 else x1 + 0.08, y_base + half + 1.0,
-                                                                                         max(z_start, z_end)), faces="xXyYzZ")
-    vis.box("planks", (0.25, half - 0.2, landing_z0 - 1.3), (2.75, half, landing_z0), faces="YyxXzZ")
-    col.box("planks", (0.25, half - 0.2, landing_z0 - 1.3), (2.75, half, landing_z0), faces="Y")
+        _ramp(col, x0, x1, (z_start + (0.18 if direction > 0 else -0.18), y_base), (z_end - (0.18 if direction > 0 else -0.18), y_base + half))
+        rail_x = x0 - 0.06 if lane == 0 else x1 + 0.06
+        vis.segment_box("brass", (rail_x, y_base + 0.92, z_start), (rail_x, y_base + half + 0.92, z_end), 0.07, 0.07)
+        vis.box("timber", (rail_x - 0.05, y_base, z_start - 0.05), (rail_x + 0.05, y_base + 1.0, z_start + 0.05))
+        vis.box("timber", (rail_x - 0.05, y_base + half, z_end - 0.05), (rail_x + 0.05, y_base + half + 1.0, z_end + 0.05))
+    vis.box("planks", (0.18, half - 0.22, landing_z0 - 1.38), (2.82, half, landing_z0), faces="YyxXzZ")
+    col.box("planks", (0.18, half - 0.22, landing_z0 - 1.38), (2.82, half, landing_z0), faces="Y")
     return vis, col
 
 
@@ -183,8 +267,8 @@ def _ramp(m, x0, x1, lo, hi):
 def stairwell_rail(style):
     m = Mesh()
     for (a, b) in (((BAY, -STAIR_STRIP), (BAY, -2 * BAY + 0.05)), ((0.0, -2 * BAY + 0.05), (BAY, -2 * BAY + 0.05))):
-        m.segment_box("iron", (a[0], 0.95, a[1]), (b[0], 0.95, b[1]), 0.07, 0.07)
-        steps = int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)
+        m.segment_box("brass", (a[0], 0.95, a[1]), (b[0], 0.95, b[1]), 0.08, 0.08)
+        steps = int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.45)
         for k in range(steps + 1):
             t = k / max(steps, 1)
             x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
@@ -211,15 +295,19 @@ def roof_gable(style, depth):
     s = STYLES[style]
     m = Mesh()
     rise = depth / 2 * ROOF_PITCH
-    over = 0.5
+    over = 0.55
     zr = -depth / 2
     for z_eave, sign in ((0.0, 1), (-depth, -1)):
         ze = z_eave + sign * over
         ye = -over * ROOF_PITCH
         m.quad(s["roof"], (0, ye, ze), (BAY, ye, ze), (BAY, rise, zr), (0, rise, zr), facing=(0, 1, sign))
-        m.quad(s["roof"], (BAY, ye - 0.12, ze), (0, ye - 0.12, ze), (0, rise - 0.12, zr), (BAY, rise - 0.12, zr), facing=(0, -1, -sign))
-        m.quad(s["trim"], (0, ye - 0.12, ze), (BAY, ye - 0.12, ze), (BAY, ye, ze), (0, ye, ze), facing=(0, 0, sign))
-    m.box(s["trim"] if s["roof"] != "copper" else "brass", (0, rise - 0.05, zr - 0.12), (BAY, rise + 0.15, zr + 0.12), faces="YzZ")
+        m.quad(s["roof"], (BAY, ye - 0.14, ze), (0, ye - 0.14, ze), (0, rise - 0.14, zr), (BAY, rise - 0.14, zr), facing=(0, -1, -sign))
+        m.quad(s["trim"], (0, ye - 0.14, ze), (BAY, ye - 0.14, ze), (BAY, ye, ze), (0, ye, ze), facing=(0, 0, sign))
+    ridge_mat = "brass" if style in ("civic", "baroque", "science", "atoxic") else s["trim"]
+    m.box(ridge_mat, (0.0, rise - 0.06, zr - 0.14), (BAY, rise + 0.18, zr + 0.14), faces="xXyYzZ")
+    if style in ("civic", "baroque", "science", "atoxic"):
+        for x in (0.45, 1.5, 2.55):
+            m.cylinder("brass", (x, rise + 0.16, zr), 0.04, 0.36, 6, top_radius=0.015)
     return m
 
 
@@ -229,6 +317,8 @@ def gable_end(style, depth):
     rise = depth / 2 * ROOF_PITCH
     m.poly(s["wall"], [(0, 0, 0), (0, 0, -depth), (0, rise, -depth / 2)], facing=(-1, 0, 0))
     m.poly(s["inner"], [(WALL, 0, 0), (WALL, rise - 0.3, -depth / 2), (WALL, 0, -depth)], facing=(1, 0, 0))
+    m.segment_box(s["trim"], (-0.06, 0.0, 0.15), (-0.06, rise + 0.12, -depth / 2), 0.22, 0.22)
+    m.segment_box(s["trim"], (-0.06, 0.0, -depth - 0.15), (-0.06, rise + 0.12, -depth / 2), 0.22, 0.22)
     return m
 
 
@@ -245,18 +335,25 @@ def roof_flat(style):
 def parapet(style):
     s = STYLES[style]
     m = Mesh()
-    m.box(s["wall"], (0, 0, -WALL), (BAY, 0.9, 0), faces="yYzZ")
-    m.box(s["trim"], (-0.02, 0.9, -WALL - 0.06), (BAY + 0.02, 1.05, 0.06), faces="yYzZ")
+    m.box(s["wall"], (0.0, 0.0, -WALL), (BAY, 0.42, 0.0), faces="xXyYzZ")
+    for k in range(6):
+        x = 0.25 + k * 0.50
+        m.box(s["trim"], (x - 0.09, 0.42, -WALL * 0.72), (x + 0.09, 0.96, -WALL * 0.28), faces="xXyYzZ")
+    m.box(s["trim"], (0.0, 0.42, -WALL), (0.28, 1.04, 0.02), faces="xXyYzZ")
+    m.box(s["trim"], (BAY - 0.28, 0.42, -WALL), (BAY, 1.04, 0.02), faces="xXyYzZ")
+    m.box(s["trim"], (-0.04, 0.96, -WALL - 0.08), (BAY + 0.04, 1.14, 0.08), faces="xXyYzZ")
     return m
 
 
 def chimney(style):
     s = STYLES[style]
     m = Mesh()
-    m.box(s["wall"] if s["wall"].startswith("brick") else "brick_red", (-0.45, 0, -0.35), (0.45, 2.6, 0.35), faces="xXYzZ")
-    m.box(s["trim"], (-0.55, 2.6, -0.45), (0.55, 2.8, 0.45), faces="xXYzZy")
-    for dx in (-0.2, 0.2):
-        m.cylinder("iron", (dx, 2.8, 0), 0.11, 0.5, 8)
+    mat = s["wall"] if s["wall"].startswith("brick") else "brick_red"
+    m.box(mat, (-0.50, 0.0, -0.38), (0.50, 2.7, 0.38), faces="xXYzZ")
+    m.box(s["trim"], (-0.60, 2.55, -0.48), (0.60, 2.85, 0.48), faces="xXyYzZ")
+    for dx in (-0.24, 0.24):
+        m.cylinder("iron", (dx, 2.85, 0), 0.12, 0.58, 8, top_radius=0.09)
+        m.cylinder("brass", (dx, 3.36, 0), 0.13, 0.08, 8)
     return m
 
 
@@ -265,23 +362,31 @@ def crown_spire(style):
     m = Mesh()
     wall, trim, roof = s["wall"], s["trim"], s["roof"]
     glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
-    m.box(wall, (-2.2, -0.8, -2.2), (2.2, 9.5, 2.2), faces="xXYzZ")
-    m.box(trim, (-2.45, 9.2, -2.45), (2.45, 9.8, 2.45))
+    m.box(wall, (-2.35, -0.8, -2.35), (2.35, 10.2, 2.35), faces="xXYzZ")
+    m.box(trim, (-2.65, 9.8, -2.65), (2.65, 10.5, 2.65))
+    m.box("brass", (-2.75, 10.5, -2.75), (2.75, 10.75, 2.75))
     for sx in (-1, 1):
         for sz in (-1, 1):
-            m.box(trim, (sx * 2.1 - 0.35, -0.6, sz * 2.1 - 0.35), (sx * 2.1 + 0.35, 11.2, sz * 2.1 + 0.35))
-            m.cone(roof, (sx * 2.1, 11.2, sz * 2.1), 0.48, 2.2, 4)
-    for d in (-2.22, 2.22):
-        m.box(glow, (-0.55, 4.2, d - 0.04), (0.55, 7.6, d + 0.04))
-        m.box(glow, (d - 0.04, 4.2, -0.55), (d + 0.04, 7.6, 0.55))
-        m.box("brass", (-0.68, 4.05, d - 0.06), (0.68, 4.24, d + 0.06))
-        m.box("brass", (-0.68, 7.56, d - 0.06), (0.68, 7.75, d + 0.06))
-        m.box("brass", (d - 0.06, 4.05, -0.68), (d + 0.06, 4.24, 0.68))
-        m.box("brass", (d - 0.06, 7.56, -0.68), (d + 0.06, 7.75, 0.68))
-    m.cylinder(wall, (0, 9.8, 0), 1.8, 4.2, 8, top_radius=1.65)
-    m.cylinder("brass", (0, 13.8, 0), 1.9, 0.35, 8)
-    m.cone(roof, (0, 14.1, 0), 1.9, 13.0, 8)
-    m.cylinder("brass", (0, 26.8, 0), 0.12, 3.2, 6, top_radius=0.02)
+            m.box(trim, (sx * 2.3 - 0.42, -0.6, sz * 2.3 - 0.42), (sx * 2.3 + 0.42, 12.2, sz * 2.3 + 0.42))
+            m.cone(roof, (sx * 2.3, 12.2, sz * 2.3), 0.56, 3.4, 6)
+            m.cylinder("brass", (sx * 2.3, 15.5, sz * 2.3), 0.07, 1.2, 6, top_radius=0.02)
+            m.segment_box(trim, (sx * 2.5, 4.5, sz * 2.5), (sx * 1.6, 11.4, sz * 1.6), 0.34, 0.44)
+    for d in (-2.38, 2.38):
+        m.box(glow, (-0.62, 3.8, d - 0.05), (0.62, 8.2, d + 0.05))
+        m.box(glow, (d - 0.05, 3.8, -0.62), (d + 0.05, 8.2, 0.62))
+        for yy in (3.7, 6.0, 8.2):
+            m.box("brass", (-0.75, yy - 0.09, d - 0.08), (0.75, yy + 0.09, d + 0.08))
+            m.box("brass", (d - 0.08, yy - 0.09, -0.75), (d + 0.08, yy + 0.09, 0.75))
+    m.cylinder(wall, (0, 10.7, 0), 2.05, 4.8, 8, top_radius=1.85)
+    for k in range(8):
+        a = k * math.pi / 4.0
+        m.cylinder(trim, (math.cos(a) * 2.0, 10.7, math.sin(a) * 2.0), 0.22, 4.8, 6)
+    m.cylinder("brass", (0, 15.4, 0), 2.15, 0.45, 8)
+    m.cone(roof, (0, 15.8, 0), 2.05, 14.5, 8)
+    for k in range(8):
+        a = k * math.pi / 4.0
+        m.segment_box("brass", (math.cos(a) * 2.06, 15.8, math.sin(a) * 2.06), (0.0, 30.2, 0.0), 0.12, 0.12)
+    m.cylinder("brass", (0, 30.0, 0), 0.14, 3.8, 6, top_radius=0.02)
     return m
 
 
@@ -291,26 +396,31 @@ def crown_dome(style):
     wall, trim = s["wall"], s["trim"]
     dome_mat = "copper" if style in ("civic", "science", "baroque", "atoxic") else s["roof"]
     glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
-    m.cylinder(wall, (0, -0.6, 0), 3.15, 5.1, 12)
-    m.cylinder(trim, (0, 4.2, 0), 3.4, 0.45, 12)
-    m.cylinder(glow, (0, 1.4, 0), 3.19, 2.1, 12)
-    for k in range(8):
-        a = k * math.pi / 4
-        cx, cz = math.cos(a) * 3.18, math.sin(a) * 3.18
-        m.box(trim, (cx - 0.28, 0.6, cz - 0.28), (cx + 0.28, 4.2, cz + 0.28))
+    m.cylinder(wall, (0, -0.6, 0), 3.45, 5.4, 16)
+    m.cylinder(trim, (0, 4.5, 0), 3.78, 0.55, 16)
+    m.cylinder("brass", (0, 5.0, 0), 3.84, 0.22, 16)
+    m.cylinder(glow, (0, 1.3, 0), 3.49, 2.4, 16)
+    for k in range(12):
+        a = k * math.pi / 6.0
+        cx, cz = math.cos(a) * 3.55, math.sin(a) * 3.55
+        m.cylinder(trim, (cx, 0.4, cz), 0.26, 4.3, 8)
+        m.box("brass", (cx - 0.30, 4.4, cz - 0.30), (cx + 0.30, 4.7, cz + 0.30))
         rib_pts = []
-        for j in range(6):
-            th = j / 5.0 * (math.pi * 0.46)
-            rr = 3.36 * math.cos(th)
-            yy = 4.5 + 4.66 * math.sin(th)
+        for j in range(7):
+            th = j / 6.0 * (math.pi * 0.47)
+            rr = 3.62 * math.cos(th)
+            yy = 5.1 + 5.1 * math.sin(th)
             rib_pts.append((math.cos(a) * rr, yy, math.sin(a) * rr))
-        for j in range(5):
-            m.segment_box("brass", rib_pts[j], rib_pts[j + 1], 0.14, 0.14)
-    m.dome(dome_mat, (0, 4.5, 0), 3.3, 4.6, 14, 5)
-    m.cylinder("brass", (0, 8.9, 0), 0.88, 2.3, 8)
-    m.cylinder(glow, (0, 9.3, 0), 0.91, 1.3, 8)
-    m.dome("brass", (0, 11.1, 0), 0.96, 1.1, 8, 3)
-    m.cylinder("brass", (0, 12.1, 0), 0.09, 2.4, 6, top_radius=0.02)
+        for j in range(6):
+            m.segment_box("brass", rib_pts[j], rib_pts[j + 1], 0.15, 0.15)
+    m.dome(dome_mat, (0, 5.1, 0), 3.55, 5.05, 16, 6)
+    m.cylinder("brass", (0, 10.0, 0), 1.12, 2.8, 10)
+    m.cylinder(glow, (0, 10.4, 0), 1.15, 1.7, 10)
+    for k in range(6):
+        a = k * math.pi / 3.0
+        m.cylinder("brass", (math.cos(a) * 1.18, 10.2, math.sin(a) * 1.18), 0.10, 2.4, 6)
+    m.dome("brass", (0, 12.7, 0), 1.18, 1.4, 10, 4)
+    m.cylinder("brass", (0, 14.0, 0), 0.10, 3.2, 6, top_radius=0.02)
     return m
 
 
@@ -319,13 +429,17 @@ def crown_turret(style):
     m = Mesh()
     wall, trim, roof = s["wall"], s["trim"], s["roof"]
     glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
-    m.box(wall, (-1.65, -0.6, -1.65), (1.65, 7.2, 1.65), faces="xXYzZ")
-    m.box(trim, (-1.9, 6.9, -1.9), (1.9, 7.45, 1.9))
-    for d in (-1.67, 1.67):
-        m.box(glow, (-0.5, 3.6, d - 0.04), (0.5, 5.9, d + 0.04))
-        m.box(glow, (d - 0.04, 3.6, -0.5), (d + 0.04, 5.9, 0.5))
-    m.cone(roof, (0, 7.45, 0), 2.45, 6.2, 4)
-    m.cylinder("brass", (0, 13.5, 0), 0.09, 2.1, 6, top_radius=0.02)
+    m.box(wall, (-1.75, -0.6, -1.75), (1.75, 7.6, 1.75), faces="xXYzZ")
+    m.box(trim, (-2.05, 7.25, -2.05), (2.05, 7.85, 2.05))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box(trim, (sx * 1.78 - 0.25, -0.4, sz * 1.78 - 0.25), (sx * 1.78 + 0.25, 8.2, sz * 1.78 + 0.25))
+            m.cone("brass", (sx * 1.78, 8.2, sz * 1.78), 0.30, 1.1, 6)
+    for d in (-1.78, 1.78):
+        m.box(glow, (-0.54, 3.4, d - 0.05), (0.54, 6.2, d + 0.05))
+        m.box(glow, (d - 0.05, 3.4, -0.54), (d + 0.05, 6.2, 0.54))
+    m.cone(roof, (0, 7.85, 0), 2.65, 7.0, 8)
+    m.cylinder("brass", (0, 14.7, 0), 0.10, 2.6, 6, top_radius=0.02)
     return m
 
 
@@ -334,10 +448,15 @@ def crown_cupola(style):
     m = Mesh()
     wall, trim = s["wall"], s["trim"]
     dome_mat = "copper" if style in ("civic", "science", "baroque", "atoxic") else s["roof"]
-    m.cylinder(wall, (0, -0.5, 0), 1.25, 3.3, 8)
-    m.cylinder(trim, (0, 2.6, 0), 1.42, 0.3, 8)
-    m.dome(dome_mat, (0, 2.85, 0), 1.35, 2.4, 10, 4)
-    m.cylinder("brass", (0, 5.15, 0), 0.07, 1.85, 6, top_radius=0.02)
+    glow = "reactor" if style in ("science", "atoxic") else "lamp_glow"
+    m.cylinder(wall, (0, -0.5, 0), 1.38, 3.5, 10)
+    m.cylinder(glow, (0, 0.8, 0), 1.40, 1.6, 10)
+    for k in range(8):
+        a = k * math.pi / 4.0
+        m.cylinder(trim, (math.cos(a) * 1.44, 0.0, math.sin(a) * 1.44), 0.13, 3.2, 6)
+    m.cylinder("brass", (0, 2.9, 0), 1.56, 0.32, 10)
+    m.dome(dome_mat, (0, 3.2, 0), 1.48, 2.7, 12, 4)
+    m.cylinder("brass", (0, 5.8, 0), 0.08, 2.2, 6, top_radius=0.02)
     return m
 
 
@@ -345,10 +464,13 @@ def crown_stack(style):
     s = STYLES[style]
     m = Mesh()
     shaft = "brick_soot" if style in ("soot", "slum", "atoxic") else "brick_red"
-    m.box(shaft, (-1.1, -0.6, -1.1), (1.1, 3.5, 1.1), faces="xXYzZ")
-    m.box("iron", (-1.22, 3.3, -1.22), (1.22, 3.7, 1.22))
-    m.cylinder(shaft, (0, 3.6, 0), 0.94, 15.4, 10, top_radius=0.58)
-    m.cylinder("iron", (0, 18.4, 0), 0.72, 1.1, 10, top_radius=0.78)
+    m.box(shaft, (-1.25, -0.6, -1.25), (1.25, 3.8, 1.25), faces="xXYzZ")
+    m.box("iron", (-1.40, 3.55, -1.40), (1.40, 4.0, 1.40))
+    m.cylinder(shaft, (0, 3.9, 0), 1.02, 16.5, 12, top_radius=0.62)
+    for y in (7.5, 11.5, 15.5, 19.2):
+        r = 1.02 + (0.62 - 1.02) * ((y - 3.9) / 16.5)
+        m.cylinder("iron", (0, y, 0), r + 0.08, 0.24, 12)
+    m.cylinder("iron", (0, 19.8, 0), 0.78, 1.1, 12, top_radius=0.86)
     return m
 
 
@@ -356,46 +478,58 @@ def dormer(style):
     s = STYLES[style]
     m = Mesh()
     wall, inner = s["wall"], s["inner"]
-    m.box(wall, (0.7, 0, -1.4), (2.3, 1.6, 0.1), faces="xX")
-    m.quad(wall, (0.7, 0.0, 0.1), (1.0, 0.0, 0.1), (1.0, 1.6, 0.1), (0.7, 1.6, 0.1), facing=(0, 0, 1))
-    m.quad(wall, (2.0, 0.0, 0.1), (2.3, 0.0, 0.1), (2.3, 1.6, 0.1), (2.0, 1.6, 0.1), facing=(0, 0, 1))
-    m.quad(wall, (1.0, 0.0, 0.1), (2.0, 0.0, 0.1), (2.0, 0.25, 0.1), (1.0, 0.25, 0.1), facing=(0, 0, 1))
-    m.quad(wall, (1.0, 1.35, 0.1), (2.0, 1.35, 0.1), (2.0, 1.6, 0.1), (1.0, 1.6, 0.1), facing=(0, 0, 1))
-    m.quad(inner, (1.0, 0.25, -1.35), (2.0, 0.25, -1.35), (2.0, 1.35, -1.35), (1.0, 1.35, -1.35), facing=(0, 0, 1))
-    m.quad(inner, (1.0, 0.25, 0.1), (1.0, 1.35, 0.1), (1.0, 1.35, -1.35), (1.0, 0.25, -1.35), facing=(1, 0, 0))
-    m.quad(inner, (2.0, 0.25, -1.35), (2.0, 1.35, -1.35), (2.0, 1.35, 0.1), (2.0, 0.25, 0.1), facing=(-1, 0, 0))
-    m.quad(s["floor"], (1.0, 0.25, -1.35), (2.0, 0.25, -1.35), (2.0, 0.25, 0.1), (1.0, 0.25, 0.1), facing=(0, 1, 0))
-    m.quad(inner, (1.0, 1.35, 0.1), (2.0, 1.35, 0.1), (2.0, 1.35, -1.35), (1.0, 1.35, -1.35), facing=(0, -1, 0))
-    m.quad(s.get("glass", "glass_lit"), (1.0, 0.25, 0.05), (2.0, 0.25, 0.05), (2.0, 1.35, 0.05), (1.0, 1.35, 0.05), facing=(0, 0, 1))
-    m.quad(s["roof"], (0.5, 1.5, 0.35), (1.5, 2.2, 0.35), (1.5, 2.2, -1.4), (0.5, 1.5, -1.4), facing=(-1, 1, 0))
-    m.quad(s["roof"], (1.5, 2.2, 0.35), (2.5, 1.5, 0.35), (2.5, 1.5, -1.4), (1.5, 2.2, -1.4), facing=(1, 1, 0))
-    m.poly(wall, [(0.7, 1.6, 0.1), (2.3, 1.6, 0.1), (1.5, 2.15, 0.1)], facing=(0, 0, 1))
+    m.box(wall, (0.68, 0, -1.45), (2.32, 1.65, 0.12), faces="xX")
+    m.quad(wall, (0.68, 0.0, 0.12), (0.98, 0.0, 0.12), (0.98, 1.65, 0.12), (0.68, 1.65, 0.12), facing=(0, 0, 1))
+    m.quad(wall, (2.02, 0.0, 0.12), (2.32, 0.0, 0.12), (2.32, 1.65, 0.12), (2.02, 1.65, 0.12), facing=(0, 0, 1))
+    m.quad(wall, (0.98, 0.0, 0.12), (2.02, 0.0, 0.12), (2.02, 0.25, 0.12), (0.98, 0.25, 0.12), facing=(0, 0, 1))
+    m.quad(wall, (0.98, 1.38, 0.12), (2.02, 1.38, 0.12), (2.02, 1.65, 0.12), (0.98, 1.65, 0.12), facing=(0, 0, 1))
+    m.quad(inner, (0.98, 0.25, -1.40), (2.02, 0.25, -1.40), (2.02, 1.38, -1.40), (0.98, 1.38, -1.40), facing=(0, 0, 1))
+    m.quad(inner, (0.98, 0.25, 0.12), (0.98, 1.38, 0.12), (0.98, 1.38, -1.40), (0.98, 0.25, -1.40), facing=(1, 0, 0))
+    m.quad(inner, (2.02, 0.25, -1.40), (2.02, 1.38, -1.40), (2.02, 1.38, 0.12), (2.02, 0.25, 0.12), facing=(-1, 0, 0))
+    m.quad(s["floor"], (0.98, 0.25, -1.40), (2.02, 0.25, -1.40), (2.02, 0.25, 0.12), (0.98, 0.25, 0.12), facing=(0, 1, 0))
+    m.quad(inner, (0.98, 1.38, 0.12), (2.02, 1.38, 0.12), (2.02, 1.38, -1.40), (0.98, 1.38, -1.40), facing=(0, -1, 0))
+    m.quad(s.get("glass", "glass_lit"), (0.98, 0.25, 0.06), (2.02, 0.25, 0.06), (2.02, 1.38, 0.06), (0.98, 1.38, 0.06), facing=(0, 0, 1))
+    m.box(s["trim"], (0.60, 0.0, 0.10), (0.76, 1.65, 0.20), faces="xXyYzZ")
+    m.box(s["trim"], (2.24, 0.0, 0.10), (2.40, 1.65, 0.20), faces="xXyYzZ")
+    m.quad(s["roof"], (0.48, 1.54, 0.38), (1.50, 2.30, 0.38), (1.50, 2.30, -1.45), (0.48, 1.54, -1.45), facing=(-1, 1, 0))
+    m.quad(s["roof"], (1.50, 2.30, 0.38), (2.52, 1.54, 0.38), (2.52, 1.54, -1.45), (1.50, 2.30, -1.45), facing=(1, 1, 0))
+    m.poly(wall, [(0.68, 1.65, 0.12), (2.32, 1.65, 0.12), (1.50, 2.24, 0.12)], facing=(0, 0, 1))
+    m.cylinder("brass", (1.50, 2.28, 0.32), 0.04, 0.55, 6, top_radius=0.015)
     return m
 
 
 def balcony(style):
     s = STYLES[style]
     m = Mesh()
-    m.box(s["trim"], (0.6, -0.2, 0), (2.4, 0.0, 0.9))
-    for k in range(10):
-        x = 0.65 + k * 0.19
-        m.box("iron", (x - 0.02, 0, 0.84), (x + 0.02, 1.0, 0.88), faces="xXzZ")
-    m.box("iron", (0.6, 1.0, 0.82), (2.4, 1.05, 0.9))
+    m.box(s["trim"], (0.48, -0.22, 0.0), (2.52, 0.0, 0.98))
+    for x in (0.64, 1.50, 2.36):
+        m.box(s["trim"], (x - 0.10, -0.52, 0.0), (x + 0.10, -0.22, 0.56))
+    for k in range(11):
+        x = 0.54 + k * 0.192
+        m.box("iron", (x - 0.025, 0.0, 0.90), (x + 0.025, 1.02, 0.95), faces="xXzZ")
+    for sx in (0.52, 2.48):
+        for k in range(4):
+            z = 0.16 + k * 0.22
+            m.box("iron", (sx - 0.025, 0.0, z - 0.025), (sx + 0.025, 1.02, z + 0.025), faces="xXzZ")
+        m.box(s["frame"], (sx - 0.05, 0.98, 0.0), (sx + 0.05, 1.08, 0.98))
+    m.box(s["frame"], (0.48, 0.98, 0.88), (2.52, 1.08, 0.98))
     return m
 
 
 def awning(material):
     m = Mesh()
-    m.quad(material, (0.1, 3.4, 0.05), (2.9, 3.4, 0.05), (2.9, 2.7, 1.4), (0.1, 2.7, 1.4), facing=(0, 1, 1))
-    m.quad(material, (2.9, 3.38, 0.05), (0.1, 3.38, 0.05), (0.1, 2.68, 1.4), (2.9, 2.68, 1.4), facing=(0, -1, -1))
-    m.quad(material, (0.1, 2.7, 1.4), (2.9, 2.7, 1.4), (2.9, 2.4, 1.42), (0.1, 2.4, 1.42), facing=(0, 0, 1))
+    m.quad(material, (0.08, 3.45, 0.05), (2.92, 3.45, 0.05), (2.92, 2.75, 1.48), (0.08, 2.75, 1.48), facing=(0, 1, 1))
+    m.quad(material, (2.92, 3.42, 0.05), (0.08, 3.42, 0.05), (0.08, 2.72, 1.48), (2.92, 2.72, 1.48), facing=(0, -1, -1))
+    m.quad(material, (0.08, 2.75, 1.48), (2.92, 2.75, 1.48), (2.92, 2.45, 1.50), (0.08, 2.45, 1.50), facing=(0, 0, 1))
+    for sx in (0.14, 2.86):
+        m.segment_box("iron", (sx, 2.75, 0.05), (sx, 2.75, 1.48), 0.05, 0.05)
     return m
 
 
 def sign_board(material):
     m = Mesh()
-    m.box("timber", (0.4, 3.0, 0.02), (2.6, 3.6, 0.12))
-    m.box(material, (0.5, 3.08, 0.12), (2.5, 3.52, 0.14), faces="Z")
+    m.box("iron", (0.36, 3.02, 0.02), (2.64, 3.68, 0.14))
+    m.box(material, (0.46, 3.10, 0.14), (2.54, 3.60, 0.17), faces="Z")
     return m
 
 
@@ -444,7 +578,7 @@ def furniture(kind):
         for (x, z, y) in ((-0.5, -0.5, 0), (0.5, -0.5, 0), (-0.5, 0.5, 0), (0.5, 0.5, 0), (0, 0, 0.9), (0.5, -0.4, 0.9)):
             m.box("planks", (x - 0.45, y, z - 0.45), (x + 0.45, y + 0.9, z + 0.45))
     elif kind == "sacks":
-        for k, (x, z) in enumerate(((-0.4, 0), (0.1, 0.1), (0.5, -0.2), (-0.1, -0.4))):
+        for (x, z) in ((-0.4, 0), (0.1, 0.1), (0.5, -0.2), (-0.1, -0.4)):
             m.box("field", (x - 0.28, 0, z - 0.2), (x + 0.28, 0.45, z + 0.2))
     elif kind == "workbench":
         m.box("planks_dark", (-1.1, 0.85, -0.45), (1.1, 0.95, 0.45))
@@ -509,7 +643,7 @@ def furniture(kind):
         m.box("lamp_glow", (-0.15, 2.2, -0.15), (0.15, 2.55, 0.15))
         m.cone("iron", (0, 2.55, 0), 0.25, 0.25, 8)
     elif kind == "rug":
-        m.quad("fabric_red", (-1.2, 0.01, 0.8), (1.2, 0.01, 0.8), (1.2, 0.01, -0.8), (-1.2, 0.01, -0.8), facing=(0, 1, 0))
+        m.quad("fabric_red", (-1.2, 0.015, 0.8), (1.2, 0.015, 0.8), (1.2, 0.015, -0.8), (-1.2, 0.015, -0.8), facing=(0, 1, 0))
     elif kind == "vat":
         m.cylinder("iron_rust", (0, 0, 0), 1.2, 1.6, 16)
         m.cylinder("molten", (0, 1.58, 0), 1.05, 0.04, 16)

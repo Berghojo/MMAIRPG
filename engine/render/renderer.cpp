@@ -89,7 +89,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ibl_ = std::make_unique<IblEnvironment>();
     pbrMaterials_ = std::make_unique<PbrMaterialLibrary>();
     gaslight_ = std::make_unique<Gaslight>();
-    ring_ = std::make_unique<RingBuffer>(96u << 20, 3);
+    ring_ = std::make_unique<RingBuffer>(192u << 20, 3);
     setReflectionProbes({});
 
     createShadowMap(settings.shadowSize);
@@ -888,7 +888,7 @@ void Renderer::renderScene(const FrameState& f) {
             ibl_->irradiance().bind(5);
             ibl_->prefilter().bind(8);
             ibl_->brdfLut().bind(9);
-            pbrMain_->use();
+            pbrMain_->use().setVec4("u_cameraCutaway", cameraCutaway.x, cameraCutaway.y, cameraCutaway.z, cameraCutaway.w);
             drawPbrBatches(pbrMainBatches_, pbrMainInst_, pbrMainOffset_, PbrPass::Main);
             if (skinLayers_ > 0) skinDetail_.bind(5);
             terrain_->materials().aux.bind(8);
