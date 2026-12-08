@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
+#include <unordered_map>
 #include <vector>
 
 #include "engine/core/jobs.hpp"
@@ -34,6 +36,130 @@ const game::MapPlan& cachedMap(game::MapId id) {
     return cache[k];
 }
 
+constexpr float DOOR_CLEAR_HALF_WIDTH = 0.55f;
+constexpr float DOOR_PROBE_HEIGHTS[] = {0.4f, 1.2f, 2.1f};
+constexpr float WALK_SAMPLE = 0.1f;
+constexpr float MAX_STEP = 0.3f;
+constexpr float FOOT_RADIUS = 0.25f;
+constexpr float MIN_WALKABLE_NORMAL_Y = 0.5f;
+constexpr float ROOF_ACCESS_SHARE = 0.6f;
+constexpr float BODY_PROBE_HEIGHTS[] = {0.9f, 1.7f};
+constexpr int STREET_NODE = 0;
+constexpr float DOOR_NODE_SNAP = 0.8f;
+
+bool walkable(const mm::MeshCollisionBvh& col, Vec3 from, Vec3 to, float& y, bool checkBody) {
+    const Vec3 d = to - from;
+    const float len = std::sqrt(d.x * d.x + d.z * d.z);
+    const int steps = std::max(1, int(std::ceil(len / WALK_SAMPLE)));
+    for (int k = 1; k <= steps; ++k) {
+        const float t = float(k) / float(steps);
+        float next = 0.0f;
+        Vec3 n{0, 1, 0};
+        if (!col.supportHeight(from.x + d.x * t, from.z + d.z * t, y, MAX_STEP, FOOT_RADIUS, next, &n)) return false;
+        if (next < y - MAX_STEP || n.y < MIN_WALKABLE_NORMAL_Y) return false;
+        y = next;
+    }
+    if (!checkBody || len < 1e-3f) return true;
+    for (float h : BODY_PROBE_HEIGHTS) {
+        float hit = 0.0f;
+        const Vec3 origin{from.x, from.y + h, from.z};
+        const Vec3 dir = to - from;
+        const float dist = std::sqrt(dot(dir, dir));
+        if (col.raycast(origin, dir * (1.0f / dist), dist, hit)) return false;
+    }
+    return true;
+}
+
+bool doorOpen(const mm::MeshCollisionBvh& col, const mm::AuthoredDoor& dr) {
+    const Vec3 dir = dr.inside - dr.outside;
+    const float dist = std::sqrt(dot(dir, dir));
+    const Vec3 fwd = dir * (1.0f / dist);
+    const Vec3 side{-fwd.z, 0.0f, fwd.x};
+    for (float h : DOOR_PROBE_HEIGHTS)
+        for (float off : {-DOOR_CLEAR_HALF_WIDTH, 0.0f, DOOR_CLEAR_HALF_WIDTH}) {
+            float hit = 0.0f;
+            const Vec3 origin = dr.outside + side * off + Vec3{0.0f, h, 0.0f};
+            if (col.raycast(origin, fwd, dist, hit)) return false;
+        }
+    float y = 0.0f;
+    if (!col.groundHeight(dr.outside.x, dr.outside.z, dr.outside.y + MAX_STEP, 0.0f, y)) return false;
+    if (!walkable(col, Vec3{dr.outside.x, y, dr.outside.z}, dr.inside, y, false)) return false;
+    return std::abs(y - dr.inside.y) < MAX_STEP;
+}
+
+bool roofReachable(const mm::MeshCollisionBvh& col, const mm::AuthoredBuilding& b) {
+    const std::vector<Vec3>& path = b.roofAccessPath;
+    if (path.size() < 2) return false;
+    float y = path[0].y;
+    for (size_t i = 1; i < path.size(); ++i)
+        if (!walkable(col, Vec3{path[i - 1].x, y, path[i - 1].z}, path[i], y, true)) return false;
+    return std::abs(y - path.back().y) < MAX_STEP && y >= b.roofY - 0.05f;
+}
+
+std::vector<bool> streetReachable(const mm::AuthoredScene& sc) {
+    std::vector<std::vector<int>> adj(sc.navNodes.size());
+    for (const mm::AuthoredNavEdge& e : sc.navEdges) {
+        if (e.a < 0 || e.b < 0 || size_t(e.a) >= adj.size() || size_t(e.b) >= adj.size()) continue;
+        adj[size_t(e.a)].push_back(e.b);
+        adj[size_t(e.b)].push_back(e.a);
+    }
+    std::vector<bool> seen(sc.navNodes.size(), false);
+    std::vector<int> open;
+    for (size_t i = 0; i < sc.navNodes.size(); ++i)
+        if (sc.navNodes[i].kind == STREET_NODE) seen[i] = true, open.push_back(int(i));
+    while (!open.empty()) {
+        const int i = open.back();
+        open.pop_back();
+        for (int j : adj[size_t(i)])
+            if (!seen[size_t(j)]) seen[size_t(j)] = true, open.push_back(j);
+    }
+    return seen;
+}
+
+int64_t navCell(float x, float z) {
+    return (int64_t(std::floor(x)) << 32) ^ int64_t(uint32_t(int32_t(std::floor(z))));
+}
+
+}
+
+TEST("Karten: jede Haustuer offen, stufenlos begehbar und ans Strassennetz angebunden, Dachtreppen auf die Flachdaecher") {
+    for (int i = 0; i < game::MAP_COUNT; ++i) {
+        game::MapPlan plan;
+        game::AuthoredMapData data;
+        CHECK(game::loadAuthoredMap(game::MapId(i), 1337, plan, data));
+        if (!data.loaded) continue;
+        const mm::AuthoredScene& sc = data.scene;
+        const std::vector<bool> reach = streetReachable(sc);
+        std::unordered_map<int64_t, std::vector<int>> cells;
+        for (size_t n = 0; n < sc.navNodes.size(); ++n) cells[navCell(sc.navNodes[n].pos.x, sc.navNodes[n].pos.z)].push_back(int(n));
+        auto connected = [&](const Vec3& p) {
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int dz = -1; dz <= 1; ++dz) {
+                    const auto it = cells.find(navCell(p.x + float(dx), p.z + float(dz)));
+                    if (it == cells.end()) continue;
+                    for (int n : it->second) {
+                        const Vec3 d = sc.navNodes[size_t(n)].pos - p;
+                        if (dot(d, d) < DOOR_NODE_SNAP * DOOR_NODE_SNAP && reach[size_t(n)]) return true;
+                    }
+                }
+            return false;
+        };
+        size_t open = 0, linked = 0, doors = 0, roofs = 0, roofsReached = 0;
+        for (const mm::AuthoredBuilding& b : sc.buildings) {
+            for (const mm::AuthoredDoor& dr : b.doors) {
+                ++doors;
+                if (doorOpen(data.collision, dr)) ++open;
+                if (connected(dr.outside)) ++linked;
+            }
+            if (b.roofAccessPath.empty()) continue;
+            ++roofs;
+            if (roofReachable(data.collision, b)) ++roofsReached;
+        }
+        CHECK_EQ(open, doors);
+        CHECK_EQ(linked, doors);
+        CHECK(float(roofs) >= ROOF_ACCESS_SHARE * float(sc.buildings.size()));
+        CHECK_EQ(roofsReached, roofs);
+    }
 }
 
 TEST("Karten: sechs Aetherhaven-Bezirke und Atoxic deterministisch, gueltige Namen und Schluessel") {

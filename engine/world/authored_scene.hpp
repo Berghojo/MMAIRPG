@@ -98,6 +98,7 @@ struct AuthoredBuilding {
     std::vector<Vec2> outline;
     std::vector<AuthoredSpot> spots;
     std::vector<AuthoredDoor> doors;
+    std::vector<Vec3> roofAccessPath;
 
     bool containsXZ(float x, float z) const;
 };

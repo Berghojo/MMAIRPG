@@ -206,6 +206,8 @@ void parseBuildings(const JsonValue& root, AuthoredScene& out) {
         if (const JsonValue* ds = bv.get("doors"); ds && ds->type == JsonValue::Array)
             for (const JsonValue& p : ds->arr)
                 b.doors.push_back({{numberAt(p, 0), numberAt(p, 1), numberAt(p, 2)}, {numberAt(p, 3), numberAt(p, 4), numberAt(p, 5)}, int(numberAt(p, 6))});
+        if (const JsonValue* ra = bv.get("roofAccess"); ra && ra->type == JsonValue::Array)
+            for (const JsonValue& p : ra->arr) b.roofAccessPath.push_back({numberAt(p, 0), numberAt(p, 1), numberAt(p, 2)});
         if (b.outline.size() >= 3) out.buildings.push_back(std::move(b));
     }
 }

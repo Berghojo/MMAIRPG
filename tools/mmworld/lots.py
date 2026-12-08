@@ -97,6 +97,7 @@ def place_row(d, street, side, s_start, specs, prefix, gap=0.7, setback=0.2, max
                 chimneys=1,
                 crown=crown,
                 arcade=arcade and below == 0,
+                street=street,
             )
             kw.update(extra)
             b = d.building(name, cx, cz, yaw, bw, bd, nf + below, base, style, use, **kw)
@@ -107,73 +108,217 @@ def place_row(d, street, side, s_start, specs, prefix, gap=0.7, setback=0.2, max
     return placed
 
 
+FLOOR_VARIATION = (-2, -1, 0, 0, 1, 2, 3)
+DEPTH_VARIATION = (0, 1, 1, 2)
+TERRACE_SHARE = 40
+PITCHED_ROOFS = (("gable", 13), ("gable_front", 12), ("mansard", 9))
+ALLEY_WIDTH = 3.4
+ALLEY_CLEARANCE = 0.45
+ALLEY_DEPTH = 38.0
+ALLEY_MIN = 22.0
+ALLEY_EVERY = (3, 4, 5)
+ALLEY_MAX_GRADE = 0.16
+BACK_ROW_START = 16.6
+BACK_USES = ("workshop", "home", "warehouse", "home")
+ROW_LINK_GAP = 0.9
+
+
+def _row_hash(prefix, k, salt=""):
+    from .buildings import fixed_hash
+    return fixed_hash(prefix, k, salt)
+
+
+def _roof_for(default_roof, h, prev_roof):
+    if default_roof == "flat":
+        return "flat" if h % 100 < 82 else "gable"
+    pick = h % 100
+    acc = 100
+    for kind, share in PITCHED_ROOFS:
+        acc -= share
+        if pick >= acc:
+            return kind if kind != prev_roof else "flat"
+    return "flat"
+
+
+def _row_spec(raw):
+    if isinstance(raw, dict):
+        extra = {key: val for key, val in raw.items() if key not in ("bw", "bd", "floors", "style", "use", "crown", "name")}
+        return raw["bw"], raw["bd"], raw["floors"], raw["style"], raw["use"], raw.get("crown"), extra
+    bw, bd, nf, style, use, crown = raw
+    return bw, bd, nf, style, use, crown, {}
+
+
+def _row_slot(d, street, side, s, W, D, setback, max_below):
+    x, y, z, t = street.point(s + W / 2)
+    nx, nz = -t[1] * side, t[0] * side
+    fx, fz = x + nx * (street.width / 2 + setback), z + nz * (street.width / 2 + setback)
+    yaw = math.atan2(-nx, -nz)
+    ax, az = math.cos(yaw), -math.sin(yaw)
+    cx, cz = fx - ax * W / 2, fz - az * W / 2
+    back_ground = d.terrain.natural_height(fx + nx * D, fz + nz * D)
+    below = 0
+    drop = y - back_ground
+    while below < max_below and drop > (below + 1) * UPPER + 0.9:
+        below += 1
+    base = y - (0.0 if below == 0 else GROUND + (below - 1) * UPPER)
+    outline = [(cx, cz), (cx + ax * W, cz + az * W), (cx + ax * W + nx * D, cz + az * W + nz * D), (cx + nx * D, cz + nz * D)]
+    return cx, cz, yaw, base, below, outline
+
+
+def _neighbours(prev, b):
+    if prev is None:
+        return False
+    ends = [prev.footprint()[i] for i in range(4)]
+    near = [b.footprint()[i] for i in range(4)]
+    best = min(math.hypot(p[0] - q[0], p[1] - q[1]) for p in ends for q in near)
+    return best < ROW_LINK_GAP
+
+
+PARTY_WALL_INSET = 0.32
+
+
+def _shrink(outline, r):
+    p = [np.asarray(q, np.float64) for q in outline]
+    u = (p[1] - p[0]) / max(np.linalg.norm(p[1] - p[0]), 1e-9)
+    v = (p[3] - p[0]) / max(np.linalg.norm(p[3] - p[0]), 1e-9)
+    return [tuple(p[0] + (u + v) * r), tuple(p[1] + (-u + v) * r), tuple(p[2] - (u + v) * r), tuple(p[3] + (u - v) * r)]
+
+
 def fill_row(d, street, side, s_start, s_end, pattern, prefix, gap=0.14, setback=0.12, max_below=2, default_roof="gable",
-             balconies=False, dormers=True, awning=None, sign=None, arcade=False, shop_uses=("shop",), style_fn=None, height_boost=0):
-    """Fills [s_start, s_end] along a street densely using an explicit repeating curated architectural pattern."""
+             balconies=False, dormers=True, awning=None, sign=None, arcade=False, shop_uses=("shop",), style_fn=None, height_boost=0,
+             courtyards=True, back_floors=(2, 5)):
+    """Fills [s_start, s_end] along a street densely with the curated pattern, varied per lot by a fixed hash of the row and
+    lot index: storeys, depth and roof form change from house to house, level neighbours form walkable roof terraces, and
+    every few lots a cobbled side alley leads into the block to a back row of workshops and homes facing it."""
     placed = []
     s = float(s_start)
     end = min(float(s_end), street.length - 1.5)
     k = 0
     n_pat = len(pattern)
+    prev, prev_below = None, 0
+    since_alley = 0
+    next_alley = ALLEY_EVERY[_row_hash(prefix, 0, "alley") % len(ALLEY_EVERY)]
     while s < end - 2 * BAY:
-        raw = pattern[k % n_pat]
-        if isinstance(raw, dict):
-            bw, bd, nf = raw["bw"], raw["bd"], raw["floors"]
-            style, use = raw["style"], raw["use"]
-            crown = raw.get("crown")
-            extra = {key: val for key, val in raw.items() if key not in ("bw", "bd", "floors", "style", "use", "crown", "name")}
-        else:
-            bw, bd, nf, style, use, crown = raw
-            extra = {}
-        # Deterministic vertical modulation (+0..+2 storeys) for jagged concept-art skyline rhythm
-        nf = max(2, nf + height_boost + (2 if (k % 5 == 0) else (1 if (k % 3 == 1) else 0)))
+        if courtyards and since_alley >= next_alley and s + ALLEY_WIDTH + 2 * ALLEY_CLEARANCE < end:
+            slot = ALLEY_WIDTH + 2 * ALLEY_CLEARANCE
+            alley = side_alley(d, street, side, s + slot / 2, f"{prefix}_g{k}")
+            since_alley = 0
+            next_alley = ALLEY_EVERY[_row_hash(prefix, k, "alley") % len(ALLEY_EVERY)]
+            if alley is not None:
+                placed += _back_rows(d, alley, pattern, f"{prefix}_h{k}", default_roof, back_floors, style_fn)
+                s += slot
+                prev = None
+                continue
+        h = _row_hash(prefix, k)
+        bw, bd, nf, style, use, crown, extra = _row_spec(pattern[(k + (h >> 20) % 2) % n_pat])
+        nf = max(2, nf + height_boost + FLOOR_VARIATION[h % len(FLOOR_VARIATION)])
+        roof_kind = _roof_for(default_roof, h >> 8, prev.roof if prev else None)
+        if prev is not None and prev.roof == "flat" and (h >> 24) % 100 < TERRACE_SHARE and "floors" not in extra:
+            nf, roof_kind = prev.floors - prev_below, "flat"
+        if prev is not None and (prev.style, prev.floors - prev_below, prev.roof, prev.bw) == (style, nf, roof_kind, bw):
+            nf += 1
         W = bw * BAY
         if s + W > end:
             break
-        x, y, z, t = street.point(s + W / 2)
-        nx, nz = -t[1] * side, t[0] * side
-        fx, fz = x + nx * (street.width / 2 + setback), z + nz * (street.width / 2 + setback)
-        yaw = math.atan2(-nx, -nz)
-        ax, az = math.cos(yaw), -math.sin(yaw)
-        cx, cz = fx - ax * W / 2, fz - az * W / 2
-        D = bd * BAY
-        back_x, back_z = fx + nx * D, fz + nz * D
-        back_ground = d.terrain.natural_height(back_x, back_z)
-        below = 0
-        drop = y - back_ground
-        while below < max_below and drop > (below + 1) * UPPER + 0.9:
-            below += 1
-        base = y - (0.0 if below == 0 else GROUND + (below - 1) * UPPER)
-        outline = [(cx, cz), (cx + ax * W, cz + az * W), (cx + ax * W + nx * D, cz + az * W + nz * D), (cx + nx * D, cz + nz * D)]
-        if _clear_of_streets(d, outline, street, margin=0.25) and not d.overlaps(_inflate(outline, 0.08)):
-            if style_fn is not None:
-                style, crown = style_fn(fx, fz, style, crown, k)
-            if crown is not None:
-                keep_mod = 2 if crown == "stack" else 3
-                if (k % keep_mod) != 0:
-                    crown = None
-            roof_kind = default_roof
-            if default_roof == "gable" and nf >= 6 and (k % 3 == 1):
-                roof_kind = "flat"
-            door_bay = bw // 2
+        built = None
+        for depth in dict.fromkeys((bd + DEPTH_VARIATION[(h >> 12) % len(DEPTH_VARIATION)], bd)):
+            D = depth * BAY
+            cx, cz, yaw, base, below, outline = _row_slot(d, street, side, s, W, D, setback, max_below)
+            if not (_clear_of_streets(d, outline, street, margin=0.25) and not d.overlaps(_shrink(outline, PARTY_WALL_INSET))):
+                continue
+            fx, fz = (outline[0][0] + outline[1][0]) / 2, (outline[0][1] + outline[1][1]) / 2
+            row_style, row_crown = (style_fn(fx, fz, style, crown, k) if style_fn is not None else (style, crown))
+            if row_crown is not None and (k % (2 if row_crown == "stack" else 3)) != 0:
+                row_crown = None
             kw = dict(
-                doors=[("front", door_bay, below)],
+                doors=[("front", bw // 2, below)],
                 shopfront=(use in shop_uses and below == 0),
                 roof=roof_kind,
                 balconies=balconies,
                 dormers=dormers and (nf + below >= 3),
                 awning=awning if use in shop_uses else None,
                 sign=sign if use in ("shop", "tavern", "workshop") else None,
-                chimneys=1,
-                crown=crown,
+                chimneys=1 + (h >> 18) % 2,
+                crown=row_crown,
                 arcade=arcade and below == 0,
+                street=street,
+                roof_props=1 + (h >> 16) % 2,
             )
             kw.update(extra)
-            b = d.building(f"{prefix}_{k}", cx, cz, yaw, bw, bd, nf + below, base, style, use, **kw)
-            placed.append(b)
-            s += W + gap
-            k += 1
-        else:
+            built = d.building(f"{prefix}_{k}", cx, cz, yaw, bw, depth, nf + below, base, row_style, use, **kw)
+            break
+        if built is None:
             s += BAY * 0.65
+            prev = None
+            continue
+        if _neighbours(prev, built):
+            d.link_roofs(prev, built)
+        placed.append(built)
+        prev, prev_below = built, below
+        s += W + gap
+        k += 1
+        since_alley += 1
     return placed
 
+
+def _alley_blocked(d, x, z, own, reach):
+    for st in d.streets_near(x - reach - 8, z - reach - 8, x + reach + 8, z + reach + 8):
+        if st is own:
+            continue
+        dist = np.hypot(st.pts[:, 0] - x, st.pts[:, 1] - z).min()
+        if dist < st.width / 2 + reach:
+            return True
+    half = ALLEY_WIDTH / 2
+    probe = [(x - half, z - half), (x + half, z - half), (x + half, z + half), (x - half, z + half)]
+    if d.overlaps(probe):
+        return True
+    for poly, _, _ in d.plazas:
+        if point_in_polygon(np.array([x]), np.array([z]), poly)[0]:
+            return True
+    for x0, z0, x1, z1 in d.keep_clear:
+        if x0 - reach < x < x1 + reach and z0 - reach < z < z1 + reach:
+            return True
+    return any(bool(np.any(wet(np.array([x]), np.array([z])))) for wet in d.wet)
+
+
+def side_alley(d, street, side, s_mid, name, width=ALLEY_WIDTH, depth=ALLEY_DEPTH):
+    from .city import Street
+    x, y, z, t = street.point(s_mid)
+    nx, nz = -t[1] * side, t[0] * side
+    start = (x + nx * (street.width / 2 - 0.3), z + nz * (street.width / 2 - 0.3))
+    reach = width / 2 + ALLEY_CLEARANCE
+    length = 0.0
+    step = 1.0
+    while length + step <= depth:
+        px, pz = start[0] + nx * (length + step), start[1] + nz * (length + step)
+        if length + step > street.width / 2 + reach and _alley_blocked(d, px, pz, street, reach):
+            break
+        ground = d.terrain.natural_height(px, pz)
+        if abs(ground - y) > ALLEY_MAX_GRADE * (length + step) + 1.0:
+            break
+        length += step
+    length -= 1.0
+    if length < ALLEY_MIN:
+        return None
+    pts = [start, (start[0] + nx * length, start[1] + nz * length)]
+    alley = Street(d, pts, width, material="cobble_dark", curb=None, walls=False, smooth=False, ends=(y, None), name=name, shoulder=1.5,
+                   max_grade=ALLEY_MAX_GRADE)
+    if alley.nodes and street.nodes:
+        head = d.nodes[alley.nodes[0]]
+        nearest = min(street.nodes, key=lambda n: math.hypot(d.nodes[n][0] - head[0], d.nodes[n][2] - head[2]))
+        d.nav_edge(alley.nodes[0], nearest, width * 0.8, "street")
+    return alley
+
+
+def _back_rows(d, alley, pattern, prefix, default_roof, back_floors, style_fn):
+    lo, hi = back_floors
+    back = []
+    for k in range(4):
+        h = _row_hash(prefix, k, "back")
+        bw, _, nf, style, use, _, _ = _row_spec(pattern[(h >> 3) % len(pattern)])
+        back.append((2 + (h >> 7) % 2, 3, max(lo, min(hi, nf - 3 + (h % 3))), style, BACK_USES[(h >> 11) % len(BACK_USES)], None))
+    placed = []
+    for side in (1, -1):
+        placed += fill_row(d, alley, side, BACK_ROW_START, alley.length - 0.5, back if side > 0 else back[::-1], f"{prefix}{'ab'[side < 0]}",
+                           default_roof=default_roof, max_below=1, courtyards=False, style_fn=style_fn, dormers=False)
+    return placed

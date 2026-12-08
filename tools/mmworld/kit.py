@@ -7,6 +7,8 @@ z = 0 and z = -depth (y = 0), ridge at z = -depth/2. Furniture stands on y = 0 f
 
 import math
 
+import numpy as np
+
 from .mesh import Mesh
 
 BAY = 3.0
@@ -19,6 +21,13 @@ ROOF_DEPTHS = (6, 9, 12, 15, 18)
 ROOF_PITCH = 0.78
 STAIR_STRIP = 1.2
 STAIR_RUN = 2.6
+STAIR_RISER_MAX = 0.225
+DOOR_LEAF_THICK = 0.06
+DOOR_LEAF_HEIGHT = 2.35
+DOOR_LEAF_FRONT = 0.17
+GATE_LEAF_HEIGHT = 3.0
+HALL_GATE_LEAF_HEIGHT = 3.6
+THRESHOLD_HEIGHT = 0.035
 
 STYLES = {
     "baroque": {"wall": "ashlar", "ground": "ashlar_dark", "trim": "ashlar", "roof": "slate", "inner": "wallpaper_green", "floor": "planks",
@@ -144,8 +153,8 @@ def _wall_with_openings(m, height, openings, outer, inner, trim, frame, glass, a
                 _arch_molding(m, trim, x0 - 0.12, x1 + 0.12, y1 + 0.10, 0.40, 0.16, None, 0.12, pointed=(arch_style == "gothic"), segs=6)
             m.box(frame, (mid_x - 0.14, y1 + 0.16, 0.0), (mid_x + 0.14, y1 + 0.42, 0.23), faces="xXyYzZ")
             if kind == "door":
-                m.box(frame, (x0 - 0.22, y1 - 0.55, 0.06), (x0 - 0.12, y1 - 0.38, 0.22), faces="xXyYzZ")
-                m.box("lamp_glow", (x0 - 0.23, y1 - 0.72, 0.10), (x0 - 0.11, y1 - 0.54, 0.24), faces="xXyYzZ")
+                m.box(frame, (x0 - 0.22, y1 - 0.20, 0.06), (x0 - 0.12, y1 - 0.08, 0.40), faces="xXyYzZ")
+                m.box("lamp_glow", (x0 - 0.23, y1 - 0.40, 0.26), (x0 - 0.11, y1 - 0.20, 0.40), faces="xXyYzZ")
 
 
 def wall_bay(style, kind, height):
@@ -161,7 +170,7 @@ def wall_bay(style, kind, height):
     elif kind == "door":
         openings = [(0.70, 2.30, 0.0, 2.85, "door")]
     elif kind == "shop":
-        openings = [(0.22, 1.72, 0.0, 2.85, "door"), (1.92, 2.82, 0.78, 3.05, "window")]
+        openings = [(0.30, 2.70, 0.62, 3.05, "window")]
     elif kind == "gate":
         openings = [(0.35, 2.65, 0.0, 3.45, "gate")]
     elif kind == "arcade":
@@ -181,6 +190,9 @@ def wall_bay(style, kind, height):
                 yy = y0 + (y1 - y0) * k / 4
                 m.box(s["frame"], (x0, yy - 0.04, -WALL * 0.5), (x1, yy + 0.04, -WALL * 0.34))
             m.box(s["frame"], ((x0 + x1) / 2 - 0.04, y0, -WALL * 0.5), ((x0 + x1) / 2 + 0.04, y1, -WALL * 0.34))
+    for x0, x1, y0, y1, opening in openings:
+        if opening in ("door", "gate"):
+            _doorway(m, s, kind, x0, x1, y1)
     _molded_cornice(m, s["trim"], s["frame"] if style in ("civic", "science", "atoxic") else s["trim"], height)
     if kind not in ("shop", "gate", "hall_gate", "arcade"):
         _fluted_pilaster(m, s["trim"], 0.0, 0.22, 0.0, height - 0.30)
@@ -189,6 +201,62 @@ def wall_bay(style, kind, height):
         m.box(s["trim"], (0.0, 0.0, 0.0), (0.14, height - 0.30, 0.09), faces="xXyYzZ")
         m.box(s["trim"], (BAY - 0.14, 0.0, 0.0), (BAY, height - 0.30, 0.09), faces="xXyYzZ")
     return m
+
+
+def _door_leaf_panel(m, s, x0, x1, y1, z0, z1, facing_x):
+    leaf = "planks_dark"
+    stile = s["frame"] if s["frame"] in ("timber", "iron", "iron_rust") else "timber"
+    w = x1 - x0
+    if facing_x:
+        m.box(leaf, (z0, 0.04, x0), (z1, y1, x1), faces="xXyYzZ")
+        for ya, yb in ((0.22, y1 * 0.46), (y1 * 0.54, y1 - 0.22)):
+            m.box(stile, (z1, ya, x0 + w * 0.16), (z1 + 0.03, yb, x1 - w * 0.16), faces="XyYzZ")
+            m.box(stile, (z0 - 0.03, ya, x0 + w * 0.16), (z0, yb, x1 - w * 0.16), faces="xyYzZ")
+        return
+    m.box(leaf, (x0, 0.04, z0), (x1, y1, z1), faces="xXyYzZ")
+    for ya, yb in ((0.22, y1 * 0.46), (y1 * 0.54, y1 - 0.22)):
+        m.box(stile, (x0 + w * 0.16, ya, z1), (x1 - w * 0.16, yb, z1 + 0.03), faces="xXyYZ")
+    m.box("iron", (x0, y1 * 0.18, z1), (x1, y1 * 0.18 + 0.07, z1 + 0.02), faces="yYZ")
+    m.box("iron", (x0, y1 * 0.82, z1), (x1, y1 * 0.82 + 0.07, z1 + 0.02), faces="yYZ")
+
+
+def _doorway(m, s, kind, x0, x1, y_open):
+    """Open door leaves and a stone threshold: the doorway stays clear, the leaves show it is a door."""
+    m.box(s["trim"], (x0, 0.0, -WALL), (x1, THRESHOLD_HEIGHT, 0.20), faces="xXYzZ")
+    if kind == "door":
+        leaf_w = (x1 - x0) / 2
+        top = min(DOOR_LEAF_HEIGHT, y_open - 0.3)
+        z0, z1 = DOOR_LEAF_FRONT, DOOR_LEAF_FRONT + DOOR_LEAF_THICK
+        _door_leaf_panel(m, s, x0 - leaf_w, x0, top, z0, z1, False)
+        _door_leaf_panel(m, s, x1, x1 + leaf_w, top, z0, z1, False)
+        m.cylinder("brass", (x0 - leaf_w + 0.12, top * 0.48, z1 + 0.02), 0.04, 0.05, 6)
+        m.cylinder("brass", (x1 + leaf_w - 0.12, top * 0.48, z1 + 0.02), 0.04, 0.05, 6)
+        m.box(s["frame"], (x0, top, -WALL * 0.6), (x1, top + 0.10, -WALL * 0.3), faces="xXyYzZ")
+        m.quad(s.get("glass", "glass_lit"), (x0, top + 0.10, -WALL * 0.45), (x1, top + 0.10, -WALL * 0.45), (x1, y_open, -WALL * 0.45),
+               (x0, y_open, -WALL * 0.45), facing=(0, 0, 1))
+        return
+    leaf_w = (x1 - x0) / 2
+    top = GATE_LEAF_HEIGHT if kind == "gate" else HALL_GATE_LEAF_HEIGHT
+    top = min(top, y_open - 0.2)
+    _door_leaf_panel(m, s, 0.0, leaf_w, top, x0 - 0.02, x0 + DOOR_LEAF_THICK, True)
+    _door_leaf_panel(m, s, 0.0, leaf_w, top, x1 - DOOR_LEAF_THICK, x1 + 0.02, True)
+    for x in (x0 - 0.02, x1 + 0.02):
+        for y in (top * 0.2, top * 0.8):
+            m.box("iron", (x - 0.04, y, 0.0), (x + 0.04, y + 0.08, leaf_w * 0.8), faces="xXyYZ")
+
+
+def wall_run(style, kind, height, count):
+    m = Mesh()
+    bay = wall_bay(style, kind, height)
+    for i in range(count):
+        m.merge(bay, _shift(i * BAY))
+    return m
+
+
+def _shift(x, y=0.0, z=0.0):
+    out = np.eye(4)
+    out[:3, 3] = (x, y, z)
+    return out
 
 
 def quoin(style, height):
@@ -231,10 +299,186 @@ def floor_tile(style, ground=False):
     return m
 
 
+def stair_well_bays(bw, bd):
+    return {(0, bd - 2), (0, bd - 1)}
+
+
+def floor_plate(style, bw, bd, ground, well):
+    m = Mesh()
+    tile = floor_tile(style, ground)
+    strip = floor_strip(style)
+    holes = stair_well_bays(bw, bd) if well else set()
+    for i in range(bw):
+        for j in range(bd):
+            if (i, j) in holes:
+                if j == bd - 2:
+                    m.merge(strip, _shift(i * BAY, 0.0, -j * BAY))
+                continue
+            m.merge(tile, _shift(i * BAY, 0.0, -j * BAY))
+    return m
+
+
+def roof_plate(style, bw, bd, well):
+    m = Mesh()
+    tile = roof_flat(style)
+    holes = stair_well_bays(bw, bd) if well else set()
+    for i in range(bw):
+        for j in range(bd):
+            if (i, j) not in holes:
+                m.merge(tile, _shift(i * BAY, 0.0, -j * BAY))
+    if well:
+        m.merge(floor_strip(style), _shift(0.0, 0.0, -(bd - 2) * BAY))
+        m.merge(roof_hatch(style), _shift(0.0, 0.0, -(bd - 2) * BAY))
+    return m
+
+
+def roof_hatch(style):
+    s = STYLES[style]
+    m = Mesh()
+    curb = s["trim"]
+    z_back = -2 * BAY + 0.05
+    m.box(curb, (BAY - 0.12, 0.0, z_back), (BAY + 0.02, 0.16, -STAIR_STRIP), faces="xXYzZ")
+    m.box(curb, (0.30, 0.0, z_back - 0.02), (BAY, 0.16, z_back + 0.12), faces="xXYzZ")
+    m.box("planks_dark", (0.45, 0.16, z_back - 0.01), (BAY - 0.3, 1.55, z_back + 0.05), faces="xXyYzZ")
+    for x in (0.65, BAY - 0.5):
+        m.box("iron", (x - 0.03, 0.2, z_back + 0.05), (x + 0.03, 1.5, z_back + 0.08), faces="xXZ")
+    m.box("lamp_glow", (BAY - 0.35, 1.2, z_back + 0.05), (BAY - 0.15, 1.45, z_back + 0.25), faces="xXyYZ")
+    return m
+
+
+def parapet_run(style, count):
+    m = Mesh()
+    one = parapet(style)
+    for i in range(count):
+        m.merge(one, _shift(i * BAY))
+    return m
+
+
+def roof_run(style, depth, count):
+    m = Mesh()
+    one = roof_gable(style, depth)
+    for i in range(count):
+        m.merge(one, _shift(i * BAY))
+    return m
+
+
+def cornice_run(style, count):
+    m = Mesh()
+    one = cornice(style)
+    for i in range(count):
+        m.merge(one, _shift(i * BAY))
+    return m
+
+
+MANSARD_BREAK = 2.5
+MANSARD_INSET = 1.0
+MANSARD_TOP = 0.7
+
+
+def roof_mansard(style, depth):
+    s = STYLES[style]
+    m = Mesh()
+    over = 0.35
+    zr = -depth / 2
+    for z_eave, sign in ((0.0, 1), (-depth, -1)):
+        ze = z_eave + sign * over
+        zb = z_eave - sign * MANSARD_INSET
+        m.quad(s["roof"], (0, -0.25, ze), (BAY, -0.25, ze), (BAY, MANSARD_BREAK, zb), (0, MANSARD_BREAK, zb), facing=(0, 0.4, sign))
+        m.quad(s["roof"], (0, MANSARD_BREAK, zb), (BAY, MANSARD_BREAK, zb), (BAY, MANSARD_BREAK + MANSARD_TOP, zr), (0, MANSARD_BREAK + MANSARD_TOP, zr),
+               facing=(0, 1, sign * 0.3))
+        m.box(s["trim"], (0.0, MANSARD_BREAK - 0.08, min(zb, zb + sign * 0.18)), (BAY, MANSARD_BREAK + 0.08, max(zb, zb + sign * 0.18)),
+              faces="xXyYzZ")
+        m.quad(s["trim"], (0, -0.42, ze), (BAY, -0.42, ze), (BAY, -0.25, ze), (0, -0.25, ze), facing=(0, 0, sign))
+        zw = z_eave - sign * (MANSARD_INSET * 0.45)
+        m.box(s["wall"], (0.85, 0.55, min(zw, zw + sign * 0.5)), (2.15, 1.95, max(zw, zw + sign * 0.5)), faces="xXYzZ")
+        m.quad(s.get("glass", "glass_lit"), (0.98 if sign > 0 else 2.02, 0.68, zw + sign * 0.51), (2.02 if sign > 0 else 0.98, 0.68, zw + sign * 0.51),
+               (2.02 if sign > 0 else 0.98, 1.80, zw + sign * 0.51), (0.98 if sign > 0 else 2.02, 1.80, zw + sign * 0.51), facing=(0, 0, sign))
+        m.quad(s["roof"], (0.75, 1.95, zw + sign * 0.62), (2.25, 1.95, zw + sign * 0.62), (2.25, 2.25, zw - sign * 0.1),
+               (0.75, 2.25, zw - sign * 0.1), facing=(0, 1, sign))
+    m.quad(s["inner"] if s["inner"].startswith("plaster") else "plaster_cream", (0, -0.02, -depth), (BAY, -0.02, -depth), (BAY, -0.02, 0),
+           (0, -0.02, 0), facing=(0, -1, 0))
+    return m
+
+
+def mansard_end(style, depth):
+    s = STYLES[style]
+    m = Mesh()
+    pts = [(0, 0, 0), (0, MANSARD_BREAK, -MANSARD_INSET), (0, MANSARD_BREAK + MANSARD_TOP, -depth / 2), (0, MANSARD_BREAK, -depth + MANSARD_INSET),
+           (0, 0, -depth)]
+    m.poly(s["wall"], pts, facing=(-1, 0, 0))
+    m.poly(s["inner"], [(WALL, y, z) for _, y, z in pts[::-1]], facing=(1, 0, 0))
+    return m
+
+
+ROOF_PROPS = ("tank", "vents", "garden", "laundry", "skylight", "shed", "pigeons")
+SOLID_ROOF_PROPS = ("tank", "shed", "skylight")
+
+
+def roof_prop(kind):
+    m = Mesh()
+    cx, cz = BAY / 2, -BAY / 2
+    if kind == "tank":
+        for dx in (-0.8, 0.8):
+            for dz in (-0.8, 0.8):
+                m.box("iron", (cx + dx - 0.07, 0.0, cz + dz - 0.07), (cx + dx + 0.07, 1.6, cz + dz + 0.07), faces="xXzZ")
+        m.box("iron", (cx - 1.0, 1.5, cz - 1.0), (cx + 1.0, 1.62, cz + 1.0))
+        m.cylinder("planks_dark", (cx, 1.62, cz), 1.05, 1.9, 12)
+        for y in (1.9, 2.6, 3.3):
+            m.cylinder("iron", (cx, y, cz), 1.08, 0.07, 12, caps=False)
+        m.cone("copper", (cx, 3.52, cz), 1.18, 0.75, 12)
+    elif kind == "vents":
+        for k, (dx, dz, h, r) in enumerate(((-0.7, -0.5, 1.6, 0.16), (0.2, 0.6, 2.1, 0.22), (0.8, -0.7, 1.2, 0.13), (-0.3, 0.2, 0.9, 0.3))):
+            m.cylinder("iron", (cx + dx, 0.0, cz + dz), r, h, 8)
+            m.cone("brass" if k % 2 else "iron", (cx + dx, h, cz + dz), r * 1.6, r * 1.2, 8)
+        m.segment_box("iron", (cx - 0.7, 1.2, cz - 0.5), (cx + 0.2, 1.2, cz + 0.6), 0.09, 0.09)
+    elif kind == "garden":
+        for dz in (-0.9, 0.9):
+            m.box("timber", (cx - 1.2, 0.0, cz + dz - 0.35), (cx + 1.2, 0.5, cz + dz + 0.35))
+            m.box("dirt", (cx - 1.12, 0.46, cz + dz - 0.28), (cx + 1.12, 0.52, cz + dz + 0.28), faces="Y")
+            for dx in (-0.7, 0.0, 0.7):
+                m.dome("foliage_blossom" if dx == 0.0 else "foliage_lush", (cx + dx, 0.5, cz + dz), 0.38, 0.42, 8, 3)
+        m.box("planks", (cx - 0.8, 0.42, cz - 0.15), (cx + 0.8, 0.47, cz + 0.15))
+        for dx in (-0.7, 0.7):
+            m.box("iron", (cx + dx - 0.04, 0.0, cz - 0.12), (cx + dx + 0.04, 0.42, cz + 0.12))
+    elif kind == "laundry":
+        for dx in (-1.25, 1.25):
+            m.box("timber", (cx + dx - 0.05, 0.0, cz - 0.05), (cx + dx + 0.05, 2.1, cz + 0.05), faces="xXYzZ")
+            m.segment_box("timber", (cx + dx, 2.0, cz - 0.6), (cx + dx, 2.0, cz + 0.6), 0.05, 0.05)
+        for dz in (-0.55, 0.55):
+            m.segment_box("iron", (cx - 1.25, 2.0, cz + dz), (cx + 1.25, 1.92, cz + dz), 0.02, 0.02)
+            for k, (x0, x1) in enumerate(((-1.05, -0.45), (-0.3, 0.25), (0.4, 1.0))):
+                mat = ("fabric_red", "plaster_cream", "fabric_blue", "fabric_green")[(k + (dz > 0)) % 4]
+                m.quad(mat, (cx + x0, 1.95, cz + dz), (cx + x1, 1.95, cz + dz), (cx + x1, 1.2 + 0.1 * k, cz + dz), (cx + x0, 1.2 + 0.1 * k, cz + dz),
+                       facing=(0, 0, 1))
+                m.quad(mat, (cx + x1, 1.95, cz + dz), (cx + x0, 1.95, cz + dz), (cx + x0, 1.2 + 0.1 * k, cz + dz), (cx + x1, 1.2 + 0.1 * k, cz + dz),
+                       facing=(0, 0, -1))
+    elif kind == "skylight":
+        m.box("ashlar_dark", (cx - 1.1, 0.0, cz - 0.9), (cx + 1.1, 0.35, cz + 0.9), faces="xXzZ")
+        m.box("brass", (cx - 1.15, 0.35, cz - 0.95), (cx + 1.15, 0.42, cz + 0.95))
+        m.quad("glass_lit", (cx - 1.1, 0.42, cz + 0.9), (cx + 1.1, 0.42, cz + 0.9), (cx + 1.1, 1.0, cz), (cx - 1.1, 1.0, cz), facing=(0, 1, 1))
+        m.quad("glass_lit", (cx + 1.1, 0.42, cz - 0.9), (cx - 1.1, 0.42, cz - 0.9), (cx - 1.1, 1.0, cz), (cx + 1.1, 1.0, cz), facing=(0, 1, -1))
+        m.poly("brass", [(cx - 1.1, 0.42, cz + 0.9), (cx - 1.1, 1.0, cz), (cx - 1.1, 0.42, cz - 0.9)], facing=(-1, 0, 0))
+        m.poly("brass", [(cx + 1.1, 0.42, cz - 0.9), (cx + 1.1, 1.0, cz), (cx + 1.1, 0.42, cz + 0.9)], facing=(1, 0, 0))
+    elif kind == "shed":
+        m.box("planks_dark", (cx - 1.1, 0.0, cz - 0.9), (cx + 1.1, 2.1, cz + 0.9), faces="xXzZ")
+        m.quad("iron_rust", (cx - 1.3, 2.35, cz + 1.1), (cx + 1.3, 2.35, cz + 1.1), (cx + 1.3, 2.05, cz - 1.1), (cx - 1.3, 2.05, cz - 1.1),
+               facing=(0, 1, 0.15))
+        m.box("timber", (cx - 0.4, 0.0, cz + 0.9), (cx + 0.4, 1.8, cz + 0.95), faces="Z")
+    elif kind == "pigeons":
+        m.box("timber", (cx - 0.9, 0.0, cz - 0.6), (cx + 0.9, 1.2, cz + 0.6), faces="xXzZ")
+        m.quad("roof_tile", (cx - 1.0, 1.55, cz), (cx + 1.0, 1.55, cz), (cx + 1.0, 1.15, cz + 0.75), (cx - 1.0, 1.15, cz + 0.75), facing=(0, 1, 1))
+        m.quad("roof_tile", (cx + 1.0, 1.55, cz), (cx - 1.0, 1.55, cz), (cx - 1.0, 1.15, cz - 0.75), (cx + 1.0, 1.15, cz - 0.75), facing=(0, 1, -1))
+        for dx in (-0.5, 0.0, 0.5):
+            m.box("ashlar_dark", (cx + dx - 0.12, 0.6, cz + 0.6), (cx + dx + 0.12, 0.85, cz + 0.62), faces="Z")
+    else:
+        raise KeyError(kind)
+    return m
+
+
 def stair_flights(rise):
     vis, col = Mesh(), Mesh()
     half = rise / 2.0
-    steps = max(7, int(round(half / 0.17)))
+    steps = max(4, int(math.ceil(half / STAIR_RISER_MAX - 1e-6)))
     step_h = half / steps
     run = STAIR_RUN
     tread = run / steps
