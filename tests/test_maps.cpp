@@ -676,6 +676,51 @@ TEST("Karten: Gebaeude durch Haustueren begehbar ohne Feststecken und ohne unsic
     CHECK(length(Vec2{atSim.player().anim.pos.x - p0.x, atSim.player().anim.pos.z - p0.z}) > 2.0f);
 }
 
+TEST("Karten: Dampfflug im Erdgeschoss stoesst am naechsten Stockwerk an") {
+    constexpr float HEAD_HEIGHT = 1.8f;
+    constexpr float MAX_STOREY_RISE = 6.0f;
+    constexpr int BUILDINGS_TO_PROBE = 4;
+    game::MapPlan plan;
+    game::AuthoredMapData data;
+    CHECK(game::loadAuthoredMap(game::MapId::Innenstadt, 1337, plan, data));
+    CHECK(data.loaded);
+    if (!data.loaded) return;
+    game::WorldSim sim(plan.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.setMap(&plan);
+    sim.setAuthoredCollision(&data.collision);
+    int probed = 0;
+    for (const mm::AuthoredBuilding& b : data.scene.buildings) {
+        if (probed >= BUILDINGS_TO_PROBE) break;
+        for (const mm::AuthoredDoor& dr : b.doors) {
+            if (dr.floor != 0) continue;
+            sim.spawnPlayer("P", {dr.inside.x, dr.inside.z}, game::ClassId::Klinge, game::Sex::Female);
+            game::Actor& p = sim.player();
+            p.anim.pos = {dr.inside.x, dr.inside.y, dr.inside.z};
+            p.anim.airborne = false;
+            game::PlayerInput idle;
+            for (int f = 0; f < 10; ++f) sim.update(1.0f / 60.0f, idle);
+            const Vec3 feet = p.anim.pos;
+            float hitT = 0.0f;
+            if (!data.collision.raycast({feet.x, feet.y + HEAD_HEIGHT, feet.z}, {0, 1, 0}, MAX_STOREY_RISE, hitT)) continue;
+            game::PlayerInput in;
+            in.jump = true;
+            in.jumpHeld = true;
+            float highest = feet.y;
+            sim.update(1.0f / 60.0f, in);
+            in.jump = false;
+            for (int f = 0; f < 240; ++f) {
+                sim.update(1.0f / 60.0f, in);
+                highest = std::max(highest, p.anim.pos.y);
+            }
+            CHECK(highest + HEAD_HEIGHT <= feet.y + HEAD_HEIGHT + hitT + 0.02f);
+            ++probed;
+            break;
+        }
+    }
+    CHECK(probed >= 2);
+}
+
 TEST("Innenraeume: Kamera erkennt Gebaeude und MMP2-Stockwerk-Tags fuer Dach-Ausblendung") {
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         mm::AuthoredScene sc;

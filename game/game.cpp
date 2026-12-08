@@ -1273,6 +1273,12 @@ void Game::update(float dt) {
         ++frame_;
         pin.jump = frame_ == 1;
         pin.jumpHeld = true;
+        constexpr int DEBUG_FLIGHT_TURN_START = 40;
+        constexpr float DEBUG_FLIGHT_TURN_RATE = 0.025f;
+        if (frame_ > DEBUG_FLIGHT_TURN_START) {
+            const float heading = float(frame_ - DEBUG_FLIGHT_TURN_START) * DEBUG_FLIGHT_TURN_RATE;
+            pin.move = {std::sin(heading), std::cos(heading)};
+        }
     }
     // animation looks (visual only): weapon profile, species style and holster of every actor the client draws
     for (Actor& a : sim_->actors()) {
