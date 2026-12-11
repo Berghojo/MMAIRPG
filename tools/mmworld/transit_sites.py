@@ -22,6 +22,7 @@ LINKS = [
     ("dietiefe", "aussenbezirk"),
     ("industriebezirk", "atoxic"),
 ]
+TUNNEL_CLEAR = 7.0
 LEVEL = {"dietiefe": -1, "atoxic": -2}
 NAMES = {"innenstadt": "Innenstadt", "industriebezirk": "Industriebezirk", "hafenviertel": "Hafenviertel", "dietiefe": "Die Tiefe",
          "wissenschaftsbezirk": "Wissenschaftsbezirk", "aussenbezirk": "Aussenbezirk", "atoxic": "Atoxic"}
@@ -81,6 +82,7 @@ def station(d, plan, target, x, z, yaw, y=None, building_style="civic", tunnel=(
         ground = d.terrain.natural_height(px, pz)
         if ground > rail + 5:
             d.instance(d.kit_glb("any", "prop_tunnel"), (px, rail - 0.3, pz), yaw + (-math.pi / 2 if sgn > 0 else math.pi / 2), "solid")
+            d.keep_clear.append((px - TUNNEL_CLEAR, pz - TUNNEL_CLEAR, px + TUNNEL_CLEAR, pz + TUNNEL_CLEAR))
             d.terrain.raise_to(_portal_cap(px, pz, ax, az, fx, fz, sgn), rail + 9.0)
     back = edge + transit.PLATFORM_DEPTH + 0.2
     front = back + 3 * BAY

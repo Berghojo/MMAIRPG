@@ -21,6 +21,7 @@ from .common import banners_along, flora_along, lamps_along, landmark, place_gro
 BOUNDS = (-900.0, -900.0, 900.0, 900.0)
 URBAN = (-820.0, -820.0, 820.0, 820.0)
 CORE = (-260.0, -260.0, 260.0, 260.0)
+SKYBRIDGE_FACADE_REACH = 0.3
 HILL_A = (-40.0, -34.0, 44.0, 72.0)
 HILL_B = (62.0, 42.0, 34.0, 62.0)
 HILL_C = (-168.0, 168.0, 30.0, 72.0)
@@ -207,7 +208,7 @@ def build():
     # Named campus landmark buildings
     landmark(d, "sternwarte", ax - 6, az - 22.6, 0.0, 4, 4, 8, "science", "lab", y=top_a, doors=[("front", 2, 0)], roof="flat",
              chimneys=0, crown="dome", arcade=True)
-    landmark(d, "akademie", bx - 6, bz - 19.2, 0.0, 4, 4, 7, "civic", "hall", y=top_b, hall=True, doors=[("front", 2, 0)],
+    landmark(d, "akademie", bx - 6, bz - 22.2, 0.0, 4, 4, 7, "civic", "hall", y=top_b, hall=True, doors=[("front", 2, 0)],
              roof="flat", chimneys=0, crown="spire", arcade=True)
     landmark(d, "versuchsanstalt", -72, 62, math.pi, 6, 4, 4, "science", "factory", hall=True, doors=[("front", 2, 0), ("front", 4, 0)],
              roof="flat", chimneys=0, crown="dome", arcade=True)
@@ -226,7 +227,7 @@ def build():
     ):
         pm = st.point(_closest(st, pt))
         nx, nz = -pm[3][1], pm[3][0]
-        half = st.width * 0.5 + 1.8
+        half = st.width * 0.5 + SKYBRIDGE_FACADE_REACH
         skybridge(d, (pm[0] - nx * half, pm[2] - nz * half), (pm[0] + nx * half, pm[2] + nz * half), pm[1] + 9.2, style=sty, covered=cov)
 
     for st in (allee, hafen, spiral_st, labor, north, *rings, *lanes, *radials):

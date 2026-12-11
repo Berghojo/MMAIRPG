@@ -20,6 +20,17 @@ NODE_KINDS = {"street": 0, "sidewalk": 1, "plaza": 2, "door": 3, "tram": 4, "ind
 NODE_CELL = 16.0
 FP_CELL = 32.0
 STREET_CELL = 32.0
+INTERIOR_NODE_KINDS = ("indoor", "stairs")
+DOOR_LINK_REACH = 24.0
+DOOR_LINK_RISE = 1.6
+DOOR_LINK_FALLBACK = 64.0
+ROOF_LINK_GAP = 0.8
+ROOF_STEP_UP = 0.5
+ROOF_LINK_RISE = 1.8
+ROOF_LINK_INSET = 0.25
+ROOF_STEP_RISER = 0.22
+ROOF_STEP_TREAD = 0.3
+ROOF_STEP_MARGIN = 0.3
 EDGE_KINDS = {"sidewalk": 0, "street": 1, "crossing": 2, "stairs": 3, "plaza": 0, "walk": 0}
 
 
@@ -39,9 +50,26 @@ def kit_mesh(style, name):
             return kit.stair_flights(int(name.split("_")[1]) / 10.0)[0]
         if name.startswith("prop_"):
             return prop_mesh(name[len("prop_"):])
+    if style == "any" and name.startswith("roofprop_"):
+        return kit.roof_prop(name[len("roofprop_"):])
+    if name.startswith("wallrun_"):
+        kind, h, count = name[len("wallrun_"):].rsplit("_", 2)
+        return kit.wall_run(style, kind, int(h) / 10.0, int(count))
     if name.startswith("wall_"):
         kind, h = name[len("wall_"):].rsplit("_", 1)
         return kit.wall_bay(style, kind, int(h) / 10.0)
+    plate = _plate_mesh(style, name)
+    if plate is not None:
+        return plate
+    if name.startswith(("roofrun_", "mansardrun_")):
+        kind, depth, count = name.split("_")
+        return (kit.roof_run if kind == "roofrun" else _mansard_run)(style, int(depth), int(count))
+    if name.startswith("mansardend_"):
+        return kit.mansard_end(style, int(name.split("_")[1]))
+    if name.startswith("cornicerun_"):
+        return kit.cornice_run(style, int(name.split("_")[1]))
+    if name.startswith("parapetrun_"):
+        return kit.parapet_run(style, int(name.split("_")[1]))
     if name.startswith("quoin_"):
         return kit.quoin(style, int(name.split("_")[1]) / 10.0)
     if name.startswith("roof_") and name != "roof_flat":
@@ -53,6 +81,24 @@ def kit_mesh(style, name):
                 "dormer": kit.dormer, "balcony": kit.balcony, "crown_spire": kit.crown_spire, "crown_dome": kit.crown_dome,
                 "crown_turret": kit.crown_turret, "crown_cupola": kit.crown_cupola, "crown_stack": kit.crown_stack}
     return builders[name](style)
+
+
+def _plate_mesh(style, name):
+    for prefix, ground, well, roof in (("floor_g_", True, False, False), ("floor_w_", False, True, False), ("floor_p_", False, False, False),
+                                       ("roofplate_w_", False, True, True), ("roofplate_p_", False, False, True)):
+        if name.startswith(prefix):
+            bw, bd = (int(v) for v in name[len(prefix):].split("x"))
+            return kit.roof_plate(style, bw, bd, well) if roof else kit.floor_plate(style, bw, bd, ground, well)
+    return None
+
+
+def _mansard_run(style, depth, count):
+    from .mesh import Mesh, yaw_matrix
+    m = Mesh()
+    one = kit.roof_mansard(style, depth)
+    for i in range(count):
+        m.merge(one, yaw_matrix(0.0, (i * kit.BAY, 0.0, 0.0)))
+    return m
 
 
 def prop_mesh(name):
@@ -413,6 +459,7 @@ class District:
         self.spawn, self.spawn_yaw = (0.0, 0.0, 0.0), 0.0
         self.extra_meshes = []
         self.footprints = []
+        self.obstacles, self.obstacle_grid = [], {}
         self.keep_clear = []
         self.wet = []
         self.door_nodes = {}
@@ -426,6 +473,10 @@ class District:
         self.street_grid = {}
         self.wall_openings = []
         self.deferred_walls = []
+        self.interior_nodes = set()
+        self.door_links = []
+        self.flat_roofs = []
+        self.roof_links = []
 
     def module(self, style, kind, h):
         if h >= kit.HALL:
@@ -434,6 +485,12 @@ class District:
         else:
             kind_name = {"win": "win_g" if h >= kit.GROUND else "win", "blank": "blank_g" if h >= kit.GROUND else "blank"}.get(kind, kind)
         return self.kit_glb(style, f"wall_{kind_name}_{int(round(h * 10))}")
+
+    def module_run(self, style, kind, h, count):
+        single = self.module(style, kind, h)
+        stem = os.path.splitext(os.path.basename(single))[0]
+        kind_name, height = stem[len("wall_"):].rsplit("_", 1)
+        return self.kit_glb(style, f"wallrun_{kind_name}_{height}_{count}")
 
     def kit_glb(self, style, name):
         path = kit_path(style, name)
@@ -490,6 +547,8 @@ class District:
         self.nodes.append((x, y, z))
         self.node_kind.append(NODE_KINDS[kind])
         i = len(self.nodes) - 1
+        if kind in INTERIOR_NODE_KINDS:
+            self.interior_nodes.add(i)
         self.node_fine.setdefault((fx, fz), []).append(i)
         self.node_coarse.setdefault((int(math.floor(x / NODE_CELL)), int(math.floor(z / NODE_CELL))), []).append(i)
         return i
@@ -567,6 +626,7 @@ class District:
         for fn in self.deferred_walls:
             fn()
         self.deferred_walls.clear()
+        self._link_doors()
         degree = [0] * len(self.nodes)
         linked = set()
         for a, b, _, _ in self.edges:
@@ -596,6 +656,34 @@ class District:
                 degree[i] += 1
                 degree[j] += 1
                 break
+        from .yards import furnish_yards
+        furnish_yards(self)
+
+    def _outdoor_node(self, i):
+        return i not in self.interior_nodes and self.node_kind[i] != NODE_KINDS["door"]
+
+    def _link_doors(self):
+        for node, street in self.door_links:
+            px, py, pz = self.nodes[node]
+            best = -1
+            for reach in (DOOR_LINK_REACH, DOOR_LINK_FALLBACK):
+                pool = list(street.nodes) if street is not None else []
+                pool += list(self.nodes_near(px, pz, reach))
+                best, bd = -1, reach
+                for j in pool:
+                    if j == node or not self._outdoor_node(j):
+                        continue
+                    x, y, z = self.nodes[j]
+                    if abs(y - py) > DOOR_LINK_RISE:
+                        continue
+                    dd = math.hypot(x - px, z - pz)
+                    if dd < bd:
+                        best, bd = j, dd
+                if best >= 0:
+                    break
+            if best >= 0:
+                self.nav_edge(node, best, 1.6, "sidewalk")
+        self.door_links.clear()
 
     def spot(self, b, pos, yaw, floor, kind):
         self.records[b.name]["spots"].append([round(float(pos[0]), 3), round(float(pos[1]), 3), round(float(pos[2]), 3), round(float(yaw), 3),
@@ -663,6 +751,8 @@ class District:
                               "outline": [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in b.footprint()], "baseY": round(float(base_y), 3),
                               "roofY": round(float(base_y + b.top()), 3),
                               "storeys": [round(float(base_y + b.storey_base(k)), 3) for k in range(floors)]}
+        if b.roof_access:
+            self.records[name]["roofAccess"] = [[round(float(v), 3) for v in q] for q in b.roof_access_path()]
         self.buildings.append(b)
         self.add_footprint(b.footprint(0.3))
         self.owner = len(self.buildings) - 1
@@ -708,14 +798,59 @@ class District:
                     seen.add(k)
                     yield self.footprints[k]
 
+    def add_obstacle(self, poly):
+        poly = [(float(x), float(z)) for x, z in poly]
+        self.obstacles.append(poly)
+        k = len(self.obstacles) - 1
+        for key in _grid_keys(poly, FP_CELL):
+            self.obstacle_grid.setdefault(key, []).append(k)
+
+    def add_corridor(self, p0, p1, half_width, trim=0.0):
+        dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+        length = math.hypot(dx, dz)
+        if length <= 2 * trim + 1e-6:
+            return
+        ux, uz = dx / length, dz / length
+        a = (p0[0] + ux * trim, p0[1] + uz * trim)
+        b = (p1[0] - ux * trim, p1[1] - uz * trim)
+        nx, nz = -uz * half_width, ux * half_width
+        self.add_obstacle([(a[0] + nx, a[1] + nz), (b[0] + nx, b[1] + nz), (b[0] - nx, b[1] - nz), (a[0] - nx, a[1] - nz)])
+
+    def obstructed(self, outline):
+        seen = set()
+        for key in _grid_keys(outline, FP_CELL):
+            for k in self.obstacle_grid.get(key, ()):
+                if k not in seen:
+                    seen.add(k)
+                    if _polygons_overlap(outline, self.obstacles[k]):
+                        return True
+        return False
+
     def overlaps(self, outline):
         for fp in self.footprints_near(outline):
             if _polygons_overlap(outline, fp):
                 return True
         return False
 
+    def link_roofs(self, a, b):
+        self.roof_links.append((a, b))
+
+    def finish_roofs(self):
+        from .roofs import emit_parapets, link_pair
+        for a, b in self.roof_links:
+            link_pair(self, a, b)
+        self.roof_links.clear()
+        for idx in self.flat_roofs:
+            self.owner = idx
+            try:
+                emit_parapets(self, self.buildings[idx])
+            finally:
+                self.owner = None
+        self.flat_roofs.clear()
+
     def write(self):
         from .export import write_district
+        self.finish_roofs()
         self._building_pois()
         return write_district(self)
 

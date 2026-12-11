@@ -9,7 +9,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from mmworld.scene import write_kit  # noqa: E402
+from mmworld.scene import KIT_MODULES, write_kit  # noqa: E402
 
 DISTRICTS = ("innenstadt", "industriebezirk", "hafenviertel", "dietiefe", "wissenschaftsbezirk", "aussenbezirk", "atoxic")
 
@@ -20,8 +20,9 @@ def _build_one(name):
     mod = importlib.import_module(f"districts.{name}")
     district = mod.build()
     stats = district.write()
-    return (f"{name}: {len(district.buildings)} Gebaeude, {len(district.instances)} Module, {len(district.nodes)} Wegpunkte, "
+    line = (f"{name}: {len(district.buildings)} Gebaeude, {len(district.instances)} Module, {len(district.nodes)} Wegpunkte, "
             f"Dreiecke {stats}, {time.time() - t0:.1f} s")
+    return line, dict(KIT_MODULES)
 
 
 def main():
@@ -32,11 +33,12 @@ def main():
         from concurrent.futures import ProcessPoolExecutor
         workers = min(len(wanted), max(1, os.cpu_count() or 2))
         with ProcessPoolExecutor(max_workers=workers) as ex:
-            for line in ex.map(_build_one, wanted):
+            for line, modules in ex.map(_build_one, wanted):
+                KIT_MODULES.update(modules)
                 print(line, flush=True)
     else:
         for name in wanted:
-            print(_build_one(name), flush=True)
+            print(_build_one(name)[0], flush=True)
     if not no_kit:
         print(f"Baukasten: {write_kit()} Module", flush=True)
 

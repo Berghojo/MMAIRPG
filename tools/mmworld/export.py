@@ -99,7 +99,12 @@ def shell_of(b, m, lit_hash):
                         p0x, p0z = a[0] + dx * t0 + ox, a[2] + dz * t0 + oz
                         p1x, p1z = a[0] + dx * t1 + ox, a[2] + dz * t1 + oz
                         m.quad(win_mat, (p0x, fy, p0z), (p1x, fy, p1z), (p1x, fy + fh, p1z), (p0x, fy + fh, p0z), facing=out_n)
-    if b.roof == "gable":
+    _shell_doors(b, m)
+    if b.roof == "gable_front":
+        _shell_front_gable(b, m, roof, wall, top)
+    elif b.roof == "mansard":
+        _shell_mansard(b, m, roof, wall, top)
+    elif b.roof == "gable":
         rise = b.D / 2 * kit.ROOF_PITCH
         e0, e1 = b.world(-0.3, top, 0.3), b.world(b.W + 0.3, top, 0.3)
         r0, r1 = b.world(-0.3, top + rise, -b.D / 2), b.world(b.W + 0.3, top + rise, -b.D / 2)
@@ -140,11 +145,64 @@ def shell_of(b, m, lit_hash):
         _shell_crown(b, m, style, top)
 
 
+SHELL_DOOR_WIDTH = 1.6
+SHELL_DOOR_HEIGHT = 2.5
+SHELL_DOOR_LIFT = 0.12
+
+
+def _shell_doors(b, m):
+    for side, bay, floor in b.doors:
+        lx, lz, nx, nz = b._side_point(side, bay + 0.5)
+        tx, tz = -nz, nx
+        y0 = b.storey_base(floor)
+        hw = SHELL_DOOR_WIDTH / 2
+        ox, oz = lx + nx * SHELL_DOOR_LIFT, lz + nz * SHELL_DOOR_LIFT
+        corners = [b.world(ox - tx * hw, y0, oz - tz * hw), b.world(ox + tx * hw, y0, oz + tz * hw),
+                   b.world(ox + tx * hw, y0 + SHELL_DOOR_HEIGHT, oz + tz * hw), b.world(ox - tx * hw, y0 + SHELL_DOOR_HEIGHT, oz - tz * hw)]
+        out = b.world(nx, 0, nz)
+        origin = b.world(0, 0, 0)
+        m.quad("planks_dark", *corners, facing=(out[0] - origin[0], 0.0, out[2] - origin[2]))
+
+
+def _shell_front_gable(b, m, roof, wall, top):
+    rise = b.W / 2 * kit.ROOF_PITCH
+    e0, e1 = b.world(-0.3, top, 0.3), b.world(-0.3, top, -b.D - 0.3)
+    r0, r1 = b.world(b.W / 2, top + rise, 0.3), b.world(b.W / 2, top + rise, -b.D - 0.3)
+    k0, k1 = b.world(b.W + 0.3, top, 0.3), b.world(b.W + 0.3, top, -b.D - 0.3)
+    m.quad(roof, e1, e0, r0, r1, facing=_side_up(b, -1))
+    m.quad(roof, k0, k1, r1, r0, facing=_side_up(b, 1))
+    m.poly(wall, [b.world(0, top, 0), b.world(b.W, top, 0), b.world(b.W / 2, top + rise, 0)], facing=_front(b, 1))
+    m.poly(wall, [b.world(b.W, top, -b.D), b.world(0, top, -b.D), b.world(b.W / 2, top + rise, -b.D)],
+           facing=_front(b, -1))
+
+
+def _shell_mansard(b, m, roof, wall, top):
+    brk, cap = kit.MANSARD_BREAK, kit.MANSARD_BREAK + kit.MANSARD_TOP
+    inset = kit.MANSARD_INSET
+    rows = ((0.3, top - 0.25), (-inset, top + brk), (-b.D / 2, top + cap), (-b.D + inset, top + brk), (-b.D - 0.3, top - 0.25))
+    for (za, ya), (zb, yb) in zip(rows[:-1], rows[1:]):
+        a0, a1 = b.world(0, ya, za), b.world(b.W, ya, za)
+        b0, b1 = b.world(0, yb, zb), b.world(b.W, yb, zb)
+        m.quad(roof, a0, a1, b1, b0, facing=_up_out(b, 1 if za > -b.D / 2 else -1))
+    for x, sgn in ((0.0, -1), (b.W, 1)):
+        m.poly(wall, [b.world(x, y, z) for z, y in rows], facing=_side(b, sgn))
+
+
+def _front(b, sgn):
+    o, f = b.world(0, 0, 0), b.world(0, 0, 1)
+    return ((f[0] - o[0]) * sgn, 0.0, (f[2] - o[2]) * sgn)
+
+
+def _side_up(b, sgn):
+    o, f = b.world(0, 0, 0), b.world(1, 0, 0)
+    return ((f[0] - o[0]) * sgn, 1.0, (f[2] - o[2]) * sgn)
+
+
 def _shell_crown(b, m, style, top):
     wall, roof = style["wall"], style["roof"]
     dome_mat = "copper" if b.style in ("civic", "science", "baroque", "atoxic") else roof
-    base = top + (b.D / 2 * kit.ROOF_PITCH - 0.5 if b.roof == "gable" else 0.8)
-    cx, cy, cz = b.world(b.W / 2, base, -b.D / 2)
+    base = b.roof_peak() - 0.5 if b.roof != "flat" else top + 0.8
+    cx, cy, cz = b.world(b.crown_pos[0], base, b.crown_pos[1])
     if b.crown == "spire":
         m.cylinder(wall, (cx, cy - 0.5, cz), 2.3, 14.0, 6, top_radius=1.7)
         m.cone(roof, (cx, cy + 13.5, cz), 1.9, 13.5, 6)

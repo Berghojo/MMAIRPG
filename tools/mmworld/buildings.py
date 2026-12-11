@@ -55,10 +55,20 @@ def fixed_hash(*vals):
     return h
 
 
+ROOF_KINDS = ("gable", "gable_front", "mansard", "flat")
+CROWN_RADIUS = {"spire": 2.8, "dome": 3.9, "turret": 2.1, "cupola": 1.6, "stack": 1.45}
+CROWN_CLEARANCE = 0.8
+ROOF_EXIT_INSET = 0.7
+ROOF_EXIT_STEP = 1.2
+FLAT_ROOF_SURFACE = 0.05
+DOOR_WALL_GAP = 1.6
+APRON_FACADE_GAP = 0.3
+
+
 class Building:
     def __init__(self, name, x, z, yaw, bays_w, bays_d, floors, base_y, style, use, roof="gable", hall=False, doors=None,
                  shopfront=False, ground_at=None, chimneys=1, dormers=False, balconies=False, sign=None, awning=None, crown=None,
-                 arcade=False, lit=True):
+                 arcade=False, lit=True, street=None, roof_props=0, roof_access=True):
         self.name, self.x, self.z, self.yaw = name, x, z, yaw
         self.bw, self.bd, self.floors = bays_w, max(2, bays_d), floors
         self.base_y, self.style, self.use = base_y, style, use
@@ -68,10 +78,40 @@ class Building:
         self.chimneys, self.dormers, self.balconies = chimneys, dormers, balconies
         self.sign, self.awning = sign, awning
         self.arcade, self.lit = arcade, lit
+        self.street, self.roof_props = street, roof_props
         self.W, self.D = self.bw * BAY, self.bd * BAY
-        if self.roof == "gable" and self.D not in kit.ROOF_DEPTHS:
+        if self.roof == "gable_front" and self.W not in kit.ROOF_DEPTHS:
+            self.roof = "gable"
+        if self.roof in ("gable", "mansard") and self.D not in kit.ROOF_DEPTHS:
             self.roof = "flat"
         self.crown = crown
+        self.roof_access = bool(roof_access) and self.roof == "flat" and not hall and self.bw >= 2
+        self.crown_pos = self._place_crown()
+        self.parapet_skip = {side: set() for side in range(4)}
+
+    def _place_crown(self):
+        if not self.crown:
+            return None
+        centre = (self.W / 2, -self.D / 2)
+        if not self.roof_access:
+            return centre
+        r = CROWN_RADIUS.get(self.crown, 2.5)
+        for cx, cz in (centre, (self.W - r - 0.6, -r - 0.6), (self.W / 2, -r - 0.6), (self.W - r - 0.6, -self.D / 2)):
+            inside = r <= cx <= self.W - r and -self.D + r <= cz <= -r
+            if inside and not self._crosses_well(cx - r, cz - r, cx + r, cz + r):
+                return (cx, cz)
+        self.roof_access = False
+        return centre
+
+    def _crosses_well(self, x0, z0, x1, z1):
+        sx, sz = self.stairwell()
+        well = self.well_rect(CROWN_CLEARANCE)
+        exit_bay = ((sx + 1) * BAY - CROWN_CLEARANCE, -(sz + 1) * BAY - CROWN_CLEARANCE, (sx + 2) * BAY + CROWN_CLEARANCE, -sz * BAY + CROWN_CLEARANCE)
+        return any(x0 < wx1 and x1 > wx0 and z0 < wz1 and z1 > wz0 for wx0, wz0, wx1, wz1 in (well, exit_bay))
+
+    def well_rect(self, margin=0.0):
+        sx, sz = self.stairwell()
+        return (sx * BAY - margin, -(sz + 2) * BAY - margin, (sx + 1) * BAY + margin, -sz * BAY + margin)
 
     def storey_base(self, k):
         if self.hall:
@@ -86,6 +126,15 @@ class Building:
     def top(self):
         return self.storey_base(self.floors)
 
+    def roof_peak(self):
+        if self.roof == "gable":
+            return self.top() + self.D / 2 * kit.ROOF_PITCH
+        if self.roof == "gable_front":
+            return self.top() + self.W / 2 * kit.ROOF_PITCH
+        if self.roof == "mansard":
+            return self.top() + kit.MANSARD_BREAK + kit.MANSARD_TOP
+        return self.top()
+
     def world(self, lx, ly, lz):
         wx, wz = rot(self.yaw, lx, lz)
         return (self.x + wx, self.base_y + ly, self.z + wz)
@@ -93,6 +142,9 @@ class Building:
     def footprint(self, margin=0.0):
         return [self.world(-margin, 0, margin)[::2], self.world(self.W + margin, 0, margin)[::2],
                 self.world(self.W + margin, 0, -self.D - margin)[::2], self.world(-margin, 0, -self.D - margin)[::2]]
+
+    def footprints(self):
+        return [self.footprint()]
 
     def door_world(self, side, bay, floor, outside=1.4):
         lx, lz, nx, nz = self._side_point(side, bay + 0.5)
@@ -113,7 +165,32 @@ class Building:
         return (0, self.bd - 2)
 
     def has_stairs(self):
-        return self.floors > 1 and self.bw >= 2
+        return (self.floors > 1 or self.roof_access) and self.bw >= 2
+
+    def stair_flights(self):
+        if not self.has_stairs():
+            return 0
+        return self.floors - 1 + (1 if self.roof_access else 0)
+
+    def flight_top(self, k):
+        return self.storey_base(k + 1) if k + 1 < self.floors else self.top()
+
+    def roof_access_path(self):
+        if not self.roof_access:
+            return []
+        sx, sz = self.stairwell()
+        ox, oz = sx * BAY, -sz * BAY
+        lane_a, lane_b = 0.81, 2.19
+        near, far = -kit.STAIR_STRIP + 0.5, -kit.STAIR_STRIP - kit.STAIR_RUN - 0.5
+        path = []
+        for k in range(self.stair_flights()):
+            y0, y1 = self.storey_base(k), self.flight_top(k)
+            mid = (y0 + y1) / 2
+            path += [(ox + lane_a, y0, oz + near), (ox + lane_a, mid, oz + far), (ox + lane_b, mid, oz + far), (ox + lane_b, y1, oz + near)]
+        roof_y = self.top() + FLAT_ROOF_SURFACE
+        path.append((ox + BAY + ROOF_EXIT_STEP, roof_y, oz + near))
+        path.append((ox + BAY + ROOF_EXIT_STEP + ROOF_EXIT_INSET, roof_y, oz - BAY / 2))
+        return [self.world(*q) for q in path]
 
 
 class Placer:
@@ -142,34 +219,61 @@ def bays_on(b, side):
     return b.bw if side in (0, 2) else b.bd
 
 
+RUN_KINDS = ("win", "blank")
+
+
 def build(district, b):
     p = Placer(district)
-    style = b.style
     door_set = {(WALL_SIDE[s], i, f) for (s, i, f) in b.doors}
     for k in range(b.floors):
         h = b.storey_height(k)
         y = b.storey_base(k)
         for side in range(4):
-            for i in range(bays_on(b, side)):
-                ox, oy, oz = bay_origin(b, side, i, y)
-                kind = _bay_kind(b, side, i, k, door_set)
-                module = district.module(style, kind, h)
-                p.put(b, module, ox, oy, oz, SIDE_YAW[side], storey=k)
-                if k > 0 and b.balconies and side == 0 and kind == "win" and i % 2 == (k % 2):
-                    p.put(b, district.kit_glb(style, "balcony"), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
-                if k == 0 and side == 0 and kind in ("door", "shop") and b.awning:
-                    p.put(b, district.kit_glb("any", "awning_" + b.awning), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
-                if k == 0 and side == 0 and kind in ("door", "shop") and b.sign:
-                    p.put(b, district.kit_glb("any", "sign_" + b.sign), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
-        for cx, cz in ((0, 0), (b.W, 0), (b.W, -b.D), (0, -b.D)):
-            yaw = {(0, 0): 0.0, (b.W, 0): math.pi / 2, (b.W, -b.D): math.pi, (0, -b.D): -math.pi / 2}[(cx, cz)]
-            p.put(b, district.kit_glb(style, f"quoin_{int(round(h * 10))}"), cx, y, cz, yaw, "deco", storey=k)
+            _wall_side(district, p, b, side, k, h, y, door_set)
         _floor(district, p, b, k)
+    _quoins(district, p, b)
     _roof(district, p, b)
     _furnish(district, p, b)
     _foundation(district, b)
     _entrance_aprons(district, b)
     _nav(district, b)
+
+
+def _wall_side(district, p, b, side, k, h, y, door_set):
+    kinds = [_bay_kind(b, side, i, k, door_set) for i in range(bays_on(b, side))]
+    i = 0
+    while i < len(kinds):
+        run = 1
+        if kinds[i] in RUN_KINDS:
+            while i + run < len(kinds) and kinds[i + run] == kinds[i]:
+                run += 1
+        ox, oy, oz = bay_origin(b, side, i, y)
+        module = district.module(b.style, kinds[i], h) if run == 1 else district.module_run(b.style, kinds[i], h, run)
+        p.put(b, module, ox, oy, oz, SIDE_YAW[side], storey=k)
+        for j in range(i, i + run):
+            _bay_dressing(district, p, b, side, j, k, y, kinds[j])
+        i += run
+
+
+def _bay_dressing(district, p, b, side, i, k, y, kind):
+    ox, oy, oz = bay_origin(b, side, i, y)
+    if k > 0 and b.balconies and side == 0 and kind == "win" and i % 2 == (k % 2):
+        p.put(b, district.kit_glb(b.style, "balcony"), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
+    if k == 0 and side == 0 and kind in ("door", "shop") and b.awning:
+        p.put(b, district.kit_glb("any", "awning_" + b.awning), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
+    if k == 0 and side == 0 and kind in ("door", "shop") and b.sign:
+        p.put(b, district.kit_glb("any", "sign_" + b.sign), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
+
+
+def _quoins(district, p, b):
+    corners = ((0.0, 0.0, 0.0), (b.W, 0.0, math.pi / 2), (b.W, -b.D, math.pi), (0.0, -b.D, -math.pi / 2))
+    stacks = [(0, b.storey_height(0))]
+    if b.floors > 1:
+        stacks.append((1, b.top() - b.storey_base(1)))
+    for storey, height in stacks:
+        module = district.kit_glb(b.style, f"quoin_{int(round(height * 10))}")
+        for cx, cz, yaw in corners:
+            p.put(b, module, cx, b.storey_base(storey), cz, yaw, "deco", storey=storey)
 
 
 def _bay_kind(b, side, i, k, door_set):
@@ -178,8 +282,8 @@ def _bay_kind(b, side, i, k, door_set):
             return "hall_gate"
         return "hall_win" if (i % 2 == 0 or side in (0, 2)) else "blank"
     if (side, i, k) in door_set:
-        if k == 0:
-            return "shop" if b.shopfront and side == 0 else ("gate" if b.use in ("warehouse", "factory", "foundry", "market") else "door")
+        if k == 0 and b.use in ("warehouse", "factory", "foundry", "market"):
+            return "gate"
         return "door"
     if b.arcade and k == 0 and side == 0:
         return "arcade"
@@ -199,56 +303,102 @@ def _floor(district, p, b, k):
     y = b.storey_base(k)
     sx, sz = b.stairwell()
     stair = b.has_stairs()
-    for i in range(b.bw):
-        for j in range(b.bd):
-            in_well = stair and i == sx and j in (sz, sz + 1)
-            if k > 0 and in_well:
-                if j == sz:
-                    p.put(b, district.kit_glb(b.style, "floor_strip"), i * BAY, y, -j * BAY, storey=k)
-                continue
-            p.put(b, district.kit_glb(b.style, "floor_g" if k == 0 else "floor"), i * BAY, y, -j * BAY, storey=k)
-    if stair and k < b.floors - 1:
-        rise = b.storey_height(k)
+    if k == 0:
+        plate = f"floor_g_{b.bw}x{b.bd}"
+    else:
+        plate = f"floor_{'w' if stair else 'p'}_{b.bw}x{b.bd}"
+    p.put(b, district.kit_glb(b.style, plate), 0.0, y, 0.0, storey=k)
+    if stair and k < b.stair_flights():
+        rise = b.flight_top(k) - y
         p.put(b, district.stair_glb(rise), sx * BAY, y, -sz * BAY, 0.0, "deco", storey=k)
         p.put(b, district.stair_col_glb(rise), sx * BAY, y, -sz * BAY, 0.0, "collision", storey=k)
     if stair and k > 0:
-        p.put(b, district.kit_glb("any", "stairwell_rail"), sx * BAY, y, -sz * BAY, 0.0, "deco", storey=k)
-        p.put(b, district.kit_glb("any", "stairwell_guard"), sx * BAY, y, -sz * BAY, 0.0, "collision", storey=k)
+        _well_guard(district, p, b, y, k)
+
+
+def _well_guard(district, p, b, y, storey):
+    sx, sz = b.stairwell()
+    p.put(b, district.kit_glb("any", "stairwell_rail"), sx * BAY, y, -sz * BAY, 0.0, "deco", storey=storey)
+    p.put(b, district.kit_glb("any", "stairwell_guard"), sx * BAY, y, -sz * BAY, 0.0, "collision", storey=storey)
 
 
 def _roof(district, p, b):
     y = b.top()
-    if b.roof == "gable":
-        for i in range(b.bw):
-            p.put(b, district.kit_glb(b.style, f"roof_{int(b.D)}"), i * BAY, y, 0.0, storey=STOREY_ROOF)
-        p.put(b, district.kit_glb(b.style, f"gable_{int(b.D)}"), 0.0, y, 0.0, storey=STOREY_ROOF)
-        p.put(b, district.kit_glb(b.style, f"gable_{int(b.D)}"), b.W, y, -b.D, math.pi, storey=STOREY_ROOF)
-        for i in range(b.bw):
-            p.put(b, district.kit_glb(b.style, "cornice"), i * BAY, y - 0.3, 0.0, 0.0, "deco", storey=STOREY_ROOF)
-            p.put(b, district.kit_glb(b.style, "cornice"), b.W - i * BAY, y - 0.3, -b.D, math.pi, "deco", storey=STOREY_ROOF)
-        if b.dormers:
+    style = b.style
+    if b.roof in ("gable", "mansard"):
+        depth = int(b.D)
+        run, end = ("roofrun", "gable") if b.roof == "gable" else ("mansardrun", "mansardend")
+        p.put(b, district.kit_glb(style, f"{run}_{depth}_{b.bw}"), 0.0, y, 0.0, storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"{end}_{depth}"), 0.0, y, 0.0, storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"{end}_{depth}"), b.W, y, -b.D, math.pi, storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"cornicerun_{b.bw}"), 0.0, y - 0.3, 0.0, 0.0, "deco", storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"cornicerun_{b.bw}"), b.W, y - 0.3, -b.D, math.pi, "deco", storey=STOREY_ROOF)
+        if b.dormers and b.roof == "gable":
             for i in range(b.bw):
                 if i % 2 == 0 or b.bw <= 2:
-                    p.put(b, district.kit_glb(b.style, "dormer"), i * BAY, y + 0.9 * kit.ROOF_PITCH, -0.9, 0.0, "deco", storey=STOREY_ROOF)
+                    p.put(b, district.kit_glb(style, "dormer"), i * BAY, y + 0.9 * kit.ROOF_PITCH, -0.9, 0.0, "deco", storey=STOREY_ROOF)
+        ridge = b.roof_peak() - y
         for c in range(b.chimneys):
             i = min(b.bw - 1, c * max(1, b.bw // max(1, b.chimneys)))
-            p.put(b, district.kit_glb(b.style, "chimney"), i * BAY + 1.5, y + b.D / 2 * kit.ROOF_PITCH - 1.2, -b.D / 2 + 0.8, 0.0, "deco",
-                  storey=STOREY_ROOF)
+            p.put(b, district.kit_glb(style, "chimney"), i * BAY + 1.5, y + ridge - 1.2, -b.D / 2 + 0.8, 0.0, "deco", storey=STOREY_ROOF)
+    elif b.roof == "gable_front":
+        width = int(b.W)
+        p.put(b, district.kit_glb(style, f"roofrun_{width}_{b.bd}"), b.W, y, 0.0, math.pi / 2, storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"gable_{width}"), b.W, y, 0.0, math.pi / 2, storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"gable_{width}"), 0.0, y, -b.D, -math.pi / 2, storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"cornicerun_{b.bd}"), b.W, y - 0.3, 0.0, math.pi / 2, "deco", storey=STOREY_ROOF)
+        p.put(b, district.kit_glb(style, f"cornicerun_{b.bd}"), 0.0, y - 0.3, -b.D, -math.pi / 2, "deco", storey=STOREY_ROOF)
+        for c in range(b.chimneys):
+            p.put(b, district.kit_glb(style, "chimney"), b.W / 2, b.roof_peak() - 1.2, -b.D * (0.3 + 0.4 * c), 0.0, "deco", storey=STOREY_ROOF)
     else:
+        plate = f"roofplate_{'w' if b.roof_access else 'p'}_{b.bw}x{b.bd}"
+        p.put(b, district.kit_glb(style, plate), 0.0, y, 0.0, storey=STOREY_ROOF)
+        if b.roof_access:
+            _well_guard(district, p, b, y, STOREY_ROOF)
+        district.flat_roofs.append(district.owner)
+        for i, j in _chimney_bays(b):
+            p.put(b, district.kit_glb(style, "chimney"), i * BAY + 1.5, y, -j * BAY - 1.5, 0.0, "deco", storey=STOREY_ROOF)
+        _roof_props(district, p, b, y)
+    if b.crown:
+        crown_y = b.roof_peak() - (0.5 if b.roof in ("gable", "gable_front") else (0.3 if b.roof == "mansard" else 0.0))
+        cx, cz = b.crown_pos
+        p.put(b, district.kit_glb(style, "crown_" + b.crown), cx, crown_y, cz, 0.0, "deco", storey=STOREY_ROOF)
+
+
+def _chimney_bays(b):
+    return [(b.bw - 1 - c, b.bd - 1) for c in range(min(b.chimneys, b.bw - 1))]
+
+
+def _reserved_roof_bays(b):
+    reserved = set(_chimney_bays(b))
+    if b.roof_access:
+        sx, sz = b.stairwell()
+        reserved |= {(sx, sz), (sx, sz + 1), (sx + 1, sz), (sx + 1, sz + 1)}
+    if b.crown_pos is not None:
+        r = CROWN_RADIUS.get(b.crown, 2.5) + 1.0
+        cx, cz = b.crown_pos
         for i in range(b.bw):
             for j in range(b.bd):
-                p.put(b, district.kit_glb(b.style, "roof_flat"), i * BAY, y, -j * BAY, storey=STOREY_ROOF)
-        for side in range(4):
-            for i in range(bays_on(b, side)):
-                ox, oy, oz = bay_origin(b, side, i, y)
-                p.put(b, district.kit_glb(b.style, "parapet"), ox, oy, oz, SIDE_YAW[side], storey=STOREY_ROOF)
-        for c in range(b.chimneys):
-            i = min(b.bw - 1, c)
-            j = b.bd - 1
-            p.put(b, district.kit_glb(b.style, "chimney"), i * BAY + 1.5, y, -j * BAY - 1.5, 0.0, "deco", storey=STOREY_ROOF)
-    if b.crown:
-        crown_y = y + (b.D / 2 * kit.ROOF_PITCH - 0.5 if b.roof == "gable" else 0.0)
-        p.put(b, district.kit_glb(b.style, "crown_" + b.crown), b.W / 2, crown_y, -b.D / 2, 0.0, "deco", storey=STOREY_ROOF)
+                if abs((i + 0.5) * BAY - cx) < r + BAY / 2 and abs(-(j + 0.5) * BAY - cz) < r + BAY / 2:
+                    reserved.add((i, j))
+    return reserved
+
+
+def _roof_props(district, p, b, y):
+    if b.roof_props <= 0:
+        return
+    reserved = _reserved_roof_bays(b)
+    free = [(i, j) for j in range(b.bd) for i in range(b.bw) if (i, j) not in reserved]
+    h = fixed_hash(b.name, "roof")
+    for n in range(min(b.roof_props, len(free))):
+        i, j = free[(h + n * 7) % len(free)]
+        free.remove((i, j))
+        kind = kit.ROOF_PROPS[(h // 11 + n * 3) % len(kit.ROOF_PROPS)]
+        layer = "solid" if kind in kit.SOLID_ROOF_PROPS else "deco"
+        quarter = ((h >> (5 + n)) & 3) * math.pi / 2
+        cx, cz = (i + 0.5) * BAY, -(j + 0.5) * BAY
+        ox, oz = rot(quarter, -BAY / 2, BAY / 2)
+        p.put(b, district.kit_glb("any", f"roofprop_{kind}"), cx + ox, y + FLAT_ROOF_SURFACE, cz + oz, quarter, layer, storey=STOREY_ROOF)
 
 
 def _free_slots(b, k):
@@ -385,8 +535,12 @@ def _entrance_aprons(district, b):
         c1 = b.world(lx + tx * hw - nx * 0.2, y_door - b.base_y, lz + tz * hw - nz * 0.2)
         c2 = b.world(lx + tx * hw + nx * out_len, y_outer - b.base_y, lz + tz * hw + nz * out_len)
         c3 = b.world(lx - tx * hw + nx * out_len, y_outer - b.base_y, lz - tz * hw + nz * out_len)
+        district.add_wall_opening((p_out[0], p_out[2]), (c0[0] + c1[0] - p_out[0], c0[2] + c1[2] - p_out[2]), DOOR_WALL_GAP, extend=0.0)
         district.structure.quad("flagstone", c0, c1, c2, c3, facing=(0, 1, 0))
         district.collide.quad("flagstone", c0, c1, c2, c3, facing=(0, 1, 0))
+        k0 = b.world(lx - tx * hw + nx * APRON_FACADE_GAP, 0.0, lz - tz * hw + nz * APRON_FACADE_GAP)
+        k1 = b.world(lx + tx * hw + nx * APRON_FACADE_GAP, 0.0, lz + tz * hw + nz * APRON_FACADE_GAP)
+        district.add_obstacle([(k0[0], k0[2]), (k1[0], k1[2]), (c2[0], c2[2]), (c3[0], c3[2])])
         poly = [(c0[0], c0[2]), (c1[0], c1[2]), (c2[0], c2[2]), (c3[0], c3[2])]
         district.terrain.grade_polygon(poly, min(y_door, y_outer) - 0.15, margin=0.2, dig_only=True, under=0.35)
 
@@ -406,6 +560,7 @@ def _nav(district, b):
             n_out = district.nav_node(outside, "door")
             district.nav_edge(n_out, n_in, 1.6)
             district.door(b, outside, inside, n_out, f)
+            district.door_links.append((n_out, b.street))
     if b.has_stairs():
         sx, sz = b.stairwell()
         for k in range(b.floors - 1):

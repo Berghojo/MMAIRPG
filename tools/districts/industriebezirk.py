@@ -24,6 +24,7 @@ CANAL_X0, CANAL_X1 = 14.0, 30.0
 CANAL_FLOOR, CANAL_WATER = -2.6, -0.8
 CANAL_NORTH, CANAL_SOUTH = -1080.0, 780.0
 CANAL_BANK = 5.0
+SMOKESTACK_CLEAR = 3.5
 
 
 def relief(X, Z):
@@ -238,6 +239,7 @@ def _works(d, works_y):
         if b is not None:
             cx, _, cz = b.world(b.W + 3.0, 0, -b.D * 0.5)
             d.prop("smokestack", cx, cz, 0.0, b.base_y - 0.2)
+            d.keep_clear.append((cx - SMOKESTACK_CLEAR, cz - SMOKESTACK_CLEAR, cx + SMOKESTACK_CLEAR, cz + SMOKESTACK_CLEAR))
             d.vent((cx, b.base_y + 29.0, cz), 2.0)
             d.light((cx, b.base_y + 8.0, cz), 26.0, (1.0, 0.5, 0.18), 2.6)
     landmark(d, "zum_rostigen_kessel", -68, 42, -math.pi / 2, 3, 3, 7, "brick", "tavern", doors=[("front", 1, 0)], sign="fabric_red",
@@ -248,6 +250,7 @@ def _works(d, works_y):
              crown="stack")
     for sx, sz in ((124, -10), (-238, -28), (-238, 124), (240, 126), (132, -214), (-440, 120), (440, -140), (-420, -400), (420, 400)):
         d.prop("smokestack", sx, sz, 0.0)
+        d.keep_clear.append((sx - SMOKESTACK_CLEAR, sz - SMOKESTACK_CLEAR, sx + SMOKESTACK_CLEAR, sz + SMOKESTACK_CLEAR))
         d.vent((sx, d.terrain.height(sx, sz) + 28.5, sz), 2.0)
     for x, z in ((132, 42), (132, 58), (-244, 42), (244, -14)):
         d.prop("water_tank", x, z, 0.0)

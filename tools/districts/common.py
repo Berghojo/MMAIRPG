@@ -113,19 +113,33 @@ def _in_building(d, x, z):
     return False
 
 
+LANDMARK_SEARCH_RINGS = (6.0, 12.0, 18.0, 24.0, 30.0, 36.0, 44.0)
+LANDMARK_SEARCH_DIRECTIONS = 8
+
+
 def landmark(d, name, x, z, yaw, bays_w, bays_d, floors, style, use, y=None, **kw):
+    """Places a named landmark house at its authored spot or, if a street or neighbour is in the way, at the nearest
+    free spot on a fixed search spiral around it (same orientation, ground height taken at the new front door)."""
     from mmworld.buildings import Building
     from mmworld.kit import BAY
     from mmworld.lots import _clear_of_streets, _inflate
-    probe = Building(name, x, z, yaw, bays_w, bays_d, max(1, floors), 0.0, style, use)
-    outline = [tuple(p) for p in probe.footprint()]
-    if y is None:
-        fx, fz = math.cos(yaw), -math.sin(yaw)
-        y = round(float(d.terrain.height(x + fx * bays_w * BAY / 2, z + fz * bays_w * BAY / 2)), 2)
-    if not _clear_of_streets(d, outline, None, margin=0.2) or d.overlaps(_inflate(outline, 0.2)):
-        print(f"  {d.id}: {name} uebersprungen (Strasse oder Nachbarhaus)")
-        return None
-    return d.building(name, x, z, yaw, bays_w, bays_d, floors, y, style, use, **kw)
+    candidates = [(0.0, 0.0)] + [(r * math.cos(2 * math.pi * k / LANDMARK_SEARCH_DIRECTIONS), r * math.sin(2 * math.pi * k / LANDMARK_SEARCH_DIRECTIONS))
+                                 for r in LANDMARK_SEARCH_RINGS for k in range(LANDMARK_SEARCH_DIRECTIONS)]
+    for dx, dz in candidates:
+        px, pz = x + dx, z + dz
+        probe = Building(name, px, pz, yaw, bays_w, bays_d, max(1, floors), 0.0, style, use)
+        outline = [tuple(p) for p in probe.footprint()]
+        if not _clear_of_streets(d, outline, None, margin=0.2) or d.overlaps(_inflate(outline, 0.2)):
+            continue
+        py = y
+        if py is None or (dx, dz) != (0.0, 0.0):
+            fx, fz = math.cos(yaw), -math.sin(yaw)
+            py = round(float(d.terrain.height(px + fx * bays_w * BAY / 2, pz + fz * bays_w * BAY / 2)), 2)
+        if (dx, dz) != (0.0, 0.0):
+            print(f"  {d.id}: {name} um ({dx:.0f}, {dz:.0f}) m verschoben")
+        return d.building(name, px, pz, yaw, bays_w, bays_d, floors, py, style, use, **kw)
+    print(f"  {d.id}: {name} uebersprungen (Strasse oder Nachbarhaus)")
+    return None
 
 
 def water(d, poly, y):
