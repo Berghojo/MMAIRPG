@@ -709,6 +709,13 @@ void spring(float& x, float& v, float target, float omega, float zeta, float dt)
         x += v * h;
     }
 }
+void criticalSpring(float& x, float& v, float target, float omega, float dt) {
+    const float offset = x - target;
+    const float slope = v + omega * offset;
+    const float decay = std::exp(-omega * dt);
+    x = target + (offset + slope * dt) * decay;
+    v = (slope - omega * (offset + slope * dt)) * decay;
+}
 void clampSpring(float& x, float& v, float lim) {
     if (x > lim) x = lim, v = std::min(v, 0.0f);
     else if (x < -lim) x = -lim, v = std::max(v, 0.0f);
@@ -1023,9 +1030,10 @@ void evaluateRagdoll(const CharacterState& s, const HumanoidRig& r, Pose& p, Mat
 
 namespace {
 constexpr float CLIP_REGION_OMEGA = 9.0f;
+constexpr float CLIP_ARM_OMEGA = 5.0f;
 constexpr float CLIP_DODGE_OMEGA = 24.0f;
-constexpr float CLIP_FADE_INTO_ACTION = 0.14f;
-constexpr float CLIP_FADE_CHAIN = 0.14f;
+constexpr float CLIP_FADE_INTO_ACTION = 0.2f;
+constexpr float CLIP_FADE_CHAIN = 0.3f;
 constexpr float CLIP_FADE_OUT_OF_ACTION = 0.3f;
 constexpr float CLIP_DRAW_HANDOVER = 0.3f;
 constexpr float LAND_CLIP_TOUCHDOWN = 0.1f;
@@ -1041,6 +1049,11 @@ constexpr float DRAW_REACH_RISE = 0.15f;
 constexpr float DRAW_REACH_FALL_FROM = 0.85f;
 constexpr float HEAVY_SWING_DROP = 0.07f;
 constexpr float HEAVY_LUNGE_STEP = 0.2f;
+constexpr float TRANSITION_HANDOVER_FROM = 0.5f;
+constexpr float START_SPEED = 0.3f;
+constexpr float SWING_RAMP_TIME = 0.5f;
+constexpr float START_FOOT_FLOOR = 0.3f;
+constexpr float FREE_HAND_FOLLOW = 0.45f;
 
 bool clipsActive() { return clipAnimationEnabled() && humanoidClips().hasLocomotion(); }
 
@@ -1130,6 +1143,15 @@ void sampleIdle(const HumanoidClips& c, const CharacterState& s, float time, Cli
     blendInto(sc.sample, sc.armed, drawnK);
 }
 
+void rampSwing(const LocoClip& loco, float amount, Pose& pose) {
+    if (amount >= 1.0f || loco.meanRotation.empty()) return;
+    const HumanoidRig& r = humanoidRig();
+    for (const int bone : {r.spine, r.chest, r.neck, r.head, r.shoulder[0], r.shoulder[1], r.upperArm[0], r.upperArm[1], r.foreArm[0], r.foreArm[1], r.hand[0], r.hand[1]}) {
+        const size_t i = size_t(bone);
+        pose.rotation[i] = Quat::slerp(loco.meanRotation[i], pose.rotation[i], amount);
+    }
+}
+
 ClipFeet composeLocomotion(const HumanoidClips& c, const CharacterState& s, const Gait& g, float heavy, ClipScratch& sc) {
     const LocoBlend blend = locoBlend(c, g.speed, g.moveK, s.walkPhase, s.time);
     ClipFeet feet{};
@@ -1140,6 +1162,7 @@ ClipFeet composeLocomotion(const HumanoidClips& c, const CharacterState& s, cons
         const LocoClip& loco = c.loco[gait];
         if (gait == size_t(LocoGait::Idle)) sampleIdle(c, s, blend.time[gait], sc);
         else sampleClip(*loco.clip, blend.time[gait], sc.sample);
+        if (gait != size_t(LocoGait::Idle)) rampSwing(loco, s.dyn.init ? s.dyn.swingAmp : 1.0f, sc.sample);
         ClipFeet f = clipFeetOf(sc.sample);
         if (gait != size_t(LocoGait::Idle)) warpStride(f, loco, clipStrideScale(loco, g.speed, heavy), g.dir);
         total += w;
@@ -1197,6 +1220,19 @@ float actionPoseWeight(const CharacterState& s, ClipScratch& sc) {
     return 1.0f;
 }
 
+std::array<int, 4> leftArmBones(const HumanoidRig& r) { return {r.shoulder[0], r.upperArm[0], r.foreArm[0], r.hand[0]}; }
+
+bool swingClipPlaying(const CharacterState& s) {
+    const AnimDynamics& d = s.dyn;
+    const AnimClip* outgoing = d.init ? clipAt(humanoidClips(), d.clipPrev.clip) : nullptr;
+    return isSwing(s.action) || (outgoing && !outgoing->events.empty());
+}
+
+float freeHandFollow(const CharacterState& s) {
+    const bool freeHandSwing = swingClipPlaying(s) && s.offhand == 0 && !shieldBashStep(s) && !dualCleaverSwing(s);
+    return freeHandSwing ? FREE_HAND_FOLLOW : 1.0f;
+}
+
 void layerAction(const CharacterState& s, const Gait& g, ClipScratch& sc, ClipFeet& feet) {
     const float w = actionPoseWeight(s, sc);
     if (w <= 0) return;
@@ -1206,11 +1242,30 @@ void layerAction(const CharacterState& s, const Gait& g, ClipScratch& sc, ClipFe
     const Quat spineBefore = sc.body.rotation[size_t(r.spine)];
     const Quat pelvisBefore = sc.body.rotation[size_t(r.pelvis)];
     const Vec3 rootBefore = sc.body.rootOffset;
+    std::array<Quat, 4> leftArmBefore;
+    for (size_t i = 0; i < leftArmBones(r).size(); ++i) leftArmBefore[i] = sc.body.rotation[size_t(leftArmBones(r)[i])];
     blendInto(sc.body, sc.action, w);
+    const float follow = freeHandFollow(s);
+    for (size_t i = 0; i < leftArmBones(r).size(); ++i) {
+        Quat& q = sc.body.rotation[size_t(leftArmBones(r)[i])];
+        q = Quat::slerp(leftArmBefore[i], q, follow);
+    }
     sc.body.rotation[size_t(r.pelvis)] = Quat::slerp(pelvisBefore, sc.action.rotation[size_t(r.pelvis)], lowerW);
     sc.body.rotation[size_t(r.spine)] = Quat::slerp(spineBefore, sc.body.rotation[size_t(r.pelvis)].conjugate() * actionChest, w);
     sc.body.rootOffset = rootBefore + (sc.action.rootOffset - rootBefore) * lowerW;
     mixFeet(feet, clipFeetOf(sc.action), lowerW);
+}
+
+float transitionWeight(const AnimClip& clip, float time) {
+    return 1.0f - smooth(TRANSITION_HANDOVER_FROM, 1.0f, time / std::max(clip.duration(), 1e-3f));
+}
+
+void layerTransition(const HumanoidClips& c, const CharacterState& s, ClipScratch& sc) {
+    const AnimClip* clip = s.dyn.init ? clipAt(c, s.dyn.transClip) : nullptr;
+    if (!clip) return;
+    sampleClip(*clip, s.dyn.transTime, sc.sample);
+    sampleClip(*clip, 0.0f, sc.prev);
+    addAdditive(sc.body, sc.sample, sc.prev, transitionWeight(*clip, s.dyn.transTime));
 }
 
 void layerAir(const HumanoidClips& c, const CharacterState& s, float airW, ClipScratch& sc, ClipLayer& layer) {
@@ -1230,6 +1285,7 @@ ClipLayer clipLayerOf(const CharacterState& s, const Gait& g, float heavy, float
     layer.active = true;
     layer.feet = composeLocomotion(c, s, g, heavy, sc);
     layerLanding(c, s, g, sc, layer.feet);
+    layerTransition(c, s, sc);
     layerAction(s, g, sc, layer.feet);
     layerAir(c, s, airW, sc, layer);
     layer.body = &sc.body;
@@ -1256,7 +1312,30 @@ void applyHitClip(const CharacterState& s, Pose& p) {
     }
 }
 
-float regionOmega(const CharacterState& s) { return s.action == Action::Dodge ? CLIP_DODGE_OMEGA : CLIP_REGION_OMEGA; }
+float regionOmega(const CharacterState& s, float armOmega) { return s.action == Action::Dodge ? CLIP_DODGE_OMEGA : armOmega; }
+
+void beginTransition(AnimDynamics& d, const HumanoidClips& c, const AnimClip* clip) {
+    if (!clip) return;
+    d.transClip = clipIndexOf(c, clip);
+    d.transTime = 0.0f;
+}
+
+void stepTransition(CharacterState& s, float dt) {
+    AnimDynamics& d = s.dyn;
+    const HumanoidClips& c = humanoidClips();
+    const AnimClip* active = clipAt(c, d.transClip);
+    d.transTime += dt;
+    if (active && d.transTime >= active->duration()) d.transClip = -1;
+    if (s.airborne || s.action != Action::None) {
+        d.transClip = -1;
+        return;
+    }
+    d.swingAmp = std::min(d.swingAmp + dt / SWING_RAMP_TIME, 1.0f);
+    if (length(d.lastVel) < START_SPEED && length(s.velocity) >= START_SPEED) {
+        beginTransition(d, c, c.startRun);
+        d.swingAmp = 0.0f;
+    }
+}
 
 void stepClipState(CharacterState& s, float dt, bool actionChanged) {
     AnimDynamics& d = s.dyn;
@@ -1273,12 +1352,13 @@ void stepClipState(CharacterState& s, float dt, bool actionChanged) {
     }
     d.clipCur = {clipIndexOf(c, cur.clip), cur.time, cur.rate, cur.mirror, cur.additive};
     const ClipRegions target = clipRegionTargets(s);
-    spring(d.clipTorsoW, d.clipTorsoWVel, target.torso, regionOmega(s), 1.0f, dt);
+    criticalSpring(d.clipTorsoW, d.clipTorsoWVel, target.torso, regionOmega(s, CLIP_REGION_OMEGA), dt);
     d.clipTorsoW = std::clamp(d.clipTorsoW, 0.0f, 1.0f);
     for (size_t side = 0; side < 2; ++side) {
-        spring(d.clipArmW[side], d.clipArmWVel[side], target.arm[side], regionOmega(s), 1.0f, dt);
+        criticalSpring(d.clipArmW[side], d.clipArmWVel[side], target.arm[side], regionOmega(s, CLIP_ARM_OMEGA), dt);
         d.clipArmW[side] = std::clamp(d.clipArmW[side], 0.0f, 1.0f);
     }
+    stepTransition(s, dt);
     d.airClock = s.airborne && !d.wasAirborne ? 0.0f : std::min(d.airClock + dt, NO_FADE);
     const bool touchDown = d.wasAirborne && !s.airborne;
     if (touchDown) d.landFall = std::max(-d.lastVertVel, 0.0f);
@@ -1401,6 +1481,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
         d.stopTime = 0.0f;
         d.stopLead = s.walkPhase < 0.5f ? 0 : 1;
         d.stopDir = d.gaitDir;
+        beginTransition(d, humanoidClips(), humanoidClips().stopRun);
         d.landVel -= 0.9f;
         d.peakSpeed = 0.0f;
     }
@@ -1711,8 +1792,9 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         float rollPitch = pitch * strideK;
         if (clip.active) {
             const ClipFoot& cf = clip.feet[size_t(side)];
-            lx = cf.x, lz = cf.z + (side == 0 ? HEAVY_LUNGE_STEP * heavyHeld * stepK : 0.0f), rollPitch = cf.pitch, support[side] = cf.support;
-            up = cf.ankleY - ANKLE_HEIGHT - TOE_ROLL_RISE * std::sin(std::abs(cf.pitch));
+            const float footAmp = START_FOOT_FLOOR + (1.0f - START_FOOT_FLOOR) * (d.init ? d.swingAmp : 1.0f);
+            lx = cf.x, lz = cf.z + (side == 0 ? HEAVY_LUNGE_STEP * heavyHeld * stepK : 0.0f), rollPitch = cf.pitch * footAmp, support[side] = cf.support;
+            up = (cf.ankleY - ANKLE_HEIGHT) * footAmp - TOE_ROLL_RISE * std::sin(std::abs(cf.pitch * footAmp));
         }
         if (stopW > 0.0f && side == d.stopLead) {
             lx += d.stopDir.x * 0.18f * stopW;

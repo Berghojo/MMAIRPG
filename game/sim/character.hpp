@@ -89,6 +89,9 @@ struct AnimDynamics {
         bool mirror = false, additive = false;
     };
     ClipSlot clipCur, clipPrev;
+    int transClip = -1;
+    float transTime = 0.0f;
+    float swingAmp = 1.0f;
     float clipFade = 1.0f, clipFadeDur = 0.1f;
     float clipTorsoW = 0.0f, clipTorsoWVel = 0.0f;
     std::array<float, 2> clipArmW{}, clipArmWVel{};

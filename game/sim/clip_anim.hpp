@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 #include "engine/anim/clip.hpp"
 #include "game/sim/character.hpp"
@@ -24,6 +25,7 @@ struct LocoClip {
     float plantPhase = 0;
     float cycleStride = 0;
     std::array<float, 2> strideCentre{};
+    std::vector<mm::Quat> meanRotation;
 };
 
 struct HumanoidClips {
@@ -36,6 +38,8 @@ struct HumanoidClips {
     const mm::AnimClip* hitFront = nullptr;
     const mm::AnimClip* hitHead = nullptr;
     const mm::AnimClip* cast = nullptr;
+    const mm::AnimClip* startRun = nullptr;
+    const mm::AnimClip* stopRun = nullptr;
     bool hasLocomotion() const;
 };
 

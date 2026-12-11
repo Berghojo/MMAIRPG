@@ -18,8 +18,8 @@
 using namespace mm;
 
 namespace {
-constexpr float MAX_PELVIS_STEP = 0.0125f;
-constexpr float MAX_COMBO_ROT_STEP = 0.07f;
+constexpr float MAX_PELVIS_STEP = 0.011f;
+constexpr float MAX_COMBO_ROT_STEP = 0.06f;
 mm::JobSystem& animJobs() {
     static mm::JobSystem jobs(4);
     return jobs;

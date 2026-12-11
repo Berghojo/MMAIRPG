@@ -13,7 +13,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr const char* CLIP_FILES[] = {"quaternius_ual1.mmc", "quaternius_ual2.mmc"};
+constexpr const char* CLIP_FILES[] = {"quaternius_ual1.mmc", "quaternius_ual2.mmc", "transition_start_run.mmc", "transition_stop_run.mmc"};
 constexpr const char* LOCO_NAMES[LOCO_GAITS] = {"idle", "walk", "run", "sprint"};
 constexpr float WALK_CLIP_SPEED = 1.5f;
 constexpr float LOCO_SPEEDS[] = {WALK_CLIP_SPEED, PLAYER_RUN, PLAYER_SPRINT};
@@ -106,6 +106,16 @@ float leftHeelStrike(const FootTrack& t) {
     return float(best) / float(ANALYSIS_SAMPLES);
 }
 
+std::vector<Quat> cycleMeanRotation(const AnimClip& clip) {
+    Pose pose(humanoidRig().skel.size());
+    std::vector<Quat> mean(pose.rotation.size());
+    for (int i = 0; i < ANALYSIS_SAMPLES; ++i) {
+        sampleClip(clip, clip.duration() * float(i) / float(ANALYSIS_SAMPLES), pose);
+        for (size_t b = 0; b < mean.size(); ++b) mean[b] = i == 0 ? pose.rotation[b] : Quat::slerp(mean[b], pose.rotation[b], 1.0f / float(i + 1));
+    }
+    return mean;
+}
+
 LocoClip analyseLoco(const AnimClip* clip, bool cycle) {
     LocoClip loco;
     loco.clip = clip;
@@ -113,6 +123,7 @@ LocoClip analyseLoco(const AnimClip* clip, bool cycle) {
     const FootTrack left = trackFoot(*clip, 0), right = trackFoot(*clip, 1);
     loco.strideCentre = {plantedCentre(left), plantedCentre(right)};
     if (!cycle) return loco;
+    loco.meanRotation = cycleMeanRotation(*clip);
     loco.plantPhase = leftHeelStrike(left);
     loco.cycleStride = 0.5f * (strideOfCycle(left) + strideOfCycle(right));
     return loco;
@@ -217,6 +228,8 @@ HumanoidClips analyseHumanoidClips(ClipSet set) {
     c.hitFront = c.set.find("hit_front");
     c.hitHead = c.set.find("hit_head");
     c.cast = c.set.find("cast");
+    c.startRun = c.set.find("start_run");
+    c.stopRun = c.set.find("stop_run");
     return c;
 }
 

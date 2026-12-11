@@ -228,11 +228,15 @@ float maxSlide(const Recorder& r) {
 }
 
 float maxRateGap(const Recorder& a, const Recorder& b) {
-    float worst = 0;
+    float worst = 0, when = 0;
+    size_t worstBone = 0;
     const size_t n = std::min(a.checkpoints.size(), b.checkpoints.size());
     for (size_t i = 0; i < n; ++i)
-        for (size_t bone = 0; bone < a.checkpoints[i].local.size(); ++bone)
-            worst = std::max(worst, angleBetween(a.checkpoints[i].local[bone], b.checkpoints[i].local[bone]));
+        for (size_t bone = 0; bone < a.checkpoints[i].local.size(); ++bone) {
+            const float gap = angleBetween(a.checkpoints[i].local[bone], b.checkpoints[i].local[bone]);
+            if (gap > worst) worst = gap, when = a.checkpoints[i].time, worstBone = bone;
+        }
+    if (std::getenv("MM_ANIM_DIAG")) std::printf("      groesste Abweichung 30/144 Hz %.3f rad bei %.3f s, %s\n", double(worst), double(when), game::humanoidRig().skel.bones()[worstBone].name.c_str());
     return worst;
 }
 
@@ -357,7 +361,10 @@ TEST("Animation: Spur eines Knochens (nur mit MM_ANIM_TRACE)") {
 }
 
 namespace {
-constexpr float MAX_POP_RADIANS = 0.6f;
+constexpr float MAX_POP_RADIANS = 0.58f;
+constexpr float MAX_ATTACK_ENTRY_POP_RADIANS = 0.28f;
+constexpr float MAX_COMBO_POP_RADIANS = 0.37f;
+constexpr float MAX_START_POP_RADIANS = 0.14f;
 constexpr float MAX_PLANTED_DRIFT = 0.08f;
 constexpr float MAX_RATE_GAP_RADIANS = 0.3f;
 
@@ -375,6 +382,31 @@ TEST("Animation: keine Posenspruenge beim Wechsel Laufen-Angriff") {
     CHECK(clipMetrics("leichte-combo-x3").pop < MAX_POP_RADIANS);
     CHECK(clipMetrics("ausweichen-4-richtungen").pop < MAX_POP_RADIANS);
     CHECK(clipMetrics("treffer-reaktion").pop < MAX_POP_RADIANS);
+}
+
+TEST("Animation: Uebergang Laufen-Angriff ohne Posensprung") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    CHECK(clipMetrics("laufen-angriff-laufen").pop <= MAX_ATTACK_ENTRY_POP_RADIANS);
+    CHECK(clipMetrics("leichte-combo-x3").pop <= MAX_COMBO_POP_RADIANS);
+    CHECK(clipMetrics("schwerer-angriff").pop <= MAX_ATTACK_ENTRY_POP_RADIANS);
+}
+
+TEST("Animation: Anlauf und Abstoppen mit Uebergangsclip") {
+    const game::HumanoidClips& c = game::humanoidClips();
+    if (!c.hasLocomotion()) return;
+    CHECK(c.startRun != nullptr);
+    CHECK(c.stopRun != nullptr);
+    for (const AnimClip* clip : {c.startRun, c.stopRun}) {
+        if (!clip) continue;
+        CHECK(clip->duration() > 0.3f && clip->duration() < 0.8f);
+        for (int bone = 0; bone < clip->bones; ++bone) {
+            const Quat first = clip->rotation[size_t(bone)];
+            const Quat last = clip->rotation[size_t((clip->frames - 1) * clip->bones + bone)];
+            CHECK_NEAR(std::abs(first.x * last.x + first.y * last.y + first.z * last.z + first.w * last.w), 1.0f, 1e-3f);
+        }
+    }
+    CHECK(clipMetrics("wende-180-im-lauf").pop <= MAX_START_POP_RADIANS);
+    CHECK(clipMetrics("seitwaerts-start-stopp").pop <= MAX_START_POP_RADIANS);
 }
 
 TEST("Animation: Fuesse rutschen beim Laufen nicht") {
