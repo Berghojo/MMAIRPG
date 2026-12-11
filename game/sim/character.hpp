@@ -83,6 +83,16 @@ struct AnimDynamics {
     float ragdollTime = 0.0f;
     std::array<mm::Vec3, RAGDOLL_NODES> ragdollPos{};
     std::array<mm::Vec3, RAGDOLL_NODES> ragdollPrev{};
+    struct ClipSlot {
+        int clip = -1;
+        float time = 0, rate = 1;
+        bool mirror = false, additive = false;
+    };
+    ClipSlot clipCur, clipPrev;
+    float clipFade = 1.0f, clipFadeDur = 0.1f;
+    float clipTorsoW = 0.0f, clipTorsoWVel = 0.0f;
+    std::array<float, 2> clipArmW{}, clipArmWVel{};
+    float airClock = 0.0f, landClock = 10.0f, landFall = 0.0f;
 };
 
 /** Everything the animator needs to know about a character this frame. */

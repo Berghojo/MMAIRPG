@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 
 #include "engine/core/rng.hpp"
 #include "game/content/characters.hpp"  // StowReach
@@ -112,13 +113,37 @@ const WeaponAnimProfile& holsterProfile(uint8_t holster) {
     return PROFILES[0];
 }
 
+namespace {
+constexpr float HEAVY_STEP_GAIN = 0.15f;
+constexpr float HEAVY_STANCE_GAIN = 0.05f;
+constexpr float WALK_STANCE = 0.6f;
+constexpr float RUN_STANCE = 0.21f;
+constexpr float STANCE_FADE_FROM = 2.0f;
+constexpr float STANCE_FADE_TO = 6.6f;
+struct CadenceKey {
+    float speed, cyclesPerSecond;
+};
+constexpr CadenceKey CADENCE[] = {{0.0f, 0.8f}, {1.5f, 1.0f}, {6.6f, 1.35f}, {10.2f, 1.85f}, {14.0f, 2.2f}};
+
+float cadenceAt(float speed) {
+    if (speed <= CADENCE[0].speed) return CADENCE[0].cyclesPerSecond;
+    for (size_t i = 1; i < std::size(CADENCE); ++i) {
+        if (speed > CADENCE[i].speed) continue;
+        const float t = (speed - CADENCE[i - 1].speed) / (CADENCE[i].speed - CADENCE[i - 1].speed);
+        return CADENCE[i - 1].cyclesPerSecond + (CADENCE[i].cyclesPerSecond - CADENCE[i - 1].cyclesPerSecond) * t;
+    }
+    return CADENCE[std::size(CADENCE) - 1].cyclesPerSecond;
+}
+}  // namespace
+
 float actorStepLength(float speed, float heavy) {
-    const float k = std::clamp((speed - 1.9f) / 4.7f, 0.0f, 1.45f);
-    return (0.75f + 0.55f * k) * (1.0f + 0.15f * std::clamp(heavy, 0.0f, 1.0f));
+    const float step = std::max(speed, 0.0f) / (2.0f * cadenceAt(speed));
+    return std::max(step, 0.05f) * (1.0f + HEAVY_STEP_GAIN * std::clamp(heavy, 0.0f, 1.0f));
 }
 
 float actorStanceFraction(float speed, float heavy) {
-    return 0.6f - 0.25f * smoothRange(2.4f, 4.4f, speed) + 0.05f * std::clamp(heavy, 0.0f, 1.0f);
+    return WALK_STANCE - (WALK_STANCE - RUN_STANCE) * smoothRange(STANCE_FADE_FROM, STANCE_FADE_TO, speed) +
+           HEAVY_STANCE_GAIN * std::clamp(heavy, 0.0f, 1.0f);
 }
 
 const char* idleVariantName(IdleVariant v) {
