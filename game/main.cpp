@@ -94,7 +94,7 @@ void usage() {
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
-        "  --npcs <n>                Stadtbewohner (Standard 260, 0 = keine)\n"
+        "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
         "  --kunststil <A|B|C|D>     Bildstil (im Spiel F4 schaltet weiter): A Grounded (Standard), B Stylized PBR,\n"

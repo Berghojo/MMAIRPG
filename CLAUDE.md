@@ -1,7 +1,7 @@
 # MMAIRPG – notes for Claude
 
 Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, stb_truetype (vendored in
-`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are procedural synthesis in `engine/audio/` plus optional CC0 recordings in `assets/audio/` (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
+`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Art direction: hand-modelled, not procedural
@@ -268,7 +268,10 @@ diffs, runs GL checks and integrates. Delegated work runs on cheaper models, set
 (`model:`) or per spawn (`model` on the Agent call when spawning `general-purpose`):
 - **sonnet**: implementation streams with a precise brief (C++/GLSL features, tools, bakers), diff reviews.
 - **haiku**: mechanical work: run check.sh / bakes / render batches and summarise, measurement scripts, docs, renames.
-- **opus** only when a stream needs open-ended design or failed twice on sonnet; say why in the brief.
+- **opus** only after the same stream failed twice on sonnet; say why in the brief. "Open-ended design" alone is
+  not a reason.
+- Spawn streams as `implementer` (C++/GLSL) or `asset-pipeline` (tools, bakes, assets); their frontmatter pins sonnet.
+  Do not use `general-purpose` for streams: without an explicit `model` it inherits the session's Opus.
 Briefs for cheaper models must be self-contained: exact files, targets with numbers, interfaces, acceptance checks and
 what not to touch, so the agent does not have to rediscover context.
 

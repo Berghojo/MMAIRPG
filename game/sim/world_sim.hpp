@@ -81,11 +81,11 @@ constexpr float DODGE_END_SPEED = 5.0f;  // m/s at the end of the burst: about a
 
 /** Party locomotion (players and bots; enemies keep their own slower RUN). Attacks and non-dash skills
  *  never slow these down while moving: only dash skills, rolls, stagger, death and jump arcs take over. */
-constexpr float PLAYER_RUN = 5.3f;      // m/s (was 4.2)
-constexpr float PLAYER_SPRINT = 8.2f;   // m/s (was 6.6), free
+constexpr float PLAYER_RUN = 6.6f;
+constexpr float PLAYER_SPRINT = 10.2f;
 constexpr float MELEE_ASSIST_RANGE = 3.5f;  // metres within which a melee swing turns onto the enemy near the crosshair
-constexpr float PLAYER_ACCEL = 14.0f;   // 1/s: 95 % of the target speed in ~0.21 s (enemies: 10, ~0.3 s)
-constexpr float PLAYER_DECEL = 18.0f;   // 1/s: stop / reverse to 5 % in ~0.17 s, quick but not instant
+constexpr float PLAYER_ACCEL = 17.5f;   // 1/s: 95 % of the target speed in ~0.17 s (enemies: 10, ~0.3 s)
+constexpr float PLAYER_DECEL = 22.5f;   // 1/s: stop / reverse to 5 % in ~0.13 s, quick but not instant
 constexpr float MAX_MOVE_STEP = 0.25f;  // m: faster party moves (dodge, skill dashes) are sub-stepped against colliders
 
 struct Actor {

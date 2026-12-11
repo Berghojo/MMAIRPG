@@ -39,7 +39,9 @@ struct AnimDynamics {
     float look = 0;                   // head look-at weight
     float tuck = 0;                   // airborne leg tuck, held after landing while the air pose fades out
     float airW = 0, airWVel = 0;      // 0 feet on the ground (IK) .. 1 airborne leg pose: no pop at take-off / landing
-    float idleW = 0;                  // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
+    float flightW = 0, flightWVel = 0;  // 0 jump / fall pose .. 1 steam boost flight pose (springs: no pop at ignition / cut-out)
+    float flightClock = 0;            // leg paddling phase of the hover
+    float idleW = 0;                 // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
     float stillClock = 0;             // seconds standing still: idle variant schedule (keeps running while fading out)
     mm::Vec2 gaitDir{0, 1};          // local movement direction of the stride (+Y forward), eased the same way
     float dashW = 0, dashWVel = 0;    // dash legs / lean / sink weight: springs out when a dash is cut (attack, new dash)
@@ -93,6 +95,7 @@ struct CharacterState {
     float actionTime = 0;   // seconds since the action started
     bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
+    bool boosting = false;  // SIM -> ANIM: steam boost flight (airborne with the jet burning)
     float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
     int stowReach = 0;      // holster of the weapon (StowReach: 0 none, 1 hip, 2 back, 3 lower back), set by the renderer
     uint8_t weapon = 0;     // game::Weapon of the main hand (WeaponAnimProfile); visual only, set by the client

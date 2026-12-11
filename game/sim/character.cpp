@@ -207,6 +207,28 @@ float jumpTuck(float vertVel) {
     const float k = std::clamp(vertVel / 7.0f, -1.0f, 1.0f);
     return k > 0 ? 1.0f - 0.85f * smooth(0.4f, 1.0f, k) : 1.0f - 0.55f * smooth(0.0f, 1.0f, -k);
 }
+constexpr float FLIGHT_BLEND_OMEGA = 12.0f;
+constexpr float FLIGHT_PITCH_MAX = 0.55f;
+constexpr float FLIGHT_PITCH_SPEED_FROM = 1.0f;
+constexpr float FLIGHT_PITCH_SPEED_TO = 9.0f;
+constexpr float FLIGHT_BANK_GAIN = 0.03f;
+constexpr float FLIGHT_BANK_MAX = 0.5f;
+constexpr float FLIGHT_LEAN_OMEGA = 9.0f;
+constexpr float FLIGHT_LEAN_ZETA = 0.9f;
+constexpr float FLIGHT_PADDLE_RATE = 7.0f;
+constexpr float FLIGHT_ARM_BANK = 0.9f;
+constexpr float FLIGHT_TRAIL_HIP = -0.3f;
+constexpr float FLIGHT_HOVER_HIP = 0.12f;
+constexpr float FLIGHT_TRAIL_KNEE = 0.75f;
+constexpr float FLIGHT_HOVER_KNEE = 0.45f;
+constexpr float FLIGHT_PADDLE_HIP = 0.28f;
+constexpr float FLIGHT_PADDLE_KNEE = 0.22f;
+constexpr float FLIGHT_SECOND_LEG_LAG = 0.35f;
+
+bool flightPose(const CharacterState& s) {
+    return s.boosting && s.airborne && s.action != Action::Dodge && s.action != Action::Death;
+}
+float flightSpeedK(const CharacterState& s) { return smooth(FLIGHT_PITCH_SPEED_FROM, FLIGHT_PITCH_SPEED_TO, length(s.velocity)); }
 /** Directional dash: weights of the four dash animations (diagonals blend two; rig space, +X = left). */
 struct Dash {
     float fwd = 0, back = 0, left = 0, right = 0;
@@ -655,6 +677,24 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
         }
         u[SPINE_PITCH] += 0.12f - 0.2f * up;
         if (s.action == Action::None) u[R_OUT] -= 0.3f * (1 - drawn), u[R_FWD] += (0.3f + 0.6f * up) * (1 - drawn);
+    }
+    const float flightW = s.dyn.init ? s.dyn.flightW : 0.0f;
+    if (flightW > 0.001f) {
+        const float speedK = flightSpeedK(s);
+        const float bank = s.dyn.init ? s.dyn.lean.x * FLIGHT_ARM_BANK : 0.0f;
+        const float armFwd = lerpf(0.35f, -0.25f, speedK);
+        if (!gripsWithBothHands(wp, s.offhand) || drawn < 0.5f) {
+            u[L_FWD] = lerpf(u[L_FWD], armFwd, flightW);
+            u[L_OUT] = lerpf(u[L_OUT], 1.05f + bank, flightW);
+            u[L_ELBOW] = lerpf(u[L_ELBOW], 0.25f, flightW);
+        }
+        if (s.action == Action::None) {
+            const float free = flightW * (1 - drawn);
+            u[R_FWD] = lerpf(u[R_FWD], armFwd, free);
+            u[R_OUT] = lerpf(u[R_OUT], -1.05f + bank, free);
+            u[R_ELBOW] = lerpf(u[R_ELBOW], 0.25f, free);
+        }
+        u[SPINE_PITCH] -= 0.12f * flightW;
     }
     return u;
 }
@@ -1107,8 +1147,16 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     const float yawRate = std::remainder(s.yaw - d.lastYaw, 2 * PI) / dt;
     Vec2 lean{std::clamp(yawRate * g.speed * 0.035f, -0.35f, 0.35f), std::clamp(accFwd * 0.012f, -0.3f, 0.3f)};
     if (s.airborne || s.action == Action::Dodge || s.action == Action::Death || skillTravels) lean = {0, 0};
-    spring(d.lean.x, d.leanVel.x, lean.x, 10.0f, 0.8f, dt);
-    spring(d.lean.y, d.leanVel.y, lean.y, 10.0f, 0.5f, dt);
+    const bool flying = flightPose(s);
+    if (flying) {
+        lean.x = std::clamp(yawRate * speedNow * FLIGHT_BANK_GAIN, -FLIGHT_BANK_MAX, FLIGHT_BANK_MAX);
+        lean.y = FLIGHT_PITCH_MAX * flightSpeedK(s);
+    }
+    spring(d.lean.x, d.leanVel.x, lean.x, flying ? FLIGHT_LEAN_OMEGA : 10.0f, flying ? FLIGHT_LEAN_ZETA : 0.8f, dt);
+    spring(d.lean.y, d.leanVel.y, lean.y, flying ? FLIGHT_LEAN_OMEGA : 10.0f, flying ? FLIGHT_LEAN_ZETA : 0.5f, dt);
+    spring(d.flightW, d.flightWVel, flying ? 1.0f : 0.0f, FLIGHT_BLEND_OMEGA, 1.0f, dt);
+    d.flightW = std::clamp(d.flightW, 0.0f, 1.0f);
+    d.flightClock = std::fmod(d.flightClock + dt * FLIGHT_PADDLE_RATE, 2.0f * PI);
     d.breathPhase = std::fmod(d.breathPhase + dt * (1.55f + 0.85f * std::clamp(s.momentum, 0.0f, 1.0f)), 2.0f * PI);
     d.momentumSmooth += (std::clamp(s.momentum, 0.0f, 1.0f) - d.momentumSmooth) * (1.0f - std::exp(-dt * 7.5f));
     const float moveTwistW = (s.airborne || s.action == Action::Dodge || s.action == Action::Death || skillTravels)
@@ -1589,7 +1637,15 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             leg.shin = Quat::slerp(leg.shin, rx(knee), w);
             leg.foot = Quat::slerp(leg.foot, rx(hipA - knee), w);
         };
-        mix(0.15f + (side == 0 ? 1.0f : 0.6f) * tuck, 0.3f + (side == 0 ? 1.6f : 1.15f) * tuck, airW);  // left leg leads
+        const float hipJump = 0.15f + (side == 0 ? 1.0f : 0.6f) * tuck;
+        const float kneeJump = 0.3f + (side == 0 ? 1.6f : 1.15f) * tuck;
+        const float flightW = d.init ? d.flightW : 0.0f;
+        const float hoverK = 1.0f - flightSpeedK(s);
+        const float paddle = std::sin(d.flightClock + float(side) * PI) * hoverK;
+        const float lag = side == 0 ? 0.0f : FLIGHT_SECOND_LEG_LAG * (1.0f - hoverK);
+        const float hipFlight = lerpf(FLIGHT_TRAIL_HIP, FLIGHT_HOVER_HIP, hoverK) + FLIGHT_PADDLE_HIP * paddle;
+        const float kneeFlight = lerpf(FLIGHT_TRAIL_KNEE, FLIGHT_HOVER_KNEE, hoverK) + FLIGHT_PADDLE_KNEE * (1.0f + paddle) + lag;
+        mix(lerpf(hipJump, hipFlight, flightW), lerpf(kneeJump, kneeFlight, flightW), airW);
         if (deathW > 0) {  // knees buckle under the blow, legs kick up as the body goes over, then lie loose
             const float back = deathBack(s), kick = bump(0.15f, 0.3f, DEATH_IMPACT, 0.6f, t) * (side == 0 ? 1.0f : 0.6f);
             mix(back > 0 ? 0.25f + 0.8f * kick : -0.1f, 0.2f + 1.0f * bump(0.0f, 0.12f, 0.3f, 0.6f, t) + 0.4f * kick, deathW);

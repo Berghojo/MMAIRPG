@@ -411,10 +411,10 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 
 ## Ton
 
-Die Klaenge sind prozedural plus optionale CC0-Aufnahmen: liegt `assets/audio/<name>_<n>.wav` vor, nimmt die
-Klangbank diese Varianten, sonst synthetisiert sie den Klang beim Start (deterministisch aus dem Seed; ~9 MB
+Die Klaenge sind CC0-Aufnahmen mit prozeduraler Synthese als Rueckfall: liegt `assets/audio/<name>_<n>.wav` vor, nimmt die
+Klangbank diese Varianten, sonst (fehlende Datei) synthetisiert sie den Klang beim Start (deterministisch aus dem Seed; ~9 MB
 16-Bit-PCM, parallel in ~0,1 s). Regeln, Namen und Quellen der Aufnahmen: `assets/audio/LICENSES.md` (derzeit
-noch keine Datei - alles synthetisch). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
+alle 54 Klaenge als Aufnahmen, 188 Dateien, jede mit Quelle). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
 Die Synthese zielt auf realistisch statt verspielt: keine Tonhoehen-Sweeps, keine reinen Sinustoene oder
 Glocken; Aufschlaege sind viele unharmonische, schnell gedaempfte Moden plus Rauschtransient, Hiebe bandgefiltertes
 Rauschen im Tempo der Klinge, Schritte Ferse + Ballen mit Untergrundkoernung. Jeder Abspielvorgang variiert

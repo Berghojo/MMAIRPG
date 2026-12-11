@@ -16,7 +16,10 @@ float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
 constexpr float GRAVITY = 22.0f, JUMP_SPEED = 7.0f;
 constexpr float AIR_CONTROL = 0.2f;
-constexpr float AIR_BOOST_CONTROL = 0.45f;
+constexpr float AIR_BOOST_CONTROL = 0.6f;
+constexpr float AIR_TURN_RATE = 5.0f;
+constexpr float BOOST_TURN_RATE = 8.0f;
+constexpr float BOOST_FLIGHT_SPEED = 11.5f;
 constexpr float WEAPON_STOW_AFTER = 6.0f;
 constexpr float AGGRO_RANGE = 15.0f;
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
@@ -48,6 +51,25 @@ void fall(CharacterState& s, float fromY, float groundY, float dt, float boostAc
     if (s.vertVel > 0) return;
     s.airborne = false;
     s.vertVel = 0;
+}
+constexpr float HEAD_HEIGHT = 1.8f;
+constexpr float HEAD_GAP = 0.05f;
+constexpr float OVERHEAD_MIN_NORMAL_Y = 0.5f;
+void stopAtCeiling(CharacterState& s, float fromY, const MeshCollisionBvh* collision) {
+    if (!collision || collision->empty() || s.pos.y <= fromY) return;
+    const float headY = fromY + HEAD_HEIGHT * s.scale;
+    const float reach = s.pos.y - fromY + HEAD_GAP;
+    const float probe = ACTOR_RADIUS * s.scale;
+    const Vec3 offsets[] = {{0, 0, 0}, {probe, 0, 0}, {-probe, 0, 0}, {0, 0, probe}, {0, 0, -probe}};
+    float lowest = reach;
+    for (const Vec3& o : offsets) {
+        float t = 0.0f;
+        Vec3 n{0, 1, 0};
+        if (collision->raycast({s.pos.x + o.x, headY, s.pos.z + o.z}, {0, 1, 0}, reach, t, &n) && std::abs(n.y) > OVERHEAD_MIN_NORMAL_Y) lowest = std::min(lowest, t);
+    }
+    if (lowest >= reach) return;
+    s.pos.y = std::max(fromY, fromY + lowest - HEAD_GAP);
+    s.vertVel = std::min(s.vertVel, 0.0f);
 }
 Vec2 flatPos(Vec3 p) { return {p.x, p.z}; }
 Vec2 rotated(Vec2 v, float a) {
@@ -855,6 +877,11 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     if (s.airborne) {
         const float airControl = p.steamBoosting ? AIR_BOOST_CONTROL : AIR_CONTROL;
+        if (turn && length(desired) > 0.1f) {
+            const float want = std::atan2(desired.x, desired.y);
+            s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * (p.steamBoosting ? BOOST_TURN_RATE : AIR_TURN_RATE)));
+        }
+        if (p.steamBoosting) maxSpeed = std::max(maxSpeed, BOOST_FLIGHT_SPEED);
         const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * airControl;
         maxSpeed = length(target);
         desired = maxSpeed > 1e-4f ? target * (1.0f / maxSpeed) : Vec2{0, 0};
@@ -867,8 +894,12 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         moveActor(p, desired, maxSpeed, dt / float(sub), turn, snappy ? PLAYER_ACCEL : 10.0f, snappy ? PLAYER_DECEL : 10.0f);
     if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
     const float groundY = s.airborne ? ground_.height(s.pos.x, s.pos.z, y0) : s.pos.y;
-    if (s.airborne) fall(s, y0, groundY, dt, boostAccel);
+    if (s.airborne) {
+        fall(s, y0, groundY, dt, boostAccel);
+        stopAtCeiling(s, y0, authoredCol_);
+    }
     if (!s.airborne) p.steamBoosting = false;
+    s.boosting = p.steamBoosting;
     if (s.airborne && run_.active && dungeon_) {
         const float top = dungeon_->ceilingAt(s.pos.x, s.pos.z) - 1.9f * s.scale;
         if (s.pos.y > top && top > groundY) {
@@ -984,7 +1015,11 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             a.steamBoosting = false;
             a.deadTime += dt;
             if (a.anim.action == Action::Death) a.anim.actionTime = std::min(a.anim.actionTime + dt, actionDuration(Action::Death));
-            if (a.anim.airborne) fall(a.anim, a.anim.pos.y, ground_.height(a.anim.pos.x, a.anim.pos.z, a.anim.pos.y), dt);
+            if (a.anim.airborne) {
+                const float fromY = a.anim.pos.y;
+                fall(a.anim, fromY, ground_.height(a.anim.pos.x, a.anim.pos.z, fromY), dt);
+                stopAtCeiling(a.anim, fromY, authoredCol_);
+            }
             continue;
         }
         if (a.energyDelay > 0) a.energyDelay -= dt;
