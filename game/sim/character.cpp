@@ -1022,9 +1022,10 @@ void evaluateRagdoll(const CharacterState& s, const HumanoidRig& r, Pose& p, Mat
 }  // namespace
 
 namespace {
-constexpr float CLIP_REGION_OMEGA = 16.0f;
-constexpr float CLIP_FADE_INTO_ACTION = 0.1f;
-constexpr float CLIP_FADE_CHAIN = 0.12f;
+constexpr float CLIP_REGION_OMEGA = 12.0f;
+constexpr float CLIP_DODGE_OMEGA = 24.0f;
+constexpr float CLIP_FADE_INTO_ACTION = 0.14f;
+constexpr float CLIP_FADE_CHAIN = 0.14f;
 constexpr float CLIP_FADE_OUT_OF_ACTION = 0.3f;
 constexpr float CLIP_DRAW_HANDOVER = 0.3f;
 constexpr float LAND_CLIP_TOUCHDOWN = 0.1f;
@@ -1036,6 +1037,8 @@ constexpr float HIT_CLIP_TAIL = 0.75f;
 constexpr float ANKLE_HEIGHT = 0.08f;
 constexpr float TOE_ROLL_RISE = 0.13f;
 constexpr float NO_FADE = 10.0f;
+constexpr float DRAW_REACH_RISE = 0.15f;
+constexpr float DRAW_REACH_FALL_FROM = 0.85f;
 
 bool clipsActive() { return clipAnimationEnabled() && humanoidClips().hasLocomotion(); }
 
@@ -1052,18 +1055,20 @@ float leftHandBusy(const CharacterState& s, float drawnK) {
     return busy ? drawnK : 0.0f;
 }
 
+float holsterReach(float weaponDrawn) { return smooth(0.0f, DRAW_REACH_RISE, weaponDrawn) * (1.0f - smooth(DRAW_REACH_FALL_FROM, 1.0f, weaponDrawn)); }
+
 ClipRegions clipRegionTargets(const CharacterState& s) {
     ClipRegions r;
     if (!clipsActive()) return r;
     if (s.action == Action::Dodge || s.action == Action::Death || s.action == Action::Skill || s.stunned || flightPose(s)) return r;
-    r.torso = 1;
+    r.torso = 1.0f - holsterReach(s.weaponDrawn);
     const ActionClip a = actionClipOf(humanoidClips(), s);
     const bool posed = a.valid() && !a.additive;
     const float drawnK = smooth(0.0f, CLIP_DRAW_HANDOVER, s.weaponDrawn);
     const float shieldHold = offhandAnimProfile(s.offhand).holdInSwing * drawnK;
     if (posed && isSwing(s.action)) {
         r.arm[1] = 1;
-        r.arm[0] = shieldBashStep(s) || a.mirror ? 1.0f : 1.0f - std::max(shieldHold, leftHandBusy(s, drawnK) * 0.5f);
+        r.arm[0] = shieldBashStep(s) || a.mirror ? 1.0f : 1.0f - std::max(shieldHold, leftHandBusy(s, drawnK));
         return r;
     }
     r.arm[1] = 1.0f - drawnK;
@@ -1260,13 +1265,13 @@ void stepClipState(CharacterState& s, float dt, bool actionChanged) {
     }
     d.clipCur = {clipIndexOf(c, cur.clip), cur.time, cur.rate, cur.mirror, cur.additive};
     const ClipRegions target = clipRegionTargets(s);
-    spring(d.clipTorsoW, d.clipTorsoWVel, target.torso, CLIP_REGION_OMEGA, 1.0f, dt);
+    spring(d.clipTorsoW, d.clipTorsoWVel, target.torso, s.action == Action::Dodge ? CLIP_DODGE_OMEGA : CLIP_REGION_OMEGA, 1.0f, dt);
     d.clipTorsoW = std::clamp(d.clipTorsoW, 0.0f, 1.0f);
     for (size_t side = 0; side < 2; ++side) {
         spring(d.clipArmW[side], d.clipArmWVel[side], target.arm[side], CLIP_REGION_OMEGA, 1.0f, dt);
         d.clipArmW[side] = std::clamp(d.clipArmW[side], 0.0f, 1.0f);
     }
-    d.airClock = s.airborne ? d.airClock + dt : 0.0f;
+    d.airClock = s.airborne && !d.wasAirborne ? 0.0f : std::min(d.airClock + dt, NO_FADE);
     const bool touchDown = d.wasAirborne && !s.airborne;
     if (touchDown) d.landFall = std::max(-d.lastVertVel, 0.0f);
     d.landClock = touchDown ? 0.0f : std::min(d.landClock + dt, NO_FADE);
@@ -1851,7 +1856,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
                                  rz(leanX * 0.45f + id.headRoll * 0.6f * idleHead);
     if (clip.torsoW > 0) {
         const Quat spineAdd = rx(0.5f * (leanY + hitP)) * ry(0.35f * hitY) * rz(0.5f * (hitR - 0.5f * leanX));
-        const Quat headAdd = rx(0.5f * (lookPitch + hitHP)) * ry(0.5f * (lookYaw + hitHY));
+        const Quat headAdd = rx(0.5f * (lookPitch + hitHP)) * ry(0.5f * (lookYaw + hitHY)) * rz(leanX * 0.45f);
         const std::pair<int, Quat> torso[] = {{r.spine, spineAdd}, {r.chest, spineAdd}, {r.neck, headAdd}, {r.head, headAdd}};
         for (const auto& [bone, add] : torso)
             p.rotation[size_t(bone)] = withClip(p.rotation[size_t(bone)], clip.body->rotation[size_t(bone)] * add, clip.torsoW);

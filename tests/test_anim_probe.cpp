@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "engine/anim/skeleton.hpp"
@@ -353,4 +354,38 @@ TEST("Animation: Spur eines Knochens (nur mit MM_ANIM_TRACE)") {
                         double(p.x), double(p.y), double(p.z));
         }
     }
+}
+
+namespace {
+constexpr float MAX_POP_RADIANS = 0.6f;
+constexpr float MAX_PLANTED_DRIFT = 0.08f;
+constexpr float MAX_RATE_GAP_RADIANS = 0.3f;
+
+Metrics clipMetrics(const char* name) {
+    game::setClipAnimationEnabled(true);
+    for (const Sequence& q : sequences())
+        if (std::string(q.name) == name) return measure(q);
+    return {};
+}
+}  // namespace
+
+TEST("Animation: keine Posenspruenge beim Wechsel Laufen-Angriff") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    CHECK(clipMetrics("laufen-angriff-laufen").pop < MAX_POP_RADIANS);
+    CHECK(clipMetrics("leichte-combo-x3").pop < MAX_POP_RADIANS);
+    CHECK(clipMetrics("ausweichen-4-richtungen").pop < MAX_POP_RADIANS);
+    CHECK(clipMetrics("treffer-reaktion").pop < MAX_POP_RADIANS);
+}
+
+TEST("Animation: Fuesse rutschen beim Laufen nicht") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    CHECK(clipMetrics("gehen-laufen-sprinten-stopp").slide < MAX_PLANTED_DRIFT);
+    CHECK(clipMetrics("wende-180-im-lauf").slide < MAX_PLANTED_DRIFT);
+}
+
+TEST("Animation: gleiche Pose bei 30 und 144 Hz") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    CHECK(clipMetrics("gehen-laufen-sprinten-stopp").rateGap < MAX_RATE_GAP_RADIANS);
+    CHECK(clipMetrics("laufen-angriff-laufen").rateGap < MAX_RATE_GAP_RADIANS);
+    CHECK(clipMetrics("sprung-landung").rateGap < MAX_RATE_GAP_RADIANS);
 }

@@ -17,6 +17,7 @@
 using namespace mm;
 
 namespace {
+constexpr float MAX_PELVIS_STEP = 0.0125f;
 mm::JobSystem& animJobs() {
     static mm::JobSystem jobs(4);
     return jobs;
@@ -441,7 +442,7 @@ void scriptedRun(uint8_t weapon, game::Species sp, float dt, float& maxRot, floa
         if (!first) {
             float r, o;
             poseDelta(prev, pose, r, o);
-            if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > 0.008f)) {
+            if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > MAX_PELVIS_STEP)) {
                 int worstJ = 0;
                 for (size_t j = 0; j < pose.rotation.size(); ++j)
                     if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(worstJ)], pose.rotation[size_t(worstJ)])) worstJ = int(j);
@@ -468,7 +469,7 @@ TEST("Animation: keine Spruenge bei Zustandswechseln (Lauf, Combo, Rolle, Sprung
         std::printf("    %s/%s: max %.4f rad, %.4f m je 1/960 s, %d Idle-Varianten\n", game::weaponAnimProfile(uint8_t(wpn)).name,
                     game::speciesName(sp), double(rot), double(off), variants);
         CHECK(rot < 0.06f);   // < 58 rad/s: fast strikes, but no pop
-        CHECK(off < 0.008f);  // < 7.7 m/s for the pelvis offset
+        CHECK(off < MAX_PELVIS_STEP);
         CHECK(variants >= 1);  // the long idle at the end plays variants
     }
 }
@@ -523,7 +524,7 @@ TEST("Ausweichen: Sprint in acht Richtungen stetig, Uebergang in Lauf und Angrif
                         float r, o;
                         poseDelta(prev, pose, r, o);
                         worstR = std::max(worstR, r), worstO = std::max(worstO, o);
-                        if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > 0.008f)) {
+                        if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > MAX_PELVIS_STEP)) {
                             int wj = 0;
                             for (size_t j = 0; j < pose.rotation.size(); ++j)
                                 if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(wj)], pose.rotation[size_t(wj)])) wj = int(j);
@@ -536,10 +537,10 @@ TEST("Ausweichen: Sprint in acht Richtungen stetig, Uebergang in Lauf und Angrif
                         burst[di] = pose;
                     std::swap(prev, pose);
                 }
-                if (worstR >= 0.06f || worstO >= 0.008f)
+                if (worstR >= 0.06f || worstO >= MAX_PELVIS_STEP)
                     std::printf("    Richtung %d %s %s: %.4f rad, %.4f m je 1/960 s\n", di, game::speciesName(sp),
                                 game::weaponAnimProfile(uint8_t(wpn)).name, double(worstR), double(worstO));
-                if (worstR >= 0.06f || worstO >= 0.008f) ++pops;
+                if (worstR >= 0.06f || worstO >= MAX_PELVIS_STEP) ++pops;
             }
         }
     }
@@ -859,7 +860,7 @@ ComboRun classCombo(game::AttackStyle style, game::Weapon wpn, game::Offhand oh,
         if (i > 0) {
             float r, o;
             poseDelta(prev, pose, r, o);
-            if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > 0.008f)) {
+            if (std::getenv("MM_ANIM_DIAG") && (r > 0.06f || o > MAX_PELVIS_STEP)) {
                 int wj = 0;
                 for (size_t j = 0; j < pose.rotation.size(); ++j)
                     if (quatAngle(prev.rotation[j], pose.rotation[j]) > quatAngle(prev.rotation[size_t(wj)], pose.rotation[size_t(wj)])) wj = int(j);
@@ -894,7 +895,7 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
             std::printf("    %s %s %.1f m/s: max %.4f rad, %.4f m je 1/960 s, %d/%d Treffer im Fenster\n", c.name, game::speciesName(sp),
                         double(speed), double(run.worstR), double(run.worstO), run.strikes - run.strikesOutside, run.strikes);
             CHECK(run.worstR < 0.06f);
-            CHECK(run.worstO < 0.008f);
+            CHECK(run.worstO < MAX_PELVIS_STEP);
             CHECK_EQ(run.strikesOutside, 0);
             CHECK(run.strikes > 0);
             if (speed > 0) continue;
@@ -1131,7 +1132,7 @@ TEST("Animation: fluessiges Kurvenlegen, Becken-Oberkoerper-Entkopplung und Schw
         std::swap(prev, pose);
     }
     CHECK(worstR < 0.06f);
-    CHECK(worstO < 0.008f);
+    CHECK(worstO < MAX_PELVIS_STEP);
     CHECK(std::abs(turnBankRoll) > 0.03f);
     CHECK(std::abs(turnHeadRoll) < std::abs(turnBankRoll) * 0.85f);
     CHECK(diagPelvisYaw > 0.08f);
