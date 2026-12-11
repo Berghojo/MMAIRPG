@@ -9,8 +9,22 @@ ships in each download as `License.txt`. Attribution is not required; it is give
 | `quaternius_ual1.mmc` | Universal Animation Library [Standard], `Godot/AnimationLibrary_Godot_Standard.glb` | Quaternius | https://opengameart.org/content/universal-animation-library (also https://quaternius.itch.io/universal-animation-library) | CC0 1.0 |
 | `quaternius_ual2.mmc` | Universal Animation Library 2 [Standard], `Unreal-Godot/UAL2_Standard.glb` | Quaternius | https://opengameart.org/content/universal-animation-library-2 (also https://quaternius.itch.io/universal-animation-library-2) | CC0 1.0 |
 
-## Clips
+## Hand-authored transition clips
 
+Neither Universal Animation Library set contains start, stop, turn-in-place or run-attack link clips, so these are
+keyed by hand on the humanoid rig (fixed key poses from the frames of the clips they bridge plus authored
+anticipation, overshoot and settle; no seeds, no randomness). They are played additively over the locomotion blend
+(`game/sim/character.cpp`, `layerTransition`). Licence: hand-authored, this project.
+
+| Engine file | Clip | Source | Script |
+| --- | --- | --- | --- |
+| `transition_start_run.mmc` | `start_run` | hand-authored, this project (base pose: `idle` frame 0) | `tools/blender/anims/transitions/start_run.py` |
+| `transition_stop_run.mmc` | `stop_run` | hand-authored, this project (base pose: `idle` frame 0) | `tools/blender/anims/transitions/stop_run.py` |
+
+Rebuild: `python -I tools/blender/anims/transitions/start_run.py` (and `stop_run.py`); they read the committed
+`quaternius_ual1.mmc`.
+
+## Clips
 | Clip | Source animation | File |
 | --- | --- | --- |
 | `idle` | `Idle_Loop` | ual1 |
