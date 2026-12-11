@@ -186,8 +186,7 @@ def build():
     for zg, sc in ((-62.0, 1.35), (-310.0, 1.25), (310.0, 1.25)):
         gx = float(meander(zg))
         d.prop("viaduct_arch_gate", gx, zg, 0.0, RIVER_FLOOR, scale=(sc, sc, sc))
-        for sx in (-1, 1):
-            d.keep_clear.append((gx + sx * 22.0 * sc - 6.0, zg - 8.0, gx + sx * 22.0 * sc + 6.0, zg + 8.0))
+        d.keep_clear.append((gx - 22.0 * sc - 6.0, zg - 8.0, gx + 22.0 * sc + 6.0, zg + 8.0))
         d.light((gx, RIVER_FLOOR + 34.0 * sc, zg), 58.0, (1.0, 0.65, 0.35), 3.8)
 
     for mx_t, mz_t, kind in (
