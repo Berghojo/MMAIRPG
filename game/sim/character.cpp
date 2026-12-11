@@ -1039,10 +1039,14 @@ constexpr float TOE_ROLL_RISE = 0.13f;
 constexpr float NO_FADE = 10.0f;
 constexpr float DRAW_REACH_RISE = 0.15f;
 constexpr float DRAW_REACH_FALL_FROM = 0.85f;
+constexpr float HEAVY_SWING_DROP = 0.07f;
+constexpr float HEAVY_LUNGE_STEP = 0.2f;
 
 bool clipsActive() { return clipAnimationEnabled() && humanoidClips().hasLocomotion(); }
 
 bool shieldBashStep(const CharacterState& s) { return s.attackStyle == AttackStyle::SabreShield && s.attackStep == 2; }
+
+bool dualCleaverFinisher(const CharacterState& s) { return s.attackStyle == AttackStyle::DualCleaver && s.attackStep == 3; }
 
 struct ClipRegions {
     float torso = 0;
@@ -1067,6 +1071,7 @@ ClipRegions clipRegionTargets(const CharacterState& s) {
     const float drawnK = smooth(0.0f, CLIP_DRAW_HANDOVER, s.weaponDrawn);
     const float shieldHold = offhandAnimProfile(s.offhand).holdInSwing * drawnK;
     if (posed && isSwing(s.action)) {
+        if (dualCleaverFinisher(s)) return r;
         r.arm[1] = 1;
         r.arm[0] = shieldBashStep(s) || a.mirror ? 1.0f : 1.0f - std::max(shieldHold, leftHandBusy(s, drawnK));
         return r;
@@ -1192,7 +1197,7 @@ float actionPoseWeight(const CharacterState& s, ClipScratch& sc) {
     return 1.0f;
 }
 
-void layerAction(const CharacterState& s, const Gait& g, ClipScratch& sc) {
+void layerAction(const CharacterState& s, const Gait& g, ClipScratch& sc, ClipFeet& feet) {
     const float w = actionPoseWeight(s, sc);
     if (w <= 0) return;
     const HumanoidRig& r = humanoidRig();
@@ -1205,6 +1210,7 @@ void layerAction(const CharacterState& s, const Gait& g, ClipScratch& sc) {
     sc.body.rotation[size_t(r.pelvis)] = Quat::slerp(pelvisBefore, sc.action.rotation[size_t(r.pelvis)], lowerW);
     sc.body.rotation[size_t(r.spine)] = Quat::slerp(spineBefore, sc.body.rotation[size_t(r.pelvis)].conjugate() * actionChest, w);
     sc.body.rootOffset = rootBefore + (sc.action.rootOffset - rootBefore) * lowerW;
+    mixFeet(feet, clipFeetOf(sc.action), lowerW);
 }
 
 void layerAir(const HumanoidClips& c, const CharacterState& s, float airW, ClipScratch& sc, ClipLayer& layer) {
@@ -1224,7 +1230,7 @@ ClipLayer clipLayerOf(const CharacterState& s, const Gait& g, float heavy, float
     layer.active = true;
     layer.feet = composeLocomotion(c, s, g, heavy, sc);
     layerLanding(c, s, g, sc, layer.feet);
-    layerAction(s, g, sc);
+    layerAction(s, g, sc, layer.feet);
     layerAir(c, s, airW, sc, layer);
     layer.body = &sc.body;
     const ClipRegions target = clipRegionTargets(s);
@@ -1703,7 +1709,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         float rollPitch = pitch * strideK;
         if (clip.active) {
             const ClipFoot& cf = clip.feet[size_t(side)];
-            lx = cf.x, lz = cf.z, rollPitch = cf.pitch, support[side] = cf.support;
+            lx = cf.x, lz = cf.z + (side == 0 ? HEAVY_LUNGE_STEP * H * stepK : 0.0f), rollPitch = cf.pitch, support[side] = cf.support;
             up = cf.ankleY - ANKLE_HEIGHT - TOE_ROLL_RISE * std::sin(std::abs(cf.pitch));
         }
         if (stopW > 0.0f && side == d.stopLead) {
@@ -1753,6 +1759,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float gaitHeight = clip.active ? clip.body->rootOffset.y : bob - 0.02f * moveK - 0.05f * runK - 0.04f * g.sprintK + u[CROUCH] - id.crouch;
     float pelvisDrop = gaitHeight - 0.025f * runDrive - 0.035f * heavyHeld * moveK - 0.07f * heave + (d.init ? d.land : 0.0f);
     pelvisDrop += skill.weight * (skill.hop - skill.drop * (1.0f - 0.6f * moveK));
+    if (clip.active) pelvisDrop -= HEAVY_SWING_DROP * H * stepK;
     const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
     Vec3 rootShift{id.hipShift, 0, 0};
     // swing: lunge into the hit (less while running: the legs keep their stride); hit: knocked back
@@ -1801,7 +1808,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         rootRoll = -side * 0.3f * f;
         pelvisYaw -= side * 0.5f * f;
     }
-    const Quat leanQ = rx(leanY * 0.25f) * rz(-leanX * 0.5f);
+    const Quat leanQ = ry(pelvisTwist) * rx(leanY * 0.25f) * rz(-leanX * 0.5f);
     const Quat pelvisQ = withClip(ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll), clip.active ? leanQ * clip.body->rotation[size_t(r.pelvis)] : Quat{}, clip.torsoW);
     const Quat standQ = s.action == Action::Death ? ry(pelvisYaw) : pelvisQ;  // reach test without the fall
 
@@ -1855,7 +1862,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
                                  ry((lookYaw - torsoYaw) * 0.5f + leanX * 0.15f + id.headYaw * 0.6f * idleHead + hitHY * 0.6f) *
                                  rz(leanX * 0.45f + id.headRoll * 0.6f * idleHead);
     if (clip.torsoW > 0) {
-        const Quat spineAdd = rx(0.5f * (leanY + hitP)) * ry(0.35f * hitY) * rz(0.5f * (hitR - 0.5f * leanX));
+        const Quat spineAdd = ry(-0.5f * pelvisTwist) * rx(0.5f * (leanY + hitP)) * ry(0.35f * hitY) * rz(0.5f * (hitR - 0.5f * leanX));
         const Quat headAdd = rx(0.5f * (lookPitch + hitHP)) * ry(0.5f * (lookYaw + hitHY)) * rz(leanX * 0.45f);
         const std::pair<int, Quat> torso[] = {{r.spine, spineAdd}, {r.chest, spineAdd}, {r.neck, headAdd}, {r.head, headAdd}};
         for (const auto& [bone, add] : torso)
