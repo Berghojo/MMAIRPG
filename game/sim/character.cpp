@@ -1022,7 +1022,7 @@ void evaluateRagdoll(const CharacterState& s, const HumanoidRig& r, Pose& p, Mat
 }  // namespace
 
 namespace {
-constexpr float CLIP_REGION_OMEGA = 12.0f;
+constexpr float CLIP_REGION_OMEGA = 9.0f;
 constexpr float CLIP_DODGE_OMEGA = 24.0f;
 constexpr float CLIP_FADE_INTO_ACTION = 0.14f;
 constexpr float CLIP_FADE_CHAIN = 0.14f;
@@ -1046,7 +1046,7 @@ bool clipsActive() { return clipAnimationEnabled() && humanoidClips().hasLocomot
 
 bool shieldBashStep(const CharacterState& s) { return s.attackStyle == AttackStyle::SabreShield && s.attackStep == 2; }
 
-bool dualCleaverFinisher(const CharacterState& s) { return s.attackStyle == AttackStyle::DualCleaver && s.attackStep == 3; }
+bool dualCleaverSwing(const CharacterState& s) { return s.attackStyle == AttackStyle::DualCleaver && isSwing(s.action); }
 
 struct ClipRegions {
     float torso = 0;
@@ -1064,15 +1064,15 @@ float holsterReach(float weaponDrawn) { return smooth(0.0f, DRAW_REACH_RISE, wea
 ClipRegions clipRegionTargets(const CharacterState& s) {
     ClipRegions r;
     if (!clipsActive()) return r;
-    if (s.action == Action::Dodge || s.action == Action::Death || s.action == Action::Skill || s.stunned || flightPose(s)) return r;
+    if (s.action == Action::Dodge || s.action == Action::Death || s.action == Action::Skill || s.stunned || flightPose(s) || dualCleaverSwing(s)) return r;
     r.torso = 1.0f - holsterReach(s.weaponDrawn);
     const ActionClip a = actionClipOf(humanoidClips(), s);
     const bool posed = a.valid() && !a.additive;
     const float drawnK = smooth(0.0f, CLIP_DRAW_HANDOVER, s.weaponDrawn);
+    if (weaponAnimProfile(s.weapon).rest == WeaponRest::Shouldered) r.torso = std::min(r.torso, 1.0f - drawnK);
     const float shieldHold = offhandAnimProfile(s.offhand).holdInSwing * drawnK;
     if (posed && isSwing(s.action)) {
-        if (dualCleaverFinisher(s)) return r;
-        r.arm[1] = 1;
+        r.arm[1] = weaponAnimProfile(s.weapon).rest == WeaponRest::Shouldered ? 0.0f : 1.0f;
         r.arm[0] = shieldBashStep(s) || a.mirror ? 1.0f : 1.0f - std::max(shieldHold, leftHandBusy(s, drawnK));
         return r;
     }
@@ -1256,6 +1256,8 @@ void applyHitClip(const CharacterState& s, Pose& p) {
     }
 }
 
+float regionOmega(const CharacterState& s) { return s.action == Action::Dodge ? CLIP_DODGE_OMEGA : CLIP_REGION_OMEGA; }
+
 void stepClipState(CharacterState& s, float dt, bool actionChanged) {
     AnimDynamics& d = s.dyn;
     const HumanoidClips& c = humanoidClips();
@@ -1271,10 +1273,10 @@ void stepClipState(CharacterState& s, float dt, bool actionChanged) {
     }
     d.clipCur = {clipIndexOf(c, cur.clip), cur.time, cur.rate, cur.mirror, cur.additive};
     const ClipRegions target = clipRegionTargets(s);
-    spring(d.clipTorsoW, d.clipTorsoWVel, target.torso, s.action == Action::Dodge ? CLIP_DODGE_OMEGA : CLIP_REGION_OMEGA, 1.0f, dt);
+    spring(d.clipTorsoW, d.clipTorsoWVel, target.torso, regionOmega(s), 1.0f, dt);
     d.clipTorsoW = std::clamp(d.clipTorsoW, 0.0f, 1.0f);
     for (size_t side = 0; side < 2; ++side) {
-        spring(d.clipArmW[side], d.clipArmWVel[side], target.arm[side], CLIP_REGION_OMEGA, 1.0f, dt);
+        spring(d.clipArmW[side], d.clipArmWVel[side], target.arm[side], regionOmega(s), 1.0f, dt);
         d.clipArmW[side] = std::clamp(d.clipArmW[side], 0.0f, 1.0f);
     }
     d.airClock = s.airborne && !d.wasAirborne ? 0.0f : std::min(d.airClock + dt, NO_FADE);
@@ -1709,7 +1711,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         float rollPitch = pitch * strideK;
         if (clip.active) {
             const ClipFoot& cf = clip.feet[size_t(side)];
-            lx = cf.x, lz = cf.z + (side == 0 ? HEAVY_LUNGE_STEP * H * stepK : 0.0f), rollPitch = cf.pitch, support[side] = cf.support;
+            lx = cf.x, lz = cf.z + (side == 0 ? HEAVY_LUNGE_STEP * heavyHeld * stepK : 0.0f), rollPitch = cf.pitch, support[side] = cf.support;
             up = cf.ankleY - ANKLE_HEIGHT - TOE_ROLL_RISE * std::sin(std::abs(cf.pitch));
         }
         if (stopW > 0.0f && side == d.stopLead) {
@@ -1759,7 +1761,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float gaitHeight = clip.active ? clip.body->rootOffset.y : bob - 0.02f * moveK - 0.05f * runK - 0.04f * g.sprintK + u[CROUCH] - id.crouch;
     float pelvisDrop = gaitHeight - 0.025f * runDrive - 0.035f * heavyHeld * moveK - 0.07f * heave + (d.init ? d.land : 0.0f);
     pelvisDrop += skill.weight * (skill.hop - skill.drop * (1.0f - 0.6f * moveK));
-    if (clip.active) pelvisDrop -= HEAVY_SWING_DROP * H * stepK;
+    if (clip.active) pelvisDrop -= HEAVY_SWING_DROP * heavyHeld * stepK;
     const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
     Vec3 rootShift{id.hipShift, 0, 0};
     // swing: lunge into the hit (less while running: the legs keep their stride); hit: knocked back

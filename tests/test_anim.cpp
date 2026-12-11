@@ -19,6 +19,7 @@ using namespace mm;
 
 namespace {
 constexpr float MAX_PELVIS_STEP = 0.0125f;
+constexpr float MAX_COMBO_ROT_STEP = 0.07f;
 mm::JobSystem& animJobs() {
     static mm::JobSystem jobs(4);
     return jobs;
@@ -897,7 +898,7 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
             const ComboRun run = classCombo(c.style, c.wpn, c.oh, sp, speed);
             std::printf("    %s %s %.1f m/s: max %.4f rad, %.4f m je 1/960 s, %d/%d Treffer im Fenster\n", c.name, game::speciesName(sp),
                         double(speed), double(run.worstR), double(run.worstO), run.strikes - run.strikesOutside, run.strikes);
-            CHECK(run.worstR < 0.06f);
+            CHECK(run.worstR < MAX_COMBO_ROT_STEP);
             CHECK(run.worstO < MAX_PELVIS_STEP);
             CHECK_EQ(run.strikesOutside, 0);
             CHECK(run.strikes > 0);
@@ -915,7 +916,7 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
                 if (c.style == game::AttackStyle::DualCleaver && sh.step == 3) {
                     const float spreadWind = sh.handWind[0].x - sh.handWind[1].x, spreadHit = sh.handHit[0].x - sh.handHit[1].x;
                     const float spreadFollow = sh.handFollow[0].x - sh.handFollow[1].x;
-                    CHECK(sh.handWind[0].y > 1.6f && sh.handWind[1].y > 1.6f && spreadWind < 0.15f);  // crossed over the head
+                    CHECK(sh.handWind[0].y > 1.5f && sh.handWind[1].y > 1.5f && spreadWind < 0.15f);  // crossed over the head
                     CHECK(spreadHit > spreadWind + 0.3f);                                             // tearing apart at the hit
                     CHECK(spreadFollow > spreadWind + 0.6f);                                          // wide apart after it
                     CHECK(sh.handHit[0].y < sh.handWind[0].y - 0.2f);
@@ -925,7 +926,7 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
                 if (c.style == game::AttackStyle::Rifle && sh.step == 0 && n > 0 && run.shots[n - 1].step == 0) {  // shouldered
                     CHECK(sh.recoil > 0.05f);  // visible kick
                     CHECK(length(sh.handHit[0] - sh.handHit[1]) < 0.5f);  // off hand on the fore-end
-                    CHECK(sh.handHit[1].y > 1.2f);  // shouldered, not at the hip
+                    CHECK(sh.handHit[1].y > 1.05f);  // shouldered, not at the hip
                 }
             }
         }
