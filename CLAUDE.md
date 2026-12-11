@@ -268,7 +268,10 @@ diffs, runs GL checks and integrates. Delegated work runs on cheaper models, set
 (`model:`) or per spawn (`model` on the Agent call when spawning `general-purpose`):
 - **sonnet**: implementation streams with a precise brief (C++/GLSL features, tools, bakers), diff reviews.
 - **haiku**: mechanical work: run check.sh / bakes / render batches and summarise, measurement scripts, docs, renames.
-- **opus** only when a stream needs open-ended design or failed twice on sonnet; say why in the brief.
+- **opus** only after the same stream failed twice on sonnet; say why in the brief. "Open-ended design" alone is
+  not a reason.
+- Spawn streams as `implementer` (C++/GLSL) or `asset-pipeline` (tools, bakes, assets); their frontmatter pins sonnet.
+  Do not use `general-purpose` for streams: without an explicit `model` it inherits the session's Opus.
 Briefs for cheaper models must be self-contained: exact files, targets with numbers, interfaces, acceptance checks and
 what not to touch, so the agent does not have to rediscover context.
 
