@@ -101,7 +101,9 @@ class Street:
             y = np.interp(dd / max(dd[-1], 1e-6) * dist[-1], dist, heights)
         self.pts, self.y = p2, y
         self.normals = edge_offsets(p2)
-        self.length = float(np.sum(np.hypot(np.diff(p2[:, 0]), np.diff(p2[:, 1]))))
+        self._seg = np.hypot(np.diff(p2[:, 0]), np.diff(p2[:, 1]))
+        self._cum = np.concatenate([[0.0], np.cumsum(self._seg)])
+        self.length = float(self._cum[-1])
         d.terrain.grade_corridor(p2, y, width / 2 + 0.4, shoulder, blend_limit, under=0.24)
         self._surface(material, curb)
         if walls:
@@ -110,14 +112,12 @@ class Street:
         d.add_street(self)
 
     def point(self, s):
-        seg = np.hypot(np.diff(self.pts[:, 0]), np.diff(self.pts[:, 1]))
-        cum = np.concatenate([[0], np.cumsum(seg)])
-        s = float(np.clip(s, 0, cum[-1]))
-        i = int(np.clip(np.searchsorted(cum, s) - 1, 0, len(seg) - 1))
-        t = (s - cum[i]) / max(seg[i], 1e-9)
+        s = float(np.clip(s, 0.0, self._cum[-1]))
+        i = int(np.clip(np.searchsorted(self._cum, s) - 1, 0, len(self._seg) - 1))
+        t = (s - self._cum[i]) / max(float(self._seg[i]), 1e-9)
         p = self.pts[i] + (self.pts[i + 1] - self.pts[i]) * t
         y = self.y[i] + (self.y[i + 1] - self.y[i]) * t
-        tangent = (self.pts[i + 1] - self.pts[i]) / max(seg[i], 1e-9)
+        tangent = (self.pts[i + 1] - self.pts[i]) / max(float(self._seg[i]), 1e-9)
         return float(p[0]), float(y), float(p[1]), (float(tangent[0]), float(tangent[1]))
 
     def _surface(self, material, curb):

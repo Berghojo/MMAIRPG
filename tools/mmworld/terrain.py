@@ -137,6 +137,32 @@ class Layer:
         lower = ha + fx * (hb - ha) + fz * (hc - hb)
         return np.where(fz >= fx, upper, lower)
 
+    def sample_scalar(self, grid, x, z):
+        gx = (x - self.x0) / self.cell
+        if gx < 0.0:
+            gx = 0.0
+        elif gx > self.cols - 1 - 1e-6:
+            gx = self.cols - 1 - 1e-6
+        gz = (z - self.z0) / self.cell
+        if gz < 0.0:
+            gz = 0.0
+        elif gz > self.rows - 1 - 1e-6:
+            gz = self.rows - 1 - 1e-6
+        i = int(gx)
+        if i > self.cols - 2:
+            i = self.cols - 2
+        j = int(gz)
+        if j > self.rows - 2:
+            j = self.rows - 2
+        fx, fz = gx - i, gz - j
+        ha = float(grid[j, i])
+        hc = float(grid[j + 1, i + 1])
+        if fz >= fx:
+            hd = float(grid[j + 1, i])
+            return ha + fz * (hd - ha) + fx * (hc - hd)
+        hb = float(grid[j, i + 1])
+        return ha + fx * (hb - ha) + fz * (hc - hb)
+
     def window(self, x0, z0, x1, z1):
         i0 = max(0, int(math.floor((x0 - self.x0) / self.cell)))
         i1 = min(self.cols, int(math.ceil((x1 - self.x0) / self.cell)) + 1)
@@ -187,11 +213,19 @@ class Terrain:
                 out = np.where(sel, l.sample(getattr(l, attr), x, z), out)
         return out
 
+    def _query_scalar(self, attr, x, z):
+        fx, fz = float(x), float(z)
+        chosen = self.layers[0]
+        for l in self.layers[1:]:
+            if l.x0 <= fx <= l.x1 and l.z0 <= fz <= l.z1:
+                chosen = l
+        return chosen.sample_scalar(getattr(chosen, attr), fx, fz)
+
     def height(self, x, z):
-        return float(self._query("h", np.float64(x), np.float64(z)))
+        return self._query_scalar("h", x, z)
 
     def natural_height(self, x, z):
-        return float(self._query("natural", np.float64(x), np.float64(z)))
+        return self._query_scalar("natural", x, z)
 
     def heights(self, x, z):
         return self._query("h", x, z)
@@ -396,23 +430,24 @@ class Terrain:
                 _, pts, heights, half_width, under = entry
                 for l in self.layers:
                     reach = half_width + l.cell * 1.45
-                    win = l.window(pts[:, 0].min() - reach, pts[:, 1].min() - reach, pts[:, 0].max() + reach, pts[:, 1].max() + reach)
-                    if win is None:
-                        continue
-                    sj, si = win
-                    X, Z = l.grid_xz(sj, si)
-                    best = np.full(X.shape, np.inf)
-                    level = np.zeros(X.shape)
-                    for k in range(len(pts) - 1):
-                        d, t = segment_distance(X, Z, pts[k, 0], pts[k, 1], pts[k + 1, 0], pts[k + 1, 1])
-                        closer = d < best
-                        best = np.where(closer, d, best)
-                        level = np.where(closer, heights[k] + (heights[k + 1] - heights[k]) * t, level)
-                    mask = best <= reach
-                    if np.any(mask):
-                        H = l.h[sj, si]
-                        H[mask] = np.minimum(H[mask], level[mask] - under)
-                        l.h[sj, si] = H
+                    for k0 in range(0, len(pts) - 1, 12):
+                        chunk = pts[k0:k0 + 13]
+                        sub = l.window(chunk[:, 0].min() - reach, chunk[:, 1].min() - reach, chunk[:, 0].max() + reach, chunk[:, 1].max() + reach)
+                        if sub is None:
+                            continue
+                        X, Z = l.grid_xz(*sub)
+                        best = np.full(X.shape, np.inf)
+                        level = np.zeros(X.shape)
+                        for k in range(k0, min(k0 + 12, len(pts) - 1)):
+                            d, t = segment_distance(X, Z, pts[k, 0], pts[k, 1], pts[k + 1, 0], pts[k + 1, 1])
+                            closer = d < best
+                            best = np.where(closer, d, best)
+                            level = np.where(closer, heights[k] + (heights[k + 1] - heights[k]) * t, level)
+                        mask = best <= reach
+                        if np.any(mask):
+                            H = l.h[sub]
+                            H[mask] = np.minimum(H[mask], level[mask] - under)
+                            l.h[sub] = H
             elif kind == "polygon":
                 _, ring, y, margin, under = entry
                 poly = np.asarray(ring, np.float64)

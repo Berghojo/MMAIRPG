@@ -56,7 +56,7 @@ struct GameOptions {
     MapId startMap = MapId::Innenstadt;
     int lightsDemo = 0;
     double walkerStartSeconds = -1;
-    int npcs = 400;
+    int npcs = 600;
     /** Class of the local player. */
     ClassId playerClass = ClassId::Klinge;
     /** Sex of the local player's class look. */

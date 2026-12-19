@@ -24,16 +24,16 @@ namespace game {
 
 class WorldSim;
 
-constexpr int NPC_BUBBLE_TARGET = 56;              // outdoor townsfolk wanted within NPC_BUBBLE_RADIUS of a player (townsfolk 1.0)
-constexpr float NPC_BUBBLE_RADIUS = 80.0f;         // metres around a player that the bubble keeps populated
-constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;      // relocated NPCs appear at least this far away when the spot is in view
-constexpr float NPC_BUBBLE_SPAWN_MIN_HIDDEN = 22.0f;  // ... and this far when it is behind the player or outside the view cone
-constexpr float NPC_BUBBLE_VIEW_COS = 0.64f;       // cosine of the half view cone (about 50 degrees, 100 degrees in all)
-constexpr float NPC_BUBBLE_NEAR_RING = 30.0f;      // metres of the inner ring the bubble seeds separately
-constexpr int NPC_BUBBLE_NEAR_TARGET = 14;         // outdoor townsfolk wanted within the inner ring (townsfolk 1.0)
-constexpr float NPC_BUBBLE_DESPAWN = 150.0f;       // only NPCs farther than this from every player are relocated
-constexpr float NPC_BUBBLE_INTERVAL = 0.5f;        // seconds between two bubble passes
-constexpr int NPC_BUBBLE_PER_PASS = 4;             // relocations per player and pass (bounds the cost of a sudden jump)
+constexpr int NPC_BUBBLE_TARGET = 84;
+constexpr float NPC_BUBBLE_RADIUS = 80.0f;
+constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;
+constexpr float NPC_BUBBLE_SPAWN_MIN_HIDDEN = 22.0f;
+constexpr float NPC_BUBBLE_VIEW_COS = 0.64f;
+constexpr float NPC_BUBBLE_NEAR_RING = 30.0f;
+constexpr int NPC_BUBBLE_NEAR_TARGET = 22;
+constexpr float NPC_BUBBLE_DESPAWN = 150.0f;
+constexpr float NPC_BUBBLE_INTERVAL = 0.5f;
+constexpr int NPC_BUBBLE_PER_PASS = 6;
 constexpr int NPC_BUBBLE_SPOT_TRIES = 12;          // nav nodes tried per relocation
 constexpr int NPC_BUBBLE_BEHIND_TRIES = 6;         // the first tries only take spots outside the player's view cone
 constexpr float NPC_BUBBLE_SPOT_CLEARANCE = 1.5f;  // free radius around a spawn spot
