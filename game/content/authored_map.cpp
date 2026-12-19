@@ -116,7 +116,7 @@ CityNav authoredCityNav(const AuthoredScene& sc) {
     CityNav cn;
     cn.nodes.reserve(sc.navNodes.size());
     for (const AuthoredNavNode& n : sc.navNodes)
-        cn.nodes.push_back({{n.pos.x, n.pos.z}, CityNav::NodeKind(std::clamp(n.kind, 0, int(CityNav::NodeKind::TramStop)))});
+        cn.nodes.push_back({{n.pos.x, n.pos.z}, CityNav::NodeKind(std::clamp(n.kind, 0, int(CityNav::NodeKind::Indoor)))});
     for (const AuthoredNavEdge& e : sc.navEdges)
         cn.edges.push_back({e.a, e.b, std::max(1.2f, e.width), CityNav::EdgeKind(std::clamp(e.kind, 0, int(CityNav::EdgeKind::Stairs)))});
     for (const AuthoredPoi& ap : sc.pois) {

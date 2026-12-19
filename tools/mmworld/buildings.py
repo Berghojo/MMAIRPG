@@ -501,7 +501,7 @@ def _furnish(district, p, b):
             lamp = next((s for s in wall_first if all(math.hypot(s[1] - u[0], s[2] - u[1]) > 1.2 for u in used)), None)
             if lamp:
                 p.put(b, district.kit_glb("furniture", "lamp"), lamp[1], y, lamp[2], lamp[3], "deco", storey=k)
-        if b.lit and k < 2:
+        if b.lit and (k == 0 or (k == 1 and b.use in ("shop", "tavern", "hall", "church", "market", "office"))):
             lx, lz = (lamp[1], lamp[2]) if lamp else (b.W * 0.5, -b.D * 0.5)
             ly = y + min(h - 0.5, 2.8)
             district.light(b.world(lx, ly, lz), light_radius, light_color, 2.4)

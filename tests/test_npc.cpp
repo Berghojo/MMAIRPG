@@ -936,3 +936,22 @@ TEST("NPC-Dichte: nachgerueckte Stadtbewohner erscheinen ausserhalb der Nahzone 
     CHECK(moved > 0);
     CHECK(moved <= game::NPC_BUBBLE_PER_PASS);
 }
+
+TEST("NPC-Dichte: Strassenbewohner spawnen auf Strassenknoten und nie auf Innenknoten") {
+    game::CityNav nav;
+    nav.nodes.push_back({{0.0f, 0.0f}, game::CityNav::NodeKind::Street});
+    nav.nodes.push_back({{20.0f, 0.0f}, game::CityNav::NodeKind::Street});
+    nav.edges.push_back({0, 1, 8.0f, game::CityNav::EdgeKind::Street});
+    for (int i = 0; i < 40; ++i) {
+        nav.nodes.push_back({{500.0f + float(i) * 4.0f, 500.0f}, game::CityNav::NodeKind::Indoor});
+    }
+    game::NpcWorld nw;
+    game::NpcSim sim(nav, 42u, nw);
+    sim.populate(24, 10.0f, {});
+    CHECK_EQ(int(sim.npcs().size()), 24);
+    for (const game::Npc& n : sim.npcs()) {
+        CHECK(n.pos.x < 100.0f);
+        CHECK(n.pos.y < 100.0f);
+    }
+}
+

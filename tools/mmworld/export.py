@@ -378,7 +378,7 @@ def write_district(d):
     raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor, building, storey, 0)
                    for glb, flags, lod, pos, yaw, scale, anchor, building, storey in records)
     with open(os.path.join(map_dir, "props.bin"), "wb") as f:
-        f.write(b"MMP2" + struct.pack("<I", len(raw)) + zlib.compress(raw, 9))
+        f.write(b"MMP2" + struct.pack("<I", len(raw)) + zlib.compress(raw, 6))
 
     x0, z0, x1, z1 = d.bounds
     scene = {

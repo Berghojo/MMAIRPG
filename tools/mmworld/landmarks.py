@@ -831,6 +831,212 @@ def subterranean_relay_arch():
     return m
 
 
+def city_wall_tower():
+    m = Mesh()
+    m.cylinder("ashlar_dark", (0, -6.0, 0), 7.8, 12.0, 12, top_radius=6.8)
+    m.cylinder("ashlar", (0, 6.0, 0), 6.6, 22.0, 12, top_radius=6.1)
+    m.cylinder("ashlar_dark", (0, 27.2, 0), 7.1, 2.4, 12)
+    for k in range(12):
+        a = 2 * math.pi * k / 12.0
+        ca, sa = math.cos(a), math.sin(a)
+        m.box("ashlar", (ca * 6.4 - 0.85, 29.6, sa * 6.4 - 0.85), (ca * 6.4 + 0.85, 31.4, sa * 6.4 + 0.85))
+        if k % 2 == 0:
+            m.segment_box("iron", (ca * 6.0, 25.2, sa * 6.0), (ca * 6.9, 27.6, sa * 6.9), 0.45, 0.45)
+    m.cone("copper", (0, 29.8, 0), 5.6, 8.5, 12)
+    m.cylinder("brass", (0, 38.0, 0), 0.25, 4.2, 8, top_radius=0.06)
+    m.dome("lamp_glow", (0, 32.0, 0), 1.2, 1.2, 10, 4)
+    return m
+
+
+def city_wall_gatehouse():
+    m = Mesh()
+    for sx in (-1, 1):
+        m.cylinder("ashlar_dark", (sx * 10.5, -6.0, 0), 7.6, 12.0, 12, top_radius=6.8)
+        m.cylinder("ashlar", (sx * 10.5, 6.0, 0), 6.6, 26.0, 12, top_radius=6.2)
+        m.cylinder("ashlar_dark", (sx * 10.5, 31.5, 0), 7.2, 2.5, 12)
+        m.cone("copper", (sx * 10.5, 34.0, 0), 6.4, 9.5, 12)
+        m.cylinder("brass", (sx * 10.5, 43.2, 0), 0.28, 4.5, 8, top_radius=0.06)
+        m.dome("lamp_glow", (sx * 6.2, 12.5, 4.6), 0.75, 0.9, 8, 4)
+        m.dome("lamp_glow", (sx * 6.2, 12.5, -4.6), 0.75, 0.9, 8, 4)
+    m.box("ashlar", (-10.5, 14.5, -5.2), (10.5, 29.0, 5.2))
+    m.box("ashlar_dark", (-11.0, 29.0, -5.6), (11.0, 31.2, 5.6))
+    for bx in (-8.5, -5.0, -1.5, 1.5, 5.0, 8.5):
+        m.box("ashlar", (bx - 0.85, 31.2, -5.4), (bx + 0.85, 33.2, -4.1))
+        m.box("ashlar", (bx - 0.85, 31.2, 4.1), (bx + 0.85, 33.2, 5.4))
+    for k in range(10):
+        a0, a1 = math.pi * k / 10.0, math.pi * (k + 1) / 10.0
+        m.segment_box("ashlar_dark", (-math.cos(a0) * 6.4, 8.2 + math.sin(a0) * 6.2, 5.2),
+                      (-math.cos(a1) * 6.4, 8.2 + math.sin(a1) * 6.2, 5.2), 0.7, 0.9)
+        m.segment_box("ashlar_dark", (-math.cos(a0) * 6.4, 8.2 + math.sin(a0) * 6.2, -5.2),
+                      (-math.cos(a1) * 6.4, 8.2 + math.sin(a1) * 6.2, -5.2), 0.7, 0.9)
+    for px in (-4.8, -3.2, -1.6, 0.0, 1.6, 3.2, 4.8):
+        m.cylinder("iron", (px, 10.5, 0.0), 0.14, 4.2, 6)
+    _cogwheel(m, "brass", (0.0, 22.0, 5.35), 2.8, 12, axis="z", thick=0.35)
+    return m
+
+
+def breakwater_bastion():
+    m = Mesh()
+    m.cylinder("ashlar_dark", (0, -8.0, 0), 12.5, 14.0, 10, top_radius=11.0)
+    m.cylinder("ashlar", (0, 6.0, 0), 10.4, 16.0, 10, top_radius=9.6)
+    m.cylinder("ashlar_dark", (0, 21.5, 0), 10.8, 2.2, 10)
+    for k in range(10):
+        a = 2 * math.pi * k / 10.0
+        ca, sa = math.cos(a), math.sin(a)
+        m.box("ashlar", (ca * 9.8 - 1.1, 23.7, sa * 9.8 - 1.1), (ca * 9.8 + 1.1, 25.8, sa * 9.8 + 1.1))
+    m.cylinder("iron", (0, 23.5, 0), 4.2, 8.5, 10)
+    m.cylinder("lamp_glow", (0, 32.0, 0), 3.4, 3.6, 10)
+    m.cone("copper", (0, 35.6, 0), 4.6, 5.2, 10)
+    return m
+
+
+def street_clock_kiosk():
+    m = Mesh()
+    m.cylinder("ashlar_dark", (0, -0.3, 0), 1.35, 1.1, 10)
+    m.cylinder("iron", (0, 0.8, 0), 1.05, 3.2, 10, top_radius=0.95)
+    m.cylinder("brass", (0, 3.85, 0), 1.18, 0.32, 10)
+    m.dome("copper", (0, 4.15, 0), 1.15, 0.95, 10, 4)
+    m.cylinder("iron", (0, 5.0, 0), 0.24, 1.6, 8)
+    m.box("iron", (-0.62, 6.4, -0.62), (0.62, 7.65, 0.62))
+    for axis in ("x", "z"):
+        for sgn in (-1, 1):
+            if axis == "z":
+                m.box("lamp_glow", (-0.46, 6.56, sgn * 0.63), (0.46, 7.48, sgn * 0.66))
+            else:
+                m.box("lamp_glow", (sgn * 0.63, 6.56, -0.46), (sgn * 0.66, 7.48, 0.46))
+    m.cone("brass", (0, 7.65, 0), 0.72, 0.95, 8)
+    return m
+
+
+def steam_grate_vent():
+    m = Mesh()
+    m.box("ashlar_dark", (-1.15, -0.2, -1.15), (1.15, 0.14, 1.15))
+    m.box("iron", (-0.95, 0.12, -0.95), (0.95, 0.22, 0.95))
+    for k in range(-3, 4):
+        m.box("iron_rust", (k * 0.24 - 0.05, 0.20, -0.88), (k * 0.24 + 0.05, 0.27, 0.88))
+    m.cylinder("brass", (0.85, 0.14, 0.85), 0.12, 0.75, 8)
+    _cogwheel(m, "brass", (0.85, 0.92, 0.85), 0.28, 8, axis="y", thick=0.07)
+    return m
+
+
+def lantern_arch():
+    m = Mesh()
+    for sx in (-1, 1):
+        m.cylinder("ashlar_dark", (sx * 4.4, -0.3, 0), 0.42, 0.9, 8)
+        m.cylinder("iron", (sx * 4.4, 0.6, 0), 0.16, 4.6, 8, top_radius=0.11)
+        m.cylinder("brass", (sx * 4.4, 5.1, 0), 0.22, 0.24, 8)
+    for k in range(10):
+        a0, a1 = math.pi * k / 10.0, math.pi * (k + 1) / 10.0
+        m.segment_box("iron", (-math.cos(a0) * 4.4, 5.1 + math.sin(a0) * 1.9, 0),
+                      (-math.cos(a1) * 4.4, 5.1 + math.sin(a1) * 1.9, 0), 0.14, 0.14)
+    for lx in (-2.2, 0.0, 2.2):
+        ly = 5.1 + math.sqrt(max(0.0, 1.0 - (lx / 4.4) ** 2)) * 1.9
+        m.segment_box("brass", (lx, ly, 0), (lx, ly - 0.85, 0), 0.05, 0.05)
+        m.dome("lamp_glow", (lx, ly - 1.15, 0), 0.24, 0.32, 8, 4)
+        m.cone("iron", (lx, ly - 0.92, 0), 0.30, 0.22, 8)
+    return m
+
+
+def market_gazebo():
+    m = Mesh()
+    m.cylinder("ashlar", (0, -0.4, 0), 4.6, 0.75, 8)
+    for k in range(8):
+        a = 2 * math.pi * k / 8.0
+        ca, sa = math.cos(a), math.sin(a)
+        m.cylinder("iron", (ca * 3.9, 0.35, sa * 3.9), 0.14, 3.6, 8)
+        m.cylinder("brass", (ca * 3.9, 3.85, sa * 3.9), 0.22, 0.22, 8)
+    m.cylinder("brass", (0, 3.95, 0), 4.45, 0.26, 8)
+    m.cone("fabric_red", (0, 4.2, 0), 4.65, 2.4, 8)
+    m.cylinder("brass", (0, 6.5, 0), 0.16, 1.1, 6, top_radius=0.04)
+    m.dome("lamp_glow", (0, 3.7, 0), 0.35, 0.35, 8, 4)
+    return m
+
+
+def water_pump_fountain():
+    m = Mesh()
+    m.cylinder("ashlar", (0, -0.3, 0), 1.85, 0.85, 10)
+    m.cylinder("water", (0, 0.45, 0), 1.55, 0.16, 10)
+    m.cylinder("ashlar_dark", (0, 0.45, 0), 0.48, 1.85, 8, top_radius=0.36)
+    m.cylinder("brass", (0, 2.3, 0), 0.42, 0.24, 8)
+    m.segment_box("brass", (0, 1.7, 0), (0, 1.55, 0.82), 0.11, 0.11)
+    m.dome("copper", (0, 2.54, 0), 0.44, 0.42, 8, 4)
+    return m
+
+
+def notice_board():
+    m = Mesh()
+    for sx in (-1, 1):
+        m.box("timber", (sx * 1.15 - 0.1, -0.2, -0.1), (sx * 1.15 + 0.1, 2.65, 0.1))
+    m.box("planks_dark", (-1.1, 1.05, -0.07), (1.1, 2.45, 0.07))
+    for px, py in ((-0.7, 1.95), (-0.15, 1.85), (0.5, 2.0), (-0.5, 1.38), (0.35, 1.42)):
+        m.box("plaster_cream", (px - 0.22, py - 0.22, 0.075), (px + 0.22, py + 0.22, 0.09))
+        m.box("plaster_cream", (px - 0.22, py - 0.22, -0.09), (px + 0.22, py + 0.22, -0.075))
+    m.box("copper", (-1.35, 2.55, -0.38), (1.35, 2.75, 0.38))
+    return m
+
+
+def park_pergola():
+    m = Mesh()
+    for sz in (-2.4, 0.0, 2.4):
+        for sx in (-1.8, 1.8):
+            m.cylinder("ashlar", (sx, -0.2, sz), 0.26, 0.65, 8)
+            m.cylinder("timber", (sx, 0.45, sz), 0.15, 2.85, 8)
+        m.box("timber", (-2.1, 3.2, sz - 0.12), (2.1, 3.44, sz + 0.12))
+    for sx in (-1.5, -0.75, 0.0, 0.75, 1.5):
+        m.box("timber", (sx - 0.07, 3.42, -2.75), (sx + 0.07, 3.56, 2.75))
+    for vx, vz in ((-1.6, -1.2), (1.6, 1.1), (-0.6, 2.0), (0.8, -1.9)):
+        m.dome("foliage_lush", (vx, 3.55, vz), 0.95, 0.42, 8, 3)
+    return m
+
+
+def dock_bollard_cluster():
+    m = Mesh()
+    for bx, bz in ((-1.1, 0.0), (1.1, 0.0)):
+        m.cylinder("iron", (bx, -0.2, bz), 0.28, 0.85, 8, top_radius=0.22)
+        m.cylinder("iron", (bx, 0.65, bz), 0.34, 0.16, 8)
+    m.box("planks_dark", (-0.65, 0.0, -1.25), (0.65, 0.72, -0.35))
+    m.box("timber", (-0.52, 0.72, -1.15), (0.48, 1.32, -0.45))
+    m.cylinder("planks_dark", (0.85, 0.0, -0.95), 0.36, 0.92, 8)
+    return m
+
+
+def steam_boiler_unit():
+    m = Mesh()
+    m.box("ashlar_dark", (-1.8, -0.2, -1.2), (1.8, 0.65, 1.2))
+    m.cylinder("iron_rust", (0, 0.65, 0), 1.05, 2.6, 12)
+    m.dome("iron", (0, 3.25, 0), 1.05, 0.65, 12, 4)
+    m.cylinder("iron", (0.45, 3.4, 0.0), 0.28, 2.2, 8)
+    m.cylinder("brass", (-0.95, 1.1, 0.65), 0.14, 1.6, 8)
+    _cogwheel(m, "brass", (-0.95, 2.0, 0.85), 0.38, 8, axis="z", thick=0.08)
+    m.box("lamp_glow", (-0.35, 1.25, 1.02), (0.35, 1.75, 1.12))
+    return m
+
+
+def aether_brazier():
+    m = Mesh()
+    m.cylinder("ashlar_dark", (0, -0.2, 0), 0.95, 0.55, 8)
+    for k in range(3):
+        a = 2 * math.pi * k / 3.0
+        m.segment_box("brass", (math.cos(a) * 0.72, 0.55, math.sin(a) * 0.72),
+                      (math.cos(a) * 0.42, 2.1, math.sin(a) * 0.42), 0.1, 0.1)
+    m.cylinder("iron", (0, 2.05, 0), 0.68, 0.42, 8, top_radius=0.82)
+    m.dome("reactor", (0, 2.45, 0), 0.58, 0.85, 8, 4)
+    return m
+
+
+def rural_cart_well():
+    m = Mesh()
+    m.cylinder("ashlar", (0, -0.2, 0), 1.05, 1.05, 10)
+    m.cylinder("water", (0, 0.72, 0), 0.82, 0.12, 10)
+    for sx in (-1, 1):
+        m.box("timber", (sx * 0.92 - 0.09, 0.95, -0.09), (sx * 0.92 + 0.09, 2.65, 0.09))
+    m.cone("roof_tile", (0, 2.55, 0), 1.45, 1.15, 6)
+    m.box("planks_dark", (1.6, 0.55, -0.75), (3.1, 1.15, 0.75))
+    for wz in (-0.82, 0.82):
+        m.cylinder("timber", (2.35, 0.52, wz), 0.52, 0.12, 10)
+    return m
+
+
 LANDMARKS = {
     "clocktower_imperial": clocktower_imperial,
     "blast_furnace_titan": blast_furnace_titan,
@@ -868,6 +1074,23 @@ LANDMARKS = {
     "cavern_drill_rig": cavern_drill_rig,
     "spore_cultivation_vat": spore_cultivation_vat,
     "subterranean_relay_arch": subterranean_relay_arch,
+    "city_wall_tower": city_wall_tower,
+    "city_wall_gatehouse": city_wall_gatehouse,
+    "breakwater_bastion": breakwater_bastion,
+}
+
+AMBIENT_PROPS = {
+    "street_clock_kiosk": street_clock_kiosk,
+    "steam_grate_vent": steam_grate_vent,
+    "lantern_arch": lantern_arch,
+    "market_gazebo": market_gazebo,
+    "water_pump_fountain": water_pump_fountain,
+    "notice_board": notice_board,
+    "park_pergola": park_pergola,
+    "dock_bollard_cluster": dock_bollard_cluster,
+    "steam_boiler_unit": steam_boiler_unit,
+    "aether_brazier": aether_brazier,
+    "rural_cart_well": rural_cart_well,
 }
 
 LANDMARK_RADIUS = {
@@ -878,5 +1101,6 @@ LANDMARK_RADIUS = {
     "maritime_signal_mast": 4.5, "drydock_arch": 8.4, "stone_watch_keep": 5.0, "chapel_bell_gable": 6.6,
     "granary_silo_pair": 8.6, "wooden_wind_pump": 4.2, "canyon_lift_tower": 4.5, "sewer_siphon_dome": 6.8,
     "hanging_lantern_pylon": 4.2, "aether_condenser_tower": 6.6, "cavern_drill_rig": 6.4, "spore_cultivation_vat": 6.0,
-    "subterranean_relay_arch": 8.6,
+    "subterranean_relay_arch": 8.6, "city_wall_tower": 8.2, "city_wall_gatehouse": 16.0, "breakwater_bastion": 12.5,
 }
+

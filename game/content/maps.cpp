@@ -25,9 +25,9 @@ const std::array<MapInfo, MAP_COUNT> MAPS{{
      {{0.76f, 0.78f, 0.88f}, 1.45f, 1.35f}},
     {MapId::Wissenschaftsbezirk, "wissenschaftsbezirk", "WISSENSCHAFTSBEZIRK", "Forschung, Erfindung und Erkenntnis", "AETHERHAVEN", MapKind::District,
      MapAmbience::Streets, 0x5c1e4u, 0.80f, 0, {{0.92f, 0.99f, 1.10f}, 0.82f, 1.10f}},
-    {MapId::Aussenbezirk, "aussenbezirk", "AUSSENBEZIRK", "Felder, Anlagen und Weite", "AETHERHAVEN", MapKind::Nature, MapAmbience::Wind, 0u, 0.0f, 3,
+    {MapId::Aussenbezirk, "aussenbezirk", "AUSSENBEZIRK", "Felder, Anlagen und Weite", "AETHERHAVEN", MapKind::Nature, MapAmbience::Wind, 0u, 0.45f, 3,
      {{1.0f, 1.0f, 1.0f}, 0.92f, 1.0f}},
-    {MapId::Atoxic, "atoxic", "ATOXIC", "Das dunkle Herz unter der Stadt", "ATOXIC", MapKind::District, MapAmbience::Streets, 0xa70c1u, 0.35f, 4,
+    {MapId::Atoxic, "atoxic", "ATOXIC", "Das dunkle Herz unter der Stadt", "ATOXIC", MapKind::District, MapAmbience::Streets, 0xa70c1u, 0.55f, 4,
      {{0.25f, 0.65f, 0.62f}, 1.65f, 1.45f}},
 }};
 

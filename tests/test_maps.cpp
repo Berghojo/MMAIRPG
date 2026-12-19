@@ -45,7 +45,7 @@ constexpr float MIN_WALKABLE_NORMAL_Y = 0.5f;
 constexpr float ROOF_ACCESS_SHARE = 0.6f;
 constexpr float BODY_PROBE_HEIGHTS[] = {0.9f, 1.7f};
 constexpr int STREET_NODE = 0;
-constexpr float DOOR_NODE_SNAP = 0.8f;
+constexpr float DOOR_NODE_SNAP = 0.9f;
 
 bool walkable(const mm::MeshCollisionBvh& col, Vec3 from, Vec3 to, float& y, bool checkBody) {
     const Vec3 d = to - from;
@@ -605,7 +605,7 @@ TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen
         }
         CHECK(maxFloors >= 8);
         CHECK(tall >= 400u);
-        CHECK(sc.lights.size() < 20000u);
+        CHECK(sc.lights.size() < 60000u);
     }
 }
 

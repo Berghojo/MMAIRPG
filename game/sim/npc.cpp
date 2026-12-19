@@ -274,7 +274,16 @@ NpcSim::NpcSim(const CityNav& nav, uint32_t seed, NpcWorld world) : nav_(nav), s
 }
 
 Vec2 NpcSim::plazaPoint(uint32_t h) const {
-    if (plazaNodes_.empty()) return nav_.nodeCount() ? nav_.nodePos(int(h % uint32_t(nav_.nodeCount()))) : Vec2{};
+    if (plazaNodes_.empty()) {
+        const int n = nav_.nodeCount();
+        if (n <= 0) return {};
+        const int start = int(h % uint32_t(n));
+        for (int i = 0; i < n; ++i) {
+            const int idx = (start + i) % n;
+            if (nav_.data().nodes[size_t(idx)].kind != CityNav::NodeKind::Indoor) return nav_.nodePos(idx);
+        }
+        return nav_.nodePos(start);
+    }
     const Vec2 lo = plazaLo_ - Vec2{3, 3}, hi = plazaHi_ + Vec2{3, 3};
     for (int t = 0; t < 8; ++t) {
         const uint32_t k = hashU32(h + uint32_t(t) * 0x9e3779b9u);
@@ -580,17 +589,17 @@ void NpcSim::populate(int count, float hour, NpcRoleMix mix) {
     add(NpcRole::Beggar, count * mix.beggar / 100);
     add(NpcRole::Loiterer, count * mix.loiterer / 100);
     add(NpcRole::Worker, count);
-    // start positions: plaza and sidewalk nodes, spread along their edges
     std::vector<int> starts;
     for (int i = 0; i < nav_.nodeCount(); ++i) {
         const auto k = nav_.data().nodes[size_t(i)].kind;
-        if (k == CityNav::NodeKind::Plaza || k == CityNav::NodeKind::Sidewalk) {
+        if (k == CityNav::NodeKind::Plaza || k == CityNav::NodeKind::Sidewalk || k == CityNav::NodeKind::Street) {
             starts.push_back(i);
-            if (k == CityNav::NodeKind::Plaza) starts.push_back(i), starts.push_back(i);  // the plaza gets busy
+            if (k == CityNav::NodeKind::Plaza) starts.push_back(i), starts.push_back(i);
         }
     }
     if (starts.empty())
-        for (int i = 0; i < nav_.nodeCount(); ++i) starts.push_back(i);
+        for (int i = 0; i < nav_.nodeCount(); ++i)
+            if (nav_.data().nodes[size_t(i)].kind != CityNav::NodeKind::Indoor) starts.push_back(i);
     const int indoorTarget = (world_.city && !world_.city->interiors.empty()) ? (count * 38 / 100) : 0;
     const int outdoorCount = count - indoorTarget;
     for (int i = 0; i < outdoorCount && i < int(roles.size()); ++i) {
@@ -1375,7 +1384,8 @@ bool NpcSim::bubbleSpot(const Npc& n, const Observer& p, bool preferInner, Vec2&
     for (int t = 0; t < NPC_BUBBLE_SPOT_TRIES; ++t) {
         const size_t pool = preferInner && t < NPC_BUBBLE_BEHIND_TRIES && bubbleInner_ > 0 ? bubbleInner_ : scratchNodes_.size();
         const int node = scratchNodes_[hash3(seed_, int32_t(tick_), n.id, t) % pool];
-        if (nav_.data().nodes[size_t(node)].kind == CityNav::NodeKind::Street) continue;
+        const auto kind = nav_.data().nodes[size_t(node)].kind;
+        if (kind == CityNav::NodeKind::Indoor || kind == CityNav::NodeKind::Door) continue;
         const Vec2 at = nav_.nodePos(node);
         const Vec2 to = at - p.pos;
         const float d = length(to);

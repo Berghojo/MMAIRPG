@@ -249,7 +249,7 @@ std::vector<mm::Vec3> buildingChimneys(const CityPlan& plan, const CityBuilding&
  * walkable segments (`width` = free width in metres). Every POI references the node an NPC walks to.
  */
 struct CityNav {
-    enum class NodeKind { Street, Sidewalk, Plaza, Door, TramStop };
+    enum class NodeKind { Street, Sidewalk, Plaza, Door, TramStop, Indoor };
     enum class EdgeKind { Sidewalk, Street, Crossing, Stairs };
     enum class PoiKind { MarketStall, Bench, LampPost, TavernDoor, WorkshopDoor, FactoryGate, GuardPost, TramStop };
     struct Node {

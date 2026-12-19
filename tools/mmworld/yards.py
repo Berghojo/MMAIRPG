@@ -39,8 +39,9 @@ TREE_NAMES = ("prop_tree", "prop_conifer", "prop_cypress", "prop_mushroom_giant"
 class Grid:
     def __init__(self, bounds):
         x0, z0, x1, z1 = bounds
-        self.xs = np.arange(x0 + CELL / 2, x1, CELL)
-        self.zs = np.arange(z0 + CELL / 2, z1, CELL)
+        self.cell = 4.0 if max(x1 - x0, z1 - z0) > 2200.0 else CELL
+        self.xs = np.arange(x0 + self.cell / 2, x1, self.cell)
+        self.zs = np.arange(z0 + self.cell / 2, z1, self.cell)
         self.shape = (len(self.zs), len(self.xs))
 
     def window(self, x0, z0, x1, z1):
@@ -119,8 +120,9 @@ def _masks(d, grid):
 def _steep(d, grid, cells):
     js, is_ = cells
     x, z = grid.xs[is_], grid.zs[js]
-    dx = np.abs(d.terrain.heights(x + CELL, z) - d.terrain.heights(x - CELL, z)) / (2 * CELL)
-    dz = np.abs(d.terrain.heights(x, z + CELL) - d.terrain.heights(x, z - CELL)) / (2 * CELL)
+    c = grid.cell
+    dx = np.abs(d.terrain.heights(x + c, z) - d.terrain.heights(x - c, z)) / (2 * c)
+    dz = np.abs(d.terrain.heights(x, z + c) - d.terrain.heights(x, z - c)) / (2 * c)
     return np.maximum(dx, dz) > MAX_SLOPE
 
 

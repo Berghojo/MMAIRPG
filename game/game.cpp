@@ -1336,7 +1336,7 @@ void Game::update(float dt) {
 
 // ---- NPC: townsfolk
 namespace {
-constexpr int NPC_DEFAULT_COUNT = 400;  // GameOptions::npcs default: the bubble target scales with the chosen count
+constexpr int NPC_DEFAULT_COUNT = 600;
 }
 
 void Game::updateNpcs(float dt) {

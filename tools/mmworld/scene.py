@@ -16,7 +16,7 @@ from .mesh import Mesh
 from .textures import write_material_textures
 
 KIT_MODULES = {}
-NODE_KINDS = {"street": 0, "sidewalk": 1, "plaza": 2, "door": 3, "tram": 4, "indoor": 1, "stairs": 1}
+NODE_KINDS = {"street": 0, "sidewalk": 1, "plaza": 2, "door": 3, "tram": 4, "indoor": 5, "stairs": 5}
 NODE_CELL = 16.0
 FP_CELL = 32.0
 STREET_CELL = 32.0
@@ -102,9 +102,11 @@ def _mansard_run(style, depth, count):
 
 
 def prop_mesh(name):
-    from .landmarks import LANDMARKS
+    from .landmarks import AMBIENT_PROPS, LANDMARKS
     if name in LANDMARKS:
         return LANDMARKS[name]()
+    if name in AMBIENT_PROPS:
+        return AMBIENT_PROPS[name]()
     m = Mesh()
     if name == "lamp_post":
         m.cylinder("iron", (0, 0, 0), 0.14, 0.5, 8, top_radius=0.1)
@@ -542,7 +544,7 @@ class District:
             for iz in (fz - 1, fz, fz + 1):
                 for i in self.node_fine.get((ix, iz), ()):
                     nx, ny, nz = self.nodes[i]
-                    if abs(nx - x) < 0.6 and abs(nz - z) < 0.6 and abs(ny - y) < 0.8:
+                    if (nx - x) * (nx - x) + (nz - z) * (nz - z) < 0.30 and abs(ny - y) < 0.8:
                         return i
         self.nodes.append((x, y, z))
         self.node_kind.append(NODE_KINDS[kind])
@@ -601,20 +603,35 @@ class District:
             ux, uz = dx / L, dz / L
             p0 = (p0[0] - ux * extend, p0[1] - uz * extend)
             p1 = (p1[0] + ux * extend, p1[1] + uz * extend)
-        self.wall_openings.append((float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]), float(half_width)))
+        item = (float(p0[0]), float(p0[1]), float(p1[0]), float(p1[1]), float(half_width))
+        self.wall_openings.append(item)
+        if not hasattr(self, "opening_grid"):
+            self.opening_grid = {}
+        ax, az, bx, bz, hw = item
+        for ix in range(int(math.floor((min(ax, bx) - hw) / STREET_CELL)), int(math.floor((max(ax, bx) + hw) / STREET_CELL)) + 1):
+            for iz in range(int(math.floor((min(az, bz) - hw) / STREET_CELL)), int(math.floor((max(az, bz) + hw) / STREET_CELL)) + 1):
+                self.opening_grid.setdefault((ix, iz), []).append(item)
 
     def point_in_opening(self, x, z, skip_street=None):
-        for ax, az, bx, bz, hw in self.wall_openings:
-            dx, dz = bx - ax, bz - az
-            ll = max(dx * dx + dz * dz, 1e-9)
-            t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ll))
-            if math.hypot(x - (ax + t * dx), z - (az + t * dz)) <= hw:
-                return True
+        grid = getattr(self, "opening_grid", None)
+        if grid:
+            cell = (int(math.floor(x / STREET_CELL)), int(math.floor(z / STREET_CELL)))
+            for ax, az, bx, bz, hw in grid.get(cell, ()):
+                dx, dz = bx - ax, bz - az
+                ll = max(dx * dx + dz * dz, 1e-9)
+                t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ll))
+                if math.hypot(x - (ax + t * dx), z - (az + t * dz)) <= hw:
+                    return True
         for st in self.streets_near(x - 10.0, z - 10.0, x + 10.0, z + 10.0):
             if st is skip_street:
                 continue
             hw = st.width * 0.5 + 1.0
             seg_a, seg_b = st.pts[:-1], st.pts[1:]
+            sel = ((np.maximum(seg_a[:, 0], seg_b[:, 0]) >= x - hw) & (np.minimum(seg_a[:, 0], seg_b[:, 0]) <= x + hw)
+                   & (np.maximum(seg_a[:, 1], seg_b[:, 1]) >= z - hw) & (np.minimum(seg_a[:, 1], seg_b[:, 1]) <= z + hw))
+            if not np.any(sel):
+                continue
+            seg_a, seg_b = seg_a[sel], seg_b[sel]
             dx, dz = seg_b[:, 0] - seg_a[:, 0], seg_b[:, 1] - seg_a[:, 1]
             ll = np.maximum(dx * dx + dz * dz, 1e-9)
             t = np.clip(((x - seg_a[:, 0]) * dx + (z - seg_a[:, 1]) * dz) / ll, 0.0, 1.0)
@@ -656,6 +673,45 @@ class District:
                 degree[i] += 1
                 degree[j] += 1
                 break
+        adj = [[] for _ in self.nodes]
+        for a, b, _, _ in self.edges:
+            if 0 <= a < len(adj) and 0 <= b < len(adj):
+                adj[a].append(b)
+                adj[b].append(a)
+        seen = [False] * len(self.nodes)
+        stack = [i for i, k in enumerate(self.node_kind) if k == NODE_KINDS["street"]]
+        for i in stack:
+            seen[i] = True
+        while stack:
+            u = stack.pop()
+            for v in adj[u]:
+                if not seen[v]:
+                    seen[v] = True
+                    stack.append(v)
+        for i, k in enumerate(self.node_kind):
+            if seen[i] or k not in (NODE_KINDS["plaza"], NODE_KINDS["door"]):
+                continue
+            px, _, pz = self.nodes[i]
+            best, bd = -1, 1e9
+            for rad in (24.0, 64.0, 160.0):
+                for j in self.nodes_near(px, pz, rad):
+                    if not seen[j]:
+                        continue
+                    dd = math.hypot(self.nodes[j][0] - px, self.nodes[j][2] - pz)
+                    if dd < bd:
+                        best, bd = j, dd
+                if best >= 0:
+                    break
+            if best >= 0:
+                self.nav_edge(i, best, 2.0, "sidewalk")
+                seen[i] = True
+                stack = [i]
+                while stack:
+                    u = stack.pop()
+                    for v in adj[u]:
+                        if not seen[v]:
+                            seen[v] = True
+                            stack.append(v)
         from .yards import furnish_yards
         furnish_yards(self)
 
@@ -681,6 +737,17 @@ class District:
                         best, bd = j, dd
                 if best >= 0:
                     break
+            if best < 0:
+                pool = list(street.nodes) if street is not None else []
+                pool += list(self.nodes_near(px, pz, 48.0))
+                best, bd = -1, 48.0
+                for j in pool:
+                    if j == node or self.node_kind[j] not in (NODE_KINDS["street"], NODE_KINDS["plaza"]):
+                        continue
+                    x, _, z = self.nodes[j]
+                    dd = math.hypot(x - px, z - pz)
+                    if dd < bd:
+                        best, bd = j, dd
             if best >= 0:
                 self.nav_edge(node, best, 1.6, "sidewalk")
         self.door_links.clear()

@@ -11,7 +11,7 @@ import numpy as np
 from .kit import BAY, GROUND, UPPER
 from .terrain import point_in_polygon
 
-CLEAR_SAMPLE = 1.0
+CLEAR_SAMPLE = 2.0
 
 
 def _sample_points(outline):
@@ -26,11 +26,29 @@ def _sample_points(outline):
 def _clear_of_streets(d, outline, own, margin=0.45):
     if d.obstructed(outline):
         return False
-    pts = _sample_points(outline)
+    px0 = min(p[0] for p in outline)
+    px1 = max(p[0] for p in outline)
+    pz0 = min(p[1] for p in outline)
+    pz1 = max(p[1] for p in outline)
+    pts = None
+    for x0, z0, x1, z1 in d.keep_clear:
+        if px1 <= x0 or px0 >= x1 or pz1 <= z0 or pz0 >= z1:
+            continue
+        if pts is None:
+            pts = _sample_points(outline)
+        if ((pts[:, 0] > x0) & (pts[:, 0] < x1) & (pts[:, 1] > z0) & (pts[:, 1] < z1)).any():
+            return False
+    if pts is None:
+        pts = _sample_points(outline)
     reach = margin + 1.0
-    for st in d.streets_near(pts[:, 0].min() - reach, pts[:, 1].min() - reach, pts[:, 0].max() + reach, pts[:, 1].max() + reach):
+    for st in d.streets_near(px0 - reach, pz0 - reach, px1 + reach, pz1 + reach):
         hw = st.width / 2 + margin
         seg_a, seg_b = st.pts[:-1], st.pts[1:]
+        sel = ((np.maximum(seg_a[:, 0], seg_b[:, 0]) >= px0 - hw) & (np.minimum(seg_a[:, 0], seg_b[:, 0]) <= px1 + hw)
+               & (np.maximum(seg_a[:, 1], seg_b[:, 1]) >= pz0 - hw) & (np.minimum(seg_a[:, 1], seg_b[:, 1]) <= pz1 + hw))
+        if not np.any(sel):
+            continue
+        seg_a, seg_b = seg_a[sel], seg_b[sel]
         dx, dz = seg_b[:, 0] - seg_a[:, 0], seg_b[:, 1] - seg_a[:, 1]
         ll = np.maximum(dx * dx + dz * dz, 1e-9)
         px, pz = pts[:, 0:1], pts[:, 1:2]
@@ -40,10 +58,9 @@ def _clear_of_streets(d, outline, own, margin=0.45):
         if dist < limit:
             return False
     for poly, _, _ in d.plazas:
+        if px1 < min(p[0] for p in poly) or px0 > max(p[0] for p in poly) or pz1 < min(p[1] for p in poly) or pz0 > max(p[1] for p in poly):
+            continue
         if point_in_polygon(pts[:, 0], pts[:, 1], poly).any():
-            return False
-    for x0, z0, x1, z1 in d.keep_clear:
-        if ((pts[:, 0] > x0) & (pts[:, 0] < x1) & (pts[:, 1] > z0) & (pts[:, 1] < z1)).any():
             return False
     for wet in d.wet:
         if np.any(wet(pts[:, 0], pts[:, 1])):
@@ -126,11 +143,11 @@ TERRACE_SHARE = 40
 PITCHED_ROOFS = (("gable", 13), ("gable_front", 12), ("mansard", 9))
 ALLEY_WIDTH = 3.4
 ALLEY_CLEARANCE = 0.45
-ALLEY_DEPTH = 38.0
-ALLEY_MIN = 22.0
-ALLEY_EVERY = (3, 4, 5)
+ALLEY_DEPTH = 82.0
+ALLEY_MIN = 18.0
+ALLEY_EVERY = (2, 3, 3)
 ALLEY_MAX_GRADE = 0.16
-BACK_ROW_START = 16.6
+BACK_ROW_START = 14.5
 BACK_USES = ("workshop", "home", "warehouse", "home")
 ROW_LINK_GAP = 0.9
 
@@ -277,16 +294,21 @@ def _alley_blocked(d, x, z, own, reach):
     for st in d.streets_near(x - reach - 8, z - reach - 8, x + reach + 8, z + reach + 8):
         if st is own:
             continue
-        dist = np.hypot(st.pts[:, 0] - x, st.pts[:, 1] - z).min()
-        if dist < st.width / 2 + reach:
+        lim = st.width / 2 + reach
+        pts = st.pts
+        sel = (pts[:, 0] >= x - lim) & (pts[:, 0] <= x + lim) & (pts[:, 1] >= z - lim) & (pts[:, 1] <= z + lim)
+        if np.any(sel) and float(np.hypot(pts[sel, 0] - x, pts[sel, 1] - z).min()) < lim:
             return True
     half = ALLEY_WIDTH / 2
     probe = [(x - half, z - half), (x + half, z - half), (x + half, z + half), (x - half, z + half)]
     if d.overlaps(probe):
         return True
     for poly, _, _ in d.plazas:
-        if point_in_polygon(np.array([x]), np.array([z]), poly)[0]:
-            return True
+        xs = [p[0] for p in poly]
+        zs = [p[1] for p in poly]
+        if min(xs) <= x <= max(xs) and min(zs) <= z <= max(zs):
+            if point_in_polygon(np.array([x]), np.array([z]), poly)[0]:
+                return True
     for x0, z0, x1, z1 in d.keep_clear:
         if x0 - reach < x < x1 + reach and z0 - reach < z < z1 + reach:
             return True
@@ -300,7 +322,7 @@ def side_alley(d, street, side, s_mid, name, width=ALLEY_WIDTH, depth=ALLEY_DEPT
     start = (x + nx * (street.width / 2 - 0.3), z + nz * (street.width / 2 - 0.3))
     reach = width / 2 + ALLEY_CLEARANCE
     length = 0.0
-    step = 1.0
+    step = 2.0
     while length + step <= depth:
         px, pz = start[0] + nx * (length + step), start[1] + nz * (length + step)
         if length + step > street.width / 2 + reach and _alley_blocked(d, px, pz, street, reach):
@@ -319,6 +341,22 @@ def side_alley(d, street, side, s_mid, name, width=ALLEY_WIDTH, depth=ALLEY_DEPT
         head = d.nodes[alley.nodes[0]]
         nearest = min(street.nodes, key=lambda n: math.hypot(d.nodes[n][0] - head[0], d.nodes[n][2] - head[2]))
         d.nav_edge(alley.nodes[0], nearest, width * 0.8, "street")
+    if len(alley.nodes) >= 2:
+        tail_idx = alley.nodes[-1]
+        tail = d.nodes[tail_idx]
+        own_set = set(alley.nodes)
+        best, bd = -1, 16.0
+        for cand in d.nodes_near(tail[0], tail[2], 16.0):
+            if cand in own_set or d.node_kind[cand] not in (0, 1, 2):
+                continue
+            cx, cy, cz = d.nodes[cand]
+            if abs(cy - tail[1]) > 2.2:
+                continue
+            dd = math.hypot(cx - tail[0], cz - tail[2])
+            if dd < bd:
+                best, bd = cand, dd
+        if best >= 0:
+            d.nav_edge(tail_idx, best, width * 0.8, "street")
     return alley
 
 
