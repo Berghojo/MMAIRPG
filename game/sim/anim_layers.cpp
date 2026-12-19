@@ -200,26 +200,33 @@ IdlePose idleLayer(const IdleInput& in) {
     const float t = in.time;
     const float ph = h01(in.seed, 1) * 6.2832f;
 
-    const float rate = (0.27f + 0.18f * c) * (0.9f + 0.2f * h01(in.seed, 2)) * 6.2832f;
-    float br = std::sin(t * rate + ph);
-    if (in.species == Species::Automaton) br = std::clamp(br * 1.8f, -1.0f, 1.0f);
-    const float breathe = br * (0.022f - 0.006f * c) * (0.6f + 0.4f * st.sway);
-    o.spinePitch -= breathe * 0.6f;
-    o.headPitch += breathe * 0.4f;
-    o.shoulderDrop -= breathe * 0.5f;
-    o.lOut += breathe * 0.3f, o.rOut -= breathe * 0.3f;
+    const float rate = (0.26f + 0.17f * c) * (0.9f + 0.2f * h01(in.seed, 2)) * 6.2832f;
+    const float brPhase = t * rate + ph;
+    float br = std::sin(brPhase) + 0.22f * std::sin(2.0f * brPhase - 0.6f);
+    if (in.species == Species::Automaton) br = std::clamp(std::sin(brPhase) * 1.8f, -1.0f, 1.0f);
+    const float breathe = br * (0.025f - 0.005f * c) * (0.65f + 0.35f * st.sway);
+    o.spinePitch -= breathe * 0.68f;
+    o.headPitch += breathe * 0.44f;
+    o.shoulderDrop -= breathe * 0.62f;
+    o.lOut += breathe * 0.36f, o.rOut -= breathe * 0.36f;
+    o.lElbow -= breathe * 0.22f, o.rElbow -= breathe * 0.22f;
+    o.crouch -= breathe * 0.14f;
 
-    const float sw = std::sin(t * (0.29f + 0.07f * h01(in.seed, 3)) + ph * 1.7f) + 0.35f * std::sin(t * 0.83f + ph);
-    o.hipShift += sw * (0.026f * relaxed + 0.012f * c) * st.sway;
-    o.hipRoll += sw * (0.03f * relaxed + 0.012f * c) * st.sway;
-    o.crouch += c * (0.015f + 0.015f * heavy) + c * 0.006f * (0.5f + 0.5f * std::sin(t * 9.4f + ph)) * st.sway;
+    const float sw = std::sin(t * (0.28f + 0.07f * h01(in.seed, 3)) + ph * 1.7f) + 0.35f * std::sin(t * 0.81f + ph);
+    const float hipShift = sw * (0.030f * relaxed + 0.014f * c) * st.sway;
+    const float hipRoll = sw * (0.036f * relaxed + 0.014f * c) * st.sway;
+    o.hipShift += hipShift;
+    o.hipRoll += hipRoll;
+    o.spineRoll -= hipRoll * (0.65f * relaxed + 0.45f * c);
+    o.headRoll += hipRoll * 0.28f * relaxed;
+    o.chestYaw += std::sin(t * 0.41f + ph * 0.9f) * 0.028f * relaxed * st.sway;
+    o.crouch += c * (0.018f + 0.018f * heavy) + c * 0.008f * (0.5f + 0.5f * std::sin(t * 8.6f + ph)) * st.sway;
 
-    o.spinePitch += c * (0.025f + 0.02f * heavy);
-    o.chestYaw += c * -0.10f;
-    o.footFwd[0] += c * 0.09f, o.footFwd[1] -= c * 0.07f;
-    o.footSide[0] += c * (0.04f + 0.04f * heavy), o.footSide[1] -= c * (0.04f + 0.04f * heavy);
+    o.spinePitch += c * (0.03f + 0.022f * heavy);
+    o.chestYaw += c * -0.11f;
+    o.footFwd[0] += c * 0.10f, o.footFwd[1] -= c * 0.08f;
+    o.footSide[0] += c * (0.045f + 0.04f * heavy), o.footSide[1] -= c * (0.045f + 0.04f * heavy);
 
-    // glances: hold, then turn to a new target (snappy for automatons and ratfolk); some return to the front
     if (in.look) {
         const float win = st.lookPeriod * (0.8f + 0.4f * h01(in.seed, 4));
         const float g = t / win + h01(in.seed, 5) * 7.0f;
@@ -233,27 +240,29 @@ IdlePose idleLayer(const IdleInput& in) {
         target(k - 1, y0, p0);
         target(k, y1, p1);
         const float m = ease(Ease::Smooth, (g - float(k)) / st.lookSnap);
-        const float lw = relaxed;
-        o.headYaw += (y0 + (y1 - y0) * m) * lw;
-        o.headPitch += (p0 + (p1 - p0) * m) * lw;
-        o.chestYaw += (y0 + (y1 - y0) * m) * 0.12f * lw;  // the shoulders follow a little
+        const float lw = relaxed + 0.26f * c;
+        const float yawNow = y0 + (y1 - y0) * m;
+        const float pitchNow = p0 + (p1 - p0) * m;
+        o.headYaw += yawNow * lw;
+        o.headPitch += pitchNow * lw;
+        o.headRoll += yawNow * 0.06f * relaxed;
+        o.chestYaw += yawNow * (0.14f * relaxed + 0.06f * c);
     }
 
-    // species flavour
-    if (st.jitter > 0) {  // servo jitter
+    if (st.jitter > 0) {
         const float j = std::sin(t * 37.1f + ph) * 0.6f + std::sin(t * 53.7f + 1.3f) * 0.4f;
         o.headYaw += j * st.jitter, o.headPitch += std::sin(t * 41.3f + ph) * st.jitter * 0.7f;
         o.rFwd += j * st.jitter * 0.5f, o.lFwd -= j * st.jitter * 0.5f;
     }
     if (st.twitch > 0) {
-        if (in.species == Species::Automaton) {  // steam twitch: a valve vents, the chassis shudders
+        if (in.species == Species::Automaton) {
             const float per = 4.5f + 3.0f * h01(in.seed, 6);
             const float tau = std::fmod(t + per * h01(in.seed, 7), per);
             const float x = tau < 0.7f ? std::exp(-7.0f * tau) * std::sin(tau * 48.0f) : 0.0f;
             o.spineRoll += x * 0.045f * st.twitch;
             o.shoulderDrop -= std::abs(x) * 0.06f * st.twitch;
             o.headPitch += x * 0.04f * st.twitch;
-        } else {  // ratfolk: sniffing bursts and quick ear-flick head tilts
+        } else {
             const float per = 2.2f + 1.6f * h01(in.seed, 6);
             const float tau = std::fmod(t + per * h01(in.seed, 7), per);
             const float burst = bump(0.0f, 0.08f, 0.5f, 0.7f, tau);
@@ -264,65 +273,67 @@ IdlePose idleLayer(const IdleInput& in) {
         }
     }
 
-    // idle variants (relaxed only)
     const float vw = in.variants ? relaxed : 0.0f;
     const IdleSlot slot = vw > 0 ? idleVariantAt(in.seed, in.stillClock) : IdleSlot{};
     const float u = slot.u;
     switch (slot.variant) {
-        case IdleVariant::Stretch: {  // arms overhead, lean back, rise, a shiver at the top
+        case IdleVariant::Stretch: {
             const float e = bump(0.0f, 0.32f, 0.7f, 1.0f, u) * vw;
             const float shake = std::sin(t * 21.0f) * 0.025f * bump(0.3f, 0.4f, 0.6f, 0.7f, u);
             o.lFwd += (2.5f + shake) * e, o.rFwd += (2.5f - shake) * e;
-            o.lOut += 0.3f * e, o.rOut -= 0.3f * e;
+            o.lOut += 0.34f * e, o.rOut -= 0.34f * e;
             o.lElbow += 0.25f * e, o.rElbow += 0.25f * e;
-            o.spinePitch -= 0.24f * e;
-            o.headPitch -= 0.28f * e;
-            o.crouch -= 0.025f * e;
-            o.shoulderDrop -= 0.12f * e;
+            o.spinePitch -= 0.26f * e;
+            o.headPitch -= 0.3f * e;
+            o.crouch -= 0.03f * e;
+            o.shoulderDrop -= 0.14f * e;
             break;
         }
-        case IdleVariant::CheckWeapon: {  // a look down at the holster, the hand pats it
+        case IdleVariant::CheckWeapon: {
             const float e = bump(0.0f, 0.25f, 0.75f, 1.0f, u) * vw;
-            o.headPitch += 0.38f * e, o.headYaw += 0.35f * e;
-            o.chestYaw += 0.16f * e;
-            o.rFwd += 0.3f * e, o.rOut += 0.55f * e;
+            o.headPitch += 0.38f * e, o.headYaw += 0.36f * e, o.headRoll += 0.08f * e;
+            o.chestYaw += 0.18f * e;
+            o.hipShift -= 0.018f * e, o.spineRoll += 0.04f * e;
+            o.rFwd += 0.32f * e, o.rOut += 0.55f * e;
             o.rElbow += (0.95f + 0.15f * std::sin(u * 50.0f)) * e;
             break;
         }
-        case IdleVariant::CrackNeck: {  // hand to the neck, the head snaps left then right
+        case IdleVariant::CrackNeck: {
             const float e = bump(0.0f, 0.18f, 0.82f, 1.0f, u) * vw;
             const float roll = track(u, {{0.15f, 0}, {0.3f, 1, Ease::Out}, {0.4f, 1}, {0.55f, -1, Ease::Out}, {0.66f, -1}, {0.85f, 0}});
-            o.headRoll += 0.4f * roll * vw;
-            o.spineRoll -= 0.05f * roll * vw;
+            o.headRoll += 0.42f * roll * vw;
+            o.spineRoll -= 0.06f * roll * vw;
+            o.chestYaw -= 0.08f * roll * vw;
             o.lFwd += 1.0f * e, o.lElbow += 2.0f * e, o.lOut += 0.15f * e;
-            o.shoulderDrop -= 0.1f * e;
+            o.shoulderDrop -= 0.11f * e;
             break;
         }
-        case IdleVariant::AdjustGear: {  // both hands to the chest strap, a tug
+        case IdleVariant::AdjustGear: {
             const float e = bump(0.0f, 0.2f, 0.8f, 1.0f, u) * vw;
             const float tug = bump(0.4f, 0.47f, 0.52f, 0.65f, u) * vw;
             o.lFwd += 0.55f * e, o.rFwd += 0.55f * e;
-            o.lElbow += 1.75f * e - 0.3f * tug, o.rElbow += 1.75f * e - 0.3f * tug;
+            o.lElbow += 1.75f * e - 0.32f * tug, o.rElbow += 1.75f * e - 0.32f * tug;
             o.lOut -= 0.3f * e, o.rOut += 0.3f * e;
-            o.spinePitch += 0.07f * tug;
-            o.headPitch += 0.22f * e;
-            o.shoulderDrop += 0.06f * tug;
+            o.spinePitch += 0.08f * tug;
+            o.headPitch += 0.24f * e;
+            o.shoulderDrop += 0.07f * tug;
             break;
         }
-        case IdleVariant::ShiftFeet: {  // weight onto one foot, the other steps out and back
+        case IdleVariant::ShiftFeet: {
             const int free = h01(in.seed, 30, slot.index) < 0.5f ? 0 : 1;
-            const float sd = free == 0 ? 1.0f : -1.0f;  // outwards (left = +X)
+            const float sd = free == 0 ? 1.0f : -1.0f;
             const float e = bump(0.0f, 0.25f, 0.8f, 1.0f, u) * vw;
-            o.hipShift -= sd * 0.035f * e;
-            o.hipRoll -= sd * 0.03f * e;
-            o.footSide[free] += sd * 0.08f * bump(0.2f, 0.42f, 0.62f, 0.84f, u) * vw;
-            o.footLift[free] += 0.05f * (bump(0.2f, 0.3f, 0.32f, 0.42f, u) + bump(0.62f, 0.72f, 0.74f, 0.84f, u)) * vw;
+            o.hipShift -= sd * 0.04f * e;
+            o.hipRoll -= sd * 0.036f * e;
+            o.spineRoll += sd * 0.028f * e;
+            o.crouch += 0.018f * bump(0.2f, 0.45f, 0.58f, 0.84f, u) * vw;
+            o.footSide[free] += sd * 0.09f * bump(0.2f, 0.42f, 0.62f, 0.84f, u) * vw;
+            o.footLift[free] += 0.055f * (bump(0.2f, 0.3f, 0.32f, 0.42f, u) + bump(0.62f, 0.72f, 0.74f, 0.84f, u)) * vw;
             break;
         }
         default: break;
     }
 
-    // hunch / posture is applied by the animators (it is not idle-only)
     float* f[] = {&o.spinePitch, &o.spineRoll, &o.chestYaw, &o.headYaw, &o.headPitch, &o.headRoll, &o.lFwd, &o.lOut, &o.lElbow,
                   &o.rFwd, &o.rOut, &o.rElbow, &o.shoulderDrop, &o.crouch, &o.hipShift, &o.hipRoll,
                   &o.footFwd[0], &o.footFwd[1], &o.footSide[0], &o.footSide[1], &o.footLift[0], &o.footLift[1]};

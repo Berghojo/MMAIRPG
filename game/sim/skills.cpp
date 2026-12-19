@@ -148,6 +148,7 @@ void retrain(Actor& a, ClassId cls, int look) {
     a.dashTime = 0, a.dashSpeed = 0, a.dashSkill = -1, a.dashTarget = 0;
     a.momentum = 0, a.momentumHold = 0, a.skillMomentum = 0;
     a.combo = 0, a.queuedAttack = false, a.heavySwing = false;
+    a.queuedSkill = -1, a.queuedSkillTimer = 0, a.queuedDodgeTimer = 0, a.perfectDodge = false;
     a.hitThisSwing.clear();
     a.heat = 0, a.shotFired = false, a.aimTarget = 0;
     a.fx = {};
@@ -224,6 +225,9 @@ void abandonSkill(Actor& a) {
     a.dashSpeed = 0;
     a.dashSkill = -1;
     a.dashTarget = 0;
+    a.queuedSkill = -1;
+    a.queuedSkillTimer = 0;
+    a.queuedDodgeTimer = 0;
 }
 
 namespace {
@@ -442,13 +446,18 @@ void WorldSim::tauntOnto(Actor& a, Actor& o, float seconds) {
 
 void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Vec2 push) {
     float dmg = amount;
-    if (sk.execute > 0 && o.maxHp > 0 && o.hp / o.maxHp < sk.threshold) dmg *= 1.0f + sk.execute;
-    if (sk.consume > 0 && o.fx.bleedTime > 0) {
+    const bool executed = sk.execute > 0 && o.maxHp > 0 && o.hp / o.maxHp < sk.threshold;
+    if (executed) dmg *= 1.0f + sk.execute;
+    const bool consumed = sk.consume > 0 && o.fx.bleedTime > 0;
+    if (consumed) {
         dmg += o.fx.bleed * o.fx.bleedTime * sk.consume;
         o.fx.bleedTime = 0;
     }
     const float hp0 = o.hp;
     damage(a, o, dmg, sk.threat);
+    const float hitHold = std::clamp(0.035f + dmg * 0.0007f + (sk.stun > 0 ? 0.025f : 0.0f) + (executed || consumed ? 0.03f : 0.0f), 0.035f, 0.09f);
+    o.hitStop = std::max(o.hitStop, hitHold);
+    if (sk.effect == SkillEffect::Dash) a.hitStop = std::max(a.hitStop, hitHold * 0.85f);
     if (const float dealt = hp0 - o.hp; dealt > 0 && sk.leech > 0) heal(a, a, dealt * sk.leech);
     if (!o.alive()) return;
     if (sk.dot > 0 && sk.dotTime > 0) {
@@ -462,7 +471,7 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     if (sk.pull > 0 && o.alive() && movable(o)) {
         const Vec2 d = flat(a.anim.pos) - flat(o.anim.pos);
         const float dist = std::clamp(length(d) - 1.8f, 0.0f, sk.pull);
-        if (dist > 0.1f) startDash(o, d, dist, std::clamp(dist / 24.0f, 0.15f, 0.5f), -1, 0);
+        if (dist > 0.1f) startDash(o, d, dist, std::clamp(dist / 28.0f, 0.14f, 0.42f), -1, 0);
     }
 }
 
@@ -515,12 +524,12 @@ void WorldSim::landSkill(Actor& a, int slot, Vec2 at, float radius) {
 }
 
 bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, Vec2 push) {
-    if (!o.alive() || o.kind == EnemyKind::Boss || o.faction == Faction::Player) return false;  // the boss's telegraphs stay a dodge
+    if (!o.alive() || o.kind == EnemyKind::Boss || o.faction == Faction::Player) return false;
     bool interrupted = false;
     o.lastAttacker = byId;
-    if (o.instance && !o.engaged) engagePack(o);  // a flash or a slug in the face wakes the pack
+    if (o.instance && !o.engaged) engagePack(o);
     if (stun > 0) {
-        if (o.casting > 0) {  // the wind-up is broken: its telegraph vanishes before it lands
+        if (o.casting > 0) {
             o.casting = 0;
             std::erase_if(telegraphs_, [&](const Telegraph& tg) { return tg.owner == o.id && !tg.heal; });
             interrupted = true;
@@ -529,13 +538,13 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
         o.fx.stunTime = std::max(o.fx.stunTime, stun);
         o.heavySwing = false;
         o.queuedAttack = false;
-        startAction(o, Action::Hit);  // reels (the stun keeps it from acting once the flinch is over)
+        startAction(o, Action::Hit);
     }
     if (slow > 0 && slowTime > 0) {
         o.fx.slow = std::max(o.fx.slowTime > 0 ? o.fx.slow : 0.0f, std::clamp(slow, 0.0f, 0.9f));
         o.fx.slowTime = std::max(o.fx.slowTime, slowTime);
     }
-    if (knockback > 0 && o.kind != EnemyKind::Brute && o.casting <= 0) startDash(o, push, knockback, 0.3f, -1, 0);
+    if (knockback > 0 && o.kind != EnemyKind::Brute && o.casting <= 0) startDash(o, push, knockback, 0.2f, -1, 0);
     return interrupted;
 }
 
@@ -586,7 +595,7 @@ void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
 
 void WorldSim::tickSkills(Actor& a, float dt) {
     for (float& c : a.cooldown) c = std::max(0.0f, c - dt);
-    for (size_t k = 0; k < a.spent.size(); ++k) {  // charges come back one at a time, each after the skill's recharge
+    for (size_t k = 0; k < a.spent.size(); ++k) {
         if (a.spent[k] == 0 || (a.recharge[k] -= dt) > 0) continue;
         const float per = classDef(a.cls).skills[k].recharge;
         a.recharge[k] = --a.spent[k] > 0 ? a.recharge[k] + per : 0.0f;
@@ -596,7 +605,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
     f.stunTime = std::max(0.0f, f.stunTime - dt);
     if (f.slowTime > 0 && (f.slowTime -= dt) <= 0) f.slowTime = 0, f.slow = 0;
-    if (f.regenTicks > 0 && (f.regenTick -= dt) <= 0) {  // once a second while it lasts
+    if (f.regenTicks > 0 && (f.regenTick -= dt) <= 0) {
         f.regenTick += 1.0f;
         --f.regenTicks;
         if (Actor* by = find(f.regenBy)) heal(*by, a, f.regen);
@@ -631,6 +640,7 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
         return;
     }
     const SkillDef& sk = classDef(owner->cls).skills[size_t(pr.skill)];
+    events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
     if (sk.radius > 0) {
         skillBurst(*owner, sk, flat(pr.pos), sk.radius, pr.damage);
         pr.left = -1;
@@ -648,7 +658,6 @@ void WorldSim::updateProjectiles(float dt) {
         pr.pos.x += pr.dir.x * step;
         pr.pos.z += pr.dir.y * step;
         pr.left -= step;
-        // hits the first body along this step (segment vs. a body cylinder): enemies, and allies for healing throws
         Actor* hit = nullptr;
         float hitT = 2;
         for (Actor& o : actors_) {
@@ -666,17 +675,32 @@ void WorldSim::updateProjectiles(float dt) {
             projectileHit(pr, *hit);
             if (pr.left <= 0) continue;
         }
-        const bool wall = run_.active && dungeon_ ? !dungeon_->walkable(pr.pos.x, pr.pos.z, 0.0f)
-                                                  : (city_ && city_->blocked(pr.pos.x, pr.pos.z, 0.0f)) ||
-                                                        pr.pos.y < ground_.height(pr.pos.x, pr.pos.z);
+        bool wall = false;
+        if (run_.active && dungeon_) {
+            wall = !dungeon_->walkable(pr.pos.x, pr.pos.z, 0.0f);
+        } else {
+            wall = (city_ && city_->blocked(pr.pos.x, pr.pos.z, 0.0f)) || pr.pos.y < ground_.height(pr.pos.x, pr.pos.z, pr.pos.y);
+            if (!wall && authoredCol_ && !authoredCol_->empty() && step > 1e-4f) {
+                float hitDist = 0.0f;
+                const Vec3 start{p0.x, pr.pos.y, p0.y};
+                const Vec3 rayDir{pr.dir.x, 0.0f, pr.dir.y};
+                if (authoredCol_->raycast(start, rayDir, step, hitDist)) {
+                    pr.pos = start + rayDir * hitDist;
+                    wall = true;
+                }
+            }
+        }
         if (wall) {
             pr.left = -1;
-            events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos});  // audio: ricochet
+            events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos, pr.skill});
         }
         if (pr.left <= 0 && pr.skill >= 0)
             if (Actor* owner = find(pr.owner)) {
                 const SkillDef& sk = classDef(owner->cls).skills[size_t(pr.skill)];
-                if (sk.radius > 0 && !hit) skillBurst(*owner, sk, flat(pr.pos), sk.radius, pr.damage);
+                if (sk.radius > 0 && !hit) {
+                    events_.push_back({CombatEvent::SkillImpact, owner->id, 0, pr.damage, pr.pos, pr.skill});
+                    skillBurst(*owner, sk, flat(pr.pos), sk.radius, pr.damage);
+                }
             }
     }
     std::erase_if(projectiles_, [](const Projectile& p) { return p.left <= 0; });

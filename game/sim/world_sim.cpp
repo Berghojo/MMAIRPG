@@ -30,7 +30,7 @@ bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
     }
     return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
 }
-constexpr float SKILL_FOLLOW_THROUGH = 0.12f;
+constexpr float SKILL_FOLLOW_THROUGH = 0.08f;
 
 bool skillRecovery(const Actor& a) {
     const CharacterState& s = a.anim;
@@ -434,8 +434,9 @@ void WorldSim::startAction(Actor& a, Action act) {
         a.anim.attackStep = uint8_t(act == Action::Attack1 ? 0 : act == Action::Attack2 ? 1 : 2);
         events_.push_back({CombatEvent::Swing, a.id, 0, 0, a.anim.pos, -1, AttackStyle::Sword, a.anim.attackStep});
     } else if (act == Action::Dodge) {
-        a.energy = std::max(0.0f, a.energy - DODGE_ENERGY);  // Energie: the only thing that spends it
+        a.energy = std::max(0.0f, a.energy - DODGE_ENERGY);
         a.energyDelay = ENERGY_REGEN_DELAY;
+        a.perfectDodge = false;
     }
 }
 
@@ -445,8 +446,16 @@ void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threat
 
 void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, float threatMul, bool stagger) {
     if (!target.alive()) return;
-    // dodge i-frames
-    if (target.anim.action == Action::Dodge && target.anim.actionTime < DODGE_BURST) return;  // the dash burst
+    if (target.anim.action == Action::Dodge && target.anim.actionTime < DODGE_BURST) {
+        if (!target.perfectDodge && target.faction == Faction::Player && amount > 0) {
+            target.perfectDodge = true;
+            target.energy = std::min(target.maxEnergy, target.energy + DODGE_ENERGY * 0.5f);
+            target.momentum = 1.0f;
+            target.momentumHold = std::max(target.momentumHold, 2.5f);
+            events_.push_back({CombatEvent::PerfectDodge, attackerId, target.id, amount, target.anim.pos + Vec3{0, 1.1f, 0}});
+        }
+        return;
+    }
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
@@ -747,11 +756,11 @@ void WorldSim::think(Actor& a, float dt) {
                 a.strafeDir = rng_.chance(0.5) ? 1.0f : -1.0f;
                 a.aiTimer = float(rng_.range(1, 2.5));
             }
-            if (!busy && a.attackCooldown <= 0 && dist < 2.1f) {
-                a.combo = rng_.chance(0.25) ? 2 : 0;
+            if (!busy && a.attackCooldown <= 0 && dist < 2.2f) {
+                a.combo = rng_.chance(0.3) ? 2 : 0;
                 a.combo = a.combo % 3 + 1;
                 startAction(a, a.combo == 3 ? Action::Attack3 : Action::Attack1);
-                a.attackCooldown = float(rng_.range(1.3, 2.6));
+                a.attackCooldown = float(rng_.range(0.95, 1.85));
             }
             break;
         }
@@ -781,52 +790,69 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     } else if (!isAttack(s.action) && s.action != Action::Skill) {
         p.momentum = std::max(0.0f, p.momentum - 1.25f * dt);
     }
+    constexpr float SKILL_BUFFER_SECONDS = 0.18f;
+    constexpr float DODGE_BUFFER_SECONDS = 0.12f;
+    if (p.queuedSkillTimer > 0) {
+        p.queuedSkillTimer = std::max(0.0f, p.queuedSkillTimer - dt);
+        if (p.queuedSkillTimer <= 0) p.queuedSkill = -1;
+    }
+    if (p.queuedDodgeTimer > 0) p.queuedDodgeTimer = std::max(0.0f, p.queuedDodgeTimer - dt);
     if (in.target) p.target = in.target;
-    if (in.skill >= 0 && in.skill < SKILL_SLOTS && !s.airborne) {
-        const SkillDef& sk = classDef(p.cls).skills[size_t(in.skill)];
+    if (in.skill >= 0 && in.skill < SKILL_SLOTS) {
+        p.queuedSkill = in.skill;
+        p.queuedSkillTimer = SKILL_BUFFER_SECONDS;
+    }
+    if (p.queuedSkill >= 0 && !s.airborne) {
+        const int slot = p.queuedSkill;
+        const SkillDef& sk = classDef(p.cls).skills[size_t(slot)];
         const int target = skillAimTarget(p, in, sk);
-        if (length(in.aim) > 0.1f && skillReady(p, in.skill)) s.yaw = std::atan2(in.aim.x, in.aim.y);  // skills leave where the player aims
-        useSkill(p, in.skill, target, in.hasAimPoint ? &in.aimPoint : nullptr);
+        if (length(in.aim) > 0.1f && skillReady(p, slot) && p.castSkill < 0 && p.dashTime <= 0) s.yaw = std::atan2(in.aim.x, in.aim.y);
+        if (useSkill(p, slot, target, in.hasAimPoint ? &in.aimPoint : nullptr)) {
+            p.queuedSkill = -1;
+            p.queuedSkillTimer = 0;
+        }
     }
     releaseCastSkill(p, dt);
     const BasicAttack* ba = classAttack(p);
-    if (in.attack && ba && ba->projectile) {  // rifle: the lock-on target in range, else what the aim assist finds
+    if (in.attack && ba && ba->projectile) {
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
         const float range = ba->step[0].range;
         const Actor* f = in.target ? find(in.target) : nullptr;
         if (!(f && f->alive() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
         p.aimTarget = f ? f->id : 0;
-        if (!f) s.yaw = std::atan2(ref.x, ref.y);  // nothing near the crosshair: the shot goes straight where aimed
+        if (!f) s.yaw = std::atan2(ref.x, ref.y);
     }
     if (in.attack && !s.airborne && p.dashTime <= 0) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionLength(p);
         if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST) || skillRecovery(p)) {
-            p.holstered = false;  // free (no Energie); also straight out of the dash recovery; a stowed weapon is drawn on the way
+            p.holstered = false;
             if (ba) startClassStep(p, 0);
             else p.combo = 1, startAction(p, Action::Attack1);
         } else if (s.action == Action::Dodge || s.action == Action::Skill) {
             p.queuedAttack = true;
         } else if (isAttack(s.action) && t > (ba ? ba->comboWindow : 0.35f)) {
-            p.queuedAttack = true;  // combo window (rifle: the next shot)
+            p.queuedAttack = true;
         }
     }
-    if (in.dodge && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 &&
+    if (in.dodge) p.queuedDodgeTimer = DODGE_BUFFER_SECONDS;
+    if (p.queuedDodgeTimer > 0 && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 &&
         (s.action == Action::None || s.action == Action::Cast || inRecovery(s, ba) || skillDodgeable(p))) {
-        // dash along the move input (world space, camera relative), backwards without input; the facing is
-        // kept so strafe and back dashes read as such, only a sprint with no target turns into a forward dash
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
-        if (moving && in.sprint && in.target == 0 && !aimAssist(p, dir, 8.0f, false)) s.yaw = std::atan2(dir.x, dir.y);  // travel dash
-        const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};  // facing +Z, right is -X (as the D key)
+        if (moving && in.sprint && in.target == 0 && !aimAssist(p, dir, 8.0f, false)) s.yaw = std::atan2(dir.x, dir.y);
+        const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};
         p.dodgeWorld = dir;
         s.dodgeDir = {dot(dir, right), dot(dir, fwd)};
         p.queuedAttack = false;
+        p.queuedSkill = -1;
+        p.queuedSkillTimer = 0;
+        p.queuedDodgeTimer = 0;
         refundSkill(p, p.castSkill);
         p.castSkill = -1;
         startAction(p, Action::Dodge);
     }
     if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s, ba) || skillRecovery(p))) {
-        s.action = Action::None;  // cancels a swing's recovery
+        s.action = Action::None;
         p.combo = 0;
         p.queuedAttack = false;
         s.airborne = true;
@@ -845,9 +871,11 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         const float t = s.actionTime / actionLength(p);
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
         const bool rifle = ba && ba->projectile;
+        const bool finisher = ba ? s.attackStep + 1 >= ba->steps : s.action == Action::Attack3;
         if (!moving) {
-            desired = facing * (!rifle && t > 0.2f && t < 0.5f ? 0.6f : 0.0f);
-            maxSpeed = 2.0f + 1.4f * p.momentum;
+            const float lunge = finisher ? 0.95f : 0.65f;
+            desired = facing * (!rifle && t > 0.15f && t < 0.52f ? lunge : 0.0f);
+            maxSpeed = (finisher ? 2.8f : 2.1f) + 1.6f * p.momentum;
         }
         // aim: attacks face the crosshair (strafing allowed), turning onto an enemy the aim assist finds within reach
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : moving ? in.move : facing;

@@ -256,43 +256,46 @@ AttackStep step(float windup, float active, float recovery, float damage, float 
 // Schuetze 1.1); see README "Grundangriffe" for the resulting cycle damage per second.
 std::array<BasicAttack, 5> makeAttacks() {
     std::array<BasicAttack, 5> b{};
-    {  // Bollwerk: weighty sabre cut, cut, then a shield bash (short frontal shove, stagger, bonus threat)
+    {
         BasicAttack& a = b[size_t(AttackStyle::SabreShield)];
         a.style = AttackStyle::SabreShield;
         a.steps = 3;
-        a.step[0] = step(0.22f, 0.12f, 0.30f, 13, 2.4f, 1.1f);
-        a.step[1] = step(0.20f, 0.12f, 0.32f, 13, 2.4f, 1.1f);
-        a.step[2] = step(0.26f, 0.10f, 0.42f, 10, 1.9f, 0.8f);
+        a.comboWindow = 0.28f;
+        a.step[0] = step(0.19f, 0.11f, 0.24f, 13, 2.4f, 1.1f);
+        a.step[1] = step(0.17f, 0.11f, 0.24f, 13, 2.4f, 1.1f);
+        a.step[2] = step(0.22f, 0.10f, 0.30f, 10, 1.9f, 0.8f);
         a.step[0].threat = a.step[1].threat = 1.5f;
         a.step[2].threat = 2.5f;
         a.step[2].knockback = 1.6f;
     }
-    {  // Feldscher: sweeping staff swing, then a thrust with the lantern end; each hitting step sparks a small heal
+    {
         BasicAttack& a = b[size_t(AttackStyle::LanternStaff)];
         a.style = AttackStyle::LanternStaff;
         a.steps = 2;
-        a.step[0] = step(0.22f, 0.14f, 0.30f, 12, 2.9f, 1.3f);
-        a.step[1] = step(0.20f, 0.10f, 0.36f, 14, 3.2f, 0.5f);
+        a.comboWindow = 0.28f;
+        a.step[0] = step(0.18f, 0.12f, 0.22f, 12, 2.9f, 1.3f);
+        a.step[1] = step(0.17f, 0.10f, 0.26f, 14, 3.2f, 0.5f);
         a.step[0].heal = 4;
         a.step[1].heal = 6;
     }
-    {  // Klinge: fast alternating cleavers left, right, left, then a double cross-slash finisher
+    {
         BasicAttack& a = b[size_t(AttackStyle::DualCleaver)];
         a.style = AttackStyle::DualCleaver;
         a.steps = 4;
-        a.comboWindow = 0.3f;
-        for (int k = 0; k < 3; ++k) a.step[size_t(k)] = step(0.10f, 0.08f, 0.14f, 8, 2.0f, 1.0f);
-        a.step[3] = step(0.16f, 0.12f, 0.28f, 20, 2.2f, 1.2f);
+        a.comboWindow = 0.25f;
+        for (int k = 0; k < 3; ++k) a.step[size_t(k)] = step(0.09f, 0.08f, 0.14f, 8, 2.0f, 1.0f);
+        a.step[3] = step(0.14f, 0.11f, 0.21f, 20, 2.2f, 1.2f);
     }
-    {  // Schuetze: hip-fired rifle shots at a steady cadence; every 6th shot the rifle vents its steam
+    {
         BasicAttack& a = b[size_t(AttackStyle::Rifle)];
         a.style = AttackStyle::Rifle;
         a.steps = 1;
         a.projectile = true;
-        a.comboWindow = 0.3f;
-        a.step[0] = step(0.08f, 0.04f, 0.30f, 11, 24.0f, 0.0f);
+        a.comboWindow = 0.25f;
+        a.projectileSpeed = 52;
+        a.step[0] = step(0.06f, 0.04f, 0.24f, 11, 24.0f, 0.0f);
         a.step[0].stagger = false;
-        a.step[1] = step(0.0f, 0.0f, 0.9f, 0, 0, 0);  // the vent: no shot
+        a.step[1] = step(0.0f, 0.0f, 0.68f, 0, 0, 0);
     }
     {  // Sword: the classic combo (enemies, guards); mirrors actionDuration / inHitWindow in character.cpp
         BasicAttack& a = b[size_t(AttackStyle::Sword)];

@@ -575,7 +575,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};               // fur
         m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
-        m[SKIN] = {colour(C_SKIN), 0.56f, 0, 0, 4};
+        m[SKIN] = {colour(C_SKIN), 0.52f, 0, 0, 4};
         m[FLESH] = m[SKIN];
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].hideUnderwear = a.equipment[EQ_TOP] != 0 && a.equipment[EQ_TROUSERS] != 0;
@@ -586,18 +586,18 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     }
     m[CLOTH] = {colour(C_CLOTH), 0.76f, 0, 0, 1};
     m[CLOTH2] = {colour(C_CLOTH2), 0.72f, 0, 0, 1};
-    m[LEATHER] = {colour(C_LEATHER), 0.38f, 0, 0, 3};
+    m[LEATHER] = {colour(C_LEATHER), 0.36f, 0, 0, 3};
     const int metalK = a.colours[C_METAL];
-    m[METAL] = {colour(C_METAL), metalK == 0 ? 0.32f : 0.25f, 1, 0, 2};
-    m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.18f : 0.21f, 1, 0, 2};
+    m[METAL] = {colour(C_METAL), metalK == 0 ? 0.30f : 0.24f, 1, 0, 2};
+    m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.17f : 0.20f, 1, 0, 2};
     m[GLOW] = {colour(C_GLOW), 0.22f, 0, 4.2f, 0};
     m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};
     else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
-    else m[EYES] = {colour(C_EYES), 0.12f, 0, 0, 10};
+    else m[EYES] = {colour(C_EYES), 0.06f, 0, 0, 10};
     if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};
     const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
-    m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.24f, 0, 0, sp == Species::Automaton ? 0 : 4};
+    m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.22f, 0, 0, sp == Species::Automaton ? 0 : 4};
     if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
     m[LASH] = {srgb({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
     if (sp == Species::Human) m[LASH].detailLayer = 2;
@@ -615,11 +615,11 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         relief(FLESH, CM_RUBBER, 0.05f, 1.0f);
     }
     relief(HAIR, CM_HAIR, HAIR_RELIEF_TILE, HAIR_RELIEF_DEPTH);
-    relief(CLOTH, CM_BROCADE, 0.11f, 0.55f);
-    relief(CLOTH2, CM_CANVAS, 0.09f, 0.78f);
-    relief(LEATHER, CM_QUILTED, 0.085f, 0.56f);
-    relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.22f, 0.94f);
-    relief(TRIM, CM_FILIGREE, 0.08f, 0.78f);
+    relief(CLOTH, CM_BROCADE, 0.11f, 0.64f);
+    relief(CLOTH2, CM_CANVAS, 0.09f, 0.84f);
+    relief(LEATHER, CM_QUILTED, 0.085f, 0.66f);
+    relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.22f, 0.96f);
+    relief(TRIM, CM_FILIGREE, 0.08f, 0.86f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)

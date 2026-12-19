@@ -128,6 +128,10 @@ struct Actor {
     int swingId = 0;              // increases with every swing (one hit per target per swing)
     std::vector<int> hitThisSwing;
     bool queuedAttack = false;
+    int queuedSkill = -1;
+    float queuedSkillTimer = 0;
+    float queuedDodgeTimer = 0;
+    bool perfectDodge = false;
     float deadTime = 0;
     float regenDelay = 0;
     float damageMul = 1;          // gear (hero), key level scaling (enemies)
@@ -203,7 +207,7 @@ using Intent = PlayerInput;
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;

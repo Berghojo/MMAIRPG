@@ -503,8 +503,8 @@ vec3 studioFillLight(Surface s, vec3 wp, int type) {
   vec3 metalEnv = studioEnv * f0 * s.metal * (1.0 - s.rough * 0.44) * 1.24;
   float fres = pow(1.0 - clamp(dot(s.N, V), 0.0, 1.0), isHair ? 3.2 : 2.3);
   float rimMask = clamp(dot(s.N, rimDir) * 0.55 + 0.54, 0.0, 1.0);
-  vec3 rimTint = isSkin ? vec3(1.06, 0.94, 0.84) : isHair ? (s.albedo * 2.8 + vec3(0.10, 0.075, 0.06)) : mix(vec3(1.22, 0.94, 0.60), max(s.albedo, vec3(0.28, 0.22, 0.15)) * 1.92, s.metal);
-  float rimAmt = isSkin ? 0.20 : isHair ? 0.14 : mix(0.42, 0.88, s.metal);
+  vec3 rimTint = isSkin ? vec3(1.12, 0.94, 0.80) : isHair ? (s.albedo * 2.8 + vec3(0.10, 0.075, 0.06)) : mix(vec3(1.24, 0.96, 0.62), max(s.albedo, vec3(0.28, 0.22, 0.15)) * 1.98, s.metal);
+  float rimAmt = isSkin ? 0.24 : isHair ? 0.16 : mix(0.44, 0.92, s.metal);
   vec3 rimLight = rimTint * (fres * rimMask * rimAmt);
   vec3 skinSss = vec3(0.0);
   if (isSkin) {

@@ -374,25 +374,36 @@ void main() {
     vec3 cDiff = diffColor * (keyCol * (wrapK * 0.56) + fillCol * (wrapF * 0.34));
     if (mat.shadingModel == 1u) {
       float term = pow(1.0 - clamp(abs(dot(s.N, keyDir)), 0.0, 1.0), 1.8) * wrapK;
-      cDiff += diffColor * vec3(0.95, 0.38, 0.22) * (term * 0.30);
+      cDiff += diffColor * vec3(0.96, 0.40, 0.24) * (term * 0.34);
+      float peach = pow(1.0 - NoV, 3.0) * (0.35 + 0.65 * wrapK);
+      cDiff += (s.albedo * 0.45 + vec3(0.18, 0.12, 0.09)) * (peach * 0.22);
+    } else if (mat.shadingModel == 0u && s.metal < 0.25) {
+      float clothSheen = pow(1.0 - NoV, 3.2) * (1.0 - s.metal) * (0.35 + 0.65 * s.rough) * (0.4 + 0.6 * wrapK);
+      cDiff += (s.albedo * 0.42 + vec3(0.08, 0.07, 0.06)) * (clothSheen * 0.32);
     }
     vec3 Hk = normalize(V + keyDir);
     float NoLk = max(dot(s.N, keyDir), 0.0);
+    float NoHk = max(dot(s.N, Hk), 0.0);
+    float VoHk = max(dot(V, Hk), 0.0);
     float ak = max(a, 0.032);
-    vec3 cSpec = min(D_GGX(max(dot(s.N, Hk), 0.0), ak) * V_SmithGGX(NoV, NoLk, ak) * F_Schlick(f0, max(dot(V, Hk), 0.0)) * NoLk * keyCol * mix(0.14, 1.55, s.metal), vec3(1.8));
+    vec3 cSpec = min(D_GGX(NoHk, ak) * V_SmithGGX(NoV, NoLk, ak) * F_Schlick(f0, VoHk) * NoLk * keyCol * mix(0.14, 1.62, s.metal), vec3(1.85));
+    if (mat.shadingModel == 1u) {
+      float aFine = max(a * 0.28, 0.018);
+      cSpec += min(D_GGX(NoHk, aFine) * V_SmithGGX(NoV, NoLk, aFine) * F_Schlick(vec3(0.028), VoHk) * NoLk * keyCol * 0.22, vec3(0.35));
+    }
     if (mat.shadingModel == 2u) {
       vec3 Bshift = normalize(B + s.N * 0.18);
       float BtHk = dot(Bshift, Hk);
       float anisoK = pow(max(sqrt(max(1.0 - BtHk * BtHk, 0.0)), 0.0), 38.0);
-      cSpec += mix(s.albedo * 1.45, vec3(0.62, 0.44, 0.28), 0.35) * (anisoK * 0.18 * wrapK);
+      cSpec += mix(s.albedo * 1.45, vec3(0.62, 0.44, 0.28), 0.35) * (anisoK * 0.20 * wrapK);
     }
-    float strip = smoothstep(0.06, 0.62, R.y) + 0.80 * smoothstep(0.46, 0.90, dot(R, normalize(keyDir + camUp * 0.38)));
-    float counterStrip = 0.52 * smoothstep(0.38, 0.86, dot(R, normalize(fillDir + camUp * 0.25)));
-    vec3 warmBand = mix(vec3(0.18, 0.15, 0.14), vec3(1.32, 1.08, 0.78), clamp(strip * 0.66 + clamp(R.y * 0.5 + 0.5, 0.0, 1.0) * 0.34, 0.0, 1.0));
-    vec3 mEnv = (warmBand + vec3(0.52, 0.64, 0.80) * counterStrip) * f0 * s.metal * (1.0 - s.rough * 0.38) * 1.65;
+    float strip = smoothstep(0.06, 0.62, R.y) + 0.84 * smoothstep(0.46, 0.90, dot(R, normalize(keyDir + camUp * 0.38)));
+    float counterStrip = 0.56 * smoothstep(0.38, 0.86, dot(R, normalize(fillDir + camUp * 0.25)));
+    vec3 warmBand = mix(vec3(0.18, 0.15, 0.14), vec3(1.36, 1.10, 0.80), clamp(strip * 0.66 + clamp(R.y * 0.5 + 0.5, 0.0, 1.0) * 0.34, 0.0, 1.0));
+    vec3 mEnv = (warmBand + vec3(0.54, 0.66, 0.82) * counterStrip) * f0 * s.metal * (1.0 - s.rough * 0.38) * 1.72;
     float rim = pow(1.0 - NoV, 2.3) * clamp(dot(s.N, rimDir) * 0.55 + 0.56, 0.0, 1.0);
-    vec3 rimCol = mix(s.albedo * 1.18 + vec3(0.14, 0.11, 0.09), max(s.albedo, vec3(0.38, 0.29, 0.18)) * 2.15, s.metal);
-    vec3 cRim = rimCol * (rim * mix(0.18, 0.95, s.metal));
+    vec3 rimCol = mix(s.albedo * 1.18 + vec3(0.14, 0.11, 0.09), max(s.albedo, vec3(0.38, 0.29, 0.18)) * 2.20, s.metal);
+    vec3 cRim = rimCol * (rim * mix(0.20, 0.98, s.metal));
     direct += (cDiff + cSpec + mEnv + cRim) * charGain * (0.50 + 0.50 * s.ao);
   }
 

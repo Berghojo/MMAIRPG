@@ -6900,4 +6900,83 @@ TEST("Bewegung: Autorenszene erlaubt Stufen, Schwellen, tiefe Lagen, Wandgleiten
     CHECK(sim.player().anim.pos.z > 2.6f);
 }
 
+TEST("Kampf: perfektes Ausweichen erstattet Energie, fuellt Schwung und meldet PerfectDodge") {
+    SimFixture f;
+    const Vec2 start = f.sim->findSpawn(0, 0);
+    f.sim->spawnPlayer("P", start, game::ClassId::Klinge);
+    game::Actor foe;
+    foe.id = 9001;
+    foe.faction = game::Faction::Hostile;
+    foe.hp = foe.maxHp = 120;
+    foe.anim.pos = {start.x, f.hf.height(start.x, start.y + 1.2f), start.y + 1.2f};
+    foe.anim.yaw = PI;
+    foe.anim.action = game::Action::Attack1;
+    foe.anim.actionTime = 0.18f;
+    foe.anim.attackStyle = game::AttackStyle::Sword;
+    foe.anim.attackStep = 0;
+    f.sim->actors().push_back(foe);
 
+    game::PlayerInput in;
+    in.move = {0.0f, 1.0f};
+    in.dodge = true;
+    f.sim->update(1.0f / 60.0f, in);
+    const float energyAfterDodge = f.sim->player().energy;
+    bool sawPerfect = false;
+    auto checkEvents = [&] {
+        for (const auto& ev : f.sim->events())
+            if (ev.type == game::CombatEvent::PerfectDodge && ev.target == f.sim->player().id) sawPerfect = true;
+    };
+    checkEvents();
+    for (int i = 0; i < 12; ++i) {
+        f.sim->update(1.0f / 60.0f, {});
+        checkEvents();
+    }
+    CHECK(sawPerfect);
+    CHECK(f.sim->player().energy >= energyAfterDodge);
+    CHECK_NEAR(f.sim->player().momentum, 1.0f, 1e-4f);
+}
+
+TEST("Kampf: gepufferte Faehigkeit loest direkt nach der Ausweichrolle aus") {
+    SimFixture f;
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Schuetze);
+    game::PlayerInput dodgeIn;
+    dodgeIn.dodge = true;
+    f.sim->update(1.0f / 60.0f, dodgeIn);
+    for (int i = 0; i < 8; ++i) f.sim->update(1.0f / 60.0f, {});
+    game::PlayerInput skillIn;
+    skillIn.skill = 4;
+    f.sim->update(1.0f / 60.0f, skillIn);
+    bool fired = false;
+    for (int i = 0; i < 12; ++i) {
+        f.sim->update(1.0f / 60.0f, {});
+        if (f.sim->player().anim.action == game::Action::Skill) fired = true;
+    }
+    CHECK(fired);
+}
+
+TEST("Projektile: Faehigkeitsprojektile erzeugen SkillImpact und Trefferstopp") {
+    SimFixture f;
+    const Vec2 start = f.sim->findSpawn(0, 0);
+    f.sim->spawnPlayer("P", start, game::ClassId::Schuetze);
+    game::Actor foe;
+    foe.id = 9002;
+    foe.faction = game::Faction::Hostile;
+    foe.hp = foe.maxHp = 200;
+    foe.anim.pos = {start.x, f.hf.height(start.x, start.y + 6.0f), start.y + 6.0f};
+    f.sim->actors().push_back(foe);
+
+    game::PlayerInput in;
+    in.aim = {0.0f, 1.0f};
+    in.skill = 4;
+    f.sim->update(1.0f / 60.0f, in);
+    bool sawImpact = false;
+    bool sawHitStop = false;
+    for (int i = 0; i < 45; ++i) {
+        f.sim->update(1.0f / 60.0f, {});
+        for (const auto& ev : f.sim->events())
+            if (ev.type == game::CombatEvent::SkillImpact && ev.skill == 4) sawImpact = true;
+        if (const game::Actor* target = f.sim->find(9002); target && target->hitStop > 0.0f) sawHitStop = true;
+    }
+    CHECK(sawImpact);
+    CHECK(sawHitStop);
+}

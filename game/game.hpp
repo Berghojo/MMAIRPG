@@ -356,6 +356,13 @@ private:
         float gravity;
     };
     std::vector<Spark> sparks_;
+    struct FlashLight {
+        mm::Vec3 pos;
+        float radius;
+        mm::Vec3 color;
+        float age, life;
+    };
+    std::vector<FlashLight> flashLights_;
     float legFxTimer_ = 0.0f;
     struct FloatText {
         enum Kind : uint8_t { Damage, Big, Heal, Absorb, SkillName };
@@ -364,12 +371,11 @@ private:
         uint32_t color;
         float age;
         Kind kind = Damage;
-        float drift = 0;  // sideways drift (-1..1) so numbers of a flurry fan out
+        float drift = 0;
     };
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
-    // action camera: mouse look while captured; holding RMB locks onto the enemy nearest the crosshair
     bool captureClick_ = false;
     int lockTarget_ = 0;
     mm::Vec3 camFocus_;
@@ -378,14 +384,16 @@ private:
     int activeIndoorStorey_ = -1;
     bool wasInside_ = false;
     float shake_ = 0;
-    // per-actor visual state (client only): hit-stop, steam bursts, the death impact
+    mm::Vec3 camKick_{0, 0, 0};
+    float fovKick_ = 0;
     struct ActorFx {
-        float freeze = 0;  // hit-stop seconds still to hold the animation
-        float lag = 0;     // seconds the animation runs behind the sim (caught up at 1.6x after the hold)
+        float freeze = 0;
+        float lag = 0;
+        float hitFlash = 0;
         Action action = Action::None;
-        float lastTime = 0;           // sim actionTime last frame
-        float lastHit[2] = {-1, -1};  // SteamDrive::sinceHit last frame (main, off hand)
-        int lod = -1;                 // LOD drawn last frame (hysteresis of characterLod)
+        float lastTime = 0;
+        float lastHit[2] = {-1, -1};
+        int lod = -1;
     };
     /** Characters drawn this frame (party, enemies, showcase; the crowd counts its own): per LOD and triangles. */
     struct CharacterStats {

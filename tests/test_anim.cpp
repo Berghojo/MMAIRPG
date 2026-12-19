@@ -1142,3 +1142,87 @@ TEST("Animation: fluessiges Kurvenlegen, Becken-Oberkoerper-Entkopplung und Schw
     CHECK(diagPelvisYaw > 0.08f);
     CHECK(std::abs(diagChestYaw) < std::abs(diagPelvisYaw));
 }
+
+TEST("Schuetze: Zielfernrohr liegt bei gezielten Schuessen am Auge und hoeher als beim Hueftfaecher") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground ground{&hf};
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    auto evalAt = [&](game::Action action, game::SkillAnim skill, float at) {
+        game::CharacterState s;
+        s.pos = {0, ground.height(0, 0), 0};
+        s.weapon = uint8_t(game::Weapon::Rifle);
+        s.weaponDrawn = 1.0f;
+        s.attackStyle = game::AttackStyle::Rifle;
+        s.attackStep = 0;
+        s.action = action;
+        s.skillAnim = skill;
+        s.actionTime = at;
+        Pose pose;
+        Mat4 root;
+        anim.evaluate(s, ground, pose, root);
+        std::vector<Mat4> world;
+        computeWorld(rig.skel, pose, root, world);
+        const Mat4& hand = world[size_t(rig.hand[1])];
+        const Mat4& head = world[size_t(rig.head)];
+        const Vec3 ocular = hand.transformPoint({0.0f, 0.074f, -0.11f});
+        const Vec3 eye = head.transformPoint({-0.03f, 0.08f, 0.08f});
+        const float headRollX = head.transformDir({0.0f, 1.0f, 0.0f}).x;
+        return std::tuple<Vec3, Vec3, float>{ocular, eye, headRollX};
+    };
+
+    const auto [scopeOc, scopeEye, scopeRoll] = evalAt(game::Action::Skill, game::SkillAnim::ScopeShot, 0.35f);
+    const auto [slugOc, slugEye, slugRoll] = evalAt(game::Action::Skill, game::SkillAnim::SlugBlast, 0.18f);
+    const auto [shotOc, shotEye, shotRoll] = evalAt(game::Action::Attack1, game::SkillAnim::None, 0.05f);
+    const auto [hipOc, hipEye, hipRoll] = evalAt(game::Action::Skill, game::SkillAnim::HipFan, 0.18f);
+
+    CHECK(length(scopeOc - scopeEye) < 0.38f);
+    CHECK(length(slugOc - slugEye) < 0.38f);
+    CHECK(length(shotOc - shotEye) < 0.38f);
+    CHECK((shotEye.y - shotOc.y) < (hipEye.y - hipOc.y) - 0.12f);
+    CHECK(scopeRoll < -0.1f);
+    CHECK(shotRoll < -0.1f);
+    CHECK(std::abs(hipRoll) < 0.05f);
+}
+
+TEST("Idle-Ebene: vier Klassen zeigen mit gezogener Waffe eigene Kampfhaltungen") {
+    Heightfield hf;
+    hf.seed = 1337;
+    const game::Ground ground{&hf};
+    const game::HumanoidAnimator anim;
+    const auto& rig = game::humanoidRig();
+    struct Loadout {
+        game::Weapon weapon;
+        game::Offhand offhand;
+        game::AttackStyle style;
+    };
+    const Loadout loadouts[4] = {
+        {game::Weapon::Sabre, game::Offhand::TowerShield, game::AttackStyle::SabreShield},
+        {game::Weapon::LanternStaff, game::Offhand::None, game::AttackStyle::LanternStaff},
+        {game::Weapon::Cleaver, game::Offhand::Cleaver, game::AttackStyle::DualCleaver},
+        {game::Weapon::Rifle, game::Offhand::None, game::AttackStyle::Rifle},
+    };
+    std::array<Pose, 4> poses;
+    for (int i = 0; i < 4; ++i) {
+        game::CharacterState s;
+        s.pos = {0, ground.height(0, 0), 0};
+        s.seed = 42;
+        s.time = 2.5f;
+        s.weapon = uint8_t(loadouts[i].weapon);
+        s.offhand = uint8_t(loadouts[i].offhand);
+        s.attackStyle = loadouts[i].style;
+        s.weaponDrawn = 1.0f;
+        Mat4 root;
+        anim.evaluate(s, ground, poses[size_t(i)], root);
+    }
+    for (int i = 0; i < 4; ++i)
+        for (int j = i + 1; j < 4; ++j) {
+            float rotDiff = 0.0f, offDiff = 0.0f;
+            poseDelta(poses[size_t(i)], poses[size_t(j)], rotDiff, offDiff);
+            CHECK(rotDiff > 0.12f || offDiff > 0.02f);
+        }
+    CHECK(rig.chest >= 0);
+}
+
+
