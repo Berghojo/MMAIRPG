@@ -1218,10 +1218,8 @@ const char* archetypeName(Archetype a) {
 
 namespace {
 constexpr int GLOW_AMBER = 0;
-constexpr int GLOW_LANTERN = 1;
 constexpr int GLOW_AETHER = 3;
 constexpr int BLACKENED_BRONZE = 6;
-constexpr int DARK_STEEL = 1;
 constexpr int SADDLE_LEATHER = 2;
 constexpr int OXBLOOD_COAT = 16;
 constexpr int NATURAL_ROSE_LIPS = 1;

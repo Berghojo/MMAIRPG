@@ -14,7 +14,6 @@ namespace {
 
 using C = WardrobeChoice;
 constexpr BuildFilter FEM = BuildFilter::Feminine;
-constexpr BuildFilter MASC = BuildFilter::Masculine;
 constexpr int MAX_UNIQUE_ATTEMPTS = 96;
 
 constexpr uint8_t H(Hair h) { return uint8_t(h); }

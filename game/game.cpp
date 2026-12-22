@@ -531,7 +531,7 @@ void Game::rebuildNpcsForMap() {
     }
     if (opts_.npcs > 0 && map_.info().townsfolk > 0.0f && authoredMap_.loaded && !authoredMap_.cityNav.nodes.empty()) {
         NpcWorld nw;
-        nw.colliders = [this](float, float, float, std::vector<Collider>&) {};
+        nw.colliders = [](float, float, float, std::vector<Collider>&) {};
         nw.blocked = [this](float x, float z) {
             float hy = 0.0f;
             return !authoredMap_.collision.groundHeight(x, z, 20.0f, 25.0f, hy);

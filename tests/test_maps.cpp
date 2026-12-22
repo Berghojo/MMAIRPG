@@ -577,10 +577,15 @@ TEST("Fenster: Gebaeudeglas ist BLEND mit RGBA-Textur und beleuchtete Raeume hab
     const std::string scenePath = game::resolveAssetPath("maps/innenstadt/scene.json");
     CHECK(mm::loadAuthoredScene(scenePath, sc));
     CHECK(sc.lights.size() >= 200u);
-    int indoorLights = 0;
-    for (const mm::AuthoredLight& light : sc.lights)
-        if (light.pos.x > -14.0f && light.pos.x < 13.0f && light.pos.z > -96.0f && light.pos.z < -84.0f && light.pos.y >= 30.0f) ++indoorLights;
-    CHECK(indoorLights >= 1);
+    constexpr float MIN_LIT_BUILDING_SHARE = 0.9f;
+    const auto hasIndoorLight = [&sc](const mm::AuthoredBuilding& building) {
+        return std::any_of(sc.lights.begin(), sc.lights.end(), [&building](const mm::AuthoredLight& light) {
+            return light.pos.y > building.baseY && light.pos.y < building.roofY && building.containsXZ(light.pos.x, light.pos.z);
+        });
+    };
+    CHECK(!sc.buildings.empty());
+    const auto litBuildings = std::count_if(sc.buildings.begin(), sc.buildings.end(), hasIndoorLight);
+    CHECK(float(litBuildings) >= MIN_LIT_BUILDING_SHARE * float(sc.buildings.size()));
 }
 
 TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen fuer die Skyline") {
