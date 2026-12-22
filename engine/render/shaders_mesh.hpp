@@ -775,16 +775,16 @@ void main() {
   } else if (type == 10) {
     float r = length(v_uv);
     float ang = atan(v_uv.y, v_uv.x);
-    float iris = smoothstep(0.58, 0.48, r);
+    float iris = smoothstep(0.63, 0.53, r);
     float pupil = smoothstep(0.22, 0.16, r);
-    float limbal = smoothstep(0.38, 0.54, r) * iris;
+    float limbal = smoothstep(0.38, 0.58, r) * iris;
     float fibers = 0.5 + 0.28 * sin(ang * 24.0 + r * 8.0) + 0.22 * sin(ang * 41.0 - r * 14.0);
     float collarette = exp(-pow((r - 0.27) / 0.06, 2.0));
     float caustic = smoothstep(0.18, -0.34, v_uv.y) * smoothstep(0.16, 0.44, r) * (1.0 - limbal * 0.68);
-    vec3 irisBase = v_albedoRough.rgb * (0.64 + 0.60 * fibers) * (1.0 - 0.68 * limbal);
+    vec3 irisBase = v_albedoRough.rgb * (0.56 + 0.30 * fibers) * (1.0 - 0.78 * limbal);
     vec3 irisCol = mix(irisBase, irisBase * vec3(1.22, 0.98, 0.74) + vec3(0.08, 0.05, 0.02), collarette * 0.48);
-    irisCol *= 1.0 + 0.64 * caustic;
-    float lidShadow = mix(0.48, 1.0, smoothstep(0.52, -0.14, v_uv.y));
+    irisCol *= 1.0 + 0.50 * caustic;
+    float lidShadow = mix(0.22, 1.0, smoothstep(0.46, -0.04, v_uv.y));
     vec3 sclera = mix(vec3(0.76, 0.74, 0.72), vec3(0.68, 0.58, 0.56), smoothstep(0.56, 0.96, r));
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
     float glint1 = smoothstep(0.085, 0.024, length(v_uv - vec2(-0.15, 0.16)));

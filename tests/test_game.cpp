@@ -1463,7 +1463,7 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         game::sculpt::Sculptor S(game::archetypeAppearance(a));
         if (!S.mh) continue;
         game::sculpt::sculptCharacter(S);
-        const float y = (S.P(r.pelvis, {0, 0.12f, 0}).y + S.P(r.chest, {0, -0.05f, 0}).y) * 0.5f;
+        const float y = (S.P(r.pelvis, {0, 0.12f, 0}).y + S.P(r.chest, {0, -0.09f, 0}).y) * 0.5f;
         const float skinZ = firstZ(S, [](const game::sculpt::Layer& L) { return L.equip < 0; }, 0.0f, y);
         const float topZ = S.garments[game::EQ_TOP] ? garmentFrontZ(S, 0.0f, y) : firstZ(S, top, 0.0f, y);
         const bool bareMidriff = game::equippedItem(S.look, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF;
@@ -6036,7 +6036,7 @@ TEST("Gesicht: neutrale Korrekturen lassen Hash, Zufallsfiguren und Vertices unv
     for (size_t i = 0; i < positions.size(); ++i) CHECK(mm::length(positions[i] - before[i]) == 0.0f);
 }
 
-TEST("Gesicht: Brauen- und Lidblende bleibt auf Schuetze und Schuetzin beschraenkt") {
+TEST("Gesicht: Klassen haben weiche Brauen, Lidschatten nur die Schuetzin, Voreinstellungen keins von beiden") {
     if (!game::humanBodyAvailable()) return;
     struct BlendCount {
         size_t soft = 0, shadow = 0;
@@ -6056,7 +6056,7 @@ TEST("Gesicht: Brauen- und Lidblende bleibt auf Schuetze und Schuetzin beschraen
     const BlendCount gunslinger = blendOfLook(game::archetypeAppearance(game::Archetype::Gunslinger));
     CHECK_EQ(neutral.soft, size_t(0));
     CHECK_EQ(neutral.shadow, size_t(0));
-    CHECK_EQ(hero.soft, size_t(0));
+    CHECK(hero.soft > 0);
     CHECK_EQ(hero.shadow, size_t(0));
     CHECK(gunslinger.soft > 0);
     CHECK(gunslinger.shadow > 0);
@@ -6076,6 +6076,7 @@ TEST("Gesicht: Wangenpartie verschlankt den Kiefer und laesst die Kopfgroesse") 
     };
     game::Appearance slim = game::archetypeAppearance(game::Archetype::Gunslinger);
     slim.equipment = {};
+    slim.set(game::SL_JOWL_SLIM, 0.92f);
     game::Appearance full = slim;
     full.set(game::SL_JOWL_SLIM, 128.0f / 255.0f);
     const game::HumanBody slimBody = game::buildHumanBody(slim), fullBody = game::buildHumanBody(full);

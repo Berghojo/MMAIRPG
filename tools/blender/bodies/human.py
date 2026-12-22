@@ -110,45 +110,62 @@ def pectorals(body, amount):
     inflate(body, centre + (0.0, -0.095, 0.0), (0.085, 0.025, 0.062), -amount * 0.40, body.weight(("chest", "spine")))
 
 
-def lift_mouth_corners(body, nose, mask, lift):
-    """A relaxed mouth: the corners sit level with the middle of the lips instead of drooping."""
-    grab(body, (0.023, nose[1] - 0.031, nose[2] - 0.022), (0.015, 0.011, 0.020), (0.0, lift, 0.0), mask)
+def nose_tip(body):
+    head = body.joint("head")
+    return landmark_front(body, (0.0, 0.006), (head[1] - 0.05, head[1] + 0.10))
 
 
-def slim_nose(body, nose, mask, wings):
-    grab(body, (0.013, nose[1] - 0.006, nose[2] - 0.014), (0.011, 0.014, 0.016), (-wings, 0.0, 0.0), mask)
+class FaceBrush:
+    """Strokes placed in millimetres from the nose tip (x outward, y up, z forward), so they stay on their feature."""
+
+    def __init__(self, body):
+        self.body = body
+        self.mask = body.weight(("head",))
+        self.tip = nose_tip(body) * np.array([0.0, 1.0, 1.0])
+
+    def pull(self, at, radii, move):
+        centre = self.tip + np.array(at) * 0.001
+        grab(self.body, centre, np.array(radii) * 0.001, np.array(move) * 0.001, self.mask, symmetric=at[0] > 0)
+
+
+def sculpt_nose(face, wings, bridge, tip_lift):
+    face.pull((15, -5, -16), (10, 11, 15), (-wings, 0.3, 0.0))
+    face.pull((9, 18, -16), (8, 18, 12), (-bridge, 0.0, 0.4))
+    face.pull((0, -2, -2), (13, 9, 12), (0.0, tip_lift, 0.0))
+
+
+def sculpt_mouth(face, line, bow, upper, lower, corners):
+    """`line` is where the lips meet below the nose tip; the bow peaks, lip volumes and corners hang off it."""
+    face.pull((6, line + 9, -9), (6, 5, 10), (0.0, bow, 0.4))
+    face.pull((0, line + 9, -9), (3.5, 4, 8), (0.0, -bow * 0.5, -0.3))
+    face.pull((7, line + 4.5, -10), (12, 5, 9), (0.0, 0.0, upper))
+    face.pull((0, line - 7, -12), (15, 6, 9), (0.0, 0.0, lower))
+    face.pull((25, line, -23), (9, 8, 12), (-0.6, corners, 0.0))
+    face.pull((0, line, -12), (6, 5, 10), (0.0, -0.9, 0.2))
+    face.pull((11, line, -13), (7, 5, 10), (0.0, 0.7, 0.0))
 
 
 def sculpt_face_male(body):
-    head = body.joint("head")
-    mask = body.weight(("head",))
-    nose = landmark_front(body, (0.0, 0.015), (head[1] + 0.03, head[1] + 0.13))
-    chin_y = nose[1] - 0.072
-    brow_y = nose[1] + 0.044
-    jaw_y = nose[1] - 0.052
-    grab(body, (0.026, brow_y, nose[2] - 0.022), (0.032, 0.015, 0.028), (0.0, -0.002, 0.0055), mask)
-    grab(body, (0.052, nose[1] + 0.006, nose[2] - 0.036), (0.026, 0.020, 0.026), (0.0035, 0.002, 0.0035), mask)
-    grab(body, (0.046, nose[1] - 0.026, nose[2] - 0.044), (0.024, 0.022, 0.026), (-0.0045, 0.0, -0.003), mask)
-    grab(body, (0.052, jaw_y, nose[2] - 0.060), (0.028, 0.025, 0.032), (0.0045, -0.002, 0.002), mask)
-    grab(body, (0.0, chin_y, nose[2] - 0.024), (0.028, 0.020, 0.026), (0.0, -0.002, 0.005), mask, symmetric=False)
-    lift_mouth_corners(body, nose, mask, 0.0030)
-    slim_nose(body, nose, mask, 0.0022)
+    face = FaceBrush(body)
+    face.pull((22, 47, -24), (24, 11, 18), (0.0, -0.8, 2.2))
+    face.pull((47, 8, -38), (20, 15, 22), (1.6, 1.5, 2.4))
+    face.pull((42, -24, -44), (20, 17, 24), (-2.4, 0.0, -0.8))
+    face.pull((55, -42, -72), (22, 20, 28), (3.4, -1.5, 0.5))
+    face.pull((13, -62, -24), (14, 13, 18), (1.6, 0.0, 1.4))
+    face.pull((0, -60, -18), (18, 13, 18), (0.0, -0.8, 2.6))
+    sculpt_nose(face, wings=1.8, bridge=0.8, tip_lift=1.2)
+    sculpt_mouth(face, line=-30.5, bow=0.8, upper=0.8, lower=0.3, corners=1.6)
 
 
 def sculpt_face_female(body):
-    head = body.joint("head")
-    mask = body.weight(("head",))
-    nose = landmark_front(body, (0.0, 0.015), (head[1] + 0.03, head[1] + 0.13))
-    chin_y = nose[1] - 0.068
-    jaw_y = nose[1] - 0.046
-    grab(body, (0.046, nose[1] + 0.010, nose[2] - 0.032), (0.024, 0.018, 0.024), (0.003, 0.003, 0.0045), mask)
-    grab(body, (0.044, nose[1] - 0.022, nose[2] - 0.042), (0.024, 0.022, 0.026), (-0.0045, 0.001, -0.002), mask)
-    grab(body, (0.046, jaw_y, nose[2] - 0.056), (0.028, 0.026, 0.032), (-0.0055, 0.003, 0.0), mask)
-    grab(body, (0.0, chin_y, nose[2] - 0.022), (0.022, 0.018, 0.024), (0.0, 0.0015, 0.0025), mask, symmetric=False)
-    grab(body, (0.010, nose[1] + 0.002, nose[2] - 0.008), (0.012, 0.016, 0.016), (-0.002, 0.0015, -0.001), mask)
-    grab(body, (0.0, nose[1] - 0.030, nose[2] - 0.014), (0.020, 0.011, 0.014), (0.0, 0.0015, 0.0025), mask, symmetric=False)
-    lift_mouth_corners(body, nose, mask, 0.0022)
-    slim_nose(body, nose, mask, 0.0012)
+    face = FaceBrush(body)
+    face.pull((34, 48, -28), (18, 10, 18), (0.0, 1.4, 0.8))
+    face.pull((44, 6, -37), (19, 15, 21), (1.0, 2.0, 2.4))
+    face.pull((41, -26, -44), (19, 17, 23), (-1.8, 0.0, 0.0))
+    face.pull((50, -44, -68), (22, 20, 28), (-2.6, 1.5, 0.0))
+    face.pull((0, -62, -21), (14, 12, 16), (0.0, 0.6, 1.4))
+    sculpt_nose(face, wings=2.2, bridge=1.0, tip_lift=1.8)
+    sculpt_mouth(face, line=-33.5, bow=1.6, upper=1.7, lower=1.2, corners=1.8)
 
 
 def shoulder_line(body, lift, upper_chest):

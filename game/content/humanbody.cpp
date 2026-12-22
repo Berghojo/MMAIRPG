@@ -561,6 +561,34 @@ float weightOf(const SkinInfluence& skin, std::initializer_list<int> bones) {
 
 constexpr float LAYOUT_EYE_DISTANCE = 0.064f, EYE_SPACING_WIDENS_EYES = 0.0063f;
 
+constexpr float LASH_ROOT_OVER_EYE_RADIUS = 1.04f;
+constexpr float SHORTEST_LASH_SHARE = 0.42f, LONGEST_LASH_SHARE = 0.86f;
+
+void removeLowerLashes(HumanBody& hb) {
+    std::vector<uint32_t> upper;
+    const auto& vertices = hb.lashes.vertices;
+    const auto& indices = hb.lashes.indices;
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) {
+        const float eyeY = hb.eyeCentre[vertices[indices[t]].px > 0 ? 0 : 1].y;
+        const float meanY = (vertices[indices[t]].py + vertices[indices[t + 1]].py + vertices[indices[t + 2]].py) / 3.0f;
+        if (meanY > eyeY) upper.insert(upper.end(), indices.begin() + ptrdiff_t(t), indices.begin() + ptrdiff_t(t + 3));
+    }
+    hb.lashes.indices = std::move(upper);
+}
+
+void shortenLashes(HumanBody& hb, const Appearance& look) {
+    const float keptShare = SHORTEST_LASH_SHARE + (LONGEST_LASH_SHARE - SHORTEST_LASH_SHARE) * look.s(SL_LASHES);
+    const float root = hb.eyeRadius * LASH_ROOT_OVER_EYE_RADIUS;
+    for (MeshVertex& v : hb.lashes.vertices) {
+        const Vec3 eye = hb.eyeCentre[v.px > 0 ? 0 : 1];
+        const Vec3 fromEye = Vec3{v.px, v.py, v.pz} - eye;
+        const float distance = length(fromEye);
+        if (distance <= root) continue;
+        const Vec3 trimmed = eye + fromEye * ((root + (distance - root) * keptShare) / distance);
+        v.px = trimmed.x, v.py = trimmed.y, v.pz = trimmed.z;
+    }
+}
+
 float layoutEyeDistance(const Appearance& look, float eyeDistance) {
     if (!faceCorrectiveOf(look).active()) return eyeDistance;
     return eyeDistance - EYE_SPACING_WIDENS_EYES * look.c(SL_EYE_SPACING);
@@ -861,6 +889,8 @@ HumanBody buildHumanBody(const Appearance& look) {
             rs[s] = std::max(rs[s], length(Vec3{mv.px, mv.py, mv.pz} - hb.eyeCentre[size_t(s)]));
         }
         hb.eyeRadius = (rs[0] + rs[1]) * 0.5f;
+        removeLowerLashes(hb);
+        shortenLashes(hb, look);
         for (MeshVertex& mv : hb.eyes.vertices) {
             const Vec3 rel = Vec3{mv.px, mv.py, mv.pz} - hb.eyeCentre[mv.px > 0 ? 0 : 1];
             mv.u = rel.x / hb.eyeRadius;

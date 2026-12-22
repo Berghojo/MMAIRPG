@@ -43,7 +43,8 @@ README.md (German) describes features and architecture; this file covers how to 
   sheet): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
   sculpt (`FigureProportions`, humanbody.cpp); `heightScale()` makes up for the shorter torso. Garments are authored on bodies
   exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
-  slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) on top of `sculpt_face_*`; judge them with
+  slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
+  millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with
   `--studio --nackt --turnaround --licht voll --showcase <n> --camera 12,3,0.5`.
 - The heavy cuirass is closed by `gorget_yoke` and `gorget_collar` (`armour/gorget_heavy.py`), authored on an unrolled height scale
   that `ontoYoke` (armour_heavy.cpp) domes from the breastplate's upper ring to the neck and keeps clear of the skin. The standing
