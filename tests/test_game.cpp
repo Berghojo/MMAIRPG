@@ -1849,7 +1849,7 @@ TEST("Haare: MakeHuman-Kopf - Oberkopf bedeckt, Stirn frei") {
                 if (std::abs(q.x) > 0.02f) continue;
                 const bool covered = L.eval({v.px, v.py, v.pz}, 0) < 0;
                 if (q.y > crown - 0.02f) top++, topCovered += covered;
-                if (q.z > 0.05f && q.y > S.mh->eyeMid.y + 0.015f && q.y < S.mh->eyeMid.y + 0.045f) brow++, browCovered += covered;
+                if (q.z > 0.05f && q.y > S.mh->eyeMid.y + 0.015f * S.mh->syUp && q.y < S.mh->eyeMid.y + 0.045f * S.mh->syUp) brow++, browCovered += covered;
             }
             checkedLayer = true;
             break;
@@ -1869,7 +1869,8 @@ TEST("Haare: MakeHuman-Kopf - Oberkopf bedeckt, Stirn frei") {
                 const Vec3 q = toHead.transformPoint(p);
                 if (std::abs(q.x) > 0.02f) continue;
                 if (q.y > crown - 0.02f) top++, topCovered += nearHair(p, 0.028f);
-                if (q.z > 0.05f && q.y > S.mh->eyeMid.y + 0.008f && q.y < S.mh->eyeMid.y + 0.022f) brow++, browCovered += nearHair(p, 0.006f);
+                if (q.z > 0.05f && q.y > S.mh->eyeMid.y + 0.008f * S.mh->syUp && q.y < S.mh->eyeMid.y + 0.022f * S.mh->syUp)
+                    brow++, browCovered += nearHair(p, 0.006f * S.mh->syUp);
             }
         }
         CHECK(top > 0 && topCovered == top);
@@ -6000,8 +6001,8 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
         float eyeLow, eyeHigh, mouthLow, mouthHigh, referenceHeight, referenceWidth;
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
-    const Band bands[] = {{game::Archetype::Hero, 0.425f, 0.46f, 0.36f, 0.395f, 0.22094f, 0.13608f},
-                          {game::Archetype::Gunslinger, 0.445f, 0.475f, 0.345f, 0.375f, 0.22703f, 0.15061f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.19347f, 0.12615f},
+                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.20923f, 0.14530f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};

@@ -81,7 +81,7 @@ bool emitHairAsset(Sculptor& S, const std::string& name, float maxY, bool dualBo
         if (dualBoneTail && piece.slot == HAIR) {
             piece.bone2 = S.r.chest;
             piece.ga = S.P(S.r.head, {0.0f, 0.14f, -0.10f});
-            piece.gb = S.P(S.r.chest, {0.0f, 0.04f, -0.14f});
+            piece.gb = S.P(S.r.chest, {0.0f, 0.10f, -0.14f});
             piece.w2a = 0.0f;
             piece.w2b = 0.85f;
         }

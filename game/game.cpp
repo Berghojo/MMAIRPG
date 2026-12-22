@@ -2414,7 +2414,7 @@ void Game::updateCamera(float dt) {
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
     const bool flying = !portrait && p.steamBoosting;
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
-    const float focusH = portrait ? (camDist_ < 1.2f ? 1.66f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : (flying ? 1.72f : 1.55f);
+    const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : (flying ? 1.72f : 1.55f);
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
     const float k = portrait ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
     camFocus_ = camFocus_ + (target - camFocus_) * k;

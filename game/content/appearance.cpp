@@ -224,7 +224,8 @@ Weapon Appearance::weapon() const { return item(EQ_WEAPON) ? Weapon(itemInfo(ite
 Offhand Appearance::offhand() const { return item(EQ_OFFHAND) ? Offhand(itemInfo(item(EQ_OFFHAND)).piece) : Offhand::None; }
 
 float Appearance::heightScale() const {
-    const float base = species == Species::Automaton ? 1.06f : species == Species::Ratfolk ? 0.92f : 1.0f;
+    constexpr float STATURE_OF_SHORTER_TORSO = 1.045f;
+    const float base = species == Species::Automaton ? 1.06f : species == Species::Ratfolk ? 0.92f : STATURE_OF_SHORTER_TORSO;
     // MakeHuman bodies are fitted to the rig's hip height, which makes the feminine base mesh (shorter legs
     // relative to its stature) about 1.82 m against 1.76 m for the masculine one: scale it back to ~1.69 m
     const float fem = species == Species::Human ? std::clamp((s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f) : 0.0f;
