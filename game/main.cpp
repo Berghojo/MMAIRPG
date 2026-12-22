@@ -97,8 +97,9 @@ void usage() {
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
-        "  --kunststil <A|B|C|D>     Bildstil (im Spiel F4 schaltet weiter): A Grounded (Standard), B Stylized PBR,\n"
-        "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric\n"
+        "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"
+        "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
+        "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
@@ -237,7 +238,7 @@ Args parse(int argc, char** argv) {
             const std::string v = val();
             const int style = mm::findArtStyle(v == "concept" ? "konzept" : v);
             if (style < 0) {
-                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D, standard|konzept)\n", v.c_str());
+                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D|E|F, standard|konzept|aetherhaven)\n", v.c_str());
                 std::exit(2);
             }
             a.game.artStyle = style;

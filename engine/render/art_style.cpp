@@ -158,6 +158,49 @@ ArtStyle cyberpunkOverdriveStyle() {
     return s;
 }
 
+ArtStyle aetherhavenStyle() {
+    ArtStyle s;
+    s.key = "F";
+    s.name = "Aetherhaven";
+    s.alias = "aetherhaven";
+    s.summary = "Gemalter Abend wie im Stadtblatt: warmes Licht, violette Schatten, Abendrot, feine Konturen";
+    s.tonemapper = Tonemapper::Painted;
+    s.exposure = 0.98f;
+    s.painterly = 0.55f;
+    s.outline = 0.35f;
+    s.silhouetteGlow = 0.12f;
+    s.glowColour = {1.0f, 0.70f, 0.42f};
+    s.shafts = 0.5f;
+    s.bloomStrength = 0.17f;
+    s.bloomThreshold = 1.2f;
+    s.bloomKnee = 0.6f;
+    s.umberPull = 0.12f;
+    s.saturation = 1.30f;
+    s.shadowTint = {0.92f, 0.91f, 1.10f};
+    s.highlightTint = {1.12f, 1.0f, 0.86f};
+    s.splitLow = 0.05f;
+    s.splitHigh = 0.6f;
+    s.lift = {0.006f, 0.005f, 0.010f};
+    s.contrast = 1.20f;
+    s.vignette = 0.45f;
+    s.fogDensityDay = 1.35f;
+    s.fogDensityNight = 1.2f;
+    s.fogTint = {1.05f, 0.94f, 0.90f};
+    s.hazeAdd = 0.004f;
+    s.albedoDetail = 0.7f;
+    s.simplifyBias = 0.8f;
+    s.normalStrength = 0.85f;
+    s.ambient = 1.1f;
+    s.rim = 0.20f;
+    s.rimColour = {1.0f, 0.82f, 0.58f};
+    s.rimFloor = 0.02f;
+    s.edgeWear = 0.3f;
+    s.skySaturation = 1.25f;
+    s.skyHorizon = {1.0f, 0.66f, 0.40f};
+    s.skyHorizonGlow = 0.25f;
+    return s;
+}
+
 std::string lowercase(std::string text) {
     for (char& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
     return text;
@@ -177,7 +220,7 @@ float smoothstepf(float edge0, float edge1, float x) {
 
 const std::vector<ArtStyle>& artStyles() {
     static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle(),
-                                                  cyberpunkOverdriveStyle()};
+                                                  cyberpunkOverdriveStyle(), aetherhavenStyle()};
     return presets;
 }
 
