@@ -962,6 +962,11 @@ void main() {
       float knee = 0.95 + 0.55 * (1.0 - exp(-(peak - 0.95) / 0.55));
       nonEmissive *= knee / peak;
     }
+    if (type == 4 && u_weather.w < 0.5 && !playtestLighting()) {
+      float shoulder = skinShoulderScale(nonEmissive + ambient);
+      nonEmissive *= shoulder;
+      ambient *= shoulder;
+    }
     direct = nonEmissive + s.emissive;
   }
   if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);

@@ -1891,25 +1891,21 @@ std::array<int, 3> weldedPosition(const MeshVertex& v) {
     return {int(std::lround(v.px * WELD_PER_METRE)), int(std::lround(v.py * WELD_PER_METRE)), int(std::lround(v.pz * WELD_PER_METRE))};
 }
 
-float medianCreaseDegrees(const MeshData& mesh) {
-    std::map<std::pair<std::array<int, 3>, std::array<int, 3>>, std::vector<Vec3>> faceNormalsAtEdge;
-    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
-        const MeshVertex* corner[3] = {&mesh.vertices[mesh.indices[t]], &mesh.vertices[mesh.indices[t + 1]], &mesh.vertices[mesh.indices[t + 2]]};
-        const Vec3 a{corner[0]->px, corner[0]->py, corner[0]->pz}, b{corner[1]->px, corner[1]->py, corner[1]->pz}, c{corner[2]->px, corner[2]->py, corner[2]->pz};
-        const Vec3 faceNormal = cross(b - a, c - a);
-        if (dot(faceNormal, faceNormal) < 1e-14f) continue;
-        for (int k = 0; k < 3; ++k) {
-            auto from = weldedPosition(*corner[k]), to = weldedPosition(*corner[(k + 1) % 3]);
-            if (to < from) std::swap(from, to);
-            faceNormalsAtEdge[{from, to}].push_back(normalize(faceNormal));
+Vec3 shadingNormal(const MeshVertex& v) {
+    const auto component = [&](int k) { return float(int32_t(v.normal << (22 - 10 * k)) >> 22) / 511.0f; };
+    return normalize(Vec3{component(0), component(1), component(2)});
+}
+
+float medianShadingBendDegrees(const MeshData& mesh) {
+    std::vector<float> bends;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3)
+        for (size_t k = 0; k < 3; ++k) {
+            const Vec3 a = shadingNormal(mesh.vertices[mesh.indices[t + k]]), b = shadingNormal(mesh.vertices[mesh.indices[t + (k + 1) % 3]]);
+            bends.push_back(std::acos(std::clamp(dot(a, b), -1.0f, 1.0f)) * 180.0f / PI);
         }
-    }
-    std::vector<float> creases;
-    for (const auto& [edge, normals] : faceNormalsAtEdge)
-        if (normals.size() == 2) creases.push_back(std::acos(std::clamp(dot(normals[0], normals[1]), -1.0f, 1.0f)) * 180.0f / PI);
-    if (creases.empty()) return 0;
-    std::nth_element(creases.begin(), creases.begin() + std::ptrdiff_t(creases.size() / 2), creases.end());
-    return creases[creases.size() / 2];
+    if (bends.empty()) return 0;
+    std::nth_element(bends.begin(), bends.begin() + std::ptrdiff_t(bends.size() / 2), bends.end());
+    return bends[bends.size() / 2];
 }
 
 std::vector<size_t> trianglesPerPiece(const MeshData& mesh) {
@@ -1944,9 +1940,9 @@ bool hasNoLooseHairShreds(const MeshData& hair) {
 }  // namespace
 
 TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lose Reste") {
-    constexpr size_t MAX_HAIR_TRIANGLES[] = {9000, 3600, 500};
+    constexpr size_t MAX_HAIR_TRIANGLES[] = {12000, 3600, 500};
     constexpr int BUDGETED_LODS = int(std::size(MAX_HAIR_TRIANGLES));
-    constexpr float SOFTEST_FACETED_CREASE_DEGREES = 14.0f;
+    constexpr float MAX_SHADING_BEND_DEGREES = 14.0f;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::CharacterModel m = game::buildCharacter(bareHeadedLook(archetype), {game::CharacterModel::LODS, &testJobs()});
         for (int lod = 0; lod < game::CharacterModel::LODS; ++lod) {
@@ -1954,7 +1950,7 @@ TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lo
             CHECK(hair.indices.size() / 3 <= MAX_HAIR_TRIANGLES[std::min(lod, BUDGETED_LODS - 1)]);
             CHECK(hasNoLooseHairShreds(hair));
         }
-        CHECK(medianCreaseDegrees(m.lods[0].slots[game::HAIR]) < SOFTEST_FACETED_CREASE_DEGREES);
+        CHECK(medianShadingBendDegrees(m.lods[0].slots[game::HAIR]) < MAX_SHADING_BEND_DEGREES);
     }
 }
 

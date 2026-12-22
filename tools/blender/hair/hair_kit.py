@@ -2,6 +2,7 @@ import math
 import os
 import sys
 
+import bpy
 import bmesh
 from mathutils import Vector
 

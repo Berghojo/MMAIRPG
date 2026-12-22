@@ -855,6 +855,17 @@ Vec3 unpackNormal10(uint32_t pk) {
     return ln > 1e-5f ? n / ln : Vec3{0.0f, 1.0f, 0.0f};
 }
 
+constexpr float HAIR_VOLUME_SHARE = 0.74f, HAIR_LOCK_OCCLUSION = 0.3f;
+constexpr float TAIL_STARTS_BEHIND_HEAD = 0.115f, TAIL_AXIS_BEHIND_HEAD = 0.165f;
+
+/** Lights a hairstyle as one volume: lock normals lean towards the shape of the head, or of the tail behind it. */
+Vec3 combedNormal(Vec3 lockNormal, Vec3 fromHeadCentre) {
+    const bool onTail = fromHeadCentre.z < -TAIL_STARTS_BEHIND_HEAD;
+    const Vec3 outward = onTail ? Vec3{fromHeadCentre.x, 0.0f, fromHeadCentre.z + TAIL_AXIS_BEHIND_HEAD} : fromHeadCentre;
+    if (dot(outward, outward) < 1e-8f) return lockNormal;
+    return normalize(normalize(outward) * HAIR_VOLUME_SHARE + lockNormal * (1.0f - HAIR_VOLUME_SHARE));
+}
+
 uint8_t heroPieceTag(int slot, uint8_t bone, Vec3 p0) {
     if (slot == HAIR) return 0;
     const HumanoidRig& r = humanoidRig();
@@ -1685,6 +1696,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 v.g = pieceTag(part.equip);
                 if (part.slot == HAIR) {
                     const Vec3 d = Vec3{v.px, v.py, v.pz} - headC;
+                    v.normal = packNormal(combedNormal(unpackNormal10(v.normal), d));
+                    v.ao = uint8_t(std::lround(255.0f - (255.0f - float(v.ao)) * HAIR_LOCK_OCCLUSION));
                     v.u = std::atan2(d.x, d.z) * (1.8f / mm::PI);
                     v.v = 1.2f - d.y * 6.0f + d.z * 1.2f;
                 }

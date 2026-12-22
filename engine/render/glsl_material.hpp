@@ -173,6 +173,12 @@ vec3 skinReliefShade(vec3 reliefNormal, vec3 smoothNormal) {
   return mix(SKIN_RELIEF_SHADE_TINT, vec3(1.0), pow(facing, SKIN_RELIEF_SHADE_POWER));
 }
 
+const float SKIN_BRIGHTEST = 0.46;
+
+float skinShoulderScale(vec3 light) {
+  return SKIN_BRIGHTEST / (SKIN_BRIGHTEST + dot(light, vec3(0.2126, 0.7152, 0.0722)));
+}
+
 void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   if (playtestLighting()) {
     direct = s.emissive;
@@ -233,7 +239,9 @@ const float HAIR_SECONDARY_SPREAD = 0.44;
 const float HAIR_LEAST_EXPONENT = 16.0;
 const float HAIR_GLOSSIEST_EXPONENT = 48.0;
 const float HAIR_AMBIENT_SHEEN = 0.11;
-const float HAIR_SMOOTH_LOBE_SHARE = 0.45;
+const float HAIR_SMOOTH_LOBE_SHARE = 0.88;
+const float HAIR_SHADOW_CLEARANCE = 0.012;
+const float HAIR_SHADOW_TRANSMISSION = 0.28;
 
 float strandHighlight(vec3 T, vec3 H, float exponent) {
   float TdotH = dot(T, H);
@@ -265,7 +273,7 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
   vec3 N = s.N;
   float NoL = dot(N, L);
   float viewDepth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
-  float sh = shadowFactor(wp, N, viewDepth);
+  float sh = mix(HAIR_SHADOW_TRANSMISSION, 1.0, shadowFactor(wp + (L + N) * HAIR_SHADOW_CLEARANCE, N, viewDepth));
   float wrapped = clamp((NoL + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);
   vec3 H = normalize(V + L);
   float gloss = 1.0 - clamp(s.rough, 0.0, 1.0);
