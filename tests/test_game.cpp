@@ -1481,7 +1481,7 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::ITEM_NONE && sch.item(game::EQ_HEAD) == game::IT_GUNNER_HAT);
     CHECK(sch.item(game::EQ_SHOULDERS) == game::IT_CRESTED_PAULDRONS);
     CHECK((game::equippedItem(sch, game::EQ_TOP).variant & (game::TV_TASSETS | game::TV_CROSS_HARNESS)) == (game::TV_TASSETS | game::TV_CROSS_HARNESS));
-    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::IT_DOME_HELM);
+    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::ITEM_NONE);
     CHECK(game::equippedItem(bw, game::EQ_TOP).variant & game::TV_HORN);
     CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_SHORT_FIELD_COAT);
     CHECK((game::equippedItem(fs, game::EQ_TOP).variant & (game::TV_ARMBAND | game::TV_MEDKIT)) == (game::TV_ARMBAND | game::TV_MEDKIT));

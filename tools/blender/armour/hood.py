@@ -30,7 +30,7 @@ def surface(u, v):
     cheek_drape = 0.028 * (v ** 1.8) * (abs(c) ** 1.8) * (1.0 - 0.65 * max(0.0, s))
     drape_folds = 0.0075 * math.sin(ph * 5.0 + 0.5) * (v ** 1.4) + 0.004 * math.cos(ph * 9.0) * (v ** 1.8)
     x = x * (0.98 + 0.08 * v) + (1.0 if x >= 0 else -1.0) * (cheek_drape + drape_folds * 0.6)
-    y = y + dorsal + brow_peak * 0.22 - 0.016 * (1.0 - v) ** 1.8 - 0.028 * (v ** 2.2) * max(0.0, -s)
+    y = y + dorsal + brow_peak * 0.22 - 0.016 * (1.0 - v) ** 1.8 - 0.018 * (v ** 2.2) * max(0.0, -s)
     z = z - back_tip + brow_peak + drape_folds * 0.5
     return (x, y, z), nrm
 

@@ -39,6 +39,9 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
+- The heavy cuirass is closed by `gorget_yoke` and `gorget_collar` (`armour/gorget_heavy.py`), authored on an unrolled height scale
+  that `ontoYoke` (armour_heavy.cpp) domes from the breastplate's upper ring to the neck and keeps clear of the skin. The standing
+  spike plates beside the neck (`pauldron_guard`) are bound to the collarbone so a raised arm does not push them into the head.
 - Skinned garments (class clothing) are hand-modelled on the bind-pose MakeHuman body in `tools/blender/outfits/<name>.py`
   (`mm_garment.py`) and written as `assets/models/outfits/<name>.mmm` (mesh with LODs, material roles) plus `<name>.mmb`
   (per vertex and LOD: up to 4 body vertices with weights, lift along the body normal, slide, optional anchor bone).

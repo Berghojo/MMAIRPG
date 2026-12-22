@@ -19,8 +19,8 @@ RIVET_RADIUS = 0.0055
 
 
 def lame_dome(index):
-    return Dome((0.018, 0.042 - 0.050 * index, 0.0), 1.0,
-                (0.118 + 0.008 * index, 0.112 if index == 0 else 0.076, 0.126 + 0.008 * index))
+    return Dome((0.018, 0.022 - 0.048 * index, 0.0), 1.0,
+                (0.124 + 0.006 * index, 0.070 if index == 0 else 0.062, 0.128 + 0.006 * index))
 
 
 def lame_surface(index):
@@ -31,10 +31,10 @@ def lame_surface(index):
     def surface(u, v):
         center = 1.0 - abs(2.0 * u - 1.0)
         gothic = (0.50 if index == 0 else 0.36) * (center ** 1.25)
-        haute = 0.044 * ((1.0 - v) ** 2.0) * (0.35 + 0.65 * center) if index == 0 else 0.0
-        wing_flare = 0.022 * (v ** 1.8) * (0.25 + 0.75 * center) + 0.014 * ((1.0 - center) ** 2.0) * v
+        haute = 0.010 * ((1.0 - v) ** 2.0) * (0.35 + 0.65 * center) if index == 0 else 0.0
+        wing_flare = 0.046 * (v ** 1.8) * (0.15 + 0.85 * center ** 1.5) + 0.014 * ((1.0 - center) ** 2.0) * v
         keel = 0.020 * (center ** 2.0) * math.sin(math.pi * v * 0.88)
-        flutes = 0.006 * math.cos((2.0 * u - 1.0) * math.pi * 2.0) * math.sin(math.pi * v)
+        flutes = 0.003 * math.cos((2.0 * u - 1.0) * math.pi * 2.0) * math.sin(math.pi * v)
         point, normal = d.at(th0 + (th1 + gothic - th0) * v, (u - 0.5) * 2 * span)
         pt = lifted(point, normal, keel + wing_flare + flutes)
         return (pt[0] + haute * 0.12, pt[1] + haute, pt[2]), normal
@@ -68,7 +68,7 @@ def build(lod):
     arch = [lifted(*cap(0.06 + 0.88 * k / (d["across"] // 2), 0.44), 0.0105) for k in range(d["across"] // 2 + 1)]
     trim.append(sweep(0.0062, arch, 6))
     pt, nrm = cap(0.5, 0.30)
-    trim.append(rivet(lifted(pt, nrm, 0.012), nrm, 0.020, 12))
+    trim.append(rivet(lifted(pt, nrm, 0.012), nrm, 0.015, 12))
     model.add("trim", "ACCENT", trim)
 
 

@@ -143,7 +143,9 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
-    if (emitArmourAsset(S, pauldronAssetName(style), ua, s, {slot, trimSlot, LEATHER}, size / NOMINAL_PAULDRON_SIZE)) return;
+    const float assetScale = size / NOMINAL_PAULDRON_SIZE;
+    if (style != PauldronStyle::Spiked) emitArmourAsset(S, "pauldron_guard", r.shoulder[size_t(s)], s, {slot, trimSlot, LEATHER}, assetScale);
+    if (emitArmourAsset(S, pauldronAssetName(style), ua, s, {slot, trimSlot, LEATHER}, assetScale)) return;
     const bool rounded = style == PauldronStyle::Rounded;
     const float sScale = rounded ? size * 0.90f : size;
     const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : style == PauldronStyle::Winged ? CRESTED_LAME_POINT * 1.15f : 0.0f;

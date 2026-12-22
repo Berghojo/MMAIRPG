@@ -122,6 +122,11 @@ bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strap
     return emitArmourAsset(S, name, S.r.chest, 0, {material, trimSlot, strapSlot}, 1.0f);
 }
 
+bool emitFittedArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles,
+                           const std::function<mm::Vec3(mm::Vec3)>& ontoBody) {
+    return emitPlaced(S, name, bone, 0, roles, ontoBody);
+}
+
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin,
                          float nominalRadius, float lift) {
     return emitPlaced(S, name, bone, 0, roles, [&](mm::Vec3 p) {

@@ -977,7 +977,7 @@ struct Outfit {
         const int bp = plate(slot, lf, gap, ch, sp, 0.2f);
         plateCut(bp, loftCut(lf, ch, waist, false));
         // shoulder line, lower at the back (the Bollwerk's backplate goes up as high as the front)
-        plateCut(bp, S.cut(ch, {0, top - Y(ch) - 0.03f, 0}, {0, 1, heavy ? 0.0f : -0.25f}, 0.004f));
+        plateCut(bp, S.cut(ch, {0, barrel ? HEAVY_BREASTPLATE_TOP : top - Y(ch) - 0.03f, 0}, {0, 1, heavy ? 0.0f : -0.25f}, 0.004f));
         plateCut(bp, S.cone(r.neck, {0, -0.12f, 0.012f}, r.neck, {0, 0.1f, 0.0f}, 0.088f + over, 0.08f + over, 0.012f).sub());
         for (int s = 0; s < 2; ++s) {  // arm openings
             const int ua = r.upperArm[I(s)];
@@ -2209,8 +2209,8 @@ void dressOutfit(Sculptor& S) {
                 outer = o.breastplate(tm, TRIM, 0.016f, false);
                 o.faulds(tm, TRIM, 0.016f, !o.heavy);
                 if (top.variant & TV_TABARD) o.tabard(CLOTH2, 0.0f);
-                if (o.heavy) heavyGorget(S, tm, TRIM);
-                else o.gorget(tm, TRIM, 0.016f);
+                if (o.heavy && !cachedModelAsset("armour/gorget_yoke.mmm")) heavyGorget(S, tm, TRIM);
+                if (!o.heavy) o.gorget(tm, TRIM, 0.016f);
                 break;
             }
             sleeve = sleevesUnless(CLOTH, 0.014f, -0.2f);

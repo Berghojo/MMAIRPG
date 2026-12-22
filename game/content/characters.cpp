@@ -1289,8 +1289,9 @@ Appearance archetypeAppearance(Archetype a) {
             applyFace(p, SCHUETZE_FACE);
             sl(SL_JAW, 0.72f);
             st(SC::Hair, int(Hair::Cropped));
-            wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            st(SC::FacialHair, int(FacialHair::GroomedBeard));
+            wear({IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:

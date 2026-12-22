@@ -1,6 +1,7 @@
 #pragma once
 // Internal to the character generator: signed distance shapes, layers and the sculptor that
 // turns an Appearance into layered SDF surfaces (see characters.cpp for meshing).
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -328,10 +329,13 @@ bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRol
 bool emitHairAsset(Sculptor& S, const std::string& name, float maxY = 1e9f, bool dualBoneTail = false);
 bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, int strapSlot);
 bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strapSlot);
+bool emitFittedArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles,
+                           const std::function<mm::Vec3(mm::Vec3)>& ontoBody);
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin, float nominalRadius,
                          float lift);
 
 constexpr float NOMINAL_LIMB_RADIUS = 0.05f;
+constexpr float HEAVY_BREASTPLATE_TOP = 0.10f;
 
 /** Moves a point authored around the nominal limb onto `limb`: same axis position and angle, same height above the
  * surface (the nominal cylinder of NOMINAL_LIMB_RADIUS there, the limb's real radius here). */
