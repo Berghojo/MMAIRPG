@@ -135,23 +135,50 @@ def sculpt_face_female(body):
     grab(body, (0.0, nose[1] - 0.030, nose[2] - 0.014), (0.020, 0.011, 0.014), (0.0, 0.0015, 0.0025), mask, symmetric=False)
 
 
+def shoulder_line(body, lift, upper_chest):
+    """Carries the deltoids and collarbones up to a high, square shoulder line and fills the chest right below it."""
+    arm = body.joint("upperarm_l")
+    girdle = body.weight(TORSO_AND_GIRDLE + ARMS) * not_head(body)
+    grab(body, arm + (-0.005, 0.035, -0.005), (0.115, 0.095, 0.110), (0.0, lift, 0.0), girdle)
+    grab(body, arm + (-0.090, 0.030, -0.010), (0.095, 0.080, 0.110), (0.0, lift * 0.42, 0.0), girdle)
+    front = landmark_front(body, (0.06, 0.10), (arm[1] - 0.03, arm[1] + 0.01))
+    grab(body, (0.078, arm[1] - 0.012, front[2]), (0.095, 0.085, 0.070), (0.0, 0.0, upper_chest), body.weight(("chest", "shoulder_l", "shoulder_r")))
+
+
+def abdominals(body, relief):
+    """The straight abdominal wall: three rows of paired blocks, the groove between them and the edge of the obliques."""
+    wall = body.weight(("pelvis", "spine", "chest"))
+    for y, width in ((1.225, 0.034), (1.155, 0.036), (1.085, 0.036)):
+        front = landmark_front(body, (0.02, 0.05), (y - 0.01, y + 0.01))
+        inflate(body, (width, y, front[2]), (0.036, 0.036, 0.05), relief, wall)
+    for y in (1.19, 1.12, 1.05):
+        front = landmark_front(body, (0.02, 0.05), (y - 0.01, y + 0.01))
+        inflate(body, (0.036, y, front[2]), (0.045, 0.012, 0.05), -relief * 0.8, wall)
+    front = landmark_front(body, (0.0, 0.02), (1.13, 1.17))
+    inflate(body, (0.0, 1.14, front[2]), (0.012, 0.15, 0.05), -relief, wall, symmetric=False)
+
+
 def sculpt_male(body):
     throat(body, 0.007)
-    shoulders(body, trapezius_lift=0.044, deltoid=0.026, neck_slimming=-0.003)
+    shoulders(body, trapezius_lift=0.044, deltoid=0.018, neck_slimming=-0.016)
+    shoulder_line(body, lift=0.058, upper_chest=0.030)
     clavicles(body, 0.0065)
-    arms(body, biceps=1.28, triceps=1.24, forearm=1.22, wrist=1.10)
-    pectorals(body, 0.024)
+    arms(body, biceps=1.28, triceps=1.20, forearm=1.18, wrist=1.06)
+    pectorals(body, 0.032)
     centre = torso_centre(body, TORSO)
-    torso(body, [(0.86, 1.0, 0.99, 1.0), (0.93, 0.99, 0.99, 1.0), (1.00, 0.97, 0.99, 0.99), (1.08, 0.97, 1.04, 0.98), (1.16, 0.98, 1.08, 0.98),
-                 (1.24, 0.96, 1.07, 0.96), (1.32, 0.96, 1.02, 0.95), (1.38, 1.0, 1.0, 1.0)], TORSO, centre)
+    torso(body, [(0.84, 1.04, 1.06, 0.98), (0.90, 1.10, 1.08, 0.97), (0.96, 1.12, 1.07, 0.97), (1.02, 1.12, 1.02, 0.97), (1.08, 1.10, 1.02, 0.94),
+                 (1.13, 1.10, 1.04, 0.88), (1.18, 1.10, 0.97, 0.80), (1.23, 1.10, 0.85, 0.74), (1.28, 1.08, 0.80, 0.72), (1.33, 1.08, 0.82, 0.76),
+                 (1.38, 1.06, 0.92, 0.84), (1.43, 1.02, 1.0, 0.96)], TORSO, centre)
+    ribs = smoothstep(1.16, 1.24, body.p[:, 1]) * (1.0 - smoothstep(1.40, 1.46, body.p[:, 1]))
+    relax(body, 0.8 * ribs * body.weight(("chest", "spine", "shoulder_l", "shoulder_r")), 9)
+    abdominals(body, 0.007)
     hip = body.joint("thigh_l")
-    inflate(body, hip + (-0.035, -0.06, -0.12), (0.09, 0.08, 0.07), 0.012, body.weight(TORSO + ("thigh_l", "thigh_r")))
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.02, 1.0, 0.94), (0.28, 1.04, 1.06, 0.99, 0.96), (0.55, 1.02, 1.04, 0.96, 0.94),
-                                     (0.78, 0.97, 0.96, 0.94, 0.93), (0.93, 0.98, 0.97, 0.98, 0.96), (1.0, 1.0, 1.0, 1.0, 1.0)],
+    inflate(body, hip + (-0.035, -0.06, -0.12), (0.09, 0.08, 0.07), 0.010, body.weight(TORSO + ("thigh_l", "thigh_r")))
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.06, 1.02, 0.98, 0.94), (0.20, 1.10, 0.99, 0.95, 0.86), (0.38, 1.10, 0.96, 0.92, 0.80), (0.55, 1.08, 0.98, 0.92, 0.80),
+                                     (0.72, 1.06, 1.06, 0.93, 0.84), (0.88, 1.06, 1.12, 0.96, 0.94), (1.0, 1.04, 1.08, 0.98, 1.0)],
          ("thigh_l",))
-    calves(body, back=1.24, out=1.16, inward=1.10)
-    limb(body, "shin_l", "foot_l", [(0.45, 1.0, 1.0, 1.0, 1.0), (0.7, 1.08, 1.10, 1.08, 1.08), (0.92, 1.03, 1.05, 1.03, 1.05)],
-         ("shin_l",), fade=0.1)
+    limb(body, "shin_l", "foot_l", [(0.02, 1.04, 1.06, 1.0, 1.04), (0.20, 1.10, 1.10, 1.12, 1.14), (0.38, 1.12, 1.04, 1.12, 1.04), (0.55, 1.10, 0.96, 0.98, 0.90),
+                                    (0.72, 1.08, 0.98, 0.96, 0.94), (0.90, 1.06, 1.06, 1.02, 1.04)], ("shin_l",))
     sculpt_face_male(body)
     relax(body, junction(body, ("thigh_l", "thigh_r"), body.joint("thigh_l")[1] - 0.15), 10)
 
