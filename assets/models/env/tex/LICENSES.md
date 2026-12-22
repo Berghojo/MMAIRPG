@@ -7,8 +7,8 @@ Translucent window glass (`glass_*`), water surface (`water_*`), and emissive li
 
 | Texture Set | Photo-Scan Source | License | URL |
 | :--- | :--- | :--- | :--- |
-| `ashlar_{bc,nm,orm}.png` | Poly Haven monastery_stone_floor | CC0-1.0 | https://polyhaven.com/a/monastery_stone_floor |
-| `ashlar_dark_{bc,nm,orm}.png` | Poly Haven monastery_stone_floor | CC0-1.0 | https://polyhaven.com/a/monastery_stone_floor |
+| `ashlar_{bc,nm,orm}.png` | Poly Haven sandstone_blocks_08 | CC0-1.0 | https://polyhaven.com/a/sandstone_blocks_08 |
+| `ashlar_dark_{bc,nm,orm}.png` | Poly Haven seaworn_stone_tiles | CC0-1.0 | https://polyhaven.com/a/seaworn_stone_tiles |
 | `ballast_{bc,nm,orm}.png` | Poly Haven bicolour_gravel | CC0-1.0 | https://polyhaven.com/a/bicolour_gravel |
 | `bark_{bc,nm,orm}.png` | ambientCG Bark014 | CC0-1.0 | https://ambientcg.com/view?id=Bark014 |
 | `bark_birch_{bc,nm,orm}.png` | Poly Haven bark_platanus | CC0-1.0 | https://polyhaven.com/a/bark_platanus |

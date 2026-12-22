@@ -438,6 +438,8 @@ POLYHAVEN_PROTECTED = {
 
 BLENDER_HERO_PROTECTED = {
     "models/env/kit/any/prop_clocktower_imperial.glb",
+    "models/env/kit/any/prop_koenigsdom.glb",
+    "models/env/kit/any/prop_kuppelpalast.glb",
     "models/env/kit/any/prop_reactor_cathedral.glb",
     "models/env/kit/any/prop_aether_observatory.glb",
     "models/env/kit/any/prop_blast_furnace_titan.glb",

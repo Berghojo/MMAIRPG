@@ -683,6 +683,8 @@ TEST("Karten: jeder Bezirk besitzt sein Hauptwahrzeichen und kuratierte Monument
     };
     const LandmarkExpect expected[] = {
         {game::MapId::Innenstadt, "prop_clocktower_imperial.glb"},
+        {game::MapId::Innenstadt, "prop_koenigsdom.glb"},
+        {game::MapId::Innenstadt, "prop_kuppelpalast.glb"},
         {game::MapId::Industriebezirk, "prop_blast_furnace_titan.glb"},
         {game::MapId::Hafenviertel, "prop_lighthouse_harbor.glb"},
         {game::MapId::DieTiefe, "prop_viaduct_arch_gate.glb"},

@@ -31,6 +31,8 @@ BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
 URBAN = (-1320.0, -1320.0, 1320.0, 1320.0)
 CORE = (-320.0, -320.0, 320.0, 320.0)
 RIVER_HALF = 22.0
+CATHEDRAL = (7.0, -132.0)
+PALACE = (-45.0, 30.0)
 
 
 def wall_r(a):
@@ -62,6 +64,27 @@ def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=6.0, scale=(1.0, 1.0, 
         d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
     d.prop(kind, x, z, yaw, y, scale=scale)
     return y
+
+
+def _place_palace(d, y):
+    x, z = PALACE
+    d.terrain.grade_polygon([(x - 32, z - 15), (x + 32, z - 15), (x + 32, z + 23), (x - 32, z + 23)], y, margin=0.4, shoulder=9.0, under=0.3)
+    d.keep_clear.append((x - 34, z - 17, x + 34, z + 26))
+    d.add_wall_opening((x - 32, z + 22), (x + 32, z + 22), 3.0)
+    d.prop("kuppelpalast", x, z, 0.0, y)
+    for off in (-24.0, -14.0, 0.0, 14.0, 24.0):
+        d.light((x + off, y + 5.0, z + 20.0), 20.0, (1.0, 0.74, 0.42), 2.6)
+    d.light((x, y + 46.0, z + 14.0), 40.0, (1.0, 0.78, 0.46), 3.0)
+
+
+def _place_cathedral(d, y):
+    x, z = CATHEDRAL
+    d.keep_clear.append((x - 44, z - 31, x + 44, z + 38))
+    d.prop("koenigsdom", x, z, 0.0, y)
+    for off, height in ((-30.0, 9.0), (-12.0, 9.0), (12.0, 9.0), (30.0, 9.0), (0.0, 34.0)):
+        d.light((x + off, y + height, z + 33.0), 26.0, (1.0, 0.76, 0.44), 3.0)
+    d.light((x, y + 96.0, z + 8.0), 80.0, (1.0, 0.78, 0.42), 4.2)
+    d.light((x, y + 116.0, z - 6.0), 60.0, (1.0, 0.80, 0.48), 4.0)
 
 
 def _inside(x, z):
@@ -96,7 +119,7 @@ def _connect(d, street, court):
 def build():
     terrain = Terrain(relief, bounds=BOUNDS, urban=URBAN, core=CORE, margin=240.0, coarse=8.0)
     d = District("innenstadt", "INNENSTADT", "Macht, Pracht und Politik", terrain, BOUNDS,
-                 fog=(0.76, 0.65, 0.55), fog_density=0.0008)
+                 fog=(1.60, 1.28, 1.04), fog_density=0.0065)
     d.sun_dir = [0.46, 0.50, 0.73]
     d.sun_color = [3.10, 2.34, 1.58]
     d.ambient = [0.20, 0.17, 0.15]
@@ -123,8 +146,9 @@ def build():
     build_perimeter_wall(d, wall_pts, height=24.0, thick=7.0, material="ashlar", tower_spacing=240.0, gates=gates)
 
     market_y = round(h(-40, 88) + 0.2, 2)
-    market = [(-74, 62), (-10, 58), (-6, 114), (-68, 120)]
+    market = [(-78, 52), (-10, 52), (-6, 114), (-68, 120)]
     plaza(d, market, market_y)
+    _place_palace(d, market_y)
     d.prop("fountain", -40, 88, 0.0, market_y)
     d.prop("market_gazebo", -22, 102, 0.3, market_y)
     d.prop("statue_colossus", -56, 104, math.pi * 0.85, market_y, scale=(1.2, 1.2, 1.2))
@@ -140,15 +164,13 @@ def build():
     koenigsweg = Street(d, [(-8, 62), (48, 48), (110, 22), (138, -16), (86, -40), (22, -46), (-38, -56), (-18, -88)], 11.5,
                         name="Koenigsweg", ends=(market_y, None), max_grade=0.11)
     top_y = round(float(koenigsweg.y[-1]), 2)
-    crown = [(-38, -82), (56, -82), (60, -148), (-34, -152)]
+    crown = [(-44, -80), (58, -80), (60, -164), (-40, -164)]
     plaza(d, crown, top_y)
-    d.prop("statue", 24, -108, 0.0, top_y)
-    d.prop("clocktower_imperial", -6.0, -116.0, 0.0, top_y, scale=(1.35, 1.38, 1.35))
-    d.keep_clear.append((-26.0, -134.0, 14.0, -98.0))
+    d.prop("statue", 38, -88, 0.0, top_y)
+    _place_cathedral(d, top_y)
     d.keep_clear.append((-42.0, -86.0, -24.0, -68.0))
-    d.light((-6.0, top_y + 56.0, -108.0), 72.0, (1.0, 0.78, 0.42), 4.2)
     for gx in (6, 26):
-        d.poi("guard", (gx, top_y, -98), 0.0)
+        d.poi("guard", (gx, top_y, -91), 0.0)
 
     bahnhof = Street(d, [west_court[::2], (-195, 42), (-132, 62), (-74, 82)], 10.0, name="Bahnhofstrasse", ends=(west_court[1], market_y))
     suedstr = Street(d, [south_court[::2], (-46, 215), (-44, 162), (-42, 118)], 10.5, name="Suedstrasse", ends=(south_court[1], market_y))
@@ -218,10 +240,6 @@ def build():
         _place_monument(d, kind, float(mx), float(mz), 0.35, pad_r=8.5)
     _place_monument(d, "clocktower_imperial", 780.0, -680.0, 0.35, pad_r=16.0)
 
-    d.building("palast", -14, -136, 0.0, 9, 4, 9, top_y, "civic", "office", doors=[("front", 4, 0), ("back", 4, 0)], roof="gable",
-               dormers=True, balconies=True, chimneys=3, crown="spire", arcade=True)
-    d.building("dom", 44, -96, -math.pi / 2, 6, 4, 6, top_y, "baroque", "church", hall=True, doors=[("front", 1, 0), ("front", 3, 0)],
-               roof="flat", chimneys=0, crown="spire", arcade=True)
     d.building("rathaus", -78, 108, math.pi / 2, 5, 4, 8, market_y, "civic", "office", doors=[("front", 2, 0)],
                dormers=True, balconies=True, crown="turret", arcade=True)
     d.building("zum_goldenen_zahnrad", -2, 110, -math.pi / 2, 4, 4, 7, market_y, "baroque", "tavern", doors=[("front", 1, 0)],

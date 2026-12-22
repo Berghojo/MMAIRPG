@@ -32,7 +32,7 @@ F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
 LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
                "shell": F_SHADOW | F_VISIBLE}
 LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
-                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in LANDMARKS)
+                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel", "prop_koenigsdom", "prop_kuppelpalast") + tuple(f"prop_{k}" for k in LANDMARKS)
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
 REC = struct.Struct("<HBB10fib3x")
 
