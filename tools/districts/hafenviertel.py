@@ -14,6 +14,7 @@ from .common import (
     clipped_street,
     flora_along,
     furnish_park,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     landmark,
@@ -160,18 +161,18 @@ def build():
     d.nav_edge(lift_node, _node_near(d, kai.nodes, (-195.0, float(shore_z(-195.0)) - 10.0)), 3.0)
 
     web_streets = []
-    for ci, off in enumerate(range(85, 1280, 85)):
-        pts = [(float(x), float(shore_z(x)) - off - 15.0 * math.sin(x / 240.0 + ci * 0.8)) for x in np.linspace(-1200.0, 1200.0, 36)]
-        web_streets += clipped_street(d, pts, 9.2 if ci % 2 == 0 else 7.6, f"Kuestenterrasse_{ci}", _inside, max_grade=0.10)
+    for ci, off in enumerate(range(70, 1290, 56)):
+        pts = [(float(x), float(shore_z(x)) - off - 14.0 * math.sin(x / 240.0 + ci * 0.8)) for x in np.linspace(-1200.0, 1200.0, 36)]
+        web_streets += clipped_street(d, pts, 8.8 if ci % 3 == 0 else 7.2, f"Kuestenterrasse_{ci}", _inside, max_grade=0.10)
 
-    for fi, x_base in enumerate(range(-1080, 1100, 95)):
+    for fi, x_base in enumerate(range(-1080, 1100, 66)):
         pts = []
         for k in range(15):
             t = k / 14.0
-            x = x_base * (1.0 + 0.08 * t) + 30.0 * math.sin(t * math.pi * 1.5 + fi * 0.7)
+            x = x_base * (1.0 + 0.08 * t) + 26.0 * math.sin(t * math.pi * 1.5 + fi * 0.7)
             z = float(shore_z(x)) - 16.0 - t * 1320.0
             pts.append((x, z))
-        web_streets += clipped_street(d, pts, 8.6 if fi % 2 == 0 else 7.2, f"Aufstieg_{fi}", _inside, max_grade=0.12)
+        web_streets += clipped_street(d, pts, 8.2 if fi % 2 == 0 else 6.8, f"Aufstieg_{fi}", _inside, max_grade=0.12)
 
     for px in range(-960, 980, 160):
         sz = float(shore_z(px))
@@ -214,15 +215,20 @@ def build():
         (5, 4, 7, "harbor", "office", "cupola"),
     ]
     all_streets = [kai] + web_streets
+    haf_awnings = ("fabric_blue", "fabric_red", "fabric_green")
     for idx, st in enumerate(all_streets):
         for side in (1, -1):
             if st is kai and side > 0:
                 continue
             pat = harbor_pat if side > 0 else harbor_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"haf_{idx}_{'ab'[side < 0]}",
-                     balconies=(idx < 20), style_fn=_quarter_style, courtyards=True)
+                     balconies=(idx % 2 == 0 or idx < 24),
+                     awning=haf_awnings[(idx + (0 if side > 0 else 1)) % 3],
+                     sign=haf_awnings[(idx + 2) % 3],
+                     arcade=(idx < 6 and side < 0),
+                     style_fn=_quarter_style, courtyards=True)
 
-    for st in web_streets[:10]:
+    for st in web_streets[:14]:
         if st.length < 40.0:
             continue
         pm = st.point(st.length * 0.46)
@@ -231,14 +237,16 @@ def build():
         skybridge(d, (pm[0] - nx * half, pm[2] - nz * half), (pm[0] + nx * half, pm[2] + nz * half), pm[1] + 9.2, style="harbor", covered=True)
 
     for idx, st in enumerate(all_streets):
-        lamps_along(d, st, 42.0 if idx < 12 else 58.0)
-    banners_along(d, kai, 48.0)
-    for st in all_streets[:8]:
-        flora_along(d, st, ("planter_iron", "bush_coastal"), spacing=34.0, start=10.0, both=False)
+        lamps_along(d, st, 26.0 if idx < 18 else 44.0)
+    for st in all_streets[:20]:
+        banners_along(d, st, 34.0)
+        flora_along(d, st, ("planter_iron", "bush_coastal"), spacing=26.0, start=10.0, both=False)
     plaza_planters(d, markt, market_y, ("planter_iron", "bush_coastal"), inset=2.0)
     plaza_planters(d, adm_plaza, adm_y, ("planter_iron", "bush_coastal"), inset=2.0)
+    furnish_plaza_life(d, markt, market_y, theme="harbor")
+    furnish_plaza_life(d, adm_plaza, adm_y, theme="harbor")
 
-    furnish_street_ambient(d, all_streets, theme="harbor", arch_every=130.0, accent_every=78.0)
+    furnish_street_ambient(d, all_streets, theme="harbor", arch_every=78.0, accent_every=36.0)
 
     grove = [(x, z, sc) for x, z, sc in ring_grove(0.0, -480.0, 120.0, 1180.0, 560, phase=0.3) if z < float(shore_z(x)) - 22.0]
     place_grove(d, grove, ("tree_coastal", "tree_coastal", "conifer", "tree_c"), shrubs=("bush_coastal", "bush_wild"))

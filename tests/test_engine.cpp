@@ -963,8 +963,8 @@ TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
 }
 
 TEST("Kunststil: Vorgaben A bis D in Reihenfolge, alle Werte im gueltigen Bereich") {
-    CHECK_EQ(artStyleCount(), 4);
-    const char* keys[] = {"A", "B", "C", "D"};
+    CHECK_EQ(artStyleCount(), 5);
+    const char* keys[] = {"A", "B", "C", "D", "E"};
     for (int i = 0; i < artStyleCount(); ++i) {
         const ArtStyle& s = artStyle(i);
         CHECK_EQ(std::string(s.key), std::string(keys[i]));
@@ -1020,10 +1020,10 @@ TEST("Kunststil: Suche ohne Gross-/Kleinschreibung, Index laeuft im Kreis") {
     CHECK_EQ(findArtStyle("KONZEPT"), 2);
     CHECK_EQ(findArtStyle("Standard"), 0);
     CHECK_EQ(findArtStyle("stylized pbr"), 1);
-    CHECK_EQ(findArtStyle("E"), -1);
+    CHECK_EQ(findArtStyle("Z"), -1);
     CHECK_EQ(findArtStyle(""), -1);
-    CHECK_EQ(&artStyle(4), &artStyle(0));
-    CHECK_EQ(&artStyle(-1), &artStyle(3));
+    CHECK_EQ(&artStyle(5), &artStyle(0));
+    CHECK_EQ(&artStyle(-1), &artStyle(4));
 }
 
 TEST("Kunststil: Bereichspruefung meldet Ausreisser, NaN und fehlende Namen") {

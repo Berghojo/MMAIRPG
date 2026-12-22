@@ -5,6 +5,25 @@ import math
 from mmworld.city import tree
 
 
+def _spot_clear(d, x, z, radius=1.6, skip_street=None, check_keep_clear=True):
+    if check_keep_clear:
+        for x0, z0, x1, z1 in d.keep_clear:
+            if x0 - radius < x < x1 + radius and z0 - radius < z < z1 + radius:
+                return False
+    if any(bool(wet(x, z)) for wet in d.wet):
+        return False
+    for ox, oz in ((0.0, 0.0), (radius, 0.0), (-radius, 0.0), (0.0, radius), (0.0, -radius)):
+        if d.point_in_opening(x + ox, z + oz, skip_street=skip_street):
+            return False
+    probe = [(x - radius, z - radius), (x + radius, z - radius), (x + radius, z + radius), (x - radius, z + radius)]
+    for fp in d.footprints_near(probe):
+        xs = [p[0] for p in fp]
+        zs = [p[1] for p in fp]
+        if min(xs) - radius < x < max(xs) + radius and min(zs) - radius < z < max(zs) + radius:
+            return False
+    return True
+
+
 def lamps_along(d, street, spacing=18.0, side=1, offset=0.9, start=6.0):
     s = start
     k = 0
@@ -13,7 +32,8 @@ def lamps_along(d, street, spacing=18.0, side=1, offset=0.9, start=6.0):
         nx, nz = -t[1], t[0]
         sd = side if k % 2 == 0 else -side
         px, pz = x + nx * (street.width / 2 - offset) * sd, z + nz * (street.width / 2 - offset) * sd
-        d.lamp(px, pz, math.atan2(-nx * sd, -nz * sd), y)
+        if _spot_clear(d, px, pz, radius=0.9, skip_street=street):
+            d.lamp(px, pz, math.atan2(-nx * sd, -nz * sd), y)
         s += spacing
         k += 1
 
@@ -25,7 +45,9 @@ def banners_along(d, street, spacing=24.0, start=10.0):
         x, y, z, t = street.point(s)
         nx, nz = -t[1], t[0]
         sd = 1 if k % 2 == 0 else -1
-        d.prop("banner", x + nx * (street.width / 2 - 0.5) * sd, z + nz * (street.width / 2 - 0.5) * sd, math.atan2(t[0], t[1]), y, "deco")
+        px, pz = x + nx * (street.width / 2 - 0.5) * sd, z + nz * (street.width / 2 - 0.5) * sd
+        if _spot_clear(d, px, pz, radius=0.7, skip_street=street):
+            d.prop("banner", px, pz, math.atan2(t[0], t[1]), y, "deco")
         s += spacing
         k += 1
 
@@ -41,8 +63,9 @@ def flora_along(d, street, kinds, spacing=22.0, offset=0.85, start=12.0, both=Fa
         for sd in sides:
             px = x + nx * (street.width / 2 - offset) * sd
             pz = z + nz * (street.width / 2 - offset) * sd
-            kind = kinds[(k + (0 if sd > 0 else 1)) % len(kinds)]
-            d.prop(kind, px, pz, yaw, y, "deco")
+            if _spot_clear(d, px, pz, radius=1.1, skip_street=street):
+                kind = kinds[(k + (0 if sd > 0 else 1)) % len(kinds)]
+                d.prop(kind, px, pz, yaw, y, "deco")
         s += spacing
         k += 1
 
@@ -318,63 +341,131 @@ def furnish_park(d, cx, cz, rx, rz, tree_kinds, shrub_kinds, pergolas=3, gazebos
             d.prop(shrub_kinds[idx % len(shrub_kinds)], tx, tz, yaw, None, "deco", (sc, sc, sc))
 
 
-def furnish_street_ambient(d, streets, theme="imperial", arch_every=115.0, accent_every=68.0):
+def furnish_plaza_life(d, poly, y, theme="imperial"):
+    if len(poly) < 3:
+        return
+    cx = sum(p[0] for p in poly) / len(poly)
+    cz = sum(p[1] for p in poly) / len(poly)
+    existing = [(inst[1][0], inst[1][2]) for inst in d.instances if inst[5] is None and math.hypot(inst[1][0] - cx, inst[1][2] - cz) < 85.0]
+    if theme == "imperial":
+        items = ("cafe_table_set", "flower_cart", "market_stall_cluster", "bench", "street_shrine", "cafe_table_set")
+        planters = ("planter_baroque", "hedge_trimmed")
+    elif theme == "industrial":
+        items = ("cargo_handcart", "steam_boiler_unit", "notice_board", "bench", "crates", "street_shrine")
+        planters = ("planter_iron", "bush_moss")
+    elif theme == "harbor":
+        items = ("market_stall_cluster", "cargo_handcart", "cafe_table_set", "flower_cart", "dock_bollard_cluster", "bench")
+        planters = ("bush_coastal", "planter_iron")
+    elif theme == "deep":
+        items = ("steam_boiler_unit", "cargo_handcart", "market_stall_cluster", "street_shrine", "notice_board", "bench")
+        planters = ("bush_moss", "planter_iron")
+    elif theme == "science":
+        items = ("cafe_table_set", "aether_brazier", "street_shrine", "bench", "flower_cart", "notice_board")
+        planters = ("planter_botanical", "hedge_trimmed")
+    elif theme == "rural":
+        items = ("flower_cart", "market_stall_cluster", "rural_cart_well", "cafe_table_set", "bench", "cargo_handcart")
+        planters = ("bush_wild", "planter_baroque")
+    else:
+        items = ("aether_brazier", "street_shrine", "cargo_handcart", "steam_boiler_unit", "notice_board", "bench")
+        planters = ("planter_atoxic", "fungus_cluster")
+
+    def free_plaza_spot(qx, qz, min_sep=4.6):
+        if not _spot_clear(d, qx, qz, radius=2.2, check_keep_clear=True):
+            return False
+        for ex, ez in existing:
+            if math.hypot(qx - ex, qz - ez) < min_sep:
+                return False
+        return True
+
+    n = len(poly)
+    for i in range(n):
+        px, pz = poly[i]
+        dx, dz = cx - px, cz - pz
+        ln = math.hypot(dx, dz) or 1.0
+        yaw = math.atan2(dx, dz)
+        lx, lz = px + dx / ln * 2.2, pz + dz / ln * 2.2
+        if i % 2 == 0 and free_plaza_spot(lx, lz, 3.0):
+            d.lamp(lx, lz, yaw, y)
+            existing.append((lx, lz))
+        elif free_plaza_spot(lx, lz, 2.4):
+            d.prop(planters[i % len(planters)], lx, lz, yaw, y, "deco")
+            existing.append((lx, lz))
+        if ln > 16.0:
+            mx = cx + (px - cx) * 0.58
+            mz = cz + (pz - cz) * 0.58
+            if free_plaza_spot(mx, mz, 5.2):
+                kind = items[i % len(items)]
+                layer = "deco" if kind in ("notice_board", "steam_grate_vent") else "solid"
+                d.prop(kind, mx, mz, yaw, y, layer)
+                existing.append((mx, mz))
+                if kind in ("cafe_table_set", "bench"):
+                    d.poi("bench", (mx, y, mz), yaw)
+                elif kind in ("market_stall_cluster", "flower_cart"):
+                    d.poi("market", (mx + dx / ln * 1.8, y, mz + dz / ln * 1.8), yaw)
+                elif kind == "street_shrine":
+                    d.light((mx, y + 3.0, mz), 18.0, (1.0, 0.78, 0.42), 2.0)
+
+
+def furnish_street_ambient(d, streets, theme="imperial", arch_every=78.0, accent_every=36.0):
     arches = 0
     accents = 0
     for si, st in enumerate(streets):
-        if st.length < 48.0:
+        if st.length < 36.0:
             continue
-        if st.width <= 11.5 and si % 2 == 0 and arches < 160:
-            s = arch_every * 0.55
-            while s < st.length - 18.0 and arches < 160:
+        if st.width <= 12.0 and arches < 800:
+            s = arch_every * 0.45
+            k_a = 0
+            while s < st.length - 16.0 and arches < 800:
                 x, y, z, t = st.point(s)
-                yaw = math.atan2(t[0], t[1])
-                scale_x = max(0.85, min(1.32, st.width / 8.8))
-                d.prop("lantern_arch", x, z, yaw, y, "deco", scale=(scale_x, 1.0, 1.0))
-                if arches % 2 == 0:
-                    col = (0.35, 0.95, 0.92) if theme in ("science", "atoxic") else (1.0, 0.72, 0.36)
-                    d.light((x, y + 5.6, z), 24.0, col, 2.2)
-                arches += 1
+                if not d.point_in_opening(x, z, skip_street=st):
+                    yaw = math.atan2(t[0], t[1])
+                    scale_x = max(0.85, min(1.32, st.width / 8.8))
+                    overhead = "overhead_garland" if (si + k_a) % 2 == 1 and theme in ("imperial", "harbor", "rural", "science") else "lantern_arch"
+                    d.prop(overhead, x, z, yaw, y, "deco", scale=(scale_x, 1.0, 1.0))
+                    if arches % 3 == 0:
+                        col = (0.35, 0.95, 0.92) if theme in ("science", "atoxic") else (1.0, 0.72, 0.36)
+                        d.light((x, y + 5.6, z), 24.0, col, 2.2)
+                    arches += 1
+                k_a += 1
                 s += arch_every
 
         s = accent_every * 0.45
         k = 0
-        while s < st.length - 14.0 and accents < 900:
+        while s < st.length - 12.0 and accents < 4000:
             x, y, z, t = st.point(s)
             nx, nz = -t[1], t[0]
             sd = 1 if (si + k) % 2 == 0 else -1
-            px, pz = x + nx * (st.width * 0.5 - 0.85) * sd, z + nz * (st.width * 0.5 - 0.85) * sd
+            px, pz = x + nx * (st.width * 0.5 - 0.95) * sd, z + nz * (st.width * 0.5 - 0.95) * sd
             yaw = math.atan2(-nx * sd, -nz * sd)
             if theme == "imperial":
-                kind = ("street_clock_kiosk", "notice_board", "water_pump_fountain", "steam_grate_vent")[(si + k) % 4]
+                kind = ("street_clock_kiosk", "flower_cart", "cafe_table_set", "notice_board", "water_pump_fountain", "street_shrine", "steam_grate_vent")[(si + k) % 7]
             elif theme == "industrial":
-                kind = ("steam_grate_vent", "steam_boiler_unit", "notice_board", "dock_bollard_cluster")[(si + k) % 4]
+                kind = ("steam_grate_vent", "steam_boiler_unit", "cargo_handcart", "notice_board", "dock_bollard_cluster", "street_shrine")[(si + k) % 6]
             elif theme == "harbor":
-                kind = ("dock_bollard_cluster", "notice_board", "water_pump_fountain", "street_clock_kiosk")[(si + k) % 4]
+                kind = ("dock_bollard_cluster", "cargo_handcart", "flower_cart", "notice_board", "water_pump_fountain", "street_clock_kiosk", "cafe_table_set")[(si + k) % 7]
             elif theme == "deep":
-                kind = ("steam_grate_vent", "steam_boiler_unit", "notice_board", "water_pump_fountain")[(si + k) % 4]
+                kind = ("steam_grate_vent", "steam_boiler_unit", "cargo_handcart", "notice_board", "water_pump_fountain", "street_shrine")[(si + k) % 6]
             elif theme == "science":
-                kind = ("aether_brazier", "street_clock_kiosk", "notice_board", "water_pump_fountain")[(si + k) % 4]
+                kind = ("aether_brazier", "street_clock_kiosk", "cafe_table_set", "street_shrine", "notice_board", "water_pump_fountain")[(si + k) % 6]
             elif theme == "rural":
-                kind = ("rural_cart_well", "notice_board", "water_pump_fountain", "bench")[(si + k) % 4]
+                kind = ("rural_cart_well", "flower_cart", "cargo_handcart", "notice_board", "water_pump_fountain", "bench")[(si + k) % 6]
             else:
-                kind = ("aether_brazier", "steam_grate_vent", "steam_boiler_unit", "notice_board")[(si + k) % 4]
+                kind = ("aether_brazier", "steam_grate_vent", "steam_boiler_unit", "cargo_handcart", "street_shrine", "notice_board")[(si + k) % 6]
 
             layer = "deco" if kind in ("steam_grate_vent", "notice_board") else "solid"
-            blocked = False
-            if layer == "solid":
-                for ox, oz in ((0.0, 0.0), (1.8, 0.0), (-1.8, 0.0), (0.0, 1.8), (0.0, -1.8)):
-                    if d.point_in_opening(px + ox, pz + oz, skip_street=st):
-                        blocked = True
-                        break
-            if not blocked:
+            rad = 1.4 if layer == "deco" else 2.2
+            if _spot_clear(d, px, pz, radius=rad, skip_street=st):
                 d.prop(kind, px, pz, yaw, y, layer)
                 if kind in ("steam_grate_vent", "steam_boiler_unit"):
                     d.vent((px, y + (4.8 if kind == "steam_boiler_unit" else 0.4), pz), 1.35)
-                elif kind == "aether_brazier" and accents % 2 == 0:
+                elif kind == "aether_brazier" and accents % 3 == 0:
                     d.light((px, y + 3.0, pz), 22.0, (0.35, 0.96, 0.90), 2.4)
-                elif kind == "street_clock_kiosk" and accents % 3 == 0:
-                    d.light((px, y + 7.2, pz), 20.0, (1.0, 0.82, 0.48), 2.0)
+                elif kind in ("street_clock_kiosk", "street_shrine") and accents % 4 == 0:
+                    d.light((px, y + (7.2 if kind == "street_clock_kiosk" else 3.2), pz), 20.0, (1.0, 0.82, 0.48), 2.0)
+                if kind in ("cafe_table_set", "bench") and accents % 3 == 0:
+                    d.poi("bench", (px, y, pz), yaw)
+                elif kind in ("flower_cart", "market_stall_cluster", "notice_board") and accents % 3 == 0:
+                    d.poi("market", (px - nx * sd * 1.4, y, pz - nz * sd * 1.4), yaw)
                 accents += 1
             k += 1
             s += accent_every

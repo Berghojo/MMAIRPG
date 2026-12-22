@@ -153,6 +153,7 @@ flat in int v_inst;
 
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+layout(location = 2) out vec4 o_gbuf;
 
 float bayer4x4(ivec2 p) {
   const float m[16] = float[16](
@@ -295,8 +296,26 @@ void main() {
   s.emissive = emissive;
   s.translucency = 0.0;
 
-  if (u_isCharacterPass == 0 && (inst.meta.z & 1) == 0 && mat.shadingModel < 3u) {
-    applyWetness(s, v_world, 0.85 * (1.0 - s.metal), s.N.y > 0.9);  // GASLIGHT
+  if (u_isCharacterPass == 0 && mat.shadingModel < 3u) {
+    float camD = length(u_camPos.xyz - v_world);
+    float microFade = 1.0 - smoothstep(14.0, 42.0, camD);
+    if (microFade > 0.005) {
+      vec3 mp = v_world * 3.7;
+      float m1 = gasNoise(mp.xz + mp.y * 0.71);
+      float m2 = gasNoise(mp.xy * 2.1 + mp.z * 1.37 + 5.3);
+      float m3 = gasNoise(mp.yz * 2.1 + mp.x * 1.13 + 11.7);
+      vec3 microN = vec3(m2 - 0.5, (m1 - 0.5) * 0.45, m3 - 0.5) * (0.14 * microFade * (1.0 - 0.5 * s.metal));
+      s.N = normalize(s.N + microN);
+      s.rough = clamp(s.rough + (m1 - 0.5) * 0.09 * microFade, 0.04, 1.0);
+      s.albedo *= 1.0 + (m1 - 0.5) * 0.07 * microFade;
+    }
+    if ((inst.meta.z & 1) == 0) {
+      applyWetness(s, v_world, 0.85 * (1.0 - s.metal), s.N.y > 0.88);  // GASLIGHT
+    }
+    vec3 dNdx = dFdx(s.N);
+    vec3 dNdy = dFdy(s.N);
+    float variance = clamp(max(dot(dNdx, dNdx), dot(dNdy, dNdy)), 0.0, 0.18);
+    s.rough = clamp(sqrt(s.rough * s.rough + variance * 0.35), 0.03, 1.0);
   }
 
   vec3 V = normalize(u_camPos.xyz - v_world);
@@ -306,6 +325,8 @@ void main() {
   float a = max(s.rough * s.rough, 0.002);
   vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
   vec3 diffColor = s.albedo * (1.0 - s.metal);
+  vec2 brdf = texture(u_brdfLut, vec2(NoV, s.rough)).rg;
+  vec3 multiScatter = 1.0 + f0 * (1.0 / max(brdf.x + brdf.y, 0.05) - 1.0);
 
   float viewDepth = dot(v_world - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float sh = (NoL > 0.0 || mat.shadingModel == 1u || mat.shadingModel == 2u) ? shadowFactor(v_world, s.N, viewDepth) : 0.0;
@@ -316,7 +337,7 @@ void main() {
     float NoH = max(dot(s.N, H), 0.0);
     float VoH = max(dot(V, H), 0.0);
     vec3 F = F_Schlick(f0, VoH);
-    vec3 spec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F;
+    vec3 spec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * multiScatter;
     direct = (diffColor * (1.0 - F) / PI + spec) * u_sunColor.rgb * NoL * sh;
   }
 
@@ -347,10 +368,9 @@ void main() {
   float maxMip = 5.0;
   vec3 prefiltered = textureLod(u_iblPrefilter, R, s.rough * maxMip).rgb * u_fog.w * probeTint * localBoost;
   if (u_weather.w > 0.5) prefiltered = vec3(dot(prefiltered, vec3(0.2126, 0.7152, 0.0722)));
-  vec2 brdf = texture(u_brdfLut, vec2(NoV, s.rough)).rg;
   vec3 F_env = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - NoV, 5.0);
   vec3 kD_env = (1.0 - F_env) * (1.0 - s.metal);
-  vec3 specEnv = prefiltered * (F_env * brdf.x + brdf.y);
+  vec3 specEnv = prefiltered * (F_env * brdf.x + brdf.y) * multiScatter;
   if (mat.shadingModel == 3u) {
     float fresW = mix(0.08, 0.96, pow(1.0 - NoV, 4.0));
     specEnv = prefiltered * (fresW * 1.45);
@@ -413,6 +433,7 @@ void main() {
   }
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
+  o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
 }
 )";
 

@@ -90,6 +90,7 @@ in float v_ao;
 flat in float v_seed;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+layout(location = 2) out vec4 o_gbuf;
 float bayer4(vec2 p) {
   ivec2 q = ivec2(p) & 3;
   const float m[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -150,6 +151,7 @@ void main() {
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
+  o_gbuf = vec4(s.N, max(s.rough, 0.02));
 }
 )";
 
@@ -267,6 +269,7 @@ in vec3 v_axisY;
 flat in vec4 v_surface;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+layout(location = 2) out vec4 o_gbuf;
 
 vec3 unpackTangent(vec2 t, float strength) {
   t = (t * 2.0 - 1.0) * strength;
@@ -965,6 +968,7 @@ void main() {
   if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
   o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);
   o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
+  o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
 }
 )";
 

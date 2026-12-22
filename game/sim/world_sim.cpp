@@ -344,6 +344,13 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
             const float intoWall = dot(s.velocity, pushN);
             if (intoWall < 0.0f) s.velocity = s.velocity - pushN * intoWall;
         }
+        if (doors_) {
+            if (actors_.empty() || &a != &actors_.front()) {
+                const int near = doors_->nearestDoor(s.pos, 1.9f);
+                if (near >= 0) doors_->openTemporarily(near, 2.0f);
+            }
+            doors_->resolveCollision(s.pos, s.velocity, ACTOR_RADIUS, 1.8f);
+        }
         if (map_ && !map_->inBounds(s.pos.x, s.pos.z, ACTOR_RADIUS)) {
             s.pos.x = std::clamp(s.pos.x, map_->bounds.x0 + ACTOR_RADIUS, map_->bounds.x1 - ACTOR_RADIUS);
             s.pos.z = std::clamp(s.pos.z, map_->bounds.z0 + ACTOR_RADIUS, map_->bounds.z1 - ACTOR_RADIUS);

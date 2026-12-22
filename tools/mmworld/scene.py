@@ -50,6 +50,8 @@ def kit_mesh(style, name):
             return kit.stair_flights(int(name.split("_")[1]) / 10.0)[0]
         if name.startswith("prop_"):
             return prop_mesh(name[len("prop_"):])
+        if name in ("door_leaf_l", "door_leaf_r"):
+            return kit.door_leaf_mesh(name[-1])
     if style == "any" and name.startswith("roofprop_"):
         return kit.roof_prop(name[len("roofprop_"):])
     if name.startswith("wallrun_"):

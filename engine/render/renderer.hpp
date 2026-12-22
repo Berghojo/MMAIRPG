@@ -121,10 +121,10 @@ const char* qualityName(Quality q);
 bool parseQuality(const std::string& s, Quality& q);
 
 struct RenderSettings {
-    bool shadows = true, ssao = true, bloom = true, fxaa = true, grass = true, vegetation = true;
+    bool shadows = true, ssao = true, ssr = true, bloom = true, fxaa = true, sharpen = true, grass = true, vegetation = true;
     bool city = true;
     bool authoredScene = false;
-    float shadowDistance = 220.0f;
+    float shadowDistance = 280.0f;
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
     bool studio = false;
@@ -142,20 +142,21 @@ struct RenderSettings {
     float grassRadius = 38.0f, grassNearRadius = 12.0f, grassCell = 0.15f;
     /** VRAM for material textures in MiB (applied by the game at load time: largest mips are dropped until
      *  every set fits, see texbudget::chooseSkips) and streaming upload bytes per frame in MiB. */
-    int textureBudgetMB = 1536;
-    int textureUploadMB = 24;
+    int textureBudgetMB = 2048;
+    int textureUploadMB = 32;
     /** Terrain parallax occlusion mapping: fade-out distance in metres, 0 = off. */
-    float terrainParallax = 16.0f;
+    float terrainParallax = 24.0f;
     // clustered point lights, lamp haze volume, steam pool
     GaslightSettings gaslight;
     /** Playtest lighting: albedo under a flat sky/ground ambient (playtestAmbient), no sun, shadows, SSAO, reflections,
      *  gas lights, haze, contact shadows or bloom. The full lighting stays behind this switch. */
     bool playtestLighting = false;
     float playtestAmbient = 1.0f;
-    float glassInteriorDistance = 80.0f;
+    float glassInteriorDistance = 140.0f;
 
     bool shadowsOn() const { return shadows && !playtestLighting; }
     bool ssaoOn() const { return ssao && !playtestLighting; }
+    bool ssrOn() const { return ssr && !playtestLighting && !studio; }
     bool bloomOn() const { return bloom && !playtestLighting; }
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
@@ -358,13 +359,13 @@ private:
 
     int width_ = 0, height_ = 0;
     int shadowSize_ = 0, activeCascades_ = 0;
-    GpuTexture direct_, ambient_, depth_, depthCopy_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
+    GpuTexture direct_, ambient_, gbuf_, depth_, depthCopy_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
     std::vector<GpuTexture> bloom_;
     std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
 
     std::unique_ptr<Shader> marker_;
-    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;

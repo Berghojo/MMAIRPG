@@ -34,7 +34,7 @@ LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": 
 LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
                   "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in LANDMARKS)
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
-REC = struct.Struct("<HBB10fhbB")
+REC = struct.Struct("<HBB10fib3x")
 
 
 def split_mesh(mesh, size=CHUNK):
@@ -375,10 +375,10 @@ def write_district(d):
     table = sorted({r[0] for r in records})
     index = {g: i for i, g in enumerate(table)}
     assert len(table) < 65536
-    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor, building, storey, 0)
+    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor, building, storey)
                    for glb, flags, lod, pos, yaw, scale, anchor, building, storey in records)
     with open(os.path.join(map_dir, "props.bin"), "wb") as f:
-        f.write(b"MMP2" + struct.pack("<I", len(raw)) + zlib.compress(raw, 6))
+        f.write(b"MMP3" + struct.pack("<I", len(raw)) + zlib.compress(raw, 6))
 
     x0, z0, x1, z1 = d.bounds
     scene = {

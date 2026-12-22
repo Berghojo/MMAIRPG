@@ -124,6 +124,40 @@ ArtStyle stylizedAtmosphericStyle() {
     return s;
 }
 
+ArtStyle cyberpunkOverdriveStyle() {
+    ArtStyle s;
+    s.key = "E";
+    s.name = "Cyberpunk Overdrive";
+    s.alias = "cyberpunk";
+    s.summary = "Kontrastreiches ACES, anamorphes Neon-Bloom, tiefe Schatten, volumetrischer Dunst";
+    s.tonemapper = Tonemapper::Aces;
+    s.exposure = 1.08f;
+    s.shafts = 0.55f;
+    s.bloomStrength = 0.28f;
+    s.bloomThreshold = 0.90f;
+    s.bloomKnee = 0.50f;
+    s.saturation = 1.28f;
+    s.shadowTint = {0.80f, 0.95f, 1.16f};
+    s.highlightTint = {1.12f, 0.98f, 0.92f};
+    s.splitLow = 0.08f;
+    s.splitHigh = 0.72f;
+    s.lift = {-0.004f, 0.002f, 0.008f};
+    s.contrast = 1.18f;
+    s.vignette = 0.42f;
+    s.fogDensityDay = 1.15f;
+    s.fogDensityNight = 1.35f;
+    s.haze = 1.8f;
+    s.hazeAdd = 0.012f;
+    s.rim = 0.42f;
+    s.rimColour = {0.35f, 0.90f, 1.0f};
+    s.rimPower = 3.2f;
+    s.rimFloor = 0.02f;
+    s.skySaturation = 1.28f;
+    s.skyHorizon = {1.0f, 0.45f, 0.62f};
+    s.skyHorizonGlow = 0.38f;
+    return s;
+}
+
 std::string lowercase(std::string text) {
     for (char& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
     return text;
@@ -142,7 +176,8 @@ float smoothstepf(float edge0, float edge1, float x) {
 }  // namespace
 
 const std::vector<ArtStyle>& artStyles() {
-    static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle()};
+    static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle(),
+                                                  cyberpunkOverdriveStyle()};
     return presets;
 }
 

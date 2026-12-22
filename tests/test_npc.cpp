@@ -12,6 +12,7 @@
 #include "game/content/asset_paths.hpp"
 #include "game/content/custom_character.hpp"
 #include "game/content/humanbody.hpp"
+#include "game/sim/doors.hpp"
 #include "game/content/items.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/model_cache.hpp"
@@ -848,7 +849,7 @@ TEST("Bezirke: NpcSim::populate richtet Rollenanteile nach dem NpcRoleMix des Be
 
 namespace {
 constexpr int DENSITY_BLOCKS = 30;
-constexpr int DENSITY_COUNT = 260;
+constexpr int DENSITY_COUNT = 420;
 constexpr float DENSITY_DT = 0.1f;
 constexpr float DENSITY_HOUR = 11.0f;
 constexpr float DENSITY_SAMPLE_EVERY = 60.0f;
@@ -955,3 +956,45 @@ TEST("NPC-Dichte: Strassenbewohner spawnen auf Strassenknoten und nie auf Innenk
     }
 }
 
+
+TEST("Tueren: geschlossene Tuer blockiert, E oeffnet, Nachbar oeffnet sie kurz") {
+    mm::AuthoredScene sc;
+    mm::AuthoredBuilding b;
+    b.use = "house";
+    mm::AuthoredDoor dr;
+    dr.outside = {0.0f, 0.0f, 1.4f};
+    dr.inside = {0.0f, 0.0f, -1.5f};
+    b.doors.push_back(dr);
+    sc.buildings.push_back(b);
+    game::DoorSystem doors;
+    doors.build(sc);
+    CHECK_EQ(int(doors.count()), 1);
+    const game::WorldDoor& d = doors.doors()[0];
+    CHECK(std::abs(d.center.x) < 1e-4f);
+    CHECK(d.outward.y > 0.99f);
+    CHECK(doors.blocksSegment({0.0f, 0.5f, 2.0f}, {0.0f, 0.5f, -2.0f}));
+    mm::Vec3 pos{0.0f, 0.0f, d.center.z + 0.05f};
+    mm::Vec2 vel{0.0f, -3.0f};
+    CHECK(doors.resolveCollision(pos, vel, 0.4f, 1.8f));
+    CHECK(pos.z > d.center.z + 0.5f);
+    CHECK(vel.y > -1e-4f);
+    const int near = doors.nearestDoor({0.3f, 0.0f, 2.0f});
+    CHECK_EQ(near, 0);
+    CHECK(!doors.doors()[0].open);
+    CHECK(doors.toggle(near));
+    for (int i = 0; i < 30; ++i) doors.update(0.05f);
+    CHECK(doors.doors()[0].openFrac > 0.99f);
+    CHECK(!doors.blocksSegment({0.0f, 0.5f, 2.0f}, {0.0f, 0.5f, -2.0f}));
+    mm::Vec3 pass{0.0f, 0.0f, d.center.z + 0.05f};
+    mm::Vec2 passVel{0.0f, -3.0f};
+    CHECK(!doors.resolveCollision(pass, passVel, 0.4f, 1.8f));
+    CHECK(!doors.toggle(near));
+    for (int i = 0; i < 30; ++i) doors.update(0.05f);
+    CHECK(doors.doors()[0].openFrac < 0.01f);
+    doors.openTemporarily(near, 1.0f);
+    for (int i = 0; i < 10; ++i) doors.update(0.05f);
+    CHECK(doors.doors()[0].open);
+    for (int i = 0; i < 60; ++i) doors.update(0.05f);
+    CHECK(!doors.doors()[0].open);
+    CHECK(doors.doors()[0].openFrac < 0.01f);
+}

@@ -66,6 +66,7 @@ in vec3 v_world;
 in vec3 v_normal;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+layout(location = 2) out vec4 o_gbuf;
 
 const float HEX_CELLS = 1.3, HEX_ROT = 1.0;  // ground scans have no direction: rotate freely
 
@@ -184,6 +185,7 @@ void main() {
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
+  o_gbuf = vec4(s.N, max(s.rough, 0.02));
 }
 )";
 

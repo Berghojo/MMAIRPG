@@ -19,22 +19,22 @@ struct GaslightStats {
 };
 
 struct GaslightSettings {
-    int clusterZ = 24;
-    float clusterFar = 200.0f;
-    int lightsPerCluster = 160;  // list capacity (16-bit indices, two per uint)
-    int hazeTile = 8;            // haze froxels per cluster tile edge (0 = no haze volume)
-    int hazeSlices = 3;          // haze slices per cluster slice
-    int steamParticles = 12288;  // pool size
+    int clusterZ = 32;
+    float clusterFar = 320.0f;
+    int lightsPerCluster = 256;
+    int hazeTile = 10;
+    int hazeSlices = 4;
+    int steamParticles = 20480;
     bool steamHalfRes = false;
 };
 
 class Gaslight {
 public:
-    static constexpr int MAX_VISIBLE = 4096;  // lights after culling per frame
+    static constexpr int MAX_VISIBLE = 8192;
     static constexpr int CLUSTERS_X = 16, CLUSTERS_Y = 9;
     static_assert(MAX_VISIBLE <= CLUSTER_LIST_MAX_INDEX + 1, "cluster lists pack visible-light indices in 16 bits");
-    static constexpr int SORT_CAP = 8192;      // culled lights sorted per frame (one work group, 32 KiB shared)
-    static constexpr int MAX_SOURCES = 65536;  // static + dynamic lights (16-bit source index in the sort key)
+    static constexpr int SORT_CAP = 8192;
+    static constexpr int MAX_SOURCES = 65536;
     static_assert(SORT_CAP >= MAX_VISIBLE && (SORT_CAP & (SORT_CAP - 1)) == 0, "bitonic sort needs a power of two");
 
     Gaslight();

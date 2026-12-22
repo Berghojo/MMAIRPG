@@ -61,6 +61,7 @@ flat in float v_layer;
 flat in vec4 v_params;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+layout(location = 2) out vec4 o_gbuf;
 
 // world metres per texture tile: brick, cobble, iron, brass, slate, glass, planks, stone
 const float CITY_TILE_METRES[8] = float[](2.0, 1.5, 2.0, 1.0, 2.0, 1.0, 2.0, 2.0);
@@ -254,6 +255,7 @@ void main() {
   if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
   o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);
   o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
+  o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
 }
 )";
 

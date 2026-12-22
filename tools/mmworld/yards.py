@@ -25,15 +25,44 @@ TREE_FREE = 2
 STREET_EDGE = 1
 
 YARD_THEMES = {
-    "innenstadt": (("tree_a", "tree_b", "cypress", "tree_autumn"), ("bush_wild", "hedge_trimmed", "planter_baroque"), ("bench", "crates", "barrels")),
-    "industriebezirk": (("tree_soot",), ("planter_iron", "bush_moss"), ("crates", "barrels", "crates")),
-    "hafenviertel": (("tree_coastal",), ("bush_coastal", "bush_wild"), ("crates", "barrels", "bench")),
-    "dietiefe": (("tree_soot", "mushroom_giant"), ("bush_moss", "fungus_cluster"), ("crates", "barrels")),
-    "wissenschaftsbezirk": (("tree_botanical", "cypress"), ("planter_botanical", "hedge_trimmed"), ("bench", "crates")),
-    "aussenbezirk": (("tree_autumn", "tree_a", "conifer"), ("bush_wild",), ("barrels", "crates", "bench")),
-    "atoxic": (("mushroom_giant",), ("planter_atoxic", "fungus_cluster"), ("crates", "barrels")),
+    "innenstadt": (
+        ("tree_a", "tree_b", "cypress", "tree_autumn"),
+        ("bush_wild", "hedge_trimmed", "planter_baroque"),
+        ("bench", "crates", "barrels", "cafe_table_set", "flower_cart", "water_pump_fountain", "park_pergola", "street_shrine", "notice_board"),
+    ),
+    "industriebezirk": (
+        ("tree_soot",),
+        ("planter_iron", "bush_moss"),
+        ("crates", "barrels", "cargo_handcart", "steam_boiler_unit", "steam_grate_vent", "notice_board", "dock_bollard_cluster"),
+    ),
+    "hafenviertel": (
+        ("tree_coastal", "conifer"),
+        ("bush_coastal", "bush_wild", "planter_iron"),
+        ("crates", "barrels", "bench", "cargo_handcart", "dock_bollard_cluster", "water_pump_fountain", "flower_cart", "market_stall_cluster"),
+    ),
+    "dietiefe": (
+        ("tree_soot", "mushroom_giant"),
+        ("bush_moss", "fungus_cluster", "planter_iron"),
+        ("crates", "barrels", "cargo_handcart", "steam_boiler_unit", "steam_grate_vent", "water_pump_fountain", "street_shrine"),
+    ),
+    "wissenschaftsbezirk": (
+        ("tree_botanical", "cypress"),
+        ("planter_botanical", "hedge_trimmed"),
+        ("bench", "crates", "cafe_table_set", "aether_brazier", "park_pergola", "street_shrine", "water_pump_fountain", "notice_board"),
+    ),
+    "aussenbezirk": (
+        ("tree_autumn", "tree_a", "conifer"),
+        ("bush_wild", "planter_baroque"),
+        ("barrels", "crates", "bench", "rural_cart_well", "flower_cart", "cargo_handcart", "market_gazebo", "water_pump_fountain"),
+    ),
+    "atoxic": (
+        ("mushroom_giant",),
+        ("planter_atoxic", "fungus_cluster"),
+        ("crates", "barrels", "aether_brazier", "steam_boiler_unit", "steam_grate_vent", "street_shrine", "cargo_handcart"),
+    ),
 }
 TREE_NAMES = ("prop_tree", "prop_conifer", "prop_cypress", "prop_mushroom_giant")
+YARD_DECO_PROPS = {"steam_grate_vent", "notice_board"}
 
 
 class Grid:
@@ -149,8 +178,10 @@ def furnish_yards(d):
     free[js[steep], is_[steep]] = False
     placed = 0
     taken = np.zeros(grid.shape, bool)
-    for j in range(0, grid.shape[0], LATTICE):
-        for i in range(0, grid.shape[1], LATTICE):
+    tree_r = 1 if grid.cell >= 4.0 else TREE_FREE
+    step = 1 if grid.cell >= 4.0 else LATTICE
+    for j in range(0, grid.shape[0], step):
+        for i in range(0, grid.shape[1], step):
             if not free[j, i] or taken[j, i]:
                 continue
             if not _free_around(free, j, i, 1):
@@ -161,14 +192,21 @@ def furnish_yards(d):
             yaw = (h >> 6) % 360 * math.pi / 180.0
             if yard[j, i]:
                 kind = clutter[(h >> 15) % len(clutter)] if (h >> 12) % 3 else shrubs[(h >> 15) % len(shrubs)]
-                d.prop(kind, x, z, yaw, None, "solid" if kind in ("crates", "barrels", "bench") else "deco")
+                layer = "deco" if kind in YARD_DECO_PROPS or kind in shrubs else "solid"
+                d.prop(kind, x, z, yaw, None, layer)
+                if kind in ("bench", "cafe_table_set", "market_stall_cluster", "flower_cart") and placed % 4 == 0:
+                    d.poi("bench" if kind in ("bench", "cafe_table_set") else "market", (x, d.terrain.height(x, z), z), yaw)
                 taken[max(0, j - 1):j + 2, max(0, i - 1):i + 2] = True
-            elif _free_around(free & ~taken, j, i, TREE_FREE) and (h >> 12) % 4:
-                size = 0.85 + ((h >> 15) % 4) * 0.1
+            elif _free_around(free & ~taken, j, i, tree_r) and (h >> 12) % 3:
+                size = 0.85 + ((h >> 15) % 4) * 0.12
                 tree(d, x, z, size, kind=trees[(h >> 18) % len(trees)], yaw=yaw)
                 taken[max(0, j - 2):j + 3, max(0, i - 2):i + 3] = True
             else:
-                d.prop(shrubs[(h >> 15) % len(shrubs)], x, z, yaw, None, "deco")
+                if (h >> 12) % 5 == 0:
+                    kind = clutter[(h >> 15) % len(clutter)]
+                    d.prop(kind, x, z, yaw, None, "deco" if kind in YARD_DECO_PROPS else "solid")
+                else:
+                    d.prop(shrubs[(h >> 15) % len(shrubs)], x, z, yaw, None, "deco")
                 taken[max(0, j - 1):j + 2, max(0, i - 1):i + 2] = True
             placed += 1
     return placed

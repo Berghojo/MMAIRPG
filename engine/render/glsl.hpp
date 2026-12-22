@@ -142,24 +142,40 @@ vec2 envBRDF(float NoV, float rough) {
 
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
+float shadowSampleCascade(vec3 wp, vec3 n, int c, float ang, vec2 invSize) {
+  float texel = u_cascadeTexel[c];
+  vec3 p = wp + n * texel * 1.5;
+  vec4 sp = u_shadowMat[c] * vec4(p, 1.0);
+  vec2 uv = sp.xy * 0.5 + 0.5;
+  float ref = sp.z - 0.00035;
+  vec2 radius = vec2(1.75 + 0.25 * float(c)) * invSize;
+  float s = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float r = sqrt((float(i) + 0.5) / 16.0);
+    float theta = float(i) * 2.39996323 + ang;
+    vec2 off = vec2(cos(theta), sin(theta)) * (r * radius);
+    s += texture(u_shadowMap, vec4(uv + off, float(c), ref));
+  }
+  return s * (1.0 / 16.0);
+}
+
 float shadowFactor(vec3 wp, vec3 n, float viewDepth) {
   if (viewDepth > u_cascadeSplits.w) return 1.0;
   int c = viewDepth < u_cascadeSplits.x ? 0 : viewDepth < u_cascadeSplits.y ? 1 : viewDepth < u_cascadeSplits.z ? 2 : 3;
-  float texel = u_cascadeTexel[c];
-  vec3 p = wp + n * texel * 1.6;               // normal offset bias
-  vec4 sp = u_shadowMat[c] * vec4(p, 1.0);
-  vec2 uv = sp.xy * 0.5 + 0.5;
-  float ref = sp.z - 0.0004;
-  const vec2 taps[8] = vec2[](vec2(-0.613, 0.617), vec2(0.170, -0.040), vec2(-0.299, -0.792), vec2(0.645, 0.493),
-                              vec2(-0.651, -0.118), vec2(0.421, -0.611), vec2(-0.033, 0.982), vec2(0.887, -0.162));
   float ang = ign(gl_FragCoord.xy) * 6.2831853;
-  mat2 rot = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
-  vec2 radius = vec2(1.5) / vec2(textureSize(u_shadowMap, 0).xy);
-  float s = 0.0;
-  for (int i = 0; i < 8; i++) s += texture(u_shadowMap, vec4(uv + rot * taps[i] * radius, float(c), ref));
-  s /= 8.0;
-  // fade out at the end of the last cascade
-  return mix(s, 1.0, smoothstep(u_cascadeSplits.w * 0.85, u_cascadeSplits.w, viewDepth));
+  vec2 invSize = 1.0 / vec2(textureSize(u_shadowMap, 0).xy);
+  float s = shadowSampleCascade(wp, n, c, ang, invSize);
+  if (c < 3) {
+    float splitEnd = u_cascadeSplits[c];
+    float splitPrev = c == 0 ? 0.0 : u_cascadeSplits[c - 1];
+    float blendStart = mix(splitPrev, splitEnd, 0.86);
+    if (viewDepth > blendStart) {
+      float t = smoothstep(blendStart, splitEnd, viewDepth);
+      float sNext = shadowSampleCascade(wp, n, c + 1, ang + 0.7854, invSize);
+      s = mix(s, sNext, t);
+    }
+  }
+  return mix(s, 1.0, smoothstep(u_cascadeSplits.w * 0.86, u_cascadeSplits.w, viewDepth));
 }
 
 struct Surface {
@@ -299,15 +315,26 @@ void applyWetness(inout Surface s, vec3 wp, float porosity, bool puddles) {
   float w = u_weather.x;
   if (w <= 0.0) return;
   float up = clamp(s.N.y, 0.0, 1.0);
-  float wet = w * mix(0.55, 1.0, up);
-  s.albedo *= mix(1.0, 0.45, wet * porosity);
-  s.rough = mix(s.rough, min(s.rough, 0.18), wet * 0.9);
+  float wet = w * mix(0.60, 1.0, up);
+  s.albedo *= mix(1.0, 0.42, wet * porosity);
+  s.rough = mix(s.rough, min(s.rough, 0.14), wet * 0.92);
   if (puddles) {
-    float p = gasNoise(wp.xz * 0.23) * 0.65 + gasNoise(wp.xz * 0.9 + 3.7) * 0.35;
-    float puddle = smoothstep(0.72 - 0.22 * w, 0.76 - 0.22 * w, p) * smoothstep(0.9, 0.98, up) * w;
-    s.albedo *= 1.0 - 0.35 * puddle;
-    s.rough = mix(s.rough, 0.03, puddle);
-    s.N = normalize(mix(s.N, vec3(0.0, 1.0, 0.0), puddle));
+    float p = gasNoise(wp.xz * 0.21) * 0.62 + gasNoise(wp.xz * 0.85 + 3.7) * 0.38;
+    float puddle = smoothstep(0.66 - 0.26 * w, 0.72 - 0.26 * w, p) * smoothstep(0.88, 0.97, up) * w;
+    s.albedo *= 1.0 - 0.38 * puddle;
+    s.rough = mix(s.rough, 0.025, puddle);
+    vec3 flatN = vec3(0.0, 1.0, 0.0);
+    if (puddle > 0.05) {
+      vec2 cell = floor(wp.xz * 1.45);
+      vec2 frac = fract(wp.xz * 1.45) - 0.5;
+      float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+      float t = fract(u_time * 0.65 + seed);
+      float dist = length(frac);
+      float ring = sin((dist - t * 0.48) * 34.0) * exp(-dist * 7.0) * (1.0 - t) * smoothstep(0.0, 0.12, t);
+      vec2 dir = dist > 1e-4 ? frac / dist : vec2(0.0);
+      flatN = normalize(vec3(dir.x * ring * 0.10, 1.0, dir.y * ring * 0.10));
+    }
+    s.N = normalize(mix(s.N, flatN, puddle));
   }
 }
 

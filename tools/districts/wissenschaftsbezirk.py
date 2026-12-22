@@ -14,6 +14,7 @@ from .common import (
     clipped_street,
     flora_along,
     furnish_park,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     landmark,
@@ -163,24 +164,24 @@ def build():
     furnish_park(d, -640.0, 40.0, 110.0, 85.0, ("tree_botanical", "cypress"), ("planter_botanical", "bush_wild"))
 
     web_streets = []
-    for ri, r in enumerate((185, 265, 345, 425, 505, 585, 665, 745, 825, 905, 985, 1065)):
-        pts = organic_ring(0.0, 0.0, r, n=56, wob1=0.080, wob2=0.045, ph1=0.45 + ri * 0.42, ph2=1.6 + ri * 0.28)
-        web_streets += clipped_street(d, pts, 9.4 if ri % 2 == 0 else 7.6, f"Campusring_{ri}", _inside, max_grade=0.09)
+    for ri, r in enumerate(range(180, 1110, 56)):
+        pts = organic_ring(0.0, 0.0, float(r), n=56, wob1=0.074, wob2=0.042, ph1=0.45 + ri * 0.40, ph2=1.6 + ri * 0.26)
+        web_streets += clipped_street(d, pts, 9.0 if ri % 3 == 0 else 7.4, f"Campusring_{ri}", _inside, max_grade=0.09)
 
-    for k in range(12):
-        ang = 0.45 + 2.0 * math.pi * k / 12.0
-        pts = organic_spoke(0.0, 0.0, 170.0, 1180.0, ang, bend=0.10 * (1 if k % 2 == 0 else -1), n=16, ph=k * 0.7)
-        web_streets += clipped_street(d, pts, 8.8, f"Allee1_{k}", _inside, max_grade=0.09)
+    for k in range(16):
+        ang = 0.45 + 2.0 * math.pi * k / 16.0
+        pts = organic_spoke(0.0, 0.0, 160.0, 1180.0, ang, bend=0.09 * (1 if k % 2 == 0 else -1), n=16, ph=k * 0.7)
+        web_streets += clipped_street(d, pts, 8.6, f"Allee1_{k}", _inside, max_grade=0.09)
 
-    for k in range(12):
-        ang = 0.45 + 2.0 * math.pi * (k + 0.5) / 12.0
-        pts = organic_spoke(0.0, 0.0, 350.0, 1180.0, ang, bend=0.08 * (-1 if k % 2 == 0 else 1), n=14, ph=k * 0.9)
-        web_streets += clipped_street(d, pts, 7.6, f"Allee2_{k}", _inside, max_grade=0.09)
+    for k in range(16):
+        ang = 0.45 + 2.0 * math.pi * (k + 0.5) / 16.0
+        pts = organic_spoke(0.0, 0.0, 320.0, 1180.0, ang, bend=0.075 * (-1 if k % 2 == 0 else 1), n=14, ph=k * 0.9)
+        web_streets += clipped_street(d, pts, 7.4, f"Allee2_{k}", _inside, max_grade=0.09)
 
-    for k in range(24):
-        ang = 0.45 + 2.0 * math.pi * (k + 0.5) / 24.0
-        pts = organic_spoke(0.0, 0.0, 620.0, 1180.0, ang, bend=0.06 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
-        web_streets += clipped_street(d, pts, 6.8, f"Allee3_{k}", _inside, max_grade=0.09)
+    for k in range(32):
+        ang = 0.45 + 2.0 * math.pi * (k + 0.5) / 32.0
+        pts = organic_spoke(0.0, 0.0, 580.0, 1180.0, ang, bend=0.055 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
+        web_streets += clipped_street(d, pts, 6.6, f"Allee3_{k}", _inside, max_grade=0.09)
 
     for mx, mz, kind in (
         (-280, -240, "tesla_spire"), (290, 260, "tesla_spire"), (-620, 480, "tesla_spire"), (640, -560, "tesla_spire"),
@@ -201,30 +202,37 @@ def build():
         (4, 4, 7, "science", "home", "turret"),
     ]
     core_streets = [allee, hafen, spiral_st]
+    sci_awnings = ("fabric_blue", "fabric_green", "fabric_red")
     for idx, st in enumerate(core_streets + web_streets):
         for side in (1, -1):
             pat = sci_pat if side > 0 else sci_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"wis_{idx}_{'ab'[side < 0]}",
-                     balconies=(idx < 20), style_fn=_quarter_style, courtyards=True)
+                     default_roof="flat" if idx % 3 == 0 else "gable",
+                     balconies=(idx % 2 == 0 or idx < 24),
+                     awning=sci_awnings[idx % 3],
+                     sign=sci_awnings[(idx + 1) % 3] if idx % 2 == 0 or idx < 28 else None,
+                     arcade=(idx < 8 and side > 0),
+                     style_fn=_quarter_style, courtyards=True)
 
-    for st in [allee, hafen] + web_streets[:10]:
+    for st in [allee, hafen] + web_streets[:14]:
         if st.length < 40.0:
             continue
         pm = st.point(st.length * 0.48)
         nx, nz = -pm[3][1], pm[3][0]
-        half = st.width * 0.5 + 1.8
+        half = st.width * 0.5 - 0.25
         skybridge(d, (pm[0] - nx * half, pm[2] - nz * half), (pm[0] + nx * half, pm[2] + nz * half), pm[1] + 9.4, style="science", covered=True)
 
     all_streets = core_streets + web_streets
     for idx, st in enumerate(all_streets):
-        lamps_along(d, st, 42.0 if idx < 14 else 58.0)
-    for st in core_streets + web_streets[:6]:
-        banners_along(d, st, 46.0)
-        flora_along(d, st, ("planter_botanical", "hedge_trimmed"), spacing=34.0, start=10.0, both=False)
+        lamps_along(d, st, 26.0 if idx < 18 else 44.0)
+    for st in core_streets + web_streets[:20]:
+        banners_along(d, st, 34.0)
+        flora_along(d, st, ("planter_botanical", "hedge_trimmed"), spacing=26.0, start=10.0, both=False)
     for poly, py in hill_plazas:
         plaza_planters(d, poly, py, ("cypress", "planter_botanical"), inset=2.0)
+        furnish_plaza_life(d, poly, py, theme="science")
 
-    furnish_street_ambient(d, all_streets, theme="science", arch_every=130.0, accent_every=78.0)
+    furnish_street_ambient(d, all_streets, theme="science", arch_every=78.0, accent_every=36.0)
 
     grove = ring_grove(0.0, 0.0, 120.0, 1220.0, 580, phase=0.4)
     place_grove(d, grove, ("tree_botanical", "cypress", "tree_a"), shrubs=("planter_botanical", "hedge_trimmed"))

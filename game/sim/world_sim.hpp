@@ -9,6 +9,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
+#include "game/sim/doors.hpp"
 #include "game/sim/dungeon.hpp"
 #include "game/sim/party.hpp"
 
@@ -327,6 +328,7 @@ public:
     void setDungeon(const DungeonLayout* d);
     void setCity(const CityPlan* c);
     void setAuthoredCollision(const mm::MeshCollisionBvh* c);
+    void setDoors(DoorSystem* d) { doors_ = d; }
     void setMap(const MapPlan* m);
     const MapPlan* map() const { return map_; }
     void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw, float arrivalY = NO_HEIGHT);
@@ -522,6 +524,7 @@ private:
     const DungeonLayout* dungeon_ = nullptr;
     const CityPlan* city_ = nullptr;
     const mm::MeshCollisionBvh* authoredCol_ = nullptr;
+    DoorSystem* doors_ = nullptr;
     const MapPlan* map_ = nullptr;
     float calmMargin_ = CITY_CALM_MARGIN;
     std::unique_ptr<StreetWalker> walker_;

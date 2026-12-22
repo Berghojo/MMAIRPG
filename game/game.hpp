@@ -52,11 +52,11 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
-    int artStyle = 3;
+    int artStyle = 4;
     MapId startMap = MapId::Innenstadt;
     int lightsDemo = 0;
     double walkerStartSeconds = -1;
-    int npcs = 600;
+    int npcs = 1000;
     /** Class of the local player. */
     ClassId playerClass = ClassId::Klinge;
     /** Sex of the local player's class look. */
@@ -255,6 +255,7 @@ private:
     void rebuildNpcsForMap();
     void installMapLighting();
     void addMapElevators(const mm::Vec3& cam);
+    void addWorldDoors(const mm::Vec3& cam);
     std::string transitJourneyTitle() const;
     std::string transitRouteLine(const MapInfo& src, const MapInfo& dst) const;
     float transitFloorY(const ElevatorSite& e) const;
@@ -333,6 +334,7 @@ private:
     MapPlan map_;
     AuthoredMapData authoredMap_;
     Travel travel_;
+    DoorSystem doors_;
     bool hasDungeon_ = false;
     std::vector<mm::VegetationType> vegTypes_;
     float camDistMax_ = 10.0f;  // raised by --camera for overview shots

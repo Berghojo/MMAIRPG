@@ -14,7 +14,7 @@
 
 namespace mm {
 namespace {
-constexpr int BLOOM_LEVELS = 6;
+constexpr int BLOOM_LEVELS = 7;
 constexpr int LUM_SIZE = 256;
 constexpr gl::GLuint STYLE_UBO = 4;
 
@@ -98,6 +98,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     resolve_ = std::make_unique<Shader>(FULLSCREEN_VS, RESOLVE_FS, "resolve");
     ssao_ = std::make_unique<Shader>(FULLSCREEN_VS, SSAO_FS, "ssao");
     aoBlur_s_ = std::make_unique<Shader>(FULLSCREEN_VS, AO_BLUR_FS, "ao-blur");
+    ssr_ = std::make_unique<Shader>(FULLSCREEN_VS, SSR_FS, "ssr");
     luminance_ = std::make_unique<Shader>(FULLSCREEN_VS, LUMINANCE_FS, "luminance");
     exposureCs_ = std::make_unique<Shader>(ComputeSource{EXPOSURE_CS}, "exposure");
     prefilter_ = std::make_unique<Shader>(FULLSCREEN_VS, BLOOM_PREFILTER_FS, "bloom-prefilter");
@@ -255,6 +256,7 @@ void Renderer::createTargets(int w, int h) {
     height_ = h;
     direct_ = makeTarget(w, h, gl::RGBA16F);
     ambient_ = makeTarget(w, h, gl::R11F_G11F_B10F);
+    gbuf_ = makeTarget(w, h, gl::RGBA16F, gl::NEAREST);
     depth_ = makeTarget(w, h, gl::DEPTH_COMPONENT32F, gl::NEAREST);
     depthCopy_ = makeTarget(w, h, gl::DEPTH_COMPONENT32F, gl::NEAREST);
     ao_ = makeTarget(w / 2, h / 2, gl::R8);
@@ -275,8 +277,9 @@ void Renderer::createTargets(int w, int h) {
     mainFbo_ = std::make_unique<FrameTarget>();
     mainFbo_->attachColor(0, direct_);
     mainFbo_->attachColor(1, ambient_);
+    mainFbo_->attachColor(2, gbuf_);
     mainFbo_->attachDepth(depth_);
-    mainFbo_->setDrawBuffers(2);
+    mainFbo_->setDrawBuffers(3);
     depthCopyFbo_ = std::make_unique<FrameTarget>();
     depthCopyFbo_->attachDepth(depthCopy_);
     depthCopyFbo_->setDrawBuffer(false);
@@ -852,6 +855,7 @@ void Renderer::renderScene(const FrameState& f) {
         mainFbo_->bind(f.w, f.h);
         mainFbo_->clearColor(0, 0, 0, 0, 0);
         mainFbo_->clearColor(1, 0, 0, 0, 0);
+        mainFbo_->clearColor(2, 0, 0, 0, 1);
         mainFbo_->clearDepth(0.0f);
         gl::DepthFunc(gl::GREATER);
         gl::Enable(gl::CULL_FACE);
@@ -922,6 +926,7 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         const int hw = std::max(1, f.w / 2), hh = std::max(1, f.h / 2);
         if (settings.ssaoOn()) {
             aoFbo_->bind(hw, hh);
+            gbuf_.bind(1);
             ssao_->use();
             drawFullscreen();
             aoBlurFbo_->bind(hw, hh);
@@ -936,16 +941,27 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         GpuScope g(timers_, "Gaslicht-Dunst");
         gaslight_->buildHaze();
     }
-    GpuScope g(timers_, "Resolve/Himmel");
-    resolveFbo_->bind(f.w, f.h);
-    direct_.bind(0);
-    ambient_.bind(1);
-    aoBlur_.bind(2);
-    const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
-    resolve_->use()
-        .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)
-        .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
-    drawFullscreen();
+    {
+        GpuScope g(timers_, "Resolve/Himmel");
+        resolveFbo_->bind(f.w, f.h);
+        direct_.bind(0);
+        ambient_.bind(1);
+        aoBlur_.bind(2);
+        const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
+        resolve_->use()
+            .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)
+            .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
+        drawFullscreen();
+    }
+    if (settings.ssrOn()) {
+        GpuScope g(timers_, "SSR");
+        gl::BlitNamedFramebuffer(resolveFbo_->id(), sceneCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::COLOR_BUFFER_BIT, gl::NEAREST);
+        resolveFbo_->bind(f.w, f.h);
+        sceneCopy_.bind(0);
+        gbuf_.bind(1);
+        ssr_->use();
+        drawFullscreen();
+    }
 }
 
 // water, telegraphs, particles and steam over the resolved image
@@ -1047,7 +1063,7 @@ void Renderer::renderPost(const FrameState& f) {
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
     gl::Viewport(0, 0, f.outW, f.outH);
     ldr_.bind(0);
-    fxaa_->use().setInt("u_enabled", settings.fxaa ? 1 : 0);
+    fxaa_->use().setInt("u_enabled", settings.fxaa ? 1 : 0).setInt("u_sharpen", settings.sharpen ? 1 : 0);
     drawFullscreen();
 }
 
@@ -1081,6 +1097,8 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.vegetationShadowCascades = 1;
             s.shadowDistance = 70.0f;
             s.ssao = false;
+            s.ssr = false;
+            s.sharpen = false;
             s.bloom = false;
             s.terrainDetail = false;
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
@@ -1094,6 +1112,8 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.vegetationShadowCascades = 2;
             s.shadowDistance = 120.0f;
             s.ssao = false;
+            s.ssr = false;
+            s.sharpen = false;
             s.terrainDetail = false;
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
@@ -1103,24 +1123,25 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.renderScale = 0.85f;
             s.shadowSize = 1536;
             s.vegetationShadowCascades = 3;
-            s.shadowDistance = 180.0f;
+            s.shadowDistance = 200.0f;
             s.grassRadius = 30.0f, s.grassNearRadius = 10.0f, s.grassCell = 0.17f;
             s.vegetationLod = 0.8f, s.vegetationShadowLod1 = true;
-            s.gaslight = {24, 150.0f, 128, 6, 2, 8192, true};
+            s.gaslight = {24, 220.0f, 160, 6, 3, 10240, true};
             break;
         case Quality::High: break;
         case Quality::Ultra:
             s.shadowSize = 4096;
-            s.shadowDistance = 300.0f;
-            s.gaslight = {32, 250.0f, 192, 10, 3, 16384, false};
+            s.shadowDistance = 400.0f;
+            s.glassInteriorDistance = 220.0f;
+            s.gaslight = {40, 480.0f, 384, 12, 4, 32768, false};
             break;
     }
     {  // material texture VRAM budget (MiB) and streaming upload per frame (MiB). Every preset keeps the
        // full 2K terrain/vegetation/character sets (~300 MiB); only 4K (ultra/ files) or extra sets are trimmed.
-        constexpr int budget[] = {512, 640, 1024, 1536, 3072}, upload[] = {8, 12, 16, 24, 32};
+        constexpr int budget[] = {512, 640, 1024, 2048, 4096}, upload[] = {8, 12, 16, 32, 48};
         s.textureBudgetMB = budget[int(q)];
         s.textureUploadMB = upload[int(q)];
-        constexpr float parallax[] = {0.0f, 0.0f, 10.0f, 16.0f, 24.0f};
+        constexpr float parallax[] = {0.0f, 0.0f, 12.0f, 24.0f, 32.0f};
         s.terrainParallax = parallax[int(q)];
     }
     return s;

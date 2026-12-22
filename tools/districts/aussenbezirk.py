@@ -12,6 +12,7 @@ from .common import (
     build_perimeter_wall,
     clipped_street,
     flora_along,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     landmark,
@@ -180,15 +181,15 @@ def build():
 
     cluster_streets = []
     for ci, (cx, cz, rx, rz) in enumerate(CLUSTERS):
-        radii = (85, 155, 225) if ci == 0 else (75, 135, 195)
+        radii = (70, 122, 174, 226) if ci == 0 else (62, 108, 154, 200)
         for ri, r in enumerate(radii):
-            pts = organic_ring(cx, cz, r, n=36, wob1=0.09, wob2=0.05, ph1=ci * 0.8 + ri)
-            cluster_streets += clipped_street(d, pts, 7.5 if ri == 0 else 6.6, f"Dorf_{ci}_R{ri}", _in_cluster, max_grade=0.09)
-        n_sp = 8 if ci == 0 else 6
+            pts = organic_ring(cx, cz, r, n=36, wob1=0.085, wob2=0.045, ph1=ci * 0.8 + ri)
+            cluster_streets += clipped_street(d, pts, 7.2 if ri == 0 else 6.4, f"Dorf_{ci}_R{ri}", _in_cluster, max_grade=0.09)
+        n_sp = 10 if ci == 0 else 8
         for sk in range(n_sp):
             ang = ci * 0.5 + 2.0 * math.pi * sk / n_sp
-            pts = organic_spoke(cx, cz, 42.0, min(rx, rz) * 0.94, ang, bend=0.14, n=9, ph=sk)
-            cluster_streets += clipped_street(d, pts, 6.6, f"Dorf_{ci}_S{sk}", _in_cluster, max_grade=0.09)
+            pts = organic_spoke(cx, cz, 40.0, min(rx, rz) * 0.96, ang, bend=0.12, n=9, ph=sk)
+            cluster_streets += clipped_street(d, pts, 6.4, f"Dorf_{ci}_S{sk}", _in_cluster, max_grade=0.09)
 
     landmark(d, "gasthof_dorfanger", -44, 14, math.pi / 2, 5, 4, 8, "rural", "tavern", y=green_y, doors=[("front", 2, 0)],
              sign="fabric_red", awning="fabric_red", crown="turret")
@@ -204,13 +205,17 @@ def build():
         (4, 4, 6, "brick", "warehouse", None),
     ]
     all_build_streets = [land, ost] + cluster_streets
+    aus_awnings = ("fabric_green", "fabric_red", "fabric_blue")
     for idx, st in enumerate(all_build_streets):
         for side in (1, -1):
             pat = rural_pat if side > 0 else rural_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"aus_{idx}_{'ab'[side < 0]}",
+                     balconies=(idx % 3 == 0),
+                     awning=aus_awnings[idx % 3],
+                     sign=aus_awnings[(idx + 1) % 3],
                      style_fn=_quarter_style, courtyards=True)
 
-    for st in [land, ost] + cluster_streets[:4]:
+    for st in [land, ost] + cluster_streets[:6]:
         if st.length < 36.0:
             continue
         pm = st.point(st.length * 0.48)
@@ -220,12 +225,13 @@ def build():
 
     all_streets = [land, ost] + highways + cluster_streets
     for idx, st in enumerate(all_streets):
-        lamps_along(d, st, 48.0 if idx < 12 else 68.0)
-    for st in [land, ost] + cluster_streets[:6]:
-        flora_along(d, st, ("bush_wild", "planter_baroque"), spacing=36.0, start=10.0, both=False)
+        lamps_along(d, st, 32.0 if idx < 18 else 52.0)
+    for st in [land, ost] + cluster_streets[:16]:
+        flora_along(d, st, ("bush_wild", "planter_baroque"), spacing=26.0, start=10.0, both=False)
     plaza_planters(d, green, green_y, ("bush_wild", "planter_baroque"), inset=2.0)
+    furnish_plaza_life(d, green, green_y, theme="rural")
 
-    furnish_street_ambient(d, all_build_streets, theme="rural", arch_every=150.0, accent_every=76.0)
+    furnish_street_ambient(d, all_build_streets, theme="rural", arch_every=88.0, accent_every=38.0)
 
     grove = ring_grove(0.0, 0.0, 260.0, 1420.0, 820, phase=0.1)
     place_grove(d, grove, ("tree_autumn", "tree_a", "conifer", "tree_autumn"), shrubs=("bush_wild",))

@@ -358,7 +358,7 @@ Archetype Game::archetypeOf(const Actor& a) {
 }
 
 namespace {
-constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_PITCH_MIN = -0.5f, CAMERA_PITCH_MAX = 1.25f;
+constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_PITCH_MIN = -1.05f, CAMERA_PITCH_MAX = 1.25f;
 constexpr float CAMERA_FOV = 1.0f, SHOULDER_OFFSET = 0.55f;
 constexpr float LOCK_RANGE = 40.0f, LOCK_RELEASE_MARGIN = 8.0f, LOCK_MAX_ANGLE = 0.6f, LOCK_TURN_RATE = 10.0f;
 constexpr float CROSSHAIR_REACH = 90.0f, CROSSHAIR_STEP = 0.4f, CROSSHAIR_FAR_AIM = 40.0f, CROSSHAIR_MIN_AIM = 1.5f;
@@ -558,6 +558,8 @@ void Game::rebuildNpcsForMap() {
 }
 
 void Game::applyAuthoredMap() {
+    doors_.clear();
+    if (sim_) sim_->setDoors(nullptr);
     if (!renderer_) return;
     renderer_->staticPbrScene.clear();
     renderer_->settings.authoredScene = authoredMap_.loaded && !opts_.studio;
@@ -570,6 +572,8 @@ void Game::applyAuthoredMap() {
     }
     const AuthoredScene& sc = authoredMap_.scene;
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
+    doors_.build(sc);
+    if (sim_) sim_->setDoors(&doors_);
     renderer_->settings.glassInteriorDistance = worldStream_.ranges.interior;
     std::vector<ReflectionProbe> probes;
     probes.reserve(sc.probes.size());
@@ -1319,8 +1323,12 @@ void Game::update(float dt) {
             const ElevatorSite& e = map_.elevators[size_t(lift)];
             travel_.start(map_.id, lift, e.to, e.toElevator, e.mode);
             pin.interact = false;
+        } else if (const int door = doors_.nearestDoor(sim_->player().anim.pos); door >= 0 && !sim_->run().active) {
+            doors_.toggle(door);
+            pin.interact = false;
         }
     }
+    doors_.update(dt);
     sim_->update(dt, pin);
     // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
     if (sim_->run().active != wasInside_) {
@@ -1338,7 +1346,7 @@ void Game::update(float dt) {
 
 // ---- NPC: townsfolk
 namespace {
-constexpr int NPC_DEFAULT_COUNT = 600;
+constexpr int NPC_DEFAULT_COUNT = 1000;
 }
 
 void Game::updateNpcs(float dt) {
@@ -1866,6 +1874,29 @@ void Game::addMapElevators(const Vec3& cam) {
         const bool ridingThis = travel_.active() && travel_.elevator() == int(i);
         if (e.mode == TransitMode::Train) addTrain(e, base.y, ridingThis ? travel_.trainOffset() : 0.0f, ridingThis ? travel_.gate() : 0.0f);
         else addElevatorCage(e, base.y, ridingThis);
+    }
+}
+
+void Game::addWorldDoors(const Vec3& cam) {
+    constexpr float DOOR_DRAW_DISTANCE = 70.0f;
+    constexpr const char* LEAF_L = "models/env/kit/any/door_leaf_l.glb";
+    constexpr const char* LEAF_R = "models/env/kit/any/door_leaf_r.glb";
+    if (sim_->run().active || doors_.count() == 0 || !pbrBank_.find(LEAF_L) || !pbrBank_.find(LEAF_R)) return;
+    std::vector<int> near;
+    doors_.doorsNear(cam.x, cam.z, DOOR_DRAW_DISTANCE, near);
+    for (const int idx : near) {
+        const WorldDoor& d = doors_.doors()[size_t(idx)];
+        const float swing = d.openFrac * DoorSystem::MAX_SWING_RAD;
+        const Vec3 right{d.right.x, 0.0f, d.right.y};
+        const float leafW = d.halfWidth;
+        const Vec3 hingeL = d.center - right * d.halfWidth;
+        const Vec3 hingeR = d.center + right * d.halfWidth;
+        const Mat4 leafL = Mat4::translate(hingeL) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, d.yaw + swing)) *
+                           Mat4::scale({leafW, d.height, 1.0f});
+        const Mat4 leafR = Mat4::translate(hingeR) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, d.yaw - swing)) *
+                           Mat4::scale({leafW, d.height, 1.0f});
+        pbrBank_.appendPropPbr(LEAF_L, leafL, true, renderer_->pbrItems);
+        pbrBank_.appendPropPbr(LEAF_R, leafR, true, renderer_->pbrItems);
     }
 }
 
@@ -2402,12 +2433,14 @@ void Game::updateCamera(float dt) {
     }
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
+    const bool flying = !portrait && p.steamBoosting;
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
-    const float focusH = portrait ? (camDist_ < 1.2f ? 1.66f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : 1.55f;
+    const float focusH = portrait ? (camDist_ < 1.2f ? 1.66f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : (flying ? 1.72f : 1.55f);
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
-    const float k = portrait ? 1.0f : (1.0f - std::exp(-dt * 12.0f));
+    const float k = portrait ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
     camFocus_ = camFocus_ + (target - camFocus_) * k;
-    camDistSmooth_ += (camDist_ - camDistSmooth_) * (1.0f - std::exp(-dt * 8.0f));
+    const float targetDist = flying ? std::min(camDist_ + 1.4f, camDistMax_) : camDist_;
+    camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
     const float wantedShoulder = portrait ? 0.0f : SHOULDER_OFFSET;
@@ -2421,7 +2454,7 @@ void Game::updateCamera(float dt) {
         float floorY = p.anim.pos.y, ceilY = p.anim.pos.y + 4.0f;
         activeIndoorBuilding_ = authoredMap_.scene.buildingContaining(p.anim.pos + Vec3{0, 0.5f, 0}, storey, floorY, ceilY);
         activeIndoorStorey_ = storey;
-        const bool indoors = activeIndoorBuilding_ >= 0;
+        const bool indoors = activeIndoorBuilding_ >= 0 && !flying;
         const float wantedDist = indoors ? std::min(camDistSmooth_, INDOOR_CAMERA_DISTANCE) : camDistSmooth_;
         const CameraCollisionResult resolved =
             resolveAuthoredCamera(authoredMap_.collision, target, camFocus_, back, right, wantedShoulder, wantedDist, dt, camColState_);
@@ -2465,13 +2498,15 @@ void Game::updateCamera(float dt) {
     float fovTarget = 2.4f * p.momentum;
     if (p.castSkill >= 0 && classDef(p.cls).skills[size_t(p.castSkill)].anim == SkillAnim::ScopeShot) fovTarget = -5.0f;
     else if (p.dashTime > 0 || p.anim.action == Action::Dodge) fovTarget = 5.0f;
+    else if (flying) fovTarget = std::max(fovTarget, 5.5f);
     fovKick_ += (fovTarget - fovKick_) * (1.0f - std::exp(-dt * 11.0f));
+    constexpr float DEG_TO_RAD = PI / 180.0f;
     const float tt = p.anim.time;
     const float amp = shake_ * shake_ * 0.14f;
     const Vec3 jolt = Vec3{std::sin(tt * 83.0f), std::sin(tt * 61.0f + 1.3f), std::cos(tt * 47.0f + 0.7f)} * amp;
     camera_.eye = eye + jolt + camKick_;
     camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.55f + camKick_ * 0.35f;
-    camera_.fovY = std::clamp(CAMERA_FOV + fovKick_, CAMERA_FOV - 7.0f, CAMERA_FOV + 10.0f);
+    camera_.fovY = std::clamp(CAMERA_FOV + fovKick_ * DEG_TO_RAD, CAMERA_FOV - 7.0f * DEG_TO_RAD, CAMERA_FOV + 10.0f * DEG_TO_RAD);
     camera_.zNear = 0.08f;
 }
 
@@ -2508,12 +2543,12 @@ void Game::render(float dt) {
 
     // gas lamps are lit at dusk; at night the air turns sooty and humid, streets damp
     {
-        const float dusk = smoothstep(0.16f, -0.1f, env_.sunDir.y);  // 0 day .. 1 night
-        env_.lampLevel = smoothstep(0.14f, 0.0f, env_.sunDir.y);
-        env_.haze = 0.03f * dusk;
+        const float dusk = smoothstep(0.22f, -0.1f, env_.sunDir.y);  // 0 day .. 1 night
+        env_.lampLevel = std::max(0.32f, float(smoothstep(0.24f, -0.02f, env_.sunDir.y)) * 1.45f);
+        env_.haze = 0.008f + 0.036f * dusk;
         env_.fogDensity = 1.0f + 2.5f * dusk;
-        env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.8f, 0.72f, 0.62f} - Vec3{1, 1, 1}) * dusk;
-        env_.wetness = opts_.lightsDemo > 0 ? 0.75f : 0.3f * dusk;
+        env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.76f, 0.74f, 0.68f} - Vec3{1, 1, 1}) * dusk;
+        env_.wetness = opts_.lightsDemo > 0 ? 0.85f : 0.28f + 0.52f * dusk;
     }
     {
         const MapMood& mood = map_.info().mood;
@@ -2568,6 +2603,7 @@ void Game::render(float dt) {
     if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
+        addWorldDoors(cam);
         projectileModels_.append(*sim_, cam, dynamic_);
         addWalker();
         addLightsDemo(cam);

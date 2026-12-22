@@ -134,6 +134,7 @@ in float v_t;
 in float v_seed;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
+layout(location = 2) out vec4 o_gbuf;
 void main() {
   vec3 N = normalize(gl_FrontFacing ? v_normal : -v_normal);
   float dry = smoothstep(0.75, 1.0, v_seed);
@@ -152,6 +153,7 @@ void main() {
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
+  o_gbuf = vec4(s.N, 0.85);
 }
 )";
 

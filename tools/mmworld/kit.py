@@ -220,29 +220,35 @@ def _door_leaf_panel(m, s, x0, x1, y1, z0, z1, facing_x):
     m.box("iron", (x0, y1 * 0.82, z1), (x1, y1 * 0.82 + 0.07, z1 + 0.02), faces="yYZ")
 
 
+def door_leaf_mesh(side):
+    m = Mesh()
+    x0, x1 = (0.0, 1.0) if side == "l" else (-1.0, 0.0)
+    z0, z1 = -DOOR_LEAF_THICK * 0.5, DOOR_LEAF_THICK * 0.5
+    m.box("planks_dark", (x0, 0.01, z0), (x1, 0.99, z1), faces="xXyYzZ")
+    for ya, yb in ((0.09, 0.44), (0.52, 0.90)):
+        px0, px1 = x0 + 0.14, x1 - 0.14
+        m.box("timber", (px0, ya, z1), (px1, yb, z1 + 0.025), faces="xXyYZ")
+        m.box("timber", (px0, ya, z0 - 0.025), (px1, yb, z0), faces="xXyYz")
+    for yy in (0.16, 0.80):
+        m.box("iron", (x0, yy, z1), (x1, yy + 0.032, z1 + 0.018), faces="xXyYZ")
+        m.box("iron", (x0, yy, z0 - 0.018), (x1, yy + 0.032, z0), faces="xXyYz")
+    hx = x1 - 0.11 if side == "l" else x0 + 0.11
+    m.box("brass", (hx - 0.035, 0.44, z1), (hx + 0.035, 0.51, z1 + 0.055), faces="xXyYZ")
+    m.box("brass", (hx - 0.035, 0.44, z0 - 0.055), (hx + 0.035, 0.51, z0), faces="xXyYz")
+    return m
+
+
 def _doorway(m, s, kind, x0, x1, y_open):
-    """Open door leaves and a stone threshold: the doorway stays clear, the leaves show it is a door."""
     m.box(s["trim"], (x0, 0.0, -WALL), (x1, THRESHOLD_HEIGHT, 0.20), faces="xXYzZ")
     if kind == "door":
-        leaf_w = (x1 - x0) / 2
         top = min(DOOR_LEAF_HEIGHT, y_open - 0.3)
-        z0, z1 = DOOR_LEAF_FRONT, DOOR_LEAF_FRONT + DOOR_LEAF_THICK
-        _door_leaf_panel(m, s, x0 - leaf_w, x0, top, z0, z1, False)
-        _door_leaf_panel(m, s, x1, x1 + leaf_w, top, z0, z1, False)
-        m.cylinder("brass", (x0 - leaf_w + 0.12, top * 0.48, z1 + 0.02), 0.04, 0.05, 6)
-        m.cylinder("brass", (x1 + leaf_w - 0.12, top * 0.48, z1 + 0.02), 0.04, 0.05, 6)
         m.box(s["frame"], (x0, top, -WALL * 0.6), (x1, top + 0.10, -WALL * 0.3), faces="xXyYzZ")
         m.quad(s.get("glass", "glass_lit"), (x0, top + 0.10, -WALL * 0.45), (x1, top + 0.10, -WALL * 0.45), (x1, y_open, -WALL * 0.45),
                (x0, y_open, -WALL * 0.45), facing=(0, 0, 1))
         return
-    leaf_w = (x1 - x0) / 2
     top = GATE_LEAF_HEIGHT if kind == "gate" else HALL_GATE_LEAF_HEIGHT
     top = min(top, y_open - 0.2)
-    _door_leaf_panel(m, s, 0.0, leaf_w, top, x0 - 0.02, x0 + DOOR_LEAF_THICK, True)
-    _door_leaf_panel(m, s, 0.0, leaf_w, top, x1 - DOOR_LEAF_THICK, x1 + 0.02, True)
-    for x in (x0 - 0.02, x1 + 0.02):
-        for y in (top * 0.2, top * 0.8):
-            m.box("iron", (x - 0.04, y, 0.0), (x + 0.04, y + 0.08, leaf_w * 0.8), faces="xXyYZ")
+    m.box(s["frame"], (x0, top, -WALL * 0.6), (x1, top + 0.12, -WALL * 0.3), faces="xXyYzZ")
 
 
 def wall_run(style, kind, height, count):

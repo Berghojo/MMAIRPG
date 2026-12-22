@@ -118,6 +118,7 @@ add_library(mm_game_logic STATIC
   game/content/skill_icons.cpp
   game/sim/character.cpp
   game/sim/travel.cpp
+  game/sim/doors.cpp
   game/sim/world_sim.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp

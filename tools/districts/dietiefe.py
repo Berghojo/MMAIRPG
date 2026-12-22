@@ -13,6 +13,7 @@ from .common import (
     build_perimeter_wall,
     clipped_street,
     flora_along,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     place_grove,
@@ -156,22 +157,22 @@ def build():
 
     web_streets = []
     for sgn in (-1, 1):
-        for ti, off in enumerate((85, 165, 245, 325, 405, 485, 565, 645, 725, 815)):
+        for ti, off in enumerate(range(75, 850, 54)):
             pts = [
-                (float(meander(z)) + sgn * (off + (22.0 * math.sin(z / 195.0 + ti * 1.1 * sgn) if off > 160 else 0.0)), float(z))
+                (float(meander(z)) + sgn * (off + (20.0 * math.sin(z / 195.0 + ti * 1.1 * sgn) if off > 150 else 0.0)), float(z))
                 for z in np.linspace(-1170.0, 1170.0, 38)
             ]
-            web_streets += clipped_street(d, pts, 7.8 if ti % 2 == 0 else 6.6, f"Terrasse_{sgn}_{ti}", _inside, material="cobble_dark", max_grade=0.10)
+            web_streets += clipped_street(d, pts, 7.6 if ti % 3 == 0 else 6.4, f"Terrasse_{sgn}_{ti}", _inside, material="cobble_dark", max_grade=0.10)
 
-    for ci, zb in enumerate(range(-1040, 1060, 115)):
+    for ci, zb in enumerate(range(-1060, 1070, 76)):
         for sgn in (-1, 1):
             pts = []
             for k in range(10):
                 t = k / 9.0
-                z = zb + sgn * 44.0 * math.sin(t * math.pi + ci) + t * 44.0 * (1 if ci % 2 == 0 else -1)
+                z = zb + sgn * 38.0 * math.sin(t * math.pi + ci) + t * 38.0 * (1 if ci % 2 == 0 else -1)
                 x = float(meander(z)) + sgn * (28.0 + t * 840.0)
                 pts.append((x, z))
-            web_streets += clipped_street(d, pts, 6.8, f"Stiege_{sgn}_{ci}", _inside, material="cobble_dark", max_grade=0.12)
+            web_streets += clipped_street(d, pts, 6.4, f"Stiege_{sgn}_{ci}", _inside, material="cobble_dark", max_grade=0.12)
 
     if web_streets:
         d.nav_edge(inn_node, _node_near(d, web_streets[0].nodes, inn_court[::2]), 3.0)
@@ -193,15 +194,20 @@ def build():
         (4, 3, 6, "brick", "home", None),
     ]
     all_streets = [west, east] + web_streets
+    dt_awnings = ("fabric_red", "fabric_green", "fabric_blue")
     for idx, st in enumerate(all_streets):
         for side in (1, -1):
             if (st is west and side < 0) or (st is east and side > 0):
                 continue
             pat = deep_pat if side > 0 else deep_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"dt_{idx}_{'ab'[side < 0]}",
-                     default_roof="flat" if idx % 3 == 0 else "gable", style_fn=_quarter_style, courtyards=True)
+                     default_roof="flat" if idx % 3 == 0 else "gable",
+                     awning=dt_awnings[idx % 3] if idx % 2 == 0 else None,
+                     sign=dt_awnings[(idx + 1) % 3],
+                     balconies=(idx % 3 == 0),
+                     style_fn=_quarter_style, courtyards=True)
 
-    for st in [west, east] + web_streets[:10]:
+    for st in [west, east] + web_streets[:14]:
         if st.length < 40.0:
             continue
         pm = st.point(st.length * 0.45)
@@ -210,13 +216,13 @@ def build():
         skybridge(d, (pm[0] - nx * half, pm[2] - nz * half), (pm[0] + nx * half, pm[2] + nz * half), pm[1] + 9.2, style="slum", covered=True)
 
     for idx, st in enumerate(all_streets):
-        lamps_along(d, st, 42.0 if idx < 12 else 58.0)
-    banners_along(d, west, 46.0)
-    banners_along(d, east, 46.0)
-    for st in all_streets[:8]:
-        flora_along(d, st, ("bush_moss", "planter_iron"), spacing=34.0, start=10.0, both=False)
+        lamps_along(d, st, 28.0 if idx < 18 else 46.0)
+    for st in all_streets[:18]:
+        banners_along(d, st, 36.0)
+        flora_along(d, st, ("bush_moss", "planter_iron"), spacing=28.0, start=10.0, both=False)
+    furnish_plaza_life(d, markt, markt_y, theme="deep")
 
-    furnish_street_ambient(d, all_streets, theme="deep", arch_every=125.0, accent_every=78.0)
+    furnish_street_ambient(d, all_streets, theme="deep", arch_every=80.0, accent_every=38.0)
 
     grove = ring_grove(0.0, 0.0, 120.0, 1180.0, 460, phase=0.8)
     place_grove(d, grove, ("tree_soot", "mushroom_giant", "tree_soot"), shrubs=("bush_moss", "fungus_cluster"))

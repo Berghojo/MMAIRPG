@@ -24,16 +24,16 @@ namespace game {
 
 class WorldSim;
 
-constexpr int NPC_BUBBLE_TARGET = 84;
+constexpr int NPC_BUBBLE_TARGET = 160;
 constexpr float NPC_BUBBLE_RADIUS = 80.0f;
 constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;
 constexpr float NPC_BUBBLE_SPAWN_MIN_HIDDEN = 22.0f;
 constexpr float NPC_BUBBLE_VIEW_COS = 0.64f;
 constexpr float NPC_BUBBLE_NEAR_RING = 30.0f;
-constexpr int NPC_BUBBLE_NEAR_TARGET = 22;
+constexpr int NPC_BUBBLE_NEAR_TARGET = 52;
 constexpr float NPC_BUBBLE_DESPAWN = 150.0f;
 constexpr float NPC_BUBBLE_INTERVAL = 0.5f;
-constexpr int NPC_BUBBLE_PER_PASS = 6;
+constexpr int NPC_BUBBLE_PER_PASS = 16;
 constexpr int NPC_BUBBLE_SPOT_TRIES = 12;          // nav nodes tried per relocation
 constexpr int NPC_BUBBLE_BEHIND_TRIES = 6;         // the first tries only take spots outside the player's view cone
 constexpr float NPC_BUBBLE_SPOT_CLEARANCE = 1.5f;  // free radius around a spawn spot

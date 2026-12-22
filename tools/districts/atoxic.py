@@ -15,6 +15,7 @@ from .common import (
     clipped_street,
     flora_along,
     furnish_park,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     organic_ring,
@@ -147,24 +148,24 @@ def build():
     furnish_park(d, 560.0, -340.0, 110.0, 82.0, ("mushroom_giant",), ("planter_atoxic", "fungus_cluster"))
 
     web_streets = []
-    for ri, r in enumerate((195, 275, 355, 435, 515, 595, 675, 755, 835, 915, 995, 1065)):
-        pts = organic_ring(0.0, 0.0, r, n=56, wob1=0.080, wob2=0.045, ph1=0.35 + ri * 0.42, ph2=1.5 + ri * 0.28)
-        web_streets += clipped_street(d, pts, 9.2 if ri % 2 == 0 else 7.6, f"Sims_{ri}", _inside, material="cobble_dark", max_grade=0.09)
+    for ri, r in enumerate(range(180, 1110, 52)):
+        pts = organic_ring(0.0, 0.0, float(r), n=56, wob1=0.074, wob2=0.042, ph1=0.35 + ri * 0.40, ph2=1.5 + ri * 0.26)
+        web_streets += clipped_street(d, pts, 8.8 if ri % 3 == 0 else 7.2, f"Sims_{ri}", _inside, material="cobble_dark", max_grade=0.09)
 
-    for k in range(12):
-        ang = 0.35 + 2.0 * math.pi * k / 12.0
-        pts = organic_spoke(0.0, 0.0, 190.0, 1180.0, ang, bend=0.10 * (1 if k % 2 == 0 else -1), n=16, ph=k * 0.6)
-        web_streets += clipped_street(d, pts, 8.6, f"Stollen1_{k}", _inside, material="cobble_dark", max_grade=0.09)
+    for k in range(16):
+        ang = 0.35 + 2.0 * math.pi * k / 16.0
+        pts = organic_spoke(0.0, 0.0, 180.0, 1180.0, ang, bend=0.09 * (1 if k % 2 == 0 else -1), n=16, ph=k * 0.6)
+        web_streets += clipped_street(d, pts, 8.4, f"Stollen1_{k}", _inside, material="cobble_dark", max_grade=0.09)
 
-    for k in range(12):
-        ang = 0.35 + 2.0 * math.pi * (k + 0.5) / 12.0
-        pts = organic_spoke(0.0, 0.0, 360.0, 1180.0, ang, bend=0.08 * (-1 if k % 2 == 0 else 1), n=14, ph=k * 0.8)
-        web_streets += clipped_street(d, pts, 7.4, f"Stollen2_{k}", _inside, material="cobble_dark", max_grade=0.09)
+    for k in range(16):
+        ang = 0.35 + 2.0 * math.pi * (k + 0.5) / 16.0
+        pts = organic_spoke(0.0, 0.0, 340.0, 1180.0, ang, bend=0.075 * (-1 if k % 2 == 0 else 1), n=14, ph=k * 0.8)
+        web_streets += clipped_street(d, pts, 7.2, f"Stollen2_{k}", _inside, material="cobble_dark", max_grade=0.09)
 
-    for k in range(24):
-        ang = 0.35 + 2.0 * math.pi * (k + 0.5) / 24.0
-        pts = organic_spoke(0.0, 0.0, 620.0, 1180.0, ang, bend=0.06 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
-        web_streets += clipped_street(d, pts, 6.8, f"Stollen3_{k}", _inside, material="cobble_dark", max_grade=0.09)
+    for k in range(32):
+        ang = 0.35 + 2.0 * math.pi * (k + 0.5) / 32.0
+        pts = organic_spoke(0.0, 0.0, 580.0, 1180.0, ang, bend=0.055 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
+        web_streets += clipped_street(d, pts, 6.6, f"Stollen3_{k}", _inside, material="cobble_dark", max_grade=0.09)
 
     if web_streets:
         nearest = min(web_streets[0].nodes, key=lambda n: math.hypot(d.nodes[n][0] - lift_court[0], d.nodes[n][2] - lift_court[2]))
@@ -186,13 +187,18 @@ def build():
         (4, 4, 7, "brick", "tavern", "turret"),
         (5, 4, 8, "atoxic", "warehouse", "cupola"),
     ]
+    atx_signs = ("fabric_blue", "fabric_red", "fabric_green")
     for idx, st in enumerate(web_streets):
         for side in (1, -1):
             pat = atoxic_pat if side > 0 else atoxic_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"atx_{idx}_{'ab'[side < 0]}",
-                     default_roof="flat" if idx % 2 == 0 else "gable", style_fn=_quarter_style, courtyards=True)
+                     default_roof="flat" if idx % 2 == 0 else "gable",
+                     awning=atx_signs[idx % 3] if idx % 2 == 0 else None,
+                     sign=atx_signs[(idx + 1) % 3],
+                     balconies=(idx % 3 == 0),
+                     style_fn=_quarter_style, courtyards=True)
 
-    for st in web_streets[:12]:
+    for st in web_streets[:14]:
         if st.length < 40.0:
             continue
         pm = st.point(st.length * 0.45)
@@ -201,13 +207,14 @@ def build():
         skybridge(d, (pm[0] - nx * half, pm[2] - nz * half), (pm[0] + nx * half, pm[2] + nz * half), pm[1] + 9.4, style="atoxic", covered=True)
 
     for idx, st in enumerate(web_streets):
-        lamps_along(d, st, 44.0 if idx < 12 else 60.0)
-    for st in web_streets[:8]:
-        banners_along(d, st, 48.0)
-        flora_along(d, st, ("planter_atoxic", "fungus_cluster"), spacing=32.0, start=10.0, both=False)
+        lamps_along(d, st, 28.0 if idx < 18 else 46.0)
+    for st in web_streets[:20]:
+        banners_along(d, st, 36.0)
+        flora_along(d, st, ("planter_atoxic", "fungus_cluster"), spacing=26.0, start=10.0, both=False)
     plaza_planters(d, island, ISLAND_Y, ("planter_atoxic", "mushroom_giant"), inset=2.5)
+    furnish_plaza_life(d, island, ISLAND_Y, theme="atoxic")
 
-    furnish_street_ambient(d, web_streets, theme="atoxic", arch_every=130.0, accent_every=78.0)
+    furnish_street_ambient(d, web_streets, theme="atoxic", arch_every=80.0, accent_every=38.0)
 
     grove = ring_grove(0.0, 0.0, 210.0, 1180.0, 520, phase=0.3)
     place_grove(d, grove, ("mushroom_giant",), shrubs=("planter_atoxic", "fungus_cluster"))

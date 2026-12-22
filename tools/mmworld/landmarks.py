@@ -1037,6 +1037,105 @@ def rural_cart_well():
     return m
 
 
+def cafe_table_set():
+    m = Mesh()
+    m.cylinder("iron", (0.0, 0.0, 0.0), 0.28, 0.06, 10)
+    m.cylinder("iron", (0.0, 0.06, 0.0), 0.06, 0.78, 8)
+    m.cylinder("planks", (0.0, 0.84, 0.0), 0.72, 0.06, 14)
+    m.cylinder("brass", (0.0, 0.90, 0.0), 0.05, 1.95, 8)
+    m.cone("fabric_red", (0.0, 2.55, 0.0), 1.48, 0.62, 10)
+    m.cylinder("brass", (0.0, 3.14, 0.0), 0.08, 0.14, 8)
+    for k in range(3):
+        a = k * (2.0 * math.pi / 3.0) + 0.3
+        cx, cz = math.cos(a) * 1.05, math.sin(a) * 1.05
+        m.cylinder("iron", (cx, 0.0, cz), 0.20, 0.46, 8)
+        m.cylinder("timber", (cx, 0.46, cz), 0.28, 0.05, 10)
+        bx, bz = cx + math.cos(a) * 0.24, cz + math.sin(a) * 0.24
+        m.box("iron", (bx - 0.18, 0.46, bz - 0.04), (bx + 0.18, 0.92, bz + 0.04))
+    return m
+
+
+def flower_cart():
+    m = Mesh()
+    m.box("timber", (-1.15, 0.62, -0.62), (1.15, 1.08, 0.62))
+    m.box("planks", (-1.05, 1.08, -0.52), (1.05, 1.18, 0.52))
+    for lx in (-0.85, 0.85):
+        for lz in (-0.52, 0.52):
+            m.cylinder("timber", (lx, 1.08, lz), 0.05, 1.38, 6)
+    m.box("fabric_green", (-1.22, 2.38, -0.74), (1.22, 2.52, 0.74))
+    m.box("brass", (-1.26, 2.34, -0.78), (1.26, 2.40, 0.78))
+    for fx, mat in ((-0.68, "fabric_red"), (-0.22, "amber_window"), (0.24, "fabric_blue"), (0.68, "fabric_red")):
+        m.box("field", (fx - 0.18, 1.18, -0.40), (fx + 0.18, 1.36, 0.40))
+        m.dome(mat, (fx, 1.38, -0.14), 0.18, 0.22, 8, 3)
+        m.dome(mat, (fx, 1.36, 0.18), 0.17, 0.20, 8, 3)
+    for wz in (-0.68, 0.68):
+        m.cylinder("iron", (-0.55, 0.46, wz), 0.46, 0.10, 12)
+        m.cylinder("timber", (0.72, 0.0, wz * 0.7), 0.07, 0.62, 6)
+    return m
+
+
+def street_shrine():
+    m = Mesh()
+    m.box("ashlar_dark", (-0.95, 0.0, -0.95), (0.95, 0.42, 0.95))
+    m.box("ashlar", (-0.68, 0.42, -0.68), (0.68, 2.15, 0.68))
+    m.box("brass", (-0.74, 2.15, -0.74), (0.74, 2.32, 0.74))
+    for cx in (-0.46, 0.46):
+        for cz in (-0.46, 0.46):
+            m.cylinder("brass", (cx, 2.32, cz), 0.07, 1.25, 8)
+    m.cylinder("amber_window", (0.0, 2.48, 0.0), 0.26, 0.85, 10)
+    m.cone("copper", (0.0, 3.57, 0.0), 0.92, 1.05, 8)
+    m.cylinder("brass", (0.0, 4.60, 0.0), 0.05, 0.48, 6)
+    return m
+
+
+def market_stall_cluster():
+    m = Mesh()
+    for ox, canopy in ((-1.35, "fabric_red"), (1.35, "fabric_blue")):
+        for px in (-1.05, 1.05):
+            for pz in (-0.75, 0.75):
+                m.box("timber", (ox + px - 0.06, 0.0, pz - 0.06), (ox + px + 0.06, 2.55, pz + 0.06))
+        m.box("planks", (ox - 1.15, 0.85, -0.78), (ox + 1.15, 0.96, 0.78))
+        m.box("timber", (ox - 1.12, 0.0, -0.72), (ox + 1.12, 0.85, 0.72))
+        m.box(canopy, (ox - 1.28, 2.48, -1.02), (ox + 1.28, 2.68, 1.02))
+        m.box("amber_window", (ox - 0.14, 2.18, 0.65), (ox + 0.14, 2.46, 0.85))
+        for bx in (-0.65, 0.0, 0.65):
+            m.box("field" if bx < 0 else "brass", (ox + bx - 0.24, 0.96, -0.35), (ox + bx + 0.24, 1.28, 0.35))
+    m.box("timber", (-0.38, 0.0, -0.45), (0.38, 0.68, 0.45))
+    m.cylinder("planks", (0.0, 0.0, 0.78), 0.32, 0.78, 10)
+    return m
+
+
+def cargo_handcart():
+    m = Mesh()
+    m.box("timber", (-1.10, 0.55, -0.68), (1.10, 0.92, 0.68))
+    m.box("timber", (-0.82, 0.92, -0.52), (-0.05, 1.62, 0.52))
+    m.cylinder("planks", (0.48, 0.92, -0.22), 0.30, 0.76, 10)
+    m.cylinder("planks", (0.48, 0.92, 0.32), 0.28, 0.72, 10)
+    m.box("iron", (-1.75, 0.65, -0.46), (-1.10, 0.75, -0.36))
+    m.box("iron", (-1.75, 0.65, 0.36), (-1.10, 0.75, 0.46))
+    for wz in (-0.74, 0.74):
+        m.cylinder("iron", (0.15, 0.48, wz), 0.48, 0.12, 12)
+    return m
+
+
+def overhead_garland():
+    m = Mesh()
+    span = 9.2
+    m.segment_box("iron", (-span * 0.5, 5.95, 0.0), (0.0, 5.25, 0.0), 0.06, 0.06)
+    m.segment_box("iron", (0.0, 5.25, 0.0), (span * 0.5, 5.95, 0.0), 0.06, 0.06)
+    mats = ("fabric_red", "fabric_blue", "fabric_green", "amber_window")
+    for k in range(-4, 5):
+        x = k * 0.92
+        sag = 5.25 + 0.70 * (abs(k) / 4.5) ** 2
+        if k % 2 == 0:
+            m.cylinder("amber_window", (x, sag - 0.36, 0.0), 0.14, 0.28, 8)
+            m.cylinder("brass", (x, sag - 0.08, 0.0), 0.16, 0.08, 8)
+        else:
+            mat = mats[abs(k) % 3]
+            m.box(mat, (x - 0.18, sag - 0.44, -0.04), (x + 0.18, sag - 0.04, 0.04))
+    return m
+
+
 LANDMARKS = {
     "clocktower_imperial": clocktower_imperial,
     "blast_furnace_titan": blast_furnace_titan,
@@ -1091,6 +1190,12 @@ AMBIENT_PROPS = {
     "steam_boiler_unit": steam_boiler_unit,
     "aether_brazier": aether_brazier,
     "rural_cart_well": rural_cart_well,
+    "cafe_table_set": cafe_table_set,
+    "flower_cart": flower_cart,
+    "street_shrine": street_shrine,
+    "market_stall_cluster": market_stall_cluster,
+    "cargo_handcart": cargo_handcart,
+    "overhead_garland": overhead_garland,
 }
 
 LANDMARK_RADIUS = {

@@ -224,16 +224,17 @@ void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<A
     std::ifstream f(path, std::ios::binary);
     if (!f) return;
     std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    bool v2 = false;
-    if (data.size() >= 8 && (std::memcmp(data.data(), "MMPZ", 4) == 0 || std::memcmp(data.data(), "MMP2", 4) == 0)) {
-        v2 = std::memcmp(data.data(), "MMP2", 4) == 0;
+    int ver = 1;
+    if (data.size() >= 8 && (std::memcmp(data.data(), "MMPZ", 4) == 0 || std::memcmp(data.data(), "MMP2", 4) == 0 || std::memcmp(data.data(), "MMP3", 4) == 0)) {
+        if (std::memcmp(data.data(), "MMP3", 4) == 0) ver = 3;
+        else if (std::memcmp(data.data(), "MMP2", 4) == 0) ver = 2;
         uint32_t raw = 0;
         std::memcpy(&raw, data.data() + 4, 4);
         std::vector<uint8_t> unpacked;
         if (!inflateZlibData(reinterpret_cast<const uint8_t*>(data.data()) + 8, data.size() - 8, unpacked, raw)) return;
         data.assign(unpacked.begin(), unpacked.end());
     }
-    const size_t recSize = v2 ? 48 : 44;
+    const size_t recSize = ver == 3 ? 52 : (ver == 2 ? 48 : 44);
     const size_t n = data.size() / recSize;
     out.reserve(out.size() + n);
     for (size_t k = 0; k < n; ++k) {
@@ -255,7 +256,14 @@ void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<A
         pr.rotEuler = {0.0f, v[3], 0.0f};
         pr.scale = {v[4], v[5], v[6]};
         pr.anchor = {v[7], v[8], v[9]};
-        if (v2) {
+        if (ver == 3) {
+            int32_t bld = -1;
+            int8_t st = -1;
+            std::memcpy(&bld, r + 44, 4);
+            std::memcpy(&st, r + 48, 1);
+            pr.building = bld;
+            pr.storey = st;
+        } else if (ver == 2) {
             int16_t bld = -1;
             int8_t st = -1;
             std::memcpy(&bld, r + 44, 2);

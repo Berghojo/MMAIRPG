@@ -19,7 +19,7 @@ struct AuthoredProp {
     uint8_t variant = 0;
     uint8_t lod = 0;
     Vec3 anchor{0, 0, 0};
-    int16_t building = -1;
+    int32_t building = -1;
     int8_t storey = -1;
 };
 

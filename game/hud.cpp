@@ -459,6 +459,11 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
                 prompt("E", fmt("%s nach %s", transitVehicleName(site.mode), site.label.c_str()));
                 return;
             }
+        if (!travel_.active())
+            if (const int door = doors_.nearestDoor(p.anim.pos); door >= 0) {
+                prompt("E", doors_.doors()[size_t(door)].open ? "Tuer schliessen" : "Tuer oeffnen");
+                return;
+            }
         if (hasDungeon_) {
             const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
             const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});

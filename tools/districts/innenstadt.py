@@ -14,6 +14,7 @@ from .common import (
     clipped_street,
     flora_along,
     furnish_park,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     landmark,
@@ -144,6 +145,7 @@ def build():
     d.prop("statue", 24, -108, 0.0, top_y)
     d.prop("clocktower_imperial", -6.0, -116.0, 0.0, top_y, scale=(1.35, 1.38, 1.35))
     d.keep_clear.append((-26.0, -134.0, 14.0, -98.0))
+    d.keep_clear.append((-42.0, -86.0, -24.0, -68.0))
     d.light((-6.0, top_y + 56.0, -108.0), 72.0, (1.0, 0.78, 0.42), 4.2)
     for gx in (6, 26):
         d.poi("guard", (gx, top_y, -98), 0.0)
@@ -153,6 +155,7 @@ def build():
     _connect(d, bahnhof, west_court)
     _connect(d, suedstr, south_court)
     d.prop("triumphal_arch", -45.0, 185.0, 0.0, float(suedstr.point(_closest(suedstr, (-45, 185)))[1]))
+    d.keep_clear.append((-58.0, 174.0, -32.0, 196.0))
 
     klippe = Street(d, [(134, -10), (178, 14), (212, 32), lift_court[::2]], 7.5, name="Klippenweg", ends=(None, lift_court[1]))
     d.nav_edge(lift_node, klippe.nodes[-1], 3.0)
@@ -181,24 +184,24 @@ def build():
     furnish_park(d, 570.0, 320.0, 115.0, 88.0, ("cypress", "tree_a", "tree_autumn"), ("planter_baroque", "hedge_trimmed"))
 
     web_streets = []
-    for ri, r in enumerate((185, 265, 345, 425, 505, 585, 665, 745, 825, 905, 985, 1065)):
-        pts = organic_ring(0.0, 0.0, r, n=56, wob1=0.072, wob2=0.042, ph1=0.2 + ri * 0.42, ph2=1.4 + ri * 0.28)
-        web_streets += clipped_street(d, pts, 9.6 if ri % 2 == 0 else 7.8, f"Ring_{ri}", _inside, max_grade=0.09)
+    for ri, r in enumerate(range(180, 1110, 56)):
+        pts = organic_ring(0.0, 0.0, float(r), n=56, wob1=0.068, wob2=0.040, ph1=0.2 + ri * 0.40, ph2=1.4 + ri * 0.26)
+        web_streets += clipped_street(d, pts, 9.2 if ri % 3 == 0 else 7.4, f"Ring_{ri}", _inside, max_grade=0.09)
 
-    for k in range(12):
-        ang = 0.2 + 2.0 * math.pi * k / 12.0
-        pts = organic_spoke(0.0, 0.0, 165.0, 1180.0, ang, bend=0.10 * (1 if k % 2 == 0 else -1), n=16, ph=k * 0.6)
-        web_streets += clipped_street(d, pts, 9.2, f"Spoke1_{k}", _inside, max_grade=0.09)
+    for k in range(16):
+        ang = 0.2 + 2.0 * math.pi * k / 16.0
+        pts = organic_spoke(0.0, 0.0, 155.0, 1180.0, ang, bend=0.09 * (1 if k % 2 == 0 else -1), n=16, ph=k * 0.6)
+        web_streets += clipped_street(d, pts, 8.8, f"Spoke1_{k}", _inside, max_grade=0.09)
 
-    for k in range(12):
-        ang = 0.2 + 2.0 * math.pi * (k + 0.5) / 12.0
-        pts = organic_spoke(0.0, 0.0, 340.0, 1180.0, ang, bend=0.08 * (-1 if k % 2 == 0 else 1), n=14, ph=k * 0.9 + 1.0)
-        web_streets += clipped_street(d, pts, 7.6, f"Spoke2_{k}", _inside, max_grade=0.09)
+    for k in range(16):
+        ang = 0.2 + 2.0 * math.pi * (k + 0.5) / 16.0
+        pts = organic_spoke(0.0, 0.0, 320.0, 1180.0, ang, bend=0.075 * (-1 if k % 2 == 0 else 1), n=14, ph=k * 0.9 + 1.0)
+        web_streets += clipped_street(d, pts, 7.4, f"Spoke2_{k}", _inside, max_grade=0.09)
 
-    for k in range(24):
-        ang = 0.2 + 2.0 * math.pi * (k + 0.5) / 24.0
-        pts = organic_spoke(0.0, 0.0, 620.0, 1180.0, ang, bend=0.06 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
-        web_streets += clipped_street(d, pts, 6.8, f"Spoke3_{k}", _inside, max_grade=0.09)
+    for k in range(32):
+        ang = 0.2 + 2.0 * math.pi * (k + 0.5) / 32.0
+        pts = organic_spoke(0.0, 0.0, 580.0, 1180.0, ang, bend=0.055 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
+        web_streets += clipped_street(d, pts, 6.6, f"Spoke3_{k}", _inside, max_grade=0.09)
 
     for bx in (-660.0, -340.0, -25.0, 290.0, 610.0):
         rz = float(river_z(bx))
@@ -242,11 +245,11 @@ def build():
         for side in (1, -1):
             pat = imperial_pat if side > 0 else imperial_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"in_{idx}_{'ab'[side < 0]}",
-                     balconies=(idx < 28), awning=awnings[idx % 3] if idx < 24 else None,
-                     sign=awnings[(idx + 1) % 3] if idx < 24 else None, arcade=(idx < 6 and side > 0),
+                     balconies=(idx % 2 == 0 or idx < 32), awning=awnings[(idx + (0 if side > 0 else 1)) % 3],
+                     sign=awnings[(idx + 2) % 3] if idx % 2 == 0 or idx < 36 else None, arcade=(idx < 10 and side > 0),
                      style_fn=_quarter_style, courtyards=True)
 
-    for st in core_streets[:3] + web_streets[:10]:
+    for st in core_streets[:3] + web_streets[:14]:
         if st.length < 40.0:
             continue
         pm = st.point(st.length * 0.45)
@@ -257,14 +260,15 @@ def build():
 
     all_streets = core_streets + web_streets
     for idx, st in enumerate(all_streets):
-        lamps_along(d, st, 38.0 if idx < 16 else 56.0)
-    for st in core_streets + web_streets[:8]:
-        banners_along(d, st, 42.0)
-        flora_along(d, st, ("planter_baroque", "hedge_trimmed"), spacing=36.0, start=12.0, both=False)
+        lamps_along(d, st, 26.0 if idx < 20 else 44.0)
+    for st in core_streets + web_streets[:22]:
+        banners_along(d, st, 32.0)
+        flora_along(d, st, ("planter_baroque", "hedge_trimmed"), spacing=26.0, start=10.0, both=False)
     for poly, py in ((market, market_y), (crown, top_y), (opern, opern_y), (akad, akad_y), (kaiser, kaiser_y)):
         plaza_planters(d, poly, py, ("cypress", "planter_baroque"), inset=2.2)
+        furnish_plaza_life(d, poly, py, theme="imperial")
 
-    furnish_street_ambient(d, all_streets, theme="imperial", arch_every=130.0, accent_every=78.0)
+    furnish_street_ambient(d, all_streets, theme="imperial", arch_every=76.0, accent_every=36.0)
 
     grove = ring_grove(0.0, 0.0, 120.0, 1240.0, 620, phase=0.2)
     place_grove(d, grove, ("cypress", "tree_a", "tree_b", "tree_autumn"), shrubs=("bush_wild", "hedge_trimmed"))

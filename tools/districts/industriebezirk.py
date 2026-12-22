@@ -13,6 +13,7 @@ from .common import (
     build_perimeter_wall,
     clipped_street,
     flora_along,
+    furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
     place_grove,
@@ -174,22 +175,22 @@ def build():
 
     web_streets = []
     for sgn in (-1, 1):
-        for oi, off in enumerate((115, 205, 295, 385, 475, 565, 655, 745, 835, 925, 1015)):
+        for oi, off in enumerate(range(95, 1050, 58)):
             pts = [
-                (float(canal_x(z)) + sgn * (off + 36.0 * math.sin(z / 240.0 + oi * 0.65 * sgn)), float(z))
+                (float(canal_x(z)) + sgn * (off + 32.0 * math.sin(z / 240.0 + oi * 0.65 * sgn)), float(z))
                 for z in np.linspace(-1060.0, 1060.0, 24)
             ]
-            web_streets += clipped_street(d, pts, 9.2 if oi % 2 == 0 else 7.6, f"Bahn_{sgn}_{oi}", _inside, material="cobble_dark", max_grade=0.09)
+            web_streets += clipped_street(d, pts, 8.8 if oi % 3 == 0 else 7.2, f"Bahn_{sgn}_{oi}", _inside, material="cobble_dark", max_grade=0.09)
 
     for sgn in (-1, 1):
-        for ci, z0 in enumerate(range(-960, 980, 105)):
+        for ci, z0 in enumerate(range(-972, 980, 72)):
             pts = []
             for k in range(10):
                 t = k / 9.0
                 x = float(canal_x(z0)) + sgn * (36.0 + t * 1120.0)
-                z = z0 + sgn * t * 195.0 * (1 if ci % 2 == 0 else -0.65) + 28.0 * math.sin(t * math.pi * 1.5 + ci)
+                z = z0 + sgn * t * 180.0 * (1 if ci % 2 == 0 else -0.65) + 24.0 * math.sin(t * math.pi * 1.5 + ci)
                 pts.append((x, z))
-            web_streets += clipped_street(d, pts, 8.6 if ci % 2 == 0 else 7.2, f"Haul_{sgn}_{ci}", _inside, material="cobble_dark", max_grade=0.09)
+            web_streets += clipped_street(d, pts, 8.2 if ci % 2 == 0 else 6.8, f"Haul_{sgn}_{ci}", _inside, material="cobble_dark", max_grade=0.09)
 
     for gx, gz in ((280, 45), (-390, 320), (-720, -180), (740, 380), (-820, 620), (820, -560)):
         _place_monument(d, "gasholder_frame", float(gx), float(gz), 0.3, pad_r=9.5)
@@ -209,15 +210,20 @@ def build():
         (4, 3, 5, "brick", "tavern", None),
     ]
     core_streets = [kanal, ostkai, gleis, sued, ost, unter]
+    ind_signs = ("fabric_red", "fabric_blue", "fabric_green")
     for idx, st in enumerate(core_streets + web_streets):
         for side in (1, -1):
             if (st is kanal and side < 0) or (st is ostkai and side > 0):
                 continue
             pat = ind_pat if side > 0 else ind_pat[::-1]
             fill_row(d, st, side, 4.0, st.length - 4.0, pat, f"ind_{idx}_{'ab'[side < 0]}",
-                     default_roof="flat" if idx % 2 == 0 else "gable", style_fn=_quarter_style, courtyards=True)
+                     default_roof="flat" if idx % 2 == 0 else "gable",
+                     awning=ind_signs[idx % 3] if idx % 2 == 0 else None,
+                     sign=ind_signs[(idx + 1) % 3],
+                     balconies=(idx % 3 == 0),
+                     style_fn=_quarter_style, courtyards=True)
 
-    for st in [kanal, ostkai] + web_streets[:8]:
+    for st in [kanal, ostkai] + web_streets[:12]:
         if st.length < 40.0:
             continue
         pm = st.point(st.length * 0.48)
@@ -227,18 +233,19 @@ def build():
 
     all_streets = core_streets + web_streets
     for idx, st in enumerate(all_streets):
-        lamps_along(d, st, 42.0 if idx < 12 else 58.0)
-    banners_along(d, kanal, 46.0)
-    banners_along(d, ostkai, 48.0)
+        lamps_along(d, st, 28.0 if idx < 18 else 46.0)
+    for st in core_streets + web_streets[:16]:
+        banners_along(d, st, 36.0)
+        flora_along(d, st, ("planter_iron", "bush_moss"), spacing=28.0, start=12.0, both=False)
     for z in range(-960, 980, 140):
         cx = float(canal_x(z))
         d.prop("crane", cx + CANAL_HALF + 4.5, float(z), -math.pi / 2, CANAL_BANK, "solid")
         d.prop("dock_bollard_cluster", cx - CANAL_HALF - 4.0, float(z + 25), math.pi / 2, CANAL_BANK, "solid")
         d.prop("ship", cx, float(z + 40), 0.0, CANAL_WATER, "deco", scale=(0.65, 0.65, 0.65))
-    for st in (kanal, ostkai, gleis, ost):
-        flora_along(d, st, ("planter_iron",), spacing=34.0, start=12.0, both=False)
+    for poly, py, _ in d.plazas:
+        furnish_plaza_life(d, poly, py, theme="industrial")
 
-    furnish_street_ambient(d, all_streets, theme="industrial", arch_every=135.0, accent_every=82.0)
+    furnish_street_ambient(d, all_streets, theme="industrial", arch_every=82.0, accent_every=38.0)
 
     grove = ring_grove(0.0, 0.0, 120.0, 1220.0, 480, phase=0.5)
     place_grove(d, grove, ("tree_soot", "tree_soot", "conifer"), shrubs=("bush_moss", "planter_iron"))

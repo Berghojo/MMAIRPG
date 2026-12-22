@@ -1290,7 +1290,7 @@ void layerAir(const HumanoidClips& c, const CharacterState& s, float airW, ClipS
     const float flightW = s.dyn.init ? s.dyn.flightW : 0.0f;
     layer.airLegW = 1.0f - flightW;
     layer.air = &sc.air;
-    blendInto(sc.body, sc.air, airW * (1.0f - flightW));
+    blendInto(sc.body, sc.air, airW);
 }
 
 ClipLayer clipLayerOf(const CharacterState& s, const Gait& g, float heavy, float airW) {
@@ -1328,7 +1328,7 @@ void applyHitClip(const CharacterState& s, Pose& p) {
     }
 }
 
-float regionOmega(const CharacterState& s, float armOmega) { return s.action == Action::Dodge ? CLIP_DODGE_OMEGA : armOmega; }
+float regionOmega(const CharacterState& s, float armOmega) { return (s.action == Action::Dodge || flightPose(s)) ? CLIP_DODGE_OMEGA : armOmega; }
 
 void beginTransition(AnimDynamics& d, const HumanoidClips& c, const AnimClip* clip) {
     if (!clip) return;
@@ -2092,12 +2092,21 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float lag = side == 0 ? 0.0f : FLIGHT_SECOND_LEG_LAG * (1.0f - hoverK);
         const float hipFlight = lerpf(FLIGHT_TRAIL_HIP, FLIGHT_HOVER_HIP, hoverK) + FLIGHT_PADDLE_HIP * paddle;
         const float kneeFlight = lerpf(FLIGHT_TRAIL_KNEE, FLIGHT_HOVER_KNEE, hoverK) + FLIGHT_PADDLE_KNEE * (1.0f + paddle) + lag;
-        mix(lerpf(hipJump, hipFlight, flightW), lerpf(kneeJump, kneeFlight, flightW), airW * (1.0f - clip.airLegW));
+        const float hipAir = lerpf(hipJump, hipFlight, flightW);
+        const float kneeAir = lerpf(kneeJump, kneeFlight, flightW);
+        const float footAir = lerpf(hipJump - kneeJump, lerpf(0.35f, 0.12f, hoverK), flightW);
+        Quat airThigh = fwd(hipAir);
+        Quat airShin = rx(kneeAir);
+        Quat airFoot = rx(footAir);
         if (clip.air && clip.airLegW > 0) {
-            const float w = airW * clip.airLegW;
-            leg.thigh = Quat::slerp(leg.thigh, clip.air->rotation[size_t(r.thigh[size_t(side)])], w);
-            leg.shin = Quat::slerp(leg.shin, clip.air->rotation[size_t(r.shin[size_t(side)])], w);
-            leg.foot = Quat::slerp(leg.foot, clip.air->rotation[size_t(r.foot[size_t(side)])], w);
+            airThigh = Quat::slerp(airThigh, clip.air->rotation[size_t(r.thigh[size_t(side)])], clip.airLegW);
+            airShin = Quat::slerp(airShin, clip.air->rotation[size_t(r.shin[size_t(side)])], clip.airLegW);
+            airFoot = Quat::slerp(airFoot, clip.air->rotation[size_t(r.foot[size_t(side)])], clip.airLegW);
+        }
+        if (airW > 0) {
+            leg.thigh = Quat::slerp(leg.thigh, airThigh, airW);
+            leg.shin = Quat::slerp(leg.shin, airShin, airW);
+            leg.foot = Quat::slerp(leg.foot, airFoot, airW);
         }
         if (deathW > 0) {  // knees buckle under the blow, legs kick up as the body goes over, then lie loose
             const float back = deathBack(s), kick = bump(0.15f, 0.3f, DEATH_IMPACT, 0.6f, t) * (side == 0 ? 1.0f : 0.6f);
