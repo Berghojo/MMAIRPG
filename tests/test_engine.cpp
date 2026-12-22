@@ -962,9 +962,10 @@ TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
     CHECK(inside > 100);
 }
 
-TEST("Kunststil: Vorgaben A bis D in Reihenfolge, alle Werte im gueltigen Bereich") {
+TEST("Kunststil: Vorgaben A bis F in Reihenfolge, alle Werte im gueltigen Bereich") {
     CHECK_EQ(artStyleCount(), 6);
-    const char* keys[] = {"A", "B", "C", "D", "E"};
+    const char* keys[] = {"A", "B", "C", "D", "E", "F"};
+    CHECK_EQ(int(std::size(keys)), artStyleCount());
     for (int i = 0; i < artStyleCount(); ++i) {
         const ArtStyle& s = artStyle(i);
         CHECK_EQ(std::string(s.key), std::string(keys[i]));
