@@ -306,7 +306,7 @@ void bakeSkinContactAO(const Sculptor& S, const std::vector<const MeshData*>& ga
     }
 }
 
-MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src, bool skipLegacyOutfitCull = false) {
+MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
     const HumanoidRig& r = S.r;
     std::vector<uint8_t> hidden(src.vertices.size());
     MeshData md = src;
@@ -316,21 +316,17 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src, bool skipLegac
         const float nx = float(int32_t(v.normal << 22) >> 22) / 511.0f, ny = float(int32_t(v.normal << 12) >> 22) / 511.0f,
                     nz = float(int32_t(v.normal << 2) >> 22) / 511.0f;
         const Vec3 n = normalize(Vec3{nx, ny, nz});
-        if (!skipLegacyOutfitCull) {
-            float occ = 0;
-            for (float hh : {0.012f, 0.025f, 0.05f, 0.1f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, false)) / hh, 0.0f, 1.0f);
-            v.ao = uint8_t(std::lround(255.0f * (1.0f - 0.72f * occ / 4.0f)));
-            hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.004f;
-            if (!hidden[i])
-                for (const Layer& L : S.layers)
-                    if (L.equip >= 0 && !L.proxy && p.x >= L.lo.x && p.x <= L.hi.x && p.y >= L.lo.y && p.y <= L.hi.y && p.z >= L.lo.z &&
-                        p.z <= L.hi.z && L.eval(p, 0) < -0.0015f) {
-                        hidden[i] = 1;
-                        break;
-                    }
-        } else {
-            v.ao = 255;
-        }
+        float occ = 0;
+        for (float hh : {0.012f, 0.025f, 0.05f, 0.1f}) occ += std::clamp((hh - fieldAt(S.layers, p + n * hh, nullptr, false)) / hh, 0.0f, 1.0f);
+        v.ao = uint8_t(std::lround(255.0f * (1.0f - 0.72f * occ / 4.0f)));
+        hidden[i] = fieldAt(S.layers, p, nullptr, false) < -0.004f;
+        if (!hidden[i])
+            for (const Layer& L : S.layers)
+                if (L.equip >= 0 && !L.proxy && p.x >= L.lo.x && p.x <= L.hi.x && p.y >= L.lo.y && p.y <= L.hi.y && p.z >= L.lo.z &&
+                    p.z <= L.hi.z && L.eval(p, 0) < -0.0015f) {
+                    hidden[i] = 1;
+                    break;
+                }
         const SkinInfluence& sk = src.skin[i];
         for (int s = 0; s < 2; ++s) {
             const int b = sk.bone[0];
@@ -1219,7 +1215,7 @@ const char* archetypeName(Archetype a) {
 namespace {
 constexpr int GLOW_AMBER = 0;
 constexpr int GLOW_AETHER = 3;
-constexpr int BLACKENED_BRONZE = 6;
+constexpr int WORN_STEEL = 6;
 constexpr int SADDLE_LEATHER = 2;
 constexpr int OXBLOOD_COAT = 16;
 constexpr int NATURAL_ROSE_LIPS = 1;
@@ -1272,7 +1268,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::GroomedBeard));
             wear({IT_GUNNER_HAT, IT_GUNNER_JACKET, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_GUNNER_BOOTS, IT_RIFLE});
-            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 12), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Gunslinger:
@@ -1284,7 +1280,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GUNNER_HAT, IT_GUNNER_BODICE, IT_CRESTED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_RIFLE});
-            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 1), col(C_EYES, 4), col(C_CLOTH, OXBLOOD_COAT), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Vanguard:
@@ -1294,7 +1290,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_JAW, 0.72f);
             st(SC::Hair, int(Hair::Cropped));
             wear({IT_DOME_HELM, IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 1), col(C_CLOTH2, 0), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:
@@ -1305,7 +1301,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_VALKYRIE_CIRCLET, IT_PLATE_BUSTIER, IT_VALKYRIE_CUISSES, IT_PLATED_THIGH_BOOTS, IT_VALKYRIE_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Mender:
@@ -1316,7 +1312,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_GOGGLES, IT_SHORT_FIELD_COAT, IT_ROUNDED_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_AETHER_PACK, IT_LANTERN_STAFF});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Surgeon:
@@ -1327,7 +1323,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::FullBeard));
             wear({IT_FIELD_COAT, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_ROUNDED_PAULDRONS, IT_AETHER_PACK, IT_LANTERN_STAFF});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, 14), col(C_CLOTH2, 11), col(C_LEATHER, SADDLE_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Striker:
@@ -1338,7 +1334,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Reaver:
@@ -1349,7 +1345,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::GroomedBeard));
             wear({IT_LEATHER_ARMOUR, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, BLACKENED_BRONZE), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, 0), col(C_CLOTH2, 11), col(C_LEATHER, 1), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
@@ -1621,15 +1617,13 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
-            const char* pbrCheck = heroGlbPath(a);
-            const bool hasPbrOutfit = pbrCheck && !resolveAssetPath(std::string("models/outfits_pbr/") + std::string(pbrCheck).substr(18)).empty();
-            MeshData fitted = fitMakeHumanMesh(S, src, hasPbrOutfit && slots[k] == SKIN);
-            if (glbLoaded && slots[k] == SKIN && !hasPbrOutfit) cullOccludedSkin(nearOutfit(m), fitted);
-            if (slots[k] == SKIN && !garments[0].empty() && !hasPbrOutfit) cullOccludedSkin(meshesOf(garments[0]), fitted);
+            MeshData fitted = fitMakeHumanMesh(S, src);
+            if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
+            if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted);
             if (slots[k] == SKIN && !glbLoaded) {
                 cullSkinUnderModelledHeadwear(S, fitted);
                 hairShadow(S, fitted);
-                if (!hasPbrOutfit) bakeSkinContactAO(S, meshesOf(garments[0]), fitted);
+                bakeSkinContactAO(S, meshesOf(garments[0]), fitted);
             }
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0005f, 0.003f, 0.007f};

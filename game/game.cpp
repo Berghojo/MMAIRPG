@@ -35,6 +35,7 @@ using namespace mm;
 
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
+constexpr float PAINTED_SKY_CLOUD_COVERAGE = 0.0f;
 constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
 constexpr float TRANSIT_DRAW_DISTANCE = 260.0f;
@@ -2095,8 +2096,6 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         return d;
     };
     const UploadedGlb* deepHero = nullptr;
-    const UploadedGlb* deepHair = nullptr;
-    const UploadedGlb* pbrOutfit = nullptr;
     ClassId heroCls = ClassId::Schuetze;
     bool usingLegWeapons = false;
     bool usingLegArmor = false;
@@ -2109,26 +2108,11 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             if (meshes_->generation() != gen) renderer_->rebindMeshPool();
             return g;
         };
-        if (opts_.showcaseNaked) {
-            deepHero = loadHero(sex == Sex::Female ? "models/heroes_deep/body_female.glb" : "models/heroes_deep/body_male.glb");
-            if (deepHero) {
-                const char* hairName = nullptr;
-                if (sex == Sex::Female) {
-                    hairName = heroCls == ClassId::Schuetze  ? "models/heroes_deep/hair_female_ponytail.glb"
-                               : heroCls == ClassId::Bollwerk ? "models/heroes_deep/hair_female_waves.glb"
-                                                              : "models/heroes_deep/hair_female_twin_braids.glb";
-                } else {
-                    hairName = heroCls == ClassId::Schuetze  ? "models/heroes_deep/hair_male_hero_swept.glb"
-                               : heroCls == ClassId::Bollwerk ? "models/heroes_deep/hair_male_paladin_crop.glb"
-                                                              : "models/heroes_deep/hair_male_long_mane.glb";
-                }
-                deepHair = loadHero(hairName);
-            }
-        } else {
+        if (!opts_.showcaseNaked) {
             bool hasGear = false;
             for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
                 if (ap.equipment[size_t(e)] != ITEM_NONE) hasGear = true;
-            if (hasGear) {
+            if (hasGear && opts_.armorTier > 0) {
                 const char* cname = heroCls == ClassId::Bollwerk    ? "bollwerk"
                                     : heroCls == ClassId::Feldscher ? "feldscher"
                                     : heroCls == ClassId::Klinge    ? "klinge"
@@ -2140,19 +2124,15 @@ void Game::addCharacter(const Actor& a, const Look& look) {
                 } else if (opts_.armorTier == 1) {
                     deepHero = loadHero("models/heroes_deep/" + baseSlug + "_alt.glb");
                 }
-                if (!deepHero) deepHero = loadHero("models/heroes_deep/" + baseSlug + ".glb");
-                if (!deepHero) pbrOutfit = loadHero("models/outfits_pbr/" + baseSlug + ".glb");
-                if (opts_.armorTier == 2 || opts_.showcaseLegendaryWeapons) usingLegWeapons = true;
             }
+            usingLegWeapons = hasGear && (opts_.armorTier == 2 || opts_.showcaseLegendaryWeapons);
         }
     }
     if (!deepHero) {
         for (int s = 0; s < SLOT_COUNT; ++s) {
-            if (pbrOutfit && s != SKIN && s != EYES && s != LASH && s != HAIR) continue;
             const MeshHandle& m = model.slots[size_t(lod)][size_t(s)];
             if (m.indexCount == 0) continue;
             DynamicInstance d = instance(m, s);
-            if (pbrOutfit && s == SKIN) d.hideUnderwear = true;
             d.boneBase = boneBase;
             d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
             d.castsShadow = d.shadowMesh.indexCount > 0;
@@ -2160,9 +2140,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             dynamic_.push_back(d);
         }
     }
-    for (const UploadedGlb* pbrChar : {deepHero ? deepHero : pbrOutfit, deepHair}) {
-        if (!pbrChar) continue;
-        for (const UploadedSubmesh& sub : pbrChar->parts) {
+    if (deepHero) {
+        for (const UploadedSubmesh& sub : deepHero->parts) {
             if (sub.mesh.indexCount == 0) continue;
             PbrDrawItem item;
             item.mesh = sub.mesh;
@@ -2564,6 +2543,7 @@ void Game::render(float dt) {
                 env_.sunDir = authoredMap_.scene.sunDir;
             }
             env_.fogTint = authoredMap_.scene.fogColor;
+            env_.cloudCoverage = PAINTED_SKY_CLOUD_COVERAGE;
             env_.fogDensity = authoredMap_.scene.fogDensity * 220.0f;
         }
     }
