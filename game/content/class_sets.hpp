@@ -11,7 +11,7 @@ namespace game {
 enum class ClassSet : uint8_t { Messing, Kupfer, Koenigsgold, Nachtstahl, Count };
 
 const char* classSetName(ClassSet set);
-/** Prefix of the set's own weapon files; null for the set that carries the standard weapons. */
+/** Prefix of the set's own weapon files; a weapon without such a file keeps the standard shape. */
 const char* classSetAssetPrefix(ClassSet set);
 bool parseClassSet(std::string_view text, ClassSet& out);
 

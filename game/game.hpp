@@ -69,6 +69,7 @@ struct GameOptions {
     int partySize = PARTY_SIZE;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
     std::string showcaseLook;
+    bool showcaseDrawn = false;  // --gezogen: the showcase figures hold their weapons
     std::string showcasePeople;  // --volk: the class figures as this race (names as for showcaseLook)
     bool showcaseHidden = false;
     float fixedExposure = 0.0f;

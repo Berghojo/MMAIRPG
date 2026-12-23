@@ -266,7 +266,7 @@ ArtStyle handPaintedStyle() {
     s.fogDensityDay = 1.1f;
     s.haze = 0.8f;
     s.cloudCoverage = 0.07f;
-    s.rim = 0.45f;
+    s.rim = 0.16f;
     s.rimColour = {1.0f, 0.88f, 0.70f};
     s.rimPower = 3.0f;
     return s;

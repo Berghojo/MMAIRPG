@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from set_kit import DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
+from set_kit import DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, cog, studs, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
 from mm_garment import Hole, across, fitted, keep_above, keep_below, panel
 
 FITS = {
@@ -54,7 +54,7 @@ def coat(g, fit):
         g.rigid(lod, "bracer_rim", "TRIM", bracer_rims(fore), "forearm")
         collar(g, lod, fit)
         front(g, lod, fit, hips, chest)
-        g.soft(lod, "low_belt", "CLOTH2", hips.band(lambda a: fit.waist - 0.065 - fit.belt_drop * math.sin(a), 0.046, 0.038), ("pelvis", "spine", "thigh"),
+        g.soft(lod, "low_belt", "CLOTH2", hips.band(lambda a: fit.waist - 0.072 - fit.belt_drop * math.sin(a), 0.052, 0.038), ("pelvis", "spine", "thigh"),
                region_y=(0.86, 1.1), anchor="pelvis", anchor_curve=[(0.0, 0.8), (2.0, 0.8)])
         pouches(g, lod, fit, hips)
         if g.gender == "f":
@@ -74,6 +74,9 @@ def tails(g, lod, fit, hips):
         return
     edges = [border(grid, edge, 0.022, hips.outward) for edge in ("first", "last", "bottom")]
     g.soft(lod, "tail_trim", "TRIM", both(merge(*edges)), **binding)
+    if lod == 0:
+        along = np.asarray(grid)[2:-1:2, 1]
+        g.soft(lod, "tail_studs", "TRIM", both(studs(along + hips.outward(along) / np.linalg.norm(hips.outward(along), axis=1, keepdims=True) * 0.004, hips.outward)), **binding)
     apron = [(top, top, 0.0, 0.62, 0.026), (0.93, 0.95, 0.0, 0.66, 0.032), (0.82, 0.90, 0.02, 0.60, 0.040)]
     apron_grid, apron_cloth = hips.tail(apron, 2)
     g.soft(lod, "apron", "CLOTH", both(apron_cloth), **binding)
@@ -109,15 +112,36 @@ def front(g, lod, fit, hips, chest):
     edge = [[chest.point(y, a + d, 0.032) for d in (0.0, 0.16)] for y, a in seam]
     g.soft(lod, "lapel", "LEATHER", both(panel(edge, 0.008, chest.outward)), region)
     g.soft(lod, "lapel_trim", "TRIM", both(border(edge, "first", 0.010, chest.outward)), region)
+    if lod == 0 and g.gender == "f":
+        g.rigid(lod, "hip_cog", "TRIM", cog(hips.frame(fit.waist - 0.085, 0.62, 0.066), 0.050, 11), "pelvis", ("pelvis", "spine"), mirrored=False)
+        g.rigid(lod, "hip_cog_hub", "TRIM", gem_plate(ring_round(*seat(hips.frame(fit.waist - 0.085, 0.62, 0.060)), 0.017), hips.frame(fit.waist - 0.085, 0.62, 0.060)[1][2], 0.012, 0.5), "pelvis", ("pelvis", "spine"), mirrored=False)
     if lod == 0:
         clasps = [box(chest.frame(y, 0.0, 0.033), (0.040, 0.0085, 0.004), 0.3) for y in np.linspace(fit.waist + 0.065, 1.36 if g.gender == "m" else 1.17, 4 if g.gender == "m" else 3)]
         g.rigid(lod, "clasps", "TRIM", merge(*clasps), "spine", region, mirrored=False)
     strap = sash(chest, fit, top, 16)
     g.soft(lod, "sash", "CLOTH2", strap, ("spine", "chest", "shoulder"))
+    bandolier(g, lod, chest)
     point, axes = chest.frame(1.27 if g.gender == "f" else 1.30, 0.06, 0.056)
     across_strap, along_strap = unit(axes[0] + axes[1]), unit(axes[1] - axes[0])
     g.rigid(lod, "sash_buckle", "TRIM", buckle((point, (across_strap, along_strap, axes[2])), 0.026, 0.026), "chest", ("spine", "chest"), mirrored=False)
-    g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.036, 0.030), ("pelvis", "spine"))
+    g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.044, 0.038), ("pelvis", "spine"))
+
+
+def seat(place):
+    return place[0], place[1][2]
+
+
+def bandolier(g, lod, chest):
+    """Three cartridge pouches with brass studs on the chest strap."""
+    pouches, lids = [], []
+    for y, a in ((1.375, 0.44), (1.225, -0.13), (1.165, -0.42)) if g.gender == "m" else ((1.375, 0.44), (1.185, -0.32)):
+        point, axes = chest.frame(y, a, 0.050)
+        along, up = unit(axes[0] * 0.55 + axes[1]), unit(axes[1] * 0.55 - axes[0])
+        pouches.append(box((point, (along, up, axes[2])), (0.022, 0.017, 0.012), 0.16))
+        lids.append(box((point + axes[2] * 0.024, (along, up, axes[2])), (0.006, 0.006, 0.003), 0.3))
+    g.rigid(lod, "bandolier", "CLOTH2", merge(*pouches), "chest", ("spine", "chest"), mirrored=False)
+    if lod == 0:
+        g.rigid(lod, "bandolier_studs", "TRIM", merge(*lids), "chest", ("spine", "chest"), mirrored=False)
 
 
 def laced_waist(g, lod, fit, chest):
@@ -165,15 +189,20 @@ def bracer_rims(fore):
 def pouches(g, lod, fit, hips):
     region = ("pelvis",)
     y = fit.waist - 0.115
+    if g.gender == "m":
+        point, axes = hips.frame(y - 0.010, 1.02, 0.042)
+        g.rigid(lod, "small_pouch", "CLOTH2", merge(box((point, axes), (0.036, 0.040, 0.020), 0.14), box((point + axes[1] * 0.022 + axes[2] * 0.036, axes), (0.040, 0.022, 0.005), 0.2)), "pelvis", region, mirrored=False)
+        if lod == 0:
+            g.rigid(lod, "small_pouch_trim", "TRIM", box((point + axes[2] * 0.044, axes), (0.010, 0.012, 0.003), 0.3), "pelvis", region, mirrored=False)
     place = hips.frame(y, -1.05, 0.040)
-    g.rigid(lod, "pouch", "CLOTH2", box(place, (0.052, 0.050, 0.026), 0.12), "pelvis", region, mirrored=False)
+    g.rigid(lod, "pouch", "CLOTH2", box(place, (0.056, 0.054, 0.028), 0.12), "pelvis", region, mirrored=False)
     point, axes = place
     flap = box((point + axes[1] * 0.026 + axes[2] * 0.050, axes), (0.056, 0.030, 0.006), 0.2)
     g.rigid(lod, "pouch_flap", "CLOTH2", flap, "pelvis", region, mirrored=False)
     trim = [box((point + axes[1] * -0.004 + axes[2] * 0.060, axes), (0.013, 0.015, 0.004), 0.3)]
     trim += [box((point + axes[0] * s * 0.047 - axes[1] * 0.043 + axes[2] * 0.044, axes), (0.009, 0.009, 0.006), 0.3) for s in (-1, 1)]
     g.rigid(lod, "pouch_trim", "TRIM", merge(*trim), "pelvis", region, mirrored=False)
-    g.soft(lod, "low_buckle", "TRIM", buckle(hips.frame(fit.waist - 0.065 - fit.belt_drop * math.sin(-0.42), -0.42, 0.052), 0.030, 0.026), region)
+    g.soft(lod, "low_buckle", "TRIM", buckle(hips.frame(fit.waist - 0.072 - fit.belt_drop * math.sin(-0.42), -0.42, 0.052), 0.038, 0.034), region)
 
 
 def trousers(g, fit):
@@ -186,16 +215,17 @@ def trousers(g, fit):
         g.soft(lod, "legs", "LEATHER", reduced(legs, DENSITY * 620), ("pelvis", "spine", "thigh", "shin"))
         if lod == 2:
             continue
-        g.soft(lod, "thigh_strap", "CLOTH2", thigh.band(0.42, 0.040, 0.014), ("thigh",))
-        g.soft(lod, "thigh_buckle", "TRIM", buckle(thigh.frame(0.42, 0.35, 0.024), 0.026, 0.026), ("thigh",))
+        g.soft(lod, "thigh_strap", "CLOTH2", merge(*[thigh.band(t, 0.036, 0.014) for t in (0.40, 0.54, 0.68)]), ("thigh",))
+        g.soft(lod, "thigh_buckle", "TRIM", merge(*[buckle(thigh.frame(t, 0.35, 0.024), 0.022, 0.022) for t in (0.40, 0.54)]), ("thigh",))
         g.soft(lod, "knee_strap", "CLOTH2", both(shin.band(0.12, 0.030, 0.012)), ("shin", "thigh"))
         g.rigid(lod, "knee", "TRIM", knee_plate(thigh, shin), "shin", ("shin", "thigh"))
+        g.rigid(lod, "knee_wing", "TRIM", shin.plate([(-0.055, 0.020, -1.25, 1.25), (0.0, 0.026, -1.35, 1.35), (0.055, 0.018, -1.15, 1.15)], 0.007, 0.004), "shin", ("shin", "thigh"))
 
 
 def knee_plate(thigh, shin):
     base, (side, _, normal) = shin.frame(0.0, 0.0, 0.026)
     outline = [base + side * x + UP * y + normal * z for x, y, z in
-               ((0.0, 0.085, -0.004), (0.046, 0.040, -0.010), (0.044, -0.030, -0.014), (0.0, -0.095, -0.010), (-0.044, -0.030, -0.014), (-0.046, 0.040, -0.010))]
+               ((0.0, 0.100, 0.000), (0.056, 0.046, -0.010), (0.052, -0.036, -0.014), (0.0, -0.105, -0.008), (-0.052, -0.036, -0.014), (-0.056, 0.046, -0.010))]
     return gem_plate(outline, normal, 0.024, 0.40)
 
 
@@ -255,35 +285,45 @@ def shoe_shapes(ref):
 
 
 def pauldrons(g, fit):
-    """Three brass lames over the shoulder, the top one rising to a crest, on a leather pad."""
+    """A broad brass cap over the shoulder with a heavy raised frame and a pointed lower edge, two lames under it."""
     ball = g.ref.joint("upperarm_l")
-    size = fit.pauldron * 1.12
-    centre = ball + np.array([-0.012, -0.012, 0.002])
+    size = fit.pauldron * 1.16
+    centre = ball + np.array([-0.014, -0.014, 0.002])
 
-    def lame(t0, t1, r0, r1, spread, thick=0.009, cols=14, rows=6):
+    def lame(t0, t1, r0, r1, spread, point, thick=0.010, cols=14, rows=7):
         grid = []
+        share = np.linspace(-1.0, 1.0, cols + 1)
         for t in np.linspace(0.0, 1.0, rows + 1):
-            theta, r = t0 + (t1 - t0) * t, r0 + (r1 - r0) * t + 0.010 * math.sin(math.pi * t)
-            phi = np.linspace(-spread, spread, cols + 1)
-            keel = 0.012 * (1.0 - np.abs(np.linspace(-1, 1, cols + 1))) ** 2
-            reach = (r * size + keel) * (0.55 + 0.45 * np.cos(phi))
-            grid.append(np.stack([centre[0] + reach * math.sin(theta), centre[1] + reach * math.cos(theta), centre[2] + 0.098 * size * np.sin(phi)], axis=1))
+            reach_down = t1 - t0 + point * (1.0 - np.abs(share))
+            theta = t0 + reach_down * t
+            r = r0 + (r1 - r0) * t + 0.014 * math.sin(math.pi * t)
+            phi = share * spread
+            keel = 0.016 * (1.0 - np.abs(share)) ** 1.5
+            reach = (r * size + keel) * (0.16 + 0.84 * np.cos(phi))
+            grid.append(np.stack([centre[0] + reach * np.sin(theta), centre[1] + reach * np.cos(theta), centre[2] + 0.112 * size * np.sin(phi) * (1.0 - 0.10 * t)], axis=1))
         return grid, panel(grid, thick, lambda p: p - centre)
 
-    specs = ((-0.52, 0.98, 0.100, 0.140, 1.25), (0.86, 1.32, 0.110, 0.134, 1.14), (1.20, 1.66, 0.104, 0.124, 1.02))
+    specs = ((-0.62, 0.86, 0.104, 0.130, 1.30, 0.22), (0.84, 1.26, 0.108, 0.122, 1.16, 0.20), (1.22, 1.62, 0.100, 0.112, 1.04, 0.18))
     shoulder = ("shoulder", "upperarm")
+    away = lambda p: p - centre
     for lod in LODS:
         lames = [lame(*spec) for spec in specs]
         g.rigid(lod, "lames", "TRIM", merge(*[shape for _, shape in lames]), "upperarm", shoulder)
         if lod == 2:
             continue
-        g.rigid(lod, "rims", "TRIM", merge(*[rim(grid, 0.011, lambda p: p - centre, ("bottom", "first", "last")) for grid, _ in lames]), "upperarm", shoulder)
+        frames = [rim(lames[0][0], 0.020, away, lift=0.004, thick=0.010)] + [rim(grid, 0.013, away, ("bottom", "first", "last"), 0.003, 0.007) for grid, _ in lames[1:]]
+        g.rigid(lod, "rims", "TRIM", merge(*frames), "upperarm", shoulder)
+        if lod:
+            continue
         grid = np.asarray(lames[0][0])
-        studs = []
-        for column in (2, 12):
-            point = grid[4, column]
-            studs.append(gem_plate(ring_round(point, unit(point - centre), 0.011), unit(point - centre), 0.010, 0.55))
-        g.rigid(lod, "studs", "LEATHER", merge(*studs), "upperarm", shoulder)
+        g.rigid(lod, "studs", "TRIM", studs([grid[row, column] + unit(grid[row, column] - centre) * 0.010 for row, column in ((1, 2), (1, 12), (5, 2), (5, 12))], away, 0.008, 0.007), "upperarm", shoulder)
+        low, high = grid[2, 7], grid[5, 7]
+        middle = (low + high) / 2
+        normal = unit(middle - centre)
+        up = unit(low - high)
+        side = np.cross(up, normal)
+        crest = [middle + normal * 0.008 + side * x + up * y for x, y in ((0.0, 0.034), (0.020, 0.0), (0.0, -0.034), (-0.020, 0.0))]
+        g.rigid(lod, "crest", "TRIM", gem_plate(crest, normal, 0.012, 0.35), "upperarm", shoulder)
 
 
 def ring_round(point, normal, radius, count=8):

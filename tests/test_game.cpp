@@ -1548,7 +1548,7 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
     CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
     CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::ITEM_NONE && sch.item(game::EQ_HEAD) == game::IT_GUNNER_HAT);
-    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::ITEM_NONE);
+    CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::IT_VALKYRIE_CIRCLET);
     CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_HEAD) == game::IT_GOGGLES);
     CHECK(kl.weapon() == game::Weapon::Cleaver && kl.offhand() == game::Offhand::Cleaver);
     const std::pair<Archetype, Archetype> pairs[] = {{Archetype::Hero, Archetype::Gunslinger}, {Archetype::Vanguard, Archetype::Shieldmaiden},
@@ -5154,7 +5154,9 @@ TEST("Waffenmodelle: uebergross - Klinge und Kopf weit groesser als der Griff") 
 }
 
 TEST("Waffen am Charakter: bewegliche Dampfteile und Ventile werden mitgebaut und gespeichert") {
-    game::CharacterModel m = game::buildCharacter(game::Archetype::Striker, {1});  // Klinge: two cleavers
+    game::Appearance steamCleavers = game::archetypeAppearance(game::Archetype::Striker);
+    steamCleavers.equipment[game::EQ_TOP] = {};
+    game::CharacterModel m = game::buildCharacter(steamCleavers, {1});
     int moving[3] = {0, 0, 0};
     for (const game::RigidPart& p : m.rigid)
         if (p.motion != 0) ++moving[p.hand];
@@ -6215,8 +6217,8 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.20522f, 0.12855f},
-                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.21576f, 0.15104f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.22553f, 0.13751f},
+                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.23713f, 0.15576f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};
@@ -6717,6 +6719,21 @@ TEST("Faehigkeiten: Schwung verstaerkt Klassenfaehigkeiten, Rueckstoss feuert im
     }
 }
 
+TEST("Ratten und Automaten: vom Stiefel bleibt nur der Schaft ueber dem Knoechel") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float BELOW_THE_SHAFT = 0.08f;
+    const auto leatherOnTheFoot = [](game::Species species) {
+        game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
+        look.species = species;
+        const game::CharacterModel model = game::buildCharacter(look, {1});
+        const std::vector<MeshVertex>& leather = model.lods[0].slots[size_t(game::LEATHER)].vertices;
+        return std::count_if(leather.begin(), leather.end(), [](const MeshVertex& v) { return v.py < BELOW_THE_SHAFT; });
+    };
+    CHECK(leatherOnTheFoot(game::Species::Human) > 0);
+    CHECK_EQ(leatherOnTheFoot(game::Species::Ratfolk), 0);
+    CHECK_EQ(leatherOnTheFoot(game::Species::Automaton), 0);
+}
+
 TEST("Klassen: keine schwebenden Schnallen und Zehenkappen am Fussknochen") {
     const auto& r = game::humanoidRig();
     for (int a = 0; a < game::CLASS_LOOKS; ++a) {
@@ -6734,7 +6751,7 @@ TEST("Klassen: keine schwebenden Schnallen und Zehenkappen am Fussknochen") {
     for (game::Archetype a : {game::Archetype::Gunslinger, game::Archetype::Vanguard}) {
         const game::CharacterModel& m = allCharacters()[size_t(a)];
         int footBound = 0;
-        for (int s : {game::METAL, game::TRIM}) {
+        for (int s : {game::METAL, game::TRIM, game::LEATHER}) {
             const MeshData& md = m.lods[0].slots[size_t(s)];
             for (size_t i = 0; i < md.vertices.size(); ++i) {
                 const MeshVertex& v = md.vertices[i];

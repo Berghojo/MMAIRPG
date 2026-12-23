@@ -298,6 +298,63 @@ def embroidery(grid, strokes, width, outward, lift=0.0045):
     return merge(*parts)
 
 
+TORN = (0.00, 0.55, 0.15, 0.85, 0.30, 0.05, 0.70, 0.20, 1.00, 0.45, 0.10, 0.75, 0.25, 0.60, 0.00, 0.90, 0.35)
+
+
+def reshaped(grid, drop, start=0.45):
+    """The grid with its lower part pulled down (or up, negative) by drop(share across 0..1); rows above `start` stay."""
+    g = np.array(grid, float)
+    depth = np.linspace(0.0, 1.0, len(g))
+    pull = np.clip((depth - start) / (1.0 - start), 0.0, 1.0)[:, None] ** 1.5
+    g[:, :, 1] -= pull * np.array([drop(s) for s in np.linspace(0.0, 1.0, g.shape[1])])[None, :]
+    return g
+
+
+def pointed(grid, drop):
+    """A hem that ends in a point in the middle."""
+    return reshaped(grid, lambda s: drop * (1.0 - abs(2.0 * s - 1.0)))
+
+
+def torn(grid, depth):
+    """A ragged hem with authored rips."""
+    count = np.asarray(grid).shape[1]
+    return reshaped(grid, lambda s: -depth * TORN[int(round(s * (count - 1))) % len(TORN)], 0.55)
+
+
+def cog(place, radius, teeth=10, height=0.007, hole=0.42):
+    """A gear lying on its place: toothed rim, open middle and a raised hub."""
+    point, (across, along, normal) = place
+    outline = []
+    for k in range(teeth):
+        for turn, reach in ((0.05, 0.80), (0.20, 1.0), (0.50, 1.0), (0.65, 0.80)):
+            a = 2 * math.pi * (k + turn) / teeth
+            outline.append((math.cos(a) * reach, math.sin(a) * reach))
+    outline = np.array(outline)
+    inner = outline / np.linalg.norm(outline, axis=1, keepdims=True) * hole
+
+    def layer(flat, depth):
+        return point + radius * (flat[:, :1] * across + flat[:, 1:] * along) + normal * depth
+
+    rows = [layer(outline, -0.004), layer(outline, height), layer(inner, height), layer(inner, -0.004)]
+    ring = loft(rows[:2], lambda p: p - point)
+    face = loft(rows[1:3], lambda p: np.tile(normal, (len(p), 1)))
+    bore = loft(rows[2:], lambda p: point - p)
+    return merge(ring, face, bore)
+
+
+def studs(points, outward, radius=0.006, height=0.005):
+    """Small round-headed rivets."""
+    parts = []
+    for p in points:
+        p = np.asarray(p, float)
+        n = unit(outward(p[None])[0])
+        side = unit(np.cross(UP + 0.01 * FRONT, n))
+        up = np.cross(n, side)
+        ring = [p + radius * (math.cos(a) * side + math.sin(a) * up) for a in np.arange(6) * math.pi / 3]
+        parts.append(fan(ring, p + n * height, n))
+    return merge(*parts)
+
+
 SCROLL = [[(0.10, 0.93), (0.10, 0.80), (0.20, 0.72), (0.30, 0.78), (0.27, 0.86), (0.19, 0.85)],
           [(0.14, 0.93), (0.30, 0.92), (0.42, 0.86), (0.52, 0.90), (0.50, 0.95), (0.44, 0.94)],
           [(0.10, 0.78), (0.09, 0.66), (0.15, 0.58), (0.21, 0.62), (0.18, 0.67)]]

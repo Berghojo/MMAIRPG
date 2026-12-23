@@ -93,6 +93,9 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
   Every race can wear them.
+  Ratfolk and automatons wear only the shaft of a boot (`leaveFeetBare`, characters.cpp), headgear grows with the ratfolk's head (`RAT_HEADGEAR`). Painted gear gets
+  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). Compare with the sheet from a distance
+  (`--camera 8,4,5`, `--gezogen` puts the weapons in the hands); close cameras distort. `messing_cleaver` is the Klinge's curved dagger (weapons keep the `messing_` prefix like the other sets).
 - Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
   `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
   `wearClassSet`; pieces bring their own colours (`classSetColour`) unless the player recolours them.

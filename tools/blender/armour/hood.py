@@ -10,7 +10,7 @@ from plate_kit import Model, finish, shell, surface_rim
 LODS = [{"across": 30, "along": 14, "rim": 6}, {"across": 16, "along": 8, "rim": 4}, {"across": 10, "along": 5, "rim": 0}]
 
 CENTRE = (0.0, 0.055, -0.008)
-HALF_WIDTH, HEIGHT, DEPTH, DRAPE = 0.124, 0.152, 0.150, 0.180
+HALF_WIDTH, HEIGHT, DEPTH, DRAPE = 0.130, 0.170, 0.160, 0.180
 OPENING = math.radians(66)
 REACH_ROUND_FACE = math.radians(142)
 

@@ -62,14 +62,14 @@ constexpr Swatch SW_CLOTH[] = {{0.09f, 0.09f, 0.10f}, {0.2f, 0.2f, 0.21f},   {0.
                             {0.2f, 0.18f, 0.42f},  {0.1f, 0.35f, 0.38f},  {0.13f, 0.28f, 0.17f}, {0.33f, 0.34f, 0.18f},
                             {0.62f, 0.5f, 0.18f},  {0.6f, 0.4f, 0.2f},    {0.5f, 0.24f, 0.12f}, {0.54f, 0.10f, 0.09f},
                             {0.60f, 0.12f, 0.09f}, {0.32f, 0.14f, 0.28f}, {0.93f, 0.89f, 0.81f}, {0.66f, 0.6f, 0.47f},
-                            {0.42f, 0.21f, 0.12f}, {0.41f, 0.13f, 0.15f}, {0.36f, 0.24f, 0.17f}, {0.80f, 0.70f, 0.56f}, {0.24f, 0.22f, 0.25f},
-                            {0.70f, 0.60f, 0.46f}, {0.64f, 0.47f, 0.20f}, {0.35f, 0.20f, 0.48f}, {0.19f, 0.21f, 0.30f}, {0.16f, 0.34f, 0.34f}};
+                            {0.42f, 0.21f, 0.12f}, {0.38f, 0.145f, 0.14f}, {0.36f, 0.24f, 0.17f}, {0.80f, 0.70f, 0.56f}, {0.24f, 0.22f, 0.25f},
+                            {0.70f, 0.60f, 0.46f}, {0.64f, 0.47f, 0.20f}, {0.35f, 0.20f, 0.48f}, {0.19f, 0.21f, 0.30f}, {0.16f, 0.34f, 0.34f}, {0.45f, 0.41f, 0.38f}};
 constexpr Swatch SW_LEATHER[] = {{0.10f, 0.09f, 0.09f}, {0.20f, 0.13f, 0.09f}, {0.38f, 0.22f, 0.12f}, {0.50f, 0.33f, 0.19f},
-                              {0.34f, 0.12f, 0.09f}, {0.27f, 0.27f, 0.17f}, {0.3f, 0.3f, 0.3f},   {0.75f, 0.7f, 0.62f}, {0.33f, 0.225f, 0.175f},
+                              {0.34f, 0.12f, 0.09f}, {0.27f, 0.27f, 0.17f}, {0.3f, 0.3f, 0.3f},   {0.75f, 0.7f, 0.62f}, {0.29f, 0.195f, 0.16f},
                               {0.17f, 0.17f, 0.20f}};
 constexpr Swatch SW_METAL[] = {{0.22f, 0.22f, 0.25f}, {0.32f, 0.34f, 0.38f}, {0.62f, 0.64f, 0.68f}, {0.44f, 0.34f, 0.23f}, {0.72f, 0.43f, 0.28f},
-                            {0.39f, 0.29f, 0.19f}, {0.37f, 0.335f, 0.295f}, {0.62f, 0.40f, 0.29f}, {0.88f, 0.82f, 0.70f}, {0.37f, 0.38f, 0.42f}, {0.32f, 0.50f, 0.47f}};
-constexpr Swatch SW_TRIM[] = {{0.80f, 0.60f, 0.28f}, {0.94f, 0.76f, 0.40f}, {0.82f, 0.52f, 0.34f}, {0.86f, 0.87f, 0.90f}, {0.64f, 0.48f, 0.27f},
+                            {0.39f, 0.29f, 0.19f}, {0.37f, 0.335f, 0.295f}, {0.62f, 0.40f, 0.29f}, {0.88f, 0.82f, 0.70f}, {0.37f, 0.38f, 0.42f}, {0.32f, 0.50f, 0.47f}, {0.315f, 0.30f, 0.315f}};
+constexpr Swatch SW_TRIM[] = {{0.74f, 0.52f, 0.31f}, {0.94f, 0.76f, 0.40f}, {0.82f, 0.52f, 0.34f}, {0.86f, 0.87f, 0.90f}, {0.64f, 0.48f, 0.27f},
                            {0.18f, 0.18f, 0.20f}, {0.32f, 0.50f, 0.47f}, {0.58f, 0.59f, 0.64f}};
 constexpr Swatch SW_LIPS[] = {{0, 0, 0},           {0.7f, 0.45f, 0.42f}, {0.85f, 0.42f, 0.36f}, {0.72f, 0.12f, 0.12f},
                               {0.52f, 0.06f, 0.1f}, {0.55f, 0.15f, 0.32f}, {0.36f, 0.1f, 0.22f}, {0.16f, 0.08f, 0.09f}};
@@ -446,6 +446,8 @@ const char* presetName(Species s, int index) {
     return s == Species::Automaton ? AUTOMATON[i] : s == Species::Ratfolk ? RAT[i] : HUMAN[i];
 }
 
+constexpr uint8_t AMBER_EYES = 6;
+
 Appearance presetAppearance(Species s, int index) {
     Appearance a;
     a.species = s;
@@ -496,6 +498,7 @@ Appearance presetAppearance(Species s, int index) {
                 break;
         }
     } else if (s == Species::Automaton) {
+        a.colours[C_EYES] = AMBER_EYES;
         switch (i) {
             case 0:  // watch model: gunmetal, riot shield, helmet
                 sl(SL_MUSCLE, 0.75f), sl(SL_SHOULDERS, 0.7f), sl(SL_PLATING, 0.7f);
@@ -559,6 +562,7 @@ float muscleDefinition(const Appearance& a) {
 
 }  // namespace
 
+
 Appearance nakedAppearance(Species s, bool feminine) {
     Appearance a;
     a.species = s;
@@ -583,6 +587,7 @@ Appearance nakedAppearance(Species s, bool feminine) {
             a.set(SL_MUSCLE, feminine ? 0.72f : 0.95f), a.set(SL_WEIGHT, 0.45f);
             break;
         case Species::Ratfolk: coloured(0, 6, 2); break;
+        case Species::Automaton: a.colours[C_EYES] = AMBER_EYES; break;
         case Species::Human:
             styled(feminine ? Hair::Tied : Hair::SweptBack, FacialHair::ShortBeard);
             coloured(4, 4, 2);
@@ -636,6 +641,8 @@ bool parseLook(const std::string& text, Appearance& out) {
     return Appearance::fromHex(text, out);
 }
 
+constexpr float FURNACE_EYES = 1.9f;
+
 std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     std::array<SlotMaterial, SLOT_COUNT> m{};
     auto colour = [&](ColourSlot c) { return srgb(paletteColour(c, a.species, a.colours[c])); };
@@ -670,7 +677,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.17f : 0.20f, 1, 0, 2};
     m[GLOW] = {colour(C_GLOW), 0.22f, 0, 4.2f, 0};
     m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
-    if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 0.45f, 0};
+    if (sp == Species::Automaton) m[EYES] = {colour(C_EYES) * FURNACE_EYES, 0.1f, 0, 1.0f, 0};
     else if (sp == Species::Ratfolk) m[EYES] = hasCarvedHead(a) ? SlotMaterial{colour(C_EYES), 0.06f, 0, 0, 10} : SlotMaterial{colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
     else m[EYES] = {colour(C_EYES), 0.06f, 0, 0, 10};
     if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};

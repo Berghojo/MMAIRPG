@@ -615,6 +615,8 @@ void paintFace(inout vec3 albedo, inout float browCoverage, bool painted) {
 
 const float CARVED_HEAD_UV = 1.5;
 const float PAINTED_FIGURE_DEPTH = 0.66;
+const float PAINTED_GEAR_DEPTH = 0.80;
+const float PAINTED_GEAR_RIM = 0.25;
 const float CARVED_MOUTH_AO = 0.1;
 const vec3 CARVED_STUBBLE = vec3(0.56, 0.52, 0.54);
 const vec3 MOUTH_DARK = vec3(0.045, 0.012, 0.012);
@@ -792,15 +794,35 @@ const float PAINTED_GROOVE_POWER = 2.6;
 const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;
 const float HAIR_FACET_SHARE = 0.80;
-const float PAINTED_EDGE_LIGHT = 0.60;
-const float PAINTED_CREASE = 0.55;
+const float PAINTED_EDGE_LIGHT = 0.70;
+const float PAINTED_CREASE = 0.85;
+const float PAINTED_TOOLING = 0.65;
+const float PAINTED_SMALL_FORM = 1.6;
+const vec3 PAINTED_GRIME = vec3(0.50, 0.40, 0.36);
+const vec3 PAINTED_LEG_SHADE = vec3(0.84, 0.80, 0.80);
 const float PAINTED_HAIR_RIM = 0.15;
-void paintMaterial(inout Surface s) {
-  float edge = smoothstep(0.30, 0.75, v_curv);
-  float crease = clamp((1.0 - v_ao) * 1.3, 0.0, 1.0);
-  s.albedo *= brushTone(v_tri);
-  s.albedo = mix(s.albedo, min(s.albedo * 1.75 + vec3(0.035, 0.030, 0.022), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
-  s.albedo *= mix(vec3(1.0), vec3(0.42, 0.34, 0.38), crease * PAINTED_CREASE);
+/** Tooled leather and engraved metal: the material's relief drawn as painted light and dark lines. */
+void paintTooling(inout Surface s) {
+  vec3 flatNormal = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
+  Surface tooled = s;
+  vec3 relief = normalize(v_normal);
+  vec3 smoothNormal = relief;
+  surfaceRelief(tooled, relief, flatNormal, v_surface.z * PAINTED_SMALL_FORM);
+  float groove = pow(clamp(dot(relief, smoothNormal), 0.0, 1.0), 3.0);
+  float lit = clamp(relief.y - smoothNormal.y, -0.5, 0.5);
+  s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING);
+}
+/** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
+void paintMaterial(inout Surface s, int type) {
+  if (type >= 2 && v_surface.x >= 0.0) paintTooling(s);
+  float blotch = th_noised(v_tri.xy * 11.0 + v_tri.z * 9.0).x;
+  float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
+  float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
+  float crease = clamp((1.0 - v_ao) * 1.5, 0.0, 1.0);
+  s.albedo *= brushTone(v_tri) * mix(PAINTED_GRIME, vec3(1.0), smoothstep(-0.75, 0.25, blotch - 0.35 * crease));
+  s.albedo *= mix(PAINTED_LEG_SHADE, vec3(1.0), smoothstep(0.15, 1.25, v_tri.y));
+  s.albedo = mix(s.albedo, min(s.albedo * 1.9 + vec3(0.030, 0.022, 0.014), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
+  s.albedo *= mix(vec3(1.0), vec3(0.30, 0.22, 0.24), crease * PAINTED_CREASE);
 }
 vec3 paintedNormal(int type) {
   vec3 smoothNormal = normalize(v_normal) * (gl_FrontFacing || type == 9 ? 1.0 : -1.0);
@@ -1168,13 +1190,14 @@ void main() {
     s.N = N;
   }
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
-  if (type <= 3 && painted) paintMaterial(s);
+  if (type <= 3 && painted) paintMaterial(s, type);
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (painted && (type == 4 || type == 9)) s.albedo *= PAINTED_FIGURE_DEPTH;
+  if (painted && type <= 3) s.albedo *= PAINTED_GEAR_DEPTH, g_styleRimMask = PAINTED_GEAR_RIM;
   if (v_material.w >= 0.0 && !painted) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
   if (painted) {
     s.rough = max(s.rough, type == 4 ? 0.8 : 0.0);

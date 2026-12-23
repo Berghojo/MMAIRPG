@@ -61,7 +61,10 @@ bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int 
     return emitPlaced(S, name, bone, side, roles, [&](mm::Vec3 p) { return wrapAroundLimb(limb, bind.transformPoint(p)); });
 }
 
+constexpr float RAT_HEADGEAR = 1.34f;
+
 bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRoles& roles, float scale) {
+    if (S.rat() && S.carvedBody) scale *= RAT_HEADGEAR;
     return emitPlaced(S, name, S.r.head, 0, roles, [&](mm::Vec3 p) { return S.P(S.r.head, p * scale); });
 }
 

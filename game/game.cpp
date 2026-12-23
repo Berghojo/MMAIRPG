@@ -507,7 +507,7 @@ void Game::addShowcase() {
         a.anim.scale = i == int(Archetype::Vanguard) ? 1.10f : 1.0f;
         a.anim.velocity = {};
         a.anim.action = Action::None;
-        a.anim.weaponDrawn = classes ? 1.0f : 0.0f;
+        a.anim.weaponDrawn = classes || opts_.showcaseDrawn ? 1.0f : 0.0f;
         a.anim.lookW = 0;
         a.anim.dyn.init = false;
         a.anim.weapon = weapons_[size_t(i)];

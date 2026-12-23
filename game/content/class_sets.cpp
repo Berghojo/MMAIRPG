@@ -44,7 +44,7 @@ constexpr uint8_t HEADGEAR[int(ClassSet::Count)][SET_CLASSES] = {{IT_GUNNER_HAT,
                                                                   {IT_GUNNER_HAT, IT_VALKYRIE_CIRCLET, IT_GOGGLES, IT_ASSASSIN_HOOD},
                                                                   {IT_TOP_HAT, IT_DOME_HELM, IT_HOOD, IT_ASSASSIN_HOOD}};
 
-constexpr const char* ASSET_PREFIXES[int(ClassSet::Count)] = {nullptr, "kupfer", "koenig", "nacht"};
+constexpr const char* ASSET_PREFIXES[int(ClassSet::Count)] = {"messing", "kupfer", "koenig", "nacht"};
 constexpr const char* NAMES[int(ClassSet::Count)] = {"messing", "kupfer", "koenigsgold", "nachtstahl"};
 
 int classOf(int item) { return (item - FIRST_SET_ITEM) % ITEMS_PER_SET / SET_PIECES; }
@@ -89,6 +89,7 @@ SetHeadgear classSetHeadgear(const Appearance& a) {
     const std::optional<ClassSet> set = classSetOf(a.item(EQ_TOP));
     if (!set || !a.item(EQ_HEAD)) return {};
     const Headwear worn = Headwear(itemInfo(a.item(EQ_HEAD)).piece);
+    if (*set == ClassSet::Messing && worn == Headwear::Hood) return {"hood", nullptr, CLOTH2};
     if (*set == ClassSet::Kupfer && worn == Headwear::FlatCap) return {"cap_worker", nullptr, LEATHER};
     if (*set == ClassSet::Koenigsgold && worn == Headwear::GunnerHat) return {"hat_gunner", "hat_plume", CLOTH2};
     if (*set == ClassSet::Nachtstahl && worn == Headwear::DomeHelm) return {"helm_knight", nullptr, METAL};

@@ -2664,7 +2664,8 @@ std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const WeldedChain& part, dou
 void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
-    const char* set = classSetAssetPrefix(classSetOf(S.look.item(EQ_TOP)).value_or(ClassSet::Messing));
+    const std::optional<ClassSet> worn = classSetOf(S.look.item(EQ_TOP));
+    const char* set = worn ? classSetAssetPrefix(*worn) : nullptr;
     const ModelParts mainHand = modelWeapon(S.look.weapon(), set);
     const Offhand off = S.look.offhand();
     const ModelParts offHand = modelOffhand(off, set);

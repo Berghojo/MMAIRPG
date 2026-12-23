@@ -1243,7 +1243,9 @@ namespace {
 constexpr int GLOW_AMBER = 0;
 constexpr int GLOW_AETHER = 3;
 constexpr int WORN_STEEL = 6;
-constexpr int BURGUNDY_CLOTH = 17, STRAP_BROWN = 18, CREAM_CLOTH = 19, CHARCOAL_CLOTH = 20;
+constexpr int BURGUNDY_CLOTH = 17, STRAP_BROWN = 18, CREAM_CLOTH = 19, CHARCOAL_CLOTH = 20, RAGGED_GREY_CLOTH = 26;
+constexpr int FURNACE_RED_EYES = 9;
+constexpr int DARK_STEEL = 11, BRIGHT_STEEL = 2;
 constexpr int DARK_LEATHER = 8;
 constexpr int NATURAL_ROSE_LIPS = 1;
 constexpr int UMBER_HAIR = 21;
@@ -1362,8 +1364,8 @@ Appearance archetypeAppearance(Archetype a) {
             applyFace(p, BOLLWERK_MAN_TRAITS);
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
-            wear({IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, CHARCOAL_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            wear({IT_VALKYRIE_CIRCLET, IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, RAGGED_GREY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:
@@ -1375,7 +1377,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_VALKYRIE_CIRCLET, IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, CHARCOAL_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Mender:
@@ -1409,8 +1411,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.50f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.55f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
-            wear({IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            wear({IT_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Reaver:
@@ -1420,8 +1422,8 @@ Appearance archetypeAppearance(Archetype a) {
             applyFace(p, KLINGE_MAN_TRAITS);
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::Stubble));
-            wear({IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            wear({IT_ASSASSIN_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
@@ -1455,7 +1457,7 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_MUSCLE, 0.5f), sl(SL_PLATING, 0.35f), sl(SL_STACKS, 0.65f), sl(SL_SHOULDERS, 0.55f);
             p.unequipAll();
             wear({IT_PAULDRON, IT_RAGS, IT_CLEAVER});
-            col(C_SKIN, 1), col(C_METAL, 5), col(C_TRIM, 4), col(C_GLOW, 4), col(C_CLOTH, 10);
+            col(C_SKIN, 1), col(C_METAL, 5), col(C_TRIM, 4), col(C_GLOW, 4), col(C_CLOTH, 10), col(C_EYES, FURNACE_RED_EYES);
             p.prosthetics[P_ARM_L] = 2;
             break;
         case Archetype::Ganger:  // sewer ratfolk ganger: goggles, street jacket with scarf, sabre and cleaver
@@ -1616,6 +1618,20 @@ namespace {
 
 using GarmentLods = std::array<std::vector<std::pair<int, MeshData>>, CHARACTER_LODS>;
 
+/** Ratfolk walk on their paws and automatons on their metal feet: of a boot they wear the shaft, cut straight over the ankle. */
+void leaveFeetBare(const Sculptor& S, MeshData& boot) {
+    constexpr float SHAFT_ENDS_ABOVE_ANKLE = 0.045f;
+    const float hem = S.P(S.r.foot[0], {0, 0, 0}).y + SHAFT_ENDS_ABOVE_ANKLE;
+    std::vector<uint32_t> kept;
+    for (size_t t = 0; t + 2 < boot.indices.size(); t += 3) {
+        const uint32_t corners[3] = {boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
+        const bool reachesShaft = std::any_of(corners, corners + 3, [&](uint32_t i) { return boot.vertices[i].py > hem; });
+        if (reachesShaft) kept.insert(kept.end(), corners, corners + 3);
+    }
+    boot.indices = std::move(kept);
+    for (MeshVertex& v : boot.vertices) v.py = std::max(v.py, hem);
+}
+
 GarmentLods fitGarments(const Sculptor& S, int lodCount) {
     GarmentLods out;
     if (!S.mh) return out;
@@ -1625,7 +1641,10 @@ GarmentLods fitGarments(const Sculptor& S, int lodCount) {
         const ItemInfo& item = equippedItem(S.look, EquipSlot(slot));
         const MaterialRoles roles{item.material, TRIM, LEATHER};
         for (int lod = 0; lod < lodCount; ++lod)
-            for (auto& part : fitGarment(*g, lod, *S.mh, roles, pieceTag(int(slot)))) out[size_t(lod)].push_back(std::move(part));
+            for (auto& part : fitGarment(*g, lod, *S.mh, roles, pieceTag(int(slot)))) {
+                if (slot == EQ_SHOES && S.carvedBody) leaveFeetBare(S, part.second);
+                out[size_t(lod)].push_back(std::move(part));
+            }
     }
     return out;
 }
