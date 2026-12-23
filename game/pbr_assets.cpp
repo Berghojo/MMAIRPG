@@ -325,7 +325,7 @@ void PbrAssetBank::appendCharacterPbr(const Appearance& a, ClassId cls, Sex sex,
 
     emitSkinned(find(resolveBodyGlb(a, sex)), -1, true);
     for (const ResolvedPiece& rp : pieces) emitSkinned(rp.glb, rp.slot, false);
-    if ((hideMask & BODY_SCALP) == 0 && a.species == Species::Human) {
+    if ((hideMask & BODY_SCALP) == 0 && hasHumanBody(a.species)) {
         emitSkinned(find(resolveHairGlb(a.hair(), sex)), -1, false);
     }
 

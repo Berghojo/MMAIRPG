@@ -101,7 +101,7 @@ void usage() {
         "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
         "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
-        "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
+        "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w (nackt), /FRISUR oder /BART dahinter\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
         "  --licht <spieltest|voll>  Spieltest-Licht (Standard): nur Umgebungslicht und Albedo, ohne Sonne, Schatten, SSAO,\n"

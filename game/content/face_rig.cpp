@@ -104,12 +104,12 @@ float jawShare(const FaceRig& rig, Vec3 p, Vec3 normal) {
     return smooth(-split, split, below) * front * aboveThroat;
 }
 
-void addMouthShares(const FaceRig& rig, Vec3 p, Vec3 normal, std::vector<FaceShare>& shares) {
+void addMouthShares(const FaceRig& rig, Vec3 p, float jawShare, std::vector<FaceShare>& shares) {
     const int side = p.x > 0 ? 0 : 1;
     const Vec3 corner{(side ? -1.0f : 1.0f) * rig.mouthHalfWidth, rig.mouth.y, rig.mouth.z - 0.008f};
     const float away = length(p - corner) / CORNER_REACH;
     const float pull = CORNER_SHARE * std::exp(-away * away);
-    const float jaw = jawShare(rig, p, normal) * (1.0f - pull);
+    const float jaw = jawShare * (1.0f - pull);
     if (pull > 0.02f) shares.push_back({FACE_MOUTH_CORNER_L + side, pull});
     if (jaw > 0.01f) shares.push_back({FACE_JAW, jaw});
 }
@@ -256,10 +256,19 @@ void bindFace(const FaceRig& rig, FacePart part, int firstFaceBone, MeshData& me
         }
         if (part == FacePart::Skin) addBrowShare(rig, p, shares);
         const Vec3 normal = unpackPackedVec3(mesh.vertices[i].normal);
-        if (part == FacePart::Skin || part == FacePart::Beard) addMouthShares(rig, p, normal, shares);
+        if (part == FacePart::Skin || part == FacePart::Beard) addMouthShares(rig, p, jawShare(rig, p, normal), shares);
         if (part == FacePart::Skin && insideMouth(rig, p, normal)) mesh.vertices[i].ao = MOUTH_INTERIOR_AO;
         if (!shares.empty()) mesh.skin[i] = handedOver(mesh.skin[i], rig.headBone, firstFaceBone, head, shares);
     }
+}
+
+void bindCarvedFace(const FaceRig& rig, int firstFaceBone, Vec3 p, float jawShare, bool brows, SkinInfluence& skin) {
+    const float head = headShare(skin, rig.headBone);
+    if (head <= 0) return;
+    std::vector<FaceShare> shares;
+    if (brows) addBrowShare(rig, p, shares);
+    addMouthShares(rig, p, jawShare, shares);
+    if (!shares.empty()) skin = handedOver(skin, rig.headBone, firstFaceBone, head, shares);
 }
 
 FacePose livingFace(float time, uint32_t seed, FaceMood mood, bool speaking) {

@@ -7,7 +7,7 @@ namespace game {
 
 namespace {
 constexpr uint8_t u8(int x) { return uint8_t(x); }
-constexpr uint8_t H = 1 << int(Species::Human), A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
+constexpr uint8_t H = HUMAN_BODIED, A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
 constexpr uint8_t ALL = H | A | R, ANY_CLASS = 0xff;
 constexpr uint8_t CB = 1 << int(ClassId::Bollwerk);
 constexpr uint8_t CF = 1 << int(ClassId::Feldscher);

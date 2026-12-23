@@ -382,7 +382,7 @@ CustomCharacterModel buildCustomCharacter(const Appearance& a, ClassId cls, Sex 
         appendGlbToSkinned(ep.path, *ep.asset, ep.slot, 0, false, out.skel, out.skinnedParts);
     }
 
-    if ((hideMask & BODY_SCALP) == 0 && a.species == Species::Human) {
+    if ((hideMask & BODY_SCALP) == 0 && hasHumanBody(a.species)) {
         const std::string hairPath = resolveHairGlb(a.hair(), sex);
         if (const GlbAsset* hairAsset = cachedGlb(hairPath)) {
             appendGlbToSkinned(hairPath, *hairAsset, -1, 0, false, out.skel, out.skinnedParts);

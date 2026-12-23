@@ -882,6 +882,7 @@ void Renderer::renderScene(const FrameState& f) {
         if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
         if (facePaintLayers_ > 0) facePaint_.bind(24);
         if (faceReliefLayers_ > 0) faceRelief_.bind(25);
+        if (headPaintLayers_ > 0) headPaint_.bind(26);
         if (skinUnderwearLayers_ > 0) {
             skinUnderwear_.bind(19);
             skinUnderwearNormal_.bind(20);
@@ -901,6 +902,7 @@ void Renderer::renderScene(const FrameState& f) {
         dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         dynMain_->setInt("u_facePaintLayers", facePaintLayers_);
         dynMain_->setInt("u_faceReliefLayers", faceReliefLayers_);
+        dynMain_->setInt("u_headPaintLayers", headPaintLayers_);
         drawDynamic(dynMainList_, 0, dynMainList_.firstTwoSided, dynMainList_.tris);
         gl::Disable(gl::CULL_FACE);
         drawDynamic(dynMainList_, dynMainList_.firstTwoSided, dynMainList_.cmds.size(), 0);

@@ -41,6 +41,8 @@ enum class FacePart { Skin, Eyes, Lashes, Beard };
 constexpr uint8_t MOUTH_INTERIOR_AO = 0;
 /** Hands the head's share of the skin weights near eyes, brows and mouth to the face bones (numbered from `firstFaceBone`). */
 void bindFace(const FaceRig& rig, FacePart part, int firstFaceBone, mm::MeshData& mesh);
+/** The same for one vertex of a carved face, whose share of the jaw is authored. */
+void bindCarvedFace(const FaceRig& rig, int firstFaceBone, mm::Vec3 p, float jawShare, bool brows, mm::SkinInfluence& skin);
 
 enum class FaceMood : uint8_t { Calm, Friendly, Fighting, Pain, Dead };
 

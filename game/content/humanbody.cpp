@@ -537,17 +537,22 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
 }
 
 struct FigureProportions {
-    float headScale = 1, torsoLength = 1;
+    float headScale = 1, torsoLength = 1, girth = 1;
     float hipY = 0, neckY = 0;
     Vec3 headJoint;
 
     float torsoShift(float y) const { return (std::clamp(y, hipY, neckY) - hipY) * (torsoLength - 1.0f); }
 
+    Vec3 widened(Vec3 p, float bodyShare) const {
+        const float across = 1.0f + (girth - 1.0f) * bodyShare;
+        return {p.x * across, p.y, headJoint.z + (p.z - headJoint.z) * across};
+    }
+
     Vec3 apply(Vec3 p, float headShare, float legShare, float armShare, float shoulderY) const {
         const Vec3 onHead = headJoint + (p - headJoint) * headScale;
         const Vec3 scaled = p + (onHead - p) * headShare;
         const float torsoShare = std::max(0.0f, 1.0f - legShare - armShare);
-        return scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare, 0};
+        return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare, 0}, 1.0f - headShare);
     }
 };
 
@@ -812,7 +817,9 @@ HumanBody buildHumanBody(const Appearance& look) {
         refineFace(posed, skin, rig.head, faceAnchors(A, posed), corrective);
 
     FigureProportions figure;
-    figure.headScale = fit[0].headScale * gw[0] + fit[1].headScale * gw[1];
+    const SpeciesFigure species = speciesFigure(look.species);
+    figure.girth = species.girth;
+    figure.headScale = (fit[0].headScale * gw[0] + fit[1].headScale * gw[1]) * species.head;
     figure.torsoLength = fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1];
     figure.hipY = 0.5f * (target[size_t(rig.thigh[0])].y + target[size_t(rig.thigh[1])].y);
     figure.neckY = target[size_t(rig.neck)].y;
@@ -828,6 +835,7 @@ HumanBody buildHumanBody(const Appearance& look) {
         target[size_t(bone)].y += figure.torsoShift(target[size_t(bone)].y);
     for (const auto& chain : {rig.upperArm, rig.foreArm, rig.hand})
         for (int bone : chain) target[size_t(bone)].y += figure.torsoShift(shoulderY);
+    for (Vec3& joint : target) joint = figure.widened(joint, 1.0f);
 
     {
         const auto& bones = rig.skel.bones();

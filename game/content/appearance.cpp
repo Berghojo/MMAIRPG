@@ -1,4 +1,5 @@
 #include "game/content/appearance.hpp"
+#include "game/content/carved_head.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +15,8 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr uint8_t H = 1 << int(Species::Human), A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
+constexpr Vec3 TOOTH_IVORY{0.90f, 0.84f, 0.70f};
+constexpr uint8_t H = HUMAN_BODIED, A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
 constexpr uint8_t ALL = H | A | R;
 
 constexpr SliderInfo SLIDERS[SL_COUNT] = {
@@ -43,7 +45,7 @@ constexpr Swatch SKIN_HUMAN[] = {{0.925f, 0.812f, 0.745f}, {0.878f, 0.742f, 0.65
                                  {0.299f, 0.196f, 0.156f}, {0.218f, 0.144f, 0.118f}, {0.7f, 0.68f, 0.63f},     {0.55f, 0.58f, 0.55f}};
 constexpr Swatch FUR[] = {{0.4f, 0.36f, 0.32f}, {0.13f, 0.12f, 0.11f}, {0.86f, 0.84f, 0.79f}, {0.66f, 0.55f, 0.4f}, {0.5f, 0.3f, 0.18f},
                           {0.36f, 0.38f, 0.4f}, {0.78f, 0.7f, 0.56f},  {0.25f, 0.18f, 0.13f}};
-constexpr Swatch PLATING[] = {{0.78f, 0.6f, 0.3f},  {0.75f, 0.45f, 0.32f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
+constexpr Swatch PLATING[] = {{0.52f, 0.39f, 0.23f}, {0.56f, 0.34f, 0.24f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
                               {0.62f, 0.63f, 0.65f}, {0.35f, 0.55f, 0.48f}, {0.5f, 0.12f, 0.1f}, {0.8f, 0.76f, 0.66f}};
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.50f, 0.34f, 0.20f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
@@ -51,7 +53,7 @@ constexpr float HAIR_ROUGHNESS = 0.34f;
 constexpr float BROW_SOFTNESS_TOWARDS_HAIR = 1.4f;
 constexpr float HAIR_RELIEF_DEPTH = 0.8f;
 constexpr float HAIR_RELIEF_TILE = 2.0f;
-constexpr Swatch SW_HAIR[] = {{0.06f, 0.05f, 0.05f}, {0.16f, 0.1f, 0.07f}, {0.28f, 0.18f, 0.11f}, {0.38f, 0.22f, 0.12f}, {0.45f, 0.17f, 0.08f},
+constexpr Swatch SW_HAIR[] = {{0.12f, 0.10f, 0.10f}, {0.16f, 0.1f, 0.07f}, {0.28f, 0.18f, 0.11f}, {0.38f, 0.22f, 0.12f}, {0.45f, 0.17f, 0.08f},
                            {0.6f, 0.25f, 0.1f},   {0.36f, 0.15f, 0.06f}, {0.55f, 0.42f, 0.25f}, {0.75f, 0.6f, 0.36f}, {0.88f, 0.84f, 0.72f},
                            {0.5f, 0.5f, 0.5f},    {0.86f, 0.87f, 0.9f},  {0.1f, 0.55f, 0.55f},  {0.45f, 0.2f, 0.65f},  {0.7f, 0.08f, 0.12f},
                            {0.62f, 0.3f, 0.14f},  {0.93f, 0.91f, 0.85f}, {0.66f, 0.6f, 0.5f},   {0.22f, 0.3f, 0.5f},   {0.25f, 0.4f, 0.18f},
@@ -99,7 +101,7 @@ const Swatch* palette(ColourSlot c, Species s, int& n) {
 
 constexpr const char* STYLE_CATEGORY[] = {"FRISUR", "BART"};
 constexpr const char* HAIR_N[] = {"KAHL", "KURZ", "ZURUECKGEKAEMMT", "IROKESE", "LANG", "ZOPF", "HAARKNOTEN", "DUTT", "PFERDESCHWANZ", "UNDERCUT", "SEITENSCHEITEL", "LOCKEN", "KANTIG KURZ", "BOB", "KANTIGER ZOPF"};
-constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART", "STOPPELN", "KURZBART", "GEPFLEGTER BART"};
+constexpr const char* BEARD_N[] = {"KEINER", "KOTELETTEN", "VOLLBART", "SPITZBART", "SCHNURRBART", "STOPPELN", "KURZBART", "GEPFLEGTER BART", "GEFLOCHTENER BART"};
 constexpr int STYLE_COUNT[] = {int(Hair::Count), int(FacialHair::Count)};
 const char* const* STYLE_NAMES[] = {HAIR_N, BEARD_N};
 static_assert(sizeof(STYLE_COUNT) / sizeof(int) == size_t(StyleCategory::Count));
@@ -165,6 +167,8 @@ const char* speciesName(Species s) {
         case Species::Human: return "MENSCH";
         case Species::Automaton: return "AUTOMAT";
         case Species::Ratfolk: return "RATTENVOLK";
+        case Species::Elf: return "ELF";
+        case Species::Dwarf: return "ZWERG";
         default: return "?";
     }
 }
@@ -231,8 +235,8 @@ float Appearance::heightScale() const {
     const float base = species == Species::Automaton ? 1.06f : species == Species::Ratfolk ? 0.92f : STATURE_OF_SHORTER_TORSO;
     // MakeHuman bodies are fitted to the rig's hip height, which makes the feminine base mesh (shorter legs
     // relative to its stature) about 1.82 m against 1.76 m for the masculine one: scale it back to ~1.69 m
-    const float fem = species == Species::Human ? std::clamp((s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f) : 0.0f;
-    return base * (1.0f + 0.07f * c(SL_HEIGHT)) * (1.0f - 0.07f * fem);
+    const float fem = hasHumanBody(species) ? std::clamp((s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f) : 0.0f;
+    return base * (1.0f + 0.07f * c(SL_HEIGHT)) * (1.0f - 0.07f * fem) * speciesFigure(species).stature;
 }
 
 void Appearance::sanitize() {
@@ -429,13 +433,17 @@ Appearance randomAppearance(Species s, uint32_t seed) {
     return a;
 }
 
-int presetCount(Species s) { return s == Species::Human ? 4 : 3; }
+int presetCount(Species s) { return s == Species::Human ? 4 : hasHumanBody(s) ? 2 : 3; }
 
 const char* presetName(Species s, int index) {
     static constexpr const char* HUMAN[] = {"KESSELFLICKER", "AGENTIN", "STRASSENDOKTOR", "VAGABUND"};
     static constexpr const char* AUTOMATON[] = {"WACHMODELL", "LAUFBURSCHE", "GIESSEREI-KOLOSS"};
     static constexpr const char* RAT[] = {"KANALSCHLEICHER", "APOTHEKERIN", "SCHROTTKOENIG"};
+    static constexpr const char* ELF[] = {"GLASWAECHTERIN", "UHRENLESER"};
+    static constexpr const char* DWARF[] = {"KESSELMEISTERIN", "STOLLENSCHMIED"};
     const int i = std::clamp(index, 0, presetCount(s) - 1);
+    if (s == Species::Elf) return ELF[i];
+    if (s == Species::Dwarf) return DWARF[i];
     return s == Species::Automaton ? AUTOMATON[i] : s == Species::Ratfolk ? RAT[i] : HUMAN[i];
 }
 
@@ -449,7 +457,12 @@ Appearance presetAppearance(Species s, int index) {
     auto col = [&](ColourSlot c, int v) { a.colours[c] = uint8_t(v); };
     auto sl = [&](Slider k, float v) { a.set(k, v); };
     const int i = std::clamp(index, 0, presetCount(s) - 1);
-    if (s == Species::Human) {
+    if (s == Species::Elf || s == Species::Dwarf) {
+        a = nakedAppearance(s, i == 0);
+        if (s == Species::Elf) wear({IT_WAISTCOAT, IT_LEGGINGS, IT_HIGH_BOOTS, IT_SABRE});
+        else wear({IT_WORK_APRON, IT_TROUSERS, IT_WORK_BOOTS, IT_HAMMER});
+        col(C_CLOTH, s == Species::Elf ? 5 : 16), col(C_LEATHER, 2);
+    } else if (s == Species::Human) {
         switch (i) {
             case 0:  // boiler mender: rolled sleeves, work apron and gloves, piston arm
                 sl(SL_MUSCLE, 0.7f), sl(SL_JAW, 0.65f), sl(SL_SHOULDERS, 0.62f), sl(SL_BUILD, 0.1f);
@@ -551,17 +564,66 @@ Appearance nakedAppearance(Species s, bool feminine) {
     Appearance a;
     a.species = s;
     a.set(SL_BUILD, feminine ? 0.85f : 0.15f);
-    if (s == Species::Human) a.styles[size_t(StyleCategory::Hair)] = uint8_t(feminine ? Hair::Long : Hair::Cropped);
-    a.colours[C_SKIN] = uint8_t(s == Species::Human ? 2 : 0);
+    const auto styled = [&](Hair hair, FacialHair beard) {
+        a.styles[size_t(StyleCategory::Hair)] = uint8_t(hair);
+        a.styles[size_t(StyleCategory::FacialHair)] = uint8_t(feminine ? FacialHair::None : beard);
+    };
+    const auto coloured = [&](int skin, int eyes, int hair) {
+        a.colours[C_SKIN] = uint8_t(skin), a.colours[C_EYES] = uint8_t(eyes), a.colours[C_HAIR] = uint8_t(hair);
+    };
     a.colours[C_CLOTH2] = 15;
+    switch (s) {
+        case Species::Elf:
+            styled(Hair::Long, FacialHair::None);
+            coloured(2, 2, feminine ? 7 : 17);
+            break;
+        case Species::Dwarf:
+            styled(Hair::Braid, FacialHair::BraidedBeard);
+            coloured(3, 4, feminine ? 3 : 15);
+            a.set(SL_MUSCLE, feminine ? 0.55f : 0.75f), a.set(SL_WEIGHT, 0.6f);
+            break;
+        case Species::Ratfolk: coloured(0, 6, 2); break;
+        case Species::Human:
+            styled(feminine ? Hair::Tied : Hair::SweptBack, FacialHair::ShortBeard);
+            coloured(4, 4, 2);
+            break;
+        default: break;
+    }
     a.sanitize();
     return a;
 }
 
+namespace {
+
+struct NamedLook {
+    const char* name;
+    Species species;
+    bool feminine;
+};
+constexpr NamedLook NAMED_LOOKS[] = {
+    {"mensch-w", Species::Human, true}, {"mensch-m", Species::Human, false}, {"elf-w", Species::Elf, true}, {"elf-m", Species::Elf, false},
+    {"zwerg-w", Species::Dwarf, true}, {"zwerg-m", Species::Dwarf, false}, {"ratte-w", Species::Ratfolk, true}, {"ratte", Species::Ratfolk, false},
+    {"automat-w", Species::Automaton, true}, {"automat", Species::Automaton, false}};
+
+bool wearStyle(Appearance& a, StyleCategory category, const char* const* names, int count, const std::string& name) {
+    for (int k = 0; k < count; ++k)
+        if (name == names[k]) return a.styles[size_t(category)] = uint8_t(k), true;
+    return false;
+}
+
+}  // namespace
+
 bool parseLook(const std::string& text, Appearance& out) {
-    if (text == "mensch-w" || text == "mensch-m") return out = nakedAppearance(Species::Human, text == "mensch-w"), true;
-    if (text == "ratte") return out = nakedAppearance(Species::Ratfolk, false), true;
-    if (text == "automat") return out = nakedAppearance(Species::Automaton, false), true;
+    const size_t slash = text.find('/');
+    const std::string name = text.substr(0, slash);
+    for (const NamedLook& look : NAMED_LOOKS) {
+        if (name != look.name) continue;
+        out = nakedAppearance(look.species, look.feminine);
+        if (slash == std::string::npos) return true;
+        const std::string style = text.substr(slash + 1);
+        return wearStyle(out, StyleCategory::Hair, HAIR_N, int(Hair::Count), style) ||
+               wearStyle(out, StyleCategory::FacialHair, BEARD_N, int(FacialHair::Count), style);
+    }
     return Appearance::fromHex(text, out);
 }
 
@@ -597,14 +659,15 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     m[GLOW] = {colour(C_GLOW), 0.22f, 0, 4.2f, 0};
     m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
     if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};
-    else if (sp == Species::Ratfolk) m[EYES] = {colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
+    else if (sp == Species::Ratfolk) m[EYES] = hasCarvedHead(a) ? SlotMaterial{colour(C_EYES), 0.06f, 0, 0, 10} : SlotMaterial{colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
     else m[EYES] = {colour(C_EYES), 0.06f, 0, 0, 10};
     if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};
     const Vec3 natural = sp == Species::Automaton ? m[SKIN].albedo * 0.55f : m[SKIN].albedo * Vec3{0.86f, 0.6f, 0.58f};
     m[LIPS] = {a.colours[C_LIPS] == 0 ? natural : colour(C_LIPS), 0.22f, 0, 0, sp == Species::Automaton ? 0 : 4};
+    if (sp == Species::Ratfolk) m[LIPS] = {srgb(TOOTH_IVORY), 0.45f, 0, 0, 0};
     if (m[SKIN].detailLayer >= 0 && a.colours[C_LIPS] != 0) m[SKIN].lips = 0.85f, m[SKIN].lipColour = colour(C_LIPS);
     m[LASH] = {srgb({0.045f, 0.035f, 0.035f}), 0.45f, 0, 0, 9};
-    if (sp == Species::Human) m[LASH].detailLayer = 2;
+    if (hasHumanBody(sp)) m[LASH].detailLayer = 2;
 
     auto relief = [&](int slot, int layer, float tileMetres, float depth) {
         m[size_t(slot)].relief = layer;

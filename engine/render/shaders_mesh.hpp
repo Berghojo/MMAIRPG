@@ -250,6 +250,8 @@ uniform int u_underwearLayers;
 layout(binding = 24) uniform sampler2DArray u_facePaint;
 layout(binding = 25) uniform sampler2DArray u_faceRelief;
 uniform int u_faceReliefLayers;
+layout(binding = 26) uniform sampler2DArray u_headPaint;
+uniform int u_headPaintLayers;
 uniform int u_facePaintLayers;
 layout(binding = 21) uniform sampler2DArray u_uAlbedo;
 layout(binding = 22) uniform sampler2DArray u_uNormal;
@@ -611,6 +613,30 @@ void paintFace(inout vec3 albedo, inout float browCoverage, bool painted) {
   browCoverage = painted ? paintedBrow(onFace) : paint.a;
 }
 
+const float CARVED_HEAD_UV = 1.5;
+const float PAINTED_FIGURE_DEPTH = 0.66;
+const float CARVED_MOUTH_AO = 0.1;
+const vec3 CARVED_STUBBLE = vec3(0.56, 0.52, 0.54);
+const vec3 MOUTH_DARK = vec3(0.045, 0.012, 0.012);
+const float BROW_COLOUR_SHARE = 0.72;
+bool carvedHead(int type) { return (type == 4 || type == 11) && v_uv.x > CARVED_HEAD_UV; }
+/** A carved head brings its own painting: v_uv.x = 2 + 2 * layer + 0..1 across the front view. */
+void paintCarvedHead(inout Surface s, int type) {
+  float layer = floor((v_uv.x - 2.0) * 0.5 + 0.001);
+  if (int(layer) >= u_headPaintLayers) return;
+  vec4 paint = texture(u_headPaint, vec3(v_uv.x - 2.0 - 2.0 * layer, v_uv.y, layer));
+  s.albedo *= paint.rgb * 2.0;
+  if (type == 4) s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE, paint.a);
+}
+const float CARVED_EDGE_LIGHT = 0.42;
+const float CARVED_CREASE = 0.55;
+void shadeCarving(inout Surface s) {
+  float edge = smoothstep(0.10, 0.80, v_curv);
+  float crease = clamp((1.0 - v_ao) * 1.5, 0.0, 1.0);
+  s.albedo = mix(s.albedo, min(s.albedo * 1.7 + vec3(0.012, 0.010, 0.008), vec3(0.92)), edge * CARVED_EDGE_LIGHT);
+  s.albedo *= mix(vec3(1.0), vec3(0.46, 0.36, 0.36), crease * CARVED_CREASE);
+}
+
 const float IRIS_SATURATION = 0.58;
 const float IRIS_BRIGHTNESS = 0.80;
 const float STUBBLE_CELLS_PER_UV = 2300.0;
@@ -804,7 +830,7 @@ void main() {
   vec3 q = v_local * 40.0 + abs(v_material.w) * 13.0;
   // character relief (bindings 12-14); skin with body UVs tiles it in the UVs instead (type 4 below)
   bool flowHair = type == 9 && v_detail.x < 0.0;
-  bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair;
+  bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair || carvedHead(type);
   vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
   float underwear = 0.0;
   vec3 hairTangent = vec3(0.0);
@@ -827,7 +853,14 @@ void main() {
     float wear = th_noised(wq.xy * 0.8 + wq.z).x;
     s.albedo *= 0.9 + 0.12 * wear;
     s.rough = clamp(s.rough + 0.06 * wear, 0.3, 0.95);
-  } else if (type == 4) {   // skin: soft wrap lighting
+  } else if (carvedHead(type)) {
+    s.translucency = type == 4 ? 0.20 : 0.05;
+    s.albedo *= brushTone(v_tri);
+    paintCarvedHead(s, type);
+    shadeCarving(s);
+    if (type == 4) s.albedo = mix(s.albedo, s.albedo * CARVED_STUBBLE, v_beard);
+    if (v_ao < CARVED_MOUTH_AO) s.albedo = MOUTH_DARK;
+  } else if (type == 4) {
     s.translucency = 0.25;
     s.albedo *= mix(MOUTH_INTERIOR_SHADE, 1.0, smoothstep(0.0, MOUTH_INTERIOR_OCCLUSION, v_ao));
     if (v_beard > 0.004) {
@@ -912,14 +945,20 @@ void main() {
       hairShiftJitter = (aux.y - 0.5) * 0.25;
     }
     s.translucency = 0.18;
+    if (painted) shadeCarving(s);
   } else if (type == 11) {
-    float strand = th_noised(vec2((v_local.x + v_local.z) * 420.0, v_local.y * 30.0)).x;
-    float tuft = th_noised(vec2((v_local.x - v_local.z) * 90.0, v_local.y * 22.0)).x;
-    float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(v_local.xy * 420.0)));
-    s.albedo *= mix(1.0, 0.7 + 0.3 * strand, fine) * (0.82 + 0.25 * tuft);
-    float rim = 1.0 - abs(dot(N, normalize(u_camPos.xyz - v_world)));
-    s.albedo += v_albedoRough.rgb * 0.35 * rim * rim;
-    s.rough = clamp(s.rough + 0.1 * strand, 0.6, 1.0);
+    if (painted) {
+      s.albedo *= brushTone(v_tri);
+      s.rough = 0.9;
+    } else {
+      float strand = th_noised(vec2((v_local.x + v_local.z) * 420.0, v_local.y * 30.0)).x;
+      float tuft = th_noised(vec2((v_local.x - v_local.z) * 90.0, v_local.y * 22.0)).x;
+      float fine = 1.0 - smoothstep(0.3, 0.8, length(fwidth(v_local.xy * 420.0)));
+      s.albedo *= mix(1.0, 0.7 + 0.3 * strand, fine) * (0.82 + 0.25 * tuft);
+      float rim = 1.0 - abs(dot(N, normalize(u_camPos.xyz - v_world)));
+      s.albedo += v_albedoRough.rgb * 0.35 * rim * rim;
+      s.rough = clamp(s.rough + 0.1 * strand, 0.6, 1.0);
+    }
     s.translucency = 0.2;
   } else if (type == 10) {
     float r = length(v_uv);
@@ -1090,6 +1129,7 @@ void main() {
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
+  if (painted && (type == 4 || type == 9)) s.albedo *= PAINTED_FIGURE_DEPTH;
   if (v_material.w >= 0.0 && !painted) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
   if (painted) {
     s.rough = max(s.rough, type == 4 ? 0.8 : 0.0);

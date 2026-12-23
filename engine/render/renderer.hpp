@@ -237,6 +237,10 @@ public:
         facePaint_ = std::move(paint);
         facePaintLayers_ = layers;
     }
+    void setHeadPaint(GpuTexture paint, int layers) {
+        headPaint_ = std::move(paint);
+        headPaintLayers_ = layers;
+    }
     void setFaceRelief(GpuTexture relief, int layers) {
         faceRelief_ = std::move(relief);
         faceReliefLayers_ = layers;
@@ -355,8 +359,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_, faceRelief_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0, faceReliefLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_, faceRelief_, headPaint_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0, faceReliefLayers_ = 0, headPaintLayers_ = 0;
     MaterialArrays charMaterials_;
     MaterialArrays underMaterials_;
     GpuTexture shadowMap_;

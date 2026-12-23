@@ -1,4 +1,5 @@
 #include "game/content/characters.hpp"
+#include "game/content/carved_head.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanface.hpp"
 
@@ -1648,6 +1649,10 @@ void appendGarments(const std::vector<std::pair<int, MeshData>>& parts, Characte
 }
 
 void bindLivingFace(const Sculptor& S, CharacterModel& m) {
+    if (S.carvedHead) {
+        m.face = carvedFaceRig(S);
+        return;
+    }
     m.face = faceRigOf(*S.mh, S.r.head);
     const int firstFaceBone = int(S.B.size());
     const bool bearded = S.look.facialHair() != FacialHair::None;
@@ -1700,11 +1705,12 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         const MeshData* parts3[3] = {&S.mh->body, &S.mh->eyes, &S.mh->lashes};
         const int slots[3] = {SKIN, EYES, LASH};
         for (int k = 0; k < 3; ++k) {
-            if (parts3[k]->indices.empty()) continue;
+            if (parts3[k]->indices.empty() || (S.carvedHead && slots[k] != SKIN)) continue;
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
             MeshData fitted = fitMakeHumanMesh(S, src);
+            if (S.carvedHead) cutOwnHead(S, fitted);
             if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
             if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted, GARMENT_COVER_DISTANCE, -1e9f, S.P(S.r.neck, {0, 0, 0}).y);
             if (slots[k] == SKIN && !glbLoaded) {
@@ -1785,6 +1791,11 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
+    if (S.carvedHead) {
+        if (!S.mh)
+            for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) cutOwnHead(S, m.lods[size_t(lod)].slots[SKIN]);
+        appendCarvedHead(S, m, 0, PROXY_LOD - 1);
+    }
     if (m.lodCount == CHARACTER_LODS && !glbLoaded) {
         size_t kept = 0, weapons2 = 0;
         for (int s = 0; s < SLOT_COUNT; ++s)
@@ -1793,6 +1804,10 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
         const size_t totalBudget = opts.policy.triangles[PROXY_LOD];
         const size_t body = totalBudget > weapons2 + kept + 64 ? totalBudget - weapons2 : opts.policy.bodyTriangles(PROXY_LOD);
         buildProxy(S, m.lods[PROXY_LOD - 1], m.lods[PROXY_LOD], body > kept + 64 ? body - kept : 64);
+    }
+    if (S.carvedHead && m.lodCount > PROXY_LOD) {
+        cutOwnHead(S, m.lods[PROXY_LOD].slots[SKIN]);
+        appendCarvedHead(S, m, PROXY_LOD, PROXY_LOD);
     }
     if (m.lodCount > PROXY_LOD) appendGarments(garments[PROXY_LOD], m.lods[PROXY_LOD]);
     static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.016f};
@@ -1825,7 +1840,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     m.vents = std::move(S.vents);
     m.skel = S.mh ? S.mh->skel : S.r.skel;
     for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());
-    if (S.mh) bindLivingFace(S, m);
+    if (S.mh || S.carvedHead) bindLivingFace(S, m);
     return m;
 }
 

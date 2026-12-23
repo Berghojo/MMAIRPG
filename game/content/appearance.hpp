@@ -17,7 +17,22 @@ namespace game {
 /** Material slots of a character; each slot is one mesh per LOD with one material. */
 enum CharSlot { SKIN = 0, CLOTH, CLOTH2, LEATHER, METAL, TRIM, EYES, GLOW, HAIR, FLESH, LIPS, LASH, SLOT_COUNT };
 
-enum class Species : uint8_t { Human, Automaton, Ratfolk, Count };
+enum class Species : uint8_t { Human, Automaton, Ratfolk, Elf, Dwarf, Count };
+/** Species that share the human body mesh, its skin, clothes and hair. */
+constexpr bool hasHumanBody(Species s) { return s == Species::Human || s == Species::Elf || s == Species::Dwarf; }
+constexpr uint8_t HUMAN_BODIED = 1 << int(Species::Human) | 1 << int(Species::Elf) | 1 << int(Species::Dwarf);
+
+/** How a species departs from the human figure: stature, girth across the body, size of the head. */
+struct SpeciesFigure {
+    float stature = 1, girth = 1, head = 1;
+};
+constexpr SpeciesFigure speciesFigure(Species s) {
+    switch (s) {
+        case Species::Elf: return {1.05f, 0.95f, 0.97f};
+        case Species::Dwarf: return {0.78f, 1.22f, 1.24f};
+        default: return {};
+    }
+}
 
 /** Shape sliders, stored 0..255 with 128 = average. */
 enum Slider : uint8_t {
@@ -57,7 +72,7 @@ int paletteSize(ColourSlot c, Species s);
 mm::Vec3 paletteColour(ColourSlot c, Species s, int index);
 
 enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Ponytail, Undercut, SidePart, Curls, Choppy, Bob, Tied, Count };
-enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, Count };
+enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, BraidedBeard, Count };
 
 // Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).
 enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Circlet, PlagueMask, Count };

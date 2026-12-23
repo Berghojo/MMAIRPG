@@ -1988,8 +1988,11 @@ void dressOutfit(Sculptor& S) {
     const bool tailUnderHeadwear = wearsBrimmedHat(equippedItem(a, EQ_HEAD)) || rim != HAIR_UNCOVERED;
     const bool underBrimmedHat = wearsBrimmedHat(equippedItem(a, EQ_HEAD));
     const float hairCapMaxY = rim != HAIR_UNCOVERED ? rim : (underBrimmedHat ? BRIMMED_HAT_HAIR_TOP : 1e9f);
+    S.headwearRim = underBrimmedHat ? BRIMMED_HAT_HAIR_TOP : rim;
+    S.headwearRimTilt = underBrimmedHat ? BRIMMED_HAT_CUT_TILT : 0.0f;
+    S.faceMasked = wearsFaceMask(equippedItem(a, EQ_HEAD));
     const size_t hairFrom = S.layers.size();
-    switch (rim == HAIR_HIDDEN ? Hair::Bald : a.hair()) {
+    switch (rim == HAIR_HIDDEN || S.carvedHead ? Hair::Bald : a.hair()) {
         case Hair::Cropped:
             if (!emitHairAsset(S, underBrimmedHat ? "hair_cropped_hat" : "hair_cropped", hairCapMaxY, false)) o.cropped(HAIR, underBrimmedHat);
             break;
@@ -2027,7 +2030,7 @@ void dressOutfit(Sculptor& S) {
         for (size_t i = hairFrom; i < S.layers.size(); ++i) S.add(int(i), S.cut(r.head, {0, BRIMMED_HAT_HAIR_TOP, 0}, {0, 1, BRIMMED_HAT_CUT_TILT}, BRIMMED_HAT_CUT_SOFTNESS));
     o.combFrom(hairFrom, hairFlowOrigin(a.hair(), tailUnderHeadwear ? PONYTAIL_LOW_TIE : PONYTAIL_HIGH_TIE), HEAD_CENTRE, {0, 0, 1});
     const size_t beardFrom = S.layers.size();
-    if (S.human() && !wearsFaceMask(equippedItem(a, EQ_HEAD))) {
+    if (S.human() && !S.carvedHead && !wearsFaceMask(equippedItem(a, EQ_HEAD))) {
         const FacialHair fh = a.facialHair();
         const char* beardAsset = fh == FacialHair::GroomedBeard ? "beard_groomed"
                                  : fh == FacialHair::FullBeard  ? "beard_full"
