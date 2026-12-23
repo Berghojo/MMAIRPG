@@ -141,8 +141,8 @@ def surface(clay, points):
 
 WIDER = 1.10
 """How far nose base, mouth and chin of the sheets lie below the carved ones (mm), with the nose base's height."""
-LONGER = {"human_f": (-12, 1, 8, 9), "human_m": (-14, 2, 10, 11), "elf_f": (-12, 3, 9, 8), "elf_m": (-13, 2, 8, 4),
-          "dwarf_f": (-13, 1, 3, 9), "dwarf_m": (-17, 0, 3, 7)}
+LONGER = {"human_f": (-12, -3, 1.5, 0), "human_m": (-14, 0, 3.5, -2), "elf_f": (-12, -2, 3.5, 0), "elf_m": (-13, 0, 4, -6),
+          "dwarf_f": (-13, -3, 0, 1), "dwarf_m": (-17, -3, 1, 0)}
 VOLUME, SMOOTH_VOLUME = 0.7, 0.25
 FULLEST = 20.0
 
