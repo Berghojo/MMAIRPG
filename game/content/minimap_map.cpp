@@ -353,7 +353,7 @@ bool arenaPanelRect(const ArenaView& v, const Rect& clip, const Rect& r, float& 
 void selectActorMarkers(const MapView& v, const std::vector<Actor>& actors, int playerId, bool inInstance, MapMarkers& out) {
     const float rim = v.radiusPx * 0.93f;
     for (const Actor& a : actors) {  // hostiles first: party members are drawn on top
-        if (a.faction != Faction::Hostile || !a.alive() || a.instance != inInstance || a.external) continue;
+        if (a.faction != Faction::Hostile || !a.alive() || a.instance != inInstance || a.external || a.enemy.hidden()) continue;
         const Vec2 w{a.anim.pos.x, a.anim.pos.z};
         const bool engaged = a.engaged || a.ai == Actor::Ai::Chase || a.ai == Actor::Ai::Strafe;
         const MapMarkerKind kind = a.kind == EnemyKind::Boss ? MapMarkerKind::Boss : engaged ? MapMarkerKind::Engaged : MapMarkerKind::Hostile;

@@ -453,14 +453,14 @@ PoseFn poseFunction(SkillAnim anim) {
         case SkillAnim::RecoilJump: return recoilJump;
         case SkillAnim::ScopeShot: return scopeShot;
         case SkillAnim::SlugBlast: return slugBlast;
-        case SkillAnim::None:
-        case SkillAnim::Count: break;
+        default: break;
     }
     return nullptr;
 }
 }  // namespace
 
 SkillPose skillPose(SkillAnim anim, float sec) {
+    if (anim > SkillAnim::Count) return enemySkillPose(anim, sec);
     SkillPose p;
     const SkillAnimTiming& tm = skillAnimTiming(anim);
     const PoseFn pose = poseFunction(anim);

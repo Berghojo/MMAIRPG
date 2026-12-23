@@ -26,6 +26,8 @@ struct SkillPose {
 
 SkillPose skillPose(SkillAnim anim, float sec);
 
+SkillPose enemySkillPose(SkillAnim anim, float sec);
+
 inline float recoilKick(float sec) {
     if (sec <= 0) return 0;
     return (1.0f - std::exp(-sec * 160.0f)) * std::exp(-sec * 13.0f);

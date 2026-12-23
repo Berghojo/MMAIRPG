@@ -175,6 +175,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   write their own NPC and read the per-tick snapshot. AI LOD is by distance to the nearest player
   (`nearRadius`/`midRadius`). Guards fight through `WorldSim::addExternal` actors (`Actor::external`).
   Crowd models must be added before `MeshPool::upload()` (the pool is static after that).
+- Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
+  file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
+  are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`
+  (kinds, telegraphs, traps, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  `Action::Skill` with `SkillAnim` values after `SkillAnim::Count` (`enemy_anim.cpp`); `EnemyState::rate` stretches the wind-up so the
+  pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
+  humanoid pose and grounds the feet), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
+  `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
+- `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

@@ -181,6 +181,7 @@ public:
              std::vector<VegetationType> vegTypes, std::vector<PlacementRule> rules);
     ~Renderer();
 
+    int internalExtent(int outputExtent) const;
     void render(Camera& cam, const Environment& env, float dt, const std::vector<DynamicInstance>& dynamic,
                 const std::vector<Particle>& particles, int width, int height);
     /** Point the camera looks at (the player): foliage in between is dithered away. */

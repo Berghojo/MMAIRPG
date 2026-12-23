@@ -1,0 +1,240 @@
+"""Painted materials of the enemy models: one recipe per surface, worn on the edges and dirty in the hollows. enemy_kit
+bakes them into the atlas (albedo, ORM, emissive, normal), so nothing here runs in the game."""
+import math
+import os
+
+import bpy
+
+EDGE_RADIUS = 0.006
+HOLLOW_DISTANCE = 0.07
+
+
+class Paint:
+    """colour, edge (worn rim colour), grime (hollow colour): linear RGB; grain: bump metres and pattern size per metre."""
+
+    def __init__(self, colour, edge, grime, rough=0.7, metal=0.0, edge_metal=None, edge_rough=None, wear=0.6, blotch=0.35,
+                 bump=0.0012, size=60.0, weave=0.0, strands=0.0, stain=None, stain_amount=0.0, glow=None, texture=False):
+        self.__dict__.update(locals())
+
+
+def srgb(r, g, b):
+    return tuple((c / 255.0 / 12.92) if c <= 10 else ((c / 255.0 + 0.055) / 1.055) ** 2.4 for c in (r, g, b))
+
+
+RUST = srgb(138, 70, 34)
+SOOT = srgb(22, 17, 14)
+MATERIALS = {
+    "leather_brown": Paint(srgb(82, 54, 36), srgb(150, 108, 74), srgb(26, 16, 11), 0.62, size=70),
+    "leather_dark": Paint(srgb(52, 38, 30), srgb(112, 82, 60), srgb(22, 15, 11), 0.58, size=70),
+    "leather_patch": Paint(srgb(108, 74, 47), srgb(170, 126, 86), srgb(36, 22, 14), 0.68, size=80),
+    "coat_brown": Paint(srgb(74, 54, 41), srgb(124, 94, 70), srgb(32, 21, 15), 0.85, weave=0.5, size=45),
+    "coat_cream": Paint(srgb(150, 130, 100), srgb(200, 180, 146), srgb(70, 50, 34), 0.82, weave=0.35, size=30, blotch=0.6,
+                        stain=srgb(104, 74, 48), stain_amount=0.5),
+    "cloth_red": Paint(srgb(104, 36, 30), srgb(146, 64, 52), srgb(44, 12, 11), 0.88, weave=0.8, size=60),
+    "cloth_black": Paint(srgb(44, 41, 42), srgb(78, 72, 70), srgb(16, 15, 16), 0.88, weave=0.7, size=60),
+    "canvas": Paint(srgb(128, 106, 74), srgb(166, 144, 106), srgb(54, 40, 26), 0.92, weave=1.0, size=40, blotch=0.55),
+    "bandage": Paint(srgb(158, 138, 108), srgb(188, 170, 138), srgb(72, 54, 38), 0.92, weave=1.0, size=70),
+    "iron": Paint(srgb(74, 68, 64), srgb(152, 142, 132), SOOT, 0.48, 1.0, wear=0.8, stain=RUST, stain_amount=0.35, bump=0.0008),
+    "rust": Paint(srgb(116, 72, 48), srgb(204, 148, 100), srgb(48, 24, 14), 0.58, 0.85, edge_rough=0.35, wear=0.9, stain=srgb(92, 42, 22),
+                  stain_amount=0.55, bump=0.001),
+    "brass": Paint(srgb(178, 126, 62), srgb(240, 196, 118), srgb(62, 38, 18), 0.36, 1.0, wear=0.8, stain=srgb(96, 62, 34), stain_amount=0.4,
+                   bump=0.0006),
+    "fur_white": Paint(srgb(176, 162, 138), srgb(222, 212, 190), srgb(78, 62, 46), 0.95, strands=1.0, size=50, bump=0.004),
+    "rat_fur": Paint(srgb(92, 74, 62), srgb(132, 110, 94), srgb(36, 27, 22), 0.9, strands=1.0, size=70, bump=0.0025, blotch=0.5),
+    "rat_skin": Paint(srgb(168, 120, 104), srgb(204, 158, 140), srgb(92, 50, 42), 0.55, size=90, bump=0.0008),
+    "hair_dark": Paint(srgb(52, 36, 26), srgb(98, 72, 52), srgb(18, 12, 9), 0.7, strands=1.0, size=80, bump=0.003),
+    "hair_grey": Paint(srgb(112, 92, 76), srgb(168, 150, 130), srgb(46, 34, 26), 0.75, strands=1.0, size=80, bump=0.003),
+    "claw": Paint(srgb(150, 128, 100), srgb(210, 192, 162), srgb(62, 44, 32), 0.45, size=40),
+    "glass": Paint(srgb(58, 92, 104), srgb(150, 190, 200), srgb(18, 30, 36), 0.12, bump=0.0, blotch=0.15),
+    "eye_white": Paint(srgb(214, 204, 192), srgb(214, 204, 192), srgb(120, 90, 80), 0.25, bump=0.0),
+    "eye_dark": Paint(srgb(26, 16, 10), srgb(26, 16, 10), srgb(8, 5, 4), 0.12, bump=0.0),
+    "eye_amber": Paint(srgb(196, 128, 40), srgb(220, 160, 60), srgb(80, 40, 10), 0.15, bump=0.0, glow=(0.35, 0.16, 0.02)),
+    "crystal": Paint(srgb(70, 150, 226), srgb(190, 230, 255), srgb(24, 60, 130), 0.18, bump=0.0, blotch=0.5, glow=(0.10, 0.42, 1.0)),
+    "ember": Paint(srgb(255, 140, 40), srgb(255, 210, 120), srgb(150, 40, 8), 0.5, bump=0.0, blotch=0.6, glow=(1.0, 0.32, 0.05)),
+    "skin": Paint(srgb(170, 122, 96), srgb(196, 146, 118), srgb(96, 56, 42), 0.55, size=160, bump=0.0006, wear=0.12, texture=True),
+}
+
+
+def skin_image():
+    name = "skin_source"
+    if name in bpy.data.images:
+        return bpy.data.images[name]
+    from PIL import Image
+    import tempfile
+    root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+    raw = open(os.path.join(root, "assets", "human", "skin.dds"), "rb").read()
+    header, layer_bytes, size = 148, 0, 1024
+    while size:
+        layer_bytes += max(1, (size + 3) // 4) ** 2 * 16
+        size //= 2
+    male = raw[:header] + raw[header + layer_bytes:header + 2 * layer_bytes]
+    folder = tempfile.mkdtemp()
+    with open(os.path.join(folder, "male.dds"), "wb") as f:
+        f.write(male)
+    picture = Image.open(os.path.join(folder, "male.dds")).convert("RGB")
+    picture.transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(os.path.join(folder, "male.png"))
+    image = bpy.data.images.load(os.path.join(folder, "male.png"))
+    image.name = name
+    image.pack()
+    return image
+
+
+class Graph:
+    def __init__(self, tree):
+        self.tree = tree
+
+    def node(self, kind, name=None, **inputs):
+        n = self.tree.nodes.new(kind)
+        if name:
+            n.name = name
+        for key, value in inputs.items():
+            self.plug(n.inputs[key.replace("_", " ")], value)
+        return n
+
+    def plug(self, socket, value):
+        if hasattr(value, "links"):
+            self.tree.links.new(value, socket)
+        elif isinstance(value, tuple) and socket.type == "RGBA":
+            socket.default_value = (*value[:3], 1.0)
+        else:
+            socket.default_value = value
+
+    def math(self, operation, a, b=0.0, clamp=False):
+        n = self.tree.nodes.new("ShaderNodeMath")
+        n.operation, n.use_clamp = operation, clamp
+        self.plug(n.inputs[0], a)
+        self.plug(n.inputs[1], b)
+        return n.outputs[0]
+
+    def ramp(self, value, low, high):
+        n = self.tree.nodes.new("ShaderNodeMapRange")
+        n.interpolation_type = "SMOOTHSTEP"
+        self.plug(n.inputs["Value"], value)
+        n.inputs["From Min"].default_value, n.inputs["From Max"].default_value = low, high
+        return n.outputs["Result"]
+
+    def mix(self, factor, a, b, blend="MIX"):
+        n = self.tree.nodes.new("ShaderNodeMix")
+        n.data_type, n.blend_type = "RGBA", blend
+        self.plug(n.inputs[0], factor)
+        self.plug(n.inputs[6], a)
+        self.plug(n.inputs[7], b)
+        return n.outputs[2]
+
+    def noise(self, coordinates, scale, detail=4.0, rough=0.6):
+        n = self.tree.nodes.new("ShaderNodeTexNoise")
+        self.plug(n.inputs["Vector"], coordinates)
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Roughness"].default_value = scale, detail, rough
+        return n.outputs[0]
+
+
+def build_material(name):
+    found = bpy.data.materials.get(name)
+    if found:
+        return found
+    paint = MATERIALS[name]
+    made = bpy.data.materials.new(name)
+    made.use_nodes = True
+    made.node_tree.nodes.clear()
+    g = Graph(made.node_tree)
+    where = g.node("ShaderNodeTexCoord").outputs["Object"]
+
+    broad = g.noise(where, 7.0)
+    fine = g.noise(where, 42.0, 6.0, 0.7)
+
+    bevel = g.node("ShaderNodeBevel")
+    bevel.samples = 6
+    bevel.inputs["Radius"].default_value = EDGE_RADIUS
+    geometry = g.node("ShaderNodeNewGeometry")
+    product = g.node("ShaderNodeVectorMath")
+    product.operation = "DOT_PRODUCT"
+    g.plug(product.inputs[0], bevel.outputs[0])
+    g.plug(product.inputs[1], geometry.outputs["Normal"])
+    ao = g.node("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = HOLLOW_DISTANCE
+    openness = ao.outputs["AO"]
+    sharpness = g.ramp(g.math("SUBTRACT", 1.0, product.outputs["Value"]), 0.012, 0.14)
+    convex = g.math("MULTIPLY", sharpness, g.ramp(openness, 0.55, 0.85))
+    worn = g.math("MULTIPLY", convex, g.math("MULTIPLY", g.ramp(fine, 0.30, 0.62), paint.wear * 1.35), True)
+    hollow = g.math("SUBTRACT", 1.0, g.ramp(openness, 0.15, 0.9))
+
+    colour = paint.colour
+    if paint.texture:
+        picture = g.node("ShaderNodeTexImage")
+        picture.image = skin_image()
+        uv = g.node("ShaderNodeUVMap")
+        uv.uv_map = "skin"
+        g.plug(picture.inputs["Vector"], uv.outputs[0])
+        colour = g.mix(1.0, picture.outputs["Color"], srgb(196, 146, 116), "MULTIPLY")
+    dark = tuple(c * 0.55 for c in paint.colour)
+    light = tuple(min(c * 1.45, 1.0) for c in paint.colour)
+    if not paint.texture:
+        colour = g.mix(g.math("MULTIPLY", g.ramp(broad, 0.38, 0.66), paint.blotch), colour, light)
+        colour = g.mix(g.math("MULTIPLY", g.ramp(broad, 0.56, 0.32), paint.blotch), colour, dark)
+        colour = g.mix(g.math("MULTIPLY", g.ramp(fine, 0.45, 0.75), 0.25), colour, dark)
+    stained = 0.0
+    if paint.stain:
+        stained = g.math("MULTIPLY", g.ramp(g.noise(where, 13.0, 6.0, 0.72), 0.50, 0.68), paint.stain_amount)
+        colour = g.mix(stained, colour, paint.stain)
+    colour = g.mix(g.math("MULTIPLY", hollow, 0.35 if paint.texture else 0.75), colour, paint.grime)
+    colour = g.mix(worn, colour, paint.edge)
+
+    rough = g.math("ADD", paint.rough, g.math("MULTIPLY", g.math("SUBTRACT", fine, 0.5), 0.3))
+    rough = g.math("ADD", rough, g.math("MULTIPLY", hollow, 0.22))
+    if paint.stain:
+        rough = g.math("ADD", rough, g.math("MULTIPLY", stained, 0.3))
+    rough = g.math("SUBTRACT", rough, g.math("MULTIPLY", worn, 0.16), True)
+    metal = g.math("SUBTRACT", paint.metal, g.math("MULTIPLY", hollow, 0.3 * paint.metal))
+    if paint.stain and paint.metal > 0:
+        metal = g.math("SUBTRACT", metal, g.math("MULTIPLY", stained, 0.55), True)
+
+    height = g.math("MULTIPLY", g.noise(where, paint.size, 5.0, 0.65), 1.0)
+    if paint.weave:
+        wave = g.node("ShaderNodeTexVoronoi")
+        g.plug(wave.inputs["Vector"], where)
+        wave.inputs["Scale"].default_value = 210.0
+        height = g.math("ADD", height, g.math("MULTIPLY", wave.outputs["Distance"], 0.5 * paint.weave))
+        height = g.math("ADD", height, g.math("MULTIPLY", broad, 2.2))
+    if paint.strands:
+        stretch = g.node("ShaderNodeMapping")
+        g.plug(stretch.inputs["Vector"], where)
+        stretch.inputs["Scale"].default_value = (1.0, 0.16, 0.7)
+        height = g.noise(stretch.outputs[0], 150.0, 3.0, 0.7)
+        colour = g.mix(g.math("MULTIPLY", g.ramp(height, 0.42, 0.7), 0.7), colour, paint.edge)
+        colour = g.mix(g.math("MULTIPLY", g.ramp(height, 0.5, 0.3), 0.75), colour, paint.grime)
+    bump = g.node("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.85
+    bump.inputs["Distance"].default_value = max(paint.bump, 1e-5) * 2.4
+    g.plug(bump.inputs["Height"], height)
+    g.plug(bump.inputs["Normal"], bevel.outputs[0])
+
+    glow = (0.0, 0.0, 0.0)
+    if paint.glow:
+        glow = g.mix(g.ramp(broad, 0.3, 0.7), tuple(c * 0.55 for c in paint.glow), paint.glow)
+
+    orm = g.node("ShaderNodeCombineColor")
+    g.plug(orm.inputs[0], g.ramp(openness, -0.1, 0.95))
+    g.plug(orm.inputs[1], rough)
+    g.plug(orm.inputs[2], metal)
+    for kind, value in (("albedo", colour), ("orm", orm.outputs[0]), ("emissive", glow)):
+        out = g.node("ShaderNodeMix", f"OUT_{kind}")
+        out.data_type = "RGBA"
+        out.inputs[0].default_value = 0.0
+        g.plug(out.inputs[6], value)
+        relay = g.node("ShaderNodeGamma", None)
+        g.plug(relay.inputs["Color"], out.outputs[2])
+        out.name, relay.name = f"MIX_{kind}", f"OUT_{kind}"
+    bsdf = g.node("ShaderNodeBsdfPrincipled", "BSDF")
+    g.plug(bsdf.inputs["Base Color"], colour)
+    g.plug(bsdf.inputs["Roughness"], rough)
+    g.plug(bsdf.inputs["Metallic"], metal)
+    g.plug(bsdf.inputs["Normal"], bump.outputs[0])
+    if paint.glow:
+        g.plug(bsdf.inputs["Emission Color"], glow)
+        bsdf.inputs["Emission Strength"].default_value = 4.0
+    g.node("ShaderNodeEmission", "EMIT")
+    g.node("ShaderNodeOutputMaterial", "SURFACE")
+    g.node("ShaderNodeTexImage", "TARGET")
+    made.node_tree.links.new(bsdf.outputs[0], made.node_tree.nodes["SURFACE"].inputs["Surface"])
+    return made

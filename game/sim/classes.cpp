@@ -323,9 +323,31 @@ const ClassDef& classDef(ClassId c) {
     return classes[size_t(std::min(c, ClassId(int(ClassId::Count) - 1)))];
 }
 
+namespace {
+void addEnemyTimings(std::array<SkillAnimTiming, size_t(SkillAnim::Total)>& timing) {
+    auto set = [&](SkillAnim anim, float release, float dash, float length) { timing[size_t(anim)] = {release, dash, length, true}; };
+    set(SkillAnim::EnemyAlert, 0.45f, 0, 1.0f);
+    set(SkillAnim::EnemySpawn, 0.9f, 0, 1.25f);
+    set(SkillAnim::ClawSwipe, 0.3f, 0, 0.75f);
+    set(SkillAnim::Pounce, 0.38f, 0.35f, 1.15f);
+    set(SkillAnim::ScrapToss, 0.42f, 0, 0.9f);
+    set(SkillAnim::SignalLob, 0.52f, 0, 1.05f);
+    set(SkillAnim::TrapPlant, 0.65f, 0, 1.15f);
+    set(SkillAnim::HeavySwing, 0.55f, 0, 1.15f);
+    set(SkillAnim::BoilerSlam, 0.95f, 0, 1.75f);
+    set(SkillAnim::SteamCharge, 0.85f, 0.55f, 1.95f);
+    set(SkillAnim::SteamVent, 0.85f, 0, 1.75f);
+    set(SkillAnim::PistonRoar, 0.8f, 0, 1.9f);
+    set(SkillAnim::CannonVolley, 0.9f, 0, 2.1f);
+    set(SkillAnim::ScrapMagnet, 1.1f, 0, 2.1f);
+    set(SkillAnim::Overpressure, 1.7f, 0, 2.8f);
+}
+}  // namespace
+
 const SkillAnimTiming& skillAnimTiming(SkillAnim a) {
     static const auto table = [] {
-        std::array<SkillAnimTiming, size_t(SkillAnim::Count)> timing{};
+        std::array<SkillAnimTiming, size_t(SkillAnim::Total)> timing{};
+        addEnemyTimings(timing);
         for (int c = 0; c < int(ClassId::Count); ++c)
             for (const SkillDef& s : classDef(ClassId(c)).skills)
                 if (s.anim != SkillAnim::None) timing[size_t(s.anim)] = {s.castTime, s.dashTime, s.animTime, s.roots};

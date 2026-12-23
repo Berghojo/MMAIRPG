@@ -29,6 +29,7 @@
 #include "game/content/walker_model.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/skill_icons.hpp"
+#include "game/enemy_view.hpp"
 #include "game/pbr_assets.hpp"
 #include "game/world_stream.hpp"
 #include "game/projectile_models.hpp"
@@ -118,6 +119,10 @@ public:
     void showcase(int which) { showcase_ = which; }
     static constexpr int SHOWCASE_ALL = int(Archetype::Count);
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
+    static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
+    bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
+    bool startEnemyFight(const std::string& id);
+    void simulateAhead(float seconds, float step);
     void startDungeon(bool atBoss, int raidBoss = -1);
     bool triggerElevator(int index = 0);
     bool teleportInsideBuilding(int index = 0);
@@ -249,6 +254,30 @@ private:
     void buildRaidBossMeshes();
     bool isRaidBossActor(const Actor& a) const;
     void addRaidBoss(const Actor& a);
+    struct RewardToast {
+        std::string text;
+        uint32_t colour = 0;
+        float age = 0;
+    };
+    EnemyView enemyView_;
+    std::vector<RewardToast> rewardToasts_;
+    struct EnemyPreview {
+        int def = 0;
+        std::string motion;
+        float seconds = 0;
+    };
+    std::vector<EnemyPreview> enemyPreview_;
+    float enemyPreviewClock_ = 0;
+    void loadEnemies();
+    void addEnemies();
+    void addEnemyPreview();
+    void updateEnemyEffects();
+    void collectRewards(float dt);
+    void drawEnemyPlates(const hud::Kit& K, const Actor* focus);
+    void drawProgressHud(const hud::Kit& K, int w, int h);
+    void drawRewardToasts(const hud::Kit& K, int h);
+    void drawQuestTracker(const hud::Kit& K, int w);
+    void drawAnnouncement(const hud::Kit& K, int w, int h);
     void addTelegraphMarkers();
     void switchMap(MapId target, int arrivalElevator);
     void applyAuthoredMap();

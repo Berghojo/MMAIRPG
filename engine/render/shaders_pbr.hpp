@@ -391,6 +391,8 @@ void main() {
     vec3 keyCol = u_weather.w > 0.5 ? vec3(1.56, 1.34, 1.06) : vec3(1.28, 1.06, 0.82);
     vec3 fillCol = u_weather.w > 0.5 ? vec3(0.68, 0.76, 0.90) : vec3(0.60, 0.72, 0.86);
     float charGain = u_weather.w > 0.5 ? 1.0 : clamp(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)) * 0.72 + 0.36, 0.40, 1.05);
+    float sunLum = dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    if (u_weather.w < 0.5) charGain += clamp(sunLum * 0.16, 0.0, 1.6);
     vec3 cDiff = diffColor * (keyCol * (wrapK * 0.56) + fillCol * (wrapF * 0.34));
     if (mat.shadingModel == 1u) {
       float term = pow(1.0 - clamp(abs(dot(s.N, keyDir)), 0.0, 1.0), 1.8) * wrapK;

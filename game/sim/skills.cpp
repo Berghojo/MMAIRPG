@@ -250,7 +250,7 @@ const Actor* WorldSim::aimAssist(const Actor& p, Vec2 aim, float range, bool all
     const Actor* best = nullptr;
     float bestScore = 1e9f;
     for (const Actor& o : actors_) {
-        if (o.id == p.id || o.instance != p.instance || !o.alive()) continue;
+        if (o.id == p.id || o.instance != p.instance || !o.alive() || o.enemy.hidden()) continue;
         if (allies ? !partyAlly(p, o) : o.faction == p.faction) continue;
         const Vec2 d = flat(o.anim.pos) - flat(p.anim.pos);
         const float along = dot(d, dir);
@@ -635,7 +635,8 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr;
     if (!owner) {
         damageFrom(pr.owner, pr.pos, hit, pr.damage, pr.threat);
-        if (hit.alive() && (pr.stun > 0 || pr.slow > 0 || pr.knockback > 0)) applyControl(pr.owner, hit, pr.stun, pr.slow, pr.slowTime, pr.knockback, pr.dir);
+        if (hit.faction == Faction::Player) afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
+        else if (hit.alive() && (pr.stun > 0 || pr.slow > 0 || pr.knockback > 0)) applyControl(pr.owner, hit, pr.stun, pr.slow, pr.slowTime, pr.knockback, pr.dir);
         pr.left = -1;
         return;
     }

@@ -129,6 +129,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     types[0].maxDistance = 1.0f;
     pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
     if (!opts_.studio) pbrBank_.preloadAllEnvAssets(*meshes_);
+    loadEnemies();
     useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
     if (!useCustomPbrCharacters_) {
         if (crowd_) crowd_->startBuild();
@@ -177,6 +178,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
 
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [](float, float, float, std::vector<Collider>&) {});
     sim_->setMap(&map_);
+    if (!opts_.studio) sim_->setEnemies(&enemyCatalog());
     sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     applyAuthoredMap();
@@ -458,6 +460,10 @@ Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) c
 
 void Game::addShowcase() {
     if (showcase_ < 0 || opts_.showcaseHidden) return;
+    if (showcase_ == SHOWCASE_ENEMIES) {
+        addEnemyPreview();
+        return;
+    }
     const bool classes = showcase_ == SHOWCASE_CLASSES;
     const bool all = showcase_ == SHOWCASE_ALL;
     std::array<Archetype, size_t(Archetype::Count)> lineup{};
@@ -1330,6 +1336,7 @@ void Game::update(float dt) {
     }
     doors_.update(dt);
     sim_->update(dt, pin);
+    collectRewards(dt);
     // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
     if (sim_->run().active != wasInside_) {
         wasInside_ = sim_->run().active;
@@ -1825,6 +1832,7 @@ void Game::spawnEffects() {
             sparks_.push_back({p, {0, float(fx_.range(0.7, 1.6)), 0}, float(fx_.range(0.5, 0.9)), 0, 0.055f, {0.32f, 1.0f, 0.62f}, true, -0.8f});
         }
     }
+    updateEnemyEffects();
     for (const Actor& a : sim_->actors()) {
         if (!a.alive()) continue;
         if (a.slot >= 0) {
@@ -1972,7 +1980,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     thread_local Pose pose;
     Mat4 root;
     CharacterState anim = a.anim;
-    anim.scale *= heights_[size_t(archetypeOf(a))];
+    const bool modelledEnemy = enemyView_.hasModel(a);
+    if (!modelledEnemy) anim.scale *= heights_[size_t(archetypeOf(a))];
     ActorFx& fx = actorFx_[a.id];
     if (fx.action != a.anim.action || a.anim.actionTime + 1e-4f < fx.lastTime) fx.lag = 0, fx.lastHit[0] = fx.lastHit[1] = -1;
     if (fx.freeze > 0) {
@@ -2010,7 +2019,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
                                float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.25, 0.5)), {0.72f, 0.71f, 0.68f}, false, -0.3f});
     }
     fx.action = a.anim.action, fx.lastTime = a.anim.actionTime;
-    anim.stowReach = int(modelOf(a).reach);
+    anim.stowReach = modelledEnemy ? 0 : int(modelOf(a).reach);
     Vec3 ride{0.0f, 0.0f, 0.0f};
     if (travel_.active() && travel_.inCage() > 0.0f && a.faction == Faction::Player && travel_.elevator() >= 0 &&
         travel_.elevator() < int(map_.elevators.size())) {
@@ -2033,6 +2042,14 @@ void Game::addCharacter(const Actor& a, const Look& look) {
                                                                {opts_.turnaroundArmForwardDegrees * PI / 180.0f, opts_.turnaroundElbowDegrees * PI / 180.0f,
                                                                 opts_.turnaroundLeanDegrees * PI / 180.0f, opts_.turnaroundShrugDegrees * PI / 180.0f});
         pose = turnaround;
+    }
+    if (modelledEnemy) {
+        const float pixels = characterPixels(anim.scale, camDist0);
+        fx.lod = characterLod(pixels, fx.lod, opts_.characterLod);
+        ++charStats_.perLod[size_t(fx.lod)];
+        charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
+        charStats_.triangles += enemyView_.draw(a, enemyCatalog().enemies[size_t(a.enemy.def)], anim, pose, root, fx.lod, *renderer_);
+        return;
     }
     if (useCustomPbrCharacters_) {
         ClassId cls = ClassId::Schuetze;
@@ -2570,6 +2587,7 @@ void Game::render(float dt) {
     renderer_->dynamicLights.clear();
 
     updateCamera(dt);
+    camera_.update(renderer_->internalExtent(w), renderer_->internalExtent(h));
     if (opts_.studio) applyStudioEnvironment();
 
     // characters
@@ -2586,6 +2604,7 @@ void Game::render(float dt) {
         for (const Actor& a : sim_->actors()) {
             if (a.external) continue;
             if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
+            if (a.enemy.active() && (a.enemy.hidden() || !EnemyView::visible(a, camera_))) continue;
             if (isRaidBossActor(a)) addRaidBoss(a);
             else addCharacter(a, lookOf(a));
         }
@@ -2608,6 +2627,7 @@ void Game::render(float dt) {
         addWalker();
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
+        addEnemies();
         for (FlashLight& fl : flashLights_) {
             fl.age += dt;
             if (fl.age >= fl.life) continue;
@@ -2662,6 +2682,7 @@ void Game::render(float dt) {
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;
     }
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
+    camera_.update(w, h);
     renderer_->settings = outside;
     // ---- end undercity
     hudDt_ = std::clamp(dt, 0.0f, 0.1f);

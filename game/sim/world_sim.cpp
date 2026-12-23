@@ -5,6 +5,7 @@
 
 #include "game/content/city.hpp"
 #include "game/content/maps.hpp"
+#include "game/sim/nav.hpp"
 #include "game/sim/walker.hpp"
 
 namespace game {
@@ -153,6 +154,7 @@ void WorldSim::setMap(const MapPlan* m) {
     setCity(m ? &m->city : nullptr);
     calmMargin_ = m ? m->calmMargin : CITY_CALM_MARGIN;
     if (m) enemyGroupsTarget = m->info().hostileGroups;
+    rebuildCamps();
 }
 
 void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw, float arrivalY) {
@@ -166,6 +168,7 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
                       actors_.end());
     telegraphs_.clear();
     projectiles_.clear();
+    traps_.clear();
     setMap(m);
     setDungeon(d);
     ground_.dungeon = nullptr;
@@ -464,6 +467,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         return;
     }
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
+    if (target.enemy.active()) amount *= enemyDamageTaken(target);
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -493,6 +497,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
             applyHitImpulse(target.anim, target.anim.hitDir, 1.1f);
         }
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
+        if (target.enemy.active()) enemyDefeated(target);
         if (run_.active && target.instance) {
             if (target.faction == Faction::Hostile) {
                 if (target.pack >= 0) run_.trash += DungeonLayout::trashValue(target.kind);
@@ -507,14 +512,14 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         const float bossScale = target.kind == EnemyKind::Boss ? 0.35f : 1.0f;
         const float force = std::clamp(amount / std::max(target.maxHp, 1.0f) * 3.5f + (stagger ? 0.35f : 0.15f), 0.2f, 1.4f) * bossScale;
         applyHitImpulse(target.anim, hitDir, force);
-        const bool flinch = stagger && target.kind != EnemyKind::Boss && target.castSkill < 0 &&
+        const bool flinch = stagger && (!target.enemy.active() || enemyFlinches(target, amount)) && target.kind != EnemyKind::Boss && target.castSkill < 0 &&
                             !(target.slot >= 0 && target.anim.action != Action::None && target.anim.action != Action::Hit);
         if (flinch) {
             startAction(target, Action::Hit);
             target.anim.hitDir = hitDir;
         }
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
-        target.attackCooldown = std::max(target.attackCooldown, 0.6f);
+        if (!target.enemy.active() || flinch) target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
 }
 
@@ -629,7 +634,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
 void WorldSim::updateCombat(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
-    s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
+    s.actionTime += (a.hitStop > 0 ? dt * 0.1f : dt) * a.enemy.rate;  // hit-stop: the swing "sticks" for a few frames
     const float dur = actionLength(a);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
@@ -1027,7 +1032,7 @@ void WorldSim::updateStances(float dt) {
             a.combatTime = combat ? 0.0f : a.combatTime + dt;
             // draw when in combat (fast when a swing is already under way: one flow into the attack), stow
             // after WEAPON_STOW_AFTER s of peace or by hand
-            const bool armed = !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
+            const bool armed = !a.enemy.active() && !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
             // calm draws take the weapon's time (a hammer is heaved); an attack always draws in 0.2 s
             const float rate = isAttack(s.action) || s.action == Action::Skill ? 1.0f / 0.2f : 1.0f / std::max(0.2f, weaponAnimProfile(s.weapon).drawTime);
             s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
@@ -1041,9 +1046,10 @@ void WorldSim::updateStances(float dt) {
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
+    notices_.clear();
     updateWalker(dt);
     Actor& p = actors_[0];
-    p.damageMul = gear_;
+    p.damageMul = gear_ * heroLevelPower(progress_.level);
     for (Actor& a : actors_) {
         a.anim.time = time_;
         if (!a.alive()) {
@@ -1116,9 +1122,11 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 updateCombat(e, dt);
                 continue;
             }
-            think(e, dt);
+            if (e.enemy.active()) thinkCampEnemy(e, dt);
+            else think(e, dt);
             updateCombat(e, dt);
         }
+        updateEnemyWorld(dt);
         updateTelegraphs(dt);
     }
     updateProjectiles(dt);

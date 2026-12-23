@@ -50,7 +50,23 @@ enum class SkillAnim : uint8_t {
     RecoilJump,
     ScopeShot,
     SlugBlast,
-    Count
+    Count,
+    EnemyAlert,
+    EnemySpawn,
+    ClawSwipe,
+    Pounce,
+    ScrapToss,
+    SignalLob,
+    TrapPlant,
+    HeavySwing,
+    BoilerSlam,
+    SteamCharge,
+    SteamVent,
+    PistonRoar,
+    CannonVolley,
+    ScrapMagnet,
+    Overpressure,
+    Total
 };
 
 struct SkillDef {

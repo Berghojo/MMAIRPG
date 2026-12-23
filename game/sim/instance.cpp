@@ -395,6 +395,7 @@ void WorldSim::updateTelegraphs(float dt) {
             } else if (!t.heal && o.faction != t.from) {
                 const bool dodged = o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST;
                 damageFrom(t.owner, from, o, amount, 1.0f, false);
+                if (!dodged) afflict(o, t.slow, t.slowTime, t.knockback, flat(from));
                 if (t.radiation > 0 && !dodged && partyMember(o)) o.rad = std::min(RAD_MAX, o.rad + t.radiation);
             }
         }

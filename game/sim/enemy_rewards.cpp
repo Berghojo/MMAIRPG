@@ -1,0 +1,114 @@
+#include <algorithm>
+#include <cmath>
+
+#include "game/content/maps.hpp"
+#include "game/sim/world_sim.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+constexpr int FIRST_LEVEL_XP = 100;
+constexpr int XP_GROWTH = 70;
+constexpr float POWER_PER_LEVEL = 0.04f;
+constexpr int TRIVIAL_LEVEL_GAP = 4;
+constexpr float TRIVIAL_XP_LOSS = 0.15f;
+constexpr float DUPLICATE_GEAR_COINS = 400.0f;
+
+float experienceShare(int heroLevel, int enemyLevel) {
+    const int gap = heroLevel - enemyLevel - TRIVIAL_LEVEL_GAP;
+    return gap <= 0 ? 1.0f : std::max(0.1f, 1.0f - TRIVIAL_XP_LOSS * float(gap));
+}
+}  // namespace
+
+int xpToNextLevel(int level) { return FIRST_LEVEL_XP + XP_GROWTH * (level - 1); }
+float heroLevelPower(int level) { return 1.0f + POWER_PER_LEVEL * float(level - 1); }
+
+void WorldSim::grantExperience(int amount) {
+    if (amount <= 0 || progress_.level >= MAX_HERO_LEVEL) return;
+    notices_.push_back({RewardNotice::Experience, "Erfahrung", amount});
+    progress_.xp += amount;
+    while (progress_.level < MAX_HERO_LEVEL && progress_.xp >= xpToNextLevel(progress_.level)) {
+        progress_.xp -= xpToNextLevel(progress_.level);
+        ++progress_.level;
+        notices_.push_back({RewardNotice::LevelUp, "Stufe", progress_.level});
+        Actor& hero = actors_[0];
+        if (hero.alive()) hero.hp = hero.maxHp;
+    }
+}
+
+void WorldSim::gainItem(int item, int count) {
+    if (item < 0 || count <= 0) return;
+    const ItemDef& def = enemies_->items[size_t(item)];
+    int& owned = progress_.items[size_t(item)];
+    if (def.kind == ItemKind::Gear && owned > 0) {
+        const int coins = int(std::lround(def.power * DUPLICATE_GEAR_COINS));
+        progress_.coins += coins;
+        notices_.push_back({RewardNotice::Coins, def.name + " eingeschmolzen", coins});
+        return;
+    }
+    owned += count;
+    gear_ += def.kind == ItemKind::Gear ? def.power : 0.0f;
+    notices_.push_back({RewardNotice::Item, def.name, count});
+    for (size_t q = 0; q < enemies_->quests.size(); ++q)
+        if (enemies_->quests[q].collectItem == item) advanceQuest(int(q), count);
+}
+
+void WorldSim::rollLoot(const LootTable& table) {
+    if (const int coins = rng_.intRange(table.coinsMin, table.coinsMax); coins > 0) {
+        progress_.coins += coins;
+        notices_.push_back({RewardNotice::Coins, "Muenzen", coins});
+    }
+    for (const LootDrop& drop : table.drops) {
+        const bool dropped = rng_.chance(double(drop.chance));
+        const int count = rng_.intRange(drop.min, drop.max);
+        if (dropped) gainItem(drop.item, count);
+    }
+}
+
+void WorldSim::enemyDefeated(Actor& target) {
+    const EnemyDef& def = *enemyDef(target);
+    for (CampSlot& slot : campSlots_)
+        if (slot.actor == target.id) slot.defeated = true, slot.respawnAt = time_ + def.respawn;
+    bool byParty = false;
+    for (int id : target.threat.id)
+        if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
+    if (!byParty) return;
+    grantExperience(int(std::lround(float(def.xp) * experienceShare(progress_.level, def.level))));
+    if (def.loot >= 0) rollLoot(enemies_->loot[size_t(def.loot)]);
+    for (size_t q = 0; q < enemies_->quests.size(); ++q)
+        if (enemies_->quests[q].killEnemy == target.enemy.def) advanceQuest(int(q), 1);
+}
+
+void WorldSim::updateQuests() {
+    if (!map_) return;
+    const std::string here = map_->info().key;
+    for (size_t q = 0; q < enemies_->quests.size(); ++q) {
+        const QuestDef& def = enemies_->quests[q];
+        QuestProgress& quest = progress_.quests[q];
+        if (quest.state != QuestProgress::Locked || (!def.map.empty() && def.map != here)) continue;
+        if (def.after >= 0 && progress_.quests[size_t(def.after)].state != QuestProgress::Done) continue;
+        quest.state = QuestProgress::Active;
+        notices_.push_back({RewardNotice::QuestStarted, def.name, def.count});
+    }
+}
+
+void WorldSim::advanceQuest(int index, int amount) {
+    const QuestDef& def = enemies_->quests[size_t(index)];
+    QuestProgress& quest = progress_.quests[size_t(index)];
+    if (quest.state != QuestProgress::Active) return;
+    quest.count = std::min(def.count, quest.count + amount);
+    notices_.push_back({RewardNotice::QuestProgress, def.name, quest.count});
+    if (quest.count < def.count) return;
+    quest.state = QuestProgress::Done;
+    if (def.collectItem >= 0) {
+        int& owned = progress_.items[size_t(def.collectItem)];
+        owned = std::max(0, owned - def.count);
+    }
+    progress_.coins += def.coins;
+    gear_ += def.power;
+    notices_.push_back({RewardNotice::QuestDone, def.name, def.coins});
+    grantExperience(def.xp);
+}
+
+}  // namespace game
