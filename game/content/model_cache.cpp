@@ -94,6 +94,7 @@ bool saveModel(const std::string& path, uint64_t key, uint64_t stamp, const Char
         w.put(b.offset);
     }
     w.array(m.inverseBind);
+    w.put(m.face);
     w.put(uint32_t(0x454e4421));  // "END!"
     static std::atomic<uint32_t> serial{0};
     const std::string tmp = path + ".tmp" + std::to_string(serial++) + "-" +
@@ -161,13 +162,15 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
     if (!r.array(m.inverseBind, MAX_BONES) || m.inverseBind.size() != bones) return false;
     for (const mm::Mat4& x : m.inverseBind)
         if (!finite(x)) return false;
+    m.face = r.get<FaceRig>();
+    if (!r.good() || m.face.headBone < -1 || m.face.headBone >= int(bones)) return false;
     for (const RigidPart& p : m.rigid)
         if (p.bone < 0 || p.bone >= int(bones) || p.stowBone < -1 || p.stowBone >= int(bones)) return false;
     for (int l = 0; l < m.lodCount; ++l)
         for (const mm::MeshData& s : m.lods[size_t(l)].slots)
             for (const mm::SkinInfluence& k : s.skin)
                 for (uint8_t b : k.bone)
-                    if (b >= bones) return false;
+                    if (b >= bones + m.face.bones()) return false;
     if (r.get<uint32_t>() != 0x454e4421u || !r.good() || r.left() != 0) return false;
     out = std::move(m);
     return true;

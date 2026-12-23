@@ -160,12 +160,12 @@ float specularAA(vec3 N, float rough) {
   return sqrt(sqrt(a2));
 }
 
-const float SKIN_SCATTER_SHARE = 0.82;
+const float SKIN_SCATTER_SHARE = 0.62;
 const vec3 SKIN_WRAP = vec3(0.36, 0.23, 0.18);
 const vec3 SKIN_SHADOW_TRANSMISSION = vec3(0.50, 0.38, 0.33);
 const float SKIN_BACK_SCATTER = 0.20;
-const float SKIN_SHARP_LOBE_SHARE = 0.16;
-const float SKIN_SHARP_ROUGHNESS = 0.56;
+const float SKIN_SHARP_LOBE_SHARE = 0.10;
+const float SKIN_SHARP_ROUGHNESS = 0.72;
 const float SKIN_BROAD_ROUGHNESS = 1.25;
 const float SKIN_RELIEF_SHADE_POWER = 1.35;
 const vec3 SKIN_RELIEF_SHADE_TINT = vec3(0.84, 0.75, 0.71);
@@ -182,6 +182,7 @@ float skinShoulderScale(vec3 light) {
 }
 
 void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
+  vec3 gloss = vec3(0.0);
   if (playtestLighting()) {
     direct = s.emissive;
     ambient = playtestAmbient(s.albedo, s.N);
@@ -210,7 +211,7 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
     float broadLobe = D_GGX(NoH, a1) * V_SmithGGX(NoV, NoL, a1);
     float lobes = mix(broadLobe, sharpLobe, SKIN_SHARP_LOBE_SHARE);
     vec3 F = F_Schlick(vec3(0.025), VoH);
-    direct += lobes * F * u_sunColor.rgb * NoL * sh;
+    gloss = lobes * F * u_sunColor.rgb * NoL * sh;
   }
   if (s.translucency > 0.0) {
     float back = pow(clamp(dot(V, -L), 0.0, 1.0), 3.6) * 0.55 + SKIN_BACK_SCATTER * clamp(-NoLb, 0.0, 1.0);
@@ -227,7 +228,7 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   float peachFuzz = pow(1.0 - NoV, 3.6) * 0.048;
   vec3 fuzzCol = (diffColor * 0.62 + vec3(0.30, 0.24, 0.20)) * irradiance * peachFuzz;
   vec3 aoTint = mix(vec3(0.92, 0.78, 0.72), vec3(1.0), s.ao) * s.ao;
-  ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y * 0.65) + fuzzCol) * aoTint;
+  ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y * 0.65) + fuzzCol) * aoTint + gloss;
 }
 
 const float HAIR_WRAP = 0.54;

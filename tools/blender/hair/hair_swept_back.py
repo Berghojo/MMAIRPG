@@ -10,7 +10,7 @@ from hair_strips import Strips, above_hairline, scalp_strips, under_hair
 from mathutils import Vector
 
 LODS = [
-    {"cap_u": 28, "cap_v": 12, "steps": 8, "layers": ((520, 0.0160, 0.0), (560, 0.0130, 1.0), (240, 0.0075, 1.7))},
+    {"cap_u": 28, "cap_v": 12, "steps": 8, "layers": ((560, 0.0150, 0.0), (640, 0.0110, 1.0), (260, 0.0070, 1.7))},
     {"cap_u": 18, "cap_v": 8, "steps": 5, "layers": ((260, 0.0230, 0.0), (220, 0.0180, 1.2))},
     {"cap_u": 10, "cap_v": 5, "steps": 0, "layers": ()},
 ]
@@ -42,7 +42,7 @@ def build(lod):
     for roots, width, height in detail["layers"]:
         def lift(i, n, t, height=height):
             front, top = smoothstep(0.1, 0.8, n.z), smoothstep(0.35, 0.85, n.y)
-            volume = (0.0014 + 0.0050 * top + 0.0090 * front * top) * (0.4 + height) * (0.75 + 0.5 * spread(i, 0.7))
+            volume = (0.0012 + 0.0040 * top + 0.0100 * front * top * top) * (0.4 + height) * (0.75 + 0.5 * spread(i, 0.7))
             side = 0.0020 * smoothstep(0.55, 0.0, n.y)
             return BASE - side + volume * (1.0 - 0.5 * t * t)
         scalp_strips(strips, roots, detail["steps"], width, inside=above_hairline("short"), flow=growth, length=length, lift=lift,

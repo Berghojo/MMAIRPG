@@ -60,9 +60,14 @@ void Crowd::upload(MeshPool& meshes) {
         }
         m.skel = cm.skel;
         m.inverseBind = cm.inverseBind;
+        m.face = cm.face;
         m.height = cache_.appearance(int(i)).heightScale();
         models_.push_back(std::move(m));
     }
+}
+
+bool Crowd::isSpeaking(int npc) const {
+    return std::any_of(shown_.begin(), shown_.end(), [&](const Shown& s) { return s.npc == npc && s.age < s.duration * SPEAKING_SHARE; });
 }
 
 void Crowd::prepare(const NpcSim& sim) {
@@ -194,6 +199,8 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             computeWorld(m.skel, pose, root, scratch);
             const int base = int(bones.size());
             for (size_t b = 0; b < scratch.size(); ++b) bones.push_back(scratch[b] * m.inverseBind[b]);
+            if (m.face.active())
+                appendFaceBones(m.face, livingFace(time_, n.seed, a->alive() ? FaceMood::Fighting : FaceMood::Dead, false), bones[size_t(base + m.face.headBone)], bones);
             pushInstances(i, m, base, lodOf(v, dist), root, scratch.data(), false);
             v.evaluatedFrame = -1000;  // re-evaluate the townsfolk pose when the fight ends
             ++stats_.drawn, ++stats_.evaluated;
@@ -223,7 +230,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
         d.boneBase = int(bones.size());
         d.evaluate = evaluate;
         d.lod = lodOf(v, dist);
-        bones.resize(bones.size() + m.skel.size());
+        bones.resize(bones.size() + m.skel.size() + m.face.bones());
         draws_.push_back(d);
         ++stats_.drawn;
         if (evaluate) ++stats_.evaluated;
@@ -260,6 +267,11 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
                 v.bonesLocal = mats;
                 v.local.resize(mats.size());
                 for (size_t j = 0; j < mats.size(); ++j) v.local[j] = mats[j] * m.inverseBind[j];
+                if (m.face.active()) {
+                    const bool speaking = isSpeaking(d.npc);
+                    const FacePose face = livingFace(time_, n.seed, speaking ? FaceMood::Friendly : FaceMood::Calm, speaking);
+                    appendFaceBones(m.face, face, Mat4(v.local[size_t(m.face.headBone)]), v.local);
+                }
                 v.evaluatedFrame = frame_;
             }
             for (size_t j = 0; j < v.local.size(); ++j) bones[size_t(d.boneBase) + j] = d.root * v.local[j];

@@ -67,6 +67,51 @@ vec3 applyFog(vec3 color, vec3 wp) {
 }
 )";
 
+inline const std::string SKIN_SCATTER_FS = glsl::HEADER + glsl::SKIN_MARK + R"(
+layout(binding = 0) uniform sampler2D u_direct;
+layout(binding = 3) uniform sampler2D u_depth;
+uniform float u_pixelsPerMetreAtOne;
+out vec4 o_color;
+
+const int SCATTER_TAPS = 24;
+const float SCATTER_REACH = 0.0050;
+const float LEAST_SCATTER_PIXELS = 1.0;
+const float MOST_SCATTER_PIXELS = 48.0;
+const float SAME_SURFACE_DEPTH = 0.012;
+const float GOLDEN_ANGLE = 2.3999632;
+const vec3 SCATTER_SPREAD = vec3(0.0021, 0.0011, 0.0007);
+
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  vec4 centre = texelFetch(u_direct, px, 0);
+  o_color = centre;
+  float depth = texelFetch(u_depth, px, 0).r;
+  if (centre.a < SKIN_MARK_THRESHOLD || depth <= 0.0) return;
+  float viewZ = u_misc.w / depth;
+  float reach = min(SCATTER_REACH * u_pixelsPerMetreAtOne / viewZ, MOST_SCATTER_PIXELS);
+  if (reach < LEAST_SCATTER_PIXELS) return;
+  float metresPerPixel = viewZ / u_pixelsPerMetreAtOne;
+  ivec2 last = textureSize(u_direct, 0) - 1;
+  float innermost = reach / float(SCATTER_TAPS);
+  vec3 weights = vec3(innermost);
+  float centreBrightness = skinBrightness(centre.a);
+  vec3 sum = centre.rgb / centreBrightness * weights;
+  for (int i = 0; i < SCATTER_TAPS; i++) {
+    float r = reach * (float(i) + 0.5) / float(SCATTER_TAPS);
+    float turn = float(i) * GOLDEN_ANGLE;
+    ivec2 at = clamp(px + ivec2(round(vec2(cos(turn), sin(turn)) * r)), ivec2(0), last);
+    vec4 tap = texelFetch(u_direct, at, 0);
+    float tapZ = u_misc.w / max(texelFetch(u_depth, at, 0).r, 1e-6);
+    float same = step(SKIN_MARK_THRESHOLD, tap.a) * exp(-abs(tapZ - viewZ) / SAME_SURFACE_DEPTH);
+    vec3 travelled = vec3(r * metresPerPixel) / SCATTER_SPREAD;
+    vec3 w = exp(-0.5 * travelled * travelled) * (r * same);
+    sum += tap.rgb / max(skinBrightness(tap.a), 1e-4) * w;
+    weights += w;
+  }
+  o_color.rgb = sum / weights * centreBrightness;
+}
+)";
+
 inline const std::string RESOLVE_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + ATMOS + R"(
 layout(binding = 0) uniform sampler2D u_direct;
 layout(binding = 1) uniform sampler2D u_ambient;

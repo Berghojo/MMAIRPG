@@ -355,6 +355,16 @@ vec3 gaslightHaze(vec2 uv, float viewDepth) {
 )";
 
 /** Vertex helper: view depth for cascade selection etc. */
+/** Alpha of the direct light target on bare skin: a mark plus the skin's brightness, so that SKIN_SCATTER_FS softens the
+ * light on the skin while brows, pores and stubble stay sharp. */
+inline const std::string SKIN_MARK = R"(
+const float SKIN_MARK = 2.0;
+const float SKIN_MARK_THRESHOLD = 1.5;
+const float DARKEST_MARKED_SKIN = 0.01;
+float skinMark(vec3 albedo) { return SKIN_MARK + sqrt(clamp(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), DARKEST_MARKED_SKIN, 1.0)); }
+float skinBrightness(float mark) { return (mark - SKIN_MARK) * (mark - SKIN_MARK); }
+)";
+
 inline const std::string NORMAL_PACK = R"(
 vec3 unpackNormal(vec4 n) { return normalize(n.xyz); }
 )";

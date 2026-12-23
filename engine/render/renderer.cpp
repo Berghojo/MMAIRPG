@@ -99,6 +99,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ssao_ = std::make_unique<Shader>(FULLSCREEN_VS, SSAO_FS, "ssao");
     aoBlur_s_ = std::make_unique<Shader>(FULLSCREEN_VS, AO_BLUR_FS, "ao-blur");
     ssr_ = std::make_unique<Shader>(FULLSCREEN_VS, SSR_FS, "ssr");
+    skinScatter_ = std::make_unique<Shader>(FULLSCREEN_VS, SKIN_SCATTER_FS, "skinscatter");
     luminance_ = std::make_unique<Shader>(FULLSCREEN_VS, LUMINANCE_FS, "luminance");
     exposureCs_ = std::make_unique<Shader>(ComputeSource{EXPOSURE_CS}, "exposure");
     prefilter_ = std::make_unique<Shader>(FULLSCREEN_VS, BLOOM_PREFILTER_FS, "bloom-prefilter");
@@ -878,6 +879,7 @@ void Renderer::renderScene(const FrameState& f) {
         if (skinNormalLayers_ > 0) skinNormal_.bind(11);
         if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
         if (facePaintLayers_ > 0) facePaint_.bind(24);
+        if (faceReliefLayers_ > 0) faceRelief_.bind(25);
         if (skinUnderwearLayers_ > 0) {
             skinUnderwear_.bind(19);
             skinUnderwearNormal_.bind(20);
@@ -896,6 +898,7 @@ void Renderer::renderScene(const FrameState& f) {
         // shaded terrain, grass and foliage they cover
         dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         dynMain_->setInt("u_facePaintLayers", facePaintLayers_);
+        dynMain_->setInt("u_faceReliefLayers", faceReliefLayers_);
         drawDynamic(dynMainList_, 0, dynMainList_.firstTwoSided, dynMainList_.tris);
         gl::Disable(gl::CULL_FACE);
         drawDynamic(dynMainList_, dynMainList_.firstTwoSided, dynMainList_.cmds.size(), 0);
@@ -953,10 +956,17 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         GpuScope g(timers_, "Gaslicht-Dunst");
         gaslight_->buildHaze();
     }
+    if (settings.skinScatterOn()) {
+        GpuScope g(timers_, "Hautstreuung");
+        sceneCopyFbo_->bind(f.w, f.h);
+        direct_.bind(0);
+        skinScatter_->use().setFloat("u_pixelsPerMetreAtOne", 0.5f * float(f.h) / std::tan(0.5f * cam.fovY));
+        drawFullscreen();
+    }
     {
         GpuScope g(timers_, "Resolve/Himmel");
         resolveFbo_->bind(f.w, f.h);
-        direct_.bind(0);
+        (settings.skinScatterOn() ? sceneCopy_ : direct_).bind(0);
         ambient_.bind(1);
         aoBlur_.bind(2);
         const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
@@ -1108,6 +1118,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowSize = 1024;
             s.vegetationShadowCascades = 1;
             s.shadowDistance = 70.0f;
+            s.skinScatter = false;
             s.ssao = false;
             s.ssr = false;
             s.sharpen = false;
@@ -1123,6 +1134,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowSize = 1024;
             s.vegetationShadowCascades = 2;
             s.shadowDistance = 120.0f;
+            s.skinScatter = false;
             s.ssao = false;
             s.ssr = false;
             s.sharpen = false;

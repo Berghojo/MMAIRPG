@@ -201,6 +201,45 @@ ArtStyle aetherhavenStyle() {
     return s;
 }
 
+ArtStyle brassEveningStyle() {
+    ArtStyle s;
+    s.key = "G";
+    s.name = "Messingabend";
+    s.alias = "messing";
+    s.summary = "Klares Bild wie im Schuetzenblatt: goldenes Abendlicht, flieder Himmel, Weinrot, Messing, Tuerkis";
+    s.tonemapper = Tonemapper::Painted;
+    s.exposure = 1.06f;
+    s.shafts = 0.30f;
+    s.bloomStrength = 0.12f;
+    s.bloomThreshold = 1.7f;
+    s.bloomKnee = 0.5f;
+    s.saturation = 1.24f;
+    s.shadowTint = {0.93f, 0.91f, 1.12f};
+    s.highlightTint = {1.10f, 1.0f, 0.88f};
+    s.splitLow = 0.06f;
+    s.splitHigh = 0.62f;
+    s.lift = {0.004f, 0.003f, 0.009f};
+    s.contrast = 1.14f;
+    s.vignette = 0.25f;
+    s.fogDensityDay = 1.15f;
+    s.fogDensityNight = 1.0f;
+    s.fogTint = {1.04f, 0.94f, 1.02f};
+    s.hazeAdd = 0.002f;
+    s.albedoDetail = 0.85f;
+    s.simplifyBias = 0.3f;
+    s.roughnessBias = -0.06f;
+    s.ambient = 1.08f;
+    s.rim = 0.32f;
+    s.rimColour = {1.0f, 0.80f, 0.56f};
+    s.rimPower = 3.6f;
+    s.rimFloor = 0.02f;
+    s.edgeWear = 0.45f;
+    s.skySaturation = 1.20f;
+    s.skyHorizon = {1.0f, 0.70f, 0.58f};
+    s.skyHorizonGlow = 0.28f;
+    return s;
+}
+
 std::string lowercase(std::string text) {
     for (char& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
     return text;
@@ -220,7 +259,7 @@ float smoothstepf(float edge0, float edge1, float x) {
 
 const std::vector<ArtStyle>& artStyles() {
     static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle(),
-                                                  cyberpunkOverdriveStyle(), aetherhavenStyle()};
+                                                  cyberpunkOverdriveStyle(), aetherhavenStyle(), brassEveningStyle()};
     return presets;
 }
 

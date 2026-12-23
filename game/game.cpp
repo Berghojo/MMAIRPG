@@ -167,6 +167,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         if (tex.skinMuscleLayers > 0) renderer_->setSkinMuscle(std::move(tex.skinMuscle), tex.skinMuscleLayers);
         if (tex.skinUnderwearLayers > 0) renderer_->setSkinUnderwear(std::move(tex.skinUnderwear), std::move(tex.skinUnderwearNormal), tex.skinUnderwearLayers);
         if (tex.facePaintLayers > 0) renderer_->setFacePaint(std::move(tex.facePaint), tex.facePaintLayers);
+        if (tex.faceReliefLayers > 0) renderer_->setFaceRelief(std::move(tex.faceRelief), tex.faceReliefLayers);
         rememberScannedCharacterTiles(tex.characters);
         renderer_->setCharacterMaterials(std::move(tex.characters));
         renderer_->setUndercityMaterials(std::move(tex.undercity));
@@ -262,11 +263,11 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         err = e.empty() ? "keine CC0-Fotoscans gefunden" : e;
         return false;
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, SKIN_UNDERWEAR, SKIN_UNDERWEAR_NORMAL, FACE_PAINT, CITY, UNDERCITY, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, SKIN_UNDERWEAR, SKIN_UNDERWEAR_NORMAL, FACE_PAINT, FACE_RELIEF, CITY, UNDERCITY, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
-    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 1, 4, 4, 2, 2};
+    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 1, 4, 4, 4, 2, 2};
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
@@ -276,6 +277,7 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     found[SKIN_UNDERWEAR] = probeTextureArray(humanAssetDir() + "/skin_underwear.dds", true, sets[SKIN_UNDERWEAR], errors[SKIN_UNDERWEAR]);
     found[SKIN_UNDERWEAR_NORMAL] = probeTextureArray(humanAssetDir() + "/skin_underwear_normal.dds", true, sets[SKIN_UNDERWEAR_NORMAL], errors[SKIN_UNDERWEAR_NORMAL]);
     found[FACE_PAINT] = probeTextureArray(humanAssetDir() + "/face_paint.dds", false, sets[FACE_PAINT], errors[FACE_PAINT]);
+    found[FACE_RELIEF] = probeTextureArray(humanAssetDir() + "/face_relief.dds", true, sets[FACE_RELIEF], errors[FACE_RELIEF]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);
     found[UNDERCITY] = probeSet("undercity", UNDERCITY_LAYERS, sets[UNDERCITY], errors[UNDERCITY]);
 
@@ -322,12 +324,15 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     if (!(found[FACE_PAINT] && openTextureArray(*streamer_, sets[FACE_PAINT], skip[FACE_PAINT], priority[FACE_PAINT], out.facePaint,
                                                 out.facePaintLayers, errors[FACE_PAINT])))
         std::printf("Hinweis: keine Gesichtsbemalung (%s)\n", errors[FACE_PAINT].c_str()), out.facePaintLayers = 0;
+    if (!(found[FACE_RELIEF] && openTextureArray(*streamer_, sets[FACE_RELIEF], skip[FACE_RELIEF], priority[FACE_RELIEF], out.faceRelief,
+                                                 out.faceReliefLayers, errors[FACE_RELIEF])))
+        std::printf("Hinweis: kein Gesichtsrelief (%s)\n", errors[FACE_RELIEF].c_str()), out.faceReliefLayers = 0;
     if (!openSet(CITY, out.city))
         throw std::runtime_error(fmt("CC0-Fotoscans fuer Stadttexturen fehlen (%s)", errors[CITY].c_str()));
     if (!openSet(UNDERCITY, out.undercity))
         throw std::runtime_error(fmt("CC0-Fotoscans fuer Unterstadt fehlen (%s)", errors[UNDERCITY].c_str()));
 
-    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief", "Gesicht", "Stadt", "Unterstadt"};
+    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief", "Gesicht", "Gesichtsrelief", "Stadt", "Unterstadt"};
     for (int i = 0; i < SETS; ++i)
         if (found[size_t(i)])
             std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[i], sets[size_t(i)].name.c_str(),
@@ -1068,6 +1073,7 @@ void Game::buildCharacterModels() {
         models_[i].vents = std::move(built[i].vents);
         models_[i].skel = std::move(built[i].skel);
         models_[i].inverseBind = std::move(built[i].inverseBind);
+        models_[i].face = built[i].face;
     }
 }
 
@@ -1973,6 +1979,16 @@ void Game::addTelegraphMarkers() {
     }
 }
 
+FacePose Game::faceOf(const Actor& a) const {
+    if (opts_.facePose) return *opts_.facePose;
+    if (inTurnaroundPose(a)) return {};
+    const FaceMood mood = !a.alive()                       ? FaceMood::Dead
+                          : a.anim.action == Action::Hit   ? FaceMood::Pain
+                          : a.anim.weaponDrawn > 0.5f      ? FaceMood::Fighting
+                                                           : FaceMood::Calm;
+    return livingFace(a.anim.time, a.anim.seed ? a.anim.seed : uint32_t(a.id) + 1u, mood, false);
+}
+
 void Game::addCharacter(const Actor& a, const Look& look) {
     static const HumanoidAnimator animator;
     thread_local Pose pose;
@@ -2066,6 +2082,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const auto& inv = model.inverseBind;
     const int boneBase = int(renderer_->bones.size());
     for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
+    if (model.face.active()) appendFaceBones(model.face, faceOf(a), Mat4(renderer_->bones[size_t(boneBase + model.face.headBone)]), renderer_->bones);
     const float camDist = length(a.anim.pos - camera_.eye);
     const float pixels = characterPixels(anim.scale, camDist);
     const int lod = fx.lod = characterLod(pixels, fx.lod, opts_.characterLod);

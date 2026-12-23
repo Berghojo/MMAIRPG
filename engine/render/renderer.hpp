@@ -124,6 +124,7 @@ struct RenderSettings {
     bool shadows = true, ssao = true, ssr = true, bloom = true, fxaa = true, sharpen = true, grass = true, vegetation = true;
     bool city = true;
     bool authoredScene = false;
+    bool skinScatter = true;
     float shadowDistance = 280.0f;
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
@@ -155,6 +156,7 @@ struct RenderSettings {
     float glassInteriorDistance = 140.0f;
 
     bool shadowsOn() const { return shadows && !playtestLighting; }
+    bool skinScatterOn() const { return skinScatter && !playtestLighting; }
     bool ssaoOn() const { return ssao && !playtestLighting; }
     bool ssrOn() const { return ssr && !playtestLighting && !studio; }
     bool bloomOn() const { return bloom && !playtestLighting; }
@@ -234,6 +236,10 @@ public:
     void setFacePaint(GpuTexture paint, int layers) {
         facePaint_ = std::move(paint);
         facePaintLayers_ = layers;
+    }
+    void setFaceRelief(GpuTexture relief, int layers) {
+        faceRelief_ = std::move(relief);
+        faceReliefLayers_ = layers;
     }
     void setCharacterMaterials(MaterialArrays m);
     void setUndercityMaterials(MaterialArrays m);
@@ -348,8 +354,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_, faceRelief_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0, faceReliefLayers_ = 0;
     MaterialArrays charMaterials_;
     MaterialArrays underMaterials_;
     GpuTexture shadowMap_;
@@ -370,7 +376,7 @@ private:
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
 
     std::unique_ptr<Shader> marker_;
-    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;

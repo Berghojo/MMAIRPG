@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -80,6 +81,7 @@ struct GameOptions {
     float turnaroundArmForwardDegrees = 0.0f;
     float turnaroundElbowDegrees = 0.0f;
     float turnaroundLeanDegrees = 0.0f;
+    std::optional<FacePose> facePose;
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     int armorTier = 0;
@@ -159,12 +161,14 @@ private:
         StowReach reach = StowReach::None;  // holster of the main weapon (draw animation)
         mm::Skeleton skel;                  // the archetype's fitted humanoid skeleton
         std::vector<mm::Mat4> inverseBind;
+        FaceRig face;
     };
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
     static void addRigidPart(Model& model, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
+    FacePose faceOf(const Actor& a) const;
     void updateCamera(float dt);
     void spawnEffects();
     void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
@@ -300,8 +304,8 @@ private:
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::MaterialArrays undercity;
-        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint;
-        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0, facePaintLayers = 0;
+        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint, faceRelief;
+        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0, facePaintLayers = 0, faceReliefLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
     std::array<float, CHARACTER_LAYERS> scannedCharacterTile_{};

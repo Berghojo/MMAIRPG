@@ -1106,7 +1106,7 @@ void checkSkinned(const game::CharacterLod& lod) {
             int sum = 0;
             for (int k = 0; k < 4; ++k) {
                 sum += s.weight[k];
-                CHECK(s.bone[k] < bones);
+                CHECK(s.bone[k] < bones + size_t(game::FACE_BONES));
             }
             CHECK_EQ(sum, 255);
         }
@@ -1778,6 +1778,109 @@ TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {
 }
 
 // ---- MakeHuman hair cards
+
+namespace {
+struct LivingHead {
+    game::CharacterModel model;
+    explicit LivingHead(game::Archetype archetype) : model(game::buildCharacter(game::archetypeAppearance(archetype), {2, &testJobs()})) {}
+
+    std::vector<Mat4> palette(const game::FacePose& face) const {
+        std::vector<Mat4> bones(model.skel.size());
+        game::appendFaceBones(model.face, face, Mat4{}, bones);
+        return bones;
+    }
+    static Vec3 skinned(const MeshData& mesh, size_t i, const std::vector<Mat4>& bones) {
+        const MeshVertex& v = mesh.vertices[i];
+        Vec3 out;
+        for (int k = 0; k < 4; ++k) out += bones[mesh.skin[i].bone[k]].transformPoint({v.px, v.py, v.pz}) * (float(mesh.skin[i].weight[k]) / 255.0f);
+        return out;
+    }
+    /** Angle between the edges of the upper and the lower lid straight ahead of the eye, seen from its middle. */
+    float lidGap(size_t side, const game::FacePose& face) const {
+        constexpr float EDGE = 0.05f, STRAIGHT_AHEAD = 0.3f;
+        const std::vector<Mat4> bones = palette(face);
+        const game::EyeOpening& eye = model.face.eyes[side];
+        const MeshData& skin = model.lods[0].slots[game::SKIN];
+        auto height = [](Vec3 r) { return std::atan2(r.y, std::hypot(r.x, r.z)); };
+        float upper = 0, lower = 0;
+        int uppers = 0, lowers = 0;
+        for (size_t i = 0; i < skin.vertices.size(); ++i) {
+            const Vec3 rest = Vec3{skin.vertices[i].px, skin.vertices[i].py, skin.vertices[i].pz} - eye.centre;
+            if (rest.z < 0 || length(rest) > 1.25f * eye.radius || std::abs(std::atan2(rest.x, rest.z)) > STRAIGHT_AHEAD) continue;
+            const float now = height(skinned(skin, i, bones) - eye.centre);
+            if (std::abs(height(rest) - eye.top) < EDGE) upper += now, ++uppers;
+            if (std::abs(height(rest) - eye.bottom) < EDGE) lower += now, ++lowers;
+        }
+        return uppers && lowers ? upper / float(uppers) - lower / float(lowers) : 0.0f;
+    }
+};
+}  // namespace
+
+TEST("Gesicht: Lider schliessen beim Blinzeln, die Ruhemiene verformt nichts, Gewichte bleiben gueltig") {
+    if (!game::humanBodyAvailable()) return;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
+        const LivingHead head(archetype);
+        CHECK(head.model.face.active());
+        if (!head.model.face.active()) return;
+        const std::vector<Mat4> rest = head.palette({});
+        CHECK_EQ(rest.size(), head.model.skel.size() + size_t(game::FACE_BONES));
+        for (int slot : {game::SKIN, game::EYES, game::LASH}) {
+            const MeshData& mesh = head.model.lods[0].slots[size_t(slot)];
+            float worst = 0;
+            bool valid = true;
+            for (size_t i = 0; i < mesh.vertices.size(); ++i) {
+                int sum = 0;
+                for (int k = 0; k < 4; ++k) sum += mesh.skin[i].weight[k], valid = valid && mesh.skin[i].bone[k] < rest.size();
+                valid = valid && sum == 255;
+                const MeshVertex& v = mesh.vertices[i];
+                worst = std::max(worst, length(LivingHead::skinned(mesh, i, rest) - Vec3{v.px, v.py, v.pz}));
+            }
+            CHECK(valid);
+            CHECK(worst < 1e-4f);
+        }
+        for (size_t side = 0; side < 2; ++side) {
+            const float open = head.lidGap(side, {}), shut = head.lidGap(side, {.blink = 1});
+            CHECK(open > 0.25f);
+            CHECK(shut < 0.15f * open);
+        }
+    }
+}
+
+TEST("Gesicht: Kiefer bewegt das Kinn, nicht Nase und Hals") {
+    if (!game::humanBodyAvailable()) return;
+    const LivingHead head(game::Archetype::Hero);
+    const std::vector<Mat4> open = head.palette({.jaw = 1});
+    const game::FaceRig& face = head.model.face;
+    const MeshData& skin = head.model.lods[0].slots[game::SKIN];
+    float chin = 0, elsewhere = 0;
+    for (size_t i = 0; i < skin.vertices.size(); ++i) {
+        const MeshVertex& v = skin.vertices[i];
+        const Vec3 r = Vec3{v.px, v.py, v.pz} - face.mouth;
+        const float moved = length(LivingHead::skinned(skin, i, open) - Vec3{v.px, v.py, v.pz});
+        if (std::abs(r.x) < 0.01f && r.y < -0.02f && r.y > -0.04f && r.z > -0.03f) chin = std::max(chin, moved);
+        if (r.y > 0.03f || r.y < -0.12f) elsewhere = std::max(elsewhere, moved);
+    }
+    CHECK(chin > 0.008f);
+    CHECK(elsewhere < 0.0025f);
+}
+
+TEST("Gesicht: lebende Miene ist deterministisch, blinzelt regelmaessig und bleibt in ihren Grenzen") {
+    for (uint32_t seed : {1u, 77u, 4242u}) {
+        int blinks = 0;
+        bool shut = false;
+        for (int frame = 0; frame < 60 * 60; ++frame) {
+            const float time = float(frame) / 60.0f;
+            const game::FacePose face = game::livingFace(time, seed, game::FaceMood::Calm, frame % 2 == 0);
+            CHECK_EQ(face.gazeYaw, game::livingFace(time, seed, game::FaceMood::Calm, false).gazeYaw);
+            const bool inRange = face.blink >= 0 && face.blink <= 1 && face.jaw >= 0 && face.jaw <= 1 && std::abs(face.gazeYaw) < 0.3f;
+            if (!inRange) CHECK(inRange);
+            if (face.blink > 0.8f && !shut) ++blinks;
+            shut = face.blink > 0.8f;
+        }
+        CHECK(blinks >= 10 && blinks <= 30);
+    }
+    CHECK(game::livingFace(3.0f, 5u, game::FaceMood::Dead, false).blink > 0.8f);
+}
 
 namespace {
 bool isStripVertex(const MeshVertex& v) { return v.r == 255; }

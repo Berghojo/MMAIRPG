@@ -40,7 +40,7 @@ class Strips:
             if roll:
                 out = Matrix.Rotation(roll, 3, tangent) @ out
             side = tangent.cross(out)
-            half = 0.5 * width * (0.80 + 0.20 * smoothstep(0.0, 0.3, t)) * (1.0 - taper * t * t)
+            half = 0.5 * width * (0.38 + 0.62 * smoothstep(0.0, 0.28, t)) * (1.0 - taper * t * t)
             for c in columns:
                 self.vertices.append(p + side * (c * half) + out * (bow * half * (1.0 - c * c)))
                 self.texture.append((self.number + EDGE + (0.5 + 0.5 * c) * (1.0 - 2.0 * EDGE), t))

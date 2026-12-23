@@ -55,6 +55,13 @@ README.md (German) describes features and architecture; this file covers how to 
   `--studio --nackt --turnaround --licht voll --showcase <n> --camera 12,3,0.5`.
 - Faces have their own paint layer `assets/human/face_paint.dds` (`tools/paint_face.py`: brow hairs, lid folds, lip creases, flush, pores; texture
   unit **24**, `paintFace` in shaders_mesh.hpp). `FACE_ORIGIN` / `FACE_SPAN` there and `FACE_PAINT_ORIGIN` / `FACE_PAINT_SPAN` in the shader must match.
+- Skin: `assets/human/face_relief.dds` (`tools/sculpt_face_relief.py`: pores, lines, lip creases as a height in mm; unit **25**, same canvas as
+  face_paint, `faceRelief` in shaders_mesh.hpp) replaces most of the photo relief on the face. `SKIN_SCATTER_FS` (shaders_post.hpp,
+  `RenderSettings::skinScatter`, off on potato/low) softens the light on skin; skin marks itself in the alpha of the direct target (`skinMark`,
+  glsl.hpp) and puts its gloss into the ambient target so highlights stay sharp.
+- Living faces: `game/content/face_rig.*` adds `FACE_BONES` (lids, eyes, jaw, mouth corners, brows) behind the skeleton in every bone palette
+  (`appendFaceBones`), measured on the fitted head (`faceRigOf`), weights given in `bindFace` at the end of `buildCharacter` (LOD 0 and 1).
+  `livingFace(time, seed, mood, speaking)` is a pure function. Hold a face with `--miene blinzeln|laecheln|zorn|schmerz|reden|blick`.
 - Class hair (`tools/blender/hair/hair_{cropped,swept_back,ponytail}.py`) is a dark scalp cap under a few hundred thin open strips combed
   along an authored growth direction (`hair_strips.py`: `Strips.add`, `scalp_strips`, `under_hair`; repeatable, no seeds), at most 14000
   triangles at LOD0. The UV layer `strip` holds strip number + 0..1 across and 0 (root) .. 1 (tip) along; `.mmm` version 2 carries it,

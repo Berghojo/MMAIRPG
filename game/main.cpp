@@ -109,6 +109,7 @@ void usage() {
         "  --studio                  neutrales Fotostudio: einfarbiger Hintergrund, festes Licht von der Kamera aus, ohne Gelaende,\n"
         "                            Stadt, Wasser, Nebel und Effekte (Figurenvergleich, tools/concept_compare.sh)\n"
         "  --glb-figuren             alte generierte glb-Figuren statt des modellierten Koerpers mit Blender-Ruestung\n"
+        "  --miene <name>            haelt alle Gesichter: ruhig, blinzeln, laecheln, zorn, schmerz, reden, blick\n"
         "  --turnaround              Showcase-Figuren in der Pose der Konzeptblaetter: Arme ausgestreckt, ohne Waffen\n"
         "  --armwinkel <grad>        Turnaround-Pose: Arme so weit vom Koerper abgespreizt (Standard 43, T-Pose 90)\n"
         "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
@@ -120,6 +121,17 @@ void usage() {
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --no-hud");
+}
+
+game::FacePose heldFace(const std::string& name) {
+    if (name == "blinzeln") return {.blink = 1};
+    if (name == "laecheln") return {.squint = 0.2f, .smile = 1, .browRaise = 0.3f};
+    if (name == "zorn") return {.squint = 0.4f, .frown = 1};
+    if (name == "schmerz") return {.squint = 0.95f, .jaw = 0.4f, .frown = 1};
+    if (name == "reden") return {.jaw = 0.8f, .browRaise = 0.4f};
+    if (name == "blick") return {.gazeYaw = 0.3f, .gazePitch = 0.1f};
+    if (name != "ruhig") std::fprintf(stderr, "unbekannte Miene %s, nehme ruhig\n", name.c_str());
+    return {};
 }
 
 Args parse(int argc, char** argv) {
@@ -210,6 +222,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--studio") a.game.studio = true;
         else if (k == "--licht" && i + 1 < argc) a.game.playtestLighting = std::string(argv[++i]) != "voll";
         else if (k == "--glb-figuren") a.game.glbCharacters = true;
+        else if (k == "--miene") a.game.facePose = heldFace(val());
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;
         else if (k == "--ruestung") {
@@ -238,7 +251,7 @@ Args parse(int argc, char** argv) {
             const std::string v = val();
             const int style = mm::findArtStyle(v == "concept" ? "konzept" : v);
             if (style < 0) {
-                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D|E|F, standard|konzept|aetherhaven)\n", v.c_str());
+                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D|E|F|G, standard|konzept|aetherhaven|messing)\n", v.c_str());
                 std::exit(2);
             }
             a.game.artStyle = style;

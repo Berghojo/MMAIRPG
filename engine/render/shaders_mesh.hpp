@@ -235,7 +235,7 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;
@@ -248,6 +248,8 @@ layout(binding = 19) uniform sampler2DArray u_skinUnderwear;
 layout(binding = 20) uniform sampler2DArray u_skinUnderwearNormal;
 uniform int u_underwearLayers;
 layout(binding = 24) uniform sampler2DArray u_facePaint;
+layout(binding = 25) uniform sampler2DArray u_faceRelief;
+uniform int u_faceReliefLayers;
 uniform int u_facePaintLayers;
 layout(binding = 21) uniform sampler2DArray u_uAlbedo;
 layout(binding = 22) uniform sampler2DArray u_uNormal;
@@ -576,17 +578,38 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
 const vec2 FACE_PAINT_ORIGIN = vec2(0.72, 0.343);
 const float FACE_PAINT_SPAN = 0.28;
 
+const float FACE_RELIEF_STRENGTH = 1.7;
+const float FACE_RELIEF_BORDER = 0.06;
+const float PHOTO_RELIEF_ON_FACE = 0.30;
+
+vec2 pointOnFace() { return ((v_uv - FACE_PAINT_ORIGIN) / FACE_PAINT_SPAN).yx; }
+
+bool insideFace(vec2 onFace) { return all(greaterThanEqual(onFace, vec2(0.0))) && all(lessThanEqual(onFace, vec2(1.0))); }
+
+/** The hand-laid pores and lines replace most of the photographed relief, fading out at the edge of the face canvas. */
+vec3 faceRelief(vec3 photoRelief) {
+  vec2 onFace = pointOnFace();
+  vec2 relief = texture(u_faceRelief, vec3(onFace, v_detail.x)).xy;
+  if (int(v_detail.x) >= u_faceReliefLayers || !insideFace(onFace)) return photoRelief;
+  vec2 toBorder = min(onFace, 1.0 - onFace) / FACE_RELIEF_BORDER;
+  float share = clamp(min(toBorder.x, toBorder.y), 0.0, 1.0);
+  vec3 laid = unpackTangent(relief, FACE_RELIEF_STRENGTH);
+  return vec3(mix(photoRelief.xy, photoRelief.xy * PHOTO_RELIEF_ON_FACE + laid.xy, share), photoRelief.z);
+}
+
 void paintFace(inout vec3 albedo, inout float browCoverage) {
-  vec2 onFace = ((v_uv - FACE_PAINT_ORIGIN) / FACE_PAINT_SPAN).yx;
+  vec2 onFace = pointOnFace();
   vec4 paint = texture(u_facePaint, vec3(onFace, v_detail.x));
-  if (int(v_detail.x) >= u_facePaintLayers || any(lessThan(onFace, vec2(0.0))) || any(greaterThan(onFace, vec2(1.0)))) return;
+  if (int(v_detail.x) >= u_facePaintLayers || !insideFace(onFace)) return;
   albedo *= paint.rgb * 2.0;
   browCoverage = paint.a;
 }
 
 const float IRIS_SATURATION = 0.58;
 const float IRIS_BRIGHTNESS = 0.80;
-const float STUBBLE_CELLS_PER_UV = 1100.0;
+const float STUBBLE_CELLS_PER_UV = 2300.0;
+const float MOUTH_INTERIOR_SHADE = 0.05;
+const float MOUTH_INTERIOR_OCCLUSION = 0.17;
 const float STUBBLE_COVERAGE = 0.6;
 const float GROWN_BEARD_COVERAGE = 0.92;
 const float UNDERWEAR_EDGE_RANGE = 0.012;
@@ -769,6 +792,7 @@ void main() {
     s.rough = clamp(s.rough + 0.06 * wear, 0.3, 0.95);
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
+    s.albedo *= mix(MOUTH_INTERIOR_SHADE, 1.0, smoothstep(0.0, MOUTH_INTERIOR_OCCLUSION, v_ao));
     if (v_beard > 0.004) {
       vec2 stubbleCell = v_detail.x >= 0.0 ? v_uv * STUBBLE_CELLS_PER_UV : v_tri.xy * 900.0 + v_tri.z * 700.0;
       float grain = 0.5 + 0.5 * th_noised(stubbleCell).x;
@@ -790,6 +814,7 @@ void main() {
         float lod = textureQueryLod(u_skinNormal, v_uv).x;
         tn = unpackTangent(texture(u_skinNormal, vec3(v_uv, v_detail.x)).xy, 1.12 * (1.0 - 0.5 * smoothstep(3.0, 7.0, lod)));
       }
+      tn = faceRelief(tn);
       float muscle = mod(floor(v_surface.w * 0.5), 256.0) / 255.0;
       if (muscle > 0.0) {
         vec3 muscleRelief = unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle * 0.80);
@@ -1059,7 +1084,7 @@ void main() {
   }
   if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);
   if (any(isnan(ambient)) || any(isinf(ambient))) ambient = vec3(0.0);
-  o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);
+  o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), type == 4 && underwear < 0.5 ? skinMark(s.albedo) : 1.0);
   o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
   o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
 }

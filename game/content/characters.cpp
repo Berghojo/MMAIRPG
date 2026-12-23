@@ -71,7 +71,7 @@ float fieldAt(const std::vector<Layer>& layers, Vec3 p, const Layer* skip, bool 
     return d;
 }
 
-constexpr float HAIRLINE_FADE = 0.012f;
+constexpr float HAIRLINE_FADE = 0.012f, STRIP_ROOT_SHADOW = 0.009f;
 constexpr float HAIR_NORMAL_STEP = 0.003f;
 constexpr float STRAY_HAIR_SHARE = 0.1f;
 constexpr float FACIAL_HAIR_LEAST_AO = 0.6f;
@@ -143,6 +143,7 @@ void hairShadow(const Sculptor& S, MeshData& skin) {
             hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
         }
         if (hi.y < minHairY) continue;
+        const float reach = strips ? STRIP_ROOT_SHADOW : fade;
         const float lowestShadow = strips ? lo.y - fade : S.mh->eyeMid.y - 0.02f;
         for (MeshVertex& v : skin.vertices) {
             if (v.py < lowestShadow) continue;
@@ -153,7 +154,7 @@ void hairShadow(const Sculptor& S, MeshData& skin) {
                 const Vec3 d = vp - hp;
                 best2 = std::min(best2, dot(d, d));
             }
-            const float t = std::clamp(1.0f - std::sqrt(best2) / fade, 0.0f, 1.0f);
+            const float t = std::clamp(1.0f - std::sqrt(best2) / reach, 0.0f, 1.0f);
             v.r = std::max(v.r, uint8_t(std::lround(255.0f * t * t * (3.0f - 2.0f * t))));
         }
     }
@@ -1645,6 +1646,19 @@ void appendGarments(const std::vector<std::pair<int, MeshData>>& parts, Characte
     }
 }
 
+void bindLivingFace(const Sculptor& S, CharacterModel& m) {
+    m.face = faceRigOf(*S.mh, S.r.head);
+    const int firstFaceBone = int(S.B.size());
+    const bool bearded = S.look.facialHair() != FacialHair::None;
+    for (int lod = 0; lod < std::min(m.lodCount, CHARACTER_LODS - 1); ++lod) {
+        auto& slots = m.lods[size_t(lod)].slots;
+        bindFace(m.face, FacePart::Skin, firstFaceBone, slots[SKIN]);
+        bindFace(m.face, FacePart::Eyes, firstFaceBone, slots[EYES]);
+        bindFace(m.face, FacePart::Lashes, firstFaceBone, slots[LASH]);
+        if (bearded) bindFace(m.face, FacePart::Beard, firstFaceBone, slots[HAIR]);
+    }
+}
+
 }  // namespace
 
 CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
@@ -1809,6 +1823,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     m.vents = std::move(S.vents);
     m.skel = S.mh ? S.mh->skel : S.r.skel;
     for (const Mat4& b : S.B) m.inverseBind.push_back(b.inverse());
+    if (S.mh) bindLivingFace(S, m);
     return m;
 }
 

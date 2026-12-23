@@ -7,6 +7,7 @@
 #include "engine/anim/skeleton.hpp"
 #include "engine/render/mesh.hpp"
 #include "game/content/appearance.hpp"
+#include "game/content/face_rig.hpp"
 
 namespace mm {
 class JobSystem;
@@ -69,6 +70,7 @@ struct CharacterModel {
     /** humanoidRig() hierarchy; MakeHuman bodies refit its offsets to their own proportions. */
     mm::Skeleton skel;
     std::vector<mm::Mat4> inverseBind;  // skinning matrix = animated world * inverseBind
+    FaceRig face;
 };
 
 /**
