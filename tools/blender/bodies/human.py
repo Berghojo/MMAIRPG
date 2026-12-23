@@ -21,14 +21,14 @@ from mm_sculpt import Body, grab, inflate, landmark_front, limb, relax, smoothst
 HUMAN_RENDER_VERTICES = 14517
 TORSO = ("pelvis", "spine", "chest")
 TORSO_AND_GIRDLE = TORSO + ("shoulder_l", "shoulder_r", "neck")
-SHOULDER_INSET = {"female": 0.0, "male": 0.054}
+SHOULDER_INSET = {"female": 0.016, "male": 0.054}
 ARM_LENGTH = {"female": 0.97, "male": 0.95}
 HEAD_SCALE = {"female": 0.92, "male": 0.87}
 TORSO_LENGTH = {"female": 0.95, "male": 0.93}
 ARMS = ("upperarm_l", "upperarm_r", "forearm_l", "forearm_r")
 NIPPLE_LIFT = 0.028
 NIPPLE_LIFT_REACH = (0.1, 0.1, 0.2)
-BUST_PROJECTION = 0.072
+BUST_PROJECTION = 0.044
 BUST_UPPER, BUST_LOWER, BUST_MEDIAL, BUST_LATERAL = 0.125, 0.064, 0.086, 0.066
 BUST_PROFILE_EXPONENTS = np.array([[1.50, 1.48], [2.1, 0.72], [1.85, 1.55], [1.8, 1.6]])
 BUST_HANG = 0.042
@@ -220,13 +220,13 @@ def sculpt_female(body, flat_chest):
     throat(body, 0.0065)
     shoulders(body, trapezius_lift=0.010, deltoid=0.011, neck_slimming=0.011)
     clavicles(body, 0.0085)
-    arms(body, biceps=0.92, triceps=0.91, forearm=0.90, wrist=0.92)
+    arms(body, biceps=1.06, triceps=1.07, forearm=1.06, wrist=1.0)
     centre = torso_centre(body, TORSO)
-    torso(body, [(0.86, 1.0, 1.04, 1.02), (0.92, 0.96, 1.07, 1.02), (0.98, 0.93, 0.93, 0.98), (1.04, 0.93, 0.87, 0.96), (1.10, 0.96, 0.94, 0.98),
+    torso(body, [(0.86, 1.0, 1.04, 1.02), (0.92, 0.96, 1.07, 1.02), (0.98, 0.95, 0.99, 0.98), (1.04, 0.95, 0.95, 0.97), (1.10, 0.97, 0.97, 0.98),
                  (1.17, 1.0, 1.04, 1.0), (1.25, 1.0, 1.0, 1.0)], TORSO, centre)
     glutes(body)
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.06, 1.02, 0.90), (0.20, 0.98, 1.04, 0.96, 0.82), (0.44, 0.91, 0.94, 0.89, 0.79),
-                                     (0.68, 0.86, 0.86, 0.86, 0.80), (0.88, 0.89, 0.87, 0.91, 0.86), (1.0, 0.95, 0.92, 0.97, 0.92)],
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.05, 1.02, 0.98), (0.20, 1.00, 1.05, 1.00, 0.95), (0.44, 0.97, 1.01, 0.97, 0.95),
+                                     (0.68, 0.94, 0.97, 0.94, 0.92), (0.88, 0.94, 0.94, 0.95, 0.92), (1.0, 0.96, 0.95, 0.98, 0.95)],
          ("thigh_l",))
     limb(body, "shin_l", "foot_l", [(0.0, 0.95, 0.92, 0.97, 0.92), (0.12, 1.0, 1.0, 1.0, 1.0)], ("shin_l",), fade=0.08)
     calves(body, back=1.18, out=1.08, inward=1.06)

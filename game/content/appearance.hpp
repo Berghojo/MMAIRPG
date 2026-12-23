@@ -56,7 +56,7 @@ int paletteSize(ColourSlot c, Species s);
 /** sRGB colour of a palette entry (for UI swatches). */
 mm::Vec3 paletteColour(ColourSlot c, Species s, int index);
 
-enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Ponytail, Undercut, SidePart, Curls, Count };
+enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Ponytail, Undercut, SidePart, Curls, Choppy, Bob, Tied, Count };
 enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, Count };
 
 // Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).

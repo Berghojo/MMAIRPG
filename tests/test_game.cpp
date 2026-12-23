@@ -1210,8 +1210,21 @@ bool mostlyOutsideSkin(size_t sunken, size_t vertices) { return sunken * 100 <= 
 
 }
 
+namespace {
+/** A class figure in the sculpted armour that stays available beside the modelled class sets. */
+game::Appearance sculptedArmourLook(game::Archetype archetype) {
+    using game::Archetype;
+    game::Appearance look = game::archetypeAppearance(archetype);
+    const std::array<int, 4> worn = archetype == Archetype::Vanguard ? std::array<int, 4>{game::IT_PLATED_HORN, game::IT_GREAVES, game::IT_PLATE_BOOTS, game::IT_WINGED_PAULDRONS}
+                                    : archetype == Archetype::Reaver ? std::array<int, 4>{game::IT_LEATHER_ARMOUR, game::IT_PLATED_TROUSERS, game::IT_SPLINT_BOOTS, game::IT_CRESTED_PAULDRONS}
+                                    : std::array<int, 4>{game::IT_GUNNER_JACKET, game::IT_PLATED_TROUSERS, game::IT_GUNNER_BOOTS, game::IT_CRESTED_PAULDRONS};
+    for (int item : worn) CHECK(game::equip(look, item));
+    return look;
+}
+}  // namespace
+
 TEST("Ruestung: Platten stehen vom Koerper ab, starr gebunden, mit Fuellung") {
-    game::Appearance a = game::archetypeAppearance(game::Archetype::Vanguard);
+    game::Appearance a = sculptedArmourLook(game::Archetype::Vanguard);
     game::sculpt::Sculptor S(a);
     game::sculpt::sculptCharacter(S);
     int plates = 0, samples = 0;
@@ -1276,7 +1289,7 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
         });
         return c;
     };
-    auto count = [&](Archetype a, int bone, int slot) { return countLook(game::archetypeAppearance(a), bone, slot); };
+    auto count = [&](Archetype a, int bone, int slot) { return countLook(sculptedArmourLook(a), bone, slot); };
     for (int s = 0; s < 2; ++s) {
         // Klinge: tassets (leather top lame, metal lames), thigh straps and pouches, all on the thigh
         const Count lames = count(Archetype::Reaver, r.thigh[size_t(s)], game::METAL);
@@ -1302,8 +1315,11 @@ TEST("Ruestung: Einsinktiefe - jedes modellierte Stueck sinkt kaum in den Koerpe
     constexpr float WORST_SINK = 0.03f, SINK_SHARE_PERCENT = 7.0f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
     bool allFit = true;
-    for (int arch = 0; arch < 8; ++arch) {
-        game::sculpt::Sculptor S(game::archetypeAppearance(game::Archetype(arch)));
+    std::vector<game::Appearance> looks;
+    for (int arch = 0; arch < game::CLASS_LOOKS; ++arch) looks.push_back(game::archetypeAppearance(game::Archetype(arch)));
+    for (game::Archetype arch : {game::Archetype::Hero, game::Archetype::Vanguard, game::Archetype::Reaver}) looks.push_back(sculptedArmourLook(arch));
+    for (size_t arch = 0; arch < looks.size(); ++arch) {
+        game::sculpt::Sculptor S(looks[arch]);
         game::sculpt::sculptCharacter(S);
         if (!S.mh) continue;
         for (const auto& m : S.modelled) {
@@ -1317,7 +1333,7 @@ TEST("Ruestung: Einsinktiefe - jedes modellierte Stueck sinkt kaum in den Koerpe
             }
             const float share = m.soup.p.empty() ? 0.0f : 100.0f * float(sunk) / float(m.soup.p.size());
             if (report && (worst > BODY_SINK_TOLERANCE || share > 0.0f))
-                std::printf("fit arch %d bone %d slot %d verts %zu worst %.1f mm sunk %.1f %%\n", arch, m.bone, m.slot, m.soup.p.size(), double(worst) * 1000.0, double(share));
+                std::printf("fit arch %zu bone %d slot %d verts %zu worst %.1f mm sunk %.1f %%\n", arch, m.bone, m.slot, m.soup.p.size(), double(worst) * 1000.0, double(share));
             allFit = allFit && worst <= WORST_SINK && share <= SINK_SHARE_PERCENT;
         }
     }
@@ -1351,7 +1367,7 @@ TEST("Ruestung: Einsinktiefe - jedes modellierte Stueck sinkt kaum in den Koerpe
 TEST("Ruestung: Rueckenplatte der Klinge, Halsberge des Bollwerks, Beintaschen am Becken mitgefuehrt") {
     using game::Archetype;
     const auto& r = game::humanoidRig();
-    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Reaver)), bw(game::archetypeAppearance(Archetype::Vanguard));
+    game::sculpt::Sculptor kl(sculptedArmourLook(Archetype::Reaver)), bw(sculptedArmourLook(Archetype::Vanguard));
     game::sculpt::sculptCharacter(kl);
     game::sculpt::sculptCharacter(bw);
     // Klinge: plate behind the chest (back plate), lames behind the spine
@@ -1471,6 +1487,24 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
     }
 }
 
+TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet und je LOD sparsamer") {
+    constexpr size_t FEWEST_NEAR_TRIANGLES = 1000;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
+        const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
+        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_SHADE_PAULDRONS; ++item) {
+            const game::GarmentAsset* garment = game::garmentFor(item, archetype == game::Archetype::Gunslinger, body);
+            CHECK(garment != nullptr);
+            if (!garment) continue;
+            std::array<size_t, 3> triangles{};
+            for (int lod = 0; lod < garment->model.lodCount; ++lod)
+                for (const auto& part : garment->model.parts) triangles[size_t(lod)] += part.lods[size_t(lod)].triangles();
+            CHECK_EQ(garment->model.lodCount, 3);
+            CHECK(triangles[0] >= FEWEST_NEAR_TRIANGLES);
+            CHECK(triangles[1] < triangles[0] && triangles[2] < triangles[1]);
+        }
+    }
+}
+
 TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Feldscher, Klinge, Schuetze)") {
     using game::Archetype;
     const game::Appearance sch = game::archetypeAppearance(Archetype::Hero), bw = game::archetypeAppearance(Archetype::Vanguard),
@@ -1479,26 +1513,20 @@ TEST("Klassen: Aussehen nach der Konzeptzeichnung, acht Figuren (Bollwerk, Felds
     CHECK(fs.s(game::SL_BUILD) >= 0.5f && kl.s(game::SL_BUILD) >= 0.5f);  // Feldscherin and Klinge are women
     CHECK(sch.s(game::SL_BUILD) < 0.5f);                                   // the Schuetze is a man
     CHECK(sch.weapon() == game::Weapon::Rifle && sch.item(game::EQ_BACKPACK) == game::ITEM_NONE && sch.item(game::EQ_HEAD) == game::IT_GUNNER_HAT);
-    CHECK(sch.item(game::EQ_SHOULDERS) == game::IT_CRESTED_PAULDRONS);
-    CHECK((game::equippedItem(sch, game::EQ_TOP).variant & (game::TV_TASSETS | game::TV_CROSS_HARNESS)) == (game::TV_TASSETS | game::TV_CROSS_HARNESS));
     CHECK(bw.offhand() == game::Offhand::TowerShield && bw.weapon() == game::Weapon::Hammer && bw.item(game::EQ_HEAD) == game::ITEM_NONE);
-    CHECK(game::equippedItem(bw, game::EQ_TOP).variant & game::TV_HORN);
-    CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_TOP) == game::IT_SHORT_FIELD_COAT);
-    CHECK((game::equippedItem(fs, game::EQ_TOP).variant & (game::TV_ARMBAND | game::TV_MEDKIT)) == (game::TV_ARMBAND | game::TV_MEDKIT));
+    CHECK(fs.weapon() == game::Weapon::LanternStaff && fs.item(game::EQ_HEAD) == game::IT_GOGGLES);
     CHECK(kl.weapon() == game::Weapon::Cleaver && kl.offhand() == game::Offhand::Cleaver);
-    // the other sex of each class: same weapons, the women in revealing short or plated tops, the men covered
     const std::pair<Archetype, Archetype> pairs[] = {{Archetype::Hero, Archetype::Gunslinger}, {Archetype::Vanguard, Archetype::Shieldmaiden},
                                                      {Archetype::Surgeon, Archetype::Mender}, {Archetype::Reaver, Archetype::Striker}};
     for (const auto& [man, woman] : pairs) {
         const game::Appearance m = game::archetypeAppearance(man), w = game::archetypeAppearance(woman);
         CHECK(m.s(game::SL_BUILD) < 0.5f && w.s(game::SL_BUILD) >= 0.5f);
         CHECK(m.weapon() == w.weapon() && m.offhand() == w.offhand());
-        CHECK(game::equippedItem(w, game::EQ_TOP).variant & (game::TV_BARE_MIDRIFF | game::TV_PLUNGE));
-        CHECK(!(game::equippedItem(m, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF));
-        CHECK(game::equippedItem(w, game::EQ_TOP).piece == game::equippedItem(m, game::EQ_TOP).piece);  // same garment family
+        for (game::EquipSlot slot : {game::EQ_TOP, game::EQ_TROUSERS, game::EQ_SHOES, game::EQ_SHOULDERS}) {
+            CHECK(game::isModelledSetItem(m.item(slot)));
+            CHECK_EQ(m.item(slot), w.item(slot));
+        }
     }
-    for (Archetype a : {Archetype::Shieldmaiden, Archetype::Striker})  // one big shoulder plate
-        CHECK(game::equippedItem(game::archetypeAppearance(a), game::EQ_SHOULDERS).variant & game::SV_ASYMMETRIC);
     // the tower shield rides on the forearm and has a holster on the back like every other weapon
     const game::CharacterModel& m = allCharacters()[size_t(Archetype::Vanguard)];
     const auto& rig = game::humanoidRig();
@@ -2069,7 +2097,7 @@ bool hasNoLooseHairShreds(const MeshData& hair) {
 }
 }  // namespace
 
-TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lose Reste") {
+TEST("Haare: Schuetzen-Frisuren bleiben je LOD im Budget und ohne lose Reste") {
     constexpr size_t MAX_HAIR_TRIANGLES[] = {14000, 3600, 500};
     constexpr int BUDGETED_LODS = int(std::size(MAX_HAIR_TRIANGLES));
     constexpr float MAX_SHADING_BEND_DEGREES = 14.0f;
@@ -2080,7 +2108,26 @@ TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lo
             CHECK(hair.indices.size() / 3 <= MAX_HAIR_TRIANGLES[std::min(lod, BUDGETED_LODS - 1)]);
             CHECK(hasNoLooseHairShreds(hair));
         }
+    }
+    for (game::Hair strands : {game::Hair::Cropped, game::Hair::Ponytail}) {
+        game::Appearance look = bareHeadedLook(game::Archetype::Hero);
+        look.styles[size_t(game::StyleCategory::Hair)] = uint8_t(strands);
+        const game::CharacterModel m = game::buildCharacter(look, {1, &testJobs()});
         CHECK(medianShadingBendDegrees(m.lods[0].slots[game::HAIR]) < MAX_SHADING_BEND_DEGREES);
+    }
+}
+
+TEST("Haare: kantige Frisuren sind feste Straehnen mit wenigen Dreiecken") {
+    constexpr size_t MAX_CHUNKY_TRIANGLES = 4200;
+    for (game::Hair chunky : {game::Hair::Choppy, game::Hair::Bob, game::Hair::Tied}) {
+        game::Appearance look = bareHeadedLook(game::Archetype::Hero);
+        look.styles[size_t(game::StyleCategory::Hair)] = uint8_t(chunky);
+        look.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(game::FacialHair::None);
+        const game::CharacterModel m = game::buildCharacter(look, {1, &testJobs()});
+        const MeshData& hair = m.lods[0].slots[game::HAIR];
+        CHECK(!hair.indices.empty());
+        CHECK(hair.indices.size() / 3 <= MAX_CHUNKY_TRIANGLES);
+        CHECK(std::none_of(hair.vertices.begin(), hair.vertices.end(), isStripVertex));
     }
 }
 
@@ -2200,7 +2247,8 @@ TEST("Haare: ein modellierter Hut behaelt sein Hutvolumen unsichtbar, und das Ha
 }
 
 TEST("Haare: Zopf ist am Band gerafft, in der Mitte voll, laeuft spitz aus und haengt von Kopf zu Brust") {
-    const game::Appearance a = bareHeadedLook(game::Archetype::Gunslinger);
+    game::Appearance a = bareHeadedLook(game::Archetype::Gunslinger);
+    a.styles[size_t(game::StyleCategory::Hair)] = uint8_t(game::Hair::Tied);
     game::sculpt::Sculptor S(a);
     const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
     const MeshData& hair = m.lods[0].slots[game::HAIR];
@@ -3400,7 +3448,9 @@ TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere V
 }
 
 TEST("Ausruestung: Teilfarben - je Stueck bis zu 4 Kanaele, kodiert, begrenzt, nur fuer das Stueck") {
-    game::Appearance a = game::archetypeAppearance(game::Archetype::Surgeon);  // field coat (cloth), leather trousers, boots
+    game::Appearance bareHeaded = game::archetypeAppearance(game::Archetype::Surgeon);
+    bareHeaded.equipment[game::EQ_HEAD] = game::ITEM_NONE;
+    game::Appearance a = bareHeaded;
     const auto coat = game::pieceChannels(a.item(game::EQ_TOP));
     CHECK(coat[0] == game::CLOTH && coat[1] == game::TRIM && coat[2] == game::CLOTH2 && coat[3] == game::LEATHER);
     const auto hose = game::pieceChannels(a.item(game::EQ_TROUSERS));
@@ -3411,7 +3461,7 @@ TEST("Ausruestung: Teilfarben - je Stueck bis zu 4 Kanaele, kodiert, begrenzt, n
     a.pieceColours[game::EQ_TOP][0] = 3;  // the coat in cloth colour 2, its brass in trim colour 0
     a.pieceColours[game::EQ_TOP][1] = 1;
     a.pieceColours[game::EQ_SHOULDERS][2] = 200;  // clamped to the palette end
-    a.pieceColours[game::EQ_HEAD][0] = 2;  // no head item: cleared
+    a.pieceColours[game::EQ_HEAD][0] = 2;
     a.sanitize();
     CHECK_EQ(int(a.pieceColours[game::EQ_HEAD][0]), 0);
     CHECK_EQ(int(a.pieceColours[game::EQ_SHOULDERS][2]), game::paletteSize(game::colourOf(game::pieceChannels(game::IT_PAULDRONS)[2]), a.species));
@@ -3427,7 +3477,7 @@ TEST("Ausruestung: Teilfarben - je Stueck bis zu 4 Kanaele, kodiert, begrenzt, n
     CHECK(game::Appearance::decode(a.encode(), b));
     CHECK(a == b);
     CHECK_EQ(a.encode().size(), game::archetypeAppearance(game::Archetype::Surgeon).encode().size() + 6);
-    CHECK(a.hash() == game::archetypeAppearance(game::Archetype::Surgeon).hash());  // same shape: the mesh is shared
+    CHECK(a.hash() == bareHeaded.hash());  // same shape: the mesh is shared
     std::vector<uint8_t> bad = a.encode();
     bad[bad.size() - 2] = 250;  // channel key out of range
     CHECK(!game::Appearance::decode(bad, b));
@@ -6170,14 +6220,16 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
         float eyeLow, eyeHigh, mouthLow, mouthHigh, referenceHeight, referenceWidth;
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
-    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.19347f, 0.12615f},
-                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.20923f, 0.14530f}};
+    const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
+    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.20522f, 0.12855f},
+                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.21576f, 0.15104f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};
         const FaceMeasures face = measureFace(game::buildHumanBody(look));
         CHECK(face.eyeDistanceOverFace > band.eyeLow && face.eyeDistanceOverFace < band.eyeHigh);
         CHECK(face.eyeToMouthOverFaceLength > band.mouthLow && face.eyeToMouthOverFaceLength < band.mouthHigh);
+        if (report) std::printf("head %.5f x %.5f\n", double(face.headHeight), double(face.headWidth));
         CHECK(std::abs(face.headHeight / band.referenceHeight - 1.0f) < HEAD_SIZE_TOLERANCE);
         CHECK(std::abs(face.headWidth / band.referenceWidth - 1.0f) < HEAD_SIZE_TOLERANCE);
     }
@@ -6711,7 +6763,7 @@ TEST("Klassen: keine schwebenden Schnallen und Zehenkappen am Fussknochen") {
             }
         }
     }
-    for (game::Archetype a : {game::Archetype::Hero, game::Archetype::Vanguard}) {
+    for (game::Archetype a : {game::Archetype::Gunslinger, game::Archetype::Vanguard}) {
         const game::CharacterModel& m = allCharacters()[size_t(a)];
         int footBound = 0;
         for (int s : {game::METAL, game::TRIM}) {

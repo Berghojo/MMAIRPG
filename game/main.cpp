@@ -251,7 +251,7 @@ Args parse(int argc, char** argv) {
             const std::string v = val();
             const int style = mm::findArtStyle(v == "concept" ? "konzept" : v);
             if (style < 0) {
-                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D|E|F|G, standard|konzept|aetherhaven|messing)\n", v.c_str());
+                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D|E|F|G|H, standard|konzept|aetherhaven|messing|lowpoly)\n", v.c_str());
                 std::exit(2);
             }
             a.game.artStyle = style;

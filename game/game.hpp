@@ -53,7 +53,7 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
-    int artStyle = 5;
+    int artStyle = 7;
     MapId startMap = MapId::Innenstadt;
     int lightsDemo = 0;
     double walkerStartSeconds = -1;
@@ -412,7 +412,7 @@ private:
     std::vector<mm::Mat4> partScratch_;  // world matrices of the rigid parts of the character being drawn
     float frameDt_ = 0;
     void hitStop(int actorId, float seconds);
-    float hours_ = 16.5f, timeScale_ = 1;
+    float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
     // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)
     std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{};

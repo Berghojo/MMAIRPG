@@ -24,6 +24,9 @@ constexpr uint8_t P(Weapon p) { return uint8_t(p); }
 constexpr uint8_t P(Offhand p) { return uint8_t(p); }
 
 // Armour values stay small (a full heavy set ~45, i.e. hits x0.69); light clothing is 0-4 per piece.
+/** Variant of a hand-modelled class set: above every variant bit of the sculpted pieces, so the look stays unique. */
+constexpr uint32_t modelledSet(uint32_t number) { return number << 28; }
+
 // clang-format off
 constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {ITEM_NONE, EQ_HEAD, "NICHTS", 0, 0, CLOTH, -1, {}, ALL, ANY_CLASS},
@@ -123,6 +126,22 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_CORSAIR_BOOTS,     EQ_SHOES,     "KORSAREN-OVERKNEES",     P(Footwear::HighBoots), FV_BUCKLES | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, H | R, CK},
     {IT_AETHER_PACK,       EQ_BACKPACK,  "AETHER-TANK",            P(Back::AetherPack), 0, METAL, -1, {.armor = 2, .maxStamina = 12, .staminaRegen = 1.08f, .capacity = 4}, ALL, CF},
     {IT_STEAM_THRUSTER,    EQ_BACKPACK,  "DAMPFDUESENPACK",        P(Back::Thruster), 0, METAL, -1, {.armor = 3, .moveSpeed = 1.04f, .capacity = 5}, ALL, CK},
+    {IT_MARKSMAN_COAT, EQ_TOP, "SCHARFSCHUETZENMANTEL", P(Torso::Jacket), modelledSet(1), CLOTH, -1, {.armor = 9, .crit = 0.03f}, H, CS},
+    {IT_MARKSMAN_TROUSERS, EQ_TROUSERS, "SCHARFSCHUETZENHOSE", P(Legwear::Trousers), modelledSet(1), LEATHER, -1, {.armor = 4, .moveSpeed = 1.01f}, H, CS},
+    {IT_MARKSMAN_BOOTS, EQ_SHOES, "SCHARFSCHUETZENSTIEFEL", P(Footwear::Boots), modelledSet(1), LEATHER, -1, {.armor = 5}, H, CS},
+    {IT_MARKSMAN_PAULDRONS, EQ_SHOULDERS, "SCHARFSCHUETZENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(1), METAL, -1, {.armor = 7}, H, CS},
+    {IT_BULWARK_COAT, EQ_TOP, "WALLPANZER", P(Torso::Jacket), modelledSet(2), METAL, -1, {.armor = 17, .maxHp = 12, .moveSpeed = 0.96f}, H, CB},
+    {IT_BULWARK_TROUSERS, EQ_TROUSERS, "WALLBEINSCHIENEN", P(Legwear::Trousers), modelledSet(2), METAL, -1, {.armor = 10, .moveSpeed = 0.98f}, H, CB},
+    {IT_BULWARK_BOOTS, EQ_SHOES, "WALLSTIEFEL", P(Footwear::Boots), modelledSet(2), METAL, -1, {.armor = 7}, H, CB},
+    {IT_BULWARK_PAULDRONS, EQ_SHOULDERS, "WALLSCHULTERN", P(Shoulders::Pauldrons), modelledSet(2), METAL, -1, {.armor = 9, .maxHp = 8}, H, CB},
+    {IT_MEDIC_COAT, EQ_TOP, "WUNDARZTMANTEL", P(Torso::Jacket), modelledSet(3), CLOTH, -1, {.armor = 8, .staminaRegen = 1.06f}, H, CF},
+    {IT_MEDIC_TROUSERS, EQ_TROUSERS, "WUNDARZTHOSE", P(Legwear::Trousers), modelledSet(3), LEATHER, -1, {.armor = 4}, H, CF},
+    {IT_MEDIC_BOOTS, EQ_SHOES, "WUNDARZTSTIEFEL", P(Footwear::Boots), modelledSet(3), LEATHER, -1, {.armor = 5}, H, CF},
+    {IT_MEDIC_PAULDRONS, EQ_SHOULDERS, "WUNDARZTSCHULTERN", P(Shoulders::Pauldrons), modelledSet(3), METAL, -1, {.armor = 6, .maxStamina = 6}, H, CF},
+    {IT_SHADE_COAT, EQ_TOP, "SCHATTENWAMS", P(Torso::Jacket), modelledSet(4), LEATHER, -1, {.armor = 8, .crit = 0.04f}, H, CK},
+    {IT_SHADE_TROUSERS, EQ_TROUSERS, "SCHATTENHOSE", P(Legwear::Trousers), modelledSet(4), LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, H, CK},
+    {IT_SHADE_BOOTS, EQ_SHOES, "SCHATTENSTIEFEL", P(Footwear::Boots), modelledSet(4), LEATHER, -1, {.armor = 5}, H, CK},
+    {IT_SHADE_PAULDRONS, EQ_SHOULDERS, "SCHATTENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(4), METAL, -1, {.armor = 6, .crit = 0.02f}, H, CK},
 };
 // clang-format on
 

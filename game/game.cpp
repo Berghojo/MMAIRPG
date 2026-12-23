@@ -36,6 +36,7 @@ using namespace mm;
 /** Showcase figures are copies outside the simulation: negative ids (sim ids are positive) name their archetype. */
 constexpr int SHOWCASE_ID = -100;
 constexpr float PAINTED_SKY_CLOUD_COVERAGE = 0.0f;
+constexpr float PAINTED_SUN_SIDE = 0.75f;
 constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
 constexpr float TRANSIT_DRAW_DISTANCE = 260.0f;
@@ -2562,11 +2563,12 @@ void Game::render(float dt) {
                 env_.lampLevel = 1.65f;
                 env_.haze = 0.045f;
             } else {
-                env_.sunDir = authoredMap_.scene.sunDir;
+                if (mm::artStyle(opts_.artStyle).paintedSky) env_.sunDir = normalize(Vec3{env_.sunDir.x, env_.sunDir.y, std::copysign(PAINTED_SUN_SIDE, authoredMap_.scene.sunDir.z)});
+                else env_.sunDir = authoredMap_.scene.sunDir;
             }
-            env_.fogTint = authoredMap_.scene.fogColor;
+            if (!mm::artStyle(opts_.artStyle).paintedSky || map_.id == MapId::Atoxic) env_.fogTint = authoredMap_.scene.fogColor;
             env_.cloudCoverage = PAINTED_SKY_CLOUD_COVERAGE;
-            env_.fogDensity = authoredMap_.scene.fogDensity * 220.0f;
+            if (!mm::artStyle(opts_.artStyle).paintedSky || map_.id == MapId::Atoxic) env_.fogDensity = authoredMap_.scene.fogDensity * 220.0f;
         }
     }
     renderer_->dynamicLights.clear();

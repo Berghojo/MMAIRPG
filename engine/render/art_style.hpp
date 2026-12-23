@@ -60,6 +60,11 @@ struct ArtStyle {
     float rimFloor = 0.0f;
     float edgeWear = 0.0f;
 
+    float facet = 0.0f;
+    float flatPaint = 0.0f;
+    float lightSteps = 0.0f;
+    bool paintedSky = false;
+
     float skySaturation = 1.0f;
     Vec3 skyHorizon{1, 1, 1};
     float skyHorizonGlow = 0.0f;
@@ -90,9 +95,10 @@ struct StyleUbo {
     float bloomStrength, bloomThreshold, bloomKnee, skyHorizonGlow;
     float splitLow, splitHigh;
     int tonemapper, toneCurve;
+    float facet, flatPaint, lightSteps, paintedSky;
 };
 static_assert(sizeof(Vec3) == 12, "StyleUbo packs a Vec3 and a float into one std140 vec4");
-static_assert(sizeof(StyleUbo) == 224, "StyleUbo mirrors the std140 Style block in glsl::HEADER");
+static_assert(sizeof(StyleUbo) == 240, "StyleUbo mirrors the std140 Style block in glsl::HEADER");
 
 const std::vector<ArtStyle>& artStyles();
 int artStyleCount();

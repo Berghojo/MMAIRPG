@@ -29,7 +29,7 @@ constexpr Vec3 LAYOUT_MOUTH{0, 0.028f, 0.0985f}, LAYOUT_MOUTH_CORNER{0.0245f, 0.
 constexpr float LARGEST_JAW_ANGLE = 13.0f * DEGREES;
 constexpr float CHIN_BLEND = 0.016f, CHEEK_BLEND = 0.034f, JAW_FRONT_BLEND = 0.055f;
 constexpr float CHIN_DROP = 0.055f, THROAT_DROP = 0.105f;
-constexpr float LIP_LINE_RISE = 0.0011f, LIP_SPLIT = 0.0006f, LIP_FACING = 0.0030f, LIP_THICKNESS = 0.005f, MOUTH_POCKET_HEIGHT = 0.022f, MOUTH_BACK = 0.014f;
+constexpr float LIP_LINE_RISE = 0.0011f, LIP_SPLIT = 0.0006f, LIP_FACING = 0.0030f, LIP_THICKNESS = 0.005f, MOUTH_POCKET_HEIGHT = 0.022f, MOUTH_BACK = 0.014f, CHEEK_CURVE = 0.020f;
 constexpr float CORNER_REACH = 0.021f, CORNER_SHARE = 0.75f;
 constexpr float BROW_REACH_ACROSS = 0.024f, BROW_REACH_UP = 0.013f, BROW_SHARE = 0.85f;
 constexpr Vec3 SMILE_PULL{0.0050f, 0.0050f, -0.0030f};
@@ -116,7 +116,8 @@ void addMouthShares(const FaceRig& rig, Vec3 p, Vec3 normal, std::vector<FaceSha
 
 bool insideMouth(const FaceRig& rig, Vec3 p, Vec3 normal) {
     const Vec3 r = p - rig.mouth;
-    return std::abs(r.x) < 1.1f * rig.mouthHalfWidth && std::abs(r.y) < MOUTH_POCKET_HEIGHT && (r.z < -MOUTH_BACK || (r.z < -LIP_THICKNESS && normal.z < 0.25f));
+    const float aside = std::abs(r.x) / rig.mouthHalfWidth;
+    return aside < 1.1f && std::abs(r.y) < MOUTH_POCKET_HEIGHT && (r.z < -MOUTH_BACK - CHEEK_CURVE * aside * aside || (r.z < -LIP_THICKNESS && normal.z < 0.25f && aside < 0.9f));
 }
 
 void addBrowShare(const FaceRig& rig, Vec3 p, std::vector<FaceShare>& shares) {

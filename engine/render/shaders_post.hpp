@@ -132,6 +132,12 @@ vec4 clouds(vec3 dir) {
   for (int i = 0; i < 5; i++) { n += a * th_noised(q).x; q = q * 2.03 + 7.1; a *= 0.5; }
   float cov = u_seed.w;
   float dens = smoothstep(0.35 - cov, 0.85 - cov, n * 0.5 + 0.5);
+  if (style.paintedSky > 0.5) {
+    float cover = smoothstep(0.62 - cov, 0.70 - cov, n * 0.5 + 0.5);
+    float crown = smoothstep(0.74 - cov, 0.80 - cov, n * 0.5 + 0.5);
+    vec3 lit = skyRadiance(vec3(1.0, 0.0, 0.0), 0.0) * 0.5 + u_sunColor.rgb * 0.11;
+    return vec4(mix(lit * 0.80, lit * 1.20, crown), cover * 0.85 * smoothstep(0.04, 0.2, dir.y));
+  }
   // light: density sampled a bit towards the sun
   vec2 ps = p + u_sunDir.xz * 0.06;
   float n2 = 0.0; a = 0.5; q = ps;

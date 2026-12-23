@@ -502,7 +502,9 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
                         sizeof(plateau));
 }
 
-const ArtStyle& Renderer::activeStyle() const { return settings.studio ? defaultArtStyle() : settings.style; }
+const ArtStyle& Renderer::activeStyle() const { return settings.studio && settings.style.facet <= 0.0f ? defaultArtStyle() : settings.style; }
+
+bool Renderer::usesCustomSky() const { return hasCustomSky_ && !settings.studio && !activeStyle().paintedSky; }
 
 void Renderer::uploadStyleUniforms() {
     StyleUbo ubo = styleUniforms(activeStyle());
@@ -772,7 +774,7 @@ void Renderer::drawGlass() {
     ibl_->prefilter().bind(8);
     pbrGlass_->use()
         .setFloat("u_glassInterior", settings.glassInteriorDistance)
-        .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
+        .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ : 0.0f);
     drawPbrBatches(pbrGlassBatches_, pbrGlassInst_, pbrGlassOffset_, PbrPass::Glass);
     if (skinLayers_ > 0) skinDetail_.bind(5);
     terrain_->materials().aux.bind(8);
@@ -784,10 +786,10 @@ void Renderer::runCompute(const Camera& cam, const Environment& env, const Frame
     {
         GpuScope g(timers_, "Atmosphaere");
         stats_.skyUpdated = atmosphere_->update(env.sunDir);
-        const GpuTexture& envTex = (hasCustomSky_ && !settings.studio) ? customSky_ : atmosphere_->lut();
+        const GpuTexture& envTex = usesCustomSky() ? customSky_ : atmosphere_->lut();
         ibl_->updateFromEquirect(envTex, iblBounce_, iblIntensity_, stats_.skyUpdated);
     }
-    if (hasCustomSky_ && !settings.studio) customSky_.bind(7);
+    if (usesCustomSky()) customSky_.bind(7);
     else atmosphere_->lut().bind(7);
     gaslight_->bindEmpty();  // SSBO 7/8 + haze unit 15 always valid
     if (f.gasLights) {
@@ -972,7 +974,7 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
         resolve_->use()
             .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)
-            .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
+            .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ : 0.0f);
         drawFullscreen();
     }
     if (settings.ssrOn()) {

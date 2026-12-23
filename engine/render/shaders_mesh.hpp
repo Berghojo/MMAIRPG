@@ -597,12 +597,18 @@ vec3 faceRelief(vec3 photoRelief) {
   return vec3(mix(photoRelief.xy, photoRelief.xy * PHOTO_RELIEF_ON_FACE + laid.xy, share), photoRelief.z);
 }
 
-void paintFace(inout vec3 albedo, inout float browCoverage) {
+const float PAINTED_BROW_MIP = 4.2;
+const vec2 PAINTED_BROW_END = vec2(0.176, 0.190);
+float paintedBrow(vec2 onFace) {
+  float solid = smoothstep(0.12, 0.26, textureLod(u_facePaint, vec3(onFace, v_detail.x), PAINTED_BROW_MIP).a);
+  return solid * (1.0 - smoothstep(PAINTED_BROW_END.x, PAINTED_BROW_END.y, abs(onFace.x - 0.5)));
+}
+void paintFace(inout vec3 albedo, inout float browCoverage, bool painted) {
   vec2 onFace = pointOnFace();
   vec4 paint = texture(u_facePaint, vec3(onFace, v_detail.x));
   if (int(v_detail.x) >= u_facePaintLayers || !insideFace(onFace)) return;
   albedo *= paint.rgb * 2.0;
-  browCoverage = paint.a;
+  browCoverage = painted ? paintedBrow(onFace) : paint.a;
 }
 
 const float IRIS_SATURATION = 0.58;
@@ -711,6 +717,15 @@ float strandsResolvedAt(float pixel) {
   return max(STRANDS_PER_STRIP * exp2(-halvings), FEWEST_STRANDS);
 }
 
+const float LOCK_TAPER_START = 0.45;
+HairStrand chunkyLock(vec2 uv) {
+  float t = clamp(uv.y, 0.0, 1.0);
+  float across = 2.0 * fract(uv.x) - 1.0;
+  float halfWidth = 1.0 - 0.9 * pow(smoothstep(LOCK_TAPER_START, 1.0, t), 1.5);
+  vec2 h = strandHash(floor(uv.x), 3.0);
+  return HairStrand(abs(across) <= halfWidth, 0.0, 0.82 + 0.36 * h.x);
+}
+
 /** One hair strip: v_uv.x = strip number + 0..1 across, v_uv.y = 0 root .. 1 tip. Single strands with their own root and
  * length, drawn together towards the tip; farther away fewer and broader ones, so a strand always spans some pixels. */
 HairStrand strandAt(vec2 uv, float pixel) {
@@ -740,8 +755,22 @@ HairStrand strandAt(vec2 uv, float pixel) {
   return nearest;
 }
 
+const float PAINTED_SKIN_MIP_BIAS = 2.5;
+const float PAINTED_SKIN_SOFTNESS = 0.22;
+const float SKIN_FACET_SHARE = 0.30;
+const float HAIR_FACET_SHARE = 0.80;
+const float PAINTED_HAIR_RIM = 0.15;
+bool keepsDetail(int type) { return type >= 1 && type <= 3; }
+vec3 paintedNormal(int type) {
+  vec3 smoothNormal = normalize(v_normal) * (gl_FrontFacing || type == 9 ? 1.0 : -1.0);
+  if (type == 9 && dot(smoothNormal, u_camPos.xyz - v_world) < 0.0) smoothNormal = -smoothNormal;
+  float share = type == 10 ? 0.0 : type == 4 ? SKIN_FACET_SHARE : type == 9 ? HAIR_FACET_SHARE : 1.0;
+  return facetNormal(smoothNormal, v_world, style.facet * share);
+}
+
 void main() {
   vec3 N = normalize(v_normal);
+  bool painted = lowPoly() && !keepsDetail(int(v_material.z + 0.5));
   bool stripHair = int(v_material.z + 0.5) == 9 && v_detail.x < 0.0 && v_beard > 0.5;
   float stripPixel = length(vec2(dFdx(v_uv.x), dFdy(v_uv.x)));
   if (!gl_FrontFacing && !stripHair) N = -N;
@@ -772,7 +801,7 @@ void main() {
   float underwear = 0.0;
   vec3 hairTangent = vec3(0.0);
   float hairShiftJitter = 0.0;
-  if (v_surface.x >= 0.0 && !uvRelief) {
+  if (v_surface.x >= 0.0 && !uvRelief && !painted) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
     surfaceRelief(s, N, nL, v_surface.z);
   }
@@ -805,9 +834,9 @@ void main() {
       s.translucency *= 1.0 - 0.8 * st;
     }
     if (v_detail.x >= 0.0) {
-      vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
+      vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x), painted ? PAINTED_SKIN_MIP_BIAS : 0.0);
       s.albedo *= d.rgb * 2.0;
-      paintFace(s.albedo, d.a);
+      paintFace(s.albedo, d.a, painted);
       s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.36, 0.24, 0.20), v_faceBlend.y * 0.72);
       vec3 tn = vec3(0.0, 0.0, 1.0);
       if (mod(v_surface.w, 2.0) >= 0.5) {
@@ -854,7 +883,7 @@ void main() {
     s.translucency = 0.15;
   } else if (stripHair) {
     hairTangent = strandTangent(N, v_world, v_uv);
-    HairStrand strand = strandAt(v_uv, stripPixel);
+    HairStrand strand = painted ? chunkyLock(v_uv) : strandAt(v_uv, stripPixel);
     if (!strand.covered) discard;
     N = normalize(N + cross(hairTangent, N) * (strand.across * STRAND_ROUNDNESS));
     s.albedo *= strand.tone;
@@ -1047,14 +1076,18 @@ void main() {
     }
     s.N = N;
   }
-  if (type >= 1 && type <= 3) conceptWear(s, type, curv, N);
-  s.N = styleNormal(N);
+  if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
+  s.N = painted ? paintedNormal(type) : styleNormal(N);
+  if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
-  if (v_material.w >= 0.0) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
-  if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
+  if (v_material.w >= 0.0 && !painted) applyWetness(s, v_world, type == 2 ? 0.15 : type == 4 ? 0.3 : type == 10 ? 0.0 : 0.8, false);
+  if (painted) {
+    s.rough = max(s.rough, type == 4 ? 0.8 : 0.0);
+    shadePainted(s, v_world, type == 4 ? PAINTED_SKIN_SOFTNESS : 0.0, direct, ambient);
+  } else if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
   else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);
-  else shade(s, v_world, direct, ambient);
+  else shadeDetailed(s, v_world, direct, ambient);
   // ---- undercity: anything in the buried works (negative seed: walls always, every instance during a run).
   // No sun or moon reaches it (even with shadows off or beyond the cascades); the sky light is only what
   // seeps down the shafts, warmed by soot and haze; gas and furnace light come from emissives / lights.
@@ -1066,9 +1099,9 @@ void main() {
   direct += styleRim(s.N, v_world) * s.ao;
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
-  if (type != 4 && type != 7 && type != 9 && type != 10) direct += conceptLight(s, v_world);
-  if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01) direct += characterFillLight(s, v_world, type);
-  if (type <= 4 || type == 9 || type == 11) {
+  if (type != 4 && type != 7 && type != 9 && type != 10 && !painted) direct += conceptLight(s, v_world);
+  if ((type <= 4 || type == 9 || type == 11) && v_material.y <= 0.01 && !painted) direct += characterFillLight(s, v_world, type);
+  if ((type <= 4 || type == 9 || type == 11) && !painted) {
     vec3 nonEmissive = max(direct - s.emissive, vec3(0.0));
     float peak = max(nonEmissive.r, max(nonEmissive.g, nonEmissive.b));
     if (peak > 0.95) {

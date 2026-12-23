@@ -58,6 +58,38 @@ constexpr GarmentEntry GARMENTS[] = {
     {IT_DREADNOUGHT_PLATE, Fit::Masculine, "outfits/bollwerk_undersuit_m"},
     {IT_DREADNOUGHT_PLATE, Fit::Feminine, "outfits/bollwerk_undersuit_f"},
     {IT_PLATE_BUSTIER, Fit::Feminine, "outfits/bollwerk_bustier_f"},
+    {IT_MARKSMAN_COAT, Fit::Masculine, "outfits/set_schuetze_coat_m"},
+    {IT_MARKSMAN_COAT, Fit::Feminine, "outfits/set_schuetze_coat_f"},
+    {IT_MARKSMAN_TROUSERS, Fit::Masculine, "outfits/set_schuetze_trousers_m"},
+    {IT_MARKSMAN_TROUSERS, Fit::Feminine, "outfits/set_schuetze_trousers_f"},
+    {IT_MARKSMAN_BOOTS, Fit::Masculine, "outfits/set_schuetze_boots_m"},
+    {IT_MARKSMAN_BOOTS, Fit::Feminine, "outfits/set_schuetze_boots_f"},
+    {IT_MARKSMAN_PAULDRONS, Fit::Masculine, "outfits/set_schuetze_pauldrons_m"},
+    {IT_MARKSMAN_PAULDRONS, Fit::Feminine, "outfits/set_schuetze_pauldrons_f"},
+    {IT_BULWARK_COAT, Fit::Masculine, "outfits/set_bollwerk_coat_m"},
+    {IT_BULWARK_COAT, Fit::Feminine, "outfits/set_bollwerk_coat_f"},
+    {IT_BULWARK_TROUSERS, Fit::Masculine, "outfits/set_bollwerk_trousers_m"},
+    {IT_BULWARK_TROUSERS, Fit::Feminine, "outfits/set_bollwerk_trousers_f"},
+    {IT_BULWARK_BOOTS, Fit::Masculine, "outfits/set_bollwerk_boots_m"},
+    {IT_BULWARK_BOOTS, Fit::Feminine, "outfits/set_bollwerk_boots_f"},
+    {IT_BULWARK_PAULDRONS, Fit::Masculine, "outfits/set_bollwerk_pauldrons_m"},
+    {IT_BULWARK_PAULDRONS, Fit::Feminine, "outfits/set_bollwerk_pauldrons_f"},
+    {IT_MEDIC_COAT, Fit::Masculine, "outfits/set_feldscher_coat_m"},
+    {IT_MEDIC_COAT, Fit::Feminine, "outfits/set_feldscher_coat_f"},
+    {IT_MEDIC_TROUSERS, Fit::Masculine, "outfits/set_feldscher_trousers_m"},
+    {IT_MEDIC_TROUSERS, Fit::Feminine, "outfits/set_feldscher_trousers_f"},
+    {IT_MEDIC_BOOTS, Fit::Masculine, "outfits/set_feldscher_boots_m"},
+    {IT_MEDIC_BOOTS, Fit::Feminine, "outfits/set_feldscher_boots_f"},
+    {IT_MEDIC_PAULDRONS, Fit::Masculine, "outfits/set_feldscher_pauldrons_m"},
+    {IT_MEDIC_PAULDRONS, Fit::Feminine, "outfits/set_feldscher_pauldrons_f"},
+    {IT_SHADE_COAT, Fit::Masculine, "outfits/set_klinge_coat_m"},
+    {IT_SHADE_COAT, Fit::Feminine, "outfits/set_klinge_coat_f"},
+    {IT_SHADE_TROUSERS, Fit::Masculine, "outfits/set_klinge_trousers_m"},
+    {IT_SHADE_TROUSERS, Fit::Feminine, "outfits/set_klinge_trousers_f"},
+    {IT_SHADE_BOOTS, Fit::Masculine, "outfits/set_klinge_boots_m"},
+    {IT_SHADE_BOOTS, Fit::Feminine, "outfits/set_klinge_boots_f"},
+    {IT_SHADE_PAULDRONS, Fit::Masculine, "outfits/set_klinge_pauldrons_m"},
+    {IT_SHADE_PAULDRONS, Fit::Feminine, "outfits/set_klinge_pauldrons_f"},
 };
 
 bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }
@@ -265,6 +297,8 @@ const GarmentAsset* cachedGarment(int item, bool feminine) {
     if (inserted) it->second = loadGarment(name);
     return it->second ? &*it->second : nullptr;
 }
+
+bool isModelledSetItem(int item) { return item >= IT_MARKSMAN_COAT && item <= IT_SHADE_PAULDRONS; }
 
 const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body) {
     const GarmentAsset* g = cachedGarment(item, feminine);

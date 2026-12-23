@@ -240,6 +240,36 @@ ArtStyle brassEveningStyle() {
     return s;
 }
 
+ArtStyle lowPolyStyle() {
+    ArtStyle s;
+    s.key = "H";
+    s.name = "Lowpoly";
+    s.alias = "lowpoly";
+    s.summary = "Handbemaltes Lowpoly: sichtbare Facetten, gestuftes Licht, gemaltes Metall, klarer Himmel";
+    s.tonemapper = Tonemapper::Painted;
+    s.facet = 1.0f;
+    s.flatPaint = 0.8f;
+    s.lightSteps = 0.6f;
+    s.paintedSky = true;
+    s.saturation = 1.04f;
+    s.ambient = 2.9f;
+    s.exposure = 1.4f;
+    s.shadowTint = {0.95f, 0.95f, 1.08f};
+    s.highlightTint = {1.05f, 1.0f, 0.93f};
+    s.contrast = 1.02f;
+    s.bloomStrength = 0.10f;
+    s.bloomThreshold = 1.8f;
+    s.bloomKnee = 0.5f;
+    s.vignette = 0.2f;
+    s.fogDensityDay = 1.1f;
+    s.haze = 0.8f;
+    s.cloudCoverage = 0.16f;
+    s.rim = 0.45f;
+    s.rimColour = {1.0f, 0.88f, 0.70f};
+    s.rimPower = 3.0f;
+    return s;
+}
+
 std::string lowercase(std::string text) {
     for (char& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
     return text;
@@ -259,7 +289,7 @@ float smoothstepf(float edge0, float edge1, float x) {
 
 const std::vector<ArtStyle>& artStyles() {
     static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle(),
-                                                  cyberpunkOverdriveStyle(), aetherhavenStyle(), brassEveningStyle()};
+                                                  cyberpunkOverdriveStyle(), aetherhavenStyle(), brassEveningStyle(), lowPolyStyle()};
     return presets;
 }
 
@@ -328,6 +358,9 @@ std::string validateArtStyle(const ArtStyle& s) {
         {"rimPower", within(s.rimPower, 1.0f, 8.0f)},
         {"rimFloor", within(s.rimFloor, 0.0f, 0.5f)},
         {"edgeWear", within(s.edgeWear, 0.0f, 2.0f)},
+        {"facet", within(s.facet, 0.0f, 1.0f)},
+        {"flatPaint", within(s.flatPaint, 0.0f, 1.0f)},
+        {"lightSteps", within(s.lightSteps, 0.0f, 1.0f)},
         {"skySaturation", within(s.skySaturation, 0.0f, 2.0f)},
         {"skyHorizon", within(s.skyHorizon, 0.0f, 2.0f)},
         {"skyHorizonGlow", within(s.skyHorizonGlow, 0.0f, 1.0f)},
@@ -366,6 +399,10 @@ StyleUbo styleUniforms(const ArtStyle& s) {
     u.vignetteInner = s.vignetteInner;
     u.vignetteColour = s.vignetteColour;
     u.umberPull = s.umberPull;
+    u.facet = s.facet;
+    u.flatPaint = s.flatPaint;
+    u.lightSteps = s.lightSteps;
+    u.paintedSky = s.paintedSky ? 1.0f : 0.0f;
     u.albedoDetail = s.albedoDetail;
     u.normalStrength = s.normalStrength;
     u.roughnessBias = s.roughnessBias;

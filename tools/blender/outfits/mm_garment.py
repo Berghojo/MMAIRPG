@@ -594,7 +594,7 @@ class Garment:
                     continue
                 for slot, tris in mm_export.triangles_by_slot(obj, depsgraph, mathutils.Matrix(identity.tolist())).items():
                     for corners in tris:
-                        for p in corners:
+                        for p, *_ in corners:
                             found.setdefault((lod, slot, (round(p.x, 6), round(p.y, 6), round(p.z, 6))), obj)
         return found
 

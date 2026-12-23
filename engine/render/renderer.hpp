@@ -277,6 +277,7 @@ private:
     void applySettings();
     void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
     const ArtStyle& activeStyle() const;
+    bool usesCustomSky() const;
     void uploadStyleUniforms();
     struct DynamicList {
         std::vector<const DynamicInstance*> sorted;
