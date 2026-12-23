@@ -17,6 +17,7 @@ BELLY_TOP, BELLY_BOTTOM = -0.035, -0.24
 BACK_TOP, BACK_BOTTOM = 0.145, -0.035
 PLATE = 0.0045
 BASE_LIFT = 0.015
+FLANK_START, FLANK_TOP, FLANK_TOP_LIFT, FLANK_LIFT = 0.70, 0.135, -0.004, 0.002
 LAME_STARTS = (0.0, 0.28, 0.56)
 LAME_LENGTH = 0.44
 
@@ -49,6 +50,17 @@ def back_plate(u, v):
     return torso_point(a, BACK_TOP + (BACK_BOTTOM - BACK_TOP) * vv, BASE_LIFT + 0.004 * math.sin(math.pi * u)), torso_normal(a)
 
 
+def flank(side):
+    """Laced leather side panel: tucked under both plates and lying on the body along its upper edge."""
+    def surface(u, v):
+        a = side * (FLANK_START + (math.pi - 2 * FLANK_START) * u)
+        dip = 0.050 * math.sin(math.pi * u)
+        y = FLANK_TOP - dip * (1 - v) + (BELLY_BOTTOM - FLANK_TOP) * v
+        settled = min(1.0, v / 0.35)
+        return torso_point(a, y, FLANK_TOP_LIFT + (FLANK_LIFT - FLANK_TOP_LIFT) * settled), torso_normal(a)
+    return surface
+
+
 def edge(surface, v, count, lift):
     path = []
     for k in range(count + 1):
@@ -76,7 +88,10 @@ def build(lod):
                 point, normal = surface(u, 0.5)
                 trim.append(rivet(lifted(point, normal, PLATE), normal, 0.0034))
     model.add("plates", "PRIMARY", plates)
+    for side in (1.0, -1.0):
+        straps.append(shell(flank(side), d["across"], d["along"], 0.003))
     if not d["rim"]:
+        model.add("straps", "STRAP", straps)
         return
     spine = []
     for k in range(9):

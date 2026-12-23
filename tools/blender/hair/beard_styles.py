@@ -23,10 +23,11 @@ LAYOUT_EYE_Y, LAYOUT_EYE_Z = 0.1, 0.078
 LIPS_CENTRE, LIPS_HALF = -0.0325, (0.0290, 0.0095)
 CHIN = -0.060
 LODS = [
-    {"roots": 3000, "steps": 2, "broad": 1.0},
-    {"roots": 1300, "steps": 1, "broad": 1.7},
-    {"roots": 260, "steps": 1, "broad": 3.4},
+    {"roots": 1900, "steps": 2, "broad": 1.2},
+    {"roots": 850, "steps": 1, "broad": 2.0},
+    {"roots": 180, "steps": 1, "broad": 3.4},
 ]
+THICKER_AT_MOUTH = 3
 STYLES = {
     "beard_short": {"length": 0.012, "chin": 0.004, "width": 0.0015, "lift": 0.0026, "jaw": True},
     "beard_groomed": {"length": 0.016, "chin": 0.010, "width": 0.0017, "lift": 0.0036, "jaw": True},
@@ -106,6 +107,18 @@ def beard_density(style, side, down, azimuth, normal):
     return smoothstep(line + 0.003, line - 0.009, down)
 
 
+def at_mouth(side, down):
+    return in_moustache(side, down) or (side < 0.037 and -0.066 < down < -0.022)
+
+
+def beard_roots(count):
+    """Even roots over the head, then a denser second sowing that only counts around the mouth and on the chin."""
+    for i, direction in scalp_roots(count):
+        yield i, direction, False
+    for i, direction in scalp_roots(count * THICKER_AT_MOUTH):
+        yield i + count, direction, True
+
+
 def growth(side, sign, down):
     if in_moustache(side, down):
         return Vector((sign * (0.55 + 0.4 * smoothstep(0.0, 0.02, side)), -0.62, 0.0))
@@ -129,13 +142,15 @@ def strand(face, root, normal, direction, length, lift, steps):
 def build_beard(face, name, lod):
     style, detail = STYLES[name], LODS[lod]
     strands = []
-    for i, direction in scalp_roots(detail["roots"]):
+    for i, direction, only_mouth in beard_roots(detail["roots"]):
         if direction.y > 0.75 or direction.z < -0.15:
             continue
         root, normal = face.outermost(direction)
         if root is None:
             continue
         side, sign, down = abs(root.x), math.copysign(1.0, root.x), root.y - face.nose.y
+        if only_mouth and not at_mouth(side, down):
+            continue
         azimuth = math.atan2(side, root.z - face.centre.z)
         if beard_density(style, side, down, azimuth, normal) <= spread(i, 0.37):
             continue
