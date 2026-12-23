@@ -29,6 +29,7 @@ HAIR_TRIANGLES = (8500, 2400, 380)
 PART_TRIANGLES = (1400, 360, 60)
 CAST_STEPS = (1, 3, 6)
 EDGE_REACH = 2.5
+LID_SHADE = (71.0, 127.0)
 HUMAN_IRIS, RAT_IRIS = 0.86, 0.74
 
 HEADS = {
@@ -139,22 +140,53 @@ def surface(clay, points):
 
 
 WIDER = 1.10
-MOVED_UP = ((-140, 0), (-88, 0), (-60, 3), (-34, 6), (-19, 8.5), (0, 8), (14, 4), (30, 0), (200, 0))
+"""How far nose base, mouth and chin of the sheets lie below the carved ones (mm), with the nose base's height."""
+LONGER = {"human_f": (-12, 1, 8, 9), "human_m": (-14, 2, 10, 11), "elf_f": (-12, 3, 9, 8), "elf_m": (-13, 2, 8, 4),
+          "dwarf_f": (-13, 1, 3, 9), "dwarf_m": (-17, 0, 3, 7)}
+VOLUME, SMOOTH_VOLUME = 0.7, 0.25
+FULLEST = 20.0
 
 
-def in_proportion(points):
-    """The heads are carved a little narrow and long-nosed; this is the face of the sheets: wider, nose and mouth higher."""
-    heights, lift = zip(*MOVED_UP)
-    near = np.clip((points[:, 2] + 110) / 50, 0, 1)
-    return np.stack([points[:, 0] * WIDER, points[:, 1] + np.interp(points[:, 1], heights, lift) * near, points[:, 2]], axis=1)
+class Proportion:
+    """The heads are carved narrow with a short lower face; this brings them to the measurements of the sheets."""
+
+    def __init__(self, name):
+        self.skull = None
+        self.head = HEADS.get(name)
+        if name.startswith("hair"):
+            self.skull = d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_long_swept") else c.HUMAN_SKULL
+            self.rows = ((0, 0), (1, 0))
+            self.volume = SMOOTH_VOLUME if name in ("hair_combed_back", "hair_long_swept", "hair_slicked_mane") else VOLUME
+            return
+        name = {"beard_braided": "dwarf_m"}.get(name, name)
+        name = "human_m" if name.startswith("beard") else name
+        self.head = HEADS[name]
+        nose, *drop = LONGER[name]
+        self.rows = ((-self.head["chin"], -drop[2]), (self.head["mouth"][0], -drop[1]), (nose, -drop[0]), (14, 0), (15, 0))
+
+    def __call__(self, points):
+        if self.skull is not None:
+            points = self.fuller(points)
+        heights, drop = zip(*self.rows)
+        front = np.clip(1 + (points[:, 2] + 22) / 106, 0, 1)
+        return np.stack([points[:, 0] * WIDER, points[:, 1] + np.interp(points[:, 1], heights, drop) * front, points[:, 2]], axis=1)
+
+    def fuller(self, points):
+        """Locks stand off the skull further than carved, the hairline stays where it is."""
+        way = points - c.HEAD_MIDDLE
+        length = np.maximum(np.linalg.norm(way, axis=1), 1e-6)
+        on_skull = np.array([np.linalg.norm(self.skull.onto(p, 0.0) - c.HEAD_MIDDLE) for p in points])
+        above = np.clip(length - on_skull - 4.0, 0, FULLEST)
+        lying = np.clip((points[:, 1] + 20) / 40, 0, 1)
+        return points + way / length[:, None] * (above * self.volume * lying)[:, None]
 
 
-SHEET_PROPORTIONS = False
+SHEET_PROPORTIONS = None
 
 
 def packed(points, normals, uv, edge, faces, jaw=0.0):
     if SHEET_PROPORTIONS:
-        points = in_proportion(points)
+        points = SHEET_PROPORTIONS(points)
         normals = normals / (WIDER, 1, 1)
         normals = normals / np.maximum(np.linalg.norm(normals, axis=1), 1e-6)[:, None]
     count = len(points)
@@ -240,7 +272,7 @@ def cut_open(head, points, faces, mouth):
     return p[used], index[f], jaw_points[used]
 
 
-def lid_parts(head, blank, ink):
+def lid_parts(head, blank, ink, shade):
     """Eyelids: patches of a sphere just above the eyeball that rest inside the brow and the cheek and turn over the eye."""
     (x, y, z), radius = head["eye"]
     upper, lower = head["lids"]
@@ -251,8 +283,8 @@ def lid_parts(head, blank, ink):
     for purpose, start, end, size in ((UPPER_LID, top + 0.05, top + 0.05 + 1.15 * (top - bottom), 1.075), (LOWER_LID, bottom - 0.05, bottom - 0.05 - 0.75 * (top - bottom), 1.055)):
         part = struct.pack("<II", SKIN, purpose)
         for across, up in ((16, 8), (8, 4), (2, 1)):
-            rim = start + 0.07 * (end - start)
-            pieces = [(np.linspace(start, rim, 2), ink if purpose == UPPER_LID else blank), (np.linspace(rim, end, up + 1), blank)]
+            rim = start + (0.17 if purpose == UPPER_LID else 0.07) * (end - start)
+            pieces = [(np.linspace(start, rim, 2), ink if purpose == UPPER_LID else blank), (np.linspace(rim, end, up + 1), shade if purpose == UPPER_LID else blank)]
             points, ways, uvs, faces = [], [], [], []
             for heights, uv in pieces:
                 a, b = np.meshgrid(np.linspace(inner, outer, across + 1), heights)
@@ -327,10 +359,14 @@ def eye_part(eye, iris):
     return out
 
 
+def chin_depth(head):
+    return -SHEET_PROPORTIONS(np.array([(0.0, -head["chin"], -22.0)]))[0, 1] if SHEET_PROPORTIONS else head["chin"]
+
+
 def face_measures(head):
     """Eye opening as angles seen from the eyeball, jaw, mouth and brow: what the living face moves around."""
     if "lids" not in head:
-        return [0.0] * 17 + [head["chin"]]
+        return [0.0] * 17 + [chin_depth(head)]
     (x, y, z), radius = head["eye"]
     upper, lower = head["lids"]
     angle = lambda v: math.asin(max(-0.97, min(0.97, v / radius)))
@@ -339,8 +375,8 @@ def face_measures(head):
     mouth_y, mouth_half = head["mouth"]
     if SHEET_PROPORTIONS:
         x, mouth_half = x * WIDER, mouth_half * WIDER
-        mouth_y = in_proportion(np.array([(0.0, mouth_y, -20.0)]))[0, 1]
-    return [1.0, x, y, z, radius, (inner + outer) / 2, (outer - inner) / 2, top, bottom, 4.0, -112.0, mouth_y, -14.0, mouth_half, 34.0, y + 17.0, -20.0, head["chin"]]
+        mouth_y = SHEET_PROPORTIONS(np.array([(0.0, mouth_y, -22.0)]))[0, 1]
+    return [1.0, x, y, z, radius, (inner + outer) / 2, (outer - inner) / 2, top, bottom, 4.0, -112.0, mouth_y, -14.0, mouth_half, 34.0, y + 17.0, -20.0, chin_depth(head)]
 
 
 def write(name, measures, parts):
@@ -351,7 +387,7 @@ def write(name, measures, parts):
 
 def use_proportions(name):
     global SHEET_PROPORTIONS
-    SHEET_PROPORTIONS = not name.startswith(("rat", "automaton", "hair_tuft"))
+    SHEET_PROPORTIONS = None if name.startswith(("rat", "automaton", "hair_tuft", "paint")) else Proportion(name)
 
 
 def export_head(name):
@@ -369,7 +405,7 @@ def export_head(name):
     parts = [skin]
     if "lids" in head:
         parts.append(eye_part(head["eye"], head.get("iris", HUMAN_IRIS)))
-        parts += lid_parts(head, *on_canvas(np.array([(0.0, 0.0, -150.0), (*head["lids"][0][2], 0.0)])))
+        parts += lid_parts(head, *on_canvas(np.array([(0.0, 0.0, -150.0), (*head["lids"][0][2], 0.0), (*LID_SHADE, 0.0)])))
         if head.get("on_body", True):
             parts.append(mouth_part(head))
     for slot, purpose, clay in head.get("parts", []):
@@ -381,7 +417,10 @@ def export_head(name):
 def export_hair(name):
     built = [modelled_part(slot, purpose, clay(), HAIR_TRIANGLES if slot == HAIR else PART_TRIANGLES,
                            None, HEADS["dwarf_m" if "braided" in name else "human_m"] if purpose == BEARD else None) for slot, purpose, clay in HAIRSTYLES[name]]
-    write(name, [0.0] * 18, [part for part, _ in built])
+    measures = [0.0] * 18
+    if name.startswith("beard"):
+        measures = [0.0] + face_measures(SHEET_PROPORTIONS.head)[1:]
+    write(name, measures, [part for part, _ in built])
     print(name, [report for _, report in built])
 
 
@@ -390,6 +429,7 @@ def export_paint():
     layers = []
     for name in PAINT_LAYERS:
         canvas = HEADS[name]["paint"]()
+        canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), (0.74, 0.60, 0.56))
         colour = np.clip(canvas.colour * 0.5, 0, 1) ** (1 / 2.2)
         layers.append(np.dstack([colour, np.clip(canvas.hair, 0, 1)]))
     from PIL import Image

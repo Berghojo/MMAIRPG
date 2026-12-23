@@ -13,4 +13,4 @@ python -I tools/blender/heads/heads.py                 # everything, about a min
 mm_texbake --rgba assets/models/heads/head_paint.rgba --dds assets/models/heads/head_paint.dds && rm assets/models/heads/head_paint.rgba
 ```
 
-`in_proportion` in `heads.py` widens the human, elf and dwarf faces and shortens the nose to the proportions of the sheets.
+`Proportion` in `heads.py` brings the human, elf and dwarf faces to the measurements of the sheets (`LONGER`: nose base, mouth, chin) and gives the hair its volume.

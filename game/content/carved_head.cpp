@@ -78,6 +78,7 @@ struct HeadPlacement {
     Vec3 tip;
     float scale = 1;
     float chin = 80.0f;
+    float mouth = -34.0f;
     /** Height over the line from chin to ear (mm): negative on the neck. */
     float aboveJawLine(Vec3 carved) const { return carved.y + chin - (chin - EAR_BELOW_NOSE) / JAW_LENGTH * (-carved.z - CHIN_DEPTH); }
     Vec3 world(Vec3 millimetres) const { return tip + millimetres * (scale * MILLIMETRE); }
@@ -90,7 +91,7 @@ constexpr Vec3 EYE_LINE{0, 44.0f, -48.0f};
 
 HeadPlacement placementOf(const Sculptor& S) {
     HeadPlacement place;
-    if (const CarvedAsset* head = cachedCarvedAsset(carvedHeadName(S.look))) place.chin = head->face.chin;
+    if (const CarvedAsset* head = cachedCarvedAsset(carvedHeadName(S.look))) place.chin = head->face.chin, place.mouth = head->face.mouth.y;
     if (S.mh) {
         const auto& fit = humanConceptFit();
         place.scale = (fit[0].headScale * S.ph.fem + fit[1].headScale * (1.0f - S.ph.fem)) * (1.0f + HEAD_SIZE_RANGE * S.look.c(SL_HEAD)) *
@@ -322,9 +323,21 @@ void appendMesh(MeshData& into, const MeshData& from) {
     for (uint32_t i : from.indices) into.indices.push_back(base + i);
 }
 
+/** Beards are carved on one head; on another they follow its mouth and chin. */
+CarvedMesh movedToChin(CarvedMesh mesh, const CarvedFace& carvedOn, const HeadPlacement& place) {
+    for (CarvedVertex& v : mesh.vertices) {
+        const float towardsChin = std::clamp((carvedOn.mouth.y - v.pos.y) / (carvedOn.mouth.y + carvedOn.chin), 0.0f, 1.0f);
+        const float front = std::clamp(1.0f + (v.pos.z + CHIN_DEPTH) / JAW_LENGTH, 0.0f, 1.0f);
+        const float mouthMoves = place.mouth - carvedOn.mouth.y, chinMoves = carvedOn.chin - place.chin;
+        v.pos.y += (mouthMoves + (chinMoves - mouthMoves) * towardsChin) * front;
+    }
+    return mesh;
+}
+
 void appendAsset(const Sculptor& S, const HeadPlacement& place, const CarvedAsset& asset, const FaceRig& rig, bool hair, CharacterModel& model, int lod) {
     for (const CarvedPart& part : asset.parts) {
-        const CarvedMesh& mesh = part.lods[size_t(lod)];
+        const bool foreignChin = part.purpose == CarvedPurpose::Beard && asset.face.chin != place.chin;
+        const CarvedMesh mesh = foreignChin ? movedToChin(part.lods[size_t(lod)], asset.face, place) : part.lods[size_t(lod)];
         const bool skin = part.purpose == CarvedPurpose::Face && part.slot == SKIN;
         const bool underHeadwear = hair && part.purpose != CarvedPurpose::Beard;
         appendMesh(model.lods[size_t(lod)].slots[size_t(part.slot)], skin ? faceMesh(S, place, part, mesh, rig) : attachedMesh(S, place, part, mesh, rig, underHeadwear));
