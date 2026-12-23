@@ -947,7 +947,11 @@ MeshData simplifyWeldedLod(const MeshData& src, float maxError, size_t target) {
     return out;
 }
 
-void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& skinMesh, float maxDistance = 0.048f, float minY = -1e9f) {
+constexpr float OPEN_COLLAR_VIEW_SLOPE = 1.2f;
+constexpr float GARMENT_COVER_DISTANCE = 0.048f;
+
+void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& skinMesh, float maxDistance = GARMENT_COVER_DISTANCE, float minY = -1e9f,
+                      float openCollarY = 1e9f) {
     if (skinMesh.indices.empty()) return;
     struct OcclTri {
         Vec3 a, e1, e2, n;
@@ -1012,30 +1016,31 @@ void cullOccludedSkin(const std::vector<const MeshData*>& occluders, MeshData& s
     std::vector<uint32_t> seenStamp(tris.size(), 0);
     uint32_t stamp = 0;
     const float rayReach = std::max(0.0f, maxDistance - 0.006f);
+    auto covered = [&](const Vec3& orig, const Vec3& dir) {
+        const Vec3 endp = orig + dir * (rayReach + 0.006f);
+        const int x0 = cellX(std::min(orig.x, endp.x)), x1 = cellX(std::max(orig.x, endp.x));
+        const int y0 = cellY(std::min(orig.y, endp.y)), y1 = cellY(std::max(orig.y, endp.y));
+        const int z0 = cellZ(std::min(orig.z, endp.z)), z1 = cellZ(std::max(orig.z, endp.z));
+        ++stamp;
+        for (int z = z0; z <= z1; ++z)
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x)
+                    for (uint32_t ti : grid[(size_t(z) * size_t(ny) + size_t(y)) * size_t(nx) + size_t(x)]) {
+                        if (seenStamp[ti] == stamp) continue;
+                        seenStamp[ti] = stamp;
+                        if (hitTri(tris[ti], orig, dir)) return true;
+                    }
+        return false;
+    };
     for (size_t i = 0; i < skinMesh.vertices.size(); ++i) {
         const MeshVertex& sv = skinMesh.vertices[i];
         const Vec3 p{sv.px, sv.py, sv.pz};
         if (p.y < minY) continue;
         const Vec3 n = unpackNormal10(sv.normal);
         const Vec3 orig = p - n * 0.006f;
-        const Vec3 endp = p + n * rayReach;
-        const int x0 = cellX(std::min(orig.x, endp.x)), x1 = cellX(std::max(orig.x, endp.x));
-        const int y0 = cellY(std::min(orig.y, endp.y)), y1 = cellY(std::max(orig.y, endp.y));
-        const int z0 = cellZ(std::min(orig.z, endp.z)), z1 = cellZ(std::max(orig.z, endp.z));
-        ++stamp;
-        bool cov = false;
-        for (int z = z0; z <= z1 && !cov; ++z)
-            for (int y = y0; y <= y1 && !cov; ++y)
-                for (int x = x0; x <= x1 && !cov; ++x)
-                    for (uint32_t ti : grid[(size_t(z) * size_t(ny) + size_t(y)) * size_t(nx) + size_t(x)]) {
-                        if (seenStamp[ti] == stamp) continue;
-                        seenStamp[ti] = stamp;
-                        if (hitTri(tris[ti], orig, n)) {
-                            cov = true;
-                            break;
-                        }
-                    }
-        if (cov) hidden[i] = 1;
+        if (!covered(orig, n)) continue;
+        const bool visibleFromAbove = p.y > openCollarY && !covered(orig, normalize(n + Vec3{0.0f, OPEN_COLLAR_VIEW_SLOPE, 0.0f}));
+        hidden[i] = !visibleFromAbove;
     }
     std::vector<uint32_t> kept;
     kept.reserve(skinMesh.indices.size());
@@ -1634,7 +1639,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
-            if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted);
+            if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted, GARMENT_COVER_DISTANCE, -1e9f, S.P(S.r.neck, {0, 0, 0}).y);
             if (slots[k] == SKIN && !glbLoaded) {
                 cullSkinUnderModelledHeadwear(S, fitted);
                 hairShadow(S, fitted);

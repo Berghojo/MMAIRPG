@@ -250,7 +250,7 @@ void thighGuards(Sculptor& S, int slot, int trimSlot, int strapSlot, float over)
 namespace {
 constexpr float APRON_OVER = 0.05f;
 constexpr float BELT_RIG_OVER = 0.02f;
-constexpr float LEATHER_CUIRASS_OVER = 0.014f;
+constexpr float LEATHER_CUIRASS_OVER = 0.004f;
 }  // namespace
 
 void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strapSlot, bool neckline) {
@@ -260,7 +260,7 @@ void leatherCuirass(Sculptor& S, int slot, int trimSlot, int glowSlot, int strap
     const float hip = S.P(r.pelvis, {0, 0, 0}).y;
     {
         LoftStyle st;
-        st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8;
+        st.drop = 0.55f, st.rise = 0.7f, st.smooth = 6;
         const Loft& body = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), LEATHER_CUIRASS_OVER, c0.y - 0.3f, c0.y + 0.2f, st);
         if (emitLoftArmourAsset(S, "cuirass_leather", r.chest, {slot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f)) return;
     }

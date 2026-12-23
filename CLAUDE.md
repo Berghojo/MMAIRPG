@@ -62,6 +62,9 @@ README.md (German) describes features and architecture; this file covers how to 
   skin under it and appends it to the slot meshes, so tests that probe the top must read the fitted mesh when
   `Sculptor::garments[slot]` is set. The `.glb` garments under the same folder (`town_garments.py`, the class scripts' `--glb` mode, `mm_garment_glb.py`)
   are only used by the old figures behind `--glb-figuren` (`resolveGarmentGlb`, `customGarmentGlbPaths`).
+- The Klinge's scarf (`outfits/scarf.py`, used by `klinge_leathers.py` and `klinge_bustier.py`) is a cowl that falls down the body from the
+  neck plus two rolled turns; its start line climbs over the shoulder muscle. Neck skin under a garment is only culled when it is also hidden
+  from above (`OPEN_COLLAR_VIEW_SLOPE`, characters.cpp).
 - Townsfolk wear their district: `npc_wardrobe.*` holds a `DistrictWardrobe` per map (at least 2 tops and 2 trousers)
   and `districtLooks(map)` composes 4 looks (Worker and Loiterer, both builds) from it. The sculpted crowd prebuilds the
   34 role variants plus `allDistrictLooks()` (22 unique meshes) in the model cache before `Crowd::upload` (static mesh
