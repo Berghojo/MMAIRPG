@@ -1,7 +1,7 @@
 #pragma once
 #include <cmath>
 
-#include "game/sim/classes.hpp"
+#include "game/sim/ability.hpp"
 
 namespace game {
 
@@ -24,7 +24,9 @@ struct SkillPose {
     float legOverride = 0;
 };
 
-SkillPose skillPose(SkillAnim anim, float sec);
+/** Pose of an ability `sec` seconds after its start; `side` +1 when it moves to the right. Every race wears it: angles and
+ *  foot offsets are in the shared rig and scaled with the body. */
+SkillPose skillPose(AbilityId id, float sec, float side);
 
 inline float recoilKick(float sec) {
     if (sec <= 0) return 0;

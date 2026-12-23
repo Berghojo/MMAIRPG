@@ -386,6 +386,7 @@ constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger,
                                       Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker};
 constexpr float LINEUP_SPACING = 0.85f;
 constexpr float CLASS_LINEUP_SPACING = 1.3f;
+constexpr float FAST_TRAVEL_METRES = 3.0f;
 
 ClassId classOfLook(int look) {
     for (int c = 0; c < int(ClassId::Count); ++c)
@@ -393,12 +394,18 @@ ClassId classOfLook(int look) {
     return ClassId::Bollwerk;
 }
 
+Vec2 frozenDirection(const SkillDef& sk, float yaw) {
+    const Vec2 facing{std::sin(yaw), std::cos(yaw)};
+    if (sk.motion.mode == MotionMode::Strafe) return {-facing.y, facing.x};
+    return sk.motion.mode == MotionMode::Backstep ? facing * -1.0f : facing;
+}
 void freezeInSkill(Actor& a, int slot, float sec) {
     a.cls = classOfLook(a.look);
     const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
     a.anim.action = Action::Skill;
-    a.anim.skillAnim = sk.anim;
-    a.anim.actionTime = sec >= 0 ? sec : sk.castTime;
+    a.anim.ability = sk.id;
+    a.anim.abilitySide = 1;
+    a.anim.actionTime = sec >= 0 ? sec : sk.impact + 0.12f;
     a.anim.attackStyle = classDef(a.cls).attackStyle;
     a.anim.weaponDrawn = 1;
 }
@@ -515,10 +522,117 @@ void Game::addShowcase() {
         a.anim.offhand = offhands_[size_t(i)];
         a.anim.seed = uint32_t(a.id) * 2654435761u;
         if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime);
+        if (party && opts_.abilityStoryboard) return showStoryboard(a);
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
         a.anim.pos.y = opts_.studio ? p.anim.pos.y : sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
         addCharacter(a, lookOf(a));
+        if (a.anim.action == Action::Skill) showFrozenAbility(a);
+    }
+}
+
+void Game::showStoryboard(const Actor& performer) {
+    constexpr float COLUMN = 6.6f, ROW = 3.7f, FACING_RIGHT = PI / 2;
+    constexpr int PHASES = 4;
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot)
+        for (int phase = 0; phase < PHASES; ++phase) {
+            Actor a = performer;
+            a.id = performer.id - 100 - slot * PHASES - phase;
+            a.anim.yaw = FACING_RIGHT;
+            const SkillDef& sk = classDef(classOfLook(a.look)).skills[size_t(slot)];
+            const std::array<float, PHASES> moments{sk.motion.start * 0.7f, (sk.motion.start + sk.motion.end) * 0.5f, sk.impact + 0.12f, (std::max(sk.recovery, sk.impact) + sk.length) * 0.5f};
+            freezeInSkill(a, slot, moments[size_t(phase)]);
+            const float along = travelFraction(sk.motion, a.anim.actionTime);
+            const Vec2 travelled = pathOffset(sk.motion, along, frozenDirection(sk, a.anim.yaw), 1);
+            a.anim.pos = a.anim.pos + Vec3{(float(phase) - 1.5f) * COLUMN - 1.2f + travelled.x, (2 - float(slot)) * ROW + leapHeight(sk.motion, along), travelled.y};
+            addCharacter(a, lookOf(a));
+            showFrozenAbility(a);
+        }
+}
+
+void Game::showFrozenAbility(const Actor& a) {
+    const SkillDef& sk = abilityDef(a.anim.ability);
+    const float time = a.anim.actionTime;
+    const Vec2 facing{std::sin(a.anim.yaw), std::cos(a.anim.yaw)};
+    const Vec2 direction = frozenDirection(sk, a.anim.yaw);
+    const EffectAnchor here = effectAnchor(a);
+    appendBodyEffect(sk, time, here, direction, renderer_->effects);
+    const auto placedAt = [&](float when) {
+        const Vec2 since = pathOffset(sk.motion, travelFraction(sk.motion, time), direction, 1) - pathOffset(sk.motion, travelFraction(sk.motion, when), direction, 1);
+        EffectAnchor there = here;
+        there.pos = there.pos - Vec3{since.x, 0, since.y};
+        return there;
+    };
+    for (int k = 0; k < sk.markerCount; ++k) {
+        const AbilityMarker& m = sk.markers[size_t(k)];
+        if (m.time > time) break;
+        appendMarkerEffect(sk, k, placedAt(m.time), time - m.time, renderer_->effects);
+        if (m.cue == AbilityCue::Shot) {
+            EffectAnchor shot = placedAt(m.time);
+            const float flown = 0.9f + sk.projectileSpeed * (time - m.time) * 0.25f;
+            appendProjectileEffect(sk.id, shot.pos + Vec3{facing.x * flown, 1.12f * a.anim.scale, facing.y * flown}, a.anim.yaw, renderer_->effects);
+        }
+        if (m.cue != AbilityCue::Deploy) continue;
+        AbilityZone zone;
+        zone.kind = sk.zone.kind, zone.ability = sk.id;
+        zone.time = zone.sinceTick = time - m.time;
+        zone.yaw = a.anim.yaw;
+        EffectAnchor spot = sk.zone.atStart ? placedAt(0) : sk.zone.follows ? here : placedAt(m.time);
+        spot.pos = spot.pos + Vec3{facing.x * sk.zone.ahead, 0, facing.y * sk.zone.ahead};
+        zone.pos = spot.pos;
+        appendZoneEffect(zone, spot, renderer_->effects);
+        projectileModels_.appendZone(zone, camera_.eye, dynamic_);
+    }
+}
+
+EffectAnchor Game::effectAnchor(const Actor& a) const {
+    EffectAnchor anchor;
+    anchor.pos = a.anim.pos;
+    if (!opts_.studio) anchor.up = groundUp(a.anim.pos);
+    anchor.yaw = a.anim.yaw;
+    anchor.side = a.anim.abilitySide;
+    anchor.scale = a.anim.scale;
+    return anchor;
+}
+
+Vec3 Game::groundUp(const Vec3& pos) const {
+    constexpr float REACH = 0.6f;
+    const Ground& ground = sim_->ground();
+    const float dx = ground.height(pos.x + REACH, pos.z, pos.y) - ground.height(pos.x - REACH, pos.z, pos.y);
+    const float dz = ground.height(pos.x, pos.z + REACH, pos.y) - ground.height(pos.x, pos.z - REACH, pos.y);
+    constexpr float STEEPEST = 1.0f;
+    if (std::abs(dx) > STEEPEST || std::abs(dz) > STEEPEST) return {0, 1, 0};
+    return normalize(Vec3{-dx, 2 * REACH, -dz});
+}
+
+void Game::addAbilityEffects(float dt) {
+    constexpr float EFFECT_DISTANCE = 90.0f;
+    std::vector<EffectShape>& out = renderer_->effects;
+    for (LiveEffect& e : liveEffects_) e.age += dt;
+    std::erase_if(liveEffects_, [](const LiveEffect& e) {
+        const SkillDef& sk = abilityDef(e.ability);
+        return e.age >= markerEffectLife(sk.markers[size_t(e.marker)].vfx);
+    });
+    for (const LiveEffect& e : liveEffects_) appendMarkerEffect(abilityDef(e.ability), e.marker, e.anchor, e.age, out);
+    for (const Actor& a : sim_->actors()) {
+        const SkillDef* sk = runningAbility(a);
+        if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        appendBodyEffect(*sk, a.ability.time, effectAnchor(a), a.ability.direction, out);
+        if (opts_.abilityDebug) appendAbilityDebug(a, out);
+    }
+    for (const AbilityZone& z : sim_->zones()) {
+        if (length(z.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        EffectAnchor anchor;
+        anchor.pos = z.pos, anchor.yaw = z.yaw, anchor.up = groundUp(z.pos);
+        appendZoneEffect(z, anchor, out);
+        projectileModels_.appendZone(z, camera_.eye, dynamic_);
+        if (z.kind == ZoneKind::Beacon || z.kind == ZoneKind::Drone)
+            renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.2f, 0}, 6.0f, effectPalette(z.ability).tone * 3.2f, 0.0f});
+    }
+    for (const Projectile& pr : sim_->projectiles()) {
+        const Actor* owner = sim_->find(pr.owner);
+        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        appendProjectileEffect(classDef(owner->cls).skills[size_t(pr.skill)].id, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out);
     }
 }
 
@@ -864,21 +978,22 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Absorb: play(Sfx::HitMetal, e.where, 0.6f, 1.3f); break;
-            case CombatEvent::Skill:
+            case CombatEvent::Skill: {
                 if (e.attacker == playerId) skillUsed = true;
-                break;
-            case CombatEvent::SkillRelease: {
                 Sfx sfx;
-                if (!att || !skillEventSound(att->cls, e.skill, sfx)) break;
-                play(sfx, e.where, e.attacker == playerId ? 1.0f : 0.75f, 1.0f, 45, 2);
+                if (att && skillEventSound(att->cls, e.skill, sfx)) play(sfx, e.where, e.attacker == playerId ? 1.0f : 0.75f, 1.0f, 45, 2);
                 break;
             }
-            case CombatEvent::SkillImpact: {
+            case CombatEvent::AbilityMark: {
                 Sfx sfx;
                 float gain = 0;
-                if (att && skillImpactSound(att->cls, e.skill, sfx, gain)) play(sfx, e.where, gain);
+                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && abilityMarkSound(classDef(att->cls).skills[size_t(e.skill)], e.step, sfx, gain)) play(sfx, e.where, gain);
                 break;
             }
+            case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
+            case CombatEvent::ZoneTick: play(Sfx::RifleShot, e.where, 0.35f, 1.5f, 40, 1); break;
+            case CombatEvent::SkillRelease:
+            case CombatEvent::SkillImpact: break;
             case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
                 // Funkenglut: the staff's hit (emitted just before, same frame, same healer) heals: a soft crackle
                 if (std::find(staffHitBy.begin(), staffHitBy.end(), e.attacker) != staffHitBy.end()) {
@@ -1323,11 +1438,11 @@ void Game::update(float dt) {
             const size_t i = size_t(k);
             skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
             skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
-            const int charges = skillCharges(p, k);
-            if (chargesKnown_ && charges > lastCharges_[i]) skillReadyFlash_[i] = 0.35f;
-            lastCharges_[i] = charges;
+            const bool ready = p.cooldown[i] <= 0;
+            if (readyKnown_ && ready && !lastReady_[i]) skillReadyFlash_[i] = 0.35f;
+            lastReady_[i] = ready;
         }
-        chargesKnown_ = true;
+        readyKnown_ = true;
         if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
@@ -1557,209 +1672,74 @@ void Game::spawnEffects() {
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.6f, 0.18f, -0.4f);
                 texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
-            case CombatEvent::SkillRelease: {
+            case CombatEvent::Skill: {
+                const Actor* a = sim_->find(e.attacker);
+                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS || (a->id != playerId && !a->bot)) break;
+                texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, classDef(a->cls).skills[size_t(e.skill)].name,
+                                  a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f, FloatText::SkillName, 0});
+                break;
+            }
+            case CombatEvent::AbilityMark: {
                 const Actor* a = sim_->find(e.attacker);
                 if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
                 const SkillDef& sk = classDef(a->cls).skills[size_t(e.skill)];
-                const Vec3 at = a->anim.pos + Vec3{0, 1.25f * a->anim.scale, 0};
+                const AbilityMarker& m = sk.markers[size_t(e.step)];
+                EffectAnchor anchor = effectAnchor(*a);
+                if (m.cue == AbilityCue::Infuse)
+                    if (const Actor* patient = sim_->find(e.target)) anchor = effectAnchor(*patient);
+                anchor.pos = m.cue == AbilityCue::Infuse ? anchor.pos : e.where;
+                if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, e.step, 0, anchor});
                 const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
-                const Vec3 muzzle = at + f * 0.65f;
-                const bool isPlayer = a->id == playerId;
-                switch (sk.anim) {
-                    case SkillAnim::ScopeShot:
-                        cone(muzzle, f, 22, {1.0f, 0.9f, 0.55f}, true, 10.5f, 0.22f, 0.065f, 1.0f, 0.24f);
-                        ring(muzzle, 14, {1.0f, 0.75f, 0.3f}, true, 3.8f, 0.05f, 0.0f, 0.2f, 0.0f);
-                        cone(muzzle, f, 8, {0.82f, 0.82f, 0.8f}, false, 2.4f, 0.45f, 0.26f, -0.5f, 0.55f);
-                        flash(muzzle, 9.0f, {8.5f, 5.8f, 2.2f}, 0.14f);
-                        if (isPlayer) {
-                            addTrauma(0.55f);
-                            camKick_ = camKick_ - f * 0.22f + Vec3{0, 0.07f, 0};
-                            fovKick_ += 4.5f;
-                        }
+                const Vec3 chest = anchor.pos + Vec3{0, 1.2f * a->anim.scale, 0};
+                const Vec3 ember = effectPalette(sk.id).ember;
+                switch (m.vfx) {
+                    case AbilityVfx::None: break;
+                    case AbilityVfx::Dust: ring(anchor.pos + Vec3{0, 0.12f, 0}, 6, {0.5f, 0.45f, 0.38f}, false, 1.3f, 0.16f, -0.2f, 0.4f, 0.3f); break;
+                    case AbilityVfx::MuzzleGear:
+                        cone(chest + f * 0.95f, f, 9, ember, true, 6.0f, 0.4f, 0.04f, 0.8f, 0.2f);
+                        flash(chest + f * 0.95f, 6.0f, ember * 5.0f, 0.1f);
                         break;
-                    case SkillAnim::HipFan:
-                        cone(muzzle, f, 20, {1.0f, 0.65f, 0.22f}, true, 7.5f, 0.65f, 0.055f, 3.5f, 0.25f);
-                        cone(muzzle, f, 8, {0.72f, 0.7f, 0.66f}, false, 2.2f, 0.7f, 0.24f, -0.4f, 0.5f);
-                        flash(muzzle, 7.5f, {7.0f, 3.8f, 1.1f}, 0.11f);
-                        if (isPlayer) {
-                            addTrauma(0.42f);
-                            camKick_ = camKick_ - f * 0.16f + Vec3{0, 0.04f, 0};
-                            fovKick_ += 2.2f;
-                        }
+                    case AbilityVfx::GroundCrack:
+                        ring(anchor.pos + Vec3{0, 0.2f, 0}, 20, {0.42f, 0.36f, 0.3f}, false, 4.6f, 0.13f, 7.5f, 0.75f, 1.1f);
+                        burst(anchor.pos + Vec3{0, 0.3f, 0}, 16, ember, true, 5.0f, 0.045f, 7.0f, 1.8f);
+                        flash(anchor.pos + Vec3{0, 0.6f, 0}, 9.0f, ember * 7.0f, 0.22f);
                         break;
-                    case SkillAnim::SlugBlast:
-                        cone(muzzle, f, 18, {1.0f, 0.58f, 0.18f}, true, 8.8f, 0.32f, 0.06f, 2.5f, 0.24f);
-                        cone(muzzle, f, 6, {0.55f, 0.52f, 0.48f}, false, 2.0f, 0.5f, 0.25f, -0.3f, 0.5f);
-                        flash(muzzle, 8.0f, {7.5f, 3.6f, 1.0f}, 0.12f);
-                        if (isPlayer) {
-                            addTrauma(0.48f);
-                            camKick_ = camKick_ - f * 0.2f + Vec3{0, 0.05f, 0};
-                            fovKick_ += 3.0f;
-                        }
+                    case AbilityVfx::SteamBlast:
+                        cone(chest - f * 0.3f, f * -1.0f, 14, {0.84f, 0.84f, 0.82f}, false, 3.6f, 0.6f, 0.26f, -0.5f, 0.55f);
+                        cone(chest - f * 0.3f, f * -1.0f, 8, ember, true, 4.2f, 0.5f, 0.04f, 2.0f, 0.3f);
                         break;
-                    case SkillAnim::RecoilJump:
-                        cone(muzzle, f, 16, {1.0f, 0.7f, 0.25f}, true, 7.0f, 0.5f, 0.055f, 2.0f, 0.22f);
-                        ring(a->anim.pos + Vec3{0, 0.25f, 0}, 14, {0.78f, 0.76f, 0.72f}, false, 3.0f, 0.24f, -0.3f, 0.5f);
-                        flash(muzzle, 6.5f, {6.0f, 3.4f, 1.1f}, 0.11f);
-                        if (isPlayer) {
-                            addTrauma(0.32f);
-                            fovKick_ += 3.5f;
-                        }
+                    case AbilityVfx::HealRing:
+                    case AbilityVfx::InfuseSpiral:
+                        burst(chest, 12, ember, true, 1.8f, 0.045f, -1.8f, 1.6f, 0.4f, 0.8f);
+                        flash(chest, 5.0f, ember * 3.0f, 0.18f);
                         break;
-                    case SkillAnim::VentSlam:
-                        cone(muzzle, f, 20, {0.72f, 0.92f, 1.0f}, true, 7.2f, 0.75f, 0.06f, 0.0f, 0.28f);
-                        cone(muzzle, f, 14, {0.86f, 0.9f, 0.92f}, false, 4.2f, 0.85f, 0.34f, -0.6f, 0.55f);
-                        flash(muzzle, 7.5f, {3.8f, 5.6f, 7.0f}, 0.14f);
-                        if (isPlayer) {
-                            addTrauma(0.45f);
-                            camKick_ = camKick_ + Vec3{0, -0.1f, 0} - f * 0.1f;
-                        }
+                    case AbilityVfx::Smoke: burst(chest, 14, ember, true, 2.6f, 0.035f, 1.0f, 1.0f, 0.2f, 0.5f); break;
+                    default:
+                        ring(chest, 12, ember, true, 4.4f, 0.042f, 2.5f, 0.34f, 0.4f);
+                        flash(chest, 6.5f, ember * 4.0f, 0.15f);
                         break;
-                    case SkillAnim::AnchorHaul:
-                        cone(muzzle, f, 12, {1.0f, 0.78f, 0.34f}, true, 6.5f, 0.35f, 0.045f, 4.5f, 0.26f);
-                        flash(muzzle, 5.0f, {4.2f, 2.8f, 1.0f}, 0.09f);
-                        if (isPlayer) addTrauma(0.24f);
-                        break;
-                    case SkillAnim::TinctureFlick:
-                        cone(muzzle, f, 12, {0.25f, 1.0f, 0.45f}, true, 3.2f, 0.5f, 0.05f, -1.2f, 0.35f);
-                        flash(muzzle, 4.5f, {1.0f, 4.2f, 1.6f}, 0.11f);
-                        break;
-                    case SkillAnim::VialThrow:
-                        cone(muzzle, f, 12, {0.74f, 1.0f, 0.14f}, true, 3.4f, 0.5f, 0.05f, -0.8f, 0.35f);
-                        flash(muzzle, 4.5f, {3.0f, 4.4f, 0.6f}, 0.11f);
-                        break;
-                    case SkillAnim::AxeThrow:
-                        cone(muzzle, f, 12, {1.0f, 0.42f, 0.22f}, true, 5.0f, 0.45f, 0.045f, 4.0f, 0.25f);
-                        if (isPlayer) addTrauma(0.2f);
-                        break;
-                    case SkillAnim::MistPlant:
-                    case SkillAnim::ValveBurst:
-                    case SkillAnim::GrenadeLob: {
-                        const Vec3 col = sk.anim == SkillAnim::MistPlant ? Vec3{0.35f, 1.0f, 0.7f}
-                                         : sk.anim == SkillAnim::ValveBurst ? Vec3{1.0f, 0.85f, 0.3f}
-                                                                            : Vec3{1.0f, 0.52f, 0.16f};
-                        cone(muzzle, f + Vec3{0, 0.5f, 0}, 12, col, true, 3.5f, 0.55f, 0.055f, 1.0f, 0.32f);
-                        flash(muzzle, 5.0f, col * 4.0f, 0.1f);
-                        break;
-                    }
-                    default: {
-                        const Vec3 dashCol = a->cls == ClassId::Klinge ? Vec3{1.0f, 0.35f, 0.18f}
-                                             : a->cls == ClassId::Feldscher ? Vec3{1.0f, 0.92f, 0.52f}
-                                                                            : Vec3{0.85f, 0.88f, 0.9f};
-                        const bool glow = a->cls != ClassId::Bollwerk;
-                        for (int i = 0; i < 18; ++i) {
-                            const float side = float(i % 2 ? 1 : -1) * float(fx_.range(0.2, 1.0));
-                            const Vec3 back = f * -float(fx_.range(2.0, 4.6)) + Vec3{f.z * side, float(fx_.range(0.1, 0.7)), -f.x * side};
-                            sparks_.push_back({a->anim.pos + Vec3{0, 0.55f, 0}, back, float(fx_.range(0.35, 0.65)), 0, glow ? 0.06f : 0.32f, dashCol, glow,
-                                               glow ? 1.5f : -0.4f});
-                        }
-                        ring(a->anim.pos + Vec3{0, 0.2f, 0}, 12, {0.82f, 0.8f, 0.76f}, false, 2.8f, 0.24f, -0.3f, 0.45f);
-                        flash(at, 6.0f, dashCol * 4.2f, 0.12f);
-                        if (isPlayer) {
-                            addTrauma(0.28f);
-                            fovKick_ += 3.2f;
-                        }
-                        break;
-                    }
                 }
-                if (isPlayer || a->bot)
-                    texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, sk.name, isPlayer ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f,
-                                      FloatText::SkillName, 0});
+                if (a->id == playerId && m.shake > 0) {
+                    addTrauma(m.shake);
+                    camKick_ = camKick_ + (m.cue == AbilityCue::Shot ? f * -0.12f : Vec3{0, -0.12f * m.shake, 0});
+                    fovKick_ += 2.6f * m.shake;
+                }
                 break;
             }
+            case CombatEvent::AbilityBroken:
+                burst(e.where, 12, {0.8f, 0.78f, 0.74f}, false, 2.2f, 0.16f, 0.4f);
+                texts_.push_back({e.where + Vec3{0, 0.4f, 0}, "Abgebrochen", packColor(255, 140, 110), 0, FloatText::Big, 0});
+                break;
+            case CombatEvent::ZoneTick:
+                flash(e.where, 3.5f, {1.2f, 2.8f, 5.0f}, 0.08f);
+                break;
             case CombatEvent::SkillImpact: {
                 const Actor* a = sim_->find(e.attacker);
-                const bool isPlayer = e.attacker == playerId;
-                const SkillAnim anim = a && e.skill >= 0 && e.skill < SKILL_SLOTS ? classDef(a->cls).skills[size_t(e.skill)].anim : SkillAnim::None;
-                const Vec3 at = e.where + Vec3{0, 0.25f, 0};
-                switch (anim) {
-                    case SkillAnim::GrenadeLob:
-                        ring(at, 26, {1.0f, 0.55f, 0.14f}, true, 7.2f, 0.085f, 3.5f, 0.48f, 0.55f);
-                        burst(at, 22, {1.0f, 0.8f, 0.3f}, true, 6.0f, 0.07f, 6.0f, 1.8f, 0.25f, 0.6f);
-                        burst(at, 16, {0.26f, 0.24f, 0.22f}, false, 3.2f, 0.45f, -0.9f, 1.6f, 0.5f, 1.05f);
-                        flash(at + Vec3{0, 0.6f, 0}, 13.0f, {11.0f, 5.0f, 1.2f}, 0.26f);
-                        addTrauma(isPlayer ? 0.85f : 0.4f);
-                        if (isPlayer) {
-                            camKick_ = camKick_ + Vec3{0, -0.14f, 0};
-                            fovKick_ += 3.5f;
-                        }
-                        break;
-                    case SkillAnim::ScopeShot:
-                        ring(e.where, 18, {1.0f, 0.92f, 0.55f}, true, 6.5f, 0.07f, 1.0f, 0.32f, 0.4f);
-                        burst(e.where, 16, {1.0f, 0.75f, 0.28f}, true, 5.8f, 0.055f, 6.0f, 1.4f, 0.2f, 0.5f);
-                        flash(e.where, 8.5f, {8.0f, 5.5f, 2.0f}, 0.16f);
-                        if (isPlayer) addTrauma(0.45f);
-                        break;
-                    case SkillAnim::SlugBlast:
-                        ring(e.where, 16, {1.0f, 0.58f, 0.16f}, true, 5.4f, 0.065f, 2.5f, 0.34f);
-                        burst(e.where, 14, {0.65f, 0.62f, 0.58f}, false, 2.8f, 0.24f, -0.4f, 1.2f);
-                        flash(e.where, 7.5f, {6.5f, 3.2f, 0.9f}, 0.14f);
-                        if (isPlayer) addTrauma(0.38f);
-                        break;
-                    case SkillAnim::ShieldEdgeChop:
-                    case SkillAnim::ShieldRam:
-                    case SkillAnim::IronRescue:
-                        ring(at, 24, {1.0f, 0.72f, 0.28f}, true, 6.0f, 0.065f, 3.0f, 0.4f, 0.3f);
-                        ring(at, 16, {0.52f, 0.48f, 0.43f}, false, 4.2f, 0.32f, -0.5f, 0.65f, 0.45f);
-                        flash(at + Vec3{0, 0.4f, 0}, 9.5f, {6.8f, 4.4f, 1.6f}, 0.2f);
-                        if (isPlayer) {
-                            addTrauma(0.68f);
-                            camKick_ = camKick_ + Vec3{0, -0.16f, 0};
-                            fovKick_ += 2.6f;
-                        }
-                        break;
-                    case SkillAnim::VentSlam:
-                        burst(e.where, 14, {0.72f, 0.94f, 1.0f}, true, 4.2f, 0.055f, 0.0f, 1.2f, 0.2f, 0.4f);
-                        burst(e.where, 10, {0.86f, 0.9f, 0.94f}, false, 2.4f, 0.28f, -0.6f, 1.2f);
-                        flash(e.where, 6.5f, {3.0f, 4.8f, 6.0f}, 0.13f);
-                        break;
-                    case SkillAnim::AnchorHaul:
-                        burst(e.where, 16, {1.0f, 0.8f, 0.34f}, true, 4.8f, 0.05f, 8.0f, 1.2f, 0.22f, 0.48f);
-                        flash(e.where, 5.5f, {4.5f, 3.2f, 1.1f}, 0.12f);
-                        if (isPlayer) addTrauma(0.28f);
-                        break;
-                    case SkillAnim::TinctureFlick:
-                        ring(e.where, 18, {0.25f, 1.0f, 0.48f}, true, 4.4f, 0.06f, -1.5f, 0.44f, 0.6f);
-                        burst(e.where, 14, {0.5f, 1.0f, 0.68f}, true, 3.0f, 0.045f, -2.0f, 1.8f, 0.35f, 0.7f);
-                        flash(e.where, 7.5f, {1.4f, 5.8f, 2.2f}, 0.2f);
-                        break;
-                    case SkillAnim::VialThrow:
-                        ring(e.where, 18, {0.74f, 1.0f, 0.14f}, true, 4.5f, 0.06f, 2.5f, 0.42f, 0.5f);
-                        burst(e.where, 14, {0.58f, 0.88f, 0.12f}, false, 2.6f, 0.26f, -0.7f, 1.4f, 0.45f, 0.85f);
-                        flash(e.where, 7.0f, {3.6f, 5.5f, 0.7f}, 0.18f);
-                        break;
-                    case SkillAnim::LanternFlash:
-                        ring(at + Vec3{0, 0.7f, 0}, 22, {1.0f, 0.94f, 0.58f}, true, 5.8f, 0.07f, -0.4f, 0.42f, 0.4f);
-                        burst(at + Vec3{0, 0.7f, 0}, 16, {0.45f, 1.0f, 0.62f}, true, 3.2f, 0.05f, -1.6f, 1.8f);
-                        flash(at + Vec3{0, 0.9f, 0}, 12.0f, {9.0f, 7.8f, 3.6f}, 0.24f);
-                        if (isPlayer) addTrauma(0.35f);
-                        break;
-                    case SkillAnim::ValveBurst:
-                        ring(at, 26, {1.0f, 0.88f, 0.36f}, true, 6.4f, 0.075f, -1.2f, 0.52f, 0.6f);
-                        burst(at, 20, {0.35f, 1.0f, 0.65f}, true, 4.0f, 0.06f, -2.2f, 2.0f, 0.45f, 0.9f);
-                        flash(at + Vec3{0, 0.7f, 0}, 13.0f, {7.5f, 8.5f, 3.4f}, 0.28f);
-                        if (isPlayer) addTrauma(0.45f);
-                        break;
-                    case SkillAnim::HookLeap:
-                    case SkillAnim::SpinCleave:
-                    case SkillAnim::BloodLetting:
-                    case SkillAnim::ButcherChop:
-                    case SkillAnim::AxeThrow:
-                        ring(at + Vec3{0, 0.5f, 0}, 20, {1.0f, 0.28f, 0.14f}, true, 5.8f, 0.065f, 3.0f, 0.34f, 0.4f);
-                        burst(at + Vec3{0, 0.5f, 0}, 14, {1.0f, 0.82f, 0.5f}, true, 5.0f, 0.048f, 7.5f, 1.3f, 0.2f, 0.45f);
-                        flash(at + Vec3{0, 0.6f, 0}, 8.0f, {7.2f, 2.0f, 0.8f}, 0.16f);
-                        if (isPlayer) {
-                            addTrauma(anim == SkillAnim::ButcherChop ? 0.62f : 0.42f);
-                            fovKick_ += 2.2f;
-                        }
-                        break;
-                    default:
-                        ring(at, 16, {1.0f, 0.72f, 0.3f}, true, 4.2f, 0.055f, 3.5f, 0.34f);
-                        burst(at, 14, {0.45f, 0.42f, 0.38f}, false, 2.4f, 0.24f, -0.3f, 0.5f);
-                        flash(at, 6.0f, {4.5f, 2.8f, 1.0f}, 0.12f);
-                        if (isPlayer) addTrauma(0.35f);
-                        break;
-                }
+                if (!a || a->slot < 0 || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                const Vec3 ember = effectPalette(classDef(a->cls).skills[size_t(e.skill)].id).ember;
+                ring(e.where, 12, ember, true, 4.6f, 0.05f, 1.5f, 0.3f);
+                burst(e.where, 10, ember, true, 3.8f, 0.04f, 4.0f, 1.2f, 0.18f, 0.42f);
+                flash(e.where, 6.0f, ember * 5.0f, 0.14f);
                 break;
             }
             case CombatEvent::Interrupt:
@@ -1782,81 +1762,18 @@ void Game::spawnEffects() {
     }
     for (const Projectile& pr : sim_->projectiles()) {
         const Actor* owner = sim_->find(pr.owner);
-        const SkillAnim anim = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS
-                                   ? classDef(owner->cls).skills[size_t(pr.skill)].anim
-                                   : SkillAnim::None;
-        const Vec3 vel{pr.dir.x, 0, pr.dir.y};
-        switch (anim) {
-            case SkillAnim::ScopeShot:
-                sparks_.push_back({pr.pos, vel * -3.5f, 0.22f, 0, 0.085f, {1.0f, 0.92f, 0.58f}, true, 0.0f});
-                sparks_.push_back({pr.pos - vel * 0.45f, Vec3{float(fx_.range(-0.6, 0.6)), float(fx_.range(-0.4, 0.6)), float(fx_.range(-0.6, 0.6))},
-                                   0.34f, 0, 0.22f, {0.88f, 0.88f, 0.86f}, false, -0.4f});
-                break;
-            case SkillAnim::SlugBlast:
-                sparks_.push_back({pr.pos, vel * -2.2f, 0.18f, 0, 0.075f, {1.0f, 0.54f, 0.16f}, true, 2.0f});
-                sparks_.push_back({pr.pos - vel * 0.2f, Vec3{0, 0.3f, 0}, 0.28f, 0, 0.18f, {0.42f, 0.38f, 0.34f}, false, -0.3f});
-                break;
-            case SkillAnim::VentSlam:
-                sparks_.push_back({pr.pos, vel * -1.4f, 0.2f, 0, 0.07f, {0.68f, 0.92f, 1.0f}, true, 0.0f});
-                sparks_.push_back({pr.pos, vel * -0.8f + Vec3{0, 0.35f, 0}, 0.32f, 0, 0.28f, {0.85f, 0.9f, 0.94f}, false, -0.5f});
-                break;
-            case SkillAnim::AnchorHaul:
-                sparks_.push_back({pr.pos, vel * -2.5f + Vec3{0, 0.4f, 0}, 0.22f, 0, 0.055f, {1.0f, 0.8f, 0.36f}, true, 5.0f});
-                if (owner) {
-                    const Vec3 hand = owner->anim.pos + Vec3{0, 1.25f * owner->anim.scale, 0};
-                    const Vec3 mid = hand + (pr.pos - hand) * float(fx_.range(0.25, 0.85));
-                    sparks_.push_back({mid, {0, -0.4f, 0}, 0.12f, 0, 0.04f, {0.88f, 0.72f, 0.38f}, true, 2.0f});
-                }
-                break;
-            case SkillAnim::TinctureFlick:
-                sparks_.push_back({pr.pos, Vec3{float(fx_.range(-0.4, 0.4)), 0.8f, float(fx_.range(-0.4, 0.4))}, 0.26f, 0, 0.06f, {0.25f, 1.0f, 0.48f}, true, -1.2f});
-                break;
-            case SkillAnim::VialThrow:
-                sparks_.push_back({pr.pos, Vec3{float(fx_.range(-0.5, 0.5)), 0.4f, float(fx_.range(-0.5, 0.5))}, 0.28f, 0, 0.06f, {0.74f, 1.0f, 0.14f}, true, 2.2f});
-                sparks_.push_back({pr.pos, {0, 0.5f, 0}, 0.32f, 0, 0.16f, {0.52f, 0.78f, 0.15f}, false, -0.5f});
-                break;
-            case SkillAnim::AxeThrow:
-                sparks_.push_back({pr.pos, vel * -1.8f + Vec3{float(fx_.range(-0.6, 0.6)), float(fx_.range(-0.4, 0.4)), float(fx_.range(-0.6, 0.6))},
-                                   0.16f, 0, 0.055f, {1.0f, 0.38f, 0.2f}, true, 3.0f});
-                break;
-            default:
-                sparks_.push_back({pr.pos, vel * -1.8f, 0.14f, 0, 0.058f, {1.0f, 0.78f, 0.34f}, true, 0.0f});
-                break;
-        }
-    }
-    for (const Telegraph& tg : sim_->telegraphs()) {
-        if (tg.from != Faction::Player) continue;
-        const Actor* owner = sim_->find(tg.owner);
-        if (!owner || owner->slot < 0) continue;
-        const bool ticking = tg.tick > 0.0f;
-        const Vec3 to{tg.center.x, sim_->ground().height(tg.center.x, tg.center.y) + 0.12f, tg.center.y};
-        const Vec3 from = owner->anim.pos + Vec3{0, 1.35f * owner->anim.scale, 0};
-        const float flight = ticking ? std::min(1.0f, tg.time / 0.5f) : tg.progress();
-        if (flight < 1.0f) {
-            Vec3 at = to;
-            float pitch = 0.0f;
-            lobArc(from, to, flight, at, pitch);
-            const Vec3 col = tg.heal ? (tg.skill == 4 ? Vec3{1.0f, 0.88f, 0.35f} : Vec3{0.35f, 1.0f, 0.72f}) : Vec3{1.0f, 0.52f, 0.16f};
-            sparks_.push_back({at, Vec3{float(fx_.range(-0.7, 0.7)), float(fx_.range(0.3, 1.2)), float(fx_.range(-0.7, 0.7))}, 0.24f, 0, 0.06f, col, true, 3.5f});
-            sparks_.push_back({at, {0, 0.4f, 0}, 0.35f, 0, 0.18f, tg.heal ? Vec3{0.65f, 0.92f, 0.82f} : Vec3{0.4f, 0.38f, 0.36f}, false, -0.5f});
-        } else if (ticking && tg.heal) {
-            const float ang = float(fx_.range(0.0, 2.0 * PI));
-            const float rad = std::sqrt(float(fx_.range(0.0, 1.0))) * tg.radius;
-            const Vec3 p{tg.center.x + std::cos(ang) * rad, sim_->ground().height(tg.center.x, tg.center.y) + 0.18f, tg.center.y + std::sin(ang) * rad};
-            sparks_.push_back({p, {0, float(fx_.range(0.7, 1.6)), 0}, float(fx_.range(0.5, 0.9)), 0, 0.055f, {0.32f, 1.0f, 0.62f}, true, -0.8f});
-        }
+        const bool ability = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
+        const Vec3 color = ability ? effectPalette(classDef(owner->cls).skills[size_t(pr.skill)].id).ember : Vec3{1.0f, 0.78f, 0.34f};
+        sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * -1.8f, ability ? 0.24f : 0.14f, 0, 0.055f, color, true, 0.0f});
     }
     for (const Actor& a : sim_->actors()) {
         if (!a.alive()) continue;
         if (a.slot >= 0) {
             const Action act = a.anim.action;
             const bool meleeBasic = (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3) && a.anim.attackStyle != AttackStyle::Rifle;
-            const bool slashSkill = act == Action::Skill && (a.anim.skillAnim == SkillAnim::SpinCleave || a.anim.skillAnim == SkillAnim::ButcherChop ||
-                                                             a.anim.skillAnim == SkillAnim::BloodLetting || a.anim.skillAnim == SkillAnim::HookLeap ||
-                                                             a.anim.skillAnim == SkillAnim::ShieldRam);
-            if (meleeBasic || (slashSkill && a.dashTime > 0)) {
-                const float sweep = meleeBasic ? (a.anim.actionTime / std::max(attackStepDuration(a.anim.attackStyle, a.anim.attackStep), 0.1f)) : a.anim.actionTime * 6.0f;
-                const bool active = slashSkill || (sweep > 0.22f && sweep < 0.62f);
+            if (meleeBasic) {
+                const float sweep = a.anim.actionTime / std::max(attackStepDuration(a.anim.attackStyle, a.anim.attackStep), 0.1f);
+                const bool active = sweep > 0.22f && sweep < 0.62f;
                 if (active) {
                     const float dirSign = (a.anim.attackStep % 2 == 0) ? 1.0f : -1.0f;
                     const float arcYaw = a.anim.yaw + dirSign * (sweep * 2.8f - 1.2f);
@@ -2506,8 +2423,9 @@ void Game::updateCamera(float dt) {
     shake_ = std::max(0.0f, shake_ - dt * 1.9f);
     camKick_ = camKick_ * std::exp(-dt * 14.0f);
     float fovTarget = 2.4f * p.momentum;
-    if (p.castSkill >= 0 && classDef(p.cls).skills[size_t(p.castSkill)].anim == SkillAnim::ScopeShot) fovTarget = -5.0f;
-    else if (p.dashTime > 0 || p.anim.action == Action::Dodge) fovTarget = 5.0f;
+    const SkillDef* ability = runningAbility(p);
+    const bool rushing = ability && ability->motion.distance >= FAST_TRAVEL_METRES && p.ability.time > ability->motion.start && p.ability.time < ability->motion.end;
+    if (rushing || p.anim.action == Action::Dodge) fovTarget = 5.0f;
     else if (flying) fovTarget = std::max(fovTarget, 5.5f);
     fovKick_ += (fovTarget - fovKick_) * (1.0f - std::exp(-dt * 11.0f));
     constexpr float DEG_TO_RAD = PI / 180.0f;
@@ -2602,7 +2520,9 @@ void Game::render(float dt) {
             else addCharacter(a, lookOf(a));
         }
     }
+    renderer_->effects.clear();
     addShowcase();
+    if (!opts_.studio) addAbilityEffects(dt);
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && !sim_->run().active &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
@@ -2630,17 +2550,9 @@ void Game::render(float dt) {
         for (const Projectile& pr : sim_->projectiles()) {
             if (length(pr.pos - cam) > 65.0f) continue;
             const Actor* owner = sim_->find(pr.owner);
-            const SkillAnim anim = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS
-                                       ? classDef(owner->cls).skills[size_t(pr.skill)].anim
-                                       : SkillAnim::None;
-            Vec3 col{4.2f, 2.8f, 1.0f};
-            float rad = 4.2f;
-            if (anim == SkillAnim::ScopeShot) col = {7.5f, 5.6f, 2.2f}, rad = 7.5f;
-            else if (anim == SkillAnim::SlugBlast) col = {6.2f, 3.0f, 0.9f}, rad = 6.0f;
-            else if (anim == SkillAnim::VentSlam) col = {2.8f, 4.6f, 5.8f}, rad = 5.5f;
-            else if (anim == SkillAnim::TinctureFlick) col = {1.2f, 5.2f, 2.0f}, rad = 5.5f;
-            else if (anim == SkillAnim::VialThrow) col = {3.2f, 5.0f, 0.6f}, rad = 5.5f;
-            else if (anim == SkillAnim::AxeThrow) col = {5.0f, 1.6f, 0.7f}, rad = 4.5f;
+            const bool fromAbility = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
+            const Vec3 col = fromAbility ? effectPalette(classDef(owner->cls).skills[size_t(pr.skill)].id).ember * 5.0f : Vec3{4.2f, 2.8f, 1.0f};
+            const float rad = fromAbility ? 6.0f : 4.2f;
             renderer_->dynamicLights.push_back({pr.pos, rad, col, 0.0f});
         }
     }
@@ -2716,8 +2628,7 @@ bool Game::updateMenu(Input& in) {
 
 void Game::swapPlayerClass(ClassId c, Sex sex) {
     if (!sim_->swapPlayerClass(c, sex)) return;
-    // the skill bar starts fresh: no "ready" flashes for charges the swap refilled
-    skillDenied_.fill(0), skillReadyFlash_.fill(0), chargesKnown_ = false;
+    skillDenied_.fill(0), skillReadyFlash_.fill(0), readyKnown_ = false;
     dodgeDenied_ = 0;
     opts_.playerClass = c, opts_.playerSex = sex;
     heroModelLive_ = false;

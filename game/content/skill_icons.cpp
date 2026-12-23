@@ -60,18 +60,6 @@ float star(Vec2 p, Vec2 c, float ro, float ri, int n, float ang = PI / 2) {
     return poly(p, v, 2 * n);
 }
 /** Triangle arrow head with its tip at `tip`, pointing along angle `a`. */
-float head(Vec2 p, Vec2 tip, float a, float size) {
-    const Vec2 d = dir(a), n{-d.y, d.x};
-    return poly(p, {tip, tip - d * size + n * (size * 0.62f), tip - d * size - n * (size * 0.62f)});
-}
-float plus(Vec2 p, Vec2 c, float s, float w) { return std::min(box(p, c, s, w, 0, w * 0.3f), box(p, c, w, s, 0, w * 0.3f)); }
-float drop(Vec2 p, Vec2 c, float r) {  // a blood / liquid drop, tip up
-    return std::min(circle(p, c, r), poly(p, {c + Vec2{-r * 0.87f, r * 0.5f}, c + Vec2{r * 0.87f, r * 0.5f}, c + Vec2{0, r * 2.1f}}));
-}
-float cloud(Vec2 p, Vec2 c, float s) {
-    return std::min({circle(p, c + Vec2{-0.32f, -0.02f} * s, 0.24f * s), circle(p, c + Vec2{0.02f, 0.14f} * s, 0.32f * s),
-                     circle(p, c + Vec2{0.34f, -0.04f} * s, 0.22f * s), box(p, c + Vec2{0, -0.12f} * s, 0.5f * s, 0.14f * s, 0, 0.12f * s)});
-}
 
 // ---------------------------------------------------------------------------- painter
 
@@ -154,226 +142,198 @@ private:
     std::vector<float> alpha_;
 };
 
-struct Palette {
-    Vec3 inner, outer;  // ground
-    Vec3 main, accent, light;
-};
-
-Palette palette(ClassId c) {
+/** Dark ground behind the luminous emblem, tinted in the light of the class. */
+Vec3 groundTint(ClassId c) {
     switch (c) {
-        case ClassId::Bollwerk: return {rgb(58, 86, 128), rgb(12, 18, 34), rgb(204, 214, 226), rgb(228, 172, 76), rgb(238, 244, 250)};
-        case ClassId::Feldscher: return {rgb(44, 106, 70), rgb(8, 26, 18), rgb(240, 230, 204), rgb(218, 52, 42), rgb(255, 226, 128)};
-        case ClassId::Klinge: return {rgb(112, 32, 32), rgb(26, 6, 8), rgb(226, 226, 232), rgb(240, 46, 40), rgb(255, 214, 190)};
-        case ClassId::Schuetze:
-        default: return {rgb(118, 84, 38), rgb(28, 18, 8), rgb(246, 208, 122), rgb(255, 132, 38), rgb(222, 216, 208)};
+        case ClassId::Bollwerk: return rgb(74, 48, 20);
+        case ClassId::Feldscher: return rgb(16, 66, 48);
+        case ClassId::Klinge: return rgb(52, 22, 84);
+        default: return rgb(18, 48, 86);
     }
 }
 
-const Vec3 BRASS = rgb(214, 162, 72), WOOD = rgb(132, 84, 48), IRON = rgb(104, 106, 116), HEAL = rgb(120, 232, 140),
-           ACID = rgb(184, 240, 60), GOLD = rgb(255, 214, 96), STUN = rgb(255, 232, 120), RED = rgb(226, 40, 36), DARK = rgb(30, 24, 20);
+const Vec3 GROUND_EDGE = rgb(10, 11, 16), BRASS = rgb(214, 162, 72);
+const Vec3 GOLD = rgb(255, 208, 104), GOLD_LIGHT = rgb(255, 240, 186), TEAL = rgb(96, 240, 170), TEAL_LIGHT = rgb(218, 255, 226), VIOLET = rgb(176, 92, 255),
+           VIOLET_LIGHT = rgb(238, 212, 255), CRIMSON = rgb(255, 56, 84), AZURE = rgb(74, 176, 255), AZURE_LIGHT = rgb(214, 242, 255);
 
-/** A butcher's cleaver at `c`, turned by `ang`, `s` = scale; `flip` mirrors it (crossed pair). */
-void cleaver(Painter& P, Vec2 c, float ang, float s, bool flip, Vec3 steel) {
-    auto local = [=](Vec2 p) {
-        Vec2 q = rot(p - c, -ang) * (1.0f / s);
-        if (flip) q.y = -q.y;
-        return q;
-    };
-    P.fill([&](Vec2 p) { return seg(local(p), {-0.62f, -0.02f}, {-0.2f, -0.02f}, 0.07f) * s; }, WOOD, 0.04f);
-    P.fill([&](Vec2 p) {
-        const Vec2 q = local(p);
-        return std::max(poly(q, {{-0.22f, 0.17f}, {0.44f, 0.17f}, {0.44f, -0.06f}, {0.3f, -0.2f}, {-0.22f, -0.2f}}), -circle(q, {0.31f, 0.06f}, 0.045f)) * s;
-    }, steel, 0.04f);
+/** A luminous emblem: dark outline, solid colour, halo in the class light. */
+template <class F>
+void emblem(Painter& P, F&& sd, Vec3 col, Vec3 halo) {
+    P.glow(sd, halo, 0.09f, 0.45f);
+    P.fill(sd, col, 0.045f);
 }
 
-void bullet(Painter& P, Vec2 c, float ang, float s, Vec3 casing, Vec3 tip) {
-    auto local = [=](Vec2 p) { return rot(p - c, -ang) * (1.0f / s); };
-    P.fill([&](Vec2 p) { return seg(local(p), {0.0f, 0}, {0.16f, 0}, 0.11f) * s; }, tip, 0.04f);
-    P.fill([&](Vec2 p) { return box(local(p), {-0.12f, 0}, 0.16f, 0.11f, 0, 0.02f) * s; }, casing, 0.04f);
+float gearRing(Vec2 p, Vec2 c, float r, float width, int teeth) {
+    const Vec2 q = p - c;
+    const float angle = std::atan2(q.y, q.x), around = std::abs(std::fmod(angle / (2 * PI) * float(teeth) + 2.0f * float(teeth), 1.0f) - 0.5f);
+    const float tooth = std::clamp((0.27f - around) * 9.0f, 0.0f, 1.0f) * 0.075f;
+    return std::max(mm::length(q) - r - width - tooth, r - width - mm::length(q));
+}
+float plus(Vec2 p, Vec2 c, float s) { return std::min(box(p, c, 0.3f * s, 0.1f * s), box(p, c, 0.1f * s, 0.3f * s)); }
+float shield(Vec2 p, Vec2 c, float s) {
+    const Vec2 q = (p - c) * (1.0f / s);
+    return poly(q, {{0, 0.5f}, {0.4f, 0.36f}, {0.38f, -0.06f}, {0.24f, -0.34f}, {0, -0.54f}, {-0.24f, -0.34f}, {-0.38f, -0.06f}, {-0.4f, 0.36f}}) * s;
+}
+float shard(Vec2 p, Vec2 foot, float ang, float length, float width) {
+    const Vec2 q = rot(p - foot, PI / 2 - ang);
+    return poly(q, {{0, 0}, {width, length * 0.55f}, {0, length}, {-width, length * 0.55f}});
+}
+float ellipse(Vec2 p, Vec2 c, float rx, float ry, float w) {
+    const Vec2 q{(p.x - c.x) / rx, (p.y - c.y) / ry};
+    return (std::abs(mm::length(q) - 1) - w) * std::min(rx, ry);
+}
+/** Curved blade from `hilt` along `ang`; `bend` bows it to one side. */
+float sabre(Vec2 p, Vec2 hilt, float ang, float length, float bend) {
+    const Vec2 q = rot(p - hilt, -ang);
+    const float along = std::clamp(q.x / length, 0.0f, 1.0f);
+    const float width = 0.085f * std::sqrt(std::max(0.0f, 1.0f - along)) + 0.008f;
+    return std::max(std::abs(q.y - bend * along * (1 - along) * 4) - width, std::max(-q.x, q.x - length));
 }
 
-void figure(Painter& P, Vec2 feet, float s, Vec3 col) {
-    P.fill([&](Vec2 p) { return std::min(circle(p, feet + Vec2{0, 0.62f} * s, 0.14f * s), seg(p, feet + Vec2{0, 0.38f} * s, feet + Vec2{0, 0.06f} * s, 0.15f * s)); }, col);
-}
-
-void stunStars(Painter& P, Vec2 a, Vec2 b) {
-    P.fill([&](Vec2 p) { return std::min(star(p, a, 0.11f, 0.045f, 5), star(p, b, 0.08f, 0.033f, 5)); }, STUN, 0.035f);
-}
-
-// ---------------------------------------------------------------------------- the 32 icons
-
-void paintBollwerk(Painter& P, int slot, const Palette& c) {
+void paintBollwerk(Painter& P, int slot) {
+    if (slot == 0 || slot == 2 || slot == 4) emblem(P, [](Vec2 p) { return gearRing(p, {0, 0}, 0.66f, 0.05f, 12); }, GOLD * 0.8f, GOLD * 0.4f);
     switch (slot) {
-        case 0:  // Kolbenramme: a piston slamming out
-            for (int i = -1; i <= 1; ++i) P.fill([&](Vec2 p) { return seg(p, {-0.88f, 0.22f * float(i)}, {-0.68f, 0.22f * float(i)}, 0.035f); }, c.light, 0.03f);
-            P.fill([&](Vec2 p) { return box(p, {0.1f, 0}, 0.3f, 0.07f); }, c.accent);
-            P.fill([&](Vec2 p) { return box(p, {-0.38f, 0}, 0.24f, 0.3f, 0, 0.04f); }, c.main);
-            P.fill([&](Vec2 p) { return box(p, {0.48f, 0}, 0.1f, 0.36f, 0, 0.03f); }, c.main);
-            P.glow([&](Vec2 p) { return star(p, {0.7f, 0}, 0.2f, 0.08f, 6); }, STUN, 0.08f, 0.55f);
+        case 0:
+            emblem(P, [](Vec2 p) { return seg(p, {-0.5f, -0.52f}, {0.08f, 0.1f}, 0.07f); }, GOLD, GOLD);
+            emblem(P, [](Vec2 p) { return box(p, {0.16f, 0.2f}, 0.36f, 0.19f, -PI / 4, 0.04f); }, GOLD_LIGHT, GOLD);
+            P.fill([](Vec2 p) { return std::min(box(p, {-0.03f, 0.39f}, 0.05f, 0.22f, -PI / 4), box(p, {0.35f, 0.01f}, 0.05f, 0.22f, -PI / 4)); }, GOLD, 0.03f);
             break;
-        case 1:  // Schleppanker: the anchor on its chain
-            P.fill([&](Vec2 p) { return std::min({ring(p, {0.3f, 0.66f}, 0.06f, 0.025f), ring(p, {0.46f, 0.72f}, 0.06f, 0.025f), ring(p, {0.62f, 0.66f}, 0.06f, 0.025f)}); },
-                   c.accent, 0.025f);
-            P.fill([&](Vec2 p) {
-                return std::min({seg(p, {0, 0.44f}, {0, -0.5f}, 0.065f), ring(p, {0, 0.58f}, 0.12f, 0.045f), seg(p, {-0.24f, 0.3f}, {0.24f, 0.3f}, 0.05f),
-                                 arc(p, {0, -0.1f}, 0.44f, 0.06f, PI + 0.35f, PI - 0.7f), head(p, {-0.5f, 0.06f}, PI / 2 + 0.5f, 0.24f),
-                                 head(p, {0.5f, 0.06f}, PI / 2 - 0.5f, 0.24f)});
-            }, c.main);
+        case 1:
+            emblem(P, [](Vec2 p) { return shield(p, {0, 0}, 1.45f); }, GOLD * 0.72f, GOLD);
+            P.fill([](Vec2 p) { return shield(p, {0, 0.01f}, 1.12f); }, rgb(74, 46, 18), 0.03f);
+            P.fill([](Vec2 p) { return std::max(shield(p, {0, 0.01f}, 1.04f), -std::min(std::abs(p.x), std::abs(p.y - 0.06f)) + 0.035f); }, GOLD, 0.0f);
+            P.fill([](Vec2 p) { return star(p, {0, 0.06f}, 0.24f, 0.09f, 4); }, GOLD_LIGHT, 0.04f);
             break;
-        case 2:  // Druckwelle: the hand wheel, steam blowing out all round
-            P.glow([&](Vec2 p) { return circle(p, {0, 0}, 0.35f); }, c.light, 0.15f, 0.35f);
-            P.fill([&](Vec2 p) {
-                float d = 1e9f;
-                for (int i = 0; i < 8; ++i) d = std::min(d, seg(p, dir(float(i) * PI / 4 + 0.39f) * 0.5f, dir(float(i) * PI / 4 + 0.39f) * 0.74f, 0.05f));
-                return d;
-            }, c.light, 0.03f);
-            P.fill([&](Vec2 p) { return std::min({ring(p, {0, 0}, 0.32f, 0.065f), seg(p, {-0.32f, 0}, {0.32f, 0}, 0.04f), seg(p, {0, -0.32f}, {0, 0.32f}, 0.04f)}); },
-                   c.main);
-            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.09f); }, c.accent, 0.03f);
+        case 2:
+            emblem(P, [](Vec2 p) { return std::min({circle(p, {0.3f, 0.0f}, 0.26f), seg(p, {0.02f, 0.14f}, {-0.62f, 0.2f}, 0.06f), seg(p, {0.02f, 0.0f}, {-0.78f, -0.02f}, 0.075f), seg(p, {0.05f, -0.16f}, {-0.6f, -0.24f}, 0.06f)}); }, GOLD, GOLD);
+            P.fill([](Vec2 p) { return circle(p, {0.33f, 0.02f}, 0.15f); }, GOLD_LIGHT, 0.03f);
             break;
-        case 3:  // Schottsprung: the shield edge slammed down
-            P.glow([&](Vec2 p) { return star(p, {0.3f, 0.05f}, 0.34f, 0.14f, 8); }, STUN, 0.1f, 0.45f);
-            P.fill([&](Vec2 p) { return star(p, {0.3f, 0.05f}, 0.36f, 0.15f, 8, 0.2f); }, STUN, 0.04f);
-            P.fill([&](Vec2 p) { return box(p, {-0.32f, -0.08f}, 0.13f, 0.56f, 0.35f, 0.04f); }, c.main);
-            P.fill([&](Vec2 p) { return box(p, {-0.32f, -0.08f}, 0.03f, 0.48f, 0.35f); }, c.accent, 0);
-            stunStars(P, {0.12f, 0.62f}, {0.58f, 0.55f});
+        case 3:
+            emblem(P, [](Vec2 p) { return ellipse(p, {0, -0.52f}, 0.76f, 0.2f, 0.12f); }, GOLD * 0.7f, GOLD * 0.6f);
+            emblem(P, [](Vec2 p) { return std::min({shard(p, {-0.16f, -0.52f}, 2.35f, 0.85f, 0.12f), shard(p, {0.16f, -0.52f}, PI - 2.35f, 0.85f, 0.12f)}); }, GOLD * 0.85f, GOLD);
+            emblem(P, [](Vec2 p) { return shard(p, {0, -0.58f}, PI / 2, 1.35f, 0.19f); }, GOLD_LIGHT, GOLD);
+            P.fill([](Vec2 p) { return poly(p, {{0, -0.56f}, {0.18f, 0.16f}, {0, 0.75f}}); }, GOLD * 0.82f, 0.0f, 0.2f);
             break;
-        case 4:  // Eiserner Beistand: charging in front of an ally
         default:
-            figure(P, {0.48f, -0.56f}, 1.05f, c.light);
-            P.fill([&](Vec2 p) { return std::min(seg(p, {-0.88f, -0.05f}, {-0.42f, -0.05f}, 0.055f), head(p, {-0.24f, -0.05f}, 0, 0.22f)); }, c.accent, 0.035f);
-            P.fill([&](Vec2 p) { return poly(p, {{-0.18f, 0.48f}, {0.24f, 0.48f}, {0.24f, -0.05f}, {0.03f, -0.58f}, {-0.18f, -0.05f}}); }, c.main);
-            P.fill([&](Vec2 p) { return ring(p, {0.03f, 0.1f}, 0.1f, 0.035f); }, c.accent, 0.02f);
+            emblem(P, [](Vec2 p) { return ellipse(p, {0, -0.42f}, 0.72f, 0.18f, 0.13f); }, GOLD, GOLD);
+            emblem(P, [](Vec2 p) {
+                const float battlements = std::min({box(p, {-0.23f, 0.42f}, 0.075f, 0.1f), box(p, {0, 0.42f}, 0.075f, 0.1f), box(p, {0.23f, 0.42f}, 0.075f, 0.1f)});
+                return std::min({battlements, box(p, {0, 0.26f}, 0.305f, 0.09f), poly(p, {{-0.22f, 0.2f}, {0.22f, 0.2f}, {0.3f, -0.42f}, {-0.3f, -0.42f}})});
+            }, GOLD_LIGHT, GOLD);
+            P.fill([](Vec2 p) { return std::min(circle(p, {0, -0.22f}, 0.09f), box(p, {0, -0.33f}, 0.09f, 0.1f)); }, rgb(80, 46, 14), 0.0f);
             break;
     }
 }
 
-void paintFeldscher(Painter& P, int slot, const Palette& c) {
+void paintFeldscher(Painter& P, int slot) {
+    if (slot != 3) emblem(P, [](Vec2 p) { return gearRing(p, {0, 0}, 0.68f, 0.045f, 14); }, GOLD * 0.75f, TEAL * 0.35f);
     switch (slot) {
-        case 0:  // Heiltinktur: a corked vial with the cross
-            P.fill([&](Vec2 p) { return std::min(circle(p, {0, -0.22f}, 0.4f), box(p, {0, 0.3f}, 0.12f, 0.2f)); }, c.main);
-            P.fill([&](Vec2 p) { return std::max(circle(p, {0, -0.22f}, 0.33f), p.y + 0.08f); }, HEAL, 0);
-            P.fill([&](Vec2 p) { return box(p, {0, 0.56f}, 0.16f, 0.08f, 0, 0.03f); }, WOOD, 0.035f);
-            P.fill([&](Vec2 p) { return plus(p, {0, -0.26f}, 0.17f, 0.06f); }, c.accent, 0.03f);
-            P.fill([&](Vec2 p) { return seg(p, {-0.2f, -0.05f}, {-0.24f, -0.25f}, 0.03f); }, rgb(255, 255, 255), 0);  // glint
+        case 0:
+            emblem(P, [](Vec2 p) { return ring(p, {0, 0}, 0.5f, 0.022f); }, TEAL, TEAL);
+            emblem(P, [](Vec2 p) { return plus(p, {0, 0}, 1.15f); }, TEAL_LIGHT, TEAL);
             break;
-        case 1:  // Heilnebel: a cloud raining healing
-            P.fill([&](Vec2 p) { return cloud(p, {0, 0.25f}, 1.25f); }, c.main);
-            P.glow([&](Vec2 p) { return std::min({plus(p, {-0.38f, -0.42f}, 0.11f, 0.04f), plus(p, {0, -0.6f}, 0.11f, 0.04f), plus(p, {0.38f, -0.4f}, 0.11f, 0.04f)}); },
-                   HEAL, 0.06f, 0.4f);
-            P.fill([&](Vec2 p) { return std::min({plus(p, {-0.38f, -0.42f}, 0.12f, 0.045f), plus(p, {0, -0.6f}, 0.12f, 0.045f), plus(p, {0.38f, -0.4f}, 0.12f, 0.045f)}); },
-                   HEAL, 0.03f);
+        case 1:
+            emblem(P, [](Vec2 p) { return std::min(circle(p, {0, -0.14f}, 0.32f), box(p, {0, 0.26f}, 0.12f, 0.17f)); }, rgb(196, 236, 224), TEAL);
+            P.fill([](Vec2 p) { return std::max(circle(p, {0, -0.14f}, 0.26f), p.y + 0.06f - 0.03f * std::sin(p.x * 14)); }, TEAL, 0.0f);
+            P.fill([](Vec2 p) { return box(p, {0, 0.46f}, 0.16f, 0.055f, 0, 0.02f); }, GOLD, 0.035f);
+            P.fill([](Vec2 p) { return plus(p, {0, -0.17f}, 0.5f); }, TEAL_LIGHT, 0.03f);
             break;
-        case 2:  // Saeurephiole: a tilted flask of acid, dripping
-        {
-            const float a = -0.55f;
-            auto local = [=](Vec2 p) { return rot(p - Vec2{-0.05f, 0.05f}, -a); };
-            P.fill([&](Vec2 p) { return poly(local(p), {{-0.13f, 0.48f}, {0.13f, 0.48f}, {0.13f, 0.18f}, {0.42f, -0.44f}, {-0.42f, -0.44f}, {-0.13f, 0.18f}}); }, c.main);
-            P.fill([&](Vec2 p) { return poly(local(p), {{-0.27f, -0.12f}, {0.27f, -0.12f}, {0.37f, -0.38f}, {-0.37f, -0.38f}}); }, ACID, 0);
-            P.fill([&](Vec2 p) { return box(local(p), {0, 0.55f}, 0.16f, 0.07f, 0, 0.03f); }, WOOD, 0.035f);
-            P.fill([&](Vec2 p) { return std::min({drop(p, {0.52f, -0.62f}, 0.07f), circle(p, {0.3f, -0.72f}, 0.05f), circle(p, {0.66f, -0.36f}, 0.04f)}); }, ACID, 0.03f);
+        case 2:
+            emblem(P, [](Vec2 p) { return box(p, {0, -0.06f}, 0.24f, 0.32f, 0, 0.05f); }, rgb(58, 190, 122), TEAL);
+            P.fill([](Vec2 p) { return std::min({poly(p, {{-0.36f, 0.26f}, {0.36f, 0.26f}, {0.12f, 0.5f}, {-0.12f, 0.5f}}), box(p, {0, -0.42f}, 0.38f, 0.07f, 0, 0.02f), box(p, {-0.27f, -0.08f}, 0.035f, 0.32f), box(p, {0.27f, -0.08f}, 0.035f, 0.32f), ring(p, {0, 0.58f}, 0.07f, 0.025f)}); }, GOLD, 0.04f);
+            P.fill([](Vec2 p) { return plus(p, {0, -0.06f}, 0.62f); }, TEAL_LIGHT, 0.03f);
             break;
-        }
-        case 3:  // Laternensprint: the lantern's shutter thrown open
-            P.glow([&](Vec2 p) { return box(p, {0, 0}, 0.2f, 0.3f); }, c.light, 0.2f, 0.65f);
-            P.fill([&](Vec2 p) {
-                float d = 1e9f;
-                for (int i = 0; i < 10; ++i) d = std::min(d, seg(p, dir(float(i) * PI / 5 + 0.3f) * 0.52f, dir(float(i) * PI / 5 + 0.3f) * 0.78f, 0.04f));
-                return d;
-            }, c.light, 0.03f);
-            P.fill([&](Vec2 p) { return box(p, {0, 0}, 0.21f, 0.32f); }, c.light, 0.04f, 0.1f);
-            P.fill([&](Vec2 p) {
-                return std::min({poly(p, {{-0.27f, 0.32f}, {0.27f, 0.32f}, {0.15f, 0.48f}, {-0.15f, 0.48f}}), box(p, {0, -0.37f}, 0.28f, 0.06f), seg(p, {-0.21f, 0.32f}, {-0.21f, -0.32f}, 0.035f),
-                                 seg(p, {0.21f, 0.32f}, {0.21f, -0.32f}, 0.035f), ring(p, {0, 0.58f}, 0.1f, 0.035f)});
-            }, BRASS);
+        case 3:
+            emblem(P, [](Vec2 p) { return shield(p, {0, 0}, 1.5f); }, GOLD * 0.85f, TEAL);
+            P.fill([](Vec2 p) { return shield(p, {0, 0.01f}, 1.18f); }, rgb(20, 82, 66), 0.03f);
+            emblem(P, [](Vec2 p) { return plus(p, {0, 0.03f}, 1.05f); }, TEAL_LIGHT, TEAL);
             break;
-        case 4:  // Notventil: the emergency cross inside a valve wheel
-            P.glow([&](Vec2 p) { return plus(p, {0, 0}, 0.28f, 0.1f); }, rgb(255, 240, 220), 0.1f, 0.5f);
-            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.52f, 0.065f); }, BRASS);
-            P.fill([&](Vec2 p) {
-                float d = 1e9f;
-                for (int i = 0; i < 4; ++i) d = std::min(d, box(p, dir(float(i) * PI / 2 + PI / 4) * 0.62f, 0.06f, 0.05f, float(i) * PI / 2 + PI / 4));
-                return d;
-            }, BRASS, 0.03f);
-            P.fill([&](Vec2 p) { return plus(p, {0, 0}, 0.32f, 0.11f); }, c.accent);
-            break;
-    }
-}
-
-void paintKlinge(Painter& P, int slot, const Palette& c) {
-    switch (slot) {
-        case 0:  // Hakensprung: the leap's arc, landing blade first
-            P.fill([&](Vec2 p) { return std::min(arc(p, {-0.05f, -0.62f}, 0.62f, 0.04f, 0.45f, PI - 0.6f), head(p, Vec2{-0.05f, -0.62f} + dir(0.45f) * 0.62f, 0.45f - PI / 2, 0.2f)); },
-                   c.light, 0.03f);
-            P.fill([&](Vec2 p) { return std::min(circle(p, {-0.62f, -0.5f}, 0.06f), circle(p, {-0.5f, -0.22f}, 0.045f)); }, c.light, 0.02f);
-            cleaver(P, {0.2f, 0.18f}, -0.9f, 0.75f, false, c.main);
-            break;
-        case 1:  // Kreiselhieb: two blades whirling
-            P.fill([&](Vec2 p) {
-                return std::min({arc(p, {0, 0}, 0.6f, 0.045f, 0.3f, 2.3f), arc(p, {0, 0}, 0.6f, 0.045f, PI + 0.3f, 2.3f), head(p, dir(2.6f) * 0.6f, 2.6f + PI / 2, 0.2f),
-                                 head(p, dir(PI + 2.6f) * 0.6f, PI + 2.6f + PI / 2, 0.2f)});
-            }, c.light, 0.03f);
-            cleaver(P, {0.05f, 0.15f}, 0.4f, 0.62f, false, c.main);
-            cleaver(P, {-0.05f, -0.15f}, PI + 0.4f, 0.62f, false, c.main);
-            break;
-        case 2:  // Beilwurf: a cleaver spinning through the air
-            P.fill([&](Vec2 p) { return std::min(arc(p, {0.15f, 0.05f}, 0.58f, 0.035f, 2.3f, 1.3f), arc(p, {0.15f, 0.05f}, 0.74f, 0.03f, 2.5f, 0.9f)); }, c.light, 0.025f);
-            cleaver(P, {0.2f, 0.08f}, 0.7f, 0.82f, false, c.main);
-            break;
-        case 3:  // Aderlass: the wound opened, the blood drunk back
-            P.fill([&](Vec2 p) { return std::min(arc(p, {0.18f, 0.12f}, 0.46f, 0.045f, 0.35f, 1.9f), head(p, Vec2{0.18f, 0.12f} + dir(0.35f) * 0.46f, 0.35f - PI / 2, 0.2f)); },
-                   c.light, 0.03f);
-            P.fill([&](Vec2 p) { return drop(p, {-0.18f, -0.3f}, 0.34f); }, c.accent);
-            P.fill([&](Vec2 p) { return plus(p, {0.5f, -0.38f}, 0.17f, 0.06f); }, HEAL, 0.035f);
-            break;
-        case 4:  // Schlachterhieb: two cleavers crossed over a red slash
         default:
-            P.glow([&](Vec2 p) { return seg(p, {-0.62f, -0.5f}, {0.62f, 0.62f}, 0.02f); }, c.accent, 0.08f, 0.6f);
-            // the handles cross in the middle, the blades fan out into the top corners
-            cleaver(P, dir(0.8f) * 0.2f + Vec2{0, -0.12f}, 0.8f, 0.85f, false, c.main);
-            cleaver(P, dir(PI - 0.8f) * 0.2f + Vec2{0, -0.12f}, PI - 0.8f, 0.85f, true, c.main);
+            emblem(P, [](Vec2 p) {
+                float ticks = 1e9f;
+                for (int k = 0; k < 12; ++k) ticks = std::min(ticks, seg(p, dir(float(k) * PI / 6) * 0.44f, dir(float(k) * PI / 6) * 0.54f, 0.02f));
+                return ticks;
+            }, GOLD_LIGHT, TEAL);
+            emblem(P, [](Vec2 p) { return std::min(plus(p, {0, 0}, 0.75f), arc(p, {0, 0}, 0.34f, 0.025f, 0.4f, 4.9f)); }, TEAL_LIGHT, TEAL);
             break;
     }
 }
 
-void paintSchuetze(Painter& P, int slot, const Palette& c) {
+void paintKlinge(Painter& P, int slot) {
     switch (slot) {
-        case 0:  // Fernrohrschuss: the scope's crosshair
-            P.glow([&](Vec2 p) { return circle(p, {0, 0}, 0.06f); }, c.accent, 0.1f, 0.7f);
-            P.fill([&](Vec2 p) {
-                return std::min({seg(p, {0.25f, 0}, {0.72f, 0}, 0.035f), seg(p, {-0.25f, 0}, {-0.72f, 0}, 0.035f), seg(p, {0, 0.25f}, {0, 0.72f}, 0.035f),
-                                 seg(p, {0, -0.25f}, {0, -0.72f}, 0.035f), ring(p, {0, 0}, 0.2f, 0.025f)});
-            }, c.light, 0.03f);
-            P.fill([&](Vec2 p) { return ring(p, {0, 0}, 0.52f, 0.055f); }, c.main);
-            P.fill([&](Vec2 p) { return circle(p, {0, 0}, 0.06f); }, RED, 0.02f);
-            break;
-        case 1:  // Schrotfaecher: five pellets in a fan
-            P.glow([&](Vec2 p) { return star(p, {-0.6f, -0.55f}, 0.2f, 0.08f, 7); }, c.accent, 0.08f, 0.6f);
-            for (int i = 0; i < 5; ++i) {
-                const Vec2 d = dir(0.35f + 0.22f * float(i));
-                P.fill([&](Vec2 p) { return seg(p, Vec2{-0.6f, -0.55f} + d * 0.3f, Vec2{-0.6f, -0.55f} + d * 1.05f, 0.022f); }, c.light, 0.02f);
-                P.fill([&](Vec2 p) { return circle(p, Vec2{-0.6f, -0.55f} + d * 1.12f, 0.085f); }, c.main, 0.03f);
+        case 0:
+            for (const float side : {-1.0f, 1.0f}) {
+                emblem(P, [&](Vec2 p) { return sabre({p.x * side, p.y}, {-0.62f, -0.6f}, PI / 4, 1.75f, 0.13f); }, side < 0 ? VIOLET : VIOLET_LIGHT, VIOLET);
+                P.fill([&](Vec2 p) { return seg({p.x * side, p.y}, {-0.58f, -0.34f}, {-0.36f, -0.56f}, 0.035f); }, VIOLET_LIGHT, 0.03f);
             }
-            P.fill([&](Vec2 p) { return star(p, {-0.6f, -0.55f}, 0.22f, 0.09f, 7); }, c.accent, 0.03f);
+            emblem(P, [](Vec2 p) { return std::min(star(p, {0, 0.66f}, 0.16f, 0.04f, 4), star(p, {0, -0.66f}, 0.16f, 0.04f, 4)); }, VIOLET_LIGHT, VIOLET);
             break;
-        case 2:  // Druckgranate: the pressure grenade, fuse burning
-            P.glow([&](Vec2 p) { return star(p, {0.44f, 0.56f}, 0.12f, 0.05f, 6); }, c.accent, 0.08f, 0.8f);
-            P.fill([&](Vec2 p) { return box(p, {0.2f, 0.3f}, 0.1f, 0.12f, -0.6f, 0.02f); }, c.main);
-            P.fill([&](Vec2 p) { return circle(p, {-0.08f, -0.14f}, 0.42f); }, IRON);
-            P.fill([&](Vec2 p) { return std::max(box(p, {-0.08f, -0.14f}, 0.5f, 0.06f, -0.6f), circle(p, {-0.08f, -0.14f}, 0.42f)); }, c.main, 0);
-            P.fill([&](Vec2 p) { return star(p, {0.44f, 0.56f}, 0.14f, 0.06f, 6); }, rgb(255, 230, 140), 0.025f);
+        case 1:
+            emblem(P, [](Vec2 p) { return std::min({seg(p, {-0.04f, 0.3f}, {-0.76f, 0.44f}, 0.045f), seg(p, {-0.1f, 0.08f}, {-0.84f, 0.12f}, 0.04f), seg(p, {-0.16f, -0.16f}, {-0.72f, -0.18f}, 0.035f)}); }, VIOLET * 0.7f, VIOLET);
+            emblem(P, [](Vec2 p) {
+                return std::min({circle(p, {0.34f, 0.52f}, 0.15f), seg(p, {0.24f, 0.32f}, {0.02f, -0.06f}, 0.13f), seg(p, {0.02f, -0.06f}, {0.3f, -0.26f}, 0.085f), seg(p, {0.3f, -0.26f}, {0.24f, -0.62f}, 0.065f),
+                                 seg(p, {-0.02f, -0.08f}, {-0.26f, -0.4f}, 0.085f), seg(p, {-0.26f, -0.4f}, {-0.6f, -0.48f}, 0.06f), seg(p, {0.26f, 0.3f}, {0.56f, 0.12f}, 0.055f), seg(p, {0.16f, 0.26f}, {-0.16f, 0.16f}, 0.055f)});
+            }, VIOLET_LIGHT, VIOLET);
             break;
-        case 3:  // Rueckstoss: the jump back
-            for (int i = 0; i < 3; ++i) P.fill([&](Vec2 p) { return seg(p, {0.45f, -0.25f + 0.2f * float(i)}, {0.82f, -0.25f + 0.2f * float(i)}, 0.03f); }, c.light, 0.025f);
-            P.fill([&](Vec2 p) { return std::min(arc(p, {0.05f, -0.5f}, 0.6f, 0.06f, 0.25f, PI - 0.55f), head(p, Vec2{0.05f, -0.5f} + dir(PI - 0.3f) * 0.6f, PI - 0.3f + PI / 2, 0.28f)); },
-                   c.main);
+        case 2:
+            for (int k = 0; k < 3; ++k)
+                emblem(P, [k](Vec2 p) {
+                    const float r = mm::length(p), a = std::atan2(p.y, p.x) + r * 2.6f - float(k) * 2 * PI / 3;
+                    const float off = std::abs(std::remainder(a, 2 * PI)) * r;
+                    return std::max(off - 0.17f * std::clamp((0.8f - r) * 2.2f, 0.0f, 1.0f), std::max(r - 0.78f, 0.17f - r));
+                }, k == 0 ? VIOLET_LIGHT : VIOLET, VIOLET * 0.7f);
             break;
-        case 4:  // Prellschuss: the slug's shock pushing the target away
-            P.fill([&](Vec2 p) { return std::min({arc(p, {-0.1f, 0.12f}, 0.2f, 0.04f, -0.9f, 1.8f), arc(p, {-0.1f, 0.12f}, 0.38f, 0.04f, -0.9f, 1.8f), arc(p, {-0.1f, 0.12f}, 0.56f, 0.04f, -0.9f, 1.8f)}); },
-                   c.accent, 0.03f);
-            bullet(P, {-0.52f, 0.12f}, 0, 1.2f, c.main, rgb(196, 200, 210));
-            P.fill([&](Vec2 p) { return std::min(seg(p, {-0.3f, -0.55f}, {0.38f, -0.55f}, 0.06f), head(p, {0.66f, -0.55f}, 0, 0.3f)); }, c.light);
-            stunStars(P, {0.42f, 0.66f}, {0.66f, 0.42f});
+        case 3:
+            for (const float side : {-1.0f, 1.0f})
+                for (int k = 0; k < 3; ++k) emblem(P, [&](Vec2 p) { return sabre({p.x * side, p.y}, {0.34f, -0.34f + 0.2f * float(k)}, 0.95f - 0.12f * float(k), 0.72f, -0.08f); }, VIOLET, VIOLET * 0.6f);
+            emblem(P, [](Vec2 p) { return shield(p, {0, -0.04f}, 1.12f); }, VIOLET_LIGHT, VIOLET);
+            P.fill([](Vec2 p) { return shield(p, {0, -0.04f}, 0.84f); }, rgb(74, 28, 132), 0.0f);
+            P.fill([](Vec2 p) { return std::max(shield(p, {0, -0.04f}, 0.84f), -p.x); }, rgb(118, 56, 196), 0.0f);
+            break;
+        default:
+            emblem(P, [](Vec2 p) {
+                float rays = 1e9f;
+                for (int k = 0; k < 12; ++k) rays = std::min(rays, shard(p, dir(float(k) * PI / 6) * 0.5f, float(k) * PI / 6, k % 3 ? 0.17f : 0.34f, 0.05f));
+                return rays;
+            }, rgb(255, 160, 190), CRIMSON);
+            emblem(P, [](Vec2 p) { return ring(p, {0, 0}, 0.46f, 0.04f); }, VIOLET_LIGHT, VIOLET);
+            P.fill([](Vec2 p) { return circle(p, {0, 0}, 0.42f); }, rgb(16, 4, 26), 0.0f);
+            emblem(P, [](Vec2 p) { return ellipse(rot(p, -0.42f), {0, 0}, 0.84f, 0.2f, 0.12f); }, CRIMSON, CRIMSON);
+            break;
+    }
+}
+
+void paintSchuetze(Painter& P, int slot) {
+    switch (slot) {
+        case 0:
+            emblem(P, [](Vec2 p) { return gearRing(p, {0, 0}, 0.66f, 0.05f, 12); }, GOLD * 0.8f, AZURE * 0.4f);
+            emblem(P, [](Vec2 p) { return star(p, {0, 0}, 0.54f, 0.2f, 8); }, AZURE, AZURE);
+            P.fill([](Vec2 p) { return circle(p, {0, 0}, 0.2f); }, AZURE_LIGHT, 0.04f);
+            break;
+        case 1:
+            emblem(P, [](Vec2 p) { return gearRing(p, {0, 0}, 0.68f, 0.045f, 14); }, GOLD * 0.75f, AZURE * 0.35f);
+            for (const float side : {-1.0f, 1.0f})
+                for (int k = 0; k < 3; ++k) P.fill([&](Vec2 p) { return shard({p.x * side, p.y}, {0.16f, 0.08f - 0.1f * float(k)}, 0.42f - 0.34f * float(k), 0.68f - 0.13f * float(k), 0.065f); }, GOLD, 0.035f);
+            P.fill([](Vec2 p) { return std::min({circle(p, {0, 0}, 0.28f), shard(p, {0, -0.2f}, -PI / 2, 0.38f, 0.07f), box(p, {0, 0.34f}, 0.04f, 0.12f), seg(p, {-0.24f, 0.46f}, {0.24f, 0.46f}, 0.03f)}); }, GOLD, 0.045f);
+            emblem(P, [](Vec2 p) { return circle(p, {0, 0}, 0.17f); }, AZURE_LIGHT, AZURE);
+            break;
+        case 2:
+            emblem(P, [](Vec2 p) { return std::min({seg(p, {-0.62f, 0.3f}, {0.16f, 0.3f}, 0.035f), seg(p, {-0.78f, -0.3f}, {0.1f, -0.3f}, 0.035f), seg(p, {-0.5f, 0.48f}, {-0.1f, 0.48f}, 0.025f), seg(p, {-0.46f, -0.48f}, {-0.06f, -0.48f}, 0.025f)}); }, AZURE * 0.8f, AZURE);
+            emblem(P, [](Vec2 p) { return std::min(seg(p, {-0.8f, 0}, {0.4f, 0}, 0.075f), poly(p, {{0.86f, 0}, {0.16f, 0.4f}, {0.36f, 0}, {0.16f, -0.4f}})); }, AZURE_LIGHT, AZURE);
+            break;
+        case 3:
+            emblem(P, [](Vec2 p) { return std::min({ellipse(p, {0, -0.4f}, 0.76f, 0.3f, 0.09f), ellipse(p, {0, -0.4f}, 0.42f, 0.16f, 0.13f)}); }, AZURE, AZURE);
+            for (const float x : {-0.52f, -0.27f, 0.27f, 0.52f}) emblem(P, [x](Vec2 p) { return shard(p, {x, -0.34f}, PI / 2, 0.95f - std::abs(x) * 0.9f, 0.045f); }, AZURE, AZURE * 0.6f);
+            emblem(P, [](Vec2 p) { return shard(p, {0, -0.42f}, PI / 2, 1.24f, 0.13f); }, AZURE_LIGHT, AZURE);
+            break;
+        default:
+            emblem(P, [](Vec2 p) { return std::max(gearRing(p, {0, 0}, 0.68f, 0.05f, 14), -p.x * 0.7f + p.y * 0.7f - 0.42f); }, GOLD, AZURE * 0.35f);
+            for (int k = -1; k <= 1; ++k)
+                emblem(P, [k](Vec2 p) {
+                    const Vec2 shift{0.27f * float(k), -0.27f * float(k)};
+                    const Vec2 q = rot(p - shift, -PI / 4);
+                    return std::min(poly(q, {{0.66f, 0}, {0.26f, 0.15f}, {0.34f, 0}, {0.26f, -0.15f}}), poly(q, {{0.32f, 0.055f}, {-0.6f, 0}, {0.32f, -0.055f}}));
+                }, k == 0 ? AZURE_LIGHT : AZURE, AZURE);
             break;
     }
 }
@@ -393,15 +353,14 @@ IconAtlas buildSkillIcons(int cell) {
     a.rows = int(ClassId::Count);
     a.rgba.assign(size_t(a.width()) * size_t(a.height()) * 4, 0);
     for (int cls = 0; cls < int(ClassId::Count); ++cls) {
-        const Palette pal = palette(ClassId(cls));
         for (int slot = 0; slot < SKILL_SLOTS; ++slot) {
             Painter P(a.cell);
-            P.ground(pal.inner, pal.outer);
+            P.ground(groundTint(ClassId(cls)), GROUND_EDGE);
             switch (ClassId(cls)) {
-                case ClassId::Bollwerk: paintBollwerk(P, slot, pal); break;
-                case ClassId::Feldscher: paintFeldscher(P, slot, pal); break;
-                case ClassId::Klinge: paintKlinge(P, slot, pal); break;
-                default: paintSchuetze(P, slot, pal); break;
+                case ClassId::Bollwerk: paintBollwerk(P, slot); break;
+                case ClassId::Feldscher: paintFeldscher(P, slot); break;
+                case ClassId::Klinge: paintKlinge(P, slot); break;
+                default: paintSchuetze(P, slot); break;
             }
             P.frame(BRASS);
             P.write(a.rgba, a.width(), slot * a.cell, cls * a.cell);

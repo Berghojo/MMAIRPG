@@ -15,8 +15,10 @@ public:
     static constexpr int LODS = 3;
     /** Loads every prop asset and adds one mesh per LOD and material slot to the pool (before MeshPool::upload). */
     void load(mm::MeshPool& pool);
-    /** Appends one instance per slot for every projectile in flight, thrown prop in the air and resting canister. */
+    /** Appends one instance per slot for every projectile in flight. */
     void append(const WorldSim& sim, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const;
+    /** The device an ability left standing: the drone over its nest, the healing beacon. */
+    void appendZone(const AbilityZone& zone, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const;
     /** Triangles of the prop at `lod` (0 when it did not load). */
     size_t triangles(ProjectileProp p, int lod) const { return triangles_[size_t(p)][size_t(lod)]; }
 

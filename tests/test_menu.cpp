@@ -190,12 +190,6 @@ TEST("Gruppe: Klassentausch gibt dem Bot der neuen Klasse die alte") {
 }
 
 namespace {
-bool useSkillAndRelease(game::WorldSim& sim, game::Actor& a, int slot, int target) {
-    if (!sim.useSkill(a, slot, target)) return false;
-    sim.releaseCastSkill(a, 10.0f);
-    return true;
-}
-
 struct MenuSim {
     Heightfield hf;
     std::unique_ptr<game::WorldSim> sim;
@@ -218,9 +212,9 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
         game::Actor& p = f.sim->player();
         p.hp = p.maxHp * 0.5f;
         p.energy = 0;
-        CHECK(useSkillAndRelease(*f.sim, p, 3, 0));
+        CHECK(f.sim->useSkill(p, 3, 0));
         CHECK(p.cooldown[3] > 0);
-        CHECK(p.dashTime > 0);
+        CHECK(p.ability.slot == 3);
     }
     const Vec3 at = f.sim->player().anim.pos;
     const int id = f.sim->player().id;
@@ -233,7 +227,7 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
     CHECK_NEAR(p.maxHp, game::classDef(ClassId::Bollwerk).maxHp, 1e-4);
     CHECK_NEAR(p.hp / p.maxHp, 0.5f, 1e-4);
     CHECK_NEAR(p.energy, p.maxEnergy, 1e-4);
-    CHECK_NEAR(p.dashTime, 0, 1e-6);
+    CHECK(!game::runningAbility(p));
     for (float cd : p.cooldown) CHECK_NEAR(cd, 0, 1e-6);
     CHECK_NEAR(length(p.anim.pos - at), 0, 1e-5);
     CHECK(p.anim.attackStyle == game::AttackStyle::SabreShield);
@@ -250,9 +244,9 @@ TEST("Simulation: Klassenwechsel des Spielers an Ort und Stelle") {
         CHECK(a.hp <= a.maxHp);
         CHECK(names.insert(a.name).second);
     }
-    // the new kit works: Bollwerk skill 1 (the ram guards him), then a basic attack swings sabre-and-shield
     game::Actor& pm = f.sim->player();
-    CHECK(useSkillAndRelease(*f.sim, pm, 0, 0));
+    CHECK(f.sim->useSkill(pm, 1, 0));
+    for (int i = 0; i < 80; ++i) f.sim->update(1.0f / 60, {});
     CHECK(pm.fx.guardTime > 0);
     game::PlayerInput atk;
     atk.attack = true;

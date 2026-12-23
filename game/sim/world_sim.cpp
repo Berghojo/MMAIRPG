@@ -21,6 +21,7 @@ constexpr float AIR_TURN_RATE = 5.0f;
 constexpr float BOOST_TURN_RATE = 8.0f;
 constexpr float BOOST_FLIGHT_SPEED = 11.5f;
 constexpr float WEAPON_STOW_AFTER = 6.0f;
+constexpr float HEAVY_BLOW_SHARE = 0.18f;
 constexpr float AGGRO_RANGE = 15.0f;
 bool isAttack(Action a) { return a == Action::Attack1 || a == Action::Attack2 || a == Action::Attack3; }
 bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
@@ -30,16 +31,13 @@ bool inRecovery(const CharacterState& s, const BasicAttack* ba = nullptr) {
     }
     return isAttack(s.action) && s.actionTime / actionDuration(s.action) >= (s.action == Action::Attack3 ? 0.58f : 0.5f);
 }
-constexpr float SKILL_FOLLOW_THROUGH = 0.08f;
-
 bool skillRecovery(const Actor& a) {
-    const CharacterState& s = a.anim;
-    if (s.action != Action::Skill || a.castSkill >= 0 || a.dashTime > 0) return false;
-    return s.actionTime >= skillAnimTiming(s.skillAnim).impact() + SKILL_FOLLOW_THROUGH;
+    const SkillDef* sk = runningAbility(a);
+    return sk && a.anim.action == Action::Skill && a.ability.time >= sk->cancel.chainFrom;
 }
 bool skillDodgeable(const Actor& a) {
-    if (a.anim.action != Action::Skill) return false;
-    return a.castSkill >= 0 || !skillAnimTiming(a.anim.skillAnim).roots || skillRecovery(a);
+    const SkillDef* sk = runningAbility(a);
+    return sk && a.anim.action == Action::Skill && (a.ability.time >= sk->cancel.dodgeFrom || skillRecovery(a));
 }
 void fall(CharacterState& s, float fromY, float groundY, float dt, float boostAccel = 0.0f) {
     const float netAccel = boostAccel - GRAVITY;
@@ -166,6 +164,7 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
                       actors_.end());
     telegraphs_.clear();
     projectiles_.clear();
+    zones_.clear();
     setMap(m);
     setDungeon(d);
     ground_.dungeon = nullptr;
@@ -182,9 +181,7 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
         a.anim.airborne = false;
         a.anim.vertVel = 0;
         if (a.anim.action != Action::Death || a.alive()) a.anim.action = Action::None;
-        a.castSkill = -1;
-        a.castLeft = 0;
-        a.dashTime = 0;
+        abandonSkill(a);
         a.queuedAttack = false;
         a.threat.clear();
         a.target = 0;
@@ -280,7 +277,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     constexpr float FREE_CLIMB = 0.28f;
     constexpr float MIN_SLOPE_RUN = 0.45f;
     CharacterState& s = a.anim;
-    if (a.fx.slowTime > 0 && a.dashTime <= 0) maxSpeed *= 1.0f - a.fx.slow;
+    if (a.fx.slowTime > 0 && a.dashTime <= 0 && !a.ability.active()) maxSpeed *= 1.0f - a.fx.slow;
     const Vec2 target = desired * maxSpeed;
     const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;
     const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
@@ -452,8 +449,13 @@ void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threat
 }
 
 void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, float threatMul, bool stagger) {
-    if (!target.alive()) return;
-    if (target.anim.action == Action::Dodge && target.anim.actionTime < DODGE_BURST) {
+    if (!target.alive() || predicting_) return;
+    if (target.ability.active() && evading(target)) {
+        if (!target.ability.evaded) events_.push_back({CombatEvent::PerfectDodge, attackerId, target.id, amount, target.anim.pos + Vec3{0, 1.1f, 0}});
+        target.ability.evaded = true;
+        return;
+    }
+    if (evading(target)) {
         if (!target.perfectDodge && target.faction == Faction::Player && amount > 0) {
             target.perfectDodge = true;
             target.energy = std::min(target.maxEnergy, target.energy + DODGE_ENERGY * 0.5f);
@@ -507,19 +509,22 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         const float bossScale = target.kind == EnemyKind::Boss ? 0.35f : 1.0f;
         const float force = std::clamp(amount / std::max(target.maxHp, 1.0f) * 3.5f + (stagger ? 0.35f : 0.15f), 0.2f, 1.4f) * bossScale;
         applyHitImpulse(target.anim, hitDir, force);
-        const bool flinch = stagger && target.kind != EnemyKind::Boss && target.castSkill < 0 &&
+        const bool flinch = stagger && target.kind != EnemyKind::Boss && !target.ability.active() &&
                             !(target.slot >= 0 && target.anim.action != Action::None && target.anim.action != Action::Hit);
         if (flinch) {
             startAction(target, Action::Hit);
             target.anim.hitDir = hitDir;
         }
+        const SkillDef* running = runningAbility(target);
+        if (running && running->cancel.interruptible && target.ability.time < running->firstEffect() && amount >= HEAVY_BLOW_SHARE * target.maxHp)
+            breakAbility(target, attackerId);
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
 }
 
 void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, float shieldTime) {
-    if (!target.alive()) return;
+    if (!target.alive() || predicting_) return;
     const float before = target.hp;
     target.hp = std::min(target.maxHp, target.hp + amount);
     if (shield > 0) {
@@ -546,7 +551,7 @@ const BasicAttack* WorldSim::classAttack(const Actor& a) const {
 float WorldSim::actionLength(const Actor& a) const {
     const CharacterState& s = a.anim;
     if (s.action == Action::Dodge) return DODGE_TIME;
-    if (s.action == Action::Skill) return std::max(skillAnimTiming(s.skillAnim).length, 1e-3f);
+    if (s.action == Action::Skill) return std::max(abilityDef(s.ability).length, 1e-3f);
     if (isAttack(s.action))
         if (const BasicAttack* ba = classAttack(a)) return ba->step[std::min<size_t>(s.attackStep, 3)].duration();
     return actionDuration(s.action);
@@ -576,6 +581,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         if (s.attackStep != 0 || a.shotFired) return;
         a.shotFired = true;
         ++a.heat;
+        if (predicting_) return;
         Vec2 dir{std::sin(s.yaw), std::cos(s.yaw)};
         if (const Actor* t = a.aimTarget ? find(a.aimTarget) : nullptr; t && t->alive() && t->faction != a.faction) {
             const Vec2 d = flatPos(t->anim.pos) - flatPos(s.pos);
@@ -613,7 +619,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         a.momentumHold = std::max(a.momentumHold, 1.35f);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
-            startDash(o, d, st.knockback, 0.2f, -1, 0);  // shield bash: shoved back
+            shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
         if (st.heal > 0 && a.hitThisSwing.size() == 1) {  // Funkenglut: the first hit of the step heals the lowest ally
             Actor* low = nullptr;
             float k = 1.0f;
@@ -629,7 +635,8 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
 void WorldSim::updateCombat(Actor& a, float dt) {
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
-    s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
+    if (a.ability.active()) s.actionTime = a.ability.time;
+    else s.actionTime += a.hitStop > 0 ? dt * 0.1f : dt;  // hit-stop: the swing "sticks" for a few frames
     const float dur = actionLength(a);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
@@ -659,6 +666,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
         const bool chain = a.queuedAttack && attacking;
         const bool fromDash = a.queuedAttack && (s.action == Action::Dodge || s.action == Action::Skill);
         a.queuedAttack = false;
+        finishAbility(a);
         if (attacking && ba && ba->projectile && s.attackStep == 0 && a.heat >= ba->heatShots) {
             a.heat = 0;  // the rifle is hot: vent instead of the next shot
             startClassStep(a, 1);
@@ -786,7 +794,8 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     CharacterState& s = p.anim;
     const bool moving = length(in.move) > 0.1f;
     const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
-    if (s.action == Action::Dodge || p.dashTime > 0) {
+    p.wish = in.move;
+    if (s.action == Action::Dodge || p.dashTime > 0 || (p.ability.active() && p.anim.actionTime > 0)) {
         p.momentum = 1.0f;
         p.momentumHold = std::max(p.momentumHold, 1.6f);
     } else if (moving) {
@@ -797,7 +806,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     } else if (!isAttack(s.action) && s.action != Action::Skill) {
         p.momentum = std::max(0.0f, p.momentum - 1.25f * dt);
     }
-    constexpr float SKILL_BUFFER_SECONDS = 0.18f;
+    constexpr float SKILL_BUFFER_SECONDS = 0.25f;
     constexpr float DODGE_BUFFER_SECONDS = 0.12f;
     if (p.queuedSkillTimer > 0) {
         p.queuedSkillTimer = std::max(0.0f, p.queuedSkillTimer - dt);
@@ -813,13 +822,14 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         const int slot = p.queuedSkill;
         const SkillDef& sk = classDef(p.cls).skills[size_t(slot)];
         const int target = skillAimTarget(p, in, sk);
-        if (length(in.aim) > 0.1f && skillReady(p, slot) && p.castSkill < 0 && p.dashTime <= 0) s.yaw = std::atan2(in.aim.x, in.aim.y);
-        if (useSkill(p, slot, target, in.hasAimPoint ? &in.aimPoint : nullptr)) {
+        const SkillDef* running = runningAbility(p);
+        const bool free = !running || p.ability.time >= running->cancel.chainFrom;
+        if (free && length(in.aim) > 0.1f && skillReady(p, slot)) s.yaw = std::atan2(in.aim.x, in.aim.y);
+        if (useSkill(p, slot, target)) {
             p.queuedSkill = -1;
             p.queuedSkillTimer = 0;
         }
     }
-    releaseCastSkill(p, dt);
     const BasicAttack* ba = classAttack(p);
     if (in.attack && ba && ba->projectile) {
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
@@ -834,6 +844,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         const float t = s.action == Action::None ? 0.0f : s.actionTime / actionLength(p);
         if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST) || skillRecovery(p)) {
             p.holstered = false;
+            finishAbility(p);
             if (ba) startClassStep(p, 0);
             else p.combo = 1, startAction(p, Action::Attack1);
         } else if (s.action == Action::Dodge || s.action == Action::Skill) {
@@ -854,12 +865,13 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.queuedSkill = -1;
         p.queuedSkillTimer = 0;
         p.queuedDodgeTimer = 0;
-        refundSkill(p, p.castSkill);
-        p.castSkill = -1;
+        if (const SkillDef* running = runningAbility(p); running && p.ability.time < running->firstEffect()) refundSkill(p, p.ability.slot);
+        finishAbility(p);
         startAction(p, Action::Dodge);
     }
     if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s, ba) || skillRecovery(p))) {
         s.action = Action::None;
+        finishAbility(p);
         p.combo = 0;
         p.queuedAttack = false;
         s.airborne = true;
@@ -870,10 +882,15 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.holstered = drawn;
         if (!drawn) p.combatTime = 0;
     }
+    if (advanceAbility(p, dt)) {
+        p.steamBoosting = s.boosting = false;
+        updateCombat(p, dt);
+        s.momentum = p.momentum;
+        return;
+    }
     Vec2 desired = in.move;
     float maxSpeed = in.sprint ? PLAYER_SPRINT : PLAYER_RUN;
     bool turn = true;
-    if (p.castSkill >= 0 && classDef(p.cls).skills[size_t(p.castSkill)].roots) desired = {0, 0};
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
@@ -898,7 +915,6 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         turn = false;
     } else {
         busyMove(p, desired, maxSpeed, turn);
-        if (faceSkillTarget(p, dt)) turn = false;
     }
     const bool canBoost = s.airborne && in.jumpHeld && p.dashTime <= 0 &&
                           (p.steamBoosting ? p.steam > 0.0f : (p.steam >= STEAM_BOOST_MIN && (!in.jump || s.vertVel < JUMP_SPEED * 0.65f)));
@@ -946,14 +962,16 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     s.momentum = p.momentum;
 }
 
-int WorldSim::skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) {
+int WorldSim::skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const {
+    if (sk.targeting == Targeting::FreeAim || sk.targeting == Targeting::Self) return 0;
+    const bool allies = sk.targeting == Targeting::SoftAlly;
     if (const Actor* chosen = in.target ? find(in.target) : nullptr; chosen && chosen->instance == p.instance &&
-                                                                       (sk.aimAtAllies ? chosen->faction == p.faction : chosen->faction != p.faction && chosen->alive()) &&
+                                                                       (allies ? chosen->faction == p.faction : chosen->faction != p.faction && chosen->alive()) &&
                                                                        length(flatPos(chosen->anim.pos) - flatPos(p.anim.pos)) <= sk.range + 0.5f)
         return chosen->id;
     const Vec2 facing{std::sin(p.anim.yaw), std::cos(p.anim.yaw)};
     const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
-    const Actor* assisted = aimAssist(p, ref, std::max(sk.range, sk.dash), sk.aimAtAllies);
+    const Actor* assisted = aimAssist(p, ref, sk.range, allies);
     return assisted ? assisted->id : 0;
 }
 
@@ -967,13 +985,7 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
         return true;
     }
     if (s.action == Action::Cast) return false;  // casting on the move
-    if (s.action == Action::Skill) {
-        if (!skillAnimTiming(s.skillAnim).roots) return false;
-        desired = {0, 0};
-        maxSpeed = 1.0f;
-        turn = false;
-        return true;
-    }
+    if (s.action == Action::Skill) return false;
     if (s.action == Action::Dodge) {
         turn = false;  // the facing is kept for the whole dash
         if (s.actionTime >= DODGE_BURST) return false;  // recovery: movement input blends back in
@@ -1038,6 +1050,29 @@ void WorldSim::updateStances(float dt) {
     }
 }
 
+void WorldSim::predictPlayer(float dt, const PlayerInput& in) {
+    if (actors_.empty()) return;
+    predicting_ = true;
+    time_ += dt;
+    events_.clear();
+    Actor& p = actors_[0];
+    p.anim.time = time_;
+    if (p.alive()) {
+        recoverPools(p, dt);
+        tickSkills(p, dt);
+        updatePlayer(p, in, dt);
+    }
+    predicting_ = false;
+}
+
+void WorldSim::recoverPools(Actor& a, float dt) {
+    if (a.energyDelay > 0) a.energyDelay -= dt;
+    else a.energy = std::min(a.maxEnergy, a.energy + ENERGY_REGEN * dt);
+    if (a.steamBoosting || a.anim.airborne) return;
+    if (a.steamDelay > 0) a.steamDelay -= dt;
+    else a.steam = std::min(a.maxSteam, a.steam + STEAM_REGEN * dt);
+}
+
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
@@ -1057,12 +1092,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             }
             continue;
         }
-        if (a.energyDelay > 0) a.energyDelay -= dt;
-        else a.energy = std::min(a.maxEnergy, a.energy + ENERGY_REGEN * dt);
-        if (!a.steamBoosting && !a.anim.airborne) {
-            if (a.steamDelay > 0) a.steamDelay -= dt;
-            else a.steam = std::min(a.maxSteam, a.steam + STEAM_REGEN * dt);
-        }
+        recoverPools(a, dt);
         a.regenDelay -= dt;
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
@@ -1121,13 +1151,14 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         }
         updateTelegraphs(dt);
     }
+    updateZones(dt);
     updateProjectiles(dt);
     updateStances(dt);
     // separation between actors
     for (size_t i = 0; i < actors_.size(); ++i)
         for (size_t j = i + 1; j < actors_.size(); ++j) {
             Actor &a = actors_[i], &b = actors_[j];
-            if (!a.alive() || !b.alive()) continue;
+            if (!a.alive() || !b.alive() || passingThrough(a) || passingThrough(b)) continue;
             const Vec2 d{b.anim.pos.x - a.anim.pos.x, b.anim.pos.z - a.anim.pos.z};
             const float dist = length(d), minD = ACTOR_RADIUS * (a.anim.scale + b.anim.scale);
             if (dist < minD && dist > 1e-4f) {

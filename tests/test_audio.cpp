@@ -344,12 +344,20 @@ TEST("Audio: jede Klassenfaehigkeit hat ihren Klang, Telegraphen-Start/-Ende") {
         for (int k = 0; k < game::SKILL_SLOTS; ++k) {
             Sfx s;
             CHECK(game::skillEventSound(game::ClassId(c), k, s));
-            CHECK(s >= Sfx::SkTaunt && s <= Sfx::SkBackJump);
+            const game::SkillDef& def = game::classDef(game::ClassId(c)).skills[size_t(k)];
+            int audible = 0;
+            for (int m = 0; m < def.markerCount; ++m) {
+                float gain = 0;
+                if (game::abilityMarkSound(def, m, s, gain)) {
+                    CHECK(gain > 0);
+                    ++audible;
+                }
+            }
+            CHECK(audible > 0);
         }
     Sfx s;
     CHECK(!game::skillEventSound(game::ClassId::Klinge, -1, s));
     CHECK(!game::skillEventSound(game::ClassId::Klinge, game::SKILL_SLOTS, s));
-    CHECK(game::skillSound(game::SkillAnim::ScopeShot) != game::skillSound(game::SkillAnim::VentSlam));
 
     game::TelegraphWatch w;
     std::vector<game::Telegraph> tg(2);

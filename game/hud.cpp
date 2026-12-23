@@ -241,7 +241,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + side + small;
     const float cx = float(w) / 2, x0 = cx - total / 2;
     const float slotY = float(h) - slot - 40 * u;
-    const float energyY = slotY - 16 * u, hpY = energyY - 7 * u - 18 * u;
+    const float energyY = slotY - 16 * u, aetherY = energyY - 4 * u - 10 * u, hpY = aetherY - 6 * u - 18 * u;
 
     // name and class above the health bar
     K.text(p.name, x0, hpY - 10 * u, K.title(19, hud::TEXT).at(Align::Left, VAlign::Baseline));
@@ -252,6 +252,9 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 18 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
     K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 9 * u, K.number(13).at(Align::Center, VAlign::Middle));
+    hud::BarStyle aetherBar;
+    aetherBar.fill = hud::AETHER, aetherBar.back = packColor(10, 18, 34, 215), aetherBar.radius = 2;
+    K.bar(x0, aetherY, total, 10 * u, p.aether / p.maxAether, aetherBar);
     const bool canDodge = p.energy >= DODGE_ENERGY;
     hud::BarStyle eb;
     eb.fill = dodgeDenied_ > 0 ? hud::HOSTILE : canDodge ? hud::ENERGY : hud::mix(hud::ENERGY, hud::FAINT, 0.6f);
@@ -284,6 +287,8 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         float wait = 0, span = 0;  // seconds left of what the slot waits for, and its full length
         int count = -1;            // stored charges / dodges (-1 = none shown)
         float refill = -1;         // 0..1 progress of the next charge (-1 = none)
+        int cost = 0;
+        bool affordable = true;
         float denied = 0, flash = 0;
     };
     auto drawSlot = [&](float x, float sz, const char* key, const Slot& sl) {
@@ -315,6 +320,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         if (sl.count >= 0)
             K.text(fmt("%d", sl.count), x + sz - 5 * u, y + sz - (sl.refill >= 0 ? 9 : 5) * u,
                    K.number(14, sl.count > 0 ? hud::GOLD : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
+        if (sl.cost > 0) K.text(fmt("%d", sl.cost), x + sz - 5 * u, y + sz - 5 * u, K.number(13, sl.affordable ? hud::AETHER : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
         K.keycap(key, x - 5 * u, y - 7 * u, 18 * u);
     };
     float x = x0;
@@ -328,14 +334,8 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         Slot sl;
         sl.painted = true, sl.uv = iconAtlas_.uv(skillIconIndex(p.cls, s));
         sl.ready = skillReady(p, s);
-        const int charges = skillCharges(p, s);
-        // what the slot waits for: the next charge (all spent) or the cooldown / lockout
         sl.wait = p.cooldown[i], sl.span = sk.cooldown;
-        if (sk.charges > 1 && charges == 0 && p.recharge[i] > sl.wait) sl.wait = p.recharge[i], sl.span = sk.recharge;
-        if (sk.charges > 1) {
-            sl.count = charges;
-            if (p.spent[i] > 0) sl.refill = 1 - std::clamp(p.recharge[i] / std::max(0.01f, sk.recharge), 0.0f, 1.0f);
-        }
+        if (sk.cost > 0) sl.cost = int(sk.cost), sl.affordable = p.aether >= sk.cost;
         sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
         char key[2] = {char('1' + s), 0};
         drawSlot(x, slot, key, sl);
@@ -637,8 +637,7 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
         const std::array<float, 4> iuv = iconAtlas_.uv(skillIconIndex(p.cls, k));
         K.b.draw(*icons_, double(px + pad + ic / 2), double(yy + ic / 2), ic, ic, UvRect{iuv[0], iuv[1], iuv[2], iuv[3]});
         K.text(fmt("%d  %s", k + 1, sk.name), px + pad + ic + 12 * u, yy + 1 * u, K.label(13, hud::TEXT));
-        K.text(sk.charges > 1 ? fmt("%d Ladungen \xC2\xB7 je %g s", sk.charges, double(sk.recharge)) : fmt("%g s", double(sk.cooldown)), px + pw - pad,
-               yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
+        K.text(sk.cost > 0 ? fmt("%.0f Aether \xC2\xB7 %g s", double(sk.cost), double(sk.cooldown)) : fmt("%g s", double(sk.cooldown)), px + pw - pad, yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
         K.text(sk.hint, px + pad + ic + 12 * u, yy + 17 * u, K.font.fit(sk.hint, K.body(13, hud::DIM), pw - 2 * pad - ic - 12 * u, 9 * u));
         yy += kitH;
     }

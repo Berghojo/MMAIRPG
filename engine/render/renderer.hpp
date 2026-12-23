@@ -12,6 +12,7 @@
 #include "engine/render/art_style.hpp"
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
+#include "engine/render/effect_shape.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
 #include "engine/render/ibl.hpp"
@@ -189,6 +190,7 @@ public:
     Vec3 focus;
     /** Ground telegraphs drawn this frame (filled by the game before render()). */
     std::vector<GroundMarker> markers;
+    std::vector<EffectShape> effects;
     /** Skinning matrices (animated world * inverse bind) of this frame, see DynamicInstance::boneBase. */
     std::vector<Mat4> bones;
 
@@ -381,6 +383,10 @@ private:
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
 
     std::unique_ptr<Shader> marker_;
+    std::unique_ptr<Shader> effect_;
+    gl::GLuint effectVao_ = 0;
+    std::vector<float> effectData_;
+    void drawEffects();
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     // per-frame scratch, kept to avoid reallocating every frame

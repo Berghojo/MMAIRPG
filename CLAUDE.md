@@ -253,6 +253,12 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   write their own NPC and read the per-tick snapshot. AI LOD is by distance to the nearest player
   (`nearRadius`/`midRadius`). Guards fight through `WorldSim::addExternal` actors (`Actor::external`).
   Crowd models must be added before `MeshPool::upload()` (the pool is static after that).
+- Class abilities: definitions in `game/sim/classes.cpp` (`SkillDef`, `MotionDef` curve, `AbilityMarker` timeline, `CancelRules`, `ZoneDef`), run by
+  `game/sim/ability_run.cpp` in 1/120 s slices (same way and effect time at every frame rate), poses per `AbilityId` in `skill_anim.cpp` (in place: only the
+  sim moves the body). All effects hang on markers (`CombatEvent::AbilityMark`): the picture is a pure function (`game/content/ability_effects.*`) of marker and
+  age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
+  `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
+  `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

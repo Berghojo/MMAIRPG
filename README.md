@@ -283,18 +283,13 @@ Das Geschlecht waehlt `--geschlecht m|w` (Standard: Schuetze und Bollwerk m, Fel
 Esc > Klasse wechseln > "FIGUR: MAENNLICH/WEIBLICH"; die Bots der Gruppe sind gemischt.
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
-Jede Klasse hat acht Fähigkeiten auf **1–8**: 1–4 das Grundgeruest der Rolle, 5–8 Kontrolle, Gruppenspiel und
-Belohnungen (Konzept, Klassenfantasie und Bot-Prioritaeten: [docs/class_concepts.md](docs/class_concepts.md)). Alle
-sind sofort oder im Laufen wirkbar (hoechstens 0,5 s; nur Fernrohrschuss und Riechsalz halten die Figur kurz fest).
-Sie kosten nichts: einzig die **Abklingzeit** begrenzt sie (Fueller 0,8–9 s, Kontrolle und Spitzen 12–30 s, grosse
-Gruppen-Faehigkeiten wie Dampfwand, Notventil und Riechsalz 40–60 s). Acht Faehigkeiten haben stattdessen
-**Ladungen** (2–3, z. B. drei Heiltinkturen, zwei Hakenspruenge): jede verbrauchte Ladung waechst einzeln nach ihrer
-eigenen Nachladezeit nach, die Abklingzeit ist dann nur eine kurze Sperre (0,8–2 s) zwischen zwei Einsaetzen. Jede
-Faehigkeit hat ein eigenes, prozedural gezeichnetes **Symbol** (`game/content/skill_icons.*`, Ansicht:
-`build-check/mm_icons --flat --out symbole.png`). Die Leiste zeigt Symbol, Taste und Ladungen; die Restzeit
-(Sperre oder naechste Ladung) als Blende mit Sekunden, das Nachwachsen einer Ladung als blauer Balken. Eine zu fruehe
-Taste blinkt rot, eine zurueckgekehrte Ladung blinkt hell. Ziele werden automatisch gewählt (weiches Ziel in Blickrichtung,
-Heilungen auf den schwächsten Verbündeten).
+Jede Klasse hat **fünf Fähigkeiten** auf **1–5**, und jede bewegt die Figur wirklich: Position und Kollisionskörper
+legen den Weg zurück, nicht nur das Modell. Die kleinen Fähigkeiten sind kostenlos und bringen bei Treffern **Aether**
+zurück, die großen kosten Aether (blauer Balken unter den Lebenspunkten, +6 je Sekunde) und haben längere Abklingzeiten.
+Jede Fähigkeit läuft durch vier Phasen (Ausholen, Bewegung, Wirkung, Erholung); Ausweichen vor der Wirkung bricht ab und
+erstattet, nach dem Freigabezeitpunkt läuft die Figur sofort weiter oder kettet die nächste an. Die Leiste zeigt
+Symbol, Taste, Aetherkosten und die Restzeit als Blende; eine zu frühe Taste blinkt rot, eine bereite Fähigkeit blinkt
+hell. Symbole: `game/content/skill_icons.*` (Ansicht: `build-check/mm_icons --flat --out symbole.png`).
 
 **Ausweichen (V)** ist ein kurzer Sprint von ~4 m in 0,28 s in Laufrichtung, ohne Eingabe nach hinten. Die Figur
 dreht sich dabei nicht (seitlich und rueckwaerts ausweichen, nur im Sprint ohne Ziel nach vorn); der Stoss (0,2 s)
@@ -324,15 +319,34 @@ Angriffe behalten im Laufen das volle Tempo. Gegner, Wachen und Figuren ohne Kla
 "gedrueckt"). Fuer die Animation: `CharacterState::attackStyle`/`attackStep` (Klinge Schritt 3 = Attack3, Schuetze
 Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
-Jede Klasse hat **fünf Fähigkeiten**. Keine braucht ein Ziel: jede ist ein **Geschoss** (Schuss, Wurf) oder eine
-**Bewegung mit Schaden** (Ansturm, Sprung, Durchbruch) und geht dorthin, wohin du zielst (Details: `docs/class_concepts.md`).
+Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, Regeln: [docs/class_concepts.md](docs/class_concepts.md)):
 
-| Klasse | Rolle | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| Bollwerk | Verteidiger (×3 Bedrohung) | Kolbenramme (Ansturm 7 m, trifft und verspottet alles im Weg; 2 Ladungen) | Schleppanker (Harpune 16 m, zieht heran, Spott; 2 Ladungen) | Druckwelle (Dampffächer 9 m, Rückstoß, Spott) | Schottsprung (Sprung 6 m, Landung betäubt 1,5 s, unterbricht) | Eiserner Beistand (Sturm zum Verbündeten bis 14 m: 45 Schild, −25 % Schaden, Spott ringsum) |
-| Feldscher | Heiler | Heiltinktur (Phiole platzt am ersten Körper: +34 im Umkreis; 3 Ladungen) | Heilnebel (Wurfkanister, 8/s für 6 s) | Säurephiole (Säure 2,5 m, ätzt 4 s, verlangsamt; 2 Ladungen) | Laternensprint (8 m: heilt Verbündete am Weg, blendet Gegner) | Notventil (Kanister: +60, 30 Schild, belebt Gefallene) |
-| Klinge | Nahkampf | Hakensprung (Sprung bis 10 m zum ersten Gegner; 2 Ladungen) | Kreiselhieb (Wirbel 5 m, Blutung) | Beilwurf (zwei Beile 15 m, Blutung, langsamer; 2 Ladungen) | Aderlass (Durchbruch 6 m, Blutung sofort ×1,5, heilt) | Schlachterhieb (Ausfall 5 m, ×2,5 unter 35 %, unterbricht) |
-| Schütze | Fernkampf | Fernrohrschuss (0,45 s anlegen, 55, durchschlägt alles, 32 m) | Schrotfächer (6 Kugeln, 12 m) | Druckgranate (zum Fadenkreuz, bis 18 m; 2 Ladungen) | Rückstoß (Sprung 6 m zurück + 3 Schüsse; 2 Ladungen) | Prellschuss (4 m zurück, unterbricht, 1 s betäubt) |
+| Klasse | Fähigkeit | Wirkung | Abklingzeit | Aether |
+|---|---|---|---|---|
+| Bollwerk | 1 Kolbenschlag | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1,5 s | +10 |
+| Bollwerk | 2 Eiserne Bastion | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s | −20 |
+| Bollwerk | 3 Dampfansturm | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s | −20 |
+| Bollwerk | 4 Bebenhammer | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s | −30 |
+| Bollwerk | 5 Festungsprotokoll | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s | −40 |
+| Feldscher | 1 Laternenpuls | 1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner | 2 s | +8 |
+| Feldscher | 2 Aetherinfusion | Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s | 8 s | −20 |
+| Feldscher | 3 Genesungsbake | 2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s | 20 s | −30 |
+| Feldscher | 4 Notfallbarriere | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s | −25 |
+| Feldscher | 5 Lebenslinie | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s | −40 |
+| Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s | +8 |
+| Klinge | 2 Schattenschritt | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s | −20 |
+| Klinge | 3 Wirbelsturm | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s | −25 |
+| Klinge | 4 Phantomwacht | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s | −15 |
+| Klinge | 5 Finsternistanz | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s | −40 |
+| Schuetze | 1 Aetherpuls | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s | +8 |
+| Schuetze | 2 Uhrwerkdrohne | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s | −25 |
+| Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s | −15 |
+| Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s | −20 |
+| Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s | −40 |
+
+Alle fünf Fähigkeiten einer Figur in vier Phasen: `--studio --bildfolge --showcase 0..7 --camera 0,10,20`. Wege, Trefferflächen,
+Radien und Zeitmarken im laufenden Spiel: `--faehigkeiten-debug`. `game/sim/combat_net.*` enthält Server, vorhersagenden
+Client und eine simulierte Leitung (Latenz, Schwankung, Verlust); eine echte Netzwerkverbindung gibt es noch nicht.
 
 - **Kontrolle:** Betäubung unterbricht eine Ausholbewegung (der Telegraph verschwindet, „UNTERBROCHEN“).
   Die Druckmeisterin ist gegen jede Kontrolle immun; Kesselkolosse lassen sich unterbrechen und betäuben,
@@ -349,8 +363,7 @@ Jede Klasse hat **fünf Fähigkeiten**. Keine braucht ein Ziel: jede ist ein **G
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
-  Bots wirken Faehigkeiten, sobald die Abklingzeit um ist und die Lage passt (Ladungen einzeln, die Reserve nur im
-  Notfall), und heben ihre Energie fuer
+  Bots wirken Faehigkeiten, sobald Abklingzeit und Aether es erlauben und die Lage passt, und heben ihre Energie fuer
   Ausweichsprints aus Telegraphen auf (seitlich aus Kegeln und aus Kreisen unter ihnen, sonst radial hinaus).
 
 ## Dampfstadt
@@ -430,12 +443,9 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben je 5 Vari
   Verbuendeten; Klinge = kurze, schwere Hackmesser abwechselnd links/rechts, das Kreuz-Finale hackt doppelt;
   Schuetze = eigener, leichterer Gewehrknall pro Schuss (Knall + Druckstoss, 5 Varianten, leise genug fuer
   Dauerfeuer alle 0,42 s; die Dampfbuechse-Faehigkeit bleibt schwerer) und Ventilzischen in der Abkuehlpause.
-- **Klassenfaehigkeiten:** jede Wirkung hat ihren Klang (`game/sim/sound_cues.hpp`): Spott = Gong mit Dampfhorn,
-  Schutz = zuschnappende Platten, Ansturm = Kolbenstoss, Ablassen = grosser Ueberdruck-Strahl, Heilung = Dampfseufzer
-  mit leisem Glas-Klirren und Gluckern einer Phiole, Heilnebel = Ventil-Ratsche, langer Seufzer, Glas,
-  Schuss = Dampfgewehr-Knall, Ventilzischen, Verschluss, Sprung/Rueckwaertssprung = Kolben und Dampfstoss,
-  Wirbel = Klinge und Uhrwerk-Schnarren, Aderlass = Saegezahn-Kratzen, Ueberdruck = Feder aufziehen und Druckaufbau,
-  Granate = Wurf, tickender Zuender (Schleife bis zur Explosion), Explosion.
+- **Klassenfaehigkeiten:** jede hat einen Klang beim Ausholen und einen bei der Wirkung, ausgeloest von denselben
+  Zeitmarken wie Treffer und Effekte (`abilityMarkSound`, `game/sim/sound_cues.hpp`); Schritte, Schuesse und der
+  Abbruch klingen eigens.
 - **Warnungen:** jede Gegner-Ausholbewegung (Telegraph) kuendigt sich mit anschwellendem Zischen ueber schneller
   werdender Ratsche und kurzem Dampfpfiff an, die Bossin mit tiefem zweitoenigem Dampfhorn; Flaechenangriffe enden in
   einem Dampfstoss.

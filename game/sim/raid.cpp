@@ -69,6 +69,8 @@ constexpr int ECHOES_PER_WAVE = 3;
 constexpr int ECHO_LOOK = 3;
 constexpr float ECHO_TOUGHNESS = 4.0f;
 
+constexpr float CREW_POST_SLACK = 1.5f;
+
 const char* ENGAGE_BANNER[RAID_BOSSES] = {"DER KERNWAECHTER ERWACHT", "DIE DAMPFLADUNG BAUT DRUCK AUF", "DIE GEISTERMASCHINE ERWACHT"};
 const char* PHASE_BANNER[RAID_BOSSES] = {"DER KERN GLUEHT AUF", "UEBERDRUCK! DIE SALVEN WERDEN DICHTER", "DER ZUSAMMENBRUCH BEGINNT"};
 const char* DOWN_BANNER[RAID_BOSSES] = {"DER KERNWAECHTER IST GEFALLEN", "DIE DAMPFLADUNG IST ENTSCHAERFT", "DIE GEISTERMASCHINE SCHWEIGT"};
@@ -84,7 +86,7 @@ Vec2 clampInto(const Rect& r, Vec2 p, float inset) {
 void keepCrewAtPost(const Actor& a, Intent& in) {
     if (in.skill < 0 || in.skill >= SKILL_SLOTS) return;
     const SkillDef& sk = classDef(a.cls).skills[size_t(in.skill)];
-    if (sk.roots || sk.dashTime > 0) in.skill = -1;
+    if (sk.motion.distance > CREW_POST_SLACK) in.skill = -1;
 }
 }  // namespace
 
@@ -553,7 +555,8 @@ void WorldSim::dropFrom(int segment) {
             if (falls && (a.faction == Faction::Player || a.kind != EnemyKind::Boss)) damageFrom(0, a.anim.pos, a, a.maxHp * FALL_DAMAGE, 0.0f, false);
             a.anim.pos = {to.x, dungeon_->floorY, to.y};
             a.anim.velocity = {0, 0};
-            a.dashTime = 0;
+            abandonSkill(a);
+            a.anim.airborne = false;
         }
     }
 }

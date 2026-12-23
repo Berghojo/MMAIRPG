@@ -9,6 +9,7 @@
 #include "engine/render/shaders_mesh.hpp"
 #include "engine/render/shaders_city.hpp"
 #include "engine/render/shaders_pbr.hpp"
+#include "engine/render/shaders_effects.hpp"
 #include "engine/render/shaders_post.hpp"
 #include "engine/gfx/image.hpp"
 
@@ -110,6 +111,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     water_ = std::make_unique<Shader>(WATER_VS, WATER_FS, "water");
     particle_ = std::make_unique<Shader>(PARTICLE_VS, PARTICLE_FS, "particles");
     marker_ = std::make_unique<Shader>(MARKER_VS, MARKER_FS, "ground-marker");
+    effect_ = std::make_unique<Shader>(EFFECT_VS, EFFECT_FS, "ability-effect");
     vegMain_ = std::make_unique<Shader>(vegetationVS(false), VEGETATION_FS, "vegetation");
     vegShadow_ = std::make_unique<Shader>(vegetationVS(true), VEGETATION_SHADOW_FS, "vegetation-shadow");
     dynMain_ = std::make_unique<Shader>(dynamicVS(false), DYNAMIC_FS, "dynamic");
@@ -167,7 +169,13 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
         gl::VertexArrayAttribFormat(particleVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 5) * 16);
         gl::VertexArrayAttribBinding(particleVao_, a, 1);
     }
-    // water: radial-density grid
+    gl::CreateVertexArrays(1, &effectVao_);
+    gl::VertexArrayBindingDivisor(effectVao_, 0, 1);
+    for (gl::GLuint a = 0; a < EFFECT_FLOATS / 4; ++a) {
+        gl::EnableVertexArrayAttrib(effectVao_, a);
+        gl::VertexArrayAttribFormat(effectVao_, a, 4, gl::FLOAT, gl::FALSE_, a * 16);
+        gl::VertexArrayAttribBinding(effectVao_, a, 0);
+    }
     const int N = 160;
     std::vector<float> g;
     for (int z = 0; z <= N; ++z)
@@ -230,8 +238,8 @@ void Renderer::reloadWorld(JobSystem& jobs, const Heightfield& hf, std::vector<V
 }
 
 Renderer::~Renderer() {
-    const gl::GLuint vaos[] = {emptyVao_, dynVao_, pbrVao_, particleVao_, waterVao_};
-    gl::DeleteVertexArrays(5, vaos);
+    const gl::GLuint vaos[] = {emptyVao_, dynVao_, pbrVao_, particleVao_, waterVao_, effectVao_};
+    gl::DeleteVertexArrays(6, vaos);
     gl::DeleteBuffers(1, &quad_);
 }
 
@@ -990,7 +998,20 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
     }
 }
 
-// water, telegraphs, particles and steam over the resolved image
+void Renderer::drawEffects() {
+    if (effects.empty()) return;
+    effectData_.clear();
+    for (const EffectShape& e : effects)
+        effectData_.insert(effectData_.end(), {e.pos.x, e.pos.y, e.pos.z, e.size, e.up.x, e.up.y, e.up.z, e.yaw, e.color.x, e.color.y, e.color.z, e.alpha,
+                                               e.accent.x, e.accent.y, e.accent.z, e.age, float(e.kind), e.height, e.span, e.seed});
+    gl::VertexArrayVertexBuffer(effectVao_, 0, ring_->id(), gl::GLintptr(ring_->push(effectData_)), EFFECT_FLOATS * 4);
+    gl::DepthMask(gl::FALSE_);
+    effect_->use();
+    gl::BindVertexArray(effectVao_);
+    gl::DrawArraysInstanced(gl::TRIANGLES, 0, shaders::EFFECT_VERTICES, gl::GLsizei(effects.size()));
+    gpuStats.drawCalls++;
+}
+
 void Renderer::renderForward(const std::vector<Particle>& particles, const FrameState& f) {
     {
         GpuScope g(timers_, "Wasser/Partikel");
@@ -1016,6 +1037,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
                 gpuStats.drawCalls++;
             }
         }
+        drawEffects();
         if (!particles.empty()) {
             particleData_.clear();
             for (const Particle& p : particles)

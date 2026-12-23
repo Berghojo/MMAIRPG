@@ -25,13 +25,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     const ClassDef& cd = classDef(a.cls);
     const Actor& leader = actors_[0];
     const Vec2 me = flat(a.anim.pos);
-    // Skills are gated by cooldown and charges only. Bots pace charge skills: they spend one and wait for it to come
-    // back, keeping the rest as a reserve (`urgent` spends it), so a short lockout does not turn a kit into a spam loop.
-    auto urgent = [&](int slot) { return skillReady(a, slot); };
-    auto ready = [&](int slot) {
-        const SkillDef& sk = cd.skills[size_t(slot)];
-        return urgent(slot) && (sk.charges <= 1 || skillCharges(a, slot) >= sk.charges);
-    };
+    auto ready = [&](int slot) { return skillReady(a, slot); };
 
     // ---- the fight around the leader
     Actor* nearest = nullptr;  // nearest enemy in the fight
@@ -102,7 +96,10 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     // ---- skills by role (docs/class_concepts.md "Bots"): the first that fits. A bot aims like a player: `aim` points
     // at what the skill is for, `target` names it (an ally for heals and the rescue, else the enemy)
     auto interruptible = [](const Actor* e) { return e && e->casting > 0 && e->kind != EnemyKind::Boss; };
-    auto inReach = [&](int slot) { return fd < cd.skills[size_t(slot)].range + 0.4f; };
+    auto inReach = [&](int slot) {
+        const SkillDef& sk = cd.skills[size_t(slot)];
+        return fd < sk.motion.distance + std::max(sk.radius, sk.pathWidth) * 0.85f;
+    };
     auto cast = [&](int slot, const Actor* at) {
         in.skill = slot;
         if (!at) return;
@@ -119,56 +116,60 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             if (o.faction != a.faction || o.slot < 0 || o.instance != a.instance) continue;
             const float d = dist2d(a, o);
             if (!o.alive()) {
-                if (d <= cd.skills[4].range && !fallen) fallen = &o;
+                if (d <= cd.skills[4].allyRadius && !fallen) fallen = &o;
                 continue;
             }
-            if (d > cd.skills[0].range) continue;
+            if (d > cd.skills[1].range) continue;
             const float f = o.hp / o.maxHp;
-            hurt += f < 0.8f ? 1 : 0;
+            hurt += f < 0.85f && d < cd.skills[0].allyRadius ? 1 : 0;
             if (f < k && o.id != a.id) k = f, low = &o;
         }
-        if ((fallen || (low && k < 0.3f)) && ready(4)) cast(4, fallen ? fallen : low);                            // Notventil
-        else if (low && hurt >= 2 && ready(1)) cast(1, low);                                                      // Heilnebel
-        else if (low && (k < 0.5f ? urgent(0) : k < 0.85f && ready(0))) cast(0, low);                             // Heiltinktur
-        else if (low && k < 0.7f && dist2d(a, *low) > 3.0f && dist2d(a, *low) < cd.skills[3].dash && ready(3)) cast(3, low);  // sprint over
-        else if (focus && fd < cd.skills[2].range && fd > 4.0f && ready(2)) cast(2, focus);                       // nothing to heal: acid
+        const float own = a.hp / a.maxHp;
+        const bool pressed = dn < 3.0f && nearest && nearest->target == a.id;
+        const float distance = low ? dist2d(a, *low) : 1e9f;
+        if ((fallen || (low && k < 0.25f && hurt >= 2)) && ready(4)) cast(4, low);
+        else if (low && k < 0.45f && ready(1)) cast(1, low);
+        else if (((pressed && own < 0.6f) || (low && k < 0.4f && distance < cd.skills[3].allyRadius)) && ready(3)) cast(3, nullptr);
+        else if (low && hurt >= 2 && distance < cd.skills[2].allyRadius && ready(2)) cast(2, low);
+        else if (low && k < 0.7f && ready(1)) cast(1, low);
+        else if (((low && k < 0.92f && distance < cd.skills[0].allyRadius) || own < 0.9f) && ready(0)) cast(0, nullptr);
+        else if (focus && fd < cd.skills[0].radius && ready(0)) cast(0, nullptr);
         staffTime = focus && (!low || k >= 0.85f);
     } else if (focus) {
         switch (a.cls) {
             case ClassId::Bollwerk: {
-                Actor* endangered = nullptr;  // an ally under 40 % something is hitting
-                for (Actor& o : actors_) {
-                    if (!o.alive() || o.instance != a.instance || o.faction == a.faction) continue;
-                    if (Actor* v = o.target && o.target != a.id ? find(o.target) : nullptr;
-                        v && v->alive() && v->hp < v->maxHp * 0.4f && dist2d(a, *v) <= cd.skills[4].range && dist2d(a, *v) > 3.0f)
-                        endangered = v;
-                }
+                int endangered = 0;
+                for (const Actor& o : actors_)
+                    endangered += o.faction == a.faction && o.slot >= 0 && o.alive() && o.instance == a.instance && o.hp < o.maxHp * 0.5f && dist2d(a, o) < cd.skills[4].allyRadius ? 1 : 0;
                 const bool unheld = focus->target != a.id && focus->target != 0;
-                if (interruptible(focus) && fd < cd.skills[3].dash + 1.5f && ready(3)) cast(3, focus);
-                else if (endangered && ready(4)) cast(4, endangered);
-                else if (unheld && fd > 6.0f && inReach(1) && ready(1)) cast(1, focus);
-                else if ((unheld || near >= 2) && fd < cd.skills[2].range && ready(2)) cast(2, focus);
-                else if (fd > 3.0f && fd < cd.skills[0].dash + 1.0f && ready(0)) cast(0, focus);
+                if (interruptible(focus) && inReach(3) && ready(3)) cast(3, focus);
+                else if (interruptible(focus) && fd < cd.skills[2].range && ready(2)) cast(2, focus);
+                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f) && ready(4)) cast(4, focus);
+                else if (fd > 3.5f && fd < cd.skills[2].range && ready(2)) cast(2, focus);
+                else if (((unheld && fd < cd.skills[1].radius) || (near >= 1 && a.hp < a.maxHp * 0.75f)) && ready(1)) cast(1, focus);
+                else if (near >= 2 && inReach(3) && ready(3)) cast(3, focus);
+                else if (inReach(0) && ready(0)) cast(0, focus);
                 break;
             }
-            case ClassId::Klinge:
-                if (interruptible(focus) && fd < cd.skills[4].dash + 1.5f && ready(4)) cast(4, focus);                       // Schlachterhieb interrupts
-                else if (focus->hp < focus->maxHp * cd.skills[4].threshold && fd < cd.skills[4].dash + 1.5f && ready(4)) cast(4, focus);
-                else if (focus->fx.bleedTime > 3.0f && fd < cd.skills[3].dash && ready(3)) cast(3, focus);                  // Aderlass
-                else if (fd > 4.5f && fd < cd.skills[0].dash && ready(0)) cast(0, focus);                                  // Hakensprung
-                else if (fd > 4.5f && inReach(2) && ready(2)) cast(2, focus);                                              // Beilwurf
-                else if ((near >= 2 || focus->fx.bleedTime <= 0) && fd < 3.5f && ready(1)) cast(1, focus);                // Kreiselhieb
+            case ClassId::Klinge: {
+                const bool burst = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3;
+                if (interruptible(focus) && inReach(3) && ready(3)) cast(3, focus);
+                else if (fd > 4.5f && fd < cd.skills[1].range && ready(1)) cast(1, focus);
+                else if (burst && fd < cd.skills[4].radius && ready(4)) cast(4, focus);
+                else if (focus->target == a.id && fd < 3.0f && a.hp < a.maxHp * 0.7f && ready(3)) cast(3, focus);
+                else if ((near >= 2 || focus->kind == EnemyKind::Boss) && fd < cd.skills[2].radius && ready(2)) cast(2, focus);
+                else if (inReach(0) && ready(0)) cast(0, focus);
                 break;
+            }
             case ClassId::Schuetze: {
-                int clustered = 0;
-                for (const Actor& o : actors_)
-                    if (o.faction != a.faction && o.alive() && o.instance == a.instance) clustered += dist2d(o, *focus) < 3.5f ? 1 : 0;
-                if (interruptible(focus) && inReach(4) && ready(4)) cast(4, focus);                         // Prellschuss on a wind-up
-                else if (dn < 3.5f && (dn < 1.8f ? urgent(3) : ready(3))) cast(3, nearest);                 // too close: jump back
-                else if (dn < 3.5f && nearest && ready(4)) cast(4, nearest);                                 // or push it away
-                else if (clustered >= 2 && inReach(2) && ready(2)) cast(2, focus);                          // Druckgranate
-                else if (fd < 9.0f && ready(1)) cast(1, focus);                                              // Schrotfaecher
-                else if (dn > 8.0f && inReach(0) && ready(0)) cast(0, focus);                                // Fernrohrschuss
+                const bool burst = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || enemies >= 4;
+                if (dn < 3.2f && ready(3)) cast(3, nearest);
+                else if (dn < 2.5f && nearest->target == a.id && ready(2)) {
+                    cast(2, nullptr);
+                    in.move = norm(me - flat(nearest->anim.pos));
+                } else if (burst && fd < cd.skills[4].range * 0.6f && ready(4)) cast(4, focus);
+                else if (fd < cd.skills[1].zone.radius - 3.0f && ready(1)) cast(1, focus);
+                else if (fd < cd.skills[0].range - 4.0f && ready(0)) cast(0, focus);
                 break;
             }
             default: break;

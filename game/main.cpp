@@ -123,6 +123,8 @@ void usage() {
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
+        "  --bildfolge               Die --showcase-Figur in allen fuenf Faehigkeiten, je vier Phasen (mit --studio)\n"
+        "  --faehigkeiten-debug      Wege, Trefferflaechen, Wirkradien und Zeitmarken laufender Faehigkeiten anzeigen\n"
         "  --no-hud");
 }
 
@@ -245,6 +247,8 @@ Args parse(int argc, char** argv) {
             }
         }
         else if (k == "--waffe-legendaer") a.game.showcaseLegendaryWeapons = true;
+        else if (k == "--bildfolge") a.game.abilityStoryboard = true;
+        else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
         else if (k == "--faehigkeit") {
             int key = 0;
             std::sscanf(val().c_str(), "%d,%f", &key, &a.game.showcaseSkillTime);

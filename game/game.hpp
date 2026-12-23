@@ -33,6 +33,7 @@
 #include "game/content/skill_icons.hpp"
 #include "game/pbr_assets.hpp"
 #include "game/world_stream.hpp"
+#include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -92,6 +93,8 @@ struct GameOptions {
     bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
     float showcaseSkillTime = -1.0f;
+    bool abilityDebug = false;
+    bool abilityStoryboard = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)
@@ -258,6 +261,11 @@ private:
     bool isRaidBossActor(const Actor& a) const;
     void addRaidBoss(const Actor& a);
     void addTelegraphMarkers();
+    void addAbilityEffects(float dt);
+    void showStoryboard(const Actor& performer);
+    void showFrozenAbility(const Actor& a);
+    EffectAnchor effectAnchor(const Actor& a) const;
+    mm::Vec3 groundUp(const mm::Vec3& pos) const;
     void switchMap(MapId target, int arrivalElevator);
     void applyAuthoredMap();
     void rebuildNpcsForMap();
@@ -366,6 +374,13 @@ private:
         float gravity;
     };
     std::vector<Spark> sparks_;
+    struct LiveEffect {
+        AbilityId ability;
+        int marker;
+        float age;
+        EffectAnchor anchor;
+    };
+    std::vector<LiveEffect> liveEffects_;
     struct FlashLight {
         mm::Vec3 pos;
         float radius;
@@ -420,8 +435,8 @@ private:
     bool hudVisible_ = true, profiler_ = false;
     // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)
     std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{};
-    std::array<int, SKILL_SLOTS> lastCharges_{};  // charges seen last frame (valid once chargesKnown_)
-    bool chargesKnown_ = false;
+    std::array<bool, SKILL_SLOTS> lastReady_{};  // ready last frame (valid once readyKnown_)
+    bool readyKnown_ = false;
     // skill icons (game/content/skill_icons.*): baked for the current HUD scale, rebuilt if it changes
     std::unique_ptr<mm::Texture> icons_;
     IconAtlas iconAtlas_;  // cell layout only (pixels dropped after upload)

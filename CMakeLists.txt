@@ -102,7 +102,7 @@ add_library(mm_game_logic STATIC
   game/content/carved_body.cpp
   game/content/garment_asset.cpp
   game/content/weapons.cpp
-  game/content/projectile_props.cpp
+  game/content/projectile_props.cpp game/content/ability_effects.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
   game/content/armour_assets.cpp
@@ -137,8 +137,8 @@ add_library(mm_game_logic STATIC
   game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
   game/sim/clip_anim.cpp
-  game/sim/classes.cpp
-  game/sim/skill_anim.cpp
+  game/sim/ability.cpp game/sim/classes.cpp
+  game/sim/ability_run.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/bots.cpp
@@ -261,7 +261,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
