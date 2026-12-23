@@ -6,6 +6,7 @@
 
 #include "engine/core/math.hpp"
 #include "engine/core/rng.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 
@@ -59,13 +60,15 @@ constexpr Swatch SW_CLOTH[] = {{0.09f, 0.09f, 0.10f}, {0.2f, 0.2f, 0.21f},   {0.
                             {0.2f, 0.18f, 0.42f},  {0.1f, 0.35f, 0.38f},  {0.13f, 0.28f, 0.17f}, {0.33f, 0.34f, 0.18f},
                             {0.62f, 0.5f, 0.18f},  {0.6f, 0.4f, 0.2f},    {0.5f, 0.24f, 0.12f}, {0.54f, 0.10f, 0.09f},
                             {0.60f, 0.12f, 0.09f}, {0.32f, 0.14f, 0.28f}, {0.93f, 0.89f, 0.81f}, {0.66f, 0.6f, 0.47f},
-                            {0.42f, 0.21f, 0.12f}, {0.41f, 0.13f, 0.15f}, {0.36f, 0.24f, 0.17f}, {0.80f, 0.70f, 0.56f}, {0.24f, 0.22f, 0.25f}};
+                            {0.42f, 0.21f, 0.12f}, {0.41f, 0.13f, 0.15f}, {0.36f, 0.24f, 0.17f}, {0.80f, 0.70f, 0.56f}, {0.24f, 0.22f, 0.25f},
+                            {0.70f, 0.60f, 0.46f}, {0.64f, 0.47f, 0.20f}, {0.35f, 0.20f, 0.48f}, {0.19f, 0.21f, 0.30f}, {0.16f, 0.34f, 0.34f}};
 constexpr Swatch SW_LEATHER[] = {{0.10f, 0.09f, 0.09f}, {0.20f, 0.13f, 0.09f}, {0.38f, 0.22f, 0.12f}, {0.50f, 0.33f, 0.19f},
-                              {0.34f, 0.12f, 0.09f}, {0.27f, 0.27f, 0.17f}, {0.3f, 0.3f, 0.3f},   {0.75f, 0.7f, 0.62f}, {0.33f, 0.225f, 0.175f}};
+                              {0.34f, 0.12f, 0.09f}, {0.27f, 0.27f, 0.17f}, {0.3f, 0.3f, 0.3f},   {0.75f, 0.7f, 0.62f}, {0.33f, 0.225f, 0.175f},
+                              {0.17f, 0.17f, 0.20f}};
 constexpr Swatch SW_METAL[] = {{0.22f, 0.22f, 0.25f}, {0.32f, 0.34f, 0.38f}, {0.62f, 0.64f, 0.68f}, {0.44f, 0.34f, 0.23f}, {0.72f, 0.43f, 0.28f},
-                            {0.39f, 0.29f, 0.19f}, {0.37f, 0.335f, 0.295f}};
+                            {0.39f, 0.29f, 0.19f}, {0.37f, 0.335f, 0.295f}, {0.62f, 0.40f, 0.29f}, {0.88f, 0.82f, 0.70f}, {0.37f, 0.38f, 0.42f}, {0.32f, 0.50f, 0.47f}};
 constexpr Swatch SW_TRIM[] = {{0.80f, 0.60f, 0.28f}, {0.94f, 0.76f, 0.40f}, {0.82f, 0.52f, 0.34f}, {0.86f, 0.87f, 0.90f}, {0.64f, 0.48f, 0.27f},
-                           {0.18f, 0.18f, 0.20f}};
+                           {0.18f, 0.18f, 0.20f}, {0.32f, 0.50f, 0.47f}, {0.58f, 0.59f, 0.64f}};
 constexpr Swatch SW_LIPS[] = {{0, 0, 0},           {0.7f, 0.45f, 0.42f}, {0.85f, 0.42f, 0.36f}, {0.72f, 0.12f, 0.12f},
                               {0.52f, 0.06f, 0.1f}, {0.55f, 0.15f, 0.32f}, {0.36f, 0.1f, 0.22f}, {0.16f, 0.08f, 0.09f}};
 constexpr Swatch SW_GLOW[] = {{1.0f, 0.55f, 0.15f}, {1.0f, 0.85f, 0.6f}, {0.4f, 1.0f, 0.45f}, {0.26f, 0.78f, 1.0f}, {1.0f, 0.2f, 0.15f},
@@ -622,7 +625,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.22f, 0.96f);
     relief(TRIM, CM_FILIGREE, 0.08f, 0.86f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
-    for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM})
+    for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM, GLOW})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
             if (pieceAlbedo(a, EquipSlot(e), slot, m[slot].piece[size_t(e)])) m[slot].pieceMask = uint8_t(m[slot].pieceMask | 1 << e);
     return m;
@@ -636,7 +639,10 @@ bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
             out = srgb(paletteColour(colourOf(slot), a.species, a.pieceColours[e][size_t(k)] - 1));
             return true;
         }
-    return false;
+    const std::optional<int> own = classSetColour(a.equipment[e], slot);
+    if (!own) return false;
+    out = srgb(paletteColour(slot == GLOW ? C_GLOW : colourOf(slot), a.species, *own));
+    return true;
 }
 
 AugmentStats augmentStats(const Appearance& a) {

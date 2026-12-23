@@ -117,6 +117,7 @@ void usage() {
         "  --ellbogen <grad>         Turnaround-Pose: Ellbogen so weit gebeugt (Standard 0)\n"
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
+        "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
@@ -225,6 +226,10 @@ Args parse(int argc, char** argv) {
         else if (k == "--miene") a.game.facePose = heldFace(val());
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;
+        else if (k == "--set") {
+            const std::string name = val();
+            if (!game::parseClassSet(name, a.game.classSet)) std::fprintf(stderr, "Unbekanntes Set: %s\n", name.c_str());
+        }
         else if (k == "--ruestung") {
             const std::string v = val();
             if (v == "alt" || v == "alternativ") a.game.armorTier = 1;

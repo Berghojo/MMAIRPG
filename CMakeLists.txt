@@ -85,6 +85,7 @@ add_library(mm_game_logic STATIC
   game/content/meshes.cpp
   game/content/appearance.cpp
   game/content/items.cpp
+  game/content/class_sets.cpp
   game/content/custom_character.cpp
   game/content/npc_wardrobe.cpp
   game/content/characters.cpp

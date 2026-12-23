@@ -1,0 +1,323 @@
+"""Weapons of the three extra class sets (docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png), five per set:
+kupfer - riveted copper with valve wheels, koenig - gold and ivory with suns and wings, nacht - faceted black steel with silver edges.
+
+Writes assets/models/weapons/<set>_<rifle|steam_hammer|tower_shield|lantern_staff|cleaver>.mmm in the frames of the
+standard weapons (grip axis at y = -0.06 along +Z, edge towards -Y, shields facing +X). MM_PIECES=nacht_cleaver,... limits it."""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from mm_kit import Model, blade, box, frame, lathe, new_scene, save_and_export, shell, slab, sweep, translate, tube
+from mm_steam import GRIP_Y, collar, gauge, gear, grip_wrap, pommel, rivet, valve_wheel
+
+LODS = [{"round": 20, "fine": 12, "bevel": 0.004, "near": True, "mid": True}, {"round": 12, "fine": 7, "bevel": 0.0, "near": False, "mid": True},
+        {"round": 8, "fine": 5, "bevel": 0.0, "near": False, "mid": False}]
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "models", "weapons")
+
+
+def along(z=0.0, y=GRIP_Y, x=0.0):
+    return translate(x, y, z)
+
+
+def circle(centre, radius, count, side=(1, 0, 0), up=(0, 1, 0), start=0.0):
+    return [tuple(c + radius * (math.cos(start + 2 * math.pi * k / count) * s + math.sin(start + 2 * math.pi * k / count) * u) for c, s, u in zip(centre, side, up)) for k in range(count)]
+
+
+def both_sides(make):
+    return [make(side) for side in (1, -1)]
+
+
+def gem(centre, normal, radius, height, sides=6):
+    return lathe([(0, 0), (radius, 0), (radius * 0.62, height * 0.75), (0, height)], sides, frame(centre, normal))
+
+
+def feather(root, angle, length, width, x, thick=0.005):
+    """A flat pointed feather in the z/y plane, `angle` from +Z towards +Y."""
+    ca, sa = math.cos(angle), math.sin(angle)
+    shape = [(0, -0.4), (0.30, -1.0), (0.72, -0.62), (1.0, 0.0), (0.66, 0.50), (0.28, 0.72), (0, 0.4)]
+    return slab([(root[0] + ca * t * length - sa * w * width, root[1] + sa * t * length + ca * w * width) for t, w in shape], thick, 0.0, 1, translate(x, 0, 0))
+
+
+# ---- rifles
+
+STOCKS = {
+    "kupfer": [(0.012, -0.024), (-0.10, -0.022), (-0.34, 0.004), (-0.36, -0.140), (-0.30, -0.140), (-0.16, -0.090), (-0.075, -0.122), (-0.030, -0.116), (-0.018, -0.070), (0.012, -0.05)],
+    "koenig": [(0.012, -0.022), (-0.10, -0.018), (-0.24, -0.002), (-0.37, 0.030), (-0.345, -0.060), (-0.375, -0.150), (-0.26, -0.120), (-0.14, -0.082), (-0.080, -0.118), (-0.030, -0.112), (-0.018, -0.070), (0.012, -0.05)],
+    "nacht": [(0.012, -0.022), (-0.09, -0.026), (-0.20, 0.000), (-0.39, 0.020), (-0.30, -0.060), (-0.36, -0.155), (-0.17, -0.092), (-0.085, -0.128), (-0.040, -0.100), (-0.018, -0.070), (0.012, -0.05)],
+}
+
+
+def rifle(model, theme, d):
+    model.add("stock", "METAL" if theme == "nacht" else "LEATHER", slab(STOCKS[theme], 0.020, d["bevel"], 1))
+    model.add("receiver", "METAL", [box((0, -0.010, 0.09), (0.030, 0.038, 0.095), d["bevel"], 1), box((0, -0.040, 0.42), (0.018, 0.016, 0.13), d["bevel"], 1)])
+    glass = {"kupfer": [(0, 0.20), (0.044, 0.20), (0.048, 0.23), (0.048, 0.50), (0.044, 0.53), (0, 0.53)], "koenig": [(0, 0.20), (0.030, 0.20), (0.042, 0.30), (0.030, 0.40), (0.042, 0.50), (0.030, 0.58), (0, 0.58)],
+             "nacht": [(0, 0.19), (0.026, 0.20), (0.054, 0.34), (0.036, 0.58), (0, 0.60)]}[theme]
+    facets = 6 if theme == "nacht" else d["round"]
+    model.add("glass", "GLOW", lathe(glass, facets, along(0, 0.018)))
+    model.add("barrel", "METAL", lathe([(0, 0.52), (0.022, 0.52), (0.022, 0.98), (0.017, 1.0), (0.017, 1.10), (0, 1.10)], d["fine"], along(0, 0.018)))
+    trim = [collar(0.052, z, 0.026, facets, 0.0, 0.018) for z in (0.20, 0.555)]
+    if d["mid"]:
+        trim += [collar(0.0275, z, 0.018, d["fine"], 0.0, 0.018) for z in (0.68, 0.84, 0.98)]
+        for k in range(4 if theme != "nacht" else 3):
+            a = math.pi / 4 + k * (math.pi / 2 if theme != "nacht" else 2 * math.pi / 3)
+            reach = 0.053 if theme != "nacht" else 0.050
+            trim.append(sweep(0.0045, [(reach * math.cos(a), 0.018 + reach * math.sin(a), 0.20), (1.05 * reach * math.cos(a), 0.018 + 1.05 * reach * math.sin(a), 0.37), (reach * math.cos(a), 0.018 + reach * math.sin(a), 0.55)], 5))
+        trim.append(sweep(0.004, [(0, -0.044 - 0.036 * math.sin(math.pi * k / 8), 0.005 + 0.085 * k / 8) for k in range(9)], 5))
+    if theme == "kupfer":
+        trim.append(lathe([(0.018, 1.06), (0.040, 1.08), (0.046, 1.16), (0.046, 1.185), (0.026, 1.185), (0.020, 1.10)], d["fine"], along(0, 0.018)))
+        if d["mid"]:
+            hose = [(0.030, -0.02, 0.12), (0.075, -0.06, 0.20), (0.080, -0.075, 0.36), (0.060, -0.05, 0.50), (0.024, -0.02, 0.56)]
+            model.add("hose", "LEATHER", sweep(0.010, hose, 6))
+            gauge(model, "pressure", (-0.031, 0.0, 0.09), (-1, 0, 0), 0.030, 2.0, d["fine"] + 2, d["near"])
+    elif theme == "koenig":
+        trim.append(lathe([(0.018, 1.02), (0.030, 1.05), (0.022, 1.09), (0.044, 1.17), (0.036, 1.185), (0.016, 1.12)], d["fine"], along(0, 0.018)))
+        if d["mid"]:
+            wings = [feather((0.02, 0.012), 2.65 - 0.26 * k, 0.17 - 0.028 * k, 0.018, side * 0.032) for side in (1, -1) for k in range(3)]
+            trim += wings
+            model.add("stones", "GLOW", both_sides(lambda s: gem((s * 0.030, -0.008, 0.12), (s, 0, 0), 0.018, 0.012, 8)))
+    else:
+        spike = [(1.02, 0.030), (1.10, 0.046), (1.34, 0.018), (1.10, -0.010), (1.02, 0.006)]
+        model.add("spike", "METAL", blade(spike, (), lambda z, y: 0.0075 if abs(y - 0.018) < 0.012 else 0.0015))
+        if d["mid"]:
+            trim += [feather((0.98, 0.030), 2.4, 0.085, 0.014, 0.0), feather((0.98, 0.006), -2.4, 0.085, 0.014, 0.0)]
+    model.add("trim", "TRIM", trim)
+
+
+# ---- hammers
+
+HEAD_Z = 0.90
+
+
+def hammer(model, theme, d):
+    head = (0.0, GRIP_Y, HEAD_Z)
+    model.add("haft", "METAL", tube(0.019, -0.24, 0.84, 6 if theme == "nacht" else d["fine"], 0.0, along()))
+    model.add("grip", "LEATHER", grip_wrap(-0.21, 0.04, 0.0235, d["fine"], d["near"], 0.03))
+    trim = [collar(0.028, z, 0.026, d["fine"]) for z in (0.08, 0.40, 0.72)] + [pommel(-0.25, 0.030, d["fine"])]
+    if theme == "kupfer":
+        for s in (1, -1):
+            trim.append(box((0, GRIP_Y + s * 0.175, HEAD_Z), (0.118, 0.032, 0.118), 0.016 if d["mid"] else 0.0, 1))
+        trim.append(box((0, GRIP_Y, HEAD_Z), (0.108, 0.020, 0.108), 0.0, 1))
+        model.add("head", "METAL", box(head, (0.100, 0.185, 0.100), 0.0, 1))
+        if d["near"]:
+            rivets = [rivet((s * 0.100, GRIP_Y + y, HEAD_Z + z), (s, 0, 0), 0.010, 6) for s in (1, -1) for y in (-0.10, -0.045, 0.045, 0.10) for z in (-0.078, 0.078)]
+            rivets += [rivet((x, GRIP_Y + s * 0.207, HEAD_Z + z), (0, s, 0), 0.012, 6) for s in (1, -1) for x in (-0.08, 0.08) for z in (-0.08, 0.08)]
+            trim += rivets
+        if d["mid"]:
+            for s in (1, -1):
+                trim += valve_wheel((s * 0.104, GRIP_Y + 0.085, HEAD_Z), (s, 0, 0), 0.040, 4, 12)
+            model.add("windows", "GLOW", both_sides(lambda s: box((s * 0.100, GRIP_Y - 0.085, HEAD_Z), (0.006, 0.030, 0.040), 0.0, 1)))
+    elif theme == "koenig":
+        place = frame(head, (0, 1, 0))
+        model.add("core", "GLOW", tube(0.092, -0.13, 0.13, d["round"], 0.0, place))
+        cap = [(0, 0.10), (0.104, 0.10), (0.126, 0.125), (0.126, 0.175), (0.100, 0.215), (0.060, 0.225), (0, 0.225)]
+        model.add("caps", "METAL", [lathe(cap, 8, frame(head, (0, s, 0))) for s in (1, -1)])
+        trim += [tube(0.131, s * 0.150 - 0.012, s * 0.150 + 0.012, 8, 0.0, place) for s in (1, -1)]
+        trim.append(tube(0.102, -0.016, 0.016, d["round"], 0.0, place))
+        if d["mid"]:
+            for k in range(6):
+                a = 2 * math.pi * k / 6
+                x, z = 0.098 * math.cos(a), HEAD_Z + 0.098 * math.sin(a)
+                trim.append(sweep(0.0075, [(x, GRIP_Y - 0.13, z), (x * 1.06, GRIP_Y, HEAD_Z + (z - HEAD_Z) * 1.06), (x, GRIP_Y + 0.13, z)], 5))
+            trim += [feather((0.80, GRIP_Y), 0.55 + 0.35 * k, 0.12 - 0.02 * k, 0.020, 0.0) for k in range(3)] + [feather((0.80, GRIP_Y), -0.55 - 0.35 * k, 0.12 - 0.02 * k, 0.020, 0.0) for k in range(3)]
+            model.add("finial", "GLOW", gem((0, GRIP_Y, HEAD_Z + 0.100), (0, 0, 1), 0.030, 0.060, 6))
+    else:
+        steel, edges = [], []
+        directions = [(0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1)]
+        steel.append(lathe([(0, -0.105), (0.070, -0.085), (0.108, 0.0), (0.070, 0.085), (0, 0.105)], 8, frame(head, (0, 0, 1))))
+        for n in directions:
+            main = abs(n[1]) > 0.5
+            reach = 0.165 if main else 0.075
+            base = tuple(h + c * (0.055 if main else 0.05) for h, c in zip(head, n))
+            steel.append(lathe([(0, 0), (0.074, 0), (0.088, reach * 0.35), (0.070, reach * 0.72), (0.030 if main else 0.0, reach), (0, reach)], 6 if main else 4, frame(base, n)))
+            if d["mid"]:
+                edges.append(lathe([(0.078, reach * 0.24), (0.094, reach * 0.35), (0.082, reach * 0.48), (0.070, reach * 0.35)], 6 if main else 4, frame(base, n)))
+        model.add("mace", "METAL", steel)
+        trim += edges
+        trim.append(lathe([(0, 0.70), (0.030, 0.70), (0.054, 0.80), (0, 0.82)], 6, along()))
+    model.add("trim", "TRIM", trim)
+
+
+# ---- shields
+
+SHIELD_Y, FACE_X = -0.20, 0.115
+
+
+def shield_outline(theme, a):
+    """(z, y) of the border at angle a, measured from the top."""
+    c, s = math.cos(a), math.sin(a)
+    if theme == "kupfer":
+        return 0.400 * s, 0.400 * c
+    if theme == "koenig":
+        return 0.335 * math.copysign(abs(s) ** 0.92, s), (0.480 if c > 0 else 0.600) * c * (1.0 + 0.10 * abs(c) ** 6)
+    width = 0.330 * math.copysign(min(1.0, abs(s) ** 0.60), s) * (1.0 if c > 0 else (1.0 - abs(c) ** 1.6))
+    return width, 0.430 * c + 0.05 * max(c, 0.0) ** 8 if c > 0 else 0.700 * c
+
+
+BULGE = {"kupfer": 0.085, "koenig": 0.070, "nacht": 0.060}
+
+
+def shield_point(theme, a, r, lift=0.0):
+    z, y = shield_outline(theme, a)
+    dome = 1.0 - r * r if theme != "nacht" else 1.0 - abs(z * r) / 0.34
+    return (FACE_X + BULGE[theme] * dome - 0.030 * (r if theme != "nacht" else r * r) + lift, SHIELD_Y + y * r, z * r)
+
+
+def shield_ring(theme, r, count, lift):
+    return [shield_point(theme, 2 * math.pi * k / count, r, lift) for k in range(count)]
+
+
+def ray(theme, a, r0, r1, width, lift, thick=0.007):
+    def surface(u, v):
+        r = r0 + (r1 - r0) * v
+        half = width * (1.0 - v) * (2 * u - 1)
+        x, y, z = shield_point(theme, a + half / max(r, 0.12), r, lift + 0.006 * (1.0 - abs(2 * u - 1)))
+        return (x, y, z), (1.0, 0.0, 0.0)
+    return shell(surface, 2, 4, thick)
+
+
+def shield(model, theme, d):
+    count = {True: 40, False: 20}[d["near"]] if d["mid"] else 14
+    face = shell(lambda u, v: (shield_point(theme, 2 * math.pi * u, max(v, 0.002)), (1.0, 0.0, 0.0)), count, 5 if d["mid"] else 2, 0.014)
+    model.add("board", {"kupfer": "METAL", "koenig": "CLOTH2", "nacht": "LEATHER"}[theme], face)
+    trim = [sweep(0.021 if theme != "nacht" else 0.017, shield_ring(theme, 1.0, count, 0.0), 6 if d["mid"] else 4, closed=True)]
+    centre = shield_point(theme, 0.0, 0.0)
+    if theme == "kupfer":
+        trim.append(sweep(0.013, shield_ring(theme, 0.74, count, 0.016), 5, closed=True))
+        trim.append(lathe([(0, 0), (0.095, 0), (0.090, 0.016), (0.045, 0.026), (0, 0.030)], d["round"], frame(centre, (1, 0, 0))))
+        if d["mid"]:
+            trim += valve_wheel((centre[0] + 0.045, centre[1], centre[2]), (1, 0, 0), 0.105, 5, d["round"], 0.011)
+            straps = [sweep(0.022, [shield_point(theme, 2 * math.pi * k / 6 + 0.26, r, 0.006) for r in (0.30, 0.50, 0.72, 0.96)], 4) for k in range(6)]
+            model.add("straps", "LEATHER", straps)
+        if d["near"]:
+            trim += [rivet(shield_point(theme, 2 * math.pi * k / 18, 0.87, 0.013), (1, 0, 0), 0.018, 6) for k in range(18)]
+    elif theme == "koenig":
+        rays = 16 if d["mid"] else 8
+        trim += [ray(theme, 2 * math.pi * k / rays, 0.16, 0.80 if k % 2 == 0 else 0.55, 0.042, 0.005) for k in range(rays)]
+        trim.append(lathe([(0, 0), (0.092, 0), (0.096, 0.014), (0.070, 0.026), (0, 0.026)], d["round"], frame(centre, (1, 0, 0))))
+        model.add("stone", "GLOW", lathe([(0, 0.022), (0.062, 0.024), (0.050, 0.046), (0.026, 0.058), (0, 0.060)], d["fine"], frame(centre, (1, 0, 0))))
+        if d["mid"]:
+            model.add("inner_rim", "METAL", sweep(0.012, shield_ring(theme, 0.90, count, 0.003), 5, closed=True))
+    else:
+        sword = lambda s, y0, w0, y1, w1, lift: shell(lambda u, v: ((FACE_X + BULGE[theme] + lift + 0.012 * (1.0 - abs(2 * u - 1)), y0 + (y1 - y0) * v, s + (2 * u - 1) * (w0 + (w1 - w0) * v)), (1.0, 0.0, 0.0)), 2, 3, 0.010)
+        trim.append(sword(0.0, 0.05, 0.024, -0.62, 0.002, 0.000))
+        trim.append(sword(0.0, 0.05, 0.016, 0.13, 0.030, 0.000))
+        for s in (1, -1):
+            def arm(u, v, s=s):
+                z = s * 0.165 * v
+                return (FACE_X + BULGE[theme] * (1.0 - abs(z) / 0.34) + 0.004 + 0.010 * (1.0 - abs(2 * u - 1)), 0.02 + 0.010 * v + (2 * u - 1) * (0.022 + 0.018 * v * v), z), (1.0, 0.0, 0.0)
+            trim.append(shell(arm, 2, 4, 0.010))
+        model.add("inner_rim", "METAL", sweep(0.013, shield_ring(theme, 0.90, count, 0.004), 5 if d["mid"] else 4, closed=True))
+        if d["near"]:
+            trim += [rivet(shield_point(theme, a, 0.82, 0.004), (1, 0, 0), 0.010, 5) for a in (0.75, 1.25, 1.75, 2.15, -0.75, -1.25, -1.75, -2.15)]
+    model.add("trim", "TRIM", trim)
+    if d["mid"]:
+        model.add("arm_straps", "LEATHER", [box((0.108, y, 0.0), (0.006, 0.022, 0.09), 0.0, 1) for y in (-0.16, 0.08)])
+
+
+# ---- staffs
+
+LANTERN_Z = 1.04
+
+
+def staff(model, theme, d):
+    model.add("shaft", "LEATHER" if theme == "kupfer" else "METAL", tube(0.017, -0.47, 0.90, 6 if theme == "nacht" else d["fine"], 0.0, along()))
+    model.add("grip", "CLOTH2", grip_wrap(-0.10, 0.09, 0.022, d["fine"], d["near"]))
+    trim = [collar(0.024, z, 0.024, d["fine"]) for z in ((-0.42, -0.13, 0.12, 0.46, 0.74) if d["mid"] else (-0.42, 0.46))]
+    trim.append(lathe([(0, -0.52), (0.006, -0.52), (0.022, -0.47), (0.022, -0.45), (0, -0.45)], d["fine"], along()))
+    if theme == "kupfer":
+        trim += [lathe([(0, 0.88), (0.034, 0.88), (0.078, 0.92), (0.078, 0.945), (0, 0.945)], d["round"], along()),
+                 lathe([(0, 1.165), (0.080, 1.165), (0.084, 1.185), (0.050, 1.23), (0.020, 1.255), (0.012, 1.30), (0, 1.30)], d["round"], along())]
+        model.add("glass", "GLOW", lathe([(0, 0.94), (0.054, 0.945), (0.060, 1.05), (0.054, 1.165), (0, 1.17)], d["round"], along()))
+        bars = [sweep(0.0065, [(0.070 * math.cos(a), GRIP_Y + 0.070 * math.sin(a), 0.93), (0.078 * math.cos(a), GRIP_Y + 0.078 * math.sin(a), 1.05), (0.070 * math.cos(a), GRIP_Y + 0.070 * math.sin(a), 1.18)], 5)
+                for a in (2 * math.pi * k / 6 for k in range(6 if d["mid"] else 3))]
+        model.add("cage", "METAL", bars + [sweep(0.007, circle((0, GRIP_Y, 1.05), 0.079, d["round"]), 5, closed=True)])
+        if d["mid"]:
+            model.add("hose", "LEATHER", sweep(0.010, [(0.020, GRIP_Y, 0.60), (0.080, GRIP_Y, 0.68), (0.095, GRIP_Y, 0.80), (0.066, GRIP_Y, 0.92)], 6))
+            trim += valve_wheel((0, GRIP_Y - 0.030, 0.66), (0, -1, 0), 0.034, 4, 10)
+    elif theme == "koenig":
+        halo = circle((0, GRIP_Y, LANTERN_Z), 0.165, d["round"] * 2, (0, 1, 0), (0, 0, 1))
+        trim.append(sweep(0.012, halo, 6 if d["mid"] else 4, closed=True))
+        points = 8 if d["mid"] else 4
+        for k in range(points):
+            a = 2 * math.pi * k / points
+            trim.append(feather((LANTERN_Z + 0.165 * math.sin(a), GRIP_Y + 0.165 * math.cos(a)), math.pi / 2 - a, 0.075 if k % 2 else 0.115, 0.018, 0.0, 0.006))
+        model.add("gem", "GLOW", lathe([(0, 0.925), (0.030, 0.95), (0.066, 1.02), (0.066, 1.06), (0.030, 1.13), (0, 1.155)], 8, along()))
+        model.add("claws", "METAL", [sweep(0.0085, [(0, GRIP_Y, 0.87), (0.075 * math.cos(a), GRIP_Y + 0.075 * math.sin(a), 0.96), (0.080 * math.cos(a), GRIP_Y + 0.080 * math.sin(a), 1.05)], 5) for a in (math.pi / 4 + math.pi / 2 * k for k in range(4))])
+        trim.append(lathe([(0, 0.84), (0.026, 0.84), (0.046, 0.89), (0.024, 0.91), (0, 0.91)], d["round"], along()))
+    else:
+        hook = [(0, GRIP_Y, 0.88), (0, GRIP_Y + 0.030, 1.02), (0, GRIP_Y + 0.020, 1.20), (0, GRIP_Y - 0.060, 1.32), (0, GRIP_Y - 0.155, 1.30), (0, GRIP_Y - 0.190, 1.215)]
+        model.add("hook", "METAL", sweep(0.014, hook, 6 if d["mid"] else 4))
+        lamp = translate(0, GRIP_Y - 0.190, 0.0)
+        model.add("glass", "GLOW", lathe([(0, 0.945), (0.034, 0.97), (0.050, 1.05), (0.040, 1.11), (0, 1.115)], 6, lamp))
+        trim += [lathe([(0, 1.105), (0.064, 1.105), (0.058, 1.125), (0.018, 1.18), (0.008, 1.225), (0, 1.225)], 6, lamp), lathe([(0, 0.86), (0.010, 0.90), (0.052, 0.955), (0.052, 0.970), (0, 0.970)], 6, lamp)]
+        if d["mid"]:
+            trim += [sweep(0.005, [(0.050 * math.cos(a), GRIP_Y - 0.190 + 0.050 * math.sin(a), 0.965), (0.058 * math.cos(a), GRIP_Y - 0.190 + 0.058 * math.sin(a), 1.045), (0.056 * math.cos(a), GRIP_Y - 0.190 + 0.056 * math.sin(a), 1.11)], 4) for a in (2 * math.pi * k / 6 for k in range(6))]
+            trim += [feather((1.10, GRIP_Y + 0.036), 1.05, 0.13, 0.022, 0.0, 0.006), feather((0.98, GRIP_Y + 0.026), 1.25, 0.09, 0.018, 0.0, 0.006), feather((1.30, GRIP_Y - 0.030), 0.35, 0.12, 0.020, 0.0, 0.006)]
+    model.add("trim", "TRIM", trim)
+
+
+# ---- blades
+
+BLADES = {
+    "kupfer": ([(0.07, -0.082), (0.16, -0.104), (0.30, -0.128), (0.46, -0.165), (0.60, -0.170), (0.70, -0.130), (0.78, -0.040)], [(0.70, -0.052), (0.58, -0.078), (0.42, -0.070), (0.24, -0.042), (0.07, -0.034)]),
+    "koenig": ([(0.07, -0.088), (0.14, -0.120), (0.24, -0.112), (0.40, -0.130), (0.56, -0.126), (0.70, -0.084), (0.84, 0.010)], [(0.70, -0.010), (0.52, -0.036), (0.34, -0.030), (0.18, -0.020), (0.07, -0.034)]),
+    "nacht": ([(0.07, -0.086), (0.15, -0.130), (0.20, -0.106), (0.36, -0.124), (0.42, -0.104), (0.60, -0.112), (0.88, -0.060)], [(0.62, -0.024), (0.50, -0.034), (0.44, -0.006), (0.36, -0.032), (0.20, -0.028), (0.07, -0.034)]),
+}
+
+
+def smooth_line(points, steps):
+    if steps <= 1:
+        return list(points)
+    line = []
+    for k in range(len(points) - 1):
+        p0, p1, p2, p3 = points[max(k - 1, 0)], points[k], points[k + 1], points[min(k + 2, len(points) - 1)]
+        for s in range(steps):
+            t = s / steps
+            line.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t ** 3) for a, b, c, e in zip(p0, p1, p2, p3)))
+    return line + [points[-1]]
+
+
+def cleaver(model, theme, d):
+    edge, spine = BLADES[theme]
+    steps = (4 if d["near"] else 2 if d["mid"] else 1) if theme != "nacht" else 1
+    edge_line, spine_line = smooth_line(edge, steps), smooth_line(spine, steps)
+    near_edge = lambda z, y: min(math.hypot(z - ez, y - ey) for ez, ey in edge_line)
+    model.add("blade", "METAL", blade(edge_line + spine_line, (), lambda z, y: 0.0012 if near_edge(z, y) < 0.004 else 0.0078))
+    honed = edge_line[1:-1] + [(z, y + 0.024) for z, y in reversed(edge_line[1:-1])]
+    model.add("honed", "GLOW" if theme == "koenig" else "TRIM", blade(honed, (), lambda z, y: 0.0024 if near_edge(z, y) < 0.004 else 0.0088))
+    model.add("grip", "LEATHER", grip_wrap(-0.080, 0.050, 0.0165, d["fine"], d["near"]))
+    trim = [pommel(-0.090, 0.020, d["fine"])]
+    if theme == "kupfer":
+        trim.append(box((0, GRIP_Y, 0.062), (0.014, 0.040, 0.011), d["bevel"], 1))
+        if d["mid"]:
+            gear(model, "gear", (0.012, -0.075, 0.125), (1, 0, 0), 0.030, 10 if d["near"] else 0, 0.006, d["fine"], 1.0)
+            trim += [rivet((s * 0.0078, y, z), (s, 0, 0), 0.0065, 6) for s in (1, -1) for z, y in ((0.20, -0.070), (0.29, -0.080), (0.38, -0.098))]
+    elif theme == "koenig":
+        trim += [feather((0.055, GRIP_Y - 0.010), -1.05, 0.105, 0.020, 0.0, 0.008), feather((0.055, GRIP_Y - 0.004), -1.60, 0.080, 0.017, 0.0, 0.008), feather((0.055, GRIP_Y + 0.010), 1.10, 0.090, 0.018, 0.0, 0.008)]
+        trim.append(box((0, GRIP_Y, 0.058), (0.015, 0.032, 0.013), d["bevel"], 1))
+        if d["mid"]:
+            model.add("stones", "GLOW", both_sides(lambda s: gem((s * 0.014, GRIP_Y, 0.058), (s, 0, 0), 0.013, 0.009, 8)))
+    else:
+        trim += [feather((0.060, GRIP_Y - 0.010), -1.25, 0.110, 0.015, 0.0, 0.008), feather((0.060, GRIP_Y + 0.010), 1.25, 0.080, 0.014, 0.0, 0.008)]
+        trim.append(box((0, GRIP_Y, 0.058), (0.012, 0.028, 0.011), 0.0, 1))
+    model.add("trim", "TRIM", trim)
+
+
+KINDS = {"rifle": rifle, "steam_hammer": hammer, "tower_shield": shield, "lantern_staff": staff, "cleaver": cleaver}
+
+
+def main():
+    wanted = [p for p in os.environ.get("MM_PIECES", "").split(",") if p] or [f"{t}_{k}" for t in STOCKS for k in KINDS]
+    for name in wanted:
+        theme, kind = name.split("_", 1)
+        new_scene(len(LODS))
+        for lod, d in enumerate(LODS):
+            KINDS[kind](Model(lod), theme, d)
+        stem = os.path.join(OUT_DIR, name)
+        save_and_export(stem + ".blend", stem + ".mmm")
+
+
+if __name__ == "__main__":
+    main()

@@ -14,6 +14,7 @@
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/garment_asset.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/maps.hpp"
@@ -1495,7 +1496,7 @@ TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet 
     constexpr size_t FEWEST_NEAR_TRIANGLES = 1000;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
-        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_SHADE_PAULDRONS; ++item) {
+        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_NIGHT_SHADE_PAULDRONS; ++item) {
             const game::GarmentAsset* garment = game::garmentFor(item, archetype == game::Archetype::Gunslinger, body);
             CHECK(garment != nullptr);
             if (!garment) continue;
@@ -1505,6 +1506,35 @@ TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet 
             CHECK_EQ(garment->model.lodCount, 3);
             CHECK(triangles[0] >= FEWEST_NEAR_TRIANGLES);
             CHECK(triangles[1] < triangles[0] && triangles[2] < triangles[1]);
+        }
+    }
+}
+
+TEST("Klassen: ein Ruestungsset tauscht jedes Stueck und bringt eigene Farben und Kopfbedeckung mit") {
+    using game::ClassSet;
+    for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Vanguard, game::Archetype::Mender, game::Archetype::Striker}) {
+        const game::Appearance plain = game::archetypeAppearance(archetype);
+        for (int s = 1; s < int(ClassSet::Count); ++s) {
+            const ClassSet set = ClassSet(s);
+            game::Appearance dressed = plain;
+            game::wearClassSet(dressed, set);
+            for (game::EquipSlot slot : {game::EQ_TOP, game::EQ_TROUSERS, game::EQ_SHOES, game::EQ_SHOULDERS}) {
+                CHECK(game::classSetOf(plain.item(slot)) == ClassSet::Messing);
+                CHECK(game::classSetOf(dressed.item(slot)) == set);
+                CHECK_EQ(int(game::itemInfo(dressed.item(slot)).classes), int(game::itemInfo(plain.item(slot)).classes));
+                mm::Vec3 colour{};
+                CHECK(!game::pieceAlbedo(plain, slot, game::METAL, colour));
+                CHECK(game::pieceAlbedo(dressed, slot, game::METAL, colour));
+            }
+            CHECK(dressed.item(game::EQ_HEAD) != game::ITEM_NONE);
+            CHECK_EQ(dressed.item(game::EQ_WEAPON), plain.item(game::EQ_WEAPON));
+            game::Appearance sane = dressed;
+            sane.sanitize();
+            CHECK(sane == dressed);
+            game::wearClassSet(dressed, ClassSet::Messing);
+            CHECK_EQ(dressed.item(game::EQ_TOP), plain.item(game::EQ_TOP));
+            ClassSet parsed{};
+            CHECK(game::parseClassSet(game::classSetName(set), parsed) && parsed == set);
         }
     }
 }
@@ -4967,6 +4997,12 @@ void checkHandMadeWeapon(const std::string& name) {
 TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waffenbudget, Dampfteile in LOD0") {
     for (int w = 1; w < int(game::Weapon::Count); ++w) checkHandMadeWeapon(game::weaponAssetName(game::Weapon(w)));
     for (int o = 1; o < int(game::Offhand::Count); ++o) checkHandMadeWeapon(game::offhandAssetName(game::Offhand(o)));
+    for (int s = 1; s < int(game::ClassSet::Count); ++s)
+        for (const char* weapon : {"rifle", "steam_hammer", "tower_shield", "lantern_staff", "cleaver"}) {
+            const std::string name = std::string(game::classSetAssetPrefix(game::ClassSet(s))) + "_" + weapon;
+            CHECK(game::loadModelAsset(game::modelAssetDir() + "/weapons/" + name + ".mmm").has_value());
+            checkHandMadeWeapon(name);
+        }
     CHECK(game::weaponFromAsset(game::Weapon::Rifle));
 }
 

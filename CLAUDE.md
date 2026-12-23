@@ -81,6 +81,10 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
   They fit the MakeHuman body only: ratfolk and automatons fall back to the plain sculpted piece of the item.
+- Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
+  `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
+  `wearClassSet`; pieces bring their own colours (`classSetColour`) unless the player recolours them.
+  Worn with a set top, weapons take the set's shape (`weapons/<prefix>_<name>.mmm`, `tools/blender/weapons/set_weapons.py`). Look at them with `--set kupfer|koenigsgold|nachtstahl`.
 - Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strips rooted in the real face; export it first with
   `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (archetype 4 for `face_f.obj`; the `.head` file holds the
   `headPoint` mapping). The skin's beard shadow fills the gaps (`GROWN_BEARD_COVERAGE`, shaders_mesh.hpp).

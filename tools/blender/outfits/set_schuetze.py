@@ -16,9 +16,9 @@ from mm_garment import Hole, across, fitted, keep_above, keep_below, panel
 
 FITS = {
     "m": SimpleNamespace(waist=1.03, neck=Hole((0.0, 0.062), (0.080, 0.078), 1.500, 0.34), collar_top=0.105, open_chest=None,
-                         hem=0.36, pauldron=1.0, belt_drop=0.045, flare=1.0, coat=560),
+                         hem=0.36, pauldron=1.0, belt_drop=0.045, flare=1.0, slant=0.03, coat=560),
     "f": SimpleNamespace(waist=1.05, neck=Hole((0.0, 0.066), (0.070, 0.074), 1.512, 0.45), collar_top=0.085, open_chest=0.10,
-                         hem=0.40, pauldron=0.80, belt_drop=0.040, flare=1.75, coat=600),
+                         hem=0.40, pauldron=0.80, belt_drop=0.040, flare=1.75, slant=0.03, coat=600),
 }
 LODS = range(3)
 SLEEVE_SPLIT = 0.62
@@ -29,9 +29,9 @@ def coat(g, fit):
     wrist = across(ref, "forearm_l", "hand_l", 0.95)
     elbow_up = across(ref, "upperarm_l", "forearm_l", SLEEVE_SPLIT)
     body = fitted(ref, {"pelvis": [keep_above(0.93)], "spine": [fit.neck], "chest": [fit.neck], "neck": [fit.neck], "shoulder": [fit.neck],
-                        "upperarm": [across(ref, "upperarm_l", "forearm_l", 0.26)]}, lambda p, base: 0.017)
-    upper_sleeve = fitted(ref, {"shoulder": [across(ref, "upperarm_l", "forearm_l", 0.20, False)], "upperarm": [across(ref, "upperarm_l", "forearm_l", 0.20, False), elbow_up]},
-                          lambda p, base: 0.018)
+                        "upperarm": [across(ref, "upperarm_l", "forearm_l", 0.44)]}, lambda p, base: 0.016)
+    upper_sleeve = fitted(ref, {"shoulder": [across(ref, "upperarm_l", "forearm_l", 0.22, False)], "upperarm": [across(ref, "upperarm_l", "forearm_l", 0.22, False), elbow_up]},
+                          lambda p, base: 0.022)
     sleeve = fitted(ref, {"upperarm": [across(ref, "upperarm_l", "forearm_l", SLEEVE_SPLIT - 0.06, False)], "forearm": [wrist], "hand": [wrist]},
                     lambda p, base: 0.013)
     glove = fitted(ref, {"forearm": [across(ref, "forearm_l", "hand_l", 0.88, False)], "hand": []}, lambda p, base: 0.006, smooth=6)
@@ -66,7 +66,7 @@ def tails(g, lod, fit, hips):
     knee = (top + hem) / 2
     cols = 5
     rows = [(top, top, 0.42, 3.02, 0.022), (0.86, 0.86, 0.52, 2.96, 0.040), (knee, knee, 0.66, 2.88, 0.060 * fit.flare),
-            (hem - 0.03, hem + 0.05, 0.80, 2.76, 0.095 * fit.flare)]
+            (hem - fit.slant, hem + 0.02 + fit.slant, 0.80, 2.76, 0.095 * fit.flare)]
     grid, cloth = hips.tail(rows, cols)
     binding = dict(region=("pelvis", "spine", "thigh"), region_y=(0.62, 1.2), anchor="pelvis", anchor_curve=[(top, 0.0), (0.8, 0.35), (hem, 0.6)])
     g.soft(lod, "tail", "CLOTH", both(cloth), **binding)

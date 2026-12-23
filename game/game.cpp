@@ -354,6 +354,7 @@ Appearance Game::appearanceOf(Archetype a) const {
     Appearance look;
     if (a == Archetype::Default && !opts_.showcaseLook.empty() && parseLook(opts_.showcaseLook, look)) return look;
     look = archetypeAppearance(a);
+    wearClassSet(look, opts_.classSet);
     if (opts_.showcaseNaked) look.equipment = {};
     return look;
 }

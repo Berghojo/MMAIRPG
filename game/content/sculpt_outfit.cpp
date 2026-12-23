@@ -11,6 +11,7 @@
 
 #include "engine/render/simplify.hpp"
 #include "engine/core/rng.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/sculpt.hpp"
@@ -252,7 +253,7 @@ constexpr float GUNNER_BAND_BOTTOM = 0.172f;
 constexpr float GUNNER_BAND_TOP = 0.2f;
 constexpr int GUNNER_BAND_RIVETS = 12;
 constexpr float GUNNER_BOSS_RADIUS = 0.022f;
-constexpr float FACE_MASK_TOP = 0.088f;
+constexpr float FACE_MASK_TOP = 0.050f;
 constexpr float FACE_MASK_BACK = 0.015f;
 constexpr float FACE_MASK_OFFSET = 0.005f;
 constexpr float LEGGING_UNDER_GUARD = 0.02f;
@@ -2497,7 +2498,9 @@ void dressOutfit(Sculptor& S) {
     tag(EQ_BACKPACK);
 
     const int km = head.material;
-    const bool headModelled = head.id && emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER);
+    const SetHeadgear own = classSetHeadgear(a);
+    const bool headModelled = head.id && (own.asset ? emitHeadArmourAsset(S, own.asset, {own.material, TRIM, LEATHER}) : emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER));
+    if (own.ornament) emitHeadArmourAsset(S, own.ornament, {CLOTH, TRIM, TRIM});
     const bool hatStandIn = headModelled && clipsHairUnderHat(head);
     const size_t hatFrom = S.layers.size();
     switch (head.id && (!headModelled || hatStandIn) ? Headwear(head.piece) : Headwear::None) {
@@ -2517,7 +2520,7 @@ void dressOutfit(Sculptor& S) {
     }
     if (hatStandIn)
         for (size_t i = hatFrom; i < S.layers.size(); ++i) S.layers[i].proxy = true;
-    if (wearsFaceMask(head)) o.faceMask(LEATHER);
+    if (wearsFaceMask(head)) o.faceMask(classSetOf(a.item(EQ_TOP)) == ClassSet::Koenigsgold ? TRIM : LEATHER);
     tag(EQ_HEAD);
     standIns.retire(S, o.shellRecs, o.rivetRecs);
     o.finishModelledArmour();  // after every cut: the plates are trimmed by their final layers
@@ -2658,9 +2661,10 @@ std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const WeldedChain& part, dou
 void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
-    const ModelParts mainHand = modelWeapon(S.look.weapon());
+    const char* set = classSetAssetPrefix(classSetOf(S.look.item(EQ_TOP)).value_or(ClassSet::Messing));
+    const ModelParts mainHand = modelWeapon(S.look.weapon(), set);
     const Offhand off = S.look.offhand();
-    const ModelParts offHand = modelOffhand(off, 1.0f);
+    const ModelParts offHand = modelOffhand(off, set);
     const WeldedWeapon weldedMain = weld(mainHand), weldedOff = weld(offHand);
     const double total = double(std::max<size_t>(1, weldedMain.triangles + weldedOff.triangles));
     auto share = [&](const WeldedChain& chain) { return double(chain.nearest.triangles()) / total; };

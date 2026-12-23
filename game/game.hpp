@@ -24,6 +24,7 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
@@ -84,6 +85,7 @@ struct GameOptions {
     std::optional<FacePose> facePose;
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
+    ClassSet classSet = ClassSet::Messing;
     int armorTier = 0;
     bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
