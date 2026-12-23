@@ -564,6 +564,7 @@ Appearance nakedAppearance(Species s, bool feminine) {
     Appearance a;
     a.species = s;
     a.set(SL_BUILD, feminine ? 0.85f : 0.15f);
+    a.set(SL_MUSCLE, feminine ? 0.66f : 0.86f), a.set(SL_WEIGHT, 0.36f), a.set(SL_WAIST, feminine ? 0.40f : 0.20f), a.set(SL_SHOULDERS, 0.58f);
     const auto styled = [&](Hair hair, FacialHair beard) {
         a.styles[size_t(StyleCategory::Hair)] = uint8_t(hair);
         a.styles[size_t(StyleCategory::FacialHair)] = uint8_t(feminine ? FacialHair::None : beard);
@@ -580,7 +581,7 @@ Appearance nakedAppearance(Species s, bool feminine) {
         case Species::Dwarf:
             styled(Hair::Braid, FacialHair::BraidedBeard);
             coloured(3, 4, 6);
-            a.set(SL_MUSCLE, feminine ? 0.55f : 0.75f), a.set(SL_WEIGHT, 0.6f);
+            a.set(SL_MUSCLE, feminine ? 0.72f : 0.95f), a.set(SL_WEIGHT, 0.45f);
             break;
         case Species::Ratfolk: coloured(0, 6, 2); break;
         case Species::Human:

@@ -86,7 +86,7 @@ struct HeadPlacement {
 };
 
 constexpr float HEAD_SIZE_RANGE = 0.07f;
-constexpr float BEAST_HEAD_SIZE = 0.97f;
+constexpr float MACHINE_HEAD_SIZE = 0.97f, RAT_HEAD_SIZE = 1.22f;
 constexpr Vec3 EYE_LINE{0, 44.0f, -48.0f};
 
 HeadPlacement placementOf(const Sculptor& S) {
@@ -100,7 +100,7 @@ HeadPlacement placementOf(const Sculptor& S) {
         place.tip.x = 0;
         return place;
     }
-    place.scale = BEAST_HEAD_SIZE * S.headScale;
+    place.scale = (S.look.species == Species::Ratfolk ? RAT_HEAD_SIZE : MACHINE_HEAD_SIZE) * S.headScale;
     place.tip = S.P(S.r.head, {0, S.face.eye.y, S.face.eye.z}) - EYE_LINE * (place.scale * MILLIMETRE);
     return place;
 }

@@ -787,6 +787,9 @@ HairStrand strandAt(vec2 uv, float pixel) {
 
 const float PAINTED_SKIN_MIP_BIAS = 2.5;
 const float PAINTED_SKIN_SOFTNESS = 0.22;
+const float PAINTED_MUSCLE = 1.15, PAINTED_FEMININE_MUSCLE = 2.0;
+const float PAINTED_GROOVE_POWER = 2.6;
+const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;
 const float HAIR_FACET_SHARE = 0.80;
 const float PAINTED_EDGE_LIGHT = 0.60;
@@ -808,6 +811,7 @@ vec3 paintedNormal(int type) {
 
 void main() {
   vec3 N = normalize(v_normal);
+  vec3 paintedForm = vec3(0.0);
   bool painted = handPainted();
   bool stripHair = int(v_material.z + 0.5) == 9 && v_detail.x < 0.0 && v_beard > 0.5;
   float stripPixel = length(vec2(dFdx(v_uv.x), dFdy(v_uv.x)));
@@ -896,6 +900,8 @@ void main() {
         vec3 smoothNormal = N;
         N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
         s.albedo *= skinReliefShade(N, smoothNormal);
+        paintedForm = muscledNormal(smoothNormal, v_axisX, v_axisY, normalize(v_triN), unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle * (v_detail.x < 0.5 ? PAINTED_FEMININE_MUSCLE : PAINTED_MUSCLE)));
+        if (painted) s.albedo *= mix(PAINTED_GROOVE, vec3(1.0), pow(clamp(dot(normalize(paintedForm), smoothNormal), 0.0, 1.0), PAINTED_GROOVE_POWER));
       }
       if (v_surface.x >= 0.0) {
         vec3 pq = vec3(v_uv * v_surface.y, v_surface.x);
@@ -1130,7 +1136,7 @@ void main() {
   }
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
   if (type <= 3 && painted) paintMaterial(s);
-  s.N = painted ? paintedNormal(type) : styleNormal(N);
+  s.N = !painted ? styleNormal(N) : type == 4 && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10)) g_styleRimMask = 0.0;
   vec3 direct, ambient;
