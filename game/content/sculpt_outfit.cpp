@@ -134,6 +134,7 @@ constexpr float HAIR_UNCOVERED = 1.0f;
 constexpr float HAIR_HIDDEN = -1.0f;
 constexpr float IRON_HELM_RIM = 0.1f;
 constexpr float BRIMMED_HAT_HAIR_TOP = 0.16f;
+constexpr float HOOD_HAIR_TOP = 0.182f;
 constexpr float BRIMMED_HAT_CUT_SOFTNESS = 0.006f;
 constexpr float BRIMMED_HAT_CUT_TILT = -0.14f;
 
@@ -255,7 +256,7 @@ constexpr int GUNNER_BAND_RIVETS = 12;
 constexpr float GUNNER_BOSS_RADIUS = 0.022f;
 constexpr float FACE_MASK_TOP = 0.050f;
 constexpr float FACE_MASK_BACK = 0.015f;
-constexpr float FACE_MASK_OFFSET = 0.005f;
+constexpr float FACE_MASK_OFFSET = 0.018f;
 constexpr float LEGGING_UNDER_GUARD = 0.02f;
 constexpr float GORGET_COLLAR_HEIGHT = 0.04f;
 constexpr float GORGET_COLLAR_INFLATE = 0.018f;
@@ -1988,9 +1989,11 @@ void dressOutfit(Sculptor& S) {
     const bool tailUnderHeadwear = wearsBrimmedHat(equippedItem(a, EQ_HEAD)) || rim != HAIR_UNCOVERED;
     const bool underBrimmedHat = wearsBrimmedHat(equippedItem(a, EQ_HEAD));
     const float hairCapMaxY = rim != HAIR_UNCOVERED ? rim : (underBrimmedHat ? BRIMMED_HAT_HAIR_TOP : 1e9f);
-    S.headwearRim = underBrimmedHat ? BRIMMED_HAT_HAIR_TOP : rim;
+    const ItemInfo& headgear = equippedItem(a, EQ_HEAD);
+    S.openHood = headgear.id && Headwear(headgear.piece) == Headwear::Hood;
+    S.headwearRim = underBrimmedHat ? BRIMMED_HAT_HAIR_TOP : S.openHood ? HOOD_HAIR_TOP : rim;
     S.headwearRimTilt = underBrimmedHat ? BRIMMED_HAT_CUT_TILT : 0.0f;
-    S.faceMasked = wearsFaceMask(equippedItem(a, EQ_HEAD));
+    S.faceMasked = a.species != Species::Ratfolk && wearsFaceMask(equippedItem(a, EQ_HEAD));
     const size_t hairFrom = S.layers.size();
     switch (rim == HAIR_HIDDEN || S.carvedHead ? Hair::Bald : a.hair()) {
         case Hair::Cropped:
@@ -2523,7 +2526,7 @@ void dressOutfit(Sculptor& S) {
     }
     if (hatStandIn)
         for (size_t i = hatFrom; i < S.layers.size(); ++i) S.layers[i].proxy = true;
-    if (wearsFaceMask(head)) o.faceMask(classSetOf(a.item(EQ_TOP)) == ClassSet::Koenigsgold ? TRIM : LEATHER);
+    if (S.faceMasked) o.faceMask(classSetOf(a.item(EQ_TOP)) == ClassSet::Koenigsgold ? TRIM : LEATHER);
     tag(EQ_HEAD);
     standIns.retire(S, o.shellRecs, o.rivetRecs);
     o.finishModelledArmour();  // after every cut: the plates are trimmed by their final layers

@@ -78,6 +78,8 @@ class Clay:
         counts = np.ceil((np.array(high) - self.low) / cell).astype(int) + 1
         self.axes = [(self.low[k] + cell * np.arange(counts[k])).astype(np.float32) for k in range(3)]
         self.d = np.full(tuple(counts), FAR, np.float32)
+        self.tone = np.zeros(tuple(counts), np.float32)
+        self.locks = 0
 
     def window(self, low, high):
         ranges = []
@@ -156,6 +158,7 @@ class Clay:
     def copy(self):
         other = object.__new__(Clay)
         other.cell, other.low, other.axes, other.d = self.cell, self.low, self.axes, self.d.copy()
+        other.tone, other.locks = self.tone.copy(), self.locks
         return other
 
     def soften(self, reach):
@@ -175,6 +178,7 @@ class Clay:
         other = self.copy()
         other.soften(0.35 * step * self.cell)
         other.d = other.d[::step, ::step, ::step] - 0.12 * step * self.cell
+        other.tone = other.tone[::step, ::step, ::step]
         other.axes = [axis[::step] for axis in self.axes]
         other.cell = self.cell * step
         return other
@@ -188,10 +192,11 @@ class Clay:
         return points, faces
 
     def edges(self, points, reach):
-        """-1 in creases, +1 on ridges: how far the surface moves when it is rounded by `reach` mm."""
+        """-1 in creases, +1 on ridges: how far the surface moves when it is rounded by `reach` mm, plus the painted tone of the locks."""
         rounded = self.copy()
         rounded.soften(reach)
-        return np.clip(rounded.sample(points) / (0.45 * reach), -1, 1)
+        nearest = np.clip(np.round((points - self.low) / self.cell).astype(int), 0, np.array(self.d.shape) - 1)
+        return np.clip(rounded.sample(points) / (0.45 * reach) + self.tone[tuple(nearest.T)], -1, 1)
 
     def sample(self, points):
         q = (points - self.low) / self.cell
@@ -276,14 +281,22 @@ def curve_points(points, steps):
     return np.array(out)
 
 
+LOCK_WIDER, LOCK_FLATTER = 1.06, 0.94
+LOCK_TONES = (0.10, -0.22, 0.30, -0.05, -0.34, 0.20, -0.14, 0.38, 0.02, -0.28)
+NARROW_FACE_TONE, SEAM_TONE, SEAM_WIDTH = -0.22, -0.75, 1.9
+BLADE_CREST, BLADE_SHOULDER = -0.30, 0.72
+
+
 def lock(clay, path, facing, k=0.6, steps=5, ridge=0.75):
-    """One carved strand of hair: rows (x, y, z, half width, half height), a ridged blade that lies with its flat side towards
-    `facing` (a point inside the head or a function of the position). `ridge` 1 is a sharp roof, 0 a round bar."""
+    """One carved strand of hair: rows (x, y, z, half width, half height), a blade that lies with its flat side towards `facing`
+    (a point inside the head or a function of the position). Its back is cut in two unequal planes that meet in a crest beside
+    the middle, so a broad face and a narrow one catch the light. `ridge` 1 is a sharp cut, 0 a round bar."""
     rows = curve_points(path, steps)
     p, w, h = rows[:, :3], np.maximum(rows[:, 3], 0.25), np.maximum(rows[:, 4], 0.25)
     reach = max(w.max(), h.max()) + 3 * clay.cell + 2 * k
     window, x, y, z = clay.window(p.min(0) - reach, p.max(0) + reach)
     best = np.full(np.broadcast_shapes(x.shape, y.shape, z.shape), FAR, np.float32)
+    narrow = np.zeros(best.shape, bool)
     for a, b, wa, wb, ha, hb in zip(p, p[1:], w, w[1:], h, h[1:]):
         e = b - a
         length = np.linalg.norm(e)
@@ -302,12 +315,24 @@ def lock(clay, path, facing, k=0.6, steps=5, ridge=0.75):
         t = np.clip(along / length, 0, 1)
         off = along - t * length
         up = np.abs(q[0] * n[0] + q[1] * n[1] + q[2] * n[2])
-        side = np.abs(q[0] * s[0] + q[1] * s[1] + q[2] * s[2])
+        across = q[0] * s[0] + q[1] * s[1] + q[2] * s[2]
+        side = np.abs(across)
         ww, hh = wa + (wb - wa) * t, ha + (hb - ha) * t
-        roof = up / hh + side / ww
+        if ridge > 0.5:
+            ww, hh = ww * LOCK_WIDER, hh * LOCK_FLATTER
+        from_crest = across / ww - BLADE_CREST
+        plane = np.where(from_crest > 0, from_crest / (1 - BLADE_CREST), -from_crest / (1 + BLADE_CREST))
+        roof = np.maximum(up / hh + BLADE_SHOULDER * plane, side / ww + 0.25 * up / hh)
         bar = np.sqrt((up / hh) ** 2 + (side / ww) ** 2)
         d = (ridge * roof + (1 - ridge) * bar - 1) * np.minimum(ww, hh) * 0.8
-        best[into] = np.minimum(best[into], np.sqrt(np.maximum(d, 0) ** 2 + off ** 2) + np.minimum(d, 0))
+        reached = np.sqrt(np.maximum(d, 0) ** 2 + off ** 2) + np.minimum(d, 0)
+        narrow[into] = np.where(reached < best[into], from_crest < 0, narrow[into])
+        best[into] = np.minimum(best[into], reached)
+    below = clay.d[window]
+    colour = LOCK_TONES[clay.locks % len(LOCK_TONES)] + NARROW_FACE_TONE * narrow
+    seam = np.clip(1 - np.abs(best - below) / SEAM_WIDTH, 0, 1) * (below < 2 * SEAM_WIDTH)
+    clay.tone[window] = np.where(best < below, colour, clay.tone[window]) * (1 - seam) + SEAM_TONE * seam
+    clay.locks += 1
     clay.apply(window, best, "add", k)
 
 

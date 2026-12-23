@@ -171,7 +171,7 @@ def hair_slicked_mane():
 def beard_braided():
     """Moustache wings, a great braid under the chin and a thin braid on either side."""
     clay = Clay((-125, -235, -170), (125, 60, 70), 1.5)
-    beard_shell(clay, dwarf_man(), 11, [(0, -18), (20, -20), (40, -14), (56, 0), (66, 20), (71, 50), (100, 60), (100, -140), (0, -140)],
+    beard_shell(clay, dwarf_man(), 11, [(0, -18), (20, -20), (40, -14), (56, 0), (66, 20), (69, 66), (100, 88), (100, -140), (0, -140)],
                 [[(0, -30), (14, -30), (24, -36), (14, -42), (0, -43)]], (-104, 0.40), -118)
     clay.soften(1.5)
     for points, widths, heights in (

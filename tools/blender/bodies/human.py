@@ -193,10 +193,10 @@ def abdominals(body, relief):
 
 def sculpt_male(body):
     throat(body, 0.007)
-    shoulders(body, trapezius_lift=0.030, deltoid=0.014, neck_slimming=-0.002)
+    shoulders(body, trapezius_lift=0.024, deltoid=0.020, neck_slimming=-0.008)
     shoulder_line(body, lift=0.050, upper_chest=0.024)
     clavicles(body, 0.0065)
-    arms(body, biceps=1.12, triceps=1.08, forearm=1.06, wrist=0.98)
+    arms(body, biceps=1.24, triceps=1.20, forearm=1.17, wrist=1.02)
     pectorals(body, 0.026)
     centre = torso_centre(body, TORSO)
     torso(body, [(0.84, 0.99, 1.02, 0.98), (0.90, 1.00, 1.03, 0.97), (0.96, 0.97, 1.01, 0.95), (1.02, 0.94, 0.96, 0.93), (1.08, 0.94, 0.95, 0.91),
@@ -207,7 +207,7 @@ def sculpt_male(body):
     abdominals(body, 0.005)
     hip = body.joint("thigh_l")
     inflate(body, hip + (-0.035, -0.06, -0.12), (0.09, 0.08, 0.07), 0.010, body.weight(TORSO + ("thigh_l", "thigh_r")))
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.01, 0.99, 0.98, 0.93), (0.20, 1.02, 0.96, 0.95, 0.85), (0.38, 1.01, 0.92, 0.91, 0.79), (0.55, 0.98, 0.90, 0.89, 0.78),
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.01, 0.99, 0.98, 0.93), (0.20, 1.02, 0.96, 0.95, 0.85), (0.38, 1.02, 0.96, 0.94, 0.84), (0.55, 0.99, 0.94, 0.92, 0.82),
                                      (0.72, 0.95, 0.93, 0.89, 0.81), (0.88, 0.94, 0.97, 0.91, 0.88), (1.0, 0.94, 0.95, 0.93, 0.93)],
          ("thigh_l",))
     limb(body, "shin_l", "foot_l", [(0.02, 0.96, 0.96, 0.94, 0.95), (0.20, 1.00, 1.03, 1.08, 1.05), (0.38, 1.00, 0.97, 1.05, 0.97), (0.55, 0.97, 0.90, 0.93, 0.87),
@@ -218,14 +218,14 @@ def sculpt_male(body):
 
 def sculpt_female(body, flat_chest):
     throat(body, 0.0065)
-    shoulders(body, trapezius_lift=0.010, deltoid=0.011, neck_slimming=0.011)
+    shoulders(body, trapezius_lift=0.010, deltoid=0.014, neck_slimming=0.008)
     clavicles(body, 0.0085)
-    arms(body, biceps=1.06, triceps=1.07, forearm=1.06, wrist=1.0)
+    arms(body, biceps=1.12, triceps=1.13, forearm=1.12, wrist=1.03)
     centre = torso_centre(body, TORSO)
-    torso(body, [(0.86, 1.0, 1.04, 1.02), (0.92, 0.96, 1.07, 1.02), (0.98, 0.95, 0.99, 0.98), (1.04, 0.95, 0.95, 0.97), (1.10, 0.97, 0.97, 0.98),
+    torso(body, [(0.86, 1.0, 1.07, 1.03), (0.92, 0.96, 1.10, 1.03), (0.98, 0.95, 1.00, 0.98), (1.04, 0.94, 0.92, 0.95), (1.10, 0.95, 0.92, 0.95),
                  (1.17, 1.0, 1.04, 1.0), (1.25, 1.0, 1.0, 1.0)], TORSO, centre)
     glutes(body)
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.05, 1.02, 0.98), (0.20, 1.00, 1.05, 1.00, 0.95), (0.44, 0.97, 1.01, 0.97, 0.95),
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.08, 1.03, 0.98), (0.20, 1.01, 1.09, 1.02, 0.97), (0.44, 0.99, 1.04, 0.99, 0.96),
                                      (0.68, 0.94, 0.97, 0.94, 0.92), (0.88, 0.94, 0.94, 0.95, 0.92), (1.0, 0.96, 0.95, 0.98, 0.95)],
          ("thigh_l",))
     limb(body, "shin_l", "foot_l", [(0.0, 0.95, 0.92, 0.97, 0.92), (0.12, 1.0, 1.0, 1.0, 1.0)], ("shin_l",), fade=0.08)

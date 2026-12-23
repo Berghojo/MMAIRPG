@@ -1795,7 +1795,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     }
                 } else {
                     appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_HEAD], HEAD_ERR[lod]));
-                    appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));
+                    appendMesh(dst, lod < PROXY_LOD ? MeshData(skinParts[SKIN_UNDERWEAR_EDGE]) : simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));
                     appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_BODY], BODY_ERR[lod]));
                 }
             }

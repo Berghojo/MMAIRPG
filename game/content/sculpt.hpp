@@ -209,6 +209,7 @@ public:
     /** Head-local height above which headwear covers the hair (negative: all of it) and how that edge tilts with depth. */
     float headwearRim = NO_HEADWEAR_RIM, headwearRimTilt = 0;
     bool faceMasked = false;
+    bool openHood = false;
     static constexpr float ARMOUR_CREASE = 54.0f;
     std::vector<Modelled> modelled;
     std::array<const GarmentAsset*, EQ_COUNT> garments{};

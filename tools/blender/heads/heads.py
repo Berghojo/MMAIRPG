@@ -30,7 +30,7 @@ PART_TRIANGLES = (1400, 360, 60)
 CAST_STEPS = (1, 3, 6)
 EDGE_REACH = 2.5
 LID_SHADE = (71.0, 127.0)
-HUMAN_IRIS, RAT_IRIS = 0.86, 0.74
+HUMAN_IRIS, RAT_IRIS = 0.80, 0.74
 
 HEADS = {
     "human_f": dict(chin=82, skin=c.human_woman, paint=c.paint_human_woman, eye=((35, 44, -50), 17.5), lids=c.WOMAN_LIDS, mouth=(-33, 26)),

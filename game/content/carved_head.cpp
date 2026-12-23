@@ -410,6 +410,15 @@ std::string carvedHairName(const Appearance& look) {
     }
 }
 
+/** A hood lies close to the head, so flat hair shows in its opening; short hair under a hat has no forelock to poke out below the brim. */
+std::string hairUnderHeadwear(const Sculptor& S) {
+    const std::string own = carvedHairName(S.look);
+    if (own.empty() || S.headwearRim < 0) return {};
+    if (S.openHood) return hasHumanBody(S.look.species) ? "hair_combed_back" : "";
+    const bool underBrim = S.headwearRim < sculpt::NO_HEADWEAR_RIM;
+    return underBrim && own == "hair_combed_back" ? "hair_cropped" : own;
+}
+
 std::string carvedBeardName(const Appearance& look) {
     if (!hasHumanBody(look.species)) return {};
     switch (look.facialHair()) {
@@ -451,7 +460,7 @@ void appendCarvedHead(const Sculptor& S, CharacterModel& model, int firstLod, in
     for (int lod = firstLod; lod <= std::min(lastLod, model.lodCount - 1); ++lod) {
         const FaceRig rig = lod < PROXY_LOD ? carvedFaceRig(S) : FaceRig{};
         appendAsset(S, place, *head, rig, false, model, lod);
-        const std::string hair = S.headwearRim < 0 ? std::string() : carvedHairName(S.look);
+        const std::string hair = hairUnderHeadwear(S);
         const std::string beard = S.faceMasked ? std::string() : carvedBeardName(S.look);
         for (const std::string& name : {hair, beard})
             if (!name.empty() && cachedCarvedAsset(name)) appendAsset(S, place, *cachedCarvedAsset(name), rig, true, model, lod);

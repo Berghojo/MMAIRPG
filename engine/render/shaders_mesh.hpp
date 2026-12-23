@@ -620,7 +620,7 @@ const float PAINTED_GEAR_RIM = 0.25;
 const float CARVED_MOUTH_AO = 0.1;
 const vec3 CARVED_STUBBLE = vec3(0.56, 0.52, 0.54);
 const vec3 MOUTH_DARK = vec3(0.045, 0.012, 0.012);
-const float BROW_COLOUR_SHARE = 1.05;
+const float BROW_COLOUR_SHARE = 1.9;
 bool carvedHead(int type) { return (type == 4 || type == 11) && v_uv.x > CARVED_HEAD_UV; }
 /** A carved head brings its own painting: v_uv.x = 2 + 2 * layer + 0..1 across the front view. */
 const float MIDDLE_OF_FACE = 0.004;
@@ -631,10 +631,10 @@ void paintCarvedHead(inout Surface s, int type) {
   s.albedo *= paint.rgb * 2.0;
   if (type == 4) s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE, paint.a);
 }
-const float CARVED_EDGE_LIGHT = 0.42;
-const float CARVED_CREASE = 0.55;
+const float CARVED_EDGE_LIGHT = 0.34;
+const float CARVED_CREASE = 0.60;
 const float CARVED_SKIN_EDGE_LIGHT = 0.0;
-const vec3 CARVED_UNDERSIDE = vec3(0.62, 0.49, 0.45);
+const vec3 CARVED_UNDERSIDE = vec3(0.72, 0.59, 0.54);
 vec3 carvedPlanes(vec3 normal) { return mix(CARVED_UNDERSIDE, vec3(1.0), smoothstep(-0.95, -0.35, normal.y)); }
 void shadeCarving(inout Surface s, float edgeLight) {
   float edge = smoothstep(0.10, 0.80, v_curv);
@@ -679,7 +679,6 @@ float underwearPiping(float edgeField, float metal) {
 }
 
 float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
-  if (v_detail.x < 0.5 && abs(v_tri.x) > 0.162 && v_tri.y > 1.05) return 0.0;
   bool baked = float(u_underwearLayers) > v_detail.x;
   vec2 masks = underwearMasks(baked);
   float edgeWidth = max(fwidth(masks.x), 0.002);
@@ -799,6 +798,7 @@ const float PAINTED_CREASE = 0.85;
 const float PAINTED_TOOLING = 0.65;
 const float PAINTED_SMALL_FORM = 1.6;
 const vec3 PAINTED_GRIME = vec3(0.50, 0.40, 0.36);
+const vec3 PAINTED_CLOTH_GRIME = vec3(0.86, 0.81, 0.77);
 const vec3 PAINTED_LEG_SHADE = vec3(0.84, 0.80, 0.80);
 const float PAINTED_HAIR_RIM = 0.15;
 /** Tooled leather and engraved metal: the material's relief drawn as painted light and dark lines. */
@@ -819,7 +819,7 @@ void paintMaterial(inout Surface s, int type) {
   float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
   float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
   float crease = clamp((1.0 - v_ao) * 1.5, 0.0, 1.0);
-  s.albedo *= brushTone(v_tri) * mix(PAINTED_GRIME, vec3(1.0), smoothstep(-0.75, 0.25, blotch - 0.35 * crease));
+  s.albedo *= brushTone(v_tri) * mix(type < 2 ? PAINTED_CLOTH_GRIME : PAINTED_GRIME, vec3(1.0), smoothstep(-0.75, 0.25, blotch - 0.35 * crease));
   s.albedo *= mix(PAINTED_LEG_SHADE, vec3(1.0), smoothstep(0.15, 1.25, v_tri.y));
   s.albedo = mix(s.albedo, min(s.albedo * 1.9 + vec3(0.030, 0.022, 0.014), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
   s.albedo *= mix(vec3(1.0), vec3(0.30, 0.22, 0.24), crease * PAINTED_CREASE);
@@ -1040,7 +1040,7 @@ void main() {
     vec3 irisCol = mix(irisBase, irisBase * vec3(1.22, 0.98, 0.74) + vec3(0.08, 0.05, 0.02), collarette * 0.48);
     irisCol *= 1.0 + 0.50 * caustic;
     float lidShadow = mix(0.22, 1.0, smoothstep(0.46, -0.04, v_uv.y));
-    vec3 sclera = mix(vec3(0.62, 0.58, 0.55), vec3(0.50, 0.42, 0.40), smoothstep(0.56, 0.96, r));
+    vec3 sclera = mix(vec3(0.47, 0.42, 0.39), vec3(0.30, 0.23, 0.21), smoothstep(0.52, 0.90, r));
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
     float glint1 = smoothstep(0.085, 0.024, length(v_uv - vec2(-0.15, 0.16)));
     float glint2 = smoothstep(0.044, 0.012, length(v_uv - vec2(0.17, -0.14)));

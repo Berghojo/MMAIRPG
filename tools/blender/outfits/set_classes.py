@@ -226,7 +226,8 @@ def klinge_jacket(g, fit):
             grid, leather = hips.tail(side_panels, 4)
             g.soft(lod, "skirt", "LEATHER", both(leather), **skirt_binding(fit.waist, 0.70))
             g.soft(lod, "skirt_trim", "TRIM", both(merge(border(grid, "bottom", 0.014, hips.outward), border(grid, "first", 0.014, hips.outward))), **skirt_binding(fit.waist, 0.70))
-        straps(g, lod, chest)
+        if g.gender == "m":
+            straps(g, lod, chest)
 
 
 def straps(g, lod, chest):
@@ -296,7 +297,7 @@ def brass_greaves(g, fit):
 
 
 GREAVES_LOOK = {"shin_plate": None, "shin_trim": None, "turned_cuff": None, "strap_high": None, "strap_low": None, "strap_buckle_high": None, "strap_buckle_low": None, "toe_cap": "TRIM"}
-STEEL_SHOULDERS = {"lames": "METAL", "rims": "TRIM", "studs": "TRIM"}
+STEEL_SHOULDERS = {"lames": "METAL", "inlay": None}
 SETS = {
     "bollwerk": {
         "coat": (bollwerk_plate, {"collar": "METAL"}),

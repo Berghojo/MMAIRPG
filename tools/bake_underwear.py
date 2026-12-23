@@ -48,7 +48,7 @@ GUTTER = 16
 DDS_HEADER = 148
 BC7_SRGB = 99
 FEMININE_BRIEFS, FEMININE_TOP, MASCULINE_BRIEFS = 1, 2, 4
-FEMININE_ARCHETYPE, MASCULINE_ARCHETYPE = 4, 0
+FEMININE_LOOK, MASCULINE_LOOK = "mensch-w", "mensch-m"
 
 EDGE_RANGE = 0.012
 FALLBACK_EDGE = 0.0012
@@ -620,8 +620,8 @@ def write_marks(feminine_vertices, masculine_vertices):
     return marks
 
 
-def export_body(build, archetype, path):
-    subprocess.run([os.path.join(build, "mm_charview"), "--archetype", str(archetype), "--naked", "--body-obj", path],
+def export_body(build, look, path):
+    subprocess.run([os.path.join(build, "mm_charview"), "--look", look, "--naked", "--body-obj", path],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return load_obj(path)
 
@@ -630,8 +630,8 @@ def main():
     build = sys.argv[1]
     texbake = os.path.join(build, "mm_texbake")
     with tempfile.TemporaryDirectory() as workdir:
-        feminine = export_body(build, FEMININE_ARCHETYPE, os.path.join(workdir, "feminine.obj"))
-        masculine = export_body(build, MASCULINE_ARCHETYPE, os.path.join(workdir, "masculine.obj"))
+        feminine = export_body(build, FEMININE_LOOK, os.path.join(workdir, "feminine.obj"))
+        masculine = export_body(build, MASCULINE_LOOK, os.path.join(workdir, "masculine.obj"))
         assert len(feminine[0]) == len(masculine[0])
         material_raw, normal_raw = os.path.join(workdir, "material.rgba"), os.path.join(workdir, "normal.rgba")
         write_raw_layers(material_raw, [bake_material(*feminine, feminine_set), bake_material(*masculine, trunks)])

@@ -118,13 +118,39 @@ def front(g, lod, fit, hips, chest):
     if lod == 0:
         clasps = [box(chest.frame(y, 0.0, 0.033), (0.040, 0.0085, 0.004), 0.3) for y in np.linspace(fit.waist + 0.065, 1.36 if g.gender == "m" else 1.17, 4 if g.gender == "m" else 3)]
         g.rigid(lod, "clasps", "TRIM", merge(*clasps), "spine", region, mirrored=False)
+    g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.044, 0.038), ("pelvis", "spine"))
+    if g.gender == "f":
+        bodice(g, lod, fit, chest)
+        return
     strap = sash(chest, fit, top, 16)
     g.soft(lod, "sash", "CLOTH2", strap, ("spine", "chest", "shoulder"))
     bandolier(g, lod, chest)
-    point, axes = chest.frame(1.27 if g.gender == "f" else 1.30, 0.06, 0.056)
+    point, axes = chest.frame(1.30, 0.06, 0.056)
     across_strap, along_strap = unit(axes[0] + axes[1]), unit(axes[1] - axes[0])
     g.rigid(lod, "sash_buckle", "TRIM", buckle((point, (across_strap, along_strap, axes[2])), 0.026, 0.026), "chest", ("spine", "chest"), mirrored=False)
-    g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.044, 0.038), ("pelvis", "spine"))
+
+
+def bodice(g, lod, fit, chest):
+    """The women's fitted leather breastplate over the coat: a brass edge that dips in the middle, brass seams down to the waist
+    and a stone between them."""
+    region = ("pelvis", "spine", "chest")
+    shares = np.linspace(-1.0, 1.0, 25)
+    stops = refined([(1.385, 0.98, 0.044), (1.31, 1.16, 0.045), (1.23, 1.14, 0.043), (fit.waist + 0.125, 1.02, 0.036)], 5)
+    grid = []
+    for k, (y, half, ease) in enumerate(stops):
+        high = (1.0 - k / (len(stops) - 1)) ** 2
+        dip = 0.040 * np.maximum(1.0 - np.abs(shares) / 0.45, 0.0) + 0.030 * np.maximum((np.abs(shares) - 0.6) / 0.4, 0.0)
+        grid.append([chest.point(y - high * d, s * half, ease + 0.007 * max(1.0 - abs(s) / 0.12, 0.0)) for s, d in zip(shares, dip)])
+    g.soft(lod, "bodice", "LEATHER", panel(grid, 0.009, chest.outward), region)
+    if lod == 2:
+        return
+    g.soft(lod, "bodice_trim", "TRIM", rim(grid, 0.013, chest.outward, lift=0.004, thick=0.008), region)
+    g.soft(lod, "bodice_seams", "TRIM", merge(*[embroidery(grid, [line], 0.006, chest.outward, 0.008) for u in (0.0, 1.0)
+                                                for line in ([(abs(u - 0.20), 0.05), (abs(u - 0.27), 0.45), (abs(u - 0.36), 1.0)], [(abs(u - 0.50), 0.42), (abs(u - 0.33), 0.60), (abs(u - 0.12), 0.52)])]), region)
+    if lod == 0:
+        point, axes = chest.frame(1.275, 0.0, 0.063)
+        g.rigid(lod, "bodice_mark", "TRIM", gem_plate([point + axes[0] * x + axes[1] * y for x, y in ((0, 0.042), (0.020, 0.012), (0.012, -0.022), (0, -0.040), (-0.012, -0.022), (-0.020, 0.012))], axes[2], 0.010, 0.5),
+                "chest", ("spine", "chest"), mirrored=False)
 
 
 def seat(place):
@@ -134,7 +160,7 @@ def seat(place):
 def bandolier(g, lod, chest):
     """Three cartridge pouches with brass studs on the chest strap."""
     pouches, lids = [], []
-    for y, a in ((1.375, 0.44), (1.225, -0.13), (1.165, -0.42)) if g.gender == "m" else ((1.375, 0.44), (1.185, -0.32)):
+    for y, a in ((1.375, 0.44), (1.225, -0.13), (1.165, -0.42)) :
         point, axes = chest.frame(y, a, 0.050)
         along, up = unit(axes[0] * 0.55 + axes[1]), unit(axes[1] * 0.55 - axes[0])
         pouches.append(box((point, (along, up, axes[2])), (0.022, 0.017, 0.012), 0.16))
@@ -298,8 +324,9 @@ def pauldrons(g, fit):
             theta = t0 + reach_down * t
             r = r0 + (r1 - r0) * t + 0.014 * math.sin(math.pi * t)
             phi = share * spread
-            keel = 0.016 * (1.0 - np.abs(share)) ** 1.5
-            reach = (r * size + keel) * (0.16 + 0.84 * np.cos(phi))
+            keel = 0.022 * (1.0 - np.abs(share))
+            planes = np.linspace(-spread, spread, 6)
+            reach = (r * size + keel) * (0.16 + 0.84 * np.interp(phi, planes, np.cos(planes)))
             grid.append(np.stack([centre[0] + reach * np.sin(theta), centre[1] + reach * np.cos(theta), centre[2] + 0.112 * size * np.sin(phi) * (1.0 - 0.10 * t)], axis=1))
         return grid, panel(grid, thick, lambda p: p - centre)
 
@@ -313,16 +340,18 @@ def pauldrons(g, fit):
             continue
         frames = [rim(lames[0][0], 0.020, away, lift=0.004, thick=0.010)] + [rim(grid, 0.013, away, ("bottom", "first", "last"), 0.003, 0.007) for grid, _ in lames[1:]]
         g.rigid(lod, "rims", "TRIM", merge(*frames), "upperarm", shoulder)
+        grid = np.asarray(lames[0][0])
+        field = grid[1:7, 2:13] + np.array([[unit(p - centre) for p in row] for row in grid[1:7, 2:13]]) * 0.004
+        g.rigid(lod, "inlay", "LEATHER", panel(field, 0.007, away), "upperarm", shoulder)
+        g.rigid(lod, "inlay_rim", "TRIM", rim(field, 0.008, away, lift=0.004, thick=0.006), "upperarm", shoulder)
         if lod:
             continue
-        grid = np.asarray(lames[0][0])
-        g.rigid(lod, "studs", "TRIM", studs([grid[row, column] + unit(grid[row, column] - centre) * 0.010 for row, column in ((1, 2), (1, 12), (5, 2), (5, 12))], away, 0.008, 0.007), "upperarm", shoulder)
         low, high = grid[2, 7], grid[5, 7]
         middle = (low + high) / 2
         normal = unit(middle - centre)
         up = unit(low - high)
         side = np.cross(up, normal)
-        crest = [middle + normal * 0.008 + side * x + up * y for x, y in ((0.0, 0.034), (0.020, 0.0), (0.0, -0.034), (-0.020, 0.0))]
+        crest = [middle + normal * 0.016 + side * x + up * y for x, y in ((0.0, 0.034), (0.020, 0.0), (0.0, -0.034), (-0.020, 0.0))]
         g.rigid(lod, "crest", "TRIM", gem_plate(crest, normal, 0.012, 0.35), "upperarm", shoulder)
 
 

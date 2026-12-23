@@ -370,9 +370,9 @@ KLINGE = {**classes.SETS["klinge"]["coat"][1], "skirt": None, "skirt_trim": None
 FELDSCHER = classes.SETS["feldscher"]["coat"][1]
 PLATE = {"collar": "METAL", "mail": "LEATHER"}
 LEGS = {"thigh_strap": "LEATHER", "knee_strap": "LEATHER"}
-COPPER_SHOULDERS = {"lames": "LEATHER", "rims": None, "studs": None}
-SILVER_SHOULDERS = {"lames": "METAL", "rims": "TRIM", "studs": None}
-GOLD_SHOULDERS = {"lames": "METAL", "rims": "TRIM", "studs": "TRIM"}
+COPPER_SHOULDERS = {"lames": "LEATHER", "rims": None, "inlay": None, "inlay_rim": None}
+SILVER_SHOULDERS = {"lames": "METAL", "inlay": "CLOTH2"}
+GOLD_SHOULDERS = {"lames": "METAL", "inlay": "CLOTH2"}
 STEEL_BOOTS = {**NO_BUCKLES, "toe_cap": "METAL"}
 COPPER_BOOTS = {"turned_cuff": None, "strap_high": None, "strap_buckle_high": None, "strap_low": None, "strap_buckle_low": None, "toe_cap": "LEATHER"}
 
