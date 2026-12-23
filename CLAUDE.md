@@ -55,13 +55,17 @@ README.md (German) describes features and architecture; this file covers how to 
   `--studio --nackt --turnaround --licht voll --showcase <n> --camera 12,3,0.5`.
 - Faces have their own paint layer `assets/human/face_paint.dds` (`tools/paint_face.py`: brow hairs, lid folds, lip creases, flush, pores; texture
   unit **24**, `paintFace` in shaders_mesh.hpp). `FACE_ORIGIN` / `FACE_SPAN` there and `FACE_PAINT_ORIGIN` / `FACE_PAINT_SPAN` in the shader must match.
-- Class hair (`tools/blender/hair/hair_{cropped,swept_back,ponytail}.py`) is about 200 slim closed locks combed over a scalp cap along an
-  authored growth direction (`hair_strands.py`: `scalp_roots`, `comb`, `rooted`, `slim_lock`; repeatable, no seeds), at most 12000 triangles
-  at LOD0. `combedNormal` (characters.cpp) lights the hairstyle as one volume; baked occlusion is mostly ignored on hair. Outside the studio
+- Class hair (`tools/blender/hair/hair_{cropped,swept_back,ponytail}.py`) is a dark scalp cap under a few hundred thin open strips combed
+  along an authored growth direction (`hair_strips.py`: `Strips.add`, `scalp_strips`, `under_hair`; repeatable, no seeds), at most 14000
+  triangles at LOD0. The UV layer `strip` holds strip number + 0..1 across and 0 (root) .. 1 (tip) along; `.mmm` version 2 carries it,
+  `characters.cpp` marks strip vertices (`HAIR_STRIP_MARK`) and DYNAMIC_FS (`strandAt`) draws single strands on them and discards the rest.
+  Hair is drawn last and two-sided. Placement follows the real scalp: `measure_scalp.py` writes `scalp.json` (offsets from the nominal skull)
+  from the reference heads, rerun it after reshaping the head; `HAIRLINE` (`hair_strands.py`) is the edge as key points over the azimuth.
+  `combedNormal` (characters.cpp) lights the hairstyle as one volume. `mm_charview` shows strips solid; judge them in the client. Outside the studio
   `skinShoulderScale` (glsl_material.hpp) keeps skin below the bloom threshold: judge faces in the world too, not only with `--licht voll`.
-- Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strands rooted in the real face; export it first with
-  `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (its `.head` file holds the `headPoint` mapping the strands
-  are converted with). The skin's beard shadow fills the gaps (`GROWN_BEARD_COVERAGE`, shaders_mesh.hpp).
+- Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strips rooted in the real face; export it first with
+  `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (archetype 4 for `face_f.obj`; the `.head` file holds the
+  `headPoint` mapping). The skin's beard shadow fills the gaps (`GROWN_BEARD_COVERAGE`, shaders_mesh.hpp).
 - The heavy cuirass is closed by `gorget_yoke` and `gorget_collar` (`armour/gorget_heavy.py`), authored on an unrolled height scale
   that `ontoYoke` (armour_heavy.cpp) domes from the breastplate's upper ring to the neck and keeps clear of the skin. The standing
   spike plates beside the neck (`pauldron_guard`) are bound to the collarbone so a raised arm does not push them into the head.

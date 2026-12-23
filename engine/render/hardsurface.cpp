@@ -137,6 +137,23 @@ size_t dropSmall(Soup& s, float minDiag) {
     return s.triangles();
 }
 
+MeshData stripMesh(const Soup& s) {
+    std::vector<Vec3> normals(s.p.size(), Vec3{0, 0, 0});
+    for (size_t t = 0; t + 2 < s.idx.size(); t += 3) {
+        const uint32_t a = s.idx[t], b = s.idx[t + 1], c = s.idx[t + 2];
+        const Vec3 areaNormal = cross(s.p[b] - s.p[a], s.p[c] - s.p[a]);
+        for (uint32_t corner : {a, b, c}) normals[corner] += areaNormal;
+    }
+    MeshData mesh;
+    for (size_t i = 0; i < s.p.size(); ++i) {
+        const float size = length(normals[i]);
+        const Vec3 normal = size > 1e-12f ? normals[i] * (1.0f / size) : Vec3{0, 1, 0};
+        mesh.vertex(s.p[i], normal, s.uv[i].x, s.uv[i].y);
+    }
+    mesh.indices = s.idx;
+    return mesh;
+}
+
 MeshData toMesh(const Soup& s, float creaseDeg) {
     MeshData m;
     const size_t nt = s.idx.size() / 3;

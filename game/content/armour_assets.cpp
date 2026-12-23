@@ -17,6 +17,7 @@ mm::hs::Soup placed(const mm::hs::Soup& local, bool mirrored, const Place& place
     out.p.reserve(local.p.size());
     for (const mm::Vec3& p : local.p) out.p.push_back(place(mirroredIf(mirrored, p)));
     out.idx = local.idx;
+    out.uv = local.uv;
     if (mirrored)
         for (size_t t = 0; t + 2 < out.idx.size(); t += 3) std::swap(out.idx[t + 1], out.idx[t + 2]);
     return out;

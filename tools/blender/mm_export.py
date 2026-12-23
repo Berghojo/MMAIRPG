@@ -6,7 +6,9 @@ import bpy
 import mathutils
 
 MAGIC = b"MMMA"
-VERSION = 1
+PLAIN_VERSION, TEXTURED_VERSION = 1, 2
+STRIP_LAYER = "strip"
+NO_STRIP = (-1.0, -1.0)
 SLOTS = ["SKIN", "CLOTH", "CLOTH2", "LEATHER", "METAL", "TRIM", "EYES", "GLOW", "HAIR", "FLESH", "LIPS", "LASH"]
 ROLES = {"PRIMARY": 0xF0, "ACCENT": 0xF1, "STRAP": 0xF2}
 MOTIONS = {"none": 0, "piston": 1, "spin": 2, "needle": 3}
@@ -40,12 +42,14 @@ def triangles_by_slot(obj, depsgraph, into_frame):
     mesh.calc_loop_triangles()
     matrix = into_frame @ obj.matrix_world
     positions = [matrix @ v.co for v in mesh.vertices]
+    strips = mesh.uv_layers.get(STRIP_LAYER)
     by_slot = {}
     for tri in mesh.loop_triangles:
         material = obj.material_slots[tri.material_index].material if obj.material_slots else None
         if material is None:
             raise SystemExit(f"{obj.name}: face without material (material name = engine slot)")
-        by_slot.setdefault(slot_code(obj, material), []).append(tuple(positions[i] for i in tri.vertices))
+        by_slot.setdefault(slot_code(obj, material), []).append(tuple(
+            (positions[i], tuple(strips.data[loop].uv) if strips else None) for i, loop in zip(tri.vertices, tri.loops)))
     evaluated.to_mesh_clear()
     return by_slot
 
@@ -62,17 +66,22 @@ def slot_code(obj, material):
 class Soup:
     def __init__(self):
         self.positions = []
+        self.texture = []
+        self.textured = False
         self.indices = []
         self.lookup = {}
 
     def add_triangle(self, corners):
-        for p in corners:
-            key = (round(p.x, 6), round(p.y, 6), round(p.z, 6))
+        for p, uv in corners:
+            place = (round(p.x, 6), round(p.y, 6), round(p.z, 6))
+            key = (place, uv)
             index = self.lookup.get(key)
             if index is None:
                 index = len(self.positions)
                 self.lookup[key] = index
-                self.positions.append(key)
+                self.positions.append(place)
+                self.texture.append(uv or NO_STRIP)
+                self.textured |= uv is not None
             self.indices.append(index)
 
     def triangles(self):
@@ -131,7 +140,8 @@ def collect(collections):
 
 def write(path, parts, vents, lod_count):
     out = bytearray(MAGIC)
-    out += struct.pack("<III", VERSION, lod_count, len(parts))
+    textured = any(soup.textured for part in parts for soup in part.lods.values())
+    out += struct.pack("<III", TEXTURED_VERSION if textured else PLAIN_VERSION, lod_count, len(parts))
     for part in parts:
         out += struct.pack("<BB", part.slot, part.motion)
         out += struct.pack("<7f", *part.pivot, *part.axis, part.amount)
@@ -142,6 +152,10 @@ def write(path, parts, vents, lod_count):
                 out += struct.pack("<3f", *p)
             out += struct.pack("<I", len(soup.indices))
             out += struct.pack(f"<{len(soup.indices)}I", *soup.indices)
+            if textured:
+                out += struct.pack("<I", len(soup.texture) if soup.textured else 0)
+                for uv in soup.texture if soup.textured else ():
+                    out += struct.pack("<2f", *uv)
     out += struct.pack("<I", len(vents))
     for position, direction, size in vents:
         out += struct.pack("<7f", *position, *direction, size)

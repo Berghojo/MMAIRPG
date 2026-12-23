@@ -28,10 +28,22 @@ def angles(n):
     return math.atan2(n.x, n.z), math.asin(max(-1.0, min(1.0, n.y)))
 
 
-def hairline(az, front=0.42, nape=-0.52):
-    base = nape + (front - nape) * smoothstep(-0.25, 0.65, math.cos(az))
-    base -= 0.16 * math.exp(-((abs(az) - 0.95) / 0.34) ** 2)
-    return base + 0.30 * math.exp(-((abs(az) - 1.62) / 0.28) ** 2)
+HAIRLINE = {
+    "short": ((0.0, 0.44), (0.35, 0.45), (0.62, 0.47), (0.84, 0.36), (0.98, 0.12), (1.06, -0.12), (1.14, -0.36), (1.26, -0.34),
+              (1.36, -0.16), (1.60, -0.14), (1.78, -0.20), (1.92, -0.42), (2.15, -0.60), (2.60, -0.68), (3.1416, -0.70)),
+    "long": ((0.0, 0.43), (0.35, 0.43), (0.62, 0.42), (0.84, 0.32), (0.98, 0.12), (1.08, -0.10), (1.18, -0.30), (1.28, -0.24),
+             (1.38, -0.16), (1.60, -0.15), (1.76, -0.22), (1.90, -0.48), (2.15, -0.70), (2.60, -0.76), (3.1416, -0.74)),
+}
+
+
+def hairline(az, shape="short"):
+    """Elevation of the edge of the hair: forehead, corner, temple, sideburn, above the ear, behind it, nape."""
+    points = HAIRLINE[shape]
+    az = min(abs(az), math.pi)
+    for (a0, e0), (a1, e1) in zip(points, points[1:]):
+        if az <= a1:
+            return e0 + (e1 - e0) * smoothstep(a0, a1, az)
+    return points[-1][1]
 
 
 def on_scalp(n, lift, max_y=None):

@@ -277,6 +277,7 @@ private:
         std::vector<DynGpu> data;
         std::vector<DrawElementsCmd> cmds;
         size_t dataOffset = 0, cmdOffset = 0;
+        size_t firstTwoSided = 0;
         int64_t tris = 0;
     };
     void prepareDynamic(const std::vector<DynamicInstance>& dynamic);

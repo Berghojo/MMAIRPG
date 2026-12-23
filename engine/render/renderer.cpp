@@ -523,12 +523,17 @@ void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 4, ring_->id(), gl::GLintptr(ring_->push(bones.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
 }
 
+namespace {
+constexpr int HAIR_MATERIAL = 9;
+}
+
 void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     auto meshOf = [shadow](const DynamicInstance* d) -> const MeshHandle& { return shadow && d->shadowMesh.indexCount > 0 ? d->shadowMesh : d->mesh; };
+    auto twoSided = [](const DynamicInstance* d) { return d->material == HAIR_MATERIAL; };
     list.sorted.clear();
     for (const DynamicInstance& d : *dynamic_)
         if (!shadow || d.castsShadow) list.sorted.push_back(&d);
-    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return meshOf(a).firstIndex < meshOf(b).firstIndex; });
+    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return std::pair(twoSided(a), meshOf(a).firstIndex) < std::pair(twoSided(b), meshOf(b).firstIndex); });
     auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
     list.data.clear();
     for (const DynamicInstance* d : list.sorted) {
@@ -558,11 +563,13 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     }
     // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
     list.cmds.clear();
+    list.firstTwoSided = 0;
     list.tris = 0;
     for (size_t i = 0; i < list.sorted.size();) {
         const MeshHandle& m = meshOf(list.sorted[i]);
         size_t j = i;
         while (j < list.sorted.size() && meshOf(list.sorted[j]).firstIndex == m.firstIndex) ++j;
+        if (!twoSided(list.sorted[i])) ++list.firstTwoSided;
         list.cmds.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
         list.tris += int64_t(m.indexCount / 3) * int64_t(j - i);
         i = j;
@@ -889,7 +896,10 @@ void Renderer::renderScene(const FrameState& f) {
         // shaded terrain, grass and foliage they cover
         dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         dynMain_->setInt("u_facePaintLayers", facePaintLayers_);
-        drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris);
+        drawDynamic(dynMainList_, 0, dynMainList_.firstTwoSided, dynMainList_.tris);
+        gl::Disable(gl::CULL_FACE);
+        drawDynamic(dynMainList_, dynMainList_.firstTwoSided, dynMainList_.cmds.size(), 0);
+        gl::Enable(gl::CULL_FACE);
         if (!pbrMainBatches_.empty()) {
             ibl_->irradiance().bind(5);
             ibl_->prefilter().bind(8);

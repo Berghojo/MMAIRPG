@@ -17,6 +17,8 @@ namespace mm::hs {
 struct Soup {
     std::vector<Vec3> p;
     std::vector<uint32_t> idx;
+    /** Empty, or one authored texture point per position (hair strips, see stripMesh). */
+    std::vector<Vec2> uv;
 
     uint32_t add(Vec3 v) {
         p.push_back(v);
@@ -42,6 +44,9 @@ size_t dropSmall(Soup& s, float minDiag);
 
 /** Welds by position, splits normals at creases sharper than `creaseDeg`, ao per vertex = 1. */
 MeshData toMesh(const Soup& s, float creaseDeg = 40.0f);
+
+/** Thin open strips with authored texture points: nothing is welded or split, every vertex gets its smooth normal. */
+MeshData stripMesh(const Soup& s);
 
 /** Ear-clipping triangulation of a polygon with holes. Indices refer to the concatenation outer + holes...;
  * the outer loop may be either orientation (it is treated as CCW), holes are any orientation too. */

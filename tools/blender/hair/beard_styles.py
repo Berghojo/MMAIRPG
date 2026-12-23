@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from hair_kit import Model, finish_hair, smoothstep
-from hair_strands import scalp_roots, slim_lock, spread
+from hair_strands import scalp_roots, spread
+from hair_strips import Strips
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -23,16 +24,16 @@ LAYOUT_EYE_Y, LAYOUT_EYE_Z = 0.1, 0.078
 LIPS_CENTRE, LIPS_HALF = -0.0325, (0.0290, 0.0095)
 CHIN = -0.060
 LODS = [
-    {"roots": 1900, "steps": 2, "broad": 1.2},
-    {"roots": 850, "steps": 1, "broad": 2.0},
-    {"roots": 180, "steps": 1, "broad": 3.4},
+    {"roots": 7000, "steps": 2, "broad": 1.0},
+    {"roots": 1300, "steps": 1, "broad": 1.9},
+    {"roots": 260, "steps": 1, "broad": 4.2},
 ]
-THICKER_AT_MOUTH = 3
+THICKER_AT_MOUTH = 2
 STYLES = {
-    "beard_short": {"length": 0.012, "chin": 0.004, "width": 0.0015, "lift": 0.0026, "jaw": True},
-    "beard_groomed": {"length": 0.016, "chin": 0.010, "width": 0.0017, "lift": 0.0036, "jaw": True},
-    "beard_full": {"length": 0.024, "chin": 0.026, "width": 0.0021, "lift": 0.0058, "jaw": True},
-    "beard_goatee": {"length": 0.014, "chin": 0.012, "width": 0.0016, "lift": 0.0032, "jaw": False},
+    "beard_short": {"length": 0.011, "chin": 0.003, "width": 0.0030, "lift": 0.0022, "jaw": True},
+    "beard_groomed": {"length": 0.015, "chin": 0.008, "width": 0.0034, "lift": 0.0036, "jaw": True},
+    "beard_full": {"length": 0.024, "chin": 0.024, "width": 0.0042, "lift": 0.0060, "jaw": True},
+    "beard_goatee": {"length": 0.014, "chin": 0.012, "width": 0.0032, "lift": 0.0032, "jaw": False},
 }
 
 
@@ -141,7 +142,7 @@ def strand(face, root, normal, direction, length, lift, steps):
 
 def build_beard(face, name, lod):
     style, detail = STYLES[name], LODS[lod]
-    strands = []
+    strips = Strips()
     for i, direction, only_mouth in beard_roots(detail["roots"]):
         if direction.y > 0.75 or direction.z < -0.15:
             continue
@@ -157,17 +158,14 @@ def build_beard(face, name, lod):
         moustache = in_moustache(side, down)
         at_chin = smoothstep(CHIN + 0.024, CHIN, down) * smoothstep(0.040, 0.008, side)
         length = (0.0062 if moustache else style["length"] + style["chin"] * at_chin) * (0.75 + 0.5 * spread(i, 0.11))
-        flow = growth(side, sign, down) + Vector(((0.12 if moustache else 0.34) * (spread(i, 0.71) - 0.5), 0.0, 0.0))
+        flow = growth(side, sign, down) + Vector(((0.45 if moustache else 0.80) * (spread(i, 0.71) - 0.5), 0.0, 0.0))
         points = strand(face, root, normal, flow, length, style["lift"] * (0.65 + 0.7 * spread(i, 0.53)), detail["steps"])
         if points is None:
             continue
-        width = style["width"] * detail["broad"] * (0.8 if moustache else 1.0)
-        lock = slim_lock(points, lambda p: face.closest(p)[1], width, 0.45 * width)
-        for vertex in lock.verts:
-            vertex.co = face.into_layout(vertex.co)
-        strands.append(lock)
+        width = style["width"] * detail["broad"] * (0.75 if moustache else 1.0) * (0.75 + 0.5 * spread(i, 0.83))
+        strips.add([face.into_layout(p) for p in points], lambda p, n=normal: n, width, 0.8 * (spread(i, 0.61) - 0.5))
     model = Model(lod)
-    model.add("beard", "HAIR", strands)
+    strips.into(model, "beard")
     return model
 
 

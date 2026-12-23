@@ -5,17 +5,19 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from hair_kit import Model, catmull_rom, finish_hair, scalp_cap, smoothstep
-from hair_strands import angles, comb, hairline, scalp_lock, scalp_roots, slim_lock, spread
+from hair_kit import Model, catmull_rom, finish_hair, smoothstep
+from hair_strands import on_scalp, spread
+from hair_strips import Strips, above_hairline, from_head, scalp_strips, under_hair
 from mathutils import Vector
 from mm_kit import lathe, rotate, translate
 
 LODS = [
-    {"cap_u": 28, "cap_v": 14, "roots": 250, "steps": 7, "width": 0.0062, "bangs": 13, "tail": 40, "tail_steps": 11, "tail_width": 0.0072, "band": 14},
-    {"cap_u": 18, "cap_v": 9, "roots": 120, "steps": 4, "width": 0.0095, "bangs": 6, "tail": 18, "tail_steps": 8, "tail_width": 0.0120, "band": 8},
-    {"cap_u": 10, "cap_v": 5, "roots": 0, "steps": 0, "width": 0.0, "bangs": 0, "tail": 6, "tail_steps": 5, "tail_width": 0.0230, "band": 0},
+    {"cap_u": 28, "cap_v": 12, "steps": 8, "layers": ((420, 0.0150, 0.0), (420, 0.0120, 1.0), (130, 0.0060, 1.8)),
+     "bangs": 46, "bang_width": 0.0095, "framing": 9, "tail": 110, "tail_steps": 12, "tail_width": 0.0150, "band": 16},
+    {"cap_u": 18, "cap_v": 8, "steps": 5, "layers": ((230, 0.0220, 0.0), (160, 0.0180, 1.2)),
+     "bangs": 14, "bang_width": 0.0150, "framing": 3, "tail": 34, "tail_steps": 7, "tail_width": 0.0230, "band": 8},
+    {"cap_u": 10, "cap_v": 5, "steps": 0, "layers": (), "bangs": 0, "bang_width": 0.0, "framing": 0, "tail": 7, "tail_steps": 4, "tail_width": 0.0460, "band": 0},
 ]
-FRONT = 0.38
 PARTING_AZ = 0.34
 
 
@@ -24,87 +26,87 @@ def toward_tie(tie_el):
     return lambda n: tie - n
 
 
-def bang_paths(count, steps):
-    """Strands from the side parting: most sweep across the forehead to the right temple, the rest tuck behind the left."""
+def bangs(strips, detail, base, max_y):
+    """From the side parting: most sweep across the forehead to the right temple, the rest tuck behind the left."""
+    count, steps = detail["bangs"], max(detail["steps"], 4)
     for k in range(count):
         share = (k + 0.5) / count
-        left = share > 0.68
+        left = share > 0.66
         side = 1.0 if left else -1.0
-        across = (share - 0.68) / 0.32 if left else share / 0.68
-        reach = 0.42 + 0.16 * across if left else 0.86 - 0.12 * across
-        drop = 0.36 - 0.25 * (1.0 - across)
-        path = []
+        across = (share - 0.66) / 0.34 if left else share / 0.66
+        reach = 0.60 + 0.20 * across if left else 1.12 - 0.16 * across
+        end = 0.02 + 0.30 * across - 0.16 * spread(k, 0.3)
+        points = []
         for step in range(steps + 1):
             t = step / steps
-            az = PARTING_AZ + side * reach * t ** 0.9 * (1.0 if left else 1.35)
-            el = (0.62 + 0.20 * across) * (1.0 - t ** 1.5) + drop * t ** 1.5
-            path.append(Vector((math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))))
-        yield k, path
+            az = PARTING_AZ + side * (0.05 + reach * t ** 0.85)
+            el = (0.60 + 0.30 * across) * (1.0 - t ** 1.7) + end * t ** 1.7
+            height = base + 0.0012 + 0.0055 * math.sin(math.pi * (0.06 + 0.72 * t)) * (0.8 + 0.6 * spread(k, 0.7)) + 0.0008 * (k % 4)
+            points.append(on_scalp(Vector((math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))), height, max_y))
+        strips.add(points, from_head, detail["bang_width"] * (0.7 + 0.6 * spread(k)), 0.35 * (spread(k, 0.43) - 0.5))
 
 
-def face_framing(steps, width):
+def face_framing(strips, detail):
+    """Loose strands from the temples past the cheekbones, ending beside the jaw."""
+    steps = detail["steps"]
     for side in (-1.0, 1.0):
-        for k in range(6):
-            back, length = 0.0035 * k, 1.0 - 0.12 * spread(k)
-            ctrl = [(side * 0.071, 0.158, 0.044 - back), (side * 0.083, 0.116, 0.041 - back), (side * (0.080 - 0.001 * k), 0.158 - 0.090 * length, 0.045 - back),
-                    (side * 0.070, 0.158 - 0.130 * length, 0.049 - back), (side * (0.060 + 0.002 * k), 0.158 - 0.160 * length, 0.052 - back)]
-            yield slim_lock([catmull_rom(ctrl, t / steps) for t in range(steps + 1)], lambda p: p - Vector((0.0, p.y, -0.01)), width * (1.0 - 0.10 * k), 0.0024)
+        for k in range(detail["framing"]):
+            back, length = 0.0022 * k, 1.0 - 0.30 * spread(k)
+            root = on_scalp(Vector((side * math.sin(0.98 + 0.02 * k), 0.16, math.cos(0.98 + 0.02 * k))).normalized(), 0.001)
+            curl = 0.004 * math.sin(2.4 * k)
+            ctrl = [root, root + Vector((side * 0.0055, -0.024, 0.003 - back)), root + Vector((side * (0.0065 + curl), -0.062 * length, 0.004 - back)),
+                    root + Vector((side * (0.0010 + curl), -0.100 * length, 0.007 - back)), root + Vector((side * (-0.0070 - 2.0 * curl), -0.138 * length, 0.012 - back))]
+            strips.add([catmull_rom(ctrl, t / steps) for t in range(steps + 1)], lambda p, s=side: Vector((s, 0.0, 0.55)), 0.0075 * (0.7 + 0.6 * spread(k, 0.2)),
+                       0.9 * (spread(k, 0.6) - 0.5))
 
 
-def tail_strands(d, under_hat, tie_y, tie_z):
-    """A full tail: strands leave the band as one bundle, swell, and thin out to staggered tips."""
-    count = d["tail"]
+def tail(strips, detail, under_hat, tie_y, tie_z):
+    """A full tail: strips leave the band as one bundle, swell, and thin out to staggered tips."""
+    count, steps = detail["tail"], detail["tail_steps"]
     for i in range(count):
         ang = 2.399963 * i
         ring = math.sqrt((i + 0.5) / count)
         x, z = ring * math.cos(ang), ring * math.sin(ang)
-        length = (0.94 if under_hat else 1.0) * (1.02 - 0.24 * ring * spread(i, 0.4))
-        rise = 0.010 if under_hat else 0.040
-        sway = 0.008 * math.sin(2.2 * x + 0.8)
-        ctrl = [(0.010 * x, tie_y + 0.008 * z, tie_z), (0.021 * x, tie_y + rise + 0.012 * z, tie_z - 0.038 - 0.006 * z),
-                (0.037 * x + sway, tie_y - 0.070 * length, tie_z - 0.074 - 0.024 * z), (0.040 * x + sway, tie_y - 0.200 * length, tie_z - 0.074 - 0.026 * z),
-                (0.017 * x - sway, tie_y - 0.350 * length, tie_z - 0.054 - 0.011 * z)]
-        axis = Vector((0.0, 0.0, tie_z - 0.070))
-        steps = d["tail_steps"]
-        yield slim_lock([catmull_rom(ctrl, k / steps) for k in range(steps + 1)], lambda p: Vector((p.x, 0.0, p.z - axis.z)) + Vector((0.0, 0.0, -0.004)),
-                        d["tail_width"] * (0.75 + 0.5 * spread(i)), 0.0042 if count > 10 else 0.012)
+        length = (0.94 if under_hat else 1.0) * (1.06 - 0.34 * ring * spread(i, 0.4))
+        rise = 0.008 if under_hat else 0.030
+        sway = 0.009 * math.sin(2.2 * x + 0.8) + 0.006 * (spread(i, 0.9) - 0.5)
+        ctrl = [Vector((0.010 * x, tie_y + 0.009 * z, tie_z)), Vector((0.020 * x, tie_y + rise + 0.011 * z, tie_z - 0.036 - 0.006 * z)),
+                Vector((0.031 * x + sway, tie_y - 0.066 * length, tie_z - 0.068 - 0.020 * z)),
+                Vector((0.034 * x + sway, tie_y - 0.195 * length, tie_z - 0.070 - 0.022 * z)),
+                Vector((0.022 * x - sway, tie_y - 0.350 * length, tie_z - 0.050 - 0.014 * z))]
+        points = [catmull_rom(ctrl, k / steps) for k in range(steps + 1)]
+        outward = Vector((x, 0.15, -z)) if ring > 0.25 else Vector((0.0, 0.2, -1.0))
+        strips.add(points, lambda p, o=outward: o, detail["tail_width"] * (0.75 + 0.5 * spread(i)), 0.6 * (spread(i, 0.55) - 0.5), taper=0.25)
 
 
 def build_ponytail(lod, under_hat=False):
-    d = LODS[lod]
+    detail = LODS[lod]
     model = Model(lod)
     max_y = 0.158 if under_hat else None
-    base = 0.0066 if under_hat else 0.0088
-    hair = [scalp_cap(d["cap_u"], d["cap_v"], lift=base, hairline_el=FRONT, nape_el=-0.52, ear_clear=True, max_y=max_y)]
+    base = 0.0022 if under_hat else 0.0040
     tie_el = -0.14 if under_hat else 0.62
-    tie_y = 0.112 if under_hat else 0.184
-    tie_z = -0.122 if under_hat else -0.106
+    tie_y, tie_z = (0.112, -0.119) if under_hat else (0.184, -0.101)
     flow = toward_tie(tie_el)
-    for i, root in scalp_roots(d["roots"]):
-        az, el = angles(root)
-        if el < hairline(az, FRONT) + 0.01:
-            continue
-        distance = math.acos(max(-1.0, min(1.0, root.dot(flow(root) + root)))) * 0.095
-        path = comb(root, flow, min(distance * 0.94, 0.095), d["steps"])
-        if distance < 0.018 or len(path) < 3:
-            continue
-        rise = 0.0022 + 0.0022 * spread(i, 0.7)
-        hair.append(scalp_lock(path, lambda t, r=rise: base + r * math.sin(math.pi * (0.10 + 0.80 * t)), d["width"] * (0.8 + 0.4 * spread(i)), 0.0024, max_y))
-    if d["bangs"]:
-        for k, path in bang_paths(d["bangs"], d["steps"] + 1):
-            hair.append(scalp_lock(path, lambda t, k=k: base + 0.0030 + 0.0045 * math.sin(math.pi * (0.1 + 0.8 * t)) + 0.0012 * (k % 3), d["width"] * 1.15, 0.0028, max_y))
-        hair.extend(face_framing(d["steps"] + 1, d["width"] * 0.85))
-    hair.extend(tail_strands(d, under_hat, tie_y, tie_z))
+    strips = Strips()
+    strips.solid(under_hair(detail, base, "long", max_y))
 
-    model.add("hair", "HAIR", hair)
+    def to_tie(n):
+        return math.acos(max(-1.0, min(1.0, n.dot(flow(n) + n)))) * 0.095
 
-    if d["band"]:
+    for roots, width, height in detail["layers"]:
+        def lift(i, n, t, height=height):
+            arch = 0.0016 + 0.0030 * smoothstep(0.3, 0.9, n.y)
+            return base + arch * (0.35 + 0.8 * height) * (0.75 + 0.5 * spread(i, 0.7)) * (1.0 - 0.4 * t)
+        scalp_strips(strips, roots, detail["steps"], width, inside=lambda n: above_hairline("long")(n) and to_tie(n) > 0.016, flow=flow,
+                     length=lambda i, n: min(to_tie(n) * 0.96, 0.120), lift=lift, max_y=max_y, salt=0.17 * height, wave=0.0010, root_lift=0.0024)
+    if detail["bangs"]:
+        bangs(strips, detail, base, max_y)
+        face_framing(strips, detail)
+    tail(strips, detail, under_hat, tie_y, tie_z)
+    strips.into(model)
+    if detail["band"]:
         at = translate(0.0, tie_y, tie_z - 0.006) @ rotate(16.0 if not under_hat else -10.0, "X")
-        band = lathe([
-            (0.014, -0.011), (0.021, -0.010), (0.023, -0.003), (0.023, 0.004),
-            (0.021, 0.011), (0.014, 0.012),
-        ], d["band"], at)
-        model.add("band", "LEATHER", [band])
+        model.add("band", "LEATHER", [lathe([(0.012, -0.010), (0.018, -0.009), (0.020, -0.003), (0.020, 0.004), (0.018, 0.010), (0.012, 0.011)], detail["band"], at)])
 
 
 def main():

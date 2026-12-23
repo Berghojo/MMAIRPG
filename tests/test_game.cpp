@@ -1779,6 +1779,10 @@ TEST("Figurenmaterialien: Rezepte kacheln nahtlos (periodisch in u und v)") {
 
 // ---- MakeHuman hair cards
 
+namespace {
+bool isStripVertex(const MeshVertex& v) { return v.r == 255; }
+}  // namespace
+
 TEST("Haare: jede Frisur ist eine feste Flaeche mit Straehnenfluss, fern sparsamer, deterministisch") {
     using SC = game::StyleCategory;
     game::Appearance a = game::presetAppearance(game::Species::Human, 0);
@@ -1800,7 +1804,10 @@ TEST("Haare: jede Frisur ist eine feste Flaeche mit Straehnenfluss, fern sparsam
         CHECK(near.indices.size() / 3 > minimumTriangles);
         CHECK(m.lods[game::CharacterModel::LODS - 1].slots[game::HAIR].indices.size() < near.indices.size());
         float uMin = 1e9f, uMax = -1e9f, vMax = 0;
-        for (const MeshVertex& v : near.vertices) uMin = std::min(uMin, v.u), uMax = std::max(uMax, v.u), vMax = std::max(vMax, v.v);
+        for (const MeshVertex& v : near.vertices) {
+            if (isStripVertex(v)) continue;
+            uMin = std::min(uMin, v.u), uMax = std::max(uMax, v.u), vMax = std::max(vMax, v.v);
+        }
         CHECK(uMin >= -0.5f * float(game::sculpt::HAIR_TILES_AROUND) - 0.01f);
         CHECK(uMax <= 1.5f * float(game::sculpt::HAIR_TILES_AROUND) + 0.01f);
         CHECK(vMax > 1.0f);
@@ -1908,7 +1915,13 @@ float medianShadingBendDegrees(const MeshData& mesh) {
     return bends[bends.size() / 2];
 }
 
-std::vector<size_t> trianglesPerPiece(const MeshData& mesh) {
+struct HairPiece {
+    size_t triangles = 0;
+    bool strip = false;
+    float rootwards = 1, tipwards = 0;
+};
+
+std::vector<HairPiece> hairPieces(const MeshData& mesh) {
     std::vector<uint32_t> parent(mesh.vertices.size());
     for (uint32_t i = 0; i < parent.size(); ++i) parent[i] = i;
     auto root = [&](uint32_t i) {
@@ -1917,6 +1930,7 @@ std::vector<size_t> trianglesPerPiece(const MeshData& mesh) {
     };
     std::map<std::array<int, 3>, uint32_t> firstAtPosition;
     for (uint32_t i = 0; i < parent.size(); ++i) {
+        if (isStripVertex(mesh.vertices[i])) continue;
         const auto [known, inserted] = firstAtPosition.try_emplace(weldedPosition(mesh.vertices[i]), i);
         if (!inserted) parent[root(i)] = root(known->second);
     }
@@ -1924,23 +1938,36 @@ std::vector<size_t> trianglesPerPiece(const MeshData& mesh) {
         parent[root(mesh.indices[t + 1])] = root(mesh.indices[t]);
         parent[root(mesh.indices[t + 2])] = root(mesh.indices[t]);
     }
-    std::map<uint32_t, size_t> triangles;
-    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) ++triangles[root(mesh.indices[t])];
-    std::vector<size_t> counts;
-    for (const auto& [piece, count] : triangles) counts.push_back(count);
-    return counts;
+    std::map<uint32_t, HairPiece> pieces;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+        HairPiece& piece = pieces[root(mesh.indices[t])];
+        ++piece.triangles;
+        for (size_t k = 0; k < 3; ++k) {
+            const MeshVertex& v = mesh.vertices[mesh.indices[t + k]];
+            piece.strip = isStripVertex(v);
+            piece.rootwards = std::min(piece.rootwards, v.v);
+            piece.tipwards = std::max(piece.tipwards, v.v);
+        }
+    }
+    std::vector<HairPiece> found;
+    for (const auto& [first, piece] : pieces) found.push_back(piece);
+    return found;
 }
 
 bool hasNoLooseHairShreds(const MeshData& hair) {
     constexpr size_t MIN_STRAND_TRIANGLES = 8;
-    for (size_t count : trianglesPerPiece(hair))
-        if (count < MIN_STRAND_TRIANGLES) return false;
+    constexpr float WHOLE_STRIP_END = 0.99f;
+    for (const HairPiece& piece : hairPieces(hair)) {
+        const bool whole = piece.strip ? piece.rootwards <= 1.0f - WHOLE_STRIP_END && piece.tipwards >= WHOLE_STRIP_END
+                                       : piece.triangles >= MIN_STRAND_TRIANGLES;
+        if (!whole) return false;
+    }
     return true;
 }
 }  // namespace
 
 TEST("Haare: Schuetzen-Frisuren sind weich, bleiben je LOD im Budget und ohne lose Reste") {
-    constexpr size_t MAX_HAIR_TRIANGLES[] = {12000, 3600, 500};
+    constexpr size_t MAX_HAIR_TRIANGLES[] = {14000, 3600, 500};
     constexpr int BUDGETED_LODS = int(std::size(MAX_HAIR_TRIANGLES));
     constexpr float MAX_SHADING_BEND_DEGREES = 14.0f;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
@@ -4675,7 +4702,7 @@ struct AssetBytes {
     }
     void triangle(float z) {
         put<uint32_t>(3);
-        for (float x : {0.0f, 1.0f, 0.0f}) put(x), put(x * 0.5f), put(z);
+        for (Vec2 corner : {Vec2{0.0f, 0.0f}, Vec2{1.0f, 0.5f}, Vec2{0.0f, 1.0f}}) put(corner.x), put(corner.y), put(z);
         put<uint32_t>(3);
         for (uint32_t i : {0u, 1u, 2u}) put(i);
     }
@@ -4698,6 +4725,39 @@ AssetBytes twoLodAsset(uint8_t slot, uint32_t lastIndex) {
     return a;
 }
 }  // namespace
+
+namespace {
+AssetBytes stripAsset(uint32_t texturePoints) {
+    AssetBytes a;
+    for (char c : {'M', 'M', 'M', 'A'}) a.put(c);
+    a.put<uint32_t>(2), a.put<uint32_t>(1), a.put<uint32_t>(1);
+    a.put<uint8_t>(game::HAIR), a.put<uint8_t>(0);
+    for (int k = 0; k < 7; ++k) a.put(0.0f);
+    a.triangle(0.0f);
+    a.put<uint32_t>(texturePoints);
+    for (uint32_t k = 0; k < texturePoints; ++k) a.put(4.0f + 0.25f * float(k)), a.put(0.5f * float(k));
+    a.put<uint32_t>(0);
+    return a;
+}
+}  // namespace
+
+TEST("Modell-Assets: Haarstreifen bringen ihre Texturpunkte mit und behalten sie im Netz") {
+    const auto asset = game::parseModelAsset(stripAsset(3).bytes);
+    CHECK(asset.has_value());
+    if (!asset) return;
+    const mm::hs::Soup& strip = asset->parts[0].lods[0];
+    CHECK_EQ(strip.uv.size(), strip.p.size());
+    const MeshData mesh = mm::hs::stripMesh(strip);
+    CHECK_EQ(mesh.vertices.size(), strip.p.size());
+    for (size_t i = 0; i < mesh.vertices.size(); ++i) {
+        CHECK_NEAR(mesh.vertices[i].u, strip.uv[i].x, 1e-6f);
+        CHECK_NEAR(mesh.vertices[i].v, strip.uv[i].y, 1e-6f);
+        CHECK_NEAR(shadingNormal(mesh.vertices[i]).z, 1.0f, 1e-2f);
+    }
+    const auto solid = game::parseModelAsset(stripAsset(0).bytes);
+    CHECK(solid.has_value() && solid->parts[0].lods[0].uv.empty());
+    CHECK(!game::parseModelAsset(stripAsset(2).bytes));
+}
 
 TEST("Modell-Assets: .mmm mit LOD-Kette, beweglichen Teilen und Ventilen wird gelesen, kaputte Dateien abgelehnt") {
     const auto asset = game::parseModelAsset(twoLodAsset(game::TRIM, 2).bytes);

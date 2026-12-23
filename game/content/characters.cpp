@@ -117,6 +117,13 @@ float hairShadowDensity(const std::vector<Layer>& layers, Vec3 p) {
     return density;
 }
 
+std::vector<Vec3> stripRoots(const mm::hs::Soup& strips) {
+    std::vector<Vec3> roots;
+    for (size_t i = 0; i < strips.p.size(); ++i)
+        if (strips.uv[i].y == 0.0f) roots.push_back(strips.p[i]);
+    return roots.empty() ? strips.p : roots;
+}
+
 void hairShadow(const Sculptor& S, MeshData& skin) {
     for (MeshVertex& v : skin.vertices) {
         const float density = hairShadowDensity(S.layers, {v.px, v.py, v.pz});
@@ -128,27 +135,26 @@ void hairShadow(const Sculptor& S, MeshData& skin) {
     const float fade2 = fade * fade;
     for (const Sculptor::Modelled& part : S.modelled) {
         if (part.slot != HAIR || part.soup.p.empty()) continue;
-        Vec3 lo = part.soup.p[0], hi = part.soup.p[0];
-        for (const Vec3& p : part.soup.p) {
+        const bool strips = !part.soup.uv.empty();
+        const std::vector<Vec3> hair = strips ? stripRoots(part.soup) : part.soup.p;
+        Vec3 lo = hair.front(), hi = hair.front();
+        for (const Vec3& p : hair) {
             lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
             hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
         }
         if (hi.y < minHairY) continue;
+        const float lowestShadow = strips ? lo.y - fade : S.mh->eyeMid.y - 0.02f;
         for (MeshVertex& v : skin.vertices) {
-            if (v.py < S.mh->eyeMid.y - 0.02f) continue;
+            if (v.py < lowestShadow) continue;
             if (v.px < lo.x - fade || v.px > hi.x + fade || v.py < lo.y - fade || v.py > hi.y + fade || v.pz < lo.z - fade || v.pz > hi.z + fade) continue;
             const Vec3 vp{v.px, v.py, v.pz};
             float best2 = fade2;
-            for (const Vec3& hp : part.soup.p) {
+            for (const Vec3& hp : hair) {
                 const Vec3 d = vp - hp;
-                const float d2 = dot(d, d);
-                if (d2 < best2) best2 = d2;
+                best2 = std::min(best2, dot(d, d));
             }
-            if (best2 < fade2) {
-                const float t = std::clamp(1.0f - std::sqrt(best2) / fade, 0.0f, 1.0f);
-                const float nearHair = t * t * (3.0f - 2.0f * t);
-                v.r = std::max(v.r, uint8_t(std::lround(255.0f * nearHair)));
-            }
+            const float t = std::clamp(1.0f - std::sqrt(best2) / fade, 0.0f, 1.0f);
+            v.r = std::max(v.r, uint8_t(std::lround(255.0f * t * t * (3.0f - 2.0f * t))));
         }
     }
 }
@@ -855,15 +861,17 @@ Vec3 unpackNormal10(uint32_t pk) {
     return ln > 1e-5f ? n / ln : Vec3{0.0f, 1.0f, 0.0f};
 }
 
+constexpr uint8_t HAIR_STRIP_MARK = 255;
+constexpr float STRIP_VOLUME_SHARE = 0.90f;
 constexpr float HAIR_VOLUME_SHARE = 0.74f, HAIR_LOCK_OCCLUSION = 0.3f;
 constexpr float TAIL_STARTS_BEHIND_HEAD = 0.115f, TAIL_AXIS_BEHIND_HEAD = 0.165f;
 
 /** Lights a hairstyle as one volume: lock normals lean towards the shape of the head, or of the tail behind it. */
-Vec3 combedNormal(Vec3 lockNormal, Vec3 fromHeadCentre) {
+Vec3 combedNormal(Vec3 lockNormal, Vec3 fromHeadCentre, float volumeShare) {
     const bool onTail = fromHeadCentre.z < -TAIL_STARTS_BEHIND_HEAD;
     const Vec3 outward = onTail ? Vec3{fromHeadCentre.x, 0.0f, fromHeadCentre.z + TAIL_AXIS_BEHIND_HEAD} : fromHeadCentre;
     if (dot(outward, outward) < 1e-8f) return lockNormal;
-    return normalize(normalize(outward) * HAIR_VOLUME_SHARE + lockNormal * (1.0f - HAIR_VOLUME_SHARE));
+    return normalize(normalize(outward) * volumeShare + lockNormal * (1.0f - volumeShare));
 }
 
 uint8_t heroPieceTag(int slot, uint8_t bone, Vec3 p0) {
@@ -1723,7 +1731,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 mm::hs::simplify(soup, MODELLED_ERR[lod]);
             }
             if (soup.idx.empty()) continue;
-            MeshData md = mm::hs::toMesh(soup, part.crease);
+            const bool hairStrips = part.slot == HAIR && !soup.uv.empty();
+            MeshData md = hairStrips ? mm::hs::stripMesh(soup) : mm::hs::toMesh(soup, part.crease);
             SkinInfluence inf;
             inf.bone[0] = uint8_t(part.bone);
             inf.weight[0] = 255;
@@ -1745,7 +1754,11 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 v.g = pieceTag(part.equip);
                 if (part.slot == HAIR) {
                     const Vec3 d = Vec3{v.px, v.py, v.pz} - headC;
-                    v.normal = packNormal(combedNormal(unpackNormal10(v.normal), d));
+                    v.normal = packNormal(combedNormal(unpackNormal10(v.normal), d, hairStrips ? STRIP_VOLUME_SHARE : HAIR_VOLUME_SHARE));
+                    if (hairStrips && v.v >= 0.0f) {
+                        v.r = HAIR_STRIP_MARK;
+                        continue;
+                    }
                     v.ao = uint8_t(std::lround(255.0f - (255.0f - float(v.ao)) * HAIR_LOCK_OCCLUSION));
                     v.u = std::atan2(d.x, d.z) * (1.8f / mm::PI);
                     v.v = 1.2f - d.y * 6.0f + d.z * 1.2f;

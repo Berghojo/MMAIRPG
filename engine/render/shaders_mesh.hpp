@@ -205,6 +205,10 @@ void main() {
   v_world = p.xyz;
   v_normal = normalize(mat3(m) * a_normal.xyz);
   v_local = a_pos;
+)" + (shadow ? R"(
+  const float HAIR_STRIP_SHADOW_INSET = 0.007;
+  if (int(i_material.z + 0.5) == 9 && a_color.z > 0.5) p.xyz -= v_normal * HAIR_STRIP_SHADOW_INSET;
+)" : "") + R"(
   vec3 axisLen = max(vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3(1e-6));
   bool rigid = i_skin.x < 0.0;
   v_tri = rigid ? a_pos * axisLen : a_pos;
@@ -582,6 +586,7 @@ void paintFace(inout vec3 albedo, inout float browCoverage) {
 
 const float IRIS_SATURATION = 0.58;
 const float IRIS_BRIGHTNESS = 0.80;
+const float STUBBLE_CELLS_PER_UV = 1100.0;
 const float STUBBLE_COVERAGE = 0.6;
 const float GROWN_BEARD_COVERAGE = 0.92;
 const float UNDERWEAR_EDGE_RANGE = 0.012;
@@ -662,9 +667,61 @@ void shadeBody(Surface s, vec3 skinNormal, float underwear, vec3 wp, out vec3 di
   ambient = mix(ambient, garmentAmbient, underwear);
 }
 
+const float STRANDS_PER_STRIP = 16.0;
+const float FEWEST_STRANDS = 2.0;
+const float PIXELS_PER_STRAND = 1.7;
+const float STRAND_ROUNDNESS = 0.50;
+const float STRAND_ROOT_OCCLUSION = 0.80;
+
+struct HairStrand {
+  bool covered;
+  float across;
+  float tone;
+};
+
+vec2 strandHash(float strip, float strand) {
+  return fract(sin(vec2(dot(vec2(strip, strand), vec2(127.1, 311.7)), dot(vec2(strip, strand), vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+float strandsResolvedAt(float pixel) {
+  float halvings = max(ceil(log2(STRANDS_PER_STRIP * PIXELS_PER_STRAND * pixel)), 0.0);
+  return max(STRANDS_PER_STRIP * exp2(-halvings), FEWEST_STRANDS);
+}
+
+/** One hair strip: v_uv.x = strip number + 0..1 across, v_uv.y = 0 root .. 1 tip. Single strands with their own root and
+ * length, drawn together towards the tip; farther away fewer and broader ones, so a strand always spans some pixels. */
+HairStrand strandAt(vec2 uv, float pixel) {
+  float strip = floor(uv.x), t = clamp(uv.y, 0.0, 1.0);
+  float gather = 1.0 - 0.36 * t * t;
+  float x = (fract(uv.x) - 0.5) / gather + 0.5;
+  float count = strandsResolvedAt(pixel);
+  HairStrand nearest = HairStrand(false, 0.0, 1.0);
+  float best = 0.0;
+  float cell = floor(x * count);
+  for (int k = -1; k <= 1; ++k) {
+    float strand = cell + float(k);
+    if (strand < 0.0 || strand >= count) continue;
+    vec2 h = strandHash(strip, strand + count);
+    vec2 g = strandHash(strand + 17.0, strip);
+    float middle = 1.0 - abs(2.0 * (strand + 0.5) / count - 1.0);
+    float root = 0.035 * h.x;
+    float tip = 0.58 + 0.20 * sqrt(middle) + 0.22 * h.y;
+    float sway = 0.35 * sin(t * (3.0 + 2.5 * g.x) + 6.2831853 * g.y) * t;
+    float centre = (strand + 0.5 + 0.4 * (g.x - 0.5) + sway) / count;
+    float halfWidth = 0.80 / count * (1.0 - smoothstep(0.45, 1.0, t / tip) * 0.72);
+    float inside = t > tip || t < root ? 0.0 : halfWidth - abs(x - centre);
+    if (inside <= best) continue;
+    best = inside;
+    nearest = HairStrand(true, clamp((x - centre) / halfWidth, -1.0, 1.0), 0.74 + 0.52 * g.y);
+  }
+  return nearest;
+}
+
 void main() {
   vec3 N = normalize(v_normal);
-  if (!gl_FrontFacing) N = -N;
+  bool stripHair = int(v_material.z + 0.5) == 9 && v_detail.x < 0.0 && v_beard > 0.5;
+  float stripPixel = length(vec2(dFdx(v_uv.x), dFdy(v_uv.x)));
+  if (!gl_FrontFacing && !stripHair) N = -N;
   styleBegin(N, v_world);
   Surface s;
   s.albedo = v_albedoRough.rgb;
@@ -713,11 +770,12 @@ void main() {
   } else if (type == 4) {   // skin: soft wrap lighting
     s.translucency = 0.25;
     if (v_beard > 0.004) {
-      vec2 stubbleCell = v_tri.xy * 900.0 + v_tri.z * 700.0;
+      vec2 stubbleCell = v_detail.x >= 0.0 ? v_uv * STUBBLE_CELLS_PER_UV : v_tri.xy * 900.0 + v_tri.z * 700.0;
       float grain = 0.5 + 0.5 * th_noised(stubbleCell).x;
       float resolved = 1.0 - smoothstep(0.5, 1.2, length(fwidth(stubbleCell)));
-      float coverage = mix(STUBBLE_COVERAGE, GROWN_BEARD_COVERAGE, smoothstep(0.72, 0.95, v_beard));
-      float st = clamp(v_beard, 0.0, 1.0) * coverage * mix(1.0, 0.35 + 1.1 * grain, resolved);
+      float grown = smoothstep(0.55, 0.90, v_beard);
+      float coverage = mix(STUBBLE_COVERAGE, GROWN_BEARD_COVERAGE, grown);
+      float st = clamp(v_beard, 0.0, 1.0) * coverage * mix(1.0, 0.35 + 1.1 * grain, resolved * (1.0 - 0.75 * grown));
       s.albedo = mix(s.albedo, v_browCol * 0.85 + 0.003, clamp(st, 0.0, 1.0));
       s.rough = mix(s.rough, 0.75, st);
       s.translucency *= 1.0 - 0.8 * st;
@@ -769,6 +827,16 @@ void main() {
   } else if (type == 9 && v_detail.x >= 0.0) {
     if (texture(u_skinDetail, vec3(v_uv, v_detail.x)).a < 0.35) discard;
     s.translucency = 0.15;
+  } else if (stripHair) {
+    hairTangent = strandTangent(N, v_world, v_uv);
+    HairStrand strand = strandAt(v_uv, stripPixel);
+    if (!strand.covered) discard;
+    N = normalize(N + cross(hairTangent, N) * (strand.across * STRAND_ROUNDNESS));
+    s.albedo *= strand.tone;
+    s.ao *= mix(STRAND_ROOT_OCCLUSION, 1.0, smoothstep(0.0, 0.40, v_uv.y));
+    s.rough = clamp(s.rough + 0.10 * (strand.tone - 1.0), 0.28, 0.88);
+    hairShiftJitter = (strand.tone - 1.0) * 0.35;
+    s.translucency = 0.18;
   } else if (flowHair) {
     hairTangent = strandTangent(N, v_world, v_uv);
     if (v_surface.x >= 0.0) {
