@@ -30,6 +30,13 @@ README.md (German) describes features and architecture; this file covers how to 
   `BLENDER_HERO_PROTECTED` (`tools/mmworld/scene.py`) and `LANDMARK_PROPS` (`tools/mmworld/export.py`), is placed with
   `d.prop("<name>", ...)` in `tools/districts/<district>.py`, and needs `keep_clear` around its footprint. Rebuild with
   `tools/author_districts.py --no-kit <district>` (about 3 min).
+- Town house fronts (Innenstadt) are hand-modelled in `tools/blender/houses/town_fronts.py [palace|residence|minster]` (`MM_PREVIEW=<dir>` renders)
+  as whole-width pieces for 2 to 7 bays of 3 m in `assets/models/env/kit/<family>/`: `front_ground_{40,34}_<bays>` (door in bay `bays // 2`),
+  `side_ground_*` (no door), `front_nobile_<bays>` (two storeys), `front_mid`, `front_attic`, `crest`, `parapetrun`, `crown_*`.
+  `kit.is_hand_modelled` keeps the kit writer from generating them. `town_storeys` (`tools/mmworld/buildings.py`) stacks them;
+  `tools/mmworld/town_walls.py` dresses sides and backs once all houses stand (fire wall towards a neighbour, front pieces where the wall is open).
+  After changing pieces rebuild with `tools/author_districts.py innenstadt` (about 2 min). Inside the wall the ground is paved and slopes are
+  masonry (`_ground` in `innenstadt.py`); steep terrain faces are textured by height (`wallTexturePoint`, game/world_stream.cpp).
 - Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
   (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
   right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials

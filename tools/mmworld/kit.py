@@ -34,6 +34,12 @@ STYLES = {
                 "frame": "brass", "lit": 0.7, "arch": "baroque"},
     "civic": {"wall": "plaster_cream", "ground": "ashlar", "trim": "ashlar", "roof": "copper", "inner": "wallpaper_red", "floor": "planks",
               "frame": "brass", "lit": 0.75, "arch": "gothic"},
+    "palace": {"wall": "ashlar", "ground": "ashlar", "trim": "ashlar", "roof": "slate", "inner": "wallpaper_green", "floor": "planks",
+               "frame": "brass", "lit": 0.8, "arch": "baroque"},
+    "residence": {"wall": "plaster_cream", "ground": "ashlar", "trim": "ashlar", "roof": "copper", "inner": "wallpaper_red", "floor": "planks",
+                  "frame": "brass", "lit": 0.8, "arch": "baroque"},
+    "minster": {"wall": "ashlar", "ground": "ashlar_dark", "trim": "ashlar", "roof": "slate", "inner": "wallpaper_green", "floor": "planks",
+                "frame": "brass", "lit": 0.8, "arch": "gothic"},
     "brick": {"wall": "brick_red", "ground": "ashlar_dark", "trim": "ashlar", "roof": "slate", "inner": "plaster_cream", "floor": "planks",
               "frame": "timber", "lit": 0.6, "arch": "segmental"},
     "soot": {"wall": "brick_soot", "ground": "brick_soot", "trim": "iron", "roof": "slate", "inner": "plaster_grey", "floor": "planks_dark",
@@ -49,6 +55,16 @@ STYLES = {
     "atoxic": {"wall": "iron", "ground": "brick_soot", "trim": "brass", "roof": "copper", "inner": "plaster_grey", "floor": "planks_dark",
                "frame": "brass", "lit": 0.85, "glass": "glass_teal", "arch": "gothic"},
 }
+
+
+TOWN_FRONT_STYLES = ("palace", "residence", "minster")
+TOWN_FRONT_BAYS = (2, 7)
+HAND_MODELLED_PIECES = ("front_", "side_", "crest_", "crown_", "parapetrun_")
+
+
+def is_hand_modelled(style, name):
+    """Pieces written by tools/blender/houses/town_fronts.py; write_kit() must never overwrite them."""
+    return style in TOWN_FRONT_STYLES and name.startswith(HAND_MODELLED_PIECES)
 
 
 def _arch_molding(m, mat, x0, x1, y_spring, rise, z_front, z_back, thick, pointed=False, segs=8):

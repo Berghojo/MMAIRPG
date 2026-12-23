@@ -157,12 +157,12 @@ def _row_hash(prefix, k, salt=""):
     return fixed_hash(prefix, k, salt)
 
 
-def _roof_for(default_roof, h, prev_roof):
+def _roof_for(default_roof, h, prev_roof, pitched_roofs):
     if default_roof == "flat":
         return "flat" if h % 100 < 82 else "gable"
     pick = h % 100
     acc = 100
-    for kind, share in PITCHED_ROOFS:
+    for kind, share in pitched_roofs:
         acc -= share
         if pick >= acc:
             return kind if kind != prev_roof else "flat"
@@ -215,7 +215,7 @@ def _shrink(outline, r):
 
 def fill_row(d, street, side, s_start, s_end, pattern, prefix, gap=0.04, setback=0.05, max_below=2, default_roof="gable",
              balconies=False, dormers=True, awning=None, sign=None, arcade=False, shop_uses=("shop",), style_fn=None, height_boost=0,
-             courtyards=True, back_floors=(2, 5), alley_depth=1):
+             courtyards=True, back_floors=(2, 5), alley_depth=1, floor_variation=FLOOR_VARIATION, pitched_roofs=PITCHED_ROOFS):
     """Fills [s_start, s_end] along a street densely with the curated pattern, varied per lot by a fixed hash of the row and
     lot index: storeys, depth and roof form change from house to house, level neighbours form walkable roof terraces, and
     every few lots a cobbled side alley leads into the block to a back row of workshops and homes facing it."""
@@ -234,14 +234,14 @@ def fill_row(d, street, side, s_start, s_end, pattern, prefix, gap=0.04, setback
             since_alley = 0
             next_alley = ALLEY_EVERY[_row_hash(prefix, k, "alley") % len(ALLEY_EVERY)]
             if alley is not None:
-                placed += _back_rows(d, alley, pattern, f"{prefix}_h{k}", default_roof, back_floors, style_fn, alley_depth)
+                placed += _back_rows(d, alley, pattern, f"{prefix}_h{k}", default_roof, back_floors, style_fn, alley_depth, floor_variation, pitched_roofs)
                 s += slot
                 prev = None
                 continue
         h = _row_hash(prefix, k)
         bw, bd, nf, style, use, crown, extra = _row_spec(pattern[(k + (h >> 20) % 2) % n_pat])
-        nf = max(2, nf + height_boost + FLOOR_VARIATION[h % len(FLOOR_VARIATION)])
-        roof_kind = _roof_for(default_roof, h >> 8, prev.roof if prev else None)
+        nf = max(2, nf + height_boost + floor_variation[h % len(floor_variation)])
+        roof_kind = _roof_for(default_roof, h >> 8, prev.roof if prev else None, pitched_roofs)
         if prev is not None and prev.roof == "flat" and (h >> 24) % 100 < TERRACE_SHARE and "floors" not in extra:
             nf, roof_kind = prev.floors - prev_below, "flat"
         if prev is not None and (prev.style, prev.floors - prev_below, prev.roof, prev.bw) == (style, nf, roof_kind, bw):
@@ -360,7 +360,7 @@ def side_alley(d, street, side, s_mid, name, width=ALLEY_WIDTH, depth=ALLEY_DEPT
     return alley
 
 
-def _back_rows(d, alley, pattern, prefix, default_roof, back_floors, style_fn, alley_depth=1):
+def _back_rows(d, alley, pattern, prefix, default_roof, back_floors, style_fn, alley_depth, floor_variation, pitched_roofs):
     lo, hi = back_floors
     back = []
     for k in range(4):
@@ -372,5 +372,5 @@ def _back_rows(d, alley, pattern, prefix, default_roof, back_floors, style_fn, a
     for side in (1, -1):
         placed += fill_row(d, alley, side, BACK_ROW_START, alley.length - 0.5, back if side > 0 else back[::-1], f"{prefix}{'ab'[side < 0]}",
                            default_roof=default_roof, max_below=1, courtyards=branch, style_fn=style_fn, dormers=False,
-                           alley_depth=alley_depth - 1)
+                           alley_depth=alley_depth - 1, floor_variation=floor_variation, pitched_roofs=pitched_roofs)
     return placed

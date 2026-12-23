@@ -437,6 +437,11 @@ POLYHAVEN_PROTECTED = {
 }
 
 BLENDER_HERO_PROTECTED = {
+    "models/env/kit/any/prop_bell_campanile.glb",
+    "models/env/kit/any/prop_fountain.glb",
+    "models/env/kit/any/prop_rotunda_pavilion.glb",
+    "models/env/kit/any/prop_tree_b.glb",
+    "models/env/kit/any/prop_triumphal_arch.glb",
     "models/env/kit/any/prop_clocktower_imperial.glb",
     "models/env/kit/any/prop_koenigsdom.glb",
     "models/env/kit/any/prop_kuppelpalast.glb",
@@ -921,6 +926,8 @@ class District:
 
     def write(self):
         from .export import write_district
+        from .town_walls import finish_walls
+        finish_walls(self)
         self.finish_roofs()
         self._building_pois()
         return write_district(self)
@@ -969,6 +976,10 @@ def write_kit():
     for path, (style, name) in sorted(KIT_MODULES.items()):
         full = os.path.join(ASSETS, path)
         if (path in POLYHAVEN_PROTECTED or path in BLENDER_HERO_PROTECTED) and os.path.exists(full):
+            continue
+        if kit.is_hand_modelled(style, name):
+            if not os.path.exists(full):
+                raise FileNotFoundError(f"{path}: run tools/blender/houses/town_fronts.py {style}")
             continue
         if style == "collision":
             if name.startswith("stair_"):

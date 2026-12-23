@@ -43,6 +43,7 @@ constexpr float MAX_STEP = 0.3f;
 constexpr float FOOT_RADIUS = 0.25f;
 constexpr float MIN_WALKABLE_NORMAL_Y = 0.5f;
 constexpr float ROOF_ACCESS_SHARE = 0.6f;
+constexpr float MANSARD_TOWN_ROOF_ACCESS_SHARE = 0.5f;
 constexpr float BODY_PROBE_HEIGHTS[] = {0.9f, 1.7f};
 constexpr int STREET_NODE = 0;
 constexpr float DOOR_NODE_SNAP = 0.9f;
@@ -157,7 +158,8 @@ TEST("Karten: jede Haustuer offen, stufenlos begehbar und ans Strassennetz angeb
         }
         CHECK_EQ(open, doors);
         CHECK_EQ(linked, doors);
-        CHECK(float(roofs) >= ROOF_ACCESS_SHARE * float(sc.buildings.size()));
+        const float roofShare = game::MapId(i) == game::MapId::Innenstadt ? MANSARD_TOWN_ROOF_ACCESS_SHARE : ROOF_ACCESS_SHARE;
+        CHECK(float(roofs) >= roofShare * float(sc.buildings.size()));
         CHECK_EQ(roofsReached, roofs);
     }
 }
@@ -608,10 +610,58 @@ TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen
             maxFloors = std::max(maxFloors, b.floors);
             if (b.floors >= 5) ++tall;
         }
-        CHECK(maxFloors >= 8);
+        const bool palaceTown = game::MapId(i) == game::MapId::Innenstadt;
+        CHECK(maxFloors >= (palaceTown ? 6 : 8));
         CHECK(tall >= 400u);
         CHECK(sc.lights.size() < 60000u);
     }
+}
+
+namespace {
+constexpr float HOUSE_BAY = 3.0f;
+constexpr size_t TOWN_FRONT_TRIANGLES_PER_BAY = 1100;
+
+mm::GlbAsset townPiece(const std::string& family, const std::string& piece) {
+    mm::GlbAsset asset;
+    const std::string path = game::resolveAssetPath("models/env/kit/" + family + "/" + piece + ".glb");
+    CHECK(!path.empty());
+    CHECK(mm::loadGlbAsset(path, asset));
+    return asset;
+}
+
+bool triangleTouches(const mm::MeshData& mesh, size_t first, Vec3 lo, Vec3 hi) {
+    Vec3 triangleLo{1e9f, 1e9f, 1e9f}, triangleHi{-1e9f, -1e9f, -1e9f};
+    for (size_t k = 0; k < 3; ++k) {
+        const mm::MeshVertex& v = mesh.vertices[mesh.indices[first + k]];
+        const Vec3 p{v.px, v.py, v.pz};
+        triangleLo = {std::min(triangleLo.x, p.x), std::min(triangleLo.y, p.y), std::min(triangleLo.z, p.z)};
+        triangleHi = {std::max(triangleHi.x, p.x), std::max(triangleHi.y, p.y), std::max(triangleHi.z, p.z)};
+    }
+    return triangleLo.x < hi.x && triangleHi.x > lo.x && triangleLo.y < hi.y && triangleHi.y > lo.y && triangleLo.z < hi.z && triangleHi.z > lo.z;
+}
+}  // namespace
+
+TEST("Stadthaeuser: modellierte Fronten halten Breite und Budget ein, und die Haustuer bleibt frei") {
+    for (const std::string family : {"palace", "residence", "minster"})
+        for (int bays = 2; bays <= 7; ++bays) {
+            const std::string suffix = "_" + std::to_string(bays);
+            const float width = HOUSE_BAY * float(bays), doorCentre = HOUSE_BAY * (float(bays / 2) + 0.5f);
+            for (const char* piece : {"front_ground_40", "front_ground_34", "side_ground_40", "side_ground_34", "front_nobile", "front_mid", "front_attic"}) {
+                const mm::GlbAsset asset = townPiece(family, piece + suffix);
+                const bool hasDoor = std::string(piece).rfind("front_ground", 0) == 0;
+                size_t triangles = 0, doorBlockers = 0;
+                for (const mm::GlbPrimitive& primitive : asset.primitives) {
+                    const mm::MeshData& mesh = primitive.mesh;
+                    triangles += mesh.indices.size() / 3;
+                    for (const mm::MeshVertex& v : mesh.vertices) CHECK(v.px > -0.5f && v.px < width + 0.5f && std::isfinite(v.py));
+                    for (size_t i = 0; hasDoor && i + 2 < mesh.indices.size(); i += 3)
+                        doorBlockers += triangleTouches(mesh, i, {doorCentre - 0.75f, 0.1f, -0.4f}, {doorCentre + 0.75f, 2.3f, 0.3f});
+                }
+                CHECK(triangles > 0u);
+                CHECK(triangles <= TOWN_FRONT_TRIANGLES_PER_BAY * size_t(bays));
+                CHECK_EQ(doorBlockers, size_t(0));
+            }
+        }
 }
 
 TEST("Karten: handmodellierte Bezirke sind ueber begehbare Himmelsbruecken in der Hoehe verbunden") {
