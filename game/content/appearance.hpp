@@ -28,11 +28,11 @@ struct SpeciesFigure {
 };
 constexpr SpeciesFigure speciesFigure(Species s) {
     switch (s) {
-        case Species::Elf: return {1.06f, 0.92f, 1.06f};
+        case Species::Elf: return {1.06f, 0.92f, 0.98f};
         case Species::Dwarf: return {0.78f, 1.38f, 1.30f};
         case Species::Ratfolk: return {0.94f, 1.0f, 1.08f};
         case Species::Automaton: return {1.04f, 1.08f, 1.09f};
-        default: return {1.0f, 1.03f, 1.10f};
+        default: return {1.0f, 1.03f, 0.97f};
     }
 }
 

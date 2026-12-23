@@ -289,7 +289,8 @@ vec3 paintedMetal(Surface s, vec3 V, float level) {
   float streak = smoothstep(0.40, 0.62, R.y) * (1.0 - smoothstep(0.70, 0.92, R.y));
   float gloss = 1.0 - smoothstep(0.25, 0.75, s.rough);
   vec3 dark = s.albedo * vec3(0.24, 0.17, 0.15), bright = s.albedo * 0.95;
-  vec3 hot = min(s.albedo * 1.7 + vec3(0.16, 0.13, 0.09), vec3(1.0));
+  float paleness = clamp(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) * 4.0, 0.25, 1.0);
+  vec3 hot = min(s.albedo * 1.7 + vec3(0.16, 0.13, 0.09) * paleness, vec3(1.0));
   return mix(mix(dark, bright, upper), hot, streak * mix(0.35, 1.0, gloss)) * level;
 }
 void shadePainted(Surface s, vec3 wp, float softness, out vec3 direct, out vec3 ambient) {

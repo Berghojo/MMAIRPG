@@ -6168,7 +6168,7 @@ struct FaceMeasures {
 FaceMeasures measureFace(const game::HumanBody& body) {
     constexpr size_t CHIN_VERTEX = 1170, MOUTH_VERTEX = 521, NOSE_BASE_VERTEX = 373;
     constexpr float MIDLINE = 0.0015f, HAIRLINE_TILT_DEGREES = 35.0f, FOREHEAD_FROM_EYES = 0.01f, FACE_DEPTH = 0.055f, FOREHEAD_DEPTH = 0.05f;
-    constexpr float CHEEK_ABOVE_EYES = 0.02f, BELOW_EYES_FOR_HEAD = 0.02f, HEAD_WIDTH_DEPTH = 0.06f;
+    constexpr float CHEEK_ABOVE_EYES = 0.02f, BELOW_EYES_FOR_HEAD = 0.0176f, HEAD_WIDTH_DEPTH = 0.0529f;
     std::vector<mm::Vec3> points;
     for (const mm::MeshVertex& v : body.body.vertices) points.push_back({v.px, v.py, v.pz});
     const mm::Vec3 eyes = (body.eyeCentre[0] + body.eyeCentre[1]) * 0.5f;
@@ -6218,8 +6218,8 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.22553f, 0.13751f},
-                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.23713f, 0.15576f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.19887f, 0.12126f},
+                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.20910f, 0.13735f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};

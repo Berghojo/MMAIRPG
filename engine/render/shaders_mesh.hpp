@@ -621,6 +621,7 @@ const float CARVED_MOUTH_AO = 0.1;
 const vec3 CARVED_STUBBLE = vec3(0.56, 0.52, 0.54);
 const vec3 MOUTH_DARK = vec3(0.045, 0.012, 0.012);
 const float BROW_COLOUR_SHARE = 1.9;
+const float FAIR_BROW_DARKENING = 5.0;
 bool carvedHead(int type) { return (type == 4 || type == 11) && v_uv.x > CARVED_HEAD_UV; }
 /** A carved head brings its own painting: v_uv.x = 2 + 2 * layer + 0..1 across the front view. */
 const float MIDDLE_OF_FACE = 0.004;
@@ -629,7 +630,7 @@ void paintCarvedHead(inout Surface s, int type) {
   if (int(layer) >= u_headPaintLayers) return;
   vec4 paint = texture(u_headPaint, vec3(max(v_uv.x - 2.0 - 2.0 * layer, MIDDLE_OF_FACE), v_uv.y, layer));
   s.albedo *= paint.rgb * 2.0;
-  if (type == 4) s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE, paint.a);
+  if (type == 4) s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE / (1.0 + FAIR_BROW_DARKENING * v_browCol.g), paint.a);
 }
 const float CARVED_EDGE_LIGHT = 0.34;
 const float CARVED_CREASE = 0.60;
