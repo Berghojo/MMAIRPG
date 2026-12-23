@@ -142,7 +142,7 @@ def build_beard(face, name, lod):
         moustache = in_moustache(side, down)
         at_chin = smoothstep(CHIN + 0.024, CHIN, down) * smoothstep(0.040, 0.008, side)
         length = (0.0062 if moustache else style["length"] + style["chin"] * at_chin) * (0.75 + 0.5 * spread(i, 0.11))
-        flow = growth(side, sign, down) + Vector((0.34 * (spread(i, 0.71) - 0.5), 0.0, 0.0))
+        flow = growth(side, sign, down) + Vector(((0.12 if moustache else 0.34) * (spread(i, 0.71) - 0.5), 0.0, 0.0))
         points = strand(face, root, normal, flow, length, style["lift"] * (0.65 + 0.7 * spread(i, 0.53)), detail["steps"])
         if points is None:
             continue

@@ -1263,6 +1263,47 @@ constexpr FaceSliderValue SCHUETZIN_FACE[] = {
     {SL_EYE_SHADOW, 0.86f},
 };
 
+constexpr FaceSliderValue BOLLWERK_MAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.62f}, {SL_JAW, 0.70f}, {SL_JAW_TAPER, 0.48f}, {SL_CHIN_JUT, 0.66f},
+    {SL_BROWS, 0.76f}, {SL_BROW_HEIGHT, 0.30f}, {SL_BROW_DEPTH, 0.72f}, {SL_EYE_SIZE, 0.70f},
+    {SL_EYE_OPEN, 0.32f}, {SL_NOSE_WIDTH, 0.40f}, {SL_NOSE_BRIDGE, 0.70f}, {SL_NOSE_LENGTH, 0.42f},
+    {SL_JOWL_SLIM, 0.44f},
+};
+
+constexpr FaceSliderValue FELDSCHER_MAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.40f}, {SL_FOREHEAD, 0.60f}, {SL_JAW, 0.44f}, {SL_CHIN_LENGTH, 0.60f},
+    {SL_CHEEKBONES, 0.70f}, {SL_CHEEKS, 0.34f}, {SL_BROW_LEVEL, 0.50f}, {SL_BROW_HEIGHT, 0.48f},
+    {SL_EYE_TILT, 0.52f}, {SL_EYE_OPEN, 0.48f}, {SL_NOSE_LENGTH, 0.50f}, {SL_NOSE_BRIDGE, 0.66f},
+    {SL_NOSE_TIP, 0.46f}, {SL_MOUTH_WIDTH, 0.40f},
+};
+
+constexpr FaceSliderValue KLINGE_MAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.36f}, {SL_JAW, 0.42f}, {SL_JAW_TAPER, 0.86f}, {SL_CHIN_LENGTH, 0.46f},
+    {SL_CHEEKBONES, 0.80f}, {SL_CHEEKS, 0.28f}, {SL_BROW_LEVEL, 0.24f}, {SL_BROW_HEIGHT, 0.30f},
+    {SL_EYE_OPEN, 0.28f}, {SL_EYE_TILT, 0.90f}, {SL_NOSE_WIDTH, 0.14f}, {SL_NOSE_LENGTH, 0.40f},
+    {SL_LIP_UPPER, 0.18f}, {SL_LIP_LOWER, 0.24f},
+};
+
+constexpr FaceSliderValue BOLLWERK_WOMAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.52f}, {SL_JAW, 0.42f}, {SL_JAW_TAPER, 0.62f}, {SL_CHIN_JUT, 0.62f},
+    {SL_CHEEKBONES, 0.66f}, {SL_BROWS, 0.66f}, {SL_BROW_LEVEL, 0.36f}, {SL_BROW_HEIGHT, 0.36f},
+    {SL_EYE_SIZE, 0.76f}, {SL_NOSE_BRIDGE, 0.62f}, {SL_NOSE_LENGTH, 0.44f}, {SL_MOUTH_WIDTH, 0.50f},
+};
+
+constexpr FaceSliderValue FELDSCHER_WOMAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.50f}, {SL_FOREHEAD, 0.56f}, {SL_JAW, 0.20f}, {SL_CHIN_LENGTH, 0.42f},
+    {SL_CHEEKS, 0.64f}, {SL_BROW_LEVEL, 0.60f}, {SL_BROW_HEIGHT, 0.56f}, {SL_EYE_SIZE, 0.92f},
+    {SL_EYE_OPEN, 0.46f}, {SL_EYE_TILT, 0.54f}, {SL_NOSE_LENGTH, 0.30f}, {SL_NOSE_TIP, 0.70f},
+    {SL_MOUTH_WIDTH, 0.38f},
+};
+
+constexpr FaceSliderValue KLINGE_WOMAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.34f}, {SL_JAW, 0.22f}, {SL_JAW_TAPER, 0.90f}, {SL_CHIN_LENGTH, 0.56f},
+    {SL_CHEEKBONES, 0.82f}, {SL_CHEEKS, 0.36f}, {SL_BROW_LEVEL, 0.30f}, {SL_BROW_HEIGHT, 0.44f},
+    {SL_EYE_OPEN, 0.26f}, {SL_EYE_TILT, 0.92f}, {SL_NOSE_WIDTH, 0.16f}, {SL_NOSE_LENGTH, 0.44f},
+    {SL_LIP_UPPER, 0.56f}, {SL_LIP_LOWER, 0.66f},
+};
+
 template <size_t N>
 void applyFace(Appearance& look, const FaceSliderValue (&face)[N]) {
     for (const FaceSliderValue& entry : face) look.set(entry.slider, entry.value);
@@ -1306,7 +1347,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 1.0f), sl(SL_WEIGHT, 0.38f), sl(SL_HEIGHT, 1.0f), sl(SL_SHOULDERS, 1.0f), sl(SL_CHEST, 1.0f), sl(SL_WAIST, 0.34f), sl(SL_LEGS, 0.60f), sl(SL_HEAD, 0.22f);
             applyFace(p, SCHUETZE_FACE);
-            sl(SL_JAW, 0.62f);
+            applyFace(p, BOLLWERK_MAN_TRAITS);
             st(SC::Hair, int(Hair::Cropped));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
             wear({IT_PLATED_HORN, IT_GREAVES, IT_PLATE_BOOTS, IT_WINGED_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
@@ -1317,6 +1358,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.88f), sl(SL_MUSCLE, 0.84f), sl(SL_WEIGHT, 0.14f), sl(SL_HEIGHT, 0.85f), sl(SL_SHOULDERS, 0.50f), sl(SL_ARMS, 0.44f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f), sl(SL_AGE, 0.18f);
             applyFace(p, SCHUETZIN_FACE);
+            applyFace(p, BOLLWERK_WOMAN_TRAITS);
             sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.82f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
@@ -1328,6 +1370,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.92f), sl(SL_WEIGHT, 0.08f), sl(SL_MUSCLE, 0.58f), sl(SL_HEIGHT, 0.5f), sl(SL_AGE, 0.18f);
             applyFace(p, SCHUETZIN_FACE);
+            applyFace(p, FELDSCHER_WOMAN_TRAITS);
             sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.20f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.80f), sl(SL_SHOULDERS, 0.36f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.88f), sl(SL_HEAD, 0.36f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
@@ -1339,7 +1382,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.90f), sl(SL_WEIGHT, 0.3f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.84f), sl(SL_CHEST, 0.92f), sl(SL_WAIST, 0.24f), sl(SL_ARMS, 0.78f), sl(SL_LEGS, 0.60f), sl(SL_HEAD, 0.24f), sl(SL_AGE, 0.18f);
             applyFace(p, SCHUETZE_FACE);
-            sl(SL_JAW, 0.54f);
+            applyFace(p, FELDSCHER_MAN_TRAITS);
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
             wear({IT_FIELD_COAT, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_ROUNDED_PAULDRONS, IT_AETHER_PACK, IT_LANTERN_STAFF});
@@ -1350,7 +1393,8 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.72f), sl(SL_WEIGHT, 0.05f), sl(SL_HEIGHT, 0.55f);
             applyFace(p, SCHUETZIN_FACE);
-            sl(SL_EYE_TILT, 0.74f), sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.36f);
+            applyFace(p, KLINGE_WOMAN_TRAITS);
+            sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.68f), sl(SL_CHEST, 0.78f), sl(SL_SHOULDERS, 0.38f), sl(SL_ARMS, 0.42f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.36f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Ponytail));
             wear({IT_LEATHER_BUSTIER, IT_BLADE_PAULDRONS, IT_GARTER_GREAVES, IT_PLATED_THIGH_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
@@ -1361,7 +1405,7 @@ Appearance archetypeAppearance(Archetype a) {
             p.species = Species::Human;
             sl(SL_BUILD, 0.06f), sl(SL_MUSCLE, 0.96f), sl(SL_WEIGHT, 0.2f), sl(SL_HEIGHT, 0.72f), sl(SL_SHOULDERS, 0.90f), sl(SL_CHEST, 0.96f), sl(SL_WAIST, 0.20f), sl(SL_ARMS, 0.82f), sl(SL_LEGS, 0.60f), sl(SL_HEAD, 0.22f), sl(SL_AGE, 0.18f);
             applyFace(p, SCHUETZE_FACE);
-            sl(SL_JAW, 0.46f);
+            applyFace(p, KLINGE_MAN_TRAITS);
             st(SC::Hair, int(Hair::SweptBack));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_LEATHER_ARMOUR, IT_CRESTED_PAULDRONS, IT_PLATED_TROUSERS, IT_SPLINT_BOOTS, IT_CLEAVER, IT_OFF_CLEAVER});
