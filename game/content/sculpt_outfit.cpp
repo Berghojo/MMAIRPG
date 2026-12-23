@@ -2021,6 +2021,7 @@ void dressOutfit(Sculptor& S) {
         const char* beardAsset = fh == FacialHair::GroomedBeard ? "beard_groomed"
                                  : fh == FacialHair::FullBeard  ? "beard_full"
                                  : fh == FacialHair::Goatee     ? "beard_goatee"
+                                 : fh == FacialHair::ShortBeard ? "beard_short"
                                                                 : nullptr;
         if (!beardAsset || !emitHairAsset(S, beardAsset)) o.facialHair(HAIR, fh);
     }

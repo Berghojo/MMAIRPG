@@ -567,6 +567,8 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
   return (fillDiff + fillSpec + metalEnv + rimLight + skinSss) * strength * hemiLift * (0.46 + 0.54 * s.ao);
 }
 )" + R"(
+const float STUBBLE_COVERAGE = 0.6;
+const float GROWN_BEARD_COVERAGE = 0.92;
 const float UNDERWEAR_EDGE_RANGE = 0.012;
 const float UNDERWEAR_PIPING_WIDTH = 0.0016;
 const float UNDERWEAR_PIPING_ALBEDO = 0.13;
@@ -699,7 +701,8 @@ void main() {
       vec2 stubbleCell = v_tri.xy * 900.0 + v_tri.z * 700.0;
       float grain = 0.5 + 0.5 * th_noised(stubbleCell).x;
       float resolved = 1.0 - smoothstep(0.5, 1.2, length(fwidth(stubbleCell)));
-      float st = clamp(v_beard, 0.0, 1.0) * 0.6 * mix(1.0, 0.35 + 1.1 * grain, resolved);
+      float coverage = mix(STUBBLE_COVERAGE, GROWN_BEARD_COVERAGE, smoothstep(0.72, 0.95, v_beard));
+      float st = clamp(v_beard, 0.0, 1.0) * coverage * mix(1.0, 0.35 + 1.1 * grain, resolved);
       s.albedo = mix(s.albedo, v_browCol * 0.85 + 0.003, clamp(st, 0.0, 1.0));
       s.rough = mix(s.rough, 0.75, st);
       s.translucency *= 1.0 - 0.8 * st;

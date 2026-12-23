@@ -143,6 +143,12 @@ void writeJointFrame(std::ofstream& f, const char* name, int bone, const Mat4& b
 }
 
 bool writeBodyRig(const game::HumanBody& hb, const std::string& path) { return writeJoints(hb, path, writeJointPosition); }
+bool writeHeadLayout(const game::HumanBody& hb, const std::string& path) {
+    std::ofstream f(path);
+    f << hb.eyeMid.y << ' ' << hb.eyeMid.z << ' ' << hb.sx << ' ' << hb.syUp << ' ' << hb.syLow << ' ' << hb.szFront << ' ' << hb.szBack << '\n';
+    return bool(f);
+}
+
 bool writeBodyFrames(const game::HumanBody& hb, const std::string& path) { return writeJoints(hb, path, writeJointFrame); }
 
 std::vector<Mat4> bodySkinning(const game::HumanBody& hb, const Pose* pose) {
@@ -180,7 +186,7 @@ bool writeBodyObj(const game::Appearance& look, const std::string& path, const P
         f << '\n';
     }
     return bool(f) && bool(linear) && writeBodyParts(body, path + ".parts") && writeBodyWeights(body, path + ".weights") &&
-           writeBodyRig(hb, path + ".bones") && writeBodyFrames(hb, path + ".frames");
+           writeBodyRig(hb, path + ".bones") && writeBodyFrames(hb, path + ".frames") && writeHeadLayout(hb, path + ".head");
 }
 
 int roleOf(const std::string& s) {
