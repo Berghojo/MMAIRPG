@@ -77,6 +77,11 @@ README.md (German) describes features and architecture; this file covers how to 
   carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
   Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 13 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
   `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
+- All five races stand on the same MakeHuman body (`speciesFigure`: stature, girth, head), so clothes and class sets fit everyone. Ratfolk are drawn as fur
+  (`paintFur`, shaders_mesh.hpp; bare hands and feet in vertex byte r) and get tail and claws, automatons get rigid brass plates over the drawn-in rubber body:
+  `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
+  moves every vertex with the nearest skin of its bone. Rebuild them after reshaping the body (steps in races.py). Any race in any class outfit:
+  `--volk ratte|automat-w|zwerg-m|... --showcase <0..7> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
 - Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and world are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
   and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation, city and PBR
@@ -87,7 +92,7 @@ README.md (German) describes features and architecture; this file covers how to 
   `IT_MARKSMAN_*`, `IT_BULWARK_*`, `IT_MEDIC_*`, `IT_SHADE_*` (coat, trousers, boots, pauldrons), exported for both bodies by
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
-  They fit the MakeHuman body only: ratfolk and automatons fall back to the plain sculpted piece of the item.
+  Every race can wear them.
 - Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
   `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
   `wearClassSet`; pieces bring their own colours (`classSetColour`) unless the player recolours them.

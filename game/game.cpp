@@ -360,6 +360,7 @@ Appearance Game::appearanceOf(Archetype a) const {
     Appearance look;
     if (a == Archetype::Default && !opts_.showcaseLook.empty() && parseLook(opts_.showcaseLook, look)) return look;
     look = archetypeAppearance(a);
+    if (Appearance people; int(a) < CLASS_LOOKS && parseLook(opts_.showcasePeople, people)) look = dressedAs(people, look);
     wearClassSet(look, opts_.classSet);
     if (opts_.showcaseNaked) look.equipment = {};
     return look;

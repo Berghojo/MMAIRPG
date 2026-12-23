@@ -102,6 +102,7 @@ void usage() {
         "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
         "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w (nackt), /FRISUR oder /BART dahinter\n"
+        "  --volk <name>             Klassenfiguren als dieses Volk (Namen wie bei --look), in ihrer Ausruestung\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
         "  --licht <spieltest|voll>  Spieltest-Licht (Standard): nur Umgebungslicht und Albedo, ohne Sonne, Schatten, SSAO,\n"
@@ -218,6 +219,7 @@ Args parse(int argc, char** argv) {
             a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
         }
         else if (k == "--look") a.game.showcaseLook = val();
+        else if (k == "--volk") a.game.showcasePeople = val();
         else if (k == "--ohne-figur") a.game.showcaseHidden = true;
         else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
         else if (k == "--studio") a.game.studio = true;

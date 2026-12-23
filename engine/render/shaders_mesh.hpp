@@ -809,6 +809,35 @@ vec3 paintedNormal(int type) {
   return facetNormal(smoothNormal, v_world, style.facet * share);
 }
 
+const vec3 BARE_PAW = vec3(0.50, 0.235, 0.205);
+const vec3 FUR_TINT = vec3(0.72, 0.74, 0.80);
+const float FUR_MUSCLE = 1.0;
+const float FUR_FEMININE_MUSCLE = 1.7;
+/** Short fur over the muscles: strokes along the limbs, a paler chest and belly, bare hands and feet. */
+void paintFur(inout Surface s, inout vec3 N, inout vec3 paintedForm) {
+  float muscle = mod(floor(v_surface.w * 0.5), 256.0) / 255.0;
+  vec3 smoothNormal = N;
+  paintedForm = N;
+  if (muscle > 0.0) {
+    float strength = muscle * (v_detail.x < 0.5 ? FUR_FEMININE_MUSCLE : FUR_MUSCLE);
+    vec2 relief = texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy;
+    paintedForm = muscledNormal(smoothNormal, v_axisX, v_axisY, normalize(v_triN), unpackTangent(relief, strength));
+    N = paintedForm;
+  }
+  float groove = pow(clamp(dot(normalize(paintedForm), smoothNormal), 0.0, 1.0), PAINTED_GROOVE_POWER);
+  vec3 bindNormal = normalize(v_triN);
+  float onTrunk = 1.0 - smoothstep(0.10, 0.17, abs(v_tri.x));
+  float pale = smoothstep(0.25, 0.85, bindNormal.z) * onTrunk * smoothstep(0.82, 0.95, v_tri.y);
+  float around = abs(bindNormal.z) > 0.6 ? v_tri.x : v_tri.z;
+  float stroke = th_noised(vec2(around * 170.0 + v_tri.y * 14.0, v_tri.y * 34.0)).x;
+  float tuft = th_noised(vec2(around * 30.0 - v_tri.y * 6.0, v_tri.y * 16.0)).x;
+  vec3 fur = s.albedo * FUR_TINT * (1.0 + 0.07 * smoothstep(0.1, 0.5, stroke) - 0.08 * smoothstep(0.1, 0.5, -stroke) + 0.05 * tuft);
+  fur = mix(fur, fur * 1.45 + vec3(0.030, 0.022, 0.016), pale);
+  float bare = smoothstep(0.35, 0.75, v_beard + 0.12 * stroke);
+  s.albedo = mix(fur, BARE_PAW * brushTone(v_tri), bare) * mix(PAINTED_GROOVE, vec3(1.0), groove);
+  s.rough = mix(0.9, 0.55, bare);
+}
+
 void main() {
   vec3 N = normalize(v_normal);
   vec3 paintedForm = vec3(0.0);
@@ -957,6 +986,10 @@ void main() {
     }
     s.translucency = 0.18;
     if (painted) shadeCarving(s, CARVED_EDGE_LIGHT);
+  } else if (type == 11 && v_detail.x >= 0.0) {
+    paintFur(s, N, paintedForm);
+    s.translucency = 0.1;
+    if (v_surface.w < 512.0) underwear = paintUnderwear(s, N, skinNb);
   } else if (type == 11) {
     if (painted) {
       s.albedo *= brushTone(v_tri);
@@ -1136,9 +1169,9 @@ void main() {
   }
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
   if (type <= 3 && painted) paintMaterial(s);
-  s.N = !painted ? styleNormal(N) : type == 4 && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
+  s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
-  if (painted && (type == 4 || type == 10)) g_styleRimMask = 0.0;
+  if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (painted && (type == 4 || type == 9)) s.albedo *= PAINTED_FIGURE_DEPTH;

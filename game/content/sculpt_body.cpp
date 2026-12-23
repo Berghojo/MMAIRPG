@@ -5,6 +5,7 @@
 
 #include "game/content/meshes.hpp"
 #include "game/content/sculpt.hpp"
+#include "game/content/carved_body.hpp"
 #include "game/content/carved_head.hpp"
 
 namespace game::sculpt {
@@ -282,9 +283,11 @@ Face Face::of(const Appearance& a, const Physique& ph) {
 
 // ------------------------------------------------------------------ sculptor basics
 
+constexpr float CLOTHES_OVER_PLATES = 0.010f;
+
 Sculptor::Sculptor(const Appearance& a) : look(a) {
     look.sanitize();
-    if (human() && humanBodyAvailable()) {
+    if (humanBodyAvailable()) {
         mh = buildHumanBody(look);
         B = mh->bind;
     } else {
@@ -292,13 +295,14 @@ Sculptor::Sculptor(const Appearance& a) : look(a) {
     }
     ph = Physique::of(look);
     carvedHead = hasCarvedHead(look);
+    carvedBody = hasCarvedBody(look);
     face = Face::of(look, ph);
     const float base = rat() ? 1.04f : automaton() ? 1.02f : 1.0f;
     headScale = base * (1 + 0.07f * look.c(SL_HEAD)) * (1 - 0.025f * ph.fem);
     if (mh) headScale = mh->headScale();
     for (int s = 0; s < 2; ++s) {
-        mechArm[s] = automaton() || look.prosthetic(ProstheticSlot(P_ARM_L + s)) > 0;
-        mechLeg[s] = automaton() || look.prosthetic(ProstheticSlot(P_LEG_L + s)) > 0;
+        mechArm[s] = (automaton() && !carvedBody) || look.prosthetic(ProstheticSlot(P_ARM_L + s)) > 0;
+        mechLeg[s] = (automaton() && !carvedBody) || look.prosthetic(ProstheticSlot(P_LEG_L + s)) > 0;
     }
     const uint64_t h = look.hash();
     seed = uint32_t(h ^ (h >> 32)) | 1u;
@@ -902,13 +906,13 @@ void Sculptor::ratHead() {
 }
 
 void Sculptor::skin() {
-    if (automaton()) return;  // everything visible is chassis
     if (mh) {  // the MakeHuman mesh is the skin; its field stays as an invisible proxy for occlusion
         const int px = layer(SKIN, 0.011f);
         layers[I(px)].proxy = true;
         add(px, fieldShape(mh->field, 0xffffffffu, 0, r.chest));
         return;
     }
+    if (automaton()) return;
     const int hd = r.head;
     const int h = layer(SKIN, rat() ? 0.0035f : 0.003f);
     layers[I(h)].proxy = carvedHead;
@@ -1147,6 +1151,11 @@ void Sculptor::automatonHead() {
 }
 
 void Sculptor::automatonChassis() {
+    if (carvedBody) {
+        clothOffset = CLOTHES_OVER_PLATES;
+        if (!carvedHead) automatonHead();
+        return;
+    }
     const Appearance& a = look;
     const float p = a.s(SL_PLATING), pl = 0.004f + 0.012f * p;
     clothOffset = pl + 0.005f;
@@ -1350,7 +1359,7 @@ void Sculptor::mechLegPart(int side, int model, bool fullLeg) {
 void Sculptor::prosthetics() {
     const Appearance& a = look;
     const int hd = r.head;
-    if (!automaton())
+    if (!automaton() || carvedBody)
         for (int s = 0; s < 2; ++s) {
             if (const int m = a.prosthetic(ProstheticSlot(P_ARM_L + s))) mechArmPart(s, m, false);
             if (const int m = a.prosthetic(ProstheticSlot(P_LEG_L + s))) mechLegPart(s, m, false);

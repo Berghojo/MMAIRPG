@@ -18,7 +18,7 @@ namespace game {
 enum CharSlot { SKIN = 0, CLOTH, CLOTH2, LEATHER, METAL, TRIM, EYES, GLOW, HAIR, FLESH, LIPS, LASH, SLOT_COUNT };
 
 enum class Species : uint8_t { Human, Automaton, Ratfolk, Elf, Dwarf, Count };
-/** Species that share the human body mesh, its skin, clothes and hair. */
+/** Species with human skin and hair. All species stand on the same body mesh and share its clothes. */
 constexpr bool hasHumanBody(Species s) { return s == Species::Human || s == Species::Elf || s == Species::Dwarf; }
 constexpr uint8_t HUMAN_BODIED = 1 << int(Species::Human) | 1 << int(Species::Elf) | 1 << int(Species::Dwarf);
 
@@ -30,6 +30,8 @@ constexpr SpeciesFigure speciesFigure(Species s) {
     switch (s) {
         case Species::Elf: return {1.06f, 0.90f, 0.95f};
         case Species::Dwarf: return {0.78f, 1.36f, 1.24f};
+        case Species::Ratfolk: return {0.94f, 0.97f, 1.0f};
+        case Species::Automaton: return {1.04f, 1.05f, 1.0f};
         default: return {};
     }
 }
@@ -170,6 +172,8 @@ const char* presetName(Species s, int index);
 Appearance nakedAppearance(Species s, bool feminine);
 /** A look from the command line: an encoded hex record, or a naked default by name
  * ("mensch-w", "mensch-m", "ratte", "automat"). */
+/** The body, head and natural colours of `wearer` in the clothes, weapons and dye of `outfit`. */
+Appearance dressedAs(const Appearance& wearer, const Appearance& outfit);
 bool parseLook(const std::string& text, Appearance& out);
 
 /** Linear-space material of one slot. `type` selects the procedural shading in the dynamic shader. */

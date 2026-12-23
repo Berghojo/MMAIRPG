@@ -86,7 +86,7 @@ struct HeadPlacement {
 };
 
 constexpr float HEAD_SIZE_RANGE = 0.07f;
-constexpr float MACHINE_HEAD_SIZE = 0.97f, RAT_HEAD_SIZE = 1.22f;
+constexpr float MACHINE_HEAD_SIZE = 0.97f, RAT_HEAD_SIZE = 1.22f, RAT_ON_BODY = 1.13f;
 constexpr Vec3 EYE_LINE{0, 44.0f, -48.0f};
 
 HeadPlacement placementOf(const Sculptor& S) {
@@ -95,7 +95,7 @@ HeadPlacement placementOf(const Sculptor& S) {
     if (S.mh) {
         const auto& fit = humanConceptFit();
         place.scale = (fit[0].headScale * S.ph.fem + fit[1].headScale * (1.0f - S.ph.fem)) * (1.0f + HEAD_SIZE_RANGE * S.look.c(SL_HEAD)) *
-                      speciesFigure(S.look.species).head;
+                      speciesFigure(S.look.species).head * (S.look.species == Species::Ratfolk ? RAT_ON_BODY : 1.0f);
         place.tip = (S.mh->eyeCentre[0] + S.mh->eyeCentre[1]) * 0.5f - EYE_LINE * (place.scale * MILLIMETRE);
         place.tip.x = 0;
         return place;
@@ -252,7 +252,7 @@ MeshData faceMesh(const Sculptor& S, const HeadPlacement& place, const CarvedPar
         const CarvedVertex& v = mesh.vertices[i];
         const float jawHeight = place.aboveJawLine(v.pos);
         Vec3 position = place.world(v.pos), normal = v.normal;
-        if (S.mh) {
+        if (S.mh && !S.automaton()) {
             position = settledOnNeck(S, position, jawHeight);
             const float onto = 1.0f - smooth(SEAM_ENDS, SEAM_STARTS, jawHeight);
             if (onto > 0) normal = mm::normalize(normal * (1.0f - onto) + bodyNormal(S, position) * onto);
@@ -265,7 +265,7 @@ MeshData faceMesh(const Sculptor& S, const HeadPlacement& place, const CarvedPar
         out.vertices.push_back(rendered(v, position, normal));
         if (bearded) out.vertices.back().r = uint8_t(std::lround(255.0f * stubbleShare(place, v.pos)));
     }
-    if (S.mh) keepTriangles(out, dropped);
+    if (S.mh && !S.automaton()) keepTriangles(out, dropped);
     return out;
 }
 
@@ -365,12 +365,12 @@ std::optional<CarvedAsset> parseCarvedAsset(std::vector<uint8_t> bytes) {
     return asset;
 }
 
-const CarvedAsset* cachedCarvedAsset(const std::string& name) {
+const CarvedAsset* cachedCarvedAsset(const std::string& name, const std::string& folder) {
     static std::mutex guard;
     static std::map<std::string, std::optional<CarvedAsset>> loaded;
     const std::lock_guard<std::mutex> lock(guard);
-    auto known = loaded.find(name);
-    if (known == loaded.end()) known = loaded.emplace(name, parseCarvedAsset(mm::readFileBytes(modelAssetDir() + "/heads/" + name + ".mmh"))).first;
+    auto known = loaded.find(folder + "/" + name);
+    if (known == loaded.end()) known = loaded.emplace(folder + "/" + name, parseCarvedAsset(mm::readFileBytes(modelAssetDir() + "/" + folder + "/" + name + ".mmh"))).first;
     return known->second ? &*known->second : nullptr;
 }
 

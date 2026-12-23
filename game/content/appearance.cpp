@@ -232,11 +232,10 @@ Offhand Appearance::offhand() const { return item(EQ_OFFHAND) ? Offhand(itemInfo
 
 float Appearance::heightScale() const {
     constexpr float STATURE_OF_SHORTER_TORSO = 1.045f;
-    const float base = species == Species::Automaton ? 1.06f : species == Species::Ratfolk ? 0.92f : STATURE_OF_SHORTER_TORSO;
     // MakeHuman bodies are fitted to the rig's hip height, which makes the feminine base mesh (shorter legs
     // relative to its stature) about 1.82 m against 1.76 m for the masculine one: scale it back to ~1.69 m
-    const float fem = hasHumanBody(species) ? std::clamp((s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f) : 0.0f;
-    return base * (1.0f + 0.07f * c(SL_HEIGHT)) * (1.0f - 0.07f * fem) * speciesFigure(species).stature;
+    const float fem = std::clamp((s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f);
+    return STATURE_OF_SHORTER_TORSO * (1.0f + 0.07f * c(SL_HEIGHT)) * (1.0f - 0.07f * fem) * speciesFigure(species).stature;
 }
 
 void Appearance::sanitize() {
@@ -614,6 +613,15 @@ bool wearStyle(Appearance& a, StyleCategory category, const char* const* names, 
 
 }  // namespace
 
+Appearance dressedAs(const Appearance& wearer, const Appearance& outfit) {
+    Appearance look = wearer;
+    look.equipment = outfit.equipment;
+    look.pieceColours = outfit.pieceColours;
+    for (ColourSlot dyed : {C_CLOTH, C_CLOTH2, C_LEATHER, C_METAL, C_TRIM, C_GLOW}) look.colours[dyed] = outfit.colours[dyed];
+    look.sanitize();
+    return look;
+}
+
 bool parseLook(const std::string& text, Appearance& out) {
     const size_t slash = text.find('/');
     const std::string name = text.substr(0, slash);
@@ -637,9 +645,12 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         const int k = a.colours[C_SKIN];
         const bool enamel = k >= 6, patina = k == 5;
         m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.42f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
-        m[FLESH] = {srgb({0.09f, 0.085f, 0.08f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
+        m[FLESH] = {srgb({0.20f, 0.175f, 0.16f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
     } else if (sp == Species::Ratfolk) {
-        m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};               // fur
+        m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};
+        m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
+        m[SKIN].hideUnderwear = a.equipment[EQ_TOP] != 0 && a.equipment[EQ_TROUSERS] != 0;
+        m[SKIN].muscleRelief = muscleDefinition(a);
         m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
         m[SKIN] = {colour(C_SKIN), 0.52f, 0, 0, 4};
@@ -659,7 +670,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     m[TRIM] = {colour(C_TRIM), a.colours[C_TRIM] == 5 ? 0.17f : 0.20f, 1, 0, 2};
     m[GLOW] = {colour(C_GLOW), 0.22f, 0, 4.2f, 0};
     m[HAIR] = {colour(C_HAIR), HAIR_ROUGHNESS, 0, 0, 9};
-    if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 4.0f, 0};
+    if (sp == Species::Automaton) m[EYES] = {colour(C_GLOW), 0.1f, 0, 0.45f, 0};
     else if (sp == Species::Ratfolk) m[EYES] = hasCarvedHead(a) ? SlotMaterial{colour(C_EYES), 0.06f, 0, 0, 10} : SlotMaterial{colour(C_EYES) * 0.18f, 0.05f, 0, 0, 0};
     else m[EYES] = {colour(C_EYES), 0.06f, 0, 0, 10};
     if (a.prosthetic(P_FACE) == FACE_OCULARS) m[EYES] = {colour(C_GLOW), 0.1f, 0, 3.0f, 0};

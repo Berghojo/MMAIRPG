@@ -11,6 +11,7 @@
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texcodec.hpp"
+#include "game/content/carved_body.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/garment_asset.hpp"
@@ -3556,6 +3557,31 @@ TEST("Ausruestung: Grundfigur nackt ohne Kleidungslagen, Voreinstellungen, Zufal
     for (int s = 0; s < game::EQ_ARMOUR_SLOTS; ++s) if (per[size_t(s)] > 0) CHECK(boss.item(game::EquipSlot(s)) != 0);  // TODO: one equipped Boss slot has no tagged layer
 }
 
+TEST("Voelker: Rattenvolk und Automaten stehen auf dem gemeinsamen Koerper und tragen die Klassensets") {
+    if (!game::humanBodyAvailable()) return;
+    for (game::Species sp : {game::Species::Ratfolk, game::Species::Automaton})
+        for (bool feminine : {false, true}) {
+            const game::Appearance bare = game::nakedAppearance(sp, feminine);
+            CHECK(game::hasCarvedBody(bare));
+            const game::CharacterModel model = game::buildCharacter(bare);
+            for (int lod = 0; lod < model.lodCount; ++lod)
+                for (const mm::MeshData& slot : model.lods[size_t(lod)].slots) {
+                    CHECK_EQ(slot.vertices.size(), slot.skin.size());
+                    for (uint32_t i : slot.indices) CHECK(i < slot.vertices.size());
+                }
+            const auto& nearest = model.lods[0].slots;
+            CHECK(!nearest[game::FLESH].indices.empty());
+            if (sp == game::Species::Automaton) CHECK(!nearest[game::TRIM].indices.empty() && !nearest[game::METAL].indices.empty());
+            for (int archetype : {0, 1, 2, 3}) {
+                const game::Appearance outfit = game::archetypeAppearance(game::Archetype(archetype));
+                const game::Appearance dressed = game::dressedAs(bare, outfit);
+                CHECK(dressed.species == sp);
+                CHECK_EQ(dressed.item(game::EQ_TOP), outfit.item(game::EQ_TOP));
+                CHECK_EQ(dressed.item(game::EQ_SHOES), outfit.item(game::EQ_SHOES));
+            }
+        }
+}
+
 TEST("Ausruestung: Zusatzglieder (Greifarm, Dampfschwanz, Manipulator) - starr, hinter dem Ruecken, schwingen mit") {
     for (game::Species sp : {game::Species::Human, game::Species::Ratfolk, game::Species::Automaton}) {
         const game::Appearance base = game::presetAppearance(sp, 0);
@@ -3580,7 +3606,7 @@ TEST("Ausruestung: Zusatzglieder (Greifarm, Dampfschwanz, Manipulator) - starr, 
                     if (inBase) continue;
                     shapes++;
                     blended += s.bone2 >= 0 && s.w2 > 0 && s.w2 < 1;
-                    behind += (s.lo.z + s.hi.z) * 0.5f < 0.02f;
+                    behind += (s.lo.z + s.hi.z) * 0.5f < S.P(S.r.chest, {}).z;
                     CHECK(s.hi.x - s.lo.x < 1.0f && s.hi.y - s.lo.y < 1.0f);
                 }
             CHECK(shapes >= 12);

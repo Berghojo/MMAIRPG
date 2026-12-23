@@ -21,7 +21,7 @@ struct CarvedVertex {
     mm::Vec3 normal;
     mm::Vec2 uv;
     float edge = 0;
-    /** Share of the jaw's turn this vertex follows. */
+    /** Share of the jaw's turn this vertex follows; in a body part (carved_body.hpp) the bone's number / 255. */
     float jaw = 0;
 };
 
@@ -55,8 +55,8 @@ struct CarvedAsset {
 };
 
 std::optional<CarvedAsset> parseCarvedAsset(std::vector<uint8_t> bytes);
-/** assets/models/heads/<name>.mmh, loaded once per process; null when missing or broken. */
-const CarvedAsset* cachedCarvedAsset(const std::string& name);
+/** assets/models/<folder>/<name>.mmh, loaded once per process; null when missing or broken. */
+const CarvedAsset* cachedCarvedAsset(const std::string& name, const std::string& folder = "heads");
 
 std::string carvedHeadName(const Appearance& look);
 /** Asset names of the hairstyle and beard of `look`; empty for none. */

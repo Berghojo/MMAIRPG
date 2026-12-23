@@ -204,6 +204,8 @@ public:
     };
     /** The head comes from assets/models/heads (carved_head.hpp); its anatomy stays as an invisible proxy. */
     bool carvedHead = false;
+    /** Tail, claws or plates come from assets/models/bodies (carved_body.hpp). */
+    bool carvedBody = false;
     /** Head-local height above which headwear covers the hair (negative: all of it) and how that edge tilts with depth. */
     float headwearRim = NO_HEADWEAR_RIM, headwearRimTilt = 0;
     bool faceMasked = false;

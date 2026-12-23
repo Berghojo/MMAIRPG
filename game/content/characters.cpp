@@ -1,4 +1,5 @@
 #include "game/content/characters.hpp"
+#include "game/content/carved_body.hpp"
 #include "game/content/carved_head.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanface.hpp"
@@ -1648,6 +1649,43 @@ void appendGarments(const std::vector<std::pair<int, MeshData>>& parts, Characte
     }
 }
 
+void dropInsideClothes(const Sculptor& S, MeshData& mesh) {
+    std::vector<uint8_t> inside(mesh.vertices.size());
+    for (size_t i = 0; i < inside.size(); ++i) {
+        const Vec3 p{mesh.vertices[i].px, mesh.vertices[i].py, mesh.vertices[i].pz};
+        inside[i] = fieldAt(S.layers, p, nullptr, false) < 0.0f;
+    }
+    std::vector<uint32_t> kept;
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3)
+        if (!inside[mesh.indices[t]] || !inside[mesh.indices[t + 1]] || !inside[mesh.indices[t + 2]]) kept.insert(kept.end(), {mesh.indices[t], mesh.indices[t + 1], mesh.indices[t + 2]});
+    mesh.indices = std::move(kept);
+}
+
+/** Hands and feet of ratfolk are bare; the share goes where humans carry their beard shadow. */
+void bareHandsAndFeet(const Sculptor& S, MeshData& skin) {
+    for (size_t i = 0; i < skin.vertices.size(); ++i) {
+        int bare = 0;
+        for (int k = 0; k < 4; ++k)
+            for (int bone : {S.r.hand[0], S.r.hand[1], S.r.foot[0], S.r.foot[1]})
+                if (skin.skin[i].bone[k] == bone) bare += skin.skin[i].weight[k];
+        skin.vertices[i].r = uint8_t(std::min(bare, 255));
+    }
+}
+
+void appendCarvedBody(const Sculptor& S, const GarmentLods& garments, CharacterModel& m) {
+    std::array<CharacterLod, CHARACTER_LODS> parts = carvedBodyParts(S);
+    for (int lod = 0; lod < m.lodCount; ++lod)
+        for (int slot = 0; slot < SLOT_COUNT; ++slot) {
+            const bool tail = S.rat() && slot == FLESH;
+            const bool hullShowsIt = lod == CHARACTER_LODS - 1 && !tail;
+            MeshData& part = parts[size_t(lod)].slots[size_t(slot)];
+            if (part.indices.empty() || hullShowsIt) continue;
+            if (!tail && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), part);
+            if (!tail) dropInsideClothes(S, part);
+            appendMesh(m.lods[size_t(lod)].slots[size_t(slot)], std::move(part));
+        }
+}
+
 void bindLivingFace(const Sculptor& S, CharacterModel& m) {
     if (S.carvedHead) {
         m.face = carvedFaceRig(S);
@@ -1709,15 +1747,18 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             MeshData src = *parts3[k];
             if (slots[k] == SKIN) beardShadow(*S.mh, S.look.facialHair(), S.r.head, src);
             if (slots[k] == SKIN) paintFaceBlend(*S.mh, faceBlendOf(S.look), src);
+            if (slots[k] == SKIN && S.rat()) bareHandsAndFeet(S, src);
             MeshData fitted = fitMakeHumanMesh(S, src);
             if (S.carvedHead) cutOwnHead(S, fitted);
             if (glbLoaded && slots[k] == SKIN) cullOccludedSkin(nearOutfit(m), fitted);
             if (slots[k] == SKIN && !garments[0].empty()) cullOccludedSkin(meshesOf(garments[0]), fitted, GARMENT_COVER_DISTANCE, -1e9f, S.P(S.r.neck, {0, 0, 0}).y);
             if (slots[k] == SKIN && !glbLoaded) {
                 cullSkinUnderModelledHeadwear(S, fitted);
-                hairShadow(S, fitted);
+                if (S.human()) hairShadow(S, fitted);
                 bakeSkinContactAO(S, meshesOf(garments[0]), fitted);
             }
+            if (S.carvedBody && S.automaton()) fitted = underPlates(fitted, S.r);
+            const int shownIn = S.carvedBody && S.automaton() ? int(FLESH) : slots[k];
             static constexpr float HEAD_ERR[CharacterModel::LODS] = {0.0005f, 0.0018f, 0.0045f};
             static constexpr float DETAIL_ERR[CharacterModel::LODS] = {0.0f, 0.0012f, 0.0045f};
             static constexpr float BODY_ERR[CharacterModel::LODS] = {0.0012f, 0.0035f, 0.008f};
@@ -1725,7 +1766,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             for (int lod = 0; lod < m.lodCount; ++lod) {
                 const bool lashesInvisibleInCrowd = slots[k] == LASH && lod == 2;
                 if (lashesInvisibleInCrowd) continue;
-                MeshData& dst = m.lods[size_t(lod)].slots[size_t(slots[k])];
+                MeshData& dst = m.lods[size_t(lod)].slots[size_t(shownIn)];
                 if (glbLoaded && lod == 2) {
                     if (slots[k] == SKIN) {
                         appendMesh(dst, simplifyWeldedLod(skinParts[SKIN_HEAD], 0.06f, 160));
@@ -1791,6 +1832,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
             appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
+    if (S.carvedBody && !glbLoaded) appendCarvedBody(S, garments, m);
     if (S.carvedHead) {
         if (!S.mh)
             for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) cutOwnHead(S, m.lods[size_t(lod)].slots[SKIN]);
