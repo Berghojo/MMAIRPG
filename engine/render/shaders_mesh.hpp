@@ -759,8 +759,16 @@ const float PAINTED_SKIN_MIP_BIAS = 2.5;
 const float PAINTED_SKIN_SOFTNESS = 0.22;
 const float SKIN_FACET_SHARE = 0.30;
 const float HAIR_FACET_SHARE = 0.80;
+const float PAINTED_EDGE_LIGHT = 0.60;
+const float PAINTED_CREASE = 0.55;
 const float PAINTED_HAIR_RIM = 0.15;
-bool keepsDetail(int type) { return type >= 1 && type <= 3; }
+void paintMaterial(inout Surface s) {
+  float edge = smoothstep(0.30, 0.75, v_curv);
+  float crease = clamp((1.0 - v_ao) * 1.3, 0.0, 1.0);
+  s.albedo *= brushTone(v_tri);
+  s.albedo = mix(s.albedo, min(s.albedo * 1.75 + vec3(0.035, 0.030, 0.022), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
+  s.albedo *= mix(vec3(1.0), vec3(0.42, 0.34, 0.38), crease * PAINTED_CREASE);
+}
 vec3 paintedNormal(int type) {
   vec3 smoothNormal = normalize(v_normal) * (gl_FrontFacing || type == 9 ? 1.0 : -1.0);
   if (type == 9 && dot(smoothNormal, u_camPos.xyz - v_world) < 0.0) smoothNormal = -smoothNormal;
@@ -770,7 +778,7 @@ vec3 paintedNormal(int type) {
 
 void main() {
   vec3 N = normalize(v_normal);
-  bool painted = lowPoly() && !keepsDetail(int(v_material.z + 0.5));
+  bool painted = handPainted();
   bool stripHair = int(v_material.z + 0.5) == 9 && v_detail.x < 0.0 && v_beard > 0.5;
   float stripPixel = length(vec2(dFdx(v_uv.x), dFdy(v_uv.x)));
   if (!gl_FrontFacing && !stripHair) N = -N;
@@ -1077,6 +1085,7 @@ void main() {
     s.N = N;
   }
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
+  if (type <= 3 && painted) paintMaterial(s);
   s.N = painted ? paintedNormal(type) : styleNormal(N);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   vec3 direct, ambient;

@@ -299,7 +299,7 @@ void main() {
   s.emissive = emissive;
   s.translucency = 0.0;
 
-  if (lowPoly() && mat.shadingModel != 3u) {
+  if (handPainted() && mat.shadingModel != 3u) {
     s.N = facetNormal(N, v_world, style.facet);
     vec3 painted, paintedFill;
     shadePainted(s, v_world, 0.0, painted, paintedFill);

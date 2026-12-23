@@ -864,7 +864,7 @@ Vec3 unpackNormal10(uint32_t pk) {
 
 constexpr uint8_t HAIR_STRIP_MARK = 255;
 constexpr float STRIP_VOLUME_SHARE = 0.90f;
-constexpr float HAIR_VOLUME_SHARE = 0.74f, HAIR_LOCK_OCCLUSION = 0.3f;
+constexpr float HAIR_VOLUME_SHARE = 0.35f, HAIR_LOCK_OCCLUSION = 0.7f;
 constexpr float TAIL_STARTS_BEHIND_HEAD = 0.115f, TAIL_AXIS_BEHIND_HEAD = 0.165f;
 
 /** Lights a hairstyle as one volume: lock normals lean towards the shape of the head, or of the tail behind it. */

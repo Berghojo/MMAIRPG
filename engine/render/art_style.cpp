@@ -240,22 +240,24 @@ ArtStyle brassEveningStyle() {
     return s;
 }
 
-ArtStyle lowPolyStyle() {
+ArtStyle handPaintedStyle() {
     ArtStyle s;
     s.key = "H";
-    s.name = "Lowpoly";
-    s.alias = "lowpoly";
-    s.summary = "Handbemaltes Lowpoly: sichtbare Facetten, gestuftes Licht, gemaltes Metall, klarer Himmel";
+    s.name = "Handgemalt";
+    s.alias = "handgemalt";
+    s.summary = "Handgemalt: runde Formen, weiches Licht, gemalte Kanten und Metalle, klarer Himmel";
     s.tonemapper = Tonemapper::Painted;
-    s.facet = 1.0f;
     s.flatPaint = 0.8f;
-    s.lightSteps = 0.6f;
+    s.lightSteps = 0.3f;
     s.paintedSky = true;
-    s.saturation = 1.04f;
+    s.saturation = 1.18f;
+    s.albedoDetail = 0.22f;
+    s.simplifyBias = 3.0f;
+    s.normalStrength = 0.35f;
     s.ambient = 2.9f;
-    s.exposure = 1.4f;
+    s.exposure = 1.6f;
     s.shadowTint = {0.95f, 0.95f, 1.08f};
-    s.highlightTint = {1.05f, 1.0f, 0.93f};
+    s.highlightTint = {1.07f, 1.0f, 0.90f};
     s.contrast = 1.02f;
     s.bloomStrength = 0.10f;
     s.bloomThreshold = 1.8f;
@@ -263,7 +265,7 @@ ArtStyle lowPolyStyle() {
     s.vignette = 0.2f;
     s.fogDensityDay = 1.1f;
     s.haze = 0.8f;
-    s.cloudCoverage = 0.16f;
+    s.cloudCoverage = 0.07f;
     s.rim = 0.45f;
     s.rimColour = {1.0f, 0.88f, 0.70f};
     s.rimPower = 3.0f;
@@ -289,7 +291,7 @@ float smoothstepf(float edge0, float edge1, float x) {
 
 const std::vector<ArtStyle>& artStyles() {
     static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle(),
-                                                  cyberpunkOverdriveStyle(), aetherhavenStyle(), brassEveningStyle(), lowPolyStyle()};
+                                                  cyberpunkOverdriveStyle(), aetherhavenStyle(), brassEveningStyle(), handPaintedStyle()};
     return presets;
 }
 

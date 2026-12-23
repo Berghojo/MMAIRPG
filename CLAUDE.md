@@ -70,11 +70,10 @@ README.md (German) describes features and architecture; this file covers how to 
   from the reference heads, rerun it after reshaping the head; `HAIRLINE` (`hair_strands.py`) is the edge as key points over the azimuth.
   `combedNormal` (characters.cpp) lights the hairstyle as one volume. `mm_charview` shows strips solid; judge them in the client. Outside the studio
   `skinShoulderScale` (glsl_material.hpp) keeps skin below the bloom threshold: judge faces in the world too, not only with `--licht voll`.
-- Default look is art style H "Lowpoly" (`lowPolyStyle`, art_style.cpp; target picture `docs/concept/schuetze_klassenwahl.png`): the world and the
-  **bodies** (skin, face, hair, eyes) are low-poly and hand-painted, **armour, clothes and weapons keep their detailed meshes and materials**
-  (`keepsDetail` in shaders_mesh.hpp: material types 1 to 3 go through `shadeDetailed`). `lowPoly()`, `facetNormal`, `shadePainted` and `paintedSky`
-  live in glsl.hpp; `shade()` switches on its own, so vegetation, city and PBR props follow. Body skin is really simplified (`BODY_ERR`, `HEAD_ERR`,
-  characters.cpp); do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
+- Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and world are painted alike: smooth
+  rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
+  and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation, city and PBR
+  props follow. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
   (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
   `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets

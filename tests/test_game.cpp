@@ -1450,8 +1450,10 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
             if (sh.op == game::sculpt::Shape::Hollow) return true;
         return false;
     };
+    game::Appearance fieldCoat = game::archetypeAppearance(Archetype::Surgeon);
+    CHECK(game::equip(fieldCoat, game::IT_FIELD_COAT));
     for (const bool duster : {true, false}) {
-        game::sculpt::Sculptor S(duster ? dusterSchuetze() : game::archetypeAppearance(Archetype::Surgeon));
+        game::sculpt::Sculptor S(duster ? dusterSchuetze() : fieldCoat);
         game::sculpt::sculptCharacter(S);
         // over the knee the first coat material from the front is the back of the coat: the skirts are open
         for (int s = 0; s < 2; ++s) {
@@ -1464,7 +1466,9 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         CHECK(firstZ(S, isCoat, hip.x + 0.14f, hip.y) > hip.z - 0.05f);
     }
     // Klinge: the bustier leaves the throat bare (skin shows) and covers the bust
-    game::sculpt::Sculptor kl(game::archetypeAppearance(Archetype::Striker));
+    game::Appearance bustier = game::archetypeAppearance(Archetype::Striker);
+    CHECK(game::equip(bustier, game::IT_LEATHER_BUSTIER));
+    game::sculpt::Sculptor kl(bustier);
     game::sculpt::sculptCharacter(kl);
     auto top = [](const game::sculpt::Layer& L) { return L.equip == game::EQ_TOP && !L.proxy; };
     const Vec3 sternum = kl.P(r.chest, {0, 0.17f, 0}), low = kl.P(r.chest, {0, 0.0f, 0});
@@ -1775,7 +1779,9 @@ TEST("Figurenmaterialien: Modulation um neutral, jede Spezies bekommt passendes 
 }
 
 TEST("Muskelrelief: muskuloese schlanke Menschen voll, beleibte und schmaechtige ohne") {
-    const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
+    constexpr float MUSCULAR = 0.95f;
+    game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
+    hero.set(game::SL_MUSCLE, MUSCULAR);
     CHECK(game::slotMaterials(hero)[game::SKIN].muscleRelief > 0.9f);
     game::Appearance stout = hero;
     stout.set(game::SL_WEIGHT, 0.9f);
@@ -1784,7 +1790,8 @@ TEST("Muskelrelief: muskuloese schlanke Menschen voll, beleibte und schmaechtige
     slight.set(game::SL_MUSCLE, 0.2f);
     CHECK(game::slotMaterials(slight)[game::SKIN].muscleRelief == 0.0f);
     CHECK(game::slotMaterials(game::presetAppearance(game::Species::Automaton, 0))[game::SKIN].muscleRelief == 0.0f);
-    const game::Appearance gunslinger = game::archetypeAppearance(game::Archetype::Gunslinger);
+    game::Appearance gunslinger = game::archetypeAppearance(game::Archetype::Gunslinger);
+    gunslinger.set(game::SL_MUSCLE, MUSCULAR);
     CHECK(game::slotMaterials(gunslinger)[game::SKIN].muscleRelief > 0.85f);
     game::Appearance slightWoman = gunslinger;
     slightWoman.set(game::SL_MUSCLE, 0.2f);

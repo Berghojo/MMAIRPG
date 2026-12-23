@@ -119,7 +119,7 @@ const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 const float PAINTED_SKY_LEVEL = 0.16;
 const vec3 PAINTED_NIGHT_ZENITH = vec3(0.012, 0.020, 0.060);
 const vec3 PAINTED_NIGHT_HORIZON = vec3(0.045, 0.070, 0.150);
-bool lowPoly() { return style.facet > 0.0; }
+bool handPainted() { return style.flatPaint > 0.0; }
 vec3 paintedSky(vec3 d) {
   float height = clamp(d.y, 0.0, 1.0);
   float low = u_sunDir.w > 0.5 ? 1.0 - smoothstep(0.05, 0.42, u_sunDir.y) : 0.0;
@@ -273,6 +273,11 @@ float paintedStep(float light) {
   float stepped = (floor(scaled) + smoothstep(0.30, 0.70, fract(scaled))) / PAINT_STEPS;
   return mix(light, stepped, style.lightSteps);
 }
+const float BRUSH_TONE = 0.05;
+float brushTone(vec3 p) {
+  float strokes = sin(p.y * 9.0 + 0.8 * sin(p.x * 5.0 + p.z * 4.0)) * sin(p.x * 6.0 - p.z * 5.0 + 0.6);
+  return 1.0 + BRUSH_TONE * strokes;
+}
 float facetTone(vec3 N) {
   vec3 cell = floor(N * 9.0 + 0.5);
   return 1.0 + FACET_TONE * (2.0 * fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 1.0);
@@ -280,8 +285,8 @@ float facetTone(vec3 N) {
 /** Painted metal: a dark lower band, a bright upper band and a sharp streak instead of a mirrored surrounding. */
 vec3 paintedMetal(Surface s, vec3 V, float level) {
   vec3 R = reflect(-V, s.N);
-  float upper = smoothstep(-0.12, 0.10, R.y);
-  float streak = smoothstep(0.52, 0.60, R.y) * (1.0 - smoothstep(0.74, 0.82, R.y));
+  float upper = smoothstep(-0.45, 0.35, R.y);
+  float streak = smoothstep(0.40, 0.62, R.y) * (1.0 - smoothstep(0.70, 0.92, R.y));
   float gloss = 1.0 - smoothstep(0.25, 0.75, s.rough);
   vec3 dark = s.albedo * vec3(0.34, 0.27, 0.27), bright = s.albedo * 1.05;
   vec3 hot = min(s.albedo * 1.7 + 0.12, vec3(1.0));
@@ -299,7 +304,7 @@ void shadePainted(Surface s, vec3 wp, float softness, out vec3 direct, out vec3 
   float wrap = PAINT_WRAP + softness;
   float lit = clamp((NoL + wrap) / (1.0 + wrap), 0.0, 1.0);
   float shadow = lit > 0.0 ? smoothstep(0.25, 0.75, shadowFactor(wp, s.N, viewDepth)) : 0.0;
-  vec3 albedo = s.albedo * facetTone(s.N);
+  vec3 albedo = s.albedo * (style.facet > 0.0 ? facetTone(s.N) : 1.0);
   vec3 sun = u_sunColor.rgb / PI;
   direct = albedo * (1.0 - 0.75 * s.metal) * sun * paintedStep(lit) * shadow;
   direct += albedo * PAINT_TERMINATOR * softness * sun * exp(-NoL * NoL * 14.0) * shadow;
@@ -349,14 +354,14 @@ void shadeDetailed(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
   vec3 irradiance = skyRadiance(N, 5.0) * u_fog.w;
   vec3 R = reflect(-V, N);
   vec3 prefiltered = skyRadiance(R, s.rough * 6.0) * u_fog.w;
-  if (lowPoly()) prefiltered = mix(vec3(dot(prefiltered, LUMINANCE)), prefiltered, PAINT_SKY_TINT);
+  if (handPainted()) prefiltered = mix(vec3(dot(prefiltered, LUMINANCE)), prefiltered, PAINT_SKY_TINT);
   prefiltered *= clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);  // ground occludes low reflections
   vec2 brdf = envBRDF(NoV, s.rough);
   ambient = (diffColor * irradiance + prefiltered * (f0 * brdf.x + brdf.y)) * s.ao;
-  if (lowPoly()) ambient *= DETAILED_FILL_SHARE;
+  if (handPainted()) ambient *= DETAILED_FILL_SHARE;
 }
 void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
-  if (!lowPoly()) {
+  if (!handPainted()) {
     shadeDetailed(s, wp, direct, ambient);
     return;
   }

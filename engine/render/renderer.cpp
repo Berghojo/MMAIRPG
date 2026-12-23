@@ -502,7 +502,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
                         sizeof(plateau));
 }
 
-const ArtStyle& Renderer::activeStyle() const { return settings.studio && settings.style.facet <= 0.0f ? defaultArtStyle() : settings.style; }
+const ArtStyle& Renderer::activeStyle() const { return settings.studio && settings.style.flatPaint <= 0.0f ? defaultArtStyle() : settings.style; }
 
 bool Renderer::usesCustomSky() const { return hasCustomSky_ && !settings.studio && !activeStyle().paintedSky; }
 
