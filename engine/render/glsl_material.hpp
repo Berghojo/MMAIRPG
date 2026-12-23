@@ -160,7 +160,9 @@ float specularAA(vec3 N, float rough) {
   return sqrt(sqrt(a2));
 }
 
-const float SKIN_SCATTER_SHARE = 0.58;
+const float SKIN_SCATTER_SHARE = 0.82;
+const vec3 SKIN_WRAP = vec3(0.36, 0.23, 0.18);
+const vec3 SKIN_SHADOW_TRANSMISSION = vec3(0.50, 0.38, 0.33);
 const float SKIN_BACK_SCATTER = 0.20;
 const float SKIN_SHARP_LOBE_SHARE = 0.16;
 const float SKIN_SHARP_ROUGHNESS = 0.56;
@@ -193,10 +195,9 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   float viewDepth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float sh = shadowFactor(wp, Nb, viewDepth);
   vec3 diffColor = s.albedo;
-  const vec3 wrap = vec3(0.24, 0.14, 0.10);
-  vec3 scatter = clamp((vec3(NoLb) + wrap) / (1.0 + wrap), 0.0, 1.0);
+  vec3 scatter = clamp((vec3(NoLb) + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
   vec3 diffuse = diffColor / PI * mix(vec3(max(NoL, 0.0)), scatter, SKIN_SCATTER_SHARE);
-  vec3 shC = mix(vec3(0.32, 0.24, 0.21), vec3(1.0), sh) + vec3(0.12, 0.045, 0.018) * (sh * (1.0 - sh) * 4.0);
+  vec3 shC = mix(SKIN_SHADOW_TRANSMISSION, vec3(1.0), sh) + vec3(0.12, 0.045, 0.018) * (sh * (1.0 - sh) * 4.0);
   float sssBand = exp(-NoLb * NoLb * 5.0) * smoothstep(-0.48, 0.28, NoLb);
   vec3 sssTint = diffColor * vec3(0.92, 0.44, 0.26) * (sssBand * 0.11);
   direct = (diffuse * shC + sssTint * (0.50 + 0.50 * sh)) * u_sunColor.rgb;
