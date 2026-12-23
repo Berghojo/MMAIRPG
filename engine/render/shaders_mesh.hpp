@@ -637,8 +637,8 @@ void shadeCarving(inout Surface s) {
   s.albedo *= mix(vec3(1.0), vec3(0.46, 0.36, 0.36), crease * CARVED_CREASE);
 }
 
-const float IRIS_SATURATION = 0.58;
-const float IRIS_BRIGHTNESS = 0.80;
+const float IRIS_SATURATION = 0.85;
+const float IRIS_BRIGHTNESS = 0.42;
 const float STUBBLE_CELLS_PER_UV = 2300.0;
 const float MOUTH_INTERIOR_SHADE = 0.05;
 const float MOUTH_INTERIOR_OCCLUSION = 0.17;

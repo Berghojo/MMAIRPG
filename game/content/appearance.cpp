@@ -575,11 +575,11 @@ Appearance nakedAppearance(Species s, bool feminine) {
     switch (s) {
         case Species::Elf:
             styled(Hair::Long, FacialHair::None);
-            coloured(2, 2, feminine ? 7 : 17);
+            coloured(2, 2, 17);
             break;
         case Species::Dwarf:
             styled(Hair::Braid, FacialHair::BraidedBeard);
-            coloured(3, 4, feminine ? 3 : 15);
+            coloured(3, 4, 3);
             a.set(SL_MUSCLE, feminine ? 0.55f : 0.75f), a.set(SL_WEIGHT, 0.6f);
             break;
         case Species::Ratfolk: coloured(0, 6, 2); break;
