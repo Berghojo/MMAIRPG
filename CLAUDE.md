@@ -182,6 +182,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   SDF layers (head/bone-local metres, A-pose bind); `characters.cpp` meshes the layers. Shells need
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
+- Fighter locomotion and idles are hand-keyed clips (`tools/blender/anims/action/*.py` -> `assets/anims/action_*.mmc`,
+  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Playback follows `walkPhase`; the cadence table in
+  `anim_layers.cpp` sets the stride, so keep a gait clip's `Doppelschritt` (test 'Laufzyklen analysiert', `MM_ANIM_PROBE=1`)
+  close to speed / cadence. Judge motion without a GPU: `mm_charview --archetype N --motion <m/s>,<drawn>,<yaw>,<from>,<step>[,<speed before>]
+  --out x.png` shows four moments with the in-game animator.
 - Concept fidelity (docs/concept/PIPELINE.md): `tools/concept_compare.sh` renders the targets of
   `docs/concept/targets.json` in the neutral studio (`--studio`: flat background, camera-relative key light, grey sky
   light, fixed exposure, no terrain/city/water/fog/effects; `RenderSettings::studio`, `u_weather.w`, resolve `u_studio`)
