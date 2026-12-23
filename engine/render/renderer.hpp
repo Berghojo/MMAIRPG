@@ -231,6 +231,10 @@ public:
         skinUnderwearNormal_ = std::move(normal);
         skinUnderwearLayers_ = layers;
     }
+    void setFacePaint(GpuTexture paint, int layers) {
+        facePaint_ = std::move(paint);
+        facePaintLayers_ = layers;
+    }
     void setCharacterMaterials(MaterialArrays m);
     void setUndercityMaterials(MaterialArrays m);
     void setDistrictTheme(int theme) { districtTheme_ = theme; }
@@ -343,8 +347,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0;
     MaterialArrays charMaterials_;
     MaterialArrays underMaterials_;
     GpuTexture shadowMap_;

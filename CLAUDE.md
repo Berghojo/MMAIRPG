@@ -46,6 +46,8 @@ README.md (German) describes features and architecture; this file covers how to 
   slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) plus per-class `*_TRAITS`, on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
   millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with
   `--studio --nackt --turnaround --licht voll --showcase <n> --camera 12,3,0.5`.
+- Faces have their own paint layer `assets/human/face_paint.dds` (`tools/paint_face.py`: brow hairs, lid folds, lip creases, flush, pores; texture
+  unit **24**, `paintFace` in shaders_mesh.hpp). `FACE_ORIGIN` / `FACE_SPAN` there and `FACE_PAINT_ORIGIN` / `FACE_PAINT_SPAN` in the shader must match.
 - Class hair (`tools/blender/hair/hair_{cropped,swept_back,ponytail}.py`) is about 200 slim closed locks combed over a scalp cap along an
   authored growth direction (`hair_strands.py`: `scalp_roots`, `comb`, `rooted`, `slim_lock`; repeatable, no seeds), at most 12000 triangles
   at LOD0. `combedNormal` (characters.cpp) lights the hairstyle as one volume; baked occlusion is mostly ignored on hair. Outside the studio

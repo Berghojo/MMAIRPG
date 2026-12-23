@@ -5543,6 +5543,16 @@ TEST("Koerperform: die handmodellierte Form wird geladen, passt zum Koerper und 
     }
 }
 
+TEST("Gesichtsbemalung: je Koerper eine quadratische Ebene") {
+    if (!game::humanBodyAvailable()) return;
+    tex::DdsTexture paint;
+    std::string error;
+    CHECK(tex::readDds(game::humanAssetDir() + "/face_paint.dds", paint, error));
+    CHECK_EQ(int(paint.layers), 2);
+    CHECK(int(paint.width) >= 1024);
+    CHECK_EQ(int(paint.width), int(paint.height));
+}
+
 TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkante ist markiert") {
     if (!game::humanBodyAvailable()) return;
     CHECK_EQ(game::humanUnderwearMarks().size(), game::humanBodyVertexCount());

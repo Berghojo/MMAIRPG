@@ -243,6 +243,8 @@ layout(binding = 14) uniform sampler2DArray u_cAux;
 layout(binding = 19) uniform sampler2DArray u_skinUnderwear;
 layout(binding = 20) uniform sampler2DArray u_skinUnderwearNormal;
 uniform int u_underwearLayers;
+layout(binding = 24) uniform sampler2DArray u_facePaint;
+uniform int u_facePaintLayers;
 layout(binding = 21) uniform sampler2DArray u_uAlbedo;
 layout(binding = 22) uniform sampler2DArray u_uNormal;
 layout(binding = 23) uniform sampler2DArray u_uAux;
@@ -567,6 +569,19 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
   return (fillDiff + fillSpec + metalEnv + rimLight + skinSss) * strength * hemiLift * (0.46 + 0.54 * s.ao);
 }
 )" + R"(
+const vec2 FACE_PAINT_ORIGIN = vec2(0.72, 0.343);
+const float FACE_PAINT_SPAN = 0.28;
+
+void paintFace(inout vec3 albedo, inout float browCoverage) {
+  vec2 onFace = ((v_uv - FACE_PAINT_ORIGIN) / FACE_PAINT_SPAN).yx;
+  vec4 paint = texture(u_facePaint, vec3(onFace, v_detail.x));
+  if (int(v_detail.x) >= u_facePaintLayers || any(lessThan(onFace, vec2(0.0))) || any(greaterThan(onFace, vec2(1.0)))) return;
+  albedo *= paint.rgb * 2.0;
+  browCoverage = paint.a;
+}
+
+const float IRIS_SATURATION = 0.58;
+const float IRIS_BRIGHTNESS = 0.80;
 const float STUBBLE_COVERAGE = 0.6;
 const float GROWN_BEARD_COVERAGE = 0.92;
 const float UNDERWEAR_EDGE_RANGE = 0.012;
@@ -710,6 +725,7 @@ void main() {
     if (v_detail.x >= 0.0) {
       vec4 d = texture(u_skinDetail, vec3(v_uv, v_detail.x));
       s.albedo *= d.rgb * 2.0;
+      paintFace(s.albedo, d.a);
       s.albedo = mix(s.albedo, dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.36, 0.24, 0.20), v_faceBlend.y * 0.72);
       vec3 tn = vec3(0.0, 0.0, 1.0);
       if (mod(v_surface.w, 2.0) >= 0.5) {
@@ -784,7 +800,8 @@ void main() {
     float fibers = 0.5 + 0.28 * sin(ang * 24.0 + r * 8.0) + 0.22 * sin(ang * 41.0 - r * 14.0);
     float collarette = exp(-pow((r - 0.27) / 0.06, 2.0));
     float caustic = smoothstep(0.18, -0.34, v_uv.y) * smoothstep(0.16, 0.44, r) * (1.0 - limbal * 0.68);
-    vec3 irisBase = v_albedoRough.rgb * (0.56 + 0.30 * fibers) * (1.0 - 0.78 * limbal);
+    vec3 irisColour = mix(vec3(dot(v_albedoRough.rgb, vec3(0.2126, 0.7152, 0.0722))), v_albedoRough.rgb, IRIS_SATURATION) * IRIS_BRIGHTNESS;
+    vec3 irisBase = irisColour * (0.56 + 0.30 * fibers) * (1.0 - 0.78 * limbal);
     vec3 irisCol = mix(irisBase, irisBase * vec3(1.22, 0.98, 0.74) + vec3(0.08, 0.05, 0.02), collarette * 0.48);
     irisCol *= 1.0 + 0.50 * caustic;
     float lidShadow = mix(0.22, 1.0, smoothstep(0.46, -0.04, v_uv.y));

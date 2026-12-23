@@ -300,8 +300,8 @@ private:
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::MaterialArrays undercity;
-        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal;
-        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0;
+        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint;
+        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0, facePaintLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
     std::array<float, CHARACTER_LAYERS> scannedCharacterTile_{};
