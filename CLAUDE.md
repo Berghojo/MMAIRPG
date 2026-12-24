@@ -25,6 +25,12 @@ README.md (German) describes features and architecture; this file covers how to 
   pommel, cylinder, gear, gauge, stack) live in `tools/blender/mm_steam.py`, grip axis at y = -0.06 along +Z, edge
   towards -Y, shields in the left forearm frame facing +X. A character's weapons together stay within
   2 x `weaponTriangles` + 32 per LOD (hammer + tower shield is the tightest pair).
+- City pieces (landmark buildings and street furniture that belong to one district) are hand-modelled in
+  `tools/blender/city/<name>.py` (`city_kit.py`: `Piece`, Blender Z up, front towards -Y) and written to
+  `assets/models/env/kit/any/prop_<name>.glb`. Register the name in `HAND_MODELLED_ARCHITECTURE` / `_DECORATION`
+  (`tools/mmworld/landmarks.py`), place it with `monument()` / `arch_over_street()` (`tools/districts/common.py`, after the
+  streets), rebuild with `tools/author_districts.py --no-kit <district>` (~4 min and ~4 GB each, at most 3 at once) and
+  run `tools/validate_districts.py`: it must not report new findings.
 - Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
   (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
   right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials

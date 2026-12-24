@@ -105,11 +105,35 @@ Rechnern.
   `WorldStream` Dach und darueberliegende Stockwerke aus, `Game::updateCamera` fuehrt 3D-Kollisions-Raycasts
   innerhalb des aktuellen Stockwerks aus und `PBR_FS` (`u_cameraCutaway`) dithered im Sichtkegel verdeckende
   Wandstuecke weg.
-- **Groesse je Karte (alle Gebaeude 100 % begehbar mit Tueren, Treppen und Moebeln, insgesamt 26.390 Gebaeude auf 22,68 km²):**
-  innenstadt (3.788 Gebaeude, bis 13 Stockwerke / 46,8 m), industriebezirk (4.022, bis 12 / 43,2 m),
-  hafenviertel (3.455, bis 11 / 39,6 m), dietiefe (5.140, bis 13 / 46,8 m, 108 m tiefe Schlucht),
-  wissenschaftsbezirk (3.763, bis 13 / 46,8 m), aussenbezirk (2.596, bis 8 / 28,8 m),
-  atoxic (3.626, bis 11 / 39,6 m, 210 m hohe Megakaverne gegliedert in Das Reaktorium, Die Schmelze, Die Tiefe und Die Kaverne).
+- **Groesse je Karte (alle Gebaeude 100 % begehbar mit Tueren, Treppen und Moebeln, insgesamt 76.506 Gebaeude auf 22,68 km²; Stockwerke / Hoehe):**
+  innenstadt (11.672 Gebaeude, bis 13 / 44,8 m), industriebezirk (12.926, bis 12 / 41,4 m),
+  hafenviertel (9.889, bis 13 / 44,8 m), dietiefe (12.564, bis 14 / 48,2 m, 108 m tiefe Schlucht),
+  wissenschaftsbezirk (10.959, bis 13 / 44,8 m), aussenbezirk (7.501, bis 13 / 44,8 m),
+  atoxic (10.995, bis 12 / 41,4 m, 210 m hohe Megakaverne gegliedert in Das Reaktorium, Die Schmelze, Die Tiefe und Die Kaverne).
+- **Eigene Bauwerke je Bezirk (von Hand in Blender modelliert, `tools/blender/city/<name>.py`, gemeinsame Formen in
+  `city_kit.py`, Quelle `assets/models/city/<name>.blend`):**
+
+  | Bezirk | Architektur | Dekoration |
+  | --- | --- | --- |
+  | Innenstadt | Senatspalast, Wassertor ueber dem Fluss | Kaiserkolonnade, Kaiserkutsche |
+  | Industriebezirk | Walzwerk, Kohlenkipper, Wassertore am Kanal | Pfannenwagen, Rohrbruecke |
+  | Hafenviertel | Handelskontor, Gezeitenuhr | Leviathangerippe, Netztrockengestell |
+  | Die Tiefe | Laternenhaus, Schrotttempel | Leuchttor, Garkueche |
+  | Wissenschaftsbezirk | Aetherrad-Halle, Rotunde des Wissens | Planetarium, Praeparatekuppel |
+  | Aussenbezirk | Zehntscheune, Flurkapelle | Dampfmaeher, Erntewagen |
+  | Atoxic | Schmelzkaskade, Archiv der Kaverne | Eindaemmungsspule, Kristalllaterne |
+
+  Neues Stueck: Skript schreiben, mit `python -I tools/blender/city/<name>.py` ausfuehren (`MM_PREVIEW=<dir>` rendert
+  eine Vorschau), den Namen in `HAND_MODELLED_ARCHITECTURE` oder `HAND_MODELLED_DECORATION` (`tools/mmworld/landmarks.py`)
+  eintragen und im Bezirksskript mit `monument()` aufstellen.
+- **Platzierungsregeln (`tools/districts/common.py`):** `monument()` sucht freien Grund neben Strassen, Plaetzen, Wasser
+  und Nachbarn und dreht die Front zur Strasse; `arch_over_street()` stellt Tore laengs auf eine Strasse; `road_bridge()`
+  schliesst Brueckenkoepfe mit Zufahrten an; `clipped_street()` endet an Plaetzen, Ufern und Stadtmauern; Strassen, die
+  sich kreuzen, treffen sich auf einer Hoehe und sind im Wegenetz verbunden (`street_junctions`, `mmworld/city.py`).
+- **Pruefung:** `python -I tools/validate_districts.py [bezirk ...]` prueft die geschriebenen Karten ohne Neubau (rund
+  15 s fuer alle): Bauwerke auf Strassen oder ineinander, quer stehende Tore, schwebende oder versunkene Objekte,
+  Haeuser und Strassen im Wasser, Bruecken und Strassen ohne Anschluss, Stufen an Kreuzungen, Steigungen ueber 30 %,
+  Luftschiffe in Tuermen, Startpunkt ueber dem Boden. Nach jedem Bezirksbau ausfuehren.
 - Tests in `tests/test_maps.cpp` pruefen Flaeche (`>= 3,0 km²`, `>= 1.750 x 1.750 m`), Gebaeudehoehe (`>= 22 m`),
   Wegenetz (`>= 12.000` Knoten), symmetrischen Transit, bezirksspezifische Flora, Wahrzeichen, Null-Boden-Clipping in
   Gebaeuden/Strassen, begehbare Tueren/Kanten ohne unsichtbare Waende sowie Innenraum-Kamera-Sichtbarkeit

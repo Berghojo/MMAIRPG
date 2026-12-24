@@ -22,7 +22,7 @@ import numpy as np
 
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .glb import write_glb
-from .landmarks import LANDMARKS
+from .landmarks import HAND_MODELLED_ARCHITECTURE, LANDMARKS
 from .mesh import Mesh, Part
 from .textures import MATERIALS, write_material_textures
 
@@ -32,7 +32,7 @@ F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
 LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
                "shell": F_SHADOW | F_VISIBLE}
 LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
-                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in LANDMARKS)
+                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in (*LANDMARKS, *HAND_MODELLED_ARCHITECTURE))
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
 REC = struct.Struct("<HBB10fib3x")
 
@@ -294,6 +294,13 @@ def classify(glb, layer, owner):
     return EXTERIOR, "own"
 
 
+def settle_props(d):
+    """Lowers what stands on open ground onto the final terrain, which was cut down below nearby streets and floors."""
+    for k in d.grounded:
+        glb, (x, y, z), *rest = d.instances[k]
+        d.instances[k] = (glb, (x, min(y, float(d.terrain.height(x, z))), z), *rest)
+
+
 def write_district(d):
     tex = write_material_textures(TEX_DIR)
     rel_dir = f"models/env/districts/{d.id}"
@@ -311,6 +318,7 @@ def write_district(d):
     d.terrain.recess_mesh(d.structure, ("cobble", "cobble_dark", "flagstone", "dirt", "planks", "iron"), clearance=0.10, min_ny=0.7)
     d.terrain.recess_mesh(d.collide, ("planks",), clearance=0.10, min_ny=0.5)
     materials, layers = d.terrain.export(map_dir, "terrain", d.ground_material, d.terrain_holes)
+    settle_props(d)
     palette = Mesh()
     for k, name in enumerate(materials):
         palette.quad(name, (k, 0, 0), (k + 1, 0, 0), (k + 1, 0, 1), (k, 0, 1), facing=(0, 1, 0))

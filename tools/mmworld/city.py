@@ -14,6 +14,10 @@ CURB = 0.45
 CORRIDOR_MARGIN = 0.4
 SKYBRIDGE_END_TRIM = 1.0
 STAIR_CHEEK_REACH = 0.64
+JUNCTION_LIFT = 0.02
+JUNCTION_END_REACH = 3.0
+JUNCTION_FADE = 45.0
+JUNCTION_MAX_GRADE = 0.22
 
 
 def resample(pts, spacing):
@@ -73,6 +77,79 @@ def profile(terrain, pts2d, max_grade, ends=None, offset=0.0):
     return y
 
 
+def _crossings(p2, cum, other):
+    """Where polyline p2 crosses another street: (arc length on p2, height of the other street, index of its nearest point)."""
+    a, r = p2[:-1], np.diff(p2, axis=0)
+    c, s = other.pts[:-1], np.diff(other.pts, axis=0)
+    lo, hi = p2.min(axis=0), p2.max(axis=0)
+    near = np.nonzero(np.all((np.maximum(c, c + s) >= lo) & (np.minimum(c, c + s) <= hi), axis=1))[0]
+    if len(near) == 0:
+        return []
+    c, s = c[near], s[near]
+    det = r[:, None, 0] * s[None, :, 1] - r[:, None, 1] * s[None, :, 0]
+    det = np.where(np.abs(det) < 1e-9, np.inf, det)
+    dx, dz = c[None, :, 0] - a[:, None, 0], c[None, :, 1] - a[:, None, 1]
+    t = (dx * s[None, :, 1] - dz * s[None, :, 0]) / det
+    u = (dx * r[:, None, 1] - dz * r[:, None, 0]) / det
+    out = []
+    for i, k in zip(*np.nonzero((t >= 0.0) & (t <= 1.0) & (u >= 0.0) & (u <= 1.0) & np.isfinite(det))):
+        j = int(near[k])
+        level = other.y[j] + (other.y[j + 1] - other.y[j]) * u[i, k]
+        out.append((float(cum[i] + t[i, k] * (cum[i + 1] - cum[i])), float(level), j + int(u[i, k] > 0.5)))
+    return out
+
+
+def _end_contact(point, other, reach):
+    dist = np.hypot(other.pts[:, 0] - point[0], other.pts[:, 1] - point[1])
+    j = int(np.argmin(dist))
+    return (float(other.y[j]), j) if dist[j] < other.width / 2 + reach else None
+
+
+def street_junctions(d, p2, width):
+    """Every contact of a planned street with the streets already laid: (arc length, height, half width, street, point index)."""
+    cum = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(p2[:, 0]), np.diff(p2[:, 1])))])
+    lo, hi = p2.min(axis=0) - 12.0, p2.max(axis=0) + 12.0
+    found = []
+    for other in d.streets_near(lo[0], lo[1], hi[0], hi[1]):
+        crossings = _crossings(p2, cum, other)
+        found += [(s, y, other.width / 2, other, j) for s, y, j in crossings]
+        for end, s in ((p2[0], 0.0), (p2[-1], float(cum[-1]))):
+            if any(abs(s - q[0]) < other.width for q in crossings):
+                continue
+            contact = _end_contact(end, other, JUNCTION_END_REACH)
+            if contact is not None:
+                found.append((s, contact[0], other.width / 2, other, contact[1]))
+    return sorted(found, key=lambda q: q[0])
+
+
+def meet_junctions(p2, y, junctions, ends):
+    """Bends a street profile so it runs level through every street it crosses instead of passing above or below it."""
+    cum = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(p2[:, 0]), np.diff(p2[:, 1])))])
+    total = float(cum[-1])
+    fixed = [(s, level + JUNCTION_LIFT, half) for s, level, half, _, _ in junctions]
+    if ends is not None and ends[0] is not None:
+        fixed = [(0.0, float(ends[0]), 0.0)] + [q for q in fixed if q[0] > 1.0]
+    if ends is not None and ends[1] is not None:
+        fixed = [q for q in fixed if q[0] < total - 1.0] + [(total, float(ends[1]), 0.0)]
+    pins = []
+    for k, (s, level, half) in enumerate(fixed):
+        before = fixed[k - 1][0] + fixed[k - 1][2] if k > 0 else 0.0
+        after = fixed[k + 1][0] - fixed[k + 1][2] if k + 1 < len(fixed) else total
+        if s - half > before:
+            pins.append((s - half, level))
+        pins.append((s, level))
+        if s + half < after:
+            pins.append((s + half, level))
+    if not pins:
+        return y
+    at = np.array([p[0] for p in pins])
+    delta = np.array([p[1] for p in pins]) - np.interp(at, cum, y)
+    shift = np.interp(cum, at, delta)
+    shift = np.where(cum < at[0], delta[0] * np.exp(-(at[0] - cum) / JUNCTION_FADE), shift)
+    shift = np.where(cum > at[-1], delta[-1] * np.exp(-(cum - at[-1]) / JUNCTION_FADE), shift)
+    return y + shift
+
+
 def edge_offsets(pts):
     n = len(pts)
     normals = np.zeros((n, 2))
@@ -92,8 +169,10 @@ class Street:
         raw = chaikin(pts, 2) if smooth and len(pts) > 2 else pts
         self.spacing = spacing
         p2 = resample([q[:2] for q in raw], spacing)
+        junctions = street_junctions(d, p2, width)
         if heights is None:
-            y = profile(d.terrain, p2, max_grade, ends)
+            y = profile(d.terrain, p2, max(max_grade, JUNCTION_MAX_GRADE) if len(junctions) > 1 else max_grade, ends)
+            y = meet_junctions(p2, y, junctions, ends)
         else:
             ctrl = np.array([(q[0], q[1]) for q in pts])
             dist = np.concatenate([[0], np.cumsum(np.hypot(np.diff(ctrl[:, 0]), np.diff(ctrl[:, 1])))])
@@ -108,7 +187,9 @@ class Street:
         self._surface(material, curb)
         if walls:
             d.deferred_walls.append(self._walls)
-        self.nodes = self._nav() if nav else []
+        self.nodes = self._nav([q[0] for q in junctions]) if nav else []
+        if nav:
+            self._link_junctions(junctions)
         d.add_street(self)
 
     def point(self, s):
@@ -159,12 +240,24 @@ class Street:
                     self.d.wall_segment(edge[i], edge[i + 1], min(ground[i], self.y[i]) - 0.9, min(ground[i + 1], self.y[i + 1]) - 0.9,
                                         self.y[i] + PARAPET, self.y[i + 1] + PARAPET, side * self.normals[i])
 
-    def _nav(self):
+    def _link_junctions(self, junctions):
+        for s, _, _, other, j in junctions:
+            if not other.nodes:
+                continue
+            here = self._node_at(self.point(s))
+            there = other._node_at((other.pts[j][0], other.y[j], other.pts[j][1]))
+            self.d.nav_edge(here, there, min(self.width, other.width) * 0.8, "crossing")
+
+    def _node_at(self, pos):
+        nodes = self.d.nodes
+        return min(self.nodes, key=lambda n: math.hypot(nodes[n][0] - pos[0], nodes[n][2] - pos[2]))
+
+    def _nav(self, stops=()):
         nodes = []
         step = max(1, int(round(7.0 / self.spacing)))
-        idx = list(range(0, len(self.pts), step))
-        if idx[-1] != len(self.pts) - 1:
-            idx.append(len(self.pts) - 1)
+        wanted = set(range(0, len(self.pts), step)) | {len(self.pts) - 1}
+        wanted |= {int(np.argmin(np.abs(self._cum - s))) for s in stops}
+        idx = sorted(wanted)
         prev = None
         for i in idx:
             n = self.d.nav_node((self.pts[i][0], self.y[i], self.pts[i][1]), "street")

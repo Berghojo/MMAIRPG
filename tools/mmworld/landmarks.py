@@ -1114,7 +1114,12 @@ def cargo_handcart():
     m.box("iron", (-1.75, 0.65, -0.46), (-1.10, 0.75, -0.36))
     m.box("iron", (-1.75, 0.65, 0.36), (-1.10, 0.75, 0.46))
     for wz in (-0.74, 0.74):
-        m.cylinder("iron", (0.15, 0.48, wz), 0.48, 0.12, 12)
+        rim = [(0.15 + math.cos(k * math.pi / 6) * 0.46, 0.48 + math.sin(k * math.pi / 6) * 0.46, wz) for k in range(12)]
+        for k in range(12):
+            m.segment_box("iron", rim[k], rim[(k + 1) % 12], 0.10, 0.07)
+        for k in range(3):
+            m.segment_box("timber", rim[k * 2], rim[k * 2 + 6], 0.06, 0.06)
+        m.segment_box("iron", (0.15, 0.48, 0.0), (0.15, 0.48, wz * 1.1), 0.09, 0.09)
     return m
 
 
@@ -1197,6 +1202,15 @@ AMBIENT_PROPS = {
     "cargo_handcart": cargo_handcart,
     "overhead_garland": overhead_garland,
 }
+
+HAND_MODELLED_ARCHITECTURE = (
+    "senate_palace", "river_gate", "rolling_mill", "coal_tipple", "trade_exchange", "tide_clock", "lantern_tenement", "scrap_temple",
+    "aether_wheel_hall", "grand_library", "great_barn", "field_shrine", "smelter_cascade", "colossus_archive",
+)
+HAND_MODELLED_DECORATION = (
+    "imperial_colonnade", "royal_carriage", "ladle_wagon", "pipe_bridge", "net_drying_rack", "whale_skeleton", "noodle_stall",
+    "neon_gateway", "aether_orrery", "specimen_dome", "steam_harvester", "hay_wagon", "containment_coil", "crystal_lantern",
+)
 
 LANDMARK_RADIUS = {
     "triumphal_arch": 8.0, "rotunda_pavilion": 7.5, "bell_campanile": 4.5, "obelisk_monument": 4.8,

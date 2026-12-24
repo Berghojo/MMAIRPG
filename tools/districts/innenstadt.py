@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from mmworld.city import Street, bridge, plaza, skybridge, stairs
+from mmworld.city import Street, plaza, skybridge, stairs
 from mmworld.lots import fill_row
 from mmworld.scene import District
 from mmworld.terrain import Terrain, fbm_2d, smoothstep
@@ -16,21 +16,27 @@ from .common import (
     furnish_park,
     furnish_plaza_life,
     furnish_street_ambient,
+    gate_roads,
     lamps_along,
     landmark,
+    monument,
     organic_ring,
     organic_spoke,
     place_grove,
     plaza_planters,
     poly_circle,
     ring_grove,
+    road_bridge,
+    showpiece_square,
     water,
+    water_gates,
 )
 
 BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
 URBAN = (-1320.0, -1320.0, 1320.0, 1320.0)
 CORE = (-320.0, -320.0, 320.0, 320.0)
 RIVER_HALF = 22.0
+RIVER_BANK = 5.5
 
 
 def wall_r(a):
@@ -52,16 +58,6 @@ def relief(X, Z):
     ridge = 1.0 - np.abs(fbm_2d(X, Z, 260.0, 4, 5))
     mountains = 185.0 * smoothstep(wall_r(a) + 75.0, wall_r(a) + 460.0, r) * (0.5 + 0.8 * ridge * ridge)
     return 5.0 + hill + shoulder + east_h + river + rough + mountains
-
-
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=6.0, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
 
 
 def _inside(x, z):
@@ -120,7 +116,8 @@ def build():
         (float(wall_r(a)) * math.sin(a), float(wall_r(a)) * math.cos(a), a + math.pi * 0.5)
         for a in (0.0, math.pi * 0.5, math.pi, 1.5 * math.pi)
     ]
-    build_perimeter_wall(d, wall_pts, height=24.0, thick=7.0, material="ashlar", tower_spacing=240.0, gates=gates)
+    wall_pts, river_gates = water_gates(wall_pts, lambda x, z: z - river_z(x), RIVER_BANK, (1.0, 1.0, 1.0))
+    build_perimeter_wall(d, wall_pts, height=24.0, thick=7.0, material="ashlar", tower_spacing=240.0, gates=gates + river_gates)
 
     market_y = round(h(-40, 88) + 0.2, 2)
     market = [(-74, 62), (-10, 58), (-6, 114), (-68, 120)]
@@ -179,9 +176,13 @@ def build():
     d.prop("fountain", -26, 400, 0.0, kaiser_y)
     d.prop("triumphal_arch", -26, 432, 0.0, kaiser_y)
     d.keep_clear.append((-38, 388, -14, 442))
+    d.prop("royal_carriage", -4, 396, 1.9, kaiser_y)
+    d.prop("royal_carriage", -404, 74, -0.5, opern_y)
 
-    furnish_park(d, -560.0, -420.0, 125.0, 95.0, ("cypress", "tree_a", "tree_b", "tree_autumn"), ("bush_wild", "hedge_trimmed", "planter_baroque"))
-    furnish_park(d, 570.0, 320.0, 115.0, 88.0, ("cypress", "tree_a", "tree_autumn"), ("planter_baroque", "hedge_trimmed"))
+
+    squares = [
+        showpiece_square(d, "senate_palace", 70.0, 480.0, 0.0, material="flagstone", rim="ashlar"),
+    ]
 
     web_streets = []
     for ri, r in enumerate(range(180, 1110, 56)):
@@ -206,17 +207,21 @@ def build():
     for bx in (-660.0, -340.0, -25.0, 290.0, 610.0):
         rz = float(river_z(bx))
         y_b = round(max(float(h(bx, rz - 30.0)), float(h(bx, rz + 30.0))) + 0.8, 2)
-        bridge(d, (bx, y_b, rz - RIVER_HALF - 6.0), (bx, y_b, rz + RIVER_HALF + 6.0), 8.5, "stone", pier_at=(0.3, 0.7), lamps=True)
-        d.keep_clear.append((bx - 8.0, rz - RIVER_HALF - 8.0, bx + 8.0, rz + RIVER_HALF + 8.0))
+        web_streets += road_bridge(d, (bx, y_b, rz - RIVER_HALF - 6.0), (bx, y_b, rz + RIVER_HALF + 6.0), 8.5, "stone",
+                                   name=f"Flussbruecke_{int(bx)}", pier_at=(0.3, 0.7), lamps=True)
+    web_streets += gate_roads(d, gates)
 
     for mx, mz, kind in (
         (-165, -135, "rotunda_pavilion"), (170, -130, "bell_campanile"), (125, 115, "obelisk_monument"),
-        (-360, -280, "airship_mooring_mast"), (380, 260, "airship_mooring_mast"), (740, -480, "airship_mooring_mast"),
-        (-740, 460, "airship_mooring_mast"), (220, -110, "glass_conservatory"), (-560, -420, "glass_conservatory"),
-        (640, 560, "statue_colossus"), (-640, -560, "statue_colossus"),
+        (380, 260, "airship_mooring_mast"), (-560, -420, "glass_conservatory"), (640, 520, "statue_colossus"),
+        (-640, -560, "statue_colossus"), (780, -680, "clocktower_imperial"),
+        (-150, 235, "imperial_colonnade"), (330, -190, "imperial_colonnade"), (-360, -200, "imperial_colonnade"),
+        (150, 400, "imperial_colonnade"), (570, 320, "imperial_colonnade"),
     ):
-        _place_monument(d, kind, float(mx), float(mz), 0.35, pad_r=8.5)
-    _place_monument(d, "clocktower_imperial", 780.0, -680.0, 0.35, pad_r=16.0)
+        monument(d, kind, float(mx), float(mz))
+    furnish_park(d, -560.0, -420.0, 125.0, 95.0, ("cypress", "tree_a", "tree_b", "tree_autumn"), ("bush_wild", "hedge_trimmed", "planter_baroque"),
+                 gazebos=0)
+    furnish_park(d, 570.0, 320.0, 115.0, 88.0, ("cypress", "tree_a", "tree_autumn"), ("planter_baroque", "hedge_trimmed"))
 
     d.building("palast", -14, -136, 0.0, 9, 4, 9, top_y, "civic", "office", doors=[("front", 4, 0), ("back", 4, 0)], roof="gable",
                dormers=True, balconies=True, chimneys=3, crown="spire", arcade=True)
@@ -267,6 +272,10 @@ def build():
     for poly, py in ((market, market_y), (crown, top_y), (opern, opern_y), (akad, akad_y), (kaiser, kaiser_y)):
         plaza_planters(d, poly, py, ("cypress", "planter_baroque"), inset=2.2)
         furnish_plaza_life(d, poly, py, theme="imperial")
+
+    for outline, level in squares:
+        plaza_planters(d, outline, level, ("cypress", "planter_baroque"), inset=2.4)
+        furnish_plaza_life(d, outline, level, theme="imperial")
 
     furnish_street_ambient(d, all_streets, theme="imperial", arch_every=76.0, accent_every=36.0)
 

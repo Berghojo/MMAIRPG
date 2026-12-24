@@ -12,6 +12,7 @@ from .kit import BAY, GROUND, UPPER
 from .terrain import point_in_polygon
 
 CLEAR_SAMPLE = 2.0
+PLAZA_RIM = 1.0
 
 
 def _sample_points(outline):
@@ -61,6 +62,9 @@ def _clear_of_streets(d, outline, own, margin=0.45):
         if px1 < min(p[0] for p in poly) or px0 > max(p[0] for p in poly) or pz1 < min(p[1] for p in poly) or pz0 > max(p[1] for p in poly):
             continue
         if point_in_polygon(pts[:, 0], pts[:, 1], poly).any():
+            return False
+        rim = np.asarray(_inflate(poly, PLAZA_RIM), np.float64)
+        if point_in_polygon(rim[:, 0], rim[:, 1], outline).any():
             return False
     for wet in d.wet:
         if np.any(wet(pts[:, 0], pts[:, 1])):
@@ -150,6 +154,9 @@ ALLEY_MAX_GRADE = 0.16
 BACK_ROW_START = 11.5
 BACK_USES = ("workshop", "home", "warehouse", "home")
 ROW_LINK_GAP = 0.9
+DOOR_STEP = 0.3
+DOORSTEP_DEPTH = 1.4
+DOORSTEP_MISMATCH = 0.15
 
 
 def _row_hash(prefix, k, salt=""):
@@ -178,12 +185,17 @@ def _row_spec(raw):
 
 
 def _row_slot(d, street, side, s, W, D, setback, max_below):
+    """Lot of a house along the street, its floor level with the pavement (at the door where the street is steep)."""
     x, y, z, t = street.point(s + W / 2)
     nx, nz = -t[1] * side, t[0] * side
     fx, fz = x + nx * (street.width / 2 + setback), z + nz * (street.width / 2 + setback)
     yaw = math.atan2(-nx, -nz)
     ax, az = math.cos(yaw), -math.sin(yaw)
     cx, cz = fx - ax * W / 2, fz - az * W / 2
+    door_offset = (int(round(W / BAY)) // 2 + 0.5) * BAY - W / 2
+    door_level = street.point(s + W / 2 + door_offset * (ax * t[0] + az * t[1]))[1]
+    if abs(door_level - y) > DOOR_STEP:
+        y = door_level
     back_ground = d.terrain.natural_height(fx + nx * D, fz + nz * D)
     below = 0
     drop = y - back_ground
@@ -192,6 +204,21 @@ def _row_slot(d, street, side, s, W, D, setback, max_below):
     base = y - (0.0 if below == 0 else GROUND + (below - 1) * UPPER)
     outline = [(cx, cz), (cx + ax * W, cz + az * W), (cx + ax * W + nx * D, cz + az * W + nz * D), (cx + nx * D, cz + nz * D)]
     return cx, cz, yaw, base, below, outline
+
+
+def _doorstep_level(d, street, outline, W, level):
+    """Whether the ground before the front door belongs to its own street, or to a neighbouring one at the same height."""
+    left, right, back = (np.asarray(outline[i], np.float64) for i in (0, 1, 3))
+    door = left + (right - left) * (int(round(W / BAY)) // 2 + 0.5) * BAY / W
+    step = door - (back - left) / np.linalg.norm(back - left) * DOORSTEP_DEPTH
+    for st in d.streets_near(step[0], step[1], step[0], step[1]):
+        if st is street:
+            continue
+        away = np.hypot(st.pts[:, 0] - step[0], st.pts[:, 1] - step[1])
+        nearest = int(np.argmin(away))
+        if away[nearest] < st.width / 2 + DOORSTEP_DEPTH and abs(float(st.y[nearest]) - level) > DOORSTEP_MISMATCH:
+            return False
+    return True
 
 
 def _neighbours(prev, b):
@@ -254,6 +281,9 @@ def fill_row(d, street, side, s_start, s_end, pattern, prefix, gap=0.04, setback
             D = depth * BAY
             cx, cz, yaw, base, below, outline = _row_slot(d, street, side, s, W, D, setback, max_below)
             if not (_clear_of_streets(d, outline, street, margin=0.22) and not d.overlaps(_shrink(outline, PARTY_WALL_INSET))):
+                continue
+            if not _doorstep_level(d, street, outline, W, base + (0.0 if below == 0 else GROUND + (below - 1) * UPPER)):
+                print(f"  {prefix}_{k}: Haustuer laege auf einer hoeheren oder tieferen Nachbarstrasse")
                 continue
             fx, fz = (outline[0][0] + outline[1][0]) / 2, (outline[0][1] + outline[1][1]) / 2
             row_style, row_crown = (style_fn(fx, fz, style, crown, k) if style_fn is not None else (style, crown))

@@ -2,13 +2,14 @@ import math
 
 import numpy as np
 
-from mmworld.city import Street, bridge, plaza, skybridge
+from mmworld.city import Street, plaza, skybridge
 from mmworld.lots import fill_row
 from mmworld.scene import District
 from mmworld.terrain import Terrain, fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift
 
 from .common import (
+    arch_over_street,
     banners_along,
     build_perimeter_wall,
     clipped_street,
@@ -16,10 +17,11 @@ from .common import (
     furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
+    monument,
     place_grove,
-    poly_circle,
     quay,
     ring_grove,
+    road_bridge,
     water,
 )
 
@@ -44,7 +46,9 @@ def gorge_half_w(z):
 def relief(X, Z):
     w = np.abs(X - meander(Z))
     gw = gorge_half_w(Z)
-    gorge = 118.0 * smoothstep(22.0, 520.0, w + 7.0 * fbm_2d(X, Z, 75.0, 3, 61))
+    reach = w + 7.0 * fbm_2d(X, Z, 75.0, 3, 61)
+    even_climb = np.clip((reach - 22.0) / 498.0, 0.0, 1.0)
+    gorge = 108.0 * (0.85 * even_climb + 0.15 * smoothstep(22.0, 520.0, reach))
     ridge = 1.0 - np.abs(fbm_2d(X, Z, 220.0, 4, 63))
     cliffs = (195.0 * smoothstep(gw - 8.0, gw + 240.0, w) + 195.0 * smoothstep(1210.0, 1480.0, np.abs(Z))) * (0.55 + 0.75 * ridge * ridge)
     rough = 1.6 * fbm_2d(X, Z, 34.0, 3, 67)
@@ -71,16 +75,6 @@ def _quarter_style(x, z, style, crown, k):
     if dx < 0:
         return ("brick", "slum", "brick")[k % 3], ("cupola" if k % 4 == 0 else None)
     return ("soot", "slum", "brick")[k % 3], ("stack" if k % 3 == 0 else None)
-
-
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=6.5, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
 
 
 def _node_near(d, nodes, xz):
@@ -138,8 +132,7 @@ def build():
         m = float(meander(zb))
         yw = float(np.interp(zb, west.pts[:, 1], west.y))
         ye = float(np.interp(zb, east.pts[:, 1], east.y))
-        bridge(d, (m - RIVER_HALF - 4.0, yw, float(zb)), (m + RIVER_HALF + 4.0, ye, float(zb)), 5.2, "timber" if abs(zb) % 320 else "iron", lamps=True)
-        d.keep_clear.append((m - RIVER_HALF - 7.0, zb - 4.0, m + RIVER_HALF + 7.0, zb + 4.0))
+        road_bridge(d, (m - RIVER_HALF - 4.0, yw, float(zb)), (m + RIVER_HALF + 4.0, ye, float(zb)), 5.2, "timber" if abs(zb) % 320 else "iron", lamps=True)
 
     mx = float(meander(0))
     markt_y = round(float(np.interp(0, west.pts[:, 1], west.y)) + 0.1, 2)
@@ -152,7 +145,8 @@ def build():
 
     gate_x = float(meander(-60.0))
     gate_y = round(float(np.interp(-60.0, west.pts[:, 1], west.y)), 2)
-    d.prop("viaduct_arch_gate", gate_x, -60.0, 0.0, gate_y, scale=(1.25, 1.25, 1.25))
+    current = math.atan2(float(meander(-50.0)) - float(meander(-70.0)), 20.0)
+    d.prop("viaduct_arch_gate", gate_x, -60.0, current, gate_y, scale=(1.25, 1.25, 1.25))
     d.keep_clear.append((gate_x - 32.0, -82.0, gate_x + 32.0, -38.0))
 
     web_streets = []
@@ -182,8 +176,14 @@ def build():
         (-280, -340, "canyon_lift_tower"), (280, 340, "canyon_lift_tower"), (-480, 180, "sewer_siphon_dome"),
         (480, -180, "sewer_siphon_dome"), (-160, 480, "hanging_lantern_pylon"), (160, -480, "hanging_lantern_pylon"),
         (-520, -560, "hanging_lantern_pylon"), (520, 560, "hanging_lantern_pylon"),
+        (-130, 90, "lantern_tenement"), (150, -120, "lantern_tenement"), (-230, -620, "lantern_tenement"), (240, 640, "lantern_tenement"),
+        (-190, 330, "scrap_temple"), (330, -520, "scrap_temple"), (-120, -110, "noodle_stall"), (120, 60, "noodle_stall"),
+        (100, 200, "noodle_stall"), (-230, 40, "noodle_stall"),
     ):
-        _place_monument(d, kind, float(meander(lz)) + lx, float(lz), 0.25, pad_r=6.5)
+        monument(d, kind, float(meander(lz)) + lx, float(lz))
+    terraces = [st for st in web_streets if st.name.startswith("Terrasse")]
+    for lx, lz in ((-75, 40), (75, -20), (-130, -300), (130, 300), (-185, 560), (185, -640)):
+        arch_over_street(d, "neon_gateway", terraces, float(meander(lz)) + lx, float(lz))
 
     deep_pat = [
         (4, 4, 7, "slum", "home", None),
