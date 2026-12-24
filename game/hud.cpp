@@ -413,6 +413,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
             K.diamond(sx - bw / 2 - 8 * u, sy + bh / 2, 9 * u, hud::HOSTILE, packColor(0, 0, 0, 200));
         }
     }
+    drawEventMarkers(K);
     drawEnemyPlates(K, focus);
     if (focus && !(run.active && run.bossEngaged && !run.bossDead)) {  // target frame
         const float bw = 380 * u, cx = float(w) / 2, y = 54 * u;

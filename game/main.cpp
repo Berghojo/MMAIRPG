@@ -32,6 +32,7 @@ struct Args {
     std::string simulate;
     std::string enemy;
     std::string enemyMotion;
+    std::string event;
     float enemySeconds = -1;
     float warmUpSeconds = 0;
     int raidBoss = -1;
@@ -99,6 +100,7 @@ void usage() {
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
+        "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
@@ -227,6 +229,7 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--gegner") a.enemy = val();
+        else if (k == "--ereignis") a.event = val();
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -375,6 +378,10 @@ int main(int argc, char** argv) {
             return 2;
         }
         if (enemyFight) game.autoplay(true);
+        if (!args.event.empty() && !game.startEventNearby(args.event)) {
+            std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
+            return 2;
+        }
         if (args.simulate == "dungeon" || args.simulate == "boss") {
             game.startDungeon(args.simulate == "boss", args.raidBoss);
             game.autoplay(true);

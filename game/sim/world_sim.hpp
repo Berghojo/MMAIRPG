@@ -8,6 +8,7 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
+#include "game/content/event_defs.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/doors.hpp"
@@ -131,6 +132,8 @@ struct EnemyState {
     int routeStop = 0;
     float sleep = 0;
     float homeYaw = 0;
+    int event = 0;
+    mm::Vec2 objective;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
@@ -146,9 +149,21 @@ struct EnemyTrap {
 };
 
 struct RewardNotice {
-    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone } kind = Experience;
+    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone, EventStarted, EventDone, EventFailed } kind = Experience;
     std::string text;
     int amount = 0;
+};
+
+struct WorldEvent {
+    int id = 0;
+    int def = -1, site = 0, stage = 0;
+    bool engaged = false;
+    float patienceLeft = 0, stageTime = 0, presence = 0;
+    float integrity = 0, maxIntegrity = 1;
+    float travelled = 0;
+    int wavesSpawned = 0, wavesCleared = 0;
+    std::vector<uint8_t> turned;
+    std::vector<int> actors;
 };
 
 struct QuestProgress {
@@ -490,6 +505,14 @@ public:
     /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
     int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const;
 
+    void setEvents(const EventCatalog* catalog);
+    const EventCatalog* eventDefs() const { return eventDefs_; }
+    const std::vector<WorldEvent>& worldEvents() const { return worldEvents_; }
+    int startEvent(int def, int site);
+    int nearestEventSite(int def, mm::Vec2 from) const;
+    mm::Vec2 eventFocus(const WorldEvent& e) const;
+    int nearbyValve(mm::Vec3 at) const;
+
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
     const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
@@ -512,8 +535,6 @@ public:
     std::vector<CombatEvent>& events() { return events_; }
     int enemyGroupsTarget = 4;
 
-    /** NPC: open-world hostile groups never spawn within this distance (m) of the city wall. */
-    static constexpr float CITY_CALM_MARGIN = 120.0f;
     // ---- NPC hook (npc stream): city guards join the combat sim while they fight
     /** Adds an externally driven fighter on the player side; returns its actor id. */
     int addExternal(const std::string& name, mm::Vec2 at, float hp, float damageMul);
@@ -647,6 +668,26 @@ private:
     int siteRoom(mm::Vec2 p) const;
 
     void rebuildCamps();
+    void clearEvents();
+    void updateEvents(float dt);
+    void updateDirector(float dt);
+    void updateEvent(WorldEvent& e, float dt);
+    void updateEscort(WorldEvent& e, float dt);
+    void spawnWaves(WorldEvent& e);
+    void spawnWave(WorldEvent& e, const EventWave& wave);
+    void trackWaves(WorldEvent& e);
+    void disengage(WorldEvent& e);
+    void enterStage(WorldEvent& e, int stage);
+    void advanceEvent(WorldEvent& e, bool success);
+    bool stageWon(const WorldEvent& e) const;
+    bool stageLost(const WorldEvent& e) const;
+    bool turnValve(const Actor& a);
+    void creditRaider(const Actor& raider);
+    bool siteBusy(int def, int site) const;
+    float nearestPlayerDistance(mm::Vec2 at) const;
+    int partyMembersNear(mm::Vec2 at, float radius) const;
+    mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
+    void raidObjective(Actor& a, const EnemyDef& def, float dt);
     void updateCamps(float dt);
     void updateEnemyWorld(float dt);
     void spawnPending();
@@ -697,6 +738,12 @@ private:
     };
     const EnemyCatalog* enemies_ = nullptr;
     std::vector<CampSlot> campSlots_;
+    const EventCatalog* eventDefs_ = nullptr;
+    std::vector<WorldEvent> worldEvents_;
+    std::vector<float> siteRestUntil_;
+    int lastEventDef_ = -1, lastEventSite_ = -1;
+    int nextEvent_ = 1;
+    float directorTimer_ = 0;
     std::vector<PendingSpawn> pendingSpawns_;
     std::vector<EnemyTrap> traps_;
     std::vector<RewardNotice> notices_;
@@ -716,7 +763,6 @@ private:
     const mm::MeshCollisionBvh* authoredCol_ = nullptr;
     DoorSystem* doors_ = nullptr;
     const MapPlan* map_ = nullptr;
-    float calmMargin_ = CITY_CALM_MARGIN;
     std::unique_ptr<StreetWalker> walker_;
     void updateWalker(float dt);
     void pushActorsOutOfWalker();

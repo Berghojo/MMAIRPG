@@ -74,6 +74,7 @@ void WorldSim::enemyDefeated(Actor& target) {
     for (int id : target.threat.id)
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
+    creditRaider(target);
     grantExperience(int(std::lround(float(def.xp) * experienceShare(progress_.level, def.level))));
     if (def.loot >= 0) rollLoot(enemies_->loot[size_t(def.loot)]);
     for (size_t q = 0; q < enemies_->quests.size(); ++q)

@@ -87,7 +87,6 @@ struct MapPlan {
     mm::Vec2 spawn;
     float spawnYaw = 0;
     float spawnY = NO_HEIGHT;
-    float calmMargin = 0;
     float forestBelt = 0;
     std::vector<Rect> vegetationClear;
     std::vector<CityLight> lights;

@@ -431,6 +431,15 @@ Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas 
 Bodenwarnungen, Erfahrung, Beute und vier Auftraegen. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
 `--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 
+## Ereignisse
+
+In den Bezirken passiert etwas, auch mitten in der Stadt: ein Direktor startet laufend wiederholbare Ereignisse an
+handgesetzten Orten, ohne Obergrenze und ohne Schutzzonen. Bisher: **Ueberfall auf den Markt** und **Geborstene
+Dampfleitung** (drei Ventile mit **E** schliessen) in der Innenstadt, **Versorgungswagen** im Aussenbezirk (geht er
+verloren, holt man die Ladung zurueck). Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse scheitern.
+Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
+[docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).
+
 ## Ton
 
 Die Klaenge sind CC0-Aufnahmen mit prozeduraler Synthese als Rueckfall: liegt `assets/audio/<name>_<n>.wav` vor, nimmt die

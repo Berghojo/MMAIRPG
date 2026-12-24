@@ -1,6 +1,6 @@
 # Open world gameplay (design draft)
 
-Status: proposal, nothing in here is built yet. "Open world" means free play inside the district maps
+Status: the first slice of the event system is built (see "Built so far"), the rest is proposal. "Open world" means free play inside the district maps
 (docs/KARTEN.md), as opposed to the instances (Undercity, reactor raid).
 
 ## Decisions so far
@@ -34,7 +34,7 @@ An **event** is a small story with a place, a start, stages and an end. A **dire
 
 - Placed on hand-picked sites (market, bridge, pump house, farmstead), picked at random; never the same event
   or site twice in a row.
-- About 2 to 4 running per district, at least one within a few hundred metres of a player.
+- No cap on how many run at once; at least one starts within a few hundred metres of a player.
 - Announced in the world first: whistle, smoke, fleeing townsfolk, shouting. The minimap marker follows.
 - They run without the player. Ignoring one lets it fail, with a visible but temporary result (stall burnt,
   lamps out, a street blocked, a vendor gone for a while).
@@ -61,8 +61,8 @@ Time of day and recent events weight the choice (more raids at night, looters af
 
 - Attackers come from somewhere believable: manholes, the canal, a train, rooftops. No spawning in plain sight.
 - Townsfolk flee and guards fight (both exist). Townsfolk cannot die, they cower and get up again.
-- The only calm spots are small: the lift and station halls where players arrive. Vendors are in the streets
-  and close their stall while an event is next to them.
+- There are no calm zones, arrival halls included. Vendors are in the streets and close their stall while an
+  event is next to them.
 
 ## Side quests
 
@@ -96,6 +96,19 @@ The existing Rostbuben chain stays as the introduction.
   move to each player before quests are built on top of it.
 - Director randomness comes from `mm::Rng` and sim time: testable, reproducible.
 - Contribution counts from the start, even while the only others are bots.
+
+## Built so far
+
+- `assets/events/<district>.json`, loaded strictly by `game/content/event_defs.*`. An event has sites (position,
+  enemy entries, objectives or a wagon path) and stages with a goal (`defend`, `valves`, `escort`, `hunt`), a
+  time limit, enemy waves and the stage that follows on success (`next`) or failure (`fallback`).
+- Director and rules in `game/sim/event_sim.cpp`: one new event every 35 to 70 s, sooner if none is near; a
+  site rests for 4 minutes; enemies exist only while a player is within about 110 m; unattended events expire.
+- Three events: market raid and burst main (Innenstadt), supply wagon (Aussenbezirk).
+- Client: tracker, minimap and world markers, E on valves, `--ereignis <id>` to try one.
+
+Not yet: traces of failed events, weighting by time of day, spawning from manholes and trains (enemies emerge
+at fixed entry points), steam in the streets, per-player progress.
 
 ## Build order
 

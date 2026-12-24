@@ -1,0 +1,155 @@
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "game/game.hpp"
+#include "game/minimap.hpp"
+#include "game/ui/hud_kit.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+constexpr float TRACKER_RANGE = 450.0f;
+constexpr int TRACKER_MAX = 3;
+constexpr float VIEWING_DISTANCE = 16.0f;
+constexpr float MARKER_METRES = 60.0f;
+constexpr float MARKER_HEIGHT = 2.6f;
+constexpr float PROP_DRAW_METRES = 260.0f;
+constexpr const char* PROP_DIRECTORY = "models/env/kit/any/";
+
+struct Nearby {
+    const WorldEvent* event;
+    float distance;
+};
+
+std::vector<Nearby> nearestFirst(const WorldSim& sim, Vec2 hero) {
+    std::vector<Nearby> out;
+    for (const WorldEvent& e : sim.worldEvents()) out.push_back({&e, length(sim.eventFocus(e) - hero)});
+    std::sort(out.begin(), out.end(), [](const Nearby& a, const Nearby& b) { return a.distance < b.distance; });
+    return out;
+}
+
+std::string progressText(const WorldEvent& e, const EventStage& stage) {
+    char text[96];
+    if (!e.engaged) std::snprintf(text, sizeof(text), "noch %.0f s", double(e.patienceLeft));
+    else if (stage.goal == EventGoal::Valves)
+        std::snprintf(text, sizeof(text), "Ventile %d / %zu   %.0f s", int(std::count(e.turned.begin(), e.turned.end(), 1)), e.turned.size(),
+                      double(stage.time - e.stageTime));
+    else std::snprintf(text, sizeof(text), "Welle %d / %zu   %.0f s", e.wavesSpawned, stage.waves.size(), double(stage.time - e.stageTime));
+    return text;
+}
+
+bool losable(EventGoal goal) { return goal == EventGoal::Defend || goal == EventGoal::Escort; }
+}
+
+bool Game::startEventNearby(const std::string& id) {
+    const EventCatalog* catalog = sim_->eventDefs();
+    const int def = catalog ? catalog->index(id) : -1;
+    if (def < 0 || catalog->events[size_t(def)].map != map_.info().key) return false;
+    Actor& p = sim_->player();
+    const int site = sim_->nearestEventSite(def, {p.anim.pos.x, p.anim.pos.z});
+    const Vec2 at = catalog->events[size_t(def)].sites[size_t(site)].at;
+    const Vec2 spot = sim_->findSpawn(at.x, at.y - VIEWING_DISTANCE);
+    p.anim.pos = {spot.x, sim_->floorAt(spot), spot.y};
+    p.anim.yaw = 0;
+    camFocus_ = p.anim.pos;
+    camYaw_ = p.anim.yaw + PI;
+    return sim_->startEvent(def, site) != 0;
+}
+
+void Game::submitEventProps() {
+    const EventCatalog* catalog = sim_->eventDefs();
+    if (!catalog || sim_->run().active) return;
+    for (const WorldEvent& e : sim_->worldEvents()) {
+        const EventDef& def = catalog->events[size_t(e.def)];
+        if (def.prop.empty()) continue;
+        const EventSite& site = def.sites[size_t(e.site)];
+        const std::string path = PROP_DIRECTORY + def.prop + ".glb";
+        const uint32_t generation = meshes_->generation();
+        const UploadedGlb* model = pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials());
+        if (meshes_->generation() != generation) renderer_->rebindMeshPool();
+        if (!model) continue;
+        auto place = [&](Vec2 at, float yaw) {
+            if (length(Vec2{at.x - camera_.eye.x, at.y - camera_.eye.z}) > PROP_DRAW_METRES) return;
+            const Mat4 xf = Mat4::translate({at.x, sim_->floorAt(at), at.y}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw));
+            for (const UploadedSubmesh& sub : model->parts) {
+                if (sub.mesh.indexCount == 0) continue;
+                PbrDrawItem item;
+                item.mesh = sub.mesh;
+                item.shadowMesh = sub.mesh;
+                item.materialId = sub.materialId;
+                item.model = xf;
+                item.castsShadow = true;
+                renderer_->pbrItems.push_back(item);
+            }
+        };
+        if (!site.path.empty()) {
+            const Vec2 at = sim_->eventFocus(e);
+            const Vec2 heading = site.at + site.path.back() - at;
+            place(at, std::atan2(heading.x, heading.y));
+        } else {
+            for (const Vec2& o : site.objectives) place(site.at + o, 0);
+        }
+    }
+}
+
+void Game::drawEventMarkers(const hud::Kit& K) {
+    const EventCatalog* catalog = sim_->eventDefs();
+    if (!catalog || sim_->run().active) return;
+    const float u = K.u;
+    const Vec3 hero = sim_->player().anim.pos;
+    auto mark = [&](Vec2 at, const std::string& label, uint32_t colour) {
+        const float distance = length(at - Vec2{hero.x, hero.z});
+        float sx, sy;
+        if (distance > MARKER_METRES || !camera_.worldToScreen({at.x, sim_->floorAt(at) + MARKER_HEIGHT, at.y}, sx, sy)) return;
+        K.diamond(sx, sy, 14 * u, colour, packColor(0, 0, 0, 210));
+        K.text(label, sx, sy - 14 * u, K.label(12, colour).at(Align::Center, VAlign::Baseline));
+    };
+    for (const WorldEvent& e : sim_->worldEvents()) {
+        const EventDef& def = catalog->events[size_t(e.def)];
+        const EventSite& site = def.sites[size_t(e.site)];
+        const EventGoal goal = def.stages[size_t(e.stage)].goal;
+        if (goal == EventGoal::Valves) {
+            for (size_t i = 0; i < e.turned.size(); ++i) mark(site.at + site.objectives[i], e.turned[i] ? "ZU" : "VENTIL", e.turned[i] ? hud::GOOD : hud::GOLD);
+        } else if (goal == EventGoal::Defend) {
+            for (const Vec2& o : site.objectives) mark(site.at + o, "SCHUETZEN", hud::GOLD);
+        } else if (goal == EventGoal::Escort) {
+            mark(sim_->eventFocus(e), "WAGEN", hud::GOLD);
+        }
+    }
+    if (sim_->nearbyValve(hero) != 0) {
+        float sx, sy;
+        if (camera_.worldToScreen(hero + Vec3{0, 1.2f, 0}, sx, sy))
+            K.text("E  Ventil schliessen", sx + 60 * u, sy, K.label(14, hud::STEAM).at(Align::Left, VAlign::Middle));
+    }
+}
+
+float Game::drawEventTracker(const hud::Kit& K, int w, float y) {
+    const EventCatalog* catalog = sim_->eventDefs();
+    if (!catalog || sim_->run().active) return y;
+    const float u = K.u, right = float(w) - 24 * u, width = 250 * u;
+    const Vec3 hero = sim_->player().anim.pos;
+    int shown = 0;
+    for (const Nearby& n : nearestFirst(*sim_, {hero.x, hero.z})) {
+        if (shown >= TRACKER_MAX || n.distance > TRACKER_RANGE) break;
+        const WorldEvent& e = *n.event;
+        const EventDef& def = catalog->events[size_t(e.def)];
+        const EventStage& stage = def.stages[size_t(e.stage)];
+        const bool bar = e.engaged && losable(stage.goal);
+        const float height = (bar ? 72 : 58) * u;
+        K.panel(right - width, y, width, height, hud::HOSTILE, 0.85f);
+        K.text(def.name, right - width + 12 * u, y + 9 * u, K.label(13, hud::GOLD));
+        K.text(stage.text, right - width + 12 * u, y + 28 * u, K.body(13, hud::TEXT));
+        K.text(progressText(e, stage), right - width + 12 * u, y + 45 * u, K.body(12, hud::DIM));
+        char metres[24];
+        std::snprintf(metres, sizeof(metres), "%.0f m", double(n.distance));
+        K.text(metres, right - 12 * u, y + 45 * u, K.body(12, hud::DIM).at(Align::Right));
+        if (bar) K.bar(right - width + 12 * u, y + 62 * u, width - 24 * u, 4 * u, std::max(0.0f, e.integrity / e.maxIntegrity), hud::BarStyle{hud::GOOD});
+        y += height + 8 * u;
+        ++shown;
+    }
+    return y;
+}
+
+}

@@ -576,7 +576,6 @@ bool loadHandPlacedNature(MapId id, const Heightfield& hfIn, uint32_t worldSeed,
     const Vec2 centre = natureSiteNear(out.hf, {220.0f, -170.0f}, 240.0f);
     out.bounds = {centre.x - half, centre.y - half, centre.x + half, centre.y + half};
     out.forestBelt = 90.0f;
-    out.calmMargin = 25.0f;
 
     Vec2 farm = centre;
     float farmY = 10.0f, best = 1e9f;

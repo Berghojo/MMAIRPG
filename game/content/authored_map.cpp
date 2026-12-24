@@ -239,7 +239,6 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     outPlan.spawn = {sc.playerSpawn.x, sc.playerSpawn.z};
     outPlan.spawnYaw = sc.spawnYaw;
     outPlan.spawnY = sc.playerSpawn.y;
-    outPlan.calmMargin = id == MapId::Atoxic ? 0.0f : 12.0f;
     outPlan.city.seed = worldSeed ^ mapInfo(id).salt;
     outPlan.city.theme = int(id);
     outPlan.city.groundY = sc.groundY;

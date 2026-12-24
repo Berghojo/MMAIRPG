@@ -158,7 +158,6 @@ MapPlan planDistrict(MapId id, uint32_t worldSeed) {
     m.bounds = m.city.inner;
     m.spawn = m.city.spawn;
     m.spawnYaw = m.city.spawnYaw;
-    m.calmMargin = id == MapId::DieTiefe ? 0.0f : 120.0f;
     m.vegetationClear.push_back({m.city.bounds.x0 - 6, m.city.bounds.z0 - 6, m.city.bounds.x1 + 6, m.city.bounds.z1 + 6});
     const Vec2 c = m.city.bounds.center();
     for (const LiftSlot& s : liftSlots(id)) {
@@ -225,7 +224,6 @@ MapPlan planNature(MapId id, uint32_t worldSeed) {
     const Vec2 centre = natureSite(m.hf, {220.0f, -170.0f}, 240.0f);
     m.bounds = {centre.x - half, centre.y - half, centre.x + half, centre.y + half};
     m.forestBelt = 90.0f;
-    m.calmMargin = 25.0f;
 
     Vec2 farm = centre;
     float farmY = 10, best = 1e9f;

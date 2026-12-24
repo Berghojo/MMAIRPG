@@ -185,6 +185,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [](float, float, float, std::vector<Collider>&) {});
     sim_->setMap(&map_);
     if (!opts_.studio) sim_->setEnemies(&enemyCatalog());
+    if (!opts_.studio) sim_->setEvents(&eventCatalog());
     sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     applyAuthoredMap();
@@ -2569,6 +2570,7 @@ void Game::render(float dt) {
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
         addEnemies();
+        submitEventProps();
         for (FlashLight& fl : flashLights_) {
             fl.age += dt;
             if (fl.age >= fl.life) continue;

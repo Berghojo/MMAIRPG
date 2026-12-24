@@ -26,6 +26,10 @@ constexpr float ANNOUNCEMENT_SECONDS = 4.5f;
 constexpr float SPAWN_STEP_UP = 1.35f;
 constexpr float PARTY_RADIUS = 60.0f;
 constexpr float FLINCH_PAUSE = 1.6f;
+constexpr float OBJECTIVE_REACH = 3.5f;
+constexpr float OBJECTIVE_SWING_SECONDS = 1.6f;
+constexpr float OBJECTIVE_DAMAGE_SHARE = 0.25f;
+constexpr float RAID_PACE = 0.6f;
 
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -147,6 +151,7 @@ void WorldSim::updateEnemyWorld(float dt) {
     spawnPending();
     updateTraps(dt);
     updateCamps(dt);
+    updateEvents(dt);
     updateQuests();
 }
 
@@ -363,6 +368,10 @@ void WorldSim::thinkCampEnemy(Actor& a, float dt) {
         e.mode = EnemyMode::Calm;
         a.target = 0;
         a.closest = 1e9f;
+        if (e.event) {
+            raidObjective(a, def, dt);
+            return;
+        }
         if (wasFighting) {
             evade(a);
             resetCampEnemy(a);
@@ -385,6 +394,29 @@ void WorldSim::thinkCampEnemy(Actor& a, float dt) {
         e.mode = EnemyMode::Calm;
         resetCampEnemy(a);
     }
+}
+
+void WorldSim::raidObjective(Actor& a, const EnemyDef& def, float dt) {
+    const auto event = std::find_if(worldEvents_.begin(), worldEvents_.end(), [&](const WorldEvent& e) { return e.id == a.enemy.event; });
+    if (event == worldEvents_.end() || event->def < 0) {
+        a.enemy.event = 0;
+        holdStill(a, dt);
+        return;
+    }
+    a.enemy.objective = raidGoal(*event, a.id);
+    a.home = a.enemy.objective;
+    const Vec2 toGoal = a.enemy.objective - flat(a.anim.pos);
+    if (length(toGoal) > OBJECTIVE_REACH) {
+        moveActor(a, steer(a, a.enemy.objective), def.run * RAID_PACE, dt, true);
+        return;
+    }
+    face(a.anim, toGoal, dt, 9.0f);
+    holdStill(a, dt);
+    const EventGoal goal = eventDefs_->events[size_t(event->def)].stages[size_t(event->stage)].goal;
+    if (a.attackCooldown > 0 || (goal != EventGoal::Defend && goal != EventGoal::Escort)) return;
+    a.attackCooldown = OBJECTIVE_SWING_SECONDS;
+    play(a, SkillAnim::ClawSwipe);
+    event->integrity -= def.damage * OBJECTIVE_DAMAGE_SHARE;
 }
 
 bool WorldSim::enemyFlinches(Actor& target, float amount) {

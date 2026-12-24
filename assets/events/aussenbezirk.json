@@ -1,0 +1,22 @@
+{
+  "events": [
+    {
+      "id": "versorgungswagen", "name": "Versorgungswagen", "map": "aussenbezirk",
+      "announce": "Ein Versorgungswagen braucht Geleit!", "prop": "prop_hay_wagon",
+      "patience": 240, "integrity": 220, "xp": 300, "coins": 55,
+      "sites": [
+        {"at": [-24, 24], "entries": [[-14, 16], [-16, -16], [6, 22]], "path": [[0, 0], [-40, -14], [-90, -22]]},
+        {"at": [24, 24], "entries": [[14, 16], [16, -16], [-6, 22]], "path": [[0, 0], [40, -2], [90, 6]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Wagen", "goal": "escort", "time": 300, "fallback": "zurueck", "waves": [
+          {"progress": 0.25, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]},
+          {"progress": 0.65, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}
+        ]},
+        {"id": "zurueck", "text": "Hol die Ladung zurueck", "goal": "hunt", "time": 120, "waves": [
+          {"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}
+        ]}
+      ]
+    }
+  ]
+}

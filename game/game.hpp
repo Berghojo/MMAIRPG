@@ -120,6 +120,7 @@ public:
     void setFlyCamera(float dx, float altitude, float dz, float yawDeg, float pitchDeg, float fovDeg = 65.0f);
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
+    bool startEventNearby(const std::string& id);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
     void debugFlight(bool on) { debugFlight_ = on; }
@@ -288,6 +289,9 @@ private:
     void drawProgressHud(const hud::Kit& K, int w, int h);
     void drawRewardToasts(const hud::Kit& K, int h);
     void drawQuestTracker(const hud::Kit& K, int w);
+    float drawEventTracker(const hud::Kit& K, int w, float y);
+    void drawEventMarkers(const hud::Kit& K);
+    void submitEventProps();
     void drawAnnouncement(const hud::Kit& K, int w, int h);
     void addTelegraphMarkers();
     void addAbilityEffects(float dt);

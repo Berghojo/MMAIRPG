@@ -254,6 +254,8 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
         if (bossRoom_ >= 0 && (bossRoom_ >= MAP_MAX_ROOMS || seen_[size_t(bossRoom_)] > 0 || run.bossEngaged) && !run.bossDead)
             addPoiMarker(v, dungeon_.rooms[size_t(bossRoom_)].r.center(), MapMarkerKind::BossRoom, true, markers_);
     }
+    if (!inside)
+        for (const WorldEvent& e : sim.worldEvents()) addPoiMarker(v, sim.eventFocus(e), MapMarkerKind::Event, true, markers_);
     selectActorMarkers(v, sim.actors(), p.id, inside, markers_);
 
     auto icon = [&](int which, Vec2 px, float size, uint32_t colour, float rot = 0) {
@@ -268,6 +270,7 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
         switch (m.kind) {
             case MapMarkerKind::Lift: icon(SQUARE, m.px, 8 * s, packColor(240, 175, 80)); break;
             case MapMarkerKind::BossRoom: icon(DIAMOND, m.px, 10 * s, packColor(236, 130, 50)); break;
+            case MapMarkerKind::Event: icon(DIAMOND, m.px, 11 * s, packColor(255, 205, 70)); break;
             case MapMarkerKind::Vendor: icon(RING, m.px, 6 * s, packColor(240, 205, 115)); break;
             case MapMarkerKind::Hostile: icon(DOT, m.px, 4 * s, packColor(190, 60, 48)); break;
             case MapMarkerKind::Engaged: icon(DOT, m.px, 5 * s, packColor(245, 72, 50)); break;
