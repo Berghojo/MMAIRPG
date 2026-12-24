@@ -1570,7 +1570,7 @@ void Game::update(float dt) {
 // ---- NPC: townsfolk
 namespace {
 constexpr int NPC_DEFAULT_COUNT = 1000;
-constexpr float COLOSSUS_CAMERA_DISTANCE = 16.0f, COLOSSUS_LOOK_UP = 0.24f, COLOSSUS_WIDER = 9.0f, COLOSSUS_VIEW_RATE = 1.6f;
+constexpr float COLOSSUS_CAMERA_DISTANCE = 16.0f, COLOSSUS_LOOK_UP = 0.34f, COLOSSUS_WIDER = 11.0f, COLOSSUS_VIEW_RATE = 1.6f;
 }
 
 void Game::updateNpcs(float dt) {

@@ -355,8 +355,8 @@ private:
     void updateDistricts(float dt);
     void tendTownMood();
     void applyDistrictMood(float dt);
-    void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale);
-    void submitModel(const std::string& path, const mm::Mat4& place, float scale);
+    void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale, uint32_t flags = 0);
+    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0);
     struct ShownHouse {
         float level = 0, speed = 0;
         bool known = false;

@@ -9,7 +9,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float MODEL_DRAW_METRES = 260.0f, MODEL_RADIUS = 10.0f;
+constexpr float MODEL_DRAW_METRES = 260.0f, SCAFFOLD_DRAW_METRES = 150.0f, MODEL_RADIUS = 10.0f;
 constexpr float MOOD_SECONDS = 6.0f;
 constexpr float VIEWING_PITCH = 0.1f;
 constexpr float DUST_METRES = 90.0f;
@@ -158,11 +158,11 @@ void Game::applyDistrictMood(float dt) {
     env_.cloudCoverage = std::clamp(env_.cloudCoverage * mood_.clouds, 0.0f, 1.0f);
 }
 
-void Game::submitModel(const std::string& path, Vec3 at, float yaw, float scale) {
-    submitModel(path, Mat4::translate(at) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale({scale, scale, scale}), scale);
+void Game::submitModel(const std::string& path, Vec3 at, float yaw, float scale, uint32_t flags) {
+    submitModel(path, Mat4::translate(at) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale({scale, scale, scale}), scale, flags);
 }
 
-void Game::submitModel(const std::string& path, const Mat4& xf, float scale) {
+void Game::submitModel(const std::string& path, const Mat4& xf, float scale, uint32_t flags) {
     const Vec3 at = xf.transformPoint({0, 0, 0});
     if (length(at - camera_.eye) > MODEL_DRAW_METRES || !camera_.frustum.sphereVisible(at, MODEL_RADIUS * std::max(1.0f, scale))) return;
     const uint32_t generation = meshes_->generation();
@@ -177,6 +177,7 @@ void Game::submitModel(const std::string& path, const Mat4& xf, float scale) {
         item.materialId = sub.materialId;
         item.model = xf;
         item.castsShadow = true;
+        item.flags |= flags;
         renderer_->pbrItems.push_back(item);
     }
 }
@@ -314,7 +315,7 @@ void Game::submitHouse(const StructureDef& house, const StructureStatus& status,
     const bool cleared = state == StructureState::Rebuilding && status.buildStage() > 0;
     if ((state == StructureState::Destroyed && shownHouses_.size() > 0 && level < house.base + STUMP + 2.0f) || (state == StructureState::Rebuilding && !cleared))
         for (const StructurePiece& piece : house.rubble) place(piece, house.base);
-    if (!cleared) return;
+    if (!cleared || length(house.at - Vec2{camera_.eye.x, camera_.eye.z}) > SCAFFOLD_DRAW_METRES) return;
     for (const StructurePiece& piece : house.scaffold)
         for (float y = house.base; y < std::min(house.roof, level + SCAFFOLD_AHEAD); y += SCAFFOLD_STOREY * piece.scale) place(piece, y);
 }
@@ -361,7 +362,7 @@ void Game::submitDistrict(float dt) {
     for (const PhaseDressing& d : def->phase(status.phase).dressing)
         for (size_t i = 0; i < d.at.size(); ++i) {
             const float drift = d.sway * std::sin(dressingClock_ * 0.8f + float(i) * 1.9f);
-            submitModel(modelPath(d.model), {d.at[i].x, sim_->floorAt(d.at[i]) + d.lift + drift, d.at[i].y}, d.yaw + float(i) * 1.3f + d.spin * dressingClock_, d.scale);
+            submitModel(modelPath(d.model), {d.at[i].x, sim_->floorAt(d.at[i]) + d.lift + drift, d.at[i].y}, d.yaw + float(i) * 1.3f + d.spin * dressingClock_, d.scale, PBR_LOOMING);
         }
     if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear();
     for (const Vec2 at : breaches_) submitModel(modelPath(BREACH_MODEL), {at.x, sim_->floorAt(at), at.y}, at.x, def->colossus.girth * BREACH_MARGIN);
@@ -390,7 +391,7 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
         const ColossalPartDef& p = c.parts[i];
         if (e.parts[i].health <= 0 && p.role != PartRole::Device) continue;
         const Vec3 foot{p.at.x, sim_->floorAt(p.at), p.at.y};
-        submitModel(modelPath(p.model), foot, float(i) * 1.7f, p.role == PartRole::Device ? 1.0f : 1.35f);
+        submitModel(modelPath(p.model), foot, float(i) * 1.7f, p.role == PartRole::Device ? 1.0f : 1.35f, PBR_LOOMING);
         const bool tethered = (p.role == PartRole::Shield || p.role == PartRole::Mender) && fight.stagger <= 0;
         if (tethered && length(foot - camera_.eye) < TETHER_METRES && fx_.range(0, 1) < TETHER_WISPS * double(std::min(1.0f, dt * 60.0f))) {
             const Vec3 from = foot + Vec3{0, p.height, 0};
