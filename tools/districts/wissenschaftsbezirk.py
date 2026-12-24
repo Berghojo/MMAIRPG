@@ -16,25 +16,28 @@ from .common import (
     furnish_park,
     furnish_plaza_life,
     furnish_street_ambient,
+    gate_roads,
     lamps_along,
     landmark,
+    monument,
     organic_ring,
     organic_spoke,
     place_grove,
     plaza_planters,
     poly_circle,
     ring_grove,
+    showpiece_square,
 )
 
 BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
 URBAN = (-1320.0, -1320.0, 1320.0, 1320.0)
 CORE = (-320.0, -320.0, 320.0, 320.0)
 HILLS = (
-    (-80.0, -68.0, 50.0, 135.0),
-    (132.0, 86.0, 42.0, 120.0),
-    (-370.0, 340.0, 38.0, 145.0),
-    (520.0, -440.0, 44.0, 165.0),
-    (-520.0, -450.0, 40.0, 155.0),
+    (-80.0, -68.0, 40.0, 185.0),
+    (132.0, 86.0, 32.0, 155.0),
+    (-370.0, 340.0, 32.0, 200.0),
+    (520.0, -440.0, 38.0, 225.0),
+    (-520.0, -450.0, 34.0, 210.0),
 )
 
 
@@ -45,7 +48,7 @@ def wall_r(a):
 def relief(X, Z):
     y = 5.0
     for cx, cz, hh, r in HILLS:
-        y = y + hh * np.exp(-(((X - cx) ** 2 + (Z - cz) ** 2) / r ** 2) ** 1.4)
+        y = y + hh * np.exp(-(((X - cx) ** 2 + (Z - cz) ** 2) / r ** 2) ** 1.1)
     rough = 2.6 * fbm_2d(X, Z, 155.0, 4, 71) + 0.65 * fbm_2d(X, Z, 36.0, 3, 73)
     ridge = 1.0 - np.abs(fbm_2d(X, Z, 250.0, 4, 75))
     a = np.arctan2(X, Z)
@@ -71,16 +74,6 @@ def _quarter_style(x, z, style, crown, k):
     if x < -80.0 and z > 120.0:
         return ("brick", "science", "baroque")[k % 3], ("turret", None, "cupola")[k % 3]
     return ("science", "civic", "brick")[k % 3], ("spire", "dome", None)[k % 3]
-
-
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=7.0, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
 
 
 def build():
@@ -160,8 +153,11 @@ def build():
     s0 = edge_point(allee, (-65, 55), spiral[0])
     spiral_st = Street(d, [(s0[0], s0[2])] + spiral, 8.2, name="Spiralweg", max_grade=0.11, ends=(s0[1], tops[0]))
 
-    furnish_park(d, 430.0, 55.0, 125.0, 95.0, ("tree_botanical", "cypress", "tree_a"), ("planter_botanical", "hedge_trimmed"))
-    furnish_park(d, -640.0, 40.0, 110.0, 85.0, ("tree_botanical", "cypress"), ("planter_botanical", "bush_wild"))
+
+    squares = [
+        showpiece_square(d, "aether_wheel_hall", 320.0, -140.0, 0.6, material="flagstone", rim="ashlar"),
+        showpiece_square(d, "grand_library", -400.0, -80.0, math.pi / 2, material="flagstone", rim="ashlar"),
+    ]
 
     web_streets = []
     for ri, r in enumerate(range(180, 1110, 56)):
@@ -183,12 +179,18 @@ def build():
         pts = organic_spoke(0.0, 0.0, 580.0, 1180.0, ang, bend=0.055 * (1 if k % 2 == 0 else -1), n=10, ph=k * 0.5)
         web_streets += clipped_street(d, pts, 6.6, f"Allee3_{k}", _inside, max_grade=0.09)
 
+    web_streets += gate_roads(d, gates)
     for mx, mz, kind in (
         (-280, -240, "tesla_spire"), (290, 260, "tesla_spire"), (-620, 480, "tesla_spire"), (640, -560, "tesla_spire"),
         (430, 55, "glass_conservatory"), (-640, 40, "glass_conservatory"), (310, -240, "alchemical_alembic"),
-        (-310, 210, "alchemical_alembic"), (680, 420, "airship_mooring_mast"), (-680, -340, "airship_mooring_mast"),
+        (-310, 210, "alchemical_alembic"), (680, 420, "airship_mooring_mast"), (150, 130, "aether_orrery"), (-120, -230, "aether_orrery"),
+        (-100, 220, "specimen_dome"), (330, 110, "specimen_dome"), (-560, 60, "specimen_dome"),
     ):
-        _place_monument(d, kind, float(mx), float(mz), 0.3, pad_r=7.0)
+        monument(d, kind, float(mx), float(mz))
+    furnish_park(d, 430.0, 55.0, 125.0, 95.0, ("tree_botanical", "cypress", "tree_a"), ("planter_botanical", "hedge_trimmed"),
+                 gazebos=0)
+    furnish_park(d, -640.0, 40.0, 110.0, 85.0, ("tree_botanical", "cypress"), ("planter_botanical", "bush_wild"),
+                 gazebos=0)
 
     landmark(d, "grosse_bibliothek", -155, -145, 0.5, 6, 4, 8, "civic", "office", doors=[("front", 2, 0), ("front", 4, 0)],
              balconies=True, crown="dome", arcade=True)
@@ -232,16 +234,20 @@ def build():
         plaza_planters(d, poly, py, ("cypress", "planter_botanical"), inset=2.0)
         furnish_plaza_life(d, poly, py, theme="science")
 
+    for outline, level in squares:
+        plaza_planters(d, outline, level, ("cypress", "planter_botanical"), inset=2.4)
+        furnish_plaza_life(d, outline, level, theme="science")
+
     furnish_street_ambient(d, all_streets, theme="science", arch_every=78.0, accent_every=36.0)
 
     grove = ring_grove(0.0, 0.0, 120.0, 1220.0, 580, phase=0.4)
     place_grove(d, grove, ("tree_botanical", "cypress", "tree_a"), shrubs=("planter_botanical", "hedge_trimmed"))
 
-    for k, (ax, az, ay) in enumerate((
+    for k, (ship_x, ship_z, ship_y) in enumerate((
         (-140, -140, 128), (180, 160, 134), (-480, 420, 140), (520, -440, 144),
         (0, -760, 138), (0, 760, 132),
     )):
-        d.prop("airship", ax, az, k * 1.4, ay, "deco", scale=(1.15, 1.15, 1.15))
+        d.prop("airship", ship_x, ship_z, k * 1.4, ship_y, "deco", scale=(1.15, 1.15, 1.15))
 
     d.spawn = (ax, tops[0], az + 14.0)
     d.spawn_yaw = 0.0

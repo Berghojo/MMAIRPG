@@ -28,37 +28,37 @@ YARD_THEMES = {
     "innenstadt": (
         ("tree_a", "tree_b", "cypress", "tree_autumn"),
         ("bush_wild", "hedge_trimmed", "planter_baroque"),
-        ("bench", "crates", "barrels", "cafe_table_set", "flower_cart", "water_pump_fountain", "park_pergola", "street_shrine", "notice_board"),
+        ("bench", "crates", "barrels", "cafe_table_set", "flower_cart", "water_pump_fountain", "park_pergola", "street_shrine", "notice_board", "royal_carriage"),
     ),
     "industriebezirk": (
         ("tree_soot",),
         ("planter_iron", "bush_moss"),
-        ("crates", "barrels", "cargo_handcart", "steam_boiler_unit", "steam_grate_vent", "notice_board", "dock_bollard_cluster"),
+        ("crates", "barrels", "cargo_handcart", "steam_boiler_unit", "steam_grate_vent", "notice_board", "ladle_wagon"),
     ),
     "hafenviertel": (
         ("tree_coastal", "conifer"),
         ("bush_coastal", "bush_wild", "planter_iron"),
-        ("crates", "barrels", "bench", "cargo_handcart", "dock_bollard_cluster", "water_pump_fountain", "flower_cart", "market_stall_cluster"),
+        ("crates", "barrels", "bench", "cargo_handcart", "dock_bollard_cluster", "water_pump_fountain", "flower_cart", "market_stall_cluster", "net_drying_rack"),
     ),
     "dietiefe": (
         ("tree_soot", "mushroom_giant"),
         ("bush_moss", "fungus_cluster", "planter_iron"),
-        ("crates", "barrels", "cargo_handcart", "steam_boiler_unit", "steam_grate_vent", "water_pump_fountain", "street_shrine"),
+        ("crates", "barrels", "cargo_handcart", "steam_boiler_unit", "steam_grate_vent", "water_pump_fountain", "street_shrine", "noodle_stall"),
     ),
     "wissenschaftsbezirk": (
         ("tree_botanical", "cypress"),
         ("planter_botanical", "hedge_trimmed"),
-        ("bench", "crates", "cafe_table_set", "aether_brazier", "park_pergola", "street_shrine", "water_pump_fountain", "notice_board"),
+        ("bench", "crates", "cafe_table_set", "aether_brazier", "park_pergola", "street_shrine", "water_pump_fountain", "notice_board", "specimen_dome"),
     ),
     "aussenbezirk": (
         ("tree_autumn", "tree_a", "conifer"),
         ("bush_wild", "planter_baroque"),
-        ("barrels", "crates", "bench", "rural_cart_well", "flower_cart", "cargo_handcart", "market_gazebo", "water_pump_fountain"),
+        ("barrels", "crates", "bench", "rural_cart_well", "flower_cart", "cargo_handcart", "hay_wagon", "water_pump_fountain"),
     ),
     "atoxic": (
         ("mushroom_giant",),
         ("planter_atoxic", "fungus_cluster"),
-        ("crates", "barrels", "aether_brazier", "steam_boiler_unit", "steam_grate_vent", "street_shrine", "cargo_handcart"),
+        ("crates", "barrels", "aether_brazier", "steam_boiler_unit", "steam_grate_vent", "street_shrine", "cargo_handcart", "crystal_lantern"),
     ),
 }
 TREE_NAMES = ("prop_tree", "prop_conifer", "prop_cypress", "prop_mushroom_giant")

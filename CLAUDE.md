@@ -37,6 +37,12 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/mmworld/town_walls.py` dresses sides and backs once all houses stand (fire wall towards a neighbour, front pieces where the wall is open).
   After changing pieces rebuild with `tools/author_districts.py innenstadt` (about 2 min). Inside the wall the ground is paved and slopes are
   masonry (`_ground` in `innenstadt.py`); steep terrain faces are textured by height (`wallTexturePoint`, game/world_stream.cpp).
+- City pieces (landmark buildings and street furniture that belong to one district) are hand-modelled in
+  `tools/blender/city/<name>.py` (`city_kit.py`: `Piece`, Blender Z up, front towards -Y) and written to
+  `assets/models/env/kit/any/prop_<name>.glb`. Register the name in `HAND_MODELLED_ARCHITECTURE` / `_DECORATION`
+  (`tools/mmworld/landmarks.py`), place it with `monument()` / `arch_over_street()` (`tools/districts/common.py`, after the
+  streets), rebuild with `tools/author_districts.py --no-kit <district>` (~4 min and ~4 GB each, at most 3 at once) and
+  run `tools/validate_districts.py`: it must not report new findings.
 - Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
   (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
   right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials

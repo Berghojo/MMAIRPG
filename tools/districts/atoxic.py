@@ -2,13 +2,15 @@ import math
 
 import numpy as np
 
-from mmworld.city import Street, bridge, plaza, skybridge
+from mmworld.city import Street, plaza, skybridge
 from mmworld.lots import fill_row
 from mmworld.scene import District
 from mmworld.terrain import Terrain, fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift
 
 from .common import (
+    footbridge_spot,
+    arch_over_street,
     banners_along,
     build_perimeter_wall,
     cavern_ceiling,
@@ -18,18 +20,23 @@ from .common import (
     furnish_plaza_life,
     furnish_street_ambient,
     lamps_along,
+    monument,
     organic_ring,
     organic_spoke,
     place_grove,
     plaza_planters,
     poly_circle,
     ring_grove,
+    road_bridge,
+    showpiece_square,
 )
 
 BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
 URBAN = (-1320.0, -1320.0, 1320.0, 1320.0)
 CORE = (-320.0, -320.0, 320.0, 320.0)
 ISLAND_Y = 4.2
+ISLAND_RADIUS = 68.0
+CHASM_VEIN = 0.035
 
 
 def chasm_r(a):
@@ -46,7 +53,7 @@ def relief(X, Z):
     cr = chasm_r(a)
     island = 2.6 * (1.0 - smoothstep(cr - 46.0, cr - 34.0, r))
     chasm = -62.0 * smoothstep(cr - 40.0, cr - 26.0, r) * (1.0 - smoothstep(cr + 14.0, cr + 30.0, r))
-    terr = 16.0 * smoothstep(290, 370, r) + 18.0 * smoothstep(580, 680, r) + 22.0 * smoothstep(880, 980, r)
+    terr = 16.0 * smoothstep(250, 440, r) + 18.0 * smoothstep(540, 750, r) + 22.0 * smoothstep(830, 1070, r)
     wall = 195.0 * smoothstep(cavern_r(a) - 10.0, cavern_r(a) + 340.0, r) * (0.82 + 0.34 * fbm_2d(X, Z, 150.0, 3, 91))
     rough = 1.6 * fbm_2d(X, Z, 64.0, 3, 95)
     return 2.0 + island + chasm + terr + wall + rough
@@ -63,7 +70,7 @@ def ceiling(X, Z):
 def _ground(x, z, y, slope):
     patch = fbm_2d(x, z, 28.0, 2, 5)
     rock = np.where(slope < 0.8, "rock_dark", np.where(patch > 0.15, "ballast", "rock_dark"))
-    return np.where(y < -34.0, "reactor", np.where(y < -10.0, "rock_dark", rock))
+    return np.where(y < -34.0, np.where(np.abs(patch) < CHASM_VEIN, "reactor", "rock_dark"), rock)
 
 
 def _inside(x, z):
@@ -83,18 +90,12 @@ def _quarter_style(x, z, style, crown, k):
     return ("science", "atoxic", "science")[k % 3], ("dome", "cupola", None)[k % 3]
 
 
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=7.0, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
-
-
 def _polar(r, a):
     return r * math.sin(a), r * math.cos(a)
+
+
+def _offset(point, angle, along, y):
+    return point[0] + math.sin(angle) * along, y, point[1] + math.cos(angle) * along
 
 
 def build():
@@ -127,7 +128,7 @@ def build():
     build_perimeter_wall(d, wall_pts, height=28.0, thick=8.0, material="ashlar_dark", tower_spacing=260.0,
                          beacon_color=(0.30, 0.96, 0.88))
 
-    island = poly_circle(0.0, 0.0, 68.0, 68.0, 16, 0.05)
+    island = poly_circle(0.0, 0.0, ISLAND_RADIUS, ISLAND_RADIUS, 16, 0.05)
     plaza(d, island, ISLAND_Y, material="iron", rim="ashlar_dark")
     d.prop("reactor_cathedral", 0.0, 0.0, 0.0, ISLAND_Y, scale=(1.42, 1.45, 1.42))
     d.keep_clear.append((-24.0, -24.0, 24.0, 24.0))
@@ -136,16 +137,10 @@ def build():
         d.light((lx, ISLAND_Y + 8.0, lz), 42.0, (0.32, 0.98, 0.86), 2.8)
         d.prop("aether_brazier", lx, lz, k * math.pi / 3.0, ISLAND_Y, "solid")
 
-    for ang_deg in (12, 74, 138, 195, 252, 315):
-        a = math.radians(ang_deg)
-        cr = float(chasm_r(a))
-        p0 = _polar(cr - 48.0, a)
-        p1 = _polar(cr + 42.0, a)
-        y1 = round(float(h(p1[0], p1[1])) + 0.2, 2)
-        bridge(d, (p0[0], ISLAND_Y, p0[1]), (p1[0], y1, p1[1]), 8.5, "iron", roof=(ang_deg % 2 == 0), lamps=True)
-
-    furnish_park(d, -135.0, -560.0, 120.0, 90.0, ("mushroom_giant",), ("planter_atoxic", "fungus_cluster"))
-    furnish_park(d, 560.0, -340.0, 110.0, 82.0, ("mushroom_giant",), ("planter_atoxic", "fungus_cluster"))
+    squares = [
+        showpiece_square(d, "smelter_cascade", -440.0, -130.0, math.pi / 2, material="flagstone", rim="ashlar_dark"),
+        showpiece_square(d, "colossus_archive", 90.0, -360.0, 0.0, material="flagstone", rim="ashlar_dark"),
+    ]
 
     web_streets = []
     for ri, r in enumerate(range(180, 1110, 52)):
@@ -171,13 +166,31 @@ def build():
         nearest = min(web_streets[0].nodes, key=lambda n: math.hypot(d.nodes[n][0] - lift_court[0], d.nodes[n][2] - lift_court[2]))
         d.nav_edge(lift_node, nearest, 4.0)
 
+    for ang_deg in (12, 74, 138, 195, 252, 315):
+        a = math.radians(ang_deg)
+        rim = float(chasm_r(a))
+        landing = max(rim - 48.0, ISLAND_RADIUS - 4.0)
+        inner, outer = _polar(landing, a), _polar(rim + 42.0, a)
+        outer_y = round(float(h(outer[0], outer[1])) + 0.2, 2)
+        web_streets += road_bridge(d, (inner[0], ISLAND_Y, inner[1]), (outer[0], outer_y, outer[1]), 8.5, "iron",
+                                   name=f"Schluchtbruecke_{ang_deg}", joined=(False, True), roof=(ang_deg % 2 == 0), lamps=True)
+        if landing > ISLAND_RADIUS - 2.0:
+            Street(d, [_polar(ISLAND_RADIUS - 6.0, a), inner], 8.5, name=f"Inselweg_{ang_deg}", material="iron", ends=(ISLAND_Y, ISLAND_Y))
+        d.nav_edge(d.nav_node((inner[0], ISLAND_Y, inner[1]), "street"), d.nearest_node(_offset(inner, a, -9.0, ISLAND_Y))[0], 5.0, "street")
+
     for mx, mz, kind in (
         (360, 120, "aether_condenser_tower"), (620, 240, "aether_condenser_tower"),
         (-420, 80, "cavern_drill_rig"), (-680, -140, "cavern_drill_rig"),
         (120, -420, "spore_cultivation_vat"), (-240, -520, "spore_cultivation_vat"),
-        (80, 460, "subterranean_relay_arch"), (-260, 560, "subterranean_relay_arch"),
+        (250, 40, "containment_coil"), (240, -90, "containment_coil"), (330, 20, "containment_coil"), (460, -60, "containment_coil"),
+        (-80, -260, "crystal_lantern"), (40, -270, "crystal_lantern"), (-220, 160, "crystal_lantern"), (170, 220, "crystal_lantern"),
     ):
-        _place_monument(d, kind, float(mx), float(mz), 0.3, pad_r=7.0)
+        monument(d, kind, float(mx), float(mz))
+    tunnels = [st for st in web_streets if st.name.startswith("Stollen")]
+    for mx, mz in ((80, 460), (-260, 560)):
+        arch_over_street(d, "subterranean_relay_arch", tunnels, float(mx), float(mz))
+    furnish_park(d, -135.0, -560.0, 120.0, 90.0, ("mushroom_giant",), ("planter_atoxic", "fungus_cluster"))
+    furnish_park(d, 560.0, -340.0, 110.0, 82.0, ("mushroom_giant",), ("planter_atoxic", "fungus_cluster"))
 
     atoxic_pat = [
         (5, 4, 8, "atoxic", "factory", "spire"),
@@ -201,9 +214,9 @@ def build():
     for st in web_streets[:14]:
         if st.length < 40.0:
             continue
-        pm = st.point(st.length * 0.45)
-        nx, nz = -pm[3][1], pm[3][0]
         half = st.width * 0.5 + 1.8
+        pm = footbridge_spot(d, st, half, 9.4)
+        nx, nz = -pm[3][1], pm[3][0]
         skybridge(d, (pm[0] - nx * half, pm[2] - nz * half), (pm[0] + nx * half, pm[2] + nz * half), pm[1] + 9.4, style="atoxic", covered=True)
 
     for idx, st in enumerate(web_streets):
@@ -213,6 +226,10 @@ def build():
         flora_along(d, st, ("planter_atoxic", "fungus_cluster"), spacing=26.0, start=10.0, both=False)
     plaza_planters(d, island, ISLAND_Y, ("planter_atoxic", "mushroom_giant"), inset=2.5)
     furnish_plaza_life(d, island, ISLAND_Y, theme="atoxic")
+
+    for outline, level in squares:
+        plaza_planters(d, outline, level, ("planter_atoxic", "fungus_cluster"), inset=2.4)
+        furnish_plaza_life(d, outline, level, theme="atoxic")
 
     furnish_street_ambient(d, web_streets, theme="atoxic", arch_every=80.0, accent_every=38.0)
 

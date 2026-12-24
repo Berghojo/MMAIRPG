@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from mmworld.city import Street, bridge, plaza, skybridge
+from mmworld.city import Street, plaza, skybridge
 from mmworld.lots import fill_row
 from mmworld.scene import District
 from mmworld.terrain import Terrain, fbm_2d, smoothstep
@@ -16,6 +16,7 @@ from .common import (
     furnish_street_ambient,
     lamps_along,
     landmark,
+    monument,
     organic_ring,
     organic_spoke,
     place_grove,
@@ -23,6 +24,7 @@ from .common import (
     poly_circle,
     quay,
     ring_grove,
+    road_bridge,
 )
 
 BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
@@ -89,16 +91,6 @@ def _quarter_style(x, z, style, crown, k):
     return ("rural", "rural", "brick")[k % 3], None
 
 
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=7.0, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
-
-
 def build():
     terrain = Terrain(relief, bounds=BOUNDS, urban=URBAN, core=CORE, margin=240.0, coarse=8.0)
     d = District("aussenbezirk", "AUSSENBEZIRK", "Felder, Anlagen und Weite", terrain, BOUNDS,
@@ -150,15 +142,6 @@ def build():
     gut_y = round(h(590.0, -65.0) + 0.2, 2)
     plaza(d, poly_circle(590.0, -65.0, 36.0, 30.0, 10, 0.08), gut_y, material="flagstone", rim="ashlar")
 
-    _place_monument(d, "grand_wind_mill", 95.0, -580.0, -0.35, pad_r=11.0, scale=(1.35, 1.38, 1.35))
-    _place_monument(d, "grand_wind_mill", -620.0, -490.0, 0.25, pad_r=10.0, scale=(1.15, 1.18, 1.15))
-    _place_monument(d, "grand_wind_mill", 660.0, -520.0, -0.45, pad_r=10.0, scale=(1.15, 1.18, 1.15))
-    for wx, wz, kind in (
-        (-560, 440, "wooden_wind_pump"), (560, 460, "wooden_wind_pump"), (640, -120, "granary_silo_pair"),
-        (-680, -370, "stone_watch_keep"), (140, -540, "chapel_bell_gable"), (-480, 560, "granary_silo_pair"),
-    ):
-        _place_monument(d, kind, float(wx), float(wz), 0.3, pad_r=7.0)
-
     land = Street(d, [west_court[::2], (-170, -2), (-85, 8), (-36, 12)], 9.5, name="Landstrasse", ends=(west_court[1], green_y), max_grade=0.07)
     d.nav_edge(land.nodes[0], d.nav_node(west_court, "plaza"), 4.0)
     ost = Street(d, [(36, 16), (110, 26), (195, 36), lift_court[::2]], 9.5, name="Oststrasse", ends=(green_y, lift_court[1]), max_grade=0.07)
@@ -174,11 +157,6 @@ def build():
         Street(d, [(-650, -430), (-290, -580), (90, -610), (390, -420), (590, -65)], 7.5, name="Hoehenweg", material="dirt", curb=None, max_grade=0.08),
     ]
 
-    for bx in (-690.0, -440.0, 22.0, 370.0, 680.0):
-        sz = float(stream_z(bx))
-        bridge(d, (bx, BANK_Y + 0.3, sz - STREAM_HALF - 5.0), (bx, BANK_Y + 0.3, sz + STREAM_HALF + 5.0), 6.5, "stone", lamps=True)
-        d.keep_clear.append((bx - 7.0, sz - STREAM_HALF - 7.0, bx + 7.0, sz + STREAM_HALF + 7.0))
-
     cluster_streets = []
     for ci, (cx, cz, rx, rz) in enumerate(CLUSTERS):
         radii = (70, 122, 174, 226) if ci == 0 else (62, 108, 154, 200)
@@ -190,6 +168,23 @@ def build():
             ang = ci * 0.5 + 2.0 * math.pi * sk / n_sp
             pts = organic_spoke(cx, cz, 40.0, min(rx, rz) * 0.96, ang, bend=0.12, n=9, ph=sk)
             cluster_streets += clipped_street(d, pts, 6.4, f"Dorf_{ci}_S{sk}", _in_cluster, max_grade=0.09)
+
+    for bx in (-690.0, -440.0, 22.0, 370.0, 680.0):
+        sz = float(stream_z(bx))
+        cluster_streets += road_bridge(d, (bx, BANK_Y + 0.3, sz - STREAM_HALF - 5.0), (bx, BANK_Y + 0.3, sz + STREAM_HALF + 5.0), 6.5, "stone",
+                                       name=f"Bachbruecke_{int(bx)}", reach=420.0, lamps=True)
+
+    for wx, wz, yaw, size in ((95.0, -580.0, -0.35, 1.35), (-620.0, -490.0, 0.25, 1.15), (660.0, -520.0, -0.45, 1.15)):
+        monument(d, "grand_wind_mill", wx, wz, yaw, scale=(size, size * 1.02, size))
+    for wx, wz, kind in (
+        (-560, 440, "wooden_wind_pump"), (560, 460, "wooden_wind_pump"), (640, -120, "granary_silo_pair"),
+        (-680, -370, "stone_watch_keep"), (140, -540, "chapel_bell_gable"), (-480, 560, "granary_silo_pair"),
+        (-250, -190, "great_barn"), (430, -80, "great_barn"), (-600, 580, "great_barn"), (420, 560, "great_barn"),
+        (130, -250, "field_shrine"), (-930, -80, "field_shrine"), (950, -140, "field_shrine"),
+        (-330, -90, "steam_harvester"), (380, -190, "steam_harvester"), (-330, 600, "steam_harvester"), (800, -30, "steam_harvester"),
+        (-150, -130, "hay_wagon"), (210, -90, "hay_wagon"), (-420, 430, "hay_wagon"), (620, 600, "hay_wagon"),
+    ):
+        monument(d, kind, float(wx), float(wz))
 
     landmark(d, "gasthof_dorfanger", -44, 14, math.pi / 2, 5, 4, 8, "rural", "tavern", y=green_y, doors=[("front", 2, 0)],
              sign="fabric_red", awning="fabric_red", crown="turret")
