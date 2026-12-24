@@ -218,6 +218,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls, Sex se
     a.slot = addPlayer(party_, 0, cls);
     party_.slots[size_t(a.slot)].actorId = a.id;
     actors_.insert(actors_.begin(), a);
+    adoptEvolution(EvolutionProgress(progress_.evolution));
     for (int i = 0; i < enemyGroupsTarget; ++i) spawnGroup();
 }
 
@@ -440,6 +441,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (target.ability.active() && evading(target)) {
         if (!target.ability.evaded) events_.push_back({CombatEvent::PerfectDodge, attackerId, target.id, amount, target.anim.pos + Vec3{0, 1.1f, 0}});
         target.ability.evaded = true;
+        raiseWarded(target, attackerId);
         return;
     }
     if (evading(target)) {
@@ -461,7 +463,10 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (target.faction == Faction::Hostile)
         if (const Actor* by = find(attackerId); by && by->faction == Faction::Player)
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
-    if (target.fx.guardTime > 0) amount *= 1.0f - target.fx.guard;
+    if (target.fx.guardTime > 0) {
+        amount *= 1.0f - target.fx.guard;
+        raiseWarded(target, attackerId);
+    }
     if (target.fx.shield > 0) {
         const float absorbed = std::min(target.fx.shield, amount);
         target.fx.shield -= absorbed;
@@ -809,7 +814,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     if (p.queuedSkill >= 0 && !s.airborne) {
         const int slot = p.queuedSkill;
-        const SkillDef& sk = classDef(p.cls).skills[size_t(slot)];
+        const SkillDef& sk = skillOf(p, slot);
         const int target = skillAimTarget(p, in, sk);
         const SkillDef* running = runningAbility(p);
         const bool free = !running || p.ability.time >= running->cancel.chainFrom;
@@ -878,7 +883,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         return;
     }
     Vec2 desired = in.move;
-    float maxSpeed = in.sprint ? PLAYER_SPRINT : PLAYER_RUN;
+    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * (p.fx.hasteTime > 0 ? 1.0f + p.fx.haste : 1.0f);
     bool turn = true;
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);
@@ -1122,7 +1127,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         // ---- bots follow the player and fight with the same intents a player would send; enemies
         for (size_t i = 1; i < actors_.size(); ++i) {
             Actor& e = actors_[i];
-            if (e.slot >= 0 && e.faction == Faction::Player) {
+            if (e.slot >= 0 && e.faction == Faction::Player && !e.external) {
                 if (e.alive()) {
                     const Intent bi = botIntent(e, dt);
                     applyIntent(e, bi, dt);
@@ -1195,6 +1200,14 @@ int WorldSim::addExternal(const std::string& name, Vec2 at, float hp, float dama
     a.damageMul = damageMul;
     actors_.push_back(a);
     return a.id;
+}
+
+void WorldSim::clearField() {
+    telegraphs_.clear();
+    projectiles_.clear();
+    zones_.clear();
+    bornProjectiles_.clear();
+    bornZones_.clear();
 }
 
 void WorldSim::removeActor(int id) {

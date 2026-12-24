@@ -414,12 +414,61 @@ PoseFn poseFunction(AbilityId id) {
 }
 }  // namespace
 
-SkillPose skillPose(AbilityId id, float sec, float side) {
+namespace {
+float clipEffectEnd(const SkillDef& clip) {
+    float end = std::max(clip.motion.end, clip.impact);
+    for (int i = 0; i < clip.markerCount; ++i) end = std::max(end, clip.markers[size_t(i)].time);
+    return end;
+}
+
+float along(float t, float t0, float t1, float v0, float v1) { return t1 > t0 ? v0 + (v1 - v0) * std::clamp((t - t0) / (t1 - t0), 0.0f, 1.0f) : v1; }
+}  // namespace
+
+float AnimationEventController::clipTime(const SkillDef& evolved, const SkillDef& clip, float sec) {
+    const float effectEnd = clipEffectEnd(clip);
+    if (sec <= effectEnd) return sec;
+    float from = effectEnd;
+    for (int k = 0; k < evolved.stageCount; ++k) {
+        const MotionDef& stage = evolved.stages[size_t(k)];
+        if (sec < stage.start) return along(sec, from, stage.start, effectEnd, clip.motion.start);
+        if (sec < stage.end) return along(sec, stage.start, stage.end, clip.motion.start, effectEnd);
+        from = stage.end;
+    }
+    return along(sec, from, evolved.length, effectEnd, clip.length);
+}
+
+void AnimationEventController::addAccent(SkillPose& pose, const SkillDef& evolved, const SkillDef& clip, float sec) {
+    const AnimationAccent& accent = evolved.accent;
+    if (const MotionDef* stage = movingStage(evolved, sec)) {
+        const float share = (sec - stage->start) / std::max(stage->end - stage->start, 1e-3f);
+        const float swell = std::sin(share * mm::PI);
+        const bool main = stage == &evolved.motion;
+        pose.spinePitch += accent.lean * swell;
+        pose.drop += accent.crouch * swell;
+        pose.chestYaw += accent.twist * swell * (main ? 1.0f : -1.0f);
+        if (main) pose.spin += 2 * mm::PI * std::round(accent.spins) * share * share * (3 - 2 * share);
+        if (!main && stage->mode == MotionMode::Leap) pose.legOverride = std::max(pose.legOverride, swell);
+    }
+    if (accent.reach > 0) {
+        constexpr float REACH_SECONDS = 0.22f, WIDEST = 0.7f;
+        const float open = std::exp(-std::pow((sec - evolved.impact) / REACH_SECONDS, 2.0f)) * accent.reach * WIDEST;
+        pose.lOut += open;
+        if (!pose.rifleGrip) pose.rOut -= open;
+    }
+    for (int i = 0; i < evolved.markerCount; ++i) {
+        const AbilityMarker& m = evolved.markers[size_t(i)];
+        if (m.cue == AbilityCue::Shot && m.time > clipEffectEnd(clip)) pose.recoil = std::max(pose.recoil, recoilKick(sec - m.time));
+    }
+}
+
+SkillPose skillPose(AbilityId id, float sec, float side, AbilityBuild build) {
     SkillPose p;
-    const SkillDef& def = abilityDef(id);
-    const PoseFn pose = poseFunction(id);
+    const SkillDef& def = abilityDef(id, build);
+    const SkillDef& clip = abilityDef(def.look);
+    const PoseFn pose = poseFunction(def.look);
     if (!pose || def.length <= 0 || sec < 0 || sec > def.length) return p;
-    pose(p, sec, def, side);
+    pose(p, build.invested() ? AnimationEventController::clipTime(def, clip, sec) : sec, clip, side);
+    if (build.invested()) AnimationEventController::addAccent(p, def, clip, sec);
     p.weight = envelope(sec, def.length, 0.045f, 0.14f);
     return p;
 }

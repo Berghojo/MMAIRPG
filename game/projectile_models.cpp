@@ -82,10 +82,12 @@ void ProjectileModels::appendZone(const AbilityZone& zone, const mm::Vec3& camer
     if (distance > DRAW_METRES) return;
     const float grown = 0.3f + 0.7f * eased(zone.time / UNFOLD_SECONDS);
     if (zone.kind == ZoneKind::Beacon) draw(ProjectileProp::HealingBeacon, propTransform({ProjectileProp::HealingBeacon, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
-    if (zone.kind != ZoneKind::Drone) return;
-    draw(ProjectileProp::DroneNest, propTransform({ProjectileProp::DroneNest, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
+    if (zone.kind != ZoneKind::Drone && zone.kind != ZoneKind::Scout) return;
+    constexpr float SCOUT_SCALE = 0.6f;
+    const float size = zone.kind == ZoneKind::Scout ? grown * SCOUT_SCALE : grown;
+    if (zone.kind == ZoneKind::Drone) draw(ProjectileProp::DroneNest, propTransform({ProjectileProp::DroneNest, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
     const float height = 0.25f + (DRONE_HEIGHT - 0.25f) * eased(zone.time / DRONE_RISE_SECONDS) + DRONE_BOB * std::sin(zone.time * 4.0f);
-    draw(ProjectileProp::ClockworkDrone, propTransform({ProjectileProp::ClockworkDrone, grown}, zone.pos + Vec3{0, height, 0}, zone.yaw + 0.25f * std::sin(zone.time * 1.3f), 0, 0), distance, out);
+    draw(ProjectileProp::ClockworkDrone, propTransform({ProjectileProp::ClockworkDrone, size}, zone.pos + Vec3{0, height, 0}, zone.yaw + 0.25f * std::sin(zone.time * 1.3f), 0, 0), distance, out);
 }
 
 }  // namespace game

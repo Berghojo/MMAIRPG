@@ -57,7 +57,8 @@ public:
     void flag(const char* key, bool& out) const {
         if (const mm::JsonVal* v = value_.get(key)) out = v->asBool(out);
     }
-    void range(const char* key, ValueRange& out, float high) const {
+    template <typename Range>
+    void range(const char* key, Range& out, float high) const {
         const mm::JsonVal* v = value_.get(key);
         if (!v) return;
         const mm::JsonVal *a = v->at(0), *b = v->at(1);

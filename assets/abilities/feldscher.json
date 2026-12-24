@@ -1,0 +1,777 @@
+{
+  "abilities": [
+    {
+      "id": "lantern_pulse",
+      "name": "Laternenpuls",
+      "hint": "1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner",
+      "motion": {"mode": "lunge", "distance": 1, "start": 0.2, "end": 0.4, "accelerate": 0.25, "decelerate": 0.4},
+      "phases": {"impact": 0.4, "recovery": 0.55, "length": 0.8},
+      "cancel": {"chainFrom": 0.5, "moveFrom": 0.45},
+      "targeting": "soft_ally",
+      "markers": [{"time": 0.34, "cue": "step", "vfx": "dust"}, {"time": 0.4, "cue": "support", "vfx": "heal_ring"}, {"time": 0.4, "cue": "burst"}],
+      "values": {"cooldown": 2, "gain": 8, "range": 9, "radius": 3.5, "allyRadius": 9, "damage": 12, "heal": 22, "slow": 0.25, "slowTime": 2},
+      "sounds": {"cast": "skill_heal", "impact": "heal_tick"},
+      "directions": [
+        {
+          "id": "wander",
+          "name": "Wanderlicht",
+          "text": "Heilen im Gehen.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "lantern_pulse.wander.1",
+              "name": "Freier Schritt",
+              "text": "Der Schritt folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lantern_pulse.wander.2",
+              "requires": "lantern_pulse.wander.1",
+              "name": "Zweiter Puls",
+              "text": "Ein weiterer Schritt von {stage.distance} m mit halbem Puls.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "lunge", "aim": "wish", "distance": 1.2, "seconds": 0.24, "recast": 0.5}],
+              "animation": {"twist": 0.2},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lantern_pulse.wander.3",
+              "requires": "lantern_pulse.wander.2",
+              "name": "Lichtsprung",
+              "text": "Die Schritte tragen dreimal so weit, der erste als Versetzung durch Licht.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "replace"},
+              "operations": [{"op": "reshape", "mode": "teleport"}, {"op": "multiply", "stat": "distance", "value": 3}],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "embers",
+          "name": "Glut",
+          "text": "Das Licht brennt.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "lantern_pulse.embers.1",
+              "name": "Funkenflug",
+              "text": "Trifft der Puls, springt er auf {trigger.count} Gegner zu {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "strike", "effect": "chain", "count": 3, "damage": 8, "radius": 8}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lantern_pulse.embers.2",
+              "requires": "lantern_pulse.embers.1",
+              "name": "Brandlicht",
+              "text": "Geblendete Gegner brennen: {dot} Schaden je s fuer {dotTime} s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "add", "stat": "dot", "value": 4}, {"op": "add", "stat": "dotTime", "value": 4}],
+              "visual": {"embers": 2}
+            },
+            {
+              "id": "lantern_pulse.embers.3",
+              "requires": "lantern_pulse.embers.2",
+              "name": "Glutteppich",
+              "text": "Wo der Puls faellt, gluehen {ground.life} s lang {ground.radius} m Boden.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "effect",
+                  "effect": "zone",
+                  "zone": {"kind": "field", "life": 3, "radius": 3.5, "tick": 0.5, "damage": 5, "slow": 0.2}
+                }
+              ],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "care",
+          "name": "Fuersorge",
+          "text": "Das Licht bleibt bei der Gruppe.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "lantern_pulse.care.1",
+              "name": "Schutzschimmer",
+              "text": "Jeder Erreichte erhaelt {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 6}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "lantern_pulse.care.2",
+              "requires": "lantern_pulse.care.1",
+              "name": "Nachleuchten",
+              "text": "Eine zweite Welle heilt nach {ground.life} s um {ground.heal}.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 1, "radius": 9, "heal": 9}}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "lantern_pulse.care.3",
+              "requires": "lantern_pulse.care.2",
+              "name": "Dankbarkeit",
+              "text": "Jeder Erreichte gibt {trigger.amount} Aether zurueck, bis zu {trigger.limit} mal.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "amount": 2, "limit": 4}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aether_infusion",
+      "name": "Aetherinfusion",
+      "hint": "Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s",
+      "motion": {"mode": "strafe", "distance": 1.5, "start": 0.3, "end": 0.6, "accelerate": 0.25, "decelerate": 0.4},
+      "phases": {"impact": 0.6, "recovery": 0.78, "length": 1},
+      "cancel": {"chainFrom": 0.72, "moveFrom": 0.66, "interruptible": true},
+      "targeting": "soft_ally",
+      "markers": [{"time": 0.5, "cue": "step", "vfx": "dust"}, {"time": 0.6, "cue": "infuse", "vfx": "infuse_spiral"}],
+      "values": {"cooldown": 8, "cost": 20.0, "range": 22, "heal": 50.0, "regen": 7, "regenTime": 5},
+      "sounds": {"cast": "skill_heal", "impact": "skill_heal"},
+      "directions": [
+        {
+          "id": "steps",
+          "name": "Schrittfolge",
+          "text": "Immer an der richtigen Stelle.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "aether_infusion.steps.1",
+              "name": "Freier Schritt",
+              "text": "Der Seitschritt folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "aether_infusion.steps.2",
+              "requires": "aether_infusion.steps.1",
+              "name": "Herbeieilen",
+              "text": "Laeuft danach bis zu {stage.distance} m zum Ziel.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "dash", "aim": "target", "distance": 4.5, "seconds": 0.28, "through": true}],
+              "animation": {"lean": 0.15},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "aether_infusion.steps.3",
+              "requires": "aether_infusion.steps.2",
+              "name": "Schwebeschritt",
+              "text": "Alle Schritte sind lenkbar und unberuehrbar, der Seitschritt reicht 50 % weiter.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "set", "stat": "turnRate", "value": 7},
+                {"op": "enable", "flag": "evasive"},
+                {"op": "multiply", "stat": "distance", "value": 1.5}
+              ],
+              "animation": {"reach": 0.3},
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "surge",
+          "name": "Ueberladung",
+          "text": "Das Ziel wird zur Waffe.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "aether_infusion.surge.1",
+              "name": "Kampfrausch",
+              "text": "Das Ziel verursacht {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 6}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "aether_infusion.surge.2",
+              "requires": "aether_infusion.surge.1",
+              "name": "Ausbruch",
+              "text": "Rund um das Ziel: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, wirft zurueck.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "burst", "damage": 16, "radius": 4, "knockback": 2}],
+              "visual": {"arcs": 2}
+            },
+            {
+              "id": "aether_infusion.surge.3",
+              "requires": "aether_infusion.surge.2",
+              "name": "Quecksilber",
+              "text": "Das Ziel laeuft {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "haste", "amount": 0.3, "seconds": 6}],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "circuit",
+          "name": "Kreislauf",
+          "text": "Heilung, die weiterfliesst.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "aether_infusion.circuit.1",
+              "name": "Ueberspringen",
+              "text": "Heilt zusaetzlich die {trigger.count} am schwersten Verletzten im Umkreis von {trigger.radius} m um {trigger.heal}.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "mend", "count": 2, "heal": 18, "radius": 10}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "aether_infusion.circuit.2",
+              "requires": "aether_infusion.circuit.1",
+              "name": "Aethermantel",
+              "text": "Das Ziel erhaelt {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 22}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "aether_infusion.circuit.3",
+              "requires": "aether_infusion.circuit.2",
+              "name": "Quelle",
+              "text": "Beim Ziel entspringt {ground.life} s eine Quelle: {ground.heal} Heilung je Takt.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "zone", "zone": {"kind": "beacon", "life": 5, "radius": 3.5, "tick": 1, "heal": 5}}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "restoration_beacon",
+      "name": "Genesungsbake",
+      "hint": "2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s",
+      "motion": {"mode": "lunge", "distance": 2, "start": 0.3, "end": 0.6, "accelerate": 0.2, "decelerate": 0.35},
+      "phases": {"impact": 0.6, "recovery": 0.85, "length": 1.1},
+      "cancel": {"chainFrom": 0.82, "moveFrom": 0.78, "interruptible": true},
+      "targeting": "soft_ally",
+      "markers": [
+        {"time": 0.4, "cue": "step", "vfx": "dust"},
+        {"time": 0.56, "cue": "step", "vfx": "dust"},
+        {"time": 0.6, "cue": "deploy", "vfx": "ground_rune"},
+        {"time": 0.62, "cue": "support", "vfx": "heal_ring"}
+      ],
+      "values": {"cooldown": 20.0, "cost": 30.0, "range": 14, "allyRadius": 7, "heal": 12},
+      "zone": {"kind": "beacon", "life": 10.0, "radius": 7, "tick": 1, "heal": 9, "ahead": 0.8},
+      "sounds": {"cast": "skill_heal_area", "impact": "skill_heal_area"},
+      "directions": [
+        {
+          "id": "path",
+          "name": "Weg",
+          "text": "Aufbauen und weiter.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "restoration_beacon.path.1",
+              "name": "Abstand",
+              "text": "Nach dem Aufbau ein unberuehrbarer Satz {stage.distance} m zurueck.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 110,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.5, "seconds": 0.26, "evasive": true}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "restoration_beacon.path.2",
+              "requires": "restoration_beacon.path.1",
+              "name": "Wanderlaterne",
+              "text": "Die Bake begleitet dich.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 120,
+              "compatibility": {"overlap": "stack", "needs": ["zone"]},
+              "operations": [{"op": "enable", "flag": "zone_follows"}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "restoration_beacon.path.3",
+              "requires": "restoration_beacon.path.2",
+              "name": "Lichtbogen",
+              "text": "Der Ausfall wird zum Sprung und reicht 80 % weiter.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "replace"},
+              "operations": [{"op": "reshape", "mode": "leap", "height": 1.1}, {"op": "multiply", "stat": "distance", "value": 1.8}],
+              "animation": {"reach": 0.4},
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "glow",
+          "name": "Bannlicht",
+          "text": "Die Bake wehrt sich.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "restoration_beacon.glow.1",
+              "name": "Funkenwacht",
+              "text": "Jeder Takt trifft {trigger.count} Gegner mit {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "chain", "count": 2, "damage": 9, "radius": 7}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "restoration_beacon.glow.2",
+              "requires": "restoration_beacon.glow.1",
+              "name": "Bannkreis",
+              "text": "Gegner in der Bake werden um {zone.slow%} % gebremst und verbrannt.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "stack", "needs": ["zone"]},
+              "operations": [{"op": "add", "stat": "zone.slow", "value": 0.35}, {"op": "add", "stat": "zone.damage", "value": 4}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "restoration_beacon.glow.3",
+              "requires": "restoration_beacon.glow.2",
+              "name": "Letztes Leuchten",
+              "text": "Erlischt die Bake, blendet sie: {trigger.damage} Schaden, {trigger.radius} m, wirft zurueck.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 34, "radius": 7, "knockback": 3}],
+              "visual": {"arcs": 2, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "blessing",
+          "name": "Segen",
+          "text": "Mehr als Heilung.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "restoration_beacon.blessing.1",
+              "name": "Lichthaut",
+              "text": "Jeder Takt gibt Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 4, "radius": 7}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "restoration_beacon.blessing.2",
+              "requires": "restoration_beacon.blessing.1",
+              "name": "Abendglocke",
+              "text": "Erlischt die Bake, heilt sie noch einmal {trigger.heal} im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 40, "radius": 7}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "restoration_beacon.blessing.3",
+              "requires": "restoration_beacon.blessing.2",
+              "name": "Freistatt",
+              "text": "Zugleich entsteht {ground.life} s eine Barriere mit {ground.guard%} % Schutz.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 6, "radius": 4, "tick": 0.5, "guard": 0.25}}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "emergency_ward",
+      "name": "Notfallbarriere",
+      "hint": "2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m",
+      "motion": {"mode": "backstep", "distance": 2.5, "start": 0.12, "end": 0.42, "accelerate": 0.1, "decelerate": 0.4},
+      "phases": {"impact": 0.42, "recovery": 0.62, "length": 0.9},
+      "cancel": {"chainFrom": 0.58, "moveFrom": 0.52},
+      "targeting": "soft_ally",
+      "markers": [
+        {"time": 0.12, "cue": "guard", "vfx": "dust"},
+        {"time": 0.4, "cue": "step", "vfx": "dust"},
+        {"time": 0.42, "cue": "support", "vfx": "dome_burst"},
+        {"time": 0.42, "cue": "deploy"},
+        {"time": 0.42, "cue": "burst"}
+      ],
+      "values": {
+        "cooldown": 15,
+        "cost": 25,
+        "range": 10.0,
+        "radius": 5,
+        "allyRadius": 5,
+        "evadeFrom": 0.12,
+        "evadeTo": 0.4,
+        "damage": 4,
+        "shield": 45,
+        "guard": 0.35,
+        "guardTime": 5,
+        "allyGuard": 0.35,
+        "knockback": 2.5
+      },
+      "zone": {"kind": "ward", "life": 5, "radius": 5, "tick": 0.5, "guard": 0.35, "follows": true},
+      "sounds": {"cast": "skill_backjump", "impact": "skill_guard"},
+      "directions": [
+        {
+          "id": "evade",
+          "name": "Ausweichen",
+          "text": "Weg aus der Gefahr.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "emergency_ward.evade.1",
+              "name": "Freier Rueckzug",
+              "text": "Der Satz folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "emergency_ward.evade.2",
+              "requires": "emergency_ward.evade.1",
+              "name": "Versetzung",
+              "text": "Danach eine Versetzung um {stage.distance} m mit halber Barriere.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "wish", "distance": 3, "seconds": 0.12, "through": true, "recast": 0.5}],
+              "visual": {"ghosts": 2}
+            },
+            {
+              "id": "emergency_ward.evade.3",
+              "requires": "emergency_ward.evade.2",
+              "name": "Fluchtwind",
+              "text": "Jede Ankunft macht {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "stage_end", "effect": "haste", "amount": 0.4, "seconds": 3}],
+              "visual": {"ghosts": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "backlash",
+          "name": "Rueckschlag",
+          "text": "Verfolger zahlen.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "emergency_ward.backlash.1",
+              "name": "Sperrfeld",
+              "text": "Am Ausgangspunkt bleibt {ground.life} s ein Feld, das um {ground.slow%} % bremst.",
+              "category": "deployable",
+              "phase": "cast",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "start",
+                  "effect": "zone",
+                  "zone": {"kind": "field", "life": 3, "radius": 3, "tick": 0.5, "slow": 0.55, "damage": 4}
+                }
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "emergency_ward.backlash.2",
+              "requires": "emergency_ward.backlash.1",
+              "name": "Abstossung",
+              "text": "Abgewehrte Angriffe werden zurueckgeworfen: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 13, "radius": 3.5, "knockback": 2}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "emergency_ward.backlash.3",
+              "requires": "emergency_ward.backlash.2",
+              "name": "Berstende Barriere",
+              "text": "Endet die Barriere, birst sie: {trigger.damage} Schaden, {trigger.radius} m, {trigger.stun} s Betaeubung.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 30, "radius": 5, "stun": 0.8}],
+              "visual": {"arcs": 2, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "shelter",
+          "name": "Obhut",
+          "text": "Niemand bleibt zurueck.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "emergency_ward.shelter.1",
+              "name": "Waermendes Licht",
+              "text": "Jeder Takt der Barriere heilt im Umkreis von {trigger.radius} m um {trigger.heal}.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 3, "radius": 5}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "emergency_ward.shelter.2",
+              "requires": "emergency_ward.shelter.1",
+              "name": "Notruf",
+              "text": "Holt Gefallene in der Naehe mit {revive%} % Leben zurueck.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "stack", "needs": ["ally"]},
+              "operations": [{"op": "add", "stat": "revive", "value": 0.25}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "emergency_ward.shelter.3",
+              "requires": "emergency_ward.shelter.2",
+              "name": "Pflichtgefuehl",
+              "text": "Jeder Beschuetzte verkuerzt die Abklingzeit um {trigger.seconds} s.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "seconds": 1.2, "limit": 5}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lifeline_protocol",
+      "name": "Lebenslinie",
+      "hint": "4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene",
+      "motion": {"mode": "channel", "distance": 4, "start": 0.45, "end": 1.05, "accelerate": 0.2, "decelerate": 0.25},
+      "phases": {"impact": 0.9, "recovery": 1.1, "length": 1.3},
+      "cancel": {"chainFrom": 1.12, "moveFrom": 1.06, "interruptible": true},
+      "targeting": "soft_ally",
+      "markers": [
+        {"time": 0.45, "cue": "support", "vfx": "ground_rune"},
+        {"time": 0.45, "cue": "deploy"},
+        {"time": 0.6, "cue": "support", "vfx": "heal_ring"},
+        {"time": 0.75, "cue": "support", "vfx": "heal_ring"},
+        {"time": 0.9, "cue": "support", "vfx": "heal_ring"},
+        {"time": 1.05, "cue": "support", "vfx": "heal_ring"}
+      ],
+      "values": {"cooldown": 90.0, "cost": 40.0, "range": 12, "allyRadius": 12, "heal": 20.0, "guard": 0.3, "guardTime": 2, "revive": 0.4},
+      "zone": {"kind": "aura", "life": 5, "radius": 8, "tick": 1, "heal": 8, "follows": true},
+      "sounds": {"cast": "skill_heal_area", "impact": "skill_empower"},
+      "directions": [
+        {
+          "id": "walk",
+          "name": "Gang",
+          "text": "Durch das Getuemmel zu den Verletzten.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "lifeline_protocol.walk.1",
+              "name": "Geistergang",
+              "text": "Der Gang ist unberuehrbar und reicht 50 % weiter.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "evasive"}, {"op": "multiply", "stat": "distance", "value": 1.5}],
+              "visual": {"ghosts": 2}
+            },
+            {
+              "id": "lifeline_protocol.walk.2",
+              "requires": "lifeline_protocol.walk.1",
+              "name": "Letzter Weg",
+              "text": "Ein Sprint von {stage.distance} m mit einem weiteren vollen Puls.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 4, "seconds": 0.32, "through": true, "recast": 1}],
+              "animation": {"lean": 0.12},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lifeline_protocol.walk.3",
+              "requires": "lifeline_protocol.walk.2",
+              "name": "Aufbruch",
+              "text": "Alle im Umkreis von {trigger.radius} m laufen {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.3, "seconds": 6, "radius": 12}],
+              "visual": {"ghosts": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "verdict",
+          "name": "Urteil",
+          "text": "Leben hier, Ende dort.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "lifeline_protocol.verdict.1",
+              "name": "Lichturteil",
+              "text": "Beginnt mit einer Explosion: {trigger.damage} Schaden, {trigger.radius} m, bremst.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 26, "radius": 8, "slow": 0.4, "slowTime": 3}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lifeline_protocol.verdict.2",
+              "requires": "lifeline_protocol.verdict.1",
+              "name": "Vergeltungsfaden",
+              "text": "Jede Rettung schlaegt einen Gegner im Umkreis von {trigger.radius} m mit {trigger.damage}, bis zu {trigger.limit} mal.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "chain", "count": 1, "damage": 16, "radius": 9, "limit": 6}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lifeline_protocol.verdict.3",
+              "requires": "lifeline_protocol.verdict.2",
+              "name": "Richtkreis",
+              "text": "Jeder Takt der Aura verbrennt Gegner im Umkreis von {trigger.radius} m mit {trigger.damage}.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 12, "radius": 8}],
+              "visual": {"arcs": 2, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "bond",
+          "name": "Bund",
+          "text": "Was die Laterne verbindet.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "lifeline_protocol.bond.1",
+              "name": "Schutzfaden",
+              "text": "Jede Rettung gibt {trigger.amount} Schild, bis zu {trigger.limit} mal.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 12, "limit": 8}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "lifeline_protocol.bond.2",
+              "requires": "lifeline_protocol.bond.1",
+              "name": "Schwur",
+              "text": "Gerettete verursachen {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 8}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "lifeline_protocol.bond.3",
+              "requires": "lifeline_protocol.bond.2",
+              "name": "Heimkehr",
+              "text": "Vergeht die Aura, heilt sie {trigger.heal} im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 60, "radius": 12}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

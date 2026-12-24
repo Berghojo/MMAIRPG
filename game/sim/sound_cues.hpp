@@ -18,12 +18,28 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
+/** Sound of an evolved effect (CombatEvent::Evolved): only those that strike or heal are heard. */
+inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& gain) {
+    if (trigger < 0 || trigger >= def.triggerCount) return false;
+    const AbilityTrigger& t = def.triggers[size_t(trigger)];
+    gain = 0.5f;
+    switch (t.effect) {
+        case TriggerEffect::Burst: out = mm::Sfx::GrenadeBlast, gain = 0.3f; return true;
+        case TriggerEffect::Chain: out = mm::Sfx::SparkHeal; return true;
+        case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
+        case TriggerEffect::Zone: out = def.zones[size_t(t.zone)].kind == ZoneKind::Trail ? mm::Sfx::SparkHeal : def.impactSound; gain = 0.35f;
+            return def.zones[size_t(t.zone)].kind != ZoneKind::Trail;
+        default: return false;
+    }
+}
+
 /** Sound of an ability marker (CombatEvent::AbilityMark): footfalls stay quiet, the effect speaks up, and of several
  *  effects in the same moment only the first is heard. */
 inline bool abilityMarkSound(const SkillDef& def, int marker, mm::Sfx& out, float& gain) {
     constexpr float FOOTFALL_GAIN = 0.35f, REPEAT_GAIN = 0.7f;
     if (marker < 0 || marker >= def.markerCount) return false;
     const AbilityMarker& m = def.markers[size_t(marker)];
+    if (m.cue == AbilityCue::Evolve) return evolvedSound(def, m.trigger, out, gain);
     if (m.cue == AbilityCue::Guard || m.cue == AbilityCue::Blink) return false;
     if (m.cue == AbilityCue::Step) {
         out = mm::Sfx::Land, gain = FOOTFALL_GAIN;

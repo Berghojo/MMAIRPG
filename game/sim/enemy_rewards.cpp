@@ -119,6 +119,8 @@ void WorldSim::saveProgress(SaveGame& save) const {
     save.coins = progress_.coins;
     save.gear = gear_;
     save.keyLevel = run_.keyLevel;
+    save.abilities.clear();
+    for (const auto& [id, build] : progress_.evolution.builds) save.abilities[id] = {build.rank(0), build.rank(1), build.rank(2)};
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
         const std::string& id = enemies_->items[i].id;
@@ -135,6 +137,10 @@ void WorldSim::restoreProgress(const SaveGame& save) {
     progress_.coins = save.coins;
     gear_ = save.gear;
     run_.keyLevel = save.keyLevel;
+    EvolutionProgress evolution;
+    for (const auto& [id, ranks] : save.abilities) evolution.builds[id] = buildOf(ranks[0], ranks[1], ranks[2]);
+    skillPoints().repair(evolution, progress_.level);
+    adoptEvolution(evolution);
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
         const auto saved = save.items.find(enemies_->items[i].id);

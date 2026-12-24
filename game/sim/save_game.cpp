@@ -1,5 +1,6 @@
 #include "game/sim/save_game.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -81,6 +82,11 @@ std::string writeSave(const SaveGame& save) {
         out << "{\"id\": " << quoted(quest.first) << ", \"state\": " << quoted(nameOf(quest.second.state, QUEST_STATES))
             << ", \"count\": " << quest.second.count << "}";
     });
+    writeList(out, "abilities", save.abilities, [&](const auto& ability) {
+        out << "{\"id\": " << quoted(ability.first) << ", \"ranks\": [";
+        for (size_t d = 0; d < ability.second.size(); ++d) out << (d ? ", " : "") << ability.second[d];
+        out << "]}";
+    });
     writeList(out, "outfit", save.outfit, [&](const SavedPiece& piece) {
         out << "{\"look\": " << piece.look << ", \"slot\": " << piece.slot << ", \"item\": " << piece.item << ", \"colours\": [";
         for (size_t i = 0; i < piece.colours.size(); ++i) out << (i ? ", " : "") << piece.colours[i];
@@ -122,6 +128,15 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         entry.choice("state", quest.state, QUEST_STATES, true);
         entry.whole("count", quest.count, 0, MAX_COUNT);
         save.quests[entry.text("id", true)] = quest;
+    }
+    for (const JsonReader& entry : r.list("abilities")) {
+        std::array<int, EVOLUTION_DIRECTIONS> ranks{};
+        const mm::JsonVal* stored = entry.json().get("ranks");
+        if (!stored || stored->arr.size() != ranks.size()) entry.complain("'ranks' braucht drei Zahlen");
+        else
+            for (size_t d = 0; d < ranks.size(); ++d) ranks[d] = stored->arr[d].asInt(-1);
+        if (std::any_of(ranks.begin(), ranks.end(), [](int rank) { return rank < 0 || rank > EVOLUTION_RANKS; })) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
+        save.abilities[entry.text("id", true)] = ranks;
     }
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
     if (problems.size() != before) return false;

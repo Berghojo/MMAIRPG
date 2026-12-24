@@ -1,0 +1,496 @@
+#include "game/sim/ability_library.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <stdexcept>
+
+#include "game/content/asset_paths.hpp"
+#include "game/content/json_reader.hpp"
+#include "game/sim/classes.hpp"
+
+namespace game {
+using mm::JsonVal;
+
+namespace {
+constexpr const char* CLASS_FILES[] = {"bollwerk", "feldscher", "klinge", "schuetze"};
+constexpr const char* DIRECTION_WORDS = "drei";
+constexpr float NEVER = 1e9f;
+constexpr float LARGEST = 1000;
+
+const NameTable<AbilityId> KNOWN_ABILITIES{
+    {"piston_strike", AbilityId::PistonStrike},
+    {"iron_bastion", AbilityId::IronBastion},
+    {"steam_charge", AbilityId::SteamCharge},
+    {"seismic_hammer", AbilityId::SeismicHammer},
+    {"fortress_protocol", AbilityId::FortressProtocol},
+    {"lantern_pulse", AbilityId::LanternPulse},
+    {"aether_infusion", AbilityId::AetherInfusion},
+    {"restoration_beacon", AbilityId::RestorationBeacon},
+    {"emergency_ward", AbilityId::EmergencyWard},
+    {"lifeline_protocol", AbilityId::LifelineProtocol},
+    {"twin_arc", AbilityId::TwinArc},
+    {"shadowstep", AbilityId::Shadowstep},
+    {"whirlwind", AbilityId::Whirlwind},
+    {"phantom_guard", AbilityId::PhantomGuard},
+    {"eclipse_dance", AbilityId::EclipseDance},
+    {"aether_pulse", AbilityId::AetherPulse},
+    {"clockwork_drone", AbilityId::ClockworkDrone},
+    {"slipstream_step", AbilityId::SlipstreamStep},
+    {"concussive_field", AbilityId::ConcussiveField},
+    {"overclock_barrage", AbilityId::OverclockBarrage},
+};
+const NameTable<MotionMode> MOTION_MODES{{"lunge", MotionMode::Lunge}, {"strafe", MotionMode::Strafe}, {"backstep", MotionMode::Backstep}, {"dash", MotionMode::Dash},
+                                         {"leap", MotionMode::Leap}, {"teleport", MotionMode::Teleport}, {"channel", MotionMode::Channel}, {"curve", MotionMode::Curve},
+                                         {"shielded_advance", MotionMode::ShieldedAdvance}};
+const NameTable<StageAim> STAGE_AIMS{{"natural", StageAim::Natural}, {"forward", StageAim::Forward}, {"back", StageAim::Back}, {"side", StageAim::Side},
+                                     {"other_side", StageAim::OtherSide}, {"wish", StageAim::Wish}, {"target", StageAim::Target}, {"origin", StageAim::Origin}};
+const NameTable<Targeting> TARGETINGS{{"free_aim", Targeting::FreeAim}, {"soft_enemy", Targeting::SoftEnemy}, {"soft_ally", Targeting::SoftAlly}, {"self", Targeting::Self}};
+const NameTable<AbilityCue> CUES{{"step", AbilityCue::Step}, {"shot", AbilityCue::Shot}, {"strike", AbilityCue::Strike}, {"burst", AbilityCue::Burst},
+                                 {"support", AbilityCue::Support}, {"infuse", AbilityCue::Infuse}, {"guard", AbilityCue::Guard}, {"deploy", AbilityCue::Deploy},
+                                 {"blink", AbilityCue::Blink}, {"evolve", AbilityCue::Evolve}};
+const NameTable<AbilityVfx> EFFECTS{{"none", AbilityVfx::None}, {"dust", AbilityVfx::Dust}, {"muzzle_gear", AbilityVfx::MuzzleGear}, {"slash_up", AbilityVfx::SlashUp},
+                                    {"slash_left", AbilityVfx::SlashLeft}, {"slash_right", AbilityVfx::SlashRight}, {"spin_ring", AbilityVfx::SpinRing},
+                                    {"shockwave", AbilityVfx::Shockwave}, {"ground_crack", AbilityVfx::GroundCrack}, {"dome_burst", AbilityVfx::DomeBurst},
+                                    {"ground_rune", AbilityVfx::GroundRune}, {"light_pillars", AbilityVfx::LightPillars}, {"heal_ring", AbilityVfx::HealRing},
+                                    {"infuse_spiral", AbilityVfx::InfuseSpiral}, {"smoke", AbilityVfx::Smoke}, {"sparks", AbilityVfx::Sparks},
+                                    {"steam_blast", AbilityVfx::SteamBlast}, {"counter_arc", AbilityVfx::CounterArc}};
+const NameTable<ZoneKind> ZONE_KINDS{{"none", ZoneKind::None}, {"drone", ZoneKind::Drone}, {"field", ZoneKind::Field}, {"beacon", ZoneKind::Beacon}, {"ward", ZoneKind::Ward},
+                                     {"aura", ZoneKind::Aura}, {"scout", ZoneKind::Scout}, {"relay", ZoneKind::Relay}, {"trail", ZoneKind::Trail},
+                                     {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}};
+const NameTable<TriggerEvent> TRIGGER_EVENTS{
+    {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
+    {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill},
+    {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}};
+const NameTable<TriggerEffect> TRIGGER_EFFECTS{
+    {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
+    {"guard", TriggerEffect::Guard}, {"pull", TriggerEffect::Pull}, {"zone", TriggerEffect::Zone}, {"echo", TriggerEffect::Echo}, {"refund", TriggerEffect::Refund},
+    {"haste", TriggerEffect::Haste}, {"empower", TriggerEffect::Empower}};
+const NameTable<ModifierCategory> CATEGORIES{
+    {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
+    {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
+    {"animation", ModifierCategory::Animation}, {"visual", ModifierCategory::Visual}, {"resource", ModifierCategory::Resource}};
+const NameTable<ExecutionPhase> PHASES{{"cast", ExecutionPhase::Cast}, {"travel", ExecutionPhase::Travel}, {"effect", ExecutionPhase::Effect}, {"aftermath", ExecutionPhase::Aftermath}};
+const NameTable<OverlapRule> OVERLAPS{{"stack", OverlapRule::Stack}, {"sequence", OverlapRule::Sequence}, {"replace", OverlapRule::Replace}};
+const NameTable<AbilityFeature> FEATURES{{"projectile", AbilityFeature::Projectile}, {"zone", AbilityFeature::Zone}, {"ally", AbilityFeature::Ally},
+                                         {"strike", AbilityFeature::Strike}, {"guard", AbilityFeature::Guard}, {"node", AbilityFeature::Node}};
+const NameTable<ModifierOp> OPERATIONS{{"set", ModifierOp::Set}, {"add", ModifierOp::Add}, {"multiply", ModifierOp::Multiply}, {"enable", ModifierOp::Enable},
+                                       {"stage", ModifierOp::Stage}, {"reshape", ModifierOp::Reshape}, {"trigger", ModifierOp::Trigger}};
+const NameTable<AbilityFlag> FLAGS{{"any_direction", AbilityFlag::AnyDirection}, {"through_bodies", AbilityFlag::ThroughBodies}, {"evasive", AbilityFlag::Evasive},
+                                   {"pierce", AbilityFlag::Pierce}, {"zone_follows", AbilityFlag::ZoneFollows}};
+
+template <typename Enum>
+const char* nameIn(const NameTable<Enum>& table, Enum value) {
+    for (const auto& [name, known] : table)
+        if (known == value) return name;
+    return "?";
+}
+
+const NameTable<mm::Sfx>& soundNames() {
+    static const NameTable<mm::Sfx> table = [] {
+        NameTable<mm::Sfx> all;
+        for (int s = 0; s < int(mm::Sfx::Count); ++s) all.emplace_back(mm::sfxName(mm::Sfx(s)), mm::Sfx(s));
+        return all;
+    }();
+    return table;
+}
+
+void refuseUnknownKeys(const JsonReader& in, const std::set<std::string>& known) {
+    for (const auto& [key, value] : in.json().obj)
+        if (!known.contains(key)) in.complain("unbekanntes Feld '" + key + "'");
+}
+
+MotionDef readMotion(const JsonReader& in) {
+    refuseUnknownKeys(in, {"mode", "distance", "start", "end", "accelerate", "decelerate", "skew", "bend", "height", "throughBodies"});
+    MotionDef m;
+    in.choice("mode", m.mode, MOTION_MODES, true);
+    in.number("distance", m.distance, 0.5f, 12, true);
+    in.number("start", m.start, 0.01f, 2, true);
+    in.number("end", m.end, 0.02f, 3, true);
+    in.number("accelerate", m.accelerate, 0, 1);
+    in.number("decelerate", m.decelerate, 0, 1);
+    in.number("skew", m.skew, -3.2f, 3.2f);
+    in.number("bend", m.bend, -6.3f, 6.3f);
+    in.number("height", m.height, 0, 4);
+    in.flag("throughBodies", m.throughBodies);
+    if (m.start >= m.end) in.complain("'start' muss vor 'end' liegen");
+    return m;
+}
+
+ZoneDef readZone(const JsonReader& in) {
+    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "maxAlive"});
+    ZoneDef z;
+    in.choice("kind", z.kind, ZONE_KINDS, true);
+    in.number("life", z.life, 0.1f, 60, true);
+    in.number("radius", z.radius, 0.3f, 30, true);
+    in.number("tick", z.tick, 0.1f, 30);
+    in.number("heal", z.heal, 0, LARGEST);
+    in.number("damage", z.damage, 0, LARGEST);
+    in.number("slow", z.slow, 0, 0.9f);
+    in.number("guard", z.guard, 0, 0.9f);
+    in.number("ahead", z.ahead, 0, 10);
+    in.number("pull", z.pull, 0, 6);
+    in.number("stun", z.stun, 0, 5);
+    in.number("knockback", z.knockback, 0, 8);
+    in.whole("maxAlive", z.maxAlive, 1, 12);
+    in.flag("follows", z.follows);
+    in.flag("atStart", z.atStart);
+    if (z.kind == ZoneKind::Echo) z.tick = z.life;
+    return z;
+}
+
+void readMarkers(const JsonReader& in, SkillDef& s) {
+    for (const JsonReader& m : in.list("markers")) {
+        refuseUnknownKeys(m, {"time", "cue", "vfx", "scale", "shake"});
+        if (s.markerCount >= int(MAX_ABILITY_MARKERS)) return m.complain("zu viele Marker");
+        AbilityMarker marker;
+        m.number("time", marker.time, 0.001f, 3, true);
+        m.choice("cue", marker.cue, CUES, true);
+        m.choice("vfx", marker.vfx, EFFECTS);
+        m.number("scale", marker.scale, 0, 10);
+        m.number("shake", marker.shake, 0, 2);
+        if (s.markerCount > 0 && marker.time < s.markers[size_t(s.markerCount - 1)].time) m.complain("Marker muessen nach der Zeit geordnet sein");
+        s.markers[size_t(s.markerCount++)] = marker;
+    }
+    if (s.markerCount == 0) in.complain("braucht mindestens einen Marker");
+}
+
+void readBase(const JsonReader& in, SkillDef& s) {
+    s.motion = readMotion(in.child("motion"));
+    const JsonReader phases = in.child("phases"), cancel = in.child("cancel"), values = in.child("values"), sounds = in.child("sounds");
+    phases.number("impact", s.impact, 0.01f, 3, true);
+    phases.number("recovery", s.recovery, 0.01f, 3, true);
+    phases.number("length", s.length, 0.05f, 3, true);
+    bool dodge = true;
+    cancel.flag("dodge", dodge);
+    s.cancel.dodgeFrom = dodge ? 0 : NEVER;
+    cancel.number("chainFrom", s.cancel.chainFrom, 0.01f, 3, true);
+    cancel.number("moveFrom", s.cancel.moveFrom, 0.01f, 3, true);
+    cancel.flag("interruptible", s.cancel.interruptible);
+    in.choice("targeting", s.targeting, TARGETINGS);
+    readMarkers(in, s);
+    for (const auto& [name, value] : values.json().obj) {
+        const int stat = abilityStatIndex(name);
+        if (stat < 0) values.complain("unbekannter Wert '" + name + "'");
+        else values.number(name.c_str(), abilityStats()[size_t(stat)].of(s), -LARGEST, LARGEST);
+    }
+    in.flag("pierce", s.pierce);
+    if (in.has("zone")) s.zone = readZone(in.child("zone"));
+    sounds.choice("cast", s.castSound, soundNames());
+    sounds.choice("impact", s.impactSound, soundNames());
+    if (!(s.impact < s.recovery && s.recovery < s.length && s.motion.end < s.length)) phases.complain("die Phasen liegen nicht in der Reihenfolge impact < recovery < length");
+}
+
+AbilityTrigger readTrigger(const JsonReader& in) {
+    refuseUnknownKeys(in, {"op", "on", "effect", "vfx", "depth", "limit", "count", "every", "delay", "damage", "heal", "amount", "radius", "angle", "seconds", "stun",
+                           "slow", "slowTime", "knockback", "zone"});
+    AbilityTrigger t;
+    in.choice("on", t.on, TRIGGER_EVENTS, true);
+    in.choice("effect", t.effect, TRIGGER_EFFECTS, true);
+    in.choice("vfx", t.vfx, EFFECTS);
+    in.whole("depth", t.depth, 0, DEEPEST_GENERATION - 1);
+    in.whole("limit", t.limit, 0, 20);
+    in.whole("count", t.count, 1, 12);
+    in.number("every", t.every, 0.4f, 10);
+    in.number("delay", t.delay, 0, 1);
+    in.number("damage", t.damage, 0, LARGEST);
+    in.number("heal", t.heal, 0, LARGEST);
+    in.number("amount", t.amount, 0, LARGEST);
+    in.number("radius", t.radius, 0, 30);
+    in.number("angle", t.angle, 0, 6.3f);
+    in.number("seconds", t.seconds, 0, 60);
+    in.number("stun", t.stun, 0, 5);
+    in.number("slow", t.slow, 0, 0.9f);
+    in.number("slowTime", t.slowTime, 0, 20);
+    in.number("knockback", t.knockback, 0, 8);
+    const bool harms = t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Volley || t.effect == TriggerEffect::Chain;
+    if (harms && t.damage <= 0) in.complain("braucht 'damage'");
+    if ((t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Chain || t.effect == TriggerEffect::Pull) && t.radius <= 0) in.complain("braucht 'radius'");
+    if (t.effect == TriggerEffect::Mend && t.heal <= 0) in.complain("braucht 'heal'");
+    if ((t.effect == TriggerEffect::Shield || t.effect == TriggerEffect::Guard || t.effect == TriggerEffect::Pull || t.effect == TriggerEffect::Haste ||
+         t.effect == TriggerEffect::Empower) && t.amount <= 0)
+        in.complain("braucht 'amount'");
+    if (t.effect == TriggerEffect::Refund && t.amount <= 0 && t.seconds <= 0) in.complain("braucht 'amount' (Aether) oder 'seconds' (Abklingzeit)");
+    if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
+    return t;
+}
+
+ModifierOperation readOperation(const JsonReader& in) {
+    ModifierOperation o;
+    in.choice("op", o.op, OPERATIONS, true);
+    switch (o.op) {
+        case ModifierOp::Set:
+        case ModifierOp::Add:
+        case ModifierOp::Multiply: {
+            refuseUnknownKeys(in, {"op", "stat", "value"});
+            const std::string name = in.text("stat", true);
+            o.stat = abilityStatIndex(name);
+            if (o.stat < 0) in.complain("unbekannter Wert '" + name + "'");
+            in.number("value", o.value, -LARGEST, LARGEST, true);
+            break;
+        }
+        case ModifierOp::Enable:
+            refuseUnknownKeys(in, {"op", "flag"});
+            in.choice("flag", o.flag, FLAGS, true);
+            break;
+        case ModifierOp::Reshape:
+            refuseUnknownKeys(in, {"op", "mode", "height", "bend"});
+            in.choice("mode", o.stage.mode, MOTION_MODES, true);
+            in.number("height", o.stage.height, 0, 4, o.stage.mode == MotionMode::Leap);
+            in.number("bend", o.stage.bend, -6.3f, 6.3f, o.stage.mode == MotionMode::Curve);
+            break;
+        case ModifierOp::Stage:
+            refuseUnknownKeys(in, {"op", "mode", "aim", "distance", "seconds", "pause", "height", "bend", "through", "evasive", "recast", "recasts"});
+            in.choice("mode", o.stage.mode, MOTION_MODES, true);
+            in.choice("aim", o.stage.aim, STAGE_AIMS, true);
+            in.number("distance", o.stage.distance, 0.5f, 12, true);
+            in.number("seconds", o.stage.end, 0.08f, 1.5f, true);
+            o.stage.start = 0.07f;
+            in.number("pause", o.stage.start, 0.06f, 0.6f);
+            in.number("height", o.stage.height, 0, 4, o.stage.mode == MotionMode::Leap);
+            in.number("bend", o.stage.bend, -6.3f, 6.3f, o.stage.mode == MotionMode::Curve);
+            in.flag("through", o.stage.throughBodies);
+            in.flag("evasive", o.stage.evasive);
+            in.number("recast", o.recast, 0, 3);
+            in.whole("recasts", o.recasts, 1, 6);
+            break;
+        case ModifierOp::Trigger:
+            o.trigger = readTrigger(in);
+            if (in.has("zone")) o.zone = readZone(in.child("zone"));
+            break;
+    }
+    return o;
+}
+
+void readAccent(const JsonReader& in, AnimationAccent& a) {
+    refuseUnknownKeys(in, {"spins", "lean", "crouch", "twist", "reach"});
+    in.number("spins", a.spins, -3, 3);
+    in.number("lean", a.lean, -1, 1);
+    in.number("crouch", a.crouch, 0, 0.4f);
+    in.number("twist", a.twist, -1.2f, 1.2f);
+    in.number("reach", a.reach, 0, 1);
+}
+
+EvolutionRank readRank(const JsonReader& in, const std::string& ability, const std::string& direction, int directionIndex, int rank) {
+    refuseUnknownKeys(in, {"id", "requires", "name", "text", "category", "phase", "priority", "compatibility", "operations", "animation", "visual"});
+    EvolutionRank r;
+    AbilityModifier& m = r.modifier;
+    m.id = in.text("id", true);
+    m.direction = directionIndex;
+    m.rank = rank;
+    r.name = in.text("name", true);
+    r.text = in.text("text", true);
+    r.previous = in.text("requires");
+    const std::string line = ability + "." + direction + ".";
+    if (m.id != line + std::to_string(rank)) in.complain("'id' muss '" + line + std::to_string(rank) + "' heissen");
+    if (r.previous != (rank > 1 ? line + std::to_string(rank - 1) : std::string())) in.complain("'requires' muss den Rang davor nennen");
+    in.choice("category", m.category, CATEGORIES, true);
+    in.choice("phase", m.phase, PHASES, true);
+    in.whole("priority", m.priority, 0, 1000, true);
+    const JsonReader compatibility = in.child("compatibility");
+    compatibility.choice("overlap", m.overlap, OVERLAPS, true);
+    if (const JsonVal* needs = compatibility.json().get("needs"))
+        for (const JsonVal& need : needs->arr) {
+            const auto known = std::find_if(FEATURES.begin(), FEATURES.end(), [&](const auto& f) { return need.asStr() == f.first; });
+            if (known == FEATURES.end()) compatibility.complain("unbekannte Voraussetzung '" + need.asStr() + "'");
+            else m.needs.push_back(known->second);
+        }
+    for (const JsonReader& o : in.list("operations")) m.operations.push_back(readOperation(o));
+    if (m.operations.empty()) in.complain("braucht mindestens eine Operation");
+    for (ModifierOperation& o : m.operations) o.trigger.source = directionIndex;
+    if (in.has("animation")) readAccent(in.child("animation"), m.accent);
+    const JsonReader visual = in.child("visual");
+    refuseUnknownKeys(visual, {"gears", "arcs", "embers", "ghosts", "size"});
+    visual.whole("gears", m.gears, 0, 4);
+    visual.whole("arcs", m.arcs, 0, 4);
+    visual.whole("embers", m.embers, 0, 6);
+    visual.whole("ghosts", m.ghosts, 0, 4);
+    visual.number("size", m.size, 0, 1);
+    return r;
+}
+
+EvolutionDefinition readDirection(const JsonReader& in, const std::string& ability, int index) {
+    refuseUnknownKeys(in, {"id", "name", "text", "colour", "ranks"});
+    EvolutionDefinition d;
+    d.id = in.text("id", true);
+    d.name = in.text("name", true);
+    d.text = in.text("text", true);
+    in.colour("colour", d.colour);
+    const std::vector<JsonReader> ranks = in.list("ranks");
+    if (ranks.size() != size_t(EVOLUTION_RANKS)) in.complain("braucht genau drei Raenge");
+    for (size_t r = 0; r < std::min(ranks.size(), size_t(EVOLUTION_RANKS)); ++r) d.ranks[r] = readRank(ranks[r], ability, d.id, index, int(r) + 1);
+    return d;
+}
+
+void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a) {
+    std::set<std::string> replaced;
+    size_t triggers = 0, stages = 0, zones = 0;
+    for (const EvolutionDefinition& d : a.directions)
+        for (const EvolutionRank& r : d.ranks)
+            for (const ModifierOperation& o : r.modifier.operations) {
+                std::string property;
+                if (o.op == ModifierOp::Set && o.stat >= 0) property = abilityStats()[size_t(o.stat)].name;
+                if (o.op == ModifierOp::Reshape) property = "motion.mode";
+                if (!property.empty() && !replaced.insert(property).second) in.complain("zwei Raenge ersetzen '" + property + "': einer ginge verloren");
+                triggers += o.op == ModifierOp::Trigger;
+                stages += o.op == ModifierOp::Stage;
+                zones += o.op == ModifierOp::Trigger && o.trigger.effect == TriggerEffect::Zone;
+            }
+    if (triggers > size_t(MAX_TRIGGERS)) in.complain("zu viele Ausloeser zusammen");
+    if (stages > size_t(MAX_EXTRA_STAGES)) in.complain("zu viele Bewegungsstufen zusammen");
+    if (zones > size_t(MAX_EXTRA_ZONES)) in.complain("zu viele Zonen zusammen");
+}
+
+AbilityId abilityIdOf(const std::string& name, int& newcomers) {
+    for (const auto& [known, id] : KNOWN_ABILITIES)
+        if (name == known) return id;
+    return AbilityId(int(AbilityId::Count) + newcomers++);
+}
+
+std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIndex, int slot, int& newcomers) {
+    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "zone", "sounds", "directions"});
+    auto a = std::make_unique<AbilityDefinition>();
+    a->id = in.text("id", true);
+    a->name = in.text("name", true);
+    a->hint = in.text("hint", true);
+    a->classIndex = classIndex;
+    a->slot = slot;
+    readBase(in, a->base);
+    a->base.id = abilityIdOf(a->id, newcomers);
+    a->base.look = a->base.id;
+    in.choice("look", a->base.look, KNOWN_ABILITIES, a->base.id >= AbilityId::Count);
+    a->base.key = a->id.c_str();
+    a->base.name = a->name.c_str();
+    a->base.hint = a->hint.c_str();
+    const std::vector<JsonReader> directions = in.list("directions");
+    if (directions.size() != size_t(EVOLUTION_DIRECTIONS)) in.complain(std::string("braucht genau ") + DIRECTION_WORDS + " Entwicklungsrichtungen");
+    for (size_t d = 0; d < std::min(directions.size(), size_t(EVOLUTION_DIRECTIONS)); ++d) a->directions[d] = readDirection(directions[d], a->id, int(d));
+    refuseClashingReplacements(in, *a);
+    return a;
+}
+
+std::string readText(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
+uint64_t mixText(uint64_t hash, const std::string& text) {
+    constexpr uint64_t FNV_PRIME = 1099511628211ull;
+    for (const char c : text) hash = (hash ^ uint8_t(c)) * FNV_PRIME;
+    return hash;
+}
+
+bool parseFile(const std::string& path, AbilityLibrary& library, JsonVal& out, std::vector<std::string>& problems) {
+    const std::string text = readText(path);
+    if (!text.empty() && mm::parseJson(text, out) && out.kind == JsonVal::Obj) {
+        library.fingerprint = mixText(library.fingerprint, text);
+        return true;
+    }
+    problems.push_back(path + ": fehlt oder ist kein gueltiges JSON");
+    return false;
+}
+
+void readBalance(const JsonReader& in, EvolutionBalance& b) {
+    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "resetCost", "evolvedDamage", "evolvedHealing"});
+    in.whole("startPoints", b.startPoints, 0, 200, true);
+    in.number("pointsPerLevel", b.pointsPerLevel, 0, 10, true);
+    in.whole("resetCost", b.resetCost, 0, 1000000);
+    in.number("evolvedDamage", b.evolvedDamage, 0.01f, 10);
+    in.number("evolvedHealing", b.evolvedHealing, 0.01f, 10);
+    const JsonVal* cost = in.json().get("rankCost");
+    if (!cost || cost->arr.size() != size_t(EVOLUTION_RANKS)) return in.complain("'rankCost' braucht drei Zahlen");
+    for (size_t r = 0; r < cost->arr.size(); ++r) {
+        b.rankCost[r] = cost->arr[r].asInt();
+        if (b.rankCost[r] < 1 || b.rankCost[r] > 100) in.complain("'rankCost' muss zwischen 1 und 100 liegen");
+    }
+}
+
+void refuseDuplicates(const AbilityLibrary& library, std::vector<std::string>& problems) {
+    std::set<std::string> ids;
+    for (const auto& a : library.abilities) {
+        if (!ids.insert(a->id).second) problems.push_back(a->id + ": Faehigkeit doppelt vergeben");
+        for (const EvolutionDefinition& d : a->directions)
+            for (const EvolutionRank& r : d.ranks)
+                if (!r.modifier.id.empty() && !ids.insert(r.modifier.id).second) problems.push_back(r.modifier.id + ": Rang doppelt vergeben");
+    }
+}
+}  // namespace
+
+const std::vector<AbilityStat>& abilityStats() {
+#define STAT(name) {#name, [](SkillDef& s) -> float& { return s.name; }}
+#define MOTION_STAT(name) {#name, [](SkillDef& s) -> float& { return s.motion.name; }}
+#define ZONE_STAT(name) {"zone." #name, [](SkillDef& s) -> float& { return s.zone.name; }}
+    static const std::vector<AbilityStat> stats{
+        STAT(cooldown), STAT(cost), STAT(gain), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed),
+        STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
+        STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare),
+        MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),
+        ZONE_STAT(life), ZONE_STAT(radius), ZONE_STAT(tick), ZONE_STAT(heal), ZONE_STAT(damage), ZONE_STAT(slow), ZONE_STAT(guard)};
+#undef STAT
+#undef MOTION_STAT
+#undef ZONE_STAT
+    return stats;
+}
+
+int abilityStatIndex(const std::string& name) {
+    const std::vector<AbilityStat>& all = abilityStats();
+    const auto found = std::find_if(all.begin(), all.end(), [&](const AbilityStat& s) { return name == s.name; });
+    return found == all.end() ? -1 : int(found - all.begin());
+}
+
+const AbilityDefinition* AbilityLibrary::find(AbilityId id) const {
+    const auto found = std::find_if(abilities.begin(), abilities.end(), [&](const auto& a) { return a->base.id == id; });
+    return found == abilities.end() ? nullptr : found->get();
+}
+
+const AbilityDefinition* AbilityLibrary::find(const std::string& id) const {
+    const auto found = std::find_if(abilities.begin(), abilities.end(), [&](const auto& a) { return a->id == id; });
+    return found == abilities.end() ? nullptr : found->get();
+}
+
+AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std::string>& problems) {
+    constexpr uint64_t FNV_OFFSET = 14695981039346656037ull;
+    AbilityLibrary library;
+    library.fingerprint = FNV_OFFSET;
+    int newcomers = 0;
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const std::string path = directory + "/" + CLASS_FILES[c] + ".json";
+        JsonVal json;
+        if (!parseFile(path, library, json, problems)) continue;
+        const JsonReader root(json, path, problems);
+        const std::vector<JsonReader> abilities = root.list("abilities");
+        if (abilities.size() != size_t(SKILL_SLOTS)) root.complain("eine Klasse braucht genau fuenf Faehigkeiten");
+        for (size_t k = 0; k < std::min(abilities.size(), size_t(SKILL_SLOTS)); ++k) library.abilities.push_back(readAbility(abilities[k], c, int(k), newcomers));
+    }
+    const std::string balancePath = directory + "/balance.json";
+    JsonVal balance;
+    if (parseFile(balancePath, library, balance, problems)) readBalance(JsonReader(balance, balancePath, problems), library.balance);
+    refuseDuplicates(library, problems);
+    return library;
+}
+
+const AbilityLibrary& abilityLibrary() {
+    static const AbilityLibrary library = [] {
+        std::vector<std::string> problems;
+        AbilityLibrary loaded = loadAbilityLibrary(resolveAssetDir("abilities"), problems);
+        if (problems.empty()) return loaded;
+        std::string message = "Die Faehigkeiten lassen sich nicht laden:";
+        for (const std::string& p : problems) message += "\n  " + p;
+        throw std::runtime_error(message);
+    }();
+    return library;
+}
+
+const char* phaseName(ExecutionPhase phase) { return nameIn(PHASES, phase); }
+const char* overlapName(OverlapRule rule) { return nameIn(OVERLAPS, rule); }
+const char* categoryName(ModifierCategory category) { return nameIn(CATEGORIES, category); }
+const char* triggerEventName(TriggerEvent event) { return nameIn(TRIGGER_EVENTS, event); }
+const char* triggerEffectName(TriggerEffect effect) { return nameIn(TRIGGER_EFFECTS, effect); }
+const char* cueName(AbilityCue cue) { return nameIn(CUES, cue); }
+const char* motionModeName(MotionMode mode) { return nameIn(MOTION_MODES, mode); }
+const char* zoneKindName(ZoneKind kind) { return nameIn(ZONE_KINDS, kind); }
+
+}  // namespace game

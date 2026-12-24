@@ -329,6 +329,24 @@ TEST("Kampfsystem: Ausfaelle halten vor dem Gegner, Anstuerme laufen durch ihn h
     });
 }
 
+TEST("Kampfsystem: ein Ansturm trifft den Gegner im Weg einmal und stockt am Ende nicht noch einmal") {
+    constexpr int CHARGE = 2;
+    AbilityWorld w(ClassId::Bollwerk);
+    CHECK(game::classDef(ClassId::Bollwerk).skills[size_t(CHARGE)].id == AbilityId::SteamCharge);
+    w.bringFoe(4.5f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), CHARGE, 0));
+    int hits = 0;
+    float held = 0;
+    w.run(1.5f, {}, TICK, [&] {
+        w.holdFoe();
+        hits += w.count(game::CombatEvent::Hit);
+        held = std::max(held, w.player().hitStop);
+    });
+    CHECK_EQ(hits, 1);
+    CHECK_EQ(held, 0.0f);
+}
+
 TEST("Kampfsystem: Eingabe waehrend der Bewegung verdoppelt den Weg nicht") {
     forEachAbility([&](ClassId c, int slot, const SkillDef& sk) {
         if (sk.motion.mode == MotionMode::Strafe || sk.motion.mode == MotionMode::Backstep || sk.motion.mode == MotionMode::Channel) return;

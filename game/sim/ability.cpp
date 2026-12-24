@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "game/sim/classes.hpp"
+#include "game/sim/ability_composer.hpp"
 
 namespace game {
 using mm::Vec2;
@@ -60,16 +60,32 @@ Vec2 pathOffset(const MotionDef& motion, float fraction, Vec2 direction, float s
 
 float leapHeight(const MotionDef& motion, float fraction) { return 4.0f * motion.height * fraction * (1.0f - fraction); }
 
-const SkillDef& abilityDef(AbilityId id) {
-    static const auto table = [] {
-        std::array<const SkillDef*, size_t(AbilityId::Count)> byId{};
-        for (int c = 0; c < int(ClassId::Count); ++c)
-            for (const SkillDef& s : classDef(ClassId(c)).skills) byId[size_t(s.id)] = &s;
-        return byId;
-    }();
-    static const SkillDef neutral;
-    const SkillDef* found = table[std::min(size_t(id), table.size() - 1)];
-    return found ? *found : neutral;
+const MotionDef& motionStage(const SkillDef& def, int index) { return index < 0 ? def.motion : def.stages[size_t(index)]; }
+
+const MotionDef* movingStage(const SkillDef& def, float time) {
+    for (int k = -1; k < def.stageCount; ++k)
+        if (const MotionDef& m = motionStage(def, k); time >= m.start && time <= m.end) return &m;
+    return nullptr;
 }
+
+float lastMovement(const SkillDef& def) { return motionStage(def, def.stageCount - 1).end; }
+
+float brushShare(const SkillDef& def) {
+    constexpr float BESIDE_A_STRIKE = 0.5f;
+    const SkillDef& plain = abilityDef(def.id);
+    return plain.pathWidth > 0 || plain.damage <= 0 ? 1.0f : BESIDE_A_STRIKE;
+}
+
+float totalDistance(const SkillDef& def) {
+    float metres = 0;
+    for (int k = -1; k < def.stageCount; ++k) metres += motionStage(def, k).distance;
+    return metres;
+}
+
+const ZoneDef& zoneDef(const SkillDef& def, int part) { return part <= 0 ? def.zone : def.zones[size_t(std::min(part, MAX_EXTRA_ZONES) - 1)]; }
+
+const SkillDef& abilityDef(AbilityId id) { return abilityDef(id, {}); }
+
+const SkillDef& abilityDef(AbilityId id, AbilityBuild build) { return composedAbility(id, build).def; }
 
 }  // namespace game

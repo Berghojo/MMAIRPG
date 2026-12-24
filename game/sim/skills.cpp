@@ -149,6 +149,8 @@ void retrain(Actor& a, ClassId cls, int look) {
     a.perfectDodge = false;
     a.hitThisSwing.clear();
     a.heat = 0, a.shotFired = false, a.aimTarget = 0;
+    a.evolution = {};
+    a.triggered = {};
     a.fx = {};
     a.energy = a.maxEnergy, a.energyDelay = 0;
     const Action act = a.anim.action;
@@ -172,6 +174,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
     }
     const int botSlot = p.slot >= 0 ? swapClass(party_, p.slot, cls) : -1;
     retrain(p, cls, classLook(cls, sex));
+    adoptEvolution(EvolutionProgress(progress_.evolution));
     if (botSlot >= 0) {
         const PartySlot& ps = party_.slots[size_t(botSlot)];
         if (Actor* b = find(ps.actorId)) {
@@ -186,21 +189,27 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
 
 float WorldSim::outgoing(const Actor& a) const {
     if (a.faction != Faction::Player) return a.damageMul;
-    return classDef(a.cls).damage * a.damageMul;
+    const float power = a.fx.powerTime > 0 ? 1.0f + a.fx.power : 1.0f;
+    return classDef(a.cls).damage * a.damageMul * power;
 }
 
+const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
+
 const SkillDef* runningAbility(const Actor& a) {
-    return a.ability.active() ? &classDef(a.cls).skills[size_t(a.ability.slot)] : nullptr;
+    return a.ability.active() ? &abilityDef(classDef(a.cls).skills[size_t(a.ability.slot)].id, a.ability.build) : nullptr;
 }
 
 bool evading(const Actor& a) {
     if (a.anim.action == Action::Dodge && a.anim.actionTime < DODGE_BURST) return true;
     const SkillDef* sk = runningAbility(a);
-    return sk && a.ability.time >= sk->evadeFrom && a.ability.time < sk->evadeTo;
+    if (!sk) return false;
+    if (a.ability.time >= sk->evadeFrom && a.ability.time < sk->evadeTo) return true;
+    const MotionDef* stage = a.ability.stage >= 0 ? movingStage(*sk, a.ability.time) : nullptr;
+    return stage && stage->evasive;
 }
 
 bool skillReady(const Actor& a, int slot) {
-    return slot >= 0 && slot < SKILL_SLOTS && a.cooldown[size_t(slot)] <= 0 && a.aether >= classDef(a.cls).skills[size_t(slot)].cost;
+    return slot >= 0 && slot < SKILL_SLOTS && a.cooldown[size_t(slot)] <= 0 && a.aether >= skillOf(a, slot).cost;
 }
 
 void resetSkills(Actor& a) {
@@ -211,12 +220,14 @@ void resetSkills(Actor& a) {
 void refundSkill(Actor& a, int slot) {
     if (slot < 0 || slot >= SKILL_SLOTS) return;
     a.cooldown[size_t(slot)] = 0;
-    a.aether = std::min(a.maxAether, a.aether + classDef(a.cls).skills[size_t(slot)].cost);
+    a.aether = std::min(a.maxAether, a.aether + skillOf(a, slot).cost);
 }
 
 bool passingThrough(const Actor& a) {
     const SkillDef* sk = runningAbility(a);
-    return sk && sk->motion.throughBodies && a.ability.time <= sk->motion.end;
+    if (!sk) return false;
+    const MotionDef& motion = motionStage(*sk, a.ability.stage);
+    return motion.throughBodies && a.ability.time <= motion.end;
 }
 
 void abandonSkill(Actor& a) {
@@ -275,17 +286,48 @@ void WorldSim::launchProjectile(Actor& a, const SkillDef& sk, float scale) {
         const Vec2 d = flat(t->anim.pos) - flat(a.anim.pos);
         if (length(d) > 1e-3f) dir = d * (1.0f / length(d));
     }
+    Projectile pr = abilityShot(a, sk, run.slot, dir, sk.damage * scale * outgoing(a) * (1.0f + 0.25f * run.momentum));
+    pr.share = std::min(scale, 1.0f);
+    releaseFan(pr, sk);
+    raise(a, TriggerEvent::Release, {sk, run.slot, pr.pos, dir, run.target, 0, pr.share});
+}
+
+Projectile WorldSim::abilityShot(const Actor& owner, const SkillDef& sk, int slot, Vec2 direction, float amount) const {
     Projectile pr;
-    pr.owner = a.id;
-    pr.from = a.faction;
-    pr.skill = run.slot;
-    pr.dir = dir;
-    pr.pos = a.anim.pos + Vec3{dir.x * 0.5f, 1.35f * a.anim.scale, dir.y * 0.5f};
+    pr.owner = owner.id;
+    pr.from = owner.faction;
+    pr.skill = slot;
+    pr.ability = sk.id;
+    pr.build = sk.build;
+    pr.dir = direction;
+    pr.pos = owner.anim.pos + Vec3{direction.x * 0.5f, 1.35f * owner.anim.scale, direction.y * 0.5f};
     pr.left = sk.range;
-    pr.damage = sk.damage * scale * outgoing(a) * (1.0f + 0.25f * run.momentum);
+    pr.damage = amount;
     pr.threat = sk.threat;
     pr.speed = sk.projectileSpeed;
-    projectiles_.push_back(pr);
+    pr.pierces = int(std::lround(sk.pierceBodies));
+    pr.rebounds = int(std::lround(sk.ricochet));
+    pr.homing = sk.homing;
+    return pr;
+}
+
+void WorldSim::aimFromAbove(Projectile& shot, const Actor& target) {
+    constexpr float CHEST_HEIGHT = 1.1f, SHORTEST_WAY = 0.5f;
+    const float way = std::max(length(flat(target.anim.pos) - flat(shot.pos)), SHORTEST_WAY);
+    shot.climb = (target.anim.pos.y + CHEST_HEIGHT * target.anim.scale - shot.pos.y) / way;
+}
+
+void WorldSim::releaseFan(const Projectile& shot, const SkillDef& sk) {
+    projectiles_.push_back(shot);
+    const int siblings = int(std::lround(sk.volley));
+    for (int k = 0; k < siblings; ++k) {
+        Projectile sibling = shot;
+        const float side = k % 2 == 0 ? 1.0f : -1.0f;
+        sibling.dir = rotateOnGround(shot.dir, side * sk.volleyAngle * float(k / 2 + 1));
+        sibling.damage *= sk.volleyShare;
+        sibling.share *= sk.volleyShare;
+        projectiles_.push_back(sibling);
+    }
 }
 
 void WorldSim::guardActor(Actor& o, float guard, float seconds) {
@@ -302,7 +344,7 @@ void WorldSim::tauntOnto(Actor& a, Actor& o, float seconds) {
     if (o.instance && !o.engaged) engagePack(o);
 }
 
-void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Vec2 push) {
+void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Vec2 push, const EvolvedMoment& moment) {
     float dmg = amount;
     const bool executed = sk.execute > 0 && o.maxHp > 0 && o.hp / o.maxHp < sk.threshold;
     if (executed) dmg *= 1.0f + sk.execute;
@@ -311,7 +353,8 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     const float hitHold = std::clamp(0.035f + dmg * 0.0007f + (sk.stun > 0 ? 0.025f : 0.0f) + (executed ? 0.03f : 0.0f), 0.035f, 0.09f);
     o.hitStop = std::max(o.hitStop, hitHold);
     if (const float dealt = hp0 - o.hp; dealt > 0 && sk.leech > 0) heal(a, a, dealt * sk.leech);
-    if (!o.alive()) return;
+    raise(a, TriggerEvent::Hit, moment);
+    if (!o.alive()) return raise(a, TriggerEvent::Kill, moment);
     if (sk.dot > 0 && sk.dotTime > 0) {
         o.fx.bleedTime = sk.dotTime;
         o.fx.bleed = sk.dot * outgoing(a);
@@ -382,6 +425,9 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     f.guardTime = std::max(0.0f, f.guardTime - dt);
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
     f.stunTime = std::max(0.0f, f.stunTime - dt);
+    f.hasteTime = std::max(0.0f, f.hasteTime - dt);
+    f.powerTime = std::max(0.0f, f.powerTime - dt);
+    f.wardPause = std::max(0.0f, f.wardPause - dt);
     if (f.slowTime > 0 && (f.slowTime -= dt) <= 0) f.slowTime = 0, f.slow = 0;
     if (f.regenTicks > 0 && (f.regenTick -= dt) <= 0) {
         f.regenTick += 1.0f;
@@ -410,20 +456,28 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
         pr.left = -1;
         return;
     }
-    const SkillDef& sk = classDef(owner->cls).skills[size_t(pr.skill)];
+    const SkillDef& sk = abilityDef(pr.ability, pr.build);
+    const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share};
     events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
-    skillHit(*owner, hit, sk, pr.damage, pr.dir);
-    if (sk.gain > 0) owner->aether = std::min(owner->maxAether, owner->aether + sk.gain);
+    skillHit(*owner, hit, sk, pr.damage, pr.dir, moment);
+    if (sk.gain > 0 && pr.generation == 0) owner->aether = std::min(owner->maxAether, owner->aether + sk.gain * pr.share);
+    raise(*owner, TriggerEvent::Impact, moment);
+    if (pr.rebounds > 0) rebound(*owner, pr, sk, hit.id);
+    pr.rebounds = 0;
     pr.hits.push_back(hit.id);
-    if (!sk.pierce) pr.left = -1;
+    if (!sk.pierce && pr.pierces-- <= 0) pr.left = -1;
 }
 
 void WorldSim::updateProjectiles(float dt) {
+    projectiles_.insert(projectiles_.end(), bornProjectiles_.begin(), bornProjectiles_.end());
+    bornProjectiles_.clear();
     for (Projectile& pr : projectiles_) {
+        if (pr.homing > 0) steerHoming(pr, dt);
         const float step = pr.speed * dt;
         const Vec2 p0{pr.pos.x, pr.pos.z};
         pr.pos.x += pr.dir.x * step;
         pr.pos.z += pr.dir.y * step;
+        pr.pos.y += pr.climb * step;
         pr.left -= step;
         Actor* hit = nullptr;
         float hitT = 2;
@@ -460,6 +514,7 @@ void WorldSim::updateProjectiles(float dt) {
         if (wall) {
             pr.left = -1;
             events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos, pr.skill});
+            if (Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr) raise(*owner, TriggerEvent::Impact, {abilityDef(pr.ability, pr.build), pr.skill, pr.pos, pr.dir * -1.0f, 0, pr.generation, pr.share});
         }
     }
     std::erase_if(projectiles_, [](const Projectile& p) { return p.left <= 0; });

@@ -259,12 +259,19 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   write their own NPC and read the per-tick snapshot. AI LOD is by distance to the nearest player
   (`nearRadius`/`midRadius`). Guards fight through `WorldSim::addExternal` actors (`Actor::external`).
   Crowd models must be added before `MeshPool::upload()` (the pool is static after that).
-- Class abilities: definitions in `game/sim/classes.cpp` (`SkillDef`, `MotionDef` curve, `AbilityMarker` timeline, `CancelRules`, `ZoneDef`), run by
+- Class abilities: definitions in `assets/abilities/*.json` (loaded into `SkillDef`, `MotionDef` curve, `AbilityMarker` timeline, `CancelRules`, `ZoneDef`), run by
   `game/sim/ability_run.cpp` in 1/120 s slices (same way and effect time at every frame rate), poses per `AbilityId` in `skill_anim.cpp` (in place: only the
   sim moves the body). All effects hang on markers (`CombatEvent::AbilityMark`): the picture is a pure function (`game/content/ability_effects.*`) of marker and
   age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
   `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
+- Ability evolution (docs/FAEHIGKEITEN.md): 3 directions x 3 ranks per ability in `assets/abilities/<class>.json`, budget in `balance.json`.
+  `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
+  `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
+  Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests
+  (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
+  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
+  After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`

@@ -210,7 +210,7 @@ void Game::openHeroColours() {
 }
 
 bool Game::updateHeroMenu(Input& in) {
-    if (menu_.open()) return false;
+    if (menu_.open() || evolutionMenu_.isOpen()) return false;
     const bool toggled = pressed(in, Control::HeroMenu);
     if (!heroMenu_.isOpen()) {
         if (toggled) openHeroMenu();

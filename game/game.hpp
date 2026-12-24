@@ -42,6 +42,8 @@
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"     // HUD look
+#include "game/sim/training_arena.hpp"
+#include "game/ui/evolution_menu.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
@@ -98,6 +100,7 @@ struct GameOptions {
     int showcaseSkill = -1;
     float showcaseSkillTime = -1.0f;
     bool abilityDebug = false;
+    AbilityBuild evolution;
     bool abilityStoryboard = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
@@ -240,8 +243,35 @@ private:
     void installHeroBuild(const HeroBuild& build);
     void drawHeroMenu(int w, int h);
     int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
-    bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == sim_->player().id && int(archetypeOf(a)) == heroModelLook_; }
+    bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
+    WorldSim& shownSim();
+    const WorldSim& shownSim() const;
+    void changeStage(std::unique_ptr<TrainingArena> arena);
+    float freeWay(const mm::Vec3& from, const mm::Vec3& direction, float distance) const;
+    float roomiestYaw(const mm::Vec3& at) const;
+    void openEvolution();
+    void closeEvolution();
+    bool updateEvolution(mm::Input& in);
+    void readEvolutionMouse(mm::Input& in);
+    void askForEvolution(const std::vector<EvolutionRequest>& requests);
+    void showPlannedAbility();
+    void updateArena(float dt);
+    void aimPreviewCamera(float dt);
+    void drawEvolution(int w, int h);
+    void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);
+    void drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L);
+    void drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L);
+    void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
+    void drawFloatingTexts(const hud::Kit& K);
+    EvolutionMenu evolutionMenu_;
+    std::unique_ptr<TrainingArena> arena_;
+    TrainingPlace arenaPlace_;
+    std::pair<int, AbilityBuild> rehearsed_{-1, {}};
+    mm::Vec3 previewFocus_;
+    float previewDistance_ = 12.5f;
+    float evolutionTime_ = 0, evolutionHp_ = 0;
+    float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
     HeroMenu heroMenu_;
     HeroLoadouts heroLoadouts_;
     SaveFile save_;
@@ -326,7 +356,7 @@ private:
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
-    bool wearsHeroColours(const Actor& a) const { return a.id == sim_->player().id && int(archetypeOf(a)) == heroRecolourLook_; }
+    bool wearsHeroColours(const Actor& a) const { return a.id == shownSim().player().id && int(archetypeOf(a)) == heroRecolourLook_; }
     const Look& lookOf(const Actor& a) const {
         if (wearsHeroModel(a)) return heroMaterials_;
         return wearsHeroColours(a) ? heroRecoloured_ : looks_[size_t(archetypeOf(a))];
@@ -418,9 +448,12 @@ private:
     std::vector<Spark> sparks_;
     struct LiveEffect {
         AbilityId ability;
+        AbilityBuild build;
         int marker;
+        int trigger;
         float age;
         EffectAnchor anchor;
+        mm::Vec3 from;
     };
     std::vector<LiveEffect> liveEffects_;
     struct FlashLight {

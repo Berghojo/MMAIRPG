@@ -52,7 +52,9 @@ void play(Actor& a, SkillAnim anim) {
 
 void WorldSim::setEnemies(const EnemyCatalog* catalog) {
     enemies_ = catalog;
+    EvolutionProgress evolution = std::move(progress_.evolution);
     progress_ = HeroProgress{};
+    progress_.evolution = std::move(evolution);
     if (catalog) {
         progress_.items.assign(catalog->items.size(), 0);
         progress_.quests.assign(catalog->quests.size(), QuestProgress{});

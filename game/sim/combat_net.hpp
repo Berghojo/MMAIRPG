@@ -15,6 +15,7 @@ constexpr float NET_TICK = 1.0f / 60.0f;
 struct CommandPacket {
     uint32_t seq = 0;
     PlayerInput input;
+    std::vector<EvolutionRequest> evolution;  // wishes to invest or reset; the server checks points, order and price
 };
 
 /** What a client learns about another body. */
@@ -31,6 +32,10 @@ struct CombatSnapshot {
     std::vector<RemoteBody> others;
     std::vector<AbilityZone> zones;
     std::vector<CombatEvent> events;  // since the previous snapshot
+    EvolutionProgress evolution;
+    int level = 1, coins = 0;
+    std::vector<EvolutionAnswer> answers;  // to the evolution requests since the previous snapshot
+    uint64_t abilityFingerprint = 0;       // the server's ability library
 };
 
 /** Repairs what a client may not send: impossible lengths, broken numbers, unknown slots. */
@@ -51,6 +56,7 @@ private:
     WorldSim& sim_;
     std::deque<CommandPacket> queue_;
     std::vector<CombatEvent> events_;
+    std::vector<EvolutionAnswer> answers_;
     PlayerInput held_;
     uint32_t ack_ = 0, tick_ = 0;
     int refused_ = 0;
@@ -62,6 +68,11 @@ public:
     explicit CombatClient(WorldSim& sim) : sim_(sim) {}
     /** Predicts one tick and returns the commands to send (the unacknowledged tail, so that a lost packet does no harm). */
     std::vector<CommandPacket> step(const PlayerInput& input);
+    /** Goes out with the next command. Nothing changes here until the server's snapshot says so. */
+    void request(const EvolutionRequest& wish) { wishes_.push_back(wish); }
+    /** False once a server with other ability files answered: its composed abilities would differ from ours. */
+    bool sameAbilities() const { return sameAbilities_; }
+    const std::vector<EvolutionAnswer>& answers() const { return answers_; }
     void receive(const CombatSnapshot& snapshot);
     /** Where the own figure is drawn: the prediction plus a correction that fades out. */
     mm::Vec3 shownPosition();
@@ -82,6 +93,9 @@ private:
     std::deque<CommandPacket> pending_;
     std::deque<CombatSnapshot> history_;
     std::vector<CombatEvent> predicted_;
+    std::vector<EvolutionRequest> wishes_;
+    std::vector<EvolutionAnswer> answers_;
+    bool sameAbilities_ = true;
     mm::Vec3 offset_;
     float clock_ = 0;
     uint32_t seq_ = 0, newest_ = 0;

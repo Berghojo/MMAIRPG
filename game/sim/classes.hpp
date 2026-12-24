@@ -43,6 +43,32 @@ struct BasicAttack {
     float sparkRange = 14;     // LanternStaff: metres around the healer in which the spark finds an ally
 };
 
+/** The five base abilities of a class, in slot order: a view on the ability library. */
+class SkillSet {
+public:
+    class Iterator {
+    public:
+        explicit Iterator(const SkillDef* const* at) : at_(at) {}
+        const SkillDef& operator*() const { return **at_; }
+        Iterator& operator++() {
+            ++at_;
+            return *this;
+        }
+        bool operator!=(const Iterator& other) const { return at_ != other.at_; }
+
+    private:
+        const SkillDef* const* at_;
+    };
+    const SkillDef& operator[](size_t slot) const { return *skills_[slot]; }
+    size_t size() const { return skills_.size(); }
+    Iterator begin() const { return Iterator(skills_.data()); }
+    Iterator end() const { return Iterator(skills_.data() + skills_.size()); }
+    void set(size_t slot, const SkillDef& skill) { skills_[slot] = &skill; }
+
+private:
+    std::array<const SkillDef*, SKILL_SLOTS> skills_{};
+};
+
 struct ClassDef {
     const char* name;     // German UI name ("Bollwerk")
     const char* roleName; // German role ("Verteidiger")
@@ -51,7 +77,7 @@ struct ClassDef {
     float damage;         // basic-attack and skill damage multiplier
     float threat;         // threat multiplier of everything the class does (the tank's passive)
     float preferredRange; // where bots of this class like to stand from their target
-    std::array<SkillDef, SKILL_SLOTS> skills;
+    SkillSet skills;
     AttackStyle attackStyle = AttackStyle::Sword;  // the basic attack (basicAttack(attackStyle))
 };
 

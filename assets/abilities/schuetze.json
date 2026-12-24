@@ -1,0 +1,805 @@
+{
+  "abilities": [
+    {
+      "id": "aether_pulse",
+      "name": "Aetherpuls",
+      "hint": "Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden",
+      "motion": {"mode": "strafe", "distance": 1.2, "start": 0.1, "end": 0.3, "accelerate": 0.15, "decelerate": 0.45},
+      "phases": {"impact": 0.26, "recovery": 0.38, "length": 0.55},
+      "cancel": {"chainFrom": 0.36, "moveFrom": 0.32},
+      "targeting": "soft_enemy",
+      "markers": [{"time": 0.26, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.2}, {"time": 0.28, "cue": "step", "vfx": "dust"}],
+      "values": {"cooldown": 1, "gain": 8, "range": 30.0, "projectileSpeed": 46, "damage": 24},
+      "sounds": {"cast": "skill_shot", "impact": "hit_metal"},
+      "directions": [
+        {
+          "id": "mobility",
+          "name": "Beweglichkeit",
+          "text": "Der Schuetze schiesst aus der Bewegung.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "aether_pulse.mobility.1",
+              "name": "Freier Schritt",
+              "text": "Der Seitschritt folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "animation": {"lean": 0.12},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "aether_pulse.mobility.2",
+              "requires": "aether_pulse.mobility.1",
+              "name": "Doppelschritt",
+              "text": "Ein zweiter Schritt von {stage.distance} m, aus dem ein weiteres Geschoss faellt.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "strafe", "aim": "wish", "distance": 1.0, "seconds": 0.2, "recast": 0.6}],
+              "animation": {"twist": 0.2},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "aether_pulse.mobility.3",
+              "requires": "aether_pulse.mobility.2",
+              "name": "Gesteuerter Feuerlauf",
+              "text": "Alle Schritte werden zu lenkbaren, unberuehrbaren Laeufen: 60 % weiter.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "set", "stat": "turnRate", "value": 9},
+                {"op": "multiply", "stat": "distance", "value": 1.6},
+                {"op": "enable", "flag": "evasive"}
+              ],
+              "animation": {"lean": 0.18, "crouch": 0.06},
+              "visual": {"ghosts": 2, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "energy",
+          "name": "Energie",
+          "text": "Das Geschoss entlaedt sich ueber viele Gegner.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "aether_pulse.energy.1",
+              "name": "Splitterkern",
+              "text": "Zerspringt beim Einschlag in {trigger.count} Splitter zu {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "aftermath",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [{"op": "trigger", "on": "impact", "effect": "volley", "count": 2, "angle": 0.7, "damage": 6}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "aether_pulse.energy.2",
+              "requires": "aether_pulse.energy.1",
+              "name": "Dreifacher Lauf",
+              "text": "Jeder Schuss faechert sich in drei Geschosse auf, die aeusseren mit {volleyShare%} % Kraft.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "stack", "needs": ["projectile"]},
+              "operations": [
+                {"op": "add", "stat": "volley", "value": 2},
+                {"op": "add", "stat": "volleyAngle", "value": 0.16},
+                {"op": "set", "stat": "volleyShare", "value": 0.35}
+              ],
+              "animation": {"reach": 0.2},
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "aether_pulse.energy.3",
+              "requires": "aether_pulse.energy.2",
+              "name": "Nachbrand",
+              "text": "Einschlaege explodieren: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, auch bei wiederholten Geschossen.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2.4, "depth": 1}],
+              "visual": {"arcs": 2, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "technology",
+          "name": "Technik",
+          "text": "Drohnen und Relais tragen den Puls weiter.",
+          "colour": [1.0, 0.68, 0.18],
+          "ranks": [
+            {
+              "id": "aether_pulse.technology.1",
+              "name": "Abprall",
+              "text": "Setzt eine Spaehdrohne aus ({ground.life} s). Treffer springen ueber Drohnen zum naechsten Gegner.",
+              "category": "deployable",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile", "node"]},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "scout", "life": 5, "radius": 14, "ahead": 0}},
+                {"op": "add", "stat": "ricochet", "value": 1}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "aether_pulse.technology.2",
+              "requires": "aether_pulse.technology.1",
+              "name": "Echolauf",
+              "text": "Bis zu {trigger.count} Drohnen wiederholen jedes Geschoss mit {echoShare%} % Kraft.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile", "node"]},
+              "operations": [{"op": "trigger", "on": "release", "effect": "echo", "count": 2}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "aether_pulse.technology.3",
+              "requires": "aether_pulse.technology.2",
+              "name": "Energierelais",
+              "text": "Einschlaege hinterlassen fuer {ground.life} s ein Relais: {ground.damage} Schaden je Takt, zugleich ein Knoten fuer Abpraller.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "impact",
+                  "effect": "zone",
+                  "depth": 1,
+                  "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.8, "damage": 3, "maxAlive": 2}
+                }
+              ],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clockwork_drone",
+      "name": "Uhrwerkdrohne",
+      "hint": "1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m",
+      "motion": {"mode": "lunge", "distance": 1.5, "start": 0.2, "end": 0.5, "accelerate": 0.2, "decelerate": 0.4},
+      "phases": {"impact": 0.55, "recovery": 0.72, "length": 0.95},
+      "cancel": {"chainFrom": 0.7, "moveFrom": 0.66},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.34, "cue": "step", "vfx": "dust"},
+        {"time": 0.48, "cue": "step", "vfx": "dust"},
+        {"time": 0.55, "cue": "deploy", "vfx": "ground_rune"}
+      ],
+      "values": {"cooldown": 18, "cost": 25, "range": 18, "projectileSpeed": 40.0},
+      "zone": {"kind": "drone", "life": 12, "radius": 18, "tick": 0.8, "damage": 9, "ahead": 0.7},
+      "sounds": {"cast": "rifle_vent", "impact": "skill_empower"},
+      "directions": [
+        {
+          "id": "flight",
+          "name": "Absetzer",
+          "text": "Der Schuetze bleibt nach dem Aufbau nicht stehen.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "clockwork_drone.flight.1",
+              "name": "Abstoss",
+              "text": "Nach dem Absetzen ein unberuehrbarer Satz {stage.distance} m zurueck.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.0, "seconds": 0.24, "evasive": true}],
+              "animation": {"lean": -0.12},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "clockwork_drone.flight.2",
+              "requires": "clockwork_drone.flight.1",
+              "name": "Begleiter",
+              "text": "Die Drohne bleibt nicht stehen, sondern begleitet dich.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 120,
+              "compatibility": {"overlap": "stack", "needs": ["zone"]},
+              "operations": [{"op": "enable", "flag": "zone_follows"}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "clockwork_drone.flight.3",
+              "requires": "clockwork_drone.flight.2",
+              "name": "Gleiter",
+              "text": "Der Ausfall wird zum Gleitsprung: doppelt so weit und ueber Hindernisse hinweg.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "replace"},
+              "operations": [
+                {"op": "reshape", "mode": "leap", "height": 1.3},
+                {"op": "multiply", "stat": "distance", "value": 2},
+                {"op": "enable", "flag": "through_bodies"}
+              ],
+              "animation": {"reach": 0.4},
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "arms",
+          "name": "Bewaffnung",
+          "text": "Die Drohne wird zum Geschuetz.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "clockwork_drone.arms.1",
+              "name": "Zwillingslauf",
+              "text": "Die Drohne feuert ein zweites Geschoss mit {volleyShare%} % Kraft.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "stack", "needs": ["projectile"]},
+              "operations": [{"op": "add", "stat": "volley", "value": 1}, {"op": "add", "stat": "volleyAngle", "value": 0.12}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "clockwork_drone.arms.2",
+              "requires": "clockwork_drone.arms.1",
+              "name": "Sprengbolzen",
+              "text": "Bolzen zerplatzen: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "clockwork_drone.arms.3",
+              "requires": "clockwork_drone.arms.2",
+              "name": "Selbstzerstoerung",
+              "text": "Am Ende sprengt sich die Drohne: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 45, "radius": 5, "stun": 1, "vfx": "ground_crack"}],
+              "visual": {"arcs": 2}
+            }
+          ]
+        },
+        {
+          "id": "workshop",
+          "name": "Werkstatt",
+          "text": "Die Drohne hilft der ganzen Gruppe.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "clockwork_drone.workshop.1",
+              "name": "Reparaturpuls",
+              "text": "Jeder Takt heilt Verbuendete im Umkreis von {trigger.radius} m um {trigger.heal}.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2, "radius": 6}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "clockwork_drone.workshop.2",
+              "requires": "clockwork_drone.workshop.1",
+              "name": "Magnetanker",
+              "text": "Beim Absetzen zieht ein Sog Gegner im Umkreis von {ground.radius} m zusammen.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "effect",
+                  "effect": "zone",
+                  "zone": {"kind": "vortex", "life": 2.5, "radius": 5, "tick": 0.5, "pull": 1.1, "slow": 0.3}
+                }
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "clockwork_drone.workshop.3",
+              "requires": "clockwork_drone.workshop.2",
+              "name": "Rueckspeisung",
+              "text": "Jeder Treffer der Drohne gibt {trigger.amount} Aether und {trigger.seconds} s Abklingzeit zurueck.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "amount": 2, "seconds": 0.3}],
+              "visual": {"gears": 1, "embers": 1}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slipstream_step",
+      "name": "Sogschritt",
+      "hint": "Sprint 5 m in Laufrichtung, unberuehrbar",
+      "motion": {"mode": "dash", "distance": 5, "start": 0.05, "end": 0.3, "accelerate": 0.1, "decelerate": 0.3, "throughBodies": true},
+      "phases": {"impact": 0.3, "recovery": 0.38, "length": 0.5},
+      "cancel": {"dodge": false, "chainFrom": 0.3, "moveFrom": 0.3},
+      "targeting": "free_aim",
+      "markers": [
+        {"time": 0.05, "cue": "step", "vfx": "steam_blast", "shake": 0.15},
+        {"time": 0.18, "cue": "step", "vfx": "dust"},
+        {"time": 0.3, "cue": "step", "vfx": "sparks"}
+      ],
+      "values": {"cooldown": 7, "cost": 15, "evadeFrom": 0.02, "evadeTo": 0.32},
+      "sounds": {"cast": "skill_backjump", "impact": "land"},
+      "directions": [
+        {
+          "id": "wake",
+          "name": "Sog",
+          "text": "Schneller, weiter, lenkbar.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "slipstream_step.wake.1",
+              "name": "Lenkbarer Sog",
+              "text": "Der Sprint laesst sich im Lauf lenken.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "set", "stat": "turnRate", "value": 7}],
+              "animation": {"lean": 0.12},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "slipstream_step.wake.2",
+              "requires": "slipstream_step.wake.1",
+              "name": "Zweiter Atem",
+              "text": "Ein zweiter unberuehrbarer Sprint von {stage.distance} m.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 3.5, "seconds": 0.22, "through": true, "evasive": true}],
+              "visual": {"ghosts": 2}
+            },
+            {
+              "id": "slipstream_step.wake.3",
+              "requires": "slipstream_step.wake.2",
+              "name": "Rueckenwind",
+              "text": "Danach {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.35, "seconds": 3}],
+              "visual": {"ghosts": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "sparks",
+          "name": "Funken",
+          "text": "Der Sog wird zur Waffe.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "slipstream_step.sparks.1",
+              "name": "Glutspur",
+              "text": "Der Weg brennt {ground.life} s lang: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
+              "phase": "travel",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "travel",
+                  "effect": "zone",
+                  "every": 1.3,
+                  "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.5, "damage": 4, "maxAlive": 8}
+                }
+              ],
+              "visual": {"embers": 2}
+            },
+            {
+              "id": "slipstream_step.sparks.2",
+              "requires": "slipstream_step.sparks.1",
+              "name": "Entladung",
+              "text": "Wer im Weg steht, wird mit {damage} Schaden durchzuckt.",
+              "category": "damage",
+              "phase": "travel",
+              "priority": 220,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "add", "stat": "damage", "value": 12}, {"op": "add", "stat": "pathWidth", "value": 1.3}],
+              "animation": {"spins": 1},
+              "visual": {"arcs": 2}
+            },
+            {
+              "id": "slipstream_step.sparks.3",
+              "requires": "slipstream_step.sparks.2",
+              "name": "Ankunftsknall",
+              "text": "Jede Ankunft schleudert Gegner fort: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 14, "radius": 3, "knockback": 2}],
+              "visual": {"arcs": 1, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "reload",
+          "name": "Nachlader",
+          "text": "Der Sprint laedt das Gewehr.",
+          "colour": [1.0, 0.68, 0.18],
+          "ranks": [
+            {
+              "id": "slipstream_step.reload.1",
+              "name": "Zurueckgelassenes Relais",
+              "text": "Am Ausgangspunkt bleibt {ground.life} s ein Energierelais zurueck.",
+              "category": "deployable",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.7, "damage": 6}}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "slipstream_step.reload.2",
+              "requires": "slipstream_step.reload.1",
+              "name": "Ueberdruck",
+              "text": "Ein ausgewichener Angriff macht dich {trigger.seconds} s um {trigger.amount%} % staerker.",
+              "category": "status",
+              "phase": "travel",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "empower", "amount": 0.25, "seconds": 4}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "slipstream_step.reload.3",
+              "requires": "slipstream_step.reload.2",
+              "name": "Streufeuer",
+              "text": "Zum Abschluss {trigger.count} Geschosse rundum zu {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 6, "damage": 9}],
+              "animation": {"reach": 0.5},
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "concussive_field",
+      "name": "Druckfeld",
+      "hint": "2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s",
+      "motion": {"mode": "backstep", "distance": 2, "start": 0.14, "end": 0.44, "accelerate": 0.1, "decelerate": 0.4},
+      "phases": {"impact": 0.44, "recovery": 0.56, "length": 0.75},
+      "cancel": {"chainFrom": 0.5, "moveFrom": 0.46},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.12, "cue": "deploy", "vfx": "ground_rune"},
+        {"time": 0.14, "cue": "burst", "vfx": "shockwave", "shake": 0.45},
+        {"time": 0.42, "cue": "step", "vfx": "dust"}
+      ],
+      "values": {"cooldown": 12, "cost": 20.0, "range": 10.0, "radius": 3.5, "damage": 18, "stun": 1, "slow": 0.5, "slowTime": 1, "knockback": 1.5},
+      "zone": {"kind": "field", "life": 5, "radius": 3.5, "tick": 0.5, "damage": 4, "slow": 0.5, "atStart": true},
+      "sounds": {"cast": "skill_vent", "impact": "grenade_blast"},
+      "directions": [
+        {
+          "id": "recoil",
+          "name": "Rueckstoss",
+          "text": "Der Druck traegt den Schuetzen.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "concussive_field.recoil.1",
+              "name": "Freier Rueckstoss",
+              "text": "Der Rueckschritt folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "concussive_field.recoil.2",
+              "requires": "concussive_field.recoil.1",
+              "name": "Drucksprung",
+              "text": "Der Rueckschritt wird zum hohen Sprung und reicht 50 % weiter.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 120,
+              "compatibility": {"overlap": "replace"},
+              "operations": [{"op": "reshape", "mode": "leap", "height": 1.2}, {"op": "multiply", "stat": "distance", "value": 1.5}],
+              "animation": {"reach": 0.3},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "concussive_field.recoil.3",
+              "requires": "concussive_field.recoil.2",
+              "name": "Nachsetzen",
+              "text": "Nach der Landung ein unberuehrbarer Sprint von {stage.distance} m.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 2.8, "seconds": 0.22, "evasive": true}],
+              "animation": {"lean": 0.12},
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "pressure",
+          "name": "Druck",
+          "text": "Das Feld schlaegt zurueck.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "concussive_field.pressure.1",
+              "name": "Unterdruck",
+              "text": "Bevor es knallt, saugt das Feld Gegner aus {trigger.radius} m heran.",
+              "category": "geometry",
+              "phase": "cast",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6.5, "amount": 2.5}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "concussive_field.pressure.2",
+              "requires": "concussive_field.pressure.1",
+              "name": "Nachbeben",
+              "text": "Vergeht das Feld, explodiert es: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 20, "radius": 4, "knockback": 2.5, "vfx": "ground_crack"}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "concussive_field.pressure.3",
+              "requires": "concussive_field.pressure.2",
+              "name": "Lichtbogen",
+              "text": "Von den ersten {trigger.limit} Getroffenen springt je ein Blitz auf {trigger.count} weitere.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 3}],
+              "visual": {"arcs": 2}
+            }
+          ]
+        },
+        {
+          "id": "works",
+          "name": "Anlage",
+          "text": "Das Feld wird zur Stellung.",
+          "colour": [1.0, 0.68, 0.18],
+          "ranks": [
+            {
+              "id": "concussive_field.works.1",
+              "name": "Minenkranz",
+              "text": "Aus dem Feld fliegen {trigger.count} Bolzen zu {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 8, "damage": 7}],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "concussive_field.works.2",
+              "requires": "concussive_field.works.1",
+              "name": "Zweites Feld",
+              "text": "Auch bei jeder Ankunft entsteht ein Feld: {ground.radius} m, {ground.life} s.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "stage_end",
+                  "effect": "zone",
+                  "zone": {"kind": "field", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 3, "slow": 0.4, "maxAlive": 2}
+                }
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "concussive_field.works.3",
+              "requires": "concussive_field.works.2",
+              "name": "Schutzfeld",
+              "text": "Jeder Takt des Feldes gibt Verbuendeten darin {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 5, "radius": 3.5, "seconds": 4}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "overclock_barrage",
+      "name": "Ueberdrucksalve",
+      "hint": "Seitlauf 3 m: acht durchschlagende Bolzen zu 20",
+      "motion": {"mode": "strafe", "distance": 3, "start": 0.2, "end": 1.1, "accelerate": 0.12, "decelerate": 0.15},
+      "phases": {"impact": 1.1, "recovery": 1.2, "length": 1.5},
+      "cancel": {"chainFrom": 1.18, "moveFrom": 1.14},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.24, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 0.35999998, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 0.48, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 0.59999996, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 0.71999997, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 0.84, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 0.96, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
+        {"time": 1.0799999, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22}
+      ],
+      "values": {"cooldown": 60.0, "cost": 40.0, "range": 32, "projectileSpeed": 58, "damage": 20.0},
+      "pierce": true,
+      "sounds": {"cast": "skill_shot", "impact": "rifle_vent"},
+      "directions": [
+        {
+          "id": "chassis",
+          "name": "Fahrwerk",
+          "text": "Feuern im vollen Lauf.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "overclock_barrage.chassis.1",
+              "name": "Freier Lauf",
+              "text": "Der Seitlauf folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "overclock_barrage.chassis.2",
+              "requires": "overclock_barrage.chassis.1",
+              "name": "Gesteuerter Lauf",
+              "text": "Lenkbar waehrend der ganzen Salve und 50 % weiter.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 120,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "set", "stat": "turnRate", "value": 5}, {"op": "multiply", "stat": "distance", "value": 1.5}],
+              "animation": {"lean": 0.1},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "overclock_barrage.chassis.3",
+              "requires": "overclock_barrage.chassis.2",
+              "name": "Rueckzugsgefecht",
+              "text": "Ein unberuehrbarer Satz {stage.distance} m zurueck mit zwei weiteren Schuessen.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.8, "seconds": 0.34, "evasive": true, "recast": 1, "recasts": 2}],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "overpressure",
+          "name": "Ueberdruck",
+          "text": "Mehr Zerstoerung je Bolzen.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "overclock_barrage.overpressure.1",
+              "name": "Spuernase",
+              "text": "Bolzen suchen sich ihr Ziel.",
+              "category": "targeting",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "stack", "needs": ["projectile"]},
+              "operations": [{"op": "add", "stat": "homing", "value": 3.2}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "overclock_barrage.overpressure.2",
+              "requires": "overclock_barrage.overpressure.1",
+              "name": "Sprengspitzen",
+              "text": "Bolzen zerplatzen: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 1.8}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "overclock_barrage.overpressure.3",
+              "requires": "overclock_barrage.overpressure.2",
+              "name": "Kesselentladung",
+              "text": "Zum Schluss ein Faecher aus {trigger.count} Geschossen zu {trigger.damage}.",
+              "category": "projectile",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 5, "angle": 0.22, "damage": 20}],
+              "animation": {"reach": 0.3},
+              "visual": {"arcs": 2, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "cooling",
+          "name": "Kuehlung",
+          "text": "Maschinen schiessen mit.",
+          "colour": [1.0, 0.68, 0.18],
+          "ranks": [
+            {
+              "id": "overclock_barrage.cooling.1",
+              "name": "Schuetzenhilfe",
+              "text": "Eine Spaehdrohne ({ground.life} s) wiederholt die Schuesse mit {echoShare%} % Kraft.",
+              "category": "deployable",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "scout", "life": 5, "radius": 14}},
+                {"op": "trigger", "on": "release", "effect": "echo", "count": 1},
+                {"op": "set", "stat": "echoShare", "value": 0.35}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "overclock_barrage.cooling.2",
+              "requires": "overclock_barrage.cooling.1",
+              "name": "Abwaerme",
+              "text": "Jeder Treffer verkuerzt die Abklingzeit um {trigger.seconds} s.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.8}],
+              "visual": {"gears": 1, "embers": 1}
+            },
+            {
+              "id": "overclock_barrage.cooling.3",
+              "requires": "overclock_barrage.cooling.2",
+              "name": "Gluehendes Relais",
+              "text": "Hinterlaesst {ground.life} s ein starkes Relais: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "relay", "life": 7, "radius": 7, "tick": 0.6, "damage": 8}}],
+              "visual": {"gears": 2}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

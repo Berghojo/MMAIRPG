@@ -76,6 +76,13 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which.rfind("entwicklung", 0) == 0) {
+        openEvolution();
+        if (const size_t comma = which.find(','); comma != std::string::npos) evolutionMenu_.selectSlot(std::atoi(which.c_str() + comma + 1) - 1);
+        evolutionMenu_.plan(opts_.evolution, sim_->progress().evolution, sim_->progress().level);
+        showPlannedAbility();
+        return;
+    }
     if (which == "held" || which == "farben") {
         openHeroMenu();
         if (which == "farben") openHeroColours();
@@ -115,7 +122,11 @@ void Game::drawHud(int w, int h) {
     const hud::Kit K = hudKit();
     const float u = K.u;
 
-    if (hudVisible_) {
+    if (evolutionMenu_.isOpen()) {
+        ensureSkillIcons(hudScale());
+        drawFloatingTexts(K);
+        drawEvolution(w, h);
+    } else if (hudVisible_) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
         drawTargetHud(K, w, h);
         drawCrosshair(K, w, h);
@@ -334,7 +345,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     x += small + side;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);
-        const SkillDef& sk = pc.skills[i];
+        const SkillDef& sk = skillOf(p, s);
         Slot sl;
         sl.painted = true, sl.uv = iconAtlas_.uv(skillIconIndex(p.cls, s));
         sl.ready = skillReady(p, s);
@@ -343,6 +354,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
         char key[2] = {char('1' + s), 0};
         drawSlot(x, slot, key, sl);
+        evolutionPips(K, sk, x + slot / 2, slotY + slot);
         x += slot + gap;
     }
     x += side - gap;
@@ -423,7 +435,11 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
         K.text(fmt("%.0f %%", double(std::max(0.0f, k) * 100)), cx + bw / 2 - 6 * u, y + 6 * u, K.number(11).at(Align::Right, VAlign::Middle));
         for (const float side : {-1.0f, 1.0f}) K.diamond(cx + side * (bw / 2 + 12 * u), y + 6 * u, 11 * u, hud::GOLD_DEEP, packColor(0, 0, 0, 200));
     }
-    // floating combat text: pops in, rises, fans out sideways, fades
+    drawFloatingTexts(K);
+}
+
+void Game::drawFloatingTexts(const hud::Kit& K) {
+    const float u = K.u;
     for (const FloatText& t : texts_) {
         float sx, sy;
         if (!camera_.worldToScreen(t.pos, sx, sy)) continue;
@@ -578,7 +594,6 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const Party& party = sim_->party();
     const Actor& p = sim_->player();
-    const ClassDef& pc = classDef(p.cls);
 
     const float cw = 228 * u, ch = 46 * u, x = 24 * u;
     float y = float(h) * 0.30f;
@@ -638,7 +653,7 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     K.text("Deine Faehigkeiten", px + pad, yy, K.label(12, hud::GOLD));
     yy += 22 * u;
     for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
-        const SkillDef& sk = pc.skills[size_t(k)];
+        const SkillDef& sk = skillOf(p, k);
         const float ic = 28 * u;
         const std::array<float, 4> iuv = iconAtlas_.uv(skillIconIndex(p.cls, k));
         K.b.draw(*icons_, double(px + pad + ic / 2), double(yy + ic / 2), ic, ic, UvRect{iuv[0], iuv[1], iuv[2], iuv[3]});

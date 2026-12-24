@@ -406,9 +406,10 @@ Vec2 frozenDirection(const SkillDef& sk, float yaw) {
     if (sk.motion.mode == MotionMode::Strafe) return {-facing.y, facing.x};
     return sk.motion.mode == MotionMode::Backstep ? facing * -1.0f : facing;
 }
-void freezeInSkill(Actor& a, int slot, float sec) {
+void freezeInSkill(Actor& a, int slot, float sec, AbilityBuild build) {
     a.cls = classOfLook(a.look);
-    const SkillDef& sk = classDef(a.cls).skills[size_t(slot)];
+    const SkillDef& sk = abilityDef(classDef(a.cls).skills[size_t(slot)].id, build);
+    a.anim.build = build;
     a.anim.action = Action::Skill;
     a.anim.ability = sk.id;
     a.anim.abilitySide = 1;
@@ -482,7 +483,7 @@ Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) c
         case Archetype::Boss: outCls = ClassId::Klinge; outSex = Sex::Female; break;
         default: outSex = lookSex(a.look); break;
     }
-    if (a.id == sim_->player().id) {
+    if (a.id == shownSim().player().id) {
         outCls = opts_.playerClass;
         outSex = opts_.playerSex;
         return heroLoadouts_.appearance(playerLook());
@@ -532,7 +533,7 @@ void Game::addShowcase() {
         a.anim.species = species_[size_t(i)];
         a.anim.offhand = offhands_[size_t(i)];
         a.anim.seed = uint32_t(a.id) * 2654435761u;
-        if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime);
+        if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime, opts_.evolution);
         if (party && opts_.abilityStoryboard) return showStoryboard(a);
         const float x = count > 1 ? (float(k) - float(count - 1) * 0.5f) * spacing : 0.0f;
         a.anim.pos = p.anim.pos + right * x;
@@ -550,9 +551,9 @@ void Game::showStoryboard(const Actor& performer) {
             Actor a = performer;
             a.id = performer.id - 100 - slot * PHASES - phase;
             a.anim.yaw = FACING_RIGHT;
-            const SkillDef& sk = classDef(classOfLook(a.look)).skills[size_t(slot)];
+            const SkillDef& sk = abilityDef(classDef(classOfLook(a.look)).skills[size_t(slot)].id, opts_.evolution);
             const std::array<float, PHASES> moments{sk.motion.start * 0.7f, (sk.motion.start + sk.motion.end) * 0.5f, sk.impact + 0.12f, (std::max(sk.recovery, sk.impact) + sk.length) * 0.5f};
-            freezeInSkill(a, slot, moments[size_t(phase)]);
+            freezeInSkill(a, slot, moments[size_t(phase)], opts_.evolution);
             const float along = travelFraction(sk.motion, a.anim.actionTime);
             const Vec2 travelled = pathOffset(sk.motion, along, frozenDirection(sk, a.anim.yaw), 1);
             a.anim.pos = a.anim.pos + Vec3{(float(phase) - 1.5f) * COLUMN - 1.2f + travelled.x, (2 - float(slot)) * ROW + leapHeight(sk.motion, along), travelled.y};
@@ -562,7 +563,7 @@ void Game::showStoryboard(const Actor& performer) {
 }
 
 void Game::showFrozenAbility(const Actor& a) {
-    const SkillDef& sk = abilityDef(a.anim.ability);
+    const SkillDef& sk = abilityDef(a.anim.ability, a.anim.build);
     const float time = a.anim.actionTime;
     const Vec2 facing{std::sin(a.anim.yaw), std::cos(a.anim.yaw)};
     const Vec2 direction = frozenDirection(sk, a.anim.yaw);
@@ -581,11 +582,11 @@ void Game::showFrozenAbility(const Actor& a) {
         if (m.cue == AbilityCue::Shot) {
             EffectAnchor shot = placedAt(m.time);
             const float flown = 0.9f + sk.projectileSpeed * (time - m.time) * 0.25f;
-            appendProjectileEffect(sk.id, shot.pos + Vec3{facing.x * flown, 1.12f * a.anim.scale, facing.y * flown}, a.anim.yaw, renderer_->effects);
+            appendProjectileEffect(sk, 0, shot.pos + Vec3{facing.x * flown, 1.12f * a.anim.scale, facing.y * flown}, a.anim.yaw, renderer_->effects);
         }
         if (m.cue != AbilityCue::Deploy) continue;
         AbilityZone zone;
-        zone.kind = sk.zone.kind, zone.ability = sk.id;
+        zone.kind = sk.zone.kind, zone.ability = sk.id, zone.build = sk.build;
         zone.time = zone.sinceTick = time - m.time;
         zone.yaw = a.anim.yaw;
         EffectAnchor spot = sk.zone.atStart ? placedAt(0) : sk.zone.follows ? here : placedAt(m.time);
@@ -617,33 +618,40 @@ Vec3 Game::groundUp(const Vec3& pos) const {
 }
 
 void Game::addAbilityEffects(float dt) {
+    const WorldSim& shown = shownSim();
     constexpr float EFFECT_DISTANCE = 90.0f;
     std::vector<EffectShape>& out = renderer_->effects;
     for (LiveEffect& e : liveEffects_) e.age += dt;
     std::erase_if(liveEffects_, [](const LiveEffect& e) {
-        const SkillDef& sk = abilityDef(e.ability);
-        return e.age >= markerEffectLife(sk.markers[size_t(e.marker)].vfx);
+        const SkillDef& sk = abilityDef(e.ability, e.build);
+        return e.age >= markerEffectLife(e.trigger >= 0 ? sk.triggers[size_t(e.trigger)].vfx : sk.markers[size_t(e.marker)].vfx);
     });
-    for (const LiveEffect& e : liveEffects_) appendMarkerEffect(abilityDef(e.ability), e.marker, e.anchor, e.age, out);
-    for (const Actor& a : sim_->actors()) {
+    for (const LiveEffect& e : liveEffects_) {
+        const SkillDef& sk = abilityDef(e.ability, e.build);
+        if (e.trigger >= 0) AbilityVisualController::appendTrigger(sk, e.trigger, sk.triggers[size_t(e.trigger)].vfx, e.anchor, e.from, e.age, out);
+        else appendMarkerEffect(sk, e.marker, e.anchor, e.age, out);
+    }
+    for (const Actor& a : shown.actors()) {
         const SkillDef* sk = runningAbility(a);
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendBodyEffect(*sk, a.ability.time, effectAnchor(a), a.ability.direction, out);
         if (opts_.abilityDebug) appendAbilityDebug(a, out);
     }
-    for (const AbilityZone& z : sim_->zones()) {
+    for (const AbilityZone& z : shown.zones()) {
         if (length(z.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         EffectAnchor anchor;
         anchor.pos = z.pos, anchor.yaw = z.yaw, anchor.up = groundUp(z.pos);
         appendZoneEffect(z, anchor, out);
+        if (opts_.abilityDebug) appendZoneDebug(z, out);
         projectileModels_.appendZone(z, camera_.eye, dynamic_);
-        if (z.kind == ZoneKind::Beacon || z.kind == ZoneKind::Drone)
-            renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.2f, 0}, 6.0f, effectPalette(z.ability).tone * 3.2f, 0.0f});
+        if (z.kind == ZoneKind::Beacon || z.kind == ZoneKind::Drone || z.kind == ZoneKind::Relay)
+            renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.2f, 0}, 6.0f, AbilityVisualController::palette(abilityDef(z.ability, z.build)).tone * 3.2f, 0.0f});
     }
-    for (const Projectile& pr : sim_->projectiles()) {
-        const Actor* owner = sim_->find(pr.owner);
+    for (const Projectile& pr : shown.projectiles()) {
+        const Actor* owner = shown.find(pr.owner);
         if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
-        appendProjectileEffect(classDef(owner->cls).skills[size_t(pr.skill)].id, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out);
+        appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out);
+        if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
 }
 
@@ -788,6 +796,7 @@ void Game::anchorDungeon() {
 }
 
 void Game::switchMap(MapId target, int arrivalElevator) {
+    if (evolutionMenu_.isOpen()) closeEvolution();
     if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_))
         throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(target).name));
     city_ = map_.city;
@@ -964,7 +973,7 @@ void Game::storeSave() {
 // ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
 void Game::updateAudio(float dt) {
     Input& in = window_.input();
-    const bool keys = !menu_.open() && !heroMenu_.isOpen();
+    const bool keys = !menu_.open() && !heroMenu_.isOpen() && !evolutionMenu_.isOpen();
     if (keys && pressed(in, Control::Mute)) muted_ = !muted_;
     const bool up = keys && pressed(in, Control::VolumeUp);      // "+" on US and QWERTZ
     const bool down = keys && pressed(in, Control::VolumeDown);  // "-" on US and QWERTZ
@@ -999,15 +1008,16 @@ void Game::updateAudio(float dt) {
         mixer_.play(int(s), {}, p);
     };
     auto species = [&](const Actor& a) { return archetypeAppearance(archetypeOf(a)).species; };
-    const int playerId = sim_->player().id;
+    const WorldSim& shown = shownSim();
+    const int playerId = shown.player().id;
     bool skillUsed = false;
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
     // combat events
     std::vector<int> staffHitBy;  // lantern-staff attackers that hit this frame (their Heal is the Funkenglut spark)
-    for (const CombatEvent& e : sim_->events()) {
-        const Actor* att = sim_->find(e.attacker);
-        const Actor* tgt = sim_->find(e.target);
+    for (const CombatEvent& e : shown.events()) {
+        const Actor* att = shown.find(e.attacker);
+        const Actor* tgt = shown.find(e.target);
         switch (e.type) {
             case CombatEvent::Swing: {  // the weapon through air (game/sim/sound_cues.hpp swingCue)
                 const SwingCue c = swingCue(e.style, e.step);
@@ -1045,7 +1055,14 @@ void Game::updateAudio(float dt) {
             case CombatEvent::AbilityMark: {
                 Sfx sfx;
                 float gain = 0;
-                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && abilityMarkSound(classDef(att->cls).skills[size_t(e.skill)], e.step, sfx, gain)) play(sfx, e.where, gain);
+                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && abilityMarkSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain);
+                break;
+            }
+            case CombatEvent::Evolved:
+            case CombatEvent::EchoBlast: {
+                Sfx sfx;
+                float gain = 0;
+                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
                 break;
             }
             case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
@@ -1359,7 +1376,7 @@ void Game::update(float dt) {
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
     const bool heroMenuActive = updateHeroMenu(in);
-    const bool menuOpen = heroMenuActive || updateMenu(in);
+    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateMenu(in);
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (heroMenu_.isOpen()) {
@@ -1524,6 +1541,7 @@ void Game::update(float dt) {
     }
     doors_.update(dt);
     sim_->update(dt, pin);
+    updateArena(dt);
     collectRewards(dt);
     saveTimer_ += dt;
     if (saveTimer_ >= SAVE_INTERVAL) {
@@ -1612,6 +1630,7 @@ void Game::townFight() { townFight_ = 1; }
 // ---- /NPC
 
 void Game::spawnEffects() {
+    const WorldSim& shown = shownSim();
     auto burst = [&](Vec3 at, int n, Vec3 color, bool additive, float speed, float size, float gravity, float up = 1.0f, float lifeMin = 0.35f,
                      float lifeMax = 0.8f) {
         for (int i = 0; i < n; ++i) {
@@ -1639,14 +1658,14 @@ void Game::spawnEffects() {
         if (flashLights_.size() < 24) flashLights_.push_back({at, radius, color, 0, life});
     };
     auto addTrauma = [&](float amount) { shake_ = std::min(1.0f, shake_ + amount); };
-    const int playerId = sim_->player().id;
-    for (const CombatEvent& e : sim_->events()) {
+    const int playerId = shown.player().id;
+    for (const CombatEvent& e : shown.events()) {
         switch (e.type) {
             case CombatEvent::Hit:
             case CombatEvent::Kill: {
                 const bool isKill = e.type == CombatEvent::Kill;
-                const Actor* by = sim_->find(e.attacker);
-                const Actor* t = sim_->find(e.target);
+                const Actor* by = shown.find(e.attacker);
+                const Actor* t = shown.find(e.target);
                 if (t) actorFx_[t->id].hitFlash = std::max(actorFx_[t->id].hitFlash, isKill ? 0.16f : 0.11f);
                 const Vec3 blowDir = by && t && length(t->anim.pos - by->anim.pos) > 1e-3f
                                          ? normalize(Vec3{t->anim.pos.x - by->anim.pos.x, 0.25f, t->anim.pos.z - by->anim.pos.z})
@@ -1691,13 +1710,15 @@ void Game::spawnEffects() {
                 if (e.damage >= 18.0f) flash(e.where, 4.5f, {3.8f, 2.1f, 0.75f}, 0.09f);
                 const bool friendHurt = t && t->faction == Faction::Player;
                 const uint32_t col = isKill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
+                constexpr float SMALLEST_SHOWN_DAMAGE = 0.5f;
+                if (e.damage < SMALLEST_SHOWN_DAMAGE) break;
                 const bool big = isKill || e.damage >= 20;
                 texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0, big ? FloatText::Big : FloatText::Damage,
                                   float(fx_.range(-1, 1))});
                 break;
             }
             case CombatEvent::Shot: {
-                const Actor* a = sim_->find(e.attacker);
+                const Actor* a = shown.find(e.attacker);
                 const Vec3 f = a ? Vec3{std::sin(a->anim.yaw), 0.0f, std::cos(a->anim.yaw)} : Vec3{0, 0, 1};
                 cone(e.where, f, 9, {1.0f, 0.78f, 0.34f}, true, 6.2f, 0.35f, 0.045f, 1.5f, 0.16f);
                 cone(e.where, f, 4, {0.72f, 0.72f, 0.7f}, false, 1.4f, 0.55f, 0.16f, -0.4f, 0.45f);
@@ -1737,25 +1758,25 @@ void Game::spawnEffects() {
                 texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Skill: {
-                const Actor* a = sim_->find(e.attacker);
+                const Actor* a = shown.find(e.attacker);
                 if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS || (a->id != playerId && !a->bot)) break;
                 texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, classDef(a->cls).skills[size_t(e.skill)].name,
                                   a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f, FloatText::SkillName, 0});
                 break;
             }
             case CombatEvent::AbilityMark: {
-                const Actor* a = sim_->find(e.attacker);
+                const Actor* a = shown.find(e.attacker);
                 if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
-                const SkillDef& sk = classDef(a->cls).skills[size_t(e.skill)];
+                const SkillDef& sk = abilityDef(classDef(a->cls).skills[size_t(e.skill)].id, e.build);
                 const AbilityMarker& m = sk.markers[size_t(e.step)];
                 EffectAnchor anchor = effectAnchor(*a);
                 if (m.cue == AbilityCue::Infuse)
-                    if (const Actor* patient = sim_->find(e.target)) anchor = effectAnchor(*patient);
+                    if (const Actor* patient = shown.find(e.target)) anchor = effectAnchor(*patient);
                 anchor.pos = m.cue == AbilityCue::Infuse ? anchor.pos : e.where;
-                if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, e.step, 0, anchor});
+                if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, sk.build, e.step, -1, 0, anchor, a->anim.pos});
                 const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
                 const Vec3 chest = anchor.pos + Vec3{0, 1.2f * a->anim.scale, 0};
-                const Vec3 ember = effectPalette(sk.id).ember;
+                const Vec3 ember = AbilityVisualController::palette(sk, m.cue == AbilityCue::Evolve ? sk.triggers[size_t(m.trigger)].source : -1).ember;
                 switch (m.vfx) {
                     case AbilityVfx::None: break;
                     case AbilityVfx::Dust: ring(anchor.pos + Vec3{0, 0.12f, 0}, 6, {0.5f, 0.45f, 0.38f}, false, 1.3f, 0.16f, -0.2f, 0.4f, 0.3f); break;
@@ -1790,6 +1811,23 @@ void Game::spawnEffects() {
                 }
                 break;
             }
+            case CombatEvent::Evolved:
+            case CombatEvent::EchoBlast: {
+                const Actor* a = shown.find(e.attacker);
+                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                const SkillDef& sk = abilityDef(classDef(a->cls).skills[size_t(e.skill)].id, e.build);
+                if (e.step >= sk.triggerCount) break;
+                EffectAnchor anchor;
+                anchor.pos = e.where, anchor.yaw = a->anim.yaw;
+                liveEffects_.push_back({sk.id, sk.build, 0, e.step, 0, anchor, e.from});
+                const AbilityTrigger& t = sk.triggers[size_t(e.step)];
+                const Vec3 ember = AbilityVisualController::palette(sk, t.source).ember;
+                const bool blast = e.type == CombatEvent::EchoBlast || t.effect == TriggerEffect::Burst;
+                if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 12, ember, true, 4.6f, 0.05f, 2.0f, 0.32f);
+                else burst(e.where + Vec3{0, 0.4f, 0}, 4, ember, true, 1.8f, 0.04f, -0.5f, 1.2f, 0.2f, 0.4f);
+                if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 5.0f, ember * 4.0f, 0.12f);
+                break;
+            }
             case CombatEvent::AbilityBroken:
                 burst(e.where, 12, {0.8f, 0.78f, 0.74f}, false, 2.2f, 0.16f, 0.4f);
                 texts_.push_back({e.where + Vec3{0, 0.4f, 0}, "Abgebrochen", packColor(255, 140, 110), 0, FloatText::Big, 0});
@@ -1798,9 +1836,9 @@ void Game::spawnEffects() {
                 flash(e.where, 3.5f, {1.2f, 2.8f, 5.0f}, 0.08f);
                 break;
             case CombatEvent::SkillImpact: {
-                const Actor* a = sim_->find(e.attacker);
+                const Actor* a = shown.find(e.attacker);
                 if (!a || a->slot < 0 || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
-                const Vec3 ember = effectPalette(classDef(a->cls).skills[size_t(e.skill)].id).ember;
+                const Vec3 ember = AbilityVisualController::palette(skillOf(*a, e.skill)).ember;
                 ring(e.where, 12, ember, true, 4.6f, 0.05f, 1.5f, 0.3f);
                 burst(e.where, 10, ember, true, 3.8f, 0.04f, 4.0f, 1.2f, 0.18f, 0.42f);
                 flash(e.where, 6.0f, ember * 5.0f, 0.14f);
@@ -1824,14 +1862,14 @@ void Game::spawnEffects() {
             default: break;
         }
     }
-    for (const Projectile& pr : sim_->projectiles()) {
-        const Actor* owner = sim_->find(pr.owner);
+    for (const Projectile& pr : shown.projectiles()) {
+        const Actor* owner = shown.find(pr.owner);
         const bool ability = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
-        const Vec3 color = ability ? effectPalette(classDef(owner->cls).skills[size_t(pr.skill)].id).ember : Vec3{1.0f, 0.78f, 0.34f};
+        const Vec3 color = ability ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember : Vec3{1.0f, 0.78f, 0.34f};
         sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * -1.8f, ability ? 0.24f : 0.14f, 0, 0.055f, color, true, 0.0f});
     }
     updateEnemyEffects();
-    for (const Actor& a : sim_->actors()) {
+    for (const Actor& a : shown.actors()) {
         if (!a.alive()) continue;
         if (a.slot >= 0) {
             const Action act = a.anim.action;
@@ -2418,6 +2456,7 @@ void Game::updateCamera(float dt) {
     activeIndoorBuilding_ = -1;
     activeIndoorStorey_ = -1;
     if (renderer_) renderer_->cameraCutaway = {0.0f, 0.0f, 0.0f, 0.0f};
+    if (arena_) return aimPreviewCamera(dt);
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
@@ -2498,7 +2537,8 @@ void Game::updateCamera(float dt) {
     camKick_ = camKick_ * std::exp(-dt * 14.0f);
     float fovTarget = 2.4f * p.momentum;
     const SkillDef* ability = runningAbility(p);
-    const bool rushing = ability && ability->motion.distance >= FAST_TRAVEL_METRES && p.ability.time > ability->motion.start && p.ability.time < ability->motion.end;
+    const MotionDef* travel = ability ? movingStage(*ability, p.ability.time) : nullptr;
+    const bool rushing = travel && travel->distance >= FAST_TRAVEL_METRES;
     if (rushing || p.anim.action == Action::Dodge) fovTarget = 5.0f;
     else if (flying) fovTarget = std::max(fovTarget, 5.5f);
     fovKick_ += (fovTarget - fovKick_) * (1.0f - std::exp(-dt * 11.0f));
@@ -2579,8 +2619,8 @@ void Game::render(float dt) {
 
     // characters
     frameDt_ = dt;
-    if (actorFx_.size() > sim_->actors().size() + 64)  // forget actors the sim removed
-        std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
+    if (actorFx_.size() > shownSim().actors().size() + 64)  // forget actors the sim removed
+        std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !shownSim().find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
     if (sim_->run().active) renderer_->staticPbrScene.clear();
@@ -2588,10 +2628,11 @@ void Game::render(float dt) {
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;
+    const WorldSim& shown = shownSim();
     if (!(opts_.studio && showcase_ >= 0)) {
-        for (const Actor& a : sim_->actors()) {
-            if (a.external) continue;
-            if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == sim_->player().id)) continue;
+        for (const Actor& a : shown.actors()) {
+            if (a.external && !arena_) continue;
+            if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == shown.player().id)) continue;
             if (a.enemy.active() && (a.enemy.hidden() || !EnemyView::visible(a, camera_))) continue;
             if (isRaidBossActor(a)) addRaidBoss(a);
             else addCharacter(a, lookOf(a));
@@ -2613,7 +2654,7 @@ void Game::render(float dt) {
         addDungeon(cam);
         addMapElevators(cam);
         addWorldDoors(cam);
-        projectileModels_.append(*sim_, cam, dynamic_);
+        projectileModels_.append(shownSim(), cam, dynamic_);
         addWalker();
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
@@ -2630,7 +2671,7 @@ void Game::render(float dt) {
             if (length(pr.pos - cam) > 65.0f) continue;
             const Actor* owner = sim_->find(pr.owner);
             const bool fromAbility = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
-            const Vec3 col = fromAbility ? effectPalette(classDef(owner->cls).skills[size_t(pr.skill)].id).ember * 5.0f : Vec3{4.2f, 2.8f, 1.0f};
+            const Vec3 col = fromAbility ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember * 5.0f : Vec3{4.2f, 2.8f, 1.0f};
             const float rad = fromAbility ? 6.0f : 4.2f;
             renderer_->dynamicLights.push_back({pr.pos, rad, col, 0.0f});
         }

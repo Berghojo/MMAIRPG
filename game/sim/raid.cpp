@@ -84,8 +84,7 @@ Vec2 clampInto(const Rect& r, Vec2 p, float inset) {
 
 void keepCrewAtPost(const Actor& a, Intent& in) {
     if (in.skill < 0 || in.skill >= SKILL_SLOTS) return;
-    const SkillDef& sk = classDef(a.cls).skills[size_t(in.skill)];
-    if (sk.motion.distance > CREW_POST_SLACK) in.skill = -1;
+    if (totalDistance(skillOf(a, in.skill)) > CREW_POST_SLACK) in.skill = -1;
 }
 }  // namespace
 

@@ -138,7 +138,7 @@ bool classSwing(const CharacterState& s) {
 }  // namespace
 
 float skillLength(const CharacterState& s) {
-    return s.skillAnim == SkillAnim::None ? abilityDef(s.ability).length : skillAnimTiming(s.skillAnim).length;
+    return s.skillAnim == SkillAnim::None ? abilityDef(s.ability, s.build).length : skillAnimTiming(s.skillAnim).length;
 }
 
 float animActionLength(const CharacterState& s) {
@@ -428,13 +428,12 @@ bool travellingInSkill(const CharacterState& s) {
         const SkillAnimTiming& timing = skillAnimTiming(s.skillAnim);
         return timing.dash > 0 && s.actionTime >= timing.release && s.actionTime <= timing.impact();
     }
-    const MotionDef& motion = abilityDef(s.ability).motion;
-    return s.actionTime >= motion.start && s.actionTime <= motion.end;
+    return movingStage(abilityDef(s.ability, s.build), s.actionTime) != nullptr;
 }
 
 SkillPose currentSkillPose(const CharacterState& s) {
     if (s.action != Action::Skill) return {};
-    return s.skillAnim == SkillAnim::None ? skillPose(s.ability, s.actionTime, s.abilitySide) : enemySkillPose(s.skillAnim, s.actionTime);
+    return s.skillAnim == SkillAnim::None ? skillPose(s.ability, s.actionTime, s.abilitySide, s.build) : enemySkillPose(s.skillAnim, s.actionTime);
 }
 
 /** Schuetze: how far the rifle is shouldered (springed in AnimDynamics; instant without dynamics). */
