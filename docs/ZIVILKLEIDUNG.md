@@ -1,7 +1,7 @@
 # Zivilkleidung, Frisuren und NPC-Aussehen
 
 Vorlagen: `concept/npc_kleidung_stadt.png`, `concept/npc_kleidung_aussen.png`, dazu `concept/rassen_klassen_uebersicht.png`.
-Fuer die Frisuren gibt es kein eigenes Blatt. Dieses Dokument ist der Vertrag zwischen Assets, Daten, Darstellung und Editor.
+Gesichter, Frisuren und Automatenkoepfe: `concept/gesichter_mensch_elf_zwerg.png`, `concept/gesichter_ratte_automat.png`. Dieses Dokument ist der Vertrag zwischen Assets, Daten, Darstellung und Editor.
 
 ## Grundsatz
 
@@ -61,6 +61,15 @@ Jede Frisur hat LODs und eine Variante `<name>_hat` fuer Kopfbedeckungen (flach 
 
 Zwergenkoepfe und Elfenohren wie in den vorhandenen Koepfen; Frisuren sitzen auf dem jeweiligen Kopf der Rasse und lassen Ohren
 frei (Ratte: Ohren, Schnauze, Schnurrhaare).
+
+## Gesichter
+
+Je Rasse (human, elf, dwarf, ratfolk) und Geschlecht drei eigene Kopfformen nach den Blaettern, fuer NPCs und Spieler waehlbar:
+`assets/models/heads/{human,elf,dwarf,rat}_{m,f}_{a,b,c}.mmh` (Knochenbau, Nase, Kiefer, Brauen, Lippen; bei Ratten Schnauze,
+Wangenfell, Ohren und Fellzeichnung). Die bisherigen `<basis>_{m,f}.mmh` bleiben als Gesicht 0 und Rueckfall unveraendert.
+Automaten waehlen ihr Gesicht ueber den Kopf: zu den sechs Koepfen kommt `auto_lens` (zwei uebereinander liegende Linsen im
+Kastengehaeuse, sechstes Feld im Blatt); die uebrigen folgen den Feldern des Blatts.
+`faces.json`: id, Name, Asset, Rasse, Geschlecht. Das Gesicht gehoert zur Identitaet (haengt nur am Seed).
 
 ## Daten (`assets/appearance/`)
 
