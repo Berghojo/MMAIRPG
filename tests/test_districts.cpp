@@ -807,6 +807,18 @@ int abyssesUnderRuins(MapId map) {
     return abysses;
 }
 
+bool walksOutOf(const Arena& arena, const game::StructureDef& s, Vec3 from) {
+    game::OpenWayLimits limits;
+    limits.margin = 12.0f;
+    limits.mostCells = 5000;
+    for (const Vec2 side : {Vec2{1, 0}, Vec2{-1, 0}, Vec2{0, 1}, Vec2{0, -1}}) {
+        const Vec2 out = game::structurePoint(s, {side.x * (s.half.x + 5.0f), side.y * (s.half.y + 5.0f)});
+        const std::vector<Vec2> way = game::findOpenWay(arena.data.collision, from, out, limits);
+        if (!way.empty() && length(way.back() - out) < 4.0f) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 TEST("Koloss: jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar") {
@@ -823,6 +835,52 @@ TEST("Koloss: jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar") {
 
 TEST("Zerstoerung: eingestuerzte Haeuser lassen keinen Abgrund zurueck") {
     for (const MapId map : {MapId::Innenstadt, MapId::Hafenviertel, MapId::Atoxic}) CHECK(abyssesUnderRuins(map) <= 1);
+}
+
+namespace {
+
+void nobodyTrappedInRuins(MapId map) {
+    Arena arena(map);
+    const std::vector<game::StructureDef>& structures = arena.def().structures;
+    for (size_t i = 0; i < structures.size(); ++i)
+        if (structures[i].house()) arena.world.strike(map, int(i), structures[i].integrity);
+    arena.step();
+    for (const game::StructureDef& s : structures) {
+        float floor = 0;
+        if (!s.house() || !arena.data.collision.groundHeight(s.at.x, s.at.y, s.base + 1.5f, 1.0f, floor)) continue;
+        const bool free = walksOutOf(arena, s, {s.at.x, floor, s.at.y});
+        if (!free) std::cout << "        " << game::mapInfo(map).key << "/" << s.id << " bei " << s.at.x << "," << s.at.y << "\n";
+        CHECK(free);
+    }
+}
+
+}  // namespace
+
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Innenstadt") { nobodyTrappedInRuins(MapId::Innenstadt); }
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Industriebezirk") { nobodyTrappedInRuins(MapId::Industriebezirk); }
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Hafenviertel") { nobodyTrappedInRuins(MapId::Hafenviertel); }
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Die Tiefe") { nobodyTrappedInRuins(MapId::DieTiefe); }
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Wissenschaftsbezirk") { nobodyTrappedInRuins(MapId::Wissenschaftsbezirk); }
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Aussenbezirk") { nobodyTrappedInRuins(MapId::Aussenbezirk); }
+TEST("Zerstoerung: niemand sitzt in einer Ruine fest, Atoxic") { nobodyTrappedInRuins(MapId::Atoxic); }
+
+constexpr float FAREWELL_OVER = 15.0f;
+
+TEST("Bezirke: Entwickler wecken den Titanen und springen reihum durch die Phasen") {
+    Arena arena(HERE);
+    arena.world.enterPhase(HERE, DistrictPhase::Encounter);
+    arena.run(2.0f);
+    CHECK(arena.sim->colossusFights());
+    std::set<DistrictPhase> seen;
+    while (seen.insert(arena.status().phase).second) {
+        arena.world.skipPhase(HERE);
+        arena.run(FAREWELL_OVER);
+        const bool fights = arena.status().phase == DistrictPhase::Encounter;
+        CHECK_EQ(arena.sim->colossusFights(), fights);
+        const auto& actors = arena.sim->actors();
+        CHECK_EQ(std::any_of(actors.begin(), actors.end(), [](const game::Actor& a) { return a.alive() && a.colossal != game::NOT_COLOSSAL; }), fights);
+    }
+    CHECK(seen.size() >= size_t(game::DISTRICT_PHASES) - 1);
 }
 
 TEST("Gefaehrten: sie springen aus einem Kanal heraus, dessen Wand sie nicht hinaufgehen koennen") {

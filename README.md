@@ -79,7 +79,8 @@ am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rech
 V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) ·
 P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus ·
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
-F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü** ·
+für Entwickler: Strg+B weckt den Titanen des Bezirks, Strg+Umschalt+B springt in die nächste Phase
 
 **Zielhilfe:** großzügig, aber nur am Fadenkreuz: ein Gegner zählt als anvisiert, wenn er höchstens 1 m + 10 % der
 Entfernung neben der Ziellinie steht (nie mehr als 26° daneben, nie hinter dir). Dann biegen Schüsse, Würfe und Sprünge

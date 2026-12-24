@@ -41,6 +41,7 @@ constexpr float PAINTED_SKY_CLOUD_COVERAGE = 0.0f;
 constexpr float PAINTED_SUN_SIDE = 0.75f;
 constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
+constexpr int DISTRICT_KEY = GLFW_KEY_B;
 constexpr float TRANSIT_DRAW_DISTANCE = 260.0f;
 constexpr float TRAIN_PLATFORM_HEIGHT = 0.95f;
 constexpr float TRAIN_DOOR_TRAVEL = 1.1f;
@@ -1400,6 +1401,8 @@ void Game::update(float dt) {
         RenderSettings& rs = renderer_->settings;
         if (pressed(in, Control::Style)) cycleArtStyle();
         if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
+        const bool control = in.isDown(GLFW_KEY_LEFT_CONTROL) || in.isDown(GLFW_KEY_RIGHT_CONTROL);
+        if (control && in.wasPressed(DISTRICT_KEY)) steerDistrictByHand(in.isDown(GLFW_KEY_LEFT_SHIFT) || in.isDown(GLFW_KEY_RIGHT_SHIFT));
         if (in.wasPressed(GLFW_KEY_F7)) {
             opts_.armorTier = (opts_.armorTier + 1) % 3;
             opts_.showcaseLegendaryWeapons = opts_.armorTier == 2;

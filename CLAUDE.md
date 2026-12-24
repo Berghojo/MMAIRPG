@@ -297,7 +297,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `building` (a real house by its `scene.json` name, or a landmark prop `prop_<name>`; `buildingIndex`). `SectorCollision` swaps set pieces and razes houses in
   `MeshCollision::setRazed`; `game/district_view.cpp` draws them: houses are cut by `RuinCut` (`RUINS`, shaders_pbr.hpp, at most `MAX_RUINS` at once, instance meta.z
   bits 8 to 15), rubble and scaffolds are pieces from `titan_parts.py`. After a map rebuild check that the building names still exist (test 'Stadthaeuser
-  stuerzen wirklich ein'). Look at it with `--bezirksphase <phase> --zerstoerung <0..1> --vorlauf <s> --weltzeit <x> --ui welt`.
+  stuerzen wirklich ein'). Look at it with `--bezirksphase <phase> --zerstoerung <0..1> --vorlauf <s> --weltzeit <x> --ui welt`; in the running game Ctrl+B
+  wakes the titan, Ctrl+Shift+B skips to the next phase (`steerDistrictByHand`, district_view.cpp).
 - A titan travels: `colossus.route` (`game/content/boss_route.*`) is a graph of nodes and one-way edges, `game/sim/boss_navigation.*` weighs and chooses edges from the
   district's flags, `game/sim/colossal_walk.cpp` moves it, sets feet and crushes houses within `girth` of its line. `way` is the titan's line, `trail` the heroes'
   path beside it; both are needed. Test 'jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar' guards the arenas (`field`, `parts`), rerun it after map rebuilds.

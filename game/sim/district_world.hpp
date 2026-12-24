@@ -100,6 +100,7 @@ public:
     void apply(MapId map, const Consequence& c);
     void remember(MapId map, const std::string& event, EventOutcome outcome) { ++status_[size_t(map)].tally[event].times[size_t(outcome)]; }
     void enterPhase(MapId map, DistrictPhase phase);
+    void skipPhase(MapId map);
 
     bool strike(MapId map, int structure, float damage);
     bool repair(MapId map, int structure, float share);

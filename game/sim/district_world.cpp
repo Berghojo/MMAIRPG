@@ -257,6 +257,10 @@ void DistrictWorld::enterPhase(MapId map, DistrictPhase phase) {
     if (const DistrictDef* d = def(map)) begin(*d, status_[size_t(map)], phase);
 }
 
+void DistrictWorld::skipPhase(MapId map) {
+    enterPhase(map, DistrictPhase((int(status(map).phase) + 1) % DISTRICT_PHASES));
+}
+
 void DistrictWorld::concludeEncounter(MapId map, EncounterOutcome outcome) {
     const DistrictDef* d = def(map);
     DistrictStatus& s = status_[size_t(map)];

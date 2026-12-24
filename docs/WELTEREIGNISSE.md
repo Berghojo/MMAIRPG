@@ -107,4 +107,11 @@ mmairpg --map innenstadt --bezirksphase reconstruction --zerstoerung 1 --weltzei
 mmairpg --ui welt
 ```
 
+Im laufenden Spiel (nur fuer Entwickler, kein Eintrag in der Steuerung):
+
+- **Strg+B** weckt den Titanen des Bezirks und stellt dich vor ihn. Laeuft der Kampf schon, bringt es dich zu ihm zurueck.
+- **Strg+Umschalt+B** springt in die naechste Phase: Alltag, Vorboten, Kampf, Truemmer, Aufbau, Wiederhergestellt.
+
+Beides wird gespeichert wie jeder andere Fortschritt; mit `--spielstand test.json` bleibt der eigene Spielstand unberuehrt.
+
 `--weltzeit <x>` laesst die Bezirke schneller laufen. Im Spiel oeffnet **O** die Weltlage. Tests: `mm_tests "Bezirke: "`, `"Koloss: "`, `"Wegenetz: "`, `"Kampfzonen: "`, `"Ereignisse: "`.

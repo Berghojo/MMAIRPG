@@ -310,6 +310,8 @@ private:
     void buildRaidBossMeshes();
     bool isRaidBossActor(const Actor& a) const;
     void addRaidBoss(const Actor& a);
+    void viewFrom(mm::Vec2 place, mm::Vec2 subject);
+    void steerDistrictByHand(bool nextPhase);
     struct RewardToast {
         std::string text;
         uint32_t colour = 0;

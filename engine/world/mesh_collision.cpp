@@ -377,10 +377,20 @@ bool MeshCollisionBvh::fallen(const CollisionInstance& in) const {
     return std::any_of(razed_.begin(), razed_.end(), [&](const RazedBuilding& r) { return r.building == in.building && (in.bmin.y + in.bmax.y) * 0.5f > r.height; });
 }
 
-float MeshCollisionBvh::floorLimit(const CollisionInstance& in, float ceilY) const {
-    if (razed_.empty() || in.building < 0) return ceilY;
+const RazedBuilding* MeshCollisionBvh::ruinOf(const CollisionInstance& in) const {
+    if (razed_.empty() || in.building < 0) return nullptr;
     const auto razed = std::find_if(razed_.begin(), razed_.end(), [&](const RazedBuilding& r) { return r.building == in.building; });
-    return razed == razed_.end() ? ceilY : std::min(ceilY, razed->height + RUIN_FLOOR_ABOVE_CUT);
+    return razed == razed_.end() ? nullptr : &*razed;
+}
+
+float MeshCollisionBvh::floorLimit(const CollisionInstance& in, float ceilY) const {
+    const RazedBuilding* ruin = ruinOf(in);
+    return ruin ? std::min(ceilY, ruin->height + RUIN_FLOOR_ABOVE_CUT) : ceilY;
+}
+
+bool MeshCollisionBvh::brokenOffBelow(const CollisionInstance& in, float y) const {
+    const RazedBuilding* ruin = ruinOf(in);
+    return ruin && y >= ruin->height;
 }
 
 bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const {
@@ -543,7 +553,7 @@ Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) 
             },
             [&](int k) {
                 const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
-                if ((in.flags & COL_SOLID) == 0 || fallen(in)) return;
+                if ((in.flags & COL_SOLID) == 0 || fallen(in) || brokenOffBelow(in, yMin)) return;
                 if (p.x + radius < in.bmin.x || p.x - radius > in.bmax.x || p.z + radius < in.bmin.z || p.z - radius > in.bmax.z) return;
                 if (yMax < in.bmin.y || yMin > in.bmax.y) return;
                 Vec3 lp = in.inverse.transformPoint(p);

@@ -74,7 +74,9 @@ private:
     int buildRange(int begin, int end);
     int buildInstanceRange(int begin, int end);
     bool fallen(const CollisionInstance& in) const;
+    const RazedBuilding* ruinOf(const CollisionInstance& in) const;
     float floorLimit(const CollisionInstance& in, float ceilY) const;
+    bool brokenOffBelow(const CollisionInstance& in, float y) const;
     bool groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const;
     bool pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const;
     bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const;

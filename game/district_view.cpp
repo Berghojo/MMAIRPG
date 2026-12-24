@@ -124,16 +124,34 @@ bool Game::showDistrictPhase(const std::string& phase) {
     const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
     if (!def || !parseDistrictPhase(phase, wanted)) return false;
     districts_->enterPhase(map_.id, wanted);
+    const BossRouteNode& start = def->colossus.route.nodes[size_t(def->colossus.route.start)];
+    viewFrom(wanted == DistrictPhase::Encounter ? start.field : def->heart, start.at);
+    return true;
+}
+
+void Game::viewFrom(Vec2 place, Vec2 subject) {
     Actor& p = sim_->player();
-    const Vec2 view = wanted == DistrictPhase::Encounter ? def->colossus.route.nodes[size_t(def->colossus.route.start)].field : def->heart;
-    const Vec2 spot = sim_->findSpawn(view.x, view.y);
-    const Vec2 toward = def->colossus.route.nodes[size_t(def->colossus.route.start)].at - spot;
+    const Vec2 spot = sim_->findSpawn(place.x, place.y);
+    const Vec2 toward = subject - spot;
     p.anim.pos = {spot.x, sim_->floorAt(spot), spot.y};
     p.anim.yaw = std::atan2(toward.x, toward.y);
     camFocus_ = p.anim.pos;
     camYaw_ = p.anim.yaw + PI;
     camPitch_ = VIEWING_PITCH;
-    return true;
+}
+
+void Game::steerDistrictByHand(bool nextPhase) {
+    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
+    if (!def || sim_->run().active) return;
+    if (nextPhase) {
+        districts_->skipPhase(map_.id);
+    } else if (!sim_->colossusFights()) {
+        showDistrictPhase("encounter");
+    } else {
+        viewFrom(sim_->colossalField(), sim_->colossus().at);
+    }
+    const DistrictPhase phase = districts_->status(map_.id).phase;
+    rewardToasts_.push_back({"Entwickler: " + def->phases[size_t(phase)].title, hud::STEAM, 0});
 }
 
 void Game::setStructureDamage(float share) {
