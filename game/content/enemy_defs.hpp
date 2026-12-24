@@ -13,20 +13,27 @@ namespace game {
 enum class EnemyRank : uint8_t { Common, Specialist, Elite, Boss };
 enum class EnemyArchetype : uint8_t { Melee, Ranged, Magic };
 enum class PatrolKind : uint8_t { Guard, Wander, Route };
-enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally };
+enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally, Mend };
 enum class EnemyAreaShape : uint8_t { Circle, Ring, Cone };
-enum class EnemyMissile : uint8_t { None, Scrap, Crystal, Trap };
 enum class ItemKind : uint8_t { Material, Quest, Gear };
 
 struct ValueRange {
     float min = 0, max = 0;
 };
 
+struct EnemyPoolSpec {
+    float seconds = 0;
+    float radius = 0;
+    float damage = 0;
+    float slow = 0;
+    float mend = 0;
+};
+
 struct EnemyAbility {
     std::string id, name;
     EnemyAbilityKind kind = EnemyAbilityKind::Strike;
     EnemyAreaShape shape = EnemyAreaShape::Circle;
-    EnemyMissile missile = EnemyMissile::None;
+    int missile = -1;
     SkillAnim anim = SkillAnim::None;
     float windup = 0.5f;
     float travel = 0;
@@ -41,6 +48,8 @@ struct EnemyAbility {
     float knockback = 0;
     float guard = 0, shield = 0;
     float spread = 0;
+    float mend = 0;
+    EnemyPoolSpec pool;
     int count = 1;
     int minPhase = 0;
     int summon = -1;
@@ -75,6 +84,11 @@ struct EnemyPatrol {
     std::vector<mm::Vec2> route;
 };
 
+struct EnemyRegeneration {
+    float rate = 0;
+    float delay = 4;
+};
+
 constexpr int MAX_ENEMY_ABILITIES = 8;
 
 struct EnemyDef {
@@ -91,6 +105,8 @@ struct EnemyDef {
     ValueRange preferred{1.2f, 2.0f};
     float respawn = 60;
     float partyHealth = 0;
+    float stride = 1;
+    EnemyRegeneration regeneration;
     int xp = 10;
     int loot = -1;
     EnemyPatrol patrol;
@@ -106,6 +122,17 @@ struct EnemyDef {
 struct EnemyFaction {
     std::string id, name, motto;
     int minLevel = 1, maxLevel = 10;
+    mm::Vec3 colour{1, 1, 1};
+    mm::Vec3 fumes{0.82f, 0.84f, 0.86f};
+    mm::Vec3 sparks{1.0f, 0.5f, 0.16f};
+    mm::Vec3 pools{0.2f, 1.1f, 0.7f};
+    int hideout = -1;
+};
+
+struct EnemyPropDef {
+    std::string id, model;
+    float spin = 4;
+    float light = 0;
     mm::Vec3 colour{1, 1, 1};
 };
 
@@ -134,7 +161,7 @@ struct CampSpawn {
 };
 
 struct CampProp {
-    std::string prop;
+    int prop = -1;
     mm::Vec2 at;
     float yaw = 0;
 };
@@ -159,6 +186,7 @@ struct QuestDef {
 
 struct EnemyCatalog {
     std::vector<EnemyFaction> factions;
+    std::vector<EnemyPropDef> props;
     std::vector<ItemDef> items;
     std::vector<LootTable> loot;
     std::vector<EnemyDef> enemies;
@@ -166,6 +194,7 @@ struct EnemyCatalog {
     std::vector<QuestDef> quests;
 
     int enemyIndex(const std::string& id) const;
+    int propIndex(const std::string& id) const;
     int itemIndex(const std::string& id) const;
     int lootIndex(const std::string& id) const;
     int campIndex(const std::string& id) const;

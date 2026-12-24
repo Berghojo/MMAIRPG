@@ -6,6 +6,7 @@
 #include <iostream>
 #include <iterator>
 #include <sstream>
+#include <tuple>
 #include <utility>
 
 #include "engine/core/json.hpp"
@@ -26,16 +27,17 @@ const NameTable<PatrolKind> PATROLS{{"guard", PatrolKind::Guard}, {"wander", Pat
 const NameTable<EnemyAbilityKind> ABILITY_KINDS{
     {"strike", EnemyAbilityKind::Strike}, {"area", EnemyAbilityKind::Area},     {"barrage", EnemyAbilityKind::Barrage}, {"throw", EnemyAbilityKind::Throw},
     {"lob", EnemyAbilityKind::Lob},       {"trap", EnemyAbilityKind::Trap},     {"leap", EnemyAbilityKind::Leap},       {"charge", EnemyAbilityKind::Charge},
-    {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}};
+    {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}, {"mend", EnemyAbilityKind::Mend}};
 const NameTable<EnemyAreaShape> SHAPES{{"circle", EnemyAreaShape::Circle}, {"ring", EnemyAreaShape::Ring}, {"cone", EnemyAreaShape::Cone}};
-const NameTable<EnemyMissile> MISSILES{
-    {"none", EnemyMissile::None}, {"scrap", EnemyMissile::Scrap}, {"crystal", EnemyMissile::Crystal}, {"trap", EnemyMissile::Trap}};
 const NameTable<ItemKind> ITEM_KINDS{{"material", ItemKind::Material}, {"quest", ItemKind::Quest}, {"gear", ItemKind::Gear}};
 const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"enemy_spawn", SkillAnim::EnemySpawn},   {"claw_swipe", SkillAnim::ClawSwipe},
                                  {"pounce", SkillAnim::Pounce},              {"scrap_toss", SkillAnim::ScrapToss},     {"signal_lob", SkillAnim::SignalLob},
                                  {"trap_plant", SkillAnim::TrapPlant},       {"heavy_swing", SkillAnim::HeavySwing},   {"boiler_slam", SkillAnim::BoilerSlam},
                                  {"steam_charge", SkillAnim::SteamCharge},   {"steam_vent", SkillAnim::SteamVent},     {"piston_roar", SkillAnim::PistonRoar},
-                                 {"cannon_volley", SkillAnim::CannonVolley}, {"scrap_magnet", SkillAnim::ScrapMagnet}, {"overpressure", SkillAnim::Overpressure}};
+                                 {"cannon_volley", SkillAnim::CannonVolley}, {"scrap_magnet", SkillAnim::ScrapMagnet}, {"overpressure", SkillAnim::Overpressure},
+                                 {"spore_puff", SkillAnim::SporePuff},       {"reed_lash", SkillAnim::ReedLash},       {"eye_bolt", SkillAnim::EyeBolt},
+                                 {"root_drink", SkillAnim::RootDrink},       {"gauntlet_sweep", SkillAnim::GauntletSweep}, {"lantern_rain", SkillAnim::LanternRain},
+                                 {"root_grasp", SkillAnim::RootGrasp}};
 
 template <typename Container>
 int indexOfId(const Container& all, const std::string& id) {
@@ -149,13 +151,27 @@ private:
     std::vector<std::string>& problems_;
 };
 
-EnemyAbility readAbility(const Reader& r) {
+bool needsMissile(EnemyAbilityKind kind) {
+    return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Lob || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap;
+}
+
+EnemyPoolSpec readPool(const Reader& r) {
+    EnemyPoolSpec pool;
+    r.number("seconds", pool.seconds, 0.5f, 60.0f, true);
+    r.number("radius", pool.radius, 0.3f, 20.0f, true);
+    r.number("damage", pool.damage, 0.0f, 10.0f);
+    r.number("slow", pool.slow, 0.0f, 0.9f);
+    r.number("mend", pool.mend, 0.0f, 0.5f);
+    return pool;
+}
+
+EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     EnemyAbility a;
     a.id = r.text("id", true);
     a.name = r.text("name", true);
     r.choice("kind", a.kind, ABILITY_KINDS, true);
     r.choice("shape", a.shape, SHAPES);
-    r.choice("missile", a.missile, MISSILES);
+    a.missile = r.reference("missile", catalog.props, needsMissile(a.kind));
     r.choice("anim", a.anim, ANIMS, true);
     r.number("windup", a.windup, 0.1f, 8.0f, true);
     r.number("travel", a.travel, 0.0f, 5.0f);
@@ -174,6 +190,8 @@ EnemyAbility readAbility(const Reader& r) {
     r.number("guard", a.guard, 0.0f, 0.9f);
     r.number("shield", a.shield, 0.0f, 100000.0f);
     r.number("spread", a.spread, 0.0f, 30.0f);
+    r.number("mend", a.mend, 0.0f, 1.0f, a.kind == EnemyAbilityKind::Mend);
+    if (r.has("pool")) a.pool = readPool(r.child("pool"));
     r.whole("count", a.count, 1, 12);
     r.whole("minPhase", a.minPhase, 0, 9);
     r.flag("signature", a.signature);
@@ -181,10 +199,10 @@ EnemyAbility readAbility(const Reader& r) {
     return a;
 }
 
-void readAbilities(const Reader& r, EnemyDef& e) {
+void readAbilities(const Reader& r, EnemyDef& e, const EnemyCatalog& catalog) {
     if (!r.has("attack")) r.complain("'attack' fehlt");
-    e.abilities.push_back(readAbility(r.child("attack")));
-    for (const Reader& a : r.list("abilities")) e.abilities.push_back(readAbility(a));
+    e.abilities.push_back(readAbility(r.child("attack"), catalog));
+    for (const Reader& a : r.list("abilities")) e.abilities.push_back(readAbility(a, catalog));
     if (e.abilities.size() > size_t(MAX_ENEMY_ABILITIES)) {
         r.complain("zu viele Faehigkeiten (hoechstens " + std::to_string(MAX_ENEMY_ABILITIES) + " mit dem Grundangriff)");
         e.abilities.resize(size_t(MAX_ENEMY_ABILITIES));
@@ -236,6 +254,12 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
     r.range("preferred", e.preferred, 60.0f);
     r.number("respawn", e.respawn, 1.0f, 86400.0f);
     r.number("partyHealth", e.partyHealth, 0.0f, 5.0f);
+    r.number("stride", e.stride, 0.2f, 2.0f);
+    if (r.has("regeneration")) {
+        const Reader g = r.child("regeneration");
+        g.number("rate", e.regeneration.rate, 0.0f, 0.5f, true);
+        g.number("delay", e.regeneration.delay, 0.0f, 60.0f);
+    }
     r.whole("xp", e.xp, 0, 10000000);
     e.loot = r.reference("loot", catalog.loot);
     if (r.has("patrol")) {
@@ -267,7 +291,7 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
         l.number("strength", e.light.strength, 0.0f, 50.0f);
         if (l.has("bone")) e.light.bone = l.text("bone", true);
     }
-    readAbilities(r, e);
+    readAbilities(r, e, catalog);
     readPhases(r, e);
     return e;
 }
@@ -306,7 +330,7 @@ EnemyCamp readCamp(const Reader& r, const EnemyCatalog& catalog) {
     }
     for (const Reader& p : r.list("props")) {
         CampProp prop;
-        prop.prop = p.text("prop", true);
+        prop.prop = p.reference("prop", catalog.props, true);
         p.point("at", prop.at);
         p.number("yaw", prop.yaw, -7.0f, 7.0f);
         c.props.push_back(prop);
@@ -358,9 +382,28 @@ void resolveSummons(const Reader& root, EnemyCatalog& catalog) {
     }
 }
 
+struct DefinitionFile {
+    std::string name, text;
+    double level = 0;
+};
+
+DefinitionFile readDefinitionFile(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    DefinitionFile file;
+    file.name = path.filename().string();
+    file.text = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    JsonVal document;
+    if (!parseJson(file.text, document)) return file;
+    const JsonVal* faction = document.get("faction");
+    const JsonVal* levels = faction ? faction->get("levels") : nullptr;
+    if (const JsonVal* first = levels ? levels->at(0) : nullptr) file.level = first->num;
+    return file;
+}
+
 }  // namespace
 
 int EnemyCatalog::enemyIndex(const std::string& id) const { return indexOfId(enemies, id); }
+int EnemyCatalog::propIndex(const std::string& id) const { return indexOfId(props, id); }
 int EnemyCatalog::itemIndex(const std::string& id) const { return indexOfId(items, id); }
 int EnemyCatalog::lootIndex(const std::string& id) const { return indexOfId(loot, id); }
 int EnemyCatalog::campIndex(const std::string& id) const { return indexOfId(camps, id); }
@@ -384,8 +427,21 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
     f.range("levels", levels, 60.0f);
     faction.minLevel = int(levels.min), faction.maxLevel = int(levels.max);
     f.colour("colour", faction.colour);
+    f.colour("fumes", faction.fumes);
+    f.colour("sparks", faction.sparks);
+    f.colour("pools", faction.pools);
     if (indexOfId(merged.factions, faction.id) >= 0) f.complain("Fraktion '" + faction.id + "' ist doppelt");
     const int factionIndex = int(merged.factions.size());
+    collect(root, "props", merged.props, [](const Reader& r) {
+        EnemyPropDef prop;
+        prop.id = r.text("id", true);
+        prop.model = r.text("model", true);
+        r.number("spin", prop.spin, 0.0f, 60.0f);
+        r.number("light", prop.light, 0.0f, 50.0f);
+        r.colour("colour", prop.colour);
+        return prop;
+    });
+    faction.hideout = f.reference("hideout", merged.props);
     merged.factions.push_back(faction);
 
     collect(root, "items", merged.items, [](const Reader& r) {
@@ -409,17 +465,15 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
 EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::string>& problems) {
     namespace fs = std::filesystem;
     EnemyCatalog catalog;
-    std::vector<fs::path> files;
+    std::vector<DefinitionFile> files;
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(directory, ec))
-        if (entry.path().extension() == ".json") files.push_back(entry.path());
-    std::sort(files.begin(), files.end());
-    for (const fs::path& file : files) {
-        std::ifstream in(file, std::ios::binary);
-        const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (entry.path().extension() == ".json") files.push_back(readDefinitionFile(entry.path()));
+    std::sort(files.begin(), files.end(), [](const DefinitionFile& a, const DefinitionFile& b) { return std::tie(a.level, a.name) < std::tie(b.level, b.name); });
+    for (const DefinitionFile& file : files) {
         const size_t first = problems.size();
-        addEnemyDefinitions(text, catalog, problems);
-        for (size_t i = first; i < problems.size(); ++i) problems[i] = file.filename().string() + problems[i];
+        addEnemyDefinitions(file.text, catalog, problems);
+        for (size_t i = first; i < problems.size(); ++i) problems[i] = file.name + problems[i];
     }
     return catalog;
 }

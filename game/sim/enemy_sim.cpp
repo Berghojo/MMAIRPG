@@ -26,6 +26,7 @@ constexpr float ANNOUNCEMENT_SECONDS = 4.5f;
 constexpr float SPAWN_STEP_UP = 1.35f;
 constexpr float PARTY_RADIUS = 60.0f;
 constexpr float FLINCH_PAUSE = 1.6f;
+constexpr float MEND_INTERVAL = 1.0f;
 
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -111,6 +112,7 @@ void WorldSim::resetCampEnemy(Actor& a) {
     e.speed = e.haste = 1;
     e.forced = -1;
     e.poiseDamage = 0;
+    e.mend = e.mendTime = 0;
     a.damageMul = 1;
     for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
 }
@@ -146,6 +148,7 @@ void WorldSim::updateEnemyWorld(float dt) {
     });
     spawnPending();
     updateTraps(dt);
+    updatePools(dt);
     updateCamps(dt);
     updateQuests();
 }
@@ -270,6 +273,25 @@ void WorldSim::enemyPatrol(Actor& a, const EnemyDef& def, float dt) {
     moveActor(a, steer(a, a.wanderTarget), def.walk, dt, true);
 }
 
+void WorldSim::regenerateEnemy(Actor& a, const EnemyDef& def, float dt) {
+    EnemyState& e = a.enemy;
+    e.unharmed += dt;
+    e.mendTime = std::max(0.0f, e.mendTime - dt);
+    float share = e.poolMend;
+    if (e.mendTime > 0) share += e.mend;
+    if (e.unharmed >= def.regeneration.delay) share += def.regeneration.rate;
+    if (share <= 0 || a.hp >= a.maxHp) {
+        e.mendTick = 0;
+        return;
+    }
+    e.mendTick += dt;
+    if (e.mendTick < MEND_INTERVAL) return;
+    const float before = a.hp;
+    a.hp = std::min(a.maxHp, a.hp + share * a.maxHp * e.mendTick);
+    events_.push_back({CombatEvent::Heal, a.id, a.id, a.hp - before, a.anim.pos + Vec3{0, 1.8f * a.anim.scale, 0}});
+    e.mendTick = 0;
+}
+
 void WorldSim::advancePhase(Actor& a, const EnemyDef& def) {
     EnemyState& e = a.enemy;
     if (e.phase >= int(def.phases.size()) || a.hp / a.maxHp >= def.phases[size_t(e.phase)].below) return;
@@ -340,6 +362,7 @@ void WorldSim::thinkCampEnemy(Actor& a, float dt) {
     a.attackCooldown -= dt * e.haste;
     e.flinchPause = std::max(0.0f, e.flinchPause - dt);
     if (a.calm > 0) a.calm -= dt;
+    regenerateEnemy(a, def, dt);
     if (a.fx.stunTime > 0) {
         cancelEnemyAbility(a);
         holdStill(a, dt);

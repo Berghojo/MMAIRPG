@@ -12,6 +12,7 @@ namespace game {
 using namespace mm;
 
 namespace {
+constexpr float SHORTEST_LEGS = 0.45f, LONGEST_LEGS = 2.0f;
 constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
@@ -169,6 +170,7 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
     telegraphs_.clear();
     projectiles_.clear();
     traps_.clear();
+    pools_.clear();
     setMap(m);
     setDungeon(d);
     ground_.dungeon = nullptr;
@@ -375,7 +377,9 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     }
     if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     a.speed = length(s.velocity);
-    if (s.action != Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f), 1.0f);
+    const EnemyDef* creature = enemyDef(a);
+    const float legs = creature ? std::clamp(creature->scale * creature->stride, SHORTEST_LEGS, LONGEST_LEGS) : 1.0f;
+    if (s.action != Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f * legs), 1.0f);
     if (turnToMove && length(desired) > 0.1f) {
         const float want = std::atan2(desired.x, desired.y);
         s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 12.0f));
@@ -486,6 +490,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     // ---- /classes
     target.hp -= amount;
     target.regenDelay = 6.0f;
+    target.enemy.unharmed = 0;
     if (target.hp <= 0) {
         target.hp = 0;
         startAction(target, Action::Death);

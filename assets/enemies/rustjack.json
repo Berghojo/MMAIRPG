@@ -4,8 +4,16 @@
     "name": "Rostbuben-Pluenderer",
     "motto": "Was nicht festgeschraubt ist, gehoert uns.",
     "levels": [1, 10],
-    "colour": [0.80, 0.44, 0.20]
+    "colour": [0.80, 0.44, 0.20],
+    "hideout": "junk_pile"
   },
+
+  "props": [
+    {"id": "junk_pile", "model": "models/enemies/rustjack/junk_pile.glb"},
+    {"id": "snap_trap", "model": "models/enemies/rustjack/snap_trap.glb"},
+    {"id": "scrap", "model": "models/enemies/rustjack/scrap_lump.glb", "spin": 9},
+    {"id": "crystal", "model": "models/enemies/rustjack/signal_crystal.glb", "spin": 9, "light": 5.0, "colour": [0.18, 0.52, 1.0]}
+  ],
 
   "items": [
     {"id": "schrott", "name": "Brauchbarer Schrott", "kind": "material"},
@@ -92,7 +100,7 @@
       "abilities": [
         {"id": "signalladung", "name": "Signalladung", "kind": "lob", "anim": "signal_lob", "missile": "crystal",
          "windup": 0.65, "travel": 0.85, "cooldown": 7.5, "range": [5.0, 18.0], "radius": 2.9, "damage": 2.2, "knockback": 1.6},
-        {"id": "schnappfalle", "name": "Schnappfalle", "kind": "trap", "anim": "trap_plant", "missile": "trap", "opener": true,
+        {"id": "schnappfalle", "name": "Schnappfalle", "kind": "trap", "anim": "trap_plant", "missile": "snap_trap", "opener": true,
          "windup": 0.80, "cooldown": 13, "range": [0, 16.0], "radius": 0.9, "damage": 1.4, "slow": 0.85, "slowTime": 2.2, "duration": 24, "count": 2},
         {"id": "alarmsignal", "name": "Alarmsignal", "kind": "rally", "anim": "enemy_alert",
          "windup": 0.45, "cooldown": 22, "range": [0, 24.0], "radius": 26, "duration": 5, "guard": 0.15}
@@ -173,7 +181,7 @@
 
   "camps": [
     {
-      "id": "feldrand", "name": "Schrotthaufen am Feldrand", "map": "aussenbezirk", "at": [28, 192], "radius": 16,
+      "id": "feldrand", "name": "Schrotthaufen am Feldrand", "map": "aussenbezirk", "at": [44, 218], "radius": 16,
       "props": [{"prop": "junk_pile", "at": [0, -5], "yaw": 0.4}],
       "spawns": [
         {"enemy": "junk_snatcher", "at": [-6, 0], "hidden": true},
@@ -182,7 +190,7 @@
       ]
     },
     {
-      "id": "signalposten", "name": "Signalposten", "map": "aussenbezirk", "at": [112, 194], "radius": 20,
+      "id": "signalposten", "name": "Signalposten", "map": "aussenbezirk", "at": [110, 222], "radius": 20,
       "props": [{"prop": "junk_pile", "at": [-7, 3], "yaw": 2.1}, {"prop": "junk_pile", "at": [9, -6], "yaw": 4.0}],
       "spawns": [
         {"enemy": "lookout", "at": [0, 0]},

@@ -255,6 +255,110 @@ void overpressure(SkillPose& p, float t, const SkillAnimTiming& tm) {
     stance(p, bump(0.1f, 0.5f, end - 0.35f, end, t), 0.10f, -0.10f, 0.19f);
 }
 
+void sporePuff(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.08f, 0.25f);
+    const float swell = 0.03f * tremble(t, 0.1f, r - 0.1f, 52.0f);
+    const float hug = track(t, {{0, 0.3f}, {r - 0.12f, 1.0f}, {r + 0.06f, 0.35f, E::Out}, {end, 0.3f}});
+    const float open = track(t, {{0, 0.2f}, {r - 0.12f, -0.35f}, {r + 0.06f, 1.35f, E::Out}, {end - 0.3f, 1.1f}, {end, 0.2f}});
+    armR(p, hug + swell, -open, track(t, {{0, 0.8f}, {r - 0.12f, 1.9f}, {r + 0.06f, 0.2f, E::Out}, {end, 0.6f}}));
+    armL(p, hug - swell, open, track(t, {{0, 0.8f}, {r - 0.12f, 1.9f}, {r + 0.06f, 0.2f, E::Out}, {end, 0.6f}}));
+    p.spinePitch = track(t, {{0, 0}, {r - 0.12f, 0.55f}, {r + 0.06f, -0.20f, E::Out}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r - 0.12f, 0.30f}, {r + 0.06f, 0.42f, E::Out}, {end - 0.3f, 0.30f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r - 0.12f, 0.24f}, {r + 0.04f, 0.0f, E::Out}, {r + 0.26f, 0.12f}, {end, 0}}) + 0.2f * swell;
+    p.hop = 0.24f * bump(r - 0.04f, r + 0.08f, r + 0.10f, r + 0.24f, t);
+    stance(p, bump(0.05f, r - 0.1f, end - 0.3f, end, t), 0.0f, 0.0f, 0.08f);
+}
+
+void reedLash(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = envelope(t, end, 0.07f, 0.25f);
+    p.leftWeight = 0.7f * p.rightWeight;
+    armR(p, track(t, {{0, 0.3f}, {r - 0.15f, 1.75f}, {r + 0.05f, 1.35f, E::Out}, {r + 0.2f, 0.6f}, {end, 0.3f}}),
+         track(t, {{0, -0.2f}, {r - 0.15f, -1.55f}, {r + 0.05f, 0.25f, E::Out}, {r + 0.2f, 0.85f}, {end, -0.1f}}),
+         track(t, {{0, 0.6f}, {r - 0.15f, 1.15f}, {r + 0.03f, 0.02f, E::Out}, {end, 0.5f}}));
+    armL(p, track(t, {{0, 0.3f}, {r - 0.15f, 0.7f}, {r + 0.08f, -0.8f}, {end, 0.2f}}), 0.5f, 0.6f);
+    p.chestYaw = track(t, {{0, 0}, {r - 0.15f, -0.95f}, {r + 0.08f, 0.85f, E::Out}, {end, 0}});
+    p.headPitch = -0.08f * bump(0.1f, r, end - 0.3f, end, t);
+    p.spinePitch = track(t, {{0, 0}, {r - 0.15f, -0.08f}, {r + 0.06f, 0.40f, E::Out}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r - 0.15f, -0.10f}, {r + 0.05f, 0.28f, E::Out}, {end, 0}});
+    p.drop = 0.12f * bump(0.1f, r, r + 0.15f, end, t);
+    stance(p, bump(r - 0.15f, r + 0.03f, end - 0.3f, end, t), -0.24f, 0.36f, 0.05f);
+}
+
+void eyeBolt(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.08f, 0.25f);
+    const float gather = 0.02f * tremble(t, 0.1f, r - 0.05f, 58.0f);
+    const float push = track(t, {{0, 0.4f}, {r - 0.1f, 0.95f}, {r + 0.05f, 1.45f, E::Out}, {end - 0.25f, 1.2f}, {end, 0.3f}});
+    const float bent = track(t, {{0, 0.7f}, {r - 0.1f, 2.05f}, {r + 0.05f, 0.15f, E::Out}, {end, 0.6f}});
+    armR(p, push + gather, track(t, {{0, -0.2f}, {r - 0.1f, -0.45f}, {r + 0.05f, 0.05f}, {end, -0.2f}}), bent);
+    armL(p, push - gather, track(t, {{0, 0.2f}, {r - 0.1f, 0.45f}, {r + 0.05f, -0.05f}, {end, 0.2f}}), bent);
+    p.spinePitch = track(t, {{0, 0}, {r - 0.1f, -0.24f}, {r + 0.05f, 0.30f, E::Out}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r - 0.1f, -0.20f}, {r + 0.05f, -0.12f}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r - 0.1f, -0.07f}, {r + 0.05f, 0.10f, E::Out}, {end, 0}});
+    stance(p, bump(0.1f, r - 0.1f, end - 0.25f, end, t), 0.20f, -0.22f, 0.04f);
+}
+
+void rootDrink(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.12f, 0.35f);
+    const float down = track(t, {{0, 0}, {0.45f, 1, E::In}, {r, 1}, {r + 0.25f, 0, E::Out}});
+    const float pulse = down * std::sin(std::max(0.0f, t - 0.45f) * 9.0f);
+    const float risen = bump(r + 0.05f, r + 0.25f, end - 0.45f, end, t);
+    armR(p, 0.4f + 0.75f * down - 0.55f * risen, -0.30f * down - 0.95f * risen, 0.6f - 0.45f * down + 0.5f * risen + 0.05f * pulse);
+    armL(p, 0.4f + 0.75f * down - 0.55f * risen, 0.30f * down + 0.95f * risen, 0.6f - 0.45f * down + 0.5f * risen + 0.05f * pulse);
+    p.spinePitch = 0.78f * down - 0.32f * risen + 0.04f * pulse;
+    p.headPitch = 0.20f * down - 0.40f * risen;
+    p.drop = 0.44f * down + 0.02f * pulse;
+    stance(p, bump(0.05f, 0.4f, end - 0.3f, end, t), 0.16f, -0.20f, 0.18f);
+}
+
+void gauntletSweep(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.1f, 0.3f);
+    const float reach = track(t, {{0, 0.3f}, {r - 0.15f, 1.15f}, {r + 0.05f, 1.45f, E::In}, {end - 0.35f, 0.9f}, {end, 0.3f}});
+    const float spread = track(t, {{0, 0.3f}, {r - 0.15f, 1.45f}, {r + 0.05f, -0.45f, E::In}, {r + 0.2f, -0.65f}, {end, 0.2f}});
+    const float elbow = track(t, {{0, 0.6f}, {r - 0.15f, 0.65f}, {r + 0.05f, 0.35f}, {r + 0.2f, 0.9f}, {end, 0.5f}});
+    armR(p, reach, -spread, elbow);
+    armL(p, reach - 0.12f, spread, elbow);
+    p.spinePitch = track(t, {{0, 0}, {r - 0.15f, -0.28f}, {r + 0.05f, 0.42f, E::In}, {end - 0.35f, 0.34f}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r - 0.15f, -0.18f}, {r + 0.05f, -0.10f}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r - 0.15f, -0.12f}, {r + 0.05f, 0.24f, E::In}, {end, 0}});
+    p.drop = 0.12f * bump(r - 0.1f, r + 0.05f, r + 0.2f, end, t);
+    stance(p, bump(0.1f, r, end - 0.35f, end, t), 0.18f, -0.18f, 0.12f);
+}
+
+void lanternRain(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.12f, 0.35f);
+    const float raise = track(t, {{0, 0.3f}, {r * 0.55f, 0.8f}, {r, 2.65f, E::Out}, {end - 0.6f, 2.55f}, {end - 0.35f, 1.3f, E::In}, {end, 0.3f}});
+    const float sway = 0.07f * std::sin(t * 7.0f) * bump(r * 0.5f, r, end - 0.6f, end - 0.4f, t);
+    const float open = track(t, {{0, -0.3f}, {r * 0.55f, -0.7f}, {r, 0.6f, E::Out}, {end - 0.6f, 0.6f}, {end - 0.35f, -0.5f}, {end, -0.2f}});
+    armR(p, raise + sway, open, 0.45f);
+    armL(p, raise - sway, -open, 0.45f);
+    p.spinePitch = track(t, {{0, 0}, {r * 0.55f, 0.22f}, {r, -0.28f, E::Out}, {end - 0.6f, -0.24f}, {end - 0.35f, 0.20f}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r, -0.38f, E::Out}, {end - 0.6f, -0.34f}, {end, 0}});
+    p.spineRoll = 0.6f * sway;
+    p.drop = 0.10f * bump(0.0f, r * 0.5f, r * 0.6f, r, t);
+    stance(p, bump(0.1f, r * 0.5f, end - 0.35f, end, t), 0.10f, -0.10f, 0.10f);
+}
+
+void rootGrasp(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.12f, 0.3f);
+    const float strain = 0.03f * tremble(t, r * 0.55f, r, 46.0f);
+    const float reach = track(t, {{0, 0.3f}, {r * 0.35f, 2.2f}, {r * 0.6f, 0.75f, E::In}, {r - 0.05f, 0.85f}, {r + 0.18f, 1.9f, E::Out}, {end - 0.35f, 1.6f}, {end, 0.3f}});
+    const float elbow = track(t, {{0, 0.6f}, {r * 0.35f, 0.9f}, {r * 0.6f, 0.1f, E::In}, {r, 0.15f}, {r + 0.18f, 1.7f, E::Out}, {end, 0.6f}});
+    armR(p, reach + strain, -0.28f, elbow);
+    armL(p, reach - strain, 0.28f, elbow);
+    p.spinePitch = track(t, {{0, 0}, {r * 0.35f, -0.25f}, {r * 0.6f, 0.80f, E::In}, {r, 0.74f}, {r + 0.18f, -0.30f, E::Out}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r * 0.6f, -0.35f}, {r + 0.18f, -0.20f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r * 0.6f, 0.34f, E::In}, {r, 0.32f}, {r + 0.18f, 0.02f, E::Out}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r * 0.6f, 0.12f}, {r, 0.12f}, {r + 0.18f, -0.14f, E::Out}, {end, 0}});
+    stance(p, bump(0.1f, r * 0.5f, end - 0.35f, end, t), 0.12f, -0.14f, 0.14f);
+}
+
 using PoseFn = void (*)(SkillPose&, float, const SkillAnimTiming&);
 
 PoseFn poseFunction(SkillAnim anim) {
@@ -274,6 +378,13 @@ PoseFn poseFunction(SkillAnim anim) {
         case SkillAnim::CannonVolley: return cannonVolley;
         case SkillAnim::ScrapMagnet: return scrapMagnet;
         case SkillAnim::Overpressure: return overpressure;
+        case SkillAnim::SporePuff: return sporePuff;
+        case SkillAnim::ReedLash: return reedLash;
+        case SkillAnim::EyeBolt: return eyeBolt;
+        case SkillAnim::RootDrink: return rootDrink;
+        case SkillAnim::GauntletSweep: return gauntletSweep;
+        case SkillAnim::LanternRain: return lanternRain;
+        case SkillAnim::RootGrasp: return rootGrasp;
         default: return nullptr;
     }
 }

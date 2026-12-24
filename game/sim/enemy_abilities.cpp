@@ -18,6 +18,11 @@ constexpr float PULL_STOP = 1.8f;
 constexpr float KNOCK_SECONDS = 0.24f;
 constexpr float TRAP_REACH = 0.35f;
 constexpr float RALLY_AMOUNT_OF_THREAT = 1.0f;
+constexpr float WORTH_MENDING = 0.8f;
+constexpr float POOL_TICK = 0.5f;
+constexpr float POOL_SLOW_SECONDS = 0.9f;
+constexpr float POOL_REACH_UP = 1.8f;
+constexpr size_t MAX_POOLS = 24;
 
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -42,6 +47,7 @@ int WorldSim::chooseEnemyAbility(const Actor& a, const EnemyDef& def, float dist
         const EnemyAbility& ability = def.abilities[size_t(i)];
         if (e.cooldown[size_t(i)] > 0 || e.phase < ability.minPhase) continue;
         if (distance < ability.range.min || distance > ability.range.max) continue;
+        if (ability.kind == EnemyAbilityKind::Mend && !allyNeedsMending(a, ability)) continue;
         const bool preferred = best < 0 || best == 0 || (i > 0 && ability.cooldown > def.abilities[size_t(best)].cooldown);
         if (i == 0 ? best < 0 : preferred) best = i;
     }
@@ -67,6 +73,7 @@ Telegraph WorldSim::enemyTelegraph(const Actor& a, const EnemyDef& def, const En
     t.slow = ability.slow;
     t.slowTime = ability.slowTime;
     t.knockback = ability.knockback;
+    t.pool = ability.pool;
     t.animStarted = true;
     return t;
 }
@@ -186,6 +193,7 @@ void WorldSim::releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbi
         case EnemyAbilityKind::Throw: enemyThrow(a, def, ability); break;
         case EnemyAbilityKind::Trap: plantTraps(a, def, ability); break;
         case EnemyAbilityKind::Rally: rallyAllies(a, ability); break;
+        case EnemyAbilityKind::Mend: mendAllies(a, ability); break;
         case EnemyAbilityKind::Leap: startDash(a, a.enemy.aim - here, length(a.enemy.aim - here), std::max(ability.travel, 0.05f), -1, 0); break;
         case EnemyAbilityKind::Charge: startDash(a, heading(a.anim.yaw), ability.distance, std::max(ability.travel, 0.05f), -1, 0); break;
         case EnemyAbilityKind::Summon:
@@ -267,6 +275,63 @@ void WorldSim::rallyAllies(Actor& a, const EnemyAbility& ability) {
         if (ability.shield > 0) o.fx.shield = std::max(o.fx.shield, ability.shield), o.fx.shieldTime = ability.duration;
         if (target && o.threat.empty()) o.threat.add(target->id, RALLY_AMOUNT_OF_THREAT);
     }
+}
+
+bool WorldSim::allyNeedsMending(const Actor& a, const EnemyAbility& ability) const {
+    const int faction = enemyDef(a)->faction;
+    return std::any_of(actors_.begin(), actors_.end(), [&](const Actor& o) {
+        return o.enemy.active() && o.alive() && !o.enemy.hidden() && enemyDef(o)->faction == faction && o.hp < WORTH_MENDING * o.maxHp &&
+               length(flat(o.anim.pos) - flat(a.anim.pos)) <= ability.radius;
+    });
+}
+
+void WorldSim::mendAllies(Actor& a, const EnemyAbility& ability) {
+    const int faction = enemyDef(a)->faction;
+    const float seconds = std::max(ability.duration, 1.0f);
+    for (Actor& o : actors_) {
+        if (!o.enemy.active() || !o.alive() || o.enemy.hidden() || enemyDef(o)->faction != faction) continue;
+        if (length(flat(o.anim.pos) - flat(a.anim.pos)) > ability.radius) continue;
+        o.enemy.mend = ability.mend / seconds;
+        o.enemy.mendTime = seconds;
+        if (ability.guard > 0) o.fx.guard = ability.guard, o.fx.guardTime = seconds;
+    }
+}
+
+void WorldSim::spillPool(const Telegraph& t) {
+    const Actor* owner = find(t.owner);
+    const EnemyDef* def = owner ? enemyDef(*owner) : nullptr;
+    if (!def) return;
+    const Vec2 at = t.shape == Telegraph::Cone ? t.center + heading(t.yaw) * (t.radius * 0.5f) : t.center;
+    EnemyPool pool;
+    pool.owner = t.owner;
+    pool.faction = def->faction;
+    pool.pos = {at.x, ground_.height(at.x, at.y, owner->anim.pos.y), at.y};
+    pool.radius = t.pool.radius;
+    pool.left = pool.total = t.pool.seconds;
+    pool.damage = def->damage * t.pool.damage;
+    pool.slow = t.pool.slow;
+    pool.mend = t.pool.mend;
+    if (pools_.size() >= MAX_POOLS) pools_.erase(pools_.begin());
+    pools_.push_back(pool);
+}
+
+void WorldSim::updatePools(float dt) {
+    for (Actor& a : actors_) a.enemy.poolMend = 0;
+    for (EnemyPool& pool : pools_) {
+        pool.left -= dt;
+        pool.tick += dt;
+        const bool bites = pool.tick >= POOL_TICK;
+        if (bites) pool.tick -= POOL_TICK;
+        for (size_t i = 0; i < actors_.size(); ++i) {
+            Actor& o = actors_[i];
+            if (!o.alive() || o.instance || length(flat(o.anim.pos) - flat(pool.pos)) > pool.radius || std::abs(o.anim.pos.y - pool.pos.y) > POOL_REACH_UP) continue;
+            if (const EnemyDef* def = enemyDef(o); def && def->faction == pool.faction) o.enemy.poolMend = std::max(o.enemy.poolMend, pool.mend);
+            if (!bites || o.faction != Faction::Player || o.anim.airborne) continue;
+            if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK, 1.0f, false);
+            afflict(o, pool.slow, POOL_SLOW_SECONDS, 0, flat(pool.pos));
+        }
+    }
+    std::erase_if(pools_, [](const EnemyPool& p) { return p.left <= 0; });
 }
 
 void WorldSim::updateTraps(float dt) {

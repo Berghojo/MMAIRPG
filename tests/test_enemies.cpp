@@ -19,8 +19,9 @@ using namespace mm;
 namespace {
 
 constexpr float TICK = 1.0f / 60.0f;
+constexpr float CANAL_SURFACE = 3.4f;
 
-const game::EnemyCatalog& rustjacks() {
+const game::EnemyCatalog& definitions() {
     static const game::EnemyCatalog catalog = [] {
         std::vector<std::string> problems;
         game::EnemyCatalog loaded = game::loadEnemyCatalog(game::resolveAssetDir("enemies"), problems);
@@ -46,10 +47,10 @@ struct Arena {
     explicit Arena(uint32_t seed = 7, game::ClassId cls = game::ClassId::Klinge)
         : sim(hf, seed, [](float, float, float, std::vector<Collider>&) {}) {
         sim.enemyGroupsTarget = 0;
-        sim.setEnemies(&rustjacks());
+        sim.setEnemies(&definitions());
         sim.spawnPlayer("Held", {0, 0}, cls);
     }
-    int spawn(const char* id, Vec2 at, bool hidden = false) { return sim.spawnEnemy(rustjacks().enemyIndex(id), at, hidden); }
+    int spawn(const char* id, Vec2 at, bool hidden = false) { return sim.spawnEnemy(definitions().enemyIndex(id), at, hidden); }
     void run(float seconds, const game::PlayerInput& in = {}) {
         for (int i = 0; i < int(seconds / TICK); ++i) {
             sim.update(TICK, in);
@@ -81,18 +82,18 @@ void slay(Arena& arena, int id) {
 
 }  // namespace
 
-TEST("Gegner: Rostbuben-Definitionen laden fehlerfrei und vollstaendig") {
-    const game::EnemyCatalog& c = rustjacks();
-    CHECK_EQ(int(c.enemies.size()), 4);
-    CHECK_EQ(int(c.factions.size()), 1);
-    const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron"};
-    const int levels[] = {2, 5, 8, 10};
+TEST("Gegner: Definitionen beider Fraktionen laden fehlerfrei und vollstaendig") {
+    const game::EnemyCatalog& c = definitions();
+    CHECK_EQ(int(c.factions.size()), 2);
+    CHECK_EQ(int(c.enemies.size()), 4 * int(c.factions.size()));
+    const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron", "mossling", "reedwalker", "bog_guardian", "mire_warden"};
+    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20};
     const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < int(std::size(ids)); ++i) {
         const game::EnemyDef* e = c.enemy(c.enemyIndex(ids[i]));
         CHECK(e != nullptr);
         CHECK_EQ(e->level, levels[i]);
-        CHECK(e->rank == ranks[i]);
+        CHECK(e->rank == ranks[i % 4]);
         CHECK(e->loot >= 0);
         CHECK(e->abilities.size() >= 3);
         const bool signature = std::any_of(e->abilities.begin(), e->abilities.end(), [](const auto& a) { return a.signature; });
@@ -100,7 +101,9 @@ TEST("Gegner: Rostbuben-Definitionen laden fehlerfrei und vollstaendig") {
         for (const auto& a : e->abilities) CHECK(game::skillAnimTiming(a.anim).length > 0);
     }
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("scrap_baron"))].phases.size()), 2);
-    CHECK_EQ(int(c.quests.size()), 4);
+    CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("mire_warden"))].phases.size()), 2);
+    CHECK_EQ(int(c.quests.size()), 4 * int(c.factions.size()));
+    for (const game::EnemyFaction& f : c.factions) CHECK(f.hideout >= 0);
 }
 
 TEST("Gegner: fehlerhafte Definitionen werden mit Fundstelle abgelehnt") {
@@ -119,7 +122,7 @@ TEST("Gegner: fehlerhafte Definitionen werden mit Fundstelle abgelehnt") {
 }
 
 TEST("Gegner: Werte aendern sich allein durch die Definitionsdatei") {
-    const std::string text = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "level": 3,
+    const std::string text = R"({"faction": {"id": "x", "name": "X"}, "props": [{"id": "crystal", "model": "k"}], "enemies": [{"id": "a", "name": "A", "model": "m", "level": 3,
         "rank": "elite", "archetype": "magic", "health": 321, "damage": 7, "run": 6.5,
         "attack": {"id": "h", "name": "H", "kind": "throw", "missile": "crystal", "anim": "scrap_toss", "windup": 0.4, "cooldown": 1, "range": [0, 12]}}]})";
     game::EnemyCatalog c;
@@ -136,7 +139,7 @@ TEST("Gegner: Werte aendern sich allein durch die Definitionsdatei") {
 }
 
 TEST("Gegner: Modelle haben drei Stufen, das Skelett und bleiben im Dreiecksbudget") {
-    for (const game::EnemyDef& e : rustjacks().enemies) {
+    for (const game::EnemyDef& e : definitions().enemies) {
         const std::string path = game::resolveAssetPath(e.model);
         CHECK(!path.empty());
         GlbAsset model;
@@ -216,7 +219,7 @@ TEST("Gegner: Spaeher haelt Abstand, wirft Kristalle und legt Fallen, die festha
     for (int i = 0; i < int(14.0f / TICK); ++i) {
         arena.sim.update(TICK, {});
         arena.sim.player().hp = arena.sim.player().maxHp;
-        for (const auto& p : arena.sim.projectiles()) thrown |= p.missile == game::EnemyMissile::Crystal;
+        for (const auto& p : arena.sim.projectiles()) thrown |= p.missile == definitions().propIndex("crystal");
         if (!arena.sim.traps().empty() && !trapped && arena.sim.traps()[0].arming <= 0) {
             arena.sim.player().anim.pos = arena.sim.traps()[0].pos;
             arena.sim.update(TICK, {});
@@ -231,7 +234,7 @@ TEST("Gegner: Spaeher haelt Abstand, wirft Kristalle und legt Fallen, die festha
 TEST("Gegner: Kesselschlag wird angekuendigt, trifft nach dem Ausholen und laesst sich ausweichen") {
     Arena arena(11, game::ClassId::Bollwerk);
     const int id = arena.spawn("boiler_bruiser", {3, 0});
-    const game::EnemyDef& def = *rustjacks().enemy(rustjacks().enemyIndex("boiler_bruiser"));
+    const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex("boiler_bruiser"));
     const int slam = abilityIndex(def, "kesselschlag");
     CHECK(slam > 0);
     arena.run(1.2f);
@@ -258,8 +261,8 @@ TEST("Gegner: Kesselschlag wird angekuendigt, trifft nach dem Ausholen und laess
 }
 
 TEST("Gegner: jede Faehigkeit jedes Rostbuben laeuft durch und hinterlaesst keinen haengenden Zustand") {
-    for (size_t e = 0; e < rustjacks().enemies.size(); ++e) {
-        const game::EnemyDef& def = rustjacks().enemies[e];
+    for (size_t e = 0; e < definitions().enemies.size(); ++e) {
+        const game::EnemyDef& def = definitions().enemies[e];
         for (size_t k = 0; k < def.abilities.size(); ++k) {
             Arena arena(uint32_t(100 + 10 * e + k));
             const float distance = std::max(1.5f, 0.5f * (def.abilities[k].range.min + std::min(def.abilities[k].range.max, 12.0f)));
@@ -283,7 +286,7 @@ TEST("Gegner: jede Faehigkeit jedes Rostbuben laeuft durch und hinterlaesst kein
 TEST("Gegner: Schrottbaron wechselt bei 66 und 33 Prozent die Phase und ruft Helfer") {
     Arena arena(5, game::ClassId::Bollwerk);
     const int id = arena.spawn("scrap_baron", {4, 0});
-    const int snatcher = rustjacks().enemyIndex("junk_snatcher");
+    const int snatcher = definitions().enemyIndex("junk_snatcher");
     auto live = [&](float seconds) {
         for (int i = 0; i < int(seconds / TICK); ++i) {
             arena.sim.player().hp = arena.sim.player().maxHp;
@@ -314,7 +317,7 @@ TEST("Gegner: Leben waechst mit der Gruppe in der Naehe") {
     group.sim.fillParty(5);
     const int single = alone.spawn("scrap_baron", {8, 0}), many = group.spawn("scrap_baron", {8, 0});
     alone.run(0.3f), group.run(0.3f);
-    const game::EnemyDef& def = *rustjacks().enemy(rustjacks().enemyIndex("scrap_baron"));
+    const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex("scrap_baron"));
     CHECK_NEAR(alone.sim.find(single)->maxHp, def.health, 0.5f);
     CHECK_NEAR(group.sim.find(many)->maxHp, def.health * (1.0f + 4.0f * def.partyHealth), 1.0f);
 }
@@ -324,7 +327,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
     Heightfield hf = flatGround();
     game::Ground ground;
     ground.hf = &hf;
-    for (const game::EnemyDef& e : rustjacks().enemies) {
+    for (const game::EnemyDef& e : definitions().enemies) {
         GlbAsset asset;
         CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
         const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
@@ -345,7 +348,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
             std::vector<Mat4> reference;
             computeWorld(human.skel, pose, root, reference);
             CHECK_NEAR(lowest, std::min(reference[size_t(human.foot[0])].m[13], reference[size_t(human.foot[1])].m[13]), 0.01f);
-            CHECK(world[size_t(rig.find("head"))].m[13] > 10.0f + 0.9f * e.scale);
+            CHECK(world[size_t(rig.find("head"))].m[13] > 10.0f + 0.7f * e.scale);
             s.action = game::Action::Death;
             s.actionTime = game::actionDuration(game::Action::Death);
             animator.evaluate(s, ground, pose, root);
@@ -364,7 +367,7 @@ TEST("Gegner: Niederlage bringt Erfahrung, Beute und Stufenaufstieg") {
     CHECK(!arena.sim.find(id)->alive());
     CHECK(arena.sim.progress().level >= 5);
     CHECK(arena.sim.progress().coins >= 90);
-    CHECK(arena.sim.progress().items[size_t(rustjacks().itemIndex("baronsfaust"))] == 1);
+    CHECK(arena.sim.progress().items[size_t(definitions().itemIndex("baronsfaust"))] == 1);
     CHECK(arena.sim.gearScore() > gear + 0.07f);
     CHECK(arena.noticed(game::RewardNotice::Experience));
     CHECK(arena.noticed(game::RewardNotice::LevelUp));
@@ -398,32 +401,35 @@ TEST("Gegner: Lager im Aussenbezirk erscheinen nahe, stehen begehbar, werden abg
     sim.setAuthoredCollision(&data->collision);
     sim.setMap(map.get());
     sim.enemyGroupsTarget = 0;
-    sim.setEnemies(&rustjacks());
+    sim.setEnemies(&definitions());
     sim.spawnPlayer("Held", map->spawn);
     auto count = [&] { return std::count_if(sim.actors().begin(), sim.actors().end(), [](const auto& a) { return a.enemy.active(); }); };
     sim.update(TICK, {});
     CHECK_EQ(int(count()), 0);
     CHECK_EQ(int(sim.progress().quests[0].state), int(game::QuestProgress::Active));
-    for (const game::EnemyCamp& camp : rustjacks().camps) {
+    for (const game::EnemyCamp& camp : definitions().camps) {
         const Vec2 at = sim.findSpawn(camp.at.x, camp.at.y - 32.0f);
         sim.player().anim.pos = {at.x, map->spawnY, at.y};
         for (int i = 0; i < 40; ++i) sim.player().hp = sim.player().maxHp, sim.update(TICK, {});
         for (size_t s = 0; s < camp.spawns.size(); ++s) {
-            const auto found = std::find_if(sim.actors().begin(), sim.actors().end(), [&](const auto& a) { return a.enemy.camp >= 0 && rustjacks().camps[size_t(a.enemy.camp)].id == camp.id && a.enemy.spawn == int(s); });
+            const auto found = std::find_if(sim.actors().begin(), sim.actors().end(), [&](const auto& a) { return a.enemy.camp >= 0 && definitions().camps[size_t(a.enemy.camp)].id == camp.id && a.enemy.spawn == int(s); });
             CHECK(found != sim.actors().end());
             if (found == sim.actors().end()) continue;
             CHECK(length(found->home - camp.at - camp.spawns[s].at) < 9.0f);
             CHECK(std::abs(found->anim.pos.y - map->spawnY) < 2.0f);
+            CHECK(sim.floorAt(found->home) > CANAL_SURFACE + 0.8f);
         }
     }
-    const auto thief = std::find_if(sim.actors().begin(), sim.actors().end(), [](const auto& a) { return a.enemy.active() && a.enemy.camp == 3 && a.enemy.spawn == 1; });
+    const int lastCamp = int(definitions().camps.size()) - 1, lastSpawn = int(definitions().camps.back().spawns.size()) - 1;
+    auto isWatched = [&](const game::Actor& a) { return a.enemy.active() && a.enemy.camp == lastCamp && a.enemy.spawn == lastSpawn; };
+    const auto thief = std::find_if(sim.actors().begin(), sim.actors().end(), isWatched);
     CHECK(thief != sim.actors().end());
     const int fallen = thief->id;
-    const float respawn = rustjacks().enemies[size_t(thief->enemy.def)].respawn;
+    const float respawn = definitions().enemies[size_t(thief->enemy.def)].respawn;
     thief->threat.add(sim.player().id, 500.0f);
     thief->hp = 0.01f;
     thief->fx.bleedTime = 1.0f, thief->fx.bleed = 5.0f, thief->fx.bleedTick = 0.0f, thief->fx.bleedBy = sim.player().id;
-    auto standing = [&] { return std::any_of(sim.actors().begin(), sim.actors().end(), [&](const auto& a) { return a.enemy.camp == 3 && a.enemy.spawn == 1 && a.alive(); }); };
+    auto standing = [&] { return std::any_of(sim.actors().begin(), sim.actors().end(), [&](const auto& a) { return isWatched(a) && a.alive(); }); };
     sim.update(TICK, {});
     CHECK(!sim.find(fallen)->alive());
     float waited = 0;
@@ -433,4 +439,87 @@ TEST("Gegner: Lager im Aussenbezirk erscheinen nahe, stehen begehbar, werden abg
     sim.player().anim.pos = {map->spawn.x, map->spawnY, map->spawn.y - 200.0f};
     for (int i = 0; i < 30; ++i) sim.update(TICK, {});
     CHECK_EQ(int(count()), 0);
+}
+
+TEST("Gegner: Fraktionen laden nach Stufe und unbekannte Requisiten werden abgelehnt") {
+    const game::EnemyCatalog& c = definitions();
+    for (size_t f = 1; f < c.factions.size(); ++f) CHECK(c.factions[f - 1].maxLevel <= c.factions[f].minLevel);
+    const std::string bad = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "level": 3,
+        "rank": "elite", "archetype": "magic", "health": 321, "damage": 7,
+        "attack": {"id": "h", "name": "H", "kind": "throw", "missile": "fehlt", "anim": "scrap_toss", "windup": 0.4, "cooldown": 1, "range": [0, 12]}}]})";
+    game::EnemyCatalog fresh;
+    std::vector<std::string> problems;
+    CHECK(!game::addEnemyDefinitions(bad, fresh, problems));
+    CHECK(!problems.empty() && problems[0].find("missile") != std::string::npos);
+}
+
+TEST("Gegner: Moorzirkel waechst nach, sobald er eine Weile nicht getroffen wird") {
+    Arena arena;
+    const int moss = arena.spawn("mossling", {40, 0}), thief = arena.spawn("junk_snatcher", {-40, 0});
+    for (int id : {moss, thief}) arena.sim.find(id)->hp *= 0.5f, arena.sim.find(id)->regenDelay = 60.0f;
+    arena.run(2.0f);
+    CHECK_NEAR(arena.sim.find(moss)->hp, 0.5f * arena.sim.find(moss)->maxHp, 0.5f);
+    arena.run(6.0f);
+    CHECK(arena.sim.find(moss)->hp > 0.62f * arena.sim.find(moss)->maxHp);
+    CHECK_NEAR(arena.sim.find(thief)->hp, 0.5f * arena.sim.find(thief)->maxHp, 0.5f);
+}
+
+TEST("Gegner: Sporenstoss hinterlaesst einen Pfuhl, der Helden bremst und verletzt und das Moor heilt") {
+    Arena arena;
+    const int id = arena.spawn("mossling", {1.5f, 0});
+    const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex("mossling"));
+    arena.run(1.2f);
+    CHECK(arena.sim.commandEnemy(id, abilityIndex(def, "sporenstoss")));
+    for (int i = 0; i < int(4.0f / TICK) && arena.sim.pools().empty(); ++i) arena.sim.update(TICK, {});
+    CHECK_EQ(int(arena.sim.pools().size()), 1);
+    if (arena.sim.pools().empty()) return;
+    const Vec3 pool = arena.sim.pools()[0].pos;
+    game::Actor& moss = *arena.sim.find(id);
+    moss.fx.stunTime = 20.0f;
+    moss.anim.pos = pool;
+    moss.hp = 0.4f * moss.maxHp;
+    const float wounded = moss.hp;
+    arena.sim.player().fx = {};
+    arena.sim.player().anim.pos = pool + Vec3{1.6f, 0, 0};
+    const float before = arena.sim.player().hp;
+    arena.run(1.6f);
+    CHECK(arena.sim.player().hp < before);
+    CHECK(arena.sim.player().fx.slow > 0.2f);
+    CHECK(arena.sim.find(id)->hp > wounded);
+    arena.run(7.0f);
+    CHECK(std::none_of(arena.sim.pools().begin(), arena.sim.pools().end(), [&](const auto& p) { return length(p.pos - pool) < 0.01f; }));
+}
+
+TEST("Gegner: Schilfgaenger segnet nur verletzte Verbuendete der eigenen Fraktion") {
+    Arena arena;
+    const int healer = arena.spawn("reedwalker", {12, 0}), guard = arena.spawn("bog_guardian", {14, 4}), thief = arena.spawn("junk_snatcher", {14, -4});
+    const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex("reedwalker"));
+    const int blessing = abilityIndex(def, "moossegen");
+    CHECK(blessing > 0);
+    for (int id : {guard, thief}) arena.sim.find(id)->hp *= 0.4f;
+    CHECK(arena.sim.commandEnemy(healer, blessing));
+    for (int i = 0; i < int(5.0f / TICK) && arena.sim.find(guard)->enemy.mendTime <= 0; ++i) arena.sim.update(TICK, {});
+    CHECK(arena.sim.find(guard)->enemy.mendTime > 0);
+    CHECK_EQ(arena.sim.find(thief)->enemy.mendTime, 0.0f);
+    CHECK_NEAR(arena.sim.find(guard)->enemy.mend, def.abilities[size_t(blessing)].mend / def.abilities[size_t(blessing)].duration, 1e-4f);
+}
+
+TEST("Gegner: kurze Beine machen kuerzere Schritte") {
+    Arena arena;
+    const int moss = arena.spawn("mossling", {40, 0});
+    const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex("mossling"));
+    CHECK(def.stride < 0.8f);
+    float travelled = 0, cycles = 0;
+    arena.sim.find(moss)->threat.add(arena.sim.player().id, 500.0f);
+    arena.sim.find(moss)->enemy.mode = game::EnemyMode::Fight;
+    for (int i = 0; i < 120; ++i) {
+        const game::Actor before = *arena.sim.find(moss);
+        arena.sim.update(TICK, {});
+        const game::Actor& after = *arena.sim.find(moss);
+        travelled += length(after.anim.pos - before.anim.pos);
+        const float step = after.anim.walkPhase - before.anim.walkPhase;
+        cycles += step < -0.5f ? step + 1.0f : std::max(step, 0.0f);
+    }
+    CHECK(cycles > 0.5f);
+    CHECK(travelled / cycles < 2.4f);
 }

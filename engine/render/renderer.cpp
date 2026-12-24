@@ -39,27 +39,39 @@ GpuTexture makeTarget(int w, int h, gl::GLenum fmt, gl::GLenum filter = gl::LINE
     return GpuTexture(d);
 }
 
-// Ground telegraphs: one quad per marker, shape and fill evaluated per pixel, drawn additively.
-const std::string MARKER_VS = glsl::HEADER + R"(
-uniform vec4 u_m0;  // centre xyz, extent
-out vec2 v_local;
+constexpr int MARKER_BOX_VERTICES = 14;
+const std::string MARKER_REACH = R"(
+float markerHalfHeight(float radius) { return 1.2 + 0.12 * radius; }
+)";
+const std::string MARKER_VS = glsl::HEADER + MARKER_REACH + R"(
+uniform vec4 u_m0;
 void main() {
-  vec2 c = vec2[](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0))[gl_VertexID];
-  v_local = c * u_m0.w;
-  gl_Position = u_viewProj * vec4(u_m0.xyz + vec3(v_local.x, 0.06, v_local.y), 1.0);
+  int bit = 1 << gl_VertexID;
+  vec3 corner = vec3((0x287a & bit) != 0, (0x02af & bit) != 0, (0x31e3 & bit) != 0) * 2.0 - 1.0;
+  gl_Position = u_viewProj * vec4(u_m0.xyz + corner * vec3(u_m0.w, markerHalfHeight(u_m0.w), u_m0.w), 1.0);
 }
 )";
-const std::string MARKER_FS = glsl::HEADER + R"(
+const std::string MARKER_FS = glsl::HEADER + MARKER_REACH + R"(
+layout(binding = 3) uniform sampler2D u_depth;
 uniform vec4 u_m0;  // centre xyz, outer radius
 uniform vec4 u_m1;  // shape, inner radius, half angle, yaw
 uniform vec4 u_m2;  // colour rgb, progress
-in vec2 v_local;
 layout(location = 0) out vec4 o_color;
+const float LOWEST_FACING_UP = 0.45;
+vec3 groundUnderPixel() {
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(u_depth, 0));
+  vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7), 1.0);
+  return p.xyz / p.w;
+}
 void main() {
+  vec3 ground = groundUnderPixel();
+  vec3 facing = cross(dFdx(ground), dFdy(ground));
+  vec2 v_local = ground.xz - u_m0.xz;
   float R = u_m0.w, r = length(v_local);
   int shape = int(u_m1.x + 0.5);
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
-  float px = fwidth(r) * 1.5;
+  float px = min(fwidth(r) * 1.5, 0.3);
+  if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
   // signed distance to the shape boundary in metres (negative inside)
   float d = r - R;
   if (shape == 1) d = max(d, u_m1.y - r);
@@ -983,15 +995,22 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
         if (!markers.empty()) {
             gl::DepthMask(gl::FALSE_);
+            gl::Disable(gl::DEPTH_TEST);
+            gl::Enable(gl::CULL_FACE);
+            gl::CullFace(gl::FRONT);
+            depthCopy_.bind(3);
             marker_->use();
             gl::BindVertexArray(emptyVao_);
             for (const GroundMarker& m : markers) {
                 marker_->setVec4("u_m0", m.center.x, m.center.y, m.center.z, m.radius)
                     .setVec4("u_m1", float(m.shape), m.inner, m.halfAngle, m.yaw)
                     .setVec4("u_m2", m.color.x, m.color.y, m.color.z, std::clamp(m.progress, 0.0f, 1.0f));
-                gl::DrawArrays(gl::TRIANGLE_STRIP, 0, 4);
+                gl::DrawArrays(gl::TRIANGLE_STRIP, 0, MARKER_BOX_VERTICES);
                 gpuStats.drawCalls++;
             }
+            gl::CullFace(gl::BACK);
+            gl::Disable(gl::CULL_FACE);
+            gl::Enable(gl::DEPTH_TEST);
         }
         if (!particles.empty()) {
             particleData_.clear();

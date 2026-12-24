@@ -341,6 +341,13 @@ void addEnemyTimings(std::array<SkillAnimTiming, size_t(SkillAnim::Total)>& timi
     set(SkillAnim::CannonVolley, 0.9f, 0, 2.1f);
     set(SkillAnim::ScrapMagnet, 1.1f, 0, 2.1f);
     set(SkillAnim::Overpressure, 1.7f, 0, 2.8f);
+    set(SkillAnim::SporePuff, 0.75f, 0, 1.35f);
+    set(SkillAnim::ReedLash, 0.55f, 0, 1.15f);
+    set(SkillAnim::EyeBolt, 0.55f, 0, 1.05f);
+    set(SkillAnim::RootDrink, 1.6f, 0, 2.5f);
+    set(SkillAnim::GauntletSweep, 0.65f, 0, 1.35f);
+    set(SkillAnim::LanternRain, 1.1f, 0, 2.3f);
+    set(SkillAnim::RootGrasp, 1.2f, 0, 2.2f);
 }
 }  // namespace
 

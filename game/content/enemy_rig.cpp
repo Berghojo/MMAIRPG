@@ -25,7 +25,7 @@ int parentIndex(const EnemyRig& rig, const std::string& name) {
         const int parent = human.skel.bones()[size_t(h)].parent;
         return parent < 0 ? -1 : rig.find(human.skel.bones()[size_t(parent)].name);
     }
-    if (name == "sack") return rig.find("chest");
+    if (name == "sack" || name.rfind("dangle_", 0) == 0) return rig.find("chest");
     if (name.rfind("tail_", 0) == 0 && name != "tail_1") return rig.find("tail_" + std::to_string(std::stoi(name.substr(5)) - 1));
     return rig.find("pelvis");
 }
@@ -36,6 +36,7 @@ EnemyRig::Cloth clothOf(const std::string& name) {
     if (name == "coat_l") return EnemyRig::Cloth::CoatLeft;
     if (name == "coat_r") return EnemyRig::Cloth::CoatRight;
     if (name == "sack") return EnemyRig::Cloth::Sack;
+    if (name.rfind("dangle_", 0) == 0) return EnemyRig::Cloth::Dangle;
     return name.rfind("tail_", 0) == 0 ? EnemyRig::Cloth::Tail : EnemyRig::Cloth::None;
 }
 
@@ -75,6 +76,8 @@ Quat clothRotation(const EnemyRig::Joint& joint, const Stride& s) {
             return ry((0.10f + 0.10f * s.speed) * std::sin(s.time * 2.1f - lag) + 0.12f * s.speed * std::sin(s.gait - lag)) *
                    rx((joint.link == 1 ? 0.30f * s.speed : -0.08f * s.speed) + 0.05f * std::sin(s.time * 1.4f - lag));
         }
+        case EnemyRig::Cloth::Dangle:
+            return rz((0.05f + 0.12f * s.speed) * std::sin(s.time * 2.3f + joint.offset.x * 3.0f)) * rx((0.04f + 0.14f * s.speed) * std::sin(s.time * 1.9f + joint.offset.x));
         case EnemyRig::Cloth::Sack: return rz(0.05f * s.speed * std::sin(s.gait + 0.8f)) * rx(0.06f * s.speed * std::cos(s.gait * 2.0f));
         default: return {};
     }

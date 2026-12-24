@@ -16,7 +16,6 @@ namespace game {
 class EnemyView {
 public:
     static constexpr int LODS = 3;
-    enum class Prop : uint8_t { JunkPile, SnapTrap, ScrapLump, SignalCrystal, Count };
 
     void load(const EnemyCatalog& catalog, PbrAssetBank& bank, mm::MeshPool& pool);
     bool hasModel(const Actor& a) const;
@@ -33,15 +32,15 @@ private:
         const UploadedGlb* source = nullptr;
     };
     struct CampProp {
-        Prop prop = Prop::JunkPile;
+        int prop = -1;
         mm::Mat4 model;
         mm::Vec3 centre;
     };
-    void drawProp(Prop prop, const mm::Mat4& model, mm::Vec3 centre, const mm::Camera& camera, mm::Renderer& renderer) const;
+    void drawProp(int prop, const mm::Mat4& model, mm::Vec3 centre, const mm::Camera& camera, mm::Renderer& renderer) const;
     void placeCampProps(const WorldSim& sim, const std::string& map);
     static Model collect(const UploadedGlb* glb);
     std::vector<Model> models_;
-    std::array<Model, size_t(Prop::Count)> props_{};
+    std::vector<Model> props_;
     std::vector<CampProp> campProps_;
     std::string placedFor_;
     std::vector<mm::Mat4> world_;

@@ -13,11 +13,12 @@ constexpr float EFFECT_METRES = 60.0f;
 constexpr float PREVIEW_SPACING = 1.35f;
 constexpr const char* EVERY_MOTION = "alle";
 constexpr int PREVIEW_ID = -500;
-constexpr Vec3 STEAM{0.82f, 0.84f, 0.86f}, EMBER{1.0f, 0.5f, 0.16f}, CRYSTAL{0.35f, 0.72f, 1.0f};
+constexpr float POOL_FADE_SECONDS = 1.2f;
+constexpr float POOL_BUBBLES = 0.12f;
 
 bool venting(SkillAnim anim) {
     return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
-           anim == SkillAnim::BoilerSlam;
+           anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp;
 }
 
 struct PreviewMotion {
@@ -76,15 +77,34 @@ void Game::addEnemies() {
         m.progress = trap.arming > 0 ? 0.2f : 1.0f;
         renderer_->markers.push_back(m);
     }
+    for (const EnemyPool& pool : sim_->pools()) {
+        const float fade = std::min({1.0f, pool.left / POOL_FADE_SECONDS, (pool.total - pool.left) / (0.3f * POOL_FADE_SECONDS)});
+        GroundMarker m;
+        m.center = pool.pos;
+        m.radius = pool.radius * (0.7f + 0.3f * fade);
+        m.color = enemyCatalog().factions[size_t(pool.faction)].pools * std::max(fade, 0.0f);
+        m.progress = 1.0f;
+        renderer_->markers.push_back(m);
+    }
 }
 
 void Game::updateEnemyEffects() {
     for (const Projectile& p : sim_->projectiles()) {
-        if (p.missile == EnemyMissile::Crystal) sparks_.push_back({p.pos, {0, 0.3f, 0}, 0.3f, 0, 0.07f, CRYSTAL, true, -0.2f});
+        if (p.missile < 0) continue;
+        const EnemyPropDef& look = enemyCatalog().props[size_t(p.missile)];
+        if (look.light > 0) sparks_.push_back({p.pos, {0, 0.3f, 0}, 0.3f, 0, 0.07f, look.colour, true, -0.2f});
+    }
+    for (const EnemyPool& pool : sim_->pools()) {
+        if (fx_.range(0, 1) > double(POOL_BUBBLES * pool.radius) || length(pool.pos - camera_.eye) > EFFECT_METRES) continue;
+        const float angle = float(fx_.range(0, 2 * PI)), reach = pool.radius * std::sqrt(float(fx_.range(0, 1)));
+        const Vec3 at = pool.pos + Vec3{std::sin(angle) * reach, 0.05f, std::cos(angle) * reach};
+        sparks_.push_back({at, {0, float(fx_.range(0.3, 0.9)), 0}, float(fx_.range(0.6, 1.2)), 0, 0.05f, enemyCatalog().factions[size_t(pool.faction)].pools, true, -0.3f});
     }
     for (const Actor& a : sim_->actors()) {
         const EnemyDef* def = sim_->enemyDef(a);
         if (!def || !a.alive() || a.enemy.hidden() || length(a.anim.pos - camera_.eye) > EFFECT_METRES) continue;
+        const EnemyFaction& faction = enemyCatalog().factions[size_t(def->faction)];
+        const Vec3 fumes = faction.fumes, embers = faction.sparks;
         const float scale = a.anim.scale;
         const Vec3 ahead{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)};
         const Vec3 boiler = a.anim.pos + Vec3{0, 1.25f * scale, 0} - ahead * (0.25f * scale);
@@ -94,12 +114,12 @@ void Game::updateEnemyEffects() {
             continue;
         }
         const bool stoker = def->towering();
-        if (stoker && fx_.range(0, 1) < 0.10) sparks_.push_back({boiler + Vec3{0, 0.45f * scale, 0}, {0, 0.9f, 0}, 1.1f, 0, 0.14f * scale, STEAM, false, -0.4f});
+        if (stoker && fx_.range(0, 1) < 0.10) sparks_.push_back({boiler + Vec3{0, 0.45f * scale, 0}, {0, 0.9f, 0}, 1.1f, 0, 0.14f * scale, fumes, false, -0.4f});
         if (a.anim.action != Action::Skill || !venting(a.anim.skillAnim)) continue;
         const float since = a.anim.actionTime - skillAnimTiming(a.anim.skillAnim).release;
         if (since < 0) {
             if (fx_.range(0, 1) < 0.35)
-                sparks_.push_back({boiler, Vec3{float(fx_.range(-1.2, 1.2)), float(fx_.range(0.6, 2.0)), float(fx_.range(-1.2, 1.2))}, 0.35f, 0, 0.05f, EMBER, true, 3.0f});
+                sparks_.push_back({boiler, Vec3{float(fx_.range(-1.2, 1.2)), float(fx_.range(0.6, 2.0)), float(fx_.range(-1.2, 1.2))}, 0.35f, 0, 0.05f, embers, true, 3.0f});
             continue;
         }
         if (since > 0.7f) continue;
@@ -107,7 +127,7 @@ void Game::updateEnemyEffects() {
         for (int k = 0; k < 4; ++k) {
             const float angle = ring ? float(fx_.range(0, 2 * PI)) : a.anim.yaw + float(fx_.range(-0.6, 0.6));
             const Vec3 out{std::sin(angle), float(fx_.range(0.05, 0.4)), std::cos(angle)};
-            sparks_.push_back({a.anim.pos + Vec3{0, 0.9f * scale, 0} + out * 0.5f, out * float(fx_.range(3.5, 7.0)), float(fx_.range(0.4, 0.8)), 0, 0.26f * scale, STEAM, false, -0.5f});
+            sparks_.push_back({a.anim.pos + Vec3{0, 0.9f * scale, 0} + out * 0.5f, out * float(fx_.range(3.5, 7.0)), float(fx_.range(0.4, 0.8)), 0, 0.26f * scale, fumes, false, -0.5f});
         }
     }
 }

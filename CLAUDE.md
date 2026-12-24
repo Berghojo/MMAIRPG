@@ -178,7 +178,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`
-  (kinds, telegraphs, traps, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
   `Action::Skill` with `SkillAnim` values after `SkillAnim::Count` (`enemy_anim.cpp`); `EnemyState::rate` stretches the wind-up so the
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
   humanoid pose and grounds the feet), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in

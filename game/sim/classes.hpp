@@ -66,6 +66,13 @@ enum class SkillAnim : uint8_t {
     CannonVolley,
     ScrapMagnet,
     Overpressure,
+    SporePuff,
+    ReedLash,
+    EyeBolt,
+    RootDrink,
+    GauntletSweep,
+    LanternRain,
+    RootGrasp,
     Total
 };
 

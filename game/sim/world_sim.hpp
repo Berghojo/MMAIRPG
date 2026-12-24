@@ -109,6 +109,10 @@ struct EnemyState {
     int routeStop = 0;
     float sleep = 0;
     float homeYaw = 0;
+    float unharmed = 0;
+    float mend = 0, mendTime = 0;
+    float poolMend = 0;
+    float mendTick = 0;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
@@ -120,7 +124,16 @@ struct EnemyTrap {
     float yaw = 0;
     float radius = 1, arming = 0.6f, left = 20;
     float damage = 5, slow = 0, slowTime = 0;
-    EnemyMissile look = EnemyMissile::Trap;
+    int look = -1;
+};
+
+struct EnemyPool {
+    int owner = 0;
+    int faction = 0;
+    mm::Vec3 pos;
+    float radius = 3, left = 6, total = 6;
+    float damage = 0, slow = 0, mend = 0;
+    float tick = 0;
 };
 
 struct RewardNotice {
@@ -283,7 +296,7 @@ struct Projectile {
     float speed = 34, left = 20, damage = 10, threat = 1;
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
     int skill = -1;           // class skill slot of the owner that threw it (-1: a basic-attack shot)
-    EnemyMissile missile = EnemyMissile::None;
+    int missile = -1;
     bool hitsAllies = false;  // healing throws burst on party members too
     std::vector<int> hits;    // piercing shots: bodies already passed
 };
@@ -313,7 +326,8 @@ struct Telegraph {
     bool soak = false;
     int skill = -1;           // a thrown class skill of the owner: lands (WorldSim::landSkill) when the wind-up ends
     float slow = 0, slowTime = 0, knockback = 0;
-    EnemyMissile missile = EnemyMissile::None;
+    int missile = -1;
+    EnemyPoolSpec pool;
     float flight = 0;
     mm::Vec3 launch;
 
@@ -458,6 +472,7 @@ public:
     int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, int camp = -1, int spawn = -1);
     bool commandEnemy(int actorId, int ability);
     const std::vector<EnemyTrap>& traps() const { return traps_; }
+    const std::vector<EnemyPool>& pools() const { return pools_; }
     const HeroProgress& progress() const { return progress_; }
     const std::vector<RewardNotice>& notices() const { return notices_; }
     const std::string& announcement() const { return announcement_; }
@@ -623,6 +638,11 @@ private:
     void plantTraps(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
     void rallyAllies(Actor& a, const EnemyAbility& ability);
     void updateTraps(float dt);
+    void spillPool(const Telegraph& t);
+    void updatePools(float dt);
+    void mendAllies(Actor& a, const EnemyAbility& ability);
+    bool allyNeedsMending(const Actor& a, const EnemyAbility& ability) const;
+    void regenerateEnemy(Actor& a, const EnemyDef& def, float dt);
     void afflict(Actor& target, float slow, float slowTime, float knockback, mm::Vec2 from);
     bool enemyFlinches(Actor& target, float amount);
     float enemyDamageTaken(Actor& target);
@@ -648,6 +668,7 @@ private:
     std::vector<CampSlot> campSlots_;
     std::vector<PendingSpawn> pendingSpawns_;
     std::vector<EnemyTrap> traps_;
+    std::vector<EnemyPool> pools_;
     std::vector<RewardNotice> notices_;
     std::vector<mm::Vec2> enemyPoints_;
     std::vector<int> enemyIds_;
