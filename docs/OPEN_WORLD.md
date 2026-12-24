@@ -3,88 +3,112 @@
 Status: proposal, nothing in here is built yet. "Open world" means free play inside the district maps
 (docs/KARTEN.md), as opposed to the instances (Undercity, reactor raid).
 
+## Decisions so far
+
+- The world will be **shared** between players later. Until then: solo with bots, built so it carries over.
+- **Random, replayable events** are what make the districts feel alive.
+- **Cities are not safe spaces.** Events happen in the streets too.
+- **Non-linear side quests** run next to them.
+
 ## Where we stand
 
 | Exists | Missing |
 | --- | --- |
-| Seven large hand-built districts, linked by trains and lifts | A reason to go to six of them |
-| Data-driven enemies (camps, abilities, phases, loot) | Only one faction, 4 camps, all in the Aussenbezirk |
-| 4 quests, started automatically, "kill" or "collect" | Choice, variety, anything repeatable |
-| XP up to level 60, Kronen, materials, gear | Kronen and materials cannot be spent; gear only adds a damage factor, unrelated to the equippable items |
-| Townsfolk with schedules and guards, walking machine, steam boost | None of them matter for play |
-| | Saving: progress is lost when the game closes |
+| Seven large hand-built districts, linked by trains and lifts | A reason to go to most of them |
+| Data-driven enemies (camps, abilities, phases, loot) | One faction, 4 camps, all in the Aussenbezirk |
+| Townsfolk with schedules who flee and call for help, guards who fight | Enemies are kept out of the city, so none of that is seen |
+| 4 quests in a fixed chain, "kill" or "collect" | Events, choices, anything repeatable |
+| XP up to level 60, Kronen, materials, gear | Nothing to spend them on, no saving |
+| Walking machine, steam boost | Neither matters for play |
 
-## Goal
+## Loop
 
-A session of 20 to 40 minutes, alone with bots, that ends with something kept.
+    walk a district -> something happens -> join in -> reward
+    -> follow a lead it left behind (side quest) -> spend the reward -> go further
 
-    pick a district -> take contracts -> travel, find things on the way -> fight -> reward
-    -> spend it in the workshop -> a harder district, a higher keystone, the raid
+## Events
 
-## Pillars
+An **event** is a small story with a place, a start, stages and an end. A **director** per district starts them.
 
-1. **Contracts (the thing to do).** A board in each district offers 3 contracts; finishing one draws a new one.
-   They replace the fixed quest chain as the repeatable source, the Rostbuben chain stays as the story line.
-   - *Hunt*: kill n of an enemy (exists).
-   - *Salvage*: collect drops (exists).
-   - *Wanted*: a named elite with one extra ability, somewhere in the district.
-   - *Defend*: hold a steam pump against 3 waves.
-   - *Escort*: bring a porter automaton with a load across the district.
-   - *Courier*: timed run; rooftops and steam boost are the short cut.
-2. **Camps (where the fights are).** Hand-placed, respawning, one faction per district. A cleared camp stays
-   cleared for a while and shows as such on the map.
-3. **Street events (surprise).** Every few minutes something starts near the player: a burst steam main
-   (close 3 valves while scavengers come), a raid on a market (townsfolk flee, guards help), a supply wagon to
-   ambush. Shown on the minimap, gone if ignored.
-4. **District unrest (the arc).** Contracts and events lower a district's unrest from 100 to 0. At 0 the faction
-   leader appears as a district boss. Beating them calms the district, unlocks the next one and a new shop tier.
-5. **Exploration (the reason to look up).** Aether shards on roofs, towers and skybridges, reached with jump and
-   steam boost. Each district has a fixed, hand-placed set; sets give permanent bonuses (steam capacity, energy).
-6. **World boss.** The walking machine stops being scenery: an occasional event where its legs are broken one by
-   one before the boiler can be reached.
+### Rules
 
-## Rewards
+- Placed on hand-picked sites (market, bridge, pump house, farmstead), picked at random; never the same event
+  or site twice in a row.
+- About 2 to 4 running per district, at least one within a few hundred metres of a player.
+- Announced in the world first: whistle, smoke, fleeing townsfolk, shouting. The minimap marker follows.
+- They run without the player. Ignoring one lets it fail, with a visible but temporary result (stall burnt,
+  lamps out, a street blocked, a vendor gone for a while).
+- Stages can branch: saving the wagon leads to an escort, losing it to a chase.
+- Joining late is fine. Everyone who contributed (damage, healing, objective) gets their own reward.
+- Enemy count and health scale with the players and bots on the spot.
 
-- **Kronen** buy gear and cosmetics at district vendors.
-- **Materials** upgrade an owned piece at a workshop (3 to 5 steps).
-- **Gear** becomes real equippable items with `ItemStats` and a visible look, replacing the hidden damage
-  factor. The class sets (copper, night steel, royal gold) are the long-term targets.
-- **Levels** unlock districts by recommendation, not by a wall.
-- **Saved**: level, XP, Kronen, items, equipment, contracts, unrest, shards.
+### First set
 
-## Districts
+| Event | Where | What happens |
+| --- | --- | --- |
+| Market raid | city | Scavengers hit the stalls, townsfolk flee, guards hold out; drive them off |
+| Burst main | city | Steam fills a street; close 3 valves while looters move in |
+| Thief on the roofs | city | Chase a courier across rooftops with the steam boost, no fight needed |
+| Runaway porter | city | A porter automaton goes berserk; stop it, or repair it while it walks |
+| Night of lamps | city, at night | Lamps go out street by street; escort the lamplighter |
+| Supply wagon | fields | Escort it, or take it back if it is lost |
+| Barn fire | fields | Carry water, free the farmers, beat the arsonists |
+| Walking machine goes wild | any with a route | Rare, large: break its legs, then the boiler; needs a crowd |
 
-| District | Level | Role | Faction (working title) |
-| --- | --- | --- | --- |
-| Innenstadt | any | Safe hub: vendors, workshop, board | none |
-| Aussenbezirk | 1-10 | Start, open fields | Rostbuben (exists) |
-| Hafenviertel | 10-18 | Cargo, ambushes on wagons | Smugglers |
-| Industriebezirk | 18-26 | Pumps to defend, way into the Undercity | Foundry strikers |
-| Die Tiefe | 26-34 | Narrow, vertical | Canal rats |
-| Wissenschaftsbezirk | 34-42 | Runaway machines, turrets | Rogue automatons |
-| Atoxic | 42+ | Hardest, way to the reactor raid | Reactor cult |
+Time of day and recent events weight the choice (more raids at night, looters after a burst main).
+
+## Cities under attack
+
+- Attackers come from somewhere believable: manholes, the canal, a train, rooftops. No spawning in plain sight.
+- Townsfolk flee and guards fight (both exist). Townsfolk cannot die, they cower and get up again.
+- The only calm spots are small: the lift and station halls where players arrive. Vendors are in the streets
+  and close their stall while an event is next to them.
+
+## Side quests
+
+Found in the world, not taken from a list: a townsperson who stops you, a note on a looted enemy, a locked
+cellar, something left after an event.
+
+- A quest is a **graph of steps**, not a chain. Several are open at once, in any order.
+- Most have at least two ways through (fight, sneak over the roofs, pay, ask the right person) and two outcomes.
+- Leads cross districts but never block: a dead end has another door.
+- Choices change what **you** get and hear (reward, dialogue, follow-up lead), not the shared streets.
+
+Example, "Der verschwundene Laternenanzuender": start by hearing his wife at the market, or by finding his pole
+after "Night of lamps". Ask at the tavern, follow the oil trail, or question a captured scavenger. He owes the
+Rostbuben money: pay, free him by force, or get him out over the roofs. Each ending opens a different lead.
+
+The existing Rostbuben chain stays as the introduction.
+
+## Rewards and progress
+
+- XP, Kronen and materials from events and quests; personal loot.
+- A vendor and a workshop to spend them; looted gear becomes equippable items with a look.
+- **District unrest**, shared by everyone: successful events lower it, failed ones raise it. At 0 the faction
+  leader appears as a district boss; afterwards it climbs again, so districts stay replayable.
+- Saved per character: level, items, Kronen, quest steps.
+
+## Built for a shared world
+
+- The simulation decides everything (`game/sim`), clients only show it. No rule in the client.
+- Events belong to the district, quests belong to the character.
+- Nothing assumes one hero. Today `actors_[0]` and a single `HeroProgress` in `WorldSim` do, so progress has to
+  move to each player before quests are built on top of it.
+- Director randomness comes from `mm::Rng` and sim time: testable, reproducible.
+- Contribution counts from the start, even while the only others are bots.
 
 ## Build order
 
 Each step is playable on its own.
 
-1. **Keep and spend:** save file, one vendor, one workshop, loot turned into real items.
-2. **Contracts:** board, Hunt / Salvage / Wanted / Defend, map markers, more camps in the Aussenbezirk.
-3. **Events and unrest:** two street events, the unrest meter, the Schrottbaron as first district boss.
-4. **Exploration:** shards and their bonuses in the Aussenbezirk and Innenstadt.
-5. **Second district:** Hafenviertel with its faction, which shows that a district is now mostly content.
-6. Later: Escort, Courier, the walking machine, the remaining districts.
+1. **Events, first slice:** director, event definitions (`assets/events/<district>.json`), enemies allowed into
+   the city, marker and objective display. Market raid and burst main in the Innenstadt, supply wagon in the
+   Aussenbezirk. Rewards are the XP and Kronen that exist.
+2. **Keep and spend:** progress per player, save file, vendor, workshop, real item drops.
+3. **Side quests:** quest graph, talk prompt with choices (today E only opens doors, lifts and chests), 3 quests.
+4. **More life:** more events, branching stages, traces of failed events, unrest and district boss.
+5. **Districts:** one faction after another.
+6. **Shared world:** transport and server on top of `combat_net`.
 
-## Technical notes
-
-- Rules live in `game/sim` and `game/content` (no GL), driven by `mm::Rng` and sim time, so they stay testable
-  and can later run on the server. The client only draws markers and panels.
-- Contracts, events and unrest are data (`assets/world/<district>.json`), loaded strictly like the enemy files.
-- New faction models follow the Blender workflow in CLAUDE.md and are the most expensive part per district.
-  Steps 1 to 4 need only a few hand-made props (board, valve, pump, shard).
-
-## Open decisions
-
-1. Who is this for first: solo with bots (assumed here), or shared world with other players?
-2. Is step 1 (save, shop, items) the right start, or should there be more to do before there is more to keep?
-3. Does unrest come back over time (districts stay replayable) or stay at 0 (a campaign that ends)?
+New faction models are likely the most expensive part per district. Until then the Rostbuben and the existing
+street thugs, canal rats and automatons fill the city events.
