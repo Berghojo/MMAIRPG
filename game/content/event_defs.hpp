@@ -7,7 +7,7 @@
 
 namespace game {
 
-enum class EventGoal : uint8_t { Defend, Valves, Escort, Hunt };
+enum class EventGoal : uint8_t { Defend, Valves, Escort, Hunt, Collect, Hold, Chase, Jump };
 
 struct WaveMember {
     int enemy = -1;
@@ -22,9 +22,12 @@ struct EventWave {
 };
 
 struct EventStage {
-    std::string id, text;
+    std::string id, text, alias;
     EventGoal goal = EventGoal::Defend;
     float time = 240;
+    float amount = 0;
+    float flee = 0;
+    bool gentle = false;
     std::vector<EventWave> waves;
     int next = -1, fallback = -1;
 };

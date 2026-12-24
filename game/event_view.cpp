@@ -32,11 +32,16 @@ std::vector<Nearby> nearestFirst(const WorldSim& sim, Vec2 hero) {
 
 std::string progressText(const WorldEvent& e, const EventStage& stage) {
     char text[96];
+    const double left = double(stage.time - e.stageTime);
+    const int done = int(std::count(e.turned.begin(), e.turned.end(), 1));
     if (!e.engaged) std::snprintf(text, sizeof(text), "noch %.0f s", double(e.patienceLeft));
-    else if (stage.goal == EventGoal::Valves)
-        std::snprintf(text, sizeof(text), "Ventile %d / %zu   %.0f s", int(std::count(e.turned.begin(), e.turned.end(), 1)), e.turned.size(),
-                      double(stage.time - e.stageTime));
-    else std::snprintf(text, sizeof(text), "Welle %d / %zu   %.0f s", e.wavesSpawned, stage.waves.size(), double(stage.time - e.stageTime));
+    else if (stage.goal == EventGoal::Valves) std::snprintf(text, sizeof(text), "Ventile %d / %zu   %.0f s", done, e.turned.size(), left);
+    else if (stage.goal == EventGoal::Collect) std::snprintf(text, sizeof(text), "Eingefangen %d / %zu   %.0f s", done, e.turned.size(), left);
+    else if (stage.goal == EventGoal::Jump) std::snprintf(text, sizeof(text), "Huepfer %.0f / %.0f   %.0f s", double(e.count), double(stage.amount), left);
+    else if (stage.goal == EventGoal::Hold) std::snprintf(text, sizeof(text), "Bewacht %.0f / %.0f s   %.0f s", double(e.count), double(stage.amount), left);
+    else if (stage.goal == EventGoal::Chase) std::snprintf(text, sizeof(text), "Er entwischt in %.0f s", left);
+    else if (stage.goal == EventGoal::Escort && stage.gentle) std::snprintf(text, sizeof(text), "Nicht rennen!   %.0f s", left);
+    else std::snprintf(text, sizeof(text), "Welle %d / %zu   %.0f s", e.wavesSpawned, stage.waves.size(), left);
     return text;
 }
 
@@ -84,7 +89,14 @@ void Game::submitEventProps() {
                 renderer_->pbrItems.push_back(item);
             }
         };
-        if (!site.path.empty()) {
+        const EventGoal goal = def.stages[size_t(e.stage)].goal;
+        if (goal == EventGoal::Chase) continue;
+        if (goal == EventGoal::Collect) {
+            for (size_t i = 0; i < e.items.size(); ++i)
+                if (!e.turned[i]) place(e.items[i], float(i));
+        } else if (goal == EventGoal::Hold || goal == EventGoal::Jump) {
+            place(site.at, 0);
+        } else if (!site.path.empty()) {
             const Vec2 at = sim_->eventFocus(e);
             const Vec2 heading = site.at + site.path.back() - at;
             place(at, std::atan2(heading.x, heading.y));
@@ -116,6 +128,16 @@ void Game::drawEventMarkers(const hud::Kit& K) {
             for (const Vec2& o : site.objectives) mark(site.at + o, "SCHUETZEN", hud::GOLD);
         } else if (goal == EventGoal::Escort) {
             mark(sim_->eventFocus(e), "WAGEN", hud::GOLD);
+        } else if (goal == EventGoal::Collect) {
+            for (size_t i = 0; i < e.items.size(); ++i)
+                if (!e.turned[i]) mark(e.items[i], "FANG MICH", hud::GOLD);
+        } else if (goal == EventGoal::Hold) {
+            mark(sim_->eventFocus(e), "BEWACHEN", hud::GOLD);
+        } else if (goal == EventGoal::Jump) {
+            mark(sim_->eventFocus(e), "HUEPF!", hud::GOLD);
+        } else if (goal == EventGoal::Chase) {
+            for (const int id : e.actors)
+                if (const Actor* thief = sim_->find(id); thief && thief->alive()) mark({thief->anim.pos.x, thief->anim.pos.z}, "DIEB", hud::HOSTILE);
         }
     }
     if (sim_->nearbyValve(hero) != 0) {

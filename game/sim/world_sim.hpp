@@ -134,6 +134,8 @@ struct EnemyState {
     float homeYaw = 0;
     int event = 0;
     mm::Vec2 objective;
+    bool fleeing = false;
+    int waypoint = 0;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
@@ -161,6 +163,8 @@ struct WorldEvent {
     float patienceLeft = 0, stageTime = 0, presence = 0;
     float integrity = 0, maxIntegrity = 1;
     float travelled = 0;
+    float count = 0;
+    std::vector<mm::Vec2> items;
     int wavesSpawned = 0, wavesCleared = 0;
     std::vector<uint8_t> turned;
     std::vector<int> actors;
@@ -505,7 +509,7 @@ public:
     /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
     int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const;
 
-    void setEvents(const EventCatalog* catalog);
+    void setEvents(const EventCatalog* catalog, uint32_t directorSeed = 0);
     const EventCatalog* eventDefs() const { return eventDefs_; }
     const std::vector<WorldEvent>& worldEvents() const { return worldEvents_; }
     int startEvent(int def, int site);
@@ -673,6 +677,11 @@ private:
     void updateDirector(float dt);
     void updateEvent(WorldEvent& e, float dt);
     void updateEscort(WorldEvent& e, float dt);
+    void updateCollect(WorldEvent& e, float dt);
+    void updateHold(WorldEvent& e, float dt);
+    void cheerJump(const Actor& a);
+    void runAway(Actor& a, const EnemyDef& def, float dt);
+    const Actor* nearestPartyMember(mm::Vec2 at) const;
     void spawnWaves(WorldEvent& e);
     void spawnWave(WorldEvent& e, const EventWave& wave);
     void trackWaves(WorldEvent& e);
@@ -741,7 +750,8 @@ private:
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
     std::vector<float> siteRestUntil_;
-    int lastEventDef_ = -1, lastEventSite_ = -1;
+    int lastEventDef_ = -1, earlierEventDef_ = -1;
+    mm::Rng eventRng_{0};
     int nextEvent_ = 1;
     float directorTimer_ = 0;
     std::vector<PendingSpawn> pendingSpawns_;

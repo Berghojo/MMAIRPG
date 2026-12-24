@@ -30,6 +30,7 @@ constexpr float OBJECTIVE_REACH = 3.5f;
 constexpr float OBJECTIVE_SWING_SECONDS = 1.6f;
 constexpr float OBJECTIVE_DAMAGE_SHARE = 0.25f;
 constexpr float RAID_PACE = 0.6f;
+constexpr float CORNER_PATIENCE = 2.0f;
 
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -362,6 +363,10 @@ void WorldSim::thinkCampEnemy(Actor& a, float dt) {
         enemyGoHome(a, def, dt);
         return;
     }
+    if (e.fleeing) {
+        runAway(a, def, dt);
+        return;
+    }
     Actor* target = pickEnemyTarget(a, !a.threat.empty() ? def.leash : a.calm > 0 ? 0.0f : def.aggro);
     if (!target) {
         const bool wasFighting = e.mode == EnemyMode::Fight || e.mode == EnemyMode::Alert;
@@ -417,6 +422,25 @@ void WorldSim::raidObjective(Actor& a, const EnemyDef& def, float dt) {
     a.attackCooldown = OBJECTIVE_SWING_SECONDS;
     play(a, SkillAnim::ClawSwipe);
     event->integrity -= def.damage * OBJECTIVE_DAMAGE_SHARE;
+}
+
+void WorldSim::runAway(Actor& a, const EnemyDef& def, float dt) {
+    const auto event = std::find_if(worldEvents_.begin(), worldEvents_.end(), [&](const WorldEvent& e) { return e.id == a.enemy.event; });
+    if (event == worldEvents_.end() || event->def < 0) {
+        a.enemy.event = 0;
+        a.enemy.fleeing = false;
+        return;
+    }
+    const EventSite& site = eventDefs_->events[size_t(event->def)].sites[size_t(event->site)];
+    const auto corner = [&] { return site.at + site.objectives[size_t(a.enemy.waypoint) % site.objectives.size()]; };
+    if (length(corner() - flat(a.anim.pos)) < OBJECTIVE_REACH || a.stuckTime > CORNER_PATIENCE) {
+        ++a.enemy.waypoint;
+        a.stuckTime = 0;
+    }
+    a.enemy.objective = corner();
+    a.home = a.enemy.objective;
+    moveActor(a, steer(a, a.enemy.objective), def.run, dt, true);
+    watchProgress(a, true, dt);
 }
 
 bool WorldSim::enemyFlinches(Actor& target, float amount) {

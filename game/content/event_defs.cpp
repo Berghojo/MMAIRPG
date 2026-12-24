@@ -14,7 +14,8 @@ using namespace mm;
 
 namespace {
 
-const NameTable<EventGoal> GOALS{{"defend", EventGoal::Defend}, {"valves", EventGoal::Valves}, {"escort", EventGoal::Escort}, {"hunt", EventGoal::Hunt}};
+const NameTable<EventGoal> GOALS{{"defend", EventGoal::Defend}, {"valves", EventGoal::Valves}, {"escort", EventGoal::Escort}, {"hunt", EventGoal::Hunt},
+                                 {"collect", EventGoal::Collect}, {"hold", EventGoal::Hold},    {"chase", EventGoal::Chase},   {"jump", EventGoal::Jump}};
 
 std::vector<Vec2> readPoints(const JsonReader& r, const char* key) {
     std::vector<Vec2> out;
@@ -61,6 +62,10 @@ void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& even
         stage.text = s.text("text", true);
         s.choice("goal", stage.goal, GOALS, true);
         s.number("time", stage.time, 10.0f, 1800.0f);
+        s.number("amount", stage.amount, 1.0f, 600.0f);
+        s.number("flee", stage.flee, 0.0f, 5.0f);
+        s.flag("gentle", stage.gentle);
+        stage.alias = s.text("alias");
         for (const JsonReader& w : s.list("waves")) stage.waves.push_back(readWave(w, enemies));
         event.stages.push_back(stage);
     }
@@ -71,10 +76,20 @@ void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& even
     if (event.stages.empty()) r.complain("'stages' fehlt");
 }
 
+void checkStages(const JsonReader& r, const EventDef& event) {
+    for (const EventStage& stage : event.stages) {
+        const bool fights = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Hunt || stage.goal == EventGoal::Chase;
+        if (fights && stage.waves.empty()) r.complain("Stufe '" + stage.id + "' braucht 'waves'");
+        const bool counted = stage.goal == EventGoal::Hold || stage.goal == EventGoal::Jump;
+        if (counted && stage.amount <= 0) r.complain("Stufe '" + stage.id + "' braucht 'amount'");
+    }
+}
+
 void checkSites(const JsonReader& r, const EventDef& event) {
     for (const EventStage& stage : event.stages)
         for (const EventSite& site : event.sites) {
-            const bool needsObjectives = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Valves;
+            const bool needsObjectives = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Valves || stage.goal == EventGoal::Collect ||
+                                         stage.goal == EventGoal::Chase;
             if (needsObjectives && site.objectives.empty()) r.complain("Stufe '" + stage.id + "' braucht 'objectives' an jedem Ort");
             if (stage.goal == EventGoal::Escort && site.path.size() < 2) r.complain("Stufe '" + stage.id + "' braucht einen 'path' an jedem Ort");
         }
@@ -94,6 +109,7 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     for (const JsonReader& s : r.list("sites")) e.sites.push_back(readSite(s));
     if (e.sites.empty()) r.complain("'sites' fehlt");
     readStages(r, enemies, e);
+    checkStages(r, e);
     checkSites(r, e);
     return e;
 }

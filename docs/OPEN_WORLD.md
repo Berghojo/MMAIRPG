@@ -100,11 +100,12 @@ The existing Rostbuben chain stays as the introduction.
 ## Built so far
 
 - `assets/events/<district>.json`, loaded strictly by `game/content/event_defs.*`. An event has sites (position,
-  enemy entries, objectives or a wagon path) and stages with a goal (`defend`, `valves`, `escort`, `hunt`), a
+  enemy entries, objectives or a wagon path) and stages with a goal (`defend`, `valves`, `escort`, `hunt`, `collect`, `hold`, `chase`, `jump`), a
   time limit, enemy waves and the stage that follows on success (`next`) or failure (`fallback`).
 - Director and rules in `game/sim/event_sim.cpp`: one new event every 35 to 70 s, sooner if none is near; a
   site rests for 4 minutes; enemies exist only while a player is within about 110 m; unattended events expire.
-- Three events: market raid and burst main (Innenstadt), supply wagon (Aussenbezirk).
+- Six events in the Innenstadt and five in the Aussenbezirk, several of them comic (soup thief, runaway handcarts,
+  run-down automaton, wedding cake). Kind, site and timing are drawn anew each session.
 - Client: tracker, minimap and world markers, E on valves, `--ereignis <id>` to try one.
 
 Not yet: traces of failed events, weighting by time of day, spawning from manholes and trains (enemies emerge

@@ -434,9 +434,20 @@ Bodenwarnungen, Erfahrung, Beute und vier Auftraegen. Felder, Werkzeuge und Vors
 ## Ereignisse
 
 In den Bezirken passiert etwas, auch mitten in der Stadt: ein Direktor startet laufend wiederholbare Ereignisse an
-handgesetzten Orten, ohne Obergrenze und ohne Schutzzonen. Bisher: **Ueberfall auf den Markt** und **Geborstene
-Dampfleitung** (drei Ventile mit **E** schliessen) in der Innenstadt, **Versorgungswagen** im Aussenbezirk (geht er
-verloren, holt man die Ladung zurueck). Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse scheitern.
+handgesetzten Orten, ohne Obergrenze und ohne Schutzzonen. Welches Ereignis wann und wo beginnt, wuerfelt jede
+Sitzung neu. Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse scheitern.
+
+| Ereignis | Ziel |
+| --- | --- |
+| Ueberfall auf den Markt | Marktstaende verteidigen |
+| Geborstene Dampfleitung | drei Ventile mit **E** schliessen |
+| Der Suppendieb / Der Gurkendieb | den Dieb einholen, er laeuft im Kreis davon |
+| Die Karren sind los | Handkarren einfangen, die vor einem davonrollen |
+| Der Automat ist abgelaufen | ihn durch Huepfen wieder aufziehen |
+| Die Suppe darf nicht anbrennen / Mittagsschlaf | Posten bewachen |
+| Versorgungswagen | Wagen begleiten, sonst die Ladung zurueckholen |
+| Die Hochzeitstorte | Wagen begleiten, ohne neben ihm zu rennen |
+
 Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
 [docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).
 

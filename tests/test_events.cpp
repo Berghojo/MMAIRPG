@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <memory>
+#include <set>
 
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
@@ -136,6 +137,7 @@ TEST("Ereignisse: Angreifer erreichen an jedem Ort der Karte ihre Ziele") {
                     const Vec2 spot = town.sim->findSpawn(at.x, at.y);
                     CHECK(length(spot - at) < 3.0f);
                 }
+                if (def.stages[0].waves.empty()) continue;
                 town.run(22.0f);
                 const std::vector<int> ids = town.raiders(event);
                 CHECK(!ids.empty());
@@ -143,7 +145,7 @@ TEST("Ereignisse: Angreifer erreichen an jedem Ort der Karte ihre Ziele") {
                 for (const int actor : ids) {
                     const game::Actor* a = town.sim->find(actor);
                     const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
-                    arrived += there || a->enemy.mode == game::EnemyMode::Fight ? 1 : 0;
+                    arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
                 }
                 if (arrived == 0) std::cout << "        " << def.id << " Ort " << s << "\n";
                 CHECK(arrived > 0);
@@ -227,4 +229,105 @@ TEST("Ereignisse: wer weggeht, nimmt die Gegner nicht mit") {
     CHECK(town.raiders(event).empty());
     CHECK(town.find(event) != nullptr);
     CHECK_EQ(town.find(event)->wavesCleared, 0);
+}
+
+namespace {
+
+int startAndStand(Town& town, const char* id, int site = 0) {
+    const int def = shippedEvents().index(id);
+    const int event = town.sim->startEvent(def, site);
+    town.stand(shippedEvents().events[size_t(def)].sites[size_t(site)].at);
+    town.run(0.5f);
+    return event;
+}
+
+void teleport(Town& town, Vec2 at) {
+    town.sim->player().anim.pos = {at.x, town.sim->floorAt(at), at.y};
+}
+
+}  // namespace
+
+TEST("Ereignisse: ausgebuexte Karren fliehen und lassen sich einfangen") {
+    Town town(game::MapId::Innenstadt);
+    const int event = startAndStand(town, "karrenflucht");
+    const Vec2 first = town.find(event)->items[0];
+    teleport(town, first + Vec2{-4.0f, 0});
+    town.run(0.5f);
+    CHECK(length(town.find(event)->items[0] - first) > 0.5f);
+    for (size_t i = 0; town.find(event) && i < 8; ++i)
+        for (size_t k = 0; town.find(event) && k < town.find(event)->items.size(); ++k) {
+            if (town.find(event)->turned[k]) continue;
+            teleport(town, town.find(event)->items[k]);
+            town.step();
+        }
+    CHECK(town.find(event) == nullptr);
+    CHECK(town.noticed(game::RewardNotice::EventDone));
+}
+
+TEST("Ereignisse: Huepfen neben dem Automaten zieht ihn auf") {
+    Town town(game::MapId::Innenstadt);
+    const int event = startAndStand(town, "automat");
+    for (int i = 0; i < 2000 && town.find(event); ++i) {
+        game::PlayerInput in;
+        in.jump = !town.sim->player().anim.airborne;
+        town.sim->player().hp = town.sim->player().maxHp;
+        town.sim->update(TICK, in);
+        for (const auto& n : town.sim->notices()) town.notices.push_back(n);
+    }
+    CHECK(town.find(event) == nullptr);
+    CHECK(town.noticed(game::RewardNotice::EventDone));
+}
+
+TEST("Ereignisse: bewachte Posten zaehlen nur ohne Pluenderer in der Naehe") {
+    Town town(game::MapId::Innenstadt);
+    const int event = startAndStand(town, "suppe");
+    town.run(2.0f);
+    CHECK(town.find(event)->count > 1.0f);
+    for (int second = 0; second < 120 && town.find(event); ++second) {
+        town.slayRaiders(event);
+        town.run(1.0f);
+    }
+    CHECK(town.noticed(game::RewardNotice::EventDone));
+}
+
+TEST("Ereignisse: der Dieb rennt weg statt zu kaempfen und entkommt ohne Verfolger") {
+    Town town(game::MapId::Innenstadt);
+    const int event = startAndStand(town, "suppendieb");
+    town.run(3.0f);
+    const std::vector<int> ids = town.raiders(event);
+    CHECK_EQ(int(ids.size()), 1);
+    const game::Actor* thief = town.sim->find(ids[0]);
+    CHECK(thief->name == "Suppendieb");
+    const Vec3 before = thief->anim.pos;
+    town.run(3.0f);
+    CHECK(length(town.sim->find(ids[0])->anim.pos - before) > 5.0f);
+    town.run(80.0f);
+    CHECK(town.find(event) == nullptr);
+    CHECK(town.noticed(game::RewardNotice::EventFailed));
+}
+
+TEST("Ereignisse: die Torte vertraegt kein Rennen") {
+    Town town(game::MapId::Aussenbezirk);
+    const int event = startAndStand(town, "hochzeitstorte");
+    const float whole = town.find(event)->integrity;
+    for (int i = 0; i < 60 && town.find(event); ++i) {
+        town.sim->player().anim.velocity = {8.2f, 0};
+        game::PlayerInput run;
+        run.move = {1, 0};
+        run.sprint = true;
+        town.sim->update(TICK, run);
+    }
+    CHECK(town.find(event)->integrity < whole);
+}
+
+TEST("Ereignisse: verschiedene Sitzungen bringen verschiedene Reihenfolgen") {
+    Town town(game::MapId::Innenstadt);
+    std::set<std::string> firsts;
+    for (uint32_t session = 1; session <= 12; ++session) {
+        town.sim->setEvents(&shippedEvents(), session);
+        town.run(8.5f);
+        CHECK(!town.sim->worldEvents().empty());
+        firsts.insert(shippedEvents().events[size_t(town.sim->worldEvents().front().def)].id);
+    }
+    CHECK(firsts.size() >= 4);
 }

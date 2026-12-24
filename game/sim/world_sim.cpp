@@ -1102,6 +1102,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             turnValve(p);
         }
     }
+    if (in.jump && !run_.active && p.alive() && !p.anim.airborne) cheerJump(p);
     if (run_.active) {
         updateInstance(dt, in);
     } else {
