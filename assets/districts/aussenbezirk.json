@@ -1,0 +1,773 @@
+{
+  "map": "aussenbezirk",
+  "heart": [202, 264],
+  "phases": {
+    "normal": {
+      "title": "Landleben",
+      "announce": "Auf den Hoefen wird gesaet, geerntet und getratscht.",
+      "hint": "Je mehr Fuhren verloren gehen, desto weiter kommt das Moor.",
+      "minutes": [180, 360],
+      "eventGap": [35, 70],
+      "events": 4,
+      "hostility": 1,
+      "townsfolk": 1,
+      "gathering": 0
+    },
+    "escalation": {
+      "title": "Es quillt",
+      "announce": "Ueber Nacht ist das Moor drei Felder naeher gekommen!",
+      "hint": "Trockene Felder und tote Knoten schwaechen den Hueter.",
+      "minutes": [5, 10],
+      "eventGap": [8, 16],
+      "events": 4,
+      "hostility": 1.5,
+      "townsfolk": 0.8,
+      "gathering": 0,
+      "mood": {"fogTint": [0.9, 1.0, 0.88], "fogDensity": 1.4, "haze": 1.3, "lamps": 1.0, "clouds": 1.3, "light": [0.92, 0.96, 0.88]},
+      "dressing": [{"model": "enemies/mirebound/moss_mound", "at": [[190, 250], [214, 274]], "scale": 1.4}, {"model": "prop_fungus_cluster", "at": [[196, 280]]}]
+    },
+    "encounter": {
+      "title": "Der Hueter erhebt sich",
+      "announce": "Der Hueter steht auf und nimmt das Feld mit! Kappt seine Wurzelknoten!",
+      "hint": "Zerstoert die Wurzelknoten, sonst heilt er sich.",
+      "minutes": [15, 25],
+      "eventGap": [60, 60],
+      "events": 0,
+      "hostility": 0.5,
+      "townsfolk": 0.2,
+      "gathering": 0,
+      "mood": {"fogTint": [0.68, 0.9, 0.62], "fogDensity": 1.8, "haze": 1.7, "lamps": 0.9, "clouds": 1.6, "light": [0.62, 0.74, 0.56]},
+      "dressing": [
+        {"model": "enemies/mirebound/moss_mound", "at": [[184, 246], [222, 250], [190, 282], [212, 288], [170, 260]], "scale": 2.4},
+        {"model": "enemies/mirebound/root_snare", "at": [[194, 262], [210, 266], [198, 284]], "scale": 2.2},
+        {"model": "prop_fungus_cluster", "at": [[180, 274], [224, 270]], "scale": 1.3}
+      ]
+    },
+    "aftermath": {
+      "title": "Schlamm und Sporen",
+      "announce": "Die Felder stehen unter Wasser. Helft den Bauern!",
+      "hint": "Rettet Leute und Geraet aus dem Schlamm.",
+      "minutes": [15, 30],
+      "eventGap": [20, 40],
+      "events": 4,
+      "hostility": 1.25,
+      "townsfolk": 0.4,
+      "gathering": 0,
+      "mood": {"fogTint": [0.86, 0.96, 0.85], "fogDensity": 1.6, "haze": 1.4, "lamps": 0.8, "clouds": 1.3, "light": [0.85, 0.9, 0.84]},
+      "dressing": [
+        {"model": "enemies/mirebound/moss_mound", "at": [[190, 252], [214, 278]], "scale": 1.8},
+        {"model": "enemies/mirebound/root_snare", "at": [[204, 256]], "scale": 1.6}
+      ]
+    },
+    "reconstruction": {
+      "title": "Wiederaufbau",
+      "announce": "Nachbarn bringen Holz und Saatgut. Die Hoefe werden wieder aufgebaut!",
+      "hint": "Jede Lieferung beschleunigt den Aufbau.",
+      "minutes": [45, 90],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.75,
+      "townsfolk": 0.8,
+      "gathering": 0.15,
+      "mood": {"fogTint": [0.98, 1.0, 0.95], "fogDensity": 1.15, "haze": 1.1, "lamps": 1.0, "clouds": 1.0},
+      "dressing": [
+        {"model": "prop_hay_wagon", "at": [[192, 276]], "yaw": 0.6},
+        {"model": "prop_crates", "at": [[212, 258], [184, 262]]},
+        {"model": "prop_cargo_handcart", "at": [[208, 284]]}
+      ]
+    },
+    "restored": {
+      "title": "Erntefest",
+      "announce": "Die Ernte ist drin. Heute wird gefeiert!",
+      "hint": "Fuhrleute zahlen in Naturalien und Kronen.",
+      "minutes": [15, 30],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.25,
+      "townsfolk": 1.3,
+      "gathering": 0.5,
+      "mood": {"fogTint": [1.06, 1.0, 0.88], "fogDensity": 0.8, "haze": 0.85, "lamps": 1.3, "clouds": 0.6, "light": [1.06, 1.02, 0.94]},
+      "dressing": [
+        {"model": "prop_hay_wagon", "at": [[190, 254]], "yaw": 0.4},
+        {"model": "prop_banner", "at": [[188, 264], [216, 262]]},
+        {"model": "prop_market_gazebo", "at": [[204, 276]]},
+        {"model": "prop_flower_cart", "at": [[214, 276]]}
+      ]
+    }
+  },
+  "structures": [
+    {
+      "id": "hof_erlen",
+      "name": "Erlenhof",
+      "model": "farmhouse",
+      "at": [176, 268],
+      "yaw": 1.3,
+      "integrity": 120,
+      "reach": 4,
+      "solid": [{"at": [0, 0], "half": [3.0, 2.3], "height": 3.4}],
+      "ruin": [{"at": [0, 0], "half": [2.6, 1.9], "height": 0.8}]
+    },
+    {
+      "id": "hof_binsen",
+      "name": "Binsenhof",
+      "model": "farmhouse",
+      "at": [228, 262],
+      "yaw": -1.4,
+      "integrity": 120,
+      "reach": 4,
+      "solid": [{"at": [0, 0], "half": [3.0, 2.3], "height": 3.4}],
+      "ruin": [{"at": [0, 0], "half": [2.6, 1.9], "height": 0.8}]
+    },
+    {
+      "id": "feldbruecke",
+      "name": "Feldbruecke",
+      "model": "field_bridge",
+      "at": [202, 292],
+      "yaw": 0.1,
+      "integrity": 100,
+      "reach": 4,
+      "solid": [
+        {"at": [-3.6, -1.5], "half": [0.5, 0.35], "height": 1.6},
+        {"at": [3.6, -1.5], "half": [0.5, 0.35], "height": 1.6},
+        {"at": [-3.6, 1.5], "half": [0.5, 0.35], "height": 1.6},
+        {"at": [3.6, 1.5], "half": [0.5, 0.35], "height": 1.6}
+      ],
+      "ruin": []
+    },
+    {
+      "id": "windpumpe_west",
+      "name": "Westliche Windpumpe",
+      "model": "wind_pump",
+      "at": [178, 246],
+      "yaw": 0.5,
+      "integrity": 90,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.0, 1.0], "height": 6.0}],
+      "ruin": [{"at": [0, 0], "half": [1.0, 1.0], "height": 0.8}]
+    },
+    {
+      "id": "windpumpe_ost",
+      "name": "Oestliche Windpumpe",
+      "model": "wind_pump",
+      "at": [226, 244],
+      "yaw": -0.5,
+      "integrity": 90,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.0, 1.0], "height": 6.0}],
+      "ruin": [{"at": [0, 0], "half": [1.0, 1.0], "height": 0.8}]
+    },
+    {
+      "id": "erntemaschine",
+      "name": "Erntemaschine",
+      "model": "harvest_engine",
+      "at": [222, 282],
+      "yaw": 2.4,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [2.4, 1.5], "height": 2.6}],
+      "ruin": [{"at": [0, 0], "half": [2.0, 1.2], "height": 0.8}]
+    },
+    {
+      "id": "haus_00",
+      "name": "Bauernhaus",
+      "building": "aus_12_b_1",
+      "at": [136.1, 231.4],
+      "half": [4.5, 6.0],
+      "yaw": 2.28,
+      "base": 5.18,
+      "roof": 19.48,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": -3.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": 0.6, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_01",
+      "name": "Bauernhaus",
+      "building": "aus_12_b_0",
+      "at": [127.98, 223.12],
+      "half": [6.0, 4.5],
+      "yaw": 2.17,
+      "base": 5.01,
+      "roof": 36.31,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 4.28], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": -2.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": 1.7, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, 2.25], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_02",
+      "name": "Bauernhaus",
+      "building": "aus_12_a_1",
+      "at": [118.28, 243.59],
+      "half": [4.5, 9.0],
+      "yaw": -0.9,
+      "base": 5.15,
+      "roof": 33.05,
+      "integrity": 100,
+      "reach": 9.0,
+      "ruin": [
+        {"at": [0.0, -6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.27, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [-4.27, 8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [4.27, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [4.27, 8.55], "half": [0.5, 0.54], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -6.0], "yaw": -0.9, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 0.0], "yaw": 2.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 6.0], "yaw": 0.3, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, -10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -6.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 6.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_03",
+      "name": "Bauernhaus",
+      "building": "aus_12_a_0",
+      "at": [112.69, 233.54],
+      "half": [6.0, 7.5],
+      "yaw": -0.97,
+      "base": 5.01,
+      "roof": 32.91,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": 0.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": -2.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": 1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": -1.1, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_04",
+      "name": "Bauernhaus",
+      "building": "aus_12_a_h2b_0",
+      "at": [124.69, 258.31],
+      "half": [3.0, 6.0],
+      "yaw": 0.75,
+      "base": 5.55,
+      "roof": 23.25,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-2.85, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [2.85, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": 1.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": -1.2, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [0.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.87, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.87, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_05",
+      "name": "Bauernhaus",
+      "building": "aus_12_a_h2b_1",
+      "at": [119.17, 263.45],
+      "half": [4.5, 6.0],
+      "yaw": 0.75,
+      "base": 5.7,
+      "roof": 23.4,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [0.0, -3.0], "yaw": 2.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 3.0], "yaw": -0.1, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_06",
+      "name": "Bauernhaus",
+      "building": "aus_12_a_h2a_0",
+      "at": [107.46, 253.44],
+      "half": [4.5, 6.0],
+      "yaw": -2.39,
+      "base": 5.74,
+      "roof": 23.44,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.28, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": -2.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": 1.0, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_07",
+      "name": "Bauernhaus",
+      "building": "aus_7_a_1",
+      "at": [140.71, 169.61],
+      "half": [6.0, 7.5],
+      "yaw": 0.64,
+      "base": 5.46,
+      "roof": 29.96,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": -1.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": 2.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": -0.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": -2.9, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_08",
+      "name": "Bauernhaus",
+      "building": "aus_7_a_2",
+      "at": [150.2, 164.28],
+      "half": [4.5, 9.0],
+      "yaw": 0.66,
+      "base": 5.61,
+      "roof": 23.31,
+      "integrity": 100,
+      "reach": 9.0,
+      "ruin": [
+        {"at": [0.0, -6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.28, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [-4.28, 8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [4.28, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [4.28, 8.55], "half": [0.5, 0.54], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -6.0], "yaw": -0.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 0.0], "yaw": -3.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 6.0], "yaw": 0.7, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, -6.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 6.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_09",
+      "name": "Bauernhaus",
+      "building": "aus_13_a_h3b_h5a_0",
+      "at": [230.48, 172.55],
+      "half": [4.5, 4.5],
+      "yaw": -0.02,
+      "base": 5.28,
+      "roof": 16.18,
+      "integrity": 100,
+      "reach": 4.5,
+      "ruin": [
+        {"at": [0.0, 0.0], "half": [4.0, 4.0], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [2.0, 2.0], "height": 0.85},
+        {"at": [-4.27, -4.27], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 4.27], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -4.27], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 4.27], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [{"model": "structures/house_rubble_roof", "at": [0.0, 0.0], "yaw": 0.6, "scale": 1.67}],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_10",
+      "name": "Bauernhaus",
+      "building": "aus_12_a_h2b_2",
+      "at": [112.54, 269.6],
+      "half": [4.5, 6.0],
+      "yaw": 0.75,
+      "base": 5.88,
+      "roof": 23.58,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": 1.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": -0.8, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    }
+  ],
+  "colossus": {
+    "id": "hueter_erhebt_sich",
+    "name": "Der Hueter des Moores",
+    "title": "Der Hueter erhebt sich",
+    "enemy": "mire_warden",
+    "announce": "Das Feld reisst auf. Der Hueter erhebt sich!",
+    "victory": "Der Hueter sinkt zurueck ins Moor. Das Wasser faellt!",
+    "defeat": "Der Hueter hat sich die Felder geholt. Nur die Schornsteine ragen heraus.",
+    "meter": "Ueberwucherung",
+    "shardName": "Kupferwurzel",
+    "shardModel": "enemies/mirebound/root_snare",
+    "scale": 38.1,
+    "sink": 24.0,
+    "yaw": 0,
+    "anchors": [[202, 234], [168, 232], [202, 236]],
+    "arena": 46,
+    "health": 18000,
+    "partyHealth": 0.55,
+    "guarded": 0.15,
+    "exposed": 1.5,
+    "pressurePerMinute": 0.032,
+    "shardRelief": 0.015,
+    "deviceRelief": 0.06,
+    "maxSummons": 9,
+    "defeatDamage": 45,
+    "abandonedDamage": 75,
+    "parts": [
+      {
+        "id": "wurzelknoten_west",
+        "name": "Wurzelknoten",
+        "model": "structures/growth_node",
+        "role": "mender",
+        "at": [186, 256],
+        "health": 400,
+        "height": 2.6,
+        "reform": 55,
+        "shards": 3,
+        "mend": 0.0015
+      },
+      {
+        "id": "wurzelknoten_ost",
+        "name": "Wurzelknoten",
+        "model": "structures/growth_node",
+        "role": "mender",
+        "at": [218, 256],
+        "health": 400,
+        "height": 2.6,
+        "reform": 55,
+        "shards": 3,
+        "mend": 0.0015
+      },
+      {
+        "id": "sporenherz",
+        "name": "Sporenherz",
+        "model": "structures/spore_heart",
+        "role": "weapon",
+        "at": [202, 276],
+        "health": 520,
+        "height": 2.6,
+        "reform": 90,
+        "shards": 2
+      },
+      {
+        "id": "schieber_west",
+        "name": "Entwaesserungsschieber",
+        "model": "structures/sluice_gate",
+        "role": "device",
+        "action": "Schieber oeffnen",
+        "at": [190, 276],
+        "reform": 40
+      },
+      {
+        "id": "schieber_ost",
+        "name": "Entwaesserungsschieber",
+        "model": "structures/sluice_gate",
+        "role": "device",
+        "action": "Schieber oeffnen",
+        "at": [216, 270],
+        "reform": 40
+      }
+    ],
+    "attacks": [
+      {
+        "id": "laternenhieb",
+        "name": "Hieb der Moorlaterne",
+        "pattern": "slam",
+        "anim": "staff_verdict",
+        "windup": 2.6,
+        "cooldown": 9,
+        "radius": 8.7,
+        "reach": 46,
+        "count": 2,
+        "spacing": 5,
+        "damage": 34,
+        "knockback": 5,
+        "destruction": 36
+      },
+      {
+        "id": "wurzelringe",
+        "name": "Wurzelringe",
+        "pattern": "rings",
+        "anim": "root_grasp",
+        "windup": 2.4,
+        "cooldown": 20,
+        "radius": 4.0,
+        "spacing": 2.6,
+        "count": 5,
+        "damage": 26,
+        "slow": 0.45,
+        "slowTime": 2.5,
+        "reach": 46
+      },
+      {
+        "id": "sporenwolken",
+        "name": "Wandernde Sporen",
+        "pattern": "zones",
+        "anim": "spore_puff",
+        "windup": 1.6,
+        "cooldown": 22,
+        "radius": 5.5,
+        "count": 4,
+        "spacing": 7,
+        "speed": 1.4,
+        "seconds": 9,
+        "damage": 12,
+        "part": "sporenherz",
+        "reach": 46
+      },
+      {
+        "id": "laternenregen",
+        "name": "Laternenregen",
+        "pattern": "rain",
+        "anim": "lantern_rain",
+        "windup": 2.2,
+        "cooldown": 26,
+        "radius": 4.7,
+        "reach": 46,
+        "count": 8,
+        "spacing": 6,
+        "damage": 28,
+        "destruction": 24
+      },
+      {
+        "id": "wurzelfurchen",
+        "name": "Wurzelfurchen",
+        "pattern": "beams",
+        "anim": "root_grasp",
+        "windup": 2.6,
+        "cooldown": 30,
+        "radius": 2.8,
+        "reach": 46,
+        "count": 4,
+        "speed": 0.22,
+        "seconds": 9,
+        "damage": 20,
+        "destruction": 3,
+        "slow": 0.35,
+        "slowTime": 1.5
+      },
+      {
+        "id": "moosvolk",
+        "name": "Ruf ans Moosvolk",
+        "pattern": "summon",
+        "anim": "reed_lash",
+        "windup": 2.0,
+        "cooldown": 34,
+        "summons": [{"enemy": "mossling", "count": 4}]
+      },
+      {
+        "id": "haeuserbrecher",
+        "name": "Wurzeln unter den Haeusern",
+        "pattern": "raze",
+        "anim": "staff_verdict",
+        "windup": 3.2,
+        "cooldown": 36,
+        "radius": 5.5,
+        "reach": 78,
+        "spacing": 4,
+        "count": 7,
+        "damage": 34,
+        "knockback": 7,
+        "destruction": 70
+      }
+    ],
+    "stages": [
+      {"below": 1, "attacks": ["laternenhieb", "wurzelringe", "moosvolk", "haeuserbrecher"], "anchor": 0},
+      {
+        "below": 0.66,
+        "announce": "Das Moor frisst sich ueber das Schlachtfeld!",
+        "tempo": 1.1,
+        "reform": true,
+        "attacks": ["laternenhieb", "wurzelringe", "sporenwolken", "wurzelfurchen", "moosvolk", "haeuserbrecher"],
+        "anchor": 1
+      },
+      {
+        "below": 0.3,
+        "announce": "Der Hueter reisst alles mit sich!",
+        "tempo": 1.3,
+        "reform": true,
+        "attacks": ["laternenhieb", "wurzelringe", "sporenwolken", "wurzelfurchen", "moosvolk", "laternenregen", "haeuserbrecher"],
+        "anchor": 2
+      }
+    ],
+    "ritual": {"name": "Grosses Wurzeln", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.04, "stagger": 9, "breakShare": 0.02, "destruction": 8},
+    "influences": [
+      {"flag": "felder_trocken", "on": "pressure", "per": -0.1, "text": "Auf trockenen Feldern waechst er langsam"},
+      {"flag": "wucherung_gestutzt", "on": "parts", "per": -0.12, "text": "Seine Knoten sind jung und weich"},
+      {"flag": "pilze_vertrieben", "on": "summons", "per": -0.2, "text": "Dem Hueter fehlt das Moosvolk"},
+      {"flag": "felder_geflutet", "on": "damage", "per": 0.12, "text": "Auf nassem Boden greift er tiefer"},
+      {"flag": "maschinen_verloren", "on": "destruction", "per": 0.15, "text": "Keine Pumpe haelt ihn auf"}
+    ],
+    "girth": 10
+  },
+  "victory": {"xp": 2200, "coins": 260},
+  "defeat": {"xp": 600, "coins": 60}
+}

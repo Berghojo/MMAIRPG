@@ -67,7 +67,46 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * wp;\n}\n" : "  gl_Position = u_viewProj * wp;\n}\n");
 }
 
-inline const std::string PBR_SHADOW_FS = R"(#version 450 core
+inline const std::string RUINS = R"(
+const int MAX_RUINS = 24;
+uniform int u_ruinCount;
+uniform vec4 u_ruinArea[MAX_RUINS];
+uniform vec4 u_ruinCut[MAX_RUINS];
+uniform vec4 u_ruinTurn[MAX_RUINS];
+
+float ruinHash(vec3 cell) {
+  cell = fract(cell * vec3(0.1031, 0.1030, 0.0973));
+  cell += dot(cell, cell.yzx + 33.33);
+  return fract((cell.x + cell.y) * cell.z);
+}
+
+float ruinTop(int slot, vec3 p, out bool inside) {
+  vec4 area = u_ruinArea[slot], cut = u_ruinCut[slot], turn = u_ruinTurn[slot];
+  vec2 off = p.xz - area.xy;
+  vec2 local = vec2(off.x * turn.y - off.y * turn.x, off.x * turn.x + off.y * turn.y);
+  inside = all(lessThan(abs(local), area.zw + 1.4));
+  vec2 share = local / area.zw;
+  float corner = smoothstep(0.55, 0.92, min(abs(share.x), abs(share.y)));
+  vec3 stone = floor(vec3(local.x / 0.8, p.y / 0.42, local.y / 0.8));
+  float bite = ruinHash(vec3(floor(local / 3.4), 7.0)) * 2.4 + ruinHash(vec3(floor(local / 1.5), 3.0)) * 1.1 + ruinHash(stone) * 0.5;
+  float top = cut.x + cut.y * bite + cut.z * corner * corner * (2.5 + 3.5 * ruinHash(vec3(sign(share), 5.0))) + dot(share, turn.zw);
+  return max(top, cut.w + 0.3);
+}
+
+float ruinEdge(int slot, vec3 p) {
+  if (slot == 0 || u_ruinCount == 0) return 1e3;
+  bool inside;
+  if (slot != 255) return ruinTop(slot - 1, p, inside) - p.y;
+  float edge = 1e3;
+  for (int i = 0; i < u_ruinCount; ++i) {
+    float top = ruinTop(i, p, inside);
+    if (inside) edge = min(edge, top - p.y);
+  }
+  return edge;
+}
+)";
+
+inline const std::string PBR_SHADOW_FS = "#version 450 core\n" + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 struct PbrInstance {
   mat4 model;
@@ -89,11 +128,13 @@ struct PbrMaterial {
 };
 layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
 layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
+in vec3 v_world;
 in vec2 v_uv;
 in vec4 v_color;
 flat in int v_inst;
 void main() {
   PbrInstance inst = u_pbrInst[v_inst];
+  if (ruinEdge((inst.meta.z >> 8) & 255, v_world) < 0.0) discard;
   PbrMaterial mat = u_pbrMat[inst.meta.y];
   if (mat.alphaMode == 1u) {
     float a = texture(u_pbrBaseColor, v_uv).a * mat.baseColor.a * v_color.a;
@@ -102,7 +143,7 @@ void main() {
 }
 )";
 
-inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + R"(
+inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 layout(binding = 1) uniform sampler2D u_pbrNormal;
 layout(binding = 2) uniform sampler2D u_pbrOrm;
@@ -192,6 +233,18 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
 }
 
 const float PAINT_MIP_BIAS = 4.0;
+const int LOOMING = 2;
+
+float loomingCover() {
+  vec3 toFocus = u_focus.xyz + vec3(0.0, 1.0, 0.0) - u_camPos.xyz;
+  float far = length(toFocus);
+  vec3 dir = toFocus / max(far, 1e-3);
+  vec3 off = v_world - u_camPos.xyz;
+  float along = dot(off, dir);
+  float cover = smoothstep(3.0, 9.0, length(off));
+  if (along > 0.0 && along < far) cover = min(cover, smoothstep(1.6, 4.0, length(off - dir * along)));
+  return cover;
+}
 
 void main() {
   if (u_isCharacterPass == 0 && u_cameraCutaway.w > 0.0 && v_world.y > u_cameraCutaway.y - 0.95) {
@@ -209,7 +262,11 @@ void main() {
   }
 
   PbrInstance inst = u_pbrInst[v_inst];
+  if ((inst.meta.z & LOOMING) != 0 && loomingCover() < bayer4x4(ivec2(gl_FragCoord.xy))) discard;
   PbrMaterial mat = u_pbrMat[inst.meta.y];
+  int ruinSlot = (inst.meta.z >> 8) & 255;
+  float brokenEdge = ruinEdge(ruinSlot, v_world);
+  if (brokenEdge < 0.0) discard;
 
   vec4 bc = texture(u_pbrBaseColor, v_uv);
   if (style.flatPaint > 0.0 && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS).rgb, style.flatPaint);
@@ -288,6 +345,12 @@ void main() {
     rough = mix(0.75, 0.18, heat);
     metal = 0.0;
     ao = 1.0;
+  }
+
+  if (brokenEdge < 1e2) {
+    albedo = mix(vec3(0.17, 0.105, 0.075), albedo, smoothstep(0.12, 0.5, brokenEdge) * 0.82 + 0.0);
+    emissive = vec3(0.0);
+    rough = max(rough, 0.8);
   }
 
   Surface s;

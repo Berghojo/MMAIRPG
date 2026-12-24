@@ -1,14 +1,17 @@
 #pragma once
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <vector>
 
 #include "engine/core/rng.hpp"
+#include "game/sim/district_world.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
 
 constexpr float NET_TICK = 1.0f / 60.0f;
+constexpr float RELEVANT_METRES = 140.0f;
 
 /** One tick of the local player's intent. It carries buttons and directions only: where an ability leads, whom it hits
  *  and whether it is allowed is decided on the server. */
@@ -25,6 +28,21 @@ struct RemoteBody {
     float hp = 0, maxHp = 1;
 };
 
+struct DistrictBrief {
+    MapId map = MapId::Innenstadt;
+    DistrictPhase phase = DistrictPhase::Normal;
+    float progress = 0, duration = 1;
+    int cycle = 1;
+    EncounterOutcome outcome = EncounterOutcome::None;
+};
+
+struct DistrictNews {
+    MapId map = MapId::Innenstadt;
+    DistrictStatus here;
+    std::vector<DistrictBrief> others;
+    ColossalFight fight;
+};
+
 struct CombatSnapshot {
     uint32_t tick = 0;
     uint32_t ack = 0;  // last command of the receiving player that is part of this state
@@ -36,6 +54,9 @@ struct CombatSnapshot {
     int level = 1, coins = 0;
     std::vector<EvolutionAnswer> answers;  // to the evolution requests since the previous snapshot
     uint64_t abilityFingerprint = 0;       // the server's ability library
+    std::vector<Telegraph> telegraphs;
+    std::vector<WorldEvent> worldEvents;
+    std::optional<DistrictNews> district;
 };
 
 /** Repairs what a client may not send: impossible lengths, broken numbers, unknown slots. */
@@ -53,19 +74,22 @@ public:
 
 private:
     static constexpr size_t LONGEST_QUEUE = 6;
+    static constexpr uint32_t DISTRICT_TICKS = 12, BRIEF_TICKS = 60;
+    std::optional<DistrictNews> districtNews();
     WorldSim& sim_;
     std::deque<CommandPacket> queue_;
     std::vector<CombatEvent> events_;
     std::vector<EvolutionAnswer> answers_;
     PlayerInput held_;
     uint32_t ack_ = 0, tick_ = 0;
+    std::optional<uint32_t> newsAt_, briefAt_;
     int refused_ = 0;
 };
 
 /** Client side: moves the own figure at once, takes the server's word when it arrives and hides the difference. */
 class CombatClient {
 public:
-    explicit CombatClient(WorldSim& sim) : sim_(sim) {}
+    explicit CombatClient(WorldSim& sim, DistrictWorld* world = nullptr) : sim_(sim), world_(world) {}
     /** Predicts one tick and returns the commands to send (the unacknowledged tail, so that a lost packet does no harm). */
     std::vector<CommandPacket> step(const PlayerInput& input);
     /** Goes out with the next command. Nothing changes here until the server's snapshot says so. */
@@ -89,7 +113,9 @@ private:
     static constexpr size_t RESENT_COMMANDS = 12;
     static constexpr size_t KEPT_SNAPSHOTS = 32;
     static constexpr float TELEPORT_DISTANCE = 8.0f;
+    void followDistricts(const DistrictNews& news);
     WorldSim& sim_;
+    DistrictWorld* world_ = nullptr;
     std::deque<CommandPacket> pending_;
     std::deque<CombatSnapshot> history_;
     std::vector<CombatEvent> predicted_;

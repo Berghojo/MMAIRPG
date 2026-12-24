@@ -205,6 +205,24 @@ Minimap::~Minimap() {
     if (vao_) gl::DeleteVertexArrays(1, &vao_);
 }
 
+namespace {
+void addDistrictMarkers(const MapView& v, const WorldSim& sim, MapMarkers& out) {
+    const DistrictDef* def = sim.district();
+    if (!def) return;
+    const DistrictStatus& s = sim.districts()->status(def->map);
+    for (size_t i = 0; i < def->structures.size(); ++i) {
+        const StructureState state = s.structures[i].state();
+        if (state == StructureState::Rebuilding) addPoiMarker(v, def->structures[i].at, MapMarkerKind::Site, false, out);
+        else if (state == StructureState::Heavy || state == StructureState::Destroyed) addPoiMarker(v, def->structures[i].at, MapMarkerKind::Ruin, false, out);
+    }
+    if (!sim.colossusFights()) return;
+    const ColossalDef& c = def->colossus;
+    addPoiMarker(v, c.anchors[size_t(sim.colossus().anchor)], MapMarkerKind::Boss, true, out);
+    for (size_t i = 0; i < c.parts.size(); ++i)
+        if (s.encounter.parts[i].health > 0) addPoiMarker(v, c.parts[i].at, c.parts[i].role == PartRole::Device ? MapMarkerKind::Device : MapMarkerKind::Shrine, true, out);
+}
+}  // namespace
+
 void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs) {
     SpriteBatch& batch = K.b;
     const float s = K.u * 2;  // the map's layout unit (2 at 1080p)
@@ -256,6 +274,7 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
     }
     if (!inside)
         for (const WorldEvent& e : sim.worldEvents()) addPoiMarker(v, sim.eventFocus(e), MapMarkerKind::Event, true, markers_);
+    if (!inside) addDistrictMarkers(v, sim, markers_);
     selectActorMarkers(v, sim.actors(), p.id, inside, markers_);
 
     auto icon = [&](int which, Vec2 px, float size, uint32_t colour, float rot = 0) {
@@ -271,6 +290,10 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
             case MapMarkerKind::Lift: icon(SQUARE, m.px, 8 * s, packColor(240, 175, 80)); break;
             case MapMarkerKind::BossRoom: icon(DIAMOND, m.px, 10 * s, packColor(236, 130, 50)); break;
             case MapMarkerKind::Event: icon(DIAMOND, m.px, 11 * s, packColor(255, 205, 70)); break;
+            case MapMarkerKind::Shrine: icon(DIAMOND, m.px, 9 * s, packColor(200, 90, 240)); break;
+            case MapMarkerKind::Device: icon(RING, m.px, 9 * s, packColor(90, 220, 230)); break;
+            case MapMarkerKind::Ruin: icon(SQUARE, m.px, 6 * s, packColor(150, 84, 60)); break;
+            case MapMarkerKind::Site: icon(SQUARE, m.px, 7 * s, packColor(236, 190, 90)); break;
             case MapMarkerKind::Vendor: icon(RING, m.px, 6 * s, packColor(240, 205, 115)); break;
             case MapMarkerKind::Hostile: icon(DOT, m.px, 4 * s, packColor(190, 60, 48)); break;
             case MapMarkerKind::Engaged: icon(DOT, m.px, 5 * s, packColor(245, 72, 50)); break;

@@ -30,7 +30,12 @@ struct SaveGame {
     Sex sex = Sex::Female;
     std::vector<SavedPiece> outfit;
     std::map<std::string, std::array<int, EVOLUTION_DIRECTIONS>> abilities;  // invested ranks per direction
+    std::string world;
+    double worldTime = 0;
 };
+
+constexpr double LONGEST_ABSENCE = 24.0 * 3600.0;
+double absence(const SaveGame& save, double now);
 
 std::string writeSave(const SaveGame& save);
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems);

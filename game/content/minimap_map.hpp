@@ -101,7 +101,7 @@ bool arenaPanelRect(const ArenaView& v, const Rect& clip, const Rect& r, float& 
 
 // ------------------------------------------------------------------ markers
 
-enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom, Event };
+enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom, Event, Shrine, Device, Ruin, Site };
 struct MapMarker {
     mm::Vec2 px;  // from the map centre
     MapMarkerKind kind = MapMarkerKind::Party;

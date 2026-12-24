@@ -77,6 +77,8 @@ void Game::collectRewards(float dt) {
             case RewardNotice::QuestProgress: break;
             case RewardNotice::EventStarted: toast("Ereignis: " + n.text, hud::GOLD); break;
             case RewardNotice::EventDone: toast("Ereignis gemeistert: " + n.text, hud::GOOD); break;
+            case RewardNotice::DistrictWon: toast(n.text + " ist besiegt", hud::GOLD); break;
+            case RewardNotice::DistrictLost: toast(n.text + " hat gewonnen", hud::HOSTILE); break;
             case RewardNotice::EventFailed: toast("Ereignis verloren: " + n.text, hud::HOSTILE); break;
         }
     }
@@ -148,7 +150,7 @@ void Game::drawQuestTracker(const hud::Kit& K, int w) {
     const EnemyCatalog* catalog = sim_->enemies();
     if (!catalog || sim_->run().active) return;
     const float u = K.u, right = float(w) - 24 * u, width = 250 * u;
-    float y = minimapLayout(hudScale(), w).bottom + 62 * u;
+    float y = drawDistrictStatus(K, w, minimapLayout(hudScale(), w).bottom + 62 * u);
     y = drawEventTracker(K, w, y);
     const Vec3 hero = sim_->player().anim.pos;
     for (size_t q = 0; q < catalog->quests.size(); ++q) {

@@ -1,0 +1,889 @@
+{
+  "map": "industriebezirk",
+  "heart": [-168, 2],
+  "phases": {
+    "normal": {
+      "title": "Schichtbetrieb",
+      "announce": "Die Schloete rauchen, die Schicht laeuft.",
+      "hint": "Je mehr Ueberfaelle gelingen, desto heisser wird der Schmiedeherr.",
+      "minutes": [180, 360],
+      "eventGap": [35, 70],
+      "events": 4,
+      "hostility": 1,
+      "townsfolk": 1,
+      "gathering": 0
+    },
+    "escalation": {
+      "title": "Ueberdruck im Netz",
+      "announce": "Die Druckanzeigen spielen verrueckt. Etwas heizt die Oefen von unten an!",
+      "hint": "Stabile Oefen und geschlossene Ventile nehmen ihm die Hitze.",
+      "minutes": [5, 10],
+      "eventGap": [8, 16],
+      "events": 4,
+      "hostility": 1.5,
+      "townsfolk": 0.8,
+      "gathering": 0,
+      "mood": {"fogTint": [1.15, 0.9, 0.75], "fogDensity": 1.25, "haze": 1.3, "lamps": 1.1, "clouds": 1.1, "light": [1.0, 0.92, 0.85]},
+      "dressing": [{"model": "prop_steam_grate_vent", "at": [[-184, 4], [-156, 20]]}]
+    },
+    "encounter": {
+      "title": "Die Schmiede erwacht",
+      "announce": "Der Hochofen steht auf und schaut euch an! Oeffnet die Kuehlventile!",
+      "hint": "Zerstoert die Hitzeleitungen, dann liegt der Reaktor frei.",
+      "minutes": [15, 25],
+      "eventGap": [60, 60],
+      "events": 0,
+      "hostility": 0.5,
+      "townsfolk": 0.2,
+      "gathering": 0,
+      "mood": {"fogTint": [1.25, 0.72, 0.5], "fogDensity": 1.6, "haze": 1.8, "lamps": 1.25, "clouds": 1.4, "light": [0.85, 0.6, 0.45]},
+      "dressing": [{"model": "enemies/ashcoil/slag_heap", "at": [[-196, -26], [-150, -8], [-186, 30], [-160, 26]], "scale": 1.8}]
+    },
+    "aftermath": {
+      "title": "Kaltgelegte Oefen",
+      "announce": "Die Oefen sind kalt, die Hallen halb eingestuerzt. Packt mit an!",
+      "hint": "Sichert Oefen und Maschinen, bevor die Bautrupps kommen.",
+      "minutes": [15, 30],
+      "eventGap": [20, 40],
+      "events": 4,
+      "hostility": 1.25,
+      "townsfolk": 0.4,
+      "gathering": 0,
+      "mood": {"fogTint": [0.9, 0.88, 0.86], "fogDensity": 1.5, "haze": 1.5, "lamps": 0.6, "clouds": 1.2, "light": [0.78, 0.78, 0.82]},
+      "dressing": [{"model": "enemies/ashcoil/slag_heap", "at": [[-182, -20], [-160, 18], [-192, 28]], "scale": 1.4}]
+    },
+    "reconstruction": {
+      "title": "Wiederaufbau",
+      "announce": "Schweisser und Schlosser ruecken an. Das Werk wird wieder aufgebaut!",
+      "hint": "Jede Lieferung beschleunigt den Aufbau.",
+      "minutes": [45, 90],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.75,
+      "townsfolk": 0.8,
+      "gathering": 0.15,
+      "mood": {"fogTint": [1.0, 0.96, 0.9], "fogDensity": 1.15, "haze": 1.2, "lamps": 1.0, "clouds": 1.0},
+      "dressing": [
+        {"model": "prop_ladle_wagon", "at": [[-184, 8]], "yaw": 0.6},
+        {"model": "prop_crates", "at": [[-160, 24], [-182, 24]]},
+        {"model": "prop_barrels", "at": [[-150, 20]]}
+      ]
+    },
+    "restored": {
+      "title": "Hochkonjunktur",
+      "announce": "Das Werk laeuft auf Hochtouren. Eisen ist billig wie nie!",
+      "hint": "Das Werk zahlt Sonderpreise.",
+      "minutes": [15, 30],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.25,
+      "townsfolk": 1.3,
+      "gathering": 0.5,
+      "mood": {"fogTint": [1.08, 0.98, 0.86], "fogDensity": 0.85, "haze": 0.9, "lamps": 1.3, "clouds": 0.8, "light": [1.06, 1.0, 0.94]},
+      "dressing": [{"model": "prop_banner", "at": [[-186, -18], [-152, 8], [-180, 32]]}, {"model": "prop_stall", "at": [[-176, 20], [-160, 22]]}]
+    }
+  },
+  "structures": [
+    {
+      "id": "schmelzofen_west",
+      "name": "Westlicher Schmelzofen",
+      "model": "steam_furnace",
+      "at": [-203, 20],
+      "yaw": 1.5708,
+      "integrity": 150,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.9, 1.9], "height": 4.2}],
+      "ruin": [{"at": [0, 0], "half": [1.8, 1.8], "height": 1.1}]
+    },
+    {
+      "id": "schmelzofen_ost",
+      "name": "Oestlicher Schmelzofen",
+      "model": "steam_furnace",
+      "at": [-137, -14],
+      "yaw": -1.5708,
+      "integrity": 150,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.9, 1.9], "height": 4.2}],
+      "ruin": [{"at": [0, 0], "half": [1.8, 1.8], "height": 1.1}]
+    },
+    {
+      "id": "laufsteg",
+      "name": "Kohlensteg",
+      "model": "coal_walkway",
+      "at": [-155, 29],
+      "yaw": 0.0,
+      "integrity": 100,
+      "reach": 4,
+      "solid": [{"at": [-3.6, 0], "half": [0.5, 1.1], "height": 3.4}, {"at": [3.6, 0], "half": [0.5, 1.1], "height": 3.4}],
+      "ruin": [{"at": [-3.6, 0], "half": [0.8, 1.1], "height": 1.0}, {"at": [3.6, 0], "half": [0.8, 1.1], "height": 1.0}]
+    },
+    {
+      "id": "portalkran",
+      "name": "Portalkran",
+      "model": "gantry_crane",
+      "at": [-150, -22],
+      "yaw": 0.5,
+      "integrity": 130,
+      "reach": 4,
+      "solid": [{"at": [-3.0, 0], "half": [0.6, 1.2], "height": 5.6}, {"at": [3.0, 0], "half": [0.6, 1.2], "height": 5.6}],
+      "ruin": [{"at": [-3.0, 0], "half": [0.8, 1.2], "height": 1.2}, {"at": [3.0, 0], "half": [0.8, 1.2], "height": 1.2}]
+    },
+    {
+      "id": "dampfpresse_west",
+      "name": "Dampfpresse West",
+      "model": "machine_press",
+      "at": [-204, -14],
+      "yaw": 1.2,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.7, 1.3], "height": 3.6}],
+      "ruin": [{"at": [0, 0], "half": [1.6, 1.2], "height": 0.9}]
+    },
+    {
+      "id": "dampfpresse_ost",
+      "name": "Dampfpresse Ost",
+      "model": "machine_press",
+      "at": [-136, 14],
+      "yaw": -1.4,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.7, 1.3], "height": 3.6}],
+      "ruin": [{"at": [0, 0], "half": [1.6, 1.2], "height": 0.9}]
+    },
+    {
+      "id": "haus_00",
+      "name": "Arbeiterhaus",
+      "building": "ind_8_a_67",
+      "at": [-136.37, -42.56],
+      "half": [6.0, 9.0],
+      "yaw": -1.34,
+      "base": 17.58,
+      "roof": 45.48,
+      "integrity": 100,
+      "reach": 9.0,
+      "ruin": [
+        {"at": [-3.0, -6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [-5.7, 8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [5.7, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [5.7, 8.55], "half": [0.5, 0.54], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.0, -6.0], "yaw": -3.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": 0.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 6.0], "yaw": -1.9, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -6.0], "yaw": 1.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": -0.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 6.0], "yaw": 3.0, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -10.88], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_01",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_a_65",
+      "at": [-198.06, -51.02],
+      "half": [6.0, 4.5],
+      "yaw": -1.26,
+      "base": 21.22,
+      "roof": 35.52,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 4.28], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": -2.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": 1.7, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -6.38], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_02",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_b_h53a_0",
+      "at": [-166.89, -48.9],
+      "half": [4.5, 7.5],
+      "yaw": 0.31,
+      "base": 21.04,
+      "roof": 45.54,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [0.0, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-4.27, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.75], "yaw": -0.9, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.75], "yaw": 2.8, "scale": 1.39}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -9.38], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_03",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_b_h53a_1",
+      "at": [-159.71, -51.19],
+      "half": [3.0, 7.5],
+      "yaw": 0.31,
+      "base": 20.91,
+      "roof": 31.82,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [0.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-2.85, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-2.85, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [2.85, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [2.85, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [0.0, -3.75], "yaw": 0.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 3.75], "yaw": -2.3, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [0.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_04",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_b_53",
+      "at": [-177.4, -45.14],
+      "half": [7.5, 4.5],
+      "yaw": 1.88,
+      "base": 20.89,
+      "roof": 48.79,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [-3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-7.13, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-7.13, 4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.13, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.13, 4.28], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 0.0], "yaw": 1.3, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [3.75, 0.0], "yaw": -1.2, "scale": 1.39}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.38, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.38, 2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.38, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.38, 2.25], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_05",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_a_66",
+      "at": [-195.38, -37.66],
+      "half": [7.5, 6.0],
+      "yaw": -1.26,
+      "base": 20.86,
+      "roof": 55.56,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-7.13, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-7.13, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.13, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.13, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.75, -3.0], "yaw": 2.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 3.0], "yaw": -0.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.75, -3.0], "yaw": -2.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, 3.0], "yaw": 1.1, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.38, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.38, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_06",
+      "name": "Arbeiterhaus",
+      "building": "ind_8_a_66",
+      "at": [-136.21, -54.84],
+      "half": [6.0, 6.0],
+      "yaw": -1.32,
+      "base": 17.67,
+      "roof": 42.17,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [-3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.0, -3.0], "yaw": -2.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 3.0], "yaw": 1.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, -3.0], "yaw": -1.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 3.0], "yaw": 2.2, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -7.88], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_07",
+      "name": "Arbeiterhaus",
+      "building": "ind_8_a_68",
+      "at": [-131.03, -33.06],
+      "half": [4.5, 6.0],
+      "yaw": -1.34,
+      "base": 17.5,
+      "roof": 45.4,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.28, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [0.0, -3.0], "yaw": -1.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 3.0], "yaw": 2.1, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_08",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_b_52",
+      "at": [-180.01, -63.1],
+      "half": [6.0, 7.5],
+      "yaw": 1.9,
+      "base": 21.38,
+      "roof": 49.28,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.0, -3.75], "yaw": -0.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 3.75], "yaw": -3.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, -3.75], "yaw": 0.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 3.75], "yaw": -1.8, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, -0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, 5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_09",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_a_64",
+      "at": [-204.36, -65.01],
+      "half": [7.5, 6.0],
+      "yaw": -1.24,
+      "base": 21.52,
+      "roof": 49.42,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-7.12, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-7.12, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.75, -3.0], "yaw": 0.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 3.0], "yaw": -1.9, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.75, -3.0], "yaw": 1.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, 3.0], "yaw": -0.7, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-5.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_10",
+      "name": "Arbeiterhaus",
+      "building": "ind_9_b_h53b_0",
+      "at": [-170.16, -67.07],
+      "half": [3.0, 7.5],
+      "yaw": -2.83,
+      "base": 21.01,
+      "roof": 42.11,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [0.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-2.85, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-2.85, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [2.85, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [2.85, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.75], "yaw": 1.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.75], "yaw": -0.8, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [0.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_11",
+      "name": "Arbeiterhaus",
+      "building": "ind_8_a_65",
+      "at": [-142.53, -67.04],
+      "half": [7.5, 9.0],
+      "yaw": -1.31,
+      "base": 17.97,
+      "roof": 45.87,
+      "integrity": 100,
+      "reach": 9.0,
+      "ruin": [
+        {"at": [-3.75, -6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, -6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.75, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.75, 6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, 6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, -6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, -6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, 6.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, 6.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-7.12, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [-7.12, 8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [7.12, -8.55], "half": [0.5, 0.54], "height": 3.5},
+        {"at": [7.12, 8.55], "half": [0.5, 0.54], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.75, -6.0], "yaw": 2.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 0.0], "yaw": 0.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.75, 6.0], "yaw": -2.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, -6.0], "yaw": 1.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.75, 0.0], "yaw": -1.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, 6.0], "yaw": 2.7, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-5.0, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, -6.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, 6.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_12",
+      "name": "Arbeiterhaus",
+      "building": "ind_2_b_3",
+      "at": [-210.23, -33.06],
+      "half": [6.0, 7.5],
+      "yaw": 2.41,
+      "base": 21.27,
+      "roof": 45.77,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.0, -3.75], "yaw": -2.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 3.75], "yaw": 1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, -3.75], "yaw": -1.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 3.75], "yaw": 2.6, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_13",
+      "name": "Arbeiterhaus",
+      "building": "ind_2_b_2",
+      "at": [-219.11, -41.01],
+      "half": [6.0, 7.5],
+      "yaw": 2.4,
+      "base": 21.28,
+      "roof": 55.98,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": -1.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": 2.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": 0.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": -2.5, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    }
+  ],
+  "colossus": {
+    "id": "schmiede_erwacht",
+    "name": "Der Schmiedeherr",
+    "title": "Die Schmiede erwacht",
+    "enemy": "forge_overlord",
+    "announce": "Der Schmiedeherr reisst sich aus dem Boden!",
+    "victory": "Der Schmiedeherr erlischt. Sein Reaktor wird kalt!",
+    "defeat": "Der Schmiedeherr laeuft ueber. Das Werk steht in Flammen.",
+    "meter": "Hitze",
+    "shardName": "Kuehlkern",
+    "shardModel": "enemies/ashcoil/slag_heap",
+    "scale": 38.1,
+    "sink": 24.0,
+    "yaw": 0,
+    "anchors": [[-172, -44], [-136, -44], [-196, -48]],
+    "arena": 50,
+    "health": 18000,
+    "partyHealth": 0.55,
+    "guarded": 0.12,
+    "exposed": 1.5,
+    "pressurePerMinute": 0.03,
+    "shardRelief": 0.015,
+    "deviceRelief": 0.06,
+    "maxSummons": 9,
+    "defeatDamage": 45,
+    "abandonedDamage": 75,
+    "parts": [
+      {
+        "id": "hitzeleitung_west",
+        "name": "Hitzeleitung",
+        "model": "structures/heat_conduit",
+        "role": "shield",
+        "at": [-190, -14],
+        "health": 460,
+        "height": 2.6,
+        "reform": 55,
+        "shards": 3
+      },
+      {
+        "id": "hitzeleitung_ost",
+        "name": "Hitzeleitung",
+        "model": "structures/heat_conduit",
+        "role": "shield",
+        "at": [-160, -12],
+        "health": 460,
+        "height": 2.6,
+        "reform": 55,
+        "shards": 3
+      },
+      {"id": "blasebalg", "name": "Blasebalg", "model": "structures/bellows", "role": "weapon", "at": [-174, 14], "health": 520, "height": 2.6, "reform": 90, "shards": 2},
+      {
+        "id": "kuehlventil_west",
+        "name": "Kuehlventil",
+        "model": "structures/cooling_valve",
+        "role": "device",
+        "action": "Kuehlventil aufdrehen",
+        "at": [-198, 2],
+        "reform": 40
+      },
+      {
+        "id": "kuehlventil_ost",
+        "name": "Kuehlventil",
+        "model": "structures/cooling_valve",
+        "role": "device",
+        "action": "Kuehlventil aufdrehen",
+        "at": [-146, 4],
+        "reform": 40
+      }
+    ],
+    "attacks": [
+      {
+        "id": "ambossfaust",
+        "name": "Ambossfaust",
+        "pattern": "slam",
+        "anim": "piston_punch",
+        "windup": 2.6,
+        "cooldown": 9,
+        "radius": 8.7,
+        "reach": 50,
+        "count": 2,
+        "spacing": 5,
+        "damage": 34,
+        "knockback": 5,
+        "destruction": 38
+      },
+      {
+        "id": "druckwelle",
+        "name": "Druckwelle",
+        "pattern": "rings",
+        "anim": "steam_vent",
+        "windup": 2.4,
+        "cooldown": 20,
+        "radius": 4.0,
+        "spacing": 2.6,
+        "count": 5,
+        "damage": 26,
+        "knockback": 6,
+        "reach": 50
+      },
+      {
+        "id": "glutlachen",
+        "name": "Wandernde Glut",
+        "pattern": "zones",
+        "anim": "forge_rain",
+        "windup": 1.6,
+        "cooldown": 22,
+        "radius": 4.8,
+        "count": 3,
+        "spacing": 7,
+        "speed": 1.3,
+        "seconds": 9,
+        "damage": 13,
+        "part": "blasebalg",
+        "reach": 50
+      },
+      {
+        "id": "feueratem",
+        "name": "Feueratem",
+        "pattern": "beams",
+        "anim": "furnace_breath",
+        "windup": 2.6,
+        "cooldown": 30,
+        "radius": 6.3,
+        "reach": 50,
+        "count": 1,
+        "speed": 0.38,
+        "seconds": 7,
+        "damage": 24,
+        "destruction": 3
+      },
+      {
+        "id": "schlackenbrut",
+        "name": "Schlackenbrut",
+        "pattern": "summon",
+        "anim": "piston_roar",
+        "windup": 2.0,
+        "cooldown": 34,
+        "summons": [{"enemy": "ash_crawler", "count": 3}]
+      },
+      {
+        "id": "ueberhitzung",
+        "name": "Ueberhitzung",
+        "pattern": "rain",
+        "anim": "overheat",
+        "windup": 2.2,
+        "cooldown": 26,
+        "radius": 4.7,
+        "reach": 50,
+        "count": 10,
+        "spacing": 6,
+        "damage": 28,
+        "destruction": 24
+      },
+      {
+        "id": "haeuserbrecher",
+        "name": "Hammerschlag auf die Haeuser",
+        "pattern": "raze",
+        "anim": "piston_punch",
+        "windup": 3.2,
+        "cooldown": 36,
+        "radius": 5.5,
+        "reach": 52,
+        "spacing": 4,
+        "count": 7,
+        "damage": 34,
+        "knockback": 7,
+        "destruction": 70
+      }
+    ],
+    "stages": [
+      {"below": 1, "attacks": ["ambossfaust", "druckwelle", "schlackenbrut", "haeuserbrecher"], "anchor": 0},
+      {
+        "below": 0.66,
+        "announce": "Der Reaktor in seiner Brust ueberhitzt!",
+        "tempo": 1.1,
+        "reform": true,
+        "attacks": ["ambossfaust", "druckwelle", "glutlachen", "feueratem", "schlackenbrut", "haeuserbrecher"],
+        "anchor": 1
+      },
+      {
+        "below": 0.3,
+        "announce": "Sein Panzer schmilzt. Jetzt oder nie!",
+        "tempo": 1.3,
+        "reform": true,
+        "attacks": ["ambossfaust", "druckwelle", "glutlachen", "feueratem", "schlackenbrut", "ueberhitzung", "haeuserbrecher"],
+        "anchor": 2
+      }
+    ],
+    "ritual": {"name": "Energieumleitung", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 8},
+    "influences": [
+      {"flag": "ofen_stabil", "on": "damage", "per": -0.1, "text": "Stabile Oefen nehmen ihm Hitze"},
+      {"flag": "ventile_zu", "on": "parts", "per": -0.12, "text": "Ohne Dampf sind seine Leitungen bruechig"},
+      {"flag": "brut_zerschlagen", "on": "summons", "per": -0.2, "text": "Ihm fehlen Aschekriecher"},
+      {"flag": "ofen_geplatzt", "on": "pressure", "per": 0.15, "text": "Geplatzte Oefen heizen ihn an"},
+      {"flag": "arbeiter_gefangen", "on": "destruction", "per": 0.15, "text": "Niemand konnte die Hallen sichern"}
+    ],
+    "girth": 10
+  },
+  "victory": {"xp": 2200, "coins": 260},
+  "defeat": {"xp": 600, "coins": 60}
+}

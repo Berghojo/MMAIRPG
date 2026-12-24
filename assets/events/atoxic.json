@@ -9,6 +9,8 @@
       "patience": 240,
       "xp": 350,
       "coins": 45,
+      "success": {"flags": {"pumpen_laufen": 1}, "progress": -0.05},
+      "failure": {"progress": 0.07},
       "sites": [
         {"at": [250, 35], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [6, -6]]},
         {"at": [240, -90], "entries": [[22, 13], [-24, 6], [14, -14]], "objectives": [[13, 0], [-8, -5], [9, -9]]},
@@ -28,6 +30,8 @@
       "integrity": 180,
       "xp": 450,
       "coins": 60,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-112, 280], "entries": [[-22, -13], [6, -24], [20, 0]], "objectives": [[13, 0], [-11, -7], [-6, 2]]},
         {"at": [65, -264], "entries": [[18, 18], [-22, -13], [-13, 13]], "objectives": [[6, 0], [-3, 13], [-11, -7]]},
@@ -46,6 +50,8 @@
       "patience": 240,
       "xp": 250,
       "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-75, -260], "entries": [[22, 13], [-6, -24], [-6, 21]], "objectives": [[6, 0], [-3, 13], [6, 11], [-6, 2], [0, -13]]},
         {"at": [-220, 160], "entries": [[-13, 22], [-12, -22], [24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7], [6, 11], [-6, 2]]},
@@ -65,6 +71,8 @@
       "integrity": 140,
       "xp": 350,
       "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [90, 60], "entries": [[6, 24], [-22, 12], [-6, -24]], "path": [[0, 0], [-6, 48], [-30, 90]]},
         {"at": [-134, -37], "entries": [[24, 6], [0, 25], [6, -24]], "path": [[0, 0], [18, 44], [18, 92]]}
@@ -82,6 +90,8 @@
       "patience": 240,
       "xp": 350,
       "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [48, -264], "entries": [[24, 6], [0, -19]]},
         {"at": [281, 107], "entries": [[-6, 24], [-18, -18]]},
@@ -92,22 +102,348 @@
       ]
     },
     {
-      "id": "kernschmelze",
-      "name": "Kernschmelze",
+      "id": "reaktorwartung",
+      "name": "Reaktorwartung",
       "map": "atoxic",
-      "announce": "Der Kern schmilzt. Der Schmiedeherr will das Reaktorfeuer!",
+      "announce": "Die Mechaniker brauchen Leute ohne Angst!",
       "prop": "prop_steam_boiler_unit",
-      "patience": 300,
-      "weight": 0.45,
-      "xp": 1400,
-      "coins": 180,
+      "phases": ["normal"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": -0.05},
+      "failure": {"progress": 0.05},
       "sites": [
-        {"at": [292, 31], "entries": [[-24, 6], [19, 11]], "objectives": [[9, 0], [-2, 6], [-13, 3]]},
-        {"at": [-60, -90], "entries": [[25, 0], [-22, 12], [-16, -16]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+        {"at": [0, 60], "entries": [[22, 13], [-6, 24], [-22, -13]], "objectives": [[6, 0], [-3, 13], [-11, -7]]},
+        {"at": [250, 35], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [6, -6]]}
       ],
       "stages": [
-        {"id": "kern", "text": "Kuehle den Kern", "goal": "valves", "time": 180, "marker": "KUEHLPUMPE", "action": "Kuehlpumpe starten", "counter": "Pumpen", "next": "schmiedeherr", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "patrol_automaton", "count": 2}]}]},
-        {"id": "schmiedeherr", "text": "Bezwinge den Schmiedeherrn", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "forge_overlord", "count": 1}, {"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "warten", "text": "Warte die Leitungen", "goal": "work", "time": 220, "amount": 12, "marker": "LEITUNG", "counter": "Gewartet", "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "kristallabbau",
+      "name": "Kristallabbau",
+      "map": "atoxic",
+      "announce": "Kristalle fuer den Reaktor! Vorsichtig tragen!",
+      "prop": "enemies/rustjack/signal_crystal",
+      "phases": ["normal"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": -0.05},
+      "failure": {"progress": 0.05},
+      "sites": [
+        {"at": [170, 220], "entries": [[18, 18], [-18, -18], [-13, 13]], "objectives": [[-11, -7], [6, 11], [0, -6]]},
+        {"at": [56, 158], "entries": [[-18, -18], [13, -22]], "objectives": [[-11, -7], [9, -9], [-13, 3]]}
+      ],
+      "stages": [
+        {"id": "abbauen", "text": "Bring die Kristalle zum Schacht", "goal": "deliver", "time": 210, "marker": "KRISTALL", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "messwerte",
+      "name": "Unruhige Messwerte",
+      "map": "atoxic",
+      "announce": "Jemand muss auf dem Messfeld still stehen!",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "radius": 9,
+      "success": {"flags": {"messwerte_stabil": 1}},
+      "failure": {"progress": 0.08},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]]},
+        {"at": [56, 158], "entries": [[-18, -18], [13, -22]]}
+      ],
+      "stages": [
+        {"id": "messen", "text": "Halte das Messfeld", "goal": "hold", "time": 130, "amount": 30, "waves": [{"delay": 5, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 35, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "kuehlpumpen",
+      "name": "Die Kuehlpumpen stehen",
+      "map": "atoxic",
+      "announce": "Ohne Kuehlung haelt der Kern keine Stunde!",
+      "prop": "prop_steam_boiler_unit",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"pumpen_laufen": 1}, "text": "Die Pumpen laufen. Der Kern heizt langsamer."},
+      "failure": {"flags": {"pumpen_ausgefallen": 1}, "damage": {"kuehlpumpe_west": 40}, "progress": 0.05},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [250, 35], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "pumpen", "text": "Wirf die Kuehlpumpen an", "goal": "valves", "time": 150, "marker": "KUEHLPUMPE", "action": "Pumpe anwerfen", "counter": "Laufen", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "regler_bergen",
+      "name": "Verlorene Regler",
+      "map": "atoxic",
+      "announce": "Die Reaktorregler liegen in der ganzen Halle!",
+      "prop": "prop_crates",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"regler_geborgen": 1}},
+      "failure": {"progress": 0.08},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [65, 120], "entries": [[0, 25], [-24, 6], [0, -25]], "objectives": [[13, 0], [-3, 13], [-8, -5]]}
+      ],
+      "stages": [
+        {"id": "bergen", "text": "Bring die Regler zurueck", "goal": "deliver", "time": 160, "marker": "REGLER", "counter": "Zurueck", "waves": [{"delay": 5, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "personal_schuetzen",
+      "name": "Personal zuerst",
+      "map": "atoxic",
+      "announce": "Automaten halten die Techniker fuer Ersatzteile!",
+      "prop": "prop_crates",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 170,
+      "success": {"flags": {"evakuiert": 1}},
+      "failure": {"flags": {"automaten_entfesselt": 1}},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Techniker", "goal": "defend", "time": 160, "marker": "TECHNIKER", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "notstrom_atoxic",
+      "name": "Licht im Dunkel",
+      "map": "atoxic",
+      "announce": "Legt den Notstrom an!",
+      "prop": "prop_steam_boiler_unit",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [56, 158], "entries": [[-18, -18], [13, -22]], "objectives": [[-11, -7], [9, -9], [-13, 3]]}
+      ],
+      "stages": [
+        {"id": "strom", "text": "Lege die Notschalter um", "goal": "valves", "time": 180, "marker": "NOTSCHALTER", "action": "Schalter umlegen", "counter": "Umgelegt", "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "automaten_raeumen",
+      "name": "Automaten ohne Befehl",
+      "map": "atoxic",
+      "announce": "Ein Kessel auf Beinen sucht seinen Chef!",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 420,
+      "coins": 60,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [65, 120], "entries": [[0, 25], [-24, 6], [0, -25]]},
+        {"at": [56, 158], "entries": [[-18, -18], [13, -22]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Schalte den Koloss ab", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "furnace_colossus", "count": 1}, {"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "techniker_retten",
+      "name": "Hinter der Schleuse",
+      "map": "atoxic",
+      "announce": "Hinter der Schleuse klopft jemand den Takt!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "easedBy": "evakuiert",
+      "success": {"flags": {"helfer": 1}, "progress": 0.12, "text": "Die Geretteten packen mit an."},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "retten", "text": "Oeffne die Schleusen von Hand", "goal": "work", "time": 220, "amount": 10, "marker": "TECHNIKER", "counter": "Gerettet"}
+      ]
+    },
+    {
+      "id": "bauteile_sichern",
+      "name": "Heisse Bauteile",
+      "map": "atoxic",
+      "announce": "Die Bauteile gluehen nach. Kuehlt sie!",
+      "prop": "enemies/ashcoil/slag_heap",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [250, 35], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "kuehlen", "text": "Kuehle die Bauteile", "goal": "work", "time": 220, "amount": 12, "marker": "BAUTEIL", "counter": "Gekuehlt", "waves": [{"delay": 10, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "leitungen_flicken",
+      "name": "Neue Aetherleitungen",
+      "map": "atoxic",
+      "announce": "Aus den Leitungen tropft es tuerkis!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "leitungsstrang_west", "states": ["rebuilding"]}],
+      "success": {"repair": {"leitungsstrang_west": 0.5, "leitungsstrang_ost": 0.5}},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "flicken", "text": "Flicke die Leitungen", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Geflickt"}
+      ]
+    },
+    {
+      "id": "kuehlung_bauen",
+      "name": "Kuehlung fuer den Kern",
+      "map": "atoxic",
+      "announce": "Die Kuehlpumpen brauchen neue Raeder!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "kuehlpumpe_west", "states": ["rebuilding"]}],
+      "success": {"repair": {"kuehlpumpe_west": 0.5, "kuehlpumpe_ost": 0.5}, "text": "Die Kuehlung laeuft bald wieder."},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "bauen", "text": "Setze die Pumpenraeder ein", "goal": "work", "time": 240, "amount": 14, "marker": "PUMPENRAD", "counter": "Eingesetzt", "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "bruecke_schweissen",
+      "name": "Die Wartungsbruecke",
+      "map": "atoxic",
+      "announce": "Ohne Bruecke keine Wartung!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "wartungsbruecke", "states": ["rebuilding"]}],
+      "success": {"repair": {"wartungsbruecke": 0.6, "reglerturm": 0.4}},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "schweissen", "text": "Hilf beim Schweissen", "goal": "work", "time": 240, "amount": 14, "marker": "SCHWEISSNAHT", "counter": "Verschweisst"}
+      ]
+    },
+    {
+      "id": "ersatzkern",
+      "name": "Der Ersatzkern",
+      "map": "atoxic",
+      "announce": "Eine Fuhre Reaktorteile. Bloss nicht fallen lassen!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 130,
+      "success": {"repair": {"*": 0.3}, "text": "Die Teile sind da. Es geht schneller voran!"},
+      "sites": [
+        {"at": [90, 60], "entries": [[6, 24], [-22, 12], [-6, -24]], "path": [[0, 0], [-6, 48], [-30, 90]]},
+        {"at": [-134, -37], "entries": [[24, 6], [0, 25], [6, -24]], "path": [[0, 0], [18, 44], [18, 92]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite die Reaktorteile", "goal": "escort", "time": 300, "marker": "REAKTORTEILE", "waves": [{"progress": 0.3, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "kupferdraht",
+      "name": "Drei Meilen Kupferdraht",
+      "map": "atoxic",
+      "announce": "Den Mechanikern fehlt Kupferdraht!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"repair": {"*": 0.2}},
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [56, 158], "entries": [[-18, -18], [13, -22]], "objectives": [[-11, -7], [9, -9], [-13, 3]]}
+      ],
+      "stages": [
+        {"id": "bringen", "text": "Bring den Draht zur Baustelle", "goal": "deliver", "time": 220, "marker": "KUPFERDRAHT", "counter": "Gebracht"}
+      ]
+    },
+    {
+      "id": "kristallmarkt",
+      "name": "Kristallmarkt",
+      "map": "atoxic",
+      "announce": "Frische Kristalle, noch warm!",
+      "prop": "enemies/rustjack/signal_crystal",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 330,
+      "coins": 95,
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [56, 158], "entries": [[-18, -18], [13, -22]], "objectives": [[-11, -7], [9, -9], [-13, 3]]}
+      ],
+      "stages": [
+        {"id": "waren", "text": "Bring die Kristalle zum Markt", "goal": "deliver", "time": 170, "marker": "KRISTALL", "counter": "Gebracht"}
+      ]
+    },
+    {
+      "id": "lichterparade",
+      "name": "Lichterparade",
+      "map": "atoxic",
+      "announce": "Fangt die Aetherfunken!",
+      "prop": "enemies/chronophage/time_shard",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 320,
+      "coins": 80,
+      "sites": [
+        {"at": [2, 46], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7], [9, -9], [4, 8]]},
+        {"at": [65, 120], "entries": [[0, 25], [-24, 6], [0, -25]], "objectives": [[13, 0], [-3, 13], [-8, -5], [9, -9], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "funken", "text": "Fang die Aetherfunken", "goal": "collect", "time": 150, "flee": 2.4, "marker": "AETHERFUNKE", "counter": "Gefangen"}
+      ]
+    },
+    {
+      "id": "schachttransport",
+      "name": "Wieder unterwegs",
+      "map": "atoxic",
+      "announce": "Die Fracht rollt wieder. Mit euch noch sicherer!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 320,
+      "coins": 80,
+      "sites": [
+        {"at": [90, 60], "entries": [[6, 24], [-22, 12], [-6, -24]], "path": [[0, 0], [-6, 48], [-30, 90]]},
+        {"at": [-134, -37], "entries": [[24, 6], [0, 25], [6, -24]], "path": [[0, 0], [18, 44], [18, 92]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite die Kristallfuhre", "goal": "escort", "time": 300, "marker": "KRISTALLFUHRE"}
       ]
     }
   ]

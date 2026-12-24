@@ -6,6 +6,7 @@
 
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
+#include "game/content/district_defs.hpp"
 #include "game/content/event_defs.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
@@ -40,6 +41,7 @@ struct Town {
     game::AuthoredMapData data;
     std::unique_ptr<game::WorldSim> sim;
     std::vector<game::RewardNotice> notices;
+    std::unique_ptr<game::DistrictWorld> world;
 
     explicit Town(game::MapId id, const game::EventCatalog& events = shippedEvents()) {
         CHECK(game::loadAuthoredMap(id, 1337, plan, data));
@@ -49,6 +51,25 @@ struct Town {
         sim->setEnemies(&foes());
         sim->setEvents(&events);
         sim->spawnPlayer("Held", sim->findSpawn(plan.spawn.x, plan.spawn.y), game::ClassId::Klinge);
+    }
+    void prepareFor(const game::EventDef& def) {
+        for (const float ruined : {0.0f, 1.0f, 0.75f, 0.4f}) {
+            enterPhaseOf(def, ruined);
+            if (world->allows(plan.id, def.needs)) break;
+        }
+        CHECK(world->allows(plan.id, def.needs));
+        sim->setDistricts(world.get());
+    }
+    void enterPhaseOf(const game::EventDef& def, float ruined) {
+        world = std::make_unique<game::DistrictWorld>(game::districtCatalog(), 3);
+        const auto& structures = world->def(plan.id)->structures;
+        for (size_t i = 0; i < structures.size(); ++i) world->strike(plan.id, int(i), ruined * structures[i].integrity);
+        for (int p = int(game::DistrictPhase::Count) - 1; p >= 0; --p)
+            if (def.phases & game::phaseBit(game::DistrictPhase(p)) && (p != int(game::DistrictPhase::Encounter) || world->status(plan.id).phase == game::DistrictPhase::Normal)) world->enterPhase(plan.id, game::DistrictPhase(p));
+        game::Consequence required;
+        for (const game::DistrictNeed& need : def.needs)
+            if (!need.flag.empty()) required.flags.push_back({need.flag, std::max(need.min, 0)});
+        world->apply(plan.id, required);
     }
     void step() {
         sim->player().hp = sim->player().maxHp;
@@ -116,6 +137,8 @@ TEST("Ereignisse: der Direktor startet Ereignisse auch mitten in der Stadt") {
 
 namespace {
 
+constexpr float SECONDS_TO_ARRIVE = 30.0f;
+
 void checkSites(game::MapId id) {
     Town town(id);
     for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
@@ -124,6 +147,7 @@ void checkSites(game::MapId id) {
         for (size_t s = 0; s < def.sites.size(); ++s) {
             const game::EventSite& site = def.sites[s];
             town.sim->setEvents(&shippedEvents());
+            town.prepareFor(def);
             town.stand(site.at + site.entries[0] * -3.0f);
             const int event = town.sim->startEvent(int(d), int(s));
             town.run(1.0f);
@@ -141,7 +165,7 @@ void checkSites(game::MapId id) {
                 CHECK(length(spot - at) < 3.0f);
             }
             if (def.stages[0].waves.empty()) continue;
-            town.run(22.0f);
+            town.run(def.stages[0].waves.front().delay + SECONDS_TO_ARRIVE);
             const std::vector<int> ids = town.raiders(event);
             CHECK(!ids.empty());
             int arrived = 0;
@@ -150,7 +174,14 @@ void checkSites(game::MapId id) {
                 const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
                 arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
             }
-            if (arrived == 0) std::cout << "        " << def.id << " Ort " << s << "\n";
+            if (arrived == 0) {
+                std::cout << "        " << def.id << " Ort " << s;
+                for (const int actor : ids) {
+                    const game::Actor* a = town.sim->find(actor);
+                    std::cout << " | " << a->name << " bei " << a->anim.pos.x << "," << a->anim.pos.z << " will nach " << a->enemy.objective.x << "," << a->enemy.objective.y;
+                }
+                std::cout << "\n";
+            }
             CHECK(arrived > 0);
             for (const int actor : ids) town.sim->removeActor(actor);
         }
@@ -167,12 +198,12 @@ TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Wissenschaftsbezi
 TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Aussenbezirk") { checkSites(game::MapId::Aussenbezirk); }
 TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Atoxic") { checkSites(game::MapId::Atoxic); }
 
-TEST("Ereignisse: jede Karte hat eigene Ereignisse, ein seltenes Finale und ihre Heimatfraktion") {
+TEST("Ereignisse: jede Karte hat eigene Ereignisse, einen Koloss als Finale und ihre Heimatfraktion") {
     const std::pair<const char*, const char*> homes[] = {{"innenstadt", "blacksteam"},   {"industriebezirk", "ashcoil"}, {"hafenviertel", "skybrass"},
                                                          {"dietiefe", "rustjack"},       {"wissenschaftsbezirk", "chronophage"},
-                                                         {"aussenbezirk", "mirebound"}, {"atoxic", "mirebound"}};
+                                                         {"aussenbezirk", "mirebound"}, {"atoxic", "ashcoil"}};
     for (const auto& [map, home] : homes) {
-        int events = 0, finales = 0, native = 0;
+        int events = 0, native = 0;
         for (const game::EventDef& def : shippedEvents().events) {
             if (def.map != map) continue;
             ++events;
@@ -184,13 +215,15 @@ TEST("Ereignisse: jede Karte hat eigene Ereignisse, ein seltenes Finale und ihre
                         boss |= foe.rank == game::EnemyRank::Boss;
                         local |= foes().factions[size_t(foe.faction)].id == home;
                     }
-            finales += boss ? 1 : 0;
             native += local ? 1 : 0;
-            CHECK(!boss || def.weight < 1.0f);
+            CHECK(!boss);
         }
-        CHECK(events >= 6);
-        CHECK(finales == 1);
-        CHECK(native >= 2);
+        CHECK(events >= 20);
+        CHECK(native >= 6);
+        const auto district = std::find_if(game::districtCatalog().districts.begin(), game::districtCatalog().districts.end(), [&, key = map](const game::DistrictDef& d) { return game::mapInfo(d.map).key == std::string(key); });
+        CHECK(district != game::districtCatalog().districts.end());
+        const int boss = district->colossus.enemy;
+        CHECK(boss >= 0 ? foes().enemies[size_t(boss)].rank == game::EnemyRank::Boss : !district->colossus.model.empty());
     }
 }
 
@@ -381,6 +414,8 @@ void playStage(Town& town, int event) {
     const size_t open = size_t(std::find(e.turned.begin(), e.turned.end(), 0) - e.turned.begin());
     Vec2 post = town.sim->eventFocus(e);
     if (goal == game::EventGoal::Valves && open < e.turned.size()) post = site.at + site.objectives[open];
+    if (goal == game::EventGoal::Work && open < e.items.size()) post = e.items[open];
+    if (goal == game::EventGoal::Deliver && std::find(e.carriers.begin(), e.carriers.end(), town.sim->player().id) == e.carriers.end() && open < e.items.size()) post = e.items[open];
     if (goal == game::EventGoal::Collect && open < e.items.size()) post = e.items[open];
     teleport(town, post);
     town.sim->player().anim.velocity = {0, 0};
@@ -399,11 +434,16 @@ void checkWinnable(game::MapId id) {
         const game::EventDef& def = shippedEvents().events[d];
         if (def.map != town.plan.info().key) continue;
         town.sim->setEvents(&shippedEvents());
+        town.prepareFor(def);
         town.notices.clear();
         const int event = town.sim->startEvent(int(d), 0);
-        for (int i = 0; i < 260 * 60 && town.find(event); ++i) playStage(town, event);
+        std::string last;
+        for (int i = 0; i < 260 * 60 && town.find(event); ++i) {
+            playStage(town, event);
+            if (const game::WorldEvent* e = town.find(event)) last = " Stufe " + std::to_string(e->stage) + ", " + std::to_string(int(e->stageTime)) + " s, Stand " + std::to_string(int(e->count)) + ", Anwesenheit " + std::to_string(e->presence);
+        }
         const bool won = town.noticed(game::RewardNotice::EventDone);
-        if (!won) std::cout << "        " << def.id << "\n";
+        if (!won) std::cout << "        " << def.id << last << "\n";
         CHECK(won);
     }
 }

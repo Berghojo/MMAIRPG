@@ -91,7 +91,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     switch (t.effect) {
         case TriggerEffect::Burst:
             for (Actor& o : actors_)
-                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + ACTOR_RADIUS * o.anim.scale) evolvedHit(owner, o, m, t);
+                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) evolvedHit(owner, o, m, t);
             break;
         case TriggerEffect::Volley: evolvedVolley(owner, m, t); break;
         case TriggerEffect::Chain: evolvedChain(owner, m, t, index); break;
@@ -104,7 +104,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
             for (Actor& o : actors_) {
                 const Vec2 inward = flat(m.where) - flat(o.anim.pos);
                 const float distance = length(inward);
-                if (!hostileTo(owner, o) || distance > t.radius + ACTOR_RADIUS * o.anim.scale) continue;
+                if (!hostileTo(owner, o) || distance > t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) continue;
                 applyControl(owner.id, o, t.stun, t.slow, t.slowTime, std::min(t.amount, std::max(0.0f, distance - PULL_STOPS_AT)), inward);
             }
             break;

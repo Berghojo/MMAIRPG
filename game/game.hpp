@@ -38,6 +38,7 @@
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/sim/save_game.hpp"
+#include "game/sim/sector_collision.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -127,6 +128,9 @@ public:
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
     bool startEventNearby(const std::string& id);
+    bool showDistrictPhase(const std::string& phase);
+    void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
+    void setStructureDamage(float share);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
     void debugFlight(bool on) { debugFlight_ = on; }
@@ -333,6 +337,54 @@ private:
     float drawEventTracker(const hud::Kit& K, int w, float y);
     void drawEventMarkers(const hud::Kit& K);
     void submitEventProps();
+    std::unique_ptr<DistrictWorld> districts_;
+    SectorCollision sectors_;
+    MapId dressedMap_ = MapId::Count;
+    std::vector<StructureState> shownStructures_;
+    DistrictMood mood_;
+    bool moodKnown_ = false;
+    bool worldPanel_ = false;
+    std::vector<mm::Collider> townObstacles_;
+    std::optional<RewardSummary> rewardShown_;
+    float rewardAge_ = 0;
+    float dressingClock_ = 0;
+    float titanView_ = 0;
+    void openDistricts();
+    void restoreWorld();
+    void storeWorld(SaveGame& save) const;
+    void updateDistricts(float dt);
+    void tendTownMood();
+    void applyDistrictMood(float dt);
+    void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale);
+    void submitModel(const std::string& path, const mm::Mat4& place, float scale);
+    struct ShownHouse {
+        float level = 0, speed = 0;
+        bool known = false;
+    };
+    struct FallingPiece {
+        const char* model = "";
+        mm::Vec3 pos, vel, axis;
+        float turn = 0, spin = 0, floor = 0, age = 0, scale = 1;
+        bool rests = false;
+    };
+    std::vector<ShownHouse> shownHouses_;
+    std::vector<FallingPiece> fallingPieces_;
+    std::vector<mm::Vec2> breaches_;
+    void updateRuins(float dt);
+    void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
+    void throwPieces(const StructureDef& house, float level);
+    void updateFallingPieces(float dt);
+    void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
+    void prepareDistrictModels(const DistrictDef& def);
+    void submitDistrict(float dt);
+    void submitColossus(const DistrictDef& def, float dt);
+    void crumble(const StructureDef& def, float floor, StructureState now);
+    bool colossusHudShown() const;
+    float drawDistrictStatus(const hud::Kit& K, int w, float y);
+    void drawColossusHud(const hud::Kit& K, int w, int h);
+    void drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x, float y, float width);
+    void drawRewardSummary(const hud::Kit& K, int w, int h);
+    void drawWorldPanel(const hud::Kit& K, int w, int h);
     void drawAnnouncement(const hud::Kit& K, int w, int h);
     void addTelegraphMarkers();
     void addAbilityEffects(float dt);

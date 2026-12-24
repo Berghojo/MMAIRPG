@@ -22,6 +22,11 @@ constexpr float VALVE_REACH = 3.0f;
 constexpr float PICK_UP_REACH = 1.6f, FLEE_RANGE = 6.0f, FLEE_LEASH = 18.0f;
 constexpr float HOLD_RADIUS = 7.0f;
 constexpr float JUMP_RANGE = 6.0f;
+constexpr float WORK_REACH = 3.0f, WORK_THREAT_RANGE = 7.0f, WORK_HELPER_SHARE = 0.5f;
+constexpr float DROP_OFF_REACH = 3.5f, CARRY_HEIGHT_BEHIND = 0.6f;
+constexpr float HAZARD_RANGE = 26.0f, HAZARD_SPREAD = 3.0f;
+constexpr float CONTRIBUTION_PER_EVENT = 30.0f;
+constexpr float DISTRICT_ANNOUNCE_SECONDS = 2.0f;
 constexpr float SHAKING_SPEED = 6.5f, SHAKE_DAMAGE = 25.0f;
 
 Vec2 flatOf(Vec3 p) { return {p.x, p.z}; }
@@ -79,6 +84,7 @@ void WorldSim::setEvents(const EventCatalog* catalog, uint32_t directorSeed) {
 void WorldSim::clearEvents() {
     worldEvents_.clear();
     siteRestUntil_.clear();
+    eventRestUntil_.clear();
     lastEventDef_ = earlierEventDef_ = -1;
     directorTimer_ = FIRST_EVENT_DELAY;
 }
@@ -130,16 +136,21 @@ void WorldSim::updateDirector(float dt) {
     const Vec2 hero = flatOf(actors_[0].anim.pos);
     const bool quiet = std::none_of(worldEvents_.begin(), worldEvents_.end(),
                                     [&](const WorldEvent& e) { return length(eventFocus(e) - hero) < NEARBY_EVENT_RANGE; });
+    if (const DistrictPhaseDef* phase = districtPhase(); phase && phase->events == 0) return;
     if (quiet) directorTimer_ = std::min(directorTimer_, NEARBY_EVENT_DELAY);
     directorTimer_ -= dt;
     if (directorTimer_ > 0) return;
-    directorTimer_ = float(eventRng_.range(double(EVENT_GAP_MIN), double(EVENT_GAP_MAX)));
+    const DistrictPhaseDef* phase = districtPhase();
+    const ValueRange gap = phase ? phase->eventGap : ValueRange{EVENT_GAP_MIN, EVENT_GAP_MAX};
+    directorTimer_ = float(eventRng_.range(double(gap.min), double(gap.max) + 0.01));
+    if (phase && phase->events > 0 && int(worldEvents_.size()) >= phase->events) return;
 
     const std::string here = map_->info().key;
     std::vector<SiteChoice> open;
     for (size_t d = 0; d < eventDefs_->events.size(); ++d) {
         const EventDef& def = eventDefs_->events[d];
-        if (def.map != here) continue;
+        if (def.map != here || !eventFits(def)) continue;
+        if (d < eventRestUntil_.size() && time_ < eventRestUntil_[d]) continue;
         for (size_t s = 0; s < def.sites.size(); ++s) {
             const size_t key = size_t(siteKey(*eventDefs_, int(d), int(s)));
             if (key < siteRestUntil_.size() && time_ < siteRestUntil_[key]) continue;
@@ -156,6 +167,7 @@ void WorldSim::updateDirector(float dt) {
     narrow([&](const SiteChoice& c) { return c.def != earlierEventDef_; });
     if (open.empty()) return;
     const int def = drawEventKind(open, *eventDefs_, eventRng_);
+    if (!eventRng_.chance(double(eventDefs_->events[size_t(def)].chance))) return;
     std::erase_if(open, [&](const SiteChoice& c) { return c.def != def; });
     startEvent(def, open[size_t(eventRng_.intRange(0, int(open.size()) - 1))].site);
 }
@@ -188,6 +200,10 @@ void WorldSim::enterStage(WorldEvent& e, int stage) {
     e.integrity = e.maxIntegrity;
     const EventSite& site = def.sites[size_t(e.site)];
     e.turned.assign(site.objectives.size(), 0);
+    for (int i = 0; i < easedObjectives(def); ++i) e.turned[size_t(i)] = 1;
+    e.work.assign(site.objectives.size(), 0.0f);
+    e.carriers.assign(site.objectives.size(), 0);
+    e.hazardTimer = def.stages[size_t(stage)].hazard.gap;
     e.count = 0;
     e.items.clear();
     for (const Vec2& o : site.objectives) e.items.push_back(site.at + o);
@@ -292,6 +308,73 @@ void WorldSim::updateHold(WorldEvent& e, float dt) {
     e.presence = std::max(e.presence, std::min(e.count, PRESENCE_FOR_REWARD));
 }
 
+int WorldSim::easedObjectives(const EventDef& def) const {
+    if (!districts_ || !map_ || def.easedBy.empty()) return 0;
+    const int most = def.sites.empty() ? 0 : int(def.sites.front().objectives.size()) - 1;
+    return std::clamp(districts_->status(map_->id).flag(def.easedBy), 0, std::max(0, most));
+}
+
+void WorldSim::updateWork(WorldEvent& e, float dt) {
+    const EventDef& def = eventDefs_->events[size_t(e.def)];
+    const EventStage& stage = def.stages[size_t(e.stage)];
+    const float reach = stage.reach > 0 ? stage.reach : WORK_REACH;
+    for (size_t i = 0; i < e.work.size(); ++i) {
+        if (e.turned[i]) continue;
+        const int hands = partyMembersNear(e.items[i], reach);
+        const bool harried = std::any_of(e.actors.begin(), e.actors.end(), [&](int id) {
+            const Actor* a = find(id);
+            return a && a->alive() && length(flatOf(a->anim.pos) - e.items[i]) < std::max(reach, WORK_THREAT_RANGE);
+        });
+        if (hands == 0 || harried) continue;
+        const float worked = dt * (1.0f + WORK_HELPER_SHARE * float(hands - 1));
+        e.work[i] += worked;
+        e.presence = std::max(e.presence, std::min(e.presence + worked, PRESENCE_FOR_REWARD));
+        if (e.work[i] < stage.amount) continue;
+        e.turned[i] = 1;
+        e.presence = std::max(e.presence, PRESENCE_FOR_REWARD);
+    }
+}
+
+void WorldSim::updateDeliver(WorldEvent& e) {
+    const Vec2 home = eventDefs_->events[size_t(e.def)].sites[size_t(e.site)].at;
+    for (size_t i = 0; i < e.items.size(); ++i) {
+        if (e.turned[i]) continue;
+        const Actor* carrier = e.carriers[i] ? find(e.carriers[i]) : nullptr;
+        if (carrier && carrier->alive()) {
+            const float yaw = carrier->anim.yaw;
+            e.items[i] = flatOf(carrier->anim.pos) - Vec2{std::sin(yaw), std::cos(yaw)} * CARRY_HEIGHT_BEHIND;
+            if (length(flatOf(carrier->anim.pos) - home) > DROP_OFF_REACH) continue;
+            e.turned[i] = 1;
+            e.carriers[i] = 0;
+            e.presence = std::max(e.presence, PRESENCE_FOR_REWARD);
+            continue;
+        }
+        e.carriers[i] = 0;
+        const Actor* near = nearestPartyMember(e.items[i]);
+        if (!near || length(flatOf(near->anim.pos) - e.items[i]) > PICK_UP_REACH) continue;
+        if (std::find(e.carriers.begin(), e.carriers.end(), near->id) == e.carriers.end()) e.carriers[i] = near->id;
+    }
+}
+
+void WorldSim::updateHazard(WorldEvent& e, float dt) {
+    const EventHazard& hazard = eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)].hazard;
+    if (hazard.gap <= 0 || (e.hazardTimer -= dt) > 0) return;
+    e.hazardTimer = hazard.gap;
+    std::vector<Vec2> targets;
+    for (const Actor& a : actors_)
+        if (partyMember(a) && a.alive() && length(flatOf(a.anim.pos) - eventFocus(e)) < HAZARD_RANGE) targets.push_back(flatOf(a.anim.pos));
+    for (int k = 0; k < hazard.count && !targets.empty(); ++k) {
+        Telegraph t;
+        const float spread = k == 0 ? 0.5f : HAZARD_SPREAD * float(k);
+        t.center = targets[size_t(k) % targets.size()] + Vec2{float(rng_.range(double(-spread), double(spread))), float(rng_.range(double(-spread), double(spread)))};
+        t.radius = hazard.radius;
+        t.windup = hazard.windup + 0.25f * float(k);
+        t.amount = hazard.damage;
+        t.animStarted = true;
+        telegraphs_.push_back(t);
+    }
+}
+
 void WorldSim::cheerJump(const Actor& a) {
     for (WorldEvent& e : worldEvents_) {
         if (!e.engaged || eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)].goal != EventGoal::Jump) continue;
@@ -323,7 +406,8 @@ bool WorldSim::stageWon(const WorldEvent& e) const {
     const EventDef& def = eventDefs_->events[size_t(e.def)];
     const EventStage& stage = def.stages[size_t(e.stage)];
     if (stage.goal == EventGoal::Hold || stage.goal == EventGoal::Jump) return e.count >= stage.amount;
-    if (stage.goal == EventGoal::Valves || stage.goal == EventGoal::Collect) return std::all_of(e.turned.begin(), e.turned.end(), [](uint8_t t) { return t != 0; });
+    const bool counted = stage.goal == EventGoal::Valves || stage.goal == EventGoal::Collect || stage.goal == EventGoal::Work || stage.goal == EventGoal::Deliver;
+    if (counted) return std::all_of(e.turned.begin(), e.turned.end(), [](uint8_t t) { return t != 0; });
     if (stage.goal == EventGoal::Escort) return e.travelled >= pathLength(def.sites[size_t(e.site)].path);
     return e.wavesCleared == int(stage.waves.size());
 }
@@ -349,6 +433,7 @@ void WorldSim::advanceEvent(WorldEvent& e, bool success) {
         return;
     }
     const bool contributed = e.presence >= PRESENCE_FOR_REWARD;
+    settleEvent(def, success, contributed);
     if (success && contributed) {
         notices_.push_back({RewardNotice::EventDone, def.name, 0});
         if (def.coins > 0) {
@@ -363,6 +448,40 @@ void WorldSim::advanceEvent(WorldEvent& e, bool success) {
     if (siteRestUntil_.size() <= key) siteRestUntil_.resize(key + 1, 0.0f);
     siteRestUntil_[key] = time_ + SITE_REST;
     e.def = -1;
+}
+
+bool WorldSim::eventFits(const EventDef& def) const {
+    if (!districts_ || !map_ || !districts_->def(map_->id)) return (def.phases & phaseBit(DistrictPhase::Normal)) != 0 && def.needs.empty();
+    return (def.phases & phaseBit(districts_->status(map_->id).phase)) != 0 && districts_->allows(map_->id, def.needs);
+}
+
+const DistrictPhaseDef* WorldSim::districtPhase() const {
+    const DistrictDef* def = districts_ && map_ ? districts_->def(map_->id) : nullptr;
+    return def ? &def->phase(districts_->status(map_->id).phase) : nullptr;
+}
+
+void WorldSim::settleEvent(const EventDef& def, bool success, bool contributed) {
+    const size_t index = size_t(&def - eventDefs_->events.data());
+    if (def.cooldown > 0) {
+        if (eventRestUntil_.size() <= index) eventRestUntil_.resize(index + 1, 0.0f);
+        eventRestUntil_[index] = time_ + def.cooldown;
+    }
+    if (!districts_ || !map_) return;
+    const Consequence& consequence = success ? def.success : def.failure;
+    districts_->apply(map_->id, consequence);
+    if (success && contributed) creditHeroes(ContributionKind::Objective, CONTRIBUTION_PER_EVENT, 1e9f);
+    if (!consequence.text.empty()) {
+        aftermathText_ = consequence.text;
+        aftermathDelay_ = DISTRICT_ANNOUNCE_SECONDS;
+    }
+}
+
+void WorldSim::leavePastPhase() {
+    for (WorldEvent& e : worldEvents_) {
+        if (e.engaged || eventFits(eventDefs_->events[size_t(e.def)])) continue;
+        e.def = -1;
+    }
+    std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });
 }
 
 void WorldSim::disengage(WorldEvent& e) {
@@ -382,6 +501,7 @@ void WorldSim::updateEvent(WorldEvent& e, float dt) {
         const size_t key = size_t(siteKey(*eventDefs_, e.def, e.site));
         if (siteRestUntil_.size() <= key) siteRestUntil_.resize(key + 1, 0.0f);
         siteRestUntil_[key] = time_ + SITE_REST;
+        settleEvent(eventDefs_->events[size_t(e.def)], false, false);
         notices_.push_back({RewardNotice::EventFailed, eventDefs_->events[size_t(e.def)].name, 0});
         e.def = -1;
         return;
@@ -394,12 +514,16 @@ void WorldSim::updateEvent(WorldEvent& e, float dt) {
     if (goal == EventGoal::Escort) updateEscort(e, dt);
     else if (goal == EventGoal::Collect) updateCollect(e, dt);
     else if (goal == EventGoal::Hold) updateHold(e, dt);
+    else if (goal == EventGoal::Work) updateWork(e, dt);
+    else if (goal == EventGoal::Deliver) updateDeliver(e);
+    updateHazard(e, dt);
     if (stageWon(e)) advanceEvent(e, true);
     else if (stageLost(e)) advanceEvent(e, false);
 }
 
 void WorldSim::updateEvents(float dt) {
     if (!eventDefs_ || !map_ || actors_.empty()) return;
+    leavePastPhase();
     updateDirector(dt);
     for (WorldEvent& e : worldEvents_) updateEvent(e, dt);
     std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });

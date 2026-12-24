@@ -1,0 +1,336 @@
+{
+  "map": "atoxic",
+  "heart": [0, 42],
+  "phases": {
+    "normal": {
+      "title": "Regelbetrieb",
+      "announce": "Der Reaktor summt, die Pumpen pumpen.",
+      "hint": "Jede verlorene Fuhre bringt den Kern naeher an die Grenze.",
+      "minutes": [180, 360],
+      "eventGap": [35, 70],
+      "events": 4,
+      "hostility": 1,
+      "townsfolk": 1,
+      "gathering": 0
+    },
+    "escalation": {
+      "title": "Die Nadel zittert",
+      "announce": "Die Anzeigen steigen und keiner hat etwas gedreht!",
+      "hint": "Laufende Pumpen und geborgene Regler daempfen die Kernschmelze.",
+      "minutes": [5, 10],
+      "eventGap": [8, 16],
+      "events": 4,
+      "hostility": 1.5,
+      "townsfolk": 0.8,
+      "gathering": 0,
+      "mood": {"fogTint": [1.05, 0.98, 0.85], "fogDensity": 1.2, "haze": 1.3, "lamps": 1.0, "clouds": 1.1, "light": [1.0, 0.95, 0.88]},
+      "dressing": [{"model": "prop_steam_grate_vent", "at": [[-14, 42], [16, 42]]}]
+    },
+    "encounter": {
+      "title": "Kernschmelze",
+      "announce": "Der Reaktor geht durch! Stabilisiert die Kathedrale!",
+      "hint": "Zerstoert die verdorbenen Bauteile und haltet die Kuehlung am Laufen.",
+      "minutes": [15, 25],
+      "eventGap": [60, 60],
+      "events": 0,
+      "hostility": 0.5,
+      "townsfolk": 0.2,
+      "gathering": 0,
+      "mood": {"fogTint": [1.25, 0.75, 0.45], "fogDensity": 1.6, "haze": 1.9, "lamps": 0.8, "clouds": 1.4, "light": [1.0, 0.7, 0.5]},
+      "dressing": [
+        {"model": "enemies/ashcoil/slag_heap", "at": [[-18, 44], [14, 40], [34, 20], [-32, 16]], "scale": 1.8},
+        {"model": "prop_steam_grate_vent", "at": [[-14, 32], [10, 50]]}
+      ]
+    },
+    "aftermath": {
+      "title": "Notbetrieb",
+      "announce": "Die Kathedrale laeuft auf Notstrom. Niemand fasst etwas an!",
+      "hint": "Sichert Bauteile und Leute, bevor die Mechaniker kommen.",
+      "minutes": [15, 30],
+      "eventGap": [20, 40],
+      "events": 4,
+      "hostility": 1.25,
+      "townsfolk": 0.4,
+      "gathering": 0,
+      "mood": {"fogTint": [0.85, 0.92, 0.92], "fogDensity": 1.4, "haze": 1.4, "lamps": 0.5, "clouds": 1.2, "light": [0.8, 0.85, 0.88]},
+      "dressing": [{"model": "enemies/ashcoil/slag_heap", "at": [[-18, 44], [16, 40]], "scale": 1.3}, {"model": "prop_containment_coil", "at": [[-10, 60]]}]
+    },
+    "reconstruction": {
+      "title": "Wiederaufbau",
+      "announce": "Mechaniker bringen Regler und Rohre. Der Reaktor wird wieder aufgebaut!",
+      "hint": "Jede Lieferung beschleunigt den Aufbau.",
+      "minutes": [45, 90],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.75,
+      "townsfolk": 0.8,
+      "gathering": 0.15,
+      "mood": {"fogTint": [0.97, 1.0, 1.0], "fogDensity": 1.15, "haze": 1.2, "lamps": 1.0, "clouds": 1.0},
+      "dressing": [
+        {"model": "prop_cargo_handcart", "at": [[-12, 46]], "yaw": 0.6},
+        {"model": "prop_crates", "at": [[14, 44], [-26, 38]]},
+        {"model": "prop_barrels", "at": [[20, 40]]}
+      ]
+    },
+    "restored": {
+      "title": "Volle Leistung",
+      "announce": "Tuerkises Licht in jeder Lampe. Der Reaktor laeuft ruhig!",
+      "hint": "Kristallhaendler zahlen Hoechstpreise.",
+      "minutes": [15, 30],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.25,
+      "townsfolk": 1.3,
+      "gathering": 0.5,
+      "mood": {"fogTint": [0.92, 1.05, 1.05], "fogDensity": 0.85, "haze": 1.0, "lamps": 1.35, "clouds": 0.8, "light": [1.0, 1.05, 1.05]},
+      "dressing": [
+        {"model": "prop_banner", "at": [[-14, 38], [14, 38]]},
+        {"model": "prop_crystal_lantern", "at": [[-10, 50], [10, 50], [-26, 36]]},
+        {"model": "prop_stall", "at": [[18, 46]]}
+      ]
+    }
+  },
+  "structures": [
+    {
+      "id": "kuehlpumpe_west",
+      "name": "Westliche Kuehlpumpe",
+      "model": "cooling_pump",
+      "at": [-36, 30],
+      "yaw": 1.2,
+      "integrity": 130,
+      "reach": 4,
+      "solid": [{"at": [0, 0], "half": [1.8, 1.8], "height": 3.0}],
+      "ruin": [{"at": [0, 0], "half": [1.6, 1.6], "height": 0.9}]
+    },
+    {
+      "id": "kuehlpumpe_ost",
+      "name": "Oestliche Kuehlpumpe",
+      "model": "cooling_pump",
+      "at": [32, 36],
+      "yaw": -1.2,
+      "integrity": 130,
+      "reach": 4,
+      "solid": [{"at": [0, 0], "half": [1.8, 1.8], "height": 3.0}],
+      "ruin": [{"at": [0, 0], "half": [1.6, 1.6], "height": 0.9}]
+    },
+    {
+      "id": "leitungsstrang_west",
+      "name": "Aetherleitung West",
+      "model": "aether_conduit",
+      "at": [-38, 4],
+      "yaw": 1.5708,
+      "integrity": 100,
+      "reach": 4,
+      "solid": [{"at": [-3.4, 0], "half": [0.5, 0.8], "height": 3.0}, {"at": [3.4, 0], "half": [0.5, 0.8], "height": 3.0}],
+      "ruin": [{"at": [-3.4, 0], "half": [0.7, 0.8], "height": 0.8}, {"at": [3.4, 0], "half": [0.7, 0.8], "height": 0.8}]
+    },
+    {
+      "id": "leitungsstrang_ost",
+      "name": "Aetherleitung Ost",
+      "model": "aether_conduit",
+      "at": [37, 8],
+      "yaw": 1.5708,
+      "integrity": 100,
+      "reach": 4,
+      "solid": [{"at": [-3.4, 0], "half": [0.5, 0.8], "height": 3.0}, {"at": [3.4, 0], "half": [0.5, 0.8], "height": 3.0}],
+      "ruin": [{"at": [-3.4, 0], "half": [0.7, 0.8], "height": 0.8}, {"at": [3.4, 0], "half": [0.7, 0.8], "height": 0.8}]
+    },
+    {
+      "id": "wartungsbruecke",
+      "name": "Wartungsbruecke",
+      "model": "service_bridge",
+      "at": [14, 58],
+      "yaw": 0.2,
+      "integrity": 100,
+      "reach": 4,
+      "solid": [{"at": [-3.4, 0], "half": [0.5, 1.2], "height": 3.4}, {"at": [3.4, 0], "half": [0.5, 1.2], "height": 3.4}],
+      "ruin": [{"at": [-3.4, 0], "half": [0.7, 1.2], "height": 0.9}, {"at": [3.4, 0], "half": [0.7, 1.2], "height": 0.9}]
+    },
+    {
+      "id": "reglerturm",
+      "name": "Reglerturm",
+      "model": "regulator_tower",
+      "at": [-20, 56],
+      "yaw": 0.3,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.3, 1.3], "height": 6.5}],
+      "ruin": [{"at": [0, 0], "half": [1.2, 1.2], "height": 1.0}]
+    }
+  ],
+  "colossus": {
+    "id": "kernschmelze",
+    "name": "Die Reaktorkathedrale",
+    "title": "Kernschmelze",
+    "model": "structures/reactor_breach",
+    "announce": "Die Kathedrale reisst auf. Der Kern glueht orange!",
+    "victory": "Der Kern kuehlt ab. Das Licht wird wieder tuerkis!",
+    "defeat": "Der Kern hat das Viertel versengt. Ueberall klafft Metall.",
+    "meter": "Kernhitze",
+    "shardName": "Regler",
+    "shardModel": "enemies/chronophage/time_shard",
+    "scale": 11,
+    "sink": 0,
+    "girth": 23.5,
+    "yaw": 0,
+    "anchors": [[0, 0]],
+    "arena": 62,
+    "health": 17000,
+    "partyHealth": 0.55,
+    "guarded": 0.12,
+    "exposed": 1.5,
+    "pressurePerMinute": 0.034,
+    "shardRelief": 0.02,
+    "deviceRelief": 0.07,
+    "maxSummons": 9,
+    "defeatDamage": 45,
+    "abandonedDamage": 75,
+    "parts": [
+      {
+        "id": "kernventil_west",
+        "name": "Verdorbenes Kernventil",
+        "model": "structures/corrupted_core",
+        "role": "shield",
+        "at": [-24, 26],
+        "health": 460,
+        "height": 2.6,
+        "reform": 60,
+        "shards": 3
+      },
+      {
+        "id": "kernventil_ost",
+        "name": "Verdorbenes Kernventil",
+        "model": "structures/corrupted_core",
+        "role": "shield",
+        "at": [22, 28],
+        "health": 460,
+        "height": 2.6,
+        "reform": 60,
+        "shards": 3
+      },
+      {
+        "id": "ueberlader",
+        "name": "Ueberlader",
+        "model": "structures/corrupted_core",
+        "role": "weapon",
+        "at": [0, 36],
+        "health": 540,
+        "height": 2.6,
+        "reform": 90,
+        "shards": 3
+      },
+      {"id": "pumpe_west", "name": "Kuehlkreis", "model": "structures/cooling_valve", "role": "device", "action": "Kuehlung anwerfen", "at": [-30, 46], "reform": 40},
+      {"id": "pumpe_ost", "name": "Kuehlkreis", "model": "structures/cooling_valve", "role": "device", "action": "Kuehlung anwerfen", "at": [26, 48], "reform": 40}
+    ],
+    "attacks": [
+      {
+        "id": "entladung",
+        "name": "Energieentladung",
+        "pattern": "rings",
+        "anim": "overheat",
+        "windup": 2.2,
+        "cooldown": 16,
+        "radius": 3.2,
+        "spacing": 3.2,
+        "count": 7,
+        "damage": 26,
+        "knockback": 4
+      },
+      {
+        "id": "ueberhitzte_sektoren",
+        "name": "Ueberhitzte Sektoren",
+        "pattern": "zones",
+        "anim": "overheat",
+        "windup": 1.6,
+        "cooldown": 22,
+        "radius": 5,
+        "count": 4,
+        "spacing": 7,
+        "speed": 1.4,
+        "seconds": 9,
+        "damage": 13,
+        "part": "ueberlader"
+      },
+      {
+        "id": "splitterregen",
+        "name": "Regen aus Kernsplittern",
+        "pattern": "rain",
+        "anim": "overheat",
+        "windup": 2.0,
+        "cooldown": 20,
+        "radius": 3.6,
+        "reach": 30,
+        "count": 9,
+        "spacing": 6,
+        "damage": 28,
+        "destruction": 24
+      },
+      {
+        "id": "kernstrahlen",
+        "name": "Kernstrahlen",
+        "pattern": "beams",
+        "anim": "overheat",
+        "windup": 2.4,
+        "cooldown": 30,
+        "radius": 2.4,
+        "reach": 58,
+        "count": 6,
+        "speed": 0.16,
+        "seconds": 9,
+        "damage": 20,
+        "destruction": 3
+      },
+      {
+        "id": "wachautomaten",
+        "name": "Feindliche Automaten",
+        "pattern": "summon",
+        "anim": "signal_call",
+        "windup": 2.0,
+        "cooldown": 34,
+        "summons": [{"enemy": "ash_crawler", "count": 3}]
+      },
+      {
+        "id": "druckbruch",
+        "name": "Druckbruch",
+        "pattern": "slam",
+        "anim": "overheat",
+        "windup": 2.3,
+        "cooldown": 11,
+        "radius": 5,
+        "reach": 60,
+        "count": 3,
+        "spacing": 5,
+        "damage": 34,
+        "knockback": 5,
+        "destruction": 34
+      }
+    ],
+    "stages": [
+      {"below": 1, "attacks": ["entladung", "druckbruch", "wachautomaten"]},
+      {
+        "below": 0.66,
+        "announce": "Pumpenausfall! Ganze Sektoren ueberhitzen!",
+        "tempo": 1.1,
+        "reform": true,
+        "attacks": ["entladung", "druckbruch", "ueberhitzte_sektoren", "kernstrahlen", "wachautomaten"]
+      },
+      {
+        "below": 0.3,
+        "announce": "Kernschmelze in wenigen Minuten!",
+        "tempo": 1.3,
+        "reform": true,
+        "attacks": ["entladung", "druckbruch", "ueberhitzte_sektoren", "kernstrahlen", "wachautomaten", "splitterregen"]
+      }
+    ],
+    "ritual": {"name": "Ueberladung", "gap": 40, "seconds": 11, "pressure": 0.15, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 9},
+    "influences": [
+      {"flag": "pumpen_laufen", "on": "pressure", "per": -0.12, "text": "Die Pumpen laufen, der Kern heizt langsamer"},
+      {"flag": "regler_geborgen", "on": "parts", "per": -0.12, "text": "Frische Regler nehmen Druck von den Ventilen"},
+      {"flag": "messwerte_stabil", "on": "damage", "per": -0.1, "text": "Ruhige Messwerte"},
+      {"flag": "pumpen_ausgefallen", "on": "pressure", "per": 0.15, "text": "Die Pumpen stehen still"},
+      {"flag": "automaten_entfesselt", "on": "summons", "per": 0.2, "text": "Mehr Automaten sind ausser Kontrolle"}
+    ]
+  },
+  "victory": {"xp": 2200, "coins": 260},
+  "defeat": {"xp": 600, "coins": 60}
+}

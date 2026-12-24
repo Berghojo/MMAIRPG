@@ -154,6 +154,8 @@ void WorldSim::setMap(const MapPlan* m) {
     if (m) enemyGroupsTarget = m->info().hostileGroups;
     clearEnemyGroups();
     clearEvents();
+    colossus_ = {};
+    seenPhase_ = DistrictPhase::Count;
 }
 
 void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw, float arrivalY) {
@@ -461,6 +463,11 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     }
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
+    if (target.colossal != NOT_COLOSSAL) {
+        amount *= colossalDamageTaken(target);
+        if (amount <= 0) return;
+        creditColossalDamage(attackerId, target, amount);
+    }
     amount *= target.fx.curse.vulnerability();
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
@@ -616,7 +623,8 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
         const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
         const float dist = length(d);
-        if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
+        const bool level = o.colossal != NOT_COLOSSAL || std::abs(o.anim.pos.y - s.pos.y) <= 1.5f * s.scale;
+        if (dist > reach + colossalGirth(o) || !level) continue;
         if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > st.arc) continue;
         a.hitThisSwing.push_back(o.id);
         a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
@@ -1115,7 +1123,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         } else if (run_.active) {
             tryPurge(p);
         } else {
-            turnValve(p);
+            if (!turnValve(p)) useDevice(p);
         }
     }
     if (in.jump && !run_.active && p.alive() && !p.anim.airborne) cheerJump(p);
@@ -1142,6 +1150,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 if (e.alive()) {
                     const Intent bi = botIntent(e, dt);
                     applyIntent(e, bi, dt);
+                    if (bi.interact) useDevice(e);
                 } else if (e.deadTime > 8.0f && p.alive()) {
                     e.hp = e.maxHp * 0.5f;
                     e.anim.action = Action::None;
@@ -1164,6 +1173,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             updateCombat(e, dt);
         }
         updateEnemyWorld(dt);
+        updateDistrict(dt);
         updateTelegraphs(dt);
     }
     updateZones(dt);

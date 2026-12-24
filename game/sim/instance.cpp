@@ -364,6 +364,8 @@ void WorldSim::updateTelegraphs(float dt) {
     const float impact = heavyImpact();
     for (Telegraph& t : telegraphs_) {
         t.time += dt;
+        t.center = t.center + t.drift * dt;
+        t.yaw += t.spin * dt;
         if (t.soak) continue;
         if (!t.animStarted && !t.heal && t.windup - t.time <= impact) {
             if (Actor* o = find(t.owner); o && o->alive()) {
@@ -374,10 +376,10 @@ void WorldSim::updateTelegraphs(float dt) {
         }
         float amount = t.amount;
         if (t.tick > 0) {
-            if (t.time > t.windup || (t.tickTimer += dt) < t.tick) continue;
+            if (t.time < t.arming || t.time > t.windup || (t.tickTimer += dt) < t.tick) continue;
             t.tickTimer -= t.tick;
             amount = t.amount * t.tick;
-            if (!t.heal) {
+            if (!t.heal && t.arming <= 0) {
                 const float ang = t.time * 7.31f + float(t.owner) * 1.7f, r = t.radius * (0.25f + 0.6f * std::fmod(t.time * 3.17f, 1.0f));
                 const Vec2 c = t.center + Vec2{std::sin(ang), std::cos(ang)} * r;
                 events_.push_back({CombatEvent::Blast, t.owner, 0, 0, {c.x, ground_.height(c.x, c.y), c.y}});
@@ -389,6 +391,7 @@ void WorldSim::updateTelegraphs(float dt) {
             destroySegment(t.segment);
             continue;
         }
+        if (t.destruction > 0) strikeStructures(t);
         if (t.pool.seconds > 0) spillPool(t);
         if (t.summon >= 0) pendingSpawns_.push_back({t.summon, t.center, summonTarget(t), true});
         const Actor* owner = find(t.owner);

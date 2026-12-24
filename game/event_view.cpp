@@ -15,7 +15,7 @@ constexpr int TRACKER_MAX = 3;
 constexpr float VIEWING_DISTANCE = 16.0f;
 constexpr float MARKER_METRES = 60.0f;
 constexpr float MARKER_HEIGHT = 2.6f;
-constexpr float PROP_DRAW_METRES = 260.0f;
+constexpr float STACKED_REACH = 1.7f;
 constexpr const char* PROP_DIRECTORY = "models/env/kit/any/";
 constexpr const char* MODEL_DIRECTORY = "models/";
 
@@ -45,6 +45,8 @@ std::string progressText(const WorldEvent& e, const EventStage& stage) {
     if (!e.engaged) std::snprintf(text, sizeof(text), "noch %.0f s", double(e.patienceLeft));
     else if (stage.goal == EventGoal::Valves) std::snprintf(text, sizeof(text), "%s %d / %zu   %.0f s", labelOr(stage.counter, "Ventile"), done, e.turned.size(), left);
     else if (stage.goal == EventGoal::Collect) std::snprintf(text, sizeof(text), "%s %d / %zu   %.0f s", labelOr(stage.counter, "Eingefangen"), done, e.turned.size(), left);
+    else if (stage.goal == EventGoal::Work) std::snprintf(text, sizeof(text), "%s %d / %zu   %.0f s", labelOr(stage.counter, "Erledigt"), done, e.turned.size(), left);
+    else if (stage.goal == EventGoal::Deliver) std::snprintf(text, sizeof(text), "%s %d / %zu   %.0f s", labelOr(stage.counter, "Abgeliefert"), done, e.turned.size(), left);
     else if (stage.goal == EventGoal::Jump) std::snprintf(text, sizeof(text), "Huepfer %.0f / %.0f   %.0f s", double(e.count), double(stage.amount), left);
     else if (stage.goal == EventGoal::Hold) std::snprintf(text, sizeof(text), "Bewacht %.0f / %.0f s   %.0f s", double(e.count), double(stage.amount), left);
     else if (stage.goal == EventGoal::Chase) std::snprintf(text, sizeof(text), "Er entwischt in %.0f s", left);
@@ -79,29 +81,13 @@ void Game::submitEventProps() {
         if (def.prop.empty()) continue;
         const EventSite& site = def.sites[size_t(e.site)];
         const std::string path = propPath(def.prop);
-        const uint32_t generation = meshes_->generation();
-        const UploadedGlb* model = pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials());
-        if (meshes_->generation() != generation) renderer_->rebindMeshPool();
-        if (!model) continue;
-        auto place = [&](Vec2 at, float yaw) {
-            if (length(Vec2{at.x - camera_.eye.x, at.y - camera_.eye.z}) > PROP_DRAW_METRES) return;
-            const Mat4 xf = Mat4::translate({at.x, sim_->floorAt(at), at.y}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw));
-            for (const UploadedSubmesh& sub : model->parts) {
-                if (sub.mesh.indexCount == 0) continue;
-                PbrDrawItem item;
-                item.mesh = sub.mesh;
-                item.shadowMesh = sub.mesh;
-                item.materialId = sub.materialId;
-                item.model = xf;
-                item.castsShadow = true;
-                renderer_->pbrItems.push_back(item);
-            }
-        };
+        auto place = [&](Vec2 at, float yaw) { submitModel(path, {at.x, sim_->floorAt(at), at.y}, yaw, 1.0f); };
         const EventGoal goal = def.stages[size_t(e.stage)].goal;
         if (goal == EventGoal::Chase || goal == EventGoal::Hunt) continue;
-        if (goal == EventGoal::Collect) {
+        if (goal == EventGoal::Collect || goal == EventGoal::Work || goal == EventGoal::Deliver) {
             for (size_t i = 0; i < e.items.size(); ++i)
                 if (!e.turned[i]) place(e.items[i], float(i));
+                else if (goal == EventGoal::Deliver) place(site.at + Vec2{std::sin(float(i) * 2.1f), std::cos(float(i) * 2.1f)} * STACKED_REACH, float(i));
         } else if (goal == EventGoal::Hold || goal == EventGoal::Jump) {
             place(site.at, 0);
         } else if (!site.path.empty()) {
@@ -140,6 +126,16 @@ void Game::drawEventMarkers(const hud::Kit& K) {
         } else if (goal == EventGoal::Collect) {
             for (size_t i = 0; i < e.items.size(); ++i)
                 if (!e.turned[i]) mark(e.items[i], labelOr(stage.marker, "FANG MICH"), hud::GOLD);
+        } else if (goal == EventGoal::Work) {
+            for (size_t i = 0; i < e.items.size(); ++i) {
+                if (e.turned[i]) continue;
+                const std::string label = labelOr(stage.marker, "HILF MIT");
+                mark(e.items[i], e.work[i] > 0 ? label + " " + std::to_string(int(100.0f * e.work[i] / stage.amount)) + " %" : label, hud::GOLD);
+            }
+        } else if (goal == EventGoal::Deliver) {
+            for (size_t i = 0; i < e.items.size(); ++i)
+                if (!e.turned[i] && !e.carriers[i]) mark(e.items[i], labelOr(stage.marker, "AUFNEHMEN"), hud::GOLD);
+            mark(site.at, "HIERHER BRINGEN", hud::STEAM);
         } else if (goal == EventGoal::Hold) {
             mark(sim_->eventFocus(e), labelOr(stage.marker, "BEWACHEN"), hud::GOLD);
         } else if (goal == EventGoal::Jump) {

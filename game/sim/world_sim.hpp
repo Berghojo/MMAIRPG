@@ -2,6 +2,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/sim/district_world.hpp"
 #include "game/sim/skill_points.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
@@ -180,6 +182,8 @@ struct EnemyState {
     mm::Vec2 objective;
     bool fleeing = false;
     int waypoint = 0;
+    int detours = 0;
+    float detour = 0;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
@@ -219,7 +223,7 @@ struct EnemyPool {
 };
 
 struct RewardNotice {
-    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone, EventStarted, EventDone, EventFailed } kind = Experience;
+    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone, EventStarted, EventDone, EventFailed, DistrictWon, DistrictLost } kind = Experience;
     std::string text;
     int amount = 0;
 };
@@ -235,12 +239,31 @@ struct WorldEvent {
     std::vector<mm::Vec2> items;
     int wavesSpawned = 0, wavesCleared = 0;
     std::vector<uint8_t> turned;
+    std::vector<float> work;
+    std::vector<int> carriers;
+    float hazardTimer = 0;
     std::vector<int> actors;
 };
 
 struct QuestProgress {
     enum State : uint8_t { Locked, Active, Done } state = Locked;
     int count = 0;
+};
+
+struct ColossalFight {
+    int body = 0;
+    std::vector<int> parts;
+    std::vector<float> cooldown;
+    std::vector<mm::Vec2> shards;
+    std::vector<int> summons;
+    float pause = 0, ritualIn = 0, channel = 0, channelDamage = 0;
+    float stagger = 0, rising = 0, hindered = 0, farewell = 0;
+    int lastAttack = -1, anchor = 0, heroes = 0;
+    mm::Vec2 at;
+    float footing = 0, wadeIn = 0;
+    float might = 1, presence = 0;
+    std::string moveName;
+    float moveTime = 0;
 };
 
 struct HeroProgress {
@@ -256,6 +279,8 @@ int xpToNextLevel(int level);
 float heroLevelPower(int level);
 
 struct SaveGame;
+
+constexpr int NOT_COLOSSAL = -2, COLOSSAL_BODY = -1;
 
 struct Actor {
     int id = 0;
@@ -337,12 +362,15 @@ struct Actor {
     int aimTarget = 0;            // Rifle: who the current shot aims at (0 = straight ahead)
     float rad = 0;
     int encounter = -1;
+    int colossal = NOT_COLOSSAL;
+    float girth = 0;
     float stunned = 0;
     bool cleansing = false;
     EnemyState enemy;
 
     bool alive() const { return hp > 0; }
 };
+inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_BODY ? a.girth : 0.0f; }
 
 /** The ability in `slot` with the ranks this actor has invested. */
 const SkillDef& skillOf(const Actor& a, int slot);
@@ -462,6 +490,10 @@ struct Telegraph {
     int summon = -1;
     bool arrival = false;
     int echo = 0;
+    float arming = 0;
+    mm::Vec2 drift;
+    float spin = 0;
+    float destruction = 0;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -610,6 +642,16 @@ public:
     mm::Vec2 eventFocus(const WorldEvent& e) const;
     int nearbyValve(mm::Vec3 at) const;
 
+    void setDistricts(DistrictWorld* world);
+    const DistrictWorld* districts() const { return districts_; }
+    const DistrictDef* district() const { return districts_ && map_ ? districts_->def(map_->id) : nullptr; }
+    const ColossalFight& colossus() const { return colossus_; }
+    bool colossusWades() const;
+    bool colossusGuarded() const;
+    int nearbyDevice(mm::Vec3 at) const;
+    bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
+    const std::optional<RewardSummary>& districtReward() const { return districtReward_; }
+
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
     const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
@@ -626,6 +668,8 @@ public:
     EvolutionAnswer requestEvolution(const EvolutionRequest& request);
     /** Takes over invested ranks as they are: the client from the server's snapshot, tools and tests. */
     void followServer(const EvolutionProgress& evolution, int level, int coins);
+    void followWorld(std::vector<WorldEvent> events, std::vector<Telegraph> telegraphs) { worldEvents_ = std::move(events), telegraphs_ = std::move(telegraphs); }
+    void followColossus(const ColossalFight& fight) { colossus_ = fight; }
     void adoptEvolution(const EvolutionProgress& evolution);
     void saveProgress(SaveGame& save) const;
     void restoreProgress(const SaveGame& save);
@@ -834,6 +878,51 @@ private:
     void updateEscort(WorldEvent& e, float dt);
     void updateCollect(WorldEvent& e, float dt);
     void updateHold(WorldEvent& e, float dt);
+    void updateWork(WorldEvent& e, float dt);
+    void updateDeliver(WorldEvent& e);
+    void updateHazard(WorldEvent& e, float dt);
+    int easedObjectives(const EventDef& def) const;
+    bool eventFits(const EventDef& def) const;
+    const DistrictPhaseDef* districtPhase() const;
+    void settleEvent(const EventDef& def, bool success, bool contributed);
+    void leavePastPhase();
+    void updateDistrict(float dt);
+    void noticePhase();
+    void claimDistrictRewards();
+    void updateColossus(const DistrictDef& def, float dt);
+    void summonColossus(const DistrictDef& def);
+    void dismissColossus(bool defeated);
+    void standColossus(const DistrictDef& def, float dt);
+    void wade(const DistrictDef& def, float dt);
+    void warnOfWading(const DistrictDef& def);
+    float footing(mm::Vec2 at, float dt);
+    int houseToRaze(const DistrictDef& def, float reach);
+    void raze(const DistrictDef& def, const ColossalAttackDef& attack);
+    int spawnPart(const DistrictDef& def, int part);
+    void tendParts(const DistrictDef& def, float dt);
+    void partFell(const DistrictDef& def, int part);
+    void tendStage(const DistrictDef& def);
+    void tendRitual(const DistrictDef& def, float dt);
+    void breakRitual(const DistrictDef& def);
+    void tendShards(const DistrictDef& def);
+    void scaleColossus(const DistrictDef& def);
+    void chooseColossalAttack(const DistrictDef& def, float dt);
+    void beginColossalAttack(const DistrictDef& def, int attack);
+    void colossalSummons(const DistrictDef& def, const ColossalAttackDef& attack);
+    Telegraph colossalTelegraph(const DistrictDef& def, const ColossalAttackDef& attack) const;
+    mm::Vec2 colossalAim(const DistrictDef& def, const ColossalAttackDef& attack, int index);
+    std::vector<mm::Vec2> heroesNear(mm::Vec2 at, float range) const;
+    float colossalDamageTaken(const Actor& target) const;
+    void keepOutsideColossus();
+    Actor* colossalPrey(const Actor& a);
+    bool colossalErrand(Actor& a, Intent& in);
+    int errandRunner(mm::Vec2 at) const;
+    void creditColossalDamage(int attacker, const Actor& target, float amount);
+    void playColossal(SkillAnim anim, float windup);
+    void nameMove(const std::string& name);
+    void strikeStructures(const Telegraph& t);
+    bool useDevice(const Actor& a);
+    void creditHeroes(ContributionKind kind, float points, float range);
     void cheerJump(const Actor& a);
     void runAway(Actor& a, const EnemyDef& def, float dt);
     const Actor* nearestPartyMember(mm::Vec2 at) const;
@@ -851,6 +940,7 @@ private:
     float nearestPlayerDistance(mm::Vec2 at) const;
     int partyMembersNear(mm::Vec2 at, float radius) const;
     mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
+    mm::Vec2 raidCourse(Actor& a, float dt);
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
     void updateEnemyWorld(float dt);
     void spawnPending();
@@ -921,6 +1011,7 @@ private:
     void overheat(Actor& a, const EnemyDef& def);
     void coolDown(Actor& a, const EnemyDef& def);
     void enemyDefeated(Actor& target);
+    void creditDefeat(int enemy);
     void rollLoot(const LootTable& table);
     void gainItem(int item, int count);
     void updateQuests();
@@ -946,7 +1037,13 @@ private:
     int nextGroup_ = 1;
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
-    std::vector<float> siteRestUntil_;
+    std::vector<float> siteRestUntil_, eventRestUntil_;
+    DistrictWorld* districts_ = nullptr;
+    ColossalFight colossus_;
+    DistrictPhase seenPhase_ = DistrictPhase::Count;
+    std::optional<RewardSummary> districtReward_;
+    std::string aftermathText_;
+    float aftermathDelay_ = 0;
     int lastEventDef_ = -1, earlierEventDef_ = -1;
     mm::Rng eventRng_{0};
     int nextEvent_ = 1;

@@ -22,7 +22,7 @@ Anfang an spielbar und hat ihre eigene Bedrohung:
 Gegner halten mit der Kraft des Helden (Heldenstufe und Ausruestung) nur zur Haelfte Schritt: beim Bemerken waechst ihr Leben mit
 der Wurzel daraus (`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden.
 Jede Fraktion hat eine eigene Auftragskette auf ihrer Heimatkarte, die beim ersten Besuch beginnt. Was auf den Karten passiert,
-bestimmen vor allem die [Ereignisse](OPEN_WORLD.md).
+bestimmen vor allem die [Weltereignisse](WELTEREIGNISSE.md).
 
 Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
 

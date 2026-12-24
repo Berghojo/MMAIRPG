@@ -24,6 +24,7 @@ constexpr float HIDEOUT_SCALE = 0.62f;
 constexpr float TRAP_ARM_SECONDS = 0.6f;
 constexpr float LOB_TURN = 4.0f;
 constexpr float MISSILE_LIGHT_REACH = 5.0f;
+constexpr float WIDEST_LIGHT_SCALE = 4.0f, LOOMING_SCALE = 6.0f;
 
 Vec3 position(const Mat4& m) { return {m.m[12], m.m[13], m.m[14]}; }
 Mat4 placed(Vec3 at, float yaw, float scale) { return Mat4::translate(at) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale({scale, scale, scale}); }
@@ -93,12 +94,13 @@ int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterStat
     item.shadowMesh = model.mesh[size_t(std::min(lod + 1, LODS - 1))];
     item.materialId = model.source->parts.front().materialId;
     item.isCharacter = true;
+    if (anim.scale > LOOMING_SCALE) item.flags |= PBR_LOOMING;
     renderer.pbrItems.push_back(item);
     const int bone = model.rig.find(def.light.bone);
     if (def.light.strength > 0 && bone >= 0 && a.alive()) {
         const Vec3 at = position(world_[size_t(bone)]);
         const float flicker = 0.92f + 0.08f * std::sin(anim.time * 11.0f + float(a.id));
-        renderer.dynamicLights.push_back({at, LIGHT_REACH * anim.scale, def.light.colour * (def.light.strength * flicker * chargeGlow(a, def)), 0.0f});
+        renderer.dynamicLights.push_back({at, LIGHT_REACH * std::min(anim.scale, WIDEST_LIGHT_SCALE), def.light.colour * (def.light.strength * flicker * chargeGlow(a, def)), 0.0f});
     }
     return int64_t(item.mesh.indexCount / 3);
 }

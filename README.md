@@ -442,28 +442,27 @@ stark und gehoert zu einer Karte. Statt fester Lager
 ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
 `--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 
-## Ereignisse
+## Weltereignisse
 
-In den Bezirken passiert etwas, auch mitten in der Stadt: ein Direktor startet laufend wiederholbare Ereignisse an
-handgesetzten Orten, ohne Obergrenze und ohne Schutzzonen. Welches Ereignis wann und wo beginnt, wuerfelt jede
-Sitzung neu. Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse scheitern.
+Jede Karte ist ein Bezirk mit eigenem Lauf: Alltag, Vorzeichen, Angriff eines Titanen, Nachspiel, Wiederaufbau, Fest. Die Titanen sind rund 80 m
+gross, waten durch die Strassen und reissen echte Haeuser ein; die Ruinen bleiben, bis sie hinter Geruesten wieder wachsen. Was Spieler vorher
+schaffen oder versaeumen, macht den Titanen schwaecher oder staerker. Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
-Jede Karte hat eigene Ereignisse mit der Fraktion, die zu ihr passt, und ein seltenes Finale mit deren Boss:
+| Karte | Titan |
+| --- | --- |
+| Innenstadt | Erzbischof der Schwarzen Messe |
+| Industriebezirk | Der Schmiedeherr |
+| Hafenviertel | Der Himmelsadmiral |
+| Die Tiefe | Der Schrottbaron |
+| Wissenschaftsbezirk | Der Chronophagen-Monarch |
+| Aussenbezirk | Der Hueter des Moores |
+| Atoxic | Die Reaktorkathedrale |
 
-| Karte | Ereignisse | Finale |
-| --- | --- | --- |
-| Innenstadt | Ueberfall auf den Markt, Geborstene Dampfleitung, Der Suppendieb, Die Karren sind los, Der Automat ist abgelaufen, Die Suppe darf nicht anbrennen, Masken im Senat, Die Staatskutsche, Schwarze Kerzen | Schwarze Messe |
-| Industriebezirk | Kessel unter Druck, Fluessige Fracht, Der Kohlendieb, Funkenflug, Streik der Automaten, Die Nachtschicht schlaeft | Die Schmiede erwacht |
-| Hafenviertel | Entern am Kai, Das Leuchtfeuer, Heringe auf der Flucht, Schmuggelgut, Der Seekartendieb, Unter fremder Flagge | Landgang des Admirals |
-| Die Tiefe | Schutzgeld, Die Lichter gehen aus, Die letzte Nudelsuppe, Das Abendessen laeuft weg, Schwarzmarktfuhre, Der Zahnraddieb | Audienz beim Schrottbaron |
-| Wissenschaftsbezirk | Ein Riss in der Zeit, Versuch Nr. 7 ist entlaufen, Die gestohlene Minute, Nicht wackeln!, Zerbrechliche Fracht, Sturm auf die Sternwarte | Stunde Null |
-| Aussenbezirk | Versorgungswagen, Die Hochzeitstorte, Mittagsschlaf, Karren auf Abwegen, Der Gurkendieb, Das Moor kommt naeher, Irrlichter am Weg, Wurzeln im Brunnen | Der Hueter erhebt sich |
-| Atoxic | Der Reaktor kocht, Sporenbruch, Leuchtpilze im Galopp, Der Bohrkern, Gegengift | Kernschmelze |
-
+Dazwischen startet ein Direktor laufend kleinere Ereignisse an handgesetzten Orten, passend zur Phase und zur Fraktion der Karte.
 Mal wird verteidigt oder bewacht, mal mit **E** etwas geoeffnet, geloescht oder verschlossen, ein Wagen begleitet, ein Dieb verfolgt oder
 etwas Entlaufenes eingefangen.
 
-Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
+Definitionen: `assets/districts/*.json` und `assets/events/*.json`, Aufbau und Vorschaubefehle in [docs/WELTEREIGNISSE.md](docs/WELTEREIGNISSE.md); Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
 [docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).
 
 ## Spielstand

@@ -9,6 +9,8 @@
       "integrity": 160,
       "xp": 260,
       "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-44, 80], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[-16, -6], [-4, -6], [-14, 10]]},
         {"at": [-28, 395], "entries": [[24, -16], [-30, 14], [6, 28]], "objectives": [[22, 14], [-9, -11], [-18, -4]]},
@@ -27,6 +29,8 @@
       "patience": 200,
       "xp": 220,
       "coins": 40,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [16, 232], "entries": [[22, 8], [-22, -6], [4, -26]], "objectives": [[-9, 7], [12, 6], [0, -12]]},
         {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [6, 22]], "objectives": [[-12, 4], [10, 8], [2, -14]]},
@@ -44,6 +48,8 @@
       "patience": 220,
       "xp": 180,
       "coins": 35,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-44, 80], "entries": [[-16, -6]], "objectives": [[14, -4], [10, 14], [-14, 12], [-16, -6]]},
         {"at": [-28, 395], "entries": [[-18, -4]], "objectives": [[20, 12], [2, 22], [-16, 4], [-9, -11]]}
@@ -61,6 +67,8 @@
       "xp": 160,
       "coins": 35,
       "prop": "prop_cargo_handcart",
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-44, 80], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[-12, -6], [0, -6], [-10, 10], [12, 4]]},
         {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[12, 16], [19, 8], [-8, -18], [0, 4]]}
@@ -78,6 +86,8 @@
       "xp": 150,
       "coins": 30,
       "prop": "prop_steam_boiler_unit",
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [16, 232], "entries": [[24, 14], [-28, 16], [20, -18]]},
         {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [6, 22]]},
@@ -96,6 +106,8 @@
       "xp": 200,
       "coins": 40,
       "prop": "prop_noodle_stall",
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-28, 395], "entries": [[24, 14], [-28, 16], [20, -18]]},
         {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]]}
@@ -112,6 +124,8 @@
       "patience": 240,
       "xp": 400,
       "coins": 70,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]]},
         {"at": [-40, 98], "entries": [[22, 13], [-22, -13], [13, -22]]},
@@ -131,6 +145,8 @@
       "integrity": 160,
       "xp": 450,
       "coins": 80,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
       "sites": [
         {"at": [-20, 400], "entries": [[25, 0], [6, 24], [-12, -22]], "path": [[0, 0], [48, 6], [82, 2]]},
         {"at": [150, 400], "entries": [[-6, 24], [-25, 0]], "path": [[0, 0], [-12, 46], [-6, 93]]}
@@ -148,6 +164,8 @@
       "patience": 240,
       "xp": 350,
       "coins": 45,
+      "success": {"flags": {"schrein_gestoert": 1}, "progress": -0.06},
+      "failure": {"flags": {"schrein_gewachsen": 1}, "progress": 0.08},
       "sites": [
         {"at": [-60, 80], "entries": [[25, 0], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
         {"at": [326, -187], "entries": [[-22, 12], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]},
@@ -158,22 +176,354 @@
       ]
     },
     {
-      "id": "schwarze_messe_platz",
-      "name": "Schwarze Messe",
+      "id": "pilgerzug",
+      "name": "Der Pilgerzug",
       "map": "innenstadt",
-      "announce": "Die Glocken laeuten, doch niemand hat sie gelaeutet. Der Erzbischof ruft!",
-      "prop": "enemies/blacksteam/soul_shrine",
-      "patience": 300,
-      "weight": 0.45,
-      "xp": 1400,
-      "coins": 180,
+      "announce": "Pilger bitten um Geleit zum Dom!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["normal"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": -0.05},
+      "failure": {"progress": 0.06},
       "sites": [
-        {"at": [178, -149], "entries": [[24, 6], [0, -20]], "objectives": [[13, 0], [6, -6], [3, 5]]},
-        {"at": [-360, -200], "entries": [[-13, 22], [13, -22], [-18, -18]], "objectives": [[13, 0], [-3, 13], [4, -4]]}
+        {"at": [20, 241], "entries": [[25, 0], [6, 24], [-22, 12]], "path": [[0, 0], [-38, 29], [-58, 18]]},
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "path": [[0, 0], [-46, -12], [-75, 26]]},
+        {"at": [-150, 235], "entries": [[22, 13], [-6, 24]], "path": [[0, 0], [42, 24], [90, 30]]}
       ],
       "stages": [
-        {"id": "schreine", "text": "Zerstoere die Seelenschreine", "goal": "valves", "time": 190, "marker": "SEELENSCHREIN", "action": "Seelenschrein zerstoeren", "counter": "Zerstoert", "next": "erzbischof", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "shadow_knight", "count": 2}]}]},
-        {"id": "erzbischof", "text": "Bezwinge den Erzbischof des Bundes", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_archon", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "geleit", "text": "Begleite die Pilger", "goal": "escort", "time": 300, "marker": "PILGER", "waves": [{"progress": 0.2, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "gestohlene_reliquien",
+      "name": "Gestohlene Reliquien",
+      "map": "innenstadt",
+      "announce": "Der Bund hat Reliquien geraubt und verstreut!",
+      "prop": "enemies/blacksteam/soul_lantern",
+      "phases": ["normal"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"schrein_gestoert": 1}, "progress": -0.05},
+      "failure": {"progress": 0.05},
+      "sites": [
+        {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [326, -187], "entries": [[-22, 12], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "bergen", "text": "Bring die Reliquien zum Schrein", "goal": "deliver", "time": 200, "marker": "RELIQUIE", "counter": "Geborgen", "waves": [{"delay": 6, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "kultversammlung",
+      "name": "Versammlung im Schatten",
+      "map": "innenstadt",
+      "announce": "Eine Versammlung des Bundes! Sprengt sie!",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"kult_zerschlagen": 1}, "text": "Dem Erzbischof fehlen Akolythen."},
+      "failure": {"progress": 0.1},
+      "sites": [
+        {"at": [-55, 80], "entries": [[25, 0], [6, -24], [5, 19]]},
+        {"at": [14, 242], "entries": [[25, 0], [6, 24], [-22, 12]]},
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]]}
+      ],
+      "stages": [
+        {"id": "sprengen", "text": "Zerschlage die Versammlung", "goal": "hunt", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}, {"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "keimende_schreine",
+      "name": "Keimende Seelenschreine",
+      "map": "innenstadt",
+      "announce": "Seelenschreine wachsen aus dem Pflaster!",
+      "prop": "enemies/blacksteam/soul_shrine",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"schrein_gestoert": 1}, "text": "Die Schreine des Erzbischofs werden bruechig sein."},
+      "failure": {"flags": {"schrein_gewachsen": 1}, "progress": 0.08},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [14, 242], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]]},
+        {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "loeschen", "text": "Loesche die keimenden Schreine", "goal": "valves", "time": 150, "marker": "SCHREIN", "action": "Schrein loeschen", "counter": "Geloescht", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "platz_raeumen",
+      "name": "Raeumt den Platz",
+      "map": "innenstadt",
+      "announce": "Schickt die Leute nach Hause, bevor es losgeht!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"evakuiert": 1}, "text": "Weniger Menschen werden verschuettet."},
+      "failure": {"flags": {"zurueckgeblieben": 1}},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9], [-9, 2], [0, -13]]},
+        {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9], [-13, 3], [0, -13]]}
+      ],
+      "stages": [
+        {"id": "raeumen", "text": "Schick die Buerger nach Hause", "goal": "collect", "time": 120, "marker": "BUERGER", "counter": "In Sicherheit"}
+      ]
+    },
+    {
+      "id": "schutzlaternen",
+      "name": "Die Schutzlaternen",
+      "map": "innenstadt",
+      "announce": "Der Bund will die Schutzlaternen loeschen!",
+      "prop": "prop_lamp_post",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 170,
+      "success": {"flags": {"laternen_brennen": 1}, "text": "Die Laternen brennen. Seine Flueche werden schwaecher."},
+      "failure": {"flags": {"laternen_erloschen": 1}, "damage": {"schutzlaterne_west": 40, "schutzlaterne_ost": 40}},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "objectives": [[-2, 9], [-11, -7], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Laternen", "goal": "defend", "time": 160, "marker": "LATERNE", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "verderbnis_reinigen",
+      "name": "Verderbnis auf dem Markt",
+      "map": "innenstadt",
+      "announce": "Violette Glut frisst sich ins Pflaster!",
+      "prop": "enemies/blacksteam/rune_seal",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"gereinigt": 1}, "progress": 0.12},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [14, 242], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "reinigen", "text": "Reinige die verdorbenen Stellen", "goal": "work", "time": 220, "amount": 12, "marker": "VERDERBNIS", "counter": "Gereinigt", "waves": [{"delay": 10, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "verschuettete",
+      "name": "Verschuettete",
+      "map": "innenstadt",
+      "announce": "Unter den Truemmern ruft jemand!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "easedBy": "evakuiert",
+      "success": {"flags": {"helfer": 1}, "progress": 0.12, "text": "Die Geretteten packen mit an."},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "graben", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 220, "amount": 10, "marker": "VERSCHUETTET", "counter": "Gerettet"}
+      ]
+    },
+    {
+      "id": "relikte_bergen",
+      "name": "Relikte im Schutt",
+      "map": "innenstadt",
+      "announce": "Zwischen den Steinen liegen Relikte des Doms!",
+      "prop": "enemies/blacksteam/soul_lantern",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": 0.1},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "bergen", "text": "Bring die Relikte in Sicherheit", "goal": "deliver", "time": 220, "marker": "RELIKT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "kultkonstrukte",
+      "name": "Zurueckgelassene Waechter",
+      "map": "innenstadt",
+      "announce": "Waechter des Bundes ziehen herrenlos umher!",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 420,
+      "coins": 60,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [14, 242], "entries": [[25, 0], [6, 24], [-22, 12]]},
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Zerstoere den Waechter", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_sentinel", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "schutzschreine",
+      "name": "Neue Schutzschreine",
+      "map": "innenstadt",
+      "announce": "Die Laternen brauchen neue Schutzzeichen!",
+      "prop": "prop_street_shrine",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "schutzlaterne_west", "states": ["rebuilding"]}],
+      "success": {"repair": {"schutzlaterne_west": 0.5, "schutzlaterne_ost": 0.5}, "text": "Die Schutzlaternen stehen bald wieder."},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "objectives": [[-2, 9], [-11, -7], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "zeichnen", "text": "Erneuere die Schutzzeichen", "goal": "work", "time": 240, "amount": 14, "marker": "SCHUTZZEICHEN", "counter": "Erneuert", "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "denkmal",
+      "name": "Der Gruender steht wieder auf",
+      "map": "innenstadt",
+      "announce": "Am Denkmal fehlen Haende!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "gruenderdenkmal", "states": ["rebuilding"]}],
+      "success": {"repair": {"gruenderdenkmal": 0.5, "pilgerbogen": 0.25}},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "bauen", "text": "Hilf den Steinmetzen", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Gesetzt"}
+      ]
+    },
+    {
+      "id": "steinlieferung",
+      "name": "Steine fuer den Markt",
+      "map": "innenstadt",
+      "announce": "Ein Steinwagen ist unterwegs zum Markt!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 140,
+      "success": {"repair": {"*": 0.3}, "text": "Der Steinwagen ist da. Es geht schneller voran!"},
+      "sites": [
+        {"at": [20, 241], "entries": [[25, 0], [6, 24], [-22, 12]], "path": [[0, 0], [-38, 29], [-58, 18]]},
+        {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "path": [[0, 0], [18, -44], [54, -44]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Steinwagen", "goal": "escort", "time": 300, "marker": "STEINWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "baustellenwache",
+      "name": "Ruhe auf der Baustelle",
+      "map": "innenstadt",
+      "announce": "Pluenderer schleichen um die Baustellen!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 170,
+      "success": {"repair": {"*": 0.25}},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Handwerker", "goal": "defend", "time": 220, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "werkzeug_bringen",
+      "name": "Werkzeug fehlt",
+      "map": "innenstadt",
+      "announce": "Die Zimmerleute warten auf ihr Werkzeug!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"repair": {"*": 0.2}},
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "objectives": [[-2, 9], [-11, -7], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "bringen", "text": "Bring die Werkzeugkisten zur Baustelle", "goal": "deliver", "time": 220, "marker": "WERKZEUG", "counter": "Gebracht"}
+      ]
+    },
+    {
+      "id": "markteroeffnung",
+      "name": "Der Markt ist wieder offen",
+      "map": "innenstadt",
+      "announce": "Kommt und feiert! Der Markt ist wieder offen!",
+      "prop": "prop_market_gazebo",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 350,
+      "coins": 90,
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]]},
+        {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]]}
+      ],
+      "stages": [
+        {"id": "tanz", "text": "Tanze auf dem Marktplatz", "goal": "jump", "time": 150, "amount": 14}
+      ]
+    },
+    {
+      "id": "heimkehr_pilger",
+      "name": "Heimkehr der Pilger",
+      "map": "innenstadt",
+      "announce": "Die Pilger kehren mit Geschenken zurueck!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 320,
+      "coins": 80,
+      "sites": [
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "path": [[0, 0], [-46, -12], [-75, 26]]},
+        {"at": [20, 241], "entries": [[25, 0], [6, 24], [-22, 12]], "path": [[0, 0], [-38, 29], [-58, 18]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Fuehre die Pilger zum Dom", "goal": "escort", "time": 300, "marker": "PILGER"}
+      ]
+    },
+    {
+      "id": "lichterfest",
+      "name": "Fest der Lichter",
+      "map": "innenstadt",
+      "announce": "Fangt die freien Seelenlichter und haengt sie auf!",
+      "prop": "enemies/blacksteam/soul_lantern",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 320,
+      "coins": 80,
+      "sites": [
+        {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9], [-9, 2], [0, -13]]},
+        {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9], [-9, 2], [0, -13]]}
+      ],
+      "stages": [
+        {"id": "lichter", "text": "Fang die Seelenlichter", "goal": "collect", "time": 150, "flee": 2.4, "marker": "SEELENLICHT", "counter": "Gefangen"}
       ]
     }
   ]

@@ -15,7 +15,9 @@ using namespace mm;
 namespace {
 
 const NameTable<EventGoal> GOALS{{"defend", EventGoal::Defend}, {"valves", EventGoal::Valves}, {"escort", EventGoal::Escort}, {"hunt", EventGoal::Hunt},
-                                 {"collect", EventGoal::Collect}, {"hold", EventGoal::Hold},    {"chase", EventGoal::Chase},   {"jump", EventGoal::Jump}};
+                                 {"collect", EventGoal::Collect}, {"hold", EventGoal::Hold},    {"chase", EventGoal::Chase},   {"jump", EventGoal::Jump},
+                                 {"work", EventGoal::Work},       {"deliver", EventGoal::Deliver}};
+constexpr uint8_t PEACEFUL_PHASES = phaseBit(DistrictPhase::Normal) | phaseBit(DistrictPhase::Restored);
 
 std::vector<Vec2> readPoints(const JsonReader& r, const char* key) {
     std::vector<Vec2> out;
@@ -54,6 +56,16 @@ EventWave readWave(const JsonReader& r, const EnemyCatalog& enemies) {
     return w;
 }
 
+EventHazard readHazard(const JsonReader& r) {
+    EventHazard h;
+    r.number("gap", h.gap, 0.3f, 60.0f, true);
+    r.number("radius", h.radius, 0.5f, 15.0f);
+    r.number("windup", h.windup, 0.5f, 8.0f);
+    r.number("damage", h.damage, 0.0f, 200.0f);
+    r.whole("count", h.count, 1, 8);
+    return h;
+}
+
 void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& event) {
     const std::vector<JsonReader> stages = r.list("stages");
     for (const JsonReader& s : stages) {
@@ -64,7 +76,9 @@ void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& even
         s.number("time", stage.time, 10.0f, 1800.0f);
         s.number("amount", stage.amount, 1.0f, 600.0f);
         s.number("flee", stage.flee, 0.0f, 5.0f);
+        s.number("reach", stage.reach, 0.5f, 25.0f);
         s.flag("gentle", stage.gentle);
+        if (s.has("hazard")) stage.hazard = readHazard(s.child("hazard"));
         stage.alias = s.text("alias");
         stage.marker = s.text("marker");
         stage.action = s.text("action");
@@ -83,7 +97,7 @@ void checkStages(const JsonReader& r, const EventDef& event) {
     for (const EventStage& stage : event.stages) {
         const bool fights = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Hunt || stage.goal == EventGoal::Chase;
         if (fights && stage.waves.empty()) r.complain("Stufe '" + stage.id + "' braucht 'waves'");
-        const bool counted = stage.goal == EventGoal::Hold || stage.goal == EventGoal::Jump;
+        const bool counted = stage.goal == EventGoal::Hold || stage.goal == EventGoal::Jump || stage.goal == EventGoal::Work;
         if (counted && stage.amount <= 0) r.complain("Stufe '" + stage.id + "' braucht 'amount'");
     }
 }
@@ -92,7 +106,7 @@ void checkSites(const JsonReader& r, const EventDef& event) {
     for (const EventStage& stage : event.stages)
         for (const EventSite& site : event.sites) {
             const bool needsObjectives = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Valves || stage.goal == EventGoal::Collect ||
-                                         stage.goal == EventGoal::Chase;
+                                         stage.goal == EventGoal::Chase || stage.goal == EventGoal::Work || stage.goal == EventGoal::Deliver;
             if (needsObjectives && site.objectives.empty()) r.complain("Stufe '" + stage.id + "' braucht 'objectives' an jedem Ort");
             if (stage.goal == EventGoal::Escort && site.path.size() < 2) r.complain("Stufe '" + stage.id + "' braucht einen 'path' an jedem Ort");
         }
@@ -110,6 +124,13 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     r.number("weight", e.weight, 0.05f, 10.0f);
     r.whole("xp", e.xp, 0, 1000000);
     r.whole("coins", e.coins, 0, 1000000);
+    e.phases = readPhases(r, "phases", PEACEFUL_PHASES);
+    e.needs = readNeeds(r, "needs");
+    r.number("chance", e.chance, 0.0f, 1.0f);
+    r.number("cooldown", e.cooldown, 0.0f, 36000.0f);
+    e.easedBy = r.text("easedBy");
+    e.success = readConsequence(r.child("success"));
+    e.failure = readConsequence(r.child("failure"));
     for (const JsonReader& s : r.list("sites")) e.sites.push_back(readSite(s));
     if (e.sites.empty()) r.complain("'sites' fehlt");
     readStages(r, enemies, e);

@@ -27,6 +27,7 @@ constexpr float PARTY_RADIUS = 60.0f;
 constexpr float FLINCH_PAUSE = 1.6f;
 constexpr float MEND_INTERVAL = 1.0f;
 constexpr float OBJECTIVE_REACH = 3.5f;
+constexpr float DETOUR_AFTER = 0.8f, DETOUR_SECONDS = 0.7f, DETOUR_STRIDE = 4.0f, DETOUR_RETREAT = 0.35f;
 constexpr float OBJECTIVE_SWING_SECONDS = 1.6f;
 constexpr float OBJECTIVE_DAMAGE_SHARE = 0.25f;
 constexpr float RAID_PACE = 0.6f;
@@ -407,6 +408,23 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
     }
 }
 
+Vec2 WorldSim::raidCourse(Actor& a, float dt) {
+    EnemyState& e = a.enemy;
+    if (e.detour > 0) {
+        e.detour -= dt;
+        const Vec2 ahead = e.objective - flat(a.anim.pos);
+        const Vec2 aside = Vec2{-ahead.y, ahead.x} * (e.detours % 2 ? 1.0f : -1.0f) - ahead * DETOUR_RETREAT;
+        return steer(a, flat(a.anim.pos) + aside * (DETOUR_STRIDE / std::max(0.1f, length(aside))));
+    }
+    watchProgress(a, true, dt);
+    if (a.stuckTime > DETOUR_AFTER) {
+        ++e.detours;
+        e.detour = DETOUR_SECONDS * float(1 + e.detours);
+        a.stuckTime = 0;
+    }
+    return steer(a, e.objective);
+}
+
 void WorldSim::raidObjective(Actor& a, const EnemyDef& def, float dt) {
     const auto event = std::find_if(worldEvents_.begin(), worldEvents_.end(), [&](const WorldEvent& e) { return e.id == a.enemy.event; });
     if (event == worldEvents_.end() || event->def < 0) {
@@ -418,7 +436,7 @@ void WorldSim::raidObjective(Actor& a, const EnemyDef& def, float dt) {
     a.home = a.enemy.objective;
     const Vec2 toGoal = a.enemy.objective - flat(a.anim.pos);
     if (length(toGoal) > OBJECTIVE_REACH) {
-        moveActor(a, steer(a, a.enemy.objective), def.run * RAID_PACE, dt, true);
+        moveActor(a, raidCourse(a, dt), def.run * RAID_PACE, dt, true);
         return;
     }
     face(a.anim, toGoal, dt, 9.0f);

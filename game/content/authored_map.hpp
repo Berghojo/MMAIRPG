@@ -22,6 +22,7 @@ struct AuthoredMapData {
 };
 
 const char* authoredMapKey(MapId id);
+int buildingIndex(const mm::AuthoredScene& scene, const std::string& name);
 bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMapData& outData);
 CityNav navMeshToCityNav(const mm::NavMesh& nav, const mm::AuthoredScene& scene);
 

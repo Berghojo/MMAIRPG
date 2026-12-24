@@ -92,8 +92,13 @@ std::string writeSave(const SaveGame& save) {
         for (size_t i = 0; i < piece.colours.size(); ++i) out << (i ? ", " : "") << piece.colours[i];
         out << "]}";
     });
+    if (!save.world.empty()) out << ",\n  \"worldTime\": " << int64_t(save.worldTime) << ",\n  \"world\": " << save.world;
     out << "\n}\n";
     return out.str();
+}
+
+double absence(const SaveGame& save, double now) {
+    return save.worldTime > 0 ? std::clamp(now - save.worldTime, 0.0, LONGEST_ABSENCE) : 0.0;
 }
 
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems) {
@@ -137,6 +142,11 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
             for (size_t d = 0; d < ranks.size(); ++d) ranks[d] = stored->arr[d].asInt(-1);
         if (std::any_of(ranks.begin(), ranks.end(), [](int rank) { return rank < 0 || rank > EVOLUTION_RANKS; })) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
         save.abilities[entry.text("id", true)] = ranks;
+    }
+    if (r.has("world")) {
+        const mm::JsonVal* written = root.get("worldTime");
+        save.worldTime = written && written->kind == mm::JsonVal::Num ? written->num : 0.0;
+        save.world = mm::writeJson(*root.get("world"));
     }
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
     if (problems.size() != before) return false;

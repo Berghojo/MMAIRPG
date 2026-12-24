@@ -2,6 +2,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <string>
@@ -131,6 +132,59 @@ inline bool parseJson(const std::string& text, JsonVal& out) {
     if (!parser.parseVal(out)) return false;
     parser.ws();
     return parser.i == parser.n;
+}
+
+inline void writeJsonString(const std::string& text, std::string& out) {
+    out.push_back('"');
+    for (const char c : text) {
+        if (c == '\n') out += "\\n";
+        else if (c == '\r') out += "\\r";
+        else if (c == '\t') out += "\\t";
+        else {
+            if (c == '"' || c == '\\') out.push_back('\\');
+            out.push_back(c);
+        }
+    }
+    out.push_back('"');
+}
+
+inline void writeJson(const JsonVal& v, std::string& out) {
+    char number[40];
+    bool first = true;
+    auto separate = [&] {
+        if (!first) out += ", ";
+        first = false;
+    };
+    switch (v.kind) {
+        case JsonVal::Null: out += "null"; break;
+        case JsonVal::Bool: out += v.num != 0.0 ? "true" : "false"; break;
+        case JsonVal::Num:
+            std::snprintf(number, sizeof(number), "%.10g", v.num);
+            out += number;
+            break;
+        case JsonVal::Str: writeJsonString(v.str, out); break;
+        case JsonVal::Arr:
+            out.push_back('[');
+            for (const JsonVal& entry : v.arr) separate(), writeJson(entry, out);
+            out.push_back(']');
+            break;
+        case JsonVal::Obj:
+            out.push_back('{');
+            for (const auto& [key, entry] : v.obj) {
+                separate();
+                writeJsonString(key, out);
+                out += ": ";
+                writeJson(entry, out);
+            }
+            out.push_back('}');
+            break;
+    }
+}
+
+inline std::string writeJson(const JsonVal& v) {
+    std::string out;
+    writeJson(v, out);
+    return out;
 }
 
 }  // namespace mm

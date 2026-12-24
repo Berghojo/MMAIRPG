@@ -290,8 +290,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
   height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
-  every site and play every event. Each map has its own themed set around its home faction plus one rare boss finale (`weight` < 1). `prop` is a kit prop or, with a
+  every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
   slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
+- Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
+  (`DistrictWorld`: phases, structures, flags, contributions, runs for all maps, saved) and `game/sim/colossal_sim.cpp` (the boss: parts, telegraphs, stages,
+  `wadeIn` between `anchors`, `raze`). A `structures` entry has either `model` (placed set piece with one model per state, `tools/blender/structures/<map>.py`) or
+  `building` (a real house by its `scene.json` name, or a landmark prop `prop_<name>`; `buildingIndex`). `SectorCollision` swaps set pieces and razes houses in
+  `MeshCollision::setRazed`; `game/district_view.cpp` draws them: houses are cut by `RuinCut` (`RUINS`, shaders_pbr.hpp, at most `MAX_RUINS` at once, instance meta.z
+  bits 8 to 15), rubble and scaffolds are pieces from `titan_parts.py`. After a map rebuild check that the building names still exist (test 'Stadthaeuser
+  stuerzen wirklich ein'). Look at it with `--bezirksphase <phase> --zerstoerung <0..1> --vorlauf <s> --weltzeit <x> --ui welt`.
 - Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
   goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
   never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.

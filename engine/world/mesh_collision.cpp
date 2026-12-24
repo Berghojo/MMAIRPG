@@ -240,7 +240,7 @@ void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t 
     }
 }
 
-bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags) {
+bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags, int building) {
     if (!shape || shape->nodes_.empty()) return false;
     const Vec3 c0{xform(0, 0), xform(1, 0), xform(2, 0)}, c1{xform(0, 1), xform(1, 1), xform(2, 1)}, c2{xform(0, 2), xform(1, 2), xform(2, 2)};
     const float sx = std::sqrt(dot(c0, c0)), sz = std::sqrt(dot(c2, c2));
@@ -253,6 +253,7 @@ bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xf
     in.scaleXZ = sx;
     in.scaleY = c1.y;
     in.flags = flags;
+    in.building = building;
     const Vec3 lo = shape->nodes_[0].bmin, hi = shape->nodes_[0].bmax;
     in.bmin = Vec3{FLT_BIG, FLT_BIG, FLT_BIG};
     in.bmax = Vec3{-FLT_BIG, -FLT_BIG, -FLT_BIG};
@@ -370,6 +371,11 @@ int MeshCollisionBvh::buildInstanceRange(int begin, int end) {
     return nodeIdx;
 }
 
+bool MeshCollisionBvh::fallen(const CollisionInstance& in) const {
+    if (razed_.empty() || in.building < 0) return false;
+    return std::any_of(razed_.begin(), razed_.end(), [&](const RazedBuilding& r) { return r.building == in.building && (in.bmin.y + in.bmax.y) * 0.5f > r.height; });
+}
+
 bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const {
     bool hit = false;
     walkBoxes(
@@ -404,7 +410,7 @@ bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepU
             },
             [&](int k) {
                 const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
-                if ((in.flags & COL_WALKABLE) == 0) return;
+                if ((in.flags & COL_WALKABLE) == 0 || fallen(in)) return;
                 if (sx < in.bmin.x - GROUND_BOX_PAD || sx > in.bmax.x + GROUND_BOX_PAD || sz < in.bmin.z - GROUND_BOX_PAD ||
                     sz > in.bmax.z + GROUND_BOX_PAD || in.bmin.y > ceilY || in.bmax.y < bestY)
                     return;
@@ -435,6 +441,14 @@ bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepU
         const float ox[4] = {EPS, -EPS, 0.0f, 0.0f};
         const float oz[4] = {0.0f, 0.0f, EPS, -EPS};
         for (int k = 0; k < 4 && !hit; ++k) hit = sample(x + ox[k], z + oz[k], bestY, bestN);
+    }
+    if (float overlayY = 0; overlay_) {
+        Vec3 overlayN{0, 1, 0};
+        if (overlay_->groundHeight(x, z, refY, maxStepUp, overlayY, &overlayN) && (!hit || overlayY > bestY)) {
+            bestY = overlayY;
+            bestN = overlayN;
+            hit = true;
+        }
     }
     if (hit) {
         outY = bestY;
@@ -515,7 +529,7 @@ Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) 
             },
             [&](int k) {
                 const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
-                if ((in.flags & COL_SOLID) == 0) return;
+                if ((in.flags & COL_SOLID) == 0 || fallen(in)) return;
                 if (p.x + radius < in.bmin.x || p.x - radius > in.bmax.x || p.z + radius < in.bmin.z || p.z - radius > in.bmax.z) return;
                 if (yMax < in.bmin.y || yMin > in.bmax.y) return;
                 Vec3 lp = in.inverse.transformPoint(p);
@@ -547,7 +561,7 @@ Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) 
         }
         if (!moved) break;
     }
-    return p;
+    return overlay_ ? overlay_->resolveCapsule(p, radius, height) : p;
 }
 
 bool MeshCollisionBvh::rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const {
@@ -586,7 +600,7 @@ bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT
         instanceNodes_, [&](Vec3 mn, Vec3 mx) { return rayBox(origin, invDir, mn, mx, bestT); },
         [&](int k) {
             const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
-            if ((in.flags & COL_SOLID) == 0 || !rayBox(origin, invDir, in.bmin, in.bmax, bestT)) return;
+            if ((in.flags & COL_SOLID) == 0 || fallen(in) || !rayBox(origin, invDir, in.bmin, in.bmax, bestT)) return;
             Vec3 ln{0, 1, 0};
             if (!in.shape->rayLocal(in.inverse.transformPoint(origin), in.inverse.transformDir(dir), COL_SOLID, bestT, ln)) return;
             bestN = instanceNormal(in, ln);
@@ -631,6 +645,7 @@ bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT
             }
         }
     }
+    if (overlay_) hit |= overlay_->raycast(origin, dir, bestT, bestT, &bestN);
     if (hit) {
         outT = bestT;
         if (outNormal) *outNormal = bestN;

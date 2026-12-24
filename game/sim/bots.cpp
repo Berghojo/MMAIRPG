@@ -13,6 +13,7 @@ using namespace mm;
 namespace {
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
+constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
 Vec2 norm(Vec2 v) {
     const float l = length(v);
@@ -42,11 +43,12 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             if (o.id != a.id) partyCentre = partyCentre + flat(o.anim.pos), ++members;
             continue;
         }
+        if (o.colossal == COLOSSAL_BODY && colossusGuarded()) continue;
         const bool fighting = o.engaged || o.target != 0 || !o.threat.empty();
-        if (!fighting || dist2d(o, leader) > 24.0f) continue;
+        if (!fighting || dist2d(o, leader) > (o.colossal == NOT_COLOSSAL ? 24.0f : COLOSSAL_FIGHT_RANGE)) continue;
         ++enemies;
         enemyCentre = enemyCentre + flat(o.anim.pos);
-        const float d = dist2d(a, o);
+        const float d = dist2d(a, o) - colossalGirth(o);
         if (d < 4.5f) ++near;
         if (d < dn) dn = d, nearest = &o;
         if (o.target != a.id) {
@@ -89,9 +91,12 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             if (Actor* t = id ? find(id) : nullptr; !focus && t && t->alive() && t->faction != a.faction && dist2d(*t, leader) < 24.0f) focus = t;
         if (!focus) focus = nearest;
     }
+    if (cd.role != PartyRole::Tank && dn > COLOSSAL_SELF_DEFENCE)
+        if (Actor* prey = colossalPrey(a)) focus = prey;
     a.target = focus ? focus->id : 0;
     in.target = a.target;
-    const float fd = focus ? dist2d(a, *focus) : 1e9f;
+    const float girth = focus ? colossalGirth(*focus) : 0.0f;
+    const float fd = focus ? dist2d(a, *focus) - girth : 1e9f;
 
     // ---- skills by role (docs/class_concepts.md "Bots"): the first that fits. A bot aims like a player: `aim` points
     // at what the skill is for, `target` names it (an ally for heals and the rescue, else the enemy)
@@ -179,17 +184,17 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         in.sprint = true;
         return in;
     }
-    if (raidPositioning(a, in)) return in;
+    if (raidPositioning(a, in) || colossalErrand(a, in)) return in;
 
     // ---- positioning
     const Vec2 leaderPos = flat(leader.anim.pos);
     if (focus) {
         const Vec2 fp = flat(focus->anim.pos);
-        const float reach = 1.7f * focus->anim.scale;
+        const float reach = girth > 0 ? girth + 1.4f : 1.7f * focus->anim.scale;
         Vec2 goal;
         if (cd.role == PartyRole::Tank) {
             // stand on the far side of the enemy: it turns its back (and its cleaves) away from the group
-            const Vec2 away = norm(fp - partyCentre);
+            const Vec2 away = girth > 0 && district() ? norm(district()->heart - fp) : norm(fp - partyCentre);
             goal = fp + (length(away) > 0 ? away : norm(me - fp)) * reach;
         } else if (cd.role == PartyRole::Healer && staffTime) {
             const Vec2 side = norm(me - fp);  // staff reach: a little further out than the blades
@@ -203,7 +208,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
             const Vec2 dir = length(from) > 0 ? from : Vec2{0, -1};
             const Vec2 orbit{-dir.y, dir.x};
             const float side = std::sin(a.anim.time * 0.8f + float(a.id)) >= 0.0f ? 1.0f : -1.0f;
-            goal = fp + dir * std::clamp(fd, 8.0f, cd.preferredRange) + orbit * (side * 2.2f);
+            goal = fp + dir * (girth + std::clamp(fd, 8.0f, cd.preferredRange)) + orbit * (side * 2.2f);
         } else {
             const Vec2 side = norm(me - fp);
             goal = fp + (length(side) > 0 ? side : Vec2{1, 0}) * reach;
@@ -222,7 +227,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         } else {
             const bool melee = cd.role == PartyRole::Tank || a.cls == ClassId::Klinge || staffTime || fd < 2.4f;
             const float extra = cd.attackStyle == AttackStyle::LanternStaff ? 1.6f : 0.9f;  // the staff reaches further
-            if (melee && fd < reach + extra && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && free) in.attack = true;
+            if (melee && fd < reach - girth + extra && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && free) in.attack = true;
         }
         return in;
     }

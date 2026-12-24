@@ -337,7 +337,17 @@ void NpcSim::releaseIndoorSpot(Npc& n) {
     n.indoorSpot = -1;
 }
 
+bool NpcSim::closed(int building) const { return std::find(closed_.begin(), closed_.end(), building) != closed_.end(); }
+
+void NpcSim::closeBuildings(std::vector<int> buildings) {
+    if (buildings == closed_) return;
+    closed_ = std::move(buildings);
+    for (Npc& n : npcs_)
+        if (n.indoors && closed(n.building)) setActivity(n, NpcActivity::Flee, hour_);
+}
+
 int NpcSim::claimIndoorSpot(int building, int npcId, uint32_t h, int preferFloor) {
+    if (closed(building)) return -1;
     if (!world_.city || building < 0 || size_t(building) >= world_.city->interiors.size()) return -1;
     const auto& spots = world_.city->interiors[size_t(building)].spots;
     if (size_t(building) >= indoorOccupants_.size() || spots.empty()) return -1;
@@ -724,6 +734,14 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             [[fallthrough]];
         case A::Stroll: {
             const uint32_t r = roll(n, 43) % 100;
+            if (hash01(roll(n, 49)) < mood_.gathering) {
+                const float angle = 2 * PI * hash01(roll(n, 50)), reach = mood_.gatherRadius * (0.35f + 0.65f * hash01(roll(n, 51)));
+                const Vec2 want = mood_.centre + Vec2{std::sin(angle), std::cos(angle)} * reach;
+                n.goal = clearGoal(want, nav_.nodePos(nav_.nearestNode(want)));
+                n.goalYaw = std::atan2(mood_.centre.x - n.goal.x, mood_.centre.y - n.goal.y);
+                n.idle = 12.0f + float(roll(n, 48) % 30);
+                break;
+            }
             if (r < 45 && !plazaNodes_.empty()) {  // somewhere on the open square, not just at its nodes
                 n.goal = plazaPoint(roll(n, 44));
                 n.poi = -1;
@@ -948,6 +966,11 @@ void NpcSim::perceive(Npc& n) {
             n.threatActor = h.id;
         }
         n.threatAge = 0;
+    }
+    if (!guard && mood_.alarm > 0 && n.threatAge > 0.5f && length(n.pos - mood_.centre) < mood_.alarm) {
+        n.threat = mood_.centre;
+        n.threatActor = 0;
+        n.threatAge = 0.55f;
     }
     // hearing: combat noise carries further than sight, in every direction
     const float hear = guard ? 42.0f : 22.0f;

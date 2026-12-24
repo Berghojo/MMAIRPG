@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "game/content/enemy_defs.hpp"
+#include "game/sim/district_world.hpp"
 #include "game/sim/save_game.hpp"
 #include "tests/test.hpp"
 
@@ -36,6 +37,8 @@ SaveGame sample() {
     save.items["gibt_es_nicht_mehr"] = 3;
     save.quests["alte_aufgabe"] = {game::QuestProgress::Done, 2};
     save.outfit.push_back({1, 0, 0, {}});
+    save.world = game::DistrictWorld(game::districtCatalog(), 11).write();
+    save.worldTime = 1700000000.0;
     return save;
 }
 
@@ -55,7 +58,18 @@ TEST("Spielstand: Schreiben und Lesen ergibt dasselbe") {
     std::vector<std::string> problems;
     CHECK(game::readSave(game::writeSave(save), read, problems));
     CHECK(problems.empty());
-    CHECK(game::writeSave(read) == game::writeSave(save));
+    SaveGame same = read;
+    same.world = save.world;
+    CHECK(game::writeSave(same) == game::writeSave(save));
+    mm::JsonVal world;
+    CHECK(mm::parseJson(read.world, world));
+    game::DistrictWorld restored(game::districtCatalog(), 99);
+    CHECK(restored.read(world, problems));
+    CHECK(problems.empty());
+    CHECK_EQ(restored.write(), save.world);
+    CHECK_NEAR(game::absence(read, 1700003600.0), 3600.0, 1.0);
+    CHECK_NEAR(game::absence(read, 1900000000.0), game::LONGEST_ABSENCE, 1.0);
+    CHECK_NEAR(game::absence(read, 1600000000.0), 0.0, 1e-6);
     CHECK_EQ(read.level, 7);
     CHECK(read.cls == game::ClassId::Schuetze);
     CHECK_EQ(int(read.outfit.size()), 1);

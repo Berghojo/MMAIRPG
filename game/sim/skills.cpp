@@ -260,7 +260,7 @@ const Actor* WorldSim::aimAssist(const Actor& p, Vec2 aim, float range, bool all
         const Vec2 d = flat(o.anim.pos) - flat(p.anim.pos);
         const float along = dot(d, dir);
         const float dist = length(d);
-        if (along <= 0.0f || dist > range + 0.5f * o.anim.scale) continue;
+        if (along <= 0.0f || dist > range + std::max(0.5f * o.anim.scale, colossalGirth(o))) continue;
         const float lateral = std::abs(d.x * dir.y - d.y * dir.x);
         const float allowed = AIM_ASSIST_BASE * o.anim.scale + AIM_ASSIST_PER_METRE * dist;
         if (lateral > allowed || std::atan2(lateral, along) > AIM_ASSIST_MAX_ANGLE) continue;
@@ -497,7 +497,7 @@ void WorldSim::updateProjectiles(float dt) {
             if (std::abs(o.anim.pos.y + 1.0f * o.anim.scale - pr.pos.y) > 1.4f * o.anim.scale) continue;
             const Vec2 c = flat(o.anim.pos) - p0;
             const float along = std::clamp(dot(c, pr.dir), 0.0f, step);
-            if (length(c - pr.dir * along) > 0.45f * o.anim.scale + PROJECTILE_HIT_MARGIN) continue;
+            if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN) continue;
             if (along / std::max(step, 1e-4f) < hitT) hitT = along / std::max(step, 1e-4f), hit = &o;
         }
         if (hit) {

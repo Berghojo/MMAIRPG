@@ -1,0 +1,877 @@
+{
+  "map": "dietiefe",
+  "heart": [0, 2],
+  "phases": {
+    "normal": {
+      "title": "Alltag im Schacht",
+      "announce": "In der Tiefe wird gehandelt, gekocht und gestohlen.",
+      "hint": "Je mehr Schrott der Baron bekommt, desto groesser wird sein Thron.",
+      "minutes": [180, 360],
+      "eventGap": [35, 70],
+      "events": 4,
+      "hostility": 1,
+      "townsfolk": 1,
+      "gathering": 0
+    },
+    "escalation": {
+      "title": "Klappern in den Rohren",
+      "announce": "Aus den Rohren klappert es. Der Schrottbaron zaehlt seine Schulden!",
+      "hint": "Abgeschaltete Generatoren machen seinen Thron langsam.",
+      "minutes": [5, 10],
+      "eventGap": [8, 16],
+      "events": 4,
+      "hostility": 1.5,
+      "townsfolk": 0.8,
+      "gathering": 0,
+      "mood": {"fogTint": [1.1, 0.95, 0.8], "fogDensity": 1.25, "haze": 1.3, "lamps": 0.9, "clouds": 1.0, "light": [1.0, 0.94, 0.86]},
+      "dressing": [{"model": "enemies/rustjack/junk_pile", "at": [[8, -16], [-3, 20]]}]
+    },
+    "encounter": {
+      "title": "Audienz beim Schrottbaron",
+      "announce": "Der Schrottbaron faehrt auf seinem Thron vor! Nehmt ihm den Schrott!",
+      "hint": "Schaltet die Generatoren ab und schnappt ihm den Schrott weg.",
+      "minutes": [15, 25],
+      "eventGap": [60, 60],
+      "events": 0,
+      "hostility": 0.5,
+      "townsfolk": 0.2,
+      "gathering": 0,
+      "mood": {"fogTint": [1.2, 0.85, 0.55], "fogDensity": 1.5, "haze": 1.6, "lamps": 0.8, "clouds": 1.0, "light": [1.0, 0.78, 0.56]},
+      "dressing": [{"model": "enemies/rustjack/junk_pile", "at": [[8, -16], [10, 10], [-3, 20], [-12, -24]], "scale": 1.6}]
+    },
+    "aftermath": {
+      "title": "Staub und Stille",
+      "announce": "Der Staub legt sich. Unter den Haeusern ruft noch jemand!",
+      "hint": "Rettet die Leute und sichert die Stollen.",
+      "minutes": [15, 30],
+      "eventGap": [20, 40],
+      "events": 4,
+      "hostility": 1.25,
+      "townsfolk": 0.4,
+      "gathering": 0,
+      "mood": {"fogTint": [0.95, 0.9, 0.82], "fogDensity": 1.7, "haze": 1.6, "lamps": 0.6, "clouds": 1.0, "light": [0.85, 0.84, 0.82]},
+      "dressing": [{"model": "enemies/rustjack/junk_pile", "at": [[5, -14], [-4, -6]], "scale": 1.2}, {"model": "prop_barrels", "at": [[8, 8]]}]
+    },
+    "reconstruction": {
+      "title": "Wiederaufbau",
+      "announce": "Die Tiefe flickt sich selbst. Packt mit an!",
+      "hint": "Jede Lieferung beschleunigt den Aufbau.",
+      "minutes": [45, 90],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.75,
+      "townsfolk": 0.8,
+      "gathering": 0.15,
+      "mood": {"fogTint": [1.0, 0.97, 0.9], "fogDensity": 1.2, "haze": 1.2, "lamps": 1.0, "clouds": 1.0},
+      "dressing": [{"model": "prop_cargo_handcart", "at": [[3, -8]], "yaw": 0.9}, {"model": "prop_crates", "at": [[8, 6], [-13, -20]]}]
+    },
+    "restored": {
+      "title": "Grosser Schrottmarkt",
+      "announce": "Der Schrottmarkt ist eroeffnet. Alles muss raus!",
+      "hint": "Bergungstrupps zahlen fuer Begleitung.",
+      "minutes": [15, 30],
+      "eventGap": [25, 45],
+      "events": 4,
+      "hostility": 0.25,
+      "townsfolk": 1.3,
+      "gathering": 0.5,
+      "mood": {"fogTint": [1.05, 1.0, 0.95], "fogDensity": 0.85, "haze": 0.9, "lamps": 1.4, "clouds": 1.0, "light": [1.08, 1.04, 1.0]},
+      "dressing": [
+        {"model": "prop_hanging_lantern_pylon", "at": [[8, -14]]},
+        {"model": "prop_banner", "at": [[-14, -6], [6, 4]]},
+        {"model": "prop_stall", "at": [[-12, -22]], "yaw": 1.57}
+      ]
+    }
+  },
+  "structures": [
+    {
+      "id": "stapelhaus_sued",
+      "name": "Stapelhaus Sued",
+      "model": "stacked_shack",
+      "at": [-12, 10],
+      "yaw": 1.5708,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [2.0, 1.8], "height": 6.0}],
+      "ruin": [{"at": [0, 0], "half": [1.8, 1.6], "height": 1.0}]
+    },
+    {
+      "id": "stapelhaus_nord",
+      "name": "Stapelhaus Nord",
+      "model": "stacked_shack",
+      "at": [-11, -13],
+      "yaw": 1.5708,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [2.0, 1.8], "height": 6.0}],
+      "ruin": [{"at": [0, 0], "half": [1.8, 1.6], "height": 1.0}]
+    },
+    {
+      "id": "lampenhaus",
+      "name": "Haus der Lampenmacher",
+      "model": "stacked_shack",
+      "at": [-8, -22],
+      "yaw": 1.2,
+      "integrity": 110,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [2.0, 1.8], "height": 6.0}],
+      "ruin": [{"at": [0, 0], "half": [1.8, 1.6], "height": 1.0}]
+    },
+    {
+      "id": "haengesteg",
+      "name": "Haengesteg",
+      "model": "rope_bridge",
+      "at": [-1, -20],
+      "yaw": 1.25,
+      "integrity": 90,
+      "reach": 4,
+      "solid": [{"at": [-3.4, 0], "half": [0.6, 1.1], "height": 3.2}, {"at": [3.4, 0], "half": [0.6, 1.1], "height": 3.2}],
+      "ruin": [{"at": [-3.4, 0], "half": [0.8, 1.1], "height": 0.9}, {"at": [3.4, 0], "half": [0.8, 1.1], "height": 0.9}]
+    },
+    {
+      "id": "schachtlift",
+      "name": "Schachtlift",
+      "model": "shaft_lift",
+      "at": [8, 17],
+      "yaw": -0.3,
+      "integrity": 130,
+      "reach": 3,
+      "solid": [{"at": [-1.6, 0], "half": [0.35, 1.5], "height": 6.0}, {"at": [1.6, 0], "half": [0.35, 1.5], "height": 6.0}],
+      "ruin": [{"at": [-1.6, 0], "half": [0.6, 1.5], "height": 1.0}, {"at": [1.6, 0], "half": [0.6, 1.5], "height": 1.0}]
+    },
+    {
+      "id": "garkueche",
+      "name": "Garkueche",
+      "model": "soup_kitchen",
+      "at": [-9, -2],
+      "yaw": 1.5708,
+      "integrity": 80,
+      "reach": 3,
+      "solid": [{"at": [0, 0], "half": [1.7, 1.1], "height": 2.4}],
+      "ruin": [{"at": [0, 0], "half": [1.5, 1.0], "height": 0.7}]
+    },
+    {
+      "id": "haus_00",
+      "name": "Stapelwohnung",
+      "building": "dt_0_a_75",
+      "at": [2.94, 25.92],
+      "half": [4.5, 6.0],
+      "yaw": -1.2,
+      "base": 0.33,
+      "roof": 28.23,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": -3.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": 0.6, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_01",
+      "name": "Stapelwohnung",
+      "building": "dt_0_a_76",
+      "at": [5.33, 36.3],
+      "half": [6.0, 7.5],
+      "yaw": -1.2,
+      "base": 0.32,
+      "roof": 28.22,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": -2.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": 1.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": -0.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": 2.9, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.38], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_02",
+      "name": "Stapelwohnung",
+      "building": "dt_1_b_80",
+      "at": [42.79, -27.11],
+      "half": [7.5, 7.5],
+      "yaw": 2.03,
+      "base": 0.72,
+      "roof": 35.42,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.75, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [-3.75, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-3.75, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [-3.75, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [3.75, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [3.75, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [3.75, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [3.75, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-7.12, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-7.12, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.75, -3.75], "yaw": -0.9, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [-3.75, 3.75], "yaw": 2.8, "scale": 1.39},
+        {"model": "structures/house_rubble_wall", "at": [3.75, -3.75], "yaw": 0.3, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [3.75, 3.75], "yaw": -2.2, "scale": 1.39}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-5.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -9.38], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_03",
+      "name": "Stapelwohnung",
+      "building": "dt_1_b_81",
+      "at": [48.71, -14.72],
+      "half": [6.0, 7.5],
+      "yaw": 2.01,
+      "base": 0.6,
+      "roof": 25.1,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": 0.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": -2.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": 1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": -1.1, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_04",
+      "name": "Stapelwohnung",
+      "building": "dt_1_b_79",
+      "at": [34.66, -40.06],
+      "half": [7.5, 6.0],
+      "yaw": 2.05,
+      "base": 0.71,
+      "roof": 28.61,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-7.12, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-7.12, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.75, -3.0], "yaw": 1.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.75, 3.0], "yaw": -1.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, -3.0], "yaw": 2.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.75, 3.0], "yaw": 0.0, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_05",
+      "name": "Stapelwohnung",
+      "building": "dt_1_b_82",
+      "at": [53.2, -4.97],
+      "half": [4.5, 7.5],
+      "yaw": 2.0,
+      "base": 0.49,
+      "roof": 24.99,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [0.0, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-4.28, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.28, 7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, -7.13], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, 7.13], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [0.0, -3.75], "yaw": 2.4, "scale": 1.39},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 3.75], "yaw": -0.1, "scale": 1.39}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -9.38], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_06",
+      "name": "Stapelwohnung",
+      "building": "dt_101_a_0",
+      "at": [8.02, 48.23],
+      "half": [4.5, 4.5],
+      "yaw": -3.06,
+      "base": 1.98,
+      "roof": 36.67,
+      "integrity": 100,
+      "reach": 4.5,
+      "ruin": [
+        {"at": [0.0, 0.0], "half": [4.0, 4.0], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [2.0, 2.0], "height": 0.85},
+        {"at": [-4.27, -4.27], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.27, 4.27], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, -4.27], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.27, 4.27], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [{"model": "structures/house_rubble_wall", "at": [0.0, 0.0], "yaw": -2.7, "scale": 1.67}],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_07",
+      "name": "Stapelwohnung",
+      "building": "dt_101_a_1",
+      "at": [-6.49, 47.86],
+      "half": [6.0, 6.0],
+      "yaw": -3.06,
+      "base": 5.03,
+      "roof": 29.53,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [-3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.0], "yaw": -1.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.0], "yaw": 2.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.0], "yaw": -0.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.0], "yaw": -2.9, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -7.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, 3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_08",
+      "name": "Stapelwohnung",
+      "building": "dt_1_b_83",
+      "at": [57.62, 4.96],
+      "half": [6.0, 7.5],
+      "yaw": 1.97,
+      "base": 0.51,
+      "roof": 35.21,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.0, -3.75], "yaw": -0.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 3.75], "yaw": -3.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, -3.75], "yaw": 0.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 3.75], "yaw": -1.8, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_09",
+      "name": "Stapelwohnung",
+      "building": "dt_95_a_0",
+      "at": [46.31, -46.69],
+      "half": [6.0, 4.5],
+      "yaw": -0.07,
+      "base": 6.27,
+      "roof": 34.17,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 4.28], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": 0.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": -1.9, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_10",
+      "name": "Stapelwohnung",
+      "building": "dt_2_b_83",
+      "at": [-30.68, 22.59],
+      "half": [6.0, 7.5],
+      "yaw": 1.93,
+      "base": 11.19,
+      "roof": 32.29,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [-3.0, -3.75], "yaw": 1.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.0, 3.75], "yaw": -0.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, -3.75], "yaw": 2.9, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 3.75], "yaw": 0.4, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_11",
+      "name": "Stapelwohnung",
+      "building": "dt_1_b_84",
+      "at": [61.01, 16.92],
+      "half": [6.0, 6.0],
+      "yaw": 1.94,
+      "base": 0.67,
+      "roof": 31.97,
+      "integrity": 100,
+      "reach": 6.0,
+      "ruin": [
+        {"at": [-3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
+        {"at": [3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
+        {"at": [-5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-5.7, 5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [5.7, 5.7], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.0], "yaw": 2.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.0], "yaw": 0.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.0], "yaw": -2.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.0], "yaw": 1.5, "scale": 1.11}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-3.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_12",
+      "name": "Stapelwohnung",
+      "building": "dt_2_b_82",
+      "at": [-34.76, 12.45],
+      "half": [4.5, 7.5],
+      "yaw": 1.96,
+      "base": 11.28,
+      "roof": 49.38,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [0.0, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-4.28, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-4.28, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [4.28, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.75], "yaw": -2.3, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.75], "yaw": 1.4, "scale": 1.39}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-2.25, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    },
+    {
+      "id": "haus_13",
+      "name": "Stapelwohnung",
+      "building": "dt_17_a_81",
+      "at": [66.3, -38.41],
+      "half": [7.5, 7.5],
+      "yaw": -1.09,
+      "base": 10.71,
+      "roof": 42.01,
+      "integrity": 100,
+      "reach": 7.5,
+      "ruin": [
+        {"at": [-3.75, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [-3.75, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-3.75, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [-3.75, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [3.75, -3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [3.75, -3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [3.75, 3.75], "half": [3.33, 3.33], "height": 0.45},
+        {"at": [3.75, 3.75], "half": [1.67, 1.67], "height": 0.85},
+        {"at": [-7.12, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [-7.12, 7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, -7.12], "half": [0.5, 0.5], "height": 3.5},
+        {"at": [7.12, 7.12], "half": [0.5, 0.5], "height": 3.5}
+      ],
+      "rubble": [
+        {"model": "structures/house_rubble_roof", "at": [-3.75, -3.75], "yaw": -1.2, "scale": 1.39},
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 3.75], "yaw": 2.5, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [3.75, -3.75], "yaw": 0.0, "scale": 1.39},
+        {"model": "structures/house_rubble_wall", "at": [3.75, 3.75], "yaw": -2.5, "scale": 1.39}
+      ],
+      "scaffold": [
+        {"model": "structures/house_scaffold", "at": [-5.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-5.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, 5.0], "yaw": 1.5708, "scale": 1.25}
+      ]
+    }
+  ],
+  "colossus": {
+    "id": "barons_audienz",
+    "name": "Der Schrottbaron",
+    "title": "Audienz beim Schrottbaron",
+    "enemy": "scrap_baron",
+    "announce": "Der Schrottbaron faehrt aus dem Kanal herauf!",
+    "victory": "Der Thron zerfaellt. Der Baron flieht durch die Rohre!",
+    "defeat": "Der Baron laesst einsammeln, was von der Tiefe uebrig ist.",
+    "meter": "Schrottberg",
+    "shardName": "Schrott",
+    "shardModel": "enemies/rustjack/scrap_lump",
+    "scale": 45.7,
+    "sink": 24.0,
+    "yaw": -1.5708,
+    "anchors": [[22, 2], [26, -16], [10, 20]],
+    "arena": 50,
+    "health": 17000,
+    "partyHealth": 0.55,
+    "guarded": 0.12,
+    "exposed": 1.5,
+    "pressurePerMinute": 0.032,
+    "shardRelief": 0.02,
+    "deviceRelief": 0.05,
+    "maxSummons": 9,
+    "defeatDamage": 45,
+    "abandonedDamage": 75,
+    "parts": [
+      {
+        "id": "generator_nord",
+        "name": "Schrottgenerator",
+        "model": "structures/scrap_generator",
+        "role": "mender",
+        "at": [-1, -12],
+        "health": 420,
+        "height": 2.6,
+        "reform": 55,
+        "shards": 3,
+        "mend": 0.0015
+      },
+      {
+        "id": "generator_sued",
+        "name": "Schrottgenerator",
+        "model": "structures/scrap_generator",
+        "role": "mender",
+        "at": [-6, 16],
+        "health": 420,
+        "height": 2.6,
+        "reform": 55,
+        "shards": 3,
+        "mend": 0.0015
+      },
+      {
+        "id": "thronanker",
+        "name": "Thronkette",
+        "model": "structures/throne_chain",
+        "role": "shield",
+        "at": [6, -6],
+        "health": 520,
+        "height": 2.6,
+        "reform": 70,
+        "shards": 4
+      },
+      {"id": "notaus_nord", "name": "Notausschalter", "model": "structures/kill_switch", "role": "device", "action": "Notaus druecken", "at": [6, -28], "reform": 40},
+      {"id": "notaus_sued", "name": "Notausschalter", "model": "structures/kill_switch", "role": "device", "action": "Notaus druecken", "at": [4, 9], "reform": 40}
+    ],
+    "attacks": [
+      {
+        "id": "greifarme",
+        "name": "Greifarme",
+        "pattern": "slam",
+        "anim": "cannon_volley",
+        "windup": 2.6,
+        "cooldown": 9,
+        "radius": 6.7,
+        "reach": 50,
+        "count": 3,
+        "spacing": 4.5,
+        "damage": 34,
+        "knockback": 5,
+        "destruction": 34
+      },
+      {
+        "id": "kreisende_arme",
+        "name": "Kreisende Arme",
+        "pattern": "beams",
+        "anim": "gauntlet_sweep",
+        "windup": 2.6,
+        "cooldown": 30,
+        "radius": 2.7,
+        "reach": 50,
+        "count": 4,
+        "speed": 0.42,
+        "seconds": 7,
+        "damage": 22,
+        "destruction": 3
+      },
+      {
+        "id": "druckstoss",
+        "name": "Druckstoss",
+        "pattern": "rings",
+        "anim": "overpressure",
+        "windup": 2.4,
+        "cooldown": 20,
+        "radius": 4.0,
+        "spacing": 2.6,
+        "count": 5,
+        "damage": 26,
+        "knockback": 7,
+        "reach": 50
+      },
+      {
+        "id": "rollender_schrott",
+        "name": "Rollender Schrott",
+        "pattern": "zones",
+        "anim": "scrap_magnet",
+        "windup": 1.6,
+        "cooldown": 22,
+        "radius": 3.8,
+        "count": 4,
+        "spacing": 7,
+        "speed": 2.6,
+        "seconds": 9,
+        "damage": 13,
+        "reach": 50
+      },
+      {
+        "id": "schrottbrut",
+        "name": "Schrottbrut",
+        "pattern": "summon",
+        "anim": "cannon_volley",
+        "windup": 2.0,
+        "cooldown": 34,
+        "summons": [{"enemy": "junk_snatcher", "count": 3}]
+      },
+      {
+        "id": "schrottregen",
+        "name": "Schrottregen",
+        "pattern": "rain",
+        "anim": "scrap_magnet",
+        "windup": 2.2,
+        "cooldown": 26,
+        "radius": 4.2,
+        "reach": 50,
+        "count": 10,
+        "spacing": 6,
+        "damage": 28,
+        "destruction": 24
+      },
+      {
+        "id": "haeuserbrecher",
+        "name": "Abriss mit der Kranfaust",
+        "pattern": "raze",
+        "anim": "cannon_volley",
+        "windup": 3.2,
+        "cooldown": 36,
+        "radius": 5.5,
+        "reach": 52,
+        "spacing": 4,
+        "count": 7,
+        "damage": 34,
+        "knockback": 7,
+        "destruction": 70
+      }
+    ],
+    "stages": [
+      {"below": 1, "attacks": ["greifarme", "druckstoss", "schrottbrut", "haeuserbrecher"], "anchor": 0},
+      {
+        "below": 0.66,
+        "announce": "Der Thron faehrt weitere Arme aus!",
+        "tempo": 1.1,
+        "reform": true,
+        "attacks": ["greifarme", "kreisende_arme", "druckstoss", "rollender_schrott", "schrottbrut", "haeuserbrecher"],
+        "anchor": 1
+      },
+      {
+        "below": 0.3,
+        "announce": "Der Baron wirft alles, was er hat!",
+        "tempo": 1.3,
+        "reform": true,
+        "attacks": ["greifarme", "kreisende_arme", "druckstoss", "rollender_schrott", "schrottbrut", "schrottregen", "haeuserbrecher"],
+        "anchor": 2
+      }
+    ],
+    "ritual": {"name": "Einsammeln!", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.04, "stagger": 9, "breakShare": 0.02, "destruction": 7},
+    "influences": [
+      {"flag": "generator_aus", "on": "parts", "per": -0.12, "text": "Abgeschaltete Generatoren laufen schlecht an"},
+      {"flag": "bande_zerschlagen", "on": "summons", "per": -0.2, "text": "Dem Baron fehlen Laufburschen"},
+      {"flag": "teile_zurueck", "on": "health", "per": -0.08, "text": "Seinem Thron fehlen Teile"},
+      {"flag": "schrott_verloren", "on": "pressure", "per": 0.15, "text": "Gestohlener Schrott fuer seinen Thron"},
+      {"flag": "siedlung_verloren", "on": "destruction", "per": 0.15, "text": "Niemand hat die Haeuser gestuetzt"}
+    ],
+    "girth": 10
+  },
+  "victory": {"xp": 2200, "coins": 260},
+  "defeat": {"xp": 600, "coins": 60}
+}

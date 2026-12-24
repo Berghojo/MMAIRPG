@@ -216,6 +216,15 @@ public:
     void update(float dt, float hour, WorldSim* world, mm::JobSystem* jobs = nullptr);
     void setMovingObstacles(const std::vector<mm::Collider>& obstacles) { movingObstacles_ = obstacles; }
 
+    struct TownMood {
+        mm::Vec2 centre;
+        float alarm = 0;
+        float gathering = 0;
+        float gatherRadius = 24;
+    };
+    void setMood(const TownMood& mood) { mood_ = mood; }
+    void closeBuildings(std::vector<int> buildings);
+
     const std::vector<Npc>& npcs() const { return npcs_; }
     std::vector<Npc>& npcs() { return npcs_; }
     Npc* find(int id);
@@ -279,6 +288,7 @@ private:
     bool bubbleSpot(const Npc& n, const Observer& p, bool preferInner, mm::Vec2& out) const;
     void releaseSeat(Npc& n);
     void releaseIndoorSpot(Npc& n);
+    bool closed(int building) const;
     int claimIndoorSpot(int building, int npcId, uint32_t h, int preferFloor = -1);
     void enterBuilding(Npc& n, int building, int spotIdx, bool teleport);
     void leaveBuilding(Npc& n);
@@ -302,6 +312,8 @@ private:
     std::vector<int> scratchDue_, scratchNodes_;
     SpatialHash hash_;
     std::vector<mm::Collider> movingObstacles_;
+    TownMood mood_;
+    std::vector<int> closed_;
     void pushOutOfMovingObstacles(Npc& n) const;
     std::vector<std::vector<mm::Collider>> statics_;  // per NPC, near tier only (refreshed serially)
     std::vector<mm::Vec2> staticsAt_;

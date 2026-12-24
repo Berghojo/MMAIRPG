@@ -61,17 +61,22 @@ void WorldSim::rollLoot(const LootTable& table) {
 }
 
 void WorldSim::enemyDefeated(Actor& target) {
-    const EnemyDef& def = *enemyDef(target);
     liftCursesBy(target.id);
     bool byParty = false;
     for (int id : target.threat.id)
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
     creditRaider(target);
-    grantExperience(def.xp);
-    if (def.loot >= 0) rollLoot(enemies_->loot[size_t(def.loot)]);
+    creditDefeat(target.enemy.def);
+}
+
+void WorldSim::creditDefeat(int enemy) {
+    const EnemyDef* def = enemies_ ? enemies_->enemy(enemy) : nullptr;
+    if (!def) return;
+    grantExperience(def->xp);
+    if (def->loot >= 0) rollLoot(enemies_->loot[size_t(def->loot)]);
     for (size_t q = 0; q < enemies_->quests.size(); ++q)
-        if (enemies_->quests[q].killEnemy == target.enemy.def) advanceQuest(int(q), 1);
+        if (enemies_->quests[q].killEnemy == enemy) advanceQuest(int(q), 1);
 }
 
 void WorldSim::updateQuests() {
