@@ -947,7 +947,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     const float groundY = s.airborne ? ground_.height(s.pos.x, s.pos.z, y0) : s.pos.y;
     if (s.airborne) {
         fall(s, y0, groundY, dt, boostAccel);
-        stopAtCeiling(s, y0, authoredCol_);
+        stopAtCeiling(s, y0, run_.active ? nullptr : authoredCol_);
     }
     if (!s.airborne) p.steamBoosting = false;
     s.boosting = p.steamBoosting;
@@ -1088,7 +1088,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             if (a.anim.airborne) {
                 const float fromY = a.anim.pos.y;
                 fall(a.anim, fromY, ground_.height(a.anim.pos.x, a.anim.pos.z, fromY), dt);
-                stopAtCeiling(a.anim, fromY, authoredCol_);
+                stopAtCeiling(a.anim, fromY, run_.active ? nullptr : authoredCol_);
             }
             continue;
         }

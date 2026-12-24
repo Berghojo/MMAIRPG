@@ -150,11 +150,12 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     buildRaidBossMeshes();
     if (!useCustomPbrCharacters_) reserveHeroBanks();
     {
-        const MapPlan indPlan = map_.id == MapId::Industriebezirk ? map_ : planMap(MapId::Industriebezirk, opts_.seed);
+        const MapPlan indPlan = planMap(MapId::Industriebezirk, opts_.seed);
         hf_ = indPlan.hf;
         dungeon_ = planUndercity(indPlan, opts_.seed);
         buildDungeonView();
         hf_ = map_.hf;
+        anchorDungeon();
     }
     vegTypes_ = types;
     meshes_->upload();
@@ -175,7 +176,6 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         renderer_->setCharacterMaterials(std::move(tex.characters));
         renderer_->setUndercityMaterials(std::move(tex.undercity));
     }
-    std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
     applyRenderSettings(preset);
     std::printf("Qualitaet: %s (Renderskalierung %.0f %%, F2 wechselt)\n", qualityName(opts_.quality), double(preset.renderScale) * 100.0);
     std::printf("Assets geladen in %.0f ms (%u Worker-Threads)\n",
@@ -639,7 +639,8 @@ void Game::addAbilityEffects(float dt) {
 void Game::startDungeon(bool atBoss, int raidBoss) {
     if (!hasDungeon_) switchMap(MapId::Industriebezirk, 0);
     Actor& p = sim_->player();
-    p.anim.pos = {dungeon_.portal.x, hf_.height(dungeon_.portal.x, dungeon_.portal.y), dungeon_.portal.y};
+    if (!hasDungeon_) throw std::runtime_error("Der Lift in die Unterstadt fehlt auf der Karte");
+    p.anim.pos = {dungeon_.portal.x, dungeon_.portalY, dungeon_.portal.y};
     sim_->enterInstance();
     if (atBoss && !dungeon_.bossSites.empty()) {
         const int site = raidBoss >= 0 && raidBoss < int(dungeon_.bossSites.size()) ? raidBoss : int(dungeon_.bossSites.size()) - 1;
@@ -769,12 +770,19 @@ void Game::installMapLighting() {
     ventGain_[1].clear();
 }
 
+void Game::anchorDungeon() {
+    if (!hasDungeon_) return;
+    anchorUndercity(dungeon_, map_.elevators[size_t(map_.undercityLift())]);
+    std::printf("%s: Lift bei %.0f, %.0f\n", dungeon_.name.c_str(), double(dungeon_.portal.x), double(dungeon_.portal.y));
+}
+
 void Game::switchMap(MapId target, int arrivalElevator) {
     if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_))
         throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(target).name));
     city_ = map_.city;
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
+    anchorDungeon();
     renderer_->setDistrictTheme(int(map_.id));
     applyLightingMode(renderer_->settings);
     sim_->setAuthoredCollision(&authoredMap_.collision);
@@ -2508,7 +2516,8 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !sim_->find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
-    if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
+    if (sim_->run().active) renderer_->staticPbrScene.clear();
+    else if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;

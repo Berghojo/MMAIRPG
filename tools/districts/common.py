@@ -210,6 +210,7 @@ def undercity_gate(d, x, z, yaw, y=None):
     d.keep_clear.append((x - 7, z - 7, x + 7, z + 7))
     fx, fz = math.sin(yaw), math.cos(yaw)
     d.lamp(x + fx * 5 + math.cos(yaw) * 3, z + fz * 5 - math.sin(yaw) * 3, yaw, y)
+    d.poi("undercity", (x, y, z), yaw)
     node = d.nav_node((x + fx * 5, y, z + fz * 5), "plaza")
     return node, (x + fx * 8, y, z + fz * 8)
 

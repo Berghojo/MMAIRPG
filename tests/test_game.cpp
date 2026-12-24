@@ -882,6 +882,58 @@ TEST("Raid: Wipe nach dem zweiten Boss setzt niemanden ueber eingestuerzte Platt
     CHECK_EQ(standing, game::PARTY_SIZE);
 }
 
+namespace {
+struct PackFight {
+    float engagedAt = -1, clearedAt = -1;
+    int members = 0;
+    float seconds() const { return clearedAt - engagedAt; }
+};
+
+std::vector<PackFight> packFightsOfARun(DungeonFixture& f) {
+    constexpr float LIMIT = 15 * 60.0f, TICK = 1.0f / 60.0f;
+    std::vector<PackFight> fights(f.layout.packs.size());
+    size_t cleared = 0;
+    for (float t = 0; t < LIMIT && cleared < fights.size(); t += TICK) {
+        game::Actor& leader = f.sim->player();
+        f.sim->update(TICK, leader.alive() ? f.sim->botIntent(leader, TICK) : game::Intent{});
+        std::vector<int> standing(fights.size(), 0);
+        for (const game::Actor& a : f.sim->actors()) {
+            if (a.faction != game::Faction::Hostile || a.pack < 0) continue;
+            PackFight& fight = fights[size_t(a.pack)];
+            if (a.engaged && fight.engagedAt < 0) fight.engagedAt = t;
+            standing[size_t(a.pack)] += a.alive();
+        }
+        for (size_t i = 0; i < fights.size(); ++i) {
+            if (fights[i].clearedAt >= 0 || standing[i] > 0) continue;
+            fights[i].clearedAt = t;
+            ++cleared;
+        }
+    }
+    for (size_t i = 0; i < fights.size(); ++i) fights[i].members = int(f.layout.packs[i].members.size());
+    return fights;
+}
+}  // namespace
+
+TEST("Meuten: gegen eine volle Gruppe dauert eine normale Meute im Mittel 8 bis 12 s") {
+    constexpr float SHORTEST = 4.0f, LONGEST = 20.0f;
+    DungeonFixture f;
+    f.sim->enterInstance();
+    const std::vector<PackFight> fights = packFightsOfARun(f);
+    float total = 0;
+    bool withinLimits = true;
+    for (size_t i = 0; i < fights.size(); ++i) {
+        const float seconds = fights[i].seconds();
+        std::printf("    (Meute %zu: %d Gegner, %.1f s ab %.0f s)\n", i, fights[i].members, double(seconds), double(fights[i].engagedAt));
+        withinLimits &= fights[i].clearedAt >= 0 && seconds > SHORTEST && seconds < LONGEST;
+        total += seconds;
+    }
+    const float mean = total / float(fights.size());
+    std::printf("    (Mittel %.1f s, %d Tode)\n", double(mean), f.sim->run().deaths);
+    CHECK(withinLimits);
+    CHECK(mean > 8.0f && mean < 12.0f);
+    CHECK_EQ(f.sim->run().deaths, 0);
+}
+
 TEST("Raid: Sprung zum letzten Boss legt die ersten beiden nieder und der Endkampf beginnt") {
     DungeonFixture f;
     f.sim->enterInstance();
@@ -2784,9 +2836,6 @@ TEST("Dungeon-Simulation: Raid aus Spieler und neun Bots raeumt die erste Meute"
     DungeonFixture f;
     f.sim->enterInstance();
     const Vec2 pack = f.layout.packs[0].pos;
-    constexpr float OUTLASTS_OPENERS = 12.0f;
-    for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Hostile && a.pack == 0) a.hp = a.maxHp = a.maxHp * OUTLASTS_OPENERS;
     int alive = 0;
     float time = 0;
     bool engaged = false;
@@ -4263,9 +4312,6 @@ TEST("Grundangriff: Bots nutzen den Angriff ihrer Klasse") {
         for (game::EnemyKind m : f.layout.packs[k].members)
             if (m == game::EnemyKind::Brute) toughPack = int(k);
     const Vec2 pack = f.layout.packs[size_t(toughPack)].pos;
-    constexpr float OUTLASTS_SKILL_OPENERS = 8.0f;
-    for (game::Actor& a : f.sim->actors())
-        if (a.faction == game::Faction::Hostile && a.pack == toughPack) a.hp = a.maxHp = a.maxHp * OUTLASTS_SKILL_OPENERS;
     bool engaged = false;
     int shots = 0, sabre = 0, cleaver = 0, staff = 0;
     for (int i = 0; i < 60 * 60; ++i) {

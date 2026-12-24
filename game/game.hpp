@@ -280,6 +280,7 @@ private:
     mm::Vec3 transitRideOffset(const ElevatorSite& e) const;
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
+    void anchorDungeon();
     void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
@@ -359,7 +360,7 @@ private:
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     ProjectileModels projectileModels_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
-    std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
+    std::vector<mm::DynamicInstance> dungeonStatic_;
     std::vector<size_t> dungeonLive_;
     std::vector<mm::DynamicInstance> dynamic_;
     std::vector<mm::Vec3> demoLamps_;                 // lamp post feet

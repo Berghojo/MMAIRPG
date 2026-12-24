@@ -366,6 +366,14 @@ DungeonLayout planUndercity(const MapPlan& m, uint32_t worldSeed) {
     return generateDungeon(m.hf, site.pos, worldSeed ^ 0x5eedu, 0.0f, 0.0f, site.yaw);
 }
 
+void anchorUndercity(DungeonLayout& works, const ElevatorSite& lift) {
+    works.portal = lift.pos;
+    works.portalYaw = lift.yaw;
+    works.portalY = lift.floorY;
+    std::erase_if(works.lights, [](const DungeonLight& l) { return !l.inside; });
+    std::erase_if(works.vents, [](const SteamVent& v) { return !v.inside; });
+}
+
 std::vector<PlacementRule> mapPlacementRules(const MapPlan& plan, const Heightfield& hf) {
     std::vector<PlacementRule> rules = placementRules(hf, plan.vegetationClear);
     if (plan.forestBelt <= 0) return rules;

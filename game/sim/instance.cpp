@@ -31,6 +31,8 @@ const char* TRASH_BY_LOOK[] = {"Wartungsautomat", "Giftmutant", "Rohrbanden-Schl
 constexpr int TRASH_LOOKS = 4;
 constexpr float RAID_TIME_LIMIT = 25 * 60.0f;
 constexpr float TIME_PER_PACK = 30.0f;
+constexpr float TRASH_HEALTH = 900.0f;
+constexpr float BRUTE_HEALTH = 2300.0f;
 constexpr float PARTY_ROW_SPACING = 1.4f;
 constexpr int PARTY_ROW = GROUP_SIZE;
 const char* LOOT_NAMES[] = {"Druckklinge", "Kolbenbrecher", "Ventilsaebel", "Kesselschneide", "Messingrapier"};
@@ -153,7 +155,7 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack, int look) {
     switch (kind) {
         case EnemyKind::Brute:
             e.name = "Kesselkoloss";
-            e.maxHp = 190;
+            e.maxHp = BRUTE_HEALTH;
             e.anim.scale = 1.32f;
             break;
         case EnemyKind::Boss:
@@ -171,7 +173,7 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack, int look) {
                 e.name = t.name;
                 e.look = t.look;
             }
-            e.maxHp = 75;
+            e.maxHp = TRASH_HEALTH;
             e.anim.scale = 0.98f + 0.06f * float(rng_.next());
             break;
         }
@@ -248,7 +250,7 @@ void WorldSim::leaveInstance() {
         if (a.external) continue;
         a.instance = false;
         const Vec2 out = dungeon_->portal + gate * (4.0f + float(k / 3) * 1.4f) + side * (k % 3 == 0 ? 0.0f : k % 3 == 1 ? -1.4f : 1.4f);
-        a.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
+        a.anim.pos = {out.x, ground_.height(out.x, out.y, dungeon_->portalY), out.y};
         a.anim.yaw = dungeon_->portalYaw;
         a.hp = std::max(a.hp, 1.0f);
         if (a.anim.action == Action::Death) a.anim.action = Action::None;

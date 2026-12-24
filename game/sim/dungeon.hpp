@@ -139,6 +139,8 @@ struct RaidSection {
     float radiation = 0;
 };
 
+constexpr float NO_HEIGHT = -1e9f;
+
 struct DungeonLayout {
     std::string name;
     float floorY = 0;
@@ -150,6 +152,7 @@ struct DungeonLayout {
     mm::Vec2 entrance;     // where the party appears inside (in front of the lift cage)
     mm::Vec2 portal;       // lift headframe in the open world, in front of the buried entrance hall
     float portalYaw = 0;   // direction the headframe's gate faces (0 = +z); the exit spot lies 4 m that way
+    float portalY = NO_HEIGHT;
     mm::Vec2 bossPos;
     Rect bossArena;
     Rect seal;             // doorway into the boss arena (blocked while sealed)
@@ -193,7 +196,6 @@ inline mm::Vec2 liftStackOffset(float liftYaw) { return {-1.6f * std::cos(liftYa
 DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t seed, float minDist = 120, float maxDist = 450,
                               float liftYaw = mm::PI);
 
-constexpr float NO_HEIGHT = -1e9f;
 
 struct Ground {
     static constexpr float STEP_UP = 0.55f;

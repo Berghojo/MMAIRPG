@@ -101,6 +101,7 @@ struct MapPlan {
 
 MapPlan planMap(MapId id, uint32_t worldSeed);
 DungeonLayout planUndercity(const MapPlan& industriebezirk, uint32_t worldSeed);
+void anchorUndercity(DungeonLayout& works, const ElevatorSite& lift);
 std::vector<mm::PlacementRule> mapPlacementRules(const MapPlan& plan, const mm::Heightfield& hf);
 
 }

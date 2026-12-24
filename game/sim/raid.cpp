@@ -67,7 +67,6 @@ constexpr int ECHO_WAVES = 2;
 constexpr float ECHO_AT[ECHO_WAVES] = {0.75f, 0.4f};
 constexpr int ECHOES_PER_WAVE = 3;
 constexpr int ECHO_LOOK = 3;
-constexpr float ECHO_TOUGHNESS = 4.0f;
 
 constexpr float CREW_POST_SLACK = 1.5f;
 
@@ -591,8 +590,6 @@ void WorldSim::spawnEchoWave(int bossId) {
             spawnInstanceActor(EnemyKind::Warrior, r.r.center(), -2, ECHO_LOOK);
             Actor& echo = actors_.back();
             echo.engaged = true;
-            echo.maxHp *= ECHO_TOUGHNESS;
-            echo.hp = echo.maxHp;
             break;
         }
     }

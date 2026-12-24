@@ -465,7 +465,7 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
                 return;
             }
         if (hasDungeon_) {
-            const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
+            const Vec3 portal{dungeon_.portal.x, dungeon_.portalY + 6.5f, dungeon_.portal.y};
             const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
             float sx, sy;
             if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {

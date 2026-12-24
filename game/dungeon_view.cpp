@@ -16,7 +16,7 @@ using namespace mm;
 
 namespace {
 
-enum Batch { BRICK, IRON, RUST, BRASS, COPPER, RED, GRATE, S_BRICK, S_IRON, S_BRASS, BATCHES };
+enum Batch { BRICK, IRON, RUST, BRASS, COPPER, RED, GRATE, BATCHES };
 struct BatchMat {
     Vec3 albedo;
     float rough, metal;
@@ -32,9 +32,6 @@ const BatchMat& batchMat(int b) {
         {srgb(0.72f, 0.42f, 0.28f), 0.4f, 1.0f, 6, -5},    // copper pipes
         {srgb(0.42f, 0.07f, 0.05f), 0.5f, 0.2f, 6, -6},    // red paint (valve wheels)
         {srgb(0.18f, 0.17f, 0.16f), 0.6f, 0.8f, 6, -201},  // floor grating
-        {srgb(0.46f, 0.25f, 0.17f), 0.85f, 0.0f, 5, 1},    // surface: brick base of the headframe
-        {srgb(0.2f, 0.19f, 0.18f), 0.55f, 0.8f, 6, 2},     // surface iron
-        {srgb(0.78f, 0.58f, 0.3f), 0.32f, 1.0f, 6, 4},     // surface brass
     };
     return m[b];
 }
@@ -54,10 +51,9 @@ void Game::buildDungeonView() {
     std::array<MeshData, BATCHES> merged;
     const float fy = dungeon_.floorY;
     dungeonStatic_.clear();
-    dungeonSurface_.clear();
     dungeonLive_.clear();
     // pieces with their own instance: glow / fx materials need local coordinates
-    auto fx = [&](std::vector<DynamicInstance>& out, MeshHandle mesh, const Mat4& m, Vec3 albedo, int sub, float emissive, bool inside = true) {
+    auto fx = [&](std::vector<DynamicInstance>& out, MeshHandle mesh, const Mat4& m, Vec3 albedo, int sub, float emissive) {
         DynamicInstance d;
         d.mesh = mesh;
         d.model = m;
@@ -65,13 +61,13 @@ void Game::buildDungeonView() {
         d.roughness = 0.5f;
         d.material = 7;
         d.emissive = emissive;
-        d.seed = (float(sub) + 0.5f) * (inside ? -1.0f : 1.0f);
+        d.seed = -(float(sub) + 0.5f);
         out.push_back(d);
     };
     const Vec3 phosphor = srgb(0.62f, 1.0f, 0.42f), fire = srgb(1.0f, 0.42f, 0.1f), flame = srgb(1.0f, 0.62f, 0.25f), lamp = srgb(1.0f, 0.8f, 0.5f);
     const Vec3 reactorGlow = srgb(0.45f, 1.0f, 0.3f), shieldGlow = srgb(0.55f, 0.8f, 1.0f), controlGlow = srgb(0.7f, 0.35f, 1.0f),
                arcGlow = srgb(0.8f, 0.9f, 1.0f);
-    auto cage = [&](Vec3 p, Vec3 size, float yaw, int metal, bool inside) {
+    auto cage = [&](Vec3 p, Vec3 size, float yaw, int metal) {
         const Vec3 f = facing(yaw), side{f.z, 0, -f.x};
         merged[size_t(metal)].append(box, boxXf(p, {size.x, 0.12f, size.z}, yaw));                             // floor plate
         merged[size_t(metal)].append(box, boxXf(p + Vec3{0, size.y, 0}, {size.x, 0.14f, size.z}, yaw));       // roof
@@ -83,7 +79,7 @@ void Game::buildDungeonView() {
             if (std::abs(t) > 0.12f) merged[size_t(metal)].append(box, boxXf(p + side * (t * size.x) + f * (0.5f * size.z), {0.03f, size.y * 0.75f, 0.03f}, yaw));
         }
         for (float y : {0.33f, 0.66f}) merged[size_t(metal)].append(box, boxXf(p + Vec3{0, size.y * y, 0}, {size.x + 0.05f, 0.06f, size.z + 0.05f}, yaw));
-        fx(inside ? dungeonStatic_ : dungeonSurface_, boxMesh_, boxXf(p + Vec3{0, size.y - 0.32f, 0}, {0.3f, 0.3f, 0.3f}, yaw), lamp, 4, 3.0f, inside);
+        fx(dungeonStatic_, boxMesh_, boxXf(p + Vec3{0, size.y - 0.32f, 0}, {0.3f, 0.3f, 0.3f}, yaw), lamp, 4, 3.0f);
     };
 
     for (size_t i = 0; i < dungeon_.props.size(); ++i) {
@@ -158,31 +154,8 @@ void Game::buildDungeonView() {
                 merged[IRON].append(cyl, axisXf(pr.pos - f * 0.4f, pr.yaw, 0, d * 0.12f, 0.8f + pr.size.z));  // axle
                 break;
             }
-            case PropKind::LiftCage: cage(pr.pos, pr.size, pr.yaw, BRASS, true); break;
-            case PropKind::Lift: {
-                // headframe: brick base, four iron legs with cross frames, sheave wheel on top, cage at the bottom
-                const float w = pr.size.x, h = pr.size.y;
-                const Vec3 side{f.z, 0, -f.x};
-                merged[S_BRICK].append(box, boxXf(pr.pos - Vec3{0, 1.0f, 0}, {w + 1.6f, 1.35f, w + 1.6f}, pr.yaw));
-                for (float sx : {-0.5f, 0.5f})
-                    for (float sz : {-0.5f, 0.5f}) merged[S_IRON].append(box, boxXf(pr.pos + side * (sx * w) + f * (sz * w), {0.3f, h, 0.3f}, pr.yaw));
-                for (float y : {h * 0.45f, h * 0.75f, h}) {
-                    merged[S_IRON].append(box, boxXf(pr.pos + Vec3{0, y, 0} + f * (0.5f * w), {w + 0.3f, 0.25f, 0.25f}, pr.yaw));
-                    merged[S_IRON].append(box, boxXf(pr.pos + Vec3{0, y, 0} - f * (0.5f * w), {w + 0.3f, 0.25f, 0.25f}, pr.yaw));
-                    merged[S_IRON].append(box, boxXf(pr.pos + Vec3{0, y, 0} + side * (0.5f * w), {0.25f, 0.25f, w + 0.3f}, pr.yaw));
-                    merged[S_IRON].append(box, boxXf(pr.pos + Vec3{0, y, 0} - side * (0.5f * w), {0.25f, 0.25f, w + 0.3f}, pr.yaw));
-                }
-                merged[S_IRON].append(gear, boxXf(pr.pos + Vec3{0, h + 1.2f, 0}, {2.6f, 2.6f, 0.3f}, pr.yaw + PI / 2));
-                merged[S_BRASS].append(cyl, axisXf(pr.pos + Vec3{0, h + 1.2f, 0} - side * 0.6f, pr.yaw + PI / 2, 0, 0.2f, 1.2f));
-                const Vec2 st = liftStackOffset(pr.yaw);
-                merged[S_IRON].append(cyl, axisXf(pr.pos + Vec3{st.x, h - 1.5f, st.y}, 0, PI / 2, 0.35f, 1.8f));  // exhaust stack
-                cage(pr.pos + Vec3{0, 0.3f, 0}, {2.8f, 3.2f, 2.6f}, pr.yaw, S_BRASS, false);
-                // gauge at the gate
-                merged[S_BRASS].append(cyl, axisXf(pr.pos + f * (0.5f * w + 0.1f) + side * 1.0f + Vec3{0, 1.9f, 0}, pr.yaw, 0, 0.5f, 0.1f));
-                fx(dungeonSurface_, cylMesh_, axisXf(pr.pos + f * (0.5f * w + 0.205f) + side * 1.0f + Vec3{0, 1.9f, 0}, pr.yaw, 0, 0.42f, 0.01f), phosphor, 1,
-                   1.6f, false);
-                break;
-            }
+            case PropKind::LiftCage: cage(pr.pos, pr.size, pr.yaw, BRASS); break;
+            case PropKind::Lift: break;
             case PropKind::Seal:
             case PropKind::FloorSeal:
             case PropKind::PlatformTile: dungeonLive_.push_back(i); break;
@@ -248,10 +221,8 @@ void Game::buildDungeonView() {
     for (int b = 0; b < BATCHES; ++b) {
         MeshData& m = merged[size_t(b)];
         if (m.indices.empty()) continue;
-        // u = height above the floor (soot, wet streaks): the buried floor inside, the ground at the headframe outside
         const BatchMat& bm = batchMat(b);
-        const float base = bm.seed < 0 ? fy : hf_.height(dungeon_.portal.x, dungeon_.portal.y);
-        for (MeshVertex& v : m.vertices) v.u = v.py - base;
+        for (MeshVertex& v : m.vertices) v.u = v.py - fy;
         DynamicInstance d;
         d.mesh = meshes_->add(m);
         d.albedo = bm.albedo;
@@ -259,7 +230,7 @@ void Game::buildDungeonView() {
         d.metallic = bm.metal;
         d.material = bm.type;
         d.seed = bm.seed;
-        (bm.seed < 0 ? dungeonStatic_ : dungeonSurface_).push_back(d);
+        dungeonStatic_.push_back(d);
     }
 }
 
@@ -267,15 +238,6 @@ void Game::addDungeon(const Vec3& cam) {
     const InstanceRun& run = sim_->run();
     auto near = [&](Vec3 p, float r) { return length(Vec2{p.x - cam.x, p.z - cam.z}) < r; };
     if (!run.active) {
-        if (!hasDungeon_) return;
-        const Vec3 lift{dungeon_.portal.x, 0, dungeon_.portal.y};
-        if (near(lift, 400.0f)) dynamic_.insert(dynamic_.end(), dungeonSurface_.begin(), dungeonSurface_.end());
-        if (near(lift, 50.0f) && fx_.chance(0.4)) {  // steam from the exhaust stack
-            const Vec2 st = liftStackOffset(dungeon_.portalYaw);
-            const Vec3 top{lift.x + st.x, sim_->ground().height(lift.x, lift.z) + 8.9f, lift.z + st.y};
-            sparks_.push_back({top, {float(fx_.range(-0.2, 0.2)), float(fx_.range(1.0, 1.8)), float(fx_.range(-0.2, 0.2))}, float(fx_.range(1.5, 2.6)), 0,
-                               0.35f, {0.75f, 0.75f, 0.74f}, false, -0.2f});
-        }
         renderer_->markers.clear();
         return;
     }

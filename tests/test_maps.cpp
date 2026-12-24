@@ -977,3 +977,35 @@ TEST("Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar") {
         CHECK(!asset.images.empty());
     }
 }
+
+TEST("Karten: im Industriebezirk fuehrt ein begehbarer Lift in die Unterstadt und wieder zurueck") {
+    game::MapPlan plan;
+    game::AuthoredMapData data;
+    CHECK(game::loadAuthoredMap(game::MapId::Industriebezirk, 1337, plan, data));
+    const int index = plan.undercityLift();
+    CHECK(index >= 0);
+    if (index < 0) return;
+    for (int i = 0; i < index; ++i) CHECK(plan.elevators[size_t(i)].kind == game::ElevatorSite::Kind::MapLift);
+    const game::ElevatorSite& lift = plan.elevators[size_t(index)];
+    game::DungeonLayout works = game::planUndercity(cachedMap(game::MapId::Industriebezirk), 1337);
+    game::anchorUndercity(works, lift);
+
+    game::WorldSim sim(plan.hf, 1, [](float, float, float, std::vector<mm::Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.setMap(&plan);
+    sim.setAuthoredCollision(&data.collision);
+    sim.setDungeon(&works);
+    sim.spawnPlayer("Test", lift.arrival);
+    sim.fillParty();
+    sim.player().anim.pos = {lift.arrival.x, lift.floorY, lift.arrival.y};
+    CHECK(sim.nearPortal());
+    game::PlayerInput use;
+    use.interact = true;
+    sim.update(1.0f / 60.0f, use);
+    CHECK(sim.run().active);
+    CHECK_NEAR(sim.player().anim.pos.y, works.floorY, 0.1);
+    sim.leaveInstance();
+    for (int i = 0; i < 30; ++i) sim.update(1.0f / 60.0f, {});
+    CHECK(!sim.run().active);
+    CHECK_NEAR(sim.player().anim.pos.y, lift.floorY, 0.4);
+}
