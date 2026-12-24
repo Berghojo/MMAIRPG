@@ -417,8 +417,9 @@ Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas 
 Bodenwarnungen, Erfahrung, Beute und vier Auftraegen, und der **Moorzirkel** (Stufe 12 bis 20: Mooskappling,
 Schilfgaenger, Moorwaechter, Moorhueter) mit verlangsamenden Pfuehlen und nachwachsendem Leben, die **Aschenspul-Giesserei**
 (Stufe 22 bis 30: Aschenkriecher, Patrouillenautomat, Hochofenkoloss, Schmiedeherr) mit Frontpanzerung und Ueberhitzen, der
-**Schwarzdampf-Bund** (Stufe 32 bis 40: Akolyth, Schattenritter, Bundwaechter, Erzbischof des Bundes) mit Fluchmalen und magischen Barrieren und die
-**Himmelsmessing-Korsaren** (Stufe 42 bis 50: Deckmatrose, Gleiterspaeher, Entergardist, Korsarenadmiral) mit Gleitern, Spruengen und Verstaerkung aus der Luft. Statt fester Lager
+**Schwarzdampf-Bund** (Stufe 32 bis 40: Akolyth, Schattenritter, Bundwaechter, Erzbischof des Bundes) mit Fluchmalen und magischen Barrieren, die
+**Himmelsmessing-Korsaren** (Stufe 42 bis 50: Deckmatrose, Gleiterspaeher, Entergardist, Korsarenadmiral) mit Gleitern, Spruengen und Verstaerkung aus der Luft und das
+**Chronophagen-Dominium** (Stufe 52 bis 60: Zeitirrlicht, Leerenwaechter, Zeitgolem, Monarch der Chronophagen) mit Teleporten, Echos, Zeitfeldern und Zurueckspulen. Statt fester Lager
 ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
 `--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 

@@ -595,9 +595,11 @@ void WorldSim::skillImpact(Actor& a, int slot, int targetId) {
 }
 
 void WorldSim::tickSkills(Actor& a, float dt) {
-    for (float& c : a.cooldown) c = std::max(0.0f, c - dt);
+    const float recovery = a.fx.stallTime > 0 ? dt * (1.0f - a.fx.stall) : dt;
+    a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
+    for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
     for (size_t k = 0; k < a.spent.size(); ++k) {
-        if (a.spent[k] == 0 || (a.recharge[k] -= dt) > 0) continue;
+        if (a.spent[k] == 0 || (a.recharge[k] -= recovery) > 0) continue;
         const float per = classDef(a.cls).skills[k].recharge;
         a.recharge[k] = --a.spent[k] > 0 ? a.recharge[k] + per : 0.0f;
     }

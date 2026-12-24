@@ -16,6 +16,7 @@ constexpr const char* EVERY_MOTION = "alle";
 constexpr int PREVIEW_ID = -500;
 constexpr float POOL_FADE_SECONDS = 1.2f;
 constexpr float POOL_BUBBLES = 0.12f;
+constexpr int VANISH_SPARKS = 5;
 
 constexpr double CURSE_WISPS = 0.08;
 const Vec3 CURSE_COLOUR{0.62f, 0.16f, 1.1f};
@@ -23,7 +24,7 @@ const Vec3 CURSE_COLOUR{0.62f, 0.16f, 1.1f};
 bool venting(SkillAnim anim) {
     return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
            anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp || anim == SkillAnim::FurnaceBreath ||
-           anim == SkillAnim::ForgeRain || anim == SkillAnim::StaffVerdict || anim == SkillAnim::WardRaise || anim == SkillAnim::PistonPunch;
+           anim == SkillAnim::ForgeRain || anim == SkillAnim::StaffVerdict || anim == SkillAnim::WardRaise || anim == SkillAnim::PistonPunch || anim == SkillAnim::HourStrike;
 }
 
 struct PreviewMotion {
@@ -137,6 +138,12 @@ void Game::updateEnemyEffects() {
             const Vec3 nozzle = a.anim.pos + Vec3{float(fx_.range(-0.07, 0.07)), 1.05f * scale, 0} - ahead * (0.30f * scale);
             sparks_.push_back({nozzle, Vec3{float(fx_.range(-0.4, 0.4)), -2.4f, float(fx_.range(-0.4, 0.4))} - ahead * 0.8f, 0.55f, 0, 0.13f, fumes, false, -0.6f});
         }
+        if (bodyPresence(a.anim) < 1.0f)
+            for (int k = 0; k < VANISH_SPARKS; ++k) {
+                const float angle = float(fx_.range(0, 2 * PI));
+                const Vec3 at = a.anim.pos + Vec3{std::sin(angle) * 0.25f, float(fx_.range(0.1, 1.8)) * scale, std::cos(angle) * 0.25f};
+                sparks_.push_back({at, Vec3{std::sin(angle) * 1.8f, float(fx_.range(-0.4, 1.2)), std::cos(angle) * 1.8f}, 0.55f, 0, 0.06f, embers, true, -0.5f});
+            }
         if (a.enemy.crashed > 0 && fx_.range(0, 1) < 0.35)
             sparks_.push_back({boiler, Vec3{float(fx_.range(-1.4, 1.4)), float(fx_.range(0.8, 2.2)), float(fx_.range(-1.4, 1.4))}, 0.45f, 0, 0.05f, embers, true, 4.0f});
         const bool stoker = def->towering();

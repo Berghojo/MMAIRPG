@@ -101,6 +101,7 @@ void WorldSim::restoreEnemy(Actor& a) {
     e.wardTime = e.staggered = 0;
     e.aloft = e.jarred = e.crashed = 0;
     e.rest = 0;
+    e.past = {};
     a.damageMul = 1;
     for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
 }
@@ -295,7 +296,7 @@ void WorldSim::enemyFight(Actor& a, const EnemyDef& def, Actor& target, float dt
         return;
     }
     if (distance > def.preferred.max) {
-        moveActor(a, steer(a, flat(target.anim.pos)), def.run * a.enemy.speed, dt, true);
+        moveActor(a, steer(a, flat(target.anim.pos)), def.run * a.enemy.speed * (1.0f + a.enemy.poolHaste), dt, true);
         return;
     }
     if (a.aiTimer <= 0) {
@@ -327,13 +328,15 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
         dt = e.sleep;
     }
     e.sleep = 0;
-    for (float& c : e.cooldown) c = std::max(0.0f, c - dt * e.haste);
-    a.attackCooldown -= dt * e.haste;
+    const float tempo = e.haste * (1.0f + e.poolHaste);
+    for (float& c : e.cooldown) c = std::max(0.0f, c - dt * tempo);
+    a.attackCooldown -= dt * tempo;
     e.flinchPause = std::max(0.0f, e.flinchPause - dt);
     if (a.calm > 0) a.calm -= dt;
     regenerateEnemy(a, def, dt);
     tendHeat(a, def, dt);
     tendBarrier(a, def, dt);
+    rememberMoment(a, def, dt);
     if (a.fx.stunTime > 0) {
         cancelEnemyAbility(a);
         holdStill(a, dt);

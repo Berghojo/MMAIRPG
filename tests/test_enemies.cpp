@@ -87,13 +87,14 @@ void slay(Arena& arena, int id) {
 
 TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") {
     const game::EnemyCatalog& c = definitions();
-    CHECK_EQ(int(c.factions.size()), 5);
+    CHECK_EQ(int(c.factions.size()), 6);
     CHECK_EQ(int(c.enemies.size()), 4 * int(c.factions.size()));
     const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron", "mossling", "reedwalker", "bog_guardian", "mire_warden",
                          "ash_crawler", "patrol_automaton", "furnace_colossus", "forge_overlord",
                          "covenant_acolyte", "shadow_knight", "covenant_sentinel", "covenant_archon",
-                         "sky_deckhand", "glider_scout", "boarding_guard", "corsair_admiral"};
-    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 42, 45, 48, 50};
+                         "sky_deckhand", "glider_scout", "boarding_guard", "corsair_admiral",
+                         "time_wisp", "void_sentinel", "time_golem", "chronophage_monarch"};
+    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 42, 45, 48, 50, 52, 55, 58, 60};
     const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
     for (int i = 0; i < int(std::size(ids)); ++i) {
         const game::EnemyDef* e = c.enemy(c.enemyIndex(ids[i]));
@@ -111,6 +112,7 @@ TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") 
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("forge_overlord"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("covenant_archon"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("corsair_admiral"))].phases.size()), 2);
+    CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("chronophage_monarch"))].phases.size()), 2);
     CHECK_EQ(int(c.quests.size()), 4 * int(c.factions.size()));
     for (const game::EnemyFaction& f : c.factions) CHECK(f.hideout >= 0);
 }
@@ -287,7 +289,8 @@ TEST("Gegner: jede Faehigkeit jedes Rostbuben laeuft durch und hinterlaesst kein
                 CHECK(std::isfinite(a->anim.pos.x) && std::isfinite(a->anim.pos.y));
             }
             CHECK(used);
-            CHECK(arena.sim.telegraphs().size() < 12);
+            for (const auto& t : arena.sim.telegraphs()) CHECK(t.tick > 0 || t.time <= t.windup + TICK);
+            CHECK(arena.sim.telegraphs().size() < 24);
         }
     }
 }
@@ -341,7 +344,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
         CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
         const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
         CHECK(rig.valid());
-        if (!rig.legs.empty()) continue;
+        if (!rig.legs.empty() || rig.core >= 0 || e.posture.hover > 0) continue;
         for (const float speed : {0.0f, 1.5f, 4.5f}) {
             game::CharacterState s;
             s.pos = {0, 10, 0};
@@ -955,4 +958,153 @@ TEST("Gegner: ein Schuss auf den fliegenden Gleiter steigt zu ihm auf") {
     }
     CHECK(climbs);
     CHECK(arena.sim.find(id)->hp < full);
+}
+
+namespace {
+int castNow(Arena& arena, const char* enemy, const char* ability, Vec2 at) {
+    const int id = arena.spawn(enemy, at);
+    provoke(arena, id);
+    arena.run(1.6f);
+    const int index = abilityIndex(enemyNamed(enemy), ability);
+    arena.sim.commandEnemy(id, index);
+    CHECK(until(arena, 6.0f, [&] { return arena.sim.find(id)->enemy.ability == index; }));
+    return id;
+}
+bool finished(Arena& arena, int id, int ability) {
+    return until(arena, 5.0f, [&] { return arena.sim.find(id)->enemy.ability != ability; });
+}
+}  // namespace
+
+TEST("Gegner: Phasenschritt kuendigt den Ankunftsort an und endet hinter dem Helden") {
+    Arena arena;
+    const int id = castNow(arena, "void_sentinel", "phasenschritt", {8, 0});
+    const auto& marks = arena.sim.telegraphs();
+    const auto mark = std::find_if(marks.begin(), marks.end(), [&](const auto& t) { return t.arrival; });
+    CHECK(mark != marks.end());
+    const Vec2 announced = mark->center;
+    const Vec3 hero = arena.sim.player().anim.pos, before = arena.sim.find(id)->anim.pos;
+    float jump = 0;
+    Vec3 last = before, landed = before;
+    until(arena, 1.6f, [&] {
+        const Vec3 now = arena.sim.find(id)->anim.pos;
+        if (length(now - last) > jump) jump = length(now - last), landed = now;
+        last = now;
+        return false;
+    });
+    CHECK(jump > 3.0f);
+    CHECK(length(Vec2{landed.x, landed.z} - announced) < 0.6f);
+    CHECK((before.x - hero.x) * (landed.x - hero.x) + (before.z - hero.z) * (landed.z - hero.z) < 0);
+}
+
+TEST("Gegner: Flackern bringt das Zeitirrlicht auf Abstand") {
+    Arena arena;
+    const int id = arena.spawn("time_wisp", {3, 0});
+    provoke(arena, id);
+    const int flicker = abilityIndex(enemyNamed("time_wisp"), "flackern");
+    float farthest = 0;
+    Vec3 last = arena.sim.find(id)->anim.pos;
+    arena.sim.commandEnemy(id, flicker);
+    until(arena, 12.0f, [&] {
+        const Vec3 now = arena.sim.find(id)->anim.pos, hero = arena.sim.player().anim.pos;
+        if (length(now - last) > 2.0f) farthest = length(now - hero) - length(last - hero);
+        last = now;
+        return farthest > 0;
+    });
+    CHECK(farthest > 4.0f);
+}
+
+TEST("Gegner: Echoschlag trifft dieselbe Stelle dreimal nacheinander") {
+    Arena arena;
+    const int id = castNow(arena, "time_golem", "echoschlag", {4, 0});
+    const game::EnemyDef& def = enemyNamed("time_golem");
+    const game::EnemyAbility& slam = def.abilities[size_t(abilityIndex(def, "echoschlag"))];
+    std::vector<game::Telegraph> waves;
+    for (const auto& t : arena.sim.telegraphs())
+        if (t.owner == id) waves.push_back(t);
+    CHECK_EQ(int(waves.size()), 1 + slam.echoes);
+    for (size_t i = 0; i < waves.size(); ++i) {
+        CHECK_EQ(waves[i].echo, int(i));
+        CHECK_NEAR(length(waves[i].center - waves[0].center), 0.0f, 0.001f);
+        CHECK_NEAR(waves[i].windup, waves[0].windup + slam.echoGap * float(i), 0.001f);
+    }
+}
+
+TEST("Gegner: Zeitfeld laesst Abklingzeiten des Helden stocken und beschleunigt das Dominium") {
+    Arena arena;
+    const int id = castNow(arena, "void_sentinel", "zeitblase", {7, 0});
+    CHECK(until(arena, 5.0f, [&] { return !arena.sim.pools().empty(); }));
+    CHECK(until(arena, 1.0f, [&] { return arena.sim.player().fx.stallTime > 0; }));
+    const game::EnemyDef& def = enemyNamed("void_sentinel");
+    const game::EnemyPoolSpec& pool = def.abilities[size_t(abilityIndex(def, "zeitblase"))].pool;
+    CHECK_NEAR(arena.sim.player().fx.stall, pool.stall, 0.001f);
+    arena.sim.player().cooldown[0] = 5.0f;
+    for (int i = 0; i < int(1.0f / TICK); ++i) arena.sim.update(TICK, {});
+    CHECK_NEAR(arena.sim.player().cooldown[0], 5.0f - (1.0f - pool.stall), 0.08f);
+    const Vec3 centre = arena.sim.pools().front().pos;
+    arena.sim.find(id)->anim.pos.x = centre.x, arena.sim.find(id)->anim.pos.z = centre.z;
+    arena.sim.update(TICK, {});
+    CHECK_NEAR(arena.sim.find(id)->enemy.poolHaste, pool.haste, 0.001f);
+}
+
+TEST("Gegner: Rueckspulung holt Leben zurueck, ein Schildbruch verhindert sie") {
+    const game::EnemyDef& def = enemyNamed("time_golem");
+    const int rewind = abilityIndex(def, "rueckspulung");
+    for (const bool interrupted : {false, true}) {
+        Arena arena;
+        const int id = arena.spawn("time_golem", {9, 0});
+        provoke(arena, id);
+        until(arena, 6.0f, [] { return false; });
+        game::Actor& golem = *arena.sim.find(id);
+        golem.enemy.barrier = 0;
+        golem.hp -= 0.10f * golem.maxHp;
+        const float wounded = golem.hp;
+        arena.sim.commandEnemy(id, rewind);
+        CHECK(until(arena, 3.4f, [&] { return arena.sim.find(id)->enemy.ability == rewind; }));
+        CHECK(arena.sim.find(id)->enemy.barrier > 0);
+        if (interrupted) strike(arena, id, def.health);
+        finished(arena, id, rewind);
+        if (interrupted) CHECK(arena.sim.find(id)->hp <= wounded);
+        else CHECK_NEAR(arena.sim.find(id)->hp, wounded + 0.10f * arena.sim.find(id)->maxHp, 0.03f * arena.sim.find(id)->maxHp);
+    }
+}
+
+TEST("Gegner: Ringe kreisen, das Irrlicht schwebt und sinkt gefallen zu Boden") {
+    static const game::HumanoidAnimator animator;
+    Heightfield hf = flatGround();
+    game::Ground ground;
+    ground.hf = &hf;
+    for (const char* name : {"time_wisp", "void_sentinel", "time_golem", "chronophage_monarch"}) {
+        const game::EnemyDef& e = enemyNamed(name);
+        GlbAsset asset;
+        CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
+        const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
+        auto posed = [&](float time, bool fallen) {
+            game::CharacterState s;
+            s.pos = {0, 10, 0};
+            s.scale = e.scale;
+            s.time = time;
+            if (fallen) s.action = game::Action::Death, s.actionTime = game::actionDuration(game::Action::Death);
+            Pose pose;
+            Mat4 root;
+            std::vector<Mat4> world;
+            animator.evaluate(s, ground, pose, root);
+            game::poseEnemy(rig, e, s, pose, root, world);
+            for (const Mat4& m : world) CHECK(std::isfinite(m.m[13]));
+            return world;
+        };
+        const auto early = posed(1.0f, false), late = posed(2.0f, false);
+        int rings = 0;
+        for (size_t i = 0; i < rig.joints.size(); ++i) {
+            if (rig.joints[i].name.rfind("orbit_", 0) != 0) continue;
+            ++rings;
+            float turned = 0;
+            for (int k = 0; k < 11; ++k) turned += std::abs(early[i].m[k] - late[i].m[k]);
+            CHECK(turned > 0.3f);
+        }
+        CHECK(rings >= 1);
+        const size_t body = size_t(rig.core >= 0 ? rig.core : rig.find("chest"));
+        CHECK(early[body].m[13] > 10.0f + 0.8f * e.scale);
+        CHECK(posed(5.0f, true)[body].m[13] < 10.0f + 0.6f * e.scale);
+        if (e.posture.hover > 0) CHECK(std::min(early[size_t(rig.foot[0])].m[13], early[size_t(rig.foot[1])].m[13]) > 10.0f + 0.1f * e.scale);
+    }
 }

@@ -23,6 +23,7 @@ Mat4 placed(Vec3 at, float yaw, float scale) { return Mat4::translate(at) * Mat4
 
 constexpr float HEAT_GLOW = 1.2f, OVERHEAT_GLOW = 3.0f;
 
+constexpr float THINNEST_BODY = 0.04f, BLINK_STRETCH = 0.45f;
 constexpr float BROKEN_GLOW = 0.15f;
 constexpr int BARRIER_SHARDS = 6;
 constexpr float BARRIER_REACH = 0.95f, BARRIER_TURN = 0.9f, BARRIER_METRES = 45.0f;
@@ -75,7 +76,9 @@ bool EnemyView::visible(const Actor& a, const Camera& camera) {
 
 int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const Pose& pose, const Mat4& root, int lod, Renderer& renderer) {
     const Model& model = models_[size_t(a.enemy.def)];
-    poseEnemy(model.rig, def, anim, pose, root, world_);
+    const float presence = bodyPresence(anim);
+    const float width = std::max(presence, THINNEST_BODY);
+    poseEnemy(model.rig, def, anim, pose, root * Mat4::scale({width, 1.0f + BLINK_STRETCH * (1.0f - presence), width}), world_);
     PbrDrawItem item;
     item.boneBase = int(renderer.bones.size());
     for (size_t i = 0; i < world_.size(); ++i) renderer.bones.push_back(world_[i] * model.rig.joints[i].inverseBind);

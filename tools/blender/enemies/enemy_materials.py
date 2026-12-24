@@ -95,6 +95,12 @@ MATERIALS = {
     "hair_white": Paint(srgb(196, 188, 176), srgb(232, 226, 216), srgb(96, 86, 78), 0.76, strands=1.0, size=80, bump=0.003),
     "spar": Paint(srgb(134, 88, 50), srgb(192, 140, 88), srgb(48, 28, 16), 0.60, strands=0.6, size=40, bump=0.0015, blotch=0.4),
     "sky_orb": Paint(srgb(64, 118, 242), srgb(196, 220, 255), srgb(22, 40, 140), 0.14, bump=0.0, blotch=0.7, glow=(0.07, 0.24, 1.0)),
+    "relic_ivory": Paint(srgb(196, 184, 168), srgb(244, 238, 226), srgb(74, 60, 56), 0.42, 0.08, edge_rough=0.30, wear=0.7, blotch=0.4, stain=srgb(128, 108, 98), stain_amount=0.5, bump=0.0010),
+    "relic_frame": Paint(srgb(62, 56, 68), srgb(140, 126, 140), srgb(17, 14, 21), 0.42, 0.9, wear=0.7, stain=srgb(92, 66, 52), stain_amount=0.3, bump=0.0008),
+    "rune_ink": Paint(srgb(62, 56, 138), srgb(120, 116, 206), srgb(34, 30, 84), 0.46, wear=0.2, blotch=0.4, bump=0.0, glow=(0.010, 0.010, 0.060)),
+    "time_crystal": Paint(srgb(92, 130, 246), srgb(224, 232, 255), srgb(40, 44, 168), 0.10, wear=0.9, bump=0.0, blotch=0.9, glow=(0.10, 0.20, 1.0)),
+    "void_crystal": Paint(srgb(142, 92, 240), srgb(236, 220, 255), srgb(66, 28, 156), 0.10, wear=0.9, bump=0.0, blotch=0.9, glow=(0.17, 0.045, 0.95)),
+    "time_silk": Paint(srgb(116, 82, 164), srgb(182, 146, 220), srgb(42, 24, 70), 0.72, weave=0.6, size=60, blotch=0.5),
     "skin": Paint(srgb(170, 122, 96), srgb(196, 146, 118), srgb(96, 56, 42), 0.55, size=160, bump=0.0006, wear=0.12, texture=True),
 }
 

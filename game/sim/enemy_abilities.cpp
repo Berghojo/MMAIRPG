@@ -54,6 +54,7 @@ int WorldSim::chooseEnemyAbility(const Actor& a, const EnemyDef& def, float dist
         if (!stanceAllows(a, def, ability)) continue;
         if (ability.kind == EnemyAbilityKind::Airdrop && helpersNear(a, ability.summon, HELPER_REACH) >= MOST_HELPERS) continue;
         if (ability.kind == EnemyAbilityKind::Mend && !allyNeedsMending(a, ability)) continue;
+        if (ability.kind == EnemyAbilityKind::Rewind && !worthRewinding(a)) continue;
         const bool preferred = best < 0 || best == 0 || (i > 0 && ability.cooldown > def.abilities[size_t(best)].cooldown);
         if (i == 0 ? best < 0 : preferred) best = i;
     }
@@ -89,6 +90,7 @@ void WorldSim::telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbilit
     const Vec2 here = flat(a.anim.pos), ahead = heading(a.anim.yaw);
     const float height = THROW_HEIGHT * a.anim.scale;
     const Vec3 muzzle = a.anim.pos + Vec3{ahead.x * MUZZLE_AHEAD, height, ahead.y * MUZZLE_AHEAD};
+    const size_t first = telegraphs_.size();
     switch (ability.kind) {
         case EnemyAbilityKind::Area: {
             Telegraph t = enemyTelegraph(a, def, ability, here, windup);
@@ -107,6 +109,11 @@ void WorldSim::telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbilit
             break;
         }
         case EnemyAbilityKind::Leap: telegraphs_.push_back(enemyTelegraph(a, def, ability, a.enemy.aim, windup + ability.travel)); break;
+        case EnemyAbilityKind::Blink:
+        case EnemyAbilityKind::Rewind:
+            telegraphs_.push_back(enemyTelegraph(a, def, ability, a.enemy.aim, windup));
+            telegraphs_.back().arrival = true;
+            break;
         case EnemyAbilityKind::Lob: {
             Telegraph t = enemyTelegraph(a, def, ability, a.enemy.aim, windup + ability.travel);
             throwDown(a, ability, muzzle, t);
@@ -125,6 +132,7 @@ void WorldSim::telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbilit
             break;
         default: return;
     }
+    echoTelegraphs(ability, first);
     events_.push_back({CombatEvent::Telegraph, a.id, a.target, 0, a.anim.pos});
 }
 
@@ -154,6 +162,7 @@ void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 
     e.released = false;
     e.cooldown[size_t(index)] = ability.cooldown;
     e.aim = length(toward) > ability.range.max ? here + toward * (ability.range.max / length(toward)) : at;
+    if (ability.kind == EnemyAbilityKind::Blink || ability.kind == EnemyAbilityKind::Rewind) e.aim = arrivalOf(a, ability, at);
     if (length(toward) > 1e-3f) a.anim.yaw = std::atan2(toward.x, toward.y);
     a.casting = windup;
     a.combo = 0;
@@ -218,6 +227,8 @@ void WorldSim::releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbi
         case EnemyAbilityKind::Rally: rallyAllies(a, ability); break;
         case EnemyAbilityKind::Mend: mendAllies(a, ability); break;
         case EnemyAbilityKind::Vault: vault(a, ability); break;
+        case EnemyAbilityKind::Blink: blink(a); break;
+        case EnemyAbilityKind::Rewind: rewind(a, ability); break;
         case EnemyAbilityKind::Leap: startDash(a, a.enemy.aim - here, length(a.enemy.aim - here), std::max(ability.travel, 0.05f), -1, 0); break;
         case EnemyAbilityKind::Charge: startDash(a, heading(a.anim.yaw), ability.distance, std::max(ability.travel, 0.05f), -1, 0); break;
         case EnemyAbilityKind::Summon:
@@ -345,12 +356,14 @@ void WorldSim::addPool(const Actor& owner, const EnemyPoolSpec& spec, Vec2 at) {
     pool.damage = def.damage * spec.damage;
     pool.slow = spec.slow;
     pool.mend = spec.mend;
+    pool.stall = spec.stall;
+    pool.haste = spec.haste;
     if (pools_.size() >= MAX_POOLS) pools_.erase(pools_.begin());
     pools_.push_back(pool);
 }
 
 void WorldSim::updatePools(float dt) {
-    for (Actor& a : actors_) a.enemy.poolMend = 0;
+    for (Actor& a : actors_) a.enemy.poolMend = a.enemy.poolHaste = 0;
     for (EnemyPool& pool : pools_) {
         pool.left -= dt;
         pool.tick += dt;
@@ -359,8 +372,13 @@ void WorldSim::updatePools(float dt) {
         for (size_t i = 0; i < actors_.size(); ++i) {
             Actor& o = actors_[i];
             if (!o.alive() || o.instance || length(flat(o.anim.pos) - flat(pool.pos)) > pool.radius || std::abs(o.anim.pos.y - pool.pos.y) > POOL_REACH_UP) continue;
-            if (const EnemyDef* def = enemyDef(o); def && def->faction == pool.faction) o.enemy.poolMend = std::max(o.enemy.poolMend, pool.mend);
-            if (!bites || o.faction != Faction::Player || o.anim.airborne) continue;
+            if (const EnemyDef* def = enemyDef(o); def && def->faction == pool.faction) {
+                o.enemy.poolMend = std::max(o.enemy.poolMend, pool.mend);
+                o.enemy.poolHaste = std::max(o.enemy.poolHaste, pool.haste);
+            }
+            if (o.faction != Faction::Player || o.anim.airborne) continue;
+            stallHero(o, pool.stall);
+            if (!bites) continue;
             if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK, 1.0f, false);
             afflict(o, pool.slow, POOL_SLOW_SECONDS, 0, flat(pool.pos));
         }

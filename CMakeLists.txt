@@ -145,6 +145,7 @@ add_library(mm_game_logic STATIC
   game/sim/enemy_rewards.cpp
   game/sim/enemy_wards.cpp
   game/sim/enemy_flight.cpp
+    game/sim/enemy_time.cpp
   game/content/enemy_defs.cpp
   game/content/enemy_rig.cpp
   game/sim/bots.cpp

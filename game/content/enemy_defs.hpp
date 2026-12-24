@@ -13,7 +13,7 @@ namespace game {
 enum class EnemyRank : uint8_t { Common, Specialist, Elite, Boss };
 enum class EnemyArchetype : uint8_t { Melee, Ranged, Magic };
 enum class PatrolKind : uint8_t { Guard, Wander, Route };
-enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally, Mend, Vault, Airdrop };
+enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally, Mend, Vault, Airdrop, Blink, Rewind };
 enum class EnemyStance : uint8_t { Any, Ground, Air };
 enum class EnemyAreaShape : uint8_t { Circle, Ring, Cone };
 enum class ItemKind : uint8_t { Material, Quest, Gear };
@@ -28,6 +28,8 @@ struct EnemyPoolSpec {
     float damage = 0;
     float slow = 0;
     float mend = 0;
+    float stall = 0;
+    float haste = 0;
 };
 
 constexpr int MAX_CURSE_MARKS = 5;
@@ -67,6 +69,8 @@ struct EnemyAbility {
     EnemyPoolSpec pool;
     EnemyCurse curse;
     int count = 1;
+    int echoes = 0;
+    float echoGap = 0.9f;
     int minPhase = 0;
     int summon = -1;
     int then = -1;
@@ -85,6 +89,7 @@ struct EnemyPosture {
     float spine = 0, neck = 0, crouch = 0;
     float arms = 0, spread = 0, elbows = 0;
     float carryLeft = 0;
+    float hover = 0;
 };
 
 struct EnemyLight {
@@ -172,6 +177,7 @@ struct EnemyDef {
     std::vector<EnemyPhase> phases;
 
     const EnemyAbility& attack() const { return abilities.front(); }
+    bool rewinds() const;
     bool towering() const { return rank == EnemyRank::Elite || rank == EnemyRank::Boss; }
 };
 

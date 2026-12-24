@@ -1956,6 +1956,10 @@ Vec3 Game::transitRideOffset(const ElevatorSite& e) const {
     return {0.0f, travel_.cageOffset(), 0.0f};
 }
 
+namespace {
+constexpr float ECHO_MARKER_SHARE = 0.45f;
+}
+
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
     const float playerY = sim_->player().anim.pos.y;
@@ -1969,7 +1973,8 @@ void Game::addTelegraphMarkers() {
         m.halfAngle = t.halfAngle;
         m.yaw = t.yaw;
         m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
-        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : Vec3{2.2f, 0.55f, 0.12f};
+        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : t.arrival ? Vec3{0.9f, 0.45f, 2.4f} : Vec3{2.2f, 0.55f, 0.12f};
+        if (t.echo > 0) m.color = m.color * ECHO_MARKER_SHARE;
         m.progress = t.progress();
         renderer_->markers.push_back(m);
     }

@@ -2,12 +2,14 @@
 
 #include "engine/core/vecmath.hpp"
 #include "game/sim/anim_layers.hpp"
+#include "game/sim/character.hpp"
 #include "game/sim/skill_anim.hpp"
 
 namespace game {
 
 namespace {
 using E = Ease;
+constexpr float VANISH_SECONDS = 0.13f;
 
 float envelope(float sec, float length, float fadeIn, float fadeOut) { return bump(0.0f, fadeIn, length - fadeOut, length, sec); }
 
@@ -624,6 +626,64 @@ void broadside(SkillPose& p, float t, const SkillAnimTiming& tm) {
     stance(p, bump(raised, r, hold, end, t), 0.28f, -0.20f, 0.07f);
 }
 
+void blinkStep(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.06f, 0.25f);
+    const float gathered = track(t, {{0, 0}, {r - 0.06f, 1}, {r + 0.10f, 0, E::Out}, {end, 0}});
+    const float opened = track(t, {{0, 0}, {r - 0.02f, 0}, {r + 0.14f, 1, E::Out}, {end - 0.1f, 0}});
+    armR(p, 0.35f + 0.75f * gathered - 0.25f * opened, -0.15f + 0.70f * gathered - 0.65f * opened, 0.5f + 1.2f * gathered - 0.3f * opened);
+    armL(p, 0.35f + 0.75f * gathered - 0.25f * opened, 0.15f - 0.70f * gathered + 0.65f * opened, 0.5f + 1.2f * gathered - 0.3f * opened);
+    p.spinePitch = 0.30f * gathered - 0.16f * opened;
+    p.headPitch = 0.30f * gathered - 0.12f * opened;
+    p.chestYaw = 0.30f * gathered - 0.20f * opened;
+    p.drop = 0.16f * gathered;
+    stance(p, bump(r, r + 0.1f, end - 0.2f, end, t), 0.18f, -0.14f, 0.05f);
+}
+
+void rewindTime(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, hold = r * 0.35f;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.10f, 0.30f);
+    const float held = bump(0.05f, hold, r - 0.08f, r + 0.10f, t);
+    const float turning = (t < r ? t / r : 1.0f) * 2.0f * mm::PI;
+    const float fling = track(t, {{0, 0}, {r - 0.08f, 0}, {r + 0.10f, 1, E::Out}, {end, 0}});
+    armR(p, 0.35f + held * (1.15f + 0.42f * std::sin(-turning)) + 0.2f * fling, -0.15f + held * 0.42f * std::cos(turning) - 0.75f * fling, 0.6f - 0.30f * held);
+    armL(p, 0.35f + held * (1.15f - 0.42f * std::sin(-turning)) + 0.2f * fling, 0.15f + held * 0.42f * std::cos(turning) + 0.75f * fling, 0.6f - 0.30f * held);
+    p.spinePitch = -0.10f * held - 0.18f * fling;
+    p.headPitch = 0.14f * held - 0.24f * fling;
+    p.chestYaw = 0.12f * held * std::sin(-turning);
+    p.lunge = -0.08f * held;
+    stance(p, bump(0.1f, hold, end - 0.35f, end, t), 0.14f, -0.16f, 0.07f);
+}
+
+void hourStrike(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, raised = r * 0.55f, hold = end - 0.45f;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.10f, 0.32f);
+    const float strain = 0.025f * tremble(t, raised, r - 0.10f, 32.0f);
+    const float lift = track(t, {{0, 0.3f}, {raised, 2.75f, E::Out}, {r - 0.10f, 2.95f}, {r + 0.05f, 0.75f, E::Out}, {hold, 0.70f}, {end, 0.3f}}) + strain;
+    const float wide = track(t, {{0, 0.1f}, {raised, 0.55f}, {r - 0.10f, 0.12f}, {r + 0.05f, 0.62f, E::Out}, {hold, 0.55f}, {end, 0.1f}});
+    const float bent = track(t, {{0, 0.6f}, {raised, 0.35f}, {r + 0.05f, 0.10f, E::Out}, {hold, 0.2f}, {end, 0.6f}});
+    armR(p, lift, -wide, bent);
+    armL(p, lift, wide, bent);
+    p.spinePitch = track(t, {{0, 0}, {raised, -0.26f, E::Out}, {r - 0.10f, -0.30f}, {r + 0.05f, 0.34f, E::Out}, {hold, 0.26f}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {raised, -0.36f}, {r + 0.05f, 0.10f, E::Out}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r - 0.10f, 0}, {r + 0.05f, 0.16f, E::Out}, {hold, 0.12f}, {end, 0}});
+    p.hop = 0.05f * bump(raised, r - 0.12f, r - 0.10f, r + 0.02f, t);
+    stance(p, bump(raised, r, hold, end, t), 0.16f, -0.16f, 0.12f);
+}
+
+void voidLance(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, drawn = r * 0.65f;
+    p.rightWeight = envelope(t, end, 0.06f, 0.24f);
+    p.leftWeight = 0.85f * p.rightWeight;
+    armR(p, track(t, {{0, 0.4f}, {drawn, 0.15f}, {r + 0.05f, 1.55f, E::Out}, {end - 0.25f, 1.45f}, {end, 0.4f}}), track(t, {{0, -0.1f}, {drawn, -0.55f}, {r + 0.05f, 0.08f, E::Out}, {end, -0.1f}}),
+         track(t, {{0, 0.7f}, {drawn, 2.0f}, {r + 0.05f, 0.05f, E::Out}, {end - 0.25f, 0.12f}, {end, 0.7f}}));
+    armL(p, track(t, {{0, 0.4f}, {drawn, 1.45f}, {r + 0.05f, 0.35f, E::Out}, {end, 0.4f}}), track(t, {{0, 0.1f}, {drawn, 0.10f}, {r + 0.05f, 0.65f, E::Out}, {end, 0.1f}}), track(t, {{0, 0.7f}, {drawn, 0.25f}, {r + 0.05f, 0.9f}, {end, 0.7f}}));
+    p.chestYaw = track(t, {{0, 0}, {drawn, -0.50f}, {r + 0.05f, 0.42f, E::Out}, {end - 0.25f, 0.34f}, {end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {drawn, -0.06f}, {r + 0.05f, 0.20f, E::Out}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {drawn, -0.08f}, {r + 0.05f, 0.18f, E::Out}, {end, 0}});
+    stance(p, bump(r - 0.05f, r + 0.06f, end - 0.25f, end, t), 0.24f, -0.20f, 0.03f);
+}
+
 using PoseFn = void (*)(SkillPose&, float, const SkillAnimTiming&);
 
 PoseFn poseFunction(SkillAnim anim) {
@@ -668,6 +728,10 @@ PoseFn poseFunction(SkillAnim anim) {
         case SkillAnim::SignalCall: return signalCall;
         case SkillAnim::StaffSweep: return staffSweep;
         case SkillAnim::Broadside: return broadside;
+        case SkillAnim::Blink: return blinkStep;
+        case SkillAnim::Rewind: return rewindTime;
+        case SkillAnim::HourStrike: return hourStrike;
+        case SkillAnim::VoidLance: return voidLance;
         default: return nullptr;
     }
 }
@@ -682,6 +746,11 @@ SkillPose enemySkillPose(SkillAnim anim, float sec) {
     const bool startsFolded = anim == SkillAnim::EnemySpawn;
     p.weight = startsFolded ? 1.0f - smoothRange(tm.length - 0.2f, tm.length, sec) : envelope(sec, tm.length, 0.06f, 0.15f);
     return p;
+}
+
+float bodyPresence(const CharacterState& state) {
+    if (state.action != Action::Skill || (state.skillAnim != SkillAnim::Blink && state.skillAnim != SkillAnim::Rewind)) return 1.0f;
+    return smoothRange(0.0f, VANISH_SECONDS, std::abs(state.actionTime - skillAnimTiming(state.skillAnim).release));
 }
 
 }  // namespace game

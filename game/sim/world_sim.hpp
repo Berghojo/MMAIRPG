@@ -57,6 +57,7 @@ struct SkillEffects {
     int tauntBy = 0;
     float stunTime = 0;                 // stands still and does nothing (never on bosses)
     float slowTime = 0, slow = 0;       // movement x(1 - slow)
+    float stallTime = 0, stall = 0;
     float regen = 0, regenTick = 0;     // heal per tick, seconds to the next tick (Wundsalbe: one tick a second)
     int regenTicks = 0, regenBy = 0;    // ticks left: a whole number, so the total never depends on frame timing
     CurseState curse;
@@ -102,6 +103,19 @@ constexpr float MAX_MOVE_STEP = 0.25f;  // m: faster party moves (dodge, skill d
 
 enum class EnemyMode : uint8_t { Hidden, Emerging, Calm, Alert, Fight };
 
+constexpr int REMEMBERED_MOMENTS = 8;
+
+struct EnemyMoment {
+    mm::Vec3 pos;
+    float hp = 0;
+};
+
+struct EnemyPast {
+    std::array<EnemyMoment, REMEMBERED_MOMENTS> moments{};
+    int count = 0;
+    float tick = 0;
+};
+
 struct EnemyState {
     int def = -1;
     int group = 0;
@@ -122,11 +136,12 @@ struct EnemyState {
     float homeYaw = 0, homeFloor = 0;
     float unharmed = 0;
     float mend = 0, mendTime = 0;
-    float poolMend = 0;
+    float poolMend = 0, poolHaste = 0;
     float heat = 0, overheated = 0;
     float barrier = 0, barrierFull = 0, wardTime = 0, staggered = 0;
     float aloft = 0, rest = 0, lift = 0, jarred = 0, crashed = 0;
     mm::Vec3 footing;
+    EnemyPast past;
     float mendTick = 0;
 
     bool active() const { return def >= 0; }
@@ -162,6 +177,7 @@ struct EnemyPool {
     mm::Vec3 pos;
     float radius = 3, left = 6, total = 6;
     float damage = 0, slow = 0, mend = 0;
+    float stall = 0, haste = 0;
     float tick = 0;
 };
 
@@ -364,6 +380,8 @@ struct Telegraph {
     mm::Vec3 launch;
     float drop = 0;
     int summon = -1;
+    bool arrival = false;
+    int echo = 0;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -717,6 +735,15 @@ private:
     void jarFlight(Actor& target, float amount, int attackerId);
     void crash(Actor& a, const EnemyDef& def, int attackerId);
     void vault(Actor& a, const EnemyAbility& ability);
+    void rememberMoment(Actor& a, const EnemyDef& def, float dt);
+    bool worthRewinding(const Actor& a) const;
+    mm::Vec2 blinkGoal(const Actor& a, const EnemyAbility& ability, mm::Vec2 aim) const;
+    mm::Vec2 arrivalOf(const Actor& a, const EnemyAbility& ability, mm::Vec2 aim) const;
+    void appearAt(Actor& a, mm::Vec3 at);
+    void blink(Actor& a);
+    void rewind(Actor& a, const EnemyAbility& ability);
+    void echoTelegraphs(const EnemyAbility& ability, size_t first);
+    void stallHero(Actor& hero, float share);
     float climbTowards(const Actor* target, mm::Vec3 from) const;
     int helpersNear(const Actor& a, int def, float radius) const;
     void tendBarrier(Actor& a, const EnemyDef& def, float dt);

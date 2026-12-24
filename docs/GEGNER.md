@@ -6,7 +6,7 @@ sich allein durch die JSON-Datei; nach einem Neustart des Spiels gelten sie, ohn
 Datei meldet das Spiel beim Start mit Fundstelle (`[Gegner] rustjack.json/enemies/lookout/...`), die betroffene Datei
 wird nicht geladen.
 
-Fertig sind fuenf Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+Alle sechs Fraktionen (24 Gegner, Stufe 2 bis 60) sind fertig. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
 
 | Gegner | id | Stufe | Rang | Rolle |
 |---|---|---|---|---|
@@ -74,6 +74,21 @@ Flug oder eine Betaeubung laesst ihn abstuerzen, dann liegt er einige Sekunden o
 Breitseiten kuendigen sich als Kreise am Boden an; wo eine Kapsel aufschlaegt, steigt ein Korsar aus (hoechstens vier Helfer
 je Rufer). Sie ziehen durch Hafenviertel, Aussenbezirk, Innenstadt und Wissenschaftsbezirk. Die Auftraege folgen auf den Erzbischof.
 
+**Chronophagen-Dominium (Chronophage Dominion)**, Zeit, Teleport und Energieschilde:
+
+| Gegner | id | Stufe | Rang | Rolle |
+|---|---|---|---|---|
+| Zeitirrlicht | `time_wisp` | 52 | Gewoehnlich | schwebender Ringkoerper: Zeitsplitter, Nachhall (schlaegt zweimal ein), flackert auf Abstand |
+| Leerenwaechter | `void_sentinel` | 55 | Spezialist | Barriere, Phasenschritt hinter den Helden mit Leerenstoss, Sekundenfaecher, Zeitblase |
+| Zeitgolem | `time_golem` | 58 | Elite | Barriere, Stundenfaust, Zeitstrom, Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
+| Monarch der Chronophagen | `chronophage_monarch` | 60 | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
+
+**Teleporte** zeigen ihren Ankunftsort als violetten Kreis. **Echos** schlagen an derselben Stelle noch einmal ein, der
+dunklere Kreis bleibt so lange stehen. In einem **Zeitfeld** laufen eigene Abklingzeiten langsamer (Anzeige ZEIT STOCKT) und
+die des Dominiums schneller. Beim **Zurueckspulen** kehrt der Gegner an den Ort und zu dem Leben von vor vier Sekunden zurueck:
+seinen Schild rechtzeitig brechen verhindert es. Sie ziehen durch Wissenschaftsbezirk, Innenstadt, Atoxic und die Tiefe.
+Die Auftraege folgen auf den Korsarenadmiral.
+
 ## Streifen statt Lager
 
 Gegner stehen an keinem festen Ort. In jedem Gebiet, das eine Fraktion mit `presence` beansprucht, ziehen zufaellig
@@ -113,7 +128,7 @@ Aenderungen an einer Karte neu ausfuehren).
 | `barrier` | `strength` (Anteil des Lebens), `delay` und `recharge` (Sekunden ohne Treffer bis zum Aufladen, Dauer des Aufladens), `stagger` und `exposed` (Taumeln und Schadensfaktor nach dem Bruch) |
 | `flight` | `seconds` (Dauer in der Luft), `rest` (Pause am Boden), `height`, `breakAt` (Lebensanteil, der im Flug zum Absturz fuehrt), `stagger` und `exposed` (Dauer und Schadensfaktor nach dem Absturz) |
 | `stride` | Beinlaenge im Verhaeltnis zur Grundfigur, damit die Fuesse nicht rutschen |
-| `posture`, `light` | Koerperhaltung ueber der Grundanimation; Licht an einem Knochen |
+| `posture`, `light` | Koerperhaltung ueber der Grundanimation, `hover` = Schwebehoehe in m; Licht an einem Knochen |
 | `attack` | Grundangriff, Felder wie eine Faehigkeit |
 | `abilities` | bis zu 7 weitere Faehigkeiten |
 | `phases` | Bossphasen: `below` (Lebensanteil), `banner`, `speed`, `damage`, `haste`, `cast` |
@@ -130,13 +145,16 @@ Aenderungen an einer Karte neu ausfuehren).
 | `lob`, `barrage` | Bogenwurf / mehrere Einschlaege | `missile`, `travel`, `radius`, `count`, `spread` |
 | `vault` | Sprung ohne Bodenwarnung ueber das Ziel hinweg oder weg von ihm | `distance` (Meter hinter das Ziel, negativ: zurueck), `travel` |
 | `airdrop` | Kapseln vom Himmel, aus denen Gegner steigen | wie `barrage`, dazu `summon`, `sky` |
+| `blink` | Teleport, der Ankunftsort ist angekuendigt und trifft dort | `distance` (Meter hinter das Ziel, negativ: weg), `radius` |
+| `rewind` | zurueck an Ort und Leben von vor vier Sekunden | `mend` (hoechstens so viel Leben), `radius`, `ward` |
 | `trap` | Fallen zwischen Gegner und Ziel | `missile`, `count`, `radius`, `duration` |
 | `summon` | ruft Gegner | `summon`, `count`, `distance` |
 | `mend` | heilt verletzte Verbuendete der Fraktion und sich selbst ueber `duration` | `mend` (Anteil des Lebens), `radius`, `guard` |
 | `rally` | staerkt Verbuendete | `radius`, `duration`, `guard`, `shield`, `ward` |
 
   Angekuendigte Faehigkeiten koennen mit `pool` einen Pfuhl hinterlassen: `seconds`, `radius`, `damage` (Faktor je Sekunde),
-  `slow`, `mend` (Heilung der eigenen Fraktion, Anteil je Sekunde).
+  `slow`, `mend` (Heilung der eigenen Fraktion, Anteil je Sekunde), `stall` (Anteil, um den Abklingzeiten der Helden stocken),
+  `haste` (Beschleunigung der eigenen Fraktion). `echoes` und `echoGap` wiederholen angekuendigte Flaechen an derselben Stelle.
 
   Bei `lob`, `barrage` und `airdrop` laesst `sky` die Geschosse aus dieser Hoehe fallen statt aus der Hand des Gegners.
 
@@ -155,7 +173,7 @@ Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem A
 ## Modelle
 
 Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_kit.py`, `enemy_materials.py`), Vertrag wie in
-`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht, `dangle_hand_r` das Tau der rechten, `wing_l`/`wing_r` falten sich am Boden und spreizen sich im Flug), Netze `LOD0..LOD2`. Alle Gegner einer
+`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht, `dangle_hand_r` das Tau der rechten, `wing_l`/`wing_r` falten sich am Boden und spreizen sich im Flug, `orbit_<achse>_<knochen>_<n>` kreist, `float_<knochen>_<n>` wippt, `core` ersetzt den Koerper eines schwebenden Gegners), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
 | | LOD0 | LOD1 | LOD2 |
@@ -180,10 +198,15 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
 | Gleiterspaeher | 22 000 | 8 000 | 2 200 |
 | Entergardist | 25 000 | 8 800 | 2 500 |
 | Korsarenadmiral | 30 000 | 10 500 | 3 000 |
+| Zeitirrlicht | 7 900 | 3 600 | 1 200 |
+| Leerenwaechter | 22 000 | 8 000 | 2 200 |
+| Zeitgolem | 25 000 | 8 800 | 2 500 |
+| Monarch der Chronophagen | 30 000 | 10 500 | 3 000 |
 
     mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
     MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py
     MM_PREVIEW=<verz> ...   # nur Vorschau rendern, vor dem Backen ansehen
+    python tools/blender/enemies/rebake.py <fraktion> [--maps albedo,orm] [modell ...]   # Atlas aus den .blend auffrischen
 
 ## Ansehen und testen
 

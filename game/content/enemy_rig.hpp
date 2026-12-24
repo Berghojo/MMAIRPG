@@ -10,7 +10,7 @@
 namespace game {
 
 struct EnemyRig {
-    enum class Cloth : uint8_t { None, Leg, CoatFront, CoatBack, CoatLeft, CoatRight, Tail, Sack, Dangle, HandLamp, HandHeld, WingLeft, WingRight };
+    enum class Cloth : uint8_t { None, Leg, CoatFront, CoatBack, CoatLeft, CoatRight, Tail, Sack, Dangle, HandLamp, HandHeld, WingLeft, WingRight, OrbitX, OrbitY, OrbitZ, Float };
     struct Joint {
         std::string name;
         int parent = -1;
@@ -27,6 +27,7 @@ struct EnemyRig {
     };
     std::array<int, 2> foot{-1, -1};
     std::vector<Leg> legs;
+    int core = -1;
 
     bool valid() const { return !joints.empty(); }
     int find(const std::string& name) const;

@@ -59,6 +59,7 @@ void drawFlight(const hud::Kit& K, const Actor& a, float x, float y, float width
 
 void Game::drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y) {
     const CurseState& curse = cursed.fx.curse;
+    if (cursed.fx.stallTime > 0) K.text("ZEIT STOCKT", x, y - (curse.marks > 0 ? 20 : 0) * K.u, K.label(12, packColor(168, 150, 255)).at(Align::Left, VAlign::Middle));
     if (curse.marks == 0) return;
     const float u = K.u, step = 19 * u;
     const bool ripe = curse.marks + 1 >= MAX_CURSE_MARKS;

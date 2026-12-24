@@ -91,6 +91,10 @@ enum class SkillAnim : uint8_t {
     SignalCall,
     StaffSweep,
     Broadside,
+    Blink,
+    Rewind,
+    HourStrike,
+    VoidLance,
     Total
 };
 

@@ -1,0 +1,197 @@
+{
+  "faction": {
+    "id": "chronophage",
+    "name": "Chronophagen-Dominium",
+    "motto": "Eure Stunden waren immer schon unsere.",
+    "levels": [52, 60],
+    "colour": [0.56, 0.46, 0.98],
+    "fumes": [0.62, 0.56, 0.86],
+    "sparks": [0.55, 0.50, 1.40],
+    "pools": [0.55, 0.40, 1.50],
+    "hideout": "time_rift",
+    "wardShard": "time_ward",
+    "presence": [{"map": "wissenschaftsbezirk", "groups": 2}, {"map": "innenstadt", "groups": 2}, {"map": "atoxic", "groups": 1}, {"map": "dietiefe", "groups": 1}]
+  },
+
+  "props": [
+    {"id": "time_rift", "model": "models/enemies/chronophage/time_rift.glb", "spin": 0},
+    {"id": "time_shard", "model": "models/enemies/chronophage/time_shard.glb", "spin": 0, "light": 3.2, "colour": [0.40, 0.48, 1.0]},
+    {"id": "clock_hand", "model": "models/enemies/chronophage/clock_hand.glb", "spin": 0, "light": 3.0, "colour": [0.62, 0.36, 1.0]},
+    {"id": "time_ward", "model": "models/enemies/chronophage/ward_shard.glb", "spin": 0}
+  ],
+
+  "items": [
+    {"id": "zeitstaub", "name": "Zeitstaub", "kind": "material"},
+    {"id": "stillstehende_sekunde", "name": "Stillstehende Sekunde", "kind": "quest"},
+    {"id": "elfenbeinplatte", "name": "Gravierte Elfenbeinplatte", "kind": "material"},
+    {"id": "sternkristall", "name": "Sternkristall eines Golems", "kind": "gear", "power": 0.06},
+    {"id": "krone_der_stunden", "name": "Krone der Stunden", "kind": "gear", "power": 0.15}
+  ],
+
+  "loot": [
+    {"id": "zeitirrlicht", "coins": [96, 168], "drops": [{"item": "zeitstaub", "chance": 0.6, "count": [1, 2]}]},
+    {"id": "leerenwaechter", "coins": [150, 250], "drops": [{"item": "stillstehende_sekunde", "chance": 0.7}, {"item": "elfenbeinplatte", "chance": 0.45}]},
+    {"id": "zeitgolem", "coins": [380, 580], "drops": [{"item": "elfenbeinplatte", "chance": 0.9, "count": [1, 3]}, {"item": "sternkristall", "chance": 0.35}]},
+    {"id": "monarch", "coins": [2400, 3600], "drops": [{"item": "krone_der_stunden", "chance": 1.0}, {"item": "sternkristall", "chance": 0.6}, {"item": "zeitstaub", "chance": 1.0, "count": [4, 8]}]}
+  ],
+
+  "enemies": [
+    {
+      "id": "time_wisp",
+      "name": "Zeitirrlicht",
+      "level": 52,
+      "rank": "common",
+      "archetype": "magic",
+      "model": "models/enemies/chronophage/time_wisp.glb",
+      "scale": 1.15,
+      "species": "automaton",
+      "health": 980, "damage": 54, "defense": 30, "poise": 0.10,
+      "walk": 1.6, "run": 5.4,
+      "aggro": 18, "leash": 48, "assist": 20, "ambush": 7,
+      "patrol": {"kind": "wander", "radius": 7, "pause": [1, 3]},
+      "preferred": [5.0, 9.0],
+      "xp": 940,
+      "loot": "zeitirrlicht",
+      "light": {"colour": [0.42, 0.50, 1.0], "strength": 2.2, "bone": "core"},
+      "attack": {"id": "zeitsplitter", "name": "Zeitsplitter", "kind": "throw", "anim": "eye_bolt", "missile": "time_shard",
+                 "windup": 0.60, "cooldown": 2.1, "range": [0, 16.0], "damage": 0.9, "speed": 19, "slow": 0.20, "slowTime": 1.0},
+      "abilities": [
+        {"id": "nachhall", "name": "Nachhall", "kind": "lob", "anim": "signal_lob", "missile": "time_shard",
+         "windup": 0.70, "travel": 0.65, "cooldown": 9, "range": [2.0, 15.0], "radius": 2.4, "damage": 1.2, "echoes": 1, "echoGap": 1.1},
+        {"id": "flackern", "name": "Flackern", "kind": "blink", "anim": "blink",
+         "windup": 0.45, "cooldown": 10, "range": [0, 3.8], "distance": -7.0, "radius": 1.4, "damage": 0.6}
+      ]
+    },
+    {
+      "id": "void_sentinel",
+      "name": "Leerenwaechter",
+      "level": 55,
+      "rank": "specialist",
+      "archetype": "melee",
+      "model": "models/enemies/chronophage/void_sentinel.glb",
+      "scale": 1.18,
+      "species": "automaton",
+      "health": 1650, "damage": 66, "defense": 42, "poise": 0.18,
+      "walk": 1.5, "run": 5.4,
+      "aggro": 21, "leash": 54, "assist": 22,
+      "barrier": {"strength": 0.28, "delay": 7, "recharge": 2.5, "stagger": 2.8, "exposed": 1.45},
+      "patrol": {"kind": "wander", "radius": 8, "pause": [2, 4]},
+      "preferred": [1.8, 3.2],
+      "xp": 1580,
+      "loot": "leerenwaechter",
+      "light": {"colour": [0.42, 0.50, 1.0], "strength": 1.4, "bone": "head"},
+      "posture": {"spine": -0.06, "neck": 0.02, "arms": 0.0, "spread": 0.12, "elbows": 0.18},
+      "attack": {"id": "leerenstoss", "name": "Leerenstoss", "kind": "strike", "anim": "void_lance",
+                 "windup": 0.55, "cooldown": 1.8, "range": [0, 3.2], "radius": 3.6, "angle": 0.65, "damage": 1.0},
+      "abilities": [
+        {"id": "phasenschritt", "name": "Phasenschritt", "kind": "blink", "anim": "blink", "then": "leerenstoss",
+         "windup": 0.70, "cooldown": 9, "range": [0, 14.0], "distance": 2.0, "radius": 1.8, "damage": 0.7},
+        {"id": "sekundenfaecher", "name": "Sekundenfaecher", "kind": "throw", "anim": "hex_cast", "missile": "time_shard",
+         "windup": 0.75, "cooldown": 8, "range": [3.5, 17.0], "damage": 0.75, "speed": 21, "count": 3, "spread": 0.20, "slow": 0.30, "slowTime": 1.4},
+        {"id": "zeitblase", "name": "Zeitblase", "kind": "lob", "anim": "ward_raise", "missile": "time_shard",
+         "windup": 0.85, "travel": 0.60, "cooldown": 18, "range": [2.0, 15.0], "radius": 3.2, "damage": 0.8,
+         "pool": {"seconds": 7, "radius": 3.2, "slow": 0.45, "stall": 0.6, "haste": 0.25}}
+      ]
+    },
+    {
+      "id": "time_golem",
+      "name": "Zeitgolem",
+      "level": 58,
+      "rank": "elite",
+      "archetype": "melee",
+      "model": "models/enemies/chronophage/time_golem.glb",
+      "scale": 1.62,
+      "species": "automaton",
+      "health": 6400, "damage": 98, "defense": 78, "poise": 0.40,
+      "walk": 1.05, "run": 3.7,
+      "aggro": 20, "leash": 50, "assist": 24,
+      "barrier": {"strength": 0.22, "delay": 9, "recharge": 3, "stagger": 3.2, "exposed": 1.4},
+      "patrol": {"kind": "guard"},
+      "preferred": [2.0, 3.4],
+      "partyHealth": 0.45,
+      "xp": 5400,
+      "loot": "zeitgolem",
+      "stride": 0.92,
+      "light": {"colour": [0.42, 0.50, 1.0], "strength": 2.4, "bone": "chest"},
+      "posture": {"spine": 0.06, "neck": -0.08, "arms": 0.04, "spread": 0.26, "elbows": 0.28, "crouch": 0.06},
+      "attack": {"id": "stundenfaust", "name": "Stundenfaust", "kind": "strike", "anim": "gauntlet_sweep",
+                 "windup": 0.85, "cooldown": 2.4, "range": [0, 3.4], "radius": 4.0, "angle": 1.0, "damage": 1.0, "knockback": 2.0},
+      "abilities": [
+        {"id": "echoschlag", "name": "Echoschlag", "kind": "area", "shape": "circle", "anim": "boiler_slam", "signature": true,
+         "windup": 1.55, "cooldown": 14, "range": [0, 5.5], "radius": 5.5, "damage": 2.0, "knockback": 2.0, "echoes": 2, "echoGap": 1.2},
+        {"id": "zeitstrom", "name": "Zeitstrom", "kind": "charge", "anim": "steam_charge",
+         "windup": 1.10, "travel": 0.55, "cooldown": 17, "range": [6.0, 13.0], "distance": 12, "radius": 2.2, "damage": 1.7, "knockback": 3.0},
+        {"id": "rueckspulung", "name": "Rueckspulung", "kind": "rewind", "anim": "rewind", "ward": 0.08, "mend": 0.14,
+         "windup": 2.40, "cooldown": 26, "range": [0, 40.0], "radius": 3.0, "damage": 1.4, "knockback": 3.0}
+      ]
+    },
+    {
+      "id": "chronophage_monarch",
+      "name": "Monarch der Chronophagen",
+      "level": 60,
+      "rank": "boss",
+      "archetype": "magic",
+      "model": "models/enemies/chronophage/chronophage_monarch.glb",
+      "scale": 1.62,
+      "species": "automaton",
+      "health": 24500, "damage": 112, "defense": 72, "poise": 1.0,
+      "walk": 1.3, "run": 4.4,
+      "aggro": 26, "leash": 60, "assist": 36,
+      "barrier": {"strength": 0.12, "delay": 12, "recharge": 3, "stagger": 3.5, "exposed": 1.4},
+      "patrol": {"kind": "guard"},
+      "preferred": [3.0, 6.0],
+      "partyHealth": 0.6,
+      "xp": 26000,
+      "loot": "monarch",
+      "light": {"colour": [0.62, 0.36, 1.0], "strength": 3.8, "bone": "chest"},
+      "posture": {"spine": -0.08, "neck": 0.04, "arms": 0.02, "spread": 0.20, "elbows": 0.22, "hover": 0.22},
+      "attack": {"id": "zeigerhieb", "name": "Zeigerhieb", "kind": "strike", "anim": "void_lance",
+                 "windup": 0.65, "cooldown": 2.0, "range": [0, 4.2], "radius": 4.8, "angle": 0.9, "damage": 1.0, "knockback": 1.0},
+      "abilities": [
+        {"id": "zwischen_den_sekunden", "name": "Zwischen den Sekunden", "kind": "blink", "anim": "blink", "then": "zeigerhieb",
+         "windup": 0.75, "cooldown": 11, "range": [0, 18.0], "distance": 3.0, "radius": 2.6, "damage": 0.9},
+        {"id": "glockenschlag", "name": "Glockenschlag", "kind": "area", "shape": "ring", "anim": "hour_strike",
+         "windup": 1.45, "cooldown": 15, "range": [0, 12.0], "radius": 11.0, "inner": 4.0, "damage": 1.7, "slow": 0.4, "slowTime": 1.5, "echoes": 1, "echoGap": 1.4},
+        {"id": "zeigersturz", "name": "Zeigersturz", "kind": "barrage", "anim": "broadside", "missile": "clock_hand", "signature": true,
+         "windup": 1.30, "travel": 0.75, "cooldown": 17, "range": [0, 26.0], "radius": 2.6, "spread": 8.5, "count": 5, "sky": 24, "damage": 1.4, "echoes": 1, "echoGap": 1.6},
+        {"id": "stillstand", "name": "Stillstand", "kind": "lob", "anim": "ward_raise", "missile": "clock_hand",
+         "windup": 1.10, "travel": 0.70, "cooldown": 21, "range": [0, 20.0], "radius": 5.0, "sky": 26, "damage": 1.3,
+         "pool": {"seconds": 9, "radius": 5.0, "damage": 0.10, "slow": 0.55, "stall": 0.8, "haste": 0.25}},
+        {"id": "irrlichter", "name": "Irrlichter der Zeit", "kind": "summon", "anim": "signal_call", "summon": "time_wisp",
+         "windup": 1.20, "cooldown": 48, "range": [0, 30.0], "count": 2, "distance": 4.5},
+        {"id": "ungeschehen", "name": "Ungeschehen", "kind": "rewind", "anim": "rewind", "signature": true, "minPhase": 1, "ward": 0.05, "mend": 0.07,
+         "windup": 3.20, "cooldown": 38, "range": [0, 60.0], "radius": 5.0, "damage": 2.2, "knockback": 4.0}
+      ],
+      "phases": [
+        {"below": 0.66, "speed": 1.10, "damage": 1.10, "haste": 1.12, "cast": "irrlichter", "banner": "Der Monarch oeffnet die Zeit!"},
+        {"below": 0.33, "speed": 1.18, "damage": 1.22, "haste": 1.30, "cast": "zeigersturz", "banner": "Die letzte Stunde schlaegt!"}
+      ]
+    }
+  ],
+
+  "groups": [
+    {"id": "irrlichtschwarm", "name": "Irrlichtschwarm", "distance": [150, 5000], "limit": 2, "respawn": 40, "ambush": 0.35,
+     "maps": [{"map": "wissenschaftsbezirk", "weight": 3}, {"map": "innenstadt", "weight": 2}, {"map": "atoxic", "weight": 2}, {"map": "dietiefe", "weight": 2}],
+     "members": [{"enemy": "time_wisp", "count": [2, 4]}]},
+    {"id": "leerenwache", "name": "Leerenwache", "distance": [180, 5000], "limit": 2, "respawn": 65,
+     "maps": [{"map": "wissenschaftsbezirk", "weight": 3}, {"map": "innenstadt", "weight": 2}, {"map": "atoxic", "weight": 2}, {"map": "dietiefe", "weight": 1}],
+     "members": [{"enemy": "void_sentinel", "count": [1, 2]}, {"enemy": "time_wisp", "count": [0, 2]}]},
+    {"id": "stundenwall", "name": "Stundenwall", "distance": [240, 5000], "limit": 1, "respawn": 210,
+     "maps": [{"map": "wissenschaftsbezirk", "weight": 1.2}, {"map": "innenstadt", "weight": 0.8}, {"map": "atoxic", "weight": 0.8}],
+     "members": [{"enemy": "time_golem", "count": [1, 1]}, {"enemy": "void_sentinel", "count": [0, 1]}, {"enemy": "time_wisp", "count": [1, 2]}]},
+    {"id": "hofstaat", "name": "Hofstaat des Monarchen", "distance": [340, 5000], "limit": 1, "respawn": 600,
+     "maps": [{"map": "wissenschaftsbezirk", "weight": 0.6}],
+     "members": [{"enemy": "chronophage_monarch", "count": [1, 1]}, {"enemy": "void_sentinel", "count": [1, 2]}]}
+  ],
+
+  "quests": [
+    {"id": "verlorene_minuten", "name": "Verlorene Minuten", "text": "Im Wissenschaftsbezirk bleiben die Uhren stehen. Loesche die Zeitirrlichter aus.",
+     "map": "wissenschaftsbezirk", "kill": "time_wisp", "count": 10, "after": "letzte_breitseite", "xp": 9400, "coins": 960},
+    {"id": "sekunden_im_glas", "name": "Sekunden im Glas", "text": "Leerenwaechter tragen gestohlene Sekunden. Brich ihre Barriere, dann taumeln sie.",
+     "map": "wissenschaftsbezirk", "collect": "stillstehende_sekunde", "count": 4, "after": "verlorene_minuten", "xp": 11500, "coins": 1150},
+    {"id": "was_schon_geschah", "name": "Was schon geschah", "text": "Ein Zeitgolem spult seine Wunden zurueck. Brich seinen Schild, waehrend er es versucht.",
+     "map": "wissenschaftsbezirk", "kill": "time_golem", "count": 1, "after": "sekunden_im_glas", "xp": 15000, "coins": 1600},
+    {"id": "die_letzte_stunde", "name": "Die letzte Stunde", "text": "Der Monarch der Chronophagen zieht mit seinem Hofstaat durch den Wissenschaftsbezirk. Beende seine Zeit.",
+     "map": "wissenschaftsbezirk", "kill": "chronophage_monarch", "count": 1, "after": "was_schon_geschah", "xp": 30000, "coins": 3600, "power": 0.12}
+  ]
+}

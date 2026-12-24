@@ -539,8 +539,11 @@ def reduced(source, fig, lod, target):
 BAKES = {"albedo": "EMIT", "orm": "EMIT", "emissive": "EMIT", "normal": "NORMAL"}
 
 
-def bake(obj, tile, folder, prefix, tile_pixels, samples):
-    """Bakes the authored materials into this enemy's quarter of the faction atlas; the other quarters are kept."""
+def bake(obj, tile, folder, prefix, tile_pixels, samples, kinds=tuple(BAKES)):
+    """Bakes the authored materials into this enemy's quarter of the faction atlas; the other quarters are kept.
+    Everything else is hidden: the cheaper levels lie on the same surface and would count as crevices everywhere."""
+    for other in bpy.context.scene.objects:
+        other.hide_render = other != obj
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -550,7 +553,8 @@ def bake(obj, tile, folder, prefix, tile_pixels, samples):
     scene.render.bake.use_clear = False
     activate(obj)
     size = tile_pixels * ATLAS_TILES
-    for kind, bake_type in BAKES.items():
+    for kind in kinds:
+        bake_type = BAKES[kind]
         image = bpy.data.images.new(f"bake_{kind}", size, size, alpha=False, float_buffer=False, is_data=kind != "albedo" and kind != "emissive")
         for material in obj.data.materials:
             nodes = material.node_tree.nodes
@@ -567,6 +571,8 @@ def bake(obj, tile, folder, prefix, tile_pixels, samples):
         image.pixels.foreach_get(pixels)
         store(np.clip(pixels.reshape(size, size, 4)[:, :, :3], 0, 1), tile, os.path.join(folder, f"{prefix}_{kind}.png"), tile_pixels, kind)
         bpy.data.images.remove(image)
+    for other in bpy.context.scene.objects:
+        other.hide_render = False
 
 
 def store(pixels, tile, path, tile_pixels, kind):

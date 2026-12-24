@@ -27,6 +27,8 @@ struct SkillPose {
 SkillPose skillPose(SkillAnim anim, float sec);
 
 SkillPose enemySkillPose(SkillAnim anim, float sec);
+struct CharacterState;
+float bodyPresence(const CharacterState& state);
 
 inline float recoilKick(float sec) {
     if (sec <= 0) return 0;

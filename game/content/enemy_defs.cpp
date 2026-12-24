@@ -28,7 +28,8 @@ const NameTable<EnemyAbilityKind> ABILITY_KINDS{
     {"strike", EnemyAbilityKind::Strike}, {"area", EnemyAbilityKind::Area},     {"barrage", EnemyAbilityKind::Barrage}, {"throw", EnemyAbilityKind::Throw},
     {"lob", EnemyAbilityKind::Lob},       {"trap", EnemyAbilityKind::Trap},     {"leap", EnemyAbilityKind::Leap},       {"charge", EnemyAbilityKind::Charge},
     {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}, {"mend", EnemyAbilityKind::Mend},
-    {"vault", EnemyAbilityKind::Vault},   {"airdrop", EnemyAbilityKind::Airdrop}};
+    {"vault", EnemyAbilityKind::Vault},   {"airdrop", EnemyAbilityKind::Airdrop},
+    {"blink", EnemyAbilityKind::Blink},   {"rewind", EnemyAbilityKind::Rewind}};
 const NameTable<EnemyStance> STANCES{{"any", EnemyStance::Any}, {"ground", EnemyStance::Ground}, {"air", EnemyStance::Air}};
 const NameTable<EnemyAreaShape> SHAPES{{"circle", EnemyAreaShape::Circle}, {"ring", EnemyAreaShape::Ring}, {"cone", EnemyAreaShape::Cone}};
 const NameTable<ItemKind> ITEM_KINDS{{"material", ItemKind::Material}, {"quest", ItemKind::Quest}, {"gear", ItemKind::Gear}};
@@ -45,7 +46,9 @@ const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"e
                                  {"ward_raise", SkillAnim::WardRaise},       {"staff_verdict", SkillAnim::StaffVerdict}, {"barrier_break", SkillAnim::BarrierBreak},
                                  {"rope_lash", SkillAnim::RopeLash},         {"hook_throw", SkillAnim::HookThrow},     {"vault", SkillAnim::Vault},
                                  {"wing_dive", SkillAnim::WingDive},         {"glider_crash", SkillAnim::GliderCrash}, {"piston_punch", SkillAnim::PistonPunch},
-                                 {"signal_call", SkillAnim::SignalCall},     {"staff_sweep", SkillAnim::StaffSweep},   {"broadside", SkillAnim::Broadside}};
+                                 {"signal_call", SkillAnim::SignalCall},     {"staff_sweep", SkillAnim::StaffSweep},   {"broadside", SkillAnim::Broadside},
+                                 {"blink", SkillAnim::Blink},                {"rewind", SkillAnim::Rewind},            {"hour_strike", SkillAnim::HourStrike},
+                                 {"void_lance", SkillAnim::VoidLance}};
 
 template <typename Container>
 int indexOfId(const Container& all, const std::string& id) {
@@ -173,6 +176,8 @@ EnemyPoolSpec readPool(const Reader& r) {
     r.number("damage", pool.damage, 0.0f, 10.0f);
     r.number("slow", pool.slow, 0.0f, 0.9f);
     r.number("mend", pool.mend, 0.0f, 0.5f);
+    r.number("stall", pool.stall, 0.0f, 0.95f);
+    r.number("haste", pool.haste, 0.0f, 2.0f);
     return pool;
 }
 
@@ -185,6 +190,9 @@ EnemyCurse readCurse(const Reader& r) {
     r.number("burst", curse.burst, 0.0f, 20.0f);
     return curse;
 }
+
+bool placesItself(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Vault || kind == EnemyAbilityKind::Blink; }
+bool heals(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Mend || kind == EnemyAbilityKind::Rewind; }
 
 EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     EnemyAbility a;
@@ -203,7 +211,7 @@ EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     r.number("angle", a.halfAngle, 0.05f, PI);
     r.number("damage", a.damage, 0.0f, 50.0f);
     r.number("speed", a.speed, 1.0f, 120.0f);
-    r.number("distance", a.distance, a.kind == EnemyAbilityKind::Vault ? -60.0f : 0.0f, 60.0f, a.kind == EnemyAbilityKind::Vault);
+    r.number("distance", a.distance, placesItself(a.kind) ? -60.0f : 0.0f, 60.0f, placesItself(a.kind));
     r.number("sky", a.sky, 0.0f, 80.0f);
     r.choice("stance", a.stance, STANCES);
     r.number("duration", a.duration, 0.0f, 120.0f);
@@ -214,11 +222,13 @@ EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     r.number("shield", a.shield, 0.0f, 100000.0f);
     r.number("spread", a.spread, 0.0f, 30.0f);
     r.number("heat", a.heat, 0.0f, 1.0f);
-    r.number("mend", a.mend, 0.0f, 1.0f, a.kind == EnemyAbilityKind::Mend);
+    r.number("mend", a.mend, 0.0f, 1.0f, heals(a.kind));
     r.number("ward", a.ward, 0.0f, 2.0f);
     if (r.has("pool")) a.pool = readPool(r.child("pool"));
     if (r.has("curse")) a.curse = readCurse(r.child("curse"));
     r.whole("count", a.count, 1, 12);
+    r.whole("echoes", a.echoes, 0, 4);
+    r.number("echoGap", a.echoGap, 0.2f, 5.0f);
     r.whole("minPhase", a.minPhase, 0, 9);
     r.flag("signature", a.signature);
     r.flag("opener", a.opener);
@@ -341,6 +351,7 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
         p.number("spread", e.posture.spread, -0.5f, 1.0f);
         p.number("elbows", e.posture.elbows, 0.0f, 2.0f);
         p.number("carryLeft", e.posture.carryLeft, 0.0f, 1.0f);
+        p.number("hover", e.posture.hover, 0.0f, 2.0f);
     }
     if (r.has("light")) {
         const Reader l = r.child("light");
@@ -474,6 +485,10 @@ float RoamingGroup::weightOn(const std::string& map) const {
 
 bool RoamingGroup::has(int enemy) const {
     return std::any_of(members.begin(), members.end(), [enemy](const GroupMember& m) { return m.enemy == enemy; });
+}
+
+bool EnemyDef::rewinds() const {
+    return std::any_of(abilities.begin(), abilities.end(), [](const EnemyAbility& a) { return a.kind == EnemyAbilityKind::Rewind; });
 }
 
 int EnemyFaction::groupsOn(const std::string& map) const {

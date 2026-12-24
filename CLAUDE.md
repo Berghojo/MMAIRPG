@@ -181,10 +181,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   probe clear corridors out from the hero, groups settle out of sight, march in file, dissolve when far; no fixed camps), `enemy_sim.cpp` (AI modes, phases, heat and frontal armour), `enemy_abilities.cpp`
   (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_wards.cpp` (curse marks on players in `fx.curse`, barriers that
   absorb before health, break into a stagger and recharge), `enemy_flight.cpp` (hover, crash landings, vaults; `EnemyState::lift` is the height above
-  `footing`), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  `footing`), `enemy_time.cpp` (blink, echoes, rewind through
+  `EnemyState::past`, stalled hero cooldowns in `fx.stall`), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
   `Action::Skill` with `SkillAnim` values after `SkillAnim::Count` (`enemy_anim.cpp`); `EnemyState::rate` stretches the wind-up so the
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
-  humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
+  humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
 - `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.

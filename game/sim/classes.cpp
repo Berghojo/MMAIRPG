@@ -366,6 +366,10 @@ void addEnemyTimings(std::array<SkillAnimTiming, size_t(SkillAnim::Total)>& timi
     set(SkillAnim::SignalCall, 0.80f, 0, 1.75f);
     set(SkillAnim::StaffSweep, 0.55f, 0, 1.25f);
     set(SkillAnim::Broadside, 1.10f, 0, 2.5f);
+    set(SkillAnim::Blink, 0.50f, 0, 1.05f);
+    set(SkillAnim::Rewind, 1.20f, 0, 2.1f);
+    set(SkillAnim::HourStrike, 1.05f, 0, 2.2f);
+    set(SkillAnim::VoidLance, 0.55f, 0, 1.15f);
 }
 }  // namespace
 
