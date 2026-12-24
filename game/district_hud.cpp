@@ -51,9 +51,20 @@ const char* outcomeWord(EncounterOutcome outcome) {
         case EncounterOutcome::Won: return "gewonnen";
         case EncounterOutcome::Lost: return "verloren";
         case EncounterOutcome::Abandoned: return "niemand kam";
+        case EncounterOutcome::Repelled: return "unterwegs besiegt";
+        case EncounterOutcome::Expired: return "Zeit abgelaufen";
         case EncounterOutcome::None: break;
     }
     return "";
+}
+
+const char* outcomeTitle(EncounterOutcome outcome) {
+    switch (outcome) {
+        case EncounterOutcome::Repelled: return "Vor dem Ziel gestoppt";
+        case EncounterOutcome::Won: return "Am Ziel besiegt";
+        case EncounterOutcome::Expired: return "Er zieht wieder ab";
+        default: return "Bezirk verwuestet";
+    }
 }
 
 std::string clockText(float seconds) {
@@ -97,7 +108,7 @@ bool Game::colossusHudShown() const {
     const DistrictDef* def = sim_->district();
     if (!def || !sim_->colossusFights()) return false;
     const Vec3 hero = sim_->player().anim.pos;
-    return length(Vec2{hero.x, hero.z} - def->heart) < def->colossus.arena + COLOSSUS_HUD_METRES;
+    return length(Vec2{hero.x, hero.z} - sim_->colossus().at) < def->colossus.arena + COLOSSUS_HUD_METRES;
 }
 
 float Game::drawDistrictStatus(const hud::Kit& K, int w, float y) {
@@ -170,7 +181,7 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     hud::BarStyle health{open ? packColor(255, 150, 60) : guarded ? packColor(126, 74, 84) : hud::BOSS};
     K.bar(x, y, width, 13 * u, e.health, health, hpTrail(fight.body, e.health));
     for (size_t k = 1; k < c.stages.size(); ++k) K.diamond(x + width * c.stages[k].below, y + 6.5f * u, 10 * u, hud::GOLD, packColor(0, 0, 0, 220));
-    const std::string state = open ? fmt("VERWUNDBAR  %.0f s", double(std::ceil(fight.stagger))) : guarded ? "GESCHUETZT" : "OFFEN";
+    const std::string state = sim_->colossusMarches() ? "ZIEHT WEITER" : open ? fmt("VERWUNDBAR  %.0f s", double(std::ceil(fight.stagger))) : guarded ? "GESCHUETZT" : "OFFEN";
     K.text(state, x + width - 6 * u, y + 6.5f * u, K.number(11, open ? hud::GOLD : hud::TEXT).at(Align::Right, VAlign::Middle));
     K.text(fmt("%.0f %%", double(std::ceil(100 * e.health))), x + 6 * u, y + 6.5f * u, K.number(11).at(Align::Left, VAlign::Middle));
     drawColossusParts(K, *def, x, y + 17 * u, width);
@@ -180,17 +191,19 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     K.bar(cx - meterWidth / 2, meterY, meterWidth, 7 * u, e.pressure, meter);
     K.text(fmt("%s %.0f %%", c.meter.c_str(), double(100 * e.pressure)), cx - meterWidth / 2 - 8 * u, meterY + 3.5f * u, K.label(12, hud::TEXT).at(Align::Right, VAlign::Middle));
     K.text(clockText(s.remaining()), cx + meterWidth / 2 + 8 * u, meterY + 3.5f * u, K.label(12, hud::DIM).at(Align::Left, VAlign::Middle));
+    drawRoute(K, *def, cx, 100 * u);
     if (fight.channel > 0) {
-        const float castY = meterY + 22 * u;
+        const float castY = meterY + 74 * u;
         K.bar(cx - meterWidth / 2, castY, meterWidth, 11 * u, 1.0f - fight.channel / std::max(0.1f, c.ritual.seconds), hud::BarStyle{hud::HOSTILE});
-        K.text(c.ritual.name + ": UNTERBRECHEN!", cx, castY + 24 * u, K.label(14, hud::HOSTILE).at(Align::Center, VAlign::Middle));
+        K.text(c.ritual.name + ": UNTERBRECHEN!", cx, castY + 22 * u, K.label(14, hud::HOSTILE).at(Align::Center, VAlign::Middle));
     } else if (fight.moveTime > 0) {
-        K.text(fight.moveName, cx, meterY + 26 * u, K.label(14, hud::withAlpha(hud::GOLD, std::min(1.0f, fight.moveTime))).at(Align::Center, VAlign::Middle));
+        K.text(fight.moveName, cx, meterY + 80 * u, K.label(14, hud::withAlpha(hud::GOLD, std::min(1.0f, fight.moveTime))).at(Align::Center, VAlign::Middle));
     }
     for (size_t i = 0; i < c.parts.size(); ++i) {
         const ColossalPartDef& p = c.parts[i];
         if (e.parts[i].health <= 0) continue;
-        const Vec3 at{p.at.x, sim_->floorAt(p.at) + p.height + 0.7f, p.at.y};
+        const Vec2 spot = sim_->colossalPartAt(i);
+        const Vec3 at{spot.x, sim_->floorAt(spot) + p.height + 0.7f, spot.y};
         const bool device = p.role == PartRole::Device;
         label(at, device ? p.name : fmt("%s  %.0f %%", p.name.c_str(), double(std::ceil(100 * e.parts[i].health))), device ? hud::STEAM : packColor(214, 130, 250), PART_LABEL_METRES);
     }
@@ -199,16 +212,37 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
         K.text("E  " + c.parts[size_t(device)].action, cx, float(h) * 0.64f, K.label(16, hud::STEAM).at(Align::Center, VAlign::Middle));
 }
 
+void Game::drawRoute(const hud::Kit& K, const DistrictDef& def, float cx, float y) {
+    const float u = K.u, step = 112 * u;
+    const BossRouteGraph& graph = def.colossus.route;
+    const RouteProgress& route = sim_->colossalRoute();
+    std::vector<int> stops = route.visited;
+    if (route.travelling()) stops.push_back(graph.edges[size_t(route.edge)].to);
+    const bool arrived = !stops.empty() && stops.back() == graph.goal;
+    const float left = cx - step * float(stops.size() - (arrived ? 1 : 0)) / 2;
+    auto stop = [&](size_t i, const std::string& name, uint32_t colour, float size) {
+        const float x = left + step * float(i);
+        K.diamond(x, y + 6 * u, size * u, colour, packColor(0, 0, 0, 220));
+        K.text(name, x, y + 21 * u, K.font.fit(name, K.label(10, colour), step - 6 * u, 7 * u).at(Align::Center, VAlign::Middle));
+    };
+    for (size_t i = 0; i < stops.size(); ++i) {
+        const bool heading = route.travelling() && i + 1 == stops.size();
+        stop(i, graph.nodes[size_t(stops[i])].name, heading ? hud::HOSTILE : i + (route.travelling() ? 2 : 1) >= stops.size() ? hud::TEXT : hud::FAINT, heading ? 12 : 8);
+    }
+    if (!arrived) stop(stops.size(), "ZIEL: " + graph.nodes[size_t(graph.goal)].name, hud::GOLD, 10);
+    if (arrived && !route.travelling()) K.text(def.colossus.objective, cx, y + 36 * u, K.label(12, hud::GOLD).at(Align::Center, VAlign::Middle));
+}
+
 void Game::drawRewardSummary(const hud::Kit& K, int w, int h) {
     if (!rewardShown_ || rewardAge_ > REWARD_SECONDS) return;
-    const float u = K.u, width = 380 * u, height = 176 * u, x = (float(w) - width) / 2, y = float(h) * 0.32f;
+    const float u = K.u, width = 380 * u, height = 230 * u, x = (float(w) - width) / 2, y = float(h) * 0.32f;
     const float alpha = std::min(1.0f, (REWARD_SECONDS - rewardAge_) / REWARD_FADE);
     const RewardSummary& r = *rewardShown_;
-    const bool won = r.outcome == EncounterOutcome::Won;
+    const bool won = titanFell(r.outcome);
     K.panel(x, y, width, height, won ? hud::GOLD : hud::HOSTILE, alpha);
-    K.text(won ? "Bezirk verteidigt" : "Bezirk verwuestet", x + width / 2, y + 26 * u, K.title(22, hud::withAlpha(won ? hud::GOLD : hud::HOSTILE, alpha)).at(Align::Center, VAlign::Middle));
+    K.text(outcomeTitle(r.outcome), x + width / 2, y + 26 * u, K.title(22, hud::withAlpha(won ? hud::GOLD : hud::HOSTILE, alpha)).at(Align::Center, VAlign::Middle));
     K.text(fmt("Beitrag: %s", contributionRankName(r.rank)), x + width / 2, y + 52 * u, K.label(15, hud::withAlpha(rankColour(r.rank), alpha)).at(Align::Center, VAlign::Middle));
-    const char* const names[CONTRIBUTION_KINDS] = {"Kampf", "Aufgaben", "Aufbau", "Einsatz"};
+    const char* const names[CONTRIBUTION_KINDS] = {"Kampf", "Aufgaben", "Bergung", "Einsatz", "Heilung", "Geleit", "Handgriffe"};
     for (int k = 0; k < CONTRIBUTION_KINDS; ++k) {
         const float rowY = y + (78 + 18 * float(k)) * u;
         K.text(names[k], x + 24 * u, rowY, K.body(13, hud::withAlpha(hud::DIM, alpha)).at(Align::Left, VAlign::Middle));

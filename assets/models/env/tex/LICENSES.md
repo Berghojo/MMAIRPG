@@ -48,3 +48,4 @@ Translucent window glass (`glass_*`), water surface (`water_*`), and emissive li
 | `timber_{bc,nm,orm}.png` | ambientCG Planks039 | CC0-1.0 | https://ambientcg.com/view?id=Planks039 |
 | `wallpaper_green_{bc,nm,orm}.png` | ambientCG Fabric030 | CC0-1.0 | https://ambientcg.com/view?id=Fabric030 |
 | `wallpaper_red_{bc,nm,orm}.png` | ambientCG Fabric030 | CC0-1.0 | https://ambientcg.com/view?id=Fabric030 |
+| `iron_crimson_bc.png`, `iron_scorched_bc.png`, `iron_worn_bc.png`, `patina_bc.png` | gemischt aus `iron`, `iron_rust` und `copper` (`tools/blender/titans/paint_metal.py`) | CC0-1.0 | siehe die Zeilen dieser drei |

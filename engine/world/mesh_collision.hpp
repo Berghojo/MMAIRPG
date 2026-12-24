@@ -62,6 +62,7 @@ public:
     const std::vector<CollisionTri>& triangles() const { return tris_; }
     size_t instanceCount() const { return instances_.size(); }
 
+    float terrainHeight(float x, float z, float fallback) const;
     bool groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal = nullptr) const;
     bool supportHeight(float x, float z, float refY, float maxStepUp, float footRadius, float& outY, Vec3* outNormal = nullptr) const;
     Vec3 resolveCapsule(Vec3 feetPos, float radius, float height) const;
@@ -73,6 +74,7 @@ private:
     int buildRange(int begin, int end);
     int buildInstanceRange(int begin, int end);
     bool fallen(const CollisionInstance& in) const;
+    float floorLimit(const CollisionInstance& in, float ceilY) const;
     bool groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const;
     bool pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const;
     bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const;

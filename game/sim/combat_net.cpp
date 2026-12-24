@@ -144,7 +144,7 @@ void CombatClient::followDistricts(const DistrictNews& news) {
         s.cycle = b.cycle, s.outcome = b.outcome;
         world_->follow(b.map, s);
     }
-    sim_.followColossus(news.fight);
+    sim_.replicateColossus(news.fight);
 }
 
 void CombatClient::receive(const CombatSnapshot& snapshot) {

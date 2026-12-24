@@ -68,7 +68,7 @@ void main() {
 }
 
 inline const std::string RUINS = R"(
-const int MAX_RUINS = 24;
+const int MAX_RUINS = 160;
 uniform int u_ruinCount;
 uniform vec4 u_ruinArea[MAX_RUINS];
 uniform vec4 u_ruinCut[MAX_RUINS];

@@ -88,6 +88,7 @@ bool pointInConvexXZ(Vec2 q, const Vec3* poly, int count) {
 
 namespace {
 
+constexpr float RUIN_FLOOR_ABOVE_CUT = 1.2f;
 constexpr float WALKABLE_NY = 0.50f;
 constexpr float CEILING_NY = -0.50f;
 constexpr float CAPSULE_STEP_CLEARANCE = 0.55f;
@@ -376,6 +377,12 @@ bool MeshCollisionBvh::fallen(const CollisionInstance& in) const {
     return std::any_of(razed_.begin(), razed_.end(), [&](const RazedBuilding& r) { return r.building == in.building && (in.bmin.y + in.bmax.y) * 0.5f > r.height; });
 }
 
+float MeshCollisionBvh::floorLimit(const CollisionInstance& in, float ceilY) const {
+    if (razed_.empty() || in.building < 0) return ceilY;
+    const auto razed = std::find_if(razed_.begin(), razed_.end(), [&](const RazedBuilding& r) { return r.building == in.building; });
+    return razed == razed_.end() ? ceilY : std::min(ceilY, razed->height + RUIN_FLOOR_ABOVE_CUT);
+}
+
 bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const {
     bool hit = false;
     walkBoxes(
@@ -395,6 +402,11 @@ bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, 
     return hit;
 }
 
+float MeshCollisionBvh::terrainHeight(float x, float z, float fallback) const {
+    float height = 0;
+    return terrain_ && terrain_->height(x, z, height, nullptr) ? height : fallback;
+}
+
 bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal) const {
     if (empty()) return false;
     const float ceilY = refY > -1e8f ? refY + maxStepUp : bmax_.y + 10.0f;
@@ -410,11 +422,13 @@ bool MeshCollisionBvh::groundHeight(float x, float z, float refY, float maxStepU
             },
             [&](int k) {
                 const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
-                if ((in.flags & COL_WALKABLE) == 0 || fallen(in)) return;
+                if ((in.flags & COL_WALKABLE) == 0) return;
+                const float limit = floorLimit(in, ceilY);
+                if (in.bmin.y > limit) return;
                 if (sx < in.bmin.x - GROUND_BOX_PAD || sx > in.bmax.x + GROUND_BOX_PAD || sz < in.bmin.z - GROUND_BOX_PAD ||
                     sz > in.bmax.z + GROUND_BOX_PAD || in.bmin.y > ceilY || in.bmax.y < bestY)
                     return;
-                const Vec3 lc = in.inverse.transformPoint({sx, ceilY, sz});
+                const Vec3 lc = in.inverse.transformPoint({sx, limit, sz});
                 float ly = bestY > -1e30f ? in.inverse.transformPoint({sx, bestY, sz}).y : -FLT_BIG;
                 Vec3 ln{0, 1, 0};
                 if (!in.shape->groundLocal(lc.x, lc.z, lc.y, COL_WALKABLE, ly, ln)) return;

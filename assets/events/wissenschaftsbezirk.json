@@ -484,6 +484,439 @@
       "stages": [
         {"id": "geleit", "text": "Begleite die Expedition", "goal": "escort", "time": 300, "marker": "EXPEDITION"}
       ]
+    },
+    {
+      "id": "barrikade_wissenschaftsbezirk",
+      "name": "Barrikaden auf der Strasse",
+      "map": "wissenschaftsbezirk",
+      "announce": "Der Monarch kommt! Errichtet Barrikaden!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "barrikade_@", "max": 0}],
+      "success": {"text": "Die Barrikade steht. Hier laeuft der Monarch in eine Falle!", "flags": {"barrikade_@": 1}},
+      "followUps": [{"event": "schutz_wissenschaftsbezirk", "after": ["success"], "weight": 4}],
+      "sites": [
+        {"at": [91, 91], "entries": [[18, 18], [-13, 22], [-24, -6]], "objectives": [[9, 0], [-3, 13], [-11, -7]], "node": "campus"},
+        {"at": [-63, 134], "entries": [[22, 13], [-24, -6], [6, -24]], "objectives": [[13, 0], [-2, 6], [-11, -7]], "node": "labore"},
+        {"at": [57, -259], "entries": [[24, 6], [-18, -18], [10, -17]], "objectives": [[13, 0], [9, -9], [3, 5]], "node": "uhrengarten"},
+        {"at": [138, 14], "entries": [[12, 22], [-18, 18], [-22, -13]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "kristallallee"},
+        {"at": [304, -129], "entries": [[12, 22], [-24, 6], [-12, -22]], "objectives": [[-3, 13], [-11, -7], [6, 11]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "evakuierung_wissenschaftsbezirk",
+      "name": "Raus aus den Haeusern",
+      "map": "wissenschaftsbezirk",
+      "announce": "Der Monarch haelt auf dieses Viertel zu! Bringt die Leute weg!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"flags": {"evakuiert": 1}, "text": "Die Haeuser sind leer."},
+      "partial": {"flags": {"evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}, "text": "Einige haben es nicht mehr geschafft."},
+      "followUps": [{"event": "versorgung_wissenschaftsbezirk", "after": ["success"], "weight": 4}, {"event": "rettung_wissenschaftsbezirk", "after": ["failure", "timeout", "partial"], "weight": 8}],
+      "sites": [
+        {"at": [48, 73], "entries": [[25, 0], [6, 24], [0, -25]], "objectives": [[13, 0], [-2, 9], [9, -9]], "node": "campus"},
+        {"at": [-92, 86], "entries": [[24, 6], [0, 25], [-16, 4]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "labore"},
+        {"at": [52, -281], "entries": [[22, 13], [-24, 6]], "objectives": [[9, 0], [-3, 13], [-11, -7]], "node": "uhrengarten"},
+        {"at": [175, -32], "entries": [[6, 24], [-6, -22]], "objectives": [[6, 11], [0, -13], [-9, -9]], "node": "kristallallee"},
+        {"at": [356, -126], "entries": [[-18, 18], [-16, -16], [18, 11]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+      ]
+    },
+    {
+      "id": "versorgung_wissenschaftsbezirk",
+      "name": "Versorgung an die Front",
+      "map": "wissenschaftsbezirk",
+      "announce": "Die Verteidiger brauchen Verbandszeug und Pulver!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 150,
+      "success": {"flags": {"helfer": 1}, "pressure": -0.03, "text": "Die Verteidiger sind versorgt."},
+      "partial": {"pressure": -0.015, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "barrikade_wissenschaftsbezirk", "after": ["success"], "weight": 4}],
+      "sites": [
+        {"at": [94, 51], "entries": [[25, 0], [-18, -18]], "path": [[0, 0], [48, 6], [63, 31]], "node": "campus"},
+        {"at": [-38, 102], "entries": [[24, 6], [0, 25], [-24, 6]], "path": [[0, 0], [38, 29], [38, 58]], "node": "labore"},
+        {"at": [84, -251], "entries": [[-24, -6], [5, 17]], "path": [[0, 0], [-44, -18], [-88, -36]], "node": "uhrengarten"},
+        {"at": [178, 42], "entries": [[24, 6], [-6, 24], [-25, 0]], "path": [[0, 0], [-48, 0], [-96, -6]], "node": "kristallallee"},
+        {"at": [319, -91], "entries": [[6, 24], [24, -6]], "path": [[0, 0], [12, 46], [12, 82]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+      ]
+    },
+    {
+      "id": "schutz_wissenschaftsbezirk",
+      "name": "Haltet die Haeuser",
+      "map": "wissenschaftsbezirk",
+      "announce": "Pluenderer und Vorhut nehmen sich die Haeuser vor!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "success": {"guard": ["@"], "text": "Die Haeuser hier sind abgesichert."},
+      "followUps": [{"event": "ruine_stuetzen_wissenschaftsbezirk", "after": ["failure", "timeout"], "weight": 8}],
+      "sites": [
+        {"at": [67, 102], "entries": [[25, 0], [6, 24], [-18, -18]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "campus"},
+        {"at": [-88, 126], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "labore"},
+        {"at": [40, -270], "entries": [[25, 0], [-24, -6], [0, -24]], "objectives": [[13, 0], [-8, -5], [9, -9]], "node": "uhrengarten"},
+        {"at": [141, -12], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-8, -5]], "node": "kristallallee"},
+        {"at": [318, -156], "entries": [[-22, 12], [-12, -22], [15, -8]], "objectives": [[-8, -5], [9, -9], [-6, 6]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "time_wisp", "count": 1}, {"enemy": "void_sentinel", "count": 1}]}], "marker": "STUETZE"}
+      ]
+    },
+    {
+      "id": "geschuetz_wissenschaftsbezirk",
+      "name": "Ladet das Geschuetz",
+      "map": "wissenschaftsbezirk",
+      "announce": "Das Geschuetz braucht Munition!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"health": [0, 0.8]},
+      "success": {"text": "Volltreffer!", "stagger": 6, "pressure": -0.04},
+      "partial": {"stagger": 3.0, "pressure": -0.02, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "rettung_wissenschaftsbezirk", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [-103, -43], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-2, 9], [-8, -5]], "node": "sternwarte"},
+        {"at": [49, 49], "entries": [[24, 6], [0, 25], [-5, -20]], "objectives": [[13, 0], [-3, 13], [-5, -3]], "node": "campus"},
+        {"at": [-66, 79], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-5, -3], [6, 11]], "node": "labore"},
+        {"at": [68, -275], "entries": [[18, 18], [-24, 6]], "objectives": [[-3, 13], [-11, -7], [6, 11]], "node": "uhrengarten"},
+        {"at": [189, 6], "entries": [[-6, 24], [-25, 0], [24, -6]], "objectives": [[-3, 13], [-8, -5], [4, -4]], "node": "kristallallee"},
+        {"at": [360, -98], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-2, 6], [-13, 3]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+      ]
+    },
+    {
+      "id": "rettung_wissenschaftsbezirk",
+      "name": "Stimmen im Schutt",
+      "map": "wissenschaftsbezirk",
+      "announce": "Unter den Truemmern ruft jemand um Hilfe!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 1},
+      "success": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Die Geretteten packen mit an."},
+      "partial": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}},
+      "followUps": [{"event": "strasse_wissenschaftsbezirk", "after": ["success", "partial"], "weight": 5}],
+      "sites": [
+        {"at": [-58, -63], "entries": [[-24, 6], [-6, -24]], "objectives": [[6, -6], [-13, 3], [0, -13]], "node": "sternwarte"},
+        {"at": [98, 76], "entries": [[0, 25], [-24, 6], [-8, -15]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "campus"},
+        {"at": [-48, 126], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "labore"},
+        {"at": [72, -249], "entries": [[-18, -18], [24, -6]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "uhrengarten"},
+        {"at": [148, 28], "entries": [[0, 25], [-24, 6], [-12, -22]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "kristallallee"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "strasse_wissenschaftsbezirk",
+      "name": "Freie Strassen",
+      "map": "wissenschaftsbezirk",
+      "announce": "Schutt versperrt den Rettern den Weg!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 2},
+      "success": {"flags": {"strassen_frei": 1}, "repair": {"@": 0.1}, "text": "Die Strasse ist frei."},
+      "partial": {"repair": {"@": 0.05}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_wissenschaftsbezirk", "after": ["success", "partial"], "weight": 6}],
+      "sites": [
+        {"at": [-86, -9], "entries": [[25, 0], [-6, 24], [-12, -22]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "sternwarte"},
+        {"at": [48, 89], "entries": [[25, 0], [6, 24], [0, -25]], "objectives": [[13, 0], [-2, 9], [9, -9]], "node": "campus"},
+        {"at": [-98, 101], "entries": [[25, 0], [-22, -13], [0, 20]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "labore"},
+        {"at": [43, -287], "entries": [[22, 13], [-24, 6]], "objectives": [[6, 0], [-3, 13], [-11, -7]], "node": "uhrengarten"},
+        {"at": [158, -12], "entries": [[-13, 22], [-23, -6]], "objectives": [[6, 0], [-2, 6], [-11, -7]], "node": "kristallallee"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "zeitliche_risse",
+      "name": "Risse in der Zeit",
+      "map": "wissenschaftsbezirk",
+      "announce": "Vor dem Monarchen reisst die Zeit auf!",
+      "prop": "enemies/chronophage/time_rift",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "sperre_@", "max": 0}],
+      "success": {"flags": {"risse_geschlossen": 1, "sperre_@": 1}, "text": "Die Risse sind zu. Diesen Weg kann er nicht nehmen!"},
+      "partial": {"flags": {"risse_geschlossen": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"text": "Die Risse verschlingen die Mauern!", "raze": 14},
+      "timeout": {"text": "Die Risse verschlingen die Mauern!"},
+      "followUps": [{"event": "rettung_wissenschaftsbezirk", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [75, 38], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-5, -3], [9, -9]], "node": "campus"},
+        {"at": [-44, 86], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "labore"},
+        {"at": [90, -261], "entries": [[-25, 0], [17, 10], [-5, 19]], "objectives": [[-3, 13], [-11, -7], [3, 5]], "node": "uhrengarten"},
+        {"at": [184, 22], "entries": [[-6, 24], [0, -25]], "objectives": [[-3, 13], [0, -13], [2, 6]], "node": "kristallallee"},
+        {"at": [337, -103], "entries": [[-18, -18], [13, -22]], "objectives": [[-11, -7], [4, 8], [0, -13]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Schliesse die Risse", "goal": "valves", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "ZEITRISS", "action": "Riss schliessen", "counter": "Geschlossen"}
+      ]
+    },
+    {
+      "id": "echos",
+      "name": "Echos der Vergangenheit",
+      "map": "wissenschaftsbezirk",
+      "announce": "Echos vergangener Kaempfe treten hervor!",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"flags": {"schatten_vertrieben": 1}, "stagger": 4},
+      "partial": {"stagger": 2.0, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"pressure": 0.03},
+      "followUps": [{"event": "rettung_wissenschaftsbezirk", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [-50, -28], "entries": [[-18, 18], [-22, -13], [17, 0]], "node": "sternwarte"},
+        {"at": [83, 98], "entries": [[25, 0], [0, 25], [-24, 6]], "node": "campus"},
+        {"at": [-73, 134], "entries": [[25, 0], [-22, -13], [6, -24]], "node": "labore"},
+        {"at": [58, -258], "entries": [[24, 6], [-18, -18], [10, -17]], "node": "uhrengarten"},
+        {"at": [136, 4], "entries": [[25, 0], [6, 24], [-22, 12]], "node": "kristallallee"},
+        {"at": [302, -131], "entries": [[12, 22], [-24, 6], [-12, -22]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_hunt", "text": "Vertreibe die Echos", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 3, "perExtraMember": 0.5}, {"enemy": "void_sentinel", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "uhren_gleichschalten",
+      "name": "Alle Uhren zugleich",
+      "map": "wissenschaftsbezirk",
+      "announce": "Stellt die Uhren gemeinsam! Das lenkt sein naechstes Portal!",
+      "prop": "structures/metronome",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "lockung_@", "max": 0}],
+      "success": {"text": "Die Uhren schlagen gemeinsam. Sein Portal oeffnet sich hier!", "flags": {"lockung_@": 1}},
+      "followUps": [{"event": "rettung_wissenschaftsbezirk", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [44, 63], "entries": [[25, 0], [6, 24], [0, -25]], "node": "campus"},
+        {"at": [-82, 84], "entries": [[25, 0], [-13, 22]], "node": "labore"},
+        {"at": [58, -279], "entries": [[22, 13], [-24, 6]], "node": "uhrengarten"},
+        {"at": [188, -1], "entries": [[25, 0], [-6, 24]], "node": "kristallallee"},
+        {"at": [358, -121], "entries": [[-22, 12], [-17, -17]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_hold", "text": "Halte die Uhren im Takt", "goal": "hold", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "UHRWERK", "amount": 22}
+      ]
+    },
+    {
+      "id": "verlorene_forschung",
+      "name": "Verlorene Forschung",
+      "map": "wissenschaftsbezirk",
+      "announce": "Geraete haengen in Zeitblasen fest!",
+      "prop": "enemies/chronophage/time_shard",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"flags": {"sternwarte_stabil": 1}, "text": "Die Messungen helfen uns."},
+      "partial": {"flags": {"sternwarte_stabil": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_wissenschaftsbezirk", "after": ["success", "partial"], "weight": 4}],
+      "sites": [
+        {"at": [-65, -65], "entries": [[-22, 12], [-18, -18], [18, -18]], "objectives": [[9, 0], [-3, 13], [-11, -7]], "node": "sternwarte"},
+        {"at": [91, 62], "entries": [[6, 24], [-22, 12]], "objectives": [[-3, 13], [-11, -7], [6, 11]], "node": "campus"},
+        {"at": [-39, 112], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "labore"},
+        {"at": [81, -246], "entries": [[-22, -13], [5, -17]], "objectives": [[-11, -7], [9, -9], [0, -13]], "node": "uhrengarten"},
+        {"at": [154, 30], "entries": [[-6, 24], [-25, 0], [-6, -24]], "objectives": [[-3, 13], [-11, -7], [4, -4]], "node": "kristallallee"}
+      ],
+      "stages": [
+        {"id": "s_collect", "text": "Hol die Geraete heraus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "GERAET", "counter": "Geborgen"}
+      ]
+    },
+    {
+      "id": "wirklichkeit",
+      "name": "Zurueck in die Wirklichkeit",
+      "map": "wissenschaftsbezirk",
+      "announce": "Eine Ruine flackert zwischen den Stunden!",
+      "prop": "enemies/chronophage/time_shard",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 1},
+      "success": {"repair": {"@": 0.35}, "text": "Die Mauern bleiben, wo sie sind."},
+      "partial": {"repair": {"@": 0.175}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_wissenschaftsbezirk", "after": ["success", "partial"], "weight": 4}],
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "stages": [
+        {"id": "s_work", "text": "Stabilisiere die Mauern", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "VERZERRUNG", "counter": "Stabil", "amount": 9}
+      ]
+    },
+    {
+      "id": "letzte_synchronisation",
+      "name": "Stunde Null",
+      "map": "wissenschaftsbezirk",
+      "announce": "Der Monarch stellt die Weltuhr! Haltet dagegen!",
+      "prop": "structures/metronome",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 340,
+      "coins": 45,
+      "weight": 1.6,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destination": true},
+      "success": {"text": "Die Weltuhr laeuft wieder vorwaerts!", "stagger": 12, "pressure": -0.18},
+      "partial": {"stagger": 6.0, "pressure": -0.09, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"pressure": 0.08},
+      "followUps": [],
+      "sites": [
+        {"at": [337, -112], "entries": [[6, -24], [-19, -11], [5, 18]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "uhrturm"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Halte die Zeiger auf", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "time_wisp", "count": 2}]}], "marker": "ZEIGER", "action": "Zeiger anhalten", "counter": "Angehalten"}
+      ]
+    },
+    {
+      "id": "ruine_stuetzen_wissenschaftsbezirk",
+      "name": "Bevor es ganz einstuerzt",
+      "map": "wissenschaftsbezirk",
+      "announce": "Eine Ruine droht auf die Strasse zu kippen!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.3}, "text": "Die Ruine haelt. Der Aufbau geht spaeter schneller."},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "zone": "rear",
+      "when": {"destroyed": 1},
+      "stages": [
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "time_wisp", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ruine_freilegen_wissenschaftsbezirk",
+      "name": "Bevor es ganz einstuerzt",
+      "map": "wissenschaftsbezirk",
+      "announce": "Eine Ruine droht auf die Strasse zu kippen!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "weight": 2,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"progress": 0.05, "repair": {"@": 0.3}},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "time_wisp", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ruine_aufbauen_wissenschaftsbezirk",
+      "name": "Stein auf Stein",
+      "map": "wissenschaftsbezirk",
+      "announce": "Hier fehlt ein Haus. Packt mit an!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "weight": 3,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
+      "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+      ]
+    },
+    {
+      "id": "ruine_bewachen_wissenschaftsbezirk",
+      "name": "Nachts auf der Baustelle",
+      "map": "wissenschaftsbezirk",
+      "announce": "Diebe raeumen die Baustelle leer!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "weight": 2,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
+      "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+      ]
     }
   ]
 }

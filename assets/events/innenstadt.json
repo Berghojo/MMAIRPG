@@ -525,6 +525,439 @@
       "stages": [
         {"id": "lichter", "text": "Fang die Seelenlichter", "goal": "collect", "time": 150, "flee": 2.4, "marker": "SEELENLICHT", "counter": "Gefangen"}
       ]
+    },
+    {
+      "id": "barrikade_innenstadt",
+      "name": "Barrikaden auf der Strasse",
+      "map": "innenstadt",
+      "announce": "Der Erzbischof kommt! Errichtet Barrikaden!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "barrikade_@", "max": 0}],
+      "success": {"text": "Die Barrikade steht. Hier laeuft der Erzbischof in eine Falle!", "flags": {"barrikade_@": 1}},
+      "followUps": [{"event": "schutz_innenstadt", "after": ["success"], "weight": 4}],
+      "sites": [
+        {"at": [1, 106], "entries": [[25, 0], [-6, -24]], "objectives": [[13, 0], [9, -9], [0, -13]], "node": "markt"},
+        {"at": [110, 122], "entries": [[-22, -13], [6, -24], [18, 0]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "ostring"},
+        {"at": [-7, 297], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [6, -6], [6, 11]], "node": "triumph"},
+        {"at": [-164, 268], "entries": [[-18, 18], [13, -22]], "objectives": [[-8, -5], [9, -9], [0, -13]], "node": "kolonnaden"},
+        {"at": [18, 463], "entries": [[-6, 24], [-24, -6], [0, -25]], "objectives": [[-3, 13], [-8, -5], [9, -9]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "evakuierung_innenstadt",
+      "name": "Raus aus den Haeusern",
+      "map": "innenstadt",
+      "announce": "Der Erzbischof haelt auf dieses Viertel zu! Bringt die Leute weg!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"flags": {"evakuiert": 1}, "text": "Die Haeuser sind leer."},
+      "partial": {"flags": {"evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}, "text": "Einige haben es nicht mehr geschafft."},
+      "followUps": [{"event": "versorgung_innenstadt", "after": ["success"], "weight": 4}, {"event": "rettung_innenstadt", "after": ["failure", "timeout", "partial"], "weight": 8}],
+      "sites": [
+        {"at": [-52, 93], "entries": [[25, 0], [-6, -24], [-19, 5]], "objectives": [[13, 0], [9, -9], [6, 11]], "node": "markt"},
+        {"at": [80, 84], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "ostring"},
+        {"at": [-6, 236], "entries": [[24, 6], [0, 25], [6, -24]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "triumph"},
+        {"at": [-116, 238], "entries": [[22, 13], [-6, 24]], "objectives": [[9, 0], [-3, 13], [2, 6]], "node": "kolonnaden"},
+        {"at": [84, 463], "entries": [[-25, 0], [24, -6]], "objectives": [[13, 0], [-13, 3], [5, 3]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+      ]
+    },
+    {
+      "id": "versorgung_innenstadt",
+      "name": "Versorgung an die Front",
+      "map": "innenstadt",
+      "announce": "Die Verteidiger brauchen Verbandszeug und Pulver!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 150,
+      "success": {"flags": {"helfer": 1}, "pressure": -0.03, "text": "Die Verteidiger sind versorgt."},
+      "partial": {"pressure": -0.015, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "barrikade_innenstadt", "after": ["success"], "weight": 4}],
+      "sites": [
+        {"at": [-6, 62], "entries": [[-22, 12], [24, -6], [-16, -16]], "path": [[0, 0], [46, -12], [90, -30]], "node": "markt"},
+        {"at": [124, 101], "entries": [[-13, 22], [-24, -6], [6, -22]], "path": [[0, 0], [-44, 18], [-88, 36]], "node": "ostring"},
+        {"at": [22, 272], "entries": [[25, 0], [-25, 0], [-6, -24]], "path": [[0, 0], [-42, -17], [-58, -5]], "node": "triumph"},
+        {"at": [-129, 275], "entries": [[24, 6], [-22, -13], [6, -24]], "path": [[0, 0], [-42, -24], [-76, -58]], "node": "kolonnaden"},
+        {"at": [43, 501], "entries": [[25, 0], [-24, 6]], "path": [[0, 0], [48, 0], [60, 3]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+      ]
+    },
+    {
+      "id": "schutz_innenstadt",
+      "name": "Haltet die Haeuser",
+      "map": "innenstadt",
+      "announce": "Pluenderer und Vorhut nehmen sich die Haeuser vor!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "success": {"guard": ["@"], "text": "Die Haeuser hier sind abgesichert."},
+      "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["failure", "timeout"], "weight": 8}],
+      "sites": [
+        {"at": [-28, 113], "entries": [[-24, 6], [-6, -24], [22, -6]], "objectives": [[13, 0], [-11, -7], [-13, 3]], "node": "markt"},
+        {"at": [84, 124], "entries": [[-25, 0], [13, -22], [16, 9]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "ostring"},
+        {"at": [-26, 256], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "triumph"},
+        {"at": [-157, 244], "entries": [[24, 6], [-6, -24], [-6, 24]], "objectives": [[13, 0], [-3, 13], [9, -9]], "node": "kolonnaden"},
+        {"at": [27, 434], "entries": [[-12, -22], [-14, 14]], "objectives": [[-8, -5], [4, -4], [0, -13]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 1}, {"enemy": "shadow_knight", "count": 1}]}], "marker": "STUETZE"}
+      ]
+    },
+    {
+      "id": "geschuetz_innenstadt",
+      "name": "Ladet das Geschuetz",
+      "map": "innenstadt",
+      "announce": "Das Geschuetz braucht Munition!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"health": [0, 0.8]},
+      "success": {"text": "Volltreffer!", "stagger": 6, "pressure": -0.04},
+      "partial": {"stagger": 3.0, "pressure": -0.02, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [-90, -61], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
+        {"at": [-41, 69], "entries": [[24, 6], [-6, 24], [13, -22]], "objectives": [[13, 0], [-3, 13], [-8, -5]], "node": "markt"},
+        {"at": [104, 72], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "ostring"},
+        {"at": [19, 242], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "triumph"},
+        {"at": [-102, 255], "entries": [[25, 0], [-22, 12], [-12, -21]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "kolonnaden"},
+        {"at": [74, 494], "entries": [[24, 6], [-13, 22]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+      ]
+    },
+    {
+      "id": "rettung_innenstadt",
+      "name": "Stimmen im Schutt",
+      "map": "innenstadt",
+      "announce": "Unter den Truemmern ruft jemand um Hilfe!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 1},
+      "success": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Die Geretteten packen mit an."},
+      "partial": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}},
+      "followUps": [{"event": "strasse_innenstadt", "after": ["success", "partial"], "weight": 5}],
+      "sites": [
+        {"at": [-39, -74], "entries": [[0, 25], [-24, 6], [-12, -22]], "objectives": [[-3, 13], [-11, -7], [6, -6]], "node": "dom"},
+        {"at": [8, 96], "entries": [[25, 0], [6, 24], [-24, -6]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "markt"},
+        {"at": [115, 120], "entries": [[-25, 0], [-6, -24]], "objectives": [[6, 0], [-2, 6], [-11, -7]], "node": "ostring"},
+        {"at": [-5, 293], "entries": [[6, 24], [-15, 8]], "objectives": [[-2, 6], [4, -4], [6, 11]], "node": "triumph"},
+        {"at": [-143, 271], "entries": [[25, 0], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "strasse_innenstadt",
+      "name": "Freie Strassen",
+      "map": "innenstadt",
+      "announce": "Schutt versperrt den Rettern den Weg!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 2},
+      "success": {"flags": {"strassen_frei": 1}, "repair": {"@": 0.1}, "text": "Die Strasse ist frei."},
+      "partial": {"repair": {"@": 0.05}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 6}],
+      "sites": [
+        {"at": [-68, -27], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
+        {"at": [-47, 109], "entries": [[24, 6], [-20, 11]], "objectives": [[13, 0], [-2, 9], [9, -9]], "node": "markt"},
+        {"at": [74, 99], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "ostring"},
+        {"at": [-13, 239], "entries": [[25, 0], [6, 24], [-24, 0]], "objectives": [[13, 0], [6, 11], [-6, 2]], "node": "triumph"},
+        {"at": [-134, 225], "entries": [[-13, 22], [-24, -6], [13, -22]], "objectives": [[-2, 6], [-11, -7], [9, -9]], "node": "kolonnaden"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "prozession",
+      "name": "Die wandernde Prozession",
+      "map": "innenstadt",
+      "announce": "Akolythen begleiten den Erzbischof!",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"text": "Der Zug ist gesprengt!", "stagger": 5, "flags": {"kult_zerschlagen": 1}},
+      "partial": {"stagger": 2.5, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"pressure": 0.03},
+      "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [-74, -83], "entries": [[25, 0], [6, 24], [-22, 12]], "node": "dom"},
+        {"at": [-15, 63], "entries": [[6, 24], [24, -6], [-10, -17]], "node": "markt"},
+        {"at": [128, 84], "entries": [[-22, 12], [-6, -24]], "node": "ostring"},
+        {"at": [28, 262], "entries": [[22, 13], [-24, 6], [6, -24]], "node": "triumph"},
+        {"at": [-110, 280], "entries": [[24, 6], [-24, -6]], "node": "kolonnaden"},
+        {"at": [50, 504], "entries": [[25, 0], [0, -25]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_hunt", "text": "Zerschlage die Prozession", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}, {"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "schreine_loeschen",
+      "name": "Loescht die Schreine",
+      "map": "innenstadt",
+      "announce": "Schreine speisen seinen Schutz!",
+      "prop": "enemies/blacksteam/soul_shrine",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"text": "Sein Schutz bricht zusammen!", "stagger": 10},
+      "partial": {"stagger": 5.0, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"text": "Die Schreine staerken ihn!", "reform": true, "pressure": 0.04},
+      "timeout": {"text": "Die Schreine staerken ihn!", "pressure": 0.04},
+      "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [-36, -48], "entries": [[-6, 24], [-25, 0], [-6, -24]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "dom"},
+        {"at": [-5, 123], "entries": [[24, 6], [0, 25], [-25, 0]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "markt"},
+        {"at": [95, 130], "entries": [[-24, -6], [0, -25]], "objectives": [[-2, 9], [-11, -7], [9, -9]], "node": "ostring"},
+        {"at": [-18, 266], "entries": [[25, 0], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "triumph"},
+        {"at": [-162, 260], "entries": [[25, 0], [-13, 22], [-18, -18]], "objectives": [[13, 0], [-2, 9], [-5, -3]], "node": "kolonnaden"},
+        {"at": [23, 454], "entries": [[-24, 6], [25, 0]], "objectives": [[13, 0], [-5, -3], [-13, 3]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Loesche die Seelenschreine", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SCHREIN", "action": "Schrein loeschen", "counter": "Geloescht"}
+      ]
+    },
+    {
+      "id": "allee_versiegeln",
+      "name": "Versiegelt die Allee",
+      "map": "innenstadt",
+      "announce": "Schutzlaternen koennen ihn aufhalten. Zuendet sie an!",
+      "prop": "prop_lamp_post",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "sperre_@", "max": 0}],
+      "success": {"text": "Die Allee ist versiegelt. Die Prozession muss ausweichen!", "flags": {"sperre_@": 1}},
+      "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [-51, 83], "entries": [[12, 22], [0, -25], [24, -6]], "objectives": [[13, 0], [-3, 13], [-8, -5]], "node": "markt"},
+        {"at": [88, 77], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "ostring"},
+        {"at": [-2, 233], "entries": [[18, 18], [-13, 22], [-6, -24]], "objectives": [[6, 11], [0, -13], [-7, 11]], "node": "triumph"},
+        {"at": [-110, 240], "entries": [[22, 13], [-6, 24]], "objectives": [[-3, 13], [-5, -3], [6, 11]], "node": "kolonnaden"},
+        {"at": [88, 464], "entries": [[6, 24], [-25, 0], [24, -6]], "objectives": [[6, 0], [-5, -3], [6, 11]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Entzuende die Schutzlaternen", "goal": "valves", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "LATERNE", "action": "Laterne entzuenden", "counter": "Entzuendet"}
+      ]
+    },
+    {
+      "id": "verfluchter_markt",
+      "name": "Der verfluchte Platz",
+      "map": "innenstadt",
+      "announce": "Hinter ihm bleibt Verderbnis zurueck!",
+      "prop": "enemies/blacksteam/rune_seal",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"text": "Das Pflaster ist wieder rein.", "flags": {"gereinigt": 1}, "pressure": -0.03},
+      "partial": {"pressure": -0.015, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 4}],
+      "sites": [
+        {"at": [-47, -83], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
+        {"at": [7, 84], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "markt"},
+        {"at": [120, 103], "entries": [[-18, 18], [-22, -13], [12, -21]], "objectives": [[-3, 13], [-11, -7], [9, -9]], "node": "ostring"},
+        {"at": [16, 270], "entries": [[25, 0], [-25, 0], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "triumph"},
+        {"at": [-134, 275], "entries": [[24, 6], [-22, -13], [13, -22]], "objectives": [[9, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Reinige das Pflaster", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERDERBNIS", "counter": "Gereinigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "relikte_retten",
+      "name": "Rettet die Relikte",
+      "map": "innenstadt",
+      "announce": "In einer Ruine liegen Relikte!",
+      "prop": "enemies/blacksteam/soul_lantern",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 1},
+      "success": {"text": "Die Relikte sind sicher.", "flags": {"schrein_gestoert": 1}, "repair": {"@": 0.15}},
+      "partial": {"repair": {"@": 0.075}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 4}],
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "stages": [
+        {"id": "s_deliver", "text": "Bring die Relikte ins Freie", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "RELIKT", "counter": "Geborgen"}
+      ]
+    },
+    {
+      "id": "letztes_ritual",
+      "name": "Das letzte Ritual",
+      "map": "innenstadt",
+      "announce": "Der Erzbischof beginnt die letzte Messe! Brecht die Siegel!",
+      "prop": "enemies/blacksteam/rune_seal",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 340,
+      "coins": 45,
+      "weight": 1.6,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destination": true},
+      "success": {"text": "Die Messe stockt!", "stagger": 12, "pressure": -0.18},
+      "partial": {"stagger": 6.0, "pressure": -0.09, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"pressure": 0.08},
+      "followUps": [],
+      "sites": [
+        {"at": [51, 480], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [-11, -7], [-6, 2]], "node": "senat"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Brich die Siegel", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SIEGEL", "action": "Siegel brechen", "counter": "Gebrochen"}
+      ]
+    },
+    {
+      "id": "ruine_stuetzen_innenstadt",
+      "name": "Bevor es ganz einstuerzt",
+      "map": "innenstadt",
+      "announce": "Eine Ruine droht auf die Strasse zu kippen!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.3}, "text": "Die Ruine haelt. Der Aufbau geht spaeter schneller."},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "zone": "rear",
+      "when": {"destroyed": 1},
+      "stages": [
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ruine_freilegen_innenstadt",
+      "name": "Bevor es ganz einstuerzt",
+      "map": "innenstadt",
+      "announce": "Eine Ruine droht auf die Strasse zu kippen!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "weight": 2,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"progress": 0.05, "repair": {"@": 0.3}},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ruine_aufbauen_innenstadt",
+      "name": "Stein auf Stein",
+      "map": "innenstadt",
+      "announce": "Hier fehlt ein Haus. Packt mit an!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "weight": 3,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
+      "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+      ]
+    },
+    {
+      "id": "ruine_bewachen_innenstadt",
+      "name": "Nachts auf der Baustelle",
+      "map": "innenstadt",
+      "announce": "Diebe raeumen die Baustelle leer!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "weight": 2,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
+      "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+      ]
     }
   ]
 }

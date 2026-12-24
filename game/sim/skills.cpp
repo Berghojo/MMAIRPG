@@ -255,7 +255,7 @@ const Actor* WorldSim::aimAssist(const Actor& p, Vec2 aim, float range, bool all
     const Actor* best = nullptr;
     float bestScore = 1e9f;
     for (const Actor& o : actors_) {
-        if (o.id == p.id || o.instance != p.instance || !o.alive() || o.enemy.hidden()) continue;
+        if (o.id == p.id || o.instance != p.instance || !o.reachable()) continue;
         if (allies ? !partyAlly(p, o) : o.faction == p.faction) continue;
         const Vec2 d = flat(o.anim.pos) - flat(p.anim.pos);
         const float along = dot(d, dir);
@@ -490,7 +490,7 @@ void WorldSim::updateProjectiles(float dt) {
         Actor* hit = nullptr;
         float hitT = 2;
         for (Actor& o : actors_) {
-            if (!o.alive() || o.instance != run_.active || o.id == pr.owner) continue;
+            if (!o.reachable() || o.instance != run_.active || o.id == pr.owner) continue;
             const bool enemy = o.faction != pr.from;
             if (!enemy && !(pr.hitsAllies && o.slot >= 0)) continue;
             if (std::find(pr.hits.begin(), pr.hits.end(), o.id) != pr.hits.end()) continue;

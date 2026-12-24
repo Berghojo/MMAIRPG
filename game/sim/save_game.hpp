@@ -30,7 +30,7 @@ struct SaveGame {
     Sex sex = Sex::Female;
     std::vector<SavedPiece> outfit;
     std::map<std::string, std::array<int, EVOLUTION_DIRECTIONS>> abilities;  // invested ranks per direction
-    std::string world;
+    std::string world, events;
     double worldTime = 0;
 };
 

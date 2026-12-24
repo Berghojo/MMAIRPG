@@ -198,6 +198,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::printf("Laeufer: Runde %.0f m, bei %.1f, %.1f, Blick %.2f\n", double(w->routeLength()), double(w->pose().body.x), double(w->pose().body.z), double(w->pose().yaw));
     const Vec2 spawn = sim_->findSpawn(map_.spawn.x, map_.spawn.y);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
+    restoreEvents();
     sim_->fillParty(opts_.partySize);
     camFocus_ = sim_->player().anim.pos;
     rebuildNpcsForMap();

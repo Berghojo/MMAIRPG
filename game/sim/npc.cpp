@@ -958,9 +958,9 @@ void NpcSim::perceive(Npc& n) {
     for (const Observer& h : hostiles_) {
         if (!h.alive) continue;
         const Vec2 d = h.pos - n.pos;
-        const float dist = length(d);
+        const float dist = std::max(0.0f, length(d) - h.girth);
         if (dist > sight) continue;
-        if (dist > 4.0f && dot(d, fwd) < dist * std::cos(1.15f)) continue;  // outside the sight cone
+        if (dist > 4.0f && !n.drafted && dot(d, fwd) < dist * std::cos(1.15f)) continue;
         if (n.threatAge > 0.0f || dist < length(n.threat - n.pos)) {
             n.threat = h.pos;
             n.threatActor = h.id;
@@ -996,6 +996,7 @@ void NpcSim::think(Npc& n, float hour) {
     // ---- reactions
     if (n.activity == A::Down) return;
     if (guard) {
+        if (n.drafted && marchToFront(n, hour)) return;
         if (n.threatAge < 0.1f && n.threatActor != 0 && n.activity != A::Engage) {
             setActivity(n, A::Engage, hour);
             n.pending = NpcTrigger::Engage;
@@ -1158,7 +1159,7 @@ void NpcSim::move(size_t i, float dt) {
     switch (n.activity) {
         case A::Flee: maxSpeed = 3.6f + 0.6f * hash01(n.seed >> 5); break;
         case A::Engage: maxSpeed = 3.8f; break;
-        case A::Investigate: maxSpeed = 2.6f; break;
+        case A::Investigate: maxSpeed = n.drafted ? 4.4f : 2.6f; break;
         case A::Play: maxSpeed = 3.0f + 0.8f * hash01(n.seed >> 7); break;
         case A::Carry: maxSpeed = 1.05f; break;
         case A::Patrol: maxSpeed = 1.25f; break;
@@ -1174,10 +1175,11 @@ void NpcSim::move(size_t i, float dt) {
         maxSpeed = 0;
     } else if (n.activity == A::Engage) {
         Vec2 tgt = n.threat;
+        float girth = 0;
         for (const Observer& h : hostiles_)
-            if (h.id == n.threatActor) tgt = h.pos;
+            if (h.id == n.threatActor) tgt = h.pos, girth = h.girth;
         const Vec2 d = tgt - n.pos;
-        const float dist = length(d);
+        const float dist = std::max(0.0f, length(d) - girth);
         if (dist > 1.6f) pref = d * (maxSpeed / dist);
         else if (dist < 1.0f) pref = d * (-0.8f / std::max(dist, 1e-3f));
         faceYaw = std::atan2(d.x, d.y), face = true;
@@ -1363,6 +1365,7 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
         n.actorId = 0;
         return;
     }
+    if (!a->alive() && mood_.soldiers > 0) return fall(n, world);
     if (!a->alive()) {
         setActivity(n, A::Down, hour_);
         n.downTime = 0;
@@ -1377,7 +1380,7 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
     n.attackCooldown -= dt;
     if (target && target->alive()) {
         const Vec2 d = Vec2{target->anim.pos.x, target->anim.pos.z} - n.pos;
-        if (length(d) < 2.1f && std::abs(angleDiff(n.yaw, std::atan2(d.x, d.y))) < 0.6f && n.attackCooldown <= 0 && world.externalAttack(n.actorId))
+        if (length(d) < 2.1f + colossalGirth(*target) && std::abs(angleDiff(n.yaw, std::atan2(d.x, d.y))) < 0.6f && n.attackCooldown <= 0 && world.externalAttack(n.actorId))
             n.attackCooldown = 0.9f + 0.7f * hash01(roll(n, 140 + uint32_t(a->swingId)));
     }
 }
@@ -1483,7 +1486,8 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     std::erase_if(noise_, [](const Noise& z) { return z.age > 3.0f; });
     if (world) {
         for (const Actor& a : world->actors()) {
-            const Observer o{a.id, {a.anim.pos.x, a.anim.pos.z}, a.anim.velocity, a.anim.yaw, a.alive()};
+            if (a.colossal == COLOSSAL_BODY) continue;
+            const Observer o{a.id, {a.anim.pos.x, a.anim.pos.z}, a.anim.velocity, a.anim.yaw, a.alive(), colossalGirth(a)};
             if (a.slot >= 0 && !a.bot && !a.external) players_.push_back(o);  // INTEGRATION: classes replaced Role::Hero
             else if (a.faction == Faction::Draugr && !a.instance && a.alive() && !a.enemy.hidden()) hostiles_.push_back(o);
         }
@@ -1616,9 +1620,11 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         emitBark(n, t, n.pendingOther, hour);
         n.pendingOther = 0;
     }
-    if (world)
-        for (Npc& n : npcs_)
-            if (n.role == NpcRole::Guard) syncGuard(n, *world, dt);
+    if (world) strikeDown(*world);
+    muster(dt);
+    for (Npc& n : npcs_)
+        if (n.fallen) tendFallen(n, dt);
+        else if (world && n.role == NpcRole::Guard) syncGuard(n, *world, dt);
     profile_.syncMs = msSince(t4);
     profile_.totalMs = msSince(t0);
 }
@@ -1642,6 +1648,8 @@ uint64_t NpcSim::stateHash() const {
         mix(&n.indoorSpot, sizeof n.indoorSpot);
         mix(&n.y, sizeof n.y);
         mix(&n.poi, sizeof n.poi);
+        mix(&n.fallen, sizeof n.fallen);
+        mix(&n.drafted, sizeof n.drafted);
         const size_t ps = n.path.size();
         mix(&ps, sizeof ps);
     }

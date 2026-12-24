@@ -95,7 +95,7 @@ struct PbrDrawItem {
 
 constexpr uint32_t PBR_LOOMING = 2;
 constexpr uint8_t RUIN_ANY = 255;
-constexpr int MAX_RUINS = 24;
+constexpr int MAX_RUINS = 160;
 
 struct RuinCut {
     Vec2 at, half;

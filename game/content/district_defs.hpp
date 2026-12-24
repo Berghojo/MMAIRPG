@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "engine/core/vecmath.hpp"
+#include "game/content/boss_route.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/maps.hpp"
 
@@ -23,13 +24,17 @@ constexpr int STRUCTURE_STATES = int(StructureState::Count);
 const char* structureStateKey(StructureState state);
 const char* structureStateName(StructureState state);
 
+constexpr const char* THIS_PLACE = "@";
+
 struct Consequence {
     std::vector<std::pair<std::string, int>> flags;
     std::vector<std::pair<std::string, float>> repair, damage;
-    float progress = 0;
+    std::vector<std::string> guard;
+    float progress = 0, pressure = 0, raze = 0, stagger = 0;
+    bool reform = false;
     std::string text;
 
-    bool empty() const { return flags.empty() && repair.empty() && damage.empty() && progress == 0 && text.empty(); }
+    bool empty() const { return flags.empty() && guard.empty() && repair.empty() && damage.empty() && progress == 0 && pressure == 0 && raze == 0 && stagger == 0 && !reform && text.empty(); }
 };
 
 struct DistrictNeed {
@@ -72,8 +77,15 @@ struct StructurePiece {
     float yaw = 0, scale = 1;
 };
 
+struct EventSite {
+    mm::Vec2 at;
+    std::vector<mm::Vec2> entries, objectives, path;
+    std::string node;
+};
+
 struct StructureDef {
-    std::string id, name, model;
+    std::string id, name, kind, model;
+    EventSite yard;
     std::string building;
     mm::Vec2 half;
     float base = 0, roof = 0;
@@ -85,16 +97,16 @@ struct StructureDef {
     float reach = 3;
 
     bool house() const { return !building.empty(); }
+    float distanceToHouse(mm::Vec2 from) const;
 };
 
 enum class PartRole : uint8_t { Shield, Mender, Weapon, Device };
-enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze };
+enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze, Stomp };
 enum class InfluenceOn : uint8_t { Health, Parts, Damage, Pressure, Summons, Destruction };
 
 struct ColossalPartDef {
     std::string id, name, model, action;
     PartRole role = PartRole::Shield;
-    mm::Vec2 at;
     float health = 0;
     float height = 2.4f;
     float reform = 60;
@@ -127,7 +139,6 @@ struct ColossalStageDef {
     std::string announce;
     std::vector<int> attacks;
     float tempo = 1;
-    int anchor = 0;
     bool reform = false;
 };
 
@@ -142,13 +153,39 @@ struct InfluenceDef {
     float per = 0;
 };
 
+struct ColossalLegsDef {
+    std::string model;
+    float hip = 44, thigh = 21, shin = 21, ankle = 5;
+    float foot = 6, lift = 11;
+    float speed = 6.5f, step = 2.4f;
+    bool glides = false;
+    std::vector<mm::Vec2> mounts, stance;
+};
+
+enum class FigureMotion : uint8_t { Still, Sway, Swing, Strike, Raise, Spin, Dangle, Bob, Breathe };
+
+struct FigurePiece {
+    std::string id, model;
+    int parent = -1;
+    mm::Vec3 at, axis{0, 1, 0}, turn;
+    float scale = 1;
+    FigureMotion motion = FigureMotion::Still;
+    float amount = 0, rate = 1, phase = 0;
+};
+
 struct ColossalDef {
     std::string id, name, title, announce, victory, defeat, meter, shardName, shardModel;
     int enemy = -1;
-    std::string model;
-    float scale = 8, sink = 0, girth = 2.6f;
-    float yaw = 0;
-    std::vector<mm::Vec2> anchors;
+    std::string vessel;
+    std::vector<FigurePiece> figure;
+    float scale = 8, girth = 10, height = 80;
+    std::string finale, objective;
+    BossRouteGraph route;
+    ColossalLegsDef legs;
+    float bombardGap = 0;
+    int wake = -1;
+    float wakeGap = 6;
+    std::string riftModel;
     float arena = 34;
     float health = 6000, partyHealth = 0.55f;
     float guarded = 0.12f, exposed = 1.4f;
@@ -159,7 +196,7 @@ struct ColossalDef {
     std::vector<ColossalStageDef> stages;
     ColossalRitualDef ritual;
     std::vector<InfluenceDef> influences;
-    float defeatDamage = 40, abandonedDamage = 70;
+    float defeatDamage = 40, abandonedDamage = 70, blastRadius = 140;
 };
 
 struct DistrictReward {
@@ -186,6 +223,8 @@ struct DistrictCatalog {
 
 class JsonReader;
 Consequence readConsequence(const JsonReader& r);
+std::vector<mm::Vec2> readPoints(const JsonReader& r, const char* key);
+EventSite readSite(const JsonReader& r);
 std::vector<DistrictNeed> readNeeds(const JsonReader& r, const char* key);
 uint8_t readPhases(const JsonReader& r, const char* key, uint8_t usual);
 

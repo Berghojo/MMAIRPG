@@ -23,7 +23,7 @@ constexpr float HOMING_CONE = 1.1f;
 constexpr size_t MOST_PROJECTILES_PER_OWNER = 96;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
-bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.alive() && o.instance == a.instance && !o.enemy.hidden(); }
+bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance; }
 bool partyAlly(const Actor& a, const Actor& o) { return o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.instance == a.instance; }
 bool isNode(ZoneKind kind) { return kind == ZoneKind::Drone || kind == ZoneKind::Scout || kind == ZoneKind::Relay; }
 }  // namespace

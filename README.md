@@ -444,9 +444,10 @@ ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder
 
 ## Weltereignisse
 
-Jede Karte ist ein Bezirk mit eigenem Lauf: Alltag, Vorzeichen, Angriff eines Titanen, Nachspiel, Wiederaufbau, Fest. Die Titanen sind rund 80 m
-gross, waten durch die Strassen und reissen echte Haeuser ein; die Ruinen bleiben, bis sie hinter Geruesten wieder wachsen. Was Spieler vorher
-schaffen oder versaeumen, macht den Titanen schwaecher oder staerker. Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
+Jede Karte ist ein Bezirk mit eigenem Lauf: Alltag, Vorzeichen, Angriff eines Titanen, Nachspiel, Wiederaufbau, Fest. Die Titanen sind 87 bis 114 m
+hoch, ziehen auf wechselnden Wegen durch die ganze Stadt zu ihrem Ziel und reissen dabei echte Haeuser ein; die Ruinen bleiben, bis sie hinter Geruesten wieder
+wachsen. Vor, bei und hinter ihnen laufen mehrere Ereignisse zugleich: Barrikaden und Koeder lenken den Titanen um, Bewohner fliehen, Stadtwachen kaempfen und fallen.
+Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
 | Karte | Titan |
 | --- | --- |

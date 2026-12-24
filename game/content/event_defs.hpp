@@ -40,9 +40,27 @@ struct EventStage {
     int next = -1, fallback = -1;
 };
 
-struct EventSite {
-    mm::Vec2 at;
-    std::vector<mm::Vec2> entries, objectives, path;
+enum class EncounterZone : uint8_t { Front, Active, Rear, Count };
+
+enum class EventOutcome : uint8_t { Success, Partial, Failure, Timeout, Count };
+constexpr uint8_t outcomeBit(EventOutcome o) { return uint8_t(1u << unsigned(o)); }
+
+enum class Tristate : uint8_t { Any, Yes, No };
+
+struct EventTrigger {
+    ValueRange health{0, 1};
+    Tristate destination = Tristate::Any;
+    int destroyed = 0;
+};
+
+struct EventScaling {
+    float amount = 0, time = 0;
+};
+
+struct EventFollowUp {
+    std::string event;
+    uint8_t after = 0;
+    float weight = 5;
 };
 
 struct EventDef {
@@ -55,7 +73,13 @@ struct EventDef {
     std::vector<DistrictNeed> needs;
     float chance = 1, cooldown = 0;
     std::string easedBy;
-    Consequence success, failure;
+    Consequence success, partial, failure, timeout;
+    float partialFrom = 0.5f;
+    EventTrigger when;
+    EventScaling scaling;
+    std::vector<EventFollowUp> followUps;
+    EncounterZone zone = EncounterZone::Count;
+    std::vector<std::string> ruins;
     std::vector<EventSite> sites;
     std::vector<EventStage> stages;
 };

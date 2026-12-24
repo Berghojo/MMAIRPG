@@ -217,9 +217,13 @@ void addDistrictMarkers(const MapView& v, const WorldSim& sim, MapMarkers& out) 
     }
     if (!sim.colossusFights()) return;
     const ColossalDef& c = def->colossus;
-    addPoiMarker(v, c.anchors[size_t(sim.colossus().anchor)], MapMarkerKind::Boss, true, out);
+    addPoiMarker(v, sim.colossus().at, MapMarkerKind::Boss, true, out);
+    RouteProgress route = sim.colossalRoute();
+    if (!sim.colossusAtGoal()) addPoiMarker(v, c.route.nodes[size_t(c.route.goal)].at, MapMarkerKind::Goal, true, out);
+    for (const int next : BossNavigationController(c.route, route).ahead())
+        if (next != c.route.goal) addPoiMarker(v, c.route.nodes[size_t(next)].at, MapMarkerKind::Next, true, out);
     for (size_t i = 0; i < c.parts.size(); ++i)
-        if (s.encounter.parts[i].health > 0) addPoiMarker(v, c.parts[i].at, c.parts[i].role == PartRole::Device ? MapMarkerKind::Device : MapMarkerKind::Shrine, true, out);
+        if (s.encounter.parts[i].health > 0) addPoiMarker(v, sim.colossalPartAt(i), c.parts[i].role == PartRole::Device ? MapMarkerKind::Device : MapMarkerKind::Shrine, true, out);
 }
 }  // namespace
 
@@ -290,6 +294,8 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
             case MapMarkerKind::Lift: icon(SQUARE, m.px, 8 * s, packColor(240, 175, 80)); break;
             case MapMarkerKind::BossRoom: icon(DIAMOND, m.px, 10 * s, packColor(236, 130, 50)); break;
             case MapMarkerKind::Event: icon(DIAMOND, m.px, 11 * s, packColor(255, 205, 70)); break;
+            case MapMarkerKind::Goal: icon(RING, m.px, 13 * s, packColor(245, 80, 55)); break;
+            case MapMarkerKind::Next: icon(RING, m.px, 8 * s, packColor(240, 150, 60)); break;
             case MapMarkerKind::Shrine: icon(DIAMOND, m.px, 9 * s, packColor(200, 90, 240)); break;
             case MapMarkerKind::Device: icon(RING, m.px, 9 * s, packColor(90, 220, 230)); break;
             case MapMarkerKind::Ruin: icon(SQUARE, m.px, 6 * s, packColor(150, 84, 60)); break;

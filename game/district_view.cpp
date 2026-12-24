@@ -3,13 +3,15 @@
 #include <cmath>
 #include <random>
 
+#include "game/content/titan_figure.hpp"
+#include "game/content/titan_legs.hpp"
 #include "game/game.hpp"
 
 namespace game {
 using namespace mm;
 
 namespace {
-constexpr float MODEL_DRAW_METRES = 260.0f, SCAFFOLD_DRAW_METRES = 150.0f, MODEL_RADIUS = 10.0f;
+constexpr float MODEL_DRAW_METRES = 260.0f, TITANIC_DRAW_METRES = 1200.0f, TITANIC_SCALE = 2.5f, SCAFFOLD_DRAW_METRES = 150.0f, RUBBLE_DRAW_METRES = 220.0f, MODEL_RADIUS = 10.0f;
 constexpr float MOOD_SECONDS = 6.0f;
 constexpr float VIEWING_PITCH = 0.1f;
 constexpr float DUST_METRES = 90.0f;
@@ -17,7 +19,8 @@ constexpr int DUST_PUFFS = 26, STONE_CHIPS = 18;
 constexpr float SHARD_LIFT = 1.0f, SHARD_SCALE = 1.6f, SHARD_TURN = 1.8f;
 constexpr float TETHER_METRES = 110.0f;
 constexpr double TETHER_WISPS = 0.55;
-constexpr float ALARM_MARGIN = 14.0f;
+constexpr float ALARM_MARGIN = 34.0f;
+constexpr int SOLDIERS_IN_BATTLE = 26;
 constexpr int NPC_DEFAULT_COUNT = 1000;
 constexpr float FALL_ACCELERATION = 7.0f, REBUILD_CLIMB = 1.2f;
 constexpr float COLLAPSE_METRES = 320.0f, COLLAPSE_SHAKE_METRES = 160.0f;
@@ -27,7 +30,20 @@ constexpr size_t MOST_FALLING_PIECES = 60, MOST_SPARKS = 2600;
 constexpr float PIECE_GRAVITY = 11.0f, PIECE_LIFE = 14.0f, PIECE_SINK = 2.0f;
 constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f;
 constexpr float REBUILT_ROUGHNESS = 0.12f, SCAFFOLD_STOREY = 3.6f, SCAFFOLD_AHEAD = 2.0f;
-constexpr float BREACH_MARGIN = 1.25f;
+constexpr float BREACH_MARGIN = 1.25f, FOOTPRINT_MARGIN = 1.1f;
+constexpr size_t MOST_BREACHES = 48;
+constexpr float FOOTFALL_METRES = 170.0f, FOOTFALL_DUST_METRES = 200.0f, FOOTFALL_SHAKE = 0.55f;
+constexpr int FOOTFALL_PUFFS = 34;
+constexpr float LEG_SPHERE = 3.0f, SWAY = 0.13f, STEP_BOB = 1.1f, TOE_DROP = 0.45f;
+constexpr float CHEST_HEIGHT = 0.75f;
+constexpr float TITAN_FALL_SECONDS = 4.2f, TITAN_TOPPLE = 0.62f;
+constexpr float HOVER_BOB = 1.3f, HOVER_RATE = 0.7f;
+constexpr float FADED_WIDTH = 0.96f, FADED_STRETCH = 0.35f, FADED_TURN = 2.4f;
+constexpr float RIFT_SCALE = 2.6f, RIFT_LIFT = 44.0f, RIFT_TURN = 0.5f;
+constexpr float SHELL_PEAK = 34.0f, SHELL_SCALE = 3.2f, SHELL_TURN = 3.4f;
+constexpr int SHELL_SMOKE = 3;
+const char* const SHELL_MODEL = "structures/fallen_wall";
+const char* const LEG_PIECES[] = {"_thigh", "_shin", "_foot"};
 const char* const FALLING_MODELS[] = {"structures/fallen_wall", "structures/fallen_roof", "structures/fallen_beams"};
 const char* const BREACH_MODEL = "structures/titan_breach";
 const char* const KIT_DIRECTORY = "models/env/kit/any/";
@@ -84,6 +100,12 @@ void Game::storeWorld(SaveGame& save) const {
     if (!districts_) return;
     save.world = districts_->write();
     save.worldTime = wallClock();
+    save.events = sim_->writeEvents();
+}
+
+void Game::restoreEvents() {
+    JsonVal stored;
+    if (save_.active() && parseJson(save_.data().events, stored)) sim_->readEvents(stored);
 }
 
 void Game::updateDistricts(float dt) {
@@ -103,8 +125,9 @@ bool Game::showDistrictPhase(const std::string& phase) {
     if (!def || !parseDistrictPhase(phase, wanted)) return false;
     districts_->enterPhase(map_.id, wanted);
     Actor& p = sim_->player();
-    const Vec2 spot = sim_->findSpawn(def->heart.x, def->heart.y);
-    const Vec2 toward = def->colossus.anchors.front() - spot;
+    const Vec2 view = wanted == DistrictPhase::Encounter ? def->colossus.route.nodes[size_t(def->colossus.route.start)].field : def->heart;
+    const Vec2 spot = sim_->findSpawn(view.x, view.y);
+    const Vec2 toward = def->colossus.route.nodes[size_t(def->colossus.route.start)].at - spot;
     p.anim.pos = {spot.x, sim_->floorAt(spot), spot.y};
     p.anim.yaw = std::atan2(toward.x, toward.y);
     camFocus_ = p.anim.pos;
@@ -127,9 +150,10 @@ void Game::tendTownMood() {
     if (!def) return;
     const DistrictPhaseDef& phase = def->phase(districts_->status(map_.id).phase);
     NpcSim::TownMood mood;
-    mood.centre = def->heart;
+    mood.centre = sim_->colossusFights() ? sim_->colossus().at : def->heart;
     mood.alarm = sim_->colossusFights() ? def->colossus.arena + ALARM_MARGIN : 0.0f;
     mood.gathering = phase.gathering;
+    if (sim_->colossusFights()) mood.front = sim_->colossusMarches() ? sim_->colossus().at : sim_->colossalField(), mood.soldiers = SOLDIERS_IN_BATTLE;
     npcs_->setMood(mood);
     std::vector<int> lost;
     const DistrictStatus& status = districts_->status(map_.id);
@@ -164,7 +188,7 @@ void Game::submitModel(const std::string& path, Vec3 at, float yaw, float scale,
 
 void Game::submitModel(const std::string& path, const Mat4& xf, float scale, uint32_t flags) {
     const Vec3 at = xf.transformPoint({0, 0, 0});
-    if (length(at - camera_.eye) > MODEL_DRAW_METRES || !camera_.frustum.sphereVisible(at, MODEL_RADIUS * std::max(1.0f, scale))) return;
+    if (length(at - camera_.eye) > (scale >= TITANIC_SCALE ? TITANIC_DRAW_METRES : MODEL_DRAW_METRES) || !camera_.frustum.sphereVisible(at, MODEL_RADIUS * std::max(1.0f, scale))) return;
     const uint32_t generation = meshes_->generation();
     const UploadedGlb* model = pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
@@ -191,6 +215,7 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     shownHouses_.clear();
     fallingPieces_.clear();
     breaches_.clear();
+    breachedBody_ = 0;
     for (const char* piece : FALLING_MODELS) load(modelPath(piece));
     load(modelPath(BREACH_MODEL));
     for (const StructureDef& s : def.structures) {
@@ -200,7 +225,10 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     }
     for (const ColossalPartDef& p : def.colossus.parts) load(modelPath(p.model));
     load(modelPath(def.colossus.shardModel));
-    if (!def.colossus.model.empty()) load(modelPath(def.colossus.model));
+    for (const FigurePiece& piece : def.colossus.figure) load(modelPath(piece.model));
+    if (!def.colossus.riftModel.empty()) load(modelPath(def.colossus.riftModel));
+    for (const char* piece : LEG_PIECES)
+        if (!def.colossus.legs.glides) load(modelPath(def.colossus.legs.model + piece));
     for (const DistrictPhaseDef& phase : def.phases)
         for (const PhaseDressing& d : phase.dressing) load(modelPath(d.model));
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
@@ -287,7 +315,7 @@ void Game::updateRuins(float dt) {
         if (!house.house() || sectors_.buildings()[i] < 0) continue;
         ShownHouse& shown = shownHouses_[i];
         const float target = levelOf(house, status.structures[i]);
-        if (!shown.known) shown = {target, 0, true};
+        if (!shown.known || house.id == def->colossus.vessel) shown = {target, 0, true};
         else if (target < shown.level) collapse(house, shown, target, dt);
         else shown = {std::min(target, shown.level + REBUILD_CLIMB * dt), 0, true};
         if (shown.level >= house.roof || int(cut.size()) >= MAX_RUINS) continue;
@@ -314,7 +342,8 @@ void Game::submitHouse(const StructureDef& house, const StructureStatus& status,
     };
     const bool cleared = state == StructureState::Rebuilding && status.buildStage() > 0;
     if ((state == StructureState::Destroyed && shownHouses_.size() > 0 && level < house.base + STUMP + 2.0f) || (state == StructureState::Rebuilding && !cleared))
-        for (const StructurePiece& piece : house.rubble) place(piece, house.base);
+        for (const StructurePiece& piece : house.rubble)
+            if (length(house.at - Vec2{camera_.eye.x, camera_.eye.z}) < RUBBLE_DRAW_METRES) place(piece, house.base);
     if (!cleared || length(house.at - Vec2{camera_.eye.x, camera_.eye.z}) > SCAFFOLD_DRAW_METRES) return;
     for (const StructurePiece& piece : house.scaffold)
         for (float y = house.base; y < std::min(house.roof, level + SCAFFOLD_AHEAD); y += SCAFFOLD_STOREY * piece.scale) place(piece, y);
@@ -364,10 +393,121 @@ void Game::submitDistrict(float dt) {
             const float drift = d.sway * std::sin(dressingClock_ * 0.8f + float(i) * 1.9f);
             submitModel(modelPath(d.model), {d.at[i].x, sim_->floorAt(d.at[i]) + d.lift + drift, d.at[i].y}, d.yaw + float(i) * 1.3f + d.spin * dressingClock_, d.scale, PBR_LOOMING);
         }
-    if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear();
-    for (const Vec2 at : breaches_) submitModel(modelPath(BREACH_MODEL), {at.x, sim_->floorAt(at), at.y}, at.x, def->colossus.girth * BREACH_MARGIN);
+    if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear(), breachedBody_ = 0;
+    for (const Breach& b : breaches_) submitModel(modelPath(BREACH_MODEL), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
     updateFallingPieces(dt);
     submitColossus(*def, dt);
+}
+
+void Game::tendFootfalls(const ColossalDef& c, const ColossalFight& fight) {
+    if (breachedBody_ != fight.body) {
+        breachedBody_ = fight.body;
+        breaches_.push_back({fight.at, c.girth * BREACH_MARGIN});
+        feetPlanted_.assign(fight.feet.size(), 1);
+    }
+    feetPlanted_.resize(fight.feet.size(), 1);
+    for (size_t i = 0; i < fight.feet.size(); ++i) {
+        const ColossalFoot& foot = fight.feet[i];
+        const bool lands = foot.planted() && !feetPlanted_[i];
+        feetPlanted_[i] = foot.planted() ? 1 : 0;
+        if (!lands) continue;
+        if (breaches_.size() >= MOST_BREACHES) breaches_.erase(breaches_.begin());
+        breaches_.push_back({foot.at, c.legs.foot * FOOTPRINT_MARGIN});
+        const Vec3 at{foot.at.x, foot.floor, foot.at.y};
+        const float distance = length(at - camera_.eye);
+        shake_ = std::min(1.0f, shake_ + FOOTFALL_SHAKE * std::max(0.0f, 1.0f - distance / FOOTFALL_METRES));
+        if (mixer_.enabled()) {
+            PlayParams boom;
+            boom.gain = 1.3f, boom.pitch = 0.35f, boom.maxDist = COLLAPSE_METRES;
+            mixer_.play(int(Sfx::GrenadeBlast), at, boom);
+        }
+        for (int k = 0; k < FOOTFALL_PUFFS && distance < FOOTFALL_DUST_METRES && sparks_.size() < MOST_SPARKS; ++k) {
+            const float angle = 2 * PI * (float(k) + float(fx_.range(0, 1))) / float(FOOTFALL_PUFFS);
+            const Vec3 out{std::sin(angle), 0, std::cos(angle)};
+            sparks_.push_back({at + out * c.legs.foot + Vec3{0, 0.6f, 0}, out * float(fx_.range(3.0, 9.0)) + Vec3{0, float(fx_.range(0.4, 2.4)), 0}, float(fx_.range(1.6, 3.2)), 0,
+                               float(fx_.range(1.0, 2.4)), {0.47f, 0.42f, 0.36f}, false, 0.15f});
+        }
+    }
+}
+
+void Game::submitTitanLegs(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, const std::vector<Vec3>& hips) {
+    const Vec3 ahead{std::sin(boss.anim.yaw), 0, std::cos(boss.anim.yaw)};
+    const bool spider = fight.feet.size() > 2;
+    const float buried = c.vessel.empty() ? fight.sunk : 0.0f;
+    for (size_t i = 0; i < fight.feet.size() && i < hips.size(); ++i) {
+        const ColossalFoot& foot = fight.feet[i];
+        TitanLegStance stance;
+        stance.hip = hips[i];
+        stance.ground = {foot.at.x, foot.floor + foot.lift - buried, foot.at.y};
+        stance.thigh = c.legs.thigh, stance.shin = c.legs.shin, stance.ankle = c.legs.ankle;
+        const Vec3 out{foot.at.x - fight.at.x, 0, foot.at.y - fight.at.y};
+        stance.yaw = spider ? std::atan2(out.x, out.z) : boss.anim.yaw;
+        stance.kneeTowards = spider ? normalize(out) + Vec3{0, 1.4f, 0} : ahead;
+        stance.toeDrop = foot.planted() ? 0.0f : TOE_DROP * std::sin(2 * PI * foot.progress);
+        const TitanLeg leg = bendTitanLeg(stance);
+        const Mat4 placed[] = {leg.thigh, leg.shin, leg.foot};
+        for (size_t k = 0; k < std::size(LEG_PIECES); ++k) submitModel(modelPath(c.legs.model + LEG_PIECES[k]), placed[k], LEG_SPHERE, PBR_LOOMING);
+    }
+}
+
+FigurePose Game::titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const {
+    FigurePose pose;
+    pose.time = dressingClock_;
+    if (fight.strikeIn > 0) pose.windup = 1.0f - fight.strikeIn / std::max(0.1f, fight.strikeOf);
+    pose.raised = fight.channel > 0 ? 1.0f : 0.0f;
+    pose.pace = std::min(1.0f, length(fight.pace) / std::max(1.0f, c.legs.speed));
+    for (size_t i = 0; i < fight.feet.size(); ++i) {
+        const ColossalFoot& foot = fight.feet[i];
+        if (!foot.planted()) pose.gait += (i % 2 == 0 ? 1.0f : -1.0f) * std::sin(PI * foot.progress);
+    }
+    pose.gait = std::clamp(pose.gait, -1.0f, 1.0f) * (boss.alive() ? 1.0f : 0.0f);
+    return pose;
+}
+
+void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) {
+    const Vec2 ahead{std::sin(boss.anim.yaw), std::cos(boss.anim.yaw)}, aside{ahead.y, -ahead.x};
+    Vec2 sway;
+    float raised = 0;
+    for (const ColossalFoot& foot : fight.feet) {
+        if (foot.planted() || c.legs.glides) continue;
+        const float share = std::sin(PI * foot.progress);
+        sway = sway + (fight.at - foot.at) * (SWAY * share / float(fight.feet.size()) * 2.0f);
+        raised = std::max(raised, share);
+    }
+    const float hover = c.legs.glides ? HOVER_BOB * std::sin(dressingClock_ * HOVER_RATE) : STEP_BOB * (raised - 0.5f);
+    const float fall = boss.alive() ? 0.0f : std::min(1.0f, boss.anim.actionTime / TITAN_FALL_SECONDS);
+    const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip * (1.0f - fall * fall), sway.y};
+    const float width = 1.0f - fight.faded * FADED_WIDTH;
+    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, TITAN_TOPPLE * fall * fall)) *
+                      Mat4::scale({width, 1.0f + fight.faded * FADED_STRETCH, width});
+    const std::vector<Mat4> placed = poseFigure(c.figure, root, titanPose(c, fight, boss));
+    for (size_t i = 0; i < placed.size(); ++i) submitModel(modelPath(c.figure[i].model), placed[i], TITANIC_SCALE * 4.0f, PBR_LOOMING);
+    if (c.legs.glides) return;
+    std::vector<Vec3> hips;
+    for (const Vec2 mount : c.legs.mounts) hips.push_back(base + Vec3{aside.x * mount.x + ahead.x * mount.y, 0, aside.y * mount.x + ahead.y * mount.y});
+    submitTitanLegs(c, fight, boss, hips);
+}
+
+void Game::submitRifts(const ColossalDef& c) {
+    if (c.riftModel.empty()) return;
+    for (const auto& [from, to] : sim_->colossalRifts())
+        for (const Vec2 gate : {from, to}) {
+            const Vec3 at{gate.x, sim_->floorAt(gate), gate.y};
+            submitModel(modelPath(c.riftModel), at + Vec3{0, RIFT_LIFT, 0}, dressingClock_ * RIFT_TURN, RIFT_SCALE, PBR_LOOMING);
+            renderer_->dynamicLights.push_back({at + Vec3{0, 3, 0}, 9.0f, Vec3{1.2f, 0.7f, 2.2f}, 0.0f});
+        }
+}
+
+void Game::submitShell(const DistrictDef& def, const ColossalFight& fight, Vec3 from) {
+    const float since = def.colossus.bombardGap - fight.bombardIn;
+    if (fight.bombarded < 0 || since < 0 || since > COLOSSAL_SHELL_SECONDS) return;
+    const StructureDef& house = def.structures[size_t(fight.bombarded)];
+    const float t = since / COLOSSAL_SHELL_SECONDS;
+    const Vec3 to{house.at.x, house.roof, house.at.y};
+    const Vec3 at = from + (to - from) * t + Vec3{0, 4.0f * SHELL_PEAK * t * (1.0f - t), 0};
+    submitModel(modelPath(SHELL_MODEL), Mat4::translate(at) * Mat4::rotate(Quat::axisAngle(normalize(Vec3{1, 0.4f, 0.2f}), since * SHELL_TURN)) * Mat4::scale({SHELL_SCALE, SHELL_SCALE, SHELL_SCALE}), SHELL_SCALE);
+    for (int k = 0; k < SHELL_SMOKE && sparks_.size() < MOST_SPARKS; ++k)
+        sparks_.push_back({at + Vec3{float(fx_.range(-2, 2)), float(fx_.range(-2, 2)), float(fx_.range(-2, 2))}, Vec3{0, 0.4f, 0}, float(fx_.range(1.4, 2.6)), 0, float(fx_.range(1.0, 2.2)), {0.3f, 0.27f, 0.25f}, false, 0.05f});
 }
 
 void Game::submitColossus(const DistrictDef& def, float dt) {
@@ -375,22 +515,19 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
     const Actor* boss = sim_->find(fight.body);
     if (!boss) return;
     const ColossalDef& c = def.colossus;
-    if (c.enemy >= 0 && std::none_of(breaches_.begin(), breaches_.end(), [&](Vec2 b) { return length(b - fight.at) < c.girth; })) breaches_.push_back(fight.at);
-    if (c.enemy >= 0) {
-        Actor figure = *boss;
-        figure.enemy.def = c.enemy;
-        addCharacter(figure, lookOf(figure));
-    } else if (!c.model.empty()) {
-        submitModel(modelPath(c.model), boss->anim.pos, c.yaw, 1.0f);
-    }
+    tendFootfalls(c, fight);
+    submitTitanBody(c, fight, *boss);
     if (!sim_->colossusFights()) return;
     const EncounterStatus& e = districts_->status(map_.id).encounter;
-    const Vec3 chest = boss->anim.pos + Vec3{0, 1.35f * c.scale, 0};
+    const Vec3 chest = boss->anim.pos + Vec3{0, c.legs.hip + CHEST_HEIGHT * c.scale, 0};
+    submitShell(def, fight, chest);
+    submitRifts(c);
     const Vec3 glow = c.enemy >= 0 ? enemyCatalog().factions[size_t(enemyCatalog().enemies[size_t(c.enemy)].faction)].sparks : Vec3{0.4f, 1.6f, 1.8f};
     for (size_t i = 0; i < c.parts.size(); ++i) {
         const ColossalPartDef& p = c.parts[i];
         if (e.parts[i].health <= 0 && p.role != PartRole::Device) continue;
-        const Vec3 foot{p.at.x, sim_->floorAt(p.at), p.at.y};
+        const Vec2 spot = sim_->colossalPartAt(i);
+        const Vec3 foot{spot.x, sim_->floorAt(spot), spot.y};
         submitModel(modelPath(p.model), foot, float(i) * 1.7f, p.role == PartRole::Device ? 1.0f : 1.35f, PBR_LOOMING);
         const bool tethered = (p.role == PartRole::Shield || p.role == PartRole::Mender) && fight.stagger <= 0;
         if (tethered && length(foot - camera_.eye) < TETHER_METRES && fx_.range(0, 1) < TETHER_WISPS * double(std::min(1.0f, dt * 60.0f))) {

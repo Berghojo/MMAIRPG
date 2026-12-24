@@ -63,10 +63,16 @@ void WorldSim::setEnemies(const EnemyCatalog* catalog) {
     clearEnemyGroups();
 }
 
+float WorldSim::streetLevel(Vec2 at) const {
+    const float arrival = map_ ? map_->spawnY : NO_HEIGHT;
+    if (arrival <= NO_HEIGHT || !authoredCol_ || authoredCol_->empty()) return arrival;
+    return std::max(arrival, authoredCol_->terrainHeight(at.x, at.y, arrival));
+}
+
 float WorldSim::floorAt(Vec2 at) const {
     float floor = 0;
     const bool authored = authoredCol_ && !authoredCol_->empty() && map_;
-    if (authored && authoredCol_->groundHeight(at.x, at.y, map_->spawnY, SPAWN_STEP_UP, floor)) return floor;
+    if (authored && authoredCol_->groundHeight(at.x, at.y, streetLevel(at), SPAWN_STEP_UP, floor)) return floor;
     return ground_.height(at.x, at.y, map_ ? map_->spawnY : NO_HEIGHT);
 }
 
@@ -455,7 +461,7 @@ void WorldSim::runAway(Actor& a, const EnemyDef& def, float dt) {
         a.enemy.fleeing = false;
         return;
     }
-    const EventSite& site = eventDefs_->events[size_t(event->def)].sites[size_t(event->site)];
+    const EventSite& site = eventSite(*event);
     const auto corner = [&] { return site.at + site.objectives[size_t(a.enemy.waypoint) % site.objectives.size()]; };
     if (length(corner() - flat(a.anim.pos)) < OBJECTIVE_REACH || a.stuckTime > CORNER_PATIENCE) {
         ++a.enemy.waypoint;

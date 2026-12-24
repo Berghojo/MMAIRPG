@@ -14,6 +14,7 @@ constexpr float FLOOR_SEARCH = 1.35f;
 constexpr float SUNK_INTO_GROUND = 0.6f;
 constexpr float PATCH_LENGTH = 1.6f;
 constexpr float STUMP_HEIGHT = 0.6f;
+constexpr float HEAP_HEIGHT = 1.0f, HEAP_FOOT = 1.4f, HEAP_RUN = 1.35f;
 
 MeshData unitBox() {
     MeshData box;
@@ -23,6 +24,18 @@ MeshData unitBox() {
     for (const auto& f : faces)
         for (const int corner : {0, 2, 1, 0, 3, 2}) box.indices.push_back(uint32_t(f[corner]));
     return box;
+}
+
+MeshData rubbleSlope(const SolidBox& heap) {
+    MeshData slope;
+    const float spread = (heap.height + HEAP_FOOT) * HEAP_RUN;
+    for (int k = 0; k < 8; ++k) {
+        const bool top = (k & 2) != 0;
+        const Vec2 half = top ? heap.half : heap.half + Vec2{spread, spread};
+        slope.vertex({k & 1 ? half.x : -half.x, top ? heap.height : -HEAP_FOOT, k & 4 ? half.y : -half.y}, {0, 1, 0}, 0, 0);
+    }
+    slope.indices = unitBox().indices;
+    return slope;
 }
 
 void addPatches(const StructureDef& def, const SolidBox& box, std::vector<Collider>& out) {
@@ -91,7 +104,13 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
         const StructureDef& s = def->structures[i];
         for (const SolidBox& box : s.solid[size_t(status.structures[i].state())]) {
             const Vec2 at = structurePoint(s, box.at);
-            const Mat4 place = Mat4::translate({at.x, floors_[i] - SUNK_INTO_GROUND, at.y}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, s.yaw)) *
+            const Mat4 turn = Mat4::rotate(Quat::axisAngle({0, 1, 0}, s.yaw));
+            if (s.house() && box.height < HEAP_HEIGHT) {
+                overlay->addMesh(rubbleSlope(box), Mat4::translate({at.x, floors_[i], at.y}) * turn, COL_WALKABLE);
+                addPatches(s, box, obstacles_);
+                continue;
+            }
+            const Mat4 place = Mat4::translate({at.x, floors_[i] - SUNK_INTO_GROUND, at.y}) * turn *
                                Mat4::scale({box.half.x, box.height + SUNK_INTO_GROUND, box.half.y});
             overlay->addMesh(BOX, place, COL_WALKABLE | COL_SOLID);
             addPatches(s, box, obstacles_);

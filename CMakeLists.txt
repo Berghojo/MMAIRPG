@@ -134,7 +134,7 @@ add_library(mm_game_logic STATIC
   game/sim/walker.cpp
   game/content/walker_model.cpp
   game/content/raid_boss_models.cpp
-  game/sim/npc.cpp
+  game/sim/npc.cpp game/sim/npc_battle.cpp
   game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
   game/sim/clip_anim.cpp
@@ -156,9 +156,10 @@ add_library(mm_game_logic STATIC
   game/content/event_defs.cpp
   game/content/district_defs.cpp
   game/sim/district_world.cpp
-  game/sim/colossal_sim.cpp
+  game/sim/colossal_sim.cpp game/sim/colossal_walk.cpp game/sim/boss_navigation.cpp game/sim/open_way.cpp game/sim/reconstruction.cpp game/sim/event_store.cpp game/sim/event_orchestration.cpp game/content/boss_route.cpp
   game/sim/sector_collision.cpp
   game/content/enemy_rig.cpp
+  game/content/titan_legs.cpp game/content/titan_figure.cpp
   game/sim/bots.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp

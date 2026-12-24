@@ -93,6 +93,7 @@ std::string writeSave(const SaveGame& save) {
         out << "]}";
     });
     if (!save.world.empty()) out << ",\n  \"worldTime\": " << int64_t(save.worldTime) << ",\n  \"world\": " << save.world;
+    if (!save.events.empty()) out << ",\n  \"worldEvents\": " << save.events;
     out << "\n}\n";
     return out.str();
 }
@@ -148,6 +149,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         save.worldTime = written && written->kind == mm::JsonVal::Num ? written->num : 0.0;
         save.world = mm::writeJson(*root.get("world"));
     }
+    if (r.has("worldEvents")) save.events = mm::writeJson(*root.get("worldEvents"));
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
     if (problems.size() != before) return false;
     out = std::move(save);

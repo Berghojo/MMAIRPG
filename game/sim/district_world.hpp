@@ -8,10 +8,12 @@
 
 #include "engine/core/json.hpp"
 #include "game/content/district_defs.hpp"
+#include "game/sim/boss_navigation.hpp"
 
 namespace game {
 
-enum class EncounterOutcome : uint8_t { None, Won, Lost, Abandoned };
+enum class EncounterOutcome : uint8_t { None, Won, Lost, Abandoned, Repelled, Expired };
+constexpr bool titanFell(EncounterOutcome o) { return o == EncounterOutcome::Won || o == EncounterOutcome::Repelled; }
 
 struct StructureStatus {
     float integrity = 1;
@@ -19,6 +21,7 @@ struct StructureStatus {
     bool rebuilding = false;
     bool restored = false;
     bool ruined = false;
+    bool warded = false;
 
     StructureState state() const;
     int buildStage() const;
@@ -35,9 +38,10 @@ struct EncounterStatus {
     float health = 1, pressure = 0;
     int stage = 0;
     std::vector<PartStatus> parts;
+    RouteProgress route;
 };
 
-enum class ContributionKind : uint8_t { Damage, Objective, Repair, Presence, Count };
+enum class ContributionKind : uint8_t { Damage, Objective, Repair, Presence, Support, Escort, Interaction, Count };
 constexpr int CONTRIBUTION_KINDS = int(ContributionKind::Count);
 
 struct Contribution {
@@ -57,6 +61,11 @@ struct RewardSummary {
     int xp = 0, coins = 0;
 };
 
+struct EventTally {
+    std::array<int, size_t(EventOutcome::Count)> times{};
+    int total() const;
+};
+
 struct DistrictStatus {
     DistrictPhase phase = DistrictPhase::Normal;
     float progress = 0;
@@ -64,6 +73,7 @@ struct DistrictStatus {
     float elapsed = 0;
     int cycle = 1;
     std::map<std::string, int> flags;
+    std::map<std::string, EventTally> tally;
     std::vector<StructureStatus> structures;
     EncounterStatus encounter;
     EncounterOutcome outcome = EncounterOutcome::None;
@@ -88,6 +98,7 @@ public:
     bool allows(MapId map, const DistrictNeed& need) const;
     bool allows(MapId map, const std::vector<DistrictNeed>& needs) const;
     void apply(MapId map, const Consequence& c);
+    void remember(MapId map, const std::string& event, EventOutcome outcome) { ++status_[size_t(map)].tally[event].times[size_t(outcome)]; }
     void enterPhase(MapId map, DistrictPhase phase);
 
     bool strike(MapId map, int structure, float damage);
@@ -96,6 +107,15 @@ public:
     float influence(MapId map, InfluenceOn on) const;
     EncounterStatus& encounter(MapId map) { return status_[size_t(map)].encounter; }
     void concludeEncounter(MapId map, EncounterOutcome outcome);
+    bool atDestination(MapId map) const;
+    EncounterOutcome victoryHere(MapId map) const { return atDestination(map) ? EncounterOutcome::Won : EncounterOutcome::Repelled; }
+
+    DynamicRouteEvaluator evaluator(MapId map) const;
+    RouteChoice decideRoute(MapId map) const;
+    void depart(MapId map, RouteChoice choice);
+    void arrive(MapId map);
+    void attend(MapId map) { attended_[size_t(map)] = ATTENDANCE_SECONDS; }
+    int trample(MapId map, mm::Vec2 at, float radius);
 
     void credit(MapId map, const std::string& hero, ContributionKind kind, float points);
     std::optional<RewardSummary> claim(MapId map, const std::string& hero);
@@ -105,6 +125,8 @@ public:
     void follow(MapId map, const DistrictStatus& status) { status_[size_t(map)] = status; }
 
 private:
+    static constexpr float ATTENDANCE_SECONDS = 3.0f;
+    void roam(const DistrictDef& def, DistrictStatus& s, float seconds);
     float rollMinutes(const DistrictDef& def, const DistrictStatus& s, DistrictPhase phase) const;
     void step(const DistrictDef& def, DistrictStatus& s, float seconds);
     void begin(const DistrictDef& def, DistrictStatus& s, DistrictPhase phase);
@@ -117,6 +139,7 @@ private:
     const DistrictCatalog* catalog_;
     uint32_t seed_;
     std::array<DistrictStatus, size_t(MAP_COUNT)> status_;
+    std::array<float, size_t(MAP_COUNT)> attended_{};
 };
 
 }

@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "game/sim/formation.hpp"
+#include "game/sim/open_way.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -13,6 +14,13 @@ using namespace mm;
 namespace {
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
+constexpr float LOST_DISTANCE = 45.0f, CATCH_UP_BEHIND = 2.0f;
+constexpr float COURSE_PROGRESS = 1.0f, COURSE_CLOSE = 4.0f, COURSE_STALL = 2.5f, COURSE_REPLAN = 6.0f, WAY_POINT_REACH = 0.7f;
+constexpr float LEVEL_LOOK = 26.0f, LEVEL_STEP = 1.4f;
+constexpr float LEDGE_NEAR = 0.9f, LEDGE_FAR = 1.7f, LEDGE_LOWEST = 0.9f, LEDGE_HIGHEST = 4.6f;
+constexpr float LEAP_PATIENCE = 1.2f, LEAP_STEAM = 30.0f, LEAP_CLEARANCE = 0.6f;
+constexpr float EDGE_LOOK = 1.6f, EDGE_DROP = 4.0f;
+constexpr int COMPANION_WAY_CELLS = 9000;
 constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
 Vec2 norm(Vec2 v) {
@@ -21,7 +29,105 @@ Vec2 norm(Vec2 v) {
 }
 }  // namespace
 
-Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
+bool WorldSim::stalled(Actor& a, Vec2 goal) const {
+    BotCourse& c = a.course;
+    const float distance = length(goal - flat(a.anim.pos));
+    c.nearest += length(goal - c.goal);
+    c.goal = goal;
+    if (distance < c.nearest - COURSE_PROGRESS || distance < COURSE_CLOSE || a.anim.time < c.since) {
+        c.nearest = distance;
+        c.since = a.anim.time;
+    }
+    return a.anim.time - c.since > COURSE_STALL && a.anim.time >= c.replan;
+}
+
+void WorldSim::planWay(Actor& a, Vec2 goal) const {
+    if (!authoredCol_ || authoredCol_->empty()) return;
+    OpenWayLimits limits;
+    if (a.id != actors_[0].id) limits.mostCells = COMPANION_WAY_CELLS;
+    a.course.way = findOpenWay(*authoredCol_, a.anim.pos, goal, limits);
+    a.course.next = 0;
+    a.course.replan = a.anim.time + COURSE_REPLAN;
+    a.course.since = a.anim.time;
+}
+
+bool WorldSim::targetOnOtherLevel(const Actor& a) const {
+    if (a.anim.time < a.course.replan) return false;
+    const auto target = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == a.target; });
+    if (target == actors_.end() || target->anim.airborne || dist2d(a, *target) > LEVEL_LOOK) return false;
+    return std::abs(target->anim.pos.y - a.anim.pos.y) > LEVEL_STEP;
+}
+
+bool WorldSim::edgeAhead(const Actor& a, Vec2 course) const {
+    if (!authoredCol_ || authoredCol_->empty() || a.anim.airborne) return false;
+    const Vec2 ahead = flat(a.anim.pos) + course * EDGE_LOOK;
+    return ground_.height(ahead.x, ahead.y, a.anim.pos.y) < a.anim.pos.y - EDGE_DROP;
+}
+
+Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
+    BotCourse& c = a.course;
+    if (stalled(a, goal) || (c.way.empty() && targetOnOtherLevel(a))) planWay(a, goal);
+    const Vec2 me = flat(a.anim.pos);
+    while (c.next < c.way.size() && length(c.way[c.next] - me) < WAY_POINT_REACH) ++c.next;
+    if (c.next < c.way.size()) return norm(c.way[c.next] - me);
+    c.way.clear();
+    c.next = 0;
+    const Vec2 course = steer(a, goal);
+    if (!edgeAhead(a, course)) return course;
+    if (a.anim.time < c.replan) return {0, 0};
+    planWay(a, goal);
+    return c.way.empty() ? Vec2{0, 0} : norm(c.way.front() - me);
+}
+
+bool WorldSim::catchUp(Actor& a) {
+    const Actor& leader = actors_[0];
+    if (a.id == leader.id || !leader.alive() || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
+    const Vec2 behind = flat(leader.anim.pos) - Vec2{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)} * CATCH_UP_BEHIND;
+    const Vec2 spot = walkable(leader, behind.x, behind.y) ? behind : flat(leader.anim.pos);
+    a.anim.pos = {spot.x, leader.anim.pos.y, spot.y};
+    a.anim.velocity = {0, 0};
+    a.course = {};
+    return true;
+}
+
+bool WorldSim::ledgeTowards(const Actor& a, Vec2 course, float& top) const {
+    for (const float reach : {LEDGE_NEAR, LEDGE_FAR}) {
+        const Vec2 at = flat(a.anim.pos) + course * reach;
+        if (!authoredCol_->groundHeight(at.x, at.y, a.anim.pos.y, LEDGE_HIGHEST, top)) continue;
+        if (top - a.anim.pos.y > LEDGE_LOWEST) return true;
+    }
+    return false;
+}
+
+void WorldSim::leapLedge(Actor& a, Intent& in) const {
+    BotCourse& c = a.course;
+    if (!authoredCol_ || authoredCol_->empty() || a.instance) return;
+    const auto target = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == a.target; });
+    const bool targetAbove = target != actors_.end() && target->anim.pos.y > a.anim.pos.y + LEVEL_STEP && dist2d(a, *target) < LEVEL_LOOK;
+    const Vec2 course = norm((targetAbove ? flat(target->anim.pos) : c.goal) - flat(a.anim.pos));
+    if (!a.anim.airborne) {
+        float top = 0;
+        const bool waiting = a.anim.time - c.since > LEAP_PATIENCE && length(in.move) > 0;
+        c.ledge = (targetAbove || waiting) && a.steam > LEAP_STEAM && ledgeTowards(a, course, top) ? top : NO_LEDGE;
+        in.jump = c.ledge > NO_LEDGE;
+    }
+    if (c.ledge <= NO_LEDGE) return;
+    in.move = course;
+    in.jumpHeld = a.anim.pos.y < c.ledge + LEAP_CLEARANCE;
+    in.attack = false;
+    in.skill = -1;
+    c.way.clear();
+    c.next = 0;
+}
+
+Intent WorldSim::botIntent(Actor& a, float dt) {
+    if (catchUp(a)) return {};
+    Intent in = decide(a, dt);
+    leapLedge(a, in);
+    return in;
+}
+
+Intent WorldSim::decide(Actor& a, float /*dt*/) {
     Intent in;
     const ClassDef& cd = classDef(a.cls);
     const Actor& leader = actors_[0];
@@ -36,14 +142,14 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     Vec2 enemyCentre{0, 0}, partyCentre{0, 0};
     int enemies = 0, near = 0, members = 0;
     for (Actor& o : actors_) {
-        if (!o.alive() || o.instance != a.instance) continue;
+        if (!o.reachable() || o.instance != a.instance) continue;
         if (o.faction == a.faction) {
             if (o.slot < 0) continue;
             if (o.id != a.id && classDef(o.cls).role == PartyRole::Tank && !tank) tank = &o;
             if (o.id != a.id) partyCentre = partyCentre + flat(o.anim.pos), ++members;
             continue;
         }
-        if (o.colossal == COLOSSAL_BODY && colossusGuarded()) continue;
+        if (o.colossal == COLOSSAL_FOOT && colossusGuarded()) continue;
         const bool fighting = o.engaged || o.target != 0 || !o.threat.empty();
         if (!fighting || dist2d(o, leader) > (o.colossal == NOT_COLOSSAL ? 24.0f : COLOSSAL_FIGHT_RANGE)) continue;
         ++enemies;
@@ -184,7 +290,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         in.sprint = true;
         return in;
     }
-    if (raidPositioning(a, in) || colossalErrand(a, in)) return in;
+    if (raidPositioning(a, in) || followColossus(a, in) || colossalErrand(a, in)) return in;
 
     // ---- positioning
     const Vec2 leaderPos = flat(leader.anim.pos);
@@ -194,7 +300,7 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
         Vec2 goal;
         if (cd.role == PartyRole::Tank) {
             // stand on the far side of the enemy: it turns its back (and its cleaves) away from the group
-            const Vec2 away = girth > 0 && district() ? norm(district()->heart - fp) : norm(fp - partyCentre);
+            const Vec2 away = girth > 0 && district() ? norm(colossalField() - fp) : norm(fp - partyCentre);
             goal = fp + (length(away) > 0 ? away : norm(me - fp)) * reach;
         } else if (cd.role == PartyRole::Healer && staffTime) {
             const Vec2 side = norm(me - fp);  // staff reach: a little further out than the blades
@@ -243,10 +349,6 @@ Intent WorldSim::botIntent(Actor& a, float /*dt*/) {
     Vec2 goal = leaderPos - fwd * spot.back + right * spot.side;
     if (!walkable(a, goal.x, goal.y)) goal = leaderPos - fwd * 1.0f;
     const float dist = length(goal - me);
-    if (dist > 45.0f) {  // hopelessly stuck behind geometry: catch up
-        a.anim.pos = {goal.x, ground_.height(goal.x, goal.y), goal.y};
-        return in;
-    }
     in.move = botMove(a, goal, 0.6f);
     in.sprint = dist > 9.0f;
     return in;

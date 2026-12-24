@@ -115,6 +115,7 @@ struct Npc {
     // guards in combat: actor in WorldSim (0 = none)
     int actorId = 0;
     float attackCooldown = 0, downTime = 0;
+    bool fallen = false, drafted = false;
     // AI LOD (0 near: full rate + avoidance, 1 mid, 2 far)
     uint8_t lod = 0;
     float thinkTimer = 0;
@@ -221,9 +222,13 @@ public:
         float alarm = 0;
         float gathering = 0;
         float gatherRadius = 24;
+        mm::Vec2 front;
+        int soldiers = 0;
     };
     void setMood(const TownMood& mood) { mood_ = mood; }
     void closeBuildings(std::vector<int> buildings);
+    int casualties() const { return casualties_; }
+    int soldiersFighting() const;
 
     const std::vector<Npc>& npcs() const { return npcs_; }
     std::vector<Npc>& npcs() { return npcs_; }
@@ -259,6 +264,7 @@ private:
         mm::Vec2 pos, vel;
         float yaw;
         bool alive;
+        float girth = 0;
     };
     struct Noise {
         mm::Vec2 pos;   // where the trouble is
@@ -274,6 +280,13 @@ private:
     void move(size_t i, float dt);
     void emitBark(Npc& n, NpcTrigger t, int other, float hour);
     void syncGuard(Npc& n, WorldSim& world, float dt);
+    void fall(Npc& n, WorldSim& world);
+    void strikeDown(WorldSim& world);
+    void tendFallen(Npc& n, float dt);
+    void muster(float dt);
+    bool draft(Npc& n);
+    bool marchToFront(Npc& n, float hour);
+    float nearestPlayer(mm::Vec2 at) const;
     int randomPoi(const Npc& n, CityNav::PoiKind kind, uint32_t salt, float maxDist = 1e9f) const;
     mm::Vec2 standPoint(const Npc& n, int poi, float& yaw) const;
     uint32_t roll(const Npc& n, uint32_t salt) const;
@@ -321,7 +334,8 @@ private:
     NpcMind* mind_ = &rules_;
     NpcProfile profile_;
     uint64_t tick_ = 0;
-    float bubbleClock_ = 0;
+    float bubbleClock_ = 0, musterClock_ = 0;
+    int casualties_ = 0;
     size_t bubbleInner_ = 0;  // nodes of scratchNodes_ within the inner ring plus its spawn slack
     float hour_ = 12;
     int nextId_ = 1;

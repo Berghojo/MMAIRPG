@@ -64,7 +64,10 @@ bool Game::startEventNearby(const std::string& id) {
     if (def < 0 || catalog->events[size_t(def)].map != map_.info().key) return false;
     Actor& p = sim_->player();
     const int site = sim_->nearestEventSite(def, {p.anim.pos.x, p.anim.pos.z});
-    const Vec2 at = catalog->events[size_t(def)].sites[size_t(site)].at;
+    const DistrictDef* district = sim_->district();
+    const EventDef& event = catalog->events[size_t(def)];
+    if (event.sites.empty() && !district) return false;
+    const Vec2 at = event.sites.empty() ? district->structures[size_t(site)].yard.at : event.sites[size_t(site)].at;
     const Vec2 spot = sim_->findSpawn(at.x, at.y - VIEWING_DISTANCE);
     p.anim.pos = {spot.x, sim_->floorAt(spot), spot.y};
     p.anim.yaw = 0;
@@ -79,7 +82,7 @@ void Game::submitEventProps() {
     for (const WorldEvent& e : sim_->worldEvents()) {
         const EventDef& def = catalog->events[size_t(e.def)];
         if (def.prop.empty()) continue;
-        const EventSite& site = def.sites[size_t(e.site)];
+        const EventSite& site = sim_->eventSite(e);
         const std::string path = propPath(def.prop);
         auto place = [&](Vec2 at, float yaw) { submitModel(path, {at.x, sim_->floorAt(at), at.y}, yaw, 1.0f); };
         const EventGoal goal = def.stages[size_t(e.stage)].goal;
@@ -87,15 +90,15 @@ void Game::submitEventProps() {
         if (goal == EventGoal::Collect || goal == EventGoal::Work || goal == EventGoal::Deliver) {
             for (size_t i = 0; i < e.items.size(); ++i)
                 if (!e.turned[i]) place(e.items[i], float(i));
-                else if (goal == EventGoal::Deliver) place(site.at + Vec2{std::sin(float(i) * 2.1f), std::cos(float(i) * 2.1f)} * STACKED_REACH, float(i));
+                else if (goal == EventGoal::Deliver) place(sim_->eventFocus(e) + Vec2{std::sin(float(i) * 2.1f), std::cos(float(i) * 2.1f)} * STACKED_REACH, float(i));
         } else if (goal == EventGoal::Hold || goal == EventGoal::Jump) {
-            place(site.at, 0);
+            place(sim_->eventFocus(e), 0);
         } else if (!site.path.empty()) {
             const Vec2 at = sim_->eventFocus(e);
             const Vec2 heading = site.at + site.path.back() - at;
             place(at, std::atan2(heading.x, heading.y));
         } else {
-            for (const Vec2& o : site.objectives) place(site.at + o, 0);
+            for (size_t i = 0; i < site.objectives.size(); ++i) place(sim_->eventObjective(e, i), 0);
         }
     }
 }
@@ -114,13 +117,13 @@ void Game::drawEventMarkers(const hud::Kit& K) {
     };
     for (const WorldEvent& e : sim_->worldEvents()) {
         const EventDef& def = catalog->events[size_t(e.def)];
-        const EventSite& site = def.sites[size_t(e.site)];
+        const EventSite& site = sim_->eventSite(e);
         const EventStage& stage = def.stages[size_t(e.stage)];
         const EventGoal goal = stage.goal;
         if (goal == EventGoal::Valves) {
-            for (size_t i = 0; i < e.turned.size(); ++i) mark(site.at + site.objectives[i], e.turned[i] ? "ERLEDIGT" : labelOr(stage.marker, "VENTIL"), e.turned[i] ? hud::GOOD : hud::GOLD);
+            for (size_t i = 0; i < e.turned.size(); ++i) mark(sim_->eventObjective(e, i), e.turned[i] ? "ERLEDIGT" : labelOr(stage.marker, "VENTIL"), e.turned[i] ? hud::GOOD : hud::GOLD);
         } else if (goal == EventGoal::Defend) {
-            for (const Vec2& o : site.objectives) mark(site.at + o, labelOr(stage.marker, "SCHUETZEN"), hud::GOLD);
+            for (size_t i = 0; i < site.objectives.size(); ++i) mark(sim_->eventObjective(e, i), labelOr(stage.marker, "SCHUETZEN"), hud::GOLD);
         } else if (goal == EventGoal::Escort) {
             mark(sim_->eventFocus(e), labelOr(stage.marker, "WAGEN"), hud::GOLD);
         } else if (goal == EventGoal::Collect) {
@@ -135,7 +138,7 @@ void Game::drawEventMarkers(const hud::Kit& K) {
         } else if (goal == EventGoal::Deliver) {
             for (size_t i = 0; i < e.items.size(); ++i)
                 if (!e.turned[i] && !e.carriers[i]) mark(e.items[i], labelOr(stage.marker, "AUFNEHMEN"), hud::GOLD);
-            mark(site.at, "HIERHER BRINGEN", hud::STEAM);
+            mark(sim_->eventFocus(e), "HIERHER BRINGEN", hud::STEAM);
         } else if (goal == EventGoal::Hold) {
             mark(sim_->eventFocus(e), labelOr(stage.marker, "BEWACHEN"), hud::GOLD);
         } else if (goal == EventGoal::Jump) {

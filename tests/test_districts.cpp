@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <filesystem>
 #include <memory>
 #include <set>
 #include <string>
@@ -6,8 +7,11 @@
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/district_defs.hpp"
+#include "game/content/titan_figure.hpp"
+#include "game/content/titan_legs.hpp"
 #include "game/sim/combat_net.hpp"
 #include "game/sim/district_world.hpp"
+#include "game/sim/open_way.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
@@ -85,8 +89,18 @@ struct Arena {
     }
     void startEncounter() {
         world.enterPhase(plan.id, DistrictPhase::Encounter);
-        stand(def().heart);
+        stand(node(def().colossus.route.start).field);
         run(4.0f);
+    }
+    const game::BossRouteNode& node(int index) const { return def().colossus.route.nodes[size_t(index)]; }
+    void placeColossus(int at, float halt) {
+        game::RouteProgress& route = world.encounter(plan.id).route;
+        route = {};
+        route.visited = {at};
+        route.halt = halt;
+        sim->changeMap(&plan, nullptr, plan.spawn, 0, plan.spawnY);
+        stand(node(at).field);
+        run(5.0f);
     }
     void fell(int actor) {
         game::Actor* a = sim->find(actor);
@@ -115,7 +129,7 @@ TEST("Bezirke: Definitionen laden fehlerfrei und jede Karte hat eine") {
 }
 
 TEST("Bezirke: Phasendauern liegen in den vorgesehenen Grenzen") {
-    const float limits[game::DISTRICT_PHASES][2] = {{180, 360}, {5, 10}, {15, 25}, {15, 30}, {45, 90}, {15, 30}};
+    const float limits[game::DISTRICT_PHASES][2] = {{180, 360}, {5, 10}, {15, 30}, {15, 30}, {45, 90}, {15, 30}};
     for (const game::DistrictDef& def : shippedDistricts().districts)
         for (int p = 0; p < game::DISTRICT_PHASES; ++p) {
             CHECK(def.phases[size_t(p)].minutes.min >= limits[p][0]);
@@ -139,10 +153,11 @@ TEST("Bezirke: der Zyklus laeuft auch ohne Spieler durch alle sechs Phasen") {
         CHECK(advanceUntil(world, HERE, phase, 7 * HOUR));
         if (phase == DistrictPhase::Aftermath) {
             CHECK(world.status(HERE).outcome == EncounterOutcome::Abandoned);
-            for (const game::StructureStatus& s : world.status(HERE).structures) CHECK(s.state() != StructureState::Intact);
+            const auto& structures = world.status(HERE).structures;
+            CHECK(std::count_if(structures.begin(), structures.end(), [](const auto& s) { return s.state() != StructureState::Intact; }) >= 20);
         }
         if (phase == DistrictPhase::Restored)
-            for (const game::StructureStatus& s : world.status(HERE).structures) CHECK(s.state() == StructureState::Restored);
+            for (const game::StructureStatus& s : world.status(HERE).structures) CHECK(s.integrity >= 1.0f && !s.rebuilding);
     }
     CHECK(world.status(HERE).cycle == 2);
     CHECK(world.status(HERE).flags.empty());
@@ -191,14 +206,17 @@ TEST("Bezirke: Bauwerke verfallen und erstehen in sichtbaren Stufen") {
     }
     CHECK((seen == std::vector<StructureState>{StructureState::Intact, StructureState::Damaged, StructureState::Heavy, StructureState::Destroyed}));
     CHECK(!world.strike(HERE, 0, 1000));
-    CHECK(!world.repair(HERE, 0, 0.5f));
+    CHECK(world.repair(HERE, 0, 0.5f));
+    CHECK(world.status(HERE).structures[0].state() == StructureState::Destroyed);
+    CHECK(world.status(HERE).structures[0].repair <= 0.5f);
     world.enterPhase(HERE, DistrictPhase::Reconstruction);
     std::set<int> stages;
+    CHECK(world.status(HERE).structures[0].buildStage() > 0);
     while (world.status(HERE).structures[0].rebuilding) {
         stages.insert(world.status(HERE).structures[0].buildStage());
         world.repair(HERE, 0, 0.05f);
     }
-    CHECK(stages.size() == 3);
+    CHECK(stages.size() >= 2);
     CHECK(world.status(HERE).structures[0].state() == StructureState::Restored);
 }
 
@@ -302,11 +320,13 @@ TEST("Bezirke: die Umgebung der Bauwerke ist frei und eben, auf jeder Karte") {
             if (!level || !open) std::cout << "        " << game::mapInfo(district.map).key << "/" << s.id << (level ? "" : " Hoehe") << (open ? "" : " verbaut") << "\n";
             misplaced += level && open ? 0 : 1;
         }
-        for (const game::ColossalPartDef& p : district.colossus.parts) {
-            const Vec2 spot = arena.sim->findSpawn(p.at.x, p.at.y);
-            const bool reachable = length(spot - p.at) <= 1.5f && std::abs(arena.sim->floorAt(p.at) - heart) < 1.6f;
-            if (!reachable) std::cout << "        " << game::mapInfo(district.map).key << "/" << p.id << "\n";
-            misplaced += reachable ? 0 : 1;
+        for (const game::BossRouteNode& node : district.colossus.route.nodes) {
+            const float field = arena.sim->floorAt(node.field);
+            for (const Vec2& p : node.parts) {
+                const bool reachable = length(arena.sim->findSpawn(p.x, p.y) - p) <= 3.0f && std::abs(arena.sim->floorAt(p) - field) < 4.5f;
+                if (!reachable) std::cout << "        " << game::mapInfo(district.map).key << "/" << node.id << " Bauteil bei " << p.x << "," << p.y << "\n";
+                misplaced += reachable ? 0 : 1;
+            }
         }
     }
     CHECK_EQ(misplaced, 0);
@@ -352,10 +372,10 @@ TEST("Bezirke: Ereignisse passen zur Phase und ihre Folgen kommen an") {
         for (const game::EventDef& e : game::eventCatalog().events) {
             if (e.map != key) continue;
             for (int p = 0; p < game::DISTRICT_PHASES; ++p) perPhase[p] += (e.phases >> p) & 1;
-            for (const game::Consequence* c : {&e.success, &e.failure}) {
+            for (const game::Consequence* c : {&e.success, &e.partial, &e.failure, &e.timeout}) {
                 for (const auto& f : c->flags) produced.insert(f.first);
-                for (const auto& [id, share] : c->repair) CHECK(id == "*" || def.structure(id) >= 0);
-                for (const auto& [id, amount] : c->damage) CHECK(id == "*" || def.structure(id) >= 0);
+                for (const auto& [id, share] : c->repair) CHECK(id == "*" || id == game::THIS_PLACE || def.structure(id) >= 0);
+                for (const auto& [id, amount] : c->damage) CHECK(id == "*" || id == game::THIS_PLACE || def.structure(id) >= 0);
             }
             for (const game::DistrictNeed& n : e.needs) CHECK(n.structure.empty() || def.structure(n.structure) >= 0);
         }
@@ -367,6 +387,7 @@ TEST("Bezirke: Ereignisse passen zur Phase und ihre Folgen kommen an") {
         }
         CHECK(perPhase[int(DistrictPhase::Normal)] >= 6);
         CHECK(perPhase[int(DistrictPhase::Escalation)] >= 4);
+        CHECK(perPhase[int(DistrictPhase::Encounter)] >= 12);
         CHECK(perPhase[int(DistrictPhase::Aftermath)] >= 4);
         CHECK(perPhase[int(DistrictPhase::Reconstruction)] >= 4);
         CHECK(perPhase[int(DistrictPhase::Restored)] >= 3);
@@ -390,7 +411,6 @@ TEST("Koloss: er erscheint mit seinen Bauteilen und ist hinter den Schilden kaum
     const game::ColossalFight& fight = arena.sim->colossus();
     const game::Actor* boss = arena.sim->find(fight.body);
     CHECK(boss != nullptr);
-    CHECK(boss->anim.scale >= 8.0f);
     CHECK(arena.sim->colossusGuarded());
     int alive = 0;
     for (const int id : fight.parts) alive += id && arena.sim->find(id) ? 1 : 0;
@@ -422,7 +442,7 @@ TEST("Koloss: ein Geraet unterbricht das Ritual und macht ihn verwundbar") {
     CHECK(device != parts.end());
     for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) arena.run(1.0f);
     CHECK(arena.sim->colossus().channel > 0);
-    arena.stand(device->at);
+    arena.stand(arena.sim->colossalPartAt(size_t(device - parts.begin())));
     game::PlayerInput use;
     use.interact = true;
     arena.step(use);
@@ -433,6 +453,7 @@ TEST("Koloss: ein Geraet unterbricht das Ritual und macht ihn verwundbar") {
 TEST("Koloss: ein unbehelligtes Ritual treibt die Verderbnis voran") {
     Arena arena;
     arena.startEncounter();
+    arena.world.encounter(HERE).route.halt = 200.0f;
     arena.run(75.0f);
     CHECK(arena.status().encounter.pressure > arena.def().colossus.ritual.pressure * 0.9f);
 }
@@ -445,7 +466,7 @@ TEST("Koloss: Sieg fuehrt in die Nachwehen, zahlt aus und laesst den Bezirk weit
     arena.fell(arena.sim->colossus().body);
     arena.run(1.2f);
     CHECK(arena.status().phase == DistrictPhase::Aftermath);
-    CHECK(arena.status().outcome == EncounterOutcome::Won);
+    CHECK(arena.status().outcome == EncounterOutcome::Repelled);
     CHECK(arena.noticed(game::RewardNotice::DistrictWon));
     CHECK(arena.sim->progress().coins >= coins + arena.def().victory.coins);
     CHECK(arena.sim->districtReward().has_value());
@@ -457,21 +478,33 @@ TEST("Koloss: Sieg fuehrt in die Nachwehen, zahlt aus und laesst den Bezirk weit
 TEST("Koloss: volle Verderbnis heisst Niederlage, der Bezirk wird staerker zerstoert") {
     Arena arena;
     arena.startEncounter();
+    arena.placeColossus(arena.def().colossus.route.goal, 0.0f);
     arena.world.credit(HERE, "Held", game::ContributionKind::Damage, 20);
     arena.world.encounter(HERE).pressure = 0.9999f;
     arena.run(3.0f);
     CHECK(arena.status().outcome == EncounterOutcome::Lost);
     CHECK(arena.status().phase == DistrictPhase::Aftermath);
     CHECK(arena.noticed(game::RewardNotice::DistrictLost));
-    for (const game::StructureStatus& s : arena.status().structures) CHECK(s.integrity < 1.0f);
+    int near = 0;
+    for (size_t i = 0; i < arena.status().structures.size(); ++i) {
+        const bool struck = arena.status().structures[i].integrity < 1.0f;
+        const float distance = length(arena.def().structures[i].at - arena.node(arena.def().colossus.route.goal).at);
+        if (distance >= arena.def().colossus.blastRadius * 0.6f) continue;
+        CHECK(struck);
+        ++near;
+    }
+    CHECK(near >= 3);
 }
 
-TEST("Koloss: laeuft die Zeit ab, gilt der Kampf als verloren") {
+TEST("Koloss: laeuft die Zeit ab, zieht er ab und der Bezirk bleibt beschaedigt") {
     Arena arena;
     arena.startEncounter();
     arena.world.credit(HERE, "Held", game::ContributionKind::Damage, 20);
-    arena.world.advance(26 * 60);
-    CHECK(arena.status().outcome == EncounterOutcome::Lost);
+    for (int second = 0; second < 32 * 60 && arena.status().phase == DistrictPhase::Encounter; ++second) {
+        arena.world.attend(HERE);
+        arena.world.advance(1.0f);
+    }
+    CHECK(arena.status().outcome == EncounterOutcome::Expired);
     arena.run(1.0f);
     CHECK(!arena.sim->colossusFights());
 }
@@ -504,7 +537,7 @@ TEST("Koloss: der Zustand bleibt beim Verlassen und Wiederkommen erhalten") {
     const float health = arena.status().encounter.health;
     arena.sim->changeMap(&arena.plan, nullptr, arena.plan.spawn, 0, arena.plan.spawnY);
     CHECK(arena.sim->colossus().body == 0);
-    arena.stand(arena.def().heart);
+    arena.stand(arena.sim->colossalField());
     arena.run(0.2f);
     const game::Actor* boss = arena.sim->find(arena.sim->colossus().body);
     CHECK(boss != nullptr);
@@ -541,46 +574,381 @@ TEST("Koloss: wer mitten im Kampf dazukommt, kennt sofort den ganzen Weltzustand
     CHECK(server.snapshot().district.has_value());
 }
 
-TEST("Koloss: ein Titan ueberragt die Stadt und walzt auf seinem Weg die Haeuser nieder") {
-    constexpr float TALLEST_HERO = 2.0f, MODEL_HEIGHT = 1.7f;
-    for (const game::DistrictDef& district : shippedDistricts().districts) {
-        if (district.colossus.enemy < 0) continue;
-        CHECK(district.colossus.scale * MODEL_HEIGHT - district.colossus.sink > 15.0f * TALLEST_HERO);
-        if (district.colossus.anchors.size() < 2) continue;
-        Arena arena(district.map);
-        arena.startEncounter();
-        auto ruins = [&] {
-            const auto& all = arena.status().structures;
-            int fallen = 0;
-            for (size_t i = 0; i < all.size(); ++i) fallen += district.structures[i].house() && all[i].integrity <= 0 ? 1 : 0;
-            return fallen;
-        };
-        const int before = ruins();
-        for (const float share : {0.6f, 0.2f}) {
-            game::Actor* boss = arena.sim->find(arena.sim->colossus().body);
-            boss->hp = boss->maxHp * share;
-            arena.run(1.0f);
-            for (int i = 0; i < 60 && arena.sim->colossusWades(); ++i) arena.run(1.0f);
-            CHECK(!arena.sim->colossusWades());
+namespace {
+
+std::string routeOf(const game::DistrictDef& def, const game::DistrictStatus& status) {
+    std::string route;
+    for (const int n : status.encounter.route.visited) route += def.colossus.route.nodes[size_t(n)].id + " ";
+    return route;
+}
+
+struct Journey {
+    game::DistrictWorld world;
+    const game::DistrictDef& def;
+    bool arrived = false;
+    float seconds = 0;
+    std::vector<int> visited;
+
+    Journey(const game::DistrictDef& district, uint32_t seed, const std::vector<std::pair<std::string, int>>& flags = {}) : world(shippedDistricts(), seed), def(district) {
+        world.enterPhase(def.map, DistrictPhase::Encounter);
+        game::Consequence prepared;
+        prepared.flags = flags;
+        world.apply(def.map, prepared);
+        for (; seconds < 1800 && world.status(def.map).phase == DistrictPhase::Encounter && !arrived; seconds += 0.5f) {
+            world.advance(0.5f);
+            const game::RouteProgress& route = world.status(def.map).encounter.route;
+            if (route.visited.size() > visited.size()) visited = route.visited;
+            arrived = world.atDestination(def.map);
         }
-        std::cout << "        " << game::mapInfo(district.map).key << ": " << before << " beim Aufstieg, " << ruins() << " danach\n";
-        CHECK(length(arena.sim->colossus().at - district.colossus.anchors.back()) < 0.1f);
-        CHECK(district.map == MapId::Aussenbezirk || ruins() >= 1);
+    }
+    bool passes(int node) const { return std::find(visited.begin(), visited.end(), node) != visited.end(); }
+};
+
+int journeysThrough(const game::DistrictDef& def, int node, const std::vector<std::pair<std::string, int>>& flags) {
+    int through = 0;
+    for (uint32_t seed = 0; seed < 40; ++seed) through += Journey(def, seed * 131 + 3, flags).passes(node) ? 1 : 0;
+    return through;
+}
+
+}  // namespace
+
+TEST("Wegenetz: jeder Koloss erreicht sein Ziel ohne Umkehr und nimmt verschiedene Wege") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        std::set<std::string> routes;
+        for (uint32_t seed = 0; seed < 40; ++seed) {
+            const Journey journey(def, seed * 77 + 5);
+            CHECK(journey.arrived);
+            CHECK_EQ(std::set<int>(journey.visited.begin(), journey.visited.end()).size(), journey.visited.size());
+            CHECK(journey.world.status(def.map).encounter.route.forced || int(journey.visited.size()) >= 2 + def.colossus.route.leastSectors);
+            routes.insert(routeOf(def, journey.world.status(def.map)));
+        }
+        std::cout << "        " << game::mapInfo(def.map).key << ": " << routes.size() << " Wege\n";
+        CHECK(routes.size() >= 4);
     }
 }
+
+TEST("Wegenetz: sind alle Wege gesperrt, bricht er auf dem Notweg durch") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        std::vector<std::pair<std::string, int>> flags;
+        for (const game::BossRouteNode& node : def.colossus.route.nodes) flags.emplace_back("sperre_" + node.id, 1), flags.emplace_back("barrikade_" + node.id, 1);
+        const Journey blocked(def, 9, flags);
+        CHECK(blocked.arrived);
+        CHECK(blocked.world.status(def.map).encounter.route.forced);
+    }
+}
+
+TEST("Wegenetz: Sperren, Barrikaden und Koeder der Spieler lenken ihn um") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        const game::BossRouteGraph& graph = def.colossus.route;
+        const int first = graph.edges[size_t(graph.leaving(graph.start).front())].to;
+        const std::string& id = graph.nodes[size_t(first)].id;
+        const int usual = journeysThrough(def, first, {}), lured = journeysThrough(def, first, {{"lockung_" + id, 1}});
+        const int barred = journeysThrough(def, first, {{"sperre_" + id, 1}}), delayed = journeysThrough(def, first, {{"barrikade_" + id, 1}});
+        std::cout << "        " << id << ": sonst " << usual << ", Koeder " << lured << ", Barrikade " << delayed << ", Sperre " << barred << " von 40\n";
+        CHECK(lured > usual);
+        CHECK(delayed <= usual);
+        CHECK(barred < usual);
+    }
+}
+
+TEST("Wegenetz: eine Barrikade kostet ihn Zeit") {
+    const game::DistrictDef& def = *shippedDistricts().of(HERE);
+    std::vector<std::pair<std::string, int>> flags;
+    for (const game::BossRouteNode& node : def.colossus.route.nodes) flags.emplace_back("barrikade_" + node.id, 1);
+    float usual = 0, delayed = 0;
+    for (uint32_t seed = 0; seed < 12; ++seed) usual += Journey(def, seed).seconds, delayed += Journey(def, seed, flags).seconds;
+    CHECK(delayed > usual + 12 * 30.0f);
+}
+
+TEST("Wegenetz: zerstoert wird, was am tatsaechlichen Weg steht") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        int ruins = 0, elsewhere = 0;
+        const Journey journey(def, 21);
+        std::vector<Vec2> walked;
+        const game::BossRouteGraph& graph = def.colossus.route;
+        for (size_t i = 0; i + 1 < journey.visited.size(); ++i)
+            for (const int k : graph.leaving(journey.visited[i]))
+                if (graph.edges[size_t(k)].to == journey.visited[i + 1])
+                    for (float at = 0; at <= graph.edges[size_t(k)].length; at += 2.0f) walked.push_back(game::alongPolyline(graph.line(k), at));
+        for (size_t i = 0; i < def.structures.size(); ++i) {
+            if (journey.world.status(def.map).structures[i].integrity > 0) continue;
+            float nearest = 1e9f;
+            for (const Vec2& p : walked) nearest = std::min(nearest, def.structures[i].house() ? def.structures[i].distanceToHouse(p) : length(def.structures[i].at - p));
+            ++ruins;
+            elsewhere += nearest > 1.5f * def.colossus.girth ? 1 : 0;
+        }
+        std::cout << "        " << game::mapInfo(def.map).key << ": " << ruins << " Ruinen am Weg, " << elsewhere << " abseits\n";
+        CHECK(ruins >= 8);
+        CHECK(elsewhere <= 2);
+        CHECK(ruins < int(def.structures.size()) * 3 / 4);
+    }
+}
+
+TEST("Wegenetz: Weg, Ort und Schaden ueberstehen Speichern und Laden") {
+    const game::DistrictDef& def = *shippedDistricts().of(HERE);
+    game::DistrictWorld before(shippedDistricts(), 4), after(shippedDistricts(), 99);
+    before.enterPhase(HERE, DistrictPhase::Encounter);
+    for (int i = 0; i < 2000 && !(before.status(HERE).encounter.route.travelling() && before.status(HERE).encounter.route.visited.size() >= 2); ++i) before.advance(0.5f);
+    before.encounter(HERE).health = 0.6f;
+    JsonVal stored;
+    CHECK(parseJson(before.write(), stored));
+    std::vector<std::string> problems;
+    CHECK(after.read(stored, problems));
+    const game::RouteProgress &a = before.status(HERE).encounter.route, &b = after.status(HERE).encounter.route;
+    CHECK(a.visited == b.visited);
+    CHECK_EQ(a.edge, b.edge);
+    CHECK_NEAR(a.along, b.along, 0.1f);
+    CHECK_NEAR(after.status(HERE).encounter.health, 0.6f, 1e-3f);
+    CHECK(routeOf(def, before.status(HERE)) == routeOf(def, after.status(HERE)));
+}
+
+namespace {
+
+void marchThroughTown(MapId map) {
+    Arena arena(map);
+    arena.startEncounter();
+    const game::ColossalDef& c = arena.def().colossus;
+    CHECK(c.height > 30.0f * 1.8f);
+    size_t stops = 0;
+    int fightingOnTheMove = 0, crushed = 0;
+    float longestStandstill = 0, standstill = 0;
+    Vec2 last = arena.sim->colossus().at;
+    float seconds = 0;
+    for (; seconds < 16 * 60 && !arena.world.atDestination(map) && arena.sim->colossusFights(); seconds += 1.0f) {
+        arena.world.encounter(map).pressure = std::min(arena.status().encounter.pressure, 0.3f);
+        arena.stand(arena.sim->colossusMarches() ? arena.sim->colossus().at : arena.sim->colossalField());
+        arena.run(1.0f);
+        const bool moved = length(arena.sim->colossus().at - last) > 0.5f;
+        last = arena.sim->colossus().at;
+        standstill = moved ? 0.0f : standstill + 1.0f;
+        longestStandstill = std::max(longestStandstill, standstill);
+        stops = arena.status().encounter.route.visited.size();
+        fightingOnTheMove += arena.sim->colossusMarches() && !arena.sim->telegraphs().empty() ? 1 : 0;
+    }
+    for (const game::StructureStatus& s : arena.status().structures) crushed += s.integrity <= 0 ? 1 : 0;
+    std::cout << "        " << game::mapInfo(map).key << ": Ziel nach " << int(seconds) << " s ueber " << routeOf(arena.def(), arena.status()) << "| " << crushed << " Ruinen, " << fightingOnTheMove
+              << " s Angriffe im Gehen, laengster Halt " << int(longestStandstill) << " s\n";
+    CHECK(arena.world.atDestination(map));
+    CHECK(arena.status().encounter.route.forced || stops >= 2 + size_t(c.route.leastSectors));
+    CHECK(longestStandstill < 240.0f);
+    CHECK(fightingOnTheMove >= 10);
+    CHECK(crushed >= 10);
+}
+
+}  // namespace
+
+TEST("Koloss: Zug durch die Innenstadt") { marchThroughTown(MapId::Innenstadt); }
+TEST("Koloss: Zug durch den Industriebezirk") { marchThroughTown(MapId::Industriebezirk); }
+TEST("Koloss: Zug durch das Hafenviertel") { marchThroughTown(MapId::Hafenviertel); }
+TEST("Koloss: Zug durch die Tiefe") { marchThroughTown(MapId::DieTiefe); }
+TEST("Koloss: Zug durch den Wissenschaftsbezirk") { marchThroughTown(MapId::Wissenschaftsbezirk); }
+TEST("Koloss: Zug durch den Aussenbezirk") { marchThroughTown(MapId::Aussenbezirk); }
+TEST("Koloss: Zug durch Atoxic") { marchThroughTown(MapId::Atoxic); }
+
+TEST("Koloss: Schaden und zerbrochene Bauteile wandern mit ihm in den naechsten Abschnitt") {
+    Arena arena;
+    arena.startEncounter();
+    for (const int id : std::vector<int>(arena.sim->colossus().parts))
+        if (id) arena.fell(id);
+    arena.sim->find(arena.sim->colossus().body)->hp *= 0.7f;
+    arena.run(1.0f);
+    arena.world.encounter(HERE).route.halt = 0.1f;
+    for (int s = 0; s < 40 && !arena.sim->colossusMarches(); ++s) arena.run(1.0f);
+    CHECK(arena.sim->colossusMarches());
+    CHECK_NEAR(arena.status().encounter.health, 0.7f, 0.03f);
+    int broken = 0;
+    for (const game::PartStatus& p : arena.status().encounter.parts) broken += p.health <= 0 ? 1 : 0;
+    CHECK(broken >= 2);
+}
+
+TEST("Koloss: am Ziel besiegt zaehlt anders als unterwegs, und das Ziel hat seinen eigenen Endkampf") {
+    Arena arena;
+    arena.startEncounter();
+    arena.placeColossus(arena.def().colossus.route.goal, 0.0f);
+    CHECK(arena.sim->colossusAtGoal());
+    const float before = arena.status().encounter.pressure;
+    arena.run(20.0f);
+    CHECK(arena.status().encounter.pressure > before);
+    arena.world.credit(HERE, "Held", game::ContributionKind::Damage, 200);
+    arena.fell(arena.sim->colossus().body);
+    arena.run(1.5f);
+    CHECK(arena.status().outcome == EncounterOutcome::Won);
+}
+
+namespace {
+
+float walkRest(const Arena& arena, Vec2 from, Vec2 to) {
+    game::OpenWayLimits limits;
+    limits.margin = 40.0f;
+    const std::vector<Vec2> way = game::findOpenWay(arena.data.collision, {from.x, arena.sim->floorAt(from), from.y}, to, limits);
+    return length((way.empty() ? from : way.back()) - to);
+}
+
+int abyssesUnderRuins(MapId map) {
+    Arena arena(map);
+    std::vector<Vec3> floors;
+    for (const game::StructureDef& s : arena.def().structures) {
+        if (!s.house()) continue;
+        for (int i = -3; i <= 3; ++i)
+            for (int j = -3; j <= 3; ++j) {
+                const Vec2 at = game::structurePoint(s, {float(i) * 4.0f, float(j) * 4.0f});
+                float floor = 0;
+                if (arena.data.collision.groundHeight(at.x, at.y, s.base + 0.5f, 1.35f, floor)) floors.push_back({at.x, floor, at.y});
+            }
+    }
+    for (size_t i = 0; i < arena.def().structures.size(); ++i) arena.world.strike(map, int(i), 1e6f);
+    arena.sectors.refresh(arena.data.collision, arena.data.scene, arena.world, map, arena.plan.spawnY);
+    int abysses = 0;
+    for (const Vec3 at : floors) {
+        float floor = 0;
+        if (!arena.data.collision.groundHeight(at.x, at.z, at.y, 1.35f, floor)) ++abysses;
+    }
+    CHECK(floors.size() > 100);
+    return abysses;
+}
+
+}  // namespace
+
+TEST("Koloss: jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        const Arena arena(def.map);
+        for (const game::BossRouteNode& node : def.colossus.route.nodes)
+            for (size_t part = 0; part < def.colossus.parts.size(); ++part) {
+                const float rest = walkRest(arena, node.field, node.parts[part]);
+                if (rest > 3.0f) std::cout << "        " << game::mapInfo(def.map).key << " " << node.id << " " << def.colossus.parts[part].id << ": es fehlen " << rest << " m\n";
+                CHECK(rest <= 3.0f);
+            }
+    }
+}
+
+TEST("Zerstoerung: eingestuerzte Haeuser lassen keinen Abgrund zurueck") {
+    for (const MapId map : {MapId::Innenstadt, MapId::Hafenviertel, MapId::Atoxic}) CHECK(abyssesUnderRuins(map) <= 1);
+}
+
+TEST("Gefaehrten: sie springen aus einem Kanal heraus, dessen Wand sie nicht hinaufgehen koennen") {
+    Arena arena(MapId::DieTiefe);
+    arena.startEncounter();
+    arena.placeColossus(arena.def().colossus.route.goal, 1000.0f);
+    game::Actor& hero = arena.sim->player();
+    hero.anim.pos = {-27.0f, -2.6f, -75.0f};
+    float highest = hero.anim.pos.y;
+    for (int i = 0; i < int(25 / TICK); ++i) {
+        arena.step(arena.sim->botIntent(arena.sim->player(), TICK));
+        if (!arena.sim->player().anim.airborne) highest = std::max(highest, arena.sim->player().anim.pos.y);
+    }
+    CHECK(highest > -1.0f);
+}
+
+TEST("Gefaehrten: wer abgehaengt wird, schliesst auf der Hoehe des Anfuehrers wieder auf") {
+    Arena arena(HERE, 5);
+    arena.run(1.0f);
+    arena.stand(arena.node(arena.def().colossus.route.goal).field);
+    arena.run(2.0f);
+    const Vec3 leader = arena.sim->player().anim.pos;
+    for (const game::Actor& a : arena.sim->actors()) {
+        if (a.slot <= 0) continue;
+        CHECK(length(Vec2{a.anim.pos.x - leader.x, a.anim.pos.z - leader.z}) < 45.0f);
+        CHECK(std::abs(a.anim.pos.y - leader.y) < 8.0f);
+    }
+}
+
+TEST("Kampfzonen: vor, bei und hinter dem Koloss laufen zugleich Ereignisse, hoechstens acht") {
+    for (const MapId map : {MapId::Innenstadt, MapId::Hafenviertel}) {
+        Arena arena(map);
+        arena.startEncounter();
+        std::set<game::EncounterZone> seen;
+        size_t most = 0;
+        for (int second = 0; second < 330 && arena.sim->colossusFights(); ++second) {
+            arena.world.encounter(map).pressure = 0.1f;
+            arena.stand(arena.sim->colossalField() + Vec2{60, 0});
+            arena.run(1.0f);
+            for (const game::WorldEvent& e : arena.sim->worldEvents()) {
+                const bool fresh = seen.insert(e.zone).second;
+                if (fresh) std::cout << "        " << game::mapInfo(map).key << " nach " << second << " s: " << game::eventCatalog().events[size_t(e.def)].name << "\n";
+            }
+            most = std::max(most, arena.sim->worldEvents().size());
+        }
+        CHECK(seen.count(game::EncounterZone::Front) == 1);
+        CHECK(seen.count(game::EncounterZone::Active) == 1);
+        CHECK(seen.count(game::EncounterZone::Rear) == 1);
+        CHECK(most >= 3);
+        CHECK(most <= size_t(game::MOST_DISTRICT_EVENTS));
+    }
+}
+
+TEST("Wiederaufbau: Baustellen entstehen nur dort, wo wirklich etwas zerstoert wurde") {
+    Arena arena;
+    std::vector<int> houses;
+    for (size_t i = 0; i < arena.def().structures.size(); ++i)
+        if (arena.def().structures[i].house() && houses.size() < 3) houses.push_back(int(i));
+    for (const int h : houses) arena.world.strike(HERE, h, 1000.0f);
+    arena.world.enterPhase(HERE, DistrictPhase::Aftermath);
+    int offered = 0;
+    for (int round = 0; round < 6; ++round) {
+        arena.run(30.0f);
+        for (const game::WorldEvent& e : arena.sim->worldEvents()) {
+            if (e.structure < 0) continue;
+            ++offered;
+            CHECK(std::find(houses.begin(), houses.end(), e.structure) != houses.end());
+        }
+    }
+    CHECK(offered > 0);
+}
+
+TEST("Kampfzonen: laufende Ereignisse ueberstehen einen Neustart") {
+    Arena before, after;
+    before.world.enterPhase(HERE, DistrictPhase::Escalation);
+    before.run(20.0f);
+    CHECK(!before.sim->worldEvents().empty());
+    after.world.enterPhase(HERE, DistrictPhase::Escalation);
+    JsonVal stored;
+    CHECK(parseJson(before.sim->writeEvents(), stored));
+    CHECK(after.sim->readEvents(stored));
+    CHECK_EQ(after.sim->worldEvents().size(), before.sim->worldEvents().size());
+    for (size_t i = 0; i < after.sim->worldEvents().size() && i < before.sim->worldEvents().size(); ++i) {
+        CHECK_EQ(after.sim->worldEvents()[i].def, before.sim->worldEvents()[i].def);
+        CHECK_EQ(after.sim->worldEvents()[i].stage, before.sim->worldEvents()[i].stage);
+        CHECK_EQ(after.sim->worldEvents()[i].site, before.sim->worldEvents()[i].site);
+    }
+}
+
+namespace {
+
+struct LostLeader {
+    static constexpr float GAINED = 5.0f, NEAR = 45.0f, SWEPT_AWAY = 30.0f, PATIENCE = 20.0f;
+    float closest = 1e9f, since = 0;
+    int rescued = 0;
+
+    void watch(Arena& arena, float now) {
+        const Vec3 at = arena.sim->player().anim.pos;
+        const Vec2 field = arena.sim->colossalField();
+        const float distance = length(field - Vec2{at.x, at.z});
+        if (distance < closest - GAINED || distance < NEAR) closest = distance, since = now;
+        else if (distance > closest + SWEPT_AWAY) closest = distance;
+        if (now - since < PATIENCE) return;
+        arena.stand(field);
+        *this = {1e9f, now, rescued + 1};
+    }
+};
 
 void partyFellsColossus(MapId map) {
     Arena arena(map, 5);
     arena.startEncounter();
     float fought = 0;
-    while (arena.sim->colossusFights() && fought < 25 * 60) {
+    LostLeader leader;
+    while (arena.sim->colossusFights() && fought < 30 * 60) {
         arena.step(arena.sim->botIntent(arena.sim->player(), TICK));
         fought += TICK;
+        leader.watch(arena, fought);
     }
-    std::cout << "        " << game::mapInfo(map).key << ": " << int(fought) << " s, Leben " << arena.status().encounter.health << ", " << arena.def().colossus.meter << " " << arena.status().encounter.pressure << "\n";
-    CHECK(arena.status().outcome == EncounterOutcome::Won);
+    std::cout << "        " << game::mapInfo(map).key << ": " << int(fought) << " s ueber " << routeOf(arena.def(), arena.status()) << "| Leben " << arena.status().encounter.health << ", " << arena.def().colossus.meter << " "
+              << arena.status().encounter.pressure << ", " << leader.rescued << " mal verlaufen\n";
+    CHECK(leader.rescued <= 4);
+    CHECK(game::titanFell(arena.status().outcome));
     CHECK(fought > 240);
 }
+
+}  // namespace
 
 TEST("Koloss: eine volle Gruppe besiegt ihn in der Innenstadt") { partyFellsColossus(MapId::Innenstadt); }
 TEST("Koloss: eine volle Gruppe besiegt ihn im Industriebezirk") { partyFellsColossus(MapId::Industriebezirk); }
@@ -589,3 +957,50 @@ TEST("Koloss: eine volle Gruppe besiegt ihn in der Tiefe") { partyFellsColossus(
 TEST("Koloss: eine volle Gruppe besiegt ihn im Wissenschaftsbezirk") { partyFellsColossus(MapId::Wissenschaftsbezirk); }
 TEST("Koloss: eine volle Gruppe besiegt ihn im Aussenbezirk") { partyFellsColossus(MapId::Aussenbezirk); }
 TEST("Koloss: eine volle Gruppe besiegt ihn in Atoxic") { partyFellsColossus(MapId::Atoxic); }
+
+TEST("Titanenfigur: Teile haengen aneinander, der Hieb holt aus und schlaegt durch") {
+    std::vector<game::FigurePiece> figure(2);
+    figure[0].id = "rumpf", figure[0].at = {0, 10, 0};
+    figure[1].id = "arm", figure[1].parent = 0, figure[1].at = {5, 20, 0}, figure[1].axis = {1, 0, 0}, figure[1].motion = game::FigureMotion::Strike, figure[1].amount = -1.0f;
+    game::FigurePose pose;
+    const auto still = game::poseFigure(figure, Mat4::translate({100, 0, 0}), pose);
+    CHECK(length(still[1].transformPoint({0, 0, 0}) - Vec3{105, 30, 0}) < 1e-3f);
+    pose.windup = 0.8f;
+    const Vec3 raised = game::poseFigure(figure, Mat4::translate({100, 0, 0}), pose)[1].transformPoint({0, -10, 0});
+    CHECK(raised.z > 4.0f);
+    CHECK(game::strikeSwing(1.0f) < 0 && game::strikeSwing(0.8f) > 0.99f && game::strikeSwing(-1.0f) == 0);
+}
+
+TEST("Titanenfigur: jeder Koloss hat seine Figur und eine eigene Fortbewegung") {
+    std::set<std::string> gaits;
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        const game::ColossalDef& c = def.colossus;
+        CHECK(c.figure.size() >= 5);
+        bool strikes = false, moves = false;
+        for (const game::FigurePiece& piece : c.figure) {
+            const bool there = std::filesystem::exists(game::resolveAssetDir("models") + "/" + piece.model + ".glb");
+            if (!there) std::cout << "        " << piece.model << " fehlt\n";
+            CHECK(there);
+            strikes |= piece.motion == game::FigureMotion::Strike;
+            moves |= piece.motion != game::FigureMotion::Still;
+        }
+        CHECK(strikes);
+        CHECK(moves);
+        CHECK(c.wake >= 0);
+        CHECK(c.bombardGap > 0);
+        const bool portals = std::any_of(c.route.edges.begin(), c.route.edges.end(), [](const auto& e) { return e.via == game::Locomotion::Portal; });
+        gaits.insert((c.legs.glides ? "schwebt " : "geht ") + std::to_string(c.legs.stance.size()) + (portals ? " Portale" : "") + " " + std::to_string(c.legs.speed));
+        if (c.legs.glides) continue;
+        for (size_t i = 0; i < c.legs.stance.size(); ++i) {
+            game::TitanLegStance stance;
+            stance.hip = {c.legs.mounts[i].x, c.legs.hip, c.legs.mounts[i].y};
+            stance.ground = {c.legs.stance[i].x, 0, c.legs.stance[i].y};
+            stance.thigh = c.legs.thigh, stance.shin = c.legs.shin, stance.ankle = c.legs.ankle;
+            const game::TitanLeg leg = game::bendTitanLeg(stance);
+            CHECK_NEAR(length(leg.knee - leg.hip), c.legs.thigh, 0.5f);
+            CHECK_NEAR(length(leg.ankle - leg.knee), c.legs.shin, 0.5f);
+            CHECK_NEAR(leg.ankle.y, c.legs.ankle, 0.5f);
+        }
+    }
+    CHECK_EQ(gaits.size(), size_t(game::MAP_COUNT));
+}

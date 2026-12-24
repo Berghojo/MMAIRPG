@@ -21,6 +21,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/titan_figure.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
@@ -351,6 +352,7 @@ private:
     float titanView_ = 0;
     void openDistricts();
     void restoreWorld();
+    void restoreEvents();
     void storeWorld(SaveGame& save) const;
     void updateDistricts(float dt);
     void tendTownMood();
@@ -369,7 +371,13 @@ private:
     };
     std::vector<ShownHouse> shownHouses_;
     std::vector<FallingPiece> fallingPieces_;
-    std::vector<mm::Vec2> breaches_;
+    struct Breach {
+        mm::Vec2 at;
+        float size = 1;
+    };
+    std::vector<Breach> breaches_;
+    std::vector<uint8_t> feetPlanted_;
+    int breachedBody_ = 0;
     void updateRuins(float dt);
     void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
     void throwPieces(const StructureDef& house, float level);
@@ -378,6 +386,13 @@ private:
     void prepareDistrictModels(const DistrictDef& def);
     void submitDistrict(float dt);
     void submitColossus(const DistrictDef& def, float dt);
+    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss);
+    FigurePose titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
+    void submitRifts(const ColossalDef& c);
+    void drawRoute(const hud::Kit& K, const DistrictDef& def, float cx, float y);
+    void submitTitanLegs(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, const std::vector<mm::Vec3>& hips);
+    void tendFootfalls(const ColossalDef& c, const ColossalFight& fight);
+    void submitShell(const DistrictDef& def, const ColossalFight& fight, mm::Vec3 from);
     void crumble(const StructureDef& def, float floor, StructureState now);
     bool colossusHudShown() const;
     float drawDistrictStatus(const hud::Kit& K, int w, float y);

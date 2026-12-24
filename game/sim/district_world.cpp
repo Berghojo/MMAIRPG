@@ -18,9 +18,11 @@ constexpr float INFLUENCE_MIN = 0.4f, INFLUENCE_MAX = 1.8f;
 constexpr float BRONZE_POINTS = 10.0f, SILVER_POINTS = 60.0f, GOLD_POINTS = 160.0f;
 constexpr float RANK_SHARE[] = {0.0f, 0.5f, 0.8f, 1.0f};
 constexpr const char* RANK_NAMES[] = {"-", "Bronze", "Silber", "Gold"};
-constexpr const char* OUTCOME_KEYS[] = {"none", "won", "lost", "abandoned"};
+constexpr const char* OUTCOME_KEYS[] = {"none", "won", "lost", "abandoned", "repelled", "expired"};
 constexpr float MAX_POINTS = 1.0e6f;
 constexpr const char* ALL_STRUCTURES = "*";
+constexpr float ROAMING_STEP = 6.0f;
+constexpr float PREPARED_REPAIR = 0.35f;
 
 float hash01(uint32_t h) { return float(h >> 8) * (1.0f / 16777216.0f); }
 float clamped(float v) { return std::clamp(v, 0.0f, 1.0f); }
@@ -33,6 +35,8 @@ void eachStructure(const DistrictDef& def, const std::string& id, Visit visit) {
         for (size_t i = 0; i < def.structures.size(); ++i) visit(int(i));
     } else if (const int index = def.structure(id); index >= 0) {
         visit(index);
+    } else if (const int node = def.colossus.route.node(id); node >= 0) {
+        for (const int near : def.colossus.route.nodes[size_t(node)].structures) visit(near);
     }
 }
 
@@ -62,6 +66,39 @@ void writeContribution(std::ostream& out, const std::string& hero, const Contrib
     out << "]}";
 }
 
+void writeRoute(std::ostream& out, const BossRouteGraph& graph, const RouteProgress& route) {
+    out << "{\"visited\": [";
+    for (size_t i = 0; i < route.visited.size(); ++i) out << (i ? ", " : "") << quoted(graph.nodes[size_t(route.visited[i])].id);
+    out << "], \"heading\": " << quoted(route.travelling() ? graph.nodes[size_t(graph.edges[size_t(route.edge)].to)].id : "") << ", \"along\": " << route.along << ", \"halt\": " << route.halt
+        << ", \"forced\": " << (route.forced ? "true" : "false") << "}";
+}
+
+int edgeBetween(const BossRouteGraph& graph, int from, int to) {
+    for (const int k : graph.leaving(from))
+        if (graph.edges[size_t(k)].to == to) return k;
+    return -1;
+}
+
+RouteProgress readRoute(const JsonVal& v, const BossRouteGraph& graph) {
+    RouteProgress route;
+    const JsonVal* visited = v.get("visited");
+    if (visited && visited->arr.empty()) return route;
+    BossNavigationController(graph, route).begin();
+    for (size_t i = 1; visited && i < visited->arr.size(); ++i) {
+        const int edge = edgeBetween(graph, route.node(), graph.node(visited->arr[i].asStr()));
+        if (edge < 0 || route.passed(graph.edges[size_t(edge)].to)) return route;
+        route.visited.push_back(graph.edges[size_t(edge)].to);
+        route.travelled += graph.edges[size_t(edge)].length;
+    }
+    route.halt = std::clamp(numberOf(v, "halt", 0), 0.0f, 600.0f);
+    route.forced = flagOf(v, "forced");
+    const int heading = v.get("heading") ? graph.node(v.get("heading")->asStr()) : -1;
+    if (heading < 0 || route.passed(heading)) return route;
+    route.edge = edgeBetween(graph, route.node(), heading);
+    if (route.travelling()) route.along = std::clamp(numberOf(v, "along", 0), 0.0f, graph.edges[size_t(route.edge)].length);
+    return route;
+}
+
 void writeStatus(std::ostream& out, const DistrictDef& def, const DistrictStatus& s) {
     out << "{\"map\": " << quoted(mapInfo(def.map).key) << ", \"phase\": " << quoted(phaseKey(s.phase)) << ", \"cycle\": " << s.cycle
         << ", \"progress\": " << s.progress << ", \"duration\": " << s.duration << ", \"elapsed\": " << s.elapsed
@@ -71,18 +108,28 @@ void writeStatus(std::ostream& out, const DistrictDef& def, const DistrictStatus
         out << (first ? "" : ", ") << quoted(name) << ": " << value;
         first = false;
     }
+    out << "}, \"events\": {";
+    first = true;
+    for (const auto& [event, told] : s.tally) {
+        out << (first ? "" : ", ") << quoted(event) << ": [";
+        for (size_t k = 0; k < told.times.size(); ++k) out << (k ? ", " : "") << told.times[k];
+        out << "]";
+        first = false;
+    }
     out << "}, \"structures\": [";
     for (size_t i = 0; i < s.structures.size(); ++i) {
         const StructureStatus& b = s.structures[i];
         out << (i ? ", " : "") << "{\"id\": " << quoted(def.structures[i].id) << ", \"integrity\": " << b.integrity << ", \"repair\": " << b.repair
             << ", \"rebuilding\": " << (b.rebuilding ? "true" : "false") << ", \"restored\": " << (b.restored ? "true" : "false")
-            << ", \"ruined\": " << (b.ruined ? "true" : "false") << "}";
+            << ", \"ruined\": " << (b.ruined ? "true" : "false") << ", \"warded\": " << (b.warded ? "true" : "false") << "}";
     }
     out << "], \"encounter\": {\"active\": " << (s.encounter.active ? "true" : "false") << ", \"health\": " << s.encounter.health
         << ", \"pressure\": " << s.encounter.pressure << ", \"stage\": " << s.encounter.stage << ", \"parts\": [";
     for (size_t i = 0; i < s.encounter.parts.size(); ++i)
         out << (i ? ", " : "") << "[" << s.encounter.parts[i].health << ", " << s.encounter.parts[i].reform << "]";
-    out << "]}, \"contributions\": [";
+    out << "], \"route\": ";
+    writeRoute(out, def.colossus.route, s.encounter.route);
+    out << "}, \"contributions\": [";
     first = true;
     for (const auto& [hero, c] : s.contributions) {
         out << (first ? "" : ", ");
@@ -129,6 +176,12 @@ ContributionRank contributionRank(const Contribution& c) {
 
 const char* contributionRankName(ContributionRank rank) { return RANK_NAMES[size_t(rank)]; }
 
+int EventTally::total() const {
+    int sum = 0;
+    for (const int n : times) sum += n;
+    return sum;
+}
+
 int DistrictStatus::flag(const std::string& name) const {
     const auto found = flags.find(name);
     return found == flags.end() ? 0 : found->second;
@@ -156,10 +209,12 @@ void DistrictWorld::startEncounter(const DistrictDef& def, DistrictStatus& s) co
     s.encounter.active = true;
     s.encounter.parts.assign(def.colossus.parts.size(), {});
     s.outcome = EncounterOutcome::None;
+    BossNavigationController(def.colossus.route, s.encounter.route).begin();
 }
 
 void DistrictWorld::startRebuilding(DistrictStatus& s) {
     for (StructureStatus& b : s.structures) {
+        b.warded = false;
         if (standsWhole(b)) continue;
         b.ruined = b.integrity <= 0;
         b.rebuilding = true;
@@ -178,10 +233,11 @@ void DistrictWorld::finishRebuilding(DistrictStatus& s) {
 void DistrictWorld::startNextCycle(DistrictStatus& s) {
     ++s.cycle;
     s.flags.clear();
+    s.tally.clear();
     s.contributions.clear();
     s.outcome = EncounterOutcome::None;
     s.encounter = {};
-    for (StructureStatus& b : s.structures) b.restored = false;
+    for (StructureStatus& b : s.structures) b.restored = b.warded = false;
 }
 
 void DistrictWorld::begin(const DistrictDef& def, DistrictStatus& s, DistrictPhase phase) {
@@ -207,9 +263,71 @@ void DistrictWorld::concludeEncounter(MapId map, EncounterOutcome outcome) {
     if (!d || s.phase != DistrictPhase::Encounter || !s.encounter.active) return;
     s.outcome = outcome;
     s.encounter.active = false;
-    const float ruin = outcome == EncounterOutcome::Lost ? d->colossus.defeatDamage : outcome == EncounterOutcome::Abandoned ? d->colossus.abandonedDamage : 0.0f;
-    for (size_t i = 0; ruin > 0 && i < d->structures.size(); ++i) strike(map, int(i), ruin * 0.01f * d->structures[i].integrity);
+    const float ruin = titanFell(outcome) ? 0.0f : outcome == EncounterOutcome::Abandoned ? d->colossus.abandonedDamage : d->colossus.defeatDamage;
+    const Vec2 centre = BossNavigationController(d->colossus.route, s.encounter.route).position();
+    for (size_t i = 0; ruin > 0 && i < d->structures.size(); ++i)
+        if (length(d->structures[i].at - centre) < d->colossus.blastRadius) strike(map, int(i), ruin * 0.01f * d->structures[i].integrity);
     begin(*d, s, DistrictPhase::Aftermath);
+}
+
+bool DistrictWorld::atDestination(MapId map) const {
+    const DistrictDef* d = def(map);
+    RouteProgress route = status(map).encounter.route;
+    return d && BossNavigationController(d->colossus.route, route).atGoal();
+}
+
+DynamicRouteEvaluator DistrictWorld::evaluator(MapId map) const {
+    return {def(map)->colossus.route, {[this, map](const std::vector<DistrictNeed>& needs) { return allows(map, needs); }, [this, map](const std::string& flag) { return status(map).flag(flag); }}};
+}
+
+RouteChoice DistrictWorld::decideRoute(MapId map) const {
+    const DistrictStatus& s = status(map);
+    uint32_t key = hashU32(seed_ + uint32_t(map) * 977u + uint32_t(s.cycle) * 31u);
+    for (const int node : s.encounter.route.visited) key = hashU32(key + uint32_t(node) * 2654435761u);
+    return evaluator(map).choose(s.encounter.route, hash01(key));
+}
+
+void DistrictWorld::depart(MapId map, RouteChoice choice) {
+    if (const DistrictDef* d = def(map); d && choice.edge >= 0) BossNavigationController(d->colossus.route, encounter(map).route).depart(choice);
+}
+
+void DistrictWorld::arrive(MapId map) {
+    const DistrictDef* d = def(map);
+    if (!d) return;
+    BossNavigationController controller(d->colossus.route, encounter(map).route);
+    float held = 0;
+    for (const FlagWeight& delay : d->colossus.route.nodes[size_t(controller.heading())].delays) held += delay.per * float(status(map).flag(delay.flag));
+    controller.arrive(held);
+}
+
+int DistrictWorld::trample(MapId map, Vec2 at, float radius) {
+    const DistrictDef* d = def(map);
+    int fallen = 0;
+    for (size_t i = 0; d && i < d->structures.size(); ++i)
+        if (const StructureDef& s = d->structures[i]; (s.house() ? s.distanceToHouse(at) : length(s.at - at)) < radius) fallen += strike(map, int(i), s.integrity) ? 1 : 0;
+    return fallen;
+}
+
+void DistrictWorld::roam(const DistrictDef& def, DistrictStatus& s, float seconds) {
+    const ColossalDef& c = def.colossus;
+    RouteProgress& route = s.encounter.route;
+    const BossNavigationController controller(c.route, route);
+    if (controller.atGoal()) {
+        s.encounter.pressure = clamped(s.encounter.pressure + c.pressurePerMinute * influence(def.map, InfluenceOn::Pressure) * seconds / 60.0f);
+        if (s.encounter.pressure >= 1) concludeEncounter(def.map, s.contributions.empty() ? EncounterOutcome::Abandoned : EncounterOutcome::Lost);
+        return;
+    }
+    if (!route.travelling()) {
+        route.halt -= seconds;
+        if (route.halt <= 0) depart(def.map, decideRoute(def.map));
+        return;
+    }
+    const BossRouteEdge& edge = c.route.edges[size_t(route.edge)];
+    for (float left = seconds * edge.length / edge.seconds; left > 0 && route.along < edge.length; left -= ROAMING_STEP) {
+        route.along = std::min(edge.length, route.along + std::min(left, ROAMING_STEP));
+        trample(def.map, controller.position(), c.girth);
+    }
+    if (route.along >= edge.length) arrive(def.map);
 }
 
 void DistrictWorld::step(const DistrictDef& def, DistrictStatus& s, float seconds) {
@@ -224,12 +342,14 @@ void DistrictWorld::step(const DistrictDef& def, DistrictStatus& s, float second
         }
         if (!open) s.progress = 1;
     }
-    if (s.progress < 1) return;
+    const DistrictPhase before = s.phase;
+    if (s.phase == DistrictPhase::Encounter && s.encounter.active && attended_[size_t(def.map)] <= 0) roam(def, s, seconds);
+    if (s.progress < 1 || s.phase != before) return;
     switch (s.phase) {
         case DistrictPhase::Normal: begin(def, s, DistrictPhase::Escalation); break;
         case DistrictPhase::Escalation: begin(def, s, DistrictPhase::Encounter); break;
         case DistrictPhase::Encounter:
-            concludeEncounter(def.map, s.contributions.empty() ? EncounterOutcome::Abandoned : EncounterOutcome::Lost);
+            concludeEncounter(def.map, s.contributions.empty() ? EncounterOutcome::Abandoned : EncounterOutcome::Expired);
             break;
         case DistrictPhase::Aftermath: begin(def, s, DistrictPhase::Reconstruction); break;
         case DistrictPhase::Reconstruction: begin(def, s, DistrictPhase::Restored); break;
@@ -247,6 +367,7 @@ void DistrictWorld::advance(float seconds) {
             step(def, s, slice);
             left -= slice;
         }
+        attended_[size_t(def.map)] = std::max(0.0f, attended_[size_t(def.map)] - seconds);
     }
 }
 
@@ -270,9 +391,15 @@ void DistrictWorld::apply(MapId map, const Consequence& c) {
     if (!d) return;
     DistrictStatus& s = status_[size_t(map)];
     for (const auto& [name, delta] : c.flags) s.flags[name] += delta;
+    for (const std::string& id : c.guard)
+        eachStructure(*d, id, [&](int i) {
+            StructureStatus& b = s.structures[size_t(i)];
+            if (b.integrity > 0 && !b.rebuilding) b.warded = true;
+        });
     for (const auto& [id, share] : c.repair) eachStructure(*d, id, [&](int i) { repair(map, i, share); });
     for (const auto& [id, amount] : c.damage) eachStructure(*d, id, [&](int i) { strike(map, i, amount); });
     if (s.phase != DistrictPhase::Encounter) s.progress = clamped(s.progress + c.progress);
+    if (s.encounter.active) s.encounter.pressure = clamped(s.encounter.pressure + c.pressure);
 }
 
 bool DistrictWorld::strike(MapId map, int structure, float damage) {
@@ -280,7 +407,7 @@ bool DistrictWorld::strike(MapId map, int structure, float damage) {
     DistrictStatus& s = status_[size_t(map)];
     if (!d || structure < 0 || structure >= int(s.structures.size()) || damage <= 0) return false;
     StructureStatus& b = s.structures[size_t(structure)];
-    if (b.rebuilding || b.integrity <= 0) return false;
+    if (b.rebuilding || b.warded || b.integrity <= 0) return false;
     const StructureState before = b.state();
     b.integrity = clamped(b.integrity - damage / d->structures[size_t(structure)].integrity);
     if (b.integrity < 1e-3f) b.integrity = 0;
@@ -293,7 +420,11 @@ bool DistrictWorld::repair(MapId map, int structure, float share) {
     DistrictStatus& s = status_[size_t(map)];
     if (structure < 0 || structure >= int(s.structures.size()) || share <= 0) return false;
     StructureStatus& b = s.structures[size_t(structure)];
-    if (!b.rebuilding) return false;
+    if (!b.rebuilding) {
+        if (b.integrity >= 1) return false;
+        b.repair = std::max(b.repair, std::min(PREPARED_REPAIR, b.repair + share));
+        return true;
+    }
     const int stage = b.buildStage();
     b.repair = clamped(b.repair + share);
     if (b.repair >= 1.0f - 1e-4f) {
@@ -317,8 +448,8 @@ float DistrictWorld::influence(MapId map, InfluenceOn on) const {
 }
 
 void DistrictWorld::credit(MapId map, const std::string& hero, ContributionKind kind, float points) {
-    const DistrictPhase phase = status(map).phase;
-    const bool counts = phase == DistrictPhase::Escalation || phase == DistrictPhase::Encounter;
+    const DistrictStatus& s = status(map);
+    const bool counts = s.phase == DistrictPhase::Escalation || s.phase == DistrictPhase::Encounter;
     if (!def(map) || !counts || hero.empty() || !(points > 0)) return;
     float& sum = status_[size_t(map)].contributions[hero].points[size_t(kind)];
     sum = std::min(MAX_POINTS, sum + points);
@@ -334,7 +465,7 @@ std::optional<RewardSummary> DistrictWorld::claim(MapId map, const std::string& 
     summary.contribution = entry->second;
     summary.rank = contributionRank(entry->second);
     if (summary.rank == ContributionRank::None) return std::nullopt;
-    const DistrictReward& reward = s.outcome == EncounterOutcome::Won ? d->victory : d->defeat;
+    const DistrictReward& reward = titanFell(s.outcome) ? d->victory : d->defeat;
     summary.xp = int(std::lround(float(reward.xp) * RANK_SHARE[size_t(summary.rank)]));
     summary.coins = int(std::lround(float(reward.coins) * RANK_SHARE[size_t(summary.rank)]));
     entry->second.claimed = true;
@@ -365,6 +496,10 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
     s.flags.clear();
     if (const JsonVal* flags = v.get("flags"))
         for (const auto& [name, value] : flags->obj) s.flags[name] = value.asInt();
+    s.tally.clear();
+    if (const JsonVal* events = v.get("events"))
+        for (const auto& [event, counts] : events->obj)
+            for (size_t k = 0; k < size_t(EventOutcome::Count) && k < counts.arr.size(); ++k) s.tally[event].times[k] = std::clamp(counts.arr[k].asInt(), 0, 1000);
     s.structures.assign(def.structures.size(), {});
     if (const JsonVal* list = v.get("structures"))
         for (const JsonVal& b : list->arr) {
@@ -376,14 +511,17 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
             stored.rebuilding = flagOf(b, "rebuilding") && s.phase == DistrictPhase::Reconstruction;
             stored.restored = flagOf(b, "restored");
             stored.ruined = flagOf(b, "ruined");
+            stored.warded = flagOf(b, "warded");
         }
     s.encounter = {};
     s.encounter.parts.assign(def.colossus.parts.size(), {});
+    BossNavigationController(def.colossus.route, s.encounter.route).begin();
     if (const JsonVal* e = v.get("encounter")) {
         s.encounter.active = flagOf(*e, "active") && s.phase == DistrictPhase::Encounter;
         s.encounter.health = clamped(numberOf(*e, "health", 1));
         s.encounter.pressure = clamped(numberOf(*e, "pressure", 0));
         s.encounter.stage = std::clamp(int(numberOf(*e, "stage", 0)), 0, int(def.colossus.stages.size()) - 1);
+        if (const JsonVal* route = e->get("route")) s.encounter.route = readRoute(*route, def.colossus.route);
         const JsonVal* parts = e->get("parts");
         for (size_t i = 0; parts && i < parts->arr.size() && i < s.encounter.parts.size(); ++i)
             if (const JsonVal &p = parts->arr[i]; p.at(0) && p.at(1)) s.encounter.parts[i] = {clamped(p.at(0)->asFloat()), std::clamp(p.at(1)->asFloat(), 0.0f, 600.0f)};
