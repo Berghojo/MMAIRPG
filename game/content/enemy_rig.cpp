@@ -14,10 +14,13 @@ constexpr float CARRY_FORWARD = 0.42f, CARRY_OUT = 0.40f, CARRY_ELBOW = 1.62f;
 constexpr float FALLEN_BODY_DEPTH = 0.10f;
 constexpr float TAIL_RADIUS = 0.05f;
 constexpr const char* HAND_LAMP = "dangle_hand_l";
+constexpr const char* HAND_ROPE = "dangle_hand_r";
 constexpr const char* HAND_HELD = "hold_hand_l";
 constexpr float LAMP_RADIUS = 0.09f, LAMP_TIPPED = 1.45f;
 constexpr float COAT_CLEARANCE = 0.10f;
 constexpr float FULL_RUN = 5.0f;
+constexpr float WING_FOLD_DOWN = 1.05f, WING_FOLD_BACK = 0.45f, WING_RAISED = 0.18f;
+constexpr float WING_BEAT = 0.16f, WING_BEAT_RATE = 5.5f;
 constexpr std::pair<const char*, float> WALKING_LEGS[] = {{"leg_fl_", 0.0f}, {"leg_br_", 0.0f}, {"leg_fr_", 0.5f}, {"leg_bl_", 0.5f}};
 constexpr float LEG_LIFT = 0.16f;
 constexpr float LEG_REACH = 0.985f;
@@ -33,8 +36,9 @@ int parentIndex(const EnemyRig& rig, const std::string& name) {
         const int parent = human.skel.bones()[size_t(h)].parent;
         return parent < 0 ? -1 : rig.find(human.skel.bones()[size_t(parent)].name);
     }
+    if (name == HAND_ROPE) return rig.find("hand_r");
     if (name == HAND_LAMP || name == HAND_HELD) return rig.find("hand_l");
-    if (name == "sack" || name.rfind("dangle_", 0) == 0) return rig.find("chest");
+    if (name == "sack" || name.rfind("wing_", 0) == 0 || name.rfind("dangle_", 0) == 0) return rig.find("chest");
     if (name.rfind("leg_", 0) == 0 && name.back() != '1') return rig.find(name.substr(0, name.size() - 1) + char(name.back() - 1));
     if (name.rfind("tail_", 0) == 0 && name != "tail_1") return rig.find("tail_" + std::to_string(std::stoi(name.substr(5)) - 1));
     return rig.find("pelvis");
@@ -46,7 +50,9 @@ EnemyRig::Cloth clothOf(const std::string& name) {
     if (name == "coat_l") return EnemyRig::Cloth::CoatLeft;
     if (name == "coat_r") return EnemyRig::Cloth::CoatRight;
     if (name == "sack") return EnemyRig::Cloth::Sack;
-    if (name == HAND_LAMP) return EnemyRig::Cloth::HandLamp;
+    if (name == "wing_l") return EnemyRig::Cloth::WingLeft;
+    if (name == "wing_r") return EnemyRig::Cloth::WingRight;
+    if (name == HAND_LAMP || name == HAND_ROPE) return EnemyRig::Cloth::HandLamp;
     if (name == HAND_HELD) return EnemyRig::Cloth::HandHeld;
     if (name.rfind("dangle_", 0) == 0) return EnemyRig::Cloth::Dangle;
     if (name.rfind("leg_", 0) == 0) return EnemyRig::Cloth::Leg;
@@ -64,6 +70,7 @@ struct Stride {
     float gait = 0;
     float speed = 0;
     float time = 0;
+    float wings = 0;
 };
 
 Stride strideOf(const CharacterState& state, const Pose& pose) {
@@ -72,8 +79,15 @@ Stride strideOf(const CharacterState& state, const Pose& pose) {
     s.speed = std::clamp(length(state.velocity) / FULL_RUN, 0.0f, 1.0f);
     s.gait = state.walkPhase * 2 * PI;
     s.time = state.time;
+    s.wings = state.wings * state.wings * (3.0f - 2.0f * state.wings);
     for (int side = 0; side < 2; ++side) s.forward[side] = std::asin(std::clamp(pose.rotation[size_t(human.thigh[size_t(side)])].rotate({0, -1, 0}).z, -1.0f, 1.0f));
     return s;
+}
+
+Quat wingRotation(float side, const Stride& s) {
+    const float folded = 1.0f - s.wings;
+    const float beat = s.wings * WING_BEAT * std::sin(s.time * WING_BEAT_RATE) + folded * 0.03f * std::sin(s.time * 1.3f);
+    return ry(side * WING_FOLD_BACK * folded) * rz(side * (WING_RAISED * s.wings - WING_FOLD_DOWN * folded + beat));
 }
 
 Quat clothRotation(const EnemyRig::Joint& joint, const Stride& s) {
@@ -93,6 +107,8 @@ Quat clothRotation(const EnemyRig::Joint& joint, const Stride& s) {
         case EnemyRig::Cloth::Dangle:
             return rz((0.05f + 0.12f * s.speed) * std::sin(s.time * 2.3f + joint.offset.x * 3.0f)) * rx((0.04f + 0.14f * s.speed) * std::sin(s.time * 1.9f + joint.offset.x));
         case EnemyRig::Cloth::Sack: return rz(0.05f * s.speed * std::sin(s.gait + 0.8f)) * rx(0.06f * s.speed * std::cos(s.gait * 2.0f));
+        case EnemyRig::Cloth::WingLeft: return wingRotation(1.0f, s);
+        case EnemyRig::Cloth::WingRight: return wingRotation(-1.0f, s);
         default: return {};
     }
 }

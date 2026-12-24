@@ -49,6 +49,12 @@ void drawBarrier(const hud::Kit& K, const Actor& a, float x, float y, float widt
     K.bar(x, y, width, 3 * K.u, a.enemy.barrierFull > 0 ? std::clamp(a.enemy.barrier / a.enemy.barrierFull, 0.0f, 1.0f) : 0.0f, bar);
     if (a.enemy.staggered > 0) K.text("BARRIERE GEBROCHEN", x + width / 2, y - 16 * K.u, K.label(12, packColor(150, 236, 236)).at(Align::Center, VAlign::Baseline));
 }
+
+void drawFlight(const hud::Kit& K, const Actor& a, float x, float y, float width) {
+    const bool down = a.enemy.crashed > 0;
+    if (!down && a.enemy.aloft <= 0) return;
+    K.text(down ? "ABGESTUERZT" : "IN DER LUFT", x + width / 2, y - 16 * K.u, K.label(12, down ? packColor(255, 214, 120) : packColor(150, 196, 255)).at(Align::Center, VAlign::Baseline));
+}
 }  // namespace
 
 void Game::drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y) {
@@ -102,6 +108,7 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         const bool warded = def->barrier.active() || a.enemy.barrier > 0;
         if (isFocus || def->towering()) K.text(a.name, sx, sy - (def->heat.active() || warded ? 9 : 6) * u, K.label(12, rank).at(Align::Center, VAlign::Baseline));
         if (def->heat.active()) drawHeat(K, a, sx - width / 2, sy - 4 * u, width);
+        if (def->flight.active()) drawFlight(K, a, sx - width / 2, sy - 4 * u, width);
         if (warded) drawBarrier(K, a, sx - width / 2, sy - 4 * u, width);
         const EnemyAbility* cast = sim_->enemyAbility(a);
         if (!cast || a.casting <= 0 || a.enemy.ability == 0) continue;

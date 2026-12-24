@@ -125,6 +125,8 @@ struct EnemyState {
     float poolMend = 0;
     float heat = 0, overheated = 0;
     float barrier = 0, barrierFull = 0, wardTime = 0, staggered = 0;
+    float aloft = 0, rest = 0, lift = 0, jarred = 0, crashed = 0;
+    mm::Vec3 footing;
     float mendTick = 0;
 
     bool active() const { return def >= 0; }
@@ -324,6 +326,7 @@ struct Projectile {
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
     int skill = -1;           // class skill slot of the owner that threw it (-1: a basic-attack shot)
     int missile = -1;
+    float climb = 0;
     EnemyCurse curse;
     bool hitsAllies = false;  // healing throws burst on party members too
     std::vector<int> hits;    // piercing shots: bodies already passed
@@ -359,6 +362,8 @@ struct Telegraph {
     EnemyCurse curse;
     float flight = 0;
     mm::Vec3 launch;
+    float drop = 0;
+    int summon = -1;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -682,6 +687,8 @@ private:
     void cancelEnemyAbility(Actor& a);
     void telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbility& ability, float windup);
     Telegraph enemyTelegraph(const Actor& a, const EnemyDef& def, const EnemyAbility& ability, mm::Vec2 centre, float windup) const;
+    void throwDown(const Actor& a, const EnemyAbility& ability, mm::Vec3 muzzle, Telegraph& t) const;
+    int summonTarget(const Telegraph& t) const;
     void enemyStrike(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
     void enemyThrow(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
     void plantTraps(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
@@ -703,6 +710,15 @@ private:
     void wardCaster(Actor& a, const EnemyAbility& ability, float windup);
     float barrierAbsorbs(Actor& target, float amount, int attackerId, mm::Vec3 at);
     void breakBarrier(Actor& target, int attackerId);
+    bool stanceAllows(const Actor& a, const EnemyDef& def, const EnemyAbility& ability) const;
+    void tendFlight(Actor& a, float dt);
+    void planFlight(Actor& a, const EnemyDef& def, float dt);
+    void moveFlight(Actor& a, const EnemyDef& def, float dt);
+    void jarFlight(Actor& target, float amount, int attackerId);
+    void crash(Actor& a, const EnemyDef& def, int attackerId);
+    void vault(Actor& a, const EnemyAbility& ability);
+    float climbTowards(const Actor* target, mm::Vec3 from) const;
+    int helpersNear(const Actor& a, int def, float radius) const;
     void tendBarrier(Actor& a, const EnemyDef& def, float dt);
     float enemyDamageTaken(Actor& target, mm::Vec2 from);
     bool armourTurns(const Actor& target, mm::Vec2 from) const;
@@ -725,6 +741,7 @@ private:
         int def = 0;
         mm::Vec2 at;
         int target = 0;
+        bool fromPod = false;
     };
     const EnemyCatalog* enemies_ = nullptr;
     std::vector<EnemyGroup> enemyGroups_;

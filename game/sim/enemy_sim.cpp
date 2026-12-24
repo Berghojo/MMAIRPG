@@ -73,6 +73,7 @@ int WorldSim::spawnEnemy(int def, Vec2 at, bool hidden, float floor) {
     a.home = at;
     a.anim.pos = {at.x, floor == NO_HEIGHT ? floorAt(at) : floor, at.y};
     a.enemy.homeFloor = a.anim.pos.y;
+    a.enemy.footing = a.anim.pos;
     a.anim.yaw = float(rng_.range(0, 2 * PI));
     a.anim.scale = d->scale;
     a.anim.species = d->species;
@@ -98,6 +99,8 @@ void WorldSim::restoreEnemy(Actor& a) {
     e.heat = e.overheated = 0;
     e.barrier = e.barrierFull = def.barrier.strength * a.maxHp;
     e.wardTime = e.staggered = 0;
+    e.aloft = e.jarred = e.crashed = 0;
+    e.rest = 0;
     a.damageMul = 1;
     for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
 }
@@ -121,6 +124,7 @@ void WorldSim::spawnPending() {
         const int id = spawnEnemy(p.def, p.at);
         Actor* fresh = find(id);
         if (!fresh) continue;
+        fresh->enemy.ambusher = p.fromPod;
         emerge(*fresh);
         fresh->threat.add(p.target, 1.0f);
     }
@@ -382,7 +386,7 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
 bool WorldSim::enemyFlinches(Actor& target, float amount) {
     const EnemyDef& def = *enemyDef(target);
     EnemyState& e = target.enemy;
-    if (e.mode == EnemyMode::Emerging || e.flinchPause > 0 || e.overheated > 0 || e.staggered > 0) return false;
+    if (e.mode == EnemyMode::Emerging || e.flinchPause > 0 || e.overheated > 0 || e.staggered > 0 || e.crashed > 0) return false;
     if (def.towering() && e.ability >= 0) return false;
     e.poiseDamage += amount;
     if (e.poiseDamage < def.poise * target.maxHp) return false;
@@ -407,6 +411,7 @@ float WorldSim::enemyDamageShare(const Actor& target, Vec2 from) const {
     const float taken = 1.0f - defenseReduction(def.defense);
     if (target.enemy.overheated > 0) return taken * def.heat.exposed;
     if (target.enemy.staggered > 0) return taken * def.barrier.exposed;
+    if (target.enemy.crashed > 0) return taken * def.flight.exposed;
     return taken * (1.0f - (armourTurns(target, from) ? def.armour.front : def.armour.back));
 }
 

@@ -10,7 +10,7 @@
 namespace game {
 
 struct EnemyRig {
-    enum class Cloth : uint8_t { None, Leg, CoatFront, CoatBack, CoatLeft, CoatRight, Tail, Sack, Dangle, HandLamp, HandHeld };
+    enum class Cloth : uint8_t { None, Leg, CoatFront, CoatBack, CoatLeft, CoatRight, Tail, Sack, Dangle, HandLamp, HandHeld, WingLeft, WingRight };
     struct Joint {
         std::string name;
         int parent = -1;

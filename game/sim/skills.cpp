@@ -362,6 +362,7 @@ void WorldSim::launchProjectiles(Actor& a, int slot, Vec2 dir, int count, float 
         pr.skill = slot;
         pr.dir = {std::sin(ang), std::cos(ang)};
         pr.pos = a.anim.pos + Vec3{pr.dir.x * 0.5f, 1.35f * a.anim.scale, pr.dir.y * 0.5f};
+        pr.climb = climbTowards(find(a.aimTarget ? a.aimTarget : a.target), pr.pos);
         pr.left = sk.range;
         pr.damage = sk.damage * outgoing(a) * (1.0f + 0.25f * m);
         pr.threat = sk.threat;
@@ -662,6 +663,8 @@ void WorldSim::updateProjectiles(float dt) {
         const Vec2 p0{pr.pos.x, pr.pos.z};
         pr.pos.x += pr.dir.x * step;
         pr.pos.z += pr.dir.y * step;
+        const float fromY = pr.pos.y;
+        pr.pos.y += pr.climb * step;
         pr.left -= step;
         Actor* hit = nullptr;
         float hitT = 2;
@@ -687,9 +690,10 @@ void WorldSim::updateProjectiles(float dt) {
             wall = (city_ && city_->blocked(pr.pos.x, pr.pos.z, 0.0f)) || pr.pos.y < ground_.height(pr.pos.x, pr.pos.z, pr.pos.y);
             if (!wall && authoredCol_ && !authoredCol_->empty() && step > 1e-4f) {
                 float hitDist = 0.0f;
-                const Vec3 start{p0.x, pr.pos.y, p0.y};
-                const Vec3 rayDir{pr.dir.x, 0.0f, pr.dir.y};
-                if (authoredCol_->raycast(start, rayDir, step, hitDist)) {
+                const Vec3 start{p0.x, fromY, p0.y};
+                const float steepness = std::sqrt(1.0f + pr.climb * pr.climb);
+                const Vec3 rayDir = Vec3{pr.dir.x, pr.climb, pr.dir.y} * (1.0f / steepness);
+                if (authoredCol_->raycast(start, rayDir, step * steepness, hitDist)) {
                     pr.pos = start + rayDir * hitDist;
                     wall = true;
                 }

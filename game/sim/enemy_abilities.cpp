@@ -11,6 +11,10 @@ namespace {
 constexpr float RECOVERY_AFTER_ABILITY = 0.45f;
 constexpr float AIM_LOCK_SHARE = 0.7f;
 constexpr float BARRAGE_GAP = 0.22f;
+constexpr float SKY_DRIFT = 3.5f;
+constexpr float LANDING_BELOW_HAND = 1.2f;
+constexpr float HELPER_REACH = 40.0f;
+constexpr int MOST_HELPERS = 4;
 constexpr float THROW_HEIGHT = 1.35f;
 constexpr float MUZZLE_AHEAD = 0.6f;
 constexpr float HIT_BODY_RADIUS = 0.3f;
@@ -40,13 +44,15 @@ const EnemyAbility* WorldSim::enemyAbility(const Actor& a) const {
 
 int WorldSim::chooseEnemyAbility(const Actor& a, const EnemyDef& def, float distance) const {
     const EnemyState& e = a.enemy;
-    if (e.forced >= 0) return e.forced;
+    if (e.forced >= 0) return stanceAllows(a, def, def.abilities[size_t(e.forced)]) ? e.forced : -1;
     if (a.attackCooldown > 0) return -1;
     int best = -1;
     for (int i = int(def.abilities.size()) - 1; i >= 0; --i) {
         const EnemyAbility& ability = def.abilities[size_t(i)];
         if (e.cooldown[size_t(i)] > 0 || e.phase < ability.minPhase) continue;
         if (distance < ability.range.min || distance > ability.range.max) continue;
+        if (!stanceAllows(a, def, ability)) continue;
+        if (ability.kind == EnemyAbilityKind::Airdrop && helpersNear(a, ability.summon, HELPER_REACH) >= MOST_HELPERS) continue;
         if (ability.kind == EnemyAbilityKind::Mend && !allyNeedsMending(a, ability)) continue;
         const bool preferred = best < 0 || best == 0 || (i > 0 && ability.cooldown > def.abilities[size_t(best)].cooldown);
         if (i == 0 ? best < 0 : preferred) best = i;
@@ -103,25 +109,39 @@ void WorldSim::telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbilit
         case EnemyAbilityKind::Leap: telegraphs_.push_back(enemyTelegraph(a, def, ability, a.enemy.aim, windup + ability.travel)); break;
         case EnemyAbilityKind::Lob: {
             Telegraph t = enemyTelegraph(a, def, ability, a.enemy.aim, windup + ability.travel);
-            t.missile = ability.missile;
-            t.flight = ability.travel;
-            t.launch = muzzle;
+            throwDown(a, ability, muzzle, t);
             telegraphs_.push_back(t);
             break;
         }
+        case EnemyAbilityKind::Airdrop:
         case EnemyAbilityKind::Barrage:
             for (int k = 0; k < ability.count; ++k) {
                 const float angle = float(rng_.range(0, 2 * PI)), reach = k == 0 ? 0.0f : ability.spread * std::sqrt(float(rng_.range(0.2, 1.0)));
                 Telegraph t = enemyTelegraph(a, def, ability, a.enemy.aim + heading(angle) * reach, windup + ability.travel + BARRAGE_GAP * float(k));
-                t.missile = ability.missile;
-                t.flight = ability.travel;
-                t.launch = muzzle;
+                throwDown(a, ability, muzzle, t);
+                t.summon = ability.kind == EnemyAbilityKind::Airdrop ? ability.summon : -1;
                 telegraphs_.push_back(t);
             }
             break;
         default: return;
     }
     events_.push_back({CombatEvent::Telegraph, a.id, a.target, 0, a.anim.pos});
+}
+
+void WorldSim::throwDown(const Actor& a, const EnemyAbility& ability, Vec3 muzzle, Telegraph& t) const {
+    t.missile = ability.missile;
+    t.flight = ability.travel;
+    t.launch = muzzle;
+    t.drop = LANDING_BELOW_HAND + a.enemy.lift;
+    if (ability.sky <= 0) return;
+    const float floor = ground_.height(t.center.x, t.center.y, a.anim.pos.y);
+    t.launch = {t.center.x + SKY_DRIFT, floor + ability.sky, t.center.y + SKY_DRIFT};
+    t.drop = ability.sky;
+}
+
+int WorldSim::summonTarget(const Telegraph& t) const {
+    const auto owner = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == t.owner; });
+    return owner != actors_.end() ? owner->target : 0;
 }
 
 void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 at) {
@@ -197,6 +217,7 @@ void WorldSim::releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbi
         case EnemyAbilityKind::Trap: plantTraps(a, def, ability); break;
         case EnemyAbilityKind::Rally: rallyAllies(a, ability); break;
         case EnemyAbilityKind::Mend: mendAllies(a, ability); break;
+        case EnemyAbilityKind::Vault: vault(a, ability); break;
         case EnemyAbilityKind::Leap: startDash(a, a.enemy.aim - here, length(a.enemy.aim - here), std::max(ability.travel, 0.05f), -1, 0); break;
         case EnemyAbilityKind::Charge: startDash(a, heading(a.anim.yaw), ability.distance, std::max(ability.travel, 0.05f), -1, 0); break;
         case EnemyAbilityKind::Summon:
@@ -238,6 +259,7 @@ void WorldSim::enemyThrow(Actor& a, const EnemyDef& def, const EnemyAbility& abi
         p.from = a.faction;
         p.dir = direction;
         p.pos = a.anim.pos + Vec3{direction.x * MUZZLE_AHEAD, std::min(THROW_HEIGHT * a.anim.scale, THROW_HEIGHT), direction.y * MUZZLE_AHEAD};
+        if (a.enemy.lift > 0 && length(toward) > 1e-3f) p.climb = -a.enemy.lift / length(toward);
         p.speed = ability.speed;
         p.left = ability.range.max * 1.3f;
         p.damage = def.damage * ability.damage * outgoing(a);

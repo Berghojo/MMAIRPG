@@ -385,6 +385,7 @@ void WorldSim::updateTelegraphs(float dt) {
             continue;
         }
         if (t.pool.seconds > 0) spillPool(t);
+        if (t.summon >= 0) pendingSpawns_.push_back({t.summon, t.center, summonTarget(t), true});
         const Actor* owner = find(t.owner);
         const Vec3 from = owner ? owner->anim.pos : Vec3{t.center.x, 0, t.center.y};
         for (size_t i = 0; i < actors_.size(); ++i) {

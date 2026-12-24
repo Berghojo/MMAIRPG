@@ -109,6 +109,7 @@ struct CharacterState {
     bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
     bool boosting = false;  // SIM -> ANIM: steam boost flight (airborne with the jet burning)
+    float wings = 0;
     float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
     int stowReach = 0;      // holster of the weapon (StowReach: 0 none, 1 hip, 2 back, 3 lower back), set by the renderer
     uint8_t weapon = 0;     // game::Weapon of the main hand (WeaponAnimProfile); visual only, set by the client

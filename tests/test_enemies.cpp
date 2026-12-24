@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -86,12 +87,13 @@ void slay(Arena& arena, int id) {
 
 TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") {
     const game::EnemyCatalog& c = definitions();
-    CHECK_EQ(int(c.factions.size()), 4);
+    CHECK_EQ(int(c.factions.size()), 5);
     CHECK_EQ(int(c.enemies.size()), 4 * int(c.factions.size()));
     const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron", "mossling", "reedwalker", "bog_guardian", "mire_warden",
                          "ash_crawler", "patrol_automaton", "furnace_colossus", "forge_overlord",
-                         "covenant_acolyte", "shadow_knight", "covenant_sentinel", "covenant_archon"};
-    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40};
+                         "covenant_acolyte", "shadow_knight", "covenant_sentinel", "covenant_archon",
+                         "sky_deckhand", "glider_scout", "boarding_guard", "corsair_admiral"};
+    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 42, 45, 48, 50};
     const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
     for (int i = 0; i < int(std::size(ids)); ++i) {
         const game::EnemyDef* e = c.enemy(c.enemyIndex(ids[i]));
@@ -108,6 +110,7 @@ TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") 
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("mire_warden"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("forge_overlord"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("covenant_archon"))].phases.size()), 2);
+    CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("corsair_admiral"))].phases.size()), 2);
     CHECK_EQ(int(c.quests.size()), 4 * int(c.factions.size()));
     for (const game::EnemyFaction& f : c.factions) CHECK(f.hideout >= 0);
 }
@@ -830,4 +833,126 @@ TEST("Gegner: Schutzwall legt Verbuendeten eine Barriere um, die nach ihrer Zeit
         peak = std::max(peak, arena.sim.find(ally)->enemy.barrier);
     }
     CHECK_NEAR(peak, granted, 1.0f);
+}
+
+namespace {
+bool until(Arena& arena, float seconds, const std::function<bool()>& reached) {
+    for (int i = 0; i < int(seconds / TICK); ++i) {
+        arena.sim.player().hp = arena.sim.player().maxHp;
+        arena.sim.update(TICK, {});
+        if (reached()) return true;
+    }
+    return false;
+}
+
+int flyingScout(Arena& arena, Vec2 at) {
+    const int id = arena.spawn("glider_scout", at);
+    provoke(arena, id);
+    const float height = enemyNamed("glider_scout").flight.height;
+    CHECK(until(arena, 5.0f, [&] { return arena.sim.find(id)->enemy.lift >= height; }));
+    return id;
+}
+}  // namespace
+
+TEST("Gegner: Gleiterspaeher hebt im Kampf ab, schwebt und landet wieder") {
+    Arena arena;
+    const int id = flyingScout(arena, {9, 0});
+    const game::EnemyDef& def = enemyNamed("glider_scout");
+    CHECK(arena.sim.find(id)->anim.airborne);
+    CHECK_NEAR(arena.sim.find(id)->anim.pos.y, 10.0f + def.flight.height, 0.05f);
+    CHECK_NEAR(arena.sim.find(id)->anim.wings, 1.0f, 0.3f);
+    CHECK(until(arena, def.flight.seconds + 6.0f, [&] { return arena.sim.find(id)->enemy.lift <= 0; }));
+    CHECK(!arena.sim.find(id)->anim.airborne);
+    CHECK_NEAR(arena.sim.find(id)->anim.pos.y, 10.0f, 0.05f);
+}
+
+TEST("Gegner: Schaden im Flug holt den Gleiter herunter und macht ihn verwundbar") {
+    Arena arena;
+    const int id = flyingScout(arena, {9, 0});
+    const game::EnemyDef& def = enemyNamed("glider_scout");
+    strike(arena, id, def.flight.breakAt * def.health * 0.5f);
+    CHECK_NEAR(arena.sim.find(id)->enemy.crashed, 0.0f, 0.001f);
+    strike(arena, id, def.flight.breakAt * def.health * 3.0f);
+    CHECK(arena.sim.find(id)->enemy.crashed > 0);
+    CHECK(arena.sim.find(id)->anim.skillAnim == game::SkillAnim::GliderCrash);
+    arena.run(0.6f);
+    CHECK_NEAR(arena.sim.find(id)->enemy.lift, 0.0f, 0.001f);
+    arena.run(def.flight.stagger);
+    CHECK_NEAR(arena.sim.find(id)->enemy.crashed, 0.0f, 0.001f);
+    CHECK(arena.sim.find(id)->enemy.aloft <= 0);
+}
+
+TEST("Gegner: Sturzflug beginnt nur in der Luft und endet am Boden") {
+    Arena arena;
+    const int id = arena.spawn("glider_scout", {8, 0});
+    provoke(arena, id);
+    const int dive = abilityIndex(enemyNamed("glider_scout"), "sturzflug");
+    arena.sim.commandEnemy(id, dive);
+    CHECK(until(arena, 6.0f, [&] { return arena.sim.find(id)->enemy.ability == dive; }));
+    CHECK(arena.sim.find(id)->enemy.lift > 1.5f);
+    CHECK(until(arena, 3.0f, [&] { return arena.sim.find(id)->enemy.ability != dive; }));
+    CHECK_NEAR(arena.sim.find(id)->enemy.lift, 0.0f, 0.001f);
+}
+
+TEST("Gegner: Deckssprung setzt ueber den Helden, der Ruecksprung schafft Abstand") {
+    Arena arena;
+    const int deckhand = arena.spawn("sky_deckhand", {3, 0});
+    provoke(arena, deckhand);
+    arena.run(1.6f);
+    arena.sim.find(deckhand)->anim.pos.x = 3, arena.sim.find(deckhand)->anim.pos.z = 0;
+    const int over = abilityIndex(enemyNamed("sky_deckhand"), "deckssprung");
+    arena.sim.commandEnemy(deckhand, over);
+    CHECK(until(arena, 4.0f, [&] { return arena.sim.find(deckhand)->enemy.ability == over; }));
+    const Vec3 hero = arena.sim.player().anim.pos;
+    const Vec3 before = arena.sim.find(deckhand)->anim.pos;
+    CHECK(until(arena, 3.0f, [&] { return arena.sim.find(deckhand)->enemy.ability != over; }));
+    const Vec3 after = arena.sim.find(deckhand)->anim.pos;
+    CHECK((before.x - hero.x) * (after.x - hero.x) + (before.z - hero.z) * (after.z - hero.z) < 0);
+
+    Arena open(9);
+    const int scout = open.spawn("glider_scout", {3, 0});
+    provoke(open, scout);
+    const int back = abilityIndex(enemyNamed("glider_scout"), "ruecksprung");
+    open.sim.commandEnemy(scout, back);
+    CHECK(until(open, 6.0f, [&] { return open.sim.find(scout)->enemy.ability == back; }));
+    const float near = length(open.sim.find(scout)->anim.pos - open.sim.player().anim.pos);
+    CHECK(until(open, 3.0f, [&] { return open.sim.find(scout)->enemy.ability != back; }));
+    CHECK(length(open.sim.find(scout)->anim.pos - open.sim.player().anim.pos) > near + 4.0f);
+}
+
+TEST("Gegner: Luftlandung wird angekuendigt, setzt Matrosen ab und bleibt begrenzt") {
+    Arena arena;
+    const int guard = arena.spawn("boarding_guard", {14, 0});
+    provoke(arena, guard);
+    const int sailor = definitions().enemyIndex("sky_deckhand");
+    const int drop = abilityIndex(enemyNamed("boarding_guard"), "verstaerkung");
+    auto sailors = [&] { return std::count_if(arena.sim.actors().begin(), arena.sim.actors().end(), [&](const auto& a) { return a.alive() && a.enemy.def == sailor; }); };
+    auto falling = [&] { return std::count_if(arena.sim.telegraphs().begin(), arena.sim.telegraphs().end(), [&](const auto& t) { return t.summon == sailor; }); };
+    arena.sim.commandEnemy(guard, drop);
+    CHECK(until(arena, 5.0f, [&] { return falling() == 2; }));
+    CHECK_EQ(int(sailors()), 0);
+    for (const auto& t : arena.sim.telegraphs()) CHECK_NEAR(t.launch.y - t.drop, 10.0f, 0.1f);
+    CHECK(until(arena, 5.0f, [&] { return sailors() == 2; }));
+    CHECK_EQ(int(falling()), 0);
+    until(arena, 150.0f, [] { return false; });
+    CHECK(sailors() >= 2 && sailors() <= 5);
+}
+
+TEST("Gegner: ein Schuss auf den fliegenden Gleiter steigt zu ihm auf") {
+    Arena arena(7, game::ClassId::Schuetze);
+    const int id = flyingScout(arena, {10, 0});
+    bool climbs = false;
+    game::PlayerInput fire;
+    const float full = arena.sim.find(id)->hp;
+    for (int i = 0; i < int(4.0f / TICK); ++i) {
+        const Vec3 to = arena.sim.find(id)->anim.pos - arena.sim.player().anim.pos;
+        fire.aim = normalize(Vec2{to.x, to.z});
+        fire.target = id;
+        fire.attack = i % 20 == 0;
+        arena.sim.player().hp = arena.sim.player().maxHp;
+        arena.sim.update(TICK, fire);
+        for (const auto& p : arena.sim.projectiles()) climbs |= p.owner == arena.sim.player().id && p.climb > 0;
+    }
+    CHECK(climbs);
+    CHECK(arena.sim.find(id)->hp < full);
 }

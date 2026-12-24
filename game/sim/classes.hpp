@@ -82,6 +82,15 @@ enum class SkillAnim : uint8_t {
     WardRaise,
     StaffVerdict,
     BarrierBreak,
+    RopeLash,
+    HookThrow,
+    Vault,
+    WingDive,
+    GliderCrash,
+    PistonPunch,
+    SignalCall,
+    StaffSweep,
+    Broadside,
     Total
 };
 

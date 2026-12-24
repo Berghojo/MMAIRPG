@@ -27,7 +27,9 @@ const NameTable<PatrolKind> PATROLS{{"guard", PatrolKind::Guard}, {"wander", Pat
 const NameTable<EnemyAbilityKind> ABILITY_KINDS{
     {"strike", EnemyAbilityKind::Strike}, {"area", EnemyAbilityKind::Area},     {"barrage", EnemyAbilityKind::Barrage}, {"throw", EnemyAbilityKind::Throw},
     {"lob", EnemyAbilityKind::Lob},       {"trap", EnemyAbilityKind::Trap},     {"leap", EnemyAbilityKind::Leap},       {"charge", EnemyAbilityKind::Charge},
-    {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}, {"mend", EnemyAbilityKind::Mend}};
+    {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}, {"mend", EnemyAbilityKind::Mend},
+    {"vault", EnemyAbilityKind::Vault},   {"airdrop", EnemyAbilityKind::Airdrop}};
+const NameTable<EnemyStance> STANCES{{"any", EnemyStance::Any}, {"ground", EnemyStance::Ground}, {"air", EnemyStance::Air}};
 const NameTable<EnemyAreaShape> SHAPES{{"circle", EnemyAreaShape::Circle}, {"ring", EnemyAreaShape::Ring}, {"cone", EnemyAreaShape::Cone}};
 const NameTable<ItemKind> ITEM_KINDS{{"material", ItemKind::Material}, {"quest", ItemKind::Quest}, {"gear", ItemKind::Gear}};
 const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"enemy_spawn", SkillAnim::EnemySpawn},   {"claw_swipe", SkillAnim::ClawSwipe},
@@ -40,7 +42,10 @@ const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"e
                                  {"root_grasp", SkillAnim::RootGrasp},
                                  {"furnace_breath", SkillAnim::FurnaceBreath}, {"forge_rain", SkillAnim::ForgeRain},     {"overheat", SkillAnim::Overheat},
                                  {"sword_cleave", SkillAnim::SwordCleave},   {"hex_cast", SkillAnim::HexCast},         {"shield_bash", SkillAnim::ShieldBash},
-                                 {"ward_raise", SkillAnim::WardRaise},       {"staff_verdict", SkillAnim::StaffVerdict}, {"barrier_break", SkillAnim::BarrierBreak}};
+                                 {"ward_raise", SkillAnim::WardRaise},       {"staff_verdict", SkillAnim::StaffVerdict}, {"barrier_break", SkillAnim::BarrierBreak},
+                                 {"rope_lash", SkillAnim::RopeLash},         {"hook_throw", SkillAnim::HookThrow},     {"vault", SkillAnim::Vault},
+                                 {"wing_dive", SkillAnim::WingDive},         {"glider_crash", SkillAnim::GliderCrash}, {"piston_punch", SkillAnim::PistonPunch},
+                                 {"signal_call", SkillAnim::SignalCall},     {"staff_sweep", SkillAnim::StaffSweep},   {"broadside", SkillAnim::Broadside}};
 
 template <typename Container>
 int indexOfId(const Container& all, const std::string& id) {
@@ -155,8 +160,11 @@ private:
 };
 
 bool needsMissile(EnemyAbilityKind kind) {
-    return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Lob || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap;
+    return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Lob || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap ||
+           kind == EnemyAbilityKind::Airdrop;
 }
+
+bool needsSummon(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Summon || kind == EnemyAbilityKind::Airdrop; }
 
 EnemyPoolSpec readPool(const Reader& r) {
     EnemyPoolSpec pool;
@@ -195,7 +203,9 @@ EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     r.number("angle", a.halfAngle, 0.05f, PI);
     r.number("damage", a.damage, 0.0f, 50.0f);
     r.number("speed", a.speed, 1.0f, 120.0f);
-    r.number("distance", a.distance, 0.0f, 60.0f);
+    r.number("distance", a.distance, a.kind == EnemyAbilityKind::Vault ? -60.0f : 0.0f, 60.0f, a.kind == EnemyAbilityKind::Vault);
+    r.number("sky", a.sky, 0.0f, 80.0f);
+    r.choice("stance", a.stance, STANCES);
     r.number("duration", a.duration, 0.0f, 120.0f);
     r.number("slow", a.slow, 0.0f, 0.9f);
     r.number("slowTime", a.slowTime, 0.0f, 20.0f);
@@ -297,6 +307,15 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
         g.number("recharge", e.barrier.recharge, 0.1f, 30.0f);
         g.number("stagger", e.barrier.stagger, 0.3f, 20.0f);
         g.number("exposed", e.barrier.exposed, 1.0f, 5.0f);
+    }
+    if (r.has("flight")) {
+        const Reader g = r.child("flight");
+        g.number("seconds", e.flight.seconds, 1.0f, 60.0f, true);
+        g.number("rest", e.flight.rest, 0.5f, 120.0f);
+        g.number("height", e.flight.height, 0.5f, 6.0f);
+        g.number("breakAt", e.flight.breakAt, 0.01f, 1.0f);
+        g.number("stagger", e.flight.stagger, 0.3f, 20.0f);
+        g.number("exposed", e.flight.exposed, 1.0f, 5.0f);
     }
     r.whole("xp", e.xp, 0, 10000000);
     e.loot = r.reference("loot", catalog.loot);
@@ -422,7 +441,7 @@ void resolveSummons(const Reader& root, EnemyCatalog& catalog) {
         for (const Reader& a : r.list("abilities")) {
             if (k >= e.abilities.size()) break;
             EnemyAbility& ability = e.abilities[k++];
-            ability.summon = a.reference("summon", catalog.enemies, ability.kind == EnemyAbilityKind::Summon);
+            ability.summon = a.reference("summon", catalog.enemies, needsSummon(ability.kind));
         }
     }
 }

@@ -84,6 +84,17 @@ MATERIALS = {
     "void": Paint(srgb(10, 9, 13), srgb(16, 14, 20), srgb(4, 4, 6), 0.7, bump=0.0),
     "arcane": Paint(srgb(70, 208, 206), srgb(214, 255, 250), srgb(18, 96, 110), 0.16, bump=0.0, blotch=0.6, glow=(0.08, 0.80, 0.86)),
     "arcane_pane": Paint(srgb(46, 116, 132), srgb(150, 214, 220), srgb(12, 40, 54), 0.14, bump=0.0, blotch=0.6, glow=(0.004, 0.045, 0.060)),
+    "navy": Paint(srgb(56, 65, 95), srgb(118, 128, 160), srgb(18, 21, 33), 0.84, weave=0.6, size=55, blotch=0.4),
+    "sail_white": Paint(srgb(204, 190, 164), srgb(236, 226, 204), srgb(104, 84, 62), 0.86, weave=0.5, size=45, blotch=0.4, stain=srgb(160, 134, 100), stain_amount=0.4),
+    "wing_sail": Paint(srgb(196, 178, 146), srgb(230, 216, 190), srgb(98, 74, 52), 0.80, weave=0.8, size=34, blotch=0.6, stain=srgb(142, 108, 74), stain_amount=0.5),
+    "ivory_enamel": Paint(srgb(214, 202, 180), srgb(244, 236, 218), srgb(96, 78, 60), 0.40, 0.15, edge_rough=0.32, wear=0.55, blotch=0.35, stain=srgb(162, 132, 98), stain_amount=0.4, bump=0.0007),
+    "slops": Paint(srgb(82, 72, 64), srgb(128, 114, 100), srgb(30, 25, 22), 0.90, weave=0.7, size=50, blotch=0.45),
+    "wine": Paint(srgb(120, 36, 42), srgb(172, 76, 74), srgb(44, 11, 15), 0.84, weave=0.7, size=60, blotch=0.45),
+    "rope": Paint(srgb(178, 150, 106), srgb(214, 190, 146), srgb(78, 58, 36), 0.94, strands=1.0, size=120, bump=0.003, blotch=0.4),
+    "plume": Paint(srgb(226, 216, 196), srgb(248, 242, 228), srgb(130, 112, 90), 0.92, strands=1.0, size=70, bump=0.003, blotch=0.3),
+    "hair_white": Paint(srgb(196, 188, 176), srgb(232, 226, 216), srgb(96, 86, 78), 0.76, strands=1.0, size=80, bump=0.003),
+    "spar": Paint(srgb(134, 88, 50), srgb(192, 140, 88), srgb(48, 28, 16), 0.60, strands=0.6, size=40, bump=0.0015, blotch=0.4),
+    "sky_orb": Paint(srgb(64, 118, 242), srgb(196, 220, 255), srgb(22, 40, 140), 0.14, bump=0.0, blotch=0.7, glow=(0.07, 0.24, 1.0)),
     "skin": Paint(srgb(170, 122, 96), srgb(196, 146, 118), srgb(96, 56, 42), 0.55, size=160, bump=0.0006, wear=0.12, texture=True),
 }
 

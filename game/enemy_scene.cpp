@@ -23,13 +23,14 @@ const Vec3 CURSE_COLOUR{0.62f, 0.16f, 1.1f};
 bool venting(SkillAnim anim) {
     return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
            anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp || anim == SkillAnim::FurnaceBreath ||
-           anim == SkillAnim::ForgeRain || anim == SkillAnim::StaffVerdict || anim == SkillAnim::WardRaise;
+           anim == SkillAnim::ForgeRain || anim == SkillAnim::StaffVerdict || anim == SkillAnim::WardRaise || anim == SkillAnim::PistonPunch;
 }
 
 struct PreviewMotion {
     Action action = Action::None;
     SkillAnim skill = SkillAnim::None;
     float speed = 0;
+    float wings = 0;
 };
 
 bool previewMotion(const EnemyDef& def, const std::string& name, PreviewMotion& out) {
@@ -38,11 +39,12 @@ bool previewMotion(const EnemyDef& def, const std::string& name, PreviewMotion& 
     if (name == "run") return out.speed = def.run, true;
     if (name == "hit") return out.action = Action::Hit, true;
     if (name == "death") return out.action = Action::Death, true;
+    if (name == "fly") return out.speed = 0.6f * def.run, out.wings = 1, def.flight.active();
     out.action = Action::Skill;
     if (name == "alert") return out.skill = SkillAnim::EnemyAlert, true;
     if (name == "spawn") return out.skill = SkillAnim::EnemySpawn, true;
     for (const EnemyAbility& ability : def.abilities)
-        if (ability.id == name) return out.skill = ability.anim, true;
+        if (ability.id == name) return out.skill = ability.anim, out.wings = def.flight.active() && ability.stance == EnemyStance::Air ? 1.0f : 0.0f, true;
     if (parseEnemyAnim(name, out.skill)) return true;
     out.action = Action::None;
     return false;
@@ -50,6 +52,7 @@ bool previewMotion(const EnemyDef& def, const std::string& name, PreviewMotion& 
 
 std::vector<std::string> motionNames(const EnemyDef& def) {
     std::vector<std::string> names{"idle", "walk", "run", "alert", "spawn", "hit", "death"};
+    if (def.flight.active()) names.push_back("fly");
     for (const EnemyAbility& ability : def.abilities) names.push_back(ability.id);
     return names;
 }
@@ -130,6 +133,12 @@ void Game::updateEnemyEffects() {
             sparks_.push_back({a.anim.pos + Vec3{0, 0.2f, 0}, Vec3{std::cos(angle), float(fx_.range(0.5, 1.6)), std::sin(angle)} * 1.8f, 0.6f, 0, 0.16f, {0.36f, 0.30f, 0.24f}, false, 3.0f});
             continue;
         }
+        if (a.enemy.lift > 0 && fx_.range(0, 1) < 0.7) {
+            const Vec3 nozzle = a.anim.pos + Vec3{float(fx_.range(-0.07, 0.07)), 1.05f * scale, 0} - ahead * (0.30f * scale);
+            sparks_.push_back({nozzle, Vec3{float(fx_.range(-0.4, 0.4)), -2.4f, float(fx_.range(-0.4, 0.4))} - ahead * 0.8f, 0.55f, 0, 0.13f, fumes, false, -0.6f});
+        }
+        if (a.enemy.crashed > 0 && fx_.range(0, 1) < 0.35)
+            sparks_.push_back({boiler, Vec3{float(fx_.range(-1.4, 1.4)), float(fx_.range(0.8, 2.2)), float(fx_.range(-1.4, 1.4))}, 0.45f, 0, 0.05f, embers, true, 4.0f});
         const bool stoker = def->towering();
         if (stoker && fx_.range(0, 1) < 0.10) sparks_.push_back({boiler + Vec3{0, 0.45f * scale, 0}, {0, 0.9f, 0}, 1.1f, 0, 0.14f * scale, fumes, false, -0.4f});
         if (a.enemy.overheated > 0 && fx_.range(0, 1) < 0.6) {
@@ -201,6 +210,9 @@ void Game::addEnemyPreview() {
         a.anim.skillAnim = motion.skill;
         a.anim.actionTime = a.anim.time = seconds;
         a.anim.velocity = {0, motion.speed};
+        a.anim.wings = motion.wings;
+        a.anim.airborne = a.anim.boosting = motion.wings > 0 && motion.action == Action::None;
+        if (a.anim.airborne) a.anim.pos.y += 0.35f * def.scale;
         a.anim.walkPhase = motion.speed > 0 ? seconds - std::floor(seconds) : 0.0f;
         addCharacter(a, lookOf(a));
     }

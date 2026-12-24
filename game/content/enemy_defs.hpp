@@ -13,7 +13,8 @@ namespace game {
 enum class EnemyRank : uint8_t { Common, Specialist, Elite, Boss };
 enum class EnemyArchetype : uint8_t { Melee, Ranged, Magic };
 enum class PatrolKind : uint8_t { Guard, Wander, Route };
-enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally, Mend };
+enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally, Mend, Vault, Airdrop };
+enum class EnemyStance : uint8_t { Any, Ground, Air };
 enum class EnemyAreaShape : uint8_t { Circle, Ring, Cone };
 enum class ItemKind : uint8_t { Material, Quest, Gear };
 
@@ -61,6 +62,8 @@ struct EnemyAbility {
     float mend = 0;
     float heat = 0;
     float ward = 0;
+    float sky = 0;
+    EnemyStance stance = EnemyStance::Any;
     EnemyPoolSpec pool;
     EnemyCurse curse;
     int count = 1;
@@ -128,6 +131,17 @@ struct EnemyBarrier {
     bool active() const { return strength > 0; }
 };
 
+struct EnemyFlight {
+    float seconds = 0;
+    float rest = 8;
+    float height = 2.2f;
+    float breakAt = 0.12f;
+    float stagger = 3;
+    float exposed = 1.4f;
+
+    bool active() const { return seconds > 0; }
+};
+
 constexpr int MAX_ENEMY_ABILITIES = 8;
 
 struct EnemyDef {
@@ -148,6 +162,7 @@ struct EnemyDef {
     EnemyHeat heat;
     EnemyArmour armour;
     EnemyBarrier barrier;
+    EnemyFlight flight;
     int xp = 10;
     int loot = -1;
     EnemyPatrol patrol;

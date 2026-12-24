@@ -1,0 +1,190 @@
+{
+  "faction": {
+    "id": "skybrass",
+    "name": "Himmelsmessing-Korsaren",
+    "motto": "Der Himmel gehoert dem, der faellt und wieder steigt.",
+    "levels": [42, 50],
+    "colour": [0.36, 0.52, 0.92],
+    "fumes": [0.88, 0.90, 0.94],
+    "sparks": [0.45, 0.72, 1.0],
+    "pools": [0.20, 0.55, 1.30],
+    "hideout": "cargo_pod",
+    "presence": [{"map": "hafenviertel", "groups": 3}, {"map": "innenstadt", "groups": 1}, {"map": "aussenbezirk", "groups": 2}, {"map": "wissenschaftsbezirk", "groups": 1}]
+  },
+
+  "props": [
+    {"id": "cargo_pod", "model": "models/enemies/skybrass/cargo_pod.glb", "spin": 0},
+    {"id": "boarding_hook", "model": "models/enemies/skybrass/boarding_hook.glb", "spin": 0},
+    {"id": "flash_bomb", "model": "models/enemies/skybrass/flash_bomb.glb", "spin": 6, "light": 4.0, "colour": [0.30, 0.58, 1.0]},
+    {"id": "sky_anchor", "model": "models/enemies/skybrass/sky_anchor.glb", "spin": 0, "light": 2.4, "colour": [0.30, 0.58, 1.0]}
+  ],
+
+  "items": [
+    {"id": "segeltuch", "name": "Zerrissenes Segeltuch", "kind": "material"},
+    {"id": "flugkarte", "name": "Verschluesselte Flugkarte", "kind": "quest"},
+    {"id": "gleiterrippe", "name": "Bronzene Gleiterrippe", "kind": "material"},
+    {"id": "dampfkolben", "name": "Kolben eines Enterhandschuhs", "kind": "gear", "power": 0.05},
+    {"id": "armillarkugel", "name": "Armillarkugel des Admirals", "kind": "gear", "power": 0.12}
+  ],
+
+  "loot": [
+    {"id": "matrose", "coins": [66, 118], "drops": [{"item": "segeltuch", "chance": 0.55, "count": [1, 2]}]},
+    {"id": "gleiterspaeher", "coins": [100, 170], "drops": [{"item": "flugkarte", "chance": 0.7}, {"item": "gleiterrippe", "chance": 0.45}]},
+    {"id": "entergardist", "coins": [250, 390], "drops": [{"item": "gleiterrippe", "chance": 0.9, "count": [1, 3]}, {"item": "dampfkolben", "chance": 0.35}]},
+    {"id": "admiral", "coins": [1500, 2300], "drops": [{"item": "armillarkugel", "chance": 1.0}, {"item": "dampfkolben", "chance": 0.6}, {"item": "segeltuch", "chance": 1.0, "count": [3, 6]}]}
+  ],
+
+  "enemies": [
+    {
+      "id": "sky_deckhand",
+      "name": "Deckmatrose",
+      "level": 42,
+      "rank": "common",
+      "archetype": "melee",
+      "model": "models/enemies/skybrass/deckhand.glb",
+      "scale": 1.02,
+      "species": "human",
+      "health": 680, "damage": 41, "defense": 24, "poise": 0.10,
+      "walk": 1.5, "run": 5.2,
+      "aggro": 17, "leash": 46, "assist": 18, "ambush": 7,
+      "patrol": {"kind": "wander", "radius": 6, "pause": [1, 4]},
+      "preferred": [1.6, 2.8],
+      "xp": 620,
+      "loot": "matrose",
+      "posture": {"spine": 0.06, "neck": -0.04, "arms": 0.05, "spread": 0.12, "elbows": 0.20},
+      "attack": {"id": "tauhieb", "name": "Tauhieb", "kind": "strike", "anim": "rope_lash",
+                 "windup": 0.55, "cooldown": 1.8, "range": [0, 2.9], "radius": 3.3, "angle": 1.0, "damage": 1.0},
+      "abilities": [
+        {"id": "enterhaken", "name": "Enterhaken", "kind": "throw", "anim": "hook_throw", "missile": "boarding_hook",
+         "windup": 0.85, "cooldown": 11, "range": [5.0, 15.0], "damage": 0.8, "speed": 22, "knockback": -7.0, "slow": 0.35, "slowTime": 1.4},
+        {"id": "deckssprung", "name": "Deckssprung", "kind": "vault", "anim": "vault", "then": "tauhieb",
+         "windup": 0.30, "travel": 0.50, "cooldown": 9, "range": [0, 5.0], "distance": 1.9}
+      ]
+    },
+    {
+      "id": "glider_scout",
+      "name": "Gleiterspaeher",
+      "level": 45,
+      "rank": "specialist",
+      "archetype": "ranged",
+      "model": "models/enemies/skybrass/glider_scout.glb",
+      "scale": 1.0,
+      "species": "human",
+      "health": 1250, "damage": 50, "defense": 40, "poise": 0.16,
+      "walk": 1.6, "run": 5.6,
+      "aggro": 23, "leash": 58, "assist": 24,
+      "flight": {"seconds": 9, "rest": 8, "height": 2.2, "breakAt": 0.16, "stagger": 3.5, "exposed": 1.6},
+      "patrol": {"kind": "wander", "radius": 9, "pause": [1, 3]},
+      "preferred": [6.0, 11.0],
+      "xp": 1050,
+      "loot": "gleiterspaeher",
+      "posture": {"spine": 0.04, "neck": -0.04, "arms": 0.05, "spread": 0.12, "elbows": 0.25},
+      "attack": {"id": "blendkugel", "name": "Blendkugel", "kind": "throw", "anim": "scrap_toss", "missile": "flash_bomb",
+                 "windup": 0.60, "cooldown": 2.0, "range": [2.5, 20.0], "damage": 0.85, "speed": 20},
+      "abilities": [
+        {"id": "sturzflug", "name": "Sturzflug", "kind": "leap", "anim": "wing_dive", "stance": "air",
+         "windup": 0.95, "travel": 0.45, "cooldown": 14, "range": [3.0, 13.0], "radius": 2.6, "damage": 2.0, "knockback": 2.2},
+        {"id": "bombenteppich", "name": "Bombenteppich", "kind": "barrage", "anim": "signal_lob", "missile": "flash_bomb", "stance": "air",
+         "windup": 0.90, "travel": 0.80, "cooldown": 12, "range": [2.0, 18.0], "radius": 2.0, "spread": 4.5, "count": 4, "damage": 0.95, "slow": 0.35, "slowTime": 1.2},
+        {"id": "ruecksprung", "name": "Ruecksprung", "kind": "vault", "anim": "vault", "stance": "ground",
+         "windup": 0.28, "travel": 0.50, "cooldown": 8, "range": [0, 4.0], "distance": -7.0}
+      ]
+    },
+    {
+      "id": "boarding_guard",
+      "name": "Entergardist",
+      "level": 48,
+      "rank": "elite",
+      "archetype": "melee",
+      "model": "models/enemies/skybrass/boarding_guard.glb",
+      "scale": 1.38,
+      "species": "human",
+      "health": 5100, "damage": 76, "defense": 66, "poise": 0.32,
+      "walk": 1.10, "run": 3.9,
+      "aggro": 20, "leash": 50, "assist": 24,
+      "armour": {"front": 0.25, "back": 0.0, "angle": 1.0},
+      "patrol": {"kind": "guard"},
+      "preferred": [1.8, 3.0],
+      "partyHealth": 0.45,
+      "xp": 3600,
+      "loot": "entergardist",
+      "light": {"colour": [0.28, 0.55, 1.0], "strength": 1.6, "bone": "forearm_r"},
+      "posture": {"spine": 0.05, "neck": -0.06, "arms": 0.05, "spread": 0.24, "elbows": 0.30},
+      "attack": {"id": "kolbenfaust", "name": "Kolbenfaust", "kind": "strike", "anim": "piston_punch",
+                 "windup": 0.75, "cooldown": 2.2, "range": [0, 3.0], "radius": 3.5, "angle": 0.8, "damage": 1.0, "knockback": 2.5},
+      "abilities": [
+        {"id": "dampframme", "name": "Dampframme", "kind": "charge", "anim": "steam_charge",
+         "windup": 1.10, "travel": 0.60, "cooldown": 16, "range": [6.0, 13.0], "distance": 12, "radius": 2.0, "damage": 1.8, "knockback": 3.5},
+        {"id": "verstaerkung", "name": "Verstaerkung aus der Luft", "kind": "airdrop", "anim": "signal_call", "opener": true, "missile": "cargo_pod", "summon": "sky_deckhand",
+         "windup": 1.20, "travel": 1.30, "cooldown": 30, "range": [0, 24.0], "radius": 2.4, "spread": 6.0, "count": 2, "sky": 26, "damage": 1.2, "knockback": 1.5},
+        {"id": "deckbrecher", "name": "Deckbrecher", "kind": "area", "shape": "circle", "anim": "boiler_slam", "signature": true,
+         "windup": 1.65, "cooldown": 17, "range": [0, 5.0], "radius": 6.0, "damage": 2.3, "knockback": 3.0}
+      ]
+    },
+    {
+      "id": "corsair_admiral",
+      "name": "Korsarenadmiral",
+      "level": 50,
+      "rank": "boss",
+      "archetype": "melee",
+      "model": "models/enemies/skybrass/corsair_admiral.glb",
+      "scale": 1.44,
+      "species": "human",
+      "health": 17500, "damage": 88, "defense": 64, "poise": 1.0,
+      "walk": 1.25, "run": 4.4,
+      "aggro": 25, "leash": 58, "assist": 34,
+      "patrol": {"kind": "guard"},
+      "preferred": [2.4, 4.0],
+      "partyHealth": 0.6,
+      "xp": 16500,
+      "loot": "admiral",
+      "light": {"colour": [0.28, 0.55, 1.0], "strength": 3.4, "bone": "hold_hand_l"},
+      "posture": {"spine": -0.10, "neck": -0.06, "arms": 0.06, "spread": 0.16, "elbows": 0.25, "carryLeft": 1.0},
+      "attack": {"id": "sphaerenhieb", "name": "Sphaerenhieb", "kind": "strike", "anim": "staff_sweep",
+                 "windup": 0.65, "cooldown": 2.0, "range": [0, 3.4], "radius": 4.0, "angle": 1.25, "damage": 1.0, "knockback": 1.5},
+      "abilities": [
+        {"id": "windschritt", "name": "Windschritt", "kind": "vault", "anim": "vault", "then": "sphaerenhieb",
+         "windup": 0.35, "travel": 0.50, "cooldown": 10, "range": [0, 12.0], "distance": 2.6},
+        {"id": "breitseite", "name": "Breitseite", "kind": "barrage", "anim": "broadside", "missile": "flash_bomb", "signature": true,
+         "windup": 1.30, "travel": 0.90, "cooldown": 15, "range": [0, 26.0], "radius": 2.8, "spread": 9.0, "count": 8, "sky": 24, "damage": 1.4, "knockback": 1.0},
+        {"id": "sturmanker", "name": "Sturmanker", "kind": "lob", "anim": "staff_verdict", "missile": "sky_anchor", "signature": true,
+         "windup": 1.40, "travel": 0.80, "cooldown": 19, "range": [0, 22.0], "radius": 5.0, "sky": 30, "damage": 2.6, "knockback": 4.0,
+         "pool": {"seconds": 7, "radius": 4.0, "damage": 0.24, "slow": 0.4}},
+        {"id": "luftlandung", "name": "Luftlandung", "kind": "airdrop", "anim": "signal_call", "missile": "cargo_pod", "summon": "sky_deckhand",
+         "windup": 1.20, "travel": 1.30, "cooldown": 34, "range": [0, 26.0], "radius": 2.6, "spread": 8.0, "count": 2, "sky": 28, "damage": 1.3, "knockback": 1.5},
+        {"id": "fliegerstaffel", "name": "Fliegerstaffel", "kind": "airdrop", "anim": "signal_call", "missile": "cargo_pod", "summon": "glider_scout", "minPhase": 1,
+         "windup": 1.20, "travel": 1.30, "cooldown": 55, "range": [0, 26.0], "radius": 2.6, "spread": 9.0, "count": 2, "sky": 28, "damage": 1.3, "knockback": 1.5}
+      ],
+      "phases": [
+        {"below": 0.66, "speed": 1.10, "damage": 1.10, "haste": 1.12, "cast": "fliegerstaffel", "banner": "Der Korsarenadmiral ruft die Fliegerstaffel!"},
+        {"below": 0.33, "speed": 1.20, "damage": 1.22, "haste": 1.30, "cast": "breitseite", "banner": "Alle Rohre! Das Luftschiff feuert Breitseiten!"}
+      ]
+    }
+  ],
+
+  "groups": [
+    {"id": "enterkommando", "name": "Enterkommando", "distance": [130, 5000], "limit": 2, "respawn": 35, "ambush": 0.35,
+     "maps": [{"map": "hafenviertel", "weight": 3}, {"map": "aussenbezirk", "weight": 2}, {"map": "innenstadt", "weight": 1.5}],
+     "members": [{"enemy": "sky_deckhand", "count": [2, 4]}]},
+    {"id": "aufklaerer", "name": "Luftaufklaerer", "distance": [150, 5000], "limit": 2, "respawn": 55,
+     "maps": [{"map": "hafenviertel", "weight": 3}, {"map": "aussenbezirk", "weight": 2}, {"map": "wissenschaftsbezirk", "weight": 2}, {"map": "innenstadt", "weight": 1}],
+     "members": [{"enemy": "glider_scout", "count": [1, 2]}, {"enemy": "sky_deckhand", "count": [0, 2]}]},
+    {"id": "landungstrupp", "name": "Landungstrupp", "distance": [220, 5000], "limit": 1, "respawn": 190,
+     "maps": [{"map": "hafenviertel", "weight": 1.2}, {"map": "aussenbezirk", "weight": 0.7}],
+     "members": [{"enemy": "boarding_guard", "count": [1, 1]}, {"enemy": "glider_scout", "count": [0, 1]}, {"enemy": "sky_deckhand", "count": [1, 2]}]},
+    {"id": "admiralsgarde", "name": "Admiralsgarde", "distance": [320, 5000], "limit": 1, "respawn": 540,
+     "maps": [{"map": "hafenviertel", "weight": 0.6}],
+     "members": [{"enemy": "corsair_admiral", "count": [1, 1]}, {"enemy": "boarding_guard", "count": [0, 1]}, {"enemy": "sky_deckhand", "count": [1, 2]}]}
+  ],
+
+  "quests": [
+    {"id": "anker_ueber_dem_hafen", "name": "Anker ueber dem Hafen", "text": "Korsaren seilen sich ins Hafenviertel ab. Wirf ihre Enterkommandos zurueck.",
+     "map": "hafenviertel", "kill": "sky_deckhand", "count": 9, "after": "schwarze_messe", "xp": 6200, "coins": 680},
+    {"id": "gestohlener_himmel", "name": "Gestohlener Himmel", "text": "Die Gleiterspaeher tragen Flugkarten. Hol sie vom Himmel: genug Schaden im Flug laesst sie abstuerzen.",
+     "map": "hafenviertel", "collect": "flugkarte", "count": 4, "after": "anker_ueber_dem_hafen", "xp": 7600, "coins": 820},
+    {"id": "faust_aus_messing", "name": "Die Faust aus Messing", "text": "Ein Entergardist ruft Nachschub aus der Luft. Schalte ihn aus, bevor das Deck voll ist.",
+     "map": "hafenviertel", "kill": "boarding_guard", "count": 1, "after": "gestohlener_himmel", "xp": 10000, "coins": 1100},
+    {"id": "letzte_breitseite", "name": "Die letzte Breitseite", "text": "Der Korsarenadmiral fuehrt seine Garde selbst durch das Hafenviertel. Hol seine Flagge ein.",
+     "map": "hafenviertel", "kill": "corsair_admiral", "count": 1, "after": "faust_aus_messing", "xp": 20000, "coins": 2400, "power": 0.09}
+  ]
+}

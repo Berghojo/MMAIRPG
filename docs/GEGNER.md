@@ -6,7 +6,7 @@ sich allein durch die JSON-Datei; nach einem Neustart des Spiels gelten sie, ohn
 Datei meldet das Spiel beim Start mit Fundstelle (`[Gegner] rustjack.json/enemies/lookout/...`), die betroffene Datei
 wird nicht geladen.
 
-Fertig sind vier Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+Fertig sind fuenf Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
 
 | Gegner | id | Stufe | Rang | Rolle |
 |---|---|---|---|---|
@@ -60,6 +60,20 @@ mehr Schaden; bleibt er danach ungetroffen, laedt sie sich wieder auf. Das Letzt
 aus: Barriere brechen oder weglaufen. Sie ziehen durch Wissenschaftsbezirk, Innenstadt, Hafenviertel und Atoxic. Die
 Auftraege folgen auf den Schmiedeherrn.
 
+**Himmelsmessing-Korsaren (Skybrass Corsairs)**, Beweglichkeit und Verstaerkung aus der Luft:
+
+| Gegner | id | Stufe | Rang | Rolle |
+|---|---|---|---|---|
+| Deckmatrose | `sky_deckhand` | 42 | Gewoehnlich | Tauhieb, Enterhaken zieht heran, setzt mit einem Sprung ueber den Helden in seinen Ruecken |
+| Gleiterspaeher | `glider_scout` | 45 | Spezialist | hebt ab, Blendkugeln, Bombenteppich und Sturzflug aus der Luft, springt am Boden zurueck |
+| Entergardist | `boarding_guard` | 48 | Elite | Kolbenfaust, Dampframme, ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
+| Korsarenadmiral | `corsair_admiral` | 50 | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
+
+Der **Gleiter** schwebt gut zwei Meter hoch: Geschosse und Flaechen treffen ihn, Nahkampf nur im Sprung. Genug Schaden im
+Flug oder eine Betaeubung laesst ihn abstuerzen, dann liegt er einige Sekunden offen und nimmt mehr Schaden. **Kapseln** und
+Breitseiten kuendigen sich als Kreise am Boden an; wo eine Kapsel aufschlaegt, steigt ein Korsar aus (hoechstens vier Helfer
+je Rufer). Sie ziehen durch Hafenviertel, Aussenbezirk, Innenstadt und Wissenschaftsbezirk. Die Auftraege folgen auf den Erzbischof.
+
 ## Streifen statt Lager
 
 Gegner stehen an keinem festen Ort. In jedem Gebiet, das eine Fraktion mit `presence` beansprucht, ziehen zufaellig
@@ -97,6 +111,7 @@ Aenderungen an einer Karte neu ausfuehren).
 | `armour` | `front`, `back` (Anteil des Schadens, den die Panzerung schluckt), `angle` (halber Winkel der Vorderseite) |
 | `heat` | `gain` je Kampfsekunde, `cool` je ruhiger Sekunde, `seconds` und `exposed` (Dauer und Schadensfaktor ueberhitzt), `pool`, `cast` (Faehigkeit danach) |
 | `barrier` | `strength` (Anteil des Lebens), `delay` und `recharge` (Sekunden ohne Treffer bis zum Aufladen, Dauer des Aufladens), `stagger` und `exposed` (Taumeln und Schadensfaktor nach dem Bruch) |
+| `flight` | `seconds` (Dauer in der Luft), `rest` (Pause am Boden), `height`, `breakAt` (Lebensanteil, der im Flug zum Absturz fuehrt), `stagger` und `exposed` (Dauer und Schadensfaktor nach dem Absturz) |
 | `stride` | Beinlaenge im Verhaeltnis zur Grundfigur, damit die Fuesse nicht rutschen |
 | `posture`, `light` | Koerperhaltung ueber der Grundanimation; Licht an einem Knochen |
 | `attack` | Grundangriff, Felder wie eine Faehigkeit |
@@ -113,6 +128,8 @@ Aenderungen an einer Karte neu ausfuehren).
 | `leap`, `charge` | Sprung auf das Ziel / Sturm geradeaus | `travel`, `radius`, `distance` |
 | `throw` | Geschosse | `missile` (Requisit), `count`, `spread`, `speed` |
 | `lob`, `barrage` | Bogenwurf / mehrere Einschlaege | `missile`, `travel`, `radius`, `count`, `spread` |
+| `vault` | Sprung ohne Bodenwarnung ueber das Ziel hinweg oder weg von ihm | `distance` (Meter hinter das Ziel, negativ: zurueck), `travel` |
+| `airdrop` | Kapseln vom Himmel, aus denen Gegner steigen | wie `barrage`, dazu `summon`, `sky` |
 | `trap` | Fallen zwischen Gegner und Ziel | `missile`, `count`, `radius`, `duration` |
 | `summon` | ruft Gegner | `summon`, `count`, `distance` |
 | `mend` | heilt verletzte Verbuendete der Fraktion und sich selbst ueber `duration` | `mend` (Anteil des Lebens), `radius`, `guard` |
@@ -121,7 +138,9 @@ Aenderungen an einer Karte neu ausfuehren).
   Angekuendigte Faehigkeiten koennen mit `pool` einen Pfuhl hinterlassen: `seconds`, `radius`, `damage` (Faktor je Sekunde),
   `slow`, `mend` (Heilung der eigenen Fraktion, Anteil je Sekunde).
 
-  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `signature`, `heat` (Aufheizen je Einsatz),
+  Bei `lob`, `barrage` und `airdrop` laesst `sky` die Geschosse aus dieser Hoehe fallen statt aus der Hand des Gegners.
+
+  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `stance` (`air` nur im Flug, `ground` nur am Boden), `signature`, `heat` (Aufheizen je Einsatz),
   `curse` (Fluchmale: `marks` je Treffer, `seconds`, `drain` = Schadensfaktor je Mal und Sekunde, `weaken` = Mehrschaden je Mal,
   `burst` = Schadensfaktor der Entladung beim fuenften Mal), `ward` (Barriere als Anteil des Lebens; bei `rally` fuer alle
   Verbuendeten im Umkreis, sonst fuer den Gegner selbst waehrend des Ausholens).
@@ -136,7 +155,7 @@ Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem A
 ## Modelle
 
 Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_kit.py`, `enemy_materials.py`), Vertrag wie in
-`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht), Netze `LOD0..LOD2`. Alle Gegner einer
+`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht, `dangle_hand_r` das Tau der rechten, `wing_l`/`wing_r` falten sich am Boden und spreizen sich im Flug), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
 | | LOD0 | LOD1 | LOD2 |
@@ -157,6 +176,10 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
 | Schattenritter | 22 000 | 8 000 | 2 200 |
 | Bundwaechter | 25 000 | 8 800 | 2 500 |
 | Erzbischof des Bundes | 30 000 | 10 500 | 3 000 |
+| Deckmatrose | 18 000 | 6 500 | 1 800 |
+| Gleiterspaeher | 22 000 | 8 000 | 2 200 |
+| Entergardist | 25 000 | 8 800 | 2 500 |
+| Korsarenadmiral | 30 000 | 10 500 | 3 000 |
 
     mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
     MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py
@@ -167,6 +190,7 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
     mmairpg --studio --gegner all --camera 0,-4,6.5
     mmairpg --studio --gegner scrap_baron --gegner-animation alle --camera 25,-1,9.6
     mmairpg --gegner lookout --gegner-animation schnappfalle
+    mmairpg --studio --gegner glider_scout --gegner-animation fly
     mmairpg --map industriebezirk --party-size 1 --vorlauf 45 --streife   # hinter die naechste Streife stellen
     mmairpg --map aussenbezirk --simulate gegner --gegner boiler_bruiser --vorlauf 4
     mmairpg --map innenstadt --party-size 1 --vorlauf 40 --streife

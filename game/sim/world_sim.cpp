@@ -519,6 +519,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
         const float hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
         const float bossScale = target.kind == EnemyKind::Boss ? 0.35f : 1.0f;
+        jarFlight(target, amount, attackerId);
         const float force = std::clamp(amount / std::max(target.maxHp, 1.0f) * 3.5f + (stagger ? 0.35f : 0.15f), 0.2f, 1.4f) * bossScale;
         applyHitImpulse(target.anim, hitDir, force);
         const bool flinch = stagger && (!target.enemy.active() || enemyFlinches(target, amount)) && target.kind != EnemyKind::Boss && target.castSkill < 0 &&
@@ -600,6 +601,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         pr.from = a.faction;
         pr.dir = dir;
         pr.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
+        pr.climb = climbTowards(find(a.aimTarget), pr.pos);
         pr.speed = ba.projectileSpeed;
         pr.left = st.range;
         pr.damage = st.damage * outgoing(a);
@@ -1131,8 +1133,12 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 updateCombat(e, dt);
                 continue;
             }
-            if (e.enemy.active()) thinkRoamingEnemy(e, dt);
-            else think(e, dt);
+            if (e.enemy.active()) {
+                thinkRoamingEnemy(e, dt);
+                tendFlight(e, dt);
+            } else {
+                think(e, dt);
+            }
             updateCombat(e, dt);
         }
         updateEnemyWorld(dt);

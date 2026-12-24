@@ -150,7 +150,7 @@ void EnemyView::drawHazards(const WorldSim& sim, const Camera& camera, Renderer&
         if (t.missile < 0 || t.flight <= 0 || since < 0) continue;
         Vec3 at;
         float pitch = 0;
-        lobArc(t.launch, {t.center.x, t.launch.y - 1.2f, t.center.y}, std::min(1.0f, since / t.flight), at, pitch);
+        lobArc(t.launch, {t.center.x, t.launch.y - t.drop, t.center.y}, std::min(1.0f, since / t.flight), at, pitch);
         const EnemyPropDef& look = looks[size_t(t.missile)];
         drawProp(t.missile, placed(at, since * LOB_TURN, 1.3f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, since * look.spin)), at, camera, renderer);
         if (look.light > 0 && length(at - camera.eye) < LIGHT_METRES) renderer.dynamicLights.push_back({at, MISSILE_LIGHT_REACH, look.colour * look.light, 0.0f});
