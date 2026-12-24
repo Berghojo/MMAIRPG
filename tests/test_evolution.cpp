@@ -124,7 +124,7 @@ TEST("Entwicklung: Zeitplan, Weg, Kosten und Abklingzeit sind in jeder Kombinati
         const SkillDef& def = abilityDef(a.base.id, build);
         const std::string name = buildName(a, build);
         report(totalDistance(def) >= 1.0f && totalDistance(def) < 25.0f, name + ": Weg");
-        report(def.cooldown >= 0.5f && def.cooldown <= a.base.cooldown && def.cost >= 0 && def.cost <= MAX_AETHER, name + ": Kosten");
+        report(def.cooldown >= 0.5f && def.cooldown <= a.base.cooldown, name + ": Abklingzeit");
         report(def.length < a.base.length + 2.0f && def.recovery <= def.length && def.cancel.chainFrom <= def.length && def.cancel.moveFrom <= def.length, name + ": Dauer");
         float from = def.motion.end;
         for (int k = 0; k < def.stageCount; ++k) {

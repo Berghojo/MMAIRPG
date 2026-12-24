@@ -81,12 +81,12 @@ void printAbility(const AbilityDefinition& ability, AbilityBuild build, bool pro
 }
 
 void printAll(const AbilityDefinition& ability) {
-    std::printf("Raenge  Abkl.  Aether  Weg    Dauer  Etappen  Ausloeser  Schaden  Heilung  Geschosse  Zonen\n");
+    std::printf("Raenge  Abkl.  Weg    Dauer  Etappen  Ausloeser  Schaden  Heilung  Geschosse  Zonen\n");
     for (int code = 0; code < EVOLUTION_BUILDS; ++code) {
         const AbilityBuild build{uint8_t(code)};
         const SkillDef& def = abilityDef(ability.base.id, build);
         const ArenaReport r = rehearsed(ability, build);
-        std::printf("%d/%d/%d   %5.1f  %6.0f  %5.1f  %5.2f  %7d  %9d  %7.0f  %7.0f  %9zu  %5zu\n", build.rank(0), build.rank(1), build.rank(2), double(def.cooldown), double(def.cost),
+        std::printf("%d/%d/%d   %5.1f  %5.1f  %5.2f  %7d  %9d  %7.0f  %7.0f  %9zu  %5zu\n", build.rank(0), build.rank(1), build.rank(2), double(def.cooldown),
                     double(totalDistance(def)), double(def.length), def.stageCount, def.triggerCount, double(r.damage), double(r.healing), r.mostProjectiles, r.mostZones);
     }
 }

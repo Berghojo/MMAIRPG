@@ -116,7 +116,6 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         }
         case TriggerEffect::Echo: repeatThroughNodes(owner, m, t); break;
         case TriggerEffect::Refund:
-            owner.aether = std::min(owner.maxAether, owner.aether + t.amount);
             owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
             break;
     }

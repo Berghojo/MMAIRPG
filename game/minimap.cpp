@@ -32,7 +32,7 @@ void main() {
   gl_Position = vec4(px.x / u_viewport.x * 2.0 - 1.0, 1.0 - px.y / u_viewport.y * 2.0, 0.0, 1.0);
 })";
 
-// Map disc + brass bezel in one pass. The world point under a pixel is centre + (right * x - fwd * y) * metres
+// Map disc + thin rim in one pass. The world point under a pixel is centre + (right * x - fwd * y) * metres
 // per pixel, i.e. the inverse of game::worldToMap (keep both in sync).
 const char* MAP_FS = R"(#version 450 core
 uniform sampler2D u_map;
@@ -41,7 +41,7 @@ uniform vec4 u_axes;      // world directions shown right (xy) and up (zw)
 uniform float u_mPerPx;   // metres per screen pixel
 uniform vec4 u_tex;       // layer origin xz, 1 / extent xz (metres)
 uniform float u_radius;   // map disc radius (px)
-uniform float u_bezel;    // brass ring width (px)
+uniform float u_bezel;    // rim width (px)
 uniform int u_mode;       // 0 open world (survey paper), 1 Undercity (dark glass, fog of war)
 uniform vec4 u_seen[16];  // Undercity: one flag per room (alpha of the layer = room index + 1)
 in vec2 v_p;
@@ -91,30 +91,9 @@ void main() {
     c = mix(c, c * 0.5, smoothstep(0.7, 1.0, k));
     c += vec3(0.06) * smoothstep(0.35, 0.0, length(v_p / u_radius - vec2(-0.42, -0.5)));
   }
-  c *= mix(1.0, 0.55, smoothstep(u_radius - u_bezel * 0.9, u_radius, r));  // the bezel's shadow on the map
-
-  // brass bezel: rounded profile lit from the top left, a little verdigris, eight rivets
-  vec2 n = v_p / max(r, 1e-3);
-  float t = clamp((r - u_radius) / u_bezel, 0.0, 1.0);
-  vec2 hn = -n * cos(t * 3.14159265);  // inner half faces the centre, outer half faces out
-  vec2 light = vec2(-0.6, -0.8);
-  float lit = 0.62 + 0.55 * dot(hn, light);
-  float ang = atan(n.y, n.x);
-  vec3 brass = vec3(0.70, 0.53, 0.27);
-  brass = mix(brass, vec3(0.38, 0.45, 0.33), 0.18 * smoothstep(0.3, 1.0, 0.5 + 0.5 * sin(ang * 3.0 + 1.3) * sin(ang * 7.0)));
-  vec3 bez = brass * lit + vec3(0.25, 0.2, 0.12) * pow(max(dot(hn, light), 0.0), 8.0);
-  float step8 = 3.14159265 / 4.0;
-  float ra = floor((ang - step8 * 0.5) / step8 + 0.5) * step8 + step8 * 0.5;
-  vec2 rp = vec2(cos(ra), sin(ra)) * (u_radius + u_bezel * 0.5);
-  float rr = u_bezel * 0.24;
-  vec2 dq = (v_p - rp) / max(rr, 1e-3);
-  float rivet = 1.0 - smoothstep(0.8, 1.0, length(dq));
-  bez = mix(bez, vec3(0.42, 0.31, 0.15) * (0.8 + 0.7 * max(dot(dq, light), 0.0)), rivet);
-  float lip = max(1.0 - smoothstep(0.0, 1.0, abs(r - u_radius)), 1.0 - smoothstep(0.0, 1.0, abs(r - outer + 0.5)));
-  bez *= 1.0 - 0.6 * lip;
-
+  float ring = 1.0 - smoothstep(1.0, 2.0, abs(r - u_radius - 1.0));
   float onMap = 1.0 - smoothstep(u_radius - 0.5, u_radius + 0.5, r);
-  o_color = vec4(mix(bez, c, onMap), 1.0 - smoothstep(outer - 0.5, outer + 0.5, r));
+  o_color = vec4(mix(c, vec3(0.86, 0.88, 0.92), ring * 0.75), max(onMap, ring * 0.75));
 })";
 
 // ---- marker icons: white shapes with a dark outline (tinted by the sprite colour), 32 px cells
@@ -291,8 +270,8 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
     const Vec2 north = normalize(worldDirToMap(v, {0, -1})) * (L.radius + L.bezel * 0.5f);
     const float stud = 9.5f * s;
     batch.shape(L.cx + north.x - stud / 2, L.cy + north.y - stud / 2, stud, stud,
-                ShapeStyle{packColor(34, 24, 14, 245), packColor(214, 170, 96, 230), stud / 2, std::max(1.0f, s * 0.5f), 1, 0.7f});
-    K.text("N", L.cx + north.x, L.cy + north.y, K.label(10, packColor(250, 224, 160)).at(Align::Center, VAlign::Middle));
+                ShapeStyle{packColor(11, 13, 18, 235), packColor(220, 224, 234, 190), stud / 2, std::max(1.0f, s * 0.5f), 1, 0.7f});
+    K.text("N", L.cx + north.x, L.cy + north.y, K.label(10, packColor(242, 243, 246)).at(Align::Center, VAlign::Middle));
 }
 
 namespace {

@@ -9,7 +9,7 @@
       "cancel": {"chainFrom": 0.5, "moveFrom": 0.45},
       "targeting": "soft_ally",
       "markers": [{"time": 0.34, "cue": "step", "vfx": "dust"}, {"time": 0.4, "cue": "support", "vfx": "heal_ring"}, {"time": 0.4, "cue": "burst"}],
-      "values": {"cooldown": 2, "gain": 8, "range": 9, "radius": 3.5, "allyRadius": 9, "damage": 12, "heal": 22, "slow": 0.25, "slowTime": 2},
+      "values": {"cooldown": 2, "range": 9, "radius": 3.5, "allyRadius": 9, "damage": 12, "heal": 22, "slow": 0.25, "slowTime": 2},
       "sounds": {"cast": "skill_heal", "impact": "heal_tick"},
       "directions": [
         {
@@ -139,12 +139,12 @@
               "id": "lantern_pulse.care.3",
               "requires": "lantern_pulse.care.2",
               "name": "Dankbarkeit",
-              "text": "Jeder Erreichte gibt {trigger.amount} Aether zurueck, bis zu {trigger.limit} mal.",
+              "text": "Jeder Erreichte gibt {trigger.seconds} s Abklingzeit zurueck, bis zu {trigger.limit} mal.",
               "category": "resource",
               "phase": "effect",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "amount": 2, "limit": 4}],
+              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "seconds": 0.2, "limit": 4}],
               "visual": {"gears": 2}
             }
           ]
@@ -160,7 +160,7 @@
       "cancel": {"chainFrom": 0.72, "moveFrom": 0.66, "interruptible": true},
       "targeting": "soft_ally",
       "markers": [{"time": 0.5, "cue": "step", "vfx": "dust"}, {"time": 0.6, "cue": "infuse", "vfx": "infuse_spiral"}],
-      "values": {"cooldown": 8, "cost": 20.0, "range": 22, "heal": 50.0, "regen": 7, "regenTime": 5},
+      "values": {"cooldown": 8, "range": 22, "heal": 50.0, "regen": 7, "regenTime": 5},
       "sounds": {"cast": "skill_heal", "impact": "skill_heal"},
       "directions": [
         {
@@ -314,7 +314,7 @@
         {"time": 0.6, "cue": "deploy", "vfx": "ground_rune"},
         {"time": 0.62, "cue": "support", "vfx": "heal_ring"}
       ],
-      "values": {"cooldown": 20.0, "cost": 30.0, "range": 14, "allyRadius": 7, "heal": 12},
+      "values": {"cooldown": 20.0, "range": 14, "allyRadius": 7, "heal": 12},
       "zone": {"kind": "beacon", "life": 10.0, "radius": 7, "tick": 1, "heal": 9, "ahead": 0.8},
       "sounds": {"cast": "skill_heal_area", "impact": "skill_heal_area"},
       "directions": [
@@ -467,7 +467,7 @@
       ],
       "values": {
         "cooldown": 15,
-        "cost": 25,
+        
         "range": 10.0,
         "radius": 5,
         "allyRadius": 5,
@@ -637,7 +637,7 @@
         {"time": 0.9, "cue": "support", "vfx": "heal_ring"},
         {"time": 1.05, "cue": "support", "vfx": "heal_ring"}
       ],
-      "values": {"cooldown": 90.0, "cost": 40.0, "range": 12, "allyRadius": 12, "heal": 20.0, "guard": 0.3, "guardTime": 2, "revive": 0.4},
+      "values": {"cooldown": 90.0, "range": 12, "allyRadius": 12, "heal": 20.0, "guard": 0.3, "guardTime": 2, "revive": 0.4},
       "zone": {"kind": "aura", "life": 5, "radius": 8, "tick": 1, "heal": 8, "follows": true},
       "sounds": {"cast": "skill_heal_area", "impact": "skill_empower"},
       "directions": [

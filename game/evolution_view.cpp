@@ -482,7 +482,7 @@ void Game::drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L) {
     const std::vector<std::string> before = effectSummary(current.def);
     for (const std::string& line : effectSummary(next.def)) sum.bullet(line, holds(before, line) ? hud::TEXT : hud::GOOD, holds(before, line) ? BRASS_LIGHT : hud::GOOD);
     sum.gap(4);
-    sum.line(changeText("Abklingzeit", current.def.cooldown, next.def.cooldown, " s") + "    " + changeText("Aether", current.def.cost, next.def.cost, ""), hud::DIM, 14);
+    sum.line(changeText("Abklingzeit", current.def.cooldown, next.def.cooldown, " s"), hud::DIM, 14);
 }
 
 void Game::drawEvolution(int w, int h) {

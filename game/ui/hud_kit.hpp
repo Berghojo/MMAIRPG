@@ -12,25 +12,24 @@
 
 namespace game::hud {
 
-// ---- palette (packed RGBA): warm brass and ivory on smoked glass
-constexpr uint32_t TEXT = mm::packColor(238, 232, 218);
-constexpr uint32_t DIM = mm::packColor(166, 160, 148);
-constexpr uint32_t FAINT = mm::packColor(120, 116, 108);
-constexpr uint32_t GOLD = mm::packColor(236, 194, 112);
-constexpr uint32_t GOLD_DEEP = mm::packColor(176, 128, 62);
+constexpr uint32_t TEXT = mm::packColor(242, 243, 246);
+constexpr uint32_t DIM = mm::packColor(168, 173, 184);
+constexpr uint32_t FAINT = mm::packColor(116, 121, 132);
+constexpr uint32_t GOLD = mm::packColor(255, 214, 140);
+constexpr uint32_t GOLD_DEEP = mm::packColor(150, 156, 170);
 constexpr uint32_t HOSTILE = mm::packColor(232, 84, 62);
 constexpr uint32_t GOOD = mm::packColor(120, 222, 130);
-constexpr uint32_t HP = mm::packColor(206, 52, 42);
-constexpr uint32_t HP_FRIEND = mm::packColor(92, 196, 92);
+constexpr uint32_t HP = mm::packColor(224, 82, 77);
+constexpr uint32_t HP_FRIEND = mm::packColor(112, 200, 128);
 constexpr uint32_t BOSS = mm::packColor(196, 46, 56);
 constexpr uint32_t CHIP = mm::packColor(255, 226, 168, 230);
 constexpr uint32_t SHIELD = mm::packColor(214, 232, 255, 235);
-constexpr uint32_t ENERGY = mm::packColor(236, 186, 72);
-constexpr uint32_t AETHER = mm::packColor(86, 176, 255);
+constexpr uint32_t ENERGY = mm::packColor(232, 232, 236);
 constexpr uint32_t STEAM = mm::packColor(148, 214, 232);
-constexpr uint32_t PANEL = mm::packColor(14, 16, 21, 214);
-constexpr uint32_t PANEL_EDGE = mm::packColor(214, 178, 116, 70);
+constexpr uint32_t PANEL = mm::packColor(11, 13, 18, 172);
+constexpr uint32_t PANEL_EDGE = mm::packColor(255, 255, 255, 34);
 constexpr uint32_t SHADOW = mm::packColor(0, 0, 0, 150);
+constexpr float ACTION_ROW_WIDTH = 404.0f;
 constexpr uint32_t INK = mm::packColor(4, 4, 6, 230);  // text outlines
 
 uint32_t withAlpha(uint32_t c, float a);  // replaces the alpha channel (a in 0..1, multiplied with the existing one)
@@ -74,7 +73,6 @@ struct Kit {
     float measure(std::string_view s, const mm::TextStyle& st) const { return font.measure(s, st); }
 
     // ---- primitives (x, y, w, h in device px)
-    /** Smoked-glass panel: soft drop shadow, vertical gradient, thin brass edge; `accent` != 0 draws a top line. */
     void panel(float x, float y, float w, float h, uint32_t accent = 0, float alpha = 1) const;
     /** Health-style bar; `chip` >= 0 draws the lagging damage trail, `shield` an absorb overlay on top. */
     void bar(float x, float y, float w, float h, float k, const BarStyle& st, float chip = -1, float shield = 0) const;

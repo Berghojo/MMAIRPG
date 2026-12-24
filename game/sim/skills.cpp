@@ -209,18 +209,16 @@ bool evading(const Actor& a) {
 }
 
 bool skillReady(const Actor& a, int slot) {
-    return slot >= 0 && slot < SKILL_SLOTS && a.cooldown[size_t(slot)] <= 0 && a.aether >= skillOf(a, slot).cost;
+    return slot >= 0 && slot < SKILL_SLOTS && a.cooldown[size_t(slot)] <= 0;
 }
 
 void resetSkills(Actor& a) {
     a.cooldown = {};
-    a.aether = a.maxAether;
 }
 
 void refundSkill(Actor& a, int slot) {
     if (slot < 0 || slot >= SKILL_SLOTS) return;
     a.cooldown[size_t(slot)] = 0;
-    a.aether = std::min(a.maxAether, a.aether + skillOf(a, slot).cost);
 }
 
 bool passingThrough(const Actor& a) {
@@ -420,7 +418,6 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 
 void WorldSim::tickSkills(Actor& a, float dt) {
     for (float& c : a.cooldown) c = std::max(0.0f, c - dt);
-    a.aether = std::min(a.maxAether, a.aether + AETHER_REGEN * dt);
     SkillEffects& f = a.fx;
     f.guardTime = std::max(0.0f, f.guardTime - dt);
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
@@ -460,7 +457,6 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share};
     events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
     skillHit(*owner, hit, sk, pr.damage, pr.dir, moment);
-    if (sk.gain > 0 && pr.generation == 0) owner->aether = std::min(owner->maxAether, owner->aether + sk.gain * pr.share);
     raise(*owner, TriggerEvent::Impact, moment);
     if (pr.rebounds > 0) rebound(*owner, pr, sk, hit.id);
     pr.rebounds = 0;

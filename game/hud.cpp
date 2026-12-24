@@ -1,6 +1,3 @@
-// HUD and pause-menu drawing (Game members). The look lives in game/ui/hud_kit.*: smoked-glass panels with
-// brass edges, Cinzel for names and titles, Barlow Semi Condensed for labels and numbers, procedural icons.
-// Layout sizes are 1080p pixels scaled by the kit's `u` (K.px). Every element goes through the one SpriteBatch.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -49,24 +46,8 @@ const char* menuTitle(MenuPage p) {
 // controls page metrics (1080p px, times the page's text factor)
 constexpr float CTRL_LINE = 27, CTRL_HEAD = 34, CTRL_KEY = 21, CTRL_TEXT = 15;
 constexpr int ELEVATOR_METRES_PER_LEVEL = 340;
+constexpr int PARTY_COLUMNS = 2;
 
-/** The bottom hint line: key + action pairs from the controls table ("WASD LAUFEN" -> "WASD", "LAUFEN"). */
-const std::vector<std::pair<std::string, std::string>>& hintPairs() {
-    static const std::vector<std::pair<std::string, std::string>> pairs = [] {
-        std::vector<std::pair<std::string, std::string>> out;
-        auto add = [&](const ControlBinding& b) {
-            if (!b.hint) return;
-            const std::string h = b.hint;
-            const size_t sp = h.find(' ');
-            out.emplace_back(h.substr(0, sp), sp == std::string::npos ? std::string() : h.substr(sp + 1));
-        };
-        add(controlBinding(Control::Menu));  // the menu key first: it leads to everything else
-        for (const ControlBinding& b : controlBindings())
-            if (b.id != Control::Menu) add(b);
-        return out;
-    }();
-    return pairs;
-}
 }  // namespace
 
 void Game::showUi(const std::string& which) {
@@ -141,7 +122,7 @@ void Game::drawHud(int w, int h) {
             minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
             const MinimapLayout L = minimapLayout(hudScale(), w);
             const std::string zone = sim_->run().active ? dungeon_.name : std::string(map_.info().name);
-            K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::GOLD).at(Align::Center));
+            K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::TEXT).at(Align::Center));
             const int mins = int(hours_ * 60) % (24 * 60);
             K.text(fmt("%02d:%02d", mins / 60, mins % 60), L.cx, L.bottom + 31 * u, K.body(13, hud::DIM).at(Align::Center));
         }
@@ -163,26 +144,12 @@ void Game::drawHud(int w, int h) {
             K.ornament(float(w) / 2, float(h) * 0.42f + 44 * u, 420 * u, hud::withAlpha(hud::HOSTILE, 0.8f));
         }
         if (!window_.mouseCaptured() && !menu_.open() && !heroMenu_.isOpen()) {
-            const auto& pairs = hintPairs();
-            float kh = 17 * u, gap = 14 * u;
-            TextStyle st = K.label(11, hud::withAlpha(hud::DIM, 0.95f));
-            auto widthOf = [&]() {
-                float tw = 0;
-                for (const auto& [key, action] : pairs) tw += K.keycapWidth(key, kh) + 5 * u + K.measure(action, st) + gap;
-                return tw - gap;
-            };
-            float total = widthOf();
-            if (total > float(w) * 0.96f) {  // narrow window: shrink the whole line
-                const float k = float(w) * 0.96f / total;
-                kh *= k, gap *= k, st.size *= k;
-                total = widthOf();
-            }
-            float x = float(w) / 2 - total / 2;
-            const float y = float(h) - kh - 8 * u;
-            for (const auto& [key, action] : pairs) {
-                x += K.keycap(key, x, y, kh, hud::TEXT) + 5 * u;
-                x += K.text(action, x, y + kh / 2, TextStyle(st).at(Align::Left, VAlign::Middle)) + gap;
-            }
+            const float kh = 18 * u;
+            const TextStyle st = K.body(14, hud::DIM);
+            const float right = float(w) - 24 * u, y = float(h) - kh - 16 * u;
+            const float textLeft = right - K.measure("Menue", st);
+            K.text("Menue", textLeft, y + kh / 2, TextStyle(st).at(Align::Left, VAlign::Middle));
+            K.keycap("ESC", textLeft - 6 * u - K.keycapWidth("ESC", kh), y, kh);
         }
     }
     if (profiler_) drawProfiler(K);
@@ -251,31 +218,22 @@ void Game::drawArtStyleLabel(const hud::Kit& K, int w) {
 void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const Actor& p = sim_->player();
-    const ClassDef& pc = classDef(p.cls);
-    const float slot = 54 * u, small = 44 * u, gap = 6 * u, side = 18 * u;
-    const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + side + small;
+    const float slot = 52 * u, small = 42 * u, gap = 6 * u, side = 18 * u;
+    const float total = hud::ACTION_ROW_WIDTH * u;
     const float cx = float(w) / 2, x0 = cx - total / 2;
-    const float slotY = float(h) - slot - 40 * u;
-    const float energyY = slotY - 16 * u, aetherY = energyY - 4 * u - 10 * u, hpY = aetherY - 6 * u - 18 * u;
+    const float slotY = float(h) - slot - 28 * u;
+    const float staminaY = slotY + slot + 8 * u, hpY = slotY - 30 * u;
 
-    // name and class above the health bar
-    K.text(p.name, x0, hpY - 10 * u, K.title(19, hud::TEXT).at(Align::Left, VAlign::Baseline));
-    K.text(fmt("%s \xC2\xB7 %s", pc.name, pc.roleName), x0 + total, hpY - 10 * u,
-           K.label(12, hud::roleColor(int(pc.role))).at(Align::Right, VAlign::Baseline));
-    if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 48 * u, total * 0.4f);
-    // health with damage trail, shield and numbers
+    if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 30 * u, total * 0.4f);
     const float k = p.hp / p.maxHp;
-    K.bar(x0, hpY, total, 18 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
-    K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 9 * u, K.number(13).at(Align::Center, VAlign::Middle));
-    hud::BarStyle aetherBar;
-    aetherBar.fill = hud::AETHER, aetherBar.back = packColor(10, 18, 34, 215), aetherBar.radius = 2;
-    K.bar(x0, aetherY, total, 10 * u, p.aether / p.maxAether, aetherBar);
+    K.bar(x0, hpY, total, 16 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
+    K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 8 * u, K.number(13).at(Align::Center, VAlign::Middle));
     const bool canDodge = p.energy >= DODGE_ENERGY;
     hud::BarStyle eb;
     eb.fill = dodgeDenied_ > 0 ? hud::HOSTILE : canDodge ? hud::ENERGY : hud::mix(hud::ENERGY, hud::FAINT, 0.6f);
     eb.back = dodgeDenied_ > 0 ? packColor(70, 14, 10, 220) : packColor(26, 20, 10, 210);
-    eb.radius = 2, eb.segments = int(std::lround(p.maxEnergy / DODGE_ENERGY));
-    K.bar(x0, energyY, total, 8 * u, p.energy / p.maxEnergy, eb);
+    eb.radius = 1, eb.segments = int(std::lround(p.maxEnergy / DODGE_ENERGY));
+    K.bar(x0, staminaY, total, 3 * u, p.energy / p.maxEnergy, eb);
     const bool steamMissing = p.steam < p.maxSteam - 0.5f;
     if (p.alive() && (p.anim.airborne || p.steamBoosting || steamMissing)) {
         float charX = float(w) * 0.5f, charY = float(h) * 0.5f;
@@ -302,18 +260,15 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         float wait = 0, span = 0;  // seconds left of what the slot waits for, and its full length
         int count = -1;            // stored charges / dodges (-1 = none shown)
         float refill = -1;         // 0..1 progress of the next charge (-1 = none)
-        int cost = 0;
-        bool affordable = true;
         float denied = 0, flash = 0;
     };
     auto drawSlot = [&](float x, float sz, const char* key, const Slot& sl) {
         const float y = slotY + (slot - sz);
-        const float r = 9 * u;
+        const float r = 4 * u;
         if (sl.flash > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::GOLD, std::min(1.0f, sl.flash * 4)), 18 * u, 9);
         if (sl.denied > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::HOSTILE, std::min(1.0f, sl.denied * 3)), 16 * u, 9);
-        K.b.shape(x, y + 3 * u, sz, sz, ShapeStyle{packColor(0, 0, 0, 160), 0, r + 4 * u, 0, 10 * u});
-        const uint32_t edge = sl.denied > 0 ? hud::HOSTILE : sl.flash > 0 ? hud::GOLD : sl.ready ? packColor(150, 120, 78, 230) : packColor(70, 66, 60, 230);
-        K.b.shape(x, y, sz, sz, ShapeStyle{packColor(26, 27, 33, 242), edge, r, std::max(1.0f, 1.5f * u), 1, 0.55f});
+        const uint32_t edge = sl.denied > 0 ? hud::HOSTILE : sl.flash > 0 ? hud::GOLD : sl.ready ? packColor(255, 255, 255, 90) : packColor(255, 255, 255, 35);
+        K.b.shape(x, y, sz, sz, ShapeStyle{packColor(11, 13, 18, 200), edge, r, std::max(1.0f, u)});
         if (sl.painted) {
             const float in = 3 * u;
             K.b.draw(*icons_, double(x + sz / 2), double(y + sz / 2), sz - 2 * in, sz - 2 * in, UvRect{sl.uv[0], sl.uv[1], sl.uv[2], sl.uv[3]},
@@ -335,7 +290,6 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         if (sl.count >= 0)
             K.text(fmt("%d", sl.count), x + sz - 5 * u, y + sz - (sl.refill >= 0 ? 9 : 5) * u,
                    K.number(14, sl.count > 0 ? hud::GOLD : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
-        if (sl.cost > 0) K.text(fmt("%d", sl.cost), x + sz - 5 * u, y + sz - 5 * u, K.number(13, sl.affordable ? hud::AETHER : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
         K.keycap(key, x - 5 * u, y - 7 * u, 18 * u);
     };
     float x = x0;
@@ -350,7 +304,6 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         sl.painted = true, sl.uv = iconAtlas_.uv(skillIconIndex(p.cls, s));
         sl.ready = skillReady(p, s);
         sl.wait = p.cooldown[i], sl.span = sk.cooldown;
-        if (sk.cost > 0) sl.cost = int(sk.cost), sl.affordable = p.aether >= sk.cost;
         sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
         char key[2] = {char('1' + s), 0};
         drawSlot(x, slot, key, sl);
@@ -433,7 +386,6 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
         const float k = focus->hp / focus->maxHp;
         K.bar(cx - bw / 2, y, bw, 12 * u, k, hud::BarStyle{hud::HP}, hpTrail(focus->id, k));
         K.text(fmt("%.0f %%", double(std::max(0.0f, k) * 100)), cx + bw / 2 - 6 * u, y + 6 * u, K.number(11).at(Align::Right, VAlign::Middle));
-        for (const float side : {-1.0f, 1.0f}) K.diamond(cx + side * (bw / 2 + 12 * u), y + 6 * u, 11 * u, hud::GOLD_DEEP, packColor(0, 0, 0, 200));
     }
     drawFloatingTexts(K);
 }
@@ -559,7 +511,6 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
             K.bar(cx - bw / 2, y, bw, 16 * u, k, bs, hpTrail(a.id, k));
             K.diamond(cx, y + 8 * u, 12 * u, a.phase == 2 ? hud::GOLD : packColor(60, 50, 40, 240), packColor(0, 0, 0, 220));
             K.text(fmt("%.0f %%", double(std::max(0.0f, k) * 100)), cx + bw / 2 - 8 * u, y + 8 * u, K.number(12).at(Align::Right, VAlign::Middle));
-            for (const float side : {-1.0f, 1.0f}) K.diamond(cx + side * (bw / 2 + 14 * u), y + 8 * u, 13 * u, hud::GOLD_DEEP, packColor(0, 0, 0, 200));
             if (a.phase == 2) {
                 const TextStyle ps = K.label(12, hud::GOLD);
                 const float pw = K.measure("PHASE 2", ps) + 20 * u;
@@ -595,10 +546,10 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     const Party& party = sim_->party();
     const Actor& p = sim_->player();
 
-    const float cw = 228 * u, ch = 46 * u, x = 24 * u;
-    float y = float(h) * 0.30f;
+    const float cw = 146 * u, ch = 36 * u, gap = 6 * u, x = 24 * u, y = float(h) * 0.30f;
     const bool raid = raidRunning(*sim_);
     if (raid) drawRaidFrames(K, *sim_, x, float(h) * 0.22f);
+    int shown = 0;
     for (int i = 0; i < PARTY_SIZE && !raid; ++i) {
         const PartySlot& ps = party.slots[size_t(i)];
         if (ps.kind == PartySlot::Kind::Empty) continue;
@@ -607,17 +558,16 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
         const ClassDef& cd = classDef(a->cls);
         const bool alive = a->alive();
         const uint32_t rc = hud::roleColor(int(cd.role));
-        K.panel(x, y, cw, ch, a->id == p.id ? hud::GOLD : 0u, 0.9f);
-        K.b.shape(x, y, 3 * u, ch, ShapeStyle{alive ? rc : hud::FAINT, 0, 1.5f * u});
-        K.icon(alive ? hud::roleIcon(int(cd.role)) : HudIcon::Skull, x + 22 * u, y + ch / 2, 22 * u, alive ? rc : hud::FAINT);
-        K.text(a->name, x + 40 * u, y + 9 * u, K.label(14, alive ? hud::TEXT : hud::FAINT));
-        K.text(ps.kind == PartySlot::Kind::Bot ? fmt("%s \xC2\xB7 Bot", cd.name) : std::string(cd.name), x + cw - 10 * u, y + 10 * u,
-               K.body(12, hud::DIM).at(Align::Right));
+        const float fx = x + float(shown % PARTY_COLUMNS) * (cw + gap), fy = y + float(shown / PARTY_COLUMNS) * (ch + gap);
+        ++shown;
+        K.panel(fx, fy, cw, ch, a->id == p.id ? hud::TEXT : 0u, 0.8f);
+        K.icon(alive ? hud::roleIcon(int(cd.role)) : HudIcon::Skull, fx + 13 * u, fy + 13 * u, 15 * u, alive ? rc : hud::FAINT);
+        const TextStyle name = K.body(14, alive ? hud::TEXT : hud::FAINT);
+        K.text(a->name, fx + 26 * u, fy + 13 * u, TextStyle(K.font.fit(a->name, name, cw - 32 * u, 9 * u)).at(Align::Left, VAlign::Middle));
         const float k = alive ? a->hp / a->maxHp : 0;
         hud::BarStyle bs{alive ? hud::HP_FRIEND : packColor(70, 70, 70)};
-        bs.radius = 2;
-        K.bar(x + 40 * u, y + 30 * u, cw - 52 * u, 7 * u, k, bs, hpTrail(a->id, k), a->fx.shield / a->maxHp);
-        y += ch + 7 * u;
+        bs.radius = 1, bs.frame = false;
+        K.bar(fx + 6 * u, fy + ch - 10 * u, cw - 12 * u, 5 * u, k, bs, hpTrail(a->id, k), a->fx.shield / a->maxHp);
     }
 
     if (!partyPanel_) return;
@@ -658,7 +608,7 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
         const std::array<float, 4> iuv = iconAtlas_.uv(skillIconIndex(p.cls, k));
         K.b.draw(*icons_, double(px + pad + ic / 2), double(yy + ic / 2), ic, ic, UvRect{iuv[0], iuv[1], iuv[2], iuv[3]});
         K.text(fmt("%d  %s", k + 1, sk.name), px + pad + ic + 12 * u, yy + 1 * u, K.label(13, hud::TEXT));
-        K.text(sk.cost > 0 ? fmt("%.0f Aether \xC2\xB7 %g s", double(sk.cost), double(sk.cooldown)) : fmt("%g s", double(sk.cooldown)), px + pw - pad, yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
+        K.text(fmt("%g s", double(sk.cooldown)), px + pw - pad, yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
         K.text(sk.hint, px + pad + ic + 12 * u, yy + 17 * u, K.font.fit(sk.hint, K.body(13, hud::DIM), pw - 2 * pad - ic - 12 * u, 9 * u));
         yy += kitH;
     }

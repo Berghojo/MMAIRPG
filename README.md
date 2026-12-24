@@ -6,7 +6,7 @@ stb_truetype (liest die UI-Schriften). OpenGL-Loader, Renderer, Animation, Physi
 Schrift-Atlas, PNG-Encoder und Test-Framework sind selbst geschrieben.
 
 **Oberflaeche:** Distanzfeld-Schrift (Cinzel fuer Titel und Namen, Barlow Semi Condensed fuer Beschriftungen und
-Zahlen, OFL, `assets/fonts/`) in jeder Groesse mit Kontur und Schatten aus einem Atlas; Rauchglas-Paneele, Leisten
+Zahlen, OFL, `assets/fonts/`) in jeder Groesse mit Kontur und Schatten aus einem Atlas; schlichte flache Paneele, Leisten
 mit Schadensspur, prozedurale Faehigkeitssymbole mit Abklingkreis, Zielrahmen, Bossleiste mit Phasenmarke,
 Gruppenrahmen, Instanz-Tracker, Sprechblasen und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
 und Symbole teilen wenige Draw Calls); die Groesse skaliert mit der Aufloesung (720p bis 4K).
@@ -284,11 +284,11 @@ Esc > Klasse wechseln > "FIGUR: MAENNLICH/WEIBLICH"; die Bots der Gruppe sind ge
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
 Jede Klasse hat **fünf Fähigkeiten** auf **1–5**, und jede bewegt die Figur wirklich: Position und Kollisionskörper
-legen den Weg zurück, nicht nur das Modell. Die kleinen Fähigkeiten sind kostenlos und bringen bei Treffern **Aether**
-zurück, die großen kosten Aether (blauer Balken unter den Lebenspunkten, +6 je Sekunde) und haben längere Abklingzeiten.
+legen den Weg zurück, nicht nur das Modell. Fähigkeiten kosten
+nichts und sind allein durch ihre **Abklingzeit** begrenzt: kurz bei den kleinen, lang bei den großen.
 Jede Fähigkeit läuft durch vier Phasen (Ausholen, Bewegung, Wirkung, Erholung); Ausweichen vor der Wirkung bricht ab und
 erstattet, nach dem Freigabezeitpunkt läuft die Figur sofort weiter oder kettet die nächste an. Die Leiste zeigt
-Symbol, Taste, Aetherkosten und die Restzeit als Blende; eine zu frühe Taste blinkt rot, eine bereite Fähigkeit blinkt
+Symbol, Taste und die Restzeit als Blende; eine zu frühe Taste blinkt rot, eine bereite Fähigkeit blinkt
 hell. Symbole: `game/content/skill_icons.*` (Ansicht: `build-check/mm_icons --flat --out symbole.png`).
 
 **Ausweichen (V)** ist ein kurzer Sprint von ~4 m in 0,28 s in Laufrichtung, ohne Eingabe nach hinten. Die Figur
@@ -321,28 +321,28 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
 Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, Regeln: [docs/class_concepts.md](docs/class_concepts.md)):
 
-| Klasse | Fähigkeit | Wirkung | Abklingzeit | Aether |
-|---|---|---|---|---|
-| Bollwerk | 1 Kolbenschlag | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1,5 s | +10 |
-| Bollwerk | 2 Eiserne Bastion | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s | −20 |
-| Bollwerk | 3 Dampfansturm | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s | −20 |
-| Bollwerk | 4 Bebenhammer | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s | −30 |
-| Bollwerk | 5 Festungsprotokoll | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s | −40 |
-| Feldscher | 1 Laternenpuls | 1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner | 2 s | +8 |
-| Feldscher | 2 Aetherinfusion | Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s | 8 s | −20 |
-| Feldscher | 3 Genesungsbake | 2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s | 20 s | −30 |
-| Feldscher | 4 Notfallbarriere | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s | −25 |
-| Feldscher | 5 Lebenslinie | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s | −40 |
-| Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s | +8 |
-| Klinge | 2 Schattenschritt | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s | −20 |
-| Klinge | 3 Wirbelsturm | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s | −25 |
-| Klinge | 4 Phantomwacht | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s | −15 |
-| Klinge | 5 Finsternistanz | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s | −40 |
-| Schuetze | 1 Aetherpuls | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s | +8 |
-| Schuetze | 2 Uhrwerkdrohne | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s | −25 |
-| Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s | −15 |
-| Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s | −20 |
-| Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s | −40 |
+| Klasse | Fähigkeit | Wirkung | Abklingzeit |
+|---|---|---|---|
+| Bollwerk | 1 Kolbenschlag | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1,5 s |
+| Bollwerk | 2 Eiserne Bastion | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s |
+| Bollwerk | 3 Dampfansturm | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s |
+| Bollwerk | 4 Bebenhammer | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s |
+| Bollwerk | 5 Festungsprotokoll | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s |
+| Feldscher | 1 Laternenpuls | 1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner | 2 s |
+| Feldscher | 2 Aetherinfusion | Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s | 8 s |
+| Feldscher | 3 Genesungsbake | 2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s | 20 s |
+| Feldscher | 4 Notfallbarriere | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s |
+| Feldscher | 5 Lebenslinie | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s |
+| Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s |
+| Klinge | 2 Schattenschritt | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s |
+| Klinge | 3 Wirbelsturm | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s |
+| Klinge | 4 Phantomwacht | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s |
+| Klinge | 5 Finsternistanz | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s |
+| Schuetze | 1 Aetherpuls | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s |
+| Schuetze | 2 Uhrwerkdrohne | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s |
+| Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
+| Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
+| Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
 
 **Entwicklung:** Jede Faehigkeit hat drei Richtungen mit je drei Raengen, frei kombinierbar (64 Varianten je Faehigkeit).
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau auf dem Uebungsplatz. Die Werte stehen in
@@ -367,7 +367,7 @@ Client und eine simulierte Leitung (Latenz, Schwankung, Verlust); eine echte Net
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach
   Bedarf (Notheilung unter 35 %), Schaden greift das Ziel des Verteidigers an und weicht Telegraphen aus.
-  Bots wirken Faehigkeiten, sobald Abklingzeit und Aether es erlauben und die Lage passt, und heben ihre Energie fuer
+  Bots wirken Faehigkeiten, sobald die Abklingzeit es erlaubt und die Lage passt, und heben ihre Energie fuer
   Ausweichsprints aus Telegraphen auf (seitlich aus Kegeln und aus Kreisen unter ihnen, sonst radial hinaus).
 
 ## Dampfstadt

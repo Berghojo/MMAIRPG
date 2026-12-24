@@ -16,8 +16,8 @@ Ability names and hints are German UI strings (ASCII transliteration).
 - **Four phases:** Ausholen, Bewegung, Wirkung, Erholung. Everything that happens hangs on an `AbilityMarker` (time, cue,
   picture, scale, camera shake): steps, shots, strikes, heals, zones, sounds and effects share one timeline.
 - **Cancel rules** (`CancelRules`): from when a dodge, the next ability or walking may take over. Dodging before the
-  first effect refunds the cooldown and the Aether. Stuns and heavy blows (18 % of the health) break interruptible wind-ups.
-- **Aether** (100, +6 per second) pays for everything but the fillers; a filler that reaches someone returns some.
+  first effect refunds the cooldown. Stuns and heavy blows (18 % of the health) break interruptible wind-ups.
+- **Cooldowns** are the only limit on abilities; there is no mana.
 - **Same path for bots and the network.** Bots fill the same `Intent`. `combat_net.*` holds the authoritative server, the
   predicting client and a simulated link (latency, jitter, loss); it has no socket transport yet, the game runs the
   simulation in process.
@@ -48,51 +48,51 @@ Kesselkolosse (brutes) can be stunned and interrupted but are too heavy to be pu
 **Fantasy.** A walking boiler in riveted plate with a tower shield and a heavy sabre. Everything about him is
 weight and pressure: short, heavy steps, a steam charge, a leaping slam (all he does counts triple threat).
 
-| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD | Aether |
-|---|---|---|---|---|---|---|
-| 1 | Kolbenschlag (`piston_strike`) | hammer lunge, taunt | 1.5 m | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1.5 s | +10 |
-| 2 | Eiserne Bastion (`iron_bastion`) | shielded advance | 2 m | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s | -20 |
-| 3 | Dampfansturm (`steam_charge`) | ram through everything | 6 m | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s | -20 |
-| 4 | Bebenhammer (`seismic_hammer`) | leaping slam | 2.5 m | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s | -30 |
-| 5 | Festungsprotokoll (`fortress_protocol`) | advance, aura for the group | 2 m | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s | -40 |
+| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
+|---|---|---|---|---|---|
+| 1 | Kolbenschlag (`piston_strike`) | hammer lunge, taunt | 1.5 m | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1.5 s |
+| 2 | Eiserne Bastion (`iron_bastion`) | shielded advance | 2 m | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s |
+| 3 | Dampfansturm (`steam_charge`) | ram through everything | 6 m | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s |
+| 4 | Bebenhammer (`seismic_hammer`) | leaping slam | 2.5 m | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s |
+| 5 | Festungsprotokoll (`fortress_protocol`) | advance, aura for the group | 2 m | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s |
 
 ## Feldscher - the field surgeon (healer, "Heiler")
 
 **Fantasy.** A battlefield medic with a lantern staff who heals on the move: steps, strafes and hops that end where
 the group needs the light.
 
-| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD | Aether |
-|---|---|---|---|---|---|---|
-| 1 | Laternenpuls (`lantern_pulse`) | step and heal around | 1 m | 1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner | 2 s | +8 |
-| 2 | Aetherinfusion (`aether_infusion`) | side step, single heal | 1.5 m | Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s | 8 s | -20 |
-| 3 | Genesungsbake (`restoration_beacon`) | advance, healing lantern | 2 m | 2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s | 20 s | -30 |
-| 4 | Notfallbarriere (`emergency_ward`) | retreat, dome that follows | 2.5 m | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s | -25 |
-| 5 | Lebenslinie (`lifeline_protocol`) | steerable walking channel, revives | 4 m | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s | -40 |
+| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
+|---|---|---|---|---|---|
+| 1 | Laternenpuls (`lantern_pulse`) | step and heal around | 1 m | 1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner | 2 s |
+| 2 | Aetherinfusion (`aether_infusion`) | side step, single heal | 1.5 m | Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s | 8 s |
+| 3 | Genesungsbake (`restoration_beacon`) | advance, healing lantern | 2 m | 2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s | 20 s |
+| 4 | Notfallbarriere (`emergency_ward`) | retreat, dome that follows | 2.5 m | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s |
+| 5 | Lebenslinie (`lifeline_protocol`) | steerable walking channel, revives | 4 m | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s |
 
 ## Klinge - the alley butcher (melee damage, "Nahkampf")
 
 **Fantasy.** A duellist who never stands still: crosses diagonally, blinks through the enemy, spins on, sidesteps the
 answer.
 
-| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD | Aether |
-|---|---|---|---|---|---|---|
-| 1 | Zwillingsbogen (`twin_arc`) | diagonal cross step | 2 m | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s | +8 |
-| 2 | Schattenschritt (`shadowstep`) | teleport | 5 m | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s | -20 |
-| 3 | Wirbelsturm (`whirlwind`) | travelling spin | 3 m | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s | -25 |
-| 4 | Phantomwacht (`phantom_guard`) | guarded evasive step, counter | 1.5 m | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s | -15 |
-| 5 | Finsternistanz (`eclipse_dance`) | arcing combo, execute | 4 m | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s | -40 |
+| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
+|---|---|---|---|---|---|
+| 1 | Zwillingsbogen (`twin_arc`) | diagonal cross step | 2 m | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s |
+| 2 | Schattenschritt (`shadowstep`) | teleport | 5 m | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s |
+| 3 | Wirbelsturm (`whirlwind`) | travelling spin | 3 m | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s |
+| 4 | Phantomwacht (`phantom_guard`) | guarded evasive step, counter | 1.5 m | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s |
+| 5 | Finsternistanz (`eclipse_dance`) | arcing combo, execute | 4 m | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s |
 
 ## Schuetze - the steam-rifle marksman (ranged damage, "Fernkampf")
 
 **Fantasy.** A gunslinger in a long duster who shoots while strafing, leaves devices behind and slips out of reach.
 
-| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD | Aether |
-|---|---|---|---|---|---|---|
-| 1 | Aetherpuls (`aether_pulse`) | side step, projectile | 1.2 m | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s | +8 |
-| 2 | Uhrwerkdrohne (`clockwork_drone`) | advance, drone | 1.5 m | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s | -25 |
-| 3 | Sogschritt (`slipstream_step`) | dash, untouchable | 5 m | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s | -15 |
-| 4 | Druckfeld (`concussive_field`) | retreat, field at the start | 2 m | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s | -20 |
-| 5 | Ueberdrucksalve (`overclock_barrage`) | strafe, eight bolts | 3 m | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s | -40 |
+| Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
+|---|---|---|---|---|---|
+| 1 | Aetherpuls (`aether_pulse`) | side step, projectile | 1.2 m | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s |
+| 2 | Uhrwerkdrohne (`clockwork_drone`) | advance, drone | 1.5 m | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s |
+| 3 | Sogschritt (`slipstream_step`) | dash, untouchable | 5 m | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
+| 4 | Druckfeld (`concussive_field`) | retreat, field at the start | 2 m | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
+| 5 | Ueberdrucksalve (`overclock_barrage`) | strafe, eight bolts | 3 m | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
 
 ## Bots
 
