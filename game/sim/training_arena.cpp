@@ -1,0 +1,155 @@
+#include "game/sim/training_arena.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace game {
+using namespace mm;
+
+namespace {
+constexpr float STURDY = 100000.0f, FRAIL = 1.0f;
+constexpr float FEEBLE_BLOWS = 0.02f;
+constexpr float ALLY_HEALTH = 400.0f, WOUNDED_SHARE = 0.5f;
+constexpr float ALLY_ASIDE = 1.6f, ALLY_AHEAD = -0.8f;
+constexpr float PAUSE_BETWEEN_ROUNDS = 0.9f;
+constexpr float LONGEST_ROUND = 5.0f;
+constexpr float NEVER_REGENERATE = 1000.0f;
+constexpr float SWAY = 0.7f, SWAY_SPEED = 2.4f;
+constexpr int ATTACKER = 3;
+constexpr int DIFFERENT_LEADS = 5;
+constexpr float ATTACKER_LEAD = 0.09f;
+constexpr int ALLY_SLOT = 1;
+}  // namespace
+
+const std::array<TrainingArena::Mark, TrainingArena::TARGETS> TrainingArena::MARKS{{{2.3f, 0.0f, STURDY}, {2.6f, 1.3f, FRAIL}, {4.6f, -1.8f, STURDY}, {-1.3f, -0.5f, STURDY}, {6.5f, 0.8f, STURDY}, {7.4f, -1.2f, FRAIL}, {9.3f, 0.3f, STURDY}, {12.0f, -0.6f, STURDY}, {1.0f, -3.0f, STURDY}}};
+
+Heightfield levelTrainingGround() {
+    constexpr float HALF_SIZE = 80, HEIGHT = 12, BLEND = 20;
+    Heightfield ground;
+    ground.seed = 1337;
+    ground.plateau.x0 = ground.plateau.z0 = -HALF_SIZE;
+    ground.plateau.x1 = ground.plateau.z1 = HALF_SIZE;
+    ground.plateau.height = HEIGHT;
+    ground.plateau.blend = BLEND;
+    return ground;
+}
+
+TrainingArena::TrainingArena(const Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place)
+    : sim_(std::make_unique<WorldSim>(ground, 1, std::move(colliders))), at_(place.at), yaw_(place.yaw) {
+    if (place.prepare) place.prepare(*sim_);
+    sim_->enemyGroupsTarget = 0;
+    sim_->spawnPlayer("Pruefling", at_, cls, sex);
+    height_ = place.floor ? sim_->ground().height(at_.x, at_.y, *place.floor) : performer().anim.pos.y;
+    for (int& id : targets_) id = sim_->addExternal("Uebungsziel", at_, STURDY, FEEBLE_BLOWS);
+    ally_ = sim_->addExternal("Verbuendeter", at_, ALLY_HEALTH, 1);
+    for (const int id : targets_) sim_->find(id)->faction = Faction::Hostile;
+    sim_->find(ally_)->slot = ALLY_SLOT;
+    resetBodies();
+}
+
+Vec2 TrainingArena::onGround(float ahead, float aside) const {
+    const Vec2 facing{std::sin(yaw_), std::cos(yaw_)}, right{-facing.y, facing.x};
+    return at_ + facing * ahead + right * aside;
+}
+
+void TrainingArena::placeBody(int id, Vec2 at, float hp, float maxHp) {
+    Actor& a = *sim_->find(id);
+    a.anim.pos = {at.x, sim_->ground().height(at.x, at.y, height_), at.y};
+    a.anim.velocity = {};
+    a.anim.action = Action::None;
+    a.anim.actionTime = 0;
+    a.dashTime = 0;
+    a.deadTime = 0;
+    a.fx = {};
+    a.hp = hp, a.maxHp = maxHp;
+}
+
+void TrainingArena::resetBodies() {
+    for (size_t k = 0; k < targets_.size(); ++k) {
+        placeBody(targets_[k], onGround(MARKS[k].ahead, MARKS[k].aside), MARKS[k].hp, STURDY);
+        sim_->find(targets_[k])->anim.yaw = yaw_ + (MARKS[k].ahead > 0 ? PI : 0.0f);
+    }
+    placeBody(ally_, onGround(ALLY_AHEAD, ALLY_ASIDE), ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
+    sim_->find(ally_)->anim.yaw = yaw_;
+    Actor& p = performer();
+    placeBody(p.id, at_, p.maxHp, p.maxHp);
+    p.anim.yaw = yaw_;
+    p.anim.airborne = false;
+    p.anim.weaponDrawn = 1;
+}
+
+void TrainingArena::start(int slot, AbilityBuild build) {
+    slot_ = slot;
+    EvolutionProgress evolution;
+    evolution.builds[abilityLibrary().find(classDef(performer().cls).skills[size_t(slot)].id)->id] = build;
+    sim_->adoptEvolution(evolution);
+    sim_->clearField();
+    report_ = {};
+    beginRound();
+}
+
+void TrainingArena::beginRound() {
+    Actor& p = performer();
+    p.ability = {};
+    resetBodies();
+    resetSkills(p);
+    rest_ = roundTime_ = 0;
+    report_.path.clear();
+    untilCast_ = float(report_.casts % DIFFERENT_LEADS) * ATTACKER_LEAD;
+    if (untilCast_ <= 0) cast();
+}
+
+void TrainingArena::cast() {
+    Actor& p = performer();
+    const Targeting targeting = ability().targeting;
+    const int target = targeting == Targeting::SoftAlly ? ally_ : targeting == Targeting::SoftEnemy ? targets_[0] : 0;
+    if (sim_->useSkill(p, slot_, target)) ++report_.casts;
+}
+
+void TrainingArena::watch() {
+    const Actor& p = performer();
+    const SkillDef& sk = ability();
+    if (p.ability.active()) {
+        report_.travelled = p.ability.travelled;
+        report_.path.push_back(p.anim.pos);
+    }
+    for (int k = 0; k < sk.triggerCount; ++k) report_.triggered[size_t(k)] = std::max(report_.triggered[size_t(k)], int(p.triggered[size_t(slot_)][size_t(k)]));
+    report_.mostProjectiles = std::max(report_.mostProjectiles, sim_->projectiles().size());
+    report_.mostZones = std::max(report_.mostZones, sim_->zones().size());
+    report_.mostEvents = std::max(report_.mostEvents, sim_->events().size());
+    report_.shield = std::max({report_.shield, p.fx.shield, sim_->find(ally_)->fx.shield});
+    for (const CombatEvent& e : sim_->events()) {
+        if (e.attacker != p.id) continue;
+        if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill) report_.damage += e.damage;
+        if (e.type == CombatEvent::Heal) report_.healing += e.damage;
+    }
+}
+
+void TrainingArena::update(float dt) {
+    if (untilCast_ > 0) {
+        untilCast_ -= dt;
+        if (untilCast_ <= 0) cast();
+    }
+    Actor& p = performer();
+    PlayerInput in;
+    const Vec2 facing{std::sin(yaw_), std::cos(yaw_)};
+    in.aim = facing;
+    if (p.ability.active()) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
+    for (Actor& a : sim_->actors()) a.regenDelay = NEVER_REGENERATE;
+    sim_->externalAttack(targets_[ATTACKER]);
+    sim_->update(dt, in);
+    watch();
+    roundTime_ += dt;
+    const bool busy = untilCast_ > 0 || performer().ability.active() || !sim_->projectiles().empty() || (!sim_->zones().empty() && (waitForZones_ || roundTime_ < LONGEST_ROUND));
+    if (busy) return;
+    rest_ += dt;
+    if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();
+}
+
+void TrainingArena::rehearse(int rounds, float seconds, float dt) {
+    waitForZones_ = true;
+    for (float t = 0; t < seconds && (report_.casts < rounds || rest_ <= 0 || untilCast_ > 0); t += dt) update(dt);
+    waitForZones_ = false;
+}
+
+}  // namespace game

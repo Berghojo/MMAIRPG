@@ -1,53 +1,53 @@
-# Offene Arbeit (Stand 2026-11-25)
+# Offene Arbeit (Stand 2026-12-22)
 
 Sammelliste ueber alle Zweige. Details stehen in den verlinkten Dokumenten; erledigte Punkte fliegen raus.
+Verlauf und Stand der Arbeitsstraenge: `docs/STREAMS.md`.
 
-## Arbeitsstraenge (frueher pausierte WIP-Zweige)
+## Zuerst: auf echter GPU pruefen
 
-Alle vier Straenge sind in `playtest` zusammengefuehrt (Gate gruen inkl. Shader auf llvmpipe, 287 Tests). Offen ist,
-was nur auf echter GPU oder im Spiel zu beurteilen ist:
+Seit dem 2026-12-19 ist viel Darstellung dazugekommen, die im Cloud-Container nicht zu beurteilen ist:
 
-| Strang | Offen |
-|--------|-------|
-| Kunststil (`feat/art-direction`) | Vergleich der Presets B-D in der Stadt auf echter GPU, Kosten von Outline/Painterly messen (`tools/bench.sh potato`), Entscheidung fuer einen Stil |
-| Foto-Scans (`feat/scan-materials`) | Scans laden und backen (`tools/fetch_textures.py all --sets character,undercity`), in der Unterstadt und an Figuren pruefen (Gewoelbe-Uebergang Ziegel/Beton, Korrosion an Eisen, Stoffe aus der Ferne), `CHARACTER_SCAN` abstimmen; VRAM-Budget Potato mit dem Unterstadt-Satz pruefen. DYNAMIC_FS nutzt jetzt 16 Sampler (GL-Minimum): ein weiterer braucht Zusammenlegen |
-| Faehigkeitsanimationen (`feat/skill-anims`) | jede Faehigkeit im Spiel ansehen (Timing, Fuesse, Gewehrhaltung), Klingen-Sprung und Kreiselhieb in Bewegung pruefen |
-| Reaktor-Raid (`feat/reactor-raid`) | HUD fuer zehn Plaetze in zwei Gruppen, Strahlungsanzeige, Raid-Banner (`run.banner`), Hinweis "E" an Entlueftungen (`purgeVentNear`); Minimap und Zielanzeige je Begegnung (`run.encounter`) statt ein Boss; fliehende Bots meiden angekuendigte Plattformen noch nicht (`escapeSegment`); Folgepositionen der Bots fuer zehn Plaetze (`bots.cpp`, Slots teilen sich Plaetze); Blockout-Optik der Reaktorteile durch echte Modelle ersetzen; Balancing der drei Bosse |
-
-Aufgegeben: `feat/class-models` (Klingenprofil-Helfer, ersetzt durch `game/content/weapons.cpp`), `feat/district-maps`
-(laut eigenem Commit ueberholt), `wip/fullscreen-draft` (ersetzt durch 4993f4c). `feat/makehuman-bodies`,
-`feat/steam-world` und die `ccr-*`-Zweige sind vollstaendig in `playtest` enthalten. `feat/characters`,
-`feat/first-dungeon`, `feat/baked-textures`, `feat/steam-editor` und `chore/agentic-workflow` haben eigene Commits,
-deren Inhalt `playtest` offenbar in anderer Form (Squash) enthaelt: vor dem Loeschen kurz gegenpruefen.
+- **Leistung:** `MM_BENCH_SIZE=1920x1080 tools/bench.sh potato` (Ziel auf der RTX 4070 Super <= ~7 ms). Neue Kosten: SSR,
+  GTAO, 7-stufiger Bloom, 16-Tap-PCF, doppelt so dichte Bezirke, 1000 statt 600 Stadtbewohner.
+- **Bildstil F "Aetherhaven"** ist jetzt Standard (`Options::artStyle = 5`, nur auf llvmpipe beurteilt): auf der GPU bei Tag,
+  Abend und Nacht ansehen, mit A-E vergleichen (F4) und die Kosten von Malfilter und Konturen messen.
+- **Tueren** (E, Bots und Stadtbewohner oeffnen selbst): Schwung, Kollision und Kamera im Durchgang ansehen.
+- **Dampfflug:** Kameraabstand, Blickfeld, Nickbereich und Pose beim Start, Steigen und Landen.
+- **Animation:** Anfahr-/Anhalte-Clips, Angriffsketten und jede Faehigkeit im Spiel (Timing, Fuesse, Gewehrhaltung).
+- **Foto-Scans** in der Unterstadt und an Figuren (Uebergang Ziegel/Beton, Korrosion, Stoffe aus der Ferne) und das
+  VRAM-Budget auf Potato.
 
 ## Figuren nach Concept Art (docs/concept/PIPELINE.md, HANDOFF.md)
 
-- Richtung seit 2026-11-30: alles von Hand modellieren (Blender), keine neuen prozeduralen Generatoren. Als Erstes
-  fehlt der Import: Format (glTF oder eigenes Binaerformat wie `makehuman.mhb`) fuer starre und geskinnte Teile mit
-  eigener LOD-Kette, dann Wrap-Deformer fuer Kleidung auf gemorphten Koerpern.
-
-- Koerper Schuetze (`--nackt`, 2026-11-25 auf llvmpipe geprueft): Muskelrelief und gemalte Unterwaesche sind fertig;
-  Silhouette 76-83 % IoU zu den Konzeptmasken. Offen: Kontrast im Studio niedriger als im Konzept (~17 statt ~24),
-  Lippenfarbe der Frau sehr gesaettigtes Rot, Haar wirkt von vorn wie eine enge Kappe.
-- Koerper-/Ruestungsblaetter wie beim Schuetzen fuer Bollwerk, Feldscher und Klinge (bisher nur Schuetze).
-- Feldscherin weicht vom Entwurf ab (Blatt: dunkle Ruestung mit Elfenbeinbahnen, Spiel: heller Feldmantel).
+- **Tassetten und Mantelkragen** von Hand modellieren (Kleidungs-Pipeline, siehe STREAMS.md); heute aus Code
+  (`armour_hips.cpp`).
+- Stand 2026-12-22 (`tools/concept_compare.sh`, Maenner, IoU im Mittel ueber 4 Ansichten): Schuetze 0.70, Bollwerk 0.72,
+  Feldscher 0.70, Klinge 0.70. Die Vorderansichten sind am schwaechsten (0.57 bis 0.65): Ruestungshandschuhe,
+  Beinschienen und Schulterstuecke tragen im Konzept weiter auf. Metall ist noch zu dunkel (Helligkeit ~15 statt ~27).
+- **Helden zeigen die handmodellierte Kleidung** (`.mmm`), nicht mehr `heroes_deep/<klasse>_{m,f}.glb`; diese Koerper
+  gibt es nur noch als `--ruestung alt|legendaer`. Die ungenutzten Standard-GLBs koennen weg, wenn das so bleibt.
+- **Umhang des Bollwerks** in Bewegung ansehen (Laufen, Angriffe, Schild auf dem Ruecken).
+- Noch zu pruefen (zuletzt 2026-11-25 beurteilt): Kontrast im Studio niedriger als im Konzept, Lippenfarbe der Frau,
+  Haar wirkt von vorn wie eine enge Kappe, Kragenrest unter dem Helm, Tassetten und Halsberge in tiefen Posen.
+- Koerper-/Ruestungsblaetter wie beim Schuetzen fuer Bollwerk, Feldscher und Klinge.
 - Die Reihe "Aetheria" im Klassenblatt hat noch keine Spielfigur.
-- Phase 0 Punkt 2: Figurenlicht (Rand- und Fuelllicht nur fuer Figuren) in der Stadt messen.
-- Phase 1: Blender-Pilot fuer Gewehr und Schulterplatten (Fasen, UVs, gebackene Maps).
-- Detail (#14): Kniekacheln noch kantig; Feldscherin-Fuesse wirken nackt; Kragenrest unter dem Helm hinten;
-  Tassetten und Halsberge in tiefen Ausfallschritten und Kopfdrehungen pruefen.
 
-## Welt und Spiel (HANDOFF.md, Anfragen #3-#13)
+## Welt und Spiel
 
-- #3 Rendering-Ausbau offen.
-- #5 Begehbare Hausinnenraeume: Planung fertig (`interior.*`), Rendering fehlt (`HOUSES_WALKABLE=false`).
-- #6 Keine offene Welt: Karten ueber Aufzuege verbunden (versteckte Ladebildschirme) - nur Entwurf.
-- #7 Riesige terrassierte Stadt auf einem Plateau (Terrassen brauchen C++/GLSL-Gleichheit von `plateau`, Rampen).
-- #8 Riesiger Dampfroboter, der durch die Stadt patrouilliert.
-- #11 NPCs: geseedete parametrische Kleidungs-/Ruestungsteile.
-- #13 Editor-UI fuer Teilefarben (es gibt noch keinen Figureneditor).
+- **Stadtbild nach `docs/concept/city_aetherhaven.png`:** die Innenstadt hat Koenigsdom und Kuppelpalast
+  (`tools/blender/landmarks/`, Baukasten `mm_landmark.py`), Abendhimmel und Dunst. Offen: abwechslungsreichere
+  Haeuser um das Zentrum, Dunst und Wahrzeichen dieser Groesse in den anderen fuenf Bezirken und in Atoxic.
+- **Haeuser** detaillierter, mit eigener LOD-Kette je Modul.
+- **Reaktor-Raid:** Blockout-Optik der Reaktorteile durch echte Modelle ersetzen, Balancing der drei Bosse.
+- **Charakter-Editor:** das Heldenmenue wechselt Ruestung und Teilefarben; Koerper, Gesicht, Haare, Spezies und
+  Prothesen fehlen. Prothesen-Werte (`augmentStats`) wirken noch nicht in der Simulation.
+- **Netzwerk:** Transport und Server auf Basis von `game/sim`.
 
-## Werkzeuge
+## Werkzeuge und Doku
 
-- Ohne GPU im Cloud-Container sind Bilder nur auf llvmpipe geprueft; Bench und Sichtpruefung auf dem
-  Entwicklungsrechner (RTX 4070 Super) nachholen.
+- Ohne GPU sind Bilder nur auf llvmpipe geprueft; Bench und Sichtpruefung auf dem Entwicklungsrechner nachholen.
+- README beschreibt noch den alten 300-m-Startbezirk und rund 260 Stadtbewohner; `docs/KARTEN.md` nennt noch
+  1.800 x 1.800 m und 26.390 Gebaeude (heute 3.600 x 3.600 m und rund 76.000).
+- Alte Zweige: `playtest`, `feat/visual-world`, `feat/model-armour` und `feat/model-characters` sind vollstaendig in
+  `master` enthalten. `feat/steam-world` und `ccr-15f561e9-scco3s` haben noch Commits, die so nicht in `master` stehen:
+  vor dem Loeschen gegenpruefen.

@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "game/content/maps.hpp"
+#include "game/sim/save_game.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -73,6 +74,7 @@ void WorldSim::enemyDefeated(Actor& target) {
     for (int id : target.threat.id)
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
+    creditRaider(target);
     grantExperience(int(std::lround(float(def.xp) * experienceShare(progress_.level, def.level))));
     if (def.loot >= 0) rollLoot(enemies_->loot[size_t(def.loot)]);
     for (size_t q = 0; q < enemies_->quests.size(); ++q)
@@ -108,6 +110,46 @@ void WorldSim::advanceQuest(int index, int amount) {
     gear_ += def.power;
     notices_.push_back({RewardNotice::QuestDone, def.name, def.coins});
     grantExperience(def.xp);
+}
+
+void WorldSim::saveProgress(SaveGame& save) const {
+    save.level = progress_.level;
+    save.xp = progress_.xp;
+    save.coins = progress_.coins;
+    save.gear = gear_;
+    save.keyLevel = run_.keyLevel;
+    save.abilities.clear();
+    for (const auto& [id, build] : progress_.evolution.builds) save.abilities[id] = {build.rank(0), build.rank(1), build.rank(2)};
+    if (!enemies_) return;
+    for (size_t i = 0; i < progress_.items.size(); ++i) {
+        const std::string& id = enemies_->items[i].id;
+        if (progress_.items[i] > 0) save.items[id] = progress_.items[i];
+        else save.items.erase(id);
+    }
+    for (size_t q = 0; q < progress_.quests.size(); ++q)
+        save.quests[enemies_->quests[q].id] = {progress_.quests[q].state, progress_.quests[q].count};
+}
+
+void WorldSim::restoreProgress(const SaveGame& save) {
+    progress_.level = std::clamp(save.level, 1, MAX_HERO_LEVEL);
+    progress_.xp = std::clamp(save.xp, 0, xpToNextLevel(progress_.level) - 1);
+    progress_.coins = save.coins;
+    gear_ = save.gear;
+    run_.keyLevel = save.keyLevel;
+    EvolutionProgress evolution;
+    for (const auto& [id, ranks] : save.abilities) evolution.builds[id] = buildOf(ranks[0], ranks[1], ranks[2]);
+    skillPoints().repair(evolution, progress_.level);
+    adoptEvolution(evolution);
+    if (!enemies_) return;
+    for (size_t i = 0; i < progress_.items.size(); ++i) {
+        const auto saved = save.items.find(enemies_->items[i].id);
+        progress_.items[i] = saved == save.items.end() ? 0 : saved->second;
+    }
+    for (size_t q = 0; q < progress_.quests.size(); ++q) {
+        const auto saved = save.quests.find(enemies_->quests[q].id);
+        if (saved == save.quests.end()) continue;
+        progress_.quests[q] = {saved->second.state, std::min(saved->second.count, enemies_->quests[q].count)};
+    }
 }
 
 }  // namespace game

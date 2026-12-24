@@ -158,7 +158,7 @@ float fallProgress(const CharacterState& state) { return std::clamp(state.action
 float postureWeight(const CharacterState& state) {
     if (state.action == Action::Death) return 1.0f - std::min(1.0f, state.actionTime * 4.0f);
     if (state.action != Action::Skill) return 1.0f;
-    const SkillPose p = skillPose(state.skillAnim, state.actionTime);
+    const SkillPose p = enemySkillPose(state.skillAnim, state.actionTime);
     return 1.0f - 0.75f * p.weight * std::max(p.rightWeight, p.leftWeight);
 }
 
@@ -173,7 +173,7 @@ Mat4 hangUpright(const Mat4& root, const Mat4& held, const Quat& sway) {
 float leftArmFree(const CharacterState& state) {
     if (state.action == Action::Death) return 1.0f - std::min(1.0f, state.actionTime * 4.0f);
     if (state.action != Action::Skill) return 1.0f;
-    const SkillPose p = skillPose(state.skillAnim, state.actionTime);
+    const SkillPose p = enemySkillPose(state.skillAnim, state.actionTime);
     return 1.0f - p.weight * p.leftWeight;
 }
 

@@ -82,6 +82,10 @@ const std::optional<ModelAsset>* assetNamed(const char* name) {
     return asset ? &asset : nullptr;
 }
 
+const std::optional<ModelAsset>* setAssetNamed(const char* set, const char* name) {
+    return set && name ? assetNamed((std::string(set) + "_" + name).c_str()) : nullptr;
+}
+
 }  // namespace
 
 size_t ModelParts::triangles() const {
@@ -692,6 +696,16 @@ const char* offhandAssetName(Offhand o) {
 bool weaponFromAsset(Weapon w) { return assetNamed(weaponAssetName(w)) != nullptr; }
 
 bool offhandFromAsset(Offhand o) { return assetNamed(offhandAssetName(o)) != nullptr; }
+
+ModelParts modelWeapon(Weapon w, const char* set) {
+    const auto* asset = setAssetNamed(set, weaponAssetName(w));
+    return asset ? partsFromAsset(**asset) : modelWeapon(w);
+}
+
+ModelParts modelOffhand(Offhand o, const char* set) {
+    const auto* asset = setAssetNamed(set, offhandAssetName(o));
+    return asset ? partsFromAsset(**asset) : modelOffhand(o);
+}
 
 ModelParts modelWeapon(Weapon w) {
     if (const auto* asset = assetNamed(weaponAssetName(w))) return partsFromAsset(**asset);

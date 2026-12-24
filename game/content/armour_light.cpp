@@ -143,7 +143,9 @@ void lightPauldron(Sculptor& S, int s, int slot, int trimSlot, float size, int l
     const HumanoidRig& r = S.r;
     const float sx = s == 0 ? 1.0f : -1.0f;
     const int ua = r.upperArm[size_t(s)];
-    if (emitArmourAsset(S, pauldronAssetName(style), ua, s, {slot, trimSlot, LEATHER}, size / NOMINAL_PAULDRON_SIZE)) return;
+    const float assetScale = size / NOMINAL_PAULDRON_SIZE;
+    if (style != PauldronStyle::Spiked) emitArmourAsset(S, "pauldron_guard", r.shoulder[size_t(s)], s, {slot, trimSlot, LEATHER}, assetScale);
+    if (emitArmourAsset(S, pauldronAssetName(style), ua, s, {slot, trimSlot, LEATHER}, assetScale)) return;
     const bool rounded = style == PauldronStyle::Rounded;
     const float sScale = rounded ? size * 0.90f : size;
     const float point = style == PauldronStyle::Crested ? CRESTED_LAME_POINT : style == PauldronStyle::Winged ? CRESTED_LAME_POINT * 1.15f : 0.0f;
@@ -408,7 +410,7 @@ void chestStraps(Sculptor& S, int strapSlot, int trimSlot, bool cross, float lif
     const Vec3 c0 = S.P(ch, {0, 0, 0});
     {
         LoftStyle st;
-        st.drop = 0.15f, st.rise = 0.7f, st.smooth = 8;
+        st.drop = lift > 0.0f ? 0.55f : 0.15f, st.rise = 0.7f, st.smooth = lift > 0.0f ? 6 : 8;
         const Loft& body = S.torsoLoft(bit(R_TORSO) | bit(R_HIPS), CHEST_STRAP_OVER + lift, c0.y - 0.3f, c0.y + 0.2f, st);
         const bool harness = emitLoftArmourAsset(S, cross ? "harness_cross" : "bandolier", ch, {strapSlot, trimSlot, strapSlot}, body, c0.y, 0.16f, 0.0f);
         const ItemInfo& top = equippedItem(S.look, EQ_TOP);

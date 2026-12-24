@@ -429,10 +429,10 @@ def look_at(eye, target):
 
 
 def closed_volume_report():
-    """Signed volume per mesh object: negative means inward-facing triangles."""
+    """Signed volume per closed mesh object: negative means inward-facing triangles (open hair strips are marked mm_open)."""
     report = []
     for obj in bpy.data.objects:
-        if obj.type != "MESH":
+        if obj.type != "MESH" or obj.data.get("mm_open"):
             continue
         mesh = obj.data
         mesh.calc_loop_triangles()

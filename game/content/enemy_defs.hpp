@@ -7,6 +7,7 @@
 #include "engine/core/vecmath.hpp"
 #include "game/content/appearance.hpp"
 #include "game/sim/classes.hpp"
+#include "game/sim/enemy_anim.hpp"
 
 namespace game {
 

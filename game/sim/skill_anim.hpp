@@ -1,7 +1,8 @@
 #pragma once
 #include <cmath>
 
-#include "game/sim/classes.hpp"
+#include "game/sim/ability.hpp"
+#include "game/sim/enemy_anim.hpp"
 
 namespace game {
 
@@ -24,7 +25,18 @@ struct SkillPose {
     float legOverride = 0;
 };
 
-SkillPose skillPose(SkillAnim anim, float sec);
+/** Pose of an ability `sec` seconds after its start; `side` +1 when it moves to the right. Every race wears it: angles and
+ *  foot offsets are in the shared rig and scaled with the body. */
+SkillPose skillPose(AbilityId id, float sec, float side, AbilityBuild build = {});
+
+/** Fits the hand-keyed clip of an ability to its evolved timeline. The clip plays once as it is; every further movement
+ *  stage plays its travelling part again, so steps, shots and arrivals stay on their markers. */
+class AnimationEventController {
+public:
+    static float clipTime(const SkillDef& evolved, const SkillDef& clip, float sec);
+    /** Lean, spin and reach the ranks add, on the movement stage under way. */
+    static void addAccent(SkillPose& pose, const SkillDef& evolved, const SkillDef& clip, float sec);
+};
 
 SkillPose enemySkillPose(SkillAnim anim, float sec);
 struct CharacterState;

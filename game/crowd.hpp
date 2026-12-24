@@ -76,6 +76,7 @@ private:
         std::vector<Part> rigid;
         mm::Skeleton skel;
         std::vector<mm::Mat4> inverseBind;
+        FaceRig face;
         float height = 1;
     };
     CharacterLodPolicy policy_;
@@ -102,6 +103,8 @@ private:
         bool evaluate;
         int lod;
     };
+    static constexpr float SPEAKING_SHARE = 0.7f;
+    bool isSpeaking(int npc) const;
     struct Shown {
         int npc;
         std::string text;

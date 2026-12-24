@@ -1,0 +1,111 @@
+#pragma once
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game/sim/ability.hpp"
+
+namespace game {
+
+enum class ModifierCategory : uint8_t { Movement, Targeting, Projectile, Geometry, Damage, Status, Deployable, Secondary, Animation, Visual, Resource };
+/** When during an ability a modifier speaks up. Among modifiers of equal priority the earlier phase is composed first. */
+enum class ExecutionPhase : uint8_t { Cast, Travel, Effect, Aftermath };
+/** How a modifier meets others that touch the same thing: numbers add up, stages and triggers queue up one behind the
+ *  other, a replacement takes the place of the ability's own behaviour (the loader allows one per property). */
+enum class OverlapRule : uint8_t { Stack, Sequence, Replace };
+/** What the composed ability must offer for a modifier to mean anything. */
+enum class AbilityFeature : uint8_t { Projectile, Zone, Ally, Strike, Guard, Node };
+
+enum class ModifierOp : uint8_t { Set, Add, Multiply, Enable, Stage, Reshape, Trigger };
+
+struct AbilityStat {
+    const char* name;
+    float& (*of)(SkillDef&);
+};
+const std::vector<AbilityStat>& abilityStats();
+int abilityStatIndex(const std::string& name);
+
+enum class AbilityFlag : uint8_t { AnyDirection, ThroughBodies, Evasive, Pierce, ZoneFollows };
+
+struct ModifierOperation {
+    ModifierOp op = ModifierOp::Add;
+    int stat = -1;       // Set, Add, Multiply
+    float value = 0;
+    AbilityFlag flag = AbilityFlag::AnyDirection;  // Enable
+    MotionDef stage;     // Stage: distance, mode, aim (start = pause before it, end = duration); Reshape: mode, height, bend
+    float recast = 0;    // Stage: strength at which the ability's main effect is repeated on the way
+    int recasts = 1;
+    AbilityTrigger trigger;
+    ZoneDef zone;        // Trigger with TriggerEffect::Zone
+};
+
+struct AbilityModifier {
+    std::string id;       // unique across all abilities
+    int direction = 0, rank = 1;
+    ModifierCategory category = ModifierCategory::Movement;
+    ExecutionPhase phase = ExecutionPhase::Effect;
+    OverlapRule overlap = OverlapRule::Stack;
+    std::vector<AbilityFeature> needs;
+    int priority = 0;
+    std::vector<ModifierOperation> operations;
+    AnimationAccent accent;
+    int gears = 0, arcs = 0, embers = 0, ghosts = 0;
+    float size = 0;
+};
+
+struct EvolutionRank {
+    std::string name;
+    std::string text;      // tooltip with {placeholders} filled from the composed ability
+    std::string previous; // id of the rank before it, empty for the first
+    AbilityModifier modifier;
+};
+
+struct EvolutionDefinition {
+    std::string id;
+    std::string name;
+    std::string text;
+    mm::Vec3 colour{1, 1, 1};
+    std::array<EvolutionRank, EVOLUTION_RANKS> ranks;
+};
+
+struct AbilityDefinition {
+    std::string id, name, hint;
+    int classIndex = 0, slot = 0;
+    SkillDef base;
+    std::array<EvolutionDefinition, EVOLUTION_DIRECTIONS> directions;
+};
+
+struct EvolutionBalance {
+    int startPoints = 2;
+    float pointsPerLevel = 1;
+    std::array<int, EVOLUTION_RANKS> rankCost{1, 2, 3};
+    int resetCost = 0;       // Kronen per ability
+    float evolvedDamage = 1; // applied to everything triggers deal and heal
+    float evolvedHealing = 1;
+};
+
+struct AbilityLibrary {
+    std::vector<std::unique_ptr<AbilityDefinition>> abilities;  // by class, then slot
+    EvolutionBalance balance;
+    uint64_t fingerprint = 0;  // of the files: server and client compare it before they play together
+
+    const AbilityDefinition* find(AbilityId id) const;
+    const AbilityDefinition* find(const std::string& id) const;
+};
+
+/** Reads `<directory>/<class>.json` and `balance.json`. Everything wrong with them ends up in `problems`. */
+AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std::string>& problems);
+/** The library of the game (assets/abilities); throws when it is missing or broken. */
+const AbilityLibrary& abilityLibrary();
+
+const char* categoryName(ModifierCategory category);
+const char* phaseName(ExecutionPhase phase);
+const char* overlapName(OverlapRule rule);
+const char* triggerEventName(TriggerEvent event);
+const char* triggerEffectName(TriggerEffect effect);
+const char* cueName(AbilityCue cue);
+const char* motionModeName(MotionMode mode);
+const char* zoneKindName(ZoneKind kind);
+
+}  // namespace game

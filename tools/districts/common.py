@@ -1,8 +1,38 @@
 """Shared authored placement helpers for districts (lamps, banners, flora, curated groves, quays, water, cavern roof)."""
 
+import functools
+import json
 import math
+import os
+import struct
+
+import numpy as np
 
 from mmworld.city import tree
+from mmworld.terrain import point_in_polygon
+
+MONUMENT_STREET_GAP = 1.2
+MONUMENT_PAD = 1.0
+MONUMENT_SEARCH_STEP = 4.0
+MONUMENT_SEARCH_REACH = 260.0
+MONUMENT_SEARCH_DIRECTIONS = 16
+CLIP_SPACING = 4.0
+FOOTBRIDGE_SHARES = (0.45, 0.5, 0.4, 0.55, 0.35, 0.6, 0.3, 0.65)
+STAIR_STOREY = 3.5
+STAIR_CLEARANCE = 3.0
+PLAZA_LINK_REACH = 20.0
+LINK_MAX_GRADE = 0.26
+LINK_MIN_RUN = 4.0
+FORECOURT_DEPTH = 26.0
+SQUARE_BORDER = 5.0
+PLAZA_EDGE_DROP = 0.5
+WALL_GATE_REACH = 10.0
+WALL_GATE_LAP = 2.5
+WALL_STREET_GAP = 6.0
+TOWER_GATE_GAP = 45.0
+CONNECTOR_REACH = 220.0
+BRIDGE_AT_STREET = 7.0
+ARCH_JUNCTION_GAP = 13.0
 
 
 def _spot_clear(d, x, z, radius=1.6, skip_street=None, check_keep_clear=True):
@@ -79,7 +109,10 @@ def plaza_planters(d, poly, y, kinds, inset=1.8, stride=1):
         ln = math.hypot(dx, dz) or 1.0
         qx, qz = px + dx / ln * inset, pz + dz / ln * inset
         yaw = math.atan2(dx, dz)
-        d.prop(kinds[i % len(kinds)], qx, qz, yaw, y, "deco")
+        level = abs(float(d.terrain.height(qx, qz)) - y) < PLAZA_EDGE_DROP
+        landing = any(x0 < qx < x1 and z0 < qz < z1 for x0, z0, x1, z1 in d.keep_clear)
+        if level and not landing and not _on_street(d, qx, qz) and not _in_building(d, qx, qz):
+            d.prop(kinds[i % len(kinds)], qx, qz, yaw, y, "deco")
 
 
 def place_grove(d, coords, kinds, shrubs=(), margin=3.2):
@@ -112,8 +145,28 @@ def ring_grove(cx, cz, r_inner, r_outer, count, phase=0.0):
     return out
 
 
+def footbridge_spot(d, street, reach, rise):
+    """Point (x, y, z, tangent) of a street where a footbridge reaching to both house fronts misses their stairwells."""
+    stairs = [q for record in d.records.values() for q in record.get("roofAccess", ())]
+    spots = [street.point(street.length * share) for share in FOOTBRIDGE_SHARES]
+    for x, y, z, t in spots:
+        ends = [(x - t[1] * reach * side, z + t[0] * reach * side) for side in (-1, 1)]
+        if not any(abs(q[1] - y - rise) < STAIR_STOREY and math.hypot(q[0] - ex, q[2] - ez) < STAIR_CLEARANCE for ex, ez in ends for q in stairs):
+            return x, y, z, t
+    return spots[0]
+
+
+def _on_street(d, x, z):
+    spot = np.array([x, z])
+    for st in d.streets_near(x, z, x, z):
+        start, leg = st.pts[:-1], np.diff(st.pts, axis=0)
+        t = np.clip(((spot - start) * leg).sum(axis=1) / np.maximum((leg * leg).sum(axis=1), 1e-9), 0.0, 1.0)
+        if np.linalg.norm(start + leg * t[:, None] - spot, axis=1).min() < st.width / 2:
+            return True
+    return False
+
+
 def _near_street(d, x, z, margin):
-    import numpy as np
     for st in d.streets_near(x - margin, z - margin, x + margin, z + margin):
         dist = np.hypot(st.pts[:, 0] - x, st.pts[:, 1] - z).min()
         if dist < st.width / 2 + margin:
@@ -165,6 +218,215 @@ def landmark(d, name, x, z, yaw, bays_w, bays_d, floors, style, use, y=None, **k
     return None
 
 
+@functools.lru_cache(maxsize=None)
+def prop_bounds(kind):
+    """Bounds (min, max) of a placed prop: from its written glb (hand-modelled ones exist only there), else from its mesh."""
+    from mmworld import ASSETS
+    from mmworld.scene import BLENDER_HERO_PROTECTED, kit_path, prop_mesh
+    rel = kit_path("any", f"prop_{kind}")
+    if rel not in BLENDER_HERO_PROTECTED:
+        import numpy as np
+        pts = np.concatenate([np.asarray(p.pos, float).reshape(-1, 3) for p in prop_mesh(kind).parts.values() if p.idx])
+        return tuple(pts.min(0)), tuple(pts.max(0))
+    with open(os.path.join(ASSETS, rel), "rb") as f:
+        raw = f.read()
+    gltf = json.loads(raw[20:20 + struct.unpack("<I", raw[12:16])[0]])
+    acc = [gltf["accessors"][p["attributes"]["POSITION"]] for m in gltf["meshes"] for p in m["primitives"]]
+    return (tuple(min(a["min"][i] for a in acc) for i in range(3)), tuple(max(a["max"][i] for a in acc) for i in range(3)))
+
+
+def prop_outline(kind, x, z, yaw, scale=(1.0, 1.0, 1.0), grow=0.0):
+    lo, hi = prop_bounds(kind)
+    c, s = math.cos(yaw), math.sin(yaw)
+    x0, x1 = lo[0] * scale[0] - grow, hi[0] * scale[0] + grow
+    z0, z1 = lo[2] * scale[2] - grow, hi[2] * scale[2] + grow
+    return [(x + px * c + pz * s, z - px * s + pz * c) for px, pz in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+
+
+def _keep_clear_outline(d, outline, margin):
+    xs, zs = [p[0] for p in outline], [p[1] for p in outline]
+    d.keep_clear.append((min(xs) - margin, min(zs) - margin, max(xs) + margin, max(zs) + margin))
+
+
+def _yaw_to_street(d, x, z):
+    best = None
+    for st in d.streets_near(x - 60.0, z - 60.0, x + 60.0, z + 60.0):
+        dx, dz = st.pts[:, 0] - x, st.pts[:, 1] - z
+        gap = dx * dx + dz * dz
+        k = int(gap.argmin())
+        if best is None or gap[k] < best[0]:
+            best = (gap[k], math.atan2(dx[k], dz[k]))
+    return best[1] if best else 0.0
+
+
+def monument(d, kind, x, z, yaw=None, scale=(1.0, 1.0, 1.0)):
+    """Stands a monument on free ground at its authored spot or, if a street, square or neighbour is in the way, at the
+    nearest free spot around it, levels the ground below it and keeps houses off. Without a yaw its front faces the
+    nearest street. Call it after the streets are laid."""
+    from mmworld.lots import _clear_of_streets
+    spots = [(0.0, 0.0)]
+    r = MONUMENT_SEARCH_STEP
+    while r <= MONUMENT_SEARCH_REACH:
+        for k in range(MONUMENT_SEARCH_DIRECTIONS):
+            a = 2.0 * math.pi * k / MONUMENT_SEARCH_DIRECTIONS
+            spots.append((r * math.sin(a), r * math.cos(a)))
+        r += MONUMENT_SEARCH_STEP
+    for dx, dz in spots:
+        px, pz = x + dx, z + dz
+        heading = _yaw_to_street(d, px, pz) if yaw is None else yaw
+        outline = prop_outline(kind, px, pz, heading, scale, MONUMENT_PAD)
+        if not _clear_of_streets(d, outline, None, margin=MONUMENT_STREET_GAP) or d.overlaps(outline):
+            continue
+        y = round(float(d.terrain.height(px, pz)), 2)
+        d.terrain.grade_polygon(outline, y, margin=0.4, shoulder=4.0, under=0.0)
+        _keep_clear_outline(d, outline, 0.5)
+        d.add_footprint(outline)
+        d.prop(kind, px, pz, heading, y, scale=scale)
+        if (dx, dz) != (0.0, 0.0):
+            print(f"  {d.id}: {kind} um ({dx:.0f}, {dz:.0f}) m verschoben")
+        return px, y, pz
+    raise ValueError(f"{d.id}: kein freier Platz fuer {kind} um ({x:.0f}, {z:.0f})")
+
+
+def showpiece_square(d, kind, x, z, yaw, material="flagstone", rim="ashlar", forecourt=FORECOURT_DEPTH):
+    """A signature building at the back of its own square, centred at (x, z) and facing yaw. Call it before the streets,
+    which then end at the square. Returns (outline, height) for the square's furniture."""
+    from mmworld.city import plaza
+    lo, hi = prop_bounds(kind)
+    half = (hi[0] - lo[0]) / 2 + SQUARE_BORDER
+    back, front = lo[2] - SQUARE_BORDER, hi[2] + forecourt
+    c, s = math.cos(yaw), math.sin(yaw)
+    middle = (lo[0] + hi[0]) / 2
+
+    def at(px, pz):
+        return x + px * c + pz * s, z - px * s + pz * c
+
+    outline = [at(middle - half, back), at(middle + half, back), at(middle + half, front), at(middle - half, front)]
+    y = round(float(d.terrain.natural_height(*at(middle, front))) + 0.2, 2)
+    plaza(d, outline, y, material=material, rim=rim)
+    d.prop(kind, x, z, yaw, y)
+    building = prop_outline(kind, x, z, yaw)
+    d.add_footprint(building)
+    _keep_clear_outline(d, building, 0.5)
+    for side in (-1, 1):
+        lx, lz = at(middle + side * half * 0.45, hi[2] + forecourt * 0.5)
+        d.lamp(lx, lz, yaw, y)
+    return outline, y
+
+
+def _other_street_near(d, x, z, street):
+    reach = ARCH_JUNCTION_GAP
+    for other in d.streets_near(x - reach, z - reach, x + reach, z + reach):
+        gap = (other.pts[:, 0] - x) ** 2 + (other.pts[:, 1] - z) ** 2
+        if other is not street and gap.min() < reach * reach:
+            return True
+    return False
+
+
+def arch_over_street(d, kind, streets, x, z, scale=(1.0, 1.0, 1.0)):
+    """Stands a gateway across the street point closest to (x, z), its passage along the street, and keeps houses off its piers."""
+    best = None
+    for st in streets:
+        s = 0.0
+        while s <= st.length:
+            px, py, pz, t = st.point(s)
+            dist = math.hypot(px - x, pz - z)
+            if (best is None or dist < best[0]) and not _other_street_near(d, px, pz, st):
+                best = (dist, px, py, pz, t)
+            s += st.spacing
+    _, px, py, pz, t = best
+    yaw = math.atan2(t[0], t[1])
+    d.prop(kind, px, pz, yaw, py, scale=scale)
+    _keep_clear_outline(d, prop_outline(kind, px, pz, yaw, scale), 0.5)
+    return px, py, pz
+
+
+def _crosses_water(d, a, b):
+    n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2.0))
+    xs, zs = np.linspace(a[0], b[0], n), np.linspace(a[1], b[1], n)
+    return any(bool(np.any(wet(xs, zs)[n // 6 + 1:])) for wet in d.wet)
+
+
+def connect_bridge(d, end, inward, width, name, reach=CONNECTOR_REACH):
+    """Lays the approach road from a bridge end (x, y, z) to the nearest street on its own bank."""
+    from mmworld.city import Street
+    ex, ey, ez = end
+    best = None
+    for st in d.streets_near(ex - reach, ez - reach, ex + reach, ez + reach):
+        for (px, pz), py in zip(st.pts[::3], st.y[::3]):
+            dist = math.hypot(px - ex, pz - ez)
+            ahead = (px - ex) * inward[0] + (pz - ez) * inward[1]
+            if dist > reach or ahead < 0.35 * dist or (best is not None and dist >= best[0]):
+                continue
+            if not _crosses_water(d, (ex, ez), (px, pz)):
+                best = (dist, float(px), float(py), float(pz))
+    if best is None:
+        print(f"  {d.id}: {name} findet keine Strasse in {reach:.0f} m")
+        return None
+    dist, px, py, pz = best
+    if dist < BRIDGE_AT_STREET:
+        d.nav_edge(d.nav_node(end, "street"), d.nearest_node((px, py, pz), max_dy=3.0)[0], width * 0.8, "street")
+        return None
+    lead = min(8.0, dist * 0.3)
+    pts = [(ex, ez), (ex + inward[0] * lead, ez + inward[1] * lead), (px, pz)]
+    return Street(d, pts, width, name=name, ends=(ey, py), max_grade=0.12)
+
+
+def road_bridge(d, a, b, width, kind="stone", name="Bruecke", reach=CONNECTOR_REACH, joined=(True, True), **kw):
+    """A bridge whose joined ends lead into the street network over approach roads."""
+    from mmworld.city import bridge
+    bridge(d, a, b, width, kind, **kw)
+    span = math.hypot(b[0] - a[0], b[2] - a[2])
+    ux, uz = (b[0] - a[0]) / span, (b[2] - a[2]) / span
+    x0, x1 = min(a[0], b[0]), max(a[0], b[0])
+    z0, z1 = min(a[2], b[2]), max(a[2], b[2])
+    d.keep_clear.append((x0 - width / 2 - 2.0, z0 - width / 2 - 2.0, x1 + width / 2 + 2.0, z1 + width / 2 + 2.0))
+    ends = ((a, (-ux, -uz), f"{name}_a"), (b, (ux, uz), f"{name}_b"))
+    roads = [connect_bridge(d, end, inward, width, label, reach) for (end, inward, label), wanted in zip(ends, joined) if wanted]
+    return [road for road in roads if road is not None]
+
+
+def gate_roads(d, gates, centre=(0.0, 0.0), width=8.5):
+    """The road from every city gate to the nearest street inside the wall."""
+    roads = []
+    for k, (gx, gz, *_) in enumerate(gates):
+        far = math.hypot(gx - centre[0], gz - centre[1])
+        inward = ((centre[0] - gx) / far, (centre[1] - gz) / far)
+        end = (gx + inward[0] * 4.0, float(d.terrain.height(gx + inward[0] * 4.0, gz + inward[1] * 4.0)), gz + inward[1] * 4.0)
+        road = connect_bridge(d, end, inward, width, f"Torstrasse_{k}")
+        roads += [road] if road is not None else []
+    return roads
+
+
+def water_gates(pts, bank_side, bank_y, scale):
+    """Breaks a wall line where it crosses a waterway (bank_side changes its sign there) and stands a water gate square to
+    the current in each gap. Returns the wall line, running through the gates' end towers, and the gate entries."""
+    lo, hi = prop_bounds("river_gate")
+    half = (hi[0] - lo[0]) / 2 * scale[0] - 4.0
+    line, gates = [pts[0]], []
+    for p0, p1 in zip(pts[:-1], pts[1:]):
+        s0, s1 = float(bank_side(*p0)), float(bank_side(*p1))
+        if s0 * s1 < 0.0:
+            t0, t1 = 0.0, 1.0
+            for _ in range(40):
+                tm = (t0 + t1) / 2
+                if float(bank_side(p0[0] + (p1[0] - p0[0]) * tm, p0[1] + (p1[1] - p0[1]) * tm)) * s0 > 0.0:
+                    t0 = tm
+                else:
+                    t1 = tm
+            x, z = p0[0] + (p1[0] - p0[0]) * t0, p0[1] + (p1[1] - p0[1]) * t0
+            gx = float(bank_side(x + 0.5, z)) - float(bank_side(x - 0.5, z))
+            gz = float(bank_side(x, z + 0.5)) - float(bank_side(x, z - 0.5))
+            sign = 1.0 if s1 > 0.0 else -1.0
+            ux, uz = sign * gx / math.hypot(gx, gz), sign * gz / math.hypot(gx, gz)
+            while len(line) > 1 and math.hypot(line[-1][0] - x, line[-1][1] - z) < half + 12.0:
+                line.pop()
+            line += [(x - ux * half, z - uz * half), (x + ux * half, z + uz * half)]
+            gates.append((x, z, math.atan2(-uz, ux), "river_gate", scale, bank_y))
+        if not gates or math.hypot(p1[0] - gates[-1][0], p1[1] - gates[-1][1]) > half + 12.0:
+            line.append(p1)
+    return line, gates
+
 def water(d, poly, y):
     d.structure.poly("water", [(px, y, pz) for px, pz in poly], facing=(0, 1, 0))
 
@@ -174,7 +436,6 @@ def quay(d, a, b, top, bottom, toward, material="ashlar_dark"):
 
 
 def cavern_ceiling(d, height_fn, material="rock_dark", bounds=(-280.0, -280.0, 280.0, 280.0), cell=8.0, tile_cells=48):
-    import numpy as np
     from mmworld.mesh import Mesh
     from mmworld.textures import MATERIALS
     xs = np.arange(bounds[0], bounds[2] + cell * 0.5, cell)
@@ -210,6 +471,7 @@ def undercity_gate(d, x, z, yaw, y=None):
     d.keep_clear.append((x - 7, z - 7, x + 7, z + 7))
     fx, fz = math.sin(yaw), math.cos(yaw)
     d.lamp(x + fx * 5 + math.cos(yaw) * 3, z + fz * 5 - math.sin(yaw) * 3, yaw, y)
+    d.poi("undercity", (x, y, z), yaw)
     node = d.nav_node((x + fx * 5, y, z + fz * 5), "plaza")
     return node, (x + fx * 8, y, z + fz * 8)
 
@@ -243,27 +505,92 @@ def poly_circle(cx, cz, rx, rz, n=12, wob=0.10, ph=0.0):
     ]
 
 
+PLAZA_OVERLAP = 3.0
+
+
+def _plaza_level(d, x, z):
+    """Height of the square a point lies on (its outer rim excepted, so streets still reach it), or None."""
+    for poly, y, _ in d.plazas:
+        cx, cz = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        reach = max(math.hypot(x - cx, z - cz), 1e-6)
+        outward = 1.0 + PLAZA_OVERLAP / reach
+        if point_in_polygon(np.array([cx + (x - cx) * outward]), np.array([cz + (z - cz) * outward]), poly)[0]:
+            return float(y)
+    return None
+
+
+def _at_city_wall(d, x, z, reach):
+    for (ax, az), (bx, bz), thick in d.city_walls:
+        dx, dz = bx - ax, bz - az
+        t = min(1.0, max(0.0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+        if math.hypot(x - ax - dx * t, z - az - dz * t) < reach + thick / 2 + WALL_STREET_GAP:
+            return True
+    return False
+
+
+def _climbable_stretches(d, pts, ends, width):
+    """Splits a planned side street where two neighbouring crossings differ too much in height to link them by a street."""
+    from mmworld.city import chaikin, resample, street_junctions
+    line = np.asarray(resample(chaikin(pts, 2) if len(pts) > 2 else pts, 2.0), np.float64)
+    cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+    total = float(cum[-1])
+    fixed = [(s, level, half) for s, level, half, _, _ in street_junctions(d, line, width)]
+    if ends[0] is not None:
+        fixed = [(0.0, ends[0], 0.0)] + fixed
+    if ends[1] is not None:
+        fixed = fixed + [(total, ends[1], 0.0)]
+    cuts = [(a[0], b[0]) for a, b in zip(fixed, fixed[1:])
+            if abs(b[1] - a[1]) > LINK_MAX_GRADE * max(b[0] - b[2] - a[0] - a[2], LINK_MIN_RUN)]
+    if not cuts:
+        return [(pts, ends)]
+    starts, stops = [0.0] + [c[1] for c in cuts], [c[0] for c in cuts] + [total]
+    stretches = []
+    for k, (start, stop) in enumerate(zip(starts, stops)):
+        inner = line[(cum >= start - 1e-6) & (cum <= stop + 1e-6)]
+        if len(inner) >= 2:
+            level = (ends[0] if k == 0 else None, ends[1] if k == len(starts) - 1 else None)
+            stretches.append(([(float(x), float(z)) for x, z in inner[::2]], level))
+    return [q for q in stretches if len(q[0]) >= 2]
+
+
+def _join_plaza(d, node):
+    """Links the end of a street to the walking graph of the plaza it runs into."""
+    x, y, z = d.nodes[node]
+    reachable = [(math.hypot(d.nodes[n][0] - x, d.nodes[n][2] - z), n) for _, level, nodes in d.plazas if abs(level - y) < 1.0 for n in nodes]
+    if reachable and min(reachable)[0] < PLAZA_LINK_REACH:
+        d.nav_edge(node, min(reachable)[1], 3.0, "street")
+
+
 def clipped_street(d, pts, width, name, inside_fn, material="cobble", max_grade=0.09, **kw):
-    from mmworld.city import Street
-    import numpy as np
+    from mmworld.city import Street, chaikin, resample
     segs = []
     cur = []
-    for x, z in pts:
-        ok = bool(inside_fn(x, z)) and not any(bool(np.any(wet(np.array([x]), np.array([z])))) for wet in d.wet)
-        if ok:
+    levels = [None]
+    reach = width / 2 + 1.0
+    ring = np.array([(0.0, 0.0), (reach, 0.0), (-reach, 0.0), (0.0, reach), (0.0, -reach)])
+    for x, z in resample(chaikin(pts, 2) if len(pts) > 2 else pts, CLIP_SPACING):
+        ok = bool(inside_fn(x, z)) and not _at_city_wall(d, x, z, width / 2) and not any(bool(np.any(wet(x + ring[:, 0], z + ring[:, 1]))) for wet in d.wet)
+        level = _plaza_level(d, x, z) if ok else None
+        if ok and level is None:
             cur.append((float(x), float(z)))
         else:
             if len(cur) >= 2:
-                segs.append(cur)
+                segs.append((cur, (levels[0], level)))
             cur = []
+            levels[0] = level
     if len(cur) >= 2:
-        segs.append(cur)
+        segs.append((cur, (levels[0], None)))
+    segs = [stretch for seg, ends in segs for stretch in _climbable_stretches(d, seg, ends, width)]
     out = []
-    for idx, seg in enumerate(segs):
+    for idx, (seg, ends) in enumerate(segs):
         span = sum(math.hypot(seg[i + 1][0] - seg[i][0], seg[i + 1][1] - seg[i][1]) for i in range(len(seg) - 1))
         if span < 28.0:
             continue
-        st = Street(d, seg, width, material=material, name=f"{name}_{idx}" if len(segs) > 1 else name, max_grade=max_grade, **kw)
+        st = Street(d, seg, width, material=material, name=f"{name}_{idx}" if len(segs) > 1 else name, max_grade=max_grade,
+                    ends=ends if ends != (None, None) else None, **kw)
+        for level, node in ((ends[0], st.nodes[0]), (ends[1], st.nodes[-1])) if st.nodes else ():
+            if level is not None:
+                _join_plaza(d, node)
         out.append(st)
     return out
 
@@ -273,20 +600,19 @@ def build_perimeter_wall(d, pts, height=22.0, thick=6.5, material="ashlar", towe
                          base_y_override=None):
     dist_acc = 0.0
     next_tower = tower_spacing * 0.45
-    for k in range(len(pts) - 1):
-        p0, p1 = pts[k], pts[k + 1]
+    for p0, p1 in _open_at_gates(pts, gates, gate_kind):
         dx, dz = p1[0] - p0[0], p1[1] - p0[1]
         seg_len = math.hypot(dx, dz)
         if seg_len < 1.0:
             continue
         mx, mz = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
-        near_gate = any(math.hypot(mx - gx, mz - gz) < 18.0 for gx, gz, *_ in gates)
+        near_gate = any(math.hypot(mx - gx, mz - gz) < TOWER_GATE_GAP for gx, gz, *_ in gates)
         y0 = float(d.terrain.natural_height(p0[0], p0[1])) if base_y_override is None else float(base_y_override)
         y1 = float(d.terrain.natural_height(p1[0], p1[1])) if base_y_override is None else float(base_y_override)
-        if not near_gate:
-            nx, nz = -dz / seg_len, dx / seg_len
-            d.wall_segment(p0, p1, y0 - 6.0, y1 - 6.0, y0 + height, y1 + height, (nx, nz), material=material, thick=thick)
-            d.keep_clear.append((min(p0[0], p1[0]) - thick, min(p0[1], p1[1]) - thick, max(p0[0], p1[0]) + thick, max(p0[1], p1[1]) + thick))
+        nx, nz = -dz / seg_len, dx / seg_len
+        d.city_walls.append((p0, p1, thick))
+        d.wall_segment(p0, p1, y0 - 6.0, y1 - 6.0, y0 + height, y1 + height, (nx, nz), material=material, thick=thick)
+        d.keep_clear.append((min(p0[0], p1[0]) - thick, min(p0[1], p1[1]) - thick, max(p0[0], p1[0]) + thick, max(p0[1], p1[1]) + thick))
         dist_acc += seg_len
         if dist_acc >= next_tower and not near_gate:
             ty = float(d.terrain.natural_height(mx, mz)) if base_y_override is None else float(base_y_override)
@@ -296,49 +622,99 @@ def build_perimeter_wall(d, pts, height=22.0, thick=6.5, material="ashlar", towe
             d.keep_clear.append((mx - 10.0, mz - 10.0, mx + 10.0, mz + 10.0))
             next_tower = dist_acc + tower_spacing
 
-    for gx, gz, gyaw in gates:
-        gy = float(d.terrain.height(gx, gz)) if base_y_override is None else float(base_y_override)
-        d.prop(gate_kind, gx, gz, gyaw, gy, "solid")
+    for gate in gates:
+        gx, gz = gate[:2]
+        kind, scale, gy = gate[3:6] if len(gate) > 3 else (gate_kind, (1.0, 1.0, 1.0), None)
+        gyaw = gate[2] if len(gate) > 3 else _wall_yaw(pts, gx, gz)
+        if gy is None:
+            gy = float(d.terrain.height(gx, gz)) if base_y_override is None else float(base_y_override)
+        d.prop(kind, gx, gz, gyaw, gy, "solid", scale=scale)
         d.light((gx, gy + 15.0, gz), 42.0, beacon_color, 3.2)
-        d.keep_clear.append((gx - 18.0, gz - 18.0, gx + 18.0, gz + 18.0))
+        _keep_clear_outline(d, prop_outline(kind, gx, gz, gyaw, scale), 2.0)
+
+
+def _open_at_gates(pts, gates, gate_kind):
+    """Wall runs between consecutive points with an opening as wide as the gatehouse wherever a gate stands in them."""
+    runs = []
+    for p0, p1 in zip(pts[:-1], pts[1:]):
+        dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+        length = max(math.hypot(dx, dz), 1e-6)
+        solid = [(0.0, length)]
+        for gate in gates:
+            along = ((gate[0] - p0[0]) * dx + (gate[1] - p0[1]) * dz) / length
+            if abs((gate[0] - p0[0]) * dz - (gate[1] - p0[1]) * dx) / length > WALL_GATE_REACH:
+                continue
+            kind, scale = gate[3:5] if len(gate) > 3 else (gate_kind, (1.0, 1.0, 1.0))
+            lo, hi = prop_bounds(kind)
+            half = (hi[0] - lo[0]) / 2 * scale[0] - WALL_GATE_LAP
+            solid = [run for a, b in solid for run in ((a, min(b, along - half)), (max(a, along + half), b)) if run[1] - run[0] > 1.0]
+        runs += [((p0[0] + dx * a / length, p0[1] + dz * a / length), (p0[0] + dx * b / length, p0[1] + dz * b / length)) for a, b in solid]
+    return runs
+
+
+def _wall_yaw(pts, x, z):
+    """Yaw that sets a gatehouse (long side = local X) into the wall run closest to (x, z)."""
+    k = min(range(len(pts) - 1), key=lambda i: math.hypot((pts[i][0] + pts[i + 1][0]) / 2 - x, (pts[i][1] + pts[i + 1][1]) / 2 - z))
+    dx, dz = pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]
+    return math.atan2(-dz, dx)
+
+
+def _park_spot(d, x, z, radius):
+    for ring in range(0, 7):
+        for k in range(8 if ring else 1):
+            a = 2.0 * math.pi * k / 8
+            px, pz = x + ring * 5.0 * math.sin(a), z + ring * 5.0 * math.cos(a)
+            if _spot_clear(d, px, pz, radius=radius, check_keep_clear=False) and _apart(d, px, pz, radius):
+                return px, pz
+    return None
+
+
+def _apart(d, x, z, radius):
+    return all(math.hypot(px - x, pz - z) > radius + pr for px, pz, pr in d.park_spots)
 
 
 def furnish_park(d, cx, cz, rx, rz, tree_kinds, shrub_kinds, pergolas=3, gazebos=1, fountains=1, lamps=6):
-    d.keep_clear.append((cx - rx, cz - rz, cx + rx, cz + rz))
+    if not hasattr(d, "park_spots"):
+        d.park_spots = []
+
+    def place(kind, x, z, radius, yaw=0.0):
+        spot = _park_spot(d, x, z, radius)
+        if spot is None:
+            return None
+        d.park_spots.append((*spot, radius))
+        return spot[0], d.prop(kind, *spot, yaw), spot[1]
+
     if gazebos > 0:
-        gy = round(float(d.terrain.height(cx, cz)), 2)
-        d.prop("market_gazebo", cx, cz, 0.0, gy, "solid")
-        d.light((cx, gy + 4.2, cz), 22.0, (1.0, 0.78, 0.45), 2.2)
+        spot = place("market_gazebo", cx, cz, 5.5)
+        if spot is not None:
+            d.light((spot[0], spot[1] + 4.2, spot[2]), 22.0, (1.0, 0.78, 0.45), 2.2)
     if fountains > 0:
-        fx, fz = cx + rx * 0.34, cz - rz * 0.22
-        fy = round(float(d.terrain.height(fx, fz)), 2)
-        d.prop("water_pump_fountain", fx, fz, 0.0, fy, "solid")
+        place("water_pump_fountain", cx + rx * 0.34, cz - rz * 0.22, 2.4)
     for k in range(pergolas):
         a = k * (2.0 * math.pi / max(1, pergolas)) + 0.5
-        px, pz = cx + math.cos(a) * rx * 0.52, cz + math.sin(a) * rz * 0.52
-        py = round(float(d.terrain.height(px, pz)), 2)
-        d.prop("park_pergola", px, pz, a + math.pi * 0.5, py, "solid")
-        d.prop("bench", px + math.cos(a) * 3.2, pz + math.sin(a) * 3.2, a + math.pi, py, "solid")
+        spot = place("park_pergola", cx + math.cos(a) * rx * 0.52, cz + math.sin(a) * rz * 0.52, 3.6, a + math.pi * 0.5)
+        if spot is not None:
+            place("bench", spot[0] + math.cos(a) * 5.0, spot[2] + math.sin(a) * 5.0, 1.1, a + math.pi)
     for k in range(lamps):
         a = k * (2.0 * math.pi / max(1, lamps)) + 0.2
-        lx, lz = cx + math.cos(a) * rx * 0.72, cz + math.sin(a) * rz * 0.72
-        d.lamp(lx, lz, a + math.pi)
-    coords = []
+        spot = _park_spot(d, cx + math.cos(a) * rx * 0.72, cz + math.sin(a) * rz * 0.72, 0.9)
+        if spot is not None:
+            d.lamp(*spot, a + math.pi)
+            d.park_spots.append((*spot, 0.9))
     for k in range(42):
         f = 0.24 + 0.72 * ((k + 0.5) / 42.0)
         a = k * 2.399963229728653
         tx, tz = cx + math.cos(a) * rx * f, cz + math.sin(a) * rz * f
-        if math.hypot(tx - cx, tz - cz) < 10.0:
+        sc = 0.92 + (k % 4) * 0.14
+        if not _spot_clear(d, tx, tz, radius=1.8, check_keep_clear=False) or not _apart(d, tx, tz, 1.8):
             continue
-        coords.append((tx, tz, 0.92 + (k % 4) * 0.14))
-    for idx, (tx, tz, sc) in enumerate(coords):
-        if any(bool(wet(tx, tz)) for wet in d.wet):
-            continue
-        yaw = (idx * 1.17) % (2.0 * math.pi)
-        if idx % 3 != 0:
-            tree(d, tx, tz, sc, kind=tree_kinds[idx % len(tree_kinds)], yaw=yaw)
+        d.park_spots.append((tx, tz, 1.8))
+        yaw = (k * 1.17) % (2.0 * math.pi)
+        if k % 3 != 0:
+            tree(d, tx, tz, sc, kind=tree_kinds[k % len(tree_kinds)], yaw=yaw)
         elif shrub_kinds:
-            d.prop(shrub_kinds[idx % len(shrub_kinds)], tx, tz, yaw, None, "deco", (sc, sc, sc))
+            d.prop(shrub_kinds[k % len(shrub_kinds)], tx, tz, yaw, None, "deco", (sc, sc, sc))
+    d.keep_clear.append((cx - rx, cz - rz, cx + rx, cz + rz))
 
 
 def furnish_plaza_life(d, poly, y, theme="imperial"):
@@ -370,7 +746,7 @@ def furnish_plaza_life(d, poly, y, theme="imperial"):
         planters = ("planter_atoxic", "fungus_cluster")
 
     def free_plaza_spot(qx, qz, min_sep=4.6):
-        if not _spot_clear(d, qx, qz, radius=2.2, check_keep_clear=True):
+        if not _spot_clear(d, qx, qz, radius=2.2, check_keep_clear=True) or abs(float(d.terrain.height(qx, qz)) - y) > PLAZA_EDGE_DROP:
             return False
         for ex, ez in existing:
             if math.hypot(qx - ex, qz - ez) < min_sep:
@@ -417,7 +793,7 @@ def furnish_street_ambient(d, streets, theme="imperial", arch_every=78.0, accent
             k_a = 0
             while s < st.length - 16.0 and arches < 800:
                 x, y, z, t = st.point(s)
-                if not d.point_in_opening(x, z, skip_street=st):
+                if not d.point_in_opening(x, z, skip_street=st) and not _in_building(d, x, z):
                     yaw = math.atan2(t[0], t[1])
                     scale_x = max(0.85, min(1.32, st.width / 8.8))
                     overhead = "overhead_garland" if (si + k_a) % 2 == 1 and theme in ("imperial", "harbor", "rural", "science") else "lantern_arch"

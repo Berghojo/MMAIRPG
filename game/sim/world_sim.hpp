@@ -8,6 +8,8 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
+#include "game/content/event_defs.hpp"
+#include "game/sim/skill_points.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/doors.hpp"
@@ -61,6 +63,11 @@ struct SkillEffects {
     float regen = 0, regenTick = 0;     // heal per tick, seconds to the next tick (Wundsalbe: one tick a second)
     int regenTicks = 0, regenBy = 0;    // ticks left: a whole number, so the total never depends on frame timing
     CurseState curse;
+    float hasteTime = 0, haste = 0;     // party members move x(1 + haste)
+    float powerTime = 0, power = 0;     // and deal x(1 + power)
+    int wardSlot = -1;                  // the own ability whose guard is up: it answers to blocked attacks
+    AbilityBuild wardBuild;
+    float wardPause = 0;
 };
 
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
@@ -69,6 +76,8 @@ constexpr float MAX_ENERGY = 100;
 constexpr float DODGE_ENERGY = 30;
 constexpr float ENERGY_REGEN = 20;
 constexpr float ENERGY_REGEN_DELAY = 1.0f;
+constexpr float MAX_AETHER = 100;
+constexpr float AETHER_REGEN = 6;
 constexpr float STEAM_MAX = 320.0f;
 constexpr float STEAM_DRAIN = 32.0f;
 constexpr float STEAM_REGEN = 75.0f;
@@ -100,6 +109,30 @@ constexpr float MELEE_ASSIST_RANGE = 3.5f;  // metres within which a melee swing
 constexpr float PLAYER_ACCEL = 17.5f;   // 1/s: 95 % of the target speed in ~0.17 s (enemies: 10, ~0.3 s)
 constexpr float PLAYER_DECEL = 22.5f;   // 1/s: stop / reverse to 5 % in ~0.13 s, quick but not instant
 constexpr float MAX_MOVE_STEP = 0.25f;  // m: faster party moves (dodge, skill dashes) are sub-stepped against colliders
+
+/** One ability in progress: where it began, where it leads and which of its markers have fired. */
+struct AbilityRun {
+    int slot = -1;
+    AbilityBuild build;        // the ranks it started with: rebuilding the ability does not touch a running one
+    float time = 0;
+    int stage = -1;            // movement stage under way, -1 = the ability's own
+    mm::Vec3 stageOrigin;
+    float stageShare = 1;      // of the stage's distance that is wanted (shorter when its goal is near)
+    mm::Vec3 origin;
+    mm::Vec2 aim{0, 1}, direction{0, 1};
+    float side = 1;
+    float travelled = 0;
+    float momentum = 0;
+    int target = 0;
+    int nextMarker = 0;
+    mm::Vec2 pending;          // displacement not yet carried out (steps too small to resolve)
+    float pendingSeconds = 0;
+    bool obstructed = false;
+    bool rewarded = false;
+    bool evaded = false;
+    std::vector<int> brushed;
+    bool active() const { return slot >= 0; }
+};
 
 enum class EnemyMode : uint8_t { Hidden, Emerging, Calm, Alert, Fight };
 
@@ -143,6 +176,10 @@ struct EnemyState {
     mm::Vec3 footing;
     EnemyPast past;
     float mendTick = 0;
+    int event = 0;
+    mm::Vec2 objective;
+    bool fleeing = false;
+    int waypoint = 0;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
@@ -182,9 +219,23 @@ struct EnemyPool {
 };
 
 struct RewardNotice {
-    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone } kind = Experience;
+    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone, EventStarted, EventDone, EventFailed } kind = Experience;
     std::string text;
     int amount = 0;
+};
+
+struct WorldEvent {
+    int id = 0;
+    int def = -1, site = 0, stage = 0;
+    bool engaged = false;
+    float patienceLeft = 0, stageTime = 0, presence = 0;
+    float integrity = 0, maxIntegrity = 1;
+    float travelled = 0;
+    float count = 0;
+    std::vector<mm::Vec2> items;
+    int wavesSpawned = 0, wavesCleared = 0;
+    std::vector<uint8_t> turned;
+    std::vector<int> actors;
 };
 
 struct QuestProgress {
@@ -198,10 +249,13 @@ struct HeroProgress {
     int coins = 0;
     std::vector<int> items;
     std::vector<QuestProgress> quests;
+    EvolutionProgress evolution;
 };
 constexpr int MAX_HERO_LEVEL = 60;
 int xpToNextLevel(int level);
 float heroLevelPower(int level);
+
+struct SaveGame;
 
 struct Actor {
     int id = 0;
@@ -213,18 +267,15 @@ struct Actor {
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
-    std::array<float, SKILL_SLOTS> cooldown{};  // skills are gated by their cooldown (charge skills: the lockout) only
-    std::array<uint8_t, SKILL_SLOTS> spent{};   // charge skills: charges used (0 = full)
-    std::array<float, SKILL_SLOTS> recharge{};  // charge skills: seconds until the next spent charge returns
-    int castSkill = -1;           // skill being cast (castTime > 0), resolves when castLeft hits 0
-    float castLeft = 0;
-    int castTarget = 0;
-    mm::Vec2 castAt;
-    int skillFace = 0;
-    float dashTime = 0, dashSpeed = 0;  // skill movement (charge, leap, back jump) or knock-back
+    std::array<float, SKILL_SLOTS> cooldown{};
+    std::array<AbilityBuild, SKILL_SLOTS> evolution{};
+    std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS> triggered{};  // evolved effects fired since each ability was last used
+    AbilityRun ability;
+    mm::Vec2 wish;                // movement input of this tick (abilities take their direction from it)
+    bool lastSideRight = false;   // side of the last sidestep: without input the next one goes the other way
+    float dashTime = 0, dashSpeed = 0;  // shoved by a knock-back
     mm::Vec2 dashDir;
     mm::Vec2 dodgeWorld;          // dodge dash direction (world, unit); anim.dodgeDir is the same in the local frame
-    int dashSkill = -1, dashTarget = 0;  // impact when the dash ends
     SkillEffects fx;
     ThreatTable threat;           // hostiles: who they want to hit
     std::string name;
@@ -232,13 +283,13 @@ struct Actor {
     float hp = 100, maxHp = 100;
     float energy = MAX_ENERGY, maxEnergy = MAX_ENERGY;
     float energyDelay = 0;
+    float aether = MAX_AETHER, maxAether = MAX_AETHER;  // spent by abilities, regrows and is earned by fillers
     float steam = STEAM_MAX, maxSteam = STEAM_MAX;
     float steamDelay = 0;
     bool steamBoosting = false;
     float speed = 0;
     float momentum = 0;
     float momentumHold = 0;
-    float skillMomentum = 0;
     int combo = 0;
     int swingId = 0;              // increases with every swing (one hit per target per swing)
     std::vector<int> hitThisSwing;
@@ -293,11 +344,17 @@ struct Actor {
     bool alive() const { return hp > 0; }
 };
 
-/** Uses of skill `slot` the party member has stored right now (single-charge skills: 1 off cooldown, else 0). */
-int skillCharges(const Actor& a, int slot);
-/** True when skill `slot` can be used now: no lockout and at least one charge. */
+/** The ability in `slot` with the ranks this actor has invested. */
+const SkillDef& skillOf(const Actor& a, int slot);
+/** The ability this actor is performing, nullptr when none. */
+const SkillDef* runningAbility(const Actor& a);
+/** The body is untouchable: the burst of a dodge or the evasive window of an ability. */
+bool evading(const Actor& a);
+/** Travelling with an ability that slips through bodies instead of being pushed aside by them. */
+bool passingThrough(const Actor& a);
+/** True when skill `slot` can be used now: off cooldown and enough Aether. */
 bool skillReady(const Actor& a, int slot);
-/** Clears every skill timer and refills all charges (instance start, class swap). */
+/** Clears every skill timer and refills the Aether (instance start, class swap). */
 void resetSkills(Actor& a);
 void refundSkill(Actor& a, int slot);
 void abandonSkill(Actor& a);
@@ -323,13 +380,15 @@ using Intent = PlayerInput;
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
     int skill = -1;  // Skill: the slot used (with the attacker's class)
     AttackStyle style = AttackStyle::Sword;  // Swing / Shot: the basic attack (weapon sound); Rifle step 1 = vent
-    uint8_t step = 0;
+    uint8_t step = 0;  // AbilityMark: index of the marker; Evolved: index of the trigger
+    AbilityBuild build;  // AbilityMark, Evolved: the ranks behind it
+    mm::Vec3 from{};     // Evolved: where a leaping effect comes from
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
@@ -346,6 +405,28 @@ struct Projectile {
     EnemyCurse curse;
     bool hitsAllies = false;  // healing throws burst on party members too
     std::vector<int> hits;    // piercing shots: bodies already passed
+    AbilityId ability = AbilityId::None;
+    AbilityBuild build;
+    int generation = 0;       // 0 = shot by the ability itself, higher = born from another evolved effect
+    float share = 1;          // of the ability's strength: evolved effects of a weaker shot are weaker too
+    int pierces = 0, rebounds = 0;
+    float homing = 0;
+};
+/** Something an ability left in the world: drone, pressure field, healing beacon, barrier or aura. */
+struct AbilityZone {
+    int serial = 0;
+    ZoneKind kind = ZoneKind::None;
+    AbilityId ability = AbilityId::None;
+    AbilityBuild build;
+    int part = 0;  // 0 the ability's own zone, 1.. SkillDef::zones
+    int owner = 0;
+    int slot = 0;
+    bool instance = false;
+    mm::Vec3 pos;
+    float yaw = 0;
+    float time = 0;
+    float sinceTick = 0;
+    int mark = 0;  // drone: the enemy it fires at
 };
 /** Metres added to a body's radius when a party member's projectile tests for a hit (generous aim). */
 constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
@@ -371,7 +452,6 @@ struct Telegraph {
     int segment = -1;
     float radiation = 0;
     bool soak = false;
-    int skill = -1;           // a thrown class skill of the owner: lands (WorldSim::landSkill) when the wind-up ends
     float slow = 0, slowTime = 0, knockback = 0;
     int missile = -1;
     EnemyPoolSpec pool;
@@ -504,9 +584,14 @@ public:
     void applyIntent(Actor& a, const Intent& in, float dt) { updatePlayer(a, in, dt); }
     /** What a bot in that seat wants to do this frame. */
     Intent botIntent(Actor& a, float dt);
-    /** Starts class skill `slot` (cooldown only, smart target). The only way any skill is used. */
-    bool useSkill(Actor& a, int slot, int targetId, const mm::Vec2* aimPoint = nullptr);
-    void releaseCastSkill(Actor& a, float dt);
+    /** Starts class skill `slot` (cooldown, Aether, smart target). The only way any skill is used. */
+    bool useSkill(Actor& a, int slot, int targetId);
+    const std::vector<AbilityZone>& zones() const { return zones_; }
+    /** Where the ability would end if it started now: the full path, shortened at walls, closed doors, steps and bodies. */
+    mm::Vec3 abilityDestination(Actor& a, const AbilityRun& run, const MotionDef& motion);
+    AbilityRun planAbility(Actor& a, int slot, int targetId);
+    /** Client prediction: advances only the local player, movement and timers, without damage, healing or zones. */
+    void predictPlayer(float dt, const PlayerInput& input);
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     /** Hostile `e`'s current pick among the party (taunt, then threat). */
     Actor* pickEnemyTarget(const Actor& e, float range);
@@ -515,7 +600,15 @@ public:
      * crosshair line, a cone that widens with distance and never exceeds AIM_ASSIST_MAX_ANGLE; nullptr when none. */
     const Actor* aimAssist(const Actor& p, mm::Vec2 aim, float range, bool allies) const;
     /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
-    int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk);
+    int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const;
+
+    void setEvents(const EventCatalog* catalog, uint32_t directorSeed = 0);
+    const EventCatalog* eventDefs() const { return eventDefs_; }
+    const std::vector<WorldEvent>& worldEvents() const { return worldEvents_; }
+    int startEvent(int def, int site);
+    int nearestEventSite(int def, mm::Vec2 from) const;
+    mm::Vec2 eventFocus(const WorldEvent& e) const;
+    int nearbyValve(mm::Vec3 at) const;
 
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
@@ -529,6 +622,13 @@ public:
     const std::vector<EnemyTrap>& traps() const { return traps_; }
     const std::vector<EnemyPool>& pools() const { return pools_; }
     const HeroProgress& progress() const { return progress_; }
+    /** Asks for a rank or a reset for the local player. Points, prerequisites and class are checked here, never by the caller. */
+    EvolutionAnswer requestEvolution(const EvolutionRequest& request);
+    /** Takes over invested ranks as they are: the client from the server's snapshot, tools and tests. */
+    void followServer(const EvolutionProgress& evolution, int level, int coins);
+    void adoptEvolution(const EvolutionProgress& evolution);
+    void saveProgress(SaveGame& save) const;
+    void restoreProgress(const SaveGame& save);
     const std::vector<RewardNotice>& notices() const { return notices_; }
     const std::string& announcement() const { return announcement_; }
     float announcementTime() const { return announcementTime_; }
@@ -536,18 +636,21 @@ public:
     float floorAt(mm::Vec2 at) const;
 
     Actor& player() { return actors_[0]; }
+    const Actor& player() const { return actors_[0]; }
     Actor* find(int id);
+    const Actor* find(int id) const;
     const std::vector<Actor>& actors() const { return actors_; }
     std::vector<Actor>& actors() { return actors_; }
     std::vector<CombatEvent>& events() { return events_; }
+    const std::vector<CombatEvent>& events() const { return events_; }
     int enemyGroupsTarget = 4;
 
-    /** NPC: open-world hostile groups never spawn within this distance (m) of the city wall. */
-    static constexpr float CITY_CALM_MARGIN = 120.0f;
     // ---- NPC hook (npc stream): city guards join the combat sim while they fight
     /** Adds an externally driven fighter on the player side; returns its actor id. */
     int addExternal(const std::string& name, mm::Vec2 at, float hp, float damageMul);
     void removeActor(int id);
+    /** Removes every projectile, zone and telegraph. */
+    void clearField();
     /** Starts (or chains) a sword swing of an external actor; false while it can't attack. */
     bool externalAttack(int id);
     // ---- /NPC
@@ -585,25 +688,64 @@ private:
     void damage(Actor& attacker, Actor& target, float amount, float threatMul = 1.0f);
     void damageFrom(int attackerId, mm::Vec3 from, Actor& target, float amount, float threatMul = 1.0f, bool stagger = true);
     void heal(Actor& healer, Actor& target, float amount, float shield = 0, float shieldTime = 0);
-    // skills.cpp
-    void resolveSkill(Actor& a, int slot, int targetId, mm::Vec2 at);
-    void skillImpact(Actor& a, int slot, int targetId);
-    void landSkill(Actor& a, int slot, mm::Vec2 at, float radius);
+    // ability_run.cpp
+    bool advanceAbility(Actor& a, float dt);
+    void travelAbility(Actor& a, const SkillDef& sk, float from, float to);
+    void beginStage(Actor& a, const SkillDef& sk, int stage);
+    bool glide(Actor& a, mm::Vec2 step, float seconds, bool throughBodies);
+    float freeAhead(const Actor& a, mm::Vec2 direction, float reach) const;
+    void brushPast(Actor& a, const SkillDef& sk, mm::Vec2 from);
+    void fireMarker(Actor& a, const SkillDef& sk, int index);
+    void blink(Actor& a, const SkillDef& sk, const MotionDef& motion);
+    void turnToTarget(Actor& a, const SkillDef& sk, float dt);
+    void finishAbility(Actor& a);
+    void breakAbility(Actor& a, int by);
+    void strike(Actor& a, const SkillDef& sk, float reach, float halfAngle, float scale);
+    void supportAllies(Actor& a, const SkillDef& sk, float scale);
+    void reward(Actor& a, const SkillDef& sk);
+    void deployZone(Actor& a, const SkillDef& sk);
+    void placeZone(const Actor& owner, const SkillDef& sk, int slot, int part, mm::Vec3 pos, float yaw, std::vector<AbilityZone>& into);
+    // ability_triggers.cpp
+    struct EvolvedMoment {
+        const SkillDef& def;
+        int slot = 0;
+        mm::Vec3 where;
+        mm::Vec2 direction{0, 1};
+        int subject = 0;
+        int generation = 0;
+        float share = 1;
+    };
+    void raise(Actor& owner, TriggerEvent on, const EvolvedMoment& moment);
+    void raiseTravel(Actor& owner, const SkillDef& sk, mm::Vec3 from, float before, float after);
+    void raiseWarded(Actor& target, int attacker);
+    void runTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce);
+    void evolvedVolley(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
+    void evolvedChain(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t, int trigger);
+    void evolvedSupport(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
+    void evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& moment, const AbilityTrigger& t);
+    void repeatThroughNodes(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
+    void rebound(Actor& owner, const Projectile& shot, const SkillDef& sk, int hit);
+    const AbilityZone* nodeNear(const Actor& owner, mm::Vec3 pos, float reach) const;
+    Actor* nearestEnemy(const Actor& owner, mm::Vec3 pos, float reach, int except);
+    void steerHoming(Projectile& shot, float dt);
+    void updateZones(float dt);
+    void announceEcho(const AbilityZone& zone, const Actor& owner, const SkillDef& sk);
+    void tickZone(const AbilityZone& zone, Actor& owner, const SkillDef& sk);
+    float roomToSide(Actor& a, const SkillDef& sk, AbilityRun run, float side);
     void tickSkills(Actor& a, float dt);
     void updateProjectiles(float dt);
     float outgoing(const Actor& a) const;
-    mm::Vec2 lobPoint(const Actor& a, const SkillDef& sk, const Actor* target, const mm::Vec2* aimPoint) const;
-    void launchProjectiles(Actor& a, int slot, mm::Vec2 dir, int count, float spread);
+    void launchProjectile(Actor& a, const SkillDef& sk, float scale);
+    Projectile abilityShot(const Actor& owner, const SkillDef& sk, int slot, mm::Vec2 direction, float amount) const;
+    /** Releases a shot with the further projectiles the ability fans out beside it. */
+    static void aimFromAbove(Projectile& shot, const Actor& target);
+    void releaseFan(const Projectile& shot, const SkillDef& sk);
     void guardActor(Actor& o, float guard, float seconds);
     void tauntOnto(Actor& a, Actor& o, float seconds);
-    void skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, mm::Vec2 push);
-    void skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float momentum);
-    void skillBurst(Actor& a, const SkillDef& sk, mm::Vec2 at, float radius, float amount);
-    void sweepDash(Actor& a);
+    void skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, mm::Vec2 push, const EvolvedMoment& moment);
+    void skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scale);
     void projectileHit(Projectile& pr, Actor& hit);
-    void playSkillAnim(Actor& a, const SkillDef& sk);
-    bool faceSkillTarget(Actor& a, float dt);
-    void startDash(Actor& a, mm::Vec2 dir, float dist, float time, int impactSkill, int target);
+    void shove(Actor& a, mm::Vec2 dir, float dist, float time);
     /** Skill control on an enemy: interrupt + stun, slow, knock-back along `push` (unit). Bosses are immune;
      *  brutes are not moved. Returns true if a wind-up was broken. */
     bool applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, mm::Vec2 push);
@@ -611,6 +753,7 @@ private:
     bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
+    static void recoverPools(Actor& a, float dt);
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
     /** Combat state, weapon draw/stow, head look-at and animation springs of every actor. */
     void updateStances(float dt);
@@ -684,6 +827,31 @@ private:
     bool wantedByQuest(int enemy) const;
     void enemyFollowGroup(Actor& a, const EnemyDef& def, const EnemyGroup& g, float dt);
     const EnemyGroup* groupOf(const Actor& a) const;
+    void clearEvents();
+    void updateEvents(float dt);
+    void updateDirector(float dt);
+    void updateEvent(WorldEvent& e, float dt);
+    void updateEscort(WorldEvent& e, float dt);
+    void updateCollect(WorldEvent& e, float dt);
+    void updateHold(WorldEvent& e, float dt);
+    void cheerJump(const Actor& a);
+    void runAway(Actor& a, const EnemyDef& def, float dt);
+    const Actor* nearestPartyMember(mm::Vec2 at) const;
+    void spawnWaves(WorldEvent& e);
+    void spawnWave(WorldEvent& e, const EventWave& wave);
+    void trackWaves(WorldEvent& e);
+    void disengage(WorldEvent& e);
+    void enterStage(WorldEvent& e, int stage);
+    void advanceEvent(WorldEvent& e, bool success);
+    bool stageWon(const WorldEvent& e) const;
+    bool stageLost(const WorldEvent& e) const;
+    bool turnValve(const Actor& a);
+    void creditRaider(const Actor& raider);
+    bool siteBusy(int def, int site) const;
+    float nearestPlayerDistance(mm::Vec2 at) const;
+    int partyMembersNear(mm::Vec2 at, float radius) const;
+    mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
+    void raidObjective(Actor& a, const EnemyDef& def, float dt);
     void updateEnemyWorld(float dt);
     void spawnPending();
     void thinkRoamingEnemy(Actor& a, float dt);
@@ -776,6 +944,13 @@ private:
     std::vector<double> groupWeights_;
     GroupScout scout_;
     int nextGroup_ = 1;
+    const EventCatalog* eventDefs_ = nullptr;
+    std::vector<WorldEvent> worldEvents_;
+    std::vector<float> siteRestUntil_;
+    int lastEventDef_ = -1, earlierEventDef_ = -1;
+    mm::Rng eventRng_{0};
+    int nextEvent_ = 1;
+    float directorTimer_ = 0;
     std::vector<PendingSpawn> pendingSpawns_;
     std::vector<EnemyTrap> traps_;
     std::vector<EnemyPool> pools_;
@@ -784,6 +959,8 @@ private:
     std::vector<int> enemyIds_;
     std::unique_ptr<SpatialHash> enemyHash_;
     HeroProgress progress_;
+    std::vector<Projectile> bornProjectiles_;  // released by evolved effects while the projectiles are being moved
+    std::vector<AbilityZone> bornZones_;
     std::string announcement_;
     float announcementTime_ = 0;
     float scoutTimer_ = 0;
@@ -796,7 +973,6 @@ private:
     const mm::MeshCollisionBvh* authoredCol_ = nullptr;
     DoorSystem* doors_ = nullptr;
     const MapPlan* map_ = nullptr;
-    float calmMargin_ = CITY_CALM_MARGIN;
     std::unique_ptr<StreetWalker> walker_;
     void updateWalker(float dt);
     void pushActorsOutOfWalker();
@@ -815,6 +991,9 @@ private:
     std::vector<int> segmentSeen_, segmentQueue_;
     std::vector<Telegraph> telegraphs_;
     std::vector<Projectile> projectiles_;
+    std::vector<AbilityZone> zones_;
+    int nextZone_ = 1;
+    bool predicting_ = false;
     Party party_;
     InstanceRun run_;
     float gear_ = 1.0f;

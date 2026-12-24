@@ -21,7 +21,7 @@ SLUG, CLASS = "field_coat", "feldscher"
 HIDE = ("upper_arms", "forearms")
 CLOTH = 0.006
 FITS = {
-    "sculpt_m": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.055), (0.086, 0.09), 1.49, 0.45), hem=0.29, apron_hem=0.40,
+    "sculpt_m": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.062), (0.094, 0.084), 1.492, 0.34), hem=0.29, apron_hem=0.40,
                                 split_top=0.80, lapel_top=1.42),
     "sculpt_f": SimpleNamespace(waist=1.01, neck=Hole((0.0, 0.063), (0.084, 0.088), 1.511, 0.45), hem=0.29,
                                 apron_hem=0.40, split_top=0.80, lapel_top=1.44),
@@ -70,7 +70,7 @@ def build(g, lod, settings, body, fit):
     collar_rows, collar_cols = settings["collar"]
     if collar_rows:
         g.add(lod, "collar", "CLOTH",
-              symmetric(stand_collar(fit.neck, collar_rows, collar_cols, 0.048, 0.009, 0.36, 0.014, back_rise=0.05)),
+              symmetric(stand_collar(fit.neck, collar_rows, collar_cols, 0.080, 0.022, 0.48, 0.014, back_rise=0.10)),
               ("neck", "chest", "shoulder"))
 
 

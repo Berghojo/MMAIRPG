@@ -3,144 +3,16 @@
 #include <cstdint>
 #include <string>
 
+#include "game/sim/ability.hpp"
+
 namespace game {
 
 /** Class skills on the keys 1-5. */
 constexpr int SKILL_SLOTS = 5;
-/** A Dash arrival cone this wide hits all round. */
-constexpr float FULL_CIRCLE_CONE = 3.14159265f;
 
 /** Playable classes. Each one fills a party role through its five class skills (docs/class_concepts.md). */
 enum class ClassId : uint8_t { Bollwerk, Feldscher, Klinge, Schuetze, Count };
 enum class PartyRole : uint8_t { Tank, Healer, Damage };
-
-/**
- * How a skill acts. Every skill goes where its caster aims (no target is ever required): it either leaves the hand as
- * a projectile or moves the caster with damage attached (docs/class_concepts.md).
- */
-enum class SkillEffect : uint8_t {
-    Shot,      // `count` projectiles in a fan of `spread` radians along the aim; `radius` > 0 bursts on the first body or
-               // at the end of `range` (allies healed, enemies hurt), else only the body hit is affected
-    Lob,       // thrown to the aim point (at most `range` away), lands after `windup`: a burst in `radius`, or with
-               // `duration` > 0 a zone that heals allies / hurts enemies every half second
-    Dash,      // moves the caster `dash` metres along the aim: enemies within `pathWidth` of the path are hit once on
-               // the way, then the arrival hit (`radius`, cone of `halfAngle`) and the ally effects within `allyRadius`
-    BackJump,  // jumps `dash` metres back (away from the nearest enemy) while firing `count` shots the other way
-};
-
-enum class SkillAnim : uint8_t {
-    None,
-    ShieldRam,
-    VentSlam,
-    AnchorHaul,
-    ShieldEdgeChop,
-    IronRescue,
-    TinctureFlick,
-    MistPlant,
-    ValveBurst,
-    VialThrow,
-    LanternFlash,
-    HookLeap,
-    SpinCleave,
-    AxeThrow,
-    BloodLetting,
-    ButcherChop,
-    HipFan,
-    GrenadeLob,
-    RecoilJump,
-    ScopeShot,
-    SlugBlast,
-    Count,
-    EnemyAlert,
-    EnemySpawn,
-    ClawSwipe,
-    Pounce,
-    ScrapToss,
-    SignalLob,
-    TrapPlant,
-    HeavySwing,
-    BoilerSlam,
-    SteamCharge,
-    SteamVent,
-    PistonRoar,
-    CannonVolley,
-    ScrapMagnet,
-    Overpressure,
-    SporePuff,
-    ReedLash,
-    EyeBolt,
-    RootDrink,
-    GauntletSweep,
-    LanternRain,
-    RootGrasp,
-    FurnaceBreath,
-    ForgeRain,
-    Overheat,
-    SwordCleave,
-    HexCast,
-    ShieldBash,
-    WardRaise,
-    StaffVerdict,
-    BarrierBreak,
-    RopeLash,
-    HookThrow,
-    Vault,
-    WingDive,
-    GliderCrash,
-    PistonPunch,
-    SignalCall,
-    StaffSweep,
-    Broadside,
-    Blink,
-    Rewind,
-    HourStrike,
-    VoidLance,
-    Total
-};
-
-struct SkillDef {
-    const char* name = "";  // German UI name
-    const char* hint = "";  // one-line German description (group panel / README)
-    SkillEffect effect = SkillEffect::Shot;
-    bool aimAtAllies = false;  // aim assist looks for hurt allies instead of enemies (healing throws)
-    float cooldown = 5;     // seconds: the only gate (skills cost no resource); with charges: the lockout between two uses
-    int charges = 1;        // > 1: up to this many uses are stored; each comes back on its own after `recharge`
-    float recharge = 0;     // charges > 1: seconds to regain one charge (one at a time), independent of `cooldown`
-    float castTime = 0;
-    float animTime = 0.6f;
-    float dashTime = 0;
-    bool roots = false;
-    SkillAnim anim = SkillAnim::None;
-    float range = 3;        // metres: projectile flight, lob distance, aim assist reach
-    float radius = 0;       // Shot: burst radius; Lob: landing circle; Dash: arrival hit radius
-    float halfAngle = FULL_CIRCLE_CONE;  // Dash: arrival hit cone half angle
-    float pathWidth = 0;    // Dash: enemies this close to the path are hit on the way
-    bool stopAtEnemy = false;  // Dash: ends in melee in front of the first enemy along the path
-    float damage = 0, heal = 0, shield = 0;
-    float dot = 0, dotTime = 0;        // bleed / acid on enemies hit: damage per second for dotTime seconds
-    float regen = 0, regenTime = 0;    // heal over time on allies reached: per second for regenTime seconds
-    float guard = 0, guardTime = 0;    // damage reduction 0..1: the caster (Dash) and the allies reached
-    float allyRadius = 0;   // Dash: allies within this of the arrival get heal / shield / guard / regen
-    float duration = 0;     // Lob: seconds the landed zone lasts (0 = one burst)
-    float threat = 1;       // threat multiplier of the skill's damage on top of the class's
-    float dash = 0;         // Dash / BackJump distance
-    int count = 1;          // Shot / BackJump: projectiles
-    float spread = 0;       // fan angle of several projectiles
-    float speed = 34;       // projectile speed m/s
-    bool pierce = false;    // Shot: flies on through every enemy it hits
-    float windup = 0;       // Lob: flight seconds until it lands
-    // control: never on bosses; brutes can be stunned and interrupted but not moved
-    float stun = 0;         // seconds; > 0 also interrupts a wind-up (the telegraph is cancelled)
-    float slow = 0, slowTime = 0;  // movement x(1 - slow) for slowTime seconds
-    float knockback = 0;    // metres the hit pushes the enemy away from the caster
-    float pull = 0;         // Shot: metres the first enemy hit is dragged towards the caster
-    float taunt = 0;        // seconds every enemy hit attacks only the caster
-    float consume = 0;      // multiplier of the target's remaining bleed that lands at once (and ends it)
-    float leech = 0;        // fraction of the damage dealt healed on the caster
-    float execute = 0, threshold = 0;  // damage x(1 + execute) on enemies below `threshold` health
-    float revive = 0;       // Lob: fallen allies in the circle stand up with this health fraction
-    float refund = 0;       // Dash: seconds taken off the cooldown when the arrival hits something
-};
 
 /** How a class's basic attack (left mouse) looks and works. Sword = the classic 3-hit combo of enemies, guards and
  *  anyone without a party class (those keep their old timings in character.cpp / world_sim.cpp). */
@@ -171,6 +43,32 @@ struct BasicAttack {
     float sparkRange = 14;     // LanternStaff: metres around the healer in which the spark finds an ally
 };
 
+/** The five base abilities of a class, in slot order: a view on the ability library. */
+class SkillSet {
+public:
+    class Iterator {
+    public:
+        explicit Iterator(const SkillDef* const* at) : at_(at) {}
+        const SkillDef& operator*() const { return **at_; }
+        Iterator& operator++() {
+            ++at_;
+            return *this;
+        }
+        bool operator!=(const Iterator& other) const { return at_ != other.at_; }
+
+    private:
+        const SkillDef* const* at_;
+    };
+    const SkillDef& operator[](size_t slot) const { return *skills_[slot]; }
+    size_t size() const { return skills_.size(); }
+    Iterator begin() const { return Iterator(skills_.data()); }
+    Iterator end() const { return Iterator(skills_.data() + skills_.size()); }
+    void set(size_t slot, const SkillDef& skill) { skills_[slot] = &skill; }
+
+private:
+    std::array<const SkillDef*, SKILL_SLOTS> skills_{};
+};
+
 struct ClassDef {
     const char* name;     // German UI name ("Bollwerk")
     const char* roleName; // German role ("Verteidiger")
@@ -179,7 +77,7 @@ struct ClassDef {
     float damage;         // basic-attack and skill damage multiplier
     float threat;         // threat multiplier of everything the class does (the tank's passive)
     float preferredRange; // where bots of this class like to stand from their target
-    std::array<SkillDef, SKILL_SLOTS> skills;
+    SkillSet skills;
     AttackStyle attackStyle = AttackStyle::Sword;  // the basic attack (basicAttack(attackStyle))
 };
 
@@ -189,15 +87,6 @@ const ClassDef& classDef(ClassId c);
 const BasicAttack& basicAttack(AttackStyle s);
 /** Seconds of one step of a basic attack (Rifle step 1 = the vent). Pure: the animation calls it for Attack1..3. */
 float attackStepDuration(AttackStyle style, int step);
-struct SkillAnimTiming {
-    float release = 0;
-    float dash = 0;
-    float length = 0;
-    bool roots = false;
-    float impact() const { return release + dash; }
-};
-const SkillAnimTiming& skillAnimTiming(SkillAnim a);
-const char* skillAnimName(SkillAnim a);
 const char* roleName(PartyRole r);
 /** "bollwerk", "Feldscher", ... (case-insensitive, "schuetze"/"schutze" both accepted); false if unknown. */
 bool parseClass(const std::string& s, ClassId& out);

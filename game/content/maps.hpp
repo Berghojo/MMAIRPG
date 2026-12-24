@@ -89,7 +89,6 @@ struct MapPlan {
     mm::Vec2 spawn;
     float spawnYaw = 0;
     float spawnY = NO_HEIGHT;
-    float calmMargin = 0;
     float forestBelt = 0;
     std::vector<Rect> vegetationClear;
     std::vector<CityLight> lights;
@@ -103,6 +102,7 @@ struct MapPlan {
 
 MapPlan planMap(MapId id, uint32_t worldSeed);
 DungeonLayout planUndercity(const MapPlan& industriebezirk, uint32_t worldSeed);
+void anchorUndercity(DungeonLayout& works, const ElevatorSite& lift);
 std::vector<mm::PlacementRule> mapPlacementRules(const MapPlan& plan, const mm::Heightfield& hf);
 
 }

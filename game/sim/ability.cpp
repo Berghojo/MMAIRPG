@@ -1,0 +1,91 @@
+#include "game/sim/ability.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "game/sim/ability_composer.hpp"
+
+namespace game {
+using mm::Vec2;
+
+float SkillDef::firstEffect() const {
+    for (int i = 0; i < markerCount; ++i)
+        if (markers[size_t(i)].cue != AbilityCue::Step) return markers[size_t(i)].time;
+    return impact;
+}
+
+AbilityPhase abilityPhase(const SkillDef& def, float time) {
+    if (time < def.motion.start) return AbilityPhase::Anticipation;
+    if (time < std::max(def.motion.end, def.impact)) return AbilityPhase::Travel;
+    return time < def.recovery ? AbilityPhase::Impact : AbilityPhase::Recovery;
+}
+
+const char* abilityPhaseName(AbilityPhase phase) {
+    switch (phase) {
+        case AbilityPhase::Anticipation: return "Ausholen";
+        case AbilityPhase::Travel: return "Bewegung";
+        case AbilityPhase::Impact: return "Wirkung";
+        case AbilityPhase::Recovery: return "Erholung";
+    }
+    return "";
+}
+
+float travelFraction(const MotionDef& motion, float time) {
+    const float duration = std::max(motion.end - motion.start, 1e-4f);
+    const float u = std::clamp((time - motion.start) / duration, 0.0f, 1.0f);
+    const float a = std::clamp(motion.accelerate, 0.0f, 1.0f);
+    const float d = std::clamp(motion.decelerate, 0.0f, 1.0f - a);
+    const float peak = 1.0f / (1.0f - 0.5f * a - 0.5f * d);
+    if (u >= 1.0f) return 1.0f;
+    if (u < a) return 0.5f * peak * u * u / a;
+    if (u <= 1.0f - d) return peak * (u - 0.5f * a);
+    const float left = 1.0f - u;
+    return 1.0f - 0.5f * peak * left * left / d;
+}
+
+Vec2 rotateOnGround(Vec2 v, float radians) {
+    const float c = std::cos(radians), s = std::sin(radians);
+    return {v.x * c + v.y * s, v.y * c - v.x * s};
+}
+
+Vec2 pathOffset(const MotionDef& motion, float fraction, Vec2 direction, float side) {
+    if (std::abs(motion.bend) < 1e-3f) return direction * (motion.distance * fraction);
+    const float turn = -motion.bend * side;
+    const float radius = motion.distance / turn;
+    const Vec2 ahead = rotateOnGround(direction, -0.5f * turn);
+    const Vec2 inward = rotateOnGround(ahead, 0.5f * mm::PI);
+    const float angle = turn * fraction;
+    return ahead * (radius * std::sin(angle)) + inward * (radius * (1.0f - std::cos(angle)));
+}
+
+float leapHeight(const MotionDef& motion, float fraction) { return 4.0f * motion.height * fraction * (1.0f - fraction); }
+
+const MotionDef& motionStage(const SkillDef& def, int index) { return index < 0 ? def.motion : def.stages[size_t(index)]; }
+
+const MotionDef* movingStage(const SkillDef& def, float time) {
+    for (int k = -1; k < def.stageCount; ++k)
+        if (const MotionDef& m = motionStage(def, k); time >= m.start && time <= m.end) return &m;
+    return nullptr;
+}
+
+float lastMovement(const SkillDef& def) { return motionStage(def, def.stageCount - 1).end; }
+
+float brushShare(const SkillDef& def) {
+    constexpr float BESIDE_A_STRIKE = 0.5f;
+    const SkillDef& plain = abilityDef(def.id);
+    return plain.pathWidth > 0 || plain.damage <= 0 ? 1.0f : BESIDE_A_STRIKE;
+}
+
+float totalDistance(const SkillDef& def) {
+    float metres = 0;
+    for (int k = -1; k < def.stageCount; ++k) metres += motionStage(def, k).distance;
+    return metres;
+}
+
+const ZoneDef& zoneDef(const SkillDef& def, int part) { return part <= 0 ? def.zone : def.zones[size_t(std::min(part, MAX_EXTRA_ZONES) - 1)]; }
+
+const SkillDef& abilityDef(AbilityId id) { return abilityDef(id, {}); }
+
+const SkillDef& abilityDef(AbilityId id, AbilityBuild build) { return composedAbility(id, build).def; }
+
+}  // namespace game

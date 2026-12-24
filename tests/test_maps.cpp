@@ -43,8 +43,10 @@ constexpr float MAX_STEP = 0.3f;
 constexpr float FOOT_RADIUS = 0.25f;
 constexpr float MIN_WALKABLE_NORMAL_Y = 0.5f;
 constexpr float ROOF_ACCESS_SHARE = 0.6f;
+constexpr float MANSARD_TOWN_ROOF_ACCESS_SHARE = 0.5f;
 constexpr float BODY_PROBE_HEIGHTS[] = {0.9f, 1.7f};
 constexpr int STREET_NODE = 0;
+constexpr size_t MIN_LIT_BUILDINGS = 1000;
 constexpr float DOOR_NODE_SNAP = 0.9f;
 
 bool walkable(const mm::MeshCollisionBvh& col, Vec3 from, Vec3 to, float& y, bool checkBody) {
@@ -85,6 +87,10 @@ bool doorOpen(const mm::MeshCollisionBvh& col, const mm::AuthoredDoor& dr) {
     if (!col.groundHeight(dr.outside.x, dr.outside.z, dr.outside.y + MAX_STEP, 0.0f, y)) return false;
     if (!walkable(col, Vec3{dr.outside.x, y, dr.outside.z}, dr.inside, y, false)) return false;
     return std::abs(y - dr.inside.y) < MAX_STEP;
+}
+
+bool isInside(const mm::AuthoredBuilding& building, const Vec3& p) {
+    return p.y > building.baseY && p.y < building.roofY && building.containsXZ(p.x, p.z);
 }
 
 bool roofReachable(const mm::MeshCollisionBvh& col, const mm::AuthoredBuilding& b) {
@@ -149,15 +155,18 @@ TEST("Karten: jede Haustuer offen, stufenlos begehbar und ans Strassennetz angeb
             for (const mm::AuthoredDoor& dr : b.doors) {
                 ++doors;
                 if (doorOpen(data.collision, dr)) ++open;
+                else std::cout << "        versperrte Haustuer: " << sc.id << "/" << b.name << " bei (" << dr.outside.x << ", " << dr.outside.z << ")\n";
                 if (connected(dr.outside)) ++linked;
             }
             if (b.roofAccessPath.empty()) continue;
             ++roofs;
             if (roofReachable(data.collision, b)) ++roofsReached;
+            else std::cout << "        Dach nicht erreichbar: " << sc.id << "/" << b.name << " bei (" << b.roofAccessPath[0].x << ", " << b.roofAccessPath[0].z << ")\n";
         }
         CHECK_EQ(open, doors);
         CHECK_EQ(linked, doors);
-        CHECK(float(roofs) >= ROOF_ACCESS_SHARE * float(sc.buildings.size()));
+        const float roofShare = game::MapId(i) == game::MapId::Innenstadt ? MANSARD_TOWN_ROOF_ACCESS_SHARE : ROOF_ACCESS_SHARE;
+        CHECK(float(roofs) >= roofShare * float(sc.buildings.size()));
         CHECK_EQ(roofsReached, roofs);
     }
 }
@@ -577,10 +586,12 @@ TEST("Fenster: Gebaeudeglas ist BLEND mit RGBA-Textur und beleuchtete Raeume hab
     const std::string scenePath = game::resolveAssetPath("maps/innenstadt/scene.json");
     CHECK(mm::loadAuthoredScene(scenePath, sc));
     CHECK(sc.lights.size() >= 200u);
-    int indoorLights = 0;
-    for (const mm::AuthoredLight& light : sc.lights)
-        if (light.pos.x > -14.0f && light.pos.x < 13.0f && light.pos.z > -96.0f && light.pos.z < -84.0f && light.pos.y >= 30.0f) ++indoorLights;
-    CHECK(indoorLights >= 1);
+    constexpr float MIN_LIT_BUILDING_SHARE = 0.9f;
+    const auto litBuildings = std::count_if(sc.buildings.begin(), sc.buildings.end(), [&sc](const mm::AuthoredBuilding& building) {
+        return std::any_of(sc.lights.begin(), sc.lights.end(), [&](const mm::AuthoredLight& light) { return isInside(building, light.pos); });
+    });
+    CHECK(size_t(litBuildings) >= MIN_LIT_BUILDINGS);
+    CHECK(float(litBuildings) >= MIN_LIT_BUILDING_SHARE * float(sc.buildings.size()));
 }
 
 TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen fuer die Skyline") {
@@ -603,10 +614,58 @@ TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen
             maxFloors = std::max(maxFloors, b.floors);
             if (b.floors >= 5) ++tall;
         }
-        CHECK(maxFloors >= 8);
+        const bool palaceTown = game::MapId(i) == game::MapId::Innenstadt;
+        CHECK(maxFloors >= (palaceTown ? 6 : 8));
         CHECK(tall >= 400u);
         CHECK(sc.lights.size() < 60000u);
     }
+}
+
+namespace {
+constexpr float HOUSE_BAY = 3.0f;
+constexpr size_t TOWN_FRONT_TRIANGLES_PER_BAY = 1100;
+
+mm::GlbAsset townPiece(const std::string& family, const std::string& piece) {
+    mm::GlbAsset asset;
+    const std::string path = game::resolveAssetPath("models/env/kit/" + family + "/" + piece + ".glb");
+    CHECK(!path.empty());
+    CHECK(mm::loadGlbAsset(path, asset));
+    return asset;
+}
+
+bool triangleTouches(const mm::MeshData& mesh, size_t first, Vec3 lo, Vec3 hi) {
+    Vec3 triangleLo{1e9f, 1e9f, 1e9f}, triangleHi{-1e9f, -1e9f, -1e9f};
+    for (size_t k = 0; k < 3; ++k) {
+        const mm::MeshVertex& v = mesh.vertices[mesh.indices[first + k]];
+        const Vec3 p{v.px, v.py, v.pz};
+        triangleLo = {std::min(triangleLo.x, p.x), std::min(triangleLo.y, p.y), std::min(triangleLo.z, p.z)};
+        triangleHi = {std::max(triangleHi.x, p.x), std::max(triangleHi.y, p.y), std::max(triangleHi.z, p.z)};
+    }
+    return triangleLo.x < hi.x && triangleHi.x > lo.x && triangleLo.y < hi.y && triangleHi.y > lo.y && triangleLo.z < hi.z && triangleHi.z > lo.z;
+}
+}  // namespace
+
+TEST("Stadthaeuser: modellierte Fronten halten Breite und Budget ein, und die Haustuer bleibt frei") {
+    for (const std::string family : {"palace", "residence", "minster"})
+        for (int bays = 2; bays <= 7; ++bays) {
+            const std::string suffix = "_" + std::to_string(bays);
+            const float width = HOUSE_BAY * float(bays), doorCentre = HOUSE_BAY * (float(bays / 2) + 0.5f);
+            for (const char* piece : {"front_ground_40", "front_ground_34", "side_ground_40", "side_ground_34", "front_nobile", "front_mid", "front_attic"}) {
+                const mm::GlbAsset asset = townPiece(family, piece + suffix);
+                const bool hasDoor = std::string(piece).rfind("front_ground", 0) == 0;
+                size_t triangles = 0, doorBlockers = 0;
+                for (const mm::GlbPrimitive& primitive : asset.primitives) {
+                    const mm::MeshData& mesh = primitive.mesh;
+                    triangles += mesh.indices.size() / 3;
+                    for (const mm::MeshVertex& v : mesh.vertices) CHECK(v.px > -0.5f && v.px < width + 0.5f && std::isfinite(v.py));
+                    for (size_t i = 0; hasDoor && i + 2 < mesh.indices.size(); i += 3)
+                        doorBlockers += triangleTouches(mesh, i, {doorCentre - 0.75f, 0.1f, -0.4f}, {doorCentre + 0.75f, 2.3f, 0.3f});
+                }
+                CHECK(triangles > 0u);
+                CHECK(triangles <= TOWN_FRONT_TRIANGLES_PER_BAY * size_t(bays));
+                CHECK_EQ(doorBlockers, size_t(0));
+            }
+        }
 }
 
 TEST("Karten: handmodellierte Bezirke sind ueber begehbare Himmelsbruecken in der Hoehe verbunden") {
@@ -678,6 +737,8 @@ TEST("Karten: jeder Bezirk besitzt sein Hauptwahrzeichen und kuratierte Monument
     };
     const LandmarkExpect expected[] = {
         {game::MapId::Innenstadt, "prop_clocktower_imperial.glb"},
+        {game::MapId::Innenstadt, "prop_koenigsdom.glb"},
+        {game::MapId::Innenstadt, "prop_kuppelpalast.glb"},
         {game::MapId::Industriebezirk, "prop_blast_furnace_titan.glb"},
         {game::MapId::Hafenviertel, "prop_lighthouse_harbor.glb"},
         {game::MapId::DieTiefe, "prop_viaduct_arch_gate.glb"},
@@ -720,6 +781,43 @@ TEST("Karten: jeder Bezirk besitzt sein Hauptwahrzeichen und kuratierte Monument
         }
         CHECK(foundCenter);
         CHECK(totalLandmarks >= 5);
+    }
+}
+
+TEST("Karten: jeder Bezirk traegt seine eigenen handgebauten Bauwerke und Dekorationen") {
+    struct SignatureSet {
+        game::MapId id;
+        std::vector<const char*> architecture;
+        std::vector<const char*> decoration;
+    };
+    const SignatureSet sets[] = {
+        {game::MapId::Innenstadt, {"prop_senate_palace.glb"}, {"prop_imperial_colonnade.glb", "prop_royal_carriage.glb"}},
+        {game::MapId::Industriebezirk, {"prop_rolling_mill.glb", "prop_coal_tipple.glb"}, {"prop_ladle_wagon.glb", "prop_pipe_bridge.glb"}},
+        {game::MapId::Hafenviertel, {"prop_trade_exchange.glb", "prop_tide_clock.glb"}, {"prop_whale_skeleton.glb", "prop_net_drying_rack.glb"}},
+        {game::MapId::DieTiefe, {"prop_lantern_tenement.glb", "prop_scrap_temple.glb"}, {"prop_neon_gateway.glb", "prop_noodle_stall.glb"}},
+        {game::MapId::Wissenschaftsbezirk, {"prop_aether_wheel_hall.glb", "prop_grand_library.glb"}, {"prop_aether_orrery.glb", "prop_specimen_dome.glb"}},
+        {game::MapId::Aussenbezirk, {"prop_great_barn.glb", "prop_field_shrine.glb"}, {"prop_steam_harvester.glb", "prop_hay_wagon.glb"}},
+        {game::MapId::Atoxic, {"prop_smelter_cascade.glb", "prop_colossus_archive.glb"}, {"prop_containment_coil.glb", "prop_crystal_lantern.glb"}},
+    };
+    for (const SignatureSet& home : sets) {
+        mm::AuthoredScene sc;
+        CHECK(mm::loadAuthoredScene(game::resolveAssetPath(std::string("maps/") + game::authoredMapKey(home.id) + "/scene.json"), sc));
+        for (const SignatureSet& owner : sets) {
+            const bool atHome = owner.id == home.id;
+            for (const char* piece : owner.architecture) {
+                int placed = 0;
+                for (const mm::AuthoredProp& p : sc.props) {
+                    if (!p.glb.ends_with(piece)) continue;
+                    CHECK(p.lod == mm::LOD_ALWAYS);
+                    ++placed;
+                }
+                CHECK_EQ(placed > 0, atHome);
+            }
+            for (const char* piece : owner.decoration) {
+                const auto isPiece = [&](const mm::AuthoredProp& p) { return p.glb.ends_with(piece); };
+                CHECK_EQ(std::any_of(sc.props.begin(), sc.props.end(), isPiece), atHome);
+            }
+        }
     }
 }
 
@@ -919,4 +1017,36 @@ TEST("Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar") {
         CHECK(!asset.primitives.empty());
         CHECK(!asset.images.empty());
     }
+}
+
+TEST("Karten: im Industriebezirk fuehrt ein begehbarer Lift in die Unterstadt und wieder zurueck") {
+    game::MapPlan plan;
+    game::AuthoredMapData data;
+    CHECK(game::loadAuthoredMap(game::MapId::Industriebezirk, 1337, plan, data));
+    const int index = plan.undercityLift();
+    CHECK(index >= 0);
+    if (index < 0) return;
+    for (int i = 0; i < index; ++i) CHECK(plan.elevators[size_t(i)].kind == game::ElevatorSite::Kind::MapLift);
+    const game::ElevatorSite& lift = plan.elevators[size_t(index)];
+    game::DungeonLayout works = game::planUndercity(cachedMap(game::MapId::Industriebezirk), 1337);
+    game::anchorUndercity(works, lift);
+
+    game::WorldSim sim(plan.hf, 1, [](float, float, float, std::vector<mm::Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.setMap(&plan);
+    sim.setAuthoredCollision(&data.collision);
+    sim.setDungeon(&works);
+    sim.spawnPlayer("Test", lift.arrival);
+    sim.fillParty();
+    sim.player().anim.pos = {lift.arrival.x, lift.floorY, lift.arrival.y};
+    CHECK(sim.nearPortal());
+    game::PlayerInput use;
+    use.interact = true;
+    sim.update(1.0f / 60.0f, use);
+    CHECK(sim.run().active);
+    CHECK_NEAR(sim.player().anim.pos.y, works.floorY, 0.1);
+    sim.leaveInstance();
+    for (int i = 0; i < 30; ++i) sim.update(1.0f / 60.0f, {});
+    CHECK(!sim.run().active);
+    CHECK_NEAR(sim.player().anim.pos.y, lift.floorY, 0.4);
 }

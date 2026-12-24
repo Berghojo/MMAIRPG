@@ -241,7 +241,6 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     outPlan.spawn = {sc.playerSpawn.x, sc.playerSpawn.z};
     outPlan.spawnYaw = sc.spawnYaw;
     outPlan.spawnY = sc.playerSpawn.y;
-    outPlan.calmMargin = id == MapId::Atoxic ? 0.0f : 12.0f;
     outPlan.city.seed = worldSeed ^ mapInfo(id).salt;
     outPlan.city.theme = int(id);
     outPlan.city.groundY = sc.groundY;
@@ -282,12 +281,15 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
             ElevatorSite e;
             e.kind = ElevatorSite::Kind::Undercity;
             e.pos = {p.pos.x, p.pos.z};
+            e.floorY = p.pos.y;
             e.yaw = p.yaw;
             e.arrival = e.pos + Vec2{std::sin(p.yaw), std::cos(p.yaw)} * 4.0f;
             e.label = UNDERCITY_DESTINATION;
             outPlan.elevators.push_back(std::move(e));
         }
     }
+    std::stable_partition(outPlan.elevators.begin(), outPlan.elevators.end(),
+                          [](const ElevatorSite& e) { return e.kind == ElevatorSite::Kind::MapLift; });
 
     outData.loaded = true;
     return true;

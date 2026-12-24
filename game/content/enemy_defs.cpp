@@ -5,20 +5,17 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <sstream>
 #include <tuple>
 #include <utility>
 
 #include "engine/core/json.hpp"
 #include "game/content/asset_paths.hpp"
+#include "game/content/json_reader.hpp"
 
 namespace game {
 using namespace mm;
 
 namespace {
-
-template <typename Enum>
-using NameTable = std::vector<std::pair<const char*, Enum>>;
 
 const NameTable<EnemyRank> RANKS{{"common", EnemyRank::Common}, {"specialist", EnemyRank::Specialist}, {"elite", EnemyRank::Elite}, {"boss", EnemyRank::Boss}};
 const NameTable<EnemyArchetype> ARCHETYPES{{"melee", EnemyArchetype::Melee}, {"ranged", EnemyArchetype::Ranged}, {"magic", EnemyArchetype::Magic}};
@@ -50,117 +47,7 @@ const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"e
                                  {"blink", SkillAnim::Blink},                {"rewind", SkillAnim::Rewind},            {"hour_strike", SkillAnim::HourStrike},
                                  {"void_lance", SkillAnim::VoidLance}};
 
-template <typename Container>
-int indexOfId(const Container& all, const std::string& id) {
-    for (size_t i = 0; i < all.size(); ++i)
-        if (all[i].id == id) return int(i);
-    return -1;
-}
-
-class Reader {
-public:
-    Reader(const JsonVal& value, std::string where, std::vector<std::string>& problems)
-        : value_(value), where_(std::move(where)), problems_(problems) {}
-
-    const JsonVal& json() const { return value_; }
-    bool has(const char* key) const { return value_.get(key) != nullptr; }
-    void complain(const std::string& what) const { problems_.push_back(where_ + ": " + what); }
-
-    std::string text(const char* key, bool required = false) const {
-        const JsonVal* v = value_.get(key);
-        if (v && v->kind == JsonVal::Str && !v->str.empty()) return v->str;
-        if (required || (v && v->kind != JsonVal::Str)) complain(std::string("'") + key + "' muss ein Text sein");
-        return {};
-    }
-    void number(const char* key, float& out, float low, float high, bool required = false) const {
-        const JsonVal* v = value_.get(key);
-        if (!v) {
-            if (required) complain(std::string("'") + key + "' fehlt");
-            return;
-        }
-        if (v->kind != JsonVal::Num || v->num < double(low) || v->num > double(high)) {
-            std::ostringstream message;
-            message << "'" << key << "' muss eine Zahl von " << low << " bis " << high << " sein";
-            complain(message.str());
-            return;
-        }
-        out = v->asFloat();
-    }
-    void whole(const char* key, int& out, int low, int high, bool required = false) const {
-        float value = float(out);
-        number(key, value, float(low), float(high), required);
-        out = int(std::lround(value));
-    }
-    void flag(const char* key, bool& out) const {
-        if (const JsonVal* v = value_.get(key)) out = v->asBool(out);
-    }
-    void range(const char* key, ValueRange& out, float high) const {
-        const JsonVal* v = value_.get(key);
-        if (!v) return;
-        const JsonVal *a = v->at(0), *b = v->at(1);
-        if (!a || !b || a->kind != JsonVal::Num || b->kind != JsonVal::Num || a->num < 0 || b->num < a->num || b->num > double(high)) {
-            complain(std::string("'") + key + "' muss [min, max] sein");
-            return;
-        }
-        out = {a->asFloat(), b->asFloat()};
-    }
-    void point(const char* key, Vec2& out, bool required = false) const {
-        const JsonVal* v = value_.get(key);
-        if (v && readPoint(*v, out)) return;
-        if (v || required) complain(std::string("'") + key + "' muss [x, z] sein");
-    }
-    void colour(const char* key, Vec3& out) const {
-        const JsonVal* v = value_.get(key);
-        if (v && v->arr.size() == 3) out = {v->arr[0].asFloat(), v->arr[1].asFloat(), v->arr[2].asFloat()};
-    }
-    template <typename Enum>
-    void choice(const char* key, Enum& out, const NameTable<Enum>& table, bool required = false) const {
-        const std::string name = text(key, required);
-        if (name.empty()) return;
-        for (const auto& [known, value] : table)
-            if (name == known) {
-                out = value;
-                return;
-            }
-        complain(std::string("'") + key + "': unbekannter Wert '" + name + "'");
-    }
-    std::vector<Reader> list(const char* key) const {
-        std::vector<Reader> out;
-        const JsonVal* v = value_.get(key);
-        if (!v) return out;
-        for (size_t i = 0; i < v->arr.size(); ++i) {
-            const JsonVal* id = v->arr[i].get("id");
-            const std::string name = id && !id->str.empty() ? id->str : std::to_string(i);
-            out.emplace_back(v->arr[i], where_ + "/" + key + "/" + name, problems_);
-        }
-        return out;
-    }
-    Reader child(const char* key) const {
-        static const JsonVal NOTHING;
-        const JsonVal* v = value_.get(key);
-        return Reader(v ? *v : NOTHING, where_ + "/" + key, problems_);
-    }
-    template <typename Container>
-    int reference(const char* key, const Container& all, bool required = false) const {
-        const std::string id = text(key, required);
-        if (id.empty()) return -1;
-        const int index = indexOfId(all, id);
-        if (index < 0) complain(std::string("'") + key + "': '" + id + "' ist nicht definiert");
-        return index;
-    }
-
-    static bool readPoint(const JsonVal& v, Vec2& out) {
-        const JsonVal *a = v.at(0), *b = v.at(1);
-        if (!a || !b || a->kind != JsonVal::Num || b->kind != JsonVal::Num) return false;
-        out = {a->asFloat(), b->asFloat()};
-        return true;
-    }
-
-private:
-    const JsonVal& value_;
-    std::string where_;
-    std::vector<std::string>& problems_;
-};
+using Reader = JsonReader;
 
 bool needsMissile(EnemyAbilityKind kind) {
     return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Lob || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap ||

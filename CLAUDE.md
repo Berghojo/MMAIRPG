@@ -25,6 +25,24 @@ README.md (German) describes features and architecture; this file covers how to 
   pommel, cylinder, gear, gauge, stack) live in `tools/blender/mm_steam.py`, grip axis at y = -0.06 along +Z, edge
   towards -Y, shields in the left forearm frame facing +X. A character's weapons together stay within
   2 x `weaponTriangles` + 32 per LOD (hammer + tower shield is the tightest pair).
+- City landmarks are hand-modelled in `tools/blender/landmarks/<name>.py` with the masonry kit `tools/blender/mm_landmark.py`
+  (authored Z-up, front towards -Y) and written as `assets/models/env/kit/any/prop_<name>.glb`. A new one must be listed in
+  `BLENDER_HERO_PROTECTED` (`tools/mmworld/scene.py`) and `LANDMARK_PROPS` (`tools/mmworld/export.py`), is placed with
+  `d.prop("<name>", ...)` in `tools/districts/<district>.py`, and needs `keep_clear` around its footprint. Rebuild with
+  `tools/author_districts.py --no-kit <district>` (about 3 min).
+- Town house fronts (Innenstadt) are hand-modelled in `tools/blender/houses/town_fronts.py [palace|residence|minster]` (`MM_PREVIEW=<dir>` renders)
+  as whole-width pieces for 2 to 7 bays of 3 m in `assets/models/env/kit/<family>/`: `front_ground_{40,34}_<bays>` (door in bay `bays // 2`),
+  `side_ground_*` (no door), `front_nobile_<bays>` (two storeys), `front_mid`, `front_attic`, `crest`, `parapetrun`, `crown_*`.
+  `kit.is_hand_modelled` keeps the kit writer from generating them. `town_storeys` (`tools/mmworld/buildings.py`) stacks them;
+  `tools/mmworld/town_walls.py` dresses sides and backs once all houses stand (fire wall towards a neighbour, front pieces where the wall is open).
+  After changing pieces rebuild with `tools/author_districts.py innenstadt` (about 2 min). Inside the wall the ground is paved and slopes are
+  masonry (`_ground` in `innenstadt.py`); steep terrain faces are textured by height (`wallTexturePoint`, game/world_stream.cpp).
+- City pieces (landmark buildings and street furniture that belong to one district) are hand-modelled in
+  `tools/blender/city/<name>.py` (`city_kit.py`: `Piece`, Blender Z up, front towards -Y) and written to
+  `assets/models/env/kit/any/prop_<name>.glb`. Register the name in `HAND_MODELLED_ARCHITECTURE` / `_DECORATION`
+  (`tools/mmworld/landmarks.py`), place it with `monument()` / `arch_over_street()` (`tools/districts/common.py`, after the
+  streets), rebuild with `tools/author_districts.py --no-kit <district>` (~4 min and ~4 GB each, at most 3 at once) and
+  run `tools/validate_districts.py`: it must not report new findings.
 - Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
   (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
   right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials
@@ -34,6 +52,69 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
+- Figure proportions are idealised (about 8 heads: small head, long legs, V-shaped lean torso, after Aion 2, not the stockier concept
+  sheet): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  sculpt (`FigureProportions`, humanbody.cpp); `heightScale()` makes up for the shorter torso. Garments are authored on bodies
+  exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
+  slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) plus per-class `*_TRAITS`, on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
+  millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with
+  `--studio --nackt --turnaround --licht voll --showcase <n> --camera 12,3,0.5`.
+- Faces have their own paint layer `assets/human/face_paint.dds` (`tools/paint_face.py`: brow hairs, lid folds, lip creases, flush, pores; texture
+  unit **24**, `paintFace` in shaders_mesh.hpp). `FACE_ORIGIN` / `FACE_SPAN` there and `FACE_PAINT_ORIGIN` / `FACE_PAINT_SPAN` in the shader must match.
+- Skin: `assets/human/face_relief.dds` (`tools/sculpt_face_relief.py`: pores, lines, lip creases as a height in mm; unit **25**, same canvas as
+  face_paint, `faceRelief` in shaders_mesh.hpp) replaces most of the photo relief on the face. `SKIN_SCATTER_FS` (shaders_post.hpp,
+  `RenderSettings::skinScatter`, off on potato/low) softens the light on skin; skin marks itself in the alpha of the direct target (`skinMark`,
+  glsl.hpp) and puts its gloss into the ambient target so highlights stay sharp.
+- Living faces: `game/content/face_rig.*` adds `FACE_BONES` (lids, eyes, jaw, mouth corners, brows) behind the skeleton in every bone palette
+  (`appendFaceBones`), measured on the fitted head (`faceRigOf`), weights given in `bindFace` at the end of `buildCharacter` (LOD 0 and 1).
+  `livingFace(time, seed, mood, speaking)` is a pure function. Hold a face with `--miene blinzeln|laecheln|zorn|schmerz|reden|blick`.
+- Class hair (`tools/blender/hair/hair_{cropped,swept_back,ponytail}.py`) is a dark scalp cap under a few hundred thin open strips combed
+  along an authored growth direction (`hair_strips.py`: `Strips.add`, `scalp_strips`, `under_hair`; repeatable, no seeds), at most 14000
+  triangles at LOD0. The UV layer `strip` holds strip number + 0..1 across and 0 (root) .. 1 (tip) along; `.mmm` version 2 carries it,
+  `characters.cpp` marks strip vertices (`HAIR_STRIP_MARK`) and DYNAMIC_FS (`strandAt`) draws single strands on them and discards the rest.
+  Hair is drawn last and two-sided. Placement follows the real scalp: `measure_scalp.py` writes `scalp.json` (offsets from the nominal skull)
+  from the reference heads, rerun it after reshaping the head; `HAIRLINE` (`hair_strands.py`) is the edge as key points over the azimuth.
+  `combedNormal` (characters.cpp) lights the hairstyle as one volume. `mm_charview` shows strips solid; judge them in the client. Outside the studio
+  `skinShoulderScale` (glsl_material.hpp) keeps skin below the bloom threshold: judge faces in the world too, not only with `--licht voll`.
+- Heads, hair and beards are carved from scratch after `docs/concept/koepfe_{frauen,maenner}.png` (human, elf, dwarf, ratfolk, automaton, both sexes):
+  `tools/blender/heads/` on the digital clay `tools/blender/mm_clay.py`, written as `assets/models/heads/<name>.mmh` plus the painted faces
+  `head_paint.dds` (texture unit **26**; `v_uv.x >= 2` marks a carved head and names its layer). `game/content/carved_head.*` puts them on the body
+  (`hasCarvedHead`), welds the neck to the skin, cuts hair under hats and binds the living face: eyelids are own shells, the lips are cut open, each vertex
+  carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
+  Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 13 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
+  `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
+- All five races stand on the same MakeHuman body (`speciesFigure`: stature, girth, head), so clothes and class sets fit everyone. Ratfolk are drawn as fur
+  (`paintFur`, shaders_mesh.hpp; bare hands and feet in vertex byte r) and get tail and claws, automatons get rigid brass plates over the drawn-in rubber body:
+  `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
+  moves every vertex with the nearest skin of its bone. Rebuild them after reshaping the body (steps in races.py). Any race in any class outfit:
+  `--volk ratte|automat-w|zwerg-m|... --showcase <0..7> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
+- Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and world are painted alike: smooth
+  rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
+  and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation, city and PBR
+  props follow. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
+  (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
+  `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
+- Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets
+  `IT_MARKSMAN_*`, `IT_BULWARK_*`, `IT_MEDIC_*`, `IT_SHADE_*` (coat, trousers, boots, pauldrons), exported for both bodies by
+  `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
+  `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
+  Every race can wear them.
+  Women's coats close with a leather `bodice` (brass edge and seams, `set_schuetze.py`) instead of the chest strap; pauldrons carry an `inlay` field with a rim.
+  Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it (`hairUnderHeadwear`, carved_head.cpp).
+  The underwear is baked on the looks `mensch-w` / `mensch-m` (`bake_underwear.py`); its edge band is only simplified in the farthest LOD, or the edges turn wavy.
+  Ratfolk and automatons wear only the shaft of a boot (`leaveFeetBare`, characters.cpp), headgear grows with the ratfolk's head (`RAT_HEADGEAR`). Painted gear gets
+  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). Compare with the sheet from a distance
+  (`--camera 8,4,5`, `--gezogen` puts the weapons in the hands); close cameras distort. `messing_cleaver` is the Klinge's curved dagger (weapons keep the `messing_` prefix like the other sets).
+- Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
+  `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
+  `wearClassSet`; pieces bring their own colours (`classSetColour`) unless the player recolours them.
+  Worn with a set top, weapons take the set's shape (`weapons/<prefix>_<name>.mmm`, `tools/blender/weapons/set_weapons.py`). Look at them with `--set kupfer|koenigsgold|nachtstahl`.
+- Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strips rooted in the real face; export it first with
+  `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (archetype 4 for `face_f.obj`; the `.head` file holds the
+  `headPoint` mapping). The skin's beard shadow fills the gaps (`GROWN_BEARD_COVERAGE`, shaders_mesh.hpp).
+- The heavy cuirass is closed by `gorget_yoke` and `gorget_collar` (`armour/gorget_heavy.py`), authored on an unrolled height scale
+  that `ontoYoke` (armour_heavy.cpp) domes from the breastplate's upper ring to the neck and keeps clear of the skin. The standing
+  spike plates beside the neck (`pauldron_guard`) are bound to the collarbone so a raised arm does not push them into the head.
 - Skinned garments (class clothing) are hand-modelled on the bind-pose MakeHuman body in `tools/blender/outfits/<name>.py`
   (`mm_garment.py`) and written as `assets/models/outfits/<name>.mmm` (mesh with LODs, material roles) plus `<name>.mmb`
   (per vertex and LOD: up to 4 body vertices with weights, lift along the body normal, slide, optional anchor bone).
@@ -43,6 +124,9 @@ README.md (German) describes features and architecture; this file covers how to 
   skin under it and appends it to the slot meshes, so tests that probe the top must read the fitted mesh when
   `Sculptor::garments[slot]` is set. The `.glb` garments under the same folder (`town_garments.py`, the class scripts' `--glb` mode, `mm_garment_glb.py`)
   are only used by the old figures behind `--glb-figuren` (`resolveGarmentGlb`, `customGarmentGlbPaths`).
+- The Klinge's scarf (`outfits/scarf.py`, used by `klinge_leathers.py` and `klinge_bustier.py`) is a cowl that falls down the body from the
+  neck plus two rolled turns; its start line climbs over the shoulder muscle. Neck skin under a garment is only culled when it is also hidden
+  from above (`OPEN_COLLAR_VIEW_SLOPE`, characters.cpp).
 - Townsfolk wear their district: `npc_wardrobe.*` holds a `DistrictWardrobe` per map (at least 2 tops and 2 trousers)
   and `districtLooks(map)` composes 4 looks (Worker and Loiterer, both builds) from it. The sculpted crowd prebuilds the
   34 role variants plus `allDistrictLooks()` (22 unique meshes) in the model cache before `Crowd::upload` (static mesh
@@ -175,6 +259,19 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   write their own NPC and read the per-tick snapshot. AI LOD is by distance to the nearest player
   (`nearRadius`/`midRadius`). Guards fight through `WorldSim::addExternal` actors (`Actor::external`).
   Crowd models must be added before `MeshPool::upload()` (the pool is static after that).
+- Class abilities: definitions in `assets/abilities/*.json` (loaded into `SkillDef`, `MotionDef` curve, `AbilityMarker` timeline, `CancelRules`, `ZoneDef`), run by
+  `game/sim/ability_run.cpp` in 1/120 s slices (same way and effect time at every frame rate), poses per `AbilityId` in `skill_anim.cpp` (in place: only the
+  sim moves the body). All effects hang on markers (`CombatEvent::AbilityMark`): the picture is a pure function (`game/content/ability_effects.*`) of marker and
+  age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
+  `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
+  `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
+- Ability evolution (docs/FAEHIGKEITEN.md): 3 directions x 3 ranks per ability in `assets/abilities/<class>.json`, budget in `balance.json`.
+  `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
+  `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
+  Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests
+  (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
+  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
+  After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_groups.cpp` (roaming groups: scouts
@@ -183,11 +280,18 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   absorb before health, break into a stagger and recharge), `enemy_flight.cpp` (hover, crash landings, vaults; `EnemyState::lift` is the height above
   `footing`), `enemy_time.cpp` (blink, echoes, rewind through
   `EnemyState::past`, stalled hero cooldowns in `fx.stall`), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
-  `Action::Skill` with `SkillAnim` values after `SkillAnim::Count` (`enemy_anim.cpp`); `EnemyState::rate` stretches the wind-up so the
+  `Action::Skill` with a `SkillAnim` (`enemy_anim.*`; class abilities use `AbilityId` instead); `EnemyState::rate` stretches the wind-up so the
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
   humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
+- Open world events: `assets/events/<map>.json` -> `game/content/event_defs.*` (strict loader, shares `json_reader.hpp` with the
+  enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
+  enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
+  height (`findSpawn` / `floorAt` measure from it); test 'Angreifer erreichen an jedem Ort der Karte ihre Ziele' checks every site.
+- Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
+  goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
+  never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.
 - `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
@@ -196,6 +300,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   SDF layers (head/bone-local metres, A-pose bind); `characters.cpp` meshes the layers. Shells need
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
+- Fighter locomotion and idles are hand-keyed clips (`tools/blender/anims/action/*.py` -> `assets/anims/action_*.mmc`,
+  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Playback follows `walkPhase`; the cadence table in
+  `anim_layers.cpp` sets the stride, so keep a gait clip's `Doppelschritt` (test 'Laufzyklen analysiert', `MM_ANIM_PROBE=1`)
+  close to speed / cadence. Judge motion without a GPU: `mm_charview --archetype N --motion <m/s>,<drawn>,<yaw>,<from>,<step>[,<speed before>]
+  --out x.png` shows four moments with the in-game animator.
 - Concept fidelity (docs/concept/PIPELINE.md): `tools/concept_compare.sh` renders the targets of
   `docs/concept/targets.json` in the neutral studio (`--studio`: flat background, camera-relative key light, grey sky
   light, fixed exposure, no terrain/city/water/fog/effects; `RenderSettings::studio`, `u_weather.w`, resolve `u_studio`)

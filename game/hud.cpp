@@ -76,6 +76,13 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which.rfind("entwicklung", 0) == 0) {
+        openEvolution();
+        if (const size_t comma = which.find(','); comma != std::string::npos) evolutionMenu_.selectSlot(std::atoi(which.c_str() + comma + 1) - 1);
+        evolutionMenu_.plan(opts_.evolution, sim_->progress().evolution, sim_->progress().level);
+        showPlannedAbility();
+        return;
+    }
     if (which == "held" || which == "farben") {
         openHeroMenu();
         if (which == "farben") openHeroColours();
@@ -115,7 +122,11 @@ void Game::drawHud(int w, int h) {
     const hud::Kit K = hudKit();
     const float u = K.u;
 
-    if (hudVisible_) {
+    if (evolutionMenu_.isOpen()) {
+        ensureSkillIcons(hudScale());
+        drawFloatingTexts(K);
+        drawEvolution(w, h);
+    } else if (hudVisible_) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
         drawTargetHud(K, w, h);
         drawCrosshair(K, w, h);
@@ -245,7 +256,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float total = small + side + SKILL_SLOTS * slot + (SKILL_SLOTS - 1) * gap + side + small;
     const float cx = float(w) / 2, x0 = cx - total / 2;
     const float slotY = float(h) - slot - 40 * u;
-    const float energyY = slotY - 16 * u, hpY = energyY - 7 * u - 18 * u;
+    const float energyY = slotY - 16 * u, aetherY = energyY - 4 * u - 10 * u, hpY = aetherY - 6 * u - 18 * u;
 
     // name and class above the health bar
     K.text(p.name, x0, hpY - 10 * u, K.title(19, hud::TEXT).at(Align::Left, VAlign::Baseline));
@@ -257,6 +268,9 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 18 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
     K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 9 * u, K.number(13).at(Align::Center, VAlign::Middle));
+    hud::BarStyle aetherBar;
+    aetherBar.fill = hud::AETHER, aetherBar.back = packColor(10, 18, 34, 215), aetherBar.radius = 2;
+    K.bar(x0, aetherY, total, 10 * u, p.aether / p.maxAether, aetherBar);
     const bool canDodge = p.energy >= DODGE_ENERGY;
     hud::BarStyle eb;
     eb.fill = dodgeDenied_ > 0 ? hud::HOSTILE : canDodge ? hud::ENERGY : hud::mix(hud::ENERGY, hud::FAINT, 0.6f);
@@ -289,6 +303,8 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         float wait = 0, span = 0;  // seconds left of what the slot waits for, and its full length
         int count = -1;            // stored charges / dodges (-1 = none shown)
         float refill = -1;         // 0..1 progress of the next charge (-1 = none)
+        int cost = 0;
+        bool affordable = true;
         float denied = 0, flash = 0;
     };
     auto drawSlot = [&](float x, float sz, const char* key, const Slot& sl) {
@@ -320,6 +336,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
         if (sl.count >= 0)
             K.text(fmt("%d", sl.count), x + sz - 5 * u, y + sz - (sl.refill >= 0 ? 9 : 5) * u,
                    K.number(14, sl.count > 0 ? hud::GOLD : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
+        if (sl.cost > 0) K.text(fmt("%d", sl.cost), x + sz - 5 * u, y + sz - 5 * u, K.number(13, sl.affordable ? hud::AETHER : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
         K.keycap(key, x - 5 * u, y - 7 * u, 18 * u);
     };
     float x = x0;
@@ -329,21 +346,16 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     x += small + side;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);
-        const SkillDef& sk = pc.skills[i];
+        const SkillDef& sk = skillOf(p, s);
         Slot sl;
         sl.painted = true, sl.uv = iconAtlas_.uv(skillIconIndex(p.cls, s));
         sl.ready = skillReady(p, s);
-        const int charges = skillCharges(p, s);
-        // what the slot waits for: the next charge (all spent) or the cooldown / lockout
         sl.wait = p.cooldown[i], sl.span = sk.cooldown;
-        if (sk.charges > 1 && charges == 0 && p.recharge[i] > sl.wait) sl.wait = p.recharge[i], sl.span = sk.recharge;
-        if (sk.charges > 1) {
-            sl.count = charges;
-            if (p.spent[i] > 0) sl.refill = 1 - std::clamp(p.recharge[i] / std::max(0.01f, sk.recharge), 0.0f, 1.0f);
-        }
+        if (sk.cost > 0) sl.cost = int(sk.cost), sl.affordable = p.aether >= sk.cost;
         sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
         char key[2] = {char('1' + s), 0};
         drawSlot(x, slot, key, sl);
+        evolutionPips(K, sk, x + slot / 2, slotY + slot);
         x += slot + gap;
     }
     x += side - gap;
@@ -414,6 +426,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
             K.diamond(sx - bw / 2 - 8 * u, sy + bh / 2, 9 * u, hud::HOSTILE, packColor(0, 0, 0, 200));
         }
     }
+    drawEventMarkers(K);
     drawEnemyPlates(K, focus);
     if (focus && !(run.active && run.bossEngaged && !run.bossDead)) {  // target frame
         const float bw = 380 * u, cx = float(w) / 2, y = 54 * u;
@@ -423,7 +436,11 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
         K.text(fmt("%.0f %%", double(std::max(0.0f, k) * 100)), cx + bw / 2 - 6 * u, y + 6 * u, K.number(11).at(Align::Right, VAlign::Middle));
         for (const float side : {-1.0f, 1.0f}) K.diamond(cx + side * (bw / 2 + 12 * u), y + 6 * u, 11 * u, hud::GOLD_DEEP, packColor(0, 0, 0, 200));
     }
-    // floating combat text: pops in, rises, fans out sideways, fades
+    drawFloatingTexts(K);
+}
+
+void Game::drawFloatingTexts(const hud::Kit& K) {
+    const float u = K.u;
     for (const FloatText& t : texts_) {
         float sx, sy;
         if (!camera_.worldToScreen(t.pos, sx, sy)) continue;
@@ -471,7 +488,7 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
                 return;
             }
         if (hasDungeon_) {
-            const Vec3 portal{dungeon_.portal.x, sim_->ground().height(dungeon_.portal.x, dungeon_.portal.y) + 6.5f, dungeon_.portal.y};
+            const Vec3 portal{dungeon_.portal.x, dungeon_.portalY + 6.5f, dungeon_.portal.y};
             const float dist = length(Vec2{portal.x - p.anim.pos.x, portal.z - p.anim.pos.z});
             float sx, sy;
             if (dist > 6 && camera_.worldToScreen(portal, sx, sy)) {
@@ -578,7 +595,6 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     const float u = K.u;
     const Party& party = sim_->party();
     const Actor& p = sim_->player();
-    const ClassDef& pc = classDef(p.cls);
 
     const float cw = 228 * u, ch = 46 * u, x = 24 * u;
     float y = float(h) * 0.30f;
@@ -638,13 +654,12 @@ void Game::drawPartyHud(const hud::Kit& K, int w, int h) {
     K.text("Deine Faehigkeiten", px + pad, yy, K.label(12, hud::GOLD));
     yy += 22 * u;
     for (int k = 0; k < SKILL_SLOTS; ++k) {  // your kit
-        const SkillDef& sk = pc.skills[size_t(k)];
+        const SkillDef& sk = skillOf(p, k);
         const float ic = 28 * u;
         const std::array<float, 4> iuv = iconAtlas_.uv(skillIconIndex(p.cls, k));
         K.b.draw(*icons_, double(px + pad + ic / 2), double(yy + ic / 2), ic, ic, UvRect{iuv[0], iuv[1], iuv[2], iuv[3]});
         K.text(fmt("%d  %s", k + 1, sk.name), px + pad + ic + 12 * u, yy + 1 * u, K.label(13, hud::TEXT));
-        K.text(sk.charges > 1 ? fmt("%d Ladungen \xC2\xB7 je %g s", sk.charges, double(sk.recharge)) : fmt("%g s", double(sk.cooldown)), px + pw - pad,
-               yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
+        K.text(sk.cost > 0 ? fmt("%.0f Aether \xC2\xB7 %g s", double(sk.cost), double(sk.cooldown)) : fmt("%g s", double(sk.cooldown)), px + pw - pad, yy + 1 * u, K.body(13, hud::DIM).at(Align::Right));
         K.text(sk.hint, px + pad + ic + 12 * u, yy + 17 * u, K.font.fit(sk.hint, K.body(13, hud::DIM), pw - 2 * pad - ic - 12 * u, 9 * u));
         yy += kitH;
     }

@@ -10,13 +10,12 @@ namespace game {
 namespace {
 
 constexpr float NEAR_LOD_METRES = 22.0f, MID_LOD_METRES = 60.0f, DRAW_METRES = 140.0f;
-constexpr float LOB_RELEASE_HEIGHT = 1.35f, MIST_FLIGHT_SECONDS = 0.5f, RESTING_RADIUS = 0.07f;
+constexpr float DRONE_HEIGHT = 1.7f, DRONE_RISE_SECONDS = 0.7f, DRONE_BOB = 0.06f, UNFOLD_SECONDS = 0.25f;
 constexpr float CREASE_DEGREES = 40.0f;
 
-const Actor* findActor(const WorldSim& sim, int id) {
-    for (const Actor& a : sim.actors())
-        if (a.id == id) return &a;
-    return nullptr;
+float eased(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
 }
 
 }  // namespace
@@ -69,35 +68,26 @@ void ProjectileModels::draw(ProjectileProp prop, const mm::Mat4& model, float di
 void ProjectileModels::append(const WorldSim& sim, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const {
     using namespace mm;
     for (const Projectile& pr : sim.projectiles()) {
-        const Actor* owner = findActor(sim, pr.owner);
-        const ClassId cls = owner && owner->faction == Faction::Player && owner->slot >= 0 ? owner->cls : ClassId::Klinge;
-        const PropSpec spec = shotProp(cls, pr.skill);
+        const PropSpec spec = shotProp(pr.skill);
         const float distance = length(pr.pos - camera);
         if (spec.prop == ProjectileProp::None || distance > DRAW_METRES) continue;
         const float yaw = std::atan2(pr.dir.x, pr.dir.y);
         draw(spec.prop, propTransform(spec, pr.pos, yaw, 0.0f, -spec.spin * pr.left), distance, out);
     }
-    for (const Telegraph& t : sim.telegraphs()) {
-        if (t.from != Faction::Player) continue;
-        const Actor* owner = findActor(sim, t.owner);
-        if (!owner || owner->slot < 0) continue;
-        const bool ticking = t.tick > 0.0f;
-        const PropSpec spec = lobProp(owner->cls, t.skill, ticking);
-        if (spec.prop == ProjectileProp::None) continue;
-        const Vec3 to{t.center.x, sim.ground().height(t.center.x, t.center.y) + RESTING_RADIUS * spec.scale, t.center.y};
-        const Vec3 from = owner->anim.pos + Vec3{0, LOB_RELEASE_HEIGHT * owner->anim.scale, 0};
-        const float flight = ticking ? std::min(1.0f, t.time / MIST_FLIGHT_SECONDS) : t.progress();
-        const float yaw = std::atan2(to.x - from.x, to.z - from.z);
-        Vec3 at = to;
-        float pitch = 0.0f, angle = 0.0f;
-        if (flight < 1.0f) {
-            lobArc(from, to, flight, at, pitch);
-            angle = spec.spin * t.time;
-        }
-        const float distance = length(at - camera);
-        if (distance > DRAW_METRES) continue;
-        draw(spec.prop, propTransform(spec, at, yaw, pitch, angle), distance, out);
-    }
+}
+
+void ProjectileModels::appendZone(const AbilityZone& zone, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const {
+    using namespace mm;
+    const float distance = length(zone.pos - camera);
+    if (distance > DRAW_METRES) return;
+    const float grown = 0.3f + 0.7f * eased(zone.time / UNFOLD_SECONDS);
+    if (zone.kind == ZoneKind::Beacon) draw(ProjectileProp::HealingBeacon, propTransform({ProjectileProp::HealingBeacon, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
+    if (zone.kind != ZoneKind::Drone && zone.kind != ZoneKind::Scout) return;
+    constexpr float SCOUT_SCALE = 0.6f;
+    const float size = zone.kind == ZoneKind::Scout ? grown * SCOUT_SCALE : grown;
+    if (zone.kind == ZoneKind::Drone) draw(ProjectileProp::DroneNest, propTransform({ProjectileProp::DroneNest, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
+    const float height = 0.25f + (DRONE_HEIGHT - 0.25f) * eased(zone.time / DRONE_RISE_SECONDS) + DRONE_BOB * std::sin(zone.time * 4.0f);
+    draw(ProjectileProp::ClockworkDrone, propTransform({ProjectileProp::ClockworkDrone, size}, zone.pos + Vec3{0, height, 0}, zone.yaw + 0.25f * std::sin(zone.time * 1.3f), 0, 0), distance, out);
 }
 
 }  // namespace game

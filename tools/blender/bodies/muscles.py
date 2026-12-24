@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from mm_relief import Relief, Surface, write_strokes
 
 MALE, FEMALE = 0, 1
-GAIN = (1.35, 1.0)
+GAIN = (1.15, 0.9)
+GROOVE_WIDER, GROOVE_SHALLOWER = 1.9, 0.62
 
 
 class Sculptor:
@@ -50,7 +51,7 @@ class Sculptor:
 
     def groove(self, points, width, depths, mirrored=True, taper=0.2):
         if self.amount(depths) > 0:
-            self.relief.groove(points, width, self.amount(depths), taper, mirrored)
+            self.relief.groove(points, width * GROOVE_WIDER, self.amount(depths) * GROOVE_SHALLOWER, taper, mirrored)
 
     def ridge(self, points, width, heights, mirrored=True, taper=0.2):
         if self.amount(heights) > 0:
@@ -59,7 +60,7 @@ class Sculptor:
 
 def chest(s):
     t = s.torso
-    s.belly(t(28, 0.67), t(62, 0.72), (0.07, 0.085, 0.075, 0.05), (14.0, 0.0), sharpness=3.5)
+    s.belly(t(28, 0.67), t(62, 0.72), (0.07, 0.085, 0.075, 0.055), (10.0, 0.0), sharpness=2.5)
     s.belly(t(28, 0.8), t(65, 0.82), (0.05, 0.07, 0.03, 0.035), (4.0, 0.0))
     s.groove([t(3, 0.6), t(18, 0.592), t(34, 0.598), t(50, 0.635), t(62, 0.7)], 0.01, (6.0, 0.0))
     s.groove([t(0, 0.56), t(0, 0.72), t(0, 0.87)], 0.008, (3.0, 1.0), mirrored=False)
@@ -81,10 +82,6 @@ def abdomen(s):
     s.groove([t(0, 0.215), t(0, 0.19)], 0.006, (4.5, 3.5), mirrored=False, taper=0.45)
     s.belly(t(58, 0.28), t(48, 0.1), (0.07, 0.08, 0.035, 0.04), (5.0, 1.2))
     s.groove([t(68, 0.13), t(55, 0.06), t(40, -0.02), t(24, -0.1)], 0.009, (4.5, 1.6))
-    for row in (0.62, 0.555, 0.49):
-        s.belly(t(64, row), t(50, row - 0.05), (0.022, 0.024, 0.012, 0.012), (2.6, 0.0))
-    s.groove([t(70, 0.58), t(58, 0.53), t(52, 0.5)], 0.006, (1.6, 0.0))
-    s.groove([t(70, 0.515), t(58, 0.465), t(52, 0.435)], 0.006, (1.6, 0.0))
 
 
 def back(s):

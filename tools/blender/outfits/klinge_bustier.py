@@ -6,8 +6,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from mm_garment import Garment, LODS, Hole, belt, belt_buckle, corset_panel, corset_straps, hanging, hanging_binding, stand_collar, symmetric
+from mm_garment import Garment, LODS, belt, belt_buckle, corset_panel, corset_straps, hanging, hanging_binding, symmetric
 from mm_sculpt import smoothstep
+from scarf import add_scarf
 
 NAME = "klinge_bustier_f"
 CLOTH = 0.005
@@ -46,11 +47,7 @@ def build(g, lod, settings):
     if lod < 2:
         g.add(lod, "buckle", "TRIM", belt_buckle(g.ref, 1.006, 0.038, 0.032, 0.032), ("pelvis", "spine"))
 
-    collar_rows, collar_cols = settings["collar"]
-    neck = Hole((0.0, 0.068), (0.062, 0.065), 1.515, 0.32)
-    scarf = stand_collar(neck, max(collar_rows, 2), max(collar_cols, 8), 0.046, 0.010, 0.0, 0.008, thickness=0.009,
-                         back_rise=0.0)
-    g.add(lod, "scarf", "CLOTH2", symmetric(scarf), ("neck", "chest"))
+    add_scarf(g, lod, 0.068, 1.53, 0.36, (0.15, 0.095, 0.13), 0.009)
 
 
 def main():

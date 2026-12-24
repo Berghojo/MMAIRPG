@@ -210,7 +210,7 @@ void Game::openHeroColours() {
 }
 
 bool Game::updateHeroMenu(Input& in) {
-    if (menu_.open()) return false;
+    if (menu_.open() || evolutionMenu_.isOpen()) return false;
     const bool toggled = pressed(in, Control::HeroMenu);
     if (!heroMenu_.isOpen()) {
         if (toggled) openHeroMenu();
@@ -338,6 +338,7 @@ void Game::installHeroBuild(const HeroBuild& build) {
     model.vents = source.vents;
     model.skel = source.skel;
     model.inverseBind = source.inverseBind;
+    model.face = source.face;
     heroModel_ = std::move(model);
     Appearance built = build.appearance;
     built.pieceColours = heroLoadouts_.pieceColours(build.look);

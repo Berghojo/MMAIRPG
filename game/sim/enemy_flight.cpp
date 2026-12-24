@@ -130,7 +130,7 @@ void WorldSim::vault(Actor& a, const EnemyAbility& ability) {
         return walkable(a, at.x, at.y) && std::abs(ground_.height(at.x, at.y, a.anim.pos.y) - a.anim.pos.y) < DEEPEST_DROP;
     };
     while (metres > SHORTEST_VAULT && !lands(metres)) metres -= VAULT_STEP;
-    startDash(a, course, metres, std::max(ability.travel, 0.05f), -1, 0);
+    shove(a, course, metres, std::max(ability.travel, 0.05f));
 }
 
 float WorldSim::climbTowards(const Actor* target, Vec3 from) const {

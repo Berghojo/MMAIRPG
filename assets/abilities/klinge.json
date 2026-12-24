@@ -1,0 +1,817 @@
+{
+  "abilities": [
+    {
+      "id": "twin_arc",
+      "name": "Zwillingsbogen",
+      "hint": "Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s",
+      "motion": {"mode": "lunge", "distance": 2, "start": 0.12, "end": 0.36, "accelerate": 0.15, "decelerate": 0.4, "skew": 0.5},
+      "phases": {"impact": 0.36, "recovery": 0.5, "length": 0.72},
+      "cancel": {"chainFrom": 0.42, "moveFrom": 0.4},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.24, "cue": "strike", "vfx": "slash_left", "shake": 0.15},
+        {"time": 0.34, "cue": "step", "vfx": "dust"},
+        {"time": 0.36, "cue": "strike", "vfx": "slash_right", "shake": 0.25}
+      ],
+      "values": {"cooldown": 1, "gain": 8, "range": 6, "radius": 2.7, "halfAngle": 1.3, "damage": 12, "dot": 4, "dotTime": 3},
+      "sounds": {"cast": "skill_spin", "impact": "cleaver_finisher"},
+      "directions": [
+        {
+          "id": "dance",
+          "name": "Tanz",
+          "text": "Kein Schnitt steht still.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "twin_arc.dance.1",
+              "name": "Freier Ausfall",
+              "text": "Der Ausfall folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "twin_arc.dance.2",
+              "requires": "twin_arc.dance.1",
+              "name": "Gegenbogen",
+              "text": "Ein Bogenlauf von {stage.distance} m um das Ziel mit einem dritten Schnitt.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "curve", "aim": "side", "distance": 2.2, "seconds": 0.26, "bend": 1.8, "recast": 0.8}],
+              "animation": {"twist": 0.3},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "twin_arc.dance.3",
+              "requires": "twin_arc.dance.2",
+              "name": "Durchtanzen",
+              "text": "Gleitet durch Gegner hindurch und schneidet sie im Weg.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "through_bodies"},
+                {"op": "add", "stat": "pathWidth", "value": 0.9},
+                {"op": "multiply", "stat": "distance", "value": 1.3}
+              ],
+              "animation": {"spins": 1},
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "blood",
+          "name": "Blut",
+          "text": "Jede Wunde naehrt.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "twin_arc.blood.1",
+              "name": "Aderlass",
+              "text": "Heilt dich um {leech%} % des Schadens.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "add", "stat": "leech", "value": 0.15}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "twin_arc.blood.2",
+              "requires": "twin_arc.blood.1",
+              "name": "Klingenwellen",
+              "text": "Schlagtreffer schicken {trigger.count} Schnittwellen zu {trigger.damage} voraus.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 2, "angle": 0.3, "damage": 6}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "twin_arc.blood.3",
+              "requires": "twin_arc.blood.2",
+              "name": "Blutrausch",
+              "text": "Getoetete Gegner reissen andere mit: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 16, "radius": 3, "depth": 1}],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Schatten",
+          "text": "Der Schatten schneidet mit.",
+          "colour": [0.62, 0.28, 1.0],
+          "ranks": [
+            {
+              "id": "twin_arc.shadow.1",
+              "name": "Schattenschnitt",
+              "text": "Jeder Schlagtreffer wird {ground.life} s spaeter vom Schatten wiederholt: {ground.damage} Schaden.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "strike", "effect": "zone", "zone": {"kind": "echo", "life": 0.35, "radius": 2.7, "damage": 6, "maxAlive": 3}}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "twin_arc.shadow.2",
+              "requires": "twin_arc.shadow.1",
+              "name": "Lebensfaden",
+              "text": "Jeder Getroffene gibt {trigger.amount} Aether zurueck, bis zu {trigger.limit} mal.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "refund", "amount": 2, "limit": 4}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "twin_arc.shadow.3",
+              "requires": "twin_arc.shadow.2",
+              "name": "Schattensog",
+              "text": "Zum Abschluss zieht ein Sog Gegner aus {ground.radius} m zusammen.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 1, "radius": 4.5, "tick": 0.4, "pull": 1.1}}],
+              "visual": {"ghosts": 1, "arcs": 1}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shadowstep",
+      "name": "Schattenschritt",
+      "hint": "Sprung durch die Schatten 5 m, trifft den ganzen Weg",
+      "motion": {"mode": "teleport", "distance": 5, "start": 0.12, "end": 0.24, "accelerate": 0, "decelerate": 0, "throughBodies": true},
+      "phases": {"impact": 0.24, "recovery": 0.42, "length": 0.6},
+      "cancel": {"chainFrom": 0.36, "moveFrom": 0.34},
+      "targeting": "soft_enemy",
+      "markers": [{"time": 0.12, "cue": "blink", "vfx": "smoke"}, {"time": 0.24, "cue": "burst", "vfx": "smoke", "shake": 0.2}],
+      "values": {
+        "cooldown": 7,
+        "cost": 20.0,
+        "range": 8,
+        "radius": 2.2,
+        "pathWidth": 1.2,
+        "evadeFrom": 0.08,
+        "evadeTo": 0.32,
+        "damage": 16,
+        "slow": 0.4,
+        "slowTime": 2
+      },
+      "sounds": {"cast": "skill_leap", "impact": "swing_cleaver"},
+      "directions": [
+        {
+          "id": "rift",
+          "name": "Riss",
+          "text": "Ueberall und nirgends.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "shadowstep.rift.1",
+              "name": "Zweiter Schatten",
+              "text": "Eine weitere Versetzung um {stage.distance} m mit einem Hieb.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "wish", "distance": 3.5, "seconds": 0.12, "through": true, "evasive": true, "recast": 0.6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "shadowstep.rift.2",
+              "requires": "shadowstep.rift.1",
+              "name": "Heimweg",
+              "text": "Kehrt am Ende bis zu {stage.distance} m zum Ausgangspunkt zurueck und schlaegt dort zu.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "origin", "distance": 9, "seconds": 0.14, "through": true, "evasive": true, "recast": 0.6}],
+              "visual": {"ghosts": 2}
+            },
+            {
+              "id": "shadowstep.rift.3",
+              "requires": "shadowstep.rift.2",
+              "name": "Nachtlaeufer",
+              "text": "Danach {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.4, "seconds": 3}],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "venom",
+          "name": "Gift",
+          "text": "Der Riss hinterlaesst Spuren.",
+          "colour": [0.35, 1.0, 0.42],
+          "ranks": [
+            {
+              "id": "shadowstep.venom.1",
+              "name": "Giftklinge",
+              "text": "Getroffene leiden {dotTime} s lang {dot} Schaden je s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "add", "stat": "dot", "value": 5}, {"op": "add", "stat": "dotTime", "value": 4}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "shadowstep.venom.2",
+              "requires": "shadowstep.venom.1",
+              "name": "Ankunftsstoss",
+              "text": "Jede Ankunft schlaegt eine Welle: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 9, "radius": 2.8}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "shadowstep.venom.3",
+              "requires": "shadowstep.venom.2",
+              "name": "Schleierspur",
+              "text": "Der Riss bleibt {ground.life} s giftig: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
+              "phase": "travel",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "travel",
+                  "effect": "zone",
+                  "every": 1.5,
+                  "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.5, "damage": 4, "maxAlive": 8}
+                }
+              ],
+              "visual": {"embers": 2}
+            }
+          ]
+        },
+        {
+          "id": "deceit",
+          "name": "Trugbild",
+          "text": "Was zurueckbleibt, bist nicht du.",
+          "colour": [0.62, 0.28, 1.0],
+          "ranks": [
+            {
+              "id": "shadowstep.deceit.1",
+              "name": "Berstendes Trugbild",
+              "text": "Das Trugbild am Start explodiert nach {ground.life} s: {ground.damage} Schaden, {ground.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "echo", "life": 0.8, "radius": 3, "damage": 16, "slow": 0.3}}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "shadowstep.deceit.2",
+              "requires": "shadowstep.deceit.1",
+              "name": "Hohngelaechter",
+              "text": "Ein ausgewichener Angriff verkuerzt die Abklingzeit um {trigger.seconds} s.",
+              "category": "resource",
+              "phase": "travel",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2.5}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "shadowstep.deceit.3",
+              "requires": "shadowstep.deceit.2",
+              "name": "Lockruf",
+              "text": "Das Trugbild zieht Gegner aus {ground.radius} m zu sich.",
+              "category": "geometry",
+              "phase": "cast",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "vortex", "life": 0.7, "radius": 6, "tick": 0.3, "pull": 1.2}}],
+              "visual": {"ghosts": 1, "arcs": 1}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whirlwind",
+      "name": "Wirbelsturm",
+      "hint": "Wandernder Wirbel 3 m: vier Treffer zu 9 rundum",
+      "motion": {"mode": "dash", "distance": 3, "start": 0.16, "end": 0.6, "accelerate": 0.15, "decelerate": 0.2, "throughBodies": true},
+      "phases": {"impact": 0.6, "recovery": 0.7, "length": 0.9},
+      "cancel": {"chainFrom": 0.66, "moveFrom": 0.64},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.22, "cue": "burst", "vfx": "spin_ring", "shake": 0.12},
+        {"time": 0.34, "cue": "burst", "vfx": "spin_ring", "shake": 0.12},
+        {"time": 0.46, "cue": "burst", "vfx": "spin_ring", "shake": 0.12},
+        {"time": 0.6, "cue": "burst", "vfx": "shockwave", "scale": 1.4, "shake": 0.35}
+      ],
+      "values": {"cooldown": 10.0, "cost": 25, "range": 6, "radius": 2.9, "damage": 9, "dot": 5, "dotTime": 4},
+      "sounds": {"cast": "skill_spin", "impact": "swing_cleaver"},
+      "directions": [
+        {
+          "id": "storm",
+          "name": "Sturm",
+          "text": "Der Wirbel geht, wohin du willst.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "whirlwind.storm.1",
+              "name": "Gelenkter Wirbel",
+              "text": "Der Wirbel laesst sich lenken.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "set", "stat": "turnRate", "value": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "whirlwind.storm.2",
+              "requires": "whirlwind.storm.1",
+              "name": "Zweite Boe",
+              "text": "Der Wirbel zieht {stage.distance} m weiter mit zwei Treffern.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 2.6, "seconds": 0.36, "through": true, "recast": 0.8, "recasts": 2}],
+              "animation": {"spins": 1},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "whirlwind.storm.3",
+              "requires": "whirlwind.storm.2",
+              "name": "Auge des Sturms",
+              "text": "Unberuehrbar im Wirbel, 50 % mehr Weg.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "evasive"}, {"op": "multiply", "stat": "distance", "value": 1.5}],
+              "animation": {"spins": 1},
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "blades",
+          "name": "Klingenkranz",
+          "text": "Der Wirbel wirft Stahl.",
+          "colour": [0.62, 0.28, 1.0],
+          "ranks": [
+            {
+              "id": "whirlwind.blades.1",
+              "name": "Splitterkranz",
+              "text": "Schlagtreffer schleudern {trigger.count} Splitter zu {trigger.damage} rundum.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 4, "damage": 3}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "whirlwind.blades.2",
+              "requires": "whirlwind.blades.1",
+              "name": "Klingenbogen",
+              "text": "Die ersten {trigger.limit} Treffer springen auf einen weiteren Gegner: {trigger.damage}.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 1, "damage": 7, "radius": 5, "limit": 4}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "whirlwind.blades.3",
+              "requires": "whirlwind.blades.2",
+              "name": "Nachwirbel",
+              "text": "{ground.life} s lang kreisen Klingen um dich: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "finale",
+                  "effect": "zone",
+                  "zone": {"kind": "field", "life": 3, "radius": 3, "tick": 0.4, "damage": 5, "follows": true}
+                }
+              ],
+              "visual": {"arcs": 2, "size": 0.15}
+            }
+          ]
+        },
+        {
+          "id": "thirst",
+          "name": "Durst",
+          "text": "Der Sturm saugt aus.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "whirlwind.thirst.1",
+              "name": "Bluternte",
+              "text": "Heilt dich um {leech%} % des Schadens.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "add", "stat": "leech", "value": 0.15}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "whirlwind.thirst.2",
+              "requires": "whirlwind.thirst.1",
+              "name": "Windsog",
+              "text": "Zieht unterwegs Gegner aus {trigger.radius} m heran.",
+              "category": "geometry",
+              "phase": "travel",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "travel", "effect": "pull", "every": 1, "radius": 4.5, "amount": 1.1}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "whirlwind.thirst.3",
+              "requires": "whirlwind.thirst.2",
+              "name": "Siegesrausch",
+              "text": "Jeder Todesstoss macht {trigger.seconds} s lang um {trigger.amount%} % staerker.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "kill", "effect": "empower", "amount": 0.25, "seconds": 6, "depth": 1}],
+              "visual": {"embers": 2}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phantom_guard",
+      "name": "Phantomwacht",
+      "hint": "Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb",
+      "motion": {"mode": "strafe", "distance": 1.5, "start": 0.06, "end": 0.26, "accelerate": 0.1, "decelerate": 0.4},
+      "phases": {"impact": 0.32, "recovery": 0.45, "length": 0.7},
+      "cancel": {"chainFrom": 0.45, "moveFrom": 0.4},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.02, "cue": "guard", "vfx": "counter_arc"},
+        {"time": 0.24, "cue": "step", "vfx": "dust"},
+        {"time": 0.38, "cue": "strike", "vfx": "slash_up", "shake": 0.25}
+      ],
+      "values": {
+        "cooldown": 8,
+        "cost": 15,
+        "range": 5,
+        "radius": 2.8,
+        "halfAngle": 1.4,
+        "evadeFrom": 0.04,
+        "evadeTo": 0.26,
+        "damage": 18,
+        "guard": 0.8,
+        "guardTime": 1,
+        "stun": 0.8
+      },
+      "sounds": {"cast": "skill_guard", "impact": "cleaver_second_hit"},
+      "directions": [
+        {
+          "id": "phantom",
+          "name": "Phantom",
+          "text": "Der Konter kommt von ueberall.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "phantom_guard.phantom.1",
+              "name": "Freies Ausweichen",
+              "text": "Der Ausweichschritt folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "enable", "flag": "any_direction"}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "phantom_guard.phantom.2",
+              "requires": "phantom_guard.phantom.1",
+              "name": "Hinterhalt",
+              "text": "Danach eine Versetzung bis zu {stage.distance} m zum Ziel mit einem Hieb.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "target", "distance": 4, "seconds": 0.12, "recast": 0.8}],
+              "visual": {"ghosts": 2}
+            },
+            {
+              "id": "phantom_guard.phantom.3",
+              "requires": "phantom_guard.phantom.2",
+              "name": "Leichtfuss",
+              "text": "Lenkbar, 60 % weiter und mit jeder Ankunft {trigger.amount%} % schneller fuer {trigger.seconds} s.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "set", "stat": "turnRate", "value": 6},
+                {"op": "multiply", "stat": "distance", "value": 1.6},
+                {"op": "trigger", "on": "stage_end", "effect": "haste", "amount": 0.25, "seconds": 2.5}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "riposte",
+          "name": "Riposte",
+          "text": "Jeder Angriff ist eine Einladung.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "phantom_guard.riposte.1",
+              "name": "Klingenspiegel",
+              "text": "Abgewehrte Angriffe schneiden zurueck: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "travel",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "radius": 3}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "phantom_guard.riposte.2",
+              "requires": "phantom_guard.riposte.1",
+              "name": "Faecherhieb",
+              "text": "Der Konterhieb schickt {trigger.count} Schnittwellen zu {trigger.damage} voraus.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 3, "angle": 0.35, "damage": 9}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "phantom_guard.riposte.3",
+              "requires": "phantom_guard.riposte.2",
+              "name": "Gnadenstoss",
+              "text": "Gegen Gegner unter {threshold%} % Leben trifft der Konter {execute%} % staerker.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 230,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "add", "stat": "execute", "value": 0.6}, {"op": "add", "stat": "threshold", "value": 0.35}],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "veil",
+          "name": "Schleier",
+          "text": "Rauch und Spiegel.",
+          "colour": [0.62, 0.28, 1.0],
+          "ranks": [
+            {
+              "id": "phantom_guard.veil.1",
+              "name": "Rauchvorhang",
+              "text": "Hinterlaesst {ground.life} s Rauch: bremst um {ground.slow%} % und deckt um {ground.guard%} %.",
+              "category": "deployable",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "start",
+                  "effect": "zone",
+                  "zone": {"kind": "field", "life": 3, "radius": 3.2, "tick": 0.5, "slow": 0.55, "guard": 0.2, "damage": 2}
+                }
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "phantom_guard.veil.2",
+              "requires": "phantom_guard.veil.1",
+              "name": "Vorteil",
+              "text": "Abgewehrte Angriffe geben {trigger.amount} Aether und {trigger.seconds} s Abklingzeit zurueck.",
+              "category": "resource",
+              "phase": "travel",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "amount": 10, "seconds": 2}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "phantom_guard.veil.3",
+              "requires": "phantom_guard.veil.2",
+              "name": "Schattenpanzer",
+              "text": "Beginnt mit {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 28, "seconds": 4}],
+              "visual": {"ghosts": 1, "arcs": 1}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eclipse_dance",
+      "name": "Finsternistanz",
+      "hint": "Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 %",
+      "motion": {"mode": "curve", "distance": 4, "start": 0.2, "end": 0.9, "accelerate": 0.15, "decelerate": 0.2, "bend": 2.4, "throughBodies": true},
+      "phases": {"impact": 0.95, "recovery": 1.1, "length": 1.35},
+      "cancel": {"chainFrom": 1.08, "moveFrom": 1.05},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.02, "cue": "step", "vfx": "ground_rune"},
+        {"time": 0.28, "cue": "burst", "vfx": "slash_left", "shake": 0.15},
+        {"time": 0.42, "cue": "burst", "vfx": "slash_right", "shake": 0.15},
+        {"time": 0.56, "cue": "burst", "vfx": "slash_up", "shake": 0.15},
+        {"time": 0.7, "cue": "burst", "vfx": "slash_left", "shake": 0.15},
+        {"time": 0.82, "cue": "burst", "vfx": "spin_ring", "shake": 0.2},
+        {"time": 0.95, "cue": "burst", "vfx": "shockwave", "scale": 2.4, "shake": 0.7}
+      ],
+      "values": {
+        "cooldown": 60.0,
+        "cost": 40.0,
+        "range": 8,
+        "radius": 3.4,
+        "evadeFrom": 0.15,
+        "evadeTo": 0.95,
+        "damage": 16,
+        "leech": 0.2,
+        "execute": 0.5,
+        "threshold": 0.35
+      },
+      "sounds": {"cast": "skill_empower", "impact": "cleaver_finisher"},
+      "directions": [
+        {
+          "id": "orbit",
+          "name": "Umlauf",
+          "text": "Der Tanz findet kein Ende.",
+          "colour": [0.15, 0.95, 0.8],
+          "ranks": [
+            {
+              "id": "eclipse_dance.orbit.1",
+              "name": "Gelenkter Bogen",
+              "text": "Der Bogen folgt deiner Eingabe.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "set", "stat": "turnRate", "value": 2.5}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "eclipse_dance.orbit.2",
+              "requires": "eclipse_dance.orbit.1",
+              "name": "Zugabe",
+              "text": "Ein Sprint bis zu {stage.distance} m zum Ziel mit einem weiteren Hieb.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "stage", "mode": "dash", "aim": "target", "distance": 4, "seconds": 0.28, "through": true, "evasive": true, "recast": 1.4}],
+              "animation": {"spins": 1},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "eclipse_dance.orbit.3",
+              "requires": "eclipse_dance.orbit.2",
+              "name": "Mondspur",
+              "text": "Der Weg glueht {ground.life} s nach: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "travel",
+                  "effect": "zone",
+                  "every": 1.1,
+                  "zone": {"kind": "trail", "life": 4, "radius": 1.4, "tick": 0.5, "damage": 6, "maxAlive": 8}
+                }
+              ],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "eclipse",
+          "name": "Verfinsterung",
+          "text": "Das Licht geht aus.",
+          "colour": [0.62, 0.28, 1.0],
+          "ranks": [
+            {
+              "id": "eclipse_dance.eclipse.1",
+              "name": "Schattenblitze",
+              "text": "Die ersten {trigger.limit} Schlagtreffer springen auf {trigger.count} Gegner: {trigger.damage}.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "strike", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 5}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "eclipse_dance.eclipse.2",
+              "requires": "eclipse_dance.eclipse.1",
+              "name": "Totale Finsternis",
+              "text": "{ground.life} s nach dem Finale: {ground.damage} Schaden, {ground.radius} m, betaeubt.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 0.8, "radius": 5, "damage": 34, "stun": 1}}],
+              "visual": {"arcs": 1, "size": 0.15}
+            },
+            {
+              "id": "eclipse_dance.eclipse.3",
+              "requires": "eclipse_dance.eclipse.2",
+              "name": "Kernschatten",
+              "text": "Getoetete Gegner bersten: {trigger.damage} Schaden, {trigger.radius} m, auch in Kette.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 24, "radius": 4, "depth": 1, "limit": 5}],
+              "visual": {"arcs": 2}
+            }
+          ]
+        },
+        {
+          "id": "bloodmoon",
+          "name": "Blutmond",
+          "text": "Der Tanz lebt von den Getroffenen.",
+          "colour": [1.0, 0.25, 0.18],
+          "ranks": [
+            {
+              "id": "eclipse_dance.bloodmoon.1",
+              "name": "Blutpanzer",
+              "text": "Jeder Getroffene gibt {trigger.amount} Schild, bis zu {trigger.limit} mal.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 5, "limit": 8}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "eclipse_dance.bloodmoon.2",
+              "requires": "eclipse_dance.bloodmoon.1",
+              "name": "Gezeiten",
+              "text": "Zu Beginn werden Gegner aus {trigger.radius} m herangezogen.",
+              "category": "geometry",
+              "phase": "cast",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 7.5, "amount": 3}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "eclipse_dance.bloodmoon.3",
+              "requires": "eclipse_dance.bloodmoon.2",
+              "name": "Ewiger Tanz",
+              "text": "Jeder Todesstoss verkuerzt die Abklingzeit um {trigger.seconds} s.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "seconds": 8, "amount": 6, "depth": 1}],
+              "visual": {"embers": 2}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

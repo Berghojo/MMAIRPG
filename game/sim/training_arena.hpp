@@ -1,0 +1,77 @@
+#pragma once
+#include <array>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "game/sim/world_sim.hpp"
+
+namespace game {
+
+/** What an ability did in the arena since the last start(). */
+struct ArenaReport {
+    std::array<int, MAX_TRIGGERS> triggered{};
+    int casts = 0;
+    size_t mostProjectiles = 0, mostZones = 0, mostEvents = 0;
+    float damage = 0, healing = 0, shield = 0;
+    float travelled = 0;  // metres along the way of the last use
+    std::vector<mm::Vec3> path;
+};
+
+/** Where the arena stands: `floor` picks the storey, `prepare` gives its world a map and walls. */
+struct TrainingPlace {
+    mm::Vec2 at;
+    float yaw = 0;
+    std::optional<float> floor;
+    std::function<void(WorldSim&)> prepare;
+};
+
+/** Level ground for measurements: no slope lifts a shot or shortens a leap. */
+mm::Heightfield levelTrainingGround();
+
+/** A private little world in which a test character performs one evolved ability over and over against training targets,
+ *  beside a wounded ally and an attacker. The evolution window shows it, the inspector and the tests measure it. */
+class TrainingArena {
+public:
+    TrainingArena(const mm::Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place);
+
+    void start(int slot, AbilityBuild build);
+    void update(float dt);
+    /** Runs whole rounds until every effect of `rounds` uses has faded or `seconds` are over. */
+    void rehearse(int rounds, float seconds, float dt = 1.0f / 60);
+
+    WorldSim& sim() { return *sim_; }
+    const WorldSim& sim() const { return *sim_; }
+    Actor& performer() { return sim_->player(); }
+    const SkillDef& ability() const { return skillOf(sim_->actors()[0], slot_); }
+    const ArenaReport& report() const { return report_; }
+    bool resting() const { return rest_ > 0; }
+
+private:
+    struct Mark {
+        float ahead, aside;
+        float hp;
+    };
+    static constexpr int TARGETS = 9;
+    static const std::array<Mark, TARGETS> MARKS;
+
+    mm::Vec2 onGround(float ahead, float aside) const;
+    void placeBody(int id, mm::Vec2 at, float hp, float maxHp);
+    void resetBodies();
+    void beginRound();
+    void cast();
+    void watch();
+
+    std::unique_ptr<WorldSim> sim_;
+    mm::Vec2 at_;
+    float height_ = 0, yaw_ = 0;
+    int slot_ = 0;
+    std::array<int, TARGETS> targets_{};
+    int ally_ = 0;
+    float rest_ = 0, roundTime_ = 0, untilCast_ = 0;
+    bool waitForZones_ = false;
+    ArenaReport report_;
+};
+
+}  // namespace game

@@ -8,7 +8,7 @@ from mm_kit import Model, arguments, box, frame, lathe, limb_normal, limb_point,
     reference_body, save_and_export, shell, sweep
 
 LODS = [
-    {"across": 12, "along": 3, "edge": 5, "strap": 18, "rivets": True, "buckles": True},
+    {"across": 16, "along": 3, "edge": 5, "strap": 18, "rivets": True, "buckles": True},
     {"across": 8, "along": 2, "edge": 4, "strap": 10, "rivets": False, "buckles": True},
     {"across": 5, "along": 1, "edge": 0, "strap": 0, "rivets": False, "buckles": False},
 ]
@@ -20,7 +20,10 @@ OVERLAP = 1.24
 SPAN_ELBOW = 2.35
 SPAN_WRIST = 1.95
 PLATE = 0.0032
-LAME_RIDGE = 0.0022
+LAME_RIDGE = 0.0030
+OUTWARD = math.pi / 2
+ELBOW_POINT, ELBOW_FLARE = 0.058, 0.034
+WRIST_FLARE = 0.014
 EDGE_RADIUS = 0.002
 STRAP_STATIONS = (0.075, 0.175)
 STRAP_GAP_AT_FRONT = 0.03
@@ -31,16 +34,18 @@ def lame_surface(index):
     length = COVERED_LENGTH / LAMES
     t0 = ELBOW_END + length * index
     t1 = t0 + length * OVERLAP
-    out = 0.0022 + 0.0014 * index
+    out = 0.0022 + 0.0022 * index
     span = SPAN_ELBOW + (SPAN_WRIST - SPAN_ELBOW) * (index / max(1, LAMES - 1))
 
     def surface(u, v):
         s = 2 * u - 1
         a = s * span
         chevron = 0.014 * (1.0 - abs(s))
-        t = t0 + (t1 - t0) * v - chevron
+        fin = max(0.0, 1.0 - abs(a - OUTWARD) / 1.05) ** 1.4 * (1.0 - v) if index == 0 else 0.0
+        t = t0 + (t1 - t0) * v - chevron - ELBOW_POINT * fin
+        flare = WRIST_FLARE * v ** 2 if index == LAMES - 1 else 0.0
         crest = 0.003 * (1.0 - abs(s)) * (1.0 - abs(s))
-        return limb_point(a, -t, out + crest + LAME_RIDGE * math.sin(math.pi * v)), limb_normal(a)
+        return limb_point(a, -t, out + crest + LAME_RIDGE * math.sin(math.pi * v) + ELBOW_FLARE * fin + flare), limb_normal(a)
     return surface
 
 

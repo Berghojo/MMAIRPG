@@ -1,7 +1,7 @@
 """Hand sculpting on the engine's MakeHuman body: brushes a modeller uses (inflate, grab, cross-section scaling along a
 limb or the torso, relax), applied to the reference body that `mm_charview --naked --body-obj` exports in bind space.
 Every stroke is authored for the left side (+X) and mirrored. The result is written as the engine's body shape table
-(per render vertex offsets, "MMCF" version 3)."""
+(per render vertex offsets, "MMCF" version 4)."""
 import struct
 
 import numpy as np
@@ -187,10 +187,10 @@ def torso_centre(body, bones):
 
 
 def write_shape_table(path, bodies):
-    """The engine's body shape table: per body (female, male) head translation, shoulder inset, arm length and an
-    offset per render vertex. bodies: [(shoulder_inset, arm_length, offsets)]."""
+    """The engine's body shape table: per body (female, male) head translation, shoulder inset, arm length, head scale,
+    torso length and an offset per render vertex. bodies: [(shoulder_inset, arm_length, head_scale, torso_length, offsets)]."""
     with open(path, "wb") as f:
-        f.write(b"MMCF" + struct.pack("<II", 3, len(bodies[0][2])))
-        for shoulder_inset, arm_length, offsets in bodies:
-            f.write(np.zeros(3, "<f4").tobytes() + np.array([shoulder_inset, arm_length], "<f4").tobytes() +
+        f.write(b"MMCF" + struct.pack("<II", 4, len(bodies[0][4])))
+        for shoulder_inset, arm_length, head_scale, torso_length, offsets in bodies:
+            f.write(np.zeros(3, "<f4").tobytes() + np.array([shoulder_inset, arm_length, head_scale, torso_length], "<f4").tobytes() +
                     offsets.astype("<f4").tobytes())

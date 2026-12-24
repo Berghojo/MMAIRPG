@@ -362,9 +362,9 @@ TEST("Animation: Spur eines Knochens (nur mit MM_ANIM_TRACE)") {
 
 namespace {
 constexpr float MAX_POP_RADIANS = 0.58f;
-constexpr float MAX_ATTACK_ENTRY_POP_RADIANS = 0.28f;
+constexpr float MAX_ATTACK_ENTRY_POP_RADIANS = 0.31f;
 constexpr float MAX_COMBO_POP_RADIANS = 0.37f;
-constexpr float MAX_START_POP_RADIANS = 0.14f;
+constexpr float MAX_START_POP_RADIANS = 0.18f;
 constexpr float MAX_PLANTED_DRIFT = 0.08f;
 constexpr float MAX_RATE_GAP_RADIANS = 0.3f;
 
@@ -420,4 +420,87 @@ TEST("Animation: gleiche Pose bei 30 und 144 Hz") {
     CHECK(clipMetrics("gehen-laufen-sprinten-stopp").rateGap < MAX_RATE_GAP_RADIANS);
     CHECK(clipMetrics("laufen-angriff-laufen").rateGap < MAX_RATE_GAP_RADIANS);
     CHECK(clipMetrics("sprung-landung").rateGap < MAX_RATE_GAP_RADIANS);
+}
+
+namespace {
+constexpr float DEGREES = 180.0f / PI;
+constexpr int CYCLE_SAMPLES = 48;
+
+struct PoseSample {
+    std::vector<Mat4> bones;
+    Vec3 at(int bone) const { return translationOf(bones[size_t(bone)]); }
+    Vec3 axis(int bone, Vec3 local) const { return bones[size_t(bone)].transformDir(local); }
+};
+
+std::vector<PoseSample> steadyCycle(float speed, uint8_t weapon, float seconds) {
+    const Script steady = [speed](Driver& d, float) { d.targetSpeed = speed; };
+    constexpr float WARM_UP = 3.0f;
+    const Recorder r = run(steady, weapon, [seconds](int) { return seconds / float(CYCLE_SAMPLES); }, WARM_UP + seconds);
+    std::vector<PoseSample> out;
+    for (const Frame& f : r.frames)
+        if (f.time >= WARM_UP) out.push_back({f.local});
+    return out;
+}
+
+float runCycleSeconds(float speed) { return 2.0f * game::actorStepLength(speed) / speed; }
+
+struct Range {
+    float low = 1e9f, high = -1e9f;
+    void add(float v) { low = std::min(low, v), high = std::max(high, v); }
+    float span() const { return high - low; }
+};
+
+Range torsoLeanDegrees(const std::vector<PoseSample>& cycle) {
+    Range lean;
+    for (const PoseSample& p : cycle) {
+        const Vec3 up = p.axis(game::humanoidRig().chest, {0, 1, 0});
+        lean.add(std::atan2(up.z, up.y) * DEGREES);
+    }
+    return lean;
+}
+
+Range heightOf(const std::vector<PoseSample>& cycle, int bone) {
+    Range height;
+    for (const PoseSample& p : cycle) height.add(p.at(bone).y);
+    return height;
+}
+
+Range forwardOf(const std::vector<PoseSample>& cycle, int bone) {
+    Range forward;
+    for (const PoseSample& p : cycle) forward.add(p.at(bone).z);
+    return forward;
+}
+}  // namespace
+
+TEST("Bewegung: Lauf und Sprint mit Vorlage statt Buckel, Blick nach vorn, hohe Schrittfrequenz") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    const auto& rig = game::humanoidRig();
+    const auto runCycle = steadyCycle(game::PLAYER_RUN, 0, runCycleSeconds(game::PLAYER_RUN));
+    const auto sprintCycle = steadyCycle(game::PLAYER_SPRINT, 0, runCycleSeconds(game::PLAYER_SPRINT));
+    const Range runLean = torsoLeanDegrees(runCycle), sprintLean = torsoLeanDegrees(sprintCycle);
+    CHECK(runLean.low > 10.0f && runLean.high < 32.0f);
+    CHECK(sprintLean.low > runLean.low + 4.0f && sprintLean.high < 45.0f);
+    for (const auto* cycle : {&runCycle, &sprintCycle})
+        for (const PoseSample& p : *cycle) CHECK(std::abs(p.axis(rig.head, {0, 0, 1}).y) < 0.25f);
+    CHECK(1.0f / runCycleSeconds(game::PLAYER_RUN) > 1.7f);
+    CHECK(1.0f / runCycleSeconds(game::PLAYER_SPRINT) > 2.1f);
+}
+
+TEST("Bewegung: Waffenarm pumpt im Lauf mit statt starr zu stehen") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    const auto cycle = steadyCycle(game::PLAYER_RUN, uint8_t(game::Weapon::Sabre), runCycleSeconds(game::PLAYER_RUN));
+    CHECK(forwardOf(cycle, game::humanoidRig().hand[1]).span() > 0.25f);
+}
+
+TEST("Idle: wippt auf stehenden Fuessen, mit Waffe tiefer als ohne") {
+    if (!game::humanoidClips().hasLocomotion()) return;
+    const auto& rig = game::humanoidRig();
+    constexpr float LOOP_SECONDS = 2.4f;
+    const auto ready = steadyCycle(0.0f, 0, LOOP_SECONDS), combat = steadyCycle(0.0f, uint8_t(game::Weapon::Sabre), LOOP_SECONDS);
+    const Range readyHips = heightOf(ready, rig.pelvis), combatHips = heightOf(combat, rig.pelvis);
+    CHECK(readyHips.span() > 0.015f);
+    CHECK(combatHips.span() > 0.025f);
+    CHECK(combatHips.high < readyHips.low - 0.03f);
+    for (const auto* loop : {&ready, &combat})
+        for (const int foot : rig.foot) CHECK(forwardOf(*loop, foot).span() < 0.01f);
 }

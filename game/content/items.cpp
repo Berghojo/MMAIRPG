@@ -7,7 +7,7 @@ namespace game {
 
 namespace {
 constexpr uint8_t u8(int x) { return uint8_t(x); }
-constexpr uint8_t H = 1 << int(Species::Human), A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
+constexpr uint8_t H = HUMAN_BODIED, A = 1 << int(Species::Automaton), R = 1 << int(Species::Ratfolk);
 constexpr uint8_t ALL = H | A | R, ANY_CLASS = 0xff;
 constexpr uint8_t CB = 1 << int(ClassId::Bollwerk);
 constexpr uint8_t CF = 1 << int(ClassId::Feldscher);
@@ -24,6 +24,9 @@ constexpr uint8_t P(Weapon p) { return uint8_t(p); }
 constexpr uint8_t P(Offhand p) { return uint8_t(p); }
 
 // Armour values stay small (a full heavy set ~45, i.e. hits x0.69); light clothing is 0-4 per piece.
+/** Variant of a hand-modelled class set: above every variant bit of the sculpted pieces, so the look stays unique. */
+constexpr uint32_t modelledSet(uint32_t number) { return number << 24; }
+
 // clang-format off
 constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {ITEM_NONE, EQ_HEAD, "NICHTS", 0, 0, CLOTH, -1, {}, ALL, ANY_CLASS},
@@ -96,8 +99,8 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_PLATED_THIGH_BOOTS, EQ_SHOES, "PANZER-OVERKNEES", P(Footwear::HighBoots), FV_BUCKLES | FV_SHIN | FV_TOECAP | FV_KNEE, LEATHER, -1, {.armor = 5, .moveSpeed = 1.0f}, H | R, u8(CB | CF | CK | CS)},
     {IT_ARMOURED_DUSTER,  EQ_TOP, "BESCHLAGENER STAUBMANTEL", P(Torso::Duster), TV_GAUNTLETS | TV_BRACERS | TV_CROSS_HARNESS | TV_POCKETS | TV_STUDS | TV_BACK_VENT | TV_TABARD, CLOTH, -1, {.armor = 8, .crit = 0.02f}, ALL, CS},
     {IT_ROUNDED_PAULDRONS, EQ_SHOULDERS, "GERUNDETE SCHULTERPLATTEN", P(Shoulders::Pauldrons), SV_ROUNDED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, CF},
-    {IT_GUNNER_HAT,        EQ_HEAD,      "SCHUETZENHUT",           P(Headwear::GunnerHat), 0, LEATHER, -1, {.armor = 2, .crit = 0.03f}, H | R, CS},
-    {IT_MASKED_GUNNER_HAT, EQ_HEAD,      "SCHUETZENHUT MIT MASKE", P(Headwear::GunnerHat), HV_FACE_MASK, LEATHER, -1, {.armor = 2, .crit = 0.04f}, H | R, CS},
+    {IT_GUNNER_HAT,        EQ_HEAD,      "SCHUETZENHUT",           P(Headwear::GunnerHat), 0, LEATHER, -1, {.armor = 2, .crit = 0.03f}, ALL, CS},
+    {IT_MASKED_GUNNER_HAT, EQ_HEAD,      "SCHUETZENHUT MIT MASKE", P(Headwear::GunnerHat), HV_FACE_MASK, LEATHER, -1, {.armor = 2, .crit = 0.04f}, ALL, CS},
     {IT_CRESTED_PAULDRONS, EQ_SHOULDERS, "KAMMSCHULTERPLATTEN",    P(Shoulders::Pauldrons), SV_CRESTED, METAL, -1, {.armor = 7, .moveSpeed = 0.99f}, ALL, u8(CS | CK)},
     {IT_GUNNER_JACKET,     EQ_TOP,       "SCHUETZENWAMS",          P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS, LEATHER, -1, {.armor = 8, .crit = 0.02f}, ALL, CS},
     {IT_GUNNER_BODICE,     EQ_TOP,       "SCHUETZENMIEDER",        P(Torso::LeatherArmour), TV_GAUNTLETS | TV_BRACERS | TV_STRAPS | TV_CROSS_HARNESS | TV_TASSETS | TV_PLUNGE | TV_REVEALING | TV_SHORT, LEATHER, -1, {.armor = 7, .crit = 0.03f}, H | R, CS},
@@ -105,8 +108,8 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_GARTER_GREAVES,    EQ_TROUSERS,  "STRUMPFBANDPANZER",      P(Legwear::Leggings), LV_LEATHER | LV_KNEES | LV_SHINS | LV_GARTERS, LEATHER, -1, {.armor = 3, .moveSpeed = 1.01f}, H | R, u8(CS | CF | CK)},
     {IT_GUNNER_BOOTS,      EQ_SHOES,     "SCHUETZENSTIEFEL",       P(Footwear::Boots), FV_BUCKLES | FV_SHIN | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 5, .moveSpeed = 0.99f}, ALL, CS},
     {IT_QUIVER,            EQ_BACKPACK,  "KOECHER",                P(Back::Quiver), 0, LEATHER, -1, {.maxStamina = 5, .crit = 0.02f}, ALL, CS},
-    {IT_ASSASSIN_HOOD,     EQ_HEAD,      "KLINGENKAPUZE",          P(Headwear::Hood), HV_FACE_MASK, CLOTH, -1, {.armor = 2, .crit = 0.04f, .moveSpeed = 1.01f}, H | R, CK},
-    {IT_VALKYRIE_CIRCLET,  EQ_HEAD,      "SCHILDMAID-DIADEM",      P(Headwear::Circlet), 0, METAL, -1, {.armor = 5, .maxHp = 8, .crit = 0.02f}, H | R, CB},
+    {IT_ASSASSIN_HOOD,     EQ_HEAD,      "KLINGENKAPUZE",          P(Headwear::Hood), HV_FACE_MASK, CLOTH, -1, {.armor = 2, .crit = 0.04f, .moveSpeed = 1.01f}, ALL, CK},
+    {IT_VALKYRIE_CIRCLET,  EQ_HEAD,      "SCHILDMAID-DIADEM",      P(Headwear::Circlet), 0, METAL, -1, {.armor = 5, .maxHp = 8, .crit = 0.02f}, ALL, CB},
     {IT_PLAGUE_MASK,       EQ_HEAD,      "FELDSCHER-SCHNABELMASKE", P(Headwear::PlagueMask), 0, LEATHER, -1, {.armor = 4, .staminaRegen = 1.08f}, H | R, CF},
     {IT_JUGGERNAUT_HELM,   EQ_HEAD,      "MOLOCH-HELM",            P(Headwear::DomeHelm), HV_CRESTED, METAL, -1, {.armor = 12, .maxHp = 10, .moveSpeed = 0.98f}, ALL, CB},
     {IT_BLADE_PAULDRONS,   EQ_SHOULDERS, "KLINGENSCHULTERN",       P(Shoulders::Pauldrons), SV_ASYMMETRIC | SV_CRESTED, METAL, -1, {.armor = 6, .crit = 0.03f, .attackSpeed = 1.03f}, ALL, CK},
@@ -123,6 +126,70 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_CORSAIR_BOOTS,     EQ_SHOES,     "KORSAREN-OVERKNEES",     P(Footwear::HighBoots), FV_BUCKLES | FV_SABATON | FV_TOECAP, LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, H | R, CK},
     {IT_AETHER_PACK,       EQ_BACKPACK,  "AETHER-TANK",            P(Back::AetherPack), 0, METAL, -1, {.armor = 2, .maxStamina = 12, .staminaRegen = 1.08f, .capacity = 4}, ALL, CF},
     {IT_STEAM_THRUSTER,    EQ_BACKPACK,  "DAMPFDUESENPACK",        P(Back::Thruster), 0, METAL, -1, {.armor = 3, .moveSpeed = 1.04f, .capacity = 5}, ALL, CK},
+    {IT_MARKSMAN_COAT, EQ_TOP, "SCHARFSCHUETZENMANTEL", P(Torso::Jacket), modelledSet(1), CLOTH, -1, {.armor = 9, .crit = 0.03f}, ALL, CS},
+    {IT_MARKSMAN_TROUSERS, EQ_TROUSERS, "SCHARFSCHUETZENHOSE", P(Legwear::Trousers), modelledSet(1), LEATHER, -1, {.armor = 4, .moveSpeed = 1.01f}, ALL, CS},
+    {IT_MARKSMAN_BOOTS, EQ_SHOES, "SCHARFSCHUETZENSTIEFEL", P(Footwear::Boots), modelledSet(1), LEATHER, -1, {.armor = 5}, ALL, CS},
+    {IT_MARKSMAN_PAULDRONS, EQ_SHOULDERS, "SCHARFSCHUETZENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(1), METAL, -1, {.armor = 7}, ALL, CS},
+    {IT_BULWARK_COAT, EQ_TOP, "WALLPANZER", P(Torso::Jacket), modelledSet(2), METAL, -1, {.armor = 17, .maxHp = 12, .moveSpeed = 0.96f}, ALL, CB},
+    {IT_BULWARK_TROUSERS, EQ_TROUSERS, "WALLBEINSCHIENEN", P(Legwear::Trousers), modelledSet(2), METAL, -1, {.armor = 10, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_BULWARK_BOOTS, EQ_SHOES, "WALLSTIEFEL", P(Footwear::Boots), modelledSet(2), METAL, -1, {.armor = 7}, ALL, CB},
+    {IT_BULWARK_PAULDRONS, EQ_SHOULDERS, "WALLSCHULTERN", P(Shoulders::Pauldrons), modelledSet(2), METAL, -1, {.armor = 9, .maxHp = 8}, ALL, CB},
+    {IT_MEDIC_COAT, EQ_TOP, "WUNDARZTMANTEL", P(Torso::Jacket), modelledSet(3), CLOTH, -1, {.armor = 8, .staminaRegen = 1.06f}, ALL, CF},
+    {IT_MEDIC_TROUSERS, EQ_TROUSERS, "WUNDARZTHOSE", P(Legwear::Trousers), modelledSet(3), LEATHER, -1, {.armor = 4}, ALL, CF},
+    {IT_MEDIC_BOOTS, EQ_SHOES, "WUNDARZTSTIEFEL", P(Footwear::Boots), modelledSet(3), LEATHER, -1, {.armor = 5}, ALL, CF},
+    {IT_MEDIC_PAULDRONS, EQ_SHOULDERS, "WUNDARZTSCHULTERN", P(Shoulders::Pauldrons), modelledSet(3), METAL, -1, {.armor = 6, .maxStamina = 6}, ALL, CF},
+    {IT_SHADE_COAT, EQ_TOP, "SCHATTENWAMS", P(Torso::Jacket), modelledSet(4), LEATHER, -1, {.armor = 8, .crit = 0.04f}, ALL, CK},
+    {IT_SHADE_TROUSERS, EQ_TROUSERS, "SCHATTENHOSE", P(Legwear::Trousers), modelledSet(4), LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, ALL, CK},
+    {IT_SHADE_BOOTS, EQ_SHOES, "SCHATTENSTIEFEL", P(Footwear::Boots), modelledSet(4), LEATHER, -1, {.armor = 5}, ALL, CK},
+    {IT_SHADE_PAULDRONS, EQ_SHOULDERS, "SCHATTENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(4), METAL, -1, {.armor = 6, .crit = 0.02f}, ALL, CK},
+    {IT_COPPER_MARKSMAN_COAT, EQ_TOP, "KUPFERSCHARFSCHUETZENMANTEL", P(Torso::Jacket), modelledSet(5), CLOTH, -1, {.armor = 9, .crit = 0.03f}, ALL, CS},
+    {IT_COPPER_MARKSMAN_TROUSERS, EQ_TROUSERS, "KUPFERSCHARFSCHUETZENHOSE", P(Legwear::Trousers), modelledSet(5), LEATHER, -1, {.armor = 4, .moveSpeed = 1.01f}, ALL, CS},
+    {IT_COPPER_MARKSMAN_BOOTS, EQ_SHOES, "KUPFERSCHARFSCHUETZENSTIEFEL", P(Footwear::Boots), modelledSet(5), LEATHER, -1, {.armor = 5}, ALL, CS},
+    {IT_COPPER_MARKSMAN_PAULDRONS, EQ_SHOULDERS, "KUPFERSCHARFSCHUETZENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(5), METAL, -1, {.armor = 7}, ALL, CS},
+    {IT_COPPER_BULWARK_COAT, EQ_TOP, "KUPFERWALLPANZER", P(Torso::Jacket), modelledSet(6), METAL, -1, {.armor = 17, .maxHp = 12, .moveSpeed = 0.96f}, ALL, CB},
+    {IT_COPPER_BULWARK_TROUSERS, EQ_TROUSERS, "KUPFERWALLBEINSCHIENEN", P(Legwear::Trousers), modelledSet(6), METAL, -1, {.armor = 10, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_COPPER_BULWARK_BOOTS, EQ_SHOES, "KUPFERWALLSTIEFEL", P(Footwear::Boots), modelledSet(6), METAL, -1, {.armor = 7}, ALL, CB},
+    {IT_COPPER_BULWARK_PAULDRONS, EQ_SHOULDERS, "KUPFERWALLSCHULTERN", P(Shoulders::Pauldrons), modelledSet(6), METAL, -1, {.armor = 9, .maxHp = 8}, ALL, CB},
+    {IT_COPPER_MEDIC_COAT, EQ_TOP, "KUPFERWUNDARZTMANTEL", P(Torso::Jacket), modelledSet(7), CLOTH, -1, {.armor = 8, .staminaRegen = 1.06f}, ALL, CF},
+    {IT_COPPER_MEDIC_TROUSERS, EQ_TROUSERS, "KUPFERWUNDARZTHOSE", P(Legwear::Trousers), modelledSet(7), LEATHER, -1, {.armor = 4}, ALL, CF},
+    {IT_COPPER_MEDIC_BOOTS, EQ_SHOES, "KUPFERWUNDARZTSTIEFEL", P(Footwear::Boots), modelledSet(7), LEATHER, -1, {.armor = 5}, ALL, CF},
+    {IT_COPPER_MEDIC_PAULDRONS, EQ_SHOULDERS, "KUPFERWUNDARZTSCHULTERN", P(Shoulders::Pauldrons), modelledSet(7), METAL, -1, {.armor = 6, .maxStamina = 6}, ALL, CF},
+    {IT_COPPER_SHADE_COAT, EQ_TOP, "KUPFERSCHATTENWAMS", P(Torso::Jacket), modelledSet(8), LEATHER, -1, {.armor = 8, .crit = 0.04f}, ALL, CK},
+    {IT_COPPER_SHADE_TROUSERS, EQ_TROUSERS, "KUPFERSCHATTENHOSE", P(Legwear::Trousers), modelledSet(8), LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, ALL, CK},
+    {IT_COPPER_SHADE_BOOTS, EQ_SHOES, "KUPFERSCHATTENSTIEFEL", P(Footwear::Boots), modelledSet(8), LEATHER, -1, {.armor = 5}, ALL, CK},
+    {IT_COPPER_SHADE_PAULDRONS, EQ_SHOULDERS, "KUPFERSCHATTENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(8), METAL, -1, {.armor = 6, .crit = 0.02f}, ALL, CK},
+    {IT_ROYAL_MARKSMAN_COAT, EQ_TOP, "KOENIGSSCHARFSCHUETZENMANTEL", P(Torso::Jacket), modelledSet(9), CLOTH, -1, {.armor = 9, .crit = 0.03f}, ALL, CS},
+    {IT_ROYAL_MARKSMAN_TROUSERS, EQ_TROUSERS, "KOENIGSSCHARFSCHUETZENHOSE", P(Legwear::Trousers), modelledSet(9), LEATHER, -1, {.armor = 4, .moveSpeed = 1.01f}, ALL, CS},
+    {IT_ROYAL_MARKSMAN_BOOTS, EQ_SHOES, "KOENIGSSCHARFSCHUETZENSTIEFEL", P(Footwear::Boots), modelledSet(9), LEATHER, -1, {.armor = 5}, ALL, CS},
+    {IT_ROYAL_MARKSMAN_PAULDRONS, EQ_SHOULDERS, "KOENIGSSCHARFSCHUETZENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(9), METAL, -1, {.armor = 7}, ALL, CS},
+    {IT_ROYAL_BULWARK_COAT, EQ_TOP, "KOENIGSWALLPANZER", P(Torso::Jacket), modelledSet(10), METAL, -1, {.armor = 17, .maxHp = 12, .moveSpeed = 0.96f}, ALL, CB},
+    {IT_ROYAL_BULWARK_TROUSERS, EQ_TROUSERS, "KOENIGSWALLBEINSCHIENEN", P(Legwear::Trousers), modelledSet(10), METAL, -1, {.armor = 10, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_ROYAL_BULWARK_BOOTS, EQ_SHOES, "KOENIGSWALLSTIEFEL", P(Footwear::Boots), modelledSet(10), METAL, -1, {.armor = 7}, ALL, CB},
+    {IT_ROYAL_BULWARK_PAULDRONS, EQ_SHOULDERS, "KOENIGSWALLSCHULTERN", P(Shoulders::Pauldrons), modelledSet(10), METAL, -1, {.armor = 9, .maxHp = 8}, ALL, CB},
+    {IT_ROYAL_MEDIC_COAT, EQ_TOP, "KOENIGSWUNDARZTMANTEL", P(Torso::Jacket), modelledSet(11), CLOTH, -1, {.armor = 8, .staminaRegen = 1.06f}, ALL, CF},
+    {IT_ROYAL_MEDIC_TROUSERS, EQ_TROUSERS, "KOENIGSWUNDARZTHOSE", P(Legwear::Trousers), modelledSet(11), LEATHER, -1, {.armor = 4}, ALL, CF},
+    {IT_ROYAL_MEDIC_BOOTS, EQ_SHOES, "KOENIGSWUNDARZTSTIEFEL", P(Footwear::Boots), modelledSet(11), LEATHER, -1, {.armor = 5}, ALL, CF},
+    {IT_ROYAL_MEDIC_PAULDRONS, EQ_SHOULDERS, "KOENIGSWUNDARZTSCHULTERN", P(Shoulders::Pauldrons), modelledSet(11), METAL, -1, {.armor = 6, .maxStamina = 6}, ALL, CF},
+    {IT_ROYAL_SHADE_COAT, EQ_TOP, "KOENIGSSCHATTENWAMS", P(Torso::Jacket), modelledSet(12), LEATHER, -1, {.armor = 8, .crit = 0.04f}, ALL, CK},
+    {IT_ROYAL_SHADE_TROUSERS, EQ_TROUSERS, "KOENIGSSCHATTENHOSE", P(Legwear::Trousers), modelledSet(12), LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, ALL, CK},
+    {IT_ROYAL_SHADE_BOOTS, EQ_SHOES, "KOENIGSSCHATTENSTIEFEL", P(Footwear::Boots), modelledSet(12), LEATHER, -1, {.armor = 5}, ALL, CK},
+    {IT_ROYAL_SHADE_PAULDRONS, EQ_SHOULDERS, "KOENIGSSCHATTENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(12), METAL, -1, {.armor = 6, .crit = 0.02f}, ALL, CK},
+    {IT_NIGHT_MARKSMAN_COAT, EQ_TOP, "NACHTSCHARFSCHUETZENMANTEL", P(Torso::Jacket), modelledSet(13), CLOTH, -1, {.armor = 9, .crit = 0.03f}, ALL, CS},
+    {IT_NIGHT_MARKSMAN_TROUSERS, EQ_TROUSERS, "NACHTSCHARFSCHUETZENHOSE", P(Legwear::Trousers), modelledSet(13), LEATHER, -1, {.armor = 4, .moveSpeed = 1.01f}, ALL, CS},
+    {IT_NIGHT_MARKSMAN_BOOTS, EQ_SHOES, "NACHTSCHARFSCHUETZENSTIEFEL", P(Footwear::Boots), modelledSet(13), LEATHER, -1, {.armor = 5}, ALL, CS},
+    {IT_NIGHT_MARKSMAN_PAULDRONS, EQ_SHOULDERS, "NACHTSCHARFSCHUETZENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(13), METAL, -1, {.armor = 7}, ALL, CS},
+    {IT_NIGHT_BULWARK_COAT, EQ_TOP, "NACHTWALLPANZER", P(Torso::Jacket), modelledSet(14), METAL, -1, {.armor = 17, .maxHp = 12, .moveSpeed = 0.96f}, ALL, CB},
+    {IT_NIGHT_BULWARK_TROUSERS, EQ_TROUSERS, "NACHTWALLBEINSCHIENEN", P(Legwear::Trousers), modelledSet(14), METAL, -1, {.armor = 10, .moveSpeed = 0.98f}, ALL, CB},
+    {IT_NIGHT_BULWARK_BOOTS, EQ_SHOES, "NACHTWALLSTIEFEL", P(Footwear::Boots), modelledSet(14), METAL, -1, {.armor = 7}, ALL, CB},
+    {IT_NIGHT_BULWARK_PAULDRONS, EQ_SHOULDERS, "NACHTWALLSCHULTERN", P(Shoulders::Pauldrons), modelledSet(14), METAL, -1, {.armor = 9, .maxHp = 8}, ALL, CB},
+    {IT_NIGHT_MEDIC_COAT, EQ_TOP, "NACHTWUNDARZTMANTEL", P(Torso::Jacket), modelledSet(15), CLOTH, -1, {.armor = 8, .staminaRegen = 1.06f}, ALL, CF},
+    {IT_NIGHT_MEDIC_TROUSERS, EQ_TROUSERS, "NACHTWUNDARZTHOSE", P(Legwear::Trousers), modelledSet(15), LEATHER, -1, {.armor = 4}, ALL, CF},
+    {IT_NIGHT_MEDIC_BOOTS, EQ_SHOES, "NACHTWUNDARZTSTIEFEL", P(Footwear::Boots), modelledSet(15), LEATHER, -1, {.armor = 5}, ALL, CF},
+    {IT_NIGHT_MEDIC_PAULDRONS, EQ_SHOULDERS, "NACHTWUNDARZTSCHULTERN", P(Shoulders::Pauldrons), modelledSet(15), METAL, -1, {.armor = 6, .maxStamina = 6}, ALL, CF},
+    {IT_NIGHT_SHADE_COAT, EQ_TOP, "NACHTSCHATTENWAMS", P(Torso::Jacket), modelledSet(16), LEATHER, -1, {.armor = 8, .crit = 0.04f}, ALL, CK},
+    {IT_NIGHT_SHADE_TROUSERS, EQ_TROUSERS, "NACHTSCHATTENHOSE", P(Legwear::Trousers), modelledSet(16), LEATHER, -1, {.armor = 4, .moveSpeed = 1.02f}, ALL, CK},
+    {IT_NIGHT_SHADE_BOOTS, EQ_SHOES, "NACHTSCHATTENSTIEFEL", P(Footwear::Boots), modelledSet(16), LEATHER, -1, {.armor = 5}, ALL, CK},
+    {IT_NIGHT_SHADE_PAULDRONS, EQ_SHOULDERS, "NACHTSCHATTENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(16), METAL, -1, {.armor = 6, .crit = 0.02f}, ALL, CK},
 };
 // clang-format on
 

@@ -10,15 +10,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mm_transition as mt
 
-BRAKE_SPINE = -0.14
-BRAKE_CHEST = -0.06
-BRAKE_ARM = -0.20
-REBOUND_SPINE = 0.04
-REBOUND_CHEST = 0.02
+BRAKE_SPINE = -0.06
+BRAKE_CHEST = -0.03
+BRAKE_ARM = -0.24
+REBOUND_SPINE = 0.09
+REBOUND_CHEST = 0.04
 
 KEY_BRAKE = 0.10
-KEY_REBOUND = 0.28
-KEY_SETTLE = 0.55
+KEY_REBOUND = 0.25
+KEY_SETTLE = 0.47
 
 
 def author():

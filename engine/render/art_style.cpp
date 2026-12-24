@@ -158,6 +158,120 @@ ArtStyle cyberpunkOverdriveStyle() {
     return s;
 }
 
+ArtStyle aetherhavenStyle() {
+    ArtStyle s;
+    s.key = "F";
+    s.name = "Aetherhaven";
+    s.alias = "aetherhaven";
+    s.summary = "Gemalter Abend wie im Stadtblatt: warmes Licht, violette Schatten, Abendrot, feine Konturen";
+    s.tonemapper = Tonemapper::Painted;
+    s.exposure = 0.98f;
+    s.painterly = 0.55f;
+    s.outline = 0.35f;
+    s.silhouetteGlow = 0.12f;
+    s.glowColour = {1.0f, 0.70f, 0.42f};
+    s.shafts = 0.5f;
+    s.bloomStrength = 0.17f;
+    s.bloomThreshold = 1.2f;
+    s.bloomKnee = 0.6f;
+    s.umberPull = 0.12f;
+    s.saturation = 1.30f;
+    s.shadowTint = {0.92f, 0.91f, 1.10f};
+    s.highlightTint = {1.12f, 1.0f, 0.86f};
+    s.splitLow = 0.05f;
+    s.splitHigh = 0.6f;
+    s.lift = {0.006f, 0.005f, 0.010f};
+    s.contrast = 1.20f;
+    s.vignette = 0.45f;
+    s.fogDensityDay = 1.35f;
+    s.fogDensityNight = 1.2f;
+    s.fogTint = {1.05f, 0.94f, 0.90f};
+    s.hazeAdd = 0.004f;
+    s.albedoDetail = 0.7f;
+    s.simplifyBias = 0.8f;
+    s.normalStrength = 0.85f;
+    s.ambient = 1.1f;
+    s.rim = 0.20f;
+    s.rimColour = {1.0f, 0.82f, 0.58f};
+    s.rimFloor = 0.02f;
+    s.edgeWear = 0.3f;
+    s.skySaturation = 1.25f;
+    s.skyHorizon = {1.0f, 0.66f, 0.40f};
+    s.skyHorizonGlow = 0.25f;
+    return s;
+}
+
+ArtStyle brassEveningStyle() {
+    ArtStyle s;
+    s.key = "G";
+    s.name = "Messingabend";
+    s.alias = "messing";
+    s.summary = "Klares Bild wie im Schuetzenblatt: goldenes Abendlicht, flieder Himmel, Weinrot, Messing, Tuerkis";
+    s.tonemapper = Tonemapper::Painted;
+    s.exposure = 1.06f;
+    s.shafts = 0.30f;
+    s.bloomStrength = 0.12f;
+    s.bloomThreshold = 1.7f;
+    s.bloomKnee = 0.5f;
+    s.saturation = 1.24f;
+    s.shadowTint = {0.93f, 0.91f, 1.12f};
+    s.highlightTint = {1.10f, 1.0f, 0.88f};
+    s.splitLow = 0.06f;
+    s.splitHigh = 0.62f;
+    s.lift = {0.004f, 0.003f, 0.009f};
+    s.contrast = 1.14f;
+    s.vignette = 0.25f;
+    s.fogDensityDay = 1.15f;
+    s.fogDensityNight = 1.0f;
+    s.fogTint = {1.04f, 0.94f, 1.02f};
+    s.hazeAdd = 0.002f;
+    s.albedoDetail = 0.85f;
+    s.simplifyBias = 0.3f;
+    s.roughnessBias = -0.06f;
+    s.ambient = 1.08f;
+    s.rim = 0.32f;
+    s.rimColour = {1.0f, 0.80f, 0.56f};
+    s.rimPower = 3.6f;
+    s.rimFloor = 0.02f;
+    s.edgeWear = 0.45f;
+    s.skySaturation = 1.20f;
+    s.skyHorizon = {1.0f, 0.70f, 0.58f};
+    s.skyHorizonGlow = 0.28f;
+    return s;
+}
+
+ArtStyle handPaintedStyle() {
+    ArtStyle s;
+    s.key = "H";
+    s.name = "Handgemalt";
+    s.alias = "handgemalt";
+    s.summary = "Handgemalt: runde Formen, weiches Licht, gemalte Kanten und Metalle, klarer Himmel";
+    s.tonemapper = Tonemapper::Painted;
+    s.flatPaint = 0.8f;
+    s.lightSteps = 0.3f;
+    s.paintedSky = true;
+    s.saturation = 1.18f;
+    s.albedoDetail = 0.22f;
+    s.simplifyBias = 3.0f;
+    s.normalStrength = 0.35f;
+    s.ambient = 2.9f;
+    s.exposure = 1.6f;
+    s.shadowTint = {0.95f, 0.95f, 1.08f};
+    s.highlightTint = {1.07f, 1.0f, 0.90f};
+    s.contrast = 1.02f;
+    s.bloomStrength = 0.10f;
+    s.bloomThreshold = 1.8f;
+    s.bloomKnee = 0.5f;
+    s.vignette = 0.2f;
+    s.fogDensityDay = 1.1f;
+    s.haze = 0.8f;
+    s.cloudCoverage = 0.07f;
+    s.rim = 0.16f;
+    s.rimColour = {1.0f, 0.88f, 0.70f};
+    s.rimPower = 3.0f;
+    return s;
+}
+
 std::string lowercase(std::string text) {
     for (char& c : text) c = char(std::tolower(static_cast<unsigned char>(c)));
     return text;
@@ -177,7 +291,7 @@ float smoothstepf(float edge0, float edge1, float x) {
 
 const std::vector<ArtStyle>& artStyles() {
     static const std::vector<ArtStyle> presets = {groundedStyle(), stylizedPbrStyle(), conceptStyle(), stylizedAtmosphericStyle(),
-                                                  cyberpunkOverdriveStyle()};
+                                                  cyberpunkOverdriveStyle(), aetherhavenStyle(), brassEveningStyle(), handPaintedStyle()};
     return presets;
 }
 
@@ -246,6 +360,9 @@ std::string validateArtStyle(const ArtStyle& s) {
         {"rimPower", within(s.rimPower, 1.0f, 8.0f)},
         {"rimFloor", within(s.rimFloor, 0.0f, 0.5f)},
         {"edgeWear", within(s.edgeWear, 0.0f, 2.0f)},
+        {"facet", within(s.facet, 0.0f, 1.0f)},
+        {"flatPaint", within(s.flatPaint, 0.0f, 1.0f)},
+        {"lightSteps", within(s.lightSteps, 0.0f, 1.0f)},
         {"skySaturation", within(s.skySaturation, 0.0f, 2.0f)},
         {"skyHorizon", within(s.skyHorizon, 0.0f, 2.0f)},
         {"skyHorizonGlow", within(s.skyHorizonGlow, 0.0f, 1.0f)},
@@ -284,6 +401,10 @@ StyleUbo styleUniforms(const ArtStyle& s) {
     u.vignetteInner = s.vignetteInner;
     u.vignetteColour = s.vignetteColour;
     u.umberPull = s.umberPull;
+    u.facet = s.facet;
+    u.flatPaint = s.flatPaint;
+    u.lightSteps = s.lightSteps;
+    u.paintedSky = s.paintedSky ? 1.0f : 0.0f;
     u.albedoDetail = s.albedoDetail;
     u.normalStrength = s.normalStrength;
     u.roughnessBias = s.roughnessBias;

@@ -1149,7 +1149,7 @@ TEST("Schuetze: Zielfernrohr liegt bei gezielten Schuessen am Auge und hoeher al
     const game::Ground ground{&hf};
     const game::HumanoidAnimator anim;
     const auto& rig = game::humanoidRig();
-    auto evalAt = [&](game::Action action, game::SkillAnim skill, float at) {
+    auto evalAt = [&](game::Action action, game::AbilityId ability, float at) {
         game::CharacterState s;
         s.pos = {0, ground.height(0, 0), 0};
         s.weapon = uint8_t(game::Weapon::Rifle);
@@ -1157,7 +1157,7 @@ TEST("Schuetze: Zielfernrohr liegt bei gezielten Schuessen am Auge und hoeher al
         s.attackStyle = game::AttackStyle::Rifle;
         s.attackStep = 0;
         s.action = action;
-        s.skillAnim = skill;
+        s.ability = ability;
         s.actionTime = at;
         Pose pose;
         Mat4 root;
@@ -1172,13 +1172,11 @@ TEST("Schuetze: Zielfernrohr liegt bei gezielten Schuessen am Auge und hoeher al
         return std::tuple<Vec3, Vec3, float>{ocular, eye, headRollX};
     };
 
-    const auto [scopeOc, scopeEye, scopeRoll] = evalAt(game::Action::Skill, game::SkillAnim::ScopeShot, 0.35f);
-    const auto [slugOc, slugEye, slugRoll] = evalAt(game::Action::Skill, game::SkillAnim::SlugBlast, 0.18f);
-    const auto [shotOc, shotEye, shotRoll] = evalAt(game::Action::Attack1, game::SkillAnim::None, 0.05f);
-    const auto [hipOc, hipEye, hipRoll] = evalAt(game::Action::Skill, game::SkillAnim::HipFan, 0.18f);
+    const auto [scopeOc, scopeEye, scopeRoll] = evalAt(game::Action::Skill, game::AbilityId::AetherPulse, game::abilityDef(game::AbilityId::AetherPulse).impact);
+    const auto [shotOc, shotEye, shotRoll] = evalAt(game::Action::Attack1, game::AbilityId::None, 0.05f);
+    const auto [hipOc, hipEye, hipRoll] = evalAt(game::Action::Skill, game::AbilityId::ConcussiveField, 0.18f);
 
     CHECK(length(scopeOc - scopeEye) < 0.38f);
-    CHECK(length(slugOc - slugEye) < 0.38f);
     CHECK(length(shotOc - shotEye) < 0.38f);
     CHECK((shotEye.y - shotOc.y) < (hipEye.y - hipOc.y) - 0.12f);
     CHECK(scopeRoll < -0.1f);

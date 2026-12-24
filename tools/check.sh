@@ -14,7 +14,8 @@
 #                               every shader built on Mesa llvmpipe (CPU), dumped and validated with
 #                               glslangValidator (GL 4.5, vertex+fragment linked). The agents' gate.
 #
-# Env: MM_CHECK_DIR (default build-check), CXX (compiler for the syntax pass, default c++).
+# Env: MM_CHECK_DIR (default build-check), CXX (compiler for the syntax pass, default c++),
+#      MM_SMOKE_TIMEOUT (seconds, default 400: a cold model cache on llvmpipe alone needs about 120).
 # All output stays in $MM_CHECK_DIR, so parallel runs in different worktrees don't collide.
 set -uo pipefail
 
@@ -30,7 +31,7 @@ for a in "$@"; do
     --client) CLIENT=full ;;
     --no-render) RENDER=0 ;;
     --static) STATIC=1; RENDER=0 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -38,6 +39,7 @@ done
 WARN="-Wall -Wextra -Wpedantic -Wshadow -Wno-missing-field-initializers"
 GEN=(); command -v ninja >/dev/null && GEN=(-G Ninja)
 LOG="$DIR/check.log"
+SMOKE_TIMEOUT="${MM_SMOKE_TIMEOUT:-400}"
 mkdir -p "$DIR"
 
 fail() { echo "FAIL: $1"; [ -s "$LOG" ] && grep -E "error|Error|FAIL|fehlgeschlagen|warning" "$LOG" | head -60; [ -s "$LOG" ] && echo "(full log: $LOG)"; exit 1; }
@@ -61,7 +63,16 @@ fi
 echo "ok: build (client=$build_client, -Werror)"
 
 # --- 2. unit tests --------------------------------------------------------------------------------
-if ! "$DIR/mm_tests" >"$LOG" 2>&1; then
+test_parts=$(( $(nproc 2>/dev/null || echo 1) > 3 ? 3 : 1 ))
+test_jobs=()
+for ((part = 0; part < test_parts; ++part)); do
+  MM_TEST_PART=$part/$test_parts "$DIR/mm_tests" >"$LOG.$part" 2>&1 &
+  test_jobs+=($!)
+done
+tests_ok=1
+for job in "${test_jobs[@]}"; do wait "$job" || tests_ok=0; done
+cat "$LOG".[0-9] >"$LOG"; rm -f "$LOG".[0-9]
+if [ $tests_ok = 0 ]; then
   grep -A2 -E "^\s*FAIL" "$LOG" | head -60; tail -1 "$LOG"
   echo "FAIL: unit tests (full log: $LOG)"; exit 1
 fi
@@ -74,8 +85,12 @@ if [ "$build_client" = ON ] && [ $RENDER = 1 ]; then
   else
     # shellcheck source=tools/gpu-env.sh
     . tools/gpu-env.sh
-    if timeout 120 "$DIR/mmairpg" --seed 1337 --size 640x360 --frames 5 --no-hud --gl-debug \
-         --screenshot "$DIR/smoke.png" >"$LOG" 2>&1 && ! grep -q "\[GL FEHLER\]" "$LOG"; then
+    timeout "$SMOKE_TIMEOUT" "$DIR/mmairpg" --seed 1337 --size 640x360 --frames 5 --no-hud --gl-debug \
+      --screenshot "$DIR/smoke.png" >"$LOG" 2>&1
+    smoke_status=$?
+    if [ $smoke_status = 124 ]; then
+      echo "FAIL: render smoke test timed out after ${SMOKE_TIMEOUT}s (MM_SMOKE_TIMEOUT)"; exit 1
+    elif [ $smoke_status = 0 ] && ! grep -q "\[GL FEHLER\]" "$LOG"; then
       echo "ok: render smoke test ($(grep -m1 '^OpenGL' "$LOG" | sed 's/.*| //'))"
     else
       grep -E "Fehler|FEHLER|ERROR|error" "$LOG" | grep -vE "libEGL|MESA-LOADER|ZINK" | head -40

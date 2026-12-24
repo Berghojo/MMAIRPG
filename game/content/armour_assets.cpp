@@ -17,6 +17,7 @@ mm::hs::Soup placed(const mm::hs::Soup& local, bool mirrored, const Place& place
     out.p.reserve(local.p.size());
     for (const mm::Vec3& p : local.p) out.p.push_back(place(mirroredIf(mirrored, p)));
     out.idx = local.idx;
+    out.uv = local.uv;
     if (mirrored)
         for (size_t t = 0; t + 2 < out.idx.size(); t += 3) std::swap(out.idx[t + 1], out.idx[t + 2]);
     return out;
@@ -60,7 +61,10 @@ bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int 
     return emitPlaced(S, name, bone, side, roles, [&](mm::Vec3 p) { return wrapAroundLimb(limb, bind.transformPoint(p)); });
 }
 
+constexpr float RAT_HEADGEAR = 1.34f;
+
 bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRoles& roles, float scale) {
+    if (S.rat() && S.carvedBody) scale *= RAT_HEADGEAR;
     return emitPlaced(S, name, S.r.head, 0, roles, [&](mm::Vec3 p) { return S.P(S.r.head, p * scale); });
 }
 
@@ -81,7 +85,7 @@ bool emitHairAsset(Sculptor& S, const std::string& name, float maxY, bool dualBo
         if (dualBoneTail && piece.slot == HAIR) {
             piece.bone2 = S.r.chest;
             piece.ga = S.P(S.r.head, {0.0f, 0.14f, -0.10f});
-            piece.gb = S.P(S.r.chest, {0.0f, 0.04f, -0.14f});
+            piece.gb = S.P(S.r.chest, {0.0f, 0.10f, -0.14f});
             piece.w2a = 0.0f;
             piece.w2b = 0.85f;
         }
@@ -120,6 +124,11 @@ bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strap
         default: return false;
     }
     return emitArmourAsset(S, name, S.r.chest, 0, {material, trimSlot, strapSlot}, 1.0f);
+}
+
+bool emitFittedArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles,
+                           const std::function<mm::Vec3(mm::Vec3)>& ontoBody) {
+    return emitPlaced(S, name, bone, 0, roles, ontoBody);
 }
 
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin,

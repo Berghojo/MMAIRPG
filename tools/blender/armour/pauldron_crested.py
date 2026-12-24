@@ -12,15 +12,18 @@ LODS = [
     {"across": 6, "along": 4, "rim": 0, "rivets": False, "crest": False},
 ]
 
-CAP_RADIUS = 0.096
+CAP_RADIUS = 0.106
 CAP_FRONT_SQUASH = 1.06
 CAP_NECK_ANGLE = -12.0
 CAP_EDGE_ANGLE = 100.0
-EDGE_FLARE = 0.28
+EDGE_FLARE = 0.42
 PLATE = 0.0045
-LAME_TOP, LAME_BOTTOM = -0.006, -0.058
-LAME_RADIUS_TOP, LAME_RADIUS_BOTTOM = 0.098, 0.078
-LAME_SPAN = 85.0
+LAMES = 3
+LAME_TOP, LAME_STEP, LAME_LENGTH = 0.010, 0.041, 0.054
+LAME_RADIUS, LAME_TAPER = 0.104, 0.009
+LAME_FLARE = 0.026
+LAME_POINT = 0.020
+LAME_SPAN = 88.0
 RIM_RADIUS = 0.0042
 RIVET_RADIUS = 0.0045
 
@@ -31,7 +34,7 @@ def smoothstep(a, b, x):
 
 
 def cap_half_width(alpha):
-    tips = 12.0 * math.exp(-((alpha - 58.0) / 14.0) ** 2)
+    tips = 17.0 * math.exp(-((alpha - 58.0) / 14.0) ** 2)
     taper = 56.0 - 12.0 * smoothstep(65.0, CAP_EDGE_ANGLE, alpha) - 8.0 * smoothstep(20.0, CAP_NECK_ANGLE, alpha)
     return taper + tips
 
@@ -70,24 +73,28 @@ def cap_border(samples):
 
 def crest_surface(u, v):
     gamma = (2 * u - 1) * 48.0
-    horns = 0.016 * abs(2 * u - 1) ** 3
+    horns = 0.010 * abs(2 * u - 1) ** 3
     height = 0.008 + horns
     point = cap_point(28.0, gamma, PLATE + height * v)
     tangent = cap_normal(28.0 + 90.0, 0.0)
     return point, tangent
 
 
-def lame_surface(u, v):
-    psi = math.radians((2 * u - 1) * LAME_SPAN)
-    y = LAME_TOP + (LAME_BOTTOM - LAME_TOP) * v
-    r = LAME_RADIUS_TOP + (LAME_RADIUS_BOTTOM - LAME_RADIUS_TOP) * v + 0.008 * smoothstep(0.6, 1.0, v)
-    return (r * math.cos(psi), y, r * math.sin(psi)), (math.cos(psi), 0.25, math.sin(psi))
+def lame_surface(index):
+    def surface(u, v):
+        s = 2 * u - 1
+        psi = math.radians(s * LAME_SPAN)
+        middle = (1 - abs(s)) ** 1.6
+        y = LAME_TOP - LAME_STEP * index - (LAME_LENGTH + LAME_POINT * middle) * v
+        r = LAME_RADIUS - LAME_TAPER * index + LAME_FLARE * v ** 2 * (0.35 + 0.65 * middle)
+        return (r * math.cos(psi), y, r * math.sin(psi)), (math.cos(psi), 0.25, math.sin(psi))
+    return surface
 
 
-def lame_bottom_edge(samples):
+def lame_bottom_edge(index, samples):
     path = []
     for k in range(samples + 1):
-        point, normal = lame_surface(k / samples, 1.0)
+        point, normal = lame_surface(index)(k / samples, 1.0)
         path.append(tuple(p + n * PLATE * 0.5 for p, n in zip(point, normal)))
     return path
 
@@ -96,12 +103,12 @@ def build(lod):
     d = LODS[lod]
     model = Model(lod)
     plates = [shell(cap_surface, d["across"], d["along"], PLATE),
-              shell(lame_surface, d["along"] + 4, max(2, d["along"] // 3), PLATE)]
+              *(shell(lame_surface(i), d["along"] + 4, max(1, d["along"] // 4), PLATE) for i in range(LAMES))]
     model.add("plates", "PRIMARY", plates)
     if not d["rim"]:
         return
     brass = [sweep(RIM_RADIUS, [cap_point(a, g, PLATE * 0.5) for a, g in cap_border(d["along"])], d["rim"]),
-             sweep(RIM_RADIUS * 0.85, lame_bottom_edge(d["along"] + 4), d["rim"])]
+             *(sweep(RIM_RADIUS * 0.85, lame_bottom_edge(i, d["along"] + 4), max(4, d["rim"] - 3)) for i in range(LAMES))]
     if d["crest"]:
         brass.append(shell(crest_surface, d["along"], 2, 0.004))
     if d["rivets"]:

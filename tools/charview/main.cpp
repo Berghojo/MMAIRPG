@@ -5,9 +5,9 @@
 // Used to judge silhouettes, armour stand-off and anatomy without a GPU (agents share one GPU; this runs
 // anywhere, also in CI).
 //
-//   mm_charview [--archetype <0..9> | --look <hex|mensch-w|mensch-m|ratte|automat> | --npc <role>,<variant> | --district <map>,<look>]
+//   mm_charview [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant> | --district <map>,<look>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
-//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -25,6 +25,7 @@
 #include "game/content/humanbody.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/npc_wardrobe.hpp"
+#include "game/sim/anim_layers.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc.hpp"
 
@@ -143,6 +144,12 @@ void writeJointFrame(std::ofstream& f, const char* name, int bone, const Mat4& b
 }
 
 bool writeBodyRig(const game::HumanBody& hb, const std::string& path) { return writeJoints(hb, path, writeJointPosition); }
+bool writeHeadLayout(const game::HumanBody& hb, const std::string& path) {
+    std::ofstream f(path);
+    f << hb.eyeMid.y << ' ' << hb.eyeMid.z << ' ' << hb.sx << ' ' << hb.syUp << ' ' << hb.syLow << ' ' << hb.szFront << ' ' << hb.szBack << '\n';
+    return bool(f);
+}
+
 bool writeBodyFrames(const game::HumanBody& hb, const std::string& path) { return writeJoints(hb, path, writeJointFrame); }
 
 std::vector<Mat4> bodySkinning(const game::HumanBody& hb, const Pose* pose) {
@@ -180,7 +187,7 @@ bool writeBodyObj(const game::Appearance& look, const std::string& path, const P
         f << '\n';
     }
     return bool(f) && bool(linear) && writeBodyParts(body, path + ".parts") && writeBodyWeights(body, path + ".weights") &&
-           writeBodyRig(hb, path + ".bones") && writeBodyFrames(hb, path + ".frames");
+           writeBodyRig(hb, path + ".bones") && writeBodyFrames(hb, path + ".frames") && writeHeadLayout(hb, path + ".head");
 }
 
 int roleOf(const std::string& s) {
@@ -188,6 +195,55 @@ int roleOf(const std::string& s) {
     for (int i = 0; i < 8; ++i)
         if (s == names[i]) return i;
     return std::atoi(s.c_str());
+}
+
+constexpr int MOTION_VIEWS = 4;
+constexpr float MOTION_STEP = 1.0f / 120.0f;
+constexpr float MOTION_ACCEL_RATE = 17.5f;
+
+struct MotionView {
+    float speed = 0, drawn = 0, yawDegrees = 90, from = 0, step = 0, speedBefore = -1;
+    bool parse(const std::string& text) {
+        return std::sscanf(text.c_str(), "%f,%f,%f,%f,%f,%f", &speed, &drawn, &yawDegrees, &from, &step, &speedBefore) >= 5;
+    }
+};
+
+game::CharacterState motionStart(const game::Appearance& look, const MotionView& view) {
+    game::CharacterState s;
+    s.weapon = uint8_t(look.weapon());
+    s.offhand = uint8_t(look.offhand());
+    s.species = look.species;
+    s.weaponDrawn = view.drawn;
+    s.seed = 11;
+    s.velocity = {0, view.speedBefore >= 0 ? view.speedBefore : view.speed};
+    return s;
+}
+
+void stepMotion(game::CharacterState& s, float targetSpeed) {
+    s.velocity.y += (targetSpeed - s.velocity.y) * (1.0f - std::exp(-MOTION_STEP * MOTION_ACCEL_RATE));
+    const float stride = 2.0f * game::actorStepLength(s.velocity.y, game::heavyInHand(s));
+    s.walkPhase = std::fmod(s.walkPhase + s.velocity.y * MOTION_STEP / stride, 1.0f);
+    s.time += MOTION_STEP;
+    game::stepAnimation(s, MOTION_STEP);
+}
+
+std::vector<std::vector<Mat4>> motionFrames(const game::Appearance& look, const Skeleton& skel, const MotionView& view) {
+    constexpr float WARM_UP = 1.0f;
+    game::CharacterState s = motionStart(look, view);
+    const float before = s.velocity.y;
+    for (float t = 0; t < WARM_UP; t += MOTION_STEP) stepMotion(s, before);
+    std::vector<std::vector<Mat4>> frames;
+    float elapsed = 0;
+    for (int v = 0; v < MOTION_VIEWS; ++v) {
+        for (; elapsed < view.from + view.step * float(v) - 1e-4f; elapsed += MOTION_STEP) stepMotion(s, view.speed);
+        Pose pose;
+        Mat4 root;
+        game::HumanoidAnimator().evaluate(s, game::Ground{}, pose, root);
+        pose.rotation.resize(skel.size());
+        frames.emplace_back();
+        computeWorld(skel, pose, Mat4{}, frames.back());
+    }
+    return frames;
 }
 
 }  // namespace
@@ -199,6 +255,8 @@ int main(int argc, char** argv) {
     float zy0 = 0, zy1 = 0;
     bool wire = false, slots = false, posed = false, maskOnly = false, authored = false;
     float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
+    MotionView motion;
+    bool moving = false;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
@@ -239,6 +297,9 @@ int main(int argc, char** argv) {
             float d[4] = {};
             if (std::sscanf(val().c_str(), "%f,%f,%f,%f", &d[0], &d[1], &d[2], &d[3]) == 4)
                 for (int v = 0; v < 4; ++v) yaws[v] = d[v] * PI / 180.0f;
+        } else if (k == "--motion") {
+            moving = motion.parse(val());
+            if (!moving) return std::fprintf(stderr, "--motion braucht mindestens 5 Werte\n"), 2;
         } else if (k == "--mask") maskOnly = true;
         else if (k == "--wire") wire = true;
         else if (k == "--glb") authored = true;
@@ -289,6 +350,14 @@ int main(int argc, char** argv) {
         computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, detail), Mat4{}, world);
         for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
     }
+    std::vector<std::vector<Mat4>> frames;
+    if (moving) frames = motionFrames(look, m.skel, motion);
+    auto setPose = [&](const std::vector<Mat4>& bones) {
+        world = bones;
+        for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
+        posed = true;
+        tris.clear();
+    };
     auto skinned = [&](const MeshData& md, uint32_t i, Vec3& p, Vec3& n) {
         if (!posed || md.skin.empty()) return;
         Vec3 sp{}, sn{};
@@ -328,13 +397,19 @@ int main(int argc, char** argv) {
         }
     };
     const game::CharacterLod& L = m.lods[size_t(std::min(lod, m.lodCount - 1))];
-    for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
-    for (const game::RigidPart& p : m.rigid) {
-        const bool weapon = p.stowBone >= 0 || p.hand != 0;
-        if (weapon && posed) continue;
-        const Mat4 xf = (posed ? world[size_t(p.bone)] : m.inverseBind[size_t(p.bone)].inverse()) * p.local;
-        addMesh(p.lods[0], &xf, p.slot);
-    }
+    auto addCharacter = [&] {
+        for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
+        for (const game::RigidPart& p : m.rigid) {
+            const bool weapon = p.stowBone >= 0 || p.hand != 0;
+            if (weapon && posed && !moving) continue;
+            const bool stowed = moving && p.stowBone >= 0 && motion.drawn < 0.5f;
+            const int bone = stowed ? p.stowBone : p.bone;
+            const Mat4 xf = (posed ? world[size_t(bone)] : m.inverseBind[size_t(bone)].inverse()) * (stowed ? p.stowLocal : p.local);
+            addMesh(p.lods[0], &xf, p.slot);
+        }
+    };
+    if (moving) setPose(frames[0]);
+    addCharacter();
     if (!obj.empty()) {
         std::ofstream f(obj);
         for (const Tri& t : tris)
@@ -351,10 +426,13 @@ int main(int argc, char** argv) {
     for (const Tri& t : tris)
         for (const Vec3& p : t.p) ylo = std::min(ylo, p.y), yhi = std::max(yhi, p.y);
     if (zy1 > zy0) ylo = zy0, yhi = zy1;
-    const int H = size, PW = maskOnly ? size : size / 2 + (zy1 > zy0 ? size / 6 : 0);
+    const int H = size, PW = maskOnly ? size : moving ? size * 3 / 4 : size / 2 + (zy1 > zy0 ? size / 6 : 0);
     const float scale = float(H) * 0.94f / (yhi - ylo), cy = (ylo + yhi) * 0.5f;
     Canvas cv(PW * 4, H);
-    for (int v = 0; v < 4; ++v) raster(cv, v * PW, PW, tris, yaws[v], scale, cy, wire);
+    for (int v = 0; v < 4; ++v) {
+        if (moving) setPose(frames[size_t(v)]), addCharacter();
+        raster(cv, v * PW, PW, tris, moving ? motion.yawDegrees * PI / 180.0f : yaws[v], scale, cy, wire);
+    }
     if (maskOnly)
         for (size_t i = 0; i < cv.c.size(); ++i) cv.c[i] = cv.z[i] > -1e9f ? Vec3{1, 1, 1} : Vec3{};
     std::vector<uint8_t> px(size_t(cv.w) * size_t(cv.h) * 4);

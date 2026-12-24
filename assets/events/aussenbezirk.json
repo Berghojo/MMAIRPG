@@ -1,0 +1,474 @@
+{
+  "events": [
+    {
+      "id": "versorgungswagen",
+      "name": "Versorgungswagen",
+      "map": "aussenbezirk",
+      "announce": "Ein Versorgungswagen braucht Geleit!",
+      "prop": "prop_hay_wagon",
+      "patience": 240,
+      "integrity": 220,
+      "xp": 300,
+      "coins": 55,
+      "sites": [
+        {
+          "at": [
+            -24,
+            24
+          ],
+          "entries": [
+            [
+              -14,
+              16
+            ],
+            [
+              -16,
+              -16
+            ],
+            [
+              6,
+              22
+            ]
+          ],
+          "path": [
+            [
+              0,
+              0
+            ],
+            [
+              -40,
+              -14
+            ],
+            [
+              -90,
+              -22
+            ]
+          ]
+        },
+        {
+          "at": [
+            24,
+            24
+          ],
+          "entries": [
+            [
+              14,
+              16
+            ],
+            [
+              16,
+              -16
+            ],
+            [
+              -6,
+              22
+            ]
+          ],
+          "path": [
+            [
+              0,
+              0
+            ],
+            [
+              40,
+              -2
+            ],
+            [
+              90,
+              6
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "geleit",
+          "text": "Begleite den Wagen",
+          "goal": "escort",
+          "time": 300,
+          "fallback": "zurueck",
+          "waves": [
+            {
+              "progress": 0.25,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 3,
+                  "perExtraMember": 0.5
+                }
+              ]
+            },
+            {
+              "progress": 0.65,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2,
+                  "perExtraMember": 0.5
+                },
+                {
+                  "enemy": "lookout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "zurueck",
+          "text": "Hol die Ladung zurueck",
+          "goal": "hunt",
+          "time": 120,
+          "waves": [
+            {
+              "delay": 0,
+              "enemies": [
+                {
+                  "enemy": "boiler_bruiser",
+                  "count": 1
+                },
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hochzeitstorte",
+      "name": "Die Hochzeitstorte",
+      "map": "aussenbezirk",
+      "announce": "Die Torte muss heil zur Hochzeit!",
+      "patience": 220,
+      "xp": 180,
+      "coins": 40,
+      "prop": "prop_flower_cart",
+      "integrity": 100,
+      "sites": [
+        {
+          "at": [
+            24,
+            24
+          ],
+          "entries": [
+            [
+              14,
+              16
+            ],
+            [
+              16,
+              -16
+            ],
+            [
+              -6,
+              22
+            ]
+          ],
+          "path": [
+            [
+              0,
+              0
+            ],
+            [
+              40,
+              -2
+            ],
+            [
+              90,
+              6
+            ]
+          ]
+        },
+        {
+          "at": [
+            -24,
+            24
+          ],
+          "entries": [
+            [
+              -14,
+              16
+            ],
+            [
+              -16,
+              -16
+            ],
+            [
+              6,
+              22
+            ]
+          ],
+          "path": [
+            [
+              0,
+              0
+            ],
+            [
+              -40,
+              -14
+            ],
+            [
+              -90,
+              -22
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "torte",
+          "text": "Begleite die Torte - nicht rennen",
+          "goal": "escort",
+          "time": 240,
+          "gentle": true
+        }
+      ]
+    },
+    {
+      "id": "nickerchen",
+      "name": "Mittagsschlaf",
+      "map": "aussenbezirk",
+      "announce": "Pssst! Der Kutscher macht Mittagsschlaf.",
+      "patience": 220,
+      "xp": 200,
+      "coins": 40,
+      "prop": "prop_hay_wagon",
+      "sites": [
+        {
+          "at": [
+            -24,
+            24
+          ],
+          "entries": [
+            [
+              -14,
+              16
+            ],
+            [
+              -16,
+              -16
+            ],
+            [
+              6,
+              22
+            ]
+          ]
+        },
+        {
+          "at": [
+            24,
+            24
+          ],
+          "entries": [
+            [
+              12,
+              10
+            ],
+            [
+              12,
+              -12
+            ],
+            [
+              -10,
+              12
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "wache",
+          "text": "Lass niemanden den Kutscher wecken",
+          "goal": "hold",
+          "time": 150,
+          "amount": 45,
+          "waves": [
+            {
+              "delay": 8,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "delay": 30,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2
+                },
+                {
+                  "enemy": "lookout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "karrenflucht_land",
+      "name": "Karren auf Abwegen",
+      "map": "aussenbezirk",
+      "announce": "Die Handkarren rollen ins Feld!",
+      "patience": 220,
+      "xp": 160,
+      "coins": 35,
+      "prop": "prop_cargo_handcart",
+      "sites": [
+        {
+          "at": [
+            -24,
+            24
+          ],
+          "entries": [
+            [
+              -14,
+              16
+            ],
+            [
+              -16,
+              -16
+            ],
+            [
+              6,
+              22
+            ]
+          ],
+          "objectives": [
+            [
+              -10,
+              0
+            ],
+            [
+              0,
+              12
+            ],
+            [
+              10,
+              -6
+            ],
+            [
+              -4,
+              -10
+            ]
+          ]
+        },
+        {
+          "at": [
+            24,
+            24
+          ],
+          "entries": [
+            [
+              12,
+              10
+            ],
+            [
+              12,
+              -12
+            ],
+            [
+              -10,
+              12
+            ]
+          ],
+          "objectives": [
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              12
+            ],
+            [
+              -6,
+              -14
+            ],
+            [
+              8,
+              -8
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "fangen",
+          "text": "Fang die ausgebuexten Karren",
+          "goal": "collect",
+          "time": 100,
+          "flee": 3.5
+        }
+      ]
+    },
+    {
+      "id": "gurkendieb",
+      "name": "Der Gurkendieb",
+      "map": "aussenbezirk",
+      "announce": "Haltet den Gurkendieb!",
+      "patience": 220,
+      "xp": 180,
+      "coins": 35,
+      "sites": [
+        {
+          "at": [
+            -24,
+            24
+          ],
+          "entries": [
+            [
+              0,
+              0
+            ]
+          ],
+          "objectives": [
+            [
+              -30,
+              -12
+            ],
+            [
+              -6,
+              18
+            ],
+            [
+              14,
+              -8
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "jagd",
+          "text": "Fang den Gurkendieb",
+          "goal": "chase",
+          "time": 75,
+          "alias": "Gurkendieb",
+          "waves": [
+            {
+              "delay": 0,
+              "enemies": [
+                {
+                  "enemy": "lookout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

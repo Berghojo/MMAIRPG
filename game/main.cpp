@@ -32,6 +32,7 @@ struct Args {
     std::string simulate;
     std::string enemy;
     std::string enemyMotion;
+    std::string event;
     float enemySeconds = -1;
     float warmUpSeconds = 0;
     bool visitPatrol = false;
@@ -44,6 +45,8 @@ struct Args {
     int travelLift = -1;
     int insideBuilding = -1;
     int upstairsBuilding = -1;
+    std::string savePath;
+    bool noSave = false;
 };
 
 /** Baked textures: --assets, else next to the executable, else the build tree that produced it. */
@@ -64,6 +67,8 @@ void usage() {
         "mmairpg [optionen]\n"
         "  --seed <zahl|text>        Weltseed\n"
         "  --name <name>             Spielername\n"
+        "  --spielstand <datei>      Fortschritt dort laden und speichern (Standard: Benutzerdatenordner)\n"
+        "  --ohne-speichern          Fortschritt weder laden noch speichern\n"
         "  --class <klasse>          bollwerk|feldscher|klinge|schuetze (Standard klinge)\n"
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 180,55)\n"
@@ -100,18 +105,23 @@ void usage() {
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
+        "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
-        "  --kunststil <A|B|C|D>     Bildstil (im Spiel F4 schaltet weiter): A Grounded (Standard), B Stylized PBR,\n"
-        "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric\n"
+        "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"
+        "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
+        "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
-        "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder mensch-w|mensch-m|ratte|automat (nackt)\n"
+        "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w (nackt), /FRISUR oder /BART dahinter\n"
+        "  --gezogen                 Figuren der Schau halten ihre Waffen in der Hand\n"
+        "  --volk <name>             Klassenfiguren als dieses Volk (Namen wie bei --look), in ihrer Ausruestung\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
         "  --belichtung <x>          feste Belichtung statt Augenanpassung (vergleichbare Bilder), 0 = automatisch\n"
         "  --licht <spieltest|voll>  Spieltest-Licht (Standard): nur Umgebungslicht und Albedo, ohne Sonne, Schatten, SSAO,\n"
@@ -119,6 +129,7 @@ void usage() {
         "  --studio                  neutrales Fotostudio: einfarbiger Hintergrund, festes Licht von der Kamera aus, ohne Gelaende,\n"
         "                            Stadt, Wasser, Nebel und Effekte (Figurenvergleich, tools/concept_compare.sh)\n"
         "  --glb-figuren             alte generierte glb-Figuren statt des modellierten Koerpers mit Blender-Ruestung\n"
+        "  --miene <name>            haelt alle Gesichter: ruhig, blinzeln, laecheln, zorn, schmerz, reden, blick\n"
         "  --turnaround              Showcase-Figuren in der Pose der Konzeptblaetter: Arme ausgestreckt, ohne Waffen\n"
         "  --armwinkel <grad>        Turnaround-Pose: Arme so weit vom Koerper abgespreizt (Standard 43, T-Pose 90)\n"
         "  --beinwinkel <grad>       Turnaround-Pose: Beine so weit gespreizt (Standard 2.9)\n"
@@ -126,10 +137,31 @@ void usage() {
         "  --ellbogen <grad>         Turnaround-Pose: Ellbogen so weit gebeugt (Standard 0)\n"
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
+        "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
+        "  --bildfolge               Die --showcase-Figur in allen fuenf Faehigkeiten, je vier Phasen (mit --studio)\n"
+        "  --faehigkeiten-debug      Wege, Trefferflaechen, Wirkradien und Zeitmarken laufender Faehigkeiten anzeigen\n"
         "  --no-hud");
+}
+
+std::filesystem::path savePathFor(const Args& args, bool headless) {
+    if (args.noSave || args.game.studio) return {};
+    if (!args.savePath.empty()) return args.savePath;
+    const bool trial = headless || args.showcase >= 0 || !args.simulate.empty() || !args.enemy.empty() || !args.armour.empty();
+    return trial ? std::filesystem::path() : game::defaultSavePath();
+}
+
+game::FacePose heldFace(const std::string& name) {
+    if (name == "blinzeln") return {.blink = 1};
+    if (name == "laecheln") return {.squint = 0.2f, .smile = 1, .browRaise = 0.3f};
+    if (name == "zorn") return {.squint = 0.4f, .frown = 1};
+    if (name == "schmerz") return {.squint = 0.95f, .jaw = 0.4f, .frown = 1};
+    if (name == "reden") return {.jaw = 0.8f, .browRaise = 0.4f};
+    if (name == "blick") return {.gazeYaw = 0.3f, .gazePitch = 0.1f};
+    if (name != "ruhig") std::fprintf(stderr, "unbekannte Miene %s, nehme ruhig\n", name.c_str());
+    return {};
 }
 
 Args parse(int argc, char** argv) {
@@ -151,12 +183,15 @@ Args parse(int argc, char** argv) {
             const unsigned long n = std::strtoul(v.c_str(), &end, 10);
             a.game.seed = (end && *end == 0) ? uint32_t(n) : mm::hashString(v);
         } else if (k == "--name") a.game.name = val();
+        else if (k == "--spielstand") a.savePath = val();
+        else if (k == "--ohne-speichern") a.noSave = true;
         else if (k == "--class") {
             const std::string v = val();
             if (!game::parseClass(v, a.game.playerClass)) {
                 std::fprintf(stderr, "Unbekannte Klasse '%s' (bollwerk|feldscher|klinge|schuetze)\n", v.c_str());
                 std::exit(2);
             }
+            a.game.playerChosen = true;
         } else if (k == "--figuren-lod") {
             const std::string v = val();
             if (!game::parseLodPixels(v, a.game.characterLod)) {
@@ -176,6 +211,7 @@ Args parse(int argc, char** argv) {
                 std::exit(2);
             }
             sexGiven = true;
+            a.game.playerChosen = true;
         } else if (k == "--bots") a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
         else if (k == "--party-size") a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
@@ -212,6 +248,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--gegner") a.enemy = val();
         else if (k == "--streife") a.visitPatrol = true;
+        else if (k == "--ereignis") a.event = val();
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -224,13 +261,20 @@ Args parse(int argc, char** argv) {
             a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
         }
         else if (k == "--look") a.game.showcaseLook = val();
+        else if (k == "--gezogen") a.game.showcaseDrawn = true;
+        else if (k == "--volk") a.game.showcasePeople = val();
         else if (k == "--ohne-figur") a.game.showcaseHidden = true;
         else if (k == "--belichtung") a.game.fixedExposure = std::max(0.0f, float(std::atof(val().c_str())));
         else if (k == "--studio") a.game.studio = true;
         else if (k == "--licht" && i + 1 < argc) a.game.playtestLighting = std::string(argv[++i]) != "voll";
         else if (k == "--glb-figuren") a.game.glbCharacters = true;
+        else if (k == "--miene") a.game.facePose = heldFace(val());
         else if (k == "--turnaround") a.game.turnaroundPose = true;
         else if (k == "--nackt") a.game.showcaseNaked = true;
+        else if (k == "--set") {
+            const std::string name = val();
+            if (!game::parseClassSet(name, a.game.classSet)) std::fprintf(stderr, "Unbekanntes Set: %s\n", name.c_str());
+        }
         else if (k == "--ruestung") {
             const std::string v = val();
             if (v == "alt" || v == "alternativ") a.game.armorTier = 1;
@@ -242,6 +286,14 @@ Args parse(int argc, char** argv) {
             }
         }
         else if (k == "--waffe-legendaer") a.game.showcaseLegendaryWeapons = true;
+        else if (k == "--bildfolge") a.game.abilityStoryboard = true;
+        else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
+        else if (k == "--entwicklung") {
+            int ranks[game::EVOLUTION_DIRECTIONS] = {0, 0, 0};
+            std::sscanf(val().c_str(), "%d/%d/%d", &ranks[0], &ranks[1], &ranks[2]);
+            for (int& rank : ranks) rank = std::clamp(rank, 0, game::EVOLUTION_RANKS);
+            a.game.evolution = game::buildOf(ranks[0], ranks[1], ranks[2]);
+        }
         else if (k == "--faehigkeit") {
             int key = 0;
             std::sscanf(val().c_str(), "%d,%f", &key, &a.game.showcaseSkillTime);
@@ -257,7 +309,7 @@ Args parse(int argc, char** argv) {
             const std::string v = val();
             const int style = mm::findArtStyle(v == "concept" ? "konzept" : v);
             if (style < 0) {
-                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D, standard|konzept)\n", v.c_str());
+                std::fprintf(stderr, "Unbekannter Bildstil '%s' (A|B|C|D|E|F|G|H, standard|konzept|aetherhaven|messing|handgemalt)\n", v.c_str());
                 std::exit(2);
             }
             a.game.artStyle = style;
@@ -309,6 +361,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
+    args.game.savePath = savePathFor(args, headless);
     if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
         std::filesystem::create_directories(args.dumpShaders);
 #ifdef _WIN32
@@ -351,6 +404,10 @@ int main(int argc, char** argv) {
             return 2;
         }
         if (enemyFight) game.autoplay(true);
+        if (!args.event.empty() && !game.startEventNearby(args.event)) {
+            std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
+            return 2;
+        }
         if (args.simulate == "dungeon" || args.simulate == "boss") {
             game.startDungeon(args.simulate == "boss", args.raidBoss);
             game.autoplay(true);

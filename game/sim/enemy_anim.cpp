@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 
 #include "engine/core/vecmath.hpp"
 #include "game/sim/anim_layers.hpp"
@@ -736,6 +737,59 @@ PoseFn poseFunction(SkillAnim anim) {
     }
 }
 }  // namespace
+
+const SkillAnimTiming& skillAnimTiming(SkillAnim anim) {
+    static const auto table = [] {
+        std::array<SkillAnimTiming, size_t(SkillAnim::Total)> timing{};
+        auto set = [&](SkillAnim which, float release, float dash, float length) { timing[size_t(which)] = {release, dash, length}; };
+        set(SkillAnim::EnemyAlert, 0.45f, 0, 1.0f);
+        set(SkillAnim::EnemySpawn, 0.9f, 0, 1.25f);
+        set(SkillAnim::ClawSwipe, 0.3f, 0, 0.75f);
+        set(SkillAnim::Pounce, 0.38f, 0.35f, 1.15f);
+        set(SkillAnim::ScrapToss, 0.42f, 0, 0.9f);
+        set(SkillAnim::SignalLob, 0.52f, 0, 1.05f);
+        set(SkillAnim::TrapPlant, 0.65f, 0, 1.15f);
+        set(SkillAnim::HeavySwing, 0.55f, 0, 1.15f);
+        set(SkillAnim::BoilerSlam, 0.95f, 0, 1.75f);
+        set(SkillAnim::SteamCharge, 0.85f, 0.55f, 1.95f);
+        set(SkillAnim::SteamVent, 0.85f, 0, 1.75f);
+        set(SkillAnim::PistonRoar, 0.8f, 0, 1.9f);
+        set(SkillAnim::CannonVolley, 0.9f, 0, 2.1f);
+        set(SkillAnim::ScrapMagnet, 1.1f, 0, 2.1f);
+        set(SkillAnim::Overpressure, 1.7f, 0, 2.8f);
+        set(SkillAnim::SporePuff, 0.75f, 0, 1.35f);
+        set(SkillAnim::ReedLash, 0.55f, 0, 1.15f);
+        set(SkillAnim::EyeBolt, 0.55f, 0, 1.05f);
+        set(SkillAnim::RootDrink, 1.6f, 0, 2.5f);
+        set(SkillAnim::GauntletSweep, 0.65f, 0, 1.35f);
+        set(SkillAnim::LanternRain, 1.1f, 0, 2.3f);
+        set(SkillAnim::RootGrasp, 1.2f, 0, 2.2f);
+        set(SkillAnim::FurnaceBreath, 1.0f, 0, 2.3f);
+        set(SkillAnim::ForgeRain, 1.2f, 0, 2.5f);
+        set(SkillAnim::Overheat, 0.5f, 0, 3.0f);
+        set(SkillAnim::SwordCleave, 0.42f, 0, 0.95f);
+        set(SkillAnim::HexCast, 0.60f, 0, 1.15f);
+        set(SkillAnim::ShieldBash, 0.50f, 0, 1.05f);
+        set(SkillAnim::WardRaise, 0.75f, 0, 1.55f);
+        set(SkillAnim::StaffVerdict, 1.5f, 0, 2.6f);
+        set(SkillAnim::BarrierBreak, 0.35f, 0, 2.4f);
+        set(SkillAnim::RopeLash, 0.50f, 0, 1.10f);
+        set(SkillAnim::HookThrow, 0.70f, 0, 1.40f);
+        set(SkillAnim::Vault, 0.26f, 0.55f, 1.15f);
+        set(SkillAnim::WingDive, 0.80f, 0.45f, 1.75f);
+        set(SkillAnim::GliderCrash, 0.40f, 0, 2.6f);
+        set(SkillAnim::PistonPunch, 0.60f, 0, 1.30f);
+        set(SkillAnim::SignalCall, 0.80f, 0, 1.75f);
+        set(SkillAnim::StaffSweep, 0.55f, 0, 1.25f);
+        set(SkillAnim::Broadside, 1.10f, 0, 2.5f);
+        set(SkillAnim::Blink, 0.50f, 0, 1.05f);
+        set(SkillAnim::Rewind, 1.20f, 0, 2.1f);
+        set(SkillAnim::HourStrike, 1.05f, 0, 2.2f);
+        set(SkillAnim::VoidLance, 0.55f, 0, 1.15f);
+        return timing;
+    }();
+    return table[std::min(size_t(anim), table.size() - 1)];
+}
 
 SkillPose enemySkillPose(SkillAnim anim, float sec) {
     SkillPose p;

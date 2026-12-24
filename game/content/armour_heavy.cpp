@@ -44,6 +44,8 @@ struct Dome {
 
 }  // namespace
 
+constexpr float HEAVY_GUARD_SCALE = 1.34f;
+
 void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> sizes, bool winged) {
     const HumanoidRig& r = S.r;
     for (int s = 0; s < 2; ++s) {
@@ -52,7 +54,7 @@ void heavyPauldrons(Sculptor& S, int slot, int trimSlot, std::array<float, 2> si
         const float sx = s == 0 ? 1.0f : -1.0f;
         const int ua = r.upperArm[size_t(s)];
         if (emitArmourAsset(S, "pauldron_heavy", ua, s, {slot, trimSlot, trimSlot}, size)) {
-            if (winged) emitArmourAsset(S, "pauldron_wing", ua, s, {slot, trimSlot, trimSlot}, size);
+            if (winged) emitArmourAsset(S, "pauldron_guard", r.shoulder[size_t(s)], s, {slot, trimSlot, trimSlot}, HEAVY_GUARD_SCALE);
             continue;
         }
         hs::Soup plate, trim;
@@ -262,10 +264,61 @@ void plateBelt(Sculptor& S, const Loft& lf, float t, float out, int bone, int be
     emit(S, bone, trimSlot, std::move(trim));
 }
 
+void blendWith(const Sculptor& S, Sculptor::Modelled& piece, int bone, float share) {
+    piece.bone2 = bone;
+    piece.w2a = piece.w2b = share;
+    piece.ga = S.P(S.r.neck, {0, 0, 0}), piece.gb = S.P(S.r.head, {0, 0, 0});
+}
+
+Vec3 clearOfSkin(const Sculptor& S, Vec3 p, Vec3 outward) {
+    constexpr float CLEARANCE = 0.004f;
+    constexpr int STEPS = 8;
+    if (!S.mh) return p;
+    for (int step = 0; step < STEPS; ++step) {
+        const float distance = S.mh->field.sample(p, 0xffffffffu, 1.0f);
+        if (distance >= CLEARANCE) break;
+        p = p + outward * (CLEARANCE - distance);
+    }
+    return p;
+}
+
+Vec3 ontoYoke(const Sculptor& S, const Loft& chestLoft, float ringY, float out, Vec3 p) {
+    constexpr float NOMINAL_RADIUS = 0.16f, SHOULDER = 0.20f;
+    constexpr float NECK_RADIUS = 0.098f, NECK_DEPTH = 0.96f, NECK_BASE_DROP = 0.012f, FRONT_FULLNESS = 0.55f;
+    const float a = std::atan2(p.x, p.z), height = std::sqrt(p.x * p.x + p.z * p.z) - NOMINAL_RADIUS;
+    const Vec3 outward = chestLoft.dir(a);
+    if (p.y <= 0.0f) return chestLoft.point(ringY + p.y, a, out + height);
+    const Vec3 chestRing = chestLoft.point(ringY, a, out);
+    const Vec3 neckBase = S.P(S.r.neck, {0, -NECK_BASE_DROP, 0});
+    const Vec3 neckRing = neckBase + Vec3{std::sin(a) * NECK_RADIUS, 0, std::cos(a) * NECK_RADIUS * NECK_DEPTH};
+    if (p.y >= SHOULDER) {
+        const Vec3 along = S.P(S.r.neck, {0, p.y - SHOULDER - NECK_BASE_DROP, 0}) - neckBase;
+        return clearOfSkin(S, neckRing + along + outward * height, normalize(outward + Vec3{0, 1, 0}));
+    }
+    const float v = p.y / SHOULDER, quarter = v * PI * 0.5f;
+    const float side = std::fabs(std::sin(a)), fullness = FRONT_FULLNESS + (1.0f - FRONT_FULLNESS) * side;
+    const float rise = v + (std::sin(quarter) - v) * fullness, inward = v + (1.0f - std::cos(quarter) - v) * fullness;
+    const Vec3 flat{chestRing.x + (neckRing.x - chestRing.x) * inward, chestRing.y + (neckRing.y - chestRing.y) * rise,
+                    chestRing.z + (neckRing.z - chestRing.z) * inward};
+    const Vec3 normal = normalize(outward * std::cos(quarter) + Vec3{0, 1, 0} * std::sin(quarter));
+    return clearOfSkin(S, flat + normal * height, normal);
+}
+
+void heavyYoke(Sculptor& S, const Loft& chestLoft, float ringY, float out, int slot, int trimSlot) {
+    const MaterialRoles roles{slot, trimSlot, trimSlot};
+    const auto onto = [&](Vec3 p) { return ontoYoke(S, chestLoft, ringY, out, p); };
+    constexpr float COLLAR_CHEST_SHARE = 0.7f;
+    emitFittedArmourAsset(S, "gorget_yoke", S.r.chest, roles, onto);
+    const size_t firstCollarPart = S.modelled.size();
+    emitFittedArmourAsset(S, "gorget_collar", S.r.neck, roles, onto);
+    for (size_t i = firstCollarPart; i < S.modelled.size(); ++i) blendWith(S, S.modelled[i], S.r.chest, COLLAR_CHEST_SHARE);
+}
+
 void heavyChest(Sculptor& S, const Loft& lf, float yc, float out, const Loft& pl, float pBot, float pOut, int chest, int spine, int slot,
                 int trimSlot) {
     const MaterialRoles roles{slot, trimSlot, trimSlot};
     const bool chestModelled = emitLoftArmourAsset(S, "cuirass_boiler", chest, roles, lf, yc, 0.16f, out);
+    heavyYoke(S, lf, yc + HEAVY_BREASTPLATE_TOP, out, slot, trimSlot);
     const bool bandsModelled = emitLoftArmourAsset(S, "plackart_heavy", spine, roles, pl, pBot, 0.16f, pOut);
     if (chestModelled && bandsModelled) return;
     hs::Soup trim, glow, plate;

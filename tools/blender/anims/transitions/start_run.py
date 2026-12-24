@@ -1,4 +1,4 @@
-"""Idle to run: the upper body rocks back, falls into a forward lean with a small overshoot and settles.
+"""Idle to run: a two-frame coil, then the upper body throws itself forward ahead of the legs and settles.
 
 The clip is played additively over the locomotion blend (first frame = reference), so it only carries the authored
 motion; the arm swing and the legs come from the run cycle. Run: python -I tools/blender/anims/transitions/start_run.py
@@ -10,17 +10,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mm_transition as mt
 
-ROCK_BACK_SPINE = -0.05
-ROCK_BACK_CHEST = -0.04
+ROCK_BACK_SPINE = -0.03
+ROCK_BACK_CHEST = -0.02
 ROCK_BACK_ELBOW = -0.12
-LEAN_SPINE = 0.10
-LEAN_CHEST = 0.06
-LEAN_HEAD = -0.05
+LEAN_SPINE = 0.20
+LEAN_CHEST = 0.11
+LEAN_HEAD = -0.16
 SETTLE_SPINE = 0.03
 
-KEY_ROCK = 0.10
-KEY_LEAN = 0.26
-KEY_SETTLE = 0.50
+KEY_ROCK = 0.03
+KEY_LEAN = 0.17
+KEY_SETTLE = 0.43
 
 
 def author():

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -23,6 +24,7 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
@@ -32,12 +34,16 @@
 #include "game/enemy_view.hpp"
 #include "game/pbr_assets.hpp"
 #include "game/world_stream.hpp"
+#include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
+#include "game/sim/save_game.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"     // HUD look
+#include "game/sim/training_arena.hpp"
+#include "game/ui/evolution_menu.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
@@ -53,7 +59,7 @@ struct GameOptions {
     /** VRAM budget of the material textures in MiB (largest mips are dropped until it fits); -1 = from the preset. */
     int textureBudgetMB = -1;
     mm::Quality quality = mm::Quality::High;
-    int artStyle = 4;
+    int artStyle = 7;
     MapId startMap = MapId::Innenstadt;
     int lightsDemo = 0;
     double walkerStartSeconds = -1;
@@ -62,12 +68,16 @@ struct GameOptions {
     ClassId playerClass = ClassId::Klinge;
     /** Sex of the local player's class look. */
     Sex playerSex = Sex::Female;
+    bool playerChosen = false;
+    std::filesystem::path savePath;
     /** Character detail: triangle budgets per LOD and the screen heights (px) at which the LODs switch. */
     CharacterLodPolicy characterLod;
     /** Group members including the player (1..5); empty seats are filled with bots. */
     int partySize = PARTY_SIZE;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
     std::string showcaseLook;
+    bool showcaseDrawn = false;  // --gezogen: the showcase figures hold their weapons
+    std::string showcasePeople;  // --volk: the class figures as this race (names as for showcaseLook)
     bool showcaseHidden = false;
     float fixedExposure = 0.0f;
     bool studio = false;
@@ -81,12 +91,17 @@ struct GameOptions {
     float turnaroundArmForwardDegrees = 0.0f;
     float turnaroundElbowDegrees = 0.0f;
     float turnaroundLeanDegrees = 0.0f;
+    std::optional<FacePose> facePose;
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
+    ClassSet classSet = ClassSet::Messing;
     int armorTier = 0;
     bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
     float showcaseSkillTime = -1.0f;
+    bool abilityDebug = false;
+    AbilityBuild evolution;
+    bool abilityStoryboard = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)
@@ -111,6 +126,7 @@ public:
     void setFlyCamera(float dx, float altitude, float dz, float yawDeg, float pitchDeg, float fovDeg = 65.0f);
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
+    bool startEventNearby(const std::string& id);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
     void debugFlight(bool on) { debugFlight_ = on; }
@@ -165,12 +181,14 @@ private:
         StowReach reach = StowReach::None;  // holster of the main weapon (draw animation)
         mm::Skeleton skel;                  // the archetype's fitted humanoid skeleton
         std::vector<mm::Mat4> inverseBind;
+        FaceRig face;
     };
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
     static void addRigidPart(Model& model, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
+    FacePose faceOf(const Actor& a) const;
     void updateCamera(float dt);
     void spawnEffects();
     void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
@@ -226,10 +244,42 @@ private:
     void installHeroBuild(const HeroBuild& build);
     void drawHeroMenu(int w, int h);
     int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
-    bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == sim_->player().id && int(archetypeOf(a)) == heroModelLook_; }
+    bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
+    WorldSim& shownSim();
+    const WorldSim& shownSim() const;
+    void changeStage(std::unique_ptr<TrainingArena> arena);
+    float freeWay(const mm::Vec3& from, const mm::Vec3& direction, float distance) const;
+    float roomiestYaw(const mm::Vec3& at) const;
+    void openEvolution();
+    void closeEvolution();
+    bool updateEvolution(mm::Input& in);
+    void readEvolutionMouse(mm::Input& in);
+    void askForEvolution(const std::vector<EvolutionRequest>& requests);
+    void showPlannedAbility();
+    void updateArena(float dt);
+    void aimPreviewCamera(float dt);
+    void drawEvolution(int w, int h);
+    void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);
+    void drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L);
+    void drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L);
+    void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
+    void drawFloatingTexts(const hud::Kit& K);
+    EvolutionMenu evolutionMenu_;
+    std::unique_ptr<TrainingArena> arena_;
+    TrainingPlace arenaPlace_;
+    std::pair<int, AbilityBuild> rehearsed_{-1, {}};
+    mm::Vec3 previewFocus_;
+    float previewDistance_ = 12.5f;
+    float evolutionTime_ = 0, evolutionHp_ = 0;
+    float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
     HeroMenu heroMenu_;
     HeroLoadouts heroLoadouts_;
+    SaveFile save_;
+    float saveTimer_ = 0;
+    void openSave();
+    void applySavedOutfit();
+    void storeSave();
     std::unique_ptr<HeroModelBuilder> heroBuilder_;
     std::array<mm::MeshRegion, 2> heroBanks_{};
     size_t heroBank_ = 0;
@@ -280,8 +330,16 @@ private:
     void drawProgressHud(const hud::Kit& K, int w, int h);
     void drawRewardToasts(const hud::Kit& K, int h);
     void drawQuestTracker(const hud::Kit& K, int w);
+    float drawEventTracker(const hud::Kit& K, int w, float y);
+    void drawEventMarkers(const hud::Kit& K);
+    void submitEventProps();
     void drawAnnouncement(const hud::Kit& K, int w, int h);
     void addTelegraphMarkers();
+    void addAbilityEffects(float dt);
+    void showStoryboard(const Actor& performer);
+    void showFrozenAbility(const Actor& a);
+    EffectAnchor effectAnchor(const Actor& a) const;
+    mm::Vec3 groundUp(const mm::Vec3& pos) const;
     void switchMap(MapId target, int arrivalElevator);
     void applyAuthoredMap();
     void rebuildNpcsForMap();
@@ -296,11 +354,12 @@ private:
     mm::Vec3 transitRideOffset(const ElevatorSite& e) const;
     void addDungeon(const mm::Vec3& cam);  // game/dungeon_view.cpp
     void buildDungeonView();
+    void anchorDungeon();
     void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
     void addLightsDemo(const mm::Vec3& cam);
     void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
-    bool wearsHeroColours(const Actor& a) const { return a.id == sim_->player().id && int(archetypeOf(a)) == heroRecolourLook_; }
+    bool wearsHeroColours(const Actor& a) const { return a.id == shownSim().player().id && int(archetypeOf(a)) == heroRecolourLook_; }
     const Look& lookOf(const Actor& a) const {
         if (wearsHeroModel(a)) return heroMaterials_;
         return wearsHeroColours(a) ? heroRecoloured_ : looks_[size_t(archetypeOf(a))];
@@ -332,8 +391,8 @@ private:
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::MaterialArrays undercity;
-        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal;
-        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0;
+        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint, faceRelief, headPaint;
+        int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0, facePaintLayers = 0, faceReliefLayers = 0, headPaintLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
     std::array<float, CHARACTER_LAYERS> scannedCharacterTile_{};
@@ -375,7 +434,7 @@ private:
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;
     ProjectileModels projectileModels_;
     // undercity: merged static meshes + fx pieces inside / of the lift headframe; props updated every frame
-    std::vector<mm::DynamicInstance> dungeonStatic_, dungeonSurface_;
+    std::vector<mm::DynamicInstance> dungeonStatic_;
     std::vector<size_t> dungeonLive_;
     std::vector<mm::DynamicInstance> dynamic_;
     std::vector<mm::Vec3> demoLamps_;                 // lamp post feet
@@ -390,6 +449,16 @@ private:
         float gravity;
     };
     std::vector<Spark> sparks_;
+    struct LiveEffect {
+        AbilityId ability;
+        AbilityBuild build;
+        int marker;
+        int trigger;
+        float age;
+        EffectAnchor anchor;
+        mm::Vec3 from;
+    };
+    std::vector<LiveEffect> liveEffects_;
     struct FlashLight {
         mm::Vec3 pos;
         float radius;
@@ -440,12 +509,12 @@ private:
     std::vector<mm::Mat4> partScratch_;  // world matrices of the rigid parts of the character being drawn
     float frameDt_ = 0;
     void hitStop(int actorId, float seconds);
-    float hours_ = 16.5f, timeScale_ = 1;
+    float hours_ = 9.5f, timeScale_ = 1;
     bool hudVisible_ = true, profiler_ = false;
     // HUD feedback (seconds left): refused skill key (not ready), a charge just came back, refused dodge (Energie)
     std::array<float, SKILL_SLOTS> skillDenied_{}, skillReadyFlash_{};
-    std::array<int, SKILL_SLOTS> lastCharges_{};  // charges seen last frame (valid once chargesKnown_)
-    bool chargesKnown_ = false;
+    std::array<bool, SKILL_SLOTS> lastReady_{};  // ready last frame (valid once readyKnown_)
+    bool readyKnown_ = false;
     // skill icons (game/content/skill_icons.*): baked for the current HUD scale, rebuilt if it changes
     std::unique_ptr<mm::Texture> icons_;
     IconAtlas iconAtlas_;  // cell layout only (pixels dropped after upload)

@@ -1,11 +1,24 @@
-# Running streams: status (2026-12-02)
+# Running streams: status (2026-12-22)
 
-The unfinished WIP commits from the previous handoff (`5fcdb5c`, `e838342`, `266c2fe`) have been completed, verified
-with unit tests, shader validation, and screenshots, together with vertical multi-storey skylines and the steam boost
-traversal mechanic.
+All streams are merged into `master`; none is running. The sections per stream below record what each delivered up to
+2026-12-02, the next section what came after. Open work across streams is collected in `docs/TODO.md`.
 
 Rules for every stream: read CLAUDE.md; no code comments; German user strings and test names; build plus
 `mm_tests` green before each commit.
+
+## Since 2026-12-02
+
+- **Districts** (`feat/districts`, `feat/organic-walled-cities`): all seven rebuilt from `tools/districts/*.py` at
+  3.6 x 3.6 km with curved avenues, perimeter walls, courtyard alleys, doors and roof stairs. About 76,000 buildings,
+  all enterable and lit inside. This replaced the earlier `sprawl.py` / `skybridges.py` layouts described below.
+- **Doors** (`game/sim/doors.*`): swinging leaves, E to toggle, bots and townsfolk open them, collision while closed.
+- **Flight** (`feat/flight`): turnable steam flight with bank and pitch pose, ceilings, own camera distance and FOV.
+- **Animation** (`feat/animation`, `feat/anim-transitions`): CC0 Quaternius clips on the humanoid rig (`clip_anim.*`),
+  hand-authored start and stop clips; draw reach, heavy swings and dual finishers stay procedural.
+- **Combat**: perfect-dodge counter, skill and dodge buffering, hit-stop, projectile impacts, scope aim.
+- **Townsfolk**: populated bubble around every player, 1000 by default.
+- **Renderer**: art style E "Cyberpunk Overdrive" (SSR, GTAO, wide bloom, puddles), the default. Not yet measured with
+  `tools/bench.sh` or judged on a real GPU.
 
 ## World (`feat/visual-world`)
 
@@ -78,7 +91,7 @@ Done:
 
 Open:
 
-- **More detailed houses** with an LOD chain: not started.
+- **More detailed houses** with an LOD chain per module: facades were rebuilt since, the LOD chain is not started.
 - `assets/maps/*/navmesh.bin` files are generated locally and stay untracked.
 
 ## Armour (`feat/model-armour`)

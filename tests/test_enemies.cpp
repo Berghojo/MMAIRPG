@@ -169,14 +169,14 @@ TEST("Gegner: Modelle haben drei Stufen, das Skelett und bleiben im Dreiecksbudg
 }
 
 TEST("Gegner: jede Animation ist stetig, endlich und endet neutral") {
-    for (int k = int(game::SkillAnim::Count) + 1; k < int(game::SkillAnim::Total); ++k) {
+    for (int k = int(game::SkillAnim::None) + 1; k < int(game::SkillAnim::Total); ++k) {
         const auto anim = game::SkillAnim(k);
         const auto& tm = game::skillAnimTiming(anim);
         CHECK(tm.release > 0 && tm.impact() < tm.length);
         const float step = 1.0f / 120.0f;
-        game::SkillPose last = game::skillPose(anim, 0);
+        game::SkillPose last = game::enemySkillPose(anim, 0);
         for (float t = step; t < tm.length; t += step) {
-            const game::SkillPose p = game::skillPose(anim, t);
+            const game::SkillPose p = game::enemySkillPose(anim, t);
             for (auto field : {&game::SkillPose::spinePitch, &game::SkillPose::rFwd, &game::SkillPose::lFwd, &game::SkillPose::drop, &game::SkillPose::hop}) {
                 CHECK(std::isfinite(p.*field));
                 CHECK(std::abs((p.*field) * p.weight - (last.*field) * last.weight) < 0.75f);
@@ -594,7 +594,7 @@ TEST("Gegner: Aschenkriecher setzt vier Beine, ohne sie zu dehnen oder zu rutsch
         last = now;
     }
     CHECK(slip < 0.004f);
-    for (int k = int(game::SkillAnim::Count) + 1; k < int(game::SkillAnim::Total); ++k) {
+    for (int k = int(game::SkillAnim::None) + 1; k < int(game::SkillAnim::Total); ++k) {
         game::CharacterState act;
         act.action = game::Action::Skill;
         act.skillAnim = game::SkillAnim(k);

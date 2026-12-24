@@ -14,6 +14,7 @@ CHILD_JOINT = {"shoulder": "upperarm", "upperarm": "forearm", "forearm": "hand",
 TORSO_SHARE = 0.5
 TORSO_BAND = 0.02
 RAY_EPSILON = 1e-7
+EDGE_TOLERANCE = 1e-6
 STROKE_SPACING = 0.006
 FACING_EDGES = (-0.05, 0.5)
 GROOVE_REACH = 3.0
@@ -101,7 +102,7 @@ class Surface:
         q = np.cross(s, e1)
         v = (q @ direction) * inverse
         t = (e2 * q).sum(1) * inverse
-        hit = valid & (u >= 0) & (v >= 0) & (u + v <= 1)
+        hit = valid & (u >= -EDGE_TOLERANCE) & (v >= -EDGE_TOLERANCE) & (u + v <= 1 + EDGE_TOLERANCE)
         return hit, t, u, v, direction
 
     def surface_point(self, origin, direction, k, t, u, v):

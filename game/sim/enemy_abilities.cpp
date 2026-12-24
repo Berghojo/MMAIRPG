@@ -229,8 +229,8 @@ void WorldSim::releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbi
         case EnemyAbilityKind::Vault: vault(a, ability); break;
         case EnemyAbilityKind::Blink: blink(a); break;
         case EnemyAbilityKind::Rewind: rewind(a, ability); break;
-        case EnemyAbilityKind::Leap: startDash(a, a.enemy.aim - here, length(a.enemy.aim - here), std::max(ability.travel, 0.05f), -1, 0); break;
-        case EnemyAbilityKind::Charge: startDash(a, heading(a.anim.yaw), ability.distance, std::max(ability.travel, 0.05f), -1, 0); break;
+        case EnemyAbilityKind::Leap: shove(a, a.enemy.aim - here, length(a.enemy.aim - here), std::max(ability.travel, 0.05f)); break;
+        case EnemyAbilityKind::Charge: shove(a, heading(a.anim.yaw), ability.distance, std::max(ability.travel, 0.05f)); break;
         case EnemyAbilityKind::Summon:
             for (int k = 0; k < ability.count; ++k) {
                 const float angle = a.anim.yaw + (float(k) - 0.5f * float(ability.count - 1)) * 1.5f + 0.4f;
@@ -414,11 +414,11 @@ void WorldSim::afflict(Actor& target, float slow, float slowTime, float knockbac
         target.fx.slow = std::max(target.fx.slowTime > 0 ? target.fx.slow : 0.0f, slow);
         target.fx.slowTime = std::max(target.fx.slowTime, slowTime);
     }
-    if (std::abs(knockback) < 0.05f || target.castSkill >= 0) return;
+    if (std::abs(knockback) < 0.05f || target.ability.active()) return;
     const Vec2 away = flat(target.anim.pos) - from;
     const float distance = length(away);
     const float metres = knockback > 0 ? knockback : std::min(-knockback, std::max(0.0f, distance - PULL_STOP));
-    if (metres > 0.05f) startDash(target, knockback > 0 ? away : away * -1.0f, metres, KNOCK_SECONDS, -1, 0);
+    if (metres > 0.05f) shove(target, knockback > 0 ? away : away * -1.0f, metres, KNOCK_SECONDS);
 }
 
 }  // namespace game

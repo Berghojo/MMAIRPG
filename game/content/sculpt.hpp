@@ -1,6 +1,7 @@
 #pragma once
 // Internal to the character generator: signed distance shapes, layers and the sculptor that
 // turns an Appearance into layered SDF surfaces (see characters.cpp for meshing).
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -168,6 +169,8 @@ struct Face {
     static Face of(const Appearance& a, const Physique& ph);
 };
 
+constexpr float NO_HEADWEAR_RIM = 1.0f;
+
 class Sculptor {
 public:
     explicit Sculptor(const Appearance& a);
@@ -199,6 +202,14 @@ public:
         std::vector<mm::hs::Soup> fartherLods;
         bool handMade() const { return !fartherLods.empty(); }
     };
+    /** The head comes from assets/models/heads (carved_head.hpp); its anatomy stays as an invisible proxy. */
+    bool carvedHead = false;
+    /** Tail, claws or plates come from assets/models/bodies (carved_body.hpp). */
+    bool carvedBody = false;
+    /** Head-local height above which headwear covers the hair (negative: all of it) and how that edge tilts with depth. */
+    float headwearRim = NO_HEADWEAR_RIM, headwearRimTilt = 0;
+    bool faceMasked = false;
+    bool openHood = false;
     static constexpr float ARMOUR_CREASE = 54.0f;
     std::vector<Modelled> modelled;
     std::array<const GarmentAsset*, EQ_COUNT> garments{};
@@ -218,7 +229,7 @@ public:
     Vec3 P(int bone, Vec3 l) const;  // bone-local point -> bind pose (head: scaled by headScale, or fitted to `mh`)
     Vec3 D(int bone, Vec3 d) const { return normalize(B[I(bone)].transformDir(d)); }
     float hs(int bone) const { return bone == r.head ? headScale : 1.0f; }
-    bool human() const { return look.species == Species::Human; }
+    bool human() const { return hasHumanBody(look.species); }
     bool rat() const { return look.species == Species::Ratfolk; }
     bool automaton() const { return look.species == Species::Automaton; }
 
@@ -296,6 +307,8 @@ public:
     /** Point on the head surface (head-local), searching inwards from `p + dir * 0.03`; `onLayer` = layer to hit. */
     Vec3 headSurface(int onLayer, Vec3 p, Vec3 dir);
     void automatonChassis();
+    void automatonHead();
+    void ratFaceDetails();
     void prosthetics();
     /** Zusatzglied: spine mount plus claw arm, steam tail or manipulator (rigid, weights blended for sway). */
     void extraLimb(int model);
@@ -328,10 +341,13 @@ bool emitHeadArmourAsset(Sculptor& S, const std::string& name, const MaterialRol
 bool emitHairAsset(Sculptor& S, const std::string& name, float maxY = 1e9f, bool dualBoneTail = false);
 bool emitHeadwearAsset(Sculptor& S, Headwear head, int material, int trimSlot, int strapSlot);
 bool emitBackAsset(Sculptor& S, Back back, int material, int trimSlot, int strapSlot);
+bool emitFittedArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles,
+                           const std::function<mm::Vec3(mm::Vec3)>& ontoBody);
 bool emitLoftArmourAsset(Sculptor& S, const std::string& name, int bone, const MaterialRoles& roles, const Loft& loft, float axisOrigin, float nominalRadius,
                          float lift);
 
 constexpr float NOMINAL_LIMB_RADIUS = 0.05f;
+constexpr float HEAVY_BREASTPLATE_TOP = 0.10f;
 
 /** Moves a point authored around the nominal limb onto `limb`: same axis position and angle, same height above the
  * surface (the nominal cylinder of NOMINAL_LIMB_RADIUS there, the limb's real radius here). */

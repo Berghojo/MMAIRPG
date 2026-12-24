@@ -1,0 +1,674 @@
+{
+  "events": [
+    {
+      "id": "marktueberfall",
+      "name": "Ueberfall auf den Markt",
+      "map": "innenstadt",
+      "announce": "Die Rostbuben pluendern den Markt!",
+      "patience": 240,
+      "integrity": 160,
+      "xp": 260,
+      "coins": 45,
+      "sites": [
+        {
+          "at": [
+            -44,
+            80
+          ],
+          "entries": [
+            [
+              24,
+              14
+            ],
+            [
+              -28,
+              16
+            ],
+            [
+              20,
+              -18
+            ]
+          ],
+          "objectives": [
+            [
+              -16,
+              -6
+            ],
+            [
+              -4,
+              -6
+            ],
+            [
+              -14,
+              10
+            ]
+          ]
+        },
+        {
+          "at": [
+            -28,
+            395
+          ],
+          "entries": [
+            [
+              24,
+              -16
+            ],
+            [
+              -30,
+              14
+            ],
+            [
+              6,
+              28
+            ]
+          ],
+          "objectives": [
+            [
+              22,
+              14
+            ],
+            [
+              -9,
+              -11
+            ],
+            [
+              -18,
+              -4
+            ]
+          ]
+        },
+        {
+          "at": [
+            420,
+            -84
+          ],
+          "entries": [
+            [
+              -26,
+              14
+            ],
+            [
+              24,
+              -20
+            ],
+            [
+              0,
+              28
+            ]
+          ],
+          "objectives": [
+            [
+              12,
+              16
+            ],
+            [
+              19,
+              8
+            ],
+            [
+              -8,
+              -18
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "halten",
+          "text": "Schuetze die Marktstaende",
+          "goal": "defend",
+          "time": 240,
+          "waves": [
+            {
+              "delay": 0,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 3,
+                  "perExtraMember": 0.5
+                }
+              ]
+            },
+            {
+              "delay": 35,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2,
+                  "perExtraMember": 0.5
+                },
+                {
+                  "enemy": "lookout",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "delay": 80,
+              "enemies": [
+                {
+                  "enemy": "boiler_bruiser",
+                  "count": 1
+                },
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rohrbruch",
+      "name": "Geborstene Dampfleitung",
+      "map": "innenstadt",
+      "announce": "Eine Dampfleitung ist geborsten!",
+      "prop": "prop_water_pump_fountain",
+      "patience": 200,
+      "xp": 220,
+      "coins": 40,
+      "sites": [
+        {
+          "at": [
+            16,
+            232
+          ],
+          "entries": [
+            [
+              22,
+              8
+            ],
+            [
+              -22,
+              -6
+            ],
+            [
+              4,
+              -26
+            ]
+          ],
+          "objectives": [
+            [
+              -9,
+              7
+            ],
+            [
+              12,
+              6
+            ],
+            [
+              0,
+              -12
+            ]
+          ]
+        },
+        {
+          "at": [
+            -92,
+            272
+          ],
+          "entries": [
+            [
+              24,
+              -10
+            ],
+            [
+              -20,
+              -14
+            ],
+            [
+              6,
+              22
+            ]
+          ],
+          "objectives": [
+            [
+              -12,
+              4
+            ],
+            [
+              10,
+              8
+            ],
+            [
+              2,
+              -14
+            ]
+          ]
+        },
+        {
+          "at": [
+            20,
+            -505
+          ],
+          "entries": [
+            [
+              26,
+              6
+            ],
+            [
+              -26,
+              10
+            ],
+            [
+              2,
+              26
+            ]
+          ],
+          "objectives": [
+            [
+              -12,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              0,
+              14
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "ventile",
+          "text": "Schliesse die drei Ventile",
+          "goal": "valves",
+          "time": 150,
+          "waves": [
+            {
+              "delay": 8,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2,
+                  "perExtraMember": 0.5
+                }
+              ]
+            },
+            {
+              "delay": 45,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2,
+                  "perExtraMember": 0.5
+                },
+                {
+                  "enemy": "lookout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suppendieb",
+      "name": "Der Suppendieb",
+      "map": "innenstadt",
+      "announce": "Haltet den Dieb! Er hat die Suppe!",
+      "patience": 220,
+      "xp": 180,
+      "coins": 35,
+      "sites": [
+        {
+          "at": [
+            -44,
+            80
+          ],
+          "entries": [
+            [
+              -16,
+              -6
+            ]
+          ],
+          "objectives": [
+            [
+              14,
+              -4
+            ],
+            [
+              10,
+              14
+            ],
+            [
+              -14,
+              12
+            ],
+            [
+              -16,
+              -6
+            ]
+          ]
+        },
+        {
+          "at": [
+            -28,
+            395
+          ],
+          "entries": [
+            [
+              -18,
+              -4
+            ]
+          ],
+          "objectives": [
+            [
+              20,
+              12
+            ],
+            [
+              2,
+              22
+            ],
+            [
+              -16,
+              4
+            ],
+            [
+              -9,
+              -11
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "jagd",
+          "text": "Fang den Suppendieb",
+          "goal": "chase",
+          "time": 75,
+          "alias": "Suppendieb",
+          "waves": [
+            {
+              "delay": 0,
+              "enemies": [
+                {
+                  "enemy": "lookout",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "karrenflucht",
+      "name": "Die Karren sind los",
+      "map": "innenstadt",
+      "announce": "Die Handkarren machen sich selbststaendig!",
+      "patience": 220,
+      "xp": 160,
+      "coins": 35,
+      "prop": "prop_cargo_handcart",
+      "sites": [
+        {
+          "at": [
+            -44,
+            80
+          ],
+          "entries": [
+            [
+              24,
+              14
+            ],
+            [
+              -28,
+              16
+            ],
+            [
+              20,
+              -18
+            ]
+          ],
+          "objectives": [
+            [
+              -12,
+              -6
+            ],
+            [
+              0,
+              -6
+            ],
+            [
+              -10,
+              10
+            ],
+            [
+              12,
+              4
+            ]
+          ]
+        },
+        {
+          "at": [
+            420,
+            -84
+          ],
+          "entries": [
+            [
+              24,
+              14
+            ],
+            [
+              -28,
+              16
+            ],
+            [
+              20,
+              -18
+            ]
+          ],
+          "objectives": [
+            [
+              12,
+              16
+            ],
+            [
+              19,
+              8
+            ],
+            [
+              -8,
+              -18
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "fangen",
+          "text": "Fang die ausgebuexten Karren",
+          "goal": "collect",
+          "time": 100,
+          "flee": 3.5
+        }
+      ]
+    },
+    {
+      "id": "automat",
+      "name": "Der Automat ist abgelaufen",
+      "map": "innenstadt",
+      "announce": "Der Strassenautomat braucht Schwung!",
+      "patience": 220,
+      "xp": 150,
+      "coins": 30,
+      "prop": "prop_steam_boiler_unit",
+      "sites": [
+        {
+          "at": [
+            16,
+            232
+          ],
+          "entries": [
+            [
+              24,
+              14
+            ],
+            [
+              -28,
+              16
+            ],
+            [
+              20,
+              -18
+            ]
+          ]
+        },
+        {
+          "at": [
+            -92,
+            272
+          ],
+          "entries": [
+            [
+              24,
+              -10
+            ],
+            [
+              -20,
+              -14
+            ],
+            [
+              6,
+              22
+            ]
+          ]
+        },
+        {
+          "at": [
+            20,
+            -505
+          ],
+          "entries": [
+            [
+              26,
+              6
+            ],
+            [
+              -26,
+              10
+            ],
+            [
+              2,
+              26
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "huepfen",
+          "text": "Huepf ihn wieder auf",
+          "goal": "jump",
+          "time": 90,
+          "amount": 15,
+          "waves": [
+            {
+              "delay": 12,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suppe",
+      "name": "Die Suppe darf nicht anbrennen",
+      "map": "innenstadt",
+      "announce": "Die Koechin braucht Ruhe zum Ruehren!",
+      "patience": 220,
+      "xp": 200,
+      "coins": 40,
+      "prop": "prop_noodle_stall",
+      "sites": [
+        {
+          "at": [
+            -28,
+            395
+          ],
+          "entries": [
+            [
+              24,
+              14
+            ],
+            [
+              -28,
+              16
+            ],
+            [
+              20,
+              -18
+            ]
+          ]
+        },
+        {
+          "at": [
+            420,
+            -84
+          ],
+          "entries": [
+            [
+              24,
+              14
+            ],
+            [
+              -28,
+              16
+            ],
+            [
+              20,
+              -18
+            ]
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "ruehren",
+          "text": "Halte die Pluenderer von der Suppe fern",
+          "goal": "hold",
+          "time": 150,
+          "amount": 45,
+          "waves": [
+            {
+              "delay": 5,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "delay": 30,
+              "enemies": [
+                {
+                  "enemy": "junk_snatcher",
+                  "count": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

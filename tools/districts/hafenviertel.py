@@ -9,6 +9,7 @@ from mmworld.terrain import Terrain, fbm_2d, smoothstep
 from mmworld.transit_sites import TransitPlan, lift, station
 
 from .common import (
+    prop_outline,
     banners_along,
     build_perimeter_wall,
     clipped_street,
@@ -16,13 +17,16 @@ from .common import (
     furnish_park,
     furnish_plaza_life,
     furnish_street_ambient,
+    gate_roads,
     lamps_along,
     landmark,
+    monument,
     place_grove,
     plaza_planters,
     poly_circle,
     quay,
     ring_grove,
+    showpiece_square,
     water,
 )
 
@@ -30,6 +34,7 @@ BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
 URBAN = (-1320.0, -1320.0, 1320.0, 1320.0)
 CORE = (-320.0, -320.0, 320.0, 320.0)
 KAI_Y = 2.4
+WHALE_X, WHALE_Z = -6.0, 217.5
 SEA_Y = 0.0
 
 
@@ -81,18 +86,11 @@ def _quarter_style(x, z, style, crown, k):
     return ("harbor", "civic", "baroque")[k % 3], ("turret", "cupola", "dome")[k % 3]
 
 
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=7.0, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 1.5, z - pad_r - 1.5, x + pad_r + 1.5, z + pad_r + 1.5))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
-
-
 def _node_near(d, nodes, xz):
     return min(nodes, key=lambda n: math.hypot(d.nodes[n][0] - xz[0], d.nodes[n][2] - xz[1]))
+
+
+HILL_GATE = [(0.0, -1290.0, 0.0)]
 
 
 def build():
@@ -131,7 +129,7 @@ def build():
         if z < float(shore_z(x)) + 10.0:
             crest_pts.append((x, z))
     build_perimeter_wall(d, crest_pts, height=22.0, thick=7.0, material="ashlar", tower_spacing=240.0,
-                         gates=[(0.0, -1290.0, 0.0)])
+                         gates=HILL_GATE)
 
     bw_w = [(-1210.0, float(shore_z(-1210.0)) + 10.0), (-1120.0, 480.0), (-800.0, 750.0), (-410.0, 865.0), (-150.0, 880.0)]
     bw_e = [(1210.0, float(shore_z(1210.0)) + 10.0), (1120.0, 490.0), (800.0, 760.0), (410.0, 870.0), (150.0, 880.0)]
@@ -145,6 +143,9 @@ def build():
     plaza(d, markt, market_y, rim="ashlar")
     d.prop("fountain", 5, 190, 0.0, market_y)
     d.prop("market_gazebo", -14, 186, 0.2, market_y)
+    d.prop("whale_skeleton", WHALE_X, WHALE_Z, 0.0, market_y)
+    d.add_footprint(prop_outline("whale_skeleton", WHALE_X, WHALE_Z, 0.0))
+    d.keep_clear.append((WHALE_X - 10.0, WHALE_Z - 4.0, WHALE_X + 10.0, WHALE_Z + 4.0))
     for k, (sx, sz) in enumerate(((-12, 172), (18, 174), (22, 202), (-16, 204))):
         d.prop("stall", sx, sz, k * 1.3, market_y)
         d.poi("stall", (sx, market_y, sz), k * 1.3)
@@ -155,10 +156,12 @@ def build():
     plaza(d, adm_plaza, adm_y, rim="ashlar")
     d.prop("fountain", -8, -320, 0.0, adm_y)
 
-    furnish_park(d, 620.0, -640.0, 115.0, 85.0, ("tree_coastal", "conifer", "tree_c"), ("bush_coastal", "bush_wild"))
-    furnish_park(d, -640.0, -720.0, 105.0, 80.0, ("tree_coastal", "conifer"), ("bush_coastal", "planter_iron"))
 
     d.nav_edge(lift_node, _node_near(d, kai.nodes, (-195.0, float(shore_z(-195.0)) - 10.0)), 3.0)
+
+    squares = [
+        showpiece_square(d, "trade_exchange", 95.0, -225.0, 0.0, material="flagstone", rim="ashlar"),
+    ]
 
     web_streets = []
     for ci, off in enumerate(range(70, 1290, 56)):
@@ -193,12 +196,17 @@ def build():
         d.prop("harbor_gantry_crane", gx, float(shore_z(gx)) - 2.5, 0.0, KAI_Y)
     for dx_a in (-640.0, -280.0, 340.0, 700.0):
         d.prop("drydock_arch", dx_a, float(shore_z(dx_a)) + 2.0, 0.0, KAI_Y)
-    for mx_m, mz_m in ((-640, -540), (640, -540), (-260, -340), (260, -340)):
-        _place_monument(d, "maritime_signal_mast", float(mx_m), float(mz_m), 0.2, pad_r=5.5)
-    for mx_a, mz_a in ((-420, -460), (420, -460), (-780, -680), (780, -680)):
-        _place_monument(d, "airship_mooring_mast", float(mx_a), float(mz_a), 0.3, pad_r=5.8)
-    _place_monument(d, "bell_campanile", 65.0, -460.0, 0.0, pad_r=5.5)
-    _place_monument(d, "statue_colossus", 0.0, -760.0, 0.0, pad_r=7.0, scale=(1.25, 1.25, 1.25))
+    web_streets += gate_roads(d, HILL_GATE, centre=(0.0, -360.0))
+    for mx, mz, kind in (
+        (-300, -170, "tide_clock"), (430, -250, "tide_clock"),
+        (-640, -540, "maritime_signal_mast"), (640, -540, "maritime_signal_mast"), (260, -340, "maritime_signal_mast"),
+        (-420, -460, "airship_mooring_mast"), (780, -680, "airship_mooring_mast"), (65, -460, "bell_campanile"),
+        (0, -760, "statue_colossus"), (-140, 70, "net_drying_rack"), (190, 60, "net_drying_rack"), (-420, 40, "net_drying_rack"),
+        (450, 40, "net_drying_rack"),
+    ):
+        monument(d, kind, float(mx), float(mz))
+    furnish_park(d, 620.0, -640.0, 115.0, 85.0, ("tree_coastal", "conifer", "tree_c"), ("bush_coastal", "bush_wild"))
+    furnish_park(d, -640.0, -720.0, 105.0, 80.0, ("tree_coastal", "conifer"), ("bush_coastal", "planter_iron"))
 
     landmark(d, "zollhaus", -48, 188, math.pi / 2, 5, 4, 8, "civic", "office", y=market_y, doors=[("front", 2, 0)], sign="fabric_blue",
              chimneys=2, dormers=True, crown="dome", arcade=True)
@@ -246,6 +254,10 @@ def build():
     furnish_plaza_life(d, markt, market_y, theme="harbor")
     furnish_plaza_life(d, adm_plaza, adm_y, theme="harbor")
 
+    for outline, level in squares:
+        plaza_planters(d, outline, level, ("planter_iron", "bush_coastal"), inset=2.4)
+        furnish_plaza_life(d, outline, level, theme="harbor")
+
     furnish_street_ambient(d, all_streets, theme="harbor", arch_every=78.0, accent_every=36.0)
 
     grove = [(x, z, sc) for x, z, sc in ring_grove(0.0, -480.0, 120.0, 1180.0, 560, phase=0.3) if z < float(shore_z(x)) - 22.0]
@@ -253,7 +265,7 @@ def build():
 
     for k, (ax, az, ay) in enumerate((
         (-140, 320, 95), (160, -140, 118), (-520, 280, 112), (540, 290, 116),
-        (-740, -520, 134), (740, -520, 136), (0, -820, 142),
+        (-740, -520, 134), (740, -520, 136), (0, -820, 164),
     )):
         d.prop("airship", ax, az, k * 1.4, ay, "deco", scale=(1.15, 1.15, 1.15))
 

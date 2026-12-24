@@ -191,6 +191,8 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
   return tint;
 }
 
+const float PAINT_MIP_BIAS = 4.0;
+
 void main() {
   if (u_isCharacterPass == 0 && u_cameraCutaway.w > 0.0 && v_world.y > u_cameraCutaway.y - 0.95) {
     vec3 seg = u_cameraCutaway.xyz - u_camPos.xyz;
@@ -210,6 +212,7 @@ void main() {
   PbrMaterial mat = u_pbrMat[inst.meta.y];
 
   vec4 bc = texture(u_pbrBaseColor, v_uv);
+  if (style.flatPaint > 0.0 && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS).rgb, style.flatPaint);
   float alpha = bc.a * mat.baseColor.a * v_color.a;
   if (mat.alphaMode == 1u) {
     float sharpened = (alpha - mat.emissiveCutoff.w) / max(fwidth(alpha), 1e-4) + mat.emissiveCutoff.w;
@@ -295,6 +298,17 @@ void main() {
   s.N = Nw;
   s.emissive = emissive;
   s.translucency = 0.0;
+
+  if (handPainted() && mat.shadingModel != 3u) {
+    s.N = facetNormal(N, v_world, style.facet);
+    vec3 painted, paintedFill;
+    shadePainted(s, v_world, 0.0, painted, paintedFill);
+    painted += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, max(s.rough, 0.6), 0.0);
+    o_direct = vec4(painted, 1.0);
+    o_ambient = vec4(paintedFill, 1.0);
+    o_gbuf = vec4(s.N, max(s.rough, 0.6));
+    return;
+  }
 
   if (u_isCharacterPass == 0 && mat.shadingModel < 3u) {
     float camD = length(u_camPos.xyz - v_world);

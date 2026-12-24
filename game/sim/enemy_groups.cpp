@@ -12,6 +12,7 @@ constexpr float PROBE_STEP = 1.0f;
 constexpr float PROBE_RISE = 0.55f;
 constexpr float PROBE_BODY = 0.65f;
 constexpr float PROBE_HEIGHT = 1.8f;
+constexpr float DRY_MARGIN = 0.25f;
 constexpr float PROBE_SHOVE = 0.12f;
 constexpr float BOUNDS_MARGIN = 12.0f;
 constexpr float LIFT_CALM = 40.0f;
@@ -90,7 +91,7 @@ bool WorldSim::groundStep(Vec2 to, float& floor, float radius) const {
         next = ground_.height(to.x, to.y, floor);
         if (city_ && city_->blocked(to.x, to.y, radius)) return false;
     }
-    if (std::abs(next - floor) > PROBE_RISE || map_->water.covers(to, next)) return false;
+    if (std::abs(next - floor) > PROBE_RISE || map_->water.covers(to, next - DRY_MARGIN)) return false;
     floor = next;
     return true;
 }
@@ -128,7 +129,9 @@ void WorldSim::placeMembers(EnemyGroup& g) {
         const int row = files ? (a.enemy.rank + 1) / 2 : a.enemy.rank;
         const float side = !files || a.enemy.rank == 0 ? 0.0f : a.enemy.rank % 2 ? -FILE_OFFSET : FILE_OFFSET;
         const Vec3& spot = trailPoint(g.trail, float(row) * RANK_SPACING * g.width);
-        a.home = flat(spot) + Vec2{g.heading.y, -g.heading.x} * (side * g.width);
+        const Vec2 beside = flat(spot) + Vec2{g.heading.y, -g.heading.x} * (side * g.width);
+        float floor = spot.y;
+        a.home = groundStep(beside, floor, PROBE_BODY) ? beside : flat(spot);
         a.enemy.homeFloor = spot.y;
         a.enemy.homeYaw = std::atan2(g.heading.x, g.heading.y);
     }

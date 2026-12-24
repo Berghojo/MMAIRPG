@@ -12,9 +12,10 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from mm_garment import LODS, TORSO_REGION, Hole, belt, belt_buckle, export_sculpt, finished, hanging, hanging_binding, jacket, \
-    stand_collar, symmetric
+    symmetric
 from mm_kit import arguments
 from mm_sculpt import smoothstep
+from scarf import add_scarf
 
 NAME = "klinge_leathers"
 SLUG, CLASS = "leathers", "klinge"
@@ -24,13 +25,13 @@ LEATHER = 0.005
 PANEL_WIDTH = 0.34
 FITS = {
     "sculpt_m": SimpleNamespace(neck=Hole((0.0, 0.055), (0.084, 0.088), 1.5, 0.4), hem=0.9, panel_top=1.0,
-                                panel_hem=0.44, belt=(0.97, 1.04)),
+                                panel_hem=0.44, scarf_y=1.515, belt=(0.97, 1.04)),
     "sculpt_f": SimpleNamespace(neck=Hole((0.0, 0.063), (0.082, 0.086), 1.521, 0.4), hem=0.91, panel_top=1.01,
-                                panel_hem=0.46, belt=(0.98, 1.04)),
+                                panel_hem=0.46, scarf_y=1.53, belt=(0.98, 1.04)),
     "glb_m": SimpleNamespace(neck=Hole((0.0, 0.0), (0.082, 0.082), 1.555, 0.3), hem=0.93, panel_top=1.04,
-                             panel_hem=0.52, belt=(1.01, 1.07)),
+                             panel_hem=0.52, scarf_y=1.56, belt=(1.01, 1.07)),
     "glb_f": SimpleNamespace(neck=Hole((0.0, 0.0), (0.076, 0.078), 1.555, 0.3), hem=0.93, panel_top=1.04,
-                             panel_hem=0.52, belt=(1.01, 1.07)),
+                             panel_hem=0.52, scarf_y=1.56, belt=(1.01, 1.07)),
 }
 
 
@@ -65,10 +66,7 @@ def build(g, lod, settings, body, fit):
     g.add(lod, "belt", "LEATHER", belt(g.ref, *fit.belt, settings["ring"], 0.034), ("pelvis", "spine"))
     if lod < 2:
         g.add(lod, "buckle", "TRIM", belt_buckle(g.ref, 0.5 * (fit.belt[0] + fit.belt[1]), 0.042, 0.036, 0.042), ("pelvis", "spine"))
-    collar_rows, collar_cols = settings["collar"]
-    scarf = stand_collar(fit.neck, max(collar_rows, 2), max(collar_cols, 8), 0.052, 0.014, 0.0, 0.018, thickness=0.012,
-                         back_rise=0.0)
-    g.add(lod, "scarf", "CLOTH2", symmetric(scarf), ("neck", "chest", "shoulder"))
+    add_scarf(g, lod, fit.neck.centre[1], fit.scarf_y, 0.42, (0.215, 0.115, 0.17), 0.021)
 
 
 def make(g, key, lods):

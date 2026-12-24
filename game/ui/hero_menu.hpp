@@ -28,6 +28,10 @@ public:
     Appearance appearance(int look) const { return wearArmour(base_[size_t(look)], armour_[size_t(look)], colours_[size_t(look)]); }
     const PieceColourSet& pieceColours(int look) const { return colours_[size_t(look)]; }
     bool recoloured(int look) const { return colours_[size_t(look)] != base_[size_t(look)].pieceColours; }
+    bool altered(int look, int slot) const {
+        return armour_[size_t(look)][size_t(slot)] != base_[size_t(look)].equipment[size_t(slot)] ||
+               colours_[size_t(look)][size_t(slot)] != base_[size_t(look)].pieceColours[size_t(slot)];
+    }
     bool put(int look, int slot, int item);
     bool putColour(int look, int slot, int channel, int value);
 

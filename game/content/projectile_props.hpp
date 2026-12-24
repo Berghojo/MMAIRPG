@@ -13,37 +13,27 @@ namespace game {
 
 enum class ProjectileProp : uint8_t {
     None,
-    Anchor,
-    SteamBolt,
-    HealVial,
-    AcidVial,
-    MistCanister,
-    ValveCanister,
-    ThrownCleaver,
-    Grenade,
     Slug,
+    ClockworkDrone,
+    DroneNest,
+    HealingBeacon,
     Count
 };
 
 struct PropSpec {
     ProjectileProp prop = ProjectileProp::None;
     float scale = 1.0f;
-    /** Radians turned per metre flown (shots) or per second (lobs). */
+    /** Radians turned per metre flown. */
     float spin = 0.0f;
     mm::Vec3 spinAxis{0, 0, 1};
 };
 
-/** Asset path below modelAssetDir(), e.g. "props/harpoon_anchor.mmm"; nullptr for None. */
+/** Asset path below modelAssetDir(), e.g. "props/rifle_slug.mmm"; nullptr for None. */
 const char* propAssetPath(ProjectileProp p);
-/** The prop of a projectile a party member's class skill `skill` fired (-1: a basic-attack shot). */
-PropSpec shotProp(ClassId cls, int skill);
-/** The prop thrown by a Lob skill; `ticking` is a lasting area (the heal mist), whose canister then rests on the ground. */
-PropSpec lobProp(ClassId cls, int skill, bool ticking);
+/** The prop of a projectile: basic rifle shots fly as slugs (skill -1), abilities fire pure Aether. */
+PropSpec shotProp(int skill);
 /** Slot colours of a prop (only METAL, TRIM, LEATHER and GLOW are used). */
 std::array<SlotMaterial, SLOT_COUNT> propPalette(ProjectileProp p);
 /** Placement: local +Z along `yaw` (about +Y) and `pitch` (positive: up), spun by `angle` about `spec.spinAxis`. */
 mm::Mat4 propTransform(const PropSpec& spec, mm::Vec3 pos, float yaw, float pitch, float angle);
-/** A lob arc from `from` to `to` at progress 0..1: position and pitch of its velocity. */
-void lobArc(mm::Vec3 from, mm::Vec3 to, float t, mm::Vec3& pos, float& pitch);
-
 }  // namespace game

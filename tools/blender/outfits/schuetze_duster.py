@@ -25,7 +25,7 @@ CLOTH = 0.006
 FRONT_GAP = (0.16, 0.56)
 BACK_GAP = 0.24
 FITS = {
-    "sculpt_m": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.055), (0.088, 0.092), 1.475, 0.45), wrist_at=0.93,
+    "sculpt_m": SimpleNamespace(waist=1.0, neck=Hole((0.0, 0.062), (0.094, 0.084), 1.488, 0.34), wrist_at=0.93,
                                 body_ease=0.014, sleeve_ease=0.009, hem=0.26, split_top=0.80, lapel_top=1.41),
     "sculpt_f": SimpleNamespace(waist=1.01, neck=Hole((0.0, 0.063), (0.086, 0.09), 1.496, 0.45), wrist_at=0.93,
                                 body_ease=0.016, sleeve_ease=0.009, hem=0.26, split_top=0.80, lapel_top=1.43),
@@ -75,7 +75,7 @@ def build(g, lod, settings, body, fit):
           ("pelvis", "spine"))
     rows, cols = settings["collar"]
     if rows:
-        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(fit.neck, rows, cols, 0.062, 0.014, 0.38, fit.body_ease, back_rise=0.08)),
+        g.add(lod, "collar", "CLOTH", symmetric(stand_collar(fit.neck, rows, cols, 0.092, 0.026, 0.50, fit.body_ease, back_rise=0.10)),
               ("neck", "chest", "shoulder"))
 
 

@@ -1,0 +1,60 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "engine/core/vecmath.hpp"
+#include "game/content/enemy_defs.hpp"
+
+namespace game {
+
+enum class EventGoal : uint8_t { Defend, Valves, Escort, Hunt, Collect, Hold, Chase, Jump };
+
+struct WaveMember {
+    int enemy = -1;
+    int count = 1;
+    float perExtraMember = 0;
+};
+
+struct EventWave {
+    float delay = 0;
+    float progress = 0;
+    std::vector<WaveMember> members;
+};
+
+struct EventStage {
+    std::string id, text, alias;
+    EventGoal goal = EventGoal::Defend;
+    float time = 240;
+    float amount = 0;
+    float flee = 0;
+    bool gentle = false;
+    std::vector<EventWave> waves;
+    int next = -1, fallback = -1;
+};
+
+struct EventSite {
+    mm::Vec2 at;
+    std::vector<mm::Vec2> entries, objectives, path;
+};
+
+struct EventDef {
+    std::string id, name, map, announce, prop;
+    float patience = 240;
+    float integrity = 100;
+    int xp = 0, coins = 0;
+    std::vector<EventSite> sites;
+    std::vector<EventStage> stages;
+};
+
+struct EventCatalog {
+    std::vector<EventDef> events;
+
+    int index(const std::string& id) const;
+    const EventDef* event(int i) const { return i >= 0 && i < int(events.size()) ? &events[size_t(i)] : nullptr; }
+};
+
+bool addEventDefinitions(const std::string& json, const EnemyCatalog& enemies, EventCatalog& catalog, std::vector<std::string>& problems);
+EventCatalog loadEventCatalog(const std::string& directory, const EnemyCatalog& enemies, std::vector<std::string>& problems);
+const EventCatalog& eventCatalog();
+
+}

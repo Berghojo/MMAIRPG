@@ -31,6 +31,8 @@ const char* TRASH_BY_LOOK[] = {"Wartungsautomat", "Giftmutant", "Rohrbanden-Schl
 constexpr int TRASH_LOOKS = 4;
 constexpr float RAID_TIME_LIMIT = 25 * 60.0f;
 constexpr float TIME_PER_PACK = 30.0f;
+constexpr float TRASH_HEALTH = 900.0f;
+constexpr float BRUTE_HEALTH = 2300.0f;
 constexpr float PARTY_ROW_SPACING = 1.4f;
 constexpr int PARTY_ROW = GROUP_SIZE;
 const char* LOOT_NAMES[] = {"Druckklinge", "Kolbenbrecher", "Ventilsaebel", "Kesselschneide", "Messingrapier"};
@@ -106,6 +108,12 @@ Actor* WorldSim::find(int id) {
     return nullptr;
 }
 
+const Actor* WorldSim::find(int id) const {
+    for (const Actor& a : actors_)
+        if (a.id == id) return &a;
+    return nullptr;
+}
+
 bool WorldSim::canStand(const Actor& a, float x, float z) const {
     if (!dungeon_) return true;
     if (run_.active && a.instance) {
@@ -147,7 +155,7 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack, int look) {
     switch (kind) {
         case EnemyKind::Brute:
             e.name = "Kesselkoloss";
-            e.maxHp = 190;
+            e.maxHp = BRUTE_HEALTH;
             e.anim.scale = 1.32f;
             break;
         case EnemyKind::Boss:
@@ -165,7 +173,7 @@ void WorldSim::spawnInstanceActor(EnemyKind kind, Vec2 at, int pack, int look) {
                 e.name = t.name;
                 e.look = t.look;
             }
-            e.maxHp = 75;
+            e.maxHp = TRASH_HEALTH;
             e.anim.scale = 0.98f + 0.06f * float(rng_.next());
             break;
         }
@@ -187,6 +195,7 @@ void WorldSim::enterInstance() {
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(), [](const Actor& a) { return a.slot < 0 || a.faction != Faction::Player; }),
                   actors_.end());
     projectiles_.clear();
+    zones_.clear();
     run_.partySize = party_.members();
     run_.scale = partyScale(run_.partySize);
     for (Actor& a : actors_) {
@@ -196,8 +205,7 @@ void WorldSim::enterInstance() {
         a.rad = 0;
         resetSkills(a);
         a.fx = {};
-        a.castSkill = -1;
-        a.dashTime = 0;
+        abandonSkill(a);
         a.anim.action = Action::None;
         a.anim.velocity = {0, 0};
         a.anim.yaw = 0;
@@ -234,6 +242,7 @@ void WorldSim::leaveInstance() {
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(), [](const Actor& a) { return a.instance && a.slot < 0; }), actors_.end());
     telegraphs_.clear();
     projectiles_.clear();
+    zones_.clear();
     ground_.dungeon = nullptr;
     const Vec2 gate{std::sin(dungeon_->portalYaw), std::cos(dungeon_->portalYaw)}, side{gate.y, -gate.x};
     int k = 0;
@@ -241,7 +250,7 @@ void WorldSim::leaveInstance() {
         if (a.external) continue;
         a.instance = false;
         const Vec2 out = dungeon_->portal + gate * (4.0f + float(k / 3) * 1.4f) + side * (k % 3 == 0 ? 0.0f : k % 3 == 1 ? -1.4f : 1.4f);
-        a.anim.pos = {out.x, ground_.height(out.x, out.y), out.y};
+        a.anim.pos = {out.x, ground_.height(out.x, out.y, dungeon_->portalY), out.y};
         a.anim.yaw = dungeon_->portalYaw;
         a.hp = std::max(a.hp, 1.0f);
         if (a.anim.action == Action::Death) a.anim.action = Action::None;
@@ -376,10 +385,6 @@ void WorldSim::updateTelegraphs(float dt) {
         } else if (t.time < t.windup) {
             continue;
         }
-        if (t.skill >= 0) {
-            if (Actor* thrower = find(t.owner)) landSkill(*thrower, t.skill, t.center, t.radius);
-            continue;
-        }
         if (t.segment >= 0) {
             destroySegment(t.segment);
             continue;
@@ -395,7 +400,7 @@ void WorldSim::updateTelegraphs(float dt) {
                 if (Actor* h = find(t.owner)) heal(*h, o, amount);
                 else o.hp = std::min(o.maxHp, o.hp + amount);
             } else if (!t.heal && o.faction != t.from) {
-                const bool dodged = o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST;
+                const bool dodged = evading(o);
                 damageFrom(t.owner, from, o, amount, 1.0f, false);
                 if (!dodged) {
                     afflict(o, t.slow, t.slowTime, t.knockback, flat(from));

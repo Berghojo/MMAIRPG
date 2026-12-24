@@ -81,6 +81,9 @@ void Game::collectRewards(float dt) {
             case RewardNotice::QuestStarted: toast("Neuer Auftrag: " + n.text, hud::GOLD); break;
             case RewardNotice::QuestDone: toast("Auftrag erfuellt: " + n.text, hud::GOOD); break;
             case RewardNotice::QuestProgress: break;
+            case RewardNotice::EventStarted: toast("Ereignis: " + n.text, hud::GOLD); break;
+            case RewardNotice::EventDone: toast("Ereignis gemeistert: " + n.text, hud::GOOD); break;
+            case RewardNotice::EventFailed: toast("Ereignis verloren: " + n.text, hud::HOSTILE); break;
         }
     }
     if (rewardToasts_.size() > MAX_TOASTS) rewardToasts_.erase(rewardToasts_.begin(), rewardToasts_.end() - std::ptrdiff_t(MAX_TOASTS));
@@ -130,6 +133,13 @@ void Game::drawProgressHud(const hud::Kit& K, int w, int h) {
     K.bar(x, y, width, 5 * u, float(hero.xp) / float(xpToNextLevel(hero.level)), bar);
     K.text(fmt("Stufe %d", hero.level), x - 8 * u, y + 2.5f * u, K.label(11, hud::TEXT).at(Align::Right, VAlign::Middle));
     K.text(fmt("%d Kronen", hero.coins), x + width + 8 * u, y + 2.5f * u, K.label(11, hud::GOLD).at(Align::Left, VAlign::Middle));
+    const int points = skillPoints().available(hero.evolution, sim_->player().cls, hero.level);
+    if (points <= 0) return;
+    const std::string free = fmt("%d %s frei", points, points == 1 ? "Punkt" : "Punkte");
+    const TextStyle style = K.label(11, hud::GOLD);
+    const float cap = 15 * u, right = x - 8 * u, textY = y - 16 * u;
+    K.text(free, right, textY, TextStyle(style).at(Align::Right, VAlign::Middle));
+    K.keycap("K", right - K.measure(free, style) - 6 * u - K.keycapWidth("K", cap), textY - cap / 2, cap, hud::GOLD);
 }
 
 void Game::drawRewardToasts(const hud::Kit& K, int h) {
@@ -148,6 +158,7 @@ void Game::drawQuestTracker(const hud::Kit& K, int w) {
     if (!catalog || sim_->run().active) return;
     const float u = K.u, right = float(w) - 24 * u, width = 250 * u;
     float y = minimapLayout(hudScale(), w).bottom + 62 * u;
+    y = drawEventTracker(K, w, y);
     const Vec3 hero = sim_->player().anim.pos;
     for (size_t q = 0; q < catalog->quests.size(); ++q) {
         const QuestDef& def = catalog->quests[q];

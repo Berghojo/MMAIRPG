@@ -496,13 +496,20 @@ const std::array<ConceptFit, 2>& humanConceptFit() {
         constexpr uint32_t MAX_VERTICES = 1u << 20;
         std::array<ConceptFit, 2> f;
         ByteReader r(readFileBytes(humanBodyShapePath()));
-        if (!r.magic("MMCF") || r.get<uint32_t>() != 3) return f;
+        constexpr uint32_t WITHOUT_FIGURE_PROPORTIONS = 3, WITH_FIGURE_PROPORTIONS = 4;
+        if (!r.magic("MMCF")) return f;
+        const uint32_t version = r.get<uint32_t>();
+        if (version != WITHOUT_FIGURE_PROPORTIONS && version != WITH_FIGURE_PROPORTIONS) return f;
         const uint32_t count = r.get<uint32_t>();
         if (!r.good() || count > MAX_VERTICES) return f;
         for (ConceptFit& gender : f) {
             gender.head = {r.get<float>(), r.get<float>(), r.get<float>()};
             gender.shoulderInset = r.get<float>();
             gender.armLength = r.get<float>();
+            if (version == WITH_FIGURE_PROPORTIONS) {
+                gender.headScale = r.get<float>();
+                gender.torsoLength = r.get<float>();
+            }
             gender.offsets.resize(count);
             for (Vec3& offset : gender.offsets) offset = {r.get<float>(), r.get<float>(), r.get<float>()};
         }
@@ -529,7 +536,63 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
         if (!moved[v]) posed[v] += head;
 }
 
+struct FigureProportions {
+    float headScale = 1, torsoLength = 1, girth = 1;
+    float hipY = 0, neckY = 0;
+    Vec3 headJoint;
+
+    float torsoShift(float y) const { return (std::clamp(y, hipY, neckY) - hipY) * (torsoLength - 1.0f); }
+
+    Vec3 widened(Vec3 p, float bodyShare) const {
+        const float across = 1.0f + (girth - 1.0f) * bodyShare;
+        return {p.x * across, p.y, headJoint.z + (p.z - headJoint.z) * across};
+    }
+
+    Vec3 apply(Vec3 p, float headShare, float legShare, float armShare, float shoulderY) const {
+        const Vec3 onHead = headJoint + (p - headJoint) * headScale;
+        const Vec3 scaled = p + (onHead - p) * headShare;
+        const float torsoShare = std::max(0.0f, 1.0f - legShare - armShare);
+        return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare, 0}, 1.0f - headShare);
+    }
+};
+
+float weightOf(const SkinInfluence& skin, std::initializer_list<int> bones) {
+    float sum = 0;
+    for (int k = 0; k < 4; ++k)
+        for (int bone : bones)
+            if (skin.weight[k] > 0 && skin.bone[k] == bone) sum += float(skin.weight[k]) / 255.0f;
+    return sum;
+}
+
 constexpr float LAYOUT_EYE_DISTANCE = 0.064f, EYE_SPACING_WIDENS_EYES = 0.0063f;
+
+constexpr float LASH_ROOT_OVER_EYE_RADIUS = 1.04f;
+constexpr float SHORTEST_LASH_SHARE = 0.42f, LONGEST_LASH_SHARE = 0.86f;
+
+void removeLowerLashes(HumanBody& hb) {
+    std::vector<uint32_t> upper;
+    const auto& vertices = hb.lashes.vertices;
+    const auto& indices = hb.lashes.indices;
+    for (size_t t = 0; t + 2 < indices.size(); t += 3) {
+        const float eyeY = hb.eyeCentre[vertices[indices[t]].px > 0 ? 0 : 1].y;
+        const float meanY = (vertices[indices[t]].py + vertices[indices[t + 1]].py + vertices[indices[t + 2]].py) / 3.0f;
+        if (meanY > eyeY) upper.insert(upper.end(), indices.begin() + ptrdiff_t(t), indices.begin() + ptrdiff_t(t + 3));
+    }
+    hb.lashes.indices = std::move(upper);
+}
+
+void shortenLashes(HumanBody& hb, const Appearance& look) {
+    const float keptShare = SHORTEST_LASH_SHARE + (LONGEST_LASH_SHARE - SHORTEST_LASH_SHARE) * look.s(SL_LASHES);
+    const float root = hb.eyeRadius * LASH_ROOT_OVER_EYE_RADIUS;
+    for (MeshVertex& v : hb.lashes.vertices) {
+        const Vec3 eye = hb.eyeCentre[v.px > 0 ? 0 : 1];
+        const Vec3 fromEye = Vec3{v.px, v.py, v.pz} - eye;
+        const float distance = length(fromEye);
+        if (distance <= root) continue;
+        const Vec3 trimmed = eye + fromEye * ((root + (distance - root) * keptShare) / distance);
+        v.px = trimmed.x, v.py = trimmed.y, v.pz = trimmed.z;
+    }
+}
 
 float layoutEyeDistance(const Appearance& look, float eyeDistance) {
     if (!faceCorrectiveOf(look).active()) return eyeDistance;
@@ -704,19 +767,6 @@ HumanBody buildHumanBody(const Appearance& look) {
         seg[std::string("foot") + s] = Segment{Jf(std::string("foot") + S), at, {0, 1, 0}, q, 1};
     }
 
-    // ---- skeleton with offsets that reproduce the targets in the bind pose
-    {
-        const auto& bones = rig.skel.bones();
-        std::vector<Quat> world(bones.size());
-        for (size_t i = 0; i < bones.size(); ++i) {
-            const int par = bones[i].parent;
-            world[i] = par < 0 ? bindRot.rotation[i] : world[size_t(par)] * bindRot.rotation[i];
-            const Vec3 off = par < 0 ? target[i] : world[size_t(par)].conjugate().rotate(target[i] - target[size_t(par)]);
-            hb.skel.add(bones[i].name, par, off);
-        }
-        computeWorld(hb.skel, bindRot, Mat4{}, hb.bind);
-    }
-
     // ---- pose every vertex: blend of its groups' transforms; skin weights onto our bones
     std::vector<int> groupBone(A.groups.size(), rig.head);
     std::vector<const Segment*> groupSeg(A.groups.size(), nullptr);
@@ -766,6 +816,39 @@ HumanBody buildHumanBody(const Appearance& look) {
     if (const FaceCorrective corrective = faceCorrectiveOf(look); corrective.active() && A.mesh("eyes"))
         refineFace(posed, skin, rig.head, faceAnchors(A, posed), corrective);
 
+    FigureProportions figure;
+    const SpeciesFigure species = speciesFigure(look.species);
+    figure.girth = species.girth;
+    figure.headScale = (fit[0].headScale * gw[0] + fit[1].headScale * gw[1]) * species.head;
+    figure.torsoLength = fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1];
+    figure.hipY = 0.5f * (target[size_t(rig.thigh[0])].y + target[size_t(rig.thigh[1])].y);
+    figure.neckY = target[size_t(rig.neck)].y;
+    figure.headJoint = target[size_t(rig.head)];
+    const float shoulderY = 0.5f * (target[size_t(rig.upperArm[0])].y + target[size_t(rig.upperArm[1])].y);
+    for (size_t v = 0; v < posed.size(); ++v) {
+        const float legs = weightOf(skin[v], {rig.thigh[0], rig.thigh[1], rig.shin[0], rig.shin[1], rig.foot[0], rig.foot[1]});
+        const float arms = weightOf(skin[v], {rig.upperArm[0], rig.upperArm[1], rig.foreArm[0], rig.foreArm[1], rig.hand[0], rig.hand[1]});
+        posed[v] = figure.apply(posed[v], weightOf(skin[v], {rig.head}), legs, arms, shoulderY);
+    }
+    const Vec3 mouthOnHead = figure.apply((Jf("oris05") + Jf("oris01")) * 0.5f, 1.0f, 0.0f, 0.0f, shoulderY);
+    for (int bone : {rig.spine, rig.chest, rig.neck, rig.head, rig.shoulder[0], rig.shoulder[1]})
+        target[size_t(bone)].y += figure.torsoShift(target[size_t(bone)].y);
+    for (const auto& chain : {rig.upperArm, rig.foreArm, rig.hand})
+        for (int bone : chain) target[size_t(bone)].y += figure.torsoShift(shoulderY);
+    for (Vec3& joint : target) joint = figure.widened(joint, 1.0f);
+
+    {
+        const auto& bones = rig.skel.bones();
+        std::vector<Quat> world(bones.size());
+        for (size_t i = 0; i < bones.size(); ++i) {
+            const int par = bones[i].parent;
+            world[i] = par < 0 ? bindRot.rotation[i] : world[size_t(par)] * bindRot.rotation[i];
+            const Vec3 off = par < 0 ? target[i] : world[size_t(par)].conjugate().rotate(target[i] - target[size_t(par)]);
+            hb.skel.add(bones[i].name, par, off);
+        }
+        computeWorld(hb.skel, bindRot, Mat4{}, hb.bind);
+    }
+
     // ---- meshes: normals per source vertex (smooth across UV seams)
     auto build = [&](const Asset::Mesh* m, MeshData& out, int slot) {
         if (!m) return;
@@ -814,6 +897,8 @@ HumanBody buildHumanBody(const Appearance& look) {
             rs[s] = std::max(rs[s], length(Vec3{mv.px, mv.py, mv.pz} - hb.eyeCentre[size_t(s)]));
         }
         hb.eyeRadius = (rs[0] + rs[1]) * 0.5f;
+        removeLowerLashes(hb);
+        shortenLashes(hb, look);
         for (MeshVertex& mv : hb.eyes.vertices) {
             const Vec3 rel = Vec3{mv.px, mv.py, mv.pz} - hb.eyeCentre[mv.px > 0 ? 0 : 1];
             mv.u = rel.x / hb.eyeRadius;
@@ -825,7 +910,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     {
         const Vec3 hj = target[size_t(rig.head)];
         hb.eyeMid = (hb.eyeCentre[0] + hb.eyeCentre[1]) * 0.5f - hj;
-        const Vec3 mouth = (Jf("oris05") + Jf("oris01")) * 0.5f - hj;
+        const Vec3 mouth = mouthOnHead - hj;
         float crown = 0, back = 0, lipFront = 0;
         for (size_t i = 0; i < hb.body.vertices.size(); ++i) {
             if (hb.body.skin[i].bone[0] != rig.head) continue;

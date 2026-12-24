@@ -76,6 +76,8 @@ struct ConceptFit {
     mm::Vec3 head;
     float shoulderInset = 0;
     float armLength = 1;
+    float headScale = 1;
+    float torsoLength = 1;
     std::vector<mm::Vec3> offsets;
 };
 /** The body shape per gender: the hand-modelled assets/models/bodies/human.mhc (tools/blender/bodies/human.py), else

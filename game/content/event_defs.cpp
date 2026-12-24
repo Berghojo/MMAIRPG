@@ -1,0 +1,168 @@
+#include "game/content/event_defs.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+
+#include "game/content/asset_paths.hpp"
+#include "game/content/json_reader.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+
+const NameTable<EventGoal> GOALS{{"defend", EventGoal::Defend}, {"valves", EventGoal::Valves}, {"escort", EventGoal::Escort}, {"hunt", EventGoal::Hunt},
+                                 {"collect", EventGoal::Collect}, {"hold", EventGoal::Hold},    {"chase", EventGoal::Chase},   {"jump", EventGoal::Jump}};
+
+std::vector<Vec2> readPoints(const JsonReader& r, const char* key) {
+    std::vector<Vec2> out;
+    const JsonVal* v = r.json().get(key);
+    if (!v) return out;
+    for (const JsonVal& entry : v->arr) {
+        Vec2 point;
+        if (JsonReader::readPoint(entry, point)) out.push_back(point);
+        else r.complain(std::string("'") + key + "' muss eine Liste von [x, z] sein");
+    }
+    return out;
+}
+
+EventSite readSite(const JsonReader& r) {
+    EventSite s;
+    r.point("at", s.at, true);
+    s.entries = readPoints(r, "entries");
+    s.objectives = readPoints(r, "objectives");
+    s.path = readPoints(r, "path");
+    if (s.entries.empty()) r.complain("'entries' fehlt");
+    return s;
+}
+
+EventWave readWave(const JsonReader& r, const EnemyCatalog& enemies) {
+    EventWave w;
+    r.number("delay", w.delay, 0.0f, 600.0f);
+    r.number("progress", w.progress, 0.0f, 1.0f);
+    for (const JsonReader& m : r.list("enemies")) {
+        WaveMember member;
+        member.enemy = m.reference("enemy", enemies.enemies, true);
+        m.whole("count", member.count, 1, 20);
+        m.number("perExtraMember", member.perExtraMember, 0.0f, 4.0f);
+        w.members.push_back(member);
+    }
+    if (w.members.empty()) r.complain("Welle ohne Gegner");
+    return w;
+}
+
+void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& event) {
+    const std::vector<JsonReader> stages = r.list("stages");
+    for (const JsonReader& s : stages) {
+        EventStage stage;
+        stage.id = s.text("id", true);
+        stage.text = s.text("text", true);
+        s.choice("goal", stage.goal, GOALS, true);
+        s.number("time", stage.time, 10.0f, 1800.0f);
+        s.number("amount", stage.amount, 1.0f, 600.0f);
+        s.number("flee", stage.flee, 0.0f, 5.0f);
+        s.flag("gentle", stage.gentle);
+        stage.alias = s.text("alias");
+        for (const JsonReader& w : s.list("waves")) stage.waves.push_back(readWave(w, enemies));
+        event.stages.push_back(stage);
+    }
+    for (size_t i = 0; i < event.stages.size(); ++i) {
+        event.stages[i].next = stages[i].reference("next", event.stages);
+        event.stages[i].fallback = stages[i].reference("fallback", event.stages);
+    }
+    if (event.stages.empty()) r.complain("'stages' fehlt");
+}
+
+void checkStages(const JsonReader& r, const EventDef& event) {
+    for (const EventStage& stage : event.stages) {
+        const bool fights = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Hunt || stage.goal == EventGoal::Chase;
+        if (fights && stage.waves.empty()) r.complain("Stufe '" + stage.id + "' braucht 'waves'");
+        const bool counted = stage.goal == EventGoal::Hold || stage.goal == EventGoal::Jump;
+        if (counted && stage.amount <= 0) r.complain("Stufe '" + stage.id + "' braucht 'amount'");
+    }
+}
+
+void checkSites(const JsonReader& r, const EventDef& event) {
+    for (const EventStage& stage : event.stages)
+        for (const EventSite& site : event.sites) {
+            const bool needsObjectives = stage.goal == EventGoal::Defend || stage.goal == EventGoal::Valves || stage.goal == EventGoal::Collect ||
+                                         stage.goal == EventGoal::Chase;
+            if (needsObjectives && site.objectives.empty()) r.complain("Stufe '" + stage.id + "' braucht 'objectives' an jedem Ort");
+            if (stage.goal == EventGoal::Escort && site.path.size() < 2) r.complain("Stufe '" + stage.id + "' braucht einen 'path' an jedem Ort");
+        }
+}
+
+EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
+    EventDef e;
+    e.id = r.text("id", true);
+    e.name = r.text("name", true);
+    e.map = r.text("map", true);
+    e.announce = r.text("announce", true);
+    e.prop = r.text("prop");
+    r.number("patience", e.patience, 30.0f, 3600.0f);
+    r.number("integrity", e.integrity, 1.0f, 10000.0f);
+    r.whole("xp", e.xp, 0, 1000000);
+    r.whole("coins", e.coins, 0, 1000000);
+    for (const JsonReader& s : r.list("sites")) e.sites.push_back(readSite(s));
+    if (e.sites.empty()) r.complain("'sites' fehlt");
+    readStages(r, enemies, e);
+    checkStages(r, e);
+    checkSites(r, e);
+    return e;
+}
+
+}
+
+int EventCatalog::index(const std::string& id) const { return indexOfId(events, id); }
+
+bool addEventDefinitions(const std::string& json, const EnemyCatalog& enemies, EventCatalog& catalog, std::vector<std::string>& problems) {
+    const size_t before = problems.size();
+    JsonVal value;
+    if (!parseJson(json, value) || value.kind != JsonVal::Obj) {
+        problems.push_back(": kein gueltiges JSON");
+        return false;
+    }
+    const JsonReader root(value, "", problems);
+    EventCatalog merged = catalog;
+    for (const JsonReader& r : root.list("events")) {
+        const EventDef event = readEvent(r, enemies);
+        if (merged.index(event.id) >= 0) r.complain("Ereignis '" + event.id + "' ist doppelt");
+        merged.events.push_back(event);
+    }
+    if (problems.size() != before) return false;
+    catalog = std::move(merged);
+    return true;
+}
+
+EventCatalog loadEventCatalog(const std::string& directory, const EnemyCatalog& enemies, std::vector<std::string>& problems) {
+    namespace fs = std::filesystem;
+    EventCatalog catalog;
+    std::vector<fs::path> files;
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(directory, ec))
+        if (entry.path().extension() == ".json") files.push_back(entry.path());
+    std::sort(files.begin(), files.end());
+    for (const fs::path& file : files) {
+        std::ifstream in(file, std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const size_t first = problems.size();
+        addEventDefinitions(text, enemies, catalog, problems);
+        for (size_t i = first; i < problems.size(); ++i) problems[i] = file.filename().string() + problems[i];
+    }
+    return catalog;
+}
+
+const EventCatalog& eventCatalog() {
+    static const EventCatalog catalog = [] {
+        std::vector<std::string> problems;
+        EventCatalog loaded = loadEventCatalog(resolveAssetDir("events"), enemyCatalog(), problems);
+        for (const std::string& p : problems) std::cerr << "[Ereignisse] " << p << "\n";
+        return loaded;
+    }();
+    return catalog;
+}
+
+}

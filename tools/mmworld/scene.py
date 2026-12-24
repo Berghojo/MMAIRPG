@@ -12,6 +12,7 @@ import numpy as np
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .buildings import Building, build
 from .glb import write_glb
+from .landmarks import HAND_MODELLED_ARCHITECTURE, HAND_MODELLED_DECORATION
 from .mesh import Mesh
 from .textures import write_material_textures
 
@@ -109,6 +110,8 @@ def prop_mesh(name):
         return LANDMARKS[name]()
     if name in AMBIENT_PROPS:
         return AMBIENT_PROPS[name]()
+    if name in HAND_MODELLED_ARCHITECTURE + HAND_MODELLED_DECORATION:
+        raise FileNotFoundError(f"prop_{name}.glb fehlt: python -I tools/blender/city/{name}.py")
     m = Mesh()
     if name == "lamp_post":
         m.cylinder("iron", (0, 0, 0), 0.14, 0.5, 8, top_radius=0.1)
@@ -437,7 +440,14 @@ POLYHAVEN_PROTECTED = {
 }
 
 BLENDER_HERO_PROTECTED = {
+    "models/env/kit/any/prop_bell_campanile.glb",
+    "models/env/kit/any/prop_fountain.glb",
+    "models/env/kit/any/prop_rotunda_pavilion.glb",
+    "models/env/kit/any/prop_tree_b.glb",
+    "models/env/kit/any/prop_triumphal_arch.glb",
     "models/env/kit/any/prop_clocktower_imperial.glb",
+    "models/env/kit/any/prop_koenigsdom.glb",
+    "models/env/kit/any/prop_kuppelpalast.glb",
     "models/env/kit/any/prop_reactor_cathedral.glb",
     "models/env/kit/any/prop_aether_observatory.glb",
     "models/env/kit/any/prop_blast_furnace_titan.glb",
@@ -448,6 +458,7 @@ BLENDER_HERO_PROTECTED = {
     "models/env/kit/any/prop_ship.glb",
     "models/env/kit/any/prop_statue_colossus.glb",
 }
+BLENDER_HERO_PROTECTED |= {f"models/env/kit/any/prop_{name}.glb" for name in HAND_MODELLED_ARCHITECTURE + HAND_MODELLED_DECORATION}
 
 
 class District:
@@ -465,6 +476,8 @@ class District:
         self.footprints = []
         self.obstacles, self.obstacle_grid = [], {}
         self.keep_clear = []
+        self.city_walls = []
+        self.grounded = []
         self.wet = []
         self.door_nodes = {}
         self.sun_dir, self.sun_color = [0.45, 0.62, 0.64], [2.8, 2.1, 1.4]
@@ -517,7 +530,9 @@ class District:
         self.instances.append((glb, tuple(float(v) for v in pos), float(yaw), layer, tuple(float(v) for v in scale), self.owner, int(storey)))
 
     def prop(self, name, x, z, yaw=0.0, y=None, layer="solid", scale=(1, 1, 1)):
-        y = self.terrain.height(x, z) if y is None else y
+        if y is None:
+            y = self.terrain.height(x, z)
+            self.grounded.append(len(self.instances))
         self.instance(self.kit_glb("any", f"prop_{name}"), (x, y, z), yaw, layer, scale)
         return y
 
@@ -919,6 +934,8 @@ class District:
 
     def write(self):
         from .export import write_district
+        from .town_walls import finish_walls
+        finish_walls(self)
         self.finish_roofs()
         self._building_pois()
         return write_district(self)
@@ -967,6 +984,10 @@ def write_kit():
     for path, (style, name) in sorted(KIT_MODULES.items()):
         full = os.path.join(ASSETS, path)
         if (path in POLYHAVEN_PROTECTED or path in BLENDER_HERO_PROTECTED) and os.path.exists(full):
+            continue
+        if kit.is_hand_modelled(style, name):
+            if not os.path.exists(full):
+                raise FileNotFoundError(f"{path}: run tools/blender/houses/town_fronts.py {style}")
             continue
         if style == "collision":
             if name.startswith("stair_"):

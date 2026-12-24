@@ -962,9 +962,10 @@ TEST("Schriftatlas: ohne Schriftdateien die Pixelschrift als Ersatz") {
     CHECK(inside > 100);
 }
 
-TEST("Kunststil: Vorgaben A bis D in Reihenfolge, alle Werte im gueltigen Bereich") {
-    CHECK_EQ(artStyleCount(), 5);
-    const char* keys[] = {"A", "B", "C", "D", "E"};
+TEST("Kunststil: Vorgaben A bis H in Reihenfolge, alle Werte im gueltigen Bereich") {
+    CHECK_EQ(artStyleCount(), 8);
+    const char* keys[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
+    CHECK_EQ(int(std::size(keys)), artStyleCount());
     for (int i = 0; i < artStyleCount(); ++i) {
         const ArtStyle& s = artStyle(i);
         CHECK_EQ(std::string(s.key), std::string(keys[i]));
@@ -1001,11 +1002,11 @@ TEST("Kunststil: A ist das bisherige Standardbild (keine Filter, neutrale Luft u
     CHECK_EQ(a.skySaturation, 1.0f);
 }
 
-TEST("Kunststil: nur C malt und zieht Konturen, D ist C ohne Filter") {
+TEST("Kunststil: nur C und F malen und ziehen Konturen, D ist C ohne Filter") {
     for (int i = 0; i < artStyleCount(); ++i) {
         const ArtStyle& s = artStyle(i);
         const bool filtered = s.painterly > 0 || s.outline > 0 || s.silhouetteGlow > 0;
-        CHECK_EQ(filtered, i == findArtStyle("konzept"));
+        CHECK_EQ(filtered, i == findArtStyle("konzept") || i == findArtStyle("aetherhaven"));
     }
     const ArtStyle& c = artStyle(findArtStyle("C"));
     const ArtStyle& d = artStyle(findArtStyle("D"));
@@ -1022,8 +1023,8 @@ TEST("Kunststil: Suche ohne Gross-/Kleinschreibung, Index laeuft im Kreis") {
     CHECK_EQ(findArtStyle("stylized pbr"), 1);
     CHECK_EQ(findArtStyle("Z"), -1);
     CHECK_EQ(findArtStyle(""), -1);
-    CHECK_EQ(&artStyle(5), &artStyle(0));
-    CHECK_EQ(&artStyle(-1), &artStyle(4));
+    CHECK_EQ(&artStyle(artStyleCount()), &artStyle(0));
+    CHECK_EQ(&artStyle(-1), &artStyle(artStyleCount() - 1));
 }
 
 TEST("Kunststil: Bereichspruefung meldet Ausreisser, NaN und fehlende Namen") {

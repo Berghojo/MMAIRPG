@@ -47,6 +47,9 @@ struct ModelParts {
 /** The hand-modelled asset (assets/models/weapons/<name>.mmm) when it exists, else the code-built placeholder. */
 ModelParts modelWeapon(Weapon w);
 ModelParts modelOffhand(Offhand o, float sx = 1.0f);
+/** The same weapons in the shape of a class set (assets/models/weapons/<set>_<name>.mmm); without one the plain model. */
+ModelParts modelWeapon(Weapon w, const char* set);
+ModelParts modelOffhand(Offhand o, const char* set);
 /** Asset file name (without .mmm) of a weapon or off-hand item; nullptr for none. */
 const char* weaponAssetName(Weapon w);
 const char* offhandAssetName(Offhand o);

@@ -45,6 +45,7 @@ layout(std140, binding = 4) uniform Style {
   float bloomStrength, bloomThreshold, bloomKnee, skyHorizonGlow;
   float splitLow, splitHigh;
   int tonemapper, toneCurve;
+  float facet, flatPaint, lightSteps, paintedSky;
 } style;
 #define u_seedOffset (u_seed.xy)
 #define u_time (u_camPos.w)
@@ -114,7 +115,25 @@ layout(binding = 7) uniform sampler2D u_skyLut;   // equirect sky radiance with 
 vec2 dirToEquirect(vec3 d) {
   return vec2(atan(d.z, d.x) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
 }
+const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
+const float PAINTED_SKY_LEVEL = 0.16;
+const vec3 PAINTED_NIGHT_ZENITH = vec3(0.012, 0.020, 0.060);
+const vec3 PAINTED_NIGHT_HORIZON = vec3(0.045, 0.070, 0.150);
+bool handPainted() { return style.flatPaint > 0.0; }
+vec3 paintedSky(vec3 d) {
+  float height = clamp(d.y, 0.0, 1.0);
+  float low = u_sunDir.w > 0.5 ? 1.0 - smoothstep(0.05, 0.42, u_sunDir.y) : 0.0;
+  vec3 zenith = mix(vec3(0.07, 0.25, 0.80), vec3(0.20, 0.20, 0.46), low);
+  vec3 horizon = mix(vec3(0.36, 0.64, 1.00), vec3(1.05, 0.62, 0.42), low);
+  vec3 day = mix(horizon, zenith, 1.0 - pow(1.0 - height, 2.6)) * dot(u_sunColor.rgb, LUMINANCE) * PAINTED_SKY_LEVEL * (1.0 + low);
+  vec3 night = mix(PAINTED_NIGHT_HORIZON, PAINTED_NIGHT_ZENITH, sqrt(height));
+  return u_sunDir.w > 0.5 ? day + night : night;
+}
 vec3 skyRadiance(vec3 d, float lod) {
+  if (style.paintedSky > 0.5) {
+    vec3 painted = paintedSky(d);
+    return u_weather.w > 0.5 ? vec3(dot(painted, LUMINANCE)) : painted;
+  }
   vec3 sky = textureLod(u_skyLut, dirToEquirect(d), lod).rgb;
   return u_weather.w > 0.5 ? vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) : sky;
 }
@@ -192,6 +211,14 @@ vec3 g_styleGeometryNormal = vec3(0.0);
 float g_styleCurvature = 0.0;
 float g_styleEdgeMask = 0.0;
 float g_styleRimMask = 0.0;
+vec3 facetNormal(vec3 smoothNormal, vec3 wp, float share) {
+  if (share <= 0.0) return smoothNormal;
+  vec3 face = cross(dFdx(wp), dFdy(wp));
+  float size = length(face);
+  if (size < 1e-12) return smoothNormal;
+  face *= (dot(face, smoothNormal) < 0.0 ? -1.0 : 1.0) / size;
+  return normalize(mix(smoothNormal, face, share));
+}
 void styleBegin(vec3 geometryNormal, vec3 wp) {
   g_styleGeometryNormal = geometryNormal;
   g_styleCurvature = length(fwidth(geometryNormal)) / max(length(fwidth(wp)), 1e-5);
@@ -234,7 +261,66 @@ vec3 styleRim(vec3 N, vec3 wp) {
 
 // Writes direct (sun) and ambient (sky IBL) light separately: screen-space AO is applied to
 // the ambient part later in the resolve pass.
-void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
+const float PAINT_STEPS = 3.0;
+const float PAINT_WRAP = 0.12;
+const float PAINT_SKY_TINT = 0.40;
+const float DETAILED_FILL_SHARE = 0.80;
+const float FACET_TONE = 0.07;
+const vec3 PAINT_BOUNCE = vec3(0.62, 0.50, 0.42);
+const vec3 PAINT_TERMINATOR = vec3(0.30, 0.07, 0.03);
+float paintedStep(float light) {
+  float scaled = light * PAINT_STEPS;
+  float stepped = (floor(scaled) + smoothstep(0.30, 0.70, fract(scaled))) / PAINT_STEPS;
+  return mix(light, stepped, style.lightSteps);
+}
+const float BRUSH_TONE = 0.05;
+float brushTone(vec3 p) {
+  float strokes = sin(p.y * 9.0 + 0.8 * sin(p.x * 5.0 + p.z * 4.0)) * sin(p.x * 6.0 - p.z * 5.0 + 0.6);
+  return 1.0 + BRUSH_TONE * strokes;
+}
+float facetTone(vec3 N) {
+  vec3 cell = floor(N * 9.0 + 0.5);
+  return 1.0 + FACET_TONE * (2.0 * fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 1.0);
+}
+/** Painted metal: a dark lower band, a bright upper band and a sharp streak instead of a mirrored surrounding. */
+vec3 paintedMetal(Surface s, vec3 V, float level) {
+  vec3 R = reflect(-V, s.N);
+  float upper = smoothstep(-0.45, 0.35, R.y);
+  float streak = smoothstep(0.40, 0.62, R.y) * (1.0 - smoothstep(0.70, 0.92, R.y));
+  float gloss = 1.0 - smoothstep(0.25, 0.75, s.rough);
+  vec3 dark = s.albedo * vec3(0.24, 0.17, 0.15), bright = s.albedo * 0.95;
+  float paleness = clamp(dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) * 4.0, 0.25, 1.0);
+  vec3 hot = min(s.albedo * 1.7 + vec3(0.16, 0.13, 0.09) * paleness, vec3(1.0));
+  return mix(mix(dark, bright, upper), hot, streak * mix(0.35, 1.0, gloss)) * level;
+}
+void shadePainted(Surface s, vec3 wp, float softness, out vec3 direct, out vec3 ambient) {
+  if (playtestLighting()) {
+    direct = s.emissive;
+    ambient = playtestAmbient(s.albedo, s.N);
+    return;
+  }
+  vec3 V = normalize(u_camPos.xyz - wp);
+  float viewDepth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
+  float NoL = dot(s.N, u_sunDir.xyz);
+  float wrap = PAINT_WRAP + softness;
+  float lit = clamp((NoL + wrap) / (1.0 + wrap), 0.0, 1.0);
+  float shadow = lit > 0.0 ? smoothstep(0.25, 0.75, shadowFactor(wp, s.N, viewDepth)) : 0.0;
+  vec3 albedo = s.albedo * (style.facet > 0.0 ? facetTone(s.N) : 1.0);
+  vec3 sun = u_sunColor.rgb / PI;
+  direct = albedo * (1.0 - 0.75 * s.metal) * sun * paintedStep(lit) * shadow;
+  direct += albedo * PAINT_TERMINATOR * softness * sun * exp(-NoL * NoL * 14.0) * shadow;
+  float glint = smoothstep(0.93, 0.95, dot(s.N, normalize(V + u_sunDir.xyz))) * (1.0 - smoothstep(0.35, 0.60, s.rough));
+  direct += sun * glint * s.albedo * s.metal * shadow * step(0.0, NoL);
+  vec3 sky = mix(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), skyRadiance(vec3(1.0, 0.1, 0.0), 5.0), 0.55) * u_fog.w;
+  float skyLevel = dot(sky, LUMINANCE);
+  vec3 bounce = PAINT_BOUNCE * skyLevel;
+  vec3 fill = mix(bounce, mix(vec3(skyLevel), sky, PAINT_SKY_TINT), s.N.y * 0.5 + 0.5);
+  ambient = albedo * (1.0 - s.metal) * fill * s.ao;
+  float level = dot(fill, LUMINANCE) * 1.3 + dot(sun, LUMINANCE) * 0.30 * shadow;
+  if (s.metal > 0.0) ambient += paintedMetal(s, V, level) * s.metal * s.ao;
+  direct += s.emissive;
+}
+void shadeDetailed(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
   styleSurface(s);
   if (playtestLighting()) {
     direct = s.emissive;
@@ -269,9 +355,19 @@ void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
   vec3 irradiance = skyRadiance(N, 5.0) * u_fog.w;
   vec3 R = reflect(-V, N);
   vec3 prefiltered = skyRadiance(R, s.rough * 6.0) * u_fog.w;
+  if (handPainted()) prefiltered = mix(vec3(dot(prefiltered, LUMINANCE)), prefiltered, PAINT_SKY_TINT);
   prefiltered *= clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);  // ground occludes low reflections
   vec2 brdf = envBRDF(NoV, s.rough);
   ambient = (diffColor * irradiance + prefiltered * (f0 * brdf.x + brdf.y)) * s.ao;
+  if (handPainted()) ambient *= DETAILED_FILL_SHARE;
+}
+void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
+  if (!handPainted()) {
+    shadeDetailed(s, wp, direct, ambient);
+    return;
+  }
+  s.N = facetNormal(s.N, wp, style.facet);
+  shadePainted(s, wp, 0.0, direct, ambient);
 }
 
 // ---- GASLIGHT: clustered point lights (GGX, windowed inverse square, flicker baked in by the cull pass)
@@ -355,6 +451,16 @@ vec3 gaslightHaze(vec2 uv, float viewDepth) {
 )";
 
 /** Vertex helper: view depth for cascade selection etc. */
+/** Alpha of the direct light target on bare skin: a mark plus the skin's brightness, so that SKIN_SCATTER_FS softens the
+ * light on the skin while brows, pores and stubble stay sharp. */
+inline const std::string SKIN_MARK = R"(
+const float SKIN_MARK = 2.0;
+const float SKIN_MARK_THRESHOLD = 1.5;
+const float DARKEST_MARKED_SKIN = 0.01;
+float skinMark(vec3 albedo) { return SKIN_MARK + sqrt(clamp(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), DARKEST_MARKED_SKIN, 1.0)); }
+float skinBrightness(float mark) { return (mark - SKIN_MARK) * (mark - SKIN_MARK); }
+)";
+
 inline const std::string NORMAL_PACK = R"(
 vec3 unpackNormal(vec4 n) { return normalize(n.xyz); }
 )";

@@ -10,6 +10,13 @@ namespace game {
 using namespace mm;
 
 namespace {
+constexpr float LOB_PEAK_PER_METRE = 0.2f, LOB_PEAK_MAX = 3.5f;
+
+Vec3 lobPoint(Vec3 from, Vec3 to, float t) {
+    const float peak = std::min(LOB_PEAK_MAX, length(Vec2{to.x - from.x, to.z - from.z}) * LOB_PEAK_PER_METRE);
+    return from + (to - from) * t + Vec3{0, 4.0f * peak * t * (1.0f - t), 0};
+}
+
 constexpr float PROP_DRAW_METRES = 140.0f, PROP_NEAR = 18.0f, PROP_MID = 45.0f;
 constexpr float PROP_RADIUS = 2.6f;
 constexpr float LIGHT_METRES = 45.0f, LIGHT_REACH = 5.0f;
@@ -151,9 +158,7 @@ void EnemyView::drawHazards(const WorldSim& sim, const Camera& camera, Renderer&
     for (const Telegraph& t : sim.telegraphs()) {
         const float since = t.time - (t.windup - t.flight);
         if (t.missile < 0 || t.flight <= 0 || since < 0) continue;
-        Vec3 at;
-        float pitch = 0;
-        lobArc(t.launch, {t.center.x, t.launch.y - t.drop, t.center.y}, std::min(1.0f, since / t.flight), at, pitch);
+        const Vec3 at = lobPoint(t.launch, {t.center.x, t.launch.y - t.drop, t.center.y}, std::min(1.0f, since / t.flight));
         const EnemyPropDef& look = looks[size_t(t.missile)];
         drawProp(t.missile, placed(at, since * LOB_TURN, 1.3f) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, since * look.spin)), at, camera, renderer);
         if (look.light > 0 && length(at - camera.eye) < LIGHT_METRES) renderer.dynamicLights.push_back({at, MISSILE_LIGHT_REACH, look.colour * look.light, 0.0f});

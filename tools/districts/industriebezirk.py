@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from mmworld.city import Street, bridge, plaza, skybridge
+from mmworld.city import Street, plaza, skybridge
 from mmworld.lots import fill_row
 from mmworld.scene import District
 from mmworld.terrain import Terrain, fbm_2d, smoothstep
@@ -15,13 +15,19 @@ from .common import (
     flora_along,
     furnish_plaza_life,
     furnish_street_ambient,
+    gate_roads,
     lamps_along,
+    monument,
     place_grove,
+    plaza_planters,
     poly_circle,
     quay,
     ring_grove,
+    road_bridge,
+    showpiece_square,
     undercity_gate,
     water,
+    water_gates,
 )
 
 BOUNDS = (-1800.0, -1800.0, 1800.0, 1800.0)
@@ -78,16 +84,6 @@ def _quarter_style(x, z, style, crown, k):
     return ("soot", "brick", "soot")[k % 3], ("stack" if k % 3 == 0 else None)
 
 
-def _place_monument(d, kind, x, z, yaw=0.0, y=None, pad_r=8.0, scale=(1.0, 1.0, 1.0)):
-    y = round(float(d.terrain.height(x, z)), 2) if y is None else y
-    if pad_r > 0:
-        d.terrain.grade_polygon([(x - pad_r, z - pad_r), (x + pad_r, z - pad_r), (x + pad_r, z + pad_r), (x - pad_r, z + pad_r)],
-                                y, margin=0.4, shoulder=4.5, under=0.22)
-        d.keep_clear.append((x - pad_r - 2.0, z - pad_r - 2.0, x + pad_r + 2.0, z + pad_r + 2.0))
-    d.prop(kind, x, z, yaw, y, scale=scale)
-    return y
-
-
 def _closest(street, xz):
     pts = street.pts
     k = int(np.argmin(np.hypot(pts[:, 0] - xz[0], pts[:, 1] - xz[1])))
@@ -105,7 +101,7 @@ def build():
     h = d.terrain.natural_height
 
     _, west_court = station(d, plan, "innenstadt", -270.0, -55.0, math.pi / 2, building_style="brick")
-    _, south_court = station(d, plan, "hafenviertel", 110.0, 275.0, math.pi, building_style="soot")
+    _, south_court = station(d, plan, "hafenviertel", 160.0, 275.0, math.pi, building_style="soot")
     lift_node, lift_court = lift(d, plan, "atoxic", 225.0, -220.0, -math.pi * 0.75)
 
     canal_pts = [(float(canal_x(z)), float(z)) for z in np.arange(-1400.0, 1401.0, 20.0)]
@@ -120,12 +116,11 @@ def build():
     wall_pts = [(float(wall_r(2.0 * math.pi * k / 84)) * math.sin(2.0 * math.pi * k / 84),
                  float(wall_r(2.0 * math.pi * k / 84)) * math.cos(2.0 * math.pi * k / 84)) for k in range(85)]
     gates = [
-        (float(canal_x(-1070.0)), -1070.0, 0.0),
-        (float(canal_x(1070.0)), 1070.0, math.pi),
         (float(wall_r(1.5 * math.pi)) * math.sin(1.5 * math.pi), float(wall_r(1.5 * math.pi)) * math.cos(1.5 * math.pi), 0.0),
         (float(wall_r(0.5 * math.pi)) * math.sin(0.5 * math.pi), float(wall_r(0.5 * math.pi)) * math.cos(0.5 * math.pi), math.pi),
     ]
-    build_perimeter_wall(d, wall_pts, height=24.0, thick=7.0, material="ashlar_dark", tower_spacing=240.0, gates=gates,
+    wall_pts, canal_gates = water_gates(wall_pts, lambda x, z: x - canal_x(z), CANAL_BANK, (0.72, 1.0, 1.0))
+    build_perimeter_wall(d, wall_pts, height=24.0, thick=7.0, material="ashlar_dark", tower_spacing=240.0, gates=gates + canal_gates,
                          beacon_color=(1.0, 0.52, 0.22))
 
     works_y = round(h(-170, 15) + 0.3, 2)
@@ -141,14 +136,6 @@ def build():
         plaza(d, poly_circle(yx, yz, 46, 38, 10, 0.08), yy, material="cobble_dark")
         d.prop("cogwheel_monument", yx, yz, 0.4, yy)
 
-    bf_y = _place_monument(d, "blast_furnace_titan", -55.0, -50.0, 0.35, pad_r=17.0, scale=(1.38, 1.40, 1.38))
-    d.light((-55.0, bf_y + 18.0, -44.0), 62.0, (1.0, 0.46, 0.14), 4.2)
-    d.vent((-55.0, bf_y + 66.0, -50.0), 3.4)
-    for bfx, bfz in ((-560.0, -480.0), (580.0, -420.0), (-540.0, 540.0)):
-        by = _place_monument(d, "blast_furnace_titan", bfx, bfz, 0.2, pad_r=15.0, scale=(1.18, 1.20, 1.18))
-        d.light((bfx, by + 16.0, bfz), 52.0, (1.0, 0.45, 0.14), 3.8)
-        d.vent((bfx, by + 56.0, bfz), 2.8)
-
     zs = np.linspace(-1060.0, 1060.0, 34)
     kanal = Street(d, [(float(canal_x(z)) - CANAL_HALF - 10.0, float(z)) for z in zs], 10.5, name="Westkai", material="cobble_dark", max_grade=0.05)
     ostkai = Street(d, [(float(canal_x(z)) + CANAL_HALF + 10.0, float(z)) for z in zs], 10.5, name="Ostkai", material="cobble_dark", max_grade=0.05)
@@ -158,8 +145,7 @@ def build():
         cx = float(canal_x(zb))
         bw = kanal.point(_closest(kanal, (cx - 26, zb)))
         be = ostkai.point(_closest(ostkai, (cx + 26, zb)))
-        bridge(d, (cx - CANAL_HALF - 4.0, bw[1], float(zb)), (cx + CANAL_HALF + 4.0, be[1], float(zb)), 8.0, kind, lamps=True)
-        d.keep_clear.append((cx - CANAL_HALF - 10.0, zb - 7.0, cx + CANAL_HALF + 10.0, zb + 7.0))
+        road_bridge(d, (cx - CANAL_HALF - 4.0, bw[1], float(zb)), (cx + CANAL_HALF + 4.0, be[1], float(zb)), 8.0, kind, lamps=True)
 
     gleis = Street(d, [west_court[::2], (-220, -25), (-185, 5)], 9.5, name="Gleisweg", material="cobble_dark", ends=(west_court[1], works_y))
     d.nav_edge(d.nav_node(west_court, "plaza"), gleis.nodes[0], 4.0)
@@ -172,6 +158,10 @@ def build():
     gate_node, gate_court = undercity_gate(d, 155.0, -240.0, 0.0)
     unter = Street(d, [(185, -185), gate_court[::2]], 7.5, name="Unterstadtweg", material="cobble_dark")
     d.nav_edge(gate_node, unter.nodes[-1], 3.0)
+
+    squares = [
+        showpiece_square(d, "rolling_mill", -420.0, 90.0, 0.5, material="cobble_dark", rim="ashlar_dark"),
+    ]
 
     web_streets = []
     for sgn in (-1, 1):
@@ -192,14 +182,21 @@ def build():
                 pts.append((x, z))
             web_streets += clipped_street(d, pts, 8.2 if ci % 2 == 0 else 6.8, f"Haul_{sgn}_{ci}", _inside, material="cobble_dark", max_grade=0.09)
 
-    for gx, gz in ((280, 45), (-390, 320), (-720, -180), (740, 380), (-820, 620), (820, -560)):
-        _place_monument(d, "gasholder_frame", float(gx), float(gz), 0.3, pad_r=9.5)
-    for sx, sz in ((-240, 85), (410, -150), (-680, 360), (680, -210)):
-        _place_monument(d, "steam_hammer_gantry", float(sx), float(sz), 0.5, pad_r=7.5)
-    for cx, cz in ((280, -95), (-410, -340), (420, 340), (-720, -740), (720, 740)):
-        _place_monument(d, "cooling_tower_hyper", float(cx), float(cz), 0.0, pad_r=9.0)
-    for mx, mz in ((-310, -340), (420, -360), (-780, -480), (780, 520)):
-        _place_monument(d, "airship_mooring_mast", float(mx), float(mz), 0.3, pad_r=6.0)
+    web_streets += gate_roads(d, gates)
+
+    for bfx, bfz, size in ((-55.0, -50.0, 1.38), (-560.0, -480.0, 1.18), (580.0, -420.0, 1.18), (-540.0, 540.0, 1.18)):
+        fx, fy, fz = monument(d, "blast_furnace_titan", bfx, bfz, 0.2, scale=(size, size * 1.015, size))
+        d.light((fx, fy + 16.0, fz + 4.0), 45.0 * size, (1.0, 0.46, 0.14), 4.0)
+        d.vent((fx, fy + 47.5 * size, fz), 2.4 * size)
+    for mx, mz, kind in (
+        (300, 190, "coal_tipple"), (-330, 700, "coal_tipple"), (700, 40, "coal_tipple"),
+        (280, 45, "gasholder_frame"), (-390, 320, "gasholder_frame"), (-720, -180, "gasholder_frame"), (740, 380, "gasholder_frame"),
+        (-240, 85, "steam_hammer_gantry"), (410, -150, "steam_hammer_gantry"), (-680, 360, "steam_hammer_gantry"),
+        (280, -95, "cooling_tower_hyper"), (-410, -340, "cooling_tower_hyper"), (-720, -740, "cooling_tower_hyper"),
+        (720, 740, "cooling_tower_hyper"), (420, -360, "airship_mooring_mast"), (-250, -130, "pipe_bridge"), (250, 380, "pipe_bridge"),
+        (-480, 180, "pipe_bridge"), (520, 220, "pipe_bridge"), (-250, 230, "ladle_wagon"), (330, -30, "ladle_wagon"),
+    ):
+        monument(d, kind, float(mx), float(mz))
 
     ind_pat = [
         (5, 4, 7, "soot", "factory", "stack"),
@@ -237,13 +234,17 @@ def build():
     for st in core_streets + web_streets[:16]:
         banners_along(d, st, 36.0)
         flora_along(d, st, ("planter_iron", "bush_moss"), spacing=28.0, start=12.0, both=False)
-    for z in range(-960, 980, 140):
+    for z in (-990, -770, -550, -330, -130, 35, 215, 430, 650, 850, 1000):
         cx = float(canal_x(z))
-        d.prop("crane", cx + CANAL_HALF + 4.5, float(z), -math.pi / 2, CANAL_BANK, "solid")
-        d.prop("dock_bollard_cluster", cx - CANAL_HALF - 4.0, float(z + 25), math.pi / 2, CANAL_BANK, "solid")
-        d.prop("ship", cx, float(z + 40), 0.0, CANAL_WATER, "deco", scale=(0.65, 0.65, 0.65))
+        heading = math.atan2(float(canal_x(z + 10)) - float(canal_x(z - 10)), 20.0)
+        d.prop("crane", cx + CANAL_HALF + 4.5, float(z), heading - math.pi / 2, None, "solid")
+        d.prop("dock_bollard_cluster", float(canal_x(z + 20)) - CANAL_HALF - 5.5, float(z + 20), math.pi / 2, None, "solid")
+        d.prop("ship", cx, float(z), heading, CANAL_WATER, "deco", scale=(0.65, 0.65, 0.65))
     for poly, py, _ in d.plazas:
         furnish_plaza_life(d, poly, py, theme="industrial")
+
+    for outline, level in squares:
+        plaza_planters(d, outline, level, ("planter_iron", "bush_moss"), inset=2.4)
 
     furnish_street_ambient(d, all_streets, theme="industrial", arch_every=82.0, accent_every=38.0)
 

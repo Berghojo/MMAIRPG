@@ -1,7 +1,13 @@
+"""Installs the CC0 photo-scans as <name>_{bc,nm,orm}.png sets.
+
+Run: python -I tools/install_scanned_env_textures.py [name ...]   (default: all)
+Missing Poly Haven maps are downloaded to PH_ROOT; ambientCG sets must be unpacked in ACG_ROOT.
+"""
 import glob
 import json
 import os
 import sys
+import urllib.request
 import numpy as np
 from PIL import Image
 
@@ -27,6 +33,22 @@ def find_acg(asset_id):
         "url": f"https://ambientcg.com/view?id={asset_id}",
         "license": "CC0-1.0",
     }
+
+
+def download_ph(asset_id):
+    target = os.path.join(PH_ROOT, asset_id)
+    if os.path.exists(os.path.join(target, "Diffuse.jpg")):
+        return
+    os.makedirs(target, exist_ok=True)
+    request = urllib.request.Request(f"https://api.polyhaven.com/files/{asset_id}", headers={"User-Agent": "texture-installer"})
+    with urllib.request.urlopen(request) as reply:
+        maps = json.load(reply)
+    for name in ("Diffuse", "nor_gl", "Rough", "AO", "arm"):
+        if name not in maps:
+            continue
+        image = urllib.request.Request(maps[name]["1k"]["jpg"]["url"], headers={"User-Agent": "texture-installer"})
+        with urllib.request.urlopen(image) as reply, open(os.path.join(target, name + ".jpg"), "wb") as out:
+            out.write(reply.read())
 
 
 def find_ph(asset_id):
@@ -112,8 +134,8 @@ def process_material(name, src, target_rgb=None, grade_strength=0.65, rough_bias
 
 
 SPECS = [
-    ("ashlar",          find_ph("monastery_stone_floor"), (0.65, 0.60, 0.51), 0.60,  0.00, 1.00, 0.00, 0.45, 1.0),
-    ("ashlar_dark",     find_ph("monastery_stone_floor"), (0.33, 0.31, 0.29), 0.75,  0.04, 1.00, 0.00, 0.40, 1.0),
+    ("ashlar",          find_ph("sandstone_blocks_08"),   (0.68, 0.62, 0.52), 0.60,  0.00, 1.00, 0.00, 0.45, 1.0),
+    ("ashlar_dark",     find_ph("seaworn_stone_tiles"),   (0.38, 0.36, 0.33), 0.60,  0.04, 1.00, 0.00, 0.40, 1.0),
     ("ballast",         find_ph("bicolour_gravel"),       (0.32, 0.30, 0.27), 0.50,  0.05, 1.00, 0.00, 0.35, 1.0),
     ("bark",            find_acg("Bark014"),              (0.28, 0.20, 0.14), 0.35,  0.00, 1.00, 0.00, 0.35, 1.1),
     ("bark_birch",      find_ph("bark_platanus"),         (0.68, 0.65, 0.60), 0.55,  0.00, 1.00, 0.00, 0.45, 1.0),
@@ -155,7 +177,12 @@ SPECS = [
     ("wallpaper_red",   find_acg("Fabric030"),            (0.44, 0.20, 0.17), 0.85,  0.06, 1.00, 0.00, 0.70, 0.7),
 ]
 
-for row in SPECS:
+wanted = set(sys.argv[1:]) or {row[0] for row in SPECS}
+for row in (row for row in SPECS if row[0] in wanted):
+    if row[1]["source"].startswith("Poly Haven"):
+        asset_id = row[1]["source"].split()[-1]
+        download_ph(asset_id)
+        row = (row[0], find_ph(asset_id), *row[2:])
     name, src = row[0], row[1]
     assert src["bc"] and os.path.exists(src["bc"]), f"missing bc for {name}: {src}"
     process_material(*row)
@@ -179,4 +206,4 @@ lic_lines.append("")
 
 with open(os.path.join(TEX_OUT, "LICENSES.md"), "w", encoding="utf-8") as f:
     f.write("\n".join(lic_lines))
-print(f"Wrote {len(SPECS)} scanned PBR texture sets + LICENSES.md")
+print(f"Wrote {len(wanted)} scanned PBR texture sets + LICENSES.md")

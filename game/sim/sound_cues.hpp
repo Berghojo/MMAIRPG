@@ -11,51 +11,44 @@
 
 namespace game {
 
-/** The cast sound of a class skill, by its motion (a throw's fuse and blast follow its telegraph). */
-inline mm::Sfx skillSound(SkillAnim a) {
-    switch (a) {
-        case SkillAnim::ShieldRam: return mm::Sfx::SkCharge;
-        case SkillAnim::AnchorHaul: return mm::Sfx::SkShot;
-        case SkillAnim::VentSlam: return mm::Sfx::SkVent;
-        case SkillAnim::ShieldEdgeChop: return mm::Sfx::SkLeap;
-        case SkillAnim::IronRescue: return mm::Sfx::SkGuard;
-        case SkillAnim::TinctureFlick: return mm::Sfx::SkHeal;
-        case SkillAnim::MistPlant: return mm::Sfx::SkHealArea;
-        case SkillAnim::VialThrow: return mm::Sfx::SkGrenadeThrow;
-        case SkillAnim::LanternFlash: return mm::Sfx::SkTaunt;
-        case SkillAnim::ValveBurst: return mm::Sfx::SkHealArea;
-        case SkillAnim::HookLeap: return mm::Sfx::SkLeap;
-        case SkillAnim::SpinCleave: return mm::Sfx::SkSpin;
-        case SkillAnim::AxeThrow: return mm::Sfx::SkShot;
-        case SkillAnim::BloodLetting: return mm::Sfx::SkBleed;
-        case SkillAnim::ButcherChop: return mm::Sfx::SkEmpower;
-        case SkillAnim::ScopeShot: return mm::Sfx::SkShot;
-        case SkillAnim::HipFan: return mm::Sfx::SkShot;
-        case SkillAnim::GrenadeLob: return mm::Sfx::SkGrenadeThrow;
-        case SkillAnim::RecoilJump: return mm::Sfx::SkBackJump;
-        case SkillAnim::SlugBlast: return mm::Sfx::SkCharge;
-        default: return mm::Sfx::SkSpin;
-    }
-}
-
-/** Sound of a CombatEvent::Skill: the skill in slot `slot` of the caster's class; false for a bad slot. */
+/** Sound of a CombatEvent::Skill: the ability in slot `slot` of the caster's class; false for a bad slot. */
 inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     if (slot < 0 || slot >= SKILL_SLOTS || cls >= ClassId::Count) return false;
-    out = skillSound(classDef(cls).skills[size_t(slot)].anim);
+    out = classDef(cls).skills[size_t(slot)].castSound;
     return true;
 }
 
-/** Sound when a movement skill arrives (the shield slams, the blades land). */
-inline bool skillImpactSound(ClassId cls, int slot, mm::Sfx& out, float& gain) {
-    if (slot < 0 || slot >= SKILL_SLOTS || cls >= ClassId::Count) return false;
-    const SkillDef& sk = classDef(cls).skills[size_t(slot)];
-    if (sk.effect == SkillEffect::BackJump) {
-        out = mm::Sfx::Land, gain = 0.8f;
-        return true;
+/** Sound of an evolved effect (CombatEvent::Evolved): only those that strike or heal are heard. */
+inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& gain) {
+    if (trigger < 0 || trigger >= def.triggerCount) return false;
+    const AbilityTrigger& t = def.triggers[size_t(trigger)];
+    gain = 0.5f;
+    switch (t.effect) {
+        case TriggerEffect::Burst: out = mm::Sfx::GrenadeBlast, gain = 0.3f; return true;
+        case TriggerEffect::Chain: out = mm::Sfx::SparkHeal; return true;
+        case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
+        case TriggerEffect::Zone: out = def.zones[size_t(t.zone)].kind == ZoneKind::Trail ? mm::Sfx::SparkHeal : def.impactSound; gain = 0.35f;
+            return def.zones[size_t(t.zone)].kind != ZoneKind::Trail;
+        default: return false;
     }
-    if (sk.effect != SkillEffect::Dash) return false;
-    out = cls == ClassId::Bollwerk ? mm::Sfx::ShieldBash : mm::Sfx::Land;
-    gain = sk.radius > 0 ? 1.0f : 0.7f;
+}
+
+/** Sound of an ability marker (CombatEvent::AbilityMark): footfalls stay quiet, the effect speaks up, and of several
+ *  effects in the same moment only the first is heard. */
+inline bool abilityMarkSound(const SkillDef& def, int marker, mm::Sfx& out, float& gain) {
+    constexpr float FOOTFALL_GAIN = 0.35f, REPEAT_GAIN = 0.7f;
+    if (marker < 0 || marker >= def.markerCount) return false;
+    const AbilityMarker& m = def.markers[size_t(marker)];
+    if (m.cue == AbilityCue::Evolve) return evolvedSound(def, m.trigger, out, gain);
+    if (m.cue == AbilityCue::Guard || m.cue == AbilityCue::Blink) return false;
+    if (m.cue == AbilityCue::Step) {
+        out = mm::Sfx::Land, gain = FOOTFALL_GAIN;
+        return m.vfx != AbilityVfx::GroundRune;
+    }
+    for (int k = 0; k < marker; ++k)
+        if (def.markers[size_t(k)].cue != AbilityCue::Step && def.markers[size_t(k)].cue != AbilityCue::Guard && def.markers[size_t(k)].time == m.time) return false;
+    out = def.impactSound;
+    gain = m.time <= def.firstEffect() ? 1.0f : REPEAT_GAIN;
     return true;
 }
 

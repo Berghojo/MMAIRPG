@@ -67,7 +67,8 @@ constexpr int ECHO_WAVES = 2;
 constexpr float ECHO_AT[ECHO_WAVES] = {0.75f, 0.4f};
 constexpr int ECHOES_PER_WAVE = 3;
 constexpr int ECHO_LOOK = 3;
-constexpr float ECHO_TOUGHNESS = 4.0f;
+
+constexpr float CREW_POST_SLACK = 1.5f;
 
 const char* ENGAGE_BANNER[RAID_BOSSES] = {"DER KERNWAECHTER ERWACHT", "DIE DAMPFLADUNG BAUT DRUCK AUF", "DIE GEISTERMASCHINE ERWACHT"};
 const char* PHASE_BANNER[RAID_BOSSES] = {"DER KERN GLUEHT AUF", "UEBERDRUCK! DIE SALVEN WERDEN DICHTER", "DER ZUSAMMENBRUCH BEGINNT"};
@@ -83,8 +84,7 @@ Vec2 clampInto(const Rect& r, Vec2 p, float inset) {
 
 void keepCrewAtPost(const Actor& a, Intent& in) {
     if (in.skill < 0 || in.skill >= SKILL_SLOTS) return;
-    const SkillDef& sk = classDef(a.cls).skills[size_t(in.skill)];
-    if (sk.roots || sk.dashTime > 0) in.skill = -1;
+    if (totalDistance(skillOf(a, in.skill)) > CREW_POST_SLACK) in.skill = -1;
 }
 }  // namespace
 
@@ -553,7 +553,8 @@ void WorldSim::dropFrom(int segment) {
             if (falls && (a.faction == Faction::Player || a.kind != EnemyKind::Boss)) damageFrom(0, a.anim.pos, a, a.maxHp * FALL_DAMAGE, 0.0f, false);
             a.anim.pos = {to.x, dungeon_->floorY, to.y};
             a.anim.velocity = {0, 0};
-            a.dashTime = 0;
+            abandonSkill(a);
+            a.anim.airborne = false;
         }
     }
 }
@@ -588,8 +589,6 @@ void WorldSim::spawnEchoWave(int bossId) {
             spawnInstanceActor(EnemyKind::Warrior, r.r.center(), -2, ECHO_LOOK);
             Actor& echo = actors_.back();
             echo.engaged = true;
-            echo.maxHp *= ECHO_TOUGHNESS;
-            echo.hp = echo.maxHp;
             break;
         }
     }

@@ -21,8 +21,9 @@ import zlib
 import numpy as np
 
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
+from .buildings import town_front_pieces, town_front_storey
 from .glb import write_glb
-from .landmarks import LANDMARKS
+from .landmarks import HAND_MODELLED_ARCHITECTURE, LANDMARKS
 from .mesh import Mesh, Part
 from .textures import MATERIALS, write_material_textures
 
@@ -32,7 +33,8 @@ F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
 LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
                "shell": F_SHADOW | F_VISIBLE}
 LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane", "prop_ship", "prop_airship", "prop_water_tank",
-                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel") + tuple(f"prop_{k}" for k in LANDMARKS)
+                  "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel", "prop_koenigsdom",
+                  "prop_kuppelpalast") + tuple(f"prop_{k}" for k in (*LANDMARKS, *HAND_MODELLED_ARCHITECTURE))
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
 REC = struct.Struct("<HBB10fib3x")
 
@@ -87,6 +89,9 @@ def shell_of(b, m, lit_hash):
                 nx, nz = out_n[0], out_n[2]
                 nl = math.hypot(nx, nz) or 1.0
                 ox, oz = nx / nl * 0.08, nz / nl * 0.08
+                if i == 0 and town_front_storey(b) is not None:
+                    _shell_town_front(b, m, win_mat, a, c, (ox, oz), out_n)
+                    continue
                 nbays = max(1, int(slen // 4.0))
                 for fk in range(b.floors):
                     fy = b.base_y + b.storey_base(fk) + b.storey_height(fk) * 0.38
@@ -145,6 +150,24 @@ def shell_of(b, m, lit_hash):
         _shell_crown(b, m, style, top)
 
 
+SHELL_WINDOWS = {"front_ground": (0.62, 1.7, 2.9), "front_nobile": (0.95, 1.5, 4.8), "front_mid": (0.72, 1.16, 2.4), "front_attic": (0.7, 1.2, 2.0)}
+
+
+def _shell_town_front(b, m, win_mat, a, c, lift, out_n):
+    """The far stand-in keeps the window rhythm of the hand-modelled front, so chunks swap without a visible jump."""
+    dx, dz = (c[0] - a[0]) / b.W, (c[2] - a[2]) / b.W
+    for piece, storey in town_front_pieces(b):
+        kind = "front_ground" if piece.startswith("front_ground") else piece
+        sill, width, top = SHELL_WINDOWS[kind]
+        base = b.base_y + b.storey_base(storey)
+        for bay in range(b.bw):
+            if kind == "front_ground" and bay == b.bw // 2 or (2 * bay + b.bw + storey) % 5 == 1:
+                continue
+            s0, s1 = (bay + 0.5) * kit.BAY - width / 2, (bay + 0.5) * kit.BAY + width / 2
+            p0, p1 = (a[0] + dx * s0 + lift[0], a[2] + dz * s0 + lift[1]), (a[0] + dx * s1 + lift[0], a[2] + dz * s1 + lift[1])
+            m.quad(win_mat, (p0[0], base + sill, p0[1]), (p1[0], base + sill, p1[1]), (p1[0], base + top, p1[1]), (p0[0], base + top, p0[1]), facing=out_n)
+
+
 SHELL_DOOR_WIDTH = 1.6
 SHELL_DOOR_HEIGHT = 2.5
 SHELL_DOOR_LIFT = 0.12
@@ -200,7 +223,7 @@ def _side_up(b, sgn):
 
 def _shell_crown(b, m, style, top):
     wall, roof = style["wall"], style["roof"]
-    dome_mat = "copper" if b.style in ("civic", "science", "baroque", "atoxic") else roof
+    dome_mat = "copper" if b.style in ("civic", "science", "baroque", "atoxic", "residence") else roof
     base = b.roof_peak() - 0.5 if b.roof != "flat" else top + 0.8
     cx, cy, cz = b.world(b.crown_pos[0], base, b.crown_pos[1])
     if b.crown == "spire":
@@ -294,6 +317,13 @@ def classify(glb, layer, owner):
     return EXTERIOR, "own"
 
 
+def settle_props(d):
+    """Lowers what stands on open ground onto the final terrain, which was cut down below nearby streets and floors."""
+    for k in d.grounded:
+        glb, (x, y, z), *rest = d.instances[k]
+        d.instances[k] = (glb, (x, min(y, float(d.terrain.height(x, z))), z), *rest)
+
+
 def write_district(d):
     tex = write_material_textures(TEX_DIR)
     rel_dir = f"models/env/districts/{d.id}"
@@ -311,6 +341,7 @@ def write_district(d):
     d.terrain.recess_mesh(d.structure, ("cobble", "cobble_dark", "flagstone", "dirt", "planks", "iron"), clearance=0.10, min_ny=0.7)
     d.terrain.recess_mesh(d.collide, ("planks",), clearance=0.10, min_ny=0.5)
     materials, layers = d.terrain.export(map_dir, "terrain", d.ground_material, d.terrain_holes)
+    settle_props(d)
     palette = Mesh()
     for k, name in enumerate(materials):
         palette.quad(name, (k, 0, 0), (k + 1, 0, 0), (k + 1, 0, 1), (k, 0, 1), facing=(0, 1, 0))

@@ -32,6 +32,8 @@ struct GarmentAsset {
 std::optional<GarmentAsset> parseGarmentAsset(ModelAsset model, std::vector<uint8_t> binding);
 const char* garmentAssetName(int item, bool feminine);
 const GarmentAsset* cachedGarment(int item, bool feminine);
+/** Items of the hand-modelled class sets: their garment replaces every sculpted part of the slot. */
+bool isModelledSetItem(int item);
 const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body);
 
 std::vector<std::pair<int, mm::MeshData>> fitGarment(const GarmentAsset& garment, int lod, const HumanBody& body, const MaterialRoles& roles,

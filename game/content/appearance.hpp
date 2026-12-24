@@ -17,7 +17,24 @@ namespace game {
 /** Material slots of a character; each slot is one mesh per LOD with one material. */
 enum CharSlot { SKIN = 0, CLOTH, CLOTH2, LEATHER, METAL, TRIM, EYES, GLOW, HAIR, FLESH, LIPS, LASH, SLOT_COUNT };
 
-enum class Species : uint8_t { Human, Automaton, Ratfolk, Count };
+enum class Species : uint8_t { Human, Automaton, Ratfolk, Elf, Dwarf, Count };
+/** Species with human skin and hair. All species stand on the same body mesh and share its clothes. */
+constexpr bool hasHumanBody(Species s) { return s == Species::Human || s == Species::Elf || s == Species::Dwarf; }
+constexpr uint8_t HUMAN_BODIED = 1 << int(Species::Human) | 1 << int(Species::Elf) | 1 << int(Species::Dwarf);
+
+/** How a species departs from the human figure: stature, girth across the body, size of the head. */
+struct SpeciesFigure {
+    float stature = 1, girth = 1, head = 1;
+};
+constexpr SpeciesFigure speciesFigure(Species s) {
+    switch (s) {
+        case Species::Elf: return {1.06f, 0.92f, 0.98f};
+        case Species::Dwarf: return {0.78f, 1.38f, 1.30f};
+        case Species::Ratfolk: return {0.94f, 1.0f, 1.08f};
+        case Species::Automaton: return {1.04f, 1.08f, 1.09f};
+        default: return {1.0f, 1.03f, 0.97f};
+    }
+}
 
 /** Shape sliders, stored 0..255 with 128 = average. */
 enum Slider : uint8_t {
@@ -56,8 +73,8 @@ int paletteSize(ColourSlot c, Species s);
 /** sRGB colour of a palette entry (for UI swatches). */
 mm::Vec3 paletteColour(ColourSlot c, Species s, int index);
 
-enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Ponytail, Undercut, SidePart, Curls, Count };
-enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, Count };
+enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topknot, Bun, Ponytail, Undercut, SidePart, Curls, Choppy, Bob, Tied, Count };
+enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, BraidedBeard, Count };
 
 // Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).
 enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Circlet, PlagueMask, Count };
@@ -155,6 +172,8 @@ const char* presetName(Species s, int index);
 Appearance nakedAppearance(Species s, bool feminine);
 /** A look from the command line: an encoded hex record, or a naked default by name
  * ("mensch-w", "mensch-m", "ratte", "automat"). */
+/** The body, head and natural colours of `wearer` in the clothes, weapons and dye of `outfit`. */
+Appearance dressedAs(const Appearance& wearer, const Appearance& outfit);
 bool parseLook(const std::string& text, Appearance& out);
 
 /** Linear-space material of one slot. `type` selects the procedural shading in the dynamic shader. */

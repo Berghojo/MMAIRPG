@@ -160,10 +160,12 @@ float specularAA(vec3 N, float rough) {
   return sqrt(sqrt(a2));
 }
 
-const float SKIN_SCATTER_SHARE = 0.58;
+const float SKIN_SCATTER_SHARE = 0.62;
+const vec3 SKIN_WRAP = vec3(0.36, 0.23, 0.18);
+const vec3 SKIN_SHADOW_TRANSMISSION = vec3(0.50, 0.38, 0.33);
 const float SKIN_BACK_SCATTER = 0.20;
-const float SKIN_SHARP_LOBE_SHARE = 0.16;
-const float SKIN_SHARP_ROUGHNESS = 0.56;
+const float SKIN_SHARP_LOBE_SHARE = 0.10;
+const float SKIN_SHARP_ROUGHNESS = 0.72;
 const float SKIN_BROAD_ROUGHNESS = 1.25;
 const float SKIN_RELIEF_SHADE_POWER = 1.35;
 const vec3 SKIN_RELIEF_SHADE_TINT = vec3(0.84, 0.75, 0.71);
@@ -173,7 +175,14 @@ vec3 skinReliefShade(vec3 reliefNormal, vec3 smoothNormal) {
   return mix(SKIN_RELIEF_SHADE_TINT, vec3(1.0), pow(facing, SKIN_RELIEF_SHADE_POWER));
 }
 
+const float SKIN_BRIGHTEST = 0.46;
+
+float skinShoulderScale(vec3 light) {
+  return SKIN_BRIGHTEST / (SKIN_BRIGHTEST + dot(light, vec3(0.2126, 0.7152, 0.0722)));
+}
+
 void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
+  vec3 gloss = vec3(0.0);
   if (playtestLighting()) {
     direct = s.emissive;
     ambient = playtestAmbient(s.albedo, s.N);
@@ -187,10 +196,9 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   float viewDepth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float sh = shadowFactor(wp, Nb, viewDepth);
   vec3 diffColor = s.albedo;
-  const vec3 wrap = vec3(0.24, 0.14, 0.10);
-  vec3 scatter = clamp((vec3(NoLb) + wrap) / (1.0 + wrap), 0.0, 1.0);
+  vec3 scatter = clamp((vec3(NoLb) + SKIN_WRAP) / (1.0 + SKIN_WRAP), 0.0, 1.0);
   vec3 diffuse = diffColor / PI * mix(vec3(max(NoL, 0.0)), scatter, SKIN_SCATTER_SHARE);
-  vec3 shC = mix(vec3(0.32, 0.24, 0.21), vec3(1.0), sh) + vec3(0.12, 0.045, 0.018) * (sh * (1.0 - sh) * 4.0);
+  vec3 shC = mix(SKIN_SHADOW_TRANSMISSION, vec3(1.0), sh) + vec3(0.12, 0.045, 0.018) * (sh * (1.0 - sh) * 4.0);
   float sssBand = exp(-NoLb * NoLb * 5.0) * smoothstep(-0.48, 0.28, NoLb);
   vec3 sssTint = diffColor * vec3(0.92, 0.44, 0.26) * (sssBand * 0.11);
   direct = (diffuse * shC + sssTint * (0.50 + 0.50 * sh)) * u_sunColor.rgb;
@@ -203,7 +211,7 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
     float broadLobe = D_GGX(NoH, a1) * V_SmithGGX(NoV, NoL, a1);
     float lobes = mix(broadLobe, sharpLobe, SKIN_SHARP_LOBE_SHARE);
     vec3 F = F_Schlick(vec3(0.025), VoH);
-    direct += lobes * F * u_sunColor.rgb * NoL * sh;
+    gloss = lobes * F * u_sunColor.rgb * NoL * sh;
   }
   if (s.translucency > 0.0) {
     float back = pow(clamp(dot(V, -L), 0.0, 1.0), 3.6) * 0.55 + SKIN_BACK_SCATTER * clamp(-NoLb, 0.0, 1.0);
@@ -220,7 +228,7 @@ void shadeSkin(Surface s, vec3 Nb, vec3 wp, out vec3 direct, out vec3 ambient) {
   float peachFuzz = pow(1.0 - NoV, 3.6) * 0.048;
   vec3 fuzzCol = (diffColor * 0.62 + vec3(0.30, 0.24, 0.20)) * irradiance * peachFuzz;
   vec3 aoTint = mix(vec3(0.92, 0.78, 0.72), vec3(1.0), s.ao) * s.ao;
-  ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y * 0.65) + fuzzCol) * aoTint;
+  ambient = (diffColor * irradiance + prefiltered * (0.028 * brdf.x + brdf.y * 0.65) + fuzzCol) * aoTint + gloss;
 }
 
 const float HAIR_WRAP = 0.54;
@@ -233,7 +241,9 @@ const float HAIR_SECONDARY_SPREAD = 0.44;
 const float HAIR_LEAST_EXPONENT = 16.0;
 const float HAIR_GLOSSIEST_EXPONENT = 48.0;
 const float HAIR_AMBIENT_SHEEN = 0.11;
-const float HAIR_SMOOTH_LOBE_SHARE = 0.45;
+const float HAIR_SMOOTH_LOBE_SHARE = 0.88;
+const float HAIR_SHADOW_CLEARANCE = 0.012;
+const float HAIR_SHADOW_TRANSMISSION = 0.28;
 
 float strandHighlight(vec3 T, vec3 H, float exponent) {
   float TdotH = dot(T, H);
@@ -265,7 +275,7 @@ void shadeHair(Surface s, vec3 T, float shiftJitter, vec3 wp, out vec3 direct, o
   vec3 N = s.N;
   float NoL = dot(N, L);
   float viewDepth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
-  float sh = shadowFactor(wp, N, viewDepth);
+  float sh = mix(HAIR_SHADOW_TRANSMISSION, 1.0, shadowFactor(wp + (L + N) * HAIR_SHADOW_CLEARANCE, N, viewDepth));
   float wrapped = clamp((NoL + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);
   vec3 H = normalize(V + L);
   float gloss = 1.0 - clamp(s.rough, 0.0, 1.0);

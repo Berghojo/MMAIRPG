@@ -231,6 +231,8 @@ def build(district, b):
         for side in range(4):
             _wall_side(district, p, b, side, k, h, y, door_set)
         _floor(district, p, b, k)
+    if town_front_storey(b) is not None:
+        _town_front(district, p, b)
     _quoins(district, p, b)
     _roof(district, p, b)
     _furnish(district, p, b)
@@ -239,7 +241,51 @@ def build(district, b):
     _nav(district, b)
 
 
+def town_front_storey(b):
+    """Storey of the street level when the house wears a hand-modelled town front, else None."""
+    lo, hi = kit.TOWN_FRONT_BAYS
+    fronts = [(bay, floor) for side, bay, floor in b.doors if side == "front"]
+    if b.style not in kit.TOWN_FRONT_STYLES or b.hall or not lo <= b.bw <= hi or len(fronts) != 1 or fronts[0][0] != b.bw // 2:
+        return None
+    return fronts[0][1]
+
+
+def town_storeys(b, street, ground_piece, grand=True):
+    """[(piece, storey)] from the street up: arcade, double-height main floor, plain storeys, attic under the cornice."""
+    height = int(round(b.storey_height(street) * 10))
+    pieces = [(f"{ground_piece}_{height}", street)]
+    k = street + 1
+    if grand and b.floors - k >= 2:
+        pieces.append(("front_nobile", k))
+        k += 2
+    while k < b.floors - 1:
+        pieces.append(("front_mid", k))
+        k += 1
+    if k < b.floors:
+        pieces.append(("front_attic", k))
+    return pieces
+
+
+def town_front_pieces(b):
+    return town_storeys(b, town_front_storey(b), "front_ground")
+
+
+def _town_front(district, p, b):
+    for piece, storey in town_front_pieces(b):
+        p.put(b, district.kit_glb(b.style, f"{piece}_{b.bw}"), 0.0, b.storey_base(storey), 0.0, storey=storey)
+    if b.sign:
+        street = town_front_storey(b)
+        p.put(b, district.kit_glb("any", "sign_" + b.sign), b.bw // 2 * BAY, b.storey_base(street), 0.0, 0.0, "deco", storey=street)
+
+
 def _wall_side(district, p, b, side, k, h, y, door_set):
+    street = town_front_storey(b) if side == 0 else None
+    if street is not None:
+        if k < street:
+            p.put(b, district.module_run(b.style, "blank", h, b.bw), 0.0, y, 0.0, storey=k)
+        return
+    if side != 0 and town_front_storey(b) is not None and all(name == "front" for name, _, _ in b.doors):
+        return
     kinds = [_bay_kind(b, side, i, k, door_set) for i in range(bays_on(b, side))]
     i = 0
     while i < len(kinds):
@@ -331,7 +377,10 @@ def _roof(district, p, b):
         p.put(b, district.kit_glb(style, f"{run}_{depth}_{b.bw}"), 0.0, y, 0.0, storey=STOREY_ROOF)
         p.put(b, district.kit_glb(style, f"{end}_{depth}"), 0.0, y, 0.0, storey=STOREY_ROOF)
         p.put(b, district.kit_glb(style, f"{end}_{depth}"), b.W, y, -b.D, math.pi, storey=STOREY_ROOF)
-        p.put(b, district.kit_glb(style, f"cornicerun_{b.bw}"), 0.0, y - 0.3, 0.0, 0.0, "deco", storey=STOREY_ROOF)
+        if town_front_storey(b) is None:
+            p.put(b, district.kit_glb(style, f"cornicerun_{b.bw}"), 0.0, y - 0.3, 0.0, 0.0, "deco", storey=STOREY_ROOF)
+        elif b.roof == "mansard":
+            p.put(b, district.kit_glb(style, f"crest_{b.bw}"), 0.0, y, 0.0, 0.0, "deco", storey=STOREY_ROOF)
         p.put(b, district.kit_glb(style, f"cornicerun_{b.bw}"), b.W, y - 0.3, -b.D, math.pi, "deco", storey=STOREY_ROOF)
         if b.dormers and b.roof == "gable":
             for i in range(b.bw):

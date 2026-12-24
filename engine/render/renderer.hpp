@@ -12,6 +12,7 @@
 #include "engine/render/art_style.hpp"
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
+#include "engine/render/effect_shape.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
 #include "engine/render/ibl.hpp"
@@ -124,6 +125,7 @@ struct RenderSettings {
     bool shadows = true, ssao = true, ssr = true, bloom = true, fxaa = true, sharpen = true, grass = true, vegetation = true;
     bool city = true;
     bool authoredScene = false;
+    bool skinScatter = true;
     float shadowDistance = 280.0f;
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
@@ -155,6 +157,7 @@ struct RenderSettings {
     float glassInteriorDistance = 140.0f;
 
     bool shadowsOn() const { return shadows && !playtestLighting; }
+    bool skinScatterOn() const { return skinScatter && !playtestLighting; }
     bool ssaoOn() const { return ssao && !playtestLighting; }
     bool ssrOn() const { return ssr && !playtestLighting && !studio; }
     bool bloomOn() const { return bloom && !playtestLighting; }
@@ -188,6 +191,7 @@ public:
     Vec3 focus;
     /** Ground telegraphs drawn this frame (filled by the game before render()). */
     std::vector<GroundMarker> markers;
+    std::vector<EffectShape> effects;
     /** Skinning matrices (animated world * inverse bind) of this frame, see DynamicInstance::boneBase. */
     std::vector<Mat4> bones;
 
@@ -232,6 +236,18 @@ public:
         skinUnderwearNormal_ = std::move(normal);
         skinUnderwearLayers_ = layers;
     }
+    void setFacePaint(GpuTexture paint, int layers) {
+        facePaint_ = std::move(paint);
+        facePaintLayers_ = layers;
+    }
+    void setHeadPaint(GpuTexture paint, int layers) {
+        headPaint_ = std::move(paint);
+        headPaintLayers_ = layers;
+    }
+    void setFaceRelief(GpuTexture relief, int layers) {
+        faceRelief_ = std::move(relief);
+        faceReliefLayers_ = layers;
+    }
     void setCharacterMaterials(MaterialArrays m);
     void setUndercityMaterials(MaterialArrays m);
     void setDistrictTheme(int theme) { districtTheme_ = theme; }
@@ -268,12 +284,14 @@ private:
     void applySettings();
     void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
     const ArtStyle& activeStyle() const;
+    bool usesCustomSky() const;
     void uploadStyleUniforms();
     struct DynamicList {
         std::vector<const DynamicInstance*> sorted;
         std::vector<DynGpu> data;
         std::vector<DrawElementsCmd> cmds;
         size_t dataOffset = 0, cmdOffset = 0;
+        size_t firstTwoSided = 0;
         int64_t tris = 0;
     };
     void prepareDynamic(const std::vector<DynamicInstance>& dynamic);
@@ -344,8 +362,8 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_;
-    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_, faceRelief_, headPaint_;
+    int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0, faceReliefLayers_ = 0, headPaintLayers_ = 0;
     MaterialArrays charMaterials_;
     MaterialArrays underMaterials_;
     GpuTexture shadowMap_;
@@ -366,7 +384,11 @@ private:
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
 
     std::unique_ptr<Shader> marker_;
-    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+    std::unique_ptr<Shader> effect_;
+    gl::GLuint effectVao_ = 0;
+    std::vector<float> effectData_;
+    void drawEffects();
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;

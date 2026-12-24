@@ -48,6 +48,17 @@ void WorldStream::clear() {
     propItems_ = terrainItems_ = 0;
 }
 
+namespace {
+constexpr float WALL_PROJECTION_SLOPE = 0.72f;
+
+Vec2 groundTexturePoint(Vec3 p, float repeat) { return {p.x / repeat, p.z / repeat}; }
+
+Vec2 wallTexturePoint(Vec3 p, Vec3 faceNormal, float repeat) {
+    const float along = std::abs(faceNormal.x) > std::abs(faceNormal.z) ? p.z : p.x;
+    return {along / repeat, -p.y / repeat};
+}
+}  // namespace
+
 void WorldStream::buildTerrain(const TerrainGrid& grid, const AuthoredTerrain& desc, const UploadedGlb* palette, MeshPool& pool,
                                std::vector<PendingTerrain>& pending) {
     struct Block {
@@ -94,11 +105,12 @@ void WorldStream::buildTerrain(const TerrainGrid& grid, const AuthoredTerrain& d
                             colour = palette->parts[std::min<size_t>(mat, palette->parts.size() - 1)].material.baseColor;
                         MeshData md;
                         std::fill(slot.begin(), slot.end(), -1);
-                        auto make = [&](Vec3 p, Vec3 n) {
-                            const uint32_t k = md.vertex(p, n, p.x / repeat, p.z / repeat);
+                        auto makeTextured = [&](Vec3 p, Vec3 n, Vec2 texturePoint) {
+                            const uint32_t k = md.vertex(p, n, texturePoint.x, texturePoint.y);
                             setColour(md.vertices[k], colour);
                             return k;
                         };
+                        auto make = [&](Vec3 p, Vec3 n) { return makeTextured(p, n, groundTexturePoint(p, repeat)); };
                         auto vert = [&](int i, int j) {
                             int32_t& k = slot[size_t(j - j0) * size_t(stride) + size_t(i - i0)];
                             if (k < 0) k = int32_t(make(l.vertex(i, j), layerNormal(l, i, j)));
@@ -115,7 +127,14 @@ void WorldStream::buildTerrain(const TerrainGrid& grid, const AuthoredTerrain& d
                         };
                         for (const Block& b : blocks) {
                             if (b.mat != mat) continue;
-                            const uint32_t va = vert(b.i, b.j), vb = vert(b.ie, b.j), vc = vert(b.ie, b.je), vd = vert(b.i, b.je);
+                            const Vec3 faceNormal = normalize(cross(l.vertex(b.i, b.je) - l.vertex(b.ie, b.j), l.vertex(b.ie, b.je) - l.vertex(b.i, b.j)));
+                            const bool steep = std::abs(faceNormal.y) < WALL_PROJECTION_SLOPE;
+                            auto corner = [&](int i, int j) {
+                                if (!steep) return vert(i, j);
+                                const Vec3 p = l.vertex(i, j);
+                                return makeTextured(p, layerNormal(l, i, j), wallTexturePoint(p, faceNormal, repeat));
+                            };
+                            const uint32_t va = corner(b.i, b.j), vb = corner(b.ie, b.j), vc = corner(b.ie, b.je), vd = corner(b.i, b.je);
                             md.tri(va, vd, vc);
                             md.tri(va, vc, vb);
                             if (b.i == i0) curtain(b.i, b.j, b.i, b.je, {-1, 0, 0});

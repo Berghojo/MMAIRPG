@@ -9,6 +9,7 @@
 #include "engine/render/shaders_mesh.hpp"
 #include "engine/render/shaders_city.hpp"
 #include "engine/render/shaders_pbr.hpp"
+#include "engine/render/shaders_effects.hpp"
 #include "engine/render/shaders_post.hpp"
 #include "engine/gfx/image.hpp"
 
@@ -111,6 +112,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ssao_ = std::make_unique<Shader>(FULLSCREEN_VS, SSAO_FS, "ssao");
     aoBlur_s_ = std::make_unique<Shader>(FULLSCREEN_VS, AO_BLUR_FS, "ao-blur");
     ssr_ = std::make_unique<Shader>(FULLSCREEN_VS, SSR_FS, "ssr");
+    skinScatter_ = std::make_unique<Shader>(FULLSCREEN_VS, SKIN_SCATTER_FS, "skinscatter");
     luminance_ = std::make_unique<Shader>(FULLSCREEN_VS, LUMINANCE_FS, "luminance");
     exposureCs_ = std::make_unique<Shader>(ComputeSource{EXPOSURE_CS}, "exposure");
     prefilter_ = std::make_unique<Shader>(FULLSCREEN_VS, BLOOM_PREFILTER_FS, "bloom-prefilter");
@@ -121,6 +123,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     water_ = std::make_unique<Shader>(WATER_VS, WATER_FS, "water");
     particle_ = std::make_unique<Shader>(PARTICLE_VS, PARTICLE_FS, "particles");
     marker_ = std::make_unique<Shader>(MARKER_VS, MARKER_FS, "ground-marker");
+    effect_ = std::make_unique<Shader>(EFFECT_VS, EFFECT_FS, "ability-effect");
     vegMain_ = std::make_unique<Shader>(vegetationVS(false), VEGETATION_FS, "vegetation");
     vegShadow_ = std::make_unique<Shader>(vegetationVS(true), VEGETATION_SHADOW_FS, "vegetation-shadow");
     dynMain_ = std::make_unique<Shader>(dynamicVS(false), DYNAMIC_FS, "dynamic");
@@ -178,7 +181,13 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
         gl::VertexArrayAttribFormat(particleVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 5) * 16);
         gl::VertexArrayAttribBinding(particleVao_, a, 1);
     }
-    // water: radial-density grid
+    gl::CreateVertexArrays(1, &effectVao_);
+    gl::VertexArrayBindingDivisor(effectVao_, 0, 1);
+    for (gl::GLuint a = 0; a < EFFECT_FLOATS / 4; ++a) {
+        gl::EnableVertexArrayAttrib(effectVao_, a);
+        gl::VertexArrayAttribFormat(effectVao_, a, 4, gl::FLOAT, gl::FALSE_, a * 16);
+        gl::VertexArrayAttribBinding(effectVao_, a, 0);
+    }
     const int N = 160;
     std::vector<float> g;
     for (int z = 0; z <= N; ++z)
@@ -241,8 +250,8 @@ void Renderer::reloadWorld(JobSystem& jobs, const Heightfield& hf, std::vector<V
 }
 
 Renderer::~Renderer() {
-    const gl::GLuint vaos[] = {emptyVao_, dynVao_, pbrVao_, particleVao_, waterVao_};
-    gl::DeleteVertexArrays(5, vaos);
+    const gl::GLuint vaos[] = {emptyVao_, dynVao_, pbrVao_, particleVao_, waterVao_, effectVao_};
+    gl::DeleteVertexArrays(6, vaos);
     gl::DeleteBuffers(1, &quad_);
 }
 
@@ -516,7 +525,9 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
                         sizeof(plateau));
 }
 
-const ArtStyle& Renderer::activeStyle() const { return settings.studio ? defaultArtStyle() : settings.style; }
+const ArtStyle& Renderer::activeStyle() const { return settings.studio && settings.style.flatPaint <= 0.0f ? defaultArtStyle() : settings.style; }
+
+bool Renderer::usesCustomSky() const { return hasCustomSky_ && !settings.studio && !activeStyle().paintedSky; }
 
 void Renderer::uploadStyleUniforms() {
     StyleUbo ubo = styleUniforms(activeStyle());
@@ -538,12 +549,17 @@ void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 4, ring_->id(), gl::GLintptr(ring_->push(bones.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
 }
 
+namespace {
+constexpr int HAIR_MATERIAL = 9;
+}
+
 void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     auto meshOf = [shadow](const DynamicInstance* d) -> const MeshHandle& { return shadow && d->shadowMesh.indexCount > 0 ? d->shadowMesh : d->mesh; };
+    auto twoSided = [](const DynamicInstance* d) { return d->material == HAIR_MATERIAL; };
     list.sorted.clear();
     for (const DynamicInstance& d : *dynamic_)
         if (!shadow || d.castsShadow) list.sorted.push_back(&d);
-    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return meshOf(a).firstIndex < meshOf(b).firstIndex; });
+    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return std::pair(twoSided(a), meshOf(a).firstIndex) < std::pair(twoSided(b), meshOf(b).firstIndex); });
     auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
     list.data.clear();
     for (const DynamicInstance* d : list.sorted) {
@@ -573,11 +589,13 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     }
     // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
     list.cmds.clear();
+    list.firstTwoSided = 0;
     list.tris = 0;
     for (size_t i = 0; i < list.sorted.size();) {
         const MeshHandle& m = meshOf(list.sorted[i]);
         size_t j = i;
         while (j < list.sorted.size() && meshOf(list.sorted[j]).firstIndex == m.firstIndex) ++j;
+        if (!twoSided(list.sorted[i])) ++list.firstTwoSided;
         list.cmds.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
         list.tris += int64_t(m.indexCount / 3) * int64_t(j - i);
         i = j;
@@ -779,7 +797,7 @@ void Renderer::drawGlass() {
     ibl_->prefilter().bind(8);
     pbrGlass_->use()
         .setFloat("u_glassInterior", settings.glassInteriorDistance)
-        .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
+        .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ : 0.0f);
     drawPbrBatches(pbrGlassBatches_, pbrGlassInst_, pbrGlassOffset_, PbrPass::Glass);
     if (skinLayers_ > 0) skinDetail_.bind(5);
     terrain_->materials().aux.bind(8);
@@ -791,10 +809,10 @@ void Renderer::runCompute(const Camera& cam, const Environment& env, const Frame
     {
         GpuScope g(timers_, "Atmosphaere");
         stats_.skyUpdated = atmosphere_->update(env.sunDir);
-        const GpuTexture& envTex = (hasCustomSky_ && !settings.studio) ? customSky_ : atmosphere_->lut();
+        const GpuTexture& envTex = usesCustomSky() ? customSky_ : atmosphere_->lut();
         ibl_->updateFromEquirect(envTex, iblBounce_, iblIntensity_, stats_.skyUpdated);
     }
-    if (hasCustomSky_ && !settings.studio) customSky_.bind(7);
+    if (usesCustomSky()) customSky_.bind(7);
     else atmosphere_->lut().bind(7);
     gaslight_->bindEmpty();  // SSBO 7/8 + haze unit 15 always valid
     if (f.gasLights) {
@@ -885,6 +903,9 @@ void Renderer::renderScene(const FrameState& f) {
         if (skinLayers_ > 0) skinDetail_.bind(5);
         if (skinNormalLayers_ > 0) skinNormal_.bind(11);
         if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
+        if (facePaintLayers_ > 0) facePaint_.bind(24);
+        if (faceReliefLayers_ > 0) faceRelief_.bind(25);
+        if (headPaintLayers_ > 0) headPaint_.bind(26);
         if (skinUnderwearLayers_ > 0) {
             skinUnderwear_.bind(19);
             skinUnderwearNormal_.bind(20);
@@ -902,7 +923,13 @@ void Renderer::renderScene(const FrameState& f) {
         // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
         // shaded terrain, grass and foliage they cover
         dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
-        drawDynamic(dynMainList_, 0, dynMainList_.cmds.size(), dynMainList_.tris);
+        dynMain_->setInt("u_facePaintLayers", facePaintLayers_);
+        dynMain_->setInt("u_faceReliefLayers", faceReliefLayers_);
+        dynMain_->setInt("u_headPaintLayers", headPaintLayers_);
+        drawDynamic(dynMainList_, 0, dynMainList_.firstTwoSided, dynMainList_.tris);
+        gl::Disable(gl::CULL_FACE);
+        drawDynamic(dynMainList_, dynMainList_.firstTwoSided, dynMainList_.cmds.size(), 0);
+        gl::Enable(gl::CULL_FACE);
         if (!pbrMainBatches_.empty()) {
             ibl_->irradiance().bind(5);
             ibl_->prefilter().bind(8);
@@ -956,16 +983,23 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         GpuScope g(timers_, "Gaslicht-Dunst");
         gaslight_->buildHaze();
     }
+    if (settings.skinScatterOn()) {
+        GpuScope g(timers_, "Hautstreuung");
+        sceneCopyFbo_->bind(f.w, f.h);
+        direct_.bind(0);
+        skinScatter_->use().setFloat("u_pixelsPerMetreAtOne", 0.5f * float(f.h) / std::tan(0.5f * cam.fovY));
+        drawFullscreen();
+    }
     {
         GpuScope g(timers_, "Resolve/Himmel");
         resolveFbo_->bind(f.w, f.h);
-        direct_.bind(0);
+        (settings.skinScatterOn() ? sceneCopy_ : direct_).bind(0);
         ambient_.bind(1);
         aoBlur_.bind(2);
         const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
         resolve_->use()
             .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)
-            .setFloat("u_authoredSky", hasCustomSky_ && !settings.studio ? customSkyGain_ : 0.0f);
+            .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ : 0.0f);
         drawFullscreen();
     }
     if (settings.ssrOn()) {
@@ -979,7 +1013,20 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
     }
 }
 
-// water, telegraphs, particles and steam over the resolved image
+void Renderer::drawEffects() {
+    if (effects.empty()) return;
+    effectData_.clear();
+    for (const EffectShape& e : effects)
+        effectData_.insert(effectData_.end(), {e.pos.x, e.pos.y, e.pos.z, e.size, e.up.x, e.up.y, e.up.z, e.yaw, e.color.x, e.color.y, e.color.z, e.alpha,
+                                               e.accent.x, e.accent.y, e.accent.z, e.age, float(e.kind), e.height, e.span, e.seed});
+    gl::VertexArrayVertexBuffer(effectVao_, 0, ring_->id(), gl::GLintptr(ring_->push(effectData_)), EFFECT_FLOATS * 4);
+    gl::DepthMask(gl::FALSE_);
+    effect_->use();
+    gl::BindVertexArray(effectVao_);
+    gl::DrawArraysInstanced(gl::TRIANGLES, 0, shaders::EFFECT_VERTICES, gl::GLsizei(effects.size()));
+    gpuStats.drawCalls++;
+}
+
 void Renderer::renderForward(const std::vector<Particle>& particles, const FrameState& f) {
     {
         GpuScope g(timers_, "Wasser/Partikel");
@@ -1012,6 +1059,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
             gl::Disable(gl::CULL_FACE);
             gl::Enable(gl::DEPTH_TEST);
         }
+        drawEffects();
         if (!particles.empty()) {
             particleData_.clear();
             for (const Particle& p : particles)
@@ -1118,6 +1166,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowSize = 1024;
             s.vegetationShadowCascades = 1;
             s.shadowDistance = 70.0f;
+            s.skinScatter = false;
             s.ssao = false;
             s.ssr = false;
             s.sharpen = false;
@@ -1133,6 +1182,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowSize = 1024;
             s.vegetationShadowCascades = 2;
             s.shadowDistance = 120.0f;
+            s.skinScatter = false;
             s.ssao = false;
             s.ssr = false;
             s.sharpen = false;

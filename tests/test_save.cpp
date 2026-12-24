@@ -1,0 +1,133 @@
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game/content/enemy_defs.hpp"
+#include "game/sim/save_game.hpp"
+#include "tests/test.hpp"
+
+using game::SaveFile;
+using game::SaveGame;
+
+namespace {
+
+struct TempSave {
+    std::filesystem::path dir;
+    std::filesystem::path file;
+
+    explicit TempSave(const char* name)
+        : dir(std::filesystem::temp_directory_path() / (std::string("mm_save_") + name)), file(dir / "tief" / "spielstand.json") {
+        std::filesystem::remove_all(dir);
+    }
+    ~TempSave() { std::filesystem::remove_all(dir); }
+};
+
+SaveGame sample() {
+    SaveGame save;
+    save.level = 7;
+    save.xp = 40;
+    save.coins = 1234;
+    save.keyLevel = 4;
+    save.gear = 1.25f;
+    save.cls = game::ClassId::Schuetze;
+    save.sex = game::Sex::Male;
+    save.items["gibt_es_nicht_mehr"] = 3;
+    save.quests["alte_aufgabe"] = {game::QuestProgress::Done, 2};
+    save.outfit.push_back({1, 0, 0, {}});
+    return save;
+}
+
+std::unique_ptr<game::WorldSim> heroSim(const game::EnemyCatalog& enemies) {
+    static const mm::Heightfield ground;
+    auto sim = std::make_unique<game::WorldSim>(ground, 7u, [](float, float, float, std::vector<mm::Collider>&) {});
+    sim->setEnemies(&enemies);
+    sim->spawnPlayer("Held", {0, 0});
+    return sim;
+}
+
+}  // namespace
+
+TEST("Spielstand: Schreiben und Lesen ergibt dasselbe") {
+    const SaveGame save = sample();
+    SaveGame read;
+    std::vector<std::string> problems;
+    CHECK(game::readSave(game::writeSave(save), read, problems));
+    CHECK(problems.empty());
+    CHECK(game::writeSave(read) == game::writeSave(save));
+    CHECK_EQ(read.level, 7);
+    CHECK(read.cls == game::ClassId::Schuetze);
+    CHECK_EQ(int(read.outfit.size()), 1);
+}
+
+TEST("Spielstand: eine neue Datei entsteht samt Ordner und wird wieder geladen") {
+    const TempSave temp("neu");
+    std::vector<std::string> problems;
+    SaveFile first;
+    CHECK(first.open(temp.file, problems) == SaveFile::Opened::Created);
+    first.data() = sample();
+    CHECK(first.store());
+    SaveFile second;
+    CHECK(second.open(temp.file, problems) == SaveFile::Opened::Loaded);
+    CHECK_EQ(second.data().coins, 1234);
+}
+
+TEST("Spielstand: eine kaputte oder neuere Datei wird nie ueberschrieben") {
+    for (const char* content : {"{ kaputt", "{\"version\": 99, \"level\": 3}", "{\"version\": 1, \"level\": -4}"}) {
+        const TempSave temp("kaputt");
+        std::filesystem::create_directories(temp.file.parent_path());
+        std::ofstream(temp.file) << content;
+        std::vector<std::string> problems;
+        SaveFile file;
+        CHECK(file.open(temp.file, problems) == SaveFile::Opened::Refused);
+        CHECK(!problems.empty());
+        CHECK(!file.store());
+        std::ifstream in(temp.file);
+        const std::string kept{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(kept == content);
+    }
+}
+
+TEST("Spielstand: der Fortschritt des Helden kommt in der naechsten Sitzung wieder an") {
+    const game::EnemyCatalog& enemies = game::enemyCatalog();
+    CHECK(!enemies.items.empty());
+    CHECK(!enemies.quests.empty());
+    SaveGame save = sample();
+    save.items[enemies.items[0].id] = 2;
+    save.quests[enemies.quests[0].id] = {game::QuestProgress::Active, 1};
+
+    const auto sim = heroSim(enemies);
+    sim->restoreProgress(save);
+    CHECK_EQ(sim->progress().level, 7);
+    CHECK_EQ(sim->progress().coins, 1234);
+    CHECK_EQ(sim->progress().items[0], 2);
+    CHECK_NEAR(sim->gearScore(), 1.25f, 1e-4f);
+    CHECK_EQ(sim->run().keyLevel, 4);
+
+    SaveGame again = save;
+    sim->grantExperience(10);
+    sim->saveProgress(again);
+    CHECK_EQ(again.xp, 50);
+    CHECK_EQ(again.items[enemies.items[0].id], 2);
+    CHECK_EQ(again.items["gibt_es_nicht_mehr"], 3);
+    CHECK(again.quests["alte_aufgabe"].state == game::QuestProgress::Done);
+    CHECK(again.quests[enemies.quests[0].id].state == game::QuestProgress::Active);
+}
+
+TEST("Spielstand: die geaenderte Ausruestung wird wieder angelegt") {
+    game::HeroLoadouts worn, fresh;
+    for (int look = 0; look < game::CLASS_LOOKS; ++look) {
+        game::Appearance base;
+        base.equipment[game::EQ_HEAD] = 1;
+        worn.setBase(look, base);
+        fresh.setBase(look, base);
+    }
+    CHECK(worn.put(2, game::EQ_HEAD, game::ITEM_NONE));
+    SaveGame save;
+    game::storeOutfit(worn, save);
+    CHECK_EQ(int(save.outfit.size()), 1);
+    game::restoreOutfit(save, fresh);
+    CHECK_EQ(int(fresh.armour(2)[game::EQ_HEAD]), int(game::ITEM_NONE));
+    CHECK_EQ(int(fresh.armour(3)[game::EQ_HEAD]), 1);
+}
