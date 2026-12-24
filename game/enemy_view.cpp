@@ -21,7 +21,11 @@ constexpr float MISSILE_LIGHT_REACH = 5.0f;
 Vec3 position(const Mat4& m) { return {m.m[12], m.m[13], m.m[14]}; }
 Mat4 placed(Vec3 at, float yaw, float scale) { return Mat4::translate(at) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale({scale, scale, scale}); }
 
+constexpr float HEAT_GLOW = 1.2f, OVERHEAT_GLOW = 3.0f;
+
 float chargeGlow(const Actor& a, const EnemyDef& def) {
+    if (a.enemy.overheated > 0) return OVERHEAT_GLOW;
+    if (def.heat.active() && a.enemy.ability < 0) return 1.0f + HEAT_GLOW * a.enemy.heat;
     if (a.enemy.ability < 0) return 1.0f;
     const EnemyAbility& ability = def.abilities[size_t(a.enemy.ability)];
     if (a.enemy.released) return 1.8f;
@@ -66,7 +70,7 @@ bool EnemyView::visible(const Actor& a, const Camera& camera) {
 
 int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const Pose& pose, const Mat4& root, int lod, Renderer& renderer) {
     const Model& model = models_[size_t(a.enemy.def)];
-    poseEnemy(model.rig, def.posture, anim, pose, root, world_);
+    poseEnemy(model.rig, def, anim, pose, root, world_);
     PbrDrawItem item;
     item.boneBase = int(renderer.bones.size());
     for (size_t i = 0; i < world_.size(); ++i) renderer.bones.push_back(world_[i] * model.rig.joints[i].inverseBind);
@@ -98,25 +102,10 @@ void EnemyView::drawProp(int prop, const Mat4& model, Vec3 centre, const Camera&
     renderer.pbrItems.push_back(item);
 }
 
-void EnemyView::placeCampProps(const WorldSim& sim, const std::string& map) {
-    campProps_.clear();
-    placedFor_ = map;
+void EnemyView::drawHideouts(const WorldSim& sim, const Camera& camera, Renderer& renderer) const {
     if (!sim.enemies()) return;
-    for (const EnemyCamp& camp : sim.enemies()->camps) {
-        if (camp.map != map) continue;
-        for (const auto& p : camp.props) {
-            const Vec2 at = camp.at + p.at;
-            const Vec3 base{at.x, sim.floorAt(at), at.y};
-            campProps_.push_back({p.prop, placed(base, p.yaw, 1.0f), base + Vec3{0, 0.8f, 0}});
-        }
-    }
-}
-
-void EnemyView::drawCamps(const WorldSim& sim, const std::string& map, const Camera& camera, Renderer& renderer) {
-    if (placedFor_ != map) placeCampProps(sim, map);
-    for (const CampProp& p : campProps_) drawProp(p.prop, p.model, p.centre, camera, renderer);
     for (const Actor& a : sim.actors()) {
-        const bool emerging = a.enemy.mode == EnemyMode::Emerging && a.enemy.camp >= 0;
+        const bool emerging = a.enemy.mode == EnemyMode::Emerging && a.enemy.ambusher;
         if (!a.enemy.active() || !(a.enemy.hidden() || emerging)) continue;
         const float burst = emerging ? std::clamp(1.0f - a.anim.actionTime / skillAnimTiming(SkillAnim::EnemySpawn).release, 0.0f, 1.0f) : 1.0f;
         const int hideout = sim.enemies()->factions[size_t(sim.enemyDef(a)->faction)].hideout;

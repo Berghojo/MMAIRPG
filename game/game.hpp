@@ -122,6 +122,7 @@ public:
     static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
+    bool visitPatrol();
     void simulateAhead(float seconds, float step);
     void startDungeon(bool atBoss, int raidBoss = -1);
     bool triggerElevator(int index = 0);

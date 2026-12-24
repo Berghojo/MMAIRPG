@@ -14,7 +14,6 @@ constexpr float PLATE_METRES = 34.0f, PLATE_ABOVE_HEAD = 2.05f;
 constexpr float TOAST_SECONDS = 4.0f, TOAST_FADE = 0.7f;
 constexpr size_t MAX_TOASTS = 7;
 constexpr int HARD_LEVEL_GAP = 3;
-constexpr float QUEST_FAR_METRES = 25.0f;
 
 std::string fmt(const char* f, auto... args) {
     char buf[256];
@@ -34,6 +33,14 @@ uint32_t rankColour(EnemyRank rank) {
 uint32_t levelColour(int enemy, int hero) {
     if (enemy > hero + HARD_LEVEL_GAP) return hud::HOSTILE;
     return enemy < hero - HARD_LEVEL_GAP ? hud::FAINT : hud::TEXT;
+}
+
+void drawHeat(const hud::Kit& K, const Actor& a, float x, float y, float width) {
+    const bool open = a.enemy.overheated > 0;
+    hud::BarStyle bar{open ? packColor(255, 214, 120) : packColor(238, 120, 40)};
+    bar.radius = 1;
+    K.bar(x, y, width, 3 * K.u, std::clamp(a.enemy.heat, 0.0f, 1.0f), bar);
+    if (open) K.text("UEBERHITZT", x + width / 2, y - 16 * K.u, K.label(12, packColor(255, 190, 90)).at(Align::Center, VAlign::Baseline));
 }
 }  // namespace
 
@@ -75,7 +82,8 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         K.text(level, sx - width / 2 - 6 * u, sy + height / 2, TextStyle(levelStyle).at(Align::Right, VAlign::Middle));
         if (def->rank == EnemyRank::Boss) K.icon(HudIcon::Skull, sx + width / 2 + 12 * u, sy + height / 2, 16 * u, rank);
         else if (def->rank != EnemyRank::Common) K.diamond(sx + width / 2 + 9 * u, sy + height / 2, (def->rank == EnemyRank::Elite ? 10 : 7) * u, rank, packColor(0, 0, 0, 200));
-        if (isFocus || def->towering()) K.text(a.name, sx, sy - 6 * u, K.label(12, rank).at(Align::Center, VAlign::Baseline));
+        if (isFocus || def->towering()) K.text(a.name, sx, sy - (def->heat.active() ? 9 : 6) * u, K.label(12, rank).at(Align::Center, VAlign::Baseline));
+        if (def->heat.active()) drawHeat(K, a, sx - width / 2, sy - 4 * u, width);
         const EnemyAbility* cast = sim_->enemyAbility(a);
         if (!cast || a.casting <= 0 || a.enemy.ability == 0) continue;
         const float castK = std::clamp(1.0f - a.casting * a.enemy.haste / std::max(cast->windup, 0.05f), 0.0f, 1.0f), castY = sy + height + 4 * u;
@@ -123,9 +131,9 @@ void Game::drawQuestTracker(const hud::Kit& K, int w) {
         const EnemyDef* prey = catalog->enemy(def.killEnemy);
         const std::string goal = prey ? prey->name : def.collectItem >= 0 ? catalog->items[size_t(def.collectItem)].name : std::string();
         K.text(fmt("%s %d / %d", goal.c_str(), quest.count, def.count), right - width + 12 * u, y + 32 * u, K.body(13, hud::TEXT));
-        if (def.camp >= 0) {
-            const Vec2 toCamp = catalog->camps[size_t(def.camp)].at - Vec2{hero.x, hero.z};
-            if (length(toCamp) > QUEST_FAR_METRES) K.text(fmt("%.0f m", double(length(toCamp))), right - 12 * u, y + 32 * u, K.body(13, hud::DIM).at(Align::Right));
+        if (const Actor* quarry = sim_->questQuarry(int(q))) {
+            const float away = length(quarry->anim.pos - hero);
+            K.text(fmt("%.0f m", double(away)), right - 12 * u, y + 32 * u, K.body(13, hud::DIM).at(Align::Right));
         }
         y += 66 * u;
     }

@@ -20,7 +20,7 @@ public:
     void load(const EnemyCatalog& catalog, PbrAssetBank& bank, mm::MeshPool& pool);
     bool hasModel(const Actor& a) const;
     int64_t draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const mm::Pose& pose, const mm::Mat4& root, int lod, mm::Renderer& renderer);
-    void drawCamps(const WorldSim& sim, const std::string& map, const mm::Camera& camera, mm::Renderer& renderer);
+    void drawHideouts(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
     void drawHazards(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
     static bool visible(const Actor& a, const mm::Camera& camera);
 
@@ -31,18 +31,10 @@ private:
         std::array<uint32_t, LODS> material{};
         const UploadedGlb* source = nullptr;
     };
-    struct CampProp {
-        int prop = -1;
-        mm::Mat4 model;
-        mm::Vec3 centre;
-    };
     void drawProp(int prop, const mm::Mat4& model, mm::Vec3 centre, const mm::Camera& camera, mm::Renderer& renderer) const;
-    void placeCampProps(const WorldSim& sim, const std::string& map);
     static Model collect(const UploadedGlb* glb);
     std::vector<Model> models_;
     std::vector<Model> props_;
-    std::vector<CampProp> campProps_;
-    std::string placedFor_;
     std::vector<mm::Mat4> world_;
 };
 

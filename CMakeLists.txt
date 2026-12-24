@@ -108,6 +108,7 @@ add_library(mm_game_logic STATIC
   game/content/city.cpp
   game/content/city_layouts.cpp
   game/content/maps.cpp
+  game/content/water_map.cpp
   game/content/authored_map.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
@@ -139,6 +140,7 @@ add_library(mm_game_logic STATIC
   game/sim/skills.cpp
   game/sim/enemy_anim.cpp
   game/sim/enemy_sim.cpp
+  game/sim/enemy_groups.cpp
   game/sim/enemy_abilities.cpp
   game/sim/enemy_rewards.cpp
   game/content/enemy_defs.cpp

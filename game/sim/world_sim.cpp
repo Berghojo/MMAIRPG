@@ -12,7 +12,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float SHORTEST_LEGS = 0.45f, LONGEST_LEGS = 2.0f;
+constexpr float SHORTEST_LEGS = 0.35f, LONGEST_LEGS = 2.0f;
 constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
@@ -155,7 +155,7 @@ void WorldSim::setMap(const MapPlan* m) {
     setCity(m ? &m->city : nullptr);
     calmMargin_ = m ? m->calmMargin : CITY_CALM_MARGIN;
     if (m) enemyGroupsTarget = m->info().hostileGroups;
-    rebuildCamps();
+    clearEnemyGroups();
 }
 
 void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw, float arrivalY) {
@@ -227,6 +227,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls, Sex se
 }
 
 void WorldSim::spawnGroup() {
+    if (enemiesRoamHere()) return;
     const Actor& p = actors_[0];
     for (int tries = 0; tries < 20; ++tries) {
         const float a = float(rng_.range(0, 2 * PI)), d = float(rng_.range(28, 70));
@@ -471,7 +472,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         return;
     }
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
-    if (target.enemy.active()) amount *= enemyDamageTaken(target);
+    if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -1127,7 +1128,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 updateCombat(e, dt);
                 continue;
             }
-            if (e.enemy.active()) thinkCampEnemy(e, dt);
+            if (e.enemy.active()) thinkRoamingEnemy(e, dt);
             else think(e, dt);
             updateCombat(e, dt);
         }

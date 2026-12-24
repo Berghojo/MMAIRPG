@@ -170,6 +170,7 @@ void WorldSim::driveEnemyAbility(Actor& a, const EnemyDef& def, float dt) {
     if (!e.released && s.actionTime >= timing.release) {
         e.released = true;
         a.casting = 0;
+        if (def.heat.active()) e.heat += ability.heat;
         e.rate = timing.dash > 0 && ability.travel > 0 ? timing.dash / ability.travel : 1.0f;
         releaseEnemyAbility(a, def, ability);
     }
@@ -299,18 +300,22 @@ void WorldSim::mendAllies(Actor& a, const EnemyAbility& ability) {
 
 void WorldSim::spillPool(const Telegraph& t) {
     const Actor* owner = find(t.owner);
-    const EnemyDef* def = owner ? enemyDef(*owner) : nullptr;
-    if (!def) return;
+    if (!owner || !enemyDef(*owner)) return;
     const Vec2 at = t.shape == Telegraph::Cone ? t.center + heading(t.yaw) * (t.radius * 0.5f) : t.center;
+    addPool(*owner, t.pool, at);
+}
+
+void WorldSim::addPool(const Actor& owner, const EnemyPoolSpec& spec, Vec2 at) {
+    const EnemyDef& def = *enemyDef(owner);
     EnemyPool pool;
-    pool.owner = t.owner;
-    pool.faction = def->faction;
-    pool.pos = {at.x, ground_.height(at.x, at.y, owner->anim.pos.y), at.y};
-    pool.radius = t.pool.radius;
-    pool.left = pool.total = t.pool.seconds;
-    pool.damage = def->damage * t.pool.damage;
-    pool.slow = t.pool.slow;
-    pool.mend = t.pool.mend;
+    pool.owner = owner.id;
+    pool.faction = def.faction;
+    pool.pos = {at.x, ground_.height(at.x, at.y, owner.anim.pos.y), at.y};
+    pool.radius = spec.radius;
+    pool.left = pool.total = spec.seconds;
+    pool.damage = def.damage * spec.damage;
+    pool.slow = spec.slow;
+    pool.mend = spec.mend;
     if (pools_.size() >= MAX_POOLS) pools_.erase(pools_.begin());
     pools_.push_back(pool);
 }

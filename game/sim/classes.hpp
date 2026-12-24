@@ -73,6 +73,9 @@ enum class SkillAnim : uint8_t {
     GauntletSweep,
     LanternRain,
     RootGrasp,
+    FurnaceBreath,
+    ForgeRain,
+    Overheat,
     Total
 };
 

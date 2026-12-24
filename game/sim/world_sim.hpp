@@ -95,7 +95,9 @@ enum class EnemyMode : uint8_t { Hidden, Emerging, Calm, Alert, Fight };
 
 struct EnemyState {
     int def = -1;
-    int camp = -1, spawn = -1;
+    int group = 0;
+    int rank = 0;
+    bool ambusher = false;
     EnemyMode mode = EnemyMode::Calm;
     std::array<float, MAX_ENEMY_ABILITIES> cooldown{};
     int ability = -1;
@@ -108,14 +110,28 @@ struct EnemyState {
     float poiseDamage = 0, flinchPause = 0;
     int routeStop = 0;
     float sleep = 0;
-    float homeYaw = 0;
+    float homeYaw = 0, homeFloor = 0;
     float unharmed = 0;
     float mend = 0, mendTime = 0;
     float poolMend = 0;
+    float heat = 0, overheated = 0;
     float mendTick = 0;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
+};
+
+struct EnemyGroup {
+    int id = 0, def = 0;
+    mm::Vec2 at, heading, goal;
+    float floor = 0;
+    float speed = 1.4f, width = 0.5f;
+    float pause = 0, held = 0;
+    float bestScore = 0;
+    int probes = 0;
+    bool ambush = false, marching = false;
+    std::vector<int> members;
+    std::vector<mm::Vec3> trail;
 };
 
 struct EnemyTrap {
@@ -469,7 +485,10 @@ public:
     const EnemyCatalog* enemies() const { return enemies_; }
     const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
     const EnemyAbility* enemyAbility(const Actor& a) const;
-    int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, int camp = -1, int spawn = -1);
+    int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, float floor = NO_HEIGHT);
+    const std::vector<EnemyGroup>& enemyGroups() const { return enemyGroups_; }
+    const Actor* questQuarry(int quest) const;
+    float enemyDamageShare(const Actor& target, mm::Vec2 from) const;
     bool commandEnemy(int actorId, int ability);
     const std::vector<EnemyTrap>& traps() const { return traps_; }
     const std::vector<EnemyPool>& pools() const { return pools_; }
@@ -610,11 +629,28 @@ private:
     mm::Vec2 botMove(const Actor& a, mm::Vec2 goal, float slack);
     int siteRoom(mm::Vec2 p) const;
 
-    void rebuildCamps();
-    void updateCamps(float dt);
+    void clearEnemyGroups();
+    void updateEnemyGroups(float dt);
+    bool enemiesRoamHere() const;
+    bool groundStep(mm::Vec2 to, float& floor, float radius) const;
+    bool jumpOffLedge(mm::Vec2& at, float& floor, mm::Vec2 direction) const;
+    float clearStretch(mm::Vec2 from, float& floor, mm::Vec2 direction, float reach, bool avoidLifts) const;
+    float liftDistance(mm::Vec2 at) const;
+    void gatherGroupStrength(EnemyGroup& g);
+    void marchGroup(EnemyGroup& g, float dt);
+    void planLeg(EnemyGroup& g);
+    void placeMembers(EnemyGroup& g);
+    void retireGroups();
+    void scoutForGroup();
+    bool settleGroup(mm::Vec2 at, float floor);
+    int chooseGroup(mm::Vec2 at);
+    void spawnRoamingGroup(int def, mm::Vec2 at, float floor);
+    bool wantedByQuest(int enemy) const;
+    void enemyFollowGroup(Actor& a, const EnemyDef& def, const EnemyGroup& g, float dt);
+    const EnemyGroup* groupOf(const Actor& a) const;
     void updateEnemyWorld(float dt);
     void spawnPending();
-    void thinkCampEnemy(Actor& a, float dt);
+    void thinkRoamingEnemy(Actor& a, float dt);
     void holdStill(Actor& a, float dt);
     void enemyGoHome(Actor& a, const EnemyDef& def, float dt);
     void enemyPatrol(Actor& a, const EnemyDef& def, float dt);
@@ -624,7 +660,7 @@ private:
     bool ambushSprung(const Actor& a, const EnemyDef& def);
     void emerge(Actor& a);
     void braceForParty(Actor& a, const EnemyDef& def);
-    void resetCampEnemy(Actor& a);
+    void restoreEnemy(Actor& a);
     void advancePhase(Actor& a, const EnemyDef& def);
     int chooseEnemyAbility(const Actor& a, const EnemyDef& def, float distance) const;
     void beginEnemyAbility(Actor& a, const EnemyDef& def, int index, mm::Vec2 at);
@@ -639,25 +675,29 @@ private:
     void rallyAllies(Actor& a, const EnemyAbility& ability);
     void updateTraps(float dt);
     void spillPool(const Telegraph& t);
+    void addPool(const Actor& owner, const EnemyPoolSpec& spec, mm::Vec2 at);
     void updatePools(float dt);
     void mendAllies(Actor& a, const EnemyAbility& ability);
     bool allyNeedsMending(const Actor& a, const EnemyAbility& ability) const;
     void regenerateEnemy(Actor& a, const EnemyDef& def, float dt);
     void afflict(Actor& target, float slow, float slowTime, float knockback, mm::Vec2 from);
     bool enemyFlinches(Actor& target, float amount);
-    float enemyDamageTaken(Actor& target);
+    float enemyDamageTaken(Actor& target, mm::Vec2 from);
+    bool armourTurns(const Actor& target, mm::Vec2 from) const;
+    void tendHeat(Actor& a, const EnemyDef& def, float dt);
+    void overheat(Actor& a, const EnemyDef& def);
+    void coolDown(Actor& a, const EnemyDef& def);
     void enemyDefeated(Actor& target);
     void rollLoot(const LootTable& table);
     void gainItem(int item, int count);
     void updateQuests();
     void advanceQuest(int quest, int amount);
     void announce(const std::string& text);
-    struct CampSlot {
-        int camp = 0, spawn = 0;
-        int actor = 0;
-        float respawnAt = 0;
-        mm::Vec2 at;
-        bool placed = false, defeated = false;
+    struct GroupScout {
+        mm::Vec2 at, heading;
+        float floor = 0;
+        int legs = 0;
+        bool walking = false;
     };
     struct PendingSpawn {
         int def = 0;
@@ -665,7 +705,11 @@ private:
         int target = 0;
     };
     const EnemyCatalog* enemies_ = nullptr;
-    std::vector<CampSlot> campSlots_;
+    std::vector<EnemyGroup> enemyGroups_;
+    std::vector<float> groupReadyAt_, factionReadyAt_;
+    std::vector<double> groupWeights_;
+    GroupScout scout_;
+    int nextGroup_ = 1;
     std::vector<PendingSpawn> pendingSpawns_;
     std::vector<EnemyTrap> traps_;
     std::vector<EnemyPool> pools_;
@@ -676,7 +720,7 @@ private:
     HeroProgress progress_;
     std::string announcement_;
     float announcementTime_ = 0;
-    float campTimer_ = 0;
+    float scoutTimer_ = 0;
     int nextTrap_ = 1;
 
     const mm::Heightfield& hf_;

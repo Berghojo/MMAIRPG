@@ -66,6 +66,14 @@ MATERIALS = {
     "cattail": Paint(srgb(104, 62, 38), srgb(150, 98, 64), srgb(44, 24, 15), 0.95, size=160, bump=0.002),
     "bog_glow": Paint(srgb(72, 206, 190), srgb(206, 255, 244), srgb(16, 92, 92), 0.16, bump=0.0, blotch=0.5, glow=(0.10, 0.92, 0.74)),
     "bog_crystal": Paint(srgb(40, 160, 128), srgb(178, 244, 220), srgb(10, 74, 66), 0.14, bump=0.0, blotch=0.6, glow=(0.012, 0.26, 0.17)),
+    "gunmetal": Paint(srgb(62, 57, 57), srgb(148, 134, 122), srgb(18, 14, 13), 0.46, 1.0, wear=0.75, stain=srgb(84, 56, 42), stain_amount=0.35, blotch=0.45, bump=0.0009),
+    "iron_pale": Paint(srgb(96, 90, 88), srgb(176, 164, 150), srgb(26, 21, 19), 0.44, 1.0, wear=0.8, stain=srgb(92, 62, 46), stain_amount=0.3, bump=0.0009),
+    "bronze": Paint(srgb(146, 90, 58), srgb(232, 170, 116), srgb(44, 24, 16), 0.40, 1.0, wear=0.9, stain=srgb(74, 42, 30), stain_amount=0.45, bump=0.0008),
+    "bronze_red": Paint(srgb(146, 70, 48), srgb(224, 142, 104), srgb(48, 20, 14), 0.46, 0.9, wear=0.85, stain=srgb(86, 34, 24), stain_amount=0.5, bump=0.001),
+    "enamel_red": Paint(srgb(116, 42, 32), srgb(196, 116, 80), srgb(36, 12, 10), 0.48, 0.45, edge_rough=0.35, wear=0.9, stain=srgb(58, 26, 20), stain_amount=0.5, bump=0.0009),
+    "banner_red": Paint(srgb(112, 32, 30), srgb(158, 62, 50), srgb(40, 9, 10), 0.86, weave=0.8, size=60, blotch=0.45),
+    "slag": Paint(srgb(56, 50, 48), srgb(112, 100, 92), srgb(16, 12, 11), 0.88, 0.15, size=30, bump=0.006, blotch=0.6, stain=srgb(96, 48, 30), stain_amount=0.4),
+    "furnace": Paint(srgb(255, 150, 44), srgb(255, 226, 140), srgb(196, 62, 10), 0.5, bump=0.0, blotch=0.75, glow=(1.0, 0.31, 0.03)),
     "skin": Paint(srgb(170, 122, 96), srgb(196, 146, 118), srgb(96, 56, 42), 0.55, size=160, bump=0.0006, wear=0.12, texture=True),
 }
 

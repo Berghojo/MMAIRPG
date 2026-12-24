@@ -1,12 +1,12 @@
 # Gegnerfraktionen
 
 Gegner bestehen aus drei Teilen: einer Definitionsdatei `assets/enemies/<fraktion>.json`, Modellen unter
-`assets/models/enemies/<fraktion>/` und benannten Animationen. Werte, Faehigkeiten, Lager, Beute und Auftraege aendern
+`assets/models/enemies/<fraktion>/` und benannten Animationen. Werte, Faehigkeiten, Streifen, Beute und Auftraege aendern
 sich allein durch die JSON-Datei; nach einem Neustart des Spiels gelten sie, ohne neu zu uebersetzen. Fehler in einer
 Datei meldet das Spiel beim Start mit Fundstelle (`[Gegner] rustjack.json/enemies/lookout/...`), die betroffene Datei
 wird nicht geladen.
 
-Fertig sind zwei Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+Fertig sind drei Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
 
 | Gegner | id | Stufe | Rang | Rolle |
 |---|---|---|---|---|
@@ -15,8 +15,7 @@ Fertig sind zwei Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, F
 | Kesselbrecher | `boiler_bruiser` | 8 | Elite | Kesselschlag, Dampframme, Abdampf; Signatur Ueberdruckgebruell |
 | Schrottbaron | `scrap_baron` | 10 | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
 
-Ihre vier Lager stehen im Aussenbezirk: Schrotthaufen am Feldrand (44, 218), Signalposten (110, 222), Kesselhof
-(196, 226) und der Thron des Schrottbarons (264, 220).
+Sie streifen durch Hafenviertel, Aussenbezirk, Innenstadt, die Tiefe und (selten) den Industriebezirk.
 
 **Moorzirkel (Mirebound Circle)**, Verlangsamung und Nachwachsen:
 
@@ -28,14 +27,37 @@ Ihre vier Lager stehen im Aussenbezirk: Schrotthaufen am Feldrand (44, 218), Sig
 | Moorhueter | `mire_warden` | 20 | Boss | Laternenregen, Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
 
 Alle vier wachsen nach, wenn sie einige Sekunden nicht getroffen werden, und heilen in ihren eigenen Pfuehlen: Gegner
-herauslocken und dranbleiben. Ihre Lager liegen auf den Westwiesen des Aussenbezirks: Sporenwiese (-150, 99), Schilfkreis
-(-186, 126), Wurzelgrund (-232, 107), Kreis des Moorhueters (-300, 97). Die Auftraege folgen auf den Schrottbaron.
+herauslocken und dranbleiben. Sie ziehen durch Atoxic, Aussenbezirk und die Tiefe. Die Auftraege folgen auf den Schrottbaron.
+
+**Aschenspul-Giesserei (Ashcoil Foundry)**, Panzerung und Ueberhitzen:
+
+| Gegner | id | Stufe | Rang | Rolle |
+|---|---|---|---|---|
+| Aschenkriecher | `ash_crawler` | 22 | Gewoehnlich | vierbeiniger Kessel: Rammstoss, Glutstoss mit Glutlache, Kesselsprung |
+| Patrouillenautomat | `patrol_automaton` | 25 | Spezialist | haelt Abstand, Glutbolzen und Salven, Kohleminen, Werksalarm |
+| Hochofenkoloss | `furnace_colossus` | 28 | Elite | Schlackenstampfer, Dampframme; Signatur Hochofenatem |
+| Schmiedeherr | `forge_overlord` | 30 | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
+
+Ihre Panzerung schluckt Schaden von vorn: in den Ruecken gehen oder warten. Jeder Angriff heizt den Kessel auf (oranger
+Balken). Ist er voll, steht der Gegner einige Sekunden still, die Panzerung offen, und nimmt deutlich mehr Schaden. Der
+Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen. Sie patrouillieren im Industriebezirk, im
+Wissenschaftsbezirk und in der Tiefe. Die Auftraege folgen auf den Moorhueter.
+
+## Streifen statt Lager
+
+Gegner stehen an keinem festen Ort. In jedem Gebiet, das eine Fraktion mit `presence` beansprucht, ziehen zufaellig
+zusammengestellte Gruppen umher, auch durch die Strassen der Stadtbezirke. Der Zufall haengt nur am Startwert der
+Simulation. Eine neue Gruppe entsteht ausser Sicht, abseits von Aufzuegen, anderen Gruppen, Wasser und Gebaeuden; sie
+laeuft in Kolonne von Ziel zu Ziel, rastet kurz und loest sich auf, wenn alle Helden weit weg sind. Nach einer Niederlage
+kommt nach `respawn` Sekunden eine andere. Gesuchte Auftragsgegner erscheinen haeufiger, die Auftragsanzeige nennt die
+Entfernung zum naechsten. Wasserflaechen stehen in `assets/maps/<karte>/water.json` (`tools/extract_map_water.py`, nach
+Aenderungen an einer Karte neu ausfuehren).
 
 ## Definitionsdatei
 
 - `faction`: `id`, `name`, `motto`, `levels` (bestimmt auch die Ladereihenfolge, `after` darf auf niedrigere Fraktionen
   zeigen), `colour`, `fumes`, `sparks`, `pools` (Farben von Dunst, Funken und Pfuehlen), `hideout` (Requisit, aus dem Verborgene springen).
-- `props`: `id`, `model`, dazu `spin` (Drehung im Flug), `light`, `colour`. Lager, Fallen und Geschosse nennen Requisiten nach `id`.
+- `props`: `id`, `model`, dazu `spin` (Drehung im Flug), `light`, `colour`. Verstecke, Fallen und Geschosse nennen Requisiten nach `id`.
 - `items`: `id`, `name`, `kind` (`material`, `quest`, `gear`), bei `gear` `power` (Zuwachs der Ausruestungsstaerke).
 - `loot`: `id`, `coins` [von, bis], `drops` mit `item`, `chance` (0..1), `count` [von, bis].
 - `enemies`:
@@ -49,11 +71,13 @@ herauslocken und dranbleiben. Ihre Lager liegen auf den Westwiesen des Aussenbez
 | `damage`, `defense` | Grundschaden; Verteidigung senkt Schaden um `defense / (defense + 60)` |
 | `poise` | Anteil des Lebens, der am Stueck verloren gehen muss, bis der Gegner zusammenzuckt |
 | `walk`, `run` | m/s |
-| `aggro`, `ambush`, `assist`, `leash` | Radien in m: bemerken, aus dem Versteck springen, Verbuendete rufen, Verfolgung ab Lagerplatz |
-| `patrol` | `kind` `wander` (`radius`), `route` (`route`: Punkte relativ zum Lagerplatz) oder `guard`; `pause` [von, bis] |
+| `aggro`, `ambush`, `assist`, `leash` | Radien in m: bemerken, aus dem Versteck springen, Verbuendete rufen, Verfolgung ab der Stelle, an der der Kampf begann |
+| `patrol` | `kind` `wander` (`radius`), `route` (`route`: Punkte relativ zum Standort) oder `guard`; `pause` [von, bis]; gilt nur fuer einzeln gesetzte Gegner, Streifen folgen ihrer Gruppe |
 | `preferred` | bevorzugter Kampfabstand [von, bis] |
-| `respawn`, `xp`, `loot` | Sekunden, Erfahrung, Beutetabelle |
+| `xp`, `loot` | Erfahrung, Beutetabelle |
 | `regeneration` | `rate` (Anteil des Lebens je Sekunde) nach `delay` Sekunden ohne Treffer |
+| `armour` | `front`, `back` (Anteil des Schadens, den die Panzerung schluckt), `angle` (halber Winkel der Vorderseite) |
+| `heat` | `gain` je Kampfsekunde, `cool` je ruhiger Sekunde, `seconds` und `exposed` (Dauer und Schadensfaktor ueberhitzt), `pool`, `cast` (Faehigkeit danach) |
 | `stride` | Beinlaenge im Verhaeltnis zur Grundfigur, damit die Fuesse nicht rutschen |
 | `posture`, `light` | Koerperhaltung ueber der Grundanimation; Licht an einem Knochen |
 | `attack` | Grundangriff, Felder wie eine Faehigkeit |
@@ -78,9 +102,11 @@ herauslocken und dranbleiben. Ihre Lager liegen auf den Westwiesen des Aussenbez
   Angekuendigte Faehigkeiten koennen mit `pool` einen Pfuhl hinterlassen: `seconds`, `radius`, `damage` (Faktor je Sekunde),
   `slow`, `mend` (Heilung der eigenen Fraktion, Anteil je Sekunde).
 
-  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `signature`.
-- `camps`: `id`, `name`, `map` (Kartenschluessel), `at`, `radius`, `props`, `spawns` (`enemy`, `at` relativ, `hidden` = lauert im `hideout`).
-- `quests`: `id`, `name`, `text`, `map`, `kill` oder `collect`, `count`, `camp` (Wegweiser), `after` (Vorgaenger), `xp`, `coins`, `power`.
+  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `signature`, `heat` (Aufheizen je Einsatz).
+- `faction.presence`: je `map` (Kartenschluessel) die Zahl der Gruppen (`groups`), die dort gleichzeitig unterwegs sind.
+- `groups`: `id`, `name`, `members` (`enemy`, `count` [von, bis]), `maps` (`map`, `weight` = Haeufigkeit), `distance` [von, bis]
+  (Abstand zum naechsten Aufzug), `limit` (gleichzeitig), `respawn` (Sekunden), `ambush` (Anteil, der im `hideout` lauert statt zu ziehen).
+- `quests`: `id`, `name`, `text`, `map`, `kill` oder `collect`, `count`, `after` (Vorgaenger), `xp`, `coins`, `power`.
 
 Animationsnamen fuer `anim`: siehe `ANIMS` in `game/content/enemy_defs.cpp`; die Posen stehen in `game/sim/enemy_anim.cpp`.
 Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem Animationsschlag.
@@ -88,7 +114,7 @@ Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem A
 ## Modelle
 
 Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_kit.py`, `enemy_materials.py`), Vertrag wie in
-`docs/ASSET_PIPELINE.md`: 19 Grundknochen, dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`), Netze `LOD0..LOD2`. Alle Gegner einer
+`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
 | | LOD0 | LOD1 | LOD2 |
@@ -101,6 +127,10 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
 | Schilfgaenger | 22 000 | 8 000 | 2 200 |
 | Moorwaechter | 25 000 | 8 800 | 2 500 |
 | Moorhueter | 30 000 | 10 000 | 3 000 |
+| Aschenkriecher | 13 000 | 4 800 | 1 500 |
+| Patrouillenautomat | 18 000 | 6 500 | 2 000 |
+| Hochofenkoloss | 24 000 | 8 600 | 2 500 |
+| Schmiedeherr | 30 000 | 10 500 | 3 000 |
 
     mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
     MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py
@@ -111,9 +141,9 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
     mmairpg --studio --gegner all --camera 0,-4,6.5
     mmairpg --studio --gegner scrap_baron --gegner-animation alle --camera 25,-1,9.6
     mmairpg --gegner lookout --gegner-animation schnappfalle
-    mmairpg --map aussenbezirk --teleport 257,226 --party-size 1
+    mmairpg --map industriebezirk --party-size 1 --vorlauf 45 --streife   # hinter die naechste Streife stellen
     mmairpg --map aussenbezirk --simulate gegner --gegner boiler_bruiser --vorlauf 4
-    mmairpg --map aussenbezirk --teleport -300,88 --party-size 1
+    mmairpg --map innenstadt --party-size 1 --vorlauf 40 --streife
     mm_tests Gegner:
 
 ## Eine weitere Fraktion

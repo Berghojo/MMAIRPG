@@ -51,6 +51,7 @@ std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPat
 
 CityNav::PoiKind parsePoiKind(const std::string& k);
 
+constexpr const char* WATER_FILE = "water.json";
 constexpr float NAV_LEVEL_WEIGHT = 4.0f;
 constexpr float INTERIOR_SHELL = 0.4f;
 
@@ -234,6 +235,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
 
     outPlan = MapPlan{};
     outPlan.id = id;
+    outPlan.water.load((std::filesystem::path(sceneFull).parent_path() / WATER_FILE).string());
     outPlan.seed = worldSeed;
     outPlan.bounds = {sc.bounds[0], sc.bounds[1], sc.bounds[2], sc.bounds[3]};
     outPlan.spawn = {sc.playerSpawn.x, sc.playerSpawn.z};

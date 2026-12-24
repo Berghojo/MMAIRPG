@@ -34,6 +34,7 @@ struct Args {
     std::string enemyMotion;
     float enemySeconds = -1;
     float warmUpSeconds = 0;
+    bool visitPatrol = false;
     int raidBoss = -1;
     std::string ui;
     std::vector<game::ArmourChoice> armour;
@@ -100,6 +101,7 @@ void usage() {
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
+        "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
@@ -209,6 +211,7 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--gegner") a.enemy = val();
+        else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -359,6 +362,7 @@ int main(int argc, char** argv) {
 
         constexpr float STEP = 1.0f / 60.0f;
         game.simulateAhead(args.warmUpSeconds, STEP);
+        if (args.visitPatrol && !game.visitPatrol()) std::fprintf(stderr, "Keine ziehende Streife in der Naehe; laengeren --vorlauf versuchen\n");
         if (headless) {
             double cpuMs = 0;
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;

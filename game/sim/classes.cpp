@@ -348,6 +348,9 @@ void addEnemyTimings(std::array<SkillAnimTiming, size_t(SkillAnim::Total)>& timi
     set(SkillAnim::GauntletSweep, 0.65f, 0, 1.35f);
     set(SkillAnim::LanternRain, 1.1f, 0, 2.3f);
     set(SkillAnim::RootGrasp, 1.2f, 0, 2.2f);
+    set(SkillAnim::FurnaceBreath, 1.0f, 0, 2.3f);
+    set(SkillAnim::ForgeRain, 1.2f, 0, 2.5f);
+    set(SkillAnim::Overheat, 0.5f, 0, 3.0f);
 }
 }  // namespace
 

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <set>
 
@@ -10,6 +11,8 @@
 #include "game/content/enemy_defs.hpp"
 #include "game/content/enemy_rig.hpp"
 #include "game/content/minimap_map.hpp"
+#include "game/content/water_map.hpp"
+#include "game/sim/anim_layers.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
@@ -19,7 +22,6 @@ using namespace mm;
 namespace {
 
 constexpr float TICK = 1.0f / 60.0f;
-constexpr float CANAL_SURFACE = 3.4f;
 
 const game::EnemyCatalog& definitions() {
     static const game::EnemyCatalog catalog = [] {
@@ -82,12 +84,13 @@ void slay(Arena& arena, int id) {
 
 }  // namespace
 
-TEST("Gegner: Definitionen beider Fraktionen laden fehlerfrei und vollstaendig") {
+TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") {
     const game::EnemyCatalog& c = definitions();
-    CHECK_EQ(int(c.factions.size()), 2);
+    CHECK_EQ(int(c.factions.size()), 3);
     CHECK_EQ(int(c.enemies.size()), 4 * int(c.factions.size()));
-    const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron", "mossling", "reedwalker", "bog_guardian", "mire_warden"};
-    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20};
+    const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron", "mossling", "reedwalker", "bog_guardian", "mire_warden",
+                         "ash_crawler", "patrol_automaton", "furnace_colossus", "forge_overlord"};
+    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30};
     const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
     for (int i = 0; i < int(std::size(ids)); ++i) {
         const game::EnemyDef* e = c.enemy(c.enemyIndex(ids[i]));
@@ -102,6 +105,7 @@ TEST("Gegner: Definitionen beider Fraktionen laden fehlerfrei und vollstaendig")
     }
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("scrap_baron"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("mire_warden"))].phases.size()), 2);
+    CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("forge_overlord"))].phases.size()), 2);
     CHECK_EQ(int(c.quests.size()), 4 * int(c.factions.size()));
     for (const game::EnemyFaction& f : c.factions) CHECK(f.hideout >= 0);
 }
@@ -332,6 +336,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
         CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
         const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
         CHECK(rig.valid());
+        if (!rig.legs.empty()) continue;
         for (const float speed : {0.0f, 1.5f, 4.5f}) {
             game::CharacterState s;
             s.pos = {0, 10, 0};
@@ -342,7 +347,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
             Mat4 root;
             std::vector<Mat4> world;
             animator.evaluate(s, ground, pose, root);
-            game::poseEnemy(rig, e.posture, s, pose, root, world);
+            game::poseEnemy(rig, e, s, pose, root, world);
             const float lowest = std::min(world[size_t(rig.foot[0])].m[13], world[size_t(rig.foot[1])].m[13]);
             const game::HumanoidRig& human = game::humanoidRig();
             std::vector<Mat4> reference;
@@ -352,7 +357,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
             s.action = game::Action::Death;
             s.actionTime = game::actionDuration(game::Action::Death);
             animator.evaluate(s, ground, pose, root);
-            game::poseEnemy(rig, e.posture, s, pose, root, world);
+            game::poseEnemy(rig, e, s, pose, root, world);
             CHECK(world[size_t(rig.find("head"))].m[13] < 10.0f + 0.6f * e.scale);
             for (const Mat4& m : world) CHECK(std::isfinite(m.m[13]) && m.m[13] > 9.7f);
         }
@@ -393,52 +398,206 @@ TEST("Gegner: Simulation mit allen Rostbuben ist deterministisch") {
     CHECK(first == trace());
 }
 
-TEST("Gegner: Lager im Aussenbezirk erscheinen nahe, stehen begehbar, werden abgebaut und kehren wieder") {
-    auto map = std::make_unique<game::MapPlan>();
-    auto data = std::make_unique<game::AuthoredMapData>();
-    CHECK(game::loadAuthoredMap(game::MapId::Aussenbezirk, 1337, *map, *data));
-    game::WorldSim sim(map->hf, 9, [](float, float, float, std::vector<Collider>&) {});
-    sim.setAuthoredCollision(&data->collision);
-    sim.setMap(map.get());
-    sim.enemyGroupsTarget = 0;
-    sim.setEnemies(&definitions());
-    sim.spawnPlayer("Held", map->spawn);
-    auto count = [&] { return std::count_if(sim.actors().begin(), sim.actors().end(), [](const auto& a) { return a.enemy.active(); }); };
-    sim.update(TICK, {});
-    CHECK_EQ(int(count()), 0);
-    CHECK_EQ(int(sim.progress().quests[0].state), int(game::QuestProgress::Active));
-    for (const game::EnemyCamp& camp : definitions().camps) {
-        const Vec2 at = sim.findSpawn(camp.at.x, camp.at.y - 32.0f);
-        sim.player().anim.pos = {at.x, map->spawnY, at.y};
-        for (int i = 0; i < 40; ++i) sim.player().hp = sim.player().maxHp, sim.update(TICK, {});
-        for (size_t s = 0; s < camp.spawns.size(); ++s) {
-            const auto found = std::find_if(sim.actors().begin(), sim.actors().end(), [&](const auto& a) { return a.enemy.camp >= 0 && definitions().camps[size_t(a.enemy.camp)].id == camp.id && a.enemy.spawn == int(s); });
-            CHECK(found != sim.actors().end());
-            if (found == sim.actors().end()) continue;
-            CHECK(length(found->home - camp.at - camp.spawns[s].at) < 9.0f);
-            CHECK(std::abs(found->anim.pos.y - map->spawnY) < 2.0f);
-            CHECK(sim.floorAt(found->home) > CANAL_SURFACE + 0.8f);
-        }
+struct Streets {
+    std::unique_ptr<game::MapPlan> map = std::make_unique<game::MapPlan>();
+    std::unique_ptr<game::AuthoredMapData> data = std::make_unique<game::AuthoredMapData>();
+    std::unique_ptr<game::WorldSim> sim;
+    explicit Streets(game::MapId id, uint32_t seed = 9) {
+        CHECK(game::loadAuthoredMap(id, 1337, *map, *data));
+        sim = std::make_unique<game::WorldSim>(map->hf, seed, [](float, float, float, std::vector<Collider>&) {});
+        sim->setAuthoredCollision(&data->collision);
+        sim->setMap(map.get());
+        sim->enemyGroupsTarget = 0;
+        sim->setEnemies(&definitions());
+        sim->spawnPlayer("Held", map->spawn);
     }
-    const int lastCamp = int(definitions().camps.size()) - 1, lastSpawn = int(definitions().camps.back().spawns.size()) - 1;
-    auto isWatched = [&](const game::Actor& a) { return a.enemy.active() && a.enemy.camp == lastCamp && a.enemy.spawn == lastSpawn; };
-    const auto thief = std::find_if(sim.actors().begin(), sim.actors().end(), isWatched);
-    CHECK(thief != sim.actors().end());
-    const int fallen = thief->id;
-    const float respawn = definitions().enemies[size_t(thief->enemy.def)].respawn;
-    thief->threat.add(sim.player().id, 500.0f);
-    thief->hp = 0.01f;
-    thief->fx.bleedTime = 1.0f, thief->fx.bleed = 5.0f, thief->fx.bleedTick = 0.0f, thief->fx.bleedBy = sim.player().id;
-    auto standing = [&] { return std::any_of(sim.actors().begin(), sim.actors().end(), [&](const auto& a) { return isWatched(a) && a.alive(); }); };
-    sim.update(TICK, {});
-    CHECK(!sim.find(fallen)->alive());
-    float waited = 0;
-    while (!standing() && waited < respawn + 20.0f) sim.player().hp = sim.player().maxHp, sim.update(TICK, {}), waited += TICK;
-    CHECK(standing());
-    CHECK(waited > respawn - 1.0f);
-    sim.player().anim.pos = {map->spawn.x, map->spawnY, map->spawn.y - 200.0f};
-    for (int i = 0; i < 30; ++i) sim.update(TICK, {});
-    CHECK_EQ(int(count()), 0);
+    void step() {
+        sim->player().hp = sim->player().maxHp;
+        sim->update(TICK, {});
+    }
+};
+
+bool sameGroups(const game::WorldSim& a, const game::WorldSim& b) {
+    if (a.enemyGroups().size() != b.enemyGroups().size()) return false;
+    for (size_t i = 0; i < a.enemyGroups().size(); ++i)
+        if (a.enemyGroups()[i].def != b.enemyGroups()[i].def || length(a.enemyGroups()[i].at - b.enemyGroups()[i].at) > 0) return false;
+    return true;
+}
+
+void checkRoaming(game::MapId id) {
+    Streets streets(id);
+    std::map<int, Vec2> firstSeen;
+    float marched = 0;
+    int wet = 0;
+    bool everyoneLurks = true;
+    for (int i = 0; i < int(40.0f / TICK); ++i) {
+        streets.step();
+        for (const game::EnemyGroup& group : streets.sim->enemyGroups()) {
+            const game::RoamingGroup& def = definitions().groups[size_t(group.def)];
+            const auto [start, fresh] = firstSeen.try_emplace(group.id, group.at);
+            if (fresh) {
+                everyoneLurks &= group.ambush;
+                CHECK(def.weightOn(streets.map->info().key) > 0);
+                CHECK(length(group.at - streets.map->spawn) >= 39.0f);
+            }
+            marched = std::max(marched, length(group.at - start->second));
+        }
+        if (i % 30) continue;
+        for (const game::Actor& a : streets.sim->actors())
+            if (a.enemy.active() && a.alive()) wet += streets.map->water.covers({a.anim.pos.x, a.anim.pos.z}, a.anim.pos.y);
+    }
+    CHECK(!firstSeen.empty());
+    CHECK(everyoneLurks || marched > 6.0f);
+    CHECK_EQ(wet, 0);
+}
+
+TEST("Gegner: Streifen ziehen durch Aussenbezirk") { checkRoaming(game::MapId::Aussenbezirk); }
+TEST("Gegner: Streifen ziehen durch Innenstadt") { checkRoaming(game::MapId::Innenstadt); }
+TEST("Gegner: Streifen ziehen durch Hafenviertel") { checkRoaming(game::MapId::Hafenviertel); }
+TEST("Gegner: Streifen ziehen durch Industriebezirk") { checkRoaming(game::MapId::Industriebezirk); }
+TEST("Gegner: Streifen ziehen durch die Tiefe") { checkRoaming(game::MapId::DieTiefe); }
+TEST("Gegner: Streifen ziehen durch Wissenschaftsbezirk") { checkRoaming(game::MapId::Wissenschaftsbezirk); }
+TEST("Gegner: Streifen ziehen durch Atoxic") { checkRoaming(game::MapId::Atoxic); }
+
+TEST("Gegner: Streifen entstehen bei gleichem Startwert gleich und bei anderem anders") {
+    Streets first(game::MapId::Aussenbezirk, 9), again(game::MapId::Aussenbezirk, 9), other(game::MapId::Aussenbezirk, 10);
+    for (int i = 0; i < int(12.0f / TICK); ++i) first.step(), again.step(), other.step();
+    CHECK(!first.sim->enemyGroups().empty());
+    CHECK(sameGroups(*first.sim, *again.sim));
+    CHECK(!sameGroups(*first.sim, *other.sim));
+}
+
+TEST("Gegner: eine besiegte Streife verschwindet und spaeter zieht eine neue durch das Gebiet") {
+    Streets streets(game::MapId::Aussenbezirk);
+    game::WorldSim& sim = *streets.sim;
+    for (int i = 0; i < int(30.0f / TICK) && sim.enemyGroups().empty(); ++i) streets.step();
+    CHECK(!sim.enemyGroups().empty());
+    if (sim.enemyGroups().empty()) return;
+    const int beaten = sim.enemyGroups().front().id;
+    const std::vector<int> members = sim.enemyGroups().front().members;
+    for (const int id : members) {
+        game::Actor* a = sim.find(id);
+        a->threat.add(sim.player().id, 500.0f);
+        a->hp = 0.01f;
+        a->fx.bleedTime = 1.0f, a->fx.bleed = 5.0f, a->fx.bleedTick = 0.0f, a->fx.bleedBy = sim.player().id;
+    }
+    streets.step();
+    for (const int id : members) CHECK(!sim.find(id)->alive());
+    auto present = [&] { return std::any_of(sim.enemyGroups().begin(), sim.enemyGroups().end(), [&](const auto& g) { return g.id == beaten; }); };
+    auto newer = [&] { return std::any_of(sim.enemyGroups().begin(), sim.enemyGroups().end(), [&](const auto& g) { return g.id > beaten; }); };
+    for (int i = 0; i < int(90.0f / TICK) && (present() || !newer()); ++i) streets.step();
+    CHECK(!present());
+    CHECK(newer());
+}
+
+TEST("Gegner: jede Gruppe und Praesenz verweist auf Gegner der eigenen Fraktion") {
+    const game::EnemyCatalog& c = definitions();
+    std::set<int> fielded;
+    for (const game::RoamingGroup& group : c.groups) {
+        CHECK(!group.members.empty());
+        for (const game::GroupMember& m : group.members) {
+            CHECK_EQ(c.enemies[size_t(m.enemy)].faction, group.faction);
+            CHECK(m.max >= m.min && m.max > 0);
+            fielded.insert(m.enemy);
+        }
+        for (const game::GroupPresence& p : group.presence) CHECK(c.factions[size_t(group.faction)].groupsOn(p.map) > 0);
+    }
+    CHECK_EQ(int(fielded.size()), int(c.enemies.size()));
+}
+
+TEST("Gegner: Wasserkarte trifft nur, was unter dem Wasserspiegel steht") {
+    game::WaterMap water;
+    CHECK(!water.covers({1, 1}, 0));
+    water.build({{{0, 2, 0}, {10, 2, 0}, {0, 2, 10}}});
+    CHECK(water.covers({2, 2}, 1.0f));
+    CHECK(!water.covers({9, 9}, 1.0f));
+    CHECK(!water.covers({2, 2}, 6.0f));
+}
+
+float damageShare(const char* id, Vec2 from, float overheated) {
+    Arena arena;
+    const int enemy = arena.spawn(id, {30, 0});
+    game::Actor& a = *arena.sim.find(enemy);
+    a.anim.yaw = 0;
+    a.enemy.overheated = overheated;
+    return arena.sim.enemyDamageShare(a, Vec2{a.anim.pos.x, a.anim.pos.z} + from);
+}
+
+TEST("Gegner: Aschenpanzer haelt vorn, gibt von hinten nach und steht ueberhitzt offen") {
+    const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex("furnace_colossus"));
+    const float front = damageShare("furnace_colossus", {0, 3}, 0), back = damageShare("furnace_colossus", {0, -3}, 0), open = damageShare("furnace_colossus", {0, 3}, 2.0f);
+    CHECK(front > 0);
+    CHECK_NEAR(front / back, (1.0f - def.armour.front) / (1.0f - def.armour.back), 0.01f);
+    CHECK_NEAR(open / front, def.heat.exposed / (1.0f - def.armour.front), 0.01f);
+}
+
+TEST("Gegner: Aschenspul ueberhitzt im Kampf, haelt still und kuehlt wieder ab") {
+    for (const char* id : {"ash_crawler", "patrol_automaton", "furnace_colossus", "forge_overlord"}) {
+        Arena arena(21, game::ClassId::Bollwerk);
+        const int enemy = arena.spawn(id, {3, 0});
+        const game::EnemyDef& def = *definitions().enemy(definitions().enemyIndex(id));
+        CHECK(def.heat.active());
+        float waited = 0, hot = 0;
+        bool acted = false, cooled = false, discharged = false;
+        for (; waited < 60.0f && !(cooled && (def.heat.cast < 0 || discharged)); waited += TICK) {
+            arena.sim.player().hp = arena.sim.player().maxHp;
+            arena.sim.update(TICK, {});
+            const game::Actor& a = *arena.sim.find(enemy);
+            if (a.enemy.overheated > 0) hot += TICK, acted |= a.enemy.ability >= 0;
+            else cooled |= hot > 0;
+            discharged |= cooled && a.enemy.ability >= 0 && a.enemy.ability == def.heat.cast;
+        }
+        CHECK(cooled);
+        CHECK(!acted);
+        CHECK_NEAR(hot, def.heat.seconds, 0.2f);
+        CHECK_EQ(discharged, def.heat.cast >= 0);
+    }
+}
+
+TEST("Gegner: Aschenkriecher setzt vier Beine, ohne sie zu dehnen oder zu rutschen") {
+    const game::EnemyDef& e = *definitions().enemy(definitions().enemyIndex("ash_crawler"));
+    GlbAsset asset;
+    CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
+    const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
+    CHECK_EQ(int(rig.legs.size()), 4);
+    auto place = [](const Mat4& m) { return Vec3{m.m[12], m.m[13], m.m[14]}; };
+    auto pose = [&](const game::CharacterState& s) {
+        std::vector<Mat4> world;
+        game::poseEnemy(rig, e, s, Pose{}, Mat4{}, world);
+        for (const game::EnemyRig::Leg& leg : rig.legs) {
+            const Vec3 hip = place(rig.joints[size_t(leg.hip)].bind), knee = place(rig.joints[size_t(leg.knee)].bind), foot = place(rig.joints[size_t(leg.foot)].bind);
+            CHECK_NEAR(length(place(world[size_t(leg.hip)]) - place(world[size_t(leg.knee)])), length(hip - knee), 0.002f);
+            CHECK_NEAR(length(place(world[size_t(leg.foot)]) - place(world[size_t(leg.knee)])), length(foot - knee), 0.002f);
+        }
+        for (const Mat4& m : world)
+            for (const float v : m.m) CHECK(std::isfinite(v));
+        return world;
+    };
+    game::CharacterState walk;
+    walk.velocity = {0, e.walk};
+    float slip = 0;
+    std::vector<Mat4> last;
+    const float travelPerCycle = game::actorStepLength(e.walk) * 2.0f * e.stride;
+    for (int i = 0; i <= 20; ++i) {
+        walk.walkPhase = 0.02f + 0.02f * float(i);
+        const std::vector<Mat4> now = pose(walk);
+        const int foot = rig.legs[0].foot;
+        if (!last.empty()) slip = std::max(slip, std::abs(place(now[size_t(foot)]).z - place(last[size_t(foot)]).z + 0.02f * travelPerCycle));
+        last = now;
+    }
+    CHECK(slip < 0.004f);
+    for (int k = int(game::SkillAnim::Count) + 1; k < int(game::SkillAnim::Total); ++k) {
+        game::CharacterState act;
+        act.action = game::Action::Skill;
+        act.skillAnim = game::SkillAnim(k);
+        const float length = game::skillAnimTiming(act.skillAnim).length;
+        for (float t = 0; t < length; t += 0.05f) act.actionTime = t, pose(act);
+    }
+    game::CharacterState fallen;
+    const Vec3 standing = place(pose(fallen)[size_t(rig.find("pelvis"))]);
+    fallen.action = game::Action::Death;
+    fallen.actionTime = game::actionDuration(game::Action::Death);
+    CHECK(place(pose(fallen)[size_t(rig.find("pelvis"))]).y < standing.y - 0.2f);
 }
 
 TEST("Gegner: Fraktionen laden nach Stufe und unbekannte Requisiten werden abgelehnt") {

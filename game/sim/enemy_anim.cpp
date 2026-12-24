@@ -359,6 +359,51 @@ void rootGrasp(SkillPose& p, float t, const SkillAnimTiming& tm) {
     stance(p, bump(0.1f, r * 0.5f, end - 0.35f, end, t), 0.12f, -0.14f, 0.14f);
 }
 
+void furnaceBreath(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, stop = end - 0.45f;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.12f, 0.3f);
+    const float roar = 0.035f * tremble(t, r, stop, 52.0f);
+    const float back = track(t, {{0, 0.2f}, {r * 0.8f, 0.9f}, {r + 0.1f, -0.75f, E::Out}, {stop, -0.70f}, {end, 0.2f}});
+    armR(p, back + roar, track(t, {{0, -0.2f}, {r * 0.8f, 0.35f}, {r + 0.1f, -0.75f, E::Out}, {stop, -0.75f}, {end, -0.2f}}), track(t, {{0, 0.7f}, {r * 0.8f, 1.6f}, {r + 0.1f, 0.45f, E::Out}, {end, 0.7f}}));
+    armL(p, back - roar, track(t, {{0, 0.2f}, {r * 0.8f, -0.35f}, {r + 0.1f, 0.75f, E::Out}, {stop, 0.75f}, {end, 0.2f}}), track(t, {{0, 0.7f}, {r * 0.8f, 1.6f}, {r + 0.1f, 0.45f, E::Out}, {end, 0.7f}}));
+    p.spinePitch = track(t, {{0, 0}, {r * 0.8f, -0.38f}, {r + 0.1f, 0.30f, E::Out}, {stop, 0.26f}, {end, 0}});
+    p.chestYaw = track(t, {{r, -0.30f}, {stop, 0.30f}, {end, 0}}) * bump(r - 0.1f, r + 0.1f, stop, end, t);
+    p.headPitch = track(t, {{0, 0}, {r * 0.8f, -0.25f}, {r + 0.1f, 0.05f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r * 0.8f, 0.10f}, {r + 0.1f, 0.18f, E::Out}, {stop, 0.18f}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r * 0.8f, -0.12f}, {r + 0.1f, 0.10f, E::Out}, {stop, 0.06f}, {end, 0}});
+    stance(p, bump(0.1f, r * 0.6f, stop, end, t), 0.20f, -0.20f, 0.12f);
+}
+
+void forgeRain(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.12f, 0.35f);
+    const float strain = 0.04f * tremble(t, r * 0.4f, r, 48.0f);
+    const float lift = track(t, {{0, 0.3f}, {r * 0.45f, 0.65f}, {r - 0.1f, 1.0f}, {r + 0.12f, 2.9f, E::Out}, {end - 0.6f, 2.75f}, {end, 0.3f}});
+    const float open = track(t, {{0, 0.2f}, {r * 0.45f, 1.25f}, {r - 0.1f, 1.35f}, {r + 0.12f, -0.55f, E::Out}, {end - 0.6f, -0.6f}, {end, 0.2f}});
+    const float elbow = track(t, {{0, 0.6f}, {r - 0.1f, 1.1f}, {r + 0.12f, 0.15f, E::Out}, {end - 0.6f, 0.2f}, {end, 0.6f}});
+    armR(p, lift + strain, -open, elbow);
+    armL(p, lift - strain, open, elbow);
+    p.spinePitch = track(t, {{0, 0}, {r - 0.1f, 0.34f}, {r + 0.12f, -0.32f, E::Out}, {end - 0.6f, -0.28f}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r - 0.1f, 0.20f}, {r + 0.12f, -0.42f, E::Out}, {end - 0.6f, -0.36f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r - 0.1f, 0.26f}, {r + 0.12f, 0.0f, E::Out}, {end, 0}});
+    stance(p, bump(0.1f, r * 0.5f, end - 0.4f, end, t), 0.12f, -0.12f, 0.15f);
+}
+
+void overheat(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, rise = end - 0.5f;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.10f, 0.3f);
+    const float jolt = 0.10f * shake(t, 0.05f, 5.0f, 38.0f) + 0.02f * tremble(t, r, rise, 40.0f);
+    const float heave = 0.05f * std::sin(t * 5.0f) * bump(r, r + 0.3f, rise - 0.2f, rise, t);
+    const float limp = track(t, {{0, 0}, {0.12f, -0.4f, E::Out}, {r + 0.1f, 1, E::In}, {rise, 1}, {end, 0}});
+    armR(p, 0.30f + 0.25f * limp + jolt, -0.22f - 0.12f * limp, 0.65f - 0.45f * limp);
+    armL(p, 0.30f + 0.25f * limp - jolt, 0.22f + 0.12f * limp, 0.65f - 0.45f * limp);
+    p.spinePitch = 0.58f * limp + heave;
+    p.spineRoll = 0.10f * limp + 0.5f * jolt;
+    p.headPitch = 0.45f * limp;
+    p.drop = 0.24f * std::max(limp, 0.0f) - 0.3f * heave;
+    stance(p, bump(0.05f, r, rise, end, t), 0.16f, -0.12f, 0.10f);
+}
+
 using PoseFn = void (*)(SkillPose&, float, const SkillAnimTiming&);
 
 PoseFn poseFunction(SkillAnim anim) {
@@ -385,6 +430,9 @@ PoseFn poseFunction(SkillAnim anim) {
         case SkillAnim::GauntletSweep: return gauntletSweep;
         case SkillAnim::LanternRain: return lanternRain;
         case SkillAnim::RootGrasp: return rootGrasp;
+        case SkillAnim::FurnaceBreath: return furnaceBreath;
+        case SkillAnim::ForgeRain: return forgeRain;
+        case SkillAnim::Overheat: return overheat;
         default: return nullptr;
     }
 }

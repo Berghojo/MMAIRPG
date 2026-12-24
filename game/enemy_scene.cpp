@@ -9,6 +9,7 @@ namespace game {
 using namespace mm;
 
 namespace {
+constexpr size_t PATROL_TRAIL = 18;
 constexpr float EFFECT_METRES = 60.0f;
 constexpr float PREVIEW_SPACING = 1.35f;
 constexpr const char* EVERY_MOTION = "alle";
@@ -18,7 +19,8 @@ constexpr float POOL_BUBBLES = 0.12f;
 
 bool venting(SkillAnim anim) {
     return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
-           anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp;
+           anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp || anim == SkillAnim::FurnaceBreath ||
+           anim == SkillAnim::ForgeRain;
 }
 
 struct PreviewMotion {
@@ -67,7 +69,7 @@ void Game::loadEnemies() {
 
 void Game::addEnemies() {
     if (opts_.studio || sim_->run().active) return;
-    enemyView_.drawCamps(*sim_, map_.info().key, camera_, *renderer_);
+    enemyView_.drawHideouts(*sim_, camera_, *renderer_);
     enemyView_.drawHazards(*sim_, camera_, *renderer_);
     for (const EnemyTrap& trap : sim_->traps()) {
         GroundMarker m;
@@ -115,6 +117,12 @@ void Game::updateEnemyEffects() {
         }
         const bool stoker = def->towering();
         if (stoker && fx_.range(0, 1) < 0.10) sparks_.push_back({boiler + Vec3{0, 0.45f * scale, 0}, {0, 0.9f, 0}, 1.1f, 0, 0.14f * scale, fumes, false, -0.4f});
+        if (a.enemy.overheated > 0 && fx_.range(0, 1) < 0.6) {
+            const float angle = float(fx_.range(0, 2 * PI));
+            const Vec3 out{std::sin(angle), float(fx_.range(0.4, 1.4)), std::cos(angle)};
+            sparks_.push_back({boiler, out * 1.6f, float(fx_.range(0.6, 1.1)), 0, 0.22f * scale, fumes, false, -0.8f});
+            sparks_.push_back({boiler, out * 2.4f, 0.5f, 0, 0.05f, embers, true, 4.0f});
+        }
         if (a.anim.action != Action::Skill || !venting(a.anim.skillAnim)) continue;
         const float since = a.anim.actionTime - skillAnimTiming(a.anim.skillAnim).release;
         if (since < 0) {
@@ -123,11 +131,13 @@ void Game::updateEnemyEffects() {
             continue;
         }
         if (since > 0.7f) continue;
-        const bool ring = a.anim.skillAnim != SkillAnim::SteamVent;
+        const bool breath = a.anim.skillAnim == SkillAnim::FurnaceBreath;
+        const bool ring = a.anim.skillAnim != SkillAnim::SteamVent && !breath;
         for (int k = 0; k < 4; ++k) {
             const float angle = ring ? float(fx_.range(0, 2 * PI)) : a.anim.yaw + float(fx_.range(-0.6, 0.6));
             const Vec3 out{std::sin(angle), float(fx_.range(0.05, 0.4)), std::cos(angle)};
             sparks_.push_back({a.anim.pos + Vec3{0, 0.9f * scale, 0} + out * 0.5f, out * float(fx_.range(3.5, 7.0)), float(fx_.range(0.4, 0.8)), 0, 0.26f * scale, fumes, false, -0.5f});
+            if (breath) sparks_.push_back({a.anim.pos + Vec3{0, 0.8f * scale, 0} + out * 0.6f, out * float(fx_.range(5.0, 9.0)), float(fx_.range(0.35, 0.7)), 0, 0.12f * scale, embers, true, -0.6f});
         }
     }
 }
@@ -187,6 +197,23 @@ void Game::simulateAhead(float seconds, float step) {
     sparks_.clear();
     texts_.clear();
     flashLights_.clear();
+}
+
+bool Game::visitPatrol() {
+    const Vec3 hero = sim_->player().anim.pos;
+    const EnemyGroup* nearest = nullptr;
+    for (const EnemyGroup& g : sim_->enemyGroups()) {
+        if (!g.marching || g.trail.size() < PATROL_TRAIL) continue;
+        if (!nearest || length(g.at - Vec2{hero.x, hero.z}) < length(nearest->at - Vec2{hero.x, hero.z})) nearest = &g;
+    }
+    if (!nearest) return false;
+    const Vec3 behind = nearest->trail.front();
+    const Vec2 toward = nearest->at - Vec2{behind.x, behind.z};
+    std::printf("Streife: %s\n", enemyCatalog().groups[size_t(nearest->def)].name.c_str());
+    teleport(behind.x, behind.z);
+    sim_->player().anim.pos = camFocus_ = behind;
+    camYaw_ = std::atan2(-toward.x, -toward.y);
+    return true;
 }
 
 bool Game::startEnemyFight(const std::string& id) {
