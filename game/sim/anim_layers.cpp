@@ -123,7 +123,7 @@ constexpr float STANCE_FADE_TO = 6.6f;
 struct CadenceKey {
     float speed, cyclesPerSecond;
 };
-constexpr CadenceKey CADENCE[] = {{0.0f, 0.8f}, {1.5f, 1.0f}, {6.6f, 1.35f}, {10.2f, 1.85f}, {14.0f, 2.2f}};
+constexpr CadenceKey CADENCE[] = {{0.0f, 0.9f}, {1.5f, 1.1f}, {4.2f, 1.45f}, {6.6f, 1.75f}, {10.2f, 2.25f}, {14.0f, 2.6f}};
 
 float cadenceAt(float speed) {
     if (speed <= CADENCE[0].speed) return CADENCE[0].cyclesPerSecond;

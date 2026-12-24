@@ -13,8 +13,16 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr const char* CLIP_FILES[] = {"quaternius_ual1.mmc", "quaternius_ual2.mmc", "transition_start_run.mmc", "transition_stop_run.mmc"};
-constexpr const char* LOCO_NAMES[LOCO_GAITS] = {"idle", "walk", "run", "sprint"};
+constexpr const char* CLIP_FILES[] = {"quaternius_ual1.mmc", "quaternius_ual2.mmc", "transition_start_run.mmc", "transition_stop_run.mmc",
+                                      "action_walk.mmc", "action_run.mmc", "action_sprint.mmc",
+                                      "action_idle.mmc", "action_idle_combat.mmc", "action_idle_guard.mmc"};
+struct ClipChoice {
+    const char* action;
+    const char* fallback;
+};
+constexpr ClipChoice LOCO_CLIPS[LOCO_GAITS] = {{"action_idle", "idle"}, {"action_walk", "walk"}, {"action_run", "run"}, {"action_sprint", "sprint"}};
+constexpr ClipChoice IDLE_ARMED_CLIP{"action_idle_combat", "idle_sword"};
+constexpr ClipChoice IDLE_SHIELD_CLIP{"action_idle_guard", "idle_shield"};
 constexpr float WALK_CLIP_SPEED = 1.5f;
 constexpr float LOCO_SPEEDS[] = {WALK_CLIP_SPEED, PLAYER_RUN, PLAYER_SPRINT};
 constexpr int ANALYSIS_SAMPLES = 96;
@@ -47,6 +55,11 @@ ClipSet loadAllClips() {
     for (const char* file : CLIP_FILES)
         if (auto set = loadClipSet(clipDirectory() + "/" + file, humanoidRig().skel)) all.merge(std::move(*set));
     return all;
+}
+
+const AnimClip* findClip(const ClipSet& set, const ClipChoice& choice) {
+    const AnimClip* action = set.find(choice.action);
+    return action ? action : set.find(choice.fallback);
 }
 
 struct FootTrack {
@@ -106,16 +119,6 @@ float leftHeelStrike(const FootTrack& t) {
     return float(best) / float(ANALYSIS_SAMPLES);
 }
 
-std::vector<Quat> cycleMeanRotation(const AnimClip& clip) {
-    Pose pose(humanoidRig().skel.size());
-    std::vector<Quat> mean(pose.rotation.size());
-    for (int i = 0; i < ANALYSIS_SAMPLES; ++i) {
-        sampleClip(clip, clip.duration() * float(i) / float(ANALYSIS_SAMPLES), pose);
-        for (size_t b = 0; b < mean.size(); ++b) mean[b] = i == 0 ? pose.rotation[b] : Quat::slerp(mean[b], pose.rotation[b], 1.0f / float(i + 1));
-    }
-    return mean;
-}
-
 LocoClip analyseLoco(const AnimClip* clip, bool cycle) {
     LocoClip loco;
     loco.clip = clip;
@@ -123,7 +126,6 @@ LocoClip analyseLoco(const AnimClip* clip, bool cycle) {
     const FootTrack left = trackFoot(*clip, 0), right = trackFoot(*clip, 1);
     loco.strideCentre = {plantedCentre(left), plantedCentre(right)};
     if (!cycle) return loco;
-    loco.meanRotation = cycleMeanRotation(*clip);
     loco.plantPhase = leftHeelStrike(left);
     loco.cycleStride = 0.5f * (strideOfCycle(left) + strideOfCycle(right));
     return loco;
@@ -220,9 +222,9 @@ bool HumanoidClips::hasLocomotion() const {
 HumanoidClips analyseHumanoidClips(ClipSet set) {
     HumanoidClips c;
     c.set = std::move(set);
-    for (size_t g = 0; g < LOCO_GAITS; ++g) c.loco[g] = analyseLoco(c.set.find(LOCO_NAMES[g]), g != size_t(LocoGait::Idle));
-    c.idleArmed = c.set.find("idle_sword");
-    c.idleShield = c.set.find("idle_shield");
+    for (size_t g = 0; g < LOCO_GAITS; ++g) c.loco[g] = analyseLoco(findClip(c.set, LOCO_CLIPS[g]), g != size_t(LocoGait::Idle));
+    c.idleArmed = findClip(c.set, IDLE_ARMED_CLIP);
+    c.idleShield = findClip(c.set, IDLE_SHIELD_CLIP);
     c.jumpAir = c.set.find("jump_air");
     c.jumpLand = c.set.find("jump_land");
     c.hitFront = c.set.find("hit_front");

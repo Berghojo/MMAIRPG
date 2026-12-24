@@ -24,6 +24,21 @@ anticipation, overshoot and settle; no seeds, no randomness). They are played ad
 Rebuild: `python -I tools/blender/anims/transitions/start_run.py` (and `stop_run.py`); they read the committed
 `quaternius_ual1.mmc`.
 
+## Hand-keyed action clips
+
+The fighters' locomotion and idles are keyed by hand on a small control rig (`tools/blender/anims/action/mm_keyrig.py`:
+pelvis, torso, head, arms, feet; legs solved from the feet). Licence: hand-authored, this project. The Quaternius clip
+in the last column is only used when the action clip is missing.
+
+| Engine file | Script (`tools/blender/anims/action/`) | Fallback clip |
+| --- | --- | --- |
+| `action_walk.mmc` | `walk.py` | `walk` |
+| `action_run.mmc` | `run.py` | `run` |
+| `action_sprint.mmc` | `sprint.py` | `sprint` |
+| `action_idle.mmc` | `idle_ready.py` | `idle` |
+| `action_idle_combat.mmc` | `idle_combat.py` | `idle_sword` |
+| `action_idle_guard.mmc` | `idle_guard.py` | `idle_shield` |
+
 ## Clips
 | Clip | Source animation | File |
 | --- | --- | --- |

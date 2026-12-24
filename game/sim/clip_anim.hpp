@@ -25,7 +25,6 @@ struct LocoClip {
     float plantPhase = 0;
     float cycleStride = 0;
     std::array<float, 2> strideCentre{};
-    std::vector<mm::Quat> meanRotation;
 };
 
 struct HumanoidClips {
