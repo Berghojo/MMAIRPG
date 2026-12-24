@@ -27,15 +27,19 @@ struct UploadedSubmesh {
     std::string assetKey;
     uint32_t materialId = 0;
     uint32_t bodyRegionBit = 0;
+    std::string nodeName;
 };
 
 struct UploadedGlb {
     std::vector<UploadedSubmesh> parts;
+    std::vector<mm::GlbSkin> skins;
 };
+
+enum class GlbJoints : uint8_t { Humanoid, Own };
 
 class PbrAssetBank {
 public:
-    const UploadedGlb* preloadGlb(const std::string& relPath, mm::MeshPool& pool);
+    const UploadedGlb* preloadGlb(const std::string& relPath, mm::MeshPool& pool, GlbJoints joints = GlbJoints::Humanoid);
     /** heroes = false: only the walker and raid boss glbs; bodies, hair, armour and weapons stay on the sculpt path. */
     void preloadAllCharacterAssets(mm::MeshPool& pool, bool heroes);
     void preloadAllEnvAssets(mm::MeshPool& pool);

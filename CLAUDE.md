@@ -259,6 +259,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
   `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
+- Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
+  file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
+  are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`
+  (kinds, telegraphs, traps, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  `Action::Skill` with a `SkillAnim` (`enemy_anim.*`; class abilities use `AbilityId` instead); `EnemyState::rate` stretches the wind-up so the
+  pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
+  humanoid pose and grounds the feet), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
+  `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
+- `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

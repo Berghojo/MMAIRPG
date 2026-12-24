@@ -115,7 +115,7 @@ std::string sharedImageKey(const GlbImageData& image) {
 
 }  // namespace
 
-const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool& pool) {
+const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool& pool, GlbJoints joints) {
     if (relPath.empty()) return nullptr;
     auto it = glbs_.find(relPath);
     if (it != glbs_.end()) return &it->second;
@@ -133,7 +133,7 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
     const Skeleton& canonical = skeleton();
     for (size_t i = 0; i < asset.primitives.size(); ++i) {
         GlbPrimitive gp = asset.primitives[i];
-        if (!gp.mesh.skin.empty()) remapSkin(asset, gp.skinIndex, gp.mesh, canonical);
+        if (joints == GlbJoints::Humanoid && !gp.mesh.skin.empty()) remapSkin(asset, gp.skinIndex, gp.mesh, canonical);
         UploadedSubmesh sub;
         sub.mesh = pool.add(gp.mesh);
         if (gp.materialIndex >= 0 && size_t(gp.materialIndex) < asset.materials.size())
@@ -143,8 +143,10 @@ const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool
         if (i == 0) sub.images = std::move(asset.images);
         sub.assetKey = relPath;
         sub.bodyRegionBit = gp.bodyRegionBit;
+        sub.nodeName = gp.nodeName;
         up.parts.push_back(std::move(sub));
     }
+    up.skins = std::move(asset.skins);
     order_.push_back(relPath);
     auto [ins, ok] = glbs_.emplace(relPath, std::move(up));
     return &ins->second;

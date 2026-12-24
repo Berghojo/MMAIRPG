@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "game/sim/ability.hpp"
+#include "game/sim/enemy_anim.hpp"
 
 namespace game {
 
@@ -27,6 +28,8 @@ struct SkillPose {
 /** Pose of an ability `sec` seconds after its start; `side` +1 when it moves to the right. Every race wears it: angles and
  *  foot offsets are in the shared rig and scaled with the body. */
 SkillPose skillPose(AbilityId id, float sec, float side);
+
+SkillPose enemySkillPose(SkillAnim anim, float sec);
 
 inline float recoilKick(float sec) {
     if (sec <= 0) return 0;

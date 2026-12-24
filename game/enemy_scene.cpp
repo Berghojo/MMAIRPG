@@ -1,0 +1,181 @@
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "game/game.hpp"
+#include "game/sim/skill_anim.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+constexpr float EFFECT_METRES = 60.0f;
+constexpr float PREVIEW_SPACING = 1.35f;
+constexpr const char* EVERY_MOTION = "alle";
+constexpr int PREVIEW_ID = -500;
+constexpr Vec3 STEAM{0.82f, 0.84f, 0.86f}, EMBER{1.0f, 0.5f, 0.16f}, CRYSTAL{0.35f, 0.72f, 1.0f};
+
+bool venting(SkillAnim anim) {
+    return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
+           anim == SkillAnim::BoilerSlam;
+}
+
+struct PreviewMotion {
+    Action action = Action::None;
+    SkillAnim skill = SkillAnim::None;
+    float speed = 0;
+};
+
+bool previewMotion(const EnemyDef& def, const std::string& name, PreviewMotion& out) {
+    if (name.empty() || name == "idle") return true;
+    if (name == "walk") return out.speed = def.walk, true;
+    if (name == "run") return out.speed = def.run, true;
+    if (name == "hit") return out.action = Action::Hit, true;
+    if (name == "death") return out.action = Action::Death, true;
+    out.action = Action::Skill;
+    if (name == "alert") return out.skill = SkillAnim::EnemyAlert, true;
+    if (name == "spawn") return out.skill = SkillAnim::EnemySpawn, true;
+    for (const EnemyAbility& ability : def.abilities)
+        if (ability.id == name) return out.skill = ability.anim, true;
+    if (parseEnemyAnim(name, out.skill)) return true;
+    out.action = Action::None;
+    return false;
+}
+
+std::vector<std::string> motionNames(const EnemyDef& def) {
+    std::vector<std::string> names{"idle", "walk", "run", "alert", "spawn", "hit", "death"};
+    for (const EnemyAbility& ability : def.abilities) names.push_back(ability.id);
+    return names;
+}
+
+float motionLength(const PreviewMotion& motion) {
+    if (motion.action == Action::None) return 1.0f;
+    return motion.action == Action::Skill ? skillAnimTiming(motion.skill).length : actionDuration(motion.action);
+}
+
+float telltaleMoment(const PreviewMotion& motion) {
+    if (motion.action == Action::Skill) return skillAnimTiming(motion.skill).release * 0.9f;
+    if (motion.action == Action::Death) return motionLength(motion) * 0.95f;
+    return 0.15f;
+}
+}  // namespace
+
+void Game::loadEnemies() {
+    enemyView_.load(enemyCatalog(), pbrBank_, *meshes_);
+}
+
+void Game::addEnemies() {
+    if (opts_.studio || sim_->run().active) return;
+    enemyView_.drawCamps(*sim_, map_.info().key, camera_, *renderer_);
+    enemyView_.drawHazards(*sim_, camera_, *renderer_);
+    for (const EnemyTrap& trap : sim_->traps()) {
+        GroundMarker m;
+        m.center = trap.pos;
+        m.radius = trap.radius;
+        m.color = {1.6f, 0.75f, 0.12f};
+        m.progress = trap.arming > 0 ? 0.2f : 1.0f;
+        renderer_->markers.push_back(m);
+    }
+}
+
+void Game::updateEnemyEffects() {
+    for (const Projectile& p : sim_->projectiles()) {
+        if (p.missile == EnemyMissile::Crystal) sparks_.push_back({p.pos, {0, 0.3f, 0}, 0.3f, 0, 0.07f, CRYSTAL, true, -0.2f});
+    }
+    for (const Actor& a : sim_->actors()) {
+        const EnemyDef* def = sim_->enemyDef(a);
+        if (!def || !a.alive() || a.enemy.hidden() || length(a.anim.pos - camera_.eye) > EFFECT_METRES) continue;
+        const float scale = a.anim.scale;
+        const Vec3 ahead{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)};
+        const Vec3 boiler = a.anim.pos + Vec3{0, 1.25f * scale, 0} - ahead * (0.25f * scale);
+        if (a.anim.action == Action::Skill && a.anim.skillAnim == SkillAnim::EnemySpawn && a.anim.actionTime < 0.7f) {
+            const float angle = float(fx_.range(0, 2 * PI));
+            sparks_.push_back({a.anim.pos + Vec3{0, 0.2f, 0}, Vec3{std::cos(angle), float(fx_.range(0.5, 1.6)), std::sin(angle)} * 1.8f, 0.6f, 0, 0.16f, {0.36f, 0.30f, 0.24f}, false, 3.0f});
+            continue;
+        }
+        const bool stoker = def->towering();
+        if (stoker && fx_.range(0, 1) < 0.10) sparks_.push_back({boiler + Vec3{0, 0.45f * scale, 0}, {0, 0.9f, 0}, 1.1f, 0, 0.14f * scale, STEAM, false, -0.4f});
+        if (a.anim.action != Action::Skill || !venting(a.anim.skillAnim)) continue;
+        const float since = a.anim.actionTime - skillAnimTiming(a.anim.skillAnim).release;
+        if (since < 0) {
+            if (fx_.range(0, 1) < 0.35)
+                sparks_.push_back({boiler, Vec3{float(fx_.range(-1.2, 1.2)), float(fx_.range(0.6, 2.0)), float(fx_.range(-1.2, 1.2))}, 0.35f, 0, 0.05f, EMBER, true, 3.0f});
+            continue;
+        }
+        if (since > 0.7f) continue;
+        const bool ring = a.anim.skillAnim != SkillAnim::SteamVent;
+        for (int k = 0; k < 4; ++k) {
+            const float angle = ring ? float(fx_.range(0, 2 * PI)) : a.anim.yaw + float(fx_.range(-0.6, 0.6));
+            const Vec3 out{std::sin(angle), float(fx_.range(0.05, 0.4)), std::cos(angle)};
+            sparks_.push_back({a.anim.pos + Vec3{0, 0.9f * scale, 0} + out * 0.5f, out * float(fx_.range(3.5, 7.0)), float(fx_.range(0.4, 0.8)), 0, 0.26f * scale, STEAM, false, -0.5f});
+        }
+    }
+}
+
+bool Game::previewEnemies(const std::string& which, const std::string& motion, float seconds) {
+    enemyPreview_.clear();
+    const EnemyCatalog& catalog = enemyCatalog();
+    for (size_t i = 0; i < catalog.enemies.size(); ++i) {
+        const EnemyDef& def = catalog.enemies[i];
+        if (which != "all" && which != def.id && which != catalog.factions[size_t(def.faction)].id) continue;
+        const std::vector<std::string> motions = motion == EVERY_MOTION ? motionNames(def) : std::vector<std::string>{motion};
+        for (const std::string& name : motions) {
+            PreviewMotion probe;
+            if (!previewMotion(def, name, probe)) return false;
+            enemyPreview_.push_back({int(i), name, motion == EVERY_MOTION ? telltaleMoment(probe) : seconds});
+        }
+    }
+    if (enemyPreview_.empty()) return false;
+    showcase_ = SHOWCASE_ENEMIES;
+    return true;
+}
+
+void Game::addEnemyPreview() {
+    const EnemyCatalog& catalog = enemyCatalog();
+    const Actor& p = sim_->player();
+    const float middle = 0.5f * float(enemyPreview_.size() - 1);
+    enemyPreviewClock_ += frameDt_;
+    float spacing = 0;
+    for (const EnemyPreview& preview : enemyPreview_) spacing = std::max(spacing, PREVIEW_SPACING * catalog.enemies[size_t(preview.def)].scale);
+    for (size_t k = 0; k < enemyPreview_.size(); ++k) {
+        const EnemyPreview& preview = enemyPreview_[k];
+        const EnemyDef& def = catalog.enemies[size_t(preview.def)];
+        PreviewMotion motion;
+        previewMotion(def, preview.motion, motion);
+        const float seconds = preview.seconds >= 0 ? preview.seconds : std::fmod(enemyPreviewClock_, motionLength(motion));
+        Actor a;
+        a.id = PREVIEW_ID - int(k);
+        a.faction = Faction::Hostile;
+        a.hp = a.maxHp = def.health;
+        a.enemy.def = preview.def;
+        a.anim.scale = def.scale;
+        a.anim.species = def.species;
+        a.anim.seed = uint32_t(k + 1) * 2654435761u;
+        a.anim.pos = p.anim.pos + Vec3{(float(k) - middle) * spacing, 0, 0};
+        a.anim.action = motion.action;
+        a.anim.skillAnim = motion.skill;
+        a.anim.actionTime = a.anim.time = seconds;
+        a.anim.velocity = {0, motion.speed};
+        a.anim.walkPhase = motion.speed > 0 ? seconds - std::floor(seconds) : 0.0f;
+        addCharacter(a, lookOf(a));
+    }
+}
+
+void Game::simulateAhead(float seconds, float step) {
+    if (seconds <= 0) return;
+    for (float ahead = 0; ahead < seconds; ahead += step) update(step);
+    sparks_.clear();
+    texts_.clear();
+    flashLights_.clear();
+}
+
+bool Game::startEnemyFight(const std::string& id) {
+    const int def = enemyCatalog().enemyIndex(id);
+    if (def < 0) return false;
+    const Actor& p = sim_->player();
+    const Vec2 at = sim_->findSpawn(p.anim.pos.x + std::sin(p.anim.yaw) * 7.0f, p.anim.pos.z + std::cos(p.anim.yaw) * 7.0f);
+    sim_->spawnEnemy(def, at);
+    return true;
+}
+
+}  // namespace game

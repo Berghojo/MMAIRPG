@@ -1,0 +1,185 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "engine/core/vecmath.hpp"
+#include "game/content/appearance.hpp"
+#include "game/sim/classes.hpp"
+#include "game/sim/enemy_anim.hpp"
+
+namespace game {
+
+enum class EnemyRank : uint8_t { Common, Specialist, Elite, Boss };
+enum class EnemyArchetype : uint8_t { Melee, Ranged, Magic };
+enum class PatrolKind : uint8_t { Guard, Wander, Route };
+enum class EnemyAbilityKind : uint8_t { Strike, Area, Barrage, Throw, Lob, Trap, Leap, Charge, Summon, Rally };
+enum class EnemyAreaShape : uint8_t { Circle, Ring, Cone };
+enum class EnemyMissile : uint8_t { None, Scrap, Crystal, Trap };
+enum class ItemKind : uint8_t { Material, Quest, Gear };
+
+struct ValueRange {
+    float min = 0, max = 0;
+};
+
+struct EnemyAbility {
+    std::string id, name;
+    EnemyAbilityKind kind = EnemyAbilityKind::Strike;
+    EnemyAreaShape shape = EnemyAreaShape::Circle;
+    EnemyMissile missile = EnemyMissile::None;
+    SkillAnim anim = SkillAnim::None;
+    float windup = 0.5f;
+    float travel = 0;
+    float cooldown = 3;
+    ValueRange range{0, 2};
+    float radius = 2, inner = 0, halfAngle = 1;
+    float damage = 1;
+    float speed = 18;
+    float distance = 0;
+    float duration = 0;
+    float slow = 0, slowTime = 0;
+    float knockback = 0;
+    float guard = 0, shield = 0;
+    float spread = 0;
+    int count = 1;
+    int minPhase = 0;
+    int summon = -1;
+    int then = -1;
+    bool signature = false;
+    bool opener = false;
+};
+
+struct EnemyPhase {
+    float below = 0;
+    float speed = 1, damage = 1, haste = 1;
+    std::string banner;
+    int cast = -1;
+};
+
+struct EnemyPosture {
+    float spine = 0, neck = 0, crouch = 0;
+    float arms = 0, spread = 0, elbows = 0;
+    float carryLeft = 0;
+};
+
+struct EnemyLight {
+    mm::Vec3 colour{1, 1, 1};
+    float strength = 0;
+    std::string bone = "chest";
+};
+
+struct EnemyPatrol {
+    PatrolKind kind = PatrolKind::Wander;
+    float radius = 6;
+    ValueRange pause{2, 5};
+    std::vector<mm::Vec2> route;
+};
+
+constexpr int MAX_ENEMY_ABILITIES = 8;
+
+struct EnemyDef {
+    std::string id, name, model;
+    int faction = 0;
+    int level = 1;
+    EnemyRank rank = EnemyRank::Common;
+    EnemyArchetype archetype = EnemyArchetype::Melee;
+    Species species = Species::Human;
+    float scale = 1;
+    float health = 50, damage = 8, defense = 0, poise = 0;
+    float walk = 1.6f, run = 4.2f;
+    float aggro = 16, leash = 50, ambush = 6, assist = 14;
+    ValueRange preferred{1.2f, 2.0f};
+    float respawn = 60;
+    float partyHealth = 0;
+    int xp = 10;
+    int loot = -1;
+    EnemyPatrol patrol;
+    EnemyPosture posture;
+    EnemyLight light;
+    std::vector<EnemyAbility> abilities;
+    std::vector<EnemyPhase> phases;
+
+    const EnemyAbility& attack() const { return abilities.front(); }
+    bool towering() const { return rank == EnemyRank::Elite || rank == EnemyRank::Boss; }
+};
+
+struct EnemyFaction {
+    std::string id, name, motto;
+    int minLevel = 1, maxLevel = 10;
+    mm::Vec3 colour{1, 1, 1};
+};
+
+struct ItemDef {
+    std::string id, name;
+    ItemKind kind = ItemKind::Material;
+    float power = 0;
+};
+
+struct LootDrop {
+    int item = -1;
+    float chance = 1;
+    int min = 1, max = 1;
+};
+
+struct LootTable {
+    std::string id;
+    int coinsMin = 0, coinsMax = 0;
+    std::vector<LootDrop> drops;
+};
+
+struct CampSpawn {
+    int enemy = -1;
+    mm::Vec2 at;
+    bool hidden = false;
+};
+
+struct CampProp {
+    std::string prop;
+    mm::Vec2 at;
+    float yaw = 0;
+};
+
+struct EnemyCamp {
+    std::string id, name, map;
+    mm::Vec2 at;
+    float radius = 15;
+    std::vector<CampSpawn> spawns;
+    std::vector<CampProp> props;
+};
+
+struct QuestDef {
+    std::string id, name, text, map;
+    int killEnemy = -1, collectItem = -1;
+    int count = 1;
+    int camp = -1;
+    int after = -1;
+    int xp = 0, coins = 0;
+    float power = 0;
+};
+
+struct EnemyCatalog {
+    std::vector<EnemyFaction> factions;
+    std::vector<ItemDef> items;
+    std::vector<LootTable> loot;
+    std::vector<EnemyDef> enemies;
+    std::vector<EnemyCamp> camps;
+    std::vector<QuestDef> quests;
+
+    int enemyIndex(const std::string& id) const;
+    int itemIndex(const std::string& id) const;
+    int lootIndex(const std::string& id) const;
+    int campIndex(const std::string& id) const;
+    int questIndex(const std::string& id) const;
+    const EnemyDef* enemy(int index) const { return index >= 0 && index < int(enemies.size()) ? &enemies[size_t(index)] : nullptr; }
+};
+
+bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems);
+EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::string>& problems);
+const EnemyCatalog& enemyCatalog();
+
+bool parseEnemyAnim(const std::string& name, SkillAnim& out);
+const char* rankName(EnemyRank rank);
+float defenseReduction(float defense);
+
+}  // namespace game

@@ -383,6 +383,11 @@ void Renderer::drawFullscreen() {
     gpuStats.drawCalls++;
 }
 
+int Renderer::internalExtent(int outputExtent) const {
+    const float scale = std::clamp(settings.renderScale, 0.25f, 1.0f);
+    return std::max(16, int(std::lround(float(outputExtent) * scale)));
+}
+
 void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, const std::vector<DynamicInstance>& dynamic,
                       const std::vector<Particle>& particles, int outW, int outH) {
     cpu_.beginFrame();
@@ -392,10 +397,8 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
     applySettings();
     FrameState f;
     f.outW = outW, f.outH = outH, f.dt = dt;
-    // everything up to the final pass runs at the internal resolution
-    const float scale = std::clamp(settings.renderScale, 0.25f, 1.0f);
-    f.w = std::max(16, int(std::lround(float(outW) * scale)));
-    f.h = std::max(16, int(std::lround(float(outH) * scale)));
+    f.w = internalExtent(outW);
+    f.h = internalExtent(outH);
     if (f.w != width_ || f.h != height_) {
         createTargets(f.w, f.h);
         forceCascades_ = true;

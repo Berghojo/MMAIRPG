@@ -30,6 +30,10 @@ struct Args {
     float flyDx = 0, flyAlt = 50, flyDz = 0, flyYaw = 0, flyPitch = -10, flyFov = 65;
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;
+    std::string enemy;
+    std::string enemyMotion;
+    float enemySeconds = -1;
+    float warmUpSeconds = 0;
     int raidBoss = -1;
     std::string ui;
     std::vector<game::ArmourChoice> armour;
@@ -90,7 +94,12 @@ void usage() {
         "  --flycam <dx>,<h>,<dz>,<yaw>,<pitch>[,<fov>]  Freie Flugkamera relativ zur Bezirksmitte\n"
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
-        "  --simulate <combat|dungeon|boss|town>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --simulate <combat|dungeon|boss|town|gegner>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
+        "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
+        "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
+        "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
+        "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
@@ -217,6 +226,14 @@ Args parse(int argc, char** argv) {
             a.armour.push_back(choice);
         }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
+        else if (k == "--gegner") a.enemy = val();
+        else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
+        else if (k == "--gegner-animation") {
+            const std::string v = val();
+            const size_t comma = v.find(',');
+            a.enemyMotion = v.substr(0, comma);
+            if (comma != std::string::npos) a.enemySeconds = float(std::atof(v.c_str() + comma + 1));
+        }
         else if (k == "--showcase") {
             const std::string v = val();
             a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
@@ -352,6 +369,12 @@ int main(int argc, char** argv) {
         if (args.simulate == "flight") game.debugFlight(true);
         if (args.simulate == "town") game.townFight();
         game.showcase(args.showcase);
+        const bool enemyFight = args.simulate == "gegner";
+        if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
+            std::fprintf(stderr, "Unbekannter Gegner '%s' oder Animation '%s'\n", args.enemy.c_str(), args.enemyMotion.c_str());
+            return 2;
+        }
+        if (enemyFight) game.autoplay(true);
         if (args.simulate == "dungeon" || args.simulate == "boss") {
             game.startDungeon(args.simulate == "boss", args.raidBoss);
             game.autoplay(true);
@@ -362,6 +385,7 @@ int main(int argc, char** argv) {
         }
 
         constexpr float STEP = 1.0f / 60.0f;
+        game.simulateAhead(args.warmUpSeconds, STEP);
         if (headless) {
             double cpuMs = 0;
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;

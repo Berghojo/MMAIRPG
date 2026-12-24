@@ -7,6 +7,7 @@
 
 #include "engine/core/rng.hpp"
 #include "engine/render/vegetation.hpp"
+#include "game/content/enemy_defs.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/doors.hpp"
@@ -21,6 +22,7 @@ enum class Faction { Player, Hostile, Draugr = Hostile };
 struct CityPlan;  // game/content/city.hpp
 struct MapPlan;
 class StreetWalker;
+class SpatialHash;
 
 /** Per-enemy threat: who hurt (or healed against) it how much. Fixed size, no allocation. */
 struct ThreatTable {
@@ -111,6 +113,60 @@ struct AbilityRun {
     bool active() const { return slot >= 0; }
 };
 
+enum class EnemyMode : uint8_t { Hidden, Emerging, Calm, Alert, Fight };
+
+struct EnemyState {
+    int def = -1;
+    int camp = -1, spawn = -1;
+    EnemyMode mode = EnemyMode::Calm;
+    std::array<float, MAX_ENEMY_ABILITIES> cooldown{};
+    int ability = -1;
+    int forced = -1;
+    bool released = false;
+    float rate = 1;
+    mm::Vec2 aim;
+    int phase = 0;
+    float speed = 1, haste = 1;
+    float poiseDamage = 0, flinchPause = 0;
+    int routeStop = 0;
+    float sleep = 0;
+    float homeYaw = 0;
+
+    bool active() const { return def >= 0; }
+    bool hidden() const { return mode == EnemyMode::Hidden; }
+};
+
+struct EnemyTrap {
+    int id = 0, owner = 0;
+    mm::Vec3 pos;
+    float yaw = 0;
+    float radius = 1, arming = 0.6f, left = 20;
+    float damage = 5, slow = 0, slowTime = 0;
+    EnemyMissile look = EnemyMissile::Trap;
+};
+
+struct RewardNotice {
+    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone } kind = Experience;
+    std::string text;
+    int amount = 0;
+};
+
+struct QuestProgress {
+    enum State : uint8_t { Locked, Active, Done } state = Locked;
+    int count = 0;
+};
+
+struct HeroProgress {
+    int level = 1;
+    int xp = 0;
+    int coins = 0;
+    std::vector<int> items;
+    std::vector<QuestProgress> quests;
+};
+constexpr int MAX_HERO_LEVEL = 60;
+int xpToNextLevel(int level);
+float heroLevelPower(int level);
+
 struct Actor {
     int id = 0;
     Faction faction = Faction::Player;
@@ -191,6 +247,7 @@ struct Actor {
     int encounter = -1;
     float stunned = 0;
     bool cleansing = false;
+    EnemyState enemy;
 
     bool alive() const { return hp > 0; }
 };
@@ -247,6 +304,7 @@ struct Projectile {
     float speed = 34, left = 20, damage = 10, threat = 1;
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
     int skill = -1;           // class skill slot of the owner that threw it (-1: a basic-attack shot)
+    EnemyMissile missile = EnemyMissile::None;
     bool hitsAllies = false;  // healing throws burst on party members too
     std::vector<int> hits;    // piercing shots: bodies already passed
 };
@@ -288,6 +346,10 @@ struct Telegraph {
     int segment = -1;
     float radiation = 0;
     bool soak = false;
+    float slow = 0, slowTime = 0, knockback = 0;
+    EnemyMissile missile = EnemyMissile::None;
+    float flight = 0;
+    mm::Vec3 launch;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -427,6 +489,20 @@ public:
     const Actor* aimAssist(const Actor& p, mm::Vec2 aim, float range, bool allies) const;
     /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
     int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const;
+
+    void setEnemies(const EnemyCatalog* catalog);
+    const EnemyCatalog* enemies() const { return enemies_; }
+    const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
+    const EnemyAbility* enemyAbility(const Actor& a) const;
+    int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, int camp = -1, int spawn = -1);
+    bool commandEnemy(int actorId, int ability);
+    const std::vector<EnemyTrap>& traps() const { return traps_; }
+    const HeroProgress& progress() const { return progress_; }
+    const std::vector<RewardNotice>& notices() const { return notices_; }
+    const std::string& announcement() const { return announcement_; }
+    float announcementTime() const { return announcementTime_; }
+    void grantExperience(int amount);
+    float floorAt(mm::Vec2 at) const;
 
     Actor& player() { return actors_[0]; }
     Actor* find(int id);
@@ -569,6 +645,69 @@ private:
     mm::Vec2 leaderObjectiveMove(Actor& a);
     mm::Vec2 botMove(const Actor& a, mm::Vec2 goal, float slack);
     int siteRoom(mm::Vec2 p) const;
+
+    void rebuildCamps();
+    void updateCamps(float dt);
+    void updateEnemyWorld(float dt);
+    void spawnPending();
+    void thinkCampEnemy(Actor& a, float dt);
+    void holdStill(Actor& a, float dt);
+    void enemyGoHome(Actor& a, const EnemyDef& def, float dt);
+    void enemyPatrol(Actor& a, const EnemyDef& def, float dt);
+    void enemyFight(Actor& a, const EnemyDef& def, Actor& target, float dt);
+    void enemyNotices(Actor& a, const EnemyDef& def, const Actor& target);
+    void callAllies(const Actor& a, float radius, const Actor& target);
+    bool ambushSprung(const Actor& a, const EnemyDef& def);
+    void emerge(Actor& a);
+    void braceForParty(Actor& a, const EnemyDef& def);
+    void resetCampEnemy(Actor& a);
+    void advancePhase(Actor& a, const EnemyDef& def);
+    int chooseEnemyAbility(const Actor& a, const EnemyDef& def, float distance) const;
+    void beginEnemyAbility(Actor& a, const EnemyDef& def, int index, mm::Vec2 at);
+    void driveEnemyAbility(Actor& a, const EnemyDef& def, float dt);
+    void releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
+    void cancelEnemyAbility(Actor& a);
+    void telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbility& ability, float windup);
+    Telegraph enemyTelegraph(const Actor& a, const EnemyDef& def, const EnemyAbility& ability, mm::Vec2 centre, float windup) const;
+    void enemyStrike(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
+    void enemyThrow(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
+    void plantTraps(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
+    void rallyAllies(Actor& a, const EnemyAbility& ability);
+    void updateTraps(float dt);
+    void afflict(Actor& target, float slow, float slowTime, float knockback, mm::Vec2 from);
+    bool enemyFlinches(Actor& target, float amount);
+    float enemyDamageTaken(Actor& target);
+    void enemyDefeated(Actor& target);
+    void rollLoot(const LootTable& table);
+    void gainItem(int item, int count);
+    void updateQuests();
+    void advanceQuest(int quest, int amount);
+    void announce(const std::string& text);
+    struct CampSlot {
+        int camp = 0, spawn = 0;
+        int actor = 0;
+        float respawnAt = 0;
+        mm::Vec2 at;
+        bool placed = false, defeated = false;
+    };
+    struct PendingSpawn {
+        int def = 0;
+        mm::Vec2 at;
+        int target = 0;
+    };
+    const EnemyCatalog* enemies_ = nullptr;
+    std::vector<CampSlot> campSlots_;
+    std::vector<PendingSpawn> pendingSpawns_;
+    std::vector<EnemyTrap> traps_;
+    std::vector<RewardNotice> notices_;
+    std::vector<mm::Vec2> enemyPoints_;
+    std::vector<int> enemyIds_;
+    std::unique_ptr<SpatialHash> enemyHash_;
+    HeroProgress progress_;
+    std::string announcement_;
+    float announcementTime_ = 0;
+    float campTimer_ = 0;
+    int nextTrap_ = 1;
 
     const mm::Heightfield& hf_;
     Ground ground_;

@@ -141,6 +141,12 @@ add_library(mm_game_logic STATIC
   game/sim/ability_run.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
+  game/sim/enemy_anim.cpp
+  game/sim/enemy_sim.cpp
+  game/sim/enemy_abilities.cpp
+  game/sim/enemy_rewards.cpp
+  game/content/enemy_defs.cpp
+  game/content/enemy_rig.cpp
   game/sim/bots.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp
@@ -227,7 +233,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/raid_boss_view.cpp game/hero_view.cpp game/crowd.cpp game/minimap.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
@@ -261,7 +267,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_enemies.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

@@ -122,6 +122,10 @@ void Game::drawHud(int w, int h) {
         drawInstanceHud(K, w, h);
         drawPartyHud(K, w, h);
         drawPlayerHud(K, w, h);
+        drawProgressHud(K, w, h);
+        drawRewardToasts(K, h);
+        drawAnnouncement(K, w, h);
+        if (!heroMenu_.isOpen()) drawQuestTracker(K, w);
         if (!heroMenu_.isOpen()) {
             minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
             const MinimapLayout L = minimapLayout(hudScale(), w);
@@ -392,7 +396,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     if (!focus) focus = sim_->aimAssist(p, {-std::sin(camYaw_), -std::cos(camYaw_)}, FOCUS_ASSIST_RANGE, false);
     const InstanceRun& run = sim_->run();
     for (const Actor& a : sim_->actors()) {
-        if (a.faction == Faction::Player || !a.alive()) continue;
+        if (a.faction == Faction::Player || !a.alive() || a.enemy.active()) continue;
         const float dist = length(a.anim.pos - p.anim.pos);
         float sx, sy;
         if (dist >= 22 || !camera_.worldToScreen(a.anim.pos + Vec3{0, 2.1f, 0}, sx, sy)) continue;
@@ -409,6 +413,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
             K.diamond(sx - bw / 2 - 8 * u, sy + bh / 2, 9 * u, hud::HOSTILE, packColor(0, 0, 0, 200));
         }
     }
+    drawEnemyPlates(K, focus);
     if (focus && !(run.active && run.bossEngaged && !run.bossDead)) {  // target frame
         const float bw = 380 * u, cx = float(w) / 2, y = 54 * u;
         K.text(focus->name, cx, y - 12 * u, K.title(21, hud::TEXT).at(Align::Center, VAlign::Baseline));

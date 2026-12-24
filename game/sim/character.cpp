@@ -137,8 +137,12 @@ bool classSwing(const CharacterState& s) {
 }
 }  // namespace
 
+float skillLength(const CharacterState& s) {
+    return s.skillAnim == SkillAnim::None ? abilityDef(s.ability).length : skillAnimTiming(s.skillAnim).length;
+}
+
 float animActionLength(const CharacterState& s) {
-    if (s.action == Action::Skill) return abilityDef(s.ability).length;
+    if (s.action == Action::Skill) return skillLength(s);
     return classSwing(s) ? attackStepDuration(s.attackStyle, s.attackStep) : actionDuration(s.action);
 }
 
@@ -420,12 +424,17 @@ void layerSkillUpper(Upper& u, const SkillPose& sp) {
 
 bool travellingInSkill(const CharacterState& s) {
     if (s.action != Action::Skill) return false;
+    if (s.skillAnim != SkillAnim::None) {
+        const SkillAnimTiming& timing = skillAnimTiming(s.skillAnim);
+        return timing.dash > 0 && s.actionTime >= timing.release && s.actionTime <= timing.impact();
+    }
     const MotionDef& motion = abilityDef(s.ability).motion;
     return s.actionTime >= motion.start && s.actionTime <= motion.end;
 }
 
 SkillPose currentSkillPose(const CharacterState& s) {
-    return s.action == Action::Skill ? skillPose(s.ability, s.actionTime, s.abilitySide) : SkillPose{};
+    if (s.action != Action::Skill) return {};
+    return s.skillAnim == SkillAnim::None ? skillPose(s.ability, s.actionTime, s.abilitySide) : enemySkillPose(s.skillAnim, s.actionTime);
 }
 
 /** Schuetze: how far the rifle is shouldered (springed in AnimDynamics; instant without dynamics). */
@@ -1498,6 +1507,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
         d.lastAction = s.action;
         d.lastAttackStep = s.attackStep;
         d.lastAbility = s.ability;
+        d.lastSkillAnim = s.skillAnim;
         initClipState(s);
         if (s.action == Action::Death) initRagdoll(s, ground);
         return;
@@ -1511,7 +1521,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
         return;
     }
     d.ragdollActive = false;
-    const bool actionChanged = s.action != d.lastAction || s.attackStep != d.lastAttackStep || s.ability != d.lastAbility;
+    const bool actionChanged = s.action != d.lastAction || s.attackStep != d.lastAttackStep || s.ability != d.lastAbility || s.skillAnim != d.lastSkillAnim;
     if (actionChanged && s.action != Action::Death) {
         const float dur = isSwing(s.action) ? std::min(0.10f, animActionLength(s) * 0.3f) : 0.18f;
         for (size_t i = 0; i < target.size(); ++i) {
@@ -1576,6 +1586,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     d.lastAction = s.action;
     d.lastAttackStep = s.attackStep;
     d.lastAbility = s.ability;
+    d.lastSkillAnim = s.skillAnim;
     const Vec2 acc = (s.velocity - d.lastVel) * (1.0f / dt);
     const float accFwd = acc.x * std::sin(s.yaw) + acc.y * std::cos(s.yaw);
     const float yawRate = std::remainder(s.yaw - d.lastYaw, 2 * PI) / dt;

@@ -1,0 +1,407 @@
+#include <algorithm>
+#include <cmath>
+
+#include "game/content/maps.hpp"
+#include "game/sim/nav.hpp"
+#include "game/sim/world_sim.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+constexpr float CAMP_ACTIVATION = 130.0f;
+constexpr float CAMP_CHECK_INTERVAL = 0.25f;
+constexpr float SURPRISE_DISTANCE = 45.0f;
+constexpr float DISTANT_CALM = 90.0f;
+constexpr float DISTANT_TICK = 0.2f;
+constexpr float HASH_CELL = 12.0f;
+constexpr float EVADE_ARRIVAL = 1.2f;
+constexpr float CALM_AFTER_EVADE = 5.0f;
+constexpr float STUCK_LIMIT = 6.0f;
+constexpr float FIRST_COOLDOWN_SHARE = 0.4f;
+constexpr float BACK_OFF_PACE = 0.62f;
+constexpr float CIRCLE_PACE = 0.55f;
+constexpr float EVADE_PACE = 1.3f;
+constexpr float ANNOUNCEMENT_SECONDS = 4.5f;
+constexpr float SPAWN_STEP_UP = 1.35f;
+constexpr float PARTY_RADIUS = 60.0f;
+constexpr float FLINCH_PAUSE = 1.6f;
+
+float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
+Vec2 flat(Vec3 p) { return {p.x, p.z}; }
+void face(CharacterState& s, Vec2 direction, float dt, float rate) {
+    if (length(direction) < 1e-3f) return;
+    s.yaw += angleDiff(s.yaw, std::atan2(direction.x, direction.y)) * (1.0f - std::exp(-dt * rate));
+}
+EnemyKind kindOf(EnemyRank rank) {
+    if (rank == EnemyRank::Boss) return EnemyKind::Boss;
+    return rank == EnemyRank::Elite ? EnemyKind::Brute : EnemyKind::Warrior;
+}
+void play(Actor& a, SkillAnim anim) {
+    a.anim.action = Action::Skill;
+    a.anim.actionTime = 0;
+    a.anim.skillAnim = anim;
+    a.enemy.rate = 1;
+}
+}  // namespace
+
+void WorldSim::setEnemies(const EnemyCatalog* catalog) {
+    enemies_ = catalog;
+    progress_ = HeroProgress{};
+    if (catalog) {
+        progress_.items.assign(catalog->items.size(), 0);
+        progress_.quests.assign(catalog->quests.size(), QuestProgress{});
+    }
+    rebuildCamps();
+}
+
+void WorldSim::rebuildCamps() {
+    campSlots_.clear();
+    pendingSpawns_.clear();
+    if (!enemies_ || !map_) return;
+    const std::string here = map_->info().key;
+    for (size_t c = 0; c < enemies_->camps.size(); ++c) {
+        const EnemyCamp& camp = enemies_->camps[c];
+        if (camp.map != here) continue;
+        for (size_t s = 0; s < camp.spawns.size(); ++s) {
+            CampSlot slot;
+            slot.camp = int(c), slot.spawn = int(s);
+            campSlots_.push_back(slot);
+        }
+    }
+}
+
+float WorldSim::floorAt(Vec2 at) const {
+    float floor = 0;
+    const bool authored = authoredCol_ && !authoredCol_->empty() && map_;
+    if (authored && authoredCol_->groundHeight(at.x, at.y, map_->spawnY, SPAWN_STEP_UP, floor)) return floor;
+    return ground_.height(at.x, at.y, map_ ? map_->spawnY : NO_HEIGHT);
+}
+
+int WorldSim::spawnEnemy(int def, Vec2 at, bool hidden, int camp, int spawn) {
+    const EnemyDef* d = enemies_ ? enemies_->enemy(def) : nullptr;
+    if (!d) return 0;
+    Actor a;
+    a.id = nextId_++;
+    a.faction = Faction::Hostile;
+    a.kind = kindOf(d->rank);
+    a.name = d->name;
+    a.hp = a.maxHp = d->health;
+    a.home = at;
+    a.anim.pos = {at.x, floorAt(at), at.y};
+    a.anim.yaw = float(rng_.range(0, 2 * PI));
+    a.anim.scale = d->scale;
+    a.anim.species = d->species;
+    a.strafeDir = rng_.chance(0.5) ? 1.0f : -1.0f;
+    a.enemy.def = def;
+    a.enemy.camp = camp;
+    a.enemy.spawn = spawn;
+    a.enemy.homeYaw = a.anim.yaw;
+    a.enemy.mode = hidden ? EnemyMode::Hidden : EnemyMode::Calm;
+    a.aiTimer = float(rng_.range(double(d->patrol.pause.min), double(d->patrol.pause.max) + 0.01));
+    actors_.push_back(a);
+    resetCampEnemy(actors_.back());
+    return a.id;
+}
+
+void WorldSim::resetCampEnemy(Actor& a) {
+    const EnemyDef& def = *enemyDef(a);
+    EnemyState& e = a.enemy;
+    e.phase = 0;
+    e.speed = e.haste = 1;
+    e.forced = -1;
+    e.poiseDamage = 0;
+    a.damageMul = 1;
+    for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
+}
+
+void WorldSim::updateCamps(float dt) {
+    campTimer_ -= dt;
+    if (campTimer_ > 0) return;
+    campTimer_ = CAMP_CHECK_INTERVAL;
+    const Vec2 hero = flat(actors_[0].anim.pos);
+    for (CampSlot& slot : campSlots_) {
+        const EnemyCamp& camp = enemies_->camps[size_t(slot.camp)];
+        if (length(camp.at - hero) > CAMP_ACTIVATION + camp.radius) continue;
+        if (slot.actor && !slot.defeated && !find(slot.actor)) slot.actor = 0;
+        if (slot.defeated && time_ >= slot.respawnAt && !find(slot.actor)) slot.defeated = false, slot.actor = 0;
+        if (slot.actor || slot.defeated) continue;
+        const CampSpawn& spawn = camp.spawns[size_t(slot.spawn)];
+        if (!slot.placed) {
+            slot.at = findSpawn(camp.at.x + spawn.at.x, camp.at.y + spawn.at.y);
+            slot.placed = true;
+        }
+        slot.actor = spawnEnemy(spawn.enemy, slot.at, spawn.hidden, slot.camp, slot.spawn);
+        Actor* fresh = find(slot.actor);
+        if (fresh && !spawn.hidden && length(slot.at - hero) < SURPRISE_DISTANCE) emerge(*fresh);
+    }
+}
+
+void WorldSim::updateEnemyWorld(float dt) {
+    if (!enemies_) return;
+    announcementTime_ = std::max(0.0f, announcementTime_ - dt);
+    std::erase_if(telegraphs_, [&](const Telegraph& t) {
+        const Actor* owner = find(t.owner);
+        return owner && owner->enemy.active() && !owner->alive() && t.time < t.windup - t.flight;
+    });
+    spawnPending();
+    updateTraps(dt);
+    updateCamps(dt);
+    updateQuests();
+}
+
+void WorldSim::spawnPending() {
+    for (const PendingSpawn& p : pendingSpawns_) {
+        const int id = spawnEnemy(p.def, p.at);
+        Actor* fresh = find(id);
+        if (!fresh) continue;
+        emerge(*fresh);
+        fresh->threat.add(p.target, 1.0f);
+    }
+    pendingSpawns_.clear();
+}
+
+void WorldSim::emerge(Actor& a) {
+    a.enemy.mode = EnemyMode::Emerging;
+    play(a, SkillAnim::EnemySpawn);
+    events_.push_back({CombatEvent::Telegraph, a.id, 0, 0, a.anim.pos});
+}
+
+bool WorldSim::ambushSprung(const Actor& a, const EnemyDef& def) {
+    return !a.threat.empty() || pickEnemyTarget(a, def.ambush) != nullptr;
+}
+
+void WorldSim::holdStill(Actor& a, float dt) {
+    Vec2 desired{0, 0};
+    float speed = 0;
+    bool turn = false;
+    busyMove(a, desired, speed, turn);
+    moveActor(a, desired, speed, dt, false);
+}
+
+void WorldSim::callAllies(const Actor& a, float radius, const Actor& target) {
+    if (!enemyHash_) enemyHash_ = std::make_unique<SpatialHash>();
+    enemyPoints_.clear();
+    enemyIds_.clear();
+    for (size_t i = 0; i < actors_.size(); ++i) {
+        const Actor& o = actors_[i];
+        if (!o.enemy.active() || !o.alive() || o.enemy.hidden() || o.id == a.id || o.evadeTime > 0) continue;
+        enemyPoints_.push_back(flat(o.anim.pos));
+        enemyIds_.push_back(int(i));
+    }
+    if (enemyPoints_.empty()) return;
+    enemyHash_->build(enemyPoints_, HASH_CELL);
+    const int faction = enemyDef(a)->faction;
+    enemyHash_->query(flat(a.anim.pos), radius, [&](int k) {
+        Actor& ally = actors_[size_t(enemyIds_[size_t(k)])];
+        if (enemyDef(ally)->faction == faction && ally.threat.empty()) ally.threat.add(target.id, 1.0f);
+    });
+}
+
+void WorldSim::braceForParty(Actor& a, const EnemyDef& def) {
+    int nearby = 0;
+    for (const Actor& o : actors_)
+        if (o.faction == Faction::Player && o.slot >= 0 && o.alive() && length(flat(o.anim.pos) - flat(a.anim.pos)) < PARTY_RADIUS) ++nearby;
+    const float full = def.health * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
+    a.hp *= full / a.maxHp;
+    a.maxHp = full;
+}
+
+void WorldSim::enemyNotices(Actor& a, const EnemyDef& def, const Actor& target) {
+    a.enemy.mode = EnemyMode::Alert;
+    braceForParty(a, def);
+    a.target = target.id;
+    if (a.threat.empty()) a.threat.add(target.id, 1.0f);
+    face(a.anim, flat(target.anim.pos) - flat(a.anim.pos), 1.0f, 12.0f);
+    play(a, SkillAnim::EnemyAlert);
+    events_.push_back({CombatEvent::Telegraph, a.id, target.id, 0, a.anim.pos});
+    if (def.assist > 0) callAllies(a, def.assist, target);
+}
+
+void WorldSim::enemyGoHome(Actor& a, const EnemyDef& def, float dt) {
+    a.evadeTime -= dt;
+    a.threat.clear();
+    a.target = 0;
+    const float distance = length(a.home - flat(a.anim.pos));
+    if (distance < EVADE_ARRIVAL) a.evadeTime = 0;
+    if (a.evadeTime <= 0) {
+        a.calm = CALM_AFTER_EVADE;
+        a.hp = a.maxHp;
+        return;
+    }
+    moveActor(a, steer(a, a.home), def.run * EVADE_PACE, dt, true);
+    watchProgress(a, true, dt);
+    if (a.stuckTime <= STUCK_LIMIT) return;
+    a.anim.pos = {a.home.x, floorAt(a.home), a.home.y};
+    a.stuckTime = 0;
+}
+
+void WorldSim::enemyPatrol(Actor& a, const EnemyDef& def, float dt) {
+    const EnemyPatrol& patrol = def.patrol;
+    CharacterState& s = a.anim;
+    const Vec2 here = flat(s.pos);
+    a.aiTimer -= dt;
+    if (patrol.kind == PatrolKind::Guard) {
+        const bool away = length(a.home - here) > EVADE_ARRIVAL;
+        if (!away) face(s, {std::sin(a.enemy.homeYaw), std::cos(a.enemy.homeYaw)}, dt, 4.0f);
+        moveActor(a, away ? steer(a, a.home) : Vec2{0, 0}, def.walk, dt, away);
+        return;
+    }
+    if (a.ai != Actor::Ai::Wander) {
+        a.ai = Actor::Ai::Idle;
+        if (a.aiTimer <= 0) {
+            a.ai = Actor::Ai::Wander;
+            if (patrol.kind == PatrolKind::Route) {
+                a.wanderTarget = a.home + patrol.route[size_t(a.enemy.routeStop)];
+                a.enemy.routeStop = (a.enemy.routeStop + 1) % int(patrol.route.size());
+            } else {
+                const float angle = float(rng_.range(0, 2 * PI)), reach = patrol.radius * std::sqrt(float(rng_.range(0.05, 1.0)));
+                a.wanderTarget = a.home + Vec2{std::sin(angle), std::cos(angle)} * reach;
+            }
+            a.aiTimer = length(a.wanderTarget - here) / std::max(def.walk, 0.1f) * 1.5f + 1.0f;
+        }
+        moveActor(a, {0, 0}, def.walk, dt, false);
+        return;
+    }
+    if (length(a.wanderTarget - here) < 0.7f || a.aiTimer <= 0) {
+        a.ai = Actor::Ai::Idle;
+        a.aiTimer = float(rng_.range(double(patrol.pause.min), double(patrol.pause.max) + 0.01));
+    }
+    moveActor(a, steer(a, a.wanderTarget), def.walk, dt, true);
+}
+
+void WorldSim::advancePhase(Actor& a, const EnemyDef& def) {
+    EnemyState& e = a.enemy;
+    if (e.phase >= int(def.phases.size()) || a.hp / a.maxHp >= def.phases[size_t(e.phase)].below) return;
+    const EnemyPhase& phase = def.phases[size_t(e.phase++)];
+    e.speed = phase.speed;
+    e.haste = phase.haste;
+    a.damageMul = phase.damage;
+    if (phase.cast >= 0) e.forced = phase.cast;
+    if (!phase.banner.empty()) announce(phase.banner);
+}
+
+void WorldSim::announce(const std::string& text) {
+    announcement_ = text;
+    announcementTime_ = ANNOUNCEMENT_SECONDS;
+}
+
+void WorldSim::enemyFight(Actor& a, const EnemyDef& def, Actor& target, float dt) {
+    CharacterState& s = a.anim;
+    const Vec2 toTarget = flat(target.anim.pos) - flat(s.pos);
+    const float distance = length(toTarget);
+    a.ai = distance > def.preferred.max ? Actor::Ai::Chase : Actor::Ai::Strafe;
+    const int next = chooseEnemyAbility(a, def, distance);
+    if (next >= 0) {
+        beginEnemyAbility(a, def, next, flat(target.anim.pos));
+        holdStill(a, dt);
+        return;
+    }
+    if (distance < a.closest - 1.0f) a.closest = distance, a.stuckTime = 0;
+    else if (distance > def.preferred.max && a.speed < 0.6f) a.stuckTime += dt;
+    if (a.stuckTime > STUCK_LIMIT || length(a.home - flat(s.pos)) > def.leash) {
+        evade(a);
+        return;
+    }
+    if (distance > def.preferred.max) {
+        moveActor(a, steer(a, flat(target.anim.pos)), def.run * a.enemy.speed, dt, true);
+        return;
+    }
+    if (a.aiTimer <= 0) {
+        a.strafeDir = rng_.chance(0.5) ? 1.0f : -1.0f;
+        a.aiTimer = float(rng_.range(1.0, 2.5));
+    }
+    a.aiTimer -= dt;
+    const Vec2 direction = distance > 1e-3f ? toTarget * (1.0f / distance) : Vec2{0, 1};
+    const Vec2 side{-direction.y * a.strafeDir, direction.x * a.strafeDir};
+    const bool tooClose = distance < def.preferred.min;
+    const Vec2 goal = flat(s.pos) + (tooClose ? direction * -3.0f + side : side * 3.0f);
+    face(s, direction, dt, 9.0f);
+    moveActor(a, steer(a, goal), def.run * a.enemy.speed * (tooClose ? BACK_OFF_PACE : CIRCLE_PACE * def.walk / def.run), dt, false);
+}
+
+void WorldSim::thinkCampEnemy(Actor& a, float dt) {
+    const EnemyDef* found = enemyDef(a);
+    if (!found) return;
+    const EnemyDef& def = *found;
+    EnemyState& e = a.enemy;
+    CharacterState& s = a.anim;
+    if (e.hidden()) {
+        if (ambushSprung(a, def)) emerge(a);
+        return;
+    }
+    if (e.mode == EnemyMode::Calm && a.threat.empty() && length(flat(s.pos) - flat(actors_[0].anim.pos)) > DISTANT_CALM) {
+        e.sleep += dt;
+        if (e.sleep < DISTANT_TICK) return;
+        dt = e.sleep;
+    }
+    e.sleep = 0;
+    for (float& c : e.cooldown) c = std::max(0.0f, c - dt * e.haste);
+    a.attackCooldown -= dt * e.haste;
+    e.flinchPause = std::max(0.0f, e.flinchPause - dt);
+    if (a.calm > 0) a.calm -= dt;
+    if (a.fx.stunTime > 0) {
+        cancelEnemyAbility(a);
+        holdStill(a, dt);
+        return;
+    }
+    if (e.ability >= 0) {
+        driveEnemyAbility(a, def, dt);
+        return;
+    }
+    if (s.action != Action::None) {
+        holdStill(a, dt);
+        return;
+    }
+    if (a.evadeTime > 0) {
+        enemyGoHome(a, def, dt);
+        return;
+    }
+    Actor* target = pickEnemyTarget(a, !a.threat.empty() ? def.leash : a.calm > 0 ? 0.0f : def.aggro);
+    if (!target) {
+        const bool wasFighting = e.mode == EnemyMode::Fight || e.mode == EnemyMode::Alert;
+        e.mode = EnemyMode::Calm;
+        a.target = 0;
+        a.closest = 1e9f;
+        if (wasFighting) {
+            evade(a);
+            resetCampEnemy(a);
+            return;
+        }
+        enemyPatrol(a, def, dt);
+        return;
+    }
+    if (e.mode == EnemyMode::Calm) {
+        a.closest = 1e9f;
+        a.stuckTime = 0;
+        enemyNotices(a, def, *target);
+        return;
+    }
+    e.mode = EnemyMode::Fight;
+    a.target = target->id;
+    advancePhase(a, def);
+    enemyFight(a, def, *target, dt);
+    if (a.evadeTime > 0) {
+        e.mode = EnemyMode::Calm;
+        resetCampEnemy(a);
+    }
+}
+
+bool WorldSim::enemyFlinches(Actor& target, float amount) {
+    const EnemyDef& def = *enemyDef(target);
+    EnemyState& e = target.enemy;
+    if (e.mode == EnemyMode::Emerging || e.flinchPause > 0) return false;
+    if (def.towering() && e.ability >= 0) return false;
+    e.poiseDamage += amount;
+    if (e.poiseDamage < def.poise * target.maxHp) return false;
+    e.poiseDamage = 0;
+    e.flinchPause = FLINCH_PAUSE;
+    return true;
+}
+
+float WorldSim::enemyDamageTaken(Actor& target) {
+    if (target.enemy.hidden()) emerge(target);
+    return 1.0f - defenseReduction(enemyDef(target)->defense);
+}
+
+}  // namespace game

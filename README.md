@@ -423,6 +423,14 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
   < 50 m jeder 2., darüber jeder 4.; außerhalb des Bildes eingefroren oder verworfen.
   `--simulate town` setzt einen Angreifer auf den Marktplatz (Szenen `npcs`, `town`).
 
+## Gegnerfraktionen
+
+Datengetriebene Gegner aus `assets/enemies/*.json` (Werte, Faehigkeiten, Bossphasen, Lager, Beute, Auftraege; aenderbar ohne
+Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas je Fraktion. Fertig ist die Fraktion der
+**Rostbuben** im Aussenbezirk (Stufe 2 bis 10: Schrottdieb, Spaeher, Kesselbrecher, Schrottbaron) mit Hinterhalten, Fallen,
+Bodenwarnungen, Erfahrung, Beute und vier Auftraegen. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
+`--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
+
 ## Ton
 
 Die Klaenge sind CC0-Aufnahmen mit prozeduraler Synthese als Rueckfall: liegt `assets/audio/<name>_<n>.wav` vor, nimmt die
